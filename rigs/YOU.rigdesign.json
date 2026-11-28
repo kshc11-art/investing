@@ -1,0 +1,190 @@
+{
+ "version": "0.1.0",
+ "status": "HARDWARE TEST REQUIRED",
+ "values": "experimental starting points",
+ "rig": "YOU",
+ "path": "Straight",
+ "tempo": {
+  "mode": "Fixed",
+  "bpm": null,
+  "note": "enter after listening"
+ },
+ "blocks": [
+  {
+   "slot": 1,
+   "block": "Gray Comp",
+   "params": {
+    "Sustain": 40,
+    "Level": 50
+   }
+  },
+  {
+   "slot": 2,
+   "block": "Para EQ",
+   "preset": "PRE-LOW",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 75,
+    "Freq2": 140,
+    "Gain2": -3,
+    "Q2": 1.0
+   }
+  },
+  {
+   "slot": 3,
+   "block": "Palace OD",
+   "params": {
+    "Type": "OD",
+    "Drive": 40,
+    "Tone": 55,
+    "Volume": 55
+   }
+  },
+  {
+   "slot": 4,
+   "block": "Jimmy OD",
+   "params": {
+    "Gain": 35,
+    "Treble": 55,
+    "Bass": 40,
+    "Volume": 60
+   }
+  },
+  {
+   "slot": 5,
+   "block": "Amp",
+   "model": "66 AC Hi BOOST",
+   "note": "시작값: 게인 30 %, Treble 55 %, Bass 40 %, Out Level 기준 (19 문서)"
+  },
+  {
+   "slot": 6,
+   "block": "Cab",
+   "cab": "2X12 AC BLUE",
+   "mic": "DYN 57",
+   "params": {
+    "OnAxis": true
+   }
+  },
+  {
+   "slot": 7,
+   "block": "C2 Chorus",
+   "params": {}
+  },
+  {
+   "slot": 8,
+   "block": "Graphic EQ",
+   "preset": "LEAD+3",
+   "params": {
+    "MidGain": 2.0,
+    "HiMidGain": 1.5,
+    "Gain": 3.0
+   }
+  },
+  {
+   "slot": 9,
+   "block": "BBD Delay",
+   "params": {
+    "Mode": "MOD",
+    "Sync": true,
+    "Delay_Synced": "3/16",
+    "Feedback": 30,
+    "Mix": 18,
+    "Tails": true
+   }
+  },
+  {
+   "slot": 10,
+   "block": "AIR Reverb",
+   "params": {
+    "Mode": "Room",
+    "Mix": 15,
+    "Tails": true
+   }
+  },
+  {
+   "slot": 11,
+   "block": "Para EQ",
+   "preset": "ROOM-THR",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 65
+   }
+  }
+ ],
+ "scenes": {
+  "A1 CLEAN": {
+   "1": "O",
+   "2": "O",
+   "3": "X",
+   "4": "X",
+   "5": "O",
+   "6": "O",
+   "7": "O",
+   "8": "X",
+   "9": "X",
+   "10": "O",
+   "11": "O"
+  },
+  "A2 DRIVE": {
+   "1": "O",
+   "2": "O",
+   "3": "O",
+   "4": "X",
+   "5": "O",
+   "6": "O",
+   "7": "X",
+   "8": "X",
+   "9": "X",
+   "10": "O",
+   "11": "O"
+  },
+  "A3 LEAD": {
+   "1": "O",
+   "2": "O",
+   "3": "O",
+   "4": "O",
+   "5": "O",
+   "6": "O",
+   "7": "X",
+   "8": "O",
+   "9": "O",
+   "10": "O",
+   "11": "O"
+  },
+  "B1 AMBI": {
+   "1": "O",
+   "2": "O",
+   "3": "X",
+   "4": "X",
+   "5": "O",
+   "6": "O",
+   "7": "O",
+   "8": "X",
+   "9": "O",
+   "10": "O",
+   "11": "O"
+  }
+ },
+ "expression": {
+  "mode": "Advanced",
+  "rangeNote": "heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01",
+  "pedals": {
+   "A": {
+    "targets": [
+     {
+      "slot": 10,
+      "param": "Mix",
+      "heel": 15,
+      "toe": 40
+     },
+     {
+      "slot": 9,
+      "param": "Mix",
+      "heel": 18,
+      "toe": 30
+     }
+    ]
+   }
+  }
+ }
+}

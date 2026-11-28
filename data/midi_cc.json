@@ -1,0 +1,367 @@
+{
+ "schema": "flexprime-midi-cc/0.1.0",
+ "source": "HeadRush Flex Prime User Guide v5.2.0, (4.21) External MIDI Control",
+ "status": "DOCUMENT VERIFIED (manual); HARDWARE TEST REQUIRED for behavior",
+ "input": "1/8in MIDI In (Type A adapter) or class-compliant USB-MIDI on USB-B",
+ "receive": [
+  "Program Change (rig select, MIDI PROG per rig 1-128)",
+  "Control Change (table below)",
+  "MIDI Clock (Global Settings > MIDI > Receive MIDI Clock)"
+ ],
+ "send": [
+  "Program Change (Global Settings > MIDI > Prog Change Send)",
+  "Up to 5 messages (PC/CC/Note On/Note Off) on rig load, scene activation, footswitch press",
+  "MIDI Thru option"
+ ],
+ "notSent": [
+  "MIDI Clock is not transmitted (internal clock is not sent out)"
+ ],
+ "notes": [
+  "CC#1/CC#2: data 0-127 sets the internal/external expression value precisely",
+  "CC#49-51: send 127 (press) then 0 (release); press-only triggers the hold function",
+  "CC#64: send repeatedly to tap tempo",
+  "Most other actions trigger on any data value 0-127"
+ ],
+ "controlChanges": [
+  {
+   "cc": 1,
+   "action": "Internal Expression Pedal"
+  },
+  {
+   "cc": 2,
+   "action": "External Expression Pedal"
+  },
+  {
+   "cc": 12,
+   "action": "Global Tempo -"
+  },
+  {
+   "cc": 13,
+   "action": "Global Tempo +"
+  },
+  {
+   "cc": 14,
+   "action": "Internal Pedal Switch (A/B)"
+  },
+  {
+   "cc": 16,
+   "action": "Rig Up (Previous Rig)"
+  },
+  {
+   "cc": 17,
+   "action": "Rig Down (Next Rig)"
+  },
+  {
+   "cc": 18,
+   "action": "Bank Up (Previous Bank)"
+  },
+  {
+   "cc": 19,
+   "action": "Bank Down (Next Bank)"
+  },
+  {
+   "cc": 20,
+   "action": "Footswitch Bank (A/B)"
+  },
+  {
+   "cc": 21,
+   "action": "Scene 1"
+  },
+  {
+   "cc": 22,
+   "action": "Scene 2"
+  },
+  {
+   "cc": 23,
+   "action": "Scene 3"
+  },
+  {
+   "cc": 24,
+   "action": "Scene 4"
+  },
+  {
+   "cc": 25,
+   "action": "Scene 5"
+  },
+  {
+   "cc": 26,
+   "action": "Scene 6"
+  },
+  {
+   "cc": 31,
+   "action": "Drum Machine - Open/Close"
+  },
+  {
+   "cc": 32,
+   "action": "Drum Machine - Previous Kit"
+  },
+  {
+   "cc": 33,
+   "action": "Drum Machine - Next Kit"
+  },
+  {
+   "cc": 34,
+   "action": "Drum Machine - Previous Style"
+  },
+  {
+   "cc": 35,
+   "action": "Drum Machine - Next Style"
+  },
+  {
+   "cc": 36,
+   "action": "Drum Machine - Previous Variation"
+  },
+  {
+   "cc": 37,
+   "action": "Drum Machine - Next Variation"
+  },
+  {
+   "cc": 38,
+   "action": "Drum Machine - Volume -"
+  },
+  {
+   "cc": 39,
+   "action": "Drum Machine - Volume +"
+  },
+  {
+   "cc": 40,
+   "action": "Drum Machine - Intensity -"
+  },
+  {
+   "cc": 41,
+   "action": "Drum Machine - Intensity +"
+  },
+  {
+   "cc": 42,
+   "action": "Drum Machine - Play/Stop"
+  },
+  {
+   "cc": 43,
+   "action": "Drum Machine - Fill"
+  },
+  {
+   "cc": 44,
+   "action": "Drum Machine - Next/Bridge"
+  },
+  {
+   "cc": 45,
+   "action": "Drum Machine - Outro"
+  },
+  {
+   "cc": 46,
+   "action": "Drum Machine - Mute"
+  },
+  {
+   "cc": 47,
+   "action": "Drum Machine - Accent"
+  },
+  {
+   "cc": 49,
+   "action": "Footswitch 1"
+  },
+  {
+   "cc": 50,
+   "action": "Footswitch 2"
+  },
+  {
+   "cc": 51,
+   "action": "Footswitch 3"
+  },
+  {
+   "cc": 64,
+   "action": "Tap Tempo"
+  },
+  {
+   "cc": 65,
+   "action": "Looper - 1/2 Speed"
+  },
+  {
+   "cc": 66,
+   "action": "Looper - 2X Speed"
+  },
+  {
+   "cc": 67,
+   "action": "Looper - 1/2 Loop"
+  },
+  {
+   "cc": 68,
+   "action": "Looper - 2X Loop"
+  },
+  {
+   "cc": 69,
+   "action": "Looper - Start/Stop"
+  },
+  {
+   "cc": 70,
+   "action": "Looper - Record"
+  },
+  {
+   "cc": 71,
+   "action": "Looper - Insert"
+  },
+  {
+   "cc": 72,
+   "action": "Looper - Peel"
+  },
+  {
+   "cc": 73,
+   "action": "Looper - Mute"
+  },
+  {
+   "cc": 74,
+   "action": "Looper - Reverse"
+  },
+  {
+   "cc": 75,
+   "action": "Block 1 Toggle (On/Off)"
+  },
+  {
+   "cc": 76,
+   "action": "Block 2 Toggle (On/Off)"
+  },
+  {
+   "cc": 77,
+   "action": "Block 3 Toggle (On/Off)"
+  },
+  {
+   "cc": 78,
+   "action": "Block 4 Toggle (On/Off)"
+  },
+  {
+   "cc": 79,
+   "action": "Block 5 Toggle (On/Off)"
+  },
+  {
+   "cc": 80,
+   "action": "Block 6 Toggle (On/Off)"
+  },
+  {
+   "cc": 81,
+   "action": "Block 7 Toggle (On/Off)"
+  },
+  {
+   "cc": 82,
+   "action": "Block 8 Toggle (On/Off)"
+  },
+  {
+   "cc": 83,
+   "action": "Block 9 Toggle (On/Off)"
+  },
+  {
+   "cc": 84,
+   "action": "Block 10 Toggle (On/Off)"
+  },
+  {
+   "cc": 85,
+   "action": "Block 11 Toggle (On/Off)"
+  },
+  {
+   "cc": 86,
+   "action": "Block 12 Toggle (On/Off)"
+  },
+  {
+   "cc": 87,
+   "action": "Block 13 Toggle (On/Off)"
+  },
+  {
+   "cc": 88,
+   "action": "Block 14 Toggle (On/Off)"
+  },
+  {
+   "cc": 90,
+   "action": "Hands-Free - Open/Close"
+  },
+  {
+   "cc": 91,
+   "action": "Looper - Open/Close"
+  },
+  {
+   "cc": 92,
+   "action": "Tuner - Open/Close"
+  },
+  {
+   "cc": 93,
+   "action": "Lock Screen - Open/Close"
+  },
+  {
+   "cc": 94,
+   "action": "Enter Stomp FS Mode"
+  },
+  {
+   "cc": 95,
+   "action": "Enter Hybrid FS Mode"
+  },
+  {
+   "cc": 96,
+   "action": "Enter Setlist FS Mode"
+  },
+  {
+   "cc": 97,
+   "action": "Enter Rig FS Mode"
+  },
+  {
+   "cc": 102,
+   "action": "Practice Tool - Open/Close"
+  },
+  {
+   "cc": 103,
+   "action": "Practice Tool - Play/Pause"
+  },
+  {
+   "cc": 104,
+   "action": "Practice Tool - Stop"
+  },
+  {
+   "cc": 105,
+   "action": "Practice Tool - Volume -"
+  },
+  {
+   "cc": 106,
+   "action": "Practice Tool - Volume +"
+  },
+  {
+   "cc": 107,
+   "action": "Practice Tool - Loop In"
+  },
+  {
+   "cc": 108,
+   "action": "Practice Tool - Loop Out"
+  },
+  {
+   "cc": 109,
+   "action": "Practice Tool - Speed-"
+  },
+  {
+   "cc": 110,
+   "action": "Practice Tool - Speed+"
+  },
+  {
+   "cc": 111,
+   "action": "Practice Tool - Pitch-"
+  },
+  {
+   "cc": 112,
+   "action": "Practice Tool - Pitch+"
+  },
+  {
+   "cc": 113,
+   "action": "Practice Tool - Previous"
+  },
+  {
+   "cc": 114,
+   "action": "Practice Tool - Next"
+  },
+  {
+   "cc": 115,
+   "action": "Practice Tool - RWD"
+  },
+  {
+   "cc": 116,
+   "action": "Practice Tool - FWD"
+  },
+  {
+   "cc": 117,
+   "action": "Practice Tool - Loop On/Off"
+  }
+ ]
+}

@@ -1,0 +1,175 @@
+{
+ "version": "0.1.0",
+ "status": "HARDWARE TEST REQUIRED",
+ "values": "experimental starting points",
+ "rig": "ASSASSIN",
+ "path": "Straight",
+ "tempo": {
+  "mode": "Fixed",
+  "bpm": 125
+ },
+ "tuning": "Drop D (physical)",
+ "blocks": [
+  {
+   "slot": 1,
+   "block": "Wham",
+   "control": "auto-engage",
+   "params": {
+    "Mode": "+ 1 Oct"
+   },
+   "expression": "A Pitch, Off Pos Toe Up, Off Delay 200 ms"
+  },
+  {
+   "slot": 2,
+   "block": "Gray Comp",
+   "params": {
+    "Sustain": 30,
+    "Level": 50
+   }
+  },
+  {
+   "slot": 3,
+   "block": "Para EQ",
+   "preset": "PRE-LOW",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 68,
+    "Freq2": 140,
+    "Gain2": -3,
+    "Q2": 1.0
+   }
+  },
+  {
+   "slot": 4,
+   "block": "Round Fuzz",
+   "params": {
+    "Fuzz": 60,
+    "Volume": 45
+   }
+  },
+  {
+   "slot": 5,
+   "block": "ReValver Amp",
+   "model": "03 Herr Demon Ch3",
+   "note": "시작값: Gain 40 %, Bass 40 %, Mid 60 %, Treble 55 %, Out Level 기준 (19 문서)"
+  },
+  {
+   "slot": 6,
+   "block": "Cab",
+   "cab": "4X12 CLASSIC 30W",
+   "mic": "DYN 57",
+   "params": {
+    "OnAxis": true
+   }
+  },
+  {
+   "slot": 7,
+   "block": "Stereo Doubler",
+   "params": {
+    "Intensity": 60,
+    "Width": 70
+   },
+   "advanced": {
+    "OutputGain_dB": -1
+   }
+  },
+  {
+   "slot": 8,
+   "block": "Graphic EQ",
+   "preset": "LEAD+3",
+   "params": {
+    "MidGain": 2.0,
+    "HiMidGain": 1.5,
+    "Gain": 3.0
+   }
+  },
+  {
+   "slot": 9,
+   "block": "Tape Echo",
+   "params": {
+    "Sync": true,
+    "Delay_Synced": "3/16",
+    "Feedback": 25,
+    "Mix": 15,
+    "Tails": true
+   }
+  },
+  {
+   "slot": 10,
+   "block": "Eleven Reverb",
+   "params": {
+    "Mode": "Studio",
+    "Mix": 10,
+    "Tails": true
+   }
+  },
+  {
+   "slot": 11,
+   "block": "Para EQ",
+   "preset": "ROOM-THR",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 65
+   }
+  }
+ ],
+ "scenes": {
+  "A1 RIFF": {
+   "1": "X",
+   "2": "O",
+   "3": "O",
+   "4": "X",
+   "5": "O",
+   "6": "O",
+   "7": "X",
+   "8": "X",
+   "9": "X",
+   "10": "O",
+   "11": "O"
+  },
+  "A2 CHORUS": {
+   "1": "X",
+   "2": "O",
+   "3": "O",
+   "4": "X",
+   "5": "O",
+   "6": "O",
+   "7": "O",
+   "8": "X",
+   "9": "X",
+   "10": "O",
+   "11": "O"
+  },
+  "A3 SOLO": {
+   "1": "X",
+   "2": "O",
+   "3": "O",
+   "4": "O",
+   "5": "O",
+   "6": "O",
+   "7": "X",
+   "8": "O",
+   "9": "O",
+   "10": "O",
+   "11": "O"
+  }
+ },
+ "expression": {
+  "mode": "Auto-Engage",
+  "rangeNote": "heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01",
+  "pedals": {
+   "A": {
+    "offPos": "Toe Up",
+    "offDelay_ms": 200,
+    "targets": [
+     {
+      "slot": 1,
+      "param": "Pitch",
+      "heel": 0,
+      "toe": 100
+     }
+    ]
+   }
+  }
+ }
+}

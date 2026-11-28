@@ -1,0 +1,289 @@
+{
+ "version": "0.2.0",
+ "status": "HARDWARE TEST REQUIRED",
+ "values": "experimental starting points",
+ "rig": "LEMON-DT",
+ "path": "Straight",
+ "tempo": {
+  "mode": "Fixed",
+  "bpm": 87
+ },
+ "role": "main/lead guitar; Bank B covers the string parts",
+ "blocks": [
+  {
+   "slot": 1,
+   "block": "Drop Tune",
+   "params": {
+    "Mode": "Down 1",
+    "Mix": 100,
+    "Level": 0,
+    "Legacy": "Refined"
+   },
+   "note": "ON in every scene (virtual half-step down); the synth tracks the shifted signal"
+  },
+  {
+   "slot": 2,
+   "block": "Gray Comp",
+   "preset": "COMP-ROSS",
+   "params": {
+    "Sustain": 40,
+    "Level": 50
+   }
+  },
+  {
+   "slot": 3,
+   "block": "Para EQ",
+   "preset": "PRE-LOW",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 75,
+    "Freq2": 140,
+    "Gain2": -3,
+    "Q2": 1.0
+   }
+  },
+  {
+   "slot": 4,
+   "block": "Hybrid Synth",
+   "preset": "STR-PAD",
+   "params": {
+    "Octave": "+/-0",
+    "Setup": "Detune 1",
+    "Shape": "Super Saw 1",
+    "Noise": 0,
+    "Attack": 55,
+    "Release": 60,
+    "DryVol": 0,
+    "SynthVol": 80,
+    "VolTrack": 60,
+    "MaxNoteVol": 100,
+    "Stereo": true,
+    "FilterMode": "12dB",
+    "Highpass": 150,
+    "Cutoff": 45,
+    "Reso": 10,
+    "Keytrack": 50,
+    "Amptrack": 30,
+    "FiltAtt": 2,
+    "FiltDec": 5,
+    "FiltSus": 70,
+    "FiltRel": 50,
+    "FiltDepth": 25,
+    "ArpOn": false,
+    "PPTMono": "Poly",
+    "PPTRange": "Normal"
+   },
+   "note": "string pad (B2); polyphonic tracking quality is HARDWARE TEST REQUIRED"
+  },
+  {
+   "slot": 5,
+   "block": "Autoswell",
+   "preset": "STR-BOW",
+   "params": {
+    "Threshold": 30,
+    "Attack": 350,
+    "Mode": "Slow"
+   },
+   "note": "removes the pick attack for a bowed violin line (B1)"
+  },
+  {
+   "slot": 6,
+   "block": "K Drive",
+   "params": {
+    "Drive": 30,
+    "Tone": 55,
+    "Level": 60
+   }
+  },
+  {
+   "slot": 7,
+   "block": "Amp",
+   "model": "64 BLACK LUX NORM",
+   "note": "시작값: 게인 계열 35 %, Bass 40 %, Treble 60 %, Out Level 기준 (19 문서, 화면 라벨 기준)"
+  },
+  {
+   "slot": 8,
+   "block": "Cab",
+   "cab": "1X12 BLACK PANEL LUX",
+   "mic": "DYN 57",
+   "params": {
+    "OnAxis": false
+   }
+  },
+  {
+   "slot": 9,
+   "block": "Stereo Doubler",
+   "params": {
+    "Intensity": 50,
+    "Width": 70
+   },
+   "advanced": {
+    "OutputGain_dB": -1
+   }
+  },
+  {
+   "slot": 10,
+   "block": "Volume",
+   "params": {},
+   "note": "volume pedal (EXP A); before delay/reverb so swells keep tails"
+  },
+  {
+   "slot": 11,
+   "block": "Tape Echo",
+   "params": {
+    "Sync": true,
+    "Delay_Synced": "1/8",
+    "Feedback": 20,
+    "Mix": 12,
+    "Tails": true
+   }
+  },
+  {
+   "slot": 12,
+   "block": "AIR Reverb",
+   "params": {
+    "Mode": "Room",
+    "Mix": 15,
+    "Tails": true
+   }
+  },
+  {
+   "slot": 13,
+   "block": "Eleven Reverb",
+   "preset": "STR-HALL",
+   "params": {
+    "Mode": "Concert Hall",
+    "Decay": 55,
+    "Tone": 45,
+    "Pre-Delay": 30,
+    "Mix": 25,
+    "Tails": true
+   },
+   "note": "strings only; first block to remove if CPU is too high"
+  },
+  {
+   "slot": 14,
+   "block": "Para EQ",
+   "preset": "ROOM-THR",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 65
+   }
+  }
+ ],
+ "scenes": {
+  "A1 VERSE": {
+   "1": "O",
+   "2": "O",
+   "3": "O",
+   "4": "X",
+   "5": "X",
+   "6": "X",
+   "7": "O",
+   "8": "O",
+   "9": "X",
+   "10": "O",
+   "11": "X",
+   "12": "O",
+   "13": "X",
+   "14": "O"
+  },
+  "A2 CHORUS": {
+   "1": "O",
+   "2": "O",
+   "3": "O",
+   "4": "X",
+   "5": "X",
+   "6": "O",
+   "7": "O",
+   "8": "O",
+   "9": "O",
+   "10": "O",
+   "11": "X",
+   "12": "O",
+   "13": "X",
+   "14": "O"
+  },
+  "A3 SOFT": {
+   "1": "O",
+   "2": "O",
+   "3": "O",
+   "4": "X",
+   "5": "X",
+   "6": "X",
+   "7": "O",
+   "8": "O",
+   "9": "X",
+   "10": "O",
+   "11": "O",
+   "12": "O",
+   "13": "X",
+   "14": "O"
+  },
+  "B1 STR-LINE": {
+   "1": "O",
+   "2": "O",
+   "3": "O",
+   "4": "X",
+   "5": "O",
+   "6": "X",
+   "7": "O",
+   "8": "O",
+   "9": "O",
+   "10": "O",
+   "11": "O",
+   "12": "O",
+   "13": "O",
+   "14": "O"
+  },
+  "B2 STR-PAD": {
+   "1": "O",
+   "2": "O",
+   "3": "O",
+   "4": "O",
+   "5": "X",
+   "6": "X",
+   "7": "O",
+   "8": "O",
+   "9": "O",
+   "10": "O",
+   "11": "X",
+   "12": "O",
+   "13": "O",
+   "14": "O"
+  },
+  "B3 GTR-CLEAN": {
+   "1": "O",
+   "2": "O",
+   "3": "O",
+   "4": "X",
+   "5": "X",
+   "6": "X",
+   "7": "O",
+   "8": "O",
+   "9": "X",
+   "10": "O",
+   "11": "X",
+   "12": "O",
+   "13": "X",
+   "14": "O"
+  }
+ },
+ "expression": {
+  "mode": "Advanced",
+  "rangeNote": "heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01",
+  "pedals": {
+   "A": {
+    "targets": [
+     {
+      "slot": 10,
+      "param": "Volume",
+      "heel": 0,
+      "toe": 100
+     }
+    ]
+   }
+  },
+  "note": "Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off"
+ }
+}

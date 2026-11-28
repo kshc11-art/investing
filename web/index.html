@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flex Rig 매뉴얼</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday rehearsal tool: fast to read on a phone between songs
+   IDEA the Flex Prime itself: a taped setlist strip, then the unit's footswitch rows and its rig page of slots
+   PICTURE graphite device panel: round scene switches with red LED rings, the slot chain lighting up per scene
+   COLOUR white sheet (night: near-black), graphite device panel in both themes, HeadRush-red LED accent
+   TYPE Barlow Condensed for panel lettering, IBM Plex Sans KR for Korean text
+   LAYOUT laptop: switches left, chain right inside the panel, reference sections below; phone: title, panel, sections */
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#16171a;--mut:#5d6168;--line:#dcdde0;--card:#f4f4f5;--red:#e0261d;--dev:#1c1f23;--dev2:#272b30;--dev3:#3a3f46;--dink:#f3f4f5;--dmut:#9aa0a8}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111214;--ink:#eeeff1;--mut:#a4a8af;--line:#2b2e33;--card:#1a1c1f}}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--bg:#111214;--ink:#eeeff1;--mut:#a4a8af;--line:#2b2e33;--card:#1a1c1f}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3,.disp{font-family:"Barlow Condensed","IBM Plex Sans KR",sans-serif;letter-spacing:-.01em;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,44px);font-weight:700}
+h2{font-size:32px;font-weight:700;margin-bottom:14px}
+h3{font-size:22px;font-weight:600;margin-bottom:8px}
+.lead{color:var(--mut);margin:6px 0 0;font-size:15px}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.jump{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:inherit;cursor:pointer}
+.jump button,.tool button{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--card);border-radius:8px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;margin-top:18px}
+.chip{flex:none;scroll-snap-align:start;min-height:56px;padding:8px 16px;border:2px dashed var(--line);border-radius:4px;background:var(--bg);text-align:left;font-family:"Barlow Condensed","IBM Plex Sans KR",sans-serif;font-size:20px;font-weight:600;line-height:1.1}
+.chip small{display:block;font:13px/1.3 "IBM Plex Sans KR",sans-serif;color:var(--mut)}
+.chip[aria-pressed=true]{border-style:solid;border-color:var(--ink);box-shadow:inset 0 -4px 0 var(--red)}
+.dev{background:var(--dev);color:var(--dink)}
+.board{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"head chain" "banks chain" "info chain";grid-template-rows:auto auto 1fr;gap:0 28px}
+.head{grid-area:head}.banks{grid-area:banks}.chainwrap{grid-area:chain}.info{grid-area:info}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;color:var(--dmut);font-size:15px}
+.meta b{color:var(--dink);font-weight:600}
+.bank{margin-top:18px}
+.bank .lbl{font-size:13px;color:var(--dmut);margin-bottom:6px}
+.sw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fs{min-height:96px;border:0;border-radius:12px;background:var(--dev2);color:var(--dink);display:grid;justify-items:center;align-content:center;gap:6px;padding:10px 6px}
+.fs i{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#6a7079,#30353b 70%);box-shadow:0 0 0 4px #15181b,0 0 0 6px #4a5058}
+.fs span{font:600 17px/1.1 "Barlow Condensed","IBM Plex Sans KR",sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.fs em{font-style:normal;font-size:13px;color:var(--dmut);white-space:nowrap}
+.fs[aria-pressed=true] i{box-shadow:0 0 0 4px #15181b,0 0 0 6px var(--red),0 0 18px 4px rgba(224,38,29,.55)}
+.fs[aria-pressed=true] span{color:#fff}
+.fs.none{visibility:hidden}
+.chain{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.blk{border-radius:8px;background:var(--dev2);border:1px solid var(--dev3);transition:opacity .15s,background .15s}
+.blk summary{list-style:none;padding:10px 12px;min-height:64px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:start}
+.blk summary::-webkit-details-marker{display:none}
+.blk .n{font:600 15px/1.2 "Barlow Condensed",sans-serif;color:var(--dmut);grid-row:span 2;width:22px}
+.blk .nm{font-weight:600;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.blk .sub{font-size:13px;color:var(--dmut);overflow-wrap:anywhere}
+.blk.on{border-color:#a23129;box-shadow:inset 4px 0 0 var(--red)}
+.blk.off{opacity:.42;background:transparent;border-style:dashed}
+.blk.auto{border-style:dotted;border-color:var(--dmut)}
+.blk ul{margin:0;padding:0 12px 12px 44px;font-size:13px;color:var(--dmut)}
+.exp{margin-top:18px;padding:14px;border-radius:10px;background:var(--dev2);font-size:15px}
+.exp p{margin:4px 0}
+.cues{margin:14px 0 0;padding-left:20px;font-size:15px}
+.cues li{margin:3px 0}
+.note{font-size:13px;color:var(--mut);margin-top:12px}
+.dev .note{color:var(--dmut)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card ol{margin:0;padding-left:20px}
+.card li{margin:4px 0}
+.tool{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.tool input[type=search]{flex:1 1 220px;min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.tool label{display:flex;gap:8px;align-items:center;min-height:44px}
+.grp{margin-bottom:18px}
+.grp h3 small{font:400 14px "IBM Plex Sans KR",sans-serif;color:var(--mut);margin-left:8px}
+.ck{display:grid;grid-template-columns:24px auto minmax(0,1fr);gap:4px 10px;align-items:start;padding:10px 4px;border-bottom:1px solid var(--line)}
+.ck input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--red)}
+.ck b{font-family:"Barlow Condensed",sans-serif;font-size:17px;white-space:nowrap}
+.ck span small{display:block;color:var(--mut);font-size:13px}
+.ck.done span{text-decoration:line-through;color:var(--mut)}
+.tr{border-bottom:1px solid var(--line)}
+.tr summary{padding:12px 4px;cursor:pointer;font-weight:600;min-height:44px}
+.tr summary small{font-weight:400;color:var(--mut);margin-left:8px;font-size:13px}
+.tr dl{margin:0 0 12px;padding:0 4px;display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 10px;font-size:15px}
+.tr dt{color:var(--mut)}
+.tr dd{margin:0}
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px}
+@media(max-width:900px){.board{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "banks" "chain" "info";grid-template-rows:auto}.chainwrap{margin-top:22px}}
+@media(max-width:600px){.chain{grid-template-columns:repeat(2,minmax(0,1fr))}.fs{min-height:84px}h2{font-size:28px}}
+@media(max-width:400px){.fs span{font-size:15px}.sw{gap:8px}}
+@media(prefers-reduced-motion:reduce){.blk{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div><h1>Flex Rig 매뉴얼</h1><p class="lead">HeadRush Flex Prime + THR-II · v0.2.0 · 모든 값은 시작값(실험값), 실기 확인 전</p></div>
+    <div class="jump" aria-label="바로 가기">
+      <button type="button" data-go="rig">Rig</button><button type="button" data-go="checks">체크리스트</button><button type="button" data-go="setup">빠른 설정</button><button type="button" data-go="trouble">문제 해결</button>
+    </div>
+  </div>
+  <nav class="strip" id="strip" aria-label="곡 선택"></nav>
+</div></header>
+
+<noscript><p class="band">이 매뉴얼은 JavaScript가 켜져 있어야 보입니다. 같은 내용은 저장소의 19·24·25 문서에 있습니다.</p></noscript>
+<section class="band dev" id="rig"><div class="wrap board">
+  <div class="head"><h2 id="sTitle"></h2><div class="meta" id="sMeta"></div></div>
+  <div class="banks" id="banks"></div>
+  <div class="chainwrap">
+    <h3 id="cTitle">신호 체인</h3>
+    <ol class="chain" id="chain"></ol>
+    <p class="note">밝은 칸 = 이 Scene에서 켜짐 · 흐린 칸 = 꺼짐 · 점선 = 페달로만 켜짐(Auto-Engage) · 칸을 누르면 시작값</p>
+  </div>
+  <div class="info">
+    <div class="exp" id="exp"></div>
+    <ul class="cues" id="cues"></ul>
+    <p class="note" id="sDoc"></p>
+  </div>
+</div></section>
+
+<section class="band" id="checks"><div class="wrap">
+  <h2>체크리스트</h2>
+  <div class="tool"><input type="search" id="ckq" placeholder="찾기 (예: E04, CPU, 페달)" aria-label="체크리스트 찾기"><label><input type="checkbox" id="ckhide"> 끝난 항목 숨기기</label><button type="button" id="ckreset">체크 모두 지우기</button></div>
+  <div id="cklist"></div>
+  <p class="note">체크 표시는 이 브라우저에만 저장됩니다. 결과는 GitHub Issue나 기록표에 옮겨 주세요.</p>
+</div></section>
+
+<section class="band" id="setup" style="background:var(--card)"><div class="wrap">
+  <h2>빠른 설정</h2>
+  <div class="grid3" id="quick"></div>
+</div></section>
+
+<section class="band" id="trouble"><div class="wrap">
+  <h2>문제 해결</h2>
+  <div class="tool"><input type="search" id="trq" placeholder="증상 찾기 (예: 꺼짐, 튜너, Remote)" aria-label="문제 해결 찾기"></div>
+  <div id="trlist"></div>
+</div></section>
+
+<footer class="band"><div class="wrap">자세한 근거와 출처는 저장소 문서(00 목차, 01 출처)에 있습니다. 이 페이지는 tools/make_web_manual.py로 다시 만들어집니다.</div></footer>
+
+<script type="application/json" id="d">{"version":"0.2.0","songs":[{"id":"lemon","title":"Lemon","artist":"米津玄師","tempo":"87 BPM 고정","tuning":"표준","role":"메인·리드 + 현악 (Bank B)","levels":{"A1 VERSE":0,"A2 CHORUS":1,"A3 SOFT":-1,"B1 STR-LINE":0,"B2 STR-PAD":-1,"B3 GTR-CLEAN":0},"cues":["곡 시작 전 볼륨 페달을 토 쪽으로 (힐이면 무음)","Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off","B1 바이올린 선율: 넥 싱글, 약한 피킹, 레가토","B2 현악 패드: 고음 줄 3~4음 짧은 보이싱, 화음 바꿀 때 확실히 끊기","B3 = A1과 같은 기타 클린 (Bank B에서 바로 복귀)","CPU가 높으면 (안전 여유 85 %) STR-HALL부터 삭제"],"doc":"19 문서 1장","rig":{"rig":"LEMON","tempo":{"mode":"Fixed","bpm":87},"tuning":null,"blocks":[{"slot":1,"block":"Drop Tune","params":{"Mode":"Down 1","Mix":100,"Level":0,"Legacy":"Refined"},"note":"ON in every scene only in LEMON-DT"},{"slot":2,"block":"Gray Comp","preset":"COMP-ROSS","params":{"Sustain":40,"Level":50}},{"slot":3,"block":"Para EQ","preset":"PRE-LOW","params":{"Type1":"12dB","Freq1":75,"Freq2":140,"Gain2":-3,"Q2":1.0}},{"slot":4,"block":"Hybrid Synth","preset":"STR-PAD","params":{"Octave":"+/-0","Setup":"Detune 1","Shape":"Super Saw 1","Noise":0,"Attack":55,"Release":60,"DryVol":0,"SynthVol":80,"VolTrack":60,"MaxNoteVol":100,"Stereo":true,"FilterMode":"12dB","Highpass":150,"Cutoff":45,"Reso":10,"Keytrack":50,"Amptrack":30,"FiltAtt":2,"FiltDec":5,"FiltSus":70,"FiltRel":50,"FiltDepth":25,"ArpOn":false,"PPTMono":"Poly","PPTRange":"Normal"},"note":"string pad (B2); polyphonic tracking quality is HARDWARE TEST REQUIRED"},{"slot":5,"block":"Autoswell","preset":"STR-BOW","params":{"Threshold":30,"Attack":350,"Mode":"Slow"},"note":"removes the pick attack for a bowed violin line (B1)"},{"slot":6,"block":"K Drive","params":{"Drive":30,"Tone":55,"Level":60}},{"slot":7,"block":"Amp","model":"64 BLACK LUX NORM","note":"시작값: 게인 계열 35 %, Bass 40 %, Treble 60 %, Out Level 기준 (19 문서, 화면 라벨 기준)"},{"slot":8,"block":"Cab","cab":"1X12 BLACK PANEL LUX","mic":"DYN 57","params":{"OnAxis":false}},{"slot":9,"block":"Stereo Doubler","params":{"Intensity":50,"Width":70},"advanced":{"OutputGain_dB":-1}},{"slot":10,"block":"Volume","params":{},"note":"volume pedal (EXP A); before delay/reverb so swells keep tails"},{"slot":11,"block":"Tape Echo","params":{"Sync":true,"Delay_Synced":"1/8","Feedback":20,"Mix":12,"Tails":true}},{"slot":12,"block":"AIR Reverb","params":{"Mode":"Room","Mix":15,"Tails":true}},{"slot":13,"block":"Eleven Reverb","preset":"STR-HALL","params":{"Mode":"Concert Hall","Decay":55,"Tone":45,"Pre-Delay":30,"Mix":25,"Tails":true},"note":"strings only; first block to remove if CPU is too high"},{"slot":14,"block":"Para EQ","preset":"ROOM-THR","params":{"Type1":"12dB","Freq1":65}}],"scenes":{"A1 VERSE":{"1":"X","2":"O","3":"O","4":"X","5":"X","6":"X","7":"O","8":"O","9":"X","10":"O","11":"X","12":"O","13":"X","14":"O"},"A2 CHORUS":{"1":"X","2":"O","3":"O","4":"X","5":"X","6":"O","7":"O","8":"O","9":"O","10":"O","11":"X","12":"O","13":"X","14":"O"},"A3 SOFT":{"1":"X","2":"O","3":"O","4":"X","5":"X","6":"X","7":"O","8":"O","9":"X","10":"O","11":"O","12":"O","13":"X","14":"O"},"B1 STR-LINE":{"1":"X","2":"O","3":"O","4":"X","5":"O","6":"X","7":"O","8":"O","9":"O","10":"O","11":"O","12":"O","13":"O","14":"O"},"B2 STR-PAD":{"1":"X","2":"O","3":"O","4":"O","5":"X","6":"X","7":"O","8":"O","9":"O","10":"O","11":"X","12":"O","13":"O","14":"O"},"B3 GTR-CLEAN":{"1":"X","2":"O","3":"O","4":"X","5":"X","6":"X","7":"O","8":"O","9":"X","10":"O","11":"X","12":"O","13":"X","14":"O"}},"expression":{"mode":"Advanced","rangeNote":"heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01","pedals":{"A":{"targets":[{"slot":10,"param":"Volume","heel":0,"toe":100}]}},"note":"Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off"}}},{"id":"lemon-dt","title":"Lemon (반음 내림)","artist":"米津玄師","tempo":"87 BPM 고정","tuning":"가상 반음 내림 (Drop Tune Down 1)","role":"메인·리드 + 현악 (Bank B)","levels":{"A1 VERSE":0,"A2 CHORUS":1,"A3 SOFT":-1,"B1 STR-LINE":0,"B2 STR-PAD":-1,"B3 GTR-CLEAN":0},"cues":["C장조 코드 모양으로 연주 → B장조 소리","곡 시작 전 볼륨 페달을 토 쪽으로 (힐이면 무음)","Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off","현악 Scene은 신스가 변환된 음을 추적 → 현악 맡는 날은 LEMON 권장","Drop Tune 지연이 거슬리면 표준 LEMON으로","CPU가 높으면 (안전 여유 85 %) STR-HALL부터 삭제"],"doc":"19 문서 1장","rig":{"rig":"LEMON-DT","tempo":{"mode":"Fixed","bpm":87},"tuning":null,"blocks":[{"slot":1,"block":"Drop Tune","params":{"Mode":"Down 1","Mix":100,"Level":0,"Legacy":"Refined"},"note":"ON in every scene (virtual half-step down); the synth tracks the shifted signal"},{"slot":2,"block":"Gray Comp","preset":"COMP-ROSS","params":{"Sustain":40,"Level":50}},{"slot":3,"block":"Para EQ","preset":"PRE-LOW","params":{"Type1":"12dB","Freq1":75,"Freq2":140,"Gain2":-3,"Q2":1.0}},{"slot":4,"block":"Hybrid Synth","preset":"STR-PAD","params":{"Octave":"+/-0","Setup":"Detune 1","Shape":"Super Saw 1","Noise":0,"Attack":55,"Release":60,"DryVol":0,"SynthVol":80,"VolTrack":60,"MaxNoteVol":100,"Stereo":true,"FilterMode":"12dB","Highpass":150,"Cutoff":45,"Reso":10,"Keytrack":50,"Amptrack":30,"FiltAtt":2,"FiltDec":5,"FiltSus":70,"FiltRel":50,"FiltDepth":25,"ArpOn":false,"PPTMono":"Poly","PPTRange":"Normal"},"note":"string pad (B2); polyphonic tracking quality is HARDWARE TEST REQUIRED"},{"slot":5,"block":"Autoswell","preset":"STR-BOW","params":{"Threshold":30,"Attack":350,"Mode":"Slow"},"note":"removes the pick attack for a bowed violin line (B1)"},{"slot":6,"block":"K Drive","params":{"Drive":30,"Tone":55,"Level":60}},{"slot":7,"block":"Amp","model":"64 BLACK LUX NORM","note":"시작값: 게인 계열 35 %, Bass 40 %, Treble 60 %, Out Level 기준 (19 문서, 화면 라벨 기준)"},{"slot":8,"block":"Cab","cab":"1X12 BLACK PANEL LUX","mic":"DYN 57","params":{"OnAxis":false}},{"slot":9,"block":"Stereo Doubler","params":{"Intensity":50,"Width":70},"advanced":{"OutputGain_dB":-1}},{"slot":10,"block":"Volume","params":{},"note":"volume pedal (EXP A); before delay/reverb so swells keep tails"},{"slot":11,"block":"Tape Echo","params":{"Sync":true,"Delay_Synced":"1/8","Feedback":20,"Mix":12,"Tails":true}},{"slot":12,"block":"AIR Reverb","params":{"Mode":"Room","Mix":15,"Tails":true}},{"slot":13,"block":"Eleven Reverb","preset":"STR-HALL","params":{"Mode":"Concert Hall","Decay":55,"Tone":45,"Pre-Delay":30,"Mix":25,"Tails":true},"note":"strings only; first block to remove if CPU is too high"},{"slot":14,"block":"Para EQ","preset":"ROOM-THR","params":{"Type1":"12dB","Freq1":65}}],"scenes":{"A1 VERSE":{"1":"O","2":"O","3":"O","4":"X","5":"X","6":"X","7":"O","8":"O","9":"X","10":"O","11":"X","12":"O","13":"X","14":"O"},"A2 CHORUS":{"1":"O","2":"O","3":"O","4":"X","5":"X","6":"O","7":"O","8":"O","9":"O","10":"O","11":"X","12":"O","13":"X","14":"O"},"A3 SOFT":{"1":"O","2":"O","3":"O","4":"X","5":"X","6":"X","7":"O","8":"O","9":"X","10":"O","11":"O","12":"O","13":"X","14":"O"},"B1 STR-LINE":{"1":"O","2":"O","3":"O","4":"X","5":"O","6":"X","7":"O","8":"O","9":"O","10":"O","11":"O","12":"O","13":"O","14":"O"},"B2 STR-PAD":{"1":"O","2":"O","3":"O","4":"O","5":"X","6":"X","7":"O","8":"O","9":"O","10":"O","11":"X","12":"O","13":"O","14":"O"},"B3 GTR-CLEAN":{"1":"O","2":"O","3":"O","4":"X","5":"X","6":"X","7":"O","8":"O","9":"X","10":"O","11":"X","12":"O","13":"X","14":"O"}},"expression":{"mode":"Advanced","rangeNote":"heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01","pedals":{"A":{"targets":[{"slot":10,"param":"Volume","heel":0,"toe":100}]}},"note":"Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off"}}},{"id":"you","title":"YOU","artist":"Lacuna","tempo":"BPM 확인 필요 (Fixed)","tuning":"표준 (확인 필요)","role":"메인·리드","levels":{"A1 CLEAN":0,"A2 DRIVE":0,"A3 LEAD":3,"B1 AMBI":0},"cues":["A3 LEAD = 솔로 (+3 dB)","페달: 리버브 15→40 + 딜레이 18→30 (엔딩 공간)","BPM·키를 확인하면 Rig Tempo에 입력"],"doc":"19 문서 2장","rig":{"rig":"YOU","tempo":{"mode":"Fixed","bpm":null,"note":"enter after listening"},"tuning":null,"blocks":[{"slot":1,"block":"Gray Comp","params":{"Sustain":40,"Level":50}},{"slot":2,"block":"Para EQ","preset":"PRE-LOW","params":{"Type1":"12dB","Freq1":75,"Freq2":140,"Gain2":-3,"Q2":1.0}},{"slot":3,"block":"Palace OD","params":{"Type":"OD","Drive":40,"Tone":55,"Volume":55}},{"slot":4,"block":"Jimmy OD","params":{"Gain":35,"Treble":55,"Bass":40,"Volume":60}},{"slot":5,"block":"Amp","model":"66 AC Hi BOOST","note":"시작값: 게인 30 %, Treble 55 %, Bass 40 %, Out Level 기준 (19 문서)"},{"slot":6,"block":"Cab","cab":"2X12 AC BLUE","mic":"DYN 57","params":{"OnAxis":true}},{"slot":7,"block":"C2 Chorus","params":{}},{"slot":8,"block":"Graphic EQ","preset":"LEAD+3","params":{"MidGain":2.0,"HiMidGain":1.5,"Gain":3.0}},{"slot":9,"block":"BBD Delay","params":{"Mode":"MOD","Sync":true,"Delay_Synced":"3/16","Feedback":30,"Mix":18,"Tails":true}},{"slot":10,"block":"AIR Reverb","params":{"Mode":"Room","Mix":15,"Tails":true}},{"slot":11,"block":"Para EQ","preset":"ROOM-THR","params":{"Type1":"12dB","Freq1":65}}],"scenes":{"A1 CLEAN":{"1":"O","2":"O","3":"X","4":"X","5":"O","6":"O","7":"O","8":"X","9":"X","10":"O","11":"O"},"A2 DRIVE":{"1":"O","2":"O","3":"O","4":"X","5":"O","6":"O","7":"X","8":"X","9":"X","10":"O","11":"O"},"A3 LEAD":{"1":"O","2":"O","3":"O","4":"O","5":"O","6":"O","7":"X","8":"O","9":"O","10":"O","11":"O"},"B1 AMBI":{"1":"O","2":"O","3":"X","4":"X","5":"O","6":"O","7":"O","8":"X","9":"O","10":"O","11":"O"}},"expression":{"mode":"Advanced","rangeNote":"heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01","pedals":{"A":{"targets":[{"slot":10,"param":"Mix","heel":15,"toe":40},{"slot":9,"param":"Mix","heel":18,"toe":30}]}}}}},{"id":"annie","title":"annie.","artist":"wave to earth","tempo":"BPM 확인 필요 (Fixed)","tuning":"표준 (확인 필요)","role":"메인·리드","levels":{"A1 MAIN":0,"A2 BIG":1,"A3 DREAM":0},"cues":["넥 싱글코일 클린","페달: 비브라토 깊이 25 → 60 %","A3 DREAM = 옥타브 겹침"],"doc":"19 문서 3장","rig":{"rig":"ANNIE","tempo":{"mode":"Fixed","bpm":null,"note":"enter after listening"},"tuning":null,"blocks":[{"slot":1,"block":"Gray Comp","params":{"Sustain":50,"Level":50}},{"slot":2,"block":"Para EQ","preset":"PRE-LOW","params":{"Type1":"12dB","Freq1":70,"Freq2":140,"Gain2":-3,"Q2":1.0}},{"slot":3,"block":"Palace OD","params":{"Type":"Boost","Drive":20,"Tone":45,"Volume":55}},{"slot":4,"block":"Octaves Up","params":{"OctaveA":30,"OctaveB":0,"Mix":20}},{"slot":5,"block":"Amp","model":"65 BLACK PRINCE REV","note":"시작값: 게인 35 %, Treble 50 %, Bass 40 % (19 문서)"},{"slot":6,"block":"Cab","cab":"1X12 BLACK PANEL LUX","mic":"RIBBON 121","params":{"OnAxis":false}},{"slot":7,"block":"Vibrato","params":{"Sync":false,"Rate":4,"Depth":25,"Width":50}},{"slot":8,"block":"Tape Echo","params":{"Sync":true,"Delay_Synced":"1/4","Feedback":25,"Mix":15,"Wow":30,"Tails":true}},{"slot":9,"block":"AIR Reverb","params":{"Mode":"Room","Mix":22,"Tails":true}},{"slot":10,"block":"Para EQ","preset":"ROOM-THR","params":{"Type1":"12dB","Freq1":65}}],"scenes":{"A1 MAIN":{"1":"O","2":"O","3":"O","4":"X","5":"O","6":"O","7":"O","8":"O","9":"O","10":"O"},"A2 BIG":{"1":"O","2":"O","3":"O","4":"X","5":"O","6":"O","7":"X","8":"O","9":"O","10":"O"},"A3 DREAM":{"1":"O","2":"O","3":"X","4":"O","5":"O","6":"O","7":"O","8":"O","9":"O","10":"O"}},"expression":{"mode":"Advanced","rangeNote":"heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01","pedals":{"A":{"targets":[{"slot":7,"param":"Depth","heel":25,"toe":60}]}}}}},{"id":"assassin","title":"Assassin","artist":"Muse","tempo":"125 BPM 고정","tuning":"Drop D (줄을 실제로 내림)","role":"메인·리드","levels":{"A1 RIFF":0,"A2 CHORUS":0,"A3 SOLO":3},"cues":["페달 A = 와미 +1옥타브 (움직일 때만 켜짐)","A3 SOLO = 퍼즈 + 딜레이 3/16","PRE-LOW 68 Hz (Drop D)"],"doc":"19 문서 4장","rig":{"rig":"ASSASSIN","tempo":{"mode":"Fixed","bpm":125},"tuning":"Drop D (physical)","blocks":[{"slot":1,"block":"Wham","control":"auto-engage","params":{"Mode":"+ 1 Oct"},"expression":"A Pitch, Off Pos Toe Up, Off Delay 200 ms"},{"slot":2,"block":"Gray Comp","params":{"Sustain":30,"Level":50}},{"slot":3,"block":"Para EQ","preset":"PRE-LOW","params":{"Type1":"12dB","Freq1":68,"Freq2":140,"Gain2":-3,"Q2":1.0}},{"slot":4,"block":"Round Fuzz","params":{"Fuzz":60,"Volume":45}},{"slot":5,"block":"ReValver Amp","model":"03 Herr Demon Ch3","note":"시작값: Gain 40 %, Bass 40 %, Mid 60 %, Treble 55 %, Out Level 기준 (19 문서)"},{"slot":6,"block":"Cab","cab":"4X12 CLASSIC 30W","mic":"DYN 57","params":{"OnAxis":true}},{"slot":7,"block":"Stereo Doubler","params":{"Intensity":60,"Width":70},"advanced":{"OutputGain_dB":-1}},{"slot":8,"block":"Graphic EQ","preset":"LEAD+3","params":{"MidGain":2.0,"HiMidGain":1.5,"Gain":3.0}},{"slot":9,"block":"Tape Echo","params":{"Sync":true,"Delay_Synced":"3/16","Feedback":25,"Mix":15,"Tails":true}},{"slot":10,"block":"Eleven Reverb","params":{"Mode":"Studio","Mix":10,"Tails":true}},{"slot":11,"block":"Para EQ","preset":"ROOM-THR","params":{"Type1":"12dB","Freq1":65}}],"scenes":{"A1 RIFF":{"1":"X","2":"O","3":"O","4":"X","5":"O","6":"O","7":"X","8":"X","9":"X","10":"O","11":"O"},"A2 CHORUS":{"1":"X","2":"O","3":"O","4":"X","5":"O","6":"O","7":"O","8":"X","9":"X","10":"O","11":"O"},"A3 SOLO":{"1":"X","2":"O","3":"O","4":"O","5":"O","6":"O","7":"X","8":"O","9":"O","10":"O","11":"O"}},"expression":{"mode":"Auto-Engage","rangeNote":"heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01","pedals":{"A":{"offPos":"Toe Up","offDelay_ms":200,"targets":[{"slot":1,"param":"Pitch","heel":0,"toe":100}]}}}}},{"id":"hysteria","title":"Hysteria","artist":"Muse","tempo":"94 BPM (딜레이 638 ms)","tuning":"표준","role":"메인·리드","levels":{},"cues":["페달 A = Chord Wham (코러스 파워코드 피치 흔들기)","Bank B는 혼자 연습용 (B1 베이스 리프)","Bank B 들어가기: FS2 길게"],"doc":"19 문서 5장, rigs/HYSTERIA.md","rig":{"rig":"HYSTERIA","tempo":{"mode":"Fixed","bpm":94,"note":"Tape Echo runs in ms (Sync Off, 638 ms = quarter note at 94 BPM)"},"tuning":null,"blocks":[{"slot":1,"block":"Chord Wham","control":"auto-engage","params":{"Mode":"- 2nd","Mix":100},"expression":"A Pitch"},{"slot":2,"block":"Octaves","params":{"OctaveA":70,"OctaveB":0,"Mix":50}},{"slot":3,"block":"Tri Fuzz","params":{"Sustain":65,"Tone":40,"Volume":50}},{"slot":4,"block":"ReValver Amp","doubling":"switch","model":"03 Herr Demon Ch3","modelB":"04 Hangar 18 LH1000","note":"시작값: rigs/HYSTERIA.md 앰프 표 (A Herbert Ch3 / B LH1000)"},{"slot":5,"block":"Cab","doubling":"switch","cab":"4X12 CLASSIC 30W","cabB":"8X10 BLUE LINE","mic":"DYN 57","micB":"DYN 421"},{"slot":6,"block":"Graphic EQ","preset":"LEAD+3","params":{"MidGain":2.0,"HiMidGain":1.5,"Gain":3.0}},{"slot":7,"block":"Stereo Doubler","params":{"Intensity":60,"Separation":20,"Width":70},"advanced":{"OutputGain_dB":-1}},{"slot":8,"block":"Tape Echo","params":{"Sync":false,"Delay":638,"Feedback":25,"RecordLevel":50,"Mix":15,"HeadTilt":50,"Wow":10,"Hiss":false,"Tails":true}},{"slot":9,"block":"Eleven Reverb","params":{"Mode":"Studio","Decay":35,"Tone":60,"Pre-Delay":20,"Mix":12,"Tails":true}},{"slot":10,"block":"Para EQ","preset":"ROOM-THR","params":{"Type1":"12dB","Freq1":65}}],"scenes":{"A1 RIFF":{"1":"X","2":"X","3":"X","4":"O","5":"O","6":"X","7":"X","8":"O","9":"O","10":"O","doubling":"A"},"A2 CHORUS":{"1":"X","2":"X","3":"X","4":"O","5":"O","6":"X","7":"O","8":"O","9":"O","10":"O","doubling":"A"},"A3 SOLO":{"1":"X","2":"X","3":"X","4":"O","5":"O","6":"O","7":"X","8":"O","9":"O","10":"O","doubling":"A"},"B1 BASS RIFF":{"1":"X","2":"O","3":"O","4":"O","5":"O","6":"X","7":"X","8":"X","9":"X","10":"O","doubling":"B"},"B2 HEAVY+OCT":{"1":"X","2":"O","3":"X","4":"O","5":"O","6":"X","7":"O","8":"X","9":"O","10":"O","doubling":"A"},"B3 RIFF":{"1":"X","2":"X","3":"X","4":"O","5":"O","6":"X","7":"X","8":"O","9":"O","10":"O","doubling":"A"}},"expression":{"mode":"Auto-Engage","rangeNote":"heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01","pedals":{"A":{"offPos":"Toe Up","offDelay_ms":300,"targets":[{"slot":1,"param":"Pitch","heel":0,"toe":100}]}}}}},{"id":"motp","title":"Map of the Problematique","artist":"Muse","tempo":"125 BPM 고정","tuning":"Drop C (탭 기준) — 20 문서 6장에서 선택","role":"특별 보고서","levels":{"A1 SYNTH-ARP":0,"A2 OCT-SEQ":0,"A3 RIFF":1,"B1 FUZZ-SYNTH":0},"cues":["A1 신스 아르페지오: 화음을 잡고 유지","A2 옥타브 토글: 파워코드를 박자에 맞춰","B1 = 신스 → 퍼즈","동기·패턴 동작은 실기 확인 (M-02, M-03)"],"doc":"20 문서","rig":{"rig":"MOTP","tempo":{"mode":"Fixed","bpm":125},"tuning":"Drop C (community tabs) - see doc 20 for options","blocks":[{"slot":1,"block":"Hybrid Synth","preset":"MOTP-ARP","params":{"Octave":"+/-0","Setup":"Oct 1","Shape":"Saw","Noise":0,"Attack":0,"Release":20,"DryVol":0,"SynthVol":85,"VolTrack":50,"MaxNoteVol":100,"Stereo":true,"FilterMode":"24dB","Highpass":80,"Cutoff":40,"Reso":35,"Keytrack":50,"Amptrack":40,"FiltAtt":0,"FiltDec":3,"FiltSus":20,"FiltRel":2,"FiltDepth":55,"ArpOn":true,"ArpMode":"Up","ArpRate":"1/16","ArpGate":60,"ArpSwing":0,"ArpOct":"1 (AA'-BB')","ArpSync":"BPM","ArpBPM":125,"ArpRetrigger":"Resync 1/16","PPTMono":"Poly","PPTRange":"Normal"},"note":"recording-style synth arpeggio from held chords (arpeggiator added in fw 4.0.0)"},{"slot":2,"block":"Kill Seq","preset":"MOTP-OCT","params":{"PattA":"Straight","SpeedA":"x 1","ModPattA":"1","ModPreset":"Toggle +12","Attack":5,"Decay":60,"Sync":"BPM","BPMManual":125,"OnPluck":"Resync 1/16"},"note":"live-style rhythmic octave toggling (whammy programmed in rhythm); pattern meaning HARDWARE TEST REQUIRED"},{"slot":3,"block":"Para EQ","preset":"PRE-LOW","params":{"Type1":"12dB","Freq1":60,"Freq2":140,"Gain2":-3,"Q2":1.0}},{"slot":4,"block":"Wham","control":"auto-engage","params":{"Mode":"+ 1 Oct"}},{"slot":5,"block":"Tri Fuzz","params":{"Sustain":60,"Tone":45,"Volume":50}},{"slot":6,"block":"Octaves","params":{"OctaveA":60,"OctaveB":0,"Mix":40}},{"slot":7,"block":"Amp","model":"82 LEAD 800 100W","note":"시작값: 게인 낮게 시작, Out Level 기준 (20 문서)"},{"slot":8,"block":"Cab","cab":"4X12 GREEN 25W","mic":"DYN 57","params":{"OnAxis":true}},{"slot":9,"block":"Flanger","params":{"Sync":false,"Rate":0.3,"Depth":60,"Feedback":40}},{"slot":10,"block":"Tape Echo","params":{"Sync":true,"Delay_Synced":"1/8","Feedback":20,"Mix":12,"Tails":true}},{"slot":11,"block":"AIR Reverb","params":{"Mode":"Room","Mix":10,"Tails":true}},{"slot":12,"block":"Para EQ","preset":"ROOM-THR","params":{"Type1":"12dB","Freq1":65}}],"scenes":{"A1 SYNTH-ARP":{"1":"O","2":"X","3":"O","4":"X","5":"X","6":"X","7":"O","8":"O","9":"X","10":"O","11":"O","12":"O"},"A2 OCT-SEQ":{"1":"X","2":"O","3":"O","4":"X","5":"O","6":"X","7":"O","8":"O","9":"X","10":"X","11":"O","12":"O"},"A3 RIFF":{"1":"X","2":"X","3":"O","4":"X","5":"O","6":"O","7":"O","8":"O","9":"X","10":"X","11":"O","12":"O"},"B1 FUZZ-SYNTH":{"1":"O","2":"X","3":"O","4":"X","5":"O","6":"X","7":"O","8":"O","9":"O","10":"O","11":"O","12":"O"}},"expression":{"mode":"Auto-Engage","rangeNote":"heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01","pedals":{"A":{"offPos":"Toe Up","offDelay_ms":200,"targets":[{"slot":4,"param":"Pitch","heel":0,"toe":100}]}}}}},{"id":"master-d","title":"Master Rig D","artist":"범용 합주","tempo":"탭 템포 (Current)","tuning":"표준","role":"처음 맞추는 곡·잼","levels":{"A1 CLEAN":0,"A2 CRUNCH":0,"A3 LEAD":3,"B1 AMBIENT":0,"B2 FUZZ":0,"B3 HIGH GAIN":0},"cues":["페달 A 와우 / B 와미 — 토 스위치로 선택","탭 템포: FS3 길게 → 튜너 화면 FS2 탭 → FS3","B3 HIGH GAIN = 앰프 B (82 LEAD 800)"],"doc":"14 문서","rig":{"rig":"MASTER-D","tempo":{"mode":"Current"},"tuning":null,"blocks":[{"slot":1,"block":"Black Wah","control":"auto-engage","expression":"A"},{"slot":2,"block":"Wham","control":"auto-engage","params":{"Mode":"+ 1 Oct"},"expression":"B Pitch"},{"slot":3,"block":"Gray Comp","params":{"Sustain":40,"Level":50}},{"slot":4,"block":"Para EQ","preset":"PRE-LOW","params":{"Type1":"12dB","Freq1":75,"Freq2":140,"Gain2":-3,"Q2":1.0}},{"slot":5,"block":"Palace OD","params":{"Type":"OD","Drive":35,"Tone":50,"Volume":55}},{"slot":6,"block":"Tri Fuzz","params":{"Sustain":65,"Tone":45,"Volume":45}},{"slot":7,"block":"Amp","doubling":"switch","model":"64 BLACK LUX NORM","modelB":"82 LEAD 800 100W","note":"시작값: A 게인 35 %, B 게인 55 % (14 문서)"},{"slot":8,"block":"Cab","doubling":"switch","cab":"1X12 BLACK PANEL LUX","cabB":"4X12 GREEN 25W","mic":"DYN 57","micB":"DYN 57"},{"slot":9,"block":"Graphic EQ","preset":"LEAD+3","params":{"MidGain":2.0,"HiMidGain":1.5,"Gain":3.0}},{"slot":10,"block":"C2 Chorus","params":{}},{"slot":11,"block":"Tape Echo","params":{"Sync":true,"Delay_Synced":"3/16","Feedback":30,"Mix":18,"Tails":true}},{"slot":12,"block":"AIR Reverb","params":{"Mode":"Hall","Mix":18,"Tails":true}},{"slot":13,"block":"Para EQ","preset":"ROOM-THR","params":{"Type1":"12dB","Freq1":65}}],"scenes":{"A1 CLEAN":{"1":"X","2":"X","3":"O","4":"O","5":"X","6":"X","7":"O","8":"O","9":"X","10":"O","11":"X","12":"O","13":"O","doubling":"A"},"A2 CRUNCH":{"1":"X","2":"X","3":"O","4":"O","5":"O","6":"X","7":"O","8":"O","9":"X","10":"X","11":"X","12":"O","13":"O","doubling":"A"},"A3 LEAD":{"1":"X","2":"X","3":"X","4":"O","5":"O","6":"X","7":"O","8":"O","9":"O","10":"X","11":"O","12":"O","13":"O","doubling":"B"},"B1 AMBIENT":{"1":"X","2":"X","3":"O","4":"O","5":"X","6":"X","7":"O","8":"O","9":"X","10":"O","11":"O","12":"O","13":"O","doubling":"A"},"B2 FUZZ":{"1":"X","2":"X","3":"X","4":"O","5":"X","6":"O","7":"O","8":"O","9":"X","10":"X","11":"X","12":"O","13":"O","doubling":"A"},"B3 HIGH GAIN":{"1":"X","2":"X","3":"X","4":"O","5":"X","6":"X","7":"O","8":"O","9":"X","10":"X","11":"X","12":"O","13":"O","doubling":"B"}},"expression":{"mode":"Auto-Engage","rangeNote":"heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01","pedals":{"A":{"offPos":"Toe Up","offDelay_ms":300,"targets":[{"slot":1,"param":null,"heel":0,"toe":100,"note":"wah position parameter is not in the community catalog (X-04)"}]},"B":{"offPos":"Toe Up","offDelay_ms":200,"targets":[{"slot":2,"param":"Pitch","heel":0,"toe":100}]}}}}}],"quick":[{"t":"Global Settings 필수","s":["General > Footswitch Function = On Release","General > Assign Looper Footswitch = Bank A/B (FS2 길게)","General > Assign Tuner Footswitch = Tuner (FS3 길게)","General > Auto Assign Footswitches = Off","General > Add Cab with Amp = Off","Expression Pedal > Engage Tuner when Vol. is at 0% = Off","Info 탭에서 펌웨어 버전 확인"]},{"t":"THR-II","s":["Auto Power Off 해제: USER MEMORY 1·2·4 동시 길게","Extended Stereo: TAP/TUNER 3초 이상 (헤드폰 꽂으면 꺼짐)","기타 입력(방식 C)은 Classic 모드 FLAT","펌웨어 확인·업데이트는 PC용 THR Remote"]},{"t":"방식 A 레벨 맞추기","s":["THR AUDIO·GUITAR 최소, Flex Main 9시","연주하며 THR AUDIO를 12시까지","이후 음량은 Flex Main으로","거친 찌그러짐이면 Flex Main ↓, THR AUDIO ↑"]},{"t":"풋스위치 바로가기","s":["모드 바꾸기: FS1 길게 → FS1 Stomp / FS2 Rig / FS2 길게 Setlist","드럼머신: FS1 길게 → FS3 → FS2","Practice Tool: FS1 길게 → FS3 → FS2 길게","튜너: FS3 길게, 튜너 화면에서 FS2 = 탭 템포(Current Rig만, 곡별 Rig는 Fixed), FS3 = 나가기","곡 넘기기(Setlist·Stomp): FS1+FS2 이전, FS2+FS3 다음"]},{"t":"자주 쓰는 MIDI CC","s":["CC#21~26 Scene 1~6","CC#20 Bank A/B","CC#64 탭 템포","CC#92 튜너","CC#91 루퍼"]}],"checks":[{"g":"6번 줄 진단","doc":"04","items":[{"id":"E01","t":"기타 생음","x":"기타 자체 울림 확인"},{"id":"E02","t":"픽업별 비교","x":"넥 싱글·브릿지 HB·중간 중 어디서 생기는지"},{"id":"E03","t":"같은 음을 다른 현에서","x":"현 자체 vs 픽업 위치 분리"},{"id":"E04","t":"현별 출력 측정","x":"픽업 높이·폴피스 영향 수치화"},{"id":"E05","t":"자력 간섭","x":"싱글코일 넥의 6번 현 울렁임"},{"id":"E06","t":"입력 클리핑·게이트","x":"Flex 입력단 문제 분리"},{"id":"E07","t":"THR 직결","x":"Flex 없이도 문제가 있는지"},{"id":"E08","t":"Flex AUX로 기준 음원 재생","x":"THR·방 응답만 분리"},{"id":"E09","t":"블록 하나씩 제거","x":"디지털 저역 누적 지점 찾기"},{"id":"E10","t":"컴프레서·EQ 전후","x":"다이내믹 처리의 영향"},{"id":"E11","t":"헤드폰 비교","x":"스피커·방 영향 배제"},{"id":"E12","t":"위치 변경","x":"책상·벽·방 공진"},{"id":"E13","t":"Extended Stereo·음량","x":"THR 처리와 체감"},{"id":"E14","t":"6번 현 반음계 스캔","x":"데드 스폿·특정 음 공진"},{"id":"E15","t":"릴리프·버징·인토네이션","x":"기계적 셋업"},{"id":"E16","t":"피킹 위치·세기","x":"연주 습관 영향"}]},{"g":"실기 확인","doc":"25","items":[{"id":"H-01","t":"사용자 THR-II 기종·펌웨어, Flex Prime 펌웨어 확인","x":""},{"id":"H-02","t":"방식 A에서 Global EQ 적용 여부","x":""},{"id":"H-03","t":"방식 A로 AUX 재생 중 THR Auto Power Off 동작 여부 (FLAT 모드 차이는 매뉴얼 표로 확인되어 항목 교체)","x":""},{"id":"H-04","t":"04 문서 E01~E16 진단 실행·기록","x":""},{"id":"H-05","t":"Para EQ Type1 \"12dB\" = 하이패스 여부, 블록 EQ Quality 방향","x":""},{"id":"H-06","t":"켜진 Scene 재입력 동작","x":"15 R7"},{"id":"H-07","t":"Scene의 Doubling Switch가 앰프·캐비닛에 함께 적용되는지, 전환 끊김","x":""},{"id":"H-08","t":"Scene 블록 Preset 로드 시 끊김","x":""},{"id":"H-09","t":"Auto-Engage와 Scene Off 우선순위","x":"16 X-02"},{"id":"H-10","t":"Range 최소·최대·역방향","x":"16 X-01"},{"id":"H-11","t":"CC#21~26과 A1~B3 대응","x":""},{"id":"H-12","t":"곡별 Rig CPU ≤ 85 %(안전 여유값 [추론]), n×n Scene 전환","x":"19 S-01~S-03"},{"id":"H-13","t":"Rig Tempo Fixed + Sync 딜레이","x":"19 S-04"},{"id":"H-14","t":"Drop Tune Down 1 코드 지연","x":"19 S-05"},{"id":"H-17","t":"Setlist 빈 칸([Empty])의 Stomp 모드 동작","x":"19 7장"},{"id":"H-18","t":"iPhone Safari로 Remote Editor 사용 가능 여부","x":"22 P1"},{"id":"H-19","t":"튜너 화면 FS2 탭 템포, 튜너 진입 시 기타 뮤트 여부","x":""},{"id":"H-20","t":"휴대폰 매뉴얼(web/)을 iPhone Safari에서 열어 곡·Scene 전환, 체크 저장 확인","x":"web/"},{"id":"H-21","t":"LEMON 현악 Scene (Autoswell 어택, Hybrid Synth 화음 추적, CPU)","x":"19 S-10·S-11"},{"id":"H-15","t":"Hold Functions \"View\" = Bank A/B 여부","x":""},{"id":"H-16","t":"headrushflexprime.local의 /api/v1 존재","x":"22 P3"}]},{"g":"곡 Rig 확인","doc":"19","items":[{"id":"S-01","t":"모든 블록 모델명이 Flex Prime 목록·화면에 존재","x":"전 Rig"},{"id":"S-02","t":"CPU 미터 85 % 이하 (Doubler·ReValver·피치 블록 동시) — 85 %는 프로젝트 안전 여유값 [추론], 매뉴얼은 100 %에서 경고 [공식 S01]","x":"전 Rig"},{"id":"S-03","t":"Scene n×n 전환 결과가 표와 일치","x":"전 Rig"},{"id":"S-04","t":"Rig Tempo Fixed + Sync 딜레이가 지정 BPM으로 동작","x":"LEMON, YOU, ANNIE, ASSASSIN"},{"id":"S-05","t":"Drop Tune Down 1의 코드 지연·음질","x":"LEMON-DT"},{"id":"S-06","t":"Octaves Up 파라미터 의미(OctaveA/B)","x":"ANNIE"},{"id":"S-07","t":"Round Fuzz + 하이게인 앰프 노이즈","x":"ASSASSIN"},{"id":"S-08","t":"곡 간 Rig 전환 음량 ±1 dB","x":"Setlist"},{"id":"S-09","t":"사용자 청취로 원곡 기타 파트·톤 확인","x":"YOU, LEMON, ANNIE"},{"id":"S-10","t":"Hybrid Synth 화음 추적(지연·오음), Autoswell 어택 길이, 현악 Scene 음량","x":"LEMON B1·B2"},{"id":"S-11","t":"CPU: 14블록 LEMON (신스 + 리버브 2개) ≤ 85 % [추론: 안전 여유], 초과 시 STR-HALL → Stereo Doubler 순서로 삭제","x":"LEMON·LEMON-DT"}]},{"g":"익스프레션","doc":"16","items":[{"id":"X-01","t":"Range 최소·최대 지정, 역방향 가능 여부","x":""},{"id":"X-02","t":"Auto-Engage 블록과 Scene Off 지정의 우선순위","x":""},{"id":"X-03","t":"토 스위치 오작동 빈도 (깊게 밟을 때)","x":""},{"id":"X-04","t":"와우 위치 파라미터 화면 이름","x":""},{"id":"X-05","t":"Chord Wham·Wham 지연과 음질","x":""}]},{"g":"NAM·IR","doc":"18","items":[{"id":"N-01","t":"A2 Full 2개 Rig의 CPU, Lite 자동 전환 조건 재현","x":""},{"id":"N-02","t":"NAM Rig 전환 때 잔향 끊김 정도 (곡 사이 허용 여부)","x":""},{"id":"N-03","t":"Dropbox로 가져온 Rig에 NAM이 같이 들어오는지","x":""},{"id":"N-04","t":"IR 1024와 2048의 CPU·소리 차이","x":""},{"id":"N-05","t":"Calibrate Input이 켜지는 캡처(보정 메타데이터 포함) 찾기","x":""}]},{"g":"MotP","doc":"20","items":[{"id":"M-01","t":"CPU ≤ 85 % (안전 여유값 [추론], Hybrid Synth + Kill Seq + 피치 2개)","x":""},{"id":"M-02","t":"Hybrid Synth ArpSync·Kill Seq Sync: \"BPM\"과 \"Beat\" 각각 Rig Tempo를 따르는지, 블록 BPM 값(ArpBPM·BPMManual)과의 관계","x":""},{"id":"M-03","t":"Kill Seq 패턴·ModPreset의 실제 리듬, OnPluck 동작","x":""},{"id":"M-04","t":"화음 추적 지연 (3화음, 파워코드)","x":""},{"id":"M-05","t":"Drop C 인토네이션·6번 줄 부밍 (04 문서 E01~E05 재실행)","x":""}]}],"trouble":[{"sec":"소리·음량","p":"소리가 안 남","c":"① 볼륨 페달이 힐(0 %)인지 ② 튜너 화면이 떠 있는지 ③ THR AUDIO 노브·전원","f":"페달을 토 쪽으로, 튜너는 FS3로 나가기, THR이 꺼졌으면 전원 버튼"},{"sec":"소리·음량","p":"THR이 연습 중 꺼짐","c":"Auto Power Off (약 20분 무조작)","f":"USER MEMORY [1]·[2]·[4] 동시 길게 → 해제"},{"sec":"소리·음량","p":"6번 줄이 너무 크고 저역이 부풂","c":"기타 → Flex → THR 중 어디서 생기는지","f":"04 문서 E01~E16 순서대로"},{"sec":"소리·음량","p":"AUX 연결에서 거친 찌그러짐","c":"Flex Main 노브가 너무 높은지","f":"Main을 낮추고 THR AUDIO를 올림"},{"sec":"소리·음량","p":"Scene을 바꾸면 음량이 튐","c":"Scene별 목표 음량 ±1 dB","f":"레벨 블록(Graphic EQ Gain) 또는 앰프 Out Level로 맞춤"},{"sec":"소리·음량","p":"볼륨 페달을 끝까지 내리면 튜너가 뜸","c":"Engage Tuner when Vol. is at 0%","f":"Global Settings > Expression Pedal에서 Off"},{"sec":"소리·음량","p":"켜 둔 딜레이·비브라토가 안 들림","c":"그 파라미터에 페달이 할당돼 있고 힐 값이 0인지","f":"페달 Range 최소값 = 블록 기본값으로 (검사 도구가 경고)"},{"sec":"Scene·풋스위치·페달","p":"Scene 결과가 매번 다름","c":"어떤 블록이 \"No Change\"로 남아 있는지","f":"모든 Scene에서 O/X 명시 (규칙 R2), 수동 블록만 No Change"},{"sec":"Scene·풋스위치·페달","p":"켜진 Scene을 다시 누르면 이상함","c":"R7: 재입력 동작은 미기재","f":"공연에서 재입력하지 않기, 필요하면 2-State Scene"},{"sec":"Scene·풋스위치·페달","p":"Bank B로 안 넘어감","c":"Footswitch Function이 On Press인지","f":"On Release로 바꾸거나 Hold Functions·MIDI CC#20 사용"},{"sec":"Scene·풋스위치·페달","p":"페달이 아무 효과 없음","c":"① 페달 모드(Classic·Advanced·Auto-Engage) ② 외장 페달 On이면 내장 페달은 A만 담당 ③ 토 스위치로 B가 선택됐는지","f":"Hardware Assign에서 모드·할당 확인, A/B 선택은 Rig에 저장됨"},{"sec":"Scene·풋스위치·페달","p":"Auto-Engage 블록이 안 꺼짐","c":"Off Pos·Off Delay 값","f":"Off Pos = Toe Up, Off Delay를 줄임"},{"sec":"Scene·풋스위치·페달","p":"페달 할당 파라미터를 다른 화면에서 못 고침","c":"Classic 모드 잠금","f":"Advanced 또는 Auto-Engage로"},{"sec":"Scene·풋스위치·페달","p":"탭 템포가 반영되지 않음 / 탭 스위치가 없음","c":"Rig Tempo가 Fixed인지 (곡별 Rig는 모두 Fixed)","f":"Fixed는 Hardware Assign 화면에서 BPM 입력, Current Rig(MASTER-D)는 튜너 화면 FS2(Tempo) 탭 → FS3로 나가기"},{"sec":"처리·CPU·전환","p":"CPU 경고·블록 추가 안 됨","c":"CPU 미터, 신스·피치·NAM·리버브 수","f":"무거운 블록부터 제거(LEMON: STR-HALL → Stereo Doubler) [추론], IR은 2048 대신 1024 [공식 S01], Cab 모델을 IR 1024로 바꾸는 효과 [추론]"},{"sec":"처리·CPU·전환","p":"Rig를 바꾸면 잔향이 끊김","c":"NAM 블록이 있는지, FX Loop·USB Audio 사용 여부","f":"곡 안 변화는 Scene·Switch Doubling으로"},{"sec":"처리·CPU·전환","p":"신스 음이 늦거나 엉뚱함","c":"화음 보이싱, 앞단 Drop Tune","f":"고음 줄 3~4음 짧은 보이싱, 현악은 표준 튜닝 Rig(LEMON)로"},{"sec":"처리·CPU·전환","p":"NAM 블록이 Lite로 바뀜","c":"캡처 3개 이상 / NAM 블록 2개 앞의 스테레오 이펙트","f":"캡처 2개 이하, 스테레오 이펙트는 NAM 뒤로"},{"sec":"연결·파일·업데이트","p":"Remote 편집기가 안 열림","c":"① 같은 Wi-Fi ② Global Settings > HeadRush Remote = On ③ 주소 headrushflexprime.local 또는 화면의 IP","f":"IP 주소로 접속, 처음 연결에서 \"not found\"면 Wi-Fi 공유기 재시작"},{"sec":"연결·파일·업데이트","p":"iPhone에서 Remote 화면이 불편함","c":"권장 화면 7인치 이상","f":"기기 화면에서 직접 입력 (25 문서 H-18)"},{"sec":"연결·파일·업데이트","p":"USB Transfer로 넣은 파일이 안 보임","c":"컴퓨터에서 꺼내기 후 기기에서 Sync를 눌렀는지, 폴더·zip은 안 됨","f":"꺼내기 → Sync"},{"sec":"연결·파일·업데이트","p":"Dropbox로 가져온 Rig 소리가 다름","c":"NAM·IR·Clone 파일이 함께 왔는지","f":"의존 파일을 따로 가져오기 (18 문서 6장)"},{"sec":"연결·파일·업데이트","p":"펌웨어 USB 업데이트가 안 됨","c":"기기에서 Firmware Update → YES로 업데이트 대기 상태(\"Update\" 표시)인지","f":"08 문서 3장 순서대로"},{"sec":"연결·파일·업데이트","p":"THR 펌웨어를 iPhone으로 못 올림","c":"iPhone 앱은 업데이트 불가","f":"PC용 THR Remote 필요"},{"sec":"연결·파일·업데이트","p":"MIDI 컨트롤러 명령이 안 먹음","c":"① MIDI Channel(Omni/1~16) ② 3.5 mm TRS가 Type A인지 ③ Prog Change Recv","f":"Global Settings > MIDI 확인, Type B 장비는 변환 필요"},{"sec":"연결·파일·업데이트","p":"Bluetooth로 음악이 안 나옴","c":"블루투스는 오디오 수신 전용, In Level","f":"Bluetooth In Level 확인"}]}</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('d').textContent);
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let store = {};
+try { store = JSON.parse(localStorage.getItem('flexrig.v1') || '{}') || {}; } catch (e) { store = {}; }
+const save = () => { try { localStorage.setItem('flexrig.v1', JSON.stringify(store)); } catch (e) {} };
+store.checks = store.checks || {}; store.scene = store.scene || {};
+let song = D.songs[0];
+let scene = null;
+const fmtLevel = v => v === undefined ? '' : (v > 0 ? '+' + v : String(v).replace('-', '−')) + ' dB';
+const fmtVal = v => v === true ? 'On' : v === false ? 'Off' : String(v);
+
+function strip() {
+  $('#strip').innerHTML = D.songs.map(s => `<button type="button" class="chip" data-id="${esc(s.id)}" aria-pressed="${s === song}">${esc(s.title)}<small>${esc(s.artist)}</small></button>`).join('');
+}
+function blockName(b, dbl) {
+  if (b.model) return b.modelB ? (dbl === 'B' ? b.modelB : b.model) : b.model;
+  if (b.cab) return b.cabB ? (dbl === 'B' ? b.cabB : b.cab) : b.cab;
+  return b.block;
+}
+function board() {
+  const r = song.rig, names = Object.keys(r.scenes || {});
+  if (!scene || !names.includes(scene)) scene = store.scene[song.id] && names.includes(store.scene[song.id]) ? store.scene[song.id] : names[0];
+  $('#sTitle').textContent = song.title;
+  $('#sMeta').innerHTML = [['아티스트', song.artist], ['템포', song.tempo], ['튜닝', song.tuning], ['역할', song.role]].map(([k, v]) => `<span>${esc(k)} <b>${esc(v)}</b></span>`).join('');
+  const bank = p => names.filter(n => n.startsWith(p));
+  $('#banks').innerHTML = [['A', 'Bank A · 바로 밟기'], ['B', 'Bank B · FS2 길게 눌러 전환']].filter(([p]) => bank(p).length).map(([p, lbl]) => {
+    const list = bank(p);
+    const cells = [0, 1, 2].map(i => {
+      const n = list[i];
+      if (!n) return '<button type="button" class="fs none" tabindex="-1" aria-hidden="true"></button>';
+      return `<button type="button" class="fs" data-sc="${esc(n)}" aria-pressed="${n === scene}"><i></i><span>${esc(n)}</span><em>FS${i + 1}${song.levels && song.levels[n] !== undefined ? ' · ' + esc(fmtLevel(song.levels[n])) : ''}</em></button>`;
+    }).join('');
+    return `<div class="bank"><div class="lbl">${esc(lbl)}</div><div class="sw">${cells}</div></div>`;
+  }).join('');
+  const st = r.scenes[scene] || {}, dbl = st.doubling;
+  $('#cTitle').textContent = `신호 체인 · ${scene}${dbl ? ' · 더블링 ' + dbl : ''}`;
+  $('#chain').innerHTML = (r.blocks || []).map(b => {
+    const s = st[String(b.slot)], auto = b.control === 'auto-engage';
+    const cls = auto ? 'auto' : s === 'O' ? 'on' : 'off';
+    const sub = [b.model || b.cab ? b.block : '', b.preset ? '프리셋 ' + b.preset : '', auto ? '페달로만' : ''].filter(Boolean).join(' · ');
+    const ps = Object.entries(b.params || {}).map(([k, v]) => `<li>${esc(k)} ${esc(fmtVal(v))}</li>`);
+    if (b.mic) ps.unshift(`<li>Mic ${esc(b.mic)}</li>`);
+    if (b.modelB) ps.unshift(`<li>A ${esc(b.model)} / B ${esc(b.modelB)}</li>`);
+    Object.entries(b.advanced || {}).forEach(([k, v]) => ps.push(`<li>${esc(k.replace('_dB', ' (dB)'))} ${esc(fmtVal(v))}</li>`));
+    if (b.note) ps.push(`<li>${esc(b.note)}</li>`);
+    return `<li class="blk ${cls}"><details><summary><span class="n">${esc(b.slot)}</span><span class="nm">${esc(blockName(b, dbl))}</span><span class="sub">${esc(sub)}</span></summary>${ps.length ? '<ul>' + ps.join('') + '</ul>' : ''}</details></li>`;
+  }).join('');
+  const e = r.expression;
+  if (e) {
+    const rows = Object.entries(e.pedals || {}).map(([p, cfg]) => {
+      const t = (cfg.targets || []).map(x => {
+        const b = (r.blocks || []).find(y => y.slot === x.slot);
+        return `${esc(b ? b.block : '슬롯 ' + x.slot)} > ${esc(x.param || '위치(화면에서 선택)')} ${esc(x.heel)}→${esc(x.toe)} %`;
+      }).join(', ');
+      const off = cfg.offPos ? ` · Off ${esc(cfg.offPos)} ${esc(cfg.offDelay_ms)} ms` : '';
+      return `<p><b>페달 ${esc(p)}</b> ${t}${off}</p>`;
+    }).join('');
+    $('#exp').innerHTML = `<p><b>익스프레션</b> ${esc(e.mode)}</p>${rows}`;
+  } else $('#exp').innerHTML = '<p>익스프레션 할당 없음</p>';
+  $('#cues').innerHTML = (song.cues || []).map(c => `<li>${esc(c)}</li>`).join('');
+  $('#sDoc').textContent = '자세히: ' + (song.doc || '');
+}
+function checks() {
+  const q = $('#ckq').value.trim().toLowerCase(), hide = $('#ckhide').checked;
+  $('#cklist').innerHTML = D.checks.map(g => {
+    const all = g.items, done = all.filter(i => store.checks[i.id]).length;
+    const vis = all.filter(i => (!hide || !store.checks[i.id]) && (!q || (i.id + ' ' + i.t + ' ' + i.x).toLowerCase().includes(q)));
+    if (!vis.length) return '';
+    return `<div class="grp"><h3>${esc(g.g)}<small>${done}/${all.length} · ${esc(g.doc)} 문서</small></h3>${vis.map(i => `<label class="ck${store.checks[i.id] ? ' done' : ''}"><input type="checkbox" data-k="${esc(i.id)}"${store.checks[i.id] ? ' checked' : ''}><b>${esc(i.id)}</b><span>${esc(i.t)}${i.x ? `<small>${esc(i.x)}</small>` : ''}</span></label>`).join('')}</div>`;
+  }).join('') || '<p>찾는 항목이 없습니다.</p>';
+}
+function quick() {
+  $('#quick').innerHTML = D.quick.map(c => `<div class="card"><h3>${esc(c.t)}</h3><ol>${c.s.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`).join('');
+}
+function trouble() {
+  const q = $('#trq').value.trim().toLowerCase();
+  const rows = D.trouble.filter(t => !q || (t.p + ' ' + t.c + ' ' + t.f + ' ' + t.sec).toLowerCase().includes(q));
+  $('#trlist').innerHTML = rows.map(t => `<details class="tr"><summary>${esc(t.p)}<small>${esc(t.sec)}</small></summary><dl><dt>먼저 볼 것</dt><dd>${esc(t.c)}</dd><dt>해결</dt><dd>${esc(t.f)}</dd></dl></details>`).join('') || '<p>찾는 증상이 없습니다.</p>';
+}
+function pick(id) {
+  const s = D.songs.find(x => x.id === id);
+  if (!s) return;
+  song = s; scene = null; strip(); board();
+}
+document.addEventListener('click', ev => {
+  const c = ev.target.closest('.chip');
+  if (c) { if (location.hash !== '#' + c.dataset.id) location.hash = c.dataset.id; else pick(c.dataset.id); return; }
+  const f = ev.target.closest('.fs[data-sc]');
+  if (f) { scene = f.dataset.sc; store.scene[song.id] = scene; save(); board(); return; }
+  const j = ev.target.closest('[data-go]');
+  if (j) { const t = document.getElementById(j.dataset.go); if (t) t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+});
+document.addEventListener('change', ev => {
+  const k = ev.target.dataset && ev.target.dataset.k;
+  if (k) { if (ev.target.checked) store.checks[k] = 1; else delete store.checks[k]; save(); checks(); }
+});
+$('#ckq').addEventListener('input', checks);
+$('#ckhide').addEventListener('change', checks);
+$('#ckreset').addEventListener('click', () => { store.checks = {}; save(); checks(); });
+$('#trq').addEventListener('input', trouble);
+window.addEventListener('hashchange', () => pick(location.hash.slice(1)));
+strip(); board(); checks(); quick(); trouble();
+if (location.hash.length > 1) pick(location.hash.slice(1));
+}
+</script>
+</body>
+</html>

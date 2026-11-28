@@ -1,0 +1,215 @@
+{
+ "version": "0.1.0",
+ "status": "HARDWARE TEST REQUIRED",
+ "values": "experimental starting points",
+ "rig": "HYSTERIA",
+ "path": "Straight",
+ "tempo": {
+  "mode": "Fixed",
+  "bpm": 94,
+  "note": "Tape Echo runs in ms (Sync Off, 638 ms = quarter note at 94 BPM)"
+ },
+ "blocks": [
+  {
+   "slot": 1,
+   "block": "Chord Wham",
+   "control": "auto-engage",
+   "params": {
+    "Mode": "- 2nd",
+    "Mix": 100
+   },
+   "expression": "A Pitch"
+  },
+  {
+   "slot": 2,
+   "block": "Octaves",
+   "params": {
+    "OctaveA": 70,
+    "OctaveB": 0,
+    "Mix": 50
+   }
+  },
+  {
+   "slot": 3,
+   "block": "Tri Fuzz",
+   "params": {
+    "Sustain": 65,
+    "Tone": 40,
+    "Volume": 50
+   }
+  },
+  {
+   "slot": 4,
+   "block": "ReValver Amp",
+   "doubling": "switch",
+   "model": "03 Herr Demon Ch3",
+   "modelB": "04 Hangar 18 LH1000",
+   "note": "시작값: rigs/HYSTERIA.md 앰프 표 (A Herbert Ch3 / B LH1000)"
+  },
+  {
+   "slot": 5,
+   "block": "Cab",
+   "doubling": "switch",
+   "cab": "4X12 CLASSIC 30W",
+   "cabB": "8X10 BLUE LINE",
+   "mic": "DYN 57",
+   "micB": "DYN 421"
+  },
+  {
+   "slot": 6,
+   "block": "Graphic EQ",
+   "preset": "LEAD+3",
+   "params": {
+    "MidGain": 2.0,
+    "HiMidGain": 1.5,
+    "Gain": 3.0
+   }
+  },
+  {
+   "slot": 7,
+   "block": "Stereo Doubler",
+   "params": {
+    "Intensity": 60,
+    "Separation": 20,
+    "Width": 70
+   },
+   "advanced": {
+    "OutputGain_dB": -1
+   }
+  },
+  {
+   "slot": 8,
+   "block": "Tape Echo",
+   "params": {
+    "Sync": false,
+    "Delay": 638,
+    "Feedback": 25,
+    "RecordLevel": 50,
+    "Mix": 15,
+    "HeadTilt": 50,
+    "Wow": 10,
+    "Hiss": false,
+    "Tails": true
+   }
+  },
+  {
+   "slot": 9,
+   "block": "Eleven Reverb",
+   "params": {
+    "Mode": "Studio",
+    "Decay": 35,
+    "Tone": 60,
+    "Pre-Delay": 20,
+    "Mix": 12,
+    "Tails": true
+   }
+  },
+  {
+   "slot": 10,
+   "block": "Para EQ",
+   "preset": "ROOM-THR",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 65
+   }
+  }
+ ],
+ "scenes": {
+  "A1 RIFF": {
+   "1": "X",
+   "2": "X",
+   "3": "X",
+   "4": "O",
+   "5": "O",
+   "6": "X",
+   "7": "X",
+   "8": "O",
+   "9": "O",
+   "10": "O",
+   "doubling": "A"
+  },
+  "A2 CHORUS": {
+   "1": "X",
+   "2": "X",
+   "3": "X",
+   "4": "O",
+   "5": "O",
+   "6": "X",
+   "7": "O",
+   "8": "O",
+   "9": "O",
+   "10": "O",
+   "doubling": "A"
+  },
+  "A3 SOLO": {
+   "1": "X",
+   "2": "X",
+   "3": "X",
+   "4": "O",
+   "5": "O",
+   "6": "O",
+   "7": "X",
+   "8": "O",
+   "9": "O",
+   "10": "O",
+   "doubling": "A"
+  },
+  "B1 BASS RIFF": {
+   "1": "X",
+   "2": "O",
+   "3": "O",
+   "4": "O",
+   "5": "O",
+   "6": "X",
+   "7": "X",
+   "8": "X",
+   "9": "X",
+   "10": "O",
+   "doubling": "B"
+  },
+  "B2 HEAVY+OCT": {
+   "1": "X",
+   "2": "O",
+   "3": "X",
+   "4": "O",
+   "5": "O",
+   "6": "X",
+   "7": "O",
+   "8": "X",
+   "9": "O",
+   "10": "O",
+   "doubling": "A"
+  },
+  "B3 RIFF": {
+   "1": "X",
+   "2": "X",
+   "3": "X",
+   "4": "O",
+   "5": "O",
+   "6": "X",
+   "7": "X",
+   "8": "O",
+   "9": "O",
+   "10": "O",
+   "doubling": "A"
+  }
+ },
+ "expression": {
+  "mode": "Auto-Engage",
+  "rangeNote": "heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01",
+  "pedals": {
+   "A": {
+    "offPos": "Toe Up",
+    "offDelay_ms": 300,
+    "targets": [
+     {
+      "slot": 1,
+      "param": "Pitch",
+      "heel": 0,
+      "toe": 100
+     }
+    ]
+   }
+  }
+ }
+}

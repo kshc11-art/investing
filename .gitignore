@@ -1,0 +1,9 @@
+# official manuals and downloaded source pages (copyrighted, keep local)
+*.pdf
+sources/raw/
+# python
+__pycache__/
+*.pyc
+.venv/
+# local notes
+*.local.md

@@ -1,0 +1,162 @@
+{
+ "version": "0.1.0",
+ "status": "HARDWARE TEST REQUIRED",
+ "values": "experimental starting points",
+ "rig": "ANNIE",
+ "path": "Straight",
+ "tempo": {
+  "mode": "Fixed",
+  "bpm": null,
+  "note": "enter after listening"
+ },
+ "blocks": [
+  {
+   "slot": 1,
+   "block": "Gray Comp",
+   "params": {
+    "Sustain": 50,
+    "Level": 50
+   }
+  },
+  {
+   "slot": 2,
+   "block": "Para EQ",
+   "preset": "PRE-LOW",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 70,
+    "Freq2": 140,
+    "Gain2": -3,
+    "Q2": 1.0
+   }
+  },
+  {
+   "slot": 3,
+   "block": "Palace OD",
+   "params": {
+    "Type": "Boost",
+    "Drive": 20,
+    "Tone": 45,
+    "Volume": 55
+   }
+  },
+  {
+   "slot": 4,
+   "block": "Octaves Up",
+   "params": {
+    "OctaveA": 30,
+    "OctaveB": 0,
+    "Mix": 20
+   }
+  },
+  {
+   "slot": 5,
+   "block": "Amp",
+   "model": "65 BLACK PRINCE REV",
+   "note": "시작값: 게인 35 %, Treble 50 %, Bass 40 % (19 문서)"
+  },
+  {
+   "slot": 6,
+   "block": "Cab",
+   "cab": "1X12 BLACK PANEL LUX",
+   "mic": "RIBBON 121",
+   "params": {
+    "OnAxis": false
+   }
+  },
+  {
+   "slot": 7,
+   "block": "Vibrato",
+   "params": {
+    "Sync": false,
+    "Rate": 4,
+    "Depth": 25,
+    "Width": 50
+   }
+  },
+  {
+   "slot": 8,
+   "block": "Tape Echo",
+   "params": {
+    "Sync": true,
+    "Delay_Synced": "1/4",
+    "Feedback": 25,
+    "Mix": 15,
+    "Wow": 30,
+    "Tails": true
+   }
+  },
+  {
+   "slot": 9,
+   "block": "AIR Reverb",
+   "params": {
+    "Mode": "Room",
+    "Mix": 22,
+    "Tails": true
+   }
+  },
+  {
+   "slot": 10,
+   "block": "Para EQ",
+   "preset": "ROOM-THR",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 65
+   }
+  }
+ ],
+ "scenes": {
+  "A1 MAIN": {
+   "1": "O",
+   "2": "O",
+   "3": "O",
+   "4": "X",
+   "5": "O",
+   "6": "O",
+   "7": "O",
+   "8": "O",
+   "9": "O",
+   "10": "O"
+  },
+  "A2 BIG": {
+   "1": "O",
+   "2": "O",
+   "3": "O",
+   "4": "X",
+   "5": "O",
+   "6": "O",
+   "7": "X",
+   "8": "O",
+   "9": "O",
+   "10": "O"
+  },
+  "A3 DREAM": {
+   "1": "O",
+   "2": "O",
+   "3": "X",
+   "4": "O",
+   "5": "O",
+   "6": "O",
+   "7": "O",
+   "8": "O",
+   "9": "O",
+   "10": "O"
+  }
+ },
+ "expression": {
+  "mode": "Advanced",
+  "rangeNote": "heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01",
+  "pedals": {
+   "A": {
+    "targets": [
+     {
+      "slot": 7,
+      "param": "Depth",
+      "heel": 25,
+      "toe": 60
+     }
+    ]
+   }
+  }
+ }
+}
