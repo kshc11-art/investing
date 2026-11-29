@@ -1,6 +1,6 @@
 # 15_SCENE_AND_FOOTSWITCH — Scene·풋스위치 설계 규칙
 
-- 문서 버전: v0.2.0 (2026-11-28) — 탭 템포·바로가기 정정, v0.3.0 개정 (4장 On Press, R6 근거를 [공식]/[추론]으로 분리)
+- 문서 버전: v0.2.0 (2026-11-28) — 탭 템포·바로가기 정정, v0.3.0 개정 (4장 On Press, R6 근거를 [공식]/[추론]으로 분리), v0.3.1 개정 (2026-11-29, On Press의 Bank B 정정(A2), Hold 기능 목록, 7장 전환 끊김·저장 상태)
 - 기능 근거는 07 문서 6장 [공식], 이 문서의 규칙은 [추론] 기반 설계 원칙
 
 ## 1. 결정성 규칙 (이전 Scene에 따라 결과가 달라지지 않게)
@@ -36,17 +36,22 @@
 | Scene + Latch 혼합 | Bank A Scene 3개, Bank B에 솔로 부스트·딜레이 등 Latch | 즉흥 대응 | R1·R3 준수 필수 | 잼, 즉흥 |
 
 - 곡 전환은 Setlist + Stomp 모드의 FS1+FS2 / FS2+FS3 동시 누름 [공식]
+  - 커버 공연을 가장 단순하게 [추론]: 곡별 Rig를 공연 순서대로 Setlist에 넣고, 곡 안은 Stomp 모드 Scene, 곡 사이는 FS2+FS3 — 동시에 밟을 때 개별 스위치도 함께 동작하는지는 H-23
+  - Setlist에는 같은 Rig를 여러 칸에 넣을 수 있고 [Empty] 칸은 그 스위치를 끔, Setlist를 고르면 Rig 목록에 그 Setlist의 Rig만 보임 [공식 S01 4.9]
 
 ## 4. On Press / On Release 선택
 
 | 항목 | On Release (기본) | On Press |
 |---|---|---|
-| 반응 | 발을 뗄 때 동작, 지연감 있음 [공식 S06] | 누르는 순간 동작 |
-| Hold 기능 | 사용 가능 (Bank A/B, Looper, Tuner 등) | 사용 불가 [공식] |
-| Bank B | Hold로 전환 | Hold 불가 → Hardware Assign의 Hold Functions(View 등) 또는 MIDI CC#20 |
+| 반응 | 발을 뗄 때 동작, 지연감 있음 — Hold 기능이 걸린 스위치는 발을 뗄 때 블록이 바뀌기 때문 [공식 S06·S67] | 누르는 순간 동작 ("better timing with a snappier feel" [공식 S05]) |
+| Hold 기능 | 사용 가능 — FS2 Hold: Looper·Bank A/B·Drum Machine·Practice Tool, FS3 Hold: Tuner·Bank A/B·Drum Machine·Practice Tool [공식 S01 4.19.1] | 사용 불가 [공식] → Hold Functions(View·Hands-Free·Looper·Tuner)를 일반 스위치 "누름"에 할당 [공식 S05] |
+| Bank B | Hold로 전환 | **MIDI CC#20(뱅크) 또는 CC#24~26(Scene 4~6 직접)뿐** — Hold Functions에는 Bank A/B가 없음 [공식 S05·S01 4.21] (v0.3.1 정정: 이전 판은 "Hold Functions(View 등)"을 대안으로 적음) |
 | 권장 | 연습·Bank B를 쓰는 곡 Rig | 박자 맞춘 전환이 중요한 공연 |
 
-- Hold Functions의 "View"가 Bank A/B 전환 역할을 하는지 [실기확인]
+- 기본값 근거: FAQ(발을 뗄 때 동작)와 4.0.0 노트(On Press 옵션 추가) [공식 S06·S05] — 5.2.0 매뉴얼에는 기본값이 직접 적혀 있지 않음
+- Hold Functions는 4.0.0 노트에만 있고 5.2.0 매뉴얼에는 설명이 없음 — View가 뱅크를 바꾸지 않는지 확인만 (H-15)
+- MIDI로 스위치를 누를 때는 값 127 뒤에 0을 보냄 — 127만 보내면 그 스위치의 Hold 기능이 실행 [공식 S01 4.21] (17 문서)
+- Momnt로 둔 스위치는 기본 Hold 기능(FS2 루퍼 진입 등)이 꺼짐 [공식 S01 4.6.1]
 - 소프트웨어 동작 시점(누름/뗌)과 스위치 물리 감도는 별개 → 박자 연습은 23 문서
 - On Press에서는 Hold로 Bank B에 갈 수 없음 [공식 S01 4.6.1] → Bank A의 3 Scene만으로 완결되는 Rig 필요 → 13 문서 CORE-ALT-LITE
 - On Press에서 제한되는 Hold 기능의 정확한 범위(Drum Machine·Practice Tool 진입 방식 포함)는 매뉴얼에 기능별로 정리돼 있지 않음 → [실기확인 H-23]
@@ -67,3 +72,13 @@
 | Doubling Switch | A/B ... |
 | 목표 음량(S1 대비 dB) | 0 | ... |
 ```
+
+## 7. 전환 끊김·저장 상태 (공연 전, v0.3.1)
+
+- Rig 전환: 잔향이 이어지는 "gapless preset-switching"이 공식 특징 [공식 S67], 리뷰 2건도 끊김 없음 [리뷰 S77]
+- 예외 [공식 S01]: NAM 블록이 있는 Rig는 Rig 전환 때 잔향 불가(같은 Rig의 Switch Doubling으로) / FX Loop·USB Audio를 쓰면 스필오버 없음 (4.1.3) — 5.1.x의 NAM Scene·Rig 전환 지연·잡음은 5.2.0에서 수정 [공식 S02]
+- 곡 안 음색 변화의 안전한 순서 [추론]: ① 같은 Rig의 Scene·Switch-Doubling ② Rig 전환 + Tail On ③ NAM Rig 사이 전환 — Rig 단위 Tail과 블록 단위 Tails가 다를 때 우선순위는 미확인
+- 저장 안 됨(*): 블록 추가·삭제·이동, 블록 프리셋 변경, Hardware Assign 변경이 만듦(블록 On/Off·노브·페달 조작은 안 만듦) → * 상태에서 다른 Rig를 부르면 Cancel / Save New Rig / Save / Discard 창이 떠 전환이 멈춤 [공식 S01 4.3.4] → 공연 전 모든 Rig 저장, Scene Preset 로드의 * 여부 H-28, Confirm Unsaved Off 동작 H-29
+- 풋스위치가 가볍다는 지적(서로 다른 출처 3건) [사용자 S79·리뷰 S77] → 끄면 소리가 사라지는 블록은 단독 스위치 대신 Scene 안에 (24 P-27)
+- HeadRush 공식 튜토리얼 영상은 MX5·Pedalboard·Gigboard용뿐 → 2-State Scene·Bank A/B·Auto-Engage·Switch-Doubling·Block Mix는 영상 이후 기능이라 영상 절차를 그대로 옮기지 않음 [공식 S86 + 추론]
+

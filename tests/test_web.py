@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.3.0 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.4.0 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -8,17 +8,27 @@ W1  every rig x scene x block: the tile state shown in the scene preview equals
     A/B side shows modelB/cabB/micB (R05/R07)
 W2  report completion conditions: HYSTERIA B1 = 8X10 BLUE LINE / DYN 421,
     A1 = 4X12 CLASSIC 30W / DYN 57; MASTER-D A/B
-W3  diagnostics: 16 E cards with all 6 columns, every non-E check listed, 26 troubles
+W3  diagnostics: 16 E cards with all 6 columns, every non-E check listed, every trouble in data/troubles.json
 W4  integrated search finds models, symptoms, docs and tone recipes
 W5  records: save, reload, export JSON/CSV/MD, copy, import (file + paste, bad entries skipped),
-    reset; v0.2 (flexrig.v1) migration; storage failure banner; corrupt / v2 store kept as backup
-W6  footswitch trainer (simulation): press / hold / re-press UNKNOWN / On Press, pedal input
-    updates the tiles (Auto-Engage [추론]), Off Delay timer does not redraw another rig
-W7  doc viewer and links, file view (license), "08·06 문서" links both docs
+    reset; v0.2 (flexrig.v1 {checks:{ID:1}}) migration and the older flat shape; storage failure banner;
+    corrupt / v2 store kept as backup; 6th-string before/after sorted by time (GPT review 2.2);
+    merge: newer or same-time-different wins, env/bpm/steps carry change times, deletions travel (2.3)
+W6  virtual Flex Prime footswitches (replaces the v0.3 trainer): press / hold / re-press H-06 / On Press,
+    pedal moves the Auto-Engage block (X-02), Off Delay timer does not touch another rig
+W7  doc viewer and links (Hysteria chapter in doc 19), file view (license), "08·06 문서" links both docs
 W9  every internal link and data-go on every route is a plain #name route of an existing view
 W10 Claude artifact mock: account store load/merge/save, downloads capability, button hidden without it
 W11 firmware badges (step, rig), BPM kept per rig, no theme switch, viewer data-theme honoured
-W8  layout: no horizontal overflow at 320/375/390/430 px and 844x390 landscape,
+W12 v0.3.1: song sections = data/songs.json perform (switch computed from the footswitch settings), stage view
+    (next/back buttons, keys, lock, next song from the setlist), section editor saved in the records,
+    send screen (entry sheet = rig blocks and scenes), accessory bar, Korean status names, Apple SD Gothic Neo
+W13 v0.4.0 virtual Flex Prime, INTEGRATION.md UI-02..UI-15: keyboard + reduced motion, tap/double tap without
+    redraw, volume 0 silence and where it stops, 5 paths x 14 slots, tails, EXP Classic 1 / Advanced 4 /
+    Auto-Engage 2 with editing side apart from the active side, toe only at 100 %, Wham semitones,
+    Bank A/B + On Press + Momnt, one input in four modes, No Change depends on the previous scene,
+    rig load / scene / asterisk rules, BPM table, references exist, practice task recorded
+W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
 Usage: python3 tests/test_web.py [--browsers chromium,webkit] [--shots]
@@ -146,7 +156,8 @@ def w3(page):
     n = sum(len(g["items"]) for g in checks if g["id"] != "E")
     ok(page.locator('#view a[href^="#diag--item--"]').count() == n, "non-E checks listed (%d)" % n)
     go(page, "#diag--troubles")
-    ok(page.locator("#view details").count() == 26, "26 troubles")
+    nt = sum(len(g["items"]) for g in json.load(open(os.path.join(ROOT, "data", "troubles.json"), encoding="utf-8"))["groups"])
+    ok(page.locator("#view details").count() == nt, "%d troubles listed" % nt)
     go(page, "#diag--item--E11")
     ok("보류" in page.inner_text("#view"), "E11 blocked status")
     go(page, "#diag--item--E08")
@@ -236,12 +247,41 @@ def w5(browser, kw):
     page.locator("[data-importtxt]").click()
     ok("v2" in page.inner_text("#importmsg"), "import of a v2 record is refused with the reason")
     ctx.close()
+    # v0.2 stored {checks: {ID: 1}, scene: {...}} (git bf0d2dd web/template.html); the flat {ID: true} shape is read too
+    for raw, label in ((json.dumps({"checks": {"H-04": 1, "H-26": 1}, "scene": {"LEMON": "A1"}}), "v0.2 {checks:{ID:1}}"), (json.dumps({"H-04": True}), "flat {ID:true}")):
+        ctx = browser.new_context(**kw)
+        ctx.add_init_script("try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('flexrig.v1', %s)}}catch(e){}" % json.dumps(raw))
+        page = ctx.new_page()
+        page.goto(URL)
+        rec = page.evaluate("() => window.FLEXAPP.REC()")
+        ok(rec["chk"].get("H-04", {}).get("st") == "done1", "%s migration H-04" % label)
+        if "checks" in raw:
+            ok(rec["chk"].get("H-26", {}).get("st") == "done1" and "2건" in page.inner_text("#storewarn"), "v0.2 migration moves both checks and says so")
+        ctx.close()
+    # 2.2: a merge appends older entries after newer ones; the comparison must still be later minus earlier
+    v3 = {"v": 3, "env": {"fw": "4.0.0"}, "tut": {"F01": {"st": "fail", "t": "2026-12-01 10:00:00"}}, "steps": {"F01:1": "done"}, "chk": {"H-02": {"st": "fail", "t": "2026-12-01 10:00:00"}},
+          "diag": {"E04": [{"t": "2026-12-01 10:20:00", "stage": "조정 후", "s6": "-18", "s5": "-12"}, {"t": "2026-12-01 10:30:00", "stage": "반복 측정", "s6": "-17"}, {"t": "2026-12-01 10:00:00", "stage": "조정 전", "s6": "-10", "s5": "-12"}]},
+          "lvl": {}, "bpm": {"HYSTERIA": 87}, "ui": {}, "perf": {}, "prac": {}, "ts": {"env.fw": "2026-12-01 10:00:00", "bpm.HYSTERIA": "2026-12-01 10:00:00", "steps.F01:1": "2026-12-01 10:00:00"}}
     ctx = browser.new_context(**kw)
-    ctx.add_init_script("try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('flexrig.v1', JSON.stringify({'H-04': true}))}}catch(e){}")
+    ctx.add_init_script("try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('flexrig.v3', %s)}}catch(e){}" % json.dumps(json.dumps(v3)))
     page = ctx.new_page()
     page.goto(URL)
+    go(page, "#diag--item--E04")
+    dtxt = page.inner_text("[data-diff]")
+    ok("6현 −8.0" in dtxt and "5현 0.0" in dtxt and "조정 전" in dtxt and "조정 후" in dtxt, "6th-string diff sorted by time: before 10:00 -> after 10:20 (%r)" % dtxt)
+    other = {"app": "flexrig", "data": {"v": 3, "env": {"fw": "5.2.0"}, "tut": {"F01": {"st": "done", "t": "2026-12-01 10:05:00"}}, "steps": {}, "chk": {"H-02": {"st": "pass", "t": "2026-12-01 10:00:00"}},
+             "diag": {}, "lvl": {}, "bpm": {"HYSTERIA": 90}, "ui": {}, "perf": {}, "prac": {"P01": {"t": "2026-12-01 10:06:00", "st": "done"}},
+             "ts": {"env.fw": "2026-12-01 10:05:00", "bpm.HYSTERIA": "2026-12-01 10:05:00", "steps.F01:1": "2026-12-01 10:05:00"}}}
+    go(page, "#diag--records")
+    page.fill("#importbox", json.dumps(other, ensure_ascii=False))
+    page.locator("[data-importtxt]").click()
+    page.wait_for_timeout(100)
     rec = page.evaluate("() => window.FLEXAPP.REC()")
-    ok(rec["chk"].get("H-04", {}).get("st") == "done1", "v0.2 flexrig.v1 migration")
+    ok(rec["chk"]["H-02"]["st"] == "pass", "same time, different content: the incoming pass wins over fail")
+    ok(rec["tut"]["F01"]["st"] == "done", "newer tutorial result wins")
+    ok(rec["env"].get("fw") == "5.2.0" and rec["bpm"].get("HYSTERIA") == 90, "firmware 4.0.0 -> 5.2.0 and BPM 87 -> 90 arrive (env/bpm change times)")
+    ok("F01:1" not in rec["steps"], "a step cleared later on the other phone is cleared here too")
+    ok(rec["prac"].get("P01", {}).get("st") == "done", "practice record merges")
     ctx.close()
     for raw, want in (("{bad json", "읽지 못했습니다"), ('{"v":2,"chk":{}}', "v2")):
         ctx = browser.new_context(**kw)
@@ -259,70 +299,110 @@ def w5(browser, kw):
     ctx.close()
 
 
-def fs_press(page, n, hold_ms=60):
-    b = page.locator('[data-fs="%d"]' % n)
-    box = b.bounding_box()
-    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-    page.mouse.down()
-    page.wait_for_timeout(hold_ms)
-    page.mouse.up()
+def dv(page):
+    return page.evaluate("() => window.FLEXAPP.dev()")
+
+
+def dvc(page, cmd, a=None, b=None):
+    sel = '[data-dv="%s"]' % cmd + ('[data-a="%s"]' % a if a is not None else '') + ('[data-b="%s"]' % b if b is not None else '')
+    loc = page.locator(sel).first
+    loc.evaluate("el => el.scrollIntoView({block: 'center'})")
+    loc.click()
     page.wait_for_timeout(40)
 
 
+def fs_press(page, n, hold_ms=60):
+    b = page.locator('[data-dfs="%d"]' % n)
+    b.evaluate("el => el.scrollIntoView({block: 'center'})")
+    bb = b.bounding_box()
+    page.mouse.move(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 3)
+    page.mouse.down()
+    page.wait_for_timeout(hold_ms)
+    page.mouse.up()
+    page.wait_for_timeout(50)
+
+
+def combo(page, c):
+    """two pointers down at once (FS1+FS2 or FS2+FS3), as on the floor"""
+    page.evaluate("""c => { const a = document.querySelector('[data-dfs="' + c[0] + '"]'), b = document.querySelector('[data-dfs="' + c[1] + '"]');
+        const ev = (el, t, id) => el.dispatchEvent(new PointerEvent(t, {bubbles: true, cancelable: true, pointerId: id, isPrimary: id === 11}));
+        ev(a, 'pointerdown', 11); ev(b, 'pointerdown', 12); ev(a, 'pointerup', 11); ev(b, 'pointerup', 12); }""", c)
+    page.wait_for_timeout(50)
+
+
 def pedal(page, v):
-    page.evaluate("v => { const e = document.querySelector('#simpos'); e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); }", v)
+    page.evaluate("v => { const e = document.getElementById('dvexp'); e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); }", v)
     page.wait_for_timeout(30)
 
 
-def tslot(page, slot):
-    return page.get_attribute('#trainchain .tile[data-tslot="%d"]' % slot, "class")
+def traced(page, text, n=8):
+    return any(text in t["m"] for t in dv(page)["trace"][:n])
+
+
+def dv_reset(page, rig):
+    go(page, "#dev--" + rig)
+    dvc(page, "reset")
+    go(page, "#dev")
+    go(page, "#dev--" + rig)
 
 
 def w6(page, R):
-    go(page, "#rig--HYSTERIA--train")
-    ok("Global Settings" in page.inner_text("#trainhead"), "trainer labels the footswitch mode as a global setting")
+    dv_reset(page, "HYSTERIA")
+    d = dv(page)
+    ok(d["cur"]["id"] == "HYSTERIA" and d["scene"] == "A1 RIFF", "device loads HYSTERIA in its saved scene")
+    ok("Global Settings" not in page.inner_text("#dvstate") and "On Release" in page.inner_text("#dvstate"), "state strip shows the global footswitch setting")
     fs_press(page, 2)
-    ok("A2 CHORUS" in page.inner_text("#trainlog"), "trainer FS2 -> A2")
+    ok(dv(page)["scene"] == "A2 CHORUS", "FS2 -> A2 CHORUS")
     fs_press(page, 2, 1150)
-    ok("Bank B" in page.inner_text("#trainlog"), "trainer FS2 hold -> Bank B")
+    ok(dv(page)["bank"] == "B" and traced(page, "Bank B"), "FS2 hold -> Bank B (Global: FS2 hold = Bank A/B)")
     fs_press(page, 1)
-    ok("B1 BASS RIFF" in page.inner_text("#trainlog"), "trainer FS1 in bank B -> B1")
+    d = dv(page)
+    ok(d["scene"] == "B1 BASS RIFF", "FS1 in bank B -> B1")
+    sides = {i: s["side"] for i, s in enumerate(d["cur"]["slots"]) if s and s.get("x2") == "switch"}
+    ok(sides and all(v == "B" for v in sides.values()), "B1 switches the doubled amp and cab to B")
+    ok("8X10 BLUE LINE" in page.inner_text("#dvpath"), "screen shows the B cabinet")
     fs_press(page, 1)
-    ok("UNKNOWN" in page.inner_text("#trainlog").split("\n")[0], "trainer re-press -> UNKNOWN")
-    t5 = page.inner_text('#trainchain .tile[data-tslot="5"]')
-    ok("8X10 BLUE LINE" in t5, "trainer shows B cabinet after B1")
-    # pedal input updates the tiles; Toe Up = 0 % bypasses after Off Delay
+    ok(traced(page, "H-06", 2) or any(t["ref"] == "H-06" for t in dv(page)["trace"][:2]), "re-press of the lit scene is H-06 (not invented)")
+    # Auto-Engage: pedal movement switches Chord Wham on (X-02), Toe Up 0 % bypasses after Off Delay
     ex = R["HYSTERIA"]["expression"]["pedals"]["A"]
     slot, delay = ex["targets"][0]["slot"], ex["offDelay_ms"]
-    page.locator("[data-simreset]").click()
-    ok("auto" in tslot(page, slot), "auto-engage tile starts bypassed")
-    pedal(page, 50)
-    ok("on" in tslot(page, slot).split(), "pedal input switches the Auto-Engage tile on")
-    ok("[추론" in page.inner_text("#trainlog").split("\n")[0], "engage-on-movement is tagged [추론]")
-    ok(page.locator("#simpos").count() == 1, "slider survives the update")
-    pedal(page, 0)
-    page.wait_for_timeout(delay + 150)
-    ok("auto" in tslot(page, slot), "Toe Up (0 %%) bypasses after %d ms" % delay)
-    ok("바이패스" in page.inner_text("#trainlog").split("\n")[0], "bypass logged")
-    # a pending Off Delay must not redraw the next rig
-    pedal(page, 50)
-    pedal(page, 0)
-    go(page, "#rig--LEMON--train")
-    page.wait_for_timeout(delay + 150)
-    ok(page.locator("#trainchain .tile").count() == len(R["LEMON"]["blocks"]), "Off Delay timer leaves the next rig alone")
-    ok("Off Pos" not in page.inner_text("#trainlog"), "LEMON log has no HYSTERIA entries")
-    go(page, "#rig--CORE-ALT-LITE--train")
     fs_press(page, 2, 1150)
-    ok("Hold 기능 없음" in page.inner_text("#trainlog"), "On Press hold disabled")
-    ok("A2 FUZZ" in page.inner_text("#trainlog"), "On Press acts on press")
+    pedal(page, 50)
+    d = dv(page)
+    ok(d["cur"]["slots"][slot - 1]["on"], "pedal input switches the Auto-Engage block on")
+    ok(d["trace"][0]["ref"] == "X-02" or any(t["ref"] == "X-02" for t in d["trace"][:3]), "engage-on-movement is tagged X-02")
+    pedal(page, 0)
+    page.wait_for_timeout(delay + 200)
+    ok(not dv(page)["cur"]["slots"][slot - 1]["on"], "Toe Up (0 %%) bypasses after %d ms" % delay)
+    pedal(page, 50)
+    pedal(page, 0)
+    combo(page, "23")
+    page.wait_for_timeout(delay + 200)
+    d = dv(page)
+    ok(d["cur"]["id"] != "HYSTERIA", "FS2+FS3 -> next rig")
+    ok(not any("바이패스" in t["m"] and "Off Pos" in t["m"] for t in d["trace"][:3]), "a pending Off Delay does not act on the next rig")
+    # On Press: no holds, acts on press
+    dv_reset(page, "CORE-ALT-LITE")
+    dvc(page, "menu")
+    dvc(page, "menugo", "global")
+    dvc(page, "gset", "fn", "On Press")
+    dvc(page, "back")
+    dvc(page, "back")
+    fs_press(page, 2, 1150)
+    d = dv(page)
+    ok(d["bank"] == "A" and d["scene"] == "A2 FUZZ", "On Press: FS2 acts on press, the hold does nothing (bank %s, scene %s)" % (d["bank"], d["scene"]))
+    dvc(page, "menu")
+    dvc(page, "menugo", "global")
+    dvc(page, "gset", "fn", "On Release")
+    ok(dv(page)["g"]["fn"] == "On Release", "global setting restored")
 
 
 def w7(page):
     go(page, "#doc--04")
     ok("E11" in page.inner_text("article.doc"), "doc 04 rendered with generated E table")
     ok(page.locator("article.doc table").count() >= 3, "doc tables rendered")
-    go(page, "#doc--hysteria")
-    ok("8X10 BLUE LINE" in page.inner_text("article.doc"), "HYSTERIA.md generated chain")
+    go(page, "#doc--19")
+    ok("8X10 BLUE LINE" in page.inner_text("article.doc") and "HY-04" in page.inner_text("article.doc"), "doc 19 carries the merged Hysteria chapter (blocks, HY records)")
     go(page, "#learn--tut--F02")
     links = page.locator('#view a[href^="#doc--"]').count() + page.locator('#view a[href^="#diag--item--"]').count()
     ok(links >= 1, "tutorial text links to docs/checks")
@@ -347,8 +427,10 @@ def w7(page):
 ROUTES = ["#home", "#learn--first", "#learn--tut--F07", "#learn--tones", "#learn--tone--D11", "#learn--effects", "#learn--model--k-drive", "#rig", "#rig--LEMON",
           "#rig--HYSTERIA--blocks", "#rig--LEMON--diff", "#rig--HYSTERIA--train", "#rig--MASTER-D--pedal", "#rig--LEMON--level",
           "#rig--ASSASSIN--cue", "#rig--YOU--check", "#diag", "#diag--item--E04", "#diag--checks", "#diag--troubles", "#diag--records",
-          "#find", "#doc--19", "#doc--07", "#file--sources-license-headrush-core-toolkit-txt"]
-VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file")
+          "#find", "#doc--19", "#doc--07", "#file--sources-license-headrush-core-toolkit-txt", "#rig--HYSTERIA--cue",
+          "#play--LEMON-DT", "#play--MASTER-D", "#send", "#send--HYSTERIA",
+          "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--conn", "#dev--task--P01"]
+VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev")
 RESERVED = ("settings", "sidebar", "customize", "upgrade", "downloads")
 
 
@@ -407,6 +489,15 @@ def w10(browser, kw):
     sets = page.evaluate("() => window.__dbsets")
     ok(len(sets) >= 1 and sets[-1][0] == "data/users/u1/flexrig", "change written to data/users/<id>/flexrig")
     ok(sets and '"H-25"' in sets[-1][1]["json"] and '"H-01"' in sets[-1][1]["json"], "written document holds old and new records")
+    # GPT review 2.3: another phone writes in between; the next save reads, merges, then writes (no blind overwrite)
+    page.evaluate("""() => { const p = 'data/users/u1/flexrig', d = window.__dbdocs[p], r = JSON.parse(d.json);
+        r.chk['H-26'] = {st: 'pass', t: '2099-01-01 00:00:00'}; r.env.fw = '5.2.1'; r.ts = r.ts || {}; r.ts['env.fw'] = '2099-01-01 00:00:00';
+        window.__dbdocs[p] = {v: 3, app: 'flexrig', json: JSON.stringify(r)}; }""")
+    page.select_option('select[data-f="st"]', "pass")
+    page.wait_for_timeout(1200)
+    last = json.loads(page.evaluate("() => window.__dbsets[window.__dbsets.length - 1][1].json"))
+    ok(last["chk"].get("H-26", {}).get("st") == "pass" and last["chk"].get("H-25", {}).get("st") == "pass" and last["env"].get("fw") == "5.2.1", "save merges the other phone's H-26 and firmware before writing")
+    ok(page.evaluate("() => window.FLEXAPP.REC().chk['H-26'].st") == "pass", "merged record also lands on this phone")
     go(page, "#diag--records")
     ok("계정 저장소" in page.inner_text("#view"), "records screen names the account store")
     ok(page.locator("#savefile").is_visible(), "file save offered with the downloads capability")
@@ -441,12 +532,313 @@ def w11(page, R):
     ok(page.input_value("#bpm") == "100", "ASSASSIN keeps its own BPM")
     ok(page.locator("#theme").count() == 0, "no theme switch (the viewer sets data-theme)")
     page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
-    ok(page.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(17, 18, 20)", "data-theme=dark honoured")
+    ok(page.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(18, 20, 23)", "data-theme=dark honoured")
     page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
 
 
+def songs():
+    return json.load(open(os.path.join(ROOT, "data", "songs.json"), encoding="utf-8"))
+
+
+def w12(page, R):
+    S = {s["rig"]: s for s in songs()["songs"]}
+    font = page.evaluate("() => getComputedStyle(document.body).fontFamily")
+    ok("Apple SD Gothic Neo" in font.split(",")[0], "body font starts with Apple SD Gothic Neo (%s)" % font[:40])
+    # sections list = songs.json perform, first row = the rig's saved scene, bank change computed
+    go(page, "#rig--LEMON--cue")
+    secs = S["LEMON"]["perform"]["sections"]
+    ok(page.locator("#view .secs li").count() == len(secs), "LEMON sections listed (%d)" % len(secs))
+    txt = page.inner_text("#view .secs")
+    ok("Rig 불러온 상태 그대로" in txt and "FS2 길게 → Bank B, FS1" in txt and "FS2 길게 → Bank A, FS2" in txt, "LEMON switch column computed (bank B and back)")
+    go(page, "#rig--LEMON-DT--cue")
+    ok("Am G F C F" in page.inner_text("#view .secs") and "F#m D E A D" in page.inner_text("#view .secs"), "LEMON-DT shows hand shapes a semitone up")
+    # stage view
+    go(page, "#play--HYSTERIA")
+    hs = S["HYSTERIA"]["perform"]["sections"]
+    ok(page.locator("#stage").is_visible() and not page.locator(".tabs").is_visible(), "stage view hides the tab bar")
+    ok(page.inner_text("#stage h2.sec") == hs[0]["name"], "stage starts at the first section")
+    page.locator("[data-pnext]").click()
+    ok(page.inner_text("#stage h2.sec") == hs[1]["name"], "다음 moves on")
+    page.keyboard.press("ArrowRight")
+    ok(page.inner_text("#stage h2.sec") == hs[2]["name"] and "FS2 → A2 CHORUS" in page.inner_text("#stage .press"), "arrow key moves on, press row shows FS2 → A2 CHORUS")
+    page.keyboard.press("PageUp")
+    ok(page.inner_text("#stage h2.sec") == hs[1]["name"], "PageUp goes back (page-turner pedal)")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowUp")
+    ok(page.inner_text("#stage h2.sec") == hs[1]["name"], "Down/Up arrows (AirTurn default mode) move and come back")
+    page.locator("[data-plock]").click()
+    ok("locked" in page.get_attribute("#stage", "class") and page.locator("[data-pnext]").is_disabled(), "lock disables the touch buttons")
+    page.keyboard.press("ArrowRight")
+    ok(page.inner_text("#stage h2.sec") == hs[2]["name"], "keys still work while locked")
+    for _ in range(len(hs)):
+        page.keyboard.press("ArrowRight")
+    ok("Assassin" in page.inner_text("#stage .nxt"), "last section offers the next song of the setlist (Assassin)")
+    go(page, "#play--MASTER-D")
+    ok(page.inner_text("#stage h2.sec") == list(R["MASTER-D"]["scenes"])[0], "core rig: stage walks the scenes")
+    # section editor: save, persist, reset
+    go(page, "#rig--HYSTERIA--cue")
+    page.locator('[data-secedit="0"]').click()
+    page.fill("#se-name", "테스트 인트로")
+    page.select_option("#se-scene", "A3 SOLO")
+    page.locator("[data-secsave]").click()
+    page.wait_for_timeout(50)
+    first = page.inner_text("#view .secs li >> nth=0")
+    ok("테스트 인트로" in first and "FS3 → A3 SOLO" in first, "edited section saved with a recomputed switch (%r)" % first[:60])
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#rig--HYSTERIA--cue")
+    ok("테스트 인트로" in page.inner_text("#view .secs"), "edited sections survive a reload")
+    page.locator("[data-secreset]").click()
+    page.locator("[data-secreset]").click()
+    ok("테스트 인트로" not in page.inner_text("#view .secs"), "처음 순서로 restores songs.json")
+    # send screen: entry sheet mirrors the rig
+    go(page, "#send--HYSTERIA")
+    v = page.inner_text("#view")
+    ok("Dropbox" in v and "H-33" in v, "send screen explains the Dropbox target and H-33")
+    rows = page.locator("#view table").first.locator("tbody tr").count()
+    ok(rows == len(R["HYSTERIA"]["blocks"]), "entry sheet lists every block (%d)" % rows)
+    sc = page.locator("#view table").nth(1).locator("tbody tr").count()
+    ok(sc == len(R["HYSTERIA"]["scenes"]), "entry sheet lists every scene (%d)" % sc)
+    ok("8X10 BLUE LINE" in v and "638" in v, "entry sheet shows the B cab and the 638 ms delay")
+    # accessory bar and Korean status names
+    go(page, "#rig--ASSASSIN")
+    ok(page.locator("#acc").is_visible() and "Assassin" in page.inner_text("#acc"), "accessory bar shows the last rig")
+    ok(page.locator('#acc a[href="#play--ASSASSIN"]').count() == 1, "accessory opens the stage view")
+    ok("실기 확인 필요" in page.inner_text("#view") and "HARDWARE TEST REQUIRED" not in page.inner_text("#view"), "status capsules read in Korean")
+
+
+def w13(browser, kw, R):
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    # UI-03 one tap selects without redrawing the slot, a second tap opens the block (index + time, not element identity)
+    dv_reset(page, "HYSTERIA")
+    page.evaluate("() => { document.querySelector('[data-dslot=\"1\"]').__mark = 1; }")
+    page.locator('[data-dslot="1"]').click()
+    ok(dv(page)["ui"]["sel"] == 1 and page.evaluate("() => document.querySelector('[data-dslot=\"1\"]').__mark === 1"), "UI-03 first tap selects in place")
+    ok(page.locator('#dvselbar [data-dv="onoff"]').count() == 1, "UI-03 On/Off appears after one tap")
+    page.locator('[data-dslot="1"]').click()
+    ok(dv(page)["ui"]["scr"] == "block", "UI-03 second tap opens block settings")
+    dvc(page, "back")
+    # UI-13 scene keeps the rig, On/Off has no asterisk, deleting a block does; another rig asks; discard restores
+    fs_press(page, 2)
+    d = dv(page)
+    ok(d["scene"] == "A2 CHORUS" and d["cur"]["id"] == "HYSTERIA" and not d["star"], "UI-13 scene change keeps the rig name and no *")
+    page.locator('[data-dslot="7"]').click()
+    dvc(page, "onoff")
+    ok(not dv(page)["star"] and dv(page)["changed"], "UI-13 On/Off: changed but no *")
+    page.wait_for_timeout(450)
+    page.locator('[data-dslot="7"]').click()
+    page.locator('[data-dslot="7"]').click()
+    ok(dv(page)["ui"]["scr"] == "block", "block settings for slot 8")
+    dvc(page, "bdel")
+    d = dv(page)
+    ok(d["star"] and d["cur"]["slots"][7] is None and "*" in page.inner_text(".s-name"), "UI-13 block delete shows *")
+    combo(page, "23")
+    ok((dv(page)["ui"].get("dlg") or {}).get("t") == "unsaved", "UI-13 * + next rig -> Cancel/Save New Rig/Save/Discard")
+    dvc(page, "dlg", "cancel")
+    ok(dv(page)["cur"]["id"] == "HYSTERIA" and dv(page)["star"], "Cancel stays")
+    combo(page, "23")
+    dvc(page, "dlg", "discard")
+    ok(dv(page)["cur"]["id"] == "MOTP", "Discard loads the next rig (MOTP)")
+    combo(page, "12")
+    d = dv(page)
+    ok(d["cur"]["id"] == "HYSTERIA" and d["cur"]["slots"][7] is not None and d["scene"] == "A1 RIFF" and not d["star"], "UI-13 back to HYSTERIA: saved state, block back, saved scene")
+    # UI-10 Bank A/B; Momnt keeps the block on only while held and drops the hold function
+    dvc(page, "hwmenu")
+    dvc(page, "hw")
+    dvc(page, "fsbox", "1")
+    u = [x for x in dv(page)["cur"]["slots"] if x and x["name"] == "Tape Echo"][0]["u"]
+    dvc(page, "pickb", u)
+    dvc(page, "pickp", "On")
+    dvc(page, "fsmode", "1")
+    ok(dv(page)["cur"]["fs"]["A"][1]["mode"] == "Momnt" and dv(page)["star"], "UI-10 FS2 = Tape Echo Momnt (Hardware Assign change -> *)")
+    dvc(page, "back")
+    b = page.locator('[data-dfs="2"]')
+    b.evaluate("el => el.scrollIntoView({block: 'center'})")
+    bb = b.bounding_box()
+    page.mouse.move(bb["x"] + bb["width"] / 2, bb["y"] + 20)
+    page.mouse.down()
+    page.wait_for_timeout(1200)
+    d = dv(page)
+    i = [k for k, x in enumerate(d["cur"]["slots"]) if x and x["u"] == u][0]
+    ok(d["cur"]["slots"][i]["on"] and d["bank"] == "A", "UI-10 Momnt: on while held, no Bank A/B hold")
+    page.mouse.up()
+    page.wait_for_timeout(60)
+    ok(not dv(page)["cur"]["slots"][i]["on"], "UI-10 Momnt: off on release")
+    combo(page, "23")
+    dvc(page, "dlg", "discard")
+    # UI-11 the same FS2 press in Stomp, Rig, Hybrid and Setlist modes
+    dv_reset(page, "HYSTERIA")
+    fs_press(page, 2)
+    r_stomp = dv(page)["scene"]
+    fs_press(page, 1, 1150)
+    ok(dv(page)["ui"]["mode"] == 1, "UI-11 FS1 hold opens the mode selection")
+    fs_press(page, 2)
+    ok(dv(page)["mode"] == "rig", "UI-11 FS2 -> Rig mode")
+    fs_press(page, 2)
+    r_rig = dv(page)["cur"]["id"]
+    fs_press(page, 1, 1150)
+    fs_press(page, 3)
+    fs_press(page, 1)
+    ok(dv(page)["mode"] == "hybrid", "UI-11 FS1 hold, FS3, FS1 -> Hybrid")
+    fs_press(page, 2)
+    r_hyb = dv(page)["cur"]["id"]
+    fs_press(page, 1, 1150)
+    fs_press(page, 2, 1150)
+    ok(dv(page)["mode"] == "setlist", "UI-11 FS1 hold, FS2 hold -> Setlist")
+    s0 = dv(page)["setShown"]
+    fs_press(page, 2)
+    r_set = dv(page)["setShown"]
+    ok(r_stomp == "A2 CHORUS" and r_rig == "ASSASSIN" and r_hyb == "ANNIE" and r_set != s0, "UI-11 FS2: scene %s / rig %s / previous rig %s / setlist %s" % (r_stomp, r_rig, r_hyb, r_set))
+    fs_press(page, 1)
+    ok(dv(page)["list"] == 1 and dv(page)["mode"] == "rig" and any(t["ref"] == "H-36" for t in dv(page)["trace"][:12]), "setlist entered (H-36 marks the mode after entering)")
+    fs_press(page, 2)
+    ok(traced(page, "[Empty]"), "[Empty] slot in Rig mode does nothing (S01 4.9)")
+    # UI-12 No Change: the result of C depends on the scene before it
+    dv_reset(page, "HYSTERIA")
+    st = R["HYSTERIA"]["scenes"]
+    diff = [k for k in st["A1 RIFF"] if k.isdigit() and st["A1 RIFF"][k] in "OX" and st["A2 CHORUS"].get(k) in "OX" and st["A1 RIFF"][k] != st["A2 CHORUS"][k]]
+    k = diff[0]
+    dvc(page, "hwmenu")
+    dvc(page, "hw")
+    dvc(page, "scedit", "2")
+    for _ in range(3):
+        if (dv(page)["cur"]["scenes"][2]["st"].get("b" + k)) == "-":
+            break
+        dvc(page, "scst", "b" + k)
+    ok(dv(page)["cur"]["scenes"][2]["st"]["b" + k] == "-", "slot %s set to No Change in A3" % k)
+    dvc(page, "back")
+    dvc(page, "back")
+    fs_press(page, 1)
+    fs_press(page, 3)
+    v1 = dv(page)["cur"]["slots"][int(k) - 1]["on"]
+    fs_press(page, 2)
+    fs_press(page, 3)
+    v2 = dv(page)["cur"]["slots"][int(k) - 1]["on"]
+    ok(v1 != v2 and traced(page, "No Change"), "UI-12 A1->A3 and A2->A3 differ for the No Change block")
+    combo(page, "23")
+    dvc(page, "dlg", "discard")
+    # UI-07 EXP modes: Classic 1, Advanced 4, Auto-Engage 2; editing side is not the active side
+    dv_reset(page, "HYSTERIA")
+    dvc(page, "hwmenu")
+    dvc(page, "hw")
+    n_on = lambda: page.locator('[data-dv="expbox"]:not([disabled])').count()
+    ok(n_on() == 2, "UI-07 Auto-Engage: 2 boxes")
+    dvc(page, "expmode")
+    ok(dv(page)["cur"]["exp"]["mode"] == "Classic" and n_on() == 1, "UI-07 Classic: 1 box")
+    dvc(page, "expmode")
+    ok(n_on() == 4, "UI-07 Advanced: 4 boxes")
+    dvc(page, "expedit", "B")
+    ok(dv(page)["ui"]["expEdit"] == "B" and dv(page)["expSide"] == "A", "UI-07 editing pedal B while pedal A stays active")
+    dvc(page, "back")
+    combo(page, "23")
+    dvc(page, "dlg", "discard")
+    # UI-08 toe switch only at 100 %; UI-04 volume 0 = silence, and where it stops
+    dv_reset(page, "LEMON")
+    for v, want in ((0, "A"), (50, "A"), (100, "B")):
+        pedal(page, v)
+        dvc(page, "toe")
+        ok(dv(page)["expSide"] == want, "UI-08 toe at %d %% -> pedal %s" % (v, want))
+    dv_reset(page, "LEMON")
+    pedal(page, 0)
+    d = dv(page)
+    ok(d["out"]["v"] == 0 and "볼륨" in d["out"]["why"] and "볼륨" in page.inner_text("#dvstate"), "UI-04 volume pedal 0 %: OUT 0 and the reason shown")
+    go(page, "#dev--conn")
+    ok("Rig 블록" in page.inner_text(".chainx li.stop"), "UI-04 signal trace stops at the rig's volume block, before MAIN/cable")
+    go(page, "#dev")
+    dvc(page, "menu")
+    dvc(page, "menugo", "global")
+    dvc(page, "gset", "tuner0", "On")
+    dvc(page, "back")
+    dvc(page, "back")
+    pedal(page, 40)
+    pedal(page, 0)
+    ok(dv(page)["tuner"]["on"], "UI-04 Engage Tuner when Vol. is at 0% opens the tuner")
+    fs_press(page, 3)
+    ok(not dv(page)["tuner"]["on"], "tuner FS3 exit")
+    dvc(page, "menu")
+    dvc(page, "menugo", "global")
+    dvc(page, "gset", "tuner0", "Off")
+    # UI-05 five paths x 14 slots, MIX join on split paths
+    dv_reset(page, "HYSTERIA")
+    dvc(page, "plus")
+    dvc(page, "newrig")
+    for pid, split in (("S", False), ("M343", True), ("M533", True), ("M723", True), ("I", True)):
+        dvc(page, "pathmenu")
+        dvc(page, "setpath", pid)
+        ok(page.locator("#dvpath [data-dslot]").count() == 14 and (page.locator("#dvpath .mix").count() == 1) == split, "UI-05 path %s: 14 slots, MIX %s" % (pid, split))
+    ok(any(t["ref"] == "H-37" for t in dv(page)["trace"][:3]), "path change relayout marked H-37")
+    # UI-06 tails: rig switch with TAIL on/off, and the four combinations + constraints in the lab
+    dv_reset(page, "HYSTERIA")
+    dvc(page, "tail")
+    combo(page, "23")
+    ok(traced(page, "이어짐"), "UI-06 TAIL on: tails continue into the next rig")
+    combo(page, "12")
+    combo(page, "23")
+    ok(traced(page, "끊김"), "UI-06 TAIL off (saved state): tails cut")
+    go(page, "#dev--lab--tail")
+    def labset(k, key, v):
+        page.evaluate("a => { const e = document.querySelector('[data-lab=\"' + a[0] + '\"][data-k=\"' + a[1] + '\"]'); e.value = a[2]; e.dispatchEvent(new Event('input', {bubbles: true})); }", [k, key, v])
+    labset("tail", "fx", 0)
+    ok("H-38" in page.inner_text("#labviz-tail .cur"), "UI-06 rig TAIL on + block Tails off -> hardware check H-38")
+    labset("tail", "rig", 0)
+    ok("끊김" in page.inner_text("#labviz-tail"), "UI-06 both off -> cut")
+    labset("tail", "nam", 1)
+    ok("NAM" in page.inner_text("#labviz-tail p:last-of-type"), "UI-06 NAM blocks rig-switch tails")
+    labset("tail", "nam", 0)
+    labset("tail", "loop", 1)
+    ok("FX Loop" in page.inner_text("#labviz-tail p:last-of-type"), "UI-06 FX Loop / USB Audio stop tails")
+    # UI-09 Wham: semitones at 0 / 50 / 100 %
+    go(page, "#dev--lab--pitch")
+    for iv, pos, st_, ratio in ((-24, 50, "−12 반음", "×0.500"), (-12, 100, "−12 반음", "×0.500"), (12, 50, "+6 반음", "×1.414"), (24, 100, "+24 반음", "×4.000"), (24, 0, "0 반음", "×1.000")):
+        labset("pitch", "iv", iv)
+        labset("pitch", "pos", pos)
+        t = page.inner_text("#dvpitch")
+        ok(st_ in t and ratio in t, "UI-09 %+d st at %d %% -> %s %s (%r)" % (iv, pos, st_, ratio, t))
+    labset("pitch", "par", 1)
+    ok("원음과 섞여" in page.inner_text("#labviz-pitch"), "UI-05 pitch on one split path mixes with the dry path")
+    # UI-14 BPM 120 -> 500 / 375 / 166.7 ms
+    go(page, "#dev--lab--tempo")
+    labset("tempo", "bpm", 120)
+    cells = {n: page.inner_text('#labviz-tempo [data-note="%s"]' % n) for n in ("1/4", "1/8.", "1/8T")}
+    ok(cells == {"1/4": "500 ms", "1/8.": "375 ms", "1/8T": "166.7 ms"}, "UI-14 120 BPM %r" % cells)
+    # UI-02 keyboard and reduced motion
+    dv_reset(page, "HYSTERIA")
+    page.locator('[data-dfs="2"]').focus()
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(50)
+    ok(dv(page)["scene"] == "A2 CHORUS", "UI-02 Enter on FS2 presses it")
+    page.keyboard.down("Enter")
+    page.wait_for_timeout(1150)
+    page.keyboard.up("Enter")
+    ok(dv(page)["bank"] == "B", "UI-02 holding Enter for 1 s is a hold")
+    page.emulate_media(reduced_motion="reduce")
+    ok(page.evaluate("() => getComputedStyle(document.querySelector('.fsw .cap')).transitionDuration") in ("0s", "0s, 0s"), "UI-02 reduced motion: no transitions")
+    page.emulate_media(reduced_motion="no-preference")
+    # UI-15 references: every check ID the device cites exists; every S01 reference is a section number
+    js = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
+    checks = {it["id"] for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for it in g["items"]}
+    import re as _re
+    cited = set(_re.findall(r"'([HXSNM]-\d{2})'", js[js.index("virtual Flex Prime (v0.4.0)"):]))
+    ok(cited and cited <= checks, "UI-15 cited checks exist (missing: %s)" % sorted(cited - checks))
+    s01 = set(_re.findall(r"'S01 ([0-9.]+)'", js))
+    ok(s01 and all(_re.match(r"^[34]\.\d+(\.\d+)?$", x) for x in s01), "UI-15 S01 references are section numbers %s" % sorted(s01)[:5])
+    # practice task: P01 is checked step by step and recorded
+    go(page, "#dev--task--P01")
+    ok(page.locator(".coach li.cur").count() == 1, "P01 coach shown")
+    dvc(page, "hwmenu")
+    dvc(page, "hw")
+    dvc(page, "back")
+    ok(page.evaluate("() => window.FLEXAPP.REC().prac.P01 && window.FLEXAPP.REC().prac.P01.st") == "done" and page.locator(".coach.done").count() == 1, "P01 completed and recorded")
+    ok(not errs, "W13 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
-    sizes = [(320, 640), (375, 667), (390, 844), (430, 932), (844, 390)]
+    sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
         ctx = browser.new_context(viewport={"width": w, "height": h}, has_touch=True)
         page = ctx.new_page()
@@ -501,11 +893,13 @@ def main():
             w7(page)
             w9(page)
             w11(page, R)
+            w12(page, R)
             ok(not external, "%s network requests: %s" % (name, external[:3]))
             ok(not errs, "%s page errors: %s" % (name, errs[:3]))
             ctx.close()
             w5(browser, kw)
             w10(browser, kw)
+            w13(browser, kw, R)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

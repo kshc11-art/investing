@@ -1,6 +1,6 @@
 # 05_YAMAHA_THRII_MANUAL — THR-II 분석과 Flex Prime 연결
 
-- 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (R02 버전 확인, R03 스피커 사양, 헤드룸 해석, 6장 본체 조작·앰프 24종, 독립 검토 5: 버전 확인을 "시도(미확인)"로, 전원 ON 조합 경고 추가)
+- 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (R02 버전 확인, R03 스피커 사양, 헤드룸 해석, 6장 본체 조작·앰프 24종, 독립 검토 5: 버전 확인을 "시도(미확인)"로, 전원 ON 조합 경고 추가), v0.3.1 개정 (2026-11-29, 심층 조사: Extended Stereo·헤드폰 근거 정정(A5), Input Level·+18 dBu 표현, Auto Power Off 근거, 4장 DI·FX 루프·4케이블·잡음 행)
 - 근거 자료: Yamaha THR30II Wireless / THR10II Wireless / THR10II Reference Manual (F0, 2025-03 발행) [S20], Flex Prime User Guide v5.2.0 [S01]
 - 근거 표기: [공식] [리뷰] [사용자] [추론] [실험값] [실기확인] [확인불가] — 정의는 00_MASTER_INDEX 참조
 
@@ -47,16 +47,17 @@ AUX IN ─┐                                    ├─► Extended Stereo** ─
 BT IN  ─┼─► [AUDIO 노브] ────────────────────┘
 USB IN ─┘
 *  Compressor·Noise Gate는 THR Remote 앱에서만 조작 [공식]
-** Extended Stereo는 헤드폰을 꽂으면 꺼짐 [공식]
+** Extended Stereo: AUX·USB·Bluetooth와 기타 리버브에 적용 [공식 p.4] / PHONES에 꽂으면 스피커가 꺼짐 [공식 p.5] — Extended Stereo도 꺼지는지는 매뉴얼에 없음 [실기확인]
 USB OUT : 기타 경로 (Direct/처리음 선택, 앱 제어) — AUX 입력은 USB로 보내지지 않음 [공식]
 LINE OUT: THR30II Wireless만, GUITAR 노브와 무관한 고정 레벨 [공식]
 ```
 
 - 순서 주의 [공식 흐름도, 매뉴얼 19쪽]: 노이즈 게이트와 모듈레이션(EFFECT)은 **스피커 시뮬레이터 뒤**에 있음 → 게이트는 앰프에서 늘어난 잡음까지 포함해 판단
-- Extended Stereo는 AUX·USB·Bluetooth 소리와 기타 리버브(Wet)에 적용되고, 헤드폰을 꽂으면 꺼짐 [공식]
+- Extended Stereo는 AUX·USB·Bluetooth 소리와 기타 리버브(Wet)에 적용 [공식 S20 p.4], PHONES에 플러그를 꽂으면 스피커 소리가 꺼짐 [공식 S20 p.5]
+  - 헤드폰에서도 Extended Stereo가 꺼지는지는 매뉴얼(F0 p.4·p.19)과 시리즈 매뉴얼 [S83]에 없음 → [실기확인] (v0.3.1 정정: 이전 판은 [공식]으로 잘못 표기)
 - Extended Stereo 전환: TAP/TUNER 버튼을 3초 이상 누름, 기본값 On, 전원을 꺼도 설정 유지 [공식]
 - 튜너 동작 중에는 기타 소리만 뮤트되고 AUX·USB·Bluetooth 소리는 계속 나옴 [공식]
-- 공칭 입력 레벨: GUITAR IN −10 dBu, AUX IN −10 dBu / PHONES 출력 10 mW [공식]
+- 입력 레벨(사양표 표기 "Input Level"): GUITAR IN −10 dBu, AUX IN −10 dBu / PHONES 출력 10 mW [공식 S20 p.17] — 공칭(평소 기준)인지 최대인지는 사양표에 없음, 공칭으로 읽는 것은 [추론]
 
 ### 2.1 경로별 적용 기능
 
@@ -125,12 +126,14 @@ LINE OUT: THR30II Wireless만, GUITAR 노브와 무관한 고정 레벨 [공식]
   - **Auto Power Off**: THR-II를 약 20분 조작하지 않으면 꺼짐 [공식] → 방식 A는 THR 본체를 만지지 않으므로 연습 중 꺼질 수 있음
     - 끄기·켜기: USER MEMORY [1]·[2]·[4] 버튼을 동시에 길게 누름 (짧게 동시에 누르면 현재 설정 표시) [공식]
     - AUX로 소리가 계속 들어오는 상태가 "조작"으로 인정되는지는 미기재 [실기확인]
+    - 매뉴얼 주의문: 컴퓨터를 연결해 쓸 때 자동으로 꺼지지 않게 하려면 Auto Power Off를 끔 [공식 S20 p.10] → 신호 입력은 조작으로 치지 않는 쪽에 가까움 [추론] → 긴 연습 전에 해제
 
 ### 3.3 방식 B
 
 - 장점: Global EQ가 확실히 적용되어 "THR-II + 방" 보정을 모든 Rig에 한 번에 적용 [공식]
-- 단점: Y케이블 구매 필요, Main Out Level을 Line으로 두면 −10 dBu 입력에 약 28 dB 높은 최대 레벨이 들어가 과부하 위험 [추론: +18 dBu − (−10 dBu)]
-  - 주의: +18 dBu는 Flex의 **최대 출력**, −10 dBu는 THR AUX의 **공칭(평소) 입력** → 두 값의 차이(28 dB)는 THR 입력이 클리핑까지 남긴 실제 헤드룸과 같지 않음 (THR AUX 최대 입력 레벨은 미공개) [추론]
+- 단점: Y케이블 구매 필요, Main Out Level을 Line으로 두면 표기값 기준 약 28 dB 높은 레벨이 −10 dBu 입력에 들어가 과부하 위험 [추론: +18 dBu − (−10 dBu)]
+  - 주의: +18 dBu는 Flex 매뉴얼의 표기값("the output level will be +18 dBu" — 최대치로 추정 [추론], [공식 S01 4.19.2]), −10 dBu는 THR 사양표의 "Input Level"(공칭인지 최대인지 미기재) → 두 값의 차이(28 dB)는 THR 입력이 클리핑까지 남긴 실제 헤드룸과 같지 않음 (THR AUX 최대 입력 레벨은 미공개) [추론]
+  - 사용자 보고: 모델러 → THR AUX는 "THR을 먼저 올리고 모델러를 조금씩", 아주 크게 밀면 THR이 찌그러졌다는 경험 [사용자 S82]
 - 설정: Main Out Level = Amp, Flex Main 9~11시에서 시작
 
 ### 3.4 방식 C (모노 대안)
@@ -155,16 +158,26 @@ LINE OUT: THR30II Wireless만, GUITAR 노브와 무관한 고정 레벨 [공식]
 
 ---
 
-## 4. 합주실·공연 전환 [추론]
+## 4. 합주실·공연 전환
 
-| 현장 장비 | 연결 | Flex 설정 |
-|---|---|---|
-| PA·믹서·FRFR | Main Out L/R → DI 또는 믹서 라인 입력 | Main Out Level = Line, Rig 그대로 |
-| 합주실 기타 앰프 (FX Loop 있음) | Main Out (Mono) L → 앰프 FX Return | Main Out Level = Amp, Rig의 Cab 블록 Off, 앰프 프리앰프 우회 |
-| 합주실 기타 앰프 (Loop 없음, 클린 채널) | Main Out (Mono) L → 앰프 INPUT | Main Out Level = Amp, Rig의 Amp·Cab 블록 Off (방식 D와 동일) |
-| THR-II를 그대로 가져감 | 방식 A | 20~30 W라 드럼과 합주하기에는 음량 부족 가능성 |
+- 레벨 규칙은 공식: FRFR·PA·믹서·오디오 인터페이스 = Line(+18 dBu, 기본), 전통 기타 앰프 = Amp(+6 dBu) [공식 S01 2.0·4.19.2]. Main Out Level은 L·R 공통
+- 앰프·캐비닛 블록을 언제 끄라는 Flex Prime 공식 문장은 없음 → 블록 열은 업계 관행에 따른 판단 [추론]
 
+| 현장 장비 | 연결 | Flex 설정 | 근거 |
+|---|---|---|---|
+| PA·믹서 라인 입력·FRFR·오디오 인터페이스 | Main Out L(Mono)/R → 라인 입력 (TRS) | Main Out Level = Line, Rig 그대로 (Amp·Cab 켬) | [공식], 블록 [추론] |
+| FOH, DI 경유 | 1/4" → DI → XLR | 공식 안내 없음 → Line + DI 패드, 또는 Amp로 시작 | [추론] |
+| 합주실 기타 앰프 (FX Loop 있음) | Main Out (Mono) L → 앰프 FX Return | 공식 구분 없음 → Amp로 시작, 앰프 루프가 라인 레벨이면 Line 검토 / Rig의 Cab 블록 Off, 앰프 블록은 켬 | [추론] |
+| 합주실 기타 앰프 (Loop 없음, 클린 채널) | Main Out (Mono) L → 앰프 INPUT | Main Out Level = Amp, Rig의 Amp·Cab 블록 Off (방식 D와 동일), 드라이브·공간계만 | [공식] 레벨, 블록 [추론] |
+| 4케이블(4CM) | 기타 → Flex Input / Flex FX Send → 앰프 INPUT / 앰프 FX SEND → Flex FX Return / Flex L(Mono) → 앰프 FX RETURN | Main Out = Amp, FX-Loop Level = Stomp로 시작, 빈 슬롯에 FX Loop 블록 = 앰프 프리앰프 자리(드라이브는 앞, 딜레이·리버브·모듈레이션은 뒤), Flex Amp·Cab 끔 | 배선 [공식, 타 기종 S73], 레벨·블록 [추론] |
+| THR-II를 그대로 가져감 | 방식 A | 20~30 W라 드럼과 합주하기에는 음량 부족 가능성 → 합주실에서는 FRFR·PA·무대 앰프 | [추론] |
+
+- 4케이블의 약점: FX Loop가 든 Rig는 잔향 스필오버가 꺼짐 [공식 S01 4.1.3], 접지 경로가 여럿이라 험이 생기기 쉬움 → 같은 멀티탭·짧은 케이블부터 [추론]
+- Line으로 둔 채 기타 앰프에 넣으면 스피커를 망가뜨릴 만큼 클 수 있다는 경고 [리뷰, 타 기종 S78] → 앰프 쪽은 항상 Amp부터
+- 잡음: Flex Prime 사양에 그라운드 리프트 스위치 없음 [공식 S01 5.1] → USB를 뽑아 보기 → DI 그라운드 리프트 → 같은 멀티탭 → 아이솔레이터 순서 [추론, 타 기종 사례 S84]
+- 전원 순서: Flex는 입력 기기를 먼저 꽂고 볼륨 0에서 켜고 끌 때도 0으로 [공식 S01 3.2], THR-II는 THR → 믹서 → 앰프(파워드 스피커) 순으로 켜고 역순으로 끔 [공식 S20 p.7]
 - 같은 Rig를 상황별로 쓰려면 Cab 블록 On/Off를 Scene이 아닌 **별도 Rig 사본**으로 관리하는 편이 실수 위험이 적음 [추론]
+  - 출력마다 다른 신호가 필요하면(FOH엔 캐비닛 포함, 무대 앰프엔 캐비닛 없이) Rig 사본 대신 분기 + 하드 팬 + Mix로 L·R을 나누는 방법도 있음 [공식 S67] — 단 Main Out Level은 L·R 공통 (09 문서 4.1)
 
 ---
 
@@ -204,7 +217,7 @@ LINE OUT: THR30II Wireless만, GUITAR 노브와 무관한 고정 레벨 [공식]
 | 사용자 메모리 불러오기 | 번호 버튼을 2초 미만으로 누름 |
 | 튜너 | TAP/TUNER 1초 → 끄기는 짧게 한 번 (튜너 중 기타 소리 뮤트, AUX·USB·BT는 계속 나옴) |
 | 탭 템포 | ECHO/REV 노브로 ECHO 또는 ECHO/REV를 고른 뒤 TAP/TUNER를 2번 이상 탭 (SPRING·HALL에서는 불가) |
-| Extended Stereo | TAP/TUNER 3초 이상 (헤드폰을 꽂으면 꺼짐) |
+| Extended Stereo | TAP/TUNER 3초 이상 (기본 On, 전원을 꺼도 유지 — 헤드폰을 꽂았을 때 동작은 [실기확인]) |
 | Bluetooth (THR10II 계열) | USER MEMORY 4 + 5 동시 |
 | Auto Power Off 끄기·켜기 | USER MEMORY 1 + 2 + 4 동시에 길게 |
 | 배터리 잔량 (Wireless) | 전원 버튼 1초 미만 |

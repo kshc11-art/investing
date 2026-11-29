@@ -1,11 +1,11 @@
-# run_tests v0.3.0 log
-- time (UTC): 2026-11-28 17:18:27
+# run_tests v0.4.0 log
+- time (UTC): 2026-11-29 09:10:45
 - python: 3.13.18 on Linux-6.18.44-fc-v880-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
+- fixtures: 65 generated in a temporary folder
 
 ## T1 validator on project rigs
-   ANNIE            STATIC PASS WITH WARNINGS  E0 W1  SCHEMA PASS | CATALOG PASS | RULES PASS WITH WARNINGS | minFw 5.0.0
-      WARN W-BPM tempo Fixed but bpm not set yet
+   ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
    ASSASSIN         STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
    CORE-ALT-LITE-6  STATIC PASS WITH WARNINGS  E0 W1  SCHEMA PASS | CATALOG PASS | RULES PASS WITH WARNINGS | minFw 5.0.0
       WARN W-EXP EXP A -> slot 1 Black Wah: parameter not in the community catalog, choose it on the device
@@ -110,10 +110,10 @@ T5 R12 split path without path switch                         PASS  exit=1 expec
 T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
 
 ## T6 build --check (generated files and cross-references)
-   # build v0.3.0
-   - rigs 10, songs 10, checks 68, troubles 26, tutorials 24, models 380
-   - generated regions 36, outputs 15, stale 0
-   - web/index.html 1025361 bytes
+   # build v0.4.0
+   - rigs 10, songs 10, checks 82, troubles 35, tutorials 24, models 380
+   - generated regions 41, outputs 14, stale 0
+   - web/index.html 1413139 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -126,14 +126,14 @@ T8 project data passes the same cross-checks                  PASS
 ## T7 web page in a headless browser
    ## chromium 158.0.8127.36
      W1 checked 569 block states
-     W9 checked 242 distinct link targets
-     chromium: 1560 assertions
+     W9 checked 297 distinct link targets
+     chromium: 2138 assertions
    ## webkit 26.6
      W1 checked 569 block states
-     W9 checked 242 distinct link targets
-     webkit: 1560 assertions
+     W9 checked 297 distinct link targets
+     webkit: 2138 assertions
    
-   3120 assertions, 0 failed
+   4276 assertions, 0 failed
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
