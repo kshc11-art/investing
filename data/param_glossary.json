@@ -1,0 +1,467 @@
+{
+ "schema": "param-glossary/0.3",
+ "note": "Meaning and typical sound response of common parameter keys. 'meaning' and 'response' are general audio principles [추론], not measurements of the Flex Prime DSP. 'unit' is stated only when the manual gives it ([공식 S01]) or when the catalog range makes it very likely ([추론: 범위]); otherwise 단위 미확인. Lookup: exact key, then the key without a trailing '2' (B side of a doubled block), then '#' patterns (Freq1 -> Freq#).",
+ "labelSources": {
+  "S01": "Flex Prime User Guide v5.2.0",
+  "S08": "HeadRush Effect and Control List (01 문서 S08, rigs/HYSTERIA.md에서는 S05)"
+ },
+ "screenLabels": {
+  "Tape Echo": {
+   "RecordLevel": "Rec Lev",
+   "HeadTilt": "Head",
+   "_src": "S08"
+  },
+  "Eleven Reverb": {
+   "Mode": "Type",
+   "Pre-Delay": "Pre-Dly",
+   "_src": "S08"
+  },
+  "Tri Fuzz": {
+   "Sustain": "Sustain",
+   "Tone": "Tone",
+   "Volume": "Volume",
+   "_src": "S08"
+  },
+  "Cab": {
+   "OnAxis": "On-Axis",
+   "Breakup": "Break Up",
+   "OutGain": "Out Gain",
+   "AmpCompGain": "Amp Gain",
+   "CabType": "Cab Type",
+   "MicType": "Mic Type",
+   "_src": "S01"
+  }
+ },
+ "keys": {
+  "Mix": {
+   "meaning": "원음과 효과음의 비율",
+   "response": "올리면 효과가 커지고 원음 윤곽·어택이 묻힘",
+   "unit": "0~100 눈금 (단위 미확인)"
+  },
+  "Level": {
+   "meaning": "블록 출력 음량",
+   "response": "켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용",
+   "unit": "단위 미확인"
+  },
+  "Volume": {
+   "meaning": "블록 출력 음량 (페달·퍼즈의 볼륨 노브)",
+   "response": "Level과 같음. Volume 블록에서는 페달 위치",
+   "unit": "0~100 눈금"
+  },
+  "Gain": {
+   "meaning": "증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득",
+   "response": "드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량",
+   "unit": "블록마다 다름 (EQ는 dB [추론: 범위])"
+  },
+  "GainA": {
+   "meaning": "앰프 게인 계열 내부 키 A — 모델별 화면 노브(Gain/Volume/Drive)와의 대응 미확인",
+   "response": "올리면 포화↑",
+   "unit": "0~100 눈금"
+  },
+  "GainB": {
+   "meaning": "앰프 게인 계열 내부 키 B (채널·2단 게인 모델용으로 추정)",
+   "response": "—",
+   "unit": "0~100 눈금"
+  },
+  "GainC": {
+   "meaning": "앰프 게인 계열 내부 키 C (ReValver 다단 게인 모델용으로 추정)",
+   "response": "—",
+   "unit": "0~100 눈금"
+  },
+  "Drive": {
+   "meaning": "드라이브 페달의 찌그러짐 양",
+   "response": "올리면 포화·압축 증가, 너무 높으면 저역 뭉침",
+   "unit": "0~100 눈금"
+  },
+  "Fuzz": {
+   "meaning": "퍼즈 양",
+   "response": "올리면 사각파에 가까운 포화·긴 서스테인",
+   "unit": "0~100 눈금"
+  },
+  "Sustain": {
+   "meaning": "퍼즈에서는 게인, 컴프레서에서는 압축 정도",
+   "response": "올리면 음이 길게 유지되고 다이내믹이 줄어듦",
+   "unit": "0~100 눈금"
+  },
+  "Tone": {
+   "meaning": "고역 밝기 (톤 노브)",
+   "response": "낮추면 어둡고 부드럽게, 올리면 밝고 거칠게",
+   "unit": "0~100 눈금"
+  },
+  "Treble": {
+   "meaning": "고역 EQ (앰프 톤스택)",
+   "response": "올리면 피킹 소리·선명도↑, 과하면 날카로움",
+   "unit": "0~100 눈금"
+  },
+  "Mid": {
+   "meaning": "중역 EQ (앰프 톤스택)",
+   "response": "올리면 밴드 안에서 잘 들림, 내리면 스쿱(현대적·뒤로 물러남)",
+   "unit": "0~100 눈금"
+  },
+  "MidFreq": {
+   "meaning": "Mid 노브가 작용하는 중심 주파수",
+   "response": "낮추면 두께, 올리면 콧소리·선명도 쪽",
+   "unit": "Hz로 추정 [추론: 범위 220~3000]"
+  },
+  "Bass": {
+   "meaning": "저역 EQ (앰프 톤스택)",
+   "response": "6번 현 부풂이 있으면 먼저 낮춰 볼 노브",
+   "unit": "0~100 눈금"
+  },
+  "Presence": {
+   "meaning": "파워앰프 고역 피드백 — 고역 윤곽",
+   "response": "올리면 공기감·선명도, 과하면 쏘는 소리",
+   "unit": "0~100 눈금"
+  },
+  "Resonance": {
+   "meaning": "파워앰프 저역 공진 (스피커와의 상호작용 흉내)",
+   "response": "올리면 저역 펀치·붕붕거림↑ — 6번 현 진단 시 낮춤",
+   "unit": "0~100 눈금"
+  },
+  "Master": {
+   "meaning": "파워앰프 단 음량 — 모델에 따라 파워 포화에 영향",
+   "response": "올리면 파워앰프 압축·포화 느낌",
+   "unit": "0~100 눈금"
+  },
+  "Bright": {
+   "meaning": "브라이트 스위치",
+   "response": "켜면 고역 강조 (낮은 게인에서 더 큼)",
+   "unit": "On/Off"
+  },
+  "Bottom": {
+   "meaning": "저역 스위치",
+   "response": "켜면 저역 보강",
+   "unit": "On/Off"
+  },
+  "MidBoost": {
+   "meaning": "중역 부스트 스위치",
+   "response": "켜면 중역이 앞으로",
+   "unit": "On/Off"
+  },
+  "Intensity": {
+   "meaning": "효과의 세기 (블록마다 다름)",
+   "response": "올리면 효과 두드러짐",
+   "unit": "0~100 눈금"
+  },
+  "Threshold": {
+   "meaning": "동작 시작 기준 레벨 (컴프·게이트·스웰)",
+   "response": "스웰: 높이면 더 약하게 쳐도 동작 / 게이트: 높이면 더 많이 잘림",
+   "unit": "블록마다 다름"
+  },
+  "Attack": {
+   "meaning": "동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프)",
+   "response": "길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지",
+   "unit": "Autoswell은 ms로 추정 [추론: 범위 5~2000]"
+  },
+  "Release": {
+   "meaning": "동작이 풀리는 시간",
+   "response": "길면 꼬리가 길고 펌핑이 줄어듦",
+   "unit": "단위 미확인"
+  },
+  "Decay": {
+   "meaning": "잔향·엔벨로프 감쇠 길이",
+   "response": "올리면 꼬리가 길어짐 — 빠른 곡에서는 뭉침",
+   "unit": "0~100 눈금"
+  },
+  "Pre-Delay": {
+   "meaning": "원음과 잔향 시작 사이 간격",
+   "response": "늘리면 원음이 앞에 또렷이 남음",
+   "unit": "ms로 추정 [추론: 범위 0~200]"
+  },
+  "PreDelay": {
+   "meaning": "효과 시작 전 지연 (블록마다 의미 다름)",
+   "response": "—",
+   "unit": "단위 미확인"
+  },
+  "Delay": {
+   "meaning": "딜레이 시간 (Sync Off일 때)",
+   "response": "60000 ÷ BPM = 4분음표 ms",
+   "unit": "ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재"
+  },
+  "Delay_Synced": {
+   "meaning": "Sync On일 때 박자 단위 딜레이 시간",
+   "response": "3/16 = 점8분음표",
+   "unit": "박자 (옵션 라벨)"
+  },
+  "Feedback": {
+   "meaning": "딜레이 반복 횟수 / 플랜저 공진",
+   "response": "올리면 반복이 길어짐, 과하면 발진",
+   "unit": "0~100 눈금 (Flanger는 −100~100)"
+  },
+  "Fdbk": {
+   "meaning": "Chord Wham 내장 딜레이 반복",
+   "response": "0 = 내장 딜레이 미사용",
+   "unit": "0~65 눈금"
+  },
+  "Sync": {
+   "meaning": "시간 값을 Rig Tempo 박자에 맞출지",
+   "response": "On이면 Delay_Synced·Rate_Synced 사용",
+   "unit": "On/Off (Kill Seq는 옵션)"
+  },
+  "Rate": {
+   "meaning": "모듈레이션 속도 (LFO)",
+   "response": "느리면 넓게 출렁, 빠르면 떨림",
+   "unit": "Hz로 추정 [추론: 범위]"
+  },
+  "Rate_Synced": {
+   "meaning": "Sync On일 때 박자 단위 속도",
+   "response": "—",
+   "unit": "박자 (옵션 라벨)"
+  },
+  "Depth": {
+   "meaning": "모듈레이션 깊이",
+   "response": "올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게",
+   "unit": "0~100 눈금"
+  },
+  "Width": {
+   "meaning": "스테레오 폭",
+   "response": "올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦",
+   "unit": "0~100 눈금"
+  },
+  "Separation": {
+   "meaning": "더블러 두 음의 시간 간격",
+   "response": "늘리면 더블링이 또렷해짐, 과하면 에코처럼",
+   "unit": "단위 미확인 (범위 0.01~200)"
+  },
+  "Tails": {
+   "meaning": "블록이 꺼질 때 잔향 꼬리 유지",
+   "response": "On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01]",
+   "unit": "On/Off"
+  },
+  "Mode": {
+   "meaning": "블록의 동작 방식·알고리즘 선택",
+   "response": "옵션마다 소리가 크게 다름 — 이름으로 기록",
+   "unit": "옵션 라벨"
+  },
+  "Type": {
+   "meaning": "형식 선택 (블록마다 다름)",
+   "response": "—",
+   "unit": "옵션 라벨"
+  },
+  "Type#": {
+   "meaning": "Para EQ 밴드 형식 (Band1·Band4만 선택 가능)",
+   "response": "12dB·24dB 등은 하이패스/로우패스 기울기로 추정 — H-05",
+   "unit": "옵션 라벨 [실험값]"
+  },
+  "Freq#": {
+   "meaning": "Para EQ 밴드 주파수",
+   "response": "6번 현 기음 82 Hz 근처·저역 공진대를 찾는 데 사용",
+   "unit": "Hz로 추정 [추론: 범위]"
+  },
+  "Gain#": {
+   "meaning": "Para EQ 밴드 이득",
+   "response": "−3 dB 정도의 작은 값부터",
+   "unit": "dB로 추정 [추론: 범위 −24~+12]"
+  },
+  "Q#": {
+   "meaning": "Para EQ 밴드 폭 (Quality)",
+   "response": "높이면 좁게(공진 한 점), 낮추면 넓게",
+   "unit": "내부 값·방향 미확인 [실험값]"
+  },
+  "LoGain": {
+   "meaning": "Graphic EQ 저역 밴드",
+   "response": "—",
+   "unit": "dB로 추정 [추론: 범위]"
+  },
+  "LoMidGain": {
+   "meaning": "Graphic EQ 중저역 밴드",
+   "response": "올리면 두께",
+   "unit": "dB로 추정 [추론: 범위]"
+  },
+  "MidGain": {
+   "meaning": "Graphic EQ 중역 밴드",
+   "response": "솔로를 앞으로 (LEAD+3)",
+   "unit": "dB로 추정 [추론: 범위]"
+  },
+  "HiMidGain": {
+   "meaning": "Graphic EQ 중고역 밴드",
+   "response": "선명도",
+   "unit": "dB로 추정 [추론: 범위]"
+  },
+  "HiGain": {
+   "meaning": "Graphic EQ 고역 밴드",
+   "response": "—",
+   "unit": "dB로 추정 [추론: 범위]"
+  },
+  "Octave": {
+   "meaning": "신스 옥타브 이동",
+   "response": "—",
+   "unit": "옵션 라벨"
+  },
+  "OctaveA": {
+   "meaning": "옥타브 블록 첫째 옥타브 음량 (Octaves: 1옥타브 아래로 추정)",
+   "response": "올리면 저음 보강",
+   "unit": "0~100 눈금 [실기확인 S-06]"
+  },
+  "OctaveB": {
+   "meaning": "옥타브 블록 둘째 옥타브 음량 (Octaves: 2옥타브 아래로 추정)",
+   "response": "—",
+   "unit": "0~100 눈금 [실기확인 S-06]"
+  },
+  "Pitch": {
+   "meaning": "와미류 페달 위치 (익스프레션 대상)",
+   "response": "0 = 원음으로 추정 [미검증]",
+   "unit": "0~100 눈금"
+  },
+  "Offset": {
+   "meaning": "와미 페달 위치의 시작점 이동",
+   "response": "—",
+   "unit": "0~100 눈금"
+  },
+  "Shape": {
+   "meaning": "신스 파형",
+   "response": "Saw = 밝고 꽉 참, Super Saw = 두꺼운 현악·패드",
+   "unit": "옵션 라벨"
+  },
+  "Setup": {
+   "meaning": "신스 보이스 구성 (Detune·Oct 등)",
+   "response": "Detune은 두꺼움, Oct는 옥타브 겹침",
+   "unit": "옵션 라벨"
+  },
+  "Cutoff": {
+   "meaning": "필터 차단 주파수",
+   "response": "낮추면 어둡고 부드럽게 (패드·현악)",
+   "unit": "0~100 눈금"
+  },
+  "Reso": {
+   "meaning": "필터 공진",
+   "response": "올리면 차단 주파수 근처가 튀어나옴",
+   "unit": "0~100 눈금"
+  },
+  "Highpass": {
+   "meaning": "신스 출력 저역 차단",
+   "response": "올리면 기타·베이스와 저역이 덜 겹침",
+   "unit": "Hz로 추정 [추론: 범위 10~1000]"
+  },
+  "FilterMode": {
+   "meaning": "필터 기울기·형식",
+   "response": "—",
+   "unit": "옵션 라벨"
+  },
+  "DryVol": {
+   "meaning": "신스 블록의 기타 원음 음량",
+   "response": "0이면 신스만",
+   "unit": "0~100 눈금"
+  },
+  "SynthVol": {
+   "meaning": "신스 음량",
+   "response": "—",
+   "unit": "0~100 눈금"
+  },
+  "VolTrack": {
+   "meaning": "피킹 세기에 따른 신스 음량 추종",
+   "response": "올리면 셈여림이 신스에 반영",
+   "unit": "0~100 눈금"
+  },
+  "Noise": {
+   "meaning": "신스 노이즈 성분",
+   "response": "—",
+   "unit": "0~100 눈금"
+  },
+  "ArpOn": {
+   "meaning": "아르페지에이터 켜기 (4.0.0~)",
+   "response": "잡은 화음을 박자에 맞춰 분산",
+   "unit": "On/Off"
+  },
+  "PPTMono": {
+   "meaning": "신스 추적 Poly/Mono",
+   "response": "Poly = 화음 추적 (지연·오음 S-10)",
+   "unit": "옵션 라벨"
+  },
+  "Wow": {
+   "meaning": "테이프 속도 흔들림",
+   "response": "올리면 로파이 피치 흔들림",
+   "unit": "0~100 눈금"
+  },
+  "Hiss": {
+   "meaning": "테이프 잡음",
+   "response": "On이면 잡음 추가",
+   "unit": "On/Off"
+  },
+  "HeadTilt": {
+   "meaning": "테이프 헤드 기울기 (화면 Head [공식 S08])",
+   "response": "반복음 음색 변화",
+   "unit": "0~100 눈금"
+  },
+  "RecordLevel": {
+   "meaning": "테이프 녹음 레벨 (화면 Rec Lev [공식 S08])",
+   "response": "올리면 반복음이 더 포화",
+   "unit": "0~100 눈금"
+  },
+  "Size": {
+   "meaning": "공간 크기",
+   "response": "—",
+   "unit": "블록마다 다름"
+  },
+  "Time": {
+   "meaning": "잔향 시간",
+   "response": "—",
+   "unit": "단위 미확인"
+  },
+  "Color": {
+   "meaning": "잔향 음색 (고역 차단으로 추정)",
+   "response": "—",
+   "unit": "Hz로 추정 [추론: 범위 20~20000]"
+  },
+  "OnAxis": {
+   "meaning": "마이크를 스피커 콘 중심에 둘지 (화면 On-Axis [공식 S01])",
+   "response": "On = 밝고 직접적, Off = 부드럽고 어두움",
+   "unit": "On/Off"
+  },
+  "Breakup": {
+   "meaning": "스피커 찌그러짐 (화면 Break Up [공식 S01])",
+   "response": "올리면 스피커 포화감",
+   "unit": "0~100 눈금"
+  },
+  "CabType": {
+   "meaning": "캐비닛 모델 (화면 Cab Type)",
+   "response": "12 문서 캐비닛 목록",
+   "unit": "옵션 라벨 — rigdesign에서는 cab/cabB 필드로 기록"
+  },
+  "MicType": {
+   "meaning": "마이크 모델 (화면 Mic Type)",
+   "response": "Dyn = 중역 단단, Ribbon = 부드러운 고역",
+   "unit": "옵션 라벨 — mic/micB 필드로 기록"
+  },
+  "OutGain": {
+   "meaning": "캐비닛 출력 이득 (화면 Out Gain)",
+   "response": "음량 정합",
+   "unit": "dB로 추정 [추론: 범위 −12~12]"
+  },
+  "AmpCompGain": {
+   "meaning": "앰프 보정 이득 (화면 Amp Gain)",
+   "response": "—",
+   "unit": "dB로 추정 [추론: 범위]"
+  },
+  "Balance": {
+   "meaning": "더블링 좌우 균형",
+   "response": "—",
+   "unit": "−100~100"
+  },
+  "MinVolume": {
+   "meaning": "Volume 블록 최소 음량 (힐 위치)",
+   "response": "0이면 힐에서 무음 — 곡 시작 위치 주의",
+   "unit": "0~90 눈금"
+  },
+  "Linear": {
+   "meaning": "Volume 블록 곡선 선형 여부",
+   "response": "Off면 귀에 자연스러운 곡선으로 추정 [추론]",
+   "unit": "On/Off"
+  },
+  "Legacy": {
+   "meaning": "Drop Tune 알고리즘 Refined/Legacy (5.0.1~)",
+   "response": "Refined가 음질 개선 버전으로 추정 [추론]",
+   "unit": "옵션 라벨"
+  },
+  "Stereo": {
+   "meaning": "스테레오 출력 또는 위상 차",
+   "response": "—",
+   "unit": "블록마다 다름"
+  },
+  "Trim": {
+   "meaning": "앰프 블록 출력 트림 (Out Level과의 대응 미확인)",
+   "response": "—",
+   "unit": "dB로 추정 [추론: 범위 −18~18]"
+  }
+ }
+}

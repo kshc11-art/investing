@@ -1,9 +1,17 @@
 {
- "version": "0.1.0",
+ "schema": "rigdesign/0.3",
+ "version": "0.2.0",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "ANNIE",
  "path": "Straight",
+ "footswitch": {
+  "function": "On Release",
+  "fs2Hold": "Bank A/B",
+  "fs3Hold": "Tuner",
+  "note": "Global Settings > General 공통 설정 (전 Rig 같음) — FS2 길게 = Bank A/B, FS3 길게 = 튜너 [공식 S01 4.19.1]"
+ },
+ "savedScene": "A1 MAIN",
  "tempo": {
   "mode": "Fixed",
   "bpm": null,
@@ -16,19 +24,21 @@
    "params": {
     "Sustain": 50,
     "Level": 50
-   }
+   },
+   "role": "상시 컴프"
   },
   {
    "slot": 2,
    "block": "Para EQ",
-   "preset": "PRE-LOW",
+   "preset": "PRE-LOW-70",
    "params": {
     "Type1": "12dB",
     "Freq1": 70,
     "Freq2": 140,
     "Gain2": -3,
     "Q2": 1.0
-   }
+   },
+   "role": "저역 정리"
   },
   {
    "slot": 3,
@@ -38,7 +48,8 @@
     "Drive": 20,
     "Tone": 45,
     "Volume": 55
-   }
+   },
+   "role": "살짝 거친 클린"
   },
   {
    "slot": 4,
@@ -47,13 +58,58 @@
     "OctaveA": 30,
     "OctaveB": 0,
     "Mix": 20
-   }
+   },
+   "role": "은은한 옥타브 겹침"
   },
   {
    "slot": 5,
    "block": "Amp",
    "model": "65 BLACK PRINCE REV",
-   "note": "시작값: 게인 35 %, Treble 50 %, Bass 40 % (19 문서)"
+   "role": "작은 Fender 클린",
+   "settings": [
+    {
+     "label": "Gain",
+     "key": null,
+     "side": "A",
+     "value": 35,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "19 문서 시작값 [실험값]",
+     "note": "게인 계열 노브 — 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인"
+    },
+    {
+     "label": "Treble",
+     "key": "Treble",
+     "side": "A",
+     "value": 50,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "19 문서 시작값 [실험값]"
+    },
+    {
+     "label": "Bass",
+     "key": "Bass",
+     "side": "A",
+     "value": 40,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "19 문서 시작값 [실험값]"
+    },
+    {
+     "label": "Out Level",
+     "key": null,
+     "side": "A",
+     "value": null,
+     "unit": "dB",
+     "kind": "default",
+     "verification": "UNVERIFIED",
+     "source": "19 문서 시작값",
+     "note": "기기 기본값 유지 — 음량 정합의 기준점, 맞출 때만 조정"
+    }
+   ]
   },
   {
    "slot": 6,
@@ -62,7 +118,8 @@
    "mic": "RIBBON 121",
    "params": {
     "OnAxis": false
-   }
+   },
+   "role": "1x12"
   },
   {
    "slot": 7,
@@ -72,7 +129,8 @@
     "Rate": 4,
     "Depth": 25,
     "Width": 50
-   }
+   },
+   "role": "로파이 흔들림"
   },
   {
    "slot": 8,
@@ -84,7 +142,8 @@
     "Mix": 15,
     "Wow": 30,
     "Tails": true
-   }
+   },
+   "role": "흐린 잔향"
   },
   {
    "slot": 9,
@@ -93,7 +152,8 @@
     "Mode": "Room",
     "Mix": 22,
     "Tails": true
-   }
+   },
+   "role": "공간"
   },
   {
    "slot": 10,
@@ -102,7 +162,8 @@
    "params": {
     "Type1": "12dB",
     "Freq1": 65
-   }
+   },
+   "role": "THR 보정"
   }
  ],
  "scenes": {
@@ -157,6 +218,7 @@
      }
     ]
    }
-  }
+  },
+  "savedPedal": "A"
  }
 }

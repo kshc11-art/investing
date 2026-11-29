@@ -1,6 +1,6 @@
 # 10_GAIN_STAGING_AND_EQ — 게인 스테이징과 저역·어택 보정
 
-- 문서 버전: v0.1.0 (2026-11-28)
+- 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (12dB·Q 주석, Phase Invert 위치·펌웨어 5.1.0 정정)
 - 목적: 04 문서의 6번 현 과다·저역 부풂을 Flex Prime 안에서 보정하는 구체 설정
 - 파라미터 이름·범위: 공식 매뉴얼에 있는 것은 [공식], 커뮤니티 기기 덤프(Core 기준)는 [커뮤니티] — 둘 다 Flex Prime 화면에서 [실기확인]
 
@@ -12,7 +12,7 @@
 |---|---|---|---|
 | Input | 메인 화면 In 더블탭 | Input Gain −60.0~+12.0 dB, Gate Thrsh −120.0~0.0 dB, Gate 1~3000 ms, Noise Filt −120.0~−60.0 dB | [공식] |
 | Advanced Block Edit | 모든 앰프·캐비닛·IR·클론·이펙트 블록 설정 화면의 슬라이더 아이콘 | Input Gain·Output Gain −12.0~+12.0 dB, 4밴드 EQ(Low·Low Mid·High Mid·High, Low/High는 Shelf 또는 Cut), Frequency, Gain, Quality, Block Mix, Phase Invert(5.1.0~) | [공식] |
-| Para EQ 블록 | EQ 분류 | Type1·Type4: Shelf/Peak/6dB/12dB/24dB/Notch, Freq1 20~2000 Hz, Freq2 100~10000 Hz, Freq3·4 200~20000 Hz, Gain1·4 −24~+12 dB, Gain2·3 −18~+18 dB, Q 0.2~10 | [커뮤니티 S12] |
+| Para EQ 블록 | EQ 분류 | Type1·Type4: Shelf/Peak/6dB/12dB/24dB/Notch, Freq1 20~2000 Hz, Freq2 100~10000 Hz, Freq3·4 200~20000 Hz, Gain1·4 −24~+12 dB, Gain2·3 −18~+18 dB, Q 0.2~10 (내부 값 — 단위·방향 미확인 [실험값]) | [커뮤니티 S12] |
 | Graphic EQ 블록 | EQ 분류 | LoGain·HiGain ±12 dB, LoMid·Mid·HiMid ±18 dB, Gain −20~+6 dB | [커뮤니티 S12] |
 | 10 Freq EQ 블록 (MXR M108 계열) | EQ 분류 | 31 Hz~16 kHz 10밴드 ±12 dB, Gain −18~+6 dB | [커뮤니티 S12] |
 | Global EQ | 메뉴 > Global EQ | 4밴드 파라메트릭, Level, **1/4" 출력에 적용** | [공식] |
@@ -47,7 +47,7 @@
 
 - 배치: Input → (컴프) → **Para EQ "PRE-LOW"** → 드라이브 → 앰프 → 캐비닛
 - 시작값 [실험값]
-  - Band1: Type = 12dB(하이패스), Freq1 = 하이게인 90 Hz / 크런치 75 Hz / 클린 60 Hz
+  - Band1: Type = 12dB(하이패스로 추정 — 필터 종류·기울기 미확인 [실험값], H-05), Freq1 = 하이게인 90 Hz / 크런치 75 Hz / 클린 60 Hz
   - Band2(Peak 고정 — 커뮤니티 덤프상 형식 선택은 Band1·Band4만 [커뮤니티 S12], 화면 [실기확인]): Freq2 = 140 Hz, Gain2 = −3 dB, Q2 = 1.0
   - Band3·4: Gain 0 (사용 안 함)
 - 효과: 6번 현 기음(약 82 Hz)과 2배음(약 165 Hz) 주변이 앰프 포화를 덜 일으켜 "둥글게 뭉개짐"이 줄어듦 [추론]
@@ -94,7 +94,7 @@
 | 기능 | 전용 블록 | 대안 | 한계 |
 |---|---|---|---|
 | 다이내믹 EQ | 공식 목록에 없음 [공식 S07] | ① 3.3 컴프 + 3.1 EQ 조합 ② 익스프레션으로 EQ Gain을 손발로 조절 | 자동 주파수 의존 동작 불가 |
-| 멀티밴드 컴프레션 | 공식 목록에 없음 [공식 S07] | Middle Split 경로: A 경로 = Para EQ 로우패스(Band4 12dB) + 컴프, B 경로 = Para EQ 하이패스(Band1 12dB), Mix로 합침 | 크로스오버 위상 오차 → Mix의 Delay·Phase Invert로 보정, 실기 청취 필요 [실기확인] |
+| 멀티밴드 컴프레션 | 공식 목록에 없음 [공식 S07] | Middle Split 경로: A 경로 = Para EQ 로우패스(Band4 12dB) + 컴프, B 경로 = Para EQ 하이패스(Band1 12dB), Mix로 합침 | 크로스오버 위상 오차 → Mix 블록 Delay(±30000 μs, 4.4.2)와 각 블록 Advanced Block Edit 페이지의 Phase Invert(5.1.0~ [공식 S03])로 보정, 실기 청취 필요 [실기확인] |
 | 병렬 컴프레션 | Block Mix(5.0.0~) | 컴프 블록 Block Mix 40~70 % | 위상 확인 |
 
 ---

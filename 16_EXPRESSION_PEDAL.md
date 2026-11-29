@@ -1,6 +1,6 @@
 # 16_EXPRESSION_PEDAL — 내장 익스프레션 페달 활용 설계
 
-- 문서 버전: v0.1.0 (2026-11-28)
+- 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (실험 표 X는 data/checks.json에서 생성)
 - 모드 사양 [공식 S01]
   - Classic: 페달 A·B에 각 1개 파라미터, 토 스위치로 A↔B 전환 시 다른 쪽 파라미터는 바이패스, 할당 파라미터는 다른 화면에서 편집 잠김
   - Advanced: A·B에 각 최대 4개, 함께 움직임, 토 스위치 전환 시 이전 페달 파라미터는 **최대값으로 유지**
@@ -43,6 +43,9 @@
 
 ## 3. 검증 항목
 
+<!-- BEGIN GENERATED checks:X -->
+- 원천: `data/checks.json` 그룹 X — 결과(통과·실패·측정값·환경·증거)는 웹 매뉴얼에서 기록해 내보냄
+
 | ID | 항목 | 상태 |
 |---|---|---|
 | X-01 | Range 최소·최대 지정, 역방향 가능 여부 | HARDWARE TEST REQUIRED |
@@ -50,3 +53,4 @@
 | X-03 | 토 스위치 오작동 빈도 (깊게 밟을 때) | HARDWARE TEST REQUIRED |
 | X-04 | 와우 위치 파라미터 화면 이름 | HARDWARE TEST REQUIRED |
 | X-05 | Chord Wham·Wham 지연과 음질 | HARDWARE TEST REQUIRED |
+<!-- END GENERATED checks:X -->

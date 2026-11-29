@@ -1,9 +1,17 @@
 {
- "version": "0.1.0",
+ "schema": "rigdesign/0.3",
+ "version": "0.2.0",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "MASTER-D",
  "path": "Straight",
+ "footswitch": {
+  "function": "On Release",
+  "fs2Hold": "Bank A/B",
+  "fs3Hold": "Tuner",
+  "note": "Global Settings > General 공통 설정 (전 Rig 같음) — FS2 길게 = Bank A/B, FS3 길게 = 튜너 [공식 S01 4.19.1]"
+ },
+ "savedScene": "A1 CLEAN",
  "tempo": {
   "mode": "Current"
  },
@@ -12,7 +20,21 @@
    "slot": 1,
    "block": "Black Wah",
    "control": "auto-engage",
-   "expression": "A"
+   "expression": "A",
+   "role": "와우 (EXP A, Auto-Engage)",
+   "settings": [
+    {
+     "label": "Level",
+     "key": "Level",
+     "side": "A",
+     "value": null,
+     "unit": "",
+     "kind": "default",
+     "verification": "UNVERIFIED",
+     "source": "14 문서 시작값",
+     "note": "기기 기본값 유지"
+    }
+   ]
   },
   {
    "slot": 2,
@@ -21,7 +43,8 @@
    "params": {
     "Mode": "+ 1 Oct"
    },
-   "expression": "B Pitch"
+   "expression": "B Pitch",
+   "role": "옥타브·다이브 (EXP B, Auto-Engage)"
   },
   {
    "slot": 3,
@@ -29,7 +52,9 @@
    "params": {
     "Sustain": 40,
     "Level": 50
-   }
+   },
+   "role": "상시 컴프",
+   "preset": "COMP-ROSS"
   },
   {
    "slot": 4,
@@ -41,7 +66,8 @@
     "Freq2": 140,
     "Gain2": -3,
     "Q2": 1.0
-   }
+   },
+   "role": "저역 정리"
   },
   {
    "slot": 5,
@@ -51,7 +77,8 @@
     "Drive": 35,
     "Tone": 50,
     "Volume": 55
-   }
+   },
+   "role": "크런치·부스트"
   },
   {
    "slot": 6,
@@ -60,7 +87,8 @@
     "Sustain": 65,
     "Tone": 45,
     "Volume": 45
-   }
+   },
+   "role": "퍼즈"
   },
   {
    "slot": 7,
@@ -68,7 +96,53 @@
    "doubling": "switch",
    "model": "64 BLACK LUX NORM",
    "modelB": "82 LEAD 800 100W",
-   "note": "시작값: A 게인 35 %, B 게인 55 % (14 문서)"
+   "role": "클린 / 하이게인",
+   "settings": [
+    {
+     "label": "Gain",
+     "key": null,
+     "side": "A",
+     "value": 35,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "14 문서 시작값 [실험값]",
+     "note": "게인 계열 노브 — 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인"
+    },
+    {
+     "label": "Gain",
+     "key": null,
+     "side": "B",
+     "value": 55,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "14 문서 시작값 [실험값]",
+     "note": "게인 계열 노브 — 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인 (B = 82 LEAD 800 100W)"
+    },
+    {
+     "label": "Out Level",
+     "key": null,
+     "side": "A",
+     "value": null,
+     "unit": "dB",
+     "kind": "default",
+     "verification": "UNVERIFIED",
+     "source": "19 문서 시작값",
+     "note": "기기 기본값 유지 — 음량 정합의 기준점, 맞출 때만 조정"
+    },
+    {
+     "label": "Out Level",
+     "key": null,
+     "side": "B",
+     "value": null,
+     "unit": "dB",
+     "kind": "default",
+     "verification": "UNVERIFIED",
+     "source": "19 문서 시작값",
+     "note": "기기 기본값 유지 — 음량 정합의 기준점, 맞출 때만 조정"
+    }
+   ]
   },
   {
    "slot": 8,
@@ -77,7 +151,8 @@
    "cab": "1X12 BLACK PANEL LUX",
    "cabB": "4X12 GREEN 25W",
    "mic": "DYN 57",
-   "micB": "DYN 57"
+   "micB": "DYN 57",
+   "role": "앰프와 짝"
   },
   {
    "slot": 9,
@@ -87,12 +162,22 @@
     "MidGain": 2.0,
     "HiMidGain": 1.5,
     "Gain": 3.0
-   }
+   },
+   "role": "솔로 음량"
   },
   {
    "slot": 10,
    "block": "C2 Chorus",
-   "params": {}
+   "params": {
+    "Sync": false,
+    "Rate": 0.8,
+    "Depth": 30
+   },
+   "role": "클린 모듈레이션",
+   "paramNotes": {
+    "Rate": "범위 0.01~10 — 단위 Hz로 추정 [추론], 얕은 흔들림",
+    "Depth": "얕게 시작"
+   }
   },
   {
    "slot": 11,
@@ -103,7 +188,8 @@
     "Feedback": 30,
     "Mix": 18,
     "Tails": true
-   }
+   },
+   "role": "딜레이"
   },
   {
    "slot": 12,
@@ -112,7 +198,8 @@
     "Mode": "Hall",
     "Mix": 18,
     "Tails": true
-   }
+   },
+   "role": "공간"
   },
   {
    "slot": 13,
@@ -121,7 +208,8 @@
    "params": {
     "Type1": "12dB",
     "Freq1": 65
-   }
+   },
+   "role": "THR 보정"
   }
  ],
  "scenes": {
@@ -251,6 +339,7 @@
      }
     ]
    }
-  }
+  },
+  "savedPedal": "A"
  }
 }

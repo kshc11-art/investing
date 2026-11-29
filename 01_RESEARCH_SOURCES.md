@@ -1,6 +1,6 @@
 # 01_RESEARCH_SOURCES — 출처 등록부
 
-- 문서 버전: v0.2.0 (2026-11-28, 모든 자료 이 날짜에 확인)
+- 문서 버전: v0.2.0 (2026-11-28, 모든 자료 이 날짜에 확인), v0.3.0 개정 (S62~S66 추가, S08 인용 위치)
 - 분류: [공식] 제조사 문서 / [리뷰] 전문지·제3자 측정·리뷰 / [언론] 매체 기사 / [사용자] 커뮤니티·복수 사용자 경험 / [커뮤니티] 공개 저장소·탭·DB
 - 원문 보관: 공식 PDF는 저장소 `sources/`에 넣지 않고 URL만 기록 (저작권) — 필요 시 사용자가 직접 내려받기
 - `rigs/HYSTERIA.md`는 이전 테스트 문서의 자체 출처 번호(S01~S28)를 그대로 사용 → 이 등록부와 번호가 겹치므로 "H-S번호"로 읽음
@@ -16,7 +16,7 @@
 | S05 | [공식] | Firmware 4.0.0 릴리스 노트 (2024-11) | https://cdn.inmusicbrands.com/HeadRush/FW/4/Finalized%20Update%20Guide%20and%20Change%20Notes%20PDFs/READ%20ME%20-%20HeadRush%20Flex%20Prime%20Firmware%20Update%20Instructions%20v4.0.0.pdf | 08 |
 | S06 | [공식] | HeadRush Flex Prime FAQ | https://support.headrushfx.com/en/support/solutions/articles/69000862403-headrush-flex-prime-frequently-asked-questions | 07·15·22 |
 | S07 | [공식] | HeadRush 모델 목록 페이지 (Prime 제품 페이지) — FAQ(S06)는 "Prime·Core와 같은 DSP, 보컬 FX 없음"만 밝힘 → Flex Prime에 모델이 모두 있는지는 [실기확인] | https://imb-web-headrush.s3.amazonaws.com/products/prime/index.html | data/flexprime_models.json |
-| S08 | [공식] | HeadRush Effect and Control List | https://support.headrushfx.com/en/support/solutions/articles/69000801099-headrush-effect-and-control-list | 참고 (본문 미인용, v0.2.0 파라미터 라벨 대조용) |
+| S08 | [공식] | HeadRush Effect and Control List | https://support.headrushfx.com/en/support/solutions/articles/69000801099-headrush-effect-and-control-list |  11·data/param_glossary.json 화면명 (rigs/HYSTERIA.md의 S05) |
 | S09 | [언론] | Flex Prime·v4.0 발표 (Sound On Sound, Sonicstate 2024-11-15) | https://www.soundonsound.com/news/headrush-flex-prime-frfr-go-revalver-amp-cloner · https://sonicstate.com/amped/2024/11/15/headrush-expands-its-lineup/ | 08 |
 | S10 | [언론] | Mixdown — 5.2 펌웨어 | https://mixdownmag.com.au/news/new-firmware-update-from-headrush/ | 참고 (본문 미인용, 08은 공식 노트 S02 사용) |
 | S11 | [언론] | Sweetwater — 5.1 공개일 (2026-08-01) | https://www.sweetwater.com/sweetcare/articles/headrush-firmware-update-instructions/ | 08 |
@@ -72,3 +72,13 @@
 |---|---|---|---|---|
 | S60 | [공식] | Morningstar MC3 — 공식 쇼핑몰(가격·구성), 제품 페이지(I/O), 제조사 소개 글(TRS 출력 기본값) | https://shop.morningstar.io/products/MC3-p236003113 · https://www.morningstar.io/mc3 · https://www.morningstar.io/post/the-new-mc3-midi-controller-the-big-deal-about-this-small-controller | 17 |
 | S61 | [판매처] | Morningstar MC6 MkII — Andertons | https://www.andertons.co.uk/morningstar-mc6-mkii-midi-controller | 17 |
+
+## v0.3.0 추가 (외부 검토 대조)
+
+| ID | 분류 | 자료 | URL | 쓰인 곳 |
+|---|---|---|---|---|
+| S62 | [공식-재인용] | Yamaha FAQ 000001214 — THR-II 펌웨어 버전 확인 (외부 검토보고서가 검색 결과로 확인, 본문 페이지는 검토자·Claude 모두 열람 실패 → 원문 미대조) | https://faq.yamaha.com/kr/s/article/000001214 | 05·06 |
+| S63 | [공식 문서 사본] | Yamaha THR10/THR5 Owner's Manual (1세대, manualslib 사본) — TAP 누른 채 전원 ON 시 3자리 버전 표시 | https://www.manualslib.com/manual/2566603/Yamaha-Thr10.html?page=34 | 06 |
+| S64 | [공식 판매 사양] | Yamaha Singapore 공식 쇼핑몰 THR10II Wireless 사양표 (THR10II·THR10II Wireless 8 cm × 2, THR30II Wireless 9 cm × 2) | https://shop.sg.yamaha.com/products/amplifier/thr10ii-wireless.html | 05 |
+| S65 | [사용자]·[판매처] | Britz ANC1000XL3 — 사용자 사진(3.5 mm 단자 마이크 아이콘, USB-C USB Audio 표시)과 판매 사양(USB-C 유선 오디오)을 외부 검토보고서가 보고, Claude 직접 미확인 | https://prod.danawa.com/info/?pcode=75073829 | 04·24 |
+| S66 | [외부 검토] | Flex Rig 검토보고서 v0.1.0 (2026-11-28, 대상 v0.2.0, R01~R25) — 사용자 제공 | (첨부 파일) | 26 |

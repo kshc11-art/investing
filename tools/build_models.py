@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""build_models.py v0.1.0 - Build data/flexprime_models.json from the official HeadRush model page (HTML)
+"""build_models.py v0.1.1 - Build data/flexprime_models.json from the official HeadRush model page (HTML)
 and, where a name matches, attach parameter specs from the MIT-licensed
 headrush-core-toolkit device dump (Core firmware; not verified on Flex Prime).
 
@@ -9,6 +9,28 @@ import html
 import json
 import re
 import sys
+
+# Models added by firmware, from the official release notes (08 문서, S03 = 5.1.0 notes incl. 5.0.x,
+# S04 = 4.1.0 notes, S05 = 4.0.0 notes). Applied to every matching model so a rig can report the
+# minimum firmware it needs. C-Verb (4.1.0) is not on the Prime model page, so it is not listed here.
+FW_ADDED = {
+    "90 ACM 900": ("5.1.0", "S03 5.1.0"), "Graphic Bass EQ": ("5.1.0", "S03 5.1.0"),
+    "25 ON-1 Clean": ("5.0.0", "S03 5.0.0"), "25 ON-1 Crunch": ("5.0.0", "S03 5.0.0"), "25 ON-1 Lead": ("5.0.0", "S03 5.0.0"),
+    "Jimmy OD": ("5.0.0", "S03 5.0.0"), "Palace OD": ("5.0.0", "S03 5.0.0"), "Up Tune": ("5.0.0", "S03 5.0.0"),
+    "Multi Delay": ("4.1.0", "S04 4.1.0"), "Grain Delay": ("4.1.0", "S04 4.1.0"),
+    "Kill Seq": ("4.0.0", "S05 4.0.0"), "Splicer": ("4.0.0", "S05 4.0.0"), "Spring Guru": ("4.0.0", "S05 4.0.0"),
+}
+
+
+def annotate_fw(models):
+    """Set addedInFirmware/firmwareSource from FW_ADDED; returns the names that were not found."""
+    seen = set()
+    for m in models:
+        if m["name"] in FW_ADDED:
+            m["addedInFirmware"], m["firmwareSource"] = FW_ADDED[m["name"]]
+            seen.add(m["name"])
+    return sorted(set(FW_ADDED) - seen)
+
 
 src_html, toolkit_json, out_path = sys.argv[1], sys.argv[2], sys.argv[3]
 page = open(src_html, encoding="utf-8", errors="replace").read()
@@ -72,7 +94,7 @@ for item in models:
 
 # Official additions announced in firmware 5.1.0 release notes (not on the page snapshot).
 fw_additions = [
-    {"section": "REVALVER AMP MODELS (fw 5.1.0 addition)", "categoryClass": "amplifier",
+    {"section": "REVALVER AMP MODELS (fw 5.1.0 addition)", "categoryClass": "revalver-amp-models",
      "name": "90 ACM 900", "inspiredBy": None, "addedInFirmware": "5.1.0",
      "note": "Official 5.1.0 release notes; inspired-by not stated in notes"},
     {"section": "EQ (fw 5.1.0 addition)", "categoryClass": "eq",
@@ -83,6 +105,9 @@ existing = {norm(m["name"]) for m in models}
 for a in fw_additions:
     if norm(a["name"]) not in existing:
         models.append(a)
+missing_fw = annotate_fw(models)
+if missing_fw:
+    print("WARNING: FW_ADDED names not on the page:", missing_fw)
 
 out = {
     "schema": "flexprime-models/0.1.0",
