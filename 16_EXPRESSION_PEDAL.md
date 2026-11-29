@@ -1,6 +1,6 @@
 # 16_EXPRESSION_PEDAL — 내장 익스프레션 페달 활용 설계
 
-- 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (실험 표 X는 data/checks.json에서 생성)
+- 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (실험 표 X는 data/checks.json에서 생성), v0.3.1 개정 (2026-11-29, 0장 캘리브레이션·튜너 진입·드럼 Intensity, X-06)
 - 모드 사양 [공식 S01]
   - Classic: 페달 A·B에 각 1개 파라미터, 토 스위치로 A↔B 전환 시 다른 쪽 파라미터는 바이패스, 할당 파라미터는 다른 화면에서 편집 잠김
   - Advanced: A·B에 각 최대 4개, 함께 움직임, 토 스위치 전환 시 이전 페달 파라미터는 **최대값으로 유지**
@@ -10,6 +10,20 @@
   - 외장 페달 On(Global Settings > Expression Pedal): 외장 페달이 B 담당, 내장 토 스위치는 Classic에서 A 블록 On/Off만, Advanced에서는 동작 없음
 - 파라미터 키는 커뮤니티 기기 덤프 [S12] 기준 → 화면 라벨 [실기확인]
 - Heel = 발뒤꿈치 쪽(앞끝이 올라간 상태), Toe = 앞끝을 누른 상태
+
+## 0. 캘리브레이션 (공연 전·가동 범위가 줄었을 때) [공식 S71]
+
+1. 인코더와 FS2를 누른 채 전원을 켬 → FS1이 초록으로 켜짐
+2. 페달을 끝까지 올리고(toe-up) FS1
+3. 페달을 끝까지 내리고(toe-down) FS2
+4. 페달을 가운데에 두고 FS3 → 정상 부팅
+
+- **FS2 + FS3를 누른 채 전원 = 공장 초기화** (Loop·Rig·Setlist·IR·Clone·설정 삭제 [공식 S06]) — 두 조합 모두 FS2가 들어가므로 손이 미끄러지면 Rig가 지워질 수 있음 → 캘리브레이션 전에도 USB Transfer 백업 [추론]
+- Prime용 캘리브레이션 문서는 절차가 다름 → 섞어 쓰지 않음 [공식 S71]
+- 끝까지 올려도 Auto-Engage가 바이패스되지 않으면 Off Delay보다 캘리브레이션부터 의심 [추론] (X-06)
+- 페달이 "very stiff"해 와우를 섬세하게 다루기 어렵고 육각 렌치로 조절할 수 있다는 리뷰가 있으나 공식 절차·나사 위치는 없음 → 임의로 조이지 않음 [리뷰 S77]
+- 튜너 자동 진입: 페달이 Volume 블록에 할당된 Rig에서 toe-up 0 %가 되면 튜너로 들어감 (Engage Tuner when Vol is at 0%, 5.1.0) [공식 S01 4.19.9] — 볼륨 스웰을 쓰는 곡은 Off, FS3 Hold를 Bank A/B에 내준 Rig에서 튜너 진입로가 필요하면 On [추론]
+- 드럼머신 화면: "Intensity" on Drum Mach. Page = On이면 페달이 Rig 할당 대신 드럼 Intensity를 조절 [공식 S01 4.19.9]
 
 ## 1. 활용 설계 16종
 
@@ -34,6 +48,8 @@
 
 ## 2. 조합 규칙 [추론]
 
+- 와미 피치 곡: Auto-Engage(Off Pos = Toe Up) + Wham 또는 Up Tune(+1~+12반음)·Drop Tune(−12반음까지, 5.0.1부터 Legacy/Refined) [리뷰 S77·공식 S03]
+- 그 밖의 곡: Classic의 A = Volume(튜너 자동 진입 경로), 토 스위치 B = 와우 → FS3 Hold를 Bank A/B에 내줘도 튜너로 들어갈 길이 남음
 - Auto-Engage 블록은 15 문서 R6에 따라 모든 Scene에서 Off
 - 와우(A)와 와미(B)를 한 Rig에 둘 때: Auto-Engage + 토 스위치로 A/B 전환 → 한 번에 하나만 동작
 - 볼륨과 와우를 함께 쓰려면 Classic(A = 와우, B = 볼륨), 단 와우 사용 중 볼륨은 바이패스됨 [공식]
@@ -53,4 +69,5 @@
 | X-03 | 토 스위치 오작동 빈도 (깊게 밟을 때) | HARDWARE TEST REQUIRED |
 | X-04 | 와우 위치 파라미터 화면 이름 | HARDWARE TEST REQUIRED |
 | X-05 | Chord Wham·Wham 지연과 음질 | HARDWARE TEST REQUIRED |
+| X-06 | 캘리브레이션(16 문서 0장) 전후 Auto-Engage Off Pos = Toe Up에서 끝까지 올렸을 때 바이패스되는지 | HARDWARE TEST REQUIRED |
 <!-- END GENERATED checks:X -->

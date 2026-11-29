@@ -1,4 +1,4 @@
-/* app.js v0.3.0 - phone manual for the Flex Prime rig system.
+/* app.js v0.3.1 - phone manual for the Flex Prime rig system (stage view, send screen, Korean status names).
    Inlined into web/index.html by tools/build.py; all data comes from window.FLEX
    (built from data/ and rigs/). Nothing here talks to the network.
    Routes are plain "#name" hashes (ASCII letters, digits, hyphens; parts joined by "--"),
@@ -37,7 +37,19 @@
     for (var i = 0; i < arguments.length; i++) if (arguments[i] !== undefined && arguments[i] !== null && arguments[i] !== '') a.push(String(arguments[i]));
     return '#' + a.join('--');
   }
-  function badge(text, cls, title) { return '<span class="badge ' + (cls || '') + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(text) + '</span>'; }
+  // Status names stay in English in the docs and the validator; on screen they read in Korean (English in the tooltip).
+  var KO = { 'HARDWARE TEST REQUIRED': '실기 확인 필요', 'DEVICE SUPPORT UNKNOWN': '기기 지원 미확인', 'DOCUMENT': '문서 대조', 'STATIC': '정적 검사',
+    'STATIC PASS': '정적 검사 통과', 'STATIC WARN': '정적 검사 경고', 'PASS': '통과', 'WARN': '경고', 'FAIL': '실패', 'UNKNOWN': '미확인',
+    'UNVERIFIED': '미검증', 'HARDWARE VERIFIED': '실기 확인됨' };
+  function badge(text, cls, title) {
+    var ko = KO[text];
+    if (ko) title = (title ? title + ' · ' : '') + text;
+    return '<span class="badge ' + (cls || '') + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + esc(ko || text) + '</span>';
+  }
+  var ICON = {
+    play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8l8.6-5.4z" fill="currentColor"/></svg>',
+    send: '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V2M4.6 5.4 8 2l3.4 3.4M2.8 9.5v3.7h10.4V9.5"/></svg>'
+  };
 
   // indexes
   var RIG = {}; D.rigs.forEach(function (r) { RIG[r.id] = r; });
@@ -62,7 +74,6 @@
     s = s.replace(/\b((?:\d{2}\s?[·,]\s?)*\d{2}) 문서/g, function (all, grp) {
       return grp.replace(/\d{2}/g, function (n) { return DOCK[n] ? '<a href="' + H('doc', n) + '">' + n + '</a>' : n; }) + ' 문서';
     });
-    s = s.replace(/rigs\/HYSTERIA\.md/g, function (all) { return DOCF['rigs/HYSTERIA.md'] ? '<a ' + docHref('rigs/HYSTERIA.md') + '>' + all + '</a>' : all; });
     s = s.replace(/\b([HSXNM]-\d{2}|E\d{2})\b/g, function (all) { return CHECK[all] ? '<a href="' + H('diag', 'item', all) + '">' + all + '</a>' : all; });
     s = s.replace(/\bP-\d{2}\b/g, function (all) { return TROUBLE[all] ? '<a href="' + H('diag', 'trouble', all) + '">' + all + '</a>' : all; });
     s = s.replace(/\b([FTGA]\d{2})\b/g, function (all) { return TUT[all] ? '<a href="' + H('learn', 'tut', all) + '">' + all + '</a>' : all; });
@@ -79,7 +90,7 @@
   var REC = null;
   var ST = { todo: '미실시', pass: '통과', fail: '실패', partial: '부분', blocked: '보류', done1: '완료(v0.2 이관)' };
   var STORE = { local: false, ref: null, state: 'memory', note: '', err: '', timer: null, busy: false, again: false, last: '', retried: false };
-  function blank() { return { v: 3, env: {}, tut: {}, steps: {}, chk: {}, diag: {}, lvl: {}, bpm: {}, ui: {} }; }
+  function blank() { return { v: 3, env: {}, tut: {}, steps: {}, chk: {}, diag: {}, lvl: {}, bpm: {}, ui: {}, perf: {} }; }
   function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
   function str(x) { return typeof x === 'string' ? x.slice(0, 4000) : (typeof x === 'number' && isFinite(x) ? String(x) : ''); }
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
@@ -112,12 +123,26 @@
     });
     each('lvl', function (k, v) { return isObj(v) && (v.m === '' || (typeof v.m === 'number' && isFinite(v.m))) ? { m: v.m, t: str(v.t) } : undefined; });
     each('bpm', function (k, v) { return typeof v === 'number' && v >= 20 && v <= 300 ? v : undefined; });
+    each('ui', function (k, v) { return typeof v === 'string' ? v.slice(0, 100) : undefined; });
+    // perf: song sections the person re-ordered or rewrote on this phone (scene must exist in the rig)
+    each('perf', function (k, v) {
+      var rr = RIG[k];
+      if (!rr || !isObj(v) || !Array.isArray(v.s)) return undefined;
+      var names = rr.scenes.map(function (x) { return x.name; });
+      var a = v.s.filter(function (x) { return isObj(x) && names.indexOf(x.scene) >= 0; }).slice(0, 60).map(function (x) {
+        var y = { scene: x.scene, name: str(x.name).slice(0, 60) || x.scene };
+        ['chords', 'pickup', 'play', 'pedal', 'src'].forEach(function (f) { if (x[f]) y[f] = str(x[f]).slice(0, 300); });
+        return y;
+      });
+      bad += v.s.length - a.length;
+      return { t: str(v.t), s: a };
+    });
     return { rec: r, bad: bad };
   }
   // Merge b into REC: newer time wins per entry; returns how many entries changed.
   function mergeRec(b) {
     var n = 0;
-    ['chk', 'tut', 'lvl'].forEach(function (sec) {
+    ['chk', 'tut', 'lvl', 'perf'].forEach(function (sec) {
       Object.keys(b[sec]).forEach(function (k) {
         var a = REC[sec][k], x = b[sec][k];
         if (!a || (x.t && (!a.t || x.t > a.t))) { REC[sec][k] = x; n++; }
@@ -286,12 +311,19 @@
     else if (wl && (e.circle || '미확인') === '미확인') safety = '<div class="banner">THR-II Wireless: 본체 하부 원형 표식 유무를 확인해 주세요 (2020 안전 공지 절차가 달라짐, H-26).</div>';
     var next = D.tutorials.tutorials.filter(function (t) { return t.cat === 'first' && !(REC.tut[t.id] && REC.tut[t.id].st === 'done'); })[0];
     var pend = ['H-01', 'H-22', 'H-26', 'H-25', 'H-20'].filter(function (id) { return CHECK[id] && !(REC.chk[id] && REC.chk[id].st === 'pass'); });
-    var rigs = D.rigs.map(function (r) {
-      var s = r.validation.summary || {};
-      return '<li><a href="' + H('rig', r.id) + '"><span class="grow"><b>' + esc(r.id) + '</b> <span class="mut small">' + esc(r.title) + '</span></span>' +
-        badge(s.verdict || '—', s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn') + '</a></li>';
+    var cue = next
+      ? '<section class="cue" aria-labelledby="cue-t"><span class="tape">다음 단계 ' + esc(next.id) + '</span><h2 id="cue-t">' + esc(next.title) + '</h2><p>' + linkify(next.what) + '</p><a class="btn pri" href="' + H('learn', 'tut', next.id) + '">튜토리얼 열기</a></section>'
+      : '<section class="cue" aria-labelledby="cue-t"><span class="tape">처음 사용 완료</span><h2 id="cue-t">실기 확인을 이어 가세요</h2><p>아래 항목을 기기에서 해 보고 진단 탭에 기록합니다.</p><a class="btn pri" href="' + H('diag', 'checks') + '">실기 체크 열기</a></section>';
+    var setlist = (D.setlist || []).map(function (x, i) {
+      var r = RIG[x.rig];
+      if (!r) return '';
+      return '<li><a href="' + H('rig', r.id) + '"><span class="no">' + (i + 1) + '</span><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist) +
+        (x.alt && RIG[x.alt] ? ' · 또는 ' + esc(x.alt) : '') + '</span><span class="tuning">' + linkify(x.tuning || r.tuning) + '</span></span></a>' +
+        '<a class="play" href="' + H('play', r.id) + '" aria-label="' + esc(r.title + ' 연주 화면') + '">' + ICON.play + '</a></li>';
     }).join('');
-    return '<h2>홈</h2>' + safety +
+    return safety + cue +
+      (pend.length ? '<div class="card"><h3>기기에서 확인할 것</h3><ul class="list">' + pend.map(function (id) { return '<li><a href="' + H('diag', 'item', id) + '"><span class="grow"><b>' + esc(id) + '</b> ' + esc(CHECK[id].it.cells[0].slice(0, 60)) + '</span>›</a></li>'; }).join('') + '</ul></div>' : '') +
+      '<div class="card"><h3>합주 세트리스트</h3><ul class="setlist">' + setlist + '</ul><div class="row" style="margin-top:10px"><a class="btn" href="#send">' + ICON.send + '기기로 보내기</a></div><p class="small mut" style="margin:8px 0 0">재생 단추 = 연주 화면 (구간·스위치·코드). 범용 Rig와 검사 결과는 Rig 탭에 있습니다.</p></div>' +
       '<div class="card"><h3>장비 상태</h3><p class="small mut">모르면 "미확인" 그대로 두세요. 저장 위치: ' + esc(storeWhere()) + '</p>' +
       sel('fw', 'Flex Prime 펌웨어 (Global Settings > Info)', FW) +
       sel('thr', 'THR-II 기종 (05 문서 1.1 식별법)', ['미확인', 'THR10II', 'THR10II Wireless', 'THR30II Wireless']) +
@@ -299,19 +331,15 @@
       sel('circle', 'Wireless 하부 원형 표식', ['미확인', '있음', '없음', '해당 없음']) +
       sel('conn', '연결 방식 (05 문서)', ['방식 A (PHONES → AUX)', '방식 B', '방식 C (1/4" → INPUT)', '미정']) +
       sel('hp', 'Britz ANC1000XL3 3.5 mm 아날로그 입력 (H-25)', ['미확인', '됨', '안 됨 (마이크 전용)']) + '</div>' +
-      '<div class="card"><h3>검증 현황</h3><dl class="kv"><dt>실기 통과 기록</dt><dd><b>' + c.n + '건</b> (증거 기록 ' + c.ev + '건) — 사용자가 직접 기록한 것만 셈</dd>' +
-      '<dt>문서 대조</dt><dd>' + badge('DOCUMENT', 'b-doc') + ' 매뉴얼 원문과 맞춘 것 — 기기에서 해 본 것이 아님</dd>' +
-      '<dt>정적 검사</dt><dd>' + badge('STATIC', 'b-doc') + ' validate_rigdesign v' + esc(D.meta.validator) + ' — 소리·CPU·메뉴는 판정 못 함</dd>' +
-      '<dt>기기 지원</dt><dd>' + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + ' 모델 목록은 Prime 기준</dd>' +
-      '<dt>실기</dt><dd>' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' 모든 Rig·메뉴·값</dd></dl></div>' +
-      '<div class="card"><h3>다음 할 일</h3><ul class="list">' +
-      (next ? '<li><a href="' + H('learn', 'tut', next.id) + '"><span class="grow">처음 사용 ' + esc(next.id + ' ' + next.title) + '</span>›</a></li>' : '<li class="mut" style="padding:10px 0">처음 사용 단계 완료</li>') +
-      pend.map(function (id) { return '<li><a href="' + H('diag', 'item', id) + '"><span class="grow">' + esc(id) + ' ' + esc(CHECK[id].it.cells[0].slice(0, 60)) + '</span>›</a></li>'; }).join('') + '</ul></div>' +
       '<div class="card"><h3>빠른 설정</h3>' + D.tutorials.quick.map(function (q) {
         return '<details><summary><b>' + esc(q.t) + '</b></summary><ul>' + q.s.map(function (x) { return '<li>' + linkify(x) + '</li>'; }).join('') + '</ul></details>';
       }).join('') + '</div>' +
-      '<div class="card"><h3>Rig 정적 검사</h3><ul class="list">' + rigs + '</ul></div>' +
-      '<p class="small mut">데이터: Rig ' + D.meta.counts.rigs + ' · 체크 ' + D.meta.counts.checks + ' · 문제 해결 ' + D.meta.counts.troubles + ' · 튜토리얼 ' + D.meta.counts.tutorials + ' · 모델 ' + D.meta.counts.models + ' · 기준 펌웨어 ' + D.meta.fwBase + '</p>';
+      '<details class="card"><summary><b>검증 표시 읽는 법</b></summary><dl class="kv"><dt>실기 통과 기록</dt><dd><b>' + c.n + '건</b> (증거 기록 ' + c.ev + '건) — 사용자가 직접 기록한 것만 셈</dd>' +
+      '<dt>문서 대조</dt><dd>' + badge('DOCUMENT', 'b-doc') + ' 매뉴얼 원문과 맞춘 것 — 기기에서 해 본 것이 아님</dd>' +
+      '<dt>정적 검사</dt><dd>' + badge('STATIC', 'b-doc') + ' validate_rigdesign v' + esc(D.meta.validator) + ' — 소리·CPU·메뉴는 판정 못 함</dd>' +
+      '<dt>기기 지원</dt><dd>' + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + ' 모델 목록은 Prime 기준</dd>' +
+      '<dt>실기</dt><dd>' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' 모든 Rig·메뉴·값</dd></dl></details>' +
+      '<p class="small mut">데이터: Rig ' + D.meta.counts.rigs + ', 체크 ' + D.meta.counts.checks + ', 문제 해결 ' + D.meta.counts.troubles + ', 튜토리얼 ' + D.meta.counts.tutorials + ', 모델 ' + D.meta.counts.models + ', 기준 펌웨어 ' + D.meta.fwBase + '</p>';
   };
 
   // ---------------------------------------------------------- learn
@@ -336,13 +364,32 @@
     return '<h2>배우기</h2>' + seg + '<p class="small mut">단계는 매뉴얼 원문 기준(' + badge('DOCUMENT', 'b-doc') + ')이며 기기에서 확인한 것이 아닙니다. 실제와 다르면 진단 탭에 기록하세요.</p><ul class="list">' + extra + items + '</ul>';
   };
 
+  // Control map: a small original schematic (screen, encoder, three footswitches, expression pedal and
+  // its toe switch), not the maker's artwork, with the controls a step names lit. Holding is drawn as a ring.
+  var CTL = [['scr', '화면', /터치|화면|Menu|메뉴|Global Settings|Hardware Assign|Scene Editor|Rig Edit|Settings/],
+    ['enc', '인코더', /인코더|Encoder|노브를 돌|다이얼/], ['fs1', 'FS1', /FS1/], ['fs2', 'FS2', /FS2/], ['fs3', 'FS3', /FS3/],
+    ['exp', 'EXP', /익스프레션|EXP|Expression|페달을|페달 위치|힐|토 끝/], ['toe', '토 스위치', /토 스위치|Toe Switch|토스위치/]];
+  function ctlMap(text) {
+    var on = {}, names = [];
+    CTL.forEach(function (c) { if (c[2].test(text)) { on[c[0]] = 1; names.push(c[1]); } });
+    if (!names.length) return '';
+    var hold = /길게|Hold|홀드/.test(text);
+    function cl(k) { return 'class="part' + (on[k] ? ' lit' : '') + '"'; }
+    function ring(k, x, y) { return hold && on[k] ? '<circle class="ring" cx="' + x + '" cy="' + y + '" r="14"/>' : ''; }
+    return '<svg class="ctlmap" viewBox="0 0 240 78" role="img" aria-label="' + esc('조작 위치: ' + names.join(', ') + (hold ? ', 1초 이상 길게' : '')) + '">' +
+      '<rect class="body" x="0" y="0" width="240" height="78" rx="10"/>' +
+      '<rect ' + cl('scr') + ' x="12" y="9" width="104" height="30" rx="3"/><circle ' + cl('enc') + ' cx="134" cy="24" r="9"/>' +
+      [['fs1', 30], ['fs2', 74], ['fs3', 118]].map(function (f) { return ring(f[0], f[1], 58) + '<circle ' + cl(f[0]) + ' cx="' + f[1] + '" cy="58" r="10"/>'; }).join('') +
+      '<rect ' + cl('exp') + ' x="160" y="9" width="68" height="60" rx="7"/><rect ' + cl('toe') + ' x="204" y="14" width="18" height="12" rx="3"/>' +
+      (hold ? '<text class="on" x="12" y="76">HOLD 1s+</text>' : '') + '</svg>';
+  }
   function tutView(id) {
     var t = TUT[id];
     if (!t) return '<p>튜토리얼을 찾지 못했습니다.</p>';
     var r = REC.tut[id] || {};
     var steps = t.steps.map(function (s, i) {
       var k = id + ':' + (i + 1), st = REC.steps[k];
-      return '<li style="margin:10px 0"><div><b>' + (i + 1) + '.</b> ' + linkify(s.do) + (s.minFw ? ' ' + fwBadge(s.minFw) : '') + '</div>' +
+      return '<li style="margin:10px 0"><div><b>' + (i + 1) + '.</b> ' + linkify(s.do) + (s.minFw ? ' ' + fwBadge(s.minFw) : '') + '</div>' + ctlMap(s.do) +
         '<div class="small">성공: ' + linkify(s.ok) + '</div><div class="small mut">안 되면: ' + linkify(s.fail) + '</div>' +
         '<div class="row" role="group" aria-label="단계 ' + (i + 1) + ' 결과">' + ['done', 'skip', 'fail'].map(function (v) {
           return '<button type="button" class="btn sm" data-step="' + k + '" data-v="' + v + '" aria-pressed="' + (st === v) + '">' + { done: '했음', skip: '건너뜀', fail: '실패' }[v] + '</button>';
@@ -450,26 +497,28 @@
   }
 
   // ------------------------------------------------------------ rig
-  var RIGTABS = [['scene', 'Scene'], ['blocks', '블록'], ['diff', 'Scene 비교'], ['train', '연습'], ['pedal', '페달'], ['level', '음량'], ['cue', '큐·딜레이'], ['check', '검사']];
+  var RIGTABS = [['scene', 'Scene'], ['blocks', '블록'], ['diff', 'Scene 비교'], ['train', '연습'], ['pedal', '페달'], ['level', '음량'], ['cue', '구간·딜레이'], ['check', '검사']];
   var UI = { scene: {}, bank: {}, diffA: {}, diffB: {}, mq: '', q: '', tq: '', docAnchor: '', exp: 'json' };
   V.rig = function (p) {
     if (!p[0]) {
       function card(r) {
         var s = r.validation.summary || {};
-        return '<li><a href="' + H('rig', r.id) + '"><span class="grow"><b>' + esc(r.title) + '</b> <span class="small mut">' + esc(r.artist) + '</span><br><span class="small">' + esc(r.id) + ' · ' + esc(r.role) + ' · ' + esc(r.tempoText) + '</span></span>' +
+        return '<li><a href="' + H('rig', r.id) + '"><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist) + '</span><span class="who">' + esc(r.id) + ', ' + esc(r.role) + ', ' + esc(r.tempoText) + '</span></span>' +
           badge(s.verdict === 'STATIC PASS' ? 'PASS' : (s.verdict === 'FAIL' ? 'FAIL' : 'WARN'), s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn', s.verdict) + '</a></li>';
       }
-      return '<h2>Rig</h2><p class="small mut">모든 Rig ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' — 값은 시작값 [실험값]</p><h3>곡별 Rig</h3><ul class="list">' +
-        D.rigs.filter(function (r) { return r.kind === 'song'; }).map(card).join('') + '</ul><h3 style="margin-top:14px">범용 Rig</h3><ul class="list">' +
+      return '<h2>Rig</h2><p class="small mut">모든 Rig ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' — 값은 시작값 [실험값]</p><h3>곡별 Rig</h3><ul class="setlist">' +
+        D.rigs.filter(function (r) { return r.kind === 'song'; }).map(card).join('') + '</ul><h3 style="margin-top:18px">범용 Rig</h3><ul class="setlist">' +
         D.rigs.filter(function (r) { return r.kind !== 'song'; }).map(card).join('') + '</ul>';
     }
     var r = RIG[p[0]];
     if (!r) return '<p>Rig를 찾지 못했습니다.</p>';
+    if (REC.ui.rig !== r.id) { REC.ui.rig = r.id; saveRec(); }
     var tab = p[1] || 'scene';
     var s = r.validation.summary || {};
     var head = '<p><a href="#rig">‹ Rig 목록</a></p><h2>' + esc(r.title) + ' <span class="mut small">' + esc(r.artist) + '</span></h2>' +
-      '<div class="row" style="margin:6px 0">' + badge('정적 ' + (s.verdict || '—'), s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn') + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + badge('HARDWARE TEST REQUIRED', 'b-hw') + (r.minFw ? fwBadge(r.minFw) : '') + '</div>' +
-      '<details><summary class="small">Rig 정보 — ' + esc(r.tempoText) + ' · ' + esc((r.footswitch || {}).function || '') + ' · 저장 ' + esc(r.savedScene) + '</summary><dl class="kv small"><dt>Rig 파일</dt><dd>' + esc(r.file) + ' (v' + esc(r.rigVersion) + ')</dd><dt>템포</dt><dd>' + esc(r.tempoText) + ' · Rig Tempo ' + esc((r.tempo || {}).mode) + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '') + '</dd>' +
+      '<div class="rigact"><a class="btn pri" href="' + H('play', r.id) + '">' + ICON.play + '연주 시작</a><a class="btn" href="' + H('send', r.id) + '">' + ICON.send + '기기로 보내기</a></div>' +
+      '<div class="row" style="margin:6px 0">' + badge(s.verdict || '—', s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn') + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + badge('HARDWARE TEST REQUIRED', 'b-hw') + (r.minFw ? fwBadge(r.minFw) : '') + '</div>' +
+      '<details><summary class="small">Rig 정보: ' + esc(r.tempoText) + ', ' + esc((r.footswitch || {}).function || '') + ', 저장 Scene ' + esc(r.savedScene) + '</summary><dl class="kv small"><dt>Rig 파일</dt><dd>' + esc(r.file) + ' (v' + esc(r.rigVersion) + ')</dd><dt>템포</dt><dd>' + esc(r.tempoText) + ' · Rig Tempo ' + esc((r.tempo || {}).mode) + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '') + '</dd>' +
       '<dt>튜닝</dt><dd>' + esc(r.tuning) + '</dd><dt>스위치</dt><dd>' + esc((r.footswitch || {}).function || '—') + ((r.footswitch || {}).fs2Hold ? ' · FS2 길게 ' + esc(r.footswitch.fs2Hold) : '') + ((r.footswitch || {}).fs3Hold ? ' · FS3 길게 ' + esc(r.footswitch.fs3Hold) : '') + '</dd>' +
       '<dt>저장 상태</dt><dd>' + esc(r.savedScene) + ' (R5)</dd>' +
       '<dt>최소 펌웨어</dt><dd>' + (r.minFw ? esc(r.minFw) + ' 이상 — 릴리스 노트 기준, 기기 확인 아님<ul class="small">' + r.fwWhy.map(function (w) { return '<li>' + esc(w.replace(/^firmware [\d.]+ or later: /, '')) + '</li>'; }).join('') + '</ul>' : '—') + '</dd>' +
@@ -499,12 +548,12 @@
     if (v.mic !== undefined) sub.push(v.mic ? 'Mic ' + v.mic : 'Mic ' + side + ' 미설정');
     if (b.doubling) sub.unshift('Doubling ' + side);
     if (b.preset) sub.push('프리셋 ' + b.preset);
-    return { name: name, sub: sub.join(' · '), view: v };
+    return { name: name, sub: sub.join(', '), view: v };
   }
   function tile(r, b, sc) {
     var st = stateOf(b, sc), side = sideOf(b, sc), rs = resolve(b, side);
     return '<button type="button" class="tile ' + st.cls + '" data-block="' + b.slot + '" data-side="' + side + '" aria-label="' + esc('슬롯 ' + b.slot + ' ' + rs.name + ' ' + st.label) + '">' +
-      '<div class="st">' + b.slot + ' · ' + st.label + '</div><div class="nm">' + esc(rs.name) + '</div><div class="sub">' + esc(rs.sub || b.role) + '</div></button>';
+      '<span class="led" aria-hidden="true"></span><div class="st"><span class="sl">' + b.slot + '</span>' + esc(st.label) + '</div><div class="nm">' + esc(rs.name) + '</div><div class="sub">' + esc(rs.sub || b.role) + '</div></button>';
   }
   function rigScene(r) {
     var sc = curScene(r);
@@ -512,16 +561,18 @@
     var banks = ['A', 'B'].filter(function (k) { return r.scenes.some(function (s) { return s.bank === k; }); });
     var btns = [1, 2, 3].map(function (pos) {
       var s = r.scenes.filter(function (x) { return x.bank === bank && x.pos === pos; })[0];
-      if (!s) return '<button type="button" disabled><b>FS' + pos + '</b>(빈 칸)</button>';
-      return '<button type="button" data-scene="' + esc(s.name) + '" aria-pressed="' + (s.name === sc.name) + '"><b>FS' + pos + ' · ' + bank + pos + '</b>' + esc(s.name.replace(/^[AB][1-3]\s*/, '')) + '</button>';
+      if (!s) return '<button type="button" disabled><span class="tape">빈 칸</span><span class="cap" aria-hidden="true"></span><span class="fsl">FS' + pos + '</span></button>';
+      return '<button type="button" data-scene="' + esc(s.name) + '" aria-pressed="' + (s.name === sc.name) + '" aria-label="' + esc('FS' + pos + ' ' + s.name) + '"><span class="tape">' + esc(s.name) + '</span><span class="cap" aria-hidden="true"></span><span class="fsl">FS' + pos + '</span></button>';
     }).join('');
     var tiles = r.blocks.map(function (b) { return tile(r, b, sc); }).join('');
     var on = r.blocks.filter(function (b) { return stateOf(b, sc).cls === 'on'; }).length;
     return '<div class="banner"><b>Scene 목표 상태 미리보기</b> — 이 Scene이 켜진 뒤 블록이 있어야 할 상태입니다. 기기 동작 재현이 아니며, 수동 블록(유지)은 이전 상태에 따라 다르고, 켜진 Scene을 다시 누를 때의 동작은 ' + badge('UNKNOWN', 'b-unk') + '(H-06)입니다.</div>' +
       '<div class="dev"><div class="row"><span class="mut small">Bank</span>' + banks.map(function (k) { return '<button type="button" class="btn sm" data-bank="' + k + '" aria-pressed="' + (k === bank) + '">' + k + '</button>'; }).join('') +
-      '<span class="mut small">Bank 전환: ' + esc(r.footswitch && r.footswitch.function === 'On Press' ? 'On Press — Hold 불가, Bank A만' : 'FS2 길게 (On Release)') + '</span></div>' +
-      '<div class="scn" style="margin-top:8px">' + btns + '</div>' +
-      '<div class="flow" aria-hidden="true"></div><div class="small mut">입력 → 슬롯 1~14 → 출력 · 켜짐 ' + on + '개 · ' + (sc.doubling ? 'Doubling ' + sc.doubling + ' · ' : '') + '목표 음량 ' + sdb(sc.target) + (r.levelRef ? ' (' + esc(r.levelRef) + ' 대비, 목표값)' : '') + '</div>' +
+      '<span class="mut small">Bank 전환: ' + esc(r.footswitch && r.footswitch.function === 'On Press' ? 'On Press — Hold 불가, Bank B는 MIDI로만 (15 문서)' : 'FS2 길게 (On Release)') + '</span></div>' +
+      '<div class="scn" style="margin-top:12px">' + btns + '</div>' +
+      '<dl class="boardstat"><div><dt>켜진 블록</dt><dd>' + on + '</dd></div>' + (sc.doubling ? '<div><dt>Doubling</dt><dd>' + esc(sc.doubling) + '</dd></div>' : '') +
+      '<div><dt>목표 음량' + (r.levelRef ? ' (' + esc(r.levelRef) + ' 대비)' : '') + '</dt><dd>' + sdb(sc.target) + '</dd></div></dl>' +
+      '<div class="flow" aria-hidden="true"></div><div class="small mut">입력에서 출력까지 슬롯 순서, 목표 음량은 설계 목표값</div>' +
       '<div class="chain">' + tiles + '</div></div>' +
       '<p class="small mut">블록을 누르면 A/B 값과 파라미터 의미가 열립니다. 선은 개념도이며 실제 오디오 신호 측정이 아닙니다.</p>';
   }
@@ -569,7 +620,7 @@
   }
   function rigBlocks(r) {
     return '<p class="small mut">모든 값 시작값 [실험값] · ' + badge('UNVERIFIED', 'b-unk') + ' = 기기에서 확인 전</p>' + r.blocks.map(function (b) {
-      return '<div class="card"><h3>' + b.slot + '. ' + esc(b.title) + '</h3><p class="small">' + esc(b.ctlLabel) + ' · ' + linkify(b.role || '') + '</p>' + (b.note ? '<p class="small">메모: ' + linkify(b.note) + '</p>' : '') +
+      return '<div class="card"><h3>' + b.slot + '. ' + esc(b.title) + '</h3><p class="small"><b>' + esc(b.ctlLabel) + '</b><br>' + linkify(b.role || '') + '</p>' + (b.note ? '<p class="small">메모: ' + linkify(b.note) + '</p>' : '') +
         (b.doubling ? '<h4>A</h4>' + paramTable(b.sides.A, b) + '<h4>B</h4>' + paramTable(b.sides.B, b) : paramTable(b.sides.A, b)) + '</div>';
     }).join('') + (r.io ? '<div class="card"><h3>입력·출력</h3>' + ['input', 'output'].map(function (k) {
       return (r.io[k] || []).map(function (s) { return '<div class="small"><b>' + esc(s.label) + '</b> ' + esc(fv(s.value) + ' ' + (s.unit || '')) + ' — ' + esc(s.note || '') + '</div>'; }).join('');
@@ -684,7 +735,7 @@
       var on = b.control === 'auto-engage' ? !!s.auto[b.slot] : st === 'O';
       var keep = st === 'saved';
       var side = b.doubling ? s.doubling : 'A', rs = resolve(b, side);
-      return '<div class="tile ' + (keep ? 'keep' : (b.control === 'auto-engage' ? (on ? 'on' : 'auto') : (on ? 'on' : 'off'))) + '" data-tslot="' + b.slot + '"><div class="st">' + b.slot + ' · ' + (keep ? '저장값' : (on ? 'ON' : 'OFF')) + '</div><div class="nm">' + esc(rs.name) + '</div><div class="sub">' + esc(rs.sub) + '</div></div>';
+      return '<div class="tile ' + (keep ? 'keep' : (b.control === 'auto-engage' ? (on ? 'on' : 'auto') : (on ? 'on' : 'off'))) + '" data-tslot="' + b.slot + '"><span class="led" aria-hidden="true"></span><div class="st"><span class="sl">' + b.slot + '</span>' + (keep ? '저장값' : (on ? 'ON' : 'OFF')) + '</div><div class="nm">' + esc(rs.name) + '</div><div class="sub">' + esc(rs.sub) + '</div></div>';
     }).join('');
   }
   function trainBox(r) {
@@ -739,8 +790,7 @@
   function rigCue(r) {
     var bpm = REC.bpm[r.id] || (r.tempo && r.tempo.bpm) || 120;
     var rows = [['1/2 (2분음표)', 2], ['1/4 (4분음표)', 1], ['3/16 (점8분음표)', 0.75], ['1/8 (8분음표)', 0.5], ['1/8T (8분 셋잇단)', 1 / 3], ['1/16 (16분음표)', 0.25]];
-    return '<div class="card"><h3>큐</h3><ul>' + r.cues.map(function (c) { return '<li>' + linkify(c) + '</li>'; }).join('') + '</ul></div>' +
-      (r.cueSheet ? '<div class="card"><h3>곡 진행 큐시트</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>순서</th><th>구간</th><th>스위치</th></tr></thead><tbody>' + r.cueSheet.map(function (x) { return '<tr><td>' + esc(x[0]) + '</td><td>' + esc(x[1]) + '</td><td>' + esc(x[2]) + '</td></tr>'; }).join('') + '</tbody></table></div><p class="small mut">구간 순서는 일반 구조 기준 [추론]</p></div>' : '') +
+    return secCard(r) + '<div class="card"><h3>큐</h3><ul>' + r.cues.map(function (c) { return '<li>' + linkify(c) + '</li>'; }).join('') + '</ul></div>' +
       '<div class="card"><h3>딜레이 계산</h3><div class="row"><label for="bpm">BPM (이 Rig만)</label><input id="bpm" type="number" min="20" max="300" inputmode="numeric" value="' + bpm + '" data-bpm="' + esc(r.id) + '" style="width:110px;min-height:44px"></div>' +
       '<div class="tblwrap"><table class="tbl" id="bpmtbl"><tbody>' + rows.map(function (x) { return '<tr><td>' + x[0] + '</td><td data-beat="' + x[1] + '">' + (60000 / bpm * x[1]).toFixed(0) + ' ms</td></tr>'; }).join('') + '</tbody></table></div>' +
       '<p class="small mut">60000 ÷ BPM × 박자. Tape Echo Delay 범위 20~2400 (커뮤니티 카탈로그, ms로 추정). 계산값은 목표이며 원곡 채보가 아님.</p></div>';
@@ -1018,6 +1068,249 @@
     return '<p><a href="#find">‹ 찾기</a></p><h2>' + esc(f.path) + '</h2>' + (f.text ? '<pre class="filetext">' + esc(f.text) + '</pre>' : '<p>웹 매뉴얼에 내용이 들어 있지 않은 파일입니다 (' + f.size + ' bytes) — 저장소에서 여세요.</p>');
   };
 
+
+  // ------------------------------------------------------------ song sections (songs.json perform)
+  // Default order comes from data/songs.json (the same table as the docs); an edit on this phone is kept in
+  // REC.perf[rig] and wins until "처음 순서로". The switch to press is recomputed from the rig's footswitch settings.
+  function scenePos(n) { var m = /^([AB])([1-3]) /.exec(n || ''); return m ? { bank: m[1], pos: Number(m[2]) } : { bank: null, pos: null }; }
+  function switchAct(r, prev, scene) {
+    var a = scenePos(prev), b = scenePos(scene), fs = r.footswitch || {};
+    if (scene === prev) return '유지';
+    if (a.bank === b.bank) return 'FS' + b.pos;
+    var hold = fs.fs2Hold === 'Bank A/B' ? 2 : (fs.fs3Hold === 'Bank A/B' ? 3 : 0);
+    if (fs.function !== 'On Release' || !hold) return null;
+    return 'FS' + hold + ' 길게 → Bank ' + b.bank + ', FS' + b.pos;
+  }
+  function perfOf(r) {
+    var base = r.perform, own = REC.perf[r.id];
+    var list = own && own.s.length ? own.s : (base ? base.sections : r.scenes.map(function (x) { return { name: x.name, scene: x.name, play: '' }; }));
+    var prev = r.savedScene, out = [];
+    list.forEach(function (x, i) {
+      var act = switchAct(r, prev, x.scene);
+      if (i === 0 && x.scene === r.savedScene) act = 'Rig 불러온 상태 그대로';
+      out.push(Object.assign({}, x, { act: act === null ? 'Bank 전환 불가' : act, bad: act === null }));
+      prev = x.scene;
+    });
+    return { base: base, edited: !!(own && own.s.length), generic: !base && !(own && own.s.length), sections: out };
+  }
+  function secCard(r) {
+    var pf = perfOf(r), p = pf.base || {};
+    var meta = [p.key, p.bpm ? '♩ = ' + p.bpm : '', p.meter].filter(Boolean).join(' · ');
+    return '<div class="card"><div class="row" style="justify-content:space-between"><h3>구간·연주</h3>' + (pf.edited ? badge('이 휴대폰에서 고침', 'b-warn') : '') + '</div>' +
+      (pf.generic ? '<p class="small mut">곡 구간이 없는 범용 Rig — Scene 순서로 보여 줍니다.</p>' : '<p class="small mut">' + esc(meta || '키·템포 미확인') + (p.src ? ' — ' + esc(p.src) : '') + '</p>') +
+      (p.note ? '<p class="small">' + esc(p.note) + '</p>' : '') +
+      '<ol class="secs">' + pf.sections.map(function (x, i) {
+        var pl = [x.play, x.pickup ? '픽업 ' + x.pickup : '', x.pedal].filter(Boolean).join(' · ');
+        return '<li><span class="i">' + (i + 1) + '</span><span><span class="nm">' + esc(x.name) + '</span> <span class="act">' + esc(/^(유지|Rig 불러온)/.test(x.act) ? x.act + ' · ' + x.scene : x.act + ' → ' + x.scene) + '</span>' +
+          (x.bad ? ' ' + badge('Bank 전환 불가', 'b-hw', '이 Rig의 풋스위치 설정으로는 다른 Bank로 갈 수 없음') : '') + '</span>' +
+          '<button type="button" class="btn sm ed" data-secedit="' + i + '" aria-label="' + esc((i + 1) + '번 ' + x.name + ' 고치기') + '">고치기</button>' +
+          (x.chords ? '<span></span><span class="ch">' + esc(x.chords) + (x.roman ? ' <span class="mut small">(' + esc(x.roman) + ')</span>' : '') + '</span>' : '') +
+          (pl || x.src ? '<span></span><span class="pl">' + esc(pl) + (x.src ? ' ' + esc(x.src) : '') + '</span>' : '') + '</li>';
+      }).join('') + '</ol>' +
+      (p.end ? '<p class="small mut">' + esc(p.end) + '</p>' : '') +
+      '<div class="row" style="margin-top:8px"><a class="btn pri" href="' + H('play', r.id) + '">' + ICON.play + '연주 시작</a><button type="button" class="btn" data-secadd="1">구간 추가</button>' +
+      (pf.edited ? '<button type="button" class="btn warn" data-secreset="1">' + (UI.secResetArm ? '한 번 더 누르면 처음 순서로' : '처음 순서로') + '</button>' : '') + '</div>' +
+      '<p class="small mut">고친 순서는 기록(' + esc(storeWhere()) + ')에만 저장됩니다 — 문서와 설계 파일은 그대로.</p></div>';
+  }
+  function secSheet(r, i) {
+    var pf = perfOf(r), x = i >= 0 ? pf.sections[i] : { name: '', scene: r.savedScene };
+    function inp(id, label, v, max, ph) { return '<div class="field"><label for="se-' + id + '">' + label + '</label><input id="se-' + id + '" value="' + esc(v || '') + '" maxlength="' + max + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '></div>'; }
+    var html = inp('name', '구간 이름', x.name, 60, '예: 후렴 2') +
+      '<div class="field"><label for="se-scene">Scene</label><select id="se-scene">' + r.scenes.map(function (s) { return '<option' + (s.name === x.scene ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>' +
+      inp('chords', '코드', x.chords, 300, '예: Am E Dm Am') +
+      '<div class="field"><label for="se-play">연주법</label><textarea id="se-play" maxlength="300">' + esc(x.play || '') + '</textarea></div>' +
+      inp('pickup', '픽업', x.pickup, 60, '넥 / 중간 / 브릿지') + inp('pedal', '페달', x.pedal, 300, '') +
+      '<div class="row"><button type="button" class="btn pri" data-secsave="' + i + '">저장</button>' +
+      (i >= 0 ? '<button type="button" class="btn" data-secmove="' + i + ':-1"' + (i === 0 ? ' disabled' : '') + '>위로</button><button type="button" class="btn" data-secmove="' + i + ':1"' + (i === pf.sections.length - 1 ? ' disabled' : '') + '>아래로</button><button type="button" class="btn warn" data-secdel="' + i + '">삭제</button>' : '') + '</div>';
+    openSheet(i >= 0 ? (i + 1) + '번 구간 고치기' : '구간 추가', html);
+  }
+  function secWrite(r, fn) {
+    var list = perfOf(r).sections.map(function (x) { var y = { name: x.name, scene: x.scene }; ['chords', 'pickup', 'play', 'pedal', 'src'].forEach(function (f) { if (x[f]) y[f] = x[f]; }); return y; });
+    fn(list);
+    REC.perf[r.id] = { t: now(), s: list };
+    UI.secResetArm = false;
+    saveRec(); closeSheet(); route();
+  }
+
+  // ------------------------------------------------------------ stage view (#play--ID)
+  // One section at a time in large type: what to press, chords, how to play, what comes next.
+  // Tap the right of the screen (or 다음, → ↓, PageDown, Space — Bluetooth page-turner pedals send these) to move on,
+  // the left (or ← ↑, PageUp) to go back. 잠금 ignores touches until the button is held; keys keep working.
+  var PLAY = { id: null, i: 0, locked: false, beat: false, wl: null, bt: null, sx: null, sy: null, swiped: 0, hold: null, unlockedAt: 0 };
+  var RM = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  function nextSong(r) {
+    var L = D.setlist || [], k = -1;
+    L.forEach(function (x, i) { if (x.rig === r.id || x.alt === r.id) k = i; });
+    return k >= 0 && L[k + 1] && RIG[L[k + 1].rig] ? { r: RIG[L[k + 1].rig], tuning: L[k + 1].tuning } : null;
+  }
+  function pressRow(r, x) {
+    var act = x.act || '', hold = /길게/.test(act) ? Number(act.charAt(2)) : 0, go = scenePos(x.scene).pos;
+    var idle = act === '유지' || act === 'Rig 불러온 상태 그대로';
+    var fs = (r.footswitch || {}).function;
+    var dots = [1, 2, 3].map(function (n) { return '<i class="' + (!idle && n === go ? 'go' : '') + (hold && n === hold ? ' hold' : '') + '"></i>'; }).join('');
+    var how = idle ? '누르지 않음' : (fs === 'On Release' ? '발을 뗄 때 바뀜 — 박자 앞에서 미리' : (fs === 'On Press' ? '밟는 순간 바뀜' : ''));
+    return '<div class="press"><span class="fsr" aria-hidden="true">' + dots + '</span><span class="what"><b>' + esc(idle ? act : act + ' → ' + x.scene) + '</b><span>' +
+      esc((idle ? x.scene + ' · ' : 'Bank ' + scenePos(x.scene).bank + ' · ') + how) + '</span></span></div>';
+  }
+  V.play = function (p) {
+    var r = RIG[p[0]];
+    if (!r) return '<p><a href="#rig">‹ Rig 목록</a></p><p>Rig를 찾지 못했습니다.</p>';
+    if (PLAY.id !== r.id) { PLAY.id = r.id; PLAY.i = 0; PLAY.locked = false; }
+    if (REC.ui.rig !== r.id) { REC.ui.rig = r.id; saveRec(); }
+    var pf = perfOf(r), S = pf.sections, n = S.length, base = pf.base || {};
+    PLAY.i = Math.max(0, Math.min(PLAY.i, n - 1));
+    var x = S[PLAY.i], nx = S[PLAY.i + 1], ns = nx ? null : nextSong(r);
+    var bpm = REC.bpm[r.id] || base.bpm || (r.tempo && r.tempo.bpm) || null;
+    var head = [base.key, bpm ? '♩ ' + bpm : ''].filter(Boolean).join(' · ');
+    var meta = [x.pickup ? '<b>픽업</b> ' + esc(x.pickup) : '', x.pedal ? '<b>페달</b> ' + esc(x.pedal) : ''].filter(Boolean).join(' · ');
+    var next = nx ? '<div class="w"><span>다음</span><b>' + esc(nx.name) + ' · ' + esc(nx.act === '유지' ? '유지' : nx.act) + '</b></div>'
+      : (ns ? '<div class="w"><span>다음 곡 · 튜닝 ' + esc(String(ns.tuning || ns.r.tuning).replace(/\*\*/g, '')) + '</span><b>' + esc(ns.r.title) + '</b></div><a class="sbtn" href="' + H('play', ns.r.id) + '">다음 곡</a>'
+        : '<div class="w"><span>끝</span><b>' + (pf.generic ? 'Scene 끝' : '곡 끝') + '</b></div>');
+    return '<div class="stage' + (PLAY.locked ? ' locked' : '') + '" id="stage" role="region" aria-label="연주 화면">' +
+      '<div class="top"><a class="sbtn" href="' + H('rig', r.id, 'cue') + '" aria-label="연주 화면 닫기">닫기</a>' +
+      '<div class="t"><b>' + esc(r.title) + '</b><span>' + esc(head || r.tempoText) + (bpm ? '<i class="beat" id="beat" aria-hidden="true"></i>' : '') + '</span></div>' +
+      (bpm ? '<button type="button" class="sbtn" data-pbeat="1" aria-pressed="' + (PLAY.beat && !RM.matches) + '"' + (RM.matches ? ' disabled title="동작 줄이기 설정에서는 끔"' : '') + '>박자</button>' : '') +
+      '<button type="button" class="sbtn" data-plock="1" aria-pressed="' + PLAY.locked + '">' + (PLAY.locked ? '잠김' : '잠금') + '</button></div>' +
+      '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
+      '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
+      '<div class="now" data-pnow="1"><div class="lbl">지금</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
+      (x.chords ? '<div class="chords">' + esc(x.chords) + '</div>' : '') + (x.roman ? '<div class="roman">' + esc(x.roman) + '</div>' : '') +
+      (x.play ? '<div class="play">' + esc(x.play) + '</div>' : '') + (meta ? '<div class="meta">' + meta + '</div>' : '') +
+      (x.bad ? '<div class="meta" style="color:#ff8a80">이 Rig의 풋스위치 설정으로는 이 Bank로 갈 수 없음 — 구간을 고치세요</div>' : '') + '</div>' +
+      '<div class="nxt">' + next + '</div>' +
+      '<div class="nav"><button type="button" class="sbtn" data-pprev="1"' + (PLAY.i === 0 || PLAY.locked ? ' disabled' : '') + '>이전</button><button type="button" class="sbtn go" data-pnext="1"' + (!nx || PLAY.locked ? ' disabled' : '') + '>다음</button></div>' +
+      '<div class="lockmsg" id="lockmsg">' + (PLAY.locked ? '잠김: 화면을 눌러도 넘어가지 않음 (페달·방향키는 동작) — 잠김 단추를 길게 눌러 풀기' : '화면 오른쪽 = 다음, 왼쪽 = 이전 · 블루투스 페이지 페달(방향키·PageUp/Down) 사용 가능') + '</div></div>';
+  };
+  function playStep(d) {
+    var r = RIG[PLAY.id]; if (!r) return;
+    var n = perfOf(r).sections.length, j = PLAY.i + d;
+    if (j < 0 || j >= n) return;
+    PLAY.i = j; route();
+  }
+  function wakeNote(on) { var w = $('#wake'); if (w) { w.textContent = on ? '화면 켜짐 유지' : '자동 잠금 주의'; w.title = on ? '' : '이 화면에서는 화면 켜짐 유지를 쓸 수 없음 — 설정 > 디스플레이 > 자동 잠금을 길게'; } }
+  function startPlay() {
+    if (PLAY.wl) { wakeNote(true); return; }
+    try {
+      if (navigator.wakeLock && navigator.wakeLock.request) {
+        navigator.wakeLock.request('screen').then(function (lock) {
+          PLAY.wl = lock; wakeNote(true);
+          if (lock.addEventListener) lock.addEventListener('release', function () { PLAY.wl = null; wakeNote(false); });
+        }, function () { wakeNote(false); });
+      } else wakeNote(false);
+    } catch (e) { wakeNote(false); }
+    beatRun();
+  }
+  function stopPlay() {
+    if (PLAY.wl) { try { PLAY.wl.release(); } catch (e) { /* gone */ } PLAY.wl = null; }
+    clearInterval(PLAY.bt); PLAY.bt = null;
+  }
+  function beatRun() {
+    clearInterval(PLAY.bt); PLAY.bt = null;
+    var r = RIG[PLAY.id]; if (!r || !PLAY.beat || RM.matches) return;
+    var bpm = REC.bpm[r.id] || (r.perform || {}).bpm || (r.tempo && r.tempo.bpm);
+    if (!bpm) return;
+    PLAY.bt = setInterval(function () { var b = $('#beat'); if (!b) return; b.classList.add('on'); setTimeout(function () { b.classList.remove('on'); }, 90); }, 60000 / bpm);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && document.body.classList.contains('playing') && !PLAY.wl) startPlay(); });
+  document.addEventListener('keydown', function (e) {
+    if (!document.body.classList.contains('playing') || $('#sheet').classList.contains('open')) return;
+    if ((e.key === ' ' || e.key === 'Enter') && e.target.closest && e.target.closest('button,a,input,select,textarea')) return;
+    // page-turner pedals send keys: AirTurn/PEDpro default Up/Down arrows, Coda Left/Right, presentation mode PageUp/PageDown
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].indexOf(e.key) >= 0) { e.preventDefault(); playStep(1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp'].indexOf(e.key) >= 0) { e.preventDefault(); playStep(-1); }
+    else if (e.key === 'Escape' && PLAY.id) nav(H('rig', PLAY.id, 'cue'));
+  });
+
+  // ------------------------------------------------------------ send to the device (#send--ID)
+  // Target (22 doc, P2): make a .rig here -> iPhone Dropbox folder -> File Browser > Dropbox > Load on the unit.
+  // Not possible until one real .rig sample is analysed; until then one compact entry sheet per rig.
+  function presetText(name) {
+    var p = (D.presets || []).filter(function (x) { return x.name === name; })[0];
+    return p ? Object.keys(p.params || {}).map(function (k) { return k + ' ' + fv(p.params[k]); }).join(', ') : '';
+  }
+  function entryBlocks(r) {
+    return r.blocks.map(function (b) {
+      var A = b.sides.A || {}, B = b.doubling ? b.sides.B : null, nm = b.block;
+      function one(v) { return v.model !== undefined ? (v.model || '모델 미설정') : (v.cab !== undefined ? (v.cab || '캐비닛 미설정') + (v.mic ? ' · ' + v.mic : '') : ''); }
+      var m = one(A);
+      if (m) nm += ': ' + m;
+      if (B && one(B)) nm += ' / B: ' + one(B);
+      return { slot: b.slot, name: nm, ctl: b.ctlLabel, val: b.start + (b.preset ? ' = ' + presetText(b.preset) : ''), adv: b.advanced };
+    });
+  }
+  function entryText(r) {
+    var L = ['[Rig] ' + r.id + ' (' + r.title + ') · 경로 ' + r.path + ' · 스위치 ' + ((r.footswitch || {}).function || '—') + ' · Rig Tempo ' + ((r.tempo || {}).mode || '—') + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '') + ' · 저장 Scene ' + r.savedScene, '', '[블록] 값은 시작값 [실험값]'];
+    entryBlocks(r).forEach(function (b) { L.push(b.slot + ' ' + b.name + ' — ' + b.ctl + ' — ' + b.val); });
+    L.push('', '[Scene] O = On, X = Off, ' + MINUS + ' = 유지', 'Scene | ' + r.blocks.map(function (b) { return b.slot; }).join(' ') + (r.blocks.some(function (b) { return b.doubling; }) ? ' | Doubling' : ''));
+    r.scenes.forEach(function (sc) { L.push(sc.name + ' | ' + r.blocks.map(function (b) { var st = sc.states[String(b.slot)]; return b.control === 'auto-engage' ? 'A' : (st === '-' ? MINUS : (st || '?')); }).join(' ') + (sc.doubling ? ' | ' + sc.doubling : '')); });
+    var ex = r.expression;
+    if (ex) {
+      L.push('', '[페달] ' + ex.mode + ' · 저장 페달 ' + ex.savedPedal);
+      Object.keys(ex.pedals || {}).forEach(function (k) { var pd = ex.pedals[k]; L.push('EXP ' + k + ': ' + pd.targets.map(function (t) { return '슬롯 ' + t.slot + ' ' + t.block + ' > ' + (t.param || '?') + ' ' + t.heel + '→' + t.toe; }).join(', ') + (pd.offPos ? ' · Off Pos ' + pd.offPos + ' · Off Delay ' + pd.offDelay + ' ms' : '')); });
+    }
+    return L.join('\n');
+  }
+  V.send = function (p) {
+    var r = RIG[p[0] || ''];
+    if (!r) {
+      return '<p><a href="#home">‹ 홈</a></p><h2>기기로 보내기</h2><p class="small mut">보낼 Rig를 고르세요.</p><div class="card"><ul class="list">' + D.rigs.map(function (x) {
+        return '<li><a href="' + H('send', x.id) + '"><span class="grow"><b>' + esc(x.title) + '</b> <span class="small mut">' + esc(x.id) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('') + '</ul></div>';
+    }
+    var eb = entryBlocks(r), dbl = r.blocks.some(function (b) { return b.doubling; });
+    var scen = '<div class="tblwrap"><table class="tbl small"><thead><tr><th>Scene</th>' + r.blocks.map(function (b) { return '<th>' + b.slot + '</th>'; }).join('') + (dbl ? '<th>A/B</th>' : '') + '</tr></thead><tbody>' +
+      r.scenes.map(function (sc) { return '<tr><td><b>' + esc(sc.name) + '</b></td>' + r.blocks.map(function (b) { var st = sc.states[String(b.slot)]; return '<td>' + (b.control === 'auto-engage' ? 'A' : esc(st === '-' ? MINUS : (st || '?'))) + '</td>'; }).join('') + (dbl ? '<td>' + esc(sc.doubling || '') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>';
+    var ex = r.expression, ped = ex ? Object.keys(ex.pedals || {}).map(function (k) { var pd = ex.pedals[k]; return '<li>EXP ' + esc(k) + ': ' + esc(pd.targets.map(function (t) { return '슬롯 ' + t.slot + ' ' + t.block + ' > ' + (t.param || '?') + ' ' + t.heel + '→' + t.toe; }).join(', ')) + (pd.offPos ? ' · Off Pos ' + esc(pd.offPos) + ' · Off Delay ' + esc(pd.offDelay) + ' ms' : '') + '</li>'; }).join('') : '';
+    return '<p><a href="' + H('rig', r.id) + '">‹ ' + esc(r.title) + '</a></p><h2>기기로 보내기 <span class="mut">' + esc(r.title + ' · ' + r.file) + '</span></h2>' +
+      '<div class="card"><div class="state"><span class="ic" aria-hidden="true">1</span><div><h3>바로 전송 (Dropbox) — 준비 중</h3>' +
+      '<p class="small">목표: 이 화면에서 .rig 파일을 만들어 아이폰 Dropbox 폴더에 저장 → 기기 메뉴 > Browse > Dropbox에서 불러오기 → Save. 값을 하나하나 넣지 않습니다.</p>' +
+      '<p class="small mut">' + linkify('아직 안 되는 이유: .rig 파일 형식이 공개되지 않았고 기기에서 만든 샘플이 없음 (22 문서 3장 P2). 샘플 1개가 오면 변환기를 만들어 이 자리에 "파일 만들기" 단추가 생깁니다. Dropbox 가져오기는 공식 기능, 기기 → Dropbox 내보내기는 H-33으로 확인') + '</p></div></div></div>' +
+      '<div class="card"><h3>샘플 1개 보내기 (한 번만)</h3><ol class="steps">' +
+      '<li>' + linkify('기기 Global Settings > Wi-Fi 연결 → 메뉴 > Browse에서 Dropbox 연결') + '</li>' +
+      '<li>' + linkify('Rig 하나의 파일 메뉴에 Export(내보내기)가 있는지 확인 → H-33에 기록') + '</li>' +
+      '<li>있으면: 그 Rig를 Dropbox로 내보내기 → 아이폰 Dropbox 앱에서 파일 공유 → Claude 대화에 첨부</li>' +
+      '<li>' + linkify('없으면: PC로 한 번 USB Transfer → Rigs 폴더의 .rig 파일 첨부 (08 문서 백업 절차)') + '</li></ol>' +
+      '<p class="small mut">' + linkify('같은 Rig의 화면 사진을 함께 주면 분석이 빨라집니다 (22 문서 4.1 샘플 세트)') + '</p><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
+      '<div class="card"><h3>지금은: 한 화면 입력표 (임시)</h3><p class="small mut">파일 전송이 될 때까지 기기 화면 옆에 이 표 하나만 두고 입력합니다. 값은 모두 시작값 [실험값].</p>' +
+      '<dl class="kv small"><dt>경로·스위치</dt><dd>' + esc(r.path + ' · ' + ((r.footswitch || {}).function || '—')) + ((r.footswitch || {}).fs2Hold ? ' · FS2 길게 ' + esc(r.footswitch.fs2Hold) : '') + '</dd><dt>Rig Tempo</dt><dd>' + esc(((r.tempo || {}).mode || '—') + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '')) + '</dd><dt>저장 Scene</dt><dd>' + esc(r.savedScene) + ' — 블록 상태를 이 Scene과 같게 두고 저장</dd></dl>' +
+      '<div class="tblwrap"><table class="tbl small"><thead><tr><th>슬롯</th><th>블록 · 모델</th><th>값</th></tr></thead><tbody>' + eb.map(function (b) {
+        return '<tr><td><b>' + b.slot + '</b></td><td>' + esc(b.name) + '<br><span class="mut">' + esc(b.ctl) + '</span></td><td>' + esc(b.val) + '</td></tr>';
+      }).join('') + '</tbody></table></div><h4 style="margin-top:12px">Scene (O = On, X = Off, A = 페달 Auto-Engage, ' + MINUS + ' = 유지)</h4>' + scen +
+      (ped ? '<h4 style="margin-top:12px">페달 · ' + esc(ex.mode) + '</h4><ul class="small">' + ped + '</ul>' : '') +
+      '<details style="margin-top:8px"><summary>텍스트로 복사</summary><textarea id="exportbox" class="entry mono" readonly aria-label="입력표 텍스트">' + esc(entryText(r)) + '</textarea>' +
+      '<div class="row"><button type="button" class="btn" data-copy="1">복사</button></div><p id="copymsg" class="small" role="status"></p></details></div>' +
+      '<div class="card"><h3>Wi-Fi로 값 넣기 (실험 경로)</h3><p class="small">' + linkify('커뮤니티 앱 RushLink가 Flex Prime 5.1·5.2의 Wi-Fi API로 블록 값을 바꾸는 것을 확인했습니다 (01 문서 S88). 브라우저는 보안 규칙 때문에 이 페이지에서 기기 주소로 직접 보낼 수 없어 별도 앱이 필요합니다 (22 문서 3장 P3).') + '</p></div>';
+  };
+
+  // ------------------------------------------------------------ chrome: header title, accessory, scroll
+  function hdrTitle() {
+    var h = $('#view > h2'), t = $('#hdrttl');
+    if (!t) return;
+    var x = '';
+    if (h) { var c = h.cloneNode(true); $$('.mut,.badge', c).forEach(function (el) { el.remove(); }); x = c.textContent.trim(); }
+    t.textContent = x;
+  }
+  function accUpdate() {
+    var el = $('#acc');
+    if (!el) return;
+    var r = RIG[REC.ui.rig];
+    if (!r) { el.hidden = true; el.innerHTML = ''; return; }
+    var sub = [r.savedScene, (r.tempo && r.tempo.bpm) ? '♩ ' + r.tempo.bpm : '', r.tuning && r.tuning !== '표준' ? r.tuning : ''].filter(Boolean).join(' · ');
+    el.innerHTML = '<a class="accrig" href="' + H('rig', r.id) + '"><span class="lamp" aria-hidden="true"></span><span class="acct"><b>' + esc(r.title) + '</b><span>' + esc(sub) + '</span></span></a>' +
+      '<a class="accplay" href="' + H('play', r.id) + '" aria-label="' + esc(r.title + ' 연주 화면') + '">' + ICON.play + '연주</a>';
+    el.hidden = false;
+  }
+  var lastY = 0;
+  window.addEventListener('scroll', function () {
+    var b = document.body.classList;
+    if (b.contains('playing')) return;
+    var y = window.scrollY || 0;
+    b.toggle('scrolled', y > 24);
+    if (y > lastY + 6 && y > 160) b.add('mini');
+    else if (y < lastY - 6 || y < 80) b.remove('mini');
+    lastY = y;
+  }, { passive: true });
+
   // ------------------------------------------------------------ router
   // "#rig--LEMON-DT--scene" -> V.rig(['LEMON-DT', 'scene']). Anything else (old "#/..." links) -> home.
   function route() {
@@ -1030,9 +1323,18 @@
     try { html = V[name](parts); }
     catch (e) { html = '<div class="banner red">화면을 그리지 못했습니다: ' + esc(e.message) + '</div>'; if (window.console) console.error(e); }
     var view = $('#view');
+    document.body.classList.toggle('playing', name === 'play');
+    if (name !== 'play') stopPlay();
     view.innerHTML = html;
-    var tabName = name === 'doc' || name === 'file' ? 'find' : name;
+    var tabName = name === 'doc' || name === 'file' ? 'find' : (name === 'play' || name === 'send' ? 'rig' : name);
     $$('.tabs a').forEach(function (a) { if (a.getAttribute('data-tab') === tabName) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    moveDrop();
+    hdrTitle();
+    accUpdate();
+    var sp = $('#view .seg button[aria-pressed=true]');
+    if (sp && sp.parentNode.scrollWidth > sp.parentNode.clientWidth) sp.parentNode.scrollLeft = Math.max(0, sp.offsetLeft - sp.parentNode.offsetLeft - 24);
+    document.body.classList.remove('mini', 'scrolled'); lastY = 0;
+    if (name === 'play') startPlay();
     var anchor = UI.docAnchor; UI.docAnchor = '';
     if (name === 'doc' && anchor) {
       var el = document.getElementById(anchor);
@@ -1040,6 +1342,21 @@
     }
     window.scrollTo(0, 0);
   }
+  // Liquid tab bar: the drop slides under the open tab and stretches while it moves (CSS skips it under reduced motion).
+  function moveDrop() {
+    var bar = $('.tabs'), drop = $('.tabs .drop'), cur = $('.tabs a[aria-current=page]');
+    if (!bar || !drop) return;
+    if (!cur) { drop.hidden = true; return; }
+    var x = cur.offsetLeft, w = cur.offsetWidth, first = drop.hidden;
+    drop.hidden = false;
+    drop.style.width = w + 'px';
+    if (first) { drop.style.transition = 'none'; drop.style.setProperty('--dx', x + 'px'); void drop.offsetWidth; drop.style.transition = ''; return; }
+    if (drop.style.getPropertyValue('--dx') === x + 'px') return;
+    drop.classList.add('stretch');
+    drop.style.setProperty('--dx', x + 'px');
+    clearTimeout(drop._t); drop._t = setTimeout(function () { drop.classList.remove('stretch'); }, 230);
+  }
+  window.addEventListener('resize', function () { var d = $('.tabs .drop'); if (d) { d.hidden = true; } moveDrop(); });
   function nav(h) {
     closeSheet();
     if (location.hash === h || (!location.hash && h === '#home')) route(); else location.hash = h;
@@ -1050,6 +1367,7 @@
     var a = e.target.closest('a[href^="#"]');
     if (!a || e.defaultPrevented) return;
     e.preventDefault();
+    if (a.closest('.tabs') && document.body.classList.contains('mini')) { document.body.classList.remove('mini'); return; }
     UI.docAnchor = a.getAttribute('data-a') || '';
     if (a.hasAttribute('data-q')) UI.mq = a.getAttribute('data-q');
     nav(a.getAttribute('href'));
@@ -1060,9 +1378,23 @@
   var view = $('#view');
   view.addEventListener('click', function (e) {
     var t = e.target.closest('button,[data-go]');
-    if (!t) return;
+    if (!t) {
+      // stage view: right two thirds = next, left third = back (ignored while locked or right after a swipe)
+      var zone = e.target.closest('[data-pnow]');
+      if (!zone || e.target.closest('a') || (PLAY.swiped && Date.now() - PLAY.swiped < 450)) return;
+      if (PLAY.locked) { var lm0 = $('#lockmsg'); if (lm0) lm0.textContent = '잠김 — 잠김 단추를 길게 눌러 풀기 (페달·방향키는 동작)'; return; }
+      var bx = zone.getBoundingClientRect(); playStep(e.clientX - bx.left < bx.width / 3 ? -1 : 1);
+      return;
+    }
     var r = curRig();
     if (t.hasAttribute('data-go')) { nav(t.getAttribute('data-go')); return; }
+    if (t.hasAttribute('data-pnext')) { playStep(1); return; }
+    if (t.hasAttribute('data-pprev')) { playStep(-1); return; }
+    if (t.hasAttribute('data-plock')) { if (Date.now() - (PLAY.unlockedAt || 0) < 800) return; if (!PLAY.locked) { PLAY.locked = true; route(); } else { var lm = $('#lockmsg'); if (lm) lm.textContent = '풀려면 잠김 단추를 길게 누르세요'; } return; }
+    if (t.hasAttribute('data-pbeat')) { PLAY.beat = !PLAY.beat; t.setAttribute('aria-pressed', String(PLAY.beat)); beatRun(); return; }
+    if (t.hasAttribute('data-secedit') && r) { secSheet(r, Number(t.getAttribute('data-secedit'))); return; }
+    if (t.hasAttribute('data-secadd') && r) { secSheet(r, -1); return; }
+    if (t.hasAttribute('data-secreset') && r) { if (UI.secResetArm) { delete REC.perf[r.id]; UI.secResetArm = false; saveRec(); } else UI.secResetArm = true; route(); return; }
     if (t.hasAttribute('data-scene') && r) { UI.scene[r.id] = t.getAttribute('data-scene'); route(); return; }
     if (t.hasAttribute('data-bank') && r) { UI.bank[r.id] = t.getAttribute('data-bank'); route(); return; }
     if (t.hasAttribute('data-block') && r) { blockSheet(r, Number(t.getAttribute('data-block')), t.getAttribute('data-side')); return; }
@@ -1091,6 +1423,17 @@
     if (t.hasAttribute('data-simreset')) return;
     if (t.hasAttribute('data-toe') && r) { simToe(r); redrawTrain(r); return; }
   });
+  view.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('[data-pnow]')) { PLAY.sx = e.clientX; PLAY.sy = e.clientY; }
+    if (e.target.closest('[data-plock]') && PLAY.locked) { clearTimeout(PLAY.hold); PLAY.hold = setTimeout(function () { PLAY.locked = false; PLAY.unlockedAt = Date.now(); route(); }, 700); }
+  });
+  view.addEventListener('pointerup', function (e) {
+    clearTimeout(PLAY.hold);
+    if (PLAY.sx === null || PLAY.sx === undefined) return;
+    var dx = e.clientX - PLAY.sx, dy = e.clientY - PLAY.sy; PLAY.sx = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && !PLAY.locked) { PLAY.swiped = Date.now(); playStep(dx < 0 ? 1 : -1); }
+  });
+  view.addEventListener('pointercancel', function () { clearTimeout(PLAY.hold); PLAY.sx = null; });
   // footswitch press/hold (pointer events; On Press acts on down, On Release on up)
   view.addEventListener('pointerdown', function (e) {
     var t = e.target.closest('[data-fs]'); var r = curRig();
@@ -1165,6 +1508,21 @@
     catch (err) { el.textContent = '가져오기 실패: ' + (err && err.message ? err.message : err); }
   }
   $('#sheet').addEventListener('click', function (e) {
+    var sv = e.target.closest('[data-secsave],[data-secmove],[data-secdel]'), rr = curRig();
+    if (sv && rr) {
+      if (sv.hasAttribute('data-secsave')) {
+        var i = Number(sv.getAttribute('data-secsave')), y = { name: ($('#se-name').value || '').trim() || $('#se-scene').value, scene: $('#se-scene').value };
+        ['chords', 'play', 'pickup', 'pedal'].forEach(function (f) { var v = ($('#se-' + f).value || '').trim(); if (v) y[f] = v; });
+        secWrite(rr, function (L) { if (i >= 0) { if (L[i] && L[i].src) y.src = L[i].src; L[i] = y; } else L.push(y); });
+      } else if (sv.hasAttribute('data-secmove')) {
+        var mv = sv.getAttribute('data-secmove').split(':').map(Number);
+        secWrite(rr, function (L) { var j = mv[0] + mv[1]; if (j < 0 || j >= L.length) return; var tmp = L[j]; L[j] = L[mv[0]]; L[mv[0]] = tmp; });
+      } else {
+        var di = Number(sv.getAttribute('data-secdel'));
+        secWrite(rr, function (L) { if (L.length > 1) L.splice(di, 1); });
+      }
+      return;
+    }
     var t = e.target.closest('[data-sheetside]');
     if (!t) return;
     var s = t.getAttribute('data-sheetside');

@@ -1,5 +1,76 @@
 # 26_CHANGELOG — 변경 이력 (이 파일 한 곳에만 기록)
 
+## v0.3.1 — 2026-11-29 (Flex Prime 심층 조사 반영 + 곡 분석 보강 + 연주 화면·기기로 보내기 + 화면 개편 + 파일 정리)
+
+### 요청과 버전 결정
+
+- 요청 (요약): ① 다음 작업 — 플렉스 프라임 잘 쓰는 법과 Rig 등 파일을 더 깊게, 프론트엔드를 세련되게 + 글래스모피즘(하단은 리퀴드) ② 절대 지침 — 저장소 파일 수를 늘리지 말고 비슷한 성격은 하나로, AI 기본 디자인이 아닌 상업적 디자인, 기타·이펙터 사용과 곡 분석은 정확하고 다채롭게 ③ 글꼴 Apple SD Gothic Neo ④ 휴대폰만으로 기기에 설정값을 넣고 휴대폰만 보고 연주 ⑤ 입력은 Dropbox처럼 바로 전송 (하나하나 세팅하는 방식이 아님)
+- 버전: 기능 추가가 있지만 사용자가 "0.3.0이나 0.3.1로 진행"을 지정 → **v0.3.1** 하나로 합침 (작업 중 붙였던 0.4.0 표기는 모두 0.3.1로 바꿈, 00 문서 다음 단계의 "v0.4.0 (후보)"만 미래 후보로 남김)
+- 독립 재검증은 사용자 요청("검증은 나중에 해")에 따라 이번에 하지 않음 → 25 문서에 미실시로 기록
+
+### 1. Flex Prime 심층 조사 반영 (출처 S67~S89)
+
+- 조사 보고서 「플렉스 프라임 고급 운용과 Rig 파일」(출처 50개, S87)은 사용자에게 따로 전달하고 저장소에는 넣지 않음 (파일 수 지침) — 내용은 아래 문서에 나눠 반영
+
+| ID | 구분 | 내용 | 위치 |
+|---|---|---|---|
+| A1 | 사실 오류 정정 | In 미터는 Input Gain **앞** 신호 — 이전 판은 뒤로 서술 | 07 표, 10 1.1 미터 표, data/tones.json common.input |
+| A2 | 사실 오류 정정 | On Press에서 Bank B는 Hold로 갈 수 없고 MIDI(CC#20·CC#24~26)로만 — 이전 판은 Bank B 사용 불가로만 서술 | 15 4장, 07 Hold Functions 행, troubles P-10, tutorials T01 |
+| A3 | 사실 오류 정정 | HeadRush Cloud 업로드는 **공개** — 백업으로 쓰면 안 됨 (이전 판은 백업 경로로 안내) | 07·08·18·22, troubles P-35, checks H-33 |
+| A4 | 사실 오류 정정 | Core·Prime에서 만든 Rig를 Flex Prime으로 옮길 때의 호환 범위 | 07 "다른 기기 Rig" 행, 22 1장 |
+| A5 | 근거 정정 | THR-II Extended Stereo 2구역 흐름은 매뉴얼 그림으로 확인 안 됨 → [실기확인] | 05 흐름도 메모·6.2 |
+| A6 | 사실 오류 정정 | Gigboard .rig 키 순서 (커뮤니티 자료 재대조) | 22 2장 |
+| 보강 | 운용법 28건 | CPU 미터와 시계 겹침(H-27), Scene Preset 로드의 *(H-28), Confirm Unsaved(H-29), L만 연결 시 합산(H-30), 메트로놈 출력(H-31), 아이폰 USB 오디오(H-32), Dropbox Export 버튼(H-33), Switch-Doubling CPU(H-34), OUT 블록 저장(H-35), 캘리브레이션과 Auto-Engage Toe Up(X-06), 출력별 다른 신호·분기 없는 병렬, 접지 잡음·켜는 순서·4케이블, NAM 보정·파일·백업, 공장 초기화(FS2+FS3)·캘리브레이션(인코더 + FS2), USB Transfer와 펌웨어 모드, 핫스팟 합주실 | 05·07·08·09·10·15·16·18·21·22·24, data/checks.json(+10 → 78개), data/troubles.json(+9 → 35개), data/tutorials.json |
+
+### 2. 곡 분석 보강 (정확성·다양성, 출처 S90~S99)
+
+| 곡 | 바뀐 것 | 근거 |
+|---|---|---|
+| Lemon | 구간별 화음(벌스 vi–V–IV–I–IV, 프리코러스 ii–vi–V–I–ii, 후렴 IV–I–V–vi–IV), **브리지만 A♭장조** (vi–IV–V–I–IV), 기타는 米津玄師 본인, **현악 편곡 室屋光一郎**·연주 室屋光一郎ストリングス — 이전 판 "현악 편곡자 확인불가" 정정 | Hooktheory S90, Shazam 크레딧 S91, UG S99 |
+| LEMON-DT | Drop Tune Down 1에 맞춘 **손 모양 코드**를 생성기가 반음 위로 계산 (C장조·브리지 A장조 모양) | 계산 |
+| annie. | **크레딧 정정** (이전 판은 악기 배정이 한 칸씩 어긋남: 신스 Kim Daniel, 베이스 John Cha, 드럼 Dong Q, 피아노 Jonggeun Cho), 74 BPM → Rig Tempo Fixed 74 (rigs/ANNIE 0.2.1), 키 F·인트로 베이스 반음계 하강·후렴 반복 G♭ 전조(1곳, 신뢰도 낮음) | Shazam S91, 코드 사이트 S92 |
+| Assassin | 출판 악보 D단조 ♩=125 vs 음원 분석 G단조 충돌을 표기, 3:31, 구간 순서, 인트로 1부 클린(기타 볼륨으로 클린업 [추론]) | Musicnotes S93, songbpm S94, 탭 S95 |
+| Hysteria | 구간(klang.io), 화음(UG), 93.15 BPM(반주 판매처) 추가, 이전 상세 문서를 19 문서 5장으로 통합 | S96·S97·S98, H-S01~H-S28 |
+| YOU | 재조사에서도 BPM·키·코드 자료 없음 → 구간 배치는 장르 일반형 [추론]으로 명시 | — |
+| 전 곡 | **구간·연주 표** 신설: 구간 → 누를 스위치(풋스위치 설정에서 자동 계산, Bank 전환 포함) → Scene, 코드(로마 숫자), 연주법·픽업(MBC-1 3단 셀렉터)·페달, 근거 태그 | data/songs.json perform → 19·20 문서 표, 웹 |
+
+### 3. 휴대폰만으로 넣고 연주하기 (21 문서 5장)
+
+- **연주 화면** (`#play--Rig`): 한 화면에 한 구간 — 구간 이름, 누를 풋스위치 그림(길게 누를 스위치 별도 표시), 코드, 연주법·픽업·페달, 다음 구간, 진행 막대
+  - 넘기기: 화면 오른쪽 2/3·왼쪽 1/3, 좌우로 밀기, 단추, **블루투스 페이지 페달**(→ ↓ PageDown Space Enter / ← ↑ PageUp — AirTurn·PEDpro 기본 위·아래 방향키 S102)
+  - 잠금(길게 눌러 풀기, 페달은 동작), 화면 켜짐 유지(Wake Lock, 안 되면 안내), 박자 점멸(동작 줄이기면 끔), 마지막 구간 뒤 세트리스트 다음 곡과 튜닝
+  - 구간 고치기: Rig 화면 "구간·딜레이"에서 이름·Scene·코드·연주법·픽업·페달, 순서·추가·삭제 → 기록(REC.perf)에만 저장, "처음 순서로"로 복귀
+- **기기로 보내기** (`#send--Rig`): 목표 = Dropbox 바로 전송(웹에서 .rig 생성 → 아이폰 Dropbox → 기기 Browse > Dropbox > Load)
+  - 지금은 .rig 형식 미공개·샘플 없음 → 바로 전송 **준비 중** 표시, 샘플 1개 보내는 방법(H-33 Export 확인 → Dropbox 또는 PC 한 번), **한 화면 입력표**(블록·모델·값과 프리셋 내용, Scene O/X, 페달, Tempo, 저장 Scene, 텍스트 복사), Wi-Fi API 실험 경로(S88)
+  - 단계별 입력 마법사는 사용자 요청("하나하나 세팅하는 게 아님")에 따라 만들지 않음
+- 세트리스트: data/songs.json setlist가 원천 (19 문서 7장 표 생성, 홈 세트리스트, 연주 화면 다음 곡)
+
+### 4. 화면 개편 (21 문서 6~7장, 출처 S100~S103)
+
+- 글꼴: **Apple SD Gothic Neo** (페이지 전체) — 내장했던 Barlow Condensed와 web/fonts/ 삭제, 외부 요청 0 유지
+- 유리는 탐색 층에만 (iOS 26 Liquid Glass 원칙): 스크롤한 뒤 상단 막대·하단 탭 막대·액세서리 막대·시트 / 읽는 화면은 불투명 그룹 패널 — v0.3.0의 "모든 카드 유리 + 무대 조명 배경"은 대비가 낮고 흔한 AI 화면 같아 철회
+- 하단 리퀴드 탭 막대: 아래로 스크롤하면 선택한 탭 하나로 줄고 **액세서리 막대**(마지막 Rig·저장 Scene·템포·연주 단추)가 옆으로 내려옴, 위로 스크롤하면 펼쳐짐
+- 큰 제목(32 px) → 스크롤하면 상단 가운데 작은 제목, 뒤로 가기 링크를 iOS식으로
+- 색: 호박색 파일럿 램프 = 지금·여기, 빨강 = 켜진 LED만, 파랑 = 링크만
+- 상태 표시를 한국어 캡슐로 (실기 확인 필요·기기 지원 미확인·정적 검사 통과 등, 영어 상태 이름은 툴팁) — 문서·검사기는 영어 상태 이름 유지
+- Rig 화면에 연주 시작·기기로 보내기 단추, "큐·딜레이" 탭 → "구간·딜레이"
+
+### 5. 파일 정리 (저장소 126개 → 57개)
+
+| 없앤 파일 | 옮긴 곳 |
+|---|---|
+| tests/fixtures/ 65개 + tests/make_fixtures.py | tests/run_tests.py가 실행할 때 임시 폴더에 같은 입력을 만들고 지움 |
+| tests/results/repro_v020.txt | 이 문서 v0.3.0 끝 "R10~R13 재현 기록" |
+| tools/build_models.py · attach_params.py | tools/models_db.py (models·params 두 명령, 출력은 기존 DB와 바이트 단위로 같음을 확인) |
+| rigs/HYSTERIA.md | 19 문서 5장 (확인된 정보·장비·Rig·Scene·스위치·페달·구간·NAM 대체·한계·HY 실기 기록), 출처 표는 01 문서 "Hysteria 출처 (H-S)" — 블록별 파라미터 전체 표는 웹 블록 화면·11 문서로 대체, THR 연결·Rig 파일 조사·실기 구축 공통 단계는 05·22·07 문서로 대체, rigs/HYSTERIA.rigdesign.json 설정 13곳의 출처 표기를 "19 문서 5장 (v0.1.0 시작값)"으로 (값은 그대로) |
+| web/fonts/ 3개 | 없앰 (기기 글꼴 사용) |
+
+### 6. 빌드·시험
+
+- tools/build.py 0.3.1: 구간 표(perform:곡) 6개·세트리스트 생성, 구간 검사(Scene 존재, 필수 칸, 풋스위치 설정으로 갈 수 없는 Bank 전환은 빌드 오류, 변형곡 from/shift), 세트리스트 검사, Hysteria 전용 생성기(chain·params·cues)와 글꼴 삽입 제거 → 생성 구간 41개
+- tests/test_web.py: **W12** 신설 (구간 표 = songs.json, 스위치 계산·Bank 왕복, LEMON-DT 손 모양, 연주 화면 단추·방향키·PageUp·위아래 방향키·잠금·다음 곡, 범용 Rig, 구간 편집 저장·새로고침 유지·복귀, 보내기 화면 입력표 = 블록·Scene, 액세서리, 한국어 상태, 글꼴), W3 문제 해결 개수를 데이터에서 읽음, W7 Hysteria 확인을 19 문서로, W9 경로에 play·send 추가, 풋스위치 누르기 전 화면 가운데로 스크롤(떠 있는 막대에 가리지 않게)
+- 결과: tests/results/latest.txt (25 문서 1장)
+
 ## v0.3.0 — 2026-11-28 (외부 검토 R01~R25 반영 + 전문 매뉴얼 개편)
 
 ### 요청과 버전 결정
@@ -21,7 +92,7 @@
 | R07 | P1 | **확정** | `-`가 OFF로 표시될 구조 확인 | `-` = "유지(No Change)" 표시, 검사기 R3가 `-` 명시 요구 |
 | R08 | P1 | **확정** | 앰프 값이 note 문자열, C2 Chorus 빈 params | settings 구조(label·key·side·value·unit·kind·verification·source), 앰프 7개 Rig 값 구조화, C2 Chorus·Black Wah 값 명시, A/B 분리, 웹 블록 상세 표 |
 | R09 | P1 | **확정** | 목표 dB가 측정값처럼 표시 | 문서 표 "목표 음량 (… 대비, 목표값)", 웹 음량 탭 실측 입력·차이(±1 dB), LEAD+3 설명 보완 |
-| R10 | P1 | **확정 오류 (재현)** | v0.2.0 실행 결과: "999"·null·true 통과, 123은 범위로만 잡히고 범위 안 숫자 3은 통과 (tests/results/repro_v020.txt) | 자료형 엄격 검사(E-PARAM-TYPE/OPTION/RANGE), 옵션 값은 라벨만 허용 |
+| R10 | P1 | **확정 오류 (재현)** | v0.2.0 실행 결과: "999"·null·true 통과, 123은 범위로만 잡히고 범위 안 숫자 3은 통과 (재현 원문: 이 문서 v0.3.0 끝 "R10~R13 재현 기록") | 자료형 엄격 검사(E-PARAM-TYPE/OPTION/RANGE), 옵션 값은 라벨만 허용 |
 | R11 | P1 | **확정 오류 (재현)** | slot 99·mic=앰프명 통과 | 슬롯 정수 1~14(E-SLOT-*), 앰프·캐비닛·마이크 분류 검사(E-CATEGORY), 필드 위치(E-FIELD-PLACE) |
 | R12 | P1 | **확정 오류 (재현)** | control 오타, 잉여 Scene 키, BPM −10·true, 수동 상태 누락, 분기 경로 Path Switch 누락, 경로 오타 모두 통과 | E-CONTROL·E-SCENE-KEY·E-BPM-*·E-R3·E-R4·E-PATH 추가 + Bank B/On Press(E-BANK), savedScene(R5), 프리셋 일치(E-PRESET-*), Switch-Doubling 풋스위치 요건(W-DOUBLING → 독립 검토 IR-14에서 I-INFO로 낮춤) |
 | R13 | P1 | **확정 오류 (재현)** | WARN이 있어도 STATIC VERIFIED, 종료 0 | SCHEMA·CATALOG·RULES 단계 판정 + DEVICE SUPPORT UNKNOWN·HARDWARE TEST REQUIRED, 판정 3종, `--strict`(경고 시 종료 2), `--json`, fixture 50개·시험 T1~T5 |
@@ -104,7 +175,7 @@
 | tools/build.py 0.3.0 | 단일 빌드·교차 검사·`--check` |
 | tools/validate_rigdesign.py 0.3.0 | 재작성 (오류 코드·단계 판정, 엄격 JSON, 증거·변형·최소 펌웨어 I-FW) |
 | tools/build_models.py 0.1.1 | 90 ACM 900 분류 정정, 펌웨어별 추가 모델 표(FW_ADDED) |
-| tests/ | run_tests.py(T1~T8), test_web.py(Chromium 158·WebKit 26.6, W1~W11), make_fixtures.py·fixtures 65개, results/latest.txt·repro_v020.txt |
+| tests/ | run_tests.py(T1~T8), test_web.py(Chromium 158·WebKit 26.6, W1~W11), make_fixtures.py·fixtures 65개, results/latest.txt·repro_v020.txt (v0.3.1에서 fixture 생성기는 run_tests.py로, repro 원문은 이 문서로 합침) |
 | web/app.js · template.html | 웹 매뉴얼 전면 개편 (홈·배우기·Rig·진단·찾기) |
 
 ### 시험 결과 (원문: tests/results/latest.txt)
@@ -117,6 +188,25 @@
 
 - 우선: H-26(THR 하부 원형 표식) → H-22(THR 버전 확인) → H-01(펌웨어 기록) → H-25(헤드폰 3.5 mm) → H-04(E01~E16) → H-07(Switch-Doubling) → H-24(CORE-ALT-LITE) → H-20(웹 매뉴얼 iPhone Safari)
 - 결과는 웹 진단 탭에 기록 → 복사해서 Claude 대화에 붙여 넣기 (Claude 앱에서 연 경우 계정 저장소 기록을 Claude가 직접 읽을 수도 있음)
+
+### R10~R13 재현 기록 (v0.2.0 검사기 실행 원문 — v0.3.1에서 tests/results/repro_v020.txt를 이 문서로 옮김)
+
+```
+R10a num param "999"                       exit=0 errors=0 -> NOT DETECTED (bug reproduced)
+R10b num param null                        exit=0 errors=0 -> NOT DETECTED (bug reproduced)
+R10c option param 123                      exit=1 errors=1 - ERROR: slot 9 Eleven Reverb: Mode=123 out of range 0..24
+R10d num param true                        exit=0 errors=0 -> NOT DETECTED (bug reproduced)
+R11a slot 99 consistent                    exit=0 errors=0 -> NOT DETECTED (bug reproduced)
+R11b mic = amp model                       exit=0 errors=0 -> NOT DETECTED (bug reproduced)
+R12a control typo                          exit=0 errors=0 -> NOT DETECTED (bug reproduced)
+R12b extra scene key                       exit=0 errors=0 -> NOT DETECTED (bug reproduced)
+R12c Fixed bpm -10                         exit=0 errors=0 -> NOT DETECTED (bug reproduced)
+R12d Fixed bpm true                        exit=0 errors=0 -> NOT DETECTED (bug reproduced)
+R12e manual state missing                  exit=0 errors=0 -> NOT DETECTED (bug reproduced)
+R12f split path, no Path Switch in scenes  exit=0 errors=0 -> NOT DETECTED (bug reproduced)
+R12g path value typo                       exit=0 errors=0 -> NOT DETECTED (bug reproduced)
+R13 all rigs: exit=0, WARN lines=4, status lines: ['STATIC VERIFIED (names/ranges/scenes/expression)']
+```
 
 ## v0.2.0 — 2026-11-28 (사용자 요청 기능 추가)
 

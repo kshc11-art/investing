@@ -95,6 +95,23 @@
 <!-- END GENERATED rig:MOTP:scenes -->
 
 - 곡 구간과 Scene 대응은 원곡 청취로 정함 (구간별 악기 구성 [확인불가])
+
+## 5.1 구간·연주 (배치 [추론])
+
+<!-- BEGIN GENERATED perform:MOTP -->
+- 원천: `data/songs.json` perform — 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
+- C단조 · ♩ = 125 · 4/4 — 출처: 키 C단조·125 BPM·리프 화음 Cm–E♭–A♭–Fm: 20 문서 1장 — 구간별 악기 구성은 [확인불가] → 아래 배치는 [추론]
+
+| 순서 | 구간 | 스위치 → Scene | 코드 | 연주 · 픽업 · 페달 |
+|---|---|---|---|---|
+| 1 | 인트로 | Rig 불러온 상태 그대로 → A1 SYNTH-ARP | Cm E♭ A♭ Fm | 화음을 잡고 유지 → Hybrid Synth가 16분 아르페지오 (오른손은 거의 쉼) · 픽업 브릿지 [추론] |
+| 2 | 리프 | FS3 → A3 RIFF | Cm E♭ A♭ Fm | Tri Fuzz + Flanger 파워코드, 16분 다운 피킹 · 픽업 브릿지 [추론] |
+| 3 | 벌스 | FS2 → A2 OCT-SEQ | — | 파워코드를 박자에 맞춰 — Kill Seq가 옥타브를 토글 (Matt가 설명한 방식 [언론 S54]) · 픽업 브릿지 [추론] |
+| 4 | 후렴 | FS3 → A3 RIFF | — | 리프와 같은 Scene, 코드를 길게 · 픽업 브릿지 [추론] |
+| 5 | 신스 + 퍼즈 | FS2 길게 → Bank B, FS1 → B1 FUZZ-SYNTH | — | 신스 아르페지오에 퍼즈를 더한 구간 · 픽업 브릿지 [추론] |
+| 6 | 엔딩 | FS2 길게 → Bank A, FS1 → A1 SYNTH-ARP | Cm E♭ A♭ Fm | 처음 아르페지오로 돌아가 마무리 · 픽업 브릿지 [추론] |
+<!-- END GENERATED perform:MOTP -->
+
 - 익스프레션: Auto-Engage, A = Wham > Pitch (Off Pos Toe Up, Off Delay 200 ms)
 
 ## 6. 튜닝 선택

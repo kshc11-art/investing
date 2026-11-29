@@ -27,7 +27,7 @@
     "unit": "dB",
     "kind": "physical",
     "verification": "DOCUMENT",
-    "source": "rigs/HYSTERIA.md 5.3, 라벨·범위 −60.0~+12.0 dB [공식 S01]",
+    "source": "19 문서 5장 (v0.1.0 시작값), 라벨·범위 −60.0~+12.0 dB [공식 S01]",
     "note": "출력 약한 싱글코일이면 +2 ~ +3 dB"
    },
    {
@@ -157,7 +157,7 @@
      "unit": "",
      "kind": "normalized",
      "verification": "UNVERIFIED",
-     "source": "rigs/HYSTERIA.md 5.3 [추론]",
+     "source": "19 문서 5장 (v0.1.0 시작값) [추론]",
      "note": "험버커 기준, 싱글코일이면 50 전후. 게인 계열 노브 — 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인"
     },
     {
@@ -168,7 +168,7 @@
      "unit": "",
      "kind": "normalized",
      "verification": "UNVERIFIED",
-     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+     "source": "19 문서 5장 (v0.1.0 시작값) [추론]"
     },
     {
      "label": "Mid",
@@ -178,7 +178,7 @@
      "unit": "",
      "kind": "normalized",
      "verification": "UNVERIFIED",
-     "source": "rigs/HYSTERIA.md 5.3 [추론]",
+     "source": "19 문서 5장 (v0.1.0 시작값) [추론]",
      "note": "원곡의 중역 강한 톤 [추론]"
     },
     {
@@ -189,7 +189,7 @@
      "unit": "",
      "kind": "normalized",
      "verification": "UNVERIFIED",
-     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+     "source": "19 문서 5장 (v0.1.0 시작값) [추론]"
     },
     {
      "label": "Presence",
@@ -199,7 +199,7 @@
      "unit": "",
      "kind": "normalized",
      "verification": "UNVERIFIED",
-     "source": "rigs/HYSTERIA.md 5.3 [추론]",
+     "source": "19 문서 5장 (v0.1.0 시작값) [추론]",
      "note": "모델마다 노출 여부 다름 [공식 S01]"
     },
     {
@@ -210,7 +210,7 @@
      "unit": "",
      "kind": "normalized",
      "verification": "UNVERIFIED",
-     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+     "source": "19 문서 5장 (v0.1.0 시작값) [추론]"
     },
     {
      "label": "Out Level",
@@ -231,7 +231,7 @@
      "unit": "",
      "kind": "normalized",
      "verification": "UNVERIFIED",
-     "source": "rigs/HYSTERIA.md 5.3 [추론]",
+     "source": "19 문서 5장 (v0.1.0 시작값) [추론]",
      "note": "게인 계열 노브 — 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인"
     },
     {
@@ -242,7 +242,7 @@
      "unit": "",
      "kind": "normalized",
      "verification": "UNVERIFIED",
-     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+     "source": "19 문서 5장 (v0.1.0 시작값) [추론]"
     },
     {
      "label": "Mid",
@@ -252,7 +252,7 @@
      "unit": "",
      "kind": "normalized",
      "verification": "UNVERIFIED",
-     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+     "source": "19 문서 5장 (v0.1.0 시작값) [추론]"
     },
     {
      "label": "Treble",
@@ -262,7 +262,7 @@
      "unit": "",
      "kind": "normalized",
      "verification": "UNVERIFIED",
-     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+     "source": "19 문서 5장 (v0.1.0 시작값) [추론]"
     },
     {
      "label": "Master",
@@ -272,7 +272,7 @@
      "unit": "",
      "kind": "normalized",
      "verification": "UNVERIFIED",
-     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+     "source": "19 문서 5장 (v0.1.0 시작값) [추론]"
     },
     {
      "label": "Out Level",
@@ -282,7 +282,7 @@
      "unit": "dB",
      "kind": "default",
      "verification": "UNVERIFIED",
-     "source": "rigs/HYSTERIA.md 5.3",
+     "source": "19 문서 5장 (v0.1.0 시작값)",
      "note": "BASS RIFF 음량 정합 때 조정 (5.8)"
     }
    ]

@@ -3,7 +3,7 @@
  "note": "Meaning and typical sound response of common parameter keys. 'meaning' and 'response' are general audio principles [추론], not measurements of the Flex Prime DSP. 'unit' is stated only when the manual gives it ([공식 S01]) or when the catalog range makes it very likely ([추론: 범위]); otherwise 단위 미확인. Lookup: exact key, then the key without a trailing '2' (B side of a doubled block), then '#' patterns (Freq1 -> Freq#).",
  "labelSources": {
   "S01": "Flex Prime User Guide v5.2.0",
-  "S08": "HeadRush Effect and Control List (01 문서 S08, rigs/HYSTERIA.md에서는 S05)"
+  "S08": "HeadRush Effect and Control List (01 문서 S08, Hysteria 출처 H-S05)"
  },
  "screenLabels": {
   "Tape Echo": {
@@ -176,7 +176,7 @@
   "Delay": {
    "meaning": "딜레이 시간 (Sync Off일 때)",
    "response": "60000 ÷ BPM = 4분음표 ms",
-   "unit": "ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재"
+   "unit": "ms로 추정 [추론: 범위], 19 문서 5장(Hysteria)은 ms로 기재"
   },
   "Delay_Synced": {
    "meaning": "Sync On일 때 박자 단위 딜레이 시간",

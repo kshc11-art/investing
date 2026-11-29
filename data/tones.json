@@ -2,7 +2,7 @@
  "schema": "tones/0.3",
  "status": "DOCUMENT / HARDWARE TEST REQUIRED — every value is an experimental starting point [실험값]; block names are checked against data/flexprime_models.json by tools/build.py",
  "common": {
-  "input": "Input Gain 0.0 dB에서 시작, 6번 현을 세게 쳐도 입력 미터가 끝까지 차지 않게 (07 문서 5장)",
+  "input": "Input Gain 0.0 dB에서 시작, 6번 현을 세게 쳐도 In 미터가 끝까지 차지 않게 — 이 미터는 Input Gain 앞이라 꽉 차면 기타 볼륨·픽업 높이부터 (07 문서 F05)",
   "gate": "게이트는 고게인 레시피만 사용, 나머지는 Gate Thrsh를 낮게(사실상 끔)",
   "output": "Out > Rig Vol 0.0 dB 기준, 레시피 간 음량은 Rig Vol로 맞춤 (CORE-ALT-LITE A1 대비 ±1 dB 목표)",
   "room": "방식 A(PHONES → THR AUX)로 들을 때 마지막 슬롯에 Para EQ 프리셋 ROOM-THR (수동 블록)",
@@ -11,127 +11,1490 @@
   "verify": "① 입력 미터 확인 ② 켜고 끈 음량 비교 ③ CPU 미터 ④ 원하는 음색과 청취 비교 → 웹 진단 기록",
   "scenes": "레시피는 단일 음색(Scene 1개)의 출발점 — 곡 Rig로 만들 때 Scene 표는 19 문서 서식, 블록 상태 규칙은 15 문서 R1~R6"
  },
- "groups": {"clean": "클린 계열", "drive": "드라이브 계열", "lead": "리드·특수 계열"},
+ "groups": {
+  "clean": "클린 계열",
+  "drive": "드라이브 계열",
+  "lead": "리드·특수 계열"
+ },
  "tones": [
-  {"id": "C01", "group": "clean", "name": "Transparent Clean", "purpose": "기타 원음 성격 그대로 — 이펙트 실험의 기준음", "pickup": "중간(넥+브릿지) 또는 넥", "guitar": "볼륨 10, 톤 8", "tuning": "표준", "virtual": null,
-   "pre": [["Gray Comp", "Sustain 25, Level = 켜고 끈 음량 같게"]], "amp": ["65 BLACK SR", "Gain 25, Bass 40, Mid 50, Treble 55"], "cab": ["4X10 BLACK SR", "DYN 57", "On-Axis Off"],
-   "post": [["AIR REVERB", "Room, Mix 10"]], "exp": "없음", "stereo": "모노 출발 (리버브 스테레오 여부는 출력 표시로 확인)", "dsp": "낮음", "note": "음색 비교 실험(04·10 문서)을 할 때 이 레시피를 기준으로"},
-  {"id": "C02", "group": "clean", "name": "Fender Clean", "purpose": "맑은 미국식 클린, 스프링 리버브", "pickup": "넥 싱글", "guitar": "볼륨 9, 톤 7", "tuning": "표준", "virtual": null,
-   "pre": [["Gray Comp", "프리셋 COMP-ROSS"]], "amp": ["64 BLACK LUX NORM", "Gain 35, Bass 40, Treble 60"], "cab": ["1X12 BLACK PANEL LUX", "DYN 57", "On-Axis Off"],
-   "post": [["SPRING REVERB", "Mix 18"]], "exp": "없음", "stereo": "모노", "dsp": "낮음", "note": "LEMON A1의 바탕"},
-  {"id": "C03", "group": "clean", "name": "Vox Clean", "purpose": "반짝이는 영국식 클린, 피킹에 민감", "pickup": "브릿지 험버커 또는 중간", "guitar": "볼륨 8, 톤 9", "tuning": "표준", "virtual": null,
-   "pre": [], "amp": ["66 AC Hi BOOST", "Gain 25, Treble 55, Bass 40"], "cab": ["2X12 AC BLUE", "DYN 57", "On-Axis On"],
-   "post": [["AIR REVERB", "Room, Mix 12"]], "exp": "없음", "stereo": "모노", "dsp": "낮음", "note": "YOU·CORE-ALT-LITE 앰프와 같은 계열"},
-  {"id": "C04", "group": "clean", "name": "Jazz Clean", "purpose": "둥글고 어두운 재즈 클린", "pickup": "넥 싱글", "guitar": "볼륨 8, 톤 4~6", "tuning": "표준", "virtual": null,
-   "pre": [], "amp": ["84 J-120H", "Gain 30, Bass 55, Treble 40"], "cab": ["2X12 BLACK PANEL DUO", "RIBBON 121", "On-Axis Off"],
-   "post": [["AIR REVERB", "Room, Mix 8"]], "exp": "EXP A Volume (Advanced) 선택", "stereo": "모노", "dsp": "낮음", "note": "고역을 기타 톤 노브로 줄이고 앰프 Bass는 과하지 않게 — 6번 현 부풂 주의"},
-  {"id": "C05", "group": "clean", "name": "Funk Clean", "purpose": "짧고 단단한 커팅", "pickup": "중간 또는 브릿지", "guitar": "볼륨 10, 톤 10", "tuning": "표준", "virtual": null,
-   "pre": [["Gray Comp", "Sustain 60"], ["Env Filter", "Scene으로 켜고 끔, 민감도 중간"]], "amp": ["67 BLACK DUO", "Gain 30, Bass 35, Mid 55, Treble 60"], "cab": ["2X12 BLACK PANEL DUO", "DYN 57", "On-Axis On"],
-   "post": [], "exp": "없음", "stereo": "모노", "dsp": "낮음", "note": "리버브 없이 건조하게, 컴프 Sustain은 어택이 죽지 않는 선까지"},
-  {"id": "C06", "group": "clean", "name": "Chorus Clean", "purpose": "넓은 스테레오 코러스 클린", "pickup": "중간", "guitar": "볼륨 9, 톤 8", "tuning": "표준", "virtual": null,
-   "pre": [["Gray Comp", "프리셋 COMP-ROSS"]], "amp": ["84 J-120H", "Gain 30, Bass 45, Treble 55"], "cab": ["2X12 BLACK PANEL DUO", "DYN 57", "On-Axis Off"],
-   "post": [["Multi Chorus", "Rate 0.8, Depth 40, Mix 50, Width 80"], ["AIR REVERB", "Room, Mix 12"]], "exp": "없음", "stereo": "스테레오 (Width) — 방식 A로 유지", "dsp": "낮음", "note": "합주에서는 Depth를 낮춰 음정 흔들림을 줄임"},
-  {"id": "C07", "group": "clean", "name": "Sparkling Clean", "purpose": "밝고 투명한 고역", "pickup": "중간", "guitar": "볼륨 10, 톤 10", "tuning": "표준", "virtual": null,
-   "pre": [["Gray Comp", "Sustain 30"]], "amp": ["67 BLACK DUO", "Gain 25, Treble 65, Bright On"], "cab": ["2X12 BLACK PANEL DUO", "COND 87", "On-Axis On"],
-   "post": [["AIR REVERB", "Hall, Mix 15"]], "exp": "없음", "stereo": "모노 출발", "dsp": "낮음", "note": "고역이 쏘면 마이크를 DYN 57로 또는 On-Axis Off"},
-  {"id": "C08", "group": "clean", "name": "Ambient Clean", "purpose": "코러스·딜레이·리버브가 겹친 공간 클린", "pickup": "넥 싱글", "guitar": "볼륨 9, 톤 7", "tuning": "표준", "virtual": null,
-   "pre": [["Gray Comp", "프리셋 COMP-ROSS"]], "amp": ["64 BLACK LUX NORM", "Gain 30, Bass 40, Treble 55"], "cab": ["1X12 BLACK PANEL LUX", "DYN 57", "On-Axis Off"],
-   "post": [["C2 Chorus", "Rate 0.8, Depth 30"], ["TAPE ECHO", "Sync On 3/16, Feedback 35, Mix 22"], ["AIR REVERB", "Hall, Mix 25"]], "exp": "EXP A = 리버브·딜레이 Mix (Advanced)", "stereo": "스테레오 가능", "dsp": "중간", "note": "CORE-ALT-LITE A1과 같은 방향"},
-  {"id": "C09", "group": "clean", "name": "Shimmer Ambient", "purpose": "옥타브 위 잔향 패드", "pickup": "넥 싱글", "guitar": "볼륨 8, 톤 6", "tuning": "표준", "virtual": null,
-   "pre": [["Gray Comp", "Sustain 40"]], "amp": ["64 BLACK LUX NORM", "Gain 25"], "cab": ["1X12 BLACK PANEL LUX", "DYN 57", "On-Axis Off"],
-   "post": [["TAPE ECHO", "Sync On 1/4, Feedback 30, Mix 18"], ["SHIMMER", "Interval +1 Oct, ReverbTime 70, Mix 30"]], "exp": "EXP A = Shimmer Mix", "stereo": "스테레오 가능", "dsp": "높음 (Shimmer)", "note": "피치 추적 잔향이라 화음을 길게 유지, CPU 먼저 확인"},
-  {"id": "C10", "group": "clean", "name": "Volume Swell", "purpose": "어택 없는 바이올린식 스웰", "pickup": "넥 싱글", "guitar": "볼륨 10 (자동) 또는 페달", "tuning": "표준", "virtual": null,
-   "pre": [["Autoswell", "Threshold 30, Attack 350, Mode Slow (STR-BOW와 같은 출발점)"]], "amp": ["64 BLACK LUX NORM", "Gain 30"], "cab": ["1X12 BLACK PANEL LUX", "DYN 57", "On-Axis Off"],
-   "post": [["TAPE ECHO", "Sync On 1/4, Feedback 40, Mix 25"], ["AIR REVERB", "Hall, Mix 30"]], "exp": "대안: Autoswell 대신 Volume 블록 + EXP A (Engage Tuner when Vol. is at 0% = Off)", "stereo": "스테레오 가능", "dsp": "중간", "note": "자동 스웰과 페달 스웰은 추적 방식이 다름 — 둘 다 시험해 기록 (S-10)"},
-  {"id": "C11", "group": "clean", "name": "Dream Pop Clean", "purpose": "흔들리는 로파이 클린 (annie. 계열)", "pickup": "넥 싱글", "guitar": "볼륨 8, 톤 6", "tuning": "표준", "virtual": null,
-   "pre": [["Gray Comp", "Sustain 50"]], "amp": ["65 BLACK PRINCE REV", "Gain 35, Treble 50, Bass 40"], "cab": ["1X12 BLACK PANEL LUX", "RIBBON 121", "On-Axis Off"],
-   "post": [["Vibrato", "Sync Off, Rate 4, Depth 25, Width 50"], ["TAPE ECHO", "Sync On 1/4, Feedback 25, Wow 30, Mix 15"], ["AIR REVERB", "Room, Mix 22"]], "exp": "EXP A = Vibrato Depth 25→60", "stereo": "스테레오 가능", "dsp": "중간", "note": "ANNIE Rig와 같은 출발점"},
-  {"id": "D01", "group": "drive", "name": "Edge of Breakup", "purpose": "세게 치면 찌그러지고 약하게 치면 맑음", "pickup": "브릿지 험버커", "guitar": "볼륨 7~10으로 게인 조절", "tuning": "표준", "virtual": null,
-   "pre": [], "amp": ["59 TWEED DELUXE", "Gain 45, Treble 55"], "cab": ["1X12 TWEED LUX", "DYN 57", "On-Axis Off"],
-   "post": [["SPRING REVERB", "Mix 12"]], "exp": "없음", "stereo": "모노", "dsp": "낮음", "note": "기타 볼륨 반응이 핵심 — 컴프를 넣지 않음"},
-  {"id": "D02", "group": "drive", "name": "Blues Overdrive", "purpose": "따뜻한 블루스 OD", "pickup": "넥 또는 중간", "guitar": "볼륨 9, 톤 7", "tuning": "표준", "virtual": null,
-   "pre": [["B2 Drive", "Gain 35, Tone 50, Level 60"]], "amp": ["64 BLACK LUX NORM", "Gain 40, Bass 40, Treble 55"], "cab": ["1X12 BLACK PANEL LUX", "DYN 57", "On-Axis Off"],
-   "post": [["SPRING REVERB", "Mix 12"]], "exp": "없음", "stereo": "모노", "dsp": "낮음", "note": "OD를 켜고 끈 음량이 같게 Level 조정"},
-  {"id": "D03", "group": "drive", "name": "British Crunch", "purpose": "플렉시 크런치", "pickup": "브릿지 험버커", "guitar": "볼륨 10, 톤 8", "tuning": "표준", "virtual": null,
-   "pre": [["PARA EQ", "프리셋 PRE-LOW"]], "amp": ["68 PLEXIGLAS 50W", "Gain 55, Bass 45, Mid 60, Treble 55, Presence 50"], "cab": ["4X12 GREEN 25W", "DYN 57", "On-Axis On"],
-   "post": [["AIR REVERB", "Room, Mix 10"]], "exp": "없음", "stereo": "모노", "dsp": "낮음", "note": "4x12 저역이 많으면 PRE-LOW 확인 (04 E09)"},
-  {"id": "D04", "group": "drive", "name": "Classic Rock", "purpose": "TS 부스트 + JCM800", "pickup": "브릿지 험버커", "guitar": "볼륨 10, 톤 8", "tuning": "표준", "virtual": null,
-   "pre": [["PARA EQ", "프리셋 PRE-LOW"], ["Green JRC-OD", "Drive 20, Tone 55, Level 70 (부스트)"]], "amp": ["82 LEAD 800 100W", "Gain 45, Mid 60, Treble 55"], "cab": ["4X12 GREEN 25W", "DYN 57", "On-Axis On"],
-   "post": [["TAPE ECHO", "Sync On 1/4, Feedback 15, Mix 10"], ["AIR REVERB", "Room, Mix 10"]], "exp": "없음", "stereo": "모노", "dsp": "낮음", "note": "TS는 게인보다 중역·타이트함용"},
-  {"id": "D05", "group": "drive", "name": "Alternative Rock", "purpose": "AC30 + OD 크런치 (CORE-ALT-LITE 바탕)", "pickup": "브릿지 험버커", "guitar": "볼륨 10, 톤 9", "tuning": "표준", "virtual": null,
-   "pre": [["PARA EQ", "프리셋 PRE-LOW"], ["Palace OD", "Type OD, Drive 40, Tone 55, Volume 55"]], "amp": ["66 AC Hi BOOST", "Gain 45, Treble 55, Bass 40"], "cab": ["2X12 AC BLUE", "DYN 57", "On-Axis On"],
-   "post": [["AIR REVERB", "Room, Mix 12"]], "exp": "EXP A 와우 (CORE-ALT-LITE)", "stereo": "모노", "dsp": "낮음", "note": "13 문서 CORE-ALT-LITE와 같은 앰프"},
-  {"id": "D06", "group": "drive", "name": "Modern Rock", "purpose": "현대 록 리듬", "pickup": "브릿지 험버커", "guitar": "볼륨 10, 톤 8", "tuning": "표준 또는 Drop D", "virtual": null,
-   "pre": [["PARA EQ", "프리셋 PRE-LOW (Drop D면 PRE-LOW-68)"], ["Jimmy OD", "Gain 20, Volume 70 (부스트)"]], "amp": ["97 RB-01B RED", "Gain 55, Mid 50"], "cab": ["4X12 CLASSIC 30W", "DYN 57", "On-Axis On"],
-   "post": [["AIR REVERB", "Room, Mix 8"]], "exp": "없음", "stereo": "모노", "dsp": "중간", "note": "Bogner 계열 고게인 채널"},
-  {"id": "D07", "group": "drive", "name": "Modern High Gain", "purpose": "두꺼운 고게인", "pickup": "브릿지 험버커", "guitar": "볼륨 10, 톤 7", "tuning": "표준", "virtual": null,
-   "pre": [["Gate", "잡음이 남는 만큼만"], ["PARA EQ", "PRE-LOW 변형 Freq1 90 Hz (이름 PRE-LOW-90으로 저장, 10 문서 3.1)"]], "amp": ["92 TREADPLATE MODERN", "Gain 55, Mid 45, Presence 50"], "cab": ["4X12 CLASSIC 30W", "DYN 57", "On-Axis On"],
-   "post": [], "exp": "없음", "stereo": "모노", "dsp": "중간", "note": "게인을 올리기 전에 저역부터 정리"},
-  {"id": "D08", "group": "drive", "name": "Tight Metal Rhythm", "purpose": "타이트한 메탈 리듬", "pickup": "브릿지 험버커", "guitar": "볼륨 10, 톤 7", "tuning": "Drop D 등", "virtual": null,
-   "pre": [["Kaften Gate", "빠른 컷"], ["Green JRC-OD", "Drive 0, Tone 60, Level 80 (타이트 부스트)"]], "amp": ["05 Peavey 6505+ Lead", "Gain 45, Mid 50 (ReValver Amp 블록)"], "cab": ["4X12 CLASSIC 30W", "DYN 57", "On-Axis On"],
-   "post": [], "exp": "없음", "stereo": "모노", "dsp": "중간", "note": "Drop D면 PRE-LOW-68"},
-  {"id": "D09", "group": "drive", "name": "Big Muff Fuzz", "purpose": "두꺼운 서스테인 퍼즈", "pickup": "브릿지 험버커", "guitar": "볼륨 10", "tuning": "표준", "virtual": null,
-   "pre": [["TRI FUZZ", "Sustain 65, Tone 45, Volume 50"]], "amp": ["68 PLEXIGLAS 50W", "Gain 30 (퍼즈를 받는 낮은 게인)"], "cab": ["4X12 GREEN 25W", "DYN 57", "On-Axis On"],
-   "post": [["AIR REVERB", "Room, Mix 10"]], "exp": "없음", "stereo": "모노", "dsp": "낮음", "note": "HYSTERIA B1·MOTP와 같은 퍼즈"},
-  {"id": "D10", "group": "drive", "name": "Fuzz Face", "purpose": "기타 볼륨으로 정리되는 빈티지 퍼즈", "pickup": "넥 또는 브릿지", "guitar": "볼륨 6~10으로 클린↔퍼즈", "tuning": "표준", "virtual": null,
-   "pre": [["Round Fuzz", "Fuzz 70, Volume 50 — 체인 맨 앞"]], "amp": ["65 J45", "Gain 35"], "cab": ["4X12 GREEN 20W", "DYN 57", "On-Axis On"],
-   "post": [["AIR REVERB", "Room, Mix 10"]], "exp": "없음", "stereo": "모노", "dsp": "낮음", "note": "실제 Fuzz Face의 기타 볼륨 반응(임피던스)까지 같은지는 [실기확인]"},
-  {"id": "D11", "group": "drive", "name": "Fuzz Factory 성향", "purpose": "게이트처럼 끊기는 거친 퍼즈 (근사)", "pickup": "브릿지 험버커", "guitar": "볼륨 10", "tuning": "표준", "virtual": null,
-   "pre": [["BLACK OP", "Distortion 높게, Filter 중간"], ["Gate", "Threshold 높게 (끊기는 질감)"]], "amp": ["82 LEAD 800 100W", "Gain 30"], "cab": ["4X12 GREEN 25W", "DYN 57", "On-Axis On"],
-   "post": [], "exp": "없음", "stereo": "모노", "dsp": "낮음", "note": "Fuzz Factory 모델 없음 — Stab·Comp 노브의 발진·벨크로 소리는 재현 불가, 근사일 뿐 (Muse 곡 공통 한계)"},
-  {"id": "D12", "group": "drive", "name": "Octave Fuzz", "purpose": "옥타브 위 퍼즈", "pickup": "넥 싱글 (12프렛 위에서 옥타브가 잘 들림)", "guitar": "볼륨 10, 톤 7", "tuning": "표준", "virtual": null,
-   "pre": [["OCT FUZZ", "Fuzz 높게, Volume = 켜고 끈 음량 같게"]], "amp": ["69 PLEXIGLAS 100W", "Gain 35"], "cab": ["4X12 GREEN 25W", "DYN 57", "On-Axis On"],
-   "post": [["AIR REVERB", "Room, Mix 10"]], "exp": "없음", "stereo": "모노", "dsp": "낮음", "note": "옥타브 성분은 음역·픽업에 따라 크게 다름 [추론]"},
-  {"id": "D13", "group": "drive", "name": "Stoner Fuzz", "purpose": "낮고 두꺼운 스토너 퍼즈", "pickup": "브릿지 험버커", "guitar": "볼륨 10, 톤 6", "tuning": "D 스탠다드 등", "virtual": "Drop Tune Down 2 (실제 튜닝을 내리지 않을 때)",
-   "pre": [["TRI FUZZ", "Sustain 80, Tone 35, Volume 50"]], "amp": ["05 Tangerine 30 Channel 2", "Gain 50, Bass 55"], "cab": ["4X12 GREEN 25W", "DYN 57", "On-Axis Off"],
-   "post": [["AIR REVERB", "Room, Mix 12"]], "exp": "없음", "stereo": "모노", "dsp": "낮음 (Drop Tune 추가 시 중간)", "note": "저역이 THR에서 부풀면 ROOM-THR 먼저 확인"},
-  {"id": "D14", "group": "drive", "name": "Shoegaze Wall of Sound", "purpose": "퍼즈 + 리버스 + 큰 리버브의 벽", "pickup": "중간", "guitar": "볼륨 10, 톤 6", "tuning": "표준", "virtual": null,
-   "pre": [["TRI FUZZ", "Sustain 60, Tone 50"]], "amp": ["66 AC Hi BOOST", "Gain 40"], "cab": ["2X12 AC BLUE", "DYN 57", "On-Axis Off"],
-   "post": [["Vibrato", "Rate 4, Depth 20"], ["REVERSE DELAY", "Mix 25"], ["AIR REVERB", "Hall, Mix 40"]], "exp": "EXP A = 리버브 Mix 또는 Vibrato Depth", "stereo": "스테레오", "dsp": "중간~높음", "note": "합주에서는 리버브가 다른 악기를 덮지 않게 Mix를 줄임"},
-  {"id": "L01", "group": "lead", "name": "Singing Lead", "purpose": "노래하듯 긴 리드", "pickup": "넥 또는 브릿지", "guitar": "볼륨 10, 톤 7", "tuning": "표준", "virtual": null,
-   "pre": [["Green JRC-OD", "Drive 30, Tone 50, Level 70"]], "amp": ["85 M-2 LEAD", "Gain 55, Mid 60"], "cab": ["4X12 CLASSIC 30W", "DYN 57", "On-Axis Off"],
-   "post": [["GRAPHIC EQ", "프리셋 LEAD+3"], ["TAPE ECHO", "Sync On 3/16, Feedback 25, Mix 18"], ["AIR REVERB", "Hall, Mix 15"]], "exp": "없음", "stereo": "모노 출발", "dsp": "중간", "note": "LEAD+3은 목표 +3 dB, 실측으로 조정"},
-  {"id": "L02", "group": "lead", "name": "Lead Sustain", "purpose": "압축된 긴 서스테인", "pickup": "브릿지 험버커", "guitar": "볼륨 10, 톤 8", "tuning": "표준", "virtual": null,
-   "pre": [["Gray Comp", "Sustain 60"], ["K Drive", "Drive 40, Tone 55, Level 60"]], "amp": ["89 SL-100 DRIVE", "Gain 45"], "cab": ["4X12 CLASSIC 30W", "DYN 57", "On-Axis On"],
-   "post": [["GRAPHIC EQ", "프리셋 LEAD+3"], ["TAPE ECHO", "Sync On 1/4, Feedback 20, Mix 15"]], "exp": "없음", "stereo": "모노", "dsp": "중간", "note": "Sustain 블록(HeadRush Original)은 동작 확인 전 미사용 [실기확인]"},
-  {"id": "L03", "group": "lead", "name": "Wah Lead", "purpose": "와우 리드", "pickup": "브릿지 험버커", "guitar": "볼륨 10", "tuning": "표준", "virtual": null,
-   "pre": [["Black Wah", "EXP A Auto-Engage, Off Pos Toe Up"], ["K Drive", "Drive 35"]], "amp": ["68 PLEXIGLAS 50W", "Gain 50"], "cab": ["4X12 GREEN 25W", "DYN 57", "On-Axis On"],
-   "post": [["TAPE ECHO", "Sync On 1/4, Mix 12"]], "exp": "EXP A Auto-Engage 와우 (16 문서)", "stereo": "모노", "dsp": "낮음", "note": "와우 위치 파라미터 이름은 X-04"},
-  {"id": "L04", "group": "lead", "name": "Whammy Lead", "purpose": "+1 옥타브 와미", "pickup": "브릿지 험버커", "guitar": "볼륨 10", "tuning": "표준", "virtual": null,
-   "pre": [["Wham", "Mode + 1 Oct, EXP A Auto-Engage — 체인 맨 앞"], ["Jimmy OD", "Gain 35"]], "amp": ["82 LEAD 800 100W", "Gain 45"], "cab": ["4X12 GREEN 25W", "DYN 57", "On-Axis On"],
-   "post": [["TAPE ECHO", "Sync On 3/16, Mix 12"]], "exp": "EXP A Auto-Engage Wham Pitch 0→100", "stereo": "모노", "dsp": "중간", "note": "ASSASSIN과 같은 방식"},
-  {"id": "L05", "group": "lead", "name": "Octave Lead", "purpose": "옥타브 겹친 리드", "pickup": "넥 싱글", "guitar": "볼륨 10", "tuning": "표준", "virtual": null,
-   "pre": [["Octaves Up", "OctaveA 40, OctaveB 0, Mix 30"]], "amp": ["89 SL-100 DRIVE", "Gain 40"], "cab": ["4X12 CLASSIC 30W", "DYN 57", "On-Axis Off"],
-   "post": [["BBD DELAY", "Sync On 3/16, Mix 15"]], "exp": "없음", "stereo": "모노", "dsp": "중간", "note": "OctaveA/B 의미는 S-06에서 확인"},
-  {"id": "L06", "group": "lead", "name": "Harmonized Lead", "purpose": "키에 맞춘 3도 화음 리드", "pickup": "넥 또는 브릿지", "guitar": "볼륨 10", "tuning": "표준", "virtual": null,
-   "pre": [["Smart Harm", "곡의 Key·Scale 지정, 3도 위"]], "amp": ["85 M-2 LEAD", "Gain 50"], "cab": ["4X12 CLASSIC 30W", "DYN 57", "On-Axis Off"],
-   "post": [["TAPE ECHO", "Sync On 1/4, Mix 12"]], "exp": "없음", "stereo": "모노", "dsp": "중간", "note": "Key를 곡마다 바꿔 블록 프리셋으로 저장 (예: HARM-Em)"},
-  {"id": "L07", "group": "lead", "name": "Synth Guitar", "purpose": "기타를 신스로", "pickup": "넥 싱글 (추적 안정)", "guitar": "볼륨 10, 톤 5", "tuning": "표준", "virtual": null,
-   "pre": [["Hybrid Synth", "Shape Saw, DryVol 20, SynthVol 80, Cutoff 50, Release 30"]], "amp": ["84 J-120H", "Gain 25 (클린)"], "cab": ["2X12 BLACK PANEL DUO", "DYN 57", "On-Axis Off"],
-   "post": [["Multi Chorus", "Mix 30"], ["AIR REVERB", "Hall, Mix 18"]], "exp": "EXP A = Cutoff (Advanced)", "stereo": "스테레오 가능", "dsp": "높음", "note": "단음으로 깨끗하게, 화음 추적 지연은 S-10"},
-  {"id": "L08", "group": "lead", "name": "Organ Guitar", "purpose": "오르간 + 로터리", "pickup": "넥 싱글", "guitar": "볼륨 10, 톤 5", "tuning": "표준", "virtual": null,
-   "pre": [["DB-33 Organ", "원음 낮게, 오르간 음량 높게 (화면 라벨 확인)"]], "amp": ["67 BLACK DUO", "Gain 25"], "cab": ["2X12 BLACK PANEL DUO", "DYN 57", "On-Axis Off"],
-   "post": [["Rotary", "느림/빠름을 풋스위치 Latch로"], ["AIR REVERB", "Room, Mix 12"]], "exp": "없음", "stereo": "스테레오 가능", "dsp": "높음", "note": "Rotary 속도 파라미터 이름은 기기에서 확인"},
-  {"id": "L09", "group": "lead", "name": "Rhythmic Stutter", "purpose": "박자에 맞춰 끊기는 리듬", "pickup": "브릿지 험버커", "guitar": "볼륨 10", "tuning": "표준", "virtual": null,
-   "pre": [["Splicer", "Rig Tempo Fixed와 함께, 패턴은 화면에서 선택"]], "amp": ["66 AC Hi BOOST", "Gain 40"], "cab": ["2X12 AC BLUE", "DYN 57", "On-Axis On"],
-   "post": [["TAPE ECHO", "Sync On 1/8, Mix 10"]], "exp": "없음", "stereo": "모노", "dsp": "중간", "note": "Sync 동작은 M-02와 같은 방식으로 확인"},
-  {"id": "L10", "group": "lead", "name": "Pitch Sequencing", "purpose": "박자에 맞춘 옥타브 토글 (MOTP 방식 B)", "pickup": "브릿지 험버커", "guitar": "볼륨 10", "tuning": "표준", "virtual": null,
-   "pre": [["Kill Seq", "프리셋 MOTP-OCT (Toggle +12, Sync BPM)"], ["TRI FUZZ", "Sustain 60"]], "amp": ["82 LEAD 800 100W", "Gain 30 (낮게 시작)"], "cab": ["4X12 GREEN 25W", "DYN 57", "On-Axis On"],
-   "post": [["TAPE ECHO", "Sync On 1/8, Mix 12"]], "exp": "없음", "stereo": "모노", "dsp": "중간", "note": "20 문서 3장 방식 B, 7.1 외부 MIDI 실험 전 단계"},
-  {"id": "L11", "group": "lead", "name": "Granular Ambient", "purpose": "알갱이로 흩어지는 공간", "pickup": "넥 싱글", "guitar": "볼륨 8, 톤 6", "tuning": "표준", "virtual": null,
-   "pre": [], "amp": ["64 BLACK LUX NORM", "Gain 25"], "cab": ["1X12 BLACK PANEL LUX", "DYN 57", "On-Axis Off"],
-   "post": [["Grain Delay", "Mix 40"], ["Hold", "Latch로 화음 붙잡기"], ["AIR REVERB", "Hall, Mix 40"]], "exp": "EXP A = Grain Delay Mix", "stereo": "스테레오", "dsp": "높음", "note": "Hold는 풋스위치 Latch/Momnt 할당 (Momnt는 Hold 기능 상실 주의)"},
-  {"id": "L12", "group": "lead", "name": "Reverse Guitar", "purpose": "거꾸로 재생되는 기타", "pickup": "넥 싱글", "guitar": "볼륨 9", "tuning": "표준", "virtual": null,
-   "pre": [], "amp": ["64 BLACK LUX NORM", "Gain 30"], "cab": ["1X12 BLACK PANEL LUX", "DYN 57", "On-Axis Off"],
-   "post": [["REVERSE DELAY", "Mix 100 (원음 없이 역재생만)"], ["AIR REVERB", "Hall, Mix 20"]], "exp": "없음", "stereo": "모노 출발", "dsp": "낮음", "note": "Mix 100은 원음이 사라짐 — 합주에서는 50부터"},
-  {"id": "L13", "group": "lead", "name": "Experimental Noise", "purpose": "링 모듈레이션·비트크러시·피드백 소음", "pickup": "브릿지 험버커", "guitar": "볼륨 조절하며", "tuning": "표준", "virtual": null,
-   "pre": [["Ring Mod", "Mix 50"], ["8-BIT CRUSH", "중간"], ["Feedback", "Unity 또는 Octave"]], "amp": ["82 LEAD 800 100W", "Gain 40"], "cab": ["4X12 GREEN 25W", "DYN 57", "On-Axis On"],
-   "post": [["RESO DELAY", "Mix 25"]], "exp": "EXP A = Ring Mod 주파수 (파라미터 확인)", "stereo": "모노", "dsp": "중간", "note": "음량이 갑자기 커질 수 있음 — THR AUDIO를 낮춘 상태에서 시작"},
-  {"id": "L14", "group": "lead", "name": "Half-Step Down", "purpose": "가상 반음 내림 (실제 줄은 표준)", "pickup": "곡에 따라", "guitar": "곡에 따라", "tuning": "표준 (실제)", "virtual": "Drop Tune Down 1, Mix 100, Refined — 체인 맨 앞",
-   "pre": [["Drop Tune", "Mode Down 1, Mix 100, Level 0, Refined"]], "amp": ["82 LEAD 800 100W", "Gain 45"], "cab": ["4X12 GREEN 25W", "DYN 57", "On-Axis On"],
-   "post": [["AIR REVERB", "Room, Mix 10"]], "exp": "없음", "stereo": "모노", "dsp": "중간", "note": "지연·화음 음질 S-05, 대안은 실제로 반음 내린 튜닝 (LEMON-DT 참조)"},
-  {"id": "L15", "group": "lead", "name": "Whole-Step Down", "purpose": "가상 한 음 내림", "pickup": "곡에 따라", "guitar": "곡에 따라", "tuning": "표준 (실제)", "virtual": "Drop Tune Down 2, Mix 100, Refined — 체인 맨 앞",
-   "pre": [["Drop Tune", "Mode Down 2, Mix 100, Level 0, Refined"]], "amp": ["97 RB-01B RED", "Gain 50"], "cab": ["4X12 CLASSIC 30W", "DYN 57", "On-Axis On"],
-   "post": [["AIR REVERB", "Room, Mix 10"]], "exp": "없음", "stereo": "모노", "dsp": "중간", "note": "내림 폭이 클수록 인공적인 소리 가능 [추론] → 실제 튜닝과 비교 기록"}
+  {
+   "id": "C01",
+   "group": "clean",
+   "name": "Transparent Clean",
+   "purpose": "기타 원음 성격 그대로 — 이펙트 실험의 기준음",
+   "pickup": "중간(넥+브릿지) 또는 넥",
+   "guitar": "볼륨 10, 톤 8",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Gray Comp",
+     "Sustain 25, Level = 켜고 끈 음량 같게"
+    ]
+   ],
+   "amp": [
+    "65 BLACK SR",
+    "Gain 25, Bass 40, Mid 50, Treble 55"
+   ],
+   "cab": [
+    "4X10 BLACK SR",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "AIR REVERB",
+     "Room, Mix 10"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노 출발 (리버브 스테레오 여부는 출력 표시로 확인)",
+   "dsp": "낮음",
+   "note": "음색 비교 실험(04·10 문서)을 할 때 이 레시피를 기준으로"
+  },
+  {
+   "id": "C02",
+   "group": "clean",
+   "name": "Fender Clean",
+   "purpose": "맑은 미국식 클린, 스프링 리버브",
+   "pickup": "넥 싱글",
+   "guitar": "볼륨 9, 톤 7",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Gray Comp",
+     "프리셋 COMP-ROSS"
+    ]
+   ],
+   "amp": [
+    "64 BLACK LUX NORM",
+    "Gain 35, Bass 40, Treble 60"
+   ],
+   "cab": [
+    "1X12 BLACK PANEL LUX",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "SPRING REVERB",
+     "Mix 18"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "LEMON A1의 바탕"
+  },
+  {
+   "id": "C03",
+   "group": "clean",
+   "name": "Vox Clean",
+   "purpose": "반짝이는 영국식 클린, 피킹에 민감",
+   "pickup": "브릿지 험버커 또는 중간",
+   "guitar": "볼륨 8, 톤 9",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [],
+   "amp": [
+    "66 AC Hi BOOST",
+    "Gain 25, Treble 55, Bass 40"
+   ],
+   "cab": [
+    "2X12 AC BLUE",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "AIR REVERB",
+     "Room, Mix 12"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "YOU·CORE-ALT-LITE 앰프와 같은 계열"
+  },
+  {
+   "id": "C04",
+   "group": "clean",
+   "name": "Jazz Clean",
+   "purpose": "둥글고 어두운 재즈 클린",
+   "pickup": "넥 싱글",
+   "guitar": "볼륨 8, 톤 4~6",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [],
+   "amp": [
+    "84 J-120H",
+    "Gain 30, Bass 55, Treble 40"
+   ],
+   "cab": [
+    "2X12 BLACK PANEL DUO",
+    "RIBBON 121",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "AIR REVERB",
+     "Room, Mix 8"
+    ]
+   ],
+   "exp": "EXP A Volume (Advanced) 선택",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "고역을 기타 톤 노브로 줄이고 앰프 Bass는 과하지 않게 — 6번 현 부풂 주의"
+  },
+  {
+   "id": "C05",
+   "group": "clean",
+   "name": "Funk Clean",
+   "purpose": "짧고 단단한 커팅",
+   "pickup": "중간 또는 브릿지",
+   "guitar": "볼륨 10, 톤 10",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Gray Comp",
+     "Sustain 60"
+    ],
+    [
+     "Env Filter",
+     "Scene으로 켜고 끔, 민감도 중간"
+    ]
+   ],
+   "amp": [
+    "67 BLACK DUO",
+    "Gain 30, Bass 35, Mid 55, Treble 60"
+   ],
+   "cab": [
+    "2X12 BLACK PANEL DUO",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "리버브 없이 건조하게, 컴프 Sustain은 어택이 죽지 않는 선까지"
+  },
+  {
+   "id": "C06",
+   "group": "clean",
+   "name": "Chorus Clean",
+   "purpose": "넓은 스테레오 코러스 클린",
+   "pickup": "중간",
+   "guitar": "볼륨 9, 톤 8",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Gray Comp",
+     "프리셋 COMP-ROSS"
+    ]
+   ],
+   "amp": [
+    "84 J-120H",
+    "Gain 30, Bass 45, Treble 55"
+   ],
+   "cab": [
+    "2X12 BLACK PANEL DUO",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "Multi Chorus",
+     "Rate 0.8, Depth 40, Mix 50, Width 80"
+    ],
+    [
+     "AIR REVERB",
+     "Room, Mix 12"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "스테레오 (Width) — 방식 A로 유지",
+   "dsp": "낮음",
+   "note": "합주에서는 Depth를 낮춰 음정 흔들림을 줄임"
+  },
+  {
+   "id": "C07",
+   "group": "clean",
+   "name": "Sparkling Clean",
+   "purpose": "밝고 투명한 고역",
+   "pickup": "중간",
+   "guitar": "볼륨 10, 톤 10",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Gray Comp",
+     "Sustain 30"
+    ]
+   ],
+   "amp": [
+    "67 BLACK DUO",
+    "Gain 25, Treble 65, Bright On"
+   ],
+   "cab": [
+    "2X12 BLACK PANEL DUO",
+    "COND 87",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "AIR REVERB",
+     "Hall, Mix 15"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노 출발",
+   "dsp": "낮음",
+   "note": "고역이 쏘면 마이크를 DYN 57로 또는 On-Axis Off"
+  },
+  {
+   "id": "C08",
+   "group": "clean",
+   "name": "Ambient Clean",
+   "purpose": "코러스·딜레이·리버브가 겹친 공간 클린",
+   "pickup": "넥 싱글",
+   "guitar": "볼륨 9, 톤 7",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Gray Comp",
+     "프리셋 COMP-ROSS"
+    ]
+   ],
+   "amp": [
+    "64 BLACK LUX NORM",
+    "Gain 30, Bass 40, Treble 55"
+   ],
+   "cab": [
+    "1X12 BLACK PANEL LUX",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "C2 Chorus",
+     "Rate 0.8, Depth 30"
+    ],
+    [
+     "TAPE ECHO",
+     "Sync On 3/16, Feedback 35, Mix 22"
+    ],
+    [
+     "AIR REVERB",
+     "Hall, Mix 25"
+    ]
+   ],
+   "exp": "EXP A = 리버브·딜레이 Mix (Advanced)",
+   "stereo": "스테레오 가능",
+   "dsp": "중간",
+   "note": "CORE-ALT-LITE A1과 같은 방향"
+  },
+  {
+   "id": "C09",
+   "group": "clean",
+   "name": "Shimmer Ambient",
+   "purpose": "옥타브 위 잔향 패드",
+   "pickup": "넥 싱글",
+   "guitar": "볼륨 8, 톤 6",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Gray Comp",
+     "Sustain 40"
+    ]
+   ],
+   "amp": [
+    "64 BLACK LUX NORM",
+    "Gain 25"
+   ],
+   "cab": [
+    "1X12 BLACK PANEL LUX",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "TAPE ECHO",
+     "Sync On 1/4, Feedback 30, Mix 18"
+    ],
+    [
+     "SHIMMER",
+     "Interval +1 Oct, ReverbTime 70, Mix 30"
+    ]
+   ],
+   "exp": "EXP A = Shimmer Mix",
+   "stereo": "스테레오 가능",
+   "dsp": "높음 (Shimmer)",
+   "note": "피치 추적 잔향이라 화음을 길게 유지, CPU 먼저 확인"
+  },
+  {
+   "id": "C10",
+   "group": "clean",
+   "name": "Volume Swell",
+   "purpose": "어택 없는 바이올린식 스웰",
+   "pickup": "넥 싱글",
+   "guitar": "볼륨 10 (자동) 또는 페달",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Autoswell",
+     "Threshold 30, Attack 350, Mode Slow (STR-BOW와 같은 출발점)"
+    ]
+   ],
+   "amp": [
+    "64 BLACK LUX NORM",
+    "Gain 30"
+   ],
+   "cab": [
+    "1X12 BLACK PANEL LUX",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "TAPE ECHO",
+     "Sync On 1/4, Feedback 40, Mix 25"
+    ],
+    [
+     "AIR REVERB",
+     "Hall, Mix 30"
+    ]
+   ],
+   "exp": "대안: Autoswell 대신 Volume 블록 + EXP A (Engage Tuner when Vol. is at 0% = Off)",
+   "stereo": "스테레오 가능",
+   "dsp": "중간",
+   "note": "자동 스웰과 페달 스웰은 추적 방식이 다름 — 둘 다 시험해 기록 (S-10)"
+  },
+  {
+   "id": "C11",
+   "group": "clean",
+   "name": "Dream Pop Clean",
+   "purpose": "흔들리는 로파이 클린 (annie. 계열)",
+   "pickup": "넥 싱글",
+   "guitar": "볼륨 8, 톤 6",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Gray Comp",
+     "Sustain 50"
+    ]
+   ],
+   "amp": [
+    "65 BLACK PRINCE REV",
+    "Gain 35, Treble 50, Bass 40"
+   ],
+   "cab": [
+    "1X12 BLACK PANEL LUX",
+    "RIBBON 121",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "Vibrato",
+     "Sync Off, Rate 4, Depth 25, Width 50"
+    ],
+    [
+     "TAPE ECHO",
+     "Sync On 1/4, Feedback 25, Wow 30, Mix 15"
+    ],
+    [
+     "AIR REVERB",
+     "Room, Mix 22"
+    ]
+   ],
+   "exp": "EXP A = Vibrato Depth 25→60",
+   "stereo": "스테레오 가능",
+   "dsp": "중간",
+   "note": "ANNIE Rig와 같은 출발점"
+  },
+  {
+   "id": "D01",
+   "group": "drive",
+   "name": "Edge of Breakup",
+   "purpose": "세게 치면 찌그러지고 약하게 치면 맑음",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 7~10으로 게인 조절",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [],
+   "amp": [
+    "59 TWEED DELUXE",
+    "Gain 45, Treble 55"
+   ],
+   "cab": [
+    "1X12 TWEED LUX",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "SPRING REVERB",
+     "Mix 12"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "기타 볼륨 반응이 핵심 — 컴프를 넣지 않음"
+  },
+  {
+   "id": "D02",
+   "group": "drive",
+   "name": "Blues Overdrive",
+   "purpose": "따뜻한 블루스 OD",
+   "pickup": "넥 또는 중간",
+   "guitar": "볼륨 9, 톤 7",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "B2 Drive",
+     "Gain 35, Tone 50, Level 60"
+    ]
+   ],
+   "amp": [
+    "64 BLACK LUX NORM",
+    "Gain 40, Bass 40, Treble 55"
+   ],
+   "cab": [
+    "1X12 BLACK PANEL LUX",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "SPRING REVERB",
+     "Mix 12"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "OD를 켜고 끈 음량이 같게 Level 조정"
+  },
+  {
+   "id": "D03",
+   "group": "drive",
+   "name": "British Crunch",
+   "purpose": "플렉시 크런치",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10, 톤 8",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "PARA EQ",
+     "프리셋 PRE-LOW"
+    ]
+   ],
+   "amp": [
+    "68 PLEXIGLAS 50W",
+    "Gain 55, Bass 45, Mid 60, Treble 55, Presence 50"
+   ],
+   "cab": [
+    "4X12 GREEN 25W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "AIR REVERB",
+     "Room, Mix 10"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "4x12 저역이 많으면 PRE-LOW 확인 (04 E09)"
+  },
+  {
+   "id": "D04",
+   "group": "drive",
+   "name": "Classic Rock",
+   "purpose": "TS 부스트 + JCM800",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10, 톤 8",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "PARA EQ",
+     "프리셋 PRE-LOW"
+    ],
+    [
+     "Green JRC-OD",
+     "Drive 20, Tone 55, Level 70 (부스트)"
+    ]
+   ],
+   "amp": [
+    "82 LEAD 800 100W",
+    "Gain 45, Mid 60, Treble 55"
+   ],
+   "cab": [
+    "4X12 GREEN 25W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "TAPE ECHO",
+     "Sync On 1/4, Feedback 15, Mix 10"
+    ],
+    [
+     "AIR REVERB",
+     "Room, Mix 10"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "TS는 게인보다 중역·타이트함용"
+  },
+  {
+   "id": "D05",
+   "group": "drive",
+   "name": "Alternative Rock",
+   "purpose": "AC30 + OD 크런치 (CORE-ALT-LITE 바탕)",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10, 톤 9",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "PARA EQ",
+     "프리셋 PRE-LOW"
+    ],
+    [
+     "Palace OD",
+     "Type OD, Drive 40, Tone 55, Volume 55"
+    ]
+   ],
+   "amp": [
+    "66 AC Hi BOOST",
+    "Gain 45, Treble 55, Bass 40"
+   ],
+   "cab": [
+    "2X12 AC BLUE",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "AIR REVERB",
+     "Room, Mix 12"
+    ]
+   ],
+   "exp": "EXP A 와우 (CORE-ALT-LITE)",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "13 문서 CORE-ALT-LITE와 같은 앰프"
+  },
+  {
+   "id": "D06",
+   "group": "drive",
+   "name": "Modern Rock",
+   "purpose": "현대 록 리듬",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10, 톤 8",
+   "tuning": "표준 또는 Drop D",
+   "virtual": null,
+   "pre": [
+    [
+     "PARA EQ",
+     "프리셋 PRE-LOW (Drop D면 PRE-LOW-68)"
+    ],
+    [
+     "Jimmy OD",
+     "Gain 20, Volume 70 (부스트)"
+    ]
+   ],
+   "amp": [
+    "97 RB-01B RED",
+    "Gain 55, Mid 50"
+   ],
+   "cab": [
+    "4X12 CLASSIC 30W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "AIR REVERB",
+     "Room, Mix 8"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "중간",
+   "note": "Bogner 계열 고게인 채널"
+  },
+  {
+   "id": "D07",
+   "group": "drive",
+   "name": "Modern High Gain",
+   "purpose": "두꺼운 고게인",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10, 톤 7",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Gate",
+     "잡음이 남는 만큼만"
+    ],
+    [
+     "PARA EQ",
+     "PRE-LOW 변형 Freq1 90 Hz (이름 PRE-LOW-90으로 저장, 10 문서 3.1)"
+    ]
+   ],
+   "amp": [
+    "92 TREADPLATE MODERN",
+    "Gain 55, Mid 45, Presence 50"
+   ],
+   "cab": [
+    "4X12 CLASSIC 30W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "중간",
+   "note": "게인을 올리기 전에 저역부터 정리"
+  },
+  {
+   "id": "D08",
+   "group": "drive",
+   "name": "Tight Metal Rhythm",
+   "purpose": "타이트한 메탈 리듬",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10, 톤 7",
+   "tuning": "Drop D 등",
+   "virtual": null,
+   "pre": [
+    [
+     "Kaften Gate",
+     "빠른 컷"
+    ],
+    [
+     "Green JRC-OD",
+     "Drive 0, Tone 60, Level 80 (타이트 부스트)"
+    ]
+   ],
+   "amp": [
+    "05 Peavey 6505+ Lead",
+    "Gain 45, Mid 50 (ReValver Amp 블록)"
+   ],
+   "cab": [
+    "4X12 CLASSIC 30W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "중간",
+   "note": "Drop D면 PRE-LOW-68"
+  },
+  {
+   "id": "D09",
+   "group": "drive",
+   "name": "Big Muff Fuzz",
+   "purpose": "두꺼운 서스테인 퍼즈",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "TRI FUZZ",
+     "Sustain 65, Tone 45, Volume 50"
+    ]
+   ],
+   "amp": [
+    "68 PLEXIGLAS 50W",
+    "Gain 30 (퍼즈를 받는 낮은 게인)"
+   ],
+   "cab": [
+    "4X12 GREEN 25W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "AIR REVERB",
+     "Room, Mix 10"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "HYSTERIA B1·MOTP와 같은 퍼즈"
+  },
+  {
+   "id": "D10",
+   "group": "drive",
+   "name": "Fuzz Face",
+   "purpose": "기타 볼륨으로 정리되는 빈티지 퍼즈",
+   "pickup": "넥 또는 브릿지",
+   "guitar": "볼륨 6~10으로 클린↔퍼즈",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Round Fuzz",
+     "Fuzz 70, Volume 50 — 체인 맨 앞"
+    ]
+   ],
+   "amp": [
+    "65 J45",
+    "Gain 35"
+   ],
+   "cab": [
+    "4X12 GREEN 20W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "AIR REVERB",
+     "Room, Mix 10"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "실제 Fuzz Face의 기타 볼륨 반응(임피던스)까지 같은지는 [실기확인]"
+  },
+  {
+   "id": "D11",
+   "group": "drive",
+   "name": "Fuzz Factory 성향",
+   "purpose": "게이트처럼 끊기는 거친 퍼즈 (근사)",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "BLACK OP",
+     "Distortion 높게, Filter 중간"
+    ],
+    [
+     "Gate",
+     "Threshold 높게 (끊기는 질감)"
+    ]
+   ],
+   "amp": [
+    "82 LEAD 800 100W",
+    "Gain 30"
+   ],
+   "cab": [
+    "4X12 GREEN 25W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "Fuzz Factory 모델 없음 — Stab·Comp 노브의 발진·벨크로 소리는 재현 불가, 근사일 뿐 (Muse 곡 공통 한계)"
+  },
+  {
+   "id": "D12",
+   "group": "drive",
+   "name": "Octave Fuzz",
+   "purpose": "옥타브 위 퍼즈",
+   "pickup": "넥 싱글 (12프렛 위에서 옥타브가 잘 들림)",
+   "guitar": "볼륨 10, 톤 7",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "OCT FUZZ",
+     "Fuzz 높게, Volume = 켜고 끈 음량 같게"
+    ]
+   ],
+   "amp": [
+    "69 PLEXIGLAS 100W",
+    "Gain 35"
+   ],
+   "cab": [
+    "4X12 GREEN 25W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "AIR REVERB",
+     "Room, Mix 10"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "옥타브 성분은 음역·픽업에 따라 크게 다름 [추론]"
+  },
+  {
+   "id": "D13",
+   "group": "drive",
+   "name": "Stoner Fuzz",
+   "purpose": "낮고 두꺼운 스토너 퍼즈",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10, 톤 6",
+   "tuning": "D 스탠다드 등",
+   "virtual": "Drop Tune Down 2 (실제 튜닝을 내리지 않을 때)",
+   "pre": [
+    [
+     "TRI FUZZ",
+     "Sustain 80, Tone 35, Volume 50"
+    ]
+   ],
+   "amp": [
+    "05 Tangerine 30 Channel 2",
+    "Gain 50, Bass 55"
+   ],
+   "cab": [
+    "4X12 GREEN 25W",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "AIR REVERB",
+     "Room, Mix 12"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "낮음 (Drop Tune 추가 시 중간)",
+   "note": "저역이 THR에서 부풀면 ROOM-THR 먼저 확인"
+  },
+  {
+   "id": "D14",
+   "group": "drive",
+   "name": "Shoegaze Wall of Sound",
+   "purpose": "퍼즈 + 리버스 + 큰 리버브의 벽",
+   "pickup": "중간",
+   "guitar": "볼륨 10, 톤 6",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "TRI FUZZ",
+     "Sustain 60, Tone 50"
+    ]
+   ],
+   "amp": [
+    "66 AC Hi BOOST",
+    "Gain 40"
+   ],
+   "cab": [
+    "2X12 AC BLUE",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "Vibrato",
+     "Rate 4, Depth 20"
+    ],
+    [
+     "REVERSE DELAY",
+     "Mix 25"
+    ],
+    [
+     "AIR REVERB",
+     "Hall, Mix 40"
+    ]
+   ],
+   "exp": "EXP A = 리버브 Mix 또는 Vibrato Depth",
+   "stereo": "스테레오",
+   "dsp": "중간~높음",
+   "note": "합주에서는 리버브가 다른 악기를 덮지 않게 Mix를 줄임"
+  },
+  {
+   "id": "L01",
+   "group": "lead",
+   "name": "Singing Lead",
+   "purpose": "노래하듯 긴 리드",
+   "pickup": "넥 또는 브릿지",
+   "guitar": "볼륨 10, 톤 7",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Green JRC-OD",
+     "Drive 30, Tone 50, Level 70"
+    ]
+   ],
+   "amp": [
+    "85 M-2 LEAD",
+    "Gain 55, Mid 60"
+   ],
+   "cab": [
+    "4X12 CLASSIC 30W",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "GRAPHIC EQ",
+     "프리셋 LEAD+3"
+    ],
+    [
+     "TAPE ECHO",
+     "Sync On 3/16, Feedback 25, Mix 18"
+    ],
+    [
+     "AIR REVERB",
+     "Hall, Mix 15"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노 출발",
+   "dsp": "중간",
+   "note": "LEAD+3은 목표 +3 dB, 실측으로 조정"
+  },
+  {
+   "id": "L02",
+   "group": "lead",
+   "name": "Lead Sustain",
+   "purpose": "압축된 긴 서스테인",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10, 톤 8",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Gray Comp",
+     "Sustain 60"
+    ],
+    [
+     "K Drive",
+     "Drive 40, Tone 55, Level 60"
+    ]
+   ],
+   "amp": [
+    "89 SL-100 DRIVE",
+    "Gain 45"
+   ],
+   "cab": [
+    "4X12 CLASSIC 30W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "GRAPHIC EQ",
+     "프리셋 LEAD+3"
+    ],
+    [
+     "TAPE ECHO",
+     "Sync On 1/4, Feedback 20, Mix 15"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "중간",
+   "note": "Sustain 블록(HeadRush Original)은 동작 확인 전 미사용 [실기확인]"
+  },
+  {
+   "id": "L03",
+   "group": "lead",
+   "name": "Wah Lead",
+   "purpose": "와우 리드",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Black Wah",
+     "EXP A Auto-Engage, Off Pos Toe Up"
+    ],
+    [
+     "K Drive",
+     "Drive 35"
+    ]
+   ],
+   "amp": [
+    "68 PLEXIGLAS 50W",
+    "Gain 50"
+   ],
+   "cab": [
+    "4X12 GREEN 25W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "TAPE ECHO",
+     "Sync On 1/4, Mix 12"
+    ]
+   ],
+   "exp": "EXP A Auto-Engage 와우 (16 문서)",
+   "stereo": "모노",
+   "dsp": "낮음",
+   "note": "와우 위치 파라미터 이름은 X-04"
+  },
+  {
+   "id": "L04",
+   "group": "lead",
+   "name": "Whammy Lead",
+   "purpose": "+1 옥타브 와미",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Wham",
+     "Mode + 1 Oct, EXP A Auto-Engage — 체인 맨 앞"
+    ],
+    [
+     "Jimmy OD",
+     "Gain 35"
+    ]
+   ],
+   "amp": [
+    "82 LEAD 800 100W",
+    "Gain 45"
+   ],
+   "cab": [
+    "4X12 GREEN 25W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "TAPE ECHO",
+     "Sync On 3/16, Mix 12"
+    ]
+   ],
+   "exp": "EXP A Auto-Engage Wham Pitch 0→100",
+   "stereo": "모노",
+   "dsp": "중간",
+   "note": "ASSASSIN과 같은 방식"
+  },
+  {
+   "id": "L05",
+   "group": "lead",
+   "name": "Octave Lead",
+   "purpose": "옥타브 겹친 리드",
+   "pickup": "넥 싱글",
+   "guitar": "볼륨 10",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Octaves Up",
+     "OctaveA 40, OctaveB 0, Mix 30"
+    ]
+   ],
+   "amp": [
+    "89 SL-100 DRIVE",
+    "Gain 40"
+   ],
+   "cab": [
+    "4X12 CLASSIC 30W",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "BBD DELAY",
+     "Sync On 3/16, Mix 15"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "중간",
+   "note": "OctaveA/B 의미는 S-06에서 확인"
+  },
+  {
+   "id": "L06",
+   "group": "lead",
+   "name": "Harmonized Lead",
+   "purpose": "키에 맞춘 3도 화음 리드",
+   "pickup": "넥 또는 브릿지",
+   "guitar": "볼륨 10",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Smart Harm",
+     "곡의 Key·Scale 지정, 3도 위"
+    ]
+   ],
+   "amp": [
+    "85 M-2 LEAD",
+    "Gain 50"
+   ],
+   "cab": [
+    "4X12 CLASSIC 30W",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "TAPE ECHO",
+     "Sync On 1/4, Mix 12"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "중간",
+   "note": "Key를 곡마다 바꿔 블록 프리셋으로 저장 (예: HARM-Em)"
+  },
+  {
+   "id": "L07",
+   "group": "lead",
+   "name": "Synth Guitar",
+   "purpose": "기타를 신스로",
+   "pickup": "넥 싱글 (추적 안정)",
+   "guitar": "볼륨 10, 톤 5",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Hybrid Synth",
+     "Shape Saw, DryVol 20, SynthVol 80, Cutoff 50, Release 30"
+    ]
+   ],
+   "amp": [
+    "84 J-120H",
+    "Gain 25 (클린)"
+   ],
+   "cab": [
+    "2X12 BLACK PANEL DUO",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "Multi Chorus",
+     "Mix 30"
+    ],
+    [
+     "AIR REVERB",
+     "Hall, Mix 18"
+    ]
+   ],
+   "exp": "EXP A = Cutoff (Advanced)",
+   "stereo": "스테레오 가능",
+   "dsp": "높음",
+   "note": "단음으로 깨끗하게, 화음 추적 지연은 S-10"
+  },
+  {
+   "id": "L08",
+   "group": "lead",
+   "name": "Organ Guitar",
+   "purpose": "오르간 + 로터리",
+   "pickup": "넥 싱글",
+   "guitar": "볼륨 10, 톤 5",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "DB-33 Organ",
+     "원음 낮게, 오르간 음량 높게 (화면 라벨 확인)"
+    ]
+   ],
+   "amp": [
+    "67 BLACK DUO",
+    "Gain 25"
+   ],
+   "cab": [
+    "2X12 BLACK PANEL DUO",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "Rotary",
+     "느림/빠름을 풋스위치 Latch로"
+    ],
+    [
+     "AIR REVERB",
+     "Room, Mix 12"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "스테레오 가능",
+   "dsp": "높음",
+   "note": "Rotary 속도 파라미터 이름은 기기에서 확인"
+  },
+  {
+   "id": "L09",
+   "group": "lead",
+   "name": "Rhythmic Stutter",
+   "purpose": "박자에 맞춰 끊기는 리듬",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Splicer",
+     "Rig Tempo Fixed와 함께, 패턴은 화면에서 선택"
+    ]
+   ],
+   "amp": [
+    "66 AC Hi BOOST",
+    "Gain 40"
+   ],
+   "cab": [
+    "2X12 AC BLUE",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "TAPE ECHO",
+     "Sync On 1/8, Mix 10"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "중간",
+   "note": "Sync 동작은 M-02와 같은 방식으로 확인"
+  },
+  {
+   "id": "L10",
+   "group": "lead",
+   "name": "Pitch Sequencing",
+   "purpose": "박자에 맞춘 옥타브 토글 (MOTP 방식 B)",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 10",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Kill Seq",
+     "프리셋 MOTP-OCT (Toggle +12, Sync BPM)"
+    ],
+    [
+     "TRI FUZZ",
+     "Sustain 60"
+    ]
+   ],
+   "amp": [
+    "82 LEAD 800 100W",
+    "Gain 30 (낮게 시작)"
+   ],
+   "cab": [
+    "4X12 GREEN 25W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "TAPE ECHO",
+     "Sync On 1/8, Mix 12"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "중간",
+   "note": "20 문서 3장 방식 B, 7.1 외부 MIDI 실험 전 단계"
+  },
+  {
+   "id": "L11",
+   "group": "lead",
+   "name": "Granular Ambient",
+   "purpose": "알갱이로 흩어지는 공간",
+   "pickup": "넥 싱글",
+   "guitar": "볼륨 8, 톤 6",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [],
+   "amp": [
+    "64 BLACK LUX NORM",
+    "Gain 25"
+   ],
+   "cab": [
+    "1X12 BLACK PANEL LUX",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "Grain Delay",
+     "Mix 40"
+    ],
+    [
+     "Hold",
+     "Latch로 화음 붙잡기"
+    ],
+    [
+     "AIR REVERB",
+     "Hall, Mix 40"
+    ]
+   ],
+   "exp": "EXP A = Grain Delay Mix",
+   "stereo": "스테레오",
+   "dsp": "높음",
+   "note": "Hold는 풋스위치 Latch/Momnt 할당 (Momnt는 Hold 기능 상실 주의)"
+  },
+  {
+   "id": "L12",
+   "group": "lead",
+   "name": "Reverse Guitar",
+   "purpose": "거꾸로 재생되는 기타",
+   "pickup": "넥 싱글",
+   "guitar": "볼륨 9",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [],
+   "amp": [
+    "64 BLACK LUX NORM",
+    "Gain 30"
+   ],
+   "cab": [
+    "1X12 BLACK PANEL LUX",
+    "DYN 57",
+    "On-Axis Off"
+   ],
+   "post": [
+    [
+     "REVERSE DELAY",
+     "Mix 100 (원음 없이 역재생만)"
+    ],
+    [
+     "AIR REVERB",
+     "Hall, Mix 20"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노 출발",
+   "dsp": "낮음",
+   "note": "Mix 100은 원음이 사라짐 — 합주에서는 50부터"
+  },
+  {
+   "id": "L13",
+   "group": "lead",
+   "name": "Experimental Noise",
+   "purpose": "링 모듈레이션·비트크러시·피드백 소음",
+   "pickup": "브릿지 험버커",
+   "guitar": "볼륨 조절하며",
+   "tuning": "표준",
+   "virtual": null,
+   "pre": [
+    [
+     "Ring Mod",
+     "Mix 50"
+    ],
+    [
+     "8-BIT CRUSH",
+     "중간"
+    ],
+    [
+     "Feedback",
+     "Unity 또는 Octave"
+    ]
+   ],
+   "amp": [
+    "82 LEAD 800 100W",
+    "Gain 40"
+   ],
+   "cab": [
+    "4X12 GREEN 25W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "RESO DELAY",
+     "Mix 25"
+    ]
+   ],
+   "exp": "EXP A = Ring Mod 주파수 (파라미터 확인)",
+   "stereo": "모노",
+   "dsp": "중간",
+   "note": "음량이 갑자기 커질 수 있음 — THR AUDIO를 낮춘 상태에서 시작"
+  },
+  {
+   "id": "L14",
+   "group": "lead",
+   "name": "Half-Step Down",
+   "purpose": "가상 반음 내림 (실제 줄은 표준)",
+   "pickup": "곡에 따라",
+   "guitar": "곡에 따라",
+   "tuning": "표준 (실제)",
+   "virtual": "Drop Tune Down 1, Mix 100, Refined — 체인 맨 앞",
+   "pre": [
+    [
+     "Drop Tune",
+     "Mode Down 1, Mix 100, Level 0, Refined"
+    ]
+   ],
+   "amp": [
+    "82 LEAD 800 100W",
+    "Gain 45"
+   ],
+   "cab": [
+    "4X12 GREEN 25W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "AIR REVERB",
+     "Room, Mix 10"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "중간",
+   "note": "지연·화음 음질 S-05, 대안은 실제로 반음 내린 튜닝 (LEMON-DT 참조)"
+  },
+  {
+   "id": "L15",
+   "group": "lead",
+   "name": "Whole-Step Down",
+   "purpose": "가상 한 음 내림",
+   "pickup": "곡에 따라",
+   "guitar": "곡에 따라",
+   "tuning": "표준 (실제)",
+   "virtual": "Drop Tune Down 2, Mix 100, Refined — 체인 맨 앞",
+   "pre": [
+    [
+     "Drop Tune",
+     "Mode Down 2, Mix 100, Level 0, Refined"
+    ]
+   ],
+   "amp": [
+    "97 RB-01B RED",
+    "Gain 50"
+   ],
+   "cab": [
+    "4X12 CLASSIC 30W",
+    "DYN 57",
+    "On-Axis On"
+   ],
+   "post": [
+    [
+     "AIR REVERB",
+     "Room, Mix 10"
+    ]
+   ],
+   "exp": "없음",
+   "stereo": "모노",
+   "dsp": "중간",
+   "note": "내림 폭이 클수록 인공적인 소리 가능 [추론] → 실제 튜닝과 비교 기록"
+  }
  ]
 }

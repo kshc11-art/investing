@@ -1,6 +1,29 @@
 {
- "schema": "songs/0.3",
- "note": "Single source of song metadata, level targets (dB relative to levelRef — targets, not measurements) and cues. Used by the web manual and the generated doc tables.",
+ "schema": "songs/0.3.1",
+ "note": "Single source of song metadata, level targets (dB relative to levelRef — targets, not measurements), cues, performance sections (perform: name, scene, chords, play, pickup, pedal; order and scenes are design guesses unless a source is named) and the rehearsal setlist. Used by the web manual (rig screen, stage view) and the generated doc tables.",
+ "setlist": [
+  {
+   "rig": "LEMON-DT",
+   "alt": "LEMON",
+   "tuning": "표준 (가상 −1, 현악 맡는 날은 LEMON)"
+  },
+  {
+   "rig": "YOU",
+   "tuning": "표준 (확인 필요)"
+  },
+  {
+   "rig": "ANNIE",
+   "tuning": "표준 (확인 필요)"
+  },
+  {
+   "rig": "HYSTERIA",
+   "tuning": "표준"
+  },
+  {
+   "rig": "ASSASSIN",
+   "tuning": "**Drop D로 줄 내림**"
+  }
+ ],
  "songs": [
   {
    "rig": "LEMON",
@@ -32,7 +55,97 @@
      "section": "1."
     }
    ],
-   "levelRef": "A1 VERSE"
+   "levelRef": "A1 VERSE",
+   "perform": {
+    "src": "키·템포·구간별 코드: Hooktheory (B장조 87 BPM 4/4, 브리지만 A♭장조), 크레딧: Shazam — 구간 순서·Scene·연주법은 [추론]이므로 원곡을 들으며 '구간' 화면에서 고칠 것",
+    "key": "B장조 (브리지 A♭장조)",
+    "bpm": 87,
+    "meter": "4/4",
+    "sections": [
+     {
+      "name": "벌스 1",
+      "scene": "A1 VERSE",
+      "chords": "G#m F# E B E",
+      "roman": "vi V IV I IV",
+      "pickup": "넥 (톤 7)",
+      "play": "8분 아르페지오를 작게, 코드가 바뀌는 첫 박만 또렷하게",
+      "pedal": "EXP A 토 끝 (힐이면 무음)",
+      "src": "[커뮤니티 코드] [추론 연주]"
+     },
+     {
+      "name": "프리코러스",
+      "scene": "A3 SOFT",
+      "chords": "C#m G#m F# B C#m",
+      "roman": "ii vi V I ii",
+      "pickup": "넥",
+      "play": "코드를 길게 울려 Tape Echo 1/8 잔향을 살림, 피킹은 약하게"
+     },
+     {
+      "name": "후렴 1",
+      "scene": "A2 CHORUS",
+      "chords": "E B F# G#m E",
+      "roman": "IV I V vi IV",
+      "pickup": "브릿지",
+      "play": "16분 셔플 느낌 스트로크, 2·4박 강세를 드럼에 맞춤 — K Drive 크런치와 좌우 Doubler"
+     },
+     {
+      "name": "벌스 2",
+      "scene": "A1 VERSE",
+      "chords": "G#m F# E B E",
+      "roman": "vi V IV I IV",
+      "pickup": "넥 (톤 7)",
+      "play": "벌스 1과 같게, 2절은 리듬을 16분으로 조금 더 채움 [응용]"
+     },
+     {
+      "name": "프리코러스 2",
+      "scene": "A3 SOFT",
+      "chords": "C#m G#m F# B C#m",
+      "roman": "ii vi V I ii",
+      "pickup": "넥",
+      "play": "프리코러스 1과 같음"
+     },
+     {
+      "name": "후렴 2",
+      "scene": "A2 CHORUS",
+      "chords": "E B F# G#m E",
+      "roman": "IV I V vi IV",
+      "pickup": "브릿지",
+      "play": "후렴 1과 같음, 끝 마디에서 다음 구간 스위치 준비"
+     },
+     {
+      "name": "간주 (현악 선율)",
+      "scene": "B1 STR-LINE",
+      "pickup": "넥 (톤 6)",
+      "play": "바이올린 선율을 한 줄로: 약한 피킹, 레가토, 왼손 비브라토, 12프렛 위 — 원곡 간주 길이는 청취 확인",
+      "pedal": "음마다 EXP A로 스웰하면 활 소리에 더 가까움",
+      "src": "[추론]"
+     },
+     {
+      "name": "브리지",
+      "scene": "B2 STR-PAD",
+      "chords": "Fm D♭ E♭ A♭ D♭",
+      "roman": "A♭장조 vi IV V I IV",
+      "pickup": "넥",
+      "play": "고음 줄 3~4음 짧은 보이싱으로 현악 패드, 화음을 바꿀 때 줄을 확실히 끊기 (신스 음정 추적)"
+     },
+     {
+      "name": "마지막 후렴",
+      "scene": "A2 CHORUS",
+      "chords": "E B F# G#m E",
+      "roman": "IV I V vi IV",
+      "pickup": "브릿지",
+      "play": "브리지 끝 마디 전에 Bank A로 돌아가 두기 (On Release: 발을 떼는 순간 바뀜)"
+     },
+     {
+      "name": "엔딩",
+      "scene": "A1 VERSE",
+      "pickup": "넥",
+      "play": "마지막 코드를 길게, EXP A를 힐 쪽으로 천천히 내려 줄임 — 원곡 끝맺음은 청취 확인",
+      "pedal": "EXP A 힐 쪽으로 페이드",
+      "src": "[추론]"
+     }
+    ]
+   }
   },
   {
    "rig": "LEMON-DT",
@@ -64,7 +177,12 @@
      "section": "1."
     }
    ],
-   "levelRef": "A1 VERSE"
+   "levelRef": "A1 VERSE",
+   "perform": {
+    "from": "LEMON",
+    "shift": 1,
+    "note": "Drop Tune Down 1: 소리는 B장조, 손은 반음 위 모양(C장조·브리지 A장조)으로 연주 — 아래 코드는 손 모양"
+   }
   },
   {
    "rig": "YOU",
@@ -91,14 +209,94 @@
      "section": "2."
     }
    ],
-   "levelRef": "A1 CLEAN"
+   "levelRef": "A1 CLEAN",
+   "perform": {
+    "src": "공개 자료에 구간·코드·BPM 없음 → 밝은 인디 록 일반 배치 [추론]. 원곡을 들으며 '구간' 화면에서 고칠 것 (사용자 파트: 메인·리드)",
+    "key": null,
+    "bpm": null,
+    "meter": "4/4",
+    "sections": [
+     {
+      "name": "인트로",
+      "scene": "A1 CLEAN",
+      "pickup": "넥",
+      "play": "클린 아르페지오, C2 Chorus 반짝임 — 첫 코드를 4박 울리기",
+      "src": "[추론]"
+     },
+     {
+      "name": "벌스 1",
+      "scene": "A1 CLEAN",
+      "pickup": "넥",
+      "play": "보컬 아래 작게: 개방현을 섞은 코드 아르페지오, 3·4번 줄 위주",
+      "src": "[추론]"
+     },
+     {
+      "name": "프리코러스",
+      "scene": "A2 DRIVE",
+      "pickup": "중간",
+      "play": "8분 팜뮤트로 긴장감, 마지막 마디에서 크레셴도",
+      "src": "[추론]"
+     },
+     {
+      "name": "후렴 1",
+      "scene": "A2 DRIVE",
+      "pickup": "브릿지",
+      "play": "8분 다운 스트로크 파워코드 + 개방현 울림",
+      "src": "[추론]"
+     },
+     {
+      "name": "벌스 2",
+      "scene": "A1 CLEAN",
+      "pickup": "넥",
+      "play": "벌스 1보다 리듬을 조금 채워 변화",
+      "src": "[추론]"
+     },
+     {
+      "name": "후렴 2",
+      "scene": "A2 DRIVE",
+      "pickup": "브릿지",
+      "play": "후렴 1과 같음",
+      "src": "[추론]"
+     },
+     {
+      "name": "리드·솔로",
+      "scene": "A3 LEAD",
+      "pickup": "브릿지",
+      "play": "+3 dB 목표, BBD 딜레이 3/16: 긴 음에 비브라토, 프레이즈 끝을 딜레이로 이어가기",
+      "src": "[추론]"
+     },
+     {
+      "name": "브리지 (공간)",
+      "scene": "B1 AMBI",
+      "pickup": "넥",
+      "play": "볼륨 노브로 스웰 + 딜레이 잔향, 음 수를 줄여 공간을 남김",
+      "pedal": "EXP A 토 쪽 → 리버브 15→40·딜레이 18→30",
+      "src": "[추론]"
+     },
+     {
+      "name": "마지막 후렴",
+      "scene": "A2 DRIVE",
+      "pickup": "브릿지",
+      "play": "후렴 1과 같음, 마지막 마디 강세",
+      "src": "[추론]"
+     },
+     {
+      "name": "엔딩",
+      "scene": "A1 CLEAN",
+      "pickup": "넥",
+      "play": "마지막 코드를 길게 울리고 EXP A 토 끝으로 공간 확장",
+      "pedal": "EXP A 토 끝",
+      "src": "[추론]"
+     }
+    ]
+   }
   },
   {
    "rig": "ANNIE",
    "kind": "song",
    "title": "annie.",
    "artist": "wave to earth",
-   "tempoText": "BPM 확인 필요 (Fixed)",
+   "tempoText": "74 BPM 고정 (Shazam, 청취 확인)",
    "tuning": "표준 (확인 필요)",
    "role": "메인·리드",
    "levels": {
@@ -117,7 +315,75 @@
      "section": "3."
     }
    ],
-   "levelRef": "A1 MAIN"
+   "levelRef": "A1 MAIN",
+   "perform": {
+    "src": "BPM 74: Shazam, 키 F·구간·코드: GuitarTabsExplorer 1곳 [커뮤니티, 신뢰도 낮음] — Scene·연주법은 [추론]",
+    "key": "F장조 (후렴 반복부터 G♭ — 커뮤니티 1곳)",
+    "bpm": 74,
+    "meter": "4/4",
+    "sections": [
+     {
+      "name": "인트로",
+      "scene": "A1 MAIN",
+      "chords": "F E♭ B♭/D D♭",
+      "pickup": "넥",
+      "play": "베이스 F→E♭→D→D♭ 반음계 하강을 6·5번 줄로 또렷하게, 넥 싱글로 부드럽게",
+      "src": "[커뮤니티 코드] [추론 연주]"
+     },
+     {
+      "name": "벌스 1",
+      "scene": "A1 MAIN",
+      "chords": "F G7 B♭",
+      "pickup": "넥",
+      "play": "코드당 2박 리듬, 톤 노브를 조금 줄여 로파이 질감"
+     },
+     {
+      "name": "벌스 2",
+      "scene": "A1 MAIN",
+      "chords": "Dm7 F G B♭ Am F7",
+      "pickup": "넥",
+      "play": "7th 코드는 3·4번 줄 짧은 보이싱으로 가볍게"
+     },
+     {
+      "name": "간주",
+      "scene": "A3 DREAM",
+      "chords": "F E♭ Dm B♭m B♭",
+      "pickup": "넥",
+      "play": "옥타브 겹침 + 비브라토로 한 줄 선율",
+      "pedal": "EXP A로 비브라토 깊이 25→60 %"
+     },
+     {
+      "name": "벌스 3",
+      "scene": "A1 MAIN",
+      "chords": "Dm7 A Gm7 G7 Am7 C",
+      "pickup": "넥",
+      "play": "벌스 2와 같은 터치"
+     },
+     {
+      "name": "후렴",
+      "scene": "A2 BIG",
+      "chords": "F G7 B♭",
+      "pickup": "중간",
+      "play": "스트로크를 크게, 비브라토가 꺼져 음이 단단해짐 (+1 dB 목표)"
+     },
+     {
+      "name": "후렴 반복 (반음 올림)",
+      "scene": "A2 BIG",
+      "chords": "G♭ A♭7 B",
+      "pickup": "중간",
+      "play": "같은 코드 모양을 1프렛 위로 (F→G♭) — 커뮤니티 1곳 기준, 청취 확인",
+      "src": "[커뮤니티, 신뢰도 낮음]"
+     },
+     {
+      "name": "아웃트로",
+      "scene": "A3 DREAM",
+      "chords": "B B♭m A♭7",
+      "pickup": "넥",
+      "play": "마지막 코드를 길게, 옥타브 겹침으로 마무리",
+      "pedal": "EXP A 토 끝 → 흔들림 최대"
+     }
+    ]
+   }
   },
   {
    "rig": "ASSASSIN",
@@ -143,7 +409,84 @@
      "section": "4."
     }
    ],
-   "levelRef": "A1 RIFF"
+   "levelRef": "A1 RIFF",
+   "perform": {
+    "src": "♩=125·D단조: Musicnotes, 구간 순서: 베이스 탭 1곳 (guitartabs.cc), 리프 위치: UG 탭 여러 개 [커뮤니티] — Scene·연주법은 [추론]",
+    "key": "D단조 (Spotify 분석은 G단조 — 청취 확인)",
+    "bpm": 125,
+    "meter": "4/4",
+    "sections": [
+     {
+      "name": "인트로 1",
+      "scene": "A1 RIFF",
+      "pickup": "브릿지 (볼륨 4~5)",
+      "play": "B현 3·2프렛 반복 16분 팜뮤트 — 탭은 클린 표기라 기타 볼륨을 4~5로 줄여 클린업 [추론]",
+      "src": "[커뮤니티 탭] [추론 볼륨]"
+     },
+     {
+      "name": "인트로 2",
+      "scene": "A1 RIFF",
+      "pickup": "브릿지 (볼륨 10)",
+      "play": "기타 볼륨 10으로 올리고 D현 8프렛–개방 펄스, 끝에 파워코드"
+     },
+     {
+      "name": "리프",
+      "scene": "A1 RIFF",
+      "pickup": "브릿지",
+      "play": "6번 줄 개방 D를 팜뮤트로 붙잡고 16분 유지, 오른손 힘 빼기"
+     },
+     {
+      "name": "헤비 파트",
+      "scene": "A2 CHORUS",
+      "pickup": "브릿지",
+      "play": "좌우 Doubler로 넓게, 파워코드 강세"
+     },
+     {
+      "name": "벌스 1",
+      "scene": "A1 RIFF",
+      "pickup": "브릿지",
+      "play": "리프 사이를 왼손으로 확실히 뮤트 (탭: 현 뮤트 주의)"
+     },
+     {
+      "name": "후렴 1",
+      "scene": "A2 CHORUS",
+      "pickup": "브릿지",
+      "play": "파워코드를 길게 + Doubler"
+     },
+     {
+      "name": "리프",
+      "scene": "A1 RIFF",
+      "pickup": "브릿지",
+      "play": "마지막 마디는 드럼 필 → 쉬기"
+     },
+     {
+      "name": "헤비 파트",
+      "scene": "A2 CHORUS",
+      "pickup": "브릿지",
+      "play": "헤비 파트 1과 같음"
+     },
+     {
+      "name": "벌스 2",
+      "scene": "A1 RIFF",
+      "pickup": "브릿지",
+      "play": "벌스 1과 같음"
+     },
+     {
+      "name": "후렴 2",
+      "scene": "A2 CHORUS",
+      "pickup": "브릿지",
+      "play": "후렴 1과 같음",
+      "pedal": "후렴 끝 필인에 EXP A로 +1옥타브 와미 [응용]"
+     },
+     {
+      "name": "리프 (끝)",
+      "scene": "A1 RIFF",
+      "pickup": "브릿지",
+      "play": "리프 2번 뒤 6번 줄 개방 D로 끝"
+     }
+    ],
+    "end": "A3 SOLO(퍼즈 리드)는 구간 출처에 솔로 표기가 없어 기본 순서에서 뺌 — 와미·리드 필인을 넣을 때 '구간' 화면에서 추가"
+   }
   },
   {
    "rig": "HYSTERIA",
@@ -168,10 +511,6 @@
    ],
    "docs": [
     {
-     "file": "rigs/HYSTERIA.md",
-     "section": "5."
-    },
-    {
      "file": "19_SONG_TONE_LIBRARY.md",
      "section": "5."
     }
@@ -184,45 +523,88 @@
     "B2 HEAVY+OCT": "주황",
     "B3 RIFF": "파랑"
    },
-   "cueSheet": [
-    [
-     "시작 전",
-     "Rig 로드 (이미 RIFF 상태)",
-     "—"
+   "levelRef": "A1 RIFF",
+   "perform": {
+    "src": "키 Am·♩=94: Musicnotes (Karaoke Version 93.15 BPM), 구간: klang.io, 코드: UG 코드 (조회 많은 판), 기타 역할: Total Guitar·Guitar World (H-S09·H-S15·H-S28) — Scene 배치 [추론]",
+    "key": "A단조",
+    "bpm": 94,
+    "meter": "4/4",
+    "sections": [
+     {
+      "name": "인트로",
+      "scene": "A1 RIFF",
+      "chords": "Am E Dm Am ×2",
+      "pickup": "브릿지",
+      "play": "베이스 리프 뒤로 들어오는 옥타브·벤딩 라인 [언론 H-S15]"
+     },
+     {
+      "name": "벌스 1",
+      "scene": "A1 RIFF",
+      "chords": "Am E7 Dm Am",
+      "pickup": "브릿지",
+      "play": "탭은 베이스·드럼만 → 쉬거나 리프 끝음만 짧게 [커뮤니티]"
+     },
+     {
+      "name": "후렴 1",
+      "scene": "A2 CHORUS",
+      "chords": "C G7 Dm Am · C G7 Dm E7",
+      "pickup": "브릿지",
+      "play": "파워코드를 길게, Doubler로 넓게",
+      "pedal": "EXP A를 1/4~1/2 밟았다 되돌려 암처럼 피치 흔들기 (Chord Wham)"
+     },
+     {
+      "name": "후렴 뒤 리프",
+      "scene": "A1 RIFF",
+      "pickup": "브릿지",
+      "play": "기타와 베이스가 맞물리는 더 무거운 리프 변형 [언론 H-S15]"
+     },
+     {
+      "name": "벌스 2",
+      "scene": "A1 RIFF",
+      "chords": "Am E7 Dm Am",
+      "pickup": "브릿지",
+      "play": "벌스 1과 같음"
+     },
+     {
+      "name": "후렴 2",
+      "scene": "A2 CHORUS",
+      "chords": "C G7 Dm Am · C G7 Dm E7",
+      "pickup": "브릿지",
+      "play": "후렴 1과 같음",
+      "pedal": "EXP A 피치 흔들기"
+     },
+     {
+      "name": "솔로 1",
+      "scene": "A3 SOLO",
+      "chords": "Am E Dm Am ×2",
+      "pickup": "브릿지",
+      "play": "고음 줄 14프렛 부근 더블 피킹 [언론 H-S15·H-S28]"
+     },
+     {
+      "name": "솔로 2",
+      "scene": "A3 SOLO",
+      "chords": "C G Dm Am ×2",
+      "pickup": "브릿지",
+      "play": "높은 포지션 트라이어드를 울리기, 딜레이 638 ms가 울림을 보강 [언론 H-S15]"
+     },
+     {
+      "name": "마지막 후렴",
+      "scene": "A2 CHORUS",
+      "chords": "C G7 Dm Am · C G7 Dm E7",
+      "pickup": "브릿지",
+      "play": "후렴 1과 같음",
+      "pedal": "EXP A 피치 흔들기"
+     },
+     {
+      "name": "아웃트로",
+      "scene": "A1 RIFF",
+      "chords": "Am … E",
+      "pickup": "브릿지",
+      "play": "리프 반복 후 E로 끝 [UG 코드], 라이브는 곡 끝에 잼을 붙이기도 함 [언론 H-S16]"
+     }
     ],
-    [
-     "1",
-     "인트로·벌스",
-     "(A1 RIFF 유지)"
-    ],
-    [
-     "2",
-     "코러스",
-     "FS2 → A2 CHORUS, 필요 시 EXP A로 피치 흔들기"
-    ],
-    [
-     "3",
-     "코러스 뒤 무거운 리프·다음 벌스",
-     "FS1 → A1 RIFF"
-    ],
-    [
-     "4",
-     "솔로 (1부·2부)",
-     "FS3 → A3 SOLO"
-    ],
-    [
-     "5",
-     "솔로 뒤 코러스",
-     "FS2 → A2 CHORUS"
-    ],
-    [
-     "6",
-     "리프·아웃트로",
-     "FS1 → A1 RIFF"
-    ]
-   ],
-   "cueSheetNote": "구간 순서는 일반적인 구조 기준 [추론] — 원곡 음원과 대조해 확정 필요",
-   "levelRef": "A1 RIFF"
+    "end": "Bank B(B1 BASS RIFF·B2 HEAVY+OCT·B3 RIFF)는 혼자 연습용 — 합주 순서에는 넣지 않음"
+   }
   },
   {
    "rig": "MOTP",
@@ -250,7 +632,60 @@
      "section": "4."
     }
    ],
-   "levelRef": "A1 SYNTH-ARP"
+   "levelRef": "A1 SYNTH-ARP",
+   "perform": {
+    "src": "키 C단조·125 BPM·리프 화음 Cm–E♭–A♭–Fm: 20 문서 1장 — 구간별 악기 구성은 [확인불가] → 아래 배치는 [추론]",
+    "key": "C단조",
+    "bpm": 125,
+    "meter": "4/4",
+    "sections": [
+     {
+      "name": "인트로",
+      "scene": "A1 SYNTH-ARP",
+      "chords": "Cm E♭ A♭ Fm",
+      "pickup": "브릿지",
+      "play": "화음을 잡고 유지 → Hybrid Synth가 16분 아르페지오 (오른손은 거의 쉼)",
+      "src": "[추론]"
+     },
+     {
+      "name": "리프",
+      "scene": "A3 RIFF",
+      "chords": "Cm E♭ A♭ Fm",
+      "pickup": "브릿지",
+      "play": "Tri Fuzz + Flanger 파워코드, 16분 다운 피킹",
+      "src": "[추론]"
+     },
+     {
+      "name": "벌스",
+      "scene": "A2 OCT-SEQ",
+      "pickup": "브릿지",
+      "play": "파워코드를 박자에 맞춰 — Kill Seq가 옥타브를 토글 (Matt가 설명한 방식 [언론 S54])",
+      "src": "[추론]"
+     },
+     {
+      "name": "후렴",
+      "scene": "A3 RIFF",
+      "pickup": "브릿지",
+      "play": "리프와 같은 Scene, 코드를 길게",
+      "src": "[추론]"
+     },
+     {
+      "name": "신스 + 퍼즈",
+      "scene": "B1 FUZZ-SYNTH",
+      "pickup": "브릿지",
+      "play": "신스 아르페지오에 퍼즈를 더한 구간",
+      "src": "[추론]"
+     },
+     {
+      "name": "엔딩",
+      "scene": "A1 SYNTH-ARP",
+      "chords": "Cm E♭ A♭ Fm",
+      "pickup": "브릿지",
+      "play": "처음 아르페지오로 돌아가 마무리",
+      "src": "[추론]"
+     }
+    ]
+   }
   },
   {
    "rig": "MASTER-D",

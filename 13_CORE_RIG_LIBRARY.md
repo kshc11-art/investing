@@ -133,7 +133,7 @@
 - 원천: `data/tones.json` (40종) — 블록·앰프·캐비닛·마이크 이름은 build.py가 공식 목록과 대조, 값은 모두 시작값 [실험값], 소리는 HARDWARE TEST REQUIRED
 - 서식: 요약 서식 (레시피마다 목적·픽업·기타 노브·튜닝·체인·시작값·익스프레션·스테레오·DSP·주의). 아래 공통 항목은 모든 레시피에 적용
 
-- Input: Input Gain 0.0 dB에서 시작, 6번 현을 세게 쳐도 입력 미터가 끝까지 차지 않게 (07 문서 5장)
+- Input: Input Gain 0.0 dB에서 시작, 6번 현을 세게 쳐도 In 미터가 끝까지 차지 않게 — 이 미터는 Input Gain 앞이라 꽉 차면 기타 볼륨·픽업 높이부터 (07 문서 F05)
 - Gate: 게이트는 고게인 레시피만 사용, 나머지는 Gate Thrsh를 낮게(사실상 끔)
 - Output·음량 정합: Out > Rig Vol 0.0 dB 기준, 레시피 간 음량은 Rig Vol로 맞춤 (CORE-ALT-LITE A1 대비 ±1 dB 목표)
 - THR 보정: 방식 A(PHONES → THR AUX)로 들을 때 마지막 슬롯에 Para EQ 프리셋 ROOM-THR (수동 블록)

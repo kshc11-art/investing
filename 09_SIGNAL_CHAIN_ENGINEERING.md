@@ -4,6 +4,7 @@
 - 근거: Flex Prime User Guide v5.2.0 4.1.4·4.3.2·4.3.3·4.4.2 [공식 S01], 나머지는 일반 원리 [추론]
 - 표기: 기기 메뉴·블록 이름은 영문 그대로, 근거 표기 정의는 00 문서
 - 이 문서의 어떤 배치도 사용자 기기에서 소리로 확인하지 않음 (HARDWARE TEST REQUIRED)
+- v0.3.1 개정 (2026-11-29): 4.1 출력별 다른 신호(분기 + 하드 팬, FAQ), 4.2 분기 없는 병렬·시간 맞춤, 2장 L 단독 연결 주석
 
 ---
 
@@ -35,6 +36,7 @@
 - 화면 출력부 근처 표시로 현재 상태 확인 [공식]
 - 어떤 블록이 스테레오 블록인지 블록별 목록은 매뉴얼에 없음 [확인불가] → 출력 표시로 확인
 - 방식 A(PHONES → THR AUX)는 스테레오 전달, 방식 C(1/4" → THR INPUT)는 모노 (05 문서)
+- L/Mono만 꽂으면 모노 [공식] — 이때 R로 패닝한 성분이 L에 합쳐지는지는 문서에 없음 → 모노 FOH 전에 확인 (H-30)
 
 ## 3. 블록 배치 원칙
 
@@ -68,6 +70,18 @@
   - 주의: Delay를 넣으면 두 갈래가 겹칠 때 콤 필터(특정 주파수 상쇄)가 생길 수 있음 [추론]
 - 병렬 EQ + 컴프로 대역을 나누는 구성은 정합된 크로스오버가 아님 → 근사 구성 (10 문서) [추론]
 
+### 4.1 출력별로 다른 신호 보내기 [공식 S67]
+
+- FAQ: 특정 출력에서 앰프·캐비닛을 끌 수 있나 → "Yes, using Split Rigs with hard stereo pans and the MIX parameter"
+- 예 (Immediate Split) [추론]: A 갈래 = 앰프 + 캐비닛, Pan A −100 % / B 갈래 = 앰프만(또는 드라이), Pan B +100 % → L은 FOH·FRFR, R은 무대 앰프 리턴
+- 조건 [공식 S01 4.3.3·4.19.2 + 추론]: Rig Width 100 %, 두 출력을 모두 연결(L만 꽂으면 모노), **Main Out Level은 L·R 공통** → Line이면 무대 앰프 마스터를 아주 낮게, Amp면 FOH 게인을 높게
+
+### 4.2 분기 없이 병렬 처리하기
+
+- Block Mix(5.0.0): 블록 하나 안에서 원음·처리음 혼합 → 분기 경로 없이 병렬 컴프·드라이브 블렌드 [공식 S01 4.4.2·S03]
+- Phase Invert(5.1.0): Block Mix·더블링·병렬 경로의 위상 상쇄 보정 [공식]
+- 두 갈래 시간 맞춤: Mix 블록 Delay(−30,000~+30,000 μs, 음수 = A 지연)를 Phase Invert와 함께 0 근처에서 조금씩 움직여 들어 봄 [공식 범위 + 추론]
+
 ## 5. 경로·앰프 전환 방법 비교
 
 | 방법 | 설정 | 동작 | 제약 | 근거 |
@@ -77,7 +91,7 @@
 | Mix > A <Crossfade> B | 익스프레션에 할당 | 페달로 두 경로 블렌드 | — | [공식 S01 4.3.2] |
 | Switch-Doubling | 블록 X2 → Switch-Doubling, 전환: Scene Editor Doubling Switch A/B (4.6.2 5단계) 또는 풋스위치 Signal Chain > Doubling: A <Switch> B (4.1.4) | 한 슬롯 안 위/아래 모델 전환 | 4.0.0 노트: "풋스위치 또는 Scene" [공식 S05] → 6 Scene Rig도 Scene만으로 전환하는 설계, 실제 동작 H-07 (검증 도구는 INFO로 안내) | [공식 S01 4.1.4·4.6.2] |
 | Both: A-B-C-D | Hardware Assign > Signal Chain | 분기 위·아래에 Switch-Doubling이 하나씩 있을 때 네 조합 순환 | 분기 + 더블링 2개 | [공식 S01 4.1.4] |
-| Stereo-Doubling | 블록 X2 → Stereo-Doubling | 두 모델 좌우 동시 | 항상 둘 다 동작 (CPU) | [공식 S01 4.1.4] |
+| Stereo-Doubling | 블록 X2 → Stereo-Doubling | 두 모델 좌우 동시 | 항상 둘 다 동작 (CPU) — Switch-Doubling의 꺼진 쪽도 처리하는지는 H-34, 5.2.0부터 NAM도 두 방식 | [공식 S01 4.1.4] |
 
 - 같은 Rig 안 전환(Scene·Doubling)은 Rig 전환보다 잔향을 유지하기 쉬움 — 단 Scene 전환 끊김 자체는 실기 확인 (S-03, H-07)
 
@@ -86,7 +100,7 @@
 <!-- BEGIN GENERATED rigsummary -->
 | Rig | 경로 | 블록 | Scene | Switch-Doubling 슬롯 | Auto-Engage | 수동 블록 | 스위치 방식 | 최소 펌웨어 (I-FW) | 정적 검사 |
 |---|---|---|---|---|---|---|---|---|---|
-| ANNIE | Straight | 10 | 3 | — | — | — | On Release | 5.0.0 | STATIC PASS WITH WARNINGS |
+| ANNIE | Straight | 10 | 3 | — | — | — | On Release | 5.0.0 | STATIC PASS |
 | ASSASSIN | Straight | 11 | 3 | — | 1 Wham | — | On Release | 5.0.0 | STATIC PASS |
 | CORE-ALT-LITE-6 | Straight | 12 | 6 | — | 1 Black Wah | 3 Para EQ, 12 Para EQ | On Release | 5.0.0 | STATIC PASS WITH WARNINGS |
 | CORE-ALT-LITE | Straight | 12 | 3 | — | 1 Black Wah | 3 Para EQ, 12 Para EQ | On Press | 5.0.0 | STATIC PASS WITH WARNINGS |
