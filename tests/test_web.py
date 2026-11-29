@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.4.0 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.4.1 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -22,12 +22,20 @@ W10 Claude artifact mock: account store load/merge/save, downloads capability, b
 W11 firmware badges (step, rig), BPM kept per rig, no theme switch, viewer data-theme honoured
 W12 v0.3.1: song sections = data/songs.json perform (switch computed from the footswitch settings), stage view
     (next/back buttons, keys, lock, next song from the setlist), section editor saved in the records,
-    send screen (entry sheet = rig blocks and scenes), accessory bar, Korean status names, Apple SD Gothic Neo
+    send screen (entry sheet = rig blocks and scenes), last rig on the home screen, Korean status names, Apple SD Gothic Neo
 W13 v0.4.0 virtual Flex Prime, INTEGRATION.md UI-02..UI-15: keyboard + reduced motion, tap/double tap without
     redraw, volume 0 silence and where it stops, 5 paths x 14 slots, tails, EXP Classic 1 / Advanced 4 /
     Auto-Engage 2 with editing side apart from the active side, toe only at 100 %, Wham semitones,
     Bank A/B + On Press + Momnt, one input in four modes, No Change depends on the previous scene,
     rig load / scene / asterisk rules, BPM table, references exist, practice task recorded
+W14 v0.4.1 GPT review counter-examples: deleted measurement not revived by an old backup (C01), tie rule (C04),
+    before/after only under the same condition (C05), Advanced Block values and block Tails in the device (C06, C07),
+    saved scene and pedal side (C08), Advanced pedal holds its maximum (C09), STEREO? for an off stereo block (C10),
+    MAIN 0 vs rig output (C11), practice asks before dropping edits (C12), virtual rigs kept / exported / imported
+    (C13), pedal scale named (C16), replaced block drops pedal targets (C17), no step without an action (C19);
+    signal view (one node per block, scene diff, No Change, scene matrix), footswitch timeline, spotlight, RANGE,
+    MIDI lab (CC#20-26, 49-51 press-only hold, 76, 92, CC#1), TAIL timeline, manual map, anchored evidence links,
+    purpose-first home
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -229,7 +237,10 @@ def w5(browser, kw):
     page.set_input_files("#importfile", tmp)
     page.wait_for_timeout(200)
     ok("가져옴" in page.inner_text("#importmsg"), "import JSON file")
-    ok(page.inner_text("#hwbadge").strip() == "실기 1", "import restores the pass record")
+    ok("초기화" in page.inner_text("#importmsg") and page.inner_text("#hwbadge").strip() == "실기 0", "records older than 'reset all' are held back and the reason shown")
+    page.locator("[data-unreset]").click()
+    page.wait_for_timeout(100)
+    ok(page.inner_text("#hwbadge").strip() == "실기 1", "restoring them on purpose brings the pass record back")
     os.remove(tmp)
     # pasted import with malformed entries: they are skipped and counted, exports still work
     bad = json.loads(json.dumps(data))
@@ -424,12 +435,12 @@ def w7(page):
     ok(page.evaluate("() => location.hash") == "#doc--07" and page.evaluate("() => window.scrollY") > 0, "TOC entry scrolls within the same #doc route")
 
 
-ROUTES = ["#home", "#learn--first", "#learn--tut--F07", "#learn--tones", "#learn--tone--D11", "#learn--effects", "#learn--model--k-drive", "#rig", "#rig--LEMON",
+ROUTES = ["#home", "#learn--map", "#learn--first", "#learn--tut--F07", "#learn--tones", "#learn--tone--D11", "#learn--effects", "#learn--model--k-drive", "#rig", "#rig--LEMON",
           "#rig--HYSTERIA--blocks", "#rig--LEMON--diff", "#rig--HYSTERIA--train", "#rig--MASTER-D--pedal", "#rig--LEMON--level",
           "#rig--ASSASSIN--cue", "#rig--YOU--check", "#diag", "#diag--item--E04", "#diag--checks", "#diag--troubles", "#diag--records",
           "#find", "#doc--19", "#doc--07", "#file--sources-license-headrush-core-toolkit-txt", "#rig--HYSTERIA--cue",
           "#play--LEMON-DT", "#play--MASTER-D", "#send", "#send--HYSTERIA",
-          "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--conn", "#dev--task--P01"]
+          "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--lab--tail", "#dev--lab--midi", "#dev--conn", "#dev--task--P01"]
 VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev")
 RESERVED = ("settings", "sidebar", "customize", "upgrade", "downloads")
 
@@ -460,11 +471,14 @@ def w9(page):
 
 MOCK = """
 window.__dbsets = [];
+window.__subs = {};
+window.__push = function (p, d) { window.__dbdocs[p] = d; (window.__subs[p] || []).forEach(function (f) { f({ exists: true, data: function () { return d; } }); }); };
 window.__dbdocs = {"data/users/u1/flexrig": {v: 3, app: 'flexrig', json: JSON.stringify({v: 3, env: {fw: '5.2.0'}, tut: {}, steps: {}, chk: {'H-01': {st: 'pass', ev: 'IMG_1', t: '2026-12-01 10:00'}}, diag: {}, lvl: {}, bpm: {}, ui: {}})}};
 window.claude = { use: function (name) {
   if (name === 'db') return Promise.resolve({ doc: function (p) { return {
       get: function () { var d = window.__dbdocs[p]; return Promise.resolve({ exists: !!d, data: function () { return d; } }); },
-      set: function (b) { window.__dbsets.push([p, b]); window.__dbdocs[p] = b; return Promise.resolve(); } }; } });
+      set: function (b) { window.__dbsets.push([p, b]); window.__dbdocs[p] = b; return Promise.resolve(); },
+      onSnapshot: function (f) { (window.__subs[p] = window.__subs[p] || []).push(f); return function () {}; } }; } });
   if (name === 'user') return Promise.resolve({ id: function () { return Promise.resolve('u1'); } });
   if (name === 'downloads') return Promise.resolve(%s);
   return Promise.resolve(null);
@@ -498,6 +512,15 @@ def w10(browser, kw):
     last = json.loads(page.evaluate("() => window.__dbsets[window.__dbsets.length - 1][1].json"))
     ok(last["chk"].get("H-26", {}).get("st") == "pass" and last["chk"].get("H-25", {}).get("st") == "pass" and last["env"].get("fw") == "5.2.1", "save merges the other phone's H-26 and firmware before writing")
     ok(page.evaluate("() => window.FLEXAPP.REC().chk['H-26'].st") == "pass", "merged record also lands on this phone")
+    # C02: no transactions in the store; a live write from the other phone is merged here and what it lacked is sent back
+    n0 = page.evaluate("() => window.__dbsets.length")
+    page.evaluate("""() => { const p = 'data/users/u1/flexrig', r = {v: 3, env: {}, tut: {}, steps: {}, chk: {'H-27': {st: 'pass', t: '2099-02-01 00:00:00'}}, diag: {}, lvl: {}, bpm: {}, ui: {}, perf: {}, prac: {}, ts: {}};
+        window.__push(p, {v: 3, app: 'flexrig', rev: 99, json: JSON.stringify(r)}); }""")
+    page.wait_for_timeout(1500)
+    ok(page.evaluate("() => window.FLEXAPP.REC().chk['H-27'] && window.FLEXAPP.REC().chk['H-27'].st") == "pass", "C02 live write from the other phone merged (onSnapshot)")
+    back = json.loads(page.evaluate("() => window.__dbsets[window.__dbsets.length - 1][1].json")) if page.evaluate("() => window.__dbsets.length") > n0 else {}
+    ok(back.get("chk", {}).get("H-25") and back.get("chk", {}).get("H-27"), "C02 the merged record is written back (the other phone lacked H-25)")
+    ok(page.evaluate("() => window.__dbsets[window.__dbsets.length - 1][1].rev") >= 100, "C02 revision counter moves past the other phone's")
     go(page, "#diag--records")
     ok("계정 저장소" in page.inner_text("#view"), "records screen names the account store")
     ok(page.locator("#savefile").is_visible(), "file save offered with the downloads capability")
@@ -532,7 +555,7 @@ def w11(page, R):
     ok(page.input_value("#bpm") == "100", "ASSASSIN keeps its own BPM")
     ok(page.locator("#theme").count() == 0, "no theme switch (the viewer sets data-theme)")
     page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
-    ok(page.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(18, 20, 23)", "data-theme=dark honoured")
+    ok(page.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(16, 20, 25)", "data-theme=dark honoured (Visual Lab slate #101419)")
     page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
 
 
@@ -600,11 +623,12 @@ def w12(page, R):
     sc = page.locator("#view table").nth(1).locator("tbody tr").count()
     ok(sc == len(R["HYSTERIA"]["scenes"]), "entry sheet lists every scene (%d)" % sc)
     ok("8X10 BLUE LINE" in v and "638" in v, "entry sheet shows the B cab and the 638 ms delay")
-    # accessory bar and Korean status names
+    # Korean status names; the last rig opened is on the home screen (the accessory bar is gone in v0.4.1)
     go(page, "#rig--ASSASSIN")
-    ok(page.locator("#acc").is_visible() and "Assassin" in page.inner_text("#acc"), "accessory bar shows the last rig")
-    ok(page.locator('#acc a[href="#play--ASSASSIN"]').count() == 1, "accessory opens the stage view")
-    ok("실기 확인 필요" in page.inner_text("#view") and "HARDWARE TEST REQUIRED" not in page.inner_text("#view"), "status capsules read in Korean")
+    ok("실기 확인 필요" in page.inner_text("#view") and "HARDWARE TEST REQUIRED" not in page.inner_text("#view"), "status names read in Korean")
+    go(page, "#home")
+    ok("Assassin" in page.inner_text(".nowrig") and page.locator('.nowrig a[href="#play--ASSASSIN"]').count() == 1, "home shows the last rig and its stage view")
+    ok(page.locator("#acc").count() == 0, "no accessory bar")
 
 
 def w13(browser, kw, R):
@@ -781,7 +805,7 @@ def w13(browser, kw, R):
     ok(traced(page, "끊김"), "UI-06 TAIL off (saved state): tails cut")
     go(page, "#dev--lab--tail")
     def labset(k, key, v):
-        page.evaluate("a => { const e = document.querySelector('[data-lab=\"' + a[0] + '\"][data-k=\"' + a[1] + '\"]'); e.value = a[2]; e.dispatchEvent(new Event('input', {bubbles: true})); }", [k, key, v])
+        labset_any(page, k, key, v)
     labset("tail", "fx", 0)
     ok("H-38" in page.inner_text("#labviz-tail .cur"), "UI-06 rig TAIL on + block Tails off -> hardware check H-38")
     labset("tail", "rig", 0)
@@ -822,7 +846,7 @@ def w13(browser, kw, R):
     js = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
     checks = {it["id"] for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for it in g["items"]}
     import re as _re
-    cited = set(_re.findall(r"'([HXSNM]-\d{2})'", js[js.index("virtual Flex Prime (v0.4.0)"):]))
+    cited = set(_re.findall(r"'([HXSNM]-\d{2})'", js[js.index("virtual Flex Prime (v0.4.1)"):]))
     ok(cited and cited <= checks, "UI-15 cited checks exist (missing: %s)" % sorted(cited - checks))
     s01 = set(_re.findall(r"'S01 ([0-9.]+)'", js))
     ok(s01 and all(_re.match(r"^[34]\.\d+(\.\d+)?$", x) for x in s01), "UI-15 S01 references are section numbers %s" % sorted(s01)[:5])
@@ -834,6 +858,283 @@ def w13(browser, kw, R):
     dvc(page, "back")
     ok(page.evaluate("() => window.FLEXAPP.REC().prac.P01 && window.FLEXAPP.REC().prac.P01.st") == "done" and page.locator(".coach.done").count() == 1, "P01 completed and recorded")
     ok(not errs, "W13 page errors: %s" % errs[:3])
+    ctx.close()
+
+
+def labset_any(page, k, key, v):
+    """two-state lab controls are switches (v0.4.1), the rest are sliders"""
+    btn = page.locator('[data-lab="%s"][data-k="%s"][data-v="%s"]' % (k, key, v))
+    if btn.count():
+        btn.first.evaluate("el => el.scrollIntoView({block: 'center'})")
+        btn.first.click()
+        page.wait_for_timeout(30)
+        return
+    page.evaluate("a => { const e = document.querySelector('[data-lab=\"' + a[0] + '\"][data-k=\"' + a[1] + '\"]'); e.value = a[2]; e.dispatchEvent(new Event('input', {bubbles: true})); }", [k, key, v])
+
+
+def w14(browser, kw, R):
+    """v0.4.1: GPT review C01-C24 counter-examples and the new device views (D04-D07)"""
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    # C01: a deleted measurement does not come back from an older backup
+    go(page, "#diag--item--E04")
+    page.fill("#m-s6", "-10")
+    page.locator('[data-maddr="E04"]').click()
+    page.wait_for_timeout(50)
+    ok(len(page.evaluate("() => window.FLEXAPP.REC().diag.E04 || []")) == 1, "C01 measurement added")
+    go(page, "#diag--records")
+    page.locator('[data-export="json"]').click()
+    backup = page.input_value("#exportbox")
+    go(page, "#diag--item--E04")
+    page.locator('[data-mdel="E04"]').first.click()
+    page.wait_for_timeout(50)
+    go(page, "#diag--records")
+    page.fill("#importbox", backup)
+    page.locator("[data-importtxt]").click()
+    page.wait_for_timeout(80)
+    ok(not page.evaluate("() => window.FLEXAPP.REC().diag.E04"), "C01 deleted measurement stays deleted after importing the older backup")
+    # C04: same time, different content -> the same winner whichever phone merges first
+    rec = page.evaluate("() => window.FLEXAPP.REC()")
+    rec["chk"]["H-02"] = {"st": "pass", "t": "2026-12-01 10:00:00"}
+    page.fill("#importbox", json.dumps({"app": "flexrig", "data": rec}, ensure_ascii=False))
+    page.locator("[data-importtxt]").click()
+    rec["chk"]["H-02"] = {"st": "fail", "t": "2026-12-01 10:00:00"}
+    page.fill("#importbox", json.dumps({"app": "flexrig", "data": rec}, ensure_ascii=False))
+    page.locator("[data-importtxt]").click()
+    page.wait_for_timeout(50)
+    ok(page.evaluate("() => window.FLEXAPP.REC().chk['H-02'].st") == "pass", "C04 tie: pass then fail keeps pass (the same rule as fail then pass in W5)")
+    # C05: before/after only between the same pick-up, path and THR position
+    two = {"app": "flexrig", "data": {"v": 3, "diag": {"E03": [{"t": "2026-12-02 10:00:00", "stage": "조정 전", "s6": "-10", "pick": "넥"}, {"t": "2026-12-02 10:10:00", "stage": "조정 후", "s6": "-16", "pick": "브릿지"}]}}}
+    page.fill("#importbox", json.dumps(two, ensure_ascii=False))
+    page.locator("[data-importtxt]").click()
+    go(page, "#diag--item--E03")
+    ok(page.locator('[data-diff="0"]').count() == 1 and "비교하지 않음" in page.inner_text('[data-diff="0"]'), "C05 different pick-ups: not compared")
+    go(page, "#diag--records")
+    two["data"]["diag"]["E03"].append({"t": "2026-12-02 10:20:00", "stage": "조정 후", "s6": "-15", "pick": "넥"})
+    page.fill("#importbox", json.dumps(two, ensure_ascii=False))
+    page.locator("[data-importtxt]").click()
+    go(page, "#diag--item--E03")
+    ok(page.locator('[data-diff="1"]').count() == 1 and "같은 조건" in page.inner_text('[data-diff="1"]'), "C05 same condition (넥): compared")
+    # C06 / C07: Advanced Block values and the block's own Tails reach the device
+    go(page, "#dev--HYSTERIA")
+    d = dv(page)
+    sd = [x for x in d["cur"]["slots"] if x and x["name"] == "Stereo Doubler"][0]
+    ok(sd["adv"]["og"] == -1, "C06 Stereo Doubler Output Gain −1 dB from the rig design")
+    page.locator('[data-dslot="7"]').click()
+    ok("읽은 값" in page.inner_text("#dvctx") and "블록" in page.inner_text("#dvctx"), "C14 the principle picture beside the device reads the selected block's values")
+    page.wait_for_timeout(450)
+    tails_false = [b["slot"] for b in R["HYSTERIA"]["blocks"] if (b.get("params") or {}).get("Tails") is False]
+    ok(tails_false and all(d["cur"]["slots"][s - 1]["tails"] is False for s in tails_false), "C07 block Tails false kept (slots %s)" % tails_false)
+    # D04/D05: three views of one state; the signal graph shows what the scene changed and what it left
+    dvc(page, "view", "sig")
+    nblk = len([x for x in d["cur"]["slots"] if x])
+    ok(page.locator(".sg-n").count() == nblk and dv(page)["view"] == "sig", "signal view: one node per block (%d)" % nblk)
+    fs_press(page, 2)
+    st = R["HYSTERIA"]["scenes"]
+    changed = [k for k in st["A1 RIFF"] if k.isdigit() and st["A1 RIFF"][k] in "OX" and st["A2 CHORUS"].get(k) in "OX" and st["A1 RIFF"][k] != st["A2 CHORUS"][k]]
+    ok(page.locator(".sg-n.chg").count() == len(changed) and set(dv(page)["diff"]["on"] + dv(page)["diff"]["off"]) == {"b" + k for k in changed}, "scene diff A1 -> A2 highlights only %s" % changed)
+    nc = [k for k in st["A2 CHORUS"] if k.isdigit() and st["A2 CHORUS"][k] == "-"]
+    ok(page.locator(".sg-n.nc").count() == len(nc), "No Change nodes dotted (%d)" % len(nc))
+    ok(page.locator(".sg-mx tbody tr").count() == nblk and page.locator(".sg-mx th.cur").count() == 1, "scene matrix: blocks x scenes, current column marked")
+    ok("짧게" in page.inner_text("#dvfstl li >> nth=0"), "footswitch timeline: short press drawn")
+    fs_press(page, 3, 1150)
+    ok("길게" in page.inner_text("#dvfstl li >> nth=0"), "footswitch timeline: hold drawn")
+    fs_press(page, 3)
+    dvc(page, "signode", "6")
+    dvc(page, "signode", "6")
+    ok(dv(page)["ui"]["scr"] == "block" and page.locator("#dvscr .s-hd").count() == 1, "signal view: double tap opens the block screen on the touchscreen")
+    dvc(page, "back")
+    ok(page.locator(".sg").count() == 1, "back to the main screen shows the graph again")
+    dvc(page, "view", "scr")
+    ok(page.locator("#dvfp.v-scr #dvpath").count() == 1, "screen view: the touchscreen")
+    dvc(page, "view", "dev")
+    # C09: Advanced — the side left behind holds its target at the maximum
+    dv_reset(page, "LEMON")
+    lem = dv(page)
+    ok(lem["cur"]["exp"]["mode"] == "Advanced" and lem["expSide"] == "A", "LEMON pedal is Advanced, side A")
+    pedal(page, 100)
+    dvc(page, "toe")
+    held = dv(page)["held"]
+    ok(held and held[0]["v"] == 100 and held[0]["side"] == "A" and dv(page)["expSide"] == "B", "C09 Advanced: pedal A target held at its maximum after the toe switch (%s)" % held[:1])
+    # C08: save keeps the scene and the pedal side as the saved state
+    dv_reset(page, "LEMON")
+    fs_press(page, 2)
+    pedal(page, 100)
+    dvc(page, "toe")
+    sc2, side2 = dv(page)["scene"], dv(page)["expSide"]
+    dvc(page, "savemenu")
+    dvc(page, "save")
+    combo(page, "23")
+    combo(page, "12")
+    d = dv(page)
+    ok(d["cur"]["id"] == "LEMON" and d["scene"] == sc2 and d["expSide"] == side2 == "B", "C08 saved scene %s and pedal %s come back on load" % (sc2, side2))
+    # C17: replacing a block drops pedal targets whose parameter is gone
+    dv_reset(page, "HYSTERIA")
+    page.locator('[data-dslot="0"]').click()
+    page.locator('[data-dslot="0"]').click()
+    dvc(page, "modelpick")
+    dvc(page, "addmodel", "Octaves")
+    ok(not dv(page)["cur"]["exp"]["A"]["t"] and traced(page, "Pitch"), "C17 Chord Wham -> Octaves drops the pedal A Pitch target")
+    combo(page, "23")
+    dvc(page, "dlg", "discard")
+    # C10: a stereo-named block that is off -> STEREO? (not decided)
+    dv_reset(page, "HYSTERIA")
+    dvc(page, "plus")
+    dvc(page, "newrig")
+    page.locator('[data-dslot="0"]').click()
+    dvc(page, "addsec", "DELAY")
+    dvc(page, "addmodel", "STEREO DOUBLER")
+    ok(dv(page)["stereo"]["st"] is True, "C10 Stereo Doubler on: STEREO")
+    page.wait_for_timeout(450)
+    page.locator('[data-dslot="0"]').click()
+    page.locator('[data-dslot="0"]').click()
+    ok(dv(page)["ui"]["scr"] == "block" and "개념값" in page.inner_text("#dvscr"), "C15 a block added from the list marks values whose device default is unknown")
+    dvc(page, "back")
+    page.wait_for_timeout(450)
+    page.locator('[data-dslot="0"]').click()
+    dvc(page, "onoff")
+    ok(dv(page)["stereo"]["st"] is None and "STEREO?" in page.inner_text(".s-st"), "C10 Stereo Doubler off: STEREO? (undecided)")
+    # C11: MAIN 0 -> rig output still 70 %, what you hear is silent, and why
+    page.evaluate("() => { const e = document.getElementById('dvmain'); e.value = 0; e.dispatchEvent(new Event('input', {bubbles: true})); }")
+    o = dv(page)["out"]
+    ok(o["v"] > 0 and o["ear"] == 0 and "MAIN" in o["earWhy"], "C11 MAIN 0: rig output %d %%, heard 0 (%s)" % (o["v"], o["earWhy"]))
+    page.evaluate("() => { const e = document.getElementById('dvmain'); e.value = 6; e.dispatchEvent(new Event('input', {bubbles: true})); }")
+    # C12: starting a practice on another rig asks before dropping edits
+    ok(dv(page)["star"], "new rig with a block has *")
+    go(page, "#dev--task--P06")
+    ok((dv(page)["ui"].get("dlg") or {}).get("t") == "unsaved" and dv(page)["task"] is None, "C12 P06 with * asks first, task not started")
+    dvc(page, "dlg", "cancel")
+    ok(dv(page)["cur"]["id"] != "LEMON" and dv(page)["star"], "C12 Cancel keeps the edit")
+    # C19: a step already true when the task starts needs an action first
+    dv_reset(page, "LEMON")
+    fs_press(page, 3)
+    go(page, "#dev--task--P06")
+    ok(dv(page)["task"] == "P06" and dv(page)["tstep"] == 0, "C19 P06 step 1 not ticked by the state alone")
+    ok(page.locator(".spot").count() == 1, "D07 spotlight on the control of the current step")
+    fs_press(page, 3)
+    fs_press(page, 2)
+    ok(dv(page)["tstep"] >= 1, "C19 step ticks after an action")
+    dvc(page, "coachstop")
+    # RANGE on the Hardware Assign screen; units in the pedal readout (C16)
+    dv_reset(page, "HYSTERIA")
+    dvc(page, "hwmenu")
+    dvc(page, "hw")
+    dvc(page, "exprng")
+    h0 = dv(page)["cur"]["exp"]["A"]["t"][0]["heel"]
+    dvc(page, "rngsel", "0", "heel")
+    dvc(page, "rngadj", "5")
+    ok(dv(page)["cur"]["exp"]["A"]["t"][0]["heel"] == min(100, h0 + 5) and dv(page)["star"], "RANGE heel %d -> %d with *" % (h0, h0 + 5))
+    ok(page.locator(".rngbar").count() >= 1, "Hardware Assign draws the heel-toe range")
+    dvc(page, "back")
+    ok("눈금" in page.inner_text("#dvstate") or "%" in page.inner_text("#dvstate"), "C16 pedal readout names the scale")
+    combo(page, "23")
+    dvc(page, "dlg", "discard")
+    # MIDI lab (V42): incoming CC drives the same device
+    dv_reset(page, "HYSTERIA")
+    go(page, "#dev--lab--midi")
+    dvc(page, "midi", "22", "127")
+    ok(dv(page)["scene"] == "A2 CHORUS" and any(t["ref"] == "H-11" for t in dv(page)["trace"][:6]), "MIDI CC#22 -> scene A2 (mapping marked H-11)")
+    dvc(page, "midi", "20", "127")
+    ok(dv(page)["bank"] == "B", "MIDI CC#20 -> Bank B")
+    dvc(page, "midi", "24", "127")
+    ok(dv(page)["scene"] == "B1 BASS RIFF", "MIDI CC#24 -> B1")
+    dvc(page, "midi", "92", "127")
+    ok(dv(page)["tuner"]["on"], "MIDI CC#92 opens the tuner")
+    dvc(page, "midi", "92", "127")
+    ok(not dv(page)["tuner"]["on"], "MIDI CC#92 again closes it")
+    b1 = dv(page)["cur"]["slots"][1]["on"]
+    dvc(page, "midi", "76", "127")
+    ok(dv(page)["cur"]["slots"][1]["on"] != b1, "MIDI CC#76 toggles block 2")
+    dvc(page, "midi", "51", "127")
+    page.wait_for_timeout(1150)
+    t3 = dv(page)["tuner"]["on"]
+    dvc(page, "midi", "51", "0")
+    ok(t3 and "CC#51" in page.inner_text(".mflow li >> nth=0"), "MIDI CC#51 127 without 0 -> FS3 hold function (Tuner)")
+    dvc(page, "midi", "92", "127")
+    ok(not dv(page)["tuner"]["on"], "MIDI CC#92 closes the tuner the hold opened")
+    page.evaluate("() => { const e = document.getElementById('dvmidi1'); e.value = 64; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); }")
+    ok(dv(page)["expPos"] == 50, "MIDI CC#1 64 -> pedal 50 %")
+    # TAIL timeline: event switch and the 2x2
+    go(page, "#dev--lab--tail")
+    lab = lambda: page.get_attribute("#labviz-tail svg", "aria-label") or ""
+    ok("블록 Off" in lab() and "이어짐" in lab(), "TAIL timeline: block Off, tails continue (%s)" % lab())
+    labset_any(page, "tail", "ev", 1)
+    ok("Rig 전환" in lab(), "TAIL timeline: rig change event (%s)" % lab())
+    labset_any(page, "tail", "nam", 1)
+    ok("NAM" in page.inner_text("#labviz-tail p:last-of-type"), "TAIL + NAM on rig change: cut")
+    # manual map and anchored evidence links
+    go(page, "#learn--map")
+    rows = page.locator(".mmap li").count()
+    ok(rows >= 45, "manual map lists the S01 sections (%d)" % rows)
+    ok(page.locator(".mmap .badge").count() == rows, "every section has a status")
+    go(page, "#dev--HYSTERIA")
+    dvc(page, "hwmenu")
+    dvc(page, "hw")
+    a = page.locator('#dvscr a.ev-o[data-a]').first
+    ok(a.count() == 1 and a.get_attribute("data-a"), "evidence tag opens the 07 section (data-a %s)" % (a.get_attribute("data-a") if a.count() else None))
+    dvc(page, "back")
+    # home: purpose first
+    go(page, "#home")
+    ok(page.locator(".goals a").count() == 8 and page.locator('.goals a[href="#dev--task--P08"]').count() == 1, "home starts with 8 goals (Wham -> P08)")
+    ok(page.locator("#acc").count() == 0 and page.locator(".devhero").count() == 0, "no accessory bar, no hero card")
+    # C13: a saved virtual rig survives a reload; export -> wipe -> import
+    dv_reset(page, "MOTP")
+    page.locator('[data-dslot="0"]').click()
+    page.locator('[data-dslot="0"]').click()
+    dvc(page, "bdel")
+    dvc(page, "savemenu")
+    dvc(page, "save")
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#dev--MOTP")
+    ok(dv(page)["cur"]["id"] == "MOTP" and dv(page)["cur"]["slots"][0] is None, "C13 saved virtual rig kept after reload")
+    page.locator('[data-dv="rigname"]').focus()
+    page.keyboard.press("ArrowDown")
+    page.wait_for_timeout(60)
+    page.locator("details.s-xio").evaluate("el => el.open = true")
+    blob = page.input_value("#dvxio")
+    dvc(page, "devwipe")
+    page.locator("details.s-xio").evaluate("el => el.open = true")
+    dvc(page, "devwipe")
+    go(page, "#dev--MOTP")
+    ok(dv(page)["cur"]["slots"][0] is not None, "C13 wipe restores the design")
+    page.locator('[data-dv="rigname"]').focus()
+    page.keyboard.press("ArrowDown")
+    page.wait_for_timeout(60)
+    page.locator("details.s-xio").evaluate("el => el.open = true")
+    page.fill("#dvxio", blob)
+    dvc(page, "dvimp")
+    d = dv(page)
+    ok(d["cur"]["name"].endswith("(가져옴)") and d["cur"]["slots"][0] is None, "C13 pasted virtual rig imported as a new rig")
+    # C18: the stage cue follows the global settings put into the virtual device, and says so
+    go(page, "#dev--HYSTERIA")
+    dvc(page, "menu")
+    dvc(page, "menugo", "global")
+    dvc(page, "gset", "fs2", "Looper")
+    go(page, "#rig--HYSTERIA--cue")
+    ok(page.locator("#view .banner").count() >= 1 and "가상 기기" in page.inner_text("#view"), "C18 cue warns that the switches follow the device's FS2 hold = Looper")
+    go(page, "#dev--HYSTERIA")
+    ok(dv(page)["ui"]["scr"] == "global", "the device is still on Global Settings after the detour")
+    dvc(page, "gset", "fs2", "Bank A/B")
+    dvc(page, "back")
+    dvc(page, "back")
+    ok(not errs, "W14 page errors: %s" % errs[:3])
+    ctx.close()
+    # C03: v0.2 checks can be brought in again after a v0.3 migration that missed them; filled only where empty
+    ctx = browser.new_context(**kw)
+    ctx.add_init_script("try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('flexrig.v1', %s);localStorage.setItem('flexrig.v3', %s)}}catch(e){}"
+                        % (json.dumps(json.dumps({"checks": {"H-04": 1, "H-26": 1}})), json.dumps(json.dumps({"v": 3, "chk": {"H-26": {"st": "fail", "t": "2026-12-01 10:00:00"}}}))))
+    page = ctx.new_page()
+    page.goto(URL)
+    go(page, "#diag--records")
+    ok(page.locator("[data-v1import]").count() == 1, "C03 re-import offered while flexrig.v1 is still there")
+    page.locator("[data-v1import]").click()
+    page.wait_for_timeout(80)
+    rec = page.evaluate("() => window.FLEXAPP.REC()")
+    ok(rec["chk"]["H-04"]["st"] == "done1" and rec["chk"]["H-26"]["st"] == "fail" and "1건" in page.inner_text("#importmsg"), "C03 H-04 filled, the newer H-26 result kept (%r)" % page.inner_text("#importmsg"))
     ctx.close()
 
 
@@ -900,6 +1201,7 @@ def main():
             w5(browser, kw)
             w10(browser, kw)
             w13(browser, kw, R)
+            w14(browser, kw, R)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

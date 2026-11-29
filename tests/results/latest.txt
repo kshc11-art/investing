@@ -1,8 +1,10 @@
-# run_tests v0.4.0 log
-- time (UTC): 2026-11-29 09:10:45
+# run_tests v0.4.1 log
+- time (UTC): 2026-11-29 10:42:06
 - python: 3.13.18 on Linux-6.18.44-fc-v880-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 65 generated in a temporary folder
+- web/index.html sha256: 0960f3e4fd720f89b71b9a56980e78a3b27038c000035912909db3f01716d873 (1512225 bytes)
+- git HEAD: 064063e + uncommitted changes
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -110,10 +112,10 @@ T5 R12 split path without path switch                         PASS  exit=1 expec
 T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
 
 ## T6 build --check (generated files and cross-references)
-   # build v0.4.0
+   # build v0.4.1
    - rigs 10, songs 10, checks 82, troubles 35, tutorials 24, models 380
    - generated regions 41, outputs 14, stale 0
-   - web/index.html 1413139 bytes
+   - web/index.html 1512225 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -126,14 +128,14 @@ T8 project data passes the same cross-checks                  PASS
 ## T7 web page in a headless browser
    ## chromium 158.0.8127.36
      W1 checked 569 block states
-     W9 checked 297 distinct link targets
-     chromium: 2138 assertions
+     W9 checked 321 distinct link targets
+     chromium: 2300 assertions
    ## webkit 26.6
      W1 checked 569 block states
-     W9 checked 297 distinct link targets
-     webkit: 2138 assertions
+     W9 checked 321 distinct link targets
+     webkit: 2300 assertions
    
-   4276 assertions, 0 failed
+   4600 assertions, 0 failed
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary

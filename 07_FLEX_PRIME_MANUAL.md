@@ -8,6 +8,7 @@
 - 12장: 기능별 튜토리얼 — 무엇·왜·메뉴·단계·값의 의미·예상 결과·복구·충돌·근거 (data/tutorials.json에서 생성, 웹 매뉴얼 배우기 탭과 같은 원천)
 - 문서 버전: v0.3.0 개정 (블록 개수 예외, On Press Hold 제한, Switch-Doubling 전환 방식(풋스위치 또는 Scene), 12장 추가)
 - 문서 버전: v0.3.1 개정 (2026-11-29, 심층 조사 반영: In 미터 위치(A1), On Press Bank B(A2), Cloud 업로드 공개(A3), Core·Prime Rig 호환(A4), CPU 미터와 시계, 출력별 분기·패닝, 튜너 뮤트·루퍼 Source·드럼 옵션, USB 방향, 공장 초기화·캘리브레이션, 11.1 공식 문서끼리 어긋나는 곳)
+- 문서 버전: v0.4.1 개정 (2026-11-29, S01 4.6.3·4.6.4·4.21 원문 재대조: 익스프레션 모드별 토 스위치 동작·잠금/페달 아이콘·RANGE 조작·저장 시 페달 A/B 기억, MIDI Out 설정 절차, 외부 MIDI 값 규칙 — 6.3·6.5·8장, 웹 매뉴얼 지도 `#learn--map`의 절 연결 기준)
 
 ---
 
@@ -126,9 +127,14 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 | 뱅크 제약 | Hold로 뱅크 전환은 Footswitch Function = **On Release**일 때만 | — | [공식] |
 | On Press | 더 빠른 반응, Hold 기능 비활성 (4.0.0에서 추가) | 4.0.0 | [공식 S05] |
 | On Release | 기본값. 발을 뗄 때 동작 → 지연감 — Hold 기능이 걸린 스위치는 발을 뗄 때 블록이 바뀌기 때문 (FAQ) | — | [공식 S06·S67] |
+| EXP 모드 | RANGE 위 단추(화면 오른쪽 위)로 Classic(페달 A·B 각 1개) / Advanced(각 최대 4개, 함께 움직임) / Auto-Engage(각 최대 2개, Off Pos·Off Delay 0~5000 ms) | 5.0.0(Auto-Engage) | [공식 S01 4.6.3·S03] |
+| 토 스위치 | 페달 토 끝을 본체에 닿게 한 뒤 더 누름 → 페달 A ↔ B. Classic: 다른 페달 선택 + 지금 페달 파라미터 바이패스(한 번에 한쪽만, 예: 와우 ↔ 볼륨). Advanced: 지금 페달 파라미터가 켜진 채 **최대값**에 남음. Auto-Engage: Classic처럼 지금 페달 바이패스 | — | [공식 S01 4.6.3] |
+| 페달 할당 표시 | Classic에 할당된 파라미터는 다른 화면에서 자물쇠·회색(편집 불가), Advanced·Auto-Engage는 페달 아이콘(편집 가능) | — | [공식 S01 4.6.3] |
+| ASSIGN · RANGE | ASSIGN 켜기 → 빈 칸 → 블록 → 파라미터(Unassigned로 해제). RANGE 켜기 → Heel·Toe 값 탭 → 엔코더로 그 파라미터 전체 범위의 % 지정 → 엔코더 누르기 또는 다른 곳 탭으로 확정. Heel > Toe로 거꾸로 움직이는지는 X-01 | — | [공식 S01 4.6.3] |
+| 저장되는 페달 | Rig 저장 때 선택된 페달(A/B)이 함께 저장되고 Rig를 다시 부르면 그 페달로 시작 | — | [공식 S01 4.6.3] |
 | Tempo | Current(마지막 탭 템포) / Fixed(이 화면에서 BPM 지정) | — | [공식] |
 | MIDI PROG | Rig별 프로그램 번호 1~128 (PC 0 = Rig 1) | — | [공식] |
-| MIDI SEND / MIDI OUT | Rig 로드·Scene 켜짐·풋스위치에서 PC·CC·Note On/Off 최대 5개, 프리셋 저장 가능 | 4.1.0 | [공식] |
+| MIDI SEND / MIDI OUT | Rig 로드 = Hardware Assign의 MIDI SEND, Scene 켜짐 = Scene Edit의 MIDI OUT, 풋스위치 = 할당 칸 → MIDI OUT → New/Edit…. 1~5 단추로 메시지 고르고 각 값은 탭 + 엔코더: Program Change(채널·MSB·LSB·Program) / Control Change(채널·CC#·값) / Note On·Off(채널·노트·Velocity). TEST = 바로 송신, APPLY·UNASSIGN·CANCEL, 위 막대 저장·New 아이콘 = 명령 프리셋. PC를 보내려면 Global Settings > MIDI > Prog Change | 4.1.0 | [공식 S01 4.6.4] |
 | 풋스위치 MIDI 상태 | Latch: 1번째 누름=State 1, 2번째=State 2 / Momnt: 누름=State 1, 뗌=State 2 | 4.1.0 | [공식] |
 
 ### 6.4 Scene
@@ -142,7 +148,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 | 재입력 | "누를 때마다 Scene On/Off" — 끌 때 블록이 이전 상태로 돌아가는지 미기재 | [공식][실기확인] |
 | 설계 원칙 | 15 문서: 모든 블록을 On/Off로 명시, No Change 금지 | [추론] |
 
-### 6.5 가상 기기 대조 노트 (v0.4.0 — S01 v5.2.0 원문, 웹 기기 탭에 그대로 반영)
+### 6.5 가상 기기 대조 노트 (v0.4.0, v0.4.1 보강 — S01 v5.2.0 원문, 웹 기기 탭에 그대로 반영)
 
 | 항목 | 내용 | 근거 |
 |---|---|---|
@@ -154,7 +160,10 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 | 삭제 확인 | Rig 삭제 = All Rigs 목록에서만(FS3 Delete·FS2 Cancel), 셋리스트에서는 목록에서 빼기 | [공식 4.3.6·4.9] |
 | 튜너 | FS1 원음 Mute 켜고 끄기, FS2 Tempo, FS3 또는 Exit = 나가기, 오른쪽 화살표만 = 낮음 · 왼쪽만 = 높음 · 둘 다 = 맞음, Reference·Range·Tempo는 엔코더 | [공식 4.13] |
 | 루퍼 | 화면 아래 START · RECORD(→ OVERDUB, LED 빨강 → 노랑) · (1/2) EXIT, FS3 → More…(FS1 X2 Length / 길게 1/2, FS2 Peel / 길게 Unpeel), FS3 길게 = 나가기(재생 계속), 한 루프 5분·오버덥 합계 20분·50레이어 | [공식 4.11] |
-| 아직 모름 | Setlist 진입 뒤 풋스위치 모드(H-36), 경로를 바꿀 때 블록 자리(H-37), FS1 Momnt와 모드 메뉴(H-39), Rig 로드 뒤 Bank·목록 끝에서 넘어가기(미확인) | [실기확인] |
+| 익스프레션 (v0.4.1) | Classic 토 스위치 = 다른 페달 동작·지금 페달 바이패스, Advanced = 이전 페달 값이 최대로 남은 채 유지(가상 기기에서 실제 값이 최대로 바뀜), Classic 할당 파라미터는 블록 화면에서 자물쇠·편집 불가, Advanced·Auto-Engage는 페달 표시, RANGE는 값 탭 → 엔코더(±1)·±5 단추 | [공식 4.6.3] |
+| 외부 MIDI (v0.4.1) | 원리 > MIDI: CC#1(값 = 페달 위치)·14·16~20·21~26(Scene 1~6 → Bank A/B FS1~3 자리, H-11)·49~51(127 누름·0 뗌, 127만 = 그 스위치 길게 기능)·64(여러 번)·75~88(Block 1~14)·90~97·Program Change를 가상 기기로. 드럼·루퍼 세부·Practice Tool CC는 모형 없음 | [공식 4.21] |
+| 보기 3종 (v0.4.1) | 기기 전체(상판 배치) · 화면 확대(터치스크린 크게, 조작부 한 줄) · 신호 흐름(같은 상태를 위→아래 그래프로: 분기·합류·꺼진 블록·Path Mix 무음·풋스위치·페달 대상·방금 바뀐 블록·No Change 점선·Scene 전환표). 스테레오가 되는 자리는 4.3.3 규칙에서 그린 그림 | [공식 4.3.3] + [개념] |
+| 아직 모름 | Setlist 진입 뒤 풋스위치 모드(H-36), 경로를 바꿀 때 블록 자리(H-37), FS1 Momnt와 모드 메뉴(H-39), Rig 로드 뒤 Bank·목록 끝에서 넘어가기(미확인), CC#14가 토 스위치와 같은지·CC#18/19의 "Bank"가 무엇인지·Bank A/B 길게 설정 없이 CC#20이 되는지·CC#49~51 127만 보냈을 때 길게가 언제 실행되는지(미확인), Scene 번호와 A1~B3 대응(H-11) | [실기확인] |
 
 ---
 
@@ -182,6 +191,8 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 | 송신 | Program Change(설정 시), MIDI OUT 메시지, Thru | [공식] |
 | 클럭 | 수신만 가능, 내부 클럭은 송신 안 됨 (매뉴얼 4.19.8 "which will not be sent out" — FAQ …403의 "sends and receives"와 충돌, 매뉴얼 기준) | [공식 S01 vs S06] |
 | 설정 | Global Settings > MIDI: MIDI Thru, Receive MIDI Clock, Prog Change(Send/Recv), MIDI Channel(Omni, 1~16) | [공식] |
+| CC 값 규칙 | 대부분 값(0~127)과 상관없이 실행. CC#1·#2 = 값이 곧 페달 위치, CC#49~51 = 127(누름) 뒤 0(뗌)을 짝으로 — 127만 보내면 그 스위치의 길게(Hold) 기능 실행, CC#64 = 여러 번 보내 탭 템포. 반응이 이상하면 컨트롤러의 CC Toggle / Momentary 모드를 바꿔 보라고 권고 | [공식 S01 4.21] |
+| 웹에서 연습 | 기기 탭 > 원리 > MIDI: 위 CC를 눌러 가상 기기가 어떻게 바뀌는지와 받은 순서를 봄 (실제 MIDI 통신 아님) | [개념] |
 | 파라미터 직접 제어 | 블록 파라미터를 CC로 직접 바꾸는 표는 없음 → 익스프레션(CC#1·#2)에 할당한 파라미터만 연속 제어 가능 | [공식 표 기반 추론] |
 
 ---
