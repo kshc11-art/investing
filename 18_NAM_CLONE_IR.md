@@ -102,7 +102,7 @@
 |---|---|---|
 | N-01 | A2 Full 2개 Rig의 CPU, Lite 자동 전환 조건 재현 | HARDWARE TEST REQUIRED |
 | N-02 | NAM Rig 전환 때 잔향 끊김 정도 (곡 사이 허용 여부) | HARDWARE TEST REQUIRED |
-| N-03 | Dropbox·USB로 가져온 Rig에 NAM 파일이 같이 들어오는지 — 예상: 같이 오지 않음 (IR·클론처럼 파일 이름으로 참조 [추론, 커뮤니티 S12]) | HARDWARE TEST REQUIRED |
+| N-03 | Dropbox·USB로 가져온 Rig에 NAM 파일이 같이 들어오는지 · 예상: 같이 오지 않음 (IR·클론처럼 파일 이름으로 참조 [추론, 커뮤니티 S12]) | HARDWARE TEST REQUIRED |
 | N-04 | IR 1024와 2048의 CPU·소리 차이 | HARDWARE TEST REQUIRED |
 | N-05 | Calibrate Input이 켜지는 캡처(보정 메타데이터 포함) 찾기 | HARDWARE TEST REQUIRED |
 <!-- END GENERATED checks:N -->

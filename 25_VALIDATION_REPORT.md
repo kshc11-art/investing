@@ -1,6 +1,6 @@
-# 25_VALIDATION_REPORT — 검증 보고서 (v0.4.1)
+# 25_VALIDATION_REPORT — 검증 보고서 (v0.4.2)
 
-- 작성일: 2026-11-28, v0.3.1·v0.4.0·v0.4.1 개정 2026-11-29 (아래 0장)
+- 작성일: 2026-11-28, v0.3.1·v0.4.0·v0.4.1·v0.4.2 개정 2026-11-29 (아래 0장)
 - 검증 상태 표기 (지시서 19장)
   - DOCUMENT VERIFIED: 공식 자료와 대조 완료
   - STATIC VERIFIED: 데이터·구조를 도구로 검증
@@ -8,7 +8,15 @@
   - HARDWARE TEST REQUIRED: 실제 기기 검증 필요
   - HARDWARE VERIFIED: 실제 기기 검증 완료 (**이번 버전 0건**)
 
-## 0. v0.4.1 검증 상태 요약
+## 0. v0.4.2 검증 상태 요약
+
+| 대상 | 상태 | 내용 |
+|---|---|---|
+| 화면 재설계 (실기 사진 IMG_1694, GPT 시안 비교) | 반영 — 시각 방향 **사용자 확인 대기** | 가상 기기 화면·본체를 실기 배치로, 디자인 감사(한쪽 색 선 상자·밑줄 탭 제거), 문구 명사형·한 줄 (21 문서 8.0) |
+| 새 가정 | [미확인] 표시 | 블록 선택 중 TAIL·경로 아이콘 숨김(사진), 빈 곳 탭 = 선택 해제 (매뉴얼 미기재) |
+| 자동 시험 | 아래 v0.4.1 표의 자동 시험 행과 같은 방식 | 결과는 26 문서 v0.4.2·tests/results/latest.txt |
+
+### v0.4.1 검증 상태 요약 (이전)
 
 | 대상 | 상태 | 내용 |
 |---|---|---|
@@ -142,12 +150,12 @@
 | ID | 항목 | 관련 |
 |---|---|---|
 | H-01 | 사용자 THR-II 기종·펌웨어, Flex Prime 펌웨어 확인 | 05·06·08 |
-| H-02 | Global EQ가 헤드폰 출력(방식 A)과 USB 1·2채널 녹음에도 걸리는지 — 매뉴얼은 1/4" 출력 대상만 기재 [공식 S01 4.18] | 05·07·10 |
+| H-02 | Global EQ가 헤드폰 출력(방식 A)과 USB 1·2채널 녹음에도 걸리는지 · 매뉴얼은 1/4" 출력 대상만 기재 [공식 S01 4.18] | 05·07·10 |
 | H-03 | 방식 A로 AUX 재생 중 THR Auto Power Off 동작 여부 (FLAT 모드 차이는 매뉴얼 표로 확인되어 항목 교체) | 05 |
 | H-04 | 04 문서 E01~E16 진단 실행·기록 | 04 |
 | H-05 | Para EQ Type1 "12dB" = 하이패스 여부, 블록 EQ Quality 방향 | 10 |
 | H-06 | 켜진 Scene 재입력 동작 | 15 R7 |
-| H-07 | Scene의 Doubling Switch만으로 앰프·캐비닛 A/B가 함께 바뀌는지, 전환 끊김 — 4.0.0 노트는 "풋스위치 또는 Scene"으로 전환 가능 [공식 S05], 매뉴얼 4.1.4는 풋스위치 할당만 기재 | 15·19 |
+| H-07 | Scene의 Doubling Switch만으로 앰프·캐비닛 A/B가 함께 바뀌는지, 전환 끊김 · 4.0.0 노트는 "풋스위치 또는 Scene"으로 전환 가능 [공식 S05], 매뉴얼 4.1.4는 풋스위치 할당만 기재 | 15·19 |
 | H-08 | Scene 블록 Preset 로드 시 끊김 | 15 |
 | H-09 | Auto-Engage와 Scene Off 우선순위 | 16 X-02 |
 | H-10 | Range 최소·최대·역방향 | 16 X-01 |
@@ -155,31 +163,31 @@
 | H-12 | 곡별 Rig CPU ≤ 85 %(안전 여유값 [추론]), n×n Scene 전환 | 19 S-01~S-03 |
 | H-13 | Rig Tempo Fixed + Sync 딜레이 | 19 S-04 |
 | H-14 | Drop Tune Down 1 코드 지연 | 19 S-05 |
-| H-15 | Hold Functions의 View가 뱅크를 바꾸지 않는지 확인만 — 문서상 On Press에서 Bank B로 가는 길은 MIDI CC#20·CC#24~26뿐 [공식 S05·S01 4.21] | 15 |
-| H-16 | 컴퓨터 브라우저로 headrushflexprime.local의 /api/v1·/subtree 읽기 전용 조회 (Core에서 관찰된 API [커뮤니티 S12] — 쓰기 시험 금지) | 22 P3 |
+| H-15 | Hold Functions의 View가 뱅크를 바꾸지 않는지 확인만 · 문서상 On Press에서 Bank B로 가는 길은 MIDI CC#20·CC#24~26뿐 [공식 S05·S01 4.21] | 15 |
+| H-16 | 컴퓨터 브라우저로 headrushflexprime.local의 /api/v1·/subtree 읽기 전용 조회 (Core에서 관찰된 API [커뮤니티 S12] · 쓰기 시험 금지) | 22 P3 |
 | H-17 | Setlist 빈 칸([Empty])의 Stomp 모드 동작 | 19 7장 |
-| H-18 | iPhone Safari로 Remote Editor 사용 가능 여부 (headrushflexprime.local 또는 IP로 편집·저장 — 공식 권장은 7" 이상 컴퓨터·태블릿 [공식 S01 4.22]) | 22 P1 |
-| H-19 | 튜너에 들어간 직후 원음 뮤트 기본 상태 — FS1·Mute로 켜고 끄기, FS2 탭 템포는 매뉴얼 4.13에 있음 [공식 S01] | 14·15 |
-| H-20 | 휴대폰 매뉴얼을 Claude 앱(아티팩트 링크)·iPhone Safari·파일 앱 미리보기에서 열어 검색·Scene·진단 기록·복사·파일로 저장·가져오기 확인, 다시 열었을 때와 다른 기기에서 기록이 이어지는지(계정 저장소), 화면 위쪽이 앱 막대에 가리지 않는지 | web/ |
+| H-18 | iPhone Safari로 Remote Editor 사용 가능 여부 (headrushflexprime.local 또는 IP로 편집·저장 · 공식 권장은 7" 이상 컴퓨터·태블릿 [공식 S01 4.22]) | 22 P1 |
+| H-19 | 튜너에 들어간 직후 원음 뮤트 기본 상태 · FS1·Mute로 켜고 끄기, FS2 탭 템포는 매뉴얼 4.13에 있음 [공식 S01] | 14·15 |
+| H-20 | 휴대폰 매뉴얼 동작: Claude 앱(아티팩트)·Safari·파일 앱 미리보기에서 검색·Scene·진단 기록·복사·저장·가져오기 · 재실행·다른 기기에서 기록 유지(계정 저장소) · 상단 가림 여부 | web/ |
 | H-21 | LEMON 현악 Scene (Autoswell 어택, Hybrid Synth 화음 추적, CPU) | 19 S-10·S-11 |
-| H-22 | THR-II 펌웨어 버전을 본체(TAP 누른 채 전원 ON — 1세대 THR 방법 [S63], THR-II 매뉴얼 미기재)로 확인할 수 있는지, 표시 형식 — 금지 조합: TAP + USER MEMORY 1(업데이트 모드), USER MEMORY 1+3+5(메모리 초기화), Wireless TAP/TUNER 누른 채 전원 OFF(ECO 전환) | 05·06 |
-| H-23 | On Press에서 쓸 수 없는 Hold 기능의 범위(모드 메뉴·튜너·루퍼·드럼머신·Practice Tool), Stomp 모드 FS1+FS2·FS2+FS3 동시 누름(이전·다음 Rig) 동작 여부 — 동시에 밟을 때 개별 스위치(Scene)도 함께 켜지는지, Setlist 순서대로 다음 Rig로 가는지, 터치스크린·Hold Functions 할당 대체 경로 | 07·13·15 |
+| H-22 | THR-II 펌웨어 버전을 본체(TAP 누른 채 전원 ON · 1세대 THR 방법 [S63], THR-II 매뉴얼 미기재)로 확인할 수 있는지, 표시 형식 · 금지 조합: TAP + USER MEMORY 1(업데이트 모드), USER MEMORY 1+3+5(메모리 초기화), Wireless TAP/TUNER 누른 채 전원 OFF(ECO 전환) | 05·06 |
+| H-23 | On Press에서 불가한 Hold 기능 범위(모드 메뉴·튜너·루퍼·드럼머신·Practice Tool) · Stomp FS1+FS2·FS2+FS3 동시 누름(이전·다음 Rig) 동작 · 동시 누름 시 개별 스위치(Scene) 동작 · Setlist 순서 이동 · 대체 경로 | 07·13·15 |
 | H-24 | CORE-ALT-LITE(On Press 3 Scene)·CORE-ALT-LITE-6(On Release 6 Scene): CPU, 3×3 / 6×6 전환, 수동 블록 상태 유지 | 13 |
 | H-25 | Britz ANC1000XL3 3.5 mm 단자가 아날로그 헤드폰 입력을 받는지 (마이크 전용이면 E11용 헤드폰 별도 확보) | 04 E11 |
 | H-26 | THR-II Wireless 하부 원형 표식 유무 → 2020 안전 공지 절차 결정 | 05·06 |
 | H-27 | Date & Time > Show on Rig Edit Page를 On/Off로 바꿔 메인 화면 왼쪽 위 CPU 미터가 가려지는지 [공식 S01 4.19.1] | 07·19 |
-| H-28 | Scene의 블록 Preset 로드가 저장 안 됨(*) 표시를 띄우는지 — *면 다른 Rig를 부를 때 저장 대화상자로 전환이 멈춤 [공식 S01 4.3.4] | 07·15 |
+| H-28 | Scene의 블록 Preset 로드가 저장 안 됨(*) 표시를 띄우는지 · *면 다른 Rig를 부를 때 저장 대화상자로 전환이 멈춤 [공식 S01 4.3.4] | 07·15 |
 | H-29 | Confirm Unsaved = Off에서 편집한 Rig를 떠나면 편집이 말없이 버려지는지 | 07 |
 | H-30 | L/Mono 출력만 꽂았을 때 R로 끝까지 패닝한 소리가 L에 합쳐지는지 (모노 FOH) | 07·09 |
 | H-31 | 메트로놈 Output 선택지와 클릭이 Main 출력(FOH)으로 새는지 | 07·23 |
-| H-32 | 아이폰 USB 오디오 인식 — USB-C–USB-B 케이블, GarageBand 입력 장치 이름, 1·2채널(처리음)·3채널(드라이) 선택 | 21 |
-| H-33 | File Browser에서 Dropbox로 내보내기(Export) 버튼이 있는지 — 있으면 아이폰만으로 .rig를 꺼내는 유일한 길 | 21·22 |
+| H-32 | 아이폰 USB 오디오 인식 · USB-C–USB-B 케이블, GarageBand 입력 장치 이름, 1·2채널(처리음)·3채널(드라이) 선택 | 21 |
+| H-33 | File Browser에서 Dropbox로 내보내기(Export) 버튼이 있는지 · 있으면 아이폰만으로 .rig를 꺼내는 유일한 길 | 21·22 |
 | H-34 | Switch-Doubling의 꺼진 쪽 모델도 CPU를 쓰는지 (Stereo ↔ Switch로 바꿔 CPU 미터 비교) | 09·18 |
-| H-35 | 블록(OUT 등) 설정 화면 안의 Save가 Rig가 아니라 블록 프리셋을 저장하는지 — 구형 기종 문서의 경고 [공식 S74] | 07·24 |
-| H-36 | Setlist 모드에서 FS1로 셋리스트에 들어간 뒤 풋스위치 모드가 무엇이 되는지(Rig·Stomp·Setlist 유지), FS1 길게(All Rigs) 뒤도 같은지 — 매뉴얼 4.5.4·4.9는 진입만 기재 [공식 S01]. 가상 기기는 Rig 모드로 표시 | 07·21 |
-| H-37 | 경로 아이콘으로 Straight ↔ Middle Split 3-4-3·5-3-3·7-2-3 ↔ Immediate Split을 바꿀 때 기존 블록이 어느 칸으로 가는지, 이름 옆 * 가 뜨는지, MIX 앞뒤로 끌어 옮길 수 있는 범위 — 4.3.2는 경로 모양만 기재. 가상 기기는 칸 번호 순서 유지 | 07·21 |
-| H-38 | 잔향 4조합: Rig TAIL On/Off × 블록 Tails On/Off에서 블록 Off와 Rig 전환 때 잔향이 이어지는지 (매뉴얼 4.1.3은 두 설정이 서로 영향을 주지 않는다고만 기재), FX Loop·USB Audio·NAM 있을 때 끊김 | 07·18·21 |
-| H-39 | FS1을 Momnt 블록으로 지정했을 때 FS1 길게(풋스위치 모드 선택)도 막히는지 — 4.6.1은 "그 스위치의 기본 Hold 기능이 꺼짐(예: FS2 Looper)"만 기재. 막히면 모드를 바꾸는 다른 길(MIDI CC·화면) 확인 | 07·15·21 |
+| H-35 | 블록(OUT 등) 설정 화면 안의 Save가 Rig가 아니라 블록 프리셋을 저장하는지 · 구형 기종 문서의 경고 [공식 S74] | 07·24 |
+| H-36 | Setlist 진입(FS1) 뒤 풋스위치 모드(Rig·Stomp·Setlist 유지) · FS1 길게(All Rigs) 뒤도 동일 여부 · 4.5.4·4.9는 진입만 기재 [공식 S01] · 가상 기기는 Rig 모드 표시 | 07·21 |
+| H-37 | 경로 변경(Straight ↔ Middle Split ↔ Immediate Split) 시 블록 위치 · * 표시 · MIX 앞뒤 이동 범위 · 4.3.2는 경로 모양만 기재 · 가상 기기는 칸 번호 유지 | 07·21 |
+| H-38 | 잔향 4조합: Rig TAIL On/Off × 블록 Tails On/Off에서 블록 Off·Rig 전환 시 잔향 유지 여부 (4.1.3은 상호 영향 없음만 기재) · FX Loop·USB Audio·NAM 사용 시 끊김 | 07·18·21 |
+| H-39 | FS1 Momnt 지정 시 FS1 길게(모드 선택) 차단 여부 · 4.6.1은 기본 Hold 기능 꺼짐만 기재 (예: FS2 Looper) · 차단 시 다른 경로(MIDI CC·화면) 확인 | 07·15·21 |
 
 - Rig마다 따로 기록하는 항목 (체크 1개로 전 Rig 완료가 아님): H-12, H-24
 <!-- END GENERATED checks:H -->

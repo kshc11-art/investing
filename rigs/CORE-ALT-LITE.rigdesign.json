@@ -20,7 +20,7 @@
    "slot": 1,
    "block": "Black Wah",
    "control": "auto-engage",
-   "role": "와우 (EXP A, Auto-Engage) — Off Pos Toe Up(힐)에서 바이패스, 움직이면 켜짐은 [추론]",
+   "role": "와우 (EXP A, Auto-Engage) · Off Pos Toe Up(힐)에서 바이패스, 움직이면 켜짐은 [추론]",
    "settings": [
     {
      "label": "Level",
@@ -57,7 +57,7 @@
     "Gain2": -3,
     "Q2": 1.0
    },
-   "role": "저역 정리 — 수동 블록: 04 진단 결과에 따라 켜고 Rig 저장 (기본값으로 고정하지 않음)"
+   "role": "저역 정리 · 수동 블록: 04 진단 결과에 따라 켜고 Rig 저장 (기본값으로 고정하지 않음)"
   },
   {
    "slot": 4,
@@ -97,7 +97,7 @@
      "kind": "normalized",
      "verification": "UNVERIFIED",
      "source": "13 문서 시작값 [실험값]",
-     "note": "게인 계열 노브 — 모델마다 라벨이 다름, 내부 키(GainA/B/C) 대응 미확인"
+     "note": "게인 계열 노브 · 모델마다 라벨이 다름, 내부 키(GainA/B/C) 대응 미확인"
     },
     {
      "label": "Treble",
@@ -128,7 +128,7 @@
      "kind": "default",
      "verification": "UNVERIFIED",
      "source": "13 문서 시작값 [실험값]",
-     "note": "기기 기본값 유지 — 음량 정합의 기준점"
+     "note": "기기 기본값 유지 · 음량 정합의 기준점"
     }
    ]
   },
@@ -198,7 +198,7 @@
     "Type1": "12dB",
     "Freq1": 65
    },
-   "role": "THR-II·방 보정 — 수동 블록: 방식 A로 THR에 연결할 때 켜고 Rig 저장"
+   "role": "THR-II·방 보정 · 수동 블록: 방식 A로 THR에 연결할 때 켜고 Rig 저장"
   }
  ],
  "scenes": {
@@ -264,6 +264,6 @@
     ]
    }
   },
-  "note": "EXP B 미사용 — 와우 하나를 먼저 실기 검증한 뒤 와미 추가 검토 (외부 검토 6.1)"
+  "note": "EXP B 미사용 · 와우 하나를 먼저 실기 검증한 뒤 와미 추가 검토 (외부 검토 6.1)"
  }
 }

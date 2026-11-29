@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.4.1 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.4.2 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -19,7 +19,7 @@ W6  virtual Flex Prime footswitches (replaces the v0.3 trainer): press / hold / 
 W7  doc viewer and links (Hysteria chapter in doc 19), file view (license), "08·06 문서" links both docs
 W9  every internal link and data-go on every route is a plain #name route of an existing view
 W10 Claude artifact mock: account store load/merge/save, downloads capability, button hidden without it
-W11 firmware badges (step, rig), BPM kept per rig, no theme switch, viewer data-theme honoured
+W11 firmware badges (step, rig), BPM kept per rig, no theme switch, dark stage palette under any viewer theme
 W12 v0.3.1: song sections = data/songs.json perform (switch computed from the footswitch settings), stage view
     (next/back buttons, keys, lock, next song from the setlist), section editor saved in the records,
     send screen (entry sheet = rig blocks and scenes), last rig on the home screen, Korean status names, Apple SD Gothic Neo
@@ -555,7 +555,7 @@ def w11(page, R):
     ok(page.input_value("#bpm") == "100", "ASSASSIN keeps its own BPM")
     ok(page.locator("#theme").count() == 0, "no theme switch (the viewer sets data-theme)")
     page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
-    ok(page.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(16, 20, 25)", "data-theme=dark honoured (Visual Lab slate #101419)")
+    ok(page.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(12, 12, 14)", "dark stage palette under any viewer theme (#0c0c0e)")
     page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
 
 
@@ -846,7 +846,7 @@ def w13(browser, kw, R):
     js = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
     checks = {it["id"] for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for it in g["items"]}
     import re as _re
-    cited = set(_re.findall(r"'([HXSNM]-\d{2})'", js[js.index("virtual Flex Prime (v0.4.1)"):]))
+    cited = set(_re.findall(r"'([HXSNM]-\d{2})'", js[js.index("virtual Flex Prime (v0.4.2)"):]))
     ok(cited and cited <= checks, "UI-15 cited checks exist (missing: %s)" % sorted(cited - checks))
     s01 = set(_re.findall(r"'S01 ([0-9.]+)'", js))
     ok(s01 and all(_re.match(r"^[34]\.\d+(\.\d+)?$", x) for x in s01), "UI-15 S01 references are section numbers %s" % sorted(s01)[:5])

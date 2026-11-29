@@ -9,7 +9,7 @@
   "function": "On Release",
   "fs2Hold": "Bank A/B",
   "fs3Hold": "Tuner",
-  "note": "Global Settings > General 공통 설정 (전 Rig 같음) — FS2 길게 = Bank A/B, FS3 길게 = 튜너 [공식 S01 4.19.1]"
+  "note": "Global Settings > General 공통 설정 (전 Rig 같음) · FS2 길게 = Bank A/B, FS3 길게 = 튜너 [공식 S01 4.19.1]"
  },
  "savedScene": "A1 CLEAN",
  "tempo": {
@@ -107,7 +107,7 @@
      "kind": "normalized",
      "verification": "UNVERIFIED",
      "source": "14 문서 시작값 [실험값]",
-     "note": "게인 계열 노브 — 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인"
+     "note": "게인 계열 노브 · 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인"
     },
     {
      "label": "Gain",
@@ -118,7 +118,7 @@
      "kind": "normalized",
      "verification": "UNVERIFIED",
      "source": "14 문서 시작값 [실험값]",
-     "note": "게인 계열 노브 — 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인 (B = 82 LEAD 800 100W)"
+     "note": "게인 계열 노브 · 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인 (B = 82 LEAD 800 100W)"
     },
     {
      "label": "Out Level",
@@ -129,7 +129,7 @@
      "kind": "default",
      "verification": "UNVERIFIED",
      "source": "19 문서 시작값",
-     "note": "기기 기본값 유지 — 음량 정합의 기준점, 맞출 때만 조정"
+     "note": "기기 기본값 유지 · 음량 정합의 기준점, 맞출 때만 조정"
     },
     {
      "label": "Out Level",
@@ -140,7 +140,7 @@
      "kind": "default",
      "verification": "UNVERIFIED",
      "source": "19 문서 시작값",
-     "note": "기기 기본값 유지 — 음량 정합의 기준점, 맞출 때만 조정"
+     "note": "기기 기본값 유지 · 음량 정합의 기준점, 맞출 때만 조정"
     }
    ]
   },
