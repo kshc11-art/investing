@@ -1,6 +1,6 @@
 {
  "schema": "tutorials/0.3",
- "note": "Single source of the step-by-step procedures shown in the web manual (배우기 tab) and in 07 문서 12장. Menu paths come from the Flex Prime User Guide v5.2.0 [S01] and the THR-II manual [S20], except where a step carries its own tag (for example A03 step 3: the THR firmware-version check is the first-generation THR method [S63] and is not in the THR-II manual); none of the steps has been run on the user's hardware (verify = DOCUMENT means 'matches the manual text', not HARDWARE VERIFIED).",
+ "note": "Single source of the step-by-step procedures shown in the web manual (학습 tab) and in 07 문서 12장. Menu paths come from the Flex Prime User Guide v5.2.0 [S01] and the THR-II manual [S20], except where a step carries its own tag (for example A03 step 3: the THR firmware-version check is the first-generation THR method [S63] and is not in the THR-II manual); none of the steps has been run on the user's hardware (verify = DOCUMENT means 'matches the manual text', not HARDWARE VERIFIED).",
  "order": [
   "first",
   "feature",
@@ -55,12 +55,12 @@
     },
     {
      "name": "+18 dBu / −10 dBu",
-     "meaning": "Flex 매뉴얼 표기 출력 레벨(최대치로 추정 [추론])과 THR 사양표 \"Input Level\"(공칭인지 미기재) — 표기값끼리의 차이라 실제 남은 헤드룸과 같지 않음 [추론]"
+     "meaning": "Flex 매뉴얼 표기 출력 레벨(최대치로 추정 [추론])과 THR 사양표 \"Input Level\"(공칭인지 미기재) · 표기값끼리의 차이라 실제 남은 헤드룸과 같지 않음 [추론]"
     }
    ],
    "expect": "THR에서 Flex Rig 소리가 깨끗하게 나옴",
    "conflicts": [
-    "헤드폰을 THR PHONES에 꽂으면 THR 스피커가 꺼짐 [공식 S20 p.5] — Extended Stereo도 꺼지는지는 매뉴얼에 없음 [실기확인]",
+    "헤드폰을 THR PHONES에 꽂으면 THR 스피커가 꺼짐 [공식 S20 p.5] · Extended Stereo도 꺼지는지는 매뉴얼에 없음 [실기확인]",
     "Global EQ가 헤드폰 출력에 적용되는지 미확인 → 보정은 Rig 안 EQ (H-02)"
    ],
    "sources": [
@@ -80,7 +80,7 @@
    "title": "Global Settings 필수 설정 (전 Rig 공통)",
    "minFw": "4.0.0",
    "what": "모든 Rig가 이 프로젝트의 가정(Hold로 Bank B, 튜너, 자동 할당 끔)대로 동작하게 하는 전역 설정",
-   "why": "Rig 설계(15 문서)가 이 설정을 전제로 함 — 다르면 Bank B 진입·튜너·페달 동작이 문서와 달라짐",
+   "why": "Rig 설계(15 문서)가 이 설정을 전제로 함 · 다르면 Bank B 진입·튜너·페달 동작이 문서와 달라짐",
    "menu": "메뉴 > Global Settings > General / Expression Pedal / Info",
    "steps": [
     {
@@ -115,7 +115,7 @@
      "fail": "Off일 때 편집이 버려지는지는 H-29"
     },
     {
-     "do": "Expression Pedal > Engage Tuner when Vol. is at 0% = Off (5.1.0~ 항목 [공식 S03] — 그보다 낮으면 메뉴에 없음)",
+     "do": "Expression Pedal > Engage Tuner when Vol. is at 0% = Off (5.1.0~ 항목 [공식 S03] · 그보다 낮으면 메뉴에 없음)",
      "ok": "볼륨 페달을 힐로 내려도 튜너가 열리지 않음",
      "fail": "On이면 볼륨 스웰 중 튜너가 열려 FS 기능이 바뀜",
      "minFw": "5.1.0"
@@ -189,12 +189,12 @@
     },
     {
      "name": "Mute (튜너 화면 FS1)",
-     "meaning": "드라이 기타 소리 뮤트 켬/끔 — 무대에서 튜닝 소리를 내지 않기 [공식 S01 4.13]"
+     "meaning": "드라이 기타 소리 뮤트 켬/끔 · 무대에서 튜닝 소리를 내지 않기 [공식 S01 4.13]"
     }
    ],
    "expect": "모든 줄 A4 = 440 Hz 기준 조율",
    "conflicts": [
-    "튜너 화면에서 FS1 또는 Mute = 원음 뮤트 켬/끔 [공식 S01 4.13] — 들어간 직후 기본 상태는 H-19"
+    "튜너 화면에서 FS1 또는 Mute = 원음 뮤트 켬/끔 [공식 S01 4.13] · 들어간 직후 기본 상태는 H-19"
    ],
    "sources": [
     "S01 4.13 Tuner"
@@ -271,8 +271,8 @@
    "steps": [
     {
      "do": "In 두 번 탭 → Input Gain 0.0 dB, Gate Thrsh 확인",
-     "ok": "In 화면 입력 미터가 끝까지 차지 않음 — 이 미터는 Input Gain **앞** 신호를 잼 [공식 S01 4.4.2]",
-     "fail": "6번 현을 강하게 칠 때 꽉 차면 기타 쪽 신호가 큰 것 → 기타 볼륨·픽업 높이를 낮춤 (Input Gain을 내려도 이 미터는 그대로). Input Gain 변화는 첫 블록의 Advanced Block Edit 입력 미터(그 블록 Input Gain 앞 = In 출력)로 확인 [공식 S01 4.4.2, 판단은 추론]"
+     "ok": "In 화면 입력 미터가 끝까지 차지 않음 · 이 미터는 Input Gain **앞** 신호를 잼 [공식 S01 4.4.2]",
+     "fail": "6번 현 강타 시 꽉 참 = 기타 신호 과다 → 기타 볼륨·픽업 높이 낮춤 (Input Gain과 무관한 미터) · Input Gain 효과는 첫 블록 Advanced Block Edit 입력 미터로 확인 [공식 S01 4.4.2, 판단 추론]"
     },
     {
      "do": "Gate Thrsh 흰 선을 미터 눈금자로 사용 (04 3.0)",
@@ -292,7 +292,7 @@
     },
     {
      "name": "Gate Thrsh",
-     "meaning": "−120.0 ~ 0.0 dB, 미터 위 흰 선 [공식 S01] — 이 미터는 Input Gain 앞이므로 Input Gain을 바꿔도 게이트가 열리는 지점은 그대로일 수 있음 [추론, 실기확인]"
+     "meaning": "−120.0 ~ 0.0 dB, 미터 위 흰 선 [공식 S01] · 이 미터는 Input Gain 앞이므로 Input Gain을 바꿔도 게이트가 열리는 지점은 그대로일 수 있음 [추론, 실기확인]"
     },
     {
      "name": "Gate",
@@ -309,7 +309,7 @@
    ],
    "expect": "입력 클리핑 없음, Rig 음량 기준 설정",
    "conflicts": [
-    "입력 잠금(빨강)이면 전역 고정 — Rig별 값이 아님 [공식 S01]"
+    "입력 잠금(빨강)이면 전역 고정 · Rig별 값이 아님 [공식 S01]"
    ],
    "sources": [
     "S01 4.4",
@@ -352,7 +352,7 @@
     },
     {
      "name": "Block Preset",
-     "meaning": "블록 1개의 설정 — 여러 Rig에서 불러옴, Scene이 불러올 수도 있음 (data/presets.json)"
+     "meaning": "블록 1개의 설정 · 여러 Rig에서 불러옴, Scene이 불러올 수도 있음 (data/presets.json)"
     }
    ],
    "expect": "다시 불러오면 A1 톤",
@@ -372,7 +372,7 @@
    "title": "Scene 3개 만들기",
    "minFw": null,
    "what": "FS1~3을 Scene으로 지정하고 블록마다 On/Off 지정",
-   "why": "한 번 밟아 여러 블록을 동시에 바꿈 — 곡별 Rig의 기본 단위",
+   "why": "한 번 밟아 여러 블록을 동시에 바꿈 · 곡별 Rig의 기본 단위",
    "menu": "메인 화면 우상단 풋스위치 아이콘 → Hardware Assign → 스위치의 Latch/Momnt/Scene 탭 → Scene → Edit",
    "steps": [
     {
@@ -388,7 +388,7 @@
     {
      "do": "Switch-Doubling·분기 경로가 있으면 Doubling Switch / Path Switch = A 또는 B",
      "ok": "—",
-     "fail": "Scene Doubling Switch만으로 A/B가 안 바뀌면 남는 풋스위치를 Signal Chain > Doubling: A <Switch> B에 할당 (매뉴얼 4.1.4) — 4.6.2·4.0.0 노트는 Scene 전환도 기재 [공식 S01·S05], 결과는 H-07"
+     "fail": "Scene Doubling Switch로 안 바뀌면 남는 풋스위치를 Signal Chain > Doubling: A <Switch> B에 할당 (4.1.4) · Scene 전환 기재: 4.6.2·4.0.0 노트 [공식 S01·S05] · 결과 H-07"
     },
     {
      "do": "색 선택 → 뒤로 → Edit 아래 이름 칸을 탭해 이름 입력",
@@ -408,7 +408,7 @@
     },
     {
      "name": "Preset 필드",
-     "meaning": "Scene이 켜질 때 블록 프리셋을 불러와 파라미터를 바꿈 [공식 S01 4.6.2] — 끊김 H-08"
+     "meaning": "Scene이 켜질 때 블록 프리셋을 불러와 파라미터를 바꿈 [공식 S01 4.6.2] · 끊김 H-08"
     },
     {
      "name": "2-State",
@@ -512,7 +512,7 @@
    "values": [
     {
      "name": "상대 피크",
-     "meaning": "입력 미터 눈금 기준 비교 — 측정기 dB 아님 [추론]"
+     "meaning": "입력 미터 눈금 기준 비교 · 측정기 dB 아님 [추론]"
     }
    ],
    "expect": "측정 근거가 있는 원인 후보",
@@ -554,18 +554,18 @@
    "values": [
     {
      "name": "MIDI CC#20",
-     "meaning": "Bank A/B 전환 (data/midi_cc.json, 매뉴얼 4.21) — 외부 CC 기능 확장은 4.1.0 노트 [공식 S04], CC#20이 그때 들어왔는지는 [추론]",
+     "meaning": "Bank A/B 전환 (data/midi_cc.json, 매뉴얼 4.21) · 외부 CC 기능 확장은 4.1.0 노트 [공식 S04], CC#20이 그때 들어왔는지는 [추론]",
      "minFw": "4.1.0"
     },
     {
      "name": "MIDI CC#24~26",
-     "meaning": "Scene 4~6 직접 호출 — On Press에서 Bank B 대체 [공식 S01 4.21]. MIDI로 스위치를 누를 때는 값 127 뒤에 0을 보냄 (127만 보내면 그 스위치의 Hold 기능 실행) [공식 S01 4.21]",
+     "meaning": "Scene 4~6 직접 호출 · On Press에서 Bank B 대체 · 스위치 누름은 127 뒤 0 송신 (127만 보내면 Hold 기능 실행) [공식 S01 4.21]",
      "minFw": "4.1.0"
     }
    ],
    "expect": "A1~A3 / B1~B3",
    "conflicts": [
-    "On Press에서는 Hold Functions에도 Bank A/B가 없음(View·Hands-Free·Looper·Tuner뿐 [공식 S05]) → Bank B는 MIDI CC#20 또는 CC#24~26 [공식 S01 4.21] — H-15는 확인만",
+    "On Press: Hold Functions에도 Bank A/B 없음 (View·Hands-Free·Looper·Tuner만 [공식 S05]) → Bank B는 MIDI CC#20 또는 CC#24~26 [공식 S01 4.21] · H-15",
     "B3에 A1 복사 → Bank B에서 바로 기본 톤 복귀 (프로젝트 관례)"
    ],
    "sources": [
@@ -597,7 +597,7 @@
      "fail": "B 마이크를 정하지 않으면 기기 값 그대로 (웹은 'B 미설정' 표시)"
     },
     {
-     "do": "전환 방식 선택: Scene Editor의 Doubling Switch = A/B (4.6.2 5단계) 또는 풋스위치를 Signal Chain > Doubling: A <Switch> B에 할당 (4.1.4) — 4.0.0 노트는 \"풋스위치 또는 Scene\" [공식 S01·S05]. 이 프로젝트는 Scene으로 전환",
+     "do": "전환 방식: Scene Editor Doubling Switch = A/B (4.6.2) 또는 풋스위치 Signal Chain > Doubling: A <Switch> B (4.1.4) [공식 S01·S05] · 이 프로젝트는 Scene 전환",
      "ok": "Scene을 바꾸면 A/B가 따라 바뀜 (Scene만으로 되는지는 H-07)",
      "fail": "Scene 6개를 모두 쓰면 남는 스위치가 없음 → Scene Doubling Switch만으로 되는지 H-07"
     },
@@ -662,8 +662,8 @@
     },
     {
      "do": "Auto-Engage면 Off Pos(Toe Up / Toe Down / Stop)·Off Delay(0~5000 ms) 지정",
-     "ok": "Toe Up = 힐을 끝까지 내린 0 % 위치로 되돌린 뒤 Off Delay가 지나면 바이패스, Toe Down = 토 끝(100 %)에서, Stop = 페달을 멈춘 뒤 Off Delay가 지나면 바이패스 [공식 S01 4.6.3·4.13]. 페달을 움직이면 다시 켜지는 동작은 매뉴얼에 없음 [추론]",
-     "fail": "꺼지지 않거나 Scene Off와 충돌하면 기록 — 우선순위 미확인 H-09",
+     "ok": "Toe Up = 힐 끝(0 %) 복귀 후 Off Delay 뒤 바이패스 · Toe Down = 토 끝(100 %) · Stop = 페달 정지 후 Off Delay 뒤 바이패스 [공식 S01 4.6.3·4.13] · 움직이면 다시 켜짐 [추론]",
+     "fail": "꺼지지 않거나 Scene Off와 충돌하면 기록 · 우선순위 미확인 H-09",
      "minFw": "5.0.0"
     },
     {
@@ -683,19 +683,19 @@
     },
     {
      "name": "Auto-Engage",
-     "meaning": "페달당 최대 2개, Off Pos(Toe Up = 0 % 힐 쪽 / Toe Down / Stop)에서 Off Delay 후 바이패스 [공식 S01 4.6.3] — 5.0.0~ [공식 S03]. 움직이면 켜짐은 [추론]",
+     "meaning": "페달당 최대 2개 · Off Pos(Toe Up·Toe Down·Stop)에서 Off Delay 후 바이패스 [공식 S01 4.6.3] · 5.0.0~ [공식 S03] · 움직이면 켜짐 [추론]",
      "minFw": "5.0.0"
     },
     {
      "name": "Range %",
-     "meaning": "파라미터 전체 범위 대비 비율 — dB·Hz 같은 물리 단위가 아님 [공식 S01]"
+     "meaning": "파라미터 전체 범위 대비 비율 · dB·Hz 같은 물리 단위가 아님 [공식 S01]"
     }
    ],
    "expect": "Classic·Advanced = 연속 제어. Auto-Engage = Off Pos에서 Off Delay 뒤 바이패스 (켜지는 조건은 [추론], H-09)",
    "conflicts": [
     "Classic 토 스위치가 Scene 관리 블록을 바이패스 → Scene O와 충돌 가능 [공식 동작 기반 추론]",
     "외장 페달 On이면 외장 페달이 B를 제어 [공식 S01]",
-    "페달이 끝까지 덜 움직이거나 Toe Up에서 안 꺼지면 먼저 캘리브레이션 (16 문서 0장: 인코더 + FS2를 누른 채 전원 — FS2+FS3은 공장 초기화) [공식 S71]"
+    "페달이 끝까지 덜 움직이거나 Toe Up에서 안 꺼지면 먼저 캘리브레이션 (16 문서 0장: 인코더 + FS2를 누른 채 전원 · FS2+FS3은 공장 초기화) [공식 S71]"
    ],
    "sources": [
     "S01 4.6.3 Expression Pedal",
@@ -763,7 +763,7 @@
    "minFw": null,
    "what": "신호를 위·아래로 나눠 처리하고 합침",
    "why": "병렬 처리·두 경로 전환 (09 문서)",
-   "menu": "메인 화면 우상단 신호 경로 아이콘 → Straight / Middle Split 3-4-3 · 5-3-3 · 7-2-3 / Immediate Split, 전환은 Hardware Assign > Signal Chain > Path Mix: A <Switch> B",
+   "menu": "우상단 신호 경로 아이콘 → Straight · Middle Split 3-4-3·5-3-3·7-2-3 · Immediate Split · 전환: Hardware Assign > Signal Chain > Path Mix: A <Switch> B",
    "steps": [
     {
      "do": "경로 종류 선택 (09 문서 표)",
@@ -932,7 +932,7 @@
     {
      "do": "기타 볼륨 10에서 6번 현을 세게 치며 In 미터 확인 (F05)",
      "ok": "끝까지 차지 않음",
-     "fail": "꽉 차면 Input Gain이 아니라 기타 볼륨·픽업 높이로 — In 미터는 Input Gain 앞 [공식 S01 4.4.2]"
+     "fail": "꽉 차면 Input Gain이 아니라 기타 볼륨·픽업 높이로 · In 미터는 Input Gain 앞 [공식 S01 4.4.2]"
     },
     {
      "do": "블록마다 켜고 끌 때 블록 Output 미터가 같도록 Advanced Block Edit > Output Gain",
@@ -940,7 +940,7 @@
      "fail": "—"
     },
     {
-     "do": "앰프끼리(Switch-Doubling A/B 포함)는 앰프 Out Level로 — 음색을 바꾸지 않고 음량만 [공식 S01, S04 4.1.0]",
+     "do": "앰프끼리(Switch-Doubling A/B 포함)는 앰프 Out Level로 · 음색을 바꾸지 않고 음량만 [공식 S01, S04 4.1.0]",
      "ok": "—",
      "fail": "—"
     },
@@ -952,7 +952,7 @@
     {
      "do": "장소 차이만 Global EQ(Level 0 근처), 마지막 음량은 Main 노브",
      "ok": "—",
-     "fail": "Rig 음색을 Global EQ로 만들지 않기 — 다른 장소에서 원래 소리를 잃음 [공식 S01 4.18]"
+     "fail": "Rig 음색을 Global EQ로 만들지 않기 · 다른 장소에서 원래 소리를 잃음 [공식 S01 4.18]"
     },
     {
      "do": "새 NAM 캡처·SuperClone은 Main을 먼저 낮추고 불러온 뒤 NAM Output·Master Volume으로 레벨부터",
@@ -963,11 +963,11 @@
    "values": [
     {
      "name": "목표 dB",
-     "meaning": "웹 표시 +3 dB 등은 목표값 — 실측이 아님, 실측 칸에 기록"
+     "meaning": "웹 표시 +3 dB 등은 목표값 · 실측이 아님, 실측 칸에 기록"
     },
     {
      "name": "미터 3곳",
-     "meaning": "In 화면 미터 = Input Gain 앞 / Advanced Block Edit Input 미터 = 그 블록 Input Gain 앞 / 블록·Out 화면 Output 미터 = 컨트롤 뒤 [공식 S01 4.4.1·4.4.2]"
+     "meaning": "In 화면 미터 = Input Gain 앞 · Advanced Block Edit Input 미터 = 그 블록 Input Gain 앞 · Out 화면 Output 미터 = 컨트롤 뒤 [공식 S01 4.4.1·4.4.2]"
     }
    ],
    "expect": "Scene·Rig 간 음량 일관",
@@ -1098,14 +1098,14 @@
    "values": [
     {
      "name": "권장 화면",
-     "meaning": "7\" 이상 [공식 S01] — iPhone은 권장 미달, 동작 H-18"
+     "meaning": "7\" 이상 [공식 S01] · iPhone은 권장 미달, 동작 H-18"
     }
    ],
    "expect": "원격 편집",
    "conflicts": [
     "Remote 편집은 파일 내보내기가 아님 (22 문서)",
-    "공식 권장은 7\" 이상 컴퓨터·태블릿 — 휴대폰은 권장 목록에 없음 [공식 S01 4.22]",
-    "기기 API에 인증이 없다는 커뮤니티 보고 [S81] → 공용 Wi-Fi에서는 Authorize with PIN On·New Connection Attempts = DENY, 쓰고 나면 Remote를 끔 [추론]"
+    "공식 권장은 7\" 이상 컴퓨터·태블릿 · 휴대폰은 권장 목록에 없음 [공식 S01 4.22]",
+    "기기 API 인증 없음 (커뮤니티 보고 [S81]) → 공용 Wi-Fi에서는 Authorize with PIN On · New Connection Attempts = DENY · 사용 후 Remote 끔 [추론]"
    ],
    "sources": [
     "S01 4.19.5",
@@ -1125,7 +1125,7 @@
    "title": "파일 옮기기 (USB Transfer·Dropbox·Cloud)",
    "minFw": null,
    "what": "Rig·Preset·IR·Clone·NAM 파일 이동",
-   "why": "백업과 22 문서 Rig 파일 분석(원본 샘플) — 비공개 백업은 컴퓨터 USB Transfer뿐",
+   "why": "백업과 22 문서 Rig 파일 분석(원본 샘플) · 비공개 백업은 컴퓨터 USB Transfer뿐",
    "menu": "USB: 컴퓨터에 'HeadRush' 저장장치 / 메뉴 > Browse (Dropbox) / 메뉴 > HeadRush Cloud",
    "steps": [
     {
@@ -1139,12 +1139,12 @@
      "fail": "22 문서 P2"
     },
     {
-     "do": "Cloud: QR 로그인 → 다운로드 (업로드는 올리는 즉시 공개 — 백업 수단이 아님 [공식 S68])",
+     "do": "Cloud: QR 로그인 → 다운로드 (업로드는 올리는 즉시 공개 · 백업 수단이 아님 [공식 S68])",
      "ok": "—",
      "fail": "—"
     },
     {
-     "do": "백업: USB Transfer로 Rig·Setlist·Preset·Clone·IR·Loop와 NAM 파일까지 복사 — 공식 백업 목록에 NAM이 없음 [공식 S02]",
+     "do": "백업: USB Transfer로 Rig·Setlist·Preset·Clone·IR·Loop와 NAM 파일까지 복사 · 공식 백업 목록에 NAM이 없음 [공식 S02]",
      "ok": "컴퓨터에 기기와 같은 폴더 구조",
      "fail": "USB 메모리는 쓸 수 없음 (USB-A 단자 없음) [공식 S06]"
     }
@@ -1157,7 +1157,7 @@
    ],
    "expect": "백업·이동",
    "conflicts": [
-    "임의로 만든 .rig 파일 생성 금지 — 원본 샘플 분석 전 (22 문서)"
+    "임의로 만든 .rig 파일 생성 금지 · 원본 샘플 분석 전 (22 문서)"
    ],
    "sources": [
     "S01 4.8",
@@ -1177,7 +1177,7 @@
    "minFw": null,
    "what": "Flex Prime·THR-II 펌웨어 확인과 업데이트",
    "why": "기능 유무가 펌웨어에 따라 다름 (08·06 문서)",
-   "menu": "Flex: Global Settings > Info / 메뉴 > Firmware Update (Wi-Fi 또는 컴퓨터) — THR: 본체 TAP 누른 채 전원 ON(확인 시도 — 1세대 THR 방법 [S63], THR-II 매뉴얼 미기재, H-22), PC THR Remote(업데이트)",
+   "menu": "Flex: Global Settings > Info · 메뉴 > Firmware Update (Wi-Fi·컴퓨터) · THR: TAP 누른 채 전원 ON (1세대 THR 방법 [S63], H-22) · PC THR Remote",
    "steps": [
     {
      "do": "Flex: Info에서 버전 확인",
@@ -1187,12 +1187,12 @@
     {
      "do": "Flex: 메뉴 > Firmware Update (Wi-Fi)",
      "ok": "—",
-     "fail": "업데이트 전 백업 (A02, NAM 포함) — USB 업데이트는 컴퓨터를 꽂기 전에 Firmware Update 모드 (USB Transfer 모드와 혼동 금지 [S74])"
+     "fail": "업데이트 전 백업 (A02, NAM 포함) · USB 업데이트는 컴퓨터를 꽂기 전에 Firmware Update 모드 (USB Transfer 모드와 혼동 금지 [S74])"
     },
     {
-     "do": "THR: TAP만 누른 채 전원 ON → LED 표시 확인 시도 — 1세대 THR 방법 [S63], THR-II 매뉴얼에는 없음 (미확인, H-22)",
+     "do": "THR: TAP만 누른 채 전원 ON → LED 표시 확인 시도 · 1세대 THR 방법 [S63], THR-II 매뉴얼에는 없음 (미확인, H-22)",
      "ok": "버전 숫자 표시 (THR-II에서 되는지는 미확인)",
-     "fail": "표시가 없으면 THR Remote(PC)에서 확인. 전원을 끄고 다시 켜면 일반 모드로 돌아온다고 봄 [추론]. 함께 누르면 안 되는 조합: TAP + USER MEMORY 1 = 업데이트 모드 [공식 S24], USER MEMORY 1+3+5 = 사용자 메모리 공장 초기화 [공식 S20], Wireless는 TAP/TUNER를 누른 채 전원을 끄면 ECO 설정 전환 [공식 S20] → TAP을 놓은 뒤 전원을 끔"
+     "fail": "표시 없음 → THR Remote(PC)에서 확인 · 재부팅 시 일반 모드 [추론] · 금지 조합: TAP+USER MEMORY 1 = 업데이트 모드 [공식 S24] · USER MEMORY 1+3+5 = 메모리 초기화 [공식 S20] · Wireless TAP/TUNER 누른 채 전원 OFF = ECO 전환 [공식 S20]"
     },
     {
      "do": "THR Wireless: 하부 원형 표식 확인 → 없으면 PC 확보 시 본체 업데이트 1순위 (06 문서)",
@@ -1208,7 +1208,7 @@
    ],
    "expect": "버전 기록",
    "conflicts": [
-    "공장 초기화(전원 켤 때 FS2+FS3)는 Rig·설정 전부 삭제 [공식 S06] — 익스프레션 캘리브레이션(인코더 + FS2)과 혼동 금지",
+    "공장 초기화(전원 켤 때 FS2+FS3)는 Rig·설정 전부 삭제 [공식 S06] · 익스프레션 캘리브레이션(인코더 + FS2)과 혼동 금지",
     "4.1.1 이후로 업데이트했다면 블루투스 기기를 다시 페어링 [공식 S02]"
    ],
    "sources": [
@@ -1239,7 +1239,7 @@
      "fail": "—"
     },
     {
-     "do": "Main 노브를 먼저 낮춤 → NAM 블록 → Model 선택 → 보정 메타데이터가 있으면 Calibrate Input On + Output Mode = Calibrated, 없으면 Normalize(피크 기준)",
+     "do": "Main 노브 먼저 낮춤 → NAM 블록 → Model → 보정 메타데이터 있음: Calibrate Input On + Output Mode Calibrated · 없음: Normalize(피크 기준)",
      "ok": "—",
      "fail": "—"
     },
@@ -1252,7 +1252,7 @@
    "values": [
     {
      "name": "개수 한도",
-     "meaning": "A2 Full 2 / Lite 4 / A1 1 per Rig (5.2.0, 5.1.0은 1개) [공식 S01·S02] — A1 종류 Standard·Lite·Feather·Nano, 5.1 NAM FAQ의 \"A2만\" 문구와 어긋남 [실기확인]"
+     "meaning": "Rig당 A2 Full 2 · Lite 4 · A1 1 (5.2.0, 5.1.0은 1) [공식 S01·S02] · A1 Standard·Lite·Feather·Nano · 5.1 NAM FAQ \"A2만\" 문구와 불일치 [실기확인]"
     },
     {
      "name": "자동 Lite",
@@ -1262,7 +1262,7 @@
    "expect": "캡처 음색",
    "conflicts": [
     "NAM이 있는 Rig는 Rig 전환 잔향 불가 [공식 S01]",
-    "기본 학습 과정과 분리 — 실기 확인 전 곡별 Rig에 넣지 않음",
+    "기본 학습 과정과 분리 · 실기 확인 전 곡별 Rig에 넣지 않음",
     "NAM으로 만든 페달 캡처도 NAM 개수에 들어감 → NAM 앰프 앞 드라이브는 내장 모델·클론이 효율적 [사용자 S80·리뷰 S77]"
    ],
    "sources": [
@@ -1299,7 +1299,7 @@
     "Auto Power Off 해제: USER MEMORY 1·2·4 동시 길게",
     "Extended Stereo: TAP/TUNER 3초 이상 (기본 On, 전원을 꺼도 유지) / THR PHONES에 헤드폰을 꽂으면 스피커가 꺼짐",
     "기타 입력(방식 C)은 Classic 모드 FLAT",
-    "펌웨어 버전: 본체 TAP 누른 채 전원 ON으로 확인 시도 (미확인 — 1세대 THR 방법, H-22). 금지 조합: TAP+USER MEMORY 1 = 업데이트 모드, USER MEMORY 1+3+5 = 메모리 초기화, Wireless는 TAP/TUNER 누른 채 전원 OFF = ECO 전환. 업데이트는 PC"
+    "펌웨어 버전: TAP 누른 채 전원 ON (미확인, 1세대 THR 방법, H-22) · 금지 조합: TAP+USER MEMORY 1 = 업데이트 모드 · USER MEMORY 1+3+5 = 메모리 초기화 · Wireless TAP/TUNER 누른 채 전원 OFF = ECO 전환 · 업데이트는 PC"
    ]
   },
   {
@@ -1318,7 +1318,7 @@
     "드럼머신: FS1 길게 → FS3 → FS2",
     "Practice Tool: FS1 길게 → FS3 → FS2 길게",
     "튜너: FS3 길게, 튜너 화면에서 FS1 = 원음 뮤트, FS2 = 탭 템포(Current Rig만, 곡별 Rig는 Fixed), FS3 = 나가기",
-    "Rig 넘기기: Stomp 모드 FS1+FS2 동시 = 이전 Rig, FS2+FS3 = 다음 Rig / Rig 모드에서는 같은 동시 누름이 3개 묶음 이동 / Setlist 모드는 FS2·FS3 = 이전·다음 세트리스트 [공식 S01 4.5.1~4.5.4] — On Press에서 동시 누름 동작은 미확인 (H-23)"
+    "Rig 넘기기: Stomp FS1+FS2 = 이전 · FS2+FS3 = 다음 · Rig 모드 = 3개 묶음 이동 · Setlist 모드 FS2·FS3 = 이전·다음 세트리스트 [공식 S01 4.5.1~4.5.4] · On Press 동시 누름 미확인 (H-23)"
    ]
   },
   {
@@ -1336,7 +1336,7 @@
    "t": "공연 전 점검",
    "s": [
     "Main Out Level: FOH·FRFR·인터페이스 = Line, 기타 앰프 = Amp (L·R 공통)",
-    "모든 Rig 저장 — 이름 옆 *가 남으면 Rig 전환 때 저장 창이 떠 멈춤",
+    "모든 Rig 저장 · 이름 옆 *가 남으면 Rig 전환 때 저장 창이 떠 멈춤",
     "USB Audio Off (켜면 잔향 스필오버가 꺼짐), FX Loop Rig도 스필오버 없음",
     "Main 노브는 FOH와 헤드폰을 함께 움직임 → 공연 중 고정, 개인 음량은 IEM·헤드폰 앰프로",
     "Bluetooth는 반주를 쓸 때만, Remote는 공용 Wi-Fi에서 PIN On·DENY·끝나면 Off",

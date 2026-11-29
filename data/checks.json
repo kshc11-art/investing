@@ -108,8 +108,8 @@
       "입력 클리핑·게이트",
       "Flex 입력단 문제 분리",
       "Input Gain 0 dB, Gate Thrsh −120 dB(사실상 끔), 6번 현 강하게",
-      "In 화면 입력 미터가 끝까지 차지 않음, 여운이 자연 감쇠 — 이 미터는 Input Gain 앞 신호 [공식 S01 4.4.2]",
-      "미터 꽉 참 → 기타 볼륨·픽업 높이를 낮춤 (Input Gain을 내려도 이 미터는 그대로, Input Gain 효과는 첫 블록 Advanced Block Edit 입력 미터로 확인) / 게이트 켰을 때만 튐 → Gate 시간 늘림",
+      "In 화면 입력 미터가 끝까지 차지 않음, 여운이 자연 감쇠 · 이 미터는 Input Gain 앞 신호 [공식 S01 4.4.2]",
+      "미터 꽉 참 → 기타 볼륨·픽업 높이 낮춤 (Input Gain과 무관) · Input Gain 효과는 첫 블록 Advanced Block Edit 입력 미터 · 게이트 켤 때만 튐 → Gate 시간 늘림",
       "미터에 클립 표시 방식 [실기확인]"
      ],
      "record": [
@@ -177,7 +177,7 @@
       "다이내믹 처리의 영향",
       "컴프 On/Off, EQ를 앰프 앞/뒤로 이동",
       "차이 작음",
-      "컴프 On에서만 통통 튐 → 먼저 증상이 **어택 직후(수십 ms)**인지 **여운(수백 ms)의 펌핑**인지 구분 → Attack/Release가 있는 컴프면 해당 구간만 조정, Gray Comp는 Sustain을 낮춤 (10 문서) [추론]",
+      "컴프 On에서만 튐 → 증상 구분: **어택 직후(수십 ms)** 또는 **여운 펌핑(수백 ms)** → Attack/Release 조정 · Gray Comp는 Sustain 낮춤 (10 문서) [추론]",
       "—"
      ],
      "record": [
@@ -192,7 +192,7 @@
      "cells": [
       "헤드폰 비교 (**보류**, 조건부)",
       "스피커·방 영향 배제",
-      "보류 사유: 보유 Britz ANC1000XL3의 3.5 mm 단자는 마이크 아이콘, USB-C는 USB Audio 표시 [사용자·판매처 S65] → 아날로그 헤드폰 입력 확인 전 사용 금지 (H-25). 아날로그 3.5 mm 헤드폰을 확보하면 Flex PHONES에 연결해 같은 Rig·같은 음량으로 비교",
+      "보류: Britz ANC1000XL3 3.5 mm 단자는 마이크 아이콘 · USB-C는 USB Audio [사용자·판매처 S65] → 아날로그 입력 확인 전 사용 금지 (H-25) · 아날로그 헤드폰 확보 시 Flex PHONES에 연결해 같은 Rig·음량 비교",
       "헤드폰에서는 자연스러움 → THR·방 원인",
       "헤드폰에서도 부풂 → 기타·Flex 원인",
       "보류 중에는 E08(AUX 기준 음원)·E12(위치)를 먼저. 소비자용 헤드폰도 저역 강조 경향"
@@ -313,7 +313,7 @@
     {
      "id": "H-02",
      "cells": [
-      "Global EQ가 헤드폰 출력(방식 A)과 USB 1·2채널 녹음에도 걸리는지 — 매뉴얼은 1/4\" 출력 대상만 기재 [공식 S01 4.18]",
+      "Global EQ가 헤드폰 출력(방식 A)과 USB 1·2채널 녹음에도 걸리는지 · 매뉴얼은 1/4\" 출력 대상만 기재 [공식 S01 4.18]",
       "05·07·10"
      ]
     },
@@ -348,7 +348,7 @@
     {
      "id": "H-07",
      "cells": [
-      "Scene의 Doubling Switch만으로 앰프·캐비닛 A/B가 함께 바뀌는지, 전환 끊김 — 4.0.0 노트는 \"풋스위치 또는 Scene\"으로 전환 가능 [공식 S05], 매뉴얼 4.1.4는 풋스위치 할당만 기재",
+      "Scene의 Doubling Switch만으로 앰프·캐비닛 A/B가 함께 바뀌는지, 전환 끊김 · 4.0.0 노트는 \"풋스위치 또는 Scene\"으로 전환 가능 [공식 S05], 매뉴얼 4.1.4는 풋스위치 할당만 기재",
       "15·19"
      ]
     },
@@ -405,14 +405,14 @@
     {
      "id": "H-15",
      "cells": [
-      "Hold Functions의 View가 뱅크를 바꾸지 않는지 확인만 — 문서상 On Press에서 Bank B로 가는 길은 MIDI CC#20·CC#24~26뿐 [공식 S05·S01 4.21]",
+      "Hold Functions의 View가 뱅크를 바꾸지 않는지 확인만 · 문서상 On Press에서 Bank B로 가는 길은 MIDI CC#20·CC#24~26뿐 [공식 S05·S01 4.21]",
       "15"
      ]
     },
     {
      "id": "H-16",
      "cells": [
-      "컴퓨터 브라우저로 headrushflexprime.local의 /api/v1·/subtree 읽기 전용 조회 (Core에서 관찰된 API [커뮤니티 S12] — 쓰기 시험 금지)",
+      "컴퓨터 브라우저로 headrushflexprime.local의 /api/v1·/subtree 읽기 전용 조회 (Core에서 관찰된 API [커뮤니티 S12] · 쓰기 시험 금지)",
       "22 P3"
      ]
     },
@@ -426,21 +426,21 @@
     {
      "id": "H-18",
      "cells": [
-      "iPhone Safari로 Remote Editor 사용 가능 여부 (headrushflexprime.local 또는 IP로 편집·저장 — 공식 권장은 7\" 이상 컴퓨터·태블릿 [공식 S01 4.22])",
+      "iPhone Safari로 Remote Editor 사용 가능 여부 (headrushflexprime.local 또는 IP로 편집·저장 · 공식 권장은 7\" 이상 컴퓨터·태블릿 [공식 S01 4.22])",
       "22 P1"
      ]
     },
     {
      "id": "H-19",
      "cells": [
-      "튜너에 들어간 직후 원음 뮤트 기본 상태 — FS1·Mute로 켜고 끄기, FS2 탭 템포는 매뉴얼 4.13에 있음 [공식 S01]",
+      "튜너에 들어간 직후 원음 뮤트 기본 상태 · FS1·Mute로 켜고 끄기, FS2 탭 템포는 매뉴얼 4.13에 있음 [공식 S01]",
       "14·15"
      ]
     },
     {
      "id": "H-20",
      "cells": [
-      "휴대폰 매뉴얼을 Claude 앱(아티팩트 링크)·iPhone Safari·파일 앱 미리보기에서 열어 검색·Scene·진단 기록·복사·파일로 저장·가져오기 확인, 다시 열었을 때와 다른 기기에서 기록이 이어지는지(계정 저장소), 화면 위쪽이 앱 막대에 가리지 않는지",
+      "휴대폰 매뉴얼 동작: Claude 앱(아티팩트)·Safari·파일 앱 미리보기에서 검색·Scene·진단 기록·복사·저장·가져오기 · 재실행·다른 기기에서 기록 유지(계정 저장소) · 상단 가림 여부",
       "web/"
      ]
     },
@@ -454,14 +454,14 @@
     {
      "id": "H-22",
      "cells": [
-      "THR-II 펌웨어 버전을 본체(TAP 누른 채 전원 ON — 1세대 THR 방법 [S63], THR-II 매뉴얼 미기재)로 확인할 수 있는지, 표시 형식 — 금지 조합: TAP + USER MEMORY 1(업데이트 모드), USER MEMORY 1+3+5(메모리 초기화), Wireless TAP/TUNER 누른 채 전원 OFF(ECO 전환)",
+      "THR-II 펌웨어 버전을 본체(TAP 누른 채 전원 ON · 1세대 THR 방법 [S63], THR-II 매뉴얼 미기재)로 확인할 수 있는지, 표시 형식 · 금지 조합: TAP + USER MEMORY 1(업데이트 모드), USER MEMORY 1+3+5(메모리 초기화), Wireless TAP/TUNER 누른 채 전원 OFF(ECO 전환)",
       "05·06"
      ]
     },
     {
      "id": "H-23",
      "cells": [
-      "On Press에서 쓸 수 없는 Hold 기능의 범위(모드 메뉴·튜너·루퍼·드럼머신·Practice Tool), Stomp 모드 FS1+FS2·FS2+FS3 동시 누름(이전·다음 Rig) 동작 여부 — 동시에 밟을 때 개별 스위치(Scene)도 함께 켜지는지, Setlist 순서대로 다음 Rig로 가는지, 터치스크린·Hold Functions 할당 대체 경로",
+      "On Press에서 불가한 Hold 기능 범위(모드 메뉴·튜너·루퍼·드럼머신·Practice Tool) · Stomp FS1+FS2·FS2+FS3 동시 누름(이전·다음 Rig) 동작 · 동시 누름 시 개별 스위치(Scene) 동작 · Setlist 순서 이동 · 대체 경로",
       "07·13·15"
      ]
     },
@@ -500,7 +500,7 @@
     {
      "id": "H-28",
      "cells": [
-      "Scene의 블록 Preset 로드가 저장 안 됨(*) 표시를 띄우는지 — *면 다른 Rig를 부를 때 저장 대화상자로 전환이 멈춤 [공식 S01 4.3.4]",
+      "Scene의 블록 Preset 로드가 저장 안 됨(*) 표시를 띄우는지 · *면 다른 Rig를 부를 때 저장 대화상자로 전환이 멈춤 [공식 S01 4.3.4]",
       "07·15"
      ]
     },
@@ -528,14 +528,14 @@
     {
      "id": "H-32",
      "cells": [
-      "아이폰 USB 오디오 인식 — USB-C–USB-B 케이블, GarageBand 입력 장치 이름, 1·2채널(처리음)·3채널(드라이) 선택",
+      "아이폰 USB 오디오 인식 · USB-C–USB-B 케이블, GarageBand 입력 장치 이름, 1·2채널(처리음)·3채널(드라이) 선택",
       "21"
      ]
     },
     {
      "id": "H-33",
      "cells": [
-      "File Browser에서 Dropbox로 내보내기(Export) 버튼이 있는지 — 있으면 아이폰만으로 .rig를 꺼내는 유일한 길",
+      "File Browser에서 Dropbox로 내보내기(Export) 버튼이 있는지 · 있으면 아이폰만으로 .rig를 꺼내는 유일한 길",
       "21·22"
      ]
     },
@@ -549,35 +549,35 @@
     {
      "id": "H-35",
      "cells": [
-      "블록(OUT 등) 설정 화면 안의 Save가 Rig가 아니라 블록 프리셋을 저장하는지 — 구형 기종 문서의 경고 [공식 S74]",
+      "블록(OUT 등) 설정 화면 안의 Save가 Rig가 아니라 블록 프리셋을 저장하는지 · 구형 기종 문서의 경고 [공식 S74]",
       "07·24"
      ]
     },
     {
      "id": "H-36",
      "cells": [
-      "Setlist 모드에서 FS1로 셋리스트에 들어간 뒤 풋스위치 모드가 무엇이 되는지(Rig·Stomp·Setlist 유지), FS1 길게(All Rigs) 뒤도 같은지 — 매뉴얼 4.5.4·4.9는 진입만 기재 [공식 S01]. 가상 기기는 Rig 모드로 표시",
+      "Setlist 진입(FS1) 뒤 풋스위치 모드(Rig·Stomp·Setlist 유지) · FS1 길게(All Rigs) 뒤도 동일 여부 · 4.5.4·4.9는 진입만 기재 [공식 S01] · 가상 기기는 Rig 모드 표시",
       "07·21"
      ]
     },
     {
      "id": "H-37",
      "cells": [
-      "경로 아이콘으로 Straight ↔ Middle Split 3-4-3·5-3-3·7-2-3 ↔ Immediate Split을 바꿀 때 기존 블록이 어느 칸으로 가는지, 이름 옆 * 가 뜨는지, MIX 앞뒤로 끌어 옮길 수 있는 범위 — 4.3.2는 경로 모양만 기재. 가상 기기는 칸 번호 순서 유지",
+      "경로 변경(Straight ↔ Middle Split ↔ Immediate Split) 시 블록 위치 · * 표시 · MIX 앞뒤 이동 범위 · 4.3.2는 경로 모양만 기재 · 가상 기기는 칸 번호 유지",
       "07·21"
      ]
     },
     {
      "id": "H-38",
      "cells": [
-      "잔향 4조합: Rig TAIL On/Off × 블록 Tails On/Off에서 블록 Off와 Rig 전환 때 잔향이 이어지는지 (매뉴얼 4.1.3은 두 설정이 서로 영향을 주지 않는다고만 기재), FX Loop·USB Audio·NAM 있을 때 끊김",
+      "잔향 4조합: Rig TAIL On/Off × 블록 Tails On/Off에서 블록 Off·Rig 전환 시 잔향 유지 여부 (4.1.3은 상호 영향 없음만 기재) · FX Loop·USB Audio·NAM 사용 시 끊김",
       "07·18·21"
      ]
     },
     {
      "id": "H-39",
      "cells": [
-      "FS1을 Momnt 블록으로 지정했을 때 FS1 길게(풋스위치 모드 선택)도 막히는지 — 4.6.1은 \"그 스위치의 기본 Hold 기능이 꺼짐(예: FS2 Looper)\"만 기재. 막히면 모드를 바꾸는 다른 길(MIDI CC·화면) 확인",
+      "FS1 Momnt 지정 시 FS1 길게(모드 선택) 차단 여부 · 4.6.1은 기본 Hold 기능 꺼짐만 기재 (예: FS2 Looper) · 차단 시 다른 경로(MIDI CC·화면) 확인",
       "07·15·21"
      ]
     }
@@ -605,7 +605,7 @@
     {
      "id": "S-02",
      "cells": [
-      "CPU 미터 85 % 이하 (Doubler·ReValver·피치 블록 동시) — 85 %는 프로젝트 안전 여유값 [추론], 매뉴얼은 100 %에서 경고 [공식 S01]",
+      "CPU 미터 85 % 이하 (Doubler·ReValver·피치 블록 동시) · 85 %는 프로젝트 안전 여유값 [추론], 매뉴얼은 100 %에서 경고 [공식 S01]",
       "전 Rig"
      ],
      "perRig": "all"
@@ -769,7 +769,7 @@
     {
      "id": "N-03",
      "cells": [
-      "Dropbox·USB로 가져온 Rig에 NAM 파일이 같이 들어오는지 — 예상: 같이 오지 않음 (IR·클론처럼 파일 이름으로 참조 [추론, 커뮤니티 S12])",
+      "Dropbox·USB로 가져온 Rig에 NAM 파일이 같이 들어오는지 · 예상: 같이 오지 않음 (IR·클론처럼 파일 이름으로 참조 [추론, 커뮤니티 S12])",
       "HARDWARE TEST REQUIRED"
      ]
     },

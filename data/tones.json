@@ -2,14 +2,14 @@
  "schema": "tones/0.3",
  "status": "DOCUMENT / HARDWARE TEST REQUIRED — every value is an experimental starting point [실험값]; block names are checked against data/flexprime_models.json by tools/build.py",
  "common": {
-  "input": "Input Gain 0.0 dB에서 시작, 6번 현을 세게 쳐도 In 미터가 끝까지 차지 않게 — 이 미터는 Input Gain 앞이라 꽉 차면 기타 볼륨·픽업 높이부터 (07 문서 F05)",
+  "input": "Input Gain 0.0 dB에서 시작, 6번 현을 세게 쳐도 In 미터가 끝까지 차지 않게 · 이 미터는 Input Gain 앞이라 꽉 차면 기타 볼륨·픽업 높이부터 (07 문서 F05)",
   "gate": "게이트는 고게인 레시피만 사용, 나머지는 Gate Thrsh를 낮게(사실상 끔)",
   "output": "Out > Rig Vol 0.0 dB 기준, 레시피 간 음량은 Rig Vol로 맞춤 (CORE-ALT-LITE A1 대비 ±1 dB 목표)",
   "room": "방식 A(PHONES → THR AUX)로 들을 때 마지막 슬롯에 Para EQ 프리셋 ROOM-THR (수동 블록)",
   "thr": "AUDIO 12~2시 고정, 음량은 Flex Main (05 문서 3.2)",
-  "realAmp": "앰프의 기타 입력(INPUT)에 연결할 때: Amp·Cab 블록을 끄고(또는 삭제) 앰프 앞 페달 블록만 사용, Main Out Level = Amp(+6 dBu) [공식 S01] — 앰프의 FX Return(파워앰프 입력)에 넣을 때: Amp 블록은 켜 두고 Cab 블록(또는 IR)만 끔 — 실제 앰프의 프리앰프를 건너뛰므로 Flex의 Amp 블록이 프리앰프 역할 [추론]",
+  "realAmp": "앰프의 기타 입력(INPUT)에 연결할 때: Amp·Cab 블록을 끄고(또는 삭제) 앰프 앞 페달 블록만 사용, Main Out Level = Amp(+6 dBu) [공식 S01] · 앰프의 FX Return(파워앰프 입력)에 넣을 때: Amp 블록은 켜 두고 Cab 블록(또는 IR)만 끔 · 실제 앰프의 프리앰프를 건너뛰므로 Flex의 Amp 블록이 프리앰프 역할 [추론]",
   "verify": "① 입력 미터 확인 ② 켜고 끈 음량 비교 ③ CPU 미터 ④ 원하는 음색과 청취 비교 → 웹 진단 기록",
-  "scenes": "레시피는 단일 음색(Scene 1개)의 출발점 — 곡 Rig로 만들 때 Scene 표는 19 문서 서식, 블록 상태 규칙은 15 문서 R1~R6"
+  "scenes": "레시피는 단일 음색(Scene 1개)의 출발점 · 곡 Rig로 만들 때 Scene 표는 19 문서 서식, 블록 상태 규칙은 15 문서 R1~R6"
  },
  "groups": {
   "clean": "클린 계열",
@@ -21,7 +21,7 @@
    "id": "C01",
    "group": "clean",
    "name": "Transparent Clean",
-   "purpose": "기타 원음 성격 그대로 — 이펙트 실험의 기준음",
+   "purpose": "기타 원음 성격 그대로 · 이펙트 실험의 기준음",
    "pickup": "중간(넥+브릿지) 또는 넥",
    "guitar": "볼륨 10, 톤 8",
    "tuning": "표준",
@@ -145,7 +145,7 @@
    "exp": "EXP A Volume (Advanced) 선택",
    "stereo": "모노",
    "dsp": "낮음",
-   "note": "고역을 기타 톤 노브로 줄이고 앰프 Bass는 과하지 않게 — 6번 현 부풂 주의"
+   "note": "고역을 기타 톤 노브로 줄이고 앰프 Bass는 과하지 않게 · 6번 현 부풂 주의"
   },
   {
    "id": "C05",
@@ -216,7 +216,7 @@
     ]
    ],
    "exp": "없음",
-   "stereo": "스테레오 (Width) — 방식 A로 유지",
+   "stereo": "스테레오 (Width) · 방식 A로 유지",
    "dsp": "낮음",
    "note": "합주에서는 Depth를 낮춰 음정 흔들림을 줄임"
   },
@@ -374,7 +374,7 @@
    "exp": "대안: Autoswell 대신 Volume 블록 + EXP A (Engage Tuner when Vol. is at 0% = Off)",
    "stereo": "스테레오 가능",
    "dsp": "중간",
-   "note": "자동 스웰과 페달 스웰은 추적 방식이 다름 — 둘 다 시험해 기록 (S-10)"
+   "note": "자동 스웰과 페달 스웰은 추적 방식이 다름 · 둘 다 시험해 기록 (S-10)"
   },
   {
    "id": "C11",
@@ -447,7 +447,7 @@
    "exp": "없음",
    "stereo": "모노",
    "dsp": "낮음",
-   "note": "기타 볼륨 반응이 핵심 — 컴프를 넣지 않음"
+   "note": "기타 볼륨 반응이 핵심 · 컴프를 넣지 않음"
   },
   {
    "id": "D02",
@@ -755,7 +755,7 @@
    "pre": [
     [
      "Round Fuzz",
-     "Fuzz 70, Volume 50 — 체인 맨 앞"
+     "Fuzz 70, Volume 50 · 체인 맨 앞"
     ]
    ],
    "amp": [
@@ -810,7 +810,7 @@
    "exp": "없음",
    "stereo": "모노",
    "dsp": "낮음",
-   "note": "Fuzz Factory 모델 없음 — Stab·Comp 노브의 발진·벨크로 소리는 재현 불가, 근사일 뿐 (Muse 곡 공통 한계)"
+   "note": "Fuzz Factory 모델 없음 · Stab·Comp 노브의 발진·벨크로 소리는 재현 불가, 근사일 뿐 (Muse 곡 공통 한계)"
   },
   {
    "id": "D12",
@@ -1062,7 +1062,7 @@
    "pre": [
     [
      "Wham",
-     "Mode + 1 Oct, EXP A Auto-Engage — 체인 맨 앞"
+     "Mode + 1 Oct, EXP A Auto-Engage · 체인 맨 앞"
     ],
     [
      "Jimmy OD",
@@ -1381,7 +1381,7 @@
    "exp": "없음",
    "stereo": "모노 출발",
    "dsp": "낮음",
-   "note": "Mix 100은 원음이 사라짐 — 합주에서는 50부터"
+   "note": "Mix 100은 원음이 사라짐 · 합주에서는 50부터"
   },
   {
    "id": "L13",
@@ -1424,7 +1424,7 @@
    "exp": "EXP A = Ring Mod 주파수 (파라미터 확인)",
    "stereo": "모노",
    "dsp": "중간",
-   "note": "음량이 갑자기 커질 수 있음 — THR AUDIO를 낮춘 상태에서 시작"
+   "note": "음량이 갑자기 커질 수 있음 · THR AUDIO를 낮춘 상태에서 시작"
   },
   {
    "id": "L14",
@@ -1434,7 +1434,7 @@
    "pickup": "곡에 따라",
    "guitar": "곡에 따라",
    "tuning": "표준 (실제)",
-   "virtual": "Drop Tune Down 1, Mix 100, Refined — 체인 맨 앞",
+   "virtual": "Drop Tune Down 1, Mix 100, Refined · 체인 맨 앞",
    "pre": [
     [
      "Drop Tune",
@@ -1469,7 +1469,7 @@
    "pickup": "곡에 따라",
    "guitar": "곡에 따라",
    "tuning": "표준 (실제)",
-   "virtual": "Drop Tune Down 2, Mix 100, Refined — 체인 맨 앞",
+   "virtual": "Drop Tune Down 2, Mix 100, Refined · 체인 맨 앞",
    "pre": [
     [
      "Drop Tune",

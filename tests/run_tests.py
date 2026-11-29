@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run_tests.py v0.4.0 - runs every automated check of the project and writes
+"""run_tests.py v0.4.2 - runs every automated check of the project and writes
 the raw log to tests/results/latest.txt. The validator fixtures (65 small rigs, each
 the BASE rig below with one change) are generated into a temporary folder at run time
 (v0.3.1: tests/fixtures/ and make_fixtures.py were folded into this file).
@@ -408,11 +408,21 @@ def main():
     global FIXDIR
     FIXDIR = tempfile.mkdtemp(prefix="flexrig-fixtures-")
     nfix = write_fixtures(FIXDIR)
-    log("# run_tests v0.4.0 log")
+    log("# run_tests v0.4.2 log")
     log("- time (UTC): %s" % datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
     log("- python: %s on %s" % (platform.python_version(), platform.platform()))
     log("- scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered")
     log("- fixtures: %d generated in a temporary folder" % nfix)
+    # GPT review C23: say exactly which build was tested (commit and page hash), not only how many checks ran
+    import hashlib
+    page = os.path.join(ROOT, "web", "index.html")
+    log("- web/index.html sha256: %s (%d bytes)" % (hashlib.sha256(open(page, "rb").read()).hexdigest(), os.path.getsize(page)))
+    try:
+        head = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+        dirty = subprocess.run(["git", "-C", ROOT, "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+        log("- git HEAD: %s%s" % (head or "?", " + uncommitted changes" if dirty else ""))
+    except OSError:
+        log("- git HEAD: not available")
     t1()
     t2()
     t3()

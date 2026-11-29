@@ -37,9 +37,9 @@
 
 | 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
 |---|---|---|---|---|
-| 1 | Black Wah (MXR® Cry Baby) | Auto-Engage (EXP A) | 와우 (EXP A, Auto-Engage) — Off Pos Toe Up(힐)에서 바이패스, 움직이면 켜짐은 [추론] | Level 기본값 |
+| 1 | Black Wah (MXR® Cry Baby) | Auto-Engage (EXP A) | 와우 (EXP A, Auto-Engage) · Off Pos Toe Up(힐)에서 바이패스, 움직이면 켜짐은 [추론] | Level 기본값 |
 | 2 | Gray Comp (Ross® Compressor) | Scene | 클린 균일화 (AMBIENT·LEAD) | 프리셋 COMP-ROSS |
-| 3 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | 수동 (No Change) | 저역 정리 — 수동 블록: 04 진단 결과에 따라 켜고 Rig 저장 (기본값으로 고정하지 않음) | 프리셋 PRE-LOW |
+| 3 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | 수동 (No Change) | 저역 정리 · 수동 블록: 04 진단 결과에 따라 켜고 Rig 저장 (기본값으로 고정하지 않음) | 프리셋 PRE-LOW |
 | 4 | Tri Fuzz (EHX® Big Muff Pi) | Scene | FUZZ Scene 퍼즈 (Big Muff 계열) | Sustain 60, Tone 45, Volume 50 |
 | 5 | K Drive (Klon® Centaur) | Scene | LEAD Scene 드라이브 (Klon 계열) | Drive 35, Tone 55, Level 60 |
 | 6 | Amp: 66 AC Hi BOOST (Vox® AC30 Top Boost) | Scene | 세 Scene 공통 앰프 (같은 앰프에서 시작) | Gain 30, Treble 55, Bass 40, Out Level 기본값 |
@@ -48,7 +48,7 @@
 | 9 | C2 Chorus (Boss® CE-2 Chorus) | Scene | AMBIENT 흔들림 | Sync Off, Rate 0.8, Depth 30 |
 | 10 | Tape Echo (Maestro® Echoplex EP-3) | Scene | AMBIENT·LEAD 딜레이 (Rig Tempo Current) | Sync On, Delay_Synced 3/16, Feedback 30, Mix 18, Tails On |
 | 11 | AIR Reverb (Pro Tools® AIR Reverb (Plug-in)) | Scene | 공간 (세 Scene 공통) | Mode Hall, Mix 18, Tails On |
-| 12 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | 수동 (No Change) | THR-II·방 보정 — 수동 블록: 방식 A로 THR에 연결할 때 켜고 Rig 저장 | 프리셋 ROOM-THR |
+| 12 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | 수동 (No Change) | THR-II·방 보정 · 수동 블록: 방식 A로 THR에 연결할 때 켜고 Rig 저장 | 프리셋 ROOM-THR |
 <!-- END GENERATED rig:CORE-ALT-LITE:blocks -->
 
 <!-- BEGIN GENERATED rig:CORE-ALT-LITE:scenes -->
@@ -133,20 +133,20 @@
 - 원천: `data/tones.json` (40종) — 블록·앰프·캐비닛·마이크 이름은 build.py가 공식 목록과 대조, 값은 모두 시작값 [실험값], 소리는 HARDWARE TEST REQUIRED
 - 서식: 요약 서식 (레시피마다 목적·픽업·기타 노브·튜닝·체인·시작값·익스프레션·스테레오·DSP·주의). 아래 공통 항목은 모든 레시피에 적용
 
-- Input: Input Gain 0.0 dB에서 시작, 6번 현을 세게 쳐도 In 미터가 끝까지 차지 않게 — 이 미터는 Input Gain 앞이라 꽉 차면 기타 볼륨·픽업 높이부터 (07 문서 F05)
+- Input: Input Gain 0.0 dB에서 시작, 6번 현을 세게 쳐도 In 미터가 끝까지 차지 않게 · 이 미터는 Input Gain 앞이라 꽉 차면 기타 볼륨·픽업 높이부터 (07 문서 F05)
 - Gate: 게이트는 고게인 레시피만 사용, 나머지는 Gate Thrsh를 낮게(사실상 끔)
 - Output·음량 정합: Out > Rig Vol 0.0 dB 기준, 레시피 간 음량은 Rig Vol로 맞춤 (CORE-ALT-LITE A1 대비 ±1 dB 목표)
 - THR 보정: 방식 A(PHONES → THR AUX)로 들을 때 마지막 슬롯에 Para EQ 프리셋 ROOM-THR (수동 블록)
 - THR-II AUX: AUDIO 12~2시 고정, 음량은 Flex Main (05 문서 3.2)
-- 일반 기타 앰프 연결 시: 앰프의 기타 입력(INPUT)에 연결할 때: Amp·Cab 블록을 끄고(또는 삭제) 앰프 앞 페달 블록만 사용, Main Out Level = Amp(+6 dBu) [공식 S01] — 앰프의 FX Return(파워앰프 입력)에 넣을 때: Amp 블록은 켜 두고 Cab 블록(또는 IR)만 끔 — 실제 앰프의 프리앰프를 건너뛰므로 Flex의 Amp 블록이 프리앰프 역할 [추론]
+- 일반 기타 앰프 연결 시: 앰프의 기타 입력(INPUT)에 연결할 때: Amp·Cab 블록을 끄고(또는 삭제) 앰프 앞 페달 블록만 사용, Main Out Level = Amp(+6 dBu) [공식 S01] · 앰프의 FX Return(파워앰프 입력)에 넣을 때: Amp 블록은 켜 두고 Cab 블록(또는 IR)만 끔 · 실제 앰프의 프리앰프를 건너뛰므로 Flex의 Amp 블록이 프리앰프 역할 [추론]
 - 검증 절차: ① 입력 미터 확인 ② 켜고 끈 음량 비교 ③ CPU 미터 ④ 원하는 음색과 청취 비교 → 웹 진단 기록
-- Scene: 레시피는 단일 음색(Scene 1개)의 출발점 — 곡 Rig로 만들 때 Scene 표는 19 문서 서식, 블록 상태 규칙은 15 문서 R1~R6
+- Scene: 레시피는 단일 음색(Scene 1개)의 출발점 · 곡 Rig로 만들 때 Scene 표는 19 문서 서식, 블록 상태 규칙은 15 문서 R1~R6
 
 ### 6.1 클린 계열 — 11종
 
 | ID | 음색 | 목적 | 앰프 (원본) | 픽업 · 기타 | DSP |
 |---|---|---|---|---|---|
-| C01 | Transparent Clean | 기타 원음 성격 그대로 — 이펙트 실험의 기준음 | 65 BLACK SR (Fender® Super Reverb "Blackface") | 중간(넥+브릿지) 또는 넥 · 볼륨 10, 톤 8 | 낮음 |
+| C01 | Transparent Clean | 기타 원음 성격 그대로 · 이펙트 실험의 기준음 | 65 BLACK SR (Fender® Super Reverb "Blackface") | 중간(넥+브릿지) 또는 넥 · 볼륨 10, 톤 8 | 낮음 |
 | C02 | Fender Clean | 맑은 미국식 클린, 스프링 리버브 | 64 BLACK LUX NORM (Fender® Deluxe Reverb (Normal)) | 넥 싱글 · 볼륨 9, 톤 7 | 낮음 |
 | C03 | Vox Clean | 반짝이는 영국식 클린, 피킹에 민감 | 66 AC Hi BOOST (Vox® AC30 Top Boost) | 브릿지 험버커 또는 중간 · 볼륨 8, 톤 9 | 낮음 |
 | C04 | Jazz Clean | 둥글고 어두운 재즈 클린 | 84 J-120H (Roland® Jazz Chorus 120 (Head)) | 넥 싱글 · 볼륨 8, 톤 4~6 | 낮음 |
@@ -184,7 +184,7 @@
 - 체인: **Amp 84 J-120H** (Gain 30, Bass 55, Treble 40) → **Cab 2X12 BLACK PANEL DUO** · RIBBON 121 · On-Axis Off → AIR REVERB (Room, Mix 8)
 - 튜닝: 표준
 - 익스프레션: EXP A Volume (Advanced) 선택 · 스테레오: 모노 · DSP 예상: 낮음 [추론]
-- 주의: 고역을 기타 톤 노브로 줄이고 앰프 Bass는 과하지 않게 — 6번 현 부풂 주의
+- 주의: 고역을 기타 톤 노브로 줄이고 앰프 Bass는 과하지 않게 · 6번 현 부풂 주의
 
 #### C05 Funk Clean
 
@@ -197,7 +197,7 @@
 
 - 체인: Gray Comp (프리셋 COMP-ROSS) → **Amp 84 J-120H** (Gain 30, Bass 45, Treble 55) → **Cab 2X12 BLACK PANEL DUO** · DYN 57 · On-Axis Off → Multi Chorus (Rate 0.8, Depth 40, Mix 50, Width 80) → AIR REVERB (Room, Mix 12)
 - 튜닝: 표준
-- 익스프레션: 없음 · 스테레오: 스테레오 (Width) — 방식 A로 유지 · DSP 예상: 낮음 [추론]
+- 익스프레션: 없음 · 스테레오: 스테레오 (Width) · 방식 A로 유지 · DSP 예상: 낮음 [추론]
 - 주의: 합주에서는 Depth를 낮춰 음정 흔들림을 줄임
 
 #### C07 Sparkling Clean
@@ -226,7 +226,7 @@
 - 체인: Autoswell (Threshold 30, Attack 350, Mode Slow (STR-BOW와 같은 출발점)) → **Amp 64 BLACK LUX NORM** (Gain 30) → **Cab 1X12 BLACK PANEL LUX** · DYN 57 · On-Axis Off → TAPE ECHO (Sync On 1/4, Feedback 40, Mix 25) → AIR REVERB (Hall, Mix 30)
 - 튜닝: 표준
 - 익스프레션: 대안: Autoswell 대신 Volume 블록 + EXP A (Engage Tuner when Vol. is at 0% = Off) · 스테레오: 스테레오 가능 · DSP 예상: 중간 [추론]
-- 주의: 자동 스웰과 페달 스웰은 추적 방식이 다름 — 둘 다 시험해 기록 (S-10)
+- 주의: 자동 스웰과 페달 스웰은 추적 방식이 다름 · 둘 다 시험해 기록 (S-10)
 
 #### C11 Dream Pop Clean
 
@@ -259,7 +259,7 @@
 - 체인: **Amp 59 TWEED DELUXE** (Gain 45, Treble 55) → **Cab 1X12 TWEED LUX** · DYN 57 · On-Axis Off → SPRING REVERB (Mix 12)
 - 튜닝: 표준
 - 익스프레션: 없음 · 스테레오: 모노 · DSP 예상: 낮음 [추론]
-- 주의: 기타 볼륨 반응이 핵심 — 컴프를 넣지 않음
+- 주의: 기타 볼륨 반응이 핵심 · 컴프를 넣지 않음
 
 #### D02 Blues Overdrive
 
@@ -319,7 +319,7 @@
 
 #### D10 Fuzz Face
 
-- 체인: Round Fuzz (Fuzz 70, Volume 50 — 체인 맨 앞) → **Amp 65 J45** (Gain 35) → **Cab 4X12 GREEN 20W** · DYN 57 · On-Axis On → AIR REVERB (Room, Mix 10)
+- 체인: Round Fuzz (Fuzz 70, Volume 50 · 체인 맨 앞) → **Amp 65 J45** (Gain 35) → **Cab 4X12 GREEN 20W** · DYN 57 · On-Axis On → AIR REVERB (Room, Mix 10)
 - 튜닝: 표준
 - 익스프레션: 없음 · 스테레오: 모노 · DSP 예상: 낮음 [추론]
 - 주의: 실제 Fuzz Face의 기타 볼륨 반응(임피던스)까지 같은지는 [실기확인]
@@ -329,7 +329,7 @@
 - 체인: BLACK OP (Distortion 높게, Filter 중간) → Gate (Threshold 높게 (끊기는 질감)) → **Amp 82 LEAD 800 100W** (Gain 30) → **Cab 4X12 GREEN 25W** · DYN 57 · On-Axis On
 - 튜닝: 표준
 - 익스프레션: 없음 · 스테레오: 모노 · DSP 예상: 낮음 [추론]
-- 주의: Fuzz Factory 모델 없음 — Stab·Comp 노브의 발진·벨크로 소리는 재현 불가, 근사일 뿐 (Muse 곡 공통 한계)
+- 주의: Fuzz Factory 모델 없음 · Stab·Comp 노브의 발진·벨크로 소리는 재현 불가, 근사일 뿐 (Muse 곡 공통 한계)
 
 #### D12 Octave Fuzz
 
@@ -395,7 +395,7 @@
 
 #### L04 Whammy Lead
 
-- 체인: Wham (Mode + 1 Oct, EXP A Auto-Engage — 체인 맨 앞) → Jimmy OD (Gain 35) → **Amp 82 LEAD 800 100W** (Gain 45) → **Cab 4X12 GREEN 25W** · DYN 57 · On-Axis On → TAPE ECHO (Sync On 3/16, Mix 12)
+- 체인: Wham (Mode + 1 Oct, EXP A Auto-Engage · 체인 맨 앞) → Jimmy OD (Gain 35) → **Amp 82 LEAD 800 100W** (Gain 45) → **Cab 4X12 GREEN 25W** · DYN 57 · On-Axis On → TAPE ECHO (Sync On 3/16, Mix 12)
 - 튜닝: 표준
 - 익스프레션: EXP A Auto-Engage Wham Pitch 0→100 · 스테레오: 모노 · DSP 예상: 중간 [추론]
 - 주의: ASSASSIN과 같은 방식
@@ -454,26 +454,26 @@
 - 체인: **Amp 64 BLACK LUX NORM** (Gain 30) → **Cab 1X12 BLACK PANEL LUX** · DYN 57 · On-Axis Off → REVERSE DELAY (Mix 100 (원음 없이 역재생만)) → AIR REVERB (Hall, Mix 20)
 - 튜닝: 표준
 - 익스프레션: 없음 · 스테레오: 모노 출발 · DSP 예상: 낮음 [추론]
-- 주의: Mix 100은 원음이 사라짐 — 합주에서는 50부터
+- 주의: Mix 100은 원음이 사라짐 · 합주에서는 50부터
 
 #### L13 Experimental Noise
 
 - 체인: Ring Mod (Mix 50) → 8-BIT CRUSH (중간) → Feedback (Unity 또는 Octave) → **Amp 82 LEAD 800 100W** (Gain 40) → **Cab 4X12 GREEN 25W** · DYN 57 · On-Axis On → RESO DELAY (Mix 25)
 - 튜닝: 표준
 - 익스프레션: EXP A = Ring Mod 주파수 (파라미터 확인) · 스테레오: 모노 · DSP 예상: 중간 [추론]
-- 주의: 음량이 갑자기 커질 수 있음 — THR AUDIO를 낮춘 상태에서 시작
+- 주의: 음량이 갑자기 커질 수 있음 · THR AUDIO를 낮춘 상태에서 시작
 
 #### L14 Half-Step Down
 
 - 체인: Drop Tune (Mode Down 1, Mix 100, Level 0, Refined) → **Amp 82 LEAD 800 100W** (Gain 45) → **Cab 4X12 GREEN 25W** · DYN 57 · On-Axis On → AIR REVERB (Room, Mix 10)
-- 튜닝: 표준 (실제) · 가상 튜닝: Drop Tune Down 1, Mix 100, Refined — 체인 맨 앞
+- 튜닝: 표준 (실제) · 가상 튜닝: Drop Tune Down 1, Mix 100, Refined · 체인 맨 앞
 - 익스프레션: 없음 · 스테레오: 모노 · DSP 예상: 중간 [추론]
 - 주의: 지연·화음 음질 S-05, 대안은 실제로 반음 내린 튜닝 (LEMON-DT 참조)
 
 #### L15 Whole-Step Down
 
 - 체인: Drop Tune (Mode Down 2, Mix 100, Level 0, Refined) → **Amp 97 RB-01B RED** (Gain 50) → **Cab 4X12 CLASSIC 30W** · DYN 57 · On-Axis On → AIR REVERB (Room, Mix 10)
-- 튜닝: 표준 (실제) · 가상 튜닝: Drop Tune Down 2, Mix 100, Refined — 체인 맨 앞
+- 튜닝: 표준 (실제) · 가상 튜닝: Drop Tune Down 2, Mix 100, Refined · 체인 맨 앞
 - 익스프레션: 없음 · 스테레오: 모노 · DSP 예상: 중간 [추론]
 - 주의: 내림 폭이 클수록 인공적인 소리 가능 [추론] → 실제 튜닝과 비교 기록
 

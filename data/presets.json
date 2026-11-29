@@ -92,7 +92,7 @@
     "Gain": 3.0
    },
    "desc": "MidGain +2.0, HiMidGain +1.5, Gain +3.0 dB",
-   "use": "솔로 음량 목표 +3 dB (최종 체감 +3 dB를 보장하지 않음 — 실측으로 조정)",
+   "use": "솔로 음량 목표 +3 dB (최종 체감 +3 dB를 보장하지 않음 · 실측으로 조정)",
    "scope": "YOU, ASSASSIN, HYSTERIA, MASTER-D, CORE-ALT-LITE, CORE-ALT-LITE-6"
   },
   {

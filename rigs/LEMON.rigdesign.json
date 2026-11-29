@@ -9,7 +9,7 @@
   "function": "On Release",
   "fs2Hold": "Bank A/B",
   "fs3Hold": "Tuner",
-  "note": "Global Settings > General 공통 설정 (전 Rig 같음) — FS2 길게 = Bank A/B, FS3 길게 = 튜너 [공식 S01 4.19.1]"
+  "note": "Global Settings > General 공통 설정 (전 Rig 같음) · FS2 길게 = Bank A/B, FS3 길게 = 튜너 [공식 S01 4.19.1]"
  },
  "savedScene": "A1 VERSE",
  "tempo": {
@@ -85,7 +85,7 @@
     "PPTRange": "Normal"
    },
    "note": "string pad (B2); polyphonic tracking quality is HARDWARE TEST REQUIRED",
-   "role": "현악 패드 (B2) — 기타 화음을 신스 현악으로"
+   "role": "현악 패드 (B2) · 기타 화음을 신스 현악으로"
   },
   {
    "slot": 5,
@@ -97,7 +97,7 @@
     "Mode": "Slow"
    },
    "note": "removes the pick attack for a bowed violin line (B1)",
-   "role": "바이올린 선율 (B1) — 피크 어택을 지워 활로 켜는 느낌"
+   "role": "바이올린 선율 (B1) · 피크 어택을 지워 활로 켜는 느낌"
   },
   {
    "slot": 6,
@@ -124,7 +124,7 @@
      "kind": "normalized",
      "verification": "UNVERIFIED",
      "source": "19 문서 시작값 [실험값]",
-     "note": "게인 계열 노브 — 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인"
+     "note": "게인 계열 노브 · 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인"
     },
     {
      "label": "Bass",
@@ -155,7 +155,7 @@
      "kind": "default",
      "verification": "UNVERIFIED",
      "source": "19 문서 시작값",
-     "note": "기기 기본값 유지 — 음량 정합의 기준점, 맞출 때만 조정"
+     "note": "기기 기본값 유지 · 음량 정합의 기준점, 맞출 때만 조정"
     }
    ]
   },
@@ -186,7 +186,7 @@
    "block": "Volume",
    "params": {},
    "note": "volume pedal (EXP A); before delay/reverb so swells keep tails",
-   "role": "볼륨 페달 (EXP A) — 딜레이·리버브 앞이라 스웰 때 잔향 유지"
+   "role": "볼륨 페달 (EXP A) · 딜레이·리버브 앞이라 스웰 때 잔향 유지"
   },
   {
    "slot": 11,
@@ -223,7 +223,7 @@
     "Tails": true
    },
    "note": "strings only; first block to remove if CPU is too high",
-   "role": "현악 전용 홀 — CPU가 모자라면 가장 먼저 삭제"
+   "role": "현악 전용 홀 · CPU가 모자라면 가장 먼저 삭제"
   },
   {
    "slot": 14,

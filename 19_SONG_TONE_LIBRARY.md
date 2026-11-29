@@ -32,7 +32,7 @@
 | PRE-LOW-60 | Para EQ | PRE-LOW와 같고 Freq1만 60 Hz (Type1 12dB, Freq1 60, Freq2 140, Gain2 -3, Q2 1) | 6번 현 C (C2 ≈ 65 Hz) 튜닝 | MOTP |
 | ROOM-THR | Para EQ | Band1 12dB 형식 65 Hz, Band2는 스윕 결과로 결정 — Band2(Freq2·Gain2) = 10 문서 3.4 스윕 결과 −3 dB, 측정 전에는 0 (Type1 12dB, Freq1 65) | THR-II·방 보정, 모든 Rig 마지막 슬롯 | ANNIE, ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, LEMON, LEMON-DT, MASTER-D, MOTP, YOU |
 | ROOM-FLAT | Para EQ | 모든 Gain 0, Band1 12dB 형식 40 Hz (Type1 12dB, Freq1 40) | 합주실·PA (ROOM-THR와 교체) | — |
-| LEAD+3 | Graphic EQ | MidGain +2.0, HiMidGain +1.5, Gain +3.0 dB (MidGain 2, HiMidGain 1.5, Gain 3) | 솔로 음량 목표 +3 dB (최종 체감 +3 dB를 보장하지 않음 — 실측으로 조정) | ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, MASTER-D, YOU |
+| LEAD+3 | Graphic EQ | MidGain +2.0, HiMidGain +1.5, Gain +3.0 dB (MidGain 2, HiMidGain 1.5, Gain 3) | 솔로 음량 목표 +3 dB (최종 체감 +3 dB를 보장하지 않음 · 실측으로 조정) | ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, MASTER-D, YOU |
 | COMP-ROSS | Gray Comp | Sustain 40, Level 50에서 시작 → 켜고 끈 음량이 같아지게 Level 조정 (Sustain 40, Level 50) | 상시 컴프 (Ross Compressor 계열 [공식 S07]) | CORE-ALT-LITE, CORE-ALT-LITE-6, LEMON, LEMON-DT, MASTER-D, YOU |
 | STR-PAD | Hybrid Synth | 현악 패드 (Octave +/-0, Setup Detune 1, Shape Super Saw 1, Noise 0, Attack 55, Release 60, DryVol 0, SynthVol 80, VolTrack 60, MaxNoteVol 100, Stereo On, FilterMode 12dB, Highpass 150, Cutoff 45, Reso 10, Keytrack 50, Amptrack 30, FiltAtt 2, FiltDec 5, FiltSus 70, FiltRel 50, FiltDepth 25, ArpOn Off, PPTMono Poly, PPTRange Normal) | LEMON B2 | LEMON, LEMON-DT |
 | STR-BOW | Autoswell | 어택을 지워 활로 켜는 느낌 (Threshold 30, Attack 350, Mode Slow) | LEMON B1 바이올린 선율 | LEMON, LEMON-DT |
@@ -80,16 +80,16 @@
 | 1 | Drop Tune (Digitech® Drop) | Scene | 가상 반음 내림 (변형 Rig "LEMON-DT"만 사용) | Mode Down 1, Mix 100, Level 0, Legacy Refined |
 | 2 | Gray Comp (Ross® Compressor) | Scene | 클린 아르페지오 균일화 | 프리셋 COMP-ROSS |
 | 3 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | 저역 정리 | 프리셋 PRE-LOW |
-| 4 | Hybrid Synth (HeadRush® Original) | Scene | 현악 패드 (B2) — 기타 화음을 신스 현악으로 | 프리셋 STR-PAD |
-| 5 | Autoswell (Digitech® Crescendo) | Scene | 바이올린 선율 (B1) — 피크 어택을 지워 활로 켜는 느낌 | 프리셋 STR-BOW |
+| 4 | Hybrid Synth (HeadRush® Original) | Scene | 현악 패드 (B2) · 기타 화음을 신스 현악으로 | 프리셋 STR-PAD |
+| 5 | Autoswell (Digitech® Crescendo) | Scene | 바이올린 선율 (B1) · 피크 어택을 지워 활로 켜는 느낌 | 프리셋 STR-BOW |
 | 6 | K Drive (Klon® Centaur) | Scene | 후렴 가벼운 크런치 | Drive 30, Tone 55, Level 60 |
 | 7 | Amp: 64 BLACK LUX NORM (Fender® Deluxe Reverb (Normal)) | Scene | 맑은 클린 | Gain 35, Bass 40, Treble 60, Out Level 기본값 |
 | 8 | Cab: 1X12 BLACK PANEL LUX | Scene | 1x12 오픈 계열 | OnAxis Off, Mic DYN 57 |
 | 9 | Stereo Doubler (Stereo Doubler (HeadRush® Original)) | Scene | 후렴 좌우 확장 (원곡 L/R 2트랙 대체), 현악 Scene 폭 | Intensity 50, Width 70, Output Gain −1 dB (Advanced) |
-| 10 | Volume (HeadRush® Original) | Scene | 볼륨 페달 (EXP A) — 딜레이·리버브 앞이라 스웰 때 잔향 유지 | 기본값 |
+| 10 | Volume (HeadRush® Original) | Scene | 볼륨 페달 (EXP A) · 딜레이·리버브 앞이라 스웰 때 잔향 유지 | 기본값 |
 | 11 | Tape Echo (Maestro® Echoplex EP-3) | Scene | 간주·여린 구간, 바이올린 선율 잔향 | Sync On, Delay_Synced 1/8, Feedback 20, Mix 12, Tails On |
 | 12 | AIR Reverb (Pro Tools® AIR Reverb (Plug-in)) | Scene | 기본 공간 | Mode Room, Mix 15, Tails On |
-| 13 | Eleven Reverb (Avid® Reverb One (Eleven Rack)) | Scene | 현악 전용 홀 — CPU가 모자라면 가장 먼저 삭제 | 프리셋 STR-HALL |
+| 13 | Eleven Reverb (Avid® Reverb One (Eleven Rack)) | Scene | 현악 전용 홀 · CPU가 모자라면 가장 먼저 삭제 | 프리셋 STR-HALL |
 | 14 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | THR 보정 | 프리셋 ROOM-THR |
 <!-- END GENERATED rig:LEMON:blocks -->
 
@@ -163,16 +163,16 @@
 |---|---|---|---|---|---|
 | 1 | 벌스 1 | Rig 불러온 상태 그대로 → A1 VERSE | G#m F# E B E (vi V IV I IV) | Am G F C F | 8분 아르페지오를 작게, 코드가 바뀌는 첫 박만 또렷하게 · 픽업 넥 (톤 7) · EXP A 토 끝 (힐이면 무음) [커뮤니티 코드] [추론 연주] |
 | 2 | 프리코러스 | FS3 → A3 SOFT | C#m G#m F# B C#m (ii vi V I ii) | Dm Am G C Dm | 코드를 길게 울려 Tape Echo 1/8 잔향을 살림, 피킹은 약하게 · 픽업 넥 |
-| 3 | 후렴 1 | FS2 → A2 CHORUS | E B F# G#m E (IV I V vi IV) | F C G Am F | 16분 셔플 느낌 스트로크, 2·4박 강세를 드럼에 맞춤 — K Drive 크런치와 좌우 Doubler · 픽업 브릿지 |
+| 3 | 후렴 1 | FS2 → A2 CHORUS | E B F# G#m E (IV I V vi IV) | F C G Am F | 16분 셔플 느낌 스트로크, 2·4박 강세를 드럼에 맞춤 · K Drive 크런치와 좌우 Doubler · 픽업 브릿지 |
 | 4 | 벌스 2 | FS1 → A1 VERSE | G#m F# E B E (vi V IV I IV) | Am G F C F | 벌스 1과 같게, 2절은 리듬을 16분으로 조금 더 채움 [응용] · 픽업 넥 (톤 7) |
 | 5 | 프리코러스 2 | FS3 → A3 SOFT | C#m G#m F# B C#m (ii vi V I ii) | Dm Am G C Dm | 프리코러스 1과 같음 · 픽업 넥 |
 | 6 | 후렴 2 | FS2 → A2 CHORUS | E B F# G#m E (IV I V vi IV) | F C G Am F | 후렴 1과 같음, 끝 마디에서 다음 구간 스위치 준비 · 픽업 브릿지 |
-| 7 | 간주 (현악 선율) | FS2 길게 → Bank B, FS1 → B1 STR-LINE | — | — | 바이올린 선율을 한 줄로: 약한 피킹, 레가토, 왼손 비브라토, 12프렛 위 — 원곡 간주 길이는 청취 확인 · 픽업 넥 (톤 6) · 음마다 EXP A로 스웰하면 활 소리에 더 가까움 [추론] |
+| 7 | 간주 (현악 선율) | FS2 길게 → Bank B, FS1 → B1 STR-LINE | — | — | 바이올린 선율을 한 줄로: 약한 피킹, 레가토, 왼손 비브라토, 12프렛 위 · 원곡 간주 길이는 청취 확인 · 픽업 넥 (톤 6) · 음마다 EXP A로 스웰하면 활 소리에 더 가까움 [추론] |
 | 8 | 브리지 | FS2 → B2 STR-PAD | Fm D♭ E♭ A♭ D♭ (A♭장조 vi IV V I IV) | F#m D E A D | 고음 줄 3~4음 짧은 보이싱으로 현악 패드, 화음을 바꿀 때 줄을 확실히 끊기 (신스 음정 추적) · 픽업 넥 |
 | 9 | 마지막 후렴 | FS2 길게 → Bank A, FS2 → A2 CHORUS | E B F# G#m E (IV I V vi IV) | F C G Am F | 브리지 끝 마디 전에 Bank A로 돌아가 두기 (On Release: 발을 떼는 순간 바뀜) · 픽업 브릿지 |
-| 10 | 엔딩 | FS1 → A1 VERSE | — | — | 마지막 코드를 길게, EXP A를 힐 쪽으로 천천히 내려 줄임 — 원곡 끝맺음은 청취 확인 · 픽업 넥 · EXP A 힐 쪽으로 페이드 [추론] |
+| 10 | 엔딩 | FS1 → A1 VERSE | — | — | 마지막 코드를 길게, EXP A를 힐 쪽으로 천천히 내려 줄임 · 원곡 끝맺음은 청취 확인 · 픽업 넥 · EXP A 힐 쪽으로 페이드 [추론] |
 
-- LEMON-DT: Drop Tune Down 1: 소리는 B장조, 손은 반음 위 모양(C장조·브리지 A장조)으로 연주 — 아래 코드는 손 모양
+- LEMON-DT: Drop Tune Down 1: 소리는 B장조, 손은 반음 위 모양(C장조·브리지 A장조)으로 연주 · 아래 코드는 손 모양
 <!-- END GENERATED perform:LEMON -->
 
 - 브리지 A♭장조는 원곡 B장조에서 단3도 아래 — 손 모양이 크게 바뀌므로 브리지 첫 코드(Fm, 1프렛 바레)를 따로 연습 [추론]
@@ -251,7 +251,7 @@
 
 | 순서 | 구간 | 스위치 → Scene | 코드 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|
-| 1 | 인트로 | Rig 불러온 상태 그대로 → A1 CLEAN | — | 클린 아르페지오, C2 Chorus 반짝임 — 첫 코드를 4박 울리기 · 픽업 넥 [추론] |
+| 1 | 인트로 | Rig 불러온 상태 그대로 → A1 CLEAN | — | 클린 아르페지오, C2 Chorus 반짝임 · 첫 코드를 4박 울리기 · 픽업 넥 [추론] |
 | 2 | 벌스 1 | 유지 (A1 CLEAN) | — | 보컬 아래 작게: 개방현을 섞은 코드 아르페지오, 3·4번 줄 위주 · 픽업 넥 [추론] |
 | 3 | 프리코러스 | FS2 → A2 DRIVE | — | 8분 팜뮤트로 긴장감, 마지막 마디에서 크레셴도 · 픽업 중간 [추론] |
 | 4 | 후렴 1 | 유지 (A2 DRIVE) | — | 8분 다운 스트로크 파워코드 + 개방현 울림 · 픽업 브릿지 [추론] |
@@ -356,7 +356,7 @@
 | 4 | 간주 | FS3 → A3 DREAM | F E♭ Dm B♭m B♭ | 옥타브 겹침 + 비브라토로 한 줄 선율 · 픽업 넥 · EXP A로 비브라토 깊이 25→60 % |
 | 5 | 벌스 3 | FS1 → A1 MAIN | Dm7 A Gm7 G7 Am7 C | 벌스 2와 같은 터치 · 픽업 넥 |
 | 6 | 후렴 | FS2 → A2 BIG | F G7 B♭ | 스트로크를 크게, 비브라토가 꺼져 음이 단단해짐 (+1 dB 목표) · 픽업 중간 |
-| 7 | 후렴 반복 (반음 올림) | 유지 (A2 BIG) | G♭ A♭7 B | 같은 코드 모양을 1프렛 위로 (F→G♭) — 커뮤니티 1곳 기준, 청취 확인 · 픽업 중간 [커뮤니티, 신뢰도 낮음] |
+| 7 | 후렴 반복 (반음 올림) | 유지 (A2 BIG) | G♭ A♭7 B | 같은 코드 모양을 1프렛 위로 (F→G♭) · 커뮤니티 1곳 기준, 청취 확인 · 픽업 중간 [커뮤니티, 신뢰도 낮음] |
 | 8 | 아웃트로 | FS3 → A3 DREAM | B B♭m A♭7 | 마지막 코드를 길게, 옥타브 겹침으로 마무리 · 픽업 넥 · EXP A 토 끝 → 흔들림 최대 |
 <!-- END GENERATED perform:ANNIE -->
 
@@ -442,7 +442,7 @@
 
 | 순서 | 구간 | 스위치 → Scene | 코드 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|
-| 1 | 인트로 1 | Rig 불러온 상태 그대로 → A1 RIFF | — | B현 3·2프렛 반복 16분 팜뮤트 — 탭은 클린 표기라 기타 볼륨을 4~5로 줄여 클린업 [추론] · 픽업 브릿지 (볼륨 4~5) [커뮤니티 탭] [추론 볼륨] |
+| 1 | 인트로 1 | Rig 불러온 상태 그대로 → A1 RIFF | — | B현 3·2프렛 반복 16분 팜뮤트 · 탭은 클린 표기라 기타 볼륨을 4~5로 줄여 클린업 [추론] · 픽업 브릿지 (볼륨 4~5) [커뮤니티 탭] [추론 볼륨] |
 | 2 | 인트로 2 | 유지 (A1 RIFF) | — | 기타 볼륨 10으로 올리고 D현 8프렛–개방 펄스, 끝에 파워코드 · 픽업 브릿지 (볼륨 10) |
 | 3 | 리프 | 유지 (A1 RIFF) | — | 6번 줄 개방 D를 팜뮤트로 붙잡고 16분 유지, 오른손 힘 빼기 · 픽업 브릿지 |
 | 4 | 헤비 파트 | FS2 → A2 CHORUS | — | 좌우 Doubler로 넓게, 파워코드 강세 · 픽업 브릿지 |
@@ -454,7 +454,7 @@
 | 10 | 후렴 2 | FS2 → A2 CHORUS | — | 후렴 1과 같음 · 픽업 브릿지 · 후렴 끝 필인에 EXP A로 +1옥타브 와미 [응용] |
 | 11 | 리프 (끝) | FS1 → A1 RIFF | — | 리프 2번 뒤 6번 줄 개방 D로 끝 · 픽업 브릿지 |
 
-- A3 SOLO(퍼즈 리드)는 구간 출처에 솔로 표기가 없어 기본 순서에서 뺌 — 와미·리드 필인을 넣을 때 '구간' 화면에서 추가
+- A3 SOLO(퍼즈 리드)는 구간 출처에 솔로 표기가 없어 기본 순서에서 뺌 · 와미·리드 필인을 넣을 때 '구간' 화면에서 추가
 <!-- END GENERATED perform:ASSASSIN -->
 
 - 고게인 앰프에서 기타 볼륨을 줄여 클린업하는 방법은 인트로 1부 전용 — 볼륨 노브를 되돌리는 것을 잊지 않게 인트로 2 칸에 적어 둠 [추론]
@@ -589,7 +589,7 @@
 | 9 | 마지막 후렴 | FS2 → A2 CHORUS | C G7 Dm Am · C G7 Dm E7 | 후렴 1과 같음 · 픽업 브릿지 · EXP A 피치 흔들기 |
 | 10 | 아웃트로 | FS1 → A1 RIFF | Am … E | 리프 반복 후 E로 끝 [UG 코드], 라이브는 곡 끝에 잼을 붙이기도 함 [언론 H-S16] · 픽업 브릿지 |
 
-- Bank B(B1 BASS RIFF·B2 HEAVY+OCT·B3 RIFF)는 혼자 연습용 — 합주 순서에는 넣지 않음
+- Bank B(B1 BASS RIFF·B2 HEAVY+OCT·B3 RIFF)는 혼자 연습용 · 합주 순서에는 넣지 않음
 <!-- END GENERATED perform:HYSTERIA -->
 
 ### 5.5 NAM 대체 Rig「HYSTERIA NAM」(별도 Rig, 설계만)
@@ -664,7 +664,7 @@
 | ID | 항목 | 대상 |
 |---|---|---|
 | S-01 | 모든 블록 모델명이 Flex Prime 목록·화면에 존재 | 전 Rig |
-| S-02 | CPU 미터 85 % 이하 (Doubler·ReValver·피치 블록 동시) — 85 %는 프로젝트 안전 여유값 [추론], 매뉴얼은 100 %에서 경고 [공식 S01] | 전 Rig |
+| S-02 | CPU 미터 85 % 이하 (Doubler·ReValver·피치 블록 동시) · 85 %는 프로젝트 안전 여유값 [추론], 매뉴얼은 100 %에서 경고 [공식 S01] | 전 Rig |
 | S-03 | Scene n×n 전환 결과가 표와 일치 | 전 Rig |
 | S-04 | Rig Tempo Fixed + Sync 딜레이가 지정 BPM으로 동작 | LEMON, YOU, ANNIE, ASSASSIN |
 | S-05 | Drop Tune Down 1의 코드 지연·음질 | LEMON-DT |

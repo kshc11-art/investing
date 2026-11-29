@@ -8,6 +8,7 @@
 - 12장: 기능별 튜토리얼 — 무엇·왜·메뉴·단계·값의 의미·예상 결과·복구·충돌·근거 (data/tutorials.json에서 생성, 웹 매뉴얼 배우기 탭과 같은 원천)
 - 문서 버전: v0.3.0 개정 (블록 개수 예외, On Press Hold 제한, Switch-Doubling 전환 방식(풋스위치 또는 Scene), 12장 추가)
 - 문서 버전: v0.3.1 개정 (2026-11-29, 심층 조사 반영: In 미터 위치(A1), On Press Bank B(A2), Cloud 업로드 공개(A3), Core·Prime Rig 호환(A4), CPU 미터와 시계, 출력별 분기·패닝, 튜너 뮤트·루퍼 Source·드럼 옵션, USB 방향, 공장 초기화·캘리브레이션, 11.1 공식 문서끼리 어긋나는 곳)
+- 문서 버전: v0.4.1 개정 (2026-11-29, S01 4.6.3·4.6.4·4.21 원문 재대조: 익스프레션 모드별 토 스위치 동작·잠금/페달 아이콘·RANGE 조작·저장 시 페달 A/B 기억, MIDI Out 설정 절차, 외부 MIDI 값 규칙 — 6.3·6.5·8장, 웹 매뉴얼 지도 `#learn--map`의 절 연결 기준)
 
 ---
 
@@ -126,9 +127,14 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 | 뱅크 제약 | Hold로 뱅크 전환은 Footswitch Function = **On Release**일 때만 | — | [공식] |
 | On Press | 더 빠른 반응, Hold 기능 비활성 (4.0.0에서 추가) | 4.0.0 | [공식 S05] |
 | On Release | 기본값. 발을 뗄 때 동작 → 지연감 — Hold 기능이 걸린 스위치는 발을 뗄 때 블록이 바뀌기 때문 (FAQ) | — | [공식 S06·S67] |
+| EXP 모드 | RANGE 위 단추(화면 오른쪽 위)로 Classic(페달 A·B 각 1개) / Advanced(각 최대 4개, 함께 움직임) / Auto-Engage(각 최대 2개, Off Pos·Off Delay 0~5000 ms) | 5.0.0(Auto-Engage) | [공식 S01 4.6.3·S03] |
+| 토 스위치 | 페달 토 끝을 본체에 닿게 한 뒤 더 누름 → 페달 A ↔ B. Classic: 다른 페달 선택 + 지금 페달 파라미터 바이패스(한 번에 한쪽만, 예: 와우 ↔ 볼륨). Advanced: 지금 페달 파라미터가 켜진 채 **최대값**에 남음. Auto-Engage: Classic처럼 지금 페달 바이패스 | — | [공식 S01 4.6.3] |
+| 페달 할당 표시 | Classic에 할당된 파라미터는 다른 화면에서 자물쇠·회색(편집 불가), Advanced·Auto-Engage는 페달 아이콘(편집 가능) | — | [공식 S01 4.6.3] |
+| ASSIGN · RANGE | ASSIGN 켜기 → 빈 칸 → 블록 → 파라미터(Unassigned로 해제). RANGE 켜기 → Heel·Toe 값 탭 → 엔코더로 그 파라미터 전체 범위의 % 지정 → 엔코더 누르기 또는 다른 곳 탭으로 확정. Heel > Toe로 거꾸로 움직이는지는 X-01 | — | [공식 S01 4.6.3] |
+| 저장되는 페달 | Rig 저장 때 선택된 페달(A/B)이 함께 저장되고 Rig를 다시 부르면 그 페달로 시작 | — | [공식 S01 4.6.3] |
 | Tempo | Current(마지막 탭 템포) / Fixed(이 화면에서 BPM 지정) | — | [공식] |
 | MIDI PROG | Rig별 프로그램 번호 1~128 (PC 0 = Rig 1) | — | [공식] |
-| MIDI SEND / MIDI OUT | Rig 로드·Scene 켜짐·풋스위치에서 PC·CC·Note On/Off 최대 5개, 프리셋 저장 가능 | 4.1.0 | [공식] |
+| MIDI SEND / MIDI OUT | Rig 로드 = Hardware Assign의 MIDI SEND, Scene 켜짐 = Scene Edit의 MIDI OUT, 풋스위치 = 할당 칸 → MIDI OUT → New/Edit…. 1~5 단추로 메시지 고르고 각 값은 탭 + 엔코더: Program Change(채널·MSB·LSB·Program) / Control Change(채널·CC#·값) / Note On·Off(채널·노트·Velocity). TEST = 바로 송신, APPLY·UNASSIGN·CANCEL, 위 막대 저장·New 아이콘 = 명령 프리셋. PC를 보내려면 Global Settings > MIDI > Prog Change | 4.1.0 | [공식 S01 4.6.4] |
 | 풋스위치 MIDI 상태 | Latch: 1번째 누름=State 1, 2번째=State 2 / Momnt: 누름=State 1, 뗌=State 2 | 4.1.0 | [공식] |
 
 ### 6.4 Scene
@@ -142,7 +148,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 | 재입력 | "누를 때마다 Scene On/Off" — 끌 때 블록이 이전 상태로 돌아가는지 미기재 | [공식][실기확인] |
 | 설계 원칙 | 15 문서: 모든 블록을 On/Off로 명시, No Change 금지 | [추론] |
 
-### 6.5 가상 기기 대조 노트 (v0.4.0 — S01 v5.2.0 원문, 웹 기기 탭에 그대로 반영)
+### 6.5 가상 기기 대조 노트 (v0.4.0, v0.4.1 보강 — S01 v5.2.0 원문, 웹 기기 탭에 그대로 반영)
 
 | 항목 | 내용 | 근거 |
 |---|---|---|
@@ -154,7 +160,10 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 | 삭제 확인 | Rig 삭제 = All Rigs 목록에서만(FS3 Delete·FS2 Cancel), 셋리스트에서는 목록에서 빼기 | [공식 4.3.6·4.9] |
 | 튜너 | FS1 원음 Mute 켜고 끄기, FS2 Tempo, FS3 또는 Exit = 나가기, 오른쪽 화살표만 = 낮음 · 왼쪽만 = 높음 · 둘 다 = 맞음, Reference·Range·Tempo는 엔코더 | [공식 4.13] |
 | 루퍼 | 화면 아래 START · RECORD(→ OVERDUB, LED 빨강 → 노랑) · (1/2) EXIT, FS3 → More…(FS1 X2 Length / 길게 1/2, FS2 Peel / 길게 Unpeel), FS3 길게 = 나가기(재생 계속), 한 루프 5분·오버덥 합계 20분·50레이어 | [공식 4.11] |
-| 아직 모름 | Setlist 진입 뒤 풋스위치 모드(H-36), 경로를 바꿀 때 블록 자리(H-37), FS1 Momnt와 모드 메뉴(H-39), Rig 로드 뒤 Bank·목록 끝에서 넘어가기(미확인) | [실기확인] |
+| 익스프레션 (v0.4.1) | Classic 토 스위치 = 다른 페달 동작·지금 페달 바이패스, Advanced = 이전 페달 값이 최대로 남은 채 유지(가상 기기에서 실제 값이 최대로 바뀜), Classic 할당 파라미터는 블록 화면에서 자물쇠·편집 불가, Advanced·Auto-Engage는 페달 표시, RANGE는 값 탭 → 엔코더(±1)·±5 단추 | [공식 4.6.3] |
+| 외부 MIDI (v0.4.1) | 원리 > MIDI: CC#1(값 = 페달 위치)·14·16~20·21~26(Scene 1~6 → Bank A/B FS1~3 자리, H-11)·49~51(127 누름·0 뗌, 127만 = 그 스위치 길게 기능)·64(여러 번)·75~88(Block 1~14)·90~97·Program Change를 가상 기기로. 드럼·루퍼 세부·Practice Tool CC는 모형 없음 | [공식 4.21] |
+| 보기 3종 (v0.4.1) | 기기 전체(상판 배치) · 화면 확대(터치스크린 크게, 조작부 한 줄) · 신호 흐름(같은 상태를 위→아래 그래프로: 분기·합류·꺼진 블록·Path Mix 무음·풋스위치·페달 대상·방금 바뀐 블록·No Change 점선·Scene 전환표). 스테레오가 되는 자리는 4.3.3 규칙에서 그린 그림 | [공식 4.3.3] + [개념] |
+| 아직 모름 | Setlist 진입 뒤 풋스위치 모드(H-36), 경로를 바꿀 때 블록 자리(H-37), FS1 Momnt와 모드 메뉴(H-39), Rig 로드 뒤 Bank·목록 끝에서 넘어가기(미확인), CC#14가 토 스위치와 같은지·CC#18/19의 "Bank"가 무엇인지·Bank A/B 길게 설정 없이 CC#20이 되는지·CC#49~51 127만 보냈을 때 길게가 언제 실행되는지(미확인), Scene 번호와 A1~B3 대응(H-11) | [실기확인] |
 
 ---
 
@@ -182,6 +191,8 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 | 송신 | Program Change(설정 시), MIDI OUT 메시지, Thru | [공식] |
 | 클럭 | 수신만 가능, 내부 클럭은 송신 안 됨 (매뉴얼 4.19.8 "which will not be sent out" — FAQ …403의 "sends and receives"와 충돌, 매뉴얼 기준) | [공식 S01 vs S06] |
 | 설정 | Global Settings > MIDI: MIDI Thru, Receive MIDI Clock, Prog Change(Send/Recv), MIDI Channel(Omni, 1~16) | [공식] |
+| CC 값 규칙 | 대부분 값(0~127)과 상관없이 실행. CC#1·#2 = 값이 곧 페달 위치, CC#49~51 = 127(누름) 뒤 0(뗌)을 짝으로 — 127만 보내면 그 스위치의 길게(Hold) 기능 실행, CC#64 = 여러 번 보내 탭 템포. 반응이 이상하면 컨트롤러의 CC Toggle / Momentary 모드를 바꿔 보라고 권고 | [공식 S01 4.21] |
+| 웹에서 연습 | 기기 탭 > 원리 > MIDI: 위 CC를 눌러 가상 기기가 어떻게 바뀌는지와 받은 순서를 봄 (실제 MIDI 통신 아님) | [개념] |
 | 파라미터 직접 제어 | 블록 파라미터를 CC로 직접 바꾸는 표는 없음 → 익스프레션(CC#1·#2)에 할당한 파라미터만 연속 제어 가능 | [공식 표 기반 추론] |
 
 ---
@@ -277,17 +288,17 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 - 값의 의미
   - Main 노브: Main 출력과 Phones 출력 레벨을 함께 조정 [공식 S01]
   - THR AUDIO 노브: AUX·USB·Bluetooth 소리 음량 [공식 S20]
-  - +18 dBu / −10 dBu: Flex 매뉴얼 표기 출력 레벨(최대치로 추정 [추론])과 THR 사양표 "Input Level"(공칭인지 미기재) — 표기값끼리의 차이라 실제 남은 헤드룸과 같지 않음 [추론]
+  - +18 dBu / −10 dBu: Flex 매뉴얼 표기 출력 레벨(최대치로 추정 [추론])과 THR 사양표 "Input Level"(공칭인지 미기재) · 표기값끼리의 차이라 실제 남은 헤드룸과 같지 않음 [추론]
 - 예상 결과: THR에서 Flex Rig 소리가 깨끗하게 나옴
 - 충돌·주의
-  - 헤드폰을 THR PHONES에 꽂으면 THR 스피커가 꺼짐 [공식 S20 p.5] — Extended Stereo도 꺼지는지는 매뉴얼에 없음 [실기확인]
+  - 헤드폰을 THR PHONES에 꽂으면 THR 스피커가 꺼짐 [공식 S20 p.5] · Extended Stereo도 꺼지는지는 매뉴얼에 없음 [실기확인]
   - Global EQ가 헤드폰 출력에 적용되는지 미확인 → 보정은 Rig 안 EQ (H-02)
 - 근거: S01 3.1 Top Panel, S20 Connection, 05 문서 3장 · 검증: DOCUMENT · 실기 항목 H-02, H-03
 
 #### F02 Global Settings 필수 설정 (전 Rig 공통) (펌웨어 4.0.0 이상)
 
 - 무엇: 모든 Rig가 이 프로젝트의 가정(Hold로 Bank B, 튜너, 자동 할당 끔)대로 동작하게 하는 전역 설정
-- 왜: Rig 설계(15 문서)가 이 설정을 전제로 함 — 다르면 Bank B 진입·튜너·페달 동작이 문서와 달라짐
+- 왜: Rig 설계(15 문서)가 이 설정을 전제로 함 · 다르면 Bank B 진입·튜너·페달 동작이 문서와 달라짐
 - 메뉴: 메뉴 > Global Settings > General / Expression Pedal / Info
 - 단계
   1. General > Footswitch Function = On Release → 성공: Hold 기능 사용 가능 / 안 되면: On Press면 Bank B를 Hold로 못 감 (13 문서 CORE-ALT-LITE는 예외 설계)
@@ -296,7 +307,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
   4. General > Auto Assign Footswitches = Off, Add Cab with Amp = Off → 성공: 블록 추가 시 스위치·캐비닛이 자동으로 바뀌지 않음 / 안 되면: —
   5. General > Date & Time > Show on Rig Edit Page = Off (5.1.0~ 항목 [공식 S03]) (펌웨어 5.1.0 이상) → 성공: 메인 화면 왼쪽 위에 CPU 미터가 보임 / 안 되면: On이면 Clock·Timer·Stopwatch가 CPU 미터와 블루투스·Wi-Fi 표시 자리에 뜸 [공식 S01 4.19.1]
   6. General > Confirm Unsaved = On 유지 → 성공: 저장 안 한 Rig를 떠날 때 확인 창 / 안 되면: Off일 때 편집이 버려지는지는 H-29
-  7. Expression Pedal > Engage Tuner when Vol. is at 0% = Off (5.1.0~ 항목 [공식 S03] — 그보다 낮으면 메뉴에 없음) (펌웨어 5.1.0 이상) → 성공: 볼륨 페달을 힐로 내려도 튜너가 열리지 않음 / 안 되면: On이면 볼륨 스웰 중 튜너가 열려 FS 기능이 바뀜
+  7. Expression Pedal > Engage Tuner when Vol. is at 0% = Off (5.1.0~ 항목 [공식 S03] · 그보다 낮으면 메뉴에 없음) (펌웨어 5.1.0 이상) → 성공: 볼륨 페달을 힐로 내려도 튜너가 열리지 않음 / 안 되면: On이면 볼륨 스웰 중 튜너가 열려 FS 기능이 바뀜
   8. Info에서 펌웨어 버전 확인 → 00 문서 장비 표에 기록 → 성공: 5.2.0이면 이 매뉴얼과 같은 기준 / 안 되면: 낮으면 08 문서에서 없는 기능 확인 (웹 홈에서 버전 선택)
 - 값의 의미
   - On Release / On Press: 발을 뗄 때 / 누르는 순간 동작. 기본값은 On Release [공식 S06·S05], On Press는 Hold 기능 사용 불가 [공식 S01 4.6.1]
@@ -318,10 +329,10 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
   4. FS3를 눌러 나감 → 성공: 메인 화면 / 안 되면: —
 - 값의 의미
   - Tempo (튜너 화면 FS2): 튜너 화면에서 FS2를 박자에 맞춰 눌러 탭 템포 (Rig Tempo Current일 때만 의미) [공식 S01 4.13]
-  - Mute (튜너 화면 FS1): 드라이 기타 소리 뮤트 켬/끔 — 무대에서 튜닝 소리를 내지 않기 [공식 S01 4.13]
+  - Mute (튜너 화면 FS1): 드라이 기타 소리 뮤트 켬/끔 · 무대에서 튜닝 소리를 내지 않기 [공식 S01 4.13]
 - 예상 결과: 모든 줄 A4 = 440 Hz 기준 조율
 - 충돌·주의
-  - 튜너 화면에서 FS1 또는 Mute = 원음 뮤트 켬/끔 [공식 S01 4.13] — 들어간 직후 기본 상태는 H-19
+  - 튜너 화면에서 FS1 또는 Mute = 원음 뮤트 켬/끔 [공식 S01 4.13] · 들어간 직후 기본 상태는 H-19
 - 근거: S01 4.13 Tuner · 검증: DOCUMENT · 실기 항목 H-19
 
 #### F04 빈 Rig 만들기와 블록 추가
@@ -349,18 +360,18 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 - 왜: 6번 현 과다·게이트 끊김 문제의 앞단 원인을 분리 (04 E06)
 - 메뉴: 메인 화면 In 아이콘 두 번 탭 / Out 아이콘 두 번 탭
 - 단계
-  1. In 두 번 탭 → Input Gain 0.0 dB, Gate Thrsh 확인 → 성공: In 화면 입력 미터가 끝까지 차지 않음 — 이 미터는 Input Gain **앞** 신호를 잼 [공식 S01 4.4.2] / 안 되면: 6번 현을 강하게 칠 때 꽉 차면 기타 쪽 신호가 큰 것 → 기타 볼륨·픽업 높이를 낮춤 (Input Gain을 내려도 이 미터는 그대로). Input Gain 변화는 첫 블록의 Advanced Block Edit 입력 미터(그 블록 Input Gain 앞 = In 출력)로 확인 [공식 S01 4.4.2, 판단은 추론]
+  1. In 두 번 탭 → Input Gain 0.0 dB, Gate Thrsh 확인 → 성공: In 화면 입력 미터가 끝까지 차지 않음 · 이 미터는 Input Gain **앞** 신호를 잼 [공식 S01 4.4.2] / 안 되면: 6번 현 강타 시 꽉 참 = 기타 신호 과다 → 기타 볼륨·픽업 높이 낮춤 (Input Gain과 무관한 미터) · Input Gain 효과는 첫 블록 Advanced Block Edit 입력 미터로 확인 [공식 S01 4.4.2, 판단 추론]
   2. Gate Thrsh 흰 선을 미터 눈금자로 사용 (04 3.0) → 성공: 현별 피크 기록 / 안 되면: 측정 후 원래 값으로 되돌림
   3. Out 두 번 탭 → Rig Vol 0.0 dB(기준), Rig Width 확인 → 성공: — / 안 되면: Rig Width 0 %면 모노 [공식 S01 4.3.3]
 - 값의 의미
   - Input Gain: −60.0 ~ +12.0 dB [공식 S01]
-  - Gate Thrsh: −120.0 ~ 0.0 dB, 미터 위 흰 선 [공식 S01] — 이 미터는 Input Gain 앞이므로 Input Gain을 바꿔도 게이트가 열리는 지점은 그대로일 수 있음 [추론, 실기확인]
+  - Gate Thrsh: −120.0 ~ 0.0 dB, 미터 위 흰 선 [공식 S01] · 이 미터는 Input Gain 앞이므로 Input Gain을 바꿔도 게이트가 열리는 지점은 그대로일 수 있음 [추론, 실기확인]
   - Gate: 1 ~ 3000 ms [공식 S01]
   - Rig Vol: −60.0 ~ +36.0 dB, Rig 간 음량 정합 [공식 S01]
   - Rig Width: 0 ~ 100 % [공식 S01]
 - 예상 결과: 입력 클리핑 없음, Rig 음량 기준 설정
 - 충돌·주의
-  - 입력 잠금(빨강)이면 전역 고정 — Rig별 값이 아님 [공식 S01]
+  - 입력 잠금(빨강)이면 전역 고정 · Rig별 값이 아님 [공식 S01]
 - 근거: S01 4.4, 07 문서 5장 · 검증: DOCUMENT · 실기 항목 H-04
 
 #### F06 Rig 저장 (Scene A1 상태에서)
@@ -374,7 +385,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
   3. 우상단 Save → Save (덮어쓰기) 또는 Save New Rig (새 이름) → 성공: 이름 옆 * 표시가 사라짐 / 안 되면: Hardware Assign 변경도 Rig 저장이 필요 [공식 S01]
 - 값의 의미
   - * 표시: 저장 안 된 변경 [공식 S01]. 블록 On/Off·노브·페달 조작은 *를 띄우지 않지만 저장 시 함께 저장 [공식 S01]
-  - Block Preset: 블록 1개의 설정 — 여러 Rig에서 불러옴, Scene이 불러올 수도 있음 (data/presets.json)
+  - Block Preset: 블록 1개의 설정 · 여러 Rig에서 불러옴, Scene이 불러올 수도 있음 (data/presets.json)
 - 예상 결과: 다시 불러오면 A1 톤
 - 충돌·주의
   - Rig 파일이 Block Preset을 참조하는지 복사하는지 미확인 (22 문서)
@@ -383,17 +394,17 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 #### F07 Scene 3개 만들기
 
 - 무엇: FS1~3을 Scene으로 지정하고 블록마다 On/Off 지정
-- 왜: 한 번 밟아 여러 블록을 동시에 바꿈 — 곡별 Rig의 기본 단위
+- 왜: 한 번 밟아 여러 블록을 동시에 바꿈 · 곡별 Rig의 기본 단위
 - 메뉴: 메인 화면 우상단 풋스위치 아이콘 → Hardware Assign → 스위치의 Latch/Momnt/Scene 탭 → Scene → Edit
 - 단계
   1. Hardware Assign에서 FS1의 Latch/Momnt/Scene을 눌러 Scene 선택 → 성공: Edit 버튼이 보임 / 안 되면: —
   2. Edit → 블록마다 On / Off / No Change 지정 (이 프로젝트는 Scene 관리 블록에 On/Off만) → 성공: 모든 블록에 값 / 안 되면: No Change를 쓰면 이전 Scene에 따라 결과가 달라짐 (R2)
-  3. Switch-Doubling·분기 경로가 있으면 Doubling Switch / Path Switch = A 또는 B → 성공: — / 안 되면: Scene Doubling Switch만으로 A/B가 안 바뀌면 남는 풋스위치를 Signal Chain > Doubling: A <Switch> B에 할당 (매뉴얼 4.1.4) — 4.6.2·4.0.0 노트는 Scene 전환도 기재 [공식 S01·S05], 결과는 H-07
+  3. Switch-Doubling·분기 경로가 있으면 Doubling Switch / Path Switch = A 또는 B → 성공: — / 안 되면: Scene Doubling Switch로 안 바뀌면 남는 풋스위치를 Signal Chain > Doubling: A <Switch> B에 할당 (4.1.4) · Scene 전환 기재: 4.6.2·4.0.0 노트 [공식 S01·S05] · 결과 H-07
   4. 색 선택 → 뒤로 → Edit 아래 이름 칸을 탭해 이름 입력 → 성공: 스위치 표시에 Scene 이름 / 안 되면: —
   5. FS2·FS3도 같은 방식 → Rig 저장 (F06) → 성공: 세 스위치가 Scene / 안 되면: —
 - 값의 의미
   - On / Off / No Change: Scene이 켜질 때 블록을 켬 / 끔 / 그대로 둠 [공식 S01 4.6.2]
-  - Preset 필드: Scene이 켜질 때 블록 프리셋을 불러와 파라미터를 바꿈 [공식 S01 4.6.2] — 끊김 H-08
+  - Preset 필드: Scene이 켜질 때 블록 프리셋을 불러와 파라미터를 바꿈 [공식 S01 4.6.2] · 끊김 H-08
   - 2-State: Switch State 1 옆 + → 한 스위치에 두 상태 [공식 S01 4.6.2]
 - 예상 결과: FS1~3으로 세 음색 전환
 - 충돌·주의
@@ -428,7 +439,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
   3. 검사 순서대로 진행, 조정 전후를 같은 조건으로 비교 → 성공: 결과·후속 조치 기록 / 안 되면: E11은 헤드폰 확인 전 보류 (H-25)
   4. 진단 탭 > 내보내기(JSON/Markdown)로 백업 → 성공: 파일 저장 / 안 되면: 브라우저 저장소가 지워질 수 있음
 - 값의 의미
-  - 상대 피크: 입력 미터 눈금 기준 비교 — 측정기 dB 아님 [추론]
+  - 상대 피크: 입력 미터 눈금 기준 비교 · 측정기 dB 아님 [추론]
 - 예상 결과: 측정 근거가 있는 원인 후보
 - 근거: 04 문서 · 검증: DOCUMENT · 실기 항목 H-04, H-25
 
@@ -444,11 +455,11 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
   2. FS2 Hold = Bank A/B (프로젝트 표준) → 성공: FS2 길게 = 뱅크 전환 / 안 되면: —
   3. Hardware Assign에서 Bank B 스위치 3개에 Scene 지정 → 성공: Hardware Assign 안에서도 Hold로 편집 뱅크 전환 / 안 되면: —
 - 값의 의미
-  - MIDI CC#20: Bank A/B 전환 (data/midi_cc.json, 매뉴얼 4.21) — 외부 CC 기능 확장은 4.1.0 노트 [공식 S04], CC#20이 그때 들어왔는지는 [추론]
-  - MIDI CC#24~26: Scene 4~6 직접 호출 — On Press에서 Bank B 대체 [공식 S01 4.21]. MIDI로 스위치를 누를 때는 값 127 뒤에 0을 보냄 (127만 보내면 그 스위치의 Hold 기능 실행) [공식 S01 4.21]
+  - MIDI CC#20: Bank A/B 전환 (data/midi_cc.json, 매뉴얼 4.21) · 외부 CC 기능 확장은 4.1.0 노트 [공식 S04], CC#20이 그때 들어왔는지는 [추론]
+  - MIDI CC#24~26: Scene 4~6 직접 호출 · On Press에서 Bank B 대체 · 스위치 누름은 127 뒤 0 송신 (127만 보내면 Hold 기능 실행) [공식 S01 4.21]
 - 예상 결과: A1~A3 / B1~B3
 - 충돌·주의
-  - On Press에서는 Hold Functions에도 Bank A/B가 없음(View·Hands-Free·Looper·Tuner뿐 [공식 S05]) → Bank B는 MIDI CC#20 또는 CC#24~26 [공식 S01 4.21] — H-15는 확인만
+  - On Press: Hold Functions에도 Bank A/B 없음 (View·Hands-Free·Looper·Tuner만 [공식 S05]) → Bank B는 MIDI CC#20 또는 CC#24~26 [공식 S01 4.21] · H-15
   - B3에 A1 복사 → Bank B에서 바로 기본 톤 복귀 (프로젝트 관례)
 - 근거: S01 4.6.1, S01 4.19.1 · 검증: DOCUMENT · 실기 항목 H-15
 
@@ -460,7 +471,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 - 단계
   1. 앰프 블록 탭 → X2 → Switch-Doubling → 성공: 슬롯에 위·아래 두 모델 / 안 되면: Stereo-Doubling이면 둘 다 항상 켜짐
   2. 위(A)·아래(B) 모델을 각각 선택 (캐비닛도 같은 방식, B 마이크는 따로) → 성공: — / 안 되면: B 마이크를 정하지 않으면 기기 값 그대로 (웹은 'B 미설정' 표시)
-  3. 전환 방식 선택: Scene Editor의 Doubling Switch = A/B (4.6.2 5단계) 또는 풋스위치를 Signal Chain > Doubling: A <Switch> B에 할당 (4.1.4) — 4.0.0 노트는 "풋스위치 또는 Scene" [공식 S01·S05]. 이 프로젝트는 Scene으로 전환 → 성공: Scene을 바꾸면 A/B가 따라 바뀜 (Scene만으로 되는지는 H-07) / 안 되면: Scene 6개를 모두 쓰면 남는 스위치가 없음 → Scene Doubling Switch만으로 되는지 H-07
+  3. 전환 방식: Scene Editor Doubling Switch = A/B (4.6.2) 또는 풋스위치 Signal Chain > Doubling: A <Switch> B (4.1.4) [공식 S01·S05] · 이 프로젝트는 Scene 전환 → 성공: Scene을 바꾸면 A/B가 따라 바뀜 (Scene만으로 되는지는 H-07) / 안 되면: Scene 6개를 모두 쓰면 남는 스위치가 없음 → Scene Doubling Switch만으로 되는지 H-07
   4. Scene마다 Doubling Switch = A 또는 B (R4) → 성공: 도착 Scene만으로 A/B 결정 / 안 되면: —
 - 값의 의미
   - Stereo-Doubling: 두 모델을 좌우에 동시 사용 → 스테레오 [공식 S01 4.1.4]
@@ -481,18 +492,18 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
   1. Range 위 버튼으로 Classic / Advanced / Auto-Engage 선택 (Auto-Engage는 5.0.0~ [공식 S03]) → 성공: 모드 표시 / 안 되면: —
   2. Assign 켬 → 빈 칸 탭 → 블록 → 파라미터 → 성공: 칸에 파라미터 / 안 되면: Unassigned로 해제
   3. Range 켬 → 값 탭 → 엔코더로 % 지정 (파라미터 전체 범위 대비) → 성공: Heel·Toe 값 / 안 되면: 최소·최대·역방향 가능 여부 H-10
-  4. Auto-Engage면 Off Pos(Toe Up / Toe Down / Stop)·Off Delay(0~5000 ms) 지정 (펌웨어 5.0.0 이상) → 성공: Toe Up = 힐을 끝까지 내린 0 % 위치로 되돌린 뒤 Off Delay가 지나면 바이패스, Toe Down = 토 끝(100 %)에서, Stop = 페달을 멈춘 뒤 Off Delay가 지나면 바이패스 [공식 S01 4.6.3·4.13]. 페달을 움직이면 다시 켜지는 동작은 매뉴얼에 없음 [추론] / 안 되면: 꺼지지 않거나 Scene Off와 충돌하면 기록 — 우선순위 미확인 H-09
+  4. Auto-Engage면 Off Pos(Toe Up / Toe Down / Stop)·Off Delay(0~5000 ms) 지정 (펌웨어 5.0.0 이상) → 성공: Toe Up = 힐 끝(0 %) 복귀 후 Off Delay 뒤 바이패스 · Toe Down = 토 끝(100 %) · Stop = 페달 정지 후 Off Delay 뒤 바이패스 [공식 S01 4.6.3·4.13] · 움직이면 다시 켜짐 [추론] / 안 되면: 꺼지지 않거나 Scene Off와 충돌하면 기록 · 우선순위 미확인 H-09
   5. 토 스위치(앞끝을 눌러 내림)로 A/B 전환 확인 → Rig 저장 (A/B 선택 저장됨) → 성공: — / 안 되면: —
 - 값의 의미
   - Classic: 페달당 1개, 토 스위치로 다른 페달 선택 시 현재 파라미터 블록 바이패스, 할당 파라미터는 다른 화면에서 잠김 [공식 S01 4.6.3]
   - Advanced: 페달당 최대 4개 동시, 토 스위치 전환 시 이전 페달 파라미터는 최대값으로 남음 [공식 S01 4.6.3]
-  - Auto-Engage: 페달당 최대 2개, Off Pos(Toe Up = 0 % 힐 쪽 / Toe Down / Stop)에서 Off Delay 후 바이패스 [공식 S01 4.6.3] — 5.0.0~ [공식 S03]. 움직이면 켜짐은 [추론]
-  - Range %: 파라미터 전체 범위 대비 비율 — dB·Hz 같은 물리 단위가 아님 [공식 S01]
+  - Auto-Engage: 페달당 최대 2개 · Off Pos(Toe Up·Toe Down·Stop)에서 Off Delay 후 바이패스 [공식 S01 4.6.3] · 5.0.0~ [공식 S03] · 움직이면 켜짐 [추론]
+  - Range %: 파라미터 전체 범위 대비 비율 · dB·Hz 같은 물리 단위가 아님 [공식 S01]
 - 예상 결과: Classic·Advanced = 연속 제어. Auto-Engage = Off Pos에서 Off Delay 뒤 바이패스 (켜지는 조건은 [추론], H-09)
 - 충돌·주의
   - Classic 토 스위치가 Scene 관리 블록을 바이패스 → Scene O와 충돌 가능 [공식 동작 기반 추론]
   - 외장 페달 On이면 외장 페달이 B를 제어 [공식 S01]
-  - 페달이 끝까지 덜 움직이거나 Toe Up에서 안 꺼지면 먼저 캘리브레이션 (16 문서 0장: 인코더 + FS2를 누른 채 전원 — FS2+FS3은 공장 초기화) [공식 S71]
+  - 페달이 끝까지 덜 움직이거나 Toe Up에서 안 꺼지면 먼저 캘리브레이션 (16 문서 0장: 인코더 + FS2를 누른 채 전원 · FS2+FS3은 공장 초기화) [공식 S71]
 - 근거: S01 4.6.3 Expression Pedal, 16 문서 · 검증: DOCUMENT · 실기 항목 H-09, H-10, X-06
 
 #### T04 Rig Tempo와 탭 템포
@@ -516,7 +527,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 
 - 무엇: 신호를 위·아래로 나눠 처리하고 합침
 - 왜: 병렬 처리·두 경로 전환 (09 문서)
-- 메뉴: 메인 화면 우상단 신호 경로 아이콘 → Straight / Middle Split 3-4-3 · 5-3-3 · 7-2-3 / Immediate Split, 전환은 Hardware Assign > Signal Chain > Path Mix: A <Switch> B
+- 메뉴: 우상단 신호 경로 아이콘 → Straight · Middle Split 3-4-3·5-3-3·7-2-3 · Immediate Split · 전환: Hardware Assign > Signal Chain > Path Mix: A <Switch> B
 - 단계
   1. 경로 종류 선택 (09 문서 표) → 성공: 분기 구간 표시 / 안 되면: —
   2. 풋스위치로 전환하려면 Path Mix: A <Switch> B 할당 → 성공: 누를 때마다 위 경로 ↔ 아래 경로 / 안 되면: 분기 Rig 전용 [공식 S01]
@@ -583,15 +594,15 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 - 왜: 앞단이 과하면 뒤에서 고쳐도 뭉개지고, 재는 위치(미터)를 잘못 고르면 조정 결과가 보이지 않음 (10 문서)
 - 메뉴: In / 블록 설정 / Out
 - 단계
-  1. 기타 볼륨 10에서 6번 현을 세게 치며 In 미터 확인 (F05) → 성공: 끝까지 차지 않음 / 안 되면: 꽉 차면 Input Gain이 아니라 기타 볼륨·픽업 높이로 — In 미터는 Input Gain 앞 [공식 S01 4.4.2]
+  1. 기타 볼륨 10에서 6번 현을 세게 치며 In 미터 확인 (F05) → 성공: 끝까지 차지 않음 / 안 되면: 꽉 차면 Input Gain이 아니라 기타 볼륨·픽업 높이로 · In 미터는 Input Gain 앞 [공식 S01 4.4.2]
   2. 블록마다 켜고 끌 때 블록 Output 미터가 같도록 Advanced Block Edit > Output Gain → 성공: Scene 전환 때 음량 튐 없음 / 안 되면: —
-  3. 앰프끼리(Switch-Doubling A/B 포함)는 앰프 Out Level로 — 음색을 바꾸지 않고 음량만 [공식 S01, S04 4.1.0] → 성공: — / 안 되면: —
+  3. 앰프끼리(Switch-Doubling A/B 포함)는 앰프 Out Level로 · 음색을 바꾸지 않고 음량만 [공식 S01, S04 4.1.0] → 성공: — / 안 되면: —
   4. Rig 사이 음량은 Out > Rig Vol, 최종값은 합주 음량에서 결정 → 성공: 곡 간 ±1 dB 목표 (S-08) / 안 되면: —
-  5. 장소 차이만 Global EQ(Level 0 근처), 마지막 음량은 Main 노브 → 성공: — / 안 되면: Rig 음색을 Global EQ로 만들지 않기 — 다른 장소에서 원래 소리를 잃음 [공식 S01 4.18]
+  5. 장소 차이만 Global EQ(Level 0 근처), 마지막 음량은 Main 노브 → 성공: — / 안 되면: Rig 음색을 Global EQ로 만들지 않기 · 다른 장소에서 원래 소리를 잃음 [공식 S01 4.18]
   6. 새 NAM 캡처·SuperClone은 Main을 먼저 낮추고 불러온 뒤 NAM Output·Master Volume으로 레벨부터 → 성공: — / 안 되면: 캡처마다 레벨 차이가 큼 [리뷰 S77], SuperClone은 Master Volume부터 [공식 S05]
 - 값의 의미
-  - 목표 dB: 웹 표시 +3 dB 등은 목표값 — 실측이 아님, 실측 칸에 기록
-  - 미터 3곳: In 화면 미터 = Input Gain 앞 / Advanced Block Edit Input 미터 = 그 블록 Input Gain 앞 / 블록·Out 화면 Output 미터 = 컨트롤 뒤 [공식 S01 4.4.1·4.4.2]
+  - 목표 dB: 웹 표시 +3 dB 등은 목표값 · 실측이 아님, 실측 칸에 기록
+  - 미터 3곳: In 화면 미터 = Input Gain 앞 · Advanced Block Edit Input 미터 = 그 블록 Input Gain 앞 · Out 화면 Output 미터 = 컨트롤 뒤 [공식 S01 4.4.1·4.4.2]
 - 예상 결과: Scene·Rig 간 음량 일관
 - 충돌·주의
   - Graphic EQ +3 dB 설정이 최종 체감 +3 dB를 보장하지 않음 (중역 부스트·앰프 상태) [추론]
@@ -641,46 +652,46 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
   2. iPhone Safari에서 headrushflexprime.local → 성공: 편집 화면 (Authorize with PIN = On이면 먼저 PIN 확인 요청) / 안 되면: Global Settings > Wi-Fi에서 IP 확인 후 직접 입력 → VPN 끄기·같은 대역(-5g 주의)·핫스팟 순서 (24 문서 P-19)
   3. Authorize with PIN = On일 때만: 기기 화면에서 연결 승인 [공식 S01 4.19.5] (펌웨어 5.0.0 이상) → 성공: 편집 화면 / 안 되면: New Connection Attempts = DENY면 거부
 - 값의 의미
-  - 권장 화면: 7" 이상 [공식 S01] — iPhone은 권장 미달, 동작 H-18
+  - 권장 화면: 7" 이상 [공식 S01] · iPhone은 권장 미달, 동작 H-18
 - 예상 결과: 원격 편집
 - 충돌·주의
   - Remote 편집은 파일 내보내기가 아님 (22 문서)
-  - 공식 권장은 7" 이상 컴퓨터·태블릿 — 휴대폰은 권장 목록에 없음 [공식 S01 4.22]
-  - 기기 API에 인증이 없다는 커뮤니티 보고 [S81] → 공용 Wi-Fi에서는 Authorize with PIN On·New Connection Attempts = DENY, 쓰고 나면 Remote를 끔 [추론]
+  - 공식 권장은 7" 이상 컴퓨터·태블릿 · 휴대폰은 권장 목록에 없음 [공식 S01 4.22]
+  - 기기 API 인증 없음 (커뮤니티 보고 [S81]) → 공용 Wi-Fi에서는 Authorize with PIN On · New Connection Attempts = DENY · 사용 후 Remote 끔 [추론]
 - 근거: S01 4.19.5, S01 4.22, S03 (5.0.0 임시 PIN 페어링), S70 · 검증: DOCUMENT · 실기 항목 H-18, H-16
 
 #### A02 파일 옮기기 (USB Transfer·Dropbox·Cloud)
 
 - 무엇: Rig·Preset·IR·Clone·NAM 파일 이동
-- 왜: 백업과 22 문서 Rig 파일 분석(원본 샘플) — 비공개 백업은 컴퓨터 USB Transfer뿐
+- 왜: 백업과 22 문서 Rig 파일 분석(원본 샘플) · 비공개 백업은 컴퓨터 USB Transfer뿐
 - 메뉴: USB: 컴퓨터에 'HeadRush' 저장장치 / 메뉴 > Browse (Dropbox) / 메뉴 > HeadRush Cloud
 - 단계
   1. USB: 파일 단위로 복사 (폴더·zip 불가) → 꺼내기 → 기기에서 Sync → 성공: — / 안 되면: 폴더째 복사하면 인식 안 됨 [공식 S01 4.15.1]
   2. PC가 없으면: Dropbox 연결 → File Browser에서 한 파일씩 불러오기 (기기 → Dropbox 저장은 없다는 지원팀 답변 전언 [사용자 S80], Export 버튼 유무 H-33) → 성공: — / 안 되면: 22 문서 P2
-  3. Cloud: QR 로그인 → 다운로드 (업로드는 올리는 즉시 공개 — 백업 수단이 아님 [공식 S68]) → 성공: — / 안 되면: —
-  4. 백업: USB Transfer로 Rig·Setlist·Preset·Clone·IR·Loop와 NAM 파일까지 복사 — 공식 백업 목록에 NAM이 없음 [공식 S02] → 성공: 컴퓨터에 기기와 같은 폴더 구조 / 안 되면: USB 메모리는 쓸 수 없음 (USB-A 단자 없음) [공식 S06]
+  3. Cloud: QR 로그인 → 다운로드 (업로드는 올리는 즉시 공개 · 백업 수단이 아님 [공식 S68]) → 성공: — / 안 되면: —
+  4. 백업: USB Transfer로 Rig·Setlist·Preset·Clone·IR·Loop와 NAM 파일까지 복사 · 공식 백업 목록에 NAM이 없음 [공식 S02] → 성공: 컴퓨터에 기기와 같은 폴더 구조 / 안 되면: USB 메모리는 쓸 수 없음 (USB-A 단자 없음) [공식 S06]
 - 값의 의미
   - NAM 가져오기: Cloud·USB·Dropbox (5.1.0~) [공식 S03]
 - 예상 결과: 백업·이동
 - 충돌·주의
-  - 임의로 만든 .rig 파일 생성 금지 — 원본 샘플 분석 전 (22 문서)
+  - 임의로 만든 .rig 파일 생성 금지 · 원본 샘플 분석 전 (22 문서)
 - 근거: S01 4.8, S01 4.15.1, S01 4.17, S68 · 검증: DOCUMENT · 실기 항목 H-33
 
 #### A03 펌웨어 확인·업데이트
 
 - 무엇: Flex Prime·THR-II 펌웨어 확인과 업데이트
 - 왜: 기능 유무가 펌웨어에 따라 다름 (08·06 문서)
-- 메뉴: Flex: Global Settings > Info / 메뉴 > Firmware Update (Wi-Fi 또는 컴퓨터) — THR: 본체 TAP 누른 채 전원 ON(확인 시도 — 1세대 THR 방법 [S63], THR-II 매뉴얼 미기재, H-22), PC THR Remote(업데이트)
+- 메뉴: Flex: Global Settings > Info · 메뉴 > Firmware Update (Wi-Fi·컴퓨터) · THR: TAP 누른 채 전원 ON (1세대 THR 방법 [S63], H-22) · PC THR Remote
 - 단계
   1. Flex: Info에서 버전 확인 → 성공: — / 안 되면: —
-  2. Flex: 메뉴 > Firmware Update (Wi-Fi) → 성공: — / 안 되면: 업데이트 전 백업 (A02, NAM 포함) — USB 업데이트는 컴퓨터를 꽂기 전에 Firmware Update 모드 (USB Transfer 모드와 혼동 금지 [S74])
-  3. THR: TAP만 누른 채 전원 ON → LED 표시 확인 시도 — 1세대 THR 방법 [S63], THR-II 매뉴얼에는 없음 (미확인, H-22) → 성공: 버전 숫자 표시 (THR-II에서 되는지는 미확인) / 안 되면: 표시가 없으면 THR Remote(PC)에서 확인. 전원을 끄고 다시 켜면 일반 모드로 돌아온다고 봄 [추론]. 함께 누르면 안 되는 조합: TAP + USER MEMORY 1 = 업데이트 모드 [공식 S24], USER MEMORY 1+3+5 = 사용자 메모리 공장 초기화 [공식 S20], Wireless는 TAP/TUNER를 누른 채 전원을 끄면 ECO 설정 전환 [공식 S20] → TAP을 놓은 뒤 전원을 끔
+  2. Flex: 메뉴 > Firmware Update (Wi-Fi) → 성공: — / 안 되면: 업데이트 전 백업 (A02, NAM 포함) · USB 업데이트는 컴퓨터를 꽂기 전에 Firmware Update 모드 (USB Transfer 모드와 혼동 금지 [S74])
+  3. THR: TAP만 누른 채 전원 ON → LED 표시 확인 시도 · 1세대 THR 방법 [S63], THR-II 매뉴얼에는 없음 (미확인, H-22) → 성공: 버전 숫자 표시 (THR-II에서 되는지는 미확인) / 안 되면: 표시 없음 → THR Remote(PC)에서 확인 · 재부팅 시 일반 모드 [추론] · 금지 조합: TAP+USER MEMORY 1 = 업데이트 모드 [공식 S24] · USER MEMORY 1+3+5 = 메모리 초기화 [공식 S20] · Wireless TAP/TUNER 누른 채 전원 OFF = ECO 전환 [공식 S20]
   4. THR Wireless: 하부 원형 표식 확인 → 없으면 PC 확보 시 본체 업데이트 1순위 (06 문서) → 성공: — / 안 되면: —
 - 값의 의미
   - THR iPhone 앱: 본체 펌웨어 업데이트 불가, 음색 편집만 [공식 S26]
 - 예상 결과: 버전 기록
 - 충돌·주의
-  - 공장 초기화(전원 켤 때 FS2+FS3)는 Rig·설정 전부 삭제 [공식 S06] — 익스프레션 캘리브레이션(인코더 + FS2)과 혼동 금지
+  - 공장 초기화(전원 켤 때 FS2+FS3)는 Rig·설정 전부 삭제 [공식 S06] · 익스프레션 캘리브레이션(인코더 + FS2)과 혼동 금지
   - 4.1.1 이후로 업데이트했다면 블루투스 기기를 다시 페어링 [공식 S02]
 - 근거: S01 4.19.10, S24, S62, S63 · 검증: DOCUMENT · 실기 항목 H-01, H-22, H-26
 
@@ -691,15 +702,15 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 - 메뉴: 빈 슬롯 → NAM → Model (Cloud·USB·Dropbox로 가져온 파일)
 - 단계
   1. 파일 가져오기 (A02) → 성공: — / 안 되면: —
-  2. Main 노브를 먼저 낮춤 → NAM 블록 → Model 선택 → 보정 메타데이터가 있으면 Calibrate Input On + Output Mode = Calibrated, 없으면 Normalize(피크 기준) → 성공: — / 안 되면: —
+  2. Main 노브 먼저 낮춤 → NAM 블록 → Model → 보정 메타데이터 있음: Calibrate Input On + Output Mode Calibrated · 없음: Normalize(피크 기준) → 성공: — / 안 되면: —
   3. 캡처에 캐비닛이 포함됐는지 확인 → 포함이면 Cab 블록 생략 (풀 캡처는 표시됨, 표시 없는 DI 캡처는 Cab/IR 필요, Cab/IR이 NAM 바로 뒤일 필요는 없음 [공식 S72]) → 성공: — / 안 되면: 확인 전에는 Cab 유무로 비교
 - 값의 의미
-  - 개수 한도: A2 Full 2 / Lite 4 / A1 1 per Rig (5.2.0, 5.1.0은 1개) [공식 S01·S02] — A1 종류 Standard·Lite·Feather·Nano, 5.1 NAM FAQ의 "A2만" 문구와 어긋남 [실기확인]
+  - 개수 한도: Rig당 A2 Full 2 · Lite 4 · A1 1 (5.2.0, 5.1.0은 1) [공식 S01·S02] · A1 Standard·Lite·Feather·Nano · 5.1 NAM FAQ "A2만" 문구와 불일치 [실기확인]
   - 자동 Lite: 캡처 3개 이상, 또는 NAM 블록 2개 앞 스테레오 이펙트 [공식 S01]
 - 예상 결과: 캡처 음색
 - 충돌·주의
   - NAM이 있는 Rig는 Rig 전환 잔향 불가 [공식 S01]
-  - 기본 학습 과정과 분리 — 실기 확인 전 곡별 Rig에 넣지 않음
+  - 기본 학습 과정과 분리 · 실기 확인 전 곡별 Rig에 넣지 않음
   - NAM으로 만든 페달 캡처도 NAM 개수에 들어감 → NAM 앰프 앞 드라이브는 내장 모델·클론이 효율적 [사용자 S80·리뷰 S77]
 - 근거: S01 4.4.2, S02, S03, 18 문서, S72 · 검증: DOCUMENT · 실기 항목 N-01
 
