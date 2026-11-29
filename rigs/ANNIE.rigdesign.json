@@ -1,6 +1,6 @@
 {
  "schema": "rigdesign/0.3",
- "version": "0.2.0",
+ "version": "0.2.1",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "ANNIE",
@@ -14,8 +14,8 @@
  "savedScene": "A1 MAIN",
  "tempo": {
   "mode": "Fixed",
-  "bpm": null,
-  "note": "enter after listening"
+  "bpm": 74,
+  "note": "Shazam 74 BPM [third party] - confirm by listening"
  },
  "blocks": [
   {

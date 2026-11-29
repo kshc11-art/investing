@@ -1,9 +1,9 @@
 # 01_RESEARCH_SOURCES — 출처 등록부
 
-- 문서 버전: v0.2.0 (2026-11-28, 모든 자료 이 날짜에 확인), v0.3.0 개정 (S62~S66 추가, S08 인용 위치)
+- 문서 버전: v0.2.0 (2026-11-28, 모든 자료 이 날짜에 확인), v0.3.0 개정 (S62~S66 추가, S08 인용 위치), v0.3.1 개정 (2026-11-29, S67~S89: 심층 조사 출처·커뮤니티 Wi-Fi API 도구 — 조사 보고서 자체는 저장소에 넣지 않고 내용을 각 문서에 반영, S90~S99: 곡 구간·코드·크레딧, S100~S103: 화면 디자인·연주 화면, H-S01~H-S28: Hysteria 문서 통합)
 - 분류: [공식] 제조사 문서 / [리뷰] 전문지·제3자 측정·리뷰 / [언론] 매체 기사 / [사용자] 커뮤니티·복수 사용자 경험 / [커뮤니티] 공개 저장소·탭·DB
 - 원문 보관: 공식 PDF는 저장소 `sources/`에 넣지 않고 URL만 기록 (저작권) — 필요 시 사용자가 직접 내려받기
-- `rigs/HYSTERIA.md`는 이전 테스트 문서의 자체 출처 번호(S01~S28)를 그대로 사용 → 이 등록부와 번호가 겹치므로 "H-S번호"로 읽음
+- Hysteria 이전 테스트 문서(v0.1.0)의 자체 출처 번호 S01~S28은 맨 아래 "Hysteria 출처 (H-S)" 표의 H-S01~H-S28 — 문서 본문은 v0.3.1에서 19 문서 5장으로 합침
 
 ## HeadRush Flex Prime
 
@@ -16,7 +16,7 @@
 | S05 | [공식] | Firmware 4.0.0 릴리스 노트 (2024-11) | https://cdn.inmusicbrands.com/HeadRush/FW/4/Finalized%20Update%20Guide%20and%20Change%20Notes%20PDFs/READ%20ME%20-%20HeadRush%20Flex%20Prime%20Firmware%20Update%20Instructions%20v4.0.0.pdf | 08 |
 | S06 | [공식] | HeadRush Flex Prime FAQ | https://support.headrushfx.com/en/support/solutions/articles/69000862403-headrush-flex-prime-frequently-asked-questions | 07·15·22 |
 | S07 | [공식] | HeadRush 모델 목록 페이지 (Prime 제품 페이지) — FAQ(S06)는 "Prime·Core와 같은 DSP, 보컬 FX 없음"만 밝힘 → Flex Prime에 모델이 모두 있는지는 [실기확인] | https://imb-web-headrush.s3.amazonaws.com/products/prime/index.html | data/flexprime_models.json |
-| S08 | [공식] | HeadRush Effect and Control List | https://support.headrushfx.com/en/support/solutions/articles/69000801099-headrush-effect-and-control-list |  11·data/param_glossary.json 화면명 (rigs/HYSTERIA.md의 S05) |
+| S08 | [공식] | HeadRush Effect and Control List | https://support.headrushfx.com/en/support/solutions/articles/69000801099-headrush-effect-and-control-list |  11·data/param_glossary.json 화면명 (Hysteria 출처의 H-S05) |
 | S09 | [언론] | Flex Prime·v4.0 발표 (Sound On Sound, Sonicstate 2024-11-15) | https://www.soundonsound.com/news/headrush-flex-prime-frfr-go-revalver-amp-cloner · https://sonicstate.com/amped/2024/11/15/headrush-expands-its-lineup/ | 08 |
 | S10 | [언론] | Mixdown — 5.2 펌웨어 | https://mixdownmag.com.au/news/new-firmware-update-from-headrush/ | 참고 (본문 미인용, 08은 공식 노트 S02 사용) |
 | S11 | [언론] | Sweetwater — 5.1 공개일 (2026-08-01) | https://www.sweetwater.com/sweetcare/articles/headrush-firmware-update-instructions/ | 08 |
@@ -82,3 +82,90 @@
 | S64 | [공식 판매 사양] | Yamaha Singapore 공식 쇼핑몰 THR10II Wireless 사양표 (THR10II·THR10II Wireless 8 cm × 2, THR30II Wireless 9 cm × 2) | https://shop.sg.yamaha.com/products/amplifier/thr10ii-wireless.html | 05 |
 | S65 | [사용자]·[판매처] | Britz ANC1000XL3 — 사용자 사진(3.5 mm 단자 마이크 아이콘, USB-C USB Audio 표시)과 판매 사양(USB-C 유선 오디오)을 외부 검토보고서가 보고, Claude 직접 미확인 | https://prod.danawa.com/info/?pcode=75073829 | 04·24 |
 | S66 | [외부 검토] | Flex Rig 검토보고서 v0.1.0 (2026-11-28, 대상 v0.2.0, R01~R25) — 사용자 제공 | (첨부 파일) | 26 |
+
+## v0.3.1 추가 (Flex Prime 심층 조사, 2026-11-29 확인)
+
+| ID | 분류 | 자료 | URL | 쓰인 곳 |
+|---|---|---|---|---|
+| S67 | [공식] | HeadRush Flex Prime FAQ (두 번째 문서 …402 — 분기 + 하드 팬으로 출력별 앰프·캐비닛, gapless 전환, On Release 지연 이유, USB "6 in" 표기) | https://support.headrushfx.com/en/support/solutions/articles/69000862402-headrush-flex-prime-frequently-asked-questions | 05·07·09·15 |
+| S68 | [공식] | HeadRush Prime·Core — New ways to back up your unit (Cloud 업로드는 즉시 공개, Dropbox 연결) | https://support.headrushfx.com/en/support/solutions/articles/69000835659-headrush-prime-and-core-new-ways-to-back-up-your-unit | 07·08·18·22·24 |
+| S69 | [공식] | HeadRush Prime — Will my rig backups work with the Prime? (구형 Rig 변환, 풋스위치 배치 변경) | https://support.headrushfx.com/en/support/solutions/articles/69000834915-headrush-prime-will-my-rig-backups-work-with-the-prime- | 07·22 |
+| S70 | [공식] | HeadRush FX — Cannot connect to the HeadRush Remote (VPN·대역·IP·핫스팟·방화벽·메시 점검 순서) | https://support.headrushfx.com/en/support/solutions/articles/69000865767-headrush-fx-cannot-connect-to-the-headrush-remote | 07·24 |
+| S71 | [공식] | Flex Prime Expression Pedal Calibration Guide (Prime용 절차 문서 …69000851456은 다른 기종 — 섞지 말 것) | https://support.headrushfx.com/en/support/solutions/articles/69000881730-flex-prime-expression-pedal-calibration-guide | 07·16·24 |
+| S72 | [공식] | HeadRush 5.1 NAM FAQ (natively 로드, 풀 캡처 표시, Cab/IR 위치, "A2만" 문구) | https://support.headrushfx.com/en/support/solutions/articles/69000882231-headrush-5-1-nam-frequently-asked-questions | 07·18 |
+| S73 | [공식, 타 기종] | HeadRush Pedalboard — Assigning alternative outputs and the four cable method | https://support.headrushfx.com/en/support/solutions/articles/69000801168-headrush-pedalboard-assigning-alternative-outputs-and-the-four-cable-method | 05 |
+| S74 | [공식, 구형·공통 기종] | HeadRush 지원 문서: IR 빨간 "?" (…69000849643), 멈춤·지연 (…69000820988), USB 전송은 되는데 업데이트 안 됨 (…69000862214), Rig 음량 맞추기·OUT 블록 저장 주의 (…69000842366), Clone을 Browse에서 못 불러옴 (…69000863355) | https://support.headrushfx.com/en/support/solutions/articles/69000849643-headrush-fx-faq-why-are-there-red-on-my-ir-s · https://support.headrushfx.com/en/support/solutions/articles/69000820988-headrush-fx-what-to-do-if-your-board-is-freezing-or-lagging · https://support.headrushfx.com/en/support/solutions/articles/69000862214-why-can-i-transfer-files-on-my-headrush-board-but-i-can-t-update-the-firmware- · https://support.headrushfx.com/en/support/solutions/articles/69000842366-headrush-fx-how-do-i-get-my-rigs-the-same-volume- · https://support.headrushfx.com/en/support/solutions/articles/69000863355-headrush-core-and-prime-why-can-t-i-load-my-clone-from-the-browse-menu- | 07·08·10·18·22·24 |
+| S75 | [공식·파트너] | TONE3000 — HeadRush NAM 연동 블로그, NAM A2 소개 (2026-06-02, A2-Full은 A1보다 CPU 30~40 % 적음) | https://www.tone3000.com/blog/headrush-nam-tone3000 · https://tone3000.com/blog/introducing-neural-amp-modeler-nam-architecture-2-a2 | 18 |
+| S76 | [공식·NAM] | Neural Amp Modeler — model file (.nam) 사양 (JSON, metadata.input_level_dbu·output_level_dbu) | https://neural-amp-modeler.readthedocs.io/en/latest/model-file.html | 10·18·22 |
+| S77 | [리뷰] | Guitar World Flex Prime 리뷰(펌웨어 5.0) · guitar.com Flex Prime 리뷰 · guitar.com HeadRush × TONE3000 리뷰 · bonedo 테스트 | https://www.guitarworld.com/gear/multi-effect-pedals/headrush-flex-prime-review · https://guitar.com/reviews/effects-pedal/the-big-review-headrush-flex-prime/ · https://guitar.com/reviews/effects-pedal/headrush-x-tone3000-review/ · https://www.bonedo.de/artikel/headrush-flex-prime-test/ | 07·10·15·16·18·24 |
+| S78 | [리뷰·판매처 해설] | Sweetwater — Flex Prime Quickstart · Remote Editor Quickstart · HeadRush Setup Guide(구형 기종) | https://www.sweetwater.com/sweetcare/articles/headrush-flex-prime-quickstart-guide/ · https://www.sweetwater.com/sweetcare/articles/headrush-remote-editor-quickstart-guide/ · https://www.sweetwater.com/sweetcare/articles/headrush-setup-guide/ | 05·07·22 |
+| S79 | [사용자] | 구매 후기 — Sweetwater 19건(평균 4.5), Thomann 49건(평균 4.6) | https://www.sweetwater.com/store/detail/HeadrushFlxP--headrush-flex-prime-guitar-multi-effects-amp-modeler/reviews · https://www.thomann.co.uk/headrush_flex_prime_reviews.htm | 15·18·24 |
+| S80 | [사용자] | The Gear Forum — Flex Prime 스레드(6990), Just ordered(11956), HeadRush and Dropbox(9689, 지원팀 답변 전언), Prime 스레드(1817) | https://thegearforum.com/threads/headrush-flex-prime.6990/ · https://thegearforum.com/threads/just-ordered-the-headrush-flex-prime.11956/ · https://thegearforum.com/threads/headrush-and-dropbox.9689 · https://thegearforum.com/threads/new-headrush-pedalboard-headrush-prime.1817/page-33 | 07·18·22·24 |
+| S81 | [커뮤니티] | HeadRush Rig Builder (무료, 라이선스 미표기, macOS 14+·Windows 10/11·Linux, 주로 Core에서 시험) — The Gear Forum 11922 | https://thegearforum.com/threads/free-headrush-rig-builder-for-mac-windows-and-linux.11922/ | 07·22 |
+| S82 | [사용자] | THR-II를 모델러 스피커로 쓰기 — Kemper 포럼, Neural DSP 포럼 | https://forum.kemper-amps.com/forum/thread/55847-q-can-i-use-a-yamaha-thr-ii-as-the-speaker-for-a-kemper · https://unity.neuraldsp.com/t/quad-cortex-out-to-yamaha-thr-amp/18084 | 05 |
+| S83 | [공식] | Yamaha THR II Series Reference Manual (83913, Full Compass 사본) · THR30II Wireless 레퍼런스 매뉴얼 한국어 F0 | https://www.fullcompass.com/common/files/83913-THRIISeriesReferenceManual.pdf · https://kr.yamaha.com/files/download/other_assets/2/1287112/THR30II_Wireless_reference_manual_Ko_F0.pdf | 05 |
+| S84 | [리뷰, 타 기종] | Sound On Sound — HX Stomp가 편집 프로그램을 켠 컴퓨터에 연결되면 험이 나는 이유 (USB 그라운드 루프·아이솔레이터) | https://www.soundonsound.com/sound-advice/q-why-does-my-hx-stomp-pedal-hum-if-connected-computer-running-its-editing-software | 05 |
+| S85 | [판매처] | Choptones — HeadRush 기기에 프리셋·Amp Clone·IR 넣기 (Rigs·Impulse Responses > User·Amp Clones 폴더) | https://www.choptones.com/blogs/tutorials/how-to-import-presets-amp-clones-and-impulse-responses-on-headrush-devices | 18·22 |
+| S86 | [공식] | HeadRush Video Tutorials (MX5·Pedalboard·Gigboard용뿐 — 이후 기능은 영상 절차를 옮기지 않음) · Downloads | https://www.headrushfx.com/video-tutorials · https://www.headrushfx.com/downloads | 15 |
+| S87 | [조사 보고서] | 「플렉스 프라임 고급 운용과 Rig 파일」 (2026-11-29, Claude 작성, 출처 50개, 사용자에게 전달) — 저장소에는 넣지 않고 사실 오류 6건·보강 28건을 07·08·09·10·15·16·18·21·22·24에 반영 (26 문서 v0.3.1) | (대화 첨부) | 26 |
+| S88 | [커뮤니티] | RushLink (Cygma Audio, MIT) — HeadRush Prime 계열 비공식 편집 앱, **Flex Prime 5.1.0·5.2.0에서 Wi-Fi API 동작 확인**: `/api/v1/subtree`·`object-meta`·`object-properties`(GET/PUT)·`object-method`, 5.2의 두 번째 NAM 호스트, 정규화된 값(0~1) 전송, 휴대폰 화면·공연 화면(StageHand) — iOS 빌드는 개발자 서명 필요 | https://github.com/Rush-Link/RushLink-App | 22 |
+| S89 | [커뮤니티] | rigsmith (PolyForm Noncommercial, Core·Prime — "편집기가 Rig를 만들 수 있으므로 기기가 .rig를 직접 저장, 형식을 풀 필요 없음", USB 폴더 구조) · ToneCommand (Core 위주, Flex Prime 미검증) · headrush-remote-buttons | https://github.com/Gavinboley/rigsmith · https://github.com/monzta1/ToneCommand · https://github.com/thomasborgogno/headrush-remote-buttons | 22 |
+
+## v0.3.1 추가 (곡 구간·코드·크레딧, 2026-11-29 확인)
+
+| ID | 분류 | 자료 | URL | 쓰인 곳 |
+|---|---|---|---|---|
+| S90 | [커뮤니티] | Hooktheory TheoryTab — Lemon (구간 4곳 모두 87 BPM 4/4, B장조, 브리지만 A♭장조, 구간별 로마 숫자 화음) | https://hooktheory.com/theorytab/view/kenshi-yonezu/lemon | 19·songs.json |
+| S91 | [음원 서비스] | Shazam 크레딧 — Lemon (기타 米津玄師, 현악 편곡 室屋光一郎, 현악 室屋光一郎ストリングス) · annie. (신스·작곡·프로듀서 Kim Daniel, 베이스 John Cha, 드럼 Dong Q, 피아노 Jonggeun Cho, 74 BPM) | https://www.shazam.com/song/1538265741/lemon · https://www.shazam.com/song/1770520299/annie | 19 |
+| S92 | [커뮤니티] | GuitarTabsExplorer — annie. 코드 (키 F, 구간·코드, 후렴 반복부터 G♭) — 1곳뿐, 신뢰도 낮음 | https://www.guitartabsexplorer.com/wave-to-earth/annie-chords | 19·songs.json |
+| S93 | [출판 악보] | Musicnotes — Assassin 기타 TAB (♩ = 125, D단조) · 피아노·보컬·기타 (D단조, Fast Rock) | https://www.musicnotes.com/sheetmusic/muse/assassin/MN0057226 · https://www.musicnotes.com/sheetmusic/muse/assassin/MN0092247 | 19 |
+| S94 | [제3자] | songbpm (Spotify 데이터) — Assassin 125 BPM·G단조·3:31, Hysteria 93 BPM | https://songbpm.com/@muse/assassin · https://songbpm.com/@muse/hysteria | 19 |
+| S95 | [커뮤니티] | Assassin 탭 — UG (Drop D, 인트로 1부 클린 표기·2부 리프), guitartabs.cc 베이스 탭 (구간 순서) | https://tabs.ultimate-guitar.com/tab/muse/assassin-tabs-380871 · https://www.guitartabs.cc/tabs/m/muse/assassin_btab_ver_2.html | 19·songs.json |
+| S96 | [제3자] | klang.io — Hysteria 구조 (intro–verse–chorus–verse–chorus–solo–solo–chorus–outro), 94 BPM, Am | https://songs.klang.io/en/s/Muse/Hysteria/3dm_5qWWDV8 | 19·songs.json |
+| S97 | [커뮤니티] | Ultimate Guitar — Hysteria 코드 (조회 수가 많은 판: 인트로·벌스·후렴·솔로 화음) | https://tabs.ultimate-guitar.com/tab/muse/hysteria-chords-117949 | 19·songs.json |
+| S98 | [판매처] | Karaoke Version — Hysteria 반주 음원 (원곡 템포 93.15 BPM, Am) | https://www.karaoke-version.com/custombackingtrack/muse/hysteria.html | 19 |
+| S99 | [커뮤니티] | Ultimate Guitar — Lemon 코드 (표준 튜닝 키 B, 코드 목록에 브리지 Fm·D♭·E♭·A♭) | https://tabs.ultimate-guitar.com/tab/3010928 | 19 |
+
+## v0.3.1 추가 (웹 화면 디자인·연주 화면, 2026-11-29 확인)
+
+| ID | 분류 | 자료 | URL | 쓰인 곳 |
+|---|---|---|---|---|
+| S100 | [공식] | Apple — iOS 26 새 디자인(Liquid Glass): 스크롤하면 탭 막대가 줄고 위로 스크롤하면 펼쳐짐 · WWDC25 「Build a UIKit app with the new design」: 탭 막대가 줄면 하단 액세서리가 탭 막대 옆으로 내려옴 | https://www.apple.com/ma/newsroom/2025/06/apple-introduces-a-delightful-and-elegant-new-software-design/ · https://developer.apple.com/videos/play/wwdc2025/284/ | 21·web |
+| S101 | [공식] | Apple WWDC25 「Build a SwiftUI app with the new design」 — tabBarMinimizeBehavior(onScrollDown), tabViewBottomAccessory | https://developer.apple.com/videos/play/wwdc2025/323/ | 21·web |
+| S102 | [제조사] | 블루투스 페이지 넘김 페달 키: AirTurn BT-200(모드 2 위·아래 방향키, 모드 3 PageUp·Down), PEDpro(기본 모드 = 위·아래 방향키), OnSong 페달 모드(AirTurn 기본 위·아래, Coda 기본 좌·우) | https://www.mcgill.ca/library/files/library/bt200_manual.pdf · https://cdn.shopify.com/s/files/1/1109/4160/files/apps_PEDpro-Manual-English.pdf · https://www.onsongapp.com/docs/2026/interface/menubar/utilities-menu/editors/actions/pedals/mode-chooser | 21·web |
+| S103 | [제품] | 공연용 세트리스트 앱의 무대 화면: BandHelper "Big Fields"(무대에서 읽는 큰 필드), Easy Set List(높은 대비·큰 글씨), 공연 모드(아주 큰 곡 제목, 좌우로 밀어 이전·다음 곡) | https://bandhelper.com/tutorials/changing_layouts.html · https://apps.apple.com/app/id6769354734 · https://apps.apple.com/app/id1453232689 | 21·web |
+
+## Hysteria 출처 (H-S)
+
+- 이전 Hysteria 테스트 문서(v0.1.0)의 출처 번호 그대로 (H-S01 = 그 문서의 S01) — 위 등록부 번호와 겹치는 자료가 있음 (H-S01 = S01 등)
+
+| ID | 분류 | 자료 | URL | 쓰인 곳 |
+|---|---|---|---|---|
+| H-S01 | [공식] | HeadRush Flex Prime User Guide v5.2.0 | https://cdn.inmusicbrands.com/Software/SGEE/52/HeadRush%20Flex%20Prime%20-%20User%20Guide%20-%20v5.2.0.pdf | 19 (5장) |
+| H-S02 | [공식] | Flex Prime Firmware Update Instructions v5.2.0 | https://cdn.inmusicbrands.com/Software/SGEE/52/READ%20ME%20-%20HeadRush%20Flex%20Prime%20Firmware%20Update%20Instructions%20v5.2.0.pdf | 19 (5장) |
+| H-S03 | [공식] | Flex Prime Firmware v4.1.0 안내 (HeadRush Remote) | https://cdn.inmusicbrands.com/Software/SGEE/READ%20ME%20-%20HeadRush%20Flex%20Prime%20Firmware%20Update%20Instructions%20v4.1.0.pdf | 19 (5장) |
+| H-S04 | [공식] | HeadRush Prime 모델 목록 ("Inspired by") | https://www.headrushfx.com/jp/prime | 19 (5장) |
+| H-S05 | [공식] | HeadRush Effect and Control List | https://support.headrushfx.com/en/support/solutions/articles/69000801099-headrush-effect-and-control-list | 19 (5장) |
+| H-S06 | [언론] | Mixdown — HeadRush 5.2 펌웨어 | https://mixdownmag.com.au/news/new-firmware-update-from-headrush/ | 19 (5장) |
+| H-S07 | [판매사] | Sweetwater — HeadRush 5.1 (NAM A2) | https://www.sweetwater.com/sweetcare/articles/headrush-firmware-update-instructions/ | 19 (5장) |
+| H-S08 | [공식] | Yamaha THR30II/THR10II Reference Manual / THR30IIA 일본어 매뉴얼 | https://fi.yamaha.com/files/download/other_assets/7/1287107/THR30II_Wireless_reference_manual_En_F0.pdf · https://jp.yamaha.com/files/download/other_assets/7/1368287/THR30IIA_Wireless_reference_manual_Ja_F0.pdf | 19 (5장) |
+| H-S09 | [1차] | Total Guitar 2003년 12월호 Matt Bellamy 인터뷰 (재게시) | https://whenlifewasloud.blogspot.com/2026/04/muse-matt-bellamy-only-guitar-interview.html | 19 (5장) |
+| H-S10 | [1차] | Rich Costey Gearspace Q&A (2024) | https://gearspace.com/board/showthread.php?p=17263037 | 19 (5장) |
+| H-S11 | [언론] | Sound on Sound — Rich Costey: Recording Muse's Absolution (2003, S12·S13이 인용한 원문 — 본문 직접 대조는 미실시) | https://www.soundonsound.com/people/rich-costey-producer | 19 (5장) |
+| H-S12 | [백과] | Wikipedia — Hysteria (Muse song) | https://en.wikipedia.org/wiki/Hysteria_(Muse_song) | 19 (5장) |
+| H-S13 | [언론] | Mixdown — Gear Rundown: Muse Absolution | https://mixdownmag.com.au/features/gear-rundown-muses-absolution/ | 19 (5장) |
+| H-S14 | [언론] | Mixdown — Gear Rundown: Matt Bellamy | https://mixdownmag.com.au/features/columns/gear-rundown-matt-bellamy/ | 19 (5장) |
+| H-S15 | [언론] | Guitar World — Matt Bellamy's 10 greatest Muse guitar moments | https://www.guitarworld.com/features/matt-bellamys-10-greatest-muse-guitar-moments | 19 (5장) |
+| H-S16 | [언론] | Guitar World — Isle of Wight 2022 공연 | https://www.guitarworld.com/news/matt-bellamy-robot-glove | 19 (5장) |
+| H-S17 | [출판 악보] | Musicnotes — Hysteria Guitar TAB | https://www.musicnotes.com/sheetmusic/muse/hysteria/MN0114380 | 19 (5장) |
+| H-S18 | [블로그] | Guitar FX Depot — Matt Bellamy 리그 | https://guitarfxdepot.com/?p=100 | 19 (5장) |
+| H-S19 | [언론] | Guitar.com — Bellamy Axe-Fx 캡처 (2026) | https://guitar.com/news/gear-news/matt-bellamy-axe-fx-captures-chris-whitemyer/ | 19 (5장) |
+| H-S20 | [커뮤니티] | Equipboard — Muse Absolution 장비 | https://equipboard.com/albums/muse-absolution | 19 (5장) |
+| H-S21 | [커뮤니티] | Fractal Audio Forum — Muse bass tones | https://forum.fractalaudio.com/threads/muse-bass-tones.109557/post-1311144 | 19 (5장) |
+| H-S22 | [제조사 블로그] | Kuassa — Hysteria Tone Recreation | https://www.kuassa.com/?p=7991 | 19 (5장) |
+| H-S23 | [커뮤니티] | TONE3000 — Diezel VH4 캡처 | https://tone3000.com/tones/diezel-vh4-2001-18dbu-2793 · https://www.tone3000.com/tones/diezel-vh4-18dbu-57838 | 19 (5장) |
+| H-S24 | [커뮤니티] | GitHub d-led/guitar-modeler-mcp (구형 블록 프리셋·Rig 템플릿) | https://github.com/d-led/guitar-modeler-mcp | 19 (5장) |
+| H-S25 | [커뮤니티] | GitHub venyavekk-dev/headrush-core-toolkit (Core/Prime API 블록 목록) | https://github.com/venyavekk-dev/headrush-core-toolkit | 19 (5장) |
+| H-S26 | [커뮤니티] | Ultimate Guitar — Hysteria Live Tab | https://tabs.ultimate-guitar.com/tab/muse/hysteria-tabs-1495785 | 19 (5장) |
+| H-S27 | [커뮤니티] | chords-and-tabs — Hysteria 탭 | https://www.chords-and-tabs.net/song/name/muse-hysteria-24 | 19 (5장) |
+| H-S28 | [언론] | Guitar World — Matt Bellamy 기타 레슨 | https://guitarworld.com/lessons/matt-bellamy-muse-guitar-lessons | 19 (5장) |

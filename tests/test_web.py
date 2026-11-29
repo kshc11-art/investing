@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.3.0 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.3.1 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -8,16 +8,19 @@ W1  every rig x scene x block: the tile state shown in the scene preview equals
     A/B side shows modelB/cabB/micB (R05/R07)
 W2  report completion conditions: HYSTERIA B1 = 8X10 BLUE LINE / DYN 421,
     A1 = 4X12 CLASSIC 30W / DYN 57; MASTER-D A/B
-W3  diagnostics: 16 E cards with all 6 columns, every non-E check listed, 26 troubles
+W3  diagnostics: 16 E cards with all 6 columns, every non-E check listed, every trouble in data/troubles.json
 W4  integrated search finds models, symptoms, docs and tone recipes
 W5  records: save, reload, export JSON/CSV/MD, copy, import (file + paste, bad entries skipped),
     reset; v0.2 (flexrig.v1) migration; storage failure banner; corrupt / v2 store kept as backup
 W6  footswitch trainer (simulation): press / hold / re-press UNKNOWN / On Press, pedal input
     updates the tiles (Auto-Engage [추론]), Off Delay timer does not redraw another rig
-W7  doc viewer and links, file view (license), "08·06 문서" links both docs
+W7  doc viewer and links (Hysteria chapter in doc 19), file view (license), "08·06 문서" links both docs
 W9  every internal link and data-go on every route is a plain #name route of an existing view
 W10 Claude artifact mock: account store load/merge/save, downloads capability, button hidden without it
 W11 firmware badges (step, rig), BPM kept per rig, no theme switch, viewer data-theme honoured
+W12 v0.3.1: song sections = data/songs.json perform (switch computed from the footswitch settings), stage view
+    (next/back buttons, keys, lock, next song from the setlist), section editor saved in the records,
+    send screen (entry sheet = rig blocks and scenes), accessory bar, Korean status names, Apple SD Gothic Neo
 W8  layout: no horizontal overflow at 320/375/390/430 px and 844x390 landscape,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -146,7 +149,8 @@ def w3(page):
     n = sum(len(g["items"]) for g in checks if g["id"] != "E")
     ok(page.locator('#view a[href^="#diag--item--"]').count() == n, "non-E checks listed (%d)" % n)
     go(page, "#diag--troubles")
-    ok(page.locator("#view details").count() == 26, "26 troubles")
+    nt = sum(len(g["items"]) for g in json.load(open(os.path.join(ROOT, "data", "troubles.json"), encoding="utf-8"))["groups"])
+    ok(page.locator("#view details").count() == nt, "%d troubles listed" % nt)
     go(page, "#diag--item--E11")
     ok("보류" in page.inner_text("#view"), "E11 blocked status")
     go(page, "#diag--item--E08")
@@ -261,6 +265,9 @@ def w5(browser, kw):
 
 def fs_press(page, n, hold_ms=60):
     b = page.locator('[data-fs="%d"]' % n)
+    # keep the switch clear of the floating tab bar and accessory before pressing at its position
+    b.evaluate("el => el.scrollIntoView({block: 'center'})")
+    page.wait_for_timeout(30)
     box = b.bounding_box()
     page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     page.mouse.down()
@@ -321,8 +328,8 @@ def w7(page):
     go(page, "#doc--04")
     ok("E11" in page.inner_text("article.doc"), "doc 04 rendered with generated E table")
     ok(page.locator("article.doc table").count() >= 3, "doc tables rendered")
-    go(page, "#doc--hysteria")
-    ok("8X10 BLUE LINE" in page.inner_text("article.doc"), "HYSTERIA.md generated chain")
+    go(page, "#doc--19")
+    ok("8X10 BLUE LINE" in page.inner_text("article.doc") and "HY-04" in page.inner_text("article.doc"), "doc 19 carries the merged Hysteria chapter (blocks, HY records)")
     go(page, "#learn--tut--F02")
     links = page.locator('#view a[href^="#doc--"]').count() + page.locator('#view a[href^="#diag--item--"]').count()
     ok(links >= 1, "tutorial text links to docs/checks")
@@ -347,8 +354,9 @@ def w7(page):
 ROUTES = ["#home", "#learn--first", "#learn--tut--F07", "#learn--tones", "#learn--tone--D11", "#learn--effects", "#learn--model--k-drive", "#rig", "#rig--LEMON",
           "#rig--HYSTERIA--blocks", "#rig--LEMON--diff", "#rig--HYSTERIA--train", "#rig--MASTER-D--pedal", "#rig--LEMON--level",
           "#rig--ASSASSIN--cue", "#rig--YOU--check", "#diag", "#diag--item--E04", "#diag--checks", "#diag--troubles", "#diag--records",
-          "#find", "#doc--19", "#doc--07", "#file--sources-license-headrush-core-toolkit-txt"]
-VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file")
+          "#find", "#doc--19", "#doc--07", "#file--sources-license-headrush-core-toolkit-txt", "#rig--HYSTERIA--cue",
+          "#play--LEMON-DT", "#play--MASTER-D", "#send", "#send--HYSTERIA"]
+VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send")
 RESERVED = ("settings", "sidebar", "customize", "upgrade", "downloads")
 
 
@@ -441,8 +449,79 @@ def w11(page, R):
     ok(page.input_value("#bpm") == "100", "ASSASSIN keeps its own BPM")
     ok(page.locator("#theme").count() == 0, "no theme switch (the viewer sets data-theme)")
     page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
-    ok(page.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(17, 18, 20)", "data-theme=dark honoured")
+    ok(page.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(18, 20, 23)", "data-theme=dark honoured")
     page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
+
+
+def songs():
+    return json.load(open(os.path.join(ROOT, "data", "songs.json"), encoding="utf-8"))
+
+
+def w12(page, R):
+    S = {s["rig"]: s for s in songs()["songs"]}
+    font = page.evaluate("() => getComputedStyle(document.body).fontFamily")
+    ok("Apple SD Gothic Neo" in font.split(",")[0], "body font starts with Apple SD Gothic Neo (%s)" % font[:40])
+    # sections list = songs.json perform, first row = the rig's saved scene, bank change computed
+    go(page, "#rig--LEMON--cue")
+    secs = S["LEMON"]["perform"]["sections"]
+    ok(page.locator("#view .secs li").count() == len(secs), "LEMON sections listed (%d)" % len(secs))
+    txt = page.inner_text("#view .secs")
+    ok("Rig 불러온 상태 그대로" in txt and "FS2 길게 → Bank B, FS1" in txt and "FS2 길게 → Bank A, FS2" in txt, "LEMON switch column computed (bank B and back)")
+    go(page, "#rig--LEMON-DT--cue")
+    ok("Am G F C F" in page.inner_text("#view .secs") and "F#m D E A D" in page.inner_text("#view .secs"), "LEMON-DT shows hand shapes a semitone up")
+    # stage view
+    go(page, "#play--HYSTERIA")
+    hs = S["HYSTERIA"]["perform"]["sections"]
+    ok(page.locator("#stage").is_visible() and not page.locator(".tabs").is_visible(), "stage view hides the tab bar")
+    ok(page.inner_text("#stage h2.sec") == hs[0]["name"], "stage starts at the first section")
+    page.locator("[data-pnext]").click()
+    ok(page.inner_text("#stage h2.sec") == hs[1]["name"], "다음 moves on")
+    page.keyboard.press("ArrowRight")
+    ok(page.inner_text("#stage h2.sec") == hs[2]["name"] and "FS2 → A2 CHORUS" in page.inner_text("#stage .press"), "arrow key moves on, press row shows FS2 → A2 CHORUS")
+    page.keyboard.press("PageUp")
+    ok(page.inner_text("#stage h2.sec") == hs[1]["name"], "PageUp goes back (page-turner pedal)")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowUp")
+    ok(page.inner_text("#stage h2.sec") == hs[1]["name"], "Down/Up arrows (AirTurn default mode) move and come back")
+    page.locator("[data-plock]").click()
+    ok("locked" in page.get_attribute("#stage", "class") and page.locator("[data-pnext]").is_disabled(), "lock disables the touch buttons")
+    page.keyboard.press("ArrowRight")
+    ok(page.inner_text("#stage h2.sec") == hs[2]["name"], "keys still work while locked")
+    for _ in range(len(hs)):
+        page.keyboard.press("ArrowRight")
+    ok("Assassin" in page.inner_text("#stage .nxt"), "last section offers the next song of the setlist (Assassin)")
+    go(page, "#play--MASTER-D")
+    ok(page.inner_text("#stage h2.sec") == list(R["MASTER-D"]["scenes"])[0], "core rig: stage walks the scenes")
+    # section editor: save, persist, reset
+    go(page, "#rig--HYSTERIA--cue")
+    page.locator('[data-secedit="0"]').click()
+    page.fill("#se-name", "테스트 인트로")
+    page.select_option("#se-scene", "A3 SOLO")
+    page.locator("[data-secsave]").click()
+    page.wait_for_timeout(50)
+    first = page.inner_text("#view .secs li >> nth=0")
+    ok("테스트 인트로" in first and "FS3 → A3 SOLO" in first, "edited section saved with a recomputed switch (%r)" % first[:60])
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#rig--HYSTERIA--cue")
+    ok("테스트 인트로" in page.inner_text("#view .secs"), "edited sections survive a reload")
+    page.locator("[data-secreset]").click()
+    page.locator("[data-secreset]").click()
+    ok("테스트 인트로" not in page.inner_text("#view .secs"), "처음 순서로 restores songs.json")
+    # send screen: entry sheet mirrors the rig
+    go(page, "#send--HYSTERIA")
+    v = page.inner_text("#view")
+    ok("Dropbox" in v and "H-33" in v, "send screen explains the Dropbox target and H-33")
+    rows = page.locator("#view table").first.locator("tbody tr").count()
+    ok(rows == len(R["HYSTERIA"]["blocks"]), "entry sheet lists every block (%d)" % rows)
+    sc = page.locator("#view table").nth(1).locator("tbody tr").count()
+    ok(sc == len(R["HYSTERIA"]["scenes"]), "entry sheet lists every scene (%d)" % sc)
+    ok("8X10 BLUE LINE" in v and "638" in v, "entry sheet shows the B cab and the 638 ms delay")
+    # accessory bar and Korean status names
+    go(page, "#rig--ASSASSIN")
+    ok(page.locator("#acc").is_visible() and "Assassin" in page.inner_text("#acc"), "accessory bar shows the last rig")
+    ok(page.locator('#acc a[href="#play--ASSASSIN"]').count() == 1, "accessory opens the stage view")
+    ok("실기 확인 필요" in page.inner_text("#view") and "HARDWARE TEST REQUIRED" not in page.inner_text("#view"), "status capsules read in Korean")
 
 
 def w8(browser, name, shots):
@@ -501,6 +580,7 @@ def main():
             w7(page)
             w9(page)
             w11(page, R)
+            w12(page, R)
             ok(not external, "%s network requests: %s" % (name, external[:3]))
             ok(not errs, "%s page errors: %s" % (name, errs[:3]))
             ctx.close()

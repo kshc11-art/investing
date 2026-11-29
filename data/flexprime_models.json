@@ -4,7 +4,7 @@
  "sources": {
   "officialModelList": "https://imb-web-headrush.s3.amazonaws.com/products/prime/index.html (HeadRush Prime model page; Flex Prime FAQ states the same DSP power as Prime/Core and no vocal FX, model-by-model availability on Flex Prime is not stated)",
   "paramSpec": "https://github.com/venyavekk-dev/headrush-core-toolkit (MIT) references/models.json deviceBlocks, dumped from a HeadRush Core; not verified on Flex Prime",
-  "firmwareAdditions": "HeadRush Flex Prime firmware release notes 4.0.0 (S05), 4.1.0 (S04), 5.0.0-5.1.0 (S03) — table FW_ADDED in tools/build_models.py v0.1.1"
+  "firmwareAdditions": "HeadRush Flex Prime firmware release notes 4.0.0 (S05), 4.1.0 (S04), 5.0.0-5.1.0 (S03) — table FW_ADDED in tools/models_db.py"
  },
  "status": {
   "names_and_inspiredBy": "DOCUMENT VERIFIED (official page snapshot 2026-11-28)",

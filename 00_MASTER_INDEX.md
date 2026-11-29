@@ -1,6 +1,6 @@
 # 00_MASTER_INDEX — 기타·멀티이펙터·앰프 통합 운용 프로젝트
 
-- 프로젝트 버전: **v0.3.0** (2026-11-28 — 완성본 아님, 외부 검토 R01~R25 반영, 변경 내역은 26 문서)
+- 프로젝트 버전: **v0.3.1** (2026-11-29 — 완성본 아님, Flex Prime 심층 조사·곡 분석 보강·연주 화면·기기로 보내기·화면 개편, 변경 내역은 26 문서)
 - 휴대폰 매뉴얼: web/index.html — 홈·배우기(처음 사용·튜토리얼·음색 레시피·이펙터 사전)·Rig(Scene 미리보기·비교·연습·페달·음량)·진단(결정 트리·기록·내보내기)·찾기(통합 검색·문서 뷰어), 사용법은 21 문서
 - 데이터 원천: data/·rigs/ → tools/build.py가 문서 표·웹을 생성 (문서 안 GENERATED 구간은 직접 수정 금지)
 - 기준 펌웨어: Flex Prime 5.2.0 (2026-10), THR-II 1.50 (확인된 최신)
@@ -31,7 +31,7 @@
 | [실기확인] | 실제 장비 검증 필요 |
 | [확인불가] | 확인 불가 |
 
-## 3. 핵심 질문에 대한 현재 답 (v0.3.0)
+## 3. 핵심 질문에 대한 현재 답 (v0.3.1)
 
 | 질문 | 현재 답 | 문서 |
 |---|---|---|
@@ -43,7 +43,8 @@
 | 공간계·퍼즈·와미·와우·피치 통합 | Master Rig D: Scene 6개 + EXP A 와우 / EXP B 와미(Auto-Engage, 토 스위치 선택) | 14 |
 | Muse 재현 수준 | 앰프는 VH4 미수록 → Herbert·NAM 근사(18 문서), Fuzz Factory·스튜디오 다중 마이크는 재현 한계, MotP 신스 아르페지오는 Hybrid Synth·Kill Seq로 근사 | 18·19·20 |
 | 기타로 현악 흉내 | Lemon Bank B: Autoswell 바이올린 선율 + Hybrid Synth 현악 패드 + 홀 리버브 | 19 1.5 |
-| PC 없이 AI Rig 적용 | 지금은 기기 화면 수동 입력 (웹 Rig 탭을 보며 입력, iPhone Remote는 권장 화면 미달 [실기확인]). 파일 생성은 한 변수씩 바꾼 원본 샘플 세트 분석 후 (PC로 USB Transfer 필요) | 22 4.1·4.2 |
+| PC 없이 AI Rig 적용 | 목표는 **Dropbox 바로 전송** (웹에서 .rig 생성 → 아이폰 Dropbox → 기기 Browse > Dropbox > Load). 지금은 .rig 형식이 공개되지 않아 웹 "기기로 보내기"의 한 화면 입력표로 입력 → 기기에서 만든 .rig 샘플 1개(Dropbox Export H-33 또는 PC USB Transfer 한 번)를 받으면 변환기 제작 | 21 5.1·22 3장 |
+| 휴대폰만 보고 연주 | 웹 "연주 시작": 구간마다 누를 스위치(Bank 전환 포함 자동 계산)·코드·연주법·다음 구간, 블루투스 페이지 페달, 화면 켜짐 유지, 세트리스트 다음 곡 | 19·21 5.2 |
 | 독립적 음색 설계 학습 | 7단계 과정 (입력 레벨 → EQ → 앰프·캐비닛 → 블록 순서 → Scene → 곡 분석·설계) | 23 4장 |
 | 외장 MIDI 컨트롤러 | 지금은 불필요, 필요해지면 Morningstar MC3 (3.5 mm TRS MIDI 출력, Type A 일치는 실기 확인) | 17 5장 |
 
@@ -52,37 +53,37 @@
 | 파일 | 상태 | 비고 |
 |---|---|---|
 | README.md | 작성 | 사용법·빠른 시작 |
-| 01_RESEARCH_SOURCES.md | 작성 | 출처 S01~S66 (v0.3.0: Yamaha FAQ·구형 매뉴얼·사양·Britz·외부 검토) |
+| 01_RESEARCH_SOURCES.md | 작성 (v0.3.1 개정) | 출처 S01~S103 + Hysteria H-S01~H-S28 (v0.3.1: Flex Prime 심층 조사·곡 구간·코드·크레딧·화면 디자인) |
 | 02_CORT_MBC1_ANALYSIS.md | **제외** | 사용자 요청 (사양 심층 분석 불필요) |
 | 03_MBC1_MBM2_COMPARISON.md | **제외** | 판단 기준만 04 6장 |
 | 04_GUITAR_SETUP_AND_DIAGNOSTICS.md | 작성 (v0.3.0 개정) | 검사 순서 ≠ 원인 확률, E11 보류, E 표는 data/checks.json에서 생성 |
-| 05_YAMAHA_THRII_MANUAL.md | 작성 (v0.3.0 개정) | 연결 A~D, 스피커 사양, 본체 조작·앰프 24종 |
+| 05_YAMAHA_THRII_MANUAL.md | 작성 (v0.3.1 개정) | 연결 A~D, 스피커 사양, 본체 조작·앰프 24종, 레벨·접지·켜는 순서 |
 | 06_THRII_FIRMWARE_HISTORY.md | 작성 (v0.3.0 개정) | 안전 공지 적용 대상 정정, PC 없는 버전 확인, 공백 구간 있음 |
-| 07_FLEX_PRIME_MANUAL.md | 작성 | 1~11장 압축 참조 + 12장 튜토리얼 24개 (data/tutorials.json에서 생성) |
-| 08_FLEX_PRIME_FIRMWARE_HISTORY.md | 작성 | 4.0.0~5.2.0 |
-| 09_SIGNAL_CHAIN_ENGINEERING.md | 작성 (v0.3.0 신규) | 경로 5종·모노/스테레오·배치 원칙·Mix·전환 방법 비교 |
-| 10_GAIN_STAGING_AND_EQ.md | 작성 | |
+| 07_FLEX_PRIME_MANUAL.md | 작성 (v0.3.1 개정) | 1~11장 압축 참조(심층 조사 정정 A1~A6 반영, 11.1 공식 문서끼리 어긋나는 곳) + 12장 튜토리얼 24개 (생성) |
+| 08_FLEX_PRIME_FIRMWARE_HISTORY.md | 작성 (v0.3.1 개정) | 4.0.0~5.2.0, 1.1 운용 영향 표, 백업 범위 |
+| 09_SIGNAL_CHAIN_ENGINEERING.md | 작성 (v0.3.1 개정) | 경로 5종·모노/스테레오·배치 원칙·Mix·전환 방법 비교, 출력별 다른 신호·분기 없는 병렬 |
+| 10_GAIN_STAGING_AND_EQ.md | 작성 (v0.3.1 개정) | 미터 3곳, 음량 순서, Global EQ, NAM 보정 |
 | 11_EFFECTS_ENCYCLOPEDIA.md | 작성 (자동 생성) | 이펙트 119개 + 파라미터별 내부 키·범위·단위·의미·반응, Flex 지원 별도 필드 (tools/build.py) |
 | 12_AMP_AND_CAB_DATABASE.md | 작성 (자동 생성, v0.3.0 신규) | 앰프 101(HeadRush 53 + ReValver 48)·캐비닛 82·마이크 41·IR, 쓰는 Rig 슬롯, 수량 대조 |
 | 13_CORE_RIG_LIBRARY.md | 작성 (v0.3.0 신규) | 범용 Rig CORE-ALT-LITE(On Press 3 Scene)·-6 상세 + 음색 레시피 40종(요약 서식) |
 | 14_MASTER_RIG_DESIGN.md | 작성 (D 상세, A~C 초안) | |
-| 15_SCENE_AND_FOOTSWITCH.md | 작성 | 결정성 규칙 R1~R8 |
-| 16_EXPRESSION_PEDAL.md | 작성 | 16종 |
+| 15_SCENE_AND_FOOTSWITCH.md | 작성 (v0.3.1 개정) | 결정성 규칙 R1~R8, Bank B는 Hold 또는 MIDI만(정정), 7장 전환 끊김·저장 상태 |
+| 16_EXPRESSION_PEDAL.md | 작성 (v0.3.1 개정) | 16종 + 0장 캘리브레이션 |
 | 17_MIDI_AUTOMATION.md | 작성 | 공식 사양·설계 + 컨트롤러 조사(5장) |
-| 18_NAM_CLONE_IR.md | 작성 | NAM·Clone·IR·C-Verb 운용 |
-| 19_SONG_TONE_LIBRARY.md | 작성 | Lemon(현악 포함)·YOU·annie.·Assassin·Hysteria (19_MUSE_TONE_LIBRARY를 확대 대체) |
-| 20_MAP_OF_THE_PROBLEMATIQUE.md | 작성 | 특별 보고서 + rigs/MOTP |
-| 21_MOBILE_WORKFLOW.md | 작성 (v0.3.0 신규) | 여는 방법·오프라인·기록 백업·아이폰만으로 하는 순서 |
-| 22_RIG_FILE_SPECIFICATION.md | 작성 | 완성 Rig 파일 미제공 (원본 없음) |
+| 18_NAM_CLONE_IR.md | 작성 (v0.3.1 개정) | NAM·Clone·IR·C-Verb 운용, 개수 한도·파일·백업 정정 |
+| 19_SONG_TONE_LIBRARY.md | 작성 (v0.3.1 개정) | Lemon(현악 포함)·YOU·annie.·Assassin·Hysteria(5장, 이전 상세 문서 통합) — 곡마다 구간·연주 표(생성), 세트리스트(생성) |
+| 20_MAP_OF_THE_PROBLEMATIQUE.md | 작성 | 특별 보고서 + rigs/MOTP, 구간·연주 표(생성, 배치 [추론]) |
+| 21_MOBILE_WORKFLOW.md | 작성 (v0.3.1 개정) | 여는 방법·오프라인·기록 백업·아이폰 기기 작업·기기로 보내기·연주 화면·화면 디자인 |
+| 22_RIG_FILE_SPECIFICATION.md | 작성 (v0.3.1 개정) | 완성 Rig 파일 미제공 (원본 없음) — 경로 P1 입력표·P2 Dropbox 바로 전송(목표)·P3 Wi-Fi API |
 | 23_PRACTICE_SYSTEM.md | 작성 | 루틴·곡별 기술·음색 설계 학습 |
-| 24_TROUBLESHOOTING.md | 작성 | 증상별 표 26개 P-ID (data/troubles.json에서 생성) |
+| 24_TROUBLESHOOTING.md | 작성 (v0.3.1 개정) | 증상별 표 35개 P-ID (data/troubles.json에서 생성) |
 | 25_VALIDATION_REPORT.md | 작성 | |
 | 26_CHANGELOG.md | 작성 | |
-| data/ | 작성 | 모델 380·블록 파라미터 136·MIDI CC 85 + songs·presets·checks·troubles·tutorials·param_glossary·tones (v0.3.0 단일 원천) |
-| rigs/ | 작성 | 설계 JSON 10개 (곡 8 + CORE-ALT-LITE·-6), schema rigdesign/0.3 + HYSTERIA.md |
-| tools/ | 작성 | build.py 0.3.0(단일 빌드), validate_rigdesign.py 0.3.0, build_models·attach_params(DB) |
-| tests/ | 작성 (v0.3.0 신규) | run_tests.py(T1~T8), test_web.py(Chromium·WebKit, W1~W11), fixture 65개, results/latest.txt |
-| web/ | 작성 | index.html (생성물) + template.html + app.js |
+| data/ | 작성 | 모델 380·블록 파라미터 136·MIDI CC 85 + songs(구간·세트리스트 포함)·presets·checks 78·troubles 35·tutorials·param_glossary·tones (단일 원천) |
+| rigs/ | 작성 | 설계 JSON 10개 (곡 8 + CORE-ALT-LITE·-6), schema rigdesign/0.3 (Hysteria 설명은 19 문서 5장) |
+| tools/ | 작성 | build.py 0.3.1(단일 빌드, 구간·세트리스트 생성·검사), validate_rigdesign.py 0.3.0, models_db.py(DB 재생성) |
+| tests/ | 작성 | run_tests.py(T1~T8, 검사기 입력 65개는 실행 때 임시 생성), test_web.py(Chromium·WebKit, W1~W12), results/latest.txt |
+| web/ | 작성 (v0.3.1 개편) | index.html (생성물) + template.html + app.js — 연주 화면·기기로 보내기, Apple SD Gothic Neo, 탐색 층만 유리 |
 | sources/ | 작성 | 제3자 라이선스 고지 |
 | presets/ · setlists/ · midi/ | 예정 | 원본 Rig 파일 확보 후 |
 
@@ -90,6 +91,6 @@
 
 | 버전 | 내용 |
 |---|---|
-| v0.3.x | 사용자 검토 의견, 실기 결과(웹에서 내보낸 JSON: H·E·S·X·N·M), 곡 청취 정보(BPM·키·구간), 밴드 편곡 반영 |
-| v0.4.0 (후보) | 실기 결과를 반영한 연습 모드 보정, EQ 응답 개념도, Amp/Cab A/B 비교 확장, 원본 Rig 샘플 세트 분석 → 생성기 0.1.0 |
+| v0.3.x | 사용자 검토 의견, 실기 결과(웹에서 내보낸 JSON: H·E·S·X·N·M), 곡 청취로 구간 순서 확정(웹에서 고친 구간을 songs.json에 반영), 밴드 편곡 반영, .rig 샘플 1개 수령 |
+| v0.4.0 (후보) | .rig 샘플 분석 → 생성기 0.1.0 → 웹 "기기로 보내기"에서 Dropbox 바로 전송, 실기 결과를 반영한 연습 모드 보정, EQ 응답 개념도 |
 | 1.0.0 | 사용자 검토·실기 확인 후에만 |

@@ -1,9 +1,9 @@
-# flexprime-rig-system v0.3.0
+# flexprime-rig-system v0.3.1
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.3.0** (완성본 아님, 사용자 실기 검증 0건) — 변경 내역은 26 문서 (외부 검토 R01~R25 ID별)
-- 휴대폰 매뉴얼: `web/index.html` — 처음 사용 마법사·기능 튜토리얼·이펙터 사전·Scene 미리보기·연습(시뮬레이션)·6번 현 진단 기록·통합 검색 (21 문서)
+- 상태: **v0.3.1** (완성본 아님, 사용자 실기 검증 0건) — 변경 내역은 26 문서
+- 휴대폰 매뉴얼: `web/index.html` — **연주 화면**(구간마다 누를 스위치·코드·연주법, 블루투스 페이지 페달), **기기로 보내기**(Dropbox 전송 준비·한 화면 입력표), 처음 사용 마법사·기능 튜토리얼·이펙터 사전·Scene 미리보기·연습(시뮬레이션)·6번 현 진단 기록·통합 검색 (21 문서)
 - 기준: Flex Prime 펌웨어 5.2.0, THR-II 펌웨어 1.50
 - 근거 표기·문서 상태 전체 목록: [00_MASTER_INDEX.md](00_MASTER_INDEX.md)
 
@@ -25,7 +25,8 @@ Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig �
    - THR은 약 20분 조작이 없으면 꺼짐 → USER MEMORY [1]·[2]·[4]를 동시에 길게 눌러 Auto Power Off 해제
 3. **처음 사용 F01~F09** (웹 배우기): Global Settings → 튜닝 → 빈 Rig → 저장 → Scene 3개 → Setlist
 4. **진단**: 웹 진단 탭 결정 트리 → E01~E16 측정 기록 (04 문서), E11 헤드폰 비교는 Britz 3.5 mm 입력 확인 전 보류
-5. **첫 Rig 입력**: 웹 Rig 탭 Scene 미리보기·블록 상세를 보고 기기에서 직접 입력 (22 문서 경로 P1)
+5. **첫 Rig 입력**: 웹 Rig 화면 "기기로 보내기"의 한 화면 입력표로 기기에 입력 (22 문서 P1) — .rig 샘플 1개를 보내 주면 Dropbox 바로 전송(P2)을 만듦
+   - 합주·공연: Rig 화면 "연주 시작" — 구간 순서는 원곡을 들으며 "구간·딜레이"에서 고침
 6. **실기 확인**: 25 문서 H-01~H-26 — 웹 진단 탭에서 결과·측정값·환경·증거 기록 → JSON 내보내기
 7. **원본 Rig 샘플 세트**(PC의 USB Transfer) → 22 문서 4.1 한 변수씩 바꾼 샘플
 
@@ -39,7 +40,7 @@ Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig �
 | 신호 체인·경로 | 09 |
 | 앰프·캐비닛·이펙트 고르기 | 12 → 11 (웹 이펙터 사전) |
 | 범용 Rig·음색 레시피 40종 | 13 → 14 (Master Rig D) |
-| 곡 준비 | 19 → rigs/ → 15 → 16 |
+| 곡 준비·연주 순서 | 19 (Hysteria는 5장) → rigs/ → 15 → 16 |
 | Lemon 현악 | 19 문서 1.5 |
 | Map of the Problematique | 20 |
 | NAM·IR·Clone | 18 |
@@ -55,22 +56,20 @@ Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig �
 data/flexprime_models.json      공식 모델 380개 (이름·Inspired by·분류)
 data/block_params_community.json 블록 136개 파라미터 키·범위 (커뮤니티, Core 기준)
 data/midi_cc.json               MIDI CC 85개 (공식 매뉴얼)
-data/songs.json                 곡 정보·Scene 음량 목표·큐 (단일 원천)
+data/songs.json                 곡 정보·Scene 음량 목표·큐·구간(perform)·세트리스트 (단일 원천)
 data/presets.json               공통 블록 프리셋 (PRE-LOW·ROOM-THR·LEAD+3 …)
-data/checks.json                체크 표 E·H·S·X·N·M 68개 (04·16·18·19·20·25 표의 원천)
-data/troubles.json              문제 해결 26개 (24 문서 표의 원천)
+data/checks.json                체크 표 E·H·S·X·N·M 78개 (04·16·18·19·20·25 표의 원천)
+data/troubles.json              문제 해결 35개 (24 문서 표의 원천)
 data/tutorials.json             튜토리얼 24개 + 빠른 설정 (07 문서 12장·웹 배우기)
 data/param_glossary.json        파라미터 의미·음향 반응·단위 (11 문서·웹)
 data/tones.json                 음색 레시피 40종 (13 문서 6장·웹)
 rigs/*.rigdesign.json           Rig 설계 10개 (곡 8 + 범용 CORE-ALT-LITE·-6)
-rigs/HYSTERIA.md                Hysteria 상세 문서
 tools/build.py                  단일 빌드: 문서 표·11·12 문서·web/index.html 생성, 교차 검사
 tools/validate_rigdesign.py     Rig 설계 정적 검사 (단계별 판정)
-tools/build_models.py · attach_params.py   공식 모델 DB 재생성
-tests/run_tests.py              전체 자동 시험 (결과: tests/results/latest.txt)
+tools/models_db.py              공식 모델 DB 재생성 (models·params 두 명령)
+tests/run_tests.py              전체 자동 시험 (검사기 입력 65개는 실행할 때 임시 폴더에 생성, 결과: tests/results/latest.txt)
 tests/test_web.py               Chromium·WebKit 브라우저 시험
-tests/make_fixtures.py · fixtures/   검사기 정상·경고·오류 입력 65개
-web/template.html · app.js      휴대폰 매뉴얼 원본 (index.html은 생성물 — 직접 고치지 않음)
+web/template.html · app.js      휴대폰 매뉴얼 원본 (index.html은 생성물 — 직접 고치지 않음, 글꼴은 기기의 Apple SD Gothic Neo)
 sources/                        제3자 라이선스 고지
 ```
 
@@ -96,8 +95,8 @@ python3 tests/run_tests.py        # 검사기·fixture·빌드 정합·브라우
 - DB 재생성 (원본 HTML·카탈로그는 저장소에 포함하지 않음)
 
 ```
-python3 -I tools/build_models.py <공식 모델 페이지 HTML> <toolkit models.json> data/flexprime_models.json
-python3 -I tools/attach_params.py <toolkit block-catalog.md> data/flexprime_models.json data/block_params_community.json
+python3 -I tools/models_db.py models <공식 모델 페이지 HTML> <toolkit models.json> data/flexprime_models.json
+python3 -I tools/models_db.py params <toolkit block-catalog.md> data/flexprime_models.json data/block_params_community.json
 ```
 
 ## 6. rigdesign.json 형식 (schema rigdesign/0.3, 프로젝트 자체 형식 — 장비용 .rig 아님)

@@ -108,8 +108,8 @@
       "입력 클리핑·게이트",
       "Flex 입력단 문제 분리",
       "Input Gain 0 dB, Gate Thrsh −120 dB(사실상 끔), 6번 현 강하게",
-      "미터가 끝까지 차지 않음, 여운이 자연 감쇠",
-      "미터 꽉 참 → Input Gain −3~−6 dB / 게이트 켰을 때만 튐 → Gate 시간 늘림",
+      "In 화면 입력 미터가 끝까지 차지 않음, 여운이 자연 감쇠 — 이 미터는 Input Gain 앞 신호 [공식 S01 4.4.2]",
+      "미터 꽉 참 → 기타 볼륨·픽업 높이를 낮춤 (Input Gain을 내려도 이 미터는 그대로, Input Gain 효과는 첫 블록 Advanced Block Edit 입력 미터로 확인) / 게이트 켰을 때만 튐 → Gate 시간 늘림",
       "미터에 클립 표시 방식 [실기확인]"
      ],
      "record": [
@@ -313,7 +313,7 @@
     {
      "id": "H-02",
      "cells": [
-      "방식 A에서 Global EQ 적용 여부",
+      "Global EQ가 헤드폰 출력(방식 A)과 USB 1·2채널 녹음에도 걸리는지 — 매뉴얼은 1/4\" 출력 대상만 기재 [공식 S01 4.18]",
       "05·07·10"
      ]
     },
@@ -405,14 +405,14 @@
     {
      "id": "H-15",
      "cells": [
-      "Hold Functions \"View\" = Bank A/B 여부",
+      "Hold Functions의 View가 뱅크를 바꾸지 않는지 확인만 — 문서상 On Press에서 Bank B로 가는 길은 MIDI CC#20·CC#24~26뿐 [공식 S05·S01 4.21]",
       "15"
      ]
     },
     {
      "id": "H-16",
      "cells": [
-      "headrushflexprime.local의 /api/v1 존재",
+      "컴퓨터 브라우저로 headrushflexprime.local의 /api/v1·/subtree 읽기 전용 조회 (Core에서 관찰된 API [커뮤니티 S12] — 쓰기 시험 금지)",
       "22 P3"
      ]
     },
@@ -426,14 +426,14 @@
     {
      "id": "H-18",
      "cells": [
-      "iPhone Safari로 Remote Editor 사용 가능 여부",
+      "iPhone Safari로 Remote Editor 사용 가능 여부 (headrushflexprime.local 또는 IP로 편집·저장 — 공식 권장은 7\" 이상 컴퓨터·태블릿 [공식 S01 4.22])",
       "22 P1"
      ]
     },
     {
      "id": "H-19",
      "cells": [
-      "튜너 화면 FS2 탭 템포, 튜너 진입 시 기타 뮤트 여부",
+      "튜너에 들어간 직후 원음 뮤트 기본 상태 — FS1·Mute로 켜고 끄기, FS2 탭 템포는 매뉴얼 4.13에 있음 [공식 S01]",
       "14·15"
      ]
     },
@@ -461,7 +461,7 @@
     {
      "id": "H-23",
      "cells": [
-      "On Press에서 쓸 수 없는 Hold 기능의 범위(모드 메뉴·튜너·루퍼·드럼머신·Practice Tool), Stomp 모드 FS1+FS2·FS2+FS3 동시 누름(이전·다음 Rig) 동작 여부, 터치스크린·Hold Functions 할당 대체 경로",
+      "On Press에서 쓸 수 없는 Hold 기능의 범위(모드 메뉴·튜너·루퍼·드럼머신·Practice Tool), Stomp 모드 FS1+FS2·FS2+FS3 동시 누름(이전·다음 Rig) 동작 여부 — 동시에 밟을 때 개별 스위치(Scene)도 함께 켜지는지, Setlist 순서대로 다음 Rig로 가는지, 터치스크린·Hold Functions 할당 대체 경로",
       "07·13·15"
      ]
     },
@@ -488,6 +488,69 @@
      "cells": [
       "THR-II Wireless 하부 원형 표식 유무 → 2020 안전 공지 절차 결정",
       "05·06"
+     ]
+    },
+    {
+     "id": "H-27",
+     "cells": [
+      "Date & Time > Show on Rig Edit Page를 On/Off로 바꿔 메인 화면 왼쪽 위 CPU 미터가 가려지는지 [공식 S01 4.19.1]",
+      "07·19"
+     ]
+    },
+    {
+     "id": "H-28",
+     "cells": [
+      "Scene의 블록 Preset 로드가 저장 안 됨(*) 표시를 띄우는지 — *면 다른 Rig를 부를 때 저장 대화상자로 전환이 멈춤 [공식 S01 4.3.4]",
+      "07·15"
+     ]
+    },
+    {
+     "id": "H-29",
+     "cells": [
+      "Confirm Unsaved = Off에서 편집한 Rig를 떠나면 편집이 말없이 버려지는지",
+      "07"
+     ]
+    },
+    {
+     "id": "H-30",
+     "cells": [
+      "L/Mono 출력만 꽂았을 때 R로 끝까지 패닝한 소리가 L에 합쳐지는지 (모노 FOH)",
+      "07·09"
+     ]
+    },
+    {
+     "id": "H-31",
+     "cells": [
+      "메트로놈 Output 선택지와 클릭이 Main 출력(FOH)으로 새는지",
+      "07·23"
+     ]
+    },
+    {
+     "id": "H-32",
+     "cells": [
+      "아이폰 USB 오디오 인식 — USB-C–USB-B 케이블, GarageBand 입력 장치 이름, 1·2채널(처리음)·3채널(드라이) 선택",
+      "21"
+     ]
+    },
+    {
+     "id": "H-33",
+     "cells": [
+      "File Browser에서 Dropbox로 내보내기(Export) 버튼이 있는지 — 있으면 아이폰만으로 .rig를 꺼내는 유일한 길",
+      "21·22"
+     ]
+    },
+    {
+     "id": "H-34",
+     "cells": [
+      "Switch-Doubling의 꺼진 쪽 모델도 CPU를 쓰는지 (Stereo ↔ Switch로 바꿔 CPU 미터 비교)",
+      "09·18"
+     ]
+    },
+    {
+     "id": "H-35",
+     "cells": [
+      "블록(OUT 등) 설정 화면 안의 Save가 Rig가 아니라 블록 프리셋을 저장하는지 — 구형 기종 문서의 경고 [공식 S74]",
+      "07·24"
      ]
     }
    ]
@@ -640,6 +703,13 @@
       "Chord Wham·Wham 지연과 음질",
       "HARDWARE TEST REQUIRED"
      ]
+    },
+    {
+     "id": "X-06",
+     "cells": [
+      "캘리브레이션(16 문서 0장) 전후 Auto-Engage Off Pos = Toe Up에서 끝까지 올렸을 때 바이패스되는지",
+      "HARDWARE TEST REQUIRED"
+     ]
     }
    ]
   },
@@ -671,7 +741,7 @@
     {
      "id": "N-03",
      "cells": [
-      "Dropbox로 가져온 Rig에 NAM이 같이 들어오는지",
+      "Dropbox·USB로 가져온 Rig에 NAM 파일이 같이 들어오는지 — 예상: 같이 오지 않음 (IR·클론처럼 파일 이름으로 참조 [추론, 커뮤니티 S12])",
       "HARDWARE TEST REQUIRED"
      ]
     },
