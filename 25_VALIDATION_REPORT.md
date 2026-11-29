@@ -1,6 +1,6 @@
-# 25_VALIDATION_REPORT — 검증 보고서 (v0.3.1)
+# 25_VALIDATION_REPORT — 검증 보고서 (v0.4.0)
 
-- 작성일: 2026-11-28, v0.3.1 개정 2026-11-29 (아래 0장)
+- 작성일: 2026-11-28, v0.3.1·v0.4.0 개정 2026-11-29 (아래 0장)
 - 검증 상태 표기 (지시서 19장)
   - DOCUMENT VERIFIED: 공식 자료와 대조 완료
   - STATIC VERIFIED: 데이터·구조를 도구로 검증
@@ -8,7 +8,20 @@
   - HARDWARE TEST REQUIRED: 실제 기기 검증 필요
   - HARDWARE VERIFIED: 실제 기기 검증 완료 (**이번 버전 0건**)
 
-## 0. v0.3.1 검증 상태 요약
+## 0. v0.4.0 검증 상태 요약
+
+| 대상 | 상태 | 내용 |
+|---|---|---|
+| 가상 Flex Prime 동작 (기기 탭) | DOCUMENT (S01 v5.2.0 원문 대조) + STATIC VERIFIED (브라우저 시험 W6·W13) | 모든 동작에 공식 절 번호·설계·개념·실기 확인·미확인 표시. **SIMULATION VERIFIED를 쓰지 않음** — 매뉴얼 동작의 모형이지 기기 재현이 아님. 매뉴얼에 없는 동작은 만들지 않고 미확인 또는 H-36~H-39 등으로 남김 |
+| 원리 실험 12개·연결 진단 | 개념 | EQ 바이쿼드·잔향 곡선·드라이브 배음·게인 단계는 원리 그림 — 기기 DSP 측정값 아님. 수치 계산(BPM → ms, 반음 → 비율)만 시험으로 확인 (UI-09·UI-14) |
+| INTEGRATION.md V01~V48 | 분류 완료 | 구현 39·재사용 8·실기/출처 1 (21 문서 8.6) |
+| INTEGRATION.md UI-01~UI-16 | 자동 시험 대응 | W5·W6·W8·W9·W10·W13 (21 문서 8.7) — 아이폰 실기(Safari·Claude 앱)는 H-20 |
+| GPT 검토 기록 결함 2.1~2.3 | 수정 + 회귀 시험 | v0.2 실제 저장 형식 이관, 6번 현 전후 비교 시각순, 합치기(초 단위 시각·변경 시각 ts·삭제 전달·읽고-합치고-쓰기) — W5·W10 |
+| 새 실기 체크 | HARDWARE TEST REQUIRED | H-36 Setlist 진입 뒤 모드, H-37 경로 변경 시 블록 자리, H-38 TAIL × 블록 Tails, H-39 FS1 Momnt |
+| 자동 시험 | 통과 | `python3 tests/run_tests.py` T1~T8 87/87 + test_web.py W1~W13 4,276개 확인(엔진당 2,138, Chromium 158·WebKit 26.6) 실패 0 — 결과는 tests/results/latest.txt |
+| PR #3 (draft v0.1.0) | 대체 | 프로토타입·INTEGRATION.md는 가져오지 않고 21 문서 8장과 web으로 흡수 — PR은 닫는 것을 권장 |
+
+## 0.1 v0.3.1 검증 상태 요약 (이전)
 
 | 대상 | 상태 | 내용 |
 |---|---|---|
@@ -114,6 +127,10 @@
 | H-33 | File Browser에서 Dropbox로 내보내기(Export) 버튼이 있는지 — 있으면 아이폰만으로 .rig를 꺼내는 유일한 길 | 21·22 |
 | H-34 | Switch-Doubling의 꺼진 쪽 모델도 CPU를 쓰는지 (Stereo ↔ Switch로 바꿔 CPU 미터 비교) | 09·18 |
 | H-35 | 블록(OUT 등) 설정 화면 안의 Save가 Rig가 아니라 블록 프리셋을 저장하는지 — 구형 기종 문서의 경고 [공식 S74] | 07·24 |
+| H-36 | Setlist 모드에서 FS1로 셋리스트에 들어간 뒤 풋스위치 모드가 무엇이 되는지(Rig·Stomp·Setlist 유지), FS1 길게(All Rigs) 뒤도 같은지 — 매뉴얼 4.5.4·4.9는 진입만 기재 [공식 S01]. 가상 기기는 Rig 모드로 표시 | 07·21 |
+| H-37 | 경로 아이콘으로 Straight ↔ Middle Split 3-4-3·5-3-3·7-2-3 ↔ Immediate Split을 바꿀 때 기존 블록이 어느 칸으로 가는지, 이름 옆 * 가 뜨는지, MIX 앞뒤로 끌어 옮길 수 있는 범위 — 4.3.2는 경로 모양만 기재. 가상 기기는 칸 번호 순서 유지 | 07·21 |
+| H-38 | 잔향 4조합: Rig TAIL On/Off × 블록 Tails On/Off에서 블록 Off와 Rig 전환 때 잔향이 이어지는지 (매뉴얼 4.1.3은 두 설정이 서로 영향을 주지 않는다고만 기재), FX Loop·USB Audio·NAM 있을 때 끊김 | 07·18·21 |
+| H-39 | FS1을 Momnt 블록으로 지정했을 때 FS1 길게(풋스위치 모드 선택)도 막히는지 — 4.6.1은 "그 스위치의 기본 Hold 기능이 꺼짐(예: FS2 Looper)"만 기재. 막히면 모드를 바꾸는 다른 길(MIDI CC·화면) 확인 | 07·15·21 |
 
 - Rig마다 따로 기록하는 항목 (체크 1개로 전 Rig 완료가 아님): H-12, H-24
 <!-- END GENERATED checks:H -->

@@ -1,5 +1,40 @@
 # 26_CHANGELOG — 변경 이력 (이 파일 한 곳에만 기록)
 
+## v0.4.0 — 2026-11-29 (가상 Flex Prime 인터랙티브 매뉴얼 + GPT 검토 기록 결함 수정)
+
+기능 추가가 분명한 큰 작업 하나라 0.4.0 (PR #3 draft/interactive-manual-lab-v0.1.0의 10개 데모·V01~V48·UI-01~UI-16을 검토해 기존 매뉴얼에 통합). 1.0.0 아님 — 실기 검증 0건.
+
+### 추가: 기기 탭 (`#dev`) — 가상 Flex Prime (web/app.js·template.html, 파일 추가 없음)
+- 한 상태(DV)로 화면·풋스위치·페달·Hardware Assign·Scene·Bank·Rig·Setlist·전역 설정을 묶음 — 한 곳의 변화가 화면, LED, 상태 줄, "방금 일어난 일"에 함께 나타남
+- 본체: 화면(2×7 = 14칸, IN/OUT, TAIL, 경로 아이콘, 화면 아래 풋스위치 이름 3칸), MAIN 노브, 엔코더(돌리기·누르기), LED 막대 3개, 풋스위치 3개(짧게·1초 넘게·동시 ▽△), 익스프레션 페달(힐 0~토 100 %)과 토 스위치 — 상판 배치는 S01 3.1, 그림은 CSS로 새로 그림
+- 화면: 메인, 블록 설정(모델 바꾸기·노브·↺·블록 프리셋·Advanced: Input/Output Gain·4밴드 EQ 끌기·Shelf/Cut·Zoom·Block Mix·Phase Invert), 블록 추가(종류 → 모델 DB 380개), Hardware Assign(Rig 색·Tempo Current/Fixed·MIDI PROG·FS 3칸×Bank A/B·Latch/Momnt/Scene·EXP A/B 4칸·MODE·ASSIGN·RANGE·Off Pos/Delay), Scene Editor(On/Off/No Change·Doubling/Path Switch·색·상태 2), Input/Output/Mix 설정, Menu, Global Settings, Rig·Setlist 목록(검색·정렬·삭제 FS3/FS2 확인·셋리스트 빼기·[Empty]), 튜너, 루퍼, 모드 선택 두 묶음, Hands-Free·Drum Machine·Practice Tool(열기·나가기), Lock Screen, 저장 확인 창(Cancel·Save New Rig·Save·Discard), 이름 바꾸기
+- 동작 엔진: 4.5 모드(Stomp·Rig·Hybrid·Setlist), 4.6.1 Latch/Momnt(누르는 동안만, Hold 소실)/Scene, 4.19.1 On Release/On Press(Hold 없음), FS2·FS3 길게 기능(Looper·Bank A/B·Drum·Practice / Tuner·Bank A/B·Drum·Practice), 4.6.2 Scene 적용(No Change·Doubling·Path·2-State 토글), 4.6.3 페달(Classic 1·Advanced 4·Auto-Engage 2, 토 스위치는 100 %에서만, Off Pos·Off Delay 타이머), 4.3.4 * 규칙과 확인 창, 4.1.3 잔향(Rig 전환·블록 Off, NAM·FX Loop 제약), 4.3.2 5경로와 Path Mix, 4.3.3 Stereo/Mono 표시, 탭 템포 3~8번, 튜너 FS1 Mute·FS2 Tempo·FS3 Exit, 루퍼 START·RECORD/OVERDUB·More…(X2·1/2·Peel·Unpeel)
+- 모든 동작에 출처 표시: 공식(S01 절 번호) · 설계(R 규칙) · 개념 · 실기 확인(체크 ID 링크) · 미확인 — 매뉴얼에 없는 동작은 만들지 않음
+- 실습 P01~P15: 사용자의 질문(Hardware Assign 위치, 탭/두 번 탭, TAIL·경로, 풋스위치 조합·Hold·모드, Scene vs Rig, Wham 할당·볼륨 0 무음, 저장 *, Bank B, Setlist 빈 칸, Momnt, 탭 템포)을 기기 순서대로 — 단계마다 상태를 확인해 넘어가고 완료는 기록(prac)에 저장
+- 원리 실험 12개(EQ·딜레이·리버브·모듈레이션·피치/Wham·와우·컴프·드라이브·게인 스테이징·템포·TAIL 4조합·볼륨 페달): 블록을 선택하면 그 블록의 설계값으로 같은 그림 [개념]
+- 연결: 포트 지도(뒷면 11개), 소리가 끊기는 곳 8단계(가상 기기 상태 사용)
+- 전역 설정 충돌 경고: 전역 설정은 하나 → 설계가 다른 Rig(CORE-ALT-LITE = On Press)를 Global Settings·Rig 목록·Rig 탭에 표시 (GPT 검토 제안 반영)
+- 아이폰: 세로 = 화면 → LED → 풋스위치 → 노브·페달, 분할 경로는 화면 안에서 옆으로; 가로 = 상단·탭 막대를 숨긴 전체 화면, 왼쪽 노브·페달 / 가운데 화면 / 오른쪽 풋스위치 세로 줄; 1200 px 이상은 옆 패널
+- 대체: Rig 탭의 v0.3 "연습(시뮬레이션)" → "기기 연습"(이 Rig를 가상 기기로 열기 + 관련 실습), 탭 막대 "찾기" → 상단 돋보기, 탭 막대에 "기기"
+- 홈 맨 위에 가상 기기 카드(지금 Rig의 풋스위치 3칸)
+
+### 수정: GPT 검토(v0.3.0, main 9792793) 기록 결함 — 3건 모두 재현 확인 후 수정
+- 2.1 v0.2 기록 이관 실패: v0.2 저장 형식은 `{checks: {ID: 1}, scene: {...}}`(git bf0d2dd)인데 최상위 `true`만 찾았음 → `checks`를 읽고 예전 평면 형식도 읽음, 옮긴 건수 표시. 시험도 실제 형식으로 교체 (기존 시험은 틀린 형식으로 통과하고 있었음)
+- 2.2 6번 현 전후 비교 부호 오류: 배열 처음·끝을 비교 → 합치기로 순서가 섞이면 −8.0이 +4.0으로 보임 → 시각순 정렬, 기준 = 마지막 "조정 전"(없으면 가장 오래된 것), 비교 = 그 뒤 마지막 "조정 후"(없으면 최신), 비교한 두 기록의 시각·단계를 표시
+- 2.3 여러 기기 합치기: (a) 시각이 분 단위라 같은 분의 변경이 무시됨 → 기록 시각을 초 단위로, 같은 시각·다른 내용은 들어온 쪽, (b) env·bpm·steps는 "없을 때만 채움"이라 펌웨어 4.0.0→5.2.0, BPM 87→90이 안 넘어옴 → 변경 시각(ts)을 남겨 최신이 이김, 지운 것도 전달, (c) 계정 저장소에 통째로 덮어씀 → 쓰기 전에 읽어 합친 뒤 씀(읽을 수 없는 형식이면 덮어쓰지 않음)
+
+### 데이터·문서
+- data/checks.json: H-36(Setlist 진입 뒤 모드), H-37(경로 바꿀 때 블록 자리·*·끌기 범위), H-38(TAIL × 블록 Tails 4조합), H-39(FS1 Momnt와 모드 메뉴) 추가 → 실기 체크 H 39개
+- 21 문서 8장(가상 기기·표시 규칙·실습·원리·연결·V01~V48 분류표·UI-01~16 시험 대응), 7장 디자인 보강; 25 문서 0장 v0.4.0 요약; 07 문서 6.5 가상 기기 대조 노트; 00·README 버전
+- 기록 형식 v3 유지(새 칸 prac·ts는 예전 기록에 없어도 읽음)
+
+### 시험
+- test_web.py W13 신설(UI-02~UI-15), W6을 가상 기기 풋스위치 시험으로 교체, W5에 v0.2 실제 형식·전후 비교 정렬·합치기 규칙, W10에 읽고-합치고-쓰기, W8 크기 8개(375×812·812×375·1024×768 추가)와 기기 경로 8개
+- 결과: 25 문서 0장·tests/results/latest.txt
+
+### 파일 수
+- 57개 그대로 (새 파일 없음, PR #3의 prototypes/·INTEGRATION.md는 가져오지 않음 — 내용은 21 문서 8장으로 흡수)
+
 ## v0.3.1 — 2026-11-29 (Flex Prime 심층 조사 반영 + 곡 분석 보강 + 연주 화면·기기로 보내기 + 화면 개편 + 파일 정리)
 
 ### 요청과 버전 결정

@@ -1,8 +1,9 @@
-# flexprime-rig-system v0.3.1
+# flexprime-rig-system v0.4.0
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.3.1** (완성본 아님, 사용자 실기 검증 0건) — 변경 내역은 26 문서
+- 상태: **v0.4.0** (완성본 아님, 사용자 실기 검증 0건) — 변경 내역은 26 문서
+- v0.4.0: 웹 매뉴얼에 **가상 Flex Prime**(기기 탭) — 화면·풋스위치·페달·Hardware Assign·Scene·Bank·Rig가 한 상태로 움직이고, 동작마다 공식(S01 절)·설계·개념·실기 확인을 표시. 실습 15개·원리 실험 12개·연결 진단 (21 문서 8장)
 - 휴대폰 매뉴얼: `web/index.html` — **연주 화면**(구간마다 누를 스위치·코드·연주법, 블루투스 페이지 페달), **기기로 보내기**(Dropbox 전송 준비·한 화면 입력표), 처음 사용 마법사·기능 튜토리얼·이펙터 사전·Scene 미리보기·연습(시뮬레이션)·6번 현 진단 기록·통합 검색 (21 문서)
 - 기준: Flex Prime 펌웨어 5.2.0, THR-II 펌웨어 1.50
 - 근거 표기·문서 상태 전체 목록: [00_MASTER_INDEX.md](00_MASTER_INDEX.md)

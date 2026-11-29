@@ -1,6 +1,6 @@
 # 00_MASTER_INDEX — 기타·멀티이펙터·앰프 통합 운용 프로젝트
 
-- 프로젝트 버전: **v0.3.1** (2026-11-29 — 완성본 아님, Flex Prime 심층 조사·곡 분석 보강·연주 화면·기기로 보내기·화면 개편, 변경 내역은 26 문서)
+- 프로젝트 버전: **v0.4.0** (2026-11-29 — 완성본 아님, 가상 Flex Prime(기기 탭: 화면·풋스위치·페달·Hardware Assign·Scene·Bank·Rig 연동, 실습 15·원리 실험 12·연결)·GPT 검토 기록 결함 수정, 변경 내역은 26 문서)
 - 휴대폰 매뉴얼: web/index.html — 홈·배우기(처음 사용·튜토리얼·음색 레시피·이펙터 사전)·Rig(Scene 미리보기·비교·연습·페달·음량)·진단(결정 트리·기록·내보내기)·찾기(통합 검색·문서 뷰어), 사용법은 21 문서
 - 데이터 원천: data/·rigs/ → tools/build.py가 문서 표·웹을 생성 (문서 안 GENERATED 구간은 직접 수정 금지)
 - 기준 펌웨어: Flex Prime 5.2.0 (2026-10), THR-II 1.50 (확인된 최신)
@@ -59,7 +59,7 @@
 | 04_GUITAR_SETUP_AND_DIAGNOSTICS.md | 작성 (v0.3.0 개정) | 검사 순서 ≠ 원인 확률, E11 보류, E 표는 data/checks.json에서 생성 |
 | 05_YAMAHA_THRII_MANUAL.md | 작성 (v0.3.1 개정) | 연결 A~D, 스피커 사양, 본체 조작·앰프 24종, 레벨·접지·켜는 순서 |
 | 06_THRII_FIRMWARE_HISTORY.md | 작성 (v0.3.0 개정) | 안전 공지 적용 대상 정정, PC 없는 버전 확인, 공백 구간 있음 |
-| 07_FLEX_PRIME_MANUAL.md | 작성 (v0.3.1 개정) | 1~11장 압축 참조(심층 조사 정정 A1~A6 반영, 11.1 공식 문서끼리 어긋나는 곳) + 12장 튜토리얼 24개 (생성) |
+| 07_FLEX_PRIME_MANUAL.md | 작성 (v0.4.0 개정) | 1~11장 압축 참조(심층 조사 정정 A1~A6 반영, 6.5 가상 기기 대조 노트, 11.1 공식 문서끼리 어긋나는 곳) + 12장 튜토리얼 24개 (생성) |
 | 08_FLEX_PRIME_FIRMWARE_HISTORY.md | 작성 (v0.3.1 개정) | 4.0.0~5.2.0, 1.1 운용 영향 표, 백업 범위 |
 | 09_SIGNAL_CHAIN_ENGINEERING.md | 작성 (v0.3.1 개정) | 경로 5종·모노/스테레오·배치 원칙·Mix·전환 방법 비교, 출력별 다른 신호·분기 없는 병렬 |
 | 10_GAIN_STAGING_AND_EQ.md | 작성 (v0.3.1 개정) | 미터 3곳, 음량 순서, Global EQ, NAM 보정 |
@@ -73,7 +73,7 @@
 | 18_NAM_CLONE_IR.md | 작성 (v0.3.1 개정) | NAM·Clone·IR·C-Verb 운용, 개수 한도·파일·백업 정정 |
 | 19_SONG_TONE_LIBRARY.md | 작성 (v0.3.1 개정) | Lemon(현악 포함)·YOU·annie.·Assassin·Hysteria(5장, 이전 상세 문서 통합) — 곡마다 구간·연주 표(생성), 세트리스트(생성) |
 | 20_MAP_OF_THE_PROBLEMATIQUE.md | 작성 | 특별 보고서 + rigs/MOTP, 구간·연주 표(생성, 배치 [추론]) |
-| 21_MOBILE_WORKFLOW.md | 작성 (v0.3.1 개정) | 여는 방법·오프라인·기록 백업·아이폰 기기 작업·기기로 보내기·연주 화면·화면 디자인 |
+| 21_MOBILE_WORKFLOW.md | 작성 (v0.4.0 개정) | 여는 방법·오프라인·기록 백업·아이폰 기기 작업·기기로 보내기·연주 화면·화면 디자인·가상 Flex Prime(8장: V01~V48 분류·UI-01~16 시험) |
 | 22_RIG_FILE_SPECIFICATION.md | 작성 (v0.3.1 개정) | 완성 Rig 파일 미제공 (원본 없음) — 경로 P1 입력표·P2 Dropbox 바로 전송(목표)·P3 Wi-Fi API |
 | 23_PRACTICE_SYSTEM.md | 작성 | 루틴·곡별 기술·음색 설계 학습 |
 | 24_TROUBLESHOOTING.md | 작성 (v0.3.1 개정) | 증상별 표 35개 P-ID (data/troubles.json에서 생성) |
