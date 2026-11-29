@@ -1,6 +1,6 @@
 # 22_RIG_FILE_SPECIFICATION — Rig 파일 구조·전송 경로 조사
 
-- 문서 버전: v0.1.0 (2026-11-28)
+- 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분 — 설계 JSON 형식은 README 6장)
 - 결론: **실제 Flex Prime에서 내보낸 원본 .rig 파일이 아직 없어 완성 Rig 파일은 만들지 않음**
 - 대신 이 저장소의 `rigs/*.rigdesign.json`(설계 파일)과 `tools/validate_rigdesign.py`(정적 검증)를 먼저 구축
 
@@ -46,10 +46,45 @@
 | 자료 | 방법 | 용도 |
 |---|---|---|
 | 직접 만든 Rig 1개 (.rig) | USB Transfer로 복사 | 구조·Scene·Hardware Assign 저장 방식 분석 |
-| 같은 Rig의 블록 프리셋 2~3개 | USB Transfer | 프리셋 참조 방식 확인 |
+| 같은 Rig의 블록 프리셋 2~3개 | USB Transfer | 프리셋 참조 방식 확인 (시작점 — 완료 기준은 4.1 샘플 세트) |
 | Setlist 1개 | USB Transfer | Setlist 구조 |
 | 기기 펌웨어 버전 | Global Settings > Info | 버전 호환성 기록 |
 | (선택) Dropbox 폴더 구조 사진 | File Browser 화면 | 가져오기 경로 |
+
+## 4.1 한 변수씩 바꾼 원본 샘플 세트 (포맷 규명 완료 기준, v0.3.0 R24)
+
+- 원본 1개 + 프리셋 2~3개는 **시작점**일 뿐 포맷 규명 완료 기준으로는 부족 → 아래 샘플을 한 번에 하나의 변수만 바꿔 만들고 각각 저장·내보냄
+- 이름 규칙: `TST-00-EMPTY`, `TST-01-ONEBLOCK` … (실제 곡 Rig와 섞이지 않게 TST 접두어), 만들기 전 전체 백업(USB Transfer로 Rig·Setlist·Preset 폴더의 파일 복사)
+
+| 샘플 | 바꾸는 것 하나 | 알아낼 것 |
+|---|---|---|
+| TST-00-EMPTY | 새 Rig 저장 (블록 없음) | 파일 머리·기본 필드 |
+| TST-01-ONEBLOCK | Gray Comp 1개 추가 | 블록 표현, 슬롯 번호 |
+| TST-02-VALUE | TST-01에서 Sustain 40 → 41 | 파라미터 값 저장 형식 (내부 값 / 화면 값) |
+| TST-03-ORDER | 블록 2개 순서 바꿈 | 슬롯·순서 표현 |
+| TST-04-SCENE | Scene 1개 추가 (On/Off/No Change 각각 포함) | Scene·No Change 표현 |
+| TST-05-DOUBLING | 앰프 X2 Switch-Doubling, B 모델 지정 | A/B 모델·마이크 저장 |
+| TST-06-EXP | 익스프레션 할당 전/후, 모드 변경 | 페달 할당·Range·모드 |
+| TST-07-PRESET | 같은 Rig에서 블록 프리셋 불러온 뒤 저장 | 프리셋 참조인지 값 복사인지 |
+| TST-08-SETLIST | Setlist 1개에 TST Rig 2개 + [Empty] | Setlist가 Rig를 가리키는 방식 |
+| TST-09-IR / NAM | IR 또는 NAM 블록 추가 | 의존 파일 참조 방식, 파일 누락 시 동작 |
+| TST-10-TEMPO | Rig Tempo Current ↔ Fixed 120 | Hardware Assign 필드 |
+
+- 비교 방법: 두 파일을 바이트·텍스트로 비교해 바뀐 부분만 기록 (어느 필드가 무엇인지 추정은 [추론]으로 표기)
+- round-trip: 분석으로 만든 생성기 결과를 다른 이름(TST-RT-xx)으로 가져와 기기 화면 값이 같은지 확인 → 같을 때만 HARDWARE VERIFIED
+- 펌웨어별 호환: 샘플마다 기기 펌웨어 버전을 파일명 옆에 기록, 업데이트 후 같은 파일을 다시 불러와 비교
+- 의존 파일 누락 처리: IR·NAM 파일을 지운 상태로 Rig를 불러와 오류 표시·대체 동작 기록
+- **임의 포맷으로 .rig를 만들지 않음** — 샘플 분석 전에는 생성기를 쓰지 않음
+
+## 4.2 PC 없는 경로 구분
+
+| 경로 | 지금 가능 | 파일을 꺼낼 수 있나 |
+|---|---|---|
+| 기기 화면 직접 입력 (P1) | 가능 | 아니오 |
+| HeadRush Remote (iPhone Safari) | 동작 [실기확인 H-18] | 아니오 — 편집 화면일 뿐, 파일 내보내기와 다름 |
+| Dropbox 가져오기 | Wi-Fi·계정 필요 | 기기 → Dropbox 내보내기 기능은 매뉴얼에서 확인 못 함 [확인불가] |
+| HeadRush Cloud 업로드 | Wi-Fi·계정 필요 | 업로드한 Rig 파일을 내려받을 수 있는지 [실기확인] |
+| USB Transfer | PC 필요 | 예 [공식 S01 4.15.1] |
 
 ## 5. 파일 의존성 주의
 

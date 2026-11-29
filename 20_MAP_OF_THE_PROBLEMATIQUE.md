@@ -1,6 +1,6 @@
-# 20_MAP_OF_THE_PROBLEMATIQUE — 특별 보고서 (v0.2.0)
+# 20_MAP_OF_THE_PROBLEMATIQUE — 특별 보고서 (v0.3.0)
 
-- 문서 버전: v0.2.0 (2026-11-28)
+- 문서 버전: v0.2.0 (2026-11-28), v0.3.0 개정 (R23: 튜닝 표기, 외부 MIDI·아이폰 실험 설계, 계산값 표기)
 - 대상: Muse「Map of the Problematique」(2006, Black Holes and Revelations)
 - 사용자 합주 목록에는 없음 — 원래 요구서의 특별 보고서 항목
 - 설계 파일: rigs/MOTP.rigdesign.json (정적 검사 통과, 소리는 HARDWARE TEST REQUIRED)
@@ -14,7 +14,7 @@
 | 키·박자·템포 | C 단조, 4/4, 125 BPM | [백과 S50], 125 BPM은 음원 분석 사이트도 일치 [제3자 S50] |
 | 곡 성격 | 신스·디스토션·플랜징·옥타브 이동을 많이 쓴 일렉트로닉 록 | [백과 S50] |
 | 리프 화음 | Cm – E♭ – A♭ – Fm, 리프에 도미넌트 화음 없음 | [커뮤니티 S51: MuseWiki, Faber 악보 인용] |
-| 튜닝 | Drop C — 6번 줄만 C (C A D G B E) | [커뮤니티 S52: 탭 여러 개 일치], 공식 악보로는 [확인불가] |
+| 튜닝 | **6번 현만 C로 내리는 특수 튜닝** (C A D G B E) — 탭 사이트 표기는 "Drop C"지만 일반적인 Drop C(C G C F A D, 전체 한 음 내림 + 6번 현 한 음 더)와 다름 | [커뮤니티 S52: 탭 여러 개 일치], 공식 악보로는 [확인불가] |
 | 곡의 출발 | 키보드로 작곡·데모 → 기타로 옮김 → 도입부 기타가 찌그러진 신스처럼 들림 | [언론 S53: Total Guitar] |
 | 베이시스트 설명 | Chris Wolstenholme: 합주 중 키보드 소리에서 시작, 신스 소리를 기타로 재현하기로 하고 기타 하나를 게이트가 걸린 여러 피치 시프터에 통과 | [커뮤니티 S51: Rip It Up 2007 인터뷰 전재] |
 | 녹음 방식 | 기타 신호를 셋으로 나눠 ARP 2600·Korg MS-20·EMS Synthi에 보내고, 그중 둘은 피치 시프터(한 대는 옥타브 위, 한 대는 옥타브 아래)로 | [언론 S53: Total Guitar, Guitar World 같은 내용] |
@@ -45,20 +45,25 @@
 
 ## 4. Rig「MOTP」 (Straight 경로, 12블록)
 
-| 슬롯 | 블록 | 역할 | 시작값 [실험값] |
-|---|---|---|---|
-| 1 | Hybrid Synth | 신스 아르페지오 (방식 A) | Shape Saw, Setup Oct 1, DryVol 0, SynthVol 85, Filter 24dB, Cutoff 40, Reso 35, FiltDepth 55, FiltDec 3, FiltSus 20, Arp On·Up·1/16·Gate 60·Arp Oct "1 (AA'-BB')"·Sync BPM, Poly — 블록 프리셋 MOTP-ARP |
-| 2 | Kill Seq | 리듬 옥타브 토글 (방식 B) | PattA Straight, ModPattA 1, ModPreset Toggle +12, Attack 5, Decay 60, Sync BPM, OnPluck Resync 1/16 — 블록 프리셋 MOTP-OCT |
-| 3 | Para EQ | 저역 정리 (Drop C) | PRE-LOW, Freq1 60 Hz (C2 = 약 65 Hz 아래) |
-| 4 | Wham | 즉흥 옥타브 업 (EXP A, Auto-Engage) | Mode + 1 Oct |
-| 5 | Tri Fuzz (Big Muff 계열) | 찌그러짐 (Fuzz Factory 대체 근사) | Sustain 60 %, Tone 45 %, Volume 50 % |
-| 6 | Octaves (Boss OC-2 계열) | 옥타브 아래 겹침 | OctaveA 60, OctaveB 0, Mix 40 |
-| 7 | Amp: 82 LEAD 800 100W | 크런치 (퍼즈를 받는 앰프) | 게인 낮게 시작, Out Level 기준 |
-| 8 | Cab: 4X12 GREEN 25W | 4x12 | Mic Dyn 57, On-Axis On |
-| 9 | Flanger | 플랜징 | Sync Off, Rate 0.3, Depth 60, Feedback 40 |
-| 10 | Tape Echo | 짧은 잔향 | Sync On, 1/8, Feedback 20, Mix 12, Tails On |
-| 11 | AIR Reverb | 공간 | Room, Mix 10, Tails On |
-| 12 | Para EQ | THR 보정 | ROOM-THR |
+<!-- BEGIN GENERATED rig:MOTP:blocks -->
+- 원천: `rigs/MOTP.rigdesign.json` (12 블록, 경로 Straight, 스위치 On Release) — 값은 시작값 [실험값]
+- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세
+
+| 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
+|---|---|---|---|---|
+| 1 | Hybrid Synth (HeadRush® Original) | Scene | 신스 아르페지오 (방식 A) | 프리셋 MOTP-ARP |
+| 2 | Kill Seq (HeadRush® Original) | Scene | 리듬 옥타브 토글 (방식 B) | 프리셋 MOTP-OCT |
+| 3 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | 저역 정리 (6번 현 C 튜닝) | 프리셋 PRE-LOW-60 |
+| 4 | Wham (Digitech® Whammy (Classic)) | Auto-Engage (EXP A) | 즉흥 옥타브 업 (EXP A, Auto-Engage) | Mode + 1 Oct |
+| 5 | Tri Fuzz (EHX® Big Muff Pi) | Scene | 찌그러짐 (Fuzz Factory 대체 근사) | Sustain 60, Tone 45, Volume 50 |
+| 6 | Octaves (Boss® OC-2 Octave) | Scene | 옥타브 아래 겹침 | OctaveA 60, OctaveB 0, Mix 40 |
+| 7 | Amp: 82 LEAD 800 100W (Marshall® JCM800 (Normal)) | Scene | 크런치 (퍼즈를 받는 앰프) | Gain 30, Out Level 기본값 |
+| 8 | Cab: 4X12 GREEN 25W | Scene | 4x12 | OnAxis On, Mic DYN 57 |
+| 9 | Flanger (Avid® Eleven Rack Flanger) | Scene | 플랜징 | Sync Off, Rate 0.3, Depth 60, Feedback 40 |
+| 10 | Tape Echo (Maestro® Echoplex EP-3) | Scene | 짧은 잔향 | Sync On, Delay_Synced 1/8, Feedback 20, Mix 12, Tails On |
+| 11 | AIR Reverb (Pro Tools® AIR Reverb (Plug-in)) | Scene | 공간 | Mode Room, Mix 10, Tails On |
+| 12 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | THR 보정 | 프리셋 ROOM-THR |
+<!-- END GENERATED rig:MOTP:blocks -->
 
 - Rig Tempo: Fixed 125 BPM → 딜레이 Sync가 따름 [공식: Rig Tempo 기능]
 - Hybrid Synth ArpSync·Kill Seq Sync의 선택지는 Off / BPM / Beat [커뮤니티 S12] → "BPM"이 블록 자체 BPM 값(ArpBPM·BPMManual)을 쓰는지 Rig Tempo를 따르는지 [확인불가] → 지금은 블록 BPM 값도 125로 맞춰 둠, M-02에서 "Beat"도 시험 [추론]
@@ -66,20 +71,28 @@
 
 ## 5. Scene
 
+<!-- BEGIN GENERATED rig:MOTP:scenes -->
+- O = On, X = Off, − = No Change(수동 블록, 이전 상태 유지), Auto-Engage 블록은 모든 Scene X (Off Pos에서 Off Delay 뒤 바이패스 [공식 S01 4.6.3], 페달을 움직이면 켜짐은 [추론])
+- Rig 저장 상태 = **A1 SYNTH-ARP** (R5) · 스위치 On Release
+
 | 블록 | A1 SYNTH-ARP | A2 OCT-SEQ | A3 RIFF | B1 FUZZ-SYNTH |
 |---|---|---|---|---|
-| Hybrid Synth | O | X | X | O |
-| Kill Seq | X | O | X | X |
-| PRE-LOW | O | O | O | O |
-| Wham (EXP A) | X | X | X | X |
-| Tri Fuzz | X | O | O | O |
-| Octaves | X | X | O | X |
-| Amp / Cab | O | O | O | O |
-| Flanger | X | X | X | O |
-| Tape Echo | O | X | X | O |
-| AIR Reverb | O | O | O | O |
-| ROOM-THR | O | O | O | O |
-| 목표 음량 | 0 dB | 0 dB | +1 dB | 0 dB |
+| 1 Hybrid Synth MOTP-ARP | O | X | X | O |
+| 2 Kill Seq MOTP-OCT | X | O | X | X |
+| 3 Para EQ PRE-LOW-60 | O | O | O | O |
+| 4 Wham (Auto) | X | X | X | X |
+| 5 Tri Fuzz | X | O | O | O |
+| 6 Octaves | X | X | O | X |
+| 7 Amp | O | O | O | O |
+| 8 Cab | O | O | O | O |
+| 9 Flanger | X | X | X | O |
+| 10 Tape Echo | O | X | X | O |
+| 11 AIR Reverb | O | O | O | O |
+| 12 Para EQ ROOM-THR | O | O | O | O |
+| 목표 음량 (A1 SYNTH-ARP 대비, 목표값) | 0 dB | 0 dB | +1 dB | 0 dB |
+
+- 목표 음량은 **목표값**이며 측정값이 아님 → 실측은 웹 매뉴얼 Rig 화면에 기록 (허용 ±1 dB) [추론]
+<!-- END GENERATED rig:MOTP:scenes -->
 
 - 곡 구간과 Scene 대응은 원곡 청취로 정함 (구간별 악기 구성 [확인불가])
 - 익스프레션: Auto-Engage, A = Wham > Pitch (Off Pos Toe Up, Off Delay 200 ms)
@@ -88,7 +101,7 @@
 
 | 방법 | 장점 | 단점 |
 |---|---|---|
-| ① 실제 Drop C (6번 줄 E → C, 4반음) | 원곡 운지 그대로 | 줄 장력이 크게 낮아짐 → 버징·인토네이션 틀어짐, 6번 줄 부밍(04 문서) 악화 가능 → 굵은 6번 줄로 교체 검토 [추론] |
+| ① 6번 현만 C (E → C, 4반음 내림, 나머지 표준) | 원곡 운지 그대로 | 줄 장력이 크게 낮아짐 → 버징·인토네이션 틀어짐, 6번 줄 부밍(04 문서) 악화 가능 → 굵은 6번 줄로 교체 검토 [추론] |
 | ② Drop D 유지, C 루트는 5번 줄 3프렛 | 줄 교체 불필요, Assassin(Drop D)과 같은 튜닝 | 6번 줄 개방 C의 울림 없음 |
 | ③ 표준 튜닝 + Octaves로 저음 보강 | 튜닝 변경 없음 | 가장 먼 근사 |
 
@@ -101,7 +114,28 @@
 - Hybrid Synth의 화음 추적은 빠른 16분음표 연주에서 지연·오음 가능 [실기확인]
 - Matt의 라이브 장비 구성(와미를 어떤 장비로 프로그램했는지) 세부 [확인불가]
 
+## 7.1 외부 MIDI 재현 실험 설계 (구매 전 계획, 전부 미실시)
+
+- 순서 원칙: 외부 장비를 사지 않고 **내장 근사(방식 A·B)를 먼저 검사**(M-01~M-05) → 부족한 점이 확인될 때만 외부 MIDI 검토
+- 원곡의 독립적인 옥타브 게이팅(피치 시프터 2대 + 프로그램)과 내장 근사는 같은 것이 아님 [추론]
+- 16분음표 125 BPM = 120 ms (60000 ÷ 125 ÷ 4)는 **계산상 목표**이며 원곡 패턴 채보나 검증된 제어 데이터가 아님
+
+| 단계 | 실험 | 방법 | 판정·기록 | 근거 |
+|---|---|---|---|---|
+| X1 | 제어 경로 확인 | 외부 MIDI로 바꿀 수 있는 것은 익스프레션에 할당한 파라미터뿐(CC#1 내장 페달, CC#2 외장 페달) — 블록 파라미터 직접 CC 표는 없음 | Wham/Kill Seq Pedal을 EXP에 할당 → CC#1로 움직이는지 | [공식 표 기반 추론, 07 문서 8장] |
+| X2 | 페달 범위 | CC 값 0~127 ↔ Range % 대응, 최소·최대·역방향 | 값 3~4개 보내고 화면 값 기록 | H-10 |
+| X3 | 동기 | MIDI Clock 수신 시 Rig Tempo·Kill Seq Sync(BPM/Beat) 반응 | Receive MIDI Clock On/Off 비교 | M-02, [공식: 클럭 수신만] |
+| X4 | 시작·정지·재동기화 | 클럭 Start/Stop, 곡 중간 재시작 시 패턴 위치 | 영상 기록 (박과 패턴 정렬) | [실기확인] |
+| X5 | 전환 지연·글리치 | 16분음표 간격(125 BPM ≈ 120 ms)으로 옥타브 전환 CC를 보낼 때 지연·잡음 | 녹음 후 파형 비교 (가능하면) | [실기확인] |
+| X6 | 아이폰 → Flex MIDI 하드웨어 | 아이폰 앱이 MIDI를 보내는 실제 연결: ① USB-C(라이트닝) → USB-MIDI 클래스 컴플라이언트 경로를 Flex USB-B에 연결 가능한지 ② BLE MIDI 어댑터 + 3.5 mm TRS Type A | 연결 성공 여부, 지연 체감 | [공식: USB-MIDI 클래스 컴플라이언트, MIDI 3.5 mm Type A] / 아이폰 쪽 [확인불가] |
+
+- 전원·케이블·어댑터 구매는 X1~X3을 내장 페달로 먼저 확인한 뒤 결정 (17 문서 5장)
+- 결과는 웹 매뉴얼 진단 탭 M 항목과 이 표의 단계 번호로 기록
+
 ## 8. 검증 항목
+
+<!-- BEGIN GENERATED checks:M -->
+- 원천: `data/checks.json` 그룹 M — 결과(통과·실패·측정값·환경·증거)는 웹 매뉴얼에서 기록해 내보냄
 
 | ID | 항목 | 상태 |
 |---|---|---|
@@ -110,3 +144,4 @@
 | M-03 | Kill Seq 패턴·ModPreset의 실제 리듬, OnPluck 동작 | HARDWARE TEST REQUIRED |
 | M-04 | 화음 추적 지연 (3화음, 파워코드) | HARDWARE TEST REQUIRED |
 | M-05 | Drop C 인토네이션·6번 줄 부밍 (04 문서 E01~E05 재실행) | HARDWARE TEST REQUIRED |
+<!-- END GENERATED checks:M -->

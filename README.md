@@ -1,9 +1,9 @@
-# flexprime-rig-system v0.2.0
+# flexprime-rig-system v0.3.0
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.2.0** (완성본 아님, 실기 검증 0건) — 변경 내역은 26 문서
-- 휴대폰 매뉴얼: `web/index.html` — 곡을 고르고 Scene 스위치를 누르면 켜지는 블록이 보임
+- 상태: **v0.3.0** (완성본 아님, 사용자 실기 검증 0건) — 변경 내역은 26 문서 (외부 검토 R01~R25 ID별)
+- 휴대폰 매뉴얼: `web/index.html` — 처음 사용 마법사·기능 튜토리얼·이펙터 사전·Scene 미리보기·연습(시뮬레이션)·6번 현 진단 기록·통합 검색 (21 문서)
 - 기준: Flex Prime 펌웨어 5.2.0, THR-II 펌웨어 1.50
 - 근거 표기·문서 상태 전체 목록: [00_MASTER_INDEX.md](00_MASTER_INDEX.md)
 
@@ -18,72 +18,81 @@ Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig �
 
 ## 2. 지금 할 일 (순서대로)
 
-1. **장비 정보 확인** → 00 문서 1장 표에 기록
+1. **장비 정보 확인** → 웹 매뉴얼 홈 또는 00 문서 1장 표
    - Flex Prime: Global Settings > Info의 펌웨어 버전
-   - THR-II: 기종(05 문서 1.1), 펌웨어(PC용 THR Remote 연결 시 확인 — 06 문서)
-2. **연결**: 05 문서 방식 A (Flex PHONES → THR AUX, NEXI 케이블 사용)
+   - THR-II: 기종(05 문서 1.1), Wireless면 하부 원형 표식(06 문서 안전 공지), 펌웨어(확인 방법 미확인 — 본체 TAP 누른 채 전원 ON 시도, 1세대 THR 방법 H-22. TAP + USER MEMORY 1 = 업데이트 모드, USER MEMORY 1+3+5 = 메모리 초기화이므로 누르지 않음. 업데이트만 PC)
+2. **연결**: 05 문서 방식 A (Flex PHONES → THR AUX, NEXI 케이블) — 웹 배우기 F01
    - THR은 약 20분 조작이 없으면 꺼짐 → USER MEMORY [1]·[2]·[4]를 동시에 길게 눌러 Auto Power Off 해제
-3. **진단**: 04 문서 실험 E01~E16 → 기록표 작성
-4. **첫 Rig 입력**: 19 문서 표를 보고 Remote Editor나 기기에서 직접 입력 (22 문서 경로 P1)
-5. **실기 확인**: 25 문서 H-01~H-21 결과 기록 (휴대폰 매뉴얼 체크리스트에서 표시 가능)
-6. **원본 Rig 1개 내보내기**(PC의 USB Transfer) → 생성기 개발용 (22 문서 경로 P2)
+3. **처음 사용 F01~F09** (웹 배우기): Global Settings → 튜닝 → 빈 Rig → 저장 → Scene 3개 → Setlist
+4. **진단**: 웹 진단 탭 결정 트리 → E01~E16 측정 기록 (04 문서), E11 헤드폰 비교는 Britz 3.5 mm 입력 확인 전 보류
+5. **첫 Rig 입력**: 웹 Rig 탭 Scene 미리보기·블록 상세를 보고 기기에서 직접 입력 (22 문서 경로 P1)
+6. **실기 확인**: 25 문서 H-01~H-26 — 웹 진단 탭에서 결과·측정값·환경·증거 기록 → JSON 내보내기
+7. **원본 Rig 샘플 세트**(PC의 USB Transfer) → 22 문서 4.1 한 변수씩 바꾼 샘플
 
 ## 3. 문서 읽는 순서
 
 | 목적 | 문서 |
 |---|---|
-| 소리 문제 해결 | 04 → 10 |
-| 장비 연결·기능 | 05 → 07 → 08 (THR 펌웨어는 06) |
-| 곡 준비 | 19 → rigs/ → 15 → 16 (합주 중에는 web/ 매뉴얼) |
+| 아이폰으로 쓰는 법 | 21 → web/ |
+| 소리 문제 해결 | 04 → 10 → 24 |
+| 장비 연결·기능 | 05 → 07(12장 튜토리얼) → 08 (THR 펌웨어는 06) |
+| 신호 체인·경로 | 09 |
+| 앰프·캐비닛·이펙트 고르기 | 12 → 11 (웹 이펙터 사전) |
+| 범용 Rig·음색 레시피 40종 | 13 → 14 (Master Rig D) |
+| 곡 준비 | 19 → rigs/ → 15 → 16 |
 | Lemon 현악 | 19 문서 1.5 |
 | Map of the Problematique | 20 |
 | NAM·IR·Clone | 18 |
+| MIDI·외장 컨트롤러 | 17 |
 | 연습·음색 설계 학습 | 23 |
-| 문제가 생겼을 때 | 24 |
-| 하나의 Rig로 합주 | 14 (Master Rig D) |
-| MIDI 자동화·외장 컨트롤러 (살지 말지는 5장) | 17 |
-| 파일 자동 생성 | 22 |
+| Rig 파일 자동 생성 조사 | 22 |
 | 검증 현황 | 25 → 26 |
 
 ## 4. 폴더 구조
 
 ```
-00~26 *.md                    문서 (02·03 제외, 일부 예정 → 00 참조)
-data/flexprime_models.json    공식 모델 380개 (이름·Inspired by), 118개에 파라미터 범위
-data/block_params_community.json  블록 136개 파라미터 키·범위 (커뮤니티, Core 기준)
-data/midi_cc.json             MIDI CC 85개 (공식 매뉴얼)
-rigs/*.rigdesign.json         곡별 Rig 설계 8개 (LEMON·LEMON-DT·YOU·ANNIE·ASSASSIN·HYSTERIA·MOTP·MASTER-D)
-rigs/HYSTERIA.md              Hysteria 상세 문서 (이전 테스트본 이관)
-tools/validate_rigdesign.py   설계 파일 정적 검사
-tools/build_models.py         공식 모델 페이지 → data/flexprime_models.json
-tools/attach_params.py        커뮤니티 카탈로그 → 파라미터 범위 부착
-tools/make_effects_doc.py     data/ → 11 이펙트 사전 생성
-tools/make_web_manual.py      rigs/·문서 표 → web/index.html 생성
-web/index.html                휴대폰 매뉴얼 (생성물, 직접 고치지 않음)
-web/template.html             휴대폰 매뉴얼 틀
-sources/                      제3자 라이선스 고지
+00~26 *.md                      문서 (02·03 제외 — 사용자 요청)
+data/flexprime_models.json      공식 모델 380개 (이름·Inspired by·분류)
+data/block_params_community.json 블록 136개 파라미터 키·범위 (커뮤니티, Core 기준)
+data/midi_cc.json               MIDI CC 85개 (공식 매뉴얼)
+data/songs.json                 곡 정보·Scene 음량 목표·큐 (단일 원천)
+data/presets.json               공통 블록 프리셋 (PRE-LOW·ROOM-THR·LEAD+3 …)
+data/checks.json                체크 표 E·H·S·X·N·M 68개 (04·16·18·19·20·25 표의 원천)
+data/troubles.json              문제 해결 26개 (24 문서 표의 원천)
+data/tutorials.json             튜토리얼 24개 + 빠른 설정 (07 문서 12장·웹 배우기)
+data/param_glossary.json        파라미터 의미·음향 반응·단위 (11 문서·웹)
+data/tones.json                 음색 레시피 40종 (13 문서 6장·웹)
+rigs/*.rigdesign.json           Rig 설계 10개 (곡 8 + 범용 CORE-ALT-LITE·-6)
+rigs/HYSTERIA.md                Hysteria 상세 문서
+tools/build.py                  단일 빌드: 문서 표·11·12 문서·web/index.html 생성, 교차 검사
+tools/validate_rigdesign.py     Rig 설계 정적 검사 (단계별 판정)
+tools/build_models.py · attach_params.py   공식 모델 DB 재생성
+tests/run_tests.py              전체 자동 시험 (결과: tests/results/latest.txt)
+tests/test_web.py               Chromium·WebKit 브라우저 시험
+tests/make_fixtures.py · fixtures/   검사기 정상·경고·오류 입력 65개
+web/template.html · app.js      휴대폰 매뉴얼 원본 (index.html은 생성물 — 직접 고치지 않음)
+sources/                        제3자 라이선스 고지
 ```
 
 ## 5. 도구 사용법
 
-- 필요: Python 3.8 이상 (표준 라이브러리만 사용)
-- 설계 파일 전체 검사
+- 필요: Python 3.8 이상
+  - 검사기(validate_rigdesign.py): 표준 라이브러리만
+  - 빌드(build.py): `markdown-it-py` (`pip install markdown-it-py`)
+  - 브라우저 시험(test_web.py): `playwright` + `python3 -m playwright install chromium webkit`
+- 데이터(data/·rigs/)나 문서를 고친 뒤
 
 ```
-python3 tools/validate_rigdesign.py
+python3 tools/build.py            # 문서 표·11·12 문서·web/index.html 다시 생성
+python3 tests/run_tests.py        # 검사기·fixture·빌드 정합·브라우저 시험 전체
 ```
 
-- Windows: `py -3 tools\validate_rigdesign.py` (와일드카드도 스크립트가 직접 처리)
-- 설계·문서를 고친 뒤 생성물 다시 만들기
-
-```
-python3 tools/make_effects_doc.py
-python3 tools/make_web_manual.py
-```
-- 결과 해석
-  - `STATIC VERIFIED`: 이름·범위·Scene 규칙 통과 — **장비 동작 보장 아님**
-  - `WARN`: 커뮤니티 카탈로그에 없는 파라미터 (기기에서 확인)
-  - `ERROR`: 수정 필요, 종료 코드 1
+- Rig 설계만 검사: `python3 tools/validate_rigdesign.py` (Windows: `py -3 tools\validate_rigdesign.py`, `--json`, `--strict`)
+- 판정 읽는 법
+  - `SCHEMA` 구조·자료형·중복 키·NaN·증거 / `CATALOG` 이름·분류·파라미터·프리셋 / `RULES` Scene R2~R6·Bank·더블링·익스프레션·템포·최소 펌웨어(I-FW)
+  - `STATIC PASS` = 위 세 단계 통과, `STATIC PASS WITH WARNINGS` = 기기에서 확인할 경고 있음, `FAIL` = 종료 코드 1
+  - `DEVICE SUPPORT UNKNOWN`·`HARDWARE TEST REQUIRED`는 항상 표시 — 정적 검사는 소리·CPU·메뉴 동작을 판정하지 못함
+- 생성 구간 표시: 문서 안 `<!-- BEGIN GENERATED 이름 -->` ~ `<!-- END GENERATED 이름 -->` 사이는 build.py가 덮어씀 → data/를 고칠 것
 - DB 재생성 (원본 HTML·카탈로그는 저장소에 포함하지 않음)
 
 ```
@@ -91,32 +100,39 @@ python3 -I tools/build_models.py <공식 모델 페이지 HTML> <toolkit models.
 python3 -I tools/attach_params.py <toolkit block-catalog.md> data/flexprime_models.json data/block_params_community.json
 ```
 
-## 6. rigdesign.json 형식 (프로젝트 자체 형식)
+## 6. rigdesign.json 형식 (schema rigdesign/0.3, 프로젝트 자체 형식 — 장비용 .rig 아님)
 
 | 키 | 내용 |
 |---|---|
-| `blocks[].slot` | 1~14 |
-| `blocks[].control` | `scene`(Scene이 관리) / `manual`(풋스위치 직접) / `auto-engage`(익스프레션 자동 켜짐) |
-| `blocks[].model`·`modelB` | 모델명, `modelB`는 Switch-Doubling B |
-| `blocks[].params` | 커뮤니티 키 기준 값 [실험값] |
-| `scenes.<이름>.<slot>` | `O` 켜짐 / `X` 꺼짐 / `-` 변경 없음(manual만) |
-| `scenes.<이름>.doubling` | `A` / `B` |
-| `tempo.mode` | `Current`(전역 템포) / `Fixed`(Rig 고정 BPM, `bpm`) |
-| `expression.mode` | `Classic` / `Advanced` / `Auto-Engage` |
-| `expression.pedals.A·B.targets[]` | `slot`, `param`(커뮤니티 키), `heel`·`toe`(파라미터 전체 범위 대비 %) |
-| `expression.pedals.A·B.offPos`·`offDelay_ms` | Auto-Engage 전용 (Toe Up / Toe Down / Stop, 0~5000 ms) |
+| `path` | `Straight` / `Middle Split 3-4-3` / `5-3-3` / `7-2-3` / `Immediate Split` |
+| `footswitch` | `function`(On Release/On Press), `fs2Hold`·`fs3Hold`(Bank A/B·Looper·Tuner …) — 전역 설정 요구 사항 |
+| `savedScene` | Rig를 저장할 때 켜 둘 Scene (R5) |
+| `blocks[].slot` | 1~14 정수 |
+| `blocks[].control` | `scene` / `manual`(모든 Scene `-`) / `auto-engage`(모든 Scene `X`) |
+| `blocks[].model`·`modelB` / `cab`·`cabB` / `mic`·`micB` | 앰프·캐비닛·마이크 (B = Switch-Doubling 아래쪽), 분류 검사 |
+| `blocks[].params` | 커뮤니티 카탈로그 키 기준 값 — 자료형·범위·옵션 라벨 검사 |
+| `blocks[].settings[]` | 내부 키가 확인되지 않은 화면 라벨 값: `label`·`key`·`side`·`value`·`unit`·`kind`(normalized/physical/default/unknown)·`verification`·`source`·`evidence` — `verification`이 HARDWARE VERIFIED면 `evidence`(기록 ID·파일·날짜) 필수 (E-EVIDENCE) |
+| `blocks[].preset`·`overrides` | data/presets.json 이름, 프리셋과 다른 키는 overrides에 명시 |
+| `blocks[].role`·`paramNotes` | 역할·파라미터 메모 (문서 표에 그대로 생성) |
+| `scenes.<A1~B3 이름>.<slot>` | `O` / `X` / `-`, 그 밖에 `doubling`(A/B)·`path`(A/B)만 허용 |
+| `tempo` | `mode` Current/Fixed, `bpm` 숫자 |
+| `expression` | `mode`, `savedPedal`, `pedals.A·B.targets[]`(slot·param·heel·toe %), Auto-Engage `offPos`·`offDelay_ms` |
+| `io` | Rig 입력·출력 화면 값 (`input`·`output` settings 목록) |
+| `variant` | 다른 Rig의 변형일 때 `{of, slots, note}` — `slots`에 없는 슬롯은 블록·Scene 상태가 원본과 같아야 함 (build.py가 검사) |
+| `status`·`evidence` | 상태 문자열에 HARDWARE VERIFIED를 쓰려면 최상위 `evidence` 필수 |
 
-- 규칙 근거: 15 문서 R1~R8, 익스프레션은 16 문서
-- 힐 값은 블록 기본값과 같게: 다르면 검사 도구가 경고 (페달 위치 값이 블록 값을 대신하므로)
+- 규칙 근거: 15 문서 R1~R8, 익스프레션 16 문서, 오류 코드 목록은 tools/validate_rigdesign.py의 CODES
+- 파일은 엄격한 JSON: 같은 키 두 번·NaN·Infinity는 E-JSON
+- Switch-Doubling은 Amp·Cab·IR·NAM 블록만, Amp는 `model`, Cab은 `cab`·`mic` 필수, 익스프레션 대상은 숫자 범위 파라미터 (On/Off는 E-EXP, 옵션 목록은 W-EXP)
 
 ## 7. 버전 규칙
 
 | 버전 | 의미 |
 |---|---|
 | 0.1.0 | 최초 결과물 |
-| 0.1.x | 오류 수정·누락 보완·실기 결과 반영 |
-| 0.x.0 | 기능·문서 추가 (예: 0.2.0 웹 매뉴얼·예정 문서) |
-| 1.0.0 | 요구 기능 구현 + 실기 검토 완료 |
+| 0.x.y | 오류 수정·누락 보완·실기 결과 반영 |
+| 0.x.0 | 기능·문서 추가 (0.2.0 웹 매뉴얼, 0.3.0 전문 매뉴얼 개편·단일 데이터 원천) |
+| 1.0.0 | 요구 기능 구현 + 사용자 검토·실기 확인 후에만 표시 |
 
 - 변경 이력은 [26_CHANGELOG.md](26_CHANGELOG.md) 한 곳에만 기록
 

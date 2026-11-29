@@ -4,7 +4,7 @@
  "sources": {
   "officialModelList": "https://imb-web-headrush.s3.amazonaws.com/products/prime/index.html (HeadRush Prime model page; Flex Prime FAQ states the same DSP power as Prime/Core and no vocal FX, model-by-model availability on Flex Prime is not stated)",
   "paramSpec": "https://github.com/venyavekk-dev/headrush-core-toolkit (MIT) references/models.json deviceBlocks, dumped from a HeadRush Core; not verified on Flex Prime",
-  "firmwareAdditions": "HeadRush Flex Prime firmware 5.1.0 release notes"
+  "firmwareAdditions": "HeadRush Flex Prime firmware release notes 4.0.0 (S05), 4.1.0 (S04), 5.0.0-5.1.0 (S03) — table FW_ADDED in tools/build_models.py v0.1.1"
  },
  "status": {
   "names_and_inspiredBy": "DOCUMENT VERIFIED (official page snapshot 2026-11-28)",
@@ -363,19 +363,25 @@
    "section": "REVALVER AMP MODELS (44)",
    "categoryClass": "revalver-amp-models",
    "name": "25 ON-1 Clean",
-   "inspiredBy": "HeadRush® Original"
+   "inspiredBy": "HeadRush® Original",
+   "addedInFirmware": "5.0.0",
+   "firmwareSource": "S03 5.0.0"
   },
   {
    "section": "REVALVER AMP MODELS (44)",
    "categoryClass": "revalver-amp-models",
    "name": "25 ON-1 Crunch",
-   "inspiredBy": "HeadRush® Original"
+   "inspiredBy": "HeadRush® Original",
+   "addedInFirmware": "5.0.0",
+   "firmwareSource": "S03 5.0.0"
   },
   {
    "section": "REVALVER AMP MODELS (44)",
    "categoryClass": "revalver-amp-models",
    "name": "25 ON-1 Lead",
-   "inspiredBy": "HeadRush® Original"
+   "inspiredBy": "HeadRush® Original",
+   "addedInFirmware": "5.0.0",
+   "firmwareSource": "S03 5.0.0"
   },
   {
    "section": "REVALVER AMP MODELS (44)",
@@ -3283,7 +3289,9 @@
      }
     ],
     "verifiedOnFlexPrime": false
-   }
+   },
+   "addedInFirmware": "5.0.0",
+   "firmwareSource": "S03 5.0.0"
   },
   {
    "section": "OVERDRIVE (16)",
@@ -3341,7 +3349,9 @@
      }
     ],
     "verifiedOnFlexPrime": false
-   }
+   },
+   "addedInFirmware": "5.0.0",
+   "firmwareSource": "S03 5.0.0"
   },
   {
    "section": "OVERDRIVE (16)",
@@ -7705,7 +7715,9 @@
      }
     ],
     "verifiedOnFlexPrime": false
-   }
+   },
+   "addedInFirmware": "4.1.0",
+   "firmwareSource": "S04 4.1.0"
   },
   {
    "section": "DELAY (14)",
@@ -7918,7 +7930,9 @@
      }
     ],
     "verifiedOnFlexPrime": false
-   }
+   },
+   "addedInFirmware": "4.1.0",
+   "firmwareSource": "S04 4.1.0"
   },
   {
    "section": "REVERB (7)",
@@ -8441,7 +8455,9 @@
      }
     ],
     "verifiedOnFlexPrime": false
-   }
+   },
+   "addedInFirmware": "4.0.0",
+   "firmwareSource": "S05 4.0.0"
   },
   {
    "section": "REVERB (7)",
@@ -10850,7 +10866,9 @@
      }
     ],
     "verifiedOnFlexPrime": false
-   }
+   },
+   "addedInFirmware": "5.0.0",
+   "firmwareSource": "S03 5.0.0"
   },
   {
    "section": "PITCH (7)",
@@ -12093,7 +12111,9 @@
      }
     ],
     "verifiedOnFlexPrime": false
-   }
+   },
+   "addedInFirmware": "4.0.0",
+   "firmwareSource": "S05 4.0.0"
   },
   {
    "section": "RHYTHMIC (2)",
@@ -12252,7 +12272,9 @@
      }
     ],
     "verifiedOnFlexPrime": false
-   }
+   },
+   "addedInFirmware": "4.0.0",
+   "firmwareSource": "S05 4.0.0"
   },
   {
    "section": "VOLUME/DYNAMICS (5)",
@@ -12869,11 +12891,12 @@
   },
   {
    "section": "REVALVER AMP MODELS (fw 5.1.0 addition)",
-   "categoryClass": "amplifier",
+   "categoryClass": "revalver-amp-models",
    "name": "90 ACM 900",
    "inspiredBy": null,
    "addedInFirmware": "5.1.0",
-   "note": "Official 5.1.0 release notes; inspired-by not stated in notes"
+   "note": "Official 5.1.0 release notes: added to the ReValver Amp category; inspired-by not stated in notes",
+   "firmwareSource": "S03 5.1.0"
   },
   {
    "section": "EQ (fw 5.1.0 addition)",
@@ -12881,7 +12904,8 @@
    "name": "Graphic Bass EQ",
    "inspiredBy": null,
    "addedInFirmware": "5.1.0",
-   "note": "Official 5.1.0 release notes"
+   "note": "Official 5.1.0 release notes",
+   "firmwareSource": "S03 5.1.0"
   }
  ],
  "paramSpecWithRanges": 118

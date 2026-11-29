@@ -1,0 +1,1280 @@
+{
+ "schema": "tutorials/0.3",
+ "note": "Single source of the step-by-step procedures shown in the web manual (배우기 tab) and in 07 문서 12장. Menu paths come from the Flex Prime User Guide v5.2.0 [S01] and the THR-II manual [S20], except where a step carries its own tag (for example A03 step 3: the THR firmware-version check is the first-generation THR method [S63] and is not in the THR-II manual); none of the steps has been run on the user's hardware (verify = DOCUMENT means 'matches the manual text', not HARDWARE VERIFIED).",
+ "order": [
+  "first",
+  "feature",
+  "tone",
+  "advanced"
+ ],
+ "categories": {
+  "first": "처음 사용 (순서대로)",
+  "feature": "기능별 튜토리얼",
+  "tone": "음색 설계",
+  "advanced": "고급·파일·펌웨어"
+ },
+ "tutorials": [
+  {
+   "id": "F01",
+   "cat": "first",
+   "title": "연결: Flex Prime → THR-II (방식 A)",
+   "minFw": null,
+   "what": "Flex Prime 헤드폰 출력을 THR-II AUX 입력에 3.5 mm 스테레오(TRS) 케이블로 연결해 THR을 풀레인지 스피커로 씀",
+   "why": "AUX는 THR의 앰프 모델을 거치지 않음 → Flex의 앰프·캐비닛 소리를 그대로 들음, 스테레오 유지 (05 문서 3장)",
+   "menu": "케이블: Flex PHONES(3.5 mm) → THR AUX(3.5 mm)",
+   "steps": [
+    {
+     "do": "THR의 AUDIO·GUITAR 노브를 최소, Flex 상판 Main 노브를 9시로",
+     "ok": "연결 순간 큰 소리가 나지 않음",
+     "fail": "소리가 크면 바로 THR AUDIO를 내림"
+    },
+    {
+     "do": "케이블을 Flex PHONES → THR AUX에 연결",
+     "ok": "양쪽 단자 끝까지 꽂힘",
+     "fail": "한쪽만 들리면 TRS(링 2개) 케이블인지 확인"
+    },
+    {
+     "do": "연주하면서 THR AUDIO를 12시까지 올림",
+     "ok": "깨끗한 소리, 거친 찌그러짐 없음",
+     "fail": "찌그러지면 Flex Main ↓ 후 THR AUDIO ↑ (출력 쪽을 낮춤)"
+    },
+    {
+     "do": "이후 전체 음량은 Flex Main으로 조절",
+     "ok": "Main으로 음량이 고르게 변함",
+     "fail": "변화가 없으면 PHONES가 아닌 1/4\" 출력에 꽂았는지 확인"
+    }
+   ],
+   "values": [
+    {
+     "name": "Main 노브",
+     "meaning": "Main 출력과 Phones 출력 레벨을 함께 조정 [공식 S01]"
+    },
+    {
+     "name": "THR AUDIO 노브",
+     "meaning": "AUX·USB·Bluetooth 소리 음량 [공식 S20]"
+    },
+    {
+     "name": "+18 dBu / −10 dBu",
+     "meaning": "Flex Line 최대 출력과 THR AUX 공칭 입력 — 최대값과 공칭값의 비교라 실제 남은 헤드룸과 같지 않음 [추론]"
+    }
+   ],
+   "expect": "THR에서 Flex Rig 소리가 깨끗하게 나옴",
+   "conflicts": [
+    "헤드폰을 THR PHONES에 꽂으면 THR 스피커와 Extended Stereo가 꺼짐 [공식 S20]",
+    "Global EQ가 헤드폰 출력에 적용되는지 미확인 → 보정은 Rig 안 EQ (H-02)"
+   ],
+   "sources": [
+    "S01 3.1 Top Panel",
+    "S20 Connection",
+    "05 문서 3장"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-02",
+    "H-03"
+   ]
+  },
+  {
+   "id": "F02",
+   "cat": "first",
+   "title": "Global Settings 필수 설정 (전 Rig 공통)",
+   "minFw": "4.0.0",
+   "what": "모든 Rig가 이 프로젝트의 가정(Hold로 Bank B, 튜너, 자동 할당 끔)대로 동작하게 하는 전역 설정",
+   "why": "Rig 설계(15 문서)가 이 설정을 전제로 함 — 다르면 Bank B 진입·튜너·페달 동작이 문서와 달라짐",
+   "menu": "메뉴 > Global Settings > General / Expression Pedal / Info",
+   "steps": [
+    {
+     "do": "General > Footswitch Function = On Release",
+     "ok": "Hold 기능 사용 가능",
+     "fail": "On Press면 Bank B를 Hold로 못 감 (13 문서 CORE-ALT-LITE는 예외 설계)"
+    },
+    {
+     "do": "General > Assign Looper Footswitch = Bank A/B (FS2 길게)",
+     "ok": "FS2 길게 누르면 Bank가 바뀜",
+     "fail": "Looper가 열리면 설정을 다시 확인"
+    },
+    {
+     "do": "General > Assign Tuner Footswitch = Tuner (FS3 길게)",
+     "ok": "FS3 길게 = 튜너",
+     "fail": "—"
+    },
+    {
+     "do": "General > Auto Assign Footswitches = Off, Add Cab with Amp = Off",
+     "ok": "블록 추가 시 스위치·캐비닛이 자동으로 바뀌지 않음",
+     "fail": "—"
+    },
+    {
+     "do": "Expression Pedal > Engage Tuner when Vol. is at 0% = Off (5.1.0~ 항목 [공식 S03] — 그보다 낮으면 메뉴에 없음)",
+     "ok": "볼륨 페달을 힐로 내려도 튜너가 열리지 않음",
+     "fail": "On이면 볼륨 스웰 중 튜너가 열려 FS 기능이 바뀜",
+     "minFw": "5.1.0"
+    },
+    {
+     "do": "Info에서 펌웨어 버전 확인 → 00 문서 장비 표에 기록",
+     "ok": "5.2.0이면 이 매뉴얼과 같은 기준",
+     "fail": "낮으면 08 문서에서 없는 기능 확인 (웹 홈에서 버전 선택)"
+    }
+   ],
+   "values": [
+    {
+     "name": "On Release / On Press",
+     "meaning": "발을 뗄 때 / 누르는 순간 동작. On Press는 Hold 기능 사용 불가 [공식 S01 4.6.1]"
+    },
+    {
+     "name": "Bank A/B",
+     "meaning": "Rig당 3스위치 × 2뱅크 = 6개 할당 [공식 S01 4.6.1]"
+    }
+   ],
+   "expect": "Hold로 Bank 전환, FS3 길게 튜너",
+   "conflicts": [
+    "Momnt 할당 스위치는 기본 Hold 기능을 잃음 [공식 S01 4.6.1]"
+   ],
+   "sources": [
+    "S01 4.19.1 General",
+    "S01 4.19.9 Expression Pedal",
+    "S01 4.6.1"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-01",
+    "H-15"
+   ]
+  },
+  {
+   "id": "F03",
+   "cat": "first",
+   "title": "튜닝",
+   "minFw": null,
+   "what": "내장 튜너로 기타 조율",
+   "why": "6번 현 진단(04)·피치 블록(Drop Tune·Wham)은 정확한 조율이 전제",
+   "menu": "FS3 1초 이상 누름, 또는 메인 화면 좌상단 Menu → Tuner",
+   "steps": [
+    {
+     "do": "FS3를 1초 이상 누름 (On Press면 터치: Menu → Tuner)",
+     "ok": "튜너 화면",
+     "fail": "Looper/다른 기능이 열리면 F02 설정 확인"
+    },
+    {
+     "do": "Tuner Reference = 440 Hz, Range = GUITAR 확인",
+     "ok": "—",
+     "fail": "—"
+    },
+    {
+     "do": "줄마다 초록 화살표 두 개가 켜질 때까지 조율",
+     "ok": "양쪽 초록",
+     "fail": "—"
+    },
+    {
+     "do": "FS3를 눌러 나감",
+     "ok": "메인 화면",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "Tempo (튜너 화면 FS2)",
+     "meaning": "튜너 화면에서 FS2를 박자에 맞춰 눌러 탭 템포 (Rig Tempo Current일 때만 의미) [공식 S01 4.13]"
+    }
+   ],
+   "expect": "모든 줄 A4 = 440 Hz 기준 조율",
+   "conflicts": [
+    "튜너 진입 시 기타 소리 뮤트 여부 (H-19)"
+   ],
+   "sources": [
+    "S01 4.13 Tuner"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-19"
+   ]
+  },
+  {
+   "id": "F04",
+   "cat": "first",
+   "title": "빈 Rig 만들기와 블록 추가",
+   "minFw": null,
+   "what": "새 Rig를 만들고 Amp → Cab만 넣은 진단용 Rig 작성 (04 문서 3장 공통 준비)",
+   "why": "블록이 적은 Rig로 시작해야 소리 변화의 원인을 구분할 수 있음",
+   "menu": "메인 화면 우상단 + → New Rig / 빈 슬롯 탭 → 블록 종류 → 블록 → 프리셋",
+   "steps": [
+    {
+     "do": "메인 화면 우상단 + → New Rig",
+     "ok": "빈 14슬롯 Rig",
+     "fail": "—"
+    },
+    {
+     "do": "빈 슬롯 탭 → Amp → 모델 선택 → 프리셋 선택",
+     "ok": "슬롯에 앰프 그림",
+     "fail": "Add Cab with Amp가 On이면 캐비닛이 함께 들어옴 (F02)"
+    },
+    {
+     "do": "다음 빈 슬롯 → Cab → 캐비닛 선택",
+     "ok": "Amp 뒤에 Cab",
+     "fail": "순서가 틀리면 블록을 끌어 옮김"
+    },
+    {
+     "do": "블록을 두 번 탭해 설정 화면 확인 → 뒤로",
+     "ok": "파라미터 화면",
+     "fail": "—"
+    },
+    {
+     "do": "좌상단 CPU 미터 확인",
+     "ok": "낮음",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "CPU 미터",
+     "meaning": "100 %에 가까우면 팝·클릭 발생 가능 [공식 S01 4.3.1], 85 %는 프로젝트 안전 여유값 [추론]"
+    },
+    {
+     "name": "같은 종류 블록 개수",
+     "meaning": "제한 없음, 단 CPU 한도·C-Verb Rig당 1개·NAM 개수 한도(18 문서) 예외 [공식 S01]"
+    }
+   ],
+   "expect": "Input → Amp → Cab → Output 진단 Rig",
+   "conflicts": [
+    "블록 순서와 풋스위치 배치는 별개 [공식 S01 4.1.2]"
+   ],
+   "sources": [
+    "S01 4.3.1 Creating a New Rig",
+    "S01 4.1.2 Basic Operations"
+   ],
+   "verify": "DOCUMENT",
+   "hw": []
+  },
+  {
+   "id": "F05",
+   "cat": "first",
+   "title": "입력·출력 확인 (In / Out 아이콘)",
+   "minFw": null,
+   "what": "Rig별 입력 게인·게이트와 출력 음량·폭 설정",
+   "why": "6번 현 과다·게이트 끊김 문제의 앞단 원인을 분리 (04 E06)",
+   "menu": "메인 화면 In 아이콘 두 번 탭 / Out 아이콘 두 번 탭",
+   "steps": [
+    {
+     "do": "In 두 번 탭 → Input Gain 0.0 dB, Gate Thrsh 확인",
+     "ok": "입력 미터가 끝까지 차지 않음",
+     "fail": "6번 현 강하게 칠 때 꽉 차면 Input Gain −3 ~ −6 dB"
+    },
+    {
+     "do": "Gate Thrsh 흰 선을 미터 눈금자로 사용 (04 3.0)",
+     "ok": "현별 피크 기록",
+     "fail": "측정 후 원래 값으로 되돌림"
+    },
+    {
+     "do": "Out 두 번 탭 → Rig Vol 0.0 dB(기준), Rig Width 확인",
+     "ok": "—",
+     "fail": "Rig Width 0 %면 모노 [공식 S01 4.3.3]"
+    }
+   ],
+   "values": [
+    {
+     "name": "Input Gain",
+     "meaning": "−60.0 ~ +12.0 dB [공식 S01]"
+    },
+    {
+     "name": "Gate Thrsh",
+     "meaning": "−120.0 ~ 0.0 dB, 미터 위 흰 선 [공식 S01]"
+    },
+    {
+     "name": "Gate",
+     "meaning": "1 ~ 3000 ms [공식 S01]"
+    },
+    {
+     "name": "Rig Vol",
+     "meaning": "−60.0 ~ +36.0 dB, Rig 간 음량 정합 [공식 S01]"
+    },
+    {
+     "name": "Rig Width",
+     "meaning": "0 ~ 100 % [공식 S01]"
+    }
+   ],
+   "expect": "입력 클리핑 없음, Rig 음량 기준 설정",
+   "conflicts": [
+    "입력 잠금(빨강)이면 전역 고정 — Rig별 값이 아님 [공식 S01]"
+   ],
+   "sources": [
+    "S01 4.4",
+    "07 문서 5장"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-04"
+   ]
+  },
+  {
+   "id": "F06",
+   "cat": "first",
+   "title": "Rig 저장 (Scene A1 상태에서)",
+   "minFw": null,
+   "what": "Rig 저장과 Block Preset 저장의 차이를 알고 저장",
+   "why": "Rig를 불러온 직후 상태 = 저장할 때의 블록 상태 → A1 Scene에서 저장해야 예측 가능 (15 문서 R5)",
+   "menu": "우상단 Save → Save / Save New Rig (블록 설정 화면의 Save는 Block Preset)",
+   "steps": [
+    {
+     "do": "A1 Scene을 켠 상태로 만듦",
+     "ok": "블록 상태가 A1과 같음",
+     "fail": "—"
+    },
+    {
+     "do": "익스프레션 A/B 중 기본으로 쓸 쪽을 선택 (토 스위치)",
+     "ok": "저장 시 A/B 선택도 저장됨 [공식 S01 4.6.3]",
+     "fail": "—"
+    },
+    {
+     "do": "우상단 Save → Save (덮어쓰기) 또는 Save New Rig (새 이름)",
+     "ok": "이름 옆 * 표시가 사라짐",
+     "fail": "Hardware Assign 변경도 Rig 저장이 필요 [공식 S01]"
+    }
+   ],
+   "values": [
+    {
+     "name": "* 표시",
+     "meaning": "저장 안 된 변경 [공식 S01]. 블록 On/Off·노브·페달 조작은 *를 띄우지 않지만 저장 시 함께 저장 [공식 S01]"
+    },
+    {
+     "name": "Block Preset",
+     "meaning": "블록 1개의 설정 — 여러 Rig에서 불러옴, Scene이 불러올 수도 있음 (data/presets.json)"
+    }
+   ],
+   "expect": "다시 불러오면 A1 톤",
+   "conflicts": [
+    "Rig 파일이 Block Preset을 참조하는지 복사하는지 미확인 (22 문서)"
+   ],
+   "sources": [
+    "S01 4.3.4 Saving a Rig",
+    "S01 4.4.3 Saving a Block Preset"
+   ],
+   "verify": "DOCUMENT",
+   "hw": []
+  },
+  {
+   "id": "F07",
+   "cat": "first",
+   "title": "Scene 3개 만들기",
+   "minFw": null,
+   "what": "FS1~3을 Scene으로 지정하고 블록마다 On/Off 지정",
+   "why": "한 번 밟아 여러 블록을 동시에 바꿈 — 곡별 Rig의 기본 단위",
+   "menu": "메인 화면 우상단 풋스위치 아이콘 → Hardware Assign → 스위치의 Latch/Momnt/Scene 탭 → Scene → Edit",
+   "steps": [
+    {
+     "do": "Hardware Assign에서 FS1의 Latch/Momnt/Scene을 눌러 Scene 선택",
+     "ok": "Edit 버튼이 보임",
+     "fail": "—"
+    },
+    {
+     "do": "Edit → 블록마다 On / Off / No Change 지정 (이 프로젝트는 Scene 관리 블록에 On/Off만)",
+     "ok": "모든 블록에 값",
+     "fail": "No Change를 쓰면 이전 Scene에 따라 결과가 달라짐 (R2)"
+    },
+    {
+     "do": "Switch-Doubling·분기 경로가 있으면 Doubling Switch / Path Switch = A 또는 B",
+     "ok": "—",
+     "fail": "Scene Doubling Switch만으로 A/B가 안 바뀌면 남는 풋스위치를 Signal Chain > Doubling: A <Switch> B에 할당 (매뉴얼 4.1.4) — 4.6.2·4.0.0 노트는 Scene 전환도 기재 [공식 S01·S05], 결과는 H-07"
+    },
+    {
+     "do": "색 선택 → 뒤로 → Edit 아래 이름 칸을 탭해 이름 입력",
+     "ok": "스위치 표시에 Scene 이름",
+     "fail": "—"
+    },
+    {
+     "do": "FS2·FS3도 같은 방식 → Rig 저장 (F06)",
+     "ok": "세 스위치가 Scene",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "On / Off / No Change",
+     "meaning": "Scene이 켜질 때 블록을 켬 / 끔 / 그대로 둠 [공식 S01 4.6.2]"
+    },
+    {
+     "name": "Preset 필드",
+     "meaning": "Scene이 켜질 때 블록 프리셋을 불러와 파라미터를 바꿈 [공식 S01 4.6.2] — 끊김 H-08"
+    },
+    {
+     "name": "2-State",
+     "meaning": "Switch State 1 옆 + → 한 스위치에 두 상태 [공식 S01 4.6.2]"
+    }
+   ],
+   "expect": "FS1~3으로 세 음색 전환",
+   "conflicts": [
+    "켜진 Scene을 다시 누를 때 동작 미기재 → 공연에서 연속 입력 금지 (R7, H-06)"
+   ],
+   "sources": [
+    "S01 4.6.1 Footswitches",
+    "S01 4.6.2 Scenes",
+    "15 문서"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-06",
+    "H-07",
+    "H-08"
+   ]
+  },
+  {
+   "id": "F08",
+   "cat": "first",
+   "title": "Setlist 만들기",
+   "minFw": null,
+   "what": "합주 순서대로 Rig를 묶은 목록",
+   "why": "곡 전환을 FS 동시 누름(Stomp) 또는 Rig/Setlist 모드로 순서대로 할 수 있음",
+   "menu": "Setlists 화면 우상단 + → 왼쪽 Rig 목록 탭(끝에 추가) → Save / Save New Setlist",
+   "steps": [
+    {
+     "do": "Setlist 화면 우상단 + ",
+     "ok": "왼쪽 = 전체 Rig, 오른쪽 = Setlist",
+     "fail": "—"
+    },
+    {
+     "do": "왼쪽 Rig를 탭해 추가, 길게 눌러 끌면 원하는 위치",
+     "ok": "같은 Rig 여러 번 추가 가능",
+     "fail": "—"
+    },
+    {
+     "do": "필요하면 [Empty] + 로 빈 칸 삽입",
+     "ok": "Rig/Hybrid 모드에서 해당 스위치 비활성",
+     "fail": "Stomp 모드 동작은 H-17"
+    },
+    {
+     "do": "Save New Setlist → 이름 → Save",
+     "ok": "Setlist 생성",
+     "fail": "Cancel은 저장 없이 나감"
+    }
+   ],
+   "values": [
+    {
+     "name": "Stomp 모드 FS1+FS2 / FS2+FS3",
+     "meaning": "이전 / 다음 Rig [공식 S01 4.5.1]"
+    }
+   ],
+   "expect": "합주 순서 Setlist",
+   "conflicts": [
+    "Rig 전환 시 NAM이 있는 Rig는 잔향 끊김 [공식 S01]"
+   ],
+   "sources": [
+    "S01 4.9 Setlists"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-17"
+   ]
+  },
+  {
+   "id": "F09",
+   "cat": "first",
+   "title": "6번 현 진단 기록 시작",
+   "minFw": null,
+   "what": "진단 탭에서 E01~E16을 실행하고 측정값·환경을 기록",
+   "why": "원인 확률은 측정으로만 좁힘 (04 문서 0장)",
+   "menu": "웹 매뉴얼 진단 탭 / 04 문서 3장",
+   "steps": [
+    {
+     "do": "F04의 진단 Rig 준비, 현 상태·픽업 위치 기록",
+     "ok": "기록 카드에 환경 입력",
+     "fail": "—"
+    },
+    {
+     "do": "E04: Gate Thrsh 눈금으로 6현 개방음 피크 3회 평균",
+     "ok": "현별 값 저장",
+     "fail": "피킹 편차 크면 반복"
+    },
+    {
+     "do": "검사 순서대로 진행, 조정 전후를 같은 조건으로 비교",
+     "ok": "결과·후속 조치 기록",
+     "fail": "E11은 헤드폰 확인 전 보류 (H-25)"
+    },
+    {
+     "do": "진단 탭 > 내보내기(JSON/Markdown)로 백업",
+     "ok": "파일 저장",
+     "fail": "브라우저 저장소가 지워질 수 있음"
+    }
+   ],
+   "values": [
+    {
+     "name": "상대 피크",
+     "meaning": "입력 미터 눈금 기준 비교 — 측정기 dB 아님 [추론]"
+    }
+   ],
+   "expect": "측정 근거가 있는 원인 후보",
+   "conflicts": [],
+   "sources": [
+    "04 문서"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-04",
+    "H-25"
+   ]
+  },
+  {
+   "id": "T01",
+   "cat": "feature",
+   "title": "Bank A/B (Scene 6개)",
+   "minFw": "4.0.0",
+   "what": "Rig당 두 번째 뱅크 3스위치 사용",
+   "why": "곡 하나에 Scene 4~6개가 필요할 때",
+   "menu": "Global Settings > General > Assign Looper/Tuner Footswitch = Bank A/B 또는 Hardware Assign에서 FS3 Hold → Bank A/B",
+   "steps": [
+    {
+     "do": "Footswitch Function = On Release 확인",
+     "ok": "—",
+     "fail": "On Press는 Hold 불가 [공식 S01 4.6.1]"
+    },
+    {
+     "do": "FS2 Hold = Bank A/B (프로젝트 표준)",
+     "ok": "FS2 길게 = 뱅크 전환",
+     "fail": "—"
+    },
+    {
+     "do": "Hardware Assign에서 Bank B 스위치 3개에 Scene 지정",
+     "ok": "Hardware Assign 안에서도 Hold로 편집 뱅크 전환",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "MIDI CC#20",
+     "meaning": "Bank A/B 전환 (data/midi_cc.json, 매뉴얼 4.21) — 외부 CC 기능 확장은 4.1.0 노트 [공식 S04], CC#20이 그때 들어왔는지는 [추론]",
+     "minFw": "4.1.0"
+    }
+   ],
+   "expect": "A1~A3 / B1~B3",
+   "conflicts": [
+    "Hold Functions View = Bank 전환 여부 미확인 (H-15)",
+    "B3에 A1 복사 → Bank B에서 바로 기본 톤 복귀 (프로젝트 관례)"
+   ],
+   "sources": [
+    "S01 4.6.1",
+    "S01 4.19.1"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-15"
+   ]
+  },
+  {
+   "id": "T02",
+   "cat": "feature",
+   "title": "Switch-Doubling (앰프·캐비닛 A/B)",
+   "minFw": "4.0.0",
+   "what": "한 슬롯에 앰프(또는 캐비닛·IR) 두 개를 넣고 위/아래를 전환",
+   "why": "블록을 늘리지 않고 클린/하이게인 앰프 전환 (HYSTERIA·MASTER-D)",
+   "menu": "블록 탭 → 우상단 X2 → Switch-Doubling / Hardware Assign > Signal Chain > Doubling: A <Switch> B",
+   "steps": [
+    {
+     "do": "앰프 블록 탭 → X2 → Switch-Doubling",
+     "ok": "슬롯에 위·아래 두 모델",
+     "fail": "Stereo-Doubling이면 둘 다 항상 켜짐"
+    },
+    {
+     "do": "위(A)·아래(B) 모델을 각각 선택 (캐비닛도 같은 방식, B 마이크는 따로)",
+     "ok": "—",
+     "fail": "B 마이크를 정하지 않으면 기기 값 그대로 (웹은 'B 미설정' 표시)"
+    },
+    {
+     "do": "전환 방식 선택: Scene Editor의 Doubling Switch = A/B (4.6.2 5단계) 또는 풋스위치를 Signal Chain > Doubling: A <Switch> B에 할당 (4.1.4) — 4.0.0 노트는 \"풋스위치 또는 Scene\" [공식 S01·S05]. 이 프로젝트는 Scene으로 전환",
+     "ok": "Scene을 바꾸면 A/B가 따라 바뀜 (Scene만으로 되는지는 H-07)",
+     "fail": "Scene 6개를 모두 쓰면 남는 스위치가 없음 → Scene Doubling Switch만으로 되는지 H-07"
+    },
+    {
+     "do": "Scene마다 Doubling Switch = A 또는 B (R4)",
+     "ok": "도착 Scene만으로 A/B 결정",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "Stereo-Doubling",
+     "meaning": "두 모델을 좌우에 동시 사용 → 스테레오 [공식 S01 4.1.4]"
+    },
+    {
+     "name": "Switch-Doubling",
+     "meaning": "위/아래 중 하나만 사용 [공식 S01 4.1.4]"
+    },
+    {
+     "name": "Both: A-B-C-D",
+     "meaning": "분기 경로 위·아래에 Switch-Doubling이 하나씩 있을 때 네 조합 순환 [공식 S01 4.1.4]"
+    }
+   ],
+   "expect": "같은 Rig 안에서 앰프 전환, 잔향 유지",
+   "conflicts": [
+    "CPU: 두 모델 동시 처리 가능성 [추론] → S-02",
+    "더블링(X2)을 쓰면 신호가 스테레오가 됨 [공식 S01 4.3.3]"
+   ],
+   "sources": [
+    "S01 4.1.4 Amp/Cab Doubling",
+    "S01 4.6.2"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-07",
+    "H-12"
+   ]
+  },
+  {
+   "id": "T03",
+   "cat": "feature",
+   "title": "익스프레션: Classic / Advanced / Auto-Engage",
+   "minFw": null,
+   "what": "내장 페달에 파라미터 할당과 모드 선택",
+   "why": "와우·볼륨·와미·믹스 연속 제어 (16 문서 16종)",
+   "menu": "Hardware Assign 오른쪽 4칸 열 → Range 위 버튼으로 모드 → Assign → 칸 탭 → 블록 → 파라미터 → Range",
+   "steps": [
+    {
+     "do": "Range 위 버튼으로 Classic / Advanced / Auto-Engage 선택 (Auto-Engage는 5.0.0~ [공식 S03])",
+     "ok": "모드 표시",
+     "fail": "—"
+    },
+    {
+     "do": "Assign 켬 → 빈 칸 탭 → 블록 → 파라미터",
+     "ok": "칸에 파라미터",
+     "fail": "Unassigned로 해제"
+    },
+    {
+     "do": "Range 켬 → 값 탭 → 엔코더로 % 지정 (파라미터 전체 범위 대비)",
+     "ok": "Heel·Toe 값",
+     "fail": "최소·최대·역방향 가능 여부 H-10"
+    },
+    {
+     "do": "Auto-Engage면 Off Pos(Toe Up / Toe Down / Stop)·Off Delay(0~5000 ms) 지정",
+     "ok": "Toe Up = 힐을 끝까지 내린 0 % 위치로 되돌린 뒤 Off Delay가 지나면 바이패스, Toe Down = 토 끝(100 %)에서, Stop = 페달을 멈춘 뒤 Off Delay가 지나면 바이패스 [공식 S01 4.6.3·4.13]. 페달을 움직이면 다시 켜지는 동작은 매뉴얼에 없음 [추론]",
+     "fail": "꺼지지 않거나 Scene Off와 충돌하면 기록 — 우선순위 미확인 H-09",
+     "minFw": "5.0.0"
+    },
+    {
+     "do": "토 스위치(앞끝을 눌러 내림)로 A/B 전환 확인 → Rig 저장 (A/B 선택 저장됨)",
+     "ok": "—",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "Classic",
+     "meaning": "페달당 1개, 토 스위치로 다른 페달 선택 시 현재 파라미터 블록 바이패스, 할당 파라미터는 다른 화면에서 잠김 [공식 S01 4.6.3]"
+    },
+    {
+     "name": "Advanced",
+     "meaning": "페달당 최대 4개 동시, 토 스위치 전환 시 이전 페달 파라미터는 최대값으로 남음 [공식 S01 4.6.3]"
+    },
+    {
+     "name": "Auto-Engage",
+     "meaning": "페달당 최대 2개, Off Pos(Toe Up = 0 % 힐 쪽 / Toe Down / Stop)에서 Off Delay 후 바이패스 [공식 S01 4.6.3] — 5.0.0~ [공식 S03]. 움직이면 켜짐은 [추론]",
+     "minFw": "5.0.0"
+    },
+    {
+     "name": "Range %",
+     "meaning": "파라미터 전체 범위 대비 비율 — dB·Hz 같은 물리 단위가 아님 [공식 S01]"
+    }
+   ],
+   "expect": "Classic·Advanced = 연속 제어. Auto-Engage = Off Pos에서 Off Delay 뒤 바이패스 (켜지는 조건은 [추론], H-09)",
+   "conflicts": [
+    "Classic 토 스위치가 Scene 관리 블록을 바이패스 → Scene O와 충돌 가능 [공식 동작 기반 추론]",
+    "외장 페달 On이면 외장 페달이 B를 제어 [공식 S01]"
+   ],
+   "sources": [
+    "S01 4.6.3 Expression Pedal",
+    "16 문서"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-09",
+    "H-10"
+   ]
+  },
+  {
+   "id": "T04",
+   "cat": "feature",
+   "title": "Rig Tempo와 탭 템포",
+   "minFw": null,
+   "what": "딜레이·모듈레이션의 Sync 기준 템포",
+   "why": "곡별 Rig는 BPM 고정(Fixed), 범용 Rig는 탭(Current)",
+   "menu": "Hardware Assign > Tempo 아래 버튼: Current / Fixed",
+   "steps": [
+    {
+     "do": "Fixed: Hardware Assign에서 엔코더로 BPM 입력 (이 화면에서만 설정)",
+     "ok": "Sync 블록이 그 BPM",
+     "fail": "Fixed에서는 탭이 효과 없음 [공식 S01]"
+    },
+    {
+     "do": "Current: Tempo 표시 스위치를 박자에 3~8회 탭 / 튜너 화면 FS2 / MIDI CC#64",
+     "ok": "LED가 박자에 깜박",
+     "fail": "CC#64는 여러 번 보내야 함 [공식 S01 4.21]"
+    }
+   ],
+   "values": [
+    {
+     "name": "Current",
+     "meaning": "마지막 사용 템포 또는 Tempo 스위치로 정한 템포 [공식 S01]"
+    },
+    {
+     "name": "Fixed",
+     "meaning": "Rig에 저장한 BPM [공식 S01]"
+    },
+    {
+     "name": "딜레이 ms",
+     "meaning": "60000 ÷ BPM = 4분음표 ms (웹 계산기)"
+    }
+   ],
+   "expect": "곡 템포에 맞는 딜레이",
+   "conflicts": [
+    "BPM 범위는 매뉴얼 미기재 → 검사기는 20~300을 프로젝트 확인 범위로만 사용"
+   ],
+   "sources": [
+    "S01 4.6 Hardware Assign (Tempo)",
+    "S01 4.13"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-13",
+    "H-19"
+   ]
+  },
+  {
+   "id": "T05",
+   "cat": "feature",
+   "title": "분기 경로와 Path Switch",
+   "minFw": null,
+   "what": "신호를 위·아래로 나눠 처리하고 합침",
+   "why": "병렬 처리·두 경로 전환 (09 문서)",
+   "menu": "메인 화면 우상단 신호 경로 아이콘 → Straight / Middle Split 3-4-3 · 5-3-3 · 7-2-3 / Immediate Split, 전환은 Hardware Assign > Signal Chain > Path Mix: A <Switch> B",
+   "steps": [
+    {
+     "do": "경로 종류 선택 (09 문서 표)",
+     "ok": "분기 구간 표시",
+     "fail": "—"
+    },
+    {
+     "do": "풋스위치로 전환하려면 Path Mix: A <Switch> B 할당",
+     "ok": "누를 때마다 위 경로 ↔ 아래 경로",
+     "fail": "분기 Rig 전용 [공식 S01]"
+    },
+    {
+     "do": "Scene에서 Path Switch = A/B 지정 (R4)",
+     "ok": "—",
+     "fail": "—"
+    },
+    {
+     "do": "블렌드는 익스프레션에 Mix > A <Crossfade> B",
+     "ok": "—",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "Mix 블록",
+     "meaning": "Crossfade A/B, Level A/B −60.0~+12.0 dB, Pan ±100 %, Delay ±30000 μs [공식 S01]"
+    }
+   ],
+   "expect": "병렬·전환 경로",
+   "conflicts": [
+    "분기 경로는 합쳐도 스테레오 [공식 S01 4.3.3]"
+   ],
+   "sources": [
+    "S01 4.3.2 Signal Path"
+   ],
+   "verify": "DOCUMENT",
+   "hw": []
+  },
+  {
+   "id": "T06",
+   "cat": "feature",
+   "title": "Advanced Block Edit (블록 입출력·EQ)",
+   "minFw": "4.0.0",
+   "what": "블록마다 Input/Output Gain, 4밴드 EQ, Block Mix, Phase Invert",
+   "why": "음량 정합(Stereo Doubler Output Gain −1 dB 등)과 블록 단위 보정",
+   "menu": "블록 설정 화면의 슬라이더 아이콘",
+   "steps": [
+    {
+     "do": "블록 두 번 탭 → 슬라이더 아이콘",
+     "ok": "Advanced 화면",
+     "fail": "—"
+    },
+    {
+     "do": "Output Gain으로 블록 켰을 때 커지는 음량 보정",
+     "ok": "켜고 끈 음량이 비슷",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "Input/Output Gain",
+     "meaning": "−12.0 ~ +12.0 dB [공식 S01]"
+    },
+    {
+     "name": "Block Mix",
+     "meaning": "5.0.0 [공식 S03]"
+    },
+    {
+     "name": "Phase Invert",
+     "meaning": "5.1.0 [공식 S03]"
+    }
+   ],
+   "expect": "블록 단위 음량 정합",
+   "conflicts": [],
+   "sources": [
+    "S01 4.4",
+    "08 문서"
+   ],
+   "verify": "DOCUMENT",
+   "hw": []
+  },
+  {
+   "id": "T07",
+   "cat": "feature",
+   "title": "풋스위치 모드 (Stomp / Rig / Hybrid / Setlist)",
+   "minFw": null,
+   "what": "세 스위치의 역할 묶음 전환",
+   "why": "곡 안 Scene 전환(Stomp)과 곡 사이 Rig 전환을 구분",
+   "menu": "FS1 길게 → FS1 Stomp / FS2 Rig / FS2 길게 Setlist / FS3 → FS1 Hybrid",
+   "steps": [
+    {
+     "do": "FS1 길게 → 모드 선택 화면",
+     "ok": "—",
+     "fail": "On Press면 Hold 불가 → 터치 경로 H-23"
+    },
+    {
+     "do": "합주 기본은 Stomp 모드",
+     "ok": "FS1~3 = Scene, FS1+FS2 / FS2+FS3 = 이전/다음 Rig",
+     "fail": "인접 스위치 동시 입력 주의"
+    }
+   ],
+   "values": [
+    {
+     "name": "Hybrid",
+     "meaning": "FS1 = 블록/Scene, FS2 = 이전 Rig, FS3 = 다음 Rig [공식 S01 4.5.3]"
+    }
+   ],
+   "expect": "상황에 맞는 스위치 역할",
+   "conflicts": [
+    "드럼머신: FS1 길게 → FS3 → FS2, Practice Tool: FS1 길게 → FS3 → FS2 길게 [공식 S01]"
+   ],
+   "sources": [
+    "S01 4.5 Footswitch Modes"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-23"
+   ]
+  },
+  {
+   "id": "T08",
+   "cat": "feature",
+   "title": "Tail Spillover (잔향 유지)",
+   "minFw": null,
+   "what": "블록이 꺼지거나 Rig가 바뀔 때 딜레이·리버브 꼬리 유지",
+   "why": "Scene 전환 때 공간계가 뚝 끊기지 않게",
+   "menu": "Rig 전체: 메인 화면 Tail 버튼 / 블록별: 블록 두 번 탭 → Tails",
+   "steps": [
+    {
+     "do": "메인 화면 Tail 버튼 On",
+     "ok": "—",
+     "fail": "—"
+    },
+    {
+     "do": "딜레이·리버브 블록 Tails On",
+     "ok": "Scene에서 꺼져도 꼬리",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "Tails",
+     "meaning": "블록별 설정은 Rig 전체 설정과 별개 [공식 S01 4.1.3]"
+    }
+   ],
+   "expect": "자연스러운 전환",
+   "conflicts": [
+    "FX Loop·USB Audio에는 적용 안 됨 [공식 S01]",
+    "NAM 블록이 있는 Rig는 Rig 전환 잔향 불가 [공식 S01]"
+   ],
+   "sources": [
+    "S01 4.1.3"
+   ],
+   "verify": "DOCUMENT",
+   "hw": []
+  },
+  {
+   "id": "G01",
+   "cat": "tone",
+   "title": "게인 스테이징 순서",
+   "minFw": null,
+   "what": "입력 → 드라이브 → 앰프 → 캐비닛 → 출력 음량을 단계별로 맞춤",
+   "why": "앞단이 과하면 뒤에서 고쳐도 뭉개짐 (10 문서)",
+   "menu": "In / 블록 설정 / Out",
+   "steps": [
+    {
+     "do": "Input Gain 0 dB에서 클리핑 확인 (F05)",
+     "ok": "—",
+     "fail": "—"
+    },
+    {
+     "do": "드라이브 블록은 켜고 끈 체감 음량이 같게",
+     "ok": "—",
+     "fail": "—"
+    },
+    {
+     "do": "앰프 Out Level은 기본값을 기준으로 두고 Scene 음량은 EQ·블록 Gain으로",
+     "ok": "—",
+     "fail": "—"
+    },
+    {
+     "do": "Rig 간 음량은 Out > Rig Vol",
+     "ok": "곡 간 ±1 dB 목표 (S-08)",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "목표 dB",
+     "meaning": "웹 표시 +3 dB 등은 목표값 — 실측이 아님, 실측 칸에 기록"
+    }
+   ],
+   "expect": "Scene·Rig 간 음량 일관",
+   "conflicts": [
+    "Graphic EQ +3 dB 설정이 최종 체감 +3 dB를 보장하지 않음 (중역 부스트·앰프 상태) [추론]"
+   ],
+   "sources": [
+    "10 문서"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-12"
+   ]
+  },
+  {
+   "id": "G02",
+   "cat": "tone",
+   "title": "저역 정리 EQ (PRE-LOW·ROOM-THR)",
+   "minFw": null,
+   "what": "앰프 앞 저역 정리와 THR·방 보정을 따로 둠",
+   "why": "6번 현 부풂은 앞단(포화 전)과 뒷단(스피커·방) 원인이 다름 (04·10 문서)",
+   "menu": "Para EQ 블록 → Type1 12dB, Freq1, Band2",
+   "steps": [
+    {
+     "do": "앰프 앞 Para EQ = PRE-LOW (튜닝별 변형: -70/-68/-60)",
+     "ok": "—",
+     "fail": "—"
+    },
+    {
+     "do": "마지막 슬롯 Para EQ = ROOM-THR, Band2는 10 문서 3.4 스윕으로 결정",
+     "ok": "—",
+     "fail": "—"
+    },
+    {
+     "do": "합주실·PA에서는 ROOM-FLAT으로 교체",
+     "ok": "—",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "Type1 12dB",
+     "meaning": "하이패스인지·기울기 단위 미확인 [실험값, H-05]"
+    },
+    {
+     "name": "Q",
+     "meaning": "내부 Q 값·단위 미확인 [실험값]"
+    }
+   ],
+   "expect": "저역 정리",
+   "conflicts": [
+    "병렬 EQ+컴프 밴드 분리는 정합된 크로스오버가 아닌 근사 [추론]"
+   ],
+   "sources": [
+    "10 문서",
+    "data/presets.json"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-05"
+   ]
+  },
+  {
+   "id": "G03",
+   "cat": "tone",
+   "title": "블록 순서 기본형",
+   "minFw": null,
+   "what": "피치 → 컴프 → EQ → 드라이브 → 앰프 → 캐비닛 → 모듈레이션 → 딜레이 → 리버브 → 보정 EQ",
+   "why": "피치는 깨끗한 신호에서 추적이 좋고, 공간계는 마지막이 일반적 [추론, 09 문서]",
+   "menu": "블록을 끌어 위치 변경",
+   "steps": [
+    {
+     "do": "09 문서 표로 순서 결정",
+     "ok": "—",
+     "fail": "—"
+    },
+    {
+     "do": "볼륨 페달은 딜레이·리버브 앞(스웰 때 잔향 유지)",
+     "ok": "—",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "스테레오 조건",
+     "meaning": "스테레오 블록·분기 경로·X2 중 하나만 있어도 스테레오 [공식 S01 4.3.3]"
+    }
+   ],
+   "expect": "예측 가능한 체인",
+   "conflicts": [
+    "2개 NAM 블록 앞 스테레오 이펙트 → NAM Lite 강제 [공식 S01]"
+   ],
+   "sources": [
+    "S01 4.3.3",
+    "09 문서"
+   ],
+   "verify": "DOCUMENT",
+   "hw": []
+  },
+  {
+   "id": "A01",
+   "cat": "advanced",
+   "title": "HeadRush Remote (iPhone 브라우저)",
+   "minFw": "4.0.0",
+   "what": "같은 Wi-Fi의 브라우저에서 Rig 편집",
+   "why": "PC 없이 큰 화면으로 편집할 가능성",
+   "menu": "Global Settings > HeadRush Remote = On → 브라우저에서 headrushflexprime.local 또는 IP",
+   "steps": [
+    {
+     "do": "Wi-Fi 연결 후 HeadRush Remote On",
+     "ok": "—",
+     "fail": "—"
+    },
+    {
+     "do": "iPhone Safari에서 headrushflexprime.local",
+     "ok": "편집 화면 (Authorize with PIN = On이면 먼저 PIN 확인 요청)",
+     "fail": "IP 주소로 시도"
+    },
+    {
+     "do": "Authorize with PIN = On일 때만: 기기 화면에서 연결 승인 [공식 S01 4.19.5]",
+     "ok": "편집 화면",
+     "fail": "New Connection Attempts = DENY면 거부",
+     "minFw": "5.0.0"
+    }
+   ],
+   "values": [
+    {
+     "name": "권장 화면",
+     "meaning": "7\" 이상 [공식 S01] — iPhone은 권장 미달, 동작 H-18"
+    }
+   ],
+   "expect": "원격 편집",
+   "conflicts": [
+    "Remote 편집은 파일 내보내기가 아님 (22 문서)"
+   ],
+   "sources": [
+    "S01 4.19.5",
+    "S01 4.22",
+    "S03 (5.0.0 임시 PIN 페어링)"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-18",
+    "H-16"
+   ]
+  },
+  {
+   "id": "A02",
+   "cat": "advanced",
+   "title": "파일 옮기기 (USB Transfer·Dropbox·Cloud)",
+   "minFw": null,
+   "what": "Rig·Preset·IR·Clone·NAM 파일 이동",
+   "why": "백업과 22 문서 Rig 파일 분석(원본 샘플)",
+   "menu": "USB: 컴퓨터에 'HeadRush' 저장장치 / 메뉴 > Browse (Dropbox) / 메뉴 > HeadRush Cloud",
+   "steps": [
+    {
+     "do": "USB: 파일 단위로 복사 (폴더·zip 불가) → 꺼내기 → 기기에서 Sync",
+     "ok": "—",
+     "fail": "폴더째 복사하면 인식 안 됨 [공식 S01 4.15.1]"
+    },
+    {
+     "do": "PC가 없으면: Dropbox 연결 → File Browser에서 불러오기 (내보내기 경로는 미확인)",
+     "ok": "—",
+     "fail": "22 문서 P2"
+    },
+    {
+     "do": "Cloud: QR 로그인 → 업로드/다운로드",
+     "ok": "—",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "NAM 가져오기",
+     "meaning": "Cloud·USB·Dropbox (5.1.0~) [공식 S03]"
+    }
+   ],
+   "expect": "백업·이동",
+   "conflicts": [
+    "임의로 만든 .rig 파일 생성 금지 — 원본 샘플 분석 전 (22 문서)"
+   ],
+   "sources": [
+    "S01 4.8",
+    "S01 4.15.1",
+    "S01 4.17"
+   ],
+   "verify": "DOCUMENT",
+   "hw": []
+  },
+  {
+   "id": "A03",
+   "cat": "advanced",
+   "title": "펌웨어 확인·업데이트",
+   "minFw": null,
+   "what": "Flex Prime·THR-II 펌웨어 확인과 업데이트",
+   "why": "기능 유무가 펌웨어에 따라 다름 (08·06 문서)",
+   "menu": "Flex: Global Settings > Info / 메뉴 > Firmware Update (Wi-Fi 또는 컴퓨터) — THR: 본체 TAP 누른 채 전원 ON(확인 시도 — 1세대 THR 방법 [S63], THR-II 매뉴얼 미기재, H-22), PC THR Remote(업데이트)",
+   "steps": [
+    {
+     "do": "Flex: Info에서 버전 확인",
+     "ok": "—",
+     "fail": "—"
+    },
+    {
+     "do": "Flex: 메뉴 > Firmware Update (Wi-Fi)",
+     "ok": "—",
+     "fail": "업데이트 전 백업 (A02)"
+    },
+    {
+     "do": "THR: TAP만 누른 채 전원 ON → LED 표시 확인 시도 — 1세대 THR 방법 [S63], THR-II 매뉴얼에는 없음 (미확인, H-22)",
+     "ok": "버전 숫자 표시 (THR-II에서 되는지는 미확인)",
+     "fail": "표시가 없으면 THR Remote(PC)에서 확인. 전원을 끄고 다시 켜면 일반 모드로 돌아온다고 봄 [추론]. 함께 누르면 안 되는 조합: TAP + USER MEMORY 1 = 업데이트 모드 [공식 S24], USER MEMORY 1+3+5 = 사용자 메모리 공장 초기화 [공식 S20], Wireless는 TAP/TUNER를 누른 채 전원을 끄면 ECO 설정 전환 [공식 S20] → TAP을 놓은 뒤 전원을 끔"
+    },
+    {
+     "do": "THR Wireless: 하부 원형 표식 확인 → 없으면 PC 확보 시 본체 업데이트 1순위 (06 문서)",
+     "ok": "—",
+     "fail": "—"
+    }
+   ],
+   "values": [
+    {
+     "name": "THR iPhone 앱",
+     "meaning": "본체 펌웨어 업데이트 불가, 음색 편집만 [공식 S26]"
+    }
+   ],
+   "expect": "버전 기록",
+   "conflicts": [
+    "공장 초기화(전원 켤 때 FS2+FS3)는 Rig·설정 전부 삭제 [공식 S06]"
+   ],
+   "sources": [
+    "S01 4.19.10",
+    "S24",
+    "S62",
+    "S63"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "H-01",
+    "H-22",
+    "H-26"
+   ]
+  },
+  {
+   "id": "A04",
+   "cat": "advanced",
+   "title": "NAM 블록 쓰기",
+   "minFw": "5.1.0",
+   "what": "Neural Amp Modeler 캡처 파일로 앰프·페달 음색",
+   "why": "내장 모델에 없는 앰프 대체 (18 문서)",
+   "menu": "빈 슬롯 → NAM → Model (Cloud·USB·Dropbox로 가져온 파일)",
+   "steps": [
+    {
+     "do": "파일 가져오기 (A02)",
+     "ok": "—",
+     "fail": "—"
+    },
+    {
+     "do": "NAM 블록 → Model 선택 → Output Mode·Input 보정",
+     "ok": "—",
+     "fail": "—"
+    },
+    {
+     "do": "캡처에 캐비닛이 포함됐는지 확인 → 포함이면 Cab 블록 생략",
+     "ok": "—",
+     "fail": "확인 전에는 Cab 유무로 비교"
+    }
+   ],
+   "values": [
+    {
+     "name": "개수 한도",
+     "meaning": "A2 Full 2 / Lite 4 / A1 1 per Rig [공식 S02]"
+    },
+    {
+     "name": "자동 Lite",
+     "meaning": "캡처 3개 이상, 또는 NAM 블록 2개 앞 스테레오 이펙트 [공식 S01]"
+    }
+   ],
+   "expect": "캡처 음색",
+   "conflicts": [
+    "NAM이 있는 Rig는 Rig 전환 잔향 불가 [공식 S01]",
+    "기본 학습 과정과 분리 — 실기 확인 전 곡별 Rig에 넣지 않음"
+   ],
+   "sources": [
+    "S01 4.4.2",
+    "S02",
+    "S03",
+    "18 문서"
+   ],
+   "verify": "DOCUMENT",
+   "hw": [
+    "N-01"
+   ]
+  }
+ ],
+ "quick": [
+  {
+   "t": "Global Settings 필수",
+   "s": [
+    "General > Footswitch Function = On Release",
+    "General > Assign Looper Footswitch = Bank A/B (FS2 길게)",
+    "General > Assign Tuner Footswitch = Tuner (FS3 길게)",
+    "General > Auto Assign Footswitches = Off",
+    "General > Add Cab with Amp = Off",
+    "Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
+    "Info 탭에서 펌웨어 버전 확인"
+   ]
+  },
+  {
+   "t": "THR-II",
+   "s": [
+    "Auto Power Off 해제: USER MEMORY 1·2·4 동시 길게",
+    "Extended Stereo: TAP/TUNER 3초 이상 (헤드폰 꽂으면 꺼짐)",
+    "기타 입력(방식 C)은 Classic 모드 FLAT",
+    "펌웨어 버전: 본체 TAP 누른 채 전원 ON으로 확인 시도 (미확인 — 1세대 THR 방법, H-22). 금지 조합: TAP+USER MEMORY 1 = 업데이트 모드, USER MEMORY 1+3+5 = 메모리 초기화, Wireless는 TAP/TUNER 누른 채 전원 OFF = ECO 전환. 업데이트는 PC"
+   ]
+  },
+  {
+   "t": "방식 A 레벨 맞추기",
+   "s": [
+    "THR AUDIO·GUITAR 최소, Flex Main 9시",
+    "연주하며 THR AUDIO를 12시까지",
+    "이후 음량은 Flex Main으로",
+    "거친 찌그러짐이면 Flex Main ↓, THR AUDIO ↑"
+   ]
+  },
+  {
+   "t": "풋스위치 바로가기",
+   "s": [
+    "모드 바꾸기: FS1 길게 → FS1 Stomp / FS2 Rig / FS2 길게 Setlist",
+    "드럼머신: FS1 길게 → FS3 → FS2",
+    "Practice Tool: FS1 길게 → FS3 → FS2 길게",
+    "튜너: FS3 길게, 튜너 화면에서 FS2 = 탭 템포(Current Rig만, 곡별 Rig는 Fixed), FS3 = 나가기",
+    "Rig 넘기기: Stomp 모드 FS1+FS2 동시 = 이전 Rig, FS2+FS3 = 다음 Rig / Rig 모드에서는 같은 동시 누름이 3개 묶음 이동 / Setlist 모드는 FS2·FS3 = 이전·다음 세트리스트 [공식 S01 4.5.1~4.5.4] — On Press에서 동시 누름 동작은 미확인 (H-23)"
+   ]
+  },
+  {
+   "t": "자주 쓰는 MIDI CC",
+   "s": [
+    "CC#21~26 Scene 1~6",
+    "CC#20 Bank A/B",
+    "CC#64 탭 템포",
+    "CC#92 튜너",
+    "CC#91 루퍼"
+   ]
+  }
+ ]
+}

@@ -1,9 +1,17 @@
 {
- "version": "0.1.0",
+ "schema": "rigdesign/0.3",
+ "version": "0.2.0",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "ASSASSIN",
  "path": "Straight",
+ "footswitch": {
+  "function": "On Release",
+  "fs2Hold": "Bank A/B",
+  "fs3Hold": "Tuner",
+  "note": "Global Settings > General 공통 설정 (전 Rig 같음) — FS2 길게 = Bank A/B, FS3 길게 = 튜너 [공식 S01 4.19.1]"
+ },
+ "savedScene": "A1 RIFF",
  "tempo": {
   "mode": "Fixed",
   "bpm": 125
@@ -17,7 +25,8 @@
    "params": {
     "Mode": "+ 1 Oct"
    },
-   "expression": "A Pitch, Off Pos Toe Up, Off Delay 200 ms"
+   "expression": "A Pitch, Off Pos Toe Up, Off Delay 200 ms",
+   "role": "옥타브 업 와미 (EXP A Auto-Engage)"
   },
   {
    "slot": 2,
@@ -25,19 +34,21 @@
    "params": {
     "Sustain": 30,
     "Level": 50
-   }
+   },
+   "role": "Keeley(Ross 계열) 대응"
   },
   {
    "slot": 3,
    "block": "Para EQ",
-   "preset": "PRE-LOW",
+   "preset": "PRE-LOW-68",
    "params": {
     "Type1": "12dB",
     "Freq1": 68,
     "Freq2": 140,
     "Gain2": -3,
     "Q2": 1.0
-   }
+   },
+   "role": "Drop D 저역 정리"
   },
   {
    "slot": 4,
@@ -45,13 +56,68 @@
    "params": {
     "Fuzz": 60,
     "Volume": 45
-   }
+   },
+   "role": "솔로용 퍼즈 (Fuzz Factory 대체 근사)"
   },
   {
    "slot": 5,
    "block": "ReValver Amp",
    "model": "03 Herr Demon Ch3",
-   "note": "시작값: Gain 40 %, Bass 40 %, Mid 60 %, Treble 55 %, Out Level 기준 (19 문서)"
+   "role": "하이게인 리프",
+   "settings": [
+    {
+     "label": "Gain",
+     "key": null,
+     "side": "A",
+     "value": 40,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "19 문서 시작값 [실험값]",
+     "note": "게인 계열 노브 — 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인"
+    },
+    {
+     "label": "Bass",
+     "key": "Bass",
+     "side": "A",
+     "value": 40,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "19 문서 시작값 [실험값]"
+    },
+    {
+     "label": "Mid",
+     "key": "Mid",
+     "side": "A",
+     "value": 60,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "19 문서 시작값 [실험값]"
+    },
+    {
+     "label": "Treble",
+     "key": "Treble",
+     "side": "A",
+     "value": 55,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "19 문서 시작값 [실험값]"
+    },
+    {
+     "label": "Out Level",
+     "key": null,
+     "side": "A",
+     "value": null,
+     "unit": "dB",
+     "kind": "default",
+     "verification": "UNVERIFIED",
+     "source": "19 문서 시작값",
+     "note": "기기 기본값 유지 — 음량 정합의 기준점, 맞출 때만 조정"
+    }
+   ]
   },
   {
    "slot": 6,
@@ -60,7 +126,8 @@
    "mic": "DYN 57",
    "params": {
     "OnAxis": true
-   }
+   },
+   "role": "V30 4x12"
   },
   {
    "slot": 7,
@@ -71,7 +138,8 @@
    },
    "advanced": {
     "OutputGain_dB": -1
-   }
+   },
+   "role": "후렴 확장"
   },
   {
    "slot": 8,
@@ -81,7 +149,8 @@
     "MidGain": 2.0,
     "HiMidGain": 1.5,
     "Gain": 3.0
-   }
+   },
+   "role": "솔로 음량"
   },
   {
    "slot": 9,
@@ -92,7 +161,8 @@
     "Feedback": 25,
     "Mix": 15,
     "Tails": true
-   }
+   },
+   "role": "솔로 잔향"
   },
   {
    "slot": 10,
@@ -101,7 +171,8 @@
     "Mode": "Studio",
     "Mix": 10,
     "Tails": true
-   }
+   },
+   "role": "짧은 공간"
   },
   {
    "slot": 11,
@@ -110,7 +181,8 @@
    "params": {
     "Type1": "12dB",
     "Freq1": 65
-   }
+   },
+   "role": "THR 보정"
   }
  ],
  "scenes": {
@@ -170,6 +242,7 @@
      }
     ]
    }
-  }
+  },
+  "savedPedal": "A"
  }
 }

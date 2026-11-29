@@ -1,13 +1,93 @@
 {
- "version": "0.1.0",
+ "schema": "rigdesign/0.3",
+ "version": "0.2.0",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "HYSTERIA",
  "path": "Straight",
+ "footswitch": {
+  "function": "On Release",
+  "fs2Hold": "Bank A/B",
+  "fs3Hold": "Tuner",
+  "note": "Global Settings > General 공통 설정 (전 Rig 같음) — FS2 길게 = Bank A/B, FS3 길게 = 튜너 [공식 S01 4.19.1]"
+ },
+ "savedScene": "A1 RIFF",
  "tempo": {
   "mode": "Fixed",
   "bpm": 94,
   "note": "Tape Echo runs in ms (Sync Off, 638 ms = quarter note at 94 BPM)"
+ },
+ "io": {
+  "input": [
+   {
+    "label": "Input Gain",
+    "key": null,
+    "side": "A",
+    "value": 0.0,
+    "unit": "dB",
+    "kind": "physical",
+    "verification": "DOCUMENT",
+    "source": "rigs/HYSTERIA.md 5.3, 라벨·범위 −60.0~+12.0 dB [공식 S01]",
+    "note": "출력 약한 싱글코일이면 +2 ~ +3 dB"
+   },
+   {
+    "label": "Gate Thrsh",
+    "key": null,
+    "side": "A",
+    "value": -60,
+    "unit": "dB",
+    "kind": "physical",
+    "verification": "DOCUMENT",
+    "source": "[공식 S01]",
+    "note": "노이즈가 남으면 −55 dB까지, 범위 −120.0~0.0 dB"
+   },
+   {
+    "label": "Gate",
+    "key": null,
+    "side": "A",
+    "value": 40,
+    "unit": "ms",
+    "kind": "physical",
+    "verification": "DOCUMENT",
+    "source": "[공식 S01]",
+    "note": "인트로 벤딩 서스테인이 끊기면 늘림, 범위 1~3000 ms"
+   },
+   {
+    "label": "Noise Filt",
+    "key": null,
+    "side": "A",
+    "value": -120,
+    "unit": "dB",
+    "kind": "physical",
+    "verification": "DOCUMENT",
+    "source": "[공식 S01]",
+    "note": "사실상 끔, 범위 −120.0~−60.0 dB"
+   }
+  ],
+  "output": [
+   {
+    "label": "Rig Vol",
+    "key": null,
+    "side": "A",
+    "value": 0.0,
+    "unit": "dB",
+    "kind": "physical",
+    "verification": "DOCUMENT",
+    "source": "[공식 S01]",
+    "note": "기준, 범위 −60.0~+36.0 dB"
+   },
+   {
+    "label": "Rig Width",
+    "key": null,
+    "side": "A",
+    "value": 80,
+    "unit": "%",
+    "kind": "physical",
+    "verification": "DOCUMENT",
+    "source": "[공식 S01]",
+    "note": "범위 0~100 %"
+   }
+  ]
  },
  "blocks": [
   {
@@ -16,9 +96,20 @@
    "control": "auto-engage",
    "params": {
     "Mode": "- 2nd",
-    "Mix": 100
+    "Mix": 100,
+    "Offset": 0,
+    "Delay": 0,
+    "Fdbk": 0,
+    "Tails": false
    },
-   "expression": "A Pitch"
+   "expression": "A Pitch",
+   "role": "트레몰로 암이 없는 기타에서 코러스 파워코드의 피치 하강 흉내 (EXP A)",
+   "paramNotes": {
+    "Mode": "끝까지 밟으면 온음 하강, 절반이면 약 반음 [추론]",
+    "Offset": "기본값 유지",
+    "Delay": "내장 딜레이 미사용",
+    "Fdbk": "내장 딜레이 미사용"
+   }
   },
   {
    "slot": 2,
@@ -27,6 +118,12 @@
     "OctaveA": 70,
     "OctaveB": 0,
     "Mix": 50
+   },
+   "role": "기타로 베이스 리프 연습, 혼자 연습 시 무거운 리프에 저음 보강",
+   "paramNotes": {
+    "OctaveA": "1옥타브 아래 레벨 (프리셋 \"OCT 1\"이 A만 사용) [커뮤니티 S24]",
+    "OctaveB": "2옥타브 아래 — 사용 안 함",
+    "Mix": "원음과 옥타브 혼합"
    }
   },
   {
@@ -36,6 +133,12 @@
     "Sustain": 65,
     "Tone": 40,
     "Volume": 50
+   },
+   "role": "Chris의 Big Muff 계통 재현 (베이스 리프 전용)",
+   "paramNotes": {
+    "Sustain": "퍼즈 게인",
+    "Tone": "낮을수록 어두움 — 베이스 저역 유지",
+    "Volume": "BASS 음량 정합에 사용"
    }
   },
   {
@@ -44,7 +147,145 @@
    "doubling": "switch",
    "model": "03 Herr Demon Ch3",
    "modelB": "04 Hangar 18 LH1000",
-   "note": "시작값: rigs/HYSTERIA.md 앰프 표 (A Herbert Ch3 / B LH1000)"
+   "role": "A: VH4 미수록 → 같은 Diezel 계열 고게인 채널로 대체 [추론] / B: 베이스 리프용 클린 베이스 헤드 [추론]",
+   "settings": [
+    {
+     "label": "Gain",
+     "key": null,
+     "side": "A",
+     "value": 40,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "rigs/HYSTERIA.md 5.3 [추론]",
+     "note": "험버커 기준, 싱글코일이면 50 전후. 게인 계열 노브 — 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인"
+    },
+    {
+     "label": "Bass",
+     "key": "Bass",
+     "side": "A",
+     "value": 45,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+    },
+    {
+     "label": "Mid",
+     "key": "Mid",
+     "side": "A",
+     "value": 60,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "rigs/HYSTERIA.md 5.3 [추론]",
+     "note": "원곡의 중역 강한 톤 [추론]"
+    },
+    {
+     "label": "Treble",
+     "key": "Treble",
+     "side": "A",
+     "value": 55,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+    },
+    {
+     "label": "Presence",
+     "key": "Presence",
+     "side": "A",
+     "value": 45,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "rigs/HYSTERIA.md 5.3 [추론]",
+     "note": "모델마다 노출 여부 다름 [공식 S01]"
+    },
+    {
+     "label": "Master",
+     "key": "Master",
+     "side": "A",
+     "value": 50,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+    },
+    {
+     "label": "Out Level",
+     "key": null,
+     "side": "A",
+     "value": null,
+     "unit": "dB",
+     "kind": "default",
+     "verification": "UNVERIFIED",
+     "source": "19 문서 시작값",
+     "note": "기기 기본값 유지 — 음량 정합의 기준점, 맞출 때만 조정"
+    },
+    {
+     "label": "Gain",
+     "key": null,
+     "side": "B",
+     "value": 30,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "rigs/HYSTERIA.md 5.3 [추론]",
+     "note": "게인 계열 노브 — 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인"
+    },
+    {
+     "label": "Bass",
+     "key": "Bass2",
+     "side": "B",
+     "value": 55,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+    },
+    {
+     "label": "Mid",
+     "key": "Mid2",
+     "side": "B",
+     "value": 50,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+    },
+    {
+     "label": "Treble",
+     "key": "Treble2",
+     "side": "B",
+     "value": 45,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+    },
+    {
+     "label": "Master",
+     "key": "Master2",
+     "side": "B",
+     "value": 50,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "rigs/HYSTERIA.md 5.3 [추론]"
+    },
+    {
+     "label": "Out Level",
+     "key": null,
+     "side": "B",
+     "value": null,
+     "unit": "dB",
+     "kind": "default",
+     "verification": "UNVERIFIED",
+     "source": "rigs/HYSTERIA.md 5.3",
+     "note": "BASS RIFF 음량 정합 때 조정 (5.8)"
+    }
+   ]
   },
   {
    "slot": 5,
@@ -53,17 +294,28 @@
    "cab": "4X12 CLASSIC 30W",
    "cabB": "8X10 BLUE LINE",
    "mic": "DYN 57",
-   "micB": "DYN 421"
+   "micB": "DYN 421",
+   "role": "A: Soldano 캐비닛 모델이 없어 고게인 4x12에 널리 쓰이는 V30 계열로 근사 [추론] / B: 베이스 캐비닛",
+   "params": {
+    "OnAxis": true,
+    "OnAxis2": true,
+    "Breakup": 0,
+    "Breakup2": 0
+   }
   },
   {
    "slot": 6,
    "block": "Graphic EQ",
    "preset": "LEAD+3",
    "params": {
+    "LoGain": 0.0,
+    "LoMidGain": 0.0,
     "MidGain": 2.0,
     "HiMidGain": 1.5,
+    "HiGain": 0.0,
     "Gain": 3.0
-   }
+   },
+   "role": "솔로 음량 +3 dB와 중역 강조"
   },
   {
    "slot": 7,
@@ -75,6 +327,10 @@
    },
    "advanced": {
     "OutputGain_dB": -1
+   },
+   "role": "원곡의 다중 레이어 질감을 코러스에서 스테레오로 확장 [추론]",
+   "paramNotes": {
+    "Separation": "범위 0.01~200, 단위 미확인"
    }
   },
   {
@@ -90,6 +346,13 @@
     "Wow": 10,
     "Hiss": false,
     "Tails": true
+   },
+   "role": "Echo Pro 병렬 딜레이의 낮은 믹스 공간감 대체 [추론]",
+   "paramNotes": {
+    "Sync": "템포 저장 방식 미확인 → ms 직접 입력으로 결정성 확보",
+    "Delay": "94 BPM 4분음표",
+    "Mix": "낮은 믹스 — 리프 명료도 유지",
+    "Tails": "Scene에서 꺼져도 잔향 유지"
    }
   },
   {
@@ -102,7 +365,8 @@
     "Pre-Delay": 20,
     "Mix": 12,
     "Tails": true
-   }
+   },
+   "role": "짧은 룸 공간감 (원곡은 리버브가 적음) [추론]"
   },
   {
    "slot": 10,
@@ -111,7 +375,8 @@
    "params": {
     "Type1": "12dB",
     "Freq1": 65
-   }
+   },
+   "role": "THR-II·방 보정 (모든 Rig 마지막 슬롯)"
   }
  ],
  "scenes": {
@@ -210,6 +475,7 @@
      }
     ]
    }
-  }
+  },
+  "savedPedal": "A"
  }
 }

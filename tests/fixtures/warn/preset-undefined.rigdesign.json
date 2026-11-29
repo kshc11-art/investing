@@ -1,0 +1,133 @@
+{
+ "schema": "rigdesign/0.3",
+ "version": "0.1.0",
+ "status": "TEST FIXTURE",
+ "values": "test",
+ "rig": "FIXTURE-preset-undefined",
+ "path": "Straight",
+ "footswitch": {
+  "function": "On Release",
+  "fs2Hold": "Bank A/B",
+  "fs3Hold": "Tuner"
+ },
+ "savedScene": "A1 CLEAN",
+ "tempo": {
+  "mode": "Fixed",
+  "bpm": 120
+ },
+ "blocks": [
+  {
+   "slot": 1,
+   "block": "Wham",
+   "control": "auto-engage",
+   "params": {
+    "Mode": "+ 1 Oct"
+   }
+  },
+  {
+   "slot": 2,
+   "block": "Para EQ",
+   "control": "manual",
+   "preset": "PRE-LOW",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 75,
+    "Freq2": 140,
+    "Gain2": -3,
+    "Q2": 1.0
+   }
+  },
+  {
+   "slot": 3,
+   "block": "Amp",
+   "doubling": "switch",
+   "model": "64 BLACK LUX NORM",
+   "modelB": "82 LEAD 800 100W",
+   "settings": [
+    {
+     "label": "Gain",
+     "key": null,
+     "side": "A",
+     "value": 35,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "fixture"
+    },
+    {
+     "label": "Gain",
+     "key": null,
+     "side": "B",
+     "value": 55,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "fixture"
+    }
+   ]
+  },
+  {
+   "slot": 4,
+   "block": "Cab",
+   "doubling": "switch",
+   "cab": "1X12 BLACK PANEL LUX",
+   "cabB": "4X12 GREEN 25W",
+   "mic": "DYN 57",
+   "micB": "DYN 421",
+   "params": {
+    "OnAxis": true
+   }
+  },
+  {
+   "slot": 5,
+   "block": "Tape Echo",
+   "params": {
+    "Sync": true,
+    "Delay_Synced": "1/8",
+    "Feedback": 25,
+    "Mix": 15,
+    "Tails": true
+   },
+   "preset": "NOT-DEFINED"
+  }
+ ],
+ "scenes": {
+  "A1 CLEAN": {
+   "1": "X",
+   "2": "-",
+   "3": "O",
+   "4": "O",
+   "5": "O",
+   "doubling": "A"
+  },
+  "B1 HEAVY": {
+   "1": "X",
+   "2": "-",
+   "3": "O",
+   "4": "O",
+   "5": "X",
+   "doubling": "B"
+  }
+ },
+ "expression": {
+  "mode": "Auto-Engage",
+  "savedPedal": "A",
+  "pedals": {
+   "A": {
+    "offPos": "Toe Up",
+    "offDelay_ms": 300,
+    "targets": [
+     {
+      "slot": 1,
+      "param": "Pitch",
+      "heel": 0,
+      "toe": 100
+     }
+    ]
+   }
+  }
+ },
+ "_expect": [
+  "W-PRESET-UNDEF"
+ ]
+}

@@ -4,7 +4,7 @@
 
 # 10_MUSE_TONE_LIBRARY — Hysteria (단일 곡 테스트)
 
-- 문서 버전: **v0.1.0** (최초 작업 결과물)
+- 문서 버전: **v0.1.0** (최초 작업 결과물), v0.3.0 개정 (체인·파라미터·Scene·큐 표를 rigs/HYSTERIA.rigdesign.json·data/에서 생성, Auto-Engage 켜짐 조건 [추론] 표기)
 - 작성일: 2026-11-28
 - 대상: HeadRush Flex Prime, 펌웨어 **v5.2.0** (조사 시점 최신, 2026년 10월 공개) [공식 S02]
 - 출력 장비: Yamaha THR-II (기종 THR10II / THR30II 미확정)
@@ -144,17 +144,22 @@
 
 ### 5.2 신호 체인
 
-| 슬롯 | 블록 분류 > 모델(화면명) | 모델링 대상 [공식 S04] | 존재 이유 | 켜지는 Scene |
+<!-- BEGIN GENERATED rig:HYSTERIA:chain -->
+- 원천: `rigs/HYSTERIA.rigdesign.json` · 모델링 대상은 공식 모델 목록의 Inspired by [공식 S04 (이 문서 15장 번호)]
+
+| 슬롯 | 블록 분류 > 모델(화면명) | 모델링 대상 | 존재 이유 | 켜지는 Scene |
 |---|---|---|---|---|
-| 1 | Pitch > **Chord Wham** | DigiTech Whammy (Polyphonic) | 트레몰로 암이 없는 기타에서 코러스 파워코드의 피치 하강 흉내 (EXP A) | 페달 조작 시만 (Auto-Engage) |
-| 2 | Pitch > **Octaves** | Boss OC-2 Octave | 기타로 베이스 리프 연습, 혼자 연습 시 무거운 리프에 저음 보강 | B1, B2 |
-| 3 | Distortion > **Tri Fuzz** | EHX Big Muff Pi | Chris의 Big Muff 계통 재현 (베이스 리프 전용) | B1 |
-| 4 | Amp > **ReValver Amp** (Switch-Doubling) A: `03 Herr Demon Ch3` / B: `04 Hangar 18 LH1000` | A: Diezel Herbert Ch3 / B: Hartke LH1000 | A: VH4 미수록 → 같은 Diezel 계열 고게인 채널로 대체 [추론] / B: 베이스 리프용 클린 베이스 헤드 [추론] | 전 Scene (A 또는 B) |
-| 5 | Cab > **Cab** (Switch-Doubling) A: `4x12 Classic 30W` / B: `8x10 Blue Line` | A: Marshall 1960AV(Celestion V30) / B: Ampeg SVT 8x10 | A: Soldano 캐비닛 모델이 없어 고게인 4x12에 널리 쓰이는 V30 계열로 근사 [추론] / B: 베이스 캐비닛 | 전 Scene (A 또는 B) |
-| 6 | EQ > **Graphic EQ** (이름: LEAD) | Avid Custom Graphic EQ | 솔로 음량 +3 dB와 중역 강조 | A3 |
-| 7 | Delay > **Stereo Doubler** | HeadRush Original | 원곡의 다중 레이어 질감을 코러스에서 스테레오로 확장 [추론] | A2, B2 |
-| 8 | Delay > **Tape Echo** | Maestro Echoplex EP-3 | Echo Pro 병렬 딜레이의 낮은 믹스 공간감 대체 [추론] | A1, A2, A3, B3 |
-| 9 | Reverb > **Eleven Reverb** | Avid Reverb One (Eleven Rack) | 짧은 룸 공간감 (원곡은 리버브가 적음) [추론] | B1 제외 전 Scene |
+| 1 | Pitch > **Chord Wham** | Digitech® Whammy (Poliphonic) | 트레몰로 암이 없는 기타에서 코러스 파워코드의 피치 하강 흉내 (EXP A) | 페달 조작 시만 (Auto-Engage) |
+| 2 | Pitch > **Octaves** | Boss® OC-2 Octave | 기타로 베이스 리프 연습, 혼자 연습 시 무거운 리프에 저음 보강 | B1·B2 |
+| 3 | Distortion/Fuzz > **Tri Fuzz** | EHX® Big Muff Pi | Chris의 Big Muff 계통 재현 (베이스 리프 전용) | B1 |
+| 4 | Revalver Amp Models > **ReValver Amp (Switch-Doubling) A: 03 Herr Demon Ch3 / B: 04 Hangar 18 LH1000** | A: Diezel® Herbert (Channel 3) / B: Hartke® LH1000 | A: VH4 미수록 → 같은 Diezel 계열 고게인 채널로 대체 [추론] / B: 베이스 리프용 클린 베이스 헤드 [추론] | A: A1·A2·A3·B2·B3 / B: B1 |
+| 5 | Headrush Cab Models > **Cab (Switch-Doubling) A: 4X12 CLASSIC 30W / B: 8X10 BLUE LINE** | A: Marshall® 1960AV (Celestion V30) / B: Ampeg® SVT “Blueline” (Towel Bar) | A: Soldano 캐비닛 모델이 없어 고게인 4x12에 널리 쓰이는 V30 계열로 근사 [추론] / B: 베이스 캐비닛 | A: A1·A2·A3·B2·B3 / B: B1 |
+| 6 | Dynamics/Eq > **Graphic EQ** | Avid® Custom Graphic EQ (Eleven Rack) | 솔로 음량 +3 dB와 중역 강조 | A3 |
+| 7 | Delay > **Stereo Doubler** | Stereo Doubler (HeadRush® Original) | 원곡의 다중 레이어 질감을 코러스에서 스테레오로 확장 [추론] | A2·B2 |
+| 8 | Delay > **Tape Echo** | Maestro® Echoplex EP-3 | Echo Pro 병렬 딜레이의 낮은 믹스 공간감 대체 [추론] | A1·A2·A3·B3 |
+| 9 | Reverb > **Eleven Reverb** | Avid® Reverb One (Eleven Rack) | 짧은 룸 공간감 (원곡은 리버브가 적음) [추론] | A1·A2·A3·B2·B3 |
+| 10 | Dynamics/Eq > **Para EQ** | Avid® Custom Parametric EQ (Eleven Rack) | THR-II·방 보정 (모든 Rig 마지막 슬롯) | A1·A2·A3·B1·B2·B3 |
+<!-- END GENERATED rig:HYSTERIA:chain -->
 
 - 블록 수: 9 / 최대 14 [공식 S01]
 - 대체 앰프 후보 (소리가 너무 현대적·타이트할 때)
@@ -166,136 +171,168 @@
 - 모든 값은 **시작값 [추론]** — 기타 픽업·THR-II 음량에 맞춰 청음 조정 필요
 - 범위는 커뮤니티 자료 기준 [커뮤니티 S25], 화면 라벨은 확인된 것만 기재
 
-**입력(Input) — 메인 화면 입력 아이콘**
+<!-- BEGIN GENERATED rig:HYSTERIA:params -->
+- 원천: `rigs/HYSTERIA.rigdesign.json` — 모든 값은 시작값 [실험값/추론], 범위는 커뮤니티 카탈로그 기준 [커뮤니티 S25 (이 문서 15장 번호)]
+- 화면 라벨은 확인된 것만 표기 (나머지 "화면 확인"), 단위의 "추정" 표기는 범위에서 짐작한 것
 
-| 화면 라벨 [공식 S01] | 값 | 범위·단위 | 비고 |
-|---|---|---|---|
-| Input Gain | 0.0 dB | −60.0 ~ +12.0 dB | 출력 약한 싱글코일이면 +2 ~ +3 dB |
-| Gate Thrsh | −60 dB | −120.0 ~ 0.0 dB | 노이즈가 남으면 −55 dB까지 |
-| Gate | 40 ms | 1 ~ 3000 ms | 인트로 벤딩 서스테인이 끊기면 늘림 |
-| Noise Filt | −120 dB (사실상 끔) | −120.0 ~ −60.0 dB | |
+**입력(Input) — 메인 화면 In 아이콘 두 번 탭 [공식 S01]**
+
+| 화면 라벨 | 값 | 비고 |
+|---|---|---|
+| Input Gain | 0 dB | 출력 약한 싱글코일이면 +2 ~ +3 dB |
+| Gate Thrsh | -60 dB | 노이즈가 남으면 −55 dB까지, 범위 −120.0~0.0 dB |
+| Gate | 40 ms | 인트로 벤딩 서스테인이 끊기면 늘림, 범위 1~3000 ms |
+| Noise Filt | -120 dB | 사실상 끔, 범위 −120.0~−60.0 dB |
 
 **슬롯 1 — Chord Wham**
 
-| 라벨(내부 키) | 값 | 범위 | 비고 |
-|---|---|---|---|
-| 화면 확인(Mode) | `- 2nd` | +2 Oct ~ Dive 10종 | 끝까지 밟으면 온음 하강, 절반이면 약 반음 [추론] |
-| 화면 확인(Pitch) | EXP A 할당 | 0 ~ 100 | 0 = 원음으로 추정 [미검증] |
-| 화면 확인(Offset) | 0 | 0 ~ 100 | 기본값 유지 |
-| 화면 확인(Mix) | 100 | 0 ~ 100 | |
-| 화면 확인(Delay / Fdbk) | 0 / 0 | 0~2000 / 0~65 | 내장 딜레이 미사용 |
-| Tails | Off | | |
+| 화면 라벨 | 내부 키 | 값 | 범위 (카탈로그) | 비고 |
+|---|---|---|---|---|
+| 화면 확인 | Mode | - 2nd | 옵션 10개 | 끝까지 밟으면 온음 하강, 절반이면 약 반음 [추론] |
+| 화면 확인 | Mix | 100 | 0 ~ 100 · 0~100 눈금 (단위 미확인) |  |
+| 화면 확인 | Offset | 0 | 0 ~ 100 · 0~100 눈금 | 기본값 유지 |
+| 화면 확인 | Delay | 0 | 0 ~ 2000 · ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 내장 딜레이 미사용 |
+| 화면 확인 | Fdbk | 0 | 0 ~ 65 · 0~65 눈금 | 내장 딜레이 미사용 |
+| 화면 확인 | Tails | Off | On/Off |  |
 
 **슬롯 2 — Octaves**
 
-| 라벨(내부 키) | 값 | 범위 | 비고 |
-|---|---|---|---|
-| 화면 확인(OctaveA) | 70 | 0 ~ 100 | 1옥타브 아래 레벨 (프리셋 "OCT 1"이 A만 사용) [커뮤니티 S24] |
-| 화면 확인(OctaveB) | 0 | 0 ~ 100 | 2옥타브 아래 — 사용 안 함 |
-| 화면 확인(Mix) | 50 | 0 ~ 100 | 원음과 옥타브 혼합 |
+| 화면 라벨 | 내부 키 | 값 | 범위 (카탈로그) | 비고 |
+|---|---|---|---|---|
+| 화면 확인 | OctaveA | 70 | 0 ~ 100 · 0~100 눈금 [실기확인 S-06] | 1옥타브 아래 레벨 (프리셋 "OCT 1"이 A만 사용) [커뮤니티 S24] |
+| 화면 확인 | OctaveB | 0 | 0 ~ 100 · 0~100 눈금 [실기확인 S-06] | 2옥타브 아래 — 사용 안 함 |
+| 화면 확인 | Mix | 50 | 0 ~ 100 · 0~100 눈금 (단위 미확인) | 원음과 옥타브 혼합 |
 
 **슬롯 3 — Tri Fuzz**
 
-| 라벨 [공식 S05] | 값 | 범위 | 비고 |
-|---|---|---|---|
-| Sustain | 65 | 0 ~ 100 | 퍼즈 게인 |
-| Tone | 40 | 0 ~ 100 | 낮을수록 어두움 — 베이스 저역 유지 |
-| Volume | 50 | 0 ~ 100 | BASS 음량 정합에 사용 |
+| 화면 라벨 | 내부 키 | 값 | 범위 (카탈로그) | 비고 |
+|---|---|---|---|---|
+| Sustain | Sustain | 65 | 0 ~ 100 · 0~100 눈금 | 퍼즈 게인 |
+| Tone | Tone | 40 | 0 ~ 100 · 0~100 눈금 | 낮을수록 어두움 — 베이스 저역 유지 |
+| Volume | Volume | 50 | 0 ~ 100 · 0~100 눈금 | BASS 음량 정합에 사용 |
 
-**슬롯 4 — ReValver Amp (Switch-Doubling)**
+**슬롯 4 — ReValver Amp (Switch-Doubling) A: 03 Herr Demon Ch3 / B: 04 Hangar 18 LH1000**
 
-| 라벨 | A: 03 Herr Demon Ch3 | B: 04 Hangar 18 LH1000 | 비고 |
-|---|---|---|---|
-| Gain (화면 확인) | 40 | 30 | 험버커 기준. 싱글코일이면 A를 50 전후 |
-| Bass | 45 | 55 | |
-| Mid | 60 | 50 | 원곡의 중역 강한 톤 [추론] |
-| Treble | 55 | 45 | |
-| Presence (화면 확인) | 45 | — | 모델별 노출 여부 다름 [공식 S01: 모델마다 설정 수 다름] |
-| Master | 50 | 50 | |
-| Out Level [공식 S01] | 기본값 | 음량 정합 시 조정 | 톤 변화 없이 출력만 조정 |
+| 화면 라벨 | 내부 키 | 값 | 범위 (카탈로그) | 비고 |
+|---|---|---|---|---|
+| Model (A) | Type | 03 Herr Demon Ch3 | 옵션 |  |
+| Model (B) | Type2 | 04 Hangar 18 LH1000 | 옵션 |  |
+| Gain (A) | 미확인 | 40 | — | 험버커 기준, 싱글코일이면 50 전후. 게인 계열 노브 — 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인 · UNVERIFIED |
+| Bass (A) | Bass | 45 | — |  · UNVERIFIED |
+| Mid (A) | Mid | 60 | — | 원곡의 중역 강한 톤 [추론] · UNVERIFIED |
+| Treble (A) | Treble | 55 | — |  · UNVERIFIED |
+| Presence (A) | Presence | 45 | — | 모델마다 노출 여부 다름 [공식 S01] · UNVERIFIED |
+| Master (A) | Master | 50 | — |  · UNVERIFIED |
+| Out Level (A) | 미확인 | 기본값 | — | 기기 기본값 유지 — 음량 정합의 기준점, 맞출 때만 조정 · UNVERIFIED |
+| Gain (B) | 미확인 | 30 | — | 게인 계열 노브 — 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인 · UNVERIFIED |
+| Bass (B) | Bass2 | 55 | — |  · UNVERIFIED |
+| Mid (B) | Mid2 | 50 | — |  · UNVERIFIED |
+| Treble (B) | Treble2 | 45 | — |  · UNVERIFIED |
+| Master (B) | Master2 | 50 | — |  · UNVERIFIED |
+| Out Level (B) | 미확인 | 기본값 | — | BASS RIFF 음량 정합 때 조정 (5.8) · UNVERIFIED |
 
-**슬롯 5 — Cab (Switch-Doubling)**
+**슬롯 5 — Cab (Switch-Doubling) A: 4X12 CLASSIC 30W / B: 8X10 BLUE LINE**
 
-| 라벨(내부 키) | A | B |
-|---|---|---|
-| 화면 확인(CabType) | 4x12 Classic 30W | 8x10 Blue Line |
-| 화면 확인(MicType) | Dyn 57 | Dyn 421 |
-| 화면 확인(OnAxis) | On | On |
-| 화면 확인(Breakup) | 0 | 0 |
+| 화면 라벨 | 내부 키 | 값 | 범위 (카탈로그) | 비고 |
+|---|---|---|---|---|
+| Cab Type (A) | CabType | 4X12 CLASSIC 30W | 옵션 |  |
+| Cab Type (B) | CabType2 | 8X10 BLUE LINE | 옵션 |  |
+| Mic Type (A) | MicType | DYN 57 | 옵션 |  |
+| Mic Type (B) | MicType2 | DYN 421 | 옵션 |  |
+| On-Axis (A) | OnAxis | On | On/Off |  |
+| 화면 확인 (B) | OnAxis2 | On | On/Off |  |
+| Break Up (A) | Breakup | 0 | 0 ~ 100 · 0~100 눈금 |  |
+| 화면 확인 (B) | Breakup2 | 0 | 0 ~ 100 · 0~100 눈금 |  |
 
-**슬롯 6 — Graphic EQ (LEAD)**
+**슬롯 6 — Graphic EQ** · 프리셋 LEAD+3
 
-| 라벨(내부 키) | 값 | 범위 |
-|---|---|---|
-| 화면 확인(LoGain) | 0.0 dB | −12 ~ +12 dB |
-| 화면 확인(LoMidGain) | 0.0 dB | −18 ~ +18 dB |
-| 화면 확인(MidGain) | +2.0 dB | −18 ~ +18 dB |
-| 화면 확인(HiMidGain) | +1.5 dB | −18 ~ +18 dB |
-| 화면 확인(HiGain) | 0.0 dB | −12 ~ +12 dB |
-| 화면 확인(Gain) | **+3.0 dB** | −20 ~ +6 dB |
+| 화면 라벨 | 내부 키 | 값 | 범위 (카탈로그) | 비고 |
+|---|---|---|---|---|
+| 화면 확인 | LoGain | 0 | -12 ~ 12 · dB로 추정 [추론: 범위] |  |
+| 화면 확인 | LoMidGain | 0 | -18 ~ 18 · dB로 추정 [추론: 범위] |  |
+| 화면 확인 | MidGain | 2 | -18 ~ 18 · dB로 추정 [추론: 범위] |  |
+| 화면 확인 | HiMidGain | 1.5 | -18 ~ 18 · dB로 추정 [추론: 범위] |  |
+| 화면 확인 | HiGain | 0 | -12 ~ 12 · dB로 추정 [추론: 범위] |  |
+| 화면 확인 | Gain | 3 | -20 ~ 6 · 블록마다 다름 (EQ는 dB [추론: 범위]) |  |
 
 **슬롯 7 — Stereo Doubler**
 
-| 라벨(내부 키) | 값 | 범위 | 비고 |
-|---|---|---|---|
-| 화면 확인(Intensity) | 60 | 0 ~ 100 | |
-| 화면 확인(Separation) | 20 | 0.01 ~ 200 (단위 미확인) | |
-| 화면 확인(Width) | 70 | 0 ~ 100 | |
-| Output Gain (Advanced Block Edit) [공식 S01] | −1.0 dB | −12.0 ~ +12.0 dB | 더블링으로 커지는 체감 음량 보정 |
+| 화면 라벨 | 내부 키 | 값 | 범위 (카탈로그) | 비고 |
+|---|---|---|---|---|
+| 화면 확인 | Intensity | 60 | 0 ~ 100 · 0~100 눈금 |  |
+| 화면 확인 | Separation | 20 | 0.01 ~ 200 · 단위 미확인 (범위 0.01~200) | 범위 0.01~200, 단위 미확인 |
+| 화면 확인 | Width | 70 | 0 ~ 100 · 0~100 눈금 |  |
+| Output Gain (Advanced Block Edit) [공식 S01] | — | −1 dB | −12.0 ~ +12.0 dB | 더블링 등으로 커지는 체감 음량 보정 |
 
 **슬롯 8 — Tape Echo**
 
-| 라벨 [공식 S05 우선] | 값 | 범위 | 비고 |
-|---|---|---|---|
-| Sync | Off | | 템포 저장 방식 미확인 → ms 직접 입력으로 결정성 확보 |
-| Delay | **638 ms** | 20 ~ 2400 ms | 94 BPM 4분음표 |
-| Feedback | 25 | 0 ~ 100 | |
-| Rec Lev (RecordLevel) | 50 | 0 ~ 100 | |
-| Mix | 15 | 0 ~ 100 | 낮은 믹스 — 리프 명료도 유지 |
-| Head (HeadTilt) | 50 | 0 ~ 100 | |
-| Wow | 10 | 0 ~ 100 | |
-| Hiss | Off | | |
-| Tails | **On** | | Scene에서 꺼져도 잔향 유지 |
+| 화면 라벨 | 내부 키 | 값 | 범위 (카탈로그) | 비고 |
+|---|---|---|---|---|
+| 화면 확인 | Sync | Off | On/Off | 템포 저장 방식 미확인 → ms 직접 입력으로 결정성 확보 |
+| 화면 확인 | Delay | 638 | 20 ~ 2400 · ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 94 BPM 4분음표 |
+| 화면 확인 | Feedback | 25 | 0 ~ 100 · 0~100 눈금 (Flanger는 −100~100) |  |
+| Rec Lev | RecordLevel | 50 | 0 ~ 100 · 0~100 눈금 |  |
+| 화면 확인 | Mix | 15 | 0 ~ 100 · 0~100 눈금 (단위 미확인) | 낮은 믹스 — 리프 명료도 유지 |
+| Head | HeadTilt | 50 | 0 ~ 100 · 0~100 눈금 |  |
+| 화면 확인 | Wow | 10 | 0 ~ 100 · 0~100 눈금 |  |
+| 화면 확인 | Hiss | Off | On/Off |  |
+| 화면 확인 | Tails | On | On/Off | Scene에서 꺼져도 잔향 유지 |
 
 **슬롯 9 — Eleven Reverb**
 
-| 라벨 [공식 S05 우선] | 값 | 범위 |
-|---|---|---|
-| Type (Mode) | Studio | 25종 |
-| Decay | 35 | 0 ~ 100 |
-| Tone | 60 | 0 ~ 100 |
-| Pre-Dly (Pre-Delay) | 20 | 0 ~ 200 |
-| Mix | 12 | 0 ~ 100 |
-| Tails | **On** | |
+| 화면 라벨 | 내부 키 | 값 | 범위 (카탈로그) | 비고 |
+|---|---|---|---|---|
+| Type | Mode | Studio | 옵션 25개 |  |
+| 화면 확인 | Decay | 35 | 0 ~ 100 · 0~100 눈금 |  |
+| 화면 확인 | Tone | 60 | 0 ~ 100 · 0~100 눈금 |  |
+| Pre-Dly | Pre-Delay | 20 | 0 ~ 200 · ms로 추정 [추론: 범위 0~200] |  |
+| 화면 확인 | Mix | 12 | 0 ~ 100 · 0~100 눈금 (단위 미확인) |  |
+| 화면 확인 | Tails | On | On/Off |  |
 
-**출력(Out) — Out 아이콘 더블탭 [공식 S01]**
+**슬롯 10 — Para EQ** · 프리셋 ROOM-THR
 
-| 화면 라벨 | 값 | 범위 |
+| 화면 라벨 | 내부 키 | 값 | 범위 (카탈로그) | 비고 |
+|---|---|---|---|---|
+| 화면 확인 | Type1 | 12dB | 옵션 6개 |  |
+| 화면 확인 | Freq1 | 65 | 20 ~ 2000 · Hz로 추정 [추론: 범위] |  |
+
+**출력(Out) — Out 아이콘 두 번 탭 [공식 S01]**
+
+| 화면 라벨 | 값 | 비고 |
 |---|---|---|
-| Rig Vol | 0.0 dB (기준) | −60.0 ~ +36.0 dB |
-| Rig Width | 80 % | 0 ~ 100 % |
+| Rig Vol | 0 dB | 기준, 범위 −60.0~+36.0 dB |
+| Rig Width | 80 % | 범위 0~100 % |
+<!-- END GENERATED rig:HYSTERIA:params -->
 
 ### 5.4 Scene 표
 
 - O = On, X = Off, A/B = Doubling Switch 위치
 - **No Change는 어떤 블록에도 사용하지 않음**
 
-| 블록 | A1 RIFF | A2 CHORUS | A3 SOLO | B1 BASS RIFF | B2 HEAVY+OCT | B3 RIFF(복귀) |
+<!-- BEGIN GENERATED rig:HYSTERIA:scenes -->
+- O = On, X = Off, − = No Change(수동 블록, 이전 상태 유지), Auto-Engage 블록은 모든 Scene X (Off Pos에서 Off Delay 뒤 바이패스 [공식 S01 4.6.3], 페달을 움직이면 켜짐은 [추론])
+- Rig 저장 상태 = **A1 RIFF** (R5) · 스위치 On Release
+
+| 블록 | A1 RIFF | A2 CHORUS | A3 SOLO | B1 BASS RIFF | B2 HEAVY+OCT | B3 RIFF |
 |---|---|---|---|---|---|---|
-| 1 Chord Wham | X | X | X | X | X | X |
-| 2 Octaves | X | X | X | **O** | **O** | X |
-| 3 Tri Fuzz | X | X | X | **O** | X | X |
+| 1 Chord Wham (Auto) | X | X | X | X | X | X |
+| 2 Octaves | X | X | X | O | O | X |
+| 3 Tri Fuzz | X | X | X | O | X | X |
 | 4 ReValver Amp | O | O | O | O | O | O |
 | 5 Cab | O | O | O | O | O | O |
-| 6 Graphic EQ (LEAD) | X | X | **O** | X | X | X |
-| 7 Stereo Doubler | X | **O** | X | X | **O** | X |
+| 6 Graphic EQ LEAD+3 | X | X | O | X | X | X |
+| 7 Stereo Doubler | X | O | X | X | O | X |
 | 8 Tape Echo | O | O | O | X | X | O |
 | 9 Eleven Reverb | O | O | O | X | O | O |
-| Doubling Switch | A | A | A | **B** | A | A |
+| 10 Para EQ ROOM-THR | O | O | O | O | O | O |
+| Doubling Switch | A | A | A | B | A | A |
 | LED 색 (권장) | 파랑 | 보라 | 빨강 | 초록 | 주황 | 파랑 |
-| 목표 음량 (RIFF 대비) | 0 dB | 0 dB | +3 dB | 0 dB | 0 dB | 0 dB |
+| 목표 음량 (A1 RIFF 대비, 목표값) | 0 dB | 0 dB | +3 dB | 0 dB | 0 dB | 0 dB |
 
-- Chord Wham은 모든 Scene에서 Off로 두고, EXP A를 움직일 때만 Auto-Engage로 켜짐
+- 목표 음량은 **목표값**이며 측정값이 아님 → 실측은 웹 매뉴얼 Rig 화면에 기록 (허용 ±1 dB) [추론]
+<!-- END GENERATED rig:HYSTERIA:scenes -->
+
+- Chord Wham은 모든 Scene에서 Off로 두고 EXP A Auto-Engage로 다룸 — 힐(Toe Up, 0 %)로 내리면 Off Delay 뒤 바이패스 [공식 S01 4.6.3], 움직이면 켜짐은 [추론] (H-09)
 - Rig 저장 시 블록 상태 = A1 RIFF와 동일하게 저장 → Rig를 불러온 직후에도 RIFF 톤
 
 ### 5.5 Scene 전환의 결정성
@@ -375,6 +412,7 @@
 
 ## 6. 곡 진행 큐시트 (Bank A만 사용)
 
+<!-- BEGIN GENERATED song:HYSTERIA:cues -->
 | 순서 | 구간 | 누를 스위치 |
 |---|---|---|
 | 시작 전 | Rig 로드 (이미 RIFF 상태) | — |
@@ -384,6 +422,9 @@
 | 4 | 솔로 (1부·2부) | FS3 → A3 SOLO |
 | 5 | 솔로 뒤 코러스 | FS2 → A2 CHORUS |
 | 6 | 리프·아웃트로 | FS1 → A1 RIFF |
+
+- 구간 순서는 일반적인 구조 기준 [추론] — 원곡 음원과 대조해 확정 필요
+<!-- END GENERATED song:HYSTERIA:cues -->
 
 - 구간 순서는 일반적인 구조 기준 [추론] — 원곡 음원과 대조해 확정 필요
 

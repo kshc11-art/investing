@@ -1,5 +1,123 @@
 # 26_CHANGELOG — 변경 이력 (이 파일 한 곳에만 기록)
 
+## v0.3.0 — 2026-11-28 (외부 검토 R01~R25 반영 + 전문 매뉴얼 개편)
+
+### 요청과 버전 결정
+
+- 요청: 외부 검토보고서 v0.1.0(대상 v0.2.0, S66) 9장 — R01~R25를 하나씩 재현·검증, 확정 오류/추가 조사 필요/개선 제안 구분, 02·03 제외 유지, 웹을 아이폰만으로 설정·학습·Rig 작성·진단까지 끝내는 전문 매뉴얼로 개편, 모든 데이터 단일 원천, 미검증 표시, ID별 기록과 테스트 원문 제출, 1.0.0 표시 금지
+- 보고서는 v0.2.1(오류 수정) → v0.3.0(개편)으로 나누자고 제안 → 사용자 규칙("한 번의 대규모 작업을 여러 버전으로 쪼개지 않음")에 따라 **v0.3.0 하나로 합침**, 순서는 보고서대로 오류 수정(R01~R13)을 먼저 진행
+- 02·03 제외 유지 (되돌리지 않음)
+
+### R01~R25 판정과 조치
+
+| ID | 우선 | 판정 | 재현·확인 결과 | 조치 (위치) |
+|---|---|---|---|---|
+| R01 | P0 | **확정 오류** | Yamaha 2020 공지 원문(검색 결과)으로 확인: 원형 표식 없는 THR10II/30II Wireless 본체는 ②·③ 본체 업데이트 — G10T 보유와 무관 [S24] | 06 1장 표·3장 정정, 05 1장 표식 행·식별법, 웹 홈 경고, H-26 |
+| R02 | P1 | **확정(구분) + 추가 조사 필요(방법)** | FAQ 000001214 본문은 검토자·Claude 모두 열람 실패 → 방법 자체는 미대조. 1세대 THR 매뉴얼은 TAP + 전원으로 버전 표시 [S63], 안전 공지는 TAP + USER MEMORY 1 + 전원 = 업데이트 모드 [S24] | 06 머리말·3장, 05 1.1·6.2, README·00·웹 빠른 설정·홈·튜토리얼 A03: "확인은 본체 시도(H-22), 업데이트만 PC", 업데이트 모드 경고 |
+| R03 | P2 | **확정 오류** | Yamaha 공식 판매 사양: THR10II·THR10II Wireless 8 cm × 2, THR30II Wireless 9 cm × 2 [S64] | 05 1장 표 (인클로저·응답 곡선 미공개는 별도 행) |
+| R04 | P1 | **확정 + 확인 필요** | 마이크 아이콘·USB Audio 표시는 검토보고서가 본 사용자 사진 근거, Claude는 판매 페이지 직접 대조 실패 → 보수적으로 수용 | 04 E11 보류(BLOCKED, 대체 순서 E08·E12), 00 장비 표, H-25, 웹 홈 항목 |
+| R05 | P1 | **확정 오류 (재현)** | v0.2.0 template.html `if (b.mic)`가 B 쪽에서도 mic A 표시 — 코드 확인 | build.py side_view + app.js resolve: 모델·캐비닛·마이크·파라미터를 A/B별로 함께 해석, B 미설정 표시. 시험 W1(569 블록 상태)·W2(HYSTERIA B1 = 8X10 BLUE LINE/DYN 421, A1 = 4X12 CLASSIC 30W/DYN 57, MASTER-D A/B) Chromium·WebKit 통과 |
+| R06 | P1 | **확정** | 스위치 모양으로 목표 상태를 보여 주면서 Bank·재입력·Hold를 구현하지 않음 | "Scene 목표 상태 미리보기"로 명칭·고지, 별도 연습 모드(시뮬레이션): On Press/On Release, 1초 Hold, Bank, 재입력·Auto-Engage 우선순위 UNKNOWN 로그 |
+| R07 | P1 | **확정** | `-`가 OFF로 표시될 구조 확인 | `-` = "유지(No Change)" 표시, 검사기 R3가 `-` 명시 요구 |
+| R08 | P1 | **확정** | 앰프 값이 note 문자열, C2 Chorus 빈 params | settings 구조(label·key·side·value·unit·kind·verification·source), 앰프 7개 Rig 값 구조화, C2 Chorus·Black Wah 값 명시, A/B 분리, 웹 블록 상세 표 |
+| R09 | P1 | **확정** | 목표 dB가 측정값처럼 표시 | 문서 표 "목표 음량 (… 대비, 목표값)", 웹 음량 탭 실측 입력·차이(±1 dB), LEAD+3 설명 보완 |
+| R10 | P1 | **확정 오류 (재현)** | v0.2.0 실행 결과: "999"·null·true 통과, 123은 범위로만 잡히고 범위 안 숫자 3은 통과 (tests/results/repro_v020.txt) | 자료형 엄격 검사(E-PARAM-TYPE/OPTION/RANGE), 옵션 값은 라벨만 허용 |
+| R11 | P1 | **확정 오류 (재현)** | slot 99·mic=앰프명 통과 | 슬롯 정수 1~14(E-SLOT-*), 앰프·캐비닛·마이크 분류 검사(E-CATEGORY), 필드 위치(E-FIELD-PLACE) |
+| R12 | P1 | **확정 오류 (재현)** | control 오타, 잉여 Scene 키, BPM −10·true, 수동 상태 누락, 분기 경로 Path Switch 누락, 경로 오타 모두 통과 | E-CONTROL·E-SCENE-KEY·E-BPM-*·E-R3·E-R4·E-PATH 추가 + Bank B/On Press(E-BANK), savedScene(R5), 프리셋 일치(E-PRESET-*), Switch-Doubling 풋스위치 요건(W-DOUBLING → 독립 검토 IR-14에서 I-INFO로 낮춤) |
+| R13 | P1 | **확정 오류 (재현)** | WARN이 있어도 STATIC VERIFIED, 종료 0 | SCHEMA·CATALOG·RULES 단계 판정 + DEVICE SUPPORT UNKNOWN·HARDWARE TEST REQUIRED, 판정 3종, `--strict`(경고 시 종료 2), `--json`, fixture 50개·시험 T1~T5 |
+| R14 | P2 | **확정** | 체크만 저장 | 상태 5종·측정값·환경·증거·메모·시각, E 측정 이력·전후 비교, Rig별 기록, JSON/CSV/Markdown 내보내기, JSON 가져오기(최근 기록 우선 합치기), v0.2 기록 이관, 저장 실패 경고 |
+| R15 | P2 | **확정** | 정규식으로 ID·제목만 추출 | data/checks.json이 원천, 웹에 전체 열 (W3: E01~E16 6열 확인) |
+| R16 | P2 | **확정** | 본문·모델 검색 불가 | 통합 검색: 문서 절·모델 380·체크·문제·튜토리얼·레시피·Rig·파라미터·MIDI |
+| R17 | P2 | **확정** | SONGS·QUICK가 Python 상수 | data/songs·presets·checks·troubles·tutorials·param_glossary·tones.json, build.py 교차 검사·`--check`, make_web_manual.py·make_effects_doc.py 삭제(build.py로 통합) |
+| R18 | P2 | **확정** | 문서 번호가 텍스트뿐 | 문서 뷰어(모든 MD, 목차·앵커·문서 간 링크), "NN 문서"·체크·문제·튜토리얼 ID 자동 링크 |
+| R19 | P2 | **확정** | 외부 글꼴 요청 | 시스템 글꼴, 외부 요청 0건(시험), 저장 실패 알림, 21 문서 배포 경로·Pages 공개 범위 주의. 서비스워커 오프라인 캐시는 파일 1개 구조라 미구현 (한 번 연 탭은 오프라인 동작) |
+| R20 | P1 | **개선 제안 → 수용** | MASTER-D는 AMBIENT↔LEAD에 Bank 전환 필요 | CORE-ALT-LITE(On Press 3 Scene)·CORE-ALT-LITE-6(On Release) 추가, 13 문서 — Footswitch Function이 전역 설정이라 On Press는 모든 Rig에 영향함을 명시 |
+| R21 | P2 | **개선 제안 → 수용** | 가설 순위가 측정 근거 없음 | 04 0장 "검사 순서(원인 확률 아님)", 00 답변 수정, 측정 원칙 추가 |
+| R22 | P2 | **확정** | 주요 파라미터 목록뿐 | 11 문서 파라미터별 내부 키·화면명·범위·단위·의미·반응, Prime 목록/Flex 지원 분리, 제목 개수를 행 수에서 계산 |
+| R23 | P2 | **확정** | 내장 근사만 상세 | 20 문서: 튜닝 "6번 현만 C" 표기, 7.1 외부 MIDI·아이폰 실험 X1~X6, 125 BPM 120 ms는 계산값 표기 |
+| R24 | P2 | **개선 제안 → 수용** | 원본 1개로는 부족 | 22 문서 4.1 한 변수 샘플 세트 TST-00~10, round-trip·백업·호환, 4.2 PC 없는 경로 구분 |
+| R25 | P3 | **확정** | 문구 | 14 1장("Scene 변경 끊김은 실기 확인"), 14 3장 제목, 15 4장("23 문서 예정" → 23 문서) |
+
+### 보고서 7장 메모 반영
+
+| 문서 | 반영 |
+|---|---|
+| 04 | E04 상대 피크 비교 명시, E10 어택/여운 구간 구분, 측정 원칙(3회·픽업별·전후), 트러스로드·너트는 수리점 |
+| 05 | +18 dBu / −10 dBu는 최대 출력과 공칭 입력 비교 — 헤드룸과 다름, NEXI 2 m = 방식 A·낮은 음량에서 시작, 6장 본체 조작·앰프 24종·입력 경로 차이 |
+| 06 | 공식 버전 확인 경로(FAQ 재인용), 모바일/데스크톱 앱 버전 구분 유지, 안전 공지 범위 정정 |
+| 07 | 같은 종류 블록 무제한의 예외(C-Verb·NAM·CPU), On Press Hold 제한 범위(H-23), Switch-Doubling 풋스위치 요건, 12장 튜토리얼 |
+| 08 | 웹이 설치 펌웨어보다 높은 기능을 표시로 구분, 미확인이면 강제하지 않음 |
+| 10 | 12dB = 하이패스 추정 [실험값], Q 내부 값 미확인 |
+| 14~16 | 14 문구 수정, R5·2-State·Auto-Engage 우선순위는 실기 항목 유지 |
+| 17·18 | 외장 MIDI·NAM을 기본 학습에서 분리, 단자·PC 없는 설정·캡처의 캐비닛 포함·내려받기 조건 |
+| 19 | 시작값과 음색 검증 분리, 같은 프리셋 이름의 다른 값 → 변형 프리셋(PRE-LOW-70·-68·-60), 목표/실측 구분 |
+| 23~25 | 기록과 시험 증거 연결, S-01~S-04·S-11·H-12를 Rig별 기록 항목으로 |
+
+### Claude가 추가로 찾은 문제 (보고서 밖)
+
+| 번호 | 내용 | 조치 |
+|---|---|---|
+| A1 | 매뉴얼 4.1.4: Switch-Doubling은 풋스위치를 Signal Chain > Doubling: A <Switch> B에 할당해야 한다고 기재 → HYSTERIA·MASTER-D는 6개 위치를 모두 Scene으로 써 남는 스위치가 없음 | 초안: 검사기 W-DOUBLING 경고 → **정정(IR-14)**: 4.6.2 5단계(Scene Editor Doubling Switch)와 4.0.0 노트("footswitch or scene")가 Scene 전환을 기재 → I-INFO 안내로 낮춤, H-07(Scene만으로 되는지) 유지, 07·09 문서·튜토리얼 T02·F07 문구 정정 |
+| A2 | 문서와 JSON 불일치 (데이터 이전 중 발견): YOU·MASTER-D Gray Comp에 COMP-ROSS 누락, LEMON·ASSASSIN Stereo Doubler Output Gain −1 dB가 JSON에 없음, HYSTERIA 5.2 표에 슬롯 10(ROOM-THR) 누락, HYSTERIA 5.3 값 일부가 JSON에 없음, PRE-LOW 한 이름에 Freq1 4가지 | JSON에 반영 후 문서 표를 JSON에서 생성, 변형 프리셋 |
+| A3 | Footswitch Function은 Rig별이 아니라 전역 설정 → CORE-ALT-LITE(On Press)를 쓰면 다른 Rig의 Bank B 접근이 막힘 | 13 문서 1·4장 |
+| A4 | 원래 요구서 10장의 음색 40종이 13 문서 예정으로 남아 있었음 | data/tones.json 40종(요약 서식), 모델 이름은 build.py가 공식 목록과 대조 |
+| A5 | 모델 DB의 90 ACM 900(5.1.0 추가)이 HeadRush 앰프 분류로 들어가 있었음 — 펌웨어 노트는 ReValver Amp 분류 [공식 S03] | data/flexprime_models.json 분류 정정 (검사기 분류 검사에 영향) |
+| A6 | 05 6.2 THR 탭 템포 노브 이름, 튜토리얼 T05 경로 아이콘 위치 | 매뉴얼 원문대로 정정 |
+
+### v0.3.0 변경분 독립 검토 (IR-01~IR-18)
+
+- 방법: v0.3.0 초안을 작성 과정을 보지 않은 별도 검토 에이전트가 원문(매뉴얼·펌웨어 노트·THR-II 매뉴얼·아티팩트 안내)과 대조 → 18건 지적 → 작성자가 원문으로 하나씩 재확인 후 판정·반영
+- 판정 기호: 확정 = 원문으로 오류 확인 / 일부 = 지적 일부만 맞음 / 제안 = 개선 제안
+
+| ID | 지적 | 판정 | 조치 (파일) |
+|---|---|---|---|
+| IR-01 | 연습 모드에서 페달을 움직여도 블록 타일이 안 바뀜 | 확정 | 타일·로그·상태 줄만 다시 그림(슬라이더 유지), W6에 페달 시험 추가 (web/app.js, tests/test_web.py) |
+| IR-02 | T03 Auto-Engage 예상 결과가 틀림 | 확정 | Toe Up = 0 %(힐) [공식 S01 4.13, S03 5.1.0 "0% (heel down/toe up)"], Off Pos 도달 후 Off Delay 뒤 바이패스로 정정 (data/tutorials.json → 07 문서 12장) |
+| IR-03 | LEMON-DT 앰프 시작값 누락, 블록 메모 미표시, MOTP Gain "낮게 시작"은 입력 불가 | 확정 | LEMON-DT 슬롯 7에 LEMON 값 복사, `variant` 선언 + build.py가 선언 안 된 차이를 오류로 처리(check_variants, T8 반례), 웹에 블록 메모 표시, MOTP Gain 30 [실험값] (rigs/, tools/build.py, web/app.js) |
+| IR-04 | 일반 앰프 FX Return 안내가 반대, 13 문서 공통 항목 라벨 중복 | 확정 | FX Return = Amp 켜고 Cab(또는 IR)만 끔 [추론], 기타 INPUT = Amp·Cab 끔 [공식 S01], 라벨 중복 제거 (data/tones.json) |
+| IR-05 | THR-II 버전 확인(TAP + 전원)을 THR-II 공식 방법처럼 표기 | 확정 | 1세대 THR 방법 [S63], THR-II 매뉴얼 미기재 → "시도(미확인, H-22)"로 통일, USER MEMORY 1+3+5 = 메모리 초기화·Wireless TAP/TUNER + 전원 OFF = ECO 전환 경고 [공식 S20], A03 "다시 켜면 일반 모드"는 [추론] (05·06·21 문서, README, tutorials A03·빠른 설정, 웹 홈, checks H-22) |
+| IR-06 | 아티팩트 화면 제약 미반영 | 확정 | 주소를 `#rig--LEMON--diff` 같은 #이름으로 전환(문서 위치·검색어는 화면 메모리), 다운로드 링크 대신 복사 버튼 + downloads 기능(허용 시만 "파일로 저장"), 상·좌·우 safe-area, 테마 버튼 제거, 21 문서 1.1절 제약 표 (web/, tools/build.py 문서 링크, tests/test_web.py W9) |
+| IR-07 | 검사기 빈틈 | 확정 | Switch-Doubling은 Amp·Cab·IR·NAM만(E-DOUBLING), Amp model·Cab cab/mic 필수(E-FIELD-MISSING), 중복 키·NaN(E-JSON), On/Off 파라미터 익스프레션(E-EXP)·옵션 파라미터(W-EXP), B = A(W-DOUBLING), savedPedal B 빈 페달(W-EXP), Current + bpm(W-BPM), fixture 15개 추가 (tools/validate_rigdesign.py, tests/make_fixtures.py) |
+| IR-08 | Auto-Engage "움직이면 켜짐"을 [공식]으로 표기 | 확정 | 매뉴얼·노트는 바이패스 조건만 기재 → [추론]으로 표기 (웹 연습 모드 로그·툴팁, 15 문서 R6, CORE Rig 역할, songs.json 큐, 생성 Scene 범례, rigs/HYSTERIA.md) |
+| IR-09 | HARDWARE VERIFIED를 증거 없이 선언 가능 | 확정 | settings·최상위 status 모두 evidence 필수(E-EVIDENCE), 웹은 증거가 있을 때만 초록 배지 |
+| IR-10 | 가져오기 항목 검사 없음(null 1개로 CSV·MD 실패), 깨진 저장 기록 처리 | 확정 | 항목별 정리(cleanRec)·건너뛴 개수 표시, 깨진 기록·v2 기록은 flexrig.v3.bak에 보관 후 이유 표시, 붙여넣기 가져오기 추가 |
+| IR-11 | 펌웨어 게이팅이 튜토리얼 단위뿐 | 확정 | 단계·값별 minFw(F02 Engage Tuner 5.1.0, T03 Auto-Engage 5.0.0, T01 CC#20 4.1.0 [추론]·A01 PIN 5.0.0), 모델 13종 addedInFirmware(노트 대조), Rig별 최소 펌웨어(검사기 I-FW, 09·25 표, 웹 Rig 머리) |
+| IR-12 | build_models.py가 90 ACM 900을 HeadRush 앰프 분류로 씀 | 확정 | revalver-amp-models, FW_ADDED 표 추가 (tools/build_models.py v0.1.1) |
+| IR-13 | 13 문서 On Press 표현이 근거보다 강함 | 확정 | 4.6.1 "not accessible"·4.0.0 노트 "disables"·4.19.1 "some" 함께 표기, H-23에 Stomp 동시 누름 추가, Hold Functions 대안 (13·07 문서, checks H-23) |
+| IR-14 | W-DOUBLING이 근거보다 강함 | 확정 | I-INFO + H-07, 4.6.2 5단계·4.0.0 노트 인용 (검사기, 07·09 문서, T02·F07, 위 A1 정정) |
+| IR-15 | `#/file/` 링크 깨짐 | 확정 | 파일 보기 화면(#file--…) + 라이선스 원문 내장 (tools/build.py, web/app.js) |
+| IR-16 | 소규모 문서 오류 | 확정 | 09 블록 순서 표 근거 분리·7-2-3 문구 충돌 주(4.0.0 노트 "7 – 2/2 – 3" 표기), 10 Phase Invert = Advanced Block Edit 페이지 5.1.0~, E08 AUX는 Main 노브 무관 → 휴대폰 볼륨 낮게, 빠른 설정 "Rig 넘기기"(Stomp/Rig/Setlist 모드별), A01 PIN은 Authorize with PIN On일 때만, 06 공지 ④ 단계 [공식]·"본체 대응 완료"는 [추론]·G10T 연결 전 업데이트, 웹 "B 미설정" 문구, MOTP 역할 "6번 현 C 튜닝" |
+| IR-17 | 웹 버그 | 확정 | BPM Rig별 저장, 연습 모드에 스위치 방식 = Global Settings 표시, "08·06 문서" 두 링크, data-cat 이스케이프, Off Delay 타이머가 다른 Rig 화면을 다시 그리던 문제 |
+| IR-18 | 정리 누락 | 확정 | tests/results/latest.txt 재생성, 21 문서 오프라인 표현(Claude 앱 동작은 미확인), 바뀐 문서 머리 버전, Rig 비교의 잘린 JSON → 읽기 쉬운 한 줄 |
+
+- 검토 중 작성자가 추가로 확인한 것: 4.0.0 노트가 7-2-3을 "7 – 2/2 – 3"으로 표기 → 09 문서 2 + 2 해석의 근거 보강, 노트의 "two-slot" 문구와 충돌은 그대로 기록
+- 반영 후 재검증: 별도 검증 에이전트를 시작했으나 사용자 요청("검증은 나중에")으로 중단 — 재검증 결과 없음, 다음 버전에서 진행
+
+### 새 파일·도구
+
+| 파일 | 내용 |
+|---|---|
+| 09·12·13·21 문서 | 신호 체인, 앰프·캐비닛 DB(생성), 범용 Rig·레시피 40종, 모바일 운용 |
+| data/songs·presets·checks·troubles·tutorials·param_glossary·tones.json | 단일 데이터 원천 |
+| rigs/CORE-ALT-LITE·CORE-ALT-LITE-6 | 범용 경량 Rig (rig 설계 v0.1.0) |
+| rigs/*.rigdesign.json | schema rigdesign/0.3, 기존 8개는 설계 v0.2.0 (footswitch·savedScene·role·settings·presets 정리) |
+| tools/build.py 0.3.0 | 단일 빌드·교차 검사·`--check` |
+| tools/validate_rigdesign.py 0.3.0 | 재작성 (오류 코드·단계 판정, 엄격 JSON, 증거·변형·최소 펌웨어 I-FW) |
+| tools/build_models.py 0.1.1 | 90 ACM 900 분류 정정, 펌웨어별 추가 모델 표(FW_ADDED) |
+| tests/ | run_tests.py(T1~T8), test_web.py(Chromium 158·WebKit 26.6, W1~W11), make_fixtures.py·fixtures 65개, results/latest.txt·repro_v020.txt |
+| web/app.js · template.html | 웹 매뉴얼 전면 개편 (홈·배우기·Rig·진단·찾기) |
+
+### 시험 결과 (원문: tests/results/latest.txt)
+
+- `python3 tests/run_tests.py` → 87개 검사 87 통과 (T1 Rig 10개 ERROR 0, T2 오류 fixture 49, T3 경고 10, T4 정상 6, T5 외부 검토 반례 14, T6 build --check, T7 브라우저 3,120개 확인 Chromium 158·WebKit 26.6 각 1,560, T8 교차 검사 반례 5)
+- 마지막 전체 시험 뒤에 바뀐 것: 25·26 문서의 재검증 중단 문구만 (코드·데이터 동일), 다시 생성 후 `build.py --check` stale 0
+- 범위: 정적·문서·브라우저 시험만 — 사용자 장비 실기 검증 0건 (HARDWARE VERIFIED 0)
+
+### 하드웨어 시험 요청 (사용자)
+
+- 우선: H-26(THR 하부 원형 표식) → H-22(THR 버전 확인) → H-01(펌웨어 기록) → H-25(헤드폰 3.5 mm) → H-04(E01~E16) → H-07(Switch-Doubling) → H-24(CORE-ALT-LITE) → H-20(웹 매뉴얼 iPhone Safari)
+- 결과는 웹 진단 탭에 기록 → 복사해서 Claude 대화에 붙여 넣기 (Claude 앱에서 연 경우 계정 저장소 기록을 Claude가 직접 읽을 수도 있음)
+
 ## v0.2.0 — 2026-11-28 (사용자 요청 기능 추가)
 
 ### 사용자 요청

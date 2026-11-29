@@ -1,6 +1,6 @@
 # 05_YAMAHA_THRII_MANUAL — THR-II 분석과 Flex Prime 연결
 
-- 문서 버전: v0.1.0 (2026-11-28)
+- 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (R02 버전 확인, R03 스피커 사양, 헤드룸 해석, 6장 본체 조작·앰프 24종, 독립 검토 5: 버전 확인을 "시도(미확인)"로, 전원 ON 조합 경고 추가)
 - 근거 자료: Yamaha THR30II Wireless / THR10II Wireless / THR10II Reference Manual (F0, 2025-03 발행) [S20], Flex Prime User Guide v5.2.0 [S01]
 - 근거 표기: [공식] [리뷰] [사용자] [추론] [실험값] [실기확인] [확인불가] — 정의는 00_MASTER_INDEX 참조
 
@@ -19,7 +19,9 @@
 | Bluetooth 버튼 | 없음 → USER MEMORY 4+5 동시 누름 | 없음 → USER MEMORY 4+5 | 전용 버튼 | [공식] |
 | 공통 단자 | INPUT, PHONES(3.5 mm), AUX(3.5 mm), USB-B, DC 15 V | 〃 | 〃 + LINE OUT | [공식] |
 | 무게 | 3.0 kg | 3.2 kg | 4.3 kg | [공식] |
-| 스피커 구경·인클로저 형식 | 매뉴얼 미기재 | 〃 | 〃 | [확인불가] |
+| 스피커 | 8 cm 풀레인지 × 2 | 8 cm 풀레인지 × 2 | 9 cm 풀레인지 × 2 | [공식 판매 사양 S64] (레퍼런스 매뉴얼에는 미기재) |
+| 인클로저 구조·주파수 응답 곡선 | 미공개 | 〃 | 〃 | [확인불가] |
+| 하부 원형 표식 (2020 안전 공지) | 해당 없음 | 확인 필요 | 확인 필요 | [공식 S24] → 06 문서 |
 
 ### 1.1 사용자 기종 식별법 (본체만으로)
 
@@ -28,6 +30,8 @@
 - 전원 버튼을 1초 미만 짧게 눌러 배터리 잔량(3·2·1·L)이 표시된다 → THR10II Wireless [공식: 배터리 확인은 Wireless 전용]
 - 위 셋 다 아니다 → THR10II
 - 주의: 전원 LED 색으로는 구분 불가 — Wireless도 충전이 끝나면 THR10II처럼 빨간색 [공식: LED 상태표]
+- Wireless로 확인되면 본체 하부의 원형 표식 유무도 함께 기록 → 06 문서 안전 공지 절차 결정 [공식 S24]
+- 펌웨어 버전은 본체 버튼으로 먼저 확인 (06 머리말, TAP + USER MEMORY 1 동시 누름 금지 — 업데이트 모드) [실기확인 H-22]
 - 확인 결과를 00_MASTER_INDEX의 "사용자 장비" 표에 기록
 
 ---
@@ -108,6 +112,7 @@ LINE OUT: THR30II Wireless만, GUITAR 노브와 무관한 고정 레벨 [공식]
 ### 3.2 방식 A (현재 권장)
 
 - 연결: Flex Prime PHONES(3.5 mm TRS) → THR-II AUX, NEXI 꺾임형은 Flex 쪽에 꽂음
+- 보유 케이블(NEXI 2 m 3.5 mm TRS)은 방식 A용, 처음에는 낮은 음량에서 시작 → 찌그러짐이 생기면 어느 단(Flex 출력 / THR 입력)이 원인인지 구분하기 쉬움 (아래 4단계)
 - 레벨 맞추기 [실험값]
   1. THR AUDIO 최소, GUITAR 최소, Flex Main 9시
   2. 연주하며 THR AUDIO를 12시까지 올림
@@ -125,6 +130,7 @@ LINE OUT: THR30II Wireless만, GUITAR 노브와 무관한 고정 레벨 [공식]
 
 - 장점: Global EQ가 확실히 적용되어 "THR-II + 방" 보정을 모든 Rig에 한 번에 적용 [공식]
 - 단점: Y케이블 구매 필요, Main Out Level을 Line으로 두면 −10 dBu 입력에 약 28 dB 높은 최대 레벨이 들어가 과부하 위험 [추론: +18 dBu − (−10 dBu)]
+  - 주의: +18 dBu는 Flex의 **최대 출력**, −10 dBu는 THR AUX의 **공칭(평소) 입력** → 두 값의 차이(28 dB)는 THR 입력이 클리핑까지 남긴 실제 헤드룸과 같지 않음 (THR AUX 최대 입력 레벨은 미공개) [추론]
 - 설정: Main Out Level = Amp, Flex Main 9~11시에서 시작
 
 ### 3.4 방식 C (모노 대안)
@@ -169,3 +175,46 @@ LINE OUT: THR30II Wireless만, GUITAR 노브와 무관한 고정 레벨 [공식]
 - 펌웨어 1.40 이후 Speaker Tuning (Open/Focused) 선택 [사용자 S23]
 - 본체 펌웨어 업데이트는 컴퓨터용 THR Remote + USB 연결로 진행 → PC 필요 [공식 S21·S22]
 - 펌웨어 이력은 06 문서 참조
+
+---
+
+## 6. THR-II 본체 조작 요약 (v0.3.0 보강)
+
+### 6.1 앰프 타입 24종 = 모드 3 × 타입 8 [공식 S20 앰프 모델 표, 설명은 요약]
+
+| 타입 | Classic | Boutique | Modern |
+|---|---|---|---|
+| CLEAN | 저게인 미국식 클린, 6L6 출력단 | 저출력 EL34, 게인을 올리면 두꺼워짐 | 저출력 EL84 부티크, 넥 픽업과 잘 맞음 |
+| CRUNCH | EL84 Class-A 영국식 크런치 | 12AX7 하나 + EL84의 단순 회로 | 6550 출력관 중간 볼륨 부티크 |
+| LEAD | EL34 영국식 오버드라이브 | Classic LEAD 변형 (게인↑·어두움·중역 감소) | 12AX7 → EL34, 80년대 하드록 |
+| HI GAIN | 현대식 고게인 | ECC83 → 6L6 독일식 고게인 | Classic SPECIAL의 부스트 버전 |
+| SPECIAL | "Brown" 계열 12AX7 + 6L6 | 12AX7 넷 + 6L6 타이트 고게인 | 앞단 오버드라이브로 저역을 조인 고게인 |
+| BASS | 빈티지 베이스 | 현대 베이스 (세게 치면 퍼즈 느낌) | 일찍 찌그러지는 빈티지 |
+| ACO (어쿠스틱) | 콘덴서 마이크 응답 | 튜브 마이크 응답 | 다이내믹 마이크 응답 |
+| FLAT | 완전 중립 | 중립 + 약간의 저역 증가 | 중립 + 약간의 중역 감소 |
+
+- Flex Prime 소리를 THR 기타 입력으로 받을 때(방식 C)는 Classic FLAT (2.2절)
+- 모드 전환: THR30II Wireless는 상판 AMP 스위치, THR10II 계열은 THR Remote 앱 [공식]
+
+### 6.2 본체 버튼 동작 [공식 S20]
+
+| 동작 | 방법 |
+|---|---|
+| 사용자 메모리 저장 | 원하는 USER MEMORY 번호 버튼을 약 2초 누름 → LED에 번호 표시되면 완료 |
+| 사용자 메모리 불러오기 | 번호 버튼을 2초 미만으로 누름 |
+| 튜너 | TAP/TUNER 1초 → 끄기는 짧게 한 번 (튜너 중 기타 소리 뮤트, AUX·USB·BT는 계속 나옴) |
+| 탭 템포 | ECHO/REV 노브로 ECHO 또는 ECHO/REV를 고른 뒤 TAP/TUNER를 2번 이상 탭 (SPRING·HALL에서는 불가) |
+| Extended Stereo | TAP/TUNER 3초 이상 (헤드폰을 꽂으면 꺼짐) |
+| Bluetooth (THR10II 계열) | USER MEMORY 4 + 5 동시 |
+| Auto Power Off 끄기·켜기 | USER MEMORY 1 + 2 + 4 동시에 길게 |
+| 배터리 잔량 (Wireless) | 전원 버튼 1초 미만 |
+| 펌웨어 버전 확인 | **이 표의 예외 — THR-II 매뉴얼에 없음.** TAP 누른 채 전원 ON은 1세대 THR10/THR5의 방법 [공식, 구형 기종 S63] → THR-II에서는 시도만 (미확인, H-22, 06 문서). **TAP + USER MEMORY 1 동시는 업데이트 모드** [공식 S24] |
+| 사용자 메모리 초기화 | USER MEMORY 1 + 3 + 5를 누른 채 전원 ON → 저장한 메모리 전부 공장값으로 [공식 S20] — 버전 확인을 시도할 때 누르지 않음 |
+| ECO 설정 전환 (Wireless) | 전원을 켠 상태에서 TAP/TUNER를 누른 채 전원 OFF → 송신기 충전 ECO 켬/끔 전환 [공식 S20] — 버전 확인 시도 뒤에는 TAP을 놓고 전원을 끔 |
+
+### 6.3 입력 경로별 차이 요약
+
+- 기타 입력(INPUT): 앰프·이펙트 모델링 전부 적용, 튜너 중 뮤트
+- AUX·Bluetooth·USB 입력: 모델링 없이 AUDIO 노브로 출력, Extended Stereo 적용 (2절 흐름도)
+- USB 출력: 기타 경로만 (AUX는 USB로 안 나감) [공식]
+- 앱으로만 되는 것: 컴프레서·노이즈 게이트, Room·Plate 리버브, THR10II 계열 모드 전환 (5절)

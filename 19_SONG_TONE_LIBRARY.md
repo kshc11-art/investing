@@ -1,6 +1,6 @@
 # 19_SONG_TONE_LIBRARY — 합주곡 음색 라이브러리 (v0.2.0)
 
-- 문서 버전: v0.2.0 (2026-11-28)
+- 문서 버전: v0.2.0 (2026-11-28), v0.3.0 개정 (Rig·Scene·프리셋 표를 rigs/·data/에서 생성, LEMON-DT 앰프 시작값 정정)
 - 사용자 역할: 밴드에서 **메인·리드 기타**, Lemon은 현악 파트도 맡을 수 있게 (1.5)
 - 수록: 米津玄師「Lemon」, Lacuna(라쿠나)「YOU」, wave to earth「annie.」, Muse「Assassin」, Muse「Hysteria」(이전 테스트 결과 이관)
 - 원래 지시의 19_MUSE_TONE_LIBRARY를 합주 범위 확대에 맞춰 이 파일로 통합 (Muse 곡 포함)
@@ -12,15 +12,30 @@
 
 ---
 
+- v0.3.0: 블록·Scene 표는 rigs/*.rigdesign.json, 프리셋 표는 data/presets.json, 음량 목표는 data/songs.json에서 생성 — 표 안의 값을 직접 고치지 말 것
+- 시작값과 음색 검증을 분리: 표의 값은 모두 실기 전 시작값 [실험값], 원곡에 맞는지는 S-09(청취)·S-03(전환)으로 따로 판정
+
 ## 0. 공통 블록 프리셋 (한 번 만들어 모든 Rig에서 불러옴)
 
-| 프리셋 이름 | 블록 | 설정 [실험값] | 용도 |
-|---|---|---|---|
-| PRE-LOW | Para EQ | Type1 = 12dB, Freq1 = 75 Hz(표준)/68 Hz(Drop D), Band2(Peak 고정, 형식 선택 없음) 140 Hz −3 dB Q 1.0, 나머지 0 | 앰프 앞 저역 정리 (10 문서 3.1) |
-| ROOM-THR | Para EQ | Type1 = 12dB 65 Hz, Band2 = 10 문서 3.4 스윕 결과 −3 dB | THR-II·방 보정, 모든 Rig 마지막 슬롯 |
-| ROOM-FLAT | Para EQ | 모든 Gain 0, Type1 = 12dB 40 Hz | 합주실·PA용 (ROOM-THR와 교체) |
-| LEAD+3 | Graphic EQ | MidGain +2.0, HiMidGain +1.5, Gain +3.0 dB | 솔로 음량 |
-| COMP-ROSS | Gray Comp (Ross Compressor 계열 [공식 S07]) | Sustain 40 %, Level = 켜고 끈 음량 같게 | 상시 컴프 |
+<!-- BEGIN GENERATED presets -->
+- 원천: `data/presets.json` — 같은 이름은 모든 Rig에서 같은 값 (검사기 E-PRESET-VALUE), 값이 다르면 변형 이름(PRE-LOW-70 등)
+
+| 프리셋 이름 | 블록 | 설정 [실험값] | 용도 | 쓰는 Rig |
+|---|---|---|---|---|
+| PRE-LOW | Para EQ | Band1 12dB 형식 75 Hz, Band2(Peak 고정) 140 Hz −3 dB Q 1.0, 나머지 0 (Type1 12dB, Freq1 75, Freq2 140, Gain2 -3, Q2 1) | 앰프 앞 저역 정리 (10 문서 3.1), 표준 튜닝 | CORE-ALT-LITE, CORE-ALT-LITE-6, LEMON, LEMON-DT, MASTER-D, YOU |
+| PRE-LOW-70 | Para EQ | PRE-LOW와 같고 Freq1만 70 Hz (Type1 12dB, Freq1 70, Freq2 140, Gain2 -3, Q2 1) | 클린 위주 곡 (ANNIE) | ANNIE |
+| PRE-LOW-68 | Para EQ | PRE-LOW와 같고 Freq1만 68 Hz (Type1 12dB, Freq1 68, Freq2 140, Gain2 -3, Q2 1) | Drop D (6번 현 D2 ≈ 73 Hz) | ASSASSIN |
+| PRE-LOW-60 | Para EQ | PRE-LOW와 같고 Freq1만 60 Hz (Type1 12dB, Freq1 60, Freq2 140, Gain2 -3, Q2 1) | 6번 현 C (C2 ≈ 65 Hz) 튜닝 | MOTP |
+| ROOM-THR | Para EQ | Band1 12dB 형식 65 Hz, Band2는 스윕 결과로 결정 — Band2(Freq2·Gain2) = 10 문서 3.4 스윕 결과 −3 dB, 측정 전에는 0 (Type1 12dB, Freq1 65) | THR-II·방 보정, 모든 Rig 마지막 슬롯 | ANNIE, ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, LEMON, LEMON-DT, MASTER-D, MOTP, YOU |
+| ROOM-FLAT | Para EQ | 모든 Gain 0, Band1 12dB 형식 40 Hz (Type1 12dB, Freq1 40) | 합주실·PA (ROOM-THR와 교체) | — |
+| LEAD+3 | Graphic EQ | MidGain +2.0, HiMidGain +1.5, Gain +3.0 dB (MidGain 2, HiMidGain 1.5, Gain 3) | 솔로 음량 목표 +3 dB (최종 체감 +3 dB를 보장하지 않음 — 실측으로 조정) | ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, MASTER-D, YOU |
+| COMP-ROSS | Gray Comp | Sustain 40, Level 50에서 시작 → 켜고 끈 음량이 같아지게 Level 조정 (Sustain 40, Level 50) | 상시 컴프 (Ross Compressor 계열 [공식 S07]) | CORE-ALT-LITE, CORE-ALT-LITE-6, LEMON, LEMON-DT, MASTER-D, YOU |
+| STR-PAD | Hybrid Synth | 현악 패드 (Octave +/-0, Setup Detune 1, Shape Super Saw 1, Noise 0, Attack 55, Release 60, DryVol 0, SynthVol 80, VolTrack 60, MaxNoteVol 100, Stereo On, FilterMode 12dB, Highpass 150, Cutoff 45, Reso 10, Keytrack 50, Amptrack 30, FiltAtt 2, FiltDec 5, FiltSus 70, FiltRel 50, FiltDepth 25, ArpOn Off, PPTMono Poly, PPTRange Normal) | LEMON B2 | LEMON, LEMON-DT |
+| STR-BOW | Autoswell | 어택을 지워 활로 켜는 느낌 (Threshold 30, Attack 350, Mode Slow) | LEMON B1 바이올린 선율 | LEMON, LEMON-DT |
+| STR-HALL | Eleven Reverb | 현악 전용 홀 (Mode Concert Hall, Decay 55, Tone 45, Pre-Delay 30, Mix 25, Tails On) | LEMON B1·B2, CPU가 모자라면 가장 먼저 삭제 | LEMON, LEMON-DT |
+| MOTP-ARP | Hybrid Synth | 신스 아르페지오 (방식 A) (Octave +/-0, Setup Oct 1, Shape Saw, Noise 0, Attack 0, Release 20, DryVol 0, SynthVol 85, VolTrack 50, MaxNoteVol 100, Stereo On, FilterMode 24dB, Highpass 80, Cutoff 40, Reso 35, Keytrack 50, Amptrack 40, FiltAtt 0, FiltDec 3, FiltSus 20, FiltRel 2, FiltDepth 55, ArpOn On, ArpMode Up, ArpRate 1/16, ArpGate 60, ArpSwing 0, ArpOct 1 (AA'-BB'), ArpSync BPM, ArpBPM 125, ArpRetrigger Resync 1/16, PPTMono Poly, PPTRange Normal) | MOTP A1 | MOTP |
+| MOTP-OCT | Kill Seq | 리듬 옥타브 토글 Toggle +12 (방식 B) (PattA Straight, SpeedA x 1, ModPattA 1, ModPreset Toggle +12, Attack 5, Decay 60, Sync BPM, BPMManual 125, OnPluck Resync 1/16) | MOTP A2 | MOTP |
+<!-- END GENERATED presets -->
 
 - 블록 프리셋 저장: 블록 설정 화면 Save → Save New Preset [공식]
 
@@ -51,41 +66,54 @@
 
 ### 1.3 Rig「LEMON」 (Straight 경로, 14블록 = 최대)
 
-| 슬롯 | 블록 (기기 표기) | 역할 | 시작값 [실험값] |
-|---|---|---|---|
-| 1 | Drop Tune | 가상 반음 내림 (변형 Rig "LEMON-DT"만 사용) | Down 1, Mix 100, Level 0 dB, Refined |
-| 2 | Gray Comp | 클린 아르페지오 균일화 | 프리셋 COMP-ROSS |
-| 3 | Para EQ | 저역 정리 | 프리셋 PRE-LOW (75 Hz) |
-| 4 | Hybrid Synth | **현악 패드** (B2) — 기타 화음을 신스 현악으로 | Shape Super Saw 1, Setup Detune 1, Attack 55, Release 60, DryVol 0, SynthVol 80, Filter 12dB, Cutoff 45, Reso 10, Highpass 150 Hz, Poly — 블록 프리셋 STR-PAD |
-| 5 | Autoswell (DigiTech Crescendo 계열) | **바이올린 선율** (B1) — 피크 어택을 지워 활로 켜는 느낌 | Threshold 30, Attack 350 ms, Mode Slow — 블록 프리셋 STR-BOW |
-| 6 | K Drive (Klon Centaur 계열) | 후렴 가벼운 크런치 | Drive 30 %, Tone 55 %, Level 60 % |
-| 7 | Amp: 64 BLACK LUX NORM (Fender Deluxe Reverb Normal) | 맑은 클린 | 게인 계열 35 %, Bass 40 %, Treble 60 %, Out Level 기준 |
-| 8 | Cab: 1X12 BLACK PANEL LUX | 1x12 오픈 계열 | Mic Dyn 57, On-Axis Off |
-| 9 | Stereo Doubler | 후렴 좌우 확장 (원곡 L/R 2트랙 대체), 현악 Scene 폭 | Intensity 50, Width 70, Output Gain −1 dB |
-| 10 | Volume | 볼륨 페달 (EXP A) — 딜레이·리버브 앞이라 스웰 때 잔향 유지 | 페달 Heel 0 → Toe 100 |
-| 11 | Tape Echo | 간주·여린 구간, 바이올린 선율 잔향 | Sync On, Rig Tempo Fixed 87, Delay 1/8, Feedback 20, Mix 12 |
-| 12 | AIR Reverb | 기본 공간 | Mode Room, Mix 15, Tails On |
-| 13 | Eleven Reverb | **현악 전용 홀** — CPU가 모자라면 가장 먼저 삭제 | Concert Hall, Decay 55, Pre-Delay 30, Mix 25, Tails On — 블록 프리셋 STR-HALL |
-| 14 | Para EQ | THR 보정 | 프리셋 ROOM-THR |
+<!-- BEGIN GENERATED rig:LEMON:blocks -->
+- 원천: `rigs/LEMON.rigdesign.json` (14 블록, 경로 Straight, 스위치 On Release) — 값은 시작값 [실험값]
+- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세
+
+| 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
+|---|---|---|---|---|
+| 1 | Drop Tune (Digitech® Drop) | Scene | 가상 반음 내림 (변형 Rig "LEMON-DT"만 사용) | Mode Down 1, Mix 100, Level 0, Legacy Refined |
+| 2 | Gray Comp (Ross® Compressor) | Scene | 클린 아르페지오 균일화 | 프리셋 COMP-ROSS |
+| 3 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | 저역 정리 | 프리셋 PRE-LOW |
+| 4 | Hybrid Synth (HeadRush® Original) | Scene | 현악 패드 (B2) — 기타 화음을 신스 현악으로 | 프리셋 STR-PAD |
+| 5 | Autoswell (Digitech® Crescendo) | Scene | 바이올린 선율 (B1) — 피크 어택을 지워 활로 켜는 느낌 | 프리셋 STR-BOW |
+| 6 | K Drive (Klon® Centaur) | Scene | 후렴 가벼운 크런치 | Drive 30, Tone 55, Level 60 |
+| 7 | Amp: 64 BLACK LUX NORM (Fender® Deluxe Reverb (Normal)) | Scene | 맑은 클린 | Gain 35, Bass 40, Treble 60, Out Level 기본값 |
+| 8 | Cab: 1X12 BLACK PANEL LUX | Scene | 1x12 오픈 계열 | OnAxis Off, Mic DYN 57 |
+| 9 | Stereo Doubler (Stereo Doubler (HeadRush® Original)) | Scene | 후렴 좌우 확장 (원곡 L/R 2트랙 대체), 현악 Scene 폭 | Intensity 50, Width 70, Output Gain −1 dB (Advanced) |
+| 10 | Volume (HeadRush® Original) | Scene | 볼륨 페달 (EXP A) — 딜레이·리버브 앞이라 스웰 때 잔향 유지 | 기본값 |
+| 11 | Tape Echo (Maestro® Echoplex EP-3) | Scene | 간주·여린 구간, 바이올린 선율 잔향 | Sync On, Delay_Synced 1/8, Feedback 20, Mix 12, Tails On |
+| 12 | AIR Reverb (Pro Tools® AIR Reverb (Plug-in)) | Scene | 기본 공간 | Mode Room, Mix 15, Tails On |
+| 13 | Eleven Reverb (Avid® Reverb One (Eleven Rack)) | Scene | 현악 전용 홀 — CPU가 모자라면 가장 먼저 삭제 | 프리셋 STR-HALL |
+| 14 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | THR 보정 | 프리셋 ROOM-THR |
+<!-- END GENERATED rig:LEMON:blocks -->
 
 ### 1.4 Scene (Bank A = 기타, Bank B = 현악)
 
+<!-- BEGIN GENERATED rig:LEMON:scenes -->
+- O = On, X = Off, − = No Change(수동 블록, 이전 상태 유지), Auto-Engage 블록은 모든 Scene X (Off Pos에서 Off Delay 뒤 바이패스 [공식 S01 4.6.3], 페달을 움직이면 켜짐은 [추론])
+- Rig 저장 상태 = **A1 VERSE** (R5) · 스위치 On Release
+
 | 블록 | A1 VERSE | A2 CHORUS | A3 SOFT | B1 STR-LINE | B2 STR-PAD | B3 GTR-CLEAN |
 |---|---|---|---|---|---|---|
-| Drop Tune | X (LEMON-DT는 전부 O) | X | X | X | X | X |
-| Gray Comp | O | O | O | O | O | O |
-| Para EQ PRE-LOW | O | O | O | O | O | O |
-| Hybrid Synth | X | X | X | X | O | X |
-| Autoswell | X | X | X | O | X | X |
-| K Drive | X | O | X | X | X | X |
-| Amp / Cab | O | O | O | O | O | O |
-| Stereo Doubler | X | O | X | O | O | X |
-| Volume (EXP A) | O | O | O | O | O | O |
-| Tape Echo | X | X | O | O | X | X |
-| AIR Reverb | O | O | O | O | O | O |
-| Eleven Reverb STR-HALL | X | X | X | O | O | X |
-| ROOM-THR | O | O | O | O | O | O |
-| 목표 음량 (A1 대비) | 0 dB | +1 dB | −1 dB | 0 dB | −1 dB | 0 dB |
+| 1 Drop Tune | X | X | X | X | X | X |
+| 2 Gray Comp COMP-ROSS | O | O | O | O | O | O |
+| 3 Para EQ PRE-LOW | O | O | O | O | O | O |
+| 4 Hybrid Synth STR-PAD | X | X | X | X | O | X |
+| 5 Autoswell STR-BOW | X | X | X | O | X | X |
+| 6 K Drive | X | O | X | X | X | X |
+| 7 Amp | O | O | O | O | O | O |
+| 8 Cab | O | O | O | O | O | O |
+| 9 Stereo Doubler | X | O | X | O | O | X |
+| 10 Volume | O | O | O | O | O | O |
+| 11 Tape Echo | X | X | O | O | X | X |
+| 12 AIR Reverb | O | O | O | O | O | O |
+| 13 Eleven Reverb STR-HALL | X | X | X | O | O | X |
+| 14 Para EQ ROOM-THR | O | O | O | O | O | O |
+| 목표 음량 (A1 VERSE 대비, 목표값) | 0 dB | +1 dB | −1 dB | 0 dB | −1 dB | 0 dB |
+
+- 목표 음량은 **목표값**이며 측정값이 아님 → 실측은 웹 매뉴얼 Rig 화면에 기록 (허용 ±1 dB) [추론]
+<!-- END GENERATED rig:LEMON:scenes -->
 
 - B3 GTR-CLEAN = A1과 같은 상태 → Bank B에 있는 채로 기타로 돌아갈 수 있게 함 (Bank 전환 없이)
 - 픽업 [추론]: VERSE 넥 싱글(톤 약간 줄임), CHORUS 브릿지 험버커, 현악 Scene은 넥 싱글 + 톤 노브 6 정도
@@ -95,6 +123,11 @@
   - 곡 시작 전 페달을 토 쪽으로 두기 (힐이면 소리가 나지 않음) [추론]
 - 변형 Rig「LEMON-DT」: 같은 구성에 Drop Tune을 모든 Scene에서 O (rigs/LEMON-DT.rigdesign.json)
   - 현악 Scene에서는 신스가 피치 변환된 신호를 추적 → 지연·오음 위험 [추론] → 현악을 맡는 날은 표준 튜닝 LEMON 권장
+<!-- BEGIN GENERATED rigdiff:LEMON:LEMON-DT -->
+- `LEMON` 대비 `LEMON-DT`의 차이 (자동 비교)
+- 블록: 동일
+- Scene: A1 VERSE: 슬롯 1 상태 다름; A2 CHORUS: 슬롯 1 상태 다름; A3 SOFT: 슬롯 1 상태 다름; B1 STR-LINE: 슬롯 1 상태 다름; B2 STR-PAD: 슬롯 1 상태 다름; B3 GTR-CLEAN: 슬롯 1 상태 다름
+<!-- END GENERATED rigdiff:LEMON:LEMON-DT -->
 - 한계: 원곡 기타 2파트를 1명이 연주 → 섹션별로 더 중요한 파트를 선택해야 함, 실제 원곡 기타 톤(드라이브 양·모듈레이션)은 청취로 확인 필요
 
 ### 1.5 현악 파트 맡기 (사용자 요청)
@@ -133,35 +166,48 @@
 
 ### 2.2 Rig「YOU」(장르 일반형: 밝은 인디 록) [추론]
 
-| 슬롯 | 블록 | 역할 | 시작값 [실험값] |
-|---|---|---|---|
-| 1 | Gray Comp | 클린 균일화 | COMP-ROSS |
-| 2 | Para EQ | 저역 정리 | PRE-LOW |
-| 3 | Palace OD (MXR Duke of Tone 계열) | 리듬 드라이브 | Type OD, Drive 40 %, Tone 55 %, Volume 55 % |
-| 4 | Jimmy OD (MXR Timmy 계열) | 리드 추가 드라이브 | Gain 35 %, Treble 55 %, Bass 40 %, Volume 60 % |
-| 5 | Amp: 66 AC HI BOOST (Vox AC30 Top Boost) | 밝은 크런치 | 게인 30 %, Treble 55 %, Bass 40 %, Out Level 기준 |
-| 6 | Cab: 2X12 AC BLUE | Vox 2x12 | Mic Dyn 57, On-Axis On |
-| 7 | C2 Chorus (Boss CE-2 계열) | 클린 반짝임 | 파라미터 화면 확인, 얕게 |
-| 8 | Graphic EQ | 리드 음량 | LEAD+3 |
-| 9 | BBD Delay (EHX Deluxe Memory Man 계열) | 리드·간주 | Mode MOD(5.1.0~), Sync On, Rig Tempo Fixed = 확인한 BPM, Delay 3/16(점8분음표 표기), Feedback 30, Mix 18, Tails On |
-| 10 | AIR Reverb | 공간 | Room, Mix 15, Tails On |
-| 11 | Para EQ | THR 보정 | ROOM-THR |
+<!-- BEGIN GENERATED rig:YOU:blocks -->
+- 원천: `rigs/YOU.rigdesign.json` (11 블록, 경로 Straight, 스위치 On Release) — 값은 시작값 [실험값]
+- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세
+
+| 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
+|---|---|---|---|---|
+| 1 | Gray Comp (Ross® Compressor) | Scene | 클린 균일화 | 프리셋 COMP-ROSS |
+| 2 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | 저역 정리 | 프리셋 PRE-LOW |
+| 3 | Palace OD (MXR® Duke of Tone) | Scene | 리듬 드라이브 | Type OD, Drive 40, Tone 55, Volume 55 |
+| 4 | Jimmy OD (MXR® Timmy) | Scene | 리드 추가 드라이브 | Gain 35, Treble 55, Bass 40, Volume 60 |
+| 5 | Amp: 66 AC Hi BOOST (Vox® AC30 Top Boost) | Scene | 밝은 크런치 | Gain 30, Treble 55, Bass 40, Out Level 기본값 |
+| 6 | Cab: 2X12 AC BLUE | Scene | Vox 2x12 | OnAxis On, Mic DYN 57 |
+| 7 | C2 Chorus (Boss® CE-2 Chorus) | Scene | 클린 반짝임 | Sync Off, Rate 0.8, Depth 30 |
+| 8 | Graphic EQ (Avid® Custom Graphic EQ (Eleven Rack)) | Scene | 리드 음량 | 프리셋 LEAD+3 |
+| 9 | BBD Delay (EHX® Deluxe Memory Man) | Scene | 리드·간주 | Mode MOD, Sync On, Delay_Synced 3/16, Feedback 30, Mix 18, Tails On |
+| 10 | AIR Reverb (Pro Tools® AIR Reverb (Plug-in)) | Scene | 공간 | Mode Room, Mix 15, Tails On |
+| 11 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | THR 보정 | 프리셋 ROOM-THR |
+<!-- END GENERATED rig:YOU:blocks -->
 
 ### 2.3 Scene
 
-| 블록 | A1 CLEAN | A2 DRIVE | A3 LEAD | B1 AMBI | B2·B3 |
-|---|---|---|---|---|---|
-| Gray Comp | O | O | O | O | A1 복사 |
-| PRE-LOW | O | O | O | O | |
-| Palace OD | X | O | O | X | |
-| Jimmy OD | X | X | O | X | |
-| Amp / Cab | O | O | O | O | |
-| C2 Chorus | O | X | X | O | |
-| LEAD+3 | X | X | O | X | |
-| BBD Delay | X | X | O | O | |
-| AIR Reverb | O | O | O | O | |
-| ROOM-THR | O | O | O | O | |
-| 목표 음량 | 0 dB | 0 dB | +3 dB | 0 dB | |
+<!-- BEGIN GENERATED rig:YOU:scenes -->
+- O = On, X = Off, − = No Change(수동 블록, 이전 상태 유지), Auto-Engage 블록은 모든 Scene X (Off Pos에서 Off Delay 뒤 바이패스 [공식 S01 4.6.3], 페달을 움직이면 켜짐은 [추론])
+- Rig 저장 상태 = **A1 CLEAN** (R5) · 스위치 On Release
+
+| 블록 | A1 CLEAN | A2 DRIVE | A3 LEAD | B1 AMBI |
+|---|---|---|---|---|
+| 1 Gray Comp COMP-ROSS | O | O | O | O |
+| 2 Para EQ PRE-LOW | O | O | O | O |
+| 3 Palace OD | X | O | O | X |
+| 4 Jimmy OD | X | X | O | X |
+| 5 Amp | O | O | O | O |
+| 6 Cab | O | O | O | O |
+| 7 C2 Chorus | O | X | X | O |
+| 8 Graphic EQ LEAD+3 | X | X | O | X |
+| 9 BBD Delay | X | X | O | O |
+| 10 AIR Reverb | O | O | O | O |
+| 11 Para EQ ROOM-THR | O | O | O | O |
+| 목표 음량 (A1 CLEAN 대비, 목표값) | 0 dB | 0 dB | +3 dB | 0 dB |
+
+- 목표 음량은 **목표값**이며 측정값이 아님 → 실측은 웹 매뉴얼 Rig 화면에 기록 (허용 ±1 dB) [추론]
+<!-- END GENERATED rig:YOU:scenes -->
 
 - 익스프레션: Advanced, A = AIR Reverb > Mix (15→40) + BBD Delay > Mix (18→30) — 엔딩 공간 확장 (16 문서 #1 변형)
   - 힐 값 = 블록 기본값(15·18) → 페달을 뒤로 두어도 Scene 표의 소리 유지 (힐 0이면 A3·B1에서 딜레이가 사라짐)
@@ -195,33 +241,46 @@
 
 ### 3.3 Rig「ANNIE」
 
-| 슬롯 | 블록 | 역할 | 시작값 [실험값] |
-|---|---|---|---|
-| 1 | Gray Comp | 상시 컴프 | Sustain 50 %, Level 음량 동일 |
-| 2 | Para EQ | 저역 정리 | PRE-LOW (Freq1 70 Hz, 클린이라 낮게) |
-| 3 | Palace OD | 살짝 거친 클린 | Type Boost, Drive 20 %, Tone 45 %, Volume 55 % |
-| 4 | Octaves Up | 은은한 옥타브 겹침 | OctaveA 30 %, OctaveB 0 %, Mix 20 % (파라미터 의미 [실기확인]) |
-| 5 | Amp: 65 BLACK PRINCE REV (Fender Princeton Reverb) | 작은 Fender 클린 | 게인 35 %, Treble 50 %, Bass 40 % |
-| 6 | Cab: 1X12 BLACK PANEL LUX | 1x12 | Mic Ribbon 121, On-Axis Off (부드럽게) |
-| 7 | Vibrato | 로파이 흔들림 | Sync Off, Rate 4 Hz, Depth 25 %, Width 50 % |
-| 8 | Tape Echo | 흐린 잔향 | Sync On, Rig Tempo Fixed = 확인한 BPM, 1/4, Feedback 25, Mix 15, Wow 30, Tails On |
-| 9 | AIR Reverb | 공간 | Room, Mix 22, Tails On |
-| 10 | Para EQ | THR 보정 | ROOM-THR |
+<!-- BEGIN GENERATED rig:ANNIE:blocks -->
+- 원천: `rigs/ANNIE.rigdesign.json` (10 블록, 경로 Straight, 스위치 On Release) — 값은 시작값 [실험값]
+- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세
+
+| 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
+|---|---|---|---|---|
+| 1 | Gray Comp (Ross® Compressor) | Scene | 상시 컴프 | Sustain 50, Level 50 |
+| 2 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | 저역 정리 | 프리셋 PRE-LOW-70 |
+| 3 | Palace OD (MXR® Duke of Tone) | Scene | 살짝 거친 클린 | Type Boost, Drive 20, Tone 45, Volume 55 |
+| 4 | Octaves Up (HeadRush® Original) | Scene | 은은한 옥타브 겹침 | OctaveA 30, OctaveB 0, Mix 20 |
+| 5 | Amp: 65 BLACK PRINCE REV (Fender® Princeton Reverb) | Scene | 작은 Fender 클린 | Gain 35, Treble 50, Bass 40, Out Level 기본값 |
+| 6 | Cab: 1X12 BLACK PANEL LUX | Scene | 1x12 | OnAxis Off, Mic RIBBON 121 |
+| 7 | Vibrato (Boss® CE-1 (Vibrato Mode)) | Scene | 로파이 흔들림 | Sync Off, Rate 4, Depth 25, Width 50 |
+| 8 | Tape Echo (Maestro® Echoplex EP-3) | Scene | 흐린 잔향 | Sync On, Delay_Synced 1/4, Feedback 25, Mix 15, Wow 30, Tails On |
+| 9 | AIR Reverb (Pro Tools® AIR Reverb (Plug-in)) | Scene | 공간 | Mode Room, Mix 22, Tails On |
+| 10 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | THR 보정 | 프리셋 ROOM-THR |
+<!-- END GENERATED rig:ANNIE:blocks -->
 
 ### 3.4 Scene
 
-| 블록 | A1 MAIN | A2 BIG | A3 DREAM | B1~B3 |
-|---|---|---|---|---|
-| Gray Comp | O | O | O | A1 복사 |
-| PRE-LOW | O | O | O | |
-| Palace OD | O | O | X | |
-| Octaves Up | X | X | O | |
-| Amp / Cab | O | O | O | |
-| Vibrato | O | X | O | |
-| Tape Echo | O | O | O | |
-| AIR Reverb | O | O | O | |
-| ROOM-THR | O | O | O | |
-| 목표 음량 | 0 dB | +1 dB | 0 dB | |
+<!-- BEGIN GENERATED rig:ANNIE:scenes -->
+- O = On, X = Off, − = No Change(수동 블록, 이전 상태 유지), Auto-Engage 블록은 모든 Scene X (Off Pos에서 Off Delay 뒤 바이패스 [공식 S01 4.6.3], 페달을 움직이면 켜짐은 [추론])
+- Rig 저장 상태 = **A1 MAIN** (R5) · 스위치 On Release
+
+| 블록 | A1 MAIN | A2 BIG | A3 DREAM |
+|---|---|---|---|
+| 1 Gray Comp | O | O | O |
+| 2 Para EQ PRE-LOW-70 | O | O | O |
+| 3 Palace OD | O | O | X |
+| 4 Octaves Up | X | X | O |
+| 5 Amp | O | O | O |
+| 6 Cab | O | O | O |
+| 7 Vibrato | O | X | O |
+| 8 Tape Echo | O | O | O |
+| 9 AIR Reverb | O | O | O |
+| 10 Para EQ ROOM-THR | O | O | O |
+| 목표 음량 (A1 MAIN 대비, 목표값) | 0 dB | +1 dB | 0 dB |
+
+- 목표 음량은 **목표값**이며 측정값이 아님 → 실측은 웹 매뉴얼 Rig 화면에 기록 (허용 ±1 dB) [추론]
+<!-- END GENERATED rig:ANNIE:scenes -->
 
 - A2 BIG: 같은 블록 구성에서 비브라토만 끄고 음량 +1 dB → 블록 Preset 로드(Palace OD Drive 35 %)로 드라이브를 올리는 방식은 끊김 여부 확인 후 적용 [실기확인]
 - 사용자 파트: 메인·리드 기타 → 원곡 메인 기타 리프·선율 중심, BPM·키는 아직 미확인
@@ -253,35 +312,48 @@
 
 ### 4.3 Rig「ASSASSIN」
 
-| 슬롯 | 블록 | 역할 | 시작값 [실험값] |
-|---|---|---|---|
-| 1 | Wham | 옥타브 업 와미 (EXP A Auto-Engage) | Mode + 1 Oct, Pitch = EXP A |
-| 2 | Gray Comp | Keeley(Ross 계열) 대응 | Sustain 30 %, Level 음량 동일 |
-| 3 | Para EQ | Drop D 저역 정리 | PRE-LOW (Freq1 68 Hz) |
-| 4 | Round Fuzz (Dunlop Fuzz Face 계열) | 솔로용 퍼즈 (Fuzz Factory 대체 근사) | Fuzz 60 %, Volume 45 % |
-| 5 | Amp: ReValver Amp 03 Herr Demon Ch3 (Diezel Herbert) | 하이게인 리프 | Gain 40 %, Bass 40 %, Mid 60 %, Treble 55 %, Out Level 기준 |
-| 6 | Cab: 4X12 CLASSIC 30W | V30 4x12 | Mic Dyn 57, On-Axis On |
-| 7 | Stereo Doubler | 후렴 확장 | Intensity 60, Width 70, Output Gain −1 dB |
-| 8 | Graphic EQ | 솔로 음량 | LEAD+3 |
-| 9 | Tape Echo | 솔로 잔향 | Sync On, Rig Tempo Fixed 125, 3/16(점8분음표, 360 ms), Feedback 25, Mix 15, Tails On |
-| 10 | Eleven Reverb | 짧은 공간 | Studio, Mix 10, Tails On |
-| 11 | Para EQ | THR 보정 | ROOM-THR |
+<!-- BEGIN GENERATED rig:ASSASSIN:blocks -->
+- 원천: `rigs/ASSASSIN.rigdesign.json` (11 블록, 경로 Straight, 스위치 On Release) — 값은 시작값 [실험값]
+- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세
+
+| 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
+|---|---|---|---|---|
+| 1 | Wham (Digitech® Whammy (Classic)) | Auto-Engage (EXP A) | 옥타브 업 와미 (EXP A Auto-Engage) | Mode + 1 Oct |
+| 2 | Gray Comp (Ross® Compressor) | Scene | Keeley(Ross 계열) 대응 | Sustain 30, Level 50 |
+| 3 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | Drop D 저역 정리 | 프리셋 PRE-LOW-68 |
+| 4 | Round Fuzz (Dunlop® Fuzz Face) | Scene | 솔로용 퍼즈 (Fuzz Factory 대체 근사) | Fuzz 60, Volume 45 |
+| 5 | ReValver Amp: 03 Herr Demon Ch3 (Diezel® Herbert (Channel 3)) | Scene | 하이게인 리프 | Gain 40, Bass 40, Mid 60, Treble 55, Out Level 기본값 |
+| 6 | Cab: 4X12 CLASSIC 30W | Scene | V30 4x12 | OnAxis On, Mic DYN 57 |
+| 7 | Stereo Doubler (Stereo Doubler (HeadRush® Original)) | Scene | 후렴 확장 | Intensity 60, Width 70, Output Gain −1 dB (Advanced) |
+| 8 | Graphic EQ (Avid® Custom Graphic EQ (Eleven Rack)) | Scene | 솔로 음량 | 프리셋 LEAD+3 |
+| 9 | Tape Echo (Maestro® Echoplex EP-3) | Scene | 솔로 잔향 | Sync On, Delay_Synced 3/16, Feedback 25, Mix 15, Tails On |
+| 10 | Eleven Reverb (Avid® Reverb One (Eleven Rack)) | Scene | 짧은 공간 | Mode Studio, Mix 10, Tails On |
+| 11 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | THR 보정 | 프리셋 ROOM-THR |
+<!-- END GENERATED rig:ASSASSIN:blocks -->
 
 ### 4.4 Scene
 
-| 블록 | A1 RIFF | A2 CHORUS | A3 SOLO | B1~B3 |
-|---|---|---|---|---|
-| Wham | X (EXP) | X (EXP) | X (EXP) | A1 복사 |
-| Gray Comp | O | O | O | |
-| PRE-LOW | O | O | O | |
-| Round Fuzz | X | X | O | |
-| Amp / Cab | O | O | O | |
-| Stereo Doubler | X | O | X | |
-| LEAD+3 | X | X | O | |
-| Tape Echo | X | X | O | |
-| Eleven Reverb | O | O | O | |
-| ROOM-THR | O | O | O | |
-| 목표 음량 | 0 dB | 0 dB | +3 dB | |
+<!-- BEGIN GENERATED rig:ASSASSIN:scenes -->
+- O = On, X = Off, − = No Change(수동 블록, 이전 상태 유지), Auto-Engage 블록은 모든 Scene X (Off Pos에서 Off Delay 뒤 바이패스 [공식 S01 4.6.3], 페달을 움직이면 켜짐은 [추론])
+- Rig 저장 상태 = **A1 RIFF** (R5) · 스위치 On Release
+
+| 블록 | A1 RIFF | A2 CHORUS | A3 SOLO |
+|---|---|---|---|
+| 1 Wham (Auto) | X | X | X |
+| 2 Gray Comp | O | O | O |
+| 3 Para EQ PRE-LOW-68 | O | O | O |
+| 4 Round Fuzz | X | X | O |
+| 5 ReValver Amp | O | O | O |
+| 6 Cab | O | O | O |
+| 7 Stereo Doubler | X | O | X |
+| 8 Graphic EQ LEAD+3 | X | X | O |
+| 9 Tape Echo | X | X | O |
+| 10 Eleven Reverb | O | O | O |
+| 11 Para EQ ROOM-THR | O | O | O |
+| 목표 음량 (A1 RIFF 대비, 목표값) | 0 dB | 0 dB | +3 dB |
+
+- 목표 음량은 **목표값**이며 측정값이 아님 → 실측은 웹 매뉴얼 Rig 화면에 기록 (허용 ±1 dB) [추론]
+<!-- END GENERATED rig:ASSASSIN:scenes -->
 
 - 익스프레션: Auto-Engage, A = Wham > Pitch (Off Pos Toe Up, Off Delay 200 ms)
 - 퍼즈 + 하이게인 앰프 조합은 과포화·노이즈 위험 → SOLO에서 앰프 Gain을 낮춘 블록 Preset을 함께 불러오는 방식 검토 [실기확인]
@@ -317,6 +389,9 @@
 
 ## 6. 곡 공통 검증 항목
 
+<!-- BEGIN GENERATED checks:S -->
+- 원천: `data/checks.json` 그룹 S — 결과(통과·실패·측정값·환경·증거)는 웹 매뉴얼에서 기록해 내보냄
+
 | ID | 항목 | 대상 |
 |---|---|---|
 | S-01 | 모든 블록 모델명이 Flex Prime 목록·화면에 존재 | 전 Rig |
@@ -330,6 +405,9 @@
 | S-09 | 사용자 청취로 원곡 기타 파트·톤 확인 | YOU, LEMON, ANNIE |
 | S-10 | Hybrid Synth 화음 추적(지연·오음), Autoswell 어택 길이, 현악 Scene 음량 | LEMON B1·B2 |
 | S-11 | CPU: 14블록 LEMON (신스 + 리버브 2개) ≤ 85 % [추론: 안전 여유], 초과 시 STR-HALL → Stereo Doubler 순서로 삭제 | LEMON·LEMON-DT |
+
+- Rig마다 따로 기록하는 항목 (체크 1개로 전 Rig 완료가 아님): S-01, S-02, S-03, S-04, S-11
+<!-- END GENERATED checks:S -->
 
 ## 7. 합주용 Setlist 예시
 

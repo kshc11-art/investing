@@ -1,0 +1,231 @@
+{
+ "schema": "presets/0.3",
+ "status": "HARDWARE TEST REQUIRED — all values are experimental starting points [실험값]",
+ "rule": "A rig block that names a preset must hold exactly these params, except keys listed in its overrides (checked by tools/validate_rigdesign.py E-PRESET-VALUE). A value that differs in several rigs gets its own variant name.",
+ "save": "Block settings screen > Save > Save New Preset [공식 S01]",
+ "presets": [
+  {
+   "name": "PRE-LOW",
+   "block": "Para EQ",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 75,
+    "Freq2": 140,
+    "Gain2": -3,
+    "Q2": 1.0
+   },
+   "desc": "Band1 12dB 형식 75 Hz, Band2(Peak 고정) 140 Hz −3 dB Q 1.0, 나머지 0",
+   "use": "앰프 앞 저역 정리 (10 문서 3.1), 표준 튜닝",
+   "scope": "LEMON, LEMON-DT, YOU, MASTER-D, CORE-ALT-LITE, CORE-ALT-LITE-6"
+  },
+  {
+   "name": "PRE-LOW-70",
+   "block": "Para EQ",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 70,
+    "Freq2": 140,
+    "Gain2": -3,
+    "Q2": 1.0
+   },
+   "desc": "PRE-LOW와 같고 Freq1만 70 Hz",
+   "use": "클린 위주 곡 (ANNIE)",
+   "scope": "ANNIE"
+  },
+  {
+   "name": "PRE-LOW-68",
+   "block": "Para EQ",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 68,
+    "Freq2": 140,
+    "Gain2": -3,
+    "Q2": 1.0
+   },
+   "desc": "PRE-LOW와 같고 Freq1만 68 Hz",
+   "use": "Drop D (6번 현 D2 ≈ 73 Hz)",
+   "scope": "ASSASSIN"
+  },
+  {
+   "name": "PRE-LOW-60",
+   "block": "Para EQ",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 60,
+    "Freq2": 140,
+    "Gain2": -3,
+    "Q2": 1.0
+   },
+   "desc": "PRE-LOW와 같고 Freq1만 60 Hz",
+   "use": "6번 현 C (C2 ≈ 65 Hz) 튜닝",
+   "scope": "MOTP"
+  },
+  {
+   "name": "ROOM-THR",
+   "block": "Para EQ",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 65
+   },
+   "pending": "Band2(Freq2·Gain2) = 10 문서 3.4 스윕 결과 −3 dB, 측정 전에는 0",
+   "desc": "Band1 12dB 형식 65 Hz, Band2는 스윕 결과로 결정",
+   "use": "THR-II·방 보정, 모든 Rig 마지막 슬롯",
+   "scope": "전 Rig"
+  },
+  {
+   "name": "ROOM-FLAT",
+   "block": "Para EQ",
+   "params": {
+    "Type1": "12dB",
+    "Freq1": 40
+   },
+   "desc": "모든 Gain 0, Band1 12dB 형식 40 Hz",
+   "use": "합주실·PA (ROOM-THR와 교체)",
+   "scope": "필요 시"
+  },
+  {
+   "name": "LEAD+3",
+   "block": "Graphic EQ",
+   "params": {
+    "MidGain": 2.0,
+    "HiMidGain": 1.5,
+    "Gain": 3.0
+   },
+   "desc": "MidGain +2.0, HiMidGain +1.5, Gain +3.0 dB",
+   "use": "솔로 음량 목표 +3 dB (최종 체감 +3 dB를 보장하지 않음 — 실측으로 조정)",
+   "scope": "YOU, ASSASSIN, HYSTERIA, MASTER-D, CORE-ALT-LITE, CORE-ALT-LITE-6"
+  },
+  {
+   "name": "COMP-ROSS",
+   "block": "Gray Comp",
+   "params": {
+    "Sustain": 40,
+    "Level": 50
+   },
+   "desc": "Sustain 40, Level 50에서 시작 → 켜고 끈 음량이 같아지게 Level 조정",
+   "use": "상시 컴프 (Ross Compressor 계열 [공식 S07])",
+   "scope": "LEMON, LEMON-DT, YOU, MASTER-D, CORE-ALT-LITE, CORE-ALT-LITE-6"
+  },
+  {
+   "name": "STR-PAD",
+   "block": "Hybrid Synth",
+   "params": {
+    "Octave": "+/-0",
+    "Setup": "Detune 1",
+    "Shape": "Super Saw 1",
+    "Noise": 0,
+    "Attack": 55,
+    "Release": 60,
+    "DryVol": 0,
+    "SynthVol": 80,
+    "VolTrack": 60,
+    "MaxNoteVol": 100,
+    "Stereo": true,
+    "FilterMode": "12dB",
+    "Highpass": 150,
+    "Cutoff": 45,
+    "Reso": 10,
+    "Keytrack": 50,
+    "Amptrack": 30,
+    "FiltAtt": 2,
+    "FiltDec": 5,
+    "FiltSus": 70,
+    "FiltRel": 50,
+    "FiltDepth": 25,
+    "ArpOn": false,
+    "PPTMono": "Poly",
+    "PPTRange": "Normal"
+   },
+   "desc": "현악 패드",
+   "use": "LEMON B2",
+   "scope": "LEMON, LEMON-DT"
+  },
+  {
+   "name": "STR-BOW",
+   "block": "Autoswell",
+   "params": {
+    "Threshold": 30,
+    "Attack": 350,
+    "Mode": "Slow"
+   },
+   "desc": "어택을 지워 활로 켜는 느낌",
+   "use": "LEMON B1 바이올린 선율",
+   "scope": "LEMON, LEMON-DT"
+  },
+  {
+   "name": "STR-HALL",
+   "block": "Eleven Reverb",
+   "params": {
+    "Mode": "Concert Hall",
+    "Decay": 55,
+    "Tone": 45,
+    "Pre-Delay": 30,
+    "Mix": 25,
+    "Tails": true
+   },
+   "desc": "현악 전용 홀",
+   "use": "LEMON B1·B2, CPU가 모자라면 가장 먼저 삭제",
+   "scope": "LEMON, LEMON-DT"
+  },
+  {
+   "name": "MOTP-ARP",
+   "block": "Hybrid Synth",
+   "params": {
+    "Octave": "+/-0",
+    "Setup": "Oct 1",
+    "Shape": "Saw",
+    "Noise": 0,
+    "Attack": 0,
+    "Release": 20,
+    "DryVol": 0,
+    "SynthVol": 85,
+    "VolTrack": 50,
+    "MaxNoteVol": 100,
+    "Stereo": true,
+    "FilterMode": "24dB",
+    "Highpass": 80,
+    "Cutoff": 40,
+    "Reso": 35,
+    "Keytrack": 50,
+    "Amptrack": 40,
+    "FiltAtt": 0,
+    "FiltDec": 3,
+    "FiltSus": 20,
+    "FiltRel": 2,
+    "FiltDepth": 55,
+    "ArpOn": true,
+    "ArpMode": "Up",
+    "ArpRate": "1/16",
+    "ArpGate": 60,
+    "ArpSwing": 0,
+    "ArpOct": "1 (AA'-BB')",
+    "ArpSync": "BPM",
+    "ArpBPM": 125,
+    "ArpRetrigger": "Resync 1/16",
+    "PPTMono": "Poly",
+    "PPTRange": "Normal"
+   },
+   "desc": "신스 아르페지오 (방식 A)",
+   "use": "MOTP A1",
+   "scope": "MOTP"
+  },
+  {
+   "name": "MOTP-OCT",
+   "block": "Kill Seq",
+   "params": {
+    "PattA": "Straight",
+    "SpeedA": "x 1",
+    "ModPattA": "1",
+    "ModPreset": "Toggle +12",
+    "Attack": 5,
+    "Decay": 60,
+    "Sync": "BPM",
+    "BPMManual": 125,
+    "OnPluck": "Resync 1/16"
+   },
+   "desc": "리듬 옥타브 토글 Toggle +12 (방식 B)",
+   "use": "MOTP A2",
+   "scope": "MOTP"
+  }
+ ]
+}

@@ -1,0 +1,140 @@
+# run_tests v0.3.0 log
+- time (UTC): 2026-11-28 17:18:27
+- python: 3.13.18 on Linux-6.18.44-fc-v880-x86_64-with-glibc2.39
+- scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
+
+## T1 validator on project rigs
+   ANNIE            STATIC PASS WITH WARNINGS  E0 W1  SCHEMA PASS | CATALOG PASS | RULES PASS WITH WARNINGS | minFw 5.0.0
+      WARN W-BPM tempo Fixed but bpm not set yet
+   ASSASSIN         STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
+   CORE-ALT-LITE-6  STATIC PASS WITH WARNINGS  E0 W1  SCHEMA PASS | CATALOG PASS | RULES PASS WITH WARNINGS | minFw 5.0.0
+      WARN W-EXP EXP A -> slot 1 Black Wah: parameter not in the community catalog, choose it on the device
+   CORE-ALT-LITE    STATIC PASS WITH WARNINGS  E0 W1  SCHEMA PASS | CATALOG PASS | RULES PASS WITH WARNINGS | minFw 5.0.0
+      WARN W-EXP EXP A -> slot 1 Black Wah: parameter not in the community catalog, choose it on the device
+   HYSTERIA         STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
+   LEMON-DT         STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 4.0.0
+   LEMON            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 4.0.0
+   MASTER-D         STATIC PASS WITH WARNINGS  E0 W1  SCHEMA PASS | CATALOG PASS | RULES PASS WITH WARNINGS | minFw 5.0.0
+      WARN W-EXP EXP A -> slot 1 Black Wah: parameter not in the community catalog, choose it on the device
+   MOTP             STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
+   YOU              STATIC PASS WITH WARNINGS  E0 W2  SCHEMA PASS | CATALOG PASS WITH WARNINGS | RULES PASS WITH WARNINGS | minFw 5.1.0
+      WARN W-PARAM-KEY slot 9 BBD Delay: param 'Mode' not in the community catalog (check on the device)
+      WARN W-BPM tempo Fixed but bpm not set yet
+T1 all rigs: no ERROR, exit 0 (10 rigs)                       PASS
+
+## T2 bad fixtures -> ERROR + exit 1
+T2 amp-family                                                 PASS  exit=1 expect=['E-CATEGORY'] got=['E-CATEGORY']
+T2 amp-no-model                                               PASS  exit=1 expect=['E-FIELD-MISSING'] got=['E-FIELD-MISSING']
+T2 auto-on                                                    PASS  exit=1 expect=['E-R6'] got=['E-R6']
+T2 bank-b-no-hold                                             PASS  exit=1 expect=['E-BANK'] got=['E-BANK']
+T2 bank-b-on-press                                            PASS  exit=1 expect=['E-BANK'] got=['E-BANK']
+T2 block-count-15                                             PASS  exit=1 expect=['E-BLOCK-COUNT'] got=['E-BLOCK-COUNT', 'E-R2', 'E-SLOT-DUP']
+T2 bool-param-number                                          PASS  exit=1 expect=['E-PARAM-TYPE'] got=['E-PARAM-TYPE']
+T2 bpm-bool                                                   PASS  exit=1 expect=['E-BPM-TYPE'] got=['E-BPM-TYPE']
+T2 bpm-negative                                               PASS  exit=1 expect=['E-BPM-RANGE'] got=['E-BPM-RANGE']
+T2 cab-category                                               PASS  exit=1 expect=['E-CATEGORY'] got=['E-CATEGORY']
+T2 cab-no-mic                                                 PASS  exit=1 expect=['E-FIELD-MISSING'] got=['E-FIELD-MISSING']
+T2 control-typo                                               PASS  exit=1 expect=['E-CONTROL'] got=['E-CONTROL']
+T2 doubling-missing                                           PASS  exit=1 expect=['E-R4'] got=['E-R4']
+T2 doubling-non-amp                                           PASS  exit=1 expect=['E-DOUBLING'] got=['E-DOUBLING']
+T2 dup-key                                                    PASS  exit=1 expect=['E-JSON'] got=['E-JSON']
+T2 exp-bool-target                                            PASS  exit=1 expect=['E-EXP'] got=['E-EXP']
+T2 exp-classic-two                                            PASS  exit=1 expect=['E-EXP'] got=['E-EXP']
+T2 exp-heel-bool                                              PASS  exit=1 expect=['E-EXP'] got=['E-EXP']
+T2 field-place                                                PASS  exit=1 expect=['E-FIELD-PLACE'] got=['E-FIELD-PLACE']
+T2 invalid-json                                               PASS  exit=1 expect=['E-JSON'] got=['E-JSON']
+T2 managed-dash                                               PASS  exit=1 expect=['E-R2'] got=['E-R2']
+T2 manual-missing                                             PASS  exit=1 expect=['E-R3'] got=['E-R3']
+T2 mic-category                                               PASS  exit=1 expect=['E-CATEGORY'] got=['E-CATEGORY']
+T2 nan-value                                                  PASS  exit=1 expect=['E-JSON'] got=['E-JSON']
+T2 num-param-bool                                             PASS  exit=1 expect=['E-PARAM-TYPE'] got=['E-PARAM-TYPE']
+T2 num-param-null                                             PASS  exit=1 expect=['E-PARAM-TYPE'] got=['E-PARAM-TYPE']
+T2 num-param-string                                           PASS  exit=1 expect=['E-PARAM-TYPE'] got=['E-PARAM-TYPE']
+T2 option-param-label                                         PASS  exit=1 expect=['E-PARAM-OPTION'] got=['E-PARAM-OPTION']
+T2 option-param-number                                        PASS  exit=1 expect=['E-PARAM-OPTION'] got=['E-PARAM-OPTION']
+T2 param-range                                                PASS  exit=1 expect=['E-PARAM-RANGE'] got=['E-PARAM-RANGE']
+T2 path-on-straight                                           PASS  exit=1 expect=['E-R4-UNUSED'] got=['E-R4-UNUSED']
+T2 path-typo                                                  PASS  exit=1 expect=['E-PATH'] got=['E-PATH']
+T2 preset-block                                               PASS  exit=1 expect=['E-PRESET-BLOCK'] got=['E-PRESET-BLOCK', 'E-PRESET-VALUE']
+T2 preset-drift                                               PASS  exit=1 expect=['E-PRESET-VALUE'] got=['E-PRESET-VALUE']
+T2 saved-scene                                                PASS  exit=1 expect=['E-R5'] got=['E-R5']
+T2 scene-bad-value                                            PASS  exit=1 expect=['E-SCENE-VALUE', 'E-R2'] got=['E-R2', 'E-SCENE-VALUE']
+T2 scene-extra-key                                            PASS  exit=1 expect=['E-SCENE-KEY'] got=['E-SCENE-KEY']
+T2 scene-name                                                 PASS  exit=1 expect=['E-SCENE-NAME'] got=['E-SCENE-NAME']
+T2 scene-pos-dup                                              PASS  exit=1 expect=['E-SCENE-POS'] got=['E-SCENE-POS']
+T2 setting-hw-no-evidence                                     PASS  exit=1 expect=['E-EVIDENCE'] got=['E-EVIDENCE']
+T2 setting-null-value                                         PASS  exit=1 expect=['E-SETTING'] got=['E-SETTING']
+T2 setting-side                                               PASS  exit=1 expect=['E-SETTING'] got=['E-SETTING']
+T2 slot-99                                                    PASS  exit=1 expect=['E-SLOT-RANGE'] got=['E-SLOT-RANGE']
+T2 slot-dup                                                   PASS  exit=1 expect=['E-SLOT-DUP'] got=['E-SCENE-KEY', 'E-SLOT-DUP']
+T2 slot-string                                                PASS  exit=1 expect=['E-SLOT-TYPE'] got=['E-SCENE-KEY', 'E-SLOT-TYPE']
+T2 split-no-switch                                            PASS  exit=1 expect=['E-R4'] got=['E-R4']
+T2 status-hw-no-evidence                                      PASS  exit=1 expect=['E-EVIDENCE'] got=['E-EVIDENCE']
+T2 tempo-mode                                                 PASS  exit=1 expect=['E-TEMPO-MODE'] got=['E-TEMPO-MODE']
+T2 variant-malformed                                          PASS  exit=1 expect=['E-VARIANT'] got=['E-VARIANT']
+
+## T3 warn fixtures -> STATIC PASS WITH WARNINGS, exit 0, --strict exit 2
+T3 bpm-outside-sanity                                         PASS  exit=0 strict=2 got=['I-FW', 'I-INFO', 'W-BPM']
+T3 bpm-unset                                                  PASS  exit=0 strict=2 got=['I-FW', 'I-INFO', 'W-BPM']
+T3 current-with-bpm                                           PASS  exit=0 strict=2 got=['I-FW', 'I-INFO', 'W-BPM']
+T3 doubling-b-same                                            PASS  exit=0 strict=2 got=['I-FW', 'I-INFO', 'W-DOUBLING']
+T3 exp-option-target                                          PASS  exit=0 strict=2 got=['I-FW', 'I-INFO', 'W-EXP']
+T3 no-footswitch                                              PASS  exit=0 strict=2 got=['I-FW', 'I-INFO', 'W-FS']
+T3 no-saved-scene                                             PASS  exit=0 strict=2 got=['I-FW', 'I-INFO', 'W-R5']
+T3 preset-undefined                                           PASS  exit=0 strict=2 got=['I-FW', 'I-INFO', 'W-PRESET-UNDEF']
+T3 saved-pedal-b-empty                                        PASS  exit=0 strict=2 got=['I-FW', 'I-INFO', 'W-EXP']
+T3 unknown-param-key                                          PASS  exit=0 strict=2 got=['I-FW', 'I-INFO', 'W-PARAM-KEY']
+
+## T4 good fixtures -> STATIC PASS
+T4 base                                                       PASS  exit=0 []
+T4 hw-verified-with-evidence                                  PASS  exit=0 []
+T4 on-press-bank-a-only                                       PASS  exit=0 []
+T4 override                                                   PASS  exit=0 []
+T4 split-path                                                 PASS  exit=0 []
+T4 variant-declared                                           PASS  exit=0 []
+
+## T5 external review counterexamples (v0.2.0 passed them silently)
+T5 R10 numeric param '999'                                    PASS  exit=1 expect=E-PARAM-TYPE
+T5 R10 numeric param null                                     PASS  exit=1 expect=E-PARAM-TYPE
+T5 R10 option param 123                                       PASS  exit=1 expect=E-PARAM-OPTION
+T5 R10 option param 3 (in range)                              PASS  exit=1 expect=E-PARAM-OPTION
+T5 R10 numeric param true                                     PASS  exit=1 expect=E-PARAM-TYPE
+T5 R11 slot 99 with matching scene keys                       PASS  exit=1 expect=E-SLOT-RANGE
+T5 R11 mic = amp model name                                   PASS  exit=1 expect=E-CATEGORY
+T5 R12 control typo                                           PASS  exit=1 expect=E-CONTROL
+T5 R12 extra scene key                                        PASS  exit=1 expect=E-SCENE-KEY
+T5 R12 Fixed bpm -10                                          PASS  exit=1 expect=E-BPM-RANGE
+T5 R12 Fixed bpm true                                         PASS  exit=1 expect=E-BPM-TYPE
+T5 R12 manual state missing                                   PASS  exit=1 expect=E-R3
+T5 R12 split path without path switch                         PASS  exit=1 expect=E-R4
+T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
+
+## T6 build --check (generated files and cross-references)
+   # build v0.3.0
+   - rigs 10, songs 10, checks 68, troubles 26, tutorials 24, models 380
+   - generated regions 36, outputs 15, stale 0
+   - web/index.html 1025361 bytes
+T6 build.py --check exit 0                                    PASS  exit=0
+
+## T8 build cross-checks (v0.3.0 review counterexamples)
+T8 variant drift: LEMON-DT amp settings missing               PASS  LEMON-DT slot 7 differs from LEMON in ['settings'] but variant.slots does not list it
+T8 variant drift: LEMON-DT scene state changed                PASS  LEMON-DT scene A1 VERSE: slot 2 state differs from LEMON (not in variant.slots)
+T8 tutorial step minFw format                                 PASS  tutorials.json F01: minFw '5.1' must look like 5.1.0
+T8 route id with '--' rejected                                PASS  web route: rig id 'BAD--ID' must be ASCII letters/digits/single hyphens
+T8 project data passes the same cross-checks                  PASS
+
+## T7 web page in a headless browser
+   ## chromium 158.0.8127.36
+     W1 checked 569 block states
+     W9 checked 242 distinct link targets
+     chromium: 1560 assertions
+   ## webkit 26.6
+     W1 checked 569 block states
+     W9 checked 242 distinct link targets
+     webkit: 1560 assertions
+   
+   3120 assertions, 0 failed
+T7 test_web.py exit 0                                         PASS  exit=0
+
+## Summary
+- 87 checks, 87 PASS, 0 FAIL

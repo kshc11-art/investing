@@ -1,0 +1,1212 @@
+#!/usr/bin/env python3
+"""build.py v0.3.0 - the single build of the project.
+
+One source, many outputs. The data under data/ and rigs/ is the only place a
+value is written; this script copies it into the Markdown documents (between
+<!-- BEGIN GENERATED name --> / <!-- END GENERATED name --> markers), writes
+the fully generated documents (11, 12) and builds web/index.html.
+
+Sources
+  rigs/*.rigdesign.json           rig designs (checked by tools/validate_rigdesign.py)
+  data/songs.json                 song metadata, level targets, cues
+  data/presets.json               shared block presets
+  data/checks.json                check tables (E, H, S, X, N, M)
+  data/troubles.json              troubleshooting tables (doc 24)
+  data/tutorials.json             step-by-step procedures (doc 07 12장, web 배우기)
+  data/param_glossary.json        parameter meanings (doc 11, web)
+  data/flexprime_models.json      official model list (doc 11, 12, web)
+  data/block_params_community.json community parameter catalog
+  data/midi_cc.json               MIDI CC list (web)
+
+The build fails (exit 1) on: validator ERRORs, a rig without a song entry or a
+song without a rig, level/LED keys that are not scenes, unknown check/preset
+references, duplicate IDs, empty groups, broken relative links in the docs,
+missing or unknown generated markers.
+
+Usage: python3 tools/build.py            write every output
+       python3 tools/build.py --check    fail if any output is out of date (writes nothing)
+"""
+import argparse
+import glob
+import importlib.util
+import json
+import os
+import re
+import sys
+
+from markdown_it import MarkdownIt
+
+VERSION = "0.3.0"
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+MINUS = "−"
+
+
+def rel(*p):
+    return os.path.join(ROOT, *p)
+
+
+def jload(*p):
+    with open(rel(*p), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def readf(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+spec_v = importlib.util.spec_from_file_location("validate_rigdesign", rel("tools", "validate_rigdesign.py"))
+V = importlib.util.module_from_spec(spec_v)
+spec_v.loader.exec_module(V)
+norm = V.norm
+
+
+# ---------------------------------------------------------------- data ----
+
+def load_all():
+    D = {}
+    models = jload("data", "flexprime_models.json")
+    D["models"] = models["models"]
+    D["modelBy"] = {}
+    for m in D["models"]:
+        D["modelBy"].setdefault(norm(m["name"]), m)
+    cat = {norm(b["block"]): b for b in jload("data", "block_params_community.json")["blocks"]}
+    for off, c in V.CATALOG_ALIAS.items():
+        if c in cat and off not in cat:
+            cat[off] = cat[c]
+    D["cat"] = cat
+    D["rigfiles"] = sorted(glob.glob(rel("rigs", "*.rigdesign.json")))
+    D["rigs"] = {}
+    for f in D["rigfiles"]:
+        d = json.load(open(f, encoding="utf-8"))
+        D["rigs"][d.get("rig")] = d
+    D["songs"] = jload("data", "songs.json")["songs"]
+    D["presets"] = jload("data", "presets.json")["presets"]
+    D["checks"] = jload("data", "checks.json")["groups"]
+    D["troubles"] = jload("data", "troubles.json")["groups"]
+    D["tut"] = jload("data", "tutorials.json")
+    D["tones"] = jload("data", "tones.json")
+    D["gloss"] = jload("data", "param_glossary.json")
+    D["midi"] = jload("data", "midi_cc.json")
+    D["validation"] = V.run(D["rigfiles"], ROOT)
+    D["usedBy"] = {}
+    for rig, d in D["rigs"].items():
+        for b in d["blocks"]:
+            for k in ("block", "model", "modelB", "cab", "cabB", "mic", "micB"):
+                if isinstance(b.get(k), str):
+                    D["usedBy"].setdefault(norm(b[k]), set()).add(rig)
+    return D
+
+
+def spec_of(D, block):
+    return D["cat"].get(norm(block))
+
+
+def gloss_key(D, key, spec=None):
+    """Name of the glossary entry that explains key (exact, B side, '#' pattern), or None."""
+    G = D["gloss"]["keys"]
+    keys = {p["key"] for p in (spec or {}).get("params", [])}
+    if not key:
+        return None
+    if key in G:
+        return key
+    if "Doubling" in keys and key.endswith("2") and key[:-1] in keys and key[:-1] in G:
+        return key[:-1]
+    pat = re.sub(r"\d+$", "#", key)
+    if pat in G:
+        return pat
+    if key.endswith("2") and key[:-1] in G:
+        return key[:-1]
+    return None
+
+
+def gloss_for(D, key, spec=None):
+    k = gloss_key(D, key, spec)
+    return D["gloss"]["keys"][k] if k else None
+
+
+def screen_label(D, block, key):
+    sl = D["gloss"]["screenLabels"].get(block, {})
+    return sl.get(key)
+
+
+def inspired(D, name):
+    m = D["modelBy"].get(norm(name))
+    return re.sub(r"\s+", " ", m["inspiredBy"]).strip() if m and m.get("inspiredBy") else None
+
+
+def fv(v):
+    if isinstance(v, bool):
+        return "On" if v else "Off"
+    if isinstance(v, float):
+        return "%g" % v
+    if v is None:
+        return "기본값"
+    return str(v)
+
+
+def sdb(v):
+    if v is None:
+        return "—"
+    if v == 0:
+        return "0 dB"
+    return ("+%g dB" % v) if v > 0 else ("%s%g dB" % (MINUS, abs(v)))
+
+
+def esc(s):
+    return str(s).replace("|", "/").replace("\n", " ")
+
+
+def song_of(D, rig):
+    for s in D["songs"]:
+        if s["rig"] == rig:
+            return s
+    return None
+
+
+def exp_pedal_of(rigd, slot):
+    exp = rigd.get("expression") or {}
+    for p, cfg in (exp.get("pedals") or {}).items():
+        for t in cfg.get("targets", []):
+            if t.get("slot") == slot:
+                return p
+    return None
+
+
+def control_label(rigd, b):
+    c = b.get("control", "scene")
+    if c == "manual":
+        return "수동 (No Change)"
+    if c == "auto-engage":
+        return "Auto-Engage (EXP %s)" % (exp_pedal_of(rigd, b["slot"]) or "?")
+    return "Scene"
+
+
+def block_title(D, b, with_insp=True):
+    name = b["block"]
+    if b.get("model"):
+        if b.get("modelB"):
+            t = "%s (Switch-Doubling) A: %s / B: %s" % (name, b["model"], b["modelB"])
+        else:
+            t = "%s: %s" % (name, b["model"])
+        if with_insp:
+            ins = [x for x in (inspired(D, b.get("model", "")), inspired(D, b.get("modelB", ""))) if x]
+            if ins:
+                t += " (%s)" % " / ".join(ins)
+        return t
+    if b.get("cab"):
+        if b.get("cabB"):
+            return "%s (Switch-Doubling) A: %s / B: %s" % (name, b["cab"], b["cabB"])
+        return "%s: %s" % (name, b["cab"])
+    ins = inspired(D, name) if with_insp else None
+    return "%s (%s)" % (name, ins) if ins else name
+
+
+def preset_by(D, name):
+    for p in D["presets"]:
+        if p["name"] == name:
+            return p
+    return None
+
+
+def start_values(D, b):
+    parts = []
+    params = b.get("params") or {}
+    shown = set()
+    if b.get("preset"):
+        pre = preset_by(D, b["preset"])
+        over = b.get("overrides") or []
+        s = "프리셋 %s" % b["preset"]
+        if over:
+            s += " (변경: %s)" % ", ".join("%s %s" % (k, fv(params.get(k))) for k in over)
+        parts.append(s)
+        if pre:
+            shown |= set(pre.get("params", {}))
+    for k, v in params.items():
+        if k in shown:
+            continue
+        parts.append("%s %s" % (k, fv(v)))
+    if b.get("mic"):
+        parts.append("Mic %s" % b["mic"] + (" / B Mic %s" % b["micB"] if b.get("micB") else ""))
+    for st in b.get("settings") or []:
+        side = "B " if st.get("side") == "B" else ""
+        val = fv(st.get("value")) if st.get("kind") != "default" else "기본값"
+        unit = (" " + st["unit"]) if st.get("unit") and st.get("value") is not None else ""
+        parts.append("%s%s %s%s" % (side, st["label"], val, unit))
+    for k, v in (b.get("advanced") or {}).items():
+        if k == "OutputGain_dB":
+            parts.append("Output Gain %s (Advanced)" % sdb(v))
+        else:
+            parts.append("%s %s (Advanced)" % (k, fv(v)))
+    return ", ".join(parts) if parts else "기본값"
+
+
+# ------------------------------------------------------- md generators ----
+
+def md_table(header, rows):
+    out = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    for r in rows:
+        out.append("| " + " | ".join(esc(c) for c in r) + " |")
+    return out
+
+
+def gen_rig_blocks(D, rig):
+    d = D["rigs"][rig]
+    rows = []
+    for b in d["blocks"]:
+        rows.append([str(b["slot"]), block_title(D, b), control_label(d, b), b.get("role", ""), start_values(D, b)])
+    lines = ["- 원천: `rigs/%s.rigdesign.json` (%s 블록, 경로 %s, 스위치 %s) — 값은 시작값 [실험값]"
+             % (rig, len(d["blocks"]), d.get("path"), (d.get("footswitch") or {}).get("function", "미지정"))]
+    lines.append("- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세")
+    lines.append("")
+    lines += md_table(["슬롯", "블록 (기기 표기)", "제어", "역할", "시작값 [실험값]"], rows)
+    return lines
+
+
+def scene_state_label(st):
+    return {"O": "O", "X": "X", "-": MINUS}.get(st, "?")
+
+
+def gen_rig_scenes(D, rig):
+    d = D["rigs"][rig]
+    song = song_of(D, rig) or {}
+    names = list(d["scenes"])
+    lines = ["- O = On, X = Off, %s = No Change(수동 블록, 이전 상태 유지), Auto-Engage 블록은 모든 Scene X (Off Pos에서 Off Delay 뒤 바이패스 [공식 S01 4.6.3], 페달을 움직이면 켜짐은 [추론])" % MINUS]
+    lines.append("- Rig 저장 상태 = **%s** (R5) · 스위치 %s" % (d.get("savedScene", "미지정"), (d.get("footswitch") or {}).get("function", "미지정")))
+    lines.append("")
+    rows = []
+    for b in d["blocks"]:
+        lab = "%d %s" % (b["slot"], b["block"])
+        if b.get("preset"):
+            lab += " " + b["preset"]
+        if b.get("control") == "auto-engage":
+            lab += " (Auto)"
+        if b.get("control") == "manual":
+            lab += " (수동)"
+        rows.append([lab] + [scene_state_label(d["scenes"][n].get(str(b["slot"]))) for n in names])
+    if any(b.get("doubling") == "switch" for b in d["blocks"]):
+        rows.append(["Doubling Switch"] + [d["scenes"][n].get("doubling", "?") for n in names])
+    if d.get("path") != "Straight":
+        rows.append(["Path Switch"] + [d["scenes"][n].get("path", "?") for n in names])
+    if song.get("led"):
+        rows.append(["LED 색 (권장)"] + [song["led"].get(n, "—") for n in names])
+    if song.get("levels"):
+        rows.append(["목표 음량 (%s 대비, 목표값)" % song.get("levelRef")] + [sdb(song["levels"].get(n)) for n in names])
+    lines += md_table(["블록"] + names, rows)
+    if song.get("levels"):
+        lines.append("")
+        lines.append("- 목표 음량은 **목표값**이며 측정값이 아님 → 실측은 웹 매뉴얼 Rig 화면에 기록 (허용 ±1 dB) [추론]")
+    return lines
+
+
+def gen_rig_diff(D, a, b):
+    A, B = D["rigs"][a], D["rigs"][b]
+    lines = ["- `%s` 대비 `%s`의 차이 (자동 비교)" % (a, b)]
+    ba = {x["slot"]: x for x in A["blocks"]}
+    bb = {x["slot"]: x for x in B["blocks"]}
+    diffs = []
+    for s in sorted(set(ba) | set(bb)):
+        x, y = ba.get(s), bb.get(s)
+        if x is None or y is None:
+            diffs.append("슬롯 %d: %s → %s" % (s, x and x["block"], y and y["block"]))
+            continue
+        for k in ("block", "control", "model", "modelB", "cab", "cabB", "mic", "micB", "preset", "params", "settings", "advanced"):
+            if x.get(k) != y.get(k):
+                diffs.append("슬롯 %d %s: %s 다름" % (s, x["block"], k))
+    lines.append("- 블록: " + ("동일" if not diffs else "; ".join(diffs)))
+    sdiff = []
+    for n in list(A["scenes"]) + [n for n in B["scenes"] if n not in A["scenes"]]:
+        if n not in B["scenes"]:
+            sdiff.append("%s 없음" % n)
+        elif n not in A["scenes"]:
+            sdiff.append("%s 추가" % n)
+        elif A["scenes"][n] != B["scenes"][n]:
+            ch = [k for k in B["scenes"][n] if A["scenes"][n].get(k) != B["scenes"][n].get(k)]
+            sdiff.append("%s: 슬롯 %s 상태 다름" % (n, ", ".join(ch)))
+    lines.append("- Scene: " + ("동일" if not sdiff else "; ".join(sdiff)))
+    for k in ("footswitch", "tempo", "expression"):
+        if A.get(k) != B.get(k):
+            lines.append("- %s: %s `%s` → %s `%s`" % (k, a, brief(k, A.get(k)), b, brief(k, B.get(k))))
+    return lines
+
+
+def brief(k, v):
+    """One readable line for a footswitch / tempo / expression section (no truncated JSON)."""
+    if not v:
+        return "없음"
+    if k == "footswitch":
+        return " · ".join("%s %s" % (x, v[x]) for x in ("function", "fs2Hold", "fs3Hold") if v.get(x))
+    if k == "tempo":
+        return v.get("mode", "?") + ((" %s BPM" % v["bpm"]) if v.get("bpm") else "")
+    out = [v.get("mode", "?")]
+    for p, cfg in (v.get("pedals") or {}).items():
+        t = ", ".join("%s %s %s~%s%%" % (x.get("slot"), x.get("param") or "?", x.get("heel"), x.get("toe")) for x in cfg.get("targets", []))
+        extra = (" Off Pos %s %s ms" % (cfg.get("offPos"), cfg.get("offDelay_ms"))) if cfg.get("offPos") else ""
+        out.append("EXP %s: %s%s" % (p, t or "할당 없음", extra))
+    return " · ".join(out)
+
+
+def section_name(m):
+    return re.sub(r"\s*\(.*$", "", m["section"].strip()).title() if m else "—"
+
+
+def gen_hysteria_chain(D, rig="HYSTERIA"):
+    d = D["rigs"][rig]
+    names = list(d["scenes"])
+    rows = []
+    for b in d["blocks"]:
+        on = [n.split()[0] for n in names if d["scenes"][n].get(str(b["slot"])) == "O"]
+        if b.get("control") == "auto-engage":
+            where = "페달 조작 시만 (Auto-Engage)"
+        elif b.get("doubling") == "switch":
+            a_ = [n.split()[0] for n in names if d["scenes"][n].get(str(b["slot"])) == "O" and d["scenes"][n].get("doubling") == "A"]
+            b_ = [n.split()[0] for n in names if d["scenes"][n].get(str(b["slot"])) == "O" and d["scenes"][n].get("doubling") == "B"]
+            where = "A: %s / B: %s" % ("·".join(a_) or "—", "·".join(b_) or "—")
+        else:
+            where = "·".join(on) or "없음"
+        m = D["modelBy"].get(norm(b.get("model") or b.get("cab") or b["block"]))
+        target = []
+        for k in ("model", "modelB", "cab", "cabB"):
+            if b.get(k):
+                target.append(("B: " if k.endswith("B") else ("A: " if b.get("doubling") else "")) + (inspired(D, b[k]) or "—"))
+        if not target:
+            target = [inspired(D, b["block"]) or "—"]
+        rows.append([str(b["slot"]), "%s > **%s**" % (section_name(m), block_title(D, b, with_insp=False)), " / ".join(target), b.get("role", ""), where])
+    return ["- 원천: `rigs/%s.rigdesign.json` · 모델링 대상은 공식 모델 목록의 Inspired by [공식 S04 (이 문서 15장 번호)]" % rig, ""] + \
+        md_table(["슬롯", "블록 분류 > 모델(화면명)", "모델링 대상", "존재 이유", "켜지는 Scene"], rows)
+
+
+def param_rows(D, b):
+    spec = spec_of(D, b["block"])
+    pspecs = {p["key"]: p for p in (spec or {}).get("params", [])}
+    notes = b.get("paramNotes") or {}
+    dbl = b.get("doubling") == "switch"
+    rows = []
+    if b.get("cab"):
+        rows.append(["Cab Type" + (" (A)" if dbl else ""), "CabType", b["cab"], "옵션", ""])
+        if b.get("cabB"):
+            rows.append(["Cab Type (B)", "CabType2", b["cabB"], "옵션", ""])
+    if b.get("mic"):
+        rows.append(["Mic Type" + (" (A)" if dbl else ""), "MicType", b["mic"], "옵션", ""])
+        if b.get("micB"):
+            rows.append(["Mic Type (B)", "MicType2", b["micB"], "옵션", ""])
+    if b.get("model"):
+        rows.append(["Model" + (" (A)" if dbl else ""), "Type", b["model"], "옵션", ""])
+        if b.get("modelB"):
+            rows.append(["Model (B)", "Type2", b["modelB"], "옵션", ""])
+    for k, v in (b.get("params") or {}).items():
+        ps = pspecs.get(k, {})
+        if ps.get("options"):
+            rng = "옵션 %d개" % len(ps["options"])
+        elif "min" in ps:
+            lo, hi = sorted((ps["min"], ps["max"]))
+            rng = "%g ~ %g" % (lo, hi)
+        else:
+            rng = "On/Off" if ps.get("type") == "boolean" else "—"
+        g = gloss_for(D, k, spec) or {}
+        lab = screen_label(D, b["block"], k) or "화면 확인"
+        side = ""
+        if dbl and k.endswith("2") and k[:-1] in pspecs:
+            side = " (B)"
+        elif dbl and (k + "2") in pspecs:
+            side = " (A)"
+        unit = g.get("unit", "")
+        show_unit = unit and "옵션" not in rng and unit != rng and not unit.startswith("On/Off")
+        rows.append([lab + side, k, fv(v), rng + ((" · " + unit) if show_unit else ""), notes.get(k, "")])
+    for st in b.get("settings") or []:
+        side = " (B)" if st.get("side") == "B" else (" (A)" if dbl else "")
+        val = "기본값" if st.get("kind") == "default" else fv(st.get("value")) + ((" " + st["unit"]) if st.get("unit") else "")
+        rows.append([st["label"] + side, st.get("key") or "미확인", val, "—", (st.get("note") or "") + " · " + st.get("verification", "UNVERIFIED")])
+    for k, v in (b.get("advanced") or {}).items():
+        rows.append(["Output Gain (Advanced Block Edit) [공식 S01]" if k == "OutputGain_dB" else k, "—", sdb(v) if k == "OutputGain_dB" else fv(v),
+                     "−12.0 ~ +12.0 dB" if k == "OutputGain_dB" else "—", "더블링 등으로 커지는 체감 음량 보정" if k == "OutputGain_dB" else ""])
+    return rows
+
+
+def gen_rig_params(D, rig, cat_src="S12"):
+    d = D["rigs"][rig]
+    lines = ["- 원천: `rigs/%s.rigdesign.json` — 모든 값은 시작값 [실험값/추론], 범위는 커뮤니티 카탈로그 기준 [커뮤니티 %s]" % (rig, cat_src),
+             "- 화면 라벨은 확인된 것만 표기 (나머지 \"화면 확인\"), 단위의 \"추정\" 표기는 범위에서 짐작한 것", ""]
+    io = d.get("io") or {}
+    for k, title in (("input", "입력(Input) — 메인 화면 In 아이콘 두 번 탭 [공식 S01]"),):
+        if io.get(k):
+            lines += ["**%s**" % title, ""] + md_table(["화면 라벨", "값", "비고"], [[s["label"], fv(s["value"]) + " " + s.get("unit", ""), s.get("note", "")] for s in io[k]]) + [""]
+    for b in d["blocks"]:
+        lines += ["**슬롯 %d — %s**%s" % (b["slot"], block_title(D, b, with_insp=False), (" · 프리셋 " + b["preset"]) if b.get("preset") else ""), ""]
+        rows = param_rows(D, b)
+        lines += (md_table(["화면 라벨", "내부 키", "값", "범위 (카탈로그)", "비고"], rows) if rows else ["- 설정 없음 (기본값)"]) + [""]
+    if io.get("output"):
+        lines += ["**출력(Out) — Out 아이콘 두 번 탭 [공식 S01]**", ""] + md_table(["화면 라벨", "값", "비고"], [[s["label"], fv(s["value"]) + " " + s.get("unit", ""), s.get("note", "")] for s in io["output"]])
+    return lines
+
+
+def gen_cues(D, rig):
+    s = song_of(D, rig)
+    lines = md_table(["순서", "구간", "누를 스위치"], s.get("cueSheet", []))
+    if s.get("cueSheetNote"):
+        lines += ["", "- " + s["cueSheetNote"]]
+    return lines
+
+
+def gen_checks(D, gid):
+    g = [x for x in D["checks"] if x["id"] == gid][0]
+    rows = [[it["id"]] + it["cells"] for it in g["items"]]
+    lines = ["- 원천: `data/checks.json` 그룹 %s — 결과(통과·실패·측정값·환경·증거)는 웹 매뉴얼에서 기록해 내보냄" % gid, ""]
+    lines += md_table(["ID"] + g["columns"], rows)
+    per = [it["id"] for it in g["items"] if it.get("perRig")]
+    if per:
+        lines += ["", "- Rig마다 따로 기록하는 항목 (체크 1개로 전 Rig 완료가 아님): %s" % ", ".join(per)]
+    return lines
+
+
+def gen_troubles(D, idx):
+    g = D["troubles"][idx - 1]
+    return md_table(["ID"] + g["columns"], [[it["id"]] + it["cells"] for it in g["items"]])
+
+
+def gen_presets(D):
+    rows = []
+    for p in D["presets"]:
+        users = sorted(r for r, d in D["rigs"].items() if any(b.get("preset") == p["name"] for b in d["blocks"]))
+        prm = ", ".join("%s %s" % (k, fv(v)) for k, v in p.get("params", {}).items())
+        desc = p.get("desc", "")
+        if p.get("pending"):
+            desc += " — " + p["pending"]
+        rows.append([p["name"], p["block"], "%s (%s)" % (desc, prm), p.get("use", ""), ", ".join(users) or "—"])
+    return ["- 원천: `data/presets.json` — 같은 이름은 모든 Rig에서 같은 값 (검사기 E-PRESET-VALUE), 값이 다르면 변형 이름(PRE-LOW-70 등)", ""] + \
+        md_table(["프리셋 이름", "블록", "설정 [실험값]", "용도", "쓰는 Rig"], rows)
+
+
+def gen_validation(D):
+    rows = []
+    for x in D["validation"]:
+        s = x["summary"]
+        w = "; ".join("%s %s" % (i["code"], i["msg"][:90]) for i in x["items"] if i["level"] == "WARN") or "—"
+        rows.append([x["rig"], s["verdict"], s["SCHEMA"], s["CATALOG"], s["RULES"], s.get("minFw") or "—", w])
+    errs = sum(x["summary"]["errors"] for x in D["validation"])
+    return ["- 실행: `python3 tools/validate_rigdesign.py` (v%s), ERROR %d건 — 모든 Rig의 DEVICE SUPPORT = UNKNOWN, HARDWARE = TEST REQUIRED" % (V.VERSION, errs),
+            "- 판정 단계: SCHEMA(구조·자료형·중복 키·증거) → CATALOG(이름·분류·파라미터·프리셋) → RULES(Scene R2~R6·Bank·더블링·익스프레션·템포·펌웨어)",
+            "- 최소 FW = 쓰는 모델·기능이 처음 들어온 펌웨어(릴리스 노트 S02~S05, I-FW 항목) — 기기 확인 아님", ""] + \
+        md_table(["Rig", "판정", "SCHEMA", "CATALOG", "RULES", "최소 FW", "WARN"], rows) + \
+        ["", "- 부정 입력 fixture 시험: `python3 tests/run_tests.py` → tests/results/latest.txt"]
+
+
+def gen_rigsummary(D):
+    rows = []
+    vby = {x["rig"]: x["summary"]["verdict"] for x in D["validation"]}
+    fwby = {x["rig"]: x["summary"].get("minFw") or "—" for x in D["validation"]}
+    for rig, d in D["rigs"].items():
+        rows.append([rig, d.get("path", ""), str(len(d["blocks"])), str(len(d["scenes"])),
+                     ", ".join(str(b["slot"]) for b in d["blocks"] if b.get("doubling") == "switch") or "—",
+                     ", ".join("%d %s" % (b["slot"], b["block"]) for b in d["blocks"] if b.get("control") == "auto-engage") or "—",
+                     ", ".join("%d %s" % (b["slot"], b["block"]) for b in d["blocks"] if b.get("control") == "manual") or "—",
+                     (d.get("footswitch") or {}).get("function", "—"), fwby.get(rig, "—"), vby.get(rig, "—")])
+    return md_table(["Rig", "경로", "블록", "Scene", "Switch-Doubling 슬롯", "Auto-Engage", "수동 블록", "스위치 방식",
+                     "최소 펌웨어 (I-FW)", "정적 검사"], rows)
+
+
+def gen_tutorials(D):
+    T = D["tut"]
+    lines = []
+    for ci, cat in enumerate(T["order"], 1):
+        lines += ["### 12.%d %s" % (ci, T["categories"][cat]), ""]
+        for t in [x for x in T["tutorials"] if x["cat"] == cat]:
+            lines += ["#### %s %s%s" % (t["id"], t["title"], (" (펌웨어 %s 이상)" % t["minFw"]) if t.get("minFw") else ""), ""]
+            lines += ["- 무엇: " + t["what"], "- 왜: " + t["why"], "- 메뉴: " + t["menu"], "- 단계"]
+            for i, s in enumerate(t["steps"], 1):
+                lines.append("  %d. %s%s → 성공: %s / 안 되면: %s" % (i, s["do"], (" (펌웨어 %s 이상)" % s["minFw"]) if s.get("minFw") else "",
+                                                               s["ok"], s["fail"]))
+            if t.get("values"):
+                lines.append("- 값의 의미")
+                lines += ["  - %s: %s" % (v["name"], v["meaning"]) for v in t["values"]]
+            lines.append("- 예상 결과: " + t["expect"])
+            if t.get("conflicts"):
+                lines.append("- 충돌·주의")
+                lines += ["  - " + c for c in t["conflicts"]]
+            lines.append("- 근거: %s · 검증: %s%s" % (", ".join(t["sources"]), t["verify"],
+                                                      (" · 실기 항목 " + ", ".join(t["hw"])) if t.get("hw") else ""))
+            lines.append("")
+    return lines
+
+
+AMP_CATS = {"amplifier", "revalver-amp-models"}
+CAB_CATS = {"cabinet", "revalver-cabs"}
+MIC_CATS = {"microphone", "revalver-cab-mics"}
+
+
+def tone_chain(D, t):
+    parts = ["%s (%s)" % (n, s) for n, s in t["pre"]]
+    parts.append("**Amp %s** (%s)" % (t["amp"][0], t["amp"][1]))
+    parts.append("**Cab %s** · %s · %s" % (t["cab"][0], t["cab"][1], t["cab"][2]))
+    parts += ["%s (%s)" % (n, s) for n, s in t["post"]]
+    return " → ".join(parts)
+
+
+def gen_tones(D):
+    T = D["tones"]
+    c = T["common"]
+    L = ["- 원천: `data/tones.json` (%d종) — 블록·앰프·캐비닛·마이크 이름은 build.py가 공식 목록과 대조, 값은 모두 시작값 [실험값], 소리는 HARDWARE TEST REQUIRED" % len(T["tones"]),
+         "- 서식: 요약 서식 (레시피마다 목적·픽업·기타 노브·튜닝·체인·시작값·익스프레션·스테레오·DSP·주의). 아래 공통 항목은 모든 레시피에 적용", ""]
+    for k, label in (("input", "Input"), ("gate", "Gate"), ("output", "Output·음량 정합"), ("room", "THR 보정"), ("thr", "THR-II AUX"),
+                     ("realAmp", "일반 기타 앰프 연결 시"), ("verify", "검증 절차"), ("scenes", "Scene")):
+        L.append("- %s: %s" % (label, c[k]))
+    L.append("")
+    for g, title in T["groups"].items():
+        items = [t for t in T["tones"] if t["group"] == g]
+        L += ["### 6.%d %s — %d종" % (list(T["groups"]).index(g) + 1, title, len(items)), ""]
+        L += md_table(["ID", "음색", "목적", "앰프 (원본)", "픽업 · 기타", "DSP"],
+                      [[t["id"], t["name"], t["purpose"], "%s (%s)" % (t["amp"][0], inspired(D, t["amp"][0]) or "—"), "%s · %s" % (t["pickup"], t["guitar"]), t["dsp"]] for t in items])
+        L.append("")
+        for t in items:
+            L += ["#### %s %s" % (t["id"], t["name"]), "",
+                  "- 체인: " + tone_chain(D, t),
+                  "- 튜닝: %s%s" % (t["tuning"], (" · 가상 튜닝: " + t["virtual"]) if t.get("virtual") else ""),
+                  "- 익스프레션: %s · 스테레오: %s · DSP 예상: %s [추론]" % (t["exp"], t["stereo"], t["dsp"]),
+                  "- 주의: " + t["note"], ""]
+    return L
+
+
+def check_tones(D, errors):
+    ids = [t["id"] for t in D["tones"]["tones"]]
+    if len(set(ids)) != len(ids):
+        errors.append("tones.json: duplicate IDs")
+    for t in D["tones"]["tones"]:
+        if t["group"] not in D["tones"]["groups"]:
+            errors.append("tones.json %s: unknown group" % t["id"])
+        for name, _ in t["pre"] + t["post"]:
+            if norm(name) not in D["modelBy"] and norm(name) not in D["cat"]:
+                errors.append("tones.json %s: block %r not in the official list or catalog" % (t["id"], name))
+        for key, cats, what in ((t["amp"][0], AMP_CATS, "amp"), (t["cab"][0], CAB_CATS, "cab"), (t["cab"][1], MIC_CATS, "mic")):
+            m = D["modelBy"].get(norm(key))
+            if not m or m["categoryClass"] not in cats:
+                errors.append("tones.json %s: %s %r is not a %s model in the official list" % (t["id"], what, key, what))
+
+
+REGIONS = [
+    ("04_GUITAR_SETUP_AND_DIAGNOSTICS.md", "checks:E", lambda D: gen_checks(D, "E")),
+    ("25_VALIDATION_REPORT.md", "checks:H", lambda D: gen_checks(D, "H")),
+    ("25_VALIDATION_REPORT.md", "validation:summary", gen_validation),
+    ("19_SONG_TONE_LIBRARY.md", "checks:S", lambda D: gen_checks(D, "S")),
+    ("16_EXPRESSION_PEDAL.md", "checks:X", lambda D: gen_checks(D, "X")),
+    ("18_NAM_CLONE_IR.md", "checks:N", lambda D: gen_checks(D, "N")),
+    ("20_MAP_OF_THE_PROBLEMATIQUE.md", "checks:M", lambda D: gen_checks(D, "M")),
+    ("19_SONG_TONE_LIBRARY.md", "presets", gen_presets),
+    ("19_SONG_TONE_LIBRARY.md", "rigdiff:LEMON:LEMON-DT", lambda D: gen_rig_diff(D, "LEMON", "LEMON-DT")),
+    ("14_MASTER_RIG_DESIGN.md", "rig:MASTER-D:blocks", lambda D: gen_rig_blocks(D, "MASTER-D")),
+    ("14_MASTER_RIG_DESIGN.md", "rig:MASTER-D:scenes", lambda D: gen_rig_scenes(D, "MASTER-D")),
+    ("20_MAP_OF_THE_PROBLEMATIQUE.md", "rig:MOTP:blocks", lambda D: gen_rig_blocks(D, "MOTP")),
+    ("20_MAP_OF_THE_PROBLEMATIQUE.md", "rig:MOTP:scenes", lambda D: gen_rig_scenes(D, "MOTP")),
+    ("rigs/HYSTERIA.md", "rig:HYSTERIA:chain", gen_hysteria_chain),
+    ("rigs/HYSTERIA.md", "rig:HYSTERIA:params", lambda D: gen_rig_params(D, "HYSTERIA", "S25 (이 문서 15장 번호)")),
+    ("rigs/HYSTERIA.md", "rig:HYSTERIA:scenes", lambda D: gen_rig_scenes(D, "HYSTERIA")),
+    ("rigs/HYSTERIA.md", "song:HYSTERIA:cues", lambda D: gen_cues(D, "HYSTERIA")),
+    ("13_CORE_RIG_LIBRARY.md", "rig:CORE-ALT-LITE:blocks", lambda D: gen_rig_blocks(D, "CORE-ALT-LITE")),
+    ("13_CORE_RIG_LIBRARY.md", "rig:CORE-ALT-LITE:scenes", lambda D: gen_rig_scenes(D, "CORE-ALT-LITE")),
+    ("13_CORE_RIG_LIBRARY.md", "rigdiff:CORE-ALT-LITE:CORE-ALT-LITE-6", lambda D: gen_rig_diff(D, "CORE-ALT-LITE", "CORE-ALT-LITE-6")),
+    ("13_CORE_RIG_LIBRARY.md", "rig:CORE-ALT-LITE-6:scenes", lambda D: gen_rig_scenes(D, "CORE-ALT-LITE-6")),
+    ("09_SIGNAL_CHAIN_ENGINEERING.md", "rigsummary", gen_rigsummary),
+    ("07_FLEX_PRIME_MANUAL.md", "tutorials", gen_tutorials),
+    ("13_CORE_RIG_LIBRARY.md", "tones", gen_tones),
+]
+for _rig in ("LEMON", "YOU", "ANNIE", "ASSASSIN"):
+    REGIONS.append(("19_SONG_TONE_LIBRARY.md", "rig:%s:blocks" % _rig, (lambda r: lambda D: gen_rig_blocks(D, r))(_rig)))
+    REGIONS.append(("19_SONG_TONE_LIBRARY.md", "rig:%s:scenes" % _rig, (lambda r: lambda D: gen_rig_scenes(D, r))(_rig)))
+for _k in range(1, 5):
+    REGIONS.append(("24_TROUBLESHOOTING.md", "troubles:%d" % _k, (lambda k: lambda D: gen_troubles(D, k))(_k)))
+
+MARK_RE = re.compile(r"<!-- (BEGIN|END) GENERATED ([^ ]+) -->")
+
+
+def apply_regions(D, errors):
+    by_file = {}
+    for f, name, fn in REGIONS:
+        by_file.setdefault(f, []).append((name, fn))
+    out = {}
+    for f, regs in by_file.items():
+        text = readf(rel(f))
+        names = {n for n, _ in regs}
+        found = MARK_RE.findall(text)
+        for kind, n in found:
+            if n not in names:
+                errors.append("%s: unknown generated marker %s" % (f, n))
+        for name, fn in regs:
+            b = "<!-- BEGIN GENERATED %s -->" % name
+            e = "<!-- END GENERATED %s -->" % name
+            if text.count(b) != 1 or text.count(e) != 1:
+                errors.append("%s: marker %s missing or repeated" % (f, name))
+                continue
+            i = text.index(b) + len(b)
+            j = text.index(e)
+            body = "\n".join(fn(D))
+            text = text[:i] + "\n" + body + "\n" + text[j:]
+        out[f] = text
+    return out
+
+
+# ------------------------------------------------------ doc 11 and 12 ----
+
+USE_NOTES = {
+    "graycomp": "상시 컴프의 기본값, 클린 아르페지오 균일화 (공통 프리셋 COMP-ROSS)",
+    "dyniiicomp": "수치형 컴프 (Threshold·Ratio·Attack) — 6번 줄 피크 다듬기 실험(10 문서 3.3)",
+    "paraeq": "PRE-LOW·ROOM-THR·ROOM-FLAT 공통 프리셋, Band1·Band4만 형식 선택, Band2·3은 Peak 고정",
+    "graphiceq": "LEAD+3 (솔로 음량 목표 +3 dB) 공통 프리셋",
+    "palaceod": "부스트·OD 겸용, 리듬 드라이브 (5.0.0~)",
+    "jimmyod": "투명한 OD, 리드 추가 게인 (5.0.0~)",
+    "kdrive": "가벼운 크런치·부스트",
+    "trifuzz": "두꺼운 퍼즈 — Muse 계열 퍼즈 근사(Fuzz Factory 모델 없음)",
+    "roundfuzz": "빈티지 퍼즈, 솔로용",
+    "octfuzz": "옥타브 업 퍼즈 — 옥타브 느낌이 필요한 리프",
+    "tapeecho": "기본 딜레이, Sync 시 점8분음표는 3/16 표기",
+    "bbddelay": "모듈레이션 딜레이, Mode는 5.1.0 추가(카탈로그에 없음)",
+    "stereodoubler": "좌우 더블링 — 원곡 L/R 두 기타 대체, 모노 출력에서는 위상 주의",
+    "airreverb": "기본 리버브 (Room·Hall 등 8모드)",
+    "elevenreverb": "모드가 많은 리버브 (Concert Hall 등) — LEMON 현악 홀",
+    "shimmer": "옥타브 잔향 패드, CPU 확인",
+    "cverb": "컨볼루션 리버브 — Rig당 1개만",
+    "c2chorus": "얕은 클린 코러스",
+    "detune": "듀얼 디튠 — 현악 합주 같은 두께",
+    "vibrato": "피치 비브라토 — annie. 로파이 흔들림",
+    "airvibrato": "모양(Shape)·오프셋까지 조절되는 비브라토",
+    "flanger": "Map of the Problematique 플랜징",
+    "blackwah": "와우 — 위치 파라미터 이름은 덤프에 없음(16 문서 X-04)",
+    "wham": "와미 (+1 Oct·Dive 등) — Auto-Engage로 페달을 쓸 때만 켬 (켜지는 조건은 [추론])",
+    "chordwham": "폴리포닉 와미 — Hysteria 코러스 피치 흔들기",
+    "octaves": "옥타브 아래 (OC-2) — 베이스 리프·저음 보강",
+    "octavesup": "옥타브 위 겹침",
+    "droptune": "가상 다운 튜닝 (모든 줄 함께), Refined/Legacy는 5.0.1~",
+    "smartharm": "키·스케일 기반 화음 — 2성부 선율",
+    "hybridsynth": "기타 → 신스, 아르페지에이터(4.0.0~) — LEMON 현악 패드, MOTP 아르페지오",
+    "killseq": "리듬 게이트 + 피치 모듈레이션(Toggle +12 등) — MOTP 옥타브 토글",
+    "splicer": "리듬 슬라이스 효과",
+    "autoswell": "자동 볼륨 스웰 — 바이올린처럼 어택 제거 (LEMON B1)",
+    "hold": "프리즈 — 화음을 붙잡아 패드처럼",
+    "volume": "볼륨 페달 블록 — Engage Tuner when Vol. is at 0% 설정 주의",
+    "feedback": "앰프 피드백 흉내 (Unity·4th·5th·Octave)",
+    "gate": "노이즈 게이트",
+}
+SKIP_SECTIONS = ("AMP MODELS", "CAB MODELS", "CAB MICS", "REVALVER CABS", "IMPULSE RESPONSE", "VOCAL FX")
+SKIP_KEYS = {"In-Bus", "Out-Bus"}
+
+
+def effect_models(D):
+    return [m for m in D["models"] if not any(s in m["section"] for s in SKIP_SECTIONS)]
+
+
+def gen_doc11(D):
+    ms = effect_models(D)
+    secs = {}
+    for m in ms:
+        secs.setdefault(m["section"].strip(), []).append(m)
+    with_spec = sum(1 for m in ms if spec_of(D, m["name"]))
+    L = ["# 11_EFFECTS_ENCYCLOPEDIA — 이펙트 사전 (v%s)" % VERSION, "",
+         "- 문서 버전: v%s (2026-11-28), `tools/build.py`가 데이터에서 생성 — 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성" % VERSION,
+         "- 수록 모델: **%d개** (이펙트 분류, 아래 표 행 수에서 계산), 파라미터 카탈로그가 있는 모델 %d개" % (len(ms), with_spec),
+         "- 필드 구분",
+         "  - 모델 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07]",
+         "  - Flex Prime 지원: 모델별로 공식 확인되지 않음 → 전 모델 \"미확인\" (FAQ: 보컬 FX 없음, 그 외 목록 동일 여부 [실기확인])",
+         "  - 내부 키·범위: 커뮤니티 덤프(HeadRush Core) [커뮤니티 S12] — 화면 라벨·단위와 다를 수 있음",
+         "  - 화면명: 매뉴얼·모델 가이드에서 확인된 것만, 나머지 \"—\"",
+         "  - 의미·반응: 일반 원리 [추론] (data/param_glossary.json) — Flex DSP 실측이 아님",
+         "  - 쓰는 Rig: rigs/*.rigdesign.json에서 자동 집계, 메모: 프로젝트 사용 조언 [추론]",
+         "- 앰프·캐비닛·마이크·IR은 12 문서, 웹 매뉴얼 배우기 > 이펙터 사전에서 검색·비교", ""]
+    for sec, items in secs.items():
+        L += ["## %s — %d개" % (re.sub(r"\s*\(\d+\)\s*$", "", sec), len(items)), ""]
+        for m in items:
+            k = norm(m["name"])
+            spec = spec_of(D, m["name"])
+            fw = " · 펌웨어 %s~" % m["addedInFirmware"] if m.get("addedInFirmware") else ""
+            use = ", ".join(sorted(D["usedBy"].get(k, []))) or "—"
+            L += ["### %s" % m["name"], "",
+                  "- Inspired by: %s%s · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: %s" % (inspired(D, m["name"]) or "—", fw, use)]
+            if USE_NOTES.get(k):
+                L.append("- 메모: " + USE_NOTES[k])
+            if not spec:
+                L += ["- 파라미터: 카탈로그 없음 (기기 화면에서 확인)", ""]
+                continue
+            rows = []
+            for p in spec["params"]:
+                if p["key"] in SKIP_KEYS:
+                    continue
+                g = gloss_for(D, p["key"], spec) or {}
+                if p.get("options"):
+                    rng = "%s" % "·".join(p["options"][:6]) + ("·… (%d개)" % len(p["options"]) if len(p["options"]) > 6 else "")
+                elif "min" in p:
+                    lo, hi = sorted((p["min"], p["max"]))
+                    rng = "%g ~ %g" % (lo, hi)
+                else:
+                    rng = "On/Off" if p.get("type") == "boolean" else (p.get("type") or "—")
+                rows.append([p["key"], screen_label(D, m["name"], p["key"]) or "—", rng, g.get("unit", "단위 미확인"),
+                             g.get("meaning", "—"), g.get("response", "—")])
+            L += [""] + md_table(["내부 키", "화면명", "범위·옵션", "단위", "의미 [추론]", "음향 반응 [추론]"], rows) + [""]
+    return "\n".join(L).rstrip() + "\n"
+
+
+AMP_SECTIONS = [("HEADRUSH AMP MODELS", "HeadRush 앰프 모델", "Amp 블록"), ("REVALVER AMP MODELS", "ReValver 앰프 모델", "ReValver Amp 블록"),
+                ("HEADRUSH CAB MODELS", "HeadRush 캐비닛", "Cab 블록"), ("HEADRUSH CAB MICS", "HeadRush 캐비닛 마이크", "Cab 블록 Mic Type"),
+                ("REVALVER CABS", "ReValver 캐비닛", "ReValver Cab 블록"), ("REVALVER CAB MICS", "ReValver 캐비닛 마이크", "ReValver Cab 블록"),
+                ("CHOPTONES IMPULSE RESPONSE", "ChopTones IR", "IR 블록"), ("HEADRUSH IMPULSE RESPONSE", "HeadRush IR 묶음", "IR 블록")]
+
+
+def gen_doc12(D):
+    L = ["# 12_AMP_AND_CAB_DATABASE — 앰프·캐비닛·마이크·IR 목록 (v%s)" % VERSION, "",
+         "- 문서 버전: v%s (2026-11-28, 신규), `tools/build.py`가 data/flexprime_models.json에서 생성" % VERSION,
+         "- 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07] — Flex Prime 지원은 모델별 미확인 [실기확인]",
+         "- 쓰는 Rig와 역할: rigs/*.rigdesign.json에서 자동 집계",
+         "- 고르는 순서 [추론]: ① 곡의 원래 앰프 계열(Inspired by) → ② 게인 구간(클린/크런치/하이게인) → ③ 캐비닛 크기(1x12 = 가볍고 중역, 4x12 = 저역·압력) → ④ 마이크(Dyn = 단단한 중역, Ribbon = 부드러운 고역)",
+         "- 6번 현 부풂이 있으면 4x12·저역 강한 모델보다 1x12/2x12부터 비교 (04 E09) [추론]", ""]
+    for key, title, blk in AMP_SECTIONS:
+        items = [m for m in D["models"] if m["section"].strip().startswith(key)]
+        if not items:
+            continue
+        L += ["## %s — %d개 (%s)" % (title, len(items), blk), ""]
+        rows = []
+        for m in items:
+            k = norm(m["name"])
+            roles = []
+            for rig, d in D["rigs"].items():
+                for b in d["blocks"]:
+                    if k in (norm(b.get("model", "")), norm(b.get("modelB", "")), norm(b.get("cab", "")), norm(b.get("cabB", "")),
+                             norm(b.get("mic", "")), norm(b.get("micB", ""))):
+                        roles.append("%s %d" % (rig, b["slot"]))
+            rows.append([m["name"] + ((" (fw %s~)" % m["addedInFirmware"]) if m.get("addedInFirmware") else ""),
+                         inspired(D, m["name"]) or "—", ", ".join(sorted(set(roles))) or "—"])
+        L += md_table(["모델", "Inspired by", "쓰는 Rig 슬롯"], rows) + [""]
+    counts = jload("data", "flexprime_models.json")["sectionCounts"]
+    rows = []
+    for key, title, blk in AMP_SECTIONS:
+        n = sum(1 for m in D["models"] if m["section"].strip().startswith(key))
+        hdr = [v for k, v in counts.items() if k.strip().startswith(key)]
+        hv = hdr[0] if hdr else None
+        rows.append([title, str(n), "—" if hv is None else str(hv),
+                     "같음" if hv == n else ("헤더에 개수 없음" if hv is None else "차이 %+d — 25 문서 1장 (펌웨어 추가 모델·분류 확인)" % (n - hv))])
+    L += ["## 수량 확인 (표 행 수 vs 공식 페이지 섹션 헤더)", ""] + md_table(["섹션", "표 행 수", "헤더 수", "판정"], rows)
+    return "\n".join(L).rstrip() + "\n"
+
+
+# ------------------------------------------------------------ web data ----
+
+DOUBLE_BLOCKS = {"amp", "revalveramp", "cab", "revalvercab", "ir", "ir1024samples", "ir2048samples"}
+
+
+def side_view(D, b, side):
+    """Resolve what the block holds on side A or B (R05). None when the block has no B side."""
+    spec = spec_of(D, b["block"])
+    pspecs = {p["key"]: p for p in (spec or {}).get("params", [])}
+    dbl = b.get("doubling") == "switch"
+    if side == "B" and not dbl:
+        return None
+    v = {"side": side, "unset": []}
+    if b.get("model") or b.get("modelB"):
+        v["model"] = b.get("model") if side == "A" else b.get("modelB")
+        if v["model"] is None:
+            v["unset"].append("model")
+        v["modelInsp"] = inspired(D, v["model"] or "")
+    if b.get("cab") or b.get("cabB"):
+        v["cab"] = b.get("cab") if side == "A" else b.get("cabB")
+        if v["cab"] is None:
+            v["unset"].append("cab")
+        v["cabInsp"] = inspired(D, v["cab"] or "")
+    if norm(b["block"]) in ("cab", "revalvercab"):
+        v["mic"] = b.get("mic") if side == "A" else b.get("micB")
+        if v["mic"] is None:
+            v["unset"].append("mic")
+    ps = []
+    for k, val in (b.get("params") or {}).items():
+        is_b = dbl and k.endswith("2") and k[:-1] in pspecs and norm(b["block"]) in DOUBLE_BLOCKS
+        if (side == "B") != is_b:
+            continue
+        sp = pspecs.get(k, {})
+        g = gloss_for(D, k, spec) or {}
+        rng = None
+        if "min" in sp and not sp.get("options"):
+            rng = sorted((sp["min"], sp["max"]))
+        ps.append({"key": k, "label": screen_label(D, b["block"], k), "value": val, "unit": g.get("unit"),
+                   "kind": "unknown", "range": rng, "nopt": len(sp.get("options") or []) or None, "g": gloss_key(D, k, spec),
+                   "note": (b.get("paramNotes") or {}).get(k), "ver": "UNVERIFIED", "src": "rig"})
+    for st in b.get("settings") or []:
+        if st.get("side", "A") != side:
+            continue
+        ps.append({"key": st.get("key"), "label": st["label"], "value": st.get("value"), "unit": st.get("unit"),
+                   "kind": st.get("kind"), "range": None, "nopt": None, "g": gloss_key(D, st.get("key") or st["label"], spec),
+                   "note": st.get("note"), "ver": st.get("verification", "UNVERIFIED"), "src": st.get("source"),
+                   "ev": st.get("evidence")})
+    v["params"] = ps
+    if side == "B" and not ps:
+        v["unset"].append("params")
+    return v
+
+
+def web_rigs(D):
+    out = []
+    vres = {x["rig"]: x for x in D["validation"]}
+    for rig, d in D["rigs"].items():
+        song = song_of(D, rig) or {}
+        blocks = []
+        for b in d["blocks"]:
+            blocks.append({"slot": b["slot"], "block": b["block"], "title": block_title(D, b, with_insp=False),
+                           "insp": inspired(D, b["block"]), "control": b.get("control", "scene"), "ctlLabel": control_label(d, b),
+                           "role": b.get("role", ""), "preset": b.get("preset"), "overrides": b.get("overrides") or [],
+                           "doubling": b.get("doubling") == "switch", "note": b.get("note"),
+                           "advanced": [{"key": k, "value": v} for k, v in (b.get("advanced") or {}).items()],
+                           "sides": {"A": side_view(D, b, "A"), "B": side_view(D, b, "B")},
+                           "dep": V.DEPENDENCY.get(norm(b["block"])), "pedal": exp_pedal_of(d, b["slot"]),
+                           "start": start_values(D, b)})
+        scenes = []
+        for n, st in d["scenes"].items():
+            m = V.SCENE_RE.match(n)
+            scenes.append({"name": n, "bank": m.group(1) if m else "?", "pos": int(m.group(2)) if m else 0,
+                           "states": {k: v for k, v in st.items() if k.isdigit()}, "doubling": st.get("doubling"), "path": st.get("path"),
+                           "target": (song.get("levels") or {}).get(n), "led": (song.get("led") or {}).get(n)})
+        exp = d.get("expression")
+        wexp = None
+        if exp:
+            wexp = {"mode": exp.get("mode"), "savedPedal": exp.get("savedPedal", "A"), "note": exp.get("note"), "pedals": {}}
+            for p, cfg in (exp.get("pedals") or {}).items():
+                tl = []
+                for t in cfg.get("targets", []):
+                    bb = [x for x in d["blocks"] if x["slot"] == t.get("slot")]
+                    spec = spec_of(D, bb[0]["block"]) if bb else None
+                    sp = {q["key"]: q for q in (spec or {}).get("params", [])}.get(t.get("param"), {})
+                    g = gloss_for(D, t.get("param") or "", spec) or {}
+                    tl.append({"slot": t.get("slot"), "block": bb[0]["block"] if bb else "?", "param": t.get("param"),
+                               "heel": t.get("heel"), "toe": t.get("toe"), "note": t.get("note"),
+                               "range": sorted((sp["min"], sp["max"])) if "min" in sp else None, "unit": g.get("unit")})
+                wexp["pedals"][p] = {"offPos": cfg.get("offPos"), "offDelay": cfg.get("offDelay_ms"), "targets": tl}
+        v = vres.get(rig, {})
+        out.append({"id": rig, "file": "rigs/%s.rigdesign.json" % rig, "title": song.get("title", rig), "artist": song.get("artist", ""),
+                    "kind": song.get("kind", "song"), "role": song.get("role", ""), "tempoText": song.get("tempoText", ""),
+                    "tuning": song.get("tuning", ""), "path": d.get("path"), "tempo": d.get("tempo"), "footswitch": d.get("footswitch"),
+                    "savedScene": d.get("savedScene"), "status": d.get("status"), "rigVersion": d.get("version"),
+                    "blocks": blocks, "scenes": scenes, "expression": wexp, "levelRef": song.get("levelRef"), "cues": song.get("cues", []),
+                    "cueSheet": song.get("cueSheet"), "docs": song.get("docs", []), "io": d.get("io"), "variant": d.get("variant"),
+                    "minFw": (v.get("summary") or {}).get("minFw"),
+                    "fwWhy": [i["msg"] for i in v.get("items", []) if i["code"] == "I-FW"],
+                    "validation": {"summary": v.get("summary"), "items": [i for i in v.get("items", []) if i["level"] != "INFO"],
+                                   "info": [i for i in v.get("items", []) if i["level"] == "INFO"]}})
+    order = [s["rig"] for s in D["songs"]]
+    out.sort(key=lambda r: order.index(r["id"]) if r["id"] in order else 99)
+    return out
+
+
+def web_models(D):
+    out = []
+    keys = set()
+    for m in D["models"]:
+        k = re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", m["name"].lower())).strip("-") or "m"
+        while k in keys:
+            k += "-x"
+        keys.add(k)
+        spec = spec_of(D, m["name"])
+        ps = []
+        if spec and not any(s in m["section"] for s in ("CAB MICS",)):
+            for p in spec["params"]:
+                if p["key"] in SKIP_KEYS:
+                    continue
+                ps.append([p["key"], p.get("type"), p.get("min"), p.get("max"), (p.get("options") or [])[:40]])
+        out.append({"n": m["name"], "i": re.sub(r"\s+", " ", m.get("inspiredBy") or "").strip(), "s": re.sub(r"\s*\(.*$", "", m["section"].strip()),
+                    "k": k, "c": m["categoryClass"], "fw": m.get("addedInFirmware"), "fwSrc": m.get("firmwareSource"),
+                    "u": sorted(D["usedBy"].get(norm(m["name"]), [])),
+                    "note": USE_NOTES.get(norm(m["name"])), "p": ps if not any(s in m["section"] for s in ("AMP MODELS", "CAB MODELS", "REVALVER CABS")) else
+                    ([] if not spec else ps), "vocal": "VOCAL FX" in m["section"]})
+    return out
+
+
+def slugify(text):
+    t = re.sub(r"<[^>]+>", "", text).strip().lower()
+    t = re.sub(r"[^\w\- ]", "", t, flags=re.UNICODE)
+    return t.replace(" ", "-")
+
+
+DOC_SKIP = {"11_EFFECTS_ENCYCLOPEDIA.md", "12_AMP_AND_CAB_DATABASE.md"}
+
+
+ROUTE_RE = re.compile(r"^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$")  # one route part: no "--", ASCII only
+
+
+def doc_key(f):
+    """Route key of a document: the two-digit number, otherwise the lowercase file stem."""
+    base = os.path.basename(f)[:-3]
+    m = re.match(r"^(\d{2})_", base)
+    return m.group(1) if m else re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-")
+
+
+def file_key(path):
+    return re.sub(r"[^a-z0-9]+", "-", path.lower()).strip("-")
+
+
+def render_docs(D, md_texts, errors, files_out):
+    md = MarkdownIt("commonmark", {"html": False}).enable("table")
+    files = sorted(f for f in md_texts if f.endswith(".md"))
+    keys = {f: doc_key(f) for f in files}
+    if len(set(keys.values())) != len(keys):
+        errors.append("docs: two documents share a route key %s" % sorted(keys.values()))
+    docs = []
+    for f in files:
+        if os.path.basename(f) in DOC_SKIP:
+            docs.append({"file": f, "k": keys[f], "title": md_texts[f].split("\n", 1)[0].lstrip("# ").strip(), "html": None,
+                         "anchors": [], "generatedView": "effects" if f.startswith("11") else "amps"})
+            continue
+        src = "\n".join(l for l in md_texts[f].split("\n") if not MARK_RE.match(l.strip()))
+        tokens = md.parse(src)
+        anchors = []
+        seen = {}
+        for i, t in enumerate(tokens):
+            if t.type == "heading_open":
+                txt = tokens[i + 1].content
+                s = slugify(txt)
+                if s in seen:
+                    seen[s] += 1
+                    s = "%s-%d" % (s, seen[s])
+                else:
+                    seen[s] = 0
+                t.attrSet("id", s)
+                anchors.append([s, txt, int(t.tag[1])])
+            if t.type == "inline" and t.children:
+                for c in t.children:
+                    if c.type == "link_open":
+                        href = c.attrGet("href") or ""
+                        if re.match(r"^https?:", href):
+                            c.attrSet("target", "_blank")
+                            c.attrSet("rel", "noopener noreferrer")
+                        elif href.startswith("#"):
+                            c.attrSet("href", "#doc--" + keys[f])
+                            c.attrSet("data-a", href[1:])
+                        elif href and not re.match(r"^[a-z]+:", href):
+                            path, _, frag = href.partition("#")
+                            target = os.path.normpath(os.path.join(os.path.dirname(f), path)).replace(os.sep, "/")
+                            if not os.path.exists(rel(target)):
+                                errors.append("%s: broken link %s" % (f, href))
+                            if target.endswith(".md"):
+                                if target not in keys:
+                                    errors.append("%s: link to %s, which is not part of the web manual" % (f, target))
+                                    continue
+                                c.attrSet("href", "#doc--" + keys[target])
+                                if frag:
+                                    c.attrSet("data-a", frag)
+                            else:
+                                k = file_key(target)
+                                c.attrSet("href", "#file--" + k)
+                                if k not in files_out and os.path.exists(rel(target)):
+                                    txt = readf(rel(target))
+                                    files_out[k] = {"k": k, "path": target, "text": txt if len(txt) < 20000 else None,
+                                                    "size": len(txt.encode("utf-8"))}
+        html = md.renderer.render(tokens, md.options, {})
+        docs.append({"file": f, "k": keys[f], "title": md_texts[f].split("\n", 1)[0].lstrip("# ").strip(), "html": html,
+                     "anchors": anchors})
+    return docs
+
+
+def web_data(D, md_texts, errors):
+    T = D["tut"]
+    data = {
+        "meta": {"version": VERSION, "fwBase": "5.2.0", "validator": V.VERSION,
+                 "counts": {"rigs": len(D["rigs"]), "checks": sum(len(g["items"]) for g in D["checks"]),
+                            "troubles": sum(len(g["items"]) for g in D["troubles"]), "tutorials": len(T["tutorials"]),
+                            "tones": len(D["tones"]["tones"]),
+                            "models": len(D["models"])}},
+        "rigs": web_rigs(D),
+        "presets": D["presets"],
+        "checks": D["checks"],
+        "troubles": D["troubles"],
+        "tutorials": T,
+        "tones": D["tones"],
+        "glossary": D["gloss"]["keys"],
+        "screenLabels": D["gloss"]["screenLabels"],
+        "models": web_models(D),
+        "midi": D["midi"],
+    }
+    files = {}
+    data["docs"] = render_docs(D, md_texts, errors, files)
+    data["files"] = sorted(files.values(), key=lambda x: x["k"])
+    check_routes(data, errors)
+    return data
+
+
+def check_routes(data, errors):
+    """Every id that becomes part of a #name route must be plain ASCII letters/digits/hyphens without '--'."""
+    parts = [("rig", r["id"]) for r in data["rigs"]] + [("model", m["k"]) for m in data["models"]] + \
+        [("doc", d["k"]) for d in data["docs"]] + [("file", x["k"]) for x in data["files"]] + \
+        [("check", it["id"]) for g in data["checks"] for it in g["items"]] + \
+        [("trouble", it["id"]) for g in data["troubles"] for it in g["items"]] + \
+        [("tutorial", t["id"]) for t in data["tutorials"]["tutorials"]] + [("category", c) for c in data["tutorials"]["order"]] + \
+        [("tone", t["id"]) for t in data["tones"]["tones"]]
+    for kind, v in parts:
+        if not ROUTE_RE.match(v):
+            errors.append("web route: %s id %r must be ASCII letters/digits/single hyphens" % (kind, v))
+
+
+def build_web(D, md_texts, errors):
+    tpl = readf(rel("web", "template.html"))
+    app = readf(rel("web", "app.js"))
+    data = web_data(D, md_texts, errors)
+    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    if "/*__DATA__*/" not in tpl or "/*__APP__*/" not in tpl:
+        errors.append("web/template.html: placeholders /*__DATA__*/ and /*__APP__*/ required")
+        return None
+    html = tpl.replace("{{VERSION}}", VERSION).replace("/*__DATA__*/", "window.FLEX = " + blob + ";").replace("/*__APP__*/", app.replace("</script", "<\\/script"))
+    return html
+
+
+# ---------------------------------------------------------- cross-checks ----
+
+def cross_check(D, errors):
+    for x in D["validation"]:
+        if x["summary"]["errors"]:
+            errors.append("validator: %s has %d ERROR(s)" % (x["rig"], x["summary"]["errors"]))
+    files = {os.path.basename(f).replace(".rigdesign.json", ""): f for f in D["rigfiles"]}
+    for rig, f in files.items():
+        if rig not in D["rigs"]:
+            errors.append("rigs/%s.rigdesign.json: rig field does not match the file name" % rig)
+    if len(D["rigs"]) != len(D["rigfiles"]):
+        errors.append("duplicate rig names in rigs/")
+    song_rigs = [s["rig"] for s in D["songs"]]
+    if len(set(song_rigs)) != len(song_rigs):
+        errors.append("songs.json: duplicate rig entries")
+    for rig in D["rigs"]:
+        if rig not in song_rigs:
+            errors.append("songs.json: rig %s has no entry (add it or remove the rig)" % rig)
+    for s in D["songs"]:
+        d = D["rigs"].get(s["rig"])
+        if d is None:
+            errors.append("songs.json: %s has no rig file" % s["rig"])
+            continue
+        for k in ("levels", "led"):
+            for n in (s.get(k) or {}):
+                if n not in d["scenes"]:
+                    errors.append("songs.json %s.%s: %r is not a scene" % (s["rig"], k, n))
+        if s.get("levels") and s.get("levelRef") not in d["scenes"]:
+            errors.append("songs.json %s: levelRef %r is not a scene" % (s["rig"], s.get("levelRef")))
+        for doc in s.get("docs", []):
+            p = rel(doc["file"])
+            if not os.path.exists(p):
+                errors.append("songs.json %s: doc %s missing" % (s["rig"], doc["file"]))
+            elif not re.search(r"^#+ %s" % re.escape(doc["section"]), readf(p), re.M):
+                errors.append("songs.json %s: section %s not found in %s" % (s["rig"], doc["section"], doc["file"]))
+        if not s.get("cues"):
+            errors.append("songs.json %s: no cues" % s["rig"])
+    ids = []
+    for g in D["checks"]:
+        if not g["items"]:
+            errors.append("checks.json: group %s is empty" % g["id"])
+        if not os.path.exists(rel(g["doc"])):
+            errors.append("checks.json: group %s doc %s missing" % (g["id"], g["doc"]))
+        for it in g["items"]:
+            ids.append(it["id"])
+            if len(it["cells"]) != len(g["columns"]):
+                errors.append("checks.json %s: %d cells for %d columns" % (it["id"], len(it["cells"]), len(g["columns"])))
+            pr = it.get("perRig")
+            if isinstance(pr, list):
+                for r in pr:
+                    if r not in D["rigs"]:
+                        errors.append("checks.json %s: perRig %s is not a rig" % (it["id"], r))
+    dup = sorted({i for i in ids if ids.count(i) > 1})
+    if dup:
+        errors.append("checks.json: duplicate IDs %s" % dup)
+    tids = [it["id"] for g in D["troubles"] for it in g["items"]]
+    if len(set(tids)) != len(tids):
+        errors.append("troubles.json: duplicate IDs")
+    pn = [p["name"] for p in D["presets"]]
+    if len(set(pn)) != len(pn):
+        errors.append("presets.json: duplicate names")
+    for rig, d in D["rigs"].items():
+        if not d["blocks"]:
+            errors.append("%s: no blocks" % rig)
+        for b in d["blocks"]:
+            if b.get("preset") and b["preset"] not in pn:
+                errors.append("%s slot %s: preset %s not in presets.json" % (rig, b["slot"], b["preset"]))
+    T = D["tut"]
+    tt = [t["id"] for t in T["tutorials"]]
+    if len(set(tt)) != len(tt):
+        errors.append("tutorials.json: duplicate IDs")
+    for t in T["tutorials"]:
+        if t["cat"] not in T["categories"]:
+            errors.append("tutorials.json %s: unknown category" % t["id"])
+        for h in t.get("hw", []):
+            if h not in ids:
+                errors.append("tutorials.json %s: check %s not in checks.json" % (t["id"], h))
+        if not t.get("steps"):
+            errors.append("tutorials.json %s: no steps" % t["id"])
+        for x in [t] + t.get("steps", []) + t.get("values", []):
+            if x.get("minFw") is not None and not re.match(r"^\d+\.\d+\.\d+$", str(x["minFw"])):
+                errors.append("tutorials.json %s: minFw %r must look like 5.1.0" % (t["id"], x["minFw"]))
+    check_variants(D, errors)
+
+
+TEXT_KEYS = ("note", "role", "paramNotes")
+
+
+def check_variants(D, errors):
+    """A rig with variant.of must match its base rig except in the declared slots (blocks and scene states)."""
+    for rig, d in D["rigs"].items():
+        v = d.get("variant")
+        if not v:
+            continue
+        base = D["rigs"].get(v.get("of"))
+        if base is None:
+            errors.append("%s: variant.of %r is not a rig" % (rig, v.get("of")))
+            continue
+        allowed = set(v.get("slots", []))
+        ba = {b["slot"]: b for b in base["blocks"]}
+        bb = {b["slot"]: b for b in d["blocks"]}
+        for slot in sorted(set(ba) | set(bb)):
+            if slot in allowed:
+                continue
+            x = {k: w for k, w in (ba.get(slot) or {}).items() if k not in TEXT_KEYS}
+            y = {k: w for k, w in (bb.get(slot) or {}).items() if k not in TEXT_KEYS}
+            if x != y:
+                diff = sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k))
+                errors.append("%s slot %s differs from %s in %s but variant.slots does not list it" % (rig, slot, v["of"], diff))
+        for n, st in d["scenes"].items():
+            if n not in base["scenes"]:
+                continue
+            ch = [k for k in st if k.isdigit() and int(k) not in allowed and base["scenes"][n].get(k) != st.get(k)]
+            if ch:
+                errors.append("%s scene %s: slot %s state differs from %s (not in variant.slots)" % (rig, n, ", ".join(ch), v["of"]))
+
+
+# ----------------------------------------------------------------- main ----
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true", help="compare instead of writing; exit 1 when out of date")
+    a = ap.parse_args()
+    errors = []
+    D = load_all()
+    cross_check(D, errors)
+    check_tones(D, errors)
+    outputs = apply_regions(D, errors)
+    outputs["11_EFFECTS_ENCYCLOPEDIA.md"] = gen_doc11(D)
+    outputs["12_AMP_AND_CAB_DATABASE.md"] = gen_doc12(D)
+    md_texts = {}
+    for f in sorted(glob.glob(rel("*.md")) + glob.glob(rel("rigs", "*.md"))):
+        r = os.path.relpath(f, ROOT).replace(os.sep, "/")
+        md_texts[r] = outputs.get(r, readf(f))
+    html = build_web(D, md_texts, errors)
+    if html is not None:
+        outputs["web/index.html"] = html
+    stale = []
+    for f, text in outputs.items():
+        p = rel(f)
+        cur = readf(p) if os.path.exists(p) else None
+        if cur != text:
+            stale.append(f)
+            if not a.check:
+                with open(p, "w", encoding="utf-8", newline="\n") as fh:
+                    fh.write(text)
+    print("# build v%s" % VERSION)
+    print("- rigs %d, songs %d, checks %d, troubles %d, tutorials %d, models %d" % (
+        len(D["rigs"]), len(D["songs"]), sum(len(g["items"]) for g in D["checks"]),
+        sum(len(g["items"]) for g in D["troubles"]), len(D["tut"]["tutorials"]), len(D["models"])))
+    print("- generated regions %d, outputs %d, %s %d" % (len(REGIONS), len(outputs), "stale" if a.check else "written", len(stale)))
+    if html is not None:
+        print("- web/index.html %d bytes" % len(html.encode("utf-8")))
+    for f in stale:
+        print("  - %s %s" % ("STALE" if a.check else "wrote", f))
+    for e in errors:
+        print("- ERROR: " + e)
+    if errors or (a.check and stale):
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

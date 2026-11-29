@@ -1,8 +1,11 @@
 # 18_NAM_CLONE_IR — 외부 음색 파일 운용 (NAM·Clone·IR·C-Verb)
 
-- 문서 버전: v0.2.0 (2026-11-28)
+- 문서 버전: v0.2.0 (2026-11-28), v0.3.0 개정 (학습 구분 주석, 실험 표 N은 data/checks.json에서 생성)
 - 기준: Flex Prime 펌웨어 5.2.0, 매뉴얼 4.4.2·4.17 [공식 S01], 펌웨어 노트 [공식 S02·S03·S04]
 - 기본 사양 요약은 07 문서 7장, 이 문서는 "언제·어떻게 쓰나" 중심
+- 학습 순서 (v0.3.0): NAM·Clone은 기본 학습과 분리 (웹 배우기 > 고급 A04) — 곡별 Rig 실기 확인이 끝난 뒤 시작
+  - 캡처에 캐비닛 포함 여부는 캡처마다 다름 → 파일 설명 확인, 포함이면 Cab 블록 생략 [추론]
+  - 내려받기: 기기 Wi-Fi로 TONE3000·HeadRush Cloud (PC 불필요) [공식 S03], 기기에 저장한 뒤 Wi-Fi 없이 쓰는 데 문제가 없는지 [실기확인]
 
 ## 1. 네 가지 외부 음색 파일
 
@@ -82,6 +85,9 @@
 
 ## 7. 검증 항목
 
+<!-- BEGIN GENERATED checks:N -->
+- 원천: `data/checks.json` 그룹 N — 결과(통과·실패·측정값·환경·증거)는 웹 매뉴얼에서 기록해 내보냄
+
 | ID | 항목 | 상태 |
 |---|---|---|
 | N-01 | A2 Full 2개 Rig의 CPU, Lite 자동 전환 조건 재현 | HARDWARE TEST REQUIRED |
@@ -89,3 +95,4 @@
 | N-03 | Dropbox로 가져온 Rig에 NAM이 같이 들어오는지 | HARDWARE TEST REQUIRED |
 | N-04 | IR 1024와 2048의 CPU·소리 차이 | HARDWARE TEST REQUIRED |
 | N-05 | Calibrate Input이 켜지는 캡처(보정 메타데이터 포함) 찾기 | HARDWARE TEST REQUIRED |
+<!-- END GENERATED checks:N -->

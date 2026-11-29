@@ -1,207 +1,1780 @@
-# 11_EFFECTS_ENCYCLOPEDIA — 이펙트 사전 (v0.2.0)
+# 11_EFFECTS_ENCYCLOPEDIA — 이펙트 사전 (v0.3.0)
 
-- 문서 버전: v0.2.0 (2026-11-28), `tools/make_effects_doc.py`로 생성 — 손으로 고치지 말고 스크립트를 고친 뒤 다시 생성
-- 모델 이름·Inspired by: 공식 모델 페이지 [공식 S07] — Flex Prime에 모두 있는지는 [실기확인]
-- 주요 파라미터: 커뮤니티 덤프(Core 기준) 내부 키 [커뮤니티 S12] — 화면 라벨과 다를 수 있음 [실기확인]
-- 쓰는 곳: rigs/*.rigdesign.json에서 자동 집계, 메모: 프로젝트 사용 조언 [추론]
-- 앰프·캐비닛·마이크·IR 목록은 data/flexprime_models.json 참조 (12 문서 예정)
-- 수록 모델: 119개 (이펙트 분류만)
+- 문서 버전: v0.3.0 (2026-11-28), `tools/build.py`가 데이터에서 생성 — 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
+- 수록 모델: **119개** (이펙트 분류, 아래 표 행 수에서 계산), 파라미터 카탈로그가 있는 모델 118개
+- 필드 구분
+  - 모델 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07]
+  - Flex Prime 지원: 모델별로 공식 확인되지 않음 → 전 모델 "미확인" (FAQ: 보컬 FX 없음, 그 외 목록 동일 여부 [실기확인])
+  - 내부 키·범위: 커뮤니티 덤프(HeadRush Core) [커뮤니티 S12] — 화면 라벨·단위와 다를 수 있음
+  - 화면명: 매뉴얼·모델 가이드에서 확인된 것만, 나머지 "—"
+  - 의미·반응: 일반 원리 [추론] (data/param_glossary.json) — Flex DSP 실측이 아님
+  - 쓰는 Rig: rigs/*.rigdesign.json에서 자동 집계, 메모: 프로젝트 사용 조언 [추론]
+- 앰프·캐비닛·마이크·IR은 12 문서, 웹 매뉴얼 배우기 > 이펙터 사전에서 검색·비교
 
-## OVERDRIVE (16)
+## OVERDRIVE — 18개
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| Jimmy OD | MXR® Timmy | Gain 0~100, Treble 0~100, Bass 0~100, Volume 0~100, SoftClip(1·2·3) | YOU | 투명한 OD, 리드 추가 게인 (5.0.0~) |
-| Palace OD | MXR® Duke of Tone | Drive 0~100, Tone 0~100, Volume 0~100, Type(OD·Boost·Dist) | ANNIE, MASTER-D, YOU | 부스트·OD 겸용, 리듬 드라이브 (5.0.0~) |
-| Anxiety OD | Fulltone® OCD | Level 0~100, Drive 0~100, Tone 0~100, Hi-Lo(Low·High) |  |  |
-| Anxiety OD V2 | Fulltone® OCD (HeadRush® Mod) | Level 0~100, Drive 0~100, Tone 0~100, Hi-Lo(Low·High) |  |  |
-| B2 Drive | Boss® BD-2 Blues Driver | Level 0~100, Gain 0~100, Tone 0~100 |  |  |
-| Budda OM OD | Budda® OM OD | Gain 0~100, Level 0~100, Tone 0~100 |  |  |
-| Budda ZenMan | Budda ® ZenMan | Tone 0~100, Gain 0~100, Boost 0~100, Level 0~100, EQ(Phat·Vintage), ToggleBoost, … |  |  |
-| D250 Drive | DOD® Overdrive Preamp 250 | Level 0~100, Gain 0~100 |  |  |
-| Green JRC-OD | Ibanez® TS808 | Drive 0~100, Tone 0~100, Level 0~100 |  |  |
-| Greener | Maxon®/Ibanez® Tube Screamer (Revalver® Mod) | Drive 0~100, Tone 0~100, Level 0~100 |  |  |
-| Greener Lite | Maxon®/Ibanez® Tube Screamer (Revalver® Mod) | Drive 0~100, Level 0~100 |  |  |
-| Grinder Bass OD | Revalver® Original (Plug-in) | Drive 0~100, Clarity 0~100, Level 0~100 |  |  |
-| K Drive | Klon® Centaur | Level 0~100, Drive 0~100, Tone 0~100 | LEMON, LEMON-DT | 가벼운 크런치·부스트 |
-| S1 Drive | Boss® SD-1 Super Overdrive | Level 0~100, Drive 0~100, Tone 0~100 |  |  |
-| Sher'ff | Marshall® Guv'nor | Gain 0~100, Bass 0~100, Middle 0~100, Treble 0~100, Level 0~100 |  |  |
-| Treble Booster | Dallas® Rangemaster Treble Booster | Boost 0~100 |  |  |
-| White Boost | Xotic® RC Booster | Gain 0~100, Treble 0~100, Bass 0~100, Volume 0~100 |  |  |
-| Glorious Drive | JHS® Morning Glory | Drive 0~100, Level 0~100, Tone 0~100, Gain(Low·High), Hi-Cut |  |  |
+### Jimmy OD
 
-## DISTORTION/FUZZ (11)
+- Inspired by: MXR® Timmy · 펌웨어 5.0.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: YOU
+- 메모: 투명한 OD, 리드 추가 게인 (5.0.0~)
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| 8-BIT CRUSH | OTO® Biscuit | Freq 20~20000, Q 0~100, Drive 0~12, FXOut -24~0, Mix 0~100, ThresholdExp -60~0, … |  |  |
-| B DIST 7000 | Darkglass® Microtubes B7K Ultra V2 Bass Preamp | DistLev 0~100, Drive 0~100, Blend 0~100, Master 0~100, Bass -12~12, LoMids -12~12, … |  |  |
-| Black Death | ProCo® Rat | Distortion 0~100, Filter 0~100, Volume 0~100 |  |  |
-| BLACK OP | ProCo® Rat | Distortion 0~100, Cutoff 0~100, Volume 0~100 |  |  |
-| D1 Distortion | Boss® DS-1 | Level 0~100, Dist 0~100, Tone 0~100 |  |  |
-| DC DISTORT | Avid® Custom Distortion (Eleven Rack) | Gain 0~100, Treble 0~100, Bass 0~100, Volume 0~100 |  |  |
-| MX Dist | MXR® Distortion | Output 0~100, Dist 0~100 |  |  |
-| OCT FUZZ | Dunlop® JH-OC1 Octavio | Volume 0~100, Drive 0~100 |  | 옥타브 업 퍼즈 — 옥타브 느낌이 필요한 리프 |
-| Round Fuzz | Dunlop® Fuzz Face | Volume 0~100, Fuzz 0~100 | ASSASSIN | 빈티지 퍼즈, 솔로용 |
-| Slab O Meat | Revalver® Original (Plug-in) | Drive 0~100, Tone 0~100, Level 0~100 |  |  |
-| TRI FUZZ | EHX® Big Muff Pi | Volume 0~100, Sustain 0~100, Tone 0~100 | HYSTERIA, MASTER-D, MOTP | 두꺼운 퍼즈 — Muse 계열 퍼즈 근사(Fuzz Factory 모델 없음) |
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Gain | — | 0 ~ 100 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+| Treble | — | 0 ~ 100 | 0~100 눈금 | 고역 EQ (앰프 톤스택) | 올리면 피킹 소리·선명도↑, 과하면 날카로움 |
+| Bass | — | 0 ~ 100 | 0~100 눈금 | 저역 EQ (앰프 톤스택) | 6번 현 부풂이 있으면 먼저 낮춰 볼 노브 |
+| Volume | — | 0 ~ 100 | 0~100 눈금 | 블록 출력 음량 (페달·퍼즈의 볼륨 노브) | Level과 같음. Volume 블록에서는 페달 위치 |
+| SoftClip | — | 1·2·3 | 단위 미확인 | — | — |
 
-## DYNAMICS/EQ (10)
+### Palace OD
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| Acoustic Sim | Boss® Acoustic Simulator | Level 0~100, Body 0~100, Tone 0~100, Mode(Standard·Jumbo·Enhance·Piezo) |  |  |
-| Acoustic Pre | HeadRush® Original | Low -12~12, Mid -12~12, High -12~12, Phase(Norm·Inv) |  |  |
-| Auto Q 8 Band EQ | Revalver® Original (Plug-in) | UseAutoQ, LowShelfFrequency 35~450, LowShelfGain -10~10, LowShelfQ 0.25~2.5, LowFrequency 50~200, LowGain -15~15, … |  |  |
-| BASS EQ | Avid® Custom EQ (Eleven Rack) | Level -20~6, Frequency 1~10, Q(Shallow·Deep) |  |  |
-| G EQ | Revalver® Original (Plug-in) | Gain60Hz -15~15, Gain100Hz -15~15, Gain200Hz -15~15, Gain400Hz -15~15, Gain800Hz -15~15, Gain1_6kHz -15~15, … |  |  |
-| GRAPHIC EQ | Avid® Custom Graphic EQ (Eleven Rack) | LoGain -12~12, LoMidGain -18~18, MidGain -18~18, HiMidGain -18~18, HiGain -12~12, Gain -20~6, … | ASSASSIN, HYSTERIA, MASTER-D, YOU | LEAD+3 (솔로 음량 +3 dB) 공통 프리셋 |
-| PARA EQ | Avid® Custom Parametric EQ (Eleven Rack) | Type1(Shelf·Peak·6dB·12dB·…), Type4(Shelf·Peak·6dB·12dB·…), Gain1 -24~12, Gain2 -18~18, Gain3 -18~18, Gain4 -24~12, … | ANNIE, ASSASSIN, HYSTERIA, LEMON, LEMON-DT, MASTER-D, MOTP, YOU | PRE-LOW·ROOM-THR·ROOM-FLAT 공통 프리셋, Band1·Band4만 형식 선택, Band2·3은 Peak 고정 |
-| Promise EQ | Providence® DBS-1 Bass EQ | Bass A -14~14, Mid A -14~14, Mid Freq A 150~1000, Treble A -14~14, Master A 0~100, Bass B -14~14, … |  |  |
-| 10 Freq EQ | MXR® M108 Ten Band EQ | Gain31 -12~12, Gain62 -12~12, Gain125 -12~12, Gain250 -12~12, Gain500 -12~12, Gain1k -12~12, … |  |  |
+- Inspired by: MXR® Duke of Tone · 펌웨어 5.0.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE, MASTER-D, YOU
+- 메모: 부스트·OD 겸용, 리듬 드라이브 (5.0.0~)
 
-## COMPRESSOR (6)
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Volume | — | 0 ~ 100 | 0~100 눈금 | 블록 출력 음량 (페달·퍼즈의 볼륨 노브) | Level과 같음. Volume 블록에서는 페달 위치 |
+| Type | — | OD·Boost·Dist | 옵션 라벨 | 형식 선택 (블록마다 다름) | — |
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| Budda Comp | Budda® Chakra Compessor | Gain 0~100, Level 0~100, Compression 0~100, Attack 0~100 |  |  |
-| DynIII Comp | Avid® Dynamic III Comp (Plug-in) | Threshold -60~0, Attack 0.01~300, Release 5~4000, Ratio 1~100, Knee 0~30, Gain 0~40, … |  | 수치형 컴프 (Threshold·Ratio·Attack) — 6번 줄 피크 다듬기 실험(10 문서 3.3) |
-| Gray Comp | Ross® Compressor | Sustain 0~100, Level 0~100 | ANNIE, ASSASSIN, LEMON, LEMON-DT, MASTER-D, YOU | 상시 컴프의 기본값, 클린 아르페지오 균일화 (공통 프리셋 COMP-ROSS) |
-| Pressor | Revalver® Original (Plug-in) | Gain 0~100, Sensitivity 0~100 |  |  |
-| Side Comp | HeadRush® Original | Threshold -60~0, Attack 0.01~300, Release 5~4000, Ratio 1~100, Knee 0~30, Gain 0~40, … |  |  |
-| Slammer | Revalver® Original (Plug-in) | Gain 0~100, Attack 2~50, Compression 0~100 |  |  |
+### Anxiety OD
 
-## DELAY (14)
+- Inspired by: Fulltone® OCD · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| Again Delay | Revalver® Original (Plug-in) | Sync, AmbOn, AmbLevel -6~18, AmbRoomSize 35~150, ChorusRate 0.1~1, ChorusDepth 0~100, … |  |  |
-| AIR DELAY | Pro Tools® AIR Delay (Plug-in) | Sync, Delay 1~4000, Feedback 0~100, Ratio -100~100, Width 0~100, FdbkHighCut 1000~20000, … |  |  |
-| BBD DELAY | EHX® Deluxe Memory Man | Sync, Delay 32~1520, Feedback 0~100, InputGain 0~100, Mix 0~100, LFOSpeed 0.5~5, … | YOU | 모듈레이션 딜레이, Mode는 5.1.0 추가(카탈로그에 없음) |
-| Budda Samsara Delay | Budda® Samsara Delay | Sync, Level 0~100, Time 140~640, Feedback 0~100, Tone 0~100, Tails, … |  |  |
-| DYN DELAY | Pro Tools® AIR Dynamic Delay (Plug-in) | Sync, Delay 1~4000, Feedback 0~100, Ratio -100~100, Width 0~100, Stereo, … |  |  |
-| M104 Analog Delay | Moog® Moogerfooger MF104M Analog Delay | Sync, LFORate 0~100, LFODepth 0~100, Drive 0~100, DelayTime 20~800, DelayFdbk 0~90, … |  |  |
-| PITCH DELAY | Boss® PS-3 | Sync, Mode(+13 Semi·+12 Semi·+11 Semi·+10 Semi·…), Detune -50~50, Mix 0~100, Delay 1~2000, Fdbk 0~65, … |  |  |
-| RESO DELAY | RESO DELAY (HeadRush® Original) | Threshold 0~100, Attack 5~2000, Range(Bass·Low·Mid·High), Feedback 0~100, Mix 0~100, LPFreq 500~20000, … |  |  |
-| REVERSE DELAY | Boss® DD-5 | Sync, Delay 5~5000, Feedback 0~100, LowCut 20~500, HighCut 500~20000, Mix 0~100, … |  |  |
-| STEREO DOUBLER | Stereo Doubler (HeadRush® Original) | Intensity 0~100, Separation 0.01~200, Width 0~100 | ASSASSIN, HYSTERIA, LEMON, LEMON-DT | 좌우 더블링 — 원곡 L/R 두 기타 대체, 모노 출력에서는 위상 주의 |
-| TAPE ECHO | Maestro® Echoplex EP-3 | Sync, Delay 20~2400, Feedback 0~100, RecordLevel 0~100, Mix 0~100, HeadTilt 0~100, … | ANNIE, ASSASSIN, HYSTERIA, LEMON, LEMON-DT, MASTER-D, MOTP | 기본 딜레이, Sync 시 점8분음표는 3/16 표기 |
-| Time Warp | Digitech® Space Station (Warp Mode) | Sync, Delay 200~2400, Feedback 0~100, Mix 0~100, Warp 0~100, Tails, … |  |  |
-| Multi Delay | HeadRush® Original | Sync, Delay 10~4000, Feedback 0~100, Mix 0~100, Routing(Tap 4->Input·Tap 4->Tap 1·Tap 4->Tap 2·Tap 4->Tap 3·…), TapMode(Ratio 1/8·Ratio 1/6·Ratio 1/16·Ratio 1/12·…), … |  |  |
-| Grain Delay | HeadRush® Original | Sync, PreDelay 0~2000, Delay 10~2000, Rate 2~100, Length 10~1000, Smooth 0~100, … |  |  |
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Hi-Lo | — | Low·High | 단위 미확인 | — | — |
 
-## REVERB (7)
+### Anxiety OD V2
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| AIR REVERB | Pro Tools® AIR Reverb (Plug-in) | Mode(Room·Hall·Chamber·Studio·…), Time 0.45~144, Size 0~100, Mix 0~100, Color 20~20000, Tails, … | ANNIE, LEMON, LEMON-DT, MASTER-D, MOTP, YOU | 기본 리버브 (Room·Hall 등 8모드) |
-| ELEVEN REVERB | Avid® Reverb One (Eleven Rack) | Mode(Echo Room Short·Studio·Small Room·Jazz Club·…), Decay 0~100, Tone 0~100, Pre-Delay 0~200, Mix 0~100, Tails, … | ASSASSIN, HYSTERIA, LEMON, LEMON-DT | 모드가 많은 리버브 (Concert Hall 등) — LEMON 현악 홀 |
-| Party Verb | HeadRush® Original (Particle Reverb) | Time 0~100, Mode(Pure Verb·Minor Third·Major Third·Fourth·…), Gain 0~100, Width 0~100, Damp 0~100, Mix 0~100, … |  |  |
-| SHIMMER | Shimmer Reverb (Headrush® Original) | Sync, Interval(- 2 Oct·- 1 Oct·+ 1 Oct·+ 2 Oct), Delay 0~4000, ReverbTime 0~100, Mix 0~100, Tone 0~100, … |  | 옥타브 잔향 패드, CPU 확인 |
-| SPRING REVERB | Fender® Spring Reverb | Decay 1~5.4, Tone 3.2~17, Mix 0~100, DiffusionOn, Width 0~100, Tails, … |  |  |
-| Spring Guru | HeadRush® Original | Decay 0.2~20, Tone 3.2~17, Clip 0~100, Twang 0~100, Springs(Single: A-Type·Single: B-Type·Double: A-Type·Double: B-Type·…), Mix 0~100, … |  |  |
-| C Verb | HeadRush® Original | HighPassFrequency 25~500, LowPassFrequency 1000~10000, Mix -30~6, Dry -128~0, ReverbFile, IRName, … |  | 컨볼루션 리버브 — Rig당 1개만 |
+- Inspired by: Fulltone® OCD (HeadRush® Mod) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
 
-## CHORUS (7)
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Hi-Lo | — | Low·High | 단위 미확인 | — | — |
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| Budda Karma Chorus | Budda® Karma Chorus | Sync, Speed 0.01~10, Level 0~100, VibratoMix 0~100, Depth 0~100, VToggle, … |  |  |
-| C2 Bass Chorus | Boss® CE-2B Bass Chorus | Sync, Rate 0.01~10, Depth 0.01~100, Level 0~100 |  |  |
-| C2 Chorus | Boss® CE-2 Chorus | Sync, Rate 0.01~10, Depth 0.01~100 | MASTER-D, YOU | 얕은 클린 코러스 |
-| Chorus | Boss® CE-1 (Chorus Mode) | Sync, Rate 0.1~10, Depth 0~100, Feedback 0~100, Mix 0~100 |  |  |
-| Detune | HeadRush® Original | Detune1 -50~50, Detune2 -50~50, Mix 0~100, Delay1 1~300, Delay2 1~300, LowCut 20~500, … |  | 듀얼 디튠 — 현악 합주 같은 두께 |
-| Dim Chorus | Boss® Waza Craft Dimension-C Chorus | One, Two, Three, Four, Mode(Stomp·Rack), Width 0~100, … |  |  |
-| Multi Chorus | AIR® Multichorus (Plug-in) | Sync, Rate 0.1~10, Depth 0~100, Mix 0~100, Width 0~100, PreDelay 0~100, … |  |  |
+### B2 Drive
 
-## PHASER/FLANGER (10)
+- Inspired by: Boss® BD-2 Blues Driver · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| Air Flanger | AIR® Flanger (Plug-in) | Sync, Rate 0.1~10, Depth 0~100, Feedback 0~100, Mix 0~100, Width 0~100, … |  |  |
-| Analog Flanger | Revalver® Original (Plug-in) | Sync, Rate 0.01~10, Feedback -0.5~0.5, Wet 0~100, Depth 0~100 |  |  |
-| Digital Flanger | Revalver® Original (Plug-in) | Sync, Rate 0.01~10, Feedback -0.5~0.5, Wet 0~100, Depth 0~100, Stereo 0~100, … |  |  |
-| Flanger | Avid® Eleven Rack Flanger | Sync, Rate 0.01~10, Depth 0~100, Feedback -100~100, PreDelay 0~12, Stereo 0~180, … | MOTP | Map of the Problematique 플랜징 |
-| Orange Phaser | MXR® Phase 90 | Sync, Rate 0.15~11, Stereo |  |  |
-| Ring Mod | HeadRush® Original | Rate 200~2000, Mix 0~100, Tone 0~100 |  |  |
-| Square-Phase | MXR® Phase 90 | Sync, Speed 0.2~10 |  |  |
-| Stone Phaser | EHX® Small Stone | Sync, Rate 0.1~10, Depth 0~100, Feedback 0~100, Stereo, Mix 0~100, … |  |  |
-| Tron Phaser | Mu-Tron® Phasor II | Sync, Rate 0.1~10, Depth 0~100, Feedback 0~100, Stereo, Mix 0~100, … |  |  |
-| Vibe Phaser | Shin-ei® Uni-Vibe | Sync, Rate 1~8.6, Volume 0~100, Depth 0~100, Mode(Chorus·Vibrato) |  |  |
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Gain | — | 0 ~ 100 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
 
-## VIB/TREM/ROTARY (6)
+### Budda OM OD
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| AIR Vibrato | AIR® Vibrato (Plug-in) | Sync, Rate 0.1~12, Shape 0~100, Depth 0~100, Offset 0~360 |  | 모양(Shape)·오프셋까지 조절되는 비브라토 |
-| Panner | Avid® Panner (Eleven Rack) | Sync, Pan -100~100, Delay -30000~30000, Rate 0.1~12, Shape 0~100, Depth 0~100, … |  |  |
-| Rotary | AIR® Rotary Module (Plug-in) | Cabinet(120·122·21H·Foam Drum·…), Move(Stop·Start), Speed(Slow·Fast), StopMode(Thru·Brake), Balance -100~100, Mix 0~100, … |  |  |
-| Tremolo | Boss® TR-2 Tremolo | Sync, Rate 0.1~12, Shape 0~100, Depth 0~100, Offset 0~360 |  |  |
-| Tube Tremolo | Revalver™ Original (Plug-in) | Sync, Rate 0.01~10, Depth 0~100, Saturation 0~100 |  |  |
-| Vibrato | Boss® CE-1 (Vibrato Mode) | Sync, Rate 3.2~12, Depth 0~100, Width 0~100 | ANNIE | 피치 비브라토 — annie. 로파이 흔들림 |
+- Inspired by: Budda® OM OD · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
 
-## WAH/FILTER (8)
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Gain | — | 0 ~ 100 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| Air Filter | AIR® Filter (Plug-in) | LFOSync, Freq 20~20000, Reso 0~100, Fat 0~100, Mode(24dB·18dB·12dB·BP·…), LFORate 0.1~10, … |  |  |
-| Black Wah | MXR® Cry Baby | Level 0~100, MakeUp -3~6 | MASTER-D | 와우 — 위치 파라미터 이름은 덤프에 없음(16 문서 X-04) |
-| Budda BudWah | Budda® BudWah | Pedal 0~100 |  |  |
-| Env Filter | DOD® FX25 Envelope Filter | Range 0~100, Sensitivity 0~100 |  |  |
-| More Wah | Morley® Wah | Level 0~100, MakeUp 0~100 |  |  |
-| Shine Wah | Vox® V486 | Level 0~100, MakeUp -3~6 |  |  |
-| Tron Filter | Mu-Tron® III Envelope Filter | Freq 20~1000, Reso 0~100, Fat 0~100, Mode(24dB·18dB·12dB·BP·…), LFODepth 0~100, Mix 0~100, … |  |  |
-| White Bass Wah | Dunlop® Cry Baby 105Q Bass Wah | Level 0~100, MakeUp -3~6, Q 0~100 |  |  |
+### Budda ZenMan
 
-## PITCH (7)
+- Inspired by: Budda ® ZenMan · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| Up Tune | Headrush® Original | Mode(Up 1·Up 2·Up 3·Up 4·…), Mix 0~100, Level -60~6 |  |  |
-| Chord Wham | Digitech® Whammy (Poliphonic) | Sync, Mode(+ 2 Oct·+ 1 Oct·+ 5th·+ 4th·…), Pitch 0~100, Offset 0~100, Mix 0~100, Delay 0~2000, … | HYSTERIA | 폴리포닉 와미 — Hysteria 코러스 피치 흔들기 |
-| Drop Tune | Digitech® Drop | Mode(Down 1·Down 2·Down 3·Down 4·…), Mix 0~100, Level -60~6, Legacy(Refined·Legacy) | LEMON, LEMON-DT | 가상 다운 튜닝 (모든 줄 함께), Refined/Legacy는 5.0.1~ |
-| Harm | Digitech® Whammy (Harmony) | Mode(+/- Oct·- 5th / 4th·- 4th / 3rd·+ 5th / 7th·…), Pitch 0~100, Mix 0~100, Offset 0~100 |  |  |
-| Octaves | Boss® OC-2 Octave | OctaveA 0~100, OctaveB 0~100, Mix 0~100 | HYSTERIA, MOTP | 옥타브 아래 (OC-2) — 베이스 리프·저음 보강 |
-| Octaves Up | HeadRush® Original | OctaveA 0~100, OctaveB 0~100, Mix 0~100 | ANNIE | 옥타브 위 겹침 |
-| Smart Harm | HeadRush® Original | Scale(Maj·Min·Mel Mn·Harm Mn·…), Key(E·F·F#·G·…), Learn, Mix 0~100, Detune1 -50~50, Pitch2Vol -60~6, … |  | 키·스케일 기반 화음 — 2성부 선율 |
-| Wham | Digitech® Whammy (Classic) | Mode(+ 2 Oct·+ 1 Oct·+ 5th·+ 4th·…), Pitch 0~100, Offset 0~100 | ASSASSIN, MASTER-D, MOTP | 와미 (+1 Oct·Dive 등) — Auto-Engage로 페달 움직일 때만 |
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Gain | — | 0 ~ 100 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+| Boost | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| EQ | — | Phat·Vintage | 단위 미확인 | — | — |
+| ToggleBoost | — | On/Off | 단위 미확인 | — | — |
+| ToggleDist | — | On/Off | 단위 미확인 | — | — |
 
-## SYNTH (4)
+### D250 Drive
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| AMBI VERB | HeadRush® Original | Attack 0~100, Release 0~100, Tone 0~100, Mod 0~100, Mix 0~100, Tails, … |  |  |
-| Hybrid Synth | HeadRush® Original | Octave(-2·-1·+/-0·+1·…), VolTrack 0~100, MaxNoteVol 50~100, Attack 0~100, Release 0~100, DryVol 0~100, … | LEMON, LEMON-DT, MOTP | 기타 → 신스, 아르페지에이터(4.0.0~) — LEMON 현악 패드, MOTP 아르페지오 |
-| Electric Piano | HeadRush® Original | Octave(-1·+/-0·+1·+2), VolTrack 0~100, MaxNoteVol 50~100, Attack 0~100, Release 0~100, DryVol 0~100, … |  |  |
-| DB-33 Organ | HeadRush® Original | Octave(-1·+/-0·+1·+2), VolTrack 0~100, MaxNoteVol 50~100, Attack 0~100, Release 0~100, DryVol 0~100, … |  |  |
+- Inspired by: DOD® Overdrive Preamp 250 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
 
-## RHYTHMIC (2)
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Gain | — | 0 ~ 100 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| Kill Seq | HeadRush® Original | PedalOn, Pedal 0~100, PattA(None·Straight·Quarters·1 And 3·…), PattB(None·Straight·Quarters·1 And 3·…), PattC(None·Straight·Quarters·1 And 3·…), PattD(None·Straight·Quarters·1 And 3·…), … | MOTP | 리듬 게이트 + 피치 모듈레이션(Toggle +12 등) — MOTP 옥타브 토글 |
-| Splicer | HeadRush® Original | Category(Simple 1·Simple 2·Tremolo·Polymetric·…), Pattern(1·2·3·4·…), Channels(Dual·Single A·Single B·L/R), SFXOn, BPFOn, Attack 0~100, … |  | 리듬 슬라이스 효과 |
+### Green JRC-OD
 
-## VOLUME/DYNAMICS (5)
+- Inspired by: Ibanez® TS808 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| Autoswell | Digitech® Crescendo | Threshold 0~100, Attack 5~2000, Mode(Fast·Slow) | LEMON, LEMON-DT | 자동 볼륨 스웰 — 바이올린처럼 어택 제거 (LEMON B1) |
-| Feedback | HeadRush® Original | Mode(Unity·4th·5th·Octave), Volume 0~100, Mix 0~100, Range 160~580, Attack 200~5000, Release 200~10000, … |  | 앰프 피드백 흉내 (Unity·4th·5th·Octave) |
-| Hold | Electro-Harmonix® Freeze | Mix 0~100, Level -60~6, Attack(200 ms·400 ms·800 ms), Release(0 ms·400 ms·1.0 s·3.2 s) |  | 프리즈 — 화음을 붙잡아 패드처럼 |
-| Volume | HeadRush® Original | Volume 0~100, MinVolume 0~90, Linear | LEMON, LEMON-DT | 볼륨 페달 블록 — Engage Tuner when Vol. is at 0% 설정 주의 |
-| Sustain | HeadRush® Original | Mix 0~100, Filter 1.2~40, Attack 250~1000, Release 1~360 |  |  |
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
 
-## UTILITY (3)
+### Greener
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| Gate | Rocktron® Hush | Threshold -120~0, Release 1~3000, FilterThreshhold -120~-60 |  | 노이즈 게이트 |
-| Kaften Gate | Revalver® Original (Plug-in) | Thresh -110~-32, Attack 0.1~30, Sidechain, Link |  |  |
-| Noise Filter | HeadRush® Original | Hi_Thresh -60~0, Lo_Thresh -60~0, Attack 0.01~300, Release 5~4000 |  |  |
+- Inspired by: Maxon®/Ibanez® Tube Screamer (Revalver® Mod) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
 
-## EQ (fw 5.1.0 addition)
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
 
-| 모델 | Inspired by | 주요 파라미터 | 쓰는 곳 | 메모 |
-|---|---|---|---|---|
-| Graphic Bass EQ (fw 5.1.0) | — | 카탈로그 없음 |  |  |
+### Greener Lite
+
+- Inspired by: Maxon®/Ibanez® Tube Screamer (Revalver® Mod) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+
+### Grinder Bass OD
+
+- Inspired by: Revalver® Original (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| Clarity | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+
+### K Drive
+
+- Inspired by: Klon® Centaur · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: CORE-ALT-LITE, CORE-ALT-LITE-6, LEMON, LEMON-DT
+- 메모: 가벼운 크런치·부스트
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+
+### S1 Drive
+
+- Inspired by: Boss® SD-1 Super Overdrive · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+
+### Sher'ff
+
+- Inspired by: Marshall® Guv'nor · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Gain | — | 0 ~ 100 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+| Bass | — | 0 ~ 100 | 0~100 눈금 | 저역 EQ (앰프 톤스택) | 6번 현 부풂이 있으면 먼저 낮춰 볼 노브 |
+| Middle | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Treble | — | 0 ~ 100 | 0~100 눈금 | 고역 EQ (앰프 톤스택) | 올리면 피킹 소리·선명도↑, 과하면 날카로움 |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+
+### Treble Booster
+
+- Inspired by: Dallas® Rangemaster Treble Booster · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Boost | — | 0 ~ 100 | 단위 미확인 | — | — |
+
+### White Boost
+
+- Inspired by: Xotic® RC Booster · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Gain | — | 0 ~ 100 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+| Treble | — | 0 ~ 100 | 0~100 눈금 | 고역 EQ (앰프 톤스택) | 올리면 피킹 소리·선명도↑, 과하면 날카로움 |
+| Bass | — | 0 ~ 100 | 0~100 눈금 | 저역 EQ (앰프 톤스택) | 6번 현 부풂이 있으면 먼저 낮춰 볼 노브 |
+| Volume | — | 0 ~ 100 | 0~100 눈금 | 블록 출력 음량 (페달·퍼즈의 볼륨 노브) | Level과 같음. Volume 블록에서는 페달 위치 |
+
+### Glorious Drive
+
+- Inspired by: JHS® Morning Glory · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Gain | — | Low·High | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+| Hi-Cut | — | On/Off | 단위 미확인 | — | — |
+
+## DISTORTION/FUZZ — 11개
+
+### 8-BIT CRUSH
+
+- Inspired by: OTO® Biscuit · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Freq | — | 20 ~ 20000 | 단위 미확인 | — | — |
+| Q | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Drive | — | 0 ~ 12 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| FXOut | — | -24 ~ 0 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| ThresholdExp | — | -60 ~ 0 | 단위 미확인 | — | — |
+| ThresholdComp | — | -30 ~ 0 | 단위 미확인 | — | — |
+| Resampling | — | 0.00333333 ~ 1 | 단위 미확인 | — | — |
+| AntiAliasing | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Mode | — | Off·A·B·C·D·E·… (12개) | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| BitGainScale | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Bit1 | — | Thru·Mute·Inv·Posi | 단위 미확인 | — | — |
+| Bit2 | — | Thru·Mute·Inv·Posi | 단위 미확인 | — | — |
+| Bit3 | — | Thru·Mute·Inv·Posi | 단위 미확인 | — | — |
+| Bit4 | — | Thru·Mute·Inv·Posi | 단위 미확인 | — | — |
+| Bit5 | — | Thru·Mute·Inv·Posi | 단위 미확인 | — | — |
+| Bit6 | — | Thru·Mute·Inv·Posi | 단위 미확인 | — | — |
+| Bit7 | — | Thru·Mute·Inv·Posi | 단위 미확인 | — | — |
+| Bit8 | — | Thru·Mute·Inv·Posi | 단위 미확인 | — | — |
+
+### B DIST 7000
+
+- Inspired by: Darkglass® Microtubes B7K Ultra V2 Bass Preamp · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| DistLev | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| Blend | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Master | — | 0 ~ 100 | 0~100 눈금 | 파워앰프 단 음량 — 모델에 따라 파워 포화에 영향 | 올리면 파워앰프 압축·포화 느낌 |
+| Bass | — | -12 ~ 12 | 0~100 눈금 | 저역 EQ (앰프 톤스택) | 6번 현 부풂이 있으면 먼저 낮춰 볼 노브 |
+| LoMids | — | -12 ~ 12 | 단위 미확인 | — | — |
+| HiMids | — | -12 ~ 12 | 단위 미확인 | — | — |
+| Treble | — | -20 ~ 20 | 0~100 눈금 | 고역 EQ (앰프 톤스택) | 올리면 피킹 소리·선명도↑, 과하면 날카로움 |
+| LoMidFreq | — | 250 ~ 1000 | 단위 미확인 | — | — |
+| HiMidFreq | — | 750 ~ 3000 | 단위 미확인 | — | — |
+| Bite | — | Flat·Emph·De-Emph | 단위 미확인 | — | — |
+| Growl | — | Lo-Emph·Flat·Hi-Emph | 단위 미확인 | — | — |
+
+### Black Death
+
+- Inspired by: ProCo® Rat · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Distortion | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Filter | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Volume | — | 0 ~ 100 | 0~100 눈금 | 블록 출력 음량 (페달·퍼즈의 볼륨 노브) | Level과 같음. Volume 블록에서는 페달 위치 |
+
+### BLACK OP
+
+- Inspired by: ProCo® Rat · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Distortion | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Cutoff | — | 0 ~ 100 | 0~100 눈금 | 필터 차단 주파수 | 낮추면 어둡고 부드럽게 (패드·현악) |
+| Volume | — | 0 ~ 100 | 0~100 눈금 | 블록 출력 음량 (페달·퍼즈의 볼륨 노브) | Level과 같음. Volume 블록에서는 페달 위치 |
+
+### D1 Distortion
+
+- Inspired by: Boss® DS-1 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Dist | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+
+### DC DISTORT
+
+- Inspired by: Avid® Custom Distortion (Eleven Rack) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Gain | — | 0 ~ 100 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+| Treble | — | 0 ~ 100 | 0~100 눈금 | 고역 EQ (앰프 톤스택) | 올리면 피킹 소리·선명도↑, 과하면 날카로움 |
+| Bass | — | 0 ~ 100 | 0~100 눈금 | 저역 EQ (앰프 톤스택) | 6번 현 부풂이 있으면 먼저 낮춰 볼 노브 |
+| Volume | — | 0 ~ 100 | 0~100 눈금 | 블록 출력 음량 (페달·퍼즈의 볼륨 노브) | Level과 같음. Volume 블록에서는 페달 위치 |
+
+### MX Dist
+
+- Inspired by: MXR® Distortion · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Output | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Dist | — | 0 ~ 100 | 단위 미확인 | — | — |
+
+### OCT FUZZ
+
+- Inspired by: Dunlop® JH-OC1 Octavio · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: 옥타브 업 퍼즈 — 옥타브 느낌이 필요한 리프
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Volume | — | 0 ~ 100 | 0~100 눈금 | 블록 출력 음량 (페달·퍼즈의 볼륨 노브) | Level과 같음. Volume 블록에서는 페달 위치 |
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+
+### Round Fuzz
+
+- Inspired by: Dunlop® Fuzz Face · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ASSASSIN
+- 메모: 빈티지 퍼즈, 솔로용
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Volume | — | 0 ~ 100 | 0~100 눈금 | 블록 출력 음량 (페달·퍼즈의 볼륨 노브) | Level과 같음. Volume 블록에서는 페달 위치 |
+| Fuzz | — | 0 ~ 100 | 0~100 눈금 | 퍼즈 양 | 올리면 사각파에 가까운 포화·긴 서스테인 |
+
+### Slab O Meat
+
+- Inspired by: Revalver® Original (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+
+### TRI FUZZ
+
+- Inspired by: EHX® Big Muff Pi · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, MASTER-D, MOTP
+- 메모: 두꺼운 퍼즈 — Muse 계열 퍼즈 근사(Fuzz Factory 모델 없음)
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Volume | — | 0 ~ 100 | 0~100 눈금 | 블록 출력 음량 (페달·퍼즈의 볼륨 노브) | Level과 같음. Volume 블록에서는 페달 위치 |
+| Sustain | — | 0 ~ 100 | 0~100 눈금 | 퍼즈에서는 게인, 컴프레서에서는 압축 정도 | 올리면 음이 길게 유지되고 다이내믹이 줄어듦 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+
+## DYNAMICS/EQ — 9개
+
+### Acoustic Sim
+
+- Inspired by: Boss® Acoustic Simulator · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Body | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Mode | — | Standard·Jumbo·Enhance·Piezo | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+
+### Acoustic Pre
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Low | — | -12 ~ 12 | 단위 미확인 | — | — |
+| Mid | — | -12 ~ 12 | 0~100 눈금 | 중역 EQ (앰프 톤스택) | 올리면 밴드 안에서 잘 들림, 내리면 스쿱(현대적·뒤로 물러남) |
+| High | — | -12 ~ 12 | 단위 미확인 | — | — |
+| Phase | — | Norm·Inv | 단위 미확인 | — | — |
+
+### Auto Q 8 Band EQ
+
+- Inspired by: Revalver® Original (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| UseAutoQ | — | On/Off | 단위 미확인 | — | — |
+| LowShelfFrequency | — | 35 ~ 450 | 단위 미확인 | — | — |
+| LowShelfGain | — | -10 ~ 10 | 단위 미확인 | — | — |
+| LowShelfQ | — | 0.25 ~ 2.5 | 단위 미확인 | — | — |
+| LowFrequency | — | 50 ~ 200 | 단위 미확인 | — | — |
+| LowGain | — | -15 ~ 15 | 단위 미확인 | — | — |
+| LowQ | — | 0.25 ~ 2.5 | 단위 미확인 | — | — |
+| LowMidFrequency | — | 70 ~ 2000 | 단위 미확인 | — | — |
+| LowMidGain | — | -10 ~ 10 | 단위 미확인 | — | — |
+| LowMidQ | — | 0.25 ~ 2.5 | 단위 미확인 | — | — |
+| HighMidFrequency | — | 1000 ~ 7000 | 단위 미확인 | — | — |
+| HighMidGain | — | -10 ~ 10 | 단위 미확인 | — | — |
+| HighMidQ | — | 0.25 ~ 2.5 | 단위 미확인 | — | — |
+| HighFrequency | — | 4000 ~ 15000 | 단위 미확인 | — | — |
+| HighGain | — | -15 ~ 15 | 단위 미확인 | — | — |
+| HighQ | — | 0.25 ~ 2.5 | 단위 미확인 | — | — |
+| HighShelfFrequency | — | 3000 ~ 15000 | 단위 미확인 | — | — |
+| HighShelfGain | — | -10 ~ 10 | 단위 미확인 | — | — |
+| HighShelfQ | — | 0.25 ~ 2.5 | 단위 미확인 | — | — |
+| HighPassFrequency | — | 10 ~ 250 | 단위 미확인 | — | — |
+| LowPassFrequency | — | 2000 ~ 22000 | 단위 미확인 | — | — |
+| MakeUpGain | — | -12 ~ 12 | 단위 미확인 | — | — |
+
+### BASS EQ
+
+- Inspired by: Avid® Custom EQ (Eleven Rack) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Level | — | -20 ~ 6 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Frequency | — | 1 ~ 10 | 단위 미확인 | — | — |
+| Q | — | Shallow·Deep | 단위 미확인 | — | — |
+
+### G EQ
+
+- Inspired by: Revalver® Original (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Gain60Hz | — | -15 ~ 15 | 단위 미확인 | — | — |
+| Gain100Hz | — | -15 ~ 15 | 단위 미확인 | — | — |
+| Gain200Hz | — | -15 ~ 15 | 단위 미확인 | — | — |
+| Gain400Hz | — | -15 ~ 15 | 단위 미확인 | — | — |
+| Gain800Hz | — | -15 ~ 15 | 단위 미확인 | — | — |
+| Gain1_6kHz | — | -15 ~ 15 | 단위 미확인 | — | — |
+| Gain3_2kHz | — | -15 ~ 15 | 단위 미확인 | — | — |
+| Gain6_4kHz | — | -15 ~ 15 | 단위 미확인 | — | — |
+| Level | — | -15 ~ 15 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+
+### GRAPHIC EQ
+
+- Inspired by: Avid® Custom Graphic EQ (Eleven Rack) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, MASTER-D, YOU
+- 메모: LEAD+3 (솔로 음량 목표 +3 dB) 공통 프리셋
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| LoGain | — | -12 ~ 12 | dB로 추정 [추론: 범위] | Graphic EQ 저역 밴드 | — |
+| LoMidGain | — | -18 ~ 18 | dB로 추정 [추론: 범위] | Graphic EQ 중저역 밴드 | 올리면 두께 |
+| MidGain | — | -18 ~ 18 | dB로 추정 [추론: 범위] | Graphic EQ 중역 밴드 | 솔로를 앞으로 (LEAD+3) |
+| HiMidGain | — | -18 ~ 18 | dB로 추정 [추론: 범위] | Graphic EQ 중고역 밴드 | 선명도 |
+| HiGain | — | -12 ~ 12 | dB로 추정 [추론: 범위] | Graphic EQ 고역 밴드 | — |
+| Gain | — | -20 ~ 6 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+
+### PARA EQ
+
+- Inspired by: Avid® Custom Parametric EQ (Eleven Rack) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE, ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, LEMON, LEMON-DT, MASTER-D, MOTP, YOU
+- 메모: PRE-LOW·ROOM-THR·ROOM-FLAT 공통 프리셋, Band1·Band4만 형식 선택, Band2·3은 Peak 고정
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Type1 | — | Shelf·Peak·6dB·12dB·24dB·Notch | 옵션 라벨 [실험값] | Para EQ 밴드 형식 (Band1·Band4만 선택 가능) | 12dB·24dB 등은 하이패스/로우패스 기울기로 추정 — H-05 |
+| Type4 | — | Shelf·Peak·6dB·12dB·24dB·Notch | 옵션 라벨 [실험값] | Para EQ 밴드 형식 (Band1·Band4만 선택 가능) | 12dB·24dB 등은 하이패스/로우패스 기울기로 추정 — H-05 |
+| Gain1 | — | -24 ~ 12 | dB로 추정 [추론: 범위 −24~+12] | Para EQ 밴드 이득 | −3 dB 정도의 작은 값부터 |
+| Gain2 | — | -18 ~ 18 | dB로 추정 [추론: 범위 −24~+12] | Para EQ 밴드 이득 | −3 dB 정도의 작은 값부터 |
+| Gain3 | — | -18 ~ 18 | dB로 추정 [추론: 범위 −24~+12] | Para EQ 밴드 이득 | −3 dB 정도의 작은 값부터 |
+| Gain4 | — | -24 ~ 12 | dB로 추정 [추론: 범위 −24~+12] | Para EQ 밴드 이득 | −3 dB 정도의 작은 값부터 |
+| Freq1 | — | 20 ~ 2000 | Hz로 추정 [추론: 범위] | Para EQ 밴드 주파수 | 6번 현 기음 82 Hz 근처·저역 공진대를 찾는 데 사용 |
+| Freq2 | — | 100 ~ 10000 | Hz로 추정 [추론: 범위] | Para EQ 밴드 주파수 | 6번 현 기음 82 Hz 근처·저역 공진대를 찾는 데 사용 |
+| Freq3 | — | 200 ~ 20000 | Hz로 추정 [추론: 범위] | Para EQ 밴드 주파수 | 6번 현 기음 82 Hz 근처·저역 공진대를 찾는 데 사용 |
+| Freq4 | — | 200 ~ 20000 | Hz로 추정 [추론: 범위] | Para EQ 밴드 주파수 | 6번 현 기음 82 Hz 근처·저역 공진대를 찾는 데 사용 |
+| Q1 | — | 0.2 ~ 10 | 내부 값·방향 미확인 [실험값] | Para EQ 밴드 폭 (Quality) | 높이면 좁게(공진 한 점), 낮추면 넓게 |
+| Q2 | — | 0.2 ~ 10 | 내부 값·방향 미확인 [실험값] | Para EQ 밴드 폭 (Quality) | 높이면 좁게(공진 한 점), 낮추면 넓게 |
+| Q3 | — | 0.2 ~ 10 | 내부 값·방향 미확인 [실험값] | Para EQ 밴드 폭 (Quality) | 높이면 좁게(공진 한 점), 낮추면 넓게 |
+| Q4 | — | 0.2 ~ 10 | 내부 값·방향 미확인 [실험값] | Para EQ 밴드 폭 (Quality) | 높이면 좁게(공진 한 점), 낮추면 넓게 |
+
+### Promise EQ
+
+- Inspired by: Providence® DBS-1 Bass EQ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Bass A | — | -14 ~ 14 | 단위 미확인 | — | — |
+| Mid A | — | -14 ~ 14 | 단위 미확인 | — | — |
+| Mid Freq A | — | 150 ~ 1000 | 단위 미확인 | — | — |
+| Treble A | — | -14 ~ 14 | 단위 미확인 | — | — |
+| Master A | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Bass B | — | -14 ~ 14 | 단위 미확인 | — | — |
+| Mid B | — | -14 ~ 14 | 단위 미확인 | — | — |
+| Mid Freq B | — | 150 ~ 1000 | 단위 미확인 | — | — |
+| Treble B | — | -14 ~ 14 | 단위 미확인 | — | — |
+| Master B | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Channel | — | A·B | 단위 미확인 | — | — |
+
+### 10 Freq EQ
+
+- Inspired by: MXR® M108 Ten Band EQ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Gain31 | — | -12 ~ 12 | dB로 추정 [추론: 범위 −24~+12] | Para EQ 밴드 이득 | −3 dB 정도의 작은 값부터 |
+| Gain62 | — | -12 ~ 12 | dB로 추정 [추론: 범위 −24~+12] | Para EQ 밴드 이득 | −3 dB 정도의 작은 값부터 |
+| Gain125 | — | -12 ~ 12 | dB로 추정 [추론: 범위 −24~+12] | Para EQ 밴드 이득 | −3 dB 정도의 작은 값부터 |
+| Gain250 | — | -12 ~ 12 | dB로 추정 [추론: 범위 −24~+12] | Para EQ 밴드 이득 | −3 dB 정도의 작은 값부터 |
+| Gain500 | — | -12 ~ 12 | dB로 추정 [추론: 범위 −24~+12] | Para EQ 밴드 이득 | −3 dB 정도의 작은 값부터 |
+| Gain1k | — | -12 ~ 12 | 단위 미확인 | — | — |
+| Gain2k | — | -12 ~ 12 | 단위 미확인 | — | — |
+| Gain4k | — | -12 ~ 12 | 단위 미확인 | — | — |
+| Gain8k | — | -12 ~ 12 | 단위 미확인 | — | — |
+| Gain16k | — | -12 ~ 12 | 단위 미확인 | — | — |
+| Gain | — | -18 ~ 6 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+
+## COMPRESSOR — 6개
+
+### Budda Comp
+
+- Inspired by: Budda® Chakra Compessor · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Gain | — | 0 ~ 100 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Compression | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Attack | — | 0 ~ 100 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+
+### DynIII Comp
+
+- Inspired by: Avid® Dynamic III Comp (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: 수치형 컴프 (Threshold·Ratio·Attack) — 6번 줄 피크 다듬기 실험(10 문서 3.3)
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Threshold | — | -60 ~ 0 | 블록마다 다름 | 동작 시작 기준 레벨 (컴프·게이트·스웰) | 스웰: 높이면 더 약하게 쳐도 동작 / 게이트: 높이면 더 많이 잘림 |
+| Attack | — | 0.01 ~ 300 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Release | — | 5 ~ 4000 | 단위 미확인 | 동작이 풀리는 시간 | 길면 꼬리가 길고 펌핑이 줄어듦 |
+| Ratio | — | 1 ~ 100 | 단위 미확인 | — | — |
+| Knee | — | 0 ~ 30 | 단위 미확인 | — | — |
+| Gain | — | 0 ~ 40 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+
+### Gray Comp
+
+- Inspired by: Ross® Compressor · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE, ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, LEMON, LEMON-DT, MASTER-D, YOU
+- 메모: 상시 컴프의 기본값, 클린 아르페지오 균일화 (공통 프리셋 COMP-ROSS)
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sustain | — | 0 ~ 100 | 0~100 눈금 | 퍼즈에서는 게인, 컴프레서에서는 압축 정도 | 올리면 음이 길게 유지되고 다이내믹이 줄어듦 |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+
+### Pressor
+
+- Inspired by: Revalver® Original (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Gain | — | 0 ~ 100 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+| Sensitivity | — | 0 ~ 100 | 단위 미확인 | — | — |
+
+### Side Comp
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Threshold | — | -60 ~ 0 | 블록마다 다름 | 동작 시작 기준 레벨 (컴프·게이트·스웰) | 스웰: 높이면 더 약하게 쳐도 동작 / 게이트: 높이면 더 많이 잘림 |
+| Attack | — | 0.01 ~ 300 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Release | — | 5 ~ 4000 | 단위 미확인 | 동작이 풀리는 시간 | 길면 꼬리가 길고 펌핑이 줄어듦 |
+| Ratio | — | 1 ~ 100 | 단위 미확인 | — | — |
+| Knee | — | 0 ~ 30 | 단위 미확인 | — | — |
+| Gain | — | 0 ~ 40 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+
+### Slammer
+
+- Inspired by: Revalver® Original (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Gain | — | 0 ~ 100 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+| Attack | — | 2 ~ 50 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Compression | — | 0 ~ 100 | 단위 미확인 | — | — |
+
+## DELAY — 14개
+
+### Again Delay
+
+- Inspired by: Revalver® Original (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| AmbOn | — | On/Off | 단위 미확인 | — | — |
+| AmbLevel | — | -6 ~ 18 | 단위 미확인 | — | — |
+| AmbRoomSize | — | 35 ~ 150 | 단위 미확인 | — | — |
+| ChorusRate | — | 0.1 ~ 1 | 단위 미확인 | — | — |
+| ChorusDepth | — | 0 ~ 100 | 단위 미확인 | — | — |
+| ChorusStereo | — | 0 ~ 100 | 단위 미확인 | — | — |
+| DelayTime_Synced | — | 1/128·1/64·1/32T·1/32·1/16T·1/16·… (17개) | 단위 미확인 | — | — |
+| DelayTime | — | 100 ~ 1000 | 단위 미확인 | — | — |
+| DelayFdbk | — | 0 ~ 90 | 단위 미확인 | — | — |
+| DelayDiff | — | 0 ~ 100 | 단위 미확인 | — | — |
+| DelayWet | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### AIR DELAY
+
+- Inspired by: Pro Tools® AIR Delay (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Delay_Synced | — | 1/128·1/64·1/32T·1/32·1/16T·1/16·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 딜레이 시간 | 3/16 = 점8분음표 |
+| Delay | — | 1 ~ 4000 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| Ratio | — | -100 ~ 100 | 단위 미확인 | — | — |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+| FdbkHighCut | — | 1000 ~ 20000 | 단위 미확인 | — | — |
+| FdbkResoFreq | — | 100 ~ 10000 | 단위 미확인 | — | — |
+| FdbkReso | — | 0 ~ 100 | 단위 미확인 | — | — |
+| LoCut | — | 20 ~ 1000 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### BBD DELAY
+
+- Inspired by: EHX® Deluxe Memory Man · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: YOU
+- 메모: 모듈레이션 딜레이, Mode는 5.1.0 추가(카탈로그에 없음)
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Delay_Synced | — | 1/128·1/64·1/32T·1/32·1/16T·1/16·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 딜레이 시간 | 3/16 = 점8분음표 |
+| Delay | — | 32 ~ 1520 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| InputGain | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| LFOSpeed | — | 0.5 ~ 5 | 단위 미확인 | — | — |
+| LFODepth | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Hiss | — | On/Off | On/Off | 테이프 잡음 | On이면 잡음 추가 |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### Budda Samsara Delay
+
+- Inspired by: Budda® Samsara Delay · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Time_Synced | — | 1/128·1/64·1/32T·1/32·1/16T·1/16·… (17개) | 단위 미확인 | — | — |
+| Time | — | 140 ~ 640 | 단위 미확인 | 잔향 시간 | — |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### DYN DELAY
+
+- Inspired by: Pro Tools® AIR Dynamic Delay (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Delay_Synced | — | 1/128·1/64·1/32T·1/32·1/16T·1/16·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 딜레이 시간 | 3/16 = 점8분음표 |
+| Delay | — | 1 ~ 4000 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| Ratio | — | -100 ~ 100 | 단위 미확인 | — | — |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+| Stereo | — | On/Off | 블록마다 다름 | 스테레오 출력 또는 위상 차 | — |
+| EnvFbk | — | -100 ~ 100 | 단위 미확인 | — | — |
+| EnvMix | — | -100 ~ 100 | 단위 미확인 | — | — |
+| EnvRate | — | 0.01 ~ 1 | 단위 미확인 | — | — |
+| LoCut | — | 20 ~ 1000 | 단위 미확인 | — | — |
+| HiCut | — | 1000 ~ 20000 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### M104 Analog Delay
+
+- Inspired by: Moog® Moogerfooger MF104M Analog Delay · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| LFORate | — | 0 ~ 100 | 단위 미확인 | — | — |
+| LFODepth | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| DelayTime_Synced | — | 1/128·1/64·1/32T·1/32·1/16T·1/16·… (17개) | 단위 미확인 | — | — |
+| DelayTime | — | 20 ~ 800 | 단위 미확인 | — | — |
+| DelayFdbk | — | 0 ~ 90 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### PITCH DELAY
+
+- Inspired by: Boss® PS-3 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Mode | — | +13 Semi·+12 Semi·+11 Semi·+10 Semi·+9 Semi·+8 Semi·… (27개) | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| Detune | — | -50 ~ 50 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Delay_Synced | — | 1/128·1/64·1/32T·1/32·1/16T·1/16·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 딜레이 시간 | 3/16 = 점8분음표 |
+| Delay | — | 1 ~ 2000 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+| Fdbk | — | 0 ~ 65 | 0~65 눈금 | Chord Wham 내장 딜레이 반복 | 0 = 내장 딜레이 미사용 |
+| LowCut | — | 20 ~ 500 | 단위 미확인 | — | — |
+| HighCut | — | 500 ~ 20000 | 단위 미확인 | — | — |
+| Level | — | -60 ~ 6 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### RESO DELAY
+
+- Inspired by: RESO DELAY (HeadRush® Original) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Threshold | — | 0 ~ 100 | 블록마다 다름 | 동작 시작 기준 레벨 (컴프·게이트·스웰) | 스웰: 높이면 더 약하게 쳐도 동작 / 게이트: 높이면 더 많이 잘림 |
+| Attack | — | 5 ~ 2000 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Range | — | Bass·Low·Mid·High | 단위 미확인 | — | — |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| LPFreq | — | 500 ~ 20000 | 단위 미확인 | — | — |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+| Scale | — | Maj·Min·Mel Mn·Harm Mn·Dori·Phryg·… (16개) | 단위 미확인 | — | — |
+| Key | — | E·F·F#·G·G#·A·… (12개) | 단위 미확인 | — | — |
+
+### REVERSE DELAY
+
+- Inspired by: Boss® DD-5 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Delay_Synced | — | 1/128·1/64·1/32T·1/32·1/16T·1/16·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 딜레이 시간 | 3/16 = 점8분음표 |
+| Delay | — | 5 ~ 5000 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| LowCut | — | 20 ~ 500 | 단위 미확인 | — | — |
+| HighCut | — | 500 ~ 20000 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### STEREO DOUBLER
+
+- Inspired by: Stereo Doubler (HeadRush® Original) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ASSASSIN, HYSTERIA, LEMON, LEMON-DT
+- 메모: 좌우 더블링 — 원곡 L/R 두 기타 대체, 모노 출력에서는 위상 주의
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Intensity | — | 0 ~ 100 | 0~100 눈금 | 효과의 세기 (블록마다 다름) | 올리면 효과 두드러짐 |
+| Separation | — | 0.01 ~ 200 | 단위 미확인 (범위 0.01~200) | 더블러 두 음의 시간 간격 | 늘리면 더블링이 또렷해짐, 과하면 에코처럼 |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+
+### TAPE ECHO
+
+- Inspired by: Maestro® Echoplex EP-3 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE, ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, LEMON, LEMON-DT, MASTER-D, MOTP
+- 메모: 기본 딜레이, Sync 시 점8분음표는 3/16 표기
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Delay_Synced | — | 1/128·1/64·1/32T·1/32·1/16T·1/16·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 딜레이 시간 | 3/16 = 점8분음표 |
+| Delay | — | 20 ~ 2400 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| RecordLevel | — | 0 ~ 100 | 0~100 눈금 | 테이프 녹음 레벨 (화면 Rec Lev [공식 S08]) | 올리면 반복음이 더 포화 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| HeadTilt | — | 0 ~ 100 | 0~100 눈금 | 테이프 헤드 기울기 (화면 Head [공식 S08]) | 반복음 음색 변화 |
+| Wow | — | 0 ~ 100 | 0~100 눈금 | 테이프 속도 흔들림 | 올리면 로파이 피치 흔들림 |
+| Hiss | — | On/Off | On/Off | 테이프 잡음 | On이면 잡음 추가 |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### Time Warp
+
+- Inspired by: Digitech® Space Station (Warp Mode) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Delay_Synced | — | 1/128·1/64·1/32T·1/32·1/16T·1/16·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 딜레이 시간 | 3/16 = 점8분음표 |
+| Delay | — | 200 ~ 2400 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Warp | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### Multi Delay
+
+- Inspired by: HeadRush® Original · 펌웨어 4.1.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Delay_Synced | — | 1/16·1/8T·1/16D·1/8·1/4T·1/8D·… (14개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 딜레이 시간 | 3/16 = 점8분음표 |
+| Delay | — | 10 ~ 4000 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Routing | — | Tap 4->Input·Tap 4->Tap 1·Tap 4->Tap 2·Tap 4->Tap 3·Tap 3->Input·Tap 3->Tap 1·… (10개) | 단위 미확인 | — | — |
+| TapMode | — | Ratio 1/8·Ratio 1/6·Ratio 1/16·Ratio 1/12·Percent | 단위 미확인 | — | — |
+| Character | — | Neutral·High-Cut 8k·High-Cut 4k·High-Cut 2k·High-Cut 1k·BP Wide·… (19개) | 단위 미확인 | — | — |
+| Stereo | — | On/Off | 블록마다 다름 | 스테레오 출력 또는 위상 차 | — |
+| Tap1 | — | On/Off | 단위 미확인 | — | — |
+| Tap2 | — | On/Off | 단위 미확인 | — | — |
+| Tap3 | — | On/Off | 단위 미확인 | — | — |
+| Tap4 | — | On/Off | 단위 미확인 | — | — |
+| Tap1Pan | — | -100 ~ 100 | 단위 미확인 | — | — |
+| Tap2Pan | — | -100 ~ 100 | 단위 미확인 | — | — |
+| Tap3Pan | — | -100 ~ 100 | 단위 미확인 | — | — |
+| Tap4Pan | — | -100 ~ 100 | 단위 미확인 | — | — |
+| Tap1Delay | — | 1/8·2/8·3/8·4/8·5/8·6/8·… (8개) | 단위 미확인 | — | — |
+| Tap1Delay8List | — | 1/8·2/8·3/8·4/8·5/8·6/8·… (8개) | 단위 미확인 | — | — |
+| Tap1Delay6List | — | 1/6·2/6·3/6·4/6·5/6·6/6 | 단위 미확인 | — | — |
+| Tap1Delay16List | — | 1/16·2/16·3/16·4/16·5/16·6/16·… (16개) | 단위 미확인 | — | — |
+| Tap1Delay12List | — | 1/12·2/12·3/12·4/12··5/12·… (13개) | 단위 미확인 | — | — |
+| Tap1DelayPercent | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Tap2Delay | — | 1/8·2/8·3/8·4/8·5/8·6/8·… (8개) | 단위 미확인 | — | — |
+| Tap2Delay8List | — | 1/8·2/8·3/8·4/8·5/8·6/8·… (8개) | 단위 미확인 | — | — |
+| Tap2Delay6List | — | 1/6·2/6·3/6·4/6·5/6·6/6 | 단위 미확인 | — | — |
+| Tap2Delay16List | — | 1/16·2/16·3/16·4/16·5/16·6/16·… (16개) | 단위 미확인 | — | — |
+| Tap2Delay12List | — | 1/12·2/12·3/12·4/12··5/12·… (13개) | 단위 미확인 | — | — |
+| Tap2DelayPercent | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Tap3Delay | — | 1/8·2/8·3/8·4/8·5/8·6/8·… (8개) | 단위 미확인 | — | — |
+| Tap3Delay8List | — | 1/8·2/8·3/8·4/8·5/8·6/8·… (8개) | 단위 미확인 | — | — |
+| Tap3Delay6List | — | 1/6·2/6·3/6·4/6·5/6·6/6 | 단위 미확인 | — | — |
+| Tap3Delay16List | — | 1/16·2/16·3/16·4/16·5/16·6/16·… (16개) | 단위 미확인 | — | — |
+| Tap3Delay12List | — | 1/12·2/12·3/12·4/12··5/12·… (13개) | 단위 미확인 | — | — |
+| Tap3DelayPercent | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Tap4Delay | — | 1/8·2/8·3/8·4/8·5/8·6/8·… (8개) | 단위 미확인 | — | — |
+| Tap4Delay8List | — | 1/8·2/8·3/8·4/8·5/8·6/8·… (8개) | 단위 미확인 | — | — |
+| Tap4Delay6List | — | 1/6·2/6·3/6·4/6·5/6·6/6 | 단위 미확인 | — | — |
+| Tap4Delay16List | — | 1/16·2/16·3/16·4/16·5/16·6/16·… (16개) | 단위 미확인 | — | — |
+| Tap4Delay12List | — | 1/12·2/12·3/12·4/12··5/12·… (13개) | 단위 미확인 | — | — |
+| Tap4DelayPercent | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### Grain Delay
+
+- Inspired by: HeadRush® Original · 펌웨어 4.1.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| PreDelay_Synced | — | -·1/16·1/8T·1/16D·1/8·1/4T·… (15개) | 단위 미확인 | — | — |
+| PreDelay | — | 0 ~ 2000 | 단위 미확인 | 효과 시작 전 지연 (블록마다 의미 다름) | — |
+| Delay_Synced | — | 1/16·1/8T·1/16D·1/8·1/4T·1/8D·… (14개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 딜레이 시간 | 3/16 = 점8분음표 |
+| Delay | — | 10 ~ 2000 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+| Rate | — | 2 ~ 100 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Length | — | 10 ~ 1000 | 단위 미확인 | — | — |
+| Smooth | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Spray | — | 0 ~ 1000 | 단위 미확인 | — | — |
+| Spread | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Direction | — | Forwards·Reverse·Random | 단위 미확인 | — | — |
+| Pitch | — | -12 ~ 12 | 0~100 눈금 | 와미류 페달 위치 (익스프레션 대상) | 0 = 원음으로 추정 [미검증] |
+| RandomPitch | — | 0 ~ 100 | 단위 미확인 | — | — |
+| PitchQuant | — | Off·1 semi·2 semi·Major·Minor·Fifths·… (7개) | 단위 미확인 | — | — |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| Character | — | Neutral·High-Cut 8k·High-Cut 4k·High-Cut 2k·High-Cut 1k·BP Wide·… (19개) | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Freeze | — | On/Off | 단위 미확인 | — | — |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+## REVERB — 7개
+
+### AIR REVERB
+
+- Inspired by: Pro Tools® AIR Reverb (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE, CORE-ALT-LITE, CORE-ALT-LITE-6, LEMON, LEMON-DT, MASTER-D, MOTP, YOU
+- 메모: 기본 리버브 (Room·Hall 등 8모드)
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Mode | — | Room·Hall·Chamber·Studio·NonLinear·Church·… (8개) | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| Time | — | 0.45 ~ 144 | 단위 미확인 | 잔향 시간 | — |
+| Size | — | 0 ~ 100 | 블록마다 다름 | 공간 크기 | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Color | — | 20 ~ 20000 | Hz로 추정 [추론: 범위 20~20000] | 잔향 음색 (고역 차단으로 추정) | — |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### ELEVEN REVERB
+
+- Inspired by: Avid® Reverb One (Eleven Rack) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ASSASSIN, HYSTERIA, LEMON, LEMON-DT
+- 메모: 모드가 많은 리버브 (Concert Hall 등) — LEMON 현악 홀
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Mode | — | Echo Room Short·Studio·Small Room·Jazz Club·Small Music Club·Garage·… (25개) | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| Decay | — | 0 ~ 100 | 0~100 눈금 | 잔향·엔벨로프 감쇠 길이 | 올리면 꼬리가 길어짐 — 빠른 곡에서는 뭉침 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Pre-Delay | — | 0 ~ 200 | ms로 추정 [추론: 범위 0~200] | 원음과 잔향 시작 사이 간격 | 늘리면 원음이 앞에 또렷이 남음 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### Party Verb
+
+- Inspired by: HeadRush® Original (Particle Reverb) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Time | — | 0 ~ 100 | 단위 미확인 | 잔향 시간 | — |
+| Mode | — | Pure Verb·Minor Third·Major Third·Fourth·Fifth·Octave Up·… (21개) | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| Gain | — | 0 ~ 100 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+| Damp | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### SHIMMER
+
+- Inspired by: Shimmer Reverb (Headrush® Original) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: 옥타브 잔향 패드, CPU 확인
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Interval | — | - 2 Oct·- 1 Oct·+ 1 Oct·+ 2 Oct | 단위 미확인 | — | — |
+| Delay_Synced | — | 0·1/128·1/64·1/32T·1/32·1/16T·… (18개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 딜레이 시간 | 3/16 = 점8분음표 |
+| Delay | — | 0 ~ 4000 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+| ReverbTime | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+| HighCut | — | 500 ~ 2000 | 단위 미확인 | — | — |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### SPRING REVERB
+
+- Inspired by: Fender® Spring Reverb · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Decay | — | 1 ~ 5.4 | 0~100 눈금 | 잔향·엔벨로프 감쇠 길이 | 올리면 꼬리가 길어짐 — 빠른 곡에서는 뭉침 |
+| Tone | — | 3.2 ~ 17 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| DiffusionOn | — | On/Off | 단위 미확인 | — | — |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### Spring Guru
+
+- Inspired by: HeadRush® Original · 펌웨어 4.0.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Decay | — | 0.2 ~ 20 | 0~100 눈금 | 잔향·엔벨로프 감쇠 길이 | 올리면 꼬리가 길어짐 — 빠른 곡에서는 뭉침 |
+| Tone | — | 3.2 ~ 17 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Clip | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Twang | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Springs | — | Single: A-Type·Single: B-Type·Double: A-Type·Double: B-Type·Triple: Mixed·Quadruple: Mixed | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Boing | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+| Colour | — | -1 ~ 13 | 단위 미확인 | — | — |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### C Verb
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: 컨볼루션 리버브 — Rig당 1개만
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| HighPassFrequency | — | 25 ~ 500 | 단위 미확인 | — | — |
+| LowPassFrequency | — | 1000 ~ 10000 | 단위 미확인 | — | — |
+| Mix | — | -30 ~ 6 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Dry | — | -128 ~ 0 | 단위 미확인 | — | — |
+| ReverbFile | — | string | 단위 미확인 | — | — |
+| IRName | — | string | 단위 미확인 | — | — |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+## CHORUS — 7개
+
+### Budda Karma Chorus
+
+- Inspired by: Budda® Karma Chorus · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Speed_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 단위 미확인 | — | — |
+| Speed | — | 0.01 ~ 10 | 단위 미확인 | — | — |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| VibratoMix | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| VToggle | — | On/Off | 단위 미확인 | — | — |
+
+### C2 Bass Chorus
+
+- Inspired by: Boss® CE-2B Bass Chorus · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.01 ~ 10 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Depth | — | 0.01 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+
+### C2 Chorus
+
+- Inspired by: Boss® CE-2 Chorus · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: CORE-ALT-LITE, CORE-ALT-LITE-6, MASTER-D, YOU
+- 메모: 얕은 클린 코러스
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.01 ~ 10 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Depth | — | 0.01 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+
+### Chorus
+
+- Inspired by: Boss® CE-1 (Chorus Mode) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.1 ~ 10 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+
+### Detune
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: 듀얼 디튠 — 현악 합주 같은 두께
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Detune1 | — | -50 ~ 50 | 단위 미확인 | — | — |
+| Detune2 | — | -50 ~ 50 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Delay1 | — | 1 ~ 300 | 단위 미확인 | — | — |
+| Delay2 | — | 1 ~ 300 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+| LowCut | — | 20 ~ 500 | 단위 미확인 | — | — |
+| HighCut | — | 500 ~ 20000 | 단위 미확인 | — | — |
+| Level | — | -60 ~ 6 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+| Voices | — | One·Two | 단위 미확인 | — | — |
+
+### Dim Chorus
+
+- Inspired by: Boss® Waza Craft Dimension-C Chorus · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| One | — | On/Off | 단위 미확인 | — | — |
+| Two | — | On/Off | 단위 미확인 | — | — |
+| Three | — | On/Off | 단위 미확인 | — | — |
+| Four | — | On/Off | 단위 미확인 | — | — |
+| Mode | — | Stomp·Rack | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+
+### Multi Chorus
+
+- Inspired by: AIR® Multichorus (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.1 ~ 10 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+| PreDelay | — | 0 ~ 100 | 단위 미확인 | 효과 시작 전 지연 (블록마다 의미 다름) | — |
+| Voices | — | 3·4·6 | 단위 미확인 | — | — |
+| LoCut | — | 20 ~ 1000 | 단위 미확인 | — | — |
+| LFOShape | — | Tri·Sine | 단위 미확인 | — | — |
+
+## PHASER/FLANGER — 10개
+
+### Air Flanger
+
+- Inspired by: AIR® Flanger (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.1 ~ 10 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+
+### Analog Flanger
+
+- Inspired by: Revalver® Original (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.01 ~ 10 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Feedback | — | -0.5 ~ 0.5 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| Wet | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+
+### Digital Flanger
+
+- Inspired by: Revalver® Original (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.01 ~ 10 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Feedback | — | -0.5 ~ 0.5 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| Wet | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| Stereo | — | 0 ~ 100 | 블록마다 다름 | 스테레오 출력 또는 위상 차 | — |
+
+### Flanger
+
+- Inspired by: Avid® Eleven Rack Flanger · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: MOTP
+- 메모: Map of the Problematique 플랜징
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.01 ~ 10 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| Feedback | — | -100 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| PreDelay | — | 0 ~ 12 | 단위 미확인 | 효과 시작 전 지연 (블록마다 의미 다름) | — |
+| Stereo | — | 0 ~ 180 | 블록마다 다름 | 스테레오 출력 또는 위상 차 | — |
+
+### Orange Phaser
+
+- Inspired by: MXR® Phase 90 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.15 ~ 11 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Stereo | — | On/Off | 블록마다 다름 | 스테레오 출력 또는 위상 차 | — |
+
+### Ring Mod
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Rate | — | 200 ~ 2000 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+
+### Square-Phase
+
+- Inspired by: MXR® Phase 90 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Speed_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 단위 미확인 | — | — |
+| Speed | — | 0.2 ~ 10 | 단위 미확인 | — | — |
+
+### Stone Phaser
+
+- Inspired by: EHX® Small Stone · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.1 ~ 10 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| Stereo | — | On/Off | 블록마다 다름 | 스테레오 출력 또는 위상 차 | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+
+### Tron Phaser
+
+- Inspired by: Mu-Tron® Phasor II · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.1 ~ 10 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| Feedback | — | 0 ~ 100 | 0~100 눈금 (Flanger는 −100~100) | 딜레이 반복 횟수 / 플랜저 공진 | 올리면 반복이 길어짐, 과하면 발진 |
+| Stereo | — | On/Off | 블록마다 다름 | 스테레오 출력 또는 위상 차 | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+
+### Vibe Phaser
+
+- Inspired by: Shin-ei® Uni-Vibe · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 1 ~ 8.6 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Volume | — | 0 ~ 100 | 0~100 눈금 | 블록 출력 음량 (페달·퍼즈의 볼륨 노브) | Level과 같음. Volume 블록에서는 페달 위치 |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| Mode | — | Chorus·Vibrato | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+
+## VIB/TREM/ROTARY — 6개
+
+### AIR Vibrato
+
+- Inspired by: AIR® Vibrato (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: 모양(Shape)·오프셋까지 조절되는 비브라토
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.1 ~ 12 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Shape | — | 0 ~ 100 | 옵션 라벨 | 신스 파형 | Saw = 밝고 꽉 참, Super Saw = 두꺼운 현악·패드 |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| Offset | — | 0 ~ 360 | 0~100 눈금 | 와미 페달 위치의 시작점 이동 | — |
+
+### Panner
+
+- Inspired by: Avid® Panner (Eleven Rack) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Pan | — | -100 ~ 100 | 단위 미확인 | — | — |
+| Delay | — | -30000 ~ 30000 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.1 ~ 12 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Shape | — | 0 ~ 100 | 옵션 라벨 | 신스 파형 | Saw = 밝고 꽉 참, Super Saw = 두꺼운 현악·패드 |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+
+### Rotary
+
+- Inspired by: AIR® Rotary Module (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Cabinet | — | 120·122·21H·Foam Drum·Rover·Memphis·… (8개) | 단위 미확인 | — | — |
+| Move | — | Stop·Start | 단위 미확인 | — | — |
+| Speed | — | Slow·Fast | 단위 미확인 | — | — |
+| StopMode | — | Thru·Brake | 단위 미확인 | — | — |
+| Balance | — | -100 ~ 100 | −100~100 | 더블링 좌우 균형 | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+
+### Tremolo
+
+- Inspired by: Boss® TR-2 Tremolo · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.1 ~ 12 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Shape | — | 0 ~ 100 | 옵션 라벨 | 신스 파형 | Saw = 밝고 꽉 참, Super Saw = 두꺼운 현악·패드 |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| Offset | — | 0 ~ 360 | 0~100 눈금 | 와미 페달 위치의 시작점 이동 | — |
+
+### Tube Tremolo
+
+- Inspired by: Revalver™ Original (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 0.01 ~ 10 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| Saturation | — | 0 ~ 100 | 단위 미확인 | — | — |
+
+### Vibrato
+
+- Inspired by: Boss® CE-1 (Vibrato Mode) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE
+- 메모: 피치 비브라토 — annie. 로파이 흔들림
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Rate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 속도 | — |
+| Rate | — | 3.2 ~ 12 | Hz로 추정 [추론: 범위] | 모듈레이션 속도 (LFO) | 느리면 넓게 출렁, 빠르면 떨림 |
+| Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 — 합주에서는 얕게 |
+| Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
+
+## WAH/FILTER — 8개
+
+### Air Filter
+
+- Inspired by: AIR® Filter (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| LFOSync | — | On/Off | 단위 미확인 | — | — |
+| Freq | — | 20 ~ 20000 | 단위 미확인 | — | — |
+| Reso | — | 0 ~ 100 | 0~100 눈금 | 필터 공진 | 올리면 차단 주파수 근처가 튀어나옴 |
+| Fat | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Mode | — | 24dB·18dB·12dB·BP·HP | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| LFORate_Synced | — | Bar·3/4·5/8·1/2·3/8·1/2T·… (17개) | 단위 미확인 | — | — |
+| LFORate | — | 0.1 ~ 10 | 단위 미확인 | — | — |
+| LFODepth | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Gain | — | -36 ~ 0 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+
+### Black Wah
+
+- Inspired by: MXR® Cry Baby · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: CORE-ALT-LITE, CORE-ALT-LITE-6, MASTER-D
+- 메모: 와우 — 위치 파라미터 이름은 덤프에 없음(16 문서 X-04)
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| MakeUp | — | -3 ~ 6 | 단위 미확인 | — | — |
+
+### Budda BudWah
+
+- Inspired by: Budda® BudWah · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Pedal | — | 0 ~ 100 | 단위 미확인 | — | — |
+
+### Env Filter
+
+- Inspired by: DOD® FX25 Envelope Filter · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Range | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Sensitivity | — | 0 ~ 100 | 단위 미확인 | — | — |
+
+### More Wah
+
+- Inspired by: Morley® Wah · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| MakeUp | — | 0 ~ 100 | 단위 미확인 | — | — |
+
+### Shine Wah
+
+- Inspired by: Vox® V486 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| MakeUp | — | -3 ~ 6 | 단위 미확인 | — | — |
+
+### Tron Filter
+
+- Inspired by: Mu-Tron® III Envelope Filter · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Freq | — | 20 ~ 1000 | 단위 미확인 | — | — |
+| Reso | — | 0 ~ 100 | 0~100 눈금 | 필터 공진 | 올리면 차단 주파수 근처가 튀어나옴 |
+| Fat | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Mode | — | 24dB·18dB·12dB·BP·HP | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| LFODepth | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Gain | — | -36 ~ 0 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 — 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
+
+### White Bass Wah
+
+- Inspired by: Dunlop® Cry Baby 105Q Bass Wah · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Level | — | 0 ~ 100 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| MakeUp | — | -3 ~ 6 | 단위 미확인 | — | — |
+| Q | — | 0 ~ 100 | 단위 미확인 | — | — |
+
+## PITCH — 8개
+
+### Up Tune
+
+- Inspired by: Headrush® Original · 펌웨어 5.0.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Mode | — | Up 1·Up 2·Up 3·Up 4·Up 5·Up 6·… (12개) | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Level | — | -60 ~ 6 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+
+### Chord Wham
+
+- Inspired by: Digitech® Whammy (Poliphonic) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: HYSTERIA
+- 메모: 폴리포닉 와미 — Hysteria 코러스 피치 흔들기
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Mode | — | + 2 Oct·+ 1 Oct·+ 5th·+ 4th·- 2nd·- 4th·… (10개) | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| Pitch | — | 0 ~ 100 | 0~100 눈금 | 와미류 페달 위치 (익스프레션 대상) | 0 = 원음으로 추정 [미검증] |
+| Offset | — | 0 ~ 100 | 0~100 눈금 | 와미 페달 위치의 시작점 이동 | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Delay | — | 0 ~ 2000 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+| Fdbk | — | 0 ~ 65 | 0~65 눈금 | Chord Wham 내장 딜레이 반복 | 0 = 내장 딜레이 미사용 |
+| FdbkHighCut | — | 1000 ~ 10000 | 단위 미확인 | — | — |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+
+### Drop Tune
+
+- Inspired by: Digitech® Drop · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT
+- 메모: 가상 다운 튜닝 (모든 줄 함께), Refined/Legacy는 5.0.1~
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Mode | — | Down 1·Down 2·Down 3·Down 4·Down 5·Down 6·… (12개) | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Level | — | -60 ~ 6 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Legacy | — | Refined·Legacy | 옵션 라벨 | Drop Tune 알고리즘 Refined/Legacy (5.0.1~) | Refined가 음질 개선 버전으로 추정 [추론] |
+
+### Harm
+
+- Inspired by: Digitech® Whammy (Harmony) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Mode | — | +/- Oct·- 5th / 4th·- 4th / 3rd·+ 5th / 7th·+ 5th / 6th·+ 4th / 5th·… (9개) | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| Pitch | — | 0 ~ 100 | 0~100 눈금 | 와미류 페달 위치 (익스프레션 대상) | 0 = 원음으로 추정 [미검증] |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Offset | — | 0 ~ 100 | 0~100 눈금 | 와미 페달 위치의 시작점 이동 | — |
+
+### Octaves
+
+- Inspired by: Boss® OC-2 Octave · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: HYSTERIA, MOTP
+- 메모: 옥타브 아래 (OC-2) — 베이스 리프·저음 보강
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| OctaveA | — | 0 ~ 100 | 0~100 눈금 [실기확인 S-06] | 옥타브 블록 첫째 옥타브 음량 (Octaves: 1옥타브 아래로 추정) | 올리면 저음 보강 |
+| OctaveB | — | 0 ~ 100 | 0~100 눈금 [실기확인 S-06] | 옥타브 블록 둘째 옥타브 음량 (Octaves: 2옥타브 아래로 추정) | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+
+### Octaves Up
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE
+- 메모: 옥타브 위 겹침
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| OctaveA | — | 0 ~ 100 | 0~100 눈금 [실기확인 S-06] | 옥타브 블록 첫째 옥타브 음량 (Octaves: 1옥타브 아래로 추정) | 올리면 저음 보강 |
+| OctaveB | — | 0 ~ 100 | 0~100 눈금 [실기확인 S-06] | 옥타브 블록 둘째 옥타브 음량 (Octaves: 2옥타브 아래로 추정) | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+
+### Smart Harm
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: 키·스케일 기반 화음 — 2성부 선율
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Scale | — | Maj·Min·Mel Mn·Harm Mn·Dori·Phryg·… (15개) | 단위 미확인 | — | — |
+| Key | — | E·F·F#·G·G#·A·… (12개) | 단위 미확인 | — | — |
+| Learn | — | On/Off | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Detune1 | — | -50 ~ 50 | 단위 미확인 | — | — |
+| Pitch2Vol | — | -60 ~ 6 | 단위 미확인 | — | — |
+| Detune2 | — | -50 ~ 50 | 단위 미확인 | — | — |
+| Glide | — | 0 ~ 800 | 단위 미확인 | — | — |
+| Pitch1 | — | 2nd·3rd·4th·5th·6th·7th·… (14개) | 단위 미확인 | — | — |
+| Pitch2 | — | 2nd·3rd·4th·5th·6th·7th·… (14개) | 0~100 눈금 | 와미류 페달 위치 (익스프레션 대상) | 0 = 원음으로 추정 [미검증] |
+| Sync | — | On/Off | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| Delay1_Synced | — | 0·1/128·1/64·1/32T·1/32·1/16T·… (18개) | 단위 미확인 | — | — |
+| Delay1 | — | 0 ~ 2000 | 단위 미확인 | — | — |
+| Delay_Synced2 | — | 0·1/128·1/64·1/32T·1/32·1/16T·… (18개) | 박자 (옵션 라벨) | Sync On일 때 박자 단위 딜레이 시간 | 3/16 = 점8분음표 |
+| Delay2 | — | 0 ~ 2000 | ms로 추정 [추론: 범위], HYSTERIA.md는 ms로 기재 | 딜레이 시간 (Sync Off일 때) | 60000 ÷ BPM = 4분음표 ms |
+
+### Wham
+
+- Inspired by: Digitech® Whammy (Classic) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ASSASSIN, MASTER-D, MOTP
+- 메모: 와미 (+1 Oct·Dive 등) — Auto-Engage로 페달을 쓸 때만 켬 (켜지는 조건은 [추론])
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Mode | — | + 2 Oct·+ 1 Oct·+ 5th·+ 4th·- 2nd·- 4th·… (10개) | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| Pitch | — | 0 ~ 100 | 0~100 눈금 | 와미류 페달 위치 (익스프레션 대상) | 0 = 원음으로 추정 [미검증] |
+| Offset | — | 0 ~ 100 | 0~100 눈금 | 와미 페달 위치의 시작점 이동 | — |
+
+## SYNTH — 4개
+
+### AMBI VERB
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Attack | — | 0 ~ 100 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Release | — | 0 ~ 100 | 단위 미확인 | 동작이 풀리는 시간 | 길면 꼬리가 길고 펌핑이 줄어듦 |
+| Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
+| Mod | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 — FX Loop·USB Audio에는 미적용 [공식 S01] |
+| PPTMono | — | Poly·Mono | 옵션 라벨 | 신스 추적 Poly/Mono | Poly = 화음 추적 (지연·오음 S-10) |
+| PPTRange | — | Low (Slow)·Normal·High (Fast) | 단위 미확인 | — | — |
+| PPTInGain | — | -18 ~ 18 | 단위 미확인 | — | — |
+| PPTTrigThresh | — | 0 ~ 100 | 단위 미확인 | — | — |
+| PPTEndThresh | — | 0 ~ 100 | 단위 미확인 | — | — |
+| PPTRetrigger | — | On/Off | 단위 미확인 | — | — |
+
+### Hybrid Synth
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT, MOTP
+- 메모: 기타 → 신스, 아르페지에이터(4.0.0~) — LEMON 현악 패드, MOTP 아르페지오
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Octave | — | -2·-1·+/-0·+1·+2 | 옵션 라벨 | 신스 옥타브 이동 | — |
+| VolTrack | — | 0 ~ 100 | 0~100 눈금 | 피킹 세기에 따른 신스 음량 추종 | 올리면 셈여림이 신스에 반영 |
+| MaxNoteVol | — | 50 ~ 100 | 단위 미확인 | — | — |
+| Attack | — | 0 ~ 100 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Release | — | 0 ~ 100 | 단위 미확인 | 동작이 풀리는 시간 | 길면 꼬리가 길고 펌핑이 줄어듦 |
+| DryVol | — | 0 ~ 100 | 0~100 눈금 | 신스 블록의 기타 원음 음량 | 0이면 신스만 |
+| SynthVol | — | 0 ~ 100 | 0~100 눈금 | 신스 음량 | — |
+| Stereo | — | On/Off | 블록마다 다름 | 스테레오 출력 또는 위상 차 | — |
+| Setup | — | Single·Oct 1·Oct 2·Sub·Detune 1·Detune 2·… (9개) | 옵션 라벨 | 신스 보이스 구성 (Detune·Oct 등) | Detune은 두꺼움, Oct는 옥타브 겹침 |
+| Shape | — | Saw·Square·Super Saw 1·Super Saw 2·Super Squr 1·Super Squr 2·… (14개) | 옵션 라벨 | 신스 파형 | Saw = 밝고 꽉 참, Super Saw = 두꺼운 현악·패드 |
+| Noise | — | 0 ~ 100 | 0~100 눈금 | 신스 노이즈 성분 | — |
+| LFO_Synced | — | 8/4·6/4·5/4·4/4·7/8·3/4·… (20개) | 단위 미확인 | — | — |
+| LFO | — | 0.1 ~ 10 | 단위 미확인 | — | — |
+| LFOSync | — | On/Off | 단위 미확인 | — | — |
+| FilterMode | — | 24dB·18dB·12dB·6dB | 옵션 라벨 | 필터 기울기·형식 | — |
+| Highpass | — | 10 ~ 1000 | Hz로 추정 [추론: 범위 10~1000] | 신스 출력 저역 차단 | 올리면 기타·베이스와 저역이 덜 겹침 |
+| Cutoff | — | 0 ~ 100 | 0~100 눈금 | 필터 차단 주파수 | 낮추면 어둡고 부드럽게 (패드·현악) |
+| Reso | — | 0 ~ 100 | 0~100 눈금 | 필터 공진 | 올리면 차단 주파수 근처가 튀어나옴 |
+| Keytrack | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Amptrack | — | 0 ~ 100 | 단위 미확인 | — | — |
+| FiltLFO | — | 0 ~ 100 | 단위 미확인 | — | — |
+| FiltAtt | — | 0 ~ 5 | 단위 미확인 | — | — |
+| FiltDec | — | 0 ~ 10 | 단위 미확인 | — | — |
+| FiltSus | — | 0 ~ 100 | 단위 미확인 | — | — |
+| FiltRel | — | 0 ~ 100 | 단위 미확인 | — | — |
+| FiltDepth | — | 0 ~ 100 | 단위 미확인 | — | — |
+| ArpOn | — | On/Off | On/Off | 아르페지에이터 켜기 (4.0.0~) | 잡은 화음을 박자에 맞춰 분산 |
+| ArpMode | — | Up·Down·Up & Down·Random | 단위 미확인 | — | — |
+| ArpRate | — | 1/4·1/8D·1/4T·1/8·1/16D·1/8T·… (10개) | 단위 미확인 | — | — |
+| ArpGate | — | 0 ~ 100 | 단위 미확인 | — | — |
+| ArpSwing | — | 0 ~ 100 | 단위 미확인 | — | — |
+| ArpOct | — | 0·1 (AA'-BB')·1 (AB-A'B')·2 (AA'-BB')·2 (AB-A'B')·3 (AA'-BB')·… (9개) | 단위 미확인 | — | — |
+| ArpRestart | — | 1·2·3·4·5·6·… (17개) | 단위 미확인 | — | — |
+| ArpNoteLatch | — | On/Off | 단위 미확인 | — | — |
+| ArpSync | — | Off·BPM·Beat | 단위 미확인 | — | — |
+| ArpBPM | — | 30 ~ 240 | 단위 미확인 | — | — |
+| ArpRetrigger | — | Ignore·Restart·Resync 1/16·Resync 1/8T | 단위 미확인 | — | — |
+| PPTMono | — | Poly·Mono | 옵션 라벨 | 신스 추적 Poly/Mono | Poly = 화음 추적 (지연·오음 S-10) |
+| PPTRange | — | Low (Slow)·Normal·High (Fast) | 단위 미확인 | — | — |
+| PPTInGain | — | -18 ~ 18 | 단위 미확인 | — | — |
+| PPTTrigThresh | — | 0 ~ 100 | 단위 미확인 | — | — |
+| PPTEndThresh | — | 0 ~ 100 | 단위 미확인 | — | — |
+| PPTRetrigger | — | On/Off | 단위 미확인 | — | — |
+
+### Electric Piano
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Octave | — | -1·+/-0·+1·+2 | 옵션 라벨 | 신스 옥타브 이동 | — |
+| VolTrack | — | 0 ~ 100 | 0~100 눈금 | 피킹 세기에 따른 신스 음량 추종 | 올리면 셈여림이 신스에 반영 |
+| MaxNoteVol | — | 50 ~ 100 | 단위 미확인 | — | — |
+| Attack | — | 0 ~ 100 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Release | — | 0 ~ 100 | 단위 미확인 | 동작이 풀리는 시간 | 길면 꼬리가 길고 펌핑이 줄어듦 |
+| DryVol | — | 0 ~ 100 | 0~100 눈금 | 신스 블록의 기타 원음 음량 | 0이면 신스만 |
+| SynthVol | — | 0 ~ 100 | 0~100 눈금 | 신스 음량 | — |
+| Drive | — | 0 ~ 100 | 0~100 눈금 | 드라이브 페달의 찌그러짐 양 | 올리면 포화·압축 증가, 너무 높으면 저역 뭉침 |
+| PUMix | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Distance | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Height | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Output | — | 0 ~ 100 | 단위 미확인 | — | — |
+| TremOn | — | On/Off | 단위 미확인 | — | — |
+| TremMode | — | Trem·Pan | 단위 미확인 | — | — |
+| TremDepth | — | 0 ~ 100 | 단위 미확인 | — | — |
+| TremRate | — | 0.25 ~ 13 | 단위 미확인 | — | — |
+| ArpOn | — | On/Off | On/Off | 아르페지에이터 켜기 (4.0.0~) | 잡은 화음을 박자에 맞춰 분산 |
+| ArpMode | — | Up·Down·Up & Down·Random | 단위 미확인 | — | — |
+| ArpRate | — | 1/4·1/8D·1/4T·1/8·1/16D·1/8T·… (10개) | 단위 미확인 | — | — |
+| ArpGate | — | 0 ~ 100 | 단위 미확인 | — | — |
+| ArpSwing | — | 0 ~ 100 | 단위 미확인 | — | — |
+| ArpOct | — | 0·1 (AA'-BB')·1 (AB-A'B')·2 (AA'-BB')·2 (AB-A'B')·3 (AA'-BB')·… (9개) | 단위 미확인 | — | — |
+| ArpRestart | — | 1·2·3·4·5·6·… (17개) | 단위 미확인 | — | — |
+| ArpNoteLatch | — | On/Off | 단위 미확인 | — | — |
+| ArpSync | — | Off·BPM·Beat | 단위 미확인 | — | — |
+| ArpBPM | — | 30 ~ 240 | 단위 미확인 | — | — |
+| ArpRetrigger | — | Ignore·Restart·Resync 1/16·Resync 1/8T | 단위 미확인 | — | — |
+| PPTMono | — | Poly·Mono | 옵션 라벨 | 신스 추적 Poly/Mono | Poly = 화음 추적 (지연·오음 S-10) |
+| PPTRange | — | Low (Slow)·Normal·High (Fast) | 단위 미확인 | — | — |
+| PPTInGain | — | -18 ~ 18 | 단위 미확인 | — | — |
+| PPTTrigThresh | — | 0 ~ 100 | 단위 미확인 | — | — |
+| PPTEndThresh | — | 0 ~ 100 | 단위 미확인 | — | — |
+| PPTRetrigger | — | On/Off | 단위 미확인 | — | — |
+
+### DB-33 Organ
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Octave | — | -1·+/-0·+1·+2 | 옵션 라벨 | 신스 옥타브 이동 | — |
+| VolTrack | — | 0 ~ 100 | 0~100 눈금 | 피킹 세기에 따른 신스 음량 추종 | 올리면 셈여림이 신스에 반영 |
+| MaxNoteVol | — | 50 ~ 100 | 단위 미확인 | — | — |
+| Attack | — | 0 ~ 100 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Release | — | 0 ~ 100 | 단위 미확인 | 동작이 풀리는 시간 | 길면 꼬리가 길고 펌핑이 줄어듦 |
+| DryVol | — | 0 ~ 100 | 0~100 눈금 | 신스 블록의 기타 원음 음량 | 0이면 신스만 |
+| SynthVol | — | 0 ~ 100 | 0~100 눈금 | 신스 음량 | — |
+| Perc | — | Off·2nd Soft·2nd Full·3rd Soft·3rd Full | 단위 미확인 | — | — |
+| Drawbar1 | — | 0·1·2·3·4·5·… (9개) | 단위 미확인 | — | — |
+| Drawbar2 | — | 0·1·2·3·4·5·… (9개) | 단위 미확인 | — | — |
+| Drawbar3 | — | 0·1·2·3·4·5·… (9개) | 단위 미확인 | — | — |
+| Drawbar4 | — | 0·1·2·3·4·5·… (9개) | 단위 미확인 | — | — |
+| Drawbar5 | — | 0·1·2·3·4·5·… (9개) | 단위 미확인 | — | — |
+| Drawbar6 | — | 0·1·2·3·4·5·… (9개) | 단위 미확인 | — | — |
+| Drawbar7 | — | 0·1·2·3·4·5·… (9개) | 단위 미확인 | — | — |
+| Drawbar8 | — | 0·1·2·3·4·5·… (9개) | 단위 미확인 | — | — |
+| Drawbar9 | — | 0·1·2·3·4·5·… (9개) | 단위 미확인 | — | — |
+| VibOn | — | On/Off | 단위 미확인 | — | — |
+| VibMode | — | V3·V2·V1·C1·C2·C3 | 단위 미확인 | — | — |
+| VibRate | — | 3.4 ~ 14 | 단위 미확인 | — | — |
+| RotOn | — | On/Off | 단위 미확인 | — | — |
+| RotMove | — | On/Off | 단위 미확인 | — | — |
+| RotDrive | — | 0 ~ 100 | 단위 미확인 | — | — |
+| RotSpeed | — | 0.5 ~ 9 | 단위 미확인 | — | — |
+| RotBalance | — | 0 ~ 100 | 단위 미확인 | — | — |
+| RotMod | — | 0 ~ 100 | 단위 미확인 | — | — |
+| RotWidth | — | 0 ~ 100 | 단위 미확인 | — | — |
+| ArpOn | — | On/Off | On/Off | 아르페지에이터 켜기 (4.0.0~) | 잡은 화음을 박자에 맞춰 분산 |
+| ArpMode | — | Up·Down·Up & Down·Random | 단위 미확인 | — | — |
+| ArpRate | — | 1/4·1/8D·1/4T·1/8·1/16D·1/8T·… (10개) | 단위 미확인 | — | — |
+| ArpGate | — | 0 ~ 100 | 단위 미확인 | — | — |
+| ArpSwing | — | 0 ~ 100 | 단위 미확인 | — | — |
+| ArpOct | — | 0·1 (AA'-BB')·1 (AB-A'B')·2 (AA'-BB')·2 (AB-A'B')·3 (AA'-BB')·… (9개) | 단위 미확인 | — | — |
+| ArpRestart | — | 1·2·3·4·5·6·… (17개) | 단위 미확인 | — | — |
+| ArpNoteLatch | — | On/Off | 단위 미확인 | — | — |
+| ArpSync | — | Off·BPM·Beat | 단위 미확인 | — | — |
+| ArpBPM | — | 30 ~ 240 | 단위 미확인 | — | — |
+| ArpRetrigger | — | Ignore·Restart·Resync 1/16·Resync 1/8T | 단위 미확인 | — | — |
+| PPTMono | — | Poly·Mono | 옵션 라벨 | 신스 추적 Poly/Mono | Poly = 화음 추적 (지연·오음 S-10) |
+| PPTRange | — | Low (Slow)·Normal·High (Fast) | 단위 미확인 | — | — |
+| PPTInGain | — | -18 ~ 18 | 단위 미확인 | — | — |
+| PPTTrigThresh | — | 0 ~ 100 | 단위 미확인 | — | — |
+| PPTEndThresh | — | 0 ~ 100 | 단위 미확인 | — | — |
+| PPTRetrigger | — | On/Off | 단위 미확인 | — | — |
+
+## RHYTHMIC — 2개
+
+### Kill Seq
+
+- Inspired by: HeadRush® Original · 펌웨어 4.0.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: MOTP
+- 메모: 리듬 게이트 + 피치 모듈레이션(Toggle +12 등) — MOTP 옥타브 토글
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| PedalOn | — | On/Off | 단위 미확인 | — | — |
+| Pedal | — | 0 ~ 100 | 단위 미확인 | — | — |
+| PattA | — | None·Straight·Quarters·1 And 3·2 And 4·Downbeat A·… (55개) | 단위 미확인 | — | — |
+| PattB | — | None·Straight·Quarters·1 And 3·2 And 4·Downbeat A·… (55개) | 단위 미확인 | — | — |
+| PattC | — | None·Straight·Quarters·1 And 3·2 And 4·Downbeat A·… (55개) | 단위 미확인 | — | — |
+| PattD | — | None·Straight·Quarters·1 And 3·2 And 4·Downbeat A·… (55개) | 단위 미확인 | — | — |
+| SpeedA | — | x 1/4·x 1/3·x 1/2·x 2/3·x 3/4·x 4/5·… (13개) | 단위 미확인 | — | — |
+| SpeedB | — | x 1/4·x 1/3·x 1/2·x 2/3·x 3/4·x 4/5·… (13개) | 단위 미확인 | — | — |
+| SpeedC | — | x 1/4·x 1/3·x 1/2·x 2/3·x 3/4·x 4/5·… (13개) | 단위 미확인 | — | — |
+| SpeedD | — | x 1/4·x 1/3·x 1/2·x 2/3·x 3/4·x 4/5·… (13개) | 단위 미확인 | — | — |
+| ModPattA | — | None·1·2·3·4·5·… (11개) | 단위 미확인 | — | — |
+| ModPattB | — | None·1·2·3·4·5·… (11개) | 단위 미확인 | — | — |
+| ModPattC | — | None·1·2·3·4·5·… (11개) | 단위 미확인 | — | — |
+| ModPattD | — | None·1·2·3·4·5·… (11개) | 단위 미확인 | — | — |
+| ModPreset | — | None·Toggle +12·Slide +12·Bend +1·Bend +2·BP A·… (12개) | 단위 미확인 | — | — |
+| ModSpeed | — | x 1/2·x 1·x 2 | 단위 미확인 | — | — |
+| Attack | — | 0 ~ 100 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Decay | — | 0 ~ 100 | 0~100 눈금 | 잔향·엔벨로프 감쇠 길이 | 올리면 꼬리가 길어짐 — 빠른 곡에서는 뭉침 |
+| VibOn | — | On/Off | 단위 미확인 | — | — |
+| Sync | — | Off·BPM·Beat | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| BPMManual | — | 30 ~ 240 | 단위 미확인 | — | — |
+| OnPluck | — | Ignore·Restart·Resync 1/16·Resync 1/8T | 단위 미확인 | — | — |
+
+### Splicer
+
+- Inspired by: HeadRush® Original · 펌웨어 4.0.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: 리듬 슬라이스 효과
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Category | — | Simple 1·Simple 2·Tremolo·Polymetric·Phrased·Harmony 1·… (10개) | 단위 미확인 | — | — |
+| Pattern | — | 1·2·3·4·5·6·… (10개) | 단위 미확인 | — | — |
+| Channels | — | Dual·Single A·Single B·L/R | 단위 미확인 | — | — |
+| SFXOn | — | On/Off | 단위 미확인 | — | — |
+| BPFOn | — | On/Off | 단위 미확인 | — | — |
+| Attack | — | 0 ~ 100 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Decay | — | 0 ~ 100 | 0~100 눈금 | 잔향·엔벨로프 감쇠 길이 | 올리면 꼬리가 길어짐 — 빠른 곡에서는 뭉침 |
+| Gate | — | 0 ~ 100 | 단위 미확인 | — | — |
+| HPF | — | 0 ~ 100 | 단위 미확인 | — | — |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Speed | — | x 1/4·x 1/2·x 1·x 2·x 4 | 단위 미확인 | — | — |
+| Sync | — | Off·BPM·Beat | On/Off (Kill Seq는 옵션) | 시간 값을 Rig Tempo 박자에 맞출지 | On이면 Delay_Synced·Rate_Synced 사용 |
+| BPMManual | — | 30 ~ 240 | 단위 미확인 | — | — |
+| Retrigger | — | Ignore·Restart·Resync 1/16·Resync 1/8T | 단위 미확인 | — | — |
+
+## VOLUME/DYNAMICS — 5개
+
+### Autoswell
+
+- Inspired by: Digitech® Crescendo · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT
+- 메모: 자동 볼륨 스웰 — 바이올린처럼 어택 제거 (LEMON B1)
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Threshold | — | 0 ~ 100 | 블록마다 다름 | 동작 시작 기준 레벨 (컴프·게이트·스웰) | 스웰: 높이면 더 약하게 쳐도 동작 / 게이트: 높이면 더 많이 잘림 |
+| Attack | — | 5 ~ 2000 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Mode | — | Fast·Slow | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+
+### Feedback
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: 앰프 피드백 흉내 (Unity·4th·5th·Octave)
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Mode | — | Unity·4th·5th·Octave | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 — 이름으로 기록 |
+| Volume | — | 0 ~ 100 | 0~100 눈금 | 블록 출력 음량 (페달·퍼즈의 볼륨 노브) | Level과 같음. Volume 블록에서는 페달 위치 |
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Range | — | 160 ~ 580 | 단위 미확인 | — | — |
+| Attack | — | 200 ~ 5000 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Release | — | 200 ~ 10000 | 단위 미확인 | 동작이 풀리는 시간 | 길면 꼬리가 길고 펌핑이 줄어듦 |
+
+### Hold
+
+- Inspired by: Electro-Harmonix® Freeze · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: 프리즈 — 화음을 붙잡아 패드처럼
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Level | — | -60 ~ 6 | 단위 미확인 | 블록 출력 음량 | 켜고 끈 체감 음량이 같아지게 맞춤 — 톤보다 음량 정합용 |
+| Attack | — | 200 ms·400 ms·800 ms | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Release | — | 0 ms·400 ms·1.0 s·3.2 s | 단위 미확인 | 동작이 풀리는 시간 | 길면 꼬리가 길고 펌핑이 줄어듦 |
+
+### Volume
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT
+- 메모: 볼륨 페달 블록 — Engage Tuner when Vol. is at 0% 설정 주의
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Volume | — | 0 ~ 100 | 0~100 눈금 | 블록 출력 음량 (페달·퍼즈의 볼륨 노브) | Level과 같음. Volume 블록에서는 페달 위치 |
+| MinVolume | — | 0 ~ 90 | 0~90 눈금 | Volume 블록 최소 음량 (힐 위치) | 0이면 힐에서 무음 — 곡 시작 위치 주의 |
+| Linear | — | On/Off | On/Off | Volume 블록 곡선 선형 여부 | Off면 귀에 자연스러운 곡선으로 추정 [추론] |
+
+### Sustain
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Mix | — | 0 ~ 100 | 0~100 눈금 (단위 미확인) | 원음과 효과음의 비율 | 올리면 효과가 커지고 원음 윤곽·어택이 묻힘 |
+| Filter | — | 1.2 ~ 40 | 단위 미확인 | — | — |
+| Attack | — | 250 ~ 1000 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Release | — | 1 ~ 360 | 단위 미확인 | 동작이 풀리는 시간 | 길면 꼬리가 길고 펌핑이 줄어듦 |
+
+## UTILITY — 3개
+
+### Gate
+
+- Inspired by: Rocktron® Hush · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: 노이즈 게이트
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Threshold | — | -120 ~ 0 | 블록마다 다름 | 동작 시작 기준 레벨 (컴프·게이트·스웰) | 스웰: 높이면 더 약하게 쳐도 동작 / 게이트: 높이면 더 많이 잘림 |
+| Release | — | 1 ~ 3000 | 단위 미확인 | 동작이 풀리는 시간 | 길면 꼬리가 길고 펌핑이 줄어듦 |
+| FilterThreshhold | — | -120 ~ -60 | 단위 미확인 | — | — |
+
+### Kaften Gate
+
+- Inspired by: Revalver® Original (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Thresh | — | -110 ~ -32 | 단위 미확인 | — | — |
+| Attack | — | 0.1 ~ 30 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Sidechain | — | On/Off | 단위 미확인 | — | — |
+| Link | — | On/Off | 단위 미확인 | — | — |
+
+### Noise Filter
+
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+
+| 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
+|---|---|---|---|---|---|
+| Hi_Thresh | — | -60 ~ 0 | 단위 미확인 | — | — |
+| Lo_Thresh | — | -60 ~ 0 | 단위 미확인 | — | — |
+| Attack | — | 0.01 ~ 300 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
+| Release | — | 5 ~ 4000 | 단위 미확인 | 동작이 풀리는 시간 | 길면 꼬리가 길고 펌핑이 줄어듦 |
+
+## EQ (fw 5.1.0 addition) — 1개
+
+### Graphic Bass EQ
+
+- Inspired by: — · 펌웨어 5.1.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 파라미터: 카탈로그 없음 (기기 화면에서 확인)
