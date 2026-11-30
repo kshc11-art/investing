@@ -1,4 +1,4 @@
-/* app.js v0.6.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.6.1 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -3504,7 +3504,10 @@
   // tempo_bpm, time_signature, original_audio_review.grid_origin_seconds_approx) and a song or backing-track file.
   // Both stay in this browser (IndexedDB); nothing goes to the repository or the internet. The cursor follows the
   // audio clock, or an internal clock (with a click and a plucked tab sound) when there is no audio.
-  var TP = { rig: null, st: 'idle', data: null, file: '', aname: '', aurl: '', track: '', speed: 1, loop: null, off: 0, on: false, t: 0, s0: 0, raf: 0, bar: -1, beat: -1, ev: -1, click: true, pluck: false, follow: true, msg: '', mem: {} };
+  var TP = { rig: null, st: 'idle', data: null, file: '', aname: '', aurl: '', track: '', speed: 1, loop: null, off: 0, on: false, t: 0, s0: 0, raf: 0, bar: -1, beat: -1, ev: -1, click: true, pluck: false, follow: true, count: true, pre: 0, q: [], wl: null, msg: '', mem: {} };
+  var TPPREF = ['click', 'pluck', 'follow', 'count'];
+  try { var tpp = JSON.parse(localStorage.getItem('flexrig.tp') || '{}'); TPPREF.forEach(function (k) { if (typeof tpp[k] === 'boolean') TP[k] = tpp[k]; }); } catch (e) { /* defaults */ }
+  function tpSavePref() { try { var o = {}; TPPREF.forEach(function (k) { o[k] = TP[k]; }); localStorage.setItem('flexrig.tp', JSON.stringify(o)); } catch (e) { /* this viewer only */ } }
   var TPOPEN = [64, 59, 55, 50, 45, 40];
   function fdb(cb) {
     if (fdb.db !== undefined) return cb(fdb.db);
@@ -3616,8 +3619,17 @@
     TP.t = t; TP.s0 = performance.now(); TP.beat = -1; TP.ev = -1;
     tpFrame(true);
   }
-  function tpPlay() {
+  function tpPlay(count) {
     var a = tpAudio();
+    tpWake(true);
+    if (count && TP.count) {
+      var info = tpInfo(), ac = tpAC(), bl = info.bar / info.ts[0] / TP.speed, t0 = ac ? ac.currentTime + 0.08 : 0, k;
+      if (ac) for (k = 0; k < info.ts[0]; k++) tpBeep(k === 0, t0 + k * bl);
+      if (TP.aurl) { a.muted = true; var pu = a.play(); if (pu && pu.then) pu.then(function () { if (!TP.on) a.pause(); a.muted = false; }, function () { a.muted = false; }); else a.muted = false; }
+      TP.pre = setTimeout(function () { TP.pre = 0; if (TP.aurl) { a.muted = false; try { a.currentTime = TP.t + TP.off; } catch (e) { /* not seekable yet */ } } tpPlay(false); tpChrome(); }, (0.08 + info.ts[0] * bl) * 1000);
+      tpChrome();
+      return;
+    }
     TP.on = true; TP.s0 = performance.now(); TP.beat = -1; TP.ev = -1;
     if (TP.aurl) { a.playbackRate = TP.speed; a.preservesPitch = true; a.webkitPreservesPitch = true; var pr = a.play(); if (pr && pr['catch']) pr['catch'](function () { TP.msg = '음원 재생이 막힘 — 재생을 한 번 더 누르기'; tpPause(); tpChrome(); }); }
     else tpAC();
@@ -3626,21 +3638,38 @@
   function tpPause() {
     if (TP.on) TP.t = tpNow();
     TP.on = false;
+    if (TP.pre) { clearTimeout(TP.pre); TP.pre = 0; }
+    TP.q.slice().forEach(function (o) { try { o.stop(0); } catch (e) { /* already ended */ } }); TP.q = [];
     var a = document.getElementById('tpaudio'); if (a && !a.paused) a.pause();
     if (TP.raf) { cancelAnimationFrame(TP.raf); TP.raf = 0; }
   }
   function tpAC() {
     var C = window.AudioContext || window.webkitAudioContext;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older Safari */ }
     if (!TP.ac && C) TP.ac = new C();
     if (TP.ac && TP.ac.state === 'suspended') TP.ac.resume();
     return TP.ac || null;
   }
-  function tpBeep(acc) {
+  function tpBeep(acc, when) {
     var ac = tpAC(); if (!ac) return;
-    var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-    o.frequency.value = acc ? 1500 : 1000; g.gain.setValueAtTime(acc ? 0.22 : 0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    var o = ac.createOscillator(), g = ac.createGain(), t = Math.max(when || 0, ac.currentTime);
+    o.frequency.value = acc ? 1500 : 1000; g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.setValueAtTime(acc ? 0.22 : 0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
     o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.06);
+    TP.q.push(o); o.onended = function () { var i = TP.q.indexOf(o); if (i >= 0) TP.q.splice(i, 1); };
   }
+  // clicks for the next 150 ms, each at its own audio-clock time (not at the next screen frame)
+  function tpClicks(info, t) {
+    var ac = tpAC(); if (!ac) return;
+    var bl = info.bar / info.ts[0], k = Math.max(TP.beat + 1, Math.ceil((t - info.org) / bl - 1e-3), 0), lim = t + 0.15 * TP.speed;
+    if (TP.loop) lim = Math.min(lim, info.org + TP.loop[1] * info.bar - 1e-3);
+    for (; info.org + k * bl < lim; k++) { tpBeep(k % info.ts[0] === 0, ac.currentTime + Math.max(0, (info.org + k * bl - t) / TP.speed)); TP.beat = k; }
+  }
+  function tpWake(on) {
+    if (!on) { if (TP.wl) { try { TP.wl.release(); } catch (e) { /* gone */ } } TP.wl = null; return; }
+    if (TP.wl || !navigator.wakeLock || !navigator.wakeLock.request) return;
+    try { navigator.wakeLock.request('screen').then(function (l) { TP.wl = l; if (l.addEventListener) l.addEventListener('release', function () { TP.wl = null; }); }, function () { /* not allowed here */ }); } catch (e) { /* no wake lock */ }
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && document.getElementById('tabp') && TP.data) tpWake(true); });
   function tpPluck(notes) {
     var ac = tpAC(); if (!ac || !notes.length) return;
     notes.forEach(function (n) {
@@ -3659,11 +3688,7 @@
     if (TP.loop && TP.on && (b >= TP.loop[1] || b < TP.loop[0] - 0.02)) { tpSeek(info.org + TP.loop[0] * info.bar); b = TP.loop[0]; }
     if (b >= T.length) { tpPause(); tpSeek(info.org); tpChrome(); return; }
     var mi = Math.max(0, Math.floor(b)), pos = b < 0 ? -1 : (b - mi) * info.e8;
-    if (TP.on && !tpHasAudio()) {
-      var beat = Math.floor(b * info.ts[0]);
-      if (TP.click && b >= 0 && beat !== TP.beat) tpBeep(beat % info.ts[0] === 0);
-      TP.beat = beat;
-    }
+    if (TP.on && !tpHasAudio() && TP.click) tpClicks(info, t);
     tpDraw(mi, pos);
     if (TP.on && TP.pluck && pos >= 0) {
       var key = mi + ':' + TP.curEv, e = (T[mi].events || [])[TP.curEv];
@@ -3680,7 +3705,7 @@
       TP.bar = mi;
       if (TP.follow) { var row = svg.parentNode, top = row.offsetTop - body.clientHeight * 0.2; body.scrollTo({ top: Math.max(0, top), behavior: RM.matches || !TP.on ? 'auto' : 'smooth' }); }
       var lb = document.getElementById('tppos'), T = TP.data.tracks[TP.track];
-      if (lb) lb.textContent = T[mi].measure + ' / ' + T.length + '마디 · ' + tpSecName(T[mi].section);
+      if (lb) lb.textContent = T[mi].measure + '/' + T.length + '마디 · ' + tpSecName(T[mi].section);
       $$('#tabp .tp-secs button').forEach(function (x) { x.classList.toggle('now', mi >= Number(x.getAttribute('data-from')) && mi < Number(x.getAttribute('data-to'))); });
     }
     var cur = svg.querySelector('.cur'), xs = (svg.getAttribute('data-x') || '').split(';'), k, hit = 0;
@@ -3692,21 +3717,29 @@
   }
   function tpChrome() {
     var p = document.querySelector('#tabp [data-tp="play"]');
-    if (p) { p.setAttribute('aria-pressed', String(TP.on)); p.innerHTML = TP.on ? ICON.pause + '멈춤' : ICON.play + '재생'; }
+    if (p) { p.setAttribute('aria-pressed', String(TP.on || !!TP.pre)); p.innerHTML = TP.pre ? ICON.pause + '준비 · 한 마디' : (TP.on ? ICON.pause + '멈춤' : ICON.play + '재생'); }
     var l = document.querySelector('#tabp [data-tp="loop"]');
-    if (l) { l.setAttribute('aria-pressed', String(!!TP.loop)); l.textContent = TP.loop ? '반복 · ' + tpSecName(TP.loop[2]) : '구간 반복'; }
+    if (l) l.setAttribute('aria-pressed', String(!!TP.loop));
     var sp = document.querySelector('#tabp [data-tp="speed"]'); if (sp) { sp.textContent = '속도 ' + Math.round(TP.speed * 100) + '%'; sp.setAttribute('aria-pressed', String(TP.speed !== 1)); }
     var m = document.getElementById('tpmsg'); if (m) m.textContent = TP.msg || '';
   }
   function tpCmd(c, a) {
     var info = TP.data ? tpInfo() : null, T = TP.data ? TP.data.tracks[TP.track] : null;
-    if (c === 'play') { if (TP.on) tpPause(); else tpPlay(); }
+    if (c === 'play') { if (TP.on || TP.pre) tpPause(); else tpPlay(true); }
     else if (c === 'seek' && info) { tpSeek(info.org + Number(a) * info.bar); if (TP.loop && (Number(a) < TP.loop[0] || Number(a) >= TP.loop[1])) TP.loop = null; }
     else if (c === 'start' && info) tpSeek(info.org + (TP.loop ? TP.loop[0] : 0) * info.bar);
-    else if (c === 'sec' && info) { var s = tpSecs(T)[Number(a)]; if (s) { if (TP.loop) TP.loop = [s.a, s.b, s.name]; tpSeek(info.org + s.a * info.bar); } }
+    else if ((c === 'sec' || c === 'secstep') && info) {
+      var ss = tpSecs(T), j = Number(a);
+      if (c === 'secstep') {
+        var cb = Math.max(0, TP.bar), ci = 0; ss.forEach(function (x, n) { if (cb >= x.a && cb < x.b) ci = n; });
+        j = j > 0 ? Math.min(ss.length - 1, ci + 1) : (cb > ss[ci].a ? ci : Math.max(0, ci - 1));
+      }
+      var s = ss[j]; if (s) { if (TP.loop) TP.loop = [s.a, s.b, s.name]; TP.bar = -1; tpSeek(info.org + s.a * info.bar); }
+    }
     else if (c === 'loop' && info) {
       if (TP.loop) TP.loop = null;
       else { var mi = Math.max(0, TP.bar), hit = tpSecs(T).filter(function (s) { return mi >= s.a && mi < s.b; })[0]; if (hit) TP.loop = [hit.a, hit.b, hit.name]; }
+      TP.bar = -1;
     }
     else if (c === 'speed') { TP.t = tpNow(); TP.s0 = performance.now(); var SP = [1, 0.9, 0.75, 0.6]; TP.speed = a ? Number(a) : SP[(SP.indexOf(TP.speed) + 1) % SP.length]; var au = tpAudio(); if (TP.aurl) { au.playbackRate = TP.speed; au.preservesPitch = true; au.webkitPreservesPitch = true; } }
     else if (c === 'track' && TP.data && TP.data.tracks[a]) {
@@ -3717,15 +3750,13 @@
       $$('#tabp [data-tp="track"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-a') === a)); });
       tpFrame(true); return;
     }
-    else if (c === 'click') TP.click = !TP.click;
-    else if (c === 'pluck') TP.pluck = !TP.pluck;
-    else if (c === 'follow') TP.follow = !TP.follow;
+    else if (TPPREF.indexOf(c) >= 0) { TP[c] = !TP[c]; tpSavePref(); }
     else if (c === 'off') { TP.off = Math.round((TP.off + Number(a)) * 100) / 100; fdbGet(TP.rig + ':json', function (j) { if (j) { j.off = TP.off; fdbSet(TP.rig + ':json', j); } }); tpFrame(true); }
     else if (c === 'sheet') { openSheet('소리·파일', tpSheet()); return; }
     else if (c === 'clear') { tpPause(); var id = TP.rig; fdbSet(id + ':json', null); fdbSet(id + ':audio', null); closeSheet(); TP.rig = null; tpLoad(id); return; }
     else if (c === 'clearaudio') { tpPause(); var id2 = TP.rig; fdbSet(id2 + ':audio', null); closeSheet(); TP.rig = null; tpLoad(id2); return; }
     tpChrome();
-    if (c === 'click' || c === 'pluck' || c === 'follow' || c === 'off') { var sb = document.getElementById('sheetbody'); if (sb && $('#sheet').classList.contains('open')) sb.innerHTML = tpSheet(); }
+    if (TPPREF.indexOf(c) >= 0 || c === 'off') { var sb = document.getElementById('sheetbody'); if (sb && $('#sheet').classList.contains('open')) sb.innerHTML = tpSheet(); }
     if (!TP.on) tpFrame(true);
   }
   document.addEventListener('click', function (e) {
@@ -3736,7 +3767,10 @@
   });
   document.addEventListener('keydown', function (e) {
     if (!document.getElementById('tabp') || !TP.data || $('#sheet').classList.contains('open')) return;
-    if (e.key === ' ' && !(e.target.closest && e.target.closest('button,a,input,select,textarea'))) { e.preventDefault(); tpCmd('play'); }
+    var inCtl = e.target.closest && e.target.closest('button,a,input,select,textarea');
+    if ((e.key === ' ' || e.key === 'Enter') && !inCtl) { e.preventDefault(); tpCmd('play'); }
+    else if (['ArrowRight', 'ArrowDown', 'PageDown'].indexOf(e.key) >= 0) { e.preventDefault(); tpCmd('secstep', 1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp'].indexOf(e.key) >= 0) { e.preventDefault(); tpCmd('secstep', -1); }
   });
   function tpFile(inp) {
     var f = inp.files && inp.files[0], id = TP.rig;
@@ -3765,8 +3799,9 @@
   function tpSheet() {
     var off = (TP.off >= 0 ? '+' : '') + TP.off.toFixed(2);
     return '<div class="tp-set">' +
-      '<div class="row"><button type="button" class="btn sm" data-tp="click" aria-pressed="' + TP.click + '">박자 소리</button><button type="button" class="btn sm" data-tp="pluck" aria-pressed="' + TP.pluck + '">탭 음 소리</button><button type="button" class="btn sm" data-tp="follow" aria-pressed="' + TP.follow + '">따라 넘기기</button></div>' +
-      '<p class="small mut">박자 소리는 음원이 없을 때만 · 탭 음은 단순 합성음</p>' +
+      '<div class="row"><button type="button" class="btn sm" data-tp="count" aria-pressed="' + TP.count + '">시작 전 한 마디</button><button type="button" class="btn sm" data-tp="click" aria-pressed="' + TP.click + '">박자 소리</button><button type="button" class="btn sm" data-tp="pluck" aria-pressed="' + TP.pluck + '">탭 음 소리</button><button type="button" class="btn sm" data-tp="follow" aria-pressed="' + TP.follow + '">따라 넘기기</button></div>' +
+      '<p class="small mut">박자 소리 · 탭 음: 음원 없을 때 · 아이폰 무음 모드에서도 남 (iOS 17 이상)</p>' +
+      '<p class="small">페달 · 키보드: Space 재생 · → 다음 구간 · ← 구간 처음</p>' +
       '<div class="row"><span class="small">음원 맞춤 ' + off + '초</span><button type="button" class="btn sm" data-tp="off" data-a="-0.05">앞으로</button><button type="button" class="btn sm" data-tp="off" data-a="0.05">뒤로</button></div>' +
       '<p class="small">채보 · ' + esc(TP.file || '—') + '<br>음원 · ' + esc(TP.aname || '없음') + '</p>' +
       '<label class="btn sm tp-pick">음원 바꾸기<input type="file" id="tpaud2" accept="audio/*,.mp3,.m4a,.wav,.flac,.aac"></label>' +
@@ -3804,7 +3839,7 @@
       '<div class="tp-body" id="tpbody">' + tpBars() + '</div>' +
       '<div class="tp-ctl"><button type="button" class="sbtn" data-tp="start" aria-label="처음으로">' + ICON.back + '</button>' +
       '<button type="button" class="sbtn tp-play" data-tp="play" aria-pressed="' + TP.on + '">' + (TP.on ? ICON.pause + '멈춤' : ICON.play + '재생') + '</button>' +
-      '<button type="button" class="sbtn" data-tp="loop" aria-pressed="' + !!TP.loop + '">' + (TP.loop ? '반복 · ' + esc(tpSecName(TP.loop[2])) : '구간 반복') + '</button>' +
+      '<button type="button" class="sbtn" data-tp="loop" aria-pressed="' + !!TP.loop + '">구간 반복</button>' +
       '<button type="button" class="sbtn" data-tp="speed" aria-pressed="' + (TP.speed !== 1) + '" aria-label="속도 바꾸기 (음정 유지)">속도 ' + Math.round(TP.speed * 100) + '%</button></div>' +
       '<p class="tp-msg small" id="tpmsg" role="status">' + esc(TP.msg || (TP.aname ? '' : '음원 없음 · 박자 소리로 진행')) + '</p></div>';
   };
@@ -3901,7 +3936,7 @@
     var view = $('#view');
     document.body.classList.toggle('playing', name === 'play');
     document.body.classList.toggle('tabmode', name === 'tab' && parts.length > 0);
-    if (name !== 'tab') tpPause();
+    if (name !== 'tab') { tpPause(); tpWake(false); }
     if (name !== 'play') stopPlay();
     view.innerHTML = html;
     if (name === 'dev' && DV) spot(); // the practice spotlight is on from the first frame, not only after a press

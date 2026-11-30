@@ -110,6 +110,8 @@
 - 넣는 파일: 채보 zip 또는 JSON(마디별 `tracks.Lead/Rhythm[]` — measure·section·chords·events, `tempo_bpm`, `time_signature`, `original_audio_review.grid_origin_seconds_approx`) + 음원(선택) → 이 브라우저 IndexedDB에만, 곡(Rig)마다 따로
 - 소리: 음원이 있으면 음원 재생 위치로 커서, 없으면 내부 시계 + 박자 소리 / 탭 음 — 속도를 바꿔도 음정 유지(브라우저 preservesPitch)
 - 음원과 어긋나면: 설정(오른쪽 위) > 음원 맞춤 −/+ 0.05초 (곡마다 저장)
+- 시작 전 한 마디 (v0.6.1): 재생을 누르면 박자 한 마디 뒤 시작, 설정에서 끄기 — 박자는 오디오 시계에 예약, iOS 17 이상은 무음 스위치를 켜도 소리
+- 페달·키보드 (v0.6.1): Space·Enter 재생/멈춤, → ↓ PageDown 다음 구간, ← ↑ PageUp 구간 처음(처음이면 앞 구간) · 탭 연습 중에는 화면이 꺼지지 않음(Wake Lock)
 - 화면: 휴대폰 한 마디 한 줄, 330 px 넘는 칸이 둘 들어가는 넓은 화면(아이패드)은 두 마디 한 줄 — 상단 막대·탭 막대를 숨기는 전체 화면, 닫기로 Rig 화면
 - 기기 Practice Tool과 같은 음원을 쓰려면 학습 > 고급 > 소리·파일 (USB Transfer·Dropbox)
 - 채보 파일은 저장소에 올리지 않음 (원곡 채보, 19 문서 2장)
