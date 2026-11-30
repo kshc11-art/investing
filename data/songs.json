@@ -1,6 +1,6 @@
 {
  "schema": "songs/0.3.1",
- "note": "Single source of song metadata, level targets (dB relative to levelRef — targets, not measurements), cues, performance sections (perform: name, scene, chords, play, pickup, pedal; order and scenes are design guesses unless a source is named) and the rehearsal setlist. Used by the web manual (rig screen, stage view) and the generated doc tables.",
+ "note": "Single source of song metadata, level targets (dB relative to levelRef, targets, not measurements), cues, performance sections (perform: name, scene, chords, play, pickup, pedal; order and scenes are design guesses unless a source is named) and the rehearsal setlist. Used by the web manual (rig screen, stage view) and the generated doc tables.",
  "setlist": [
   {
    "rig": "LEMON-DT",
@@ -57,7 +57,7 @@
    ],
    "levelRef": "A1 VERSE",
    "perform": {
-    "src": "키 B장조·87 BPM·4/4·브리지 A♭장조: Hooktheory·er-music·chordwiki·Karaoke-Version [여러 곳 일치] · 구간 순서(인트로 없음, 1절 A·A′, 후렴 1 뒤 4마디 간주, 2절 A 한 번, 후렴 2 → 바로 브리지, E로 끝): er-music·chordkaiseki·kasakashige [검색 요약, 중상] · 후렴 뒷부분·브리지 세부 코드는 한두 곳 [중] · Scene·연주법은 [추론] — 2026-11-30 재조사, 원곡을 들으며 '구간' 화면에서 고칠 것",
+    "src": "키 B장조·87 BPM·4/4·브리지 A♭장조: Hooktheory·er-music·chordwiki·Karaoke-Version [여러 곳 일치] · 구간 순서(인트로 없음, 1절 A·A′, 후렴 1 뒤 4마디 간주, 2절 A 한 번, 후렴 2 → 바로 브리지, E로 끝): er-music·chordkaiseki·kasakashige [검색 요약, 중상] · 후렴 뒷부분·브리지 세부 코드는 한두 곳 [중] · Scene·연주법은 [추론], 2026-11-30 재조사, 원곡을 들으며 '구간' 화면에서 고칠 것",
     "key": "B장조 (브리지 A♭장조)",
     "bpm": 87,
     "meter": "4/4 (16분 셔플 느낌)",
@@ -217,7 +217,7 @@
    ],
    "levelRef": "A1 CLEAN",
    "perform": {
-    "src": "구간·마디·코드: 사용자 채보 Lacuna_YOU_full v0.1.9 (원곡 you.mp3 214.8초 + 커버 영상 2개, 110 BPM 격자, Lead·Rhythm 각 96마디) [사용자 채보, 잠정 — 23–26·32–36·51–54·69–78·85–86마디는 채보 안에서도 재검토 표시] · 키 E♭는 악보바다 원키·Chordify와 일치 · 튜닝 표준(채보 가정) · 시각은 1마디 = 0:00.7, 1마디 2.18초로 계산 · Scene 배치·연주법은 [추론]",
+    "src": "구간·마디·코드: 사용자 채보 Lacuna_YOU_full v0.1.9 (원곡 you.mp3 214.8초 + 커버 영상 2개, 110 BPM 격자, Lead·Rhythm 각 96마디) [사용자 채보, 잠정, 23–26·32–36·51–54·69–78·85–86마디는 채보 안에서도 재검토 표시] · 키 E♭는 악보바다 원키·Chordify와 일치 · 튜닝 표준(채보 가정) · 시각은 1마디 = 0:00.7, 1마디 2.18초로 계산 · Scene 배치·연주법은 [추론]",
     "key": "E♭장조",
     "bpm": 110,
     "meter": "4/4",
@@ -229,7 +229,7 @@
       "chords": "E♭ | B♭m | A♭ | A♭m ×2",
       "roman": "I | v | IV | iv",
       "pickup": "넥",
-      "play": "인트로 없이 1마디부터 노래 · 리드와 리듬이 같은 8분 아르페지오(채보 64음씩) — 개방현을 섞어 작게",
+      "play": "인트로 없이 1마디부터 노래 · 리드와 리듬이 같은 8분 아르페지오(채보 64음씩): 개방현을 섞어 작게",
       "src": "[사용자 채보 v0.1.9]"
      },
      {
@@ -248,7 +248,7 @@
       "scene": "A2 DRIVE",
       "chords": "E♭ B♭m | A♭ A♭m | E♭ B♭ | A♭ A♭m | E♭ B♭m | A♭ A♭m | Gm | A♭ | Gm | A♭m | E♭ (2마디)",
       "pickup": "브릿지",
-      "play": "리듬은 반 마디마다 코드 바꿈 · 23–26마디 원곡 트레몰로 바 딥 — MBC-1은 바가 없어 생략하거나 손가락 벤드로 대신 [추론]",
+      "play": "리듬은 반 마디마다 코드 바꿈 · 23–26마디 원곡 트레몰로 바 딥: MBC-1은 바가 없어 생략하거나 손가락 벤드로 대신 [추론]",
       "src": "[사용자 채보 v0.1.9]"
      },
      {
@@ -268,7 +268,7 @@
       "chords": "Gm | A♭ | Fm | A♭m (2마디씩)",
       "roman": "iii | IV | ii | iv",
       "pickup": "중간",
-      "play": "리드 고음 G5 반복 — 37–40마디는 2번 줄 20프렛(1번 줄 15프렛과 같은 음, 채보의 손 편한 운지) · 43–44마디 아르페지오·붙임줄은 잠정",
+      "play": "리드 고음 G5 반복: 37–40마디는 2번 줄 20프렛(1번 줄 15프렛과 같은 음, 채보의 손 편한 운지) · 43–44마디 아르페지오·붙임줄은 잠정",
       "src": "[사용자 채보 v0.1.9]"
      },
      {
@@ -338,7 +338,7 @@
    ],
    "levelRef": "A1 MAIN",
    "perform": {
-    "src": "키 F(후렴 반복은 반음 올려 G♭)·BPM 74·표준 튜닝: Ultimate Guitar·Chordify·GuitarTuna·e-chords·악보바다(F–G♭ 원키) [커뮤니티 여러 곳 일치] · 인트로·간주 코드 [중], 벌스 1·2 코드는 미확인 · Scene·연주법은 [추론] — 2026-11-30 재조사",
+    "src": "키 F(후렴 반복은 반음 올려 G♭)·BPM 74·표준 튜닝: Ultimate Guitar·Chordify·GuitarTuna·e-chords·악보바다(F–G♭ 원키) [커뮤니티 여러 곳 일치] · 인트로·간주 코드 [중], 벌스 1·2 코드는 미확인 · Scene·연주법은 [추론], 2026-11-30 재조사",
     "key": "F장조 (후렴 반복부터 G♭)",
     "bpm": 74,
     "meter": "4/4",
@@ -432,8 +432,8 @@
    ],
    "levelRef": "A1 RIFF",
    "perform": {
-    "src": "♩=125·D단조: Musicnotes, 구간 순서: 베이스 탭 1곳 (guitartabs.cc), 리프 위치: UG 탭 여러 개 [커뮤니티] — Scene·연주법은 [추론] · 2026-11-30 재조사: Drop D·125 확인 [커뮤니티 여러 곳], 벌스 홀수 박 마디 있음, 앨범판으로 연습 (리믹스·편집판은 구성이 다름)",
-    "key": "D단조 (Spotify 분석은 G단조 — 청취 확인)",
+    "src": "♩=125·D단조: Musicnotes, 구간 순서: 베이스 탭 1곳 (guitartabs.cc), 리프 위치: UG 탭 여러 개 [커뮤니티], Scene·연주법은 [추론] · 2026-11-30 재조사: Drop D·125 확인 [커뮤니티 여러 곳], 벌스 홀수 박 마디 있음, 앨범판으로 연습 (리믹스·편집판은 구성이 다름)",
+    "key": "D단조 (Spotify 분석은 G단조: 청취 확인)",
     "bpm": 125,
     "meter": "4/4",
     "sections": [
@@ -466,7 +466,7 @@
       "name": "벌스 1",
       "scene": "A1 RIFF",
       "pickup": "브릿지",
-      "play": "리프 사이를 왼손으로 확실히 뮤트 (탭: 현 뮤트 주의) · 벌스 몇 마디는 5/4·2/4 (탭 여러 곳) — 박을 세며 연습",
+      "play": "리프 사이를 왼손으로 확실히 뮤트 (탭: 현 뮤트 주의) · 벌스 몇 마디는 5/4·2/4 (탭 여러 곳), 박을 세며 연습",
       "chords": "Dm C Gm Dm",
       "src": "[커뮤니티, 중하] 코드는 청취 확인"
      },
@@ -492,7 +492,7 @@
       "name": "벌스 2",
       "scene": "A1 RIFF",
       "pickup": "브릿지",
-      "play": "벌스 1과 같음 · 벌스 몇 마디는 5/4·2/4 (탭 여러 곳) — 박을 세며 연습",
+      "play": "벌스 1과 같음 · 벌스 몇 마디는 5/4·2/4 (탭 여러 곳): 박을 세며 연습",
       "chords": "Dm C Gm Dm",
       "src": "[커뮤니티, 중하] 코드는 청취 확인"
      },
@@ -550,7 +550,7 @@
    },
    "levelRef": "A1 RIFF",
    "perform": {
-    "src": "키 Am·♩=94: Musicnotes (Karaoke Version 93.15 BPM), 구간: klang.io, 코드: UG 코드 (조회 많은 판), 기타 역할: Total Guitar·Guitar World (H-S09·H-S15·H-S28) — Scene 배치 [추론] · 2026-11-30 재조사: 키·템포·튜닝·코드 일치, 끝은 E 유지 [커뮤니티], 솔로 뒤 간주 유무는 청취 확인",
+    "src": "키 Am·♩=94: Musicnotes (Karaoke Version 93.15 BPM), 구간: klang.io, 코드: UG 코드 (조회 많은 판), 기타 역할: Total Guitar·Guitar World (H-S09·H-S15·H-S28), Scene 배치 [추론] · 2026-11-30 재조사: 키·템포·튜닝·코드 일치, 끝은 E 유지 [커뮤니티], 솔로 뒤 간주 유무는 청취 확인",
     "key": "A단조",
     "bpm": 94,
     "meter": "4/4",
@@ -637,7 +637,7 @@
    "title": "Map of the Problematique",
    "artist": "Muse",
    "tempoText": "125 BPM 고정",
-   "tuning": "6번 현만 C (C A D G B E, 탭 표기 \"Drop C\") — 20 문서 6장",
+   "tuning": "6번 현만 C (C A D G B E, 탭 표기 \"Drop C\"): 20 문서 6장",
    "role": "특별 보고서",
    "levels": {
     "A1 SYNTH-ARP": 0,
@@ -659,7 +659,7 @@
    ],
    "levelRef": "A1 SYNTH-ARP",
    "perform": {
-    "src": "키 C단조·125 BPM·리프 화음 Cm–E♭–A♭–Fm: 20 문서 1장 — 구간별 악기 구성은 [확인불가] → 아래 배치는 [추론] · 2026-11-30 재조사: 키 C단조·125·리프 화음 일치 · 튜닝: 탭 대부분 6번 줄만 C (C A D G B E) [커뮤니티, 낮음] · 벌스 뒤 프리코러스('I can't get it right') 있음 추정 · 원곡 리프는 피치 시프트·신스 겹침이라 파워 코드만으로는 다름",
+    "src": "키 C단조·125 BPM·리프 화음 Cm–E♭–A♭–Fm: 20 문서 1장, 구간별 악기 구성은 [확인불가] → 아래 배치는 [추론] · 2026-11-30 재조사: 키 C단조·125·리프 화음 일치 · 튜닝: 탭 대부분 6번 줄만 C (C A D G B E) [커뮤니티, 낮음] · 벌스 뒤 프리코러스('I can't get it right') 있음 추정 · 원곡 리프는 피치 시프트·신스 겹침이라 파워 코드만으로는 다름",
     "key": "C단조",
     "bpm": 125,
     "meter": "4/4",
@@ -746,7 +746,7 @@
    "kind": "core",
    "title": "CORE-ALT-LITE",
    "artist": "범용 경량 (Alternative Rock)",
-   "tempoText": "탭 템포 (Current) — 튜너 화면 FS2, 튜너는 터치로 진입",
+   "tempoText": "탭 템포 (Current): 튜너 화면 FS2, 튜너는 터치로 진입",
    "tuning": "표준",
    "role": "3 Scene 직접 전환 (On Press)",
    "levels": {

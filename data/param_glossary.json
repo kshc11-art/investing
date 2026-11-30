@@ -416,12 +416,12 @@
   "CabType": {
    "meaning": "캐비닛 모델 (화면 Cab Type)",
    "response": "12 문서 캐비닛 목록",
-   "unit": "옵션 라벨 — rigdesign에서는 cab/cabB 필드로 기록"
+   "unit": "옵션 라벨: rigdesign에서는 cab/cabB 필드로 기록"
   },
   "MicType": {
    "meaning": "마이크 모델 (화면 Mic Type)",
    "response": "Dyn = 중역 단단, Ribbon = 부드러운 고역",
-   "unit": "옵션 라벨 — mic/micB 필드로 기록"
+   "unit": "옵션 라벨: mic/micB 필드로 기록"
   },
   "OutGain": {
    "meaning": "캐비닛 출력 이득 (화면 Out Gain)",

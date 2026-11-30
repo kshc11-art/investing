@@ -9,7 +9,7 @@
   "note": "tap: tuner screen FS2 (manual 4.13) or CC#64"
  },
  "rig": "CORE-ALT-LITE",
- "title": "범용 경량 Rig — 3 Scene 직접 전환",
+ "title": "범용 경량 Rig: 3 Scene 직접 전환",
  "footswitch": {
   "function": "On Press",
   "note": "On Press: Hold 기능 사용 불가 [공식 S01 4.6.1] → Bank A 3 Scene만. 튜너 = 터치스크린 Menu > Tuner [공식 S01 4.13]"
@@ -163,7 +163,7 @@
    },
    "role": "AMBIENT 흔들림",
    "paramNotes": {
-    "Rate": "범위 0.01~10 — 단위 Hz로 추정 [추론]",
+    "Rate": "범위 0.01~10: 단위 Hz로 추정 [추론]",
     "Depth": "얕게 시작"
    }
   },

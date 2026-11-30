@@ -1,6 +1,6 @@
-# 17_MIDI_AUTOMATION — MIDI 제어와 자동화
+# 17_MIDI_AUTOMATION: MIDI 제어와 자동화
 
-- 문서 버전: v0.2.0 (2026-11-28) — 5장 외장 컨트롤러 조사 추가, v0.3.0 개정 (학습 순서: 외장 MIDI는 기본 학습과 분리, 20 문서 7.1 실험 먼저)
+- 문서 버전: v0.2.0 (2026-11-28), 5장 외장 컨트롤러 조사 추가, v0.3.0 개정 (학습 순서: 외장 MIDI는 기본 학습과 분리, 20 문서 7.1 실험 먼저)
 - 근거: User Guide v5.2.0 (4.6.4) MIDI Out Messages, (4.19.8) MIDI, (4.21) External MIDI Control [S01]
 - 전체 CC 표: data/midi_cc.json (85개 항목, 매뉴얼 표에서 추출, DOCUMENT VERIFIED)
 - 외장 컨트롤러 조사 결과: 5장
@@ -12,7 +12,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 단자 | MIDI In, MIDI Out/Thru — 3.5 mm TRS, **Type A** 규격 어댑터로 5핀 DIN |
+| 단자 | MIDI In, MIDI Out/Thru: 3.5 mm TRS, **Type A** 규격 어댑터로 5핀 DIN |
 | USB | USB-B에 클래스 컴플라이언트 USB-MIDI 장치 연결 문구 있음 → 실제 연결 구조 [실기확인] |
 | Bluetooth | 오디오 수신 전용 (Bluetooth MIDI 언급 없음) |
 | 수신 | PC(Rig 선택, Rig별 MIDI PROG 1~128), CC 85개, MIDI Clock |
@@ -70,14 +70,14 @@
 - **지금은 사지 않아도 됨**: 곡별 Rig가 Scene 6개(3 × Bank 2) 안에 들어가고, 곡별 Rig는 Rig Tempo = Fixed라 탭 템포가 필요 없음 (Fixed 템포는 Hardware Assign 화면에서만 바뀜 [공식 S01]), 페달은 내장으로 충분
   - 탭 템포가 필요한 Rig는 MASTER-D(Current)뿐 → 튜너 화면 FS2 탭으로 해결 [공식 S01]
 - 사야 할 때: ① Bank 전환 없이 Scene 6개를 바로 밟고 싶을 때 ② 공연에서 탭 템포·루퍼를 전용 스위치로 쓰고 싶을 때
-- 그때 1순위: **Morningstar MC3** — 3.5 mm TRS MIDI 출력이 있어 Flex Prime MIDI In(3.5 mm TRS)에 TRS 케이블로 연결 가능할 것으로 판단 [추론], Type A 일치는 실기 확인, 3스위치 × 2페이지
-- Scene 6개를 한 번에 펼치려면: **Morningstar MC6 MkII** (스위치 6개) — 5핀 DIN 출력 → Flex용 Type A 변환 어댑터 필요
+- 그때 1순위: **Morningstar MC3**, 3.5 mm TRS MIDI 출력이 있어 Flex Prime MIDI In(3.5 mm TRS)에 TRS 케이블로 연결 가능할 것으로 판단 [추론], Type A 일치는 실기 확인, 3스위치 × 2페이지
+- Scene 6개를 한 번에 펼치려면: **Morningstar MC6 MkII** (스위치 6개), 5핀 DIN 출력 → Flex용 Type A 변환 어댑터 필요
 
 ### 5.2 후보 비교
 
 | 제품 | Flex 연결 | 스위치 | 기타 | 가격(조사 시점) | 근거 |
 |---|---|---|---|---|---|
-| Morningstar MC3 | 3.5 mm TRS MIDI Out 4개 — 3·4번은 팁/링 전환 가능(판매처 사양), 제조사 글에는 기본값이 TRS MIDI 표준이라는 설명 → Type A로 판단 [추론], 1·2번 배선 방식 [확인불가], 5핀 DIN Out도 있음 | 3개 × 2페이지 × 30뱅크 | Omniport(익스프레션·보조 스위치·MIDI Out), USB-B, 9~12 V | US$170.10 예약 판매, 12-04 출고 예정 (정가 US$189, 2026-11-28 공식 쇼핑몰 확인) | [공식 S60] |
+| Morningstar MC3 | 3.5 mm TRS MIDI Out 4개: 3·4번은 팁/링 전환 가능(판매처 사양), 제조사 글에는 기본값이 TRS MIDI 표준이라는 설명 → Type A로 판단 [추론], 1·2번 배선 방식 [확인불가], 5핀 DIN Out도 있음 | 3개 × 2페이지 × 30뱅크 | Omniport(익스프레션·보조 스위치·MIDI Out), USB-B, 9~12 V | US$170.10 예약 판매, 12-04 출고 예정 (정가 US$189, 2026-11-28 공식 쇼핑몰 확인) | [공식 S60] |
 | Morningstar MC6 MkII | 5핀 MIDI Out/Thru + In, Omniport 2개(MIDI Out 가능, TRS 여부 미기재) | 6개 × 30뱅크 | USB-B, 9~12 V | £229 (영국 판매처) | [판매처 S61] |
 | 기타 저가 제품 (MIDI Captain 등) | 3.5 mm TRS MIDI 출력 유무가 모델별로 다름 | 다양 | — | — | 구매 전 4장 표로 확인 [확인불가] |
 

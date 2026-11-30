@@ -1,8 +1,8 @@
-# 19_SONG_TONE_LIBRARY — 합주곡 음색 라이브러리 (v0.2.0)
+# 19_SONG_TONE_LIBRARY: 합주곡 음색 라이브러리 (v0.2.0)
 
 - 문서 버전: v0.2.0 (2026-11-28), v0.3.0 개정 (Rig·Scene·프리셋 표를 rigs/·data/에서 생성, LEMON-DT 앰프 시작값 정정), v0.3.1 개정 (2026-11-29, 곡마다 구간·연주 표, 곡 정보 보강·정정, Hysteria 상세 문서 통합)
 - 사용자 역할: 밴드에서 **메인·리드 기타**, Lemon은 현악 파트도 맡을 수 있게 (1.5)
-- 수록: 米津玄師「Lemon」, Lacuna(라쿠나)「YOU」, wave to earth「annie.」, Muse「Assassin」, Muse「Hysteria」(5장, 이전 테스트 문서 통합) — Map of the Problematique는 20 문서
+- 수록: 米津玄師「Lemon」, Lacuna(라쿠나)「YOU」, wave to earth「annie.」, Muse「Assassin」, Muse「Hysteria」(5장, 이전 테스트 문서 통합), Map of the Problematique는 20 문서
 - 원래 지시의 19_MUSE_TONE_LIBRARY를 합주 범위 확대에 맞춰 이 파일로 통합 (Muse 곡 포함)
 - 기타: 사용자 Cort MBC-1 초기형 = 브릿지 험버커 + **넥 싱글코일**, 트레몰로 암 없음 (04 문서)
 - 출력: THR-II 방식 A(PHONES → AUX) 기준, 합주실은 05 문서 4장
@@ -12,9 +12,9 @@
 
 ---
 
-- v0.3.0: 블록·Scene 표는 rigs/*.rigdesign.json, 프리셋 표는 data/presets.json, 음량 목표는 data/songs.json에서 생성 — 표 안의 값을 직접 고치지 말 것
+- v0.3.0: 블록·Scene 표는 rigs/*.rigdesign.json, 프리셋 표는 data/presets.json, 음량 목표는 data/songs.json에서 생성, 표 안의 값을 직접 고치지 말 것
 - 시작값과 음색 검증을 분리: 표의 값은 모두 실기 전 시작값 [실험값], 원곡에 맞는지는 S-09(청취)·S-03(전환)으로 따로 판정
-- v0.3.1: 곡마다 **구간·연주** 표(구간 → 누를 스위치 → Scene, 코드, 연주법·픽업·페달)를 `data/songs.json` perform에서 생성 — 웹 매뉴얼 연주 화면과 같은 원천
+- v0.3.1: 곡마다 **구간·연주** 표(구간 → 누를 스위치 → Scene, 코드, 연주법·픽업·페달)를 `data/songs.json` perform에서 생성, 웹 매뉴얼 연주 화면과 같은 원천
   - 스위치 칸은 Rig의 풋스위치 설정(On Release, FS2 길게 = Bank A/B)에서 자동 계산, Bank를 바꿀 수 없는 설정이면 빌드 오류
   - 코드·키·템포는 출처를 적은 것만 사실, 구간 순서·Scene 배치·연주법은 [추론] → 원곡을 들으며 웹의 구간 화면에서 고침
   - 픽업 표기: MBC-1 3단 셀렉터 기준 넥(싱글) / 중간 / 브릿지(험버커) (04 문서)
@@ -22,7 +22,7 @@
 ## 0. 공통 블록 프리셋 (한 번 만들어 모든 Rig에서 불러옴)
 
 <!-- BEGIN GENERATED presets -->
-- 원천: `data/presets.json` — 같은 이름은 모든 Rig에서 같은 값 (검사기 E-PRESET-VALUE), 값이 다르면 변형 이름(PRE-LOW-70 등)
+- 원천: `data/presets.json`, 같은 이름은 모든 Rig에서 같은 값 (검사기 E-PRESET-VALUE), 값이 다르면 변형 이름(PRE-LOW-70 등)
 
 | 프리셋 이름 | 블록 | 설정 [실험값] | 용도 | 쓰는 Rig |
 |---|---|---|---|---|
@@ -30,7 +30,7 @@
 | PRE-LOW-70 | Para EQ | PRE-LOW와 같고 Freq1만 70 Hz (Type1 12dB, Freq1 70, Freq2 140, Gain2 -3, Q2 1) | 클린 위주 곡 (ANNIE) | ANNIE |
 | PRE-LOW-68 | Para EQ | PRE-LOW와 같고 Freq1만 68 Hz (Type1 12dB, Freq1 68, Freq2 140, Gain2 -3, Q2 1) | Drop D (6번 현 D2 ≈ 73 Hz) | ASSASSIN |
 | PRE-LOW-60 | Para EQ | PRE-LOW와 같고 Freq1만 60 Hz (Type1 12dB, Freq1 60, Freq2 140, Gain2 -3, Q2 1) | 6번 현 C (C2 ≈ 65 Hz) 튜닝 | MOTP |
-| ROOM-THR | Para EQ | Band1 12dB 형식 65 Hz, Band2는 스윕 결과로 결정 — Band2(Freq2·Gain2) = 10 문서 3.4 스윕 결과 −3 dB, 측정 전에는 0 (Type1 12dB, Freq1 65) | THR-II·방 보정, 모든 Rig 마지막 슬롯 | ANNIE, ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, LEMON, LEMON-DT, MASTER-D, MOTP, YOU |
+| ROOM-THR | Para EQ | Band1 12dB 형식 65 Hz, Band2는 스윕 결과로 결정: Band2(Freq2·Gain2) = 10 문서 3.4 스윕 결과 −3 dB, 측정 전에는 0 (Type1 12dB, Freq1 65) | THR-II·방 보정, 모든 Rig 마지막 슬롯 | ANNIE, ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, LEMON, LEMON-DT, MASTER-D, MOTP, YOU |
 | ROOM-FLAT | Para EQ | 모든 Gain 0, Band1 12dB 형식 40 Hz (Type1 12dB, Freq1 40) | 합주실·PA (ROOM-THR와 교체) | — |
 | LEAD+3 | Graphic EQ | MidGain +2.0, HiMidGain +1.5, Gain +3.0 dB (MidGain 2, HiMidGain 1.5, Gain 3) | 솔로 음량 목표 +3 dB (최종 체감 +3 dB를 보장하지 않음 · 실측으로 조정) | ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, MASTER-D, YOU |
 | COMP-ROSS | Gray Comp | Sustain 40, Level 50에서 시작 → 켜고 끈 음량이 같아지게 Level 조정 (Sustain 40, Level 50) | 상시 컴프 (Ross Compressor 계열 [공식 S07]) | CORE-ALT-LITE, CORE-ALT-LITE-6, LEMON, LEMON-DT, MASTER-D, YOU |
@@ -52,11 +52,11 @@
 | 항목 | 내용 | 근거 |
 |---|---|---|
 | 템포·박자 | 87 BPM, 4/4, 16분음표 셔플 느낌 | [커뮤니티 S41: 코드 사이트], 반주 음원 판매처도 87 BPM [S41], 구간 분석 4곳 모두 87 BPM 4/4 [커뮤니티 S90: Hooktheory] |
-| 조성 | B장조 (사이트 표기 Cb), 관계 단조 G#m — **브리지만 A♭장조** | [커뮤니티 S41], 브리지 [커뮤니티 S90], UG 코드 목록에도 Fm·D♭·E♭·A♭ [커뮤니티 S99] |
+| 조성 | B장조 (사이트 표기 Cb), 관계 단조 G#m: **브리지만 A♭장조** | [커뮤니티 S41], 브리지 [커뮤니티 S90], UG 코드 목록에도 Fm·D♭·E♭·A♭ [커뮤니티 S99] |
 | 구간별 화음 | 벌스 vi–V–IV–I–IV (G#m F# E B E), 프리코러스 ii–vi–V–I–ii (C#m G#m F# B C#m), 후렴 IV–I–V–vi–IV (E B F# G#m E), 브리지 A♭장조 vi–IV–V–I–IV (Fm D♭ E♭ A♭ D♭) | [커뮤니티 S90: Hooktheory] |
 | 편곡·현악 | 편곡 米津玄師, 현악 편곡 室屋光一郎, 현악 연주 室屋光一郎ストリングス | [음원 서비스 크레딧 S91: Shazam] |
 | 기타 구성 | 반주 음원 판매처 트랙 목록에 Electric Guitar 1 (L/R), Electric Guitar 2 (L/R) → 일렉 2파트가 좌우로 녹음된 것으로 보임 | [제3자 S41] |
-| 연주자 | 기타 米津玄師 본인 (크레딧 Vocals, Guitar), 피아노 伊澤一葉, 드럼 堀正輝, 베이스 須藤優 — 기타 장비는 확인 못 함 | [S91], 장비 [확인불가] |
+| 연주자 | 기타 米津玄師 본인 (크레딧 Vocals, Guitar), 피아노 伊澤一葉, 드럼 堀正輝, 베이스 須藤優: 기타 장비는 확인 못 함 | [S91], 장비 [확인불가] |
 | 실제 튜닝 | 표준 튜닝으로 연주 가능, 코드 사이트는 "반음 내림 튜닝 + 한 칸 올린 코드 모양"을 쉬운 방법으로 안내 | [커뮤니티 S41] |
 
 ### 1.2 튜닝 선택
@@ -72,8 +72,8 @@
 ### 1.3 Rig「LEMON」 (Straight 경로, 14블록 = 최대)
 
 <!-- BEGIN GENERATED rig:LEMON:blocks -->
-- 원천: `rigs/LEMON.rigdesign.json` (14 블록, 경로 Straight, 스위치 On Release) — 값은 시작값 [실험값]
-- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세
+- 원천: `rigs/LEMON.rigdesign.json` (14 블록, 경로 Straight, 스위치 On Release), 값은 시작값 [실험값]
+- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기: 의미는 11 문서·웹 블록 상세
 
 | 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
 |---|---|---|---|---|
@@ -122,7 +122,7 @@
 
 - B3 GTR-CLEAN = A1과 같은 상태 → Bank B에 있는 채로 기타로 돌아갈 수 있게 함 (Bank 전환 없이)
 - 픽업 [추론]: VERSE 넥 싱글(톤 약간 줄임), CHORUS 브릿지 험버커, 현악 Scene은 넥 싱글 + 톤 노브 6 정도
-- 익스프레션: Advanced, A = Volume > Volume (Heel 0 → Toe 100) — 곡 시작 볼륨 스웰·음량 조절
+- 익스프레션: Advanced, A = Volume > Volume (Heel 0 → Toe 100), 곡 시작 볼륨 스웰·음량 조절
   - Advanced를 쓰는 이유: Classic은 토 스위치가 Volume 블록을 바이패스해 Scene의 O 지정과 충돌할 수 있음 [공식 동작 기반 추론]
   - Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = **Off** (On이면 힐 위치에서 튜너 화면이 열려 FS2·FS3 기능이 바뀜) [공식]
   - 곡 시작 전 페달을 토 쪽으로 두기 (힐이면 소리가 나지 않음) [추론]
@@ -156,8 +156,8 @@
 ### 1.6 구간·연주
 
 <!-- BEGIN GENERATED perform:LEMON -->
-- 원천: `data/songs.json` perform — 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
-- B장조 (브리지 A♭장조) · ♩ = 87 · 4/4 (16분 셔플 느낌) — 출처: 키 B장조·87 BPM·4/4·브리지 A♭장조: Hooktheory·er-music·chordwiki·Karaoke-Version [여러 곳 일치] · 구간 순서(인트로 없음, 1절 A·A′, 후렴 1 뒤 4마디 간주, 2절 A 한 번, 후렴 2 → 바로 브리지, E로 끝): er-music·chordkaiseki·kasakashige [검색 요약, 중상] · 후렴 뒷부분·브리지 세부 코드는 한두 곳 [중] · Scene·연주법은 [추론] — 2026-11-30 재조사, 원곡을 들으며 '구간' 화면에서 고칠 것
+- 원천: `data/songs.json` perform, 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
+- B장조 (브리지 A♭장조) · ♩ = 87 · 4/4 (16분 셔플 느낌), 출처: 키 B장조·87 BPM·4/4·브리지 A♭장조: Hooktheory·er-music·chordwiki·Karaoke-Version [여러 곳 일치] · 구간 순서(인트로 없음, 1절 A·A′, 후렴 1 뒤 4마디 간주, 2절 A 한 번, 후렴 2 → 바로 브리지, E로 끝): er-music·chordkaiseki·kasakashige [검색 요약, 중상] · 후렴 뒷부분·브리지 세부 코드는 한두 곳 [중] · Scene·연주법은 [추론], 2026-11-30 재조사, 원곡을 들으며 '구간' 화면에서 고칠 것
 
 | 순서 | 구간 | 스위치 → Scene | 코드 (소리) | LEMON-DT 손 모양 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|---|
@@ -174,7 +174,7 @@
 - LEMON-DT: Drop Tune Down 1: 소리는 B장조, 손은 반음 위 모양(C장조·브리지 A장조)으로 연주 · 아래 코드는 손 모양
 <!-- END GENERATED perform:LEMON -->
 
-- 브리지 A♭장조는 원곡 B장조에서 단3도 아래 — 손 모양이 크게 바뀌므로 브리지 첫 코드(Fm, 1프렛 바레)를 따로 연습 [추론]
+- 브리지 A♭장조는 원곡 B장조에서 단3도 아래: 손 모양이 크게 바뀌므로 브리지 첫 코드(Fm, 1프렛 바레)를 따로 연습 [추론]
 - LEMON-DT 손 모양은 생성기가 반음 위로 옮긴 코드 (Drop Tune Down 1이 소리를 반음 내림)
 
 ## 2. Lacuna (라쿠나)「YOU」(2022)
@@ -189,19 +189,19 @@
 | 템포·조성·튜닝 | 110 BPM · E♭장조 · 표준 튜닝(채보 가정) | [사용자 채보 S109] · 키는 악보바다 원키·Chordify와 일치 [S107] |
 | 구성 (96마디) | 벌스 1(1–8, 인트로 없음) → 프리코러스(9–16) → 후렴 1(17–28) → 벌스 2(29–36) → 프리코러스 2(37–44) → 후렴 2(45–54) → 간주(55–70) → 솔로(71–78) → 훅·끝(79–96, D♭ D → E♭) | [사용자 채보 S109] |
 | 코드 | 벌스·간주·훅 E♭ B♭m A♭ A♭m, 프리코러스 Gm A♭ Fm A♭m(2마디씩), 후렴은 반 마디마다 + 끝에 Gm A♭ Gm A♭m | [사용자 채보 S109] |
-| 기타 2대 | Lead·Rhythm 따로 채보 — 리드가 많은 곳: 간주(116음)·후렴·솔로, 적은 곳: 프리코러스 1(8음) | [사용자 채보 S109] |
+| 기타 2대 | Lead·Rhythm 따로 채보, 리드가 많은 곳: 간주(116음)·후렴·솔로, 적은 곳: 프리코러스 1(8음) | [사용자 채보 S109] |
 | 기타 장비 | 확인 못 함 | [확인불가] |
 
 - 이 곡은 근거 자료가 거의 없어 **장르 일반형 설계**로 시작, 사용자 청취 확인 후 v0.2.x에서 수정
 - 사용자 파트: 메인·리드 기타 (2026-11-28 확인) → A3 LEAD·B1 AMBI가 핵심 Scene
-- 채보(S109, v0.1.9) 반영 (2026-11-30): BPM·키·구간·마디·코드·리드 구간 확인 — 채보 안에서도 재검토 표시인 곳: 23–26·51–54(트레몰로 바 딥 — MBC-1은 바 없음), 32–36(붙임줄·슬라이드), 69–70(하모닉스·딥), 71–78(솔로 음 길이·줄·벤드), 85–86(벤드 유지)
+- 채보(S109, v0.1.9) 반영 (2026-11-30): BPM·키·구간·마디·코드·리드 구간 확인, 채보 안에서도 재검토 표시인 곳: 23–26·51–54(트레몰로 바 딥, MBC-1은 바 없음), 32–36(붙임줄·슬라이드), 69–70(하모닉스·딥), 71–78(솔로 음 길이·줄·벤드), 85–86(벤드 유지)
 - 아직 확인할 항목: ① 클린·드라이브 비율 ② 딜레이가 들리는 구간 ③ 솔로 세부 ④ 튜닝(채보는 표준으로 가정)
 
 ### 2.2 Rig「YOU」(장르 일반형: 밝은 인디 록) [추론]
 
 <!-- BEGIN GENERATED rig:YOU:blocks -->
-- 원천: `rigs/YOU.rigdesign.json` (11 블록, 경로 Straight, 스위치 On Release) — 값은 시작값 [실험값]
-- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세
+- 원천: `rigs/YOU.rigdesign.json` (11 블록, 경로 Straight, 스위치 On Release), 값은 시작값 [실험값]
+- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기: 의미는 11 문서·웹 블록 상세
 
 | 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
 |---|---|---|---|---|
@@ -242,23 +242,23 @@
 - 목표 음량은 **목표값**이며 측정값이 아님 → 실측은 웹 매뉴얼 Rig 화면에 기록 (허용 ±1 dB) [추론]
 <!-- END GENERATED rig:YOU:scenes -->
 
-- 익스프레션: Advanced, A = AIR Reverb > Mix (15→40) + BBD Delay > Mix (18→30) — 엔딩 공간 확장 (16 문서 #1 변형)
+- 익스프레션: Advanced, A = AIR Reverb > Mix (15→40) + BBD Delay > Mix (18→30), 엔딩 공간 확장 (16 문서 #1 변형)
   - 힐 값 = 블록 기본값(15·18) → 페달을 뒤로 두어도 Scene 표의 소리 유지 (힐 0이면 A3·B1에서 딜레이가 사라짐)
 - 픽업: CLEAN 넥 싱글 / DRIVE·LEAD 브릿지 험버커
 
 ### 2.4 구간·연주 (사용자 채보 v0.1.9 기준 · Scene은 [추론])
 
 <!-- BEGIN GENERATED perform:YOU -->
-- 원천: `data/songs.json` perform — 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
-- E♭장조 · ♩ = 110 · 4/4 — 출처: 구간·마디·코드: 사용자 채보 Lacuna_YOU_full v0.1.9 (원곡 you.mp3 214.8초 + 커버 영상 2개, 110 BPM 격자, Lead·Rhythm 각 96마디) [사용자 채보, 잠정 — 23–26·32–36·51–54·69–78·85–86마디는 채보 안에서도 재검토 표시] · 키 E♭는 악보바다 원키·Chordify와 일치 · 튜닝 표준(채보 가정) · 시각은 1마디 = 0:00.7, 1마디 2.18초로 계산 · Scene 배치·연주법은 [추론]
+- 원천: `data/songs.json` perform, 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
+- E♭장조 · ♩ = 110 · 4/4, 출처: 구간·마디·코드: 사용자 채보 Lacuna_YOU_full v0.1.9 (원곡 you.mp3 214.8초 + 커버 영상 2개, 110 BPM 격자, Lead·Rhythm 각 96마디) [사용자 채보, 잠정, 23–26·32–36·51–54·69–78·85–86마디는 채보 안에서도 재검토 표시] · 키 E♭는 악보바다 원키·Chordify와 일치 · 튜닝 표준(채보 가정) · 시각은 1마디 = 0:00.7, 1마디 2.18초로 계산 · Scene 배치·연주법은 [추론]
 
 | 순서 | 구간 | 스위치 → Scene | 코드 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|
-| 1 | 벌스 1 · 1–8마디 · 0:01 | Rig 불러온 상태 그대로 → A1 CLEAN | E♭ / B♭m / A♭ / A♭m ×2 (I / v / IV / iv) | 인트로 없이 1마디부터 노래 · 리드와 리듬이 같은 8분 아르페지오(채보 64음씩) — 개방현을 섞어 작게 · 픽업 넥 [사용자 채보 v0.1.9] |
+| 1 | 벌스 1 · 1–8마디 · 0:01 | Rig 불러온 상태 그대로 → A1 CLEAN | E♭ / B♭m / A♭ / A♭m ×2 (I / v / IV / iv) | 인트로 없이 1마디부터 노래 · 리드와 리듬이 같은 8분 아르페지오(채보 64음씩): 개방현을 섞어 작게 · 픽업 넥 [사용자 채보 v0.1.9] |
 | 2 | 프리코러스 · 9–16 · 0:18 | FS2 → A2 DRIVE | Gm / A♭ / Fm / A♭m (2마디씩) (iii / IV / ii / iv) | 리듬은 코드를 길게, 리드는 거의 쉼(8음) · 끝 마디에서 크레셴도 [추론] · 픽업 중간 [사용자 채보 v0.1.9] |
-| 3 | 후렴 1 · 17–28 · 0:36 | 유지 (A2 DRIVE) | E♭ B♭m / A♭ A♭m / E♭ B♭ / A♭ A♭m / E♭ B♭m / A♭ A♭m / Gm / A♭ / Gm / A♭m / E♭ (2마디) | 리듬은 반 마디마다 코드 바꿈 · 23–26마디 원곡 트레몰로 바 딥 — MBC-1은 바가 없어 생략하거나 손가락 벤드로 대신 [추론] · 픽업 브릿지 [사용자 채보 v0.1.9] |
+| 3 | 후렴 1 · 17–28 · 0:36 | 유지 (A2 DRIVE) | E♭ B♭m / A♭ A♭m / E♭ B♭ / A♭ A♭m / E♭ B♭m / A♭ A♭m / Gm / A♭ / Gm / A♭m / E♭ (2마디) | 리듬은 반 마디마다 코드 바꿈 · 23–26마디 원곡 트레몰로 바 딥: MBC-1은 바가 없어 생략하거나 손가락 벤드로 대신 [추론] · 픽업 브릿지 [사용자 채보 v0.1.9] |
 | 4 | 벌스 2 · 29–36 · 1:02 | FS1 → A1 CLEAN | E♭ / B♭m / A♭ / A♭m ×2 (I / v / IV / iv) | 리드는 벌스 1보다 적게(27음) · 36마디 낮은 포지션 슬라이드로 프리코러스 2에 들어감 (슬라이드 시점은 잠정) · 픽업 넥 [사용자 채보 v0.1.9] |
-| 5 | 프리코러스 2 · 37–44 · 1:19 | FS2 → A2 DRIVE | Gm / A♭ / Fm / A♭m (2마디씩) (iii / IV / ii / iv) | 리드 고음 G5 반복 — 37–40마디는 2번 줄 20프렛(1번 줄 15프렛과 같은 음, 채보의 손 편한 운지) · 43–44마디 아르페지오·붙임줄은 잠정 · 픽업 중간 [사용자 채보 v0.1.9] |
+| 5 | 프리코러스 2 · 37–44 · 1:19 | FS2 → A2 DRIVE | Gm / A♭ / Fm / A♭m (2마디씩) (iii / IV / ii / iv) | 리드 고음 G5 반복: 37–40마디는 2번 줄 20프렛(1번 줄 15프렛과 같은 음, 채보의 손 편한 운지) · 43–44마디 아르페지오·붙임줄은 잠정 · 픽업 중간 [사용자 채보 v0.1.9] |
 | 6 | 후렴 2 · 45–54 · 1:37 | 유지 (A2 DRIVE) | E♭ B♭m / A♭ A♭m / E♭ B♭ / A♭ A♭m / E♭ B♭m / A♭ A♭m / Gm / A♭ / Gm / A♭m | 후렴 1보다 2마디 짧고 A♭m에서 바로 간주 · 51–54마디 바 딥(위와 같음) · 끝 마디에서 Bank B 준비 · 픽업 브릿지 [사용자 채보 v0.1.9] |
 | 7 | 간주 · 55–70 · 1:59 | FS2 길게 → Bank B, FS1 → B1 AMBI | E♭ / B♭m / A♭ / A♭m (2마디씩) ×2 (I / v / IV / iv) | 리드가 가장 바쁜 구간(116음) · 69–70마디 7프렛 자연 하모닉스(1·2번 줄, 채보에서 소리로 확인) · 딜레이 잔향으로 공간 · 픽업 넥 · EXP A 토 쪽 → 리버브 15→40·딜레이 18→30 [사용자 채보 v0.1.9] |
 | 8 | 솔로 · 71–78 · 2:33 | FS2 길게 → Bank A, FS3 → A3 LEAD | E♭ / B♭m / A♭ (2마디씩) / A♭m / B♭m B D♭ | +3 dB · BBD 3/16 잔향 · 음 길이·줄 위치·벤드·레가토는 채보도 재검토 표시 → 원곡을 들으며 맞추기 · 픽업 브릿지 [사용자 채보 v0.1.9] |
@@ -279,7 +279,7 @@
 | 크레딧 | 보컬 wave to earth, 신스·작곡·프로듀서 Kim Daniel, 베이스·작곡 John Cha, 드럼 Dong Q, 피아노 Jonggeun Cho, 편곡 wave to earth (v0.3.1 정정: 이전 판은 악기 배정이 한 칸씩 어긋남) | [음원 서비스 크레딧 S91: Shazam] |
 | 길이 | 약 3분 21초 | [S91] |
 | 조성·화음 | F장조, 인트로 F–E♭–B♭/D–D♭ (베이스 반음계 하강), 후렴 반복부터 G♭으로 반음 올림 | [커뮤니티 S92: 코드 사이트 1곳, 신뢰도 낮음] |
-| 템포 | 74 BPM | [음원 서비스 S91] — Rig Tempo Fixed 74로 반영 (v0.3.1) |
+| 템포 | 74 BPM | [음원 서비스 S91]: Rig Tempo Fixed 74로 반영 (v0.3.1) |
 | 기타리스트 장비 (곡별 아님) | Telecaster 계열, JHS 재발매 Ross 컴프레서(상시 On), Analog Man Prince of Tone, EHX Micro POG(2019~2026 보드 상시), Strymon Mobius, Boss DD-500, Chase Bliss Warped Vinyl | [커뮤니티 S43: Equipboard, 다수 "검토 필요"] |
 
 - 주의: 위 장비가 「annie.」 녹음에 쓰였다는 근거는 없음 → 밴드의 일반적 음색 방향으로만 사용
@@ -291,14 +291,14 @@
 | Ross 컴프레서 | Gray Comp = Ross Compressor 계열 | [공식 S07] |
 | Prince of Tone | Palace OD = MXR Duke of Tone 계열 (Prince of Tone 설계 계승 제품) | [공식 S07] + [추론] |
 | Warped Vinyl·Mobius 비브라토 | Vibrato (Boss CE-1 Vibrato Mode 계열) 또는 AIR Vibrato | [공식 S07] |
-| Micro POG | Octaves Up (HeadRush Original) — POG와 동일 동작 아님 | [추론] |
+| Micro POG | Octaves Up (HeadRush Original): POG와 동일 동작 아님 | [추론] |
 | DD-500 | Tape Echo | [추론] |
 
 ### 3.3 Rig「ANNIE」
 
 <!-- BEGIN GENERATED rig:ANNIE:blocks -->
-- 원천: `rigs/ANNIE.rigdesign.json` (10 블록, 경로 Straight, 스위치 On Release) — 값은 시작값 [실험값]
-- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세
+- 원천: `rigs/ANNIE.rigdesign.json` (10 블록, 경로 Straight, 스위치 On Release), 값은 시작값 [실험값]
+- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기: 의미는 11 문서·웹 블록 상세
 
 | 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
 |---|---|---|---|---|
@@ -340,15 +340,15 @@
 - A2 BIG: 같은 블록 구성에서 비브라토만 끄고 음량 +1 dB → 블록 Preset 로드(Palace OD Drive 35 %)로 드라이브를 올리는 방식은 끊김 여부 확인 후 적용 [실기확인]
 - 사용자 파트: 메인·리드 기타 → 원곡 메인 기타 리프·선율 중심 (BPM 74·키 F는 3.1 출처 기준, 청취 확인)
 - 픽업: 넥 싱글코일 (원 기타가 Telecaster 계열이라 싱글코일 질감에 가까움 [추론])
-- 익스프레션: Advanced, A = Vibrato > Depth (25 → 60 %) — 로파이 흔들림 양을 발로 조절
+- 익스프레션: Advanced, A = Vibrato > Depth (25 → 60 %), 로파이 흔들림 양을 발로 조절
   - 힐 값 = 기본값 25 % (힐 0이면 A1·A3에서 비브라토가 사라짐)
   - Classic을 쓰지 않는 이유: 할당 파라미터 편집 잠김 + 토 스위치가 Vibrato 블록을 바이패스 [공식]
 
 ### 3.5 구간·연주
 
 <!-- BEGIN GENERATED perform:ANNIE -->
-- 원천: `data/songs.json` perform — 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
-- F장조 (후렴 반복부터 G♭) · ♩ = 74 · 4/4 — 출처: 키 F(후렴 반복은 반음 올려 G♭)·BPM 74·표준 튜닝: Ultimate Guitar·Chordify·GuitarTuna·e-chords·악보바다(F–G♭ 원키) [커뮤니티 여러 곳 일치] · 인트로·간주 코드 [중], 벌스 1·2 코드는 미확인 · Scene·연주법은 [추론] — 2026-11-30 재조사
+- 원천: `data/songs.json` perform, 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
+- F장조 (후렴 반복부터 G♭) · ♩ = 74 · 4/4, 출처: 키 F(후렴 반복은 반음 올려 G♭)·BPM 74·표준 튜닝: Ultimate Guitar·Chordify·GuitarTuna·e-chords·악보바다(F–G♭ 원키) [커뮤니티 여러 곳 일치] · 인트로·간주 코드 [중], 벌스 1·2 코드는 미확인 · Scene·연주법은 [추론], 2026-11-30 재조사
 
 | 순서 | 구간 | 스위치 → Scene | 코드 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|
@@ -362,7 +362,7 @@
 | 8 | 아웃트로 | FS3 → A3 DREAM | B B♭m A♭7 | 마지막 코드를 길게, 옥타브 겹침으로 마무리 · 픽업 넥 · EXP A 토 끝 → 흔들림 최대 |
 <!-- END GENERATED perform:ANNIE -->
 
-- Tape Echo 1/4는 74 BPM에서 약 811 ms — 길게 느껴지면 1/8(약 405 ms)로 [계산·추론]
+- Tape Echo 1/4는 74 BPM에서 약 811 ms: 길게 느껴지면 1/8(약 405 ms)로 [계산·추론]
 
 ---
 
@@ -372,7 +372,7 @@
 
 | 항목 | 내용 | 근거 |
 |---|---|---|
-| 템포·조성 | 약 125 BPM, D단조 (출판 기타 TAB·피아노 악보 모두 D단조, Fast Rock) — 음원 분석(Spotify 데이터)은 G단조로 표기 → 청취로 확인 | [출판 악보 S44·S93], [제3자 S94] |
+| 템포·조성 | 약 125 BPM, D단조 (출판 기타 TAB·피아노 악보 모두 D단조, Fast Rock): 음원 분석(Spotify 데이터)은 G단조로 표기 → 청취로 확인 | [출판 악보 S44·S93], [제3자 S94] |
 | 길이·구간 | 3분 31초 (앨범), 인트로×2 → 리프×2 → 헤비×2 → 벌스×2 → 후렴×2 → 리프×2 → 헤비×2 → 벌스 → 후렴×2 → 리프×2, 개방 D로 끝 | [제3자 S94], 구간 [커뮤니티 S95: 베이스 탭 1곳] |
 | 인트로 리프 | 1부 B현 3·2프렛 반복(탭은 클린 표기), 2부 D현 8프렛–개방 펄스 | [커뮤니티 S95: UG 탭 여러 개] |
 | 튜닝 | Drop D (DADGBE) | [커뮤니티 S44: 탭 다수] |
@@ -390,8 +390,8 @@
 ### 4.3 Rig「ASSASSIN」
 
 <!-- BEGIN GENERATED rig:ASSASSIN:blocks -->
-- 원천: `rigs/ASSASSIN.rigdesign.json` (11 블록, 경로 Straight, 스위치 On Release) — 값은 시작값 [실험값]
-- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세
+- 원천: `rigs/ASSASSIN.rigdesign.json` (11 블록, 경로 Straight, 스위치 On Release), 값은 시작값 [실험값]
+- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기: 의미는 11 문서·웹 블록 상세
 
 | 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
 |---|---|---|---|---|
@@ -439,8 +439,8 @@
 ### 4.5 구간·연주
 
 <!-- BEGIN GENERATED perform:ASSASSIN -->
-- 원천: `data/songs.json` perform — 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
-- D단조 (Spotify 분석은 G단조 — 청취 확인) · ♩ = 125 · 4/4 — 출처: ♩=125·D단조: Musicnotes, 구간 순서: 베이스 탭 1곳 (guitartabs.cc), 리프 위치: UG 탭 여러 개 [커뮤니티] — Scene·연주법은 [추론] · 2026-11-30 재조사: Drop D·125 확인 [커뮤니티 여러 곳], 벌스 홀수 박 마디 있음, 앨범판으로 연습 (리믹스·편집판은 구성이 다름)
+- 원천: `data/songs.json` perform, 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
+- D단조 (Spotify 분석은 G단조: 청취 확인) · ♩ = 125 · 4/4, 출처: ♩=125·D단조: Musicnotes, 구간 순서: 베이스 탭 1곳 (guitartabs.cc), 리프 위치: UG 탭 여러 개 [커뮤니티], Scene·연주법은 [추론] · 2026-11-30 재조사: Drop D·125 확인 [커뮤니티 여러 곳], 벌스 홀수 박 마디 있음, 앨범판으로 연습 (리믹스·편집판은 구성이 다름)
 
 | 순서 | 구간 | 스위치 → Scene | 코드 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|
@@ -448,24 +448,24 @@
 | 2 | 인트로 2 | 유지 (A1 RIFF) | — | 기타 볼륨 10으로 올리고 D현 8프렛–개방 펄스, 끝에 파워코드 · 픽업 브릿지 (볼륨 10) |
 | 3 | 리프 | 유지 (A1 RIFF) | — | 6번 줄 개방 D를 팜뮤트로 붙잡고 16분 유지, 오른손 힘 빼기 · 픽업 브릿지 |
 | 4 | 헤비 파트 | FS2 → A2 CHORUS | — | 좌우 Doubler로 넓게, 파워코드 강세 · 픽업 브릿지 |
-| 5 | 벌스 1 | FS1 → A1 RIFF | Dm C Gm Dm | 리프 사이를 왼손으로 확실히 뮤트 (탭: 현 뮤트 주의) · 벌스 몇 마디는 5/4·2/4 (탭 여러 곳) — 박을 세며 연습 · 픽업 브릿지 [커뮤니티, 중하] 코드는 청취 확인 |
+| 5 | 벌스 1 | FS1 → A1 RIFF | Dm C Gm Dm | 리프 사이를 왼손으로 확실히 뮤트 (탭: 현 뮤트 주의) · 벌스 몇 마디는 5/4·2/4 (탭 여러 곳), 박을 세며 연습 · 픽업 브릿지 [커뮤니티, 중하] 코드는 청취 확인 |
 | 6 | 후렴 1 | FS2 → A2 CHORUS | — | 파워코드를 길게 + Doubler · 픽업 브릿지 |
 | 7 | 리프 | FS1 → A1 RIFF | — | 마지막 마디는 드럼 필 → 쉬기 · 픽업 브릿지 |
 | 8 | 헤비 파트 | FS2 → A2 CHORUS | — | 헤비 파트 1과 같음 · 픽업 브릿지 |
-| 9 | 벌스 2 | FS1 → A1 RIFF | Dm C Gm Dm | 벌스 1과 같음 · 벌스 몇 마디는 5/4·2/4 (탭 여러 곳) — 박을 세며 연습 · 픽업 브릿지 [커뮤니티, 중하] 코드는 청취 확인 |
+| 9 | 벌스 2 | FS1 → A1 RIFF | Dm C Gm Dm | 벌스 1과 같음 · 벌스 몇 마디는 5/4·2/4 (탭 여러 곳): 박을 세며 연습 · 픽업 브릿지 [커뮤니티, 중하] 코드는 청취 확인 |
 | 10 | 후렴 2 | FS2 → A2 CHORUS | — | 후렴 1과 같음 · 픽업 브릿지 · 후렴 끝 필인에 EXP A로 +1옥타브 와미 [응용] |
 | 11 | 리프 (끝) | FS1 → A1 RIFF | — | 리프 2번 뒤 6번 줄 개방 D로 끝 · 픽업 브릿지 |
 
 - A3 SOLO(퍼즈 리드)는 구간 출처에 솔로 표기가 없어 기본 순서에서 뺌 · 와미·리드 필인을 넣을 때 '구간' 화면에서 추가
 <!-- END GENERATED perform:ASSASSIN -->
 
-- 고게인 앰프에서 기타 볼륨을 줄여 클린업하는 방법은 인트로 1부 전용 — 볼륨 노브를 되돌리는 것을 잊지 않게 인트로 2 칸에 적어 둠 [추론]
+- 고게인 앰프에서 기타 볼륨을 줄여 클린업하는 방법은 인트로 1부 전용: 볼륨 노브를 되돌리는 것을 잊지 않게 인트로 2 칸에 적어 둠 [추론]
 
 ---
 
 ## 5. Muse「Hysteria」(2003)
 
-- v0.3.1: 이전 테스트 문서(rigs/HYSTERIA.md, v0.1.0)를 이 장으로 합침 — 그 문서의 출처 번호는 01 문서 "Hysteria 출처 (H-S)" 표의 H-S01~H-S28
+- v0.3.1: 이전 테스트 문서(rigs/HYSTERIA.md, v0.1.0)를 이 장으로 합침, 그 문서의 출처 번호는 01 문서 "Hysteria 출처 (H-S)" 표의 H-S01~H-S28
 - 사용자 기타가 트레몰로 없는 MBC-1 → EXP A Chord Wham(코러스 파워코드 피치 흔들기)을 기본으로 채택
 - Bank B 진입: FS2 Hold = Bank A/B, FS3 Hold = 튜너 [공식] · 딜레이: Rig Tempo Fixed 94 BPM, Tape Echo는 638 ms 직접 지정
 
@@ -484,16 +484,16 @@
 
 | 원곡 장비 | 내용 | 근거 |
 |---|---|---|
-| 기타 | 1962년식 Gibson SG (굵은 넥, 트레몰로) — Hysteria·Time Is Running Out | [1차 H-S09], [언론 H-S13] |
+| 기타 | 1962년식 Gibson SG (굵은 넥, 트레몰로): Hysteria·Time Is Running Out | [1차 H-S09], [언론 H-S13] |
 | 앰프 | Diezel 헤드 + Soldano 캐비닛 (헤드 VH4는 H-S13 기준, 스피커 종류 미확인) | [1차 H-S09], [언론 H-S13] |
-| 이펙트 | Line 6 Echo Pro (랙, MIDI) — 앰프와 병렬로 이펙트 루프에 | [1차 H-S09] |
+| 이펙트 | Line 6 Echo Pro (랙, MIDI): 앰프와 병렬로 이펙트 루프에 | [1차 H-S09] |
 | 녹음 | 캐비닛 앞 약 20개 마이크를 믹서로 섞고 곡마다 조합을 바꿈 | [1차 H-S09] |
 | 연주 | 코러스 파워코드에 트레몰로 암 미세 조작, 리프 위 옥타브·벤딩 라인 / 솔로 1부 고음현 14프렛 부근 더블 피킹, 2부 C·G·Dm·Am 트라이어드 | [언론 H-S15·H-S28] |
 | 베이스 | Marshall 3계통(클린·Big Muff·Animato) + Kyma 신스 더블링, 리프는 사운드체크 잼에서 시작해 16분 패턴으로 | [1차 H-S10], [백과 H-S12] |
 | 라이브 | 2003–04 Diezel + Soldano (Manson Bomber 주 기타 [커뮤니티 H-S20], VH4 2대 [블로그 H-S18]) / 2013~ Kemper·Axe-Fx / 2026 Axe-Fx III 커스텀 캡처 / 2022 Isle of Wight는 곡 끝에 다른 곡 일부를 덧붙임 | [1차 H-S09], [언론 H-S14·H-S16·H-S19] |
 
 - 설계에 넣지 않은 가설: 기타 앞단 퍼즈 재현법 [제조사 블로그 H-S22] (1차 자료는 Diezel 게인 위주), Chris 라이브 톤 = 클린 + Animato + 퍼즈 [커뮤니티 H-S21]
-- 재현 목표: **2003 스튜디오 기타 톤** — 라이브 곡 끝 잼도 같은 RIFF 톤으로 연주 [추론]
+- 재현 목표: **2003 스튜디오 기타 톤**, 라이브 곡 끝 잼도 같은 RIFF 톤으로 연주 [추론]
 
 ### 5.2 Rig「HYSTERIA」 (Straight 경로, 10블록)
 
@@ -505,8 +505,8 @@
   - B1 BASS RIFF는 앰프·캐비닛 **Switch-Doubling B**로 베이스 앰프·캐비닛 전환 → 블록 수 그대로 [공식 S01: Scene Editor Doubling Switch]
 
 <!-- BEGIN GENERATED rig:HYSTERIA:blocks -->
-- 원천: `rigs/HYSTERIA.rigdesign.json` (10 블록, 경로 Straight, 스위치 On Release) — 값은 시작값 [실험값]
-- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세
+- 원천: `rigs/HYSTERIA.rigdesign.json` (10 블록, 경로 Straight, 스위치 On Release), 값은 시작값 [실험값]
+- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기: 의미는 11 문서·웹 블록 상세
 
 | 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
 |---|---|---|---|---|
@@ -523,7 +523,7 @@
 <!-- END GENERATED rig:HYSTERIA:blocks -->
 
 - 내장 모델에 Diezel VH4 없음 → 같은 제조사 `03 Herr Demon Ch3`(Diezel Herbert)로 대체, 정밀 재현은 5.5 NAM
-- 소리가 너무 현대적·타이트할 때: 같은 블록에서 A만 `03 Herr Demon Ch2`, 또는 HeadRush Amp 블록 A `89 SL-100 Drive`(Soldano SLO-100)·B `69 Blue Line Bass`(Ampeg SVT) — ReValver Amp와 HeadRush Amp는 A/B 모델 목록이 다름 [커뮤니티 H-S25]
+- 소리가 너무 현대적·타이트할 때: 같은 블록에서 A만 `03 Herr Demon Ch2`, 또는 HeadRush Amp 블록 A `89 SL-100 Drive`(Soldano SLO-100)·B `69 Blue Line Bass`(Ampeg SVT), ReValver Amp와 HeadRush Amp는 A/B 모델 목록이 다름 [커뮤니티 H-S25]
 - 블록별 파라미터 전체(범위·화면 라벨)는 웹 매뉴얼 Rig 화면 "블록"과 11 문서
 
 ### 5.3 Scene·스위치·페달
@@ -566,7 +566,7 @@
 - Hold 기능은 Footswitch Function = **On Release**일 때만 → 발을 뗄 때 바뀌므로 박자 앞에서 미리 밟기 (HY-12)
 - Stomp 모드에서 FS1+FS2 = 이전 Rig, FS2+FS3 = 다음 Rig [공식 S01] → 인접 스위치 동시 입력 주의
 - 익스프레션: Auto-Engage, EXP A = Chord Wham > Pitch (Range 0→100 %, Off Pos Toe Up, Off Delay 300 ms), EXP B 미사용 [공식 S01: 모드·범위·Off 조건]
-  - 코러스 파워코드에서 1/4~1/2 밟았다 되돌리기 — 토 스위치가 A/B를 바꾸므로 끝까지 깊게 밟지 않기, EXP A 선택 상태로 Rig 저장
+  - 코러스 파워코드에서 1/4~1/2 밟았다 되돌리기: 토 스위치가 A/B를 바꾸므로 끝까지 깊게 밟지 않기, EXP A 선택 상태로 Rig 저장
   - 트레몰로 있는 기타면 Chord Wham을 지워 CPU 절약
 - 음량 정합: A1에서 Rig Vol로 기준 → 같은 리프를 Scene마다 비교 (SOLO = RIFF +3 ±1 dB, 나머지 ±1 dB, 최종은 청음)
   - 조정 위치: CHORUS → Stereo Doubler Output Gain(Advanced), SOLO → Graphic EQ Gain, BASS RIFF → Tri Fuzz Volume → 앰프 B Out Level, HEAVY+OCT → Octaves Mix
@@ -575,8 +575,8 @@
 ### 5.4 구간·연주
 
 <!-- BEGIN GENERATED perform:HYSTERIA -->
-- 원천: `data/songs.json` perform — 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
-- A단조 · ♩ = 94 · 4/4 — 출처: 키 Am·♩=94: Musicnotes (Karaoke Version 93.15 BPM), 구간: klang.io, 코드: UG 코드 (조회 많은 판), 기타 역할: Total Guitar·Guitar World (H-S09·H-S15·H-S28) — Scene 배치 [추론] · 2026-11-30 재조사: 키·템포·튜닝·코드 일치, 끝은 E 유지 [커뮤니티], 솔로 뒤 간주 유무는 청취 확인
+- 원천: `data/songs.json` perform, 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
+- A단조 · ♩ = 94 · 4/4, 출처: 키 Am·♩=94: Musicnotes (Karaoke Version 93.15 BPM), 구간: klang.io, 코드: UG 코드 (조회 많은 판), 기타 역할: Total Guitar·Guitar World (H-S09·H-S15·H-S28), Scene 배치 [추론] · 2026-11-30 재조사: 키·템포·튜닝·코드 일치, 끝은 E 유지 [커뮤니티], 솔로 뒤 간주 유무는 청취 확인
 
 | 순서 | 구간 | 스위치 → Scene | 코드 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|
@@ -603,16 +603,16 @@
 | 3 | Cab | 4X12 CLASSIC 30W, DYN 57 (앰프 헤드 캡처일 때만) |
 | 4~7 | Graphic EQ LEAD+3, Stereo Doubler, Tape Echo, Eleven Reverb | 5.2와 같음 |
 
-- Scene: A1 RIFF (NAM A) / A2 CHORUS (NAM A + Doubler) / A3 SOLO (NAM **B** + LEAD+3) — 베이스 연습(Bank B)은 내장 모델 Rig에서
-- 근거·제약 [공식]: 5.1.0 TONE3000 NAM 검색·다운로드, 5.2.0 Rig당 NAM 2개·Switch/Stereo Doubling·보정 메타데이터 인식, NAM 블록이 있으면 Rig 전환 잔향 불가 — 한도·파일은 18 문서
+- Scene: A1 RIFF (NAM A) / A2 CHORUS (NAM A + Doubler) / A3 SOLO (NAM **B** + LEAD+3), 베이스 연습(Bank B)은 내장 모델 Rig에서
+- 근거·제약 [공식]: 5.1.0 TONE3000 NAM 검색·다운로드, 5.2.0 Rig당 NAM 2개·Switch/Stereo Doubling·보정 메타데이터 인식, NAM 블록이 있으면 Rig 전환 잔향 불가, 한도·파일은 18 문서
 - 캡처 고르기 [추론]: Amp Head 캡처(+ Cab 블록) 우선, 보정 레벨(18 dBu) 표기 캡처 우선, A2 Full·ESR 낮은 것, 리듬 Ch2·Ch3 저게인 / 리드 Ch3
-  - 후보 (TONE3000 등록 확인, 청음 미검증) [커뮤니티 H-S23]: "Diezel VH4 2001 (18dBu)" (녹음 시기와 가까운 연식), "Diezel - VH4 [18dBu]" — A2 제공 여부 미확인, A1뿐이면 NAM 1개 + SOLO는 LEAD+3
+  - 후보 (TONE3000 등록 확인, 청음 미검증) [커뮤니티 H-S23]: "Diezel VH4 2001 (18dBu)" (녹음 시기와 가까운 연식), "Diezel - VH4 [18dBu]": A2 제공 여부 미확인, A1뿐이면 NAM 1개 + SOLO는 LEAD+3
 
 ### 5.6 THR-II·튜닝·MIDI
 
-- THR-II 연결은 05 문서 (방식 A 헤드폰 → AUX 권장) — B1 BASS RIFF의 저역은 THR-II 소형 스피커로 부족할 수 있음 [추론], 헤드폰 출력에 Global EQ가 적용되는지 (HY-13)
+- THR-II 연결은 05 문서 (방식 A 헤드폰 → AUX 권장): B1 BASS RIFF의 저역은 THR-II 소형 스피커로 부족할 수 있음 [추론], 헤드폰 출력에 Global EQ가 적용되는지 (HY-13)
 - 가상 튜닝 불필요 (원곡 표준 [1차 H-S09])
-- 외장 MIDI 불필요 (Scene 6개 = 스위치 3 × Bank 2) — 쓰면 CC#21~26으로 Bank 전환·On Release 지연 없이 6 Scene 직접 호출 (17 문서)
+- 외장 MIDI 불필요 (Scene 6개 = 스위치 3 × Bank 2): 쓰면 CC#21~26으로 Bank 전환·On Release 지연 없이 6 Scene 직접 호출 (17 문서)
 
 ### 5.7 실기 구축 (이 Rig에만 있는 단계)
 
@@ -661,7 +661,7 @@
 ## 6. 곡 공통 검증 항목
 
 <!-- BEGIN GENERATED checks:S -->
-- 원천: `data/checks.json` 그룹 S — 결과(통과·실패·측정값·환경·증거)는 웹 매뉴얼에서 기록해 내보냄
+- 원천: `data/checks.json` 그룹 S, 결과(통과·실패·측정값·환경·증거)는 웹 매뉴얼에서 기록해 내보냄
 
 | ID | 항목 | 대상 |
 |---|---|---|
@@ -683,7 +683,7 @@
 ## 7. 합주용 Setlist
 
 <!-- BEGIN GENERATED setlist -->
-- 원천: `data/songs.json` setlist — 웹 매뉴얼 연주 화면의 "다음 곡" 순서
+- 원천: `data/songs.json` setlist, 웹 매뉴얼 연주 화면의 "다음 곡" 순서
 
 | 순서 | Rig | 곡 | 튜닝 확인 |
 |---|---|---|---|

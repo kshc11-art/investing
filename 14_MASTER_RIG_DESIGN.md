@@ -1,4 +1,4 @@
-# 14_MASTER_RIG_DESIGN — 통합 Master Rig 설계
+# 14_MASTER_RIG_DESIGN: 통합 Master Rig 설계
 
 - 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (R25 표현, Rig 표는 rigs/MASTER-D.rigdesign.json에서 생성)
 - v0.1.0 범위: 합주에 바로 쓰는 **Master Rig D (범용)** 상세 + A·B·C 구조 초안
@@ -9,15 +9,15 @@
 | 방식 | 장점 | 단점 | 권장 |
 |---|---|---|---|
 | 곡별 Rig (19 문서) | 곡에 정확히 맞춤, Scene이 단순 | Rig 수 증가, 곡 전환 시 Rig 이동 | 정해진 합주곡 |
-| Master Rig | 처음 맞추는 곡·즉흥 합주에 바로 대응, Rig 변경(잔향 끊김 가능)을 피할 수 있음 — Scene 변경 시 끊김 여부는 실기 확인 필요 (S-03) | 블록 수·CPU 부담, 곡별 디테일 부족 | 새 곡 연습, 잼, 예비 Rig |
+| Master Rig | 처음 맞추는 곡·즉흥 합주에 바로 대응, Rig 변경(잔향 끊김 가능)을 피할 수 있음: Scene 변경 시 끊김 여부는 실기 확인 필요 (S-03) | 블록 수·CPU 부담, 곡별 디테일 부족 | 새 곡 연습, 잼, 예비 Rig |
 
-## 2. Master Rig D — 범용 (밴드 커버용)
+## 2. Master Rig D: 범용 (밴드 커버용)
 
 ### 2.1 신호 체인 (Straight, 13블록 / 최대 14)
 
 <!-- BEGIN GENERATED rig:MASTER-D:blocks -->
-- 원천: `rigs/MASTER-D.rigdesign.json` (13 블록, 경로 Straight, 스위치 On Release) — 값은 시작값 [실험값]
-- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세
+- 원천: `rigs/MASTER-D.rigdesign.json` (13 블록, 경로 Straight, 스위치 On Release), 값은 시작값 [실험값]
+- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기: 의미는 11 문서·웹 블록 상세
 
 | 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
 |---|---|---|---|---|
@@ -72,7 +72,7 @@
 - 풋스위치: Stomp 모드, FS2 Hold = Bank A/B, FS3 Hold = Tuner
 - CPU: Switch-Doubling 2개 + 퍼즈 + 피치 2개 → 가장 먼저 CPU 확인, 초과 시 Wham 삭제
 
-## 3. Master Rig A·B·C 구조 초안 (상세화 일정 미정 — 3 Scene 경량형은 13 문서 CORE-ALT-LITE)
+## 3. Master Rig A·B·C 구조 초안 (상세화 일정 미정: 3 Scene 경량형은 13 문서 CORE-ALT-LITE)
 
 | Rig | FS1 | FS2 | FS3 | 핵심 블록 | 주의 |
 |---|---|---|---|---|---|
