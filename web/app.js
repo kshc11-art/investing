@@ -363,6 +363,7 @@
     var c = hwCount();
     var b = $('#hwbadge');
     b.textContent = '실기 ' + c.n;
+    b.className = 'badge ' + (c.n ? 'b-ok' : 'b-unk');
     b.title = '사용자가 통과로 기록한 실기 항목 ' + c.n + '건 (증거 기록 ' + c.ev + '건). 문서·정적·브라우저 검증은 포함하지 않음';
   }
 
@@ -405,8 +406,8 @@
     list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M18.5 12v8M15.5 17l3 3 3-3"/></svg>'
   };
   function chainPic(r, sc) {
-    var bl = (r.blocks || []).slice(0, 12), rows = Math.ceil(bl.length / 4), h = '', i;
-    for (i = 1; i <= rows; i++) h += '<i class="cl" style="grid-column:1/-1;grid-row:' + i + '" aria-hidden="true"></i>' + (i < rows ? '<i class="cr" style="grid-column:1/-1;grid-row:' + i + '/span 2" aria-hidden="true"></i>' : '');
+    var bl = r.blocks || [], rows = Math.ceil(bl.length / 4), last = bl.length - (rows - 1) * 4, h = '', i;
+    for (i = 1; i <= rows; i++) h += '<i class="cl" style="grid-column:1/' + (i < rows ? '-1' : 'span ' + last) + ';grid-row:' + i + '" aria-hidden="true"></i>' + (i < rows ? '<i class="cr" style="grid-column:1/-1;grid-row:' + i + '/span 2" aria-hidden="true"></i>' : '');
     h += bl.map(function (b, j) {
       var v = (b.sides && b.sides.A) || {}, nm = v.model || v.cab || b.block, k = kindOf(nm) || kindOf(b.block), st = stateOf(b, sc);
       return '<span class="pb ' + (st.cls === 'on' ? 'on' : (st.cls === 'off' ? 'off' : '')) + '" style="grid-column:' + (j % 4 + 1) + ';grid-row:' + (Math.floor(j / 4) + 1) + ';--kc:' + (KCOL[k] || KCOL.fx) + '"><b>' + esc(abbr({ k: k, name: b.block })) + '</b><span>' + esc(nm) + '</span></span>';
@@ -624,7 +625,7 @@
     var steps = t.steps.map(function (s, i) {
       var k = id + ':' + (i + 1), st = REC.steps[k];
       return '<li style="margin:10px 0"><div><b>' + (i + 1) + '.</b> ' + linkify(s.do) + (s.minFw ? ' ' + fwBadge(s.minFw) : '') + '</div>' + ctlMap(s.do) +
-        '<div class="small">성공: ' + linkify(s.ok) + '</div><div class="small mut">안 되면: ' + linkify(s.fail) + '</div>' +
+        '<div class="small">성공: ' + linkify(s.ok) + '</div>' + (s.fail && s.fail !== '—' && s.fail !== '-' ? '<div class="small mut">안 되면: ' + linkify(s.fail) + '</div>' : '') +
         '<div class="row" role="group" aria-label="단계 ' + (i + 1) + ' 결과">' + ['done', 'skip', 'fail'].map(function (v) {
           return '<button type="button" class="btn sm" data-step="' + k + '" data-v="' + v + '" aria-pressed="' + (st === v) + '">' + { done: '했음', skip: '건너뜀', fail: '실패' }[v] + '</button>';
         }).join('') + '</div></li>';
@@ -738,7 +739,7 @@
       function card(r) {
         var s = r.validation.summary || {};
         return '<li><a href="' + H('rig', r.id) + '"><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist) + '</span><span class="who">' + esc(r.id) + ', ' + esc(r.role) + ', ' + esc(r.tempoText) + '</span></span>' +
-          badge(s.verdict === 'STATIC PASS' ? 'PASS' : (s.verdict === 'FAIL' ? 'FAIL' : 'WARN'), s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn', s.verdict) + '</a></li>';
+          badge(s.verdict === 'STATIC PASS' ? 'PASS' : (s.verdict === 'FAIL' ? 'FAIL' : 'WARN'), s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn', s.verdict) + '<span class="chev" aria-hidden="true"></span></a></li>';
       }
       return '<h2>Rig</h2><p class="small mut">모든 Rig ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' · 값은 시작값 [실험값]</p><h3>곡별 Rig</h3><ul class="setlist">' +
         D.rigs.filter(function (r) { return r.kind === 'song'; }).map(card).join('') + '</ul><h3 style="margin-top:18px">범용 Rig</h3><ul class="setlist">' +
@@ -3357,7 +3358,7 @@
     PLAY.i = Math.max(0, Math.min(PLAY.i, n - 1));
     var x = S[PLAY.i], nx = S[PLAY.i + 1], ns = nx ? null : nextSong(r);
     var bpm = REC.bpm[r.id] || base.bpm || (r.tempo && r.tempo.bpm) || null;
-    var head = [base.key, bpm ? '♩ ' + bpm : ''].filter(Boolean).join(' · ');
+    var head = [bpm ? '♩ ' + bpm : '', base.key].filter(Boolean).join(' · ');
     var meta = [x.pickup ? '<b>픽업</b> ' + esc(x.pickup) : '', x.pedal ? '<b>페달</b> ' + esc(x.pedal) : ''].filter(Boolean).join(' · ');
     var next = nx ? '<div class="w"><span>다음</span><b>' + esc(nx.name) + ' · ' + esc(nx.act === '유지' ? '유지' : nx.act) + '</b></div>'
       : (ns ? '<div class="w"><span>다음 곡 · 튜닝 ' + esc(String(ns.tuning || ns.r.tuning).replace(/\*\*/g, '')) + '</span><b>' + esc(ns.r.title) + '</b></div><a class="sbtn" href="' + H('play', ns.r.id) + '">다음 곡</a>'
@@ -3514,6 +3515,7 @@
     var tabName = name === 'doc' || name === 'file' || name === 'find' ? '' : (name === 'play' || name === 'send' ? 'rig' : name);
     document.body.classList.toggle('wide', name === 'dev');
     $$('.tabs a').forEach(function (a) { if (a.getAttribute('data-tab') === tabName) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    var sr = $('.hdr .srch'); if (sr) { if (name === 'find') sr.setAttribute('aria-current', 'page'); else sr.removeAttribute('aria-current'); }
     hdrTitle();
     var sp = $('#view .seg button[aria-pressed=true]');
     if (sp && sp.parentNode.scrollWidth > sp.parentNode.clientWidth) sp.parentNode.scrollLeft = Math.max(0, sp.offsetLeft - sp.parentNode.offsetLeft - 24);
