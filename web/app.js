@@ -1,4 +1,4 @@
-/* app.js v0.5.5 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.5.6 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -3312,7 +3312,7 @@
       (function () { var f = r.footswitch || {}, g = actualFs(r); return g.actual && (f.function !== g.function || f.fs2Hold !== g.fs2Hold || f.fs3Hold !== g.fs3Hold) ? '<div class="banner">스위치 안내 기준: 가상 기기 전역 설정 (' + esc(g.function + ', FS2 길게 ' + g.fs2Hold + ', FS3 길게 ' + g.fs3Hold) + ') · Rig 설계 가정 ' + esc([f.function, f.fs2Hold && 'FS2 길게 ' + f.fs2Hold, f.fs3Hold && 'FS3 길게 ' + f.fs3Hold].filter(Boolean).join(', ')) + '</div>' : ''; })() +
       '<ol class="secs">' + pf.sections.map(function (x, i) {
         var pl = [x.play, x.pickup ? '픽업 ' + x.pickup : '', x.pedal].filter(Boolean).join(' · ');
-        return '<li><span class="i">' + (i + 1) + '</span><span><span class="nm">' + esc(x.name) + '</span> <span class="act">' + esc(/^(유지|Rig 불러온)/.test(x.act) ? x.act + ' · ' + x.scene : x.act + ' → ' + x.scene) + '</span>' +
+        return '<li><span class="i">' + (i + 1) + '</span><span><span class="nm">' + esc(x.name) + '</span>' + (x.sub ? ' <span class="mut small">' + esc(x.sub) + '</span>' : '') + ' <span class="act">' + esc(/^(유지|Rig 불러온)/.test(x.act) ? x.act + ' · ' + x.scene : x.act + ' → ' + x.scene) + '</span>' +
           (x.bad ? ' ' + badge('Bank 전환 불가', 'b-hw', '현재 전역 설정으로 Bank 전환 불가 · FS2·FS3 길게 = Bank A/B(On Release) 또는 MIDI CC#20') : '') + '</span>' +
           '<button type="button" class="btn sm ed" data-secedit="' + i + '" aria-label="' + esc((i + 1) + '번 ' + x.name + ' 고치기') + '">고치기</button>' +
           (x.chords ? '<span></span><span class="ch">' + esc(x.chords) + (x.roman ? ' <span class="mut small">(' + esc(x.roman) + ')</span>' : '') + '</span>' : '') +
@@ -3388,7 +3388,7 @@
       '<button type="button" class="sbtn" data-plock="1" aria-pressed="' + PLAY.locked + '">' + (PLAY.locked ? '잠김' : '잠금') + '</button></div>' +
       '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
       '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
-      '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
+      '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금' + (x.sub ? ' · ' + esc(x.sub) : '') + '</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
       (x.chords ? '<div class="chords">' + esc(x.chords) + '</div>' : '') + (x.roman ? '<div class="roman">' + esc(x.roman) + '</div>' : '') +
       (x.play ? '<div class="play">' + esc(x.play) + '</div>' : '') + (meta ? '<div class="meta">' + meta + '</div>' : '') +
       (x.bad ? '<div class="meta" style="color:#ff8a80">이 Bank로 전환 불가 · 구간 수정 필요</div>' : '') + '</div>' +

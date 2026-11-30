@@ -14,8 +14,8 @@
  "savedScene": "A1 CLEAN",
  "tempo": {
   "mode": "Fixed",
-  "bpm": null,
-  "note": "enter after listening"
+  "bpm": 110,
+  "note": "사용자 채보 Lacuna_YOU_full v0.1.9의 110 BPM 격자 (원곡 정렬)"
  },
  "blocks": [
   {

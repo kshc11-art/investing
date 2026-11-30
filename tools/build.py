@@ -36,7 +36,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.5.5"
+VERSION = "0.5.6"
 DATE = "2026-11-30"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
@@ -447,7 +447,7 @@ def gen_perform(D, rig):
         if x.get("src"):
             play += " " + x["src"]
         ch = (x.get("chords") or "—") + (" (%s)" % x["roman"] if x.get("roman") else "")
-        row = [str(i + 1), x["name"], "%s → %s" % (x["act"], x["scene"]) if x["act"] not in ("유지",) else "유지 (%s)" % x["scene"], ch]
+        row = [str(i + 1), x["name"] + (" · " + x["sub"] if x.get("sub") else ""), "%s → %s" % (x["act"], x["scene"]) if x["act"] not in ("유지",) else "유지 (%s)" % x["scene"], ch]
         row += [((D["perform"][k]["sections"][i].get("chords") or "—") if i < len(D["perform"][k]["sections"]) else "—") for k in kids]
         rows.append(row + [play])
     meta = [v for v in (p.get("key"), ("♩ = %s" % p["bpm"]) if p.get("bpm") else None, p.get("meter")) if v]

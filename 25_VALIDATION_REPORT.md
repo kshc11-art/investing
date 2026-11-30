@@ -1,6 +1,6 @@
-# 25_VALIDATION_REPORT — 검증 보고서 (v0.5.5)
+# 25_VALIDATION_REPORT — 검증 보고서 (v0.5.6)
 
-- 작성일: 2026-11-28, v0.3.1·v0.4.0·v0.4.1·v0.4.2 개정 2026-11-29, v0.5.0~v0.5.5 개정 2026-11-30 (아래 0장)
+- 작성일: 2026-11-28, v0.3.1·v0.4.0·v0.4.1·v0.4.2 개정 2026-11-29, v0.5.0~v0.5.6 개정 2026-11-30 (아래 0장)
 - 검증 상태 표기 (지시서 19장)
   - DOCUMENT VERIFIED: 공식 자료와 대조 완료
   - STATIC VERIFIED: 데이터·구조를 도구로 검증
@@ -8,7 +8,15 @@
   - HARDWARE TEST REQUIRED: 실제 기기 검증 필요
   - HARDWARE VERIFIED: 실제 기기 검증 완료 (**이번 버전 0건**)
 
-## 0. v0.5.5 검증 상태 요약
+## 0. v0.5.6 검증 상태 요약
+
+| 대상 | 상태 | 내용 |
+|---|---|---|
+| YOU 구간·코드·템포 | 사용자 채보 반영 [잠정] | Lacuna_YOU_full v0.1.9(S109): JSON 마디별 구간·코드 이름을 그대로 묶음 — 9구간·96마디, 시각은 110 BPM 격자 계산. 채보의 재검토 마디·트레몰로 바 딥(MBC-1 없음)은 연주법 줄에 표시 |
+| 다른 곡 | v0.5.5 그대로 | Lemon·annie.·Muse는 검색 요약 기준 — 사용자 자료가 생기면 같은 방식으로 반영 |
+| 자동 시험 | 87/87 PASS | Chromium 2300 assertions 0 failed — WebKit 없음 |
+
+### v0.5.5 검증 상태 요약 (이전)
 
 | 대상 | 상태 | 내용 |
 |---|---|---|
@@ -183,7 +191,7 @@
 | LEMON | STATIC PASS | PASS | PASS | PASS | 4.0.0 | — |
 | MASTER-D | STATIC PASS WITH WARNINGS | PASS | PASS | PASS WITH WARNINGS | 5.0.0 | W-EXP EXP A -> slot 1 Black Wah: parameter not in the community catalog, choose it on the device |
 | MOTP | STATIC PASS | PASS | PASS | PASS | 5.0.0 | — |
-| YOU | STATIC PASS WITH WARNINGS | PASS | PASS WITH WARNINGS | PASS WITH WARNINGS | 5.1.0 | W-PARAM-KEY slot 9 BBD Delay: param 'Mode' not in the community catalog (check on the device); W-BPM tempo Fixed but bpm not set yet |
+| YOU | STATIC PASS WITH WARNINGS | PASS | PASS WITH WARNINGS | PASS | 5.1.0 | W-PARAM-KEY slot 9 BBD Delay: param 'Mode' not in the community catalog (check on the device) |
 
 - 부정 입력 fixture 시험: `python3 tests/run_tests.py` → tests/results/latest.txt
 <!-- END GENERATED validation:summary -->

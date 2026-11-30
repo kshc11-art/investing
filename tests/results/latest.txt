@@ -1,10 +1,10 @@
-# run_tests v0.5.5 log
-- time (UTC): 2026-11-30 12:20:30
+# run_tests v0.5.6 log
+- time (UTC): 2026-11-30 12:29:14
 - python: 3.13.18 on Linux-6.18.44-fc-v880-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 65 generated in a temporary folder
-- web/index.html sha256: 793898e5260516f58100d22735da1e47c6d467f3a7d40389c19c666e6066516e (1629766 bytes)
-- git HEAD: 50d55ec + uncommitted changes
+- web/index.html sha256: 69d94789a74c8cea6e85bedfb8cdbd133280663c7593d89b35bef9c32928d5b2 (1637939 bytes)
+- git HEAD: 3e88835 + uncommitted changes
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -19,9 +19,8 @@
    MASTER-D         STATIC PASS WITH WARNINGS  E0 W1  SCHEMA PASS | CATALOG PASS | RULES PASS WITH WARNINGS | minFw 5.0.0
       WARN W-EXP EXP A -> slot 1 Black Wah: parameter not in the community catalog, choose it on the device
    MOTP             STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
-   YOU              STATIC PASS WITH WARNINGS  E0 W2  SCHEMA PASS | CATALOG PASS WITH WARNINGS | RULES PASS WITH WARNINGS | minFw 5.1.0
+   YOU              STATIC PASS WITH WARNINGS  E0 W1  SCHEMA PASS | CATALOG PASS WITH WARNINGS | RULES PASS | minFw 5.1.0
       WARN W-PARAM-KEY slot 9 BBD Delay: param 'Mode' not in the community catalog (check on the device)
-      WARN W-BPM tempo Fixed but bpm not set yet
 T1 all rigs: no ERROR, exit 0 (10 rigs)                       PASS
 
 ## T2 bad fixtures -> ERROR + exit 1
@@ -112,10 +111,10 @@ T5 R12 split path without path switch                         PASS  exit=1 expec
 T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
 
 ## T6 build --check (generated files and cross-references)
-   # build v0.5.5
+   # build v0.5.6
    - rigs 10, songs 10, checks 82, troubles 35, tutorials 24, models 380
    - generated regions 41, outputs 14, stale 0
-   - web/index.html 1629766 bytes
+   - web/index.html 1637939 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)

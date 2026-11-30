@@ -148,6 +148,7 @@
 | S105 | [커뮤니티] | Lemon 구조·코드: er-music.jp·chordkaiseki·kasakashige·ChorD-ON·hatsukoiclub·chordwiki·Karaoke-Version (인트로 없음, 1절 A·A′, 후렴 1 뒤 4마디 간주, 2절 A 한 번, 후렴 2 → 브리지, E로 끝, 16분 셔플) | 검색 결과 요약 | data/songs.json LEMON·19 |
 | S106 | [커뮤니티] | annie. (wave to earth): Ultimate Guitar 5416323·Chordify·GuitarTuna·e-chords·악보바다 94377 (F→G♭, 74 BPM, 표준 튜닝, 인트로 D♭6, 간주 솔로) | 검색 결과 요약 | ANNIE·19 |
 | S107 | [커뮤니티] | YOU (라쿠나, Summer Tales 2022-02-24): 악보바다 86926(E♭ 원키)·Chordify(약 111 BPM·코드 자동)·나무위키·IZM 인터뷰(기타 2대) | 검색 결과 요약 | YOU·19 |
+| S109 | [사용자] | 사용자 채보 Lacuna_YOU_full v0.1.9 (2026-11-29): 원곡 you.mp3 214.8초 + 커버 영상 2개 대조, 110 BPM 격자, Lead·Rhythm 각 96마디(JSON·MusicXML·PDF·탭), 구간·코드·재검토 마디 표시 — 저장소에는 올리지 않음(공개 저장소·저작권), 구조·코드만 반영 | 사용자 업로드 (로컬) | YOU·19·rigs/YOU |
 | S108 | [커뮤니티] | Muse: Musicnotes(Hysteria Am ♩94, Assassin Dm ♩125)·SongBPM·MuseWiki·UG 탭(Assassin Drop D·홀수 박 마디, MotP 6번 줄 C) | 검색 결과 요약 | HYSTERIA·ASSASSIN·MOTP·19·20 |
 
 ## Hysteria 출처 (H-S)
