@@ -208,7 +208,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 | Looper | 최대 50레이어, 레이어당 5분, 총 20분, Peel/Unpeel, Threshold, Count-In, Global Tempo Sync, Insert는 MIDI로만, Source = Pre(체인 앞)/Post(체인 뒤) | — | [공식 S06·S01 4.11] |
 | Metronome | Global Tempo, Sound 5종, Level, Time Sig(0 = 강박 없음), Output(선택지는 매뉴얼에 없음 — 클릭이 FOH로 새는지 H-31) | — | [공식] |
 | Drum Machine | 16키트(1개 기본, 15개 Activations에서 Wi-Fi 다운로드), 134스타일·15장르, Next Pattern(메인 스위치 동작), Auto-Tempo(스타일을 바꾸면 템포 초기화 — 곡 템포를 지키려면 Off), 익스프레션 "Intensity" on Drum Mach. Page(On이면 드럼 화면에서 페달 = Intensity) | 5.0.0 | [공식 S01 4.10·4.19.9] |
-| Practice Tool | 내장 저장소·Dropbox·TIDAL(DJ Extension) 곡, 루프·속도·피치, 6개 풋스위치 뱅크 | 5.0.0 TIDAL | [공식] |
+| Practice Tool | 내장 저장소·Dropbox·TIDAL(DJ Extension) 곡, 루프(파형 위 노란 화살표 또는 FS)·속도(Tempo, 음정 유지·±10%)·피치(반음, 속도 유지)·Volume, 풋스위치 6뱅크(FS3로 넘김: 1 재생/정지 · 2 Loop In/Out · 3 되감기/빨리 감기 · 4 이전/다음 곡 · 5 볼륨 −/+ · 6 속도 −/+), 나가기 = FS3 길게, 바로 열기 = FS1 길게 → FS3 → FS2 길게 (23 문서 1장) | 5.0.0 TIDAL | [공식 S01 4.14·4.5] |
 | Hands-Free | 풋스위치·페달로 파라미터 편집 (3뱅크) | — | [공식] |
 | Lock Screen | 터치 잠금, LockScreenLogo 이미지(800×400 권장) | — | [공식] |
 | Clock | Clock·Timer·Stopwatch — Show on Rig Edit Page가 On이면 CPU 미터를 가림 (5장) | 5.1.0 | [공식 S01 4.19.1] |

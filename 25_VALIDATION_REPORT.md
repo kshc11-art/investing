@@ -1,6 +1,6 @@
-# 25_VALIDATION_REPORT — 검증 보고서 (v0.5.3)
+# 25_VALIDATION_REPORT — 검증 보고서 (v0.6.1)
 
-- 작성일: 2026-11-28, v0.3.1·v0.4.0·v0.4.1·v0.4.2 개정 2026-11-29, v0.5.0~v0.5.3 개정 2026-11-30 (아래 0장)
+- 작성일: 2026-11-28, v0.3.1·v0.4.0·v0.4.1·v0.4.2 개정 2026-11-29, v0.5.0~v0.6.1 개정 2026-11-30 (아래 0장)
 - 검증 상태 표기 (지시서 19장)
   - DOCUMENT VERIFIED: 공식 자료와 대조 완료
   - STATIC VERIFIED: 데이터·구조를 도구로 검증
@@ -8,7 +8,50 @@
   - HARDWARE TEST REQUIRED: 실제 기기 검증 필요
   - HARDWARE VERIFIED: 실제 기기 검증 완료 (**이번 버전 0건**)
 
-## 0. v0.5.3 검증 상태 요약
+## 0. v0.6.1 검증 상태 요약
+
+| 대상 | 상태 | 내용 |
+|---|---|---|
+| 탭 연습 소리 | 자동 시험 통과 · **아이폰 실기 필요** | 시작 전 한 마디·오디오 시계 예약 박자·무음 스위치(iOS 17+)·음원 재생 허용 처리 — 헤드리스 Chromium은 소리를 들을 수 없어 박자 정확도·무음 모드는 실제 아이폰에서 확인 |
+| 화면 꺼짐 방지 | 실기 필요 | Wake Lock 지원 브라우저만 (iOS 16.4+ Safari) |
+| 페달·키보드 | 자동 시험 통과 | Space·방향키·PageUp/Down — 블루투스 페달 실물은 미확인 |
+| 자동 시험 | 87/87 PASS | Chromium 2428 assertions 0 failed — WebKit 없음 |
+
+### v0.6.0 검증 상태 요약 (이전)
+
+| 대상 | 상태 | 내용 |
+|---|---|---|
+| 탭 연습 화면 | 자동 시험 통과 | 만든 예제 채보(W15)와 사용자 YOU zip(이 세션에서만, 저장소에 없음)으로 확인 — 96마디·9구간, 재생·구간·반복·속도·리드/리듬, 390×844·1024×768 |
+| 음원과 탭 맞춤 | **실기(귀) 확인 필요** | 채보의 격자 시작 시각(근사)과 템포로 계산 — 어긋나면 설정의 음원 맞춤 ±0.05초, 템포가 흔들리는 곡은 맞지 않을 수 있음 |
+| 소리·파일 안내 | DOCUMENT | 매뉴얼 v5.2.0 원문 대조 — Practice Tool 6뱅크·NAM·Clone·IR·USB 절차 모두 HARDWARE TEST REQUIRED, Practice Tool 지원 파일 형식은 매뉴얼에 없음 |
+| 자동 시험 | 87/87 PASS | Chromium 2420 assertions 0 failed — WebKit 없음 |
+
+### v0.5.6 검증 상태 요약 (이전)
+
+| 대상 | 상태 | 내용 |
+|---|---|---|
+| YOU 구간·코드·템포 | 사용자 채보 반영 [잠정] | Lacuna_YOU_full v0.1.9(S109): JSON 마디별 구간·코드 이름을 그대로 묶음 — 9구간·96마디, 시각은 110 BPM 격자 계산. 채보의 재검토 마디·트레몰로 바 딥(MBC-1 없음)은 연주법 줄에 표시 |
+| 다른 곡 | v0.5.5 그대로 | Lemon·annie.·Muse는 검색 요약 기준 — 사용자 자료가 생기면 같은 방식으로 반영 |
+| 자동 시험 | 87/87 PASS | Chromium 2300 assertions 0 failed — WebKit 없음 |
+
+### v0.5.5 검증 상태 요약 (이전)
+
+| 대상 | 상태 | 내용 |
+|---|---|---|
+| 연습곡 정확도 1차 | **진행 중** | 검색 결과 요약 기준(사이트 본문 접속 차단) — Lemon 구간 순서 바로잡음 [중상], annie. 키·템포·튜닝 확인 [상], YOU 키 E♭ [중상]·BPM 111 [낮음]·구간 [추론], Hysteria 일치, Assassin 홀수 박·코드 [중하], MotP 튜닝 [낮음] — 사용자가 보낼 악보와 대조·청취 확인 남음 |
+| 독립 검수 2차 (화면 20장) | 일부 반영 | 반영: Rig 머리 한 줄, 근거 꼬리표 작게, 목록 반복 제거, 내보내기 접기, 튜토리얼 번호 고리 / 남음: Rig 하위 탭 8개 정리, 검사 탭 쉬운 말, 파라미터 표 → 목록, 음량·비교 탭 단순화, 기기 입력표 순서, 기기 상태 표 접기, EQ 그림 이름표 |
+| 자동 시험 | 87/87 PASS | Chromium 2300 assertions 0 failed (LEMON-DT 코드 단언은 새 코드로 갱신) — WebKit 없음 |
+
+### v0.5.4 검증 상태 요약 (이전)
+
+| 대상 | 상태 | 내용 |
+|---|---|---|
+| 튜토리얼 화면 (사용자 아이폰 캡처 IMG_1724 지적) | 반영 | 이름표 제거·조작 그림 이름표·누를 곳 글자 — F02 화면으로 확인 |
+| 안전 경고 노출 | 확인 | 자동 시험 A03이 접힌 '안 될 때' 안의 USER MEMORY 1+3+5(메모리 초기화) 경고가 안 보이는 것을 잡음 → 금지·초기화·위험·주의가 든 내용은 펼친 채 '주의' |
+| 연습곡 정확도 | **미해결 · 사용자 지적** | "연습곡도 정확하지 않은 것 같다" (2026-11-30) — 곡 구간·코드·Scene 배치(data/songs.json, 19 문서) 재검토는 다음 작업 |
+| 자동 시험 | 87/87 PASS | Chromium 2300 assertions 0 failed — WebKit 없음 → Safari 엔진 미실행 |
+
+### v0.5.3 검증 상태 요약 (이전)
 
 | 대상 | 상태 | 내용 |
 |---|---|---|
@@ -166,7 +209,7 @@
 | LEMON | STATIC PASS | PASS | PASS | PASS | 4.0.0 | — |
 | MASTER-D | STATIC PASS WITH WARNINGS | PASS | PASS | PASS WITH WARNINGS | 5.0.0 | W-EXP EXP A -> slot 1 Black Wah: parameter not in the community catalog, choose it on the device |
 | MOTP | STATIC PASS | PASS | PASS | PASS | 5.0.0 | — |
-| YOU | STATIC PASS WITH WARNINGS | PASS | PASS WITH WARNINGS | PASS WITH WARNINGS | 5.1.0 | W-PARAM-KEY slot 9 BBD Delay: param 'Mode' not in the community catalog (check on the device); W-BPM tempo Fixed but bpm not set yet |
+| YOU | STATIC PASS WITH WARNINGS | PASS | PASS WITH WARNINGS | PASS | 5.1.0 | W-PARAM-KEY slot 9 BBD Delay: param 'Mode' not in the community catalog (check on the device) |
 
 - 부정 입력 fixture 시험: `python3 tests/run_tests.py` → tests/results/latest.txt
 <!-- END GENERATED validation:summary -->

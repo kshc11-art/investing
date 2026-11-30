@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.5.3 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.6.1 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -36,6 +36,9 @@ W14 v0.4.1 GPT review counter-examples: deleted measurement not revived by an ol
     signal view (one node per block, scene diff, No Change, scene matrix), footswitch timeline, spotlight, RANGE,
     MIDI lab (CC#20-26, 49-51 press-only hold, 76, 92, CC#1), TAIL timeline, manual map, anchored evidence links,
     purpose-first home
+W15 v0.6.0 tab practice (synthetic transcription, not a user file): song list, loader, bad JSON message, bars and
+    sections drawn, play moves the cursor, section jump, loop, speed, track, saved across reload, clear, full-screen
+    mode ends on leaving; sound and files guide (six cards, links to the tab player and A04)
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -440,8 +443,9 @@ ROUTES = ["#home", "#learn--map", "#learn--first", "#learn--tut--F07", "#learn--
           "#rig--ASSASSIN--cue", "#rig--YOU--check", "#diag", "#diag--item--E04", "#diag--checks", "#diag--troubles", "#diag--records",
           "#find", "#doc--19", "#doc--07", "#file--sources-license-headrush-core-toolkit-txt", "#rig--HYSTERIA--cue",
           "#play--LEMON-DT", "#play--MASTER-D", "#send", "#send--HYSTERIA",
-          "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--lab--tail", "#dev--lab--midi", "#dev--conn", "#dev--task--P01"]
-VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev")
+          "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--lab--tail", "#dev--lab--midi", "#dev--conn", "#dev--task--P01",
+          "#learn--advanced", "#learn--sound", "#tab", "#tab--YOU"]
+VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab")
 RESERVED = ("settings", "sidebar", "customize", "upgrade", "downloads")
 
 
@@ -574,7 +578,7 @@ def w12(page, R):
     txt = page.inner_text("#view .secs")
     ok("Rig 불러온 상태 그대로" in txt and "FS2 길게 → Bank B, FS1" in txt and "FS2 길게 → Bank A, FS2" in txt, "LEMON switch column computed (bank B and back)")
     go(page, "#rig--LEMON-DT--cue")
-    ok("Am G F C F" in page.inner_text("#view .secs") and "F#m D E A D" in page.inner_text("#view .secs"), "LEMON-DT shows hand shapes a semitone up")
+    ok("Am G | F C | F C | D#dim E7" in page.inner_text("#view .secs") and "F#m D | E A" in page.inner_text("#view .secs"), "LEMON-DT shows hand shapes a semitone up (v0.5.5 Lemon chords)")
     # stage view
     go(page, "#play--HYSTERIA")
     hs = S["HYSTERIA"]["perform"]["sections"]
@@ -1138,6 +1142,123 @@ def w14(browser, kw, R):
     ctx.close()
 
 
+def tab_sample():
+    """8 bars at 120 BPM (2 s a bar): Intro 2, Verse 4, Chorus 2; Lead and Rhythm."""
+    def bars(fret):
+        out = []
+        for i, sec in enumerate(["Intro", "Intro", "Verse", "Verse", "Verse", "Verse", "Chorus", "Chorus"]):
+            out.append({"measure": i + 1, "section": sec, "chords": [{"label": "E", "offset_eighths": 0}],
+                        "events": [{"duration_eighths": 2, "notes": [{"string": 6, "fret": fret}]} for _ in range(4)]})
+        return out
+    return {"tempo_bpm": 120, "time_signature": [4, 4], "tracks": {"Lead": bars(7), "Rhythm": bars(0)}}
+
+
+def w15(browser, kw, R):
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab")
+    songs_n = len([x for x in json.load(open(os.path.join(ROOT, "data", "songs.json"), encoding="utf-8"))["songs"] if x.get("kind", "song") == "song"])
+    n = page.locator(".setlist li").count()
+    ok(n == songs_n, "W15 tab list: %d songs (expected %d)" % (n, songs_n))
+    ok(page.locator('#view a[href="#learn--sound"]').count() == 1, "W15 tab list links the sound guide")
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    ok(page.evaluate("document.body.classList.contains('tabmode')"), "W15 tab page is full screen")
+    ok(page.locator(".tabp .tp-dev").count() == 1, "W15 loader links the device Practice Tool guide")
+    page.set_input_files("#tpjson", files=[{"name": "bad.json", "mimeType": "application/json", "buffer": b'{"foo": 1}'}])
+    page.wait_for_timeout(300)
+    ok("tracks" in page.inner_text("#tpmsg"), "W15 bad JSON message: %r" % page.inner_text("#tpmsg"))
+    data = json.dumps(tab_sample()).encode("utf-8")
+    page.set_input_files("#tpjson", files=[{"name": "sample.json", "mimeType": "application/json", "buffer": data}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    ok(page.locator(".tp-m").count() == 8, "W15 bars drawn: %d" % page.locator(".tp-m").count())
+    secs = page.locator(".tp-secs [data-tp=sec]").all_inner_texts()
+    ok(secs == ["인트로", "벌스", "후렴"], "W15 section chips: %s" % secs)
+    ok(page.locator(".tp-trk [data-tp=track]").count() == 2, "W15 lead/rhythm toggle")
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(900)
+    ok("준비" in page.inner_text("[data-tp=play]") and page.inner_text("#tppos").startswith(("♩", "1/")),
+       "W15 one bar of count-in before the tab moves: %r" % page.inner_text("[data-tp=play]"))
+    page.wait_for_timeout(3700)
+    pos = page.inner_text("#tppos")
+    ok(pos.startswith("2/8마디"), "W15 playing moves to bar 2 after the 2 s count-in + 2.5 s at 120 BPM: %r" % pos)
+    ok("멈춤" in page.inner_text("[data-tp=play]"), "W15 play button turns into pause")
+    ok(page.locator(".tp-m .cur[visibility=visible]").count() == 1, "W15 one visible cursor")
+    page.click("[data-tp=sec][data-a='2']")
+    page.wait_for_timeout(200)
+    pos = page.inner_text("#tppos")
+    ok(pos.startswith("7/8마디 · 후렴"), "W15 chorus chip jumps to bar 7: %r" % pos)
+    ok(page.locator(".tp-secs .now").inner_text() == "후렴", "W15 current section chip marked")
+    page.click("[data-tp=loop]")
+    page.wait_for_timeout(100)
+    ok(page.get_attribute("[data-tp=loop]", "aria-pressed") == "true" and page.inner_text("[data-tp=loop]") == "구간 반복",
+       "W15 loop button pressed with a short label: %r" % page.inner_text("[data-tp=loop]"))
+    page.wait_for_timeout(4600)
+    pos = page.inner_text("#tppos")
+    ok(pos.startswith(("7/", "8/")), "W15 loop stays in the chorus: %r" % pos)
+    page.click("[data-tp=speed]")
+    ok(page.inner_text("[data-tp=speed]") == "속도 90%", "W15 speed cycles: %r" % page.inner_text("[data-tp=speed]"))
+    page.click("[data-tp=track][data-a=Rhythm]")
+    page.wait_for_timeout(200)
+    ok(page.get_attribute("[data-tp=track][data-a=Rhythm]", "aria-pressed") == "true", "W15 rhythm track selected")
+    ok(page.locator(".tp-m").count() == 8, "W15 rhythm bars drawn")
+    page.click("[data-tp=play]")
+    page.click("[data-tp=loop]")
+    page.click("[data-tp=seek][data-a='7']")
+    page.wait_for_timeout(100)
+    ok(page.inner_text("#tppos").startswith("8/8마디"), "W15 tap a bar to start there (%r)" % page.inner_text("#tppos"))
+    page.keyboard.press("ArrowLeft")
+    page.wait_for_timeout(150)
+    ok(page.inner_text("#tppos").startswith("7/8마디"), "W15 page-turner left: back to the section start (%r)" % page.inner_text("#tppos"))
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowLeft")
+    page.wait_for_timeout(150)
+    ok(page.inner_text("#tppos").startswith("1/8마디"), "W15 page-turner left again: previous sections (%r)" % page.inner_text("#tppos"))
+    page.keyboard.press("PageDown")
+    page.wait_for_timeout(150)
+    ok(page.inner_text("#tppos").startswith("3/8마디 · 벌스"), "W15 page-turner right: next section (%r)" % page.inner_text("#tppos"))
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.wait_for_timeout(150)
+    sw = page.evaluate("() => Math.max(document.documentElement.scrollWidth, document.querySelector('.tp-ctl').scrollWidth)")
+    ok(sw <= 321, "W15 320 px: player controls fit (%d)" % sw)
+    small = page.evaluate("""() => Array.from(document.querySelectorAll('#tabp button, #tabp a')).filter(e => {
+        const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && !e.closest('.tp-body') && (r.height < 44 || r.width < 44); }).map(e => e.innerText.slice(0, 20))""")
+    ok(not small, "W15 320 px: player controls at least 44 px %s" % small[:3])
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.click("[data-tp=count]")
+    ok(page.evaluate("JSON.parse(localStorage.getItem('flexrig.tp') || '{}').count") is False, "W15 count-in switch saved")
+    page.click("[data-tp=count]")
+    page.keyboard.press("Escape")
+    go(page, "#home")
+    ok(not page.evaluate("document.body.classList.contains('tabmode')"), "W15 full screen ends on leaving")
+    page.reload()
+    go(page, "#tab--YOU")
+    page.wait_for_selector(".tp-m", timeout=5000)
+    ok(page.locator(".tp-m").count() == 8, "W15 transcription kept after reload")
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(200)
+    page.click("[data-tp=clear]")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    ok(page.locator(".tp-m").count() == 0, "W15 clear returns to the loader")
+    go(page, "#learn--sound")
+    ok(page.locator("details.snd").count() == 6, "W15 sound guide cards: %d" % page.locator("details.snd").count())
+    ok(page.locator("details.snd[open]").count() == 1, "W15 first card open")
+    ok(page.locator('details.snd a[href="#tab"]').count() == 1 and page.locator('details.snd a[href="#learn--tut--A04"]').count() == 1,
+       "W15 guide links the tab player and A04")
+    txt = page.text_content("#view")
+    for k in ["Practice Tool", "TONE3000", "ReValver", "IR 2048", "USB Transfer", "ReAmp"]:
+        ok(k in txt, "W15 guide mentions %s" % k)
+    go(page, "#learn--advanced")
+    ok(page.locator('#view a[href="#learn--sound"]').count() == 1, "W15 advanced list starts with the sound guide")
+    ok(not errs, "W15 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -1202,6 +1323,7 @@ def main():
             w10(browser, kw)
             w13(browser, kw, R)
             w14(browser, kw, R)
+            w15(browser, kw, R)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

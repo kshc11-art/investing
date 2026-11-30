@@ -1,10 +1,10 @@
-# run_tests v0.5.3 log
-- time (UTC): 2026-11-30 11:16:41
+# run_tests v0.6.1 log
+- time (UTC): 2026-11-30 14:07:14
 - python: 3.13.18 on Linux-6.18.44-fc-v880-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 65 generated in a temporary folder
-- web/index.html sha256: feb452196362aef37068ab1a2573cffcc4018bee33472b48b09a6f9b31735201 (1605398 bytes)
-- git HEAD: d3761ca + uncommitted changes
+- web/index.html sha256: 4f6a8b1658398cd0435d7d162f5e6e6511136b2e5a994ac3c8d386a7b567c69c (1695827 bytes)
+- git HEAD: 35e6554 + uncommitted changes
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -19,9 +19,8 @@
    MASTER-D         STATIC PASS WITH WARNINGS  E0 W1  SCHEMA PASS | CATALOG PASS | RULES PASS WITH WARNINGS | minFw 5.0.0
       WARN W-EXP EXP A -> slot 1 Black Wah: parameter not in the community catalog, choose it on the device
    MOTP             STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
-   YOU              STATIC PASS WITH WARNINGS  E0 W2  SCHEMA PASS | CATALOG PASS WITH WARNINGS | RULES PASS WITH WARNINGS | minFw 5.1.0
+   YOU              STATIC PASS WITH WARNINGS  E0 W1  SCHEMA PASS | CATALOG PASS WITH WARNINGS | RULES PASS | minFw 5.1.0
       WARN W-PARAM-KEY slot 9 BBD Delay: param 'Mode' not in the community catalog (check on the device)
-      WARN W-BPM tempo Fixed but bpm not set yet
 T1 all rigs: no ERROR, exit 0 (10 rigs)                       PASS
 
 ## T2 bad fixtures -> ERROR + exit 1
@@ -112,10 +111,10 @@ T5 R12 split path without path switch                         PASS  exit=1 expec
 T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
 
 ## T6 build --check (generated files and cross-references)
-   # build v0.5.3
+   # build v0.6.1
    - rigs 10, songs 10, checks 82, troubles 35, tutorials 24, models 380
    - generated regions 41, outputs 14, stale 0
-   - web/index.html 1605398 bytes
+   - web/index.html 1695827 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -128,11 +127,11 @@ T8 project data passes the same cross-checks                  PASS
 ## T7 web page in a headless browser
    ## chromium 158.0.8127.36
      W1 checked 569 block states
-     W9 checked 321 distinct link targets
-     chromium: 2300 assertions
+     W9 checked 331 distinct link targets
+     chromium: 2428 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
    
-   2300 assertions, 0 failed
+   2428 assertions, 0 failed
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary

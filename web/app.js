@@ -1,4 +1,4 @@
-/* app.js v0.5.3 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.6.1 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -53,6 +53,10 @@
   }
   var ICON = {
     play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8l8.6-5.4z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" fill="currentColor"/></svg>',
+    back: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h2v11H3zM13.5 2.6v10.8L5.8 8z" fill="currentColor"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+    tab: '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 3.5h12M2 6.5h12M2 9.5h12M2 12.5h12"/></svg>',
     send: '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V2M4.6 5.4 8 2l3.4 3.4M2.8 9.5v3.7h10.4V9.5"/></svg>'
   };
 
@@ -82,6 +86,8 @@
     s = s.replace(/\b([HSXNM]-\d{2}|E\d{2})\b/g, function (all) { return CHECK[all] ? '<a href="' + H('diag', 'item', all) + '">' + all + '</a>' : all; });
     s = s.replace(/\bP-\d{2}\b/g, function (all) { return TROUBLE[all] ? '<a href="' + H('diag', 'trouble', all) + '">' + all + '</a>' : all; });
     s = s.replace(/\b([FTGA]\d{2})\b/g, function (all) { return TUT[all] ? '<a href="' + H('learn', 'tut', all) + '">' + all + '</a>' : all; });
+    // evidence tags stay, but quietly: the sentence reads first (v0.5.5, user: "잔 설명")
+    s = s.replace(/\[(?:공식|추론|실험값|커뮤니티|사용자|리뷰|언론|제3자|판매처|백과|출판 악보|음원 서비스|확인불가|실기확인|검색 요약|응용|미확인|개념)[^\]<]{0,60}\]/g, '<span class="cite">$&</span>');
     return s;
   }
 
@@ -403,7 +409,12 @@
     mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5h3.5l5-4v13l-5-4H3.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
     wave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 12c1.6-5 3.4-5 5 0s3.4 5 5 0 3.4-5 5 0 3.4 5 5 0"/></svg>',
     song: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>',
-    list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M18.5 12v8M15.5 17l3 3 3-3"/></svg>'
+    list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M18.5 12v8M15.5 17l3 3 3-3"/></svg>',
+    cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8"/><path d="M12 11v9M9 17l3 3 3-3"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>',
+    cab: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="14" r="4"/><circle cx="12" cy="7" r="1.2"/></svg>',
+    xfer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>',
+    rec: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>'
   };
   function chainPic(r, sc) {
     var bl = r.blocks || [], rows = Math.ceil(bl.length / 4), last = bl.length - (rows - 1) * 4, h = '', i;
@@ -452,11 +463,11 @@
       ['Scene 전환', '블록 묶음 한 번에', H('dev', 'task', 'P06'), pd('P06'), 'scene'],
       ['무음 진단', '끊긴 지점 찾기', H('dev', 'conn'), false, 'mute'],
       ['6번 현 저역', '붕붕거림 원인 진단', H('diag'), false, 'wave'],
-      ['곡 연습', '구간 · 스위치 · 코드', H('rig'), false, 'song'],
+      ['탭 연습', '채보 · 음원 따라 연습', '#tab', false, 'song'],
       ['기기 입력표', '블록 · Scene · 값', '#send', false, 'list']
     ];
     var goals = '<h3 class="sech">작업</h3><nav class="goals" aria-label="작업">' + G.map(function (g) { return '<a href="' + g[2] + '">' + GICON[g[4]] + '<span class="gt"><b>' + esc(g[0]) + '</b><span>' + esc(g[1]) + '</span></span>' + (g[3] ? '<i>완료</i>' : '') + '</a>'; }).join('') + '</nav>' +
-      '<p class="links"><a href="#learn--map">S01 목차</a><a href="' + H('dev', 'tasks') + '">실습 ' + done + '/' + TASKS.length + '</a><a href="' + H('dev', 'lab', 'eq') + '">원리 실험</a></p>';
+      '<p class="links"><a href="#learn--map">매뉴얼 목차</a><a href="' + H('dev', 'tasks') + '">실습 ' + done + '/' + TASKS.length + '</a><a href="' + H('dev', 'lab', 'eq') + '">원리 실험</a></p>';
     var nowrig = '<section class="hero nowrig" aria-label="불러온 Rig"><div class="hd"><div class="t"><small>' + esc(hr.artist || '범용 Rig') + '</small><b>' + esc(hr.title) + '</b></div><em>저장 Scene ' + esc(hr.savedScene || '—') + '</em></div>' +
       chainPic(hr, hs) + '<div class="scb">' + mini + '</div>' +
       '<div class="row"><a class="btn" href="' + H('dev', hr.id) + '">기기에서 열기</a><a class="btn pri" href="' + H('play', hr.id) + '">' + ICON.play + '연주 시작</a></div></section>';
@@ -492,6 +503,7 @@
     if (p[0] === 'tones') return tonesView();
     if (p[0] === 'tone' && p[1]) return toneView(p[1]);
     if (p[0] === 'map') return mapView();
+    if (p[0] === 'sound') return soundView();
     var cat = p[0] || 'first';
     var seg = seglearn(cat);
     var items = D.tutorials.tutorials.filter(function (t) { return t.cat === cat; }).map(function (t) {
@@ -500,7 +512,8 @@
         (r ? badge({ done: '완료', skip: '건너뜀', fail: '실패' }[r.st] || r.st, r.st === 'done' ? 'b-ok' : 'b-warn') : '') + '</a></li>';
     }).join('');
     var extra = cat === 'tone' ? '<li><a href="#learn--tones"><span class="grow"><b>음색 레시피 ' + D.tones.tones.length + '종</b><br><span class="small mut">클린 · 드라이브 · 리드/특수</span></span>›</a></li>' : '';
-    return '<h2>학습</h2>' + seg + '<p class="small mut">매뉴얼 원문 기준 ' + badge('DOCUMENT', 'b-doc') + ' · 실기와 다르면 진단 탭에 기록</p><ul class="list">' + extra + items + '</ul>';
+    if (cat === 'advanced') extra = '<li><a href="#learn--sound"><span class="grow"><b>소리 · 파일</b><br><span class="small mut">Practice Tool · NAM · Clone · IR · USB</span></span>›</a></li>';
+    return '<h2>학습</h2>' + seg + '<ul class="list">' + extra + items + '</ul>';
   };
 
   function seglearn(cat) {
@@ -589,7 +602,7 @@
   function mapView() {
     var n = {}; MAN.forEach(function (r) { n[r[4]] = (n[r[4]] || 0) + 1; });
     var sum = Object.keys(MSTAT).filter(function (k) { return n[k]; }).map(function (k) { return badge(MSTAT[k][0] + ' ' + n[k], MSTAT[k][1], MSTAT[k][2]); }).join(' ');
-    return '<h2>S01 목차<span class="mut">v5.2.0 절별 연습 위치</span></h2>' + seglearn('map') +
+    return '<h2>매뉴얼 목차<span class="mut">공식 설명서 v5.2.0 절별 연습 위치</span></h2>' + seglearn('map') +
       '<p class="small">' + sum + '</p><p class="small mut">절별 연습 위치: 가상 기기 · 실습 · 원리 실험 · 튜토리얼 · 07 문서</p>' +
       MANCH.map(function (c) {
         var rows = MAN.filter(function (r) { return c[2].test(r[0]); });
@@ -606,40 +619,108 @@
     ['exp', 'EXP', /익스프레션|EXP|Expression|페달을|페달 위치|힐|토 끝/], ['toe', '토 스위치', /토 스위치|Toe Switch|토스위치/]];
   function ctlMap(text) {
     var on = {}, names = [];
-    CTL.forEach(function (c) { if (c[2].test(text)) { on[c[0]] = 1; names.push(c[1]); } });
+    CTL.forEach(function (c) { if (c[0] !== 'scr' && c[2].test(text)) { on[c[0]] = 1; names.push(c[1]); } });
     if (!names.length) return '';
     var hold = /길게|Hold|홀드/.test(text);
-    function cl(k) { return 'class="part' + (on[k] ? ' lit' : '') + '"'; }
-    function ring(k, x, y) { return hold && on[k] ? '<circle class="ring" cx="' + x + '" cy="' + y + '" r="14"/>' : ''; }
-    return '<svg class="ctlmap" viewBox="0 0 240 78" role="img" aria-label="' + esc('조작 위치: ' + names.join(', ') + (hold ? ', 1초 이상 길게' : '')) + '">' +
-      '<rect class="body" x="0" y="0" width="240" height="78" rx="10"/>' +
-      '<rect ' + cl('scr') + ' x="12" y="9" width="104" height="30" rx="3"/><circle ' + cl('enc') + ' cx="134" cy="24" r="9"/>' +
-      [['fs1', 30], ['fs2', 74], ['fs3', 118]].map(function (f) { return ring(f[0], f[1], 58) + '<circle ' + cl(f[0]) + ' cx="' + f[1] + '" cy="58" r="10"/>'; }).join('') +
-      '<rect ' + cl('exp') + ' x="160" y="9" width="68" height="60" rx="7"/><rect ' + cl('toe') + ' x="204" y="14" width="18" height="12" rx="3"/>' +
-      (hold ? '<text class="on" x="12" y="76">HOLD 1s+</text>' : '') + '</svg>';
+    function cl(k) { return 'part' + (on[k] ? ' lit' : ''); }
+    function lb(k, x, y, t) { return '<text class="lb' + (on[k] ? ' on' : '') + '" x="' + x + '" y="' + y + '" text-anchor="middle">' + t + '</text>'; }
+    var fs = [['fs1', 1, 96], ['fs2', 2, 156], ['fs3', 3, 216]];
+    var what = names.join(' · ') + (hold ? ' · 1초 이상 길게' : '');
+    return '<figure class="ctlfig"><svg class="ctlmap" viewBox="0 0 320 138" role="img" aria-label="' + esc('누를 곳: ' + what) + '">' +
+      '<rect class="body" x="0" y="0" width="320" height="138" rx="12"/>' +
+      '<rect class="scr" x="62" y="10" width="184" height="54" rx="5"/><text class="lb" x="154" y="42" text-anchor="middle">화면</text>' +
+      '<circle class="part" cx="31" cy="24" r="10"/><text class="lb" x="31" y="47" text-anchor="middle">MAIN</text>' +
+      '<circle class="' + cl('enc') + '" cx="31" cy="76" r="10"/>' + lb('enc', 31, 99, '엔코더') +
+      '<rect class="band" x="62" y="72" width="184" height="5" rx="2.5"/>' +
+      fs.map(function (f) {
+        return (hold && on[f[0]] ? '<circle class="ring" cx="' + f[2] + '" cy="102" r="16"/>' : '') + '<circle class="' + cl(f[0]) + '" cx="' + f[2] + '" cy="102" r="11"/>' + lb(f[0], f[2], 133, 'FS' + f[1]);
+      }).join('') +
+      '<rect class="' + cl('exp') + '" x="258" y="10" width="52" height="118" rx="8"/>' + lb('exp', 284, 80, '페달') +
+      '<rect class="' + cl('toe') + '" x="264" y="16" width="40" height="22" rx="4"/>' + lb('toe', 284, 31, '토') +
+      '</svg><figcaption>누를 곳 · <b>' + esc(what) + '</b></figcaption></figure>';
   }
+  function tutPath(html) { return html.replace(/ &gt; /g, ' <span class="sep">›</span> '); }
+  function tutDo(text) {
+    var h = tutPath(linkify(text)), k = h.indexOf(' = ');
+    return k > 0 ? h.slice(0, k) + ' <span class="eq">=</span> <b class="val">' + h.slice(k + 3) + '</b>' : h;
+  }
+  function filled(x) { return x && x !== '—' && x !== '-'; }
   function tutView(id) {
     var t = TUT[id];
     if (!t) return '<p>튜토리얼을 찾지 못했습니다.</p>';
-    var r = REC.tut[id] || {};
+    var r = REC.tut[id] || {}, done = 0;
     var steps = t.steps.map(function (s, i) {
       var k = id + ':' + (i + 1), st = REC.steps[k];
-      return '<li style="margin:10px 0"><div><b>' + (i + 1) + '.</b> ' + linkify(s.do) + (s.minFw ? ' ' + fwBadge(s.minFw) : '') + '</div>' + ctlMap(s.do) +
-        (s.ok && s.ok !== '—' && s.ok !== '-' ? '<div class="small">성공: ' + linkify(s.ok) + '</div>' : '') + (s.fail && s.fail !== '—' && s.fail !== '-' ? '<div class="small mut">안 되면: ' + linkify(s.fail) + '</div>' : '') +
-        '<div class="row" role="group" aria-label="단계 ' + (i + 1) + ' 결과">' + ['done', 'skip', 'fail'].map(function (v) {
-          return '<button type="button" class="btn sm" data-step="' + k + '" data-v="' + v + '" aria-pressed="' + (st === v) + '">' + { done: '했음', skip: '건너뜀', fail: '실패' }[v] + '</button>';
-        }).join('') + '</div></li>';
+      if (st === 'done') done++;
+      return '<li class="step' + (st ? ' is-' + st : '') + '"><button type="button" class="sn" data-step="' + k + '" data-v="done" aria-pressed="' + (st === 'done') + '" aria-label="' + (i + 1) + '단계 ' + (st === 'done' ? '완료됨 (다시 누르면 해제)' : '완료로 표시') + '">' + (st === 'done' ? '✓' : i + 1) + '</button><div class="sb">' +
+        '<p class="sdo">' + tutDo(s.do) + (s.minFw ? ' ' + fwBadge(s.minFw) : '') + '</p>' + ctlMap(s.do) +
+        (filled(s.ok) ? '<p class="sok">' + linkify(s.ok) + '</p>' : '') +
+        (filled(s.fail) ? (/금지|초기화|위험|주의/.test(s.fail) ? '<details class="sfail warn" open><summary>안 될 때 · 주의</summary>' : '<details class="sfail"><summary>안 될 때</summary>') + '<p>' + linkify(s.fail) + '</p></details>' : '') +
+        '</div></li>';
     }).join('');
-    return '<p><a href="' + H('learn', t.cat) + '">‹ ' + esc(CATS[t.cat]) + '</a></p><h2>' + esc(t.id + ' ' + t.title) + '</h2><div class="row">' + fwBadge(t.minFw) + badge(t.verify, 'b-doc') + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
-      '<div class="card"><dl class="kv"><dt>무엇</dt><dd>' + linkify(t.what) + '</dd><dt>왜</dt><dd>' + linkify(t.why) + '</dd><dt>실제 메뉴</dt><dd>' + linkify(t.menu) + '</dd></dl></div>' +
-      '<h3>단계별 조작</h3><ol class="list" style="list-style:none">' + steps + '</ol>' +
-      (t.values && t.values.length ? '<h3>값의 의미</h3><div class="card flat"><dl class="kv">' + t.values.map(function (v) { return '<dt>' + esc(v.name) + '</dt><dd>' + linkify(v.meaning) + (v.minFw ? ' ' + fwBadge(v.minFw) : '') + '</dd>'; }).join('') + '</dl></div>' : '') +
-      '<h3>예상 결과</h3><p>' + linkify(t.expect) + '</p>' +
-      (t.conflicts && t.conflicts.length ? '<h3>다른 기능과 충돌·주의</h3><ul>' + t.conflicts.map(function (c) { return '<li>' + linkify(c) + '</li>'; }).join('') + '</ul>' : '') +
-      '<h3>출처·검증</h3><p class="small">' + esc(t.sources.join(' · ')) + '<br>실기 항목: ' + (t.hw.length ? t.hw.map(function (h) { return linkify(h); }).join(', ') : '—') + '</p>' +
-      '<div class="card"><h3>이 튜토리얼 결과</h3><div class="row">' + ['done', 'skip', 'fail'].map(function (v) {
-        return '<button type="button" class="btn" data-tut="' + id + '" data-v="' + v + '" aria-pressed="' + (r.st === v) + '">' + { done: '완료', skip: '건너뜀', fail: '실패' }[v] + '</button>';
-      }).join('') + '</div><div class="field"><label for="tutnote">메모 (화면이 달랐던 점 등)</label><textarea id="tutnote" data-tutnote="' + id + '">' + esc(r.note || '') + '</textarea></div></div>';
+    return '<p><a href="' + H('learn', t.cat) + '">‹ ' + esc(CATS[t.cat]) + '</a></p><h2><span class="eyebrow">' + esc(t.id) + '</span>' + esc(t.title) + '</h2>' +
+      '<div class="row tut-tags">' + fwBadge(t.minFw) + badge(t.verify, 'b-doc') + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
+      '<p class="tut-lead">' + linkify(t.what) + '</p>' + (t.why ? '<p class="tut-why">' + linkify(t.why) + '</p>' : '') +
+      '<div class="tut-path"><span class="k">메뉴</span><span class="v">' + tutPath(linkify(String(t.menu || '').replace(/^메뉴\s*>\s*/, ''))) + '</span></div>' +
+      '<div class="row" style="justify-content:space-between;align-items:baseline"><h3 class="sech">순서</h3><span class="tut-prog">' + done + ' / ' + t.steps.length + ' 완료 · 번호를 눌러 체크</span></div>' +
+      '<ol class="steps">' + steps + '</ol>' +
+      (filled(t.expect) ? '<h3 class="sech">끝나면</h3><p>' + linkify(t.expect) + '</p>' : '') +
+      (t.values && t.values.length ? '<h3 class="sech">설정값 뜻</h3><div class="card"><dl class="kv">' + t.values.map(function (v) { return '<dt>' + esc(v.name) + '</dt><dd>' + linkify(v.meaning) + (v.minFw ? ' ' + fwBadge(v.minFw) : '') + '</dd>'; }).join('') + '</dl></div>' : '') +
+      (t.conflicts && t.conflicts.length ? '<h3 class="sech">주의</h3><ul class="tut-warn">' + t.conflicts.map(function (c) { return '<li>' + linkify(c) + '</li>'; }).join('') + '</ul>' : '') +
+      '<details class="tut-src"><summary>출처 · 실기 확인 항목</summary><p class="small">' + esc(t.sources.join(' · ')) + '<br>실기 항목: ' + (t.hw.length ? t.hw.map(function (h) { return linkify(h); }).join(', ') : '—') + '</p></details>' +
+      '<div class="card tut-end"><div class="row"><button type="button" class="btn' + (r.st === 'done' ? '' : ' pri') + '" data-tut="' + id + '" data-v="done" aria-pressed="' + (r.st === 'done') + '">' + (r.st === 'done' ? '완료됨 ✓' : '이 튜토리얼 완료') + '</button>' +
+      '<button type="button" class="btn sm tut-fail" data-tut="' + id + '" data-v="fail" aria-pressed="' + (r.st === 'fail') + '">' + (r.st === 'fail' ? '안 됨으로 기록됨' : '안 됨') + '</button></div><div class="field"><label for="tutnote">메모 (기기 화면이 달랐던 점)</label><textarea id="tutnote" data-tutnote="' + id + '">' + esc(r.note || '') + '</textarea></div></div>';
+  }
+
+  // ------------------------------------------------------- sound and files (#learn--sound)
+  // Practice Tool, NAM, Clone, IR, USB: short cards from S01 v5.2.0 (4.4.2, 4.14, 4.15, 4.17.1) and the 18 document.
+  function soundView() {
+    function card(ic, t, one, body, open) {
+      return '<details class="card snd"' + (open ? ' open' : '') + '><summary><span class="snd-ic" aria-hidden="true">' + ic + '</span><span class="grow"><b>' + t + '</b><span class="small mut">' + one + '</span></span></summary><div class="snd-b">' + body + '</div></details>';
+    }
+    function ol(a) { return '<ol class="snd-ol">' + a.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>'; }
+    function kv(a) { return '<dl class="kv">' + a.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl>'; }
+    function chips(a) { return '<p class="snd-chips">' + a.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</p>'; }
+    function warn(a) { return '<ul class="tut-warn">' + a.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>'; }
+    function path(a) { return '<div class="tut-path"><span class="k">여는 법</span><span class="v">' + a + '</span></div>'; }
+    var banks = [['재생 · 멈춤', '정지'], ['구간 시작', '구간 끝'], ['되감기', '빨리 감기'], ['이전 곡', '다음 곡'], ['볼륨 −', '볼륨 +'], ['속도 −', '속도 +']];
+    var fsTable = '<table class="snd-fs"><thead><tr><th>뱅크</th><th>FS1</th><th>FS2</th></tr></thead><tbody>' + banks.map(function (b, i) { return '<tr><td>' + (i + 1) + '</td><td>' + b[0] + '</td><td>' + b[1] + '</td></tr>'; }).join('') + '</tbody></table>' +
+      '<p class="small mut">FS3 = 다음 뱅크 · FS3 길게 = 나가기 (어느 뱅크에서나)</p>';
+    return '<p><a href="#learn--advanced">‹ ' + esc(CATS.advanced) + '</a></p><h2>소리 · 파일<span class="mut">곡 · 캡처 · IR을 기기에 넣고 빼기</span></h2>' +
+      card(GICON.song, '곡 따라 치기 · Practice Tool', '구간 반복 · 느리게 · 키 바꾸기',
+        path('메뉴 → Practice Tool<br>연주 중: FS1 길게 → FS3 → FS2 길게') +
+        '<h4>곡 넣기</h4>' + chips(['USB Transfer (컴퓨터)', 'Dropbox (Wi-Fi)', 'TIDAL DJ Extension']) +
+        '<h4>화면</h4>' + kv([['Track', '곡 고르기 · X = 빼기'], ['Loop', 'On/Off · 파형 위 노란 화살표로 구간'], ['Tempo', '속도만 (음정 그대로) · ±10%'], ['Pitch', '반음 단위 (속도 그대로)'], ['Volume', '곡 음량']]) +
+        '<h4>발로 조작</h4>' + fsTable +
+        '<div class="row snd-go"><a class="btn" href="#tab">' + ICON.tab + '이 앱의 탭 연습</a></div>' +
+        '<p class="small mut">같은 음원을 휴대폰에 넣으면 탭이 소리에 맞춰 넘어감 · 지원 형식(MP3 등)은 매뉴얼에 없음 → 실기 확인</p>', true) +
+      card(GICON.cloud, '남의 장비 소리 받기 · NAM', 'TONE3000 캡처 50만 개+ · 기기에서 받기',
+        '<p class="snd-one">실제 앰프·페달을 머신러닝으로 복제한 파일 (.nam) · 변환 없이 그대로 씀</p>' +
+        '<h4>받기</h4>' + ol(['메뉴 → HeadRush Cloud → 오른쪽 아래 TONE3000', 'QR을 휴대폰으로 찍어 로그인', '검색 → Demo로 듣기 → 다운로드', '빈 슬롯 → NAM → Model']) +
+        '<p class="small mut">컴퓨터에서 받은 .nam은 USB Transfer · Dropbox로</p>' +
+        '<h4>값</h4>' + kv([['개수', 'Rig당 A2 Full 2 · A2 Lite 4 · A1 1'], ['Input', '−20~+20 dB · 찌그러짐 양'], ['Output', '−20~+20 dB · 음량만'], ['Output Mode', '캡처에 레벨 정보 있음 → Calibrated<br>없음 → Normalize'], ['Cab', '풀 캡처(스피커 포함) → Cab 빼기<br>DI 캡처 → Cab · IR 필요']]) +
+        '<h4>주의</h4>' + warn(['불러오기 전에 Main 노브 내리기 (캡처마다 음량 차이 큼)', 'NAM이 있는 Rig → Rig 바꿀 때 잔향이 끊김', 'NAM 블록 2개 앞에 스테레오 이펙트 → 자동 Lite']) +
+        '<div class="row snd-go"><a class="btn" href="' + H('learn', 'tut', 'A04') + '">A04 NAM 블록 쓰기</a></div>') +
+      card(GICON.mic, '내 장비 소리 따기 · Clone', '기기 혼자서는 못 땀 · 컴퓨터로 만들어 넣기',
+        '<p class="snd-one"><b>기기에 마이크 입력이 없어 캡처 기능도 없음</b> (공식 FAQ) · 만들기는 컴퓨터, 쓰기는 기기</p>' +
+        '<h4>준비물</h4>' + chips(['컴퓨터', 'ReValver (제품 등록 시 제공 · Amp Cloner 포함)', '마이크 프리앰프 있는 오디오 인터페이스', '마이크', '내 앰프나 페달']) +
+        '<h4>순서</h4>' + ol(['ReValver Amp Cloner로 캡처 → 클론 파일 (.ac)', 'USB Transfer로 기기에 복사', '빈 슬롯 → Clone 분류 → Clone File', '톤 스택으로 다듬기 · Amp & Cab 클론은 Cab Off → 내장 Cab이나 IR']) +
+        '<h4>남이 만든 클론</h4>' + kv([['HeadRush Cloud', 'Browse → 필터 clone → 다운로드'], ['SuperClone', '게인 단계별 클론 묶음 · 공장 10개'], ['Prime · Core 클론', 'Flex Prime과 호환']]) +
+        warn(['Cloud에 올리면 바로 공개 → 백업 용도 아님'])) +
+      card(GICON.cab, '캐비닛 바꾸기 · IR', 'WAV 한 장으로 스피커 소리 교체',
+        kv([['파일', 'WAV · AIFF · 최대 192 kHz 32-bit'], ['넣는 곳', 'Impulse Responses › User'], ['블록', 'IR 2048 = 온전 · IR 1024 = 가벼움 (CPU 아낌)'], ['한 블록에', '2장까지 (더블링)'], ['조절', 'Gain · HiCut · Lo-Cut · Mix']]) +
+        warn(['파일이 없으면 빨간 "?" · 기본 IR로 바뀌지 않음', '리버브 IR은 C-Verb 블록 (Rig당 1개 · 최대 10초)'])) +
+      card(GICON.xfer, '파일 옮기기 · USB Transfer', '컴퓨터 ↔ 기기 · 모든 파일이 닿는 길',
+        ol(['USB 케이블로 컴퓨터 연결 → 기기 전원', '메뉴 → USB Transfer', '컴퓨터의 "HeadRush" 드라이브에 파일 끌어 넣기', '컴퓨터에서 꺼내기 (Eject)', '기기에서 Sync → 끝날 때까지 전원 유지']) +
+        '<h4>옮길 수 있는 것</h4>' + chips(['Rig', 'Setlist', 'Block Preset', 'Loop', 'Clone', 'IR', '연습 곡', '잠금 화면 그림']) +
+        warn(['폴더 · zip은 안 됨 → 파일 하나씩', '바꾼 내용은 바로 반영 · 취소 불가 → 먼저 백업', 'Rig만 옮기면 NAM · IR · Clone은 빠짐 (이름으로만 연결)', 'Dropbox: 기기 Browse에서 불러오기만 (기기 → Dropbox 저장 없음)'])) +
+      card(GICON.rec, '녹음 · 리앰프 · USB Audio', '기기를 컴퓨터 오디오 인터페이스로',
+        '<table class="snd-fs"><thead><tr><th>채널</th><th>기기 → 컴퓨터</th><th>컴퓨터 → 기기</th></tr></thead><tbody>' +
+        '<tr><td>1 · 2</td><td>처리된 소리 L/R</td><td>메인 · 헤드폰으로</td></tr><tr><td>3</td><td rowspan="2">원음 (효과 없음)</td><td>리앰프 입력</td></tr><tr><td>4</td><td>—</td></tr></tbody></table>' +
+        kv([['USB Mode', 'Live = 기기 출력도 · DAW = 컴퓨터만 · ReAmp'], ['샘플레이트', '44.1 · 48 · 96 kHz (DAW와 같게)'], ['여는 법', 'Global Settings → USB Audio']]) +
+        '<h4>리앰프</h4>' + ol(['Mode ReAmp → USB Audio On', 'DAW: 녹음된 원음 트랙 출력 → 3', '새 트랙 입력 1/2 (모노면 1) → 녹음']) +
+        warn(['Windows는 드라이버 먼저 설치', 'USB Audio를 켜면 잔향 이어짐(Spillover) 꺼짐'])) +
+      '<p class="small mut">출처: 공식 매뉴얼 v5.2.0 4.4.2 · 4.14 · 4.15 · 4.17.1 · 18 문서 · 모든 절차 ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</p>';
   }
 
   // ------------------------------------------------------- tones
@@ -648,7 +729,7 @@
     return '<p><a href="#learn--tone">‹ 음색 설계</a></p><h2>음색 레시피 ' + T.tones.length + '종</h2><p class="small mut">값은 시작값 [실험값] · 블록 이름은 공식 목록 대조 · 소리 ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</p>' +
       Object.keys(T.groups).map(function (g) {
         return '<h3 style="margin-top:12px">' + esc(T.groups[g]) + '</h3><ul class="list">' + T.tones.filter(function (t) { return t.group === g; }).map(function (t) {
-          return '<li><a href="' + H('learn', 'tone', t.id) + '"><span class="grow"><b>' + esc(t.id + ' ' + t.name) + '</b><br><span class="small mut">' + esc(t.purpose) + ' · ' + esc(t.amp[0]) + '</span></span>' + badge('DSP ' + t.dsp) + '</a></li>';
+          return '<li><a href="' + H('learn', 'tone', t.id) + '"><span class="grow"><b>' + esc(t.id + ' ' + t.name) + '</b><br><span class="small mut">' + esc(t.purpose) + ' · ' + esc(t.amp[0]) + '</span></span>' + (/^높음|중간~높음/.test(t.dsp) ? badge('DSP ' + t.dsp, 'b-warn') : '') + '</a></li>';
         }).join('') + '</ul>';
       }).join('') + '<details class="card"><summary><b>모든 레시피 공통</b></summary><dl class="kv">' + [['input', 'Input'], ['gate', 'Gate'], ['output', 'Output·음량'], ['room', 'THR 보정'], ['thr', 'THR AUX'], ['realAmp', '일반 앰프'], ['verify', '검증'], ['scenes', 'Scene']].map(function (k) { return '<dt>' + k[1] + '</dt><dd>' + linkify(T.common[k[0]]) + '</dd>'; }).join('') + '</dl></details>';
   }
@@ -682,13 +763,13 @@
       return (m.n + ' ' + m.i + ' ' + m.s).toLowerCase().indexOf(ql) >= 0;
     });
     return '<p><a href="#learn">‹ 학습</a></p><h2>이펙터 사전</h2>' +
-      '<p class="small mut">이름·Inspired by: HeadRush Prime 공식 목록 · Flex Prime 지원 ' + badge('미확인', 'b-unk') + ' · 파라미터 의미 [추론]</p>' +
+      '<p class="small mut">HeadRush 공식 모델 목록 · Flex Prime 지원 여부는 미확인</p>' +
       '<div class="seg">' + MCATS.map(function (c) { return '<button type="button" data-go="' + H('learn', 'effects', c[0]) + '" aria-pressed="' + (c[0] === cat) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
       '<input type="search" id="mq" aria-label="모델 검색" placeholder="모델명·원본 장비 (예: Klon, 4x12, fuzz)" value="' + esc(UI.mq || '') + '" data-cat="' + esc(cat) + '">' +
       (cmpSel.length ? '<p class="row"><span class="small">비교: ' + cmpSel.map(esc).join(' / ') + '</span><a class="btn sm" href="#learn--compare">비교 보기</a><button type="button" class="btn sm" data-cmpclear="1">비우기</button></p>' : '') +
       '<p class="small mut">' + list.length + '개</p><ul class="list">' + list.slice(0, 200).map(function (m) {
         return '<li><a href="' + H('learn', 'model', m.k) + '"><span class="grow"><b>' + esc(m.n) + '</b>' + (m.fw ? ' ' + badge('fw ' + m.fw) : '') + (m.vocal ? ' ' + badge('보컬 (Flex 없음)', 'b-hw') : '') +
-          '<br><span class="small mut">' + esc(m.i || '—') + ' · ' + esc(m.s) + '</span></span>' + (m.u.length ? badge(m.u.length + ' Rig', 'b-ok') : '') + '</a></li>';
+          '<br><span class="small mut">' + esc(m.i || '—') + '</span></span>' + (m.u.length ? badge(m.u.length + ' Rig', 'b-ok') : '') + '</a></li>';
       }).join('') + '</ul>' + (list.length > 200 ? '<p class="small mut">200개까지 표시 · 검색어 좁히기</p>' : '');
   }
   function glossFor(key) {
@@ -741,7 +822,7 @@
         return '<li><a href="' + H('rig', r.id) + '"><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist) + '</span><span class="who">' + esc(r.id) + ', ' + esc(r.role) + ', ' + esc(r.tempoText) + '</span></span>' +
           badge(s.verdict === 'STATIC PASS' ? 'PASS' : (s.verdict === 'FAIL' ? 'FAIL' : 'WARN'), s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn', s.verdict) + '<span class="chev" aria-hidden="true"></span></a></li>';
       }
-      return '<h2>Rig</h2><p class="small mut">모든 Rig ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' · 값은 시작값 [실험값]</p><h3>곡별 Rig</h3><ul class="setlist">' +
+      return '<h2>Rig</h2><h3>곡별 Rig</h3><ul class="setlist">' +
         D.rigs.filter(function (r) { return r.kind === 'song'; }).map(card).join('') + '</ul><h3 style="margin-top:18px">범용 Rig</h3><ul class="setlist">' +
         D.rigs.filter(function (r) { return r.kind !== 'song'; }).map(card).join('') + '</ul>';
     }
@@ -751,9 +832,9 @@
     var tab = p[1] || 'scene';
     var s = r.validation.summary || {};
     var head = '<p><a href="#rig">‹ Rig 목록</a></p><h2>' + esc(r.title) + ' <span class="mut small">' + esc(r.artist) + '</span></h2>' +
-      '<div class="rigact"><a class="btn pri" href="' + H('play', r.id) + '">' + ICON.play + '연주 시작</a><a class="btn" href="' + H('send', r.id) + '">' + ICON.send + '기기 입력표</a></div>' +
-      '<div class="row" style="margin:6px 0">' + badge(s.verdict || '—', s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn') + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + badge('HARDWARE TEST REQUIRED', 'b-hw') + (r.minFw ? fwBadge(r.minFw) : '') + '</div>' +
-      '<details><summary class="small">Rig 정보: ' + esc(r.tempoText) + ', ' + esc((r.footswitch || {}).function || '') + ', 저장 Scene ' + esc(r.savedScene) + '</summary><dl class="kv small"><dt>Rig 파일</dt><dd>' + esc(r.file) + ' (v' + esc(r.rigVersion) + ')</dd><dt>템포</dt><dd>' + esc(r.tempoText) + ' · Rig Tempo ' + esc((r.tempo || {}).mode) + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '') + '</dd>' +
+      '<div class="rigact"><a class="btn pri" href="' + H('play', r.id) + '">' + ICON.play + '연주 시작</a><a class="btn" href="' + H('tab', r.id) + '">' + ICON.tab + '탭 연습</a><a class="btn" href="' + H('send', r.id) + '">입력표</a></div>' +
+      '<details class="riginfo"><summary>' + esc(r.tempoText) + ' · 시작 ' + esc(r.savedScene) + (r.minFw && fwCmp(r.minFw, '4.0.0') > 0 ? ' · 펌웨어 ' + esc(r.minFw) + ' 이상' : '') + ' · ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</summary>' +
+      '<div class="row" style="margin:6px 0 8px">' + badge(s.verdict || '—', s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn') + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + badge('HARDWARE TEST REQUIRED', 'b-hw') + (r.minFw ? fwBadge(r.minFw) : '') + '</div><dl class="kv small"><dt>Rig 파일</dt><dd>' + esc(r.file) + ' (v' + esc(r.rigVersion) + ')</dd><dt>템포</dt><dd>' + esc(r.tempoText) + ' · Rig Tempo ' + esc((r.tempo || {}).mode) + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '') + '</dd>' +
       '<dt>튜닝</dt><dd>' + esc(r.tuning) + '</dd><dt>스위치</dt><dd>' + esc((r.footswitch || {}).function || '—') + ((r.footswitch || {}).fs2Hold ? ' · FS2 길게 ' + esc(r.footswitch.fs2Hold) : '') + ((r.footswitch || {}).fs3Hold ? ' · FS3 길게 ' + esc(r.footswitch.fs3Hold) : '') + '</dd>' +
       '<dt>저장 상태</dt><dd>' + esc(r.savedScene) + ' (R5)</dd>' +
       '<dt>최소 펌웨어</dt><dd>' + (r.minFw ? esc(r.minFw) + ' 이상 (릴리스 노트 기준)<ul class="small">' + r.fwWhy.map(function (w) { return '<li>' + esc(w.replace(/^firmware [\d.]+ or later: /, '')) + '</li>'; }).join('') + '</ul>' : '—') + '</dd>' +
@@ -803,7 +884,7 @@
     }).join('');
     var tiles = r.blocks.map(function (b) { return tile(r, b, sc); }).join('');
     var on = r.blocks.filter(function (b) { return stateOf(b, sc).cls === 'on'; }).length;
-    return '<div class="banner"><b>Scene 목표 상태</b> · 기기 동작 재현 아님 · 유지 블록은 이전 상태에 따름 · 같은 Scene 재입력 ' + badge('UNKNOWN', 'b-unk') + ' (H-06)</div>' +
+    return '<p class="small mut" style="margin:0 0 10px">Scene마다 켜질 블록 (설계 목표) · 유지 블록은 이전 상태를 따름</p>' +
       '<div class="dev"><div class="row"><span class="mut small">Bank</span>' + banks.map(function (k) { return '<button type="button" class="btn sm" data-bank="' + k + '" aria-pressed="' + (k === bank) + '">' + k + '</button>'; }).join('') +
       '<span class="mut small">Bank 전환 ' + esc(r.footswitch && r.footswitch.function === 'On Press' ? 'MIDI만 (On Press: Hold 불가)' : 'FS2 길게 (On Release)') + '</span></div>' +
       '<div class="scn" style="margin-top:12px">' + btns + '</div>' +
@@ -2015,7 +2096,7 @@
     var vw = dvView();
     return '<section class="fp v-' + vw + '" id="dvfp" aria-label="가상 Flex Prime · ' + { dev: '기기 전체', scr: '화면 확대', sig: '신호 흐름' }[vw] + '">' +
       '<div class="fp-ctl"><div class="fp-knob"><span class="kc" id="dvknob" style="--a:' + (DV.main * 27 - 135) + 'deg" aria-hidden="true"></span><input type="range" id="dvmain" data-dvmain="1" min="0" max="10" step="1" value="' + DV.main + '" aria-label="MAIN 노브 · Main·Phones 출력 음량"><b>MAIN <output id="dvmainv">' + DV.main + '</output></b></div>' +
-      '<div class="fp-enc">' + sb('enc', '⟲', { a: -1, cls: 'ek', lab: '엔코더 왼쪽으로' }) + sb('encp', '', { cls: 'ep', lab: '엔코더 누르기 (Enter)' }) + sb('enc', '⟳', { a: 1, cls: 'ek', lab: '엔코더 오른쪽으로' }) + '<b>ENCODER</b></div></div>' +
+      '<div class="fp-enc">' + sb('enc', '‹', { a: -1, cls: 'ek', lab: '엔코더 왼쪽으로 돌리기' }) + sb('encp', 'Enter', { cls: 'ep', lab: '엔코더 누르기 (Enter)' }) + sb('enc', '›', { a: 1, cls: 'ek', lab: '엔코더 오른쪽으로 돌리기' }) + '<b>ENCODER</b></div></div>' +
       '<div class="fp-scr"><div class="scr' + (sigShown() ? ' is-sig' : '') + '" id="dvscr">' + scrOrSig() + '</div></div>' +
       '<div class="fp-exp"><div class="pedal" id="dvpedal" style="--p:' + DV.expPos + '"><span class="pd" aria-hidden="true"><i></i></span><input type="range" id="dvexp" data-dvexp="1" min="0" max="100" step="1" value="' + DV.expPos + '" aria-label="익스프레션 페달 · 힐 0 %, 토 100 %"></div>' +
       sb('toe', 'TOE', { cls: 'toe', lab: '토 스위치 (끝까지 밟고 더 누르기)' }) + '<output id="dvexpv">EXP ' + DV.expSide + ' · ' + DV.expPos + '%</output></div>' +
@@ -2345,7 +2426,7 @@
       ['ON 단추로 끄고 켜기 (* 없음)', function () { return DV.flags.onoff && !DV.star; }, '#dvselbar [data-dv="onoff"]'],
       ['같은 블록 두 번 탭 → 블록 설정', function () { return DV.ui.scr === 'block'; }, '#dvpath .sl.sel'],
       ['← → 메인', function () { return DV.ui.scr === 'main'; }, '[data-dv="back"]']] },
-    { id: 'P03', t: '블록 추가·이동·저장(*)', rig: null, ref: 'S01 4.3.4', s: [
+    { id: 'P03', t: '블록 추가·이동·저장', rig: null, ref: 'S01 4.3.4', s: [
       ['+ → New Rig (빈 Rig)', function () { return /^U/.test(DV.cur.id) && DV.flags.newrig; }, '[data-dv="plus"],[data-dv="newrig"]'],
       ['빈 칸 탭 → 종류 → 모델', function () { return DV.cur.slots.some(function (b) { return b; }); }, '#dvpath .sl.empty,[data-dv="addsec"]'],
       ['이름 옆 * 확인 (블록 추가 = * 조건)', function () { return DV.star; }, '.s-name .star', true],
@@ -3005,7 +3086,7 @@
   ];
   function diagString6() {
     var path = UI.tree || [];
-    var html = '<div class="banner"><b>검사 순서 안내</b> (원인 확률 아님 · 실측 0건) · 애매하면 측정 카드에 기록 후 다음 단계</div><div class="card">';
+    var html = '<div class="card"><p class="small mut" style="margin:0 0 4px">검사하기 쉬운 순서 (원인 확률 순 아님)</p>';
     var node = 1, i = 0, result = null;
     while (node && typeof node === 'number' && i < 5) {
       var t = TREE[node - 1], ans = path[i];
@@ -3119,9 +3200,8 @@
       '<dt>튜토리얼</dt><dd>' + Object.keys(REC.tut).length + '건</dd><dt>음량 실측</dt><dd>' + Object.keys(REC.lvl).length + '건</dd></dl>' +
       '<p class="small mut">Claude 앱: 계정 저장소 (기기 간 공유) · 파일·브라우저: 그 브라우저에만 저장</p></div>' +
       '<div class="card"><h3>내보내기</h3><div class="seg" role="group" aria-label="형식">' + kinds.map(function (k) { return '<button type="button" data-export="' + k[0] + '" aria-pressed="' + (UI.exp === k[0]) + '">' + k[1] + '</button>'; }).join('') + '</div>' +
-      '<textarea id="exportbox" aria-label="내보내기 내용" style="width:100%;min-height:140px" readonly>' + esc(exportData(UI.exp)) + '</textarea>' +
       '<div class="row"><button type="button" class="btn pri" data-copy="1">복사</button><button type="button" class="btn" id="savefile" data-savefile="1"' + (canSaveFile() ? '' : ' hidden') + '>파일로 저장</button><span id="copymsg" class="small" role="status"></span></div>' +
-      '<p class="small mut">복사 불가 시 칸 길게 눌러 전체 선택</p></div>' +
+      '<details style="margin-top:8px"><summary class="small">내용 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="exportbox" aria-label="내보내기 내용" style="width:100%;min-height:140px" readonly>' + esc(exportData(UI.exp)) + '</textarea></details></div>' +
       '<div class="card"><h3>가져오기</h3><input type="file" id="importfile" accept="application/json,.json" aria-label="JSON 기록 파일 선택">' +
       '<div class="field"><label for="importbox">또는 JSON 붙여넣기</label><textarea id="importbox" placeholder="{&quot;app&quot;:&quot;flexrig&quot;, ...}"></textarea></div><button type="button" class="btn" data-importtxt="1">붙여넣은 기록 가져오기</button>' +
       '<p class="small mut">같은 항목은 최근 기록 우선 · 형식 오류 항목은 건너뜀</p><p id="importmsg" class="small" role="status"></p>' +
@@ -3294,11 +3374,11 @@
       (function () { var f = r.footswitch || {}, g = actualFs(r); return g.actual && (f.function !== g.function || f.fs2Hold !== g.fs2Hold || f.fs3Hold !== g.fs3Hold) ? '<div class="banner">스위치 안내 기준: 가상 기기 전역 설정 (' + esc(g.function + ', FS2 길게 ' + g.fs2Hold + ', FS3 길게 ' + g.fs3Hold) + ') · Rig 설계 가정 ' + esc([f.function, f.fs2Hold && 'FS2 길게 ' + f.fs2Hold, f.fs3Hold && 'FS3 길게 ' + f.fs3Hold].filter(Boolean).join(', ')) + '</div>' : ''; })() +
       '<ol class="secs">' + pf.sections.map(function (x, i) {
         var pl = [x.play, x.pickup ? '픽업 ' + x.pickup : '', x.pedal].filter(Boolean).join(' · ');
-        return '<li><span class="i">' + (i + 1) + '</span><span><span class="nm">' + esc(x.name) + '</span> <span class="act">' + esc(/^(유지|Rig 불러온)/.test(x.act) ? x.act + ' · ' + x.scene : x.act + ' → ' + x.scene) + '</span>' +
+        return '<li><span class="i">' + (i + 1) + '</span><span><span class="nm">' + esc(x.name) + '</span>' + (x.sub ? ' <span class="mut small">' + esc(x.sub) + '</span>' : '') + ' <span class="act">' + esc(/^(유지|Rig 불러온)/.test(x.act) ? x.act + ' · ' + x.scene : x.act + ' → ' + x.scene) + '</span>' +
           (x.bad ? ' ' + badge('Bank 전환 불가', 'b-hw', '현재 전역 설정으로 Bank 전환 불가 · FS2·FS3 길게 = Bank A/B(On Release) 또는 MIDI CC#20') : '') + '</span>' +
           '<button type="button" class="btn sm ed" data-secedit="' + i + '" aria-label="' + esc((i + 1) + '번 ' + x.name + ' 고치기') + '">고치기</button>' +
           (x.chords ? '<span></span><span class="ch">' + esc(x.chords) + (x.roman ? ' <span class="mut small">(' + esc(x.roman) + ')</span>' : '') + '</span>' : '') +
-          (pl || x.src ? '<span></span><span class="pl">' + esc(pl) + (x.src ? ' ' + esc(x.src) : '') + '</span>' : '') + '</li>';
+          (pl || x.src ? '<span></span><span class="pl">' + esc(pl) + (x.src ? ' <span class="cite">' + esc(x.src) + '</span>' : '') + '</span>' : '') + '</li>';
       }).join('') + '</ol>' +
       (p.end ? '<p class="small mut">' + esc(p.end) + '</p>' : '') +
       '<div class="row" style="margin-top:8px"><a class="btn pri" href="' + H('play', r.id) + '">' + ICON.play + '연주 시작</a><button type="button" class="btn" data-secadd="1">구간 추가</button>' +
@@ -3370,7 +3450,7 @@
       '<button type="button" class="sbtn" data-plock="1" aria-pressed="' + PLAY.locked + '">' + (PLAY.locked ? '잠김' : '잠금') + '</button></div>' +
       '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
       '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
-      '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
+      '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금' + (x.sub ? ' · ' + esc(x.sub) : '') + '</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
       (x.chords ? '<div class="chords">' + esc(x.chords) + '</div>' : '') + (x.roman ? '<div class="roman">' + esc(x.roman) + '</div>' : '') +
       (x.play ? '<div class="play">' + esc(x.play) + '</div>' : '') + (meta ? '<div class="meta">' + meta + '</div>' : '') +
       (x.bad ? '<div class="meta" style="color:#ff8a80">이 Bank로 전환 불가 · 구간 수정 필요</div>' : '') + '</div>' +
@@ -3417,6 +3497,352 @@
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].indexOf(e.key) >= 0) { e.preventDefault(); playStep(-1); }
     else if (e.key === 'Escape' && PLAY.id) nav(H('rig', PLAY.id, 'cue'));
   });
+
+  // ------------------------------------------------------------ tab practice (#tab, #tab--ID) — v0.6.0
+  // The player's own files: a transcription (zip or JSON, format of the user's transcriptions:
+  // tracks.<Lead|Rhythm>[].events[{duration_eighths, notes[{string, fret}], palm_mute, bend, tie, harmonic…}],
+  // tempo_bpm, time_signature, original_audio_review.grid_origin_seconds_approx) and a song or backing-track file.
+  // Both stay in this browser (IndexedDB); nothing goes to the repository or the internet. The cursor follows the
+  // audio clock, or an internal clock (with a click and a plucked tab sound) when there is no audio.
+  var TP = { rig: null, st: 'idle', data: null, file: '', aname: '', aurl: '', track: '', speed: 1, loop: null, off: 0, on: false, t: 0, s0: 0, raf: 0, bar: -1, beat: -1, ev: -1, click: true, pluck: false, follow: true, count: true, pre: 0, q: [], wl: null, msg: '', mem: {} };
+  var TPPREF = ['click', 'pluck', 'follow', 'count'];
+  try { var tpp = JSON.parse(localStorage.getItem('flexrig.tp') || '{}'); TPPREF.forEach(function (k) { if (typeof tpp[k] === 'boolean') TP[k] = tpp[k]; }); } catch (e) { /* defaults */ }
+  function tpSavePref() { try { var o = {}; TPPREF.forEach(function (k) { o[k] = TP[k]; }); localStorage.setItem('flexrig.tp', JSON.stringify(o)); } catch (e) { /* this viewer only */ } }
+  var TPOPEN = [64, 59, 55, 50, 45, 40];
+  function fdb(cb) {
+    if (fdb.db !== undefined) return cb(fdb.db);
+    var rq = null;
+    try { rq = window.indexedDB ? indexedDB.open('flexrig-files', 1) : null; } catch (e) { rq = null; }
+    if (!rq) { fdb.db = null; return cb(null); }
+    rq.onupgradeneeded = function () { rq.result.createObjectStore('f'); };
+    rq.onsuccess = function () { fdb.db = rq.result; cb(fdb.db); };
+    rq.onerror = function () { fdb.db = null; cb(null); };
+  }
+  function fdbGet(k, cb) {
+    if (TP.mem.hasOwnProperty(k)) return cb(TP.mem[k]);
+    fdb(function (db) {
+      if (!db) return cb(null);
+      try { var q = db.transaction('f').objectStore('f').get(k); q.onsuccess = function () { cb(q.result || null); }; q.onerror = function () { cb(null); }; } catch (e) { cb(null); }
+    });
+  }
+  function fdbSet(k, v, cb) {
+    TP.mem[k] = v;
+    fdb(function (db) {
+      if (!db) return cb && cb(false);
+      try {
+        var tx = db.transaction('f', 'readwrite'), s = tx.objectStore('f');
+        if (v === null) s['delete'](k); else s.put(v, k);
+        tx.oncomplete = function () { cb && cb(true); }; tx.onerror = function () { cb && cb(false); };
+      } catch (e) { cb && cb(false); }
+    });
+  }
+  // the JSON inside a transcription zip (stored or deflated entries; deflate needs DecompressionStream)
+  function unzipJson(buf, cb) {
+    var v = new DataView(buf), n = buf.byteLength, end = -1, i, p, best = null, dec = new TextDecoder();
+    for (i = n - 22; i >= Math.max(0, n - 65558); i--) if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    if (end < 0) return cb(null, 'zip 형식이 아님');
+    p = v.getUint32(end + 16, true);
+    for (i = v.getUint16(end + 10, true); i > 0 && p + 46 <= n && v.getUint32(p, true) === 0x02014b50; i--) {
+      var nl = v.getUint16(p + 28, true), name = dec.decode(new Uint8Array(buf, p + 46, nl)), csz = v.getUint32(p + 20, true);
+      if (/\.json$/i.test(name) && !/review|evidence|audit/i.test(name) && (!best || csz > best.csz)) best = { name: name.split('/').pop(), meth: v.getUint16(p + 10, true), csz: csz, lo: v.getUint32(p + 42, true) };
+      p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    }
+    if (!best) return cb(null, 'zip 안에 채보 JSON이 없음');
+    var lo = best.lo, raw = new Uint8Array(buf, lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), best.csz);
+    if (best.meth === 0) return cb(dec.decode(raw), null, best.name);
+    if (best.meth !== 8 || typeof DecompressionStream === 'undefined') return cb(null, '이 브라우저는 zip을 못 풂 — 안의 JSON만 넣기');
+    new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text().then(function (t) { cb(t, null, best.name); }, function () { cb(null, 'zip 풀기 실패 — JSON만 넣기'); });
+  }
+  function tpTracks(d) { return Object.keys((d && d.tracks) || {}).filter(function (k) { return Array.isArray(d.tracks[k]) && d.tracks[k].length; }); }
+  function tpInfo() {
+    var d = TP.data, ts = d.time_signature || [4, 4], bpm = Number(d.tempo_bpm) || 120;
+    return { bpm: bpm, ts: ts, e8: ts[0] * 8 / ts[1], bar: 60 / bpm * ts[0] * 4 / ts[1], org: Number((d.original_audio_review || {}).grid_origin_seconds_approx || 0) };
+  }
+  function tpSecs(T) {
+    var out = [];
+    T.forEach(function (m, i) { var s = m.section || ''; if (!out.length || out[out.length - 1].name !== s) out.push({ name: s, a: i, b: i + 1 }); else out[out.length - 1].b = i + 1; });
+    return out;
+  }
+  var TPKO = { 'Intro': '인트로', 'Verse': '벌스', 'Pre-Chorus': '프리코러스', 'Chorus': '후렴', 'Interlude': '간주', 'Solo': '솔로', 'Hook': '훅', 'Bridge': '브리지', 'Outro': '아웃트로' };
+  function tpSecChips() {
+    return tpSecs(TP.data.tracks[TP.track]).map(function (s, i) { return '<button type="button" class="sbtn" data-tp="sec" data-a="' + i + '" data-from="' + s.a + '" data-to="' + s.b + '">' + esc(tpSecName(s.name)) + '</button>'; }).join('');
+  }
+  function tpSecName(s) { var m = String(s || '').match(/^(.*?)(\s+\d+)?$/); return (TPKO[m[1]] || m[1] || '—') + (m[2] || ''); }
+  // one bar as SVG at the size of a phone tab viewer: six lines, fret numbers on their beat, a capsule cursor
+  function tpSvg(m, i, sec, info) {
+    var W = 360, top = 38, g = 22, H = top + g * 5 + 26, lead = i === 0, x0 = lead ? 36 : 14, x1 = W - 10, sp = (x1 - x0) / info.e8, cum = 0, h = '', pm = [], xs = [], s;
+    h += '<text class="mn" x="2" y="12">' + m.measure + '</text>' + (sec ? '<text class="sc" x="' + (lead ? 36 : 24) + '" y="12">' + esc(tpSecName(sec)) + '</text>' : '');
+    (m.chords || []).forEach(function (c) { h += '<text class="ch" x="' + (x0 + (c.offset_eighths || 0) * sp + 2).toFixed(1) + '" y="27">' + esc(c.label) + '</text>'; });
+    for (s = 0; s < 6; s++) h += '<line x1="' + (lead ? 30 : 0) + '" x2="' + W + '" y1="' + (top + s * g) + '" y2="' + (top + s * g) + '"/>' + (lead ? '<text class="sn" x="13" y="' + (top + s * g + 4) + '">' + 'EBGDAE'.charAt(s) + '</text>' : '');
+    h += '<line class="bl" x1="' + (W - 0.5) + '" x2="' + (W - 0.5) + '" y1="' + top + '" y2="' + (top + 5 * g) + '"/>';
+    (m.events || []).forEach(function (e) {
+      var d = Number(e.duration_eighths) || 1, cx = x0 + (cum + Math.min(d, 1) / 2) * sp, tie = e.tie || e.continuation;
+      xs.push(cum.toFixed(2) + ',' + d + ',' + cx.toFixed(1));
+      (e.notes || []).forEach(function (n) {
+        var y = top + (n.string - 1) * g, t = e.harmonic ? '<' + n.fret + '>' : String(n.fret), w = 8 + t.length * 8.4 + (tie ? 9 : 0);
+        h += '<rect class="nb" x="' + (cx - w / 2).toFixed(1) + '" y="' + (y - 9) + '" width="' + w.toFixed(1) + '" height="18" rx="4"/>' +
+          '<text class="fn' + (tie ? ' tie' : '') + '" x="' + cx.toFixed(1) + '" y="' + (y + 6) + '">' + esc(tie ? '(' + t + ')' : t) + '</text>' +
+          (e.bend ? '<text class="bd" x="' + (cx + w / 2 + 1).toFixed(1) + '" y="' + (y - 3) + '">↗</text>' : '');
+      });
+      if (e.palm_mute) pm.push(cx);
+      cum += d;
+    });
+    if (pm.length) h += '<text class="pm" x="' + (pm[0] - 8).toFixed(1) + '" y="' + (top + 5 * g + 19) + '">P.M.</text>';
+    return '<button type="button" class="tp-mb" data-tp="seek" data-a="' + i + '" aria-label="' + m.measure + '마디부터"><svg class="tp-m" data-x="' + xs.join(';') + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + h +
+      '<rect class="cur" x="0" y="' + (top - 13) + '" width="26" height="' + (5 * g + 26) + '" rx="13" visibility="hidden"/></svg></button>';
+  }
+  function tpLoad(id) {
+    tpPause();
+    TP.rig = id; TP.st = 'loading'; TP.data = null; TP.file = ''; TP.aname = ''; TP.loop = null; TP.t = 0; TP.bar = -1; TP.msg = '';
+    if (TP.aurl) { URL.revokeObjectURL(TP.aurl); TP.aurl = ''; }
+    fdbGet(id + ':json', function (j) {
+      fdbGet(id + ':audio', function (a) {
+        if (TP.rig !== id) return;
+        if (j && j.data) { TP.data = j.data; TP.file = j.name || ''; TP.off = Number(j.off) || 0; TP.track = tpTracks(j.data).indexOf(TP.track) >= 0 ? TP.track : tpTracks(j.data)[0]; }
+        if (a && a.blob) { TP.aname = a.name || '음원'; TP.aurl = URL.createObjectURL(a.blob); }
+        tpAudio().src = TP.aurl || '';
+        TP.st = 'ready';
+        if (/^#tab--/.test(location.hash)) redraw();
+      });
+    });
+  }
+  function tpAudio() {
+    var a = document.getElementById('tpaudio');
+    if (!a) { a = document.createElement('audio'); a.id = 'tpaudio'; a.preload = 'auto'; a.hidden = true; a.addEventListener('ended', function () { tpPause(); tpChrome(); }); document.body.appendChild(a); }
+    return a;
+  }
+  function tpHasAudio() { var a = tpAudio(); return !!TP.aurl && !isNaN(a.duration); }
+  function tpNow() { return tpHasAudio() ? tpAudio().currentTime - TP.off : TP.t + (TP.on ? (performance.now() - TP.s0) / 1000 * TP.speed : 0); }
+  function tpSeek(t) {
+    t = Math.max(0, t);
+    if (tpHasAudio()) { try { tpAudio().currentTime = t + TP.off; } catch (e) { /* not seekable yet */ } }
+    TP.t = t; TP.s0 = performance.now(); TP.beat = -1; TP.ev = -1;
+    tpFrame(true);
+  }
+  function tpPlay(count) {
+    var a = tpAudio();
+    tpWake(true);
+    if (count && TP.count) {
+      var info = tpInfo(), ac = tpAC(), bl = info.bar / info.ts[0] / TP.speed, t0 = ac ? ac.currentTime + 0.08 : 0, k;
+      if (ac) for (k = 0; k < info.ts[0]; k++) tpBeep(k === 0, t0 + k * bl);
+      if (TP.aurl) { a.muted = true; var pu = a.play(); if (pu && pu.then) pu.then(function () { if (!TP.on) a.pause(); a.muted = false; }, function () { a.muted = false; }); else a.muted = false; }
+      TP.pre = setTimeout(function () { TP.pre = 0; if (TP.aurl) { a.muted = false; try { a.currentTime = TP.t + TP.off; } catch (e) { /* not seekable yet */ } } tpPlay(false); tpChrome(); }, (0.08 + info.ts[0] * bl) * 1000);
+      tpChrome();
+      return;
+    }
+    TP.on = true; TP.s0 = performance.now(); TP.beat = -1; TP.ev = -1;
+    if (TP.aurl) { a.playbackRate = TP.speed; a.preservesPitch = true; a.webkitPreservesPitch = true; var pr = a.play(); if (pr && pr['catch']) pr['catch'](function () { TP.msg = '음원 재생이 막힘 — 재생을 한 번 더 누르기'; tpPause(); tpChrome(); }); }
+    else tpAC();
+    if (!TP.raf) TP.raf = requestAnimationFrame(tpFrame);
+  }
+  function tpPause() {
+    if (TP.on) TP.t = tpNow();
+    TP.on = false;
+    if (TP.pre) { clearTimeout(TP.pre); TP.pre = 0; }
+    TP.q.slice().forEach(function (o) { try { o.stop(0); } catch (e) { /* already ended */ } }); TP.q = [];
+    var a = document.getElementById('tpaudio'); if (a && !a.paused) a.pause();
+    if (TP.raf) { cancelAnimationFrame(TP.raf); TP.raf = 0; }
+  }
+  function tpAC() {
+    var C = window.AudioContext || window.webkitAudioContext;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older Safari */ }
+    if (!TP.ac && C) TP.ac = new C();
+    if (TP.ac && TP.ac.state === 'suspended') TP.ac.resume();
+    return TP.ac || null;
+  }
+  function tpBeep(acc, when) {
+    var ac = tpAC(); if (!ac) return;
+    var o = ac.createOscillator(), g = ac.createGain(), t = Math.max(when || 0, ac.currentTime);
+    o.frequency.value = acc ? 1500 : 1000; g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.setValueAtTime(acc ? 0.22 : 0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.06);
+    TP.q.push(o); o.onended = function () { var i = TP.q.indexOf(o); if (i >= 0) TP.q.splice(i, 1); };
+  }
+  // clicks for the next 150 ms, each at its own audio-clock time (not at the next screen frame)
+  function tpClicks(info, t) {
+    var ac = tpAC(); if (!ac) return;
+    var bl = info.bar / info.ts[0], k = Math.max(TP.beat + 1, Math.ceil((t - info.org) / bl - 1e-3), 0), lim = t + 0.15 * TP.speed;
+    if (TP.loop) lim = Math.min(lim, info.org + TP.loop[1] * info.bar - 1e-3);
+    for (; info.org + k * bl < lim; k++) { tpBeep(k % info.ts[0] === 0, ac.currentTime + Math.max(0, (info.org + k * bl - t) / TP.speed)); TP.beat = k; }
+  }
+  function tpWake(on) {
+    if (!on) { if (TP.wl) { try { TP.wl.release(); } catch (e) { /* gone */ } } TP.wl = null; return; }
+    if (TP.wl || !navigator.wakeLock || !navigator.wakeLock.request) return;
+    try { navigator.wakeLock.request('screen').then(function (l) { TP.wl = l; if (l.addEventListener) l.addEventListener('release', function () { TP.wl = null; }); }, function () { /* not allowed here */ }); } catch (e) { /* no wake lock */ }
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && document.getElementById('tabp') && TP.data) tpWake(true); });
+  function tpPluck(notes) {
+    var ac = tpAC(); if (!ac || !notes.length) return;
+    notes.forEach(function (n) {
+      var f = 440 * Math.pow(2, (TPOPEN[n.string - 1] + n.fret - 69) / 12), t = ac.currentTime, o = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain();
+      o.type = 'sawtooth'; o.frequency.value = f; lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(Math.min(f * 7, 9000), t); lp.frequency.exponentialRampToValueAtTime(f * 1.3, t + 0.35);
+      g.gain.setValueAtTime(0.11 / Math.sqrt(notes.length), t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.9);
+      o.connect(lp); lp.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.95);
+    });
+  }
+  // one frame: where the music is → loop, click, pluck, cursor, scroll
+  function tpFrame(still) {
+    if (still !== true) TP.raf = 0;
+    if (!TP.data || !document.getElementById('tpbody')) return;
+    var info = tpInfo(), T = TP.data.tracks[TP.track], t = tpNow(), b = (t - info.org) / info.bar;
+    if (TP.loop && TP.on && (b >= TP.loop[1] || b < TP.loop[0] - 0.02)) { tpSeek(info.org + TP.loop[0] * info.bar); b = TP.loop[0]; }
+    if (b >= T.length) { tpPause(); tpSeek(info.org); tpChrome(); return; }
+    var mi = Math.max(0, Math.floor(b)), pos = b < 0 ? -1 : (b - mi) * info.e8;
+    if (TP.on && !tpHasAudio() && TP.click) tpClicks(info, t);
+    tpDraw(mi, pos);
+    if (TP.on && TP.pluck && pos >= 0) {
+      var key = mi + ':' + TP.curEv, e = (T[mi].events || [])[TP.curEv];
+      if (key !== TP.ev && e && !e.tie && !e.continuation) tpPluck(e.notes || []);
+      TP.ev = key;
+    }
+    if (TP.on && still !== true) TP.raf = requestAnimationFrame(tpFrame);
+  }
+  function tpDraw(mi, pos) {
+    var body = document.getElementById('tpbody'), svgs = body ? body.querySelectorAll('.tp-m') : [], svg = svgs[mi];
+    if (!svg) return;
+    if (TP.bar !== mi) {
+      var old = svgs[TP.bar]; if (old) old.querySelector('.cur').setAttribute('visibility', 'hidden');
+      TP.bar = mi;
+      if (TP.follow) { var row = svg.parentNode, top = row.offsetTop - body.clientHeight * 0.2; body.scrollTo({ top: Math.max(0, top), behavior: RM.matches || !TP.on ? 'auto' : 'smooth' }); }
+      var lb = document.getElementById('tppos'), T = TP.data.tracks[TP.track];
+      if (lb) lb.textContent = T[mi].measure + '/' + T.length + '마디 · ' + tpSecName(T[mi].section);
+      $$('#tabp .tp-secs button').forEach(function (x) { x.classList.toggle('now', mi >= Number(x.getAttribute('data-from')) && mi < Number(x.getAttribute('data-to'))); });
+    }
+    var cur = svg.querySelector('.cur'), xs = (svg.getAttribute('data-x') || '').split(';'), k, hit = 0;
+    if (pos < 0) { cur.setAttribute('visibility', 'hidden'); TP.curEv = -1; return; }
+    for (k = 0; k < xs.length; k++) { var q = xs[k].split(','); if (pos >= Number(q[0]) - 1e-6) hit = k; }
+    var x = Number((xs[hit] || '0,1,24').split(',')[2]);
+    TP.curEv = hit;
+    cur.setAttribute('x', (x - 13).toFixed(1)); cur.setAttribute('visibility', 'visible');
+  }
+  function tpChrome() {
+    var p = document.querySelector('#tabp [data-tp="play"]');
+    if (p) { p.setAttribute('aria-pressed', String(TP.on || !!TP.pre)); p.innerHTML = TP.pre ? ICON.pause + '준비 · 한 마디' : (TP.on ? ICON.pause + '멈춤' : ICON.play + '재생'); }
+    var l = document.querySelector('#tabp [data-tp="loop"]');
+    if (l) l.setAttribute('aria-pressed', String(!!TP.loop));
+    var sp = document.querySelector('#tabp [data-tp="speed"]'); if (sp) { sp.textContent = '속도 ' + Math.round(TP.speed * 100) + '%'; sp.setAttribute('aria-pressed', String(TP.speed !== 1)); }
+    var m = document.getElementById('tpmsg'); if (m) m.textContent = TP.msg || '';
+  }
+  function tpCmd(c, a) {
+    var info = TP.data ? tpInfo() : null, T = TP.data ? TP.data.tracks[TP.track] : null;
+    if (c === 'play') { if (TP.on || TP.pre) tpPause(); else tpPlay(true); }
+    else if (c === 'seek' && info) { tpSeek(info.org + Number(a) * info.bar); if (TP.loop && (Number(a) < TP.loop[0] || Number(a) >= TP.loop[1])) TP.loop = null; }
+    else if (c === 'start' && info) tpSeek(info.org + (TP.loop ? TP.loop[0] : 0) * info.bar);
+    else if ((c === 'sec' || c === 'secstep') && info) {
+      var ss = tpSecs(T), j = Number(a);
+      if (c === 'secstep') {
+        var cb = Math.max(0, TP.bar), ci = 0; ss.forEach(function (x, n) { if (cb >= x.a && cb < x.b) ci = n; });
+        j = j > 0 ? Math.min(ss.length - 1, ci + 1) : (cb > ss[ci].a ? ci : Math.max(0, ci - 1));
+      }
+      var s = ss[j]; if (s) { if (TP.loop) TP.loop = [s.a, s.b, s.name]; TP.bar = -1; tpSeek(info.org + s.a * info.bar); }
+    }
+    else if (c === 'loop' && info) {
+      if (TP.loop) TP.loop = null;
+      else { var mi = Math.max(0, TP.bar), hit = tpSecs(T).filter(function (s) { return mi >= s.a && mi < s.b; })[0]; if (hit) TP.loop = [hit.a, hit.b, hit.name]; }
+      TP.bar = -1;
+    }
+    else if (c === 'speed') { TP.t = tpNow(); TP.s0 = performance.now(); var SP = [1, 0.9, 0.75, 0.6]; TP.speed = a ? Number(a) : SP[(SP.indexOf(TP.speed) + 1) % SP.length]; var au = tpAudio(); if (TP.aurl) { au.playbackRate = TP.speed; au.preservesPitch = true; au.webkitPreservesPitch = true; } }
+    else if (c === 'track' && TP.data && TP.data.tracks[a]) {
+      TP.track = a; TP.bar = -1;
+      var bd = document.getElementById('tpbody'), sc = document.getElementById('tpsecs');
+      if (bd) bd.innerHTML = tpBars();
+      if (sc) sc.innerHTML = tpSecChips();
+      $$('#tabp [data-tp="track"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-a') === a)); });
+      tpFrame(true); return;
+    }
+    else if (TPPREF.indexOf(c) >= 0) { TP[c] = !TP[c]; tpSavePref(); }
+    else if (c === 'off') { TP.off = Math.round((TP.off + Number(a)) * 100) / 100; fdbGet(TP.rig + ':json', function (j) { if (j) { j.off = TP.off; fdbSet(TP.rig + ':json', j); } }); tpFrame(true); }
+    else if (c === 'sheet') { openSheet('소리·파일', tpSheet()); return; }
+    else if (c === 'clear') { tpPause(); var id = TP.rig; fdbSet(id + ':json', null); fdbSet(id + ':audio', null); closeSheet(); TP.rig = null; tpLoad(id); return; }
+    else if (c === 'clearaudio') { tpPause(); var id2 = TP.rig; fdbSet(id2 + ':audio', null); closeSheet(); TP.rig = null; tpLoad(id2); return; }
+    tpChrome();
+    if (TPPREF.indexOf(c) >= 0 || c === 'off') { var sb = document.getElementById('sheetbody'); if (sb && $('#sheet').classList.contains('open')) sb.innerHTML = tpSheet(); }
+    if (!TP.on) tpFrame(true);
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-tp]');
+    if (!t || !document.getElementById('tabp')) return;
+    e.preventDefault();
+    tpCmd(t.getAttribute('data-tp'), t.getAttribute('data-a'));
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!document.getElementById('tabp') || !TP.data || $('#sheet').classList.contains('open')) return;
+    var inCtl = e.target.closest && e.target.closest('button,a,input,select,textarea');
+    if ((e.key === ' ' || e.key === 'Enter') && !inCtl) { e.preventDefault(); tpCmd('play'); }
+    else if (['ArrowRight', 'ArrowDown', 'PageDown'].indexOf(e.key) >= 0) { e.preventDefault(); tpCmd('secstep', 1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp'].indexOf(e.key) >= 0) { e.preventDefault(); tpCmd('secstep', -1); }
+  });
+  function tpFile(inp) {
+    var f = inp.files && inp.files[0], id = TP.rig;
+    if (!f || !id) return;
+    if (inp.id === 'tpaud') {
+      fdbSet(id + ':audio', { name: f.name, blob: f });
+      TP.rig = null; tpLoad(id);
+      return;
+    }
+    function take(text, err, name) {
+      var d = null;
+      if (!err) { try { d = JSON.parse(text); } catch (x) { err = 'JSON을 읽지 못함'; } }
+      if (!err && !tpTracks(d).length) err = '마디(tracks)가 없는 JSON';
+      if (err) { TP.msg = err; var m = document.getElementById('tpmsg'); if (m) m.textContent = err; return; }
+      fdbSet(id + ':json', { name: name || f.name, data: d, off: 0 });
+      TP.msg = ''; TP.rig = null; tpLoad(id);
+    }
+    var rd = new FileReader();
+    if (/\.zip$/i.test(f.name)) { rd.onload = function () { unzipJson(rd.result, take); }; rd.readAsArrayBuffer(f); }
+    else { rd.onload = function () { take(String(rd.result), null, f.name); }; rd.readAsText(f); }
+  }
+  function tpBars() {
+    var info = tpInfo(), T = TP.data.tracks[TP.track], prev = null;
+    return T.map(function (m, i) { var s = m.section !== prev ? m.section : ''; prev = m.section; return tpSvg(m, i, s, info); }).join('');
+  }
+  function tpSheet() {
+    var off = (TP.off >= 0 ? '+' : '') + TP.off.toFixed(2);
+    return '<div class="tp-set">' +
+      '<div class="row"><button type="button" class="btn sm" data-tp="count" aria-pressed="' + TP.count + '">시작 전 한 마디</button><button type="button" class="btn sm" data-tp="click" aria-pressed="' + TP.click + '">박자 소리</button><button type="button" class="btn sm" data-tp="pluck" aria-pressed="' + TP.pluck + '">탭 음 소리</button><button type="button" class="btn sm" data-tp="follow" aria-pressed="' + TP.follow + '">따라 넘기기</button></div>' +
+      '<p class="small mut">박자 소리 · 탭 음: 음원 없을 때 · 아이폰 무음 모드에서도 남 (iOS 17 이상)</p>' +
+      '<p class="small">페달 · 키보드: Space 재생 · → 다음 구간 · ← 구간 처음</p>' +
+      '<div class="row"><span class="small">음원 맞춤 ' + off + '초</span><button type="button" class="btn sm" data-tp="off" data-a="-0.05">앞으로</button><button type="button" class="btn sm" data-tp="off" data-a="0.05">뒤로</button></div>' +
+      '<p class="small">채보 · ' + esc(TP.file || '—') + '<br>음원 · ' + esc(TP.aname || '없음') + '</p>' +
+      '<label class="btn sm tp-pick">음원 바꾸기<input type="file" id="tpaud2" accept="audio/*,.mp3,.m4a,.wav,.flac,.aac"></label>' +
+      (TP.aname ? '<button type="button" class="btn sm" data-tp="clearaudio">음원 빼기</button>' : '') +
+      '<button type="button" class="btn sm warn" data-tp="clear">이 곡 파일 모두 지우기</button>' +
+      '<p class="small mut">파일은 이 휴대폰 브라우저에만 저장 · 저장소·인터넷에 올리지 않음</p></div>';
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'tpaud2') { var i = e.target; i.id = 'tpaud'; closeSheet(); tpFile(i); } });
+  V.tab = function (p) {
+    var r = p[0] && RIG[p[0]];
+    if (!r) {
+      var rows = D.rigs.filter(function (x) { return x.kind === 'song'; }).map(function (x) {
+        return '<li><a href="' + H('tab', x.id) + '"><span class="grow"><span class="rn">' + esc(x.title) + '</span><span class="who">' + esc(x.artist) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('');
+      return '<h2>탭 연습<span class="mut">채보 파일 + 음원 → 탭이 소리에 맞춰 움직임</span></h2><ul class="setlist">' + rows + '</ul>' +
+        '<ul class="list"><li><a href="#learn--sound"><span class="grow"><b>소리 · 파일</b><br><span class="small mut">기기 Practice Tool · NAM · Clone · IR · USB</span></span>›</a></li></ul>';
+    }
+    if (TP.rig !== r.id) tpLoad(r.id);
+    var info = TP.data ? tpInfo() : null;
+    var top = '<div class="tp-top"><a class="sbtn" href="' + H('rig', r.id) + '">닫기</a><div class="t"><b>' + esc(r.title) + '</b><span id="tppos">' + (info ? '♩ ' + info.bpm + ' · ' + info.ts.join('/') : '탭 연습') + '</span></div>' +
+      (TP.data && tpTracks(TP.data).length > 1 ? '<div class="tp-trk" role="group" aria-label="기타 파트">' + tpTracks(TP.data).map(function (k) { return '<button type="button" class="sbtn" data-tp="track" data-a="' + esc(k) + '" aria-pressed="' + (k === TP.track) + '">' + esc(k === 'Lead' ? '리드' : (k === 'Rhythm' ? '리듬' : k)) + '</button>'; }).join('') + '</div>' : '') +
+      (TP.data ? '<button type="button" class="sbtn" data-tp="sheet" aria-label="소리·파일 설정">' + ICON.gear + '</button>' : '') + '</div>';
+    if (TP.st !== 'ready') return '<div class="tabp" id="tabp">' + top + '<p class="mut tp-wait">불러오는 중…</p></div>';
+    if (!TP.data) {
+      return '<div class="tabp" id="tabp">' + top + '<div class="tp-load">' +
+        '<h3>채보 파일 넣기</h3><p>채보 zip, 또는 그 안의 JSON</p>' +
+        '<label class="btn pri tp-pick">' + ICON.send + '채보 고르기<input type="file" id="tpjson" accept=".json,.zip,application/json,application/zip"></label>' +
+        '<h3>음원 넣기 <span class="mut small">선택</span></h3><p>원곡, 또는 기타를 뺀 반주 (StemSplitter 결과) — 없으면 박자 소리로 진행</p>' +
+        '<label class="btn tp-pick">음원 고르기<input type="file" id="tpaud" accept="audio/*,.mp3,.m4a,.wav,.flac,.aac"></label>' +
+        '<p class="small mut">' + (TP.aname ? '음원 · ' + esc(TP.aname) + '<br>' : '') + '파일은 이 휴대폰 브라우저에만 저장 · 저장소·인터넷에 올리지 않음</p><p class="small" id="tpmsg" role="status">' + esc(TP.msg || '') + '</p>' +
+        '<a class="tp-dev" href="#learn--sound">' + GICON.song + '<span><b>기기 Practice Tool에 같은 음원 넣기</b><br><span class="small mut">USB Transfer · Dropbox · 발로 구간 반복</span></span></a></div></div>';
+    }
+    return '<div class="tabp" id="tabp">' + top +
+      '<div class="tp-secs" id="tpsecs" role="group" aria-label="구간으로 가기">' + tpSecChips() + '</div>' +
+      '<div class="tp-body" id="tpbody">' + tpBars() + '</div>' +
+      '<div class="tp-ctl"><button type="button" class="sbtn" data-tp="start" aria-label="처음으로">' + ICON.back + '</button>' +
+      '<button type="button" class="sbtn tp-play" data-tp="play" aria-pressed="' + TP.on + '">' + (TP.on ? ICON.pause + '멈춤' : ICON.play + '재생') + '</button>' +
+      '<button type="button" class="sbtn" data-tp="loop" aria-pressed="' + !!TP.loop + '">구간 반복</button>' +
+      '<button type="button" class="sbtn" data-tp="speed" aria-pressed="' + (TP.speed !== 1) + '" aria-label="속도 바꾸기 (음정 유지)">속도 ' + Math.round(TP.speed * 100) + '%</button></div>' +
+      '<p class="tp-msg small" id="tpmsg" role="status">' + esc(TP.msg || (TP.aname ? '' : '음원 없음 · 박자 소리로 진행')) + '</p></div>';
+  };
 
   // ------------------------------------------------------------ send to the device (#send--ID)
   // Target (22 doc, P2): make a .rig here -> iPhone Dropbox folder -> File Browser > Dropbox > Load on the unit.
@@ -3484,7 +3910,7 @@
     var h = $('#view > h2'), t = $('#hdrttl');
     if (!t) return;
     var x = '';
-    if (h) { var c = h.cloneNode(true); $$('.mut,.badge', c).forEach(function (el) { el.remove(); }); x = c.textContent.trim(); }
+    if (h) { var c = h.cloneNode(true); $$('.mut,.badge,.eyebrow', c).forEach(function (el) { el.remove(); }); x = c.textContent.trim(); }
     t.textContent = x;
   }
   var lastY = 0;
@@ -3509,6 +3935,8 @@
     catch (e) { html = '<div class="banner red">화면을 그리지 못했습니다: ' + esc(e.message) + '</div>'; if (window.console) console.error(e); }
     var view = $('#view');
     document.body.classList.toggle('playing', name === 'play');
+    document.body.classList.toggle('tabmode', name === 'tab' && parts.length > 0);
+    if (name !== 'tab') { tpPause(); tpWake(false); }
     if (name !== 'play') stopPlay();
     view.innerHTML = html;
     if (name === 'dev' && DV) spot(); // the practice spotlight is on from the first frame, not only after a press
@@ -3522,6 +3950,7 @@
     segFade();
     document.body.classList.remove('scrolled'); lastY = 0;
     if (name === 'play') startPlay();
+    if (name === 'tab' && TP.data && document.getElementById('tpbody')) { TP.bar = -1; tpFrame(true); tpChrome(); }
     var anchor = UI.docAnchor; UI.docAnchor = '';
     if (name === 'doc' && anchor) {
       var el = document.getElementById(anchor);
@@ -3571,6 +4000,7 @@
       return;
     }
     var r = curRig();
+    if (t.hasAttribute('data-tp')) return; // the tab player's own document listener
     if (t.hasAttribute('data-go')) { nav(t.getAttribute('data-go')); return; }
     if (t.hasAttribute('data-pnext')) { playStep(1); return; }
     if (t.hasAttribute('data-pprev')) { playStep(-1); return; }
@@ -3582,8 +4012,8 @@
     if (t.hasAttribute('data-scene') && r) { UI.scene[r.id] = t.getAttribute('data-scene'); route(); return; }
     if (t.hasAttribute('data-bank') && r) { UI.bank[r.id] = t.getAttribute('data-bank'); route(); return; }
     if (t.hasAttribute('data-block') && r) { blockSheet(r, Number(t.getAttribute('data-block')), t.getAttribute('data-side')); return; }
-    if (t.hasAttribute('data-step')) { var k = t.getAttribute('data-step'), v = t.getAttribute('data-v'); REC.steps[k] = REC.steps[k] === v ? undefined : v; if (!REC.steps[k]) delete REC.steps[k]; REC.ts['steps.' + k] = stamp(); saveRec(); route(); return; }
-    if (t.hasAttribute('data-tut')) { var id = t.getAttribute('data-tut'); REC.tut[id] = Object.assign(REC.tut[id] || {}, { st: t.getAttribute('data-v'), t: stamp() }); saveRec(); route(); return; }
+    if (t.hasAttribute('data-step')) { var k = t.getAttribute('data-step'), v = t.getAttribute('data-v'); REC.steps[k] = REC.steps[k] === v ? undefined : v; if (!REC.steps[k]) delete REC.steps[k]; REC.ts['steps.' + k] = stamp(); saveRec(); redraw(); return; }
+    if (t.hasAttribute('data-tut')) { var id = t.getAttribute('data-tut'), tv = t.getAttribute('data-v'); REC.tut[id] = Object.assign(REC.tut[id] || {}, { st: (REC.tut[id] || {}).st === tv ? undefined : tv, t: stamp() }); saveRec(); redraw(); return; }
     if (t.hasAttribute('data-cmp')) { var n = t.getAttribute('data-cmp'), i = cmpSel.indexOf(n); if (i >= 0) cmpSel.splice(i, 1); else { cmpSel.push(n); if (cmpSel.length > 2) cmpSel.shift(); } route(); return; }
     if (t.hasAttribute('data-cmpclear')) { cmpSel = []; route(); return; }
     if (t.hasAttribute('data-tree')) { var lv = Number(t.getAttribute('data-tree')); UI.tree = (UI.tree || []).slice(0, lv); UI.tree[lv] = t.getAttribute('data-v'); route(); return; }
@@ -3656,6 +4086,7 @@
   });
   view.addEventListener('change', function (e) {
     var t = e.target, r = curRig();
+    if (t.id === 'tpjson' || t.id === 'tpaud') { tpFile(t); return; }
     if (t.hasAttribute('data-env')) { REC.env[t.getAttribute('data-env')] = t.value; REC.ts['env.' + t.getAttribute('data-env')] = stamp(); saveRec(); if (t.tagName === 'SELECT') route(); return; }
     if (t.hasAttribute('data-rec')) {
       var k = t.getAttribute('data-rec');
