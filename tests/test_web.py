@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.5.4 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.5.5 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -574,7 +574,7 @@ def w12(page, R):
     txt = page.inner_text("#view .secs")
     ok("Rig 불러온 상태 그대로" in txt and "FS2 길게 → Bank B, FS1" in txt and "FS2 길게 → Bank A, FS2" in txt, "LEMON switch column computed (bank B and back)")
     go(page, "#rig--LEMON-DT--cue")
-    ok("Am G F C F" in page.inner_text("#view .secs") and "F#m D E A D" in page.inner_text("#view .secs"), "LEMON-DT shows hand shapes a semitone up")
+    ok("Am G | F C | F C | D#dim E7" in page.inner_text("#view .secs") and "F#m D | E A" in page.inner_text("#view .secs"), "LEMON-DT shows hand shapes a semitone up (v0.5.5 Lemon chords)")
     # stage view
     go(page, "#play--HYSTERIA")
     hs = S["HYSTERIA"]["perform"]["sections"]

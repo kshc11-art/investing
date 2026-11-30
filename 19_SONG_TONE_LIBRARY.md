@@ -157,20 +157,19 @@
 
 <!-- BEGIN GENERATED perform:LEMON -->
 - 원천: `data/songs.json` perform — 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
-- B장조 (브리지 A♭장조) · ♩ = 87 · 4/4 — 출처: 키·템포·구간별 코드: Hooktheory (B장조 87 BPM 4/4, 브리지만 A♭장조), 크레딧: Shazam — 구간 순서·Scene·연주법은 [추론]이므로 원곡을 들으며 '구간' 화면에서 고칠 것
+- B장조 (브리지 A♭장조) · ♩ = 87 · 4/4 (16분 셔플 느낌) — 출처: 키 B장조·87 BPM·4/4·브리지 A♭장조: Hooktheory·er-music·chordwiki·Karaoke-Version [여러 곳 일치] · 구간 순서(인트로 없음, 1절 A·A′, 후렴 1 뒤 4마디 간주, 2절 A 한 번, 후렴 2 → 바로 브리지, E로 끝): er-music·chordkaiseki·kasakashige [검색 요약, 중상] · 후렴 뒷부분·브리지 세부 코드는 한두 곳 [중] · Scene·연주법은 [추론] — 2026-11-30 재조사, 원곡을 들으며 '구간' 화면에서 고칠 것
 
 | 순서 | 구간 | 스위치 → Scene | 코드 (소리) | LEMON-DT 손 모양 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|---|
-| 1 | 벌스 1 | Rig 불러온 상태 그대로 → A1 VERSE | G#m F# E B E (vi V IV I IV) | Am G F C F | 8분 아르페지오를 작게, 코드가 바뀌는 첫 박만 또렷하게 · 픽업 넥 (톤 7) · EXP A 토 끝 (힐이면 무음) [커뮤니티 코드] [추론 연주] |
-| 2 | 프리코러스 | FS3 → A3 SOFT | C#m G#m F# B C#m (ii vi V I ii) | Dm Am G C Dm | 코드를 길게 울려 Tape Echo 1/8 잔향을 살림, 피킹은 약하게 · 픽업 넥 |
-| 3 | 후렴 1 | FS2 → A2 CHORUS | E B F# G#m E (IV I V vi IV) | F C G Am F | 16분 셔플 느낌 스트로크, 2·4박 강세를 드럼에 맞춤 · K Drive 크런치와 좌우 Doubler · 픽업 브릿지 |
-| 4 | 벌스 2 | FS1 → A1 VERSE | G#m F# E B E (vi V IV I IV) | Am G F C F | 벌스 1과 같게, 2절은 리듬을 16분으로 조금 더 채움 [응용] · 픽업 넥 (톤 7) |
-| 5 | 프리코러스 2 | FS3 → A3 SOFT | C#m G#m F# B C#m (ii vi V I ii) | Dm Am G C Dm | 프리코러스 1과 같음 · 픽업 넥 |
-| 6 | 후렴 2 | FS2 → A2 CHORUS | E B F# G#m E (IV I V vi IV) | F C G Am F | 후렴 1과 같음, 끝 마디에서 다음 구간 스위치 준비 · 픽업 브릿지 |
-| 7 | 간주 (현악 선율) | FS2 길게 → Bank B, FS1 → B1 STR-LINE | — | — | 바이올린 선율을 한 줄로: 약한 피킹, 레가토, 왼손 비브라토, 12프렛 위 · 원곡 간주 길이는 청취 확인 · 픽업 넥 (톤 6) · 음마다 EXP A로 스웰하면 활 소리에 더 가까움 [추론] |
-| 8 | 브리지 | FS2 → B2 STR-PAD | Fm D♭ E♭ A♭ D♭ (A♭장조 vi IV V I IV) | F#m D E A D | 고음 줄 3~4음 짧은 보이싱으로 현악 패드, 화음을 바꿀 때 줄을 확실히 끊기 (신스 음정 추적) · 픽업 넥 |
-| 9 | 마지막 후렴 | FS2 길게 → Bank A, FS2 → A2 CHORUS | E B F# G#m E (IV I V vi IV) | F C G Am F | 브리지 끝 마디 전에 Bank A로 돌아가 두기 (On Release: 발을 떼는 순간 바뀜) · 픽업 브릿지 |
-| 10 | 엔딩 | FS1 → A1 VERSE | — | — | 마지막 코드를 길게, EXP A를 힐 쪽으로 천천히 내려 줄임 · 원곡 끝맺음은 청취 확인 · 픽업 넥 · EXP A 힐 쪽으로 페이드 [추론] |
+| 1 | 벌스 1 (A·A′) | Rig 불러온 상태 그대로 → A1 VERSE | G#m F# / E B / E B / Ddim D#7 ×2 (vi V / IV I / IV I / ♭iii° III7) | Am G / F C / F C / D#dim E7 ×2 | 인트로 없음: 피아노 4마디 뒤 노래 시작 · 8분 아르페지오를 작게, 코드가 바뀌는 첫 박만 또렷하게 · 픽업 넥 (톤 7) · EXP A 토 끝 (힐이면 무음) [검색 요약 er-music·ChorD-ON, 중상] [추론 연주] |
+| 2 | 프리코러스 | FS3 → A3 SOFT | C#m G#m / F# B (ii vi / V I) | Dm Am / G C | 4마디 · 코드를 길게 울려 Tape Echo 1/8 잔향을 살림, 피킹은 약하게 · 픽업 넥 [검색 요약, 중] |
+| 3 | 후렴 1 | FS2 → A2 CHORUS | E B / F# G#m / E B / F# D#7 … (IV I / V vi / IV I / V III7) | F C / G Am / F C / G E7 … | 16분 셔플 느낌 스트로크, 2·4박 강세를 드럼에 맞춤 · K Drive 크런치와 좌우 Doubler · 픽업 브릿지 [검색 요약, 한 곳] 뒷부분 A#m7♭5 D#7 G#m · C#m7 G#m · E F# 는 청취 확인 |
+| 4 | 간주 (4마디 · 현악) | FS2 길게 → Bank B, FS1 → B1 STR-LINE | G#m F# / E B (vi V / IV I) | Am G / F C | 벌스 앞 절반 코드 위로 현악이 올라가는 선율 (피아노는 내려감) · 바이올린 선율 한 줄: 약한 피킹, 레가토, 비브라토 · 픽업 넥 (톤 6) · 음마다 EXP A로 스웰하면 활 소리에 더 가까움 [검색 요약 er-music, 중상] 위치 · 선율 음은 청취 확인 |
+| 5 | 벌스 2 (A 한 번) | FS2 길게 → Bank A, FS1 → A1 VERSE | G#m F# / E B / E B / Ddim D#7 (vi V / IV I / IV I / ♭iii° III7) | Am G / F C / F C / D#dim E7 | 벌스 1과 같게 한 번만, 리듬을 16분으로 조금 더 채움 [응용] · 픽업 넥 (톤 7) [검색 요약, 중상] |
+| 6 | 프리코러스 2 | FS3 → A3 SOFT | C#m G#m / F# B (ii vi / V I) | Dm Am / G C | 프리코러스 1과 같음 · 픽업 넥 |
+| 7 | 후렴 2 | FS2 → A2 CHORUS | E B / F# G#m / E B / F# D#7 … (IV I / V vi / IV I / V III7) | F C / G Am / F C / G E7 … | 후렴 1과 같음 · 끝에 1마디 더 붙고 바로 브리지 → 끝 마디에서 스위치 준비 · 픽업 브릿지 [검색 요약, 중] |
+| 8 | 브리지 (A♭장조) | FS2 길게 → Bank B, FS2 → B2 STR-PAD | Fm D♭ / E♭ A♭ / D♭ A♭ / E♭ A♭ (vi IV / V I / IV I / V I) | F#m D / E A / D A / E A | 고음 줄 3~4음 짧은 보이싱으로 현악 패드, 화음을 바꿀 때 줄을 확실히 끊기 (신스 음정 추적) · 픽업 넥 [검색 요약: 조는 여러 곳 일치, 코드 목록은 한 곳] |
+| 9 | 마지막 후렴 (E로 끝) | FS2 길게 → Bank A, FS2 → A2 CHORUS | E B / F# G#m / E B / F# D#7 … · 끝 E6(9) (IV I / V vi / … · 끝 IV) | F C / G Am / F C / G E7 … · 끝 F6(9) | 브리지 끝 마디 전에 Bank A로 돌아가 두기 (On Release: 발을 떼는 순간 바뀜) · 곡은 E(IV)에서 끝남, 마지막 코드를 길게 · 픽업 브릿지 · 끝 코드에서 EXP A를 힐 쪽으로 천천히 [검색 요약 ChorD-ON·kasakashige, 중상] 따로 된 엔딩 없음 |
 
 - LEMON-DT: Drop Tune Down 1: 소리는 B장조, 손은 반음 위 모양(C장조·브리지 A장조)으로 연주 · 아래 코드는 손 모양
 <!-- END GENERATED perform:LEMON -->
@@ -247,7 +246,7 @@
 
 <!-- BEGIN GENERATED perform:YOU -->
 - 원천: `data/songs.json` perform — 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
-- 4/4 — 출처: 공개 자료에 구간·코드·BPM 없음 → 밝은 인디 록 일반 배치 [추론]. 원곡을 들으며 '구간' 화면에서 고칠 것 (사용자 파트: 메인·리드)
+- E♭장조 · ♩ = 111 · 4/4 — 출처: Summer Tales(4번째 EP, 2022-02-24) 타이틀곡 3:34 · 키 E♭: 악보바다 밴드 악보 원키·Chordify [중상] · BPM 약 111: Chordify 자동 분석 [낮음 — 메트로놈 확인] · 쓰이는 코드 A♭m E♭ B♭m A♭ (Chordify 자동, 구간별 미확인) · 기타 2대(장경민·정민혁), 기타 솔로 있음 추정 · 구간 순서·Scene은 [추론] — 2026-11-30 재조사, 원곡을 들으며 고칠 것
 
 | 순서 | 구간 | 스위치 → Scene | 코드 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|
@@ -346,14 +345,14 @@
 
 <!-- BEGIN GENERATED perform:ANNIE -->
 - 원천: `data/songs.json` perform — 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
-- F장조 (후렴 반복부터 G♭ — 커뮤니티 1곳) · ♩ = 74 · 4/4 — 출처: BPM 74: Shazam, 키 F·구간·코드: GuitarTabsExplorer 1곳 [커뮤니티, 신뢰도 낮음] — Scene·연주법은 [추론]
+- F장조 (후렴 반복부터 G♭) · ♩ = 74 · 4/4 — 출처: 키 F(후렴 반복은 반음 올려 G♭)·BPM 74·표준 튜닝: Ultimate Guitar·Chordify·GuitarTuna·e-chords·악보바다(F–G♭ 원키) [커뮤니티 여러 곳 일치] · 인트로·간주 코드 [중], 벌스 1·2 코드는 미확인 · Scene·연주법은 [추론] — 2026-11-30 재조사
 
 | 순서 | 구간 | 스위치 → Scene | 코드 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|
-| 1 | 인트로 | Rig 불러온 상태 그대로 → A1 MAIN | F E♭ B♭/D D♭ | 베이스 F→E♭→D→D♭ 반음계 하강을 6·5번 줄로 또렷하게, 넥 싱글로 부드럽게 · 픽업 넥 [커뮤니티 코드] [추론 연주] |
+| 1 | 인트로 | Rig 불러온 상태 그대로 → A1 MAIN | F E♭ B♭/D D♭6 | 베이스 F→E♭→D→D♭ 반음계 하강을 6·5번 줄로 또렷하게, 넥 싱글로 부드럽게 · 픽업 넥 [커뮤니티 코드] [추론 연주] |
 | 2 | 벌스 1 | 유지 (A1 MAIN) | F G7 B♭ | 코드당 2박 리듬, 톤 노브를 조금 줄여 로파이 질감 · 픽업 넥 |
 | 3 | 벌스 2 | 유지 (A1 MAIN) | Dm7 F G B♭ Am F7 | 7th 코드는 3·4번 줄 짧은 보이싱으로 가볍게 · 픽업 넥 |
-| 4 | 간주 | FS3 → A3 DREAM | F E♭ Dm B♭m B♭ | 옥타브 겹침 + 비브라토로 한 줄 선율 · 픽업 넥 · EXP A로 비브라토 깊이 25→60 % |
+| 4 | 간주 | FS3 → A3 DREAM | F E♭ Dm B♭m · F E♭ B♭ | 옥타브 겹침 + 비브라토로 한 줄 선율 · 원곡 기타 솔로 자리 (Songsterr 'Guitar Solo' 탭) [커뮤니티] · 픽업 넥 · EXP A로 비브라토 깊이 25→60 % |
 | 5 | 벌스 3 | FS1 → A1 MAIN | Dm7 A Gm7 G7 Am7 C | 벌스 2와 같은 터치 · 픽업 넥 |
 | 6 | 후렴 | FS2 → A2 BIG | F G7 B♭ | 스트로크를 크게, 비브라토가 꺼져 음이 단단해짐 (+1 dB 목표) · 픽업 중간 |
 | 7 | 후렴 반복 (반음 올림) | 유지 (A2 BIG) | G♭ A♭7 B | 같은 코드 모양을 1프렛 위로 (F→G♭) · 커뮤니티 1곳 기준, 청취 확인 · 픽업 중간 [커뮤니티, 신뢰도 낮음] |
@@ -438,7 +437,7 @@
 
 <!-- BEGIN GENERATED perform:ASSASSIN -->
 - 원천: `data/songs.json` perform — 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
-- D단조 (Spotify 분석은 G단조 — 청취 확인) · ♩ = 125 · 4/4 — 출처: ♩=125·D단조: Musicnotes, 구간 순서: 베이스 탭 1곳 (guitartabs.cc), 리프 위치: UG 탭 여러 개 [커뮤니티] — Scene·연주법은 [추론]
+- D단조 (Spotify 분석은 G단조 — 청취 확인) · ♩ = 125 · 4/4 — 출처: ♩=125·D단조: Musicnotes, 구간 순서: 베이스 탭 1곳 (guitartabs.cc), 리프 위치: UG 탭 여러 개 [커뮤니티] — Scene·연주법은 [추론] · 2026-11-30 재조사: Drop D·125 확인 [커뮤니티 여러 곳], 벌스 홀수 박 마디 있음, 앨범판으로 연습 (리믹스·편집판은 구성이 다름)
 
 | 순서 | 구간 | 스위치 → Scene | 코드 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|
@@ -446,11 +445,11 @@
 | 2 | 인트로 2 | 유지 (A1 RIFF) | — | 기타 볼륨 10으로 올리고 D현 8프렛–개방 펄스, 끝에 파워코드 · 픽업 브릿지 (볼륨 10) |
 | 3 | 리프 | 유지 (A1 RIFF) | — | 6번 줄 개방 D를 팜뮤트로 붙잡고 16분 유지, 오른손 힘 빼기 · 픽업 브릿지 |
 | 4 | 헤비 파트 | FS2 → A2 CHORUS | — | 좌우 Doubler로 넓게, 파워코드 강세 · 픽업 브릿지 |
-| 5 | 벌스 1 | FS1 → A1 RIFF | — | 리프 사이를 왼손으로 확실히 뮤트 (탭: 현 뮤트 주의) · 픽업 브릿지 |
+| 5 | 벌스 1 | FS1 → A1 RIFF | Dm C Gm Dm | 리프 사이를 왼손으로 확실히 뮤트 (탭: 현 뮤트 주의) · 벌스 몇 마디는 5/4·2/4 (탭 여러 곳) — 박을 세며 연습 · 픽업 브릿지 [커뮤니티, 중하] 코드는 청취 확인 |
 | 6 | 후렴 1 | FS2 → A2 CHORUS | — | 파워코드를 길게 + Doubler · 픽업 브릿지 |
 | 7 | 리프 | FS1 → A1 RIFF | — | 마지막 마디는 드럼 필 → 쉬기 · 픽업 브릿지 |
 | 8 | 헤비 파트 | FS2 → A2 CHORUS | — | 헤비 파트 1과 같음 · 픽업 브릿지 |
-| 9 | 벌스 2 | FS1 → A1 RIFF | — | 벌스 1과 같음 · 픽업 브릿지 |
+| 9 | 벌스 2 | FS1 → A1 RIFF | Dm C Gm Dm | 벌스 1과 같음 · 벌스 몇 마디는 5/4·2/4 (탭 여러 곳) — 박을 세며 연습 · 픽업 브릿지 [커뮤니티, 중하] 코드는 청취 확인 |
 | 10 | 후렴 2 | FS2 → A2 CHORUS | — | 후렴 1과 같음 · 픽업 브릿지 · 후렴 끝 필인에 EXP A로 +1옥타브 와미 [응용] |
 | 11 | 리프 (끝) | FS1 → A1 RIFF | — | 리프 2번 뒤 6번 줄 개방 D로 끝 · 픽업 브릿지 |
 
@@ -574,7 +573,7 @@
 
 <!-- BEGIN GENERATED perform:HYSTERIA -->
 - 원천: `data/songs.json` perform — 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
-- A단조 · ♩ = 94 · 4/4 — 출처: 키 Am·♩=94: Musicnotes (Karaoke Version 93.15 BPM), 구간: klang.io, 코드: UG 코드 (조회 많은 판), 기타 역할: Total Guitar·Guitar World (H-S09·H-S15·H-S28) — Scene 배치 [추론]
+- A단조 · ♩ = 94 · 4/4 — 출처: 키 Am·♩=94: Musicnotes (Karaoke Version 93.15 BPM), 구간: klang.io, 코드: UG 코드 (조회 많은 판), 기타 역할: Total Guitar·Guitar World (H-S09·H-S15·H-S28) — Scene 배치 [추론] · 2026-11-30 재조사: 키·템포·튜닝·코드 일치, 끝은 E 유지 [커뮤니티], 솔로 뒤 간주 유무는 청취 확인
 
 | 순서 | 구간 | 스위치 → Scene | 코드 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|
@@ -587,7 +586,7 @@
 | 7 | 솔로 1 | FS3 → A3 SOLO | Am E Dm Am ×2 | 고음 줄 14프렛 부근 더블 피킹 [언론 H-S15·H-S28] · 픽업 브릿지 |
 | 8 | 솔로 2 | 유지 (A3 SOLO) | C G Dm Am ×2 | 높은 포지션 트라이어드를 울리기, 딜레이 638 ms가 울림을 보강 [언론 H-S15] · 픽업 브릿지 |
 | 9 | 마지막 후렴 | FS2 → A2 CHORUS | C G7 Dm Am · C G7 Dm E7 | 후렴 1과 같음 · 픽업 브릿지 · EXP A 피치 흔들기 |
-| 10 | 아웃트로 | FS1 → A1 RIFF | Am … E | 리프 반복 후 E로 끝 [UG 코드], 라이브는 곡 끝에 잼을 붙이기도 함 [언론 H-S16] · 픽업 브릿지 |
+| 10 | 아웃트로 | FS1 → A1 RIFF | E (4마디 유지) | 리프 반복 후 E로 끝 [UG 코드], 라이브는 곡 끝에 잼을 붙이기도 함 [언론 H-S16] · 픽업 브릿지 |
 
 - Bank B(B1 BASS RIFF·B2 HEAVY+OCT·B3 RIFF)는 혼자 연습용 · 합주 순서에는 넣지 않음
 <!-- END GENERATED perform:HYSTERIA -->
@@ -687,7 +686,7 @@
 |---|---|---|---|
 | 1 | LEMON-DT (또는 LEMON) | Lemon (반음 내림) | 표준 (가상 −1, 현악 맡는 날은 LEMON) |
 | 2 | YOU | YOU | 표준 (확인 필요) |
-| 3 | ANNIE | annie. | 표준 (확인 필요) |
+| 3 | ANNIE | annie. | 표준 |
 | 4 | HYSTERIA | Hysteria | 표준 |
 | 5 | ASSASSIN | Assassin | **Drop D로 줄 내림** |
 <!-- END GENERATED setlist -->

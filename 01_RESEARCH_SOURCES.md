@@ -141,6 +141,15 @@
 |---|---|---|---|---|
 | S104 | [리뷰] | bonedo.de 「Headrush Flex Prime Test」 — 제품 사진 22장(상판 정면·각도·노브·풋스위치·LED 띠·화면·뒷면·페달 옆면): 무광 검정 본체, 샴페인 골드 로고·줄무늬 띠·노브 캡, 크롬 스톰프 스위치, 알약 LED | https://www.bonedo.de/artikel/headrush-flex-prime-test/ | 07 6.5·21 7장·web |
 
+## v0.5.5 추가 (연습곡 정확도 1차, 2026-11-30 — 검색 결과 요약만, 이 환경에서 악보·코드 사이트 본문 접속 차단)
+
+| ID | 분류 | 자료 | URL | 쓰인 곳 |
+|---|---|---|---|---|
+| S105 | [커뮤니티] | Lemon 구조·코드: er-music.jp·chordkaiseki·kasakashige·ChorD-ON·hatsukoiclub·chordwiki·Karaoke-Version (인트로 없음, 1절 A·A′, 후렴 1 뒤 4마디 간주, 2절 A 한 번, 후렴 2 → 브리지, E로 끝, 16분 셔플) | 검색 결과 요약 | data/songs.json LEMON·19 |
+| S106 | [커뮤니티] | annie. (wave to earth): Ultimate Guitar 5416323·Chordify·GuitarTuna·e-chords·악보바다 94377 (F→G♭, 74 BPM, 표준 튜닝, 인트로 D♭6, 간주 솔로) | 검색 결과 요약 | ANNIE·19 |
+| S107 | [커뮤니티] | YOU (라쿠나, Summer Tales 2022-02-24): 악보바다 86926(E♭ 원키)·Chordify(약 111 BPM·코드 자동)·나무위키·IZM 인터뷰(기타 2대) | 검색 결과 요약 | YOU·19 |
+| S108 | [커뮤니티] | Muse: Musicnotes(Hysteria Am ♩94, Assassin Dm ♩125)·SongBPM·MuseWiki·UG 탭(Assassin Drop D·홀수 박 마디, MotP 6번 줄 C) | 검색 결과 요약 | HYSTERIA·ASSASSIN·MOTP·19·20 |
+
 ## Hysteria 출처 (H-S)
 
 - 이전 Hysteria 테스트 문서(v0.1.0)의 출처 번호 그대로 (H-S01 = 그 문서의 S01) — 위 등록부 번호와 겹치는 자료가 있음 (H-S01 = S01 등)

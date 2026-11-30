@@ -274,8 +274,9 @@ details.src{margin:-2px 0 6px}
 .steps{list-style:none;margin:0;padding:0}
 .step{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;padding:16px 0}
 .step+.step{box-shadow:0 -1px 0 var(--line)}
-.sn{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--panel2);font:700 15px/1 var(--cond);color:var(--ink2)}
-.step.is-done .sn{background:var(--sel);color:var(--sel-ink)}.step.is-fail .sn{background:rgba(255,111,99,.2);color:#ffb3ab}.step.is-skip .sn{color:var(--mut2)}
+.sn{display:grid;place-items:center;box-sizing:content-box;width:32px;height:32px;margin:-6px;padding:0;border:6px solid transparent;border-radius:50%;background:none;box-shadow:inset 0 0 0 1.5px rgba(255,244,222,.3);background-clip:padding-box;font:700 15px/1 var(--cond);color:var(--ink2);transition:background-color var(--m-out) var(--ease),color var(--m-out) var(--ease)}
+.sn:active{transform:scale(.94)}
+.step.is-done .sn{background:var(--sel);box-shadow:none;color:var(--sel-ink)}.step.is-fail .sn{background:rgba(255,111,99,.2);color:#ffb3ab}.step.is-skip .sn{color:var(--mut2)}
 .sdo{margin:3px 0 6px;font-size:16px;line-height:1.5}.sdo .eq{color:var(--mut2)}.sdo .val{color:var(--sel)}
 .sok{margin:0 0 6px;font-size:14px;color:var(--ink2)}.sok::before{content:"\2713";margin-right:6px;color:var(--ok);font-weight:800}
 details.sfail.warn>summary{color:var(--amber-ink)}details.sfail.warn p{color:var(--ink2)}
@@ -285,6 +286,9 @@ details.sfail{margin:0 0 8px}details.sfail>summary{min-height:32px;font-size:14p
 .sres button{min-height:44px;min-width:64px;padding:0 12px;border:0;border-radius:9px;background:none;color:var(--mut);font-weight:700;font-size:14px}
 .sres button[aria-pressed=true]{background:var(--panel3);color:var(--ink)}.sres button[data-v=done][aria-pressed=true]{background:var(--sel);color:var(--sel-ink)}
 .tut-warn{padding-left:18px}.tut-warn li{margin:6px 0}
+.tut-end .row{gap:12px}
+.cite{font-size:.82em;font-weight:500;color:var(--mut2)}
+details.riginfo{margin:0 0 12px}details.riginfo>summary{min-height:36px;font-size:15px;font-weight:600;color:var(--ink2)}.tut-fail{background:none;color:var(--mut)}.tut-fail[aria-pressed=true]{color:#ffb3ab}
 details.tut-src{margin:18px 0 6px}details.tut-src>summary{font-size:14px;font-weight:700;color:var(--mut)}details.src>summary{min-height:36px;font-size:14px;font-weight:700;color:var(--mut)}
 
 /* ---------------------------------------------------------------- stage view (연주) */
