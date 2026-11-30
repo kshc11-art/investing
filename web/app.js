@@ -1,4 +1,4 @@
-/* app.js v0.5.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.6.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -2008,7 +2008,7 @@
     return e;
   }
   // ------------------------------------------------ render: the hardware, state strip, trace
-  function fsw(n, hl) { return '<button type="button" class="fsw" data-dfs="' + n + '" aria-label="풋스위치 ' + n + ' (길게: ' + hl + ')"><span class="cap" aria-hidden="true"></span><span class="hlab">' + hl + '</span></button>'; }
+  function fsw(n, hl) { return '<button type="button" class="fsw" data-dfs="' + n + '" aria-label="풋스위치 ' + n + ' (길게: ' + hl + ')"><span class="fsn" aria-hidden="true">' + n + '</span><span class="cap" aria-hidden="true"></span><span class="hlab">' + hl + '</span></button>'; }
   function leds() { return [1, 2, 3].map(function (n) { var f = fsInfo(n) || {}; return '<i class="led' + (f.lit ? ' lit' : '') + '" style="--fc:' + (f.col || '#3a3f47') + '"></i>'; }).join(''); }
   function hwPanel() {
     var vw = dvView();

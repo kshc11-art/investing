@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.5.0 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.6.0 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -555,7 +555,7 @@ def w11(page, R):
     ok(page.input_value("#bpm") == "100", "ASSASSIN keeps its own BPM")
     ok(page.locator("#theme").count() == 0, "no theme switch (the viewer sets data-theme)")
     page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
-    ok(page.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(12, 12, 14)", "dark stage palette under any viewer theme (#0c0c0e)")
+    ok(page.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(14, 13, 12)", "warm black palette (real unit) under any viewer theme (#0e0d0c)")
     page.evaluate("() => document.documentElement.removeAttribute('data-theme')")
 
 
