@@ -1,23 +1,24 @@
-# flexprime-rig-system v0.6.1
+# flexprime-rig-system v0.6.2
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.6.1** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
+- 상태: **v0.6.2** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
 - **휴대폰 매뉴얼 바로 열기: https://kshc11-art.github.io/investing/** (GitHub Pages, main 브랜치 기준 · 21 문서 1장)
-- v0.6.1: 탭 연습 다듬기 — 시작 전 한 마디, 흔들림 없는 박자, 아이폰 무음 모드에서도 소리(iOS 17+), 화면 꺼짐 방지, 페이지 넘김 페달로 구간 이동
-- v0.6.0: 탭 연습 화면 — 채보 zip·음원을 휴대폰에서 바로 넣으면 탭이 소리에 맞춰 넘어감(구간 반복·속도·리드/리듬), 학습 > 고급 '소리·파일' — Practice Tool 풋스위치 6뱅크·NAM(TONE3000)·Clone(컴퓨터 ReValver 필요)·IR·USB 전송·녹음 (21 문서 5.3, 23 문서 1장)
-- v0.5.6: YOU 구간·코드·템포를 사용자 채보(Lacuna_YOU_full v0.1.9, 110 BPM·96마디)로 다시 구성 — 인트로 없이 벌스부터, 간주 16마디·솔로 8마디·훅 18마디 (19 문서 2장)
-- v0.5.5: 연습곡 정확도 1차 — Lemon 구간 순서·코드 바로잡음(간주는 후렴 1 뒤, 인트로·엔딩 없음), annie.·YOU·Muse 보강 (19 문서, 01 S105~S108) · 튜토리얼 단계 상자 제거, 근거 꼬리표 작게, Rig 머리 한 줄
-- v0.5.4: 튜토리얼 화면 다시 구성 — 무엇·왜 이름표 대신 문장, 메뉴 경로 상자, 단계별 ✓ 확인·'안 될 때' 접기·완료 분할 단추, 조작 그림에 이름표와 '누를 곳' 글자, 엔코더 ‹ Enter ›
+- v0.6.2: 문장 속 줄표(—)를 콜론·쉼표로 정리(앱·데이터·문서 885곳), E11 체크 이름의 별표 표시 오류 수정
+- v0.6.1: 탭 연습 다듬기, 시작 전 한 마디, 흔들림 없는 박자, 아이폰 무음 모드에서도 소리(iOS 17+), 화면 꺼짐 방지, 페이지 넘김 페달로 구간 이동
+- v0.6.0: 탭 연습 화면, 채보 zip·음원을 휴대폰에서 바로 넣으면 탭이 소리에 맞춰 넘어감(구간 반복·속도·리드/리듬), 학습 > 고급 '소리·파일': Practice Tool 풋스위치 6뱅크·NAM(TONE3000)·Clone(컴퓨터 ReValver 필요)·IR·USB 전송·녹음 (21 문서 5.3, 23 문서 1장)
+- v0.5.6: YOU 구간·코드·템포를 사용자 채보(Lacuna_YOU_full v0.1.9, 110 BPM·96마디)로 다시 구성, 인트로 없이 벌스부터, 간주 16마디·솔로 8마디·훅 18마디 (19 문서 2장)
+- v0.5.5: 연습곡 정확도 1차, Lemon 구간 순서·코드 바로잡음(간주는 후렴 1 뒤, 인트로·엔딩 없음), annie.·YOU·Muse 보강 (19 문서, 01 S105~S108) · 튜토리얼 단계 상자 제거, 근거 꼬리표 작게, Rig 머리 한 줄
+- v0.5.4: 튜토리얼 화면 다시 구성, 무엇·왜 이름표 대신 문장, 메뉴 경로 상자, 단계별 ✓ 확인·'안 될 때' 접기·완료 분할 단추, 조작 그림에 이름표와 '누를 곳' 글자, 엔코더 ‹ Enter ›
 - v0.5.3: GitHub Pages 바로 열기, 기기 화면 CPU·STEREO? 제거, 튜토리얼 조작 그림 전체 폭·빈 '성공/안 되면' 숨김, 구간 출처 접기, 분할 단추 스냅
-- v0.5.2: 후속 정리 — 연주 화면 비율(화면 높이 기준)·가로 두 열·실기 화면식 풋스위치 줄, 하단 탭 막대·상단 막대 정리, 세로 익스프레션 페달, 엔코더 PUSH 글자 제거 (21 문서 7장)
-- v0.5.1: 실제 Flex Prime 외관(리뷰 사진·매뉴얼 화면) 기준 재디자인 — 따뜻한 검정 + 샴페인 골드 강조색(청록 폐기), 크롬 육각 풋스위치, 샴페인 줄무늬 LED 띠, 샴페인 노브 캡 (07 문서 6.5, 21 문서 7장)
+- v0.5.2: 후속 정리, 연주 화면 비율(화면 높이 기준)·가로 두 열·실기 화면식 풋스위치 줄, 하단 탭 막대·상단 막대 정리, 세로 익스프레션 페달, 엔코더 PUSH 글자 제거 (21 문서 7장)
+- v0.5.1: 실제 Flex Prime 외관(리뷰 사진·매뉴얼 화면) 기준 재디자인, 따뜻한 검정 + 샴페인 골드 강조색(청록 폐기), 크롬 육각 풋스위치, 샴페인 줄무늬 LED 띠, 샴페인 노브 캡 (07 문서 6.5, 21 문서 7장)
 - v0.5.0 (병행): 음원 분리 도구 `tools/StemSplitter.ipynb` · Colab 무료 GPU · 기타 뺀 반주·현악·피아노 등 트랙 → Practice Tool 연습 곡 (23 문서 1.1)
-- v0.5.0: 디자인 시스템 정리 — 설치한 디자인 규칙(design-taste-frontend·Stageshow, `.agents/skills/`) 중 앱에 맞는 것만: 청록 강조색 하나, 보라 제거, 글자 대비, 크기 단계, 단추 한 쌍, 누름·떠오름 움직임 (21 문서 7장)
-- v0.4.2: 화면 재설계 — 실기 사진 기준 가상 기기(페달 그림·케이블·IN/OUT/MIX·파란 ON·Rig 색 풋스위치 칸·금속 본체·LED 띠), 어두운 무대 팔레트, 한쪽 색 선 상자 제거, 명사형·한 줄 문구 (21 문서 8.0)
-- v0.4.1: GPT 심층 검토(C01~C24·D01~D08) 반영 — 기록 삭제·동시 기록·초기화 복원, 가상 기기 초기값·저장·페달·스테레오·출력 판정 수정, 화면 개편(유리 효과 폐기 → 평평한 작업면, 목적별 홈, 기기 보기 3종 기기 전체·화면 확대·신호 흐름, 실습 스포트라이트, 풋스위치·TAIL 시간축, MIDI 실험, 매뉴얼 지도) — 디자인 방향은 사용자 확인 대기
-- v0.4.0: 웹 매뉴얼에 **가상 Flex Prime**(기기 탭) — 화면·풋스위치·페달·Hardware Assign·Scene·Bank·Rig가 한 상태로 움직이고, 동작마다 공식(S01 절)·설계·개념·실기 확인을 표시. 실습 15개·원리 실험 12개·연결 진단 (21 문서 8장)
-- 휴대폰 매뉴얼: `web/index.html` — **연주 화면**(구간마다 누를 스위치·코드·연주법, 블루투스 페이지 페달), **기기 입력표**(옛 이름 "기기로 보내기" — Dropbox 전송 준비·한 화면 입력표), 처음 사용 마법사·기능 튜토리얼·이펙터 사전·Scene 미리보기·연습(시뮬레이션)·6번 현 진단 기록·통합 검색 (21 문서)
+- v0.5.0: 디자인 시스템 정리, 설치한 디자인 규칙(design-taste-frontend·Stageshow, `.agents/skills/`) 중 앱에 맞는 것만: 청록 강조색 하나, 보라 제거, 글자 대비, 크기 단계, 단추 한 쌍, 누름·떠오름 움직임 (21 문서 7장)
+- v0.4.2: 화면 재설계, 실기 사진 기준 가상 기기(페달 그림·케이블·IN/OUT/MIX·파란 ON·Rig 색 풋스위치 칸·금속 본체·LED 띠), 어두운 무대 팔레트, 한쪽 색 선 상자 제거, 명사형·한 줄 문구 (21 문서 8.0)
+- v0.4.1: GPT 심층 검토(C01~C24·D01~D08) 반영, 기록 삭제·동시 기록·초기화 복원, 가상 기기 초기값·저장·페달·스테레오·출력 판정 수정, 화면 개편(유리 효과 폐기 → 평평한 작업면, 목적별 홈, 기기 보기 3종 기기 전체·화면 확대·신호 흐름, 실습 스포트라이트, 풋스위치·TAIL 시간축, MIDI 실험, 매뉴얼 지도), 디자인 방향은 사용자 확인 대기
+- v0.4.0: 웹 매뉴얼에 **가상 Flex Prime**(기기 탭), 화면·풋스위치·페달·Hardware Assign·Scene·Bank·Rig가 한 상태로 움직이고, 동작마다 공식(S01 절)·설계·개념·실기 확인을 표시. 실습 15개·원리 실험 12개·연결 진단 (21 문서 8장)
+- 휴대폰 매뉴얼: `web/index.html`, **연주 화면**(구간마다 누를 스위치·코드·연주법, 블루투스 페이지 페달), **기기 입력표**(옛 이름 "기기로 보내기": Dropbox 전송 준비·한 화면 입력표), 처음 사용 마법사·기능 튜토리얼·이펙터 사전·Scene 미리보기·연습(시뮬레이션)·6번 현 진단 기록·통합 검색 (21 문서)
 - 기준: Flex Prime 펌웨어 5.2.0, THR-II 펌웨어 1.50
 - 근거 표기·문서 상태 전체 목록: [00_MASTER_INDEX.md](00_MASTER_INDEX.md)
 
@@ -34,14 +35,14 @@ Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig �
 
 1. **장비 정보 확인** → 웹 매뉴얼 홈 또는 00 문서 1장 표
    - Flex Prime: Global Settings > Info의 펌웨어 버전
-   - THR-II: 기종(05 문서 1.1), Wireless면 하부 원형 표식(06 문서 안전 공지), 펌웨어(확인 방법 미확인 — 본체 TAP 누른 채 전원 ON 시도, 1세대 THR 방법 H-22. TAP + USER MEMORY 1 = 업데이트 모드, USER MEMORY 1+3+5 = 메모리 초기화이므로 누르지 않음. 업데이트만 PC)
-2. **연결**: 05 문서 방식 A (Flex PHONES → THR AUX, NEXI 케이블) — 웹 배우기 F01
+   - THR-II: 기종(05 문서 1.1), Wireless면 하부 원형 표식(06 문서 안전 공지), 펌웨어(확인 방법 미확인, 본체 TAP 누른 채 전원 ON 시도, 1세대 THR 방법 H-22. TAP + USER MEMORY 1 = 업데이트 모드, USER MEMORY 1+3+5 = 메모리 초기화이므로 누르지 않음. 업데이트만 PC)
+2. **연결**: 05 문서 방식 A (Flex PHONES → THR AUX, NEXI 케이블), 웹 배우기 F01
    - THR은 약 20분 조작이 없으면 꺼짐 → USER MEMORY [1]·[2]·[4]를 동시에 길게 눌러 Auto Power Off 해제
 3. **처음 사용 F01~F09** (웹 배우기): Global Settings → 튜닝 → 빈 Rig → 저장 → Scene 3개 → Setlist
 4. **진단**: 웹 진단 탭 결정 트리 → E01~E16 측정 기록 (04 문서), E11 헤드폰 비교는 Britz 3.5 mm 입력 확인 전 보류
-5. **첫 Rig 입력**: 웹 Rig 화면 "기기 입력표"의 한 화면 표를 보며 기기에 직접 입력 (22 문서 P1) — 실제 .rig 파일 샘플은 형식 구조 분석을 시작하는 조건일 뿐, Dropbox 바로 전송(P2)은 분석이 끝나야 판단 (지금은 보장하지 않음)
-   - 합주·공연: Rig 화면 "연주 시작" — 구간 순서는 원곡을 들으며 "구간·딜레이"에서 고침
-6. **실기 확인**: 25 문서 H-01~H-39 (X·S·N·M 항목 포함, 웹 진단 탭 목록이 기준) — 웹 진단 탭에서 결과·측정값·환경·증거 기록 → JSON 내보내기
+5. **첫 Rig 입력**: 웹 Rig 화면 "기기 입력표"의 한 화면 표를 보며 기기에 직접 입력 (22 문서 P1): 실제 .rig 파일 샘플은 형식 구조 분석을 시작하는 조건일 뿐, Dropbox 바로 전송(P2)은 분석이 끝나야 판단 (지금은 보장하지 않음)
+   - 합주·공연: Rig 화면 "연주 시작": 구간 순서는 원곡을 들으며 "구간·딜레이"에서 고침
+6. **실기 확인**: 25 문서 H-01~H-39 (X·S·N·M 항목 포함, 웹 진단 탭 목록이 기준), 웹 진단 탭에서 결과·측정값·환경·증거 기록 → JSON 내보내기
 7. **원본 Rig 샘플 세트**(PC의 USB Transfer) → 22 문서 4.1 한 변수씩 바꾼 샘플
 
 ## 3. 문서 읽는 순서
@@ -67,7 +68,7 @@ Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig �
 ## 4. 폴더 구조
 
 ```
-00~26 *.md                      문서 (02·03 제외 — 사용자 요청)
+00~26 *.md                      문서 (02·03 제외: 사용자 요청)
 data/flexprime_models.json      공식 모델 380개 (이름·Inspired by·분류)
 data/block_params_community.json 블록 136개 파라미터 키·범위 (커뮤니티, Core 기준)
 data/midi_cc.json               MIDI CC 85개 (공식 매뉴얼)
@@ -85,7 +86,7 @@ tools/models_db.py              공식 모델 DB 재생성 (models·params 두 �
 tools/StemSplitter.ipynb        음원 분리 Colab 노트북 (도구 v0.3.0, 엔진 포함 단일 파일)
 tests/run_tests.py              전체 자동 시험 (검사기 입력 65개는 실행할 때 임시 폴더에 생성, 결과: tests/results/latest.txt)
 tests/test_web.py               Chromium·WebKit 브라우저 시험
-web/template.html · app.js      휴대폰 매뉴얼 원본 (index.html은 생성물 — 직접 고치지 않음, 글꼴은 기기의 Apple SD Gothic Neo)
+web/template.html · app.js      휴대폰 매뉴얼 원본 (index.html은 생성물: 직접 고치지 않음, 글꼴은 기기의 Apple SD Gothic Neo)
 sources/                        제3자 라이선스 고지
 ```
 
@@ -106,7 +107,7 @@ python3 tests/run_tests.py        # 검사기·fixture·빌드 정합·브라우
 - 판정 읽는 법
   - `SCHEMA` 구조·자료형·중복 키·NaN·증거 / `CATALOG` 이름·분류·파라미터·프리셋 / `RULES` Scene R2~R6·Bank·더블링·익스프레션·템포·최소 펌웨어(I-FW)
   - `STATIC PASS` = 위 세 단계 통과, `STATIC PASS WITH WARNINGS` = 기기에서 확인할 경고 있음, `FAIL` = 종료 코드 1
-  - `DEVICE SUPPORT UNKNOWN`·`HARDWARE TEST REQUIRED`는 항상 표시 — 정적 검사는 소리·CPU·메뉴 동작을 판정하지 못함
+  - `DEVICE SUPPORT UNKNOWN`·`HARDWARE TEST REQUIRED`는 항상 표시: 정적 검사는 소리·CPU·메뉴 동작을 판정하지 못함
 - 생성 구간 표시: 문서 안 `<!-- BEGIN GENERATED 이름 -->` ~ `<!-- END GENERATED 이름 -->` 사이는 build.py가 덮어씀 → data/를 고칠 것
 - DB 재생성 (원본 HTML·카탈로그는 저장소에 포함하지 않음)
 
@@ -120,25 +121,25 @@ python3 -I tools/models_db.py params <toolkit block-catalog.md> data/flexprime_m
   - 입력·결과: Google Drive `StemSplitter/input`·`output` · 결과 음원은 저장소에 올리지 않음 (저작권·용량)
   - 모델 가중치 다수가 비상업 라이선스 → 개인 연습·합주용
 
-## 6. rigdesign.json 형식 (schema rigdesign/0.3, 프로젝트 자체 형식 — 장비용 .rig 아님)
+## 6. rigdesign.json 형식 (schema rigdesign/0.3, 프로젝트 자체 형식: 장비용 .rig 아님)
 
 | 키 | 내용 |
 |---|---|
 | `path` | `Straight` / `Middle Split 3-4-3` / `5-3-3` / `7-2-3` / `Immediate Split` |
-| `footswitch` | `function`(On Release/On Press), `fs2Hold`·`fs3Hold`(Bank A/B·Looper·Tuner …) — 전역 설정 요구 사항 |
+| `footswitch` | `function`(On Release/On Press), `fs2Hold`·`fs3Hold`(Bank A/B·Looper·Tuner …): 전역 설정 요구 사항 |
 | `savedScene` | Rig를 저장할 때 켜 둘 Scene (R5) |
 | `blocks[].slot` | 1~14 정수 |
 | `blocks[].control` | `scene` / `manual`(모든 Scene `-`) / `auto-engage`(모든 Scene `X`) |
 | `blocks[].model`·`modelB` / `cab`·`cabB` / `mic`·`micB` | 앰프·캐비닛·마이크 (B = Switch-Doubling 아래쪽), 분류 검사 |
-| `blocks[].params` | 커뮤니티 카탈로그 키 기준 값 — 자료형·범위·옵션 라벨 검사 |
-| `blocks[].settings[]` | 내부 키가 확인되지 않은 화면 라벨 값: `label`·`key`·`side`·`value`·`unit`·`kind`(normalized/physical/default/unknown)·`verification`·`source`·`evidence` — `verification`이 HARDWARE VERIFIED면 `evidence`(기록 ID·파일·날짜) 필수 (E-EVIDENCE) |
+| `blocks[].params` | 커뮤니티 카탈로그 키 기준 값: 자료형·범위·옵션 라벨 검사 |
+| `blocks[].settings[]` | 내부 키가 확인되지 않은 화면 라벨 값: `label`·`key`·`side`·`value`·`unit`·`kind`(normalized/physical/default/unknown)·`verification`·`source`·`evidence`, `verification`이 HARDWARE VERIFIED면 `evidence`(기록 ID·파일·날짜) 필수 (E-EVIDENCE) |
 | `blocks[].preset`·`overrides` | data/presets.json 이름, 프리셋과 다른 키는 overrides에 명시 |
 | `blocks[].role`·`paramNotes` | 역할·파라미터 메모 (문서 표에 그대로 생성) |
 | `scenes.<A1~B3 이름>.<slot>` | `O` / `X` / `-`, 그 밖에 `doubling`(A/B)·`path`(A/B)만 허용 |
 | `tempo` | `mode` Current/Fixed, `bpm` 숫자 |
 | `expression` | `mode`, `savedPedal`, `pedals.A·B.targets[]`(slot·param·heel·toe %), Auto-Engage `offPos`·`offDelay_ms` |
 | `io` | Rig 입력·출력 화면 값 (`input`·`output` settings 목록) |
-| `variant` | 다른 Rig의 변형일 때 `{of, slots, note}` — `slots`에 없는 슬롯은 블록·Scene 상태가 원본과 같아야 함 (build.py가 검사) |
+| `variant` | 다른 Rig의 변형일 때 `{of, slots, note}`: `slots`에 없는 슬롯은 블록·Scene 상태가 원본과 같아야 함 (build.py가 검사) |
 | `status`·`evidence` | 상태 문자열에 HARDWARE VERIFIED를 쓰려면 최상위 `evidence` 필수 |
 
 - 규칙 근거: 15 문서 R1~R8, 익스프레션 16 문서, 오류 코드 목록은 tools/validate_rigdesign.py의 CODES

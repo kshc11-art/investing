@@ -1,6 +1,6 @@
-# 22_RIG_FILE_SPECIFICATION — Rig 파일 구조·전송 경로 조사
+# 22_RIG_FILE_SPECIFICATION: Rig 파일 구조·전송 경로 조사
 
-- 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분 — 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
+- 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분, 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
 - 결론: **실제 Flex Prime에서 내보낸 원본 .rig 파일이 아직 없어 완성 Rig 파일은 만들지 않음**
 - 대신 이 저장소의 `rigs/*.rigdesign.json`(설계 파일)과 `tools/validate_rigdesign.py`(정적 검증)를 먼저 구축
 
@@ -8,34 +8,34 @@
 
 | 경로 | 가져오기(기기로) | 내보내기(기기에서) | PC 필요 | 근거 |
 |---|---|---|---|---|
-| USB Transfer | Rig·Setlist·Block Preset·Loop·Clone·IR·Practice Tool 곡·잠금 화면 그림(LockScreenLogo) 복사 후 꺼내기 → Sync, NAM 파일(5.1.0~) | 같은 방식으로 컴퓨터에 복사 — **기기 파일 전체에 닿는 유일한 길** | 필요 (Windows 10 / macOS 11 이상, USB 2.0 [공식 S02]) | [공식 S01·S03] |
-| Dropbox (File Browser) | Rig·Clone·IR·곡을 연결된 Dropbox에서 불러오기, NAM 파일(5.1.0~) — 복원은 한 파일씩(지원팀 답변 전언 [사용자 S80]) | 매뉴얼 기재 없음, 지원팀 답변 전언은 "기기 → Dropbox 저장 불가" → Export 버튼 유무 H-33 | 불필요 (iPhone 파일 앱·Dropbox 앱) | [공식 S01·S03·S68], [사용자 S80] |
-| HeadRush Cloud | Rig·Clone·NAM(5.1.0~) 다운로드, My Content에서 내가 올린 것 다시 받기 | Rig·Clone 업로드 — **올리는 즉시 커뮤니티에 공개**(비공개 옵션 미확인) → 비공개 백업이 아님, NAM은 단독 파일 또는 Rig에 포함해 공유(5.1.0~) | 불필요 (기기 Wi-Fi) | [공식 S01·S03·S68] (v0.3.1 정정) |
+| USB Transfer | Rig·Setlist·Block Preset·Loop·Clone·IR·Practice Tool 곡·잠금 화면 그림(LockScreenLogo) 복사 후 꺼내기 → Sync, NAM 파일(5.1.0~) | 같은 방식으로 컴퓨터에 복사: **기기 파일 전체에 닿는 유일한 길** | 필요 (Windows 10 / macOS 11 이상, USB 2.0 [공식 S02]) | [공식 S01·S03] |
+| Dropbox (File Browser) | Rig·Clone·IR·곡을 연결된 Dropbox에서 불러오기, NAM 파일(5.1.0~): 복원은 한 파일씩(지원팀 답변 전언 [사용자 S80]) | 매뉴얼 기재 없음, 지원팀 답변 전언은 "기기 → Dropbox 저장 불가" → Export 버튼 유무 H-33 | 불필요 (iPhone 파일 앱·Dropbox 앱) | [공식 S01·S03·S68], [사용자 S80] |
+| HeadRush Cloud | Rig·Clone·NAM(5.1.0~) 다운로드, My Content에서 내가 올린 것 다시 받기 | Rig·Clone 업로드: **올리는 즉시 커뮤니티에 공개**(비공개 옵션 미확인) → 비공개 백업이 아님, NAM은 단독 파일 또는 Rig에 포함해 공유(5.1.0~) | 불필요 (기기 Wi-Fi) | [공식 S01·S03·S68] (v0.3.1 정정) |
 | Cloud 웹에서 외부 파일 직접 업로드 | 기재 없음 | — | — | [확인불가] |
-| Remote Editor (브라우저) | 새 Rig 만들기(Create new rig)·불러오기·저장, 블록 순서·설정·프리셋, Hardware Assign, Setlist, Cloud, Global Settings, 드럼머신(5.1.0) | 파일 가져오기·내보내기 기능 기재 없음 | 불필요 — 단 매뉴얼 권장은 7" 이상 컴퓨터·태블릿, 휴대폰은 권장 목록에 없음 [공식 S01 4.22·리뷰 S78], iPhone Safari 동작 H-18 | [공식 S01] |
+| Remote Editor (브라우저) | 새 Rig 만들기(Create new rig)·불러오기·저장, 블록 순서·설정·프리셋, Hardware Assign, Setlist, Cloud, Global Settings, 드럼머신(5.1.0) | 파일 가져오기·내보내기 기능 기재 없음 | 불필요: 단 매뉴얼 권장은 7" 이상 컴퓨터·태블릿, 휴대폰은 권장 목록에 없음 [공식 S01 4.22·리뷰 S78], iPhone Safari 동작 H-18 | [공식 S01] |
 | 다른 HeadRush 기기 Rig | Core·Prime Rig는 그대로 불러옴(보컬 경로·블록만 빠짐), Pedalboard·Gigboard·MX5 Rig는 14블록 구조로 변환(풋스위치 할당이 바뀔 수 있음 [공식 S69]), Prime·Core 클론 호환 | Flex Prime에서 저장한 Rig는 구형 기기로 되돌릴 수 없음 | 경로에 따라 | [공식 S06·S69] (v0.3.1 정정) |
-| USB 메모리 | 불가 — USB-A 단자 없음 (매뉴얼 4.8·4.14의 USB-A 문장은 다른 기종 문구로 판단) | 불가 | — | [공식 S06·S01 5.1] + [추론] |
+| USB 메모리 | 불가: USB-A 단자 없음 (매뉴얼 4.8·4.14의 USB-A 문장은 다른 기종 문구로 판단) | 불가 | — | [공식 S06·S01 5.1] + [추론] |
 
-- USB Transfer 제약: 폴더·zip 전송 불가, 지원하지 않는 파일은 무시, 기기와 같은 폴더 구조 유지 권장, 변경은 즉시 반영·취소 불가, 끝나면 꺼내기(eject) 후 기기에서 Sync — 꺼내지 않으면 파일 손상 가능 [공식 S01 4.15.1]
+- USB Transfer 제약: 폴더·zip 전송 불가, 지원하지 않는 파일은 무시, 기기와 같은 폴더 구조 유지 권장, 변경은 즉시 반영·취소 불가, 끝나면 꺼내기(eject) 후 기기에서 Sync, 꺼내지 않으면 파일 손상 가능 [공식 S01 4.15.1]
 - 가져오기와 내보내기를 혼동하지 않을 것: Dropbox는 공식 문서상 **가져오기만** 확인됨
 - 백업의 실제 [공식 + 추론]: 단일 백업 파일·"전체 백업" 기능은 없음, 펌웨어 노트의 업데이트 전 백업 목록(rig·setlist·model preset·clone·loop·IR)에 **NAM이 빠져 있음** → NAM 파일도 직접 복사 [공식 S02], Global Settings·Global EQ를 파일로 백업하는 방법은 문서에 없음, 공장 Rig는 40개, 저장 용량·최대 Rig 수·이름 글자 수는 미공개(Remaining Storage 미터만)
 - 공장 초기화(FS2+FS3를 누른 채 전원)는 Loop·Rig·Setlist·IR·Clone·프리셋·설정을 모두 지우고 Cloud·Dropbox에서 로그아웃 [공식 S06] → 초기화·캘리브레이션(인코더 + FS2) 전에 백업
-- 파일 위치 (알려진 것): IR = `Impulse Responses > User`(WAV·AIFF, 최대 192 kHz·32-bit [공식 S06]) / Loop = `/LOOPS/`(WAV·MP3) / 드럼 킷 = `/Drum Machine/Kits`(Activations) / 잠금 화면 그림 = 루트 `LockScreenLogo`(png·bmp·jpg·jpeg, 800×400 권장) [공식 S01] / Rig = `Rigs`(.rig) [커뮤니티 S89, Core·Prime] / Amp Clone = `Amp Clones > User`(.ac) [판매처 S85] / SuperClone = .sc [공식 S05] / NAM = .nam(JSON [S76]) — TONE3000에서 받은 파일은 Flex Prime에서 `Neural Amp Modeler/Tone 3000` [커뮤니티 S88] / Setlist·Block 폴더 이름은 원본 확보 후 기록
+- 파일 위치 (알려진 것): IR = `Impulse Responses > User`(WAV·AIFF, 최대 192 kHz·32-bit [공식 S06]) / Loop = `/LOOPS/`(WAV·MP3) / 드럼 킷 = `/Drum Machine/Kits`(Activations) / 잠금 화면 그림 = 루트 `LockScreenLogo`(png·bmp·jpg·jpeg, 800×400 권장) [공식 S01] / Rig = `Rigs`(.rig) [커뮤니티 S89, Core·Prime] / Amp Clone = `Amp Clones > User`(.ac) [판매처 S85] / SuperClone = .sc [공식 S05] / NAM = .nam(JSON [S76]), TONE3000에서 받은 파일은 Flex Prime에서 `Neural Amp Modeler/Tone 3000` [커뮤니티 S88] / Setlist·Block 폴더 이름은 원본 확보 후 기록
 
 ## 2. 커뮤니티 자료에서 본 파일 구조 (Flex Prime 5.2와 일치 여부 미확인)
 
 | 항목 | 관찰 내용 | 출처 |
 |---|---|---|
-| 블록 프리셋(.block, Gigboard) | 바깥 JSON의 `content`에 문자열로 된 JSON이 들어 있음 → 안쪽에 `data.{모델명}.childorder`(파라미터 순서), `children.{파라미터}.{type,value}`, `info.version` "1.0.9" | [커뮤니티 S13, MPL-2.0 — **Gigboard 전용**] |
-| Rig(.rig, Gigboard) | 한 줄 평문 JSON(압축·base64·체크섬 없음), 바깥 키 `author`·`color`·`content`·`created_at`·`id`(UUID)·`order`·`prog_num`·`readonly` → `content` 안에 `FootSwitch`·`Pedal1`·`Pedal2`(각 `{data, info}`), Rig의 `info.version` "2.0.3"(블록 프리셋 "1.0.9"와 다름), `Chain`(`Routing` "S"/"SPS-1"/"PS-1", `Tails`, `ModuleType1`~`ModuleType11`, 빈 칸 "Empty Slot"), `Rig`(`PresetName`·`Tempo`·`TempoFromMaster`·`ExtAmp`·`RigCurPedalAB`) / Scene 키는 **풋스위치 번호가 앞**: `Scene5Slot1Preset`~`Scene8Slot11Preset`(슬롯 상태 0 = No Change, 1 = On, 2 = Off), `State2Scene5Slot1Preset`, `SceneNumberOfStates5`, `ModeNew5`(FS5~8) / IR은 파일을 넣지 않고 `"[directory](폴더)[name](파일)"` 문자열로 참조 / `.setlist` = `rig_names`·`rigs`(Rig id 목록)·`version` "1.0.0", 세트리스트 이름은 파일 이름 | [커뮤니티 S13] — v0.3.1 정정: 이전 판의 `Scene1Slot5Preset`은 순서가 틀림 |
+| 블록 프리셋(.block, Gigboard) | 바깥 JSON의 `content`에 문자열로 된 JSON이 들어 있음 → 안쪽에 `data.{모델명}.childorder`(파라미터 순서), `children.{파라미터}.{type,value}`, `info.version` "1.0.9" | [커뮤니티 S13, MPL-2.0: **Gigboard 전용**] |
+| Rig(.rig, Gigboard) | 한 줄 평문 JSON(압축·base64·체크섬 없음), 바깥 키 `author`·`color`·`content`·`created_at`·`id`(UUID)·`order`·`prog_num`·`readonly` → `content` 안에 `FootSwitch`·`Pedal1`·`Pedal2`(각 `{data, info}`), Rig의 `info.version` "2.0.3"(블록 프리셋 "1.0.9"와 다름), `Chain`(`Routing` "S"/"SPS-1"/"PS-1", `Tails`, `ModuleType1`~`ModuleType11`, 빈 칸 "Empty Slot"), `Rig`(`PresetName`·`Tempo`·`TempoFromMaster`·`ExtAmp`·`RigCurPedalAB`) / Scene 키는 **풋스위치 번호가 앞**: `Scene5Slot1Preset`~`Scene8Slot11Preset`(슬롯 상태 0 = No Change, 1 = On, 2 = Off), `State2Scene5Slot1Preset`, `SceneNumberOfStates5`, `ModeNew5`(FS5~8) / IR은 파일을 넣지 않고 `"[directory](폴더)[name](파일)"` 문자열로 참조 / `.setlist` = `rig_names`·`rigs`(Rig id 목록)·`version` "1.0.0", 세트리스트 이름은 파일 이름 | [커뮤니티 S13], v0.3.1 정정: 이전 판의 `Scene1Slot5Preset`은 순서가 틀림 |
 | 로컬 API (Core_750, 앱 5.0.1에서 관찰) | `http://headrushcore.local/api/v1`, REST `GET /subtree`·`GET|PUT /object-properties`·`POST /object-method`·`POST /api/auth`, WebSocket, 블록 경로 `/Evil/Engine/Patch/{블록}`, 신호 체인 `/Evil/Engine/Patch/Chain`의 `ModuleType1~14` = `/Evil/API/Blocks.ModuleTypes`의 **정수 인덱스**, 풋스위치 키 `ModeNewN`(0 = Toggle, 1 = Hold, 2 = Scene)·`SceneNumberOfStatesN`·`State2SceneN_SLOT_Mode`, 메서드 `makeNewRig`·`saveRigAs`·`setModuleTypeInternal`·`createNewSceneState`, IR·클론·C-Verb는 `IR`/`IRName`·`LoadedClone`/`CloneName`·`ReverbFile` 문자열 키, 136개 블록 파라미터 (NAM 블록 없음) | [커뮤니티 S12, MIT] |
-| 로컬 API (Flex Prime 5.1.0·5.2.0에서 확인) | 같은 반사(reflection) 프로토콜 `/api/v1/subtree`·`object-meta`·`object-properties`(GET/PUT, JSON 속성 맵)·`object-method`(`{"arguments": [...]}`), 5.2에서 `/Evil/Engine/Patch/Neural_Amp_Modeler_2` 추가, `number` 형식 값은 **정규화된 값(0~1)** 으로 보냄(화면 % 나 dB를 그대로 보내면 안 됨), 모듈 번호는 실시간 표에서 조회, 쓰기 뒤에는 결과를 다시 읽어 확인 — 브라우저 판은 모의 동작이고 실제 기기 통신은 네이티브 앱(Tauri)이 맡음 | [커뮤니티 S88, MIT] |
-| HeadRush Rig Builder | 무료 데스크톱 도구(macOS 14+·Windows 10/11·Linux, 라이선스 미표기): 기기 호스트명으로 접속해 블록을 하나씩 조립 → **새 프리셋으로 저장한 뒤 모든 파라미터를 다시 읽어 확인**, 저장 안 된 편집이 있으면 보내지 않음, 기기 웹 에디터를 닫아야 함(동시 연결 1개), AI 백엔드 필요, 0.9.7(2026-10)에서 펌웨어 5.2·NAM 2개 인식 — 주로 Core에서 시험, 개발자는 "API에 인증 없음"이라고 씀 | [커뮤니티 S81] |
+| 로컬 API (Flex Prime 5.1.0·5.2.0에서 확인) | 같은 반사(reflection) 프로토콜 `/api/v1/subtree`·`object-meta`·`object-properties`(GET/PUT, JSON 속성 맵)·`object-method`(`{"arguments": [...]}`), 5.2에서 `/Evil/Engine/Patch/Neural_Amp_Modeler_2` 추가, `number` 형식 값은 **정규화된 값(0~1)** 으로 보냄(화면 % 나 dB를 그대로 보내면 안 됨), 모듈 번호는 실시간 표에서 조회, 쓰기 뒤에는 결과를 다시 읽어 확인, 브라우저 판은 모의 동작이고 실제 기기 통신은 네이티브 앱(Tauri)이 맡음 | [커뮤니티 S88, MIT] |
+| HeadRush Rig Builder | 무료 데스크톱 도구(macOS 14+·Windows 10/11·Linux, 라이선스 미표기): 기기 호스트명으로 접속해 블록을 하나씩 조립 → **새 프리셋으로 저장한 뒤 모든 파라미터를 다시 읽어 확인**, 저장 안 된 편집이 있으면 보내지 않음, 기기 웹 에디터를 닫아야 함(동시 연결 1개), AI 백엔드 필요, 0.9.7(2026-10)에서 펌웨어 5.2·NAM 2개 인식, 주로 Core에서 시험, 개발자는 "API에 인증 없음"이라고 씀 | [커뮤니티 S81] |
 | Flex Prime 호스트 이름 | `headrushflexprime.local` (Remote Editor 주소) | [공식 S01] |
 
 - 해석 [추론]: Gigboard 파일의 풋스위치 키와 Core API 키가 거의 같음 → Prime 계열 `.rig`도 같은 내부 객체 트리를 저장할 가능성이 있음. 다만 슬롯 수(11 → 14), 모듈 표현(문자열 → 정수일 수 있음), 버전 필드는 다를 수 있고, rigsmith는 이 계열 형식을 바이너리로 봄 [커뮤니티 S89] → **원본 샘플 전에는 형식을 단정하지 않음**
 - Rig Builder 0.9.7은 "예전에 가져온 Rig의 노브 값을 잘못된 곡선으로 읽었을 수 있다"고 경고 → 내부 값과 화면 값이 직선 관계가 아님 → TST-02(내부 값/화면 값) 샘플이 꼭 필요 [커뮤니티 S81 + 추론]
-- 도구 신뢰도 [추론]: RushLink(Flex Prime 5.2.0 실기 기록, MIT) ≥ guitar-modeler-mcp(왕복 시험 있음, Gigboard 전용) > toolkit(Core 실측) > Rig Builder(소스·라이선스 미공개) — MIT는 표기를 유지하면 재사용, MPL은 구조만 참고, 라이선스가 없는 도구는 사용만
+- 도구 신뢰도 [추론]: RushLink(Flex Prime 5.2.0 실기 기록, MIT) ≥ guitar-modeler-mcp(왕복 시험 있음, Gigboard 전용) > toolkit(Core 실측) > Rig Builder(소스·라이선스 미공개), MIT는 표기를 유지하면 재사용, MPL은 구조만 참고, 라이선스가 없는 도구는 사용만
 - 이 저장소는 S12의 파라미터 목록을 `data/block_params_community.json`으로 가공해 사용 (MIT 라이선스 표기 포함)
 - S13은 MPL-2.0 파일이라 저장소에 복사하지 않고 구조만 인용
 
@@ -43,12 +43,12 @@
 
 | 단계 | 방법 | 현재 가능 여부 |
 |---|---|---|
-| P1 (임시) | 웹 매뉴얼 Rig > 기기로 보내기 > 입력표(슬롯 순서대로 블록·모델·값, Scene On/Off, 스위치·페달·템포·저장) → 기기 화면에서 직접 입력 → 저장 | 가능 (수동 입력 — 형식이 풀릴 때까지만) |
-| **P2 (목표: Dropbox 바로 전송)** | 원본 샘플(4.1) 분석 → 생성기(rigdesign.json → .rig) → 웹 매뉴얼에서 **.rig 파일로 저장 → 아이폰 Dropbox 폴더 → 기기 File Browser > Dropbox > Load → Save** — 사용자가 값을 하나하나 넣지 않음 | 원본 샘플 필요 — 샘플 꺼내기: 기기에 Dropbox Export가 있으면 아이폰만으로(H-33), 없으면 PC로 한 번 USB Transfer |
-| P3 (대안: Wi-Fi API) | Flex Prime 5.2.0에서 확인된 반사 API(S88)로 기기에 Rig를 조립시키고 **기기가 저장** — 파일 형식을 몰라도 되고 펌웨어 호환 위험이 작음. 브라우저는 다른 출처(아티팩트)에서 기기 API를 부를 수 없으므로 아이폰에서는 기기 편집기 페이지(같은 출처)에서 도우미를 실행하는 방식만 가능성이 있음 [추론] | 실험 전 단계 — 읽기 전용 조회(H-16)부터, 쓰기는 백업 뒤 TST 이름의 새 Rig로만 |
+| P1 (임시) | 웹 매뉴얼 Rig > 기기로 보내기 > 입력표(슬롯 순서대로 블록·모델·값, Scene On/Off, 스위치·페달·템포·저장) → 기기 화면에서 직접 입력 → 저장 | 가능 (수동 입력: 형식이 풀릴 때까지만) |
+| **P2 (목표: Dropbox 바로 전송)** | 원본 샘플(4.1) 분석 → 생성기(rigdesign.json → .rig) → 웹 매뉴얼에서 **.rig 파일로 저장 → 아이폰 Dropbox 폴더 → 기기 File Browser > Dropbox > Load → Save**: 사용자가 값을 하나하나 넣지 않음 | 원본 샘플 필요, 샘플 꺼내기: 기기에 Dropbox Export가 있으면 아이폰만으로(H-33), 없으면 PC로 한 번 USB Transfer |
+| P3 (대안: Wi-Fi API) | Flex Prime 5.2.0에서 확인된 반사 API(S88)로 기기에 Rig를 조립시키고 **기기가 저장**: 파일 형식을 몰라도 되고 펌웨어 호환 위험이 작음. 브라우저는 다른 출처(아티팩트)에서 기기 API를 부를 수 없으므로 아이폰에서는 기기 편집기 페이지(같은 출처)에서 도우미를 실행하는 방식만 가능성이 있음 [추론] | 실험 전 단계: 읽기 전용 조회(H-16)부터, 쓰기는 백업 뒤 TST 이름의 새 Rig로만 |
 
 - 권장 순서 [추론]: H-33(Dropbox Export 버튼) 확인 → 있으면 아이폰만으로 TST 샘플을 꺼내 Claude에게 전달 / 없으면 PC로 한 번 USB Transfer → P2 생성기 → 이후 모든 Rig는 Dropbox 전송
-- 형식이 바이너리이거나 풀리지 않으면 P3(Wi-Fi API)로 전환 — rigdesign.json은 모듈 이름·파라미터·IR/NAM/클론 파일 이름과 폴더를 담아 두 경로 모두에 쓸 수 있게 유지 [추론]
+- 형식이 바이너리이거나 풀리지 않으면 P3(Wi-Fi API)로 전환: rigdesign.json은 모듈 이름·파라미터·IR/NAM/클론 파일 이름과 폴더를 담아 두 경로 모두에 쓸 수 있게 유지 [추론]
 - P2 생성기 요구사항 (지시서 반영): 원본 파일 보존, 스키마 검증, 모델 존재 검증, 의존 파일(NAM·IR·Clone) 검증, 백업, 오류 복구
 
 ## 4. 사용자에게 받을 자료 (P2 시작 조건)
@@ -56,7 +56,7 @@
 | 자료 | 방법 | 용도 |
 |---|---|---|
 | 직접 만든 Rig 1개 (.rig) | USB Transfer로 복사 | 구조·Scene·Hardware Assign 저장 방식 분석 |
-| 같은 Rig의 블록 프리셋 2~3개 | USB Transfer | 프리셋 참조 방식 확인 (시작점 — 완료 기준은 4.1 샘플 세트) |
+| 같은 Rig의 블록 프리셋 2~3개 | USB Transfer | 프리셋 참조 방식 확인 (시작점: 완료 기준은 4.1 샘플 세트) |
 | Setlist 1개 | USB Transfer | Setlist 구조 |
 | 기기 펌웨어 버전 | Global Settings > Info | 버전 호환성 기록 |
 | (선택) Dropbox 폴더 구조 사진 | File Browser 화면 | 가져오기 경로 |
@@ -81,26 +81,26 @@
 | TST-10-TEMPO | Rig Tempo Current ↔ Fixed 120 | Hardware Assign 필드 |
 | TST-11-CLONE | Amp Clone 블록 1개 (Clone 분류에서 선택) | 클론 파일 참조 방식 |
 | TST-12-NAM2 | NAM 블록 2개 (5.2.0, A2 Full) | 5.2 전용 기능이 파일에 어떻게 남는지 |
-| (선택) /subtree 읽기 | TST-01 상태에서 기기 API `GET /api/v1/subtree`를 읽기만 (H-16) | 파일 필드와 기기 객체 트리 대응 — 계정·서비스 정보가 들어 있을 수 있어 공유 전 가림 [S88] |
+| (선택) /subtree 읽기 | TST-01 상태에서 기기 API `GET /api/v1/subtree`를 읽기만 (H-16) | 파일 필드와 기기 객체 트리 대응: 계정·서비스 정보가 들어 있을 수 있어 공유 전 가림 [S88] |
 
 - 비교 방법: 두 파일을 바이트·텍스트로 비교해 바뀐 부분만 기록 (어느 필드가 무엇인지 추정은 [추론]으로 표기)
 - round-trip: 분석으로 만든 생성기 결과를 다른 이름(TST-RT-xx)으로 가져와 기기 화면 값이 같은지 확인 → 같을 때만 HARDWARE VERIFIED
 - 펌웨어별 호환: 샘플마다 기기 펌웨어 버전을 파일명 옆에 기록, 업데이트 후 같은 파일을 다시 불러와 비교
 - 의존 파일 누락 처리: IR·NAM 파일을 지운 상태로 Rig를 불러와 오류 표시·대체 동작 기록
-- **임의 포맷으로 .rig를 만들지 않음** — 샘플 분석 전에는 생성기를 쓰지 않음
+- **임의 포맷으로 .rig를 만들지 않음**: 샘플 분석 전에는 생성기를 쓰지 않음
 
 ## 4.2 PC 없는 경로 구분
 
 | 경로 | 지금 가능 | 파일을 꺼낼 수 있나 |
 |---|---|---|
 | 기기 화면 직접 입력 (P1) | 가능 | 아니오 |
-| HeadRush Remote (iPhone Safari) | 동작 [실기확인 H-18] | 아니오 — 편집 화면일 뿐, 파일 내보내기와 다름 |
+| HeadRush Remote (iPhone Safari) | 동작 [실기확인 H-18] | 아니오: 편집 화면일 뿐, 파일 내보내기와 다름 |
 | Dropbox 가져오기 | Wi-Fi·계정 필요, 한 파일씩 [사용자 S80] | 기기 → Dropbox 저장은 없다는 지원팀 답변 전언 [사용자 S80] → Export 버튼 유무 H-33 |
-| HeadRush Cloud 업로드 | Wi-Fi·계정 필요 | **올리는 즉시 공개** [공식 S68] — My Content에서 다시 받을 수는 있으나 파일 꺼내기는 아님, IR·전역 설정은 보존 안 됨 [추론] |
+| HeadRush Cloud 업로드 | Wi-Fi·계정 필요 | **올리는 즉시 공개** [공식 S68]: My Content에서 다시 받을 수는 있으나 파일 꺼내기는 아님, IR·전역 설정은 보존 안 됨 [추론] |
 | USB Transfer | PC 필요 | 예 [공식 S01 4.15.1] |
 
 ## 5. 파일 의존성 주의
 
-- NAM·IR·Clone 파일은 Rig 안에 들어가지 않고 이름(경로)으로 참조됨 — Gigboard 파일의 IR 문자열, Core API의 `IRName`·`CloneName`·`ReverbFile` [커뮤니티 S12·S13] → Rig만 옮기면 소리가 달라짐: IR이 없으면 IR 블록에 빨간 "?"가 뜨고 기본 IR로 대체되지 않음 → `Impulse Responses > User`에 넣고 블록에서 다시 고른 뒤 Rig 저장 [공식 S74], Cloud·포럼에 Rig를 올린 사람에게 IR 배포 권한이 없을 수 있음 [공식 S74]
+- NAM·IR·Clone 파일은 Rig 안에 들어가지 않고 이름(경로)으로 참조됨, Gigboard 파일의 IR 문자열, Core API의 `IRName`·`CloneName`·`ReverbFile` [커뮤니티 S12·S13] → Rig만 옮기면 소리가 달라짐: IR이 없으면 IR 블록에 빨간 "?"가 뜨고 기본 IR로 대체되지 않음 → `Impulse Responses > User`에 넣고 블록에서 다시 고른 뒤 Rig 저장 [공식 S74], Cloud·포럼에 Rig를 올린 사람에게 IR 배포 권한이 없을 수 있음 [공식 S74]
 - Cloud는 5.1.0부터 NAM을 Rig에 포함해 공유 가능 [공식 S03] → Cloud 경로는 NAM 누락 위험이 상대적으로 낮음 [추론], IR·클론이 함께 묶이는지는 문서에 없음
 - TONE3000 캡처는 제작자 배포 조건이 있으므로 저장소에 올리지 않고 이름·링크만 기록 [커뮤니티 S14 관행 참고]

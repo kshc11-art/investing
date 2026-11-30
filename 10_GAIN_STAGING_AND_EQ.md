@@ -1,8 +1,8 @@
-# 10_GAIN_STAGING_AND_EQ — 게인 스테이징과 저역·어택 보정
+# 10_GAIN_STAGING_AND_EQ: 게인 스테이징과 저역·어택 보정
 
 - 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (12dB·Q 주석, Phase Invert 위치·펌웨어 5.1.0 정정), v0.3.1 개정 (2026-11-29, In 미터 위치 정정(A1), 1.1 미터 3곳, 2장 출력단·음량 맞추는 순서·NAM 보정, 3.4 Global EQ 용도·녹음)
 - 목적: 04 문서의 6번 현 과다·저역 부풂을 Flex Prime 안에서 보정하는 구체 설정
-- 파라미터 이름·범위: 공식 매뉴얼에 있는 것은 [공식], 커뮤니티 기기 덤프(Core 기준)는 [커뮤니티] — 둘 다 Flex Prime 화면에서 [실기확인]
+- 파라미터 이름·범위: 공식 매뉴얼에 있는 것은 [공식], 커뮤니티 기기 덤프(Core 기준)는 [커뮤니티], 둘 다 Flex Prime 화면에서 [실기확인]
 
 ---
 
@@ -12,13 +12,13 @@
 |---|---|---|---|
 | Input | 메인 화면 In 더블탭 | Input Gain −60.0~+12.0 dB, Gate Thrsh −120.0~0.0 dB, Gate 1~3000 ms, Noise Filt −120.0~−60.0 dB | [공식] |
 | Advanced Block Edit | 모든 앰프·캐비닛·IR·클론·이펙트 블록 설정 화면의 슬라이더 아이콘 | Input Gain·Output Gain −12.0~+12.0 dB, 4밴드 EQ(Low·Low Mid·High Mid·High, Low/High는 Shelf 또는 Cut), Frequency, Gain, Quality, Block Mix, Phase Invert(5.1.0~) | [공식] |
-| Para EQ 블록 | EQ 분류 | Type1·Type4: Shelf/Peak/6dB/12dB/24dB/Notch, Freq1 20~2000 Hz, Freq2 100~10000 Hz, Freq3·4 200~20000 Hz, Gain1·4 −24~+12 dB, Gain2·3 −18~+18 dB, Q 0.2~10 (내부 값 — 단위·방향 미확인 [실험값]) | [커뮤니티 S12] |
+| Para EQ 블록 | EQ 분류 | Type1·Type4: Shelf/Peak/6dB/12dB/24dB/Notch, Freq1 20~2000 Hz, Freq2 100~10000 Hz, Freq3·4 200~20000 Hz, Gain1·4 −24~+12 dB, Gain2·3 −18~+18 dB, Q 0.2~10 (내부 값, 단위·방향 미확인 [실험값]) | [커뮤니티 S12] |
 | Graphic EQ 블록 | EQ 분류 | LoGain·HiGain ±12 dB, LoMid·Mid·HiMid ±18 dB, Gain −20~+6 dB | [커뮤니티 S12] |
 | 10 Freq EQ 블록 (MXR M108 계열) | EQ 분류 | 31 Hz~16 kHz 10밴드 ±12 dB, Gain −18~+6 dB | [커뮤니티 S12] |
-| Global EQ | 메뉴 > Global EQ | 4밴드 파라메트릭, Level(Main 노브 값에 더해짐), **1/4" 출력에 적용** — 장소 보정용, Rig 하나만의 EQ는 Para EQ 블록 | [공식 S01 4.18] |
+| Global EQ | 메뉴 > Global EQ | 4밴드 파라메트릭, Level(Main 노브 값에 더해짐), **1/4" 출력에 적용**: 장소 보정용, Rig 하나만의 EQ는 Para EQ 블록 | [공식 S01 4.18] |
 | 컴프레서 | Compressor 분류 | DynIII Comp·Side Comp: Threshold −60~0, Attack 0.01~300 ms, Release 5~4000 ms, Ratio 1~100, Knee 0~30, Gain 0~40 / Gray Comp(Ross 계열): Sustain, Level | [커뮤니티 S12] |
 | Gain Reduction Meter | 모든 컴프레서 블록 | 5.1.0에서 추가 | [공식 S03] |
-| 앰프 Out Level | 앰프 블록 | 톤 변화 없이 앰프 출력만 조정 — Rig·Scene 사이 앰프 음량 균형을 맞추라는 목적으로 4.1.0에서 추가 | [공식 S01·S04] |
+| 앰프 Out Level | 앰프 블록 | 톤 변화 없이 앰프 출력만 조정: Rig·Scene 사이 앰프 음량 균형을 맞추라는 목적으로 4.1.0에서 추가 | [공식 S01·S04] |
 | Rig Vol / Rig Width | Out 더블탭 | −60.0~+36.0 dB / 0~100 % | [공식] |
 | Split Mix | 분기 경로 Mix 아이콘 | Crossfade A/B, Level A/B −60.0~+12.0 dB, Pan ±100 %, Delay ±30000 μs | [공식] |
 
@@ -26,13 +26,13 @@
 
 | 미터 | 재는 곳 | 쓰임 |
 |---|---|---|
-| In 화면 Input Level Meter | **Input Gain 앞** ("before the input controls shown on this screen") | 기타 쪽 신호(볼륨·픽업)가 큰지 — Input Gain을 바꿔도 그대로 |
+| In 화면 Input Level Meter | **Input Gain 앞** ("before the input controls shown on this screen") | 기타 쪽 신호(볼륨·픽업)가 큰지: Input Gain을 바꿔도 그대로 |
 | Advanced Block Edit Input 미터 | 그 블록의 Input Gain 앞 | 첫 블록에서 보면 Input Gain을 바꾼 결과(In 출력)를 확인 |
 | 블록 설정 화면·Out 화면 Output 미터 | 컨트롤 **뒤** | 블록 On/Off·Rig 간 음량 맞추기 (4.0.0 추가) |
 | 컴프 Gain Reduction Meter | 압축량 | 5.1.0 추가 |
 
 - 클리핑 전용 표시·입력 임피던스·최대 입력 레벨·내부 샘플레이트는 사양표·FAQ에 없음 (미확인)
-- Gate Thrsh 흰 선도 Input Gain 앞 미터 위에 그려짐 → Input Gain을 바꿔도 게이트가 열리는 지점은 그대로일 수 있음 [추론, 실기확인] — 그래서 04 문서 E04(흰 선을 눈금자로 쓰는 현별 피크 비교)는 Input Gain 설정과 무관하게 같은 지점을 잼
+- Gate Thrsh 흰 선도 Input Gain 앞 미터 위에 그려짐 → Input Gain을 바꿔도 게이트가 열리는 지점은 그대로일 수 있음 [추론, 실기확인]: 그래서 04 문서 E04(흰 선을 눈금자로 쓰는 현별 피크 비교)는 Input Gain 설정과 무관하게 같은 지점을 잼
 
 주의 [실기확인]
 - 매뉴얼의 Advanced Block Edit EQ 설명은 Global EQ 문장과 동일하게 쓰여 있어 블록 EQ의 주파수·이득 범위가 따로 나와 있지 않음
@@ -49,17 +49,17 @@
 | 블록 간 레벨 | 블록 On/Off 시 출력 미터가 거의 같도록 각 블록 Volume/Level·Output Gain 조정 | Scene 전환 시 음량 급변 방지 |
 | 앰프 | Gain은 필요한 만큼만, 음량은 Out Level로 | 게인과 음량을 분리 |
 | Rig Vol | Rig끼리 최대치 ±1 dB 이내 [실험값], 최종값은 집의 작은 음량이 아니라 합주 음량에서 정함 [추론] | 곡 전환 시 음량 차, 귀가 느끼는 저역·고역이 음량에 따라 다름 |
-| Global EQ Level | 0 근처, 장소 보정만 — 값이 Main 노브 값에 더해짐 [공식 S01 4.18] | Rig 음색을 Global EQ로 만들면 다른 장소에서 원래 소리를 잃음 |
+| Global EQ Level | 0 근처, 장소 보정만: 값이 Main 노브 값에 더해짐 [공식 S01 4.18] | Rig 음색을 Global EQ로 만들면 다른 장소에서 원래 소리를 잃음 |
 | Main 노브 | 마지막 음량. Main·Phones를 함께 움직이고 Aux 입력은 건드리지 않음 [공식 S01 3.1·3.2] | 공연에서는 고정, 개인 모니터 음량은 IEM 수신기·헤드폰 앰프에서 [추론] |
-| Main Out Level | 연결 장비에 맞춤: Line +18 dBu(기본 — FRFR·PA·믹서·인터페이스) / Amp +6 dBu(기타 앰프) [공식 S01 2.0·4.19.2] | 05 문서 4장 |
+| Main Out Level | 연결 장비에 맞춤: Line +18 dBu(기본, FRFR·PA·믹서·인터페이스) / Amp +6 dBu(기타 앰프) [공식 S01 2.0·4.19.2] | 05 문서 4장 |
 | 반주 입력 | Aux는 Main 노브 영향 없음 → 휴대폰 음량으로 비율 / Bluetooth In Level·USB In Level −60~+12 dB / 메트로놈 Level·드럼 Kit Volume·Practice Tool Volume [공식 S01 3.2·4.19.3·4.19.7·4.10·4.12·4.14] | 기타와 반주 비율 |
 | 출력 장치 | 방식 A: Flex Main으로 음량, THR AUDIO 고정 | 05 문서 |
 
 - 음량 맞추는 순서 [추론, 각 컨트롤의 동작은 공식]: ① 블록마다 On/Off 때 블록 Output 미터가 같도록 Output Gain → ② 앰프끼리는 Out Level → ③ Rig 사이는 Rig Vol → ④ 장소 차이는 Global EQ → ⑤ 최종 음량은 Main 노브
 - 구형 기종 공식 문서 [공식, 구형 S74]: Out 미터의 피크를 0 눈금에 맞추고 그 아래 3칸을 "좋은 작업 범위"로 봄 / OUT 블록 안에서 저장하면 Rig가 아니라 블록 프리셋이 저장된다고 경고 (Flex 화면은 H-35)
-- NAM은 게인 스테이징의 가장 큰 변수 — 캡처마다 레벨이 크게 다름 [리뷰 S77]
+- NAM은 게인 스테이징의 가장 큰 변수: 캡처마다 레벨이 크게 다름 [리뷰 S77]
   - 5.2.0은 A2 캡처의 보정 메타데이터(`.nam`의 `metadata.input_level_dbu`·`output_level_dbu` [S76])를 읽어 캡처 때 레벨로 맞춤 [공식 S02]
-  - 메타데이터가 있으면 Calibrate Input On + Output Mode = Calibrated, 없으면 Normalize — Normalize는 **피크 기준**이라 체감 음량은 다를 수 있음 [공식 S01 + 추론]
+  - 메타데이터가 있으면 Calibrate Input On + Output Mode = Calibrated, 없으면 Normalize: Normalize는 **피크 기준**이라 체감 음량은 다를 수 있음 [공식 S01 + 추론]
   - 새 캡처를 불러오기 전에 Main 노브부터 내림 (THR-II 연결에서 특히) [추론]
 - SuperClone은 Master Volume으로 레벨부터 [공식 S05], BBD Delay Mode = MOD는 켜고 끌 때·반복음 레벨을 일정하게 [공식 S03]
 - Cort MBC-1 험버커에 적용 [추론]: 기타 볼륨 10에서 6번 현을 세게 치며 In 미터 → 꽉 차면 Input Gain이 아니라 기타 볼륨·픽업 높이로 → 다른 기타와의 레벨 차이만 Input Gain으로 맞추고 다음 블록 미터로 확인
@@ -72,8 +72,8 @@
 
 - 배치: Input → (컴프) → **Para EQ "PRE-LOW"** → 드라이브 → 앰프 → 캐비닛
 - 시작값 [실험값]
-  - Band1: Type = 12dB(하이패스로 추정 — 필터 종류·기울기 미확인 [실험값], H-05), Freq1 = 하이게인 90 Hz / 크런치 75 Hz / 클린 60 Hz
-  - Band2(Peak 고정 — 커뮤니티 덤프상 형식 선택은 Band1·Band4만 [커뮤니티 S12], 화면 [실기확인]): Freq2 = 140 Hz, Gain2 = −3 dB, Q2 = 1.0
+  - Band1: Type = 12dB(하이패스로 추정, 필터 종류·기울기 미확인 [실험값], H-05), Freq1 = 하이게인 90 Hz / 크런치 75 Hz / 클린 60 Hz
+  - Band2(Peak 고정, 커뮤니티 덤프상 형식 선택은 Band1·Band4만 [커뮤니티 S12], 화면 [실기확인]): Freq2 = 140 Hz, Gain2 = −3 dB, Q2 = 1.0
   - Band3·4: Gain 0 (사용 안 함)
 - 효과: 6번 현 기음(약 82 Hz)과 2배음(약 165 Hz) 주변이 앰프 포화를 덜 일으켜 "둥글게 뭉개짐"이 줄어듦 [추론]
 - 부작용: 팜뮤트 "쿵" 감소, 너무 높이면 소리가 얇아짐 → 하이패스는 10 Hz씩만 이동

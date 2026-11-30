@@ -1,6 +1,6 @@
-# 13_CORE_RIG_LIBRARY — 범용 Rig 라이브러리
+# 13_CORE_RIG_LIBRARY: 범용 Rig 라이브러리
 
-- 문서 버전: v0.3.0 (2026-11-28, 신규 — 외부 검토 R20 반영)
+- 문서 버전: v0.3.0 (2026-11-28, 신규, 외부 검토 R20 반영)
 - 범용 Rig = 곡을 정하지 않은 합주·잼·새 곡 연습용, 곡별 Rig는 19 문서
 - 구성: 1~5장 = 범용 Rig 2개(CORE-ALT-LITE, -6) 상세, 6장 = 요구서의 음색 40종을 요약 서식 레시피로 (Scene·Input/Output 같은 공통 항목은 6장 머리에 한 번)
 - 모든 값 [실험값], 모든 Rig HARDWARE TEST REQUIRED, Scene 규칙은 15 문서, 블록·Scene 표는 rigs/*.rigdesign.json에서 생성
@@ -11,7 +11,7 @@
 
 | Rig | 스위치 방식 | Scene | 블록 | 장점 | 잃는 것 |
 |---|---|---|---|---|---|
-| CORE-ALT-LITE | **On Press** | 3 (A1~A3) | 12 | 누르는 순간 바뀜, Bank 전환 없이 AMBIENT·FUZZ·LEAD 직접 왕복 | Hold 기능 — 4.6.1 "not accessible", 4.0.0 노트 "disables hold functionality", 4.19.1은 "some" [공식 S01·S05] → Bank B, 튜너·루퍼 길게 누르기는 불가, 모드 메뉴·Stomp 동시 누름은 H-23 |
+| CORE-ALT-LITE | **On Press** | 3 (A1~A3) | 12 | 누르는 순간 바뀜, Bank 전환 없이 AMBIENT·FUZZ·LEAD 직접 왕복 | Hold 기능: 4.6.1 "not accessible", 4.0.0 노트 "disables hold functionality", 4.19.1은 "some" [공식 S01·S05] → Bank B, 튜너·루퍼 길게 누르기는 불가, 모드 메뉴·Stomp 동시 누름은 H-23 |
 | CORE-ALT-LITE-6 | On Release | 6 (A1~B3) | 12 | LITE와 같은 소리 + 리듬용 Bank B, 탭 템포·튜너 Hold 사용 | 발을 뗄 때 바뀌는 지연감 [공식 S06] |
 | MASTER-D (14 문서) | On Release | 6 | 13 | 앰프 A/B(Switch-Doubling), 와우·와미 두 페달 | AMBIENT(B1)↔LEAD(A3) 사이 Bank 전환 필요, CPU·상태 검증 항목이 많음 |
 
@@ -20,20 +20,20 @@
   - On Press로 바꾸면 모든 Rig에서 Hold가 사라짐 → LEMON·HYSTERIA 등 Bank B를 쓰는 Rig의 B 뱅크에 갈 수 없음
   - 합주 당일 쓸 Rig들이 모두 3 Scene 이하일 때만 On Press
 
-## 2. CORE-ALT-LITE — 3 Scene 직접 전환 (On Press)
+## 2. CORE-ALT-LITE: 3 Scene 직접 전환 (On Press)
 
 - 설계 원칙 [추론]
   - 세 Scene이 같은 앰프(66 AC Hi BOOST)에서 시작 → 앰프 전환 없음, 음량 차이는 블록으로만
   - FS1 AMBIENT CLEAN: 컴프·코러스·딜레이·리버브 / FS2 FUZZ: 퍼즈만, 코러스·딜레이 끔, 리버브 유지 / FS3 LEAD: 드라이브·LEAD+3·딜레이·리버브
-  - PRE-LOW·ROOM-THR은 **수동 블록**(모든 Scene에서 No Change) → 04 진단 결과에 따라 터치로 켜고 Rig 저장 — 기본값으로 고정하지 않음
+  - PRE-LOW·ROOM-THR은 **수동 블록**(모든 Scene에서 No Change) → 04 진단 결과에 따라 터치로 켜고 Rig 저장: 기본값으로 고정하지 않음
   - EXP A = 와우(Auto-Engage)만, 와미는 와우를 실기 검증한 뒤 검토 (페달 하나씩 검증)
   - 튜너: 터치 Menu > Tuner [공식 S01 4.13], 그 화면 FS2 = 탭 템포 (On Press에서 되는지 H-23)
-  - 대안: Hardware Assign의 Hold Functions 카테고리로 View·Hands-Free·Looper·Tuner를 스위치 "누름"에 할당 [공식 S05 4.0.0 노트: On Press용] — 이 Rig는 3 스위치를 Scene에 쓰므로 할당하면 Scene이 줄어듦 [추론]
-- FUZZ Scene의 리버브를 더 낮추려면 Scene의 블록 Preset 로드 기능을 쓸 수 있음 [공식 S01 4.6.2] — 끊김 H-08 확인 전에는 미사용
+  - 대안: Hardware Assign의 Hold Functions 카테고리로 View·Hands-Free·Looper·Tuner를 스위치 "누름"에 할당 [공식 S05 4.0.0 노트: On Press용], 이 Rig는 3 스위치를 Scene에 쓰므로 할당하면 Scene이 줄어듦 [추론]
+- FUZZ Scene의 리버브를 더 낮추려면 Scene의 블록 Preset 로드 기능을 쓸 수 있음 [공식 S01 4.6.2]: 끊김 H-08 확인 전에는 미사용
 
 <!-- BEGIN GENERATED rig:CORE-ALT-LITE:blocks -->
-- 원천: `rigs/CORE-ALT-LITE.rigdesign.json` (12 블록, 경로 Straight, 스위치 On Press) — 값은 시작값 [실험값]
-- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세
+- 원천: `rigs/CORE-ALT-LITE.rigdesign.json` (12 블록, 경로 Straight, 스위치 On Press), 값은 시작값 [실험값]
+- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기: 의미는 11 문서·웹 블록 상세
 
 | 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
 |---|---|---|---|---|
@@ -75,9 +75,9 @@
 <!-- END GENERATED rig:CORE-ALT-LITE:scenes -->
 
 - 수동 블록 "−"는 Scene이 건드리지 않는다는 뜻 → 상태는 마지막으로 켜고 저장한 값 (Rig 저장 상태 = A1, R5)
-- 음량 목표는 목표값 — 웹 매뉴얼 Rig 화면의 실측 칸에 측정값을 기록
+- 음량 목표는 목표값: 웹 매뉴얼 Rig 화면의 실측 칸에 측정값을 기록
 
-## 3. CORE-ALT-LITE-6 — 6 Scene 확장 (On Release)
+## 3. CORE-ALT-LITE-6: 6 Scene 확장 (On Release)
 
 - LITE와 블록·Bank A가 같고 Bank B만 추가 (아래 차이표는 자동 비교)
 - B1 CLEAN DRY: 공간계 없는 리듬 클린 / B2 CRUNCH: K Drive만 / B3 = A1 복사 → Bank B에서 바로 기본 톤 복귀 (프로젝트 관례)
@@ -130,7 +130,7 @@
 ## 6. 음색 레시피 40종 (원래 요구서 10장 목록)
 
 <!-- BEGIN GENERATED tones -->
-- 원천: `data/tones.json` (40종) — 블록·앰프·캐비닛·마이크 이름은 build.py가 공식 목록과 대조, 값은 모두 시작값 [실험값], 소리는 HARDWARE TEST REQUIRED
+- 원천: `data/tones.json` (40종), 블록·앰프·캐비닛·마이크 이름은 build.py가 공식 목록과 대조, 값은 모두 시작값 [실험값], 소리는 HARDWARE TEST REQUIRED
 - 서식: 요약 서식 (레시피마다 목적·픽업·기타 노브·튜닝·체인·시작값·익스프레션·스테레오·DSP·주의). 아래 공통 항목은 모든 레시피에 적용
 
 - Input: Input Gain 0.0 dB에서 시작, 6번 현을 세게 쳐도 In 미터가 끝까지 차지 않게 · 이 미터는 Input Gain 앞이라 꽉 차면 기타 볼륨·픽업 높이부터 (07 문서 F05)
@@ -142,7 +142,7 @@
 - 검증 절차: ① 입력 미터 확인 ② 켜고 끈 음량 비교 ③ CPU 미터 ④ 원하는 음색과 청취 비교 → 웹 진단 기록
 - Scene: 레시피는 단일 음색(Scene 1개)의 출발점 · 곡 Rig로 만들 때 Scene 표는 19 문서 서식, 블록 상태 규칙은 15 문서 R1~R6
 
-### 6.1 클린 계열 — 11종
+### 6.1 클린 계열 (11종)
 
 | ID | 음색 | 목적 | 앰프 (원본) | 픽업 · 기타 | DSP |
 |---|---|---|---|---|---|
@@ -235,7 +235,7 @@
 - 익스프레션: EXP A = Vibrato Depth 25→60 · 스테레오: 스테레오 가능 · DSP 예상: 중간 [추론]
 - 주의: ANNIE Rig와 같은 출발점
 
-### 6.2 드라이브 계열 — 14종
+### 6.2 드라이브 계열 (14종)
 
 | ID | 음색 | 목적 | 앰프 (원본) | 픽업 · 기타 | DSP |
 |---|---|---|---|---|---|
@@ -352,7 +352,7 @@
 - 익스프레션: EXP A = 리버브 Mix 또는 Vibrato Depth · 스테레오: 스테레오 · DSP 예상: 중간~높음 [추론]
 - 주의: 합주에서는 리버브가 다른 악기를 덮지 않게 Mix를 줄임
 
-### 6.3 리드·특수 계열 — 15종
+### 6.3 리드·특수 계열 (15종)
 
 | ID | 음색 | 목적 | 앰프 (원본) | 픽업 · 기타 | DSP |
 |---|---|---|---|---|---|
