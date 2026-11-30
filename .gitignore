@@ -7,3 +7,5 @@ __pycache__/
 .venv/
 # local notes
 *.local.md
+# design-taste-frontend checker work folder
+.taste-skill/

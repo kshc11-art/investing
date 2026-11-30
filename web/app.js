@@ -1,4 +1,4 @@
-/* app.js v0.4.2 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.5.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -960,10 +960,10 @@
     return a;
   }
   function advDefault() { return { ig: 0, og: 0, eq: false, lvl: 0, lo: 'Shelf', hi: 'Shelf', bands: [{ f: 100, g: 0, q: 50 }, { f: 400, g: 0, q: 50 }, { f: 1600, g: 0, q: 50 }, { f: 6000, g: 0, q: 50 }], zoom: 12, mix: 100, inv: false }; }
-  var RIGCOL = ['#e5483e', '#e07b2c', '#e9c43b', '#4fd45a', '#2fc6c0', '#3b22e6', '#8a4fe0', '#e0559c'];
+  var RIGCOL = ['#e5483e', '#e07b2c', '#e9c43b', '#4fd45a', '#2fc6c0', '#2563eb', '#8a4fe0', '#e0559c'];
   // text on a colour block: dark on light colours, white on dark ones (the unit prints RHY dark on orange, LEAD white on blue)
   function inkOn(hex) { var h = String(hex || '').replace('#', ''); if (h.length !== 6) return '#fff'; var c = [0, 2, 4].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.3 ? '#111214' : '#ffffff'; }
-  var LEDCOL = { '빨강': '#e5483e', '주황': '#e07b2c', '노랑': '#e9c43b', '초록': '#4fd45a', '청록': '#2fc6c0', '파랑': '#3b22e6', '보라': '#8a4fe0', '분홍': '#e0559c', '하양': '#e8eaed' };
+  var LEDCOL = { '빨강': '#e5483e', '주황': '#e07b2c', '노랑': '#e9c43b', '초록': '#4fd45a', '청록': '#2fc6c0', '파랑': '#2563eb', '보라': '#8a4fe0', '분홍': '#e0559c', '하양': '#e8eaed' };
   function none() { return { t: 'none', mode: 'Latch', label: '' }; }
   function tailsOf(ps) { var q = (ps || []).filter(function (x) { return (x.key || x.g) === 'Tails'; })[0]; return q ? q.value !== false : true; }
   function dvFromRig(r, n) {
@@ -3517,6 +3517,7 @@
     hdrTitle();
     var sp = $('#view .seg button[aria-pressed=true]');
     if (sp && sp.parentNode.scrollWidth > sp.parentNode.clientWidth) sp.parentNode.scrollLeft = Math.max(0, sp.offsetLeft - sp.parentNode.offsetLeft - 24);
+    segFade();
     document.body.classList.remove('scrolled'); lastY = 0;
     if (name === 'play') startPlay();
     var anchor = UI.docAnchor; UI.docAnchor = '';
@@ -3526,6 +3527,17 @@
     }
     window.scrollTo(0, 0);
   }
+  // Segmented bars wider than the screen get a soft edge on the side where more options continue (v0.5.0).
+  function segFade(bar) {
+    var bars = bar ? [bar] : $$('#view .seg');
+    bars.forEach(function (g) {
+      var max = g.scrollWidth - g.clientWidth, x = g.scrollLeft;
+      var v = max <= 1 ? '' : x <= 1 ? 'end' : x >= max - 1 ? 'start' : 'both';
+      if (v) g.setAttribute('data-more', v); else g.removeAttribute('data-more');
+    });
+  }
+  document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('seg')) segFade(t); }, true);
+  window.addEventListener('resize', function () { segFade(); });
   // Redraw the open view in place (a button lower on the page keeps the page where it was).
   function redraw() { var y = window.scrollY || 0; route(); window.scrollTo(0, y); }
   function nav(h) {
