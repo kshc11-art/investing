@@ -5,6 +5,7 @@ Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig �
 - 상태: **v0.5.2** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
 - v0.5.2: 후속 정리 — 연주 화면 비율(화면 높이 기준)·가로 두 열·실기 화면식 풋스위치 줄, 하단 탭 막대·상단 막대 정리, 세로 익스프레션 페달, 엔코더 PUSH 글자 제거 (21 문서 7장)
 - v0.5.1: 실제 Flex Prime 외관(리뷰 사진·매뉴얼 화면) 기준 재디자인 — 따뜻한 검정 + 샴페인 골드 강조색(청록 폐기), 크롬 육각 풋스위치, 샴페인 줄무늬 LED 띠, 샴페인 노브 캡 (07 문서 6.5, 21 문서 7장)
+- v0.5.0 (병행): 음원 분리 도구 `tools/StemSplitter.ipynb` · Colab 무료 GPU · 기타 뺀 반주·현악·피아노 등 트랙 → Practice Tool 연습 곡 (23 문서 1.1)
 - v0.5.0: 디자인 시스템 정리 — 설치한 디자인 규칙(design-taste-frontend·Stageshow, `.agents/skills/`) 중 앱에 맞는 것만: 청록 강조색 하나, 보라 제거, 글자 대비, 크기 단계, 단추 한 쌍, 누름·떠오름 움직임 (21 문서 7장)
 - v0.4.2: 화면 재설계 — 실기 사진 기준 가상 기기(페달 그림·케이블·IN/OUT/MIX·파란 ON·Rig 색 풋스위치 칸·금속 본체·LED 띠), 어두운 무대 팔레트, 한쪽 색 선 상자 제거, 명사형·한 줄 문구 (21 문서 8.0)
 - v0.4.1: GPT 심층 검토(C01~C24·D01~D08) 반영 — 기록 삭제·동시 기록·초기화 복원, 가상 기기 초기값·저장·페달·스테레오·출력 판정 수정, 화면 개편(유리 효과 폐기 → 평평한 작업면, 목적별 홈, 기기 보기 3종 기기 전체·화면 확대·신호 흐름, 실습 스포트라이트, 풋스위치·TAIL 시간축, MIDI 실험, 매뉴얼 지도) — 디자인 방향은 사용자 확인 대기
@@ -52,6 +53,7 @@ Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig �
 | NAM·IR·Clone | 18 |
 | MIDI·외장 컨트롤러 | 17 |
 | 연습·음색 설계 학습 | 23 |
+| 연습용 반주·현악 트랙 만들기 | 23 1.1 → tools/StemSplitter.ipynb (Colab) |
 | Rig 파일 자동 생성 조사 | 22 |
 | 검증 현황 | 25 → 26 |
 
@@ -73,6 +75,7 @@ rigs/*.rigdesign.json           Rig 설계 10개 (곡 8 + 범용 CORE-ALT-LITE·
 tools/build.py                  단일 빌드: 문서 표·11·12 문서·web/index.html 생성, 교차 검사
 tools/validate_rigdesign.py     Rig 설계 정적 검사 (단계별 판정)
 tools/models_db.py              공식 모델 DB 재생성 (models·params 두 명령)
+tools/StemSplitter.ipynb        음원 분리 Colab 노트북 (도구 v0.3.0, 엔진 포함 단일 파일)
 tests/run_tests.py              전체 자동 시험 (검사기 입력 65개는 실행할 때 임시 폴더에 생성, 결과: tests/results/latest.txt)
 tests/test_web.py               Chromium·WebKit 브라우저 시험
 web/template.html · app.js      휴대폰 매뉴얼 원본 (index.html은 생성물 — 직접 고치지 않음, 글꼴은 기기의 Apple SD Gothic Neo)
@@ -104,6 +107,11 @@ python3 tests/run_tests.py        # 검사기·fixture·빌드 정합·브라우
 python3 -I tools/models_db.py models <공식 모델 페이지 HTML> <toolkit models.json> data/flexprime_models.json
 python3 -I tools/models_db.py params <toolkit block-catalog.md> data/flexprime_models.json data/block_params_community.json
 ```
+
+- 음원 분리 (Colab, PC 불필요)
+  - [Colab에서 열기](https://colab.research.google.com/github/kshc11-art/investing/blob/main/tools/StemSplitter.ipynb) → 런타임 유형 T4 GPU → 셀 ①②③ 실행
+  - 입력·결과: Google Drive `StemSplitter/input`·`output` · 결과 음원은 저장소에 올리지 않음 (저작권·용량)
+  - 모델 가중치 다수가 비상업 라이선스 → 개인 연습·합주용
 
 ## 6. rigdesign.json 형식 (schema rigdesign/0.3, 프로젝트 자체 형식 — 장비용 .rig 아님)
 
