@@ -1,6 +1,6 @@
 # 23_PRACTICE_SYSTEM — 연습 체계·음색 설계 학습 과정
 
-- 문서 버전: v0.2.0 (2026-11-28), v0.3.0 개정 (5장: 웹 매뉴얼 기록 내보내기·Rig별 공통 항목 기록)
+- 문서 버전: v0.2.0 (2026-11-28), v0.3.0 개정 (5장: 웹 매뉴얼 기록 내보내기·Rig별 공통 항목 기록), v0.5.0 개정 (1.1: 연습용 반주 만들기)
 - 전제: 사용자는 밴드 **메인·리드 기타**, Lemon은 현악 파트도 맡을 수 있게 준비
 - 장비 기능 근거는 07 문서 9장 [공식], 연습 계획·순서는 [추론]
 
@@ -15,6 +15,21 @@
 | Practice Tool | 곡 파일(내장 저장소·Dropbox)을 구간 반복·속도·피치 조절 | 메뉴 > Practice Tool / FS1 길게 → FS3 → FS2 길게 |
 
 - Practice Tool 곡 파일은 Dropbox 연결 또는 USB Transfer로 넣음 [공식] → PC 없이 쓰려면 Dropbox 경로 [추론]
+
+## 1.1 연습용 반주 만들기 (tools/StemSplitter.ipynb)
+
+| 결과 파일 | 연습에 쓰는 법 |
+|---|---|
+| 10_backing_no_guitar | 원곡 − 기타 (보컬 포함), Practice Tool 곡으로 기타 파트 연습 |
+| 11_instrumental_no_guitar | 보컬까지 뺀 반주 |
+| 02_guitar | 원곡 기타만, 음색·연주 듣기 (Rig 음색 비교) |
+| 07_strings · 07a_violin | Lemon 현악 선율 따기 ([19 문서](19_SONG_TONE_LIBRARY.md) 1.5) |
+| 05_piano | 건반 파트 (annie. 전자피아노 인트로 포함) |
+
+- 순서: Drive `StemSplitter/input`에 음원 → Colab에서 노트북 실행 → MP3 저장 → Dropbox → Practice Tool [추론]
+- Practice Tool 지원 파일 형식은 매뉴얼에 없음 → MP3 재생 여부 실기 확인 필요 ([21 문서](21_MOBILE_WORKFLOW.md) 4장)
+- 분리 결과 확인 기록 (annie. 0:00~0:30 · Lemon 0:58~1:28): [26 문서](26_CHANGELOG.md) v0.5.0
+- 원곡 음질이 분리 품질을 좌우 → 무손실·고음질 원본 권장
 
 ## 2. 하루 30~40분 기본 루틴 [추론]
 
