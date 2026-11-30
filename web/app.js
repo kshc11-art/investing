@@ -1,4 +1,4 @@
-/* app.js v0.5.2 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.5.3 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -625,7 +625,7 @@
     var steps = t.steps.map(function (s, i) {
       var k = id + ':' + (i + 1), st = REC.steps[k];
       return '<li style="margin:10px 0"><div><b>' + (i + 1) + '.</b> ' + linkify(s.do) + (s.minFw ? ' ' + fwBadge(s.minFw) : '') + '</div>' + ctlMap(s.do) +
-        '<div class="small">성공: ' + linkify(s.ok) + '</div>' + (s.fail && s.fail !== '—' && s.fail !== '-' ? '<div class="small mut">안 되면: ' + linkify(s.fail) + '</div>' : '') +
+        (s.ok && s.ok !== '—' && s.ok !== '-' ? '<div class="small">성공: ' + linkify(s.ok) + '</div>' : '') + (s.fail && s.fail !== '—' && s.fail !== '-' ? '<div class="small mut">안 되면: ' + linkify(s.fail) + '</div>' : '') +
         '<div class="row" role="group" aria-label="단계 ' + (i + 1) + ' 결과">' + ['done', 'skip', 'fail'].map(function (v) {
           return '<button type="button" class="btn sm" data-step="' + k + '" data-v="' + v + '" aria-pressed="' + (st === v) + '">' + { done: '했음', skip: '건너뜀', fail: '실패' }[v] + '</button>';
         }).join('') + '</div></li>';
@@ -1620,7 +1620,7 @@
     var x = DV.cur, st = isStereo(), ol = outLevel();
     var setl = DV.mode === 'setlist' ? '<div class="s-setl"><span>SETLIST</span><b>' + esc(DV.sets[DV.setShown].name) + '</b><span>' + DV.sets[DV.setShown].rigs.length + ' Rig · FS1 진입 · FS2/FS3 이동 · FS1 길게 All Rigs</span></div>' : '';
     return '<div class="s-tb">' + sb('menu', SVGI.menu, { cls: 's-ic', lab: '메뉴 (왼쪽 위)' }) +
-      '<span class="s-cpu" title="CPU 사용률: 기기 화면에서만 확인 (S-02)"><span>CPU <em>–%</em></span><i></i></span><span class="s-wl" aria-hidden="true">' + SVGI.bt + SVGI.wifi + '</span>' +
+      '<span class="s-wl" aria-hidden="true">' + SVGI.bt + SVGI.wifi + '</span>' +
       '<span class="s-rig' + (DV.ui.focus === 'rig' ? ' foc' : '') + '" style="--rc:' + x.col + '">' + sb('prev', '◀', { cls: 's-ic sm', lab: '이전 Rig' }) +
       '<button type="button" class="s-name" data-dv="rigname" aria-label="Rig ' + esc(x.name) + (DV.star ? ' 저장 안 됨' : '') + ' · 탭 선택, 두 번 탭 이름 바꾸기, 아래로 끌기 Rig 목록"><b>' + esc(x.name) + '</b>' + (DV.star ? '<span class="star" aria-hidden="true">*</span>' : '') + '</button>' +
       sb('next', '▶', { cls: 's-ic sm', lab: '다음 Rig' }) + '</span>' +
@@ -1630,7 +1630,7 @@
       sb('tail', 'TAIL', { cls: 's-tail', on: !!x.tail, lab: 'TAIL (Rig 잔향 이어짐)' }) + sb('pathmenu', SVGI.path, { cls: 's-ic', lab: '신호 경로 (지금 ' + pathOf().name + ')', on: DV.ui.pop === 'path' }) + '</div>' +
       '<div class="s-mid' + (pathOf().split ? '' : ' st') + '"><button type="button" class="s-io in" data-dv="in" aria-label="IN · 두 번 탭: Input Settings"><b>IN</b><span class="lk' + (x.io.lock ? ' on' : '') + '">' + SVGI.lock + '</span></button>' +
       '<div class="s-pathwrap">' + pathGrid() + '</div></div>' +
-      '<div class="s-r3"><span class="s-st" title="' + esc(st.why) + '">' + stLabel(st) + '</span>' + tailChip() + '<span class="grow"></span>' +
+      '<div class="s-r3">' + tailChip() + '<span class="grow"></span>' +
       '<button type="button" class="s-io out" data-dv="out" aria-label="OUT · 두 번 탭: Output Settings"><b>OUT</b>' + SVGI.rings + '<span class="om" aria-hidden="true"><i style="width:' + ol.v + '%"></i></span></button></div>' +
       setl + popMenu() + '</div>';
   }
@@ -3289,7 +3289,7 @@
     var pf = perfOf(r), p = pf.base || {};
     var meta = [p.key, p.bpm ? '♩ = ' + p.bpm : '', p.meter].filter(Boolean).join(' · ');
     return '<div class="card"><div class="row" style="justify-content:space-between"><h3>구간·연주</h3>' + (pf.edited ? badge('이 휴대폰에서 고침', 'b-warn') : '') + '</div>' +
-      (pf.generic ? '<p class="small mut">범용 Rig · Scene 순서</p>' : '<p class="small mut">' + esc(meta || '키·템포 미확인') + (p.src ? ' · ' + esc(p.src) : '') + '</p>') +
+      (pf.generic ? '<p class="small mut">범용 Rig · Scene 순서</p>' : '<p class="small mut">' + esc(meta || '키·템포 미확인') + '</p>' + (p.src ? '<details class="src"><summary>출처</summary><p class="small mut">' + esc(p.src) + '</p></details>' : '')) +
       (p.note ? '<p class="small">' + esc(p.note) + '</p>' : '') +
       (function () { var f = r.footswitch || {}, g = actualFs(r); return g.actual && (f.function !== g.function || f.fs2Hold !== g.fs2Hold || f.fs3Hold !== g.fs3Hold) ? '<div class="banner">스위치 안내 기준: 가상 기기 전역 설정 (' + esc(g.function + ', FS2 길게 ' + g.fs2Hold + ', FS3 길게 ' + g.fs3Hold) + ') · Rig 설계 가정 ' + esc([f.function, f.fs2Hold && 'FS2 길게 ' + f.fs2Hold, f.fs3Hold && 'FS3 길게 ' + f.fs3Hold].filter(Boolean).join(', ')) + '</div>' : ''; })() +
       '<ol class="secs">' + pf.sections.map(function (x, i) {

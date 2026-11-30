@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.5.2 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.5.3 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -996,7 +996,7 @@ def w14(browser, kw, R):
     page.wait_for_timeout(450)
     page.locator('[data-dslot="0"]').click()
     dvc(page, "onoff")
-    ok(dv(page)["stereo"]["st"] is None and "STEREO?" in page.inner_text(".s-st"), "C10 Stereo Doubler off: STEREO? (undecided)")
+    ok(dv(page)["stereo"]["st"] is None and "STEREO?" in page.inner_text(".dvst"), "C10 Stereo Doubler off: STEREO? (undecided) in the status panel (v0.5.3: not on the drawn screen)")
     # C11: MAIN 0 -> rig output still 70 %, what you hear is silent, and why
     page.evaluate("() => { const e = document.getElementById('dvmain'); e.value = 0; e.dispatchEvent(new Event('input', {bubbles: true})); }")
     o = dv(page)["out"]

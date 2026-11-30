@@ -1,8 +1,10 @@
-# flexprime-rig-system v0.5.2
+# flexprime-rig-system v0.5.3
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.5.2** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
+- 상태: **v0.5.3** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
+- **휴대폰 매뉴얼 바로 열기: https://kshc11-art.github.io/investing/** (GitHub Pages, main 브랜치 기준 · 21 문서 1장)
+- v0.5.3: GitHub Pages 바로 열기, 기기 화면 CPU·STEREO? 제거, 튜토리얼 조작 그림 전체 폭·빈 '성공/안 되면' 숨김, 구간 출처 접기, 분할 단추 스냅
 - v0.5.2: 후속 정리 — 연주 화면 비율(화면 높이 기준)·가로 두 열·실기 화면식 풋스위치 줄, 하단 탭 막대·상단 막대 정리, 세로 익스프레션 페달, 엔코더 PUSH 글자 제거 (21 문서 7장)
 - v0.5.1: 실제 Flex Prime 외관(리뷰 사진·매뉴얼 화면) 기준 재디자인 — 따뜻한 검정 + 샴페인 골드 강조색(청록 폐기), 크롬 육각 풋스위치, 샴페인 줄무늬 LED 띠, 샴페인 노브 캡 (07 문서 6.5, 21 문서 7장)
 - v0.5.0 (병행): 음원 분리 도구 `tools/StemSplitter.ipynb` · Colab 무료 GPU · 기타 뺀 반주·현악·피아노 등 트랙 → Practice Tool 연습 곡 (23 문서 1.1)
