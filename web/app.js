@@ -1,4 +1,4 @@
-/* app.js v0.5.1 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.5.2 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -478,7 +478,7 @@
       '<dt>정적 검사</dt><dd>' + badge('STATIC', 'b-doc') + ' validate_rigdesign v' + esc(D.meta.validator) + ' (소리·CPU·메뉴 판정 불가)</dd>' +
       '<dt>기기 지원</dt><dd>' + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + ' 모델 목록은 Prime 기준</dd>' +
       '<dt>실기</dt><dd>' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' 모든 Rig·메뉴·값</dd></dl></details>' +
-      '<p class="small mut">데이터: Rig ' + D.meta.counts.rigs + ', 체크 ' + D.meta.counts.checks + ', 문제 해결 ' + D.meta.counts.troubles + ', 튜토리얼 ' + D.meta.counts.tutorials + ', 모델 ' + D.meta.counts.models + ', 기준 펌웨어 ' + D.meta.fwBase + '</p>';
+      '<p class="small mut">매뉴얼 v' + esc(D.meta.version) + ' · 데이터: Rig ' + D.meta.counts.rigs + ', 체크 ' + D.meta.counts.checks + ', 문제 해결 ' + D.meta.counts.troubles + ', 튜토리얼 ' + D.meta.counts.tutorials + ', 모델 ' + D.meta.counts.models + ', 기준 펌웨어 ' + D.meta.fwBase + '</p>';
   };
 
   // ---------------------------------------------------------- learn
@@ -2014,7 +2014,7 @@
     var vw = dvView();
     return '<section class="fp v-' + vw + '" id="dvfp" aria-label="가상 Flex Prime · ' + { dev: '기기 전체', scr: '화면 확대', sig: '신호 흐름' }[vw] + '">' +
       '<div class="fp-ctl"><div class="fp-knob"><span class="kc" id="dvknob" style="--a:' + (DV.main * 27 - 135) + 'deg" aria-hidden="true"></span><input type="range" id="dvmain" data-dvmain="1" min="0" max="10" step="1" value="' + DV.main + '" aria-label="MAIN 노브 · Main·Phones 출력 음량"><b>MAIN <output id="dvmainv">' + DV.main + '</output></b></div>' +
-      '<div class="fp-enc">' + sb('enc', '⟲', { a: -1, cls: 'ek', lab: '엔코더 왼쪽으로' }) + sb('encp', 'PUSH', { cls: 'ep', lab: '엔코더 누르기' }) + sb('enc', '⟳', { a: 1, cls: 'ek', lab: '엔코더 오른쪽으로' }) + '<b>ENCODER</b></div></div>' +
+      '<div class="fp-enc">' + sb('enc', '⟲', { a: -1, cls: 'ek', lab: '엔코더 왼쪽으로' }) + sb('encp', '', { cls: 'ep', lab: '엔코더 누르기 (Enter)' }) + sb('enc', '⟳', { a: 1, cls: 'ek', lab: '엔코더 오른쪽으로' }) + '<b>ENCODER</b></div></div>' +
       '<div class="fp-scr"><div class="scr' + (sigShown() ? ' is-sig' : '') + '" id="dvscr">' + scrOrSig() + '</div></div>' +
       '<div class="fp-exp"><div class="pedal" id="dvpedal" style="--p:' + DV.expPos + '"><span class="pd" aria-hidden="true"><i></i></span><input type="range" id="dvexp" data-dvexp="1" min="0" max="100" step="1" value="' + DV.expPos + '" aria-label="익스프레션 페달 · 힐 0 %, 토 100 %"></div>' +
       sb('toe', 'TOE', { cls: 'toe', lab: '토 스위치 (끝까지 밟고 더 누르기)' }) + '<output id="dvexpv">EXP ' + DV.expSide + ' · ' + DV.expPos + '%</output></div>' +
@@ -3342,7 +3342,7 @@
     var bk = scenePos(x.scene).bank || 'A';
     var dots = [1, 2, 3].map(function (n) {
       var q = r.scenes.filter(function (z) { return z.bank === bk && z.pos === n; })[0], col = q ? (LEDCOL[q.led] || RIGCOL[(n + 3) % 8]) : '#2a2a2e';
-      return '<i class="' + (!idle && n === go ? 'go' : '') + (hold && n === hold ? ' hold' : '') + '" style="--fc:' + col + ';--fi:' + inkOn(col) + '">FS' + n + '</i>';
+      return '<i class="' + (n === go ? (idle ? 'cur' : 'go') : '') + (hold && n === hold ? ' hold' : '') + '" style="--fc:' + col + ';--fi:' + inkOn(col) + '"><b>FS' + n + '</b><small>' + esc(q ? q.name : '—') + '</small></i>';
     }).join('');
     var how = idle ? '누르지 않음' : (fs === 'On Release' ? '뗄 때 전환 · 박자 앞에서 미리' : (fs === 'On Press' ? '밟는 순간 바뀜' : ''));
     return '<div class="press"><span class="fsr" aria-hidden="true">' + dots + '</span><span class="what"><b>' + esc(idle ? act : act + ' → ' + x.scene) + '</b><span>' +
@@ -3369,13 +3369,13 @@
       '<button type="button" class="sbtn" data-plock="1" aria-pressed="' + PLAY.locked + '">' + (PLAY.locked ? '잠김' : '잠금') + '</button></div>' +
       '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
       '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
-      '<div class="now" data-pnow="1"><div class="lbl">지금</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
+      '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
       (x.chords ? '<div class="chords">' + esc(x.chords) + '</div>' : '') + (x.roman ? '<div class="roman">' + esc(x.roman) + '</div>' : '') +
       (x.play ? '<div class="play">' + esc(x.play) + '</div>' : '') + (meta ? '<div class="meta">' + meta + '</div>' : '') +
       (x.bad ? '<div class="meta" style="color:#ff8a80">이 Bank로 전환 불가 · 구간 수정 필요</div>' : '') + '</div>' +
-      '<div class="nxt">' + next + '</div>' +
+      '<div class="ctl"><div class="nxt">' + next + '</div>' +
       '<div class="nav"><button type="button" class="sbtn" data-pprev="1"' + (PLAY.i === 0 || PLAY.locked ? ' disabled' : '') + '>이전</button><button type="button" class="sbtn go" data-pnext="1"' + (!nx || PLAY.locked ? ' disabled' : '') + '>다음</button></div>' +
-      '<div class="lockmsg" id="lockmsg">' + (PLAY.locked ? '잠김 · 화면 탭 무시 (페달·방향키 동작) · 잠김 단추 길게 눌러 해제' : '오른쪽 탭 다음 · 왼쪽 탭 이전 · 페이지 페달 사용 가능') + '</div></div>';
+      '<div class="lockmsg" id="lockmsg">' + (PLAY.locked ? '잠김 · 화면 탭 무시 (페달·방향키 동작) · 잠김 단추 길게 눌러 해제' : '오른쪽 탭 다음 · 왼쪽 탭 이전 · 페이지 페달 사용 가능') + '</div></div></div></div>';
   };
   function playStep(d) {
     var r = RIG[PLAY.id]; if (!r) return;
