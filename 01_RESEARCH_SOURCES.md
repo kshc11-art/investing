@@ -135,6 +135,12 @@
 | S102 | [제조사] | 블루투스 페이지 넘김 페달 키: AirTurn BT-200(모드 2 위·아래 방향키, 모드 3 PageUp·Down), PEDpro(기본 모드 = 위·아래 방향키), OnSong 페달 모드(AirTurn 기본 위·아래, Coda 기본 좌·우) | https://www.mcgill.ca/library/files/library/bt200_manual.pdf · https://cdn.shopify.com/s/files/1/1109/4160/files/apps_PEDpro-Manual-English.pdf · https://www.onsongapp.com/docs/2026/interface/menubar/utilities-menu/editors/actions/pedals/mode-chooser | 21·web |
 | S103 | [제품] | 공연용 세트리스트 앱의 무대 화면: BandHelper "Big Fields"(무대에서 읽는 큰 필드), Easy Set List(높은 대비·큰 글씨), 공연 모드(아주 큰 곡 제목, 좌우로 밀어 이전·다음 곡) | https://bandhelper.com/tutorials/changing_layouts.html · https://apps.apple.com/app/id6769354734 · https://apps.apple.com/app/id1453232689 | 21·web |
 
+## v0.5.1 추가 (실기 외관, 2026-11-30 확인)
+
+| ID | 분류 | 자료 | URL | 쓰인 곳 |
+|---|---|---|---|---|
+| S104 | [리뷰] | bonedo.de 「Headrush Flex Prime Test」 — 제품 사진 22장(상판 정면·각도·노브·풋스위치·LED 띠·화면·뒷면·페달 옆면): 무광 검정 본체, 샴페인 골드 로고·줄무늬 띠·노브 캡, 크롬 스톰프 스위치, 알약 LED | https://www.bonedo.de/artikel/headrush-flex-prime-test/ | 07 6.5·21 7장·web |
+
 ## Hysteria 출처 (H-S)
 
 - 이전 Hysteria 테스트 문서(v0.1.0)의 출처 번호 그대로 (H-S01 = 그 문서의 S01) — 위 등록부 번호와 겹치는 자료가 있음 (H-S01 = S01 등)

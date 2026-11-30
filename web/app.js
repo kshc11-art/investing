@@ -1,4 +1,4 @@
-/* app.js v0.5.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.5.3 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -363,6 +363,7 @@
     var c = hwCount();
     var b = $('#hwbadge');
     b.textContent = '실기 ' + c.n;
+    b.className = 'badge ' + (c.n ? 'b-ok' : 'b-unk');
     b.title = '사용자가 통과로 기록한 실기 항목 ' + c.n + '건 (증거 기록 ' + c.ev + '건). 문서·정적·브라우저 검증은 포함하지 않음';
   }
 
@@ -405,8 +406,8 @@
     list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M18.5 12v8M15.5 17l3 3 3-3"/></svg>'
   };
   function chainPic(r, sc) {
-    var bl = (r.blocks || []).slice(0, 12), rows = Math.ceil(bl.length / 4), h = '', i;
-    for (i = 1; i <= rows; i++) h += '<i class="cl" style="grid-column:1/-1;grid-row:' + i + '" aria-hidden="true"></i>' + (i < rows ? '<i class="cr" style="grid-column:1/-1;grid-row:' + i + '/span 2" aria-hidden="true"></i>' : '');
+    var bl = r.blocks || [], rows = Math.ceil(bl.length / 4), last = bl.length - (rows - 1) * 4, h = '', i;
+    for (i = 1; i <= rows; i++) h += '<i class="cl" style="grid-column:1/' + (i < rows ? '-1' : 'span ' + last) + ';grid-row:' + i + '" aria-hidden="true"></i>' + (i < rows ? '<i class="cr" style="grid-column:1/-1;grid-row:' + i + '/span 2" aria-hidden="true"></i>' : '');
     h += bl.map(function (b, j) {
       var v = (b.sides && b.sides.A) || {}, nm = v.model || v.cab || b.block, k = kindOf(nm) || kindOf(b.block), st = stateOf(b, sc);
       return '<span class="pb ' + (st.cls === 'on' ? 'on' : (st.cls === 'off' ? 'off' : '')) + '" style="grid-column:' + (j % 4 + 1) + ';grid-row:' + (Math.floor(j / 4) + 1) + ';--kc:' + (KCOL[k] || KCOL.fx) + '"><b>' + esc(abbr({ k: k, name: b.block })) + '</b><span>' + esc(nm) + '</span></span>';
@@ -478,7 +479,7 @@
       '<dt>정적 검사</dt><dd>' + badge('STATIC', 'b-doc') + ' validate_rigdesign v' + esc(D.meta.validator) + ' (소리·CPU·메뉴 판정 불가)</dd>' +
       '<dt>기기 지원</dt><dd>' + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + ' 모델 목록은 Prime 기준</dd>' +
       '<dt>실기</dt><dd>' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' 모든 Rig·메뉴·값</dd></dl></details>' +
-      '<p class="small mut">데이터: Rig ' + D.meta.counts.rigs + ', 체크 ' + D.meta.counts.checks + ', 문제 해결 ' + D.meta.counts.troubles + ', 튜토리얼 ' + D.meta.counts.tutorials + ', 모델 ' + D.meta.counts.models + ', 기준 펌웨어 ' + D.meta.fwBase + '</p>';
+      '<p class="small mut">매뉴얼 v' + esc(D.meta.version) + ' · 데이터: Rig ' + D.meta.counts.rigs + ', 체크 ' + D.meta.counts.checks + ', 문제 해결 ' + D.meta.counts.troubles + ', 튜토리얼 ' + D.meta.counts.tutorials + ', 모델 ' + D.meta.counts.models + ', 기준 펌웨어 ' + D.meta.fwBase + '</p>';
   };
 
   // ---------------------------------------------------------- learn
@@ -624,7 +625,7 @@
     var steps = t.steps.map(function (s, i) {
       var k = id + ':' + (i + 1), st = REC.steps[k];
       return '<li style="margin:10px 0"><div><b>' + (i + 1) + '.</b> ' + linkify(s.do) + (s.minFw ? ' ' + fwBadge(s.minFw) : '') + '</div>' + ctlMap(s.do) +
-        '<div class="small">성공: ' + linkify(s.ok) + '</div><div class="small mut">안 되면: ' + linkify(s.fail) + '</div>' +
+        (s.ok && s.ok !== '—' && s.ok !== '-' ? '<div class="small">성공: ' + linkify(s.ok) + '</div>' : '') + (s.fail && s.fail !== '—' && s.fail !== '-' ? '<div class="small mut">안 되면: ' + linkify(s.fail) + '</div>' : '') +
         '<div class="row" role="group" aria-label="단계 ' + (i + 1) + ' 결과">' + ['done', 'skip', 'fail'].map(function (v) {
           return '<button type="button" class="btn sm" data-step="' + k + '" data-v="' + v + '" aria-pressed="' + (st === v) + '">' + { done: '했음', skip: '건너뜀', fail: '실패' }[v] + '</button>';
         }).join('') + '</div></li>';
@@ -738,7 +739,7 @@
       function card(r) {
         var s = r.validation.summary || {};
         return '<li><a href="' + H('rig', r.id) + '"><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist) + '</span><span class="who">' + esc(r.id) + ', ' + esc(r.role) + ', ' + esc(r.tempoText) + '</span></span>' +
-          badge(s.verdict === 'STATIC PASS' ? 'PASS' : (s.verdict === 'FAIL' ? 'FAIL' : 'WARN'), s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn', s.verdict) + '</a></li>';
+          badge(s.verdict === 'STATIC PASS' ? 'PASS' : (s.verdict === 'FAIL' ? 'FAIL' : 'WARN'), s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn', s.verdict) + '<span class="chev" aria-hidden="true"></span></a></li>';
       }
       return '<h2>Rig</h2><p class="small mut">모든 Rig ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' · 값은 시작값 [실험값]</p><h3>곡별 Rig</h3><ul class="setlist">' +
         D.rigs.filter(function (r) { return r.kind === 'song'; }).map(card).join('') + '</ul><h3 style="margin-top:18px">범용 Rig</h3><ul class="setlist">' +
@@ -960,10 +961,10 @@
     return a;
   }
   function advDefault() { return { ig: 0, og: 0, eq: false, lvl: 0, lo: 'Shelf', hi: 'Shelf', bands: [{ f: 100, g: 0, q: 50 }, { f: 400, g: 0, q: 50 }, { f: 1600, g: 0, q: 50 }, { f: 6000, g: 0, q: 50 }], zoom: 12, mix: 100, inv: false }; }
-  var RIGCOL = ['#e5483e', '#e07b2c', '#e9c43b', '#4fd45a', '#2fc6c0', '#3b22e6', '#8a4fe0', '#e0559c'];
+  var RIGCOL = ['#e5483e', '#e07b2c', '#e9c43b', '#4fd45a', '#2fc6c0', '#2563eb', '#8a4fe0', '#e0559c'];
   // text on a colour block: dark on light colours, white on dark ones (the unit prints RHY dark on orange, LEAD white on blue)
   function inkOn(hex) { var h = String(hex || '').replace('#', ''); if (h.length !== 6) return '#fff'; var c = [0, 2, 4].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.3 ? '#111214' : '#ffffff'; }
-  var LEDCOL = { '빨강': '#e5483e', '주황': '#e07b2c', '노랑': '#e9c43b', '초록': '#4fd45a', '청록': '#2fc6c0', '파랑': '#3b22e6', '보라': '#8a4fe0', '분홍': '#e0559c', '하양': '#e8eaed' };
+  var LEDCOL = { '빨강': '#e5483e', '주황': '#e07b2c', '노랑': '#e9c43b', '초록': '#4fd45a', '청록': '#2fc6c0', '파랑': '#2563eb', '보라': '#8a4fe0', '분홍': '#e0559c', '하양': '#e8eaed' };
   function none() { return { t: 'none', mode: 'Latch', label: '' }; }
   function tailsOf(ps) { var q = (ps || []).filter(function (x) { return (x.key || x.g) === 'Tails'; })[0]; return q ? q.value !== false : true; }
   function dvFromRig(r, n) {
@@ -1619,7 +1620,7 @@
     var x = DV.cur, st = isStereo(), ol = outLevel();
     var setl = DV.mode === 'setlist' ? '<div class="s-setl"><span>SETLIST</span><b>' + esc(DV.sets[DV.setShown].name) + '</b><span>' + DV.sets[DV.setShown].rigs.length + ' Rig · FS1 진입 · FS2/FS3 이동 · FS1 길게 All Rigs</span></div>' : '';
     return '<div class="s-tb">' + sb('menu', SVGI.menu, { cls: 's-ic', lab: '메뉴 (왼쪽 위)' }) +
-      '<span class="s-cpu" title="CPU 사용률: 기기 화면에서만 확인 (S-02)"><span>CPU <em>–%</em></span><i></i></span><span class="s-wl" aria-hidden="true">' + SVGI.bt + SVGI.wifi + '</span>' +
+      '<span class="s-wl" aria-hidden="true">' + SVGI.bt + SVGI.wifi + '</span>' +
       '<span class="s-rig' + (DV.ui.focus === 'rig' ? ' foc' : '') + '" style="--rc:' + x.col + '">' + sb('prev', '◀', { cls: 's-ic sm', lab: '이전 Rig' }) +
       '<button type="button" class="s-name" data-dv="rigname" aria-label="Rig ' + esc(x.name) + (DV.star ? ' 저장 안 됨' : '') + ' · 탭 선택, 두 번 탭 이름 바꾸기, 아래로 끌기 Rig 목록"><b>' + esc(x.name) + '</b>' + (DV.star ? '<span class="star" aria-hidden="true">*</span>' : '') + '</button>' +
       sb('next', '▶', { cls: 's-ic sm', lab: '다음 Rig' }) + '</span>' +
@@ -1629,7 +1630,7 @@
       sb('tail', 'TAIL', { cls: 's-tail', on: !!x.tail, lab: 'TAIL (Rig 잔향 이어짐)' }) + sb('pathmenu', SVGI.path, { cls: 's-ic', lab: '신호 경로 (지금 ' + pathOf().name + ')', on: DV.ui.pop === 'path' }) + '</div>' +
       '<div class="s-mid' + (pathOf().split ? '' : ' st') + '"><button type="button" class="s-io in" data-dv="in" aria-label="IN · 두 번 탭: Input Settings"><b>IN</b><span class="lk' + (x.io.lock ? ' on' : '') + '">' + SVGI.lock + '</span></button>' +
       '<div class="s-pathwrap">' + pathGrid() + '</div></div>' +
-      '<div class="s-r3"><span class="s-st" title="' + esc(st.why) + '">' + stLabel(st) + '</span>' + tailChip() + '<span class="grow"></span>' +
+      '<div class="s-r3">' + tailChip() + '<span class="grow"></span>' +
       '<button type="button" class="s-io out" data-dv="out" aria-label="OUT · 두 번 탭: Output Settings"><b>OUT</b>' + SVGI.rings + '<span class="om" aria-hidden="true"><i style="width:' + ol.v + '%"></i></span></button></div>' +
       setl + popMenu() + '</div>';
   }
@@ -2008,13 +2009,13 @@
     return e;
   }
   // ------------------------------------------------ render: the hardware, state strip, trace
-  function fsw(n, hl) { return '<button type="button" class="fsw" data-dfs="' + n + '" aria-label="풋스위치 ' + n + ' (길게: ' + hl + ')"><span class="cap" aria-hidden="true"></span><span class="hlab">' + hl + '</span></button>'; }
+  function fsw(n, hl) { return '<button type="button" class="fsw" data-dfs="' + n + '" aria-label="풋스위치 ' + n + ' (길게: ' + hl + ')"><span class="fsn" aria-hidden="true">' + n + '</span><span class="cap" aria-hidden="true"></span><span class="hlab">' + hl + '</span></button>'; }
   function leds() { return [1, 2, 3].map(function (n) { var f = fsInfo(n) || {}; return '<i class="led' + (f.lit ? ' lit' : '') + '" style="--fc:' + (f.col || '#3a3f47') + '"></i>'; }).join(''); }
   function hwPanel() {
     var vw = dvView();
     return '<section class="fp v-' + vw + '" id="dvfp" aria-label="가상 Flex Prime · ' + { dev: '기기 전체', scr: '화면 확대', sig: '신호 흐름' }[vw] + '">' +
       '<div class="fp-ctl"><div class="fp-knob"><span class="kc" id="dvknob" style="--a:' + (DV.main * 27 - 135) + 'deg" aria-hidden="true"></span><input type="range" id="dvmain" data-dvmain="1" min="0" max="10" step="1" value="' + DV.main + '" aria-label="MAIN 노브 · Main·Phones 출력 음량"><b>MAIN <output id="dvmainv">' + DV.main + '</output></b></div>' +
-      '<div class="fp-enc">' + sb('enc', '⟲', { a: -1, cls: 'ek', lab: '엔코더 왼쪽으로' }) + sb('encp', 'PUSH', { cls: 'ep', lab: '엔코더 누르기' }) + sb('enc', '⟳', { a: 1, cls: 'ek', lab: '엔코더 오른쪽으로' }) + '<b>ENCODER</b></div></div>' +
+      '<div class="fp-enc">' + sb('enc', '⟲', { a: -1, cls: 'ek', lab: '엔코더 왼쪽으로' }) + sb('encp', '', { cls: 'ep', lab: '엔코더 누르기 (Enter)' }) + sb('enc', '⟳', { a: 1, cls: 'ek', lab: '엔코더 오른쪽으로' }) + '<b>ENCODER</b></div></div>' +
       '<div class="fp-scr"><div class="scr' + (sigShown() ? ' is-sig' : '') + '" id="dvscr">' + scrOrSig() + '</div></div>' +
       '<div class="fp-exp"><div class="pedal" id="dvpedal" style="--p:' + DV.expPos + '"><span class="pd" aria-hidden="true"><i></i></span><input type="range" id="dvexp" data-dvexp="1" min="0" max="100" step="1" value="' + DV.expPos + '" aria-label="익스프레션 페달 · 힐 0 %, 토 100 %"></div>' +
       sb('toe', 'TOE', { cls: 'toe', lab: '토 스위치 (끝까지 밟고 더 누르기)' }) + '<output id="dvexpv">EXP ' + DV.expSide + ' · ' + DV.expPos + '%</output></div>' +
@@ -3288,7 +3289,7 @@
     var pf = perfOf(r), p = pf.base || {};
     var meta = [p.key, p.bpm ? '♩ = ' + p.bpm : '', p.meter].filter(Boolean).join(' · ');
     return '<div class="card"><div class="row" style="justify-content:space-between"><h3>구간·연주</h3>' + (pf.edited ? badge('이 휴대폰에서 고침', 'b-warn') : '') + '</div>' +
-      (pf.generic ? '<p class="small mut">범용 Rig · Scene 순서</p>' : '<p class="small mut">' + esc(meta || '키·템포 미확인') + (p.src ? ' · ' + esc(p.src) : '') + '</p>') +
+      (pf.generic ? '<p class="small mut">범용 Rig · Scene 순서</p>' : '<p class="small mut">' + esc(meta || '키·템포 미확인') + '</p>' + (p.src ? '<details class="src"><summary>출처</summary><p class="small mut">' + esc(p.src) + '</p></details>' : '')) +
       (p.note ? '<p class="small">' + esc(p.note) + '</p>' : '') +
       (function () { var f = r.footswitch || {}, g = actualFs(r); return g.actual && (f.function !== g.function || f.fs2Hold !== g.fs2Hold || f.fs3Hold !== g.fs3Hold) ? '<div class="banner">스위치 안내 기준: 가상 기기 전역 설정 (' + esc(g.function + ', FS2 길게 ' + g.fs2Hold + ', FS3 길게 ' + g.fs3Hold) + ') · Rig 설계 가정 ' + esc([f.function, f.fs2Hold && 'FS2 길게 ' + f.fs2Hold, f.fs3Hold && 'FS3 길게 ' + f.fs3Hold].filter(Boolean).join(', ')) + '</div>' : ''; })() +
       '<ol class="secs">' + pf.sections.map(function (x, i) {
@@ -3342,7 +3343,7 @@
     var bk = scenePos(x.scene).bank || 'A';
     var dots = [1, 2, 3].map(function (n) {
       var q = r.scenes.filter(function (z) { return z.bank === bk && z.pos === n; })[0], col = q ? (LEDCOL[q.led] || RIGCOL[(n + 3) % 8]) : '#2a2a2e';
-      return '<i class="' + (!idle && n === go ? 'go' : '') + (hold && n === hold ? ' hold' : '') + '" style="--fc:' + col + ';--fi:' + inkOn(col) + '">FS' + n + '</i>';
+      return '<i class="' + (n === go ? (idle ? 'cur' : 'go') : '') + (hold && n === hold ? ' hold' : '') + '" style="--fc:' + col + ';--fi:' + inkOn(col) + '"><b>FS' + n + '</b><small>' + esc(q ? q.name : '—') + '</small></i>';
     }).join('');
     var how = idle ? '누르지 않음' : (fs === 'On Release' ? '뗄 때 전환 · 박자 앞에서 미리' : (fs === 'On Press' ? '밟는 순간 바뀜' : ''));
     return '<div class="press"><span class="fsr" aria-hidden="true">' + dots + '</span><span class="what"><b>' + esc(idle ? act : act + ' → ' + x.scene) + '</b><span>' +
@@ -3357,7 +3358,7 @@
     PLAY.i = Math.max(0, Math.min(PLAY.i, n - 1));
     var x = S[PLAY.i], nx = S[PLAY.i + 1], ns = nx ? null : nextSong(r);
     var bpm = REC.bpm[r.id] || base.bpm || (r.tempo && r.tempo.bpm) || null;
-    var head = [base.key, bpm ? '♩ ' + bpm : ''].filter(Boolean).join(' · ');
+    var head = [bpm ? '♩ ' + bpm : '', base.key].filter(Boolean).join(' · ');
     var meta = [x.pickup ? '<b>픽업</b> ' + esc(x.pickup) : '', x.pedal ? '<b>페달</b> ' + esc(x.pedal) : ''].filter(Boolean).join(' · ');
     var next = nx ? '<div class="w"><span>다음</span><b>' + esc(nx.name) + ' · ' + esc(nx.act === '유지' ? '유지' : nx.act) + '</b></div>'
       : (ns ? '<div class="w"><span>다음 곡 · 튜닝 ' + esc(String(ns.tuning || ns.r.tuning).replace(/\*\*/g, '')) + '</span><b>' + esc(ns.r.title) + '</b></div><a class="sbtn" href="' + H('play', ns.r.id) + '">다음 곡</a>'
@@ -3369,13 +3370,13 @@
       '<button type="button" class="sbtn" data-plock="1" aria-pressed="' + PLAY.locked + '">' + (PLAY.locked ? '잠김' : '잠금') + '</button></div>' +
       '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
       '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
-      '<div class="now" data-pnow="1"><div class="lbl">지금</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
+      '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
       (x.chords ? '<div class="chords">' + esc(x.chords) + '</div>' : '') + (x.roman ? '<div class="roman">' + esc(x.roman) + '</div>' : '') +
       (x.play ? '<div class="play">' + esc(x.play) + '</div>' : '') + (meta ? '<div class="meta">' + meta + '</div>' : '') +
       (x.bad ? '<div class="meta" style="color:#ff8a80">이 Bank로 전환 불가 · 구간 수정 필요</div>' : '') + '</div>' +
-      '<div class="nxt">' + next + '</div>' +
+      '<div class="ctl"><div class="nxt">' + next + '</div>' +
       '<div class="nav"><button type="button" class="sbtn" data-pprev="1"' + (PLAY.i === 0 || PLAY.locked ? ' disabled' : '') + '>이전</button><button type="button" class="sbtn go" data-pnext="1"' + (!nx || PLAY.locked ? ' disabled' : '') + '>다음</button></div>' +
-      '<div class="lockmsg" id="lockmsg">' + (PLAY.locked ? '잠김 · 화면 탭 무시 (페달·방향키 동작) · 잠김 단추 길게 눌러 해제' : '오른쪽 탭 다음 · 왼쪽 탭 이전 · 페이지 페달 사용 가능') + '</div></div>';
+      '<div class="lockmsg" id="lockmsg">' + (PLAY.locked ? '잠김 · 화면 탭 무시 (페달·방향키 동작) · 잠김 단추 길게 눌러 해제' : '오른쪽 탭 다음 · 왼쪽 탭 이전 · 페이지 페달 사용 가능') + '</div></div></div></div>';
   };
   function playStep(d) {
     var r = RIG[PLAY.id]; if (!r) return;
@@ -3514,9 +3515,11 @@
     var tabName = name === 'doc' || name === 'file' || name === 'find' ? '' : (name === 'play' || name === 'send' ? 'rig' : name);
     document.body.classList.toggle('wide', name === 'dev');
     $$('.tabs a').forEach(function (a) { if (a.getAttribute('data-tab') === tabName) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    var sr = $('.hdr .srch'); if (sr) { if (name === 'find') sr.setAttribute('aria-current', 'page'); else sr.removeAttribute('aria-current'); }
     hdrTitle();
     var sp = $('#view .seg button[aria-pressed=true]');
     if (sp && sp.parentNode.scrollWidth > sp.parentNode.clientWidth) sp.parentNode.scrollLeft = Math.max(0, sp.offsetLeft - sp.parentNode.offsetLeft - 24);
+    segFade();
     document.body.classList.remove('scrolled'); lastY = 0;
     if (name === 'play') startPlay();
     var anchor = UI.docAnchor; UI.docAnchor = '';
@@ -3526,6 +3529,17 @@
     }
     window.scrollTo(0, 0);
   }
+  // Segmented bars wider than the screen get a soft edge on the side where more options continue (v0.5.0).
+  function segFade(bar) {
+    var bars = bar ? [bar] : $$('#view .seg');
+    bars.forEach(function (g) {
+      var max = g.scrollWidth - g.clientWidth, x = g.scrollLeft;
+      var v = max <= 1 ? '' : x <= 1 ? 'end' : x >= max - 1 ? 'start' : 'both';
+      if (v) g.setAttribute('data-more', v); else g.removeAttribute('data-more');
+    });
+  }
+  document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('seg')) segFade(t); }, true);
+  window.addEventListener('resize', function () { segFade(); });
   // Redraw the open view in place (a button lower on the page keeps the page where it was).
   function redraw() { var y = window.scrollY || 0; route(); window.scrollTo(0, y); }
   function nav(h) {
