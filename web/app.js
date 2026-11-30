@@ -1,4 +1,4 @@
-/* app.js v0.5.3 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.5.4 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -500,7 +500,7 @@
         (r ? badge({ done: '완료', skip: '건너뜀', fail: '실패' }[r.st] || r.st, r.st === 'done' ? 'b-ok' : 'b-warn') : '') + '</a></li>';
     }).join('');
     var extra = cat === 'tone' ? '<li><a href="#learn--tones"><span class="grow"><b>음색 레시피 ' + D.tones.tones.length + '종</b><br><span class="small mut">클린 · 드라이브 · 리드/특수</span></span>›</a></li>' : '';
-    return '<h2>학습</h2>' + seg + '<p class="small mut">매뉴얼 원문 기준 ' + badge('DOCUMENT', 'b-doc') + ' · 실기와 다르면 진단 탭에 기록</p><ul class="list">' + extra + items + '</ul>';
+    return '<h2>학습</h2>' + seg + '<ul class="list">' + extra + items + '</ul>';
   };
 
   function seglearn(cat) {
@@ -606,40 +606,60 @@
     ['exp', 'EXP', /익스프레션|EXP|Expression|페달을|페달 위치|힐|토 끝/], ['toe', '토 스위치', /토 스위치|Toe Switch|토스위치/]];
   function ctlMap(text) {
     var on = {}, names = [];
-    CTL.forEach(function (c) { if (c[2].test(text)) { on[c[0]] = 1; names.push(c[1]); } });
+    CTL.forEach(function (c) { if (c[0] !== 'scr' && c[2].test(text)) { on[c[0]] = 1; names.push(c[1]); } });
     if (!names.length) return '';
     var hold = /길게|Hold|홀드/.test(text);
-    function cl(k) { return 'class="part' + (on[k] ? ' lit' : '') + '"'; }
-    function ring(k, x, y) { return hold && on[k] ? '<circle class="ring" cx="' + x + '" cy="' + y + '" r="14"/>' : ''; }
-    return '<svg class="ctlmap" viewBox="0 0 240 78" role="img" aria-label="' + esc('조작 위치: ' + names.join(', ') + (hold ? ', 1초 이상 길게' : '')) + '">' +
-      '<rect class="body" x="0" y="0" width="240" height="78" rx="10"/>' +
-      '<rect ' + cl('scr') + ' x="12" y="9" width="104" height="30" rx="3"/><circle ' + cl('enc') + ' cx="134" cy="24" r="9"/>' +
-      [['fs1', 30], ['fs2', 74], ['fs3', 118]].map(function (f) { return ring(f[0], f[1], 58) + '<circle ' + cl(f[0]) + ' cx="' + f[1] + '" cy="58" r="10"/>'; }).join('') +
-      '<rect ' + cl('exp') + ' x="160" y="9" width="68" height="60" rx="7"/><rect ' + cl('toe') + ' x="204" y="14" width="18" height="12" rx="3"/>' +
-      (hold ? '<text class="on" x="12" y="76">HOLD 1s+</text>' : '') + '</svg>';
+    function cl(k) { return 'part' + (on[k] ? ' lit' : ''); }
+    function lb(k, x, y, t) { return '<text class="lb' + (on[k] ? ' on' : '') + '" x="' + x + '" y="' + y + '" text-anchor="middle">' + t + '</text>'; }
+    var fs = [['fs1', 1, 96], ['fs2', 2, 156], ['fs3', 3, 216]];
+    var what = names.join(' · ') + (hold ? ' · 1초 이상 길게' : '');
+    return '<figure class="ctlfig"><svg class="ctlmap" viewBox="0 0 320 138" role="img" aria-label="' + esc('누를 곳: ' + what) + '">' +
+      '<rect class="body" x="0" y="0" width="320" height="138" rx="12"/>' +
+      '<rect class="scr" x="62" y="10" width="184" height="54" rx="5"/><text class="lb" x="154" y="42" text-anchor="middle">화면</text>' +
+      '<circle class="part" cx="31" cy="24" r="10"/><text class="lb" x="31" y="47" text-anchor="middle">MAIN</text>' +
+      '<circle class="' + cl('enc') + '" cx="31" cy="76" r="10"/>' + lb('enc', 31, 99, '엔코더') +
+      '<rect class="band" x="62" y="72" width="184" height="5" rx="2.5"/>' +
+      fs.map(function (f) {
+        return (hold && on[f[0]] ? '<circle class="ring" cx="' + f[2] + '" cy="102" r="16"/>' : '') + '<circle class="' + cl(f[0]) + '" cx="' + f[2] + '" cy="102" r="11"/>' + lb(f[0], f[2], 133, 'FS' + f[1]);
+      }).join('') +
+      '<rect class="' + cl('exp') + '" x="258" y="10" width="52" height="118" rx="8"/>' + lb('exp', 284, 80, '페달') +
+      '<rect class="' + cl('toe') + '" x="264" y="16" width="40" height="22" rx="4"/>' + lb('toe', 284, 31, '토') +
+      '</svg><figcaption>누를 곳 · <b>' + esc(what) + '</b></figcaption></figure>';
   }
+  function tutPath(html) { return html.replace(/ &gt; /g, ' <span class="sep">›</span> '); }
+  function tutDo(text) {
+    var h = tutPath(linkify(text)), k = h.indexOf(' = ');
+    return k > 0 ? h.slice(0, k) + ' <span class="eq">=</span> <b class="val">' + h.slice(k + 3) + '</b>' : h;
+  }
+  function filled(x) { return x && x !== '—' && x !== '-'; }
   function tutView(id) {
     var t = TUT[id];
     if (!t) return '<p>튜토리얼을 찾지 못했습니다.</p>';
-    var r = REC.tut[id] || {};
+    var r = REC.tut[id] || {}, done = 0;
     var steps = t.steps.map(function (s, i) {
       var k = id + ':' + (i + 1), st = REC.steps[k];
-      return '<li style="margin:10px 0"><div><b>' + (i + 1) + '.</b> ' + linkify(s.do) + (s.minFw ? ' ' + fwBadge(s.minFw) : '') + '</div>' + ctlMap(s.do) +
-        (s.ok && s.ok !== '—' && s.ok !== '-' ? '<div class="small">성공: ' + linkify(s.ok) + '</div>' : '') + (s.fail && s.fail !== '—' && s.fail !== '-' ? '<div class="small mut">안 되면: ' + linkify(s.fail) + '</div>' : '') +
-        '<div class="row" role="group" aria-label="단계 ' + (i + 1) + ' 결과">' + ['done', 'skip', 'fail'].map(function (v) {
-          return '<button type="button" class="btn sm" data-step="' + k + '" data-v="' + v + '" aria-pressed="' + (st === v) + '">' + { done: '했음', skip: '건너뜀', fail: '실패' }[v] + '</button>';
-        }).join('') + '</div></li>';
+      if (st === 'done') done++;
+      return '<li class="step' + (st ? ' is-' + st : '') + '"><span class="sn" aria-hidden="true">' + (st === 'done' ? '✓' : i + 1) + '</span><div class="sb">' +
+        '<p class="sdo">' + tutDo(s.do) + (s.minFw ? ' ' + fwBadge(s.minFw) : '') + '</p>' + ctlMap(s.do) +
+        (filled(s.ok) ? '<p class="sok">' + linkify(s.ok) + '</p>' : '') +
+        (filled(s.fail) ? (/금지|초기화|위험|주의/.test(s.fail) ? '<details class="sfail warn" open><summary>안 될 때 · 주의</summary>' : '<details class="sfail"><summary>안 될 때</summary>') + '<p>' + linkify(s.fail) + '</p></details>' : '') +
+        '<div class="sres" role="group" aria-label="' + (i + 1) + '단계 결과">' + ['done', 'skip', 'fail'].map(function (v) {
+          return '<button type="button" data-step="' + k + '" data-v="' + v + '" aria-pressed="' + (st === v) + '">' + { done: '완료', skip: '건너뜀', fail: '안 됨' }[v] + '</button>';
+        }).join('') + '</div></div></li>';
     }).join('');
-    return '<p><a href="' + H('learn', t.cat) + '">‹ ' + esc(CATS[t.cat]) + '</a></p><h2>' + esc(t.id + ' ' + t.title) + '</h2><div class="row">' + fwBadge(t.minFw) + badge(t.verify, 'b-doc') + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
-      '<div class="card"><dl class="kv"><dt>무엇</dt><dd>' + linkify(t.what) + '</dd><dt>왜</dt><dd>' + linkify(t.why) + '</dd><dt>실제 메뉴</dt><dd>' + linkify(t.menu) + '</dd></dl></div>' +
-      '<h3>단계별 조작</h3><ol class="list" style="list-style:none">' + steps + '</ol>' +
-      (t.values && t.values.length ? '<h3>값의 의미</h3><div class="card flat"><dl class="kv">' + t.values.map(function (v) { return '<dt>' + esc(v.name) + '</dt><dd>' + linkify(v.meaning) + (v.minFw ? ' ' + fwBadge(v.minFw) : '') + '</dd>'; }).join('') + '</dl></div>' : '') +
-      '<h3>예상 결과</h3><p>' + linkify(t.expect) + '</p>' +
-      (t.conflicts && t.conflicts.length ? '<h3>다른 기능과 충돌·주의</h3><ul>' + t.conflicts.map(function (c) { return '<li>' + linkify(c) + '</li>'; }).join('') + '</ul>' : '') +
-      '<h3>출처·검증</h3><p class="small">' + esc(t.sources.join(' · ')) + '<br>실기 항목: ' + (t.hw.length ? t.hw.map(function (h) { return linkify(h); }).join(', ') : '—') + '</p>' +
-      '<div class="card"><h3>이 튜토리얼 결과</h3><div class="row">' + ['done', 'skip', 'fail'].map(function (v) {
-        return '<button type="button" class="btn" data-tut="' + id + '" data-v="' + v + '" aria-pressed="' + (r.st === v) + '">' + { done: '완료', skip: '건너뜀', fail: '실패' }[v] + '</button>';
-      }).join('') + '</div><div class="field"><label for="tutnote">메모 (화면이 달랐던 점 등)</label><textarea id="tutnote" data-tutnote="' + id + '">' + esc(r.note || '') + '</textarea></div></div>';
+    return '<p><a href="' + H('learn', t.cat) + '">‹ ' + esc(CATS[t.cat]) + '</a></p><h2><span class="eyebrow">' + esc(t.id) + '</span>' + esc(t.title) + '</h2>' +
+      '<div class="row tut-tags">' + fwBadge(t.minFw) + badge(t.verify, 'b-doc') + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
+      '<p class="tut-lead">' + linkify(t.what) + '</p>' + (t.why ? '<p class="tut-why">' + linkify(t.why) + '</p>' : '') +
+      '<div class="tut-path"><span class="k">메뉴</span><span class="v">' + tutPath(linkify(String(t.menu || '').replace(/^메뉴\s*>\s*/, ''))) + '</span></div>' +
+      '<div class="row" style="justify-content:space-between;align-items:baseline"><h3 class="sech">순서</h3><span class="tut-prog">' + done + ' / ' + t.steps.length + ' 완료</span></div>' +
+      '<ol class="steps">' + steps + '</ol>' +
+      (filled(t.expect) ? '<h3 class="sech">끝나면</h3><p>' + linkify(t.expect) + '</p>' : '') +
+      (t.values && t.values.length ? '<h3 class="sech">설정값 뜻</h3><div class="card"><dl class="kv">' + t.values.map(function (v) { return '<dt>' + esc(v.name) + '</dt><dd>' + linkify(v.meaning) + (v.minFw ? ' ' + fwBadge(v.minFw) : '') + '</dd>'; }).join('') + '</dl></div>' : '') +
+      (t.conflicts && t.conflicts.length ? '<h3 class="sech">주의</h3><ul class="tut-warn">' + t.conflicts.map(function (c) { return '<li>' + linkify(c) + '</li>'; }).join('') + '</ul>' : '') +
+      '<details class="tut-src"><summary>출처 · 실기 확인 항목</summary><p class="small">' + esc(t.sources.join(' · ')) + '<br>실기 항목: ' + (t.hw.length ? t.hw.map(function (h) { return linkify(h); }).join(', ') : '—') + '</p></details>' +
+      '<div class="card"><h3>이 튜토리얼</h3><div class="sres wide" role="group" aria-label="튜토리얼 결과">' + ['done', 'skip', 'fail'].map(function (v) {
+        return '<button type="button" data-tut="' + id + '" data-v="' + v + '" aria-pressed="' + (r.st === v) + '">' + { done: '완료', skip: '건너뜀', fail: '안 됨' }[v] + '</button>';
+      }).join('') + '</div><div class="field"><label for="tutnote">메모 (기기 화면이 달랐던 점)</label><textarea id="tutnote" data-tutnote="' + id + '">' + esc(r.note || '') + '</textarea></div></div>';
   }
 
   // ------------------------------------------------------- tones
@@ -741,7 +761,7 @@
         return '<li><a href="' + H('rig', r.id) + '"><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist) + '</span><span class="who">' + esc(r.id) + ', ' + esc(r.role) + ', ' + esc(r.tempoText) + '</span></span>' +
           badge(s.verdict === 'STATIC PASS' ? 'PASS' : (s.verdict === 'FAIL' ? 'FAIL' : 'WARN'), s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn', s.verdict) + '<span class="chev" aria-hidden="true"></span></a></li>';
       }
-      return '<h2>Rig</h2><p class="small mut">모든 Rig ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' · 값은 시작값 [실험값]</p><h3>곡별 Rig</h3><ul class="setlist">' +
+      return '<h2>Rig</h2><h3>곡별 Rig</h3><ul class="setlist">' +
         D.rigs.filter(function (r) { return r.kind === 'song'; }).map(card).join('') + '</ul><h3 style="margin-top:18px">범용 Rig</h3><ul class="setlist">' +
         D.rigs.filter(function (r) { return r.kind !== 'song'; }).map(card).join('') + '</ul>';
     }
@@ -2015,7 +2035,7 @@
     var vw = dvView();
     return '<section class="fp v-' + vw + '" id="dvfp" aria-label="가상 Flex Prime · ' + { dev: '기기 전체', scr: '화면 확대', sig: '신호 흐름' }[vw] + '">' +
       '<div class="fp-ctl"><div class="fp-knob"><span class="kc" id="dvknob" style="--a:' + (DV.main * 27 - 135) + 'deg" aria-hidden="true"></span><input type="range" id="dvmain" data-dvmain="1" min="0" max="10" step="1" value="' + DV.main + '" aria-label="MAIN 노브 · Main·Phones 출력 음량"><b>MAIN <output id="dvmainv">' + DV.main + '</output></b></div>' +
-      '<div class="fp-enc">' + sb('enc', '⟲', { a: -1, cls: 'ek', lab: '엔코더 왼쪽으로' }) + sb('encp', '', { cls: 'ep', lab: '엔코더 누르기 (Enter)' }) + sb('enc', '⟳', { a: 1, cls: 'ek', lab: '엔코더 오른쪽으로' }) + '<b>ENCODER</b></div></div>' +
+      '<div class="fp-enc">' + sb('enc', '‹', { a: -1, cls: 'ek', lab: '엔코더 왼쪽으로 돌리기' }) + sb('encp', 'Enter', { cls: 'ep', lab: '엔코더 누르기 (Enter)' }) + sb('enc', '›', { a: 1, cls: 'ek', lab: '엔코더 오른쪽으로 돌리기' }) + '<b>ENCODER</b></div></div>' +
       '<div class="fp-scr"><div class="scr' + (sigShown() ? ' is-sig' : '') + '" id="dvscr">' + scrOrSig() + '</div></div>' +
       '<div class="fp-exp"><div class="pedal" id="dvpedal" style="--p:' + DV.expPos + '"><span class="pd" aria-hidden="true"><i></i></span><input type="range" id="dvexp" data-dvexp="1" min="0" max="100" step="1" value="' + DV.expPos + '" aria-label="익스프레션 페달 · 힐 0 %, 토 100 %"></div>' +
       sb('toe', 'TOE', { cls: 'toe', lab: '토 스위치 (끝까지 밟고 더 누르기)' }) + '<output id="dvexpv">EXP ' + DV.expSide + ' · ' + DV.expPos + '%</output></div>' +
@@ -3005,7 +3025,7 @@
   ];
   function diagString6() {
     var path = UI.tree || [];
-    var html = '<div class="banner"><b>검사 순서 안내</b> (원인 확률 아님 · 실측 0건) · 애매하면 측정 카드에 기록 후 다음 단계</div><div class="card">';
+    var html = '<div class="card"><p class="small mut" style="margin:0 0 4px">검사하기 쉬운 순서 (원인 확률 순 아님)</p>';
     var node = 1, i = 0, result = null;
     while (node && typeof node === 'number' && i < 5) {
       var t = TREE[node - 1], ans = path[i];
@@ -3484,7 +3504,7 @@
     var h = $('#view > h2'), t = $('#hdrttl');
     if (!t) return;
     var x = '';
-    if (h) { var c = h.cloneNode(true); $$('.mut,.badge', c).forEach(function (el) { el.remove(); }); x = c.textContent.trim(); }
+    if (h) { var c = h.cloneNode(true); $$('.mut,.badge,.eyebrow', c).forEach(function (el) { el.remove(); }); x = c.textContent.trim(); }
     t.textContent = x;
   }
   var lastY = 0;
