@@ -1,9 +1,10 @@
-# flexprime-rig-system v0.9.0
+# flexprime-rig-system v0.10.0
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.9.0** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
+- 상태: **v0.10.0** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
 - **휴대폰 매뉴얼 바로 열기: https://kshc11-art.github.io/investing/** (GitHub Pages, main 브랜치 기준 · 21 문서 1장)
+- v0.10.0: 이펙터 학습 18종류(원리·노브·조합·Flex Prime 적용·순서·직렬과 병렬) + 휴대폰 합성 시연음, 모델 67개 원본 장비 카드 (11 문서, 21 문서 6장)
 - v0.9.0: 탭 연습 악보를 alphaTab으로(채보 zip의 MusicXML, 리듬·벤딩·슬라이드 표시), 오선보는 기본 끔·설정에서 켬 (21 문서 5.3)
 - v0.8.0: Rig 하위 탭 8개 → 5개(Scene·블록·구간·페달·음량·점검), 음색 레시피 분류 단추와 신호 순서 한 줄, 아이패드 가로에서 두 열 배치 (21 문서 6·7장)
 - v0.7.0: 줄글 정리. 실기 체크 66개 짧은 제목, Rig 블록 탭 값 목록(이름·값·뜻 한 줄씩), 홈 장비 상태 접기, 기기 입력표 목록·파일 전송 설명 접기 (21 문서 7장)
@@ -77,6 +78,7 @@ data/block_params_community.json 블록 136개 파라미터 키·범위 (커뮤�
 data/midi_cc.json               MIDI CC 85개 (공식 매뉴얼)
 data/songs.json                 곡 정보·Scene 음량 목표·큐·구간(perform)·세트리스트 (단일 원천)
 data/presets.json               공통 블록 프리셋 (PRE-LOW·ROOM-THR·LEAD+3 …)
+data/param_glossary.json        파라미터 뜻 + 이펙터 학습(lessons) + 원본 장비 카드(origins)
 data/checks.json                체크 표 E·H·S·X·N·M 82개 (04·16·18·19·20·25 표의 원천, 목록용 짧은 제목 t)
 data/troubles.json              문제 해결 35개 (24 문서 표의 원천)
 data/tutorials.json             튜토리얼 24개 + 빠른 설정 (07 문서 12장·웹 배우기)

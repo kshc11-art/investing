@@ -1,6 +1,6 @@
-# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v0.9.0)
+# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v0.10.0)
 
-- 문서 버전: v0.9.0 (2026-12-01), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
+- 문서 버전: v0.10.0 (2026-12-01), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
 - 수록 모델: **119개** (이펙트 분류, 아래 표 행 수에서 계산), 파라미터 카탈로그가 있는 모델 118개
 - 필드 구분
   - 모델 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07]
@@ -11,12 +11,40 @@
   - 쓰는 Rig: rigs/*.rigdesign.json에서 자동 집계, 메모: 프로젝트 사용 조언 [추론]
 - 앰프·캐비닛·마이크·IR은 12 문서, 웹 매뉴얼 배우기 > 이펙터 사전에서 검색·비교
 
+## 이펙터 학습 과정 (v0.10.0, 웹 학습 > 이펙터 학습)
+
+- 원천: `data/param_glossary.json` lessons, 종류마다 하는 일·노브·체인 위치·조합·Flex Prime 적용·시연음(휴대폰 합성 원리음), 순서·직렬·병렬은 별도 화면 (근거는 09 문서)
+
+| 종류 | 한 줄 | 블록 수 | 시연음 |
+|---|---|---|---|
+| 컴프레서 | 큰 소리는 누르고 작은 소리는 올려 연주를 고르게 만드는 블록 | 6 | 가벼운 압축 (COMP-ROSS 정도), 강한 압축: 어택이 눌리고 길게 |
+| 부스트 | 음색은 거의 두고 신호를 키워 앰프를 더 세게 치는 블록 | 2 | 약한 부스트, 강한 부스트: 서스테인 증가 |
+| 오버드라이브 | 앰프가 살짝 찌그러지는 느낌을 만드는 낮은~중간 게인 페달 | 16 | 가벼운 크런치 (K Drive 정도), 진한 오버드라이브 리프 |
+| 디스토션 | OD보다 강하게 잘라 두껍고 압축된 소리를 만드는 블록 | 8 | RAT 계열 디스토션 리프, 밝은 디스토션 코드 |
+| 퍼즈 | 신호를 사각파에 가깝게 만들어 굵고 긴 서스테인을 내는 블록 | 3 | 두꺼운 퍼즈 리프 (D09 값), 퍼즈 솔로 |
+| EQ | 주파수 대역별 음량을 깎거나 올려 음색을 다듬는 블록 | 10 | 저역을 줄인 리프 (PRE-LOW 느낌), 중역을 올린 리드 (LEAD+3 느낌) |
+| 와우·필터 | 공진 필터를 움직여 '와' 하는 모음 같은 소리를 내는 블록 | 8 | 반쯤 밟은 와우 리드, 피킹으로 움직이는 오토와우 |
+| 피치·옥타브 | 원음의 음정을 옮기거나 옥타브·화음을 더하는 블록 | 8 | 옥타브 아래 겹침 (Octaves), 옥타브 위 겹침 (Octaves Up) |
+| 코러스 | 살짝 늦고 음정이 흔들리는 복사음을 섞어 넓고 반짝이게 | 7 | 얕은 클린 코러스 (C2 Chorus 값), 깊은 코러스: 음정 흔들림 |
+| 플랜저 | 아주 짧은 지연을 움직여 쓸어 올리는 제트기 소리를 만드는 블록 | 4 | 느린 플랜저 (MOTP 값), 강한 공진 플랜저 |
+| 페이저 | 위상을 비튼 복사음을 섞어 부드럽게 휘도는 소리를 만드는 블록 | 5 | 느린 페이저 코드, 빠른 페이저 리프 |
+| 트레몰로·비브라토·로터리 | 음량·음정·좌우 위치를 주기적으로 흔드는 블록 | 7 | 트레몰로: 음량이 박자처럼 흔들림, 로파이 비브라토 (ANNIE 값) |
+| 딜레이 | 원음을 일정 시간 뒤 반복해 메아리와 박자감을 더하는 블록 | 14 | 점8분 딜레이 리드 (110 BPM, YOU), 8분 테이프 에코 (87 BPM, LEMON) |
+| 리버브 | 반사된 잔향을 더해 공간의 크기와 거리를 만드는 블록 | 7 | Hall 잔향: 멀고 넓은 공간, 스프링 리버브 클린 (C02 느낌) |
+| 볼륨·스웰·게이트·홀드·피드백 | 음의 시작·끝·유지를 조절해 연주 표정을 바꾸는 블록 | 8 | 어택을 지운 스웰 (Autoswell), 게이트로 끊는 리프 |
+| 앰프 | 프리앰프 포화·톤스택·파워앰프를 담은 음색의 중심 블록 | 19 | 낮은 앰프 게인: 클린~엣지 (근사), 높은 앰프 게인: 하이게인 채널 (근사) |
+| 캐비닛·IR·마이크 | 스피커와 마이크 응답을 입혀 앰프 소리를 녹음된 소리로 만드는 블록 | 13 | 마이크 가까이: 밝고 직접적, 마이크 멀리: 부드럽고 공간감 |
+| 신스·리듬 (Hybrid Synth·오르간·EP·Kill Seq·Splicer) | 기타 음정을 추적해 신스를 울리거나 박자로 소리를 자르는 블록 | 6 | 패드처럼 부푸는 시작 (신스 패드 근사), 박자로 끊는 게이트 (Kill Seq 근사) |
+
+- 원본 장비 카드: 67개 모델 (`data/param_glossary.json` origins, 출처 01 문서 S110~), 각 모델 아래 '원본' 줄
+
 ## OVERDRIVE (18개)
 
 ### Jimmy OD
 
 - Inspired by: MXR® Timmy · 펌웨어 5.0.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: YOU
 - 메모: 투명한 OD, 리드 추가 게인 (5.0.0~)
+- 원본: Paul Cochrane Timmy (2000년대) · MXR 미니 판 CSP027, 원음을 크게 바꾸지 않는 투명형 오버드라이브. 저역·고역을 깎기만 하는 EQ가 특징 (S131, S124, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -30,6 +58,7 @@
 
 - Inspired by: MXR® Duke of Tone · 펌웨어 5.0.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE, MASTER-D, YOU
 - 메모: 부스트·OD 겸용, 리듬 드라이브 (5.0.0~)
+- 원본: MXR Duke of Tone (2022, Analog Man 공동 개발), King of Tone(블루스브레이커 계열) 한 채널을 작은 케이스에 담은 투명한 드라이브 (S132, S124, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -41,6 +70,7 @@
 ### Anxiety OD
 
 - Inspired by: Fulltone® OCD · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Fulltone OCD (2000년대 중반), 앰프 같은 크런치부터 하이게인까지 넓은 범위의 드라이브. 마샬 느낌으로 자주 비유됨 (S133, S124, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -52,6 +82,7 @@
 ### Anxiety OD V2
 
 - Inspired by: Fulltone® OCD (HeadRush® Mod) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Fulltone OCD를 HeadRush가 변형한 판 (실물 원본 없음), Anxiety OD의 HeadRush 변형판. 바뀐 점은 공개 자료에 없음 (S133, 확인 수준 none)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -63,6 +94,7 @@
 ### B2 Drive
 
 - Inspired by: Boss® BD-2 Blues Driver · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: BOSS BD-2 Blues Driver (1995), 진공관 앰프 같은 반응의 블루스 오버드라이브. 기타 볼륨과 피킹 세기에 민감 (S112, S125, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -73,6 +105,7 @@
 ### Budda OM OD
 
 - Inspired by: Budda® OM OD · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Budda OM Overdrive (2013년 NAMM 발표 페달 라인), 가벼운 빈티지 드라이브부터 퍼즈 같은 하이게인까지 가는 중역 중심 드라이브 (S136, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -83,6 +116,7 @@
 ### Budda ZenMan
 
 - Inspired by: Budda ® ZenMan · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Budda ZenMan OD/Boost (2013, 같은 이름의 2006년 진공관 판과는 다름), 오버드라이브와 독립된 부스트를 한 케이스에 담은 2-in-1 페달 (S136, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -97,6 +131,7 @@
 ### D250 Drive
 
 - Inspired by: DOD® Overdrive Preamp 250 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: DOD Overdrive Preamp 250 (1970년대), 741 옵앰프와 다이오드 두 개뿐인 단순한 회로의 거친 드라이브. 톤 노브가 없음 (S134, S124, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -106,6 +141,7 @@
 ### Green JRC-OD
 
 - Inspired by: Ibanez® TS808 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Ibanez TS808 Tube Screamer (1979, JRC4558 옵앰프), 중역이 앞으로 나오는 부드러운 오버드라이브. 앰프 앞 부스트의 표준 (S110, S124, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -116,6 +152,7 @@
 ### Greener
 
 - Inspired by: Maxon®/Ibanez® Tube Screamer (Revalver® Mod) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Maxon/Ibanez Tube Screamer 계열의 ReValver 변형판 (실물 원본 없음), Tube Screamer를 ReValver 플러그인이 변형한 모델. 원판 성격은 Green JRC-OD 참고 (S110, 확인 수준 none)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -126,6 +163,7 @@
 ### Greener Lite
 
 - Inspired by: Maxon®/Ibanez® Tube Screamer (Revalver® Mod) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Tube Screamer 계열 ReValver 변형판의 간소형 (실물 원본 없음), Greener에서 톤 노브를 뺀 간단한 판 (S110, 확인 수준 none)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -146,6 +184,7 @@
 
 - Inspired by: Klon® Centaur · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: CORE-ALT-LITE, CORE-ALT-LITE-6, LEMON, LEMON-DT
 - 메모: 가벼운 크런치·부스트
+- 원본: Klon Centaur (1994년 말, Bill Finnegan), 원음을 해치지 않는 투명한 오버드라이브·부스트로 유명. 앰프를 밀어 주는 용도로 많이 씀 (S110, S160, S124, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -156,6 +195,7 @@
 ### S1 Drive
 
 - Inspired by: Boss® SD-1 Super Overdrive · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: BOSS SD-1 Super OverDrive (1981), TS 계열과 비슷한 중역 드라이브. 비대칭 클리핑으로 조금 더 거칠고 밝음 (S112, S124, S125, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -166,6 +206,7 @@
 ### Sher'ff
 
 - Inspired by: Marshall® Guv'nor · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Marshall The Guv'nor (1988년 말, 영국 생산 원판), 마샬 앰프 소리를 페달에 담으려 한 초기 '앰프 인 박스' 디스토션 (S110, S162, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -178,6 +219,7 @@
 ### Treble Booster
 
 - Inspired by: Dallas® Rangemaster Treble Booster · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Dallas Rangemaster Treble Booster (1960년대 중반), 게르마늄 트랜지스터 하나로 고역을 밀어 주는 부스터. 브라이언 메이·토니 아이오미의 앰프 앞 부스트 (S110, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -186,6 +228,7 @@
 ### White Boost
 
 - Inspired by: Xotic® RC Booster · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Xotic RC Booster (2000년대), 약 20 dB 클린 부스트에 능동 2밴드 EQ를 더한 부스터 (S135, S124, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -197,6 +240,7 @@
 ### Glorious Drive
 
 - Inspired by: JHS® Morning Glory · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: JHS Morning Glory (2010년대, Marshall Bluesbreaker 페달 계열), 블루스브레이커 계열의 투명하고 헤드룸 많은 드라이브 (S159, S124, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -211,6 +255,7 @@
 ### 8-BIT CRUSH
 
 - Inspired by: OTO® Biscuit · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: OTO Machines Biscuit (2010년 전후, 하드웨어는 2013년 단종), 실제 8비트 변환기로 소리를 거칠게 부수는 로파이 효과기. 비트별 스위치로 유명 (S138, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -237,6 +282,7 @@
 ### B DIST 7000
 
 - Inspired by: Darkglass® Microtubes B7K Ultra V2 Bass Preamp · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Darkglass Microtubes B7K Ultra v2 (베이스 프리앰프·드라이브), 베이스 원음과 찌그러진 소리를 섞어 저역을 살리는 현대 메탈 베이스 톤의 표준 (S137, S124, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -256,6 +302,7 @@
 ### Black Death
 
 - Inspired by: ProCo® Rat · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Pro Co RAT (1978), LM308 옵앰프의 거친 디스토션. 그런지·펑크부터 퍼즈 같은 소리까지 폭넓음 (S110, S124, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -266,6 +313,7 @@
 ### BLACK OP
 
 - Inspired by: ProCo® Rat · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Pro Co RAT (1978) [Black Death와 같은 원본 표기], LM308 옵앰프의 거친 디스토션. 그런지·펑크부터 퍼즈 같은 소리까지 폭넓음 (S110, S124, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -276,6 +324,7 @@
 ### D1 Distortion
 
 - Inspired by: Boss® DS-1 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: BOSS DS-1 Distortion (1978), 가장 많이 팔린 디스토션 중 하나. 단단하고 공격적인 하드 클리핑 (S112, S110, S124, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -297,6 +346,7 @@
 ### MX Dist
 
 - Inspired by: MXR® Distortion · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: MXR Distortion+ (1970년대), 노브 두 개뿐인 단순한 디스토션. 게르마늄 다이오드의 부드럽게 눌린 느낌 (S134, S124, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -307,6 +357,7 @@
 
 - Inspired by: Dunlop® JH-OC1 Octavio · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
 - 메모: 옥타브 업 퍼즈, 옥타브 느낌이 필요한 리프
+- 원본: Dunlop JH-OC1 Octavio (Roger Mayer Octavia 1967 재현), 1옥타브 위 음이 섞여 나오는 퍼즈. 지미 헨드릭스의 솔로 소리로 유명 (S139, S124, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -317,6 +368,7 @@
 
 - Inspired by: Dunlop® Fuzz Face · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ASSASSIN
 - 메모: 빈티지 퍼즈, 솔로용
+- 원본: Dallas Arbiter Fuzz Face (1966), 트랜지스터 2개짜리 둥근 퍼즈. 기타 볼륨만 줄여도 깨끗해지는 반응으로 유명 (S110, S124, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -337,6 +389,7 @@
 
 - Inspired by: EHX® Big Muff Pi · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, MASTER-D, MOTP
 - 메모: 두꺼운 퍼즈, Muse 계열 퍼즈 근사(Fuzz Factory 모델 없음)
+- 원본: Electro-Harmonix Big Muff Pi V1 'Triangle' (1969년 말~1973년경), 두꺼운 서스테인과 중역이 파인 벽 같은 퍼즈. 길게 끄는 리드와 두꺼운 코드로 유명 (S115, S110, S124, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -349,6 +402,7 @@
 ### Acoustic Sim
 
 - Inspired by: Boss® Acoustic Simulator · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: BOSS AC-2 Acoustic Simulator (1997) [추론: HeadRush는 형번 없이 표기], 일렉 기타 소리를 통기타처럼 바꾸는 컴팩트 페달 (S130, S112, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -462,6 +516,7 @@
 ### Promise EQ
 
 - Inspired by: Providence® DBS-1 Bass EQ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Providence DBS-1 Dual Bass Station (2010년대, 2채널 베이스 프리앰프), 베이스용 2채널 프리앰프. 채널마다 3밴드 EQ와 마스터를 따로 둬 두 소리를 전환 (S140, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -480,6 +535,7 @@
 ### 10 Freq EQ
 
 - Inspired by: MXR® M108 Ten Band EQ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: MXR M108 Ten Band EQ (10밴드 그래픽 EQ), 31.25 Hz~16 kHz 10밴드를 슬라이더로 올리고 깎는 페달형 그래픽 EQ (S141, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -500,6 +556,7 @@
 ### Budda Comp
 
 - Inspired by: Budda® Chakra Compessor · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Budda Chakra Compressor (2013), 1960년대 옵티컬 컴프레서 느낌을 노린 페달 컴프 (S136, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -526,6 +583,7 @@
 
 - Inspired by: Ross® Compressor · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE, ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, LEMON, LEMON-DT, MASTER-D, YOU
 - 메모: 상시 컴프의 기본값, 클린 아르페지오 균일화 (공통 프리셋 COMP-ROSS)
+- 원본: Ross Compressor (회색 케이스, 1970년대 후반 'Era 2'), MXR Dyna Comp를 손본 OTA 컴프. 클린 아르페지오를 고르게 펴고 길게 끄는 소리로 유명 (S161, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -609,6 +667,7 @@
 
 - Inspired by: EHX® Deluxe Memory Man · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: YOU
 - 메모: 모듈레이션 딜레이, Mode는 5.1.0 추가(카탈로그에 없음)
+- 원본: Electro-Harmonix Deluxe Memory Man (5노브 판, 1978~1980년경), BBD 아날로그 딜레이에 코러스·비브라토를 더한, 따뜻하고 흔들리는 에코의 대표작 (S151, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -626,6 +685,7 @@
 ### Budda Samsara Delay
 
 - Inspired by: Budda® Samsara Delay · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Budda Samsara Delay (2013), 20~600 ms의 빈티지 성격 딜레이. 톤으로 아날로그풍 어두움과 밝은 반복을 오감 (S136, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -661,6 +721,7 @@
 ### M104 Analog Delay
 
 - Inspired by: Moog® Moogerfooger MF104M Analog Delay · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Moog Moogerfooger MF-104M Analog Delay (2012, 2000년 MF-104 재발매), BBD 칩 4개로 최대 800 ms를 내는 Moog 아날로그 딜레이. LFO·드라이브 내장 (S152, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -677,6 +738,7 @@
 ### PITCH DELAY
 
 - Inspired by: Boss® PS-3 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: BOSS PS-3 Digital Pitch Shifter/Delay (1994), 피치 시프트와 딜레이를 한 페달에 담은 디지털 효과. 디튠·하모니·딜레이를 모드로 고름 (S130, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -713,6 +775,7 @@
 ### REVERSE DELAY
 
 - Inspired by: Boss® DD-5 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: BOSS DD-5 Digital Delay 리버스 모드 (1990년대), 반복음을 거꾸로 재생해 음이 빨려 들어오는 듯한 리버스 딜레이를 페달 하나로 낸 모델 (S130, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -740,6 +803,7 @@
 
 - Inspired by: Maestro® Echoplex EP-3 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE, ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, LEMON, LEMON-DT, MASTER-D, MOTP
 - 메모: 기본 딜레이, Sync 시 점8분음표는 3/16 표기
+- 원본: Maestro Echoplex EP-3 (1970년대, 트랜지스터식 테이프 에코), 테이프 루프 에코의 대표작. 반복음이 갈수록 어두워지고 흔들리며, 내장 프리앰프의 색도 유명 (S153, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -757,6 +821,7 @@
 ### Time Warp
 
 - Inspired by: Digitech® Space Station (Warp Mode) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: DigiTech XP300 Space Station (1990년대) Warp 모드, Synth·Warp·Alien·Sonic 뱅크로 나뉜 실험적 공간계 페달의 Warp 모드 (S154, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -908,6 +973,7 @@
 ### SPRING REVERB
 
 - Inspired by: Fender® Spring Reverb · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Fender Reverb Unit 6G15 (1961, 진공관 외장 스프링 리버브), 서프 기타의 '찰랑' 하는 스프링 소리. 앰프 앞에 연결하는 외장 진공관 리버브 (S155, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -955,6 +1021,7 @@
 ### Budda Karma Chorus
 
 - Inspired by: Budda® Karma Chorus · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Budda Karma Chorus (2013), 코러스와 비브라토를 한 페달에 담고 둘을 섞을 수 있는 코러스 (S136, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -969,6 +1036,7 @@
 ### C2 Bass Chorus
 
 - Inspired by: Boss® CE-2B Bass Chorus · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: BOSS CE-2B Bass Chorus (1980년대 후반), CE-2 코러스를 베이스용으로 바꾼 모델. 효과음 비율을 노브로 조절 (S130, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -982,6 +1050,7 @@
 
 - Inspired by: Boss® CE-2 Chorus · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: CORE-ALT-LITE, CORE-ALT-LITE-6, MASTER-D, YOU
 - 메모: 얕은 클린 코러스
+- 원본: BOSS CE-2 Chorus (1979), 따뜻하고 부드러운 아날로그 BBD 코러스의 기준. 80년대 클린 톤의 대표 소리 (S130, S111, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -993,6 +1062,7 @@
 ### Chorus
 
 - Inspired by: Boss® CE-1 (Chorus Mode) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: BOSS CE-1 Chorus Ensemble 코러스 모드 (1976), 세계 첫 코러스 페달. 크고 무거운 전원 내장형으로 넓고 진한 코러스 (S130, S125, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1024,6 +1094,7 @@
 ### Dim Chorus
 
 - Inspired by: Boss® Waza Craft Dimension-C Chorus · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: BOSS DC-2W Dimension C Waza Craft (2010년대 후반, 1985년 DC-2 재현), 흔들림은 거의 느껴지지 않고 공간만 넓히는 '디멘션' 코러스. Roland SDD-320 계열 (S130, S125, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1113,6 +1184,7 @@
 ### Orange Phaser
 
 - Inspired by: MXR® Phase 90 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: MXR Phase 90 (1974), 노브 하나짜리 4단 페이저. 에디 밴 헤일런 초기 리드의 물결 소리로 유명 (S111, S124, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1134,6 +1206,7 @@
 ### Square-Phase
 
 - Inspired by: MXR® Phase 90 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: MXR Phase 90 (1974) [Orange Phaser와 같은 원본 표기], Orange Phaser와 같은 Phase 90 기반. 원본처럼 Speed 노브 하나만 있음 (S111, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1144,6 +1217,7 @@
 ### Stone Phaser
 
 - Inspired by: EHX® Small Stone · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Electro-Harmonix Small Stone (1974), OTA로 만든 4단 페이저. Color 스위치의 진한 소리로 유명한 70년대 대표 페이저 (S148, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1158,6 +1232,7 @@
 ### Tron Phaser
 
 - Inspired by: Mu-Tron® Phasor II · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Musitronics Mu-Tron Phasor II (1970년대), Mu-Tron III를 만든 회사의 페이저. 깊이와 되먹임을 조절하는 진한 위상 효과 (S149, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1172,6 +1247,7 @@
 ### Vibe Phaser
 
 - Inspired by: Shin-ei® Uni-Vibe · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Shin-ei Uni-Vibe (1968년 북미 발매, 설계 Fumio Mieda), 전구와 광센서로 움직이는 4단 위상 효과. 헨드릭스의 출렁이는 소리 (S150, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1215,6 +1291,7 @@
 ### Rotary
 
 - Inspired by: AIR® Rotary Module (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Leslie 회전 스피커 계열 흉내 [추론] (HeadRush 표기는 AIR Rotary 플러그인), 돌아가는 고역 혼과 저역 드럼으로 소리가 빙글빙글 도는 오르간 스피커 효과 (S125, 확인 수준 none)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1228,6 +1305,7 @@
 ### Tremolo
 
 - Inspired by: Boss® TR-2 Tremolo · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: BOSS TR-2 Tremolo (1997), 음색은 그대로 두고 음량만 주기적으로 흔드는 트레몰로. 60년대 앰프 내장 트레몰로 소리 (S130, S112, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1254,6 +1332,7 @@
 
 - Inspired by: Boss® CE-1 (Vibrato Mode) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE
 - 메모: 피치 비브라토, annie. 로파이 흔들림
+- 원본: BOSS CE-1 Chorus Ensemble 비브라토 모드 (1976), 세계 첫 코러스 페달 CE-1의 비브라토 쪽. 원음 없이 음정만 흔들어 물결 같은 소리 (S130, S125, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1286,6 +1365,7 @@
 
 - Inspired by: MXR® Cry Baby · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: CORE-ALT-LITE, CORE-ALT-LITE-6, MASTER-D
 - 메모: 와우, 위치 파라미터 이름은 덤프에 없음(16 문서 X-04)
+- 원본: Dunlop Cry Baby (GCB-95, 1966년 Thomas Organ 와우가 원형), 가장 흔한 와우 페달. 발로 공진 봉우리를 움직여 사람 목소리 같은 '와' 소리를 냄 (S111, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1295,6 +1375,7 @@
 ### Budda BudWah
 
 - Inspired by: Budda® BudWah · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Budda BudWah, 60년대 빈티지 와우 소리로 평가받는 Budda의 와우 페달 (S136, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1303,6 +1384,7 @@
 ### Env Filter
 
 - Inspired by: DOD® FX25 Envelope Filter · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: DOD FX25 Envelope Filter (1982~1997년경), 피킹 세기에 따라 필터가 열리는 오토 와우. 펑크 리듬과 베이스에 많이 씀 (S143, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1312,6 +1394,7 @@
 ### More Wah
 
 - Inspired by: Morley® Wah · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Morley 옵티컬 와우 (Pro Series 등, 1970년대~), 가변저항 대신 빛으로 움직이는 와우. 긁힘 잡음이 없고 볼륨 겸용 모델이 많음 (S144, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1321,6 +1404,7 @@
 ### Shine Wah
 
 - Inspired by: Vox® V486 · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Vox V846 (1967) / V847 재발매 (HeadRush 표기 V486은 오타로 보임), 초기 와우를 대표하는 Vox 와우. Cry Baby보다 부드럽고 목소리 같은 스윕 (S111, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1330,6 +1414,7 @@
 ### Tron Filter
 
 - Inspired by: Mu-Tron® III Envelope Filter · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Musitronics Mu-Tron III (1972, Mike Beigel), 처음으로 크게 성공한 엔벨로프 필터. 스티비 원더·부치 콜린스의 펑크 소리 (S142, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1344,6 +1429,7 @@
 ### White Bass Wah
 
 - Inspired by: Dunlop® Cry Baby 105Q Bass Wah · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: Dunlop Cry Baby 105Q Bass Wah, 베이스 저역은 남기고 중고역에만 와우를 거는 베이스용 와우 (S145, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1367,6 +1453,7 @@
 
 - Inspired by: Digitech® Whammy (Poliphonic) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: HYSTERIA
 - 메모: 폴리포닉 와미, Hysteria 코러스 피치 흔들기
+- 원본: DigiTech Whammy 화음 모드 (Whammy DT·5세대 Chords, 2010년대), 화음 전체를 트레들로 음정 이동하는 폴리포닉 Whammy 모드 (S146, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1384,6 +1471,7 @@
 
 - Inspired by: Digitech® Drop · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT
 - 메모: 가상 다운 튜닝 (모든 줄 함께), Refined/Legacy는 5.0.1~
+- 원본: DigiTech Drop (2010년대 중반) [연도 추론], 다시 조율하지 않고 반음~1옥타브 낮춰 연주하게 해 주는 폴리포닉 드롭 튠 페달 (S147, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1395,6 +1483,7 @@
 ### Harm
 
 - Inspired by: Digitech® Whammy (Harmony) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 원본: DigiTech Whammy 하모니 모드 (WH-1, 1989~), 원음 위아래에 고정 간격 음을 겹쳐 두 성부를 만드는 Whammy의 하모니 프리셋 (S146, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1407,6 +1496,7 @@
 
 - Inspired by: Boss® OC-2 Octave · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: HYSTERIA, MOTP
 - 메모: 옥타브 아래 (OC-2), 베이스 리프·저음 보강
+- 원본: BOSS OC-2 Octave (1982), 원음에 1옥타브·2옥타브 아래 음을 더해 베이스·신스 같은 두께를 만드는 옥타버 (S112, S125, 확인 수준 page)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1452,6 +1542,7 @@
 
 - Inspired by: Digitech® Whammy (Classic) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ASSASSIN, MASTER-D, MOTP
 - 메모: 와미 (+1 Oct·Dive 등), Auto-Engage로 페달을 쓸 때만 켬 (켜지는 조건은 [추론])
+- 원본: DigiTech Whammy (WH-1, 1989), 페달로 음정을 최대 2옥타브까지 실시간으로 올리고 내리는 피치 시프터의 원조 (S146, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1682,6 +1773,7 @@
 
 - Inspired by: Digitech® Crescendo · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT
 - 메모: 자동 볼륨 스웰, 바이올린처럼 어택 제거 (LEMON B1)
+- 원본: Crescendo Auto Swell 계열 (확인된 같은 이름 제품은 TC Electronic Crescendo) [추론], 피킹 어택을 지우고 음량을 서서히 올려 바이올린 같은 볼륨 스웰을 자동으로 만듦 (S156, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1707,6 +1799,7 @@
 
 - Inspired by: Electro-Harmonix® Freeze · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
 - 메모: 프리즈, 화음을 붙잡아 패드처럼
+- 원본: Electro-Harmonix Freeze Sound Retainer (2010년 전후) [연도 추론], 밟은 순간의 소리를 붙잡아 끝없이 늘리는 프리즈 페달. 드론 위 연주용 (S157, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1743,6 +1836,7 @@
 
 - Inspired by: Rocktron® Hush · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
 - 메모: 노이즈 게이트
+- 원본: Rocktron Hush 노이즈 리덕션 (1980년대~, 페달·랙 여러 판) [연도 추론], 음을 자르지 않고 잡음만 줄이려는 단일 경로(single-ended) 노이즈 리덕션의 대표 (S158, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|

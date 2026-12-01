@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.9.0 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.10.0 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -40,6 +40,7 @@ W15 v0.6.0 tab practice (synthetic transcription, not a user file): song list, l
     sections drawn, play moves the cursor, section jump, loop, speed, track, saved across reload, clear, full-screen
     mode ends on leaving; sound and files guide (six cards, links to the tab player and A04)
 W16 v0.9.0 alphaTab score in tab practice (zip with JSON + MusicXML): draws, cursor, sections, notation switch, track, no network
+W17 v0.10.0 effects course: lessons cover every effect model, demo cards, play / A-B / slider, chain page, model to lesson link
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -445,7 +446,7 @@ ROUTES = ["#home", "#learn--map", "#learn--first", "#learn--tut--F07", "#learn--
           "#find", "#doc--19", "#doc--07", "#file--sources-license-headrush-core-toolkit-txt", "#rig--HYSTERIA--cue",
           "#play--LEMON-DT", "#play--MASTER-D", "#send", "#send--HYSTERIA",
           "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--lab--tail", "#dev--lab--midi", "#dev--conn", "#dev--task--P01",
-          "#learn--advanced", "#learn--sound", "#tab", "#tab--YOU"]
+          "#learn--advanced", "#learn--sound", "#tab", "#tab--YOU", "#learn--fx", "#learn--fx--delay", "#learn--fx--chain"]
 VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab")
 RESERVED = ("settings", "sidebar", "customize", "upgrade", "downloads")
 
@@ -1338,6 +1339,49 @@ def w16(browser, kw):
     ctx.close()
 
 
+def w17(browser, kw):
+    """v0.10.0 effects course: list, every lesson renders with its demo cards, demo play / A-B / slider, chain page,
+    model page link back to its lesson, lessons cover every effect model of the catalogue."""
+    G = json.load(open(os.path.join(ROOT, "data", "param_glossary.json"), encoding="utf-8"))
+    L = G.get("lessons", {})
+    M = json.load(open(os.path.join(ROOT, "data", "flexprime_models.json"), encoding="utf-8"))["models"]
+    fx = [m["name"] for m in M if not any(x in m["section"] for x in ("AMP MODELS", "CABS", "CAB MODELS", "CAB MICS", "IMPULSE", "VOCAL"))]
+    mapped = [n for c in L.get("order", []) for n in L["cats"][c].get("models", [])]
+    ok(not [n for n in fx if n not in mapped], "W17 every effect model sits in one lesson: missing %s" % [n for n in fx if n not in mapped][:5])
+    ok(len(mapped) == len(set(mapped)), "W17 no model in two lessons")
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#learn--fx")
+    ok(page.locator(".fx-cats li").count() == len(L["order"]), "W17 lesson list shows %d kinds" % len(L["order"]))
+    for c in L["order"]:
+        go(page, "#learn--fx--" + c)
+        n = page.locator(".fx-demo").count()
+        ok(n == len(L["cats"][c].get("demo", [])) and n >= 1, "W17 %s: %d demo cards" % (c, n))
+        ok(L["cats"][c]["t"] in page.inner_text("#view h2"), "W17 %s title" % c)
+    go(page, "#learn--fx--delay")
+    page.click("[data-fx=play] >> nth=0")
+    page.wait_for_timeout(400)
+    ok(page.get_attribute("[data-fx=play] >> nth=0", "aria-pressed") == "true", "W17 demo plays")
+    page.click("[data-fx=ab][data-a='0'] >> nth=0")
+    ok(page.get_attribute("[data-fx=ab][data-a='0'] >> nth=0", "aria-pressed") == "true", "W17 A/B switch to the dry sound")
+    page.locator("[data-fxs] >> nth=0").fill("600")
+    page.wait_for_timeout(200)
+    page.click("[data-fx=play] >> nth=0")
+    ok(page.get_attribute("[data-fx=play] >> nth=0", "aria-pressed") == "false", "W17 demo stops")
+    page.click("[data-fx=play] >> nth=0")
+    go(page, "#learn--fx--chain")
+    ok(page.locator("[data-fx=play][aria-pressed=true]").count() == 0, "W17 leaving the lesson stops the demo")
+    ok(page.locator(".fx-part").count() == len(L["chain"]["parts"]), "W17 chain page shows every part")
+    ok(page.locator(".fx-split").count() >= 4, "W17 parallel builds drawn as split flows")
+    go(page, "#learn--model--k-drive")
+    ok(page.locator('#view a[href="#learn--fx--drive"]').count() == 1, "W17 model page links its lesson")
+    ok(not errs, "W17 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -1404,6 +1448,7 @@ def main():
             w14(browser, kw, R)
             w15(browser, kw, R)
             w16(browser, kw)
+            w17(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

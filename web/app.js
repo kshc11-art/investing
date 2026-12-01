@@ -1,4 +1,4 @@
-/* app.js v0.9.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.10.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -514,6 +514,7 @@
     if (p[0] === 'tone' && p[1]) return toneView(p[1]);
     if (p[0] === 'map') return mapView();
     if (p[0] === 'sound') return soundView();
+    if (p[0] === 'fx') return p[1] === 'chain' ? fxChainView() : (p[1] ? fxLesson(p[1]) : fxList());
     var cat = p[0] || 'first';
     var seg = seglearn(cat);
     var items = D.tutorials.tutorials.filter(function (t) { return t.cat === cat; }).map(function (t) {
@@ -529,7 +530,7 @@
   function seglearn(cat) {
     return '<div class="seg" role="group" aria-label="분류">' + D.tutorials.order.map(function (c) {
       return '<button type="button" data-go="' + H('learn', c) + '" aria-pressed="' + (c === cat) + '">' + esc(CATS[c]) + '</button>';
-    }).join('') + '<button type="button" data-go="#learn--effects" aria-pressed="false">이펙터 사전</button><button type="button" data-go="#learn--map" aria-pressed="' + (cat === 'map') + '">매뉴얼 지도</button></div>';
+    }).join('') + '<button type="button" data-go="#learn--fx" aria-pressed="' + (cat === 'fx') + '">이펙터 학습</button><button type="button" data-go="#learn--effects" aria-pressed="false">이펙터 사전</button><button type="button" data-go="#learn--map" aria-pressed="' + (cat === 'map') + '">매뉴얼 지도</button></div>';
   }
   // ------------------------------------------------------------ manual map (S01 v5.2.0 contents → where to learn it here)
   // [section, manual title, what it is, [[label, route or 'doc:<anchor of 07>' or 'doc<NN>:<anchor>']...], status, note]
@@ -733,6 +734,288 @@
       '<p class="small mut">출처: 공식 매뉴얼 v5.2.0 4.4.2 · 4.14 · 4.15 · 4.17.1 · 18 문서 · 모든 절차 ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</p>';
   }
 
+  // ------------------------------------------------------- effect demos (v0.10.0)
+  // Made in the browser: a plucked-string phrase (Karplus-Strong) through Web Audio nodes that show what an effect
+  // type does. Principle demos, not the Flex Prime's models or sound.
+  var FXD = { src: null, wet: null, dry: null, chain: null, id: '', key: '', set: {}, on: true, bufs: {} };
+  var FXPH = {
+    arp: { bpm: 96, len: 8, dec: 0.9965, br: 0.55, n: [[0, 'E3'], [0.5, 'B3'], [1, 'E4'], [1.5, 'G4'], [2, 'C3'], [2.5, 'G3'], [3, 'C4'], [3.5, 'E4'], [4, 'G2'], [4.5, 'D3'], [5, 'G3'], [5.5, 'B3'], [6, 'D3'], [6.5, 'A3'], [7, 'D4'], [7.5, 'F#4']] },
+    chords: { bpm: 96, len: 8, dec: 0.997, br: 0.5, n: [[0, 'E2 B2 E3 G3 B3 E4'], [2, 'C3 G3 C4 E4 G4'], [4, 'G2 D3 G3 B3 D4 G4'], [6, 'D3 A3 D4 F#4']] },
+    riff: { bpm: 110, len: 8, dec: 0.986, br: 0.75, pm: 1, n: [[0, 'E2'], [0.5, 'E2'], [1, 'E2 B2'], [1.5, 'E2'], [2, 'G2 D3'], [2.5, 'E2'], [3, 'A2 E3'], [3.5, 'E2'], [4, 'E2'], [4.5, 'E2'], [5, 'E2 B2'], [5.5, 'E2'], [6, 'D3 A3'], [6.5, 'C3 G3'], [7, 'B2 F#3'], [7.5, 'E2']] },
+    lead: { bpm: 80, len: 8, dec: 0.9993, br: 0.6, n: [[0, 'B4'], [1.5, 'D5'], [2, 'E5'], [4, 'G5'], [5, 'F#5'], [5.5, 'E5'], [6, 'D5']] }
+  };
+  function fxMidi(nm) { var m = /^([A-G])(#|b)?(\d)$/.exec(nm), base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]]; return 12 * (Number(m[3]) + 1) + base + (m[2] === '#' ? 1 : (m[2] === 'b' ? -1 : 0)); }
+  function fxOnsets(ph) { var p = FXPH[ph]; return p.n.map(function (x) { return x[0] * 60 / p.bpm; }); }
+  // one buffer per phrase (and per octave shift), normalised
+  function fxBuf(ac, ph, shift) {
+    var key = ph + ':' + (shift || 0) + ':' + ac.sampleRate;
+    if (FXD.bufs[key]) return FXD.bufs[key];
+    var p = FXPH[ph], sr = ac.sampleRate, beat = 60 / p.bpm, len = Math.ceil((p.len * beat + 0.05) * sr), out = new Float32Array(len), peak = 0, i;
+    p.n.forEach(function (ev) {
+      ev[1].split(' ').forEach(function (nm, k) {
+        var f = 440 * Math.pow(2, (fxMidi(nm) + (shift || 0) - 69) / 12), N = Math.max(2, Math.round(sr / f)), ring = new Float32Array(N), idx = 0;
+        var t0 = Math.floor((ev[0] * beat + k * 0.012) * sr), n = Math.min(len - t0, Math.floor((p.pm ? 0.35 : 3.2) * sr)), vel = 0.6 + 0.4 * Math.random();
+        for (i = 0; i < N; i++) ring[i] = (Math.random() * 2 - 1) * vel;
+        for (i = 1; i < N; i++) ring[i] = ring[i] * p.br + ring[i - 1] * (1 - p.br);
+        for (i = 0; i < n; i++) { var a = ring[idx], b = ring[(idx + 1) % N]; ring[idx] = p.dec * 0.5 * (a + b); out[t0 + i] += a * (p.pm && i > 0.25 * sr ? Math.max(0, 1 - (i - 0.25 * sr) / (0.1 * sr)) : 1); idx = (idx + 1) % N; }
+      });
+    });
+    for (i = 0; i < len; i++) peak = Math.max(peak, Math.abs(out[i]));
+    var buf = ac.createBuffer(1, len, sr), d = buf.getChannelData(0);
+    for (i = 0; i < len; i++) d[i] = out[i] / (peak || 1) * 0.7;
+    FXD.bufs[key] = buf;
+    return buf;
+  }
+  function fxIR(ac, secs, bright, spring) {
+    var sr = ac.sampleRate, n = Math.floor(secs * sr), ir = ac.createBuffer(2, n, sr), c, i;
+    for (c = 0; c < 2; c++) {
+      var d = ir.getChannelData(c), lp = 0;
+      for (i = 0; i < n; i++) {
+        var t = i / sr, e = Math.pow(1 - i / n, 2.2), x = (Math.random() * 2 - 1);
+        lp = lp + (x - lp) * (bright - 0.5 * bright * (i / n));
+        d[i] = (spring ? lp * 0.6 + 0.4 * Math.sin(2 * Math.PI * (900 + 2400 * Math.exp(-t * 9)) * t) * Math.random() : lp) * e;
+      }
+    }
+    return ir;
+  }
+  function fxCurve(k, kind) {
+    var n = 2048, c = new Float32Array(n), i, x;
+    for (i = 0; i < n; i++) {
+      x = i * 2 / (n - 1) - 1;
+      if (kind === 'hard') c[i] = Math.max(-0.7, Math.min(0.7, x * k)) / 0.7;
+      else if (kind === 'fuzz') c[i] = x > 0 ? Math.min(1, x * k) : Math.max(-0.55, x * k * 0.8) / 0.55 * 0.8;
+      else if (kind === 'rect') c[i] = Math.abs(x) * 2 - 0.6;
+      else c[i] = Math.tanh(k * x) / Math.tanh(k);
+    }
+    return c;
+  }
+  // build one effect: returns {i, o, set(k, v), stop()}
+  function fxBuild(ac, id, set, ph) {
+    var I = ac.createGain(), O = ac.createGain(), stops = [], up = {};
+    function bq(type, f, q, g) { var b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q !== undefined) b.Q.value = q; if (g !== undefined) b.gain.value = g; return b; }
+    function chain(list) { for (var i = 0; i < list.length - 1; i++) list[i].connect(list[i + 1]); return list; }
+    function lfo(rate, amt, target) { var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = rate; g.gain.value = amt; o.connect(g); g.connect(target); o.start(); stops.push(o); return { o: o, g: g }; }
+    function cab() { return chain([bq('highpass', 90, 0.7), bq('peaking', 2400, 1, 3), bq('lowpass', 5200, 0.7)]); }
+    function shaper(k, kind) { var w = ac.createWaveShaper(); w.curve = fxCurve(k, kind); w.oversample = '4x'; return w; }
+    function mixer(dry, wet) { var d = ac.createGain(), w = ac.createGain(); d.gain.value = dry; w.gain.value = wet; I.connect(d); d.connect(O); w.connect(O); return { d: d, w: w }; }
+    var S = function (k, dflt) { return set[k] !== undefined ? Number(set[k]) : dflt; }, now = ac.currentTime;
+    if (id === 'comp') {
+      var cp = ac.createDynamicsCompressor(), mk = ac.createGain();
+      up.amount = function (v) { cp.threshold.value = -8 - v * 0.4; cp.ratio.value = 2 + v * 0.14; mk.gain.value = Math.pow(10, (v * 0.05) / 20); };
+      cp.attack.value = 0.01; cp.release.value = 0.25; up.amount(S('amount', 60));
+      chain([I, cp, mk, O]);
+    } else if (id === 'boost' || id === 'od' || id === 'dist' || id === 'fuzz') {
+      var pre = ac.createGain(), mid = bq('peaking', 720, 0.8, id === 'od' ? 6 : 0), hp = bq('highpass', id === 'fuzz' ? 40 : 120, 0.7), sh = ac.createWaveShaper(), tone = bq('lowpass', 3000, 0.7), lvl = ac.createGain(), c1 = cab();
+      sh.oversample = '4x';
+      var kind = id === 'dist' ? 'hard' : (id === 'fuzz' ? 'fuzz' : 'soft');
+      up.drive = up.fuzz = function (v) { var k = id === 'boost' ? 1.6 : (id === 'od' ? 1.5 + v / 12 : (id === 'dist' ? 3 + v / 5 : 6 + v / 3)); sh.curve = fxCurve(k, kind); pre.gain.value = id === 'fuzz' ? 2 : 1; };
+      up.level = function (v) { pre.gain.value = 1 + v / 12; sh.curve = fxCurve(1.2 + v / 40, 'soft'); };
+      up.tone = function (v) { tone.frequency.value = 900 + v * 60; };
+      if (id === 'boost') up.level(S('level', 60)); else up.drive(S(id === 'fuzz' ? 'fuzz' : 'drive', 60));
+      up.tone(S('tone', 50)); lvl.gain.value = id === 'fuzz' || id === 'dist' ? 0.2 : (id === 'boost' ? 0.26 : 0.32);
+      chain([I, pre, hp, mid, sh, tone, lvl, c1[0]]); c1[c1.length - 1].connect(O);
+    } else if (id === 'eq') {
+      var lo = bq('lowshelf', 120, undefined, 0), md = bq('peaking', 800, 0.9, 0), hi = bq('highshelf', 3200, undefined, 0);
+      up.low = function (v) { lo.gain.value = (v - 50) * 0.24; }; up.mid = function (v) { md.gain.value = (v - 50) * 0.24; }; up.high = function (v) { hi.gain.value = (v - 50) * 0.24; };
+      up.low(S('low', 70)); up.mid(S('mid', 30)); up.high(S('high', 65));
+      chain([I, lo, md, hi, O]);
+    } else if (id === 'wah' || id === 'autowah') {
+      var wf = bq('bandpass', 700, 5), wg = ac.createGain(), wd = ac.createGain(); wg.gain.value = 3.2; wd.gain.value = 0.15;
+      chain([I, wf, wg, O]); I.connect(wd); wd.connect(O);
+      if (id === 'wah') { up.pedal = function (v) { wf.frequency.setTargetAtTime(400 * Math.pow(5, v / 100), ac.currentTime, 0.03); }; up.pedal(S('pedal', 60)); }
+      else { up.sens = function (v) { FXD.sens = v; }; up.sens(S('sens', 70)); FXD.onNote = function (t) { var top = 500 + FXD.sens * 22; wf.frequency.cancelScheduledValues(t); wf.frequency.setValueAtTime(450, t); wf.frequency.linearRampToValueAtTime(top, t + 0.06); wf.frequency.setTargetAtTime(450, t + 0.08, 0.18); }; }
+    } else if (id === 'octave') {
+      var mx = mixer(1, 0.6);
+      if ((set.mode || 'up') === 'up') { var rs = shaper(1, 'rect'), rh = bq('highpass', 120, 0.7), rl = bq('lowpass', 4000, 0.7); chain([I, rs, rh, rl, mx.w]); }
+      else { FXD.extra = { shift: -12, gain: mx.w }; }
+      up.mix = function (v) { mx.w.gain.value = v / 70; }; up.mix(S('mix', 60));
+    } else if (id === 'chorus' || id === 'vibrato' || id === 'flanger') {
+      var dl = ac.createDelay(0.05), dl2 = ac.createDelay(0.05), mg = ac.createChannelMerger(2), fb = ac.createGain(), base = id === 'flanger' ? 0.003 : (id === 'vibrato' ? 0.006 : 0.018);
+      dl.delayTime.value = base; dl2.delayTime.value = base;
+      var m2 = mixer(id === 'vibrato' ? 0 : 0.75, id === 'vibrato' ? 1 : 0.7);
+      I.connect(dl); I.connect(dl2); dl.connect(mg, 0, 0); dl2.connect(mg, 0, 1); mg.connect(m2.w);
+      if (id === 'flanger') { dl.connect(fb); fb.connect(dl); up.feedback = function (v) { fb.gain.value = v / 120; }; up.feedback(S('feedback', 60)); }
+      var l1 = lfo(1, 0.002, dl.delayTime), l2 = lfo(1, -0.002, dl2.delayTime);
+      up.rate = function (v) { var r = 0.1 + v / 100 * (id === 'vibrato' ? 7 : 3); l1.o.frequency.value = r; l2.o.frequency.value = r; };
+      up.depth = function (v) { var a = (id === 'flanger' ? 0.0025 : (id === 'vibrato' ? 0.004 : 0.006)) * v / 100; l1.g.gain.value = a; l2.g.gain.value = -a; };
+      up.rate(S('rate', 30)); up.depth(S('depth', 60));
+    } else if (id === 'phaser') {
+      var ap = [0, 1, 2, 3].map(function () { return bq('allpass', 700, 0.6); }), m3 = mixer(0.7, 0.7);
+      chain([I].concat(ap, [m3.w]));
+      var lf = ap.map(function (f) { return lfo(0.5, 500, f.frequency); });
+      up.rate = function (v) { lf.forEach(function (x) { x.o.frequency.value = 0.08 + v / 100 * 4; }); };
+      up.depth = function (v) { lf.forEach(function (x) { x.g.gain.value = 100 + v * 9; }); };
+      up.rate(S('rate', 25)); up.depth(S('depth', 70));
+    } else if (id === 'tremolo') {
+      var tg = ac.createGain(); tg.gain.value = 0.6; chain([I, tg, O]);
+      var tl = lfo(5, 0.4, tg.gain);
+      up.rate = function (v) { tl.o.frequency.value = 1 + v / 100 * 10; }; up.depth = function (v) { tl.g.gain.value = v / 100 * 0.5; tg.gain.value = 1 - v / 200; };
+      up.rate(S('rate', 45)); up.depth(S('depth', 70));
+    } else if (id === 'delay' || id === 'tape') {
+      var dd = ac.createDelay(2.5), dfb = ac.createGain(), dlp = bq('lowpass', id === 'tape' ? 2600 : 9000, 0.7), m4 = mixer(1, 0.5);
+      I.connect(dd); dd.connect(dlp); dlp.connect(dfb); dfb.connect(dd); dlp.connect(m4.w);
+      if (id === 'tape') lfo(0.7, 0.0015, dd.delayTime);
+      up.time_ms = function (v) { dd.delayTime.setTargetAtTime(Math.max(0.03, v / 1000), ac.currentTime, 0.05); };
+      up.feedback = function (v) { dfb.gain.value = Math.min(0.85, v / 100 * 0.85); }; up.mix = function (v) { m4.w.gain.value = v / 80; };
+      up.time_ms(S('time_ms', 375)); up.feedback(S('feedback', 35)); up.mix(S('mix', 40));
+    } else if (id === 'reverb' || id === 'spring') {
+      var cv = ac.createConvolver(), m5 = mixer(1, 0.4);
+      cv.buffer = fxIR(ac, id === 'spring' ? 1.6 : 0.6 + S('size', 50) / 100 * 3.4, id === 'spring' ? 0.5 : 0.35, id === 'spring');
+      chain([I, cv, m5.w]);
+      up.size = function (v) { cv.buffer = fxIR(ac, 0.6 + v / 100 * 3.4, 0.35, false); }; up.mix = function (v) { m5.w.gain.value = v / 60; };
+      up.mix(S('mix', 40));
+    } else if (id === 'swell' || id === 'gate') {
+      var vg = ac.createGain(); chain([I, vg, O]);
+      if (id === 'swell') { up.attack = function (v) { FXD.att = 0.05 + v / 100 * 0.9; }; up.attack(S('attack', 50)); FXD.onNote = function (t) { vg.gain.cancelScheduledValues(t); vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(1, t + FXD.att); }; }
+      else { up.threshold = function (v) { FXD.thr = v; }; up.threshold(S('threshold', 50)); FXD.noise = true; FXD.onNote = function (t, next) { vg.gain.cancelScheduledValues(t); vg.gain.setValueAtTime(1, t); var close = Math.min(next, t + 0.25 + (100 - FXD.thr) / 100 * 0.6); vg.gain.setTargetAtTime(0.02, close, 0.03); }; }
+    } else if (id === 'cab') {
+      var dsh = shaper(6, 'soft'), dg = ac.createGain(), mic = bq('peaking', 3000, 1, (set.mic || 'near') === 'near' ? 5 : -4), clp = bq('lowpass', (set.mic || 'near') === 'near' ? 6500 : 3200, 0.7), chp = bq('highpass', 90, 0.7);
+      dg.gain.value = 0.3;
+      // "off" here means the raw amp output without a cabinet; the dry path carries that, the wet path adds the cab
+      FXD.dryNode = function () { var a = shaper(6, 'soft'), g = ac.createGain(); g.gain.value = 0.2; return [a, g]; };
+      chain([I, dsh, chp, mic, clp, dg, O]);
+    } else { I.connect(O); }
+    return { i: I, o: O, set: function (k, v) { if (up[k]) up[k](Number(v)); }, stop: function () { stops.forEach(function (o) { try { o.stop(); } catch (e) { /* gone */ } }); } };
+  }
+  function fxStop() {
+    if (FXD.src) { try { FXD.src.forEach(function (s) { s.stop(); }); } catch (e) { /* gone */ } }
+    if (FXD.chain) FXD.chain.stop();
+    if (FXD.tick) clearInterval(FXD.tick);
+    FXD.src = null; FXD.chain = null; FXD.tick = 0; FXD.key = ''; FXD.onNote = null; FXD.extra = null; FXD.noise = false; FXD.dryNode = null;
+    $$('[data-fx="play"]').forEach(function (b) { b.innerHTML = ICON.play + '듣기'; b.setAttribute('aria-pressed', 'false'); });
+  }
+  // play demo `key` (lesson id + index) in a loop; the A/B switch crossfades dry and effect
+  function fxPlay(key, spec) {
+    var ac = tpAC();
+    if (!ac) return;
+    fxStop();
+    var ph = spec.src || 'arp', buf = fxBuf(ac, ph, 0), sr = ac.sampleRate;
+    FXD.key = key; FXD.set = Object.assign({}, spec.set || {});
+    var ch = FXD.chain = fxBuild(ac, spec.id, FXD.set, ph), t0 = ac.currentTime + 0.08, loopLen = buf.duration;
+    var dry = FXD.dry = ac.createGain(), wet = FXD.wet = ac.createGain(), master = ac.createGain();
+    var lim = ac.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1;
+    master.gain.value = 0.9; master.connect(lim); lim.connect(ac.destination);
+    dry.gain.value = FXD.on ? 0 : 1; wet.gain.value = FXD.on ? 1 : 0;
+    var srcs = [];
+    function mk(b) { var s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = loopLen; s.start(t0); srcs.push(s); return s; }
+    var s0 = mk(buf);
+    var dpath = FXD.dryNode ? FXD.dryNode() : null;
+    if (dpath) { s0.connect(dpath[0]); dpath[0].connect(dpath[1]); dpath[1].connect(dry); } else s0.connect(dry);
+    s0.connect(ch.i); ch.o.connect(wet); dry.connect(master); wet.connect(master);
+    if (FXD.extra) { var s1 = mk(fxBuf(ac, ph, FXD.extra.shift)); s1.connect(FXD.extra.gain); }
+    if (FXD.noise) { var nb = ac.createBuffer(1, Math.floor(loopLen * sr), sr), nd = nb.getChannelData(0), lp = 0; for (var i = 0; i < nd.length; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.3; nd[i] = lp * 0.05; } var sn = mk(nb); sn.connect(dry); sn.connect(ch.i); }
+    FXD.src = srcs;
+    if (FXD.onNote) {
+      var on = fxOnsets(ph), k = 0, cyc = 0;
+      // schedule note events a little ahead, cycle after cycle
+      var sched = function () {
+        var horizon = ac.currentTime + 0.3;
+        while (true) {
+          var t = t0 + cyc * loopLen + on[k];
+          if (t > horizon) break;
+          var nx = k + 1 < on.length ? t0 + cyc * loopLen + on[k + 1] : t0 + (cyc + 1) * loopLen + on[0];
+          if (t >= ac.currentTime - 0.01 && FXD.onNote) FXD.onNote(t, nx);
+          k++; if (k >= on.length) { k = 0; cyc++; }
+        }
+      };
+      sched(); FXD.tick = setInterval(sched, 100);
+    }
+    $$('[data-fx="play"]').forEach(function (b) { var me = b.getAttribute('data-k') === key; b.innerHTML = me ? ICON.pause + '멈춤' : ICON.play + '듣기'; b.setAttribute('aria-pressed', String(me)); });
+  }
+  function fxAB(on) {
+    FXD.on = on;
+    var ac = tpAC();
+    if (ac && FXD.wet) { var t = ac.currentTime; FXD.wet.gain.setTargetAtTime(on ? 1 : 0, t, 0.03); FXD.dry.gain.setTargetAtTime(on ? 0 : 1, t, 0.03); }
+    $$('[data-fx="ab"]').forEach(function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-a') === '1') === on)); });
+  }
+  // a demo card: play, A/B, sliders
+  var FXRANGE = { time_ms: [60, 1200, 5] };
+  function fxCard(key, spec) {
+    var sl = Object.keys(spec.set || {}).filter(function (k) { return typeof spec.set[k] === 'number'; }).map(function (k) {
+      var r = FXRANGE[k] || [0, 100, 1], lab = FXLAB[k] || k;
+      return '<label class="fx-sl"><span>' + esc(lab) + '</span><input type="range" min="' + r[0] + '" max="' + r[1] + '" step="' + r[2] + '" value="' + spec.set[k] + '" data-fxs="' + esc(k) + '" data-k="' + esc(key) + '" aria-label="' + esc(lab) + '"></label>';
+    }).join('');
+    return '<div class="fx-demo" data-k="' + esc(key) + '"><div class="fx-row"><button type="button" class="btn pri" data-fx="play" data-k="' + esc(key) + '" aria-pressed="false">' + ICON.play + '듣기</button>' +
+      '<div class="seg fx-ab" role="group" aria-label="비교"><button type="button" data-fx="ab" data-a="0" aria-pressed="' + !FXD.on + '">원래 소리</button><button type="button" data-fx="ab" data-a="1" aria-pressed="' + FXD.on + '">이펙트</button></div></div>' +
+      (sl ? '<div class="fx-sls">' + sl + '</div>' : '') + '<p class="small mut">' + esc(spec.label || '') + (spec.label ? ' · ' : '') + '휴대폰에서 합성한 원리 시연음, Flex Prime 소리 아님</p></div>';
+  }
+  var FXLAB = { amount: '양', level: '레벨', drive: '드라이브', tone: '톤', fuzz: '퍼즈', low: '저음', mid: '중음', high: '고음', pedal: '페달 위치', sens: '감도', mix: '섞는 양', rate: '속도', depth: '깊이', feedback: '되먹임', time_ms: '시간 (ms)', size: '크기', attack: '올라오는 시간', threshold: '닫히는 문턱' };
+
+  // ------------------------------------------------------- effects course (#learn--fx, v0.10.0)
+  var FXSPEC = {}, LES = D.lessons || {}, ORIG = D.origins || {}, FXCAT = {};
+  Object.keys(LES.cats || {}).forEach(function (c) { (LES.cats[c].models || []).forEach(function (n) { FXCAT[n] = c; }); });
+  function fxReg(key, spec) { FXSPEC[key] = spec; return fxCard(key, spec); }
+  function fxList() {
+    var cats = LES.order || [];
+    return '<p><a href="#learn--effects">‹ 이펙터 사전</a></p><h2>이펙터 학습<span class="mut">종류별 원리 · 노브 · 조합 · Flex Prime 적용</span></h2>' +
+      '<a class="card fx-chainlink" href="#learn--fx--chain"><span class="snd-ic" aria-hidden="true">' + SVGI.path + '</span><span class="grow"><b>' + esc((LES.chain || {}).t || '순서 · 직렬 · 병렬') + '</b><span class="small mut">블록 순서, 분기 경로, Mix 블록, Block Mix로 병렬 만들기</span></span><span class="chev" aria-hidden="true"></span></a>' +
+      '<ul class="list fx-cats">' + cats.map(function (c) {
+        var L = LES.cats[c];
+        return '<li><a href="' + H('learn', 'fx', c) + '"><span class="grow"><b>' + esc(L.t) + '</b><br><span class="small mut">' + esc(L.one) + '</span></span>' + ((L.models || []).length ? '<span class="small mut">' + L.models.length + '</span>' : '') + '<span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('') + '</ul><p class="small mut">시연음은 휴대폰에서 합성한 원리 소리 · 실제 블록 소리는 기기에서</p>';
+  }
+  function fxLines(a) { return '<ul class="fx-ul">' + (a || []).map(function (x) { return '<li>' + linkify(x) + '</li>'; }).join('') + '</ul>'; }
+  function fxLesson(c) {
+    var L = (LES.cats || {})[c];
+    if (!L) return '<p>항목을 찾지 못했습니다.</p>';
+    var i = (LES.order || []).indexOf(c), prev = LES.order[i - 1], next = LES.order[i + 1];
+    var models = (L.models || []).map(function (n) { var m = MODEL[n]; return m ? '<a class="chip" href="' + H('learn', 'model', m.k) + '">' + esc(n) + (ORIG[n] ? ' ·' : '') + '</a>' : '<span class="chip">' + esc(n) + '</span>'; }).join('');
+    var recipes = (L.recipes || []).map(function (id) { var t = D.tones.tones.filter(function (x) { return x.id === id; })[0]; return t ? '<a class="chip" href="' + H('learn', 'tone', t.id) + '">' + esc(t.id + ' ' + t.name) + '</a>' : ''; }).join('');
+    return '<p><a href="#learn--fx">‹ 이펙터 학습</a></p><h2><span class="eyebrow">' + esc(String(i + 1).padStart(2, '0')) + ' / ' + LES.order.length + '</span>' + esc(L.t) + '</h2>' +
+      '<p class="tut-lead">' + esc(L.one) + '</p>' +
+      (L.demo || []).map(function (d, k) { return fxReg(c + ':' + k, d); }).join('') +
+      '<h3 class="sech">하는 일</h3>' + fxLines(L.what) +
+      ((L.knobs || []).length ? '<h3 class="sech">노브</h3><ul class="plist">' + L.knobs.map(function (k) { return '<li><div class="pl-h"><b>' + esc(k[0]) + '</b><span class="pl-v">' + esc(k[2] || '') + '</span></div><p class="pl-m">' + linkify(k[1]) + '</p></li>'; }).join('') + '</ul>' : '') +
+      (L.where ? '<h3 class="sech">체인 위치</h3><p>' + linkify(L.where) + '</p>' : '') +
+      ((L.good || []).length ? '<h3 class="sech">잘 맞는 조합</h3>' + fxLines(L.good) : '') +
+      ((L.bad || []).length ? '<h3 class="sech">피할 조합 · 주의</h3><ul class="tut-warn">' + L.bad.map(function (x) { return '<li>' + linkify(x) + '</li>'; }).join('') + '</ul>' : '') +
+      ((L.flex || []).length ? '<h3 class="sech">Flex Prime에서</h3>' + fxLines(L.flex) : '') +
+      (models ? '<h3 class="sech">이 종류의 블록</h3><p class="chips">' + models + '</p><p class="small mut">· 표시 = 원본 장비 카드 있음</p>' : '') +
+      (recipes ? '<h3 class="sech">쓰는 음색 레시피</h3><p class="chips">' + recipes + '</p>' : '') +
+      ((L.src || []).length ? '<p class="small mut" style="margin-top:18px">근거: ' + esc(L.src.join(' · ')) + '</p>' : '') +
+      '<div class="row fx-nav">' + (prev ? '<a class="btn" href="' + H('learn', 'fx', prev) + '">‹ ' + esc(LES.cats[prev].t) + '</a>' : '') + (next ? '<a class="btn" href="' + H('learn', 'fx', next) + '">' + esc(LES.cats[next].t) + ' ›</a>' : '<a class="btn" href="#learn--fx--chain">순서 · 직렬 · 병렬 ›</a>') + '</div>';
+  }
+  function fxFlow(f) {
+    if (!f) return '';
+    function strip(a, cls) { return '<ol class="chainstrip' + (cls ? ' ' + cls : '') + '">' + (a || []).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ol>'; }
+    if (!(f.a || f.b)) return '<div class="fx-flow">' + strip(f.pre) + '</div>';
+    return '<div class="fx-flow">' + ((f.pre || []).length ? strip(f.pre) : '') +
+      '<div class="fx-split"><div><span class="fx-br">A</span>' + strip(f.a) + '</div><div><span class="fx-br">B</span>' + strip(f.b) + '</div></div>' +
+      ((f.post || []).length ? '<div class="fx-merge">합침 (Mix)</div>' + strip(f.post) : '') + '</div>';
+  }
+  // order, Flex Prime paths and parallel tools, parallel builds (folded), the user's rigs (folded)
+  function fxGroups(parts) {
+    var G = [{ t: '순서', parts: [] }, { t: 'Flex Prime 경로 · 병렬 도구', parts: [] }, { t: '병렬 구성 예', parts: [], fold: true }, { t: '내 Rig 배선', parts: [], fold: true }];
+    parts.forEach(function (p) {
+      var k = /^내 Rig/.test(p.h) ? 3 : (/^(병렬|전환)/.test(p.h) ? 2 : (/Flex Prime|Mix|Block Mix|스테레오|잔향|CPU/.test(p.h) ? 1 : 0));
+      G[k].parts.push(p);
+    });
+    return G.filter(function (g) { return g.parts.length; });
+  }
+  function fxChainView() {
+    var C = LES.chain || { t: '순서 · 직렬 · 병렬', parts: [] };
+    return '<p><a href="#learn--fx">‹ 이펙터 학습</a></p><h2>' + esc(C.t) + '</h2>' +
+      fxGroups(C.parts || []).map(function (g) {
+        return '<h3 class="sech">' + esc(g.t) + '</h3>' + g.parts.map(function (p) {
+          return g.fold ? '<details class="card snd fx-part"><summary><span class="grow"><b>' + esc(p.h) + '</b></span></summary><div class="snd-b">' + fxFlow(p.flow) + fxLines(p.lines) + '</div></details>'
+            : '<div class="card fx-part"><h3>' + esc(p.h) + '</h3>' + fxFlow(p.flow) + fxLines(p.lines) + '</div>';
+        }).join('');
+      }).join('') +
+      '<p class="small mut">경로·Mix 블록 근거: <a ' + docHref('09_SIGNAL_CHAIN_ENGINEERING.md') + '>09 문서</a> · 07 문서 4장</p>';
+  }
+  // original gear card on a model page
+  function origCard(n) {
+    var o = ORIG[n];
+    if (!o) return '';
+    var chk = { page: ['출처 확인', 'b-ok'], snippet: ['검색 요약', 'b-warn'], none: ['일반 지식', 'b-unk'] }[o.check] || ['', 'b-unk'];
+    return '<div class="card orig"><h3>원본 장비</h3><p class="orig-g"><b>' + esc(o.gear || '') + '</b></p>' +
+      (o.what ? '<p>' + linkify(o.what) + '</p>' : '') + (o.how ? '<p class="small">' + linkify(o.how) + '</p>' : '') +
+      ((o.knobs || []).length ? '<ul class="plist">' + o.knobs.map(function (k) { return '<li><div class="pl-h"><b>' + esc(k[0]) + '</b><span class="pl-v">' + esc(k[1] === '?' ? '키 미확인' : k[1]) + '</span></div><p class="pl-m">' + linkify(k[2] || '') + '</p></li>'; }).join('') + '</ul>' : '') +
+      (o.start ? '<p><span class="small mut">시작값</span> ' + linkify(o.start) + '</p>' : '') + (o.use ? '<p><span class="small mut">Flex Prime에서</span> ' + linkify(o.use) + '</p>' : '') +
+      (o.note ? '<p class="small" style="color:var(--amber)">' + linkify(o.note) + '</p>' : '') +
+      '<p class="small mut">' + badge(chk[0], chk[1]) + ' ' + esc((o.refs || []).join(' · ')) + ' · 원본 설명은 우리 말 요약, 소리는 기기 확인</p></div>';
+  }
+
   // ------------------------------------------------------- tones
   function tonesView(sel) {
     var T = D.tones, gs = Object.keys(T.groups);
@@ -780,7 +1063,7 @@
       if (!ql) return true;
       return (m.n + ' ' + m.i + ' ' + m.s).toLowerCase().indexOf(ql) >= 0;
     });
-    return '<p><a href="#learn">‹ 학습</a></p><h2>이펙터 사전</h2>' +
+    return '<p><a href="#learn">‹ 학습</a></p><h2>이펙터 사전</h2><a class="card fx-chainlink" href="#learn--fx"><span class="snd-ic" aria-hidden="true">' + GICON.wave + '</span><span class="grow"><b>이펙터 학습</b><span class="small mut">종류별 원리 · 시연음 · 조합 · 순서 · 직렬과 병렬</span></span><span class="chev" aria-hidden="true"></span></a>' +
       '<p class="small mut">HeadRush 공식 모델 목록 · Flex Prime 지원 여부는 미확인</p>' +
       '<div class="seg">' + MCATS.map(function (c) { return '<button type="button" data-go="' + H('learn', 'effects', c[0]) + '" aria-pressed="' + (c[0] === cat) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
       '<input type="search" id="mq" aria-label="모델 검색" placeholder="모델명·원본 장비 (예: Klon, 4x12, fuzz)" value="' + esc(UI.mq || '') + '" data-cat="' + esc(cat) + '">' +
@@ -806,7 +1089,8 @@
     var rows = m.p.map(function (p) {
       var g = glossFor(p[0]) || {};
       var rng = p[4] && p[4].length ? p[4].slice(0, 8).join(' · ') + (p[4].length > 8 ? ' …(' + p[4].length + ')' : '') : (p[2] !== null && p[2] !== undefined ? Math.min(p[2], p[3]) + ' ~ ' + Math.max(p[2], p[3]) : (p[1] === 'boolean' ? 'On/Off' : '—'));
-      return '<tr><td><b>' + esc(p[0]) + '</b>' + (sl[p[0]] ? '<br><span class="small">화면: ' + esc(sl[p[0]]) + '</span>' : '') + '</td><td>' + esc(rng) + '<br><span class="small mut">' + esc(g.unit || '단위 미확인') + '</span></td><td>' + esc(g.meaning || '—') + (g.response ? '<br><span class="small mut">' + esc(g.response) + '</span>' : '') + '</td></tr>';
+      return '<li><div class="pl-h"><b>' + esc(sl[p[0]] || p[0]) + '</b><span class="pl-v">' + esc(rng) + '</span></div>' + (g.meaning && g.meaning !== '—' ? '<p class="pl-m">' + esc(g.meaning) + '</p>' : '') +
+        (g.response && g.response !== '—' ? '<p class="pl-r">' + esc(g.response) + '</p>' : '') + '<p class="pl-r">' + esc((sl[p[0]] ? '키 ' + p[0] + ' · ' : '') + (g.unit || '단위 미확인')) + '</p></li>';
     }).join('');
     var inCmp = cmpSel.indexOf(m.n) >= 0;
     return '<p><a href="' + H('learn', 'effects', mcat(m)) + '">‹ 이펙터 사전</a></p><h2>' + esc(m.n) + '</h2>' +
@@ -815,8 +1099,8 @@
       (m.fw ? '<dt>추가 펌웨어</dt><dd>' + esc(m.fw) + ' ' + fwBadge(m.fw) + (m.fwSrc ? ' <span class="small mut">[공식 ' + esc(m.fwSrc) + ']</span>' : '') + '</dd>' : '') +
       '<dt>쓰는 Rig</dt><dd>' + (m.u.length ? m.u.map(function (r) { return '<a href="' + H('rig', r) + '">' + esc(r) + '</a>'; }).join(', ') : '—') + '</dd>' +
       (m.note ? '<dt>메모</dt><dd>' + linkify(m.note) + ' [추론]</dd>' : '') + '</dl>' +
-      '<button type="button" class="btn sm" data-cmp="' + esc(m.n) + '">' + (inCmp ? '비교에서 빼기' : '비교에 추가 (2개까지)') + '</button></div>' +
-      (rows ? '<h3>파라미터 (커뮤니티 카탈로그 내부 키)</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>키</th><th>범위·단위</th><th>의미·음향 반응 [추론]</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="mut">파라미터 카탈로그 없음 (기기 화면 확인)</p>');
+      '<div class="row"><button type="button" class="btn sm" data-cmp="' + esc(m.n) + '">' + (inCmp ? '비교에서 빼기' : '비교에 추가 (2개까지)') + '</button>' + (FXCAT[m.n] ? '<a class="btn sm" href="' + H('learn', 'fx', FXCAT[m.n]) + '">' + esc(LES.cats[FXCAT[m.n]].t) + ' 배우기 ›</a>' : '') + '</div></div>' + origCard(m.n) +
+      (rows ? '<h3 class="sech">파라미터</h3><p class="small mut">이름 = 화면 이름(확인된 것) 또는 커뮤니티 카탈로그 키 · 오른쪽 = 범위 · 뜻·반응은 일반 원리 [추론]</p><div class="card"><ul class="plist">' + rows + '</ul></div>' : '<p class="mut">파라미터 카탈로그 없음 (기기 화면 확인)</p>');
   }
   function compareView() {
     if (cmpSel.length < 2) return '<p><a href="#learn--effects">‹ 이펙터 사전</a></p><p>모델 두 개를 비교에 추가하세요.</p>';
@@ -3886,6 +4170,21 @@
     e.preventDefault();
     tpCmd(t.getAttribute('data-tp'), t.getAttribute('data-a'));
   });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-fx]');
+    if (!t) return;
+    var k = t.getAttribute('data-k');
+    if (t.getAttribute('data-fx') === 'play') { if (FXD.key === k) fxStop(); else if (FXSPEC[k]) { FXD.hash = location.hash; fxPlay(k, FXSPEC[k]); } }
+    else if (t.getAttribute('data-fx') === 'ab') fxAB(t.getAttribute('data-a') === '1');
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t || !t.hasAttribute || !t.hasAttribute('data-fxs')) return;
+    var k = t.getAttribute('data-k'), p = t.getAttribute('data-fxs'), spec = FXSPEC[k];
+    if (!spec) return;
+    spec.set[p] = Number(t.value);
+    if (FXD.key === k && FXD.chain) { if (p === 'size') fxPlay(k, spec); else FXD.chain.set(p, t.value); }
+  });
   document.addEventListener('keydown', function (e) {
     if (!document.getElementById('tabp') || !TP.data || $('#sheet').classList.contains('open')) return;
     var inCtl = e.target.closest && e.target.closest('button,a,input,select,textarea');
@@ -4077,6 +4376,7 @@
     document.body.classList.toggle('playing', name === 'play');
     document.body.classList.toggle('tabmode', name === 'tab' && parts.length > 0);
     if (name !== 'tab') { tpPause(); tpWake(false); tpAtDestroy(); }
+    if (FXD.key && location.hash !== FXD.hash) fxStop();
     if (name !== 'play') stopPlay();
     view.innerHTML = html;
     if (name === 'dev' && DV) spot(); // the practice spotlight is on from the first frame, not only after a press
