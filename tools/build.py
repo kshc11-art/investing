@@ -36,7 +36,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.8.0"
+VERSION = "0.10.0"
 DATE = "2026-12-01"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
@@ -731,6 +731,15 @@ def gen_doc11(D):
          "  - 의미·반응: 일반 원리 [추론] (data/param_glossary.json), Flex DSP 실측이 아님",
          "  - 쓰는 Rig: rigs/*.rigdesign.json에서 자동 집계, 메모: 프로젝트 사용 조언 [추론]",
          "- 앰프·캐비닛·마이크·IR은 12 문서, 웹 매뉴얼 배우기 > 이펙터 사전에서 검색·비교", ""]
+    les = D["gloss"].get("lessons", {}) or {}
+    orig = {k: v for k, v in (D["gloss"].get("origins", {}) or {}).items() if not k.startswith("_")}
+    if les.get("order"):
+        L += ["## 이펙터 학습 과정 (v0.10.0, 웹 학습 > 이펙터 학습)", "",
+              "- 원천: `data/param_glossary.json` lessons, 종류마다 하는 일·노브·체인 위치·조합·Flex Prime 적용·시연음(휴대폰 합성 원리음), 순서·직렬·병렬은 별도 화면 (근거는 09 문서)", ""]
+        L += md_table(["종류", "한 줄", "블록 수", "시연음"], [[les["cats"][c]["t"], les["cats"][c]["one"], str(len(les["cats"][c].get("models", []))),
+                                                         ", ".join(x.get("label", x["id"]) for x in les["cats"][c].get("demo", []))] for c in les["order"]]) + [""]
+    if orig:
+        L += ["- 원본 장비 카드: %d개 모델 (`data/param_glossary.json` origins, 출처 01 문서 S110~), 각 모델 아래 '원본' 줄" % len(orig), ""]
     for sec, items in secs.items():
         L += ["## %s (%d개)" % (re.sub(r"\s*\(\d+\)\s*$", "", sec), len(items)), ""]
         for m in items:
@@ -742,6 +751,9 @@ def gen_doc11(D):
                   "- Inspired by: %s%s · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: %s" % (inspired(D, m["name"]) or "—", fw, use)]
             if USE_NOTES.get(k):
                 L.append("- 메모: " + USE_NOTES[k])
+            og = orig.get(m["name"])
+            if og:
+                L.append("- 원본: %s, %s (%s, 확인 수준 %s)" % (og.get("gear", ""), og.get("what", ""), ", ".join(og.get("refs", [])), og.get("check", "")))
             if not spec:
                 L += ["- 파라미터: 카탈로그 없음 (기기 화면에서 확인)", ""]
                 continue
@@ -1034,6 +1046,8 @@ def web_data(D, md_texts, errors):
         "tones": D["tones"],
         "glossary": D["gloss"]["keys"],
         "screenLabels": D["gloss"]["screenLabels"],
+        "lessons": D["gloss"].get("lessons", {}),
+        "origins": {k: v for k, v in D["gloss"].get("origins", {}).items() if not k.startswith("_")},
         "models": web_models(D),
         "midi": D["midi"],
         "setlist": D["setlist"],

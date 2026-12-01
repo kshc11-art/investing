@@ -178,7 +178,50 @@
 | S126 | [언론] | Sound On Sound 'What do all those knobs do'(컴프·EQ·리버브)·'Modulation effects' · Valhalla DSP 블로그: 노브 뜻, 기타 컴프 시작값 예 | https://www.soundonsound.com/techniques/reverb-what-do-all-those-knobs-do · https://valhalladsp.com/?p=585 | 후보: 11·12·param_glossary 원본 장비 |
 | S127 | [언론] | Universal Audio 'Echoplex, Space Echo, and the History of Delay': 테이프 에코 원리(헤드 간격, 워우·플러터, EP-3 프리앰프) | https://uaudio.com/blog/echoplex-space-echo-and-delay-history | 후보: 11·12·param_glossary 원본 장비 |
 | S128 | [언론] | Premier Guitar Rig Rundown: Muse (2026-09, 영상): Bellamy가 지금은 앰프 약 35대 캡처를 담은 Axe-Fx III 사용 | https://www.premierguitar.com/videos/rig-rundown/muse | 후보: 11·12·param_glossary 원본 장비 |
-| S129 | [공식] | alphaTab 1.9.0 (npm @coderline/alphatab, 2026-10-31, MPL-2.0): MusicXML·Guitar Pro 읽기, 오선보 + 탭, SoundFont 재생, 외부 음원 동기화(PlayerMode.EnabledExternalMedia, 1.6.0~), 'alphaTab.net' 표시는 지워선 안 됨(README Attribution) · 패키지를 받아 사용자 채보 MusicXML로 헤드리스 시험 | https://www.npmjs.com/package/@coderline/alphatab | 후보: 21 5.3 |
+| S129 | [공식] | alphaTab 1.9.0 (npm @coderline/alphatab, 2026-10-31, MPL-2.0): MusicXML·Guitar Pro 읽기, 오선보 + 탭, SoundFont 재생, 외부 음원 동기화(PlayerMode.EnabledExternalMedia, 1.6.0~), 'alphaTab.net' 표시는 지워선 안 됨(README Attribution) · 패키지를 받아 사용자 채보 MusicXML로 헤드리스 시험 | https://www.npmjs.com/package/@coderline/alphatab | web/vendor/alphatab · 21 5.3 (v0.9.0) |
+
+## v0.10.0 추가 (원본 장비 카드, 2026-12-01: 일부 본문 확인)
+
+- 본문을 연 것: BOSS 설명서(static.roland.com, S112·S130), Kit Rae Big Muff 페이지(S115), Line 6 모델 목록(S125), Fractal Blocks Guide(S124). 나머지는 검색 결과 요약
+- 막힌 곳: ElectroSmash 분석 페이지는 2026-11-27 사이트 개편 뒤 404(S110·S111은 검색 요약 기준), archive.ehx.com은 프록시 502, wiki.fractalaudio.com은 Cloudflare 403
+- HeadRush 공식 목록(S07)의 원본 표기 문제: Shine Wah 'Vox V486'은 V846(원판)·V847(재발매)의 오타로 보임, Black Wah 'MXR Cry Baby'는 Dunlop 제품, Autoswell 'Digitech Crescendo'는 TC Electronic 제품명, Promise EQ 'DBS-1 Bass EQ'는 DBS-1 Dual Bass Station(프리앰프), 'Compessor'·'Poliphonic' 철자, Black Death·BLACK OP(둘 다 RAT)와 Orange Phaser·Square-Phase(둘 다 Phase 90)는 판 구분 없음 [추론]
+- 카드마다 확인 수준: page(본문) 14 · snippet(검색 요약) 49 · none(일반 지식) 4, 웹 모델 화면에 표시
+
+| ID | 분류 | 자료 | URL | 쓰인 곳 |
+|---|---|---|---|---|
+| S130 | [공식] | BOSS 구형 컴팩트 페달 설명서 PDF (CE-1·CE-2·CE-2B·TR-2·DD-5·PS-3·AC-2·DC-2W): 노브 뜻, 모드표, 사양 (DS-1·SD-1·BD-2는 S112, 같은 경로 DS-1_OM.pdf·SD-1_OM.pdf·BD-2_OM.pdf) | https://static.roland.com/assets/media/pdf/CE-1_OM.pdf · https://static.roland.com/assets/media/pdf/CE-2_OM.pdf · https://static.roland.com/assets/media/pdf/CE-2B_OM.pdf · https://static.roland.com/assets/media/pdf/TR-2_OM.pdf · https://static.roland.com/assets/media/pdf/DD-5_OM.pdf · https://static.roland.com/assets/media/pdf/PS-3_OM.pdf · https://static.roland.com/assets/media/pdf/AC-2_OM.pdf · https://static.roland.com/assets/media/pdf/DC-2W_eng03_W.pdf | 원본 장비 카드 (param_glossary origins) |
+| S131 | [공식] | Guitar World: MXR Timmy Overdrive 리뷰 (Bass는 드라이브 앞, Treble은 뒤에서 깎는 컷 전용 EQ, 3단 클리핑 스위치) | https://guitarworld.com/reviews/mxr-timmy-overdrive-review | 원본 장비 카드 (param_glossary origins) |
+| S132 | [공식] | Guitar World: MXR × Analog Man Duke of Tone 발표 (Prince/King of Tone 계열, Boost·OD·Distortion 스위치) | https://guitarworld.com/news/mxr-analog-man-duke-of-tone | 원본 장비 카드 (param_glossary origins) |
+| S133 | [공식] | MusicRadar: The FX files: Fulltone OCD (HP/LP는 톤 쉘빙 기준 주파수 선택) | https://www.musicradar.com/how-to/the-fx-files-fulltone-ocd | 원본 장비 카드 (param_glossary origins) |
+| S134 | [공식] | Reverb: The Legacy of the DOD 250 (MXR Distortion+와 같은 741 회로, 실리콘·게르마늄 다이오드 차이) | https://reverb.com/news/the-legacy-of-the-dod-250-which-250-is-right-for-you | 원본 장비 카드 (param_glossary origins) |
+| S135 | [공식] | Xotic RC Booster 판매처 사양 (약 20 dB 부스트, Treble·Bass 약 ±15 dB) | https://guitarcenter.com/Xotic-Effects/RC-Booster-Classic-Effects-Pedal.gc | 원본 장비 카드 (param_glossary origins) |
+| S136 | [공식] | Budda 페달 라인 (2013 NAMM: Samsara·OM·Karma·Chakra·ZenMan) 발표 기사·ZenMan 리뷰 | https://www.premierguitar.com/articles/Budda_Amplification_Introduces_Five_New_Boutique_Guitar_Effects_Pedals · https://guitarworld.com/magazine/review-budda-zenman-odboost-pedal · https://www.sweetwater.com/insync/?p=220093 | 원본 장비 카드 (param_glossary origins) |
+| S137 | [공식] | Darkglass Microtubes B7K Ultra v2 판매처 사양 (Blend·Grunt·Attack, 중역 주파수 선택) | https://www.thomann.de/ie/darkglass_microtubes_b7k_ultra_v2_aux.htm | 원본 장비 카드 (param_glossary origins) |
+| S138 | [언론·커뮤니티] | Sound On Sound: OTO Machines Biscuit 리뷰 (8비트 스위치, 샘플레이트, 아날로그 필터) | https://www.soundonsound.com/reviews/oto-machines-biscuit | 원본 장비 카드 (param_glossary origins) |
+| S139 | [언론·커뮤니티] | Guitar Player: Classic Gear: Roger Mayer's Octavia (1967, 넥 픽업 고음역에서 옥타브가 또렷) | https://www.guitarplayer.com/gear/classic-gear-roger-mayers-octavia-pedal | 원본 장비 카드 (param_glossary origins) |
+| S140 | [공식] | MusicRadar: Providence DBS-1 Dual Bass Station 리뷰 (2채널 3밴드 EQ, 중역 주파수, 내부 24 V) | https://www.musicradar.com/reviews/guitars/providence-dbs-1-dual-bass-station-587646 | 원본 장비 카드 (param_glossary origins) |
+| S141 | [공식] | MXR M108 Ten Band EQ 설명서 (판매처 사본: 10밴드 ±12 dB, Gain·Volume 슬라이더) | https://jam.ua/files/files/M108_man_web.pdf | 원본 장비 카드 (param_glossary origins) |
+| S142 | [공식] | Mu-Tron III 역사 페이지·Guitar World 기사 (1972, LP/BP/HP·Peak·Gain·Range·Drive) | https://mu-tron.com/vintage-musitronics/mu-tron-iii/ · https://www.guitarworld.com/gear/guitar-pedals/mu-tron-iii | 원본 장비 카드 (param_glossary origins) |
+| S143 | [언론·커뮤니티] | Effects Database: DOD FX25 Envelope Filter (1982~1997, 약 50 Hz~2.5 kHz) | https://www.effectsdatabase.com/model/dod/fx/fx25 | 원본 장비 카드 (param_glossary origins) |
+| S144 | [공식] | Morley 역사·옵티컬 와우 원리 (LED·셔터·광센서) | https://morleyproducts.com/?p=3014 | 원본 장비 카드 (param_glossary origins) |
+| S145 | [공식] | Dunlop 105Q Cry Baby Bass Wah 설명서 (사본: Variable Q, 최대 20 dB 부스트) | https://img.audiomania.ru/data/dunlop_105q_cry_baby_bass_wah.pdf | 원본 장비 카드 (param_glossary origins) |
+| S146 | [공식] | MusicRadar: The FX files: DigiTech Whammy (WH-1 1989, 2옥타브, 5세대 Classic·Chords) | https://www.musicradar.com/news/the-fx-files-digitech-whammy | 원본 장비 카드 (param_glossary origins) |
+| S147 | [공식] | Guitar World: DigiTech Introduces Drop (Whammy DT 알고리즘, 반음~1옥타브 드롭) | https://www.guitarworld.com/gear/digitech-introduces-drop-pedal-instant-drop-tuning | 원본 장비 카드 (param_glossary origins) |
+| S148 | [공식] | Electro-Harmonix Small Stone 제품 페이지 (1974, Rate·Color) | https://shop.ehx.com/item/nsmall | 원본 장비 카드 (param_glossary origins) |
+| S149 | [공식] | Effects Database: Mu-Tron Phasor II (재발매판 Rate·Depth·Feedback·4/6단) | https://www.effectsdatabase.com/model/mutron/phasor/2 | 원본 장비 카드 (param_glossary origins) |
+| S150 | [언론·커뮤니티] | Premier Guitar: Stompbox Classics: Uni-Vibe (전구·광센서 4단, Chorus/Vibrato) | https://www.premierguitar.com/stompbox-classics-univibe | 원본 장비 카드 (param_glossary origins) |
+| S151 | [공식] | Guitar World: EHX Deluxe Memory Man 역사 (BBD, 5노브 판 약 550 ms, Chorus/Vibrato) | https://www.guitarworld.com/gear/guitar-pedals/ehx-deluxe-memory-man | 원본 장비 카드 (param_glossary origins) |
+| S152 | [공식] | Synthtopia: Moog MF-104M Analog Delay 발표 (2012, MN3008 ×4, 800 ms, 6파형 LFO) | https://www.synthtopia.com/content/2012/06/22/moog-intros-moogerfooger-mf-104m-analog-delay/ | 원본 장비 카드 (param_glossary origins) |
+| S153 | [언론·커뮤니티] | Guitar World: Maestro Echoplex EP-3 (약 80~800 ms, 헤드 이동식, 프리앰프) | https://www.guitarworld.com/features/maestro-echoplex-ep3 | 원본 장비 카드 (param_glossary origins) |
+| S154 | [공식] | Guitar World: Classic gear: DigiTech Space Station (Synth·Warp·Alien·Sonic 뱅크) | https://www.guitarworld.com/features/classic-gear-digitech-space-station | 원본 장비 카드 (param_glossary origins) |
+| S155 | [언론·커뮤니티] | Premier Guitar: Fender 6G15 Reverb Unit (1961, Dwell·Mix·Tone, 진공관 구동) | https://www.premierguitar.com/pro-advice/on-the-bench/fender-6g15-reverb-unit | 원본 장비 카드 (param_glossary origins) |
+| S156 | [공식] | TC Electronic Crescendo Auto Swell 제품 페이지 (Sensitivity·Attack) | https://www.tcelectronic.com/en/products/0709-AHO | 원본 장비 카드 (param_glossary origins) |
+| S157 | [언론·커뮤니티] | Sound On Sound: Electro-Harmonix Freeze 리뷰 (Fast·Slow·Latch, Effect Level) | https://www.soundonsound.com/reviews/electro-harmonix-freeze | 원본 장비 카드 (param_glossary origins) |
+| S158 | [공식] | Sound On Sound: Rocktron Hush 리뷰 (다운워드 익스팬더 + 동적 필터, 히스만 줄임) | https://www.soundonsound.com/node/4925051 | 원본 장비 카드 (param_glossary origins) |
+| S159 | [공식] | JHS Morning Glory 제품 설명 모음 (Reverb 제품 페이지: Bluesbreaker 계열, V3 Hi-Cut, V4 Gain) | https://reverb.com/p/jhs-morning-glory | 원본 장비 카드 (param_glossary origins) |
+| S160 | [언론·커뮤니티] | MusicRadar: The FX files: Klon Centaur · Andertons Klon 역사 (18 V 차지 펌프, 1N34A, 1994년 말) | https://www.musicradar.com/how-to/the-fx-files-klon-centaur · https://blog.andertons.co.uk/learn/klon-centaur-the-worlds-most-expensive-pedal | 원본 장비 카드 (param_glossary origins) |
+| S161 | [언론·커뮤니티] | Ross Compressor 역사 (Reverb 기사 · Analog Man 개조 페이지: Dyna Comp 개량형, Era 2 회색 케이스) | https://reverb.com/news/ross-effects-pedals-the-history-and-the-comeback-of-a-legendary-line · https://www.analogman.com/rossmod.htm | 원본 장비 카드 (param_glossary origins) |
+| S162 | [언론·커뮤니티] | Reverb: Inside Marshall's The Guv'nor with Analog Mike (1988년 말 발매, 1991년 단종) | https://reverb.com/news/inside-marshalls-the-guvnor-with-analog-mike | 원본 장비 카드 (param_glossary origins) |
 
 ## Hysteria 출처 (H-S)
 
