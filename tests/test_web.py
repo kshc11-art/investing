@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.10.0 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.10.1 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -41,6 +41,7 @@ W15 v0.6.0 tab practice (synthetic transcription, not a user file): song list, l
     mode ends on leaving; sound and files guide (six cards, links to the tab player and A04)
 W16 v0.9.0 alphaTab score in tab practice (zip with JSON + MusicXML): draws, cursor, sections, notation switch, track, no network
 W17 v0.10.0 effects course: lessons cover every effect model, demo cards, play / A-B / slider, chain page, model to lesson link
+W18 v0.10.1 iPhone audio rules: no context before a tap, interrupted context replaced, silent keeper, song pre-roll from a section
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -1382,6 +1383,96 @@ def w17(browser, kw):
     ctx.close()
 
 
+AC_SPY = """
+(() => {
+  const Base = window.AudioContext;
+  window.__acMade = 0; window.__forceInterrupted = false;
+  class Spy extends Base {
+    constructor(o) { super(o); window.__acMade++; }
+    get state() { return window.__forceInterrupted ? 'interrupted' : super.state; }
+    resume() { return window.__forceInterrupted ? Promise.resolve() : super.resume(); }
+  }
+  window.AudioContext = Spy; window.webkitAudioContext = Spy;
+})();
+"""
+
+
+def silent_wav(seconds, rate=8000):
+    import struct
+    n = int(seconds * rate)
+    return b"RIFF" + struct.pack("<I", 36 + n) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate, 1, 8) + b"data" + struct.pack("<I", n) + b"\x80" * n
+
+
+def w18(browser, kw):
+    """v0.10.1 iPhone audio rules: no AudioContext before a tap, a stuck 'interrupted' context is replaced on the next
+    tap, the silent media keeper runs only while demo sound plays, a song file starts from the chosen section with a
+    one-bar pre-roll."""
+    ctx = browser.new_context(**kw)
+    ctx.add_init_script(AC_SPY)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    for r in ("#home", "#learn--fx--delay", "#tab--YOU", "#learn--fx--reverb"):
+        go(page, r)
+    page.wait_for_timeout(300)
+    ok(page.evaluate("window.__acMade") == 0, "W18 no audio context before a tap (%d)" % page.evaluate("window.__acMade"))
+    page.evaluate("window.__forceInterrupted = true")
+    page.click("[data-fx=play] >> nth=0")
+    page.wait_for_timeout(1700)
+    page.click("[data-fx=play] >> nth=0")
+    page.click("[data-fx=play] >> nth=0")
+    page.evaluate("window.__forceInterrupted = false")
+    page.wait_for_timeout(200)
+    ok(page.evaluate("window.__acMade") == 2, "W18 a stuck interrupted context is replaced on the next tap (%d)" % page.evaluate("window.__acMade"))
+    keeper = "() => Array.from(document.querySelectorAll('audio')).filter(a => a.loop && a.id !== 'tpaudio').map(a => a.paused)"
+    ok(page.evaluate(keeper) == [False], "W18 silent media keeper plays with the demo: %s" % page.evaluate(keeper))
+    page.click("[data-fx=play] >> nth=0")
+    page.wait_for_timeout(100)
+    ok(page.evaluate(keeper) == [True], "W18 keeper pauses when the demo stops: %s" % page.evaluate(keeper))
+    # song file: section start with pre-roll (8 bars at 120 BPM, 2 s a bar)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "sample.json", "mimeType": "application/json", "buffer": json.dumps(tab_sample()).encode("utf-8")}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.set_input_files("#tpaud2", files=[{"name": "silence.wav", "mimeType": "audio/wav", "buffer": silent_wav(20)}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.wait_for_timeout(500)
+    page.click("[data-tp=sec][data-a='2']")
+    page.wait_for_timeout(200)
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(600)
+    ct = page.evaluate("document.getElementById('tpaudio').currentTime")
+    ok(9.9 <= ct <= 11.2, "W18 song starts one bar before the chorus (bar 7 = 12 s, at %.2f s)" % ct)
+    page.wait_for_timeout(2200)
+    ct = page.evaluate("document.getElementById('tpaudio').currentTime")
+    pos = page.inner_text("#tppos")
+    ok(ct >= 12 and pos.startswith("7/8마디"), "W18 after the pre-roll the song is in the chorus (%.2f s, %r)" % (ct, pos))
+    page.click("[data-tp=play]")
+    ok(page.evaluate("document.getElementById('tpaudio').paused"), "W18 pause stops the song")
+    # pause inside the pre-roll goes back to the section start, not one bar earlier each time
+    page.click("[data-tp=sec][data-a='2']")
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(500)
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(300)
+    ct = page.evaluate("document.getElementById('tpaudio').currentTime")
+    ok(11.8 <= ct <= 12.2 and page.inner_text("#tppos").startswith("7/8마디"), "W18 pause in the pre-roll keeps the section start (%.2f s)" % ct)
+    # from the very top: clicks first (song waits), then the song starts
+    page.click("[data-tp=start]")
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(600)
+    ok(page.evaluate("document.getElementById('tpaudio').paused") and "준비" in page.inner_text("[data-tp=play]"), "W18 count-in from the top: song waits for the clicks")
+    page.wait_for_timeout(2300)
+    st = page.evaluate("() => { var a = document.getElementById('tpaudio'); return [a.paused, a.currentTime]; }")
+    ok(st[0] is False and 0.05 < st[1] < 1.5, "W18 then the song plays from the top (%s)" % st)
+    page.click("[data-tp=play]")
+    ok(not errs, "W18 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -1449,6 +1540,7 @@ def main():
             w15(browser, kw, R)
             w16(browser, kw)
             w17(browser, kw)
+            w18(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
