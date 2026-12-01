@@ -115,13 +115,14 @@
 - 화면: 휴대폰 한 마디 한 줄, 330 px 넘는 칸이 둘 들어가는 넓은 화면(아이패드)은 두 마디 한 줄, 상단 막대·탭 막대를 숨기는 전체 화면, 닫기로 Rig 화면
 - 기기 Practice Tool과 같은 음원을 쓰려면 학습 > 고급 > 소리·파일 (USB Transfer·Dropbox)
 - 채보 파일은 저장소에 올리지 않음 (원곡 채보, 19 문서 2장)
-- alphaTab 검토 (v0.8.0, S129, 아직 넣지 않음): 사용자 채보 zip의 MusicXML을 그대로 읽어 오선보 + 탭(리듬, 벤딩 full, 슬라이드, 풀오프, P.M.)을 그림, 96마디 2트랙 그리기 약 0.1초(헤드리스 Chromium)
-  - 음원 동기화: PlayerMode.EnabledExternalMedia로 지금의 audio 요소를 시계로 씀, 마디 위치가 계산과 일치, 속도·구간 반복 연동, 이 방식은 Worker·SoundFont 없이 한 파일 안에서도 동작
-  - 시작 전 한 마디·박자 소리는 이 방식에서 alphaTab이 내지 않음 → 지금의 WebAudio 박자 유지, 구간 이름은 MusicXML에 없어 지금처럼 JSON에서
-  - 내장 신스(탭을 기타 소리로 재생)는 Worker 필요: file:// 열기(파일 앱 미리보기 등)에서는 안 되고 GitHub Pages에서만, 아이폰 소리 실기 미확인
-  - 크기: JS 1.21 MB + 악보 글꼴 Bravura 0.31 MB(gzip 합계 약 0.62 MB), 신스까지 SoundFont 0.98 MB 추가 · 지금 index.html 1.71 MB
-  - 의무: MPL-2.0 고지, Bravura SIL OFL·SONiVOX Apache-2.0 라이선스 파일, 악보 위 'alphaTab.net' 표시는 지울 수 없음(11마디 이상)
-  - 화면: 기본은 흰 바탕 → 앱의 검정 바탕에 맞춘 색 설정 필요
+- 악보 그리기 (v0.9.0, alphaTab 1.9.0, S129): zip 안에 MusicXML이 있으면 alphaTab이 탭을 그림(리듬 꼬리, 벤딩 full, 슬라이드, 풀오프, P.M., 코드 이름), 없으면 지금의 간단 탭
+  - 오선보: 기본은 끔, 설정 > '오선보도 보기'로 켬(이 브라우저에 기억)
+  - 시계·커서·구간·반복·속도·시작 전 한 마디는 앱이 그대로 맡고, alphaTab은 그리기만 함(재생 기능 끔): 커서 자리는 alphaTab의 음표 위치 정보로 계산
+  - 악보를 누르면 그 마디부터, 리드·리듬 바꾸면 그 파트만 다시 그림
+  - 파일: web/vendor/alphatab/ (alphaTab.min.js 1.21 MB, Bravura.woff2 0.31 MB, LICENSES.txt), 탭 연습 화면에서 악보가 있을 때만 불러옴. 파일 하나만 복사해 연 경우처럼 불러오지 못하면 간단 탭으로 자동 대체
+  - 의무: MPL-2.0 고지와 출처(LICENSES.txt), Bravura SIL OFL, 악보 위 '♪ alphaTab.net' 표시는 지우거나 가리지 않음
+  - 넣지 않은 것: 내장 신스(탭을 기타 소리로 재생)는 SoundFont 0.98 MB와 Worker가 필요하고, 파일로 열면 동작하지 않아 보류
+  - MusicXML만 따로 넣기도 됨(채보 고르기에서 .musicxml), 박자·구간용 JSON은 그대로 필요
 
 ## 6. 화면 구성 (v0.4.0)
 

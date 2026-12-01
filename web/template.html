@@ -1009,6 +1009,11 @@ body:not(.wide) main{max-width:1120px}
 .cardcols>.card{break-inside:avoid;display:inline-block;width:100%}
 .tabs{padding-left:calc(50vw - 320px);padding-right:calc(50vw - 320px)}
 }
+/* alphaTab score in the tab player (v0.9.0): our capsule cursor over its rendering */
+.tp-body.tp-at{display:block;padding-bottom:45vh}
+.tp-atw{position:relative}
+.tp-atw .at-surface{background:transparent}
+.tp-cur{position:absolute;width:26px;border-radius:13px;border:2px solid var(--sel);background:rgba(216,200,162,.13);pointer-events:none;box-sizing:border-box;transition:left .05s linear}
 /* hover and press layer (design-taste-frontend motion.md): fine pointer only, colour steps always, moves only
    without reduced motion; press sinks 1px and scales .985; nothing resizes or pushes a neighbour */
 @media(hover:hover) and (pointer:fine){

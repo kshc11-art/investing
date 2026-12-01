@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.8.0 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.9.0 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -39,6 +39,7 @@ W14 v0.4.1 GPT review counter-examples: deleted measurement not revived by an ol
 W15 v0.6.0 tab practice (synthetic transcription, not a user file): song list, loader, bad JSON message, bars and
     sections drawn, play moves the cursor, section jump, loop, speed, track, saved across reload, clear, full-screen
     mode ends on leaving; sound and files guide (six cards, links to the tab player and A04)
+W16 v0.9.0 alphaTab score in tab practice (zip with JSON + MusicXML): draws, cursor, sections, notation switch, track, no network
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -1259,6 +1260,84 @@ def w15(browser, kw, R):
     ctx.close()
 
 
+def tab_sample_xml():
+    """The same 8 bars as tab_sample() as MusicXML with two TAB parts (made up, not a user transcription)."""
+    tuning = "".join('<staff-tuning line="%d"><tuning-step>%s</tuning-step><tuning-octave>%d</tuning-octave></staff-tuning>' % (i + 1, st, o)
+                     for i, (st, o) in enumerate([("E", 2), ("A", 2), ("D", 3), ("G", 3), ("B", 3), ("E", 4)]))
+    def part(pid, fret):
+        bars = []
+        for m in range(8):
+            attrs = ('<attributes><divisions>2</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time>'
+                     '<clef><sign>TAB</sign><line>5</line></clef><staff-details><staff-lines>6</staff-lines>%s</staff-details></attributes>'
+                     '<sound tempo="120"/>' % tuning) if m == 0 else ''
+            notes = "".join('<note><pitch><step>E</step><octave>2</octave></pitch><duration>2</duration><type>quarter</type>'
+                            '<notations><technical><string>6</string><fret>%d</fret></technical></notations></note>' % fret for _ in range(4))
+            bars.append('<measure number="%d">%s%s</measure>' % (m + 1, attrs, notes))
+        return '<part id="%s">%s</part>' % (pid, "".join(bars))
+    return ('<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list>'
+            '<score-part id="P1"><part-name>Lead Guitar</part-name></score-part><score-part id="P2"><part-name>Rhythm Guitar</part-name></score-part>'
+            '</part-list>' + part("P1", 7) + part("P2", 0) + '</score-partwise>')
+
+
+def w16(browser, kw):
+    """v0.9.0 tab practice with alphaTab: a zip with JSON + MusicXML renders through web/vendor/alphatab."""
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("sample/sample.json", json.dumps(tab_sample()))
+        z.writestr("sample/sample.musicxml", tab_sample_xml())
+        z.writestr("sample/sample_review.json", "{}")
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs, reqs = [], []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("request", lambda r: reqs.append(r.url))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "sample.zip", "mimeType": "application/zip", "buffer": buf.getvalue()}])
+    try:
+        page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface > *').length > 0", timeout=15000)
+    except Exception:
+        pass
+    ok(page.locator("#tpat .at-surface > *").count() > 0, "W16 alphaTab draws the MusicXML from the zip")
+    ok(page.locator(".tp-secs [data-tp=sec]").count() == 3, "W16 sections still come from the JSON")
+    page.wait_for_timeout(300)
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    ok("악보: alphaTab" in page.inner_text("#sheet"), "W16 settings name the score engine")
+    ok(page.get_attribute("[data-tp=std]", "aria-pressed") == "false", "W16 standard notation off by default")
+    page.keyboard.press("Escape")
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(2600)
+    a = page.evaluate("() => { var c = document.getElementById('tpcur'); return c && !c.hidden ? parseFloat(c.style.left) : null; }")
+    page.wait_for_timeout(700)
+    b = page.evaluate("() => { var c = document.getElementById('tpcur'); return c && !c.hidden ? parseFloat(c.style.left) : null; }")
+    ok(a is not None and b is not None and b != a, "W16 cursor follows the clock over the alphaTab score (%s -> %s)" % (a, b))
+    page.click("[data-tp=play]")
+    page.click("[data-tp=sec][data-a='2']")
+    page.wait_for_timeout(200)
+    ok(page.inner_text("#tppos").startswith("7/8마디 · 후렴"), "W16 section jump with alphaTab (%r)" % page.inner_text("#tppos"))
+    h1 = page.evaluate("() => document.getElementById('tpat').scrollHeight")
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.click("[data-tp=std]")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(1500)
+    h2 = page.evaluate("() => document.getElementById('tpat').scrollHeight")
+    ok(h2 > h1, "W16 standard notation switch adds staves (%d -> %d)" % (h1, h2))
+    page.click("[data-tp=track][data-a=Rhythm]")
+    page.wait_for_timeout(1200)
+    ok(page.locator("#tpat .at-surface > *").count() > 0 and page.get_attribute("[data-tp=track][data-a=Rhythm]", "aria-pressed") == "true", "W16 rhythm part drawn")
+    ok(not [u for u in reqs if not u.startswith(("file:", "data:", "blob:", "about:"))], "W16 no network requests")
+    ok(any(u.endswith("vendor/alphatab/alphaTab.min.js") for u in reqs), "W16 library loaded from web/vendor")
+    go(page, "#home")
+    ok(page.evaluate("typeof alphaTab") == "object", "W16 library stays loaded for the next visit")
+    ok(not errs, "W16 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -1324,6 +1403,7 @@ def main():
             w13(browser, kw, R)
             w14(browser, kw, R)
             w15(browser, kw, R)
+            w16(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

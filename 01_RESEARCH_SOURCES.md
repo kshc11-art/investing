@@ -178,7 +178,7 @@
 | S126 | [언론] | Sound On Sound 'What do all those knobs do'(컴프·EQ·리버브)·'Modulation effects' · Valhalla DSP 블로그: 노브 뜻, 기타 컴프 시작값 예 | https://www.soundonsound.com/techniques/reverb-what-do-all-those-knobs-do · https://valhalladsp.com/?p=585 | 후보: 11·12·param_glossary 원본 장비 |
 | S127 | [언론] | Universal Audio 'Echoplex, Space Echo, and the History of Delay': 테이프 에코 원리(헤드 간격, 워우·플러터, EP-3 프리앰프) | https://uaudio.com/blog/echoplex-space-echo-and-delay-history | 후보: 11·12·param_glossary 원본 장비 |
 | S128 | [언론] | Premier Guitar Rig Rundown: Muse (2026-09, 영상): Bellamy가 지금은 앰프 약 35대 캡처를 담은 Axe-Fx III 사용 | https://www.premierguitar.com/videos/rig-rundown/muse | 후보: 11·12·param_glossary 원본 장비 |
-| S129 | [공식] | alphaTab 1.9.0 (npm @coderline/alphatab, 2026-10-31, MPL-2.0): MusicXML·Guitar Pro 읽기, 오선보 + 탭, SoundFont 재생, 외부 음원 동기화(PlayerMode.EnabledExternalMedia, 1.6.0~), 'alphaTab.net' 표시는 지워선 안 됨(README Attribution) · 패키지를 받아 사용자 채보 MusicXML로 헤드리스 시험 | https://www.npmjs.com/package/@coderline/alphatab | 후보: 21 5.3 |
+| S129 | [공식] | alphaTab 1.9.0 (npm @coderline/alphatab, 2026-10-31, MPL-2.0): MusicXML·Guitar Pro 읽기, 오선보 + 탭, SoundFont 재생, 외부 음원 동기화(PlayerMode.EnabledExternalMedia, 1.6.0~), 'alphaTab.net' 표시는 지워선 안 됨(README Attribution) · 패키지를 받아 사용자 채보 MusicXML로 헤드리스 시험 | https://www.npmjs.com/package/@coderline/alphatab | web/vendor/alphatab · 21 5.3 (v0.9.0) |
 
 ## Hysteria 출처 (H-S)
 

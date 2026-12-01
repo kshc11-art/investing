@@ -1,9 +1,10 @@
-# flexprime-rig-system v0.8.0
+# flexprime-rig-system v0.9.0
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.8.0** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
+- 상태: **v0.9.0** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
 - **휴대폰 매뉴얼 바로 열기: https://kshc11-art.github.io/investing/** (GitHub Pages, main 브랜치 기준 · 21 문서 1장)
+- v0.9.0: 탭 연습 악보를 alphaTab으로(채보 zip의 MusicXML, 리듬·벤딩·슬라이드 표시), 오선보는 기본 끔·설정에서 켬 (21 문서 5.3)
 - v0.8.0: Rig 하위 탭 8개 → 5개(Scene·블록·구간·페달·음량·점검), 음색 레시피 분류 단추와 신호 순서 한 줄, 아이패드 가로에서 두 열 배치 (21 문서 6·7장)
 - v0.7.0: 줄글 정리. 실기 체크 66개 짧은 제목, Rig 블록 탭 값 목록(이름·값·뜻 한 줄씩), 홈 장비 상태 접기, 기기 입력표 목록·파일 전송 설명 접기 (21 문서 7장)
 - v0.6.2: 문장 속 줄표(—)를 콜론·쉼표로 정리(앱·데이터·문서 885곳), E11 체크 이름의 별표 표시 오류 수정
@@ -88,6 +89,7 @@ tools/models_db.py              공식 모델 DB 재생성 (models·params 두 �
 tools/StemSplitter.ipynb        음원 분리 Colab 노트북 (도구 v0.3.0, 엔진 포함 단일 파일)
 tests/run_tests.py              전체 자동 시험 (검사기 입력 65개는 실행할 때 임시 폴더에 생성, 결과: tests/results/latest.txt)
 tests/test_web.py               Chromium·WebKit 브라우저 시험
+web/vendor/alphatab/           alphaTab 1.9.0 (MPL-2.0)·Bravura 글꼴 (OFL)·LICENSES.txt: 탭 연습 악보용, 그 화면에서만 불러옴
 web/template.html · app.js      휴대폰 매뉴얼 원본 (index.html은 생성물: 직접 고치지 않음, 글꼴은 기기의 Apple SD Gothic Neo)
 sources/                        제3자 라이선스 고지
 ```

@@ -1,4 +1,4 @@
-/* app.js v0.8.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.9.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -3533,8 +3533,8 @@
   // tempo_bpm, time_signature, original_audio_review.grid_origin_seconds_approx) and a song or backing-track file.
   // Both stay in this browser (IndexedDB); nothing goes to the repository or the internet. The cursor follows the
   // audio clock, or an internal clock (with a click and a plucked tab sound) when there is no audio.
-  var TP = { rig: null, st: 'idle', data: null, file: '', aname: '', aurl: '', track: '', speed: 1, loop: null, off: 0, on: false, t: 0, s0: 0, raf: 0, bar: -1, beat: -1, ev: -1, click: true, pluck: false, follow: true, count: true, pre: 0, q: [], wl: null, msg: '', mem: {} };
-  var TPPREF = ['click', 'pluck', 'follow', 'count'];
+  var TP = { rig: null, st: 'idle', data: null, file: '', aname: '', aurl: '', track: '', speed: 1, loop: null, off: 0, on: false, t: 0, s0: 0, raf: 0, bar: -1, beat: -1, ev: -1, click: true, pluck: false, follow: true, count: true, std: false, pre: 0, q: [], wl: null, msg: '', mem: {}, xml: '', at: null, atReady: false };
+  var TPPREF = ['click', 'pluck', 'follow', 'count', 'std'];
   try { var tpp = JSON.parse(localStorage.getItem('flexrig.tp') || '{}'); TPPREF.forEach(function (k) { if (typeof tpp[k] === 'boolean') TP[k] = tpp[k]; }); } catch (e) { /* defaults */ }
   function tpSavePref() { try { var o = {}; TPPREF.forEach(function (k) { o[k] = TP[k]; }); localStorage.setItem('flexrig.tp', JSON.stringify(o)); } catch (e) { /* this viewer only */ } }
   var TPOPEN = [64, 59, 55, 50, 45, 40];
@@ -3566,22 +3566,27 @@
     });
   }
   // the JSON inside a transcription zip (stored or deflated entries; deflate needs DecompressionStream)
-  function unzipJson(buf, cb) {
-    var v = new DataView(buf), n = buf.byteLength, end = -1, i, p, best = null, dec = new TextDecoder();
+  function zipEntries(buf) {
+    var v = new DataView(buf), n = buf.byteLength, end = -1, i, p, out = [], dec = new TextDecoder();
     for (i = n - 22; i >= Math.max(0, n - 65558); i--) if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
-    if (end < 0) return cb(null, 'zip 형식이 아님');
+    if (end < 0) return null;
     p = v.getUint32(end + 16, true);
     for (i = v.getUint16(end + 10, true); i > 0 && p + 46 <= n && v.getUint32(p, true) === 0x02014b50; i--) {
-      var nl = v.getUint16(p + 28, true), name = dec.decode(new Uint8Array(buf, p + 46, nl)), csz = v.getUint32(p + 20, true);
-      if (/\.json$/i.test(name) && !/review|evidence|audit/i.test(name) && (!best || csz > best.csz)) best = { name: name.split('/').pop(), meth: v.getUint16(p + 10, true), csz: csz, lo: v.getUint32(p + 42, true) };
+      var nl = v.getUint16(p + 28, true);
+      out.push({ path: dec.decode(new Uint8Array(buf, p + 46, nl)), meth: v.getUint16(p + 10, true), csz: v.getUint32(p + 20, true), lo: v.getUint32(p + 42, true) });
       p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
     }
-    if (!best) return cb(null, 'zip 안에 채보 JSON이 없음');
-    var lo = best.lo, raw = new Uint8Array(buf, lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), best.csz);
-    if (best.meth === 0) return cb(dec.decode(raw), null, best.name);
-    if (best.meth !== 8 || typeof DecompressionStream === 'undefined') return cb(null, '이 브라우저는 zip을 풀지 못함: 안의 JSON만 넣기');
-    new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text().then(function (t) { cb(t, null, best.name); }, function () { cb(null, 'zip 풀기 실패: JSON만 넣기'); });
+    out.forEach(function (e) { e.name = e.path.split('/').pop(); });
+    return out;
   }
+  function zipRead(buf, e, cb) {
+    var v = new DataView(buf), lo = e.lo, raw = new Uint8Array(buf, lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), e.csz);
+    if (e.meth === 0) return cb(new TextDecoder().decode(raw), null);
+    if (e.meth !== 8 || typeof DecompressionStream === 'undefined') return cb(null, '이 브라우저는 zip을 풀지 못함: 안의 JSON만 넣기');
+    new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text().then(function (t) { cb(t, null); }, function () { cb(null, 'zip 풀기 실패: JSON만 넣기'); });
+  }
+  // the biggest transcription JSON (not review/evidence files) and the biggest MusicXML (the full score holds both parts)
+  function zipPick(list, re, skip) { return list.filter(function (e) { return re.test(e.path) && !(skip && skip.test(e.path)); }).sort(function (a, b) { return b.csz - a.csz; })[0] || null; }
   function tpTracks(d) { return Object.keys((d && d.tracks) || {}).filter(function (k) { return Array.isArray(d.tracks[k]) && d.tracks[k].length; }); }
   function tpInfo() {
     var d = TP.data, ts = d.time_signature || [4, 4], bpm = Number(d.tempo_bpm) || 120;
@@ -3622,18 +3627,100 @@
   }
   function tpLoad(id) {
     tpPause();
-    TP.rig = id; TP.st = 'loading'; TP.data = null; TP.file = ''; TP.aname = ''; TP.loop = null; TP.t = 0; TP.bar = -1; TP.msg = '';
+    tpAtDestroy();
+    TP.rig = id; TP.st = 'loading'; TP.data = null; TP.file = ''; TP.aname = ''; TP.loop = null; TP.t = 0; TP.bar = -1; TP.msg = ''; TP.xml = ''; TP.xname = '';
     if (TP.aurl) { URL.revokeObjectURL(TP.aurl); TP.aurl = ''; }
     fdbGet(id + ':json', function (j) {
-      fdbGet(id + ':audio', function (a) {
+      fdbGet(id + ':audio', function (a) { fdbGet(id + ':xml', function (x) {
         if (TP.rig !== id) return;
+        if (x && x.text) { TP.xml = x.text; TP.xname = x.name || 'MusicXML'; }
         if (j && j.data) { TP.data = j.data; TP.file = j.name || ''; TP.off = Number(j.off) || 0; TP.track = tpTracks(j.data).indexOf(TP.track) >= 0 ? TP.track : tpTracks(j.data)[0]; }
         if (a && a.blob) { TP.aname = a.name || '음원'; TP.aurl = URL.createObjectURL(a.blob); }
         tpAudio().src = TP.aurl || '';
         TP.st = 'ready';
         if (/^#tab--/.test(location.hash)) redraw();
-      });
+      }); });
     });
+  }
+  // alphaTab 1.9.0 (MPL-2.0, web/vendor/alphatab): the library is fetched only here; its "alphaTab.net" mark stays visible
+  function tpAtLib(cb) {
+    if (window.alphaTab && window.alphaTab.AlphaTabApi) return cb(true);
+    if (tpAtLib.st === 'fail') return cb(false);
+    (tpAtLib.q = tpAtLib.q || []).push(cb);
+    if (tpAtLib.st === 'loading') return;
+    tpAtLib.st = 'loading';
+    function fin(ok) { tpAtLib.st = ok ? 'ok' : 'fail'; var q = tpAtLib.q; tpAtLib.q = []; q.forEach(function (f) { f(ok); }); }
+    var sc = document.createElement('script');
+    sc.src = 'vendor/alphatab/alphaTab.min.js';
+    sc.onload = function () { fin(!!(window.alphaTab && window.alphaTab.AlphaTabApi)); };
+    sc.onerror = function () { fin(false); };
+    document.head.appendChild(sc);
+  }
+  function tpAtDestroy() { if (TP.at) { try { TP.at.destroy(); } catch (e) { /* gone */ } } TP.at = null; TP.atReady = false; }
+  function tpAtTrack() {
+    var names = [], re = /<part-name[^>]*>([^<]*)<\/part-name>/g, m;
+    while ((m = re.exec(TP.xml))) names.push(m[1].toLowerCase());
+    var k = String(TP.track || '').toLowerCase(), i = names.findIndex(function (n) { return k && n.indexOf(k) >= 0; });
+    return i >= 0 ? i : Math.max(0, tpTracks(TP.data).indexOf(TP.track));
+  }
+  function tpAtStaves(score) { score.tracks.forEach(function (t) { t.staves.forEach(function (st) { st.showTablature = true; st.showStandardNotation = !!TP.std; }); }); }
+  function tpAtMount() {
+    if (!TP.xml || !TP.data || !document.getElementById('tpbody')) return;
+    tpAtLib(function (ok) {
+      var body = document.getElementById('tpbody');
+      if (!ok || !body || !TP.xml || document.getElementById('tpat')) return;
+      tpAtDestroy();
+      body.classList.add('tp-at');
+      body.innerHTML = '<div class="tp-atw" id="tpatw"><div id="tpat"></div><div class="tp-cur" id="tpcur" hidden></div></div>';
+      var host = document.getElementById('tpat'), w = body.clientWidth, AT = window.alphaTab, api;
+      try {
+        api = new AT.AlphaTabApi(host, {
+          core: { useWorkers: false, smuflFontSources: { woff2: 'vendor/alphatab/Bravura.woff2' }, logLevel: 'none' },
+          display: { layoutMode: 'Page', scale: w < 600 ? 1.15 : 1.25, resources: { staffLineColor: '#57524b', barSeparatorColor: '#7a746b', barNumberColor: '#918b80', mainGlyphColor: '#f4f1ea', secondaryGlyphColor: '#aca69b', scoreInfoColor: '#aca69b' } },
+          player: { playerMode: 0 }
+        });
+        [['ScoreTitle'], ['ScoreSubTitle'], ['ScoreArtist'], ['ScoreAlbum'], ['ScoreWords'], ['ScoreMusic'], ['ScoreWordsAndMusic'], ['ScoreCopyright'], ['GuitarTuning'], ['TrackNames']].forEach(function (k) { if (AT.NotationElement[k[0]] !== undefined) api.settings.notation.elements.set(AT.NotationElement[k[0]], false); });
+        api.updateSettings();
+      } catch (e) { tpAtFail(); return; }
+      TP.at = api; TP.atReady = false;
+      api.scoreLoaded.on(function (score) { tpAtStaves(score); });
+      api.renderStarted.on(function () { TP.atReady = false; });
+      api.postRenderFinished.on(function () { if (TP.at !== api) return; TP.atReady = true; TP.bar = -1; tpFrame(true); });
+      api.error.on(function () { if (TP.at === api) tpAtFail(); });
+      host.addEventListener('click', function (e) {
+        var bl = api.renderer && api.renderer.boundsLookup, r = host.getBoundingClientRect();
+        var b = bl && bl.getBeatAtPos(e.clientX - r.left, e.clientY - r.top);
+        if (b) tpCmd('seek', String(b.voice.bar.index));
+      });
+      try { api.load(new TextEncoder().encode(TP.xml), [tpAtTrack()]); } catch (e) { tpAtFail(); }
+    });
+  }
+  function tpAtFail() {
+    tpAtDestroy();
+    var body = document.getElementById('tpbody');
+    if (body) { body.classList.remove('tp-at'); body.innerHTML = tpBars(); }
+    TP.msg = '악보를 그리지 못해 간단 탭으로 표시'; tpChrome(); TP.bar = -1; tpFrame(true);
+  }
+  function tpAtDraw(mi, pos) {
+    var api = TP.at, cur = document.getElementById('tpcur'), body = document.getElementById('tpbody');
+    var bl = api && api.renderer && api.renderer.boundsLookup, tr = api && api.tracks && api.tracks[0];
+    var bar = tr && tr.staves[0].bars[mi];
+    if (!cur || !bl || !bar) return;
+    var beats = bar.voices[0].beats, ticks = pos * 480, hit = null;
+    beats.forEach(function (b) { if (b.playbackStart <= ticks + 1) hit = b; });
+    var bb = hit && bl.findBeat(hit), mb = bb && bb.barBounds.masterBarBounds.realBounds;
+    if (pos < 0 || !bb) { cur.hidden = true; TP.curEv = -1; return; }
+    var vb = bb.visualBounds, x = vb.x + vb.w / 2;
+    cur.hidden = false;
+    cur.style.left = (x - 13) + 'px'; cur.style.top = (mb.y - 4) + 'px'; cur.style.height = (mb.h + 8) + 'px';
+    TP.curEv = beats.indexOf(hit);
+    if (TP.bar !== mi) {
+      TP.bar = mi;
+      if (TP.follow && body) body.scrollTo({ top: Math.max(0, mb.y - body.clientHeight * 0.2), behavior: RM.matches || !TP.on ? 'auto' : 'smooth' });
+      var lb = document.getElementById('tppos'), T = TP.data.tracks[TP.track];
+      if (lb && T[mi]) lb.textContent = T[mi].measure + '/' + T.length + '마디 · ' + tpSecName(T[mi].section);
+      $$('#tabp .tp-secs button').forEach(function (x2) { x2.classList.toggle('now', mi >= Number(x2.getAttribute('data-from')) && mi < Number(x2.getAttribute('data-to'))); });
+    }
   }
   function tpAudio() {
     var a = document.getElementById('tpaudio');
@@ -3727,6 +3814,7 @@
     if (TP.on && still !== true) TP.raf = requestAnimationFrame(tpFrame);
   }
   function tpDraw(mi, pos) {
+    if (TP.at) { if (TP.atReady) tpAtDraw(mi, pos); return; }
     var body = document.getElementById('tpbody'), svgs = body ? body.querySelectorAll('.tp-m') : [], svg = svgs[mi];
     if (!svg) return;
     if (TP.bar !== mi) {
@@ -3774,12 +3862,16 @@
     else if (c === 'track' && TP.data && TP.data.tracks[a]) {
       TP.track = a; TP.bar = -1;
       var bd = document.getElementById('tpbody'), sc = document.getElementById('tpsecs');
-      if (bd) bd.innerHTML = tpBars();
+      if (TP.at && TP.at.score) { var ti = tpAtTrack(); TP.atReady = false; TP.at.renderTracks([TP.at.score.tracks[ti] || TP.at.score.tracks[0]]); }
+      else if (bd) bd.innerHTML = tpBars();
       if (sc) sc.innerHTML = tpSecChips();
       $$('#tabp [data-tp="track"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-a') === a)); });
       tpFrame(true); return;
     }
-    else if (TPPREF.indexOf(c) >= 0) { TP[c] = !TP[c]; tpSavePref(); }
+    else if (TPPREF.indexOf(c) >= 0) {
+      TP[c] = !TP[c]; tpSavePref();
+      if (c === 'std' && TP.at && TP.at.score) { tpAtStaves(TP.at.score); TP.atReady = false; TP.at.render(); }
+    }
     else if (c === 'off') { TP.off = Math.round((TP.off + Number(a)) * 100) / 100; fdbGet(TP.rig + ':json', function (j) { if (j) { j.off = TP.off; fdbSet(TP.rig + ':json', j); } }); tpFrame(true); }
     else if (c === 'sheet') { openSheet('소리·파일', tpSheet()); return; }
     else if (c === 'clear') { tpPause(); var id = TP.rig; fdbSet(id + ':json', null); fdbSet(id + ':audio', null); closeSheet(); TP.rig = null; tpLoad(id); return; }
@@ -3818,8 +3910,25 @@
       TP.msg = ''; TP.rig = null; tpLoad(id);
     }
     var rd = new FileReader();
-    if (/\.zip$/i.test(f.name)) { rd.onload = function () { unzipJson(rd.result, take); }; rd.readAsArrayBuffer(f); }
-    else { rd.onload = function () { take(String(rd.result), null, f.name); }; rd.readAsText(f); }
+    if (/\.zip$/i.test(f.name)) {
+      rd.onload = function () {
+        var buf = rd.result, list = zipEntries(buf);
+        if (!list) return take(null, 'zip 형식이 아님');
+        var j = zipPick(list, /\.json$/i, /review|evidence|audit/i), x = zipPick(list, /\.(musicxml|xml)$/i, /META-INF|container\.xml/i);
+        if (!j) return take(null, 'zip 안에 채보 JSON이 없음');
+        function done() { zipRead(buf, j, function (t, err) { take(t, err, j.name); }); }
+        if (!x) { fdbSet(id + ':xml', null); return done(); }
+        zipRead(buf, x, function (t) { if (t && /<score-partwise|<score-timewise/.test(t)) fdbSet(id + ':xml', { name: x.name, text: t }); else fdbSet(id + ':xml', null); done(); });
+      };
+      rd.readAsArrayBuffer(f);
+    } else if (/\.(musicxml|xml)$/i.test(f.name)) {
+      rd.onload = function () {
+        var t = String(rd.result);
+        if (!/<score-partwise|<score-timewise/.test(t)) { TP.msg = 'MusicXML이 아님'; tpChrome(); return; }
+        fdbSet(id + ':xml', { name: f.name, text: t }); TP.msg = TP.data ? '' : '박자·구간용 채보 JSON(또는 zip)도 넣기'; TP.rig = null; tpLoad(id);
+      };
+      rd.readAsText(f);
+    } else { rd.onload = function () { take(String(rd.result), null, f.name); }; rd.readAsText(f); }
   }
   function tpBars() {
     var info = tpInfo(), T = TP.data.tracks[TP.track], prev = null;
@@ -3832,7 +3941,8 @@
       '<p class="small mut">박자 소리 · 탭 음: 음원 없을 때 · 아이폰 무음 모드에서도 남 (iOS 17 이상)</p>' +
       '<p class="small">페달 · 키보드: Space 재생 · → 다음 구간 · ← 구간 처음</p>' +
       '<div class="row"><span class="small">음원 맞춤 ' + off + '초</span><button type="button" class="btn sm" data-tp="off" data-a="-0.05">앞으로</button><button type="button" class="btn sm" data-tp="off" data-a="0.05">뒤로</button></div>' +
-      '<p class="small">채보 · ' + esc(TP.file || '—') + '<br>음원 · ' + esc(TP.aname || '없음') + '</p>' +
+      '<div class="row"><button type="button" class="btn sm" data-tp="std" aria-pressed="' + TP.std + '"' + (TP.at ? '' : ' disabled') + '>오선보도 보기</button><span class="small mut">' + (TP.at ? '악보: alphaTab (♪ alphaTab.net 표시는 라이선스상 유지)' : (TP.xml ? '악보: 간단 탭 (alphaTab을 불러오지 못함)' : '악보: 간단 탭 (zip에 MusicXML이 있으면 alphaTab)')) + '</span></div>' +
+      '<p class="small">채보 · ' + esc(TP.file || '없음') + (TP.xname ? '<br>악보 · ' + esc(TP.xname) : '') + '<br>음원 · ' + esc(TP.aname || '없음') + '</p>' +
       '<label class="btn sm tp-pick">음원 바꾸기<input type="file" id="tpaud2" accept="audio/*,.mp3,.m4a,.wav,.flac,.aac"></label>' +
       (TP.aname ? '<button type="button" class="btn sm" data-tp="clearaudio">음원 빼기</button>' : '') +
       '<button type="button" class="btn sm warn" data-tp="clear">이 곡 파일 모두 지우기</button>' +
@@ -3857,7 +3967,7 @@
     if (!TP.data) {
       return '<div class="tabp" id="tabp">' + top + '<div class="tp-load">' +
         '<h3>채보 파일 넣기</h3><p>채보 zip, 또는 그 안의 JSON</p>' +
-        '<label class="btn pri tp-pick">' + ICON.send + '채보 고르기<input type="file" id="tpjson" accept=".json,.zip,application/json,application/zip"></label>' +
+        '<label class="btn pri tp-pick">' + ICON.send + '채보 고르기<input type="file" id="tpjson" accept=".json,.zip,.musicxml,.xml,application/json,application/zip"></label>' +
         '<h3>음원 넣기 <span class="mut small">선택</span></h3><p>원곡이나 기타를 뺀 반주(StemSplitter 결과). 없으면 박자 소리로 진행</p>' +
         '<label class="btn tp-pick">음원 고르기<input type="file" id="tpaud" accept="audio/*,.mp3,.m4a,.wav,.flac,.aac"></label>' +
         '<p class="small mut">' + (TP.aname ? '음원 · ' + esc(TP.aname) + '<br>' : '') + '파일은 이 휴대폰 브라우저에만 저장 · 저장소·인터넷에 올리지 않음</p><p class="small" id="tpmsg" role="status">' + esc(TP.msg || '') + '</p>' +
@@ -3966,7 +4076,7 @@
     var view = $('#view');
     document.body.classList.toggle('playing', name === 'play');
     document.body.classList.toggle('tabmode', name === 'tab' && parts.length > 0);
-    if (name !== 'tab') { tpPause(); tpWake(false); }
+    if (name !== 'tab') { tpPause(); tpWake(false); tpAtDestroy(); }
     if (name !== 'play') stopPlay();
     view.innerHTML = html;
     if (name === 'dev' && DV) spot(); // the practice spotlight is on from the first frame, not only after a press
@@ -3980,7 +4090,7 @@
     segFade();
     document.body.classList.remove('scrolled'); lastY = 0;
     if (name === 'play') startPlay();
-    if (name === 'tab' && TP.data && document.getElementById('tpbody')) { TP.bar = -1; tpFrame(true); tpChrome(); }
+    if (name === 'tab' && TP.data && document.getElementById('tpbody')) { TP.bar = -1; tpFrame(true); tpChrome(); tpAtMount(); }
     var anchor = UI.docAnchor; UI.docAnchor = '';
     if (name === 'doc' && anchor) {
       var el = document.getElementById(anchor);
