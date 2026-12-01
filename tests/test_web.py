@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.7.0 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.8.0 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
