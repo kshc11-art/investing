@@ -1,9 +1,11 @@
-# flexprime-rig-system v0.6.2
+# flexprime-rig-system v0.8.0
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.6.2** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
+- 상태: **v0.8.0** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
 - **휴대폰 매뉴얼 바로 열기: https://kshc11-art.github.io/investing/** (GitHub Pages, main 브랜치 기준 · 21 문서 1장)
+- v0.8.0: Rig 하위 탭 8개 → 5개(Scene·블록·구간·페달·음량·점검), 음색 레시피 분류 단추와 신호 순서 한 줄, 아이패드 가로에서 두 열 배치 (21 문서 6·7장)
+- v0.7.0: 줄글 정리. 실기 체크 66개 짧은 제목, Rig 블록 탭 값 목록(이름·값·뜻 한 줄씩), 홈 장비 상태 접기, 기기 입력표 목록·파일 전송 설명 접기 (21 문서 7장)
 - v0.6.2: 문장 속 줄표(—)를 콜론·쉼표로 정리(앱·데이터·문서 885곳), E11 체크 이름의 별표 표시 오류 수정
 - v0.6.1: 탭 연습 다듬기, 시작 전 한 마디, 흔들림 없는 박자, 아이폰 무음 모드에서도 소리(iOS 17+), 화면 꺼짐 방지, 페이지 넘김 페달로 구간 이동
 - v0.6.0: 탭 연습 화면, 채보 zip·음원을 휴대폰에서 바로 넣으면 탭이 소리에 맞춰 넘어감(구간 반복·속도·리드/리듬), 학습 > 고급 '소리·파일': Practice Tool 풋스위치 6뱅크·NAM(TONE3000)·Clone(컴퓨터 ReValver 필요)·IR·USB 전송·녹음 (21 문서 5.3, 23 문서 1장)
@@ -74,7 +76,7 @@ data/block_params_community.json 블록 136개 파라미터 키·범위 (커뮤�
 data/midi_cc.json               MIDI CC 85개 (공식 매뉴얼)
 data/songs.json                 곡 정보·Scene 음량 목표·큐·구간(perform)·세트리스트 (단일 원천)
 data/presets.json               공통 블록 프리셋 (PRE-LOW·ROOM-THR·LEAD+3 …)
-data/checks.json                체크 표 E·H·S·X·N·M 78개 (04·16·18·19·20·25 표의 원천)
+data/checks.json                체크 표 E·H·S·X·N·M 82개 (04·16·18·19·20·25 표의 원천, 목록용 짧은 제목 t)
 data/troubles.json              문제 해결 35개 (24 문서 표의 원천)
 data/tutorials.json             튜토리얼 24개 + 빠른 설정 (07 문서 12장·웹 배우기)
 data/param_glossary.json        파라미터 의미·음향 반응·단위 (11 문서·웹)
