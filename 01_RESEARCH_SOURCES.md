@@ -151,6 +151,35 @@
 | S109 | [사용자] | 사용자 채보 Lacuna_YOU_full v0.1.9 (2026-11-29): 원곡 you.mp3 214.8초 + 커버 영상 2개 대조, 110 BPM 격자, Lead·Rhythm 각 96마디(JSON·MusicXML·PDF·탭), 구간·코드·재검토 마디 표시, 저장소에는 올리지 않음(공개 저장소·저작권), 구조·코드만 반영 | 사용자 업로드 (로컬) | YOU·19·rigs/YOU |
 | S108 | [커뮤니티] | Muse: Musicnotes(Hysteria Am ♩94, Assassin Dm ♩125)·SongBPM·MuseWiki·UG 탭(Assassin Drop D·홀수 박 마디, MotP 6번 줄 C) | 검색 결과 요약 | HYSTERIA·ASSASSIN·MOTP·19·20 |
 
+## v0.8.0 추가 (원본 장비·소리 원리 후보, 2026-12-01: 검색 결과 요약만, 이 환경에서 본문 접속 차단)
+
+- 아직 문서·앱에 반영하지 않은 후보 목록. 반영할 때 본문을 열어 확인하고, 글·그림·회로도·그래프·설정표는 옮기지 않고 출처 ID와 우리 말 요약만 씀 (저장소 공개)
+- 라이선스는 검색으로 본 표기만: ElectroSmash CC BY-NC, 나머지는 각 회사·저자 저작권
+- 곡별 장비: Lemon·YOU·annie.는 1차 자료(인터뷰·리그 영상)를 찾지 못함, Equipboard(S43)는 팬 제보 기반
+
+| ID | 분류 | 자료 | URL | 쓰인 곳 |
+|---|---|---|---|---|
+| S110 | [커뮤니티] | ElectroSmash 드라이브·퍼즈 회로 분석 (TS808·Klon·RAT·Big Muff·Fuzz Face·DS-1·Guv'nor·Rangemaster): 단계별 이득(TS 약 41 dB, RAT 약 67 dB), 클리핑 방식, EQ 모양(Muff 1 kHz 골), 입력 임피던스 · 라이선스 CC BY-NC (/rights 3.0·4.0 표기, 출처 표시·비상업) | https://www.electrosmash.com/tube-screamer-analysis 외 같은 사이트 /klon-centaur-analysis /proco-rat /big-muff-pi-analysis /fuzz-face /boss-ds1-analysis | 후보: 11·12·param_glossary 원본 장비 |
+| S111 | [커뮤니티] | ElectroSmash 모듈레이션·컴프·와우 분석 (Phase 90·Dyna Comp·CE-2·Vox V847·Crybaby GCB-95): LFO가 훑는 노치, OTA 컴프, BBD 코러스 Depth, 와우 범위 약 450 Hz~1.6 kHz | https://www.electrosmash.com/mxr-phase90 외 /mxr-dyna-comp-analysis /boss-ce-2-analysis /vox-v847-analysis /crybaby-gcb-95 | 후보: 11·12·param_glossary 원본 장비 |
+| S112 | [공식] | BOSS 사용 설명서(DS-1·SD-1·BD-2 Sample Settings, CE-2W) · BOSS Guitar Effects GuideBook Vol.17·20: 노브 뜻과 시작값 | https://www.roland.com/global/support/by_product/rc_boss_effects_pedals/owners_manuals/ · https://static.roland.com/assets/media/pdf/BOSS_GuitarEffects_GuideBook_Vol17.pdf | 후보: 11·12·param_glossary 원본 장비 |
+| S113 | [공식] | Electro-Harmonix 설명서: Big Muff Pi, Deluxe Memory Man (아날로그 딜레이의 코러스·비브라토) | https://archive.ehx.com/assets/instructions/deluxe-memory-man.pdf · https://archive.ehx.com/assets/instructions/big-muff-pi.pdf | 후보: 11·12·param_glossary 원본 장비 |
+| S114 | [공식] | ZVEX Fuzz Factory 7 설명서: Gate·Comp·Drive·Stab의 실제 동작, 예시 설정 (레시피 D11·Muse) | https://www.zvex.com/s/ZVEX-Fuzz-Factory-7-Instructions-HP-2023.pdf | 후보: 11·12·param_glossary 원본 장비 |
+| S115 | [커뮤니티] | Kit Rae, The Big Muff π Page: 판(version)별 차이와 역사 | https://www.bigmuffpage.com/Big_Muff_Pi_versions_schematics_part1.html | 후보: 11·12·param_glossary 원본 장비 |
+| S116 | [공식] | Vox AC30C2·AC30HW 설명서: Top Boost Treble·Bass가 서로 영향, Tone Cut은 파워앰프 쪽 | https://voxamps.com/wp-content/uploads/2019/11/AC_C1_C2_V212C_OM_EFGSJ10.pdf | 후보: 11·12·param_glossary 원본 장비 |
+| S117 | [공식] | Diezel Herbert 설명서 (Thomann 사본): 3채널 성격, Mid Cut, Deep(약 120 Hz, 파워앰프) | https://im.static-thomann.de/pics/atg/atgdata/document/manual/herbert_manual_25102016.pdf | 후보: 11·12·param_glossary 원본 장비 |
+| S118 | [공식] | Marshall JCM800 2203 재발매 페이지(설정 예, Presence·Master) · Fender '65 Deluxe Reverb·설명서 목록(Mid 노브 없음) | https://www.marshall.com/au/en/product/jcm800-2203-vintage-reissue-head · https://support.fender.com/en-us/knowledgebase/article/KA-01962 | 후보: 11·12·param_glossary 원본 장비 |
+| S119 | [커뮤니티] | Rob Robinette: AB763 Deluxe Reverb 동작, TMB 톤 스택, 스프링 리버브 | https://robrobinette.com/How_The_AB763_Deluxe_Reverb_Works.htm | 후보: 11·12·param_glossary 원본 장비 |
+| S120 | [학술] | Duncan Tone Stack Calculator · Yeh & Smith (DAFx-06): Fender·Marshall·Vox 톤 스택은 같은 회로, 노브끼리 독립이 아니고 깎기만 함 | https://ccrma.stanford.edu/~dtyeh/tonestack | 후보: 11·12·param_glossary 원본 장비 |
+| S121 | [공식] | Celestion 데이터시트(V30·Greenback) · Jensen P12N/C12N/P12Q: 공진 주파수(Fs), 감도, 주파수 응답 그래프 | https://celestion.com/productpdf.php?id=888 · https://jensentone.com/vintage-alnico/p12n-no-bell | 후보: 11·12·param_glossary 원본 장비 |
+| S122 | [공식] | Celestion 블로그 'Speaker IR, The Difference a Mic Makes': SM57·R-121·MD421을 같은 6자리에서 비교 | https://celestion.com/blog/celestion-speaker-ir-the-difference-a-mic-makes/ | 후보: 11·12·param_glossary 원본 장비 |
+| S123 | [공식] | 마이크 사양: Sennheiser MD 421-II 사양서 v1.1, Shure 주파수 응답 그래프 읽는 법, Royer R-121 | https://sennheiser.com/globalassets/digizuite/47848-en-md-421-ii-product-specification-v1.1-en.pdf · https://www.shure.com/en-us/insights/how-to-read-a-microphone-frequency-response-chart | 후보: 11·12·param_glossary 원본 장비 |
+| S124 | [공식] | Fractal Audio Blocks Guide: 블록 종류마다 파라미터 정의 (HeadRush 설명이 없는 파라미터의 뜻 대조용, 저작권 Fractal) | https://www.fractalaudio.com/downloads/manuals/fas-guides/Fractal-Audio-Blocks-Guide.pdf | 후보: 11·12·param_glossary 원본 장비 |
+| S125 | [커뮤니티] | Fractal Wiki 모델 목록 · Line 6 Helix 모델 목록: 다른 회사의 '원본 장비' 목록으로 inspiredBy 교차 확인 | https://wiki.fractalaudio.com/wiki/index.php?title=Amp_models · https://line6.com/helix-models | 후보: 11·12·param_glossary 원본 장비 |
+| S126 | [언론] | Sound On Sound 'What do all those knobs do'(컴프·EQ·리버브)·'Modulation effects' · Valhalla DSP 블로그: 노브 뜻, 기타 컴프 시작값 예 | https://www.soundonsound.com/techniques/reverb-what-do-all-those-knobs-do · https://valhalladsp.com/?p=585 | 후보: 11·12·param_glossary 원본 장비 |
+| S127 | [언론] | Universal Audio 'Echoplex, Space Echo, and the History of Delay': 테이프 에코 원리(헤드 간격, 워우·플러터, EP-3 프리앰프) | https://uaudio.com/blog/echoplex-space-echo-and-delay-history | 후보: 11·12·param_glossary 원본 장비 |
+| S128 | [언론] | Premier Guitar Rig Rundown: Muse (2026-09, 영상): Bellamy가 지금은 앰프 약 35대 캡처를 담은 Axe-Fx III 사용 | https://www.premierguitar.com/videos/rig-rundown/muse | 후보: 11·12·param_glossary 원본 장비 |
+| S129 | [공식] | alphaTab 1.9.0 (npm @coderline/alphatab, 2026-10-31, MPL-2.0): MusicXML·Guitar Pro 읽기, 오선보 + 탭, SoundFont 재생, 외부 음원 동기화(PlayerMode.EnabledExternalMedia, 1.6.0~), 'alphaTab.net' 표시는 지워선 안 됨(README Attribution) · 패키지를 받아 사용자 채보 MusicXML로 헤드리스 시험 | https://www.npmjs.com/package/@coderline/alphatab | 후보: 21 5.3 |
+
 ## Hysteria 출처 (H-S)
 
 - 이전 Hysteria 테스트 문서(v0.1.0)의 출처 번호 그대로 (H-S01 = 그 문서의 S01): 위 등록부 번호와 겹치는 자료가 있음 (H-S01 = S01 등)

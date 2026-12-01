@@ -53,7 +53,7 @@
 | 파일 | 상태 | 비고 |
 |---|---|---|
 | README.md | 작성 | 사용법·빠른 시작 |
-| 01_RESEARCH_SOURCES.md | 작성 (v0.5.6 개정) | 출처 S01~S109 + Hysteria H-S01~H-S28 (v0.3.1: Flex Prime 심층 조사·곡 구간·코드·크레딧·화면 디자인) |
+| 01_RESEARCH_SOURCES.md | 작성 (v0.8.0 개정) | 출처 S01~S129 + Hysteria H-S01~H-S28 (v0.3.1: Flex Prime 심층 조사·곡 구간·코드·크레딧·화면 디자인) |
 | 02_CORT_MBC1_ANALYSIS.md | **제외** | 사용자 요청 (사양 심층 분석 불필요) |
 | 03_MBC1_MBM2_COMPARISON.md | **제외** | 판단 기준만 04 6장 |
 | 04_GUITAR_SETUP_AND_DIAGNOSTICS.md | 작성 (v0.3.0 개정) | 검사 순서 ≠ 원인 확률, E11 보류, E 표는 data/checks.json에서 생성 |

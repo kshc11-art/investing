@@ -115,6 +115,13 @@
 - 화면: 휴대폰 한 마디 한 줄, 330 px 넘는 칸이 둘 들어가는 넓은 화면(아이패드)은 두 마디 한 줄, 상단 막대·탭 막대를 숨기는 전체 화면, 닫기로 Rig 화면
 - 기기 Practice Tool과 같은 음원을 쓰려면 학습 > 고급 > 소리·파일 (USB Transfer·Dropbox)
 - 채보 파일은 저장소에 올리지 않음 (원곡 채보, 19 문서 2장)
+- alphaTab 검토 (v0.8.0, S129, 아직 넣지 않음): 사용자 채보 zip의 MusicXML을 그대로 읽어 오선보 + 탭(리듬, 벤딩 full, 슬라이드, 풀오프, P.M.)을 그림, 96마디 2트랙 그리기 약 0.1초(헤드리스 Chromium)
+  - 음원 동기화: PlayerMode.EnabledExternalMedia로 지금의 audio 요소를 시계로 씀, 마디 위치가 계산과 일치, 속도·구간 반복 연동, 이 방식은 Worker·SoundFont 없이 한 파일 안에서도 동작
+  - 시작 전 한 마디·박자 소리는 이 방식에서 alphaTab이 내지 않음 → 지금의 WebAudio 박자 유지, 구간 이름은 MusicXML에 없어 지금처럼 JSON에서
+  - 내장 신스(탭을 기타 소리로 재생)는 Worker 필요: file:// 열기(파일 앱 미리보기 등)에서는 안 되고 GitHub Pages에서만, 아이폰 소리 실기 미확인
+  - 크기: JS 1.21 MB + 악보 글꼴 Bravura 0.31 MB(gzip 합계 약 0.62 MB), 신스까지 SoundFont 0.98 MB 추가 · 지금 index.html 1.71 MB
+  - 의무: MPL-2.0 고지, Bravura SIL OFL·SONiVOX Apache-2.0 라이선스 파일, 악보 위 'alphaTab.net' 표시는 지울 수 없음(11마디 이상)
+  - 화면: 기본은 흰 바탕 → 앱의 검정 바탕에 맞춘 색 설정 필요
 
 ## 6. 화면 구성 (v0.4.0)
 
