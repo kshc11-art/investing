@@ -970,6 +970,26 @@ details.snd>summary::after{margin-left:4px}
 .snd-go{margin:14px 0 6px}
 .tp-dev{display:flex;align-items:center;gap:12px;margin:18px 0 0;padding:12px 14px;border-radius:var(--r);background:var(--panel2);color:var(--ink);text-decoration:none;min-height:56px}
 .tp-dev svg{flex:none;width:22px;height:22px;color:var(--sel)}
+/* parameter list (v0.7.0): name and value on one line, meaning under it, details in the block sheet */
+.plist{list-style:none;margin:8px 0 0;padding:0}
+.plist li{padding:10px 0;border-top:1px solid rgba(255,244,222,.08)}
+.plist li:first-child{border-top:0}
+.pl-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.pl-h b{font-size:16px;min-width:0;overflow-wrap:anywhere}
+.pl-v{flex:none;max-width:55%;text-align:right;font-weight:700;color:var(--sel);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pl-m{margin:3px 0 0;font-size:14px;color:var(--ink2);line-height:1.45}
+.pl-r{margin:2px 0 0;font-size:13px;color:var(--mut);line-height:1.45}
+.blk-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.blk-h h3{margin:0;display:flex;align-items:center;gap:10px}
+.blk-n{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--panel2);font:700 15px/1 var(--cond);color:var(--sel)}
+.blk-role{margin:8px 0 0;font-size:14px;color:var(--ink2)}
+details.envc>summary .small{display:block;margin-top:2px;font-weight:400}
+details.envc>summary .grow{min-width:0}
+.elist{list-style:none;margin:10px 0 0;padding:0}
+.elist li{padding:10px 0;border-top:1px solid rgba(255,244,222,.08)}
+.el-h{display:flex;align-items:flex-start;gap:10px}
+.el-h .grow{min-width:0}.el-h b{display:block;font-size:15px;overflow-wrap:anywhere}.el-h .small{display:block}
+.el-v{margin:6px 0 0 38px;font-size:15px;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
 /* hover and press layer (design-taste-frontend motion.md): fine pointer only, colour steps always, moves only
    without reduced motion; press sinks 1px and scales .985; nothing resizes or pushes a neighbour */
 @media(hover:hover) and (pointer:fine){

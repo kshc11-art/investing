@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.6.1 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.7.0 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -622,9 +622,9 @@ def w12(page, R):
     go(page, "#send--HYSTERIA")
     v = page.inner_text("#view")
     ok("Dropbox" in v and "H-33" in v, "send screen explains the Dropbox target and H-33")
-    rows = page.locator("#view table").first.locator("tbody tr").count()
+    rows = page.locator("#view .elist > li").count()
     ok(rows == len(R["HYSTERIA"]["blocks"]), "entry sheet lists every block (%d)" % rows)
-    sc = page.locator("#view table").nth(1).locator("tbody tr").count()
+    sc = page.locator("#view table").first.locator("tbody tr").count()
     ok(sc == len(R["HYSTERIA"]["scenes"]), "entry sheet lists every scene (%d)" % sc)
     ok("8X10 BLUE LINE" in v and "638" in v, "entry sheet shows the B cab and the 638 ms delay")
     # Korean status names; the last rig opened is on the home screen (the accessory bar is gone in v0.4.1)

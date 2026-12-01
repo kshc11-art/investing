@@ -1,4 +1,4 @@
-/* app.js v0.6.1 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.7.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -64,6 +64,8 @@
   var RIG = {}; D.rigs.forEach(function (r) { RIG[r.id] = r; });
   var CHECK = {};
   D.checks.forEach(function (g) { g.items.forEach(function (it) { CHECK[it.id] = { g: g, it: it }; }); });
+  function chkT(it) { return it.t || it.cells[0]; } // short title for lists (E items: their first cell)
+  function grpT(g) { return g.title.replace(/\s*\(HARDWARE TEST REQUIRED\)/, ''); }
   var TROUBLE = {};
   D.troubles.forEach(function (g) { g.items.forEach(function (it) { TROUBLE[it.id] = { g: g, it: it }; }); });
   var TUT = {}; D.tutorials.tutorials.forEach(function (t) { TUT[t.id] = t; });
@@ -432,6 +434,10 @@
       return '<div class="field"><label for="env-' + id + '">' + esc(label) + '</label><select id="env-' + id + '" data-env="' + id + '">' +
         opts.map(function (o) { return '<option' + ((e[id] || opts[0]) === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></div>';
     }
+    function envLine(x) {
+      var k = [['fw', 'Flex Prime'], ['thr', 'THR-II'], ['circle', '원형 표식'], ['hp', 'Britz']].filter(function (q) { return !x[q[0]] || x[q[0]] === '미확인'; }).length + (x.thrFw ? 0 : 1);
+      return [x.fw && x.fw !== '미확인' ? 'FW ' + x.fw : '', x.thr && x.thr !== '미확인' ? x.thr : '', x.conn ? x.conn.replace(/\s*\(.*\)/, '') : '방식 A'].filter(Boolean).join(' · ') + (k ? ' · 미확인 ' + k : '');
+    }
     var c = hwCount();
     var wl = (e.thr || '').indexOf('Wireless') >= 0;
     var safety = '';
@@ -473,15 +479,15 @@
       '<div class="row"><a class="btn" href="' + H('dev', hr.id) + '">기기에서 열기</a><a class="btn pri" href="' + H('play', hr.id) + '">' + ICON.play + '연주 시작</a></div></section>';
     var gear = '<nav class="gear" aria-label="장비"><a href="' + H('dev', 'conn') + '"><span>기타</span><b>MBC-1</b></a><a href="' + H('dev', 'conn') + '"><span>프로세서</span><b>Flex Prime</b></a><a href="' + H('dev', 'conn') + '"><span>모니터</span><b>THR-II</b></a></nav>';
     return '<h2>Flex Prime 운용 매뉴얼<span class="mut">S01 v5.2.0 기준</span></h2>' + gear + nowrig + goals + safety + cue +
-      (pend.length ? '<div class="card"><h3>기기에서 확인할 것</h3><ul class="list">' + pend.map(function (id) { return '<li><a href="' + H('diag', 'item', id) + '"><span class="grow"><b>' + esc(id) + '</b> ' + esc(CHECK[id].it.cells[0].slice(0, 60)) + '</span>›</a></li>'; }).join('') + '</ul></div>' : '') +
+      (pend.length ? '<div class="card"><h3>기기에서 확인할 것</h3><ul class="list">' + pend.map(function (id) { return '<li><a href="' + H('diag', 'item', id) + '"><span class="grow"><b>' + esc(chkT(CHECK[id].it)) + '</b><br><span class="small mut">' + esc(id) + '</span></span>›</a></li>'; }).join('') + '</ul></div>' : '') +
       '<div class="card"><h3>합주 세트리스트</h3><ul class="setlist">' + setlist + '</ul><div class="row" style="margin-top:10px"><a class="btn" href="#send">' + ICON.send + '기기 입력표</a></div></div>' +
-      '<div class="card"><h3>장비 상태</h3><p class="small mut">모르는 항목은 미확인 · 저장 위치 ' + esc(storeWhere()) + '</p>' +
+      '<details class="card envc"><summary><span class="grow"><b>장비 상태</b><span class="small mut">' + esc(envLine(e)) + '</span></span></summary><p class="small mut">모르는 항목은 미확인 · 저장 위치 ' + esc(storeWhere()) + '</p>' +
       sel('fw', 'Flex Prime 펌웨어 (Global Settings > Info)', FW) +
       sel('thr', 'THR-II 기종', ['미확인', 'THR10II', 'THR10II Wireless', 'THR30II Wireless']) +
-      '<div class="field"><label for="env-thrFw">THR-II 펌웨어 (확인 방법 미확인, H-22)</label><input id="env-thrFw" data-env="thrFw" value="' + esc(e.thrFw || '') + '" placeholder="예: 1.50"><span class="small mut">TAP+USER MEMORY 1 = 업데이트 모드 · USER MEMORY 1+3+5 = 초기화</span></div>' +
+      '<div class="field"><label for="env-thrFw">THR-II 펌웨어 (확인 방법 H-22)</label><input id="env-thrFw" data-env="thrFw" value="' + esc(e.thrFw || '') + '" placeholder="예: 1.50"><span class="small mut">누르지 말 것: TAP+USER MEMORY 1(업데이트 모드) · USER MEMORY 1+3+5(초기화)</span></div>' +
       sel('circle', 'Wireless 하부 원형 표식', ['미확인', '있음', '없음', '해당 없음']) +
       sel('conn', '연결 방식', ['방식 A (PHONES → AUX)', '방식 B', '방식 C (1/4" → INPUT)', '미정']) +
-      sel('hp', 'Britz ANC1000XL3 유선 입력 (H-25)', ['미확인', '됨', '안 됨 (마이크 전용)']) + '</div>' +
+      sel('hp', 'Britz ANC1000XL3 유선 입력 (H-25)', ['미확인', '됨', '안 됨 (마이크 전용)']) + '</details>' +
       '<div class="card"><h3>빠른 설정</h3>' + D.tutorials.quick.map(function (q) {
         return '<details><summary><b>' + esc(q.t) + '</b></summary><ul>' + q.s.map(function (x) { return '<li>' + linkify(x) + '</li>'; }).join('') + '</ul></details>';
       }).join('') + '</div>' +
@@ -894,7 +900,7 @@
       '<div class="chain">' + tiles + '</div></div>' +
       '';
   }
-  function paramTable(v, b) {
+  function paramTable(v, b, full) {
     if (!v) return '<p class="mut">B 쪽 없음</p>';
     var unset = (v.unset || []).length ? '<p class="small" style="color:var(--amber)">' + esc(v.side) + ' 미설정: ' + esc(v.unset.join(', ')) + ' · B 선택 시 시작값(모델 기본값 또는 A 복사) 미기재 (H-07)</p>' : '';
     var head = '';
@@ -905,13 +911,15 @@
       var g = glossFor(p.g) || {};
       var val = p.kind === 'default' ? '기본값 유지' : fv(p.value) + (p.unit && p.value !== null && p.value !== undefined && p.kind !== 'unknown' ? ' ' + p.unit : '');
       var kind = { normalized: '0~100 눈금', physical: '물리 단위', default: '기본값', unknown: '단위 미확인' }[p.kind] || p.kind;
-      return '<tr><td><b>' + esc(p.label || p.key || '—') + '</b><br><span class="small mut">키 ' + esc(p.key || '미확인') + '</span></td><td>' + esc(val) +
-        '<br><span class="small mut">' + esc(kind) + (p.range ? ' · 범위 ' + p.range[0] + '~' + p.range[1] : '') + (p.nopt ? ' · 옵션 ' + p.nopt + '개' : '') + '</span></td>' +
-        '<td>' + esc(g.meaning || '—') + (g.response ? '<br><span class="small mut">' + esc(g.response) + '</span>' : '') + (p.note ? '<br><span class="small">메모: ' + linkify(p.note) + '</span>' : '') +
-        '<br>' + verBadge(p) + '</td></tr>';
+      var name = p.label || p.key || '—';
+      var extra = full ? [p.key && p.key !== name ? '키 ' + p.key : '', kind, p.range ? '범위 ' + p.range[0] + '~' + p.range[1] : '', p.nopt ? '옵션 ' + p.nopt + '개' : ''].filter(Boolean).join(' · ') : '';
+      var ver = p.ver && p.ver !== 'UNVERIFIED' ? ' ' + verBadge(p) : (full ? ' ' + verBadge(p) : '');
+      return '<li><div class="pl-h"><b>' + esc(name) + '</b><span class="pl-v">' + esc(val) + '</span></div>' +
+        (g.meaning && g.meaning !== '—' ? '<p class="pl-m">' + esc(g.meaning) + '</p>' : '') + (g.response && g.response !== '—' ? '<p class="pl-r">' + esc(g.response) + '</p>' : '') +
+        (extra || ver ? '<p class="pl-r">' + esc(extra) + ver + '</p>' : '') + (full && p.note ? '<p class="pl-r">메모: ' + linkify(p.note) + '</p>' : '') + '</li>';
     }).join('');
     return (head ? '<dl class="kv">' + head + '</dl>' : '') + unset +
-      (rows ? '<div class="tblwrap"><table class="tbl"><thead><tr><th>화면 라벨 / 키</th><th>값</th><th>의미·검증</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="mut small">입력 파라미터 없음 (기기 기본값)</p>');
+      (rows ? '<ul class="plist">' + rows + '</ul>' : '<p class="mut small">입력 파라미터 없음 (기기 기본값)</p>');
   }
   // Green only with evidence: a HARDWARE VERIFIED claim without a record stays unverified (validator E-EVIDENCE).
   function verBadge(p) {
@@ -930,15 +938,16 @@
       (b.preset ? '<dt>블록 프리셋</dt><dd>' + esc(b.preset) + (b.overrides.length ? ' (변경: ' + esc(b.overrides.join(', ')) + ')' : '') + '</dd>' : '') +
       (b.dep ? '<dt>외부 파일</dt><dd>' + esc(b.dep) + '</dd>' : '') + '<dt>시작값</dt><dd class="small">' + esc(b.start) + '</dd></dl>' +
       (b.doubling ? '<div class="seg">' + sides.map(function (s) { return '<button type="button" data-sheetside="' + s + '" aria-pressed="' + (s === side) + '">' + s + (s === side ? ' (이 Scene)' : '') + '</button>'; }).join('') + '</div>' : '') +
-      sides.map(function (s) { return '<div data-sidepane="' + s + '"' + (s !== side ? ' hidden' : '') + '>' + paramTable(b.sides[s], b) + '</div>'; }).join('') +
+      sides.map(function (s) { return '<div data-sidepane="' + s + '"' + (s !== side ? ' hidden' : '') + '>' + paramTable(b.sides[s], b, true) + '</div>'; }).join('') +
       (b.advanced.length ? '<p class="small">Advanced Block Edit: ' + b.advanced.map(function (a) { return esc(a.key === 'OutputGain_dB' ? 'Output Gain ' + sdb(a.value) : a.key + ' ' + fv(a.value)); }).join(', ') + '</p>' : '') +
       (items.length ? '<h4>검사 결과</h4><ul class="small">' + items.map(function (i) { return '<li>' + esc(i.level + ' ' + i.code + ': ' + i.msg) + '</li>'; }).join('') + '</ul>' : '') +
       '<p class="small mut">키: 커뮤니티 카탈로그 내부 이름 (화면 라벨과 다를 수 있음) · 의미 [추론]</p>';
     openSheet('슬롯 ' + slot + ' · ' + b.block, html);
   }
   function rigBlocks(r) {
-    return '<p class="small mut">값은 시작값 [실험값] · ' + badge('UNVERIFIED', 'b-unk') + ' 기기 확인 전</p>' + r.blocks.map(function (b) {
-      return '<div class="card"><h3>' + b.slot + '. ' + esc(b.title) + '</h3><p class="small"><b>' + esc(b.ctlLabel) + '</b><br>' + linkify(b.role || '') + '</p>' + (b.note ? '<p class="small">메모: ' + linkify(b.note) + '</p>' : '') +
+    return '<p class="small mut">모든 값은 시작값 · 기기 확인 전 ' + badge('UNVERIFIED', 'b-unk') + ' · 범위·키·메모는 블록마다 자세히</p>' + r.blocks.map(function (b) {
+      return '<div class="card blk"><div class="blk-h"><h3><span class="blk-n">' + b.slot + '</span>' + esc(b.title) + '</h3><button type="button" class="btn sm" data-block="' + b.slot + '" data-side="A">자세히</button></div>' +
+        '<p class="blk-role"><b>' + esc(b.ctlLabel) + '</b> · ' + linkify(b.role || '') + '</p>' + (b.note ? '<p class="pl-r">메모: ' + linkify(b.note) + '</p>' : '') +
         (b.doubling ? '<h4>A</h4>' + paramTable(b.sides.A, b) + '<h4>B</h4>' + paramTable(b.sides.B, b) : paramTable(b.sides.A, b)) + '</div>';
     }).join('') + (r.io ? '<div class="card"><h3>입력·출력</h3>' + ['input', 'output'].map(function (k) {
       return (r.io[k] || []).map(function (s) { return '<div class="small"><b>' + esc(s.label) + '</b> ' + esc(fv(s.value) + ' ' + (s.unit || '')) + ' — ' + esc(s.note || '') + '</div>'; }).join('');
@@ -3065,7 +3074,7 @@
       '<p class="small mut">대상: 이름·자료형·범위·Scene 규칙 · 소리·CPU·메뉴 판정 불가</p></div>' +
       '<div class="card"><h3>실기 항목</h3><ul class="list">' + D.checks.reduce(function (a, g) { return a.concat(g.items.filter(function (it) { return it.perRig === 'all' || (Array.isArray(it.perRig) && it.perRig.indexOf(r.id) >= 0); })); }, []).map(function (it) {
         var rec = REC.chk[it.id + '@' + r.id];
-        return '<li><a href="' + H('diag', 'item', it.id, r.id) + '"><span class="grow"><b>' + esc(it.id) + '</b> ' + esc(it.cells[0].slice(0, 70)) + '</span>' + badge(rec ? ST[rec.st] : '미실시', rec && rec.st === 'pass' ? 'b-ok' : '') + '</a></li>';
+        return '<li><a href="' + H('diag', 'item', it.id, r.id) + '"><span class="grow"><b>' + esc(chkT(it)) + '</b><br><span class="small mut">' + esc(it.id) + '</span></span>' + badge(rec ? ST[rec.st] : '미실시', rec && rec.st === 'pass' ? 'b-ok' : '') + '</a></li>';
       }).join('') + '</ul></div>';
   }
 
@@ -3129,8 +3138,8 @@
         return '<button type="button" data-go="' + H('diag', 'item', id, rid) + '" aria-pressed="' + (rid === rigId) + '">' + esc(rid) + (rr ? ' · ' + ST[rr.st] : '') + '</button>';
       }).join('') + '</div></div>';
     }
-    var html = '<p><a href="' + H('diag', g.id === 'E' ? 'string6' : 'checks') + '">‹ ' + esc(g.title) + '</a></p><h2>' + esc(id) + (rigId ? ' · ' + esc(rigId) : '') + '</h2>' +
-      '<p class="small mut">' + esc(g.title) + ' · 원문 <a ' + docHref(g.doc) + '>' + esc(g.doc) + ' ' + esc(g.section) + '</a></p>' + (it.status === 'BLOCKED' ? '<div class="banner">보류 항목 · 사유: 아래 조작 칸</div>' : '') +
+    var html = '<p><a href="' + H('diag', g.id === 'E' ? 'string6' : 'checks') + '">‹ ' + esc(grpT(g)) + '</a></p><h2><span class="eyebrow">' + esc(id) + (rigId ? ' · ' + esc(rigId) : '') + '</span>' + esc(chkT(it)) + '</h2>' +
+      '<p class="small mut">원문 <a ' + docHref(g.doc) + '>' + esc(g.doc) + ' ' + esc(g.section) + '</a></p>' + (it.status === 'BLOCKED' ? '<div class="banner">보류 항목 · 사유: 아래 조작 칸</div>' : '') +
       '<div class="card">' + cols + '</div>' + per + ((it.perRig && !rigId) ? '' : recFields(key, g.id === 'E'));
     if (g.id === 'E') html += diagMeasure(id);
     return html;
@@ -3169,10 +3178,11 @@
   }
   function diagChecks() {
     return D.checks.filter(function (g) { return g.id !== 'E'; }).map(function (g) {
-      return '<div class="card"><h3>' + esc(g.id + ' ' + g.title) + '</h3><p class="small mut"><a ' + docHref(g.doc) + '>' + esc(g.doc) + '</a></p><ul class="list">' + g.items.map(function (it) {
+      return '<div class="card"><h3>' + esc(grpT(g)) + '<span class="mut small"> · ' + g.items.length + '개</span></h3><ul class="list">' + g.items.map(function (it) {
         var rec = REC.chk[it.id];
         var perN = it.perRig ? Object.keys(REC.chk).filter(function (k) { return k.indexOf(it.id + '@') === 0; }).length : 0;
-        return '<li><a href="' + H('diag', 'item', it.id) + '"><span class="grow"><b>' + esc(it.id) + '</b> ' + esc(it.cells[0]) + (it.cells[1] ? '<br><span class="small mut">' + g.columns.slice(1).map(function (c, i) { return esc(c + ': ' + it.cells[i + 1]); }).join(' · ') + '</span>' : '') + '</span>' +
+        var rel = g.columns.slice(1).map(function (c, i) { var v = it.cells[i + 1]; return v && v !== 'HARDWARE TEST REQUIRED' ? (c === '관련' ? '문서 ' + v : v) : ''; }).filter(Boolean);
+        return '<li><a href="' + H('diag', 'item', it.id) + '"><span class="grow"><b>' + esc(chkT(it)) + '</b><br><span class="small mut">' + esc(it.id) + (rel.length ? ' · ' + esc(rel.join(' · ')) : '') + '</span></span>' +
           (it.perRig ? badge('Rig별 ' + perN, 'b-doc') : (rec ? badge(ST[rec.st], rec.st === 'pass' ? 'b-ok' : 'b-warn') : badge('미실시'))) + '</a></li>';
       }).join('') + '</ul></div>';
     }).join('');
@@ -3282,7 +3292,7 @@
       push();
     });
     D.models.forEach(function (m) { idx.push({ t: 'model', title: m.n, text: m.i + ' ' + m.s + ' ' + (m.fw ? 'fw ' + m.fw + ' ' : '') + m.p.map(function (p) { return p[0]; }).join(' '), go: H('learn', 'model', m.k) }); });
-    D.checks.forEach(function (g) { g.items.forEach(function (it) { idx.push({ t: 'check', title: it.id + ' ' + it.cells[0], text: it.cells.join(' '), go: H('diag', 'item', it.id) }); }); });
+    D.checks.forEach(function (g) { g.items.forEach(function (it) { idx.push({ t: 'check', title: it.id + ' ' + chkT(it), text: (it.t || '') + ' ' + it.cells.join(' '), go: H('diag', 'item', it.id) }); }); });
     D.troubles.forEach(function (g) { g.items.forEach(function (it) { idx.push({ t: 'trouble', title: it.id + ' ' + it.cells[0], text: it.cells.join(' '), go: H('diag', 'trouble', it.id) }); }); });
     D.tutorials.tutorials.forEach(function (t) { idx.push({ t: 'tut', title: t.id + ' ' + t.title, text: [t.what, t.why, t.menu].concat(t.steps.map(function (s) { return s.do + ' ' + s.ok + ' ' + s.fail; })).join(' '), go: H('learn', 'tut', t.id) }); });
     D.tones.tones.forEach(function (t) { idx.push({ t: 'tone', title: t.id + ' ' + t.name, text: [t.purpose, t.pickup, t.amp[0], t.cab[0], t.note].concat(t.pre.map(function (x) { return x[0]; }), t.post.map(function (x) { return x[0]; })).join(' '), go: H('learn', 'tone', t.id) }); });
@@ -3885,24 +3895,25 @@
       r.scenes.map(function (sc) { return '<tr><td><b>' + esc(sc.name) + '</b></td>' + r.blocks.map(function (b) { var st = sc.states[String(b.slot)]; return '<td>' + (b.control === 'auto-engage' ? 'A' : esc(st === '-' ? MINUS : (st || '?'))) + '</td>'; }).join('') + (dbl ? '<td>' + esc(sc.doubling || '') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>';
     var ex = r.expression, ped = ex ? Object.keys(ex.pedals || {}).map(function (k) { var pd = ex.pedals[k]; return '<li>EXP ' + esc(k) + ': ' + esc(pd.targets.map(function (t) { return '슬롯 ' + t.slot + ' ' + t.block + ' > ' + (t.param || '?') + ' ' + t.heel + '→' + t.toe; }).join(', ')) + (pd.offPos ? ' · Off Pos ' + esc(pd.offPos) + ' · Off Delay ' + esc(pd.offDelay) + ' ms' : '') + '</li>'; }).join('') : '';
     return '<p><a href="' + H('rig', r.id) + '">‹ ' + esc(r.title) + '</a></p><h2>기기 입력표 <span class="mut">' + esc(r.title + ' · ' + r.file) + '</span></h2>' +
-      '<div class="card"><div class="state"><span class="ic" aria-hidden="true">1</span><div><h3>Dropbox 파일 전송 (현재 불가)</h3>' +
-      '<p class="small">목표: .rig 파일 → 아이폰 Dropbox → 기기 Browse > Dropbox → Save · 현재: 아래 입력표로 직접 입력</p>' +
-      '<p class="small mut">' + linkify('불가 사유: .rig 형식 비공개 · 기기 샘플 없음 (22 문서 3장 P2) · 샘플 분석 후 판단 · 기기 → Dropbox 내보내기 확인 H-33') + '</p></div></div></div>' +
-      '<div class="card"><h3>샘플 파일 1개 전달</h3><ol class="steps">' +
-      '<li>' + linkify('Global Settings > Wi-Fi 연결 → Browse > Dropbox 연결') + '</li>' +
-      '<li>' + linkify('Rig 파일 메뉴의 Export 유무 확인 → H-33 기록') + '</li>' +
-      '<li>Export 있음: Dropbox 내보내기 → Dropbox 앱 공유 → Claude 대화 첨부</li>' +
-      '<li>' + linkify('Export 없음: PC USB Transfer → Rigs 폴더 .rig 첨부 (08 문서)') + '</li></ol>' +
-      '<p class="small mut">' + linkify('같은 Rig 화면 사진 동봉 권장 (22 문서 4.1)') + '</p><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
-      '<div class="card"><h3>한 화면 입력표</h3><p class="small mut">값은 시작값 [실험값]</p>' +
+      '<div class="card"><h3>한 화면 입력표</h3><p class="small mut">값은 시작값 [실험값] · 기기 화면에서 슬롯 순서대로 입력</p>' +
       '<dl class="kv small"><dt>경로·스위치</dt><dd>' + esc(r.path + ' · ' + ((r.footswitch || {}).function || '—')) + ((r.footswitch || {}).fs2Hold ? ' · FS2 길게 ' + esc(r.footswitch.fs2Hold) : '') + '</dd><dt>Rig Tempo</dt><dd>' + esc(((r.tempo || {}).mode || '—') + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '')) + '</dd><dt>저장 Scene</dt><dd>' + esc(r.savedScene) + ' (블록 상태를 이 Scene과 같게 두고 저장)</dd></dl>' +
-      '<div class="tblwrap"><table class="tbl small"><thead><tr><th>슬롯</th><th>블록 · 모델</th><th>값</th></tr></thead><tbody>' + eb.map(function (b) {
-        return '<tr><td><b>' + b.slot + '</b></td><td>' + esc(b.name) + '<br><span class="mut">' + esc(b.ctl) + '</span></td><td>' + esc(b.val) + '</td></tr>';
-      }).join('') + '</tbody></table></div><h4 style="margin-top:12px">Scene (O = On, X = Off, A = 페달 Auto-Engage, ' + MINUS + ' = 유지)</h4>' + scen +
+      '<ol class="elist">' + eb.map(function (b) {
+        return '<li><div class="el-h"><span class="blk-n">' + b.slot + '</span><span class="grow"><b>' + esc(b.name) + '</b><span class="small mut">' + esc(b.ctl) + '</span></span></div><p class="el-v">' + esc(b.val) + '</p></li>';
+      }).join('') + '</ol><h4 style="margin-top:12px">Scene (O = On, X = Off, A = 페달 Auto-Engage, ' + MINUS + ' = 유지)</h4>' + scen +
       (ped ? '<h4 style="margin-top:12px">페달 · ' + esc(ex.mode) + '</h4><ul class="small">' + ped + '</ul>' : '') +
       '<details style="margin-top:8px"><summary>텍스트로 복사</summary><textarea id="exportbox" class="entry mono" readonly aria-label="입력표 텍스트">' + esc(entryText(r)) + '</textarea>' +
       '<div class="row"><button type="button" class="btn" data-copy="1">복사</button></div><p id="copymsg" class="small" role="status"></p></details></div>' +
-      '<div class="card"><h3>Wi-Fi 값 전송 (실험 경로)</h3><p class="small">' + linkify('RushLink(커뮤니티 앱): 5.1·5.2 Wi-Fi API로 블록 값 변경 확인 (01 문서 S88) · 브라우저 직접 전송 불가, 별도 앱 필요 (22 문서 3장 P3)') + '</p></div>';
+      '<details class="card snd"><summary><span class="snd-ic" aria-hidden="true">' + GICON.xfer + '</span><span class="grow"><b>파일로 보내기</b><span class="small mut">Dropbox 전송은 아직 안 됨 · H-33 확인 대기</span></span></summary><div class="snd-b">' +
+      '<h4>목표</h4><p class="snd-one">.rig 파일 → 아이폰 Dropbox → 기기 Browse › Dropbox › Save</p>' +
+      '<h4>막힌 이유</h4><p class="snd-one">' + linkify('.rig 형식 비공개 · 기기 샘플 없음 (22 문서 3장 P2)') + '</p>' +
+      '<h4>샘플 1개 보내 주기</h4><ol class="snd-ol">' +
+      '<li>' + linkify('Global Settings › Wi-Fi 연결 → Browse › Dropbox 연결') + '</li>' +
+      '<li>' + linkify('Rig 파일 메뉴에 Export가 있는지 → H-33 기록') + '</li>' +
+      '<li>있음: Dropbox로 내보내기 → 대화에 첨부</li>' +
+      '<li>' + linkify('없음: 컴퓨터 USB Transfer → Rigs 폴더의 .rig 첨부 (08 문서)') + '</li></ol>' +
+      '<p class="small mut">' + linkify('같은 Rig 화면 사진도 함께 (22 문서 4.1)') + '</p>' +
+      '<div class="row snd-go"><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
+      '<h4>Wi-Fi로 값 보내기 (실험)</h4><p class="snd-one">' + linkify('RushLink(커뮤니티 앱)가 5.1·5.2 Wi-Fi API로 블록 값을 바꿈 (01 문서 S88) · 브라우저에서 바로는 안 됨 (22 문서 3장 P3)') + '</p></div></details>';
   };
 
   // ------------------------------------------------------------ chrome: header title, accessory, scroll
