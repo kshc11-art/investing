@@ -1,17 +1,17 @@
-# 11_EFFECTS_ENCYCLOPEDIA — 이펙트 사전 (v0.7.0)
+# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v0.7.0)
 
-- 문서 버전: v0.7.0 (2026-11-30), `tools/build.py`가 데이터에서 생성 — 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
+- 문서 버전: v0.7.0 (2026-12-01), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
 - 수록 모델: **119개** (이펙트 분류, 아래 표 행 수에서 계산), 파라미터 카탈로그가 있는 모델 118개
 - 필드 구분
   - 모델 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07]
   - Flex Prime 지원: 모델별로 공식 확인되지 않음 → 전 모델 "미확인" (FAQ: 보컬 FX 없음, 그 외 목록 동일 여부 [실기확인])
-  - 내부 키·범위: 커뮤니티 덤프(HeadRush Core) [커뮤니티 S12] — 화면 라벨·단위와 다를 수 있음
+  - 내부 키·범위: 커뮤니티 덤프(HeadRush Core) [커뮤니티 S12], 화면 라벨·단위와 다를 수 있음
   - 화면명: 매뉴얼·모델 가이드에서 확인된 것만, 나머지 "—"
-  - 의미·반응: 일반 원리 [추론] (data/param_glossary.json) — Flex DSP 실측이 아님
+  - 의미·반응: 일반 원리 [추론] (data/param_glossary.json), Flex DSP 실측이 아님
   - 쓰는 Rig: rigs/*.rigdesign.json에서 자동 집계, 메모: 프로젝트 사용 조언 [추론]
 - 앰프·캐비닛·마이크·IR은 12 문서, 웹 매뉴얼 배우기 > 이펙터 사전에서 검색·비교
 
-## OVERDRIVE — 18개
+## OVERDRIVE (18개)
 
 ### Jimmy OD
 
@@ -206,7 +206,7 @@
 | Gain | — | Low·High | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 · 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
 | Hi-Cut | — | On/Off | 단위 미확인 | — | — |
 
-## DISTORTION/FUZZ — 11개
+## DISTORTION/FUZZ (11개)
 
 ### 8-BIT CRUSH
 
@@ -306,7 +306,7 @@
 ### OCT FUZZ
 
 - Inspired by: Dunlop® JH-OC1 Octavio · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
-- 메모: 옥타브 업 퍼즈 — 옥타브 느낌이 필요한 리프
+- 메모: 옥타브 업 퍼즈, 옥타브 느낌이 필요한 리프
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -336,7 +336,7 @@
 ### TRI FUZZ
 
 - Inspired by: EHX® Big Muff Pi · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, MASTER-D, MOTP
-- 메모: 두꺼운 퍼즈 — Muse 계열 퍼즈 근사(Fuzz Factory 모델 없음)
+- 메모: 두꺼운 퍼즈, Muse 계열 퍼즈 근사(Fuzz Factory 모델 없음)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -344,7 +344,7 @@
 | Sustain | — | 0 ~ 100 | 0~100 눈금 | 퍼즈에서는 게인, 컴프레서에서는 압축 정도 | 올리면 음이 길게 유지되고 다이내믹이 줄어듦 |
 | Tone | — | 0 ~ 100 | 0~100 눈금 | 고역 밝기 (톤 노브) | 낮추면 어둡고 부드럽게, 올리면 밝고 거칠게 |
 
-## DYNAMICS/EQ — 9개
+## DYNAMICS/EQ (9개)
 
 ### Acoustic Sim
 
@@ -495,7 +495,7 @@
 | Gain16k | — | -12 ~ 12 | 단위 미확인 | — | — |
 | Gain | — | -18 ~ 6 | 블록마다 다름 (EQ는 dB [추론: 범위]) | 증폭량 · 앰프·드라이브에서는 찌그러짐 양, EQ에서는 출력 이득 | 드라이브: 올리면 서스테인↑·명료도↓·저역 뭉침↑ / EQ: dB 단위 음량 |
 
-## COMPRESSOR — 6개
+## COMPRESSOR (6개)
 
 ### Budda Comp
 
@@ -511,7 +511,7 @@
 ### DynIII Comp
 
 - Inspired by: Avid® Dynamic III Comp (Plug-in) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
-- 메모: 수치형 컴프 (Threshold·Ratio·Attack) — 6번 줄 피크 다듬기 실험(10 문서 3.3)
+- 메모: 수치형 컴프 (Threshold·Ratio·Attack), 6번 줄 피크 다듬기 실험(10 문서 3.3)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -564,7 +564,7 @@
 | Attack | — | 2 ~ 50 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
 | Compression | — | 0 ~ 100 | 단위 미확인 | — | — |
 
-## DELAY — 14개
+## DELAY (14개)
 
 ### Again Delay
 
@@ -728,7 +728,7 @@
 ### STEREO DOUBLER
 
 - Inspired by: Stereo Doubler (HeadRush® Original) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ASSASSIN, HYSTERIA, LEMON, LEMON-DT
-- 메모: 좌우 더블링 — 원곡 L/R 두 기타 대체, 모노 출력에서는 위상 주의
+- 메모: 좌우 더블링, 원곡 L/R 두 기타 대체, 모노 출력에서는 위상 주의
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -843,7 +843,7 @@
 | Freeze | — | On/Off | 단위 미확인 | — | — |
 | Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 · FX Loop·USB Audio에는 미적용 [공식 S01] |
 
-## REVERB — 7개
+## REVERB (7개)
 
 ### AIR REVERB
 
@@ -862,7 +862,7 @@
 ### ELEVEN REVERB
 
 - Inspired by: Avid® Reverb One (Eleven Rack) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ASSASSIN, HYSTERIA, LEMON, LEMON-DT
-- 메모: 모드가 많은 리버브 (Concert Hall 등) — LEMON 현악 홀
+- 메모: 모드가 많은 리버브 (Concert Hall 등), LEMON 현악 홀
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -938,7 +938,7 @@
 ### C Verb
 
 - Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
-- 메모: 컨볼루션 리버브 — Rig당 1개만
+- 메모: 컨볼루션 리버브, Rig당 1개만
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -950,7 +950,7 @@
 | IRName | — | string | 단위 미확인 | — | — |
 | Tails | — | On/Off | On/Off | 블록이 꺼질 때 잔향 꼬리 유지 | On이면 Scene 전환 때 끊기지 않음 · FX Loop·USB Audio에는 미적용 [공식 S01] |
 
-## CHORUS — 7개
+## CHORUS (7개)
 
 ### Budda Karma Chorus
 
@@ -1006,7 +1006,7 @@
 ### Detune
 
 - Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
-- 메모: 듀얼 디튠 — 현악 합주 같은 두께
+- 메모: 듀얼 디튠, 현악 합주 같은 두께
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1052,7 +1052,7 @@
 | LoCut | — | 20 ~ 1000 | 단위 미확인 | — | — |
 | LFOShape | — | Tri·Sine | 단위 미확인 | — | — |
 
-## PHASER/FLANGER — 10개
+## PHASER/FLANGER (10개)
 
 ### Air Flanger
 
@@ -1182,7 +1182,7 @@
 | Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 · 합주에서는 얕게 |
 | Mode | — | Chorus·Vibrato | 옵션 라벨 | 블록의 동작 방식·알고리즘 선택 | 옵션마다 소리가 크게 다름 · 이름으로 기록 |
 
-## VIB/TREM/ROTARY — 6개
+## VIB/TREM/ROTARY (6개)
 
 ### AIR Vibrato
 
@@ -1253,7 +1253,7 @@
 ### Vibrato
 
 - Inspired by: Boss® CE-1 (Vibrato Mode) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE
-- 메모: 피치 비브라토 — annie. 로파이 흔들림
+- 메모: 피치 비브라토, annie. 로파이 흔들림
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1263,7 +1263,7 @@
 | Depth | — | 0 ~ 100 | 0~100 눈금 | 모듈레이션 깊이 | 올리면 음정·음량 흔들림이 큼 · 합주에서는 얕게 |
 | Width | — | 0 ~ 100 | 0~100 눈금 | 스테레오 폭 | 올리면 좌우로 넓어짐, 모노 출력에서는 의미 줄어듦 |
 
-## WAH/FILTER — 8개
+## WAH/FILTER (8개)
 
 ### Air Filter
 
@@ -1285,7 +1285,7 @@
 ### Black Wah
 
 - Inspired by: MXR® Cry Baby · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: CORE-ALT-LITE, CORE-ALT-LITE-6, MASTER-D
-- 메모: 와우 — 위치 파라미터 이름은 덤프에 없음(16 문서 X-04)
+- 메모: 와우, 위치 파라미터 이름은 덤프에 없음(16 문서 X-04)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1351,7 +1351,7 @@
 | MakeUp | — | -3 ~ 6 | 단위 미확인 | — | — |
 | Q | — | 0 ~ 100 | 단위 미확인 | — | — |
 
-## PITCH — 8개
+## PITCH (8개)
 
 ### Up Tune
 
@@ -1366,7 +1366,7 @@
 ### Chord Wham
 
 - Inspired by: Digitech® Whammy (Poliphonic) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: HYSTERIA
-- 메모: 폴리포닉 와미 — Hysteria 코러스 피치 흔들기
+- 메모: 폴리포닉 와미, Hysteria 코러스 피치 흔들기
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1406,7 +1406,7 @@
 ### Octaves
 
 - Inspired by: Boss® OC-2 Octave · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: HYSTERIA, MOTP
-- 메모: 옥타브 아래 (OC-2) — 베이스 리프·저음 보강
+- 메모: 옥타브 아래 (OC-2), 베이스 리프·저음 보강
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1428,7 +1428,7 @@
 ### Smart Harm
 
 - Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
-- 메모: 키·스케일 기반 화음 — 2성부 선율
+- 메모: 키·스케일 기반 화음, 2성부 선율
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1451,7 +1451,7 @@
 ### Wham
 
 - Inspired by: Digitech® Whammy (Classic) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ASSASSIN, MASTER-D, MOTP
-- 메모: 와미 (+1 Oct·Dive 등) — Auto-Engage로 페달을 쓸 때만 켬 (켜지는 조건은 [추론])
+- 메모: 와미 (+1 Oct·Dive 등), Auto-Engage로 페달을 쓸 때만 켬 (켜지는 조건은 [추론])
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1459,7 +1459,7 @@
 | Pitch | — | 0 ~ 100 | 0~100 눈금 | 와미류 페달 위치 (익스프레션 대상) | 0 = 원음으로 추정 [미검증] |
 | Offset | — | 0 ~ 100 | 0~100 눈금 | 와미 페달 위치의 시작점 이동 | — |
 
-## SYNTH — 4개
+## SYNTH (4개)
 
 ### AMBI VERB
 
@@ -1483,7 +1483,7 @@
 ### Hybrid Synth
 
 - Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT, MOTP
-- 메모: 기타 → 신스, 아르페지에이터(4.0.0~) — LEMON 현악 패드, MOTP 아르페지오
+- 메모: 기타 → 신스, 아르페지에이터(4.0.0~), LEMON 현악 패드, MOTP 아르페지오
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1622,12 +1622,12 @@
 | PPTEndThresh | — | 0 ~ 100 | 단위 미확인 | — | — |
 | PPTRetrigger | — | On/Off | 단위 미확인 | — | — |
 
-## RHYTHMIC — 2개
+## RHYTHMIC (2개)
 
 ### Kill Seq
 
 - Inspired by: HeadRush® Original · 펌웨어 4.0.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: MOTP
-- 메모: 리듬 게이트 + 피치 모듈레이션(Toggle +12 등) — MOTP 옥타브 토글
+- 메모: 리듬 게이트 + 피치 모듈레이션(Toggle +12 등), MOTP 옥타브 토글
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1676,12 +1676,12 @@
 | BPMManual | — | 30 ~ 240 | 단위 미확인 | — | — |
 | Retrigger | — | Ignore·Restart·Resync 1/16·Resync 1/8T | 단위 미확인 | — | — |
 
-## VOLUME/DYNAMICS — 5개
+## VOLUME/DYNAMICS (5개)
 
 ### Autoswell
 
 - Inspired by: Digitech® Crescendo · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT
-- 메모: 자동 볼륨 스웰 — 바이올린처럼 어택 제거 (LEMON B1)
+- 메모: 자동 볼륨 스웰, 바이올린처럼 어택 제거 (LEMON B1)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1706,7 +1706,7 @@
 ### Hold
 
 - Inspired by: Electro-Harmonix® Freeze · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
-- 메모: 프리즈 — 화음을 붙잡아 패드처럼
+- 메모: 프리즈, 화음을 붙잡아 패드처럼
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1718,7 +1718,7 @@
 ### Volume
 
 - Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT
-- 메모: 볼륨 페달 블록 — Engage Tuner when Vol. is at 0% 설정 주의
+- 메모: 볼륨 페달 블록, Engage Tuner when Vol. is at 0% 설정 주의
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1737,7 +1737,7 @@
 | Attack | — | 250 ~ 1000 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
 | Release | — | 1 ~ 360 | 단위 미확인 | 동작이 풀리는 시간 | 길면 꼬리가 길고 펌핑이 줄어듦 |
 
-## UTILITY — 3개
+## UTILITY (3개)
 
 ### Gate
 
@@ -1772,7 +1772,7 @@
 | Attack | — | 0.01 ~ 300 | Autoswell은 ms로 추정 [추론: 범위 5~2000] | 동작이 걸리는 시간 (스웰·컴프·신스 엔벨로프) | 길면 부드럽게 부풀어 오름(활 느낌), 짧으면 어택 유지 |
 | Release | — | 5 ~ 4000 | 단위 미확인 | 동작이 풀리는 시간 | 길면 꼬리가 길고 펌핑이 줄어듦 |
 
-## EQ (fw 5.1.0 addition) — 1개
+## EQ (fw 5.1.0 addition) (1개)
 
 ### Graphic Bass EQ
 

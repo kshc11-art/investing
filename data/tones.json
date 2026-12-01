@@ -1,6 +1,6 @@
 {
  "schema": "tones/0.3",
- "status": "DOCUMENT / HARDWARE TEST REQUIRED — every value is an experimental starting point [실험값]; block names are checked against data/flexprime_models.json by tools/build.py",
+ "status": "DOCUMENT / HARDWARE TEST REQUIRED: every value is an experimental starting point [실험값]; block names are checked against data/flexprime_models.json by tools/build.py",
  "common": {
   "input": "Input Gain 0.0 dB에서 시작, 6번 현을 세게 쳐도 In 미터가 끝까지 차지 않게 · 이 미터는 Input Gain 앞이라 꽉 차면 기타 볼륨·픽업 높이부터 (07 문서 F05)",
   "gate": "게이트는 고게인 레시피만 사용, 나머지는 Gate Thrsh를 낮게(사실상 끔)",

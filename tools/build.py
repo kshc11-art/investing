@@ -37,7 +37,7 @@ import sys
 from markdown_it import MarkdownIt
 
 VERSION = "0.7.0"
-DATE = "2026-11-30"
+DATE = "2026-12-01"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
 
@@ -345,9 +345,9 @@ def gen_rig_blocks(D, rig):
     rows = []
     for b in d["blocks"]:
         rows.append([str(b["slot"]), block_title(D, b), control_label(d, b), b.get("role", ""), start_values(D, b)])
-    lines = ["- 원천: `rigs/%s.rigdesign.json` (%s 블록, 경로 %s, 스위치 %s) — 값은 시작값 [실험값]"
+    lines = ["- 원천: `rigs/%s.rigdesign.json` (%s 블록, 경로 %s, 스위치 %s), 값은 시작값 [실험값]"
              % (rig, len(d["blocks"]), d.get("path"), (d.get("footswitch") or {}).get("function", "미지정"))]
-    lines.append("- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기 — 의미는 11 문서·웹 블록 상세")
+    lines.append("- 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기: 의미는 11 문서·웹 블록 상세")
     lines.append("")
     lines += md_table(["슬롯", "블록 (기기 표기)", "제어", "역할", "시작값 [실험값]"], rows)
     return lines
@@ -451,8 +451,8 @@ def gen_perform(D, rig):
         row += [((D["perform"][k]["sections"][i].get("chords") or "—") if i < len(D["perform"][k]["sections"]) else "—") for k in kids]
         rows.append(row + [play])
     meta = [v for v in (p.get("key"), ("♩ = %s" % p["bpm"]) if p.get("bpm") else None, p.get("meter")) if v]
-    lines = ["- 원천: `data/songs.json` perform — 웹 매뉴얼 Rig 화면 \"구간\"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)",
-             "- " + (" · ".join(meta) if meta else "키·템포 미확인") + " — 출처: " + (p.get("src") or "—"), ""]
+    lines = ["- 원천: `data/songs.json` perform, 웹 매뉴얼 Rig 화면 \"구간\"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)",
+             "- " + (" · ".join(meta) if meta else "키·템포 미확인") + ", 출처: " + (p.get("src") or "—"), ""]
     lines += md_table(head, rows)
     for k in kids:
         if D["perform"][k].get("note"):
@@ -467,13 +467,13 @@ def gen_setlist(D):
     for i, x in enumerate(D["setlist"]):
         s = song_of(D, x["rig"]) or {}
         rows.append([str(i + 1), x["rig"] + ((" (또는 %s)" % x["alt"]) if x.get("alt") else ""), s.get("title", x["rig"]), x.get("tuning", "")])
-    return ["- 원천: `data/songs.json` setlist — 웹 매뉴얼 연주 화면의 \"다음 곡\" 순서", ""] + md_table(["순서", "Rig", "곡", "튜닝 확인"], rows)
+    return ["- 원천: `data/songs.json` setlist, 웹 매뉴얼 연주 화면의 \"다음 곡\" 순서", ""] + md_table(["순서", "Rig", "곡", "튜닝 확인"], rows)
 
 
 def gen_checks(D, gid):
     g = [x for x in D["checks"] if x["id"] == gid][0]
     rows = [[it["id"]] + it["cells"] for it in g["items"]]
-    lines = ["- 원천: `data/checks.json` 그룹 %s — 결과(통과·실패·측정값·환경·증거)는 웹 매뉴얼에서 기록해 내보냄" % gid, ""]
+    lines = ["- 원천: `data/checks.json` 그룹 %s, 결과(통과·실패·측정값·환경·증거)는 웹 매뉴얼에서 기록해 내보냄" % gid, ""]
     lines += md_table(["ID"] + g["columns"], rows)
     per = [it["id"] for it in g["items"] if it.get("perRig")]
     if per:
@@ -493,9 +493,9 @@ def gen_presets(D):
         prm = ", ".join("%s %s" % (k, fv(v)) for k, v in p.get("params", {}).items())
         desc = p.get("desc", "")
         if p.get("pending"):
-            desc += " — " + p["pending"]
+            desc += ": " + p["pending"]
         rows.append([p["name"], p["block"], "%s (%s)" % (desc, prm), p.get("use", ""), ", ".join(users) or "—"])
-    return ["- 원천: `data/presets.json` — 같은 이름은 모든 Rig에서 같은 값 (검사기 E-PRESET-VALUE), 값이 다르면 변형 이름(PRE-LOW-70 등)", ""] + \
+    return ["- 원천: `data/presets.json`, 같은 이름은 모든 Rig에서 같은 값 (검사기 E-PRESET-VALUE), 값이 다르면 변형 이름(PRE-LOW-70 등)", ""] + \
         md_table(["프리셋 이름", "블록", "설정 [실험값]", "용도", "쓰는 Rig"], rows)
 
 
@@ -506,9 +506,9 @@ def gen_validation(D):
         w = "; ".join("%s %s" % (i["code"], i["msg"][:90]) for i in x["items"] if i["level"] == "WARN") or "—"
         rows.append([x["rig"], s["verdict"], s["SCHEMA"], s["CATALOG"], s["RULES"], s.get("minFw") or "—", w])
     errs = sum(x["summary"]["errors"] for x in D["validation"])
-    return ["- 실행: `python3 tools/validate_rigdesign.py` (v%s), ERROR %d건 — 모든 Rig의 DEVICE SUPPORT = UNKNOWN, HARDWARE = TEST REQUIRED" % (V.VERSION, errs),
+    return ["- 실행: `python3 tools/validate_rigdesign.py` (v%s), ERROR %d건, 모든 Rig의 DEVICE SUPPORT = UNKNOWN, HARDWARE = TEST REQUIRED" % (V.VERSION, errs),
             "- 판정 단계: SCHEMA(구조·자료형·중복 키·증거) → CATALOG(이름·분류·파라미터·프리셋) → RULES(Scene R2~R6·Bank·더블링·익스프레션·템포·펌웨어)",
-            "- 최소 FW = 쓰는 모델·기능이 처음 들어온 펌웨어(릴리스 노트 S02~S05, I-FW 항목) — 기기 확인 아님", ""] + \
+            "- 최소 FW = 쓰는 모델·기능이 처음 들어온 펌웨어(릴리스 노트 S02~S05, I-FW 항목): 기기 확인 아님", ""] + \
         md_table(["Rig", "판정", "SCHEMA", "CATALOG", "RULES", "최소 FW", "WARN"], rows) + \
         ["", "- 부정 입력 fixture 시험: `python3 tests/run_tests.py` → tests/results/latest.txt"]
 
@@ -536,8 +536,9 @@ def gen_tutorials(D):
             lines += ["#### %s %s%s" % (t["id"], t["title"], (" (펌웨어 %s 이상)" % t["minFw"]) if t.get("minFw") else ""), ""]
             lines += ["- 무엇: " + t["what"], "- 왜: " + t["why"], "- 메뉴: " + t["menu"], "- 단계"]
             for i, s in enumerate(t["steps"], 1):
-                lines.append("  %d. %s%s → 성공: %s / 안 되면: %s" % (i, s["do"], (" (펌웨어 %s 이상)" % s["minFw"]) if s.get("minFw") else "",
-                                                               s["ok"], s["fail"]))
+                tail = [lab + v for lab, v in (("성공: ", s["ok"]), ("안 되면: ", s["fail"])) if v and v not in ("—", "-")]
+                lines.append("  %d. %s%s%s" % (i, s["do"], (" (펌웨어 %s 이상)" % s["minFw"]) if s.get("minFw") else "",
+                                               (" → " + " / ".join(tail)) if tail else ""))
             if t.get("values"):
                 lines.append("- 값의 의미")
                 lines += ["  - %s: %s" % (v["name"], v["meaning"]) for v in t["values"]]
@@ -567,7 +568,7 @@ def tone_chain(D, t):
 def gen_tones(D):
     T = D["tones"]
     c = T["common"]
-    L = ["- 원천: `data/tones.json` (%d종) — 블록·앰프·캐비닛·마이크 이름은 build.py가 공식 목록과 대조, 값은 모두 시작값 [실험값], 소리는 HARDWARE TEST REQUIRED" % len(T["tones"]),
+    L = ["- 원천: `data/tones.json` (%d종), 블록·앰프·캐비닛·마이크 이름은 build.py가 공식 목록과 대조, 값은 모두 시작값 [실험값], 소리는 HARDWARE TEST REQUIRED" % len(T["tones"]),
          "- 서식: 요약 서식 (레시피마다 목적·픽업·기타 노브·튜닝·체인·시작값·익스프레션·스테레오·DSP·주의). 아래 공통 항목은 모든 레시피에 적용", ""]
     for k, label in (("input", "Input"), ("gate", "Gate"), ("output", "Output·음량 정합"), ("room", "THR 보정"), ("thr", "THR-II AUX"),
                      ("realAmp", "일반 기타 앰프 연결 시"), ("verify", "검증 절차"), ("scenes", "Scene")):
@@ -575,7 +576,7 @@ def gen_tones(D):
     L.append("")
     for g, title in T["groups"].items():
         items = [t for t in T["tones"] if t["group"] == g]
-        L += ["### 6.%d %s — %d종" % (list(T["groups"]).index(g) + 1, title, len(items)), ""]
+        L += ["### 6.%d %s (%d종)" % (list(T["groups"]).index(g) + 1, title, len(items)), ""]
         L += md_table(["ID", "음색", "목적", "앰프 (원본)", "픽업 · 기타", "DSP"],
                       [[t["id"], t["name"], t["purpose"], "%s (%s)" % (t["amp"][0], inspired(D, t["amp"][0]) or "—"), "%s · %s" % (t["pickup"], t["guitar"]), t["dsp"]] for t in items])
         L.append("")
@@ -668,40 +669,40 @@ def apply_regions(D, errors):
 
 USE_NOTES = {
     "graycomp": "상시 컴프의 기본값, 클린 아르페지오 균일화 (공통 프리셋 COMP-ROSS)",
-    "dyniiicomp": "수치형 컴프 (Threshold·Ratio·Attack) — 6번 줄 피크 다듬기 실험(10 문서 3.3)",
+    "dyniiicomp": "수치형 컴프 (Threshold·Ratio·Attack), 6번 줄 피크 다듬기 실험(10 문서 3.3)",
     "paraeq": "PRE-LOW·ROOM-THR·ROOM-FLAT 공통 프리셋, Band1·Band4만 형식 선택, Band2·3은 Peak 고정",
     "graphiceq": "LEAD+3 (솔로 음량 목표 +3 dB) 공통 프리셋",
     "palaceod": "부스트·OD 겸용, 리듬 드라이브 (5.0.0~)",
     "jimmyod": "투명한 OD, 리드 추가 게인 (5.0.0~)",
     "kdrive": "가벼운 크런치·부스트",
-    "trifuzz": "두꺼운 퍼즈 — Muse 계열 퍼즈 근사(Fuzz Factory 모델 없음)",
+    "trifuzz": "두꺼운 퍼즈, Muse 계열 퍼즈 근사(Fuzz Factory 모델 없음)",
     "roundfuzz": "빈티지 퍼즈, 솔로용",
-    "octfuzz": "옥타브 업 퍼즈 — 옥타브 느낌이 필요한 리프",
+    "octfuzz": "옥타브 업 퍼즈, 옥타브 느낌이 필요한 리프",
     "tapeecho": "기본 딜레이, Sync 시 점8분음표는 3/16 표기",
     "bbddelay": "모듈레이션 딜레이, Mode는 5.1.0 추가(카탈로그에 없음)",
-    "stereodoubler": "좌우 더블링 — 원곡 L/R 두 기타 대체, 모노 출력에서는 위상 주의",
+    "stereodoubler": "좌우 더블링, 원곡 L/R 두 기타 대체, 모노 출력에서는 위상 주의",
     "airreverb": "기본 리버브 (Room·Hall 등 8모드)",
-    "elevenreverb": "모드가 많은 리버브 (Concert Hall 등) — LEMON 현악 홀",
+    "elevenreverb": "모드가 많은 리버브 (Concert Hall 등), LEMON 현악 홀",
     "shimmer": "옥타브 잔향 패드, CPU 확인",
-    "cverb": "컨볼루션 리버브 — Rig당 1개만",
+    "cverb": "컨볼루션 리버브, Rig당 1개만",
     "c2chorus": "얕은 클린 코러스",
-    "detune": "듀얼 디튠 — 현악 합주 같은 두께",
-    "vibrato": "피치 비브라토 — annie. 로파이 흔들림",
+    "detune": "듀얼 디튠, 현악 합주 같은 두께",
+    "vibrato": "피치 비브라토, annie. 로파이 흔들림",
     "airvibrato": "모양(Shape)·오프셋까지 조절되는 비브라토",
     "flanger": "Map of the Problematique 플랜징",
-    "blackwah": "와우 — 위치 파라미터 이름은 덤프에 없음(16 문서 X-04)",
-    "wham": "와미 (+1 Oct·Dive 등) — Auto-Engage로 페달을 쓸 때만 켬 (켜지는 조건은 [추론])",
-    "chordwham": "폴리포닉 와미 — Hysteria 코러스 피치 흔들기",
-    "octaves": "옥타브 아래 (OC-2) — 베이스 리프·저음 보강",
+    "blackwah": "와우, 위치 파라미터 이름은 덤프에 없음(16 문서 X-04)",
+    "wham": "와미 (+1 Oct·Dive 등), Auto-Engage로 페달을 쓸 때만 켬 (켜지는 조건은 [추론])",
+    "chordwham": "폴리포닉 와미, Hysteria 코러스 피치 흔들기",
+    "octaves": "옥타브 아래 (OC-2), 베이스 리프·저음 보강",
     "octavesup": "옥타브 위 겹침",
     "droptune": "가상 다운 튜닝 (모든 줄 함께), Refined/Legacy는 5.0.1~",
-    "smartharm": "키·스케일 기반 화음 — 2성부 선율",
-    "hybridsynth": "기타 → 신스, 아르페지에이터(4.0.0~) — LEMON 현악 패드, MOTP 아르페지오",
-    "killseq": "리듬 게이트 + 피치 모듈레이션(Toggle +12 등) — MOTP 옥타브 토글",
+    "smartharm": "키·스케일 기반 화음, 2성부 선율",
+    "hybridsynth": "기타 → 신스, 아르페지에이터(4.0.0~), LEMON 현악 패드, MOTP 아르페지오",
+    "killseq": "리듬 게이트 + 피치 모듈레이션(Toggle +12 등), MOTP 옥타브 토글",
     "splicer": "리듬 슬라이스 효과",
-    "autoswell": "자동 볼륨 스웰 — 바이올린처럼 어택 제거 (LEMON B1)",
-    "hold": "프리즈 — 화음을 붙잡아 패드처럼",
-    "volume": "볼륨 페달 블록 — Engage Tuner when Vol. is at 0% 설정 주의",
+    "autoswell": "자동 볼륨 스웰, 바이올린처럼 어택 제거 (LEMON B1)",
+    "hold": "프리즈, 화음을 붙잡아 패드처럼",
+    "volume": "볼륨 페달 블록, Engage Tuner when Vol. is at 0% 설정 주의",
     "feedback": "앰프 피드백 흉내 (Unity·4th·5th·Octave)",
     "gate": "노이즈 게이트",
 }
@@ -719,19 +720,19 @@ def gen_doc11(D):
     for m in ms:
         secs.setdefault(m["section"].strip(), []).append(m)
     with_spec = sum(1 for m in ms if spec_of(D, m["name"]))
-    L = ["# 11_EFFECTS_ENCYCLOPEDIA — 이펙트 사전 (v%s)" % VERSION, "",
-         "- 문서 버전: v%s (%s), `tools/build.py`가 데이터에서 생성 — 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성" % (VERSION, DATE),
+    L = ["# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v%s)" % VERSION, "",
+         "- 문서 버전: v%s (%s), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성" % (VERSION, DATE),
          "- 수록 모델: **%d개** (이펙트 분류, 아래 표 행 수에서 계산), 파라미터 카탈로그가 있는 모델 %d개" % (len(ms), with_spec),
          "- 필드 구분",
          "  - 모델 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07]",
          "  - Flex Prime 지원: 모델별로 공식 확인되지 않음 → 전 모델 \"미확인\" (FAQ: 보컬 FX 없음, 그 외 목록 동일 여부 [실기확인])",
-         "  - 내부 키·범위: 커뮤니티 덤프(HeadRush Core) [커뮤니티 S12] — 화면 라벨·단위와 다를 수 있음",
+         "  - 내부 키·범위: 커뮤니티 덤프(HeadRush Core) [커뮤니티 S12], 화면 라벨·단위와 다를 수 있음",
          "  - 화면명: 매뉴얼·모델 가이드에서 확인된 것만, 나머지 \"—\"",
-         "  - 의미·반응: 일반 원리 [추론] (data/param_glossary.json) — Flex DSP 실측이 아님",
+         "  - 의미·반응: 일반 원리 [추론] (data/param_glossary.json), Flex DSP 실측이 아님",
          "  - 쓰는 Rig: rigs/*.rigdesign.json에서 자동 집계, 메모: 프로젝트 사용 조언 [추론]",
          "- 앰프·캐비닛·마이크·IR은 12 문서, 웹 매뉴얼 배우기 > 이펙터 사전에서 검색·비교", ""]
     for sec, items in secs.items():
-        L += ["## %s — %d개" % (re.sub(r"\s*\(\d+\)\s*$", "", sec), len(items)), ""]
+        L += ["## %s (%d개)" % (re.sub(r"\s*\(\d+\)\s*$", "", sec), len(items)), ""]
         for m in items:
             k = norm(m["name"])
             spec = spec_of(D, m["name"])
@@ -769,9 +770,9 @@ AMP_SECTIONS = [("HEADRUSH AMP MODELS", "HeadRush 앰프 모델", "Amp 블록"),
 
 
 def gen_doc12(D):
-    L = ["# 12_AMP_AND_CAB_DATABASE — 앰프·캐비닛·마이크·IR 목록 (v%s)" % VERSION, "",
+    L = ["# 12_AMP_AND_CAB_DATABASE: 앰프·캐비닛·마이크·IR 목록 (v%s)" % VERSION, "",
          "- 문서 버전: v%s (%s), `tools/build.py`가 data/flexprime_models.json에서 생성" % (VERSION, DATE),
-         "- 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07] — Flex Prime 지원은 모델별 미확인 [실기확인]",
+         "- 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07], Flex Prime 지원은 모델별 미확인 [실기확인]",
          "- 쓰는 Rig와 역할: rigs/*.rigdesign.json에서 자동 집계",
          "- 고르는 순서 [추론]: ① 곡의 원래 앰프 계열(Inspired by) → ② 게인 구간(클린/크런치/하이게인) → ③ 캐비닛 크기(1x12 = 가볍고 중역, 4x12 = 저역·압력) → ④ 마이크(Dyn = 단단한 중역, Ribbon = 부드러운 고역)",
          "- 6번 현 부풂이 있으면 4x12·저역 강한 모델보다 1x12/2x12부터 비교 (04 E09) [추론]", ""]
@@ -779,7 +780,7 @@ def gen_doc12(D):
         items = [m for m in D["models"] if m["section"].strip().startswith(key)]
         if not items:
             continue
-        L += ["## %s — %d개 (%s)" % (title, len(items), blk), ""]
+        L += ["## %s: %d개 (%s)" % (title, len(items), blk), ""]
         rows = []
         for m in items:
             k = norm(m["name"])
@@ -799,7 +800,7 @@ def gen_doc12(D):
         hdr = [v for k, v in counts.items() if k.strip().startswith(key)]
         hv = hdr[0] if hdr else None
         rows.append([title, str(n), "—" if hv is None else str(hv),
-                     "같음" if hv == n else ("헤더에 개수 없음" if hv is None else "차이 %+d — 25 문서 1장 (펌웨어 추가 모델·분류 확인)" % (n - hv))])
+                     "같음" if hv == n else ("헤더에 개수 없음" if hv is None else "차이 %+d: 25 문서 1장 (펌웨어 추가 모델·분류 확인)" % (n - hv))])
     L += ["## 수량 확인 (표 행 수 vs 공식 페이지 섹션 헤더)", ""] + md_table(["섹션", "표 행 수", "헤더 수", "판정"], rows)
     return "\n".join(L).rstrip() + "\n"
 
@@ -1199,6 +1200,32 @@ def check_variants(D, errors):
 
 # ----------------------------------------------------------------- main ----
 
+DASH_RE = re.compile(r"(?<=[^\s:|=]) \u2014 (?=[^\s|/])")  # a dash between words; ": \u2014" and "| \u2014 |" are empty values
+DASH_FILES = ("*.md", "data/*.json", "rigs/*.json", "web/app.js", "web/template.html", "tools/*.py", "tools/*.ipynb", "tests/*.py")
+
+
+def dash_hits():
+    """v0.6.2: sentence dashes in project text (fluent-korean rule: colon or comma instead).
+    Code comment lines are skipped; returns ["file:line", ...]."""
+    hits = []
+    for pat in DASH_FILES:
+        for f in sorted(glob.glob(rel(pat))):
+            r = os.path.relpath(f, ROOT).replace(os.sep, "/")
+            code = r.endswith((".py", ".js", ".html"))
+            block = False  # inside /* ... */
+            for i, ln in enumerate(readf(f).split("\n"), 1):
+                s = ln.lstrip()
+                if code and (block or s.startswith(("#", "//", "/*", "*", "<!--"))):
+                    if "/*" in s and "*/" not in s.split("/*")[-1]:
+                        block = True
+                    if "*/" in s:
+                        block = False
+                    continue
+                if DASH_RE.search(ln):
+                    hits.append("%s:%d" % (r, i))
+    return hits
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="compare instead of writing; exit 1 when out of date")
@@ -1235,6 +1262,9 @@ def main():
         print("- web/index.html %d bytes" % len(html.encode("utf-8")))
     for f in stale:
         print("  - %s %s" % ("STALE" if a.check else "wrote", f))
+    dh = dash_hits()
+    if dh:
+        print("- WARN sentence dash %d: %s" % (len(dh), ", ".join(dh[:8])))
     for e in errors:
         print("- ERROR: " + e)
     if errors or (a.check and stale):

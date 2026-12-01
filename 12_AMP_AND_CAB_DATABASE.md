@@ -1,12 +1,12 @@
-# 12_AMP_AND_CAB_DATABASE — 앰프·캐비닛·마이크·IR 목록 (v0.7.0)
+# 12_AMP_AND_CAB_DATABASE: 앰프·캐비닛·마이크·IR 목록 (v0.7.0)
 
-- 문서 버전: v0.7.0 (2026-11-30), `tools/build.py`가 data/flexprime_models.json에서 생성
-- 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07] — Flex Prime 지원은 모델별 미확인 [실기확인]
+- 문서 버전: v0.7.0 (2026-12-01), `tools/build.py`가 data/flexprime_models.json에서 생성
+- 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07], Flex Prime 지원은 모델별 미확인 [실기확인]
 - 쓰는 Rig와 역할: rigs/*.rigdesign.json에서 자동 집계
 - 고르는 순서 [추론]: ① 곡의 원래 앰프 계열(Inspired by) → ② 게인 구간(클린/크런치/하이게인) → ③ 캐비닛 크기(1x12 = 가볍고 중역, 4x12 = 저역·압력) → ④ 마이크(Dyn = 단단한 중역, Ribbon = 부드러운 고역)
 - 6번 현 부풂이 있으면 4x12·저역 강한 모델보다 1x12/2x12부터 비교 (04 E09) [추론]
 
-## HeadRush 앰프 모델 — 53개 (Amp 블록)
+## HeadRush 앰프 모델: 53개 (Amp 블록)
 
 | 모델 | Inspired by | 쓰는 Rig 슬롯 |
 |---|---|---|
@@ -64,7 +64,7 @@
 | 11 EPB II LO-LEAD | 2011 ENGL® Powerball II | — |
 | 17 Trace Elliot ELF | Trace Elliot® ELF | — |
 
-## ReValver 앰프 모델 — 48개 (ReValver Amp 블록)
+## ReValver 앰프 모델: 48개 (ReValver Amp 블록)
 
 | 모델 | Inspired by | 쓰는 Rig 슬롯 |
 |---|---|---|
@@ -117,7 +117,7 @@
 | 14 Peavey Custom Lite 20 | Peavey® Custom Lite 20 | — |
 | 90 ACM 900 (fw 5.1.0~) | — | — |
 
-## HeadRush 캐비닛 — 15개 (Cab 블록)
+## HeadRush 캐비닛: 15개 (Cab 블록)
 
 | 모델 | Inspired by | 쓰는 Rig 슬롯 |
 |---|---|---|
@@ -137,7 +137,7 @@
 | 4X12 GREEN 20W | Marshall® (Celestion G12- M) | — |
 | 8X10 BLUE LINE | Ampeg® SVT “Blueline” (Towel Bar) | HYSTERIA 5 |
 
-## HeadRush 캐비닛 마이크 — 10개 (Cab 블록 Mic Type)
+## HeadRush 캐비닛 마이크: 10개 (Cab 블록 Mic Type)
 
 | 모델 | Inspired by | 쓰는 Rig 슬롯 |
 |---|---|---|
@@ -152,7 +152,7 @@
 | DYN 20 | Electro-Voice® RE20 | — |
 | DYN 12 | AKG® D112 | — |
 
-## ReValver 캐비닛 — 67개 (ReValver Cab 블록)
+## ReValver 캐비닛: 67개 (ReValver Cab 블록)
 
 | 모델 | Inspired by | 쓰는 Rig 슬롯 |
 |---|---|---|
@@ -224,7 +224,7 @@
 | SW Giant 410 | SWR® Giant 4x10 | — |
 | VHIII 412 | EVH® 4x12 | — |
 
-## ReValver 캐비닛 마이크 — 31개 (ReValver Cab 블록)
+## ReValver 캐비닛 마이크: 31개 (ReValver Cab 블록)
 
 | 모델 | Inspired by | 쓰는 Rig 슬롯 |
 |---|---|---|
@@ -260,7 +260,7 @@
 | U87 (LC O) | Neumann® U87 (Omnidirecitonal | — |
 | U87 (Omni) | Neumann® U87 (Omnidirecitona) | — |
 
-## ChopTones IR — 15개 (IR 블록)
+## ChopTones IR: 15개 (IR 블록)
 
 | 모델 | Inspired by | 쓰는 Rig 슬롯 |
 |---|---|---|
@@ -280,7 +280,7 @@
 | CT-Mgan112AlnG-42158.wav | Morgan® 1x12 | — |
 | CT-Vocs212AlnBL-58.wav | Vox® 2x12 | — |
 
-## HeadRush IR 묶음 — 15개 (IR 블록)
+## HeadRush IR 묶음: 15개 (IR 블록)
 
 | 모델 | Inspired by | 쓰는 Rig 슬롯 |
 |---|---|---|
@@ -305,7 +305,7 @@
 | 섹션 | 표 행 수 | 헤더 수 | 판정 |
 |---|---|---|---|
 | HeadRush 앰프 모델 | 53 | 53 | 같음 |
-| ReValver 앰프 모델 | 48 | 44 | 차이 +4 — 25 문서 1장 (펌웨어 추가 모델·분류 확인) |
+| ReValver 앰프 모델 | 48 | 44 | 차이 +4: 25 문서 1장 (펌웨어 추가 모델·분류 확인) |
 | HeadRush 캐비닛 | 15 | 15 | 같음 |
 | HeadRush 캐비닛 마이크 | 10 | 10 | 같음 |
 | ReValver 캐비닛 | 67 | 67 | 같음 |

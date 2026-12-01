@@ -9,7 +9,7 @@
   "note": "tap: tuner screen FS2 (manual 4.13) or CC#64"
  },
  "rig": "CORE-ALT-LITE-6",
- "title": "범용 경량 Rig 확장 — 6 Scene (Bank B)",
+ "title": "범용 경량 Rig 확장: 6 Scene (Bank B)",
  "footswitch": {
   "function": "On Release",
   "fs2Hold": "Bank A/B",
@@ -165,7 +165,7 @@
    },
    "role": "AMBIENT 흔들림",
    "paramNotes": {
-    "Rate": "범위 0.01~10 — 단위 Hz로 추정 [추론]",
+    "Rate": "범위 0.01~10: 단위 Hz로 추정 [추론]",
     "Depth": "얕게 시작"
    }
   },

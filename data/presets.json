@@ -1,6 +1,6 @@
 {
  "schema": "presets/0.3",
- "status": "HARDWARE TEST REQUIRED — all values are experimental starting points [실험값]",
+ "status": "HARDWARE TEST REQUIRED: all values are experimental starting points [실험값]",
  "rule": "A rig block that names a preset must hold exactly these params, except keys listed in its overrides (checked by tools/validate_rigdesign.py E-PRESET-VALUE). A value that differs in several rigs gets its own variant name.",
  "save": "Block settings screen > Save > Save New Preset [공식 S01]",
  "presets": [

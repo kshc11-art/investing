@@ -1,4 +1,4 @@
-# 16_EXPRESSION_PEDAL — 내장 익스프레션 페달 활용 설계
+# 16_EXPRESSION_PEDAL: 내장 익스프레션 페달 활용 설계
 
 - 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (실험 표 X는 data/checks.json에서 생성), v0.3.1 개정 (2026-11-29, 0장 캘리브레이션·튜너 진입·드럼 Intensity, X-06)
 - 모드 사양 [공식 S01]
@@ -18,11 +18,11 @@
 3. 페달을 끝까지 내리고(toe-down) FS2
 4. 페달을 가운데에 두고 FS3 → 정상 부팅
 
-- **FS2 + FS3를 누른 채 전원 = 공장 초기화** (Loop·Rig·Setlist·IR·Clone·설정 삭제 [공식 S06]) — 두 조합 모두 FS2가 들어가므로 손이 미끄러지면 Rig가 지워질 수 있음 → 캘리브레이션 전에도 USB Transfer 백업 [추론]
+- **FS2 + FS3를 누른 채 전원 = 공장 초기화** (Loop·Rig·Setlist·IR·Clone·설정 삭제 [공식 S06]): 두 조합 모두 FS2가 들어가므로 손이 미끄러지면 Rig가 지워질 수 있음 → 캘리브레이션 전에도 USB Transfer 백업 [추론]
 - Prime용 캘리브레이션 문서는 절차가 다름 → 섞어 쓰지 않음 [공식 S71]
 - 끝까지 올려도 Auto-Engage가 바이패스되지 않으면 Off Delay보다 캘리브레이션부터 의심 [추론] (X-06)
 - 페달이 "very stiff"해 와우를 섬세하게 다루기 어렵고 육각 렌치로 조절할 수 있다는 리뷰가 있으나 공식 절차·나사 위치는 없음 → 임의로 조이지 않음 [리뷰 S77]
-- 튜너 자동 진입: 페달이 Volume 블록에 할당된 Rig에서 toe-up 0 %가 되면 튜너로 들어감 (Engage Tuner when Vol is at 0%, 5.1.0) [공식 S01 4.19.9] — 볼륨 스웰을 쓰는 곡은 Off, FS3 Hold를 Bank A/B에 내준 Rig에서 튜너 진입로가 필요하면 On [추론]
+- 튜너 자동 진입: 페달이 Volume 블록에 할당된 Rig에서 toe-up 0 %가 되면 튜너로 들어감 (Engage Tuner when Vol is at 0%, 5.1.0) [공식 S01 4.19.9], 볼륨 스웰을 쓰는 곡은 Off, FS3 Hold를 Bank A/B에 내준 Rig에서 튜너 진입로가 필요하면 On [추론]
 - 드럼머신 화면: "Intensity" on Drum Mach. Page = On이면 페달이 Rig 할당 대신 드럼 Intensity를 조절 [공식 S01 4.19.9]
 
 ## 1. 활용 설계 16종
@@ -34,7 +34,7 @@
 | 3 | Clean-to-Drive Morph | Classic | Mix > A <Crossfade> B (분기 경로: A 클린, B 드라이브) | A 100 % | B 100 % | 공식 할당 항목 [공식] |
 | 4 | Delay Feedback | Classic | Tape Echo > Feedback | 20 | 85 | 끝에서 자기 발진, 음량 주의 |
 | 5 | Reverb Swell | Classic | Shimmer > Mix | 0 | 60 | 코드 뒤 밀려오는 잔향 |
-| 6 | Volume Swell | Advanced (Classic도 가능) | Volume > Volume | 0 | 100 | **Engage Tuner when Vol. is at 0% = Off 필수** — On이면 힐(0 %)에서 튜너 화면이 열려 FS2·FS3 기능이 바뀜 [공식], Classic은 토 스위치가 Volume 블록을 바이패스 |
+| 6 | Volume Swell | Advanced (Classic도 가능) | Volume > Volume | 0 | 100 | **Engage Tuner when Vol. is at 0% = Off 필수**: On이면 힐(0 %)에서 튜너 화면이 열려 FS2·FS3 기능이 바뀜 [공식], Classic은 토 스위치가 Volume 블록을 바이패스 |
 | 7 | Pitch Dive | Auto-Engage | Wham(Mode = Dive) > Pitch | 원음(바이패스) | 최대 하강 | Off Pos = Toe Up |
 | 8 | Octave Sweep | Auto-Engage | Wham(Mode = + 1 Oct) > Pitch | 원음 | +1옥타브 | Muse식 와미 솔로 |
 | 9 | Filter Sweep (와우) | Auto-Engage | Black Wah 위치 파라미터 | 저역 | 고역 | 덤프에 위치 키 없음 [실기확인], Bud Wah는 Pedal 키 존재 |
@@ -60,7 +60,7 @@
 ## 3. 검증 항목
 
 <!-- BEGIN GENERATED checks:X -->
-- 원천: `data/checks.json` 그룹 X — 결과(통과·실패·측정값·환경·증거)는 웹 매뉴얼에서 기록해 내보냄
+- 원천: `data/checks.json` 그룹 X, 결과(통과·실패·측정값·환경·증거)는 웹 매뉴얼에서 기록해 내보냄
 
 | ID | 항목 | 상태 |
 |---|---|---|

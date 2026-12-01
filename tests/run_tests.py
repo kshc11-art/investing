@@ -14,6 +14,7 @@ T6  tools/build.py --check: generated MD regions and web/index.html are up to da
 T7  tests/test_web.py: the generated page in a headless browser (needs playwright)
 T8  build.py cross-checks catch the v0.3.0 review counterexamples: an undeclared variant drift
     (LEMON-DT amp settings missing, scene state changed), a route id with "--", a bad step minFw
+T9  no sentence dash in project text (v0.6.2, build.py dash_hits: colon or comma instead)
 
 None of these touch the hardware: passing them is not HARDWARE VERIFIED.
 Usage: python3 tests/run_tests.py [--skip-web]
@@ -404,6 +405,17 @@ def t8():
     record("T8", "project data passes the same cross-checks", not errors, "; ".join(errors)[:110])
 
 
+def t9():
+    log("\n## T9 sentence dash in project text (v0.6.2)")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("flexbuild9", os.path.join(ROOT, "tools", "build.py"))
+    B = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(B)
+    hits = B.dash_hits()
+    record("T9", "no sentence dash (table empty value and code comments allowed)", not hits,
+           ("%d: %s" % (len(hits), ", ".join(hits[:5]))) if hits else "0")
+
+
 def main():
     global FIXDIR
     FIXDIR = tempfile.mkdtemp(prefix="flexrig-fixtures-")
@@ -430,6 +442,7 @@ def main():
     t5()
     t6()
     t8()
+    t9()
     if "--skip-web" not in sys.argv:
         t7()
     fails = [r for r in RESULTS if not r[2]]
