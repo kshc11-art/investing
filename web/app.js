@@ -1,4 +1,4 @@
-/* app.js v0.10.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.10.1 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -878,23 +878,30 @@
     return { i: I, o: O, set: function (k, v) { if (up[k]) up[k](Number(v)); }, stop: function () { stops.forEach(function (o) { try { o.stop(); } catch (e) { /* gone */ } }); } };
   }
   function fxStop() {
-    if (FXD.src) { try { FXD.src.forEach(function (s) { s.stop(); }); } catch (e) { /* gone */ } }
+    (FXD.src || []).forEach(function (s) { try { s.stop(); } catch (e) { /* gone */ } });
     if (FXD.chain) FXD.chain.stop();
+    if (FXD.master) {
+      var mg = FXD.mgain, lm = FXD.master, ac0 = TP.ac;
+      try { if (mg && ac0) mg.gain.setTargetAtTime(0, ac0.currentTime, 0.008); } catch (e) { /* gone */ }
+      setTimeout(function () { try { lm.disconnect(); } catch (e) { /* gone */ } }, 80);
+      FXD.master = null; FXD.mgain = null;
+    }
+    if (!TP.on) audioIdle();
     if (FXD.tick) clearInterval(FXD.tick);
     FXD.src = null; FXD.chain = null; FXD.tick = 0; FXD.key = ''; FXD.onNote = null; FXD.extra = null; FXD.noise = false; FXD.dryNode = null;
     $$('[data-fx="play"]').forEach(function (b) { b.innerHTML = ICON.play + '듣기'; b.setAttribute('aria-pressed', 'false'); });
   }
   // play demo `key` (lesson id + index) in a loop; the A/B switch crossfades dry and effect
   function fxPlay(key, spec) {
-    var ac = tpAC();
-    if (!ac) return;
-    fxStop();
+    fxStop(); // first: it pauses the media keeper that audioUnlock starts
+    var ac = audioUnlock(true);
+    if (!ac) { $$('.fx-demo[data-k="' + key + '"] .small').forEach(function (p) { p.textContent = '이 브라우저는 소리를 만들 수 없음 (Web Audio 없음)'; }); return; }
     var ph = spec.src || 'arp', buf = fxBuf(ac, ph, 0), sr = ac.sampleRate;
     FXD.key = key; FXD.set = Object.assign({}, spec.set || {});
     var ch = FXD.chain = fxBuild(ac, spec.id, FXD.set, ph), t0 = ac.currentTime + 0.08, loopLen = buf.duration;
     var dry = FXD.dry = ac.createGain(), wet = FXD.wet = ac.createGain(), master = ac.createGain();
     var lim = ac.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1;
-    master.gain.value = 0.9; master.connect(lim); lim.connect(ac.destination);
+    master.gain.value = 0.9; master.connect(lim); lim.connect(ac.destination); FXD.master = lim; FXD.mgain = master;
     dry.gain.value = FXD.on ? 0 : 1; wet.gain.value = FXD.on ? 1 : 0;
     var srcs = [];
     function mk(b) { var s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = loopLen; s.start(t0); srcs.push(s); return s; }
@@ -935,7 +942,8 @@
       var r = FXRANGE[k] || [0, 100, 1], lab = FXLAB[k] || k;
       return '<label class="fx-sl"><span>' + esc(lab) + '</span><input type="range" min="' + r[0] + '" max="' + r[1] + '" step="' + r[2] + '" value="' + spec.set[k] + '" data-fxs="' + esc(k) + '" data-k="' + esc(key) + '" aria-label="' + esc(lab) + '"></label>';
     }).join('');
-    return '<div class="fx-demo" data-k="' + esc(key) + '"><div class="fx-row"><button type="button" class="btn pri" data-fx="play" data-k="' + esc(key) + '" aria-pressed="false">' + ICON.play + '듣기</button>' +
+    var on = FXD.key === key;
+    return '<div class="fx-demo" data-k="' + esc(key) + '"><div class="fx-row"><button type="button" class="btn pri" data-fx="play" data-k="' + esc(key) + '" aria-pressed="' + on + '">' + (on ? ICON.pause + '멈춤' : ICON.play + '듣기') + '</button>' +
       '<div class="seg fx-ab" role="group" aria-label="비교"><button type="button" data-fx="ab" data-a="0" aria-pressed="' + !FXD.on + '">원래 소리</button><button type="button" data-fx="ab" data-a="1" aria-pressed="' + FXD.on + '">이펙트</button></div></div>' +
       (sl ? '<div class="fx-sls">' + sl + '</div>' : '') + '<p class="small mut">' + esc(spec.label || '') + (spec.label ? ' · ' : '') + '휴대폰에서 합성한 원리 시연음, Flex Prime 소리 아님</p></div>';
   }
@@ -3920,7 +3928,8 @@
         if (x && x.text) { TP.xml = x.text; TP.xname = x.name || 'MusicXML'; }
         if (j && j.data) { TP.data = j.data; TP.file = j.name || ''; TP.off = Number(j.off) || 0; TP.track = tpTracks(j.data).indexOf(TP.track) >= 0 ? TP.track : tpTracks(j.data)[0]; }
         if (a && a.blob) { TP.aname = a.name || '음원'; TP.aurl = URL.createObjectURL(a.blob); }
-        tpAudio().src = TP.aurl || '';
+        var ae = tpAudio();
+        if (TP.aurl) ae.src = TP.aurl; else { ae.removeAttribute('src'); try { ae.load(); } catch (e) { /* empty */ } }
         TP.st = 'ready';
         if (/^#tab--/.test(location.hash)) redraw();
       }); });
@@ -4008,48 +4017,133 @@
   }
   function tpAudio() {
     var a = document.getElementById('tpaudio');
-    if (!a) { a = document.createElement('audio'); a.id = 'tpaudio'; a.preload = 'auto'; a.hidden = true; a.addEventListener('ended', function () { tpPause(); tpChrome(); }); document.body.appendChild(a); }
+    if (!a) {
+      a = document.createElement('audio'); a.id = 'tpaudio'; a.preload = 'auto'; a.hidden = true; a.setAttribute('playsinline', '');
+      a.addEventListener('ended', function () { tpPause(); tpChrome(); });
+      a.addEventListener('loadedmetadata', function () { if (TP.seekTo !== null && TP.seekTo !== undefined) { try { a.currentTime = Math.max(0, TP.seekTo + TP.off); } catch (e) { /* later */ } TP.seekTo = null; } });
+      // paused by the system (call, Control Center, headphones out): show it as paused
+      a.addEventListener('pause', function () { if (TP.on && !TP.selfPause && !a.ended) { tpPause(); tpChrome(); } });
+      a.addEventListener('error', function () { if (TP.aurl && a.getAttribute('src')) { TP.msg = '음원을 읽지 못함: 형식(MP3·M4A·WAV) 확인 또는 음원 바꾸기'; tpPause(); tpChrome(); } });
+      document.body.appendChild(a);
+    }
     return a;
   }
-  function tpHasAudio() { var a = tpAudio(); return !!TP.aurl && !isNaN(a.duration); }
+  function tpHasAudio() { var a = tpAudio(); return !!TP.aurl && a.readyState >= 1 && !isNaN(a.duration) && (TP.seekTo === null || TP.seekTo === undefined); }
+  function tpMediaSeek(t) {
+    var a = tpAudio();
+    TP.seekTo = t;
+    if (a.readyState >= 1) { try { a.currentTime = Math.max(0, t + TP.off); TP.seekTo = null; } catch (e) { /* applied on loadedmetadata */ } }
+  }
   function tpNow() { return tpHasAudio() ? tpAudio().currentTime - TP.off : TP.t + (TP.on ? (performance.now() - TP.s0) / 1000 * TP.speed : 0); }
   function tpSeek(t) {
     t = Math.max(0, t);
-    if (tpHasAudio()) { try { tpAudio().currentTime = t + TP.off; } catch (e) { /* not seekable yet */ } }
-    TP.t = t; TP.s0 = performance.now(); TP.beat = -1; TP.ev = -1;
+    if (TP.aurl) tpMediaSeek(t);
+    TP.t = t; TP.s0 = performance.now(); TP.beat = -1; TP.ev = -1; TP.preUntil = null;
     tpFrame(true);
   }
+  // called from a tap (button, Space, pedal key): iOS only allows starting sound here
+  function tpPlayMedia(a) {
+    a.playbackRate = TP.speed; a.preservesPitch = true; a.webkitPreservesPitch = true;
+    TP.selfPause = false;
+    var pr = a.play();
+    if (pr && pr.then) pr.then(null, function (e) { if (e && e.name === 'AbortError') return; TP.msg = '음원을 재생하지 못함: 다시 누르거나 음원 바꾸기'; tpPause(); tpChrome(); });
+  }
+  // one bar of clicks once the audio clock really runs (iOS starts it late); then start(); never hangs
+  function tpCountIn(ac, start) {
+    var info = tpInfo(), bl = info.bar / info.ts[0] / TP.speed, done = false, gen = TP.gen = (TP.gen || 0) + 1;
+    function go() {
+      if (done || gen !== TP.gen) return; done = true;
+      var t0 = ac.currentTime + 0.1, k;
+      for (k = 0; k < info.ts[0]; k++) tpBeep(k === 0, t0 + k * bl);
+      TP.pre = setTimeout(function () { TP.pre = 0; start(); tpChrome(); }, (0.1 + info.ts[0] * bl) * 1000);
+    }
+    if (!ac) { TP.pre = setTimeout(function () { TP.pre = 0; start(); tpChrome(); }, 50); return; }
+    if (ac.state === 'running') go();
+    else {
+      var p = ac.resume(); if (p && p.then) p.then(go, go);
+      TP.pre = setTimeout(function () { if (!done && gen === TP.gen) { done = true; TP.pre = 0; TP.msg = '소리 장치가 아직 멈춰 있음: 박자 없이 시작'; start(); tpChrome(); } }, 1500);
+    }
+    tpChrome();
+  }
+  // called from a tap (button, Space, pedal key): iOS only allows starting sound here
   function tpPlay(count) {
-    var a = tpAudio();
+    var a = tpAudio(), info = tpInfo(), beat = info.bar / info.ts[0], ac = audioUnlock(!TP.aurl);
     tpWake(true);
-    if (count && TP.count) {
-      var info = tpInfo(), ac = tpAC(), bl = info.bar / info.ts[0] / TP.speed, t0 = ac ? ac.currentTime + 0.08 : 0, k;
-      if (ac) for (k = 0; k < info.ts[0]; k++) tpBeep(k === 0, t0 + k * bl);
-      if (TP.aurl) { a.muted = true; var pu = a.play(); if (pu && pu.then) pu.then(function () { if (!TP.on) a.pause(); a.muted = false; }, function () { a.muted = false; }); else a.muted = false; }
-      TP.pre = setTimeout(function () { TP.pre = 0; if (TP.aurl) { a.muted = false; try { a.currentTime = TP.t + TP.off; } catch (e) { /* not seekable yet */ } } tpPlay(false); tpChrome(); }, (0.08 + info.ts[0] * bl) * 1000);
-      tpChrome();
+    TP.beat = -1; TP.ev = -1; TP.preUntil = null; TP.msg = '';
+    var pre = count && TP.count ? info.ts[0] * beat : 0;
+    if (TP.aurl) {
+      if (pre && TP.t - pre >= 0) {
+        // count-in = one bar of the music itself before the target, with clicks over it, started in this tap
+        TP.preUntil = TP.t; tpMediaSeek(TP.t - pre); TP.t -= pre;
+        TP.on = true; TP.s0 = performance.now(); tpPlayMedia(a);
+      } else if (pre) {
+        // at the very top: unlock the element now (play + pause in the tap), start it after the clicks
+        TP.selfPause = true; try { var u = a.play(); if (u && u.then) u.then(null, function () { /* AbortError from the pause */ }); a.pause(); } catch (e) { /* unlock only */ }
+        tpMediaSeek(TP.t);
+        tpCountIn(ac, function () { tpMediaSeek(TP.t); TP.on = true; TP.s0 = performance.now(); TP.beat = -1; tpPlayMedia(a); if (!TP.raf) TP.raf = requestAnimationFrame(tpFrame); });
+        return;
+      } else { TP.on = true; TP.s0 = performance.now(); tpPlayMedia(a); }
+      if (!TP.raf) TP.raf = requestAnimationFrame(tpFrame);
       return;
     }
-    TP.on = true; TP.s0 = performance.now(); TP.beat = -1; TP.ev = -1;
-    if (TP.aurl) { a.playbackRate = TP.speed; a.preservesPitch = true; a.webkitPreservesPitch = true; var pr = a.play(); if (pr && pr['catch']) pr['catch'](function () { TP.msg = '음원 재생이 막힘: 재생을 한 번 더 누르기'; tpPause(); tpChrome(); }); }
-    else tpAC();
+    if (pre) { tpCountIn(ac, function () { TP.on = true; TP.s0 = performance.now(); TP.beat = -1; if (!TP.raf) TP.raf = requestAnimationFrame(tpFrame); }); return; }
+    TP.on = true; TP.s0 = performance.now();
     if (!TP.raf) TP.raf = requestAnimationFrame(tpFrame);
   }
   function tpPause() {
-    if (TP.on) TP.t = tpNow();
-    TP.on = false;
+    if (TP.on) TP.t = TP.preUntil !== null && TP.preUntil !== undefined ? TP.preUntil : tpNow();
+    TP.on = false; TP.selfPause = true; TP.gen = (TP.gen || 0) + 1;
     if (TP.pre) { clearTimeout(TP.pre); TP.pre = 0; }
     TP.q.slice().forEach(function (o) { try { o.stop(0); } catch (e) { /* already ended */ } }); TP.q = [];
     var a = document.getElementById('tpaudio'); if (a && !a.paused) a.pause();
     if (TP.raf) { cancelAnimationFrame(TP.raf); TP.raf = 0; }
+    TP.preUntil = null;
+    if (TP.aurl && TP.t !== undefined) tpMediaSeek(TP.t);
+    if (!FXD.key) audioIdle();
   }
+  // iPhone audio rules (v0.10.1): a context may only start inside a tap; Web Audio follows the ringer switch unless
+  // the audio session is "playback" (iOS 17+) or a media element is playing; WebKit parks contexts in a non-standard
+  // "interrupted" state after app switches or the lock screen, and sometimes never leaves it.
+  var AU = { el: null };
+  function audioUnlock(keeper) {
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* not there */ }
+    var C = window.AudioContext || window.webkitAudioContext, now = performance.now();
+    // a context that is still not running on a later tap, 1.5 s after we asked it to resume, is replaced
+    if (TP.ac && (TP.ac.state === 'closed' || (TP.ac.state !== 'running' && TP.acTry && now - TP.acTry > 1500))) { try { TP.ac.close(); } catch (e) { /* gone */ } TP.ac = null; TP.acTry = 0; }
+    if (!TP.ac && C) { try { TP.ac = new C(); TP.ac.onstatechange = function () { if (this.state === 'running') TP.acTry = 0; }; } catch (e) { TP.ac = null; } }
+    var ac = TP.ac;
+    if (ac) {
+      if (ac.state !== 'running') {
+        if (!TP.acTry) TP.acTry = now;
+        try { var pr = ac.resume(); if (pr && pr.then) pr.then(null, function () { /* retried on the next tap */ }); } catch (e) { /* retried */ }
+      }
+      try { var sb = ac.createBufferSource(); sb.buffer = ac.createBuffer(1, 1, ac.sampleRate); sb.connect(ac.destination); sb.start(0); } catch (e) { /* unlock only */ }
+    }
+    if (keeper === false || navigator.audioSession) return ac; // iOS 17+: the session type is enough
+    if (!AU.el) {
+      // half a second of silence (16-bit PCM WAV) looping while Web Audio plays: keeps iOS in its media category
+      var n = 11025, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = function (o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 22050, true); v.setUint32(28, 44100, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      AU.el = document.createElement('audio'); AU.el.loop = true; AU.el.hidden = true; AU.el.setAttribute('playsinline', '');
+      AU.el.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+      document.body.appendChild(AU.el);
+    }
+    if (AU.el.paused) { try { var q = AU.el.play(); if (q && q.then) q.then(null, function () { /* fine without it */ }); } catch (e) { /* fine */ } }
+    return ac;
+  }
+  function audioIdle() { if (AU.el && !AU.el.paused) AU.el.pause(); }
+  // existing context only (never created outside a tap)
   function tpAC() {
-    var C = window.AudioContext || window.webkitAudioContext;
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older Safari */ }
-    if (!TP.ac && C) TP.ac = new C();
-    if (TP.ac && TP.ac.state === 'suspended') TP.ac.resume();
-    return TP.ac || null;
+    var ac = TP.ac || null;
+    if (ac && ac.state !== 'running' && ac.state !== 'closed') { try { var pr = ac.resume(); if (pr && pr.then) pr.then(null, function () { /* next tap */ }); } catch (e) { /* next tap */ } }
+    return ac && ac.state !== 'closed' ? ac : null;
   }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { if (FXD.key) fxStop(); return; }
+    // back in front: ask once; if WebKit keeps it "interrupted", the next tap replaces it (audioUnlock)
+    tpAC();
+  });
   function tpBeep(acc, when) {
     var ac = tpAC(); if (!ac) return;
     var o = ac.createOscillator(), g = ac.createGain(), t = Math.max(when || 0, ac.currentTime);
@@ -4078,6 +4172,7 @@
       lp.frequency.setValueAtTime(Math.min(f * 7, 9000), t); lp.frequency.exponentialRampToValueAtTime(f * 1.3, t + 0.35);
       g.gain.setValueAtTime(0.11 / Math.sqrt(notes.length), t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.9);
       o.connect(lp); lp.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.95);
+      TP.q.push(o); o.onended = function () { var i = TP.q.indexOf(o); if (i >= 0) TP.q.splice(i, 1); };
     });
   }
   // one frame: where the music is → loop, click, pluck, cursor, scroll
@@ -4085,10 +4180,12 @@
     if (still !== true) TP.raf = 0;
     if (!TP.data || !document.getElementById('tpbody')) return;
     var info = tpInfo(), T = TP.data.tracks[TP.track], t = tpNow(), b = (t - info.org) / info.bar;
-    if (TP.loop && TP.on && (b >= TP.loop[1] || b < TP.loop[0] - 0.02)) { tpSeek(info.org + TP.loop[0] * info.bar); b = TP.loop[0]; }
+    var inPre = TP.preUntil !== null && TP.preUntil !== undefined && t < TP.preUntil - 0.01;
+    if (!inPre && TP.preUntil !== null && TP.preUntil !== undefined) TP.preUntil = null;
+    if (TP.loop && TP.on && !inPre && (b >= TP.loop[1] || b < TP.loop[0] - 0.02)) { tpSeek(info.org + TP.loop[0] * info.bar); b = TP.loop[0]; }
     if (b >= T.length) { tpPause(); tpSeek(info.org); tpChrome(); return; }
     var mi = Math.max(0, Math.floor(b)), pos = b < 0 ? -1 : (b - mi) * info.e8;
-    if (TP.on && !tpHasAudio() && TP.click) tpClicks(info, t);
+    if (TP.on && TP.click && (!TP.aurl || inPre)) tpClicks(info, t);
     tpDraw(mi, pos);
     if (TP.on && TP.pluck && pos >= 0) {
       var key = mi + ':' + TP.curEv, e = (T[mi].events || [])[TP.curEv];
@@ -4126,7 +4223,7 @@
   }
   function tpCmd(c, a) {
     var info = TP.data ? tpInfo() : null, T = TP.data ? TP.data.tracks[TP.track] : null;
-    if (c === 'play') { if (TP.on || TP.pre) tpPause(); else tpPlay(true); }
+    if (c === 'play') { if (TP.on || TP.pre) { tpPause(); tpChrome(); } else tpPlay(true); }
     else if (c === 'seek' && info) { tpSeek(info.org + Number(a) * info.bar); if (TP.loop && (Number(a) < TP.loop[0] || Number(a) >= TP.loop[1])) TP.loop = null; }
     else if (c === 'start' && info) tpSeek(info.org + (TP.loop ? TP.loop[0] : 0) * info.bar);
     else if ((c === 'sec' || c === 'secstep') && info) {
@@ -4183,7 +4280,13 @@
     var k = t.getAttribute('data-k'), p = t.getAttribute('data-fxs'), spec = FXSPEC[k];
     if (!spec) return;
     spec.set[p] = Number(t.value);
-    if (FXD.key === k && FXD.chain) { if (p === 'size') fxPlay(k, spec); else FXD.chain.set(p, t.value); }
+    if (FXD.key === k && FXD.chain && p !== 'size') FXD.chain.set(p, t.value);
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.hasAttribute || t.getAttribute('data-fxs') !== 'size') return;
+    var k = t.getAttribute('data-k');
+    if (FXD.key === k && FXSPEC[k]) fxPlay(k, FXSPEC[k]);
   });
   document.addEventListener('keydown', function (e) {
     if (!document.getElementById('tabp') || !TP.data || $('#sheet').classList.contains('open')) return;
@@ -4196,7 +4299,8 @@
     var f = inp.files && inp.files[0], id = TP.rig;
     if (!f || !id) return;
     if (inp.id === 'tpaud') {
-      fdbSet(id + ':audio', { name: f.name, blob: f });
+      var ext = (/\.([a-z0-9]+)$/i.exec(f.name) || [])[1] || '', mt = f.type || { mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg' }[ext.toLowerCase()] || 'audio/mpeg';
+      fdbSet(id + ':audio', { name: f.name, blob: f.type ? f : new Blob([f], { type: mt }) });
       TP.rig = null; tpLoad(id);
       return;
     }
@@ -4237,7 +4341,7 @@
     var off = (TP.off >= 0 ? '+' : '') + TP.off.toFixed(2);
     return '<div class="tp-set">' +
       '<div class="row"><button type="button" class="btn sm" data-tp="count" aria-pressed="' + TP.count + '">시작 전 한 마디</button><button type="button" class="btn sm" data-tp="click" aria-pressed="' + TP.click + '">박자 소리</button><button type="button" class="btn sm" data-tp="pluck" aria-pressed="' + TP.pluck + '">탭 음 소리</button><button type="button" class="btn sm" data-tp="follow" aria-pressed="' + TP.follow + '">따라 넘기기</button></div>' +
-      '<p class="small mut">박자 소리 · 탭 음: 음원 없을 때 · 아이폰 무음 모드에서도 남 (iOS 17 이상)</p>' +
+      '<p class="small mut">박자 소리 · 탭 음: 음원 없을 때 (시작 전 한 마디는 음원이 있어도) · 소리가 안 나면 아이폰 옆 무음 스위치와 음량 확인</p>' +
       '<p class="small">페달 · 키보드: Space 재생 · → 다음 구간 · ← 구간 처음</p>' +
       '<div class="row"><span class="small">음원 맞춤 ' + off + '초</span><button type="button" class="btn sm" data-tp="off" data-a="-0.05">앞으로</button><button type="button" class="btn sm" data-tp="off" data-a="0.05">뒤로</button></div>' +
       '<div class="row"><button type="button" class="btn sm" data-tp="std" aria-pressed="' + TP.std + '"' + (TP.at ? '' : ' disabled') + '>오선보도 보기</button><span class="small mut">' + (TP.at ? '악보: alphaTab (♪ alphaTab.net 표시는 라이선스상 유지)' : (TP.xml ? '악보: 간단 탭 (alphaTab을 불러오지 못함)' : '악보: 간단 탭 (zip에 MusicXML이 있으면 alphaTab)')) + '</span></div>' +
