@@ -2114,6 +2114,7 @@ def w26(browser, kw):
     ok(page.locator("#tpat").count() == 0, "W26 plain JSON tab instead of the score")
     page.click("[data-tp=sheet]")
     page.wait_for_timeout(150)
+    ok("JSON 그대로를 골랐음" in page.inner_text("#sheet") and page.locator("[data-tp=atretry]").count() == 0, "W26 plain tab is a choice, not a failed score")
     page.click("[data-tp=plain]")
     ok(not errs, "W26 page errors: %s" % errs[:3])
     ctx.close()

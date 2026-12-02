@@ -1254,8 +1254,7 @@
   }
   // ------------------------------------------------------- app-like shell (v0.15.2)
   ['gesturestart', 'gesturechange'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
-  document.addEventListener('touchmove', function (e) { if (e.scale !== undefined && e.scale !== 1) e.preventDefault(); }, { passive: false });
-  var UIZ = [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']];
+  var UIZ = [[1, '보통'], [1.12, '크게'], [1.25, '더 크게'], [1.4, '최대']];
   function uizSet(z) { try { localStorage.setItem('flexrig.uiz', String(z)); } catch (e) { /* this viewer only */ } document.documentElement.style.setProperty('--uiz', z); }
   (function () { var z = 1; try { z = Number(localStorage.getItem('flexrig.uiz')) || 1; } catch (e) { /* default */ } if (z !== 1) document.documentElement.style.setProperty('--uiz', z); })();
   function uizNow() { return Number(getComputedStyle(document.documentElement).getPropertyValue('--uiz')) || 1; }
@@ -1337,7 +1336,7 @@
     if (TL.par) {
       var ga = ac.createGain(), gb = ac.createGain(), mg = ac.createGain();
       run(TL.a, n).connect(ga); run(TL.b, n).connect(gb); ga.connect(mg); gb.connect(mg);
-      R.bal = function (v) { ga.gain.value = Math.min(1, (100 - v) / 50); gb.gain.value = Math.min(1, v / 50); };
+      R.bal = function (v) { ga.gain.value = (100 - v) / 100; gb.gain.value = v / 100; };
       R.bal(TL.bal); n = mg;
     }
     run(TL.post, n).connect(O);
@@ -1976,6 +1975,7 @@
     RH.t0 = t0; RH.ac = ac; RH.cur = -1;
     var sched = function () {
       var sub = 60 / RH.bpm * 4 / P.n, horizon = ac.currentTime + 0.15;
+      while (RH.marks.length && RH.marks[0][0] < ac.currentTime - 0.5) RH.marks.shift();
       while (t0 < ac.currentTime - 0.01) { t0 += sub; i++; } // a throttled timer (background tab): skip, never play late steps at once
       while (t0 < horizon) {
         var k = i % P.n;
@@ -2162,7 +2162,12 @@
   var RIGTABS = [['scene', 'Scene'], ['blocks', '블록'], ['cue', '구간'], ['pedal', '페달·음량'], ['check', '점검']];
   var RIGALIAS = { diff: ['scene', 'rg-diff'], train: ['check', 'rg-train'], level: ['pedal', 'rg-level'] }; // v0.7 routes still open
   var UI = { scene: {}, bank: {}, diffA: {}, diffB: {}, mq: '', q: '', tq: '', docAnchor: '', exp: 'json', mlim: 40, mcat: '' };
-  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-mmore]'); if (!b) return; UI.mlim += 80; redraw(); });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-mmore]');
+    if (!b) return;
+    var n0 = UI.mlim; UI.mlim += 80; redraw();
+    var a = document.querySelector('#view ul.list > li:nth-child(' + (n0 + 1) + ') a'); if (a) { try { a.focus({ preventScroll: true }); } catch (x) { a.focus(); } }
+  });
   V.rig = function (p) {
     if (!p[0]) {
       function card(r) {
@@ -5254,12 +5259,13 @@
         bar.voices.forEach(function (v) { v.beats.forEach(function (b) { b.notes.forEach(function (n) { n.style = undefined; pool.push(n); }); }); });
         (m.events || []).forEach(function (e, ei) {
           (e.notes || []).forEach(function (n, ni) {
-            var midi = tpMidi(open, n), as = nS + 1 - n.string;
-            var j = pool.findIndex(function (x) { return x.realValue === midi && x.string === as; });
-            if (j < 0) j = pool.findIndex(function (x) { return x.realValue === midi; });
-            if (j < 0) j = pool.findIndex(function (x) { return x.string === as && x.fret === Number(n.fret); });
+            var midi = tpMidi(open, n), as = nS + 1 - n.string, dead = !isFinite(Number(n.fret));
+            var j = dead ? pool.findIndex(function (x) { return x.string === as && (x.isDead || x.fret === 0); }) : pool.findIndex(function (x) { return x.realValue === midi && x.string === as; });
+            if (j < 0 && !dead) j = pool.findIndex(function (x) { return x.realValue === midi; });
+            if (j < 0 && !dead) j = pool.findIndex(function (x) { return x.string === as && x.fret === Number(n.fret); });
             if (j < 0) { miss++; return; }
             var an = pool.splice(j, 1)[0], col = ck.any && n.audio_check ? tpCkColor(tpCkKey(k, mi, ei, ni), n.audio_check.status) : '';
+            if (dead && !an.isDead) { try { an.isDead = true; } catch (x) { /* older build */ } } // a muted (x) note the MusicXML wrote as an open string
             tpAtTech(M, an, e);
             if (!col || !M.NoteStyle) return;
             try { an.style = new M.NoteStyle(); an.style.colors.set(M.NoteSubElement.GuitarTabFretNumber, M.Color.fromJson(col)); an.style.colors.set(M.NoteSubElement.StandardNotationNoteHead, M.Color.fromJson(col)); } catch (x) { /* older build */ }
@@ -5764,7 +5770,7 @@
       '<p class="small">페달 · 키보드: Space 재생 · → 다음 구간 · ← 구간 처음</p>' +
       '<div class="row"><span class="small">음원 맞춤 ' + off + '초</span><button type="button" class="btn sm" data-tp="off" data-a="-0.05">앞으로</button><button type="button" class="btn sm" data-tp="off" data-a="0.05">뒤로</button></div>' +
       (TP.xml ? '<div class="row"><button type="button" class="btn sm" data-tp="plain" aria-pressed="' + !!TP.plain + '">간단 탭 (JSON 그대로)</button><span class="small mut">악보(MusicXML)가 JSON과 다르거나 표기가 빠질 때 비교</span></div>' : '') +
-      '<div class="row"><button type="button" class="btn sm" data-tp="std" aria-pressed="' + TP.std + '"' + (TP.at ? '' : ' disabled') + '>오선보도 보기</button><span class="small mut">' + (TP.at ? '악보: alphaTab (♪ alphaTab.net 표시는 라이선스상 유지)' : (TP.xml ? '악보: 간단 탭 (alphaTab을 불러오지 못함)' : '악보: 간단 탭 (zip에 MusicXML이 있으면 alphaTab)')) + '</span>' + (TP.xml && !TP.at ? '<button type="button" class="btn sm" data-tp="atretry">악보 다시 불러오기</button>' : '') + '</div>' +
+      '<div class="row"><button type="button" class="btn sm" data-tp="std" aria-pressed="' + TP.std + '"' + (TP.at ? '' : ' disabled') + '>오선보도 보기</button><span class="small mut">' + (TP.at ? '악보: alphaTab (♪ alphaTab.net 표시는 라이선스상 유지)' : (TP.xml && TP.plain ? '악보: 간단 탭 (JSON 그대로를 골랐음)' : (TP.xml ? '악보: 간단 탭 (alphaTab을 불러오지 못함)' : '악보: 간단 탭 (zip에 MusicXML이 있으면 alphaTab)'))) + '</span>' + (TP.xml && !TP.at && !TP.plain ? '<button type="button" class="btn sm" data-tp="atretry">악보 다시 불러오기</button>' : '') + '</div>' +
       '<p class="small mut">튜닝 ' + tpTuning().map(function (m) { return 'C C#D D#E F F#G G#A A#B '.substr((m % 12) * 2, 2).trim() + Math.floor(m / 12 - 1); }).join(' ') + ' (높은 줄부터) · 시간 ' + (TP.data && tpTL().src === 'timeline' ? '마디별 시각' : '고정 템포') + '</p>' +
       (TP.data ? (function () { var c = tpMarks(); return '<p class="small mut">탭 표기 (JSON에서): 팜 뮤트 ' + c.pm + ' · 렛 링 ' + c.lr + ' · 피킹 방향 ' + c.sk + ' · 스타카토 ' + c.st + ' · 비브라토 ' + c.vb + (TP.at && (TP.atDiff || []).length ? '<br>악보와 JSON의 음이 다른 마디: ' + esc(tpDiffText()) : (TP.at ? '<br>악보와 JSON의 음: 모든 마디 같음' : '')) + '</p>'; })() : '') +
       '<p class="small">채보 · ' + esc(TP.file || '없음') + (TP.xname ? '<br>악보 · ' + esc(TP.xname) : '') + '<br>음원 · ' + esc(TP.aname || '없음') + '</p>' +

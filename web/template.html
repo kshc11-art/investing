@@ -173,7 +173,7 @@ textarea{border:0;border-radius:var(--r);background:var(--panel2);padding:10px}
 .chainv .cr::before{content:"";position:absolute;top:calc(var(--rh)/2 - 1px);left:-8px;right:-8px;height:calc(var(--rh)/2 + 8px);border:2px solid #6a6c73;border-top:0;border-left:0;border-radius:0 0 8px 0}
 .chainv .cr::after{content:"";position:absolute;top:calc(var(--rh) + 5px);left:-8px;width:8px;height:calc(var(--rh)/2 + 9px);border:2px solid #6a6c73;border-right:0;border-bottom:0;border-radius:8px 0 0 0}
 .scb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
-.scb a,.scb span{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;min-height:58px;padding:6px;border-radius:12px;background:var(--fc);background:color-mix(in srgb,var(--fc) 68%,#000);color:var(--fi,#fff);font:700 16px/1.1 var(--cond);letter-spacing:.03em;text-transform:uppercase;text-align:center;overflow:hidden}
+.scb a,.scb span{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;min-height:58px;padding:6px;border-radius:12px;background:linear-gradient(rgba(0,0,0,.32),rgba(0,0,0,.32)),var(--fc);background:color-mix(in srgb,var(--fc) 68%,#000);color:var(--fi,#fff);font:700 16px/1.1 var(--cond);letter-spacing:.03em;text-transform:uppercase;text-align:center;overflow:hidden}
 .scb .lit{background:var(--fc);color:var(--fil,var(--fi,#fff));box-shadow:inset 0 0 0 2px rgba(255,255,255,.92)}
 .scb small{font:600 12px/1.2 var(--font);letter-spacing:0;text-transform:none}
 .hero .row .btn{flex:1}
@@ -217,7 +217,7 @@ main>h3{margin:28px 0 12px}
 .dev .tape{color:var(--ink2)}
 .scn{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .scn button{display:flex;flex-direction:column;align-items:center;gap:9px;min-height:96px;border:0;background:none;color:var(--ink);padding:0;text-align:center}
-.scn .tape{display:flex;justify-content:center;width:100%;min-height:40px;padding:6px;border-radius:10px;background:var(--fc,#3a3a40);background:color-mix(in srgb,var(--fc,#3a3a40) 68%,#000);color:var(--fi,#fff);font:700 15px/1.05 var(--cond);letter-spacing:.03em;text-transform:uppercase;overflow-wrap:anywhere}
+.scn .tape{display:flex;justify-content:center;width:100%;min-height:40px;padding:6px;border-radius:10px;background:linear-gradient(rgba(0,0,0,.32),rgba(0,0,0,.32)),var(--fc,#3a3a40);background:color-mix(in srgb,var(--fc,#3a3a40) 68%,#000);color:var(--fi,#fff);font:700 15px/1.05 var(--cond);letter-spacing:.03em;text-transform:uppercase;overflow-wrap:anywhere}
 .scn .tape{order:0}.scn .cap{order:2}.scn .fsl{order:3}
 .scn button::after{content:"";order:1;width:40px;height:7px;border-radius:4px;background:#0b0a09;background:color-mix(in srgb,var(--fc,#423e39) 32%,#0b0a09)}
 .scn button[aria-pressed=true]::after{background:linear-gradient(180deg,#fff 0%,var(--fc,#fff) 75%);box-shadow:0 0 8px var(--fc,#fff)}
@@ -1148,7 +1148,7 @@ a.chip{color:var(--ink)}
 /* app-like shell (v0.15.2): the page stays put like an app; text size is a setting instead of pinch zoom */
 html{touch-action:pan-x pan-y;overflow-x:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 input,select,textarea{font-size:max(16px,1em)}
-body:not(.tabmode):not(.playing) #view{zoom:var(--uiz,1)}
+body:not(.tabmode):not(.playing):not(.wide) #view{zoom:var(--uiz,1)}
 .zsel{margin:16px 0 4px}
 /* lesson and chain tabs (v0.15.2) */
 .fx-tabs{position:sticky;top:calc(var(--sat) + 56px);z-index:5;margin:14px 0 6px;background:var(--panel)}

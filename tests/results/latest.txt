@@ -1,11 +1,11 @@
 # run_tests v0.15.2 log
-- time (UTC): 2026-12-02 17:38:48
+- time (UTC): 2026-12-02 17:54:35
 - python: 3.13.18 on Linux-6.18.44-fc-v1098-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 65 generated in a temporary folder
-- web/index.html sha256: 3ec9a52d15c7e22cb9d57e8d4422c820f24aaf43464896431d7d8d26733fa67d (2109986 bytes)
-- sources sha256: 6de6f2cbcb9da80f (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: b932910 + uncommitted changes
+- web/index.html sha256: b7624593aa001c7073eded9672838e4c22af8df5e9d4caa3d29a026631c9cd84 (2112784 bytes)
+- sources sha256: 2a5eafab8b49e109 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
+- git HEAD: 02a757f + uncommitted changes
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -115,7 +115,7 @@ T5 R12 path typo                                              PASS  exit=1 expec
    # build v0.15.2
    - rigs 10, songs 10, checks 82, troubles 35, tutorials 24, models 380
    - generated regions 41, outputs 14, stale 0
-   - web/index.html 2109986 bytes
+   - web/index.html 2112784 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -132,10 +132,10 @@ T9 no sentence dash (table empty value and code comments allowed) PASS  0
    ## chromium 158.0.8127.36
      W1 checked 569 block states
      W9 checked 371 distinct link targets
-     chromium: 2816 assertions
+     chromium: 2817 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
    
-   2816 assertions, 0 failed
+   2817 assertions, 0 failed
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
