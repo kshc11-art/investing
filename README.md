@@ -4,6 +4,7 @@ Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig �
 
 - 상태: **v0.10.1** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
 - **휴대폰 매뉴얼 바로 열기: https://kshc11-art.github.io/investing/** (GitHub Pages, main 브랜치 기준 · 21 문서 1장)
+- 도구 StemSplitter v0.4.0 (앱 버전은 그대로): 기타가 `06_other`로 빠지는 곡 보완(OTHER_AS_GUITAR), 셀 ⑤ 채보 검사: 채보를 원곡과 음 하나씩 대조해 의심 음·코드·운지 제안 (26 문서)
 - v0.10.1: 아이폰 소리·재생 감사: 멈춘 오디오 장치(interrupted) 재시작, 무음 스위치 대비, 음원 구간 재생 위치, 시작 전 한 마디 고침 (26 문서)
 - v0.10.0: 이펙터 학습 18종류(원리·노브·조합·Flex Prime 적용·순서·직렬과 병렬) + 휴대폰 합성 시연음, 모델 67개 원본 장비 카드 (11 문서, 21 문서 6장)
 - v0.9.0: 탭 연습 악보를 alphaTab으로(채보 zip의 MusicXML, 리듬·벤딩·슬라이드 표시), 오선보는 기본 끔·설정에서 켬 (21 문서 5.3)
@@ -89,7 +90,7 @@ rigs/*.rigdesign.json           Rig 설계 10개 (곡 8 + 범용 CORE-ALT-LITE·
 tools/build.py                  단일 빌드: 문서 표·11·12 문서·web/index.html 생성, 교차 검사
 tools/validate_rigdesign.py     Rig 설계 정적 검사 (단계별 판정)
 tools/models_db.py              공식 모델 DB 재생성 (models·params 두 명령)
-tools/StemSplitter.ipynb        음원 분리 Colab 노트북 (도구 v0.3.0, 엔진 포함 단일 파일)
+tools/StemSplitter.ipynb        음원 분리·채보 검사 Colab 노트북 (도구 v0.4.0, 엔진·검사기 포함 단일 파일)
 tests/run_tests.py              전체 자동 시험 (검사기 입력 65개는 실행할 때 임시 폴더에 생성, 결과: tests/results/latest.txt)
 tests/test_web.py               Chromium·WebKit 브라우저 시험
 web/vendor/alphatab/           alphaTab 1.9.0 (MPL-2.0)·Bravura 글꼴 (OFL)·LICENSES.txt: 탭 연습 악보용, 그 화면에서만 불러옴
@@ -126,6 +127,7 @@ python3 -I tools/models_db.py params <toolkit block-catalog.md> data/flexprime_m
 - 음원 분리 (Colab, PC 불필요)
   - [Colab에서 열기](https://colab.research.google.com/github/kshc11-art/investing/blob/main/tools/StemSplitter.ipynb) → 런타임 유형 T4 GPU → 셀 ①②③ 실행
   - 입력·결과: Google Drive `StemSplitter/input`·`output` · 결과 음원은 저장소에 올리지 않음 (저작권·용량)
+  - 채보 검사: 곡을 분리한 뒤 채보(JSON 또는 zip)를 Drive에 올리고 셀 ⑤ 실행 → 곡 폴더 `tab_check`에 보고서·음마다 근거 CSV·판정을 붙인 JSON
   - 모델 가중치 다수가 비상업 라이선스 → 개인 연습·합주용
 
 ## 6. rigdesign.json 형식 (schema rigdesign/0.3, 프로젝트 자체 형식: 장비용 .rig 아님)
