@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.15.0 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.15.1 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -50,6 +50,8 @@ W23 v0.14.0 Tone Lab: chain drawn, play with level and spectrum, reorder, parall
     own DI file, export, kept after reload, demo cards still play after the engine change
 W24 v0.15.0 fretboard and theory: tones spelled by degree, notes on the neck, diatonic chords, chord shapes for a
     tuning (Drop D power chord open), scales over a chord, window, tap a note, kept after reload
+W25 v0.15.1 rhythm strokes and design checks: arrows follow the hand (down on the beat side), ghosts, mutes and accents
+    drawn, play head moves, tempo and chord, stops when leaving, kept; text on coloured boxes at least 4.5:1, headings in order
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -455,7 +457,7 @@ ROUTES = ["#home", "#learn--map", "#learn--first", "#learn--tut--F07", "#learn--
           "#find", "#doc--19", "#doc--07", "#file--sources-license-headrush-core-toolkit-txt", "#rig--HYSTERIA--cue",
           "#play--LEMON-DT", "#play--MASTER-D", "#send", "#send--HYSTERIA",
           "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--lab--tail", "#dev--lab--midi", "#dev--conn", "#dev--task--P01",
-          "#learn--advanced", "#learn--sound", "#tab", "#tab--YOU", "#learn--fx", "#learn--fx--delay", "#learn--fx--chain", "#learn--fx--lab", "#learn--fb"]
+          "#learn--advanced", "#learn--sound", "#tab", "#tab--YOU", "#learn--fx", "#learn--fx--delay", "#learn--fx--chain", "#learn--fx--lab", "#learn--fb", "#learn--rhythm"]
 VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab")
 RESERVED = ("settings", "sidebar", "customize", "upgrade", "downloads")
 
@@ -1947,6 +1949,91 @@ def w24(browser, kw):
     ctx.close()
 
 
+CONTRAST_JS = """() => {
+  const rgb = s => { const m = String(s).match(/[\\d.]+/g); return m ? m.map(Number) : null; };
+  const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const hex = h => { h = h.trim().replace('#', ''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); };
+  const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const out = [];
+  // block tiles: colour under a black layer of --tdim (0.3 by default); text with its alpha over that
+  document.querySelectorAll('.tile').forEach(t => {
+    const cs = getComputedStyle(t), kc = cs.getPropertyValue('--kc'); if (!kc) return;
+    const dim = Number(cs.getPropertyValue('--tdim') || 0.3), bg = hex(kc).map(v => v * (1 - dim));
+    t.querySelectorAll('.nm, .sub, .st').forEach(e => { const c = rgb(getComputedStyle(e).color), a = c.length > 3 ? c[3] : 1; out.push([cr(c.slice(0, 3).map((v, k) => v * a + bg[k] * (1 - a)), bg), 'tile ' + e.className + ' ' + e.textContent.trim().slice(0, 12)]); });
+  });
+  // scene buttons: colour mixed with black (68 %) unless lit
+  document.querySelectorAll('.scb a, .scn .tape').forEach(e => {
+    const host = e.closest('[style*="--fc"]') || e, fc = getComputedStyle(host).getPropertyValue('--fc'); if (!fc || !/^\\s*#/.test(fc)) return;
+    const lit = e.classList.contains('lit') || (e.closest('button') && e.closest('button').getAttribute('aria-pressed') === 'true');
+    const bg = hex(fc).map(v => v * (lit ? 1 : 0.68)), c = rgb(getComputedStyle(e).color);
+    out.push([cr(c, bg), 'scene ' + (lit ? 'lit ' : '') + e.textContent.trim().slice(0, 12)]);
+  });
+  // the stage strip: the current scene is its colour mixed 58 % with #151412, the next one is the full colour
+  document.querySelectorAll('.press .fsr i.cur, .press .fsr i.go').forEach(e => {
+    const fc = getComputedStyle(e).getPropertyValue('--fc'); if (!fc || !/^\\s*#/.test(fc)) return;
+    const cur = e.classList.contains('cur'), base = [21, 20, 18], bg = hex(fc).map((v, k) => cur ? v * 0.58 + base[k] * 0.42 : v);
+    out.push([cr(rgb(getComputedStyle(e).color), bg), 'stage ' + (cur ? 'cur ' : 'go ') + e.textContent.trim().slice(0, 12)]);
+  });
+  return out.filter(x => x[0] < 4.5).map(x => x[0].toFixed(2) + ' ' + x[1]);
+}"""
+
+
+def w25(browser, kw):
+    """v0.15.1 rhythm strokes (teaching patterns) and the design checks of the same version."""
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#learn--fb")
+    ok(page.locator('[data-go="#learn--rhythm"]').count() == 1, "W25 learn tabs link the rhythm page")
+    go(page, "#learn--rhythm")
+    pats = page.eval_on_selector_all("#rhpat option", "o => o.map(x => x.value)")
+    ok(len(pats) == 7, "W25 seven patterns (%s)" % pats)
+    for pid in pats:
+        page.select_option("#rhpat", pid)
+        page.wait_for_timeout(60)
+        dirs = page.eval_on_selector_all(".rh-grid .rh-a", "a => a.map(p => { const m = p.getAttribute('d').match(/M[\\d.]+ (\\d+)L[\\d.]+ (\\d+)/); return Number(m[1]) < Number(m[2]) ? 'D' : 'U'; })")
+        n = len(dirs)
+        ok(n in (8, 16) and page.locator(".rh-c").count() == n, "W25 %s: one arrow per subdivision (%d)" % (pid, n))
+        if pid != "rock8":
+            ok(all(d == ("D" if i % 2 == 0 else "U") for i, d in enumerate(dirs)), "W25 %s: down on the beat side, up between (%s)" % (pid, "".join(dirs)))
+        else:
+            ok(set(dirs) == {"D"}, "W25 rock8: all downstrokes")
+    page.select_option("#rhpat", "funk2")
+    page.wait_for_timeout(100)
+    ok(page.locator(".rh-grid .rh-a.ghost").count() == 6 and page.locator(".rh-grid .rh-a.mute").count() == 4 and page.locator(".rh-grid .rh-a.strong").count() == 2, "W25 funk2: ghosts, mutes, accents")
+    ok(page.evaluate("() => getComputedStyle(document.querySelector('.rh-grid .rh-a.strong')).display") != "none", "W25 accent arrows are drawn")
+    page.click("[data-fx=play][data-k=rhythm]")
+    page.wait_for_timeout(1300)
+    ok("멈춤" in page.inner_text("[data-k=rhythm]") and page.locator(".rh-c.on").count() == 1, "W25 play head on one subdivision")
+    page.locator("[data-rh=bpm]").fill("120")
+    page.click("[data-rh=ch][data-a=E9]")
+    page.wait_for_timeout(300)
+    ok(page.inner_text("#rhbpm") == "120" and page.get_attribute("[data-rh=ch][data-a=E9]", "aria-pressed") == "true", "W25 tempo and chord")
+    go(page, "#learn--fb")
+    go(page, "#learn--rhythm")
+    ok("듣기" in page.inner_text("[data-k=rhythm]"), "W25 leaving the page stops the pattern")
+    page.reload()
+    go(page, "#learn--rhythm")
+    ok(page.input_value("#rhpat") == "funk2" and page.inner_text("#rhbpm") == "120", "W25 choices kept after reload")
+    # design: text on coloured boxes (rig tiles, scene buttons) at 4.5:1 or more
+    low = []
+    for r in ("#home", "#rig--YOU", "#rig--LEMON", "#rig--HYSTERIA", "#rig--HYSTERIA--blocks", "#rig--MASTER-D", "#play--MASTER-D", "#play--YOU", "#play--ANNIE", "#play--HYSTERIA"):
+        go(page, r)
+        page.wait_for_timeout(80)
+        low += [r + " " + x for x in page.evaluate(CONTRAST_JS)]
+    ok(not low, "W25 text on coloured boxes under 4.5:1: %s" % low[:4])
+    heads = []
+    for r in ("#learn--sound", "#tab--YOU", "#learn--fb", "#learn--rhythm", "#learn--fx--lab"):
+        go(page, r)
+        page.wait_for_timeout(80)
+        heads += page.evaluate("() => { let last = 1, bad = []; document.querySelectorAll('#view h1,#view h2,#view h3,#view h4').forEach(h => { const n = Number(h.tagName[1]); if (n > last + 1) bad.push(h.tagName + ' ' + h.textContent.trim().slice(0, 20)); last = n; }); return bad; }")
+    ok(not heads, "W25 headings without skipped levels: %s" % heads[:3])
+    ok(not errs, "W25 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -2021,6 +2108,7 @@ def main():
             w22(browser, kw)
             w23(browser, kw)
             w24(browser, kw)
+            w25(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
