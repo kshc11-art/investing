@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.11.0 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.12.0 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -44,6 +44,7 @@ W17 v0.10.0 effects course: lessons cover every effect model, demo cards, play /
 W18 v0.10.1 iPhone audio rules: no context before a tap, interrupted context replaced, silent keeper, song pre-roll from a section
 W19 v0.10.2 review fixes C01-C07: score clear, mismatched score, loop seek, timeline, checks, storage failure, tuning
 W20 v0.11.0 practice integration: Scene line, A-B loop, timeline strip and waveform, tap to seek
+W21 v0.12.0 effect pictures: one per demo card, redrawn by the sliders
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -1642,6 +1643,32 @@ def w20(browser, kw):
     ctx.close()
 
 
+def w21(browser, kw):
+    """v0.12.0 effect pictures: every demo card has a picture, and moving a slider redraws it."""
+    L = json.load(open(os.path.join(ROOT, "data", "param_glossary.json"), encoding="utf-8"))["lessons"]
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    missing = []
+    for c in L["order"]:
+        go(page, "#learn--fx--" + c)
+        if page.locator(".fx-viz svg").count() != page.locator(".fx-demo").count():
+            missing.append(c)
+    ok(not missing, "W21 every demo has a picture: missing %s" % missing)
+    go(page, "#learn--fx--delay")
+    page.locator("[data-fxs=time_ms] >> nth=0").fill("545")
+    page.wait_for_timeout(100)
+    ok("545 ms" in page.inner_text(".fx-viz >> nth=0") and "@83 BPM" in page.inner_text(".fx-viz >> nth=0"), "W21 delay picture follows the slider (545 ms = dotted 8th at 83 BPM)")
+    go(page, "#learn--fx--eq")
+    page.locator("[data-fxs=low] >> nth=0").fill("100")
+    page.wait_for_timeout(100)
+    ok("저음 12.0 dB" in page.inner_text(".fx-viz >> nth=0"), "W21 EQ picture follows the slider")
+    ok(not errs, "W21 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -1712,6 +1739,7 @@ def main():
             w18(browser, kw)
             w19(browser, kw)
             w20(browser, kw)
+            w21(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

@@ -1,4 +1,4 @@
-/* app.js v0.11.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.12.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -945,7 +945,133 @@
     var on = FXD.key === key;
     return '<div class="fx-demo" data-k="' + esc(key) + '"><div class="fx-row"><button type="button" class="btn pri" data-fx="play" data-k="' + esc(key) + '" aria-pressed="' + on + '">' + (on ? ICON.pause + '멈춤' : ICON.play + '듣기') + '</button>' +
       '<div class="seg fx-ab" role="group" aria-label="비교"><button type="button" data-fx="ab" data-a="0" aria-pressed="' + !FXD.on + '">원래 소리</button><button type="button" data-fx="ab" data-a="1" aria-pressed="' + FXD.on + '">이펙트</button></div></div>' +
-      (sl ? '<div class="fx-sls">' + sl + '</div>' : '') + '<p class="small mut">' + esc(spec.label || '') + (spec.label ? ' · ' : '') + '휴대폰에서 합성한 원리 시연음, Flex Prime 소리 아님</p></div>';
+      '<div class="fx-viz" data-k="' + esc(key) + '">' + fxViz(spec) + '</div>' +
+      (sl ? '<div class="fx-sls">' + sl + '</div>' : '') + '<p class="small mut">' + esc(spec.label || '') + (spec.label ? ' · ' : '') + '휴대폰에서 합성한 원리 시연음·그림, Flex Prime 소리 아님</p></div>';
+  }
+  // ------------------------------------------------------- effect pictures (v0.12.0): what the knob changes
+  // Drawn from the same numbers the demo uses (fxBuild); principle pictures, not measurements of Flex Prime blocks.
+  var VZ = { oc: null };
+  function vzOC() {
+    if (VZ.oc !== null) return VZ.oc;
+    var C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    try { VZ.oc = C ? new C(1, 1, 44100) : false; } catch (e) { VZ.oc = false; }
+    return VZ.oc;
+  }
+  // magnitude (dB) of a chain of biquads at log-spaced frequencies 40 Hz..12 kHz
+  var VZF = (function () { var f = new Float32Array(120), i; for (i = 0; i < 120; i++) f[i] = 40 * Math.pow(300, i / 119); return f; })();
+  function vzResp(list) {
+    var oc = vzOC(), db = new Float32Array(VZF.length), i;
+    if (!oc) return null;
+    list.forEach(function (q) {
+      var b = oc.createBiquadFilter(), m = new Float32Array(VZF.length), ph = new Float32Array(VZF.length);
+      b.type = q[0]; b.frequency.value = q[1]; if (q[2] !== undefined) b.Q.value = q[2]; if (q[3] !== undefined) b.gain.value = q[3];
+      b.getFrequencyResponse(VZF, m, ph);
+      for (i = 0; i < VZF.length; i++) db[i] += 20 * Math.log10(Math.max(1e-4, m[i]));
+    });
+    return db;
+  }
+  function vzSvg(inner, cap) { return '<svg class="vz" viewBox="0 0 320 120" aria-hidden="true">' + inner + '</svg><p class="vz-cap">' + cap + '</p>'; }
+  function vzPath(pts) { return 'M' + pts.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L'); }
+  // frequency plot: x log 40 Hz..12 kHz, y -24..+18 dB
+  function vzFreq(curves, cap) {
+    var X = function (i) { return 30 + i / (VZF.length - 1) * 282; }, Y = function (d) { return 10 + (18 - Math.max(-24, Math.min(18, d))) / 42 * 90; };
+    var g = '<line class="g0" x1="30" x2="312" y1="' + Y(0) + '" y2="' + Y(0) + '"/>' + [100, 1000, 10000].map(function (f) { var x = 30 + Math.log(f / 40) / Math.log(300) * 282; return '<line class="g" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="10" y2="100"/><text class="t" x="' + x.toFixed(1) + '" y="114" text-anchor="middle">' + (f >= 1000 ? f / 1000 + 'k' : f) + '</text>'; }).join('') +
+      '<text class="t" x="26" y="' + (Y(0) + 4) + '" text-anchor="end">0 dB</text>';
+    return vzSvg(g + curves.map(function (c, k) { return c ? '<path class="c' + k + '" d="' + vzPath(Array.prototype.map.call(c, function (d, i) { return [X(i), Y(d)]; })) + '"/>' : ''; }).join(''), cap);
+  }
+  // transfer curve (input -1..1 → output) and what a sine becomes
+  function vzShape(curve, cap) {
+    var n = curve.length, pts = [], wav = [], i;
+    for (i = 0; i <= 60; i++) { var x = -1 + i / 30, c = curve[Math.round((x + 1) / 2 * (n - 1))]; pts.push([20 + i / 60 * 110, 60 - c * 45]); }
+    for (i = 0; i <= 80; i++) { var s = Math.sin(i / 80 * Math.PI * 2) * 0.9, c2 = curve[Math.round((s + 1) / 2 * (n - 1))]; wav.push([170 + i / 80 * 140, 60 - s * 45]); }
+    var out = []; for (i = 0; i <= 80; i++) { var s2 = Math.sin(i / 80 * Math.PI * 2) * 0.9, c3 = curve[Math.round((s2 + 1) / 2 * (n - 1))]; out.push([170 + i / 80 * 140, 60 - c3 * 45]); }
+    return vzSvg('<line class="g0" x1="20" x2="130" y1="60" y2="60"/><line class="g0" x1="75" x2="75" y1="12" y2="108"/><path class="c1" d="M20 105L130 15"/><path class="c0" d="' + vzPath(pts) + '"/>' +
+      '<text class="t" x="75" y="118" text-anchor="middle">입력 → 출력</text><line class="g0" x1="170" x2="310" y1="60" y2="60"/><path class="c1" d="' + vzPath(wav) + '"/><path class="c0" d="' + vzPath(out) + '"/><text class="t" x="240" y="118" text-anchor="middle">사인파: 회색 원래 · 금색 뒤</text>', cap);
+  }
+  function vzTime(series, cap, xlab) {
+    var all = []; series.forEach(function (s) { all = all.concat(s); });
+    return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/>' + series.map(function (s, k) { return '<path class="c' + k + '" d="' + vzPath(s) + '"/>'; }).join('') + (xlab ? '<text class="t" x="166" y="116" text-anchor="middle">' + xlab + '</text>' : ''), cap);
+  }
+  function fxViz(spec) {
+    if (/^(eq|wah|autowah|cab|phaser)$/.test(spec.id) && !vzOC()) return '';
+    var S = function (k, d) { return spec.set && spec.set[k] !== undefined ? Number(spec.set[k]) : d; }, id = spec.id, i, pts;
+    if (id === 'delay' || id === 'tape') {
+      var ms = S('time_ms', 375), fb = Math.min(0.85, S('feedback', 35) / 100 * 0.85), mix = S('mix', 40) / 80, span = ms * 6, bars = '<rect class="b1" x="20" y="10" width="6" height="90"/>', h = mix * 90;
+      for (i = 1; i <= 8 && i * ms <= span; i++) { bars += '<rect class="b0" x="' + (20 + i * ms / span * 285).toFixed(1) + '" y="' + (100 - Math.max(1, h)).toFixed(1) + '" width="6" height="' + Math.max(1, h).toFixed(1) + '"/>'; h *= fb * (id === 'tape' ? 0.85 : 1); }
+      var bpm = function (beats) { return Math.round(60000 * beats / ms); };
+      return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/>' + bars + '<text class="t" x="20" y="116">0</text><text class="t" x="305" y="116" text-anchor="end">' + Math.round(span) + ' ms</text>',
+        '<b>' + Math.round(ms) + ' ms</b> = 점8분 @' + bpm(0.75) + ' BPM · 8분 @' + bpm(0.5) + ' · 4분 @' + bpm(1) + ' BPM · 막대 = 반복음 크기 (되먹임마다 줄어듦)');
+    }
+    if (id === 'eq') {
+      var lo = (S('low', 70) - 50) * 0.24, md = (S('mid', 30) - 50) * 0.24, hi = (S('high', 65) - 50) * 0.24;
+      return vzFreq([vzResp([['lowshelf', 120, undefined, lo], ['peaking', 800, 0.9, md], ['highshelf', 3200, undefined, hi]])], '저음 ' + lo.toFixed(1) + ' dB · 중음 ' + md.toFixed(1) + ' dB · 고음 ' + hi.toFixed(1) + ' dB: 0 dB 선보다 위는 키움, 아래는 깎음');
+    }
+    if (id === 'wah') {
+      var fw = 400 * Math.pow(5, S('pedal', 60) / 100);
+      return vzFreq([vzResp([['bandpass', fw, 5]]).map(function (d) { return d + 10; }), vzResp([['bandpass', 400, 5]]).map(function (d) { return d + 10; }), vzResp([['bandpass', 2000, 5]]).map(function (d) { return d + 10; })],
+        '금색 = 지금 페달 위치 <b>' + Math.round(fw) + ' Hz</b> 봉우리 · 회색 = 발뒤꿈치(400 Hz)와 발끝(2 kHz)');
+    }
+    if (id === 'autowah') {
+      var top = 500 + S('sens', 70) * 22;
+      return vzFreq([vzResp([['bandpass', top, 5]]).map(function (d) { return d + 10; }), vzResp([['bandpass', 450, 5]]).map(function (d) { return d + 10; })], '피킹 순간 봉우리가 ' + Math.round(top) + ' Hz까지 올라갔다(금색) 450 Hz로 돌아옴(회색): 감도가 높을수록 높이');
+    }
+    if (id === 'cab') {
+      var near = (spec.set && spec.set.mic || 'near') === 'near';
+      return vzFreq([vzResp([['highpass', 90, 0.7], ['peaking', 3000, 1, near ? 5 : -4], ['lowpass', near ? 6500 : 3200, 0.7]]), vzResp([['highpass', 90, 0.7], ['peaking', 3000, 1, near ? -4 : 5], ['lowpass', near ? 3200 : 6500, 0.7]])],
+        '금색 = 지금(' + (near ? '가까운 마이크: 3 kHz 밝음, 6.5 kHz까지' : '먼 마이크: 고역이 일찍 떨어짐') + ') · 회색 = 반대 위치 · 스피커가 저역 90 Hz 아래와 고역을 자름');
+    }
+    if (id === 'od' || id === 'dist' || id === 'fuzz' || id === 'boost') {
+      var v = id === 'boost' ? S('level', 60) : S(id === 'fuzz' ? 'fuzz' : 'drive', 60), k = id === 'boost' ? 1.2 + v / 40 : (id === 'od' ? 1.5 + v / 12 : (id === 'dist' ? 3 + v / 5 : 6 + v / 3));
+      var kind = id === 'dist' ? 'hard' : (id === 'fuzz' ? 'fuzz' : 'soft');
+      return vzShape(fxCurve(k, kind), { od: '부드러운 클리핑: 끝이 둥글게 눌림, 세게 칠수록 더 찌그러짐', dist: '하드 클리핑: 일정 크기에서 평평하게 잘림, 배음이 많고 공격적', fuzz: '비대칭 강한 클리핑: 위아래가 다르게 잘려 거의 사각파, 짝수 배음까지', boost: '거의 직선: 소리를 키워 앰프를 더 밀어 줌 (끝만 살짝 눌림)' }[id]);
+    }
+    if (id === 'comp') {
+      var amt = S('amount', 60), thr = -8 - amt * 0.4, ratio = 2 + amt * 0.14, mk = amt * 0.05;
+      pts = []; for (i = 0; i <= 60; i++) { var inp = -60 + i, o = inp <= thr ? inp : thr + (inp - thr) / ratio; pts.push([20 + i / 60 * 290, 100 - (o + mk + 60) / 66 * 90]); }
+      return vzSvg('<line class="g0" x1="20" x2="310" y1="100" y2="100"/><path class="c1" d="M20 100L310 ' + (100 - 60 / 66 * 90).toFixed(1) + '"/><path class="c0" d="' + vzPath(pts) + '"/><line class="g" x1="' + (20 + (thr + 60) / 60 * 290).toFixed(1) + '" x2="' + (20 + (thr + 60) / 60 * 290).toFixed(1) + '" y1="10" y2="100"/><text class="t" x="166" y="116" text-anchor="middle">들어오는 크기 (dB) →</text>',
+        '꺾이는 점(문턱) <b>' + thr.toFixed(0) + ' dB</b>, 그 위는 ' + ratio.toFixed(1) + ' : 1로 눌림 · 회색 = 그대로 · 작은 소리는 보정 음량만큼 올라감');
+    }
+    if (id === 'chorus' || id === 'vibrato' || id === 'flanger') {
+      var rate = 0.1 + S('rate', 30) / 100 * (id === 'vibrato' ? 7 : 3), base = id === 'flanger' ? 3 : (id === 'vibrato' ? 6 : 18), dep = (id === 'flanger' ? 2.5 : (id === 'vibrato' ? 4 : 6)) * S('depth', 60) / 100;
+      pts = []; for (i = 0; i <= 120; i++) { var tt = i / 120 * 2; pts.push([20 + i / 120 * 290, 55 - Math.sin(2 * Math.PI * rate * tt) * dep / Math.max(dep, 6) * 40]); }
+      var cap = '지연 시간이 ' + (base - dep).toFixed(1) + '~' + (base + dep).toFixed(1) + ' ms 사이를 초당 ' + rate.toFixed(2) + '번 오감 (2초 그림)' + (id === 'vibrato' ? ' · 원음 없이 젖은 소리만: 음정이 흔들림' : (id === 'flanger' ? ' · 짧은 지연 + 되먹임: 빗살 모양으로 파인 대역이 위아래로 움직임' : ' · 원음과 섞여 두 대가 치는 듯'));
+      return vzTime([pts], cap, '시간 (2초)');
+    }
+    if (id === 'phaser') {
+      var pr = 0.08 + S('rate', 25) / 100 * 4, pd = 100 + S('depth', 70) * 9, oc = vzOC();
+      if (!oc) return '';
+      var notch = function (fc) { var tot = new Float32Array(VZF.length), out = new Float32Array(VZF.length), j; for (j = 0; j < 4; j++) { var b = oc.createBiquadFilter(), m = new Float32Array(VZF.length), ph = new Float32Array(VZF.length); b.type = 'allpass'; b.frequency.value = fc; b.Q.value = 0.6; b.getFrequencyResponse(VZF, m, ph); for (i = 0; i < VZF.length; i++) tot[i] += ph[i]; } for (i = 0; i < VZF.length; i++) out[i] = 20 * Math.log10(Math.max(1e-3, Math.abs(Math.cos(tot[i] / 2)))); return out; };
+      return vzFreq([notch(Math.max(80, 700)), notch(Math.max(80, 700 - pd * 0.6)), notch(700 + pd)], '파인 대역(노치)이 ' + Math.round(Math.max(80, 700 - pd)) + '~' + Math.round(700 + pd) + ' Hz 사이를 초당 ' + pr.toFixed(2) + '번 오감 · 금색 = 가운데, 회색 = 양 끝');
+    }
+    if (id === 'tremolo') {
+      var tr = 1 + S('rate', 45) / 100 * 10, td = S('depth', 70) / 100;
+      pts = []; for (i = 0; i <= 160; i++) { var t2 = i / 160 * 2, g = 1 - td / 2 + td / 2 * Math.sin(2 * Math.PI * tr * t2); pts.push([20 + i / 160 * 290, 100 - g * 85]); }
+      return vzTime([pts], '음량이 초당 ' + tr.toFixed(1) + '번 오르내림, 가장 작을 때 ' + Math.round((1 - td) * 100) + ' % (2초 그림)', '시간 (2초)');
+    }
+    if (id === 'reverb' || id === 'spring') {
+      var len = id === 'spring' ? 1.6 : 0.6 + S('size', 50) / 100 * 3.4;
+      pts = []; for (i = 0; i <= 120; i++) { var t3 = i / 120 * 5; pts.push([20 + i / 120 * 290, 100 - (t3 < len ? Math.pow(1 - t3 / len, 2.2) : 0) * 85]); }
+      return vzTime([pts], '잔향이 약 <b>' + len.toFixed(1) + '초</b>에 걸쳐 사라짐 · 섞는 양 ' + S('mix', 40) + (id === 'spring' ? ' · 스프링은 짧고 철판 울림이 섞임' : ' · 크기를 키우면 꼬리가 길어짐'), '시간 (5초)');
+    }
+    if (id === 'swell') {
+      var at = 0.05 + S('attack', 50) / 100 * 0.9;
+      pts = []; for (i = 0; i <= 120; i++) { var t4 = i / 120 * 2, env = t4 < at ? t4 / at : Math.exp(-(t4 - at) * 1.2); pts.push([20 + i / 120 * 290, 100 - env * 85]); }
+      var pick = []; for (i = 0; i <= 120; i++) { var t5 = i / 120 * 2; pick.push([20 + i / 120 * 290, 100 - Math.exp(-t5 * 1.2) * 85]); }
+      return vzTime([pts, pick], '금색 = 스웰: ' + Math.round(at * 1000) + ' ms 동안 서서히 커짐 · 회색 = 원래 피킹 (어택이 바로 나옴)', '시간 (2초)');
+    }
+    if (id === 'gate') {
+      var thrg = S('threshold', 50), hold = 0.25 + (100 - thrg) / 100 * 0.6;
+      pts = []; for (i = 0; i <= 120; i++) { var t6 = i / 120 * 1.5, sig = Math.exp(-t6 * 3); pts.push([20 + i / 120 * 290, 100 - (t6 < hold ? sig : 0.02) * 85]); }
+      var raw = []; for (i = 0; i <= 120; i++) { var t7 = i / 120 * 1.5; raw.push([20 + i / 120 * 290, 100 - Math.max(Math.exp(-t7 * 3), 0.12) * 85]); }
+      return vzTime([pts, raw], '금색 = 게이트 뒤: ' + Math.round(hold * 1000) + ' ms 뒤 닫혀 잡음이 사라짐 · 회색 = 원래 (음이 줄어든 뒤 잡음이 남음)', '시간 (1.5초)');
+    }
+    if (id === 'octave') {
+      var up = (spec.set && spec.set.mode || 'up') === 'up', mx = S('mix', 60) / 70;
+      var b0 = function (x, hh, cls, lab) { return '<rect class="' + cls + '" x="' + x + '" y="' + (100 - hh) + '" width="18" height="' + hh + '"/><text class="t" x="' + (x + 9) + '" y="114" text-anchor="middle">' + lab + '</text>'; };
+      return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/>' + (up ? b0(110, 80, 'b1', '원음 f') + b0(200, Math.round(80 * Math.min(1, mx)), 'b0', '2f (한 옥타브 위)') : b0(80, Math.round(80 * Math.min(1, mx)), 'b0', 'f/2 (한 옥타브 아래)') + b0(180, 80, 'b1', '원음 f')),
+        (up ? '원음 주파수의 2배 소리가 섞임' : '원음 주파수의 절반 소리가 섞임') + ' · 섞는 양 ' + S('mix', 60) + ' (시연은 아래 옥타브를 따로 합성)');
+    }
+    return '';
   }
   var FXLAB = { amount: '양', level: '레벨', drive: '드라이브', tone: '톤', fuzz: '퍼즈', low: '저음', mid: '중음', high: '고음', pedal: '페달 위치', sens: '감도', mix: '섞는 양', rate: '속도', depth: '깊이', feedback: '되먹임', time_ms: '시간 (ms)', size: '크기', attack: '올라오는 시간', threshold: '닫히는 문턱' };
 
@@ -4471,6 +4597,7 @@
     var k = t.getAttribute('data-k'), p = t.getAttribute('data-fxs'), spec = FXSPEC[k];
     if (!spec) return;
     spec.set[p] = Number(t.value);
+    var vz = document.querySelector('.fx-viz[data-k="' + k + '"]'); if (vz) vz.innerHTML = fxViz(spec);
     if (FXD.key === k && FXD.chain && p !== 'size') FXD.chain.set(p, t.value);
   });
   document.addEventListener('change', function (e) {
