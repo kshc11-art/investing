@@ -1,4 +1,4 @@
-/* app.js v0.10.2 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.11.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -3966,6 +3966,84 @@
     return L.st[i] + (b - i) * (L.st[i + 1] - L.st[i]);
   }
   function tpBarLen(b) { var i = Math.floor(b); return tpTimeAt(i + 1) - tpTimeAt(i); }
+  // ---- the rig's song sections on the tab timeline (v0.11.0): which Scene, what to press next
+  function tpPerf() {
+    var r = RIG[TP.rig];
+    if (!r || !TP.data) return null;
+    if (TP.pf && TP.pf.d === TP.data && TP.pf.r === r) return TP.pf;
+    var secs = perfOf(r).sections, T = TP.data.tracks[tpTracks(TP.data)[0]], n = T.length, map = null, i;
+    // 1) bar ranges written in the section notes ("1–8마디 · 0:01"), 2) the same number of sections in order
+    var rng = secs.map(function (x) { var m = /^(\d+)\s*[–-]\s*(\d+)/.exec(x.sub || ''); return m ? [Number(m[1]), Number(m[2])] : null; });
+    if (secs.length && rng.every(Boolean)) {
+      map = [];
+      for (i = 0; i < n; i++) { var me = Number(T[i].measure) || i + 1, k = -1; rng.forEach(function (q, j) { if (me >= q[0] && me <= q[1]) k = j; }); map.push(k); }
+    } else {
+      var ts = tpSecs(T);
+      if (secs.length && ts.length === secs.length) { map = []; ts.forEach(function (sx, k) { for (i = sx.a; i < sx.b; i++) map[i] = k; }); }
+    }
+    TP.pf = { d: TP.data, r: r, secs: secs, map: map };
+    return TP.pf;
+  }
+  function tpSceneLine(mi) {
+    var P = tpPerf();
+    if (!P || !P.map) return '';
+    var k = P.map[mi];
+    if (k === undefined || k < 0) return '';
+    var x = P.secs[k], j, nx = null, left = 0;
+    for (j = mi + 1; j < P.map.length; j++) if (P.map[j] !== k && P.map[j] >= 0) { nx = P.secs[P.map[j]]; left = j - mi; break; }
+    return '<span class="sc"><b>' + esc(x.scene) + '</b> <span class="mut">' + esc(x.name) + '</span></span>' +
+      (nx ? '<span class="nx">' + left + '마디 뒤 ' + esc(nx.name) + ' · ' + esc(/→/.test(nx.act) || /유지|그대로/.test(nx.act) ? nx.act : nx.act + ' → ' + nx.scene) + '</span>' : '<span class="nx">마지막 구간</span>');
+  }
+  // ---- timeline strip: waveform of the song file (decoded once, kept), or the bars alone
+  function tpWaveLoad() {
+    var id = TP.rig;
+    TP.wave = null;
+    if (!TP.aurl || !id) return;
+    fdbGet(id + ':wave', function (w) {
+      if (TP.rig !== id) return;
+      if (w && w.name === TP.aname && w.peaks) { TP.wave = w; tpWaveDraw(); return; }
+      fdbGet(id + ':audio', function (a) {
+        var C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (!a || !a.blob || !C || TP.rig !== id) return;
+        var fr = new FileReader();
+        fr.onload = function () {
+          var oc = null;
+          try { oc = new C(1, 1, 8000); } catch (e) { try { oc = new C(1, 1, 22050); } catch (e2) { return; } }
+          function done(buf) {
+            var d = buf.getChannelData(0), N = 600, step = Math.max(1, Math.floor(d.length / N)), pk = [], i, j, m;
+            for (i = 0; i < N; i++) { m = 0; for (j = i * step; j < Math.min(d.length, (i + 1) * step); j += 4) m = Math.max(m, Math.abs(d[j])); pk.push(Math.round(m * 100) / 100); }
+            var mx = Math.max.apply(null, pk) || 1, w2 = { name: TP.aname, dur: buf.duration, peaks: pk.map(function (v) { return Math.round(v / mx * 100) / 100; }) };
+            fdbSet(id + ':wave', w2);
+            if (TP.rig === id) { TP.wave = w2; tpWaveDraw(); }
+          }
+          try { var pr = oc.decodeAudioData(fr.result, done, function () { /* not decodable: bars only */ }); if (pr && pr.then) pr.then(null, function () { /* same */ }); } catch (e) { /* bars only */ }
+        };
+        fr.readAsArrayBuffer(a.blob);
+      });
+    });
+  }
+  function tpWaveDur() { var T = TP.data.tracks[TP.track]; return TP.wave ? TP.wave.dur : tpTimeAt(T.length) + TP.off; }
+  function tpWaveDraw() {
+    var el = document.getElementById('tpwave');
+    if (!el || !TP.data) return;
+    var W = 600, Hh = 40, D = tpWaveDur(), T = TP.data.tracks[TP.track], h = '', off = TP.wave ? TP.off : 0;
+    function X(t) { return Math.max(0, Math.min(W, (t + off) / D * W)).toFixed(1); }
+    if (TP.wave) { h += '<path class="wv" d="' + TP.wave.peaks.map(function (p, i) { var a = Math.max(0.6, p * 17); return 'M' + i + ' ' + (20 - a).toFixed(1) + 'V' + (20 + a).toFixed(1); }).join('') + '"/>'; }
+    else h += '<line class="wl" x1="0" x2="' + W + '" y1="20" y2="20"/>';
+    tpSecs(T).forEach(function (sx) { h += '<line class="ws" x1="' + X(tpTimeAt(sx.a)) + '" x2="' + X(tpTimeAt(sx.a)) + '" y1="2" y2="38"/>'; });
+    T.forEach(function (m, i) { if (m.review_required) h += '<rect class="wr" x="' + X(tpTimeAt(i)) + '" y="34" width="' + Math.max(2, X(tpTimeAt(i + 1)) - X(tpTimeAt(i))).toFixed(1) + '" height="5"/>'; });
+    if (TP.loop) h += '<rect class="wlp" x="' + X(tpTimeAt(TP.loop[0])) + '" y="0" width="' + Math.max(2, X(tpTimeAt(TP.loop[1])) - X(tpTimeAt(TP.loop[0]))).toFixed(1) + '" height="' + Hh + '"/>';
+    h += '<line class="wp" id="tpwpos" x1="0" x2="0" y1="0" y2="' + Hh + '"/>';
+    el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" preserveAspectRatio="none" aria-hidden="true">' + h + '</svg>';
+    el.setAttribute('aria-label', TP.wave ? '음원 파형: 눌러서 그 자리로' : '마디 타임라인: 눌러서 그 자리로');
+    tpWavePos(tpNow());
+  }
+  function tpWavePos(t) {
+    var p = document.getElementById('tpwpos');
+    if (!p || !TP.data) return;
+    var x = Math.max(0, Math.min(600, (t + (TP.wave ? TP.off : 0)) / tpWaveDur() * 600)).toFixed(1);
+    p.setAttribute('x1', x); p.setAttribute('x2', x);
+  }
   function tpSecs(T) {
     var out = [];
     T.forEach(function (m, i) { var s = m.section || ''; if (!out.length || out[out.length - 1].name !== s) out.push({ name: s, a: i, b: i + 1 }); else out[out.length - 1].b = i + 1; });
@@ -4018,6 +4096,7 @@
         if (a && a.blob) { TP.aname = a.name || '음원'; TP.aurl = URL.createObjectURL(a.blob); }
         var ae = tpAudio();
         if (TP.aurl) ae.src = TP.aurl; else { ae.removeAttribute('src'); try { ae.load(); } catch (e) { /* empty */ } }
+        tpWaveLoad();
         TP.st = 'ready';
         if (/^#tab--/.test(location.hash)) redraw();
       }); });
@@ -4102,6 +4181,7 @@
       var lb = document.getElementById('tppos'), T = TP.data.tracks[TP.track];
       if (lb && T[mi]) lb.textContent = T[mi].measure + '/' + T.length + '마디 · ' + tpSecName(T[mi].section);
       $$('#tabp .tp-secs button').forEach(function (x2) { x2.classList.toggle('now', mi >= Number(x2.getAttribute('data-from')) && mi < Number(x2.getAttribute('data-to'))); });
+      var scn2 = document.getElementById('tpscene'); if (scn2) scn2.innerHTML = tpSceneLine(mi);
     }
   }
   function tpAudio() {
@@ -4277,7 +4357,9 @@
     if (!inPre && TP.preUntil !== null && TP.preUntil !== undefined) TP.preUntil = null;
     if (TP.loop && TP.on && !inPre && (b >= TP.loop[1] || b < TP.loop[0] - 0.02)) { tpSeek(tpTimeAt(TP.loop[0])); b = TP.loop[0]; }
     if (b >= T.length) { tpPause(); tpSeek(tpTimeAt(0)); tpChrome(); return; }
-    var mi = Math.max(0, Math.floor(b)), pos = b < 0 ? -1 : (b - mi) * info.e8;
+    // bar starts land on a float a hair below the integer (audio clock steps, rounding): 1/1000 bar of slack
+    var mi = Math.max(0, Math.floor(b + 1e-3)), pos = b < -1e-3 ? -1 : Math.max(0, (b - mi) * info.e8);
+    tpWavePos(t);
     if (TP.on && TP.click && (!TP.aurl || inPre)) tpClicks(info, t);
     tpDraw(mi, pos);
     if (TP.on && TP.pluck && pos >= 0) {
@@ -4305,6 +4387,7 @@
       var lb = document.getElementById('tppos'), T = TP.data.tracks[TP.track];
       if (lb) lb.textContent = T[mi].measure + '/' + T.length + '마디 · ' + tpSecName(T[mi].section);
       $$('#tabp .tp-secs button').forEach(function (x) { x.classList.toggle('now', mi >= Number(x.getAttribute('data-from')) && mi < Number(x.getAttribute('data-to'))); });
+      var scn = document.getElementById('tpscene'); if (scn) scn.innerHTML = tpSceneLine(mi);
     }
     var cur = svg.querySelector('.cur'), xs = (svg.getAttribute('data-x') || '').split(';'), k, hit = 0;
     if (pos < 0) { cur.setAttribute('visibility', 'hidden'); TP.curEv = -1; return; }
@@ -4335,6 +4418,7 @@
       var s = ss[j]; if (s) { if (TP.loop) TP.loop = [s.a, s.b, s.name]; TP.bar = -1; tpSeek(tpTimeAt(s.a)); }
     }
     else if (c === 'loop' && info) {
+      setTimeout(tpWaveDraw, 0);
       if (TP.loop) TP.loop = null;
       else { var mi = Math.max(0, TP.bar), hit = tpSecs(T).filter(function (s) { return mi >= s.a && mi < s.b; })[0]; if (hit) TP.loop = [hit.a, hit.b, hit.name]; }
       TP.bar = -1;
@@ -4356,6 +4440,12 @@
     else if (c === 'off') { TP.off = Math.round((TP.off + Number(a)) * 100) / 100; fdbGet(TP.rig + ':json', function (j) { if (j) { j.off = TP.off; fdbSet(TP.rig + ':json', j); } }); tpFrame(true); }
     else if (c === 'sheet') { openSheet('소리·파일', tpSheet()); return; }
     else if (c === 'clear') { tpPause(); var id = TP.rig; fdbSet(id + ':json', null); fdbSet(id + ':audio', null); fdbSet(id + ':xml', null); closeSheet(); TP.rig = null; tpLoad(id); return; }
+    else if (c === 'abloop' && info) {
+      var nT = T.length, la = Math.round(Number(($('#tpla') || {}).value)), lb2 = Math.round(Number(($('#tplb') || {}).value));
+      if (!(la >= 1 && lb2 >= 1)) { TP.msg = '반복할 마디 번호를 넣기'; tpChrome(); return; }
+      la = Math.max(1, Math.min(nT, la)); lb2 = Math.max(la, Math.min(nT, lb2));
+      TP.loop = [la - 1, lb2, la + '~' + lb2 + '마디']; TP.bar = -1; closeSheet(); tpSeek(tpTimeAt(la - 1)); tpWaveDraw(); tpChrome(); return;
+    }
     else if (c === 'atretry') { tpAtLib.failAt = 0; closeSheet(); TP.msg = ''; tpAtMount(); return; }
     else if (c === 'clearaudio') { tpPause(); var id2 = TP.rig; fdbSet(id2 + ':audio', null); closeSheet(); TP.rig = null; tpLoad(id2); return; }
     tpChrome();
@@ -4440,8 +4530,10 @@
     return T.map(function (m, i) { var s = m.section !== prev ? m.section : ''; prev = m.section; return tpSvg(m, i, s, info); }).join('');
   }
   function tpSheet() {
-    var off = (TP.off >= 0 ? '+' : '') + TP.off.toFixed(2);
+    var off = (TP.off >= 0 ? '+' : '') + TP.off.toFixed(2), Tn = TP.data ? TP.data.tracks[TP.track].length : 1, cb = Math.max(0, TP.bar);
+    var la0 = TP.loop ? TP.loop[0] + 1 : cb + 1, lb0 = TP.loop ? TP.loop[1] : Math.min(Tn, cb + 4);
     return '<div class="tp-set">' +
+      '<div class="row tp-ab"><span class="small">구간 반복</span><input type="number" id="tpla" min="1" max="' + Tn + '" value="' + la0 + '" inputmode="numeric" aria-label="반복 시작 마디"><span>~</span><input type="number" id="tplb" min="1" max="' + Tn + '" value="' + lb0 + '" inputmode="numeric" aria-label="반복 끝 마디"><span class="small">마디</span><button type="button" class="btn sm" data-tp="abloop">반복 지정</button></div>' +
       '<div class="row"><button type="button" class="btn sm" data-tp="count" aria-pressed="' + TP.count + '">시작 전 한 마디</button><button type="button" class="btn sm" data-tp="click" aria-pressed="' + TP.click + '">박자 소리</button><button type="button" class="btn sm" data-tp="pluck" aria-pressed="' + TP.pluck + '">탭 음 소리</button><button type="button" class="btn sm" data-tp="follow" aria-pressed="' + TP.follow + '">따라 넘기기</button></div>' +
       '<p class="small mut">박자 소리 · 탭 음: 음원 없을 때 (시작 전 한 마디는 음원이 있어도) · 소리가 안 나면 아이폰 옆 무음 스위치와 음량 확인</p>' +
       '<p class="small">페달 · 키보드: Space 재생 · → 다음 구간 · ← 구간 처음</p>' +
@@ -4458,6 +4550,12 @@
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (t && (t.id === 'tpaud2' || t.id === 'tpjson2')) { closeSheet(); tpFile(t); }
+  });
+  document.addEventListener('click', function (e) {
+    var w = e.target.closest && e.target.closest('#tpwave');
+    if (!w || !TP.data) return;
+    var r = w.getBoundingClientRect(), f = (e.clientX - r.left) / r.width, t = f * tpWaveDur() - (TP.wave ? TP.off : 0);
+    tpCmd('seek', String(Math.max(0, Math.min(TP.data.tracks[TP.track].length - 1, Math.floor(tpBarAt(t))))));
   });
   V.tab = function (p) {
     var r = p[0] && RIG[p[0]];
@@ -4485,7 +4583,9 @@
     }
     return '<div class="tabp" id="tabp">' + top +
       '<div class="tp-secs" id="tpsecs" role="group" aria-label="구간으로 가기">' + tpSecChips() + '</div>' +
+      '<div class="tp-scene" id="tpscene" aria-live="polite"></div>' +
       '<div class="tp-body" id="tpbody">' + tpBars() + '</div>' +
+      '<div class="tp-wave" id="tpwave" role="button" tabindex="0"></div>' +
       '<div class="tp-ctl"><button type="button" class="sbtn" data-tp="start" aria-label="처음으로">' + ICON.back + '</button>' +
       '<button type="button" class="sbtn tp-play" data-tp="play" aria-pressed="' + TP.on + '">' + (TP.on ? ICON.pause + '멈춤' : ICON.play + '재생') + '</button>' +
       '<button type="button" class="sbtn" data-tp="loop" aria-pressed="' + !!TP.loop + '">구간 반복</button>' +
@@ -4601,7 +4701,7 @@
     segFade();
     document.body.classList.remove('scrolled'); lastY = 0;
     if (name === 'play') startPlay();
-    if (name === 'tab' && TP.data && document.getElementById('tpbody')) { TP.bar = -1; tpFrame(true); tpChrome(); tpAtMount(); }
+    if (name === 'tab' && TP.data && document.getElementById('tpbody')) { TP.bar = -1; tpWaveDraw(); tpFrame(true); tpChrome(); tpAtMount(); }
     var anchor = UI.docAnchor; UI.docAnchor = '';
     if (name === 'doc' && anchor) {
       var el = document.getElementById(anchor);

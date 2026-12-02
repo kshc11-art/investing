@@ -1039,6 +1039,19 @@ a.chip{color:var(--ink)}
 .fx-nav{justify-content:space-between;margin-top:18px}
 .orig .orig-g{margin:0 0 6px;font-size:16px}
 .orig p{margin:6px 0}
+/* practice integration (v0.11.0): scene line, timeline strip, A-B loop row */
+.tp-scene{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;min-height:20px;padding:0 2px 6px;font-size:14px}
+.tp-scene:empty{display:none}
+.tp-scene .sc b{color:var(--sel);font:700 15px var(--cond);letter-spacing:.02em}
+.tp-scene .nx{color:var(--mut);font-size:13px}
+.tp-wave{height:40px;margin-top:6px;border-radius:8px;background:#151412;cursor:pointer;overflow:hidden}
+.tp-wave svg{display:block;width:100%;height:100%}
+.tp-wave .wv{stroke:#6d675e;stroke-width:1}.tp-wave .wl{stroke:#3a3631;stroke-width:2}
+.tp-wave .ws{stroke:var(--sel);stroke-width:1;opacity:.55;vector-effect:non-scaling-stroke}
+.tp-wave .wr{fill:var(--amber);opacity:.8}.tp-wave .wlp{fill:rgba(216,200,162,.16)}
+.tp-wave .wp{stroke:#f4f1ea;stroke-width:2;vector-effect:non-scaling-stroke}
+.tp-ab{flex-wrap:wrap;align-items:center}
+.tp-ab input{width:64px;min-height:44px;font-size:16px;text-align:center}
 /* hover and press layer (design-taste-frontend motion.md): fine pointer only, colour steps always, moves only
    without reduced motion; press sinks 1px and scales .985; nothing resizes or pushes a neighbour */
 @media(hover:hover) and (pointer:fine){

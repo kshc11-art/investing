@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.10.2 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.11.0 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -43,6 +43,7 @@ W16 v0.9.0 alphaTab score in tab practice (zip with JSON + MusicXML): draws, cur
 W17 v0.10.0 effects course: lessons cover every effect model, demo cards, play / A-B / slider, chain page, model to lesson link
 W18 v0.10.1 iPhone audio rules: no context before a tap, interrupted context replaced, silent keeper, song pre-roll from a section
 W19 v0.10.2 review fixes C01-C07: score clear, mismatched score, loop seek, timeline, checks, storage failure, tuning
+W20 v0.11.0 practice integration: Scene line, A-B loop, timeline strip and waveform, tap to seek
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -1593,6 +1594,54 @@ def w19(browser, kw):
     ctx.close()
 
 
+def w20(browser, kw):
+    """v0.11.0 practice integration: Scene line from the rig's song sections, A-B loop from the settings, timeline strip
+    (bars without a song file, waveform with one), tap the strip to go there."""
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "sample.json", "mimeType": "application/json", "buffer": json.dumps(tab_sample()).encode("utf-8")}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.wait_for_timeout(200)
+    ok("A1 CLEAN" in page.inner_text("#tpscene"), "W20 Scene line from YOU sections (bars 1-8 = A1 CLEAN): %r" % page.inner_text("#tpscene"))
+    ok(page.locator("#tpwave line.wl").count() == 1 and page.locator("#tpwave line.ws").count() == 3, "W20 bar timeline with 3 section ticks")
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.fill("#tpla", "3")
+    page.fill("#tplb", "4")
+    page.click("[data-tp=abloop]")
+    page.wait_for_timeout(300)
+    ok(page.inner_text("#tppos").startswith("3/8마디") and page.get_attribute("[data-tp=loop]", "aria-pressed") == "true", "W20 A-B loop 3~4 (%r)" % page.inner_text("#tppos"))
+    ok(page.locator("#tpwave rect.wlp").count() == 1, "W20 loop drawn on the strip")
+    page.click("[data-tp=sheet]"); page.wait_for_timeout(100)
+    if page.get_attribute("[data-tp=count]", "aria-pressed") == "true":
+        page.click("[data-tp=count]")
+    page.keyboard.press("Escape")
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(4600)
+    pos = page.inner_text("#tppos")
+    ok(pos.startswith(("3/8", "4/8")), "W20 A-B loop holds while playing (%r)" % pos)
+    page.click("[data-tp=play]")
+    bb = page.locator("#tpwave").bounding_box()
+    page.mouse.click(bb["x"] + bb["width"] * 0.95, bb["y"] + bb["height"] / 2)
+    page.wait_for_timeout(300)
+    ok(page.inner_text("#tppos").startswith("8/8마디") and page.get_attribute("[data-tp=loop]", "aria-pressed") == "false", "W20 tap the strip: bar 8, loop dropped (%r)" % page.inner_text("#tppos"))
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.set_input_files("#tpaud2", files=[{"name": "silence.wav", "mimeType": "audio/wav", "buffer": silent_wav(18)}])
+    try:
+        page.wait_for_selector("#tpwave path.wv", timeout=8000)
+    except Exception:
+        pass
+    ok(page.locator("#tpwave path.wv").count() == 1, "W20 waveform drawn from the song file")
+    ok(not errs, "W20 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -1662,6 +1711,7 @@ def main():
             w17(browser, kw)
             w18(browser, kw)
             w19(browser, kw)
+            w20(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
