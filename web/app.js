@@ -1,4 +1,4 @@
-/* app.js v0.10.1 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.12.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -945,7 +945,133 @@
     var on = FXD.key === key;
     return '<div class="fx-demo" data-k="' + esc(key) + '"><div class="fx-row"><button type="button" class="btn pri" data-fx="play" data-k="' + esc(key) + '" aria-pressed="' + on + '">' + (on ? ICON.pause + '멈춤' : ICON.play + '듣기') + '</button>' +
       '<div class="seg fx-ab" role="group" aria-label="비교"><button type="button" data-fx="ab" data-a="0" aria-pressed="' + !FXD.on + '">원래 소리</button><button type="button" data-fx="ab" data-a="1" aria-pressed="' + FXD.on + '">이펙트</button></div></div>' +
-      (sl ? '<div class="fx-sls">' + sl + '</div>' : '') + '<p class="small mut">' + esc(spec.label || '') + (spec.label ? ' · ' : '') + '휴대폰에서 합성한 원리 시연음, Flex Prime 소리 아님</p></div>';
+      '<div class="fx-viz" data-k="' + esc(key) + '">' + fxViz(spec) + '</div>' +
+      (sl ? '<div class="fx-sls">' + sl + '</div>' : '') + '<p class="small mut">' + esc(spec.label || '') + (spec.label ? ' · ' : '') + '휴대폰에서 합성한 원리 시연음·그림, Flex Prime 소리 아님</p></div>';
+  }
+  // ------------------------------------------------------- effect pictures (v0.12.0): what the knob changes
+  // Drawn from the same numbers the demo uses (fxBuild); principle pictures, not measurements of Flex Prime blocks.
+  var VZ = { oc: null };
+  function vzOC() {
+    if (VZ.oc !== null) return VZ.oc;
+    var C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    try { VZ.oc = C ? new C(1, 1, 44100) : false; } catch (e) { VZ.oc = false; }
+    return VZ.oc;
+  }
+  // magnitude (dB) of a chain of biquads at log-spaced frequencies 40 Hz..12 kHz
+  var VZF = (function () { var f = new Float32Array(120), i; for (i = 0; i < 120; i++) f[i] = 40 * Math.pow(300, i / 119); return f; })();
+  function vzResp(list) {
+    var oc = vzOC(), db = new Float32Array(VZF.length), i;
+    if (!oc) return null;
+    list.forEach(function (q) {
+      var b = oc.createBiquadFilter(), m = new Float32Array(VZF.length), ph = new Float32Array(VZF.length);
+      b.type = q[0]; b.frequency.value = q[1]; if (q[2] !== undefined) b.Q.value = q[2]; if (q[3] !== undefined) b.gain.value = q[3];
+      b.getFrequencyResponse(VZF, m, ph);
+      for (i = 0; i < VZF.length; i++) db[i] += 20 * Math.log10(Math.max(1e-4, m[i]));
+    });
+    return db;
+  }
+  function vzSvg(inner, cap) { return '<svg class="vz" viewBox="0 0 320 120" aria-hidden="true">' + inner + '</svg><p class="vz-cap">' + cap + '</p>'; }
+  function vzPath(pts) { return 'M' + pts.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L'); }
+  // frequency plot: x log 40 Hz..12 kHz, y -24..+18 dB
+  function vzFreq(curves, cap) {
+    var X = function (i) { return 30 + i / (VZF.length - 1) * 282; }, Y = function (d) { return 10 + (18 - Math.max(-24, Math.min(18, d))) / 42 * 90; };
+    var g = '<line class="g0" x1="30" x2="312" y1="' + Y(0) + '" y2="' + Y(0) + '"/>' + [100, 1000, 10000].map(function (f) { var x = 30 + Math.log(f / 40) / Math.log(300) * 282; return '<line class="g" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="10" y2="100"/><text class="t" x="' + x.toFixed(1) + '" y="114" text-anchor="middle">' + (f >= 1000 ? f / 1000 + 'k' : f) + '</text>'; }).join('') +
+      '<text class="t" x="26" y="' + (Y(0) + 4) + '" text-anchor="end">0 dB</text>';
+    return vzSvg(g + curves.map(function (c, k) { return c ? '<path class="c' + k + '" d="' + vzPath(Array.prototype.map.call(c, function (d, i) { return [X(i), Y(d)]; })) + '"/>' : ''; }).join(''), cap);
+  }
+  // transfer curve (input -1..1 → output) and what a sine becomes
+  function vzShape(curve, cap) {
+    var n = curve.length, pts = [], wav = [], i;
+    for (i = 0; i <= 60; i++) { var x = -1 + i / 30, c = curve[Math.round((x + 1) / 2 * (n - 1))]; pts.push([20 + i / 60 * 110, 60 - c * 45]); }
+    for (i = 0; i <= 80; i++) { var s = Math.sin(i / 80 * Math.PI * 2) * 0.9, c2 = curve[Math.round((s + 1) / 2 * (n - 1))]; wav.push([170 + i / 80 * 140, 60 - s * 45]); }
+    var out = []; for (i = 0; i <= 80; i++) { var s2 = Math.sin(i / 80 * Math.PI * 2) * 0.9, c3 = curve[Math.round((s2 + 1) / 2 * (n - 1))]; out.push([170 + i / 80 * 140, 60 - c3 * 45]); }
+    return vzSvg('<line class="g0" x1="20" x2="130" y1="60" y2="60"/><line class="g0" x1="75" x2="75" y1="12" y2="108"/><path class="c1" d="M20 105L130 15"/><path class="c0" d="' + vzPath(pts) + '"/>' +
+      '<text class="t" x="75" y="118" text-anchor="middle">입력 → 출력</text><line class="g0" x1="170" x2="310" y1="60" y2="60"/><path class="c1" d="' + vzPath(wav) + '"/><path class="c0" d="' + vzPath(out) + '"/><text class="t" x="240" y="118" text-anchor="middle">사인파: 회색 원래 · 금색 뒤</text>', cap);
+  }
+  function vzTime(series, cap, xlab) {
+    var all = []; series.forEach(function (s) { all = all.concat(s); });
+    return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/>' + series.map(function (s, k) { return '<path class="c' + k + '" d="' + vzPath(s) + '"/>'; }).join('') + (xlab ? '<text class="t" x="166" y="116" text-anchor="middle">' + xlab + '</text>' : ''), cap);
+  }
+  function fxViz(spec) {
+    if (/^(eq|wah|autowah|cab|phaser)$/.test(spec.id) && !vzOC()) return '';
+    var S = function (k, d) { return spec.set && spec.set[k] !== undefined ? Number(spec.set[k]) : d; }, id = spec.id, i, pts;
+    if (id === 'delay' || id === 'tape') {
+      var ms = S('time_ms', 375), fb = Math.min(0.85, S('feedback', 35) / 100 * 0.85), mix = S('mix', 40) / 80, span = ms * 6, bars = '<rect class="b1" x="20" y="10" width="6" height="90"/>', h = mix * 90;
+      for (i = 1; i <= 8 && i * ms <= span; i++) { bars += '<rect class="b0" x="' + (20 + i * ms / span * 285).toFixed(1) + '" y="' + (100 - Math.max(1, h)).toFixed(1) + '" width="6" height="' + Math.max(1, h).toFixed(1) + '"/>'; h *= fb * (id === 'tape' ? 0.85 : 1); }
+      var bpm = function (beats) { return Math.round(60000 * beats / ms); };
+      return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/>' + bars + '<text class="t" x="20" y="116">0</text><text class="t" x="305" y="116" text-anchor="end">' + Math.round(span) + ' ms</text>',
+        '<b>' + Math.round(ms) + ' ms</b> = 점8분 @' + bpm(0.75) + ' BPM · 8분 @' + bpm(0.5) + ' · 4분 @' + bpm(1) + ' BPM · 막대 = 반복음 크기 (되먹임마다 줄어듦)');
+    }
+    if (id === 'eq') {
+      var lo = (S('low', 70) - 50) * 0.24, md = (S('mid', 30) - 50) * 0.24, hi = (S('high', 65) - 50) * 0.24;
+      return vzFreq([vzResp([['lowshelf', 120, undefined, lo], ['peaking', 800, 0.9, md], ['highshelf', 3200, undefined, hi]])], '저음 ' + lo.toFixed(1) + ' dB · 중음 ' + md.toFixed(1) + ' dB · 고음 ' + hi.toFixed(1) + ' dB: 0 dB 선보다 위는 키움, 아래는 깎음');
+    }
+    if (id === 'wah') {
+      var fw = 400 * Math.pow(5, S('pedal', 60) / 100);
+      return vzFreq([vzResp([['bandpass', fw, 5]]).map(function (d) { return d + 10; }), vzResp([['bandpass', 400, 5]]).map(function (d) { return d + 10; }), vzResp([['bandpass', 2000, 5]]).map(function (d) { return d + 10; })],
+        '금색 = 지금 페달 위치 <b>' + Math.round(fw) + ' Hz</b> 봉우리 · 회색 = 발뒤꿈치(400 Hz)와 발끝(2 kHz)');
+    }
+    if (id === 'autowah') {
+      var top = 500 + S('sens', 70) * 22;
+      return vzFreq([vzResp([['bandpass', top, 5]]).map(function (d) { return d + 10; }), vzResp([['bandpass', 450, 5]]).map(function (d) { return d + 10; })], '피킹 순간 봉우리가 ' + Math.round(top) + ' Hz까지 올라갔다(금색) 450 Hz로 돌아옴(회색): 감도가 높을수록 높이');
+    }
+    if (id === 'cab') {
+      var near = (spec.set && spec.set.mic || 'near') === 'near';
+      return vzFreq([vzResp([['highpass', 90, 0.7], ['peaking', 3000, 1, near ? 5 : -4], ['lowpass', near ? 6500 : 3200, 0.7]]), vzResp([['highpass', 90, 0.7], ['peaking', 3000, 1, near ? -4 : 5], ['lowpass', near ? 3200 : 6500, 0.7]])],
+        '금색 = 지금(' + (near ? '가까운 마이크: 3 kHz 밝음, 6.5 kHz까지' : '먼 마이크: 고역이 일찍 떨어짐') + ') · 회색 = 반대 위치 · 스피커가 저역 90 Hz 아래와 고역을 자름');
+    }
+    if (id === 'od' || id === 'dist' || id === 'fuzz' || id === 'boost') {
+      var v = id === 'boost' ? S('level', 60) : S(id === 'fuzz' ? 'fuzz' : 'drive', 60), k = id === 'boost' ? 1.2 + v / 40 : (id === 'od' ? 1.5 + v / 12 : (id === 'dist' ? 3 + v / 5 : 6 + v / 3));
+      var kind = id === 'dist' ? 'hard' : (id === 'fuzz' ? 'fuzz' : 'soft');
+      return vzShape(fxCurve(k, kind), { od: '부드러운 클리핑: 끝이 둥글게 눌림, 세게 칠수록 더 찌그러짐', dist: '하드 클리핑: 일정 크기에서 평평하게 잘림, 배음이 많고 공격적', fuzz: '비대칭 강한 클리핑: 위아래가 다르게 잘려 거의 사각파, 짝수 배음까지', boost: '거의 직선: 소리를 키워 앰프를 더 밀어 줌 (끝만 살짝 눌림)' }[id]);
+    }
+    if (id === 'comp') {
+      var amt = S('amount', 60), thr = -8 - amt * 0.4, ratio = 2 + amt * 0.14, mk = amt * 0.05;
+      pts = []; for (i = 0; i <= 60; i++) { var inp = -60 + i, o = inp <= thr ? inp : thr + (inp - thr) / ratio; pts.push([20 + i / 60 * 290, 100 - (o + mk + 60) / 66 * 90]); }
+      return vzSvg('<line class="g0" x1="20" x2="310" y1="100" y2="100"/><path class="c1" d="M20 100L310 ' + (100 - 60 / 66 * 90).toFixed(1) + '"/><path class="c0" d="' + vzPath(pts) + '"/><line class="g" x1="' + (20 + (thr + 60) / 60 * 290).toFixed(1) + '" x2="' + (20 + (thr + 60) / 60 * 290).toFixed(1) + '" y1="10" y2="100"/><text class="t" x="166" y="116" text-anchor="middle">들어오는 크기 (dB) →</text>',
+        '꺾이는 점(문턱) <b>' + thr.toFixed(0) + ' dB</b>, 그 위는 ' + ratio.toFixed(1) + ' : 1로 눌림 · 회색 = 그대로 · 작은 소리는 보정 음량만큼 올라감');
+    }
+    if (id === 'chorus' || id === 'vibrato' || id === 'flanger') {
+      var rate = 0.1 + S('rate', 30) / 100 * (id === 'vibrato' ? 7 : 3), base = id === 'flanger' ? 3 : (id === 'vibrato' ? 6 : 18), dep = (id === 'flanger' ? 2.5 : (id === 'vibrato' ? 4 : 6)) * S('depth', 60) / 100;
+      pts = []; for (i = 0; i <= 120; i++) { var tt = i / 120 * 2; pts.push([20 + i / 120 * 290, 55 - Math.sin(2 * Math.PI * rate * tt) * dep / Math.max(dep, 6) * 40]); }
+      var cap = '지연 시간이 ' + (base - dep).toFixed(1) + '~' + (base + dep).toFixed(1) + ' ms 사이를 초당 ' + rate.toFixed(2) + '번 오감 (2초 그림)' + (id === 'vibrato' ? ' · 원음 없이 젖은 소리만: 음정이 흔들림' : (id === 'flanger' ? ' · 짧은 지연 + 되먹임: 빗살 모양으로 파인 대역이 위아래로 움직임' : ' · 원음과 섞여 두 대가 치는 듯'));
+      return vzTime([pts], cap, '시간 (2초)');
+    }
+    if (id === 'phaser') {
+      var pr = 0.08 + S('rate', 25) / 100 * 4, pd = 100 + S('depth', 70) * 9, oc = vzOC();
+      if (!oc) return '';
+      var notch = function (fc) { var tot = new Float32Array(VZF.length), out = new Float32Array(VZF.length), j; for (j = 0; j < 4; j++) { var b = oc.createBiquadFilter(), m = new Float32Array(VZF.length), ph = new Float32Array(VZF.length); b.type = 'allpass'; b.frequency.value = fc; b.Q.value = 0.6; b.getFrequencyResponse(VZF, m, ph); for (i = 0; i < VZF.length; i++) tot[i] += ph[i]; } for (i = 0; i < VZF.length; i++) out[i] = 20 * Math.log10(Math.max(1e-3, Math.abs(Math.cos(tot[i] / 2)))); return out; };
+      return vzFreq([notch(Math.max(80, 700)), notch(Math.max(80, 700 - pd * 0.6)), notch(700 + pd)], '파인 대역(노치)이 ' + Math.round(Math.max(80, 700 - pd)) + '~' + Math.round(700 + pd) + ' Hz 사이를 초당 ' + pr.toFixed(2) + '번 오감 · 금색 = 가운데, 회색 = 양 끝');
+    }
+    if (id === 'tremolo') {
+      var tr = 1 + S('rate', 45) / 100 * 10, td = S('depth', 70) / 100;
+      pts = []; for (i = 0; i <= 160; i++) { var t2 = i / 160 * 2, g = 1 - td / 2 + td / 2 * Math.sin(2 * Math.PI * tr * t2); pts.push([20 + i / 160 * 290, 100 - g * 85]); }
+      return vzTime([pts], '음량이 초당 ' + tr.toFixed(1) + '번 오르내림, 가장 작을 때 ' + Math.round((1 - td) * 100) + ' % (2초 그림)', '시간 (2초)');
+    }
+    if (id === 'reverb' || id === 'spring') {
+      var len = id === 'spring' ? 1.6 : 0.6 + S('size', 50) / 100 * 3.4;
+      pts = []; for (i = 0; i <= 120; i++) { var t3 = i / 120 * 5; pts.push([20 + i / 120 * 290, 100 - (t3 < len ? Math.pow(1 - t3 / len, 2.2) : 0) * 85]); }
+      return vzTime([pts], '잔향이 약 <b>' + len.toFixed(1) + '초</b>에 걸쳐 사라짐 · 섞는 양 ' + S('mix', 40) + (id === 'spring' ? ' · 스프링은 짧고 철판 울림이 섞임' : ' · 크기를 키우면 꼬리가 길어짐'), '시간 (5초)');
+    }
+    if (id === 'swell') {
+      var at = 0.05 + S('attack', 50) / 100 * 0.9;
+      pts = []; for (i = 0; i <= 120; i++) { var t4 = i / 120 * 2, env = t4 < at ? t4 / at : Math.exp(-(t4 - at) * 1.2); pts.push([20 + i / 120 * 290, 100 - env * 85]); }
+      var pick = []; for (i = 0; i <= 120; i++) { var t5 = i / 120 * 2; pick.push([20 + i / 120 * 290, 100 - Math.exp(-t5 * 1.2) * 85]); }
+      return vzTime([pts, pick], '금색 = 스웰: ' + Math.round(at * 1000) + ' ms 동안 서서히 커짐 · 회색 = 원래 피킹 (어택이 바로 나옴)', '시간 (2초)');
+    }
+    if (id === 'gate') {
+      var thrg = S('threshold', 50), hold = 0.25 + (100 - thrg) / 100 * 0.6;
+      pts = []; for (i = 0; i <= 120; i++) { var t6 = i / 120 * 1.5, sig = Math.exp(-t6 * 3); pts.push([20 + i / 120 * 290, 100 - (t6 < hold ? sig : 0.02) * 85]); }
+      var raw = []; for (i = 0; i <= 120; i++) { var t7 = i / 120 * 1.5; raw.push([20 + i / 120 * 290, 100 - Math.max(Math.exp(-t7 * 3), 0.12) * 85]); }
+      return vzTime([pts, raw], '금색 = 게이트 뒤: ' + Math.round(hold * 1000) + ' ms 뒤 닫혀 잡음이 사라짐 · 회색 = 원래 (음이 줄어든 뒤 잡음이 남음)', '시간 (1.5초)');
+    }
+    if (id === 'octave') {
+      var up = (spec.set && spec.set.mode || 'up') === 'up', mx = S('mix', 60) / 70;
+      var b0 = function (x, hh, cls, lab) { return '<rect class="' + cls + '" x="' + x + '" y="' + (100 - hh) + '" width="18" height="' + hh + '"/><text class="t" x="' + (x + 9) + '" y="114" text-anchor="middle">' + lab + '</text>'; };
+      return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/>' + (up ? b0(110, 80, 'b1', '원음 f') + b0(200, Math.round(80 * Math.min(1, mx)), 'b0', '2f (한 옥타브 위)') : b0(80, Math.round(80 * Math.min(1, mx)), 'b0', 'f/2 (한 옥타브 아래)') + b0(180, 80, 'b1', '원음 f')),
+        (up ? '원음 주파수의 2배 소리가 섞임' : '원음 주파수의 절반 소리가 섞임') + ' · 섞는 양 ' + S('mix', 60) + ' (시연은 아래 옥타브를 따로 합성)');
+    }
+    return '';
   }
   var FXLAB = { amount: '양', level: '레벨', drive: '드라이브', tone: '톤', fuzz: '퍼즈', low: '저음', mid: '중음', high: '고음', pedal: '페달 위치', sens: '감도', mix: '섞는 양', rate: '속도', depth: '깊이', feedback: '되먹임', time_ms: '시간 (ms)', size: '크기', attack: '올라오는 시간', threshold: '닫히는 문턱' };
 
@@ -3830,6 +3956,18 @@
   try { var tpp = JSON.parse(localStorage.getItem('flexrig.tp') || '{}'); TPPREF.forEach(function (k) { if (typeof tpp[k] === 'boolean') TP[k] = tpp[k]; }); } catch (e) { /* defaults */ }
   function tpSavePref() { try { var o = {}; TPPREF.forEach(function (k) { o[k] = TP[k]; }); localStorage.setItem('flexrig.tp', JSON.stringify(o)); } catch (e) { /* this viewer only */ } }
   var TPOPEN = [64, 59, 55, 50, 45, 40];
+  // open strings high to low (MIDI): transcription field, else the rig's tuning text
+  function tpTuning() {
+    var t = TP.data && TP.data.tuning_high_to_low_midi;
+    if (Array.isArray(t) && t.length >= 6 && t.every(function (x) { return x >= 20 && x <= 90; })) return t.map(Number);
+    var r = RIG[TP.rig] || {}, s2 = String(r.tuning || ''), o = TPOPEN.slice();
+    if (/6번 현만 C/.test(s2)) o[5] = 36;
+    else if (/drop\s*c/i.test(s2)) o = [62, 57, 53, 48, 43, 36];
+    else if (/drop\s*d/i.test(s2)) o[5] = 38;
+    if (/반음 내림|half/i.test(s2)) o = o.map(function (x) { return x - 1; });
+    else if (/한 음 내림|whole step/i.test(s2)) o = o.map(function (x) { return x - 2; });
+    return o;
+  }
   function fdb(cb) {
     if (fdb.db !== undefined) return cb(fdb.db);
     var rq = null;
@@ -3853,8 +3991,17 @@
       try {
         var tx = db.transaction('f', 'readwrite'), s = tx.objectStore('f');
         if (v === null) s['delete'](k); else s.put(v, k);
-        tx.oncomplete = function () { cb && cb(true); }; tx.onerror = function () { cb && cb(false); };
+        tx.oncomplete = function () { cb && cb(true); }; tx.onerror = function () { cb && cb(false); }; tx.onabort = function () { cb && cb(false); };
       } catch (e) { cb && cb(false); }
+    });
+  }
+  // save and tell the user when this browser could not keep it (it still works until the page is closed)
+  function fdbSave(k, v) {
+    fdbSet(k, v, function (ok) {
+      if (ok || v === null) return;
+      TP.saveFail = true; // tpLoad may run right after this and would clear the message
+      TP.msg = '이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)';
+      var m = document.getElementById('tpmsg'); if (m) m.textContent = TP.msg;
     });
   }
   // the JSON inside a transcription zip (stored or deflated entries; deflate needs DecompressionStream)
@@ -3879,10 +4026,149 @@
   }
   // the biggest transcription JSON (not review/evidence files) and the biggest MusicXML (the full score holds both parts)
   function zipPick(list, re, skip) { return list.filter(function (e) { return re.test(e.path) && !(skip && skip.test(e.path)); }).sort(function (a, b) { return b.csz - a.csz; })[0] || null; }
+  function tpCheck(d) {
+    var err = '', warn = [], ks = tpTracks(d), ts = d && d.time_signature, bpm = Number(d && d.tempo_bpm);
+    if (!ks.length) return { err: '마디(tracks)가 없는 JSON' };
+    if (d.tempo_bpm !== undefined && !(bpm >= 20 && bpm <= 400)) return { err: 'tempo_bpm이 20~400 밖: ' + d.tempo_bpm };
+    if (ts !== undefined && !(Array.isArray(ts) && ts.length === 2 && ts[0] > 0 && [1, 2, 4, 8, 16].indexOf(Number(ts[1])) >= 0)) return { err: 'time_signature 형식 오류: ' + JSON.stringify(ts) };
+    var e8 = ts ? ts[0] * 8 / ts[1] : 8, n0 = d.tracks[ks[0]].length, odd = [];
+    ks.forEach(function (k) {
+      if (d.tracks[k].length !== n0) warn.push(k + ' 마디 수 ' + d.tracks[k].length + ' (첫 트랙 ' + n0 + ')');
+      d.tracks[k].forEach(function (m, i) {
+        if (err) return;
+        if (!m || !Array.isArray(m.events)) { err = k + ' ' + (i + 1) + '번째 마디에 events 없음'; return; }
+        var sum = 0;
+        m.events.forEach(function (e) {
+          var du = Number(e.duration_eighths);
+          if (!(du > 0)) { err = err || k + ' ' + (m.measure || i + 1) + '마디: 음 길이(duration_eighths) 오류'; return; }
+          sum += du;
+          (e.notes || []).forEach(function (n) {
+            if (!(n.string >= 1 && n.string <= 7 && Math.floor(n.string) === n.string)) err = err || k + ' ' + (m.measure || i + 1) + '마디: 줄 번호 ' + n.string;
+            if (!(/^[xX]$/.test(String(n.fret)) || (Number(n.fret) >= 0 && Number(n.fret) <= 30))) err = err || k + ' ' + (m.measure || i + 1) + '마디: 프렛 ' + n.fret;
+          });
+        });
+        if (!err && Math.abs(sum - e8) > 0.01 && odd.indexOf(m.measure || i + 1) < 0) odd.push(m.measure || i + 1);
+      });
+    });
+    if (odd.length) warn.push('박자 합이 맞지 않는 마디 ' + odd.length + '개 (예: ' + odd.slice(0, 4).join(', ') + ')');
+    return { err: err, warn: warn };
+  }
+  // MusicXML belongs to this JSON? part count, bar count of the first part, version in the file names
+  function tpXmlFits(xml, d, jname, xname) {
+    var parts = (xml.match(/<score-part\b/g) || []).length, a = xml.indexOf('<part '), b = xml.indexOf('</part>', a);
+    var bars = a >= 0 ? (xml.slice(a, b > 0 ? b : undefined).match(/<measure\b/g) || []).length : 0, n = d.tracks[tpTracks(d)[0]].length;
+    var vj = /v?(\d+\.\d+\.\d+)/.exec(jname || ''), vx = /v?(\d+\.\d+\.\d+)/.exec(xname || '');
+    if (vj && vx && vj[1] !== vx[1]) return '파일 버전이 다름 (JSON ' + vj[1] + ', 악보 ' + vx[1] + ')';
+    if (bars && bars !== n) return '마디 수가 다름 (JSON ' + n + ', 악보 ' + bars + ')';
+    if (parts && parts < Math.min(2, tpTracks(d).length)) return '파트 수가 다름 (JSON ' + tpTracks(d).length + ', 악보 ' + parts + ')';
+    return '';
+  }
   function tpTracks(d) { return Object.keys((d && d.tracks) || {}).filter(function (k) { return Array.isArray(d.tracks[k]) && d.tracks[k].length; }); }
   function tpInfo() {
     var d = TP.data, ts = d.time_signature || [4, 4], bpm = Number(d.tempo_bpm) || 120;
     return { bpm: bpm, ts: ts, e8: ts[0] * 8 / ts[1], bar: 60 / bpm * ts[0] * 4 / ts[1], org: Number((d.original_audio_review || {}).grid_origin_seconds_approx || 0) };
+  }
+  function tpTL() {
+    var d = TP.data, info = tpInfo(), T = d.tracks[tpTracks(d)[0]] || [], n = T.length, st = [], i, arr = Array.isArray(d.measure_start_seconds) ? d.measure_start_seconds : null, ok = n > 1;
+    if (TP.tl && TP.tl.d === d) return TP.tl;
+    for (i = 0; i < n; i++) { var v = arr ? Number(arr[i]) : Number(T[i] && T[i].start_sec); if (!isFinite(v) || (i && v <= st[i - 1])) ok = false; st.push(v); }
+    if (ok) st.push(st[n - 1] + (st[n - 1] - st[n - 2]));
+    TP.tl = ok ? { d: d, st: st, n: n, src: 'timeline' } : { d: d, n: n, src: 'grid', org: info.org, bar: info.bar };
+    return TP.tl;
+  }
+  function tpBarAt(t) {
+    var L = tpTL();
+    if (L.src === 'grid') return (t - L.org) / L.bar;
+    var st = L.st, lo = 0, hi = L.n;
+    if (t < st[0]) return (t - st[0]) / (st[1] - st[0]);
+    if (t >= st[L.n]) return L.n + (t - st[L.n]) / (st[L.n] - st[L.n - 1]);
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (st[mid] <= t) lo = mid; else hi = mid; }
+    return lo + (t - st[lo]) / (st[lo + 1] - st[lo]);
+  }
+  function tpTimeAt(b) {
+    var L = tpTL();
+    if (L.src === 'grid') return L.org + b * L.bar;
+    var i = Math.max(0, Math.min(L.n - 1, Math.floor(b)));
+    return L.st[i] + (b - i) * (L.st[i + 1] - L.st[i]);
+  }
+  function tpBarLen(b) { var i = Math.floor(b); return tpTimeAt(i + 1) - tpTimeAt(i); }
+  // ---- the rig's song sections on the tab timeline (v0.11.0): which Scene, what to press next
+  function tpPerf() {
+    var r = RIG[TP.rig];
+    if (!r || !TP.data) return null;
+    if (TP.pf && TP.pf.d === TP.data && TP.pf.r === r) return TP.pf;
+    var secs = perfOf(r).sections, T = TP.data.tracks[tpTracks(TP.data)[0]], n = T.length, map = null, i;
+    // 1) bar ranges written in the section notes ("1–8마디 · 0:01"), 2) the same number of sections in order
+    var rng = secs.map(function (x) { var m = /^(\d+)\s*[–-]\s*(\d+)/.exec(x.sub || ''); return m ? [Number(m[1]), Number(m[2])] : null; });
+    if (secs.length && rng.every(Boolean)) {
+      map = [];
+      for (i = 0; i < n; i++) { var me = Number(T[i].measure) || i + 1, k = -1; rng.forEach(function (q, j) { if (me >= q[0] && me <= q[1]) k = j; }); map.push(k); }
+    } else {
+      var ts = tpSecs(T);
+      if (secs.length && ts.length === secs.length) { map = []; ts.forEach(function (sx, k) { for (i = sx.a; i < sx.b; i++) map[i] = k; }); }
+    }
+    TP.pf = { d: TP.data, r: r, secs: secs, map: map };
+    return TP.pf;
+  }
+  function tpSceneLine(mi) {
+    var P = tpPerf();
+    if (!P || !P.map) return '';
+    var k = P.map[mi];
+    if (k === undefined || k < 0) return '';
+    var x = P.secs[k], j, nx = null, left = 0;
+    for (j = mi + 1; j < P.map.length; j++) if (P.map[j] !== k && P.map[j] >= 0) { nx = P.secs[P.map[j]]; left = j - mi; break; }
+    return '<span class="sc"><b>' + esc(x.scene) + '</b> <span class="mut">' + esc(x.name) + '</span></span>' +
+      (nx ? '<span class="nx">' + left + '마디 뒤 ' + esc(nx.name) + ' · ' + esc(/→/.test(nx.act) || /유지|그대로/.test(nx.act) ? nx.act : nx.act + ' → ' + nx.scene) + '</span>' : '<span class="nx">마지막 구간</span>');
+  }
+  // ---- timeline strip: waveform of the song file (decoded once, kept), or the bars alone
+  function tpWaveLoad() {
+    var id = TP.rig;
+    TP.wave = null;
+    if (!TP.aurl || !id) return;
+    fdbGet(id + ':wave', function (w) {
+      if (TP.rig !== id) return;
+      if (w && w.name === TP.aname && w.peaks) { TP.wave = w; tpWaveDraw(); return; }
+      fdbGet(id + ':audio', function (a) {
+        var C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (!a || !a.blob || !C || TP.rig !== id) return;
+        var fr = new FileReader();
+        fr.onload = function () {
+          var oc = null;
+          try { oc = new C(1, 1, 8000); } catch (e) { try { oc = new C(1, 1, 22050); } catch (e2) { return; } }
+          function done(buf) {
+            var d = buf.getChannelData(0), N = 600, step = Math.max(1, Math.floor(d.length / N)), pk = [], i, j, m;
+            for (i = 0; i < N; i++) { m = 0; for (j = i * step; j < Math.min(d.length, (i + 1) * step); j += 4) m = Math.max(m, Math.abs(d[j])); pk.push(Math.round(m * 100) / 100); }
+            var mx = Math.max.apply(null, pk) || 1, w2 = { name: TP.aname, dur: buf.duration, peaks: pk.map(function (v) { return Math.round(v / mx * 100) / 100; }) };
+            fdbSet(id + ':wave', w2);
+            if (TP.rig === id) { TP.wave = w2; tpWaveDraw(); }
+          }
+          try { var pr = oc.decodeAudioData(fr.result, done, function () { /* not decodable: bars only */ }); if (pr && pr.then) pr.then(null, function () { /* same */ }); } catch (e) { /* bars only */ }
+        };
+        fr.readAsArrayBuffer(a.blob);
+      });
+    });
+  }
+  function tpWaveDur() { var T = TP.data.tracks[TP.track]; return TP.wave ? TP.wave.dur : tpTimeAt(T.length) + TP.off; }
+  function tpWaveDraw() {
+    var el = document.getElementById('tpwave');
+    if (!el || !TP.data) return;
+    var W = 600, Hh = 40, D = tpWaveDur(), T = TP.data.tracks[TP.track], h = '', off = TP.wave ? TP.off : 0;
+    function X(t) { return Math.max(0, Math.min(W, (t + off) / D * W)).toFixed(1); }
+    if (TP.wave) { h += '<path class="wv" d="' + TP.wave.peaks.map(function (p, i) { var a = Math.max(0.6, p * 17); return 'M' + i + ' ' + (20 - a).toFixed(1) + 'V' + (20 + a).toFixed(1); }).join('') + '"/>'; }
+    else h += '<line class="wl" x1="0" x2="' + W + '" y1="20" y2="20"/>';
+    tpSecs(T).forEach(function (sx) { h += '<line class="ws" x1="' + X(tpTimeAt(sx.a)) + '" x2="' + X(tpTimeAt(sx.a)) + '" y1="2" y2="38"/>'; });
+    T.forEach(function (m, i) { if (m.review_required) h += '<rect class="wr" x="' + X(tpTimeAt(i)) + '" y="34" width="' + Math.max(2, X(tpTimeAt(i + 1)) - X(tpTimeAt(i))).toFixed(1) + '" height="5"/>'; });
+    if (TP.loop) h += '<rect class="wlp" x="' + X(tpTimeAt(TP.loop[0])) + '" y="0" width="' + Math.max(2, X(tpTimeAt(TP.loop[1])) - X(tpTimeAt(TP.loop[0]))).toFixed(1) + '" height="' + Hh + '"/>';
+    h += '<line class="wp" id="tpwpos" x1="0" x2="0" y1="0" y2="' + Hh + '"/>';
+    el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" preserveAspectRatio="none" aria-hidden="true">' + h + '</svg>';
+    el.setAttribute('aria-label', TP.wave ? '음원 파형: 눌러서 그 자리로' : '마디 타임라인: 눌러서 그 자리로');
+    tpWavePos(tpNow());
+  }
+  function tpWavePos(t) {
+    var p = document.getElementById('tpwpos');
+    if (!p || !TP.data) return;
+    var x = Math.max(0, Math.min(600, (t + (TP.wave ? TP.off : 0)) / tpWaveDur() * 600)).toFixed(1);
+    p.setAttribute('x1', x); p.setAttribute('x2', x);
   }
   function tpSecs(T) {
     var out = [];
@@ -3917,7 +4203,7 @@
     return '<button type="button" class="tp-mb" data-tp="seek" data-a="' + i + '" aria-label="' + m.measure + '마디부터"><svg class="tp-m" data-x="' + xs.join(';') + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + h +
       '<rect class="cur" x="0" y="' + (top - 13) + '" width="26" height="' + (5 * g + 26) + '" rx="13" visibility="hidden"/></svg></button>';
   }
-  function tpLoad(id) {
+  function tpLoad(id, note) {
     tpPause();
     tpAtDestroy();
     TP.rig = id; TP.st = 'loading'; TP.data = null; TP.file = ''; TP.aname = ''; TP.loop = null; TP.t = 0; TP.bar = -1; TP.msg = ''; TP.xml = ''; TP.xname = '';
@@ -3926,10 +4212,17 @@
       fdbGet(id + ':audio', function (a) { fdbGet(id + ':xml', function (x) {
         if (TP.rig !== id) return;
         if (x && x.text) { TP.xml = x.text; TP.xname = x.name || 'MusicXML'; }
+        TP.msg = note || '';
+        if (TP.saveFail) { TP.msg = (TP.msg ? TP.msg + ' · ' : '') + '이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)'; TP.saveFail = false; }
+        if (TP.xml && j && j.data) {
+          var bad = tpXmlFits(TP.xml, j.data, j.name, TP.xname);
+          if (bad) { TP.xml = ''; TP.msg = (TP.msg ? TP.msg + ' · ' : '') + '악보(MusicXML)는 이 채보와 맞지 않아 간단 탭으로 표시: ' + bad + ', 같은 zip을 다시 넣기'; }
+        }
         if (j && j.data) { TP.data = j.data; TP.file = j.name || ''; TP.off = Number(j.off) || 0; TP.track = tpTracks(j.data).indexOf(TP.track) >= 0 ? TP.track : tpTracks(j.data)[0]; }
         if (a && a.blob) { TP.aname = a.name || '음원'; TP.aurl = URL.createObjectURL(a.blob); }
         var ae = tpAudio();
         if (TP.aurl) ae.src = TP.aurl; else { ae.removeAttribute('src'); try { ae.load(); } catch (e) { /* empty */ } }
+        tpWaveLoad();
         TP.st = 'ready';
         if (/^#tab--/.test(location.hash)) redraw();
       }); });
@@ -3938,12 +4231,13 @@
   // alphaTab 1.9.0 (MPL-2.0, web/vendor/alphatab): the library is fetched only here; its "alphaTab.net" mark stays visible
   function tpAtLib(cb) {
     if (window.alphaTab && window.alphaTab.AlphaTabApi) return cb(true);
-    if (tpAtLib.st === 'fail') return cb(false);
+    if (tpAtLib.st === 'fail' && Date.now() - (tpAtLib.failAt || 0) < 5000) return cb(false);
+    if (tpAtLib.st === 'fail') { tpAtLib.st = ''; $$('script[data-at]').forEach(function (x) { x.parentNode.removeChild(x); }); }
     (tpAtLib.q = tpAtLib.q || []).push(cb);
     if (tpAtLib.st === 'loading') return;
     tpAtLib.st = 'loading';
-    function fin(ok) { tpAtLib.st = ok ? 'ok' : 'fail'; var q = tpAtLib.q; tpAtLib.q = []; q.forEach(function (f) { f(ok); }); }
-    var sc = document.createElement('script');
+    function fin(ok) { tpAtLib.st = ok ? 'ok' : 'fail'; if (!ok) tpAtLib.failAt = Date.now(); var q = tpAtLib.q; tpAtLib.q = []; q.forEach(function (f) { f(ok); }); }
+    var sc = document.createElement('script'); sc.setAttribute('data-at', '1');
     sc.src = 'vendor/alphatab/alphaTab.min.js';
     sc.onload = function () { fin(!!(window.alphaTab && window.alphaTab.AlphaTabApi)); };
     sc.onerror = function () { fin(false); };
@@ -4006,13 +4300,14 @@
     var vb = bb.visualBounds, x = vb.x + vb.w / 2;
     cur.hidden = false;
     cur.style.left = (x - 13) + 'px'; cur.style.top = (mb.y - 4) + 'px'; cur.style.height = (mb.h + 8) + 'px';
-    TP.curEv = beats.indexOf(hit);
+    TP.curEv = beats.indexOf(hit); TP.atHit = hit;
     if (TP.bar !== mi) {
       TP.bar = mi;
       if (TP.follow && body) body.scrollTo({ top: Math.max(0, mb.y - body.clientHeight * 0.2), behavior: RM.matches || !TP.on ? 'auto' : 'smooth' });
       var lb = document.getElementById('tppos'), T = TP.data.tracks[TP.track];
       if (lb && T[mi]) lb.textContent = T[mi].measure + '/' + T.length + '마디 · ' + tpSecName(T[mi].section);
       $$('#tabp .tp-secs button').forEach(function (x2) { x2.classList.toggle('now', mi >= Number(x2.getAttribute('data-from')) && mi < Number(x2.getAttribute('data-to'))); });
+      var scn2 = document.getElementById('tpscene'); if (scn2) scn2.innerHTML = tpSceneLine(mi);
     }
   }
   function tpAudio() {
@@ -4050,7 +4345,7 @@
   }
   // one bar of clicks once the audio clock really runs (iOS starts it late); then start(); never hangs
   function tpCountIn(ac, start) {
-    var info = tpInfo(), bl = info.bar / info.ts[0] / TP.speed, done = false, gen = TP.gen = (TP.gen || 0) + 1;
+    var info = tpInfo(), bl = tpBarLen(Math.max(0, tpBarAt(TP.t))) / info.ts[0] / TP.speed, done = false, gen = TP.gen = (TP.gen || 0) + 1;
     function go() {
       if (done || gen !== TP.gen) return; done = true;
       var t0 = ac.currentTime + 0.1, k;
@@ -4067,7 +4362,7 @@
   }
   // called from a tap (button, Space, pedal key): iOS only allows starting sound here
   function tpPlay(count) {
-    var a = tpAudio(), info = tpInfo(), beat = info.bar / info.ts[0], ac = audioUnlock(!TP.aurl);
+    var a = tpAudio(), info = tpInfo(), ac = audioUnlock(!TP.aurl), bT = tpBarAt(TP.t), beat = tpBarLen(Math.max(0, bT - 1)) / info.ts[0];
     tpWake(true);
     TP.beat = -1; TP.ev = -1; TP.preUntil = null; TP.msg = '';
     var pre = count && TP.count ? info.ts[0] * beat : 0;
@@ -4154,9 +4449,9 @@
   // clicks for the next 150 ms, each at its own audio-clock time (not at the next screen frame)
   function tpClicks(info, t) {
     var ac = tpAC(); if (!ac) return;
-    var bl = info.bar / info.ts[0], k = Math.max(TP.beat + 1, Math.ceil((t - info.org) / bl - 1e-3), 0), lim = t + 0.15 * TP.speed;
-    if (TP.loop) lim = Math.min(lim, info.org + TP.loop[1] * info.bar - 1e-3);
-    for (; info.org + k * bl < lim; k++) { tpBeep(k % info.ts[0] === 0, ac.currentTime + Math.max(0, (info.org + k * bl - t) / TP.speed)); TP.beat = k; }
+    var nb = info.ts[0], k = Math.max(TP.beat + 1, Math.ceil(tpBarAt(t) * nb - 1e-3), 0), lim = t + 0.15 * TP.speed, bt;
+    if (TP.loop) lim = Math.min(lim, tpTimeAt(TP.loop[1]) - 1e-3);
+    for (; (bt = tpTimeAt(k / nb)) < lim; k++) { tpBeep(k % nb === 0, ac.currentTime + Math.max(0, (bt - t) / TP.speed)); TP.beat = k; }
   }
   function tpWake(on) {
     if (!on) { if (TP.wl) { try { TP.wl.release(); } catch (e) { /* gone */ } } TP.wl = null; return; }
@@ -4164,10 +4459,14 @@
     try { navigator.wakeLock.request('screen').then(function (l) { TP.wl = l; if (l.addEventListener) l.addEventListener('release', function () { TP.wl = null; }); }, function () { /* not allowed here */ }); } catch (e) { /* no wake lock */ }
   }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && document.getElementById('tabp') && TP.data) tpWake(true); });
+  // notes: [{string, fret}] from the JSON (tuned by tpTuning) or MIDI numbers from alphaTab
   function tpPluck(notes) {
     var ac = tpAC(); if (!ac || !notes.length) return;
+    var open = tpTuning();
     notes.forEach(function (n) {
-      var f = 440 * Math.pow(2, (TPOPEN[n.string - 1] + n.fret - 69) / 12), t = ac.currentTime, o = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain();
+      var midi = typeof n === 'number' ? n : (open[n.string - 1] || TPOPEN[n.string - 1]) + Number(n.fret);
+      if (!isFinite(midi)) return; // muted note (x)
+      var f = 440 * Math.pow(2, (midi - 69) / 12), t = ac.currentTime, o = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain();
       o.type = 'sawtooth'; o.frequency.value = f; lp.type = 'lowpass';
       lp.frequency.setValueAtTime(Math.min(f * 7, 9000), t); lp.frequency.exponentialRampToValueAtTime(f * 1.3, t + 0.35);
       g.gain.setValueAtTime(0.11 / Math.sqrt(notes.length), t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.9);
@@ -4179,18 +4478,27 @@
   function tpFrame(still) {
     if (still !== true) TP.raf = 0;
     if (!TP.data || !document.getElementById('tpbody')) return;
-    var info = tpInfo(), T = TP.data.tracks[TP.track], t = tpNow(), b = (t - info.org) / info.bar;
+    var info = tpInfo(), T = TP.data.tracks[TP.track], t = tpNow(), b = tpBarAt(t);
     var inPre = TP.preUntil !== null && TP.preUntil !== undefined && t < TP.preUntil - 0.01;
     if (!inPre && TP.preUntil !== null && TP.preUntil !== undefined) TP.preUntil = null;
-    if (TP.loop && TP.on && !inPre && (b >= TP.loop[1] || b < TP.loop[0] - 0.02)) { tpSeek(info.org + TP.loop[0] * info.bar); b = TP.loop[0]; }
-    if (b >= T.length) { tpPause(); tpSeek(info.org); tpChrome(); return; }
-    var mi = Math.max(0, Math.floor(b)), pos = b < 0 ? -1 : (b - mi) * info.e8;
+    if (TP.loop && TP.on && !inPre && (b >= TP.loop[1] || b < TP.loop[0] - 0.02)) { tpSeek(tpTimeAt(TP.loop[0])); b = TP.loop[0]; }
+    if (b >= T.length) { tpPause(); tpSeek(tpTimeAt(0)); tpChrome(); return; }
+    // bar starts land on a float a hair below the integer (audio clock steps, rounding): 1/1000 bar of slack
+    var mi = Math.max(0, Math.floor(b + 1e-3)), pos = b < -1e-3 ? -1 : Math.max(0, (b - mi) * info.e8);
+    tpWavePos(t);
     if (TP.on && TP.click && (!TP.aurl || inPre)) tpClicks(info, t);
     tpDraw(mi, pos);
     if (TP.on && TP.pluck && pos >= 0) {
-      var key = mi + ':' + TP.curEv, e = (T[mi].events || [])[TP.curEv];
-      if (key !== TP.ev && e && !e.tie && !e.continuation) tpPluck(e.notes || []);
-      TP.ev = key;
+      if (TP.at) {
+        // alphaTab beats are not the JSON events (rests, ties, voices): sound what alphaTab shows
+        var hb = TP.atHit, hk = hb ? 'a' + hb.id : '';
+        if (hb && hk !== TP.ev && !hb.isRest) tpPluck(hb.notes.filter(function (n) { return !n.isTieDestination; }).map(function (n) { return n.realValue; }));
+        TP.ev = hk;
+      } else {
+        var key = mi + ':' + TP.curEv, e = (T[mi].events || [])[TP.curEv];
+        if (key !== TP.ev && e && !e.tie && !e.continuation) tpPluck(e.notes || []);
+        TP.ev = key;
+      }
     }
     if (TP.on && still !== true) TP.raf = requestAnimationFrame(tpFrame);
   }
@@ -4205,6 +4513,7 @@
       var lb = document.getElementById('tppos'), T = TP.data.tracks[TP.track];
       if (lb) lb.textContent = T[mi].measure + '/' + T.length + '마디 · ' + tpSecName(T[mi].section);
       $$('#tabp .tp-secs button').forEach(function (x) { x.classList.toggle('now', mi >= Number(x.getAttribute('data-from')) && mi < Number(x.getAttribute('data-to'))); });
+      var scn = document.getElementById('tpscene'); if (scn) scn.innerHTML = tpSceneLine(mi);
     }
     var cur = svg.querySelector('.cur'), xs = (svg.getAttribute('data-x') || '').split(';'), k, hit = 0;
     if (pos < 0) { cur.setAttribute('visibility', 'hidden'); TP.curEv = -1; return; }
@@ -4224,17 +4533,18 @@
   function tpCmd(c, a) {
     var info = TP.data ? tpInfo() : null, T = TP.data ? TP.data.tracks[TP.track] : null;
     if (c === 'play') { if (TP.on || TP.pre) { tpPause(); tpChrome(); } else tpPlay(true); }
-    else if (c === 'seek' && info) { tpSeek(info.org + Number(a) * info.bar); if (TP.loop && (Number(a) < TP.loop[0] || Number(a) >= TP.loop[1])) TP.loop = null; }
-    else if (c === 'start' && info) tpSeek(info.org + (TP.loop ? TP.loop[0] : 0) * info.bar);
+    else if (c === 'seek' && info) { if (TP.loop && (Number(a) < TP.loop[0] || Number(a) >= TP.loop[1])) TP.loop = null; TP.bar = -1; tpSeek(tpTimeAt(Number(a))); }
+    else if (c === 'start' && info) tpSeek(tpTimeAt(TP.loop ? TP.loop[0] : 0));
     else if ((c === 'sec' || c === 'secstep') && info) {
       var ss = tpSecs(T), j = Number(a);
       if (c === 'secstep') {
         var cb = Math.max(0, TP.bar), ci = 0; ss.forEach(function (x, n) { if (cb >= x.a && cb < x.b) ci = n; });
         j = j > 0 ? Math.min(ss.length - 1, ci + 1) : (cb > ss[ci].a ? ci : Math.max(0, ci - 1));
       }
-      var s = ss[j]; if (s) { if (TP.loop) TP.loop = [s.a, s.b, s.name]; TP.bar = -1; tpSeek(info.org + s.a * info.bar); }
+      var s = ss[j]; if (s) { if (TP.loop) TP.loop = [s.a, s.b, s.name]; TP.bar = -1; tpSeek(tpTimeAt(s.a)); }
     }
     else if (c === 'loop' && info) {
+      setTimeout(tpWaveDraw, 0);
       if (TP.loop) TP.loop = null;
       else { var mi = Math.max(0, TP.bar), hit = tpSecs(T).filter(function (s) { return mi >= s.a && mi < s.b; })[0]; if (hit) TP.loop = [hit.a, hit.b, hit.name]; }
       TP.bar = -1;
@@ -4255,7 +4565,14 @@
     }
     else if (c === 'off') { TP.off = Math.round((TP.off + Number(a)) * 100) / 100; fdbGet(TP.rig + ':json', function (j) { if (j) { j.off = TP.off; fdbSet(TP.rig + ':json', j); } }); tpFrame(true); }
     else if (c === 'sheet') { openSheet('소리·파일', tpSheet()); return; }
-    else if (c === 'clear') { tpPause(); var id = TP.rig; fdbSet(id + ':json', null); fdbSet(id + ':audio', null); closeSheet(); TP.rig = null; tpLoad(id); return; }
+    else if (c === 'clear') { tpPause(); var id = TP.rig; fdbSet(id + ':json', null); fdbSet(id + ':audio', null); fdbSet(id + ':xml', null); closeSheet(); TP.rig = null; tpLoad(id); return; }
+    else if (c === 'abloop' && info) {
+      var nT = T.length, la = Math.round(Number(($('#tpla') || {}).value)), lb2 = Math.round(Number(($('#tplb') || {}).value));
+      if (!(la >= 1 && lb2 >= 1)) { TP.msg = '반복할 마디 번호를 넣기'; tpChrome(); return; }
+      la = Math.max(1, Math.min(nT, la)); lb2 = Math.max(la, Math.min(nT, lb2));
+      TP.loop = [la - 1, lb2, la + '~' + lb2 + '마디']; TP.bar = -1; closeSheet(); tpSeek(tpTimeAt(la - 1)); tpWaveDraw(); tpChrome(); return;
+    }
+    else if (c === 'atretry') { tpAtLib.failAt = 0; closeSheet(); TP.msg = ''; tpAtMount(); return; }
     else if (c === 'clearaudio') { tpPause(); var id2 = TP.rig; fdbSet(id2 + ':audio', null); closeSheet(); TP.rig = null; tpLoad(id2); return; }
     tpChrome();
     if (TPPREF.indexOf(c) >= 0 || c === 'off') { var sb = document.getElementById('sheetbody'); if (sb && $('#sheet').classList.contains('open')) sb.innerHTML = tpSheet(); }
@@ -4280,6 +4597,7 @@
     var k = t.getAttribute('data-k'), p = t.getAttribute('data-fxs'), spec = FXSPEC[k];
     if (!spec) return;
     spec.set[p] = Number(t.value);
+    var vz = document.querySelector('.fx-viz[data-k="' + k + '"]'); if (vz) vz.innerHTML = fxViz(spec);
     if (FXD.key === k && FXD.chain && p !== 'size') FXD.chain.set(p, t.value);
   });
   document.addEventListener('change', function (e) {
@@ -4298,19 +4616,20 @@
   function tpFile(inp) {
     var f = inp.files && inp.files[0], id = TP.rig;
     if (!f || !id) return;
-    if (inp.id === 'tpaud') {
+    if (inp.id === 'tpaud' || inp.id === 'tpaud2') {
       var ext = (/\.([a-z0-9]+)$/i.exec(f.name) || [])[1] || '', mt = f.type || { mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg' }[ext.toLowerCase()] || 'audio/mpeg';
-      fdbSet(id + ':audio', { name: f.name, blob: f.type ? f : new Blob([f], { type: mt }) });
+      fdbSave(id + ':audio', { name: f.name, blob: f.type ? f : new Blob([f], { type: mt }) });
       TP.rig = null; tpLoad(id);
       return;
     }
     function take(text, err, name) {
       var d = null;
       if (!err) { try { d = JSON.parse(text); } catch (x) { err = 'JSON을 읽지 못함'; } }
-      if (!err && !tpTracks(d).length) err = '마디(tracks)가 없는 JSON';
+      var ck = err ? null : tpCheck(d);
+      if (ck && ck.err) err = '채보를 쓸 수 없음: ' + ck.err;
       if (err) { TP.msg = err; var m = document.getElementById('tpmsg'); if (m) m.textContent = err; return; }
-      fdbSet(id + ':json', { name: name || f.name, data: d, off: 0 });
-      TP.msg = ''; TP.rig = null; tpLoad(id);
+      fdbSave(id + ':json', { name: name || f.name, data: d, off: 0 });
+      TP.rig = null; tpLoad(id, ck.warn.length ? '확인: ' + ck.warn.join(' · ') : '');
     }
     var rd = new FileReader();
     if (/\.zip$/i.test(f.name)) {
@@ -4321,14 +4640,14 @@
         if (!j) return take(null, 'zip 안에 채보 JSON이 없음');
         function done() { zipRead(buf, j, function (t, err) { take(t, err, j.name); }); }
         if (!x) { fdbSet(id + ':xml', null); return done(); }
-        zipRead(buf, x, function (t) { if (t && /<score-partwise|<score-timewise/.test(t)) fdbSet(id + ':xml', { name: x.name, text: t }); else fdbSet(id + ':xml', null); done(); });
+        zipRead(buf, x, function (t) { if (t && /<score-partwise|<score-timewise/.test(t)) fdbSave(id + ':xml', { name: x.name, text: t }); else fdbSet(id + ':xml', null); done(); });
       };
       rd.readAsArrayBuffer(f);
     } else if (/\.(musicxml|xml)$/i.test(f.name)) {
       rd.onload = function () {
         var t = String(rd.result);
         if (!/<score-partwise|<score-timewise/.test(t)) { TP.msg = 'MusicXML이 아님'; tpChrome(); return; }
-        fdbSet(id + ':xml', { name: f.name, text: t }); TP.msg = TP.data ? '' : '박자·구간용 채보 JSON(또는 zip)도 넣기'; TP.rig = null; tpLoad(id);
+        fdbSave(id + ':xml', { name: f.name, text: t }); TP.rig = null; tpLoad(id, TP.data ? '' : '박자·구간용 채보 JSON(또는 zip)도 넣기');
       };
       rd.readAsText(f);
     } else { rd.onload = function () { take(String(rd.result), null, f.name); }; rd.readAsText(f); }
@@ -4338,20 +4657,33 @@
     return T.map(function (m, i) { var s = m.section !== prev ? m.section : ''; prev = m.section; return tpSvg(m, i, s, info); }).join('');
   }
   function tpSheet() {
-    var off = (TP.off >= 0 ? '+' : '') + TP.off.toFixed(2);
+    var off = (TP.off >= 0 ? '+' : '') + TP.off.toFixed(2), Tn = TP.data ? TP.data.tracks[TP.track].length : 1, cb = Math.max(0, TP.bar);
+    var la0 = TP.loop ? TP.loop[0] + 1 : cb + 1, lb0 = TP.loop ? TP.loop[1] : Math.min(Tn, cb + 4);
     return '<div class="tp-set">' +
+      '<div class="row tp-ab"><span class="small">구간 반복</span><input type="number" id="tpla" min="1" max="' + Tn + '" value="' + la0 + '" inputmode="numeric" aria-label="반복 시작 마디"><span>~</span><input type="number" id="tplb" min="1" max="' + Tn + '" value="' + lb0 + '" inputmode="numeric" aria-label="반복 끝 마디"><span class="small">마디</span><button type="button" class="btn sm" data-tp="abloop">반복 지정</button></div>' +
       '<div class="row"><button type="button" class="btn sm" data-tp="count" aria-pressed="' + TP.count + '">시작 전 한 마디</button><button type="button" class="btn sm" data-tp="click" aria-pressed="' + TP.click + '">박자 소리</button><button type="button" class="btn sm" data-tp="pluck" aria-pressed="' + TP.pluck + '">탭 음 소리</button><button type="button" class="btn sm" data-tp="follow" aria-pressed="' + TP.follow + '">따라 넘기기</button></div>' +
       '<p class="small mut">박자 소리 · 탭 음: 음원 없을 때 (시작 전 한 마디는 음원이 있어도) · 소리가 안 나면 아이폰 옆 무음 스위치와 음량 확인</p>' +
       '<p class="small">페달 · 키보드: Space 재생 · → 다음 구간 · ← 구간 처음</p>' +
       '<div class="row"><span class="small">음원 맞춤 ' + off + '초</span><button type="button" class="btn sm" data-tp="off" data-a="-0.05">앞으로</button><button type="button" class="btn sm" data-tp="off" data-a="0.05">뒤로</button></div>' +
-      '<div class="row"><button type="button" class="btn sm" data-tp="std" aria-pressed="' + TP.std + '"' + (TP.at ? '' : ' disabled') + '>오선보도 보기</button><span class="small mut">' + (TP.at ? '악보: alphaTab (♪ alphaTab.net 표시는 라이선스상 유지)' : (TP.xml ? '악보: 간단 탭 (alphaTab을 불러오지 못함)' : '악보: 간단 탭 (zip에 MusicXML이 있으면 alphaTab)')) + '</span></div>' +
+      '<div class="row"><button type="button" class="btn sm" data-tp="std" aria-pressed="' + TP.std + '"' + (TP.at ? '' : ' disabled') + '>오선보도 보기</button><span class="small mut">' + (TP.at ? '악보: alphaTab (♪ alphaTab.net 표시는 라이선스상 유지)' : (TP.xml ? '악보: 간단 탭 (alphaTab을 불러오지 못함)' : '악보: 간단 탭 (zip에 MusicXML이 있으면 alphaTab)')) + '</span>' + (TP.xml && !TP.at ? '<button type="button" class="btn sm" data-tp="atretry">악보 다시 불러오기</button>' : '') + '</div>' +
+      '<p class="small mut">튜닝 ' + tpTuning().map(function (m) { return 'C C#D D#E F F#G G#A A#B '.substr((m % 12) * 2, 2).trim() + Math.floor(m / 12 - 1); }).join(' ') + ' (높은 줄부터) · 시간 ' + (TP.data && tpTL().src === 'timeline' ? '마디별 시각' : '고정 템포') + '</p>' +
       '<p class="small">채보 · ' + esc(TP.file || '없음') + (TP.xname ? '<br>악보 · ' + esc(TP.xname) : '') + '<br>음원 · ' + esc(TP.aname || '없음') + '</p>' +
+      '<label class="btn sm tp-pick">채보 바꾸기<input type="file" id="tpjson2" accept=".json,.zip,.musicxml,.xml,application/json,application/zip"></label>' +
       '<label class="btn sm tp-pick">음원 바꾸기<input type="file" id="tpaud2" accept="audio/*,.mp3,.m4a,.wav,.flac,.aac"></label>' +
       (TP.aname ? '<button type="button" class="btn sm" data-tp="clearaudio">음원 빼기</button>' : '') +
       '<button type="button" class="btn sm warn" data-tp="clear">이 곡 파일 모두 지우기</button>' +
       '<p class="small mut">파일은 이 휴대폰 브라우저에만 저장 · 저장소·인터넷에 올리지 않음</p></div>';
   }
-  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'tpaud2') { var i = e.target; i.id = 'tpaud'; closeSheet(); tpFile(i); } });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t && (t.id === 'tpaud2' || t.id === 'tpjson2')) { closeSheet(); tpFile(t); }
+  });
+  document.addEventListener('click', function (e) {
+    var w = e.target.closest && e.target.closest('#tpwave');
+    if (!w || !TP.data) return;
+    var r = w.getBoundingClientRect(), f = (e.clientX - r.left) / r.width, t = f * tpWaveDur() - (TP.wave ? TP.off : 0);
+    tpCmd('seek', String(Math.max(0, Math.min(TP.data.tracks[TP.track].length - 1, Math.floor(tpBarAt(t))))));
+  });
   V.tab = function (p) {
     var r = p[0] && RIG[p[0]];
     if (!r) {
@@ -4378,7 +4710,9 @@
     }
     return '<div class="tabp" id="tabp">' + top +
       '<div class="tp-secs" id="tpsecs" role="group" aria-label="구간으로 가기">' + tpSecChips() + '</div>' +
+      '<div class="tp-scene" id="tpscene" aria-live="polite"></div>' +
       '<div class="tp-body" id="tpbody">' + tpBars() + '</div>' +
+      '<div class="tp-wave" id="tpwave" role="button" tabindex="0"></div>' +
       '<div class="tp-ctl"><button type="button" class="sbtn" data-tp="start" aria-label="처음으로">' + ICON.back + '</button>' +
       '<button type="button" class="sbtn tp-play" data-tp="play" aria-pressed="' + TP.on + '">' + (TP.on ? ICON.pause + '멈춤' : ICON.play + '재생') + '</button>' +
       '<button type="button" class="sbtn" data-tp="loop" aria-pressed="' + !!TP.loop + '">구간 반복</button>' +
@@ -4494,7 +4828,7 @@
     segFade();
     document.body.classList.remove('scrolled'); lastY = 0;
     if (name === 'play') startPlay();
-    if (name === 'tab' && TP.data && document.getElementById('tpbody')) { TP.bar = -1; tpFrame(true); tpChrome(); tpAtMount(); }
+    if (name === 'tab' && TP.data && document.getElementById('tpbody')) { TP.bar = -1; tpWaveDraw(); tpFrame(true); tpChrome(); tpAtMount(); }
     var anchor = UI.docAnchor; UI.docAnchor = '';
     if (name === 'doc' && anchor) {
       var el = document.getElementById(anchor);

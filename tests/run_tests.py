@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run_tests.py v0.10.1 - runs every automated check of the project and writes
+"""run_tests.py v0.12.0 - runs every automated check of the project and writes
 the raw log to tests/results/latest.txt. The validator fixtures (65 small rigs, each
 the BASE rig below with one change) are generated into a temporary folder at run time
 (v0.3.1: tests/fixtures/ and make_fixtures.py were folded into this file).
@@ -22,6 +22,7 @@ Usage: python3 tests/run_tests.py [--skip-web]
 import copy
 import datetime
 import glob
+import hashlib
 import json
 import os
 import platform
@@ -416,11 +417,25 @@ def t9():
            ("%d: %s" % (len(hits), ", ".join(hits[:5]))) if hits else "0")
 
 
+def source_hash():
+    """One hash over the files the web page is built from, so a test log can be matched to any commit."""
+    h = hashlib.sha256()
+    files = [os.path.join(ROOT, "web", "template.html"), os.path.join(ROOT, "web", "app.js")]
+    files += sorted(glob.glob(os.path.join(ROOT, "data", "*.json"))) + sorted(glob.glob(os.path.join(ROOT, "rigs", "*.json")))
+    for f in files:
+        h.update(os.path.relpath(f, ROOT).encode("utf-8"))
+        h.update(open(f, "rb").read())
+    return h.hexdigest()[:16]
+
+
 def main():
+    if "--hash" in sys.argv:
+        print(source_hash())
+        return
     global FIXDIR
     FIXDIR = tempfile.mkdtemp(prefix="flexrig-fixtures-")
     nfix = write_fixtures(FIXDIR)
-    log("# run_tests v0.10.1 log")
+    log("# run_tests v0.12.0 log")
     log("- time (UTC): %s" % datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
     log("- python: %s on %s" % (platform.python_version(), platform.platform()))
     log("- scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered")
@@ -429,6 +444,7 @@ def main():
     import hashlib
     page = os.path.join(ROOT, "web", "index.html")
     log("- web/index.html sha256: %s (%d bytes)" % (hashlib.sha256(open(page, "rb").read()).hexdigest(), os.path.getsize(page)))
+    log("- sources sha256: %s (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)" % source_hash())
     try:
         head = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
         dirty = subprocess.run(["git", "-C", ROOT, "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
