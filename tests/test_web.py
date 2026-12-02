@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.15.1 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.15.2 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -52,6 +52,9 @@ W24 v0.15.0 fretboard and theory: tones spelled by degree, notes on the neck, di
     tuning (Drop D power chord open), scales over a chord, window, tap a note, kept after reload
 W25 v0.15.1 rhythm strokes and design checks: arrows follow the hand (down on the beat side), ghosts, mutes and accents
     drawn, play head moves, tempo and chord, stops when leaving, kept; text on coloured boxes at least 4.5:1, headings in order
+W26 v0.15.2 app-like shell (no zoom, home-screen app, text size), shorter screens (lesson and chain tabs, folded values
+    and chapters, dictionary 40 at a time), pictures (paths, positions, order ladder), tab marks from the JSON on both
+    views (palm mute, let ring, pick direction), JSON/MusicXML disagreement, plain JSON tab
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -161,6 +164,7 @@ def w2(page):
     ok("Hybrid Synth" in txt and "OFF → ON" in txt, "LEMON diff A1→B2 shows synth OFF → ON")
     # LEMON-DT amp now carries the LEMON start values (review finding 3); block notes are shown
     go(page, "#rig--LEMON-DT--blocks")
+    page.evaluate("document.querySelectorAll('#view details.blk-p').forEach(d => d.open = true)")  # values folded under each block (v0.15.2)
     txt = page.inner_text("#view")
     ok("64 BLACK LUX NORM" in txt and "Treble" in txt, "LEMON-DT amp settings shown")
     ok("메모:" in txt, "block notes rendered")
@@ -1867,6 +1871,8 @@ def w23(browser, kw):
     # the demo cards after the engine change (notes per block): gate, auto wah, octave down, cabinet
     for route, n in (("#learn--fx--dyn", 1), ("#learn--fx--wah", 1), ("#learn--fx--pitch", 0), ("#learn--fx--cab", 0)):
         go(page, route)
+        if n:
+            page.click("[data-fxd='%d']" % n)  # the second demo is behind its switch (v0.15.2)
         page.click("[data-fx=play] >> nth=%d" % n)
         page.wait_for_timeout(300)
         ok(page.get_attribute("[data-fx=play] >> nth=%d" % n, "aria-pressed") == "true", "W23 demo still plays: %s" % route)
@@ -2034,6 +2040,85 @@ def w25(browser, kw):
     ctx.close()
 
 
+def w26(browser, kw):
+    """v0.15.2: app-like screen, shorter pages, pictures in place of text, transcription marks and their trust."""
+    import io
+    import zipfile
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    ok("user-scalable=no" in page.get_attribute("meta[name=viewport]", "content") and page.locator("meta[name=apple-mobile-web-app-capable]").count() == 1, "W26 viewport fixed, home-screen app metas")
+    ok(page.evaluate("getComputedStyle(document.documentElement).touchAction") == "pan-x pan-y", "W26 no pinch or double-tap zoom (touch-action)")
+    go(page, "#home")
+    page.click("[data-uiz='1.25']")
+    page.wait_for_timeout(100)
+    ok(page.evaluate("document.documentElement.scrollWidth") <= 391 and page.get_attribute("[data-uiz='1.25']", "aria-pressed") == "true", "W26 text size: larger, no sideways scroll")
+    page.reload()
+    go(page, "#home")
+    ok(page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--uiz').trim()") == "1.25", "W26 text size kept")
+    page.click("[data-uiz='1']")
+    go(page, "#learn--fx--delay")
+    ok(page.evaluate("document.documentElement.scrollHeight") < 844 * 2.5, "W26 a lesson fits in about two screens")
+    page.click("[data-fxtab=knob]")
+    ok(page.is_visible(".fx-pane[data-pane=knob]") and not page.is_visible(".fx-pane[data-pane=how]"), "W26 lesson tabs switch in place")
+    page.click("[data-fxd='1']")
+    ok(page.is_visible(".fx-dw[data-dk='1']") and not page.is_visible(".fx-dw[data-dk='0']"), "W26 demo switch")
+    go(page, "#learn--fx--chain")
+    ok(page.locator("[data-fxcv]").count() == 4, "W26 chain page in four tabs")
+    ok(page.locator(".fx-ladder li").count() == 9 and page.locator(".fx-posl .chainstrip li.on").count() == 8, "W26 order ladder and position strips")
+    page.click("[data-fxcv='1']")
+    ok(page.locator(".fx-pane[data-cvp='1'] .fx-path svg").count() == 5 and "Middle Split 3-4-3: 앞 3" not in page.inner_text(".fx-pane[data-cvp='1']"), "W26 five signal paths drawn (text not repeated)")
+    go(page, "#learn--effects")
+    n0 = page.locator("#view ul.list > li").count()
+    page.click("[data-mmore]")
+    page.wait_for_timeout(100)
+    ok(n0 == 40 and page.locator("#view ul.list > li").count() == 120, "W26 dictionary 40 at a time (%d)" % n0)
+    go(page, "#rig--HYSTERIA--blocks")
+    ok(page.locator("details.blk-p").count() >= 8 and page.locator("details.blk-p[open]").count() == 0, "W26 block values folded")
+    go(page, "#learn--map")
+    ok(page.locator("details.mapch").count() >= 4 and page.locator("details.mapch[open]").count() == 1, "W26 manual map one chapter open")
+    # transcription marks: palm mute, let ring and pick direction drawn from the JSON on the simple tab
+    d = tab_sample()
+    for e in d["tracks"]["Lead"][0]["events"]:
+        e["palm_mute"] = True; e["stroke"] = "down"
+    for e in d["tracks"]["Lead"][1]["events"]:
+        e["let_ring"] = True; e["stroke"] = "up"
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "marks.json", "mimeType": "application/json", "buffer": json.dumps(d).encode("utf-8")}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    pm = page.evaluate("() => [...document.querySelectorAll('.tp-m')[0].querySelectorAll('text.pm')].map(t => t.textContent)")
+    ok(pm == ["P.M."] and page.evaluate("document.querySelectorAll('.tp-m')[0].querySelectorAll('line.pml').length") == 1, "W26 palm mute label and its span on the simple tab")
+    ok(page.evaluate("[...document.querySelectorAll('.tp-m')[1].querySelectorAll('text.pm')].map(t => t.textContent).join()") == "let ring", "W26 let ring span")
+    ok(page.evaluate("[...document.querySelectorAll('.tp-m')[0].querySelectorAll('text.sk')].map(t => t.textContent).join('')") == "↓↓↓↓" and page.evaluate("[...document.querySelectorAll('.tp-m')[1].querySelectorAll('text.sk')].map(t => t.textContent).join('')") == "↑↑↑↑", "W26 pick direction under the strings")
+    # the score view: palm mute put onto the alphaTab notes; one changed note in the JSON is reported
+    d["tracks"]["Lead"][2]["events"][0]["notes"][0]["fret"] = 9
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("s/s.json", json.dumps(d))
+        z.writestr("s/s.musicxml", tab_sample_xml())
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.set_input_files("#tpjson2", files=[{"name": "s.zip", "mimeType": "application/zip", "buffer": buf.getvalue()}])
+    page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface text').length > 0", timeout=15000)
+    page.wait_for_timeout(800)
+    ok("P.M." in page.evaluate("[...document.querySelectorAll('#tpat .at-surface text')].map(t => t.textContent).join(' ')"), "W26 palm mute shown on the score (not in the MusicXML)")
+    ok("다른 마디: 리드 3" in page.inner_text("#tpmsg"), "W26 bars where JSON and score disagree (%r)" % page.inner_text("#tpmsg")[:120])
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    ok("팜 뮤트 4" in page.inner_text("#sheet") and "리드 3" in page.inner_text("#sheet"), "W26 marks and disagreements listed in the settings")
+    page.click("[data-tp=plain]")
+    page.wait_for_selector(".tp-m", timeout=5000)
+    ok(page.locator("#tpat").count() == 0, "W26 plain JSON tab instead of the score")
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.click("[data-tp=plain]")
+    ok(not errs, "W26 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -2109,6 +2194,7 @@ def main():
             w23(browser, kw)
             w24(browser, kw)
             w25(browser, kw)
+            w26(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

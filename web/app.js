@@ -1,4 +1,4 @@
-/* app.js v0.15.1 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.15.2 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -500,6 +500,7 @@
     return '<h2>Flex Prime 운용 매뉴얼<span class="mut">S01 v5.2.0 기준</span></h2>' +
       '<div class="hgrid"><div class="hc">' + ho(1, gear) + ho(2, nowrig) + ho(7, hp.setlist) + ho(8, hp.env) + '</div>' +
       '<div class="hc">' + ho(3, goals) + ho(4, safety) + ho(5, cue) + ho(6, hp.pend) + ho(9, hp.quick) + ho(10, hp.verify) + '</div></div>' +
+      '<div class="seg zsel" role="group" aria-label="글자 크기">' + UIZ.map(function (z) { return '<button type="button" data-uiz="' + z[0] + '" aria-pressed="' + (uizNow() === z[0]) + '">글자 ' + z[1] + '</button>'; }).join('') + '</div>' +
       '<p class="small mut">매뉴얼 v' + esc(D.meta.version) + ' · 데이터: Rig ' + D.meta.counts.rigs + ', 체크 ' + D.meta.counts.checks + ', 문제 해결 ' + D.meta.counts.troubles + ', 튜토리얼 ' + D.meta.counts.tutorials + ', 모델 ' + D.meta.counts.models + ', 기준 펌웨어 ' + D.meta.fwBase + '</p>';
   };
 
@@ -619,9 +620,9 @@
       '<p class="small">' + sum + '</p><p class="small mut">절별 연습 위치: 가상 기기 · 실습 · 원리 실험 · 튜토리얼 · 07 문서</p>' +
       MANCH.map(function (c) {
         var rows = MAN.filter(function (r) { return c[2].test(r[0]); });
-        return '<section class="card"><h3>' + esc(c[1]) + '</h3><ul class="mmap">' + rows.map(function (r) {
+        return '<details class="card mapch"' + (c === MANCH[0] ? ' open' : '') + '><summary><h3>' + esc(c[1]) + '</h3><span class="small mut">' + rows.length + '절</span></summary><ul class="mmap">' + rows.map(function (r) {
           return '<li><span class="sec">' + esc(r[0]) + '</span><span class="grow"><b>' + esc(r[1]) + '</b><span class="ko">' + esc(r[2]) + '</span><span class="go">' + r[3].map(manLink).join('') + '</span>' + (r[5] ? '<span class="nt">' + linkify(r[5]) + '</span>' : '') + '</span>' + badge(MSTAT[r[4]][0], MSTAT[r[4]][1], MSTAT[r[4]][2]) + '</li>';
-        }).join('') + '</ul></section>';
+        }).join('') + '</ul></details>';
       }).join('');
   }
 
@@ -1130,6 +1131,29 @@
         return '<li><a href="' + H('learn', 'fx', c) + '"><span class="grow"><b>' + esc(L.t) + '</b><br><span class="small mut">' + esc(L.one) + '</span></span>' + ((L.models || []).length ? '<span class="small mut">' + L.models.length + '</span>' : '') + '<span class="chev" aria-hidden="true"></span></a></li>';
       }).join('') + '</ul><p class="small mut">시연음은 휴대폰에서 합성한 원리 소리 · 실제 블록 소리는 기기에서</p>';
   }
+  var FXT = { tab: 'how', dm: {} }, FXSRCN = { arp: '아르페지오', chords: '코드', riff: '리프', lead: '리드' };
+  // switch a lesson's tab or demo in place (the playing demo keeps going unless it is the one hidden)
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-fxtab],[data-fxd],[data-fxcv]');
+    if (!b) return;
+    var root = $('#view');
+    if (b.hasAttribute('data-fxtab')) {
+      FXT.tab = b.getAttribute('data-fxtab');
+      $$('#view [data-fxtab]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      $$('#view .fx-pane[data-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== FXT.tab; });
+    } else if (b.hasAttribute('data-fxd')) {
+      var k = Number(b.getAttribute('data-fxd')), c = b.getAttribute('data-c');
+      FXT.dm[c] = k;
+      if (FXD.key && FXD.key.indexOf(c + ':') === 0 && FXD.key !== c + ':' + k) fxStop();
+      $$('#view [data-fxd]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      $$('#view .fx-dw').forEach(function (p) { p.hidden = Number(p.getAttribute('data-dk')) !== k; });
+    } else {
+      FXCV.tab = Number(b.getAttribute('data-fxcv'));
+      $$('#view [data-fxcv]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      $$('#view .fx-pane[data-cvp]').forEach(function (p) { p.hidden = Number(p.getAttribute('data-cvp')) !== FXCV.tab; });
+    }
+    if (root && b.getBoundingClientRect().top < 0) b.scrollIntoView({ block: 'nearest' });
+  });
   function fxLines(a) { return '<ul class="fx-ul">' + (a || []).map(function (x) { return '<li>' + linkify(x) + '</li>'; }).join('') + '</ul>'; }
   function fxLesson(c) {
     var L = (LES.cats || {})[c];
@@ -1137,18 +1161,21 @@
     var i = (LES.order || []).indexOf(c), prev = LES.order[i - 1], next = LES.order[i + 1];
     var models = (L.models || []).map(function (n) { var m = MODEL[n]; return m ? '<a class="chip" href="' + H('learn', 'model', m.k) + '">' + esc(n) + (ORIG[n] ? ' ·' : '') + '</a>' : '<span class="chip">' + esc(n) + '</span>'; }).join('');
     var recipes = (L.recipes || []).map(function (id) { var t = D.tones.tones.filter(function (x) { return x.id === id; })[0]; return t ? '<a class="chip" href="' + H('learn', 'tone', t.id) + '">' + esc(t.id + ' ' + t.name) + '</a>' : ''; }).join('');
+    var panes = [
+      ['how', '원리', fxLines(L.what)],
+      ['knob', '노브', (L.knobs || []).length ? '<ul class="plist">' + L.knobs.map(function (k) { return '<li><div class="pl-h"><b>' + esc(k[0]) + '</b><span class="pl-v">' + esc(k[2] || '') + '</span></div><p class="pl-m">' + linkify(k[1]) + '</p></li>'; }).join('') + '</ul>' : ''],
+      ['mix', '조합', (L.where ? '<h3 class="sech">체인 위치</h3><p>' + linkify(L.where) + '</p>' : '') + ((L.good || []).length ? '<h3 class="sech">잘 맞는 조합</h3>' + fxLines(L.good) : '') +
+        ((L.bad || []).length ? '<h3 class="sech">피할 조합 · 주의</h3><ul class="tut-warn">' + L.bad.map(function (x) { return '<li>' + linkify(x) + '</li>'; }).join('') + '</ul>' : '')],
+      ['flex', 'Flex Prime', ((L.flex || []).length ? fxLines(L.flex) : '') + (models ? '<h3 class="sech">이 종류의 블록</h3><p class="chips">' + models + '</p><p class="small mut">· 표시 = 원본 장비 카드 있음</p>' : '') +
+        (recipes ? '<h3 class="sech">쓰는 음색 레시피</h3><p class="chips">' + recipes + '</p>' : '') + ((L.src || []).length ? '<p class="small mut" style="margin-top:18px">근거: ' + esc(L.src.join(' · ')) + '</p>' : '')]
+    ].filter(function (p) { return p[2]; });
+    var cur = panes.some(function (p) { return p[0] === FXT.tab; }) ? FXT.tab : panes[0][0], dm = L.demo || [], dk = Math.min(FXT.dm[c] || 0, Math.max(0, dm.length - 1));
     return '<p><a href="#learn--fx">‹ 이펙터 학습</a></p><h2><span class="eyebrow">' + esc(String(i + 1).padStart(2, '0')) + ' / ' + LES.order.length + '</span>' + esc(L.t) + '</h2>' +
       '<p class="tut-lead">' + esc(L.one) + '</p>' +
-      (L.demo || []).map(function (d, k) { return fxReg(c + ':' + k, d); }).join('') +
-      '<h3 class="sech">하는 일</h3>' + fxLines(L.what) +
-      ((L.knobs || []).length ? '<h3 class="sech">노브</h3><ul class="plist">' + L.knobs.map(function (k) { return '<li><div class="pl-h"><b>' + esc(k[0]) + '</b><span class="pl-v">' + esc(k[2] || '') + '</span></div><p class="pl-m">' + linkify(k[1]) + '</p></li>'; }).join('') + '</ul>' : '') +
-      (L.where ? '<h3 class="sech">체인 위치</h3><p>' + linkify(L.where) + '</p>' : '') +
-      ((L.good || []).length ? '<h3 class="sech">잘 맞는 조합</h3>' + fxLines(L.good) : '') +
-      ((L.bad || []).length ? '<h3 class="sech">피할 조합 · 주의</h3><ul class="tut-warn">' + L.bad.map(function (x) { return '<li>' + linkify(x) + '</li>'; }).join('') + '</ul>' : '') +
-      ((L.flex || []).length ? '<h3 class="sech">Flex Prime에서</h3>' + fxLines(L.flex) : '') +
-      (models ? '<h3 class="sech">이 종류의 블록</h3><p class="chips">' + models + '</p><p class="small mut">· 표시 = 원본 장비 카드 있음</p>' : '') +
-      (recipes ? '<h3 class="sech">쓰는 음색 레시피</h3><p class="chips">' + recipes + '</p>' : '') +
-      ((L.src || []).length ? '<p class="small mut" style="margin-top:18px">근거: ' + esc(L.src.join(' · ')) + '</p>' : '') +
+      (dm.length > 1 ? '<div class="seg fx-dsel" role="group" aria-label="시연">' + dm.map(function (d, k) { return '<button type="button" data-fxd="' + k + '" data-c="' + esc(c) + '" aria-pressed="' + (k === dk) + '">시연 ' + (k + 1) + ' · ' + esc(FXSRCN[d.src || 'arp'] || '') + '</button>'; }).join('') + '</div>' : '') +
+      dm.map(function (d, k) { return '<div class="fx-dw" data-dk="' + k + '"' + (k === dk ? '' : ' hidden') + '>' + fxReg(c + ':' + k, d) + '</div>'; }).join('') +
+      '<div class="seg fx-tabs" role="group" aria-label="내용">' + panes.map(function (p) { return '<button type="button" data-fxtab="' + p[0] + '" aria-pressed="' + (p[0] === cur) + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>' +
+      panes.map(function (p) { return '<div class="fx-pane" data-pane="' + p[0] + '"' + (p[0] === cur ? '' : ' hidden') + '>' + p[2] + '</div>'; }).join('') +
       '<div class="row fx-nav">' + (prev ? '<a class="btn" href="' + H('learn', 'fx', prev) + '">‹ ' + esc(LES.cats[prev].t) + '</a>' : '') + (next ? '<a class="btn" href="' + H('learn', 'fx', next) + '">' + esc(LES.cats[next].t) + ' ›</a>' : '<a class="btn" href="#learn--fx--chain">순서 · 직렬 · 병렬 ›</a>') + '</div>';
   }
   function fxFlow(f) {
@@ -1168,18 +1195,76 @@
     });
     return G.filter(function (g) { return g.parts.length; });
   }
+  var FXCV = { tab: 0 }, FXGS = { '순서': '순서', 'Flex Prime 경로 · 병렬 도구': '경로·도구', '병렬 구성 예': '병렬 예', '내 Rig 배선': '내 Rig' };
+  // where one block sits in a short chain, for the parts that compare positions: [block, base chain, place per line]
+  var FXPOS = {
+    '컴프 위치 세 가지': ['컴프', ['드라이브', '앰프', '캐비닛', '딜레이', '리버브'], [0, 3, 'mix']],
+    'EQ 앞과 뒤': ['EQ', ['컴프', '드라이브', '앰프', '캐비닛', '딜레이', '리버브'], [1, 4]],
+    '볼륨 페달 위치': ['볼륨', ['드라이브', '앰프', '캐비닛', '딜레이', '리버브'], [0, 3, 5]]
+  };
+  function fxPosHtml(p) {
+    var spec = FXPOS[p.h];
+    return '<ul class="fx-posl">' + p.lines.map(function (ln, i) {
+      var at = spec[2][i], strip = '';
+      if (at !== undefined) {
+        var arr = spec[1].map(function (x) { return [x, false]; });
+        if (at === 'mix') arr.unshift([spec[0] + ' · Mix 60 %', true]); else arr.splice(at, 0, [spec[0], true]);
+        strip = '<ol class="chainstrip">' + arr.map(function (x) { return '<li' + (x[1] ? ' class="on"' : '') + '>' + esc(x[0]) + '</li>'; }).join('') + '</ol>';
+      }
+      return '<li>' + strip + '<p>' + linkify(ln) + '</p></li>';
+    }).join('') + '</ul>';
+  }
+  // reasons per place, as a ladder from input to output
+  function fxLadder(p) {
+    return '<ol class="fx-ladder">' + p.lines.map(function (ln) { var k = ln.indexOf(': '); return '<li><b>' + esc(k > 0 ? ln.slice(0, k) : '') + '</b><span>' + linkify(k > 0 ? ln.slice(k + 2) : ln) + '</span></li>'; }).join('') + '</ol>';
+  }
+  // the five Flex Prime signal paths drawn from PATHS: slots before the split, the two lanes, slots after
+  function fxPathsHtml(p) {
+    var pics = PATHS.map(function (q) {
+      var w = 15, gap = 4, x = 4, h = '', y0 = 18, ya = 4, yb = 32, k, cols = q.pre + q.split + q.post;
+      var step = Math.min(w + gap, 292 / Math.max(cols, 1)), bw = step - gap;
+      for (k = 0; k < q.pre; k++) { h += '<rect class="pb0" x="' + x.toFixed(1) + '" y="' + y0 + '" width="' + bw.toFixed(1) + '" height="14" rx="3"/>'; x += step; }
+      if (q.split) {
+        var xs = x;
+        h += '<path class="pl" d="M' + (xs - 2).toFixed(1) + ' 25 L' + (xs + 2).toFixed(1) + ' 11 M' + (xs - 2).toFixed(1) + ' 25 L' + (xs + 2).toFixed(1) + ' 39"/>';
+        for (k = 0; k < q.split; k++) { h += '<rect class="pbA" x="' + (x + 4).toFixed(1) + '" y="' + ya + '" width="' + bw.toFixed(1) + '" height="14" rx="3"/><rect class="pbB" x="' + (x + 4).toFixed(1) + '" y="' + yb + '" width="' + bw.toFixed(1) + '" height="14" rx="3"/>'; x += step; }
+        h += '<text class="pt" x="' + (xs + 5).toFixed(1) + '" y="' + (ya + 10.5) + '">A</text><text class="pt" x="' + (xs + 5).toFixed(1) + '" y="' + (yb + 10.5) + '">B</text>';
+        h += '<path class="pl" d="M' + (x + 4).toFixed(1) + ' 11 L' + (x + 8).toFixed(1) + ' 25 M' + (x + 4).toFixed(1) + ' 39 L' + (x + 8).toFixed(1) + ' 25"/>';
+        x += 8;
+      }
+      for (k = 0; k < q.post; k++) { h += '<rect class="pb0" x="' + (x + 2).toFixed(1) + '" y="' + y0 + '" width="' + bw.toFixed(1) + '" height="14" rx="3"/>'; x += step; }
+      var count = q.split ? (q.pre ? '앞 ' + q.pre + ' · ' : '입력부터 ') + '갈래 ' + q.split + ' + ' + q.split + ' · 뒤 ' + q.post : '14칸 직렬';
+      return '<div class="fx-path"><b>' + esc(q.name) + '</b><span class="small mut">' + count + '</span><svg viewBox="0 0 300 50" role="img" aria-label="' + esc(q.name + ': ' + count) + '">' + h + '</svg></div>';
+    }).join('');
+    var rest = p.lines.filter(function (ln) { return !/^(Straight|Middle Split [\d-]+|Immediate Split):/.test(ln); });
+    return '<div class="fx-paths">' + pics + '</div>' + fxLines(rest);
+  }
+  function fxPartHtml(p, fold) {
+    var body = FXPOS[p.h] ? fxPosHtml(p) : (p.h === '각 자리에 두는 이유' ? fxLadder(p) : (p.h === 'Flex Prime 슬롯과 경로 5종' ? fxPathsHtml(p) : fxFlow(p.flow) + fxLines(p.lines)));
+    return fold ? '<details class="card snd fx-part"><summary><span class="grow"><b>' + esc(p.h) + '</b></span></summary><div class="snd-b">' + body + '</div></details>'
+      : '<div class="card fx-part"><h3>' + esc(p.h) + '</h3>' + body + '</div>';
+  }
   function fxChainView() {
-    var C = LES.chain || { t: '순서 · 직렬 · 병렬', parts: [] };
+    var C = LES.chain || { t: '순서 · 직렬 · 병렬', parts: [] }, G = fxGroups(C.parts || []), cur = Math.min(FXCV.tab, G.length - 1);
     return '<p><a href="#learn--fx">‹ 이펙터 학습</a></p><h2>' + esc(C.t) + '</h2>' +
-      fxGroups(C.parts || []).map(function (g) {
-        return '<h3 class="sech">' + esc(g.t) + '</h3>' + g.parts.map(function (p) {
-          return g.fold ? '<details class="card snd fx-part"><summary><span class="grow"><b>' + esc(p.h) + '</b></span></summary><div class="snd-b">' + fxFlow(p.flow) + fxLines(p.lines) + '</div></details>'
-            : '<div class="card fx-part"><h3>' + esc(p.h) + '</h3>' + fxFlow(p.flow) + fxLines(p.lines) + '</div>';
-        }).join('');
-      }).join('') +
+      '<div class="seg fx-tabs" role="group" aria-label="묶음">' + G.map(function (g, k) { return '<button type="button" data-fxcv="' + k + '" aria-pressed="' + (k === cur) + '">' + esc(FXGS[g.t] || g.t) + '</button>'; }).join('') + '</div>' +
+      G.map(function (g, k) { return '<div class="fx-pane" data-cvp="' + k + '"' + (k === cur ? '' : ' hidden') + '>' + g.parts.map(function (p) { return fxPartHtml(p, g.fold); }).join('') + '</div>'; }).join('') +
       '<p><a class="btn" href="#learn--fx--lab">Tone Lab에서 직접 이어 듣기 ›</a></p>' +
       '<p class="small mut">경로·Mix 블록 근거: <a ' + docHref('09_SIGNAL_CHAIN_ENGINEERING.md') + '>09 문서</a> · 07 문서 4장</p>';
   }
+  // ------------------------------------------------------- app-like shell (v0.15.2)
+  ['gesturestart', 'gesturechange'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
+  document.addEventListener('touchmove', function (e) { if (e.scale !== undefined && e.scale !== 1) e.preventDefault(); }, { passive: false });
+  var UIZ = [[1, '보통'], [1.12, '크게'], [1.25, '아주 크게']];
+  function uizSet(z) { try { localStorage.setItem('flexrig.uiz', String(z)); } catch (e) { /* this viewer only */ } document.documentElement.style.setProperty('--uiz', z); }
+  (function () { var z = 1; try { z = Number(localStorage.getItem('flexrig.uiz')) || 1; } catch (e) { /* default */ } if (z !== 1) document.documentElement.style.setProperty('--uiz', z); })();
+  function uizNow() { return Number(getComputedStyle(document.documentElement).getPropertyValue('--uiz')) || 1; }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-uiz]');
+    if (!b) return;
+    uizSet(Number(b.getAttribute('data-uiz')));
+    $$('[data-uiz]').forEach(function (x) { x.setAttribute('aria-pressed', String(Number(x.getAttribute('data-uiz')) === uizNow())); });
+  });
   // ------------------------------------------------------- Tone Lab (v0.14.0)
   // Blocks in order, in series or split in two lanes and mixed, heard on the demo phrases or the user's own DI file.
   // The same principle engine as the demo cards (fxBuild): what order and parallel lanes change, not Flex Prime's sound.
@@ -2027,10 +2112,10 @@
       '<div class="seg">' + MCATS.map(function (c) { return '<button type="button" data-go="' + H('learn', 'effects', c[0]) + '" aria-pressed="' + (c[0] === cat) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
       '<input type="search" id="mq" aria-label="모델 검색" placeholder="모델명·원본 장비 (예: Klon, 4x12, fuzz)" value="' + esc(UI.mq || '') + '" data-cat="' + esc(cat) + '">' +
       (cmpSel.length ? '<p class="row"><span class="small">비교: ' + cmpSel.map(esc).join(' / ') + '</span><a class="btn sm" href="#learn--compare">비교 보기</a><button type="button" class="btn sm" data-cmpclear="1">비우기</button></p>' : '') +
-      '<p class="small mut">' + list.length + '개</p><ul class="list">' + list.slice(0, 200).map(function (m) {
+      '<p class="small mut">' + list.length + '개</p><ul class="list">' + list.slice(0, (UI.mcat === cat + '|' + ql ? UI.mlim : (UI.mlim = 40, UI.mcat = cat + '|' + ql, 40))).map(function (m) {
         return '<li><a href="' + H('learn', 'model', m.k) + '"><span class="grow"><b>' + esc(m.n) + '</b>' + (m.fw ? ' ' + badge('fw ' + m.fw) : '') + (m.vocal ? ' ' + badge('보컬 (Flex 없음)', 'b-hw') : '') +
           '<br><span class="small mut">' + esc(m.i || '—') + '</span></span>' + (m.u.length ? badge(m.u.length + ' Rig', 'b-ok') : '') + '</a></li>';
-      }).join('') + '</ul>' + (list.length > 200 ? '<p class="small mut">200개까지 표시 · 검색어 좁히기</p>' : '');
+      }).join('') + '</ul>' + (list.length > UI.mlim ? '<p><button type="button" class="btn" data-mmore="1">더 보기 (남은 ' + (list.length - UI.mlim) + '개)</button></p>' : '');
   }
   function glossFor(key) {
     var G = D.glossary;
@@ -2076,7 +2161,8 @@
   // ------------------------------------------------------------ rig
   var RIGTABS = [['scene', 'Scene'], ['blocks', '블록'], ['cue', '구간'], ['pedal', '페달·음량'], ['check', '점검']];
   var RIGALIAS = { diff: ['scene', 'rg-diff'], train: ['check', 'rg-train'], level: ['pedal', 'rg-level'] }; // v0.7 routes still open
-  var UI = { scene: {}, bank: {}, diffA: {}, diffB: {}, mq: '', q: '', tq: '', docAnchor: '', exp: 'json' };
+  var UI = { scene: {}, bank: {}, diffA: {}, diffB: {}, mq: '', q: '', tq: '', docAnchor: '', exp: 'json', mlim: 40, mcat: '' };
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-mmore]'); if (!b) return; UI.mlim += 80; redraw(); });
   V.rig = function (p) {
     if (!p[0]) {
       function card(r) {
@@ -2210,7 +2296,7 @@
     return '<p class="small mut">모든 값은 시작값 · 기기 확인 전 ' + badge('UNVERIFIED', 'b-unk') + ' · 범위·키·메모는 블록마다 자세히</p><div class="cardcols">' + r.blocks.map(function (b) {
       return '<div class="card blk"><div class="blk-h"><h3><span class="blk-n">' + b.slot + '</span>' + esc(b.title) + '</h3><button type="button" class="btn sm" data-block="' + b.slot + '" data-side="A">자세히</button></div>' +
         '<p class="blk-role"><b>' + esc(b.ctlLabel) + '</b> · ' + linkify(b.role || '') + '</p>' + (b.note ? '<p class="pl-r">메모: ' + linkify(b.note) + '</p>' : '') +
-        (b.doubling ? '<h4>A</h4>' + paramTable(b.sides.A, b) + '<h4>B</h4>' + paramTable(b.sides.B, b) : paramTable(b.sides.A, b)) + '</div>';
+        '<details class="blk-p"><summary>설정값 보기</summary>' + (b.doubling ? '<h4>A</h4>' + paramTable(b.sides.A, b) + '<h4>B</h4>' + paramTable(b.sides.B, b) : paramTable(b.sides.A, b)) + '</details></div>';
     }).join('') + '</div>' + (r.io ? '<div class="card"><h3>입력·출력</h3>' + ['input', 'output'].map(function (k) {
       return (r.io[k] || []).map(function (s) { return '<div class="small"><b>' + esc(s.label) + '</b> ' + esc(fv(s.value) + ' ' + (s.unit || '')) + (s.note ? ' · ' + esc(s.note) : '') + '</div>'; }).join('');
     }).join('') + '</div>' : '');
@@ -4777,7 +4863,7 @@
   // Both stay in this browser (IndexedDB); nothing goes to the repository or the internet. The cursor follows the
   // audio clock, or an internal clock (with a click and a plucked tab sound) when there is no audio.
   var TP = { rig: null, st: 'idle', data: null, file: '', aname: '', aurl: '', track: '', speed: 1, loop: null, off: 0, on: false, t: 0, s0: 0, raf: 0, bar: -1, beat: -1, ev: -1, click: true, pluck: false, follow: true, count: true, std: false, pre: 0, q: [], wl: null, msg: '', mem: {}, xml: '', at: null, atReady: false };
-  var TPPREF = ['click', 'pluck', 'follow', 'count', 'std'];
+  var TPPREF = ['click', 'pluck', 'follow', 'count', 'std', 'plain'];
   try { var tpp = JSON.parse(localStorage.getItem('flexrig.tp') || '{}'); TPPREF.forEach(function (k) { if (typeof tpp[k] === 'boolean') TP[k] = tpp[k]; }); } catch (e) { /* defaults */ }
   function tpSavePref() { try { var o = {}; TPPREF.forEach(function (k) { o[k] = TP[k]; }); localStorage.setItem('flexrig.tp', JSON.stringify(o)); } catch (e) { /* this viewer only */ } }
   var TPOPEN = [64, 59, 55, 50, 45, 40];
@@ -5066,7 +5152,7 @@
   function tpSecName(s) { var m = String(s || '').match(/^(.*?)(\s+\d+)?$/); return (TPKO[m[1]] || m[1] || '—') + (m[2] || ''); }
   // one bar as SVG at the size of a phone tab viewer: six lines, fret numbers on their beat, a capsule cursor
   function tpSvg(m, i, sec, info) {
-    var W = 360, top = 38, g = 22, H = top + g * 5 + 26, lead = i === 0, x0 = lead ? 36 : 14, x1 = W - 10, sp = (x1 - x0) / info.e8, cum = 0, h = '', pm = [], xs = [], s;
+    var W = 360, top = 38, g = 22, H = top + g * 5 + 46, lead = i === 0, x0 = lead ? 36 : 14, x1 = W - 10, sp = (x1 - x0) / info.e8, cum = 0, h = '', ev = [], xs = [], s;
     h += '<text class="mn" x="2" y="12">' + m.measure + '</text>' + (sec ? '<text class="sc" x="' + (lead ? 36 : 24) + '" y="12">' + esc(tpSecName(sec)) + '</text>' : '');
     (m.chords || []).forEach(function (c) { h += '<text class="ch" x="' + (x0 + (c.offset_eighths || 0) * sp + 2).toFixed(1) + '" y="27">' + esc(c.label) + '</text>'; });
     for (s = 0; s < 6; s++) h += '<line x1="' + (lead ? 30 : 0) + '" x2="' + W + '" y1="' + (top + s * g) + '" y2="' + (top + s * g) + '"/>' + (lead ? '<text class="sn" x="13" y="' + (top + s * g + 4) + '">' + 'EBGDAE'.charAt(s) + '</text>' : '');
@@ -5079,12 +5165,24 @@
         var y = top + (n.string - 1) * g, t = e.harmonic ? '<' + n.fret + '>' : String(n.fret), w = 8 + t.length * 8.4 + (tie ? 9 : 0);
         h += '<rect class="nb" x="' + (cx - w / 2).toFixed(1) + '" y="' + (y - 9) + '" width="' + w.toFixed(1) + '" height="18" rx="4"' + (ckc ? ' style="stroke:' + ckc + ';stroke-width:2"' : '') + '/>' +
           '<text class="fn' + (tie ? ' tie' : '') + '" x="' + cx.toFixed(1) + '" y="' + (y + 6) + '"' + (ckc ? ' style="fill:' + ckc + '"' : '') + '>' + esc(tie ? '(' + t + ')' : t) + '</text>' +
-          (e.bend ? '<text class="bd" x="' + (cx + w / 2 + 1).toFixed(1) + '" y="' + (y - 3) + '">↗</text>' : '');
+          ((e.bend ? '↗' : '') + (e.vibrato ? '~' : '') + (e.slide ? '/' : '') + (e.pull_off ? 'p' : '') ? '<text class="bd" x="' + (cx + w / 2 + 1).toFixed(1) + '" y="' + (y - 3) + '">' + (e.bend ? '↗' : '') + (e.vibrato ? '~' : '') + (e.slide ? '/' : '') + (e.pull_off ? 'p' : '') + '</text>' : '') +
+          (e.staccato ? '<circle class="stc" cx="' + cx.toFixed(1) + '" cy="' + (y + 13) + '" r="1.8"/>' : '');
       });
-      if (e.palm_mute) pm.push(cx);
+      if ((e.notes || []).length) ev.push({ x: cx, pm: !!e.palm_mute, lr: !!e.let_ring, sk: e.stroke });
       cum += d;
     });
-    if (pm.length) h += '<text class="pm" x="' + (pm[0] - 8).toFixed(1) + '" y="' + (top + 5 * g + 19) + '">P.M.</text>';
+    // pick direction under the strings; palm mute and let ring as a label with a dashed line over the events they cover
+    var yb = top + 5 * g;
+    ev.forEach(function (q) { if (q.sk) h += '<text class="sk" x="' + q.x.toFixed(1) + '" y="' + (yb + 25) + '" text-anchor="middle">' + (q.sk === 'up' ? '↑' : '↓') + '</text>'; });
+    [['pm', 'P.M.'], ['lr', 'let ring']].forEach(function (kd) {
+      for (var a = 0; a < ev.length; a++) {
+        if (!ev[a][kd[0]]) continue;
+        var b = a; while (b + 1 < ev.length && ev[b + 1][kd[0]]) b++;
+        var lw = kd[1].length * 6.2;
+        h += '<text class="pm" x="' + (ev[a].x - 8).toFixed(1) + '" y="' + (yb + 40) + '">' + kd[1] + '</text>' + (ev[b].x + 6 > ev[a].x - 8 + lw + 4 ? '<line class="pml" x1="' + (ev[a].x - 8 + lw + 3).toFixed(1) + '" x2="' + (ev[b].x + 6).toFixed(1) + '" y1="' + (yb + 37) + '" y2="' + (yb + 37) + '"/>' : '');
+        a = b;
+      }
+    });
     return '<button type="button" class="tp-mb" data-tp="seek" data-a="' + i + '" aria-label="' + m.measure + '마디부터"><svg class="tp-m" data-x="' + xs.join(';') + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + h +
       '<rect class="cur" x="0" y="' + (top - 13) + '" width="26" height="' + (5 * g + 26) + '" rx="13" visibility="hidden"/></svg></button>';
   }
@@ -5138,9 +5236,11 @@
     var k = String(TP.track || '').toLowerCase(), i = names.findIndex(function (n) { return k && n.indexOf(k) >= 0; });
     return i >= 0 ? i : Math.max(0, tpTracks(TP.data).indexOf(TP.track));
   }
+  // JSON note by note onto the score (alphaTab): review colours, the playing marks a MusicXML export often leaves out
+  // (palm mute, let ring, staccato, vibrato, pick direction), and the bars where the two files hold different notes
   function tpAtColor(score) {
-    var M = window.alphaTab && window.alphaTab.model, ck = tpChecks();
-    if (!M || !M.NoteStyle || !ck.any) return;
+    var M = window.alphaTab && window.alphaTab.model, ck = tpChecks(), diff = [];
+    if (!M) return;
     var names = score.tracks.map(function (t) { return String(t.name || '').toLowerCase(); }), open = tpTuning();
     tpTracks(TP.data).forEach(function (k, ki) {
       var ti = names.findIndex(function (n) { return n.indexOf(k.toLowerCase()) >= 0; });
@@ -5149,7 +5249,7 @@
       if (!tr) return;
       var st0 = tr.staves[0], nS = (st0.tuning && st0.tuning.length) || open.length;
       TP.data.tracks[k].forEach(function (m, mi) {
-        var bar = tr.staves[0].bars[mi], pool = [];
+        var bar = tr.staves[0].bars[mi], pool = [], miss = 0;
         if (!bar) return;
         bar.voices.forEach(function (v) { v.beats.forEach(function (b) { b.notes.forEach(function (n) { n.style = undefined; pool.push(n); }); }); });
         (m.events || []).forEach(function (e, ei) {
@@ -5157,18 +5257,42 @@
             var midi = tpMidi(open, n), as = nS + 1 - n.string;
             var j = pool.findIndex(function (x) { return x.realValue === midi && x.string === as; });
             if (j < 0) j = pool.findIndex(function (x) { return x.realValue === midi; });
-            if (j < 0) return;
-            var an = pool.splice(j, 1)[0], col = n.audio_check ? tpCkColor(tpCkKey(k, mi, ei, ni), n.audio_check.status) : '';
-            if (!col) return;
+            if (j < 0) j = pool.findIndex(function (x) { return x.string === as && x.fret === Number(n.fret); });
+            if (j < 0) { miss++; return; }
+            var an = pool.splice(j, 1)[0], col = ck.any && n.audio_check ? tpCkColor(tpCkKey(k, mi, ei, ni), n.audio_check.status) : '';
+            tpAtTech(M, an, e);
+            if (!col || !M.NoteStyle) return;
             try { an.style = new M.NoteStyle(); an.style.colors.set(M.NoteSubElement.GuitarTabFretNumber, M.Color.fromJson(col)); an.style.colors.set(M.NoteSubElement.StandardNotationNoteHead, M.Color.fromJson(col)); } catch (x) { /* older build */ }
           });
         });
+        if (miss || pool.length) diff.push([k, tpMno(m, mi)]);
       });
     });
+    TP.atDiff = diff;
+  }
+  function tpAtTech(M, an, e) {
+    try {
+      if (e.palm_mute) an.isPalmMute = true;
+      if (e.let_ring) an.isLetRing = true;
+      if (e.staccato) an.isStaccato = true;
+      if (e.vibrato && !an.vibrato) an.vibrato = M.VibratoType ? M.VibratoType.Slight : 1;
+      if (e.stroke && an.beat && !an.beat.pickStroke) an.beat.pickStroke = e.stroke === 'up' ? (M.PickStroke ? M.PickStroke.Up : 1) : (M.PickStroke ? M.PickStroke.Down : 2);
+    } catch (x) { /* an older build without the field */ }
+  }
+  // what the JSON marks and where the score disagrees, for the settings sheet and the message line
+  function tpMarks() {
+    var c = { pm: 0, lr: 0, st: 0, vb: 0, sk: 0 };
+    tpTracks(TP.data).forEach(function (k) { TP.data.tracks[k].forEach(function (m) { (m.events || []).forEach(function (e) { if ((e.notes || []).length) { if (e.palm_mute) c.pm++; if (e.let_ring) c.lr++; if (e.staccato) c.st++; if (e.vibrato) c.vb++; if (e.stroke) c.sk++; } }); }); });
+    return c;
+  }
+  function tpDiffText() {
+    var by = {};
+    (TP.atDiff || []).forEach(function (d) { (by[d[0]] = by[d[0]] || []).push(d[1]); });
+    return Object.keys(by).map(function (k) { return ({ Lead: '리드', Rhythm: '리듬' }[k] || k) + ' ' + by[k].join(', '); }).join(' · ');
   }
   function tpAtStaves(score) { score.tracks.forEach(function (t) { t.staves.forEach(function (st) { st.showTablature = true; st.showStandardNotation = !!TP.std; }); }); }
   function tpAtMount() {
-    if (!TP.xml || !TP.data || !document.getElementById('tpbody')) return;
+    if (!TP.xml || !TP.data || TP.plain || !document.getElementById('tpbody')) return;
     tpAtLib(function (ok) {
       var body = document.getElementById('tpbody');
       if (!ok || !body || !TP.xml || document.getElementById('tpat')) return;
@@ -5186,7 +5310,10 @@
         api.updateSettings();
       } catch (e) { tpAtFail(); return; }
       TP.at = api; TP.atReady = false;
-      api.scoreLoaded.on(function (score) { tpAtStaves(score); tpAtColor(score); });
+      api.scoreLoaded.on(function (score) {
+        tpAtStaves(score); tpAtColor(score);
+        if ((TP.atDiff || []).length && TP.atSaid !== TP.file) { TP.atSaid = TP.file; TP.msg = (TP.msg ? TP.msg + ' · ' : '') + '악보(MusicXML)와 JSON의 음이 다른 마디: ' + tpDiffText() + ' · 설정의 간단 탭(JSON 그대로)으로 비교'; tpChrome(); }
+      });
       api.renderStarted.on(function () { TP.atReady = false; });
       api.postRenderFinished.on(function () { if (TP.at !== api) return; TP.atReady = true; TP.bar = -1; tpFrame(true); });
       api.error.on(function () { if (TP.at === api) tpAtFail(); });
@@ -5376,17 +5503,17 @@
   }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && document.getElementById('tabp') && TP.data) tpWake(true); });
   // notes: [{string, fret}] from the JSON (tuned by tpTuning) or MIDI numbers from alphaTab
-  function tpPluck(notes) {
+  function tpPluck(notes, fl) {
     var ac = tpAC(); if (!ac || !notes.length) return;
-    var open = tpTuning();
+    var open = tpTuning(), pm = fl && fl.palm_mute, len = pm ? 0.16 : (fl && fl.staccato ? 0.22 : (fl && fl.let_ring ? 2.2 : 0.9));
     notes.forEach(function (n) {
       var midi = typeof n === 'number' ? n : (open[n.string - 1] || TPOPEN[n.string - 1]) + Number(n.fret);
       if (!isFinite(midi)) return; // muted note (x)
       var f = 440 * Math.pow(2, (midi - 69) / 12), t = ac.currentTime, o = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain();
       o.type = 'sawtooth'; o.frequency.value = f; lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(Math.min(f * 7, 9000), t); lp.frequency.exponentialRampToValueAtTime(f * 1.3, t + 0.35);
-      g.gain.setValueAtTime(0.11 / Math.sqrt(notes.length), t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.9);
-      o.connect(lp); lp.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.95);
+      lp.frequency.setValueAtTime(Math.min(f * (pm ? 2.5 : 7), 9000), t); lp.frequency.exponentialRampToValueAtTime(f * 1.3, t + Math.min(0.35, len));
+      g.gain.setValueAtTime(0.11 / Math.sqrt(notes.length), t); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+      o.connect(lp); lp.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + len + 0.05);
       TP.q.push(o); o.onended = function () { var i = TP.q.indexOf(o); if (i >= 0) TP.q.splice(i, 1); };
     });
   }
@@ -5408,11 +5535,11 @@
       if (TP.at) {
         // alphaTab beats are not the JSON events (rests, ties, voices): sound what alphaTab shows
         var hb = TP.atHit, hk = hb ? 'a' + hb.id : '';
-        if (hb && hk !== TP.ev && !hb.isRest) tpPluck(hb.notes.filter(function (n) { return !n.isTieDestination; }).map(function (n) { return n.realValue; }));
+        if (hb && hk !== TP.ev && !hb.isRest) tpPluck(hb.notes.filter(function (n) { return !n.isTieDestination; }).map(function (n) { return n.realValue; }), { palm_mute: hb.notes.some(function (n) { return n.isPalmMute; }), staccato: hb.notes.some(function (n) { return n.isStaccato; }), let_ring: hb.notes.some(function (n) { return n.isLetRing; }) });
         TP.ev = hk;
       } else {
         var key = mi + ':' + TP.curEv, e = (T[mi].events || [])[TP.curEv];
-        if (key !== TP.ev && e && !e.tie && !e.continuation) tpPluck(e.notes || []);
+        if (key !== TP.ev && e && !e.tie && !e.continuation) tpPluck(e.notes || [], e);
         TP.ev = key;
       }
     }
@@ -5478,6 +5605,7 @@
     else if (TPPREF.indexOf(c) >= 0) {
       TP[c] = !TP[c]; tpSavePref();
       if (c === 'std' && TP.at && TP.at.score) { tpAtStaves(TP.at.score); TP.atReady = false; TP.at.render(); }
+      if (c === 'plain') { tpAtDestroy(); closeSheet(); TP.bar = -1; redraw(); return; }
     }
     else if (c === 'off') { TP.off = Math.round((TP.off + Number(a)) * 100) / 100; fdbGet(TP.rig + ':json', function (j) { if (j) { j.off = TP.off; fdbSet(TP.rig + ':json', j); } }); tpFrame(true); }
     else if (c === 'sheet') { openSheet('소리·파일', tpSheet()); return; }
@@ -5635,8 +5763,10 @@
       '<p class="small mut">박자 소리 · 탭 음: 음원 없을 때 (시작 전 한 마디는 음원이 있어도) · 소리가 안 나면 아이폰 옆 무음 스위치와 음량 확인</p>' +
       '<p class="small">페달 · 키보드: Space 재생 · → 다음 구간 · ← 구간 처음</p>' +
       '<div class="row"><span class="small">음원 맞춤 ' + off + '초</span><button type="button" class="btn sm" data-tp="off" data-a="-0.05">앞으로</button><button type="button" class="btn sm" data-tp="off" data-a="0.05">뒤로</button></div>' +
+      (TP.xml ? '<div class="row"><button type="button" class="btn sm" data-tp="plain" aria-pressed="' + !!TP.plain + '">간단 탭 (JSON 그대로)</button><span class="small mut">악보(MusicXML)가 JSON과 다르거나 표기가 빠질 때 비교</span></div>' : '') +
       '<div class="row"><button type="button" class="btn sm" data-tp="std" aria-pressed="' + TP.std + '"' + (TP.at ? '' : ' disabled') + '>오선보도 보기</button><span class="small mut">' + (TP.at ? '악보: alphaTab (♪ alphaTab.net 표시는 라이선스상 유지)' : (TP.xml ? '악보: 간단 탭 (alphaTab을 불러오지 못함)' : '악보: 간단 탭 (zip에 MusicXML이 있으면 alphaTab)')) + '</span>' + (TP.xml && !TP.at ? '<button type="button" class="btn sm" data-tp="atretry">악보 다시 불러오기</button>' : '') + '</div>' +
       '<p class="small mut">튜닝 ' + tpTuning().map(function (m) { return 'C C#D D#E F F#G G#A A#B '.substr((m % 12) * 2, 2).trim() + Math.floor(m / 12 - 1); }).join(' ') + ' (높은 줄부터) · 시간 ' + (TP.data && tpTL().src === 'timeline' ? '마디별 시각' : '고정 템포') + '</p>' +
+      (TP.data ? (function () { var c = tpMarks(); return '<p class="small mut">탭 표기 (JSON에서): 팜 뮤트 ' + c.pm + ' · 렛 링 ' + c.lr + ' · 피킹 방향 ' + c.sk + ' · 스타카토 ' + c.st + ' · 비브라토 ' + c.vb + (TP.at && (TP.atDiff || []).length ? '<br>악보와 JSON의 음이 다른 마디: ' + esc(tpDiffText()) : (TP.at ? '<br>악보와 JSON의 음: 모든 마디 같음' : '')) + '</p>'; })() : '') +
       '<p class="small">채보 · ' + esc(TP.file || '없음') + (TP.xname ? '<br>악보 · ' + esc(TP.xname) : '') + '<br>음원 · ' + esc(TP.aname || '없음') + '</p>' +
       '<label class="btn sm tp-pick">채보 바꾸기<input type="file" id="tpjson2" accept=".json,.zip,.musicxml,.xml,application/json,application/zip"></label>' +
       '<label class="btn sm tp-pick">음원 바꾸기<input type="file" id="tpaud2" accept="audio/*,.mp3,.m4a,.wav,.flac,.aac"></label>' +
