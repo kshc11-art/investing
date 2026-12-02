@@ -1430,7 +1430,7 @@
       TL.di = { name: name, buf: out, on: tlOnsets(o, buf.sampleRate) };
       TL.msg = '';
       if (keepBlob) { TL.src = 'di'; tlSave(); fdbSave('tonelab:di', { name: name, blob: keepBlob }, tlSay); }
-      if (FXD.key === 'tonelab') tlPlay();
+      if (FXD.key === 'tonelab' && TL.src === 'di') tlPlay();
       tlRender();
     };
     try { var pr = oc.decodeAudioData(data, ok, bad); if (pr && pr.then) pr.then(null, function () { /* bad() said it */ }); } catch (e) { bad(); }
@@ -1859,8 +1859,8 @@
     return b;
   }
   function rhStrum(ac, out, t, tok, notes, sub) {
-    if (RHA.last) { try { RHA.last.gain.setTargetAtTime(0.0001, t, 0.012); } catch (e) { /* gone */ } RHA.last = null; } // the hand stops the last chord
-    if (tok.kind === 'ghost') return;
+    if (tok.kind === 'ghost') return; // the hand passes without touching the strings: the chord keeps ringing
+    if (RHA.last) { try { RHA.last.gain.setTargetAtTime(0.0001, t, 0.012); } catch (e) { /* gone */ } RHA.last = null; } // the next stroke stops the last chord
     var g = ac.createGain(), vol = tok.acc ? 1 : 0.62;
     g.connect(out);
     if (tok.kind === 'mute') {
@@ -1882,15 +1882,16 @@
   function rhPlay() {
     fxStop();
     var ac = audioUnlock(true);
-    if (!ac) return;
+    if (!ac) { var m = document.getElementById('rhmsg'); if (m) m.textContent = '이 브라우저는 소리를 만들 수 없음 (Web Audio 없음)'; return; }
     var P = rhPat(), notes = (RHCH.filter(function (c) { return c[0] === RH.ch; })[0] || RHCH[0])[1].split(' ').map(Number);
     var master = ac.createGain(), lim = ac.createDynamicsCompressor();
     lim.threshold.value = -6; lim.ratio.value = 12; master.gain.value = 0.8; master.connect(lim); lim.connect(ac.destination);
     FXD.master = lim; FXD.mgain = master; FXD.src = []; FXD.key = 'rhythm'; FXD.hash = location.hash;
-    var t0 = ac.currentTime + 0.12, i = 0;
+    var t0 = ac.currentTime + 0.12, i = 0, gen = RH.gen = (RH.gen || 0) + 1;
     RH.t0 = t0; RH.ac = ac; RH.cur = -1;
     var sched = function () {
       var sub = 60 / RH.bpm * 4 / P.n, horizon = ac.currentTime + 0.15;
+      while (t0 < ac.currentTime - 0.01) { t0 += sub; i++; } // a throttled timer (background tab): skip, never play late steps at once
       while (t0 < horizon) {
         var k = i % P.n;
         if (RH.click && k % (P.n / 4) === 0) rhClick(ac, master, t0, k === 0);
@@ -1903,6 +1904,7 @@
     RH.marks = [];
     sched(); FXD.tick = setInterval(sched, 40);
     var draw = function () {
+      if (gen !== RH.gen) return;
       if (FXD.key !== 'rhythm') { rhMark(-1); return; }
       var now = ac.currentTime, k = -1;
       while (RH.marks.length && RH.marks[0][0] <= now) k = RH.marks.shift()[1];
@@ -1929,7 +1931,7 @@
       '<button type="button" class="btn sm" data-rh="click" aria-pressed="' + RH.click + '">박자 소리</button></div>' +
       '<label class="fx-sl rh-bpm"><span>빠르기 <b id="rhbpm">' + RH.bpm + '</b> BPM</span><input type="range" min="40" max="160" step="1" value="' + RH.bpm + '" data-rh="bpm" aria-label="빠르기 (BPM)"></label>' +
       '<div class="seg" role="group" aria-label="코드">' + RHCH.map(function (c) { return '<button type="button" data-rh="ch" data-a="' + c[0] + '" aria-pressed="' + (RH.ch === c[0]) + '">' + esc(c[2]) + '</button>'; }).join('') + '</div>' +
-      '<p class="small mut">교육용 예시 패턴 · 특정 곡의 채보 아님 · 소리는 휴대폰에서 합성</p></div>' +
+      '<p class="small" id="rhmsg" role="status"></p><p class="small mut">교육용 예시 패턴 · 특정 곡의 채보 아님 · 소리는 휴대폰에서 합성</p></div>' +
       '<h3 class="sech">연습 순서</h3><ol class="fx-ul rh-steps"><li>왼손으로 줄을 덮어 모두 뮤트하고 화살표대로 손만 흔들기: 헛손질 칸에서도 손은 멈추지 않음</li><li>박자 소리를 켜고 느리게 (60 BPM 근처) 패턴 그대로 치기</li><li>한 마디를 네 번 연속으로 고르게 치면 5 BPM씩 올리기</li><li>펑크 패턴은 강세(&gt;) 칸만 코드를 꽉 누르고 나머지는 왼손 힘을 빼 뮤트</li></ol>' +
       '<p class="small mut">곡에서 쓸 때: 탭 연습 화면에서 같은 곡을 느리게 틀고 오른손 흐름만 맞춰 보기 (<a href="#tab">탭 연습</a>)</p>';
   }
@@ -2313,7 +2315,7 @@
   function advDefault() { return { ig: 0, og: 0, eq: false, lvl: 0, lo: 'Shelf', hi: 'Shelf', bands: [{ f: 100, g: 0, q: 50 }, { f: 400, g: 0, q: 50 }, { f: 1600, g: 0, q: 50 }, { f: 6000, g: 0, q: 50 }], zoom: 12, mix: 100, inv: false }; }
   var RIGCOL = ['#e5483e', '#e07b2c', '#e9c43b', '#4fd45a', '#2fc6c0', '#2563eb', '#8a4fe0', '#e0559c'];
   // text on a colour block: dark on light colours, white on dark ones (the unit prints RHY dark on orange, LEAD white on blue)
-  function inkOn(hex, k) { var h = String(hex || '').replace('#', ''); if (h.length !== 6) return '#fff'; k = k || 1; var c = [0, 2, 4].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255 * k; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.179 ? '#111214' : '#ffffff'; }
+  function inkOn(hex, k, base) { var h = String(hex || '').replace('#', ''), b = String(base || '#000000').replace('#', ''); if (h.length !== 6) return '#fff'; k = k || 1; var c = [0, 2, 4].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255 * k + parseInt(b.substr(i, 2), 16) / 255 * (1 - k); return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.179 ? '#111214' : '#ffffff'; }
   var LEDCOL = { '빨강': '#e5483e', '주황': '#e07b2c', '노랑': '#e9c43b', '초록': '#4fd45a', '청록': '#2fc6c0', '파랑': '#2563eb', '보라': '#8a4fe0', '분홍': '#e0559c', '하양': '#e8eaed' };
   function none() { return { t: 'none', mode: 'Latch', label: '' }; }
   function tailsOf(ps) { var q = (ps || []).filter(function (x) { return (x.key || x.g) === 'Tails'; })[0]; return q ? q.value !== false : true; }
@@ -4693,7 +4695,7 @@
     var bk = scenePos(x.scene).bank || 'A';
     var dots = [1, 2, 3].map(function (n) {
       var q = r.scenes.filter(function (z) { return z.bank === bk && z.pos === n; })[0], col = q ? (LEDCOL[q.led] || RIGCOL[(n + 3) % 8]) : '#2a2a2e';
-      return '<i class="' + (n === go ? (idle ? 'cur' : 'go') : '') + (hold && n === hold ? ' hold' : '') + '" style="--fc:' + col + ';--fi:' + inkOn(col) + ';--fim:' + inkOn(col, 0.58) + '"><b>FS' + n + '</b><small>' + esc(q ? q.name : '—') + '</small></i>';
+      return '<i class="' + (n === go ? (idle ? 'cur' : 'go') : '') + (hold && n === hold ? ' hold' : '') + '" style="--fc:' + col + ';--fi:' + inkOn(col) + ';--fim:' + inkOn(col, 0.58, '#151412') + '"><b>FS' + n + '</b><small>' + esc(q ? q.name : '—') + '</small></i>';
     }).join('');
     var how = idle ? '누르지 않음' : (fs === 'On Release' ? '뗄 때 전환 · 박자 앞에서 미리' : (fs === 'On Press' ? '밟는 순간 바뀜' : ''));
     return '<div class="press"><span class="fsr" aria-hidden="true">' + dots + '</span><span class="what"><b>' + esc(idle ? act : act + ' → ' + x.scene) + '</b><span>' +

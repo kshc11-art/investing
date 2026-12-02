@@ -1968,6 +1968,12 @@ CONTRAST_JS = """() => {
     const bg = hex(fc).map(v => v * (lit ? 1 : 0.68)), c = rgb(getComputedStyle(e).color);
     out.push([cr(c, bg), 'scene ' + (lit ? 'lit ' : '') + e.textContent.trim().slice(0, 12)]);
   });
+  // the stage strip: the current scene is its colour mixed 58 % with #151412, the next one is the full colour
+  document.querySelectorAll('.press .fsr i.cur, .press .fsr i.go').forEach(e => {
+    const fc = getComputedStyle(e).getPropertyValue('--fc'); if (!fc || !/^\\s*#/.test(fc)) return;
+    const cur = e.classList.contains('cur'), base = [21, 20, 18], bg = hex(fc).map((v, k) => cur ? v * 0.58 + base[k] * 0.42 : v);
+    out.push([cr(rgb(getComputedStyle(e).color), bg), 'stage ' + (cur ? 'cur ' : 'go ') + e.textContent.trim().slice(0, 12)]);
+  });
   return out.filter(x => x[0] < 4.5).map(x => x[0].toFixed(2) + ' ' + x[1]);
 }"""
 
@@ -2013,7 +2019,7 @@ def w25(browser, kw):
     ok(page.input_value("#rhpat") == "funk2" and page.inner_text("#rhbpm") == "120", "W25 choices kept after reload")
     # design: text on coloured boxes (rig tiles, scene buttons) at 4.5:1 or more
     low = []
-    for r in ("#home", "#rig--YOU", "#rig--LEMON", "#rig--HYSTERIA", "#rig--HYSTERIA--blocks", "#rig--MASTER-D"):
+    for r in ("#home", "#rig--YOU", "#rig--LEMON", "#rig--HYSTERIA", "#rig--HYSTERIA--blocks", "#rig--MASTER-D", "#play--MASTER-D", "#play--YOU", "#play--ANNIE", "#play--HYSTERIA"):
         go(page, r)
         page.wait_for_timeout(80)
         low += [r + " " + x for x in page.evaluate(CONTRAST_JS)]
