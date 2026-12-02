@@ -1,10 +1,11 @@
-# flexprime-rig-system v0.13.0
+# flexprime-rig-system v0.13.1
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.13.0** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
+- 상태: **v0.13.1** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
 - **휴대폰 매뉴얼 바로 열기: https://kshc11-art.github.io/investing/** (GitHub Pages, main 브랜치 기준 · 21 문서 1장)
 - 도구 StemSplitter v0.4.0 (앱 버전은 그대로): 기타가 `06_other`로 빠지는 곡 보완(OTHER_AS_GUITAR), 셀 ⑤ 채보 검사: 채보를 원곡과 음 하나씩 대조해 의심 음·코드·운지 제안 (26 문서)
+- v0.13.1: 채보 검토 코드 검토 9건 반영(고친 채보에 이전 결정이 남던 문제, alphaTab 색 위치 등, 26 문서)
 - v0.13.0: 채보 검토: StemSplitter 검사 결과(`*_checked.json`)를 탭 연습에 넣으면 의심 음 색 표시, 검토 목록(제안 음·운지·근거), 채보 맞음·고칠 것·보류 결정 저장과 내보내기 (21 문서 5.3)
 - v0.12.0: 이펙터 시연 카드마다 원리 그림(딜레이 박자 환산, 주파수 곡선, 클리핑 곡선, 컴프 곡선, LFO, 잔향 감쇠 등), 슬라이더를 따라 바뀜 (26 문서)
 - v0.11.0: 탭 연습에 Scene·풋스위치 안내 줄, A-B 반복, 파형 타임라인(구간·재검토 마디·반복 표시, 눌러서 이동) (21 문서 5.3)
@@ -176,6 +177,7 @@ python3 -I tools/models_db.py params <toolkit block-catalog.md> data/flexprime_m
 - 공식 PDF·원본 HTML은 커밋하지 않음 (`.gitignore` 포함, 저작권)
 - 실기 확인 결과는 Issue 1건 = 확인 항목 1개(H-xx, E-xx)로 기록 → 다음 패치에 반영
 - 원본 `.rig` 내보내기 파일은 `samples/` 폴더에 별도 보관 (생성기 개발 자료)
+- 반영 순서 (2026-12-02 사용자 지시): 작업 브랜치에서 버전 완성 → 자동 시험 + 코드 검토 → 지적 수정·재시험 → PR → main 병합까지 진행. 병합이 막히면 PR을 열어 두어 사용자가 GitHub에서 병합
 
 ## 9. 출처·라이선스
 
