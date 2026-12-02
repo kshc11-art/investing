@@ -1,4 +1,4 @@
-/* app.js v0.15.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.15.1 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -458,7 +458,7 @@
     var hr = RIG[REC.ui.rig] || D.rigs[0], hs = sceneByName(hr, hr.savedScene);
     var mini = [1, 2, 3].map(function (pos) {
       var sc = hr.scenes.filter(function (x) { return x.bank === 'A' && x.pos === pos; })[0], col = sc ? (LEDCOL[sc.led] || RIGCOL[(pos + 3) % 8]) : '#3a3d42';
-      return sc ? '<a href="' + H('rig', hr.id) + '" style="--fc:' + col + ';--fi:' + inkOn(col) + '" class="' + (hs && sc.name === hs.name ? 'lit' : '') + '">' + esc(sc.name) + '<small>FS' + pos + '</small></a>' : '<span style="--fc:' + col + '">—<small>FS' + pos + '</small></span>';
+      return sc ? '<a href="' + H('rig', hr.id) + '" style="--fc:' + col + ';--fi:' + inkOn(col, 0.68) + ';--fil:' + inkOn(col) + '" class="' + (hs && sc.name === hs.name ? 'lit' : '') + '">' + esc(sc.name) + '<small>FS' + pos + '</small></a>' : '<span style="--fc:' + col + '">—<small>FS' + pos + '</small></span>';
     }).join('');
     var done = Object.keys(REC.prac).filter(function (k) { return REC.prac[k] && REC.prac[k].st === 'done'; }).length;
     function pd(id) { return !!(REC.prac[id] && REC.prac[id].st === 'done'); }
@@ -514,6 +514,7 @@
     if (p[0] === 'tone' && p[1]) return toneView(p[1]);
     if (p[0] === 'map') return mapView();
     if (p[0] === 'fb') return fbView();
+    if (p[0] === 'rhythm') return rhView();
     if (p[0] === 'sound') return soundView();
     if (p[0] === 'fx') return p[1] === 'chain' ? fxChainView() : (p[1] === 'lab' ? tlView() : (p[1] ? fxLesson(p[1]) : fxList()));
     var cat = p[0] || 'first';
@@ -531,7 +532,7 @@
   function seglearn(cat) {
     return '<div class="seg" role="group" aria-label="분류">' + D.tutorials.order.map(function (c) {
       return '<button type="button" data-go="' + H('learn', c) + '" aria-pressed="' + (c === cat) + '">' + esc(CATS[c]) + '</button>';
-    }).join('') + '<button type="button" data-go="#learn--fx" aria-pressed="' + (cat === 'fx') + '">이펙터 학습</button><button type="button" data-go="#learn--effects" aria-pressed="false">이펙터 사전</button><button type="button" data-go="#learn--fb" aria-pressed="' + (cat === 'fb') + '">지판·이론</button><button type="button" data-go="#learn--map" aria-pressed="' + (cat === 'map') + '">매뉴얼 지도</button></div>';
+    }).join('') + '<button type="button" data-go="#learn--fx" aria-pressed="' + (cat === 'fx') + '">이펙터 학습</button><button type="button" data-go="#learn--effects" aria-pressed="false">이펙터 사전</button><button type="button" data-go="#learn--fb" aria-pressed="' + (cat === 'fb') + '">지판·이론</button><button type="button" data-go="#learn--rhythm" aria-pressed="' + (cat === 'rhythm') + '">리듬</button><button type="button" data-go="#learn--map" aria-pressed="' + (cat === 'map') + '">매뉴얼 지도</button></div>';
   }
   // ------------------------------------------------------------ manual map (S01 v5.2.0 contents → where to learn it here)
   // [section, manual title, what it is, [[label, route or 'doc:<anchor of 07>' or 'doc<NN>:<anchor>']...], status, note]
@@ -701,36 +702,36 @@
     return '<p><a href="#learn--advanced">‹ ' + esc(CATS.advanced) + '</a></p><h2>소리 · 파일<span class="mut">곡 · 캡처 · IR을 기기에 넣고 빼기</span></h2>' +
       card(GICON.song, '곡 따라 치기 · Practice Tool', '구간 반복 · 느리게 · 키 바꾸기',
         path('메뉴 → Practice Tool<br>연주 중: FS1 길게 → FS3 → FS2 길게') +
-        '<h4>곡 넣기</h4>' + chips(['USB Transfer (컴퓨터)', 'Dropbox (Wi-Fi)', 'TIDAL DJ Extension']) +
-        '<h4>화면</h4>' + kv([['Track', '곡 고르기 · X = 빼기'], ['Loop', 'On/Off · 파형 위 노란 화살표로 구간'], ['Tempo', '속도만 (음정 그대로) · ±10%'], ['Pitch', '반음 단위 (속도 그대로)'], ['Volume', '곡 음량']]) +
-        '<h4>발로 조작</h4>' + fsTable +
+        '<h3>곡 넣기</h3>' + chips(['USB Transfer (컴퓨터)', 'Dropbox (Wi-Fi)', 'TIDAL DJ Extension']) +
+        '<h3>화면</h3>' + kv([['Track', '곡 고르기 · X = 빼기'], ['Loop', 'On/Off · 파형 위 노란 화살표로 구간'], ['Tempo', '속도만 (음정 그대로) · ±10%'], ['Pitch', '반음 단위 (속도 그대로)'], ['Volume', '곡 음량']]) +
+        '<h3>발로 조작</h3>' + fsTable +
         '<div class="row snd-go"><a class="btn" href="#tab">' + ICON.tab + '이 앱의 탭 연습</a></div>' +
         '<p class="small mut">같은 음원을 휴대폰에 넣으면 탭이 소리에 맞춰 넘어감 · 지원 형식(MP3 등)은 매뉴얼에 없음 → 실기 확인</p>', true) +
       card(GICON.cloud, '남의 장비 소리 받기 · NAM', 'TONE3000 캡처 50만 개+ · 기기에서 받기',
         '<p class="snd-one">실제 앰프·페달을 머신러닝으로 복제한 파일 (.nam) · 변환 없이 그대로 씀</p>' +
-        '<h4>받기</h4>' + ol(['메뉴 → HeadRush Cloud → 오른쪽 아래 TONE3000', 'QR을 휴대폰으로 찍어 로그인', '검색 → Demo로 듣기 → 다운로드', '빈 슬롯 → NAM → Model']) +
+        '<h3>받기</h3>' + ol(['메뉴 → HeadRush Cloud → 오른쪽 아래 TONE3000', 'QR을 휴대폰으로 찍어 로그인', '검색 → Demo로 듣기 → 다운로드', '빈 슬롯 → NAM → Model']) +
         '<p class="small mut">컴퓨터에서 받은 .nam은 USB Transfer · Dropbox로</p>' +
-        '<h4>값</h4>' + kv([['개수', 'Rig당 A2 Full 2 · A2 Lite 4 · A1 1'], ['Input', '−20~+20 dB · 찌그러짐 양'], ['Output', '−20~+20 dB · 음량만'], ['Output Mode', '캡처에 레벨 정보 있음 → Calibrated<br>없음 → Normalize'], ['Cab', '풀 캡처(스피커 포함) → Cab 빼기<br>DI 캡처 → Cab · IR 필요']]) +
-        '<h4>주의</h4>' + warn(['불러오기 전에 Main 노브 내리기 (캡처마다 음량 차이 큼)', 'NAM이 있는 Rig → Rig 바꿀 때 잔향이 끊김', 'NAM 블록 2개 앞에 스테레오 이펙트 → 자동 Lite']) +
+        '<h3>값</h3>' + kv([['개수', 'Rig당 A2 Full 2 · A2 Lite 4 · A1 1'], ['Input', '−20~+20 dB · 찌그러짐 양'], ['Output', '−20~+20 dB · 음량만'], ['Output Mode', '캡처에 레벨 정보 있음 → Calibrated<br>없음 → Normalize'], ['Cab', '풀 캡처(스피커 포함) → Cab 빼기<br>DI 캡처 → Cab · IR 필요']]) +
+        '<h3>주의</h3>' + warn(['불러오기 전에 Main 노브 내리기 (캡처마다 음량 차이 큼)', 'NAM이 있는 Rig → Rig 바꿀 때 잔향이 끊김', 'NAM 블록 2개 앞에 스테레오 이펙트 → 자동 Lite']) +
         '<div class="row snd-go"><a class="btn" href="' + H('learn', 'tut', 'A04') + '">A04 NAM 블록 쓰기</a></div>') +
       card(GICON.mic, '내 장비 소리 따기 · Clone', '기기 혼자서는 못 땀 · 컴퓨터로 만들어 넣기',
         '<p class="snd-one"><b>기기에 마이크 입력이 없어 캡처 기능도 없음</b> (공식 FAQ) · 만들기는 컴퓨터, 쓰기는 기기</p>' +
-        '<h4>준비물</h4>' + chips(['컴퓨터', 'ReValver (제품 등록 시 제공 · Amp Cloner 포함)', '마이크 프리앰프 있는 오디오 인터페이스', '마이크', '내 앰프나 페달']) +
-        '<h4>순서</h4>' + ol(['ReValver Amp Cloner로 캡처 → 클론 파일 (.ac)', 'USB Transfer로 기기에 복사', '빈 슬롯 → Clone 분류 → Clone File', '톤 스택으로 다듬기 · Amp & Cab 클론은 Cab Off → 내장 Cab이나 IR']) +
-        '<h4>남이 만든 클론</h4>' + kv([['HeadRush Cloud', 'Browse → 필터 clone → 다운로드'], ['SuperClone', '게인 단계별 클론 묶음 · 공장 10개'], ['Prime · Core 클론', 'Flex Prime과 호환']]) +
+        '<h3>준비물</h3>' + chips(['컴퓨터', 'ReValver (제품 등록 시 제공 · Amp Cloner 포함)', '마이크 프리앰프 있는 오디오 인터페이스', '마이크', '내 앰프나 페달']) +
+        '<h3>순서</h3>' + ol(['ReValver Amp Cloner로 캡처 → 클론 파일 (.ac)', 'USB Transfer로 기기에 복사', '빈 슬롯 → Clone 분류 → Clone File', '톤 스택으로 다듬기 · Amp & Cab 클론은 Cab Off → 내장 Cab이나 IR']) +
+        '<h3>남이 만든 클론</h3>' + kv([['HeadRush Cloud', 'Browse → 필터 clone → 다운로드'], ['SuperClone', '게인 단계별 클론 묶음 · 공장 10개'], ['Prime · Core 클론', 'Flex Prime과 호환']]) +
         warn(['Cloud에 올리면 바로 공개 → 백업 용도 아님'])) +
       card(GICON.cab, '캐비닛 바꾸기 · IR', 'WAV 한 장으로 스피커 소리 교체',
         kv([['파일', 'WAV · AIFF · 최대 192 kHz 32-bit'], ['넣는 곳', 'Impulse Responses › User'], ['블록', 'IR 2048 = 온전 · IR 1024 = 가벼움 (CPU 아낌)'], ['한 블록에', '2장까지 (더블링)'], ['조절', 'Gain · HiCut · Lo-Cut · Mix']]) +
         warn(['파일이 없으면 빨간 "?" · 기본 IR로 바뀌지 않음', '리버브 IR은 C-Verb 블록 (Rig당 1개 · 최대 10초)'])) +
       card(GICON.xfer, '파일 옮기기 · USB Transfer', '컴퓨터 ↔ 기기 · 모든 파일이 닿는 길',
         ol(['USB 케이블로 컴퓨터 연결 → 기기 전원', '메뉴 → USB Transfer', '컴퓨터의 "HeadRush" 드라이브에 파일 끌어 넣기', '컴퓨터에서 꺼내기 (Eject)', '기기에서 Sync → 끝날 때까지 전원 유지']) +
-        '<h4>옮길 수 있는 것</h4>' + chips(['Rig', 'Setlist', 'Block Preset', 'Loop', 'Clone', 'IR', '연습 곡', '잠금 화면 그림']) +
+        '<h3>옮길 수 있는 것</h3>' + chips(['Rig', 'Setlist', 'Block Preset', 'Loop', 'Clone', 'IR', '연습 곡', '잠금 화면 그림']) +
         warn(['폴더 · zip은 안 됨 → 파일 하나씩', '바꾼 내용은 바로 반영 · 취소 불가 → 먼저 백업', 'Rig만 옮기면 NAM · IR · Clone은 빠짐 (이름으로만 연결)', 'Dropbox: 기기 Browse에서 불러오기만 (기기 → Dropbox 저장 없음)'])) +
       card(GICON.rec, '녹음 · 리앰프 · USB Audio', '기기를 컴퓨터 오디오 인터페이스로',
         '<table class="snd-fs"><thead><tr><th>채널</th><th>기기 → 컴퓨터</th><th>컴퓨터 → 기기</th></tr></thead><tbody>' +
         '<tr><td>1 · 2</td><td>처리된 소리 L/R</td><td>메인 · 헤드폰으로</td></tr><tr><td>3</td><td rowspan="2">원음 (효과 없음)</td><td>리앰프 입력</td></tr><tr><td>4</td><td>—</td></tr></tbody></table>' +
         kv([['USB Mode', 'Live = 기기 출력도 · DAW = 컴퓨터만 · ReAmp'], ['샘플레이트', '44.1 · 48 · 96 kHz (DAW와 같게)'], ['여는 법', 'Global Settings → USB Audio']]) +
-        '<h4>리앰프</h4>' + ol(['Mode ReAmp → USB Audio On', 'DAW: 녹음된 원음 트랙 출력 → 3', '새 트랙 입력 1/2 (모노면 1) → 녹음']) +
+        '<h3>리앰프</h3>' + ol(['Mode ReAmp → USB Audio On', 'DAW: 녹음된 원음 트랙 출력 → 3', '새 트랙 입력 1/2 (모노면 1) → 녹음']) +
         warn(['Windows는 드라이버 먼저 설치', 'USB Audio를 켜면 잔향 이어짐(Spillover) 꺼짐'])) +
       '<p class="small mut">출처: 공식 매뉴얼 v5.2.0 4.4.2 · 4.14 · 4.15 · 4.17.1 · 18 문서 · 모든 절차 ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</p>';
   }
@@ -939,6 +940,7 @@
     if (FXD.tick) clearInterval(FXD.tick);
     if (FXD.meter) clearInterval(FXD.meter);
     FXD.meter = 0; FXD.lab = null;
+    RHA.last = null;
     FXD.src = null; FXD.chain = null; FXD.tick = 0; FXD.key = ''; FXD.onNote = null; FXD.extra = null; FXD.noise = false; FXD.dryNode = null;
     $$('[data-fx="play"]').forEach(function (b) { b.innerHTML = ICON.play + '듣기'; b.setAttribute('aria-pressed', 'false'); });
     if (wasLab) tlRender();
@@ -1798,6 +1800,166 @@
     if (c === 'kind') { if (FB.mode === 'chord') FB.ch = t.value; else FB.sc = t.value; FB.info = ''; fbSave(); fbRedraw(); }
     else if (c === 'tun') { FB.tun = t.value; FB.info = ''; fbSave(); fbRedraw(); }
   });
+  // ------------------------------------------------------- rhythm strokes (v0.15.1, #learn--rhythm)
+  // Teaching patterns, not transcriptions of any song. One token per subdivision: D/U = strum down/up, d/u = the hand
+  // moves without touching the strings, Dm/Um = muted strum (a "chk"), a trailing > = accent.
+  var RHPAT = [
+    ['du8', '8분 다운·업', 8, 'D U D U D U D U', '박에서 내리고 "앤"에서 올림: 모든 패턴의 바탕'],
+    ['pop', '팝 스트로크', 8, 'D u D U d U D U', '"다운, 다운업, 업다운업": 2박 앞과 3박 앞은 손만 지나감'],
+    ['rock8', '록 8분 다운피킹', 8, 'D D D D D D D D', '모두 다운: 올라올 때 줄을 치지 않아 소리가 고르고 단단함'],
+    ['du16', '16분 다운·업', 16, 'D U D U D U D U D U D U D U D U', '손은 16분으로 계속 움직임: 박마다 다운'],
+    ['funk1', '펑크: 2·4박 코드 + 16분 뮤트', 16, 'Dm Um Dm Um D> Um Dm Um Dm Um Dm Um D> Um Dm Um', '왼손을 살짝 띄워 뮤트하고 2·4박에서만 코드를 눌러 침'],
+    ['funk2', '펑크: 싱코페이션', 16, 'D> u Dm U d U Dm u D u Dm U> d U Dm u', '"앤·아" 쪽 업스트로크가 리듬을 끌고 감: 헛손질도 같은 손 흐름'],
+    ['ska', '스카·레게 오프비트', 8, 'd U> d U> d U> d U>', '박은 비우고 "앤"마다 짧게 업: 친 뒤 바로 왼손으로 끊음']
+  ];
+  var RHCH = [['Em', '40 47 52 55 59 64', 'Em (개방)'], ['Am', '45 52 57 60 64', 'Am (개방)'], ['D', '50 57 62 66', 'D (개방)'], ['E9', '52 56 62 66', 'E9 (펑크, 7프렛)']];
+  var RH = { pat: 'pop', bpm: 80, click: true, ch: 'Em', cur: -1 };
+  (function () {
+    try {
+      var s = JSON.parse(localStorage.getItem('flexrig.rhythm') || 'null');
+      if (!s) return;
+      if (RHPAT.some(function (p) { return p[0] === s.pat; })) RH.pat = s.pat;
+      if (s.bpm >= 40 && s.bpm <= 160) RH.bpm = Math.round(s.bpm);
+      if (typeof s.click === 'boolean') RH.click = s.click;
+      if (RHCH.some(function (c) { return c[0] === s.ch; })) RH.ch = s.ch;
+    } catch (e) { /* defaults */ }
+  })();
+  function rhSave() { try { localStorage.setItem('flexrig.rhythm', JSON.stringify({ pat: RH.pat, bpm: RH.bpm, click: RH.click, ch: RH.ch })); } catch (e) { /* this viewer only */ } }
+  function rhPat() { var p = RHPAT.filter(function (x) { return x[0] === RH.pat; })[0] || RHPAT[0]; return { id: p[0], t: p[1], n: p[2], toks: p[3].split(' '), d: p[4] }; }
+  // a token: {dir: 'D'|'U', hit: strum|mute|ghost, acc}
+  function rhTok(s) { return { dir: s.charAt(0).toUpperCase(), kind: s.charAt(0) === s.charAt(0).toLowerCase() ? 'ghost' : (s.indexOf('m') > 0 ? 'mute' : 'hit'), acc: s.indexOf('>') > 0 }; }
+  function rhCount(n) {
+    var out = [];
+    for (var b = 1; b <= 4; b++) out = out.concat(n === 16 ? [String(b), 'e', '&', 'a'] : [String(b), '&']);
+    return out;
+  }
+  // ---- the grid: counts on top, one arrow per subdivision; ghosts are outlines, mutes carry a cross
+  function rhGrid(P) {
+    var W = 320, cw = (W - 8) / P.n, cnt = rhCount(P.n), h = '';
+    for (var b = 0; b < 4; b++) h += '<rect class="rh-beat" x="' + (4 + b * cw * P.n / 4).toFixed(1) + '" y="0" width="' + (cw * P.n / 4 - 2).toFixed(1) + '" height="96" rx="8"/>';
+    P.toks.forEach(function (s, i) {
+      var t = rhTok(s), cx = 4 + (i + 0.5) * cw, up = t.dir === 'U', y0 = up ? 72 : 36, y1 = up ? 36 : 72, hd = up ? -1 : 1;
+      var cls = 'rh-a ' + t.kind + (t.acc ? ' strong' : '');
+      h += '<g class="rh-c" data-rhi="' + i + '"><rect class="rh-cur" x="' + (cx - cw / 2 + 1).toFixed(1) + '" y="2" width="' + (cw - 2).toFixed(1) + '" height="92" rx="5"/>' +
+        '<text class="rh-n' + (cnt[i].length === 1 && /\d/.test(cnt[i]) ? ' b' : '') + '" x="' + cx.toFixed(1) + '" y="20" text-anchor="middle">' + cnt[i] + '</text>' +
+        '<path class="' + cls + '" d="M' + cx.toFixed(1) + ' ' + y0 + 'L' + cx.toFixed(1) + ' ' + y1 + 'M' + (cx - 6).toFixed(1) + ' ' + (y1 - hd * 8) + 'L' + cx.toFixed(1) + ' ' + y1 + 'L' + (cx + 6).toFixed(1) + ' ' + (y1 - hd * 8) + '"/>' +
+        (t.kind === 'mute' ? '<text class="rh-x" x="' + cx.toFixed(1) + '" y="90" text-anchor="middle">×</text>' : '') +
+        (t.acc ? '<text class="rh-ac" x="' + cx.toFixed(1) + '" y="90" text-anchor="middle">&gt;</text>' : '') + '</g>';
+    });
+    var say = P.toks.map(function (s, i) { var t = rhTok(s); return cnt[i] + ' ' + (t.dir === 'D' ? '다운' : '업') + (t.kind === 'ghost' ? ' 헛손질' : (t.kind === 'mute' ? ' 뮤트' : '')) + (t.acc ? ' 강세' : ''); }).join(', ');
+    return '<svg class="rh-grid" id="rhgrid" viewBox="0 0 ' + W + ' 96" role="img" aria-label="' + esc(P.t + ': ' + say) + '">' + h + '</svg>';
+  }
+  // ---- sound: plucked strings strummed in order (down = low to high), a choked noise burst for a mute, a click per beat
+  var RHA = { mute: null };
+  function rhMuteBuf(ac) {
+    if (RHA.mute && RHA.mute.sampleRate === ac.sampleRate) return RHA.mute;
+    var sr = ac.sampleRate, n = Math.floor(sr * 0.05), b = ac.createBuffer(1, n, sr), d = b.getChannelData(0), lp = 0;
+    for (var i = 0; i < n; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.35; d[i] = lp * Math.exp(-i / (sr * 0.012)) * 0.9; }
+    RHA.mute = b;
+    return b;
+  }
+  function rhStrum(ac, out, t, tok, notes, sub) {
+    if (RHA.last) { try { RHA.last.gain.setTargetAtTime(0.0001, t, 0.012); } catch (e) { /* gone */ } RHA.last = null; } // the hand stops the last chord
+    if (tok.kind === 'ghost') return;
+    var g = ac.createGain(), vol = tok.acc ? 1 : 0.62;
+    g.connect(out);
+    if (tok.kind === 'mute') {
+      var bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.8;
+      var s = ac.createBufferSource(); s.buffer = rhMuteBuf(ac); s.connect(bp); bp.connect(g); g.gain.value = vol * 0.9; s.start(t); FXD.src.push(s);
+      return;
+    }
+    var list = tok.dir === 'D' ? notes : notes.slice().reverse();
+    if (tok.dir === 'U' && list.length > 4) list = list.slice(0, 4); // upstrokes mostly catch the higher strings
+    g.gain.value = vol;
+    list.forEach(function (m, k) { var src = ac.createBufferSource(); src.buffer = fbBuf(ac, m); src.connect(g); src.start(t + k * Math.min(0.012, sub / 10)); FXD.src.push(src); });
+    RHA.last = g;
+  }
+  function rhClick(ac, out, t, first) {
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = first ? 1760 : 1180; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(first ? 0.35 : 0.22, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.06); FXD.src.push(o);
+  }
+  function rhPlay() {
+    fxStop();
+    var ac = audioUnlock(true);
+    if (!ac) return;
+    var P = rhPat(), notes = (RHCH.filter(function (c) { return c[0] === RH.ch; })[0] || RHCH[0])[1].split(' ').map(Number);
+    var master = ac.createGain(), lim = ac.createDynamicsCompressor();
+    lim.threshold.value = -6; lim.ratio.value = 12; master.gain.value = 0.8; master.connect(lim); lim.connect(ac.destination);
+    FXD.master = lim; FXD.mgain = master; FXD.src = []; FXD.key = 'rhythm'; FXD.hash = location.hash;
+    var t0 = ac.currentTime + 0.12, i = 0;
+    RH.t0 = t0; RH.ac = ac; RH.cur = -1;
+    var sched = function () {
+      var sub = 60 / RH.bpm * 4 / P.n, horizon = ac.currentTime + 0.15;
+      while (t0 < horizon) {
+        var k = i % P.n;
+        if (RH.click && k % (P.n / 4) === 0) rhClick(ac, master, t0, k === 0);
+        rhStrum(ac, master, t0, rhTok(P.toks[k]), notes, sub);
+        (RH.marks = RH.marks || []).push([t0, k]);
+        t0 += sub; i++;
+      }
+      if (FXD.src.length > 400) FXD.src = FXD.src.slice(-200); // old sources have ended
+    };
+    RH.marks = [];
+    sched(); FXD.tick = setInterval(sched, 40);
+    var draw = function () {
+      if (FXD.key !== 'rhythm') { rhMark(-1); return; }
+      var now = ac.currentTime, k = -1;
+      while (RH.marks.length && RH.marks[0][0] <= now) k = RH.marks.shift()[1];
+      if (k >= 0) rhMark(k);
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+    $$('[data-fx="play"]').forEach(function (b) { var me = b.getAttribute('data-k') === 'rhythm'; b.innerHTML = me ? ICON.pause + '멈춤' : ICON.play + '듣기'; b.setAttribute('aria-pressed', String(me)); });
+  }
+  function rhMark(k) {
+    if (RH.cur === k) return;
+    RH.cur = k;
+    $$('#rhgrid .rh-c').forEach(function (g) { g.classList.toggle('on', Number(g.getAttribute('data-rhi')) === k); });
+  }
+  function rhView() {
+    var P = rhPat(), on = FXD.key === 'rhythm';
+    return '<h2>리듬 · 스트로크<span class="mut">다운 · 업 · 뮤트 · 헛손질</span></h2>' + seglearn('rhythm') +
+      '<div class="field"><label for="rhpat">패턴</label><select id="rhpat" data-rh="pat">' + RHPAT.map(function (p) { return '<option value="' + p[0] + '"' + (p[0] === P.id ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="card rh-card"><div class="fb-head"><b>' + esc(P.t) + '</b><span class="small mut">' + (P.n === 16 ? '16분' : '8분') + ' · 4/4 한 마디</span></div>' +
+      '<p class="small">' + esc(P.d) + '</p>' +
+      '<div class="rh-wrap">' + rhGrid(P) + '</div>' +
+      '<p class="small mut rh-key">' + [['hit', '치기'], ['ghost', '손만 (헛손질)'], ['mute', '뮤트 ×'], ['hit strong', '강세 &gt;']].map(function (k) { return '<span class="rh-k"><svg viewBox="0 0 12 20" aria-hidden="true"><path class="rh-a ' + k[0] + '" d="M6 2L6 18M1.5 12.5L6 18L10.5 12.5"/></svg>' + k[1] + '</span>'; }).join('') + '</p>' +
+      '<div class="fx-row"><button type="button" class="btn pri" id="rhplay" data-fx="play" data-k="rhythm" aria-pressed="' + on + '">' + (on ? ICON.pause + '멈춤' : ICON.play + '듣기') + '</button>' +
+      '<button type="button" class="btn sm" data-rh="click" aria-pressed="' + RH.click + '">박자 소리</button></div>' +
+      '<label class="fx-sl rh-bpm"><span>빠르기 <b id="rhbpm">' + RH.bpm + '</b> BPM</span><input type="range" min="40" max="160" step="1" value="' + RH.bpm + '" data-rh="bpm" aria-label="빠르기 (BPM)"></label>' +
+      '<div class="seg" role="group" aria-label="코드">' + RHCH.map(function (c) { return '<button type="button" data-rh="ch" data-a="' + c[0] + '" aria-pressed="' + (RH.ch === c[0]) + '">' + esc(c[2]) + '</button>'; }).join('') + '</div>' +
+      '<p class="small mut">교육용 예시 패턴 · 특정 곡의 채보 아님 · 소리는 휴대폰에서 합성</p></div>' +
+      '<h3 class="sech">연습 순서</h3><ol class="fx-ul rh-steps"><li>왼손으로 줄을 덮어 모두 뮤트하고 화살표대로 손만 흔들기: 헛손질 칸에서도 손은 멈추지 않음</li><li>박자 소리를 켜고 느리게 (60 BPM 근처) 패턴 그대로 치기</li><li>한 마디를 네 번 연속으로 고르게 치면 5 BPM씩 올리기</li><li>펑크 패턴은 강세(&gt;) 칸만 코드를 꽉 누르고 나머지는 왼손 힘을 빼 뮤트</li></ol>' +
+      '<p class="small mut">곡에서 쓸 때: 탭 연습 화면에서 같은 곡을 느리게 틀고 오른손 흐름만 맞춰 보기 (<a href="#tab">탭 연습</a>)</p>';
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-rh]');
+    if (!t || t.tagName === 'SELECT' || t.tagName === 'INPUT') return;
+    e.preventDefault();
+    var c = t.getAttribute('data-rh');
+    if (c === 'click') RH.click = !RH.click;
+    else if (c === 'ch') RH.ch = t.getAttribute('data-a');
+    rhSave();
+    var playing = FXD.key === 'rhythm';
+    if (playing && c === 'ch') rhPlay();
+    $$('[data-rh="click"]').forEach(function (b) { b.setAttribute('aria-pressed', String(RH.click)); });
+    $$('[data-rh="ch"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-a') === RH.ch)); });
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t || !t.getAttribute || t.getAttribute('data-rh') !== 'bpm') return;
+    RH.bpm = Number(t.value); rhSave();
+    var b = document.getElementById('rhbpm'); if (b) b.textContent = RH.bpm;
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.getAttribute || t.getAttribute('data-rh') !== 'pat') return;
+    RH.pat = t.value; rhSave();
+    var playing = FXD.key === 'rhythm';
+    redraw();
+    if (playing) rhPlay();
+  });
   // original gear card on a model page
   function origCard(n) {
     var o = ORIG[n];
@@ -1984,7 +2146,7 @@
       var s = r.scenes.filter(function (x) { return x.bank === bank && x.pos === pos; })[0];
       if (!s) return '<button type="button" disabled><span class="tape">빈 칸</span><span class="cap" aria-hidden="true"></span><span class="fsl">FS' + pos + '</span></button>';
       var col = LEDCOL[s.led] || RIGCOL[(pos + 3) % 8];
-      return '<button type="button" data-scene="' + esc(s.name) + '" aria-pressed="' + (s.name === sc.name) + '" aria-label="' + esc('FS' + pos + ' ' + s.name) + '" style="--fc:' + col + ';--fi:' + inkOn(col) + '"><span class="tape">' + esc(s.name) + '</span><span class="cap" aria-hidden="true"></span><span class="fsl">FS' + pos + '</span></button>';
+      return '<button type="button" data-scene="' + esc(s.name) + '" aria-pressed="' + (s.name === sc.name) + '" aria-label="' + esc('FS' + pos + ' ' + s.name) + '" style="--fc:' + col + ';--fi:' + inkOn(col, 0.68) + ';--fil:' + inkOn(col) + '"><span class="tape">' + esc(s.name) + '</span><span class="cap" aria-hidden="true"></span><span class="fsl">FS' + pos + '</span></button>';
     }).join('');
     var tiles = r.blocks.map(function (b) { return tile(r, b, sc); }).join('');
     var on = r.blocks.filter(function (b) { return stateOf(b, sc).cls === 'on'; }).length;
@@ -2151,7 +2313,7 @@
   function advDefault() { return { ig: 0, og: 0, eq: false, lvl: 0, lo: 'Shelf', hi: 'Shelf', bands: [{ f: 100, g: 0, q: 50 }, { f: 400, g: 0, q: 50 }, { f: 1600, g: 0, q: 50 }, { f: 6000, g: 0, q: 50 }], zoom: 12, mix: 100, inv: false }; }
   var RIGCOL = ['#e5483e', '#e07b2c', '#e9c43b', '#4fd45a', '#2fc6c0', '#2563eb', '#8a4fe0', '#e0559c'];
   // text on a colour block: dark on light colours, white on dark ones (the unit prints RHY dark on orange, LEAD white on blue)
-  function inkOn(hex) { var h = String(hex || '').replace('#', ''); if (h.length !== 6) return '#fff'; var c = [0, 2, 4].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.3 ? '#111214' : '#ffffff'; }
+  function inkOn(hex, k) { var h = String(hex || '').replace('#', ''); if (h.length !== 6) return '#fff'; k = k || 1; var c = [0, 2, 4].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255 * k; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] > 0.179 ? '#111214' : '#ffffff'; }
   var LEDCOL = { '빨강': '#e5483e', '주황': '#e07b2c', '노랑': '#e9c43b', '초록': '#4fd45a', '청록': '#2fc6c0', '파랑': '#2563eb', '보라': '#8a4fe0', '분홍': '#e0559c', '하양': '#e8eaed' };
   function none() { return { t: 'none', mode: 'Latch', label: '' }; }
   function tailsOf(ps) { var q = (ps || []).filter(function (x) { return (x.key || x.g) === 'Tails'; })[0]; return q ? q.value !== false : true; }
@@ -2717,7 +2879,7 @@
     return '<div class="s-fs">' + [1, 2, 3].map(function (n) {
       var f = fsInfo(n) || { l: '' };
       var col = f.col || '#3a3d42';
-      return '<div class="s-fsb' + (f.lit ? ' lit' : '') + (Date.now() - (DV.bankAt || 0) < 1500 && !overlay() ? ' chg' : '') + '" style="--fc:' + col + ';--fi:' + inkOn(col) + '"><span class="s-fsn">' + (f.sub ? esc(f.sub) : 'FS' + n) + '</span><b>' + esc(f.l || '') + '</b>' + (f.h ? '<span class="s-fsh">길게 ' + esc(f.h) + '</span>' : '') + '</div>';
+      return '<div class="s-fsb' + (f.lit ? ' lit' : '') + (Date.now() - (DV.bankAt || 0) < 1500 && !overlay() ? ' chg' : '') + '" style="--fc:' + col + ';--fi:' + inkOn(col) + ';--fiu:' + inkOn(col, 0.7) + '"><span class="s-fsn">' + (f.sub ? esc(f.sub) : 'FS' + n) + '</span><b>' + esc(f.l || '') + '</b>' + (f.h ? '<span class="s-fsh">길게 ' + esc(f.h) + '</span>' : '') + '</div>';
     }).join('') + '</div>';
   }
   var ABBR = { 'Chord Wham': 'WHAM', 'Octaves': 'OCT', 'Octaves Up': 'OCT+', 'Graphic EQ': 'GEQ', 'Para EQ': 'PEQ', 'Stereo Doubler': 'DBL', 'Tape Echo': 'TAPE', 'BBD Delay': 'BBD', 'Eleven Reverb': 'ELVN', 'AIR Reverb': 'AIR', 'Drop Tune': 'DROP',
@@ -4531,7 +4693,7 @@
     var bk = scenePos(x.scene).bank || 'A';
     var dots = [1, 2, 3].map(function (n) {
       var q = r.scenes.filter(function (z) { return z.bank === bk && z.pos === n; })[0], col = q ? (LEDCOL[q.led] || RIGCOL[(n + 3) % 8]) : '#2a2a2e';
-      return '<i class="' + (n === go ? (idle ? 'cur' : 'go') : '') + (hold && n === hold ? ' hold' : '') + '" style="--fc:' + col + ';--fi:' + inkOn(col) + '"><b>FS' + n + '</b><small>' + esc(q ? q.name : '—') + '</small></i>';
+      return '<i class="' + (n === go ? (idle ? 'cur' : 'go') : '') + (hold && n === hold ? ' hold' : '') + '" style="--fc:' + col + ';--fi:' + inkOn(col) + ';--fim:' + inkOn(col, 0.58) + '"><b>FS' + n + '</b><small>' + esc(q ? q.name : '—') + '</small></i>';
     }).join('');
     var how = idle ? '누르지 않음' : (fs === 'On Release' ? '뗄 때 전환 · 박자 앞에서 미리' : (fs === 'On Press' ? '밟는 순간 바뀜' : ''));
     return '<div class="press"><span class="fsr" aria-hidden="true">' + dots + '</span><span class="what"><b>' + esc(idle ? act : act + ' → ' + x.scene) + '</b><span>' +
@@ -5357,7 +5519,7 @@
     var t = e.target.closest && e.target.closest('[data-fx]');
     if (!t) return;
     var k = t.getAttribute('data-k');
-    if (t.getAttribute('data-fx') === 'play') { if (FXD.key === k) fxStop(); else if (FXSPEC[k]) { FXD.hash = location.hash; fxPlay(k, FXSPEC[k]); } else if (k === 'tonelab') tlPlay(); }
+    if (t.getAttribute('data-fx') === 'play') { if (FXD.key === k) fxStop(); else if (FXSPEC[k]) { FXD.hash = location.hash; fxPlay(k, FXSPEC[k]); } else if (k === 'tonelab') tlPlay(); else if (k === 'rhythm') rhPlay(); }
     else if (t.getAttribute('data-fx') === 'ab') fxAB(t.getAttribute('data-a') === '1');
   });
   document.addEventListener('input', function (e) {
@@ -5507,9 +5669,9 @@
     if (TP.st !== 'ready') return '<div class="tabp" id="tabp">' + top + '<p class="mut tp-wait">불러오는 중…</p></div>';
     if (!TP.data) {
       return '<div class="tabp" id="tabp">' + top + '<div class="tp-load">' +
-        '<h3>채보 파일 넣기</h3><p>채보 zip, 또는 그 안의 JSON</p>' +
+        '<h2>채보 파일 넣기</h2><p>채보 zip, 또는 그 안의 JSON</p>' +
         '<label class="btn pri tp-pick">' + ICON.send + '채보 고르기<input type="file" id="tpjson" accept=".json,.zip,.musicxml,.xml,application/json,application/zip"></label>' +
-        '<h3>음원 넣기 <span class="mut small">선택</span></h3><p>원곡이나 기타를 뺀 반주(StemSplitter 결과). 없으면 박자 소리로 진행</p>' +
+        '<h2>음원 넣기 <span class="mut small">선택</span></h2><p>원곡이나 기타를 뺀 반주(StemSplitter 결과). 없으면 박자 소리로 진행</p>' +
         '<label class="btn tp-pick">음원 고르기<input type="file" id="tpaud" accept="audio/*,.mp3,.m4a,.wav,.flac,.aac"></label>' +
         '<p class="small mut">' + (TP.aname ? '음원 · ' + esc(TP.aname) + '<br>' : '') + '파일은 이 휴대폰 브라우저에만 저장 · 저장소·인터넷에 올리지 않음</p><p class="small" id="tpmsg" role="status">' + esc(TP.msg || '') + '</p>' +
         '<a class="tp-dev" href="#learn--sound">' + GICON.song + '<span><b>기기 Practice Tool에 같은 음원 넣기</b><br><span class="small mut">USB Transfer · Dropbox · 발로 구간 반복</span></span></a></div></div>';
