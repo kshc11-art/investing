@@ -925,6 +925,7 @@
     sched(); FXD.tick = setInterval(sched, 100);
   }
   function fxStop() {
+    var wasLab = FXD.key === 'tonelab';
     (FXD.src || []).forEach(function (s) { try { s.stop(); } catch (e) { /* gone */ } });
     if (FXD.chain) FXD.chain.stop();
     if (FXD.master) {
@@ -939,6 +940,7 @@
     FXD.meter = 0; FXD.lab = null;
     FXD.src = null; FXD.chain = null; FXD.tick = 0; FXD.key = ''; FXD.onNote = null; FXD.extra = null; FXD.noise = false; FXD.dryNode = null;
     $$('[data-fx="play"]').forEach(function (b) { b.innerHTML = ICON.play + '듣기'; b.setAttribute('aria-pressed', 'false'); });
+    if (wasLab) tlRender();
   }
   // play demo `key` (lesson id + index) in a loop; the A/B switch crossfades dry and effect
   function fxPlay(key, spec) {
@@ -1354,35 +1356,65 @@
     }
     return out;
   }
+  // a WAV: header and the first `secs` of samples only (sizes patched), read without loading the rest of the file
+  function tlWavCut(f, secs, done) {
+    var r1 = new FileReader();
+    r1.onload = function () {
+      var ab = r1.result, v = new DataView(ab), p = 12, rate = 0, align = 1;
+      if (ab.byteLength < 44 || v.getUint32(0, false) !== 0x52494646 || v.getUint32(8, false) !== 0x57415645) return done(null);
+      while (p + 8 <= ab.byteLength) {
+        var id = v.getUint32(p, false), sz = v.getUint32(p + 4, true);
+        if (id === 0x666d7420 && p + 22 <= ab.byteLength) { rate = v.getUint32(p + 16, true); align = v.getUint16(p + 20, true) || 1; }
+        if (id === 0x64617461) {
+          if (!rate) return done(null);
+          var keep = Math.min(sz, f.size - p - 8, Math.floor(secs * rate / align) * align), r2 = new FileReader();
+          r2.onload = function () { var out = r2.result, w = new DataView(out); w.setUint32(4, out.byteLength - 8, true); w.setUint32(p + 4, keep, true); done(out); };
+          r2.onerror = function () { done(null); };
+          r2.readAsArrayBuffer(f.slice(0, p + 8 + keep));
+          return;
+        }
+        p += 8 + sz + (sz % 2);
+      }
+      done(null);
+    };
+    r1.onerror = function () { done(null); };
+    r1.readAsArrayBuffer(f.slice(0, 65536));
+  }
   function tlDiFile(f, fresh, name) {
     var C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     name = name || f.name || '내 파일';
     if (!C) { tlSay('이 브라우저는 파일 소리를 읽지 못함'); return; }
     tlSay('파일 읽는 중: ' + name);
-    var fr = new FileReader();
-    fr.onload = function () {
-      var oc = null;
-      try { oc = new C(1, 1, 44100); } catch (e) { tlSay('파일 소리를 읽지 못함'); return; }
-      var bad = function () { tlSay('소리 파일로 읽지 못함: ' + name); };
-      var ok = function (buf) {
-        var n = Math.min(buf.length, Math.floor(30 * buf.sampleRate)), d = new Float32Array(n), ch = buf.numberOfChannels, i, c, pk = 0;
-        for (c = 0; c < ch; c++) { var s = buf.getChannelData(c); for (i = 0; i < n; i++) d[i] += s[i] / ch; }
-        for (i = 0; i < n; i++) if (Math.abs(d[i]) > pk) pk = Math.abs(d[i]);
-        if (pk < 1e-4) { tlSay('소리가 거의 없는 파일: ' + name); return; }
-        var out = oc.createBuffer(1, n, buf.sampleRate), o = out.getChannelData(0);
-        for (i = 0; i < n; i++) o[i] = d[i] / pk * 0.7;
-        TL.di = { name: name, buf: out, on: tlOnsets(o, buf.sampleRate) };
-        if (fresh) { fdbSave('tonelab:di', { name: name, blob: f }); TL.src = 'di'; tlSave(); }
-        TL.msg = '';
-        if (FXD.key === 'tonelab') tlPlay();
-        tlRender();
-      };
-      try { var pr = oc.decodeAudioData(fr.result, ok, bad); if (pr && pr.then) pr.then(null, function () { /* bad() said it */ }); } catch (e) { bad(); }
+    tlWavCut(f, 30, function (wav) {
+      if (wav) return tlDiDecode(C, wav, fresh ? new Blob([wav], { type: 'audio/wav' }) : null, name);
+      if (f.size > 3 * 1024 * 1024) { tlSay('WAV가 아닌 파일은 3 MB까지 (약 3분): 30초 정도로 잘라서 넣기 · ' + name); return; }
+      var fr = new FileReader();
+      fr.onload = function () { tlDiDecode(C, fr.result, fresh ? f : null, name); };
+      fr.onerror = function () { tlSay('파일을 읽지 못함: ' + name); };
+      fr.readAsArrayBuffer(f);
+    });
+  }
+  function tlDiDecode(C, data, keepBlob, name) {
+    var oc = null;
+    try { oc = new C(1, 1, 44100); } catch (e) { tlSay('파일 소리를 읽지 못함'); return; }
+    var bad = function () { tlSay('소리 파일로 읽지 못함: ' + name); };
+    var ok = function (buf) {
+      var n = Math.min(buf.length, Math.floor(30 * buf.sampleRate)), d = new Float32Array(n), ch = buf.numberOfChannels, i, c, pk = 0;
+      for (c = 0; c < ch; c++) { var s = buf.getChannelData(c); for (i = 0; i < n; i++) d[i] += s[i] / ch; }
+      for (i = 0; i < n; i++) if (Math.abs(d[i]) > pk) pk = Math.abs(d[i]);
+      if (pk < 1e-4) { tlSay('소리가 거의 없는 파일: ' + name); return; }
+      var out = oc.createBuffer(1, n, buf.sampleRate), o = out.getChannelData(0);
+      for (i = 0; i < n; i++) o[i] = d[i] / pk * 0.7;
+      TL.di = { name: name, buf: out, on: tlOnsets(o, buf.sampleRate) };
+      TL.msg = '';
+      if (keepBlob) { TL.src = 'di'; tlSave(); fdbSave('tonelab:di', { name: name, blob: keepBlob }, tlSay); }
+      if (FXD.key === 'tonelab') tlPlay();
+      tlRender();
     };
-    fr.readAsArrayBuffer(f);
+    try { var pr = oc.decodeAudioData(data, ok, bad); if (pr && pr.then) pr.then(null, function () { /* bad() said it */ }); } catch (e) { bad(); }
   }
   function tlDiRestore() {
-    if (TL.diTry) return;
+    if (TL.diTry || TL.di) return;
     TL.diTry = true;
     fdbGet('tonelab:di', function (x) { if (x && x.blob) tlDiFile(x.blob, false, x.name); else if (TL.src === 'di') { TL.src = 'riff'; tlSave(); tlRender(); } });
   }
@@ -1411,20 +1443,20 @@
       var r = FXRANGE[k] || [0, 100, 1], lab = FXLAB[k] || k;
       return '<label class="fx-sl"><span>' + esc(lab) + '</span><input type="range" min="' + r[0] + '" max="' + r[1] + '" step="' + r[2] + '" value="' + b.set[k] + '" data-tls="' + k + '" data-u="' + b.u + '" aria-label="' + esc(lab) + '"></label>';
     }).join('');
-    return '<div class="card tl-ed"><div class="row"><b class="grow">' + esc(T[0]) + ' <span class="small mut">' + (TL.par ? TLLANE[x.k] + ' 줄 ' : '') + (x.i + 1) + '번째</span></b>' + (L ? '<a class="small" href="' + H('learn', 'fx', T[1]) + '">' + esc(L.t) + ' 배우기 ›</a>' : '') + '</div>' +
+    return '<div class="card tl-ed"><div class="row"><b class="grow">' + esc(T[0]) + ' <span class="small mut">' + (TL.par || TL.post.length ? TLLANE[x.k] + ' 줄 ' : '') + (x.i + 1) + '번째</span></b>' + (L ? '<a class="small" href="' + H('learn', 'fx', T[1]) + '">' + esc(L.t) + ' 배우기 ›</a>' : '') + '</div>' +
       '<div class="row"><button type="button" class="btn sm" data-tl="on" aria-pressed="' + b.on + '">' + (b.on ? '켜짐' : '꺼짐') + '</button>' +
       '<button type="button" class="btn sm" data-tl="mv" data-a="-1"' + (x.i === 0 ? ' disabled' : '') + '>‹ 앞으로</button><button type="button" class="btn sm" data-tl="mv" data-a="1"' + (x.i === last ? ' disabled' : '') + '>뒤로 ›</button>' +
       (TL.par ? '<button type="button" class="btn sm" data-tl="lane">다른 줄로</button>' : '') + '<button type="button" class="btn sm warn" data-tl="del">빼기</button></div>' +
       '<div class="fx-sls">' + sl + '</div></div>';
   }
   function tlFlex() {
-    var lanes = TL.par ? ['pre', 'a', 'b', 'post'] : ['pre'], n = 0, rows = '';
+    var lanes = TL.par ? ['pre', 'a', 'b', 'post'] : ['pre', 'post'], n = 0, rows = '';
     lanes.forEach(function (k) {
       TL[k].forEach(function (b) {
         n++;
         var T = TLT[b.id], L = (LES.cats || {})[T[1]] || {};
         var ms = (L.models || []).slice(0, 3).map(function (nm) { var m = MODEL[nm]; return m ? '<a class="chip" href="' + H('learn', 'model', m.k) + '">' + esc(nm) + '</a>' : '<span class="chip">' + esc(nm) + '</span>'; }).join('');
-        rows += '<li><div class="pl-h"><b>' + (TL.par ? TLLANE[k] + ' · ' : '') + esc(T[0]) + (b.on ? '' : ' (꺼짐)') + '</b></div>' + (ms ? '<p class="chips">' + ms + '</p>' : '') + '</li>';
+        rows += '<li><div class="pl-h"><b>' + (TL.par || TL.post.length ? TLLANE[k] + ' · ' : '') + esc(T[0]) + (b.on ? '' : ' (꺼짐)') + '</b></div>' + (ms ? '<p class="chips">' + ms + '</p>' : '') + '</li>';
       });
     });
     var path = TL.par ? '분기 경로 (Immediate · Middle Split 등): 앞 ' + TL.pre.length + ' · A ' + TL.a.length + ' · B ' + TL.b.length + ' · 뒤 ' + TL.post.length + '칸, 갈래별 칸 수는 경로마다 정해져 있음' : 'Straight 경로 (14칸 직렬)';
@@ -1434,7 +1466,7 @@
   }
   function tlChainHtml() {
     var x = tlFind(TL.sel), h = '<h3 class="sech">신호 체인</h3><div class="row tl-par"><button type="button" class="btn sm" data-tl="par" aria-pressed="' + TL.par + '">두 갈래로 나누기 (병렬)</button><span class="small mut">' + (TL.par ? '앞 → A·B 나란히 → 합침 → 뒤' : '입력 → 순서대로 → 출력') + '</span></div>';
-    if (!TL.par) h += tlLane('pre', '직렬');
+    if (!TL.par) h += tlLane('pre', TL.post.length ? '앞' : '직렬') + (TL.post.length ? tlLane('post', '뒤') : '');
     else h += tlLane('pre', '앞') + '<div class="fx-split">' + tlLane('a', 'A') + tlLane('b', 'B') + '</div>' +
       '<div class="fx-merge">합침 (Mix)</div><label class="fx-sl"><span>A ↔ B</span><input type="range" min="0" max="100" step="1" value="' + TL.bal + '" data-tlbal="1" aria-label="A와 B 비율"></label>' + tlLane('post', '뒤');
     if (!TL.par && (TL.a.length || TL.b.length)) h += '<p class="small mut">A·B 갈래 블록 ' + (TL.a.length + TL.b.length) + '개는 병렬을 켜면 다시 쓰임</p>';
@@ -1460,7 +1492,7 @@
     }
   }
   function tlView() {
-    if (TL.src === 'di' && !TL.di) tlDiRestore();
+    tlDiRestore();
     return '<p><a href="#learn--fx">‹ 이펙터 학습</a></p><h2>Tone Lab<span class="mut">블록 조합 · 순서 · 직렬과 병렬</span></h2>' +
       '<p class="tut-lead">같은 연주에 블록을 넣고 순서와 갈래를 바꾸며 무엇이 달라지는지 듣습니다.</p>' +
       '<div class="fx-demo tl-play" id="tlplay">' + tlPlayHtml() + '</div>' +
@@ -1470,7 +1502,7 @@
   }
   function tlCmd(c, a) {
     var x = tlFind(TL.sel), restart = false, rebuild = false;
-    if (c === 'add') { openSheet('블록 넣기 · ' + (TL.par ? TLLANE[a] + ' 줄' : '직렬'), tlAddSheet(a)); return; }
+    if (c === 'add') { openSheet('블록 넣기 · ' + (TL.par || TL.post.length ? TLLANE[a] + ' 줄' : '직렬'), tlAddSheet(a)); return; }
     if (c === 'put') { var p = String(a).split(':'); if (!TL[p[0]] || !TLT[p[1]]) return; var nb = tlNew(p[1]); TL[p[0]].push(nb); TL.sel = nb.u; closeSheet(); rebuild = true; }
     else if (c === 'sel') TL.sel = TL.sel === a ? '' : a;
     else if (c === 'on' && x) { x.b.on = !x.b.on; rebuild = true; }
@@ -1478,7 +1510,7 @@
     else if (c === 'lane' && x) { var order = ['pre', 'a', 'b', 'post'], nk = order[(order.indexOf(x.k) + 1) % 4]; TL[x.k].splice(x.i, 1); TL[nk].push(x.b); rebuild = true; }
     else if (c === 'del' && x) { TL[x.k].splice(x.i, 1); TL.sel = ''; rebuild = true; }
     else if (c === 'opt' && x) { var q = String(a).split(':'); x.b.set[q[0]] = q[1]; if (FXD.key === 'tonelab' && FXD.chain && FXD.chain.by[x.b.u]) FXD.chain.by[x.b.u].set(q[0], q[1]); }
-    else if (c === 'par') { TL.par = !TL.par; if (!TL.par) { TL.pre = TL.pre.concat(TL.post); TL.post = []; if (x && (x.k === 'a' || x.k === 'b')) TL.sel = ''; } rebuild = true; }
+    else if (c === 'par') { TL.par = !TL.par; if (!TL.par && x && (x.k === 'a' || x.k === 'b')) TL.sel = ''; rebuild = true; }
     else if (c === 'preset') { var P = TLPRE[Number(a)]; if (!P) return; var keep = TL.src === 'di' && TL.di; tlLoad(P); if (keep) TL.src = 'di'; TL.msg = '예시: ' + P.t; restart = true; }
     else if (c === 'src') { if (a === 'di' && !TL.di) return; TL.src = a; restart = true; }
     else if (c === 'match') TL.match = !TL.match;
@@ -1491,6 +1523,9 @@
     if (restart && FXD.key === 'tonelab') tlPlay();
     else if (rebuild) tlRebuild();
     tlRender();
+    var to = c === 'put' ? '[data-tl="sel"][data-a="' + TL.sel + '"]' : (c === 'del' && x ? '[data-tl="add"][data-a="' + x.k + '"]' : '');
+    var fe = to && document.querySelector('#tlchain ' + to);
+    if (fe) { try { fe.focus({ preventScroll: true }); } catch (e) { fe.focus(); } }
   }
   document.addEventListener('toggle', function (e) { if (e.target && e.target.classList && e.target.classList.contains('tl-flex')) TL.flexOpen = e.target.open; }, true);
   document.addEventListener('click', function (e) {
@@ -4375,9 +4410,10 @@
     });
   }
   // save and tell the user when this browser could not keep it (it still works until the page is closed)
-  function fdbSave(k, v) {
+  function fdbSave(k, v, fail) {
     fdbSet(k, v, function (ok) {
       if (ok || v === null) return;
+      if (fail) return fail('이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)');
       TP.saveFail = true; // tpLoad may run right after this and would clear the message
       TP.msg = '이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)';
       var m = document.getElementById('tpmsg'); if (m) m.textContent = TP.msg;
