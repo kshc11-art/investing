@@ -1764,7 +1764,7 @@ def w22(browser, kw):
     ctx.close()
 
 
-def pluck_wav(seconds=4, rate=22050):
+def pluck_wav(seconds=4, rate=22050, junk=0):
     """Made-up guitar-like notes (decaying sines, a new note every 0.5 s) as 16-bit WAV."""
     import math
     import struct
@@ -1775,7 +1775,8 @@ def pluck_wav(seconds=4, rate=22050):
             t = i / rate
             out.append(int(16000 * math.exp(-t * 4) * math.sin(2 * math.pi * f * t)))
     data = struct.pack("<%dh" % len(out), *out)
-    return b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data" + struct.pack("<I", len(data)) + data
+    pad = (b"JUNK" + struct.pack("<I", junk) + b"\0" * junk) if junk else b""
+    return b"RIFF" + struct.pack("<I", 36 + len(pad) + len(data)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + pad + b"data" + struct.pack("<I", len(data)) + data
 
 
 def w23(browser, kw):
@@ -1832,6 +1833,9 @@ def w23(browser, kw):
     page.set_input_files("#tldi", files=[{"name": "long_di.wav", "mimeType": "audio/wav", "buffer": pluck_wav(40)}])
     page.wait_for_function("() => /내 파일: long_di\\.wav/.test(document.getElementById('tlplay').innerText)", timeout=8000)
     ok("30.0초" in page.inner_text("#tlplay"), "W23 a long WAV is cut to 30 s before decoding")
+    page.set_input_files("#tldi", files=[{"name": "meta_di.wav", "mimeType": "audio/wav", "buffer": pluck_wav(3, junk=200000)}])
+    page.wait_for_function("() => /내 파일: meta_di\\.wav/.test(document.getElementById('tlplay').innerText)", timeout=8000)
+    ok("3.0초" in page.inner_text("#tlplay"), "W23 a WAV with a large metadata chunk before the samples is read")
     page.set_input_files("#tldi", files=[{"name": "big.mp3", "mimeType": "audio/mpeg", "buffer": b"\xff\xfb" * (1800 * 1024)}])
     page.wait_for_timeout(500)
     ok("3 MB까지" in page.inner_text("#tlmsg"), "W23 a large non-WAV file is refused (%r)" % page.inner_text("#tlmsg"))
@@ -1892,7 +1896,7 @@ def w24(browser, kw):
     page.click("[data-fb=root][data-a='9']")
     ok(tones() == "A R B 2 C ♭3 D 4 E 5 F ♭6 G♯ 7", "W24 A harmonic minor spelled with G♯ (%s)" % tones())
     ok("V E7" in " ".join(page.inner_text(".fb-dia-chips").split()), "W24 harmonic minor V is E7")
-    page.click("[data-fb=go][data-a='chord:9:min']")
+    page.click("[data-fb=go][data-a^='chord:9:min:']")
     shapes = lambda: [" ".join(x.split()) for x in page.locator(".fb-dia p").all_inner_texts()]
     ok(shapes() == ["6번 현 근음 (E 모양) 5 7 7 5 5 5", "5번 현 근음 (A 모양) × 0 2 2 1 0"], "W24 Am shapes (%s)" % shapes())
     page.select_option("#fbkind", "5")
@@ -1914,6 +1918,31 @@ def w24(browser, kw):
     page.reload()
     go(page, "#learn--fb")
     ok(page.inner_text(".fb-head").startswith("Bm7♭5") and page.inner_text(".fb-wl") == "1~5프렛", "W24 choices kept after reload")
+    # review fixes: spelled roots kept through chips, octave of a spelled note, flats for open strings, tone buttons
+    page.click("[data-fb=win][data-a=all]")
+    page.click("[data-fb=mode][data-a=scale]")
+    page.select_option("#fbkind", "maj")
+    page.click("[data-fb=root][data-a='6']")
+    page.click("[data-fb=go][data-a^='chord:1:7']")
+    ok(page.inner_text(".fb-head").startswith("C♯7") and " ".join(page.inner_text(".fb-tones").split()).startswith("C♯ R E♯ 3"), "W24 V of F♯ major opens as C♯7 (%r)" % page.inner_text(".fb-head"))
+    page.click("[data-fb=mode][data-a=scale]")
+    page.select_option("#fbkind", "min")
+    page.click("[data-fb=root][data-a='3']")
+    page.click(".fb-tones [data-fb=tone][data-a='8']")
+    ok(page.inner_text("#fbinfo").startswith("C♭3 · ♭6"), "W24 a spelled note keeps its octave: C♭3 is B2 (%r)" % page.inner_text("#fbinfo"))
+    page.click("[data-fb=root][data-a='4']")
+    ok(page.inner_text("#fbinfo") == "음을 누르면 소리와 자리", "W24 the note readout clears when the root changes")
+    page.select_option("#fbtun", "half")
+    ok("E♭ A♭ D♭ G♭ B♭ E♭" in page.inner_text(".fb-card"), "W24 half step down strings named with flats")
+    page.select_option("#fbtun", "std")
+    # Tone Lab: a saved file that no longer decodes leaves the lab on a demo phrase
+    page.evaluate("""() => new Promise(res => { const rq = indexedDB.open('flexrig-files', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('f'); rq.onerror = () => res(false); rq.onsuccess = () => { const tx = rq.result.transaction('f', 'readwrite');
+      tx.objectStore('f').put({ name: 'broken.wav', blob: new Blob(['not audio'], { type: 'audio/wav' }) }, 'tonelab:di'); tx.oncomplete = () => { rq.result.close(); res(true); }; tx.onerror = () => res(false); }; })""")
+    page.evaluate("() => { const s = JSON.parse(localStorage.getItem('flexrig.tonelab') || '{}'); s.src = 'di'; localStorage.setItem('flexrig.tonelab', JSON.stringify(s)); }")
+    page.reload()
+    go(page, "#learn--fx--lab")
+    page.wait_for_timeout(1200)
+    ok(page.get_attribute("[data-tl=src][data-a=riff]", "aria-pressed") == "true" and "broken.wav" in page.inner_text("#tlmsg"), "W24 broken saved file: back to a phrase, said why (%r)" % page.inner_text("#tlmsg"))
     ok(not errs, "W24 page errors: %s" % errs[:3])
     ctx.close()
 
