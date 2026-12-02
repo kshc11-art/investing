@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.14.0 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.15.0 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -48,6 +48,8 @@ W21 v0.12.0 effect pictures: one per demo card, redrawn by the sliders
 W22 v0.13.1 transcription review: chip, coloured notes (alphaTab too), strip marks, list and filter, decisions kept, dropped when the note changes, exported
 W23 v0.14.0 Tone Lab: chain drawn, play with level and spectrum, reorder, parallel lanes, add block, presets, level match,
     own DI file, export, kept after reload, demo cards still play after the engine change
+W24 v0.15.0 fretboard and theory: tones spelled by degree, notes on the neck, diatonic chords, chord shapes for a
+    tuning (Drop D power chord open), scales over a chord, window, tap a note, kept after reload
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -453,7 +455,7 @@ ROUTES = ["#home", "#learn--map", "#learn--first", "#learn--tut--F07", "#learn--
           "#find", "#doc--19", "#doc--07", "#file--sources-license-headrush-core-toolkit-txt", "#rig--HYSTERIA--cue",
           "#play--LEMON-DT", "#play--MASTER-D", "#send", "#send--HYSTERIA",
           "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--lab--tail", "#dev--lab--midi", "#dev--conn", "#dev--task--P01",
-          "#learn--advanced", "#learn--sound", "#tab", "#tab--YOU", "#learn--fx", "#learn--fx--delay", "#learn--fx--chain", "#learn--fx--lab"]
+          "#learn--advanced", "#learn--sound", "#tab", "#tab--YOU", "#learn--fx", "#learn--fx--delay", "#learn--fx--chain", "#learn--fx--lab", "#learn--fb"]
 VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab")
 RESERVED = ("settings", "sidebar", "customize", "upgrade", "downloads")
 
@@ -1866,6 +1868,56 @@ def w23(browser, kw):
     ctx.close()
 
 
+def w24(browser, kw):
+    """v0.15.0 fretboard and theory: general theory checked against known answers (A minor pentatonic, C major
+    diatonic sevenths, A harmonic minor, chord shapes, Drop D power chord)."""
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#learn")
+    ok(page.locator('[data-go="#learn--fb"]').count() == 1, "W24 learn tabs link the fretboard")
+    go(page, "#learn--fb")
+    tones = lambda: " ".join(page.inner_text(".fb-tones").split())
+    ok(tones() == "A R C ♭3 D 4 E 5 G ♭7", "W24 A minor pentatonic spelled (%s)" % tones())
+    ok(page.locator(".fb-nt").count() == 42 and page.locator(".fb-nt.r").count() == 8, "W24 notes on frets 0-15: 42, roots 8 (%d)" % page.locator(".fb-nt").count())
+    page.click(".fb-nt.r >> nth=0")
+    ok(page.inner_text("#fbinfo").startswith("A") and "R" in page.inner_text("#fbinfo"), "W24 tapping a note names it (%r)" % page.inner_text("#fbinfo"))
+    page.select_option("#fbkind", "maj")
+    page.click("[data-fb=root][data-a='0']")
+    dia = " ".join(page.inner_text(".fb-dia-chips").split())
+    ok(dia == "I Cmaj7 ii Dm7 iii Em7 IV Fmaj7 V G7 vi Am7 vii° Bm7♭5", "W24 C major diatonic sevenths (%s)" % dia)
+    page.select_option("#fbkind", "hmin")
+    page.click("[data-fb=root][data-a='9']")
+    ok(tones() == "A R B 2 C ♭3 D 4 E 5 F ♭6 G♯ 7", "W24 A harmonic minor spelled with G♯ (%s)" % tones())
+    ok("V E7" in " ".join(page.inner_text(".fb-dia-chips").split()), "W24 harmonic minor V is E7")
+    page.click("[data-fb=go][data-a='chord:9:min']")
+    shapes = lambda: [" ".join(x.split()) for x in page.locator(".fb-dia p").all_inner_texts()]
+    ok(shapes() == ["6번 현 근음 (E 모양) 5 7 7 5 5 5", "5번 현 근음 (A 모양) × 0 2 2 1 0"], "W24 Am shapes (%s)" % shapes())
+    page.select_option("#fbkind", "5")
+    page.click("[data-fb=root][data-a='2']")
+    page.select_option("#fbtun", "dropd")
+    ok(shapes()[0].endswith("0 0 0 × × ×"), "W24 Drop D: D5 open on the low three strings (%s)" % shapes()[0])
+    ok(page.text_content(".fb-neck text.fb-sn >> nth=0") == "D", "W24 tuning shown on the neck")
+    page.select_option("#fbtun", "std")
+    page.select_option("#fbkind", "m7b5")
+    page.click("[data-fb=root][data-a='11']")
+    ok(page.locator("[data-fb=go]").all_inner_texts() == ["C 메이저 (이오니안)", "A 내추럴 마이너 (에올리안)"], "W24 scales over Bm7♭5")
+    page.click("[data-fb=win][data-a=all]")
+    page.click("[data-fb=win][data-a='1']")
+    ok(page.inner_text(".fb-wl") == "1~5프렛" and page.locator(".fb-nt.out").count() > 0, "W24 a five-fret window dims the rest")
+    page.click("[data-fb=lab][data-a=nn]")
+    ok("B" in page.text_content(".fb-nt.r >> nth=0"), "W24 note names instead of intervals")
+    page.click("[data-fb=hear]")
+    page.click("[data-fb=strum] >> nth=0")
+    page.reload()
+    go(page, "#learn--fb")
+    ok(page.inner_text(".fb-head").startswith("Bm7♭5") and page.inner_text(".fb-wl") == "1~5프렛", "W24 choices kept after reload")
+    ok(not errs, "W24 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -1939,6 +1991,7 @@ def main():
             w21(browser, kw)
             w22(browser, kw)
             w23(browser, kw)
+            w24(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

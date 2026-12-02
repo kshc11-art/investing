@@ -1089,6 +1089,37 @@ a.chip{color:var(--ink)}
 .tl-opt .btn[aria-pressed=true],.tl-par .btn[aria-pressed=true]{background:var(--sel);color:var(--sel-ink)}
 .tl-add .row{margin:4px 0 12px}
 .tl-exp{margin:10px 0 0}
+/* fretboard and theory (v0.15.0) */
+.fb-pick{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.fb-pick .field{margin:4px 0 8px}
+.fb-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.fb-head b{font-size:20px}
+.fb-tones .chip{color:var(--mut)}.fb-tones .chip b{color:var(--ink)}
+.fb-tones .chip.r{background:var(--sel-soft)}.fb-tones .chip.r b{color:var(--sel)}
+.chips button.chip{min-height:44px;border:0;font:inherit;font-size:14px;cursor:pointer}
+.fb-ctl{margin:8px 0}.fb-ctl .seg{margin:0;flex:1 1 auto}
+.fb-win-row{margin:0 0 8px}.fb-win-row .btn[aria-pressed=true]{background:var(--sel);color:var(--sel-ink)}
+.fb-wl{min-width:76px;text-align:center;font-variant-numeric:tabular-nums}
+.fb-wrap{max-width:420px;margin:0 auto}
+.fb-neck{display:block;width:100%;height:auto}
+.fb-sn{font:700 12px var(--cond);fill:var(--mut)}
+.fb-fn{font:600 10px var(--font);fill:var(--mut2)}
+.fb-nut{stroke:var(--ink2);stroke-width:5}
+.fb-fr{stroke:var(--panel3);stroke-width:1.5}
+.fb-st{stroke:var(--mut2)}
+.fb-in{fill:var(--panel3)}
+.fb-win{fill:var(--sel-soft)}
+.fb-nt{cursor:pointer}
+.fb-nt circle{fill:var(--panel3);stroke:var(--panel);stroke-width:2}
+.fb-nt text{font:700 11px var(--cond);fill:var(--ink);pointer-events:none}
+.fb-nt.r circle{fill:var(--sel)}.fb-nt.r text{fill:var(--sel-ink)}
+.fb-nt.out{opacity:.28}
+.fb-info{min-height:1.4em;margin:6px 0 0;color:var(--ink2)}
+.fb-dias{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.fb-dia{padding:10px;border-radius:var(--r2);background:var(--panel)}
+.fb-dia>svg{display:block;width:100%;max-width:150px;height:auto;margin:0 auto}
+.fb-dia p{margin:4px 0 6px}
+.fb-d{fill:var(--ink2)}.fb-d.r{fill:var(--sel)}.fb-o{fill:none;stroke:var(--ink2);stroke-width:1.5}.fb-xo{font:700 12px var(--font);fill:var(--mut2)}
 /* hover and press layer (design-taste-frontend motion.md): fine pointer only, colour steps always, moves only
    without reduced motion; press sinks 1px and scales .985; nothing resizes or pushes a neighbour */
 @media(hover:hover) and (pointer:fine){
