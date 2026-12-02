@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.13.1 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.14.0 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -46,6 +46,8 @@ W19 v0.10.2 review fixes C01-C07: score clear, mismatched score, loop seek, time
 W20 v0.11.0 practice integration: Scene line, A-B loop, timeline strip and waveform, tap to seek
 W21 v0.12.0 effect pictures: one per demo card, redrawn by the sliders
 W22 v0.13.1 transcription review: chip, coloured notes (alphaTab too), strip marks, list and filter, decisions kept, dropped when the note changes, exported
+W23 v0.14.0 Tone Lab: chain drawn, play with level and spectrum, reorder, parallel lanes, add block, presets, level match,
+    own DI file, export, kept after reload, demo cards still play after the engine change
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -451,7 +453,7 @@ ROUTES = ["#home", "#learn--map", "#learn--first", "#learn--tut--F07", "#learn--
           "#find", "#doc--19", "#doc--07", "#file--sources-license-headrush-core-toolkit-txt", "#rig--HYSTERIA--cue",
           "#play--LEMON-DT", "#play--MASTER-D", "#send", "#send--HYSTERIA",
           "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--lab--tail", "#dev--lab--midi", "#dev--conn", "#dev--task--P01",
-          "#learn--advanced", "#learn--sound", "#tab", "#tab--YOU", "#learn--fx", "#learn--fx--delay", "#learn--fx--chain"]
+          "#learn--advanced", "#learn--sound", "#tab", "#tab--YOU", "#learn--fx", "#learn--fx--delay", "#learn--fx--chain", "#learn--fx--lab"]
 VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab")
 RESERVED = ("settings", "sidebar", "customize", "upgrade", "downloads")
 
@@ -1760,6 +1762,110 @@ def w22(browser, kw):
     ctx.close()
 
 
+def pluck_wav(seconds=4, rate=22050):
+    """Made-up guitar-like notes (decaying sines, a new note every 0.5 s) as 16-bit WAV."""
+    import math
+    import struct
+    out = []
+    for k in range(int(seconds * 2)):
+        f = [82.4, 110.0, 146.8, 196.0][k % 4]
+        for i in range(rate // 2):
+            t = i / rate
+            out.append(int(16000 * math.exp(-t * 4) * math.sin(2 * math.pi * f * t)))
+    data = struct.pack("<%dh" % len(out), *out)
+    return b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data" + struct.pack("<I", len(data)) + data
+
+
+def w23(browser, kw):
+    """v0.14.0 Tone Lab: blocks in order, split in two lanes, heard with a level readout and a spectrum; presets from the
+    chain course; the user's own file; settings kept; the demo cards keep working after the engine change."""
+    ctx = browser.new_context(accept_downloads=True, **kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#learn--fx")
+    ok(page.locator('a.fx-chainlink[href="#learn--fx--lab"]').count() == 1, "W23 effects course links Tone Lab")
+    go(page, "#learn--fx--lab")
+    blocks = lambda: page.locator("#tlchain .tl-b:not(.add)").all_inner_texts()
+    ok(blocks() == ["컴프", "오버드라이브", "앰프", "캐비닛", "코러스", "딜레이", "리버브"], "W23 default chain (%s)" % blocks())
+    ok("Straight" in page.inner_text(".tl-flex summary"), "W23 Flex Prime path for a series chain")
+    page.click("[data-fx=play][data-k=tonelab]")
+    page.wait_for_timeout(1200)
+    lv = page.inner_text("#tllv")
+    ok("원래" in lv and "체인" in lv and "맞춤" in lv and "dB" in lv, "W23 level readout while playing (%r)" % lv)
+    ok(len(page.get_attribute("#tlsw", "d") or "") > 200 and len(page.get_attribute("#tlsd", "d") or "") > 200, "W23 spectrum drawn for original and chain")
+    page.click("#tlchain .tl-b >> text=앰프")
+    page.click("[data-tl=mv][data-a='-1']")
+    page.wait_for_timeout(200)
+    ok(blocks()[:3] == ["컴프", "앰프", "오버드라이브"], "W23 move a block forward (%s)" % blocks()[:3])
+    ok(page.evaluate("document.activeElement && document.activeElement.getAttribute('data-tl')") == "mv", "W23 focus stays on the move button")
+    page.click("[data-tl=par]")
+    page.wait_for_timeout(200)
+    ok(page.locator(".tl-lane").count() == 4 and page.locator(".fx-split .tl-lane").count() == 2, "W23 parallel: front, A, B, back")
+    page.click("[data-tl=add][data-a=b]")
+    page.wait_for_timeout(200)
+    page.click("#sheet [data-tl=put][data-a='b:fuzz']")
+    page.wait_for_timeout(300)
+    ok("퍼즈" in page.inner_text(".fx-split .tl-lane >> nth=1"), "W23 block added to lane B")
+    ok(page.evaluate("document.activeElement && document.activeElement.getAttribute('data-tl')") == "sel", "W23 focus on the new block after adding")
+    page.click("[data-tl=preset][data-a='3']")
+    page.wait_for_timeout(800)
+    ok("병렬: 클린 + 퍼즈" in page.inner_text("#tlmsg") and "분기 경로" in page.inner_text(".tl-flex summary"), "W23 parallel preset loads with a split path")
+    ok(blocks() == ["컴프", "앰프", "캐비닛", "퍼즈", "앰프", "캐비닛", "테이프 에코", "리버브"], "W23 preset blocks (%s)" % blocks())
+    page.click("[data-tl=par]")
+    page.wait_for_timeout(200)
+    ok(blocks() == ["컴프", "테이프 에코", "리버브"], "W23 series view keeps the back lane after the front (%s)" % blocks())
+    page.click("[data-tl=par]")
+    page.wait_for_timeout(200)
+    ok(blocks() == ["컴프", "앰프", "캐비닛", "퍼즈", "앰프", "캐비닛", "테이프 에코", "리버브"], "W23 parallel off and on keeps the order (%s)" % blocks())
+    page.click("[data-tl=match]")
+    page.wait_for_timeout(400)
+    ok("맞춤 꺼짐" in page.inner_text("#tllv"), "W23 level match can be turned off")
+    page.click("[data-tl=match]")
+    page.set_input_files("#tldi", files=[{"name": "my_di.wav", "mimeType": "audio/wav", "buffer": pluck_wav()}])
+    page.wait_for_function("() => document.querySelector('[data-tl=src][data-a=di]') && document.querySelector('[data-tl=src][data-a=di]').getAttribute('aria-pressed') === 'true'", timeout=5000)
+    txt = page.inner_text("#tlplay")
+    ok("my_di.wav" in txt and "음 시작 8곳" in txt, "W23 own file read, note starts found (%r)" % [x for x in txt.split("\n") if "내 파일" in x])
+    page.set_input_files("#tldi", files=[{"name": "long_di.wav", "mimeType": "audio/wav", "buffer": pluck_wav(40)}])
+    page.wait_for_function("() => /내 파일: long_di\\.wav/.test(document.getElementById('tlplay').innerText)", timeout=8000)
+    ok("30.0초" in page.inner_text("#tlplay"), "W23 a long WAV is cut to 30 s before decoding")
+    page.set_input_files("#tldi", files=[{"name": "big.mp3", "mimeType": "audio/mpeg", "buffer": b"\xff\xfb" * (1800 * 1024)}])
+    page.wait_for_timeout(500)
+    ok("3 MB까지" in page.inner_text("#tlmsg"), "W23 a large non-WAV file is refused (%r)" % page.inner_text("#tlmsg"))
+    with page.expect_download() as dl:
+        page.click("[data-tl=export]")
+    out = json.load(open(dl.value.path(), encoding="utf-8"))
+    ok(out["par"] is True and [b["id"] for b in out["b"]] == ["fuzz", "amp", "cab"] and out["src"] == "di", "W23 chain exported")
+    page.reload()
+    go(page, "#learn--fx--lab")
+    page.wait_for_timeout(800)
+    ok(blocks()[3] == "퍼즈" and page.get_attribute("[data-tl=src][data-a=di]", "aria-pressed") == "true", "W23 chain and own file kept after reload")
+    page.click("[data-tl=src][data-a=riff]")
+    page.reload()
+    go(page, "#learn--fx--lab")
+    page.wait_for_timeout(1000)
+    ok(page.get_attribute("[data-tl=src][data-a=di]", "disabled") is None and page.get_attribute("[data-tl=src][data-a=riff]", "aria-pressed") == "true", "W23 own file read back while another source is chosen")
+    page.click("[data-fx=play][data-k=tonelab]")
+    page.wait_for_timeout(600)
+    page.click("[data-fx=play][data-k=tonelab]")
+    page.wait_for_timeout(200)
+    ok("듣기를 누르면" in page.inner_text("#tllv"), "W23 stop resets the level line (%r)" % page.inner_text("#tllv"))
+    page.click("[data-fx=play][data-k=tonelab]")
+    page.wait_for_timeout(300)
+    go(page, "#learn--fx")
+    go(page, "#learn--fx--lab")
+    ok("듣기" in page.inner_text("[data-fx=play][data-k=tonelab]"), "W23 leaving the page stops the lab")
+    # the demo cards after the engine change (notes per block): gate, auto wah, octave down, cabinet
+    for route, n in (("#learn--fx--dyn", 1), ("#learn--fx--wah", 1), ("#learn--fx--pitch", 0), ("#learn--fx--cab", 0)):
+        go(page, route)
+        page.click("[data-fx=play] >> nth=%d" % n)
+        page.wait_for_timeout(300)
+        ok(page.get_attribute("[data-fx=play] >> nth=%d" % n, "aria-pressed") == "true", "W23 demo still plays: %s" % route)
+    ok(not errs, "W23 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -1832,6 +1938,7 @@ def main():
             w20(browser, kw)
             w21(browser, kw)
             w22(browser, kw)
+            w23(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

@@ -1070,6 +1070,25 @@ a.chip{color:var(--ink)}
 .rv-alt{color:#ffb37f}
 .rv-b{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0 74px}
 .rv-b .btn[aria-pressed=true]{background:var(--sel);color:var(--sel-ink)}
+/* Tone Lab (v0.14.0) */
+.tl-src{margin:12px 0 4px}
+.tl-opt{margin:4px 0}.tl-opt .tp-pick{margin:0}
+.tl-lv{margin:8px 0 0;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.tl-sc{margin-top:4px}
+.tl-par{margin:0 0 8px}
+.tl-lane{display:flex;align-items:flex-start;gap:8px;margin:6px 0}
+.tl-lane .chainstrip{margin:0}
+.tl-lk{flex:none;min-width:30px;padding-top:15px;font:700 12px/1 var(--cond);color:var(--mut2)}
+.fx-split .tl-lane .fx-br{margin-top:11px}
+.tl-b{min-height:44px;min-width:44px;padding:6px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);color:var(--ink);font:700 14px/1.2 var(--cond);letter-spacing:.02em}
+.tl-b[aria-pressed=true]{border-color:var(--sel);background:var(--sel-soft);color:var(--sel)}
+.tl-b.off{color:var(--mut2);text-decoration:line-through}
+.tl-b.add{color:var(--sel);font-size:18px}
+.tl-ed .row{margin:0 0 8px}
+.tl-ed .btn[aria-pressed=true]{background:var(--sel);color:var(--sel-ink)}
+.tl-opt .btn[aria-pressed=true],.tl-par .btn[aria-pressed=true]{background:var(--sel);color:var(--sel-ink)}
+.tl-add .row{margin:4px 0 12px}
+.tl-exp{margin:10px 0 0}
 /* hover and press layer (design-taste-frontend motion.md): fine pointer only, colour steps always, moves only
    without reduced motion; press sinks 1px and scales .985; nothing resizes or pushes a neighbour */
 @media(hover:hover) and (pointer:fine){
