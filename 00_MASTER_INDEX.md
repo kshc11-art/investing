@@ -81,7 +81,7 @@
 | 26_CHANGELOG.md | 작성 | |
 | data/ | 작성 | 모델 380·블록 파라미터 136·MIDI CC 85 + songs(구간·세트리스트 포함)·presets·checks 78·troubles 35·tutorials·param_glossary·tones (단일 원천) |
 | rigs/ | 작성 | 설계 JSON 10개 (곡 8 + CORE-ALT-LITE·-6), schema rigdesign/0.3 (Hysteria 설명은 19 문서 5장) |
-| tools/ | 작성 | build.py 0.3.1(단일 빌드, 구간·세트리스트 생성·검사), validate_rigdesign.py 0.3.0, models_db.py(DB 재생성), StemSplitter.ipynb 0.3.0(음원 분리, Colab GPU) |
+| tools/ | 작성 | build.py 0.3.1(단일 빌드, 구간·세트리스트 생성·검사), validate_rigdesign.py 0.3.0, models_db.py(DB 재생성), StemSplitter.ipynb 0.4.0(음원 분리·채보 검사, Colab GPU) |
 | tests/ | 작성 | run_tests.py(T1~T8, 검사기 입력 65개는 실행 때 임시 생성, 로그에 커밋·index.html sha256), test_web.py(Chromium·WebKit, W1~W14), results/latest.txt |
 | web/ | 작성 (v0.4.2 재설계) | index.html (생성물) + template.html + app.js: 실기 사진 기준 가상 기기, 어두운 무대 팔레트, 장비·Rig 중심 홈, 가상 Flex Prime 보기 3종, 연주 화면·기기 입력표, 매뉴얼 지도, Apple SD Gothic Neo |
 | sources/ | 작성 | 제3자 라이선스 고지 |
