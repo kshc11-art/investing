@@ -1061,6 +1061,15 @@ a.chip{color:var(--ink)}
 .vz .b0{fill:var(--sel)}.vz .b1{fill:#8a96a8}
 .vz .t{font:600 10px var(--font);fill:var(--mut2)}
 .vz-cap{margin:4px 0 0;font-size:13px;line-height:1.45;color:var(--ink2)}.vz-cap b{color:var(--sel)}
+/* transcription review (v0.13.0) */
+.tp-secs .tp-rvchip{background:rgba(255,138,61,.16);color:#ffb37f;box-shadow:inset 0 0 0 1.5px rgba(255,138,61,.5)}
+.rv-list{list-style:none;margin:8px 0 0;padding:0}
+.rv-list li{padding:10px 0 10px 10px;border-top:1px solid rgba(255,244,222,.08);border-left:3px solid transparent}
+.rv-h{display:flex;align-items:flex-start;gap:10px}.rv-h .grow{min-width:0;line-height:1.45}
+.rv-h .sbtn{flex:none;min-width:64px}
+.rv-alt{color:#ffb37f}
+.rv-b{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0 74px}
+.rv-b .btn[aria-pressed=true]{background:var(--sel);color:var(--sel-ink)}
 /* hover and press layer (design-taste-frontend motion.md): fine pointer only, colour steps always, moves only
    without reduced motion; press sinks 1px and scales .985; nothing resizes or pushes a neighbour */
 @media(hover:hover) and (pointer:fine){

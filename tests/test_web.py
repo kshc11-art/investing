@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.12.0 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.13.1 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -45,6 +45,7 @@ W18 v0.10.1 iPhone audio rules: no context before a tap, interrupted context rep
 W19 v0.10.2 review fixes C01-C07: score clear, mismatched score, loop seek, timeline, checks, storage failure, tuning
 W20 v0.11.0 practice integration: Scene line, A-B loop, timeline strip and waveform, tap to seek
 W21 v0.12.0 effect pictures: one per demo card, redrawn by the sliders
+W22 v0.13.1 transcription review: chip, coloured notes (alphaTab too), strip marks, list and filter, decisions kept, dropped when the note changes, exported
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -1669,6 +1670,96 @@ def w21(browser, kw):
     ctx.close()
 
 
+def w22(browser, kw):
+    """v0.13.0 transcription review: a made-up *_checked.json (audio_check on notes) shows a review chip, coloured
+    notes, strip marks, a list with suggestions; decisions are kept and exported."""
+    d = tab_sample()
+    lead = d["tracks"]["Lead"]
+    for mi, m in enumerate(lead):
+        for ei, e in enumerate(m["events"]):
+            for n in e["notes"]:
+                n["audio_check"] = {"status": "ok", "alt_midi": None, "gap_m_db": 0.4, "gap_s_db": 0.2, "source": "sw_guitar", "section_trust": "높음", "tool": "tab_check 0.1.0"}
+    lead[2]["events"][1]["notes"][0]["audio_check"].update({"status": "alt", "alt_midi": 48, "gap_m_db": 7.2, "gap_s_db": 6.8})
+    lead[5]["events"][0]["notes"][0]["audio_check"].update({"status": "doubt", "gap_m_db": 5.1, "gap_s_db": 4.0, "section_trust": "낮음"})
+    ctx = browser.new_context(accept_downloads=True, **kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "sample_checked.json", "mimeType": "application/json", "buffer": json.dumps(d).encode("utf-8")}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    ok(page.inner_text(".tp-rvchip") == "검토 2", "W22 review chip counts alt + doubt (%r)" % page.inner_text(".tp-rvchip"))
+    ok(page.locator('.tp-m text[style*="#ff8a3d"]').count() == 1 and page.locator('.tp-m text[style*="#f3b23b"]').count() == 1, "W22 suggestion and doubt coloured on the tab")
+    ok(page.locator("#tpwave rect[style]").count() == 2, "W22 strip marks the two bars")
+    page.click(".tp-rvchip")
+    page.wait_for_timeout(200)
+    ok(page.locator(".rv-list li").count() == 2, "W22 list shows the two notes")
+    first = page.inner_text(".rv-list li >> nth=0")
+    ok("3마디" in first and "→ C3" in first and "6현 8" in first, "W22 suggestion with its fingering (%r)" % first.replace("\n", " ")[:120])
+    page.click("[data-tp=rvf][data-a=high]")
+    page.wait_for_timeout(100)
+    ok(page.locator(".rv-list li").count() == 1, "W22 high-trust filter")
+    page.click("[data-tp=rvf][data-a=high]")
+    page.click(".rv-list li >> nth=0 >> [data-tp=rvset] >> nth=1")
+    page.wait_for_timeout(200)
+    ok(page.locator('.tp-m text[style*="#ff6b5e"]').count() == 1, "W22 'fix' decision recolours the note")
+    ok(page.inner_text(".tp-rvchip") == "검토 1", "W22 chip counts what is still undecided (%r)" % page.inner_text(".tp-rvchip"))
+    ok(page.evaluate("() => { const a = document.activeElement; return !!a && a.getAttribute('data-tp') === 'rvset' && /#fix$/.test(a.getAttribute('data-a')); }"), "W22 focus stays on the pressed decision button")
+    with page.expect_download() as dl:
+        page.click("[data-tp=rvexport]")
+    out = json.load(open(dl.value.path(), encoding="utf-8"))
+    ok(len(out["decisions"]) == 1 and out["decisions"][0]["decision"] == "fix" and out["decisions"][0]["measure"] == 3 and out["decisions"][0]["bar_index"] == 2, "W22 decisions exported")
+    page.wait_for_timeout(200)
+    ok(page.inner_text("#rvmsg").strip() != "", "W22 export result shown inside the sheet (%r)" % page.inner_text("#rvmsg"))
+    page.click(".rv-list li >> nth=0 >> [data-tp=rvgo]")
+    page.wait_for_timeout(200)
+    ok(page.inner_text("#tppos").startswith("3/8마디"), "W22 go to the note's bar (%r)" % page.inner_text("#tppos"))
+    page.reload()
+    go(page, "#tab--YOU")
+    page.wait_for_selector(".tp-m", timeout=5000)
+    ok(page.locator('.tp-m text[style*="#ff6b5e"]').count() == 1, "W22 decision kept after reload")
+    # a corrected transcription (that note now on another fret): the old decision is dropped, not moved to another note
+    d["tracks"]["Lead"][2]["events"][1]["notes"][0]["fret"] = 8
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.set_input_files("#tpjson2", files=[{"name": "sample_v2_checked.json", "mimeType": "application/json", "buffer": json.dumps(d).encode("utf-8")}])
+    page.wait_for_timeout(600)
+    ok(page.locator('.tp-m text[style*="#ff6b5e"]').count() == 0 and "검토 결정 1개" in page.inner_text("#tpmsg"), "W22 decision dropped for a changed note (%r)" % page.inner_text("#tpmsg"))
+    ok(page.inner_text(".tp-rvchip") == "검토 2", "W22 chip back to 2 after the drop")
+    ok(not errs, "W22 page errors: %s" % errs[:3])
+    ctx.close()
+    # alphaTab: four equal notes in a bar, only the 4th checked: the 4th is the one coloured
+    import io
+    import zipfile
+    d2 = tab_sample()
+    d2["tracks"]["Lead"][2]["events"][3]["notes"][0]["audio_check"] = {"status": "alt", "alt_midi": 48, "gap_m_db": 7.0, "gap_s_db": None, "source": "sw_guitar", "section_trust": "높음", "tool": "tab_check 0.1.0"}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("s/s_checked.json", json.dumps(d2))
+        z.writestr("s/s.musicxml", tab_sample_xml())
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "s.zip", "mimeType": "application/zip", "buffer": buf.getvalue()}])
+    page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface text').length > 0", timeout=15000)
+    page.wait_for_timeout(800)
+    r = page.evaluate("""() => { const t = [...document.querySelectorAll('#tpat .at-surface text')].filter(x => x.textContent.trim() === '7')
+        .map(x => { const b = x.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y), /ff8a3d/i.test((x.getAttribute('fill') || '') + (x.getAttribute('style') || ''))]; });
+      const c = t.filter(x => x[2]); if (c.length !== 1) return 'coloured ' + c.length;
+      return t.filter(x => x[1] === c[0][1]).every(x => x[0] <= c[0][0]) ? 'last' : 'not last'; }""")
+    ok(r == "last", "W22 alphaTab colours the checked 4th note, not the first equal one (%s)" % r)
+    page.click(".tp-rvchip")
+    page.wait_for_timeout(200)
+    ok("S ?" in page.inner_text(".rv-list li >> nth=0") and "null" not in page.inner_text(".rv-list li >> nth=0"), "W22 missing score gap shown as ?")
+    ok(not errs, "W22 alphaTab page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -1740,6 +1831,7 @@ def main():
             w19(browser, kw)
             w20(browser, kw)
             w21(browser, kw)
+            w22(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
