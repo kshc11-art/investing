@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.10.1 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.10.2 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -42,6 +42,7 @@ W15 v0.6.0 tab practice (synthetic transcription, not a user file): song list, l
 W16 v0.9.0 alphaTab score in tab practice (zip with JSON + MusicXML): draws, cursor, sections, notation switch, track, no network
 W17 v0.10.0 effects course: lessons cover every effect model, demo cards, play / A-B / slider, chain page, model to lesson link
 W18 v0.10.1 iPhone audio rules: no context before a tap, interrupted context replaced, silent keeper, song pre-roll from a section
+W19 v0.10.2 review fixes C01-C07: score clear, mismatched score, loop seek, timeline, checks, storage failure, tuning
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -1473,6 +1474,125 @@ def w18(browser, kw):
     ctx.close()
 
 
+def w19(browser, kw):
+    """v0.10.2 review fixes: C01 clear removes the score, C02 mismatched score not used, C03 seek out of a loop,
+    C04 per-bar timeline, C05 transcription checks, C06 storage failure message, C07 tuning from the transcription."""
+    import io
+    import zipfile
+
+    def zbytes(data, xml):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("s/sample_v0.2.0.json", json.dumps(data))
+            z.writestr("s/sample_v0.2.0.musicxml", xml)
+        return buf.getvalue()
+
+    def pick(page, files):
+        # the loader picker, or "채보 바꾸기" in the settings once a transcription is loaded
+        if page.locator("#tpjson").count():
+            page.set_input_files("#tpjson", files=files)
+        else:
+            page.click("[data-tp=sheet]")
+            page.wait_for_timeout(150)
+            page.set_input_files("#tpjson2", files=files)
+
+    def jfile(page, data, name="sample.json"):
+        pick(page, [{"name": name, "mimeType": "application/json", "buffer": json.dumps(data).encode("utf-8")}])
+
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    # C05: a bad string number stops the load, an odd bar length is a warning
+    bad = tab_sample(); bad["tracks"]["Lead"][2]["events"][0]["notes"][0]["string"] = 9
+    jfile(page, bad)
+    page.wait_for_timeout(300)
+    ok("채보를 쓸 수 없음" in page.inner_text("#tpmsg") and "줄 번호" in page.inner_text("#tpmsg"), "W19 C05 bad string rejected: %r" % page.inner_text("#tpmsg"))
+    odd = tab_sample(); odd["tracks"]["Lead"][4]["events"].pop()
+    odd["tuning_high_to_low_midi"] = [64, 59, 55, 50, 45, 38]
+    jfile(page, odd)
+    page.wait_for_selector(".tp-m", timeout=5000)
+    ok("박자 합이 맞지 않는 마디 1개" in page.inner_text("#tpmsg"), "W19 C05 odd bar warned: %r" % page.inner_text("#tpmsg"))
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    ok("D2 (높은 줄부터)" in page.inner_text("#sheet"), "W19 C07 tuning from the transcription (Drop D)")
+    page.keyboard.press("Escape")
+    # C02: a score from the zip, then a JSON of another length: the score is not used
+    pick(page, [{"name": "s.zip", "mimeType": "application/zip", "buffer": zbytes(tab_sample(), tab_sample_xml())}])
+    page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface > *').length > 0", timeout=15000)
+    short = tab_sample()
+    for k in short["tracks"]:
+        short["tracks"][k] = short["tracks"][k][:6]
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.click("[data-tp=clear]")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    # C01: clear removed the score as well: a plain JSON now draws the simple tab
+    jfile(page, tab_sample())
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.wait_for_timeout(800)
+    ok(page.locator("#tpat").count() == 0, "W19 C01 clearing a song removes its score")
+    pick(page, [{"name": "s.zip", "mimeType": "application/zip", "buffer": zbytes(tab_sample(), tab_sample_xml())}])
+    page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface > *').length > 0", timeout=15000)
+    jfile(page, short, "sample_v0.2.0.json")
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.wait_for_timeout(800)
+    ok(page.locator("#tpat").count() == 0 and "맞지 않아" in page.inner_text("#tpmsg"), "W19 C02 mismatched score not used: %r" % page.inner_text("#tpmsg"))
+    # C03: playing in a loop, tap a bar outside it: go there and drop the loop (simple tab: clear the score first)
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.click("[data-tp=clear]")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    jfile(page, tab_sample())
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.click("[data-tp=sheet]"); page.wait_for_timeout(100)
+    if page.get_attribute("[data-tp=count]", "aria-pressed") == "true":
+        page.click("[data-tp=count]")
+    page.keyboard.press("Escape")
+    page.click("[data-tp=sec][data-a='2']")
+    page.click("[data-tp=loop]")
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(300)
+    page.click("[data-tp=seek][data-a='1']")
+    page.wait_for_timeout(400)
+    ok(page.inner_text("#tppos").startswith("2/8마디") and page.get_attribute("[data-tp=loop]", "aria-pressed") == "false", "W19 C03 seek out of the loop (%r)" % page.inner_text("#tppos"))
+    page.click("[data-tp=play]")
+    # C04: per-bar start times (bar 2 starts at 5 s): 3 s after the start we are still in bar 1
+    tl = tab_sample(); tl["measure_start_seconds"] = [0, 5, 7, 9, 11, 13, 15, 17]
+    jfile(page, tl)
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.click("[data-tp=start]")
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(3000)
+    pos1 = page.inner_text("#tppos")
+    page.wait_for_timeout(2500)
+    pos2 = page.inner_text("#tppos")
+    ok(pos1.startswith("1/8마디") and pos2.startswith("2/8마디"), "W19 C04 timeline bars (%r then %r)" % (pos1, pos2))
+    page.click("[data-tp=play]")
+    page.click("[data-tp=sheet]"); page.wait_for_timeout(100)
+    ok("마디별 시각" in page.inner_text("#sheet"), "W19 C04 timeline named in settings")
+    page.click("[data-tp=count]")
+    page.keyboard.press("Escape")
+    ctx.close()
+    # C06: no IndexedDB (private mode): it still works and says it was not kept
+    ctx = browser.new_context(**kw)
+    ctx.add_init_script("Object.defineProperty(window, 'indexedDB', { value: undefined });")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    jfile(page, tab_sample())
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.wait_for_timeout(200)
+    ok("저장하지 못함" in page.inner_text("#tpmsg"), "W19 C06 storage failure is said: %r" % page.inner_text("#tpmsg"))
+    ok(not errs, "W19 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -1541,6 +1661,7 @@ def main():
             w16(browser, kw)
             w17(browser, kw)
             w18(browser, kw)
+            w19(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
