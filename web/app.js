@@ -1,4 +1,4 @@
-/* app.js v0.15.3 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.15.4 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -4815,7 +4815,6 @@
       '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
       '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
       '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금' + (x.sub ? ' · ' + esc(x.sub) : '') + '</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
-      (x.chords ? '<div class="chords">' + chordHtml(x.chords) + '</div>' : '') + (x.roman ? '<div class="roman">' + chordHtml(x.roman) + '</div>' : '') +
       (x.play ? '<div class="play">' + esc(x.play) + '</div>' : '') + (meta ? '<div class="meta">' + meta + '</div>' : '') +
       (x.bad ? '<div class="meta" style="color:#ff8a80">이 Bank로 전환 불가 · 구간 수정 필요</div>' : '') + '</div>' +
       '<div class="ctl"><div class="nxt">' + next + '</div>' +
@@ -5358,7 +5357,11 @@
     beats.forEach(function (b) { if (b.playbackStart <= ticks + 1) hit = b; });
     var bb = hit && bl.findBeat(hit), mb = bb && bb.barBounds.masterBarBounds.realBounds;
     if (pos < 0 || !bb) { cur.hidden = true; TP.curEv = -1; return; }
-    var vb = bb.visualBounds, x = vb.x + vb.w / 2;
+    var vb = bb.visualBounds, x = vb.x + vb.w / 2, nb = beats[beats.indexOf(hit) + 1], nx = mb.x + mb.w - 6;
+    if (!nb) { var nbar = tr.staves[0].bars[mi + 1], nfirst = nbar && nbar.voices[0].beats[0], nbb = nfirst && bl.findBeat(nfirst); if (nbb && Math.abs(nbb.barBounds.masterBarBounds.realBounds.y - mb.y) < 1) nx = nbb.visualBounds.x + nbb.visualBounds.w / 2; }
+    else { var nbb2 = bl.findBeat(nb); if (nbb2) nx = nbb2.visualBounds.x + nbb2.visualBounds.w / 2; }
+    var fr = Math.max(0, Math.min(1, (ticks - hit.playbackStart) / (hit.playbackDuration || 1)));
+    if (nx > x) x += (nx - x) * fr;
     cur.hidden = false;
     cur.style.left = (x - 13) + 'px'; cur.style.top = (mb.y - 4) + 'px'; cur.style.height = (mb.h + 8) + 'px';
     TP.curEv = beats.indexOf(hit); TP.atHit = hit;
@@ -5579,7 +5582,9 @@
     var cur = svg.querySelector('.cur'), xs = (svg.getAttribute('data-x') || '').split(';'), k, hit = 0;
     if (pos < 0) { cur.setAttribute('visibility', 'hidden'); TP.curEv = -1; return; }
     for (k = 0; k < xs.length; k++) { var q = xs[k].split(','); if (pos >= Number(q[0]) - 1e-6) hit = k; }
-    var x = Number((xs[hit] || '0,1,24').split(',')[2]);
+    var qa = (xs[hit] || '0,1,24').split(','), qb = xs[hit + 1] ? xs[hit + 1].split(',') : null;
+    var x0n = Number(qa[2]), x1n = qb ? Number(qb[2]) : 352, f = Math.max(0, Math.min(1, (pos - Number(qa[0])) / (Number(qa[1]) || 1)));
+    var x = x0n + (x1n - x0n) * f;
     TP.curEv = hit;
     cur.setAttribute('x', (x - 13).toFixed(1)); cur.setAttribute('visibility', 'visible');
   }
