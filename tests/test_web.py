@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.15.3 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.15.4 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -58,6 +58,8 @@ W26 v0.15.2 app-like shell (no zoom, home-screen app, text size), shorter screen
 W27 v0.15.3 ties: the struck first note (tie start) sounds and has no brackets, held notes (stop, continuation,
     tie_in_strings) are silent and bracketed, a partly tied chord strikes only its new strings; type: chord lines,
     list notes, smallest notes, reading measure
+W28 v0.15.4 no chord line on the stage (section list keeps it); the tab cursor keeps moving with the beat between
+    notes on the simple tab and on the score
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -2190,6 +2192,58 @@ def w27(browser, kw):
     ctx.close()
 
 
+def w28(browser, kw):
+    """v0.15.4: stage without chords; a cursor that moves through rests and long notes."""
+    import io
+    import zipfile
+    ctx = browser.new_context(**kw)
+    ctx.add_init_script("""(() => { try { localStorage.setItem('flexrig.tp', JSON.stringify({ click: false, count: false, pluck: false, follow: true, std: false, plain: false })); } catch (e) {} })()""")
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#play--YOU")
+    page.wait_for_timeout(150)
+    ok(page.locator(".stage .chords, .stage .roman").count() == 0, "W28 the stage shows no chord line")
+    go(page, "#rig--YOU--cue")
+    ok(page.locator(".secs .ch").count() > 0, "W28 the section list keeps its chords")
+    # simple tab: one note held for the whole first bar; the cursor still travels across the bar
+    d = tab_sample()
+    d["tracks"]["Lead"][0]["events"] = [{"duration_eighths": 8, "notes": [{"string": 6, "fret": 7}]}]
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "long.json", "mimeType": "application/json", "buffer": json.dumps(d).encode("utf-8")}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(500)
+    xa = page.evaluate("Number(document.querySelector('.tp-m .cur').getAttribute('x'))")
+    page.wait_for_timeout(700)
+    xb = page.evaluate("Number(document.querySelector('.tp-m .cur').getAttribute('x'))")
+    page.click("[data-tp=play]")
+    ok(xb > xa + 40, "W28 simple tab: the cursor moves through a held note (%.0f -> %.0f)" % (xa, xb))
+    # the score: quarter notes; between two notes the cursor moves on
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("s/s.json", json.dumps(tab_sample()))
+        z.writestr("s/s.musicxml", tab_sample_xml())
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.set_input_files("#tpjson2", files=[{"name": "s.zip", "mimeType": "application/zip", "buffer": buf.getvalue()}])
+    page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface text').length > 0", timeout=15000)
+    page.wait_for_timeout(800)
+    page.click("[data-tp=play]")
+    page.wait_for_function("() => { const c = document.getElementById('tpcur'); return c && !c.hidden; }", timeout=5000)
+    page.wait_for_timeout(120)
+    pts = []
+    for _ in range(4):
+        pts.append(page.evaluate("parseFloat(document.getElementById('tpcur').style.left)"))
+        page.wait_for_timeout(110)
+    page.click("[data-tp=play]")
+    ok(len(set(round(p) for p in pts)) >= 3 and pts[-1] > pts[0], "W28 score: the cursor moves between notes too (%s)" % [round(p) for p in pts])
+    ok(not errs, "W28 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -2267,6 +2321,7 @@ def main():
             w25(browser, kw)
             w26(browser, kw)
             w27(browser, kw)
+            w28(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
