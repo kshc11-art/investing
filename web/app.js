@@ -1,4 +1,4 @@
-/* app.js v0.15.2 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.15.3 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -1463,6 +1463,7 @@
           if (id !== 0x64617461) { walk(p + 8 + sz + (sz % 2), n + 1); return; }
           if (!fmt) return done(null, lost);
           var fv = new DataView(fmt), rate = fv.getUint32(8, true), align = fv.getUint16(12, true) || 1;
+          if (!sz || sz === 0xFFFFFFFF) sz = f.size - p - 8;
           var keep = Math.min(sz, f.size - p - 8, Math.floor(secs * rate / align) * align);
           keep -= keep % align;
           rd(p + 8, p + 8 + keep, function (pcm) {
@@ -4740,7 +4741,7 @@
         return '<li><span class="i">' + (i + 1) + '</span><span><span class="nm">' + esc(x.name) + '</span>' + (x.sub ? ' <span class="mut small">' + esc(x.sub) + '</span>' : '') + ' <span class="act">' + esc(/^(유지|Rig 불러온)/.test(x.act) ? x.act + ' · ' + x.scene : x.act + ' → ' + x.scene) + '</span>' +
           (x.bad ? ' ' + badge('Bank 전환 불가', 'b-hw', '현재 전역 설정으로 Bank 전환 불가 · FS2·FS3 길게 = Bank A/B(On Release) 또는 MIDI CC#20') : '') + '</span>' +
           '<button type="button" class="btn sm ed" data-secedit="' + i + '" aria-label="' + esc((i + 1) + '번 ' + x.name + ' 고치기') + '">고치기</button>' +
-          (x.chords ? '<span></span><span class="ch">' + esc(x.chords) + (x.roman ? ' <span class="mut small">(' + esc(x.roman) + ')</span>' : '') + '</span>' : '') +
+          (x.chords ? '<span></span><span class="ch">' + chordHtml(x.chords) + (x.roman ? '<span class="rom">' + chordHtml(x.roman) + '</span>' : '') + '</span>' : '') +
           (pl || x.src ? '<span></span><span class="pl">' + esc(pl) + (x.src ? ' <span class="cite">' + esc(x.src) + '</span>' : '') + '</span>' : '') + '</li>';
       }).join('') + '</ol>' +
       (p.end ? '<p class="small mut">' + esc(p.end) + '</p>' : '') +
@@ -4814,7 +4815,7 @@
       '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
       '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
       '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금' + (x.sub ? ' · ' + esc(x.sub) : '') + '</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
-      (x.chords ? '<div class="chords">' + esc(x.chords) + '</div>' : '') + (x.roman ? '<div class="roman">' + esc(x.roman) + '</div>' : '') +
+      (x.chords ? '<div class="chords">' + chordHtml(x.chords) + '</div>' : '') + (x.roman ? '<div class="roman">' + chordHtml(x.roman) + '</div>' : '') +
       (x.play ? '<div class="play">' + esc(x.play) + '</div>' : '') + (meta ? '<div class="meta">' + meta + '</div>' : '') +
       (x.bad ? '<div class="meta" style="color:#ff8a80">이 Bank로 전환 불가 · 구간 수정 필요</div>' : '') + '</div>' +
       '<div class="ctl"><div class="nxt">' + next + '</div>' +
@@ -4979,6 +4980,13 @@
     if (bars && bars !== n) return '마디 수가 다름 (JSON ' + n + ', 악보 ' + bars + ')';
     if (parts && parts < Math.min(2, tpTracks(d).length)) return '파트 수가 다름 (JSON ' + tpTracks(d).length + ', 악보 ' + parts + ')';
     return '';
+  }
+  // a chord line: flats and sharps in the text face (the condensed face has none), bar lines light
+  function chordHtml(c) { return esc(c).replace(/[♭♯]/g, function (a) { return '<span class="flat">' + a + '</span>'; }).replace(/\|/g, '<span class="cbar">|</span>'); }
+  function tpHeld(e, n) {
+    if (e.continuation) return true;
+    if (Array.isArray(e.tie_in_strings) && n && e.tie_in_strings.indexOf(n.string) >= 0) return true;
+    return !!e.tie && e.tie !== 'start' && !Array.isArray(e.tie_in_strings);
   }
   function tpTracks(d) { return Object.keys((d && d.tracks) || {}).filter(function (k) { return Array.isArray(d.tracks[k]) && d.tracks[k].length; }); }
   function tpInfo() {
@@ -5163,11 +5171,11 @@
     for (s = 0; s < 6; s++) h += '<line x1="' + (lead ? 30 : 0) + '" x2="' + W + '" y1="' + (top + s * g) + '" y2="' + (top + s * g) + '"/>' + (lead ? '<text class="sn" x="13" y="' + (top + s * g + 4) + '">' + 'EBGDAE'.charAt(s) + '</text>' : '');
     h += '<line class="bl" x1="' + (W - 0.5) + '" x2="' + (W - 0.5) + '" y1="' + top + '" y2="' + (top + 5 * g) + '"/>';
     (m.events || []).forEach(function (e, ei) {
-      var d = Number(e.duration_eighths) || 1, cx = x0 + (cum + Math.min(d, 1) / 2) * sp, tie = e.tie || e.continuation;
+      var d = Number(e.duration_eighths) || 1, cx = x0 + (cum + Math.min(d, 1) / 2) * sp;
       xs.push(cum.toFixed(2) + ',' + d + ',' + cx.toFixed(1));
       (e.notes || []).forEach(function (n, ni) {
         var ckc = n.audio_check ? tpCkColor(tpCkKey(TP.track, i, ei, ni), n.audio_check.status) : '';
-        var y = top + (n.string - 1) * g, t = e.harmonic ? '<' + n.fret + '>' : String(n.fret), w = 8 + t.length * 8.4 + (tie ? 9 : 0);
+        var tie = tpHeld(e, n), y = top + (n.string - 1) * g, t = e.harmonic ? '<' + n.fret + '>' : String(n.fret), w = 8 + t.length * 8.4 + (tie ? 9 : 0);
         h += '<rect class="nb" x="' + (cx - w / 2).toFixed(1) + '" y="' + (y - 9) + '" width="' + w.toFixed(1) + '" height="18" rx="4"' + (ckc ? ' style="stroke:' + ckc + ';stroke-width:2"' : '') + '/>' +
           '<text class="fn' + (tie ? ' tie' : '') + '" x="' + cx.toFixed(1) + '" y="' + (y + 6) + '"' + (ckc ? ' style="fill:' + ckc + '"' : '') + '>' + esc(tie ? '(' + t + ')' : t) + '</text>' +
           ((e.bend ? '↗' : '') + (e.vibrato ? '~' : '') + (e.slide ? '/' : '') + (e.pull_off ? 'p' : '') ? '<text class="bd" x="' + (cx + w / 2 + 1).toFixed(1) + '" y="' + (y - 3) + '">' + (e.bend ? '↗' : '') + (e.vibrato ? '~' : '') + (e.slide ? '/' : '') + (e.pull_off ? 'p' : '') + '</text>' : '') +
@@ -5257,10 +5265,14 @@
         var bar = tr.staves[0].bars[mi], pool = [], miss = 0;
         if (!bar) return;
         bar.voices.forEach(function (v) { v.beats.forEach(function (b) { b.notes.forEach(function (n) { n.style = undefined; pool.push(n); }); }); });
+        var cum = 0;
         (m.events || []).forEach(function (e, ei) {
+          var at = cum * 480; // this event's start in alphaTab ticks (960 a quarter)
+          cum += Number(e.duration_eighths) || 1;
           (e.notes || []).forEach(function (n, ni) {
             var midi = tpMidi(open, n), as = nS + 1 - n.string, dead = !isFinite(Number(n.fret));
-            var j = dead ? pool.findIndex(function (x) { return x.string === as && (x.isDead || x.fret === 0); }) : pool.findIndex(function (x) { return x.realValue === midi && x.string === as; });
+            var j = dead ? pool.findIndex(function (x) { return x.string === as && (x.isDead || x.fret === 0) && x.beat && Math.abs(x.beat.playbackStart - at) < 2; }) : pool.findIndex(function (x) { return x.realValue === midi && x.string === as; });
+            if (j < 0 && dead) j = pool.findIndex(function (x) { return x.string === as && x.isDead; });
             if (j < 0 && !dead) j = pool.findIndex(function (x) { return x.realValue === midi; });
             if (j < 0 && !dead) j = pool.findIndex(function (x) { return x.string === as && x.fret === Number(n.fret); });
             if (j < 0) { miss++; return; }
@@ -5309,7 +5321,7 @@
       try {
         api = new AT.AlphaTabApi(host, {
           core: { useWorkers: false, smuflFontSources: { woff2: 'vendor/alphatab/Bravura.woff2' }, logLevel: 'none' },
-          display: { layoutMode: 'Page', scale: w < 600 ? 1.15 : 1.25, resources: { staffLineColor: '#57524b', barSeparatorColor: '#7a746b', barNumberColor: '#918b80', mainGlyphColor: '#f4f1ea', secondaryGlyphColor: '#aca69b', scoreInfoColor: '#aca69b' } },
+          display: { layoutMode: 'Page', scale: (w < 600 ? 1.15 : 1.25) * uizNow(), resources: { staffLineColor: '#57524b', barSeparatorColor: '#7a746b', barNumberColor: '#918b80', mainGlyphColor: '#f4f1ea', secondaryGlyphColor: '#aca69b', scoreInfoColor: '#aca69b' } },
           player: { playerMode: 0 }
         });
         [['ScoreTitle'], ['ScoreSubTitle'], ['ScoreArtist'], ['ScoreAlbum'], ['ScoreWords'], ['ScoreMusic'], ['ScoreWordsAndMusic'], ['ScoreCopyright'], ['GuitarTuning'], ['TrackNames']].forEach(function (k) { if (AT.NotationElement[k[0]] !== undefined) api.settings.notation.elements.set(AT.NotationElement[k[0]], false); });
@@ -5545,7 +5557,7 @@
         TP.ev = hk;
       } else {
         var key = mi + ':' + TP.curEv, e = (T[mi].events || [])[TP.curEv];
-        if (key !== TP.ev && e && !e.tie && !e.continuation) tpPluck(e.notes || [], e);
+        if (key !== TP.ev && e) tpPluck((e.notes || []).filter(function (n) { return !tpHeld(e, n); }), e);
         TP.ev = key;
       }
     }
