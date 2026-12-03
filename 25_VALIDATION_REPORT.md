@@ -14,6 +14,7 @@
 |---|---|---|
 | 이음줄 소리·표시 | 자동 시험 통과 · YOU v0.1.9 형식 기준 | tie start·stop·continuation·tie_in_strings |
 | 글줄 | 측정 · 자동 시험 | 작은 회색 글씨 35 % → 20 %, 실제 아이폰 글꼴 렌더링은 미확인 |
+| 자동 시험 | 88/88 PASS | Chromium 2828 assertions 0 failed, 병합 전 코드 검토 4건 반영 |
 
 ### v0.15.2 검증 상태 요약 (이전)
 

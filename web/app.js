@@ -1463,6 +1463,7 @@
           if (id !== 0x64617461) { walk(p + 8 + sz + (sz % 2), n + 1); return; }
           if (!fmt) return done(null, lost);
           var fv = new DataView(fmt), rate = fv.getUint32(8, true), align = fv.getUint16(12, true) || 1;
+          if (!sz || sz === 0xFFFFFFFF) sz = f.size - p - 8;
           var keep = Math.min(sz, f.size - p - 8, Math.floor(secs * rate / align) * align);
           keep -= keep % align;
           rd(p + 8, p + 8 + keep, function (pcm) {
@@ -5264,10 +5265,14 @@
         var bar = tr.staves[0].bars[mi], pool = [], miss = 0;
         if (!bar) return;
         bar.voices.forEach(function (v) { v.beats.forEach(function (b) { b.notes.forEach(function (n) { n.style = undefined; pool.push(n); }); }); });
+        var cum = 0;
         (m.events || []).forEach(function (e, ei) {
+          var at = cum * 480; // this event's start in alphaTab ticks (960 a quarter)
+          cum += Number(e.duration_eighths) || 1;
           (e.notes || []).forEach(function (n, ni) {
             var midi = tpMidi(open, n), as = nS + 1 - n.string, dead = !isFinite(Number(n.fret));
-            var j = dead ? pool.findIndex(function (x) { return x.string === as && (x.isDead || x.fret === 0); }) : pool.findIndex(function (x) { return x.realValue === midi && x.string === as; });
+            var j = dead ? pool.findIndex(function (x) { return x.string === as && (x.isDead || x.fret === 0) && x.beat && Math.abs(x.beat.playbackStart - at) < 2; }) : pool.findIndex(function (x) { return x.realValue === midi && x.string === as; });
+            if (j < 0 && dead) j = pool.findIndex(function (x) { return x.string === as && x.isDead; });
             if (j < 0 && !dead) j = pool.findIndex(function (x) { return x.realValue === midi; });
             if (j < 0 && !dead) j = pool.findIndex(function (x) { return x.string === as && x.fret === Number(n.fret); });
             if (j < 0) { miss++; return; }
@@ -5316,7 +5321,7 @@
       try {
         api = new AT.AlphaTabApi(host, {
           core: { useWorkers: false, smuflFontSources: { woff2: 'vendor/alphatab/Bravura.woff2' }, logLevel: 'none' },
-          display: { layoutMode: 'Page', scale: w < 600 ? 1.15 : 1.25, resources: { staffLineColor: '#57524b', barSeparatorColor: '#7a746b', barNumberColor: '#918b80', mainGlyphColor: '#f4f1ea', secondaryGlyphColor: '#aca69b', scoreInfoColor: '#aca69b' } },
+          display: { layoutMode: 'Page', scale: (w < 600 ? 1.15 : 1.25) * uizNow(), resources: { staffLineColor: '#57524b', barSeparatorColor: '#7a746b', barNumberColor: '#918b80', mainGlyphColor: '#f4f1ea', secondaryGlyphColor: '#aca69b', scoreInfoColor: '#aca69b' } },
           player: { playerMode: 0 }
         });
         [['ScoreTitle'], ['ScoreSubTitle'], ['ScoreArtist'], ['ScoreAlbum'], ['ScoreWords'], ['ScoreMusic'], ['ScoreWordsAndMusic'], ['ScoreCopyright'], ['GuitarTuning'], ['TrackNames']].forEach(function (k) { if (AT.NotationElement[k[0]] !== undefined) api.settings.notation.elements.set(AT.NotationElement[k[0]], false); });
