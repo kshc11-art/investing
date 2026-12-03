@@ -1462,9 +1462,9 @@
           if (id === 0x666d7420) { rd(p + 8, p + 8 + sz, function (body) { if (!body || body.byteLength < 16) return done(null, lost); fmt = body; walk(p + 8 + sz + (sz % 2), n + 1); }); return; }
           if (id !== 0x64617461) { walk(p + 8 + sz + (sz % 2), n + 1); return; }
           if (!fmt) return done(null, lost);
-          var fv = new DataView(fmt), rate = fv.getUint32(8, true), align = fv.getUint16(12, true) || 1;
+          var fv = new DataView(fmt), byteRate = fv.getUint32(8, true), align = fv.getUint16(12, true) || 1;
           if (!sz || sz === 0xFFFFFFFF) sz = f.size - p - 8;
-          var keep = Math.min(sz, f.size - p - 8, Math.floor(secs * rate / align) * align);
+          var keep = Math.min(sz, f.size - p - 8, Math.floor(secs * byteRate / align) * align); // bytes, whole frames
           keep -= keep % align;
           rd(p + 8, p + 8 + keep, function (pcm) {
             if (!pcm) return done(null, lost);
@@ -1569,7 +1569,7 @@
     var path = TL.par ? '분기 경로 (Immediate · Middle Split 등): 앞 ' + TL.pre.length + ' · A ' + TL.a.length + ' · B ' + TL.b.length + ' · 뒤 ' + TL.post.length + '칸, 갈래별 칸 수는 경로마다 정해져 있음' : 'Straight 경로 (14칸 직렬)';
     return '<h3 class="sech">Flex Prime에서 만들기</h3><details class="card snd fx-part tl-flex"' + (TL.flexOpen ? ' open' : '') + '><summary><span class="grow"><b>' + esc(path) + '</b><span class="small mut"> · 블록 ' + n + '개 / 14칸</span> ' + (n > 14 ? badge('14칸 넘음', 'b-warn') : '') + '</span></summary><div class="snd-b">' + (rows ? '<ul class="plist">' + rows + '</ul>' : '') +
       '<p class="small mut">블록마다 같은 종류의 기기 블록 예 (이펙터 학습의 목록) · 시연 블록은 원리 모형이라 기기 블록과 소리가 다름 [추론] · 경로: <a href="#learn--fx--chain">순서 · 직렬 · 병렬</a></p></div></details>' +
-      '<div class="row tl-exp"><button type="button" class="btn sm" data-tl="export">체인 내보내기 (JSON)</button></div>';
+      '<div class="row tl-exp"><button type="button" class="btn sm" data-tl="export">체인 내보내기 (JSON)</button></div><textarea id="tlexp" class="entry mono" readonly hidden aria-label="체인 JSON (복사용)"></textarea>';
   }
   function tlChainHtml() {
     var x = tlFind(TL.sel), h = '<h3 class="sech">신호 체인</h3><div class="row tl-par"><button type="button" class="btn sm" data-tl="par" aria-pressed="' + TL.par + '">두 갈래로 나누기 (병렬)</button><span class="small mut">' + (TL.par ? '앞 → A·B 나란히 → 합침 → 뒤' : '입력 → 순서대로 → 출력') + '</span></div>';
@@ -1623,7 +1623,12 @@
     else if (c === 'match') TL.match = !TL.match;
     else if (c === 'noise') { TL.noise = !TL.noise; restart = true; }
     else if (c === 'export') {
-      saveFile('tonelab_chain.json', JSON.stringify(Object.assign({ tool: 'flexrig tone lab', exported: new Date().toISOString(), note: '시연 블록 원리 모형, Flex Prime 블록 값 아님' }, tlState()), null, 1), 'application/json', tlSay);
+      var tj = JSON.stringify(Object.assign({ tool: 'flexrig tone lab', exported: new Date().toISOString(), note: '시연 블록 원리 모형, Flex Prime 블록 값 아님' }, tlState()), null, 1);
+      saveFile('tonelab_chain.json', tj, 'application/json', function (m) {
+        if (!/복사/.test(m)) { tlSay(m); return; }
+        tlSay(m.replace(/ · 복사 사용$/, '') + ' · 아래 글을 복사');
+        var box = document.getElementById('tlexp'); if (box) { box.hidden = false; box.value = tj; box.focus(); box.select(); }
+      });
       return;
     }
     tlSave();
@@ -1741,7 +1746,10 @@
     if (!ac || !notes.length) return;
     FBA.srcs.forEach(function (s) { try { s.stop(); } catch (e) { /* gone */ } });
     FBA.srcs = [];
-    if (!FBA.out || FBA.out.context !== ac) { FBA.out = ac.createGain(); FBA.out.gain.value = 0.7; FBA.out.connect(ac.destination); }
+    if (!FBA.out || FBA.out.context !== ac) {
+      var lim = ac.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1;
+      FBA.out = ac.createGain(); FBA.out.gain.value = 0.7; FBA.out.connect(lim); lim.connect(ac.destination);
+    }
     var t = ac.currentTime + 0.05, g = FBA.out;
     notes.forEach(function (m, i) { var s = ac.createBufferSource(); s.buffer = fbBuf(ac, m); s.connect(g); s.start(t + i * gap); FBA.srcs.push(s); });
   }
@@ -2302,7 +2310,7 @@
     return '<p class="small mut">모든 값은 시작값 · 기기 확인 전 ' + badge('UNVERIFIED', 'b-unk') + ' · 범위·키·메모는 블록마다 자세히</p><div class="cardcols">' + r.blocks.map(function (b) {
       return '<div class="card blk"><div class="blk-h"><h3><span class="blk-n">' + b.slot + '</span>' + esc(b.title) + '</h3><button type="button" class="btn sm" data-block="' + b.slot + '" data-side="A">자세히</button></div>' +
         '<p class="blk-role"><b>' + esc(b.ctlLabel) + '</b> · ' + linkify(b.role || '') + '</p>' + (b.note ? '<p class="pl-r">메모: ' + linkify(b.note) + '</p>' : '') +
-        '<details class="blk-p"><summary>설정값 보기</summary>' + (b.doubling ? '<h4>A</h4>' + paramTable(b.sides.A, b) + '<h4>B</h4>' + paramTable(b.sides.B, b) : paramTable(b.sides.A, b)) + '</details></div>';
+        '<details class="blk-p"' + (((b.sides.A || {}).unset || []).length || ((b.sides.B || {}).unset || []).length ? ' open' : '') + '><summary>설정값 보기</summary>' + (b.doubling ? '<h4>A</h4>' + paramTable(b.sides.A, b) + '<h4>B</h4>' + paramTable(b.sides.B, b) : paramTable(b.sides.A, b)) + '</details></div>';
     }).join('') + '</div>' + (r.io ? '<div class="card"><h3>입력·출력</h3>' + ['input', 'output'].map(function (k) {
       return (r.io[k] || []).map(function (s) { return '<div class="small"><b>' + esc(s.label) + '</b> ' + esc(fv(s.value) + ' ' + (s.unit || '')) + (s.note ? ' · ' + esc(s.note) : '') + '</div>'; }).join('');
     }).join('') + '</div>' : '');
