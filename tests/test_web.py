@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.15.2 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.15.3 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -55,6 +55,9 @@ W25 v0.15.1 rhythm strokes and design checks: arrows follow the hand (down on th
 W26 v0.15.2 app-like shell (no zoom, home-screen app, text size), shorter screens (lesson and chain tabs, folded values
     and chapters, dictionary 40 at a time), pictures (paths, positions, order ladder), tab marks from the JSON on both
     views (palm mute, let ring, pick direction), JSON/MusicXML disagreement, plain JSON tab
+W27 v0.15.3 ties: the struck first note (tie start) sounds and has no brackets, held notes (stop, continuation,
+    tie_in_strings) are silent and bracketed, a partly tied chord strikes only its new strings; type: chord lines,
+    list notes, smallest notes, reading measure
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -2120,6 +2123,55 @@ def w26(browser, kw):
     ctx.close()
 
 
+def w27(browser, kw):
+    """v0.15.3 ties in the simple tab and its pluck sound (no song file, click and count-in off)."""
+    ctx = browser.new_context(**kw)
+    ctx.add_init_script("""(() => {
+      try { localStorage.setItem('flexrig.tp', JSON.stringify({ click: false, count: false, pluck: true, follow: true, std: false, plain: true })); } catch (e) {}
+      window.__osc = 0;
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (C) { const o = C.prototype.createOscillator; C.prototype.createOscillator = function () { window.__osc++; return o.apply(this, arguments); }; }
+    })()""")
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    d = tab_sample()
+    ev = d["tracks"]["Lead"][0]["events"]
+    ev[0]["tie"] = "start"            # struck, rings into the next
+    ev[1]["continuation"] = True      # held
+    ev[2]["tie"] = "stop"             # held
+    ev[3]["notes"] = [{"string": 5, "fret": 7}, {"string": 6, "fret": 7}]
+    ev[3]["tie_in_strings"] = [6]     # string 6 held, string 5 struck
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "ties.json", "mimeType": "application/json", "buffer": json.dumps(d).encode("utf-8")}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    fr = page.evaluate("() => [...document.querySelectorAll('.tp-m')[0].querySelectorAll('text.fn')].map(t => t.textContent)")
+    ok(fr == ["7", "(7)", "(7)", "7", "(7)"], "W27 tie start plain, held notes bracketed, partial tie per string (%s)" % fr)
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(1250)
+    first = page.evaluate("window.__osc")
+    page.wait_for_timeout(500)  # after the chord at 1.5 s, before the next bar at 2.0 s
+    second = page.evaluate("window.__osc")
+    page.click("[data-tp=play]")
+    ok(first == 1, "W27 the tie start sounds, the held notes after it do not (%d plucks by 1.2 s)" % first)
+    ok(second == 2, "W27 the partly tied chord strikes only its new string (%d plucks by 1.75 s)" % second)
+    # type (same version): flats in the text face on chord lines, roman numerals on their own line, list notes not grey,
+    # smallest notes 14px, a reading measure on wide screens
+    go(page, "#rig--YOU--cue")
+    ok(page.locator(".secs .ch .flat").count() > 0 and page.locator(".secs .ch .rom").count() > 0, "W27 chord line: flats in the text face, numerals below")
+    go(page, "#learn--tones")
+    ok(page.evaluate("getComputedStyle(document.querySelector('.list .grow .small.mut')).color") == "rgb(216, 211, 201)", "W27 list notes in the secondary ink (--ink2), not grey")
+    go(page, "#learn--model--k-drive")
+    ok(page.evaluate("Math.min(...[...document.querySelectorAll('#view .pl-r')].map(e => parseFloat(getComputedStyle(e).fontSize)))") >= 14, "W27 parameter notes at least 14px")
+    page.set_viewport_size({"width": 820, "height": 1180})
+    go(page, "#learn--tut--F07")
+    ok(page.evaluate("getComputedStyle(document.querySelector('#view p')).maxWidth") not in ("none", ""), "W27 paragraphs keep a reading measure on wide screens")
+    ok(not errs, "W27 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
@@ -2196,6 +2248,7 @@ def main():
             w24(browser, kw)
             w25(browser, kw)
             w26(browser, kw)
+            w27(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
