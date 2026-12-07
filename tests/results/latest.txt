@@ -1,11 +1,11 @@
 # run_tests v0.15.7 log
-- time (UTC): 2026-12-07 05:22:57
+- time (UTC): 2026-12-07 05:29:20
 - python: 3.13.18 on Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 65 generated in a temporary folder
-- web/index.html sha256: 19f194a1569b1e9f2ae06d7fec9f42058c3bcff6f88423e08b4148ed11230edc (2187505 bytes)
-- sources sha256: a68f205a8cf0faa8 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: fc2ef33 + uncommitted changes
+- web/index.html sha256: ac26e1384d802cb1433086db15e63f5578cac86b337a15072dd38199b2061c7c (2189390 bytes)
+- sources sha256: 8e29831f0be804de (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
+- git HEAD: 6b4cff5 + uncommitted changes
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -115,7 +115,7 @@ T5 R12 path typo                                              PASS  exit=1 expec
    # build v0.15.7
    - rigs 10, songs 10, checks 82, troubles 35, tutorials 24, models 380
    - generated regions 41, outputs 14, stale 0
-   - web/index.html 2187505 bytes
+   - web/index.html 2189390 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -132,16 +132,13 @@ T9 no sentence dash (table empty value and code comments allowed) PASS  0
    ## chromium 158.0.8127.36
      W1 checked 569 block states
      W9 checked 371 distinct link targets
-     FAIL W31 '소리가 안 끊겨요' is looked up as 소리 + 끊김, not 무음 ('1건')
-     chromium: 2901 assertions
+     chromium: 2902 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
    
    engines: chromium
    
-   2901 assertions, 1 failed
-   - W31 '소리가 안 끊겨요' is looked up as 소리 + 끊김, not 무음 ('1건')
-T7 test_web.py exit 0                                         FAIL  exit=1
+   2902 assertions, 0 failed
+T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
-- 88 checks, 87 PASS, 1 FAIL
-- FAIL T7 test_web.py exit 0
+- 88 checks, 88 PASS, 0 FAIL
