@@ -6525,7 +6525,7 @@
     }
     return '<p><a href="#rig">‹ Rig 목록</a></p><h2>Wi-Fi 점검 <span class="mut small">1단계 · 읽기만</span></h2>' +
       '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
-      '<p class="small">' + linkify('기기 편집기(headrushflexprime.local) 위에 점검 판을 띄워 기기와 주고받는 방식만 읽음 → 결과를 대화에 붙이면 2단계 리모컨 화면을 만듦 (22 문서 3.1, H-16)') + '</p>' +
+      '<p class="small">' + linkify('기기 편집기(headrushflexprime.local) 위에 점검 판을 띄워 기기와 주고받는 방식과 느린 곳(페이지·파일·요청 시간)만 읽음 → 결과를 대화에 붙이면 2단계 리모컨 화면을 만듦 (22 문서 3.1, H-16)') + '</p>' +
       '<div class="card"><h3>한 번만: 책갈피 만들기</h3><ol class="snd-ol"><li>아래 <b>책갈피 코드 복사</b></li><li>사파리에서 이 페이지를 연 채 공유 → <b>책갈피 추가</b> → 이름 <b>Flex Rig 점검</b> → 저장</li>' +
       '<li>책 아이콘(책갈피) → 편집 → <b>Flex Rig 점검</b> → 주소 칸을 모두 지우고 붙여넣기 → 완료</li></ol>' + code('short', '책갈피 코드 복사') +
       '<p class="small mut">홈 화면 앱이 아니라 사파리에서 · 코드는 https 주소의 점검 스크립트를 불러옴</p></div>' +
@@ -6534,7 +6534,8 @@
       '<li>주소창을 누르고 <b>Flex Rig</b>를 입력 → 아래 책갈피 <b>Flex Rig 점검</b> 누르기 (책 아이콘에서 눌러도 됨)</li>' +
       '<li>아래에 뜬 판에서 <b>점검 시작</b> (10~30초)</li>' +
       '<li>(선택) <b>접기</b> → 공식 편집기에서 블록 2~3개와 Scene 하나를 눌러 보기 → <b>펴기</b> → 다시 <b>점검 시작</b> · 저장은 누르지 않음</li>' +
-      '<li><b>결과 복사</b> → Claude 대화에 붙여넣기 (또는 <b>파일로 저장</b> 뒤 첨부)</li></ol></div>' +
+      '<li><b>결과 복사</b> → Claude 대화에 붙여넣기 (또는 <b>파일로 저장</b> 뒤 첨부)</li></ol>' +
+      '<p class="small">붙여넣을 때 한 줄 덧붙이기: 책갈피 저장 됨/안 됨 · 판이 뜸/안 뜸 · 결과 복사 됨/안 됨 · 파일 저장 됨/안 됨 · 공식 편집기에서 특히 느린 동작</p></div>' +
       '<div class="card"><h3>안전</h3><ul class="small"><li>점검 판은 기기에 읽기 요청(GET)만 보냄 · 값 바꾸기·저장 없음</li>' +
       '<li>공식 편집기에서 직접 바꾼 값은 저장하지 않으면 Rig를 다시 불러올 때 돌아감</li>' +
       '<li>결과에는 쿠키·토큰·비밀번호·Wi-Fi 이름·계정 값이 들어가지 않음 (이름과 글자 수만) · IP는 x.x.x.x</li>' +

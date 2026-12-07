@@ -14,7 +14,7 @@
 |---|---|---|
 | Wi-Fi 점검 책갈피 (web/flexrig-probe.js, 웹 Rig › Wi-Fi 점검) | 모의 기기로 자동 시험 (W33) | GET만 보냄·비밀 값 가림·편집기 요청 기록·401 뒤 편집기 헤더로 재시도·바깥 스크립트 차단 알림 (22 문서 3.1장) |
 | 실제 Remote Editor 위에서 동작, 인증·경로·값 모양 | HARDWARE TEST REQUIRED | H-16: 사용자가 아이폰 사파리에서 점검 → 결과 JSON |
-| 자동 시험 | PENDING | 전체 실행 뒤 채움 |
+| 자동 시험 | 88/88 PASS | Chromium 3027 assertions 0 failed (W33 32개: 모의 편집기·API·WebSocket, 시험 계획 G2~G7 포함), 병합 전 코드 검토 5건 반영 · WebKit은 이 환경에 없음 |
 
 ### v0.16.0 검증 상태 요약 (이전)
 

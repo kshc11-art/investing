@@ -8,6 +8,8 @@
   var PV = '0.17.0';
   if (window.__flexrigProbe) { window.__flexrigProbe.show(); return; }
   var T0 = Date.now(), LOG = [], MAXLOG = 120, AUTH = null, WSN = 0, DUP = {}, ui = null;
+  // the short bookmark loads this file with a script tag; the long one runs it from the bookmark itself
+  var VIA = document.currentScript && document.currentScript.src ? '짧은 책갈피 (스크립트 불러옴)' : '긴 책갈피 (내장)';
   var SENS = /pass|pwd|token|secret|apikey|api_key|auth|cookie|session|e-?mail|ssid|wifi|wlan|account|user|login|serial|mac|owner|hostname|device_?name|nickname|phone|address|uuid|guid|cloud|tidal|dropbox|tone3000|bearer|pin$/i;
 
   // ------------------------------------------------------------ masking: keep shapes and device paths, hide what could identify the user
@@ -95,7 +97,7 @@
   var oFetch = window.fetch;
   if (oFetch) {
     window.fetch = function (input, init) {
-      var p = oFetch.apply(window, arguments);
+      var t0 = Date.now(), p = oFetch.apply(window, arguments);
       try {
         var url = typeof input === 'string' ? input : (input && input.url) || String(input), m = (init && init.method) || (input && input.method) || 'GET', h = {};
         var ih = (init && init.headers) || (input && input.headers);
@@ -104,7 +106,7 @@
           remember(h);
           var e = { kind: 'fetch', method: String(m).toUpperCase(), url: urlInfo(url), headers: hdrNames(h), sent: init && init.body != null ? body(typeof init.body === 'string' ? init.body : '[' + typeof init.body + ']', '') : undefined };
           p.then(function (r) {
-            e.status = r.status;
+            e.status = r.status; e.ms = Date.now() - t0;
             var ct = r.headers.get('content-type') || '';
             return r.clone().text().then(function (t) { e.got = body(t.length > 400000 ? t.slice(0, 400000) : t, ct); });
           }).catch(function (er) { e.error = String(er && er.message || er); });
@@ -119,12 +121,12 @@
   XMLHttpRequest.prototype.setRequestHeader = function (k, v) { try { if (this.__fr) this.__fr.h[k] = v; } catch (e) { /* ignore */ } return XH.apply(this, arguments); };
   XMLHttpRequest.prototype.send = function (b) {
     try {
-      var x = this, fr = x.__fr;
+      var x = this, fr = x.__fr, t0 = Date.now();
       if (fr && isApi(fr.u)) {
         remember(fr.h);
         var e = { kind: 'xhr', method: fr.m, url: urlInfo(fr.u), headers: hdrNames(fr.h), sent: b != null ? body(typeof b === 'string' ? b : '[' + typeof b + ']', '') : undefined };
         x.addEventListener('loadend', function () {
-          try { e.status = x.status; if (!x.responseType || x.responseType === 'text') e.got = body(x.responseText, x.getResponseHeader('content-type')); else if (x.responseType === 'json') e.got = { json: shape(x.response, '', 0), paths: paths(x.response, [], 0) }; } catch (er) { /* ignore */ }
+          try { e.status = x.status; e.ms = Date.now() - t0; if (!x.responseType || x.responseType === 'text') e.got = body(x.responseText, x.getResponseHeader('content-type')); else if (x.responseType === 'json') e.got = { json: shape(x.response, '', 0), paths: paths(x.response, [], 0) }; } catch (er) { /* ignore */ }
         });
         log(e);
       }
@@ -225,11 +227,30 @@
         if (!isApi(r.name) && r.initiatorType !== 'xmlhttprequest' && r.initiatorType !== 'fetch') return;
         var u = urlInfo(r.name), k = r.initiatorType + ' ' + u.path;
         if (seen[k] || out.length >= 80) return;
-        seen[k] = 1; out.push({ type: r.initiatorType, url: u });
+        seen[k] = 1; out.push({ type: r.initiatorType, url: u, ms: Math.round(r.duration), kb: kb(r.transferSize || r.encodedBodySize) });
       });
     } catch (e) { /* none */ }
     return out;
   }
+  function kb(b) { return Math.round((b || 0) / 102.4) / 10; }
+  // where the editor's time goes: page load, the slowest files and calls, total size (the user finds the editor very slow)
+  function speed() {
+    var out = {};
+    try {
+      var n = performance.getEntriesByType('navigation')[0];
+      if (n) out.page = { ms: Math.round(n.loadEventEnd ? n.loadEventEnd - n.startTime : n.duration), domReady: Math.round(n.domContentLoadedEventEnd - n.startTime), firstByte: Math.round(n.responseStart - n.startTime), kb: kb(n.transferSize || n.encodedBodySize) };
+      var all = performance.getEntriesByType('resource'), tot = 0;
+      all.forEach(function (r) { tot += r.transferSize || r.encodedBodySize || 0; });
+      out.files = { count: all.length, kb: kb(tot) };
+      out.slowest = all.slice().sort(function (a, b) { return b.duration - a.duration; }).slice(0, 10).map(function (r) {
+        var u = urlInfo(r.name);
+        return { type: r.initiatorType, path: (u.origin || '') + u.path, ms: Math.round(r.duration), kb: kb(r.transferSize || r.encodedBodySize) };
+      });
+    } catch (e) { out.error = String(e.message || e); }
+    return out;
+  }
+  // taken when the bookmark is tapped, before the probe's own read test adds requests of its own
+  var EARLY = { resources: resources(), speed: speed() };
 
   var REPORT = null, BUSY = false;
   function run() {
@@ -240,11 +261,12 @@
     rep.page = { origin: maskStr(location.protocol + '//' + location.host), path: location.pathname, title: maskStr(document.title || ''), secureContext: !!window.isSecureContext,
       ua: navigator.userAgent.replace(/\(([^)]*)\)/, function (a, b) { return '(' + b.split(';').slice(0, 2).join(';') + ')'; }), frames: window.frames.length,
       cspMeta: Array.prototype.map.call(document.querySelectorAll('meta[http-equiv="Content-Security-Policy" i]'), function (m) { return m.content; }),
-      clipboard: !!(navigator.clipboard && navigator.clipboard.writeText), share: !!navigator.share };
+      clipboard: !!(navigator.clipboard && navigator.clipboard.writeText), share: !!navigator.share, via: VIA };
     rep.storage = { cookies: (document.cookie ? document.cookie.split(/;\s*/) : []).map(function (c) { var i = c.indexOf('='); return { name: maskStr(c.slice(0, i < 0 ? c.length : i)), len: i < 0 ? 0 : c.length - i - 1 }; }),
       local: storage(window.localStorage), session: storage(window.sessionStorage) };
     rep.globals = globalsNow();
-    rep.resources = resources();
+    rep.resources = EARLY.resources;
+    rep.speed = EARLY.speed;
     var tk = tokens();
     return (oFetch || window.fetch).call(window, location.href, { cache: 'no-store', credentials: 'include' }).then(function (r) {
       var h = {}; r.headers.forEach(function (v, k) { h[k] = /cookie/i.test(k) ? '[가림]' : maskStr(v, k); }); rep.page.status = r.status; rep.page.headers = h;
