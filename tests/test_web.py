@@ -655,8 +655,11 @@ def w12(page, R):
     ok("Dropbox" in v and "H-33" in sv, "send screen explains the Dropbox target and H-33")
     # v0.15.8: the format is known from public Prime rigs; one device test remains, no USB sample
     # v0.16.0: the card now saves the .rig itself (W32 opens the file)
-    ok("TST-RT-01" in sv and "기기용 .rig 저장" in sv and "샘플 1개" not in sv and "USB Transfer" not in sv,
-       "file card saves a .rig and asks for the TST-RT-01 device test, not a USB sample")
+    # v0.18.0: the user loaded a web-made .rig through Dropbox (LEMON-DT, Drop Tune block shown): the card
+    # says it opens on the device and asks only for the value check, no longer for the TST-RT-01 sample
+    ok("기기에서 열림 확인" in sv and "기기 시험 전" not in sv and "TST-RT-01" not in sv and "값·Scene" in sv
+       and "기기용 .rig 저장" in sv and "샘플 1개" not in sv and "USB Transfer" not in sv,
+       "file card saves a .rig, says it opens on the device and asks for the value check")
     rows = page.locator("#view .elist > li").count()
     ok(rows == len(R["HYSTERIA"]["blocks"]), "entry sheet lists every block (%d)" % rows)
     sc = page.locator("#view table").first.locator("tbody tr").count()
