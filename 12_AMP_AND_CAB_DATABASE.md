@@ -1,6 +1,6 @@
-# 12_AMP_AND_CAB_DATABASE: 앰프·캐비닛·마이크·IR 목록 (v0.17.1)
+# 12_AMP_AND_CAB_DATABASE: 앰프·캐비닛·마이크·IR 목록 (v0.18.0)
 
-- 문서 버전: v0.17.1 (2026-12-07), `tools/build.py`가 data/flexprime_models.json에서 생성
+- 문서 버전: v0.18.0 (2026-12-07), `tools/build.py`가 data/flexprime_models.json에서 생성
 - 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07], Flex Prime 지원은 모델별 미확인 [실기확인]
 - 쓰는 Rig와 역할: rigs/*.rigdesign.json에서 자동 집계
 - 고르는 순서 [추론]: ① 곡의 원래 앰프 계열(Inspired by) → ② 게인 구간(클린/크런치/하이게인) → ③ 캐비닛 크기(1x12 = 가볍고 중역, 4x12 = 저역·압력) → ④ 마이크(Dyn = 단단한 중역, Ribbon = 부드러운 고역)
