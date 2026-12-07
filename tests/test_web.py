@@ -2880,9 +2880,11 @@ var SUB = '/api/v1/subtree', PROPS = '/api/v1/object-properties', CALL = '/api/v
 function call(p) { return fetch(p, {headers: {'Authorization': 'Bearer ' + TOKEN}}).then(function (r) { return r.json(); }); }
 document.addEventListener('DOMContentLoaded', function () {
   call(SUB + '?path=/Evil/Engine/Patch/Chain');
-  // sockets the editor opened before the probe: one kept in a global, one hidden in a closure
+  // sockets the editor opened before the probe: one kept in a global (after many library globals), one hidden in a closure
+  for (var gi = 0; gi < 200; gi++) window['libv' + gi] = 'v' + gi;
   window.edSock = new WebSocket('ws://' + location.host + '/ws-old');
   var hid = new WebSocket('ws://' + location.host + '/ws-hidden');
+  window.tokSock = new WebSocket('ws://' + location.host + '/ws-tok/abcdef0123456789abcdef01?sid=SIDVALUE12');
   document.getElementById('flood').onclick = function () { for (var i = 0; i < 400; i++) fetch('/api/v1/f/' + i); };
   document.getElementById('oldsend').onclick = function () { hid.send(JSON.stringify({get: '/Evil/Engine/Patch/Amp'})); };
   document.getElementById('sel').onclick = function () { call(PROPS + '?path=/Evil/Engine/Patch/Amp'); };
@@ -2892,7 +2894,12 @@ document.addEventListener('DOMContentLoaded', function () {
     var a = new XMLHttpRequest(); a.open('GET', PROPS + '?path=/Evil/Engine/Patch/Drive'); a.setRequestHeader('Authorization', 'Bearer ' + TOKEN); a.responseType = 'json'; a.send();
     var b = new XMLHttpRequest(); b.open('PUT', PROPS + '?path=/Evil/Engine/Patch/Drive'); b.setRequestHeader('Authorization', 'Bearer ' + TOKEN); b.send('gain=0.7&wifi_key=hunter2');
   };
-  document.getElementById('qtok').onclick = function () { fetch(SUB + '?path=/Evil/Engine/Patch/Chain&token=' + TOKEN, {headers: {'Authorization': 'Bearer ' + TOKEN}}); };
+  document.getElementById('qtok').onclick = function () {
+    fetch(SUB + '?path=/Evil/Engine/Patch/Chain&token=' + TOKEN, {headers: {'Authorization': 'Bearer ' + TOKEN}});
+    fetch('/api/v1/rig/info?access=ACCESSV77&ticket=TICKETV88', {headers: {'Authorization': 'Bearer ' + TOKEN}});
+    window.tokSock.send('ping');
+    new WebSocket('ws://' + location.host + '/ws-new', ['chat', 'tokABCDEF0123456789XYZ0123456789ABCDEFGHIJ']);
+  };
   document.getElementById('compat').onclick = function () {
     var c = window.__compat = {};
     var ws = new WebSocket('ws://' + location.host + '/ws2');
@@ -2971,7 +2978,7 @@ def w33(browser, kw):
     steps = ['블록 추가 (빈 칸에)', '모델 바꾸기', '그 블록 빼기', '다른 블록 켜기/끄기', '노브 하나 돌리기', '다른 이름 저장 TST-PROBE', '다시 TST-PROBE로 저장', '다른 Rig 불러오기']
     vt = page.inner_text("#view")
     pos = [vt.find(x) for x in steps]
-    ok(all(p >= 0 for p in pos) and pos == sorted(pos) and all(x in vt for x in ("곡 Rig에 저장하지 않음", "headrushflexprime.local/api/v1", "덮어쓰기를 물었는지")),
+    ok(all(p >= 0 for p in pos) and pos == sorted(pos) and all(x in vt for x in ("곡 Rig에 저장하지 않음", "headrushflexprime.local/api/v1", "덮어쓰기를 물었는지", "같은 단계로 다시 열림")),
        "W33 the guide lists the 8 capture steps in order, the TST-PROBE rule and the light-page run (%s)" % pos)
     ok(short.startswith("javascript:") and "flexrig-probe.js?v=" in short and all(ord(c) < 128 for c in short + long_) and "#" not in short + long_,
        "W33 both bookmarks are ASCII javascript: URLs without a raw # (%d, %d chars)" % (len(short), len(long_)))
@@ -3036,7 +3043,11 @@ def w33(browser, kw):
     page.click("[data-a=mark]")
     page.click("#flood")
     page.wait_for_timeout(800)
-    for _ in range(7):
+    page.click("[data-a=mark]")
+    label_full = page.inner_text("[data-k=step]")
+    page.click("#knob")
+    page.wait_for_timeout(150)
+    for _ in range(6):
         page.click("[data-a=mark]")
     label_end = page.inner_text("[data-k=step]")
     page.click("[data-a=fold]")
@@ -3050,7 +3061,7 @@ def w33(browser, kw):
     ok(rep["probe"] == "flexrig-probe " + probe_version(), "W33 report names the probe and its version (%s)" % rep["probe"])
     ok(probe_reqs and all(m == "GET" for m, p in probe_reqs) and not any(p.endswith("object-method") for m, p in probe_reqs),
        "W33 the probe sends only GET, never object-method (%s)" % sorted(set(probe_reqs))[:6])
-    leak = [s for s in ("hunter2", "MyHomeNet", "me@example.com", "acct-owner-77", "SECRETCOOKIE123", "192.168.0.23", "a4:5e:60", "owner@x.com", "SESSIONVAL9", MOCK_TOKEN, MOCK_TOKEN[:20]) if s in text]
+    leak = [s for s in ("hunter2", "MyHomeNet", "me@example.com", "acct-owner-77", "SECRETCOOKIE123", "192.168.0.23", "a4:5e:60", "owner@x.com", "SESSIONVAL9", "SIDVALUE12", "abcdef0123456789abcdef01", "tokABCDEF0123456789XYZ", "ACCESSV77", "TICKETV88", MOCK_TOKEN, MOCK_TOKEN[:20]) if s in text]
     ok(not leak, "W33 no Wi-Fi, account, cookie, token or IP value in the report %s" % leak)
     meta = [p for m, p in probe_reqs if p == "/api/v1/object-meta"]
     ok(len(meta) == 2, "W33 a double tap runs the read test once (object-meta: 401 then the editor's header = 2 requests, got %d)" % len(meta))
@@ -3082,18 +3093,19 @@ def w33(browser, kw):
     tr = rep["traffic"]
     marks = [x for x in tr if x["kind"] == "mark"]
     ok(label1 == "다음: 모델 바꾸기" and [m["i"] for m in marks] == list(range(1, 9)) and marks[0]["step"] == "블록 추가 (빈 칸에)"
-       and marks[-1]["step"] == "다른 Rig 불러오기" and label_end == "끝" and rep.get("steps") == {"done": 8, "of": 8},
+       and marks[-1]["step"] == "다른 Rig 불러오기" and label_end.startswith("끝") and rep.get("steps") == {"done": 8, "of": 8},
        "W33 step marks: 완료 moves to the next step, stops at 8 with '끝' (%r, %r, %s)" % (label1, label_end, rep.get("steps")))
     puts = [x for x in tr if x["kind"] == "fetch" and x["method"] == "PUT"]
     ok(len(set(x.get("step") for x in puts)) >= 2, "W33 the same request in two steps is kept for each step (%s)" % [x.get("step") for x in puts])
-    ok(rep.get("logFull") is True and len(tr) <= 300 + 8 and any(m["i"] == 4 for m in marks),
-       "W33 a full log keeps the step marks and says it is full (%d entries)" % len(tr))
+    ok(rep.get("logFull") is True and len(tr) <= 9 * 40 + 8 and any(m["i"] == 4 for m in marks) and "기록 가득" in label_full
+       and any(x.get("step") == "노브 하나 돌리기" for x in puts) and any(x.get("step") == "시작 전" for x in puts),
+       "W33 each step has its own room: a flood in one step leaves the next step recorded, the step row says the log filled (%d entries, %r)" % (len(tr), label_full))
     seenws = {x["url"]["path"]: x for x in tr if x["kind"] == "ws-seen"}
     ok(seenws.get("/ws-old", {}).get("how") == "global" and any(x["kind"] == "ws-recv" and x["n"] == seenws["/ws-old"]["n"] and "/Evil/Engine/Patch/Chain" in (x["msg"].get("paths") or []) for x in tr),
        "W33 a socket opened before the probe and kept in a global is found and its pushes recorded")
     ok(seenws.get("/ws-hidden", {}).get("how") == "send" and any(x["kind"] == "ws-send" and x["n"] == seenws["/ws-hidden"]["n"] for x in tr),
        "W33 a socket opened before the probe is found when it sends")
-    ok(len([x for x in tr if x["kind"] == "ws-send" and (x["msg"].get("json") or {}).get("sub")]) == 1 and "보낼 때" in rep.get("wsNote", ""),
+    ok(len([x for x in tr if x["kind"] == "ws-send" and (x["msg"].get("json") or {}).get("sub")]) == 1 and all(w in rep.get("wsNote", "") for w in ("보낼 때", "받기만", "iframe")),
        "W33 sends are recorded once per send; the report says what an earlier socket can hide")
     put = [x for x in tr if x["kind"] == "fetch" and x["method"] == "PUT"]
     ok(put and put[0]["sent"]["json"] == {"Bass": 0.45} and any(h.startswith("Authorization: Bearer …(") for h in put[0]["headers"]),
@@ -3119,8 +3131,10 @@ def w33(browser, kw):
        "W33 the editor keeps running under the panel")
     page.click("[data-a=copy]")
     ok("복사" in page.inner_text("[data-k=status]"), "W33 copy answers (%r)" % page.inner_text("[data-k=status]"))
+    page.click("[data-a=close]")
     page.evaluate(up.unquote(short[11:]))
-    ok(page.locator("#__flexrig_probe").count() == 1, "W33 tapping the bookmark again shows the same panel")
+    ok(page.locator("#__flexrig_probe").count() == 1 and page.inner_text("[data-k=step]").startswith("끝"),
+       "W33 after 닫기 the bookmark shows the same panel at the same step")
     # the long bookmark carries the whole probe
     page2 = ctx.new_page()
     page2.goto("http://headrushflexprime.local/")

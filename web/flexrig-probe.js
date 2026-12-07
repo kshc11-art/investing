@@ -7,7 +7,7 @@
   'use strict';
   var PV = '0.17.1';
   if (window.__flexrigProbe) { window.__flexrigProbe.show(); return; }
-  var T0 = Date.now(), LOG = [], MAXLOG = 300, LOGFULL = false, AUTH = null, WSN = 0, DUP = {}, ui = null;
+  var T0 = Date.now(), LOG = [], PERSTEP = 40, CNT = {}, LOGFULL = false, STARTED = false, AUTH = null, WSN = 0, DUP = {}, ui = null;
   // the scripted capture (22 doc 3.2): the user does these in the official editor and taps 완료 after each,
   // so every request in the report carries the step it belongs to
   var STEPS = ['블록 추가 (빈 칸에)', '모델 바꾸기', '그 블록 빼기', '다른 블록 켜기/끄기', '노브 하나 돌리기', '다른 이름 저장 TST-PROBE', '다시 TST-PROBE로 저장', '다른 Rig 불러오기'], STEP = 0;
@@ -67,11 +67,17 @@
     var t = text.replace(/([\w.-]+)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s,;&"']+)/g, function (a, k, sep, v) { return SENS.test(k) ? k + sep + '[가림 ' + v.length + '자]' : a; });
     return { text: maskStr(t.replace(/\s+/g, ' ').slice(0, 400)), bytes: text.length };
   }
+  // short query keys that often carry a session or ticket, and path segments that look like a token (device paths kept)
+  var QSENS = /^(sid|key|k|t|access.*|ticket|auth.*|sig|signature|code|state|nonce)$/i;
+  function maskPath(p) {
+    if (/^\/Evil\//.test(p)) return maskStr(p);
+    return maskStr(p.split('/').map(function (g) { return g.length >= 20 && /[A-Za-z]/.test(g) && /\d/.test(g) ? '[가림 ' + g.length + '자]' : g; }).join('/'));
+  }
   function urlInfo(u) {
     try {
       var x = new URL(u, location.href), q = {};
-      x.searchParams.forEach(function (v, k) { q[k] = maskStr(v, k); });
-      return { same: x.origin === location.origin, origin: x.origin === location.origin ? '' : maskStr(x.protocol + '//' + x.host), path: x.pathname, query: Object.keys(q).length ? q : undefined };
+      x.searchParams.forEach(function (v, k) { q[k] = QSENS.test(k) ? '[가림 ' + v.length + '자]' : maskStr(v, k); });
+      return { same: x.origin === location.origin, origin: x.origin === location.origin ? '' : maskStr(x.protocol + '//' + x.host), path: maskPath(x.pathname), query: Object.keys(q).length ? q : undefined };
     } catch (e) { return { path: maskStr(u) }; }
   }
   function hdrNames(h) {
@@ -86,15 +92,19 @@
   function log(e) {
     e.t = Date.now() - T0;
     if (e.kind === 'mark') { LOG.push(e); if (ui) ui.count(); return; }  // step marks are always kept
-    e.step = STEP < STEPS.length ? STEPS[STEP] : '끝';
-    var sig = STEP + ' ' + e.kind + ' ' + (e.method || '') + ' ' + (e.url && e.url.path) + ' ' + (e.sig || '');
+    // each step has its own room (40 entries), so a flood in one step cannot crowd out the next;
+    // traffic before 점검 시작 or the first 완료 goes to '시작 전'
+    var b = STARTED ? String(STEP) : 'pre';
+    e.step = !STARTED ? '시작 전' : STEP < STEPS.length ? STEPS[STEP] : '끝';
+    var sig = b + ' ' + e.kind + ' ' + (e.method || '') + ' ' + (e.url && e.url.path) + ' ' + (e.sig || '');
     delete e.sig;
     if (DUP[sig]) { DUP[sig].repeat = (DUP[sig].repeat || 1) + 1; return; }
-    if (LOG.length >= MAXLOG) { LOGFULL = true; return; }
-    DUP[sig] = e; LOG.push(e); if (ui) ui.count();
+    if ((CNT[b] || 0) >= PERSTEP) { if (!LOGFULL) { LOGFULL = true; if (ui) ui.step(); } return; }
+    CNT[b] = (CNT[b] || 0) + 1; DUP[sig] = e; LOG.push(e); if (ui) ui.count();
   }
   function mark() {
     if (STEP >= STEPS.length) return;
+    STARTED = true;
     log({ kind: 'mark', i: STEP + 1, step: STEPS[STEP] });
     STEP++;
     if (ui) ui.step();
@@ -144,7 +154,7 @@
     } catch (er) { /* ignore */ }
     return XS.apply(this, arguments);
   };
-  var OW = window.WebSocket, WSNOTE = '점검 전에 열린 연결은 보낼 때나 전역에 있을 때부터 기록 (그 전 메시지는 못 봄)';
+  var OW = window.WebSocket, WSNOTE = '점검 전에 열린 연결은 보낼 때나 전역에 있을 때부터 기록 (그 전 메시지는 못 봄) · 못 보는 것: 받기만 하고 전역에 없는 연결, iframe·Worker 안 연결, 원래 send를 따로 쥔 코드';
   function wsMsg(d) { return body(typeof d === 'string' ? d : '[' + Object.prototype.toString.call(d) + ']', ''); }
   function wsSig(d) { return typeof d === 'string' ? d.replace(/[-\d.]+/g, '0').slice(0, 80) : 'bin'; }
   // each socket once: a number, its address, and what it receives from now on (how: open = made after the probe,
@@ -154,19 +164,27 @@
     var n = ++WSN;
     try { Object.defineProperty(ws, '__frN', { value: n }); } catch (e) { ws.__frN = n; }
     try {
-      log({ kind: how === 'open' ? 'ws-open' : 'ws-seen', n: n, how: how, url: urlInfo(ws.url), protocols: pr === undefined ? undefined : maskStr(String(pr)), sig: String(n) });
+      log({ kind: how === 'open' ? 'ws-open' : 'ws-seen', n: n, how: how, url: urlInfo(ws.url), protocols: pr === undefined ? undefined : [].concat(pr).map(function (x) { x = String(x); return x.length >= 20 && /\d/.test(x) ? '[가림 ' + x.length + '자]' : maskStr(x); }), sig: String(n) });
       ws.addEventListener('message', function (ev) { try { log({ kind: 'ws-recv', n: n, msg: wsMsg(ev.data), sig: wsSig(ev.data) }); } catch (e) { /* ignore */ } });
       ws.addEventListener('close', function (ev) { log({ kind: 'ws-close', n: n, code: ev.code }); });
     } catch (e) { /* ignore */ }
     return n;
   }
-  // earlier sockets kept in globals or one level inside them (not DOM nodes), at most 400 values looked at
+  // the page's own globals: window keys a clean frame of the same browser does not have
+  function pageGlobals() {
+    try {
+      var f = document.createElement('iframe'); f.style.display = 'none'; document.documentElement.appendChild(f);
+      var base = f.contentWindow, out = Object.keys(window).filter(function (k) { return !(k in base) && k.indexOf('__flexrig') !== 0; });
+      f.remove(); return out;
+    } catch (e) { return Object.keys(window).filter(function (k) { return k.indexOf('__flexrig') !== 0; }); }
+  }
+  // earlier sockets kept in the page's globals or one level inside them (not DOM nodes), at most 400 values looked at
   function findSockets() {
     var found = 0, looked = 0;
     function check(v) { if (v instanceof OW && !v.__frN) { hookWs(v, 'global'); found++; } }
     try {
-      Object.keys(window).forEach(function (k) {
-        if (k.indexOf('__flexrig') === 0 || looked > 400) return;
+      pageGlobals().forEach(function (k) {
+        if (looked > 400) return;
         try {
           var v = window[k]; looked++;
           check(v);
@@ -258,13 +276,7 @@
     inl.forEach(function (t, i) { var g = grab(t); g.src = '(페이지 안 스크립트 ' + (i + 1) + ')'; jobs.push(Promise.resolve(g)); });
     return Promise.all(jobs);
   }
-  function globalsNow() {
-    try {
-      var f = document.createElement('iframe'); f.style.display = 'none'; document.documentElement.appendChild(f);
-      var base = f.contentWindow, out = Object.keys(window).filter(function (k) { return !(k in base) && k.indexOf('__flexrig') !== 0; }).slice(0, 60);
-      f.remove(); return out;
-    } catch (e) { return ['(읽지 못함)']; }
-  }
+  function globalsNow() { return pageGlobals().slice(0, 60); }
   function resources() {
     var seen = {}, out = [];
     try {
@@ -300,7 +312,7 @@
   var REPORT = null, BUSY = false;
   function run() {
     if (BUSY) return;
-    BUSY = true;
+    BUSY = true; STARTED = true;
     if (OW) findSockets();
     ui.status('점검 중… (10~30초)');
     var rep = { probe: 'flexrig-probe ' + PV, time: new Date().toISOString(), note: '읽기(GET)만 보냄 · 쿠키·토큰·Wi-Fi·계정 값은 가림 · IP는 x.x.x.x' };
@@ -402,7 +414,7 @@
       host: host, status: status,
       count: function () { if (el.count && el.count.isConnected) el.count.textContent = LOG.length; },
       result: function (t) { el.out.value = t; },
-      step: function () { el.step.textContent = STEP < STEPS.length ? '다음: ' + STEPS[STEP] : '끝'; },
+      step: function () { el.step.textContent = (STEP < STEPS.length ? '다음: ' + STEPS[STEP] : '끝') + (LOGFULL ? ' · 기록 가득 (한 단계 40건까지)' : ''); },
       show: function () { if (!host.isConnected) (document.body || document.documentElement).appendChild(host); el.body.classList.remove('hid'); }
     };
   })();
