@@ -211,7 +211,7 @@
 | 1 | Gray Comp (Ross® Compressor) | Scene | 클린 균일화 | 프리셋 COMP-ROSS |
 | 2 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | 저역 정리 | 프리셋 PRE-LOW |
 | 3 | Palace OD (MXR® Duke of Tone) | Scene | 리듬 드라이브 | Type OD, Drive 40, Tone 55, Volume 55 |
-| 4 | Jimmy OD (MXR® Timmy) | Scene | 리드 추가 드라이브 | Gain 35, Treble 55, Bass 40, Volume 60 |
+| 4 | Jimmy OD (MXR® Timmy) | Scene | 리드 추가 드라이브 | Gain 60, Treble 55, Bass 40, Volume 60 |
 | 5 | Amp: 66 AC Hi BOOST (Vox® AC30 Top Boost) | Scene | 밝은 크런치 | Gain 30, Treble 55, Bass 40, Out Level 기본값 |
 | 6 | Cab: 2X12 AC BLUE | Scene | Vox 2x12 | OnAxis On, Mic DYN 57 |
 | 7 | C2 Chorus (Boss® CE-2 Chorus) | Scene | 클린 반짝임 | Sync Off, Rate 0.8, Depth 30 |
@@ -248,7 +248,8 @@
 - 익스프레션: Advanced, A = AIR Reverb > Mix (15→40) + BBD Delay > Mix (18→30), 엔딩 공간 확장 (16 문서 #1 변형)
   - 힐 값 = 블록 기본값(15·18) → 페달을 뒤로 두어도 Scene 표의 소리 유지 (힐 0이면 A3·B1에서 딜레이가 사라짐)
 - 픽업: CLEAN 넥 싱글 / DRIVE·LEAD 브릿지 험버커
-- 기기 보고 (2026-12-07): "클린이나 리드나 비슷해" → 웹 .rig에 앰프 Gain 30이 빠져 기기 기본 게인으로 들어갔음 [추론]. v0.18.0부터 `GainA`로 넣음 → 다시 저장해 Load한 뒤 ① 앰프 화면 Gain 30 ② A3에서 3 Palace OD·4 Jimmy OD 켜짐 ③ A1과 A3 차이를 확인. 그래도 비슷하면 Palace OD Drive를 60까지 올려 봄 (A2 DRIVE도 같이 세짐) [실험값]
+- 기기 보고 (2026-12-07): "클린이나 리드나 비슷해" → 웹 .rig에 앰프 Gain 30이 빠져 기기 기본 게인으로 들어갔음 [추론]. v0.18.0부터 `GainA`로 넣음 → 다시 저장해 Load한 뒤 ① 앰프 화면 Gain 30 ② A3에서 3 Palace OD·4 Jimmy OD 켜짐 ③ A1과 A3 차이를 확인
+- 기기 보고 2 (v0.18.0 파일, 2026-12-07): "아까보다 나은데 리드의 오버드라이브가 약함" → A3에서만 켜지는 4 Jimmy OD Gain 35 → 60 (설계 0.2.1, A2는 그대로) [실험값]. 그래도 약하면 Jimmy OD Gain 70~75, 음량이 너무 뛰면 Jimmy OD Volume을 내림 · Palace OD Drive를 올리면 A2 DRIVE도 같이 세짐
 
 ### 2.4 구간·연주 (사용자 채보 v0.1.9 기준 · Scene은 [추론])
 

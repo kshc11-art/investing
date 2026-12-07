@@ -669,6 +669,11 @@ def w12(page, R):
     # names the release a file must be newer than
     ok("v0.18.0 전에 저장한 파일" in sv and "앰프 Gain" in sv,
        "file card asks to re-save files saved before v0.18.0 (amp Gain was missing)")
+    # v0.18.0 guard (user: "리드의 오버드라이브가 약함" on YOU): the lead-only drive (Jimmy OD, on in A3 alone) is past a
+    # clean boost, so A3 gains drive without touching A2
+    jm = [b for b in R["YOU"]["blocks"] if b["block"] == "Jimmy OD"][0]
+    ok(jm["params"]["Gain"] >= 55 and [n for n, st in R["YOU"]["scenes"].items() if st.get(str(jm["slot"])) == "O"] == ["A3 LEAD"],
+       "YOU lead drive: Jimmy OD Gain %s, on in A3 only" % jm["params"]["Gain"])
     # v0.18.0 guard: Lemon B2 string pad skips the amp (7) and cab (8) in both variants
     ok(all(R[k]["scenes"]["B2 STR-PAD"][s] == "X" for k in ("LEMON", "LEMON-DT") for s in ("7", "8")),
        "LEMON and LEMON-DT B2 turn the amp and cab off")
