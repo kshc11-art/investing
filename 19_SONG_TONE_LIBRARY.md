@@ -1,6 +1,6 @@
 # 19_SONG_TONE_LIBRARY: 합주곡 음색 라이브러리 (v0.2.0)
 
-- 문서 버전: v0.2.0 (2026-11-28), v0.18.0 개정 (2026-12-07, Lemon B2 현악 패드: 앰프·캐비넷 끔, 1.5), v0.3.0 개정 (Rig·Scene·프리셋 표를 rigs/·data/에서 생성, LEMON-DT 앰프 시작값 정정), v0.3.1 개정 (2026-11-29, 곡마다 구간·연주 표, 곡 정보 보강·정정, Hysteria 상세 문서 통합)
+- 문서 버전: v0.2.0 (2026-11-28), v0.18.0 개정 (2026-12-07, Lemon B2 현악 패드: 앰프·캐비넷 끔, 1.5 · YOU 기기 보고: 앰프 Gain, 2.3), v0.3.0 개정 (Rig·Scene·프리셋 표를 rigs/·data/에서 생성, LEMON-DT 앰프 시작값 정정), v0.3.1 개정 (2026-11-29, 곡마다 구간·연주 표, 곡 정보 보강·정정, Hysteria 상세 문서 통합)
 - 사용자 역할: 밴드에서 **메인·리드 기타**, Lemon은 현악 파트도 맡을 수 있게 (1.5)
 - 수록: 米津玄師「Lemon」, Lacuna(라쿠나)「YOU」, wave to earth「annie.」, Muse「Assassin」, Muse「Hysteria」(5장, 이전 테스트 문서 통합), Map of the Problematique는 20 문서
 - 원래 지시의 19_MUSE_TONE_LIBRARY를 합주 범위 확대에 맞춰 이 파일로 통합 (Muse 곡 포함)
@@ -248,6 +248,7 @@
 - 익스프레션: Advanced, A = AIR Reverb > Mix (15→40) + BBD Delay > Mix (18→30), 엔딩 공간 확장 (16 문서 #1 변형)
   - 힐 값 = 블록 기본값(15·18) → 페달을 뒤로 두어도 Scene 표의 소리 유지 (힐 0이면 A3·B1에서 딜레이가 사라짐)
 - 픽업: CLEAN 넥 싱글 / DRIVE·LEAD 브릿지 험버커
+- 기기 보고 (2026-12-07): "클린이나 리드나 비슷해" → 웹 .rig에 앰프 Gain 30이 빠져 기기 기본 게인으로 들어갔음 [추론]. v0.18.0부터 `GainA`로 넣음 → 다시 저장해 Load한 뒤 ① 앰프 화면 Gain 30 ② A3에서 3 Palace OD·4 Jimmy OD 켜짐 ③ A1과 A3 차이를 확인. 그래도 비슷하면 A3 Palace OD Drive를 60까지 올려 봄 [실험값]
 
 ### 2.4 구간·연주 (사용자 채보 v0.1.9 기준 · Scene은 [추론])
 

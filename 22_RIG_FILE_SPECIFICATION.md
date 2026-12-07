@@ -1,11 +1,11 @@
 # 22_RIG_FILE_SPECIFICATION: Rig 파일 구조·전송 경로 조사
 
-- 문서 버전: v0.1.0 (2026-11-28), v0.18.0 개정 (2026-12-07, 4.1장 실기 결과: 웹 .rig가 기기에서 열림), v0.17.1 개정 (2026-12-07, 3.1장 점검 보강: 이미 열린 연결·단계 표시·가벼운 페이지, 3.2장 리모컨 설계), v0.17.0 개정 (2026-12-07, 3.1장 Wi-Fi 점검 책갈피), v0.16.0 개정 (2026-12-07, 2.2장 웹 생성기 규칙, TST-RT-02, 스위치 6개 정정), v0.15.8 개정 (2026-12-07, 2.1장 Prime .rig 실제 구조, TST-RT-01), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분, 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
+- 문서 버전: v0.1.0 (2026-11-28), v0.18.0 개정 (2026-12-07, 4.1장 실기 결과: 웹 .rig가 기기에서 열림, 2.2장 앰프 Gain → GainA), v0.17.1 개정 (2026-12-07, 3.1장 점검 보강: 이미 열린 연결·단계 표시·가벼운 페이지, 3.2장 리모컨 설계), v0.17.0 개정 (2026-12-07, 3.1장 Wi-Fi 점검 책갈피), v0.16.0 개정 (2026-12-07, 2.2장 웹 생성기 규칙, TST-RT-02, 스위치 6개 정정), v0.15.8 개정 (2026-12-07, 2.1장 Prime .rig 실제 구조, TST-RT-01), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분, 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
 - 결론: **실제 Flex Prime에서 내보낸 원본 .rig 파일이 아직 없어 완성 Rig 파일은 만들지 않음**
 - 대신 이 저장소의 `rigs/*.rigdesign.json`(설계 파일)과 `tools/validate_rigdesign.py`(정적 검증)를 먼저 구축
 - v0.15.8 개정 (2026-12-07): HeadRush **Prime**에서 만든 공개 .rig 2개 [S163]로 형식을 풀었음 → 2.1장. Flex Prime이 같은 파일을 Dropbox로 받는지는 기기 시험 1번(TST-RT-01)으로 확인
 - v0.16.0 개정 (2026-12-07): 웹 매뉴얼이 rigdesign(저장소 Rig 10개와 AI가 쓴 설계)을 .rig로 저장함 → 2.2장
-- v0.18.0 개정 (2026-12-07): 웹이 만든 .rig가 Dropbox로 기기에서 열림 [실기확인 사용자, LEMON-DT, 1번 블록 Drop Tune 보임] → 4.1장. 값·Scene 대조는 아직
+- v0.18.0 개정 (2026-12-07): 웹이 만든 .rig가 Dropbox로 기기에서 열림 [실기확인 사용자, LEMON-DT, 1번 블록 Drop Tune 보임] → 4.1장. 값·Scene 대조는 아직 · YOU에서 클린·리드가 비슷하다는 보고로 앰프 Gain이 파일에 빠진 것을 찾아 `GainA`로 넣음 (2.2장)
 
 ## 1. 공식으로 확인된 파일 경로
 
@@ -84,10 +84,11 @@
 | 블록 켜짐 | 저장 Scene(`savedScene`)의 O/X를 따름. '-'와 Auto-Engage 블록은 꺼진 채 저장 (추정 목록에 표시) | [추론] |
 | Rig 이름 | 영문·숫자·기호 24자까지, 한글은 지우고 비면 "AI TONE" | 한글 저장 방식 미확인 (2.1장) |
 | Advanced Gain | `OutputGain_dB` → `PostGain`, `InputGain_dB` → `PreGain` | [추론] 공통 키 이름 |
+| 앰프 Gain | 설계의 `Gain` 설정(키 미확인) → `GainA`, 더블링 B쪽 → `GainA2` (Amp·ReValver Amp), 추정 목록에 "기기 앰프 화면의 Gain이 값인지 확인" | [추론] S12의 게인 키 · v0.17.x까지는 빠져서 기기 기본 게인으로 들어가 Scene마다 소리가 비슷했음 (사용자 YOU, 2026-12-07) |
 | 입력 | `Input Gain` → `InputGain`, `Gate Thrsh` → `GateThresh`, 나머지 입출력 값은 "직접 넣을 것" | [추론] |
 | 페달 | A = `Pedal1`, B = `Pedal2`, 대상 4개까지 Min/Max = heel/toe %, Off Pos → `AutoEngageMode` 대문자, 모드 → `PedalMode` | [추론] 샘플은 "TOE UP"·"Classic"만 |
 | 박자 | `Delay_Synced` 등은 선택지 이름(예 "1/8")으로 기록 | [추론] 샘플에 없음 (2.1장) |
-| 직접 넣을 것 | Scene 더블링·경로 전환, 키가 미확인인 설정(`key` 없음), S12에 없는 블록 | 형식 미확인 |
+| 직접 넣을 것 | Scene 더블링·경로 전환, 키가 미확인인 설정(`key` 없음, 앰프 Gain 빼고), S12에 없는 블록 | 형식 미확인 |
 | 바깥 | 새 UUID, `color` 4, `order` 0, `prog_num` -1, `author` "", `info.version` "8.0.2" | 2.1장 샘플 |
 | 저장 | 휴대폰: 파일로 저장(다운로드) 또는 공유 → Dropbox 앱 → 기기 Browse › Dropbox › Load | 3장 P2 |
 

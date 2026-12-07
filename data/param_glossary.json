@@ -54,7 +54,7 @@
    "unit": "블록마다 다름 (EQ는 dB [추론: 범위])"
   },
   "GainA": {
-   "meaning": "앰프 게인 계열 내부 키 A · 모델별 화면 노브(Gain/Volume/Drive)와의 대응 미확인",
+   "meaning": "앰프 게인 계열 내부 키 A · 모델별 화면 노브(Gain/Volume/Drive)와의 대응 미확인 · v0.18.0부터 웹 .rig는 설계의 앰프 Gain을 이 키로 넣음 [추론]",
    "response": "올리면 포화↑",
    "unit": "0~100 눈금"
   },

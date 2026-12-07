@@ -2808,6 +2808,16 @@ def w32(browser, kw, R):
            "W32 %s: patch starts with Chain, Rig, Input, Output, Mix" % rid)
         bad = rig_matches(f, R[rid], catalog)
         ok(not bad, "W32 %s: chain, scene states and On match the design %s" % (rid, bad[:3]))
+        # v0.18.0: the amp Gain knob (design key unconfirmed) is written as GainA / GainA2 [추론], not left at the device default
+        gx = []
+        for b in R[rid]["blocks"]:
+            for st in b.get("settings") or []:
+                if st.get("label") == "Gain" and st.get("key") is None and st.get("value") is not None:
+                    k = "GainA" + ("2" if st.get("side") == "B" else "")
+                    node = f["patch"]["children"].get(f["chain"][b["slot"] - 1], {}).get("children", {})
+                    if node.get(k) != {"type": 0, "value": st["value"]}:
+                        gx.append("slot %d %s %r" % (b["slot"], k, node.get(k)))
+        ok(not gx, "W32 %s: amp Gain written as GainA / GainA2 %s" % (rid, gx))
         ok(dl.value.suggested_filename == f["patch"]["children"]["Rig"]["children"]["PresetName"]["string"].replace(" ", "_") + ".rig",
            "W32 %s: file name from the rig name (%s)" % (rid, dl.value.suggested_filename))
     # a repo design may name a key the Core catalog lacks: the file is still made, the key goes to the hand list
@@ -2815,6 +2825,8 @@ def w32(browser, kw, R):
     sv = page.locator("#view details.snd").text_content()
     ok("블록 목록에 없는 키" in sv and "Mode" in sv and "Delay_Synced" in sv and "[추론]" in sv,
        "W32 YOU: BBD Delay Mode left for the device, the synced delay listed as a guess")
+    ok("Amp: Gain 30 → GainA" in sv and "Gain 30 (내부 키 미확인)" not in sv,
+       "W32 YOU: the amp Gain is written as GainA and listed as a guess, not left for the device")
     # AI tone: request with the catalog, a wrong answer lists what to fix, a fenced answer is saved and written
     go(page, "#rig")
     ok(page.locator("#view a[href='#ai']").count() == 1, "W32 rig list links to the AI tone screen")

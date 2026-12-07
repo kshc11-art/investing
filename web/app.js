@@ -6225,9 +6225,15 @@
       });
       (Array.isArray(b.settings) ? b.settings : []).forEach(function (st) {
         if (!isObj(st) || st.kind === 'default' || st.value == null) return;
-        var k = st.key ? st.key + (st.side === 'B' && dbl && sp[st.key + '2'] ? '2' : '') : null;
-        if (st.side === 'B' && k === st.key) k = null; // no B key here: never write B over the A value
-        if (k && sp[k]) put(k, st.value);
+        // the amp Gain knob has no confirmed key; left out, the device kept its default gain and every scene
+        // sounded alike (user, YOU, 2026-12-07). GainA is the catalog's gain key and the AI tone's: write it, flagged
+        var ga = !st.key && st.label === 'Gain' && sp.GainA ? 'GainA' : null;
+        var k = (st.key || ga) ? (st.key || ga) + (st.side === 'B' && dbl && sp[(st.key || ga) + '2'] ? '2' : '') : null;
+        if (st.side === 'B' && k === (st.key || ga)) k = null; // no B key here: never write B over the A value
+        if (k && sp[k]) {
+          put(k, st.value);
+          if (ga) P.guess.push(tag + ': ' + (st.side === 'B' ? 'B쪽 ' : '') + 'Gain ' + st.value + ' → ' + k + ' [추론] · 기기 앰프 화면의 Gain이 ' + st.value + '인지 확인');
+        }
         else P.manual.push(tag + ': ' + (st.side === 'B' ? 'B쪽 ' : '') + st.label + ' ' + st.value + (st.unit ? ' ' + st.unit : '') + ' (내부 키 미확인)');
       });
       var adv = isObj(b.advanced) ? b.advanced : {};
