@@ -650,7 +650,12 @@ def w12(page, R):
     # send screen: entry sheet mirrors the rig
     go(page, "#send--HYSTERIA")
     v = page.inner_text("#view")
-    ok("Dropbox" in v and "H-33" in v, "send screen explains the Dropbox target and H-33")
+    # v0.15.8: H-33 moved inside the closed file card; the heading names the device test instead
+    sv = page.locator("#view details.snd").text_content()
+    ok("Dropbox" in v and "H-33" in sv, "send screen explains the Dropbox target and H-33")
+    # v0.15.8: the format is known from public Prime rigs; one device test remains, no USB sample
+    ok("TST-RT-01" in sv and "형식 풀림" in sv and "샘플 1개" not in sv and "USB Transfer" not in sv,
+       "file card asks for the TST-RT-01 device test, not a USB sample")
     rows = page.locator("#view .elist > li").count()
     ok(rows == len(R["HYSTERIA"]["blocks"]), "entry sheet lists every block (%d)" % rows)
     sc = page.locator("#view table").first.locator("tbody tr").count()

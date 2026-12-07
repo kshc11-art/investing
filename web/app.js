@@ -6135,15 +6135,15 @@
       (ped ? '<h4 style="margin-top:12px">페달 · ' + esc(ex.mode) + '</h4><ul class="small">' + ped + '</ul>' : '') +
       '<details style="margin-top:8px"><summary>텍스트로 복사</summary><textarea id="exportbox" class="entry mono" readonly aria-label="입력표 텍스트">' + esc(entryText(r)) + '</textarea>' +
       '<div class="row"><button type="button" class="btn" data-copy="1">복사</button></div><p id="copymsg" class="small" role="status"></p></details></div>' +
-      '<details class="card snd"><summary><span class="snd-ic" aria-hidden="true">' + GICON.xfer + '</span><span class="grow"><b>파일로 보내기</b><span class="small mut">Dropbox 전송은 아직 안 됨 · H-33 확인 대기</span></span></summary><div class="snd-b">' +
-      '<h4>목표</h4><p class="snd-one">.rig 파일 → 아이폰 Dropbox → 기기 Browse › Dropbox › Save</p>' +
-      '<h4>막힌 이유</h4><p class="snd-one">' + linkify('.rig 형식 비공개 · 기기 샘플 없음 (22 문서 3장 P2)') + '</p>' +
-      '<h4>샘플 1개 보내 주기</h4><ol class="snd-ol">' +
+      '<details class="card snd"><summary><span class="snd-ic" aria-hidden="true">' + GICON.xfer + '</span><span class="grow"><b>파일로 보내기</b><span class="small mut">Dropbox 전송 준비 중 · 기기 시험 1번 남음</span></span></summary><div class="snd-b">' +
+      '<h4>목표</h4><p class="snd-one">.rig 파일 → 아이폰 Dropbox → 기기 Browse › Dropbox › Load → Save</p>' +
+      '<h4>지금 상태</h4><p class="snd-one">' + linkify('.rig 형식 풀림: HeadRush Prime 공개 Rig 2개로 확인 (22 문서 2.1장) · Flex Prime에서 열리는지만 남음') + '</p>' +
+      '<h4>기기 시험 TST-RT-01 (USB 필요 없음)</h4><ol class="snd-ol">' +
       '<li>' + linkify('Global Settings › Wi-Fi 연결 → Browse › Dropbox 연결') + '</li>' +
-      '<li>' + linkify('Rig 파일 메뉴에 Export가 있는지 → H-33 기록') + '</li>' +
-      '<li>있음: Dropbox로 내보내기 → 대화에 첨부</li>' +
-      '<li>' + linkify('없음: 컴퓨터 USB Transfer → Rigs 폴더의 .rig 첨부 (08 문서)') + '</li></ol>' +
-      '<p class="small mut">' + linkify('같은 Rig 화면 사진도 함께 (22 문서 4.1)') + '</p>' +
+      '<li>대화에서 받은 TST-RT-01.rig를 아이폰 Dropbox 앱에 넣기</li>' +
+      '<li>Browse › Dropbox › TST-RT-01.rig › Load</li>' +
+      '<li>열리는지 · Greener Drive 37 · Tempo 123 · 스위치 글자 CLEAN·RYTHM·LEAD 자리 · 클론·IR 표시</li></ol>' +
+      '<p class="small mut">' + linkify('결과와 Rig 화면 사진을 대화에 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
       '<h4>Wi-Fi로 값 보내기 (실험)</h4><p class="snd-one">' + linkify('RushLink(커뮤니티 앱)가 5.1·5.2 Wi-Fi API로 블록 값을 바꿈 (01 문서 S88) · 브라우저에서 바로는 안 됨 (22 문서 3장 P3)') + '</p></div></details>';
   };

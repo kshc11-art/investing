@@ -1,8 +1,9 @@
 # 22_RIG_FILE_SPECIFICATION: Rig 파일 구조·전송 경로 조사
 
-- 문서 버전: v0.1.0 (2026-11-28), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분, 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
+- 문서 버전: v0.1.0 (2026-11-28), v0.15.8 개정 (2026-12-07, 2.1장 Prime .rig 실제 구조, TST-RT-01), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분, 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
 - 결론: **실제 Flex Prime에서 내보낸 원본 .rig 파일이 아직 없어 완성 Rig 파일은 만들지 않음**
 - 대신 이 저장소의 `rigs/*.rigdesign.json`(설계 파일)과 `tools/validate_rigdesign.py`(정적 검증)를 먼저 구축
+- v0.15.8 개정 (2026-12-07): HeadRush **Prime**에서 만든 공개 .rig 2개 [S163]로 형식을 풀었음 → 2.1장. Flex Prime이 같은 파일을 Dropbox로 받는지는 기기 시험 1번(TST-RT-01)으로 확인
 
 ## 1. 공식으로 확인된 파일 경로
 
@@ -33,8 +34,34 @@
 | HeadRush Rig Builder | 무료 데스크톱 도구(macOS 14+·Windows 10/11·Linux, 라이선스 미표기): 기기 호스트명으로 접속해 블록을 하나씩 조립 → **새 프리셋으로 저장한 뒤 모든 파라미터를 다시 읽어 확인**, 저장 안 된 편집이 있으면 보내지 않음, 기기 웹 에디터를 닫아야 함(동시 연결 1개), AI 백엔드 필요, 0.9.7(2026-10)에서 펌웨어 5.2·NAM 2개 인식, 주로 Core에서 시험, 개발자는 "API에 인증 없음"이라고 씀 | [커뮤니티 S81] |
 | Flex Prime 호스트 이름 | `headrushflexprime.local` (Remote Editor 주소) | [공식 S01] |
 
-- 해석 [추론]: Gigboard 파일의 풋스위치 키와 Core API 키가 거의 같음 → Prime 계열 `.rig`도 같은 내부 객체 트리를 저장할 가능성이 있음. 다만 슬롯 수(11 → 14), 모듈 표현(문자열 → 정수일 수 있음), 버전 필드는 다를 수 있고, rigsmith는 이 계열 형식을 바이너리로 봄 [커뮤니티 S89] → **원본 샘플 전에는 형식을 단정하지 않음**
-- Rig Builder 0.9.7은 "예전에 가져온 Rig의 노브 값을 잘못된 곡선으로 읽었을 수 있다"고 경고 → 내부 값과 화면 값이 직선 관계가 아님 → TST-02(내부 값/화면 값) 샘플이 꼭 필요 [커뮤니티 S81 + 추론]
+- 해석 (v0.15.8에 2.1장으로 확인): Gigboard 파일의 풋스위치 키와 Core API 키가 거의 같음 → Prime 계열 `.rig`도 같은 내부 객체 트리를 평문 JSON으로 저장함. 슬롯 수는 14, 모듈은 문자열, 버전 필드는 다름. "rigsmith는 바이너리로 봄"이라고 적었던 이전 판의 짐작은 틀림
+- Rig Builder 0.9.7의 "예전에 가져온 Rig의 노브 값을 잘못된 곡선으로 읽었을 수 있다"는 경고 [커뮤니티 S81]는 API의 0~1 값 이야기: **파일은 화면 값 그대로**라 TST-02의 내부 값/화면 값 문제는 파일 경로에서는 생기지 않음 (2.1장)
+
+## 2.1 Prime .rig 실제 구조 (v0.15.8, 공개 샘플 2개로 확인)
+
+- 자료: HeadRush Prime용 무료 팩의 .rig 2개 [S163] (사용자 업로드, 배포 조건 표기 없음 → 파일은 저장소에 넣지 않고 구조만 기록), `info.version` "8.0.2", 팩 안내문은 "펌웨어 4.1 필요"
+- 이 장의 내용은 Prime 파일 기준 [실측]. Flex Prime에 맞는지는 [공식 S06·S69] "Prime Rig는 그대로 불러옴" + 기기 시험(TST-RT-01) 전까지 HARDWARE TEST REQUIRED
+
+| 층 | 실제 모습 | 생성기에서 할 일 |
+|---|---|---|
+| 파일 | 한 줄 평문 JSON(UTF-8, 압축·체크섬·서명 없음), 바깥 키 `author`·`color`(정수)·`content`·`id`(UUID)·`order`·`prog_num`(-1)·`readonly` (Gigboard와 달리 `created_at` 없음) | 새 Rig마다 새 UUID |
+| `content` | 문자열로 된 JSON: `FootSwitch`·`Pedal1`·`Pedal2`(각 `{data, info}`)·`data.Patch`·`info.version` | 문자열로 한 번 더 감쌈 |
+| 저장 방식 | 키는 가나다(ABC) 정렬, 구분자 공백 없음 → 파이썬 `json.dumps(…, separators=(',',':'), sort_keys=True)`로 두 파일 모두 **바이트까지 똑같이** 다시 만들어짐 | 같은 방식으로 저장 |
+| 노드 | `{"childorder":[화면 순서], "children":{…}, "type":"Node"}`: 순서는 `childorder`가 정함 | 순서는 childorder로 |
+| 값 형식 (`type`) | 0 = 숫자 `value` (**화면 단위 그대로**: dB·Hz·ms·0~100, float32 반올림 흔적 예 -47.20000076293945) · 1 = 켜짐/꺼짐 `state` · 4 = 선택지 `string`(**선택지 이름 글자**, 예 `"Type":"Boost"`, `"Mode":"Studio"`) · 8 = 글자 `string` · 10 = 정수 `value` · 24 = 압축 이진 `state` | 화면 값 그대로 기록, 범위 검사 |
+| `Patch.Chain` | `Routing`("S" 등)·`Tails`·`DoubleSwitch`·`ModuleType1`~`ModuleType14`(블록 이름 글자, 빈칸 "Empty Slot")·`Para1Level`·`Para2Level`·`Para1Pan`·`Para2Pan`·`ParaDelay`·`ParaXFade` | rigdesign의 slot 1~14 |
+| `Patch.Rig` | `PresetName`(Rig 이름)·`Tempo`·`TempoFromMaster`·`MIDIOut`·`RigCurPedalAB` | 이름·템포 |
+| `Patch.Input`·`Output`·`Mix` | 입력 게이트(`GateThresh` dB·`GateRelease`)·`InputGain`·`PPT…`(피치 추적) / `RigVolume`(dB)·`RigWidth` / 병렬 믹스 | 기본값 유지 |
+| 블록 노드 | 이름이 블록 이름(같은 블록 두 번째는 `"Amp Clone 2"`·`"Eleven Reverb 2"`), 자기 파라미터 + 공통 `PresetName`·`On`·`Colour`·`PreGain`·`PostGain`·`SltEQOn`·`SltEQHP`·`SltEQLP`·`SltEQF`·`SltEQG`·`SltEQQ`·`SltMix`, X2 블록은 `PresetName2`·`Doubling`·`DoubleMode`·`Width`·`Balance`와 B쪽 `…2` 값 | S12 목록 + 공통 키 |
+| 파일 참조 | 클론 `LoadedClone` "Amp Clones/User/{폴더}/{이름}.ac" + `CloneName` · IR `IR` "Impulse Responses/User/{폴더}/{이름}.wav" + `IRName` (공장 클론은 "Amp Clones/{팩 폴더}/…", 비면 "NO FILES") | 파일 이름·폴더 안내 (5장) |
+| `FootSwitch` | 스위치 1~12마다 `ModuleN`·`OperationN`·`ModeNewN`("Toggle"·"Scene")·`SceneNumberOfStatesN`(1·2)·`SceneN`/`State2SceneN`(이진)·`MacroColourN`·`UserFootSwitchTextN`(스위치 글자, 예 "CLEAN")·`SceneNSlot1Preset`~`Slot14Preset`("No Preset" = 블록 프리셋 안 바꿈)·`SceneDoubleSwitchN`·`ScenePathSwitchN`("No Change")·`SceneMIDIOutN`, 그 밖 `LastScene`·`LastSceneState`·색 키 | Flex Prime은 FS1~3 × Bank A/B = 6칸 [추론: 1~6번을 쓸 것] |
+| Scene 이진 (type 24) | base64 → 앞 4바이트 = 풀었을 때 길이(빅엔디언) + zlib (Qt qCompress 형식) → 504바이트 = **슬롯 14개 × 36바이트**: 4바이트 상태(리틀엔디언 정수 **0 = No Change, 1 = On, 2 = Off**) + 블록 이름 32바이트(0으로 채움) | rigdesign scenes의 O/X → 1/2 |
+| `Pedal1`·`Pedal2` | `Module1~4`·`Param1~4`·`Min1~4`·`Max1~4`(0~100)·`AutoEngageMode`("TOE UP")·`AutoEngageDelay`·`PedalMode`("Classic", Pedal1만) | rigdesign expression |
+
+- Scene 해석 확인: 샘플의 'CLEAN' Scene은 클린 클론 = 1·하이게인 클론 = 2, 'LEAD'는 하이게인 클론·오버드라이브 = 1 → 상태 값의 뜻이 Gigboard 자료 [S13]와 같음
+- 파라미터 이름 대조: 샘플의 블록 13종이 S12 목록(`data/block_params_community.json`, Core API)과 이름이 모두 같음. S12에만 있는 것은 기기 실행 중 값(`In-Bus`, `…_Synced`)뿐, 파일에만 있는 것은 공통 키와 `PresetName2` → **S12의 136블록으로 나머지 블록 노드도 만들 수 있음** [추론], S12 최소·최대도 화면 단위라 파일 값과 범위가 맞음
+- 이 저장소 설계 파일 10개와 대조: 블록 119개 중 114개·파라미터 324개 중 323개가 S12 이름과 바로 맞음. 남은 것은 이름 차이 `Hybrid Synth`(S12 `Hybrid`)·`Autoswell`(S12 `Auto Swell`)과 `BBD Delay.Mode` 선택지 1건
+- 아직 모르는 것: 샘플 이름이 모두 영문이라 한글 Rig 이름을 `\uXXXX`로 적는지 UTF-8 그대로 적는지, Flex Prime 5.2가 저장하는 `info.version`·새 키(NAM 블록 2개, Drop Tune `Legacy` 등 Prime 샘플에 없는 블록), 값을 빼면 기기가 기본값으로 채우는지, 같은 `id`·`order`를 받으면 덮어쓰는지
 - 도구 신뢰도 [추론]: RushLink(Flex Prime 5.2.0 실기 기록, MIT) ≥ guitar-modeler-mcp(왕복 시험 있음, Gigboard 전용) > toolkit(Core 실측) > Rig Builder(소스·라이선스 미공개), MIT는 표기를 유지하면 재사용, MPL은 구조만 참고, 라이선스가 없는 도구는 사용만
 - 이 저장소는 S12의 파라미터 목록을 `data/block_params_community.json`으로 가공해 사용 (MIT 라이선스 표기 포함)
 - S13은 MPL-2.0 파일이라 저장소에 복사하지 않고 구조만 인용
@@ -44,7 +71,7 @@
 | 단계 | 방법 | 현재 가능 여부 |
 |---|---|---|
 | P1 (임시) | 웹 매뉴얼 Rig > 기기로 보내기 > 입력표(슬롯 순서대로 블록·모델·값, Scene On/Off, 스위치·페달·템포·저장) → 기기 화면에서 직접 입력 → 저장 | 가능 (수동 입력: 형식이 풀릴 때까지만) |
-| **P2 (목표: Dropbox 바로 전송)** | 원본 샘플(4.1) 분석 → 생성기(rigdesign.json → .rig) → 웹 매뉴얼에서 **.rig 파일로 저장 → 아이폰 Dropbox 폴더 → 기기 File Browser > Dropbox > Load → Save**: 사용자가 값을 하나하나 넣지 않음 | 원본 샘플 필요, 샘플 꺼내기: 기기에 Dropbox Export가 있으면 아이폰만으로(H-33), 없으면 PC로 한 번 USB Transfer |
+| **P2 (목표: Dropbox 바로 전송)** | 원본 샘플(4.1) 분석 → 생성기(rigdesign.json → .rig) → 웹 매뉴얼에서 **.rig 파일로 저장 → 아이폰 Dropbox 폴더 → 기기 File Browser > Dropbox > Load → Save**: 사용자가 값을 하나하나 넣지 않음 | v0.15.8: Prime 공개 샘플로 형식 풀림(2.1장) → **USB 없이** TST-RT-01(4.1)만 기기에서 확인하면 생성기 착수 |
 | P3 (대안: Wi-Fi API) | Flex Prime 5.2.0에서 확인된 반사 API(S88)로 기기에 Rig를 조립시키고 **기기가 저장**: 파일 형식을 몰라도 되고 펌웨어 호환 위험이 작음. 브라우저는 다른 출처(아티팩트)에서 기기 API를 부를 수 없으므로 아이폰에서는 기기 편집기 페이지(같은 출처)에서 도우미를 실행하는 방식만 가능성이 있음 [추론] | 실험 전 단계: 읽기 전용 조회(H-16)부터, 쓰기는 백업 뒤 TST 이름의 새 Rig로만 |
 
 - 권장 순서 [추론]: H-33(Dropbox Export 버튼) 확인 → 있으면 아이폰만으로 TST 샘플을 꺼내 Claude에게 전달 / 없으면 PC로 한 번 USB Transfer → P2 생성기 → 이후 모든 Rig는 Dropbox 전송
@@ -83,11 +110,14 @@
 | TST-12-NAM2 | NAM 블록 2개 (5.2.0, A2 Full) | 5.2 전용 기능이 파일에 어떻게 남는지 |
 | (선택) /subtree 읽기 | TST-01 상태에서 기기 API `GET /api/v1/subtree`를 읽기만 (H-16) | 파일 필드와 기기 객체 트리 대응: 계정·서비스 정보가 들어 있을 수 있어 공유 전 가림 [S88] |
 
+- v0.15.8 대체 경로 (USB 없이): 위 세트 대신 Prime 공개 샘플 [S163]로 형식을 풀었으므로 아래 시험 1번으로 TST-00~04·07·09·11을 갈음, 나머지(05 Doubling B쪽·06 페달·08 Setlist·10 템포·12 NAM)는 생성기 결과를 기기에서 열어 화면 값을 대조
+  - **TST-RT-01**: 샘플 Rig에서 이름 `TST-RT-01`·새 `id`·Greener Drive 0 → 37·Tempo 125 → 123만 바꾼 파일 (사용자에게만 전달, 저장소에 넣지 않음) → 아이폰 Dropbox → File Browser > Dropbox > Load
+  - 확인할 것: ① 불러와지는지(Prime 파일 + 손으로 고친 파일) ② Greener Drive가 37, Tempo가 123으로 보이는지(파일 = 화면 값) ③ FS 4~6 'CLEAN·RYTHM·LEAD' Scene이 Bank B에 오는지(Prime 12스위치 → Flex Prime 6칸) ④ 클론·IR 파일이 없을 때 표시(빨간 "?" 예상 [공식 S74]) ⑤ 기존 Rig가 덮어써지지 않는지
 - 비교 방법: 두 파일을 바이트·텍스트로 비교해 바뀐 부분만 기록 (어느 필드가 무엇인지 추정은 [추론]으로 표기)
 - round-trip: 분석으로 만든 생성기 결과를 다른 이름(TST-RT-xx)으로 가져와 기기 화면 값이 같은지 확인 → 같을 때만 HARDWARE VERIFIED
 - 펌웨어별 호환: 샘플마다 기기 펌웨어 버전을 파일명 옆에 기록, 업데이트 후 같은 파일을 다시 불러와 비교
 - 의존 파일 누락 처리: IR·NAM 파일을 지운 상태로 Rig를 불러와 오류 표시·대체 동작 기록
-- **임의 포맷으로 .rig를 만들지 않음**: 샘플 분석 전에는 생성기를 쓰지 않음
+- **임의 포맷으로 .rig를 만들지 않음**: 샘플 분석 전에는 생성기를 쓰지 않음 (v0.15.8: Prime 샘플 분석은 끝남, 생성기는 TST-RT-01 결과 뒤)
 
 ## 4.2 PC 없는 경로 구분
 
