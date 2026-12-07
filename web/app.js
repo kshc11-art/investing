@@ -2291,7 +2291,9 @@
       }
       return '<h2>Rig</h2><h3>곡별 Rig</h3><ul class="setlist">' +
         D.rigs.filter(function (r) { return r.kind === 'song'; }).map(card).join('') + '</ul><h3 style="margin-top:18px">범용 Rig</h3><ul class="setlist">' +
-        D.rigs.filter(function (r) { return r.kind !== 'song'; }).map(card).join('') + '</ul>';
+        D.rigs.filter(function (r) { return r.kind !== 'song'; }).map(card).join('') + '</ul>' +
+        '<h3 style="margin-top:18px">AI 톤</h3><ul class="setlist"><li><a href="#ai"><span class="grow"><span class="rn">새 AI 톤 만들기</span><span class="who">AI에게 설계 부탁 → 검사 → 기기용 .rig 저장</span></span><span class="chev" aria-hidden="true"></span></a></li>' +
+        aiTones().map(aiCard).join('') + '</ul>';
     }
     var r = RIG[p[0]];
     if (!r) return '<p>Rig를 찾지 못했습니다.</p>';
@@ -6115,6 +6117,376 @@
     }
     return L.join('\n');
   }
+  // ------------------------------------------------------------ .rig writer (HeadRush Prime format, 22 doc 2.1)
+  // A rig design (rigs/*.rigdesign.json, or one an AI wrote) becomes the one-line JSON a HeadRush Prime saves:
+  // keys sorted, values in on-screen units, option labels as text, each scene a qCompress'd
+  // 14 x (state little-endian int32 + 32-byte block name). Values the design does not give are left out
+  // so the device keeps its own default [추론]. HARDWARE TEST REQUIRED: TST-RT-01/02 (22 doc 4.1).
+  var RF = D.rigfile || { format: '8.0.2', blocks: {}, alias: {}, designs: {} };
+  var RF_COL = { Compressor: 'Red', Dynamics: 'Red', Overdrive: 'Yellow', Distortion: 'Yellow', Amp: 'Yellow', Clone: 'Yellow', Eq: 'Yellow',
+    Cab: 'Green', Delay: 'Green', Reverb: 'Blue', Chorus: 'Purple', Phaser: 'Purple', Vib: 'Purple', Filter: 'Purple', Synth: 'Purple', Pitch: 'Purple', Rhythmic: 'Purple' };
+  var RF_SCENE = /^([AB])([1-3])(\s|$)/;
+  function rfNorm(s) { return String(s).toLowerCase().replace(/[^a-z0-9+\-]+/g, ''); }
+  function rfBlock(name) { var n = RF.alias[rfNorm(name)]; return n ? { name: n, spec: RF.blocks[n] } : null; }
+  function rfAscii(s, max) { return String(s || '').replace(/[^\x20-\x7e]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
+  function rfOpt(opts, v) { var n = rfNorm(v); for (var i = 0; i < opts.length; i++) if (rfNorm(opts[i]) === n) return i; return -1; }
+  // one value as the file writes it, or the reason it cannot be written
+  function rfEntry(p, v) {
+    var t = p[1], o = p[4];
+    if (t === 'b') {
+      if (typeof v === 'boolean') return { state: v, type: 1 };
+      var bi = o && typeof v === 'string' ? rfOpt(o, v) : -1;
+      return bi >= 0 ? { state: bi === 1, type: 1 } : 'true/false' + (o ? ' 또는 ' + o.join('/') : '') + '여야 함';
+    }
+    if (t === 's') return typeof v === 'string' ? { string: v, type: 8 } : '글자여야 함';
+    if (o) {
+      var oi = typeof v === 'string' ? rfOpt(o, v) : -1;
+      return oi >= 0 ? { string: o[oi], type: 4 } : '선택지 중 하나여야 함 (' + o.slice(0, 6).join(', ') + (o.length > 6 ? ' 외 ' + (o.length - 6) + '개' : '') + ')';
+    }
+    if (typeof v !== 'number' || !isFinite(v)) return '숫자여야 함';
+    if (t === 'i' && v % 1) return '정수여야 함';
+    if (p[2] != null && p[3] != null) {
+      var lo = Math.min(p[2], p[3]), hi = Math.max(p[2], p[3]);
+      if (v < lo - 1e-6 || v > hi + 1e-6) return lo + '~' + hi + ' 안의 숫자여야 함';
+    }
+    return { type: 0, value: v };
+  }
+  // Qt qCompress of the 504-byte scene table: 4-byte big-endian length + a zlib stream with one stored block
+  function rfSceneBlob(names, states) {
+    var raw = [], i, j;
+    for (i = 0; i < 14; i++) {
+      raw.push(states[i] & 255, 0, 0, 0);
+      for (j = 0; j < 32; j++) raw.push(j < 31 && j < names[i].length ? names[i].charCodeAt(j) & 127 : 0);
+    }
+    var a = 1, b = 0;
+    raw.forEach(function (x) { a = (a + x) % 65521; b = (b + a) % 65521; });
+    var n = raw.length, out = [0, 0, n >> 8, n & 255, 0x78, 0x01, 1, n & 255, n >> 8, ~n & 255, (~n >> 8) & 255].concat(raw, [b >> 8, b & 255, a >> 8, a & 255]);
+    return btoa(String.fromCharCode.apply(null, out));
+  }
+  function rfJSON(v) {
+    if (v === null || typeof v !== 'object') return JSON.stringify(v);
+    if (Array.isArray(v)) return '[' + v.map(rfJSON).join(',') + ']';
+    return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + rfJSON(v[k]); }).join(',') + '}';
+  }
+  function rfUuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var h = '';
+    for (var i = 0; i < 32; i++) h += Math.floor(Math.random() * 16).toString(16);
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-4' + h.slice(13, 16) + '-' + '89ab'[Math.floor(Math.random() * 4)] + h.slice(17, 20) + '-' + h.slice(20);
+  }
+  function rfNode(order, kids, noType) { var n = { childorder: order.filter(function (k) { return kids.hasOwnProperty(k); }), children: kids }; if (!noType) n.type = 'Node'; return n; }
+  function rfStr(s, t) { return { string: s, type: t || 8 }; }
+  // design -> { name, file, blocks, scenes, errors, manual, guess }: errors stop the file, manual = put in by hand on the device,
+  // guess = written by an inferred key or meaning, check on the device
+  function rigPlan(d) {
+    var P = { errors: [], manual: [], guess: [], unknown: [], blocks: [], scenes: [], file: null };
+    if (!isObj(d)) { P.errors.push('JSON 객체가 아님'); return P; }
+    var rawName = d.rig || d.name || 'AI TONE';
+    P.name = rfAscii(rawName, 24) || 'AI TONE';
+    if (P.name !== String(rawName)) P.guess.push('Rig 이름은 영문·숫자 24자까지: "' + P.name + '" (한글은 기기 저장 방식 미확인)');
+    if (d.path && d.path !== 'Straight') P.errors.push('경로 ' + d.path + ': 지금은 Straight(한 줄)만 파일로 만듦');
+    if (!Array.isArray(d.blocks) || !d.blocks.length) P.errors.push('blocks 목록이 없음');
+    var bySlot = {}, seen = {}, chain = [];
+    for (var s = 0; s < 14; s++) chain.push('Empty Slot');
+    var presets = {};
+    (D.presets || []).forEach(function (x) { presets[x.name] = x; });
+    var patchKids = {}, patchOrder = ['Chain', 'Rig', 'Input', 'Output', 'Mix'];
+    (Array.isArray(d.blocks) ? d.blocks : []).slice().sort(function (x, y) { return (x && x.slot) - (y && y.slot); }).forEach(function (b) {
+      if (!isObj(b)) { P.errors.push('blocks 안에 객체가 아닌 칸'); return; }
+      var sl = b.slot, tag = '슬롯 ' + sl + ' ' + (b.block || '?');
+      if (typeof sl !== 'number' || sl % 1 || sl < 1 || sl > 14) { P.errors.push(tag + ': slot은 1~14 정수'); return; }
+      if (bySlot[sl]) { P.errors.push(tag + ': 같은 slot이 두 번'); return; }
+      var cb = rfBlock(b.block || '');
+      if (!cb) { P.manual.push(tag + ': 블록 목록에 없는 이름 → 기기에서 직접 넣기 (NAM·Graphic Bass EQ 등)'); bySlot[sl] = { slot: sl, block: b.block, skip: true }; return; }
+      seen[cb.name] = (seen[cb.name] || 0) + 1;
+      var inst = cb.name + (seen[cb.name] > 1 ? ' ' + seen[cb.name] : ''), sp = {}, vals = {};
+      cb.spec.p.forEach(function (p) { sp[p[0]] = p; });
+      function put(k, v) {
+        // a key the catalog (dumped from a Core) lacks: a repo design may name a Prime 5.x key, so it is left
+        // for the device; an AI answer must stick to the catalog (aiCheck treats these as errors)
+        if (!sp[k]) { P.unknown.push(tag + ': 파라미터 ' + k + '는 블록 목록에 없음'); P.manual.push(tag + ': ' + k + ' ' + JSON.stringify(v) + ' (블록 목록에 없는 키 → 기기에서 직접)'); return; }
+        var e = rfEntry(sp[k], v);
+        if (typeof e === 'string') { P.errors.push(tag + ' ' + k + ' = ' + JSON.stringify(v) + ': ' + e); return; }
+        vals[k] = e;
+        if (/_Synced\d?$/.test(k)) P.guess.push(tag + ': ' + k + ' ' + e.string + ' (박자 값 저장 방식은 샘플에 없음 [추론] · 기기에서 박자 확인)');
+      }
+      var pre = b.preset ? presets[b.preset] : null;
+      if (b.preset && !pre) P.manual.push(tag + ': 프리셋 ' + b.preset + '를 찾지 못함 → 값만 넣음');
+      if (pre) Object.keys(pre.params || {}).forEach(function (k) { put(k, pre.params[k]); });
+      var prm = isObj(b.params) ? b.params : {};
+      Object.keys(prm).forEach(function (k) { put(k, prm[k]); });
+      var dbl = b.doubling === 'switch';
+      if (dbl) { put('Doubling', true); put('DoubleMode', 'Switch'); }
+      [['model', 'Type'], ['modelB', 'Type2'], ['cab', 'CabType'], ['cabB', 'CabType2'], ['mic', 'MicType'], ['micB', 'MicType2']].forEach(function (m) {
+        if (b[m[0]] == null) return;
+        if (!sp[m[1]]) { P.manual.push(tag + ': ' + m[0] + ' ' + b[m[0]] + ' → 기기에서 고르기'); return; }
+        put(m[1], b[m[0]]);
+      });
+      (Array.isArray(b.settings) ? b.settings : []).forEach(function (st) {
+        if (!isObj(st) || st.kind === 'default' || st.value == null) return;
+        var k = st.key ? st.key + (st.side === 'B' && dbl && sp[st.key + '2'] ? '2' : '') : null;
+        if (st.side === 'B' && k === st.key) k = null; // no B key here: never write B over the A value
+        if (k && sp[k]) put(k, st.value);
+        else P.manual.push(tag + ': ' + (st.side === 'B' ? 'B쪽 ' : '') + st.label + ' ' + st.value + (st.unit ? ' ' + st.unit : '') + ' (내부 키 미확인)');
+      });
+      var adv = isObj(b.advanced) ? b.advanced : {};
+      Object.keys(adv).forEach(function (k) {
+        if ((k === 'OutputGain_dB' || k === 'InputGain_dB') && !(typeof adv[k] === 'number' && isFinite(adv[k]) && Math.abs(adv[k]) <= 24)) P.errors.push(tag + ': Advanced ' + k + ' = ' + JSON.stringify(adv[k]) + ': -24~24 dB 숫자여야 함');
+        else if (k === 'OutputGain_dB' || k === 'InputGain_dB') {
+          vals[k === 'OutputGain_dB' ? 'PostGain' : 'PreGain'] = { type: 0, value: adv[k] };
+          P.guess.push(tag + ': Advanced ' + (k === 'OutputGain_dB' ? 'Output' : 'Input') + ' Gain ' + adv[k] + ' dB → ' + (k === 'OutputGain_dB' ? 'PostGain' : 'PreGain') + ' 키로 넣음 [추론]');
+        } else P.manual.push(tag + ': Advanced ' + k + ' ' + adv[k] + ' (내부 키 미확인)');
+      });
+      chain[sl - 1] = inst;
+      bySlot[sl] = { slot: sl, block: cb.name, inst: inst, vals: vals, control: b.control || 'scene', role: b.role || '' };
+      P.blocks.push(bySlot[sl]);
+    });
+    // scenes: A1~A3 = switch 1~3, B1~B3 = switch 4~6 (Prime has 6 switches; Flex Prime 3 x Bank A/B [추론])
+    var scenes = isObj(d.scenes) ? d.scenes : {}, fs = [null, null, null, null, null, null];
+    Object.keys(scenes).forEach(function (n) {
+      var m = RF_SCENE.exec(n), st = scenes[n];
+      if (!m || !isObj(st)) { P.errors.push('Scene "' + n + '": 이름은 A1~A3 또는 B1~B3로 시작'); return; }
+      var i = (m[1] === 'A' ? 0 : 3) + Number(m[2]) - 1, states = [];
+      if (fs[i]) { P.errors.push('Scene "' + n + '": ' + m[1] + m[2] + ' 자리가 두 번'); return; }
+      for (var q = 1; q <= 14; q++) {
+        var v = st[String(q)];
+        if (v != null && v !== 'O' && v !== 'X' && v !== '-') P.errors.push('Scene "' + n + '" 슬롯 ' + q + ': O·X·- 중 하나');
+        states.push(bySlot[q] && !bySlot[q].skip ? (v === 'O' ? 1 : (v === 'X' ? 2 : 0)) : 0);
+      }
+      if (st.doubling) P.manual.push('Scene ' + n + ': 앰프·캐비닛 ' + st.doubling + '쪽 (Scene Doubling 저장 방식 미확인)');
+      if (st.path) P.manual.push('Scene ' + n + ': 경로 ' + st.path + ' (미확인)');
+      var label = rfAscii(n.replace(RF_SCENE, ''), 16).toUpperCase() || (m[1] + m[2]);
+      fs[i] = { name: n, text: label, states: states };
+      P.scenes.push({ name: n, fs: i + 1, text: label, raw: st });
+    });
+    P.scenes.sort(function (x, y) { return x.fs - y.fs; });
+    var saved = scenes[d.savedScene] || (P.scenes[0] && P.scenes[0].raw) || {};
+    if (d.savedScene && !scenes[d.savedScene]) P.errors.push('savedScene "' + d.savedScene + '"가 scenes에 없음');
+    if (P.errors.length) return P;
+    // blocks: On = the saved scene ('-' and auto-engage start Off)
+    P.blocks.forEach(function (x) {
+      var v = saved[String(x.slot)], spc = RF.blocks[x.block], kids = { PresetName: rfStr('') };
+      x.on = x.control !== 'auto-engage' && v === 'O';
+      if (v === '-' || v == null) P.guess.push('슬롯 ' + x.slot + ' ' + x.block + ': 저장 Scene에서 유지(-) → 꺼진 채로 저장, 기기에서 켜고 저장');
+      kids.On = { state: x.on, type: 1 };
+      if (!spc.p.some(function (p) { return p[0] === 'Colour'; })) kids.Colour = rfStr(RF_COL[spc.g] || 'Turquoise', 4);
+      Object.keys(x.vals).forEach(function (k) { kids[k] = x.vals[k]; });
+      var order = ['PresetName'].concat(spc.p.map(function (p) { return p[0]; }), ['On', 'Colour', 'PreGain', 'PostGain']).filter(function (k, i, a) { return a.indexOf(k) === i; });
+      patchKids[x.inst] = rfNode(order, kids);
+      patchOrder.push(x.inst);
+    });
+    var tempo = isObj(d.tempo) ? d.tempo : {}, fixed = tempo.mode === 'Fixed';
+    if (fixed && !(typeof tempo.bpm === 'number' && tempo.bpm >= 30 && tempo.bpm <= 300)) { P.errors.push('tempo.bpm = ' + JSON.stringify(tempo.bpm) + ': Fixed면 30~300 숫자여야 함'); return P; }
+    var ex = isObj(d.expression) ? d.expression : null;
+    patchKids.Chain = rfNode(['Routing', 'Tails', 'DoubleSwitch'].concat(chain.map(function (c, i) { return 'ModuleType' + (i + 1); }), ['Para1Level', 'Para2Level', 'Para1Pan', 'Para2Pan', 'ParaDelay', 'ParaXFade']), (function () {
+      var k = { Routing: rfStr('S', 4), Tails: { state: true, type: 1 }, DoubleSwitch: { state: false, type: 1 }, Para1Level: { type: 0, value: -6 }, Para2Level: { type: 0, value: -6 }, Para1Pan: { type: 0, value: 0 }, Para2Pan: { type: 0, value: 0 }, ParaDelay: { type: 0, value: 0 }, ParaXFade: { type: 0, value: 0 } };
+      chain.forEach(function (c, i) { k['ModuleType' + (i + 1)] = rfStr(c, 4); });
+      return k;
+    })());
+    patchKids.Rig = rfNode(['PresetName', 'Tempo', 'TempoFromMaster', 'MIDIOut', 'RigCurPedalAB'], { PresetName: rfStr(P.name), Tempo: { type: 0, value: fixed ? tempo.bpm : 120 }, TempoFromMaster: { state: !fixed, type: 1 }, MIDIOut: rfStr('--'), RigCurPedalAB: { state: !!(ex && ex.savedPedal === 'B'), type: 1 } });
+    var inK = { PresetName: rfStr('') };
+    var io = isObj(d.io) ? d.io : {};
+    (Array.isArray(io.input) ? io.input : []).concat(Array.isArray(io.output) ? io.output : []).forEach(function (st) {
+      if (!isObj(st) || st.value == null || st.kind === 'default') return;
+      var k = { 'Input Gain': 'InputGain', 'Gate Thrsh': 'GateThresh' }[st.label];
+      if (k && typeof st.value === 'number') { inK[k] = { type: 0, value: st.value }; P.guess.push('입력 ' + st.label + ' ' + st.value + ' ' + (st.unit || '') + ' → ' + k + ' [추론]'); }
+      else P.manual.push('입출력 ' + st.label + ' ' + st.value + (st.unit ? ' ' + st.unit : ''));
+    });
+    patchKids.Input = rfNode(['PresetName', 'InputGain', 'GateThresh'], inK);
+    patchKids.Output = rfNode(['PresetName'], { PresetName: rfStr('') });
+    patchKids.Mix = rfNode(['PresetName'], { PresetName: rfStr('') });
+    // footswitches 1~6
+    var fsK = {}, fsO = [];
+    for (var n = 1; n <= 6; n++) {
+      var f = fs[n - 1], blob = rfSceneBlob(chain, f ? f.states : chain.map(function () { return 0; }));
+      var pre1 = [], pre2 = [];
+      for (var q2 = 1; q2 <= 14; q2++) { pre1.push('Scene' + n + 'Slot' + q2 + 'Preset'); pre2.push('State2Scene' + n + 'Slot' + q2 + 'Preset'); }
+      fsO = fsO.concat(['Module' + n, 'Operation' + n, 'SceneNumberOfStates' + n, 'Scene' + n, 'MacroColour' + n], pre1, ['SceneDoubleSwitch' + n, 'ScenePathSwitch' + n, 'SceneMIDIOut' + n, 'State2Scene' + n, 'State2MacroColour' + n], pre2,
+        ['State2SceneDoubleSwitch' + n, 'State2ScenePathSwitch' + n, 'State2SceneMIDIOut' + n, 'UserFootSwitchText' + n, 'ModeNew' + n]);
+      fsK['Module' + n] = rfStr('Unassigned'); fsK['Operation' + n] = rfStr(''); fsK['SceneNumberOfStates' + n] = { type: 10, value: 1 };
+      fsK['Scene' + n] = { state: blob, type: 24 }; fsK['State2Scene' + n] = { state: blob, type: 24 };
+      fsK['MacroColour' + n] = rfStr('Green', 4); fsK['State2MacroColour' + n] = rfStr('Red', 4);
+      pre1.concat(pre2).forEach(function (k) { fsK[k] = rfStr('No Preset'); });
+      ['SceneDoubleSwitch', 'ScenePathSwitch', 'State2SceneDoubleSwitch', 'State2ScenePathSwitch'].forEach(function (k) { fsK[k + n] = rfStr('No Change', 4); });
+      fsK['SceneMIDIOut' + n] = rfStr('--'); fsK['State2SceneMIDIOut' + n] = rfStr('--');
+      fsK['UserFootSwitchText' + n] = rfStr(f ? f.text : ''); fsK['ModeNew' + n] = rfStr(f ? 'Scene' : 'Toggle', 4);
+    }
+    [['TapTempoColour', 'Turquoise'], ['SystemColour', 'Turquoise'], ['ColourGreen', 'Green'], ['ColourBlue', 'Blue'], ['ColourPink', 'Pink'], ['MetronomeColour', 'Yellow']].forEach(function (c) { fsK[c[0]] = rfStr(c[1], 4); });
+    fsK.LastScene = { type: 10, value: -1 }; fsK.LastSceneState = { type: 10, value: 0 };
+    fsO = fsO.concat(['TapTempoColour', 'SystemColour', 'ColourGreen', 'ColourBlue', 'ColourPink', 'LastScene', 'LastSceneState', 'MetronomeColour']);
+    // expression: pedal A = Pedal1, B = Pedal2, up to 4 targets, heel/toe % = Min/Max
+    function pedal(key, cfg) {
+      var k = {}, o = [];
+      for (var i = 1; i <= 4; i++) { o.push('Module' + i, 'Param' + i, 'Min' + i, 'Max' + i); k['Module' + i] = rfStr('Unassigned'); k['Param' + i] = rfStr(''); k['Min' + i] = { type: 0, value: 0 }; k['Max' + i] = { type: 0, value: 100 }; }
+      o.push('AutoEngageMode', 'AutoEngageDelay');
+      k.AutoEngageMode = rfStr(cfg && cfg.offPos ? String(cfg.offPos).toUpperCase() : 'TOE UP', 4); k.AutoEngageDelay = { type: 0, value: cfg && typeof cfg.offDelay_ms === 'number' ? cfg.offDelay_ms : 0 };
+      if (cfg && cfg.offPos) P.guess.push('페달 ' + (key === 'Pedal1' ? 'A' : 'B') + ' Auto-Engage Off Pos ' + cfg.offPos + ' · Off Delay ' + (cfg.offDelay_ms || 0) + ' ms [추론]');
+      if (key === 'Pedal1') { o.push('PedalMode'); k.PedalMode = rfStr(ex && ex.mode ? ex.mode : 'Classic', 4); }
+      var pn = '페달 ' + (key === 'Pedal1' ? 'A' : 'B'), tg = isObj(cfg) ? cfg.targets : null;
+      if (tg != null && !Array.isArray(tg)) { P.errors.push(pn + ': targets는 목록이어야 함'); tg = []; }
+      (tg || []).slice(0, 4).forEach(function (t, i) {
+        if (!isObj(t)) { P.errors.push(pn + ' 대상 ' + (i + 1) + ': {slot, param, heel, toe} 객체여야 함'); return; }
+        var pct = function (x) { return typeof x === 'number' && isFinite(x) && x >= 0 && x <= 100; };
+        if (!pct(t.heel) || !pct(t.toe)) { P.errors.push(pn + ' 대상 ' + (i + 1) + ': heel·toe는 0~100 숫자여야 함'); return; }
+        var bx = bySlot[t.slot];
+        if (!bx || bx.skip || !t.param) { P.manual.push(pn + ': 슬롯 ' + t.slot + ' ' + (t.param || '파라미터 미정') + ' ' + t.heel + '→' + t.toe + ' %'); return; }
+        var ps = RF.blocks[bx.block].p.filter(function (p) { return p[0] === t.param; })[0];
+        if (!ps) { P.unknown.push(pn + ': 슬롯 ' + t.slot + ' ' + t.param + '는 블록 목록에 없는 파라미터'); P.manual.push(pn + ': 슬롯 ' + t.slot + ' ' + t.param + ' ' + t.heel + '→' + t.toe + ' % (블록 목록에 없는 키)'); return; }
+        if (ps[1] === 'b' || ps[1] === 's' || ps[4]) { P.errors.push(pn + ': 슬롯 ' + t.slot + ' ' + t.param + '는 숫자 범위 파라미터가 아님'); return; }
+        k['Module' + (i + 1)] = rfStr(bx.inst); k['Param' + (i + 1)] = rfStr(t.param); k['Min' + (i + 1)] = { type: 0, value: t.heel }; k['Max' + (i + 1)] = { type: 0, value: t.toe };
+      });
+      return { data: (function () { var x = {}; x[key] = rfNode(o, k, true); return x; })(), info: { version: RF.format } };
+    }
+    var peds = ex && isObj(ex.pedals) ? ex.pedals : {};
+    if (ex && ex.mode && ex.mode !== 'Classic') P.guess.push('페달 모드 ' + ex.mode + ' → PedalMode [추론]');
+    var content = {
+      FootSwitch: { data: { FootSwitch: rfNode(fsO, fsK, true) }, info: { version: RF.format } },
+      Pedal1: pedal('Pedal1', peds.A), Pedal2: pedal('Pedal2', peds.B),
+      data: { Patch: rfNode(patchOrder, patchKids, true) }, info: { version: RF.format }
+    };
+    if (P.errors.length) return P;
+    P.file = rfJSON({ author: '', color: 4, content: rfJSON(content), id: rfUuid(), order: 0, prog_num: -1, readonly: false });
+    P.fileName = (P.name.replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '_') || 'AI_TONE') + '.rig';
+    return P;
+  }
+  function rigShare(name, text, done) {
+    try {
+      var file = new File([text], name, { type: 'application/octet-stream' });
+      if (!navigator.canShare || !navigator.canShare({ files: [file] })) { done('공유를 지원하지 않음 · 파일로 저장 사용'); return; }
+      navigator.share({ files: [file], title: name }).then(function () { done('공유함: ' + name); }, function (e) { done(e && e.name === 'AbortError' ? '공유를 취소했습니다' : '공유 실패 · 파일로 저장 사용'); });
+    } catch (e) { done('공유 실패 · 파일로 저장 사용'); }
+  }
+  function canShareFile() { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.rig', { type: 'application/octet-stream' })] })); } catch (e) { return false; } }
+  // the save row and what is left for the device, shared by the rig entry sheet and the AI tone screen
+  function rigFileCard(src, P) {
+    var ok = !!P.file;
+    return '<div class="row snd-go"><button type="button" class="btn pri" data-rigsave="' + esc(src) + '"' + (ok ? '' : ' disabled') + '>기기용 .rig 저장</button>' +
+      (ok && canShareFile() ? '<button type="button" class="btn" data-rigshare="' + esc(src) + '">공유 (Dropbox로)</button>' : '') + '<span id="rigmsg" class="small" role="status"></span></div>' +
+      (P.errors.length ? '<p class="small"><b>파일로 못 만듦</b></p><ul class="small">' + P.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '') +
+      (P.manual.length ? '<h4>기기에서 직접 넣을 것</h4><ul class="small">' + P.manual.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '') +
+      (P.guess.length ? '<h4>추정으로 넣은 것 (기기에서 확인)</h4><ul class="small">' + P.guess.map(function (e) { return '<li>' + linkify(e) + '</li>'; }).join('') + '</ul>' : '') +
+      '<h4>기기에 넣기</h4><ol class="snd-ol"><li>.rig를 아이폰 Dropbox 앱에 넣기 (공유 → Dropbox 또는 파일 앱에서 옮기기)</li><li>기기 Browse › Dropbox › 파일 › Load</li><li>소리·Scene 확인 뒤 Save</li></ol>' +
+      '<p class="small mut">' + linkify('Prime 형식 파일 · Flex Prime에서 열리는지 기기 시험 전 (22 문서 2.1장·4.1)') + '</p>';
+  }
+  function rigSrc(src) {
+    var m = /^(rig|ai):(.+)$/.exec(src || '');
+    if (!m) return null;
+    if (m[1] === 'rig') return RF.designs[m[2]] || null;
+    var t = aiTones().filter(function (x) { return x.id === m[2]; })[0];
+    return t ? t.d : null;
+  }
+
+  // ------------------------------------------------------------ AI tones: ask an AI for a rig design, check it, save it as .rig
+  var AIK = 'flexrig.aitones', AIMEM = null;
+  function aiTones() {
+    if (AIMEM) return AIMEM;
+    try { var a = JSON.parse(lsGet(AIK) || '[]'); AIMEM = Array.isArray(a) ? a.filter(function (x) { return isObj(x) && x.id && isObj(x.d); }) : []; } catch (e) { AIMEM = []; }
+    return AIMEM;
+  }
+  function aiStore() { return lsSet(AIK, JSON.stringify(aiTones())); }
+  // the design out of an AI answer: the JSON may sit inside ``` fences or between sentences
+  function aiParse(text) {
+    var s = String(text || ''), re = /```([a-z]*)[^\n]*\n?([\s\S]*?)```/gi, m, fences = [];
+    while ((m = re.exec(s))) fences.push(m);
+    // a ```json fence first, then any fence that parses, then the outer braces of the whole answer
+    fences.sort(function (x, y) { return (y[1].toLowerCase() === 'json') - (x[1].toLowerCase() === 'json'); });
+    for (var i = 0; i < fences.length; i++) {
+      var fa = fences[i][2].indexOf('{'), fb = fences[i][2].lastIndexOf('}');
+      if (fa < 0 || fb < fa) continue;
+      try { return { d: JSON.parse(fences[i][2].slice(fa, fb + 1)) }; } catch (e) { /* try the next fence */ }
+    }
+    var a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a < 0 || b < a) return { err: 'JSON을 찾지 못함 ({ … } 부분이 없음)' };
+    try { return { d: JSON.parse(s.slice(a, b + 1)) }; } catch (e) { return { err: 'JSON 형식 오류: ' + e.message }; }
+  }
+  var AICAT = null;
+  function aiCatalog() {
+    if (AICAT) return AICAT;
+    var skip = { Vocal: 1 }, files = { 'Amp Clone': 1, 'Pedal Clone': 1, SuperClone: 1, IR: 1, 'IR (1024)': 1 };
+    return (AICAT = Object.keys(RF.blocks).sort().filter(function (n) { return !skip[RF.blocks[n].g] && !files[n]; }).map(function (n) {
+      var ps = RF.blocks[n].p, keys = {};
+      ps.forEach(function (p) { keys[p[0]] = 1; });
+      return n + ' (' + RF.blocks[n].g + '): ' + ps.filter(function (p) {
+        return ['Doubling', 'DoubleMode', 'Width', 'Balance'].indexOf(p[0]) < 0 && !(/2$/.test(p[0]) && keys[p[0].slice(0, -1)] && keys.Doubling);
+      }).map(function (p) {
+        if (p[4]) return p[0] + ' [' + p[4].join('|') + ']';
+        if (p[1] === 'b') return p[0] + ' true/false';
+        if (p[1] === 's') return p[0] + ' 글자';
+        return p[0] + ' ' + (p[2] != null ? p[2] + '~' + p[3] : '숫자');
+      }).join(', ');
+    }).join('\n'));
+  }
+  function aiRequest(wish) {
+    return ['HeadRush Flex Prime(펌웨어 5.2) Rig를 설계해 주세요. 답은 아래 형식의 JSON 하나 (설명은 JSON의 note 칸에).', '',
+      '원하는 소리: ' + (wish || '(여기에 적기)'), '',
+      '규칙',
+      '- 블록 이름·파라미터 키·선택지는 맨 아래 목록의 글자 그대로. 값은 목록 범위 안 (기기 화면 단위: dB·Hz·ms·0~100)',
+      '- slot 1~14, 신호는 1 → 14 한 줄 (path "Straight"). 블록은 10개 안팎 (CPU 여유)',
+      '- 앰프는 Amp 블록 params.Type(모델) + Cab 블록 CabType·MicType. 클론·IR·NAM은 기기에 파일이 있어야 해서 쓰지 않음',
+      '- Scene은 "A1 이름"~"A3 이름", "B1 이름"~"B3 이름" (이름은 영문 대문자 짧게). 블록 slot마다 "O" 켜짐 · "X" 꺼짐 · "-" 그대로',
+      '- savedScene = 처음 켜질 Scene, Scene끼리 음량이 비슷하게 (드라이브 Scene에서 Level 조정)',
+      '- tempo: {"mode":"Fixed","bpm":숫자} 또는 {"mode":"Current"}',
+      '- 익스프레션 페달을 쓰면 expression: {"mode":"Classic","pedals":{"A":{"targets":[{"slot":번호,"param":"키","heel":0,"toe":100}]}}} (heel·toe는 범위의 %)',
+      '- 기타: Cort 싱글·험버커 / 출력: Yamaha THR-II AUX 또는 헤드폰', '',
+      '형식 예',
+      JSON.stringify({ schema: 'rigdesign/0.3', rig: 'WARM CLEAN', note: '설계 의도와 연주 팁', path: 'Straight', tempo: { mode: 'Current' }, savedScene: 'A1 CLEAN',
+        blocks: [{ slot: 1, block: 'Gray Comp', params: { Sustain: 40, Level: 50 }, role: '고른 클린' }, { slot: 6, block: 'Amp', params: { Type: '65 Black SR', GainA: 30, Bass: 45, Mid: 50, Treble: 60, Master: 50 }, role: '클린 앰프' },
+          { slot: 7, block: 'Cab', params: { CabType: '2x12 Black Panel Duo', MicType: 'Dyn 57' }, role: '캐비닛' }, { slot: 12, block: 'Spring Reverb', params: { Mix: 20 }, role: '공간' }],
+        scenes: { 'A1 CLEAN': { 1: 'O', 6: 'O', 7: 'O', 12: 'O' }, 'A2 DRY': { 1: 'O', 6: 'O', 7: 'O', 12: 'X' } } }, null, 1), '',
+      '블록 목록 (이름 (분류): 키 범위 / 키 [선택지])', aiCatalog()].join('\n');
+  }
+  V.ai = function (p) {
+    var list = aiTones();
+    if (p[0]) {
+      var t = list.filter(function (x) { return x.id === p[0]; })[0];
+      if (!t) return '<p><a href="#ai">‹ AI 톤</a></p><p>이 AI 톤을 찾지 못했습니다 (다른 브라우저에 저장됐거나 지워짐).</p>';
+      var P = rigPlan(t.d), d = t.d;
+      var sc = P.scenes.length ? '<div class="tblwrap"><table class="tbl small"><thead><tr><th>Scene</th>' + P.blocks.map(function (b) { return '<th>' + b.slot + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        P.scenes.map(function (s) { return '<tr><td><b>' + esc(s.name) + '</b> <span class="mut">FS' + ((s.fs - 1) % 3 + 1) + (s.fs > 3 ? ' B' : ' A') + '</span></td>' + P.blocks.map(function (b) { var v = s.raw[String(b.slot)]; return '<td>' + esc(v === '-' ? MINUS : (v || MINUS)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '';
+      return '<p><a href="#ai">‹ AI 톤</a></p><h2>' + esc(P.name || t.name) + ' <span class="mut small">AI 톤</span></h2>' +
+        '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
+        (d.note ? '<p class="small">' + esc(d.note) + '</p>' : '') +
+        '<div class="card"><h3>기기로 보내기</h3>' + rigFileCard('ai:' + t.id, P) + '</div>' +
+        '<div class="card"><h3>블록</h3><ol class="elist">' + P.blocks.map(function (b) {
+          return '<li><div class="el-h"><span class="blk-n">' + b.slot + '</span><span class="grow"><b>' + esc(b.inst) + '</b><span class="small mut">' + esc(b.role) + '</span></span></div><p class="el-v">' +
+            esc(Object.keys(b.vals).map(function (k) { var v = b.vals[k]; return k + ' ' + (v.type === 1 ? (v.state ? 'On' : 'Off') : (v.string != null ? v.string : v.value)); }).join(', ') || '기본값') + '</p></li>';
+        }).join('') + '</ol>' + (sc ? '<h4 style="margin-top:12px">Scene (O = On, X = Off, ' + MINUS + ' = 유지)</h4>' + sc : '') + '</div>' +
+        '<details class="card"><summary>설계 JSON (AI에게 고쳐 달라고 할 때)</summary><textarea id="exportbox" class="entry mono" readonly aria-label="설계 JSON">' + esc(JSON.stringify(d, null, 1)) + '</textarea>' +
+        '<div class="row"><button type="button" class="btn" data-copy="1">복사</button><span id="copymsg" class="small" role="status"></span></div></details>' +
+        '<div class="card"><button type="button" class="btn warn" data-aidel="' + esc(t.id) + '">' + (UI.aiDel === t.id ? '한 번 더 누르면 지움' : '이 AI 톤 지우기') + '</button></div>';
+    }
+    return '<p><a href="#rig">‹ Rig 목록</a></p><h2>AI 톤 만들기</h2>' +
+      '<div class="card"><h3>1. AI에게 부탁하기</h3><div class="field"><label for="aiwish">원하는 소리</label><textarea id="aiwish" placeholder="예: 따뜻한 재즈 클린, 솔로 때 살짝 드라이브">' + esc(UI.aiWish || '') + '</textarea></div>' +
+      '<div class="row"><button type="button" class="btn pri" data-aicopy="1">요청문 복사</button><span id="aicopymsg" class="small" role="status"></span></div>' +
+      '<p class="small mut">Claude 같은 AI 대화에 붙여넣기 · 기기 블록·값 범위 목록이 함께 들어감</p>' +
+      '<details style="margin-top:8px"><summary class="small">요청문 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="aireq" class="entry mono" readonly aria-label="AI 요청문">' + esc(aiRequest((UI.aiWish || '').trim())) + '</textarea></details></div>' +
+      '<div class="card"><h3>2. AI 답 넣기</h3><label class="btn tp-pick">JSON 파일 고르기<input type="file" id="aifile" accept=".json,.txt,application/json,text/plain"></label>' +
+      '<div class="field"><label for="aibox">또는 AI 답 붙여넣기</label><textarea id="aibox" placeholder="{&quot;rig&quot;: …} · 설명이 섞여 있어도 됨">' + esc(UI.aiBox || '') + '</textarea></div>' +
+      '<button type="button" class="btn pri" data-aicheck="1">검사하고 저장</button><div id="aimsg" class="small" role="status">' + (UI.aiMsg || '') + '</div>' +
+      (UI.aiFix ? '<div class="field"><label for="aifix">AI에게 다시 보낼 글</label><textarea id="aifix" class="entry mono" readonly>' + esc(UI.aiFix) + '</textarea></div>' +
+        '<div class="row"><button type="button" class="btn" data-aifix="1">고칠 목록 복사</button><span id="aifixmsg" class="small" role="status"></span></div>' : '') + '</div>' +
+      '<div class="card"><h3>저장한 AI 톤</h3>' + (list.length ? '<ul class="setlist">' + list.map(aiCard).join('') + '</ul>' : '<p class="small mut">아직 없음</p>') +
+      (AIMEM && UI.aiNoStore ? '<p class="small">이 브라우저에 저장하지 못함: 이 화면에서만 남음</p>' : '') + '</div>';
+  };
+  function aiCard(t) {
+    return '<li><a href="' + H('ai', t.id) + '"><span class="grow"><span class="rn">' + esc(t.name) + '</span><span class="who">' + esc((t.d.blocks || []).length + '블록 · ' + Object.keys(t.d.scenes || {}).length + ' Scene · ' + String(t.t || '').slice(0, 10)) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
+  }
+  function aiCheck(text) {
+    var r = aiParse(text);
+    UI.aiFix = '';
+    if (r.err) { UI.aiMsg = esc(r.err); route(); return; }
+    var P = rigPlan(r.d), bad = P.errors.concat(P.unknown);
+    if (bad.length) {
+      UI.aiMsg = '<b>고칠 것 ' + bad.length + '건</b><ul>' + bad.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
+      UI.aiFix = '이 Rig 설계 JSON에 아래 문제가 있습니다. 앞의 블록 목록 그대로 고쳐서 JSON 전체를 다시 주세요.\n' + bad.map(function (e) { return '- ' + e; }).join('\n');
+      route(); return;
+    }
+    var id = 'T' + Date.now().toString(36);
+    aiTones().unshift({ id: id, name: P.name, t: stamp(), d: r.d });
+    UI.aiNoStore = !aiStore(); UI.aiMsg = ''; UI.aiBox = ''; UI.aiFix = '';
+    location.hash = H('ai', id);
+  }
+
   V.send = function (p) {
     var r = RIG[p[0] || ''];
     if (!r) {
@@ -6135,15 +6507,9 @@
       (ped ? '<h4 style="margin-top:12px">페달 · ' + esc(ex.mode) + '</h4><ul class="small">' + ped + '</ul>' : '') +
       '<details style="margin-top:8px"><summary>텍스트로 복사</summary><textarea id="exportbox" class="entry mono" readonly aria-label="입력표 텍스트">' + esc(entryText(r)) + '</textarea>' +
       '<div class="row"><button type="button" class="btn" data-copy="1">복사</button></div><p id="copymsg" class="small" role="status"></p></details></div>' +
-      '<details class="card snd"><summary><span class="snd-ic" aria-hidden="true">' + GICON.xfer + '</span><span class="grow"><b>파일로 보내기</b><span class="small mut">Dropbox 전송 준비 중 · 기기 시험 1번 남음</span></span></summary><div class="snd-b">' +
-      '<h4>목표</h4><p class="snd-one">.rig 파일 → 아이폰 Dropbox → 기기 Browse › Dropbox › Load → Save</p>' +
-      '<h4>지금 상태</h4><p class="snd-one">' + linkify('.rig 형식 풀림: HeadRush Prime 공개 Rig 2개로 확인 (22 문서 2.1장) · Flex Prime에서 열리는지만 남음') + '</p>' +
-      '<h4>기기 시험 TST-RT-01 (USB 필요 없음)</h4><ol class="snd-ol">' +
-      '<li>' + linkify('Global Settings › Wi-Fi 연결 → Browse › Dropbox 연결') + '</li>' +
-      '<li>대화에서 받은 TST-RT-01.rig를 아이폰 Dropbox 앱에 넣기</li>' +
-      '<li>Browse › Dropbox › TST-RT-01.rig › Load</li>' +
-      '<li>열리는지 · Greener Drive 37 · Tempo 123 · 스위치 글자 CLEAN·RYTHM·LEAD 자리 · 클론·IR 표시</li></ol>' +
-      '<p class="small mut">' + linkify('결과와 Rig 화면 사진을 대화에 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
+      '<details class="card snd"><summary><span class="snd-ic" aria-hidden="true">' + GICON.xfer + '</span><span class="grow"><b>파일로 보내기</b><span class="small mut">기기용 .rig 저장 · Dropbox로 넣기 (기기 시험 전)</span></span></summary><div class="snd-b">' +
+      rigFileCard('rig:' + r.id, rigPlan(RF.designs[r.id])) +
+      '<h4>처음 한 번: 기기 시험 TST-RT-01</h4><p class="small">' + linkify('대화에서 받은 TST-RT-01.rig(Prime 샘플을 고친 것)로 먼저 열리는지 확인 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
       '<h4>Wi-Fi로 값 보내기 (실험)</h4><p class="snd-one">' + linkify('RushLink(커뮤니티 앱)가 5.1·5.2 Wi-Fi API로 블록 값을 바꿈 (01 문서 S88) · 브라우저에서 바로는 안 됨 (22 문서 3장 P3)') + '</p></div></details>';
   };
@@ -6191,7 +6557,7 @@
     if (fin) fGo(fFind(view, fk) || view);
     moEnter(name, parts);
     if (name === 'dev' && DV) spot(); // the practice spotlight is on from the first frame, not only after a press
-    var tabName = name === 'doc' || name === 'file' || name === 'find' ? '' : (name === 'play' || name === 'send' ? 'rig' : name);
+    var tabName = name === 'doc' || name === 'file' || name === 'find' ? '' : (name === 'play' || name === 'send' || name === 'ai' ? 'rig' : name);
     document.body.classList.toggle('wide', name === 'dev');
     $$('.tabs a').forEach(function (a) { if (a.getAttribute('data-tab') === tabName) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     var sr = $('.hdr .srch'); if (sr) { if (name === 'find') sr.setAttribute('aria-current', 'page'); else sr.removeAttribute('aria-current'); }
@@ -6287,6 +6653,20 @@
     if (t.hasAttribute('data-mdel')) { var did = t.getAttribute('data-mdel'), gone = REC.diag[did].splice(Number(t.getAttribute('data-i')), 1)[0]; if (gone) REC.ts['diag.' + (gone.id || hid(gone))] = stamp(); if (!REC.diag[did].length) delete REC.diag[did]; saveRec(); route(); return; }
     if (t.hasAttribute('data-export')) { UI.exp = t.getAttribute('data-export'); route(); return; }
     if (t.hasAttribute('data-copy')) { copyText($('#exportbox'), function (m) { $('#copymsg').textContent = m; }); return; }
+    if (t.hasAttribute('data-rigsave') || t.hasAttribute('data-rigshare')) {
+      var rsrc = t.getAttribute('data-rigsave') || t.getAttribute('data-rigshare'), RP = rigPlan(rigSrc(rsrc)), say = function (m) { var x = $('#rigmsg'); if (x) x.textContent = m; };
+      if (!RP.file) { say('파일로 못 만듦: 아래 목록 확인'); return; }
+      if (t.hasAttribute('data-rigshare')) rigShare(RP.fileName, RP.file, say); else saveFile(RP.fileName, RP.file, 'application/octet-stream', say);
+      return;
+    }
+    if (t.hasAttribute('data-aicopy')) { var aw = $('#aiwish'), ar = $('#aireq'); UI.aiWish = aw ? aw.value : ''; ar.value = aiRequest(UI.aiWish.trim()); copyText(ar, function (m) { $('#aicopymsg').textContent = m; }); return; }
+    if (t.hasAttribute('data-aicheck')) { var ab = $('#aibox'); aiCheck(ab ? ab.value : ''); return; }
+    if (t.hasAttribute('data-aifix')) { copyText($('#aifix'), function (m) { $('#aifixmsg').textContent = m; }); return; }
+    if (t.hasAttribute('data-aidel')) {
+      var adel = t.getAttribute('data-aidel');
+      if (UI.aiDel !== adel) { UI.aiDel = adel; route(); return; }
+      UI.aiDel = null; AIMEM = aiTones().filter(function (x) { return x.id !== adel; }); UI.aiNoStore = !aiStore(); location.hash = '#ai'; return;
+    }
     if (t.hasAttribute('data-savefile')) {
       var kind = UI.exp;
       saveFile('flexrig-records-' + now().slice(0, 10) + '.' + kind, exportData(kind), kind === 'json' ? 'application/json' : (kind === 'csv' ? 'text/csv' : 'text/markdown'), function (m) { var x = $('#copymsg'); if (x) x.textContent = m; });
@@ -6325,6 +6705,8 @@
   view.addEventListener('input', function (e) {
     var t = e.target, r = curRig();
     if (t.id === 'q') { UI.q = t.value; $('#results').innerHTML = resultsHtml(search(t.value), t.value); return; }
+    if (t.id === 'aiwish') { UI.aiWish = t.value; var arq = $('#aireq'); if (arq) arq.value = aiRequest(t.value.trim()); return; }
+    if (t.id === 'aibox') { UI.aiBox = t.value; return; }
     if (t.id === 'mq') { UI.mq = t.value; clearTimeout(t._tm); t._tm = setTimeout(function () { route(); var x = $('#mq'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 350); return; }
     if (t.id === 'tq') { UI.tq = t.value; clearTimeout(t._tm); t._tm = setTimeout(function () { route(); var x = $('#tq'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 350); return; }
     if (t.hasAttribute('data-pedpos')) {
@@ -6361,6 +6743,13 @@
       fr.onload = function () { importMsg(fr.result); };
       fr.onerror = function () { $('#importmsg').textContent = '파일을 읽지 못했습니다'; };
       fr.readAsText(t.files[0]);
+    }
+    if (t.id === 'aifile' && t.files && t.files[0]) {
+      var afr = new FileReader();
+      afr.onload = function () { aiCheck(afr.result); };
+      afr.onerror = function () { var m = $('#aimsg'); if (m) m.textContent = '파일을 읽지 못했습니다'; };
+      afr.readAsText(t.files[0]);
+      t.value = ''; // the same file picked again (after the AI fixed it) reads again
     }
   });
   function importMsg(text) {

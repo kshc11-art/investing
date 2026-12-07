@@ -1,10 +1,11 @@
-# flexprime-rig-system v0.15.8
+# flexprime-rig-system v0.16.0
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.15.8** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
+- 상태: **v0.16.0** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
 - **휴대폰 매뉴얼 바로 열기: https://kshc11-art.github.io/investing/** (GitHub Pages, main 브랜치 기준 · 21 문서 1장)
 - 도구 StemSplitter v0.4.0 (앱 버전은 그대로): 기타가 `06_other`로 빠지는 곡 보완(OTHER_AS_GUITAR), 셀 ⑤ 채보 검사: 채보를 원곡과 음 하나씩 대조해 의심 음·코드·운지 제안 (26 문서)
+- v0.16.0: **.rig 파일 저장**(Rig › 기기 입력표 › 파일로 보내기) + **AI 톤**(원하는 소리 → AI 요청문 복사 → 답 붙여넣기 → 검사 → .rig 저장 → 아이폰 Dropbox → 기기 Load), 기기에서 열리는지는 TST-RT-01·02 전 (22 문서 2.2장)
 - v0.15.8: Rig 파일(.rig) 형식 풀림: HeadRush Prime 공개 Rig 2개로 확인한 결과 평문 JSON·화면 값 그대로·Scene 압축 블록, 기기 시험 TST-RT-01 뒤 생성기 (22 문서 2.1장)
 - v0.15.7: 외부 검토 보고서 v0.2.0 검증·수정(탭 연습 뒤로 가기 정지, 마지막 고른 파일 우선, zip 한 번에 저장, 다음 곡 박자, 닫히는 시트 초점, 내보내기 형식별 범위, 화면 읽기 이름, 검색 바로 가기) (26 문서)
 - v0.15.6: 외부 검토 보고서 검증·수정(연주 화면 스위치 설명, 시트 키보드 초점, 채보 오류 안내·zip 순서, 짧은 음원 반복, 검색 말 바꿈, 감7화음, 두 손가락 확대 선택) (26 문서)
@@ -49,7 +50,7 @@ Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig �
 |---|---|
 | 공식 매뉴얼·펌웨어 노트를 근거로 기능·한계 정리 | 기기 메뉴·파라미터·MIDI 명령 추측 |
 | 6번 줄 과출력·저역 부밍 원인 분리 실험 설계 | 실기 측정 없이 원인 단정 |
-| 곡별 Rig **설계**(rigdesign.json) + 정적 검사 도구 | 장비에 바로 넣는 **.rig 파일** 제공 (형식은 v0.15.8에 풀림, 기기 시험 TST-RT-01 뒤 생성기) |
+| 곡별 Rig **설계**(rigdesign.json) + 정적 검사 도구 + 웹에서 **.rig 저장**(v0.16.0, AI가 쓴 설계 포함) | 기기에서 열어 보지 않은 .rig를 확인된 것처럼 표기 (TST-RT-01·02 전까지 HARDWARE TEST REQUIRED) |
 | 공식 모델 목록 DB 380개 + 커뮤니티 파라미터 범위 | 커뮤니티 값을 공식처럼 표기 |
 
 ## 2. 지금 할 일 (순서대로)
@@ -61,10 +62,10 @@ Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig �
    - THR은 약 20분 조작이 없으면 꺼짐 → USER MEMORY [1]·[2]·[4]를 동시에 길게 눌러 Auto Power Off 해제
 3. **처음 사용 F01~F09** (웹 배우기): Global Settings → 튜닝 → 빈 Rig → 저장 → Scene 3개 → Setlist
 4. **진단**: 웹 진단 탭 결정 트리 → E01~E16 측정 기록 (04 문서), E11 헤드폰 비교는 Britz 3.5 mm 입력 확인 전 보류
-5. **첫 Rig 입력**: 웹 Rig 화면 "기기 입력표"의 한 화면 표를 보며 기기에 직접 입력 (22 문서 P1): .rig 형식은 HeadRush Prime 공개 Rig로 풀림(22 문서 2.1장), Dropbox 바로 전송(P2)은 기기 시험 TST-RT-01 결과를 보고 생성기 제작 (지금은 보장하지 않음)
+5. **첫 Rig 입력**: 웹 Rig 화면 "기기 입력표"의 한 화면 표를 보며 기기에 직접 입력 (22 문서 P1): .rig 형식은 HeadRush Prime 공개 Rig로 풀림(22 문서 2.1장), v0.16.0부터 같은 화면 '파일로 보내기'에서 .rig 저장 → Dropbox 바로 전송(P2), 기기 시험 TST-RT-01·02 전이라 보장하지 않음 (22 문서 2.2장)
    - 합주·공연: Rig 화면 "연주 시작": 구간 순서는 원곡을 들으며 "구간·딜레이"에서 고침
 6. **실기 확인**: 25 문서 H-01~H-39 (X·S·N·M 항목 포함, 웹 진단 탭 목록이 기준), 웹 진단 탭에서 결과·측정값·환경·증거 기록 → JSON 내보내기
-7. **원본 Rig 샘플 세트**(PC의 USB Transfer) → 22 문서 4.1 한 변수씩 바꾼 샘플
+7. **기기 시험 TST-RT-01·02** (대화에서 받은 .rig, USB 필요 없음) → 22 문서 4.1 · 한 변수씩 바꾼 USB 샘플 세트는 필요 없어짐
 
 ## 3. 문서 읽는 순서
 
@@ -168,6 +169,7 @@ python3 -I tools/models_db.py params <toolkit block-catalog.md> data/flexprime_m
 | `status`·`evidence` | 상태 문자열에 HARDWARE VERIFIED를 쓰려면 최상위 `evidence` 필수 |
 
 - 규칙 근거: 15 문서 R1~R8, 익스프레션 16 문서, 오류 코드 목록은 tools/validate_rigdesign.py의 CODES
+- .rig 저장 (v0.16.0): 웹이 이 형식을 HeadRush Prime .rig로 바꿈 (`params`·`model`·Scene·tempo·expression·확인된 `settings` 키) · 바꾸는 규칙과 '기기에서 직접 넣을 것'은 22 문서 2.2장 · AI에게 받을 때는 앱 'AI 톤' 화면의 요청문이 이 형식의 일부(`rig`·`note`·`path`·`tempo`·`savedScene`·`blocks[].slot·block·params·role`·`scenes`·`expression`)만 씀
 - 파일은 엄격한 JSON: 같은 키 두 번·NaN·Infinity는 E-JSON
 - Switch-Doubling은 Amp·Cab·IR·NAM 블록만, Amp는 `model`, Cab은 `cab`·`mic` 필수, 익스프레션 대상은 숫자 범위 파라미터 (On/Off는 E-EXP, 옵션 목록은 W-EXP)
 

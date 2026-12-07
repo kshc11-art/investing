@@ -36,7 +36,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.15.8"
+VERSION = "0.16.0"
 DATE = "2026-12-07"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
@@ -1030,6 +1030,27 @@ def render_docs(D, md_texts, errors, files_out):
     return docs
 
 
+def rigfile_data(D):
+    """What the web .rig writer needs (22 doc 2.1): the block catalog with the keys a file holds (no
+    live-only In-Bus; *_Synced kept, its stored form is a guess), the alias table, and each rig design as written."""
+    blocks = {}
+    for b in jload("data", "block_params_community.json")["blocks"]:
+        ps = []
+        for p in b["params"]:
+            if p["key"] == "In-Bus":
+                continue
+            ps.append([p["key"], {"number": "n", "integer": "i", "boolean": "b", "string": "s"}[p["type"]],
+                       p.get("min"), p.get("max"), p.get("options") or None])
+        blocks[b["block"]] = {"g": b["group"], "p": ps}
+    alias = {norm(n): n for n in blocks}
+    for off, c in V.CATALOG_ALIAS.items():
+        for n in blocks:
+            if norm(n) == c and off not in alias:
+                alias[off] = n
+    designs = {rig: d for rig, d in D["rigs"].items()}
+    return {"format": "8.0.2", "blocks": blocks, "alias": alias, "designs": designs}
+
+
 def web_data(D, md_texts, errors):
     T = D["tut"]
     data = {
@@ -1051,6 +1072,7 @@ def web_data(D, md_texts, errors):
         "models": web_models(D),
         "midi": D["midi"],
         "setlist": D["setlist"],
+        "rigfile": rigfile_data(D),
     }
     files = {}
     data["docs"] = render_docs(D, md_texts, errors, files)
