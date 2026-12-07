@@ -655,8 +655,28 @@ def w12(page, R):
     ok("Dropbox" in v and "H-33" in sv, "send screen explains the Dropbox target and H-33")
     # v0.15.8: the format is known from public Prime rigs; one device test remains, no USB sample
     # v0.16.0: the card now saves the .rig itself (W32 opens the file)
-    ok("TST-RT-01" in sv and "기기용 .rig 저장" in sv and "샘플 1개" not in sv and "USB Transfer" not in sv,
-       "file card saves a .rig and asks for the TST-RT-01 device test, not a USB sample")
+    # v0.18.0: the user loaded a web-made .rig through Dropbox (LEMON-DT, Drop Tune block shown): the card
+    # says it opens on the device and asks only for the value check, no longer for the TST-RT-01 sample
+    ok("기기에서 열림 확인" in sv and "기기 시험 전" not in sv and "TST-RT-01" not in sv and "값·Scene" in sv
+       and "기기용 .rig 저장" in sv and "샘플 1개" not in sv and "USB Transfer" not in sv,
+       "file card saves a .rig, says it opens on the device and asks for the value check")
+    # v0.18.0 (user: FS2 hold opened the looper, Bank B unreachable): the one global setting a loaded rig needs,
+    # the heading of the value check, and the design version so an older file on the device can be told apart
+    ok("Assign Looper Footswitch" in sv and "Bank A/B" in sv and "넣은 뒤 한 번: 값·Scene 대조" in sv
+       and ("설계 " + R["HYSTERIA"]["version"]) in sv,
+       "file card names the FS2-hold global setting, the value check and the design version")
+    # v0.18.0 review: the generator changed (amp Gain now written) while design versions did not, so the card
+    # names the release a file must be newer than
+    ok("v0.18.0 전에 저장한 파일" in sv and "앰프 Gain" in sv,
+       "file card asks to re-save files saved before v0.18.0 (amp Gain was missing)")
+    # v0.18.0 guard (user: "리드의 오버드라이브가 약함" on YOU): the lead-only drive (Jimmy OD, on in A3 alone) is past a
+    # clean boost, so A3 gains drive without touching A2
+    jm = [b for b in R["YOU"]["blocks"] if b["block"] == "Jimmy OD"][0]
+    ok(jm["params"]["Gain"] >= 55 and [n for n, st in R["YOU"]["scenes"].items() if st.get(str(jm["slot"])) == "O"] == ["A3 LEAD"],
+       "YOU lead drive: Jimmy OD Gain %s, on in A3 only" % jm["params"]["Gain"])
+    # v0.18.0 guard: Lemon B2 string pad skips the amp (7) and cab (8) in both variants
+    ok(all(R[k]["scenes"]["B2 STR-PAD"][s] == "X" for k in ("LEMON", "LEMON-DT") for s in ("7", "8")),
+       "LEMON and LEMON-DT B2 turn the amp and cab off")
     rows = page.locator("#view .elist > li").count()
     ok(rows == len(R["HYSTERIA"]["blocks"]), "entry sheet lists every block (%d)" % rows)
     sc = page.locator("#view table").first.locator("tbody tr").count()
@@ -2769,7 +2789,7 @@ def norm_name(s):
 
 def w32(browser, kw, R):
     """v0.16.0: the .rig writer (22 doc 2.1) and the AI tone screen. The file is opened here the way the device
-    would read it; whether the device accepts it is TST-RT-01/02 (HARDWARE TEST REQUIRED)."""
+    would read it; the device loads such files (user, 2026-12-07), values are still to be compared (22 doc 4.1)."""
     params = json.load(open(os.path.join(ROOT, "data", "block_params_community.json"), encoding="utf-8"))
     catalog = {norm_name(b["block"]) for b in params["blocks"]}
     ctx = browser.new_context(accept_downloads=True, **kw)
@@ -2797,6 +2817,26 @@ def w32(browser, kw, R):
            "W32 %s: patch starts with Chain, Rig, Input, Output, Mix" % rid)
         bad = rig_matches(f, R[rid], catalog)
         ok(not bad, "W32 %s: chain, scene states and On match the design %s" % (rid, bad[:3]))
+        # v0.18.0: the amp Gain knob (design key unconfirmed) is written as GainA / GainA2 [추론], not left at the device default
+        gx = []
+        for b in R[rid]["blocks"]:
+            for st in b.get("settings") or []:
+                if st.get("label") == "Gain" and st.get("key") is None and st.get("value") is not None:
+                    k = "GainA" + ("2" if st.get("side") == "B" else "")
+                    node = f["patch"]["children"].get(f["chain"][b["slot"] - 1], {}).get("children", {})
+                    if node.get(k) != {"type": 0, "value": st["value"]}:
+                        gx.append("slot %d %s %r" % (b["slot"], k, node.get(k)))
+        ok(not gx, "W32 %s: amp Gain written as GainA / GainA2 %s" % (rid, gx))
+        # a B-side setting of a switch-doubled block lands on its ...2 key, whether the design names Bass or Bass2
+        bx = []
+        for b in R[rid]["blocks"]:
+            for st in b.get("settings") or []:
+                if st.get("key") and st.get("side") == "B" and b.get("doubling") == "switch" and isinstance(st.get("value"), (int, float)):
+                    k = st["key"] if st["key"].endswith("2") else st["key"] + "2"
+                    node = f["patch"]["children"].get(f["chain"][b["slot"] - 1], {}).get("children", {})
+                    if node.get(k) != {"type": 0, "value": st["value"]}:
+                        bx.append("slot %d %s %r" % (b["slot"], k, node.get(k)))
+        ok(not bx, "W32 %s: B-side settings written to the B keys %s" % (rid, bx))
         ok(dl.value.suggested_filename == f["patch"]["children"]["Rig"]["children"]["PresetName"]["string"].replace(" ", "_") + ".rig",
            "W32 %s: file name from the rig name (%s)" % (rid, dl.value.suggested_filename))
     # a repo design may name a key the Core catalog lacks: the file is still made, the key goes to the hand list
@@ -2804,6 +2844,8 @@ def w32(browser, kw, R):
     sv = page.locator("#view details.snd").text_content()
     ok("블록 목록에 없는 키" in sv and "Mode" in sv and "Delay_Synced" in sv and "[추론]" in sv,
        "W32 YOU: BBD Delay Mode left for the device, the synced delay listed as a guess")
+    ok("Amp: Gain 30 → GainA" in sv and "Gain 30 (내부 키 미확인)" not in sv,
+       "W32 YOU: the amp Gain is written as GainA and listed as a guess, not left for the device")
     # AI tone: request with the catalog, a wrong answer lists what to fix, a fenced answer is saved and written
     go(page, "#rig")
     ok(page.locator("#view a[href='#ai']").count() == 1, "W32 rig list links to the AI tone screen")
@@ -2843,6 +2885,23 @@ def w32(browser, kw, R):
     msg = page.inner_text("#aimsg")
     ok("고칠 것 3건" in msg and "대상 1" in msg and "heel·toe" in msg and "숫자 범위 파라미터가 아님" in msg,
        "W32 pedal targets are checked: object, heel/toe, numeric parameter (%r)" % msg[:160])
+    # v0.18.0 review: a Gain setting that is not a number goes to the hand list (no GainA error blocking the file)
+    g3 = json.loads(json.dumps(ex))
+    amp_i = [i for i, b in enumerate(g3["blocks"]) if b.get("block") == "Amp"][0]
+    g3["blocks"][amp_i]["settings"] = [{"label": "Gain", "value": "3 oclock"}]
+    page.fill("#aibox", json.dumps(g3, ensure_ascii=False))
+    page.click("[data-aicheck]")
+    page.wait_for_timeout(200)
+    msg = page.inner_text("#aimsg") if page.locator("#aimsg").count() else ""
+    ok("GainA" not in msg and page.evaluate("location.hash").startswith("#ai--T"),
+       "W32 a text Gain setting does not block the file (%r)" % msg[:120])
+    page.click("[data-aidel]")
+    page.click("[data-aidel]")
+    page.wait_for_timeout(150)
+    ok(page.evaluate("localStorage.getItem('flexrig.aitones')") in (None, "[]"), "W32 the text-Gain tone is deleted again")
+    go(page, "#ai")
+    # an explicit GainA beats the guessed Gain setting: the final AI tone below carries both (30 kept)
+    ex["blocks"][amp_i]["settings"] = [{"label": "Gain", "value": 40}]
     ex["rig"] = "따뜻한 톤"
     page.fill("#aibox", "신호 흐름:\n```\nComp > Amp > Cab > Reverb\n```\n이렇게 설계했어요.\n```json\n" + json.dumps(ex, ensure_ascii=False, indent=1) + "\n```\n즐거운 연주!")
     page.click("[data-aicheck]")

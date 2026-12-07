@@ -1,10 +1,11 @@
 # 22_RIG_FILE_SPECIFICATION: Rig 파일 구조·전송 경로 조사
 
-- 문서 버전: v0.1.0 (2026-11-28), v0.17.1 개정 (2026-12-07, 3.1장 점검 보강: 이미 열린 연결·단계 표시·가벼운 페이지, 3.2장 리모컨 설계), v0.17.0 개정 (2026-12-07, 3.1장 Wi-Fi 점검 책갈피), v0.16.0 개정 (2026-12-07, 2.2장 웹 생성기 규칙, TST-RT-02, 스위치 6개 정정), v0.15.8 개정 (2026-12-07, 2.1장 Prime .rig 실제 구조, TST-RT-01), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분, 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
+- 문서 버전: v0.1.0 (2026-11-28), v0.18.0 개정 (2026-12-07, 4.1장 실기 결과: 웹 .rig가 기기에서 열림, 2.2장 앰프 Gain → GainA), v0.17.1 개정 (2026-12-07, 3.1장 점검 보강: 이미 열린 연결·단계 표시·가벼운 페이지, 3.2장 리모컨 설계), v0.17.0 개정 (2026-12-07, 3.1장 Wi-Fi 점검 책갈피), v0.16.0 개정 (2026-12-07, 2.2장 웹 생성기 규칙, TST-RT-02, 스위치 6개 정정), v0.15.8 개정 (2026-12-07, 2.1장 Prime .rig 실제 구조, TST-RT-01), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분, 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
 - 결론: **실제 Flex Prime에서 내보낸 원본 .rig 파일이 아직 없어 완성 Rig 파일은 만들지 않음**
 - 대신 이 저장소의 `rigs/*.rigdesign.json`(설계 파일)과 `tools/validate_rigdesign.py`(정적 검증)를 먼저 구축
 - v0.15.8 개정 (2026-12-07): HeadRush **Prime**에서 만든 공개 .rig 2개 [S163]로 형식을 풀었음 → 2.1장. Flex Prime이 같은 파일을 Dropbox로 받는지는 기기 시험 1번(TST-RT-01)으로 확인
-- v0.16.0 개정 (2026-12-07): 웹 매뉴얼이 rigdesign(저장소 Rig 10개와 AI가 쓴 설계)을 .rig로 저장함 → 2.2장. 기기에서 열리는지는 TST-RT-01·02 전까지 HARDWARE TEST REQUIRED
+- v0.16.0 개정 (2026-12-07): 웹 매뉴얼이 rigdesign(저장소 Rig 10개와 AI가 쓴 설계)을 .rig로 저장함 → 2.2장
+- v0.18.0 개정 (2026-12-07): 웹이 만든 .rig가 Dropbox로 기기에서 열림 [실기확인 사용자, LEMON-DT, 1번 블록 Drop Tune 보임] → 4.1장. 값·Scene 대조는 아직 · YOU에서 클린·리드가 비슷하다는 보고로 앰프 Gain이 파일에 빠진 것을 찾아 `GainA`로 넣음 (2.2장, 원인이라는 것은 [추론])
 
 ## 1. 공식으로 확인된 파일 경로
 
@@ -41,7 +42,7 @@
 ## 2.1 Prime .rig 실제 구조 (v0.15.8, 공개 샘플 2개로 확인)
 
 - 자료: HeadRush Prime용 무료 팩의 .rig 2개 [S163] (사용자 업로드, 배포 조건 표기 없음 → 파일은 저장소에 넣지 않고 구조만 기록), `info.version` "8.0.2", 팩 안내문은 "펌웨어 4.1 필요"
-- 이 장의 내용은 Prime 파일 기준 [실측]. Flex Prime에 맞는지는 [공식 S06·S69] "Prime Rig는 그대로 불러옴" + 기기 시험(TST-RT-01) 전까지 HARDWARE TEST REQUIRED
+- 이 장의 내용은 Prime 파일 기준 [실측]. Flex Prime에 맞는지는 [공식 S06·S69] "Prime Rig는 그대로 불러옴" · v0.18.0: 웹이 이 형식으로 만든 파일이 Flex Prime에서 열림 [실기확인 사용자], 값 대응은 HARDWARE TEST REQUIRED (4.1)
 
 | 층 | 실제 모습 | 생성기에서 할 일 |
 |---|---|---|
@@ -55,7 +56,7 @@
 | `Patch.Input`·`Output`·`Mix` | 입력 게이트(`GateThresh` dB·`GateRelease`)·`InputGain`·`PPT…`(피치 추적) / `RigVolume`(dB)·`RigWidth` / 병렬 믹스 | 기본값 유지 |
 | 블록 노드 | 이름이 블록 이름(같은 블록 두 번째는 `"Amp Clone 2"`·`"Eleven Reverb 2"`), 자기 파라미터 + 공통 `PresetName`·`On`·`Colour`·`PreGain`·`PostGain`·`SltEQOn`·`SltEQHP`·`SltEQLP`·`SltEQF`·`SltEQG`·`SltEQQ`·`SltMix`, X2 블록은 `PresetName2`·`Doubling`·`DoubleMode`·`Width`·`Balance`와 B쪽 `…2` 값 | S12 목록 + 공통 키 |
 | 파일 참조 | 클론 `LoadedClone` "Amp Clones/User/{폴더}/{이름}.ac" + `CloneName` · IR `IR` "Impulse Responses/User/{폴더}/{이름}.wav" + `IRName` (공장 클론은 "Amp Clones/{팩 폴더}/…", 비면 "NO FILES") | 파일 이름·폴더 안내 (5장) |
-| `FootSwitch` | 스위치 1~6마다 (샘플 2개 모두 6개: 1~3 Toggle, 4~6 Scene 'CLEAN·RYTHM·LEAD') `ModuleN`·`OperationN`·`ModeNewN`("Toggle"·"Scene")·`SceneNumberOfStatesN`(1·2)·`SceneN`/`State2SceneN`(이진)·`MacroColourN`·`UserFootSwitchTextN`(스위치 글자, 예 "CLEAN")·`SceneNSlot1Preset`~`Slot14Preset`("No Preset" = 블록 프리셋 안 바꿈)·`SceneDoubleSwitchN`·`ScenePathSwitchN`("No Change")·`SceneMIDIOutN`, 그 밖 `LastScene`·`LastSceneState`·색 키 (스위치마다 43키 + 공통 8키) | Flex Prime은 FS1~3 × Bank A/B = 6칸 → A1~A3 = 1~3번, B1~B3 = 4~6번 [추론, TST-RT-01 ③] |
+| `FootSwitch` | 스위치 1~6마다 (샘플 2개 모두 6개: 1~3 Toggle, 4~6 Scene 'CLEAN·RYTHM·LEAD') `ModuleN`·`OperationN`·`ModeNewN`("Toggle"·"Scene")·`SceneNumberOfStatesN`(1·2)·`SceneN`/`State2SceneN`(이진)·`MacroColourN`·`UserFootSwitchTextN`(스위치 글자, 예 "CLEAN")·`SceneNSlot1Preset`~`Slot14Preset`("No Preset" = 블록 프리셋 안 바꿈)·`SceneDoubleSwitchN`·`ScenePathSwitchN`("No Change")·`SceneMIDIOutN`, 그 밖 `LastScene`·`LastSceneState`·색 키 (스위치마다 43키 + 공통 8키) | Flex Prime은 FS1~3 × Bank A/B = 6칸 → A1~A3 = 1~3번, B1~B3 = 4~6번 [추론 → v0.18.0 YOU의 B1(4번)이 Bank B 첫 스위치에 옴, 실기확인 사용자] |
 | Scene 이진 (type 24) | base64 → 앞 4바이트 = 풀었을 때 길이(빅엔디언) + zlib (Qt qCompress 형식) → 504바이트 = **슬롯 14개 × 36바이트**: 4바이트 상태(리틀엔디언 정수 **0 = No Change, 1 = On, 2 = Off**) + 블록 이름 32바이트(0으로 채움) | rigdesign scenes의 O/X → 1/2 |
 | `Pedal1`·`Pedal2` | `Module1~4`·`Param1~4`·`Min1~4`·`Max1~4`(0~100)·`AutoEngageMode`("TOE UP")·`AutoEngageDelay`·`PedalMode`("Classic", Pedal1만) | rigdesign expression |
 
@@ -70,7 +71,7 @@
 ## 2.2 웹 생성기 규칙 (v0.16.0)
 
 - 어디서: Rig › 기기로 보내기 › 파일로 보내기 (저장소 Rig 10개), Rig 목록 › AI 톤 (AI가 쓴 설계를 붙여 넣은 것). 같은 함수(`rigPlan`, web/app.js)가 2.1장 형식으로 한 줄 JSON을 만들고, 화면에 **파일로 못 만듦**(오류) · **기기에서 직접 넣을 것** · **추정으로 넣은 것** 세 목록을 보여 줌
-- 모든 규칙은 2.1장 샘플에서 끌어낸 [추론]이고, 기기에서 열어 본 적이 없으므로 HARDWARE TEST REQUIRED (4.1 TST-RT-01·02)
+- 모든 규칙은 2.1장 샘플에서 끌어낸 [추론] · v0.18.0: 만든 파일이 기기에서 열리고 블록 순서·Scene 자리·스위치 글자·켜짐이 맞음 [실기확인 사용자, 4.1] · 값과 '빠진 키 = 기본값' 규칙은 아직 HARDWARE TEST REQUIRED
 
 | 항목 | 규칙 | 근거 |
 |---|---|---|
@@ -83,10 +84,12 @@
 | 블록 켜짐 | 저장 Scene(`savedScene`)의 O/X를 따름. '-'와 Auto-Engage 블록은 꺼진 채 저장 (추정 목록에 표시) | [추론] |
 | Rig 이름 | 영문·숫자·기호 24자까지, 한글은 지우고 비면 "AI TONE" | 한글 저장 방식 미확인 (2.1장) |
 | Advanced Gain | `OutputGain_dB` → `PostGain`, `InputGain_dB` → `PreGain` | [추론] 공통 키 이름 |
+| 앰프 Gain | 설계의 `Gain` 설정(키 미확인) → `GainA`, Switch 더블링 B쪽 → `GainA2` (Amp·ReValver Amp), 추정 목록에 "앰프 화면에서 게인 노브(모델에 따라 Volume 등)가 설계 값인지 확인" (B쪽은 앰프를 B로 바꿔서). 숫자가 아니거나 범위 밖이면, 또는 설계가 `GainA`를 직접 적었으면 그 값이 이기고 Gain 설정은 "직접 넣을 것" | [추론] S12의 게인 키 · v0.17.x까지는 파일에서 빠져 기기 자체 게인으로 남음. 사용자가 YOU에서 클린·리드가 비슷하다고 보고 (2026-12-07), 그 원인이라는 것은 [추론] |
+| B쪽 설정 | Switch 더블링 블록의 B쪽 설정은 `…2` 키로 (설계가 `Bass`로 적든 `Bass2`로 적든), 더블링이 아니면 "직접 넣을 것" | 2.1장 X2 블록 · v0.17.x까지는 `Bass2`처럼 적은 HYSTERIA B쪽 4개가 "직접 넣을 것"으로 빠졌음 |
 | 입력 | `Input Gain` → `InputGain`, `Gate Thrsh` → `GateThresh`, 나머지 입출력 값은 "직접 넣을 것" | [추론] |
 | 페달 | A = `Pedal1`, B = `Pedal2`, 대상 4개까지 Min/Max = heel/toe %, Off Pos → `AutoEngageMode` 대문자, 모드 → `PedalMode` | [추론] 샘플은 "TOE UP"·"Classic"만 |
 | 박자 | `Delay_Synced` 등은 선택지 이름(예 "1/8")으로 기록 | [추론] 샘플에 없음 (2.1장) |
-| 직접 넣을 것 | Scene 더블링·경로 전환, 키가 미확인인 설정(`key` 없음), S12에 없는 블록 | 형식 미확인 |
+| 직접 넣을 것 | Scene 더블링·경로 전환, 키가 미확인인 설정(`key` 없음, 앰프 Gain 빼고), S12에 없는 블록 | 형식 미확인 |
 | 바깥 | 새 UUID, `color` 4, `order` 0, `prog_num` -1, `author` "", `info.version` "8.0.2" | 2.1장 샘플 |
 | 저장 | 휴대폰: 파일로 저장(다운로드) 또는 공유 → Dropbox 앱 → 기기 Browse › Dropbox › Load | 3장 P2 |
 
@@ -98,7 +101,7 @@
 | 단계 | 방법 | 현재 가능 여부 |
 |---|---|---|
 | P1 (임시) | 웹 매뉴얼 Rig > 기기로 보내기 > 입력표(슬롯 순서대로 블록·모델·값, Scene On/Off, 스위치·페달·템포·저장) → 기기 화면에서 직접 입력 → 저장 | 가능 (수동 입력: 형식이 풀릴 때까지만) |
-| **P2 (목표: Dropbox 바로 전송)** | 원본 샘플(4.1) 분석 → 생성기(rigdesign.json → .rig) → 웹 매뉴얼에서 **.rig 파일로 저장 → 아이폰 Dropbox 폴더 → 기기 File Browser > Dropbox > Load → Save**: 사용자가 값을 하나하나 넣지 않음 | v0.15.8: Prime 공개 샘플로 형식 풀림(2.1장) · v0.16.0: 웹에서 .rig 저장 가능(2.2장) → 기기에서 TST-RT-01·02(4.1) 확인 전까지 HARDWARE TEST REQUIRED, 확인 전에는 입력표(P1)도 함께 씀 |
+| **P2 (목표: Dropbox 바로 전송)** | 원본 샘플(4.1) 분석 → 생성기(rigdesign.json → .rig) → 웹 매뉴얼에서 **.rig 파일로 저장 → 아이폰 Dropbox 폴더 → 기기 File Browser > Dropbox > Load → Save**: 사용자가 값을 하나하나 넣지 않음 | v0.15.8: Prime 공개 샘플로 형식 풀림(2.1장) · v0.16.0: 웹에서 .rig 저장 가능(2.2장) → v0.18.0: 기기에서 열림 확인 (4.1), 블록 값 대조 전까지 입력표(P1)도 함께 씀 |
 | P3 (대안: Wi-Fi API) | Flex Prime 5.2.0에서 확인된 반사 API(S88)로 기기에 Rig를 조립시키고 **기기가 저장**: 파일 형식을 몰라도 되고 펌웨어 호환 위험이 작음. 브라우저는 다른 출처(아티팩트)에서 기기 API를 부를 수 없으므로 아이폰에서는 기기 편집기 페이지(같은 출처)에서 도우미를 실행하는 방식만 가능성이 있음 [추론] | v0.17.0: 읽기 전용 점검 책갈피(3.1장, H-16) → 결과로 2단계 리모컨 화면 설계 · 쓰기는 백업 뒤 TST 이름의 새 Rig로만 |
 
 - 권장 순서 [추론]: H-33(Dropbox Export 버튼) 확인 → 있으면 아이폰만으로 TST 샘플을 꺼내 Claude에게 전달 / 없으면 PC로 한 번 USB Transfer → P2 생성기 → 이후 모든 Rig는 Dropbox 전송
@@ -263,6 +266,12 @@
   - 확인할 것: ① 불러와지는지(Prime 파일 + 손으로 고친 파일) ② Greener Drive가 37, Tempo가 123으로 보이는지(파일 = 화면 값) ③ 파일의 스위치 4~6 'CLEAN·RYTHM·LEAD' Scene이 Bank B FS1~3에 오는지(파일 스위치 6개 → Flex Prime 3 × 2뱅크) ④ 클론·IR 파일이 없을 때 표시(빨간 "?" 예상 [공식 S74]) ⑤ 기존 Rig가 덮어써지지 않는지
   - **TST-RT-02** (v0.16.0): 웹 생성기가 만든 파일 (AI 톤 예시: Gray Comp · Amp 65 Black SR · Cab 2x12 Black Panel Duo · Spring Reverb, Scene A1 CLEAN·A2 DRY, 대화로 전달) → 같은 경로로 Load
   - 확인할 것: ① 불러와지는지(키를 다 적지 않은 파일) ② 적은 값(Sustain 40·GainA 30·Treble 60·Mix 20 등)이 보이고, 안 적은 값이 기본값으로 차는지 ③ A1 = FS1(Bank A), A2 = FS2에서 Spring Reverb만 꺼지는지 ④ FS 글자 CLEAN·DRY ⑤ Amp 모델·캐비닛·마이크 이름
+  - **실기 결과 (2026-12-07, 사용자)**: 웹 Rig 화면에서 저장한 .rig를 Dropbox로 넣어 기기에서 불러옴 [실기확인 사용자]
+    - LEMON-DT: 1번 블록 Drop Tune이 보임
+    - YOU (기기 화면 사진, Bank B): 블록 11개의 순서와 종류가 설계와 같음 (그림에 이름이 보이는 것: Gray Comp·Para EQ·C2 Chorus·Graphic EQ·BBD Delay·AIR Reverb·Para EQ, 드라이브 2개·앰프·캐비넷은 그림만이라 모델 이름은 못 봄) · B1 AMBI가 Bank B 첫 스위치에 'AMBI' 글자로 옴 · 그 Scene의 켜짐·꺼짐이 설계와 같음 (BBD Delay는 사진으로 못 가림)
+    - 위는 TST-RT-02의 ①(불러오기)·③(Scene 자리·켜짐)·④(스위치 글자)에 해당 → TST-RT-01(Prime 샘플 고친 것)은 건너뜀
+    - 남은 것: ② 적은 값·안 적은 값(기본값), ⑤ 앰프 모델·캐비닛·마이크 이름, 같은 이름 Rig를 다시 넣을 때 덮어쓰는지 (TST-RT-01 ⑤)
+    - FS2 길게가 루퍼를 엶 (사용자): 파일 문제가 아니라 전역 설정 Assign Looper Footswitch의 기본값 → Bank A/B로 바꿔야 Bank B로 감 (07 문서, 배우기 F02) · 파일에 들어가지 않으므로 웹 파일 카드 '기기에 넣기' 첫 줄로 안내 (v0.18.0)
 - 비교 방법: 두 파일을 바이트·텍스트로 비교해 바뀐 부분만 기록 (어느 필드가 무엇인지 추정은 [추론]으로 표기)
 - round-trip: 분석으로 만든 생성기 결과를 다른 이름(TST-RT-xx)으로 가져와 기기 화면 값이 같은지 확인 → 같을 때만 HARDWARE VERIFIED
 - 펌웨어별 호환: 샘플마다 기기 펌웨어 버전을 파일명 옆에 기록, 업데이트 후 같은 파일을 다시 불러와 비교

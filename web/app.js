@@ -6122,7 +6122,7 @@
   // A rig design (rigs/*.rigdesign.json, or one an AI wrote) becomes the one-line JSON a HeadRush Prime saves:
   // keys sorted, values in on-screen units, option labels as text, each scene a qCompress'd
   // 14 x (state little-endian int32 + 32-byte block name). Values the design does not give are left out
-  // so the device keeps its own default [추론]. HARDWARE TEST REQUIRED: TST-RT-01/02 (22 doc 4.1).
+  // so the device keeps its own default [추론]. Loading is confirmed on the device (2026-12-07, LEMON-DT); values are HARDWARE TEST REQUIRED (22 doc 4.1).
   var RF = D.rigfile || { format: '8.0.2', blocks: {}, alias: {}, designs: {} };
   var RF_COL = { Compressor: 'Red', Dynamics: 'Red', Overdrive: 'Yellow', Distortion: 'Yellow', Amp: 'Yellow', Clone: 'Yellow', Eq: 'Yellow',
     Cab: 'Green', Delay: 'Green', Reverb: 'Blue', Chorus: 'Purple', Phaser: 'Purple', Vib: 'Purple', Filter: 'Purple', Synth: 'Purple', Pitch: 'Purple', Rhythmic: 'Purple' };
@@ -6225,9 +6225,19 @@
       });
       (Array.isArray(b.settings) ? b.settings : []).forEach(function (st) {
         if (!isObj(st) || st.kind === 'default' || st.value == null) return;
-        var k = st.key ? st.key + (st.side === 'B' && dbl && sp[st.key + '2'] ? '2' : '') : null;
-        if (st.side === 'B' && k === st.key) k = null; // no B key here: never write B over the A value
-        if (k && sp[k]) put(k, st.value);
+        // the amp Gain knob has no confirmed key; left out, the device keeps its own gain (user heard clean and lead
+        // alike on YOU, 2026-12-07 [추론: this is the cause]). GainA is the catalog's gain key and the AI tone's: a value
+        // it takes is written there, flagged; anything else stays on the hand list
+        var ga = !st.key && st.label === 'Gain' && sp.GainA && typeof rfEntry(sp.GainA, st.value) !== 'string';
+        var base = st.key || (ga ? 'GainA' : null), k = base;
+        // B side: only on a switch-doubled block, to the ...2 key (a design may already name it, e.g. Bass2);
+        // with no B key here, never write B over the A value
+        if (k && st.side === 'B') k = !dbl ? null : sp[base + '2'] ? base + '2' : /2$/.test(base) && sp[base] && sp[base.slice(0, -1)] ? base : null;
+        if (ga && k && vals[k]) k = null; // the design set this key itself: that value wins over the guess
+        if (k && sp[k]) {
+          put(k, st.value);
+          if (ga) P.guess.push(tag + ': ' + (st.side === 'B' ? 'B쪽 ' : '') + 'Gain ' + st.value + ' → ' + k + ' [추론] · 기기 앰프 화면' + (st.side === 'B' ? '을 B쪽으로 바꿔' : '에서') + ' 게인 노브(모델에 따라 Volume 등)가 ' + st.value + '인지 확인');
+        }
         else P.manual.push(tag + ': ' + (st.side === 'B' ? 'B쪽 ' : '') + st.label + ' ' + st.value + (st.unit ? ' ' + st.unit : '') + ' (내부 키 미확인)');
       });
       var adv = isObj(b.advanced) ? b.advanced : {};
@@ -6366,8 +6376,8 @@
       (P.errors.length ? '<p class="small"><b>파일로 못 만듦</b></p><ul class="small">' + P.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '') +
       (P.manual.length ? '<h4>기기에서 직접 넣을 것</h4><ul class="small">' + P.manual.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '') +
       (P.guess.length ? '<h4>추정으로 넣은 것 (기기에서 확인)</h4><ul class="small">' + P.guess.map(function (e) { return '<li>' + linkify(e) + '</li>'; }).join('') + '</ul>' : '') +
-      '<h4>기기에 넣기</h4><ol class="snd-ol"><li>.rig를 아이폰 Dropbox 앱에 넣기 (공유 → Dropbox 또는 파일 앱에서 옮기기)</li><li>기기 Browse › Dropbox › 파일 › Load</li><li>소리·Scene 확인 뒤 Save</li></ol>' +
-      '<p class="small mut">' + linkify('Prime 형식 파일 · Flex Prime에서 열리는지 기기 시험 전 (22 문서 2.1장·4.1)') + '</p>';
+      '<h4>기기에 넣기</h4><ol class="snd-ol"><li>처음 한 번 (모든 Rig 공통, 파일에 안 들어감): 기기 Global Settings › General › <b>Assign Looper Footswitch = Bank A/B</b>, Footswitch Function = On Release → FS2 길게로 Bank A/B 오감 (기본값이면 루퍼가 열림 · 배우기 › 처음 사용 F02)</li><li>.rig를 아이폰 Dropbox 앱에 넣기 (공유 → Dropbox 또는 파일 앱에서 옮기기)</li><li>기기 Browse › Dropbox › 파일 › Load</li><li>소리·Scene 확인 뒤 Save</li></ol>' +
+      '<p class="small mut">' + linkify('Prime 형식 파일 · 기기에서 열림 확인 (2026-12-07, Dropbox로 넣은 LEMON-DT) · 값·Scene이 설계와 같은지는 아직 (22 문서 2.1장·4.1)') + '</p>';
   }
   function rigSrc(src) {
     var m = /^(rig|ai):(.+)$/.exec(src || '');
@@ -6508,9 +6518,9 @@
       (ped ? '<h4 style="margin-top:12px">페달 · ' + esc(ex.mode) + '</h4><ul class="small">' + ped + '</ul>' : '') +
       '<details style="margin-top:8px"><summary>텍스트로 복사</summary><textarea id="exportbox" class="entry mono" readonly aria-label="입력표 텍스트">' + esc(entryText(r)) + '</textarea>' +
       '<div class="row"><button type="button" class="btn" data-copy="1">복사</button></div><p id="copymsg" class="small" role="status"></p></details></div>' +
-      '<details class="card snd"><summary><span class="snd-ic" aria-hidden="true">' + GICON.xfer + '</span><span class="grow"><b>파일로 보내기</b><span class="small mut">기기용 .rig 저장 · Dropbox로 넣기 (기기 시험 전)</span></span></summary><div class="snd-b">' +
+      '<details class="card snd"><summary><span class="snd-ic" aria-hidden="true">' + GICON.xfer + '</span><span class="grow"><b>파일로 보내기</b><span class="small mut">기기용 .rig 저장 · Dropbox로 넣기 (기기에서 열림 확인)</span></span></summary><div class="snd-b">' +
       rigFileCard('rig:' + r.id, rigPlan(RF.designs[r.id])) +
-      '<h4>처음 한 번: 기기 시험 TST-RT-01</h4><p class="small">' + linkify('대화에서 받은 TST-RT-01.rig(Prime 샘플을 고친 것)로 먼저 열리는지 확인 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
+      '<h4>넣은 뒤 한 번: 값·Scene 대조</h4><p class="small">설계 ' + esc(String((RF.designs[r.id] || {}).version || '')) + ' · 기기에 넣은 파일이 이보다 옛 판이면 다시 저장해 Load · v0.18.0 전에 저장한 파일은 앰프 Gain이 빠져 있어 다시 저장 · ' + linkify('기기 화면의 블록 값·Scene 켜짐·스위치 글자가 이 입력표와 같은지, 같은 이름 Rig가 덮어써지는지 대화에 한 줄 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
       '<h4>Wi-Fi로 값 보내기 (준비 중)</h4><p class="snd-one">' + linkify('이 페이지에서 기기로 바로는 못 보냄(https → http 차단) · 기기 편집기 위에 우리 화면을 띄우는 방식으로 준비: 1단계 읽기 전용 점검 (22 문서 3.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="#remote">Wi-Fi 점검 (1단계)</a></div></div></details>';

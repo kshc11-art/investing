@@ -5,7 +5,7 @@
    The result is one JSON text the user copies into the chat. No dependencies, ES5. */
 (function () {
   'use strict';
-  var PV = '0.17.1';
+  var PV = '0.18.0';
   if (window.__flexrigProbe) { window.__flexrigProbe.show(); return; }
   var T0 = Date.now(), LOG = [], PERSTEP = 40, CNT = {}, LOGFULL = false, STARTED = false, AUTH = null, WSN = 0, DUP = {}, ui = null;
   // the scripted capture (22 doc 3.2): the user does these in the official editor and taps 완료 after each,

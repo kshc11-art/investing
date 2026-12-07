@@ -1,6 +1,6 @@
 # 19_SONG_TONE_LIBRARY: 합주곡 음색 라이브러리 (v0.2.0)
 
-- 문서 버전: v0.2.0 (2026-11-28), v0.3.0 개정 (Rig·Scene·프리셋 표를 rigs/·data/에서 생성, LEMON-DT 앰프 시작값 정정), v0.3.1 개정 (2026-11-29, 곡마다 구간·연주 표, 곡 정보 보강·정정, Hysteria 상세 문서 통합)
+- 문서 버전: v0.2.0 (2026-11-28), v0.18.0 개정 (2026-12-07, Lemon B2 현악 패드: 앰프·캐비넷 끔, 1.5 · YOU 기기 보고: 앰프 Gain, 2.3), v0.3.0 개정 (Rig·Scene·프리셋 표를 rigs/·data/에서 생성, LEMON-DT 앰프 시작값 정정), v0.3.1 개정 (2026-11-29, 곡마다 구간·연주 표, 곡 정보 보강·정정, Hysteria 상세 문서 통합)
 - 사용자 역할: 밴드에서 **메인·리드 기타**, Lemon은 현악 파트도 맡을 수 있게 (1.5)
 - 수록: 米津玄師「Lemon」, Lacuna(라쿠나)「YOU」, wave to earth「annie.」, Muse「Assassin」, Muse「Hysteria」(5장, 이전 테스트 문서 통합), Map of the Problematique는 20 문서
 - 원래 지시의 19_MUSE_TONE_LIBRARY를 합주 범위 확대에 맞춰 이 파일로 통합 (Muse 곡 포함)
@@ -80,7 +80,7 @@
 | 1 | Drop Tune (Digitech® Drop) | Scene | 가상 반음 내림 (변형 Rig "LEMON-DT"만 사용) | Mode Down 1, Mix 100, Level 0, Legacy Refined |
 | 2 | Gray Comp (Ross® Compressor) | Scene | 클린 아르페지오 균일화 | 프리셋 COMP-ROSS |
 | 3 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | 저역 정리 | 프리셋 PRE-LOW |
-| 4 | Hybrid Synth (HeadRush® Original) | Scene | 현악 패드 (B2) · 기타 화음을 신스 현악으로 | 프리셋 STR-PAD |
+| 4 | Hybrid Synth (HeadRush® Original) | Scene | 현악 패드 (B2) · 기타 화음을 신스 현악으로 · B2는 앰프·캐비넷을 꺼서 기타 스피커가 현악 고음을 깎지 않게 | 프리셋 STR-PAD |
 | 5 | Autoswell (Digitech® Crescendo) | Scene | 바이올린 선율 (B1) · 피크 어택을 지워 활로 켜는 느낌 | 프리셋 STR-BOW |
 | 6 | K Drive (Klon® Centaur) | Scene | 후렴 가벼운 크런치 | Drive 30, Tone 55, Level 60 |
 | 7 | Amp: 64 BLACK LUX NORM (Fender® Deluxe Reverb (Normal)) | Scene | 맑은 클린 | Gain 35, Bass 40, Treble 60, Out Level 기본값 |
@@ -107,8 +107,8 @@
 | 4 Hybrid Synth STR-PAD | X | X | X | X | O | X |
 | 5 Autoswell STR-BOW | X | X | X | O | X | X |
 | 6 K Drive | X | O | X | X | X | X |
-| 7 Amp | O | O | O | O | O | O |
-| 8 Cab | O | O | O | O | O | O |
+| 7 Amp | O | O | O | O | X | O |
+| 8 Cab | O | O | O | O | X | O |
 | 9 Stereo Doubler | X | O | X | O | O | X |
 | 10 Volume | O | O | O | O | O | O |
 | 11 Tape Echo | X | X | O | O | X | X |
@@ -149,6 +149,9 @@
     - 연주법: 피크를 약하게, 음 사이를 레가토로, 왼손 비브라토로 바이올린 떨림 표현
     - 볼륨 페달로 직접 스웰하면 더 자연스러움 (Autoswell을 끄고 EXP A로)
   - **현악 패드 (B2 STR-PAD)**: Hybrid Synth가 기타 화음을 슈퍼소 신스로 바꿔 느린 어택의 현악 합주처럼
+    - v0.18.0: B2에서 앰프(7)·캐비넷(8)을 끔 → 신스가 기타 앰프·캐비넷을 건너뜀 (더블러·볼륨·리버브·ROOM-THR EQ는 그대로 거침). 기타 캐비넷은 고음을 깎고(1x12 기준 대략 5 kHz 위) 중음을 두드러지게 해 현악의 밝은 윗소리가 사라지고 '기타 앰프로 튼 신스'처럼 들림 [추론: 캐비넷 IR의 일반 특성, 기기 청취 전]
+    - 이 Scene만 앰프 음량을 거치지 않으므로 B2 음량이 A1과 다를 수 있음 → 크거나 작으면 Hybrid Synth SynthVol(80)로 맞춤 (S-10)
+    - 기기에 이미 넣은 Lemon 파일(설계 0.2.0)은 B2에서 앰프·캐비넷이 켜져 있음 → 웹 Rig › 기기 입력표 › 파일로 보내기에서 다시 저장해 Load (설계 0.3.0)
     - 연주법: 3~4음 화음을 고음 줄 쪽에서 짧은 보이싱으로, 화음을 바꿀 때 줄을 확실히 끊기 (폴리 추적 오인식 줄이기)
 - 원곡 음역: 바이올린 선율이 기타보다 높으면 12프렛 이상에서 연주 [추론]
 - 밴드 편곡 정할 것: 현악을 맡는 구간에는 리드 기타가 비므로, 다른 기타·키보드와 구간 나누기 → 정해지면 웹 구간 화면에서 Scene 배치를 고침
@@ -208,7 +211,7 @@
 | 1 | Gray Comp (Ross® Compressor) | Scene | 클린 균일화 | 프리셋 COMP-ROSS |
 | 2 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | 저역 정리 | 프리셋 PRE-LOW |
 | 3 | Palace OD (MXR® Duke of Tone) | Scene | 리듬 드라이브 | Type OD, Drive 40, Tone 55, Volume 55 |
-| 4 | Jimmy OD (MXR® Timmy) | Scene | 리드 추가 드라이브 | Gain 35, Treble 55, Bass 40, Volume 60 |
+| 4 | Jimmy OD (MXR® Timmy) | Scene | 리드 추가 드라이브 | Gain 60, Treble 55, Bass 40, Volume 60 |
 | 5 | Amp: 66 AC Hi BOOST (Vox® AC30 Top Boost) | Scene | 밝은 크런치 | Gain 30, Treble 55, Bass 40, Out Level 기본값 |
 | 6 | Cab: 2X12 AC BLUE | Scene | Vox 2x12 | OnAxis On, Mic DYN 57 |
 | 7 | C2 Chorus (Boss® CE-2 Chorus) | Scene | 클린 반짝임 | Sync Off, Rate 0.8, Depth 30 |
@@ -245,6 +248,8 @@
 - 익스프레션: Advanced, A = AIR Reverb > Mix (15→40) + BBD Delay > Mix (18→30), 엔딩 공간 확장 (16 문서 #1 변형)
   - 힐 값 = 블록 기본값(15·18) → 페달을 뒤로 두어도 Scene 표의 소리 유지 (힐 0이면 A3·B1에서 딜레이가 사라짐)
 - 픽업: CLEAN 넥 싱글 / DRIVE·LEAD 브릿지 험버커
+- 기기 보고 (2026-12-07): "클린이나 리드나 비슷해" → 웹 .rig에 앰프 Gain 30이 빠져 기기 기본 게인으로 들어갔음 [추론]. v0.18.0부터 `GainA`로 넣음 → 다시 저장해 Load한 뒤 ① 앰프 화면 Gain 30 ② A3에서 3 Palace OD·4 Jimmy OD 켜짐 ③ A1과 A3 차이를 확인
+- 기기 보고 2 (v0.18.0 파일, 2026-12-07): "아까보다 나은데 리드의 오버드라이브가 약함" → A3에서만 켜지는 4 Jimmy OD Gain 35 → 60 (설계 0.2.1, A2는 그대로) [실험값]. 그래도 약하면 Jimmy OD Gain 70~75, 음량이 너무 뛰면 Jimmy OD Volume을 내림 · Palace OD Drive를 올리면 A2 DRIVE도 같이 세짐
 
 ### 2.4 구간·연주 (사용자 채보 v0.1.9 기준 · Scene은 [추론])
 

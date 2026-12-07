@@ -1,6 +1,6 @@
 {
  "schema": "rigdesign/0.3",
- "version": "0.2.0",
+ "version": "0.2.1",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "YOU",
@@ -56,10 +56,13 @@
    "slot": 4,
    "block": "Jimmy OD",
    "params": {
-    "Gain": 35,
+    "Gain": 60,
     "Treble": 55,
     "Bass": 40,
     "Volume": 60
+   },
+   "paramNotes": {
+    "Gain": "v0.18.0: 35 → 60 (사용자 기기 청취: 리드의 오버드라이브가 약함) · A3에서만 켜지므로 A2는 그대로 [실험값] · 더 필요하면 70~75, 음량이 너무 뛰면 Volume을 내림"
    },
    "role": "리드 추가 드라이브"
   },

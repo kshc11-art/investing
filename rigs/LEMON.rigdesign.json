@@ -1,6 +1,6 @@
 {
  "schema": "rigdesign/0.3",
- "version": "0.2.0",
+ "version": "0.3.0",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "LEMON",
@@ -84,8 +84,8 @@
     "PPTMono": "Poly",
     "PPTRange": "Normal"
    },
-   "note": "string pad (B2); polyphonic tracking quality is HARDWARE TEST REQUIRED",
-   "role": "현악 패드 (B2) · 기타 화음을 신스 현악으로"
+   "note": "string pad (B2); B2 turns the amp and cab off so the synth reaches the output without the guitar speaker cutting its top end; polyphonic tracking quality and the B2 level are HARDWARE TEST REQUIRED",
+   "role": "현악 패드 (B2) · 기타 화음을 신스 현악으로 · B2는 앰프·캐비넷을 꺼서 기타 스피커가 현악 고음을 깎지 않게"
   },
   {
    "slot": 5,
@@ -308,8 +308,8 @@
    "4": "O",
    "5": "X",
    "6": "X",
-   "7": "O",
-   "8": "O",
+   "7": "X",
+   "8": "X",
    "9": "O",
    "10": "O",
    "11": "X",

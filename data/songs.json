@@ -46,6 +46,7 @@
     "Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
     "B1 바이올린 선율: 넥 싱글, 약한 피킹, 레가토",
     "B2 현악 패드: 고음 줄 3~4음 짧은 보이싱, 화음 바꿀 때 확실히 끊기",
+    "B2는 신스가 앰프·캐비넷을 건너뜀 → A1보다 크거나 작으면 Hybrid Synth SynthVol(80)로 맞춤",
     "B3 = A1과 같은 기타 클린 (Bank B에서 바로 복귀)",
     "CPU가 높으면 (안전 여유 85 %) STR-HALL부터 삭제"
    ],
@@ -174,6 +175,7 @@
     "곡 시작 전 볼륨 페달을 토 쪽으로 (힐이면 무음)",
     "Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
     "현악 Scene은 신스가 변환된 음을 추적 → 현악 맡는 날은 LEMON 권장",
+    "B2는 신스가 앰프·캐비넷을 건너뜀 → A1보다 크거나 작으면 Hybrid Synth SynthVol(80)로 맞춤",
     "Drop Tune 지연이 거슬리면 표준 LEMON으로",
     "CPU가 높으면 (안전 여유 85 %) STR-HALL부터 삭제"
    ],
