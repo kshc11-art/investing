@@ -4803,7 +4803,8 @@
   var SPHR = [].concat.apply([], SSYN).filter(function (w) { return w.indexOf(' ') > 0; }).sort(function (a, b) { return b.length - a.length; });
   function sTerms(nq) {
     var ts = [];
-    SPHR.forEach(function (w) { nq = nq.replace(new RegExp(w.replace(/ /g, '\\s+') + '\\S*', 'g'), function () { ts.push(w); return ' '; }); });
+    // from the start of a word only: "piano sound" is not "no sound"
+    SPHR.forEach(function (w) { nq = nq.replace(new RegExp('(^|\\s)' + w.replace(/ /g, '\\s+') + '\\S*', 'g'), function () { ts.push(w); return ' '; }); });
     return ts.concat(nq.split(/\s+/).filter(Boolean));
   }
   function sAlts(t) { var g = SSYN.filter(function (x) { return x.indexOf(t) >= 0; })[0]; return g || [t]; }
@@ -4830,6 +4831,7 @@
       return res.slice(0, 60).map(function (r) { return r[1]; });
     }
     var out = run(terms);
+    if (/무음/.test(nq) && !/무음/.test(q)) out.norm = nq; // "소리가 안 나요" was read as 무음: said above the results
     if (!out.length) {
       // nothing with every word: drop filler words and particles, then try again
       var t2 = terms.filter(function (t) { return SFILL.indexOf(t) < 0; }).map(sStrip).filter(Boolean);
@@ -4853,7 +4855,7 @@
   function resultsHtml(res, q) {
     if (!q) return '<p class="small mut">검색 범위: 문서 · 모델 380개 · 체크 · 문제 해결 · 튜토리얼 · Rig · MIDI</p>';
     if (!res.length) return '<p>결과 없음</p><p class="small mut">증상은 짧게 (예: 무음, 끊김, 잡음) · 모델은 영문 이름도 (예: Wham, Klon) · <a href="#diag--troubles">문제 해결 목록</a></p>';
-    return '<p class="small mut">' + res.length + '건' + (res.length === 60 ? ' 이상' : '') + (res.loose ? ' · ‘' + esc(res.loose) + '’로 찾음' : '') + '</p><ul class="list">' + res.map(function (x) {
+    return '<p class="small mut">' + res.length + '건' + (res.length === 60 ? ' 이상' : '') + (res.loose ? ' · ‘' + esc(res.loose) + '’로 찾음' : (res.norm ? ' · ‘' + esc(res.norm) + '’으로 찾음' : '')) + '</p><ul class="list">' + res.map(function (x) {
       return '<li><a href="' + x.go + '"' + (x.a ? ' data-a="' + esc(x.a) + '"' : '') + (x.q ? ' data-q="' + esc(x.q) + '"' : '') + '><span class="grow">' + badge(TLABEL[x.t]) + ' <b>' + esc(x.title) + '</b><br><span class="small mut">' + snippet(x, q) + '</span></span></a></li>';
     }).join('') + '</ul>';
   }
@@ -5106,12 +5108,14 @@
   // save and tell the user when this browser could not keep it (it still works until the page is closed)
   function fdbSave(k, v, fail) { var o = {}; o[k] = v; fdbSaveAll(o, fail); }
   function fdbSaveAll(kv, fail) {
+    var ks = Object.keys(kv).join();
     fdbPut(kv, function (ok) {
+      if (ok && TP.saveFailK === ks) { TP.saveFail = ''; TP.saveFailK = ''; } // the same data stored on a later try
       if (ok || Object.keys(kv).every(function (k) { return kv[k] === null; })) return;
       var msg = '이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)';
       if (fail) return fail(msg);
       var id = Object.keys(kv)[0].split(':')[0];
-      TP.saveFail = id; // the next tpLoad of that song says it again (it may run right after this and clear TP.msg)
+      TP.saveFail = id; TP.saveFailK = ks; // the next tpLoad of that song says it again (it may run right after this and clear TP.msg)
       if (TP.rig !== id) return; // another song is open: told when this one is opened again
       TP.msg = msg;
       var m = document.getElementById('tpmsg'); if (m) m.textContent = TP.msg;
@@ -5414,7 +5418,8 @@
         TP.rv = (rv && rv.d) || {}; TP.ck = null;
         if (x && x.text) { TP.xml = x.text; TP.xname = x.name || 'MusicXML'; }
         TP.msg = note || '';
-        if (TP.saveFail === id) { TP.msg = (TP.msg ? TP.msg + ' · ' : '') + '이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)'; TP.saveFail = ''; }
+        if (TP.saveFail === id) { TP.msg = (TP.msg ? TP.msg + ' · ' : '') + '이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)'; TP.saveFail = ''; TP.saveFailK = ''; }
+        if (TP.pend && TP.pend[id]) { TP.msg = (TP.msg ? TP.msg + ' · ' : '') + TP.pend[id]; delete TP.pend[id]; } // a file read while another song was open
         if (TP.xml && j && j.data) {
           var bad = tpXmlFits(TP.xml, j.data, j.name, TP.xname);
           if (bad) { TP.xml = ''; TP.msg = (TP.msg ? TP.msg + ' · ' : '') + '악보(MusicXML)는 이 채보와 맞지 않아 간단 탭으로 표시: ' + bad + ', 같은 zip을 다시 넣기'; }
@@ -5932,8 +5937,8 @@
     // opened meanwhile keeps playing; the file is still stored for its own song
     var kind = /\.(musicxml|xml)$/i.test(f.name) ? 'x' : 'j', sq = TP.fseq || (TP.fseq = {}), seq = sq[id + kind] = (sq[id + kind] || 0) + 1;
     function stale() { return sq[id + kind] !== seq; }
-    function tell(m) { if (TP.rig !== id) return; TP.msg = m; var e = document.getElementById('tpmsg'); if (e) e.textContent = m; }
-    function reload(note) { if (TP.rig === id) { TP.rig = null; tpLoad(id, note); } }
+    function tell(m) { if (TP.rig !== id) { (TP.pend || (TP.pend = {}))[id] = m; return; } TP.msg = m; var e = document.getElementById('tpmsg'); if (e) e.textContent = m; }
+    function reload(note) { if (TP.pend) delete TP.pend[id]; if (TP.rig === id) { TP.rig = null; tpLoad(id, note); } }
     // z (from a zip): { xml: {name, text} | null, xname } = the MusicXML replaces the stored one only with this JSON
     function take(text, err, name, z) {
       if (stale()) return;
