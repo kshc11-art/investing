@@ -1,6 +1,6 @@
 # 01_RESEARCH_SOURCES: 출처 등록부
 
-- 문서 버전: v0.2.0 (2026-11-28, 모든 자료 이 날짜에 확인), v0.3.0 개정 (S62~S66 추가, S08 인용 위치), v0.3.1 개정 (2026-11-29, S67~S89: 심층 조사 출처·커뮤니티 Wi-Fi API 도구, 조사 보고서 자체는 저장소에 넣지 않고 내용을 각 문서에 반영, S90~S99: 곡 구간·코드·크레딧, S100~S103: 화면 디자인·연주 화면, H-S01~H-S28: Hysteria 문서 통합)
+- 문서 버전: v0.2.0 (2026-11-28, 모든 자료 이 날짜에 확인), v0.15.8 개정 (2026-12-07, S163: Prime .rig 공개 샘플), v0.3.0 개정 (S62~S66 추가, S08 인용 위치), v0.3.1 개정 (2026-11-29, S67~S89: 심층 조사 출처·커뮤니티 Wi-Fi API 도구, 조사 보고서 자체는 저장소에 넣지 않고 내용을 각 문서에 반영, S90~S99: 곡 구간·코드·크레딧, S100~S103: 화면 디자인·연주 화면, H-S01~H-S28: Hysteria 문서 통합)
 - 분류: [공식] 제조사 문서 / [리뷰] 전문지·제3자 측정·리뷰 / [언론] 매체 기사 / [사용자] 커뮤니티·복수 사용자 경험 / [커뮤니티] 공개 저장소·탭·DB
 - 원문 보관: 공식 PDF는 저장소 `sources/`에 넣지 않고 URL만 기록 (저작권), 필요 시 사용자가 직접 내려받기
 - Hysteria 이전 테스트 문서(v0.1.0)의 자체 출처 번호 S01~S28은 맨 아래 "Hysteria 출처 (H-S)" 표의 H-S01~H-S28: 문서 본문은 v0.3.1에서 19 문서 5장으로 합침
@@ -110,6 +110,7 @@
 | S87 | [조사 보고서] | 「플렉스 프라임 고급 운용과 Rig 파일」 (2026-11-29, Claude 작성, 출처 50개, 사용자에게 전달): 저장소에는 넣지 않고 사실 오류 6건·보강 28건을 07·08·09·10·15·16·18·21·22·24에 반영 (26 문서 v0.3.1) | (대화 첨부) | 26 |
 | S88 | [커뮤니티] | RushLink (Cygma Audio, MIT), HeadRush Prime 계열 비공식 편집 앱, **Flex Prime 5.1.0·5.2.0에서 Wi-Fi API 동작 확인**: `/api/v1/subtree`·`object-meta`·`object-properties`(GET/PUT)·`object-method`, 5.2의 두 번째 NAM 호스트, 정규화된 값(0~1) 전송, 휴대폰 화면·공연 화면(StageHand), iOS 빌드는 개발자 서명 필요 | https://github.com/Rush-Link/RushLink-App | 22 |
 | S89 | [커뮤니티] | rigsmith (PolyForm Noncommercial, Core·Prime: "편집기가 Rig를 만들 수 있으므로 기기가 .rig를 직접 저장, 형식을 풀 필요 없음", USB 폴더 구조) · ToneCommand (Core 위주, Flex Prime 미검증) · headrush-remote-buttons | https://github.com/Gavinboley/rigsmith · https://github.com/monzta1/ToneCommand · https://github.com/thomasborgogno/headrush-remote-buttons | 22 |
+| S163 | [판매처] | Komposition101(K101) 무료 HeadRush Prime 샘플 팩 V2 (사용자가 받아 업로드, 2026-12-07): Rig 2개(`info.version` 8.0.2)·Amp Clone(.ac)·IR(.wav)·설치 안내(USB Transfer로 `Rigs`·`Amp Clones`·`Impulse Responses` 폴더에 복사 후 Sync, 펌웨어 4.1 필요). 배포 조건 표기 없음 → 파일은 저장소에 넣지 않고 구조만 기록 | https://www.komposition101.com | 22 (2.1장) |
 
 ## v0.3.1 추가 (곡 구간·코드·크레딧, 2026-11-29 확인)
 

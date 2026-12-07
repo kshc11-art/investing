@@ -1,11 +1,11 @@
-# run_tests v0.15.7 log
-- time (UTC): 2026-12-07 05:33:58
+# run_tests v0.15.8 log
+- time (UTC): 2026-12-07 06:26:22
 - python: 3.13.18 on Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 65 generated in a temporary folder
-- web/index.html sha256: dfe1560a02f266e2eac900048589886c25bb53ccef00088ce56faab8380192ee (2189477 bytes)
-- sources sha256: 8e29831f0be804de (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: 7bf5268 + uncommitted changes
+- web/index.html sha256: 9779b59456c0b9bb467749db42c2c7c4b68404597c413ee00a1dc32c2adbb4b3 (2204230 bytes)
+- sources sha256: 6a87ffa82b43acfc (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
+- git HEAD: 9d48e87 + uncommitted changes
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -112,10 +112,10 @@ T5 R12 split path without path switch                         PASS  exit=1 expec
 T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
 
 ## T6 build --check (generated files and cross-references)
-   # build v0.15.7
+   # build v0.15.8
    - rigs 10, songs 10, checks 82, troubles 35, tutorials 24, models 380
    - generated regions 41, outputs 14, stale 0
-   - web/index.html 2189477 bytes
+   - web/index.html 2204230 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -132,12 +132,12 @@ T9 no sentence dash (table empty value and code comments allowed) PASS  0
    ## chromium 158.0.8127.36
      W1 checked 569 block states
      W9 checked 371 distinct link targets
-     chromium: 2902 assertions
+     chromium: 2903 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
    
    engines: chromium
    
-   2902 assertions, 0 failed
+   2903 assertions, 0 failed
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
