@@ -412,7 +412,8 @@
   function fGo(el) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
   // While the sheet is open the page behind it is inert (no Tab, no screen reader); on close the focus goes back
   // to the control that opened it, or the same control redrawn, or the screen.
-  var SHEETA = null, SHEETRET = null, SHEETBG = ['.hdr', '#storewarn', '#view', '.tabs'];
+  // SHEETG: each open/close bumps it, so the end of an older close animation cannot hide a sheet opened since
+  var SHEETA = null, SHEETRET = null, SHEETG = 0, SHEETBG = ['.hdr', '#storewarn', '#view', '.tabs'];
   function sheetBg(on) { SHEETBG.forEach(function (q) { var e = $(q); if (e) { if (on) e.setAttribute('inert', ''); else e.removeAttribute('inert'); } }); }
   function openSheet(title, html) {
     var s = $('#sheet'), M = mo(), ae = document.activeElement;
@@ -420,7 +421,9 @@
     $('#sheetttl').textContent = title;
     $('#sheetbody').innerHTML = html;
     sheetBg(true);
+    SHEETG++;
     if (SHEETA) { try { SHEETA.stop(); } catch (e) { /* done */ } SHEETA = null; }
+    s.removeAttribute('inert');
     s.classList.remove('closing'); s.classList.add('open'); s.setAttribute('aria-hidden', 'false');
     if (M) {
       moRun($('.bg', s), { opacity: [0, 1] }, { duration: 0.2 });
@@ -429,8 +432,9 @@
     var b = $('.grab button', s); if (b) b.focus();
   }
   function closeSheet() {
-    var s = $('#sheet'), M = mo(), open = s.classList.contains('open') && !s.classList.contains('closing');
+    var s = $('#sheet'), M = mo(), open = s.classList.contains('open') && !s.classList.contains('closing'), g = ++SHEETG;
     s.setAttribute('aria-hidden', 'true');
+    s.setAttribute('inert', ''); // from the first frame of the slide away: no Tab or click lands in it
     sheetBg(false);
     if (open) {
       var r = SHEETRET, view = $('#view'), t = r && r.el && r.el.isConnected && !r.el.disabled ? r.el : (r ? fFind(view, r.k) : null);
@@ -442,7 +446,7 @@
     // the backdrop ends a little after the panel: its style is cleared once the sheet is already hidden (no scrim flash)
     moRun($('.bg', s), { opacity: [1, 0] }, { duration: 0.2 });
     SHEETA = moRun($('.pn', s), { transform: ['translateY(0)', 'translateY(100%)'] }, { duration: 0.18, ease: [0.4, 0, 1, 1] });
-    var done = function () { if (s.classList.contains('closing')) s.classList.remove('open', 'closing'); SHEETA = null; };
+    var done = function () { if (g !== SHEETG) return; s.classList.remove('open', 'closing'); SHEETA = null; };
     if (SHEETA && SHEETA.finished) SHEETA.finished.then(done, done); else done();
   }
   document.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) closeSheet(); });
@@ -574,7 +578,7 @@
       '<div class="hgrid"><div class="hc">' + ho(1, gear) + ho(2, nowrig) + ho(7, hp.setlist) + ho(8, hp.env) + '</div>' +
       '<div class="hc">' + ho(3, goals) + ho(4, safety) + ho(5, cue) + ho(6, hp.pend) + ho(9, hp.quick) + ho(10, hp.verify) + '</div></div>' +
       '<div class="seg zsel" role="group" aria-label="글자 크기">' + UIZ.map(function (z) { return '<button type="button" data-uiz="' + z[0] + '" aria-pressed="' + (uizNow() === z[0]) + '">글자 ' + z[1] + '</button>'; }).join('') + '</div>' +
-      '<p class="row"><button type="button" class="btn sm" data-zoom="1" aria-pressed="' + zoomOk() + '">두 손가락 확대 허용</button><span class="small mut">끄면 앱처럼 고정 · 켜면 브라우저 확대</span></p>' +
+      '<p class="row"><button type="button" class="btn sm" data-zoom="1" aria-pressed="' + zoomOk() + '">두 손가락 확대 허용</button><span class="small mut" data-zoomnote="1" role="status">끄면 앱처럼 고정 · 켜면 브라우저 확대</span></p>' +
       '<p class="small mut">매뉴얼 v' + esc(D.meta.version) + ' · 데이터: Rig ' + D.meta.counts.rigs + ', 체크 ' + D.meta.counts.checks + ', 문제 해결 ' + D.meta.counts.troubles + ', 튜토리얼 ' + D.meta.counts.tutorials + ', 모델 ' + D.meta.counts.models + ', 기준 펌웨어 ' + D.meta.fwBase + '</p>';
   };
 
@@ -1328,7 +1332,9 @@
   }
   // ------------------------------------------------------- app-like shell (v0.15.2)
   // Fixed like an app by default (the owner's choice). "두 손가락 확대" lifts it for people who need page zoom (WCAG 1.4.4).
-  function zoomOk() { try { return localStorage.getItem('flexrig.zoom') === '1'; } catch (e) { return false; } }
+  // ZOOM is the one value the viewport, the gesture handlers and the button read; storage only remembers it
+  var ZOOM = (function () { try { return localStorage.getItem('flexrig.zoom') === '1'; } catch (e) { return false; } })();
+  function zoomOk() { return ZOOM; }
   function zoomApply(on) {
     var m = document.querySelector('meta[name=viewport]');
     // locking again while zoomed in: maximum-scale=1 first brings the page back to 1x, then pinch is closed
@@ -1340,9 +1346,11 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-zoom]');
     if (!b) return;
-    var on = !zoomOk();
-    try { localStorage.setItem('flexrig.zoom', on ? '1' : '0'); } catch (x) { /* this viewer only */ }
+    var on = ZOOM = !ZOOM, kept = true;
+    try { localStorage.setItem('flexrig.zoom', on ? '1' : '0'); kept = localStorage.getItem('flexrig.zoom') === (on ? '1' : '0'); } catch (x) { kept = false; }
     zoomApply(on); b.setAttribute('aria-pressed', String(on));
+    var n = b.parentNode && b.parentNode.querySelector('[data-zoomnote]');
+    if (n) n.textContent = kept ? '끄면 앱처럼 고정 · 켜면 브라우저 확대' : '이 화면에서만 ' + (on ? '켜짐' : '꺼짐') + ' · 브라우저가 설정을 저장하지 못해 다시 열면 고정';
   });
   var UIZ =[[1, '보통'], [1.12, '크게'], [1.25, '더 크게'], [1.4, '최대']];
   function uizSet(z) { try { localStorage.setItem('flexrig.uiz', String(z)); } catch (e) { /* this viewer only */ } document.documentElement.style.setProperty('--uiz', z); }
@@ -1613,7 +1621,7 @@
   function tlDiRestore() {
     if (TL.diTry || TL.di) return;
     TL.diTry = true;
-    fdbGet('tonelab:di', function (x) { if (x && x.blob) tlDiFile(x.blob, false, x.name); else if (TL.src === 'di') { TL.src = 'riff'; tlSave(); tlRender(); } });
+    fdbGet('tonelab:di', function (x) { if (x && x.blob) tlDiFile(x.blob, false, x.name); else if (TL.src === 'di') { TL.src = 'riff'; TL.msg = '지난번 DI 파일이 이 브라우저에 남아 있지 않음: 다시 넣기 (저장 실패·사이트 데이터 삭제·개인정보 보호 모드)'; tlSave(); tlRender(); } });
   }
   function tlPlayHtml() {
     var on = FXD.key === 'tonelab';
@@ -2334,8 +2342,9 @@
   function tile(r, b, sc) {
     var st = stateOf(b, sc), side = sideOf(b, sc), rs = resolve(b, side);
     var k = kindOf(rs.view.model || rs.view.cab || b.block) || kindOf(b.block);
-    return '<button type="button" class="tile ' + st.cls + '" data-block="' + b.slot + '" data-side="' + side + '" style="--kc:' + (KCOL[k] || KCOL.fx) + '" aria-label="' + esc('슬롯 ' + b.slot + ' ' + rs.name + ' ' + st.label) + '">' +
-      '<span class="led" aria-hidden="true"></span><div class="st"><span class="sl">' + b.slot + '</span>' + esc(st.label) + '</div><div class="nm">' + esc(rs.name) + '</div><div class="sub">' + esc(rs.sub || b.role) + '</div></button>';
+    // spoken name = "슬롯" + the words on the tile in their order (label in name)
+    return '<button type="button" class="tile ' + st.cls + '" data-block="' + b.slot + '" data-side="' + side + '" style="--kc:' + (KCOL[k] || KCOL.fx) + '" aria-label="' + esc('슬롯 ' + b.slot + ' ' + st.label + ' ' + rs.name + ' ' + (rs.sub || b.role)) + '">' +
+      '<span class="led" aria-hidden="true"></span><div class="st"><span class="sl">' + b.slot + '</span> ' + esc(st.label) + '</div> <div class="nm">' + esc(rs.name) + '</div> <div class="sub">' + esc(rs.sub || b.role) + '</div></button>';
   }
   function rigScene(r) {
     var sc = curScene(r);
@@ -2345,7 +2354,7 @@
       var s = r.scenes.filter(function (x) { return x.bank === bank && x.pos === pos; })[0];
       if (!s) return '<button type="button" disabled><span class="tape">빈 칸</span><span class="cap" aria-hidden="true"></span><span class="fsl">FS' + pos + '</span></button>';
       var col = LEDCOL[s.led] || RIGCOL[(pos + 3) % 8];
-      return '<button type="button" data-scene="' + esc(s.name) + '" aria-pressed="' + (s.name === sc.name) + '" aria-label="' + esc('FS' + pos + ' ' + s.name) + '" style="--fc:' + col + ';--fi:' + inkOn(col, 0.68) + ';--fil:' + inkOn(col) + '"><span class="tape">' + esc(s.name) + '</span><span class="cap" aria-hidden="true"></span><span class="fsl">FS' + pos + '</span></button>';
+      return '<button type="button" data-scene="' + esc(s.name) + '" aria-pressed="' + (s.name === sc.name) + '" style="--fc:' + col + ';--fi:' + inkOn(col, 0.68) + ';--fil:' + inkOn(col) + '"><span class="tape">' + esc(s.name) + '</span> <span class="cap" aria-hidden="true"></span> <span class="fsl">FS' + pos + '</span></button>';
     }).join('');
     var tiles = r.blocks.map(function (b) { return tile(r, b, sc); }).join('');
     var on = r.blocks.filter(function (b) { return stateOf(b, sc).cls === 'on'; }).length;
@@ -3103,9 +3112,11 @@
     if (b && df && Date.now() - df.at < 1500 && (df.on.indexOf(b.u) >= 0 || df.off.indexOf(b.u) >= 0 || df.side.indexOf(b.u) >= 0)) cls += ' chg';
     var muted = DV.pathSw && p.split && ((region(p, i) === 'top' && DV.pathSide === 'B') || (region(p, i) === 'bot' && DV.pathSide === 'A'));
     if (!b) return '<button type="button" class="' + cls + ' empty" style="' + pos + '" data-dslot="' + i + '" aria-label="' + (i + 1) + '번 빈 칸' + (mv ? ' · 여기로 옮기기' : ' · 블록 추가') + '"><span aria-hidden="true">+</span></button>';
-    var x2 = b.x2 ? '<span class="x2">' + (b.x2 === 'switch' ? b.side : 'X2') + '</span>' : '';
-    return '<button type="button" class="' + cls + ' k-' + b.k + (b.on ? ' on' : ' off') + (muted ? ' mut' : '') + (b.ctl === 'auto-engage' ? ' ae' : '') + '" style="' + pos + ';--kc:' + KCOL[b.k] + '" data-dslot="' + i + '" aria-label="' + (i + 1) + '번 ' + esc(b.name + ' ' + bname(b)) + ' ' + (b.on ? '켜짐' : '꺼짐') + (sel ? ', 선택됨' : '') + '">' +
-      pedalArt(b.k) + '<b class="ab">' + esc(abbr(b)) + '</b><span class="nm">' + esc(bname(b)) + '</span>' + x2 + '</button>';
+    var xt = b.x2 ? (b.x2 === 'switch' ? b.side : 'X2') : '', x2 = xt ? '<span class="x2">' + xt + '</span>' : '';
+    // the spoken name starts with the words on the pedal (label in name), then the block, slot and state
+    var said = [abbr(b), bname(b), xt].filter(Boolean).join(' ') + (b.name !== bname(b) ? ' · ' + b.name : '') + ' · ' + (i + 1) + '번 · ' + (b.on ? '켜짐' : '꺼짐') + (sel ? ' · 선택됨' : '');
+    return '<button type="button" class="' + cls + ' k-' + b.k + (b.on ? ' on' : ' off') + (muted ? ' mut' : '') + (b.ctl === 'auto-engage' ? ' ae' : '') + '" style="' + pos + ';--kc:' + KCOL[b.k] + '" data-dslot="' + i + '" aria-label="' + esc(said) + '">' +
+      pedalArt(b.k) + '<b class="ab">' + esc(abbr(b)) + '</b> <span class="nm">' + esc(bname(b)) + '</span>' + (x2 ? ' ' + x2 : '') + '</button>';
   }
   function pathGrid() {
     var p = pathOf(), h = '', c = 1, i, t = [];
@@ -3567,7 +3578,7 @@
       '<div class="fp-enc">' + sb('enc', '‹', { a: -1, cls: 'ek', lab: '엔코더 왼쪽으로 돌리기' }) + sb('encp', 'Enter', { cls: 'ep', lab: '엔코더 누르기 (Enter)' }) + sb('enc', '›', { a: 1, cls: 'ek', lab: '엔코더 오른쪽으로 돌리기' }) + '<b>ENCODER</b></div></div>' +
       '<div class="fp-scr"><div class="scr' + (sigShown() ? ' is-sig' : '') + '" id="dvscr">' + scrOrSig() + '</div></div>' +
       '<div class="fp-exp"><div class="pedal" id="dvpedal" style="--p:' + DV.expPos + '"><span class="pd" aria-hidden="true"><i></i></span><input type="range" id="dvexp" data-dvexp="1" min="0" max="100" step="1" value="' + DV.expPos + '" aria-label="익스프레션 페달 · 힐 0 %, 토 100 %"></div>' +
-      sb('toe', 'TOE', { cls: 'toe', lab: '토 스위치 (끝까지 밟고 더 누르기)' }) + '<output id="dvexpv">EXP ' + DV.expSide + ' · ' + DV.expPos + '%</output></div>' +
+      sb('toe', 'TOE', { cls: 'toe', lab: 'TOE 토 스위치 (끝까지 밟고 더 누르기)' }) + '<output id="dvexpv">EXP ' + DV.expSide + ' · ' + DV.expPos + '%</output></div>' +
       '<div class="fp-leds" id="dvleds">' + leds() + '</div>' +
       '<div class="fp-fs">' + fsw(1, 'STOMP/RIG') + '<button type="button" class="combo" data-dcombo="12" aria-label="FS1+FS2 동시 누르기 (이전)">▽</button>' + fsw(2, 'LOOPER') +
       '<button type="button" class="combo" data-dcombo="23" aria-label="FS2+FS3 동시 누르기 (다음)">△</button>' + fsw(3, 'TUNER') + '</div></section>';
@@ -4669,7 +4680,7 @@
       '<dt>튜토리얼</dt><dd>' + Object.keys(REC.tut).length + '건</dd><dt>음량 실측</dt><dd>' + Object.keys(REC.lvl).length + '건</dd></dl>' +
       '<p class="small mut">Claude 앱: 계정 저장소 (기기 간 공유) · 파일·브라우저: 그 브라우저에만 저장</p></div>' +
       '<div class="card"><h3>내보내기</h3><div class="seg" role="group" aria-label="형식">' + kinds.map(function (k) { return '<button type="button" data-export="' + k[0] + '" aria-pressed="' + (UI.exp === k[0]) + '">' + k[1] + '</button>'; }).join('') + '</div>' +
-      '<p class="small mut">들어감: 체크·측정·튜토리얼·음량·구간 고침·연습 설정 · 빠짐: 가상 기기 Rig(기기 > Rig 목록에서 하나씩 내보내기), 탭 연습 채보·음원·검토 결정, Tone Lab 체인·DI 파일 · 다른 기기에서는 그 파일을 다시 넣기</p>' +
+      '<p class="small mut" id="expscope">' + EXPSCOPE[UI.exp in EXPSCOPE ? UI.exp : 'json'] + ' · 모든 형식에서 빠짐: 가상 기기 Rig(기기 > Rig 목록에서 하나씩 내보내기), 탭 연습 채보·음원·검토 결정, Tone Lab 체인·DI 파일 · 다른 기기에서는 그 파일을 다시 넣기</p>' +
       '<div class="row"><button type="button" class="btn pri" data-copy="1">복사</button><button type="button" class="btn" id="savefile" data-savefile="1"' + (canSaveFile() ? '' : ' hidden') + '>파일로 저장</button><span id="copymsg" class="small" role="status"></span></div>' +
       '<details style="margin-top:8px"><summary class="small">내용 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="exportbox" aria-label="내보내기 내용" style="width:100%;min-height:140px" readonly>' + esc(exportData(UI.exp)) + '</textarea></details></div>' +
       '<div class="card"><h3>가져오기</h3><input type="file" id="importfile" accept="application/json,.json" aria-label="JSON 기록 파일 선택">' +
@@ -4678,6 +4689,12 @@
       (lsGet('flexrig.v1') ? '<p class="small">v0.2 기록(flexrig.v1) 남아 있음 · 빈 항목만 채움</p><button type="button" class="btn" data-v1import="1">v0.2 체크 다시 가져오기</button>' : '') + '</div>' +
       '<div class="card"><h3>초기화</h3><p class="small mut">지움: 위 기록 요약의 항목 · 남음: 화면 설정, 가상 기기 Rig, 탭 연습 파일, Tone Lab</p><button type="button" class="btn warn" data-reset="1">' + (UI.resetArm ? '한 번 더 누르면 기록 삭제' : '모든 기록 지우기') + '</button></div>';
   }
+  // what each format carries (the same fields exportData writes); only JSON can be read back by 가져오기
+  var EXPSCOPE = {
+    json: '복원용: 체크·측정·튜토리얼·음량·구간 고침·연습 설정 모두 (가져오기로 되돌림)',
+    csv: '표 계산용: 체크 기록만 (상태·측정값·환경·증거·메모·시각) · 측정 기록·튜토리얼·음량·구간 고침·연습 설정은 빠짐 · 복원은 JSON으로',
+    md: '읽기용 보고서: 체크 표·측정 기록·음량 실측·장비 · 튜토리얼·구간 고침·연습 설정은 빠짐 · 복원은 JSON으로'
+  };
   function exportData(kind) {
     var stamp = now();
     if (kind === 'json') return JSON.stringify({ app: 'flexrig', schema: 'flexrig-records/3', manual: D.meta.version, exported: stamp, data: REC }, null, 1);
@@ -4737,8 +4754,15 @@
 
   // ------------------------------------------------------------ find / docs
   var SIDX = null;
+  // the app's own tools, so "Tone Lab" or "지판" opens the tool, not the changelog line that mentions it
+  var STOOLS = [['Tone Lab', '#learn--fx--lab', '톤랩 블록 조합 순서 직렬 병렬 DI 파일 음량 맞춤 주파수'], ['탭 연습', '#tab', '채보 tab 악보 음원 구간 반복 속도 연습'],
+    ['지판·이론', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
+    ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
+    ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
+    ['실기 체크', '#diag--checks', '실기 체크 점검 항목'], ['문제 해결', '#diag--troubles', '문제 해결 증상 고장'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
+    ['6번 현 저역', '#diag--string6', '6번 현 저역 붕붕 진단']];
   function buildIndex() {
-    var idx = [];
+    var idx = STOOLS.map(function (x) { return { t: 'tool', title: x[0], text: x[2], go: x[1] }; });
     var tmp = document.createElement('div');
     D.docs.forEach(function (d) {
       if (!d.html) { idx.push({ t: 'doc', title: d.title, text: d.title, go: H('doc', d.k) }); return; }
@@ -4762,17 +4786,26 @@
     idx.forEach(function (x) { x.lt = x.title.toLowerCase(); x.lx = (x.title + ' ' + x.text).toLowerCase(); });
     return idx;
   }
-  var TLABEL = { tone: '레시피', doc: '문서', model: '모델', check: '체크', trouble: '문제', tut: '튜토리얼', rig: 'Rig', param: '파라미터', midi: 'MIDI' };
+  var TLABEL = { tool: '바로 가기', tone: '레시피', doc: '문서', model: '모델', check: '체크', trouble: '문제', tut: '튜토리얼', rig: 'Rig', param: '파라미터', midi: 'MIDI' };
   // the same thing said another way: Korean everyday words, Korean and English model names
-  var SSYN = [['무음', '소리 안', '소리가 안', '소리 없', '출력 없', 'no sound'], ['와미', 'wham', 'whammy'], ['오토스웰', 'autoswell', 'auto swell', '볼륨 스웰', 'volume swell'],
+  var SSYN = [['무음', '출력 없', 'no sound'], ['와미', 'wham', 'whammy'], ['오토스웰', 'autoswell', 'auto swell', '볼륨 스웰', 'volume swell'], ['톤랩', 'tone lab', '톤 랩'],
     ['튜너', 'tuner'], ['딜레이', 'delay'], ['리버브', 'reverb'], ['코러스', 'chorus'], ['컴프', 'compressor', '컴프레서'], ['노이즈 게이트', 'noise gate', '게이트'], ['드라이브', 'drive', 'overdrive'],
     ['페달', 'expression'], ['캐비닛', 'cabinet'], ['잡음', '노이즈', 'noise'], ['끊김', '끊겨', '끊어'], ['뱅크', 'bank']];
   function sNorm(q) {
     q = String(q || ''); if (q.normalize) q = q.normalize('NFC');
     q = q.toLowerCase().replace(/[‐-―]/g, '-');
-    // phrase first: "소리가 안 나요", "소리 안 남" = 무음
-    q = q.replace(/소리\s*(가|이)?\s*(안|않|없)\S*(\s*(나|남|나요|나와|나와요|들려|들려요)\S*)?/g, '무음');
+    // phrase first: "소리가 안 나요", "소리는 안 들려요", "소리 없음", "소리가 나지 않아요" = 무음
+    // ("소리가 안 끊겨요" is not: 안 has to go with 나다·들리다, or end the query while typing)
+    q = q.replace(/소리\s*(?:가|이|는|도|만)?\s*(?:(?:안|않)\s*(?:(?:나|남|들)\S*|$)|없\S*|나지\s*않\S*|들리지\s*않\S*)/g, '무음');
     return q;
+  }
+  // multi-word names ("auto swell", "볼륨 스웰", "no sound") are taken out whole before the query is split into words
+  var SPHR = [].concat.apply([], SSYN).filter(function (w) { return w.indexOf(' ') > 0; }).sort(function (a, b) { return b.length - a.length; });
+  function sTerms(nq) {
+    var ts = [];
+    // from the start of a word only: "piano sound" is not "no sound"
+    SPHR.forEach(function (w) { nq = nq.replace(new RegExp('(^|\\s)' + w.replace(/ /g, '\\s+') + '\\S*', 'g'), function () { ts.push(w); return ' '; }); });
+    return ts.concat(nq.split(/\s+/).filter(Boolean));
   }
   function sAlts(t) { var g = SSYN.filter(function (x) { return x.indexOf(t) >= 0; })[0]; return g || [t]; }
   // Korean particles and filler words that a search box should not need
@@ -4780,7 +4813,7 @@
   function sStrip(t) { return t.length > 2 ? t.replace(/(이|가|은|는|을|를|에서|에|로|으로|와|과|도|만|요)$/, '') : t; }
   function search(q) {
     if (!SIDX) SIDX = buildIndex();
-    var nq = sNorm(q), terms = nq.split(/\s+/).filter(Boolean);
+    var nq = sNorm(q), terms = sTerms(nq);
     if (!terms.length) return [];
     function run(ts) {
       var res = [];
@@ -4792,12 +4825,13 @@
           if (!hit) return;
           score += hit;
         }
-        res.push([score, x]);
+        res.push([score + (x.t === 'tool' ? 1 : 0), x]); // a tool's own name opens the tool before notes about it
       });
       res.sort(function (a, b) { return b[0] - a[0]; });
       return res.slice(0, 60).map(function (r) { return r[1]; });
     }
     var out = run(terms);
+    if (/무음/.test(nq) && !/무음/.test(q)) out.norm = nq; // "소리가 안 나요" was read as 무음: said above the results
     if (!out.length) {
       // nothing with every word: drop filler words and particles, then try again
       var t2 = terms.filter(function (t) { return SFILL.indexOf(t) < 0; }).map(sStrip).filter(Boolean);
@@ -4821,7 +4855,7 @@
   function resultsHtml(res, q) {
     if (!q) return '<p class="small mut">검색 범위: 문서 · 모델 380개 · 체크 · 문제 해결 · 튜토리얼 · Rig · MIDI</p>';
     if (!res.length) return '<p>결과 없음</p><p class="small mut">증상은 짧게 (예: 무음, 끊김, 잡음) · 모델은 영문 이름도 (예: Wham, Klon) · <a href="#diag--troubles">문제 해결 목록</a></p>';
-    return '<p class="small mut">' + res.length + '건' + (res.length === 60 ? ' 이상' : '') + (res.loose ? ' · ‘' + esc(res.loose) + '’로 찾음' : '') + '</p><ul class="list">' + res.map(function (x) {
+    return '<p class="small mut">' + res.length + '건' + (res.length === 60 ? ' 이상' : '') + (res.loose ? ' · ‘' + esc(res.loose) + '’로 찾음' : (res.norm ? ' · ‘' + esc(res.norm) + '’으로 찾음' : '')) + '</p><ul class="list">' + res.map(function (x) {
       return '<li><a href="' + x.go + '"' + (x.a ? ' data-a="' + esc(x.a) + '"' : '') + (x.q ? ' data-q="' + esc(x.q) + '"' : '') + '><span class="grow">' + badge(TLABEL[x.t]) + ' <b>' + esc(x.title) + '</b><br><span class="small mut">' + snippet(x, q) + '</span></span></a></li>';
     }).join('') + '</ul>';
   }
@@ -4918,16 +4952,19 @@
   }
   function pressRow(r, x) {
     var act = x.act || '', hold = /길게/.test(act) ? Number(act.charAt(2)) : 0, go = scenePos(x.scene).pos;
-    var idle = act === '유지' || act === 'Rig 불러온 상태 그대로';
+    var idle = act === '유지' || act === 'Rig 불러온 상태 그대로', bad = !!x.bad;
     var fs = actualFs(r).function; // the same settings switchAct used for the action
     var bk = scenePos(x.scene).bank || 'A';
     var dots = [1, 2, 3].map(function (n) {
       var q = r.scenes.filter(function (z) { return z.bank === bk && z.pos === n; })[0], col = q ? (LEDCOL[q.led] || RIGCOL[(n + 3) % 8]) : '#2a2a2e';
-      return '<i class="' + (n === go ? (idle ? 'cur' : 'go') : '') + (hold && n === hold ? ' hold' : '') + '" style="--fc:' + col + ';--fi:' + inkOn(col) + ';--fim:' + inkOn(col, 0.58, '#151412') + '"><b>FS' + n + '</b><small>' + esc(q ? q.name : '—') + '</small></i>';
+      return '<i class="' + (n === go && !bad ? (idle ? 'cur' : 'go') : '') + (hold && n === hold ? ' hold' : '') + '" style="--fc:' + col + ';--fi:' + inkOn(col) + ';--fim:' + inkOn(col, 0.58, '#151412') + '"><b>FS' + n + '</b><small>' + esc(q ? q.name : '—') + '</small></i>';
     }).join('');
-    var how = idle ? '누르지 않음' : (fs === 'On Release' ? '뗄 때 전환 · 박자 앞에서 미리' : (fs === 'On Press' ? '밟는 순간 바뀜' : ''));
-    return '<div class="press"><span class="fsr" aria-hidden="true">' + dots + '</span><span class="what"><b>' + esc(idle ? act : act + ' → ' + x.scene) + '</b><span>' +
-      esc((idle ? x.scene + ' · ' : 'Bank ' + scenePos(x.scene).bank + ' · ') + how) + '</span></span></div>';
+    // bad: a bank change these switch settings cannot make (switchAct gave null): no switch is lit as the one to press
+    var how = bad ? 'Bank ' + bk + '로 못 감 · FS2·FS3 길게 = Bank A/B (On Release) 필요 · 구간이나 설정 고치기' : idle ? '누르지 않음' : (fs === 'On Release' ? '뗄 때 전환 · 박자 앞에서 미리' : (fs === 'On Press' ? '밟는 순간 바뀜' : ''));
+    // 6.4: which settings the advice follows sits with the advice, not in the one-line header
+    if (fsDiffers(r) && !idle) how += ' · 가상 기기 설정 (' + fs + ') 기준';
+    return '<div class="press' + (bad ? ' bad' : '') + '"><span class="fsr" aria-hidden="true">' + dots + '</span><span class="what"><b>' + esc(idle || bad ? act : act + ' → ' + x.scene) + '</b><span>' +
+      esc((idle ? x.scene + ' · ' : (bad ? x.scene + ' · ' : 'Bank ' + scenePos(x.scene).bank + ' · ')) + how) + '</span></span></div>';
   }
   V.play = function (p) {
     var r = RIG[p[0]];
@@ -4949,10 +4986,10 @@
       (bpm ? '<button type="button" class="sbtn" data-pbeat="1" aria-pressed="' + (PLAY.beat && !RM.matches) + '"' + (RM.matches ? ' disabled title="동작 줄이기 설정에서는 끔"' : '') + '>박자</button>' : '') +
       '<button type="button" class="sbtn" data-plock="1" aria-pressed="' + PLAY.locked + '">' + (PLAY.locked ? '잠김' : '잠금') + '</button></div>' +
       '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
-      '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + (fsDiffers(r) ? ' · 스위치: 가상 기기 설정 (' + esc(actualFs(r).function) + ')' : '') + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
+      '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
       '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금' + (x.sub ? ' · ' + esc(x.sub) : '') + '</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
       (x.play ? '<div class="play">' + esc(x.play) + '</div>' : '') + (meta ? '<div class="meta">' + meta + '</div>' : '') +
-      (x.bad ? '<div class="meta" style="color:#ff8a80">이 Bank로 전환 불가 · 구간 수정 필요</div>' : '') + '</div>' +
+'</div>' +
       '<div class="ctl"><div class="nxt">' + next + '</div>' +
       '<div class="nav"><button type="button" class="sbtn" data-pprev="1"' + (PLAY.i === 0 || PLAY.locked ? ' disabled' : '') + '>이전</button><button type="button" class="sbtn go" data-pnext="1"' + (!nx || PLAY.locked ? ' disabled' : '') + '>다음</button></div>' +
       '<div class="lockmsg" id="lockmsg">' + (PLAY.locked ? '잠김 · 화면 탭 무시 (페달·방향키 동작) · 잠김 단추 길게 눌러 해제' : '오른쪽 탭 다음 · 왼쪽 탭 이전 · 페이지 페달 사용 가능') + '</div></div></div></div>';
@@ -4965,31 +5002,33 @@
   }
   function wakeNote(on) { var w = $('#wake'); if (w) { w.textContent = on ? '화면 켜짐 유지' : '자동 잠금 주의'; w.title = on ? '' : '화면 켜짐 유지 불가 · 설정 > 디스플레이 > 자동 잠금 연장'; } }
   function startPlay() {
+    beatRun(); // every redraw: a new song or tempo restarts the beat, the same one keeps its phase
     if (PLAY.wl) { wakeNote(true); return; }
-    if (PLAY.wlp) { beatRun(); return; } // a request is on its way
+    if (PLAY.wlp) return; // a request is on its way
     try {
       if (navigator.wakeLock && navigator.wakeLock.request) {
         var tok = PLAY.wlt = (PLAY.wlt || 0) + 1; PLAY.wlp = true;
         navigator.wakeLock.request('screen').then(function (lock) {
-          PLAY.wlp = false;
+          // an older answer neither clears the newer request's wait nor keeps its lock
+          if (tok === PLAY.wlt) PLAY.wlp = false;
           if (tok !== PLAY.wlt || !document.body.classList.contains('playing')) { try { lock.release(); } catch (e) { /* gone */ } return; }
           PLAY.wl = lock; wakeNote(true);
-          if (lock.addEventListener) lock.addEventListener('release', function () { PLAY.wl = null; wakeNote(false); });
-        }, function () { PLAY.wlp = false; if (tok === PLAY.wlt) wakeNote(false); });
+          if (lock.addEventListener) lock.addEventListener('release', function () { if (PLAY.wl === lock) { PLAY.wl = null; wakeNote(false); } });
+        }, function () { if (tok === PLAY.wlt) { PLAY.wlp = false; wakeNote(false); } });
       } else wakeNote(false);
-    } catch (e) { wakeNote(false); }
-    beatRun();
+    } catch (e) { PLAY.wlp = false; wakeNote(false); }
   }
   function stopPlay() {
     PLAY.wlt = (PLAY.wlt || 0) + 1; PLAY.wlp = false;
-    if (PLAY.wl) { try { PLAY.wl.release(); } catch (e) { /* gone */ } PLAY.wl = null; }
-    clearInterval(PLAY.bt); PLAY.bt = null;
+    if (PLAY.wl) { var l = PLAY.wl; PLAY.wl = null; try { l.release(); } catch (e) { /* gone */ } }
+    clearInterval(PLAY.bt); PLAY.bt = null; PLAY.bk = '';
   }
-  function beatRun() {
-    clearInterval(PLAY.bt); PLAY.bt = null;
-    var r = RIG[PLAY.id]; if (!r || !PLAY.beat || RM.matches) return;
-    var bpm = REC.bpm[r.id] || (r.perform || {}).bpm || (r.tempo && r.tempo.bpm);
-    if (!bpm) return;
+  // force: the 박자 button. Otherwise only a different song or tempo restarts the interval.
+  function beatRun(force) {
+    var r = RIG[PLAY.id], bpm = r && PLAY.beat && !RM.matches ? (REC.bpm[r.id] || (r.perform || {}).bpm || (r.tempo && r.tempo.bpm)) : 0, k = bpm ? r.id + ':' + bpm : '';
+    if (!force && k === (PLAY.bk || '') && (PLAY.bt || !k)) return;
+    clearInterval(PLAY.bt); PLAY.bt = null; PLAY.bk = k;
+    if (!k) return;
     PLAY.bt = setInterval(function () { var b = $('#beat'); if (!b) return; b.classList.add('on'); setTimeout(function () { b.classList.remove('on'); }, 90); }, 60000 / bpm);
   }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && document.body.classList.contains('playing') && !PLAY.wl) startPlay(); });
@@ -5044,24 +5083,41 @@
       try { var q = db.transaction('f').objectStore('f').get(k); q.onsuccess = function () { cb(q.result || null); }; q.onerror = function () { cb(null); }; } catch (e) { cb(null); }
     });
   }
-  function fdbSet(k, v, cb) {
-    TP.mem[k] = v;
+  // kv: { key: value | null } written in one transaction, so a pair (a zip's JSON and MusicXML) is stored together or not at all
+  function fdbPut(kv, cb) {
+    var ks = Object.keys(kv);
+    ks.forEach(function (k) { TP.mem[k] = kv[k]; });
     fdb(function (db) {
-      if (!db) return cb && cb(false);
+      var tx = null, said = false;
+      function fin(ok) { if (!said) { said = true; if (cb) cb(ok); } }
+      if (!db) return fin(false);
       try {
-        var tx = db.transaction('f', 'readwrite'), s = tx.objectStore('f');
-        if (v === null) s['delete'](k); else s.put(v, k);
-        tx.oncomplete = function () { cb && cb(true); }; tx.onerror = function () { cb && cb(false); }; tx.onabort = function () { cb && cb(false); };
-      } catch (e) { cb && cb(false); }
+        tx = db.transaction('f', 'readwrite');
+        var s = tx.objectStore('f');
+        tx.oncomplete = function () { fin(true); }; tx.onerror = function () { fin(false); }; tx.onabort = function () { fin(false); };
+        ks.forEach(function (k) { if (kv[k] === null) s['delete'](k); else s.put(kv[k], k); });
+      } catch (e) {
+        // a value the store refuses (DataCloneError, quota) throws here: drop the keys queued before it as well
+        if (tx) { try { tx.abort(); } catch (x) { /* already over */ } }
+        fin(false);
+      }
     });
   }
+  function fdbSet(k, v, cb) { var o = {}; o[k] = v; fdbPut(o, cb); }
+  function tpKv(id, o) { var r = {}; Object.keys(o).forEach(function (k) { r[id + ':' + k] = o[k]; }); return r; }
   // save and tell the user when this browser could not keep it (it still works until the page is closed)
-  function fdbSave(k, v, fail) {
-    fdbSet(k, v, function (ok) {
-      if (ok || v === null) return;
-      if (fail) return fail('이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)');
-      TP.saveFail = true; // tpLoad may run right after this and would clear the message
-      TP.msg = '이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)';
+  function fdbSave(k, v, fail) { var o = {}; o[k] = v; fdbSaveAll(o, fail); }
+  function fdbSaveAll(kv, fail) {
+    var ks = Object.keys(kv).join();
+    fdbPut(kv, function (ok) {
+      if (ok && TP.saveFailK === ks) { TP.saveFail = ''; TP.saveFailK = ''; } // the same data stored on a later try
+      if (ok || Object.keys(kv).every(function (k) { return kv[k] === null; })) return;
+      var msg = '이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)';
+      if (fail) return fail(msg);
+      var id = Object.keys(kv)[0].split(':')[0];
+      TP.saveFail = id; TP.saveFailK = ks; // the next tpLoad of that song says it again (it may run right after this and clear TP.msg)
+      if (TP.rig !== id) return; // another song is open: told when this one is opened again
+      TP.msg = msg;
       var m = document.getElementById('tpmsg'); if (m) m.textContent = TP.msg;
     });
   }
@@ -5362,7 +5418,8 @@
         TP.rv = (rv && rv.d) || {}; TP.ck = null;
         if (x && x.text) { TP.xml = x.text; TP.xname = x.name || 'MusicXML'; }
         TP.msg = note || '';
-        if (TP.saveFail) { TP.msg = (TP.msg ? TP.msg + ' · ' : '') + '이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)'; TP.saveFail = false; }
+        if (TP.saveFail === id) { TP.msg = (TP.msg ? TP.msg + ' · ' : '') + '이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)'; TP.saveFail = ''; TP.saveFailK = ''; }
+        if (TP.pend && TP.pend[id]) { TP.msg = (TP.msg ? TP.msg + ' · ' : '') + TP.pend[id]; delete TP.pend[id]; } // a file read while another song was open
         if (TP.xml && j && j.data) {
           var bad = tpXmlFits(TP.xml, j.data, j.name, TP.xname);
           if (bad) { TP.xml = ''; TP.msg = (TP.msg ? TP.msg + ' · ' : '') + '악보(MusicXML)는 이 채보와 맞지 않아 간단 탭으로 표시: ' + bad + ', 같은 zip을 다시 넣기'; }
@@ -5683,11 +5740,11 @@
     var tok = TP.wlt = (TP.wlt || 0) + 1; TP.wlp = true;
     try {
       navigator.wakeLock.request('screen').then(function (l) {
-        TP.wlp = false;
-        // left the tab screen while the request was on its way: let the screen sleep again
+        // left the tab screen (or asked again) while the request was on its way: let the screen sleep again
+        if (tok === TP.wlt) TP.wlp = false;
         if (tok !== TP.wlt || !document.getElementById('tabp')) { try { l.release(); } catch (e) { /* gone */ } return; }
         TP.wl = l; if (l.addEventListener) l.addEventListener('release', function () { if (TP.wl === l) TP.wl = null; });
-      }, function () { TP.wlp = false; });
+      }, function () { if (tok === TP.wlt) TP.wlp = false; });
     } catch (e) { TP.wlp = false; }
   }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && document.getElementById('tabp') && TP.data) tpWake(true); });
@@ -5872,22 +5929,29 @@
     if (!f || !id) return;
     if (inp.id === 'tpaud' || inp.id === 'tpaud2') {
       var ext = (/\.([a-z0-9]+)$/i.exec(f.name) || [])[1] || '', mt = f.type || { mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg' }[ext.toLowerCase()] || 'audio/mpeg';
-      fdbSet(id + ':wave', null);
-      fdbSave(id + ':audio', { name: f.name, blob: f.type ? f : new Blob([f], { type: mt }) });
+      fdbSaveAll(tpKv(id, { wave: null, audio: { name: f.name, blob: f.type ? f : new Blob([f], { type: mt }) } }));
       TP.rig = null; tpLoad(id);
       return;
     }
+    // reading takes time (a zip is unpacked): only the last file picked for this song counts, and a song
+    // opened meanwhile keeps playing; the file is still stored for its own song
+    var kind = /\.(musicxml|xml)$/i.test(f.name) ? 'x' : 'j', sq = TP.fseq || (TP.fseq = {}), seq = sq[id + kind] = (sq[id + kind] || 0) + 1;
+    function stale() { return sq[id + kind] !== seq; }
+    function tell(m) { if (TP.rig !== id) { (TP.pend || (TP.pend = {}))[id] = m; return; } TP.msg = m; var e = document.getElementById('tpmsg'); if (e) e.textContent = m; }
+    function reload(note) { if (TP.pend) delete TP.pend[id]; if (TP.rig === id) { TP.rig = null; tpLoad(id, note); } }
     // z (from a zip): { xml: {name, text} | null, xname } = the MusicXML replaces the stored one only with this JSON
     function take(text, err, name, z) {
+      if (stale()) return;
       var d = null;
       if (!err) { try { d = JSON.parse(text); } catch (x) { err = 'JSON을 읽지 못함'; } }
       var ck = err ? null : tpCheck(d);
       if (ck && ck.err) err = '채보를 쓸 수 없음: ' + ck.err;
-      if (err) { if (TP.data) err += ' · 이전 채보 그대로'; TP.msg = err; var m = document.getElementById('tpmsg'); if (m) m.textContent = err; return; }
-      if (z) { if (z.xml) fdbSave(id + ':xml', z.xml); else fdbSet(id + ':xml', null); }
-      fdbSave(id + ':json', { name: name || f.name, data: d, off: 0 });
+      if (err) { if (TP.data && TP.rig === id) err += ' · 이전 채보 그대로'; tell(err); return; }
+      var kv = { json: { name: name || f.name, data: d, off: 0 } };
+      if (z) kv.xml = z.xml || null;
+      fdbSaveAll(tpKv(id, kv));
       var got = z ? '불러온 파일: ' + (name || f.name) + (z.xml ? ' + ' + z.xml.name : (z.xname ? ' (악보 ' + z.xname + '는 MusicXML이 아님)' : '')) : '';
-      TP.rig = null; tpLoad(id, [got, ck.warn.length ? '확인: ' + ck.warn.join(' · ') : ''].filter(Boolean).join(' · '));
+      reload([got, ck.warn.length ? '확인: ' + ck.warn.join(' · ') : ''].filter(Boolean).join(' · '));
     }
     var rd = new FileReader();
     if (/\.zip$/i.test(f.name)) {
@@ -5895,7 +5959,11 @@
         var buf = rd.result, list = zipEntries(buf);
         if (!list) return take(null, 'zip 형식이 아님');
         var j = zipPick(list, /\.json$/i, /review|evidence|audit/i), x = zipPick(list, /\.(musicxml|xml)$/i, /META-INF|container\.xml/i);
-        if (!j) return take(null, 'zip 안에 채보 JSON이 없음');
+        if (!j) {
+          // say what the zip holds: this app needs the transcription JSON (a MusicXML alone is not enough yet)
+          var nm = list.map(function (e) { return e.name.replace(/^.*\//, ''); }).filter(Boolean), sh = nm.slice(0, 4).join(', ') + (nm.length > 4 ? ' 외 ' + (nm.length - 4) + '개' : '');
+          return take(null, 'zip 안에 채보 JSON이 없음' + (sh ? ' (들어 있음: ' + sh + ')' : '') + (x ? ' · MusicXML만으로는 아직 열 수 없음: 같은 곡의 채보 JSON과 함께 넣기' : ''));
+        }
         zipRead(buf, j, function (t, err) {
           if (!x) return take(t, err, j.name, { xml: null });
           zipRead(buf, x, function (xt) { take(t, err, j.name, { xml: xt && /<score-partwise|<score-timewise/.test(xt) ? { name: x.name, text: xt } : null, xname: x.name }); });
@@ -5904,9 +5972,10 @@
       rd.readAsArrayBuffer(f);
     } else if (/\.(musicxml|xml)$/i.test(f.name)) {
       rd.onload = function () {
+        if (stale()) return;
         var t = String(rd.result);
-        if (!/<score-partwise|<score-timewise/.test(t)) { TP.msg = 'MusicXML이 아님'; tpChrome(); return; }
-        fdbSave(id + ':xml', { name: f.name, text: t }); TP.rig = null; tpLoad(id, TP.data ? '' : '박자·구간용 채보 JSON(또는 zip)도 넣기');
+        if (!/<score-partwise|<score-timewise/.test(t)) { tell('MusicXML이 아님'); return; }
+        fdbSave(id + ':xml', { name: f.name, text: t }); reload(TP.data ? '' : '박자·구간용 채보 JSON(또는 zip)도 넣기');
       };
       rd.readAsText(f);
     } else { rd.onload = function () { take(String(rd.result), null, f.name); }; rd.readAsText(f); }
@@ -5998,7 +6067,7 @@
     if (TP.st !== 'ready') return '<div class="tabp" id="tabp">' + top + '<p class="mut tp-wait">불러오는 중…</p></div>';
     if (!TP.data) {
       return '<div class="tabp" id="tabp">' + top + '<div class="tp-load">' +
-        '<h2>채보 파일 넣기</h2><p>채보 zip, 또는 그 안의 JSON</p>' +
+        '<h2>채보 파일 넣기</h2><p>채보 JSON, 또는 JSON이 든 zip · MusicXML 악보는 같은 곡 JSON과 함께일 때 표시</p>' +
         '<label class="btn pri tp-pick">' + ICON.send + '채보 고르기<input type="file" id="tpjson" accept=".json,.zip,.musicxml,.xml,application/json,application/zip"></label>' +
         '<h2>음원 넣기 <span class="mut small">선택</span></h2><p>원곡이나 기타를 뺀 반주(StemSplitter 결과). 없으면 박자 소리로 진행</p>' +
         '<label class="btn tp-pick">음원 고르기<input type="file" id="tpaud" accept="audio/*,.mp3,.m4a,.wav,.flac,.aac"></label>' +
@@ -6111,7 +6180,8 @@
     var view = $('#view');
     document.body.classList.toggle('playing', name === 'play');
     document.body.classList.toggle('tabmode', name === 'tab' && parts.length > 0);
-    if (name !== 'tab') { tpPause(); tpWake(false); tpAtDestroy(); }
+    // leaving a song's practice screen (also back to the #tab list): sound, frame loop and screen lock stop
+    if (name !== 'tab' || !parts.length) { tpPause(); tpWake(false); tpAtDestroy(); }
     if (FXD.key && location.hash !== FXD.hash) fxStop();
     if (name !== 'play') stopPlay();
     // focus inside the old screen: the same control on a redraw of this screen, else the screen itself (not BODY)
@@ -6195,7 +6265,7 @@
     if (t.hasAttribute('data-pnext')) { playStep(1); return; }
     if (t.hasAttribute('data-pprev')) { playStep(-1); return; }
     if (t.hasAttribute('data-plock')) { if (Date.now() - (PLAY.unlockedAt || 0) < 800) return; if (!PLAY.locked) { PLAY.locked = true; route(); } else { var lm = $('#lockmsg'); if (lm) lm.textContent = '풀려면 잠김 단추를 길게 누르세요'; } return; }
-    if (t.hasAttribute('data-pbeat')) { PLAY.beat = !PLAY.beat; t.setAttribute('aria-pressed', String(PLAY.beat)); beatRun(); return; }
+    if (t.hasAttribute('data-pbeat')) { PLAY.beat = !PLAY.beat; t.setAttribute('aria-pressed', String(PLAY.beat)); beatRun(true); return; }
     if (t.hasAttribute('data-secedit') && r) { secSheet(r, Number(t.getAttribute('data-secedit'))); return; }
     if (t.hasAttribute('data-secadd') && r) { secSheet(r, -1); return; }
     if (t.hasAttribute('data-secreset') && r) { if (UI.secResetArm) { delete REC.perf[r.id]; REC.ts['perf.' + r.id] = stamp(); UI.secResetArm = false; saveRec(); } else UI.secResetArm = true; route(); return; }

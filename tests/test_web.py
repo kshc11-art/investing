@@ -72,6 +72,7 @@ A browser engine is not an iPhone: real Safari stays H-20.
 Usage: python3 tests/test_web.py [--browsers chromium,webkit] [--shots]
 """
 import json
+import re
 import os
 import sys
 import glob
@@ -2353,8 +2354,15 @@ def w30(browser, kw):
        "W30 Escape gives the focus back to the block that opened the sheet (%s)" % page.evaluate("document.activeElement.outerHTML.slice(0, 60)"))
     # P01: virtual device set to On Press: the timing words follow it, and the stage says so
     go(page, "#play--LEMON")
-    pos = page.inner_text("#stage .pos")
-    ok("가상 기기 설정" in pos and "On Press" in pos, "W30 stage names the switch settings in use (%r)" % pos)
+    # v0.15.7 (review v0.2.0 6.4): said next to the advice, not in the one-line header
+    words = []
+    for _ in range(3):
+        page.click("[data-pnext]")
+        words.append(page.inner_text("#stage .press"))
+    pos = " ".join(words)
+    ok("가상 기기 설정" in pos and "On Press" in pos and "가상 기기" not in page.inner_text("#stage .pos"), "W30 stage names the switch settings in use (%r)" % pos)
+    go(page, "#play--YOU")
+    go(page, "#play--LEMON")
     words = []
     for _ in range(12):
         words.append(page.inner_text("#stage .press"))
@@ -2481,6 +2489,213 @@ def w30(browser, kw):
     ctx.close()
 
 
+def w31(browser, kw):
+    """v0.15.7: findings of the external review (Investing_HTML_Review v0.2.0) that held up on v0.15.6."""
+    import io
+    import zipfile
+    v3 = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {"devg": "P|B|T|1|0"}, "perf": {}, "prac": {}, "ts": {}}
+    ctx = browser.new_context(**kw)
+    # a wake lock whose answers the test releases one by one; setInterval delays recorded; zoom setting cannot be stored;
+    # the Tone Lab remembers a DI that is not in the browser
+    ctx.add_init_script("""
+      try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('flexrig.v3', %s);
+        localStorage.setItem('flexrig.tp', '{"count":false,"click":false}');localStorage.setItem('flexrig.tonelab', '{"src":"di"}')}}catch(e){}
+      window.__wl = [];
+      try { Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: function () {
+        var res, lock = { released: false, release: function () { this.released = true; return Promise.resolve(); }, addEventListener: function () {} };
+        var p = new Promise(function (r) { res = r; }); window.__wl.push({ go: function () { res(lock); }, lock: lock }); return p; } } }); } catch (e) {}
+      window.__iv = []; var si = window.setInterval; window.setInterval = function (f, d) { window.__iv.push(d); return si.apply(window, arguments); };
+      var ss = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'flexrig.zoom') throw new Error('QuotaExceededError'); return ss.call(this, k, v); };
+    """ % json.dumps(json.dumps(v3)))
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    # R03: an older wake-lock answer does not clear the newer request's wait
+    go(page, "#play--LEMON")
+    go(page, "#rig--LEMON")
+    go(page, "#play--LEMON")
+    page.evaluate("window.__wl[0].go()")
+    page.wait_for_timeout(100)
+    page.click("[data-pnext]")
+    page.wait_for_timeout(100)
+    n = page.evaluate("window.__wl.length")
+    ok(n == 2, "W31 no third wake-lock request while the second is on its way (%d)" % n)
+    page.evaluate("window.__wl[1].go()")
+    page.wait_for_timeout(100)
+    ok(page.evaluate("window.__wl[0].lock.released && !window.__wl[1].lock.released") and page.inner_text("#wake") == "화면 켜짐 유지", "W31 the old lock is let go, the new one kept")
+    # R05: the beat follows the next song's tempo; a step inside the song keeps the same interval (lock held)
+    page.evaluate("window.__wl.forEach(w => w.go())")
+    page.wait_for_timeout(100)
+    page.click("[data-pbeat]")
+    bpm = lambda: int(re.search(r"♩ (\d+)", page.inner_text("#stage .t")).group(1))
+    b1 = bpm()
+    ok(abs(page.evaluate("window.__iv[window.__iv.length - 1]") - 60000 / b1) < 0.01, "W31 beat at %d BPM" % b1)
+    k = page.evaluate("window.__iv.length")
+    page.click("[data-pnext]")
+    page.wait_for_timeout(100)
+    ok(page.evaluate("window.__iv.length") == k, "W31 a step in the same song keeps the beat's phase")
+    go(page, "#play--YOU")
+    b2 = bpm()
+    ok(b2 != b1 and abs(page.evaluate("window.__iv[window.__iv.length - 1]") - 60000 / b2) < 0.01, "W31 next song: beat at %d BPM, not %d" % (b2, b1))
+    # 6.3: a bank change the switch settings cannot make is not lit as the switch to press
+    go(page, "#rig--LEMON")
+    go(page, "#play--LEMON")
+    seen = 0
+    for _ in range(10):
+        if page.locator("#stage .press.bad").count():
+            seen += 1
+            ok(page.locator("#stage .press .fsr i.go").count() == 0 and "못 감" in page.inner_text("#stage .press"), "W31 impossible bank change: no lit switch, says why")
+        if page.locator("[data-pnext]").is_disabled():
+            break
+        page.click("[data-pnext]")
+    ok(seen > 0, "W31 the On Press setting makes Lemon's bank change impossible (%d rows)" % seen)
+    # R06: the sheet is out of reach from the first frame of closing; a quick reopen stays open
+    go(page, "#rig--LEMON")
+    page.focus("[data-block] >> nth=0")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(400)
+    page.keyboard.press("Escape")
+    st = page.evaluate("() => { const s = document.getElementById('sheet'); return [s.classList.contains('closing'), s.hasAttribute('inert')]; }")
+    page.keyboard.press("Tab")
+    ok(st[1] and not page.evaluate("document.getElementById('sheet').contains(document.activeElement)"), "W31 a closing sheet is inert and Tab does not enter it (%s)" % st)
+    page.wait_for_timeout(400)
+    page.focus("[data-block] >> nth=0")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(30)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(30)
+    page.focus("[data-block] >> nth=0")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(600)
+    ok(page.evaluate("() => { const s = document.getElementById('sheet'); return s.classList.contains('open') && !s.hasAttribute('inert') && s.contains(document.activeElement); }"),
+       "W31 a sheet opened again during the close animation stays open")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+    # R07: zoom setting that cannot be stored: one state for the page, the button and the gestures
+    go(page, "#home")
+    page.click("[data-zoom]")
+    gest = "() => { const e = new Event('gesturestart', {cancelable: true}); document.dispatchEvent(e); return e.defaultPrevented; }"
+    ok(page.get_attribute("[data-zoom]", "aria-pressed") == "true" and "user-scalable=no" not in page.get_attribute("meta[name=viewport]", "content") and not page.evaluate(gest),
+       "W31 zoom on without storage: viewport, button and gestures agree")
+    ok(page.locator("[data-zoomnote]").count() == 1 and "이 화면에서만" in page.inner_text("[data-zoomnote]"), "W31 and it says the setting is for this screen only")
+    page.click("[data-zoom]")
+    ok(page.get_attribute("[data-zoom]", "aria-pressed") == "false" and "user-scalable=no" in page.get_attribute("meta[name=viewport]", "content") and page.evaluate(gest),
+       "W31 and off again")
+    # R08: what each export format carries
+    go(page, "#diag--records")
+    sc = {}
+    for f in ("csv", "md", "json"):
+        page.click("[data-export=%s]" % f)
+        sc[f] = page.inner_text("#expscope") if page.locator("#expscope").count() else ""
+    ok("체크 기록만" in sc["csv"] and "읽기용" in sc["md"] and "복원용" in sc["json"] and len(set(sc.values())) == 3, "W31 the export note changes with the format")
+    # search: phrases
+    go(page, "#find")
+    def cnt(q):
+        page.fill("#q", q)
+        page.wait_for_timeout(150)
+        return page.locator("#results li").count()
+    m = cnt("무음")
+    ok(cnt("소리는 안 나요") == m and cnt("소리가 없어요") == m and m > 0, "W31 '소리는 안 나요', '소리가 없어요' = 무음 (%d)" % m)
+    cnt("소리가 안 나요")
+    ok("‘무음’으로 찾음" in page.inner_text("#results p >> nth=0"), "W31 the screen says '소리가 안 나요' was read as 무음")
+    cnt("소리가 안 끊겨요")
+    ok("무음" not in page.inner_text("#results p >> nth=0"), "W31 '소리가 안 끊겨요' is not read as 무음 (%r)" % page.inner_text("#results p >> nth=0"))
+    ok(cnt("Auto Swell") > 0 and cnt("볼륨 스웰") > 0, "W31 two-word names find the block")
+    cnt("Tone Lab")
+    ok(page.get_attribute("#results li a >> nth=0", "href") == "#learn--fx--lab", "W31 'Tone Lab' opens the tool first")
+    cnt("지판")
+    ok(page.get_attribute("#results li a >> nth=0", "href") == "#learn--fb", "W31 '지판' opens the fretboard first")
+    # label in name: the spoken name starts with (slots) or holds (tiles) the words on the button
+    go(page, "#dev")
+    bad = page.evaluate("() => [...document.querySelectorAll('[data-dslot]:not(.empty)')].filter(b => !b.getAttribute('aria-label').startsWith(b.innerText.replace(/\\s+/g, ' ').trim())).map(b => b.getAttribute('aria-label'))")
+    ok(not bad and page.locator("[data-dslot]").count() == 14, "W31 device slots: name starts with the pedal's words %s" % bad[:2])
+    go(page, "#rig--LEMON")
+    bad = page.evaluate("() => [...document.querySelectorAll('.tile')].filter(b => !b.getAttribute('aria-label').includes(b.innerText.replace(/\\s+/g, ' ').trim())).length")
+    ok(bad == 0 and not page.locator("[data-scene][aria-label]").count(), "W31 rig tiles and scene switches: visible words in the name (%d)" % bad)
+    # Tone Lab: a DI remembered but not in the browser is explained
+    go(page, "#learn--fx--lab")
+    page.wait_for_timeout(300)
+    ok("DI 파일이 이 브라우저에 남아 있지 않음" in page.inner_text("#tlmsg"), "W31 missing DI after reload is explained (%r)" % page.inner_text("#tlmsg"))
+    # R01: back from a song to the #tab list stops the sound
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "you.json", "mimeType": "application/json", "buffer": json.dumps(tab_sample()).encode("utf-8")}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(200)
+    page.set_input_files("#tpaud2", files=[{"name": "ten.wav", "mimeType": "audio/wav", "buffer": silent_wav(10)}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.wait_for_timeout(400)
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(600)
+    playing = page.evaluate("!document.getElementById('tpaudio').paused")
+    go(page, "#tab")
+    page.wait_for_timeout(300)
+    ok(playing and page.evaluate("document.getElementById('tpaudio').paused"), "W31 back to the #tab list stops the sound")
+    # R02-a: of two files picked one after the other, the last one stays even when the first is read last
+    page.evaluate("""() => { const rt = FileReader.prototype.readAsText, ra = FileReader.prototype.readAsArrayBuffer;
+      FileReader.prototype.readAsText = function (f) { const me = this; if (/^slow/.test(f.name)) setTimeout(() => rt.call(me, f), 700); else rt.call(me, f); };
+      FileReader.prototype.readAsArrayBuffer = function (f) { const me = this; if (/^slow/.test(f.name)) setTimeout(() => ra.call(me, f), 700); else ra.call(me, f); }; }""")
+    go(page, "#tab--ANNIE")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "slow-first.json", "mimeType": "application/json", "buffer": json.dumps(tab_sample()).encode("utf-8")}])
+    page.set_input_files("#tpjson", files=[{"name": "second.json", "mimeType": "application/json", "buffer": json.dumps(tab_sample()).encode("utf-8")}])
+    page.wait_for_timeout(1200)
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(200)
+    ok("second.json" in page.inner_text("#sheet") and "slow-first" not in page.inner_text("#sheet"), "W31 the file picked last stays")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    # R02-b: a slow file for one song does not stop another song that is playing
+    go(page, "#tab--HYSTERIA")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "slow-h.json", "mimeType": "application/json", "buffer": json.dumps(tab_sample()).encode("utf-8")}])
+    go(page, "#tab--YOU")
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(1100)
+    ok(page.evaluate("location.hash") == "#tab--YOU" and not page.evaluate("document.getElementById('tpaudio').paused"), "W31 the other song keeps playing while the slow file lands")
+    page.click("[data-tp=play]")
+    go(page, "#tab")
+    go(page, "#tab--HYSTERIA")
+    page.wait_for_selector(".tp-m", timeout=5000)
+    ok(page.locator(".tp-m").count() > 0, "W31 and the slow file is stored for its own song")
+    # R04: a zip whose JSON cannot be stored leaves no new MusicXML in the browser either
+    def zipped(j, xname):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("pkg/song.json", json.dumps(j))
+            z.writestr("pkg/" + xname, tab_sample_xml())
+        return buf.getvalue()
+    page.evaluate("""() => { const p = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v, k) {
+      if (/^LEMON:json$/.test(k)) throw new DOMException('test', 'DataCloneError'); return p.call(this, v, k); }; }""")
+    go(page, "#tab")
+    go(page, "#tab--LEMON")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "pair.zip", "mimeType": "application/zip", "buffer": zipped(tab_sample(), "pair.musicxml")}])
+    page.wait_for_timeout(1200)
+    stored = page.evaluate("""() => new Promise(r => { const q = indexedDB.open('flexrig-files', 1); q.onsuccess = () => {
+      const g = q.result.transaction('f').objectStore('f'), a = g.get('LEMON:xml'), b = g.get('LEMON:json');
+      b.onsuccess = () => r([!!a.result, !!b.result]); }; })""")
+    ok(stored == [False, False], "W31 the zip's JSON and MusicXML are stored together or not at all (%s)" % stored)
+    ok("저장하지 못함" in page.inner_text("#tpmsg"), "W31 and the screen says it was not stored")
+    # 4.1: a zip with a score but no transcription JSON says what it holds
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("Lemon/Lemon.musicxml", tab_sample_xml())
+        z.writestr("Lemon/Lemon_lead.pdf", "%PDF-1.4")
+    go(page, "#tab")
+    go(page, "#tab--MOTP")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "score.zip", "mimeType": "application/zip", "buffer": buf.getvalue()}])
+    page.wait_for_timeout(600)
+    msg = page.inner_text("#tpmsg")
+    ok("Lemon.musicxml" in msg and "Lemon_lead.pdf" in msg and "MusicXML만으로는" in msg, "W31 a zip without the JSON lists its files (%r)" % msg)
+    ok(not errs, "W31 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def main():
     names = "chromium,webkit"
     for a in sys.argv[1:]:
@@ -2539,6 +2754,7 @@ def main():
             w28(browser, kw)
             w29(browser, kw)
             w30(browser, kw)
+            w31(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

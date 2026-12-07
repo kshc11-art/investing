@@ -26,6 +26,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -435,7 +436,9 @@ def main():
     global FIXDIR
     FIXDIR = tempfile.mkdtemp(prefix="flexrig-fixtures-")
     nfix = write_fixtures(FIXDIR)
-    log("# run_tests v0.15.5 log")
+    # the version is read from the build, so the log header cannot lag behind the page it tested (review v0.2.0 13.2)
+    vm = re.search(r'^VERSION = "([^"]+)"', open(os.path.join(ROOT, "tools", "build.py"), encoding="utf-8").read(), re.M)
+    log("# run_tests v%s log" % (vm.group(1) if vm else "?"))
     log("- time (UTC): %s" % datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
     log("- python: %s on %s" % (platform.python_version(), platform.platform()))
     log("- scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered")
