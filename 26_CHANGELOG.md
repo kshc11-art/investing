@@ -56,7 +56,7 @@
 | 검색어가 비면 'undefined'를 찾을 수 있는 정규화 | 문자열로 한 번 바꾼 뒤 정규화 |
 | W30 잘못된 파일 넣기 단계가 조건식 부수효과에 기댐 | 설정 시트를 열고 넣는 한 줄로 |
 
-- run_tests.py 88/88 PASS, Chromium RESULT_ASSERTIONS assertions 0 failed
+- run_tests.py 88/88 PASS, Chromium 2869 assertions 0 failed
 
 
 ## v0.15.5: 2026-12-07 (Motion 애니메이션 · vercel agent-skills)
