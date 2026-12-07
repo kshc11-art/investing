@@ -2968,6 +2968,11 @@ def w33(browser, kw):
     page.goto(URL + "#remote")
     page.wait_for_timeout(200)
     short, long_ = page.input_value("#remshort"), page.input_value("#remlong")
+    steps = ['블록 추가 (빈 칸에)', '모델 바꾸기', '그 블록 빼기', '다른 블록 켜기/끄기', '노브 하나 돌리기', '다른 이름 저장 TST-PROBE', '다시 TST-PROBE로 저장', '다른 Rig 불러오기']
+    vt = page.inner_text("#view")
+    pos = [vt.find(x) for x in steps]
+    ok(all(p >= 0 for p in pos) and pos == sorted(pos) and all(x in vt for x in ("곡 Rig에 저장하지 않음", "headrushflexprime.local/api/v1", "덮어쓰기를 물었는지")),
+       "W33 the guide lists the 8 capture steps in order, the TST-PROBE rule and the light-page run (%s)" % pos)
     ok(short.startswith("javascript:") and "flexrig-probe.js?v=" in short and all(ord(c) < 128 for c in short + long_) and "#" not in short + long_,
        "W33 both bookmarks are ASCII javascript: URLs without a raw # (%d, %d chars)" % (len(short), len(long_)))
     ok(page.evaluate("c => { try { new Function(c); return true; } catch (e) { return e.message; } }", up.unquote(long_[11:])) is True,
@@ -3123,6 +3128,21 @@ def w33(browser, kw):
     page2.evaluate(up.unquote(long_[11:]))
     ok(page2.evaluate("window.__flexrigProbe && window.__flexrigProbe.version") == probe_version() and page2.locator("[data-a=run]").count() == 1,
        "W33 the long bookmark opens the same panel without loading anything")
+    # the light page: the same address without the official editor (22 doc 3.2: first choice for the remote)
+    n_light = len(seen)
+    page3 = ctx.new_page()
+    page3.on("pageerror", lambda e: errs.append(str(e)))
+    page3.goto("http://headrushflexprime.local/api/v1")
+    page3.wait_for_timeout(300)
+    page3.evaluate(up.unquote(short[11:]))
+    page3.wait_for_selector("[data-a=run]", timeout=5000)
+    page3.click("[data-a=run]")
+    page3.wait_for_function("() => { const h = document.getElementById('__flexrig_probe'); const s = h && h.shadowRoot && h.shadowRoot.querySelector('[data-k=status]'); return s && /^끝/.test(s.textContent); }", timeout=30000)
+    r2 = json.loads(page3.input_value("textarea[data-k=out]"))
+    lsub = {a["url"]: a for a in r2["api"]}.get("/api/v1/subtree?path=/Evil/Engine/Patch/Chain", {})
+    ok(r2["page"]["path"] == "/api/v1" and "json" in (r2["page"].get("contentType") or "") and lsub.get("retry") and lsub["retry"][-1]["status"] == 200
+       and "hr_token" in lsub["retry"][-1]["with"] and all(m == "GET" for m, p in seen[n_light:]),
+       "W33 the light page: the panel opens on the JSON page and the API answers with the stored token (%s)" % r2["page"].get("contentType"))
     ctx.close()
     # a page that blocks outside scripts: the short bookmark says so instead of doing nothing
     ctx = browser.new_context(**kw)

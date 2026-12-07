@@ -418,7 +418,7 @@
 | H-13 | Rig Tempo Fixed + Sync 딜레이 | 19 S-04 |
 | H-14 | Drop Tune Down 1 코드 지연 | 19 S-05 |
 | H-15 | Hold Functions의 View가 뱅크를 바꾸지 않는지 확인만 · 문서상 On Press에서 Bank B로 가는 길은 MIDI CC#20·CC#24~26뿐 [공식 S05·S01 4.21] | 15 |
-| H-16 | 아이폰 사파리: 공식 편집기(headrushflexprime.local)에서 책갈피 'Flex Rig 점검'으로 /api/v1 읽기 전용 조회 → 결과 JSON을 대화에 (웹 Rig › Wi-Fi 점검 · Core에서 관찰된 API [커뮤니티 S12·S88] · 쓰기 시험 금지) | 22 3.1 |
+| H-16 | 아이폰 사파리: 공식 편집기(headrushflexprime.local)에서 책갈피 'Flex Rig 점검' → 점검 시작 → 접고 판 머리 순서 8단계(블록 추가·모델 바꾸기·빼기·켜기/끄기·노브·TST-PROBE로 저장 두 번·다른 Rig 불러오기)를 공식 편집기에서 하며 완료 → 다시 점검 → 결과 JSON을 대화에 · /api/v1 페이지에서 한 번 더 (웹 Rig › Wi-Fi 점검 · 점검은 읽기만, 저장은 TST-PROBE로만 [커뮤니티 S12·S88]) | 22 3.1 |
 | H-17 | Setlist 빈 칸([Empty])의 Stomp 모드 동작 | 19 7장 |
 | H-18 | iPhone Safari로 Remote Editor 사용 가능 여부 (headrushflexprime.local 또는 IP로 편집·저장 · 공식 권장은 7" 이상 컴퓨터·태블릿 [공식 S01 4.22]) | 22 P1 |
 | H-19 | 튜너에 들어간 직후 원음 뮤트 기본 상태 · FS1·Mute로 켜고 끄기, FS2 탭 템포는 매뉴얼 4.13에 있음 [공식 S01] | 14·15 |

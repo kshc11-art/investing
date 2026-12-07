@@ -307,7 +307,7 @@
     rep.page = { origin: maskStr(location.protocol + '//' + location.host), path: location.pathname, title: maskStr(document.title || ''), secureContext: !!window.isSecureContext,
       ua: navigator.userAgent.replace(/\(([^)]*)\)/, function (a, b) { return '(' + b.split(';').slice(0, 2).join(';') + ')'; }), frames: window.frames.length,
       cspMeta: Array.prototype.map.call(document.querySelectorAll('meta[http-equiv="Content-Security-Policy" i]'), function (m) { return m.content; }),
-      clipboard: !!(navigator.clipboard && navigator.clipboard.writeText), share: !!navigator.share, via: VIA };
+      clipboard: !!(navigator.clipboard && navigator.clipboard.writeText), share: !!navigator.share, via: VIA, contentType: document.contentType || '' };
     rep.storage = { cookies: (document.cookie ? document.cookie.split(/;\s*/) : []).map(function (c) { var i = c.indexOf('='); return { name: maskStr(c.slice(0, i < 0 ? c.length : i)), len: i < 0 ? 0 : c.length - i - 1 }; }),
       local: storage(window.localStorage), session: storage(window.sessionStorage) };
     rep.globals = globalsNow();
