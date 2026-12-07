@@ -1331,7 +1331,8 @@
   function zoomOk() { try { return localStorage.getItem('flexrig.zoom') === '1'; } catch (e) { return false; } }
   function zoomApply(on) {
     var m = document.querySelector('meta[name=viewport]');
-    if (m) m.setAttribute('content', 'width=device-width,initial-scale=1,' + (on ? '' : 'maximum-scale=1,user-scalable=no,') + 'viewport-fit=cover');
+    // locking again while zoomed in: maximum-scale=1 first brings the page back to 1x, then pinch is closed
+    if (m) m.setAttribute('content', 'width=device-width,initial-scale=1,' + (on ? '' : 'maximum-scale=1,minimum-scale=1,user-scalable=no,') + 'viewport-fit=cover');
     document.documentElement.classList.toggle('zoomok', on);
   }
   if (zoomOk()) zoomApply(true);
@@ -4685,7 +4686,7 @@
       var parts = k.split('@'), c = CHECK[parts[0]], r = REC.chk[k];
       rows.push([parts[0], c ? c.g.id : '', parts[1] || '', ST[r.st] || r.st, r.meas || '', r.env || '', r.ev || '', r.note || '', r.t || '', c ? c.it.cells[0] : '']);
     });
-    if (kind === 'csv') return rows.map(function (r) { return r.map(function (x) { x = String(x); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+    if (kind === 'csv') return rows.map(function (r) { return r.map(function (x) { x = String(x); if (/^[=+\-@\t\r]/.test(x) && !/^-?\d+(\.\d+)?$/.test(x)) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
     var md = ['# Flex Rig 기록 보고서', '', '- 내보낸 시각: ' + stamp + ' · 매뉴얼 v' + D.meta.version, '- 장비: ' + Object.keys(REC.env).map(function (k) { return k + '=' + REC.env[k]; }).join(', '), '', '| ID | Rig | 상태 | 측정값 | 환경 | 증거 | 메모 | 시각 |', '|---|---|---|---|---|---|---|---|'];
     rows.slice(1).forEach(function (r) { md.push('| ' + [r[0], r[2], r[3], r[4], r[5], r[6], r[7], r[8]].map(function (x) { return String(x).replace(/\|/g, '/').replace(/\n/g, ' '); }).join(' | ') + ' |'); });
     md.push('', '## 측정 기록');
@@ -4764,10 +4765,10 @@
   var TLABEL = { tone: '레시피', doc: '문서', model: '모델', check: '체크', trouble: '문제', tut: '튜토리얼', rig: 'Rig', param: '파라미터', midi: 'MIDI' };
   // the same thing said another way: Korean everyday words, Korean and English model names
   var SSYN = [['무음', '소리 안', '소리가 안', '소리 없', '출력 없', 'no sound'], ['와미', 'wham', 'whammy'], ['오토스웰', 'autoswell', 'auto swell', '볼륨 스웰', 'volume swell'],
-    ['튜너', 'tuner'], ['딜레이', 'delay'], ['리버브', 'reverb'], ['코러스', 'chorus'], ['컴프', 'comp', 'compressor'], ['노이즈 게이트', 'gate', '게이트'], ['드라이브', 'drive', 'overdrive'],
-    ['페달', 'exp', 'expression'], ['캐비닛', 'cab', '캡'], ['잡음', '노이즈', 'noise', '험', 'hum'], ['끊김', '끊겨', '끊어'], ['뱅크', 'bank']];
+    ['튜너', 'tuner'], ['딜레이', 'delay'], ['리버브', 'reverb'], ['코러스', 'chorus'], ['컴프', 'compressor', '컴프레서'], ['노이즈 게이트', 'noise gate', '게이트'], ['드라이브', 'drive', 'overdrive'],
+    ['페달', 'expression'], ['캐비닛', 'cabinet'], ['잡음', '노이즈', 'noise'], ['끊김', '끊겨', '끊어'], ['뱅크', 'bank']];
   function sNorm(q) {
-    q = String(q || '').normalize ? String(q).normalize('NFC') : String(q || '');
+    q = String(q || ''); if (q.normalize) q = q.normalize('NFC');
     q = q.toLowerCase().replace(/[‐-―]/g, '-');
     // phrase first: "소리가 안 나요", "소리 안 남" = 무음
     q = q.replace(/소리\s*(가|이)?\s*(안|않|없)\S*(\s*(나|남|나요|나와|나와요|들려|들려요)\S*)?/g, '무음');
@@ -5882,7 +5883,7 @@
       if (!err) { try { d = JSON.parse(text); } catch (x) { err = 'JSON을 읽지 못함'; } }
       var ck = err ? null : tpCheck(d);
       if (ck && ck.err) err = '채보를 쓸 수 없음: ' + ck.err;
-      if (err) { err += ' · 이전 채보 그대로'; TP.msg = err; var m = document.getElementById('tpmsg'); if (m) m.textContent = err; return; }
+      if (err) { if (TP.data) err += ' · 이전 채보 그대로'; TP.msg = err; var m = document.getElementById('tpmsg'); if (m) m.textContent = err; return; }
       if (z) { if (z.xml) fdbSave(id + ':xml', z.xml); else fdbSet(id + ':xml', null); }
       fdbSave(id + ':json', { name: name || f.name, data: d, off: 0 });
       var got = z ? '불러온 파일: ' + (name || f.name) + (z.xml ? ' + ' + z.xml.name : (z.xname ? ' (악보 ' + z.xname + '는 MusicXML이 아님)' : '')) : '';

@@ -2325,7 +2325,7 @@ def w30(browser, kw):
     """v0.15.6: findings of the external review (Investing_HTML_Review v0.1.0) that held up on v0.15.5."""
     import io
     import zipfile
-    v3 = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {"H-02": {"st": "fail", "t": "2026-12-01 10:00:00", "note": "=HYPERLINK(1)"}}, "diag": {}, "lvl": {}, "bpm": {},
+    v3 = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {"H-02": {"st": "fail", "t": "2026-12-01 10:00:00", "note": "=HYPERLINK(1)", "meas": "-18"}}, "diag": {}, "lvl": {}, "bpm": {},
           "ui": {"devg": "P|B|T|1|0"}, "perf": {}, "prac": {}, "ts": {}}
     ctx = browser.new_context(**kw)
     ctx.add_init_script("try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('flexrig.v3', %s);localStorage.setItem('flexrig.tp', '{\"count\":false,\"click\":false}')}}catch(e){}" % json.dumps(json.dumps(v3)))
@@ -2381,11 +2381,9 @@ def w30(browser, kw):
     page.wait_for_selector(".tp-m", timeout=5000)
     bad = tab_sample()
     bad["tracks"]["Lead"][1]["events"][0]["notes"] = {"string": 6, "fret": 0}
-    page.set_input_files("#tpjson2", files=[{"name": "bad.json", "mimeType": "application/json", "buffer": json.dumps(bad).encode("utf-8")}]) if page.locator("#tpjson2").count() else None
-    if not page.locator("#tpjson2").count():
-        page.click("[data-tp=sheet]")
-        page.wait_for_timeout(200)
-        page.set_input_files("#tpjson2", files=[{"name": "bad.json", "mimeType": "application/json", "buffer": json.dumps(bad).encode("utf-8")}])
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(200)
+    page.set_input_files("#tpjson2", files=[{"name": "bad.json", "mimeType": "application/json", "buffer": json.dumps(bad).encode("utf-8")}])
     page.wait_for_timeout(400)
     msg = page.inner_text("#tpmsg")
     ok("notes" in msg and "2마디" in msg and "이전 채보 그대로" in msg, "W30 notes that are not a list: message with bar and field (%r)" % msg)
@@ -2475,6 +2473,7 @@ def w30(browser, kw):
     ok("빠짐:" in txt and "남음:" in txt, "W30 backup and reset say what they leave out")
     page.click("[data-export=csv]")
     ok("\"'=HYPERLINK(1)\"" in page.input_value("#exportbox"), "W30 a CSV cell that starts with = is kept as text")
+    ok("\"-18\"" in page.input_value("#exportbox"), "W30 a negative number stays a number")
     # contrast of the current footswitch name on the stage
     go(page, "#play--LEMON")
     ok(page.evaluate("getComputedStyle(document.querySelector('.press .fsr i.cur b, .press .fsr i.go b')).opacity") == "1", "W30 current/next switch label at full strength")
