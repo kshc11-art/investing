@@ -665,6 +665,10 @@ def w12(page, R):
     ok("Assign Looper Footswitch" in sv and "Bank A/B" in sv and "넣은 뒤 한 번: 값·Scene 대조" in sv
        and ("설계 " + R["HYSTERIA"]["version"]) in sv,
        "file card names the FS2-hold global setting, the value check and the design version")
+    # v0.18.0 review: the generator changed (amp Gain now written) while design versions did not, so the card
+    # names the release a file must be newer than
+    ok("v0.18.0 전에 저장한 파일" in sv and "앰프 Gain" in sv,
+       "file card asks to re-save files saved before v0.18.0 (amp Gain was missing)")
     # v0.18.0 guard: Lemon B2 string pad skips the amp (7) and cab (8) in both variants
     ok(all(R[k]["scenes"]["B2 STR-PAD"][s] == "X" for k in ("LEMON", "LEMON-DT") for s in ("7", "8")),
        "LEMON and LEMON-DT B2 turn the amp and cab off")
@@ -2818,6 +2822,16 @@ def w32(browser, kw, R):
                     if node.get(k) != {"type": 0, "value": st["value"]}:
                         gx.append("slot %d %s %r" % (b["slot"], k, node.get(k)))
         ok(not gx, "W32 %s: amp Gain written as GainA / GainA2 %s" % (rid, gx))
+        # a B-side setting of a switch-doubled block lands on its ...2 key, whether the design names Bass or Bass2
+        bx = []
+        for b in R[rid]["blocks"]:
+            for st in b.get("settings") or []:
+                if st.get("key") and st.get("side") == "B" and b.get("doubling") == "switch" and isinstance(st.get("value"), (int, float)):
+                    k = st["key"] if st["key"].endswith("2") else st["key"] + "2"
+                    node = f["patch"]["children"].get(f["chain"][b["slot"] - 1], {}).get("children", {})
+                    if node.get(k) != {"type": 0, "value": st["value"]}:
+                        bx.append("slot %d %s %r" % (b["slot"], k, node.get(k)))
+        ok(not bx, "W32 %s: B-side settings written to the B keys %s" % (rid, bx))
         ok(dl.value.suggested_filename == f["patch"]["children"]["Rig"]["children"]["PresetName"]["string"].replace(" ", "_") + ".rig",
            "W32 %s: file name from the rig name (%s)" % (rid, dl.value.suggested_filename))
     # a repo design may name a key the Core catalog lacks: the file is still made, the key goes to the hand list
@@ -2866,6 +2880,23 @@ def w32(browser, kw, R):
     msg = page.inner_text("#aimsg")
     ok("고칠 것 3건" in msg and "대상 1" in msg and "heel·toe" in msg and "숫자 범위 파라미터가 아님" in msg,
        "W32 pedal targets are checked: object, heel/toe, numeric parameter (%r)" % msg[:160])
+    # v0.18.0 review: a Gain setting that is not a number goes to the hand list (no GainA error blocking the file)
+    g3 = json.loads(json.dumps(ex))
+    amp_i = [i for i, b in enumerate(g3["blocks"]) if b.get("block") == "Amp"][0]
+    g3["blocks"][amp_i]["settings"] = [{"label": "Gain", "value": "3 oclock"}]
+    page.fill("#aibox", json.dumps(g3, ensure_ascii=False))
+    page.click("[data-aicheck]")
+    page.wait_for_timeout(200)
+    msg = page.inner_text("#aimsg") if page.locator("#aimsg").count() else ""
+    ok("GainA" not in msg and page.evaluate("location.hash").startswith("#ai--T"),
+       "W32 a text Gain setting does not block the file (%r)" % msg[:120])
+    page.click("[data-aidel]")
+    page.click("[data-aidel]")
+    page.wait_for_timeout(150)
+    ok(page.evaluate("localStorage.getItem('flexrig.aitones')") in (None, "[]"), "W32 the text-Gain tone is deleted again")
+    go(page, "#ai")
+    # an explicit GainA beats the guessed Gain setting: the final AI tone below carries both (30 kept)
+    ex["blocks"][amp_i]["settings"] = [{"label": "Gain", "value": 40}]
     ex["rig"] = "따뜻한 톤"
     page.fill("#aibox", "신호 흐름:\n```\nComp > Amp > Cab > Reverb\n```\n이렇게 설계했어요.\n```json\n" + json.dumps(ex, ensure_ascii=False, indent=1) + "\n```\n즐거운 연주!")
     page.click("[data-aicheck]")

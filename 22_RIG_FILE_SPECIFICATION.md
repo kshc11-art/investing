@@ -5,7 +5,7 @@
 - 대신 이 저장소의 `rigs/*.rigdesign.json`(설계 파일)과 `tools/validate_rigdesign.py`(정적 검증)를 먼저 구축
 - v0.15.8 개정 (2026-12-07): HeadRush **Prime**에서 만든 공개 .rig 2개 [S163]로 형식을 풀었음 → 2.1장. Flex Prime이 같은 파일을 Dropbox로 받는지는 기기 시험 1번(TST-RT-01)으로 확인
 - v0.16.0 개정 (2026-12-07): 웹 매뉴얼이 rigdesign(저장소 Rig 10개와 AI가 쓴 설계)을 .rig로 저장함 → 2.2장
-- v0.18.0 개정 (2026-12-07): 웹이 만든 .rig가 Dropbox로 기기에서 열림 [실기확인 사용자, LEMON-DT, 1번 블록 Drop Tune 보임] → 4.1장. 값·Scene 대조는 아직 · YOU에서 클린·리드가 비슷하다는 보고로 앰프 Gain이 파일에 빠진 것을 찾아 `GainA`로 넣음 (2.2장)
+- v0.18.0 개정 (2026-12-07): 웹이 만든 .rig가 Dropbox로 기기에서 열림 [실기확인 사용자, LEMON-DT, 1번 블록 Drop Tune 보임] → 4.1장. 값·Scene 대조는 아직 · YOU에서 클린·리드가 비슷하다는 보고로 앰프 Gain이 파일에 빠진 것을 찾아 `GainA`로 넣음 (2.2장, 원인이라는 것은 [추론])
 
 ## 1. 공식으로 확인된 파일 경로
 
@@ -84,7 +84,8 @@
 | 블록 켜짐 | 저장 Scene(`savedScene`)의 O/X를 따름. '-'와 Auto-Engage 블록은 꺼진 채 저장 (추정 목록에 표시) | [추론] |
 | Rig 이름 | 영문·숫자·기호 24자까지, 한글은 지우고 비면 "AI TONE" | 한글 저장 방식 미확인 (2.1장) |
 | Advanced Gain | `OutputGain_dB` → `PostGain`, `InputGain_dB` → `PreGain` | [추론] 공통 키 이름 |
-| 앰프 Gain | 설계의 `Gain` 설정(키 미확인) → `GainA`, 더블링 B쪽 → `GainA2` (Amp·ReValver Amp), 추정 목록에 "기기 앰프 화면의 Gain이 값인지 확인" | [추론] S12의 게인 키 · v0.17.x까지는 빠져서 기기 기본 게인으로 들어가 Scene마다 소리가 비슷했음 (사용자 YOU, 2026-12-07) |
+| 앰프 Gain | 설계의 `Gain` 설정(키 미확인) → `GainA`, Switch 더블링 B쪽 → `GainA2` (Amp·ReValver Amp), 추정 목록에 "앰프 화면에서 게인 노브(모델에 따라 Volume 등)가 설계 값인지 확인" (B쪽은 앰프를 B로 바꿔서). 숫자가 아니거나 범위 밖이면, 또는 설계가 `GainA`를 직접 적었으면 그 값이 이기고 Gain 설정은 "직접 넣을 것" | [추론] S12의 게인 키 · v0.17.x까지는 파일에서 빠져 기기 자체 게인으로 남음. 사용자가 YOU에서 클린·리드가 비슷하다고 보고 (2026-12-07), 그 원인이라는 것은 [추론] |
+| B쪽 설정 | Switch 더블링 블록의 B쪽 설정은 `…2` 키로 (설계가 `Bass`로 적든 `Bass2`로 적든), 더블링이 아니면 "직접 넣을 것" | 2.1장 X2 블록 · v0.17.x까지는 `Bass2`처럼 적은 HYSTERIA B쪽 4개가 "직접 넣을 것"으로 빠졌음 |
 | 입력 | `Input Gain` → `InputGain`, `Gate Thrsh` → `GateThresh`, 나머지 입출력 값은 "직접 넣을 것" | [추론] |
 | 페달 | A = `Pedal1`, B = `Pedal2`, 대상 4개까지 Min/Max = heel/toe %, Off Pos → `AutoEngageMode` 대문자, 모드 → `PedalMode` | [추론] 샘플은 "TOE UP"·"Classic"만 |
 | 박자 | `Delay_Synced` 등은 선택지 이름(예 "1/8")으로 기록 | [추론] 샘플에 없음 (2.1장) |

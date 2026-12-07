@@ -6225,14 +6225,18 @@
       });
       (Array.isArray(b.settings) ? b.settings : []).forEach(function (st) {
         if (!isObj(st) || st.kind === 'default' || st.value == null) return;
-        // the amp Gain knob has no confirmed key; left out, the device kept its default gain and every scene
-        // sounded alike (user, YOU, 2026-12-07). GainA is the catalog's gain key and the AI tone's: write it, flagged
-        var ga = !st.key && st.label === 'Gain' && sp.GainA ? 'GainA' : null;
-        var k = (st.key || ga) ? (st.key || ga) + (st.side === 'B' && dbl && sp[(st.key || ga) + '2'] ? '2' : '') : null;
-        if (st.side === 'B' && k === (st.key || ga)) k = null; // no B key here: never write B over the A value
+        // the amp Gain knob has no confirmed key; left out, the device keeps its own gain (user heard clean and lead
+        // alike on YOU, 2026-12-07 [추론: this is the cause]). GainA is the catalog's gain key and the AI tone's: a value
+        // it takes is written there, flagged; anything else stays on the hand list
+        var ga = !st.key && st.label === 'Gain' && sp.GainA && typeof rfEntry(sp.GainA, st.value) !== 'string';
+        var base = st.key || (ga ? 'GainA' : null), k = base;
+        // B side: only on a switch-doubled block, to the ...2 key (a design may already name it, e.g. Bass2);
+        // with no B key here, never write B over the A value
+        if (k && st.side === 'B') k = !dbl ? null : sp[base + '2'] ? base + '2' : /2$/.test(base) && sp[base] && sp[base.slice(0, -1)] ? base : null;
+        if (ga && k && vals[k]) k = null; // the design set this key itself: that value wins over the guess
         if (k && sp[k]) {
           put(k, st.value);
-          if (ga) P.guess.push(tag + ': ' + (st.side === 'B' ? 'B쪽 ' : '') + 'Gain ' + st.value + ' → ' + k + ' [추론] · 기기 앰프 화면의 Gain이 ' + st.value + '인지 확인');
+          if (ga) P.guess.push(tag + ': ' + (st.side === 'B' ? 'B쪽 ' : '') + 'Gain ' + st.value + ' → ' + k + ' [추론] · 기기 앰프 화면' + (st.side === 'B' ? '을 B쪽으로 바꿔' : '에서') + ' 게인 노브(모델에 따라 Volume 등)가 ' + st.value + '인지 확인');
         }
         else P.manual.push(tag + ': ' + (st.side === 'B' ? 'B쪽 ' : '') + st.label + ' ' + st.value + (st.unit ? ' ' + st.unit : '') + ' (내부 키 미확인)');
       });
@@ -6516,7 +6520,7 @@
       '<div class="row"><button type="button" class="btn" data-copy="1">복사</button></div><p id="copymsg" class="small" role="status"></p></details></div>' +
       '<details class="card snd"><summary><span class="snd-ic" aria-hidden="true">' + GICON.xfer + '</span><span class="grow"><b>파일로 보내기</b><span class="small mut">기기용 .rig 저장 · Dropbox로 넣기 (기기에서 열림 확인)</span></span></summary><div class="snd-b">' +
       rigFileCard('rig:' + r.id, rigPlan(RF.designs[r.id])) +
-      '<h4>넣은 뒤 한 번: 값·Scene 대조</h4><p class="small">설계 ' + esc(String((RF.designs[r.id] || {}).version || '')) + ' · 기기에 넣은 파일이 이보다 옛 판이면 다시 저장해 Load · ' + linkify('기기 화면의 블록 값·Scene 켜짐·스위치 글자가 이 입력표와 같은지, 같은 이름 Rig가 덮어써지는지 대화에 한 줄 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
+      '<h4>넣은 뒤 한 번: 값·Scene 대조</h4><p class="small">설계 ' + esc(String((RF.designs[r.id] || {}).version || '')) + ' · 기기에 넣은 파일이 이보다 옛 판이면 다시 저장해 Load · v0.18.0 전에 저장한 파일은 앰프 Gain이 빠져 있어 다시 저장 · ' + linkify('기기 화면의 블록 값·Scene 켜짐·스위치 글자가 이 입력표와 같은지, 같은 이름 Rig가 덮어써지는지 대화에 한 줄 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
       '<h4>Wi-Fi로 값 보내기 (준비 중)</h4><p class="snd-one">' + linkify('이 페이지에서 기기로 바로는 못 보냄(https → http 차단) · 기기 편집기 위에 우리 화면을 띄우는 방식으로 준비: 1단계 읽기 전용 점검 (22 문서 3.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="#remote">Wi-Fi 점검 (1단계)</a></div></div></details>';
