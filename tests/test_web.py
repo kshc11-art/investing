@@ -660,6 +660,14 @@ def w12(page, R):
     ok("기기에서 열림 확인" in sv and "기기 시험 전" not in sv and "TST-RT-01" not in sv and "값·Scene" in sv
        and "기기용 .rig 저장" in sv and "샘플 1개" not in sv and "USB Transfer" not in sv,
        "file card saves a .rig, says it opens on the device and asks for the value check")
+    # v0.18.0 (user: FS2 hold opened the looper, Bank B unreachable): the one global setting a loaded rig needs,
+    # the heading of the value check, and the design version so an older file on the device can be told apart
+    ok("Assign Looper Footswitch" in sv and "Bank A/B" in sv and "넣은 뒤 한 번: 값·Scene 대조" in sv
+       and ("설계 " + R["HYSTERIA"]["version"]) in sv,
+       "file card names the FS2-hold global setting, the value check and the design version")
+    # v0.18.0 guard: Lemon B2 string pad skips the amp (7) and cab (8) in both variants
+    ok(all(R[k]["scenes"]["B2 STR-PAD"][s] == "X" for k in ("LEMON", "LEMON-DT") for s in ("7", "8")),
+       "LEMON and LEMON-DT B2 turn the amp and cab off")
     rows = page.locator("#view .elist > li").count()
     ok(rows == len(R["HYSTERIA"]["blocks"]), "entry sheet lists every block (%d)" % rows)
     sc = page.locator("#view table").first.locator("tbody tr").count()
@@ -2772,7 +2780,7 @@ def norm_name(s):
 
 def w32(browser, kw, R):
     """v0.16.0: the .rig writer (22 doc 2.1) and the AI tone screen. The file is opened here the way the device
-    would read it; whether the device accepts it is TST-RT-01/02 (HARDWARE TEST REQUIRED)."""
+    would read it; the device loads such files (user, 2026-12-07), values are still to be compared (22 doc 4.1)."""
     params = json.load(open(os.path.join(ROOT, "data", "block_params_community.json"), encoding="utf-8"))
     catalog = {norm_name(b["block"]) for b in params["blocks"]}
     ctx = browser.new_context(accept_downloads=True, **kw)

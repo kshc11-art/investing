@@ -6,14 +6,15 @@
   - STATIC VERIFIED: 데이터·구조를 도구로 검증
   - SIMULATION VERIFIED: 소프트웨어 모의 검증, v0.3.0 웹 연습 모드는 매뉴얼 동작을 단순화한 모형일 뿐 장비 재현이 아니므로 이 상태를 쓰지 않음
   - HARDWARE TEST REQUIRED: 실제 기기 검증 필요
-  - HARDWARE VERIFIED: 실제 기기 검증 완료 (**이번 버전 1건**: 웹 .rig 불러오기, 사용자 확인)
+  - HARDWARE VERIFIED: 실제 기기 검증 완료 (**이번 버전 0건**: 웹 .rig 불러오기·블록 순서·Scene 자리는 사용자 부분 확인 [실기확인 사용자], 값 대조 전이라 이 상태를 쓰지 않음)
 
 ## 0. v0.18.0 검증 상태 요약
 
 | 대상 | 상태 | 내용 |
 |---|---|---|
-| 웹이 만든 .rig를 Dropbox로 기기에 넣기 | HARDWARE VERIFIED (불러오기·블록 이름, 사용자 2026-12-07) | Lemon .rig가 기기에서 열리고 LEMON-DT 1번 블록 Drop Tune이 보임 · 값·Scene 켜짐·스위치 글자·덮어쓰기는 아직 HARDWARE TEST REQUIRED (22 문서 4.1, TST-RT-02 ②~⑤) |
-| Lemon B2 현악 패드: 앰프·캐비넷 끔 | HARDWARE TEST REQUIRED (S-10) | 신스가 기타 앰프·스피커를 거치지 않게 한 [추론] 변경, 밝기·폭·음량은 기기 청취로 (19 문서 1.5) |
+| 웹이 만든 .rig를 Dropbox로 기기에 넣기 | 부분 확인 [실기확인 사용자, 2026-12-07] | Lemon·YOU가 기기에서 열림, LEMON-DT 1번 블록 Drop Tune 보임, YOU는 블록 11개 순서·종류·B1 AMBI의 스위치 자리·글자·켜짐이 설계와 같음 (사진) · 블록 값·기본값, 앰프·캐비넷·마이크 이름, 덮어쓰기는 HARDWARE TEST REQUIRED (22 문서 4.1) |
+| Lemon B2 현악 패드: 앰프·캐비넷 끔 | HARDWARE TEST REQUIRED (S-10) | 신스가 기타 앰프·캐비넷을 건너뛰게 한 [추론] 변경, 밝기·폭·음량은 기기 청취로, 기기에 넣은 0.2.0 파일은 다시 저장해 Load (19 문서 1.5) |
+| FS2 길게 = Bank A/B | 사용자 겪음 → 안내 보강 | 기본값은 루퍼: 전역 설정이라 .rig에 안 들어감 → 웹 파일 카드 '기기에 넣기' 첫 줄 (W12) |
 | 자동 시험 | PENDING | 전체 실행 뒤 채움 |
 
 ### v0.17.1 검증 상태 요약 (이전)

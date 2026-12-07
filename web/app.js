@@ -6366,7 +6366,7 @@
       (P.errors.length ? '<p class="small"><b>파일로 못 만듦</b></p><ul class="small">' + P.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '') +
       (P.manual.length ? '<h4>기기에서 직접 넣을 것</h4><ul class="small">' + P.manual.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '') +
       (P.guess.length ? '<h4>추정으로 넣은 것 (기기에서 확인)</h4><ul class="small">' + P.guess.map(function (e) { return '<li>' + linkify(e) + '</li>'; }).join('') + '</ul>' : '') +
-      '<h4>기기에 넣기</h4><ol class="snd-ol"><li>.rig를 아이폰 Dropbox 앱에 넣기 (공유 → Dropbox 또는 파일 앱에서 옮기기)</li><li>기기 Browse › Dropbox › 파일 › Load</li><li>소리·Scene 확인 뒤 Save</li></ol>' +
+      '<h4>기기에 넣기</h4><ol class="snd-ol"><li>처음 한 번 (모든 Rig 공통, 파일에 안 들어감): 기기 Global Settings › General › <b>Assign Looper Footswitch = Bank A/B</b>, Footswitch Function = On Release → FS2 길게로 Bank A/B 오감 (기본값이면 루퍼가 열림 · 배우기 › 처음 사용 F02)</li><li>.rig를 아이폰 Dropbox 앱에 넣기 (공유 → Dropbox 또는 파일 앱에서 옮기기)</li><li>기기 Browse › Dropbox › 파일 › Load</li><li>소리·Scene 확인 뒤 Save</li></ol>' +
       '<p class="small mut">' + linkify('Prime 형식 파일 · 기기에서 열림 확인 (2026-12-07, Dropbox로 넣은 LEMON-DT) · 값·Scene이 설계와 같은지는 아직 (22 문서 2.1장·4.1)') + '</p>';
   }
   function rigSrc(src) {
@@ -6510,7 +6510,7 @@
       '<div class="row"><button type="button" class="btn" data-copy="1">복사</button></div><p id="copymsg" class="small" role="status"></p></details></div>' +
       '<details class="card snd"><summary><span class="snd-ic" aria-hidden="true">' + GICON.xfer + '</span><span class="grow"><b>파일로 보내기</b><span class="small mut">기기용 .rig 저장 · Dropbox로 넣기 (기기에서 열림 확인)</span></span></summary><div class="snd-b">' +
       rigFileCard('rig:' + r.id, rigPlan(RF.designs[r.id])) +
-      '<h4>넣은 뒤 한 번: 값·Scene 대조</h4><p class="small">' + linkify('기기 화면의 블록 값·Scene 켜짐·스위치 글자가 이 입력표와 같은지, 같은 이름 Rig가 덮어써지는지 대화에 한 줄 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
+      '<h4>넣은 뒤 한 번: 값·Scene 대조</h4><p class="small">설계 ' + esc(String((RF.designs[r.id] || {}).version || '')) + ' · 기기에 넣은 파일이 이보다 옛 판이면 다시 저장해 Load · ' + linkify('기기 화면의 블록 값·Scene 켜짐·스위치 글자가 이 입력표와 같은지, 같은 이름 Rig가 덮어써지는지 대화에 한 줄 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
       '<h4>Wi-Fi로 값 보내기 (준비 중)</h4><p class="snd-one">' + linkify('이 페이지에서 기기로 바로는 못 보냄(https → http 차단) · 기기 편집기 위에 우리 화면을 띄우는 방식으로 준비: 1단계 읽기 전용 점검 (22 문서 3.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="#remote">Wi-Fi 점검 (1단계)</a></div></div></details>';
