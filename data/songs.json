@@ -3,9 +3,9 @@
  "note": "Single source of song metadata, level targets (dB relative to levelRef, targets, not measurements), cues, performance sections (perform: name, scene, chords, play, pickup, pedal; order and scenes are design guesses unless a source is named) and the rehearsal setlist. Used by the web manual (rig screen, stage view) and the generated doc tables.",
  "setlist": [
   {
-   "rig": "LEMON-DT",
-   "alt": "LEMON",
-   "tuning": "표준 (가상 −1, 현악 맡는 날은 LEMON)"
+   "rig": "LEMON",
+   "alt": "LEMON-DT",
+   "tuning": "표준 (LEMON-DT는 소리가 신스처럼 변해 쓰지 않음)"
   },
   {
    "rig": "YOU",
@@ -157,7 +157,7 @@
   {
    "rig": "LEMON-DT",
    "kind": "song",
-   "title": "Lemon (반음 내림)",
+   "title": "Lemon (반음 내림, 쓰지 않음)",
    "artist": "米津玄師",
    "tempoText": "87 BPM 고정",
    "tuning": "가상 반음 내림 (Drop Tune Down 1)",
@@ -171,12 +171,12 @@
     "B3 GTR-CLEAN": 0
    },
    "cues": [
+    "쓰지 않음: Drop Tune이 모든 소리를 피치 변환해 벌스·후렴 코드까지 신스처럼 들림 (기기 청취 2026.12.7.) → LEMON 사용",
+    "같은 손 모양을 쓰려면 기타를 실제 반음 내림(Eb)으로 맞추고 LEMON을 넣음",
     "C장조 코드 모양으로 연주 → B장조 소리",
     "곡 시작 전 볼륨 페달을 토 쪽으로 (힐이면 무음)",
     "Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
-    "현악 Scene은 신스가 변환된 음을 추적 → 현악 맡는 날은 LEMON 권장",
     "B2는 신스가 앰프·캐비넷을 건너뜀 → A1보다 크거나 작으면 Hybrid Synth SynthVol(80)로 맞춤",
-    "Drop Tune 지연이 거슬리면 표준 LEMON으로",
     "CPU가 높으면 (안전 여유 85 %) STR-HALL부터 삭제"
    ],
    "docs": [

@@ -64,10 +64,11 @@
 | 방법 | 내용 | 장점 | 단점 |
 |---|---|---|---|
 | ① 표준 튜닝 | B장조 코드 그대로 (바레 코드 많음) | 지연·음질 저하 없음 | 운지 난도 |
-| ② 가상 반음 내림 | Drop Tune: Mode = Down 1, Mix 100, Legacy = Refined → C장조 코드 모양으로 연주 | 운지 쉬움, 줄 감기 불필요 | 피치 처리 지연·코드 음질 [실기확인], 합주 전 튜닝 혼동 |
+| ② 가상 반음 내림 (쓰지 않음) | Drop Tune: Mode = Down 1, Mix 100, Legacy = Refined → C장조 코드 모양으로 연주 | 운지 쉬움, 줄 감기 불필요 | 모든 소리가 피치 변환을 거쳐 벌스·후렴 코드까지 신스처럼 들림 [실기확인 사용자, v0.19.0], 처리 지연, 합주 전 튜닝 혼동 |
 | ③ 실제 반음 내림 | 기타를 Eb 튜닝 | 음질 최상 | 다른 곡과 같은 기타로 쓰기 불편 |
 
-- 권장 [추론]: 합주 1회차는 ②로 시작 → 지연이 느껴지면 ① 연습
+- 권장: ① 표준 튜닝 + Rig「LEMON」. C장조 모양으로 치고 싶으면 ③ 기타를 Eb로 맞추고 같은 LEMON을 씀 (손 모양은 웹 연주 화면의 LEMON-DT 코드)
+- v0.19.0: 예전 권장(②로 시작)을 바꿈. 사용자가 LEMON-DT를 기기에 넣었더니 벌스·후렴이 모두 신디사이저 소리처럼 들렸음 (2026.12.7.)
 
 ### 1.3 Rig「LEMON」 (Straight 경로, 14블록 = 최대)
 
@@ -126,8 +127,8 @@
   - Advanced를 쓰는 이유: Classic은 토 스위치가 Volume 블록을 바이패스해 Scene의 O 지정과 충돌할 수 있음 [공식 동작 기반 추론]
   - Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = **Off** (On이면 힐 위치에서 튜너 화면이 열려 FS2·FS3 기능이 바뀜) [공식]
   - 곡 시작 전 페달을 토 쪽으로 두기 (힐이면 소리가 나지 않음) [추론]
-- 변형 Rig「LEMON-DT」: 같은 구성에 Drop Tune을 모든 Scene에서 O (rigs/LEMON-DT.rigdesign.json)
-  - 현악 Scene에서는 신스가 피치 변환된 신호를 추적 → 지연·오음 위험 [추론] → 현악을 맡는 날은 표준 튜닝 LEMON 권장
+- 변형 Rig「LEMON-DT」(쓰지 않음, 1.2 참조): 같은 구성에 Drop Tune을 모든 Scene에서 O (rigs/LEMON-DT.rigdesign.json)
+  - 기기 청취: 벌스·후렴까지 신스처럼 들림 [실기확인 사용자] · 현악 Scene은 신스가 피치 변환된 신호를 다시 추적해 지연·오음 위험 [추론]
 <!-- BEGIN GENERATED rigdiff:LEMON:LEMON-DT -->
 - `LEMON` 대비 `LEMON-DT`의 차이 (자동 비교)
 - 블록: 동일
@@ -692,7 +693,7 @@
 
 | 순서 | Rig | 곡 | 튜닝 확인 |
 |---|---|---|---|
-| 1 | LEMON-DT (또는 LEMON) | Lemon (반음 내림) | 표준 (가상 −1, 현악 맡는 날은 LEMON) |
+| 1 | LEMON (또는 LEMON-DT) | Lemon | 표준 (LEMON-DT는 소리가 신스처럼 변해 쓰지 않음) |
 | 2 | YOU | YOU | 표준 (채보 가정) |
 | 3 | ANNIE | annie. | 표준 |
 | 4 | HYSTERIA | Hysteria | 표준 |

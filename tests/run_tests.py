@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run_tests.py v0.15.5 - runs every automated check of the project and writes
+"""run_tests.py v0.19.0 - runs every automated check of the project and writes
 the raw log to tests/results/latest.txt. The validator fixtures (65 small rigs, each
 the BASE rig below with one change) are generated into a temporary folder at run time
 (v0.3.1: tests/fixtures/ and make_fixtures.py were folded into this file).
