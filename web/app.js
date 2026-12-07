@@ -6517,6 +6517,8 @@
   };
 
   // ------------------------------------------------------------ Wi-Fi probe (22 doc 3.1): a Safari bookmark that opens a read-only panel on the device editor
+  // the scripted capture steps; web/flexrig-probe.js STEPS holds the same words in the same order (W33)
+  var PROBE_STEPS = ['블록 추가 (빈 칸에)', '모델 바꾸기', '그 블록 빼기', '다른 블록 켜기/끄기', '노브 하나 돌리기', '다른 이름 저장 TST-PROBE', '다시 TST-PROBE로 저장', '다른 Rig 불러오기'];
   V.remote = function () {
     var R = D.remote || {};
     function code(w, label) {
@@ -6533,13 +6535,20 @@
       '<li>사파리 주소창에 <b>headrushflexprime.local</b> (안 되면 기기 Wi-Fi 화면의 IP) → 기기에서 연결 승인 → 공식 편집기가 뜰 때까지</li>' +
       '<li>주소창을 누르고 <b>Flex Rig</b>를 입력 → 아래 책갈피 <b>Flex Rig 점검</b> 누르기 (책 아이콘에서 눌러도 됨)</li>' +
       '<li>아래에 뜬 판에서 <b>점검 시작</b> (10~30초)</li>' +
-      '<li>(선택) <b>접기</b> → 공식 편집기에서 블록 2~3개와 Scene 하나를 눌러 보기 → <b>펴기</b> → 다시 <b>점검 시작</b> · 저장은 누르지 않음</li>' +
-      '<li><b>결과 복사</b> → Claude 대화에 붙여넣기 (또는 <b>파일로 저장</b> 뒤 첨부)</li></ol>' +
-      '<p class="small">붙여넣을 때 한 줄 덧붙이기: 책갈피 저장 됨/안 됨 · 판이 뜸/안 뜸 · 결과 복사 됨/안 됨 · 파일 저장 됨/안 됨 · 공식 편집기에서 특히 느린 동작</p></div>' +
+      '<li><b>접기</b> → 판 머리의 <b>다음:</b> 순서대로 공식 편집기에서 하고, 하나 끝낼 때마다 <b>완료</b>' +
+      '<ol class="snd-ol">' + PROBE_STEPS.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
+      '저장은 <b>TST-PROBE</b> 이름으로만 (곡 Rig에 저장하지 않음) · 두 번째 저장 때 덮어쓰기를 묻는지 기억' +
+      '<br>판이 편집기 버튼을 가리면 <b>닫기</b> → 그 단계 하기 → 책갈피를 다시 누르면 같은 단계로 다시 열림 (닫아도 기록은 이어짐)</li>' +
+      '<li><b>펴기</b> → 다시 <b>점검 시작</b> → <b>결과 복사</b> → Claude 대화에 붙여넣기 (또는 <b>파일로 저장</b> 뒤 첨부)</li></ol>' +
+      '<p class="small">붙여넣을 때 한 줄 덧붙이기: 책갈피 저장 됨/안 됨 · 판이 뜸/안 뜸 · 결과 복사 됨/안 됨 · 파일 저장 됨/안 됨 · 두 번째 저장 때 덮어쓰기를 물었는지 · 공식 편집기에서 특히 느린 동작</p></div>' +
+      '<div class="card"><h3>가벼운 페이지에서 한 번 더</h3><ol class="snd-ol"><li>사파리 새 탭 주소창에 <b>headrushflexprime.local/api/v1</b></li>' +
+      '<li>책갈피 <b>Flex Rig 점검</b> → <b>점검 시작</b> → <b>결과 복사</b> → 대화에 붙여넣기</li></ol>' +
+      '<p class="small">공식 편집기 없이 기기가 답하는지 보려는 것 · 답하면 리모컨을 이 가벼운 페이지에서 띄움 (더 빠름, 22 문서 3.2)</p></div>' +
       '<div class="card"><h3>안전</h3><ul class="small"><li>점검 판은 기기에 읽기 요청(GET)만 보냄 · 값 바꾸기·저장 없음</li>' +
+      '<li>순서 안의 저장은 사용자가 공식 편집기에서 TST-PROBE 이름으로 (곡 Rig는 그대로)</li>' +
       '<li>공식 편집기에서 직접 바꾼 값은 저장하지 않으면 Rig를 다시 불러올 때 돌아감</li>' +
       '<li>결과에는 쿠키·토큰·비밀번호·Wi-Fi 이름·계정 값이 들어가지 않음 (이름과 글자 수만) · IP는 x.x.x.x</li>' +
-      '<li>공식 편집기 안에서만 동작 · 닫기를 누르거나 페이지를 새로 열면 사라짐</li></ul></div>' +
+      '<li>기기 주소의 페이지(공식 편집기·/api/v1)에서만 동작 · 닫기를 누르거나 페이지를 새로 열면 사라짐</li></ul></div>' +
       '<div class="card"><h3>판이 안 뜨면</h3><p class="small">' + linkify('"불러오지 못함" 알림이 나오면 인터넷이 없거나 기기 페이지가 바깥 스크립트를 막는 것 → 점검 스크립트 전체가 든 긴 책갈피를 같은 방법으로 하나 더 만들기 (이름 Flex Rig 점검 긴) · 둘 다 아무 반응이 없으면 그것도 결과이니 대화에 알려 주기 (다음 방법: 사파리 확장 Userscripts, 22 문서 3.1)') + '</p>' +
       code('long', '긴 책갈피 코드 복사') + '</div>' +
       '<div class="row"><a class="btn" href="' + H('diag', 'item', 'H-16') + '">H-16 기록하기</a></div>';

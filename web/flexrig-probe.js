@@ -5,9 +5,12 @@
    The result is one JSON text the user copies into the chat. No dependencies, ES5. */
 (function () {
   'use strict';
-  var PV = '0.17.0';
+  var PV = '0.17.1';
   if (window.__flexrigProbe) { window.__flexrigProbe.show(); return; }
-  var T0 = Date.now(), LOG = [], MAXLOG = 120, AUTH = null, WSN = 0, DUP = {}, ui = null;
+  var T0 = Date.now(), LOG = [], PERSTEP = 40, CNT = {}, LOGFULL = false, STARTED = false, AUTH = null, WSN = 0, DUP = {}, ui = null;
+  // the scripted capture (22 doc 3.2): the user does these in the official editor and taps 완료 after each,
+  // so every request in the report carries the step it belongs to
+  var STEPS = ['블록 추가 (빈 칸에)', '모델 바꾸기', '그 블록 빼기', '다른 블록 켜기/끄기', '노브 하나 돌리기', '다른 이름 저장 TST-PROBE', '다시 TST-PROBE로 저장', '다른 Rig 불러오기'], STEP = 0;
   // the short bookmark loads this file with a script tag; the long one runs it from the bookmark itself
   var VIA = document.currentScript && document.currentScript.src ? '짧은 책갈피 (스크립트 불러옴)' : '긴 책갈피 (내장)';
   var SENS = /pass|pwd|token|secret|apikey|api_key|auth|cookie|session|e-?mail|ssid|wifi|wlan|account|user|login|serial|mac|owner|hostname|device_?name|nickname|phone|address|uuid|guid|cloud|tidal|dropbox|tone3000|bearer|pin$/i;
@@ -64,11 +67,17 @@
     var t = text.replace(/([\w.-]+)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s,;&"']+)/g, function (a, k, sep, v) { return SENS.test(k) ? k + sep + '[가림 ' + v.length + '자]' : a; });
     return { text: maskStr(t.replace(/\s+/g, ' ').slice(0, 400)), bytes: text.length };
   }
+  // short query keys that often carry a session or ticket, and path segments that look like a token (device paths kept)
+  var QSENS = /^(sid|key|k|t|access.*|ticket|auth.*|sig|signature|code|state|nonce)$/i;
+  function maskPath(p) {
+    if (/^\/Evil\//.test(p)) return maskStr(p);
+    return maskStr(p.split('/').map(function (g) { return g.length >= 20 && /[A-Za-z]/.test(g) && /\d/.test(g) ? '[가림 ' + g.length + '자]' : g; }).join('/'));
+  }
   function urlInfo(u) {
     try {
       var x = new URL(u, location.href), q = {};
-      x.searchParams.forEach(function (v, k) { q[k] = maskStr(v, k); });
-      return { same: x.origin === location.origin, origin: x.origin === location.origin ? '' : maskStr(x.protocol + '//' + x.host), path: x.pathname, query: Object.keys(q).length ? q : undefined };
+      x.searchParams.forEach(function (v, k) { q[k] = QSENS.test(k) ? '[가림 ' + v.length + '자]' : maskStr(v, k); });
+      return { same: x.origin === location.origin, origin: x.origin === location.origin ? '' : maskStr(x.protocol + '//' + x.host), path: maskPath(x.pathname), query: Object.keys(q).length ? q : undefined };
     } catch (e) { return { path: maskStr(u) }; }
   }
   function hdrNames(h) {
@@ -82,11 +91,23 @@
   function isApi(u) { try { var x = new URL(u, location.href); return x.origin === location.origin && !/\.(js|css|png|jpe?g|svg|woff2?|ttf|ico|map|html?)$/i.test(x.pathname); } catch (e) { return false; } }
   function log(e) {
     e.t = Date.now() - T0;
-    var sig = e.kind + ' ' + (e.method || '') + ' ' + (e.url && e.url.path) + ' ' + (e.sig || '');
+    if (e.kind === 'mark') { LOG.push(e); if (ui) ui.count(); return; }  // step marks are always kept
+    // each step has its own room (40 entries), so a flood in one step cannot crowd out the next;
+    // traffic before 점검 시작 or the first 완료 goes to '시작 전'
+    var b = STARTED ? String(STEP) : 'pre';
+    e.step = !STARTED ? '시작 전' : STEP < STEPS.length ? STEPS[STEP] : '끝';
+    var sig = b + ' ' + e.kind + ' ' + (e.method || '') + ' ' + (e.url && e.url.path) + ' ' + (e.sig || '');
     delete e.sig;
     if (DUP[sig]) { DUP[sig].repeat = (DUP[sig].repeat || 1) + 1; return; }
-    if (LOG.length >= MAXLOG) return;
-    DUP[sig] = e; LOG.push(e); if (ui) ui.count();
+    if ((CNT[b] || 0) >= PERSTEP) { if (!LOGFULL) { LOGFULL = true; if (ui) ui.step(); } return; }
+    CNT[b] = (CNT[b] || 0) + 1; DUP[sig] = e; LOG.push(e); if (ui) ui.count();
+  }
+  function mark() {
+    if (STEP >= STEPS.length) return;
+    STARTED = true;
+    log({ kind: 'mark', i: STEP + 1, step: STEPS[STEP] });
+    STEP++;
+    if (ui) ui.step();
   }
   function remember(h) {
     // the official editor's own auth header (kept in memory only, never in the report) so the read test can repeat it
@@ -133,22 +154,64 @@
     } catch (er) { /* ignore */ }
     return XS.apply(this, arguments);
   };
-  var OW = window.WebSocket;
+  var OW = window.WebSocket, WSNOTE = '점검 전에 열린 연결은 보낼 때나 전역에 있을 때부터 기록 (그 전 메시지는 못 봄) · 못 보는 것: 받기만 하고 전역에 없는 연결, iframe·Worker 안 연결, 원래 send를 따로 쥔 코드';
+  function wsMsg(d) { return body(typeof d === 'string' ? d : '[' + Object.prototype.toString.call(d) + ']', ''); }
+  function wsSig(d) { return typeof d === 'string' ? d.replace(/[-\d.]+/g, '0').slice(0, 80) : 'bin'; }
+  // each socket once: a number, its address, and what it receives from now on (how: open = made after the probe,
+  // send = an earlier socket found when it sends, global = an earlier socket found in a global variable)
+  function hookWs(ws, how, pr) {
+    if (ws.__frN) return ws.__frN;
+    var n = ++WSN;
+    try { Object.defineProperty(ws, '__frN', { value: n }); } catch (e) { ws.__frN = n; }
+    try {
+      log({ kind: how === 'open' ? 'ws-open' : 'ws-seen', n: n, how: how, url: urlInfo(ws.url), protocols: pr === undefined ? undefined : [].concat(pr).map(function (x) { x = String(x); return x.length >= 20 && /\d/.test(x) ? '[가림 ' + x.length + '자]' : maskStr(x); }), sig: String(n) });
+      ws.addEventListener('message', function (ev) { try { log({ kind: 'ws-recv', n: n, msg: wsMsg(ev.data), sig: wsSig(ev.data) }); } catch (e) { /* ignore */ } });
+      ws.addEventListener('close', function (ev) { log({ kind: 'ws-close', n: n, code: ev.code }); });
+    } catch (e) { /* ignore */ }
+    return n;
+  }
+  // the page's own globals: window keys a clean frame of the same browser does not have
+  function pageGlobals() {
+    try {
+      var f = document.createElement('iframe'); f.style.display = 'none'; document.documentElement.appendChild(f);
+      var base = f.contentWindow, out = Object.keys(window).filter(function (k) { return !(k in base) && k.indexOf('__flexrig') !== 0; });
+      f.remove(); return out;
+    } catch (e) { return Object.keys(window).filter(function (k) { return k.indexOf('__flexrig') !== 0; }); }
+  }
+  // earlier sockets kept in the page's globals or one level inside them (not DOM nodes), at most 400 values looked at
+  function findSockets() {
+    var found = 0, looked = 0;
+    function check(v) { if (v instanceof OW && !v.__frN) { hookWs(v, 'global'); found++; } }
+    try {
+      pageGlobals().forEach(function (k) {
+        if (looked > 400) return;
+        try {
+          var v = window[k]; looked++;
+          check(v);
+          if (v && typeof v === 'object' && !(v instanceof OW) && v !== window && v !== document && !(window.Node && v instanceof Node)) {
+            Object.keys(v).slice(0, 50).forEach(function (k2) { looked++; try { check(v[k2]); } catch (e) { /* getter */ } });
+          }
+        } catch (e) { /* getter threw */ }
+      });
+    } catch (e) { /* none */ }
+    return found;
+  }
   if (OW) {
     var W = function (u, pr) {
-      var ws = pr === undefined ? new OW(u) : new OW(u, pr), n = ++WSN;
-      try {
-        log({ kind: 'ws-open', n: n, url: urlInfo(u), protocols: pr === undefined ? undefined : maskStr(String(pr)) });
-        ws.addEventListener('message', function (ev) { try { log({ kind: 'ws-recv', n: n, msg: body(typeof ev.data === 'string' ? ev.data : '[' + Object.prototype.toString.call(ev.data) + ']', ''), sig: typeof ev.data === 'string' ? ev.data.replace(/[-\d.]+/g, '0').slice(0, 80) : 'bin' }); } catch (e) { /* ignore */ } });
-        ws.addEventListener('close', function (ev) { log({ kind: 'ws-close', n: n, code: ev.code }); });
-        var send = ws.send;
-        ws.send = function (d) { try { log({ kind: 'ws-send', n: n, msg: body(typeof d === 'string' ? d : '[' + Object.prototype.toString.call(d) + ']', ''), sig: typeof d === 'string' ? d.replace(/[-\d.]+/g, '0').slice(0, 80) : 'bin' }); } catch (e) { /* ignore */ } return send.apply(ws, arguments); };
-      } catch (e) { /* ignore */ }
+      var ws = pr === undefined ? new OW(u) : new OW(u, pr);
+      try { hookWs(ws, 'open', pr); } catch (e) { /* ignore */ }
       return ws;
     };
     W.prototype = OW.prototype;
     ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function (k) { W[k] = OW[k]; });
+    // every send, from sockets made before or after the probe
+    var PSEND = OW.prototype.send;
+    OW.prototype.send = function (d) {
+      try { log({ kind: 'ws-send', n: hookWs(this, 'send'), msg: wsMsg(d), sig: wsSig(d) }); } catch (e) { /* ignore */ }
+      return PSEND.apply(this, arguments);
+    };
     window.WebSocket = W;
+    findSockets();
   }
 
   // ------------------------------------------------------------ read test: GET only, against the paths the device API is known to use (22 doc 1)
@@ -213,13 +276,7 @@
     inl.forEach(function (t, i) { var g = grab(t); g.src = '(페이지 안 스크립트 ' + (i + 1) + ')'; jobs.push(Promise.resolve(g)); });
     return Promise.all(jobs);
   }
-  function globalsNow() {
-    try {
-      var f = document.createElement('iframe'); f.style.display = 'none'; document.documentElement.appendChild(f);
-      var base = f.contentWindow, out = Object.keys(window).filter(function (k) { return !(k in base) && k.indexOf('__flexrig') !== 0; }).slice(0, 60);
-      f.remove(); return out;
-    } catch (e) { return ['(읽지 못함)']; }
-  }
+  function globalsNow() { return pageGlobals().slice(0, 60); }
   function resources() {
     var seen = {}, out = [];
     try {
@@ -255,13 +312,14 @@
   var REPORT = null, BUSY = false;
   function run() {
     if (BUSY) return;
-    BUSY = true;
+    BUSY = true; STARTED = true;
+    if (OW) findSockets();
     ui.status('점검 중… (10~30초)');
     var rep = { probe: 'flexrig-probe ' + PV, time: new Date().toISOString(), note: '읽기(GET)만 보냄 · 쿠키·토큰·Wi-Fi·계정 값은 가림 · IP는 x.x.x.x' };
     rep.page = { origin: maskStr(location.protocol + '//' + location.host), path: location.pathname, title: maskStr(document.title || ''), secureContext: !!window.isSecureContext,
       ua: navigator.userAgent.replace(/\(([^)]*)\)/, function (a, b) { return '(' + b.split(';').slice(0, 2).join(';') + ')'; }), frames: window.frames.length,
       cspMeta: Array.prototype.map.call(document.querySelectorAll('meta[http-equiv="Content-Security-Policy" i]'), function (m) { return m.content; }),
-      clipboard: !!(navigator.clipboard && navigator.clipboard.writeText), share: !!navigator.share, via: VIA };
+      clipboard: !!(navigator.clipboard && navigator.clipboard.writeText), share: !!navigator.share, via: VIA, contentType: document.contentType || '' };
     rep.storage = { cookies: (document.cookie ? document.cookie.split(/;\s*/) : []).map(function (c) { var i = c.indexOf('='); return { name: maskStr(c.slice(0, i < 0 ? c.length : i)), len: i < 0 ? 0 : c.length - i - 1 }; }),
       local: storage(window.localStorage), session: storage(window.sessionStorage) };
     rep.globals = globalsNow();
@@ -294,6 +352,9 @@
       rep.traffic = LOG.slice();
       rep.trafficNote = LOG.length ? '점검 판을 연 뒤 공식 편집기가 보낸 요청 ' + LOG.length + '건 (같은 모양 반복은 repeat로 셈)' : '점검 판을 연 뒤 공식 편집기 요청 없음: 판을 접고 블록·Scene을 눌러 본 뒤 다시 점검';
       rep.authSeen = AUTH ? AUTH.name : null;
+      rep.wsNote = WSNOTE;
+      rep.steps = { done: STEP, of: STEPS.length };
+      rep.logFull = LOGFULL;
       REPORT = JSON.stringify(rep, null, 1);
       ui.result(REPORT);
       ui.status('끝 · 결과 ' + Math.round(REPORT.length / 1000) + 'kB · 복사해서 대화에 붙여넣기');
@@ -313,13 +374,14 @@
       'button{font:inherit;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #4a4238;background:#26221d;color:#f4f1ea;margin:4px 6px 4px 0}' +
       'button.pri{background:#d8c39a;color:#1a1611;border-color:#d8c39a;font-weight:600}' +
       'textarea{width:100%;box-sizing:border-box;height:160px;font:12px/1.4 ui-monospace,Menlo,monospace;background:#0e0d0c;color:#f4f1ea;border:1px solid #3a342c;border-radius:8px;padding:8px}' +
-      'ol{margin:6px 0 6px 20px;padding:0;color:#c9c0b2;font-size:14px}.hid{display:none}</style>' +
+      'ol{margin:6px 0 6px 20px;padding:0;color:#c9c0b2;font-size:14px}.hid{display:none}.m{display:flex;align-items:center;gap:8px}.m span{flex:1;color:#d8c39a;font-size:14px}</style>' +
       '<div class="p" role="dialog" aria-label="Flex Rig 점검"><div class="h"><b>Flex Rig 점검 (읽기만)</b><button type="button" data-a="fold">접기</button><button type="button" data-a="close">닫기</button></div>' +
-      '<div data-k="body"><ol><li>점검 시작 (기기에 쓰지 않음)</li><li>(선택) 접기 → 공식 편집기에서 블록·Scene을 눌러 보기 → 펴기 → 다시 점검 · 저장은 누르지 않음</li><li>결과 복사 → 대화에 붙여넣기</li></ol>' +
+      '<div class="m"><span data-k="step" role="status">다음: ' + STEPS[0] + '</span><button type="button" class="pri" data-a="mark">완료</button></div>' +
+      '<div data-k="body"><ol><li>점검 시작 (기기에 쓰지 않음)</li><li>접기 → 판 머리의 순서대로 공식 편집기에서 하고, 하나 끝낼 때마다 완료 · 저장은 TST-PROBE 이름으로만 → 펴기 → 다시 점검</li><li>결과 복사 → 대화에 붙여넣기</li></ol>' +
       '<div><button type="button" class="pri" data-a="run">점검 시작</button><button type="button" data-a="copy">결과 복사</button><button type="button" data-a="save">파일로 저장</button></div>' +
       '<p class="s" data-k="status" role="status">준비 · 이 판을 연 뒤 공식 편집기 요청 <span class="n" data-k="count">0</span>건 기록</p>' +
       '<textarea data-k="out" readonly aria-label="점검 결과" placeholder="점검 결과가 여기에 나옵니다"></textarea></div></div>';
-    ['body', 'status', 'count', 'out'].forEach(function (k) { el[k] = root.querySelector('[data-k="' + k + '"]'); });
+    ['body', 'status', 'count', 'out', 'step'].forEach(function (k) { el[k] = root.querySelector('[data-k="' + k + '"]'); });
     root.addEventListener('click', function (ev) {
       var a = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-a');
       if (a === 'run') run();
@@ -327,6 +389,7 @@
       else if (a === 'close') host.remove();
       else if (a === 'copy') copy();
       else if (a === 'save') save();
+      else if (a === 'mark') mark();
     });
     function copy() {
       if (!REPORT) { status('먼저 점검 시작'); return; }
@@ -351,6 +414,7 @@
       host: host, status: status,
       count: function () { if (el.count && el.count.isConnected) el.count.textContent = LOG.length; },
       result: function (t) { el.out.value = t; },
+      step: function () { el.step.textContent = (STEP < STEPS.length ? '다음: ' + STEPS[STEP] : '끝') + (LOGFULL ? ' · 기록 가득 (한 단계 40건까지)' : ''); },
       show: function () { if (!host.isConnected) (document.body || document.documentElement).appendChild(host); el.body.classList.remove('hid'); }
     };
   })();

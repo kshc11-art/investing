@@ -2880,6 +2880,13 @@ var SUB = '/api/v1/subtree', PROPS = '/api/v1/object-properties', CALL = '/api/v
 function call(p) { return fetch(p, {headers: {'Authorization': 'Bearer ' + TOKEN}}).then(function (r) { return r.json(); }); }
 document.addEventListener('DOMContentLoaded', function () {
   call(SUB + '?path=/Evil/Engine/Patch/Chain');
+  // sockets the editor opened before the probe: one kept in a global (after many library globals), one hidden in a closure
+  for (var gi = 0; gi < 200; gi++) window['libv' + gi] = 'v' + gi;
+  window.edSock = new WebSocket('ws://' + location.host + '/ws-old');
+  var hid = new WebSocket('ws://' + location.host + '/ws-hidden');
+  window.tokSock = new WebSocket('ws://' + location.host + '/ws-tok/abcdef0123456789abcdef01?sid=SIDVALUE12');
+  document.getElementById('flood').onclick = function () { for (var i = 0; i < 400; i++) fetch('/api/v1/f/' + i); };
+  document.getElementById('oldsend').onclick = function () { hid.send(JSON.stringify({get: '/Evil/Engine/Patch/Amp'})); };
   document.getElementById('sel').onclick = function () { call(PROPS + '?path=/Evil/Engine/Patch/Amp'); };
   document.getElementById('knob').onclick = function () { fetch(PROPS + '?path=/Evil/Engine/Patch/Amp', {method: 'PUT', headers: {'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json'}, body: JSON.stringify({Bass: 0.45})}); };
   document.getElementById('sock').onclick = function () { var ws = new WebSocket('ws://' + location.host + '/ws'); ws.onopen = function () { ws.send(JSON.stringify({sub: '/Evil/Engine/Patch/Chain'})); ws.send('hello wifi_pass: hunter2 bpm=120'); }; };
@@ -2887,7 +2894,12 @@ document.addEventListener('DOMContentLoaded', function () {
     var a = new XMLHttpRequest(); a.open('GET', PROPS + '?path=/Evil/Engine/Patch/Drive'); a.setRequestHeader('Authorization', 'Bearer ' + TOKEN); a.responseType = 'json'; a.send();
     var b = new XMLHttpRequest(); b.open('PUT', PROPS + '?path=/Evil/Engine/Patch/Drive'); b.setRequestHeader('Authorization', 'Bearer ' + TOKEN); b.send('gain=0.7&wifi_key=hunter2');
   };
-  document.getElementById('qtok').onclick = function () { fetch(SUB + '?path=/Evil/Engine/Patch/Chain&token=' + TOKEN, {headers: {'Authorization': 'Bearer ' + TOKEN}}); };
+  document.getElementById('qtok').onclick = function () {
+    fetch(SUB + '?path=/Evil/Engine/Patch/Chain&token=' + TOKEN, {headers: {'Authorization': 'Bearer ' + TOKEN}});
+    fetch('/api/v1/rig/info?access=ACCESSV77&ticket=TICKETV88', {headers: {'Authorization': 'Bearer ' + TOKEN}});
+    window.tokSock.send('ping');
+    new WebSocket('ws://' + location.host + '/ws-new', ['chat', 'tokABCDEF0123456789XYZ0123456789ABCDEFGHIJ']);
+  };
   document.getElementById('compat').onclick = function () {
     var c = window.__compat = {};
     var ws = new WebSocket('ws://' + location.host + '/ws2');
@@ -2903,7 +2915,7 @@ document.addEventListener('DOMContentLoaded', function () {
 """ % MOCK_TOKEN
 
 
-def mock_device(ctx, seen, csp=False):
+def mock_device(ctx, seen, csp=False, ws_routes=None):
     """A stand-in for the Flex Prime Remote Editor and its API (22 doc 1: /api/v1 reflection paths, values 0~1):
     the API answers only with the editor's Bearer token and holds Wi-Fi and account values the probe must mask."""
     import urllib.parse as up
@@ -2919,7 +2931,7 @@ def mock_device(ctx, seen, csp=False):
             h["X-Session-Id"] = "SESSIONVAL9"
             return route.fulfill(status=200, content_type="text/html", headers=h, body=(
                 "<!doctype html><html><head><meta charset='utf-8'><title>HeadRush Remote 192.168.0.23</title><script src='/static/app.js'></script></head>"
-                "<body><div id='app'>Mock Editor</div><button id='sel'>sel</button><button id='knob'>knob</button><button id='sock'>sock</button><button id='form'>form</button><button id='xhr'>xhr</button><button id='qtok'>qtok</button><button id='compat'>compat</button></body></html>"))
+                "<body><div id='app'>Mock Editor</div><button id='sel'>sel</button><button id='knob'>knob</button><button id='sock'>sock</button><button id='form'>form</button><button id='xhr'>xhr</button><button id='qtok'>qtok</button><button id='compat'>compat</button><button id='oldsend'>oldsend</button><button id='flood'>flood</button></body></html>"))
         if u.path == "/static/app.js":
             return route.fulfill(status=200, content_type="application/javascript", body=MOCK_APP)
         if not u.path.startswith("/api/v1"):
@@ -2946,6 +2958,8 @@ def mock_device(ctx, seen, csp=False):
                                           body=open(os.path.join(ROOT, "web", "flexrig-probe.js"), encoding="utf-8").read()))
 
     def ws(w):
+        if ws_routes is not None:
+            ws_routes[up.urlsplit(w.url).path] = w
         w.on_message(lambda m: w.send(json.dumps({"path": "/Evil/Engine/Patch/Chain", "value": 0.5, "user": "acct-owner-77"})))
     ctx.route_web_socket(re.compile(r"^ws://headrushflexprime\.local/"), ws)
 
@@ -2961,6 +2975,11 @@ def w33(browser, kw):
     page.goto(URL + "#remote")
     page.wait_for_timeout(200)
     short, long_ = page.input_value("#remshort"), page.input_value("#remlong")
+    steps = ['블록 추가 (빈 칸에)', '모델 바꾸기', '그 블록 빼기', '다른 블록 켜기/끄기', '노브 하나 돌리기', '다른 이름 저장 TST-PROBE', '다시 TST-PROBE로 저장', '다른 Rig 불러오기']
+    vt = page.inner_text("#view")
+    pos = [vt.find(x) for x in steps]
+    ok(all(p >= 0 for p in pos) and pos == sorted(pos) and all(x in vt for x in ("곡 Rig에 저장하지 않음", "headrushflexprime.local/api/v1", "덮어쓰기를 물었는지", "같은 단계로 다시 열림")),
+       "W33 the guide lists the 8 capture steps in order, the TST-PROBE rule and the light-page run (%s)" % pos)
     ok(short.startswith("javascript:") and "flexrig-probe.js?v=" in short and all(ord(c) < 128 for c in short + long_) and "#" not in short + long_,
        "W33 both bookmarks are ASCII javascript: URLs without a raw # (%d, %d chars)" % (len(short), len(long_)))
     ok(page.evaluate("c => { try { new Function(c); return true; } catch (e) { return e.message; } }", up.unquote(long_[11:])) is True,
@@ -2988,13 +3007,17 @@ def w33(browser, kw):
 
     seen = []
     ctx = browser.new_context(**kw)
-    mock_device(ctx, seen)
+    wsr = {}
+    mock_device(ctx, seen, ws_routes=wsr)
     page = ctx.new_page()
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto("http://headrushflexprime.local/")
     page.wait_for_timeout(300)
     page.evaluate(up.unquote(short[11:]))
     page.wait_for_selector("[data-a=run]", timeout=5000)
+    page.click("#oldsend")
+    page.wait_for_timeout(200)
+    wsr["/ws-old"].send(json.dumps({"push": "/Evil/Engine/Patch/Chain", "value": 0.25}))
     page.click("#sel")
     page.click("#knob")
     page.click("#sock")
@@ -3008,6 +3031,26 @@ def w33(browser, kw):
     ok(compat == {"inst": True, "consts": True, "bin": True, "ab": True, "req": True},
        "W33 the editor still works under the hooks: instanceof WebSocket, its constants, binary frames, XHR arraybuffer, fetch(Request) (%s)" % compat)
     ok(page.inner_text("[data-k=count]") not in ("", "0"), "W33 the panel counts the editor's requests (%s)" % page.inner_text("[data-k=count]"))
+    # the scripted capture: fold, do each step in the editor, tap 완료 after each (22 doc 3.2, Fable #1)
+    page.click("[data-a=fold]")
+    page.click("[data-a=mark]")
+    label1 = page.inner_text("[data-k=step]")
+    page.click("#knob")
+    page.wait_for_timeout(150)
+    page.click("[data-a=mark]")
+    page.click("#knob")
+    page.wait_for_timeout(150)
+    page.click("[data-a=mark]")
+    page.click("#flood")
+    page.wait_for_timeout(800)
+    page.click("[data-a=mark]")
+    label_full = page.inner_text("[data-k=step]")
+    page.click("#knob")
+    page.wait_for_timeout(150)
+    for _ in range(6):
+        page.click("[data-a=mark]")
+    label_end = page.inner_text("[data-k=step]")
+    page.click("[data-a=fold]")
     n_before = len(seen)
     page.click("[data-a=run]")
     page.click("[data-a=run]")  # a double tap must not start a second read test
@@ -3018,7 +3061,7 @@ def w33(browser, kw):
     ok(rep["probe"] == "flexrig-probe " + probe_version(), "W33 report names the probe and its version (%s)" % rep["probe"])
     ok(probe_reqs and all(m == "GET" for m, p in probe_reqs) and not any(p.endswith("object-method") for m, p in probe_reqs),
        "W33 the probe sends only GET, never object-method (%s)" % sorted(set(probe_reqs))[:6])
-    leak = [s for s in ("hunter2", "MyHomeNet", "me@example.com", "acct-owner-77", "SECRETCOOKIE123", "192.168.0.23", "a4:5e:60", "owner@x.com", "SESSIONVAL9", MOCK_TOKEN, MOCK_TOKEN[:20]) if s in text]
+    leak = [s for s in ("hunter2", "MyHomeNet", "me@example.com", "acct-owner-77", "SECRETCOOKIE123", "192.168.0.23", "a4:5e:60", "owner@x.com", "SESSIONVAL9", "SIDVALUE12", "abcdef0123456789abcdef01", "tokABCDEF0123456789XYZ", "ACCESSV77", "TICKETV88", MOCK_TOKEN, MOCK_TOKEN[:20]) if s in text]
     ok(not leak, "W33 no Wi-Fi, account, cookie, token or IP value in the report %s" % leak)
     meta = [p for m, p in probe_reqs if p == "/api/v1/object-meta"]
     ok(len(meta) == 2, "W33 a double tap runs the read test once (object-meta: 401 then the editor's header = 2 requests, got %d)" % len(meta))
@@ -3048,6 +3091,22 @@ def w33(browser, kw):
     ok(api.get("/api/v1/subtree", {}).get("status") == 401 and "/api/v1/object-properties" in api and "/api/v1/object-method" not in api,
        "W33 an endpoint found in the code is read when it looks like a read; object-method is never tried")
     tr = rep["traffic"]
+    marks = [x for x in tr if x["kind"] == "mark"]
+    ok(label1 == "다음: 모델 바꾸기" and [m["i"] for m in marks] == list(range(1, 9)) and marks[0]["step"] == "블록 추가 (빈 칸에)"
+       and marks[-1]["step"] == "다른 Rig 불러오기" and label_end.startswith("끝") and rep.get("steps") == {"done": 8, "of": 8},
+       "W33 step marks: 완료 moves to the next step, stops at 8 with '끝' (%r, %r, %s)" % (label1, label_end, rep.get("steps")))
+    puts = [x for x in tr if x["kind"] == "fetch" and x["method"] == "PUT"]
+    ok(len(set(x.get("step") for x in puts)) >= 2, "W33 the same request in two steps is kept for each step (%s)" % [x.get("step") for x in puts])
+    ok(rep.get("logFull") is True and len(tr) <= 9 * 40 + 8 and any(m["i"] == 4 for m in marks) and "기록 가득" in label_full
+       and any(x.get("step") == "노브 하나 돌리기" for x in puts) and any(x.get("step") == "시작 전" for x in puts),
+       "W33 each step has its own room: a flood in one step leaves the next step recorded, the step row says the log filled (%d entries, %r)" % (len(tr), label_full))
+    seenws = {x["url"]["path"]: x for x in tr if x["kind"] == "ws-seen"}
+    ok(seenws.get("/ws-old", {}).get("how") == "global" and any(x["kind"] == "ws-recv" and x["n"] == seenws["/ws-old"]["n"] and "/Evil/Engine/Patch/Chain" in (x["msg"].get("paths") or []) for x in tr),
+       "W33 a socket opened before the probe and kept in a global is found and its pushes recorded")
+    ok(seenws.get("/ws-hidden", {}).get("how") == "send" and any(x["kind"] == "ws-send" and x["n"] == seenws["/ws-hidden"]["n"] for x in tr),
+       "W33 a socket opened before the probe is found when it sends")
+    ok(len([x for x in tr if x["kind"] == "ws-send" and (x["msg"].get("json") or {}).get("sub")]) == 1 and all(w in rep.get("wsNote", "") for w in ("보낼 때", "받기만", "iframe")),
+       "W33 sends are recorded once per send; the report says what an earlier socket can hide")
     put = [x for x in tr if x["kind"] == "fetch" and x["method"] == "PUT"]
     ok(put and put[0]["sent"]["json"] == {"Bass": 0.45} and any(h.startswith("Authorization: Bearer …(") for h in put[0]["headers"]),
        "W33 the editor's PUT is recorded with its body shape and the header scheme only")
@@ -3072,8 +3131,10 @@ def w33(browser, kw):
        "W33 the editor keeps running under the panel")
     page.click("[data-a=copy]")
     ok("복사" in page.inner_text("[data-k=status]"), "W33 copy answers (%r)" % page.inner_text("[data-k=status]"))
+    page.click("[data-a=close]")
     page.evaluate(up.unquote(short[11:]))
-    ok(page.locator("#__flexrig_probe").count() == 1, "W33 tapping the bookmark again shows the same panel")
+    ok(page.locator("#__flexrig_probe").count() == 1 and page.inner_text("[data-k=step]").startswith("끝"),
+       "W33 after 닫기 the bookmark shows the same panel at the same step")
     # the long bookmark carries the whole probe
     page2 = ctx.new_page()
     page2.goto("http://headrushflexprime.local/")
@@ -3081,6 +3142,21 @@ def w33(browser, kw):
     page2.evaluate(up.unquote(long_[11:]))
     ok(page2.evaluate("window.__flexrigProbe && window.__flexrigProbe.version") == probe_version() and page2.locator("[data-a=run]").count() == 1,
        "W33 the long bookmark opens the same panel without loading anything")
+    # the light page: the same address without the official editor (22 doc 3.2: first choice for the remote)
+    n_light = len(seen)
+    page3 = ctx.new_page()
+    page3.on("pageerror", lambda e: errs.append(str(e)))
+    page3.goto("http://headrushflexprime.local/api/v1")
+    page3.wait_for_timeout(300)
+    page3.evaluate(up.unquote(short[11:]))
+    page3.wait_for_selector("[data-a=run]", timeout=5000)
+    page3.click("[data-a=run]")
+    page3.wait_for_function("() => { const h = document.getElementById('__flexrig_probe'); const s = h && h.shadowRoot && h.shadowRoot.querySelector('[data-k=status]'); return s && /^끝/.test(s.textContent); }", timeout=30000)
+    r2 = json.loads(page3.input_value("textarea[data-k=out]"))
+    lsub = {a["url"]: a for a in r2["api"]}.get("/api/v1/subtree?path=/Evil/Engine/Patch/Chain", {})
+    ok(r2["page"]["path"] == "/api/v1" and "json" in (r2["page"].get("contentType") or "") and lsub.get("retry") and lsub["retry"][-1]["status"] == 200
+       and "hr_token" in lsub["retry"][-1]["with"] and all(m == "GET" for m, p in seen[n_light:]),
+       "W33 the light page: the panel opens on the JSON page and the API answers with the stored token (%s)" % r2["page"].get("contentType"))
     ctx.close()
     # a page that blocks outside scripts: the short bookmark says so instead of doing nothing
     ctx = browser.new_context(**kw)

@@ -428,7 +428,7 @@
      "id": "H-16",
      "t": "Wi-Fi 점검 책갈피로 기기 API 읽기 (쓰기 금지)",
      "cells": [
-      "아이폰 사파리: 공식 편집기(headrushflexprime.local)에서 책갈피 'Flex Rig 점검'으로 /api/v1 읽기 전용 조회 → 결과 JSON을 대화에 (웹 Rig › Wi-Fi 점검 · Core에서 관찰된 API [커뮤니티 S12·S88] · 쓰기 시험 금지)",
+      "아이폰 사파리: 공식 편집기(headrushflexprime.local)에서 책갈피 'Flex Rig 점검' → 점검 시작 → 접고 판 머리 순서 8단계(블록 추가·모델 바꾸기·빼기·켜기/끄기·노브·TST-PROBE로 저장 두 번·다른 Rig 불러오기)를 공식 편집기에서 하며 완료 → 다시 점검 → 결과 JSON을 대화에 · /api/v1 페이지에서 한 번 더 (웹 Rig › Wi-Fi 점검 · 점검은 읽기만, 저장은 TST-PROBE로만 [커뮤니티 S12·S88])",
       "22 3.1"
      ]
     },
