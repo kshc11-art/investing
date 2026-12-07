@@ -62,6 +62,10 @@ W28 v0.15.4 no chord line on the stage (section list keeps it); the tab cursor k
     notes on the simple tab and on the score
 W29 v0.15.5 Motion (vendored mini): route enter, sheet spring, tab panes, Tone Lab block FLIP; no inline transform
     left on #view (fixed layers stay right) even after interrupted routes; nothing moves under reduced motion
+W30 v0.15.6 external review: the sheet keeps Tab inside and gives focus back, the stage keeps focus on 다음 and
+    ignores a held key, the switch words follow the device settings in use, a malformed tab JSON is a message (old tab
+    kept), a zip with a bad JSON leaves the stored score alone, a loop longer than the audio goes round, everyday
+    search words, the zoom option, dim7 in harmonic minor, CSV cells that start with = stay text
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -2317,6 +2321,167 @@ def w8(browser, name, shots):
         ctx.close()
 
 
+def w30(browser, kw):
+    """v0.15.6: findings of the external review (Investing_HTML_Review v0.1.0) that held up on v0.15.5."""
+    import io
+    import zipfile
+    v3 = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {"H-02": {"st": "fail", "t": "2026-12-01 10:00:00", "note": "=HYPERLINK(1)"}}, "diag": {}, "lvl": {}, "bpm": {},
+          "ui": {"devg": "P|B|T|1|0"}, "perf": {}, "prac": {}, "ts": {}}
+    ctx = browser.new_context(**kw)
+    ctx.add_init_script("try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('flexrig.v3', %s);localStorage.setItem('flexrig.tp', '{\"count\":false,\"click\":false}')}}catch(e){}" % json.dumps(json.dumps(v3)))
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    # A02: block sheet from the keyboard
+    go(page, "#rig--LEMON")
+    page.focus("[data-block] >> nth=0")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(400)
+    inside = "() => document.getElementById('sheet').contains(document.activeElement)"
+    ok(page.evaluate(inside), "W30 sheet takes the focus")
+    ok(page.evaluate("document.getElementById('view').hasAttribute('inert')"), "W30 page behind the sheet is inert")
+    for _ in range(3):
+        page.keyboard.press("Shift+Tab")
+    ok(page.evaluate(inside), "W30 Shift+Tab stays inside the sheet")
+    for _ in range(12):
+        page.keyboard.press("Tab")
+    ok(page.evaluate(inside), "W30 Tab stays inside the sheet")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+    ok(page.evaluate("() => !!document.activeElement.closest('[data-block]') && !document.getElementById('view').hasAttribute('inert')"),
+       "W30 Escape gives the focus back to the block that opened the sheet (%s)" % page.evaluate("document.activeElement.outerHTML.slice(0, 60)"))
+    # P01: virtual device set to On Press: the timing words follow it, and the stage says so
+    go(page, "#play--LEMON")
+    pos = page.inner_text("#stage .pos")
+    ok("가상 기기 설정" in pos and "On Press" in pos, "W30 stage names the switch settings in use (%r)" % pos)
+    words = []
+    for _ in range(12):
+        words.append(page.inner_text("#stage .press"))
+        if page.locator("[data-pnext]").is_disabled():
+            break
+        page.click("[data-pnext]")
+    allw = " ".join(words)
+    ok("뗄 때" not in allw and "밟는 순간" in allw, "W30 press rows say On Press timing, not the rig design's On Release")
+    # A03 + P03: keyboard on the stage (another rig first: the stage starts again at the first section)
+    go(page, "#play--YOU")
+    go(page, "#play--LEMON")
+    page.focus("[data-pnext]")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(150)
+    ok(page.evaluate("document.activeElement.hasAttribute('data-pnext')"), "W30 focus stays on 다음 after the stage redraws (%s)" % page.evaluate("document.activeElement.tagName"))
+    p0 = page.inner_text("#stage .pos").split(" / ")[0]
+    page.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', repeat: true, bubbles: true}))")
+    page.wait_for_timeout(100)
+    ok(page.inner_text("#stage .pos").split(" / ")[0] == p0, "W30 a held (repeating) key does not step")
+    # T01: malformed tab JSON is a message, the loaded tab stays
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "sample.json", "mimeType": "application/json", "buffer": json.dumps(tab_sample()).encode("utf-8")}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    bad = tab_sample()
+    bad["tracks"]["Lead"][1]["events"][0]["notes"] = {"string": 6, "fret": 0}
+    page.set_input_files("#tpjson2", files=[{"name": "bad.json", "mimeType": "application/json", "buffer": json.dumps(bad).encode("utf-8")}]) if page.locator("#tpjson2").count() else None
+    if not page.locator("#tpjson2").count():
+        page.click("[data-tp=sheet]")
+        page.wait_for_timeout(200)
+        page.set_input_files("#tpjson2", files=[{"name": "bad.json", "mimeType": "application/json", "buffer": json.dumps(bad).encode("utf-8")}])
+    page.wait_for_timeout(400)
+    msg = page.inner_text("#tpmsg")
+    ok("notes" in msg and "2마디" in msg and "이전 채보 그대로" in msg, "W30 notes that are not a list: message with bar and field (%r)" % msg)
+    ok(page.locator(".tp-m").count() > 0, "W30 the loaded tab stays on screen")
+    ok(not errs, "W30 no exception from the malformed JSON: %s" % errs[:2])
+    # T03: zip with a good JSON + score, then a zip with a bad JSON + another score: the first score stays stored
+    def zipped(j, xname):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("pkg/song.json", json.dumps(j))
+            z.writestr("pkg/" + xname, tab_sample_xml())
+        return buf.getvalue()
+    go(page, "#tab")
+    go(page, "#tab--ANNIE")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "a.zip", "mimeType": "application/zip", "buffer": zipped(tab_sample(), "first.musicxml")}])
+    page.wait_for_selector(".tp-m, #tpat", timeout=8000)
+    page.wait_for_timeout(500)
+    ok("first.musicxml" in page.inner_text("#tpmsg"), "W30 the message names the files taken from the zip (%r)" % page.inner_text("#tpmsg"))
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(200)
+    page.set_input_files("#tpjson2", files=[{"name": "b.zip", "mimeType": "application/zip", "buffer": zipped(bad, "second.musicxml")}])
+    page.wait_for_timeout(600)
+    go(page, "#tab")
+    go(page, "#tab--ANNIE")
+    page.wait_for_timeout(600)
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(200)
+    sh = page.inner_text("#sheet")
+    ok("first.musicxml" in sh and "second.musicxml" not in sh, "W30 a zip whose JSON fails leaves the stored score alone (%r)" % sh[:120])
+    page.keyboard.press("Escape")
+    # loop longer than the audio: two bars at 120 BPM = 4 s, audio 3.7 s, loop the section
+    two = {"tempo_bpm": 120, "time_signature": [4, 4], "tracks": {"Lead": [{"measure": i + 1, "section": "Intro", "events": [{"duration_eighths": 8, "notes": [{"string": 6, "fret": 0}]}]} for i in range(2)]}}
+    go(page, "#tab")
+    go(page, "#tab--HYSTERIA")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "two.json", "mimeType": "application/json", "buffer": json.dumps(two).encode("utf-8")}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(200)
+    page.set_input_files("#tpaud2", files=[{"name": "short.wav", "mimeType": "audio/wav", "buffer": silent_wav(3.7)}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.wait_for_timeout(500)
+    page.click("[data-tp=loop]")
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(4800)
+    st = page.evaluate("() => { const a = document.getElementById('tpaudio'); return [a.paused, a.currentTime, document.getElementById('tpmsg').textContent]; }")
+    ok(st[0] is False and st[1] < 2.5 and "음원이 반복 구간" in st[2], "W30 loop longer than the audio goes round at the audio end (%s)" % st)
+    page.click("[data-tp=play]")
+    # S01: everyday words
+    go(page, "#find")
+    page.fill("#q", "소리가 안 나요")
+    page.wait_for_timeout(200)
+    n1 = page.locator("#results li").count()
+    page.fill("#q", "무음")
+    page.wait_for_timeout(200)
+    n2 = page.locator("#results li").count()
+    ok(n1 > 0 and n1 == n2, "W30 '소리가 안 나요' finds what '무음' finds (%d, %d)" % (n1, n2))
+    page.fill("#q", "와미")
+    page.wait_for_timeout(200)
+    w1_ = page.locator("#results li").count()
+    page.fill("#q", "wham")
+    page.wait_for_timeout(200)
+    ok(w1_ == page.locator("#results li").count() and w1_ > 0, "W30 와미 and Wham find the same (%d)" % w1_)
+    page.fill("#q", "zzqq 없는말")
+    page.wait_for_timeout(200)
+    ok("증상은 짧게" in page.inner_text("#results"), "W30 no result suggests shorter words")
+    # A01: zoom option
+    go(page, "#home")
+    page.click("[data-zoom]")
+    ok("user-scalable=no" not in page.get_attribute("meta[name=viewport]", "content") and page.evaluate("document.documentElement.classList.contains('zoomok')"),
+       "W30 the zoom option lifts the viewport lock")
+    page.click("[data-zoom]")
+    ok("user-scalable=no" in page.get_attribute("meta[name=viewport]", "content"), "W30 and puts it back")
+    # fretboard: harmonic minor vii is a diminished seventh
+    go(page, "#learn--fb")
+    page.select_option("#fbkind", "hmin")
+    page.click("[data-fb=root][data-a='9']")
+    dia = " ".join(page.inner_text(".fb-dia-chips").split())
+    ok("vii° G♯dim7" in dia, "W30 A harmonic minor vii = G♯dim7 (%s)" % dia)
+    page.click("[data-fb=go][data-a^='chord:8:dim7:']")
+    tones = " ".join(page.inner_text(".fb-tones").split())
+    ok(tones == "G♯ R B ♭3 D ♭5 F ♭♭7", "W30 G♯dim7 spelled with F (%s)" % tones)
+    # D01 + CSV
+    go(page, "#diag--records")
+    txt = page.inner_text("#view")
+    ok("빠짐:" in txt and "남음:" in txt, "W30 backup and reset say what they leave out")
+    page.click("[data-export=csv]")
+    ok("\"'=HYPERLINK(1)\"" in page.input_value("#exportbox"), "W30 a CSV cell that starts with = is kept as text")
+    # contrast of the current footswitch name on the stage
+    go(page, "#play--LEMON")
+    ok(page.evaluate("getComputedStyle(document.querySelector('.press .fsr i.cur b, .press .fsr i.go b')).opacity") == "1", "W30 current/next switch label at full strength")
+    ok(not errs, "W30 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def main():
     names = "chromium,webkit"
     for a in sys.argv[1:]:
@@ -2324,6 +2489,7 @@ def main():
             names = a.split("=", 1)[1]
     shots = "--shots" in sys.argv
     R = rigs()
+    ran = []
     with sync_playwright() as p:
         for name in names.split(","):
             try:
@@ -2331,6 +2497,7 @@ def main():
             except Exception as e:
                 print("## %s: SKIP (%s)" % (name, str(e).split("\n")[0][:80]))
                 continue
+            ran.append(name)
             print("## %s %s" % (name, browser.version))
             kw = {"viewport": {"width": 390, "height": 844}, "has_touch": True}
             ctx = browser.new_context(**kw)
@@ -2372,9 +2539,16 @@ def main():
             w27(browser, kw)
             w28(browser, kw)
             w29(browser, kw)
+            w30(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
+    # a run where no browser started, or nothing was checked, is not a pass
+    if not ran:
+        FAILS.append("no browser engine ran (%s)" % names)
+    elif COUNT[0] == 0:
+        FAILS.append("no assertions ran")
+    print("\nengines: %s" % (", ".join(ran) or "none"))
     print("\n%d assertions, %d failed" % (COUNT[0], len(FAILS)))
     for f in FAILS[:40]:
         print("- " + f)

@@ -320,6 +320,7 @@ details.tut-src{margin:18px 0 6px}details.tut-src>summary{font-size:14px;font-we
 .press .fsr i small{font:700 clamp(14px,2.1vh,18px)/1.05 var(--cond);letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .press .fsr i.cur{background:color-mix(in srgb,var(--fc,#2a2826) 58%,#151412);color:var(--fim,var(--fi,#fff))}
 .press .fsr i.go{background:var(--fc);color:var(--fi,#fff);box-shadow:0 0 0 2px #fff,0 0 18px var(--fc)}
+.press .fsr i.cur b,.press .fsr i.go b{opacity:1}
 .press .fsr i.hold{box-shadow:0 0 0 2px var(--amber);outline:2px dashed var(--amber);outline-offset:3px}
 .press .what{min-width:0}
 .press .what b{display:block;font-size:clamp(19px,3.1vh,28px);line-height:1.2;color:#fff}
@@ -674,6 +675,7 @@ a.devexit{display:none}
 .ev{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;line-height:1.3;padding:0;border:0;background:none;color:var(--mut);white-space:nowrap;vertical-align:baseline}
 .ev::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
 a.ev{text-decoration:underline;text-decoration-color:transparent;text-underline-offset:2px}
+.small a:not([class]),.mut a:not([class]){text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
 a.ev:active,a.ev:hover{text-decoration-color:currentColor}
 .ev-o{color:#93b9ff}.ev-d{color:#c4b5ff}.ev-c{color:#f3bd62}.ev-h{color:#ff9a90}.ev-u{color:var(--mut)}
 .ev-u::before{background:none;box-shadow:inset 0 0 0 1px currentColor}
@@ -1101,7 +1103,7 @@ a.chip{color:var(--ink)}
 .fb-head b{font-size:20px}
 .fb-tones .chip{color:var(--mut)}.fb-tones .chip b{color:var(--ink)}
 .fb-tones .chip.r{background:var(--sel-soft)}.fb-tones .chip.r b{color:var(--sel)}
-.chips button.chip{min-height:44px;border:0;font:inherit;font-size:14px;cursor:pointer}
+.chips button.chip{min-height:44px;min-width:44px;justify-content:center;border:0;font:inherit;font-size:14px;cursor:pointer}
 .fb-ctl{margin:8px 0}.fb-ctl .seg{margin:0;flex:1 1 auto}
 .fb-win-row{margin:0 0 8px}.fb-win-row .btn[aria-pressed=true]{background:var(--sel);color:var(--sel-ink)}
 .fb-wl{min-width:76px;text-align:center;font-variant-numeric:tabular-nums}
@@ -1148,6 +1150,8 @@ a.chip{color:var(--ink)}
 .tp-m .stc{fill:var(--ink2)}
 /* app-like shell (v0.15.2): the page stays put like an app; text size is a setting instead of pinch zoom */
 html{touch-action:pan-x pan-y;overflow-x:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+html.zoomok{touch-action:manipulation}
+#view:focus{outline:none}
 input,select,textarea{font-size:max(16px,1em)}
 body:not(.tabmode):not(.playing):not(.wide) #view{zoom:var(--uiz,1)}
 .stage .now{zoom:var(--uiz,1)}

@@ -397,11 +397,29 @@
       return a;
     } catch (e) { return null; }
   }
-  var SHEETA = null;
+  // A control is found again after a redraw by its id or all its data-* attributes (the node itself is replaced).
+  function fKey(el) {
+    if (!el || !el.getAttribute) return null;
+    if (el.id) return [['id', el.id]];
+    var k = [].filter.call(el.attributes, function (a) { return /^data-/.test(a.name); }).map(function (a) { return [a.name, a.value]; });
+    return k.length ? k : null;
+  }
+  function fFind(root, k) {
+    if (!k) return null;
+    if (k[0][0] === 'id') return document.getElementById(k[0][1]);
+    return [].filter.call(root.querySelectorAll('[' + k[0][0] + ']'), function (x) { return !x.disabled && k.every(function (p) { return x.getAttribute(p[0]) === p[1]; }); })[0] || null;
+  }
+  function fGo(el) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
+  // While the sheet is open the page behind it is inert (no Tab, no screen reader); on close the focus goes back
+  // to the control that opened it, or the same control redrawn, or the screen.
+  var SHEETA = null, SHEETRET = null, SHEETBG = ['.hdr', '#storewarn', '#view', '.tabs'];
+  function sheetBg(on) { SHEETBG.forEach(function (q) { var e = $(q); if (e) { if (on) e.setAttribute('inert', ''); else e.removeAttribute('inert'); } }); }
   function openSheet(title, html) {
+    var s = $('#sheet'), M = mo(), ae = document.activeElement;
+    if (!s.classList.contains('open') || s.classList.contains('closing')) SHEETRET = ae && ae !== document.body && !s.contains(ae) ? { el: ae, k: fKey(ae) } : null;
     $('#sheetttl').textContent = title;
     $('#sheetbody').innerHTML = html;
-    var s = $('#sheet'), M = mo();
+    sheetBg(true);
     if (SHEETA) { try { SHEETA.stop(); } catch (e) { /* done */ } SHEETA = null; }
     s.classList.remove('closing'); s.classList.add('open'); s.setAttribute('aria-hidden', 'false');
     if (M) {
@@ -413,6 +431,12 @@
   function closeSheet() {
     var s = $('#sheet'), M = mo(), open = s.classList.contains('open') && !s.classList.contains('closing');
     s.setAttribute('aria-hidden', 'true');
+    sheetBg(false);
+    if (open) {
+      var r = SHEETRET, view = $('#view'), t = r && r.el && r.el.isConnected && !r.el.disabled ? r.el : (r ? fFind(view, r.k) : null);
+      SHEETRET = null;
+      if (s.contains(document.activeElement) || document.activeElement === document.body) fGo(t || view);
+    }
     if (!M || !open) { s.classList.remove('open', 'closing'); return; }
     s.classList.add('closing'); // clicks pass through while it slides away
     // the backdrop ends a little after the panel: its style is cleared once the sheet is already hidden (no scrim flash)
@@ -422,7 +446,18 @@
     if (SHEETA && SHEETA.finished) SHEETA.finished.then(done, done); else done();
   }
   document.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) closeSheet(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
+  document.addEventListener('keydown', function (e) {
+    var s = $('#sheet');
+    if (!s.classList.contains('open') || s.classList.contains('closing')) return;
+    if (e.key === 'Escape') { closeSheet(); return; }
+    if (e.key !== 'Tab') return;
+    // keep Tab inside the sheet (browsers without inert)
+    var f = [].filter.call($('.pn', s).querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex]:not([tabindex="-1"])'), function (x) { return !x.disabled && x.getClientRects().length; });
+    if (!f.length) return;
+    var a = document.activeElement, first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && (a === first || !s.contains(a))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (a === last || !s.contains(a))) { e.preventDefault(); first.focus(); }
+  });
 
   // ------------------------------------------------------------ fw
   var FW = ['미확인', '5.2.0', '5.1.0', '5.0.1', '5.0.0', '4.1.1', '4.1.0', '4.0.0', '4.0 미만'];
@@ -539,6 +574,7 @@
       '<div class="hgrid"><div class="hc">' + ho(1, gear) + ho(2, nowrig) + ho(7, hp.setlist) + ho(8, hp.env) + '</div>' +
       '<div class="hc">' + ho(3, goals) + ho(4, safety) + ho(5, cue) + ho(6, hp.pend) + ho(9, hp.quick) + ho(10, hp.verify) + '</div></div>' +
       '<div class="seg zsel" role="group" aria-label="글자 크기">' + UIZ.map(function (z) { return '<button type="button" data-uiz="' + z[0] + '" aria-pressed="' + (uizNow() === z[0]) + '">글자 ' + z[1] + '</button>'; }).join('') + '</div>' +
+      '<p class="row"><button type="button" class="btn sm" data-zoom="1" aria-pressed="' + zoomOk() + '">두 손가락 확대 허용</button><span class="small mut">끄면 앱처럼 고정 · 켜면 브라우저 확대</span></p>' +
       '<p class="small mut">매뉴얼 v' + esc(D.meta.version) + ' · 데이터: Rig ' + D.meta.counts.rigs + ', 체크 ' + D.meta.counts.checks + ', 문제 해결 ' + D.meta.counts.troubles + ', 튜토리얼 ' + D.meta.counts.tutorials + ', 모델 ' + D.meta.counts.models + ', 기준 펌웨어 ' + D.meta.fwBase + '</p>';
   };
 
@@ -1291,8 +1327,23 @@
       '<p class="small mut">경로·Mix 블록 근거: <a ' + docHref('09_SIGNAL_CHAIN_ENGINEERING.md') + '>09 문서</a> · 07 문서 4장</p>';
   }
   // ------------------------------------------------------- app-like shell (v0.15.2)
-  ['gesturestart', 'gesturechange'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
-  var UIZ = [[1, '보통'], [1.12, '크게'], [1.25, '더 크게'], [1.4, '최대']];
+  // Fixed like an app by default (the owner's choice). "두 손가락 확대" lifts it for people who need page zoom (WCAG 1.4.4).
+  function zoomOk() { try { return localStorage.getItem('flexrig.zoom') === '1'; } catch (e) { return false; } }
+  function zoomApply(on) {
+    var m = document.querySelector('meta[name=viewport]');
+    if (m) m.setAttribute('content', 'width=device-width,initial-scale=1,' + (on ? '' : 'maximum-scale=1,user-scalable=no,') + 'viewport-fit=cover');
+    document.documentElement.classList.toggle('zoomok', on);
+  }
+  if (zoomOk()) zoomApply(true);
+  ['gesturestart', 'gesturechange'].forEach(function (n) { document.addEventListener(n, function (e) { if (!zoomOk()) e.preventDefault(); }, { passive: false }); });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-zoom]');
+    if (!b) return;
+    var on = !zoomOk();
+    try { localStorage.setItem('flexrig.zoom', on ? '1' : '0'); } catch (x) { /* this viewer only */ }
+    zoomApply(on); b.setAttribute('aria-pressed', String(on));
+  });
+  var UIZ =[[1, '보통'], [1.12, '크게'], [1.25, '더 크게'], [1.4, '최대']];
   function uizSet(z) { try { localStorage.setItem('flexrig.uiz', String(z)); } catch (e) { /* this viewer only */ } document.documentElement.style.setProperty('--uiz', z); }
   (function () { var z = 1; try { z = Number(localStorage.getItem('flexrig.uiz')) || 1; } catch (e) { /* default */ } if (z !== 1) document.documentElement.style.setProperty('--uiz', z); })();
   function uizNow() { return Number(getComputedStyle(document.documentElement).getPropertyValue('--uiz')) || 1; }
@@ -1714,7 +1765,7 @@
   // General music theory: no claim about any song's key.
   var FBNM = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'], FBNm = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'];
   var FBNAT = [0, 2, 4, 5, 7, 9, 11], FBSTR = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
-  var FBI = { R: [0, 1, 'R'], b2: [1, 2, '♭2'], 2: [2, 2, '2'], 9: [2, 2, '9'], b3: [3, 3, '♭3'], 3: [4, 3, '3'], 4: [5, 4, '4'], s4: [6, 4, '♯4'], b5: [6, 5, '♭5'], 5: [7, 5, '5'], b6: [8, 6, '♭6'], 6: [9, 6, '6'], b7: [10, 7, '♭7'], 7: [11, 7, '7'] };
+  var FBI = { R: [0, 1, 'R'], b2: [1, 2, '♭2'], 2: [2, 2, '2'], 9: [2, 2, '9'], b3: [3, 3, '♭3'], 3: [4, 3, '3'], 4: [5, 4, '4'], s4: [6, 4, '♯4'], b5: [6, 5, '♭5'], 5: [7, 5, '5'], b6: [8, 6, '♭6'], 6: [9, 6, '6'], b7: [10, 7, '♭7'], bb7: [9, 7, '♭♭7'], 7: [11, 7, '7'] };
   var FBSC = [
     ['mpent', '마이너 펜타토닉', 'R b3 4 5 b7', '록·블루스 솔로의 기본 다섯 음'],
     ['Mpent', '메이저 펜타토닉', 'R 2 3 5 6', '밝은 다섯 음: 컨트리·팝 솔로'],
@@ -1731,7 +1782,7 @@
     ['maj', '', '메이저', 'R 3 5'], ['min', 'm', '마이너', 'R b3 5'], ['5', '5', '파워 코드', 'R 5'],
     ['7', '7', '도미넌트 7', 'R 3 5 b7'], ['maj7', 'maj7', '메이저 7', 'R 3 5 7'], ['m7', 'm7', '마이너 7', 'R b3 5 b7'],
     ['sus2', 'sus2', 'sus2', 'R 2 5'], ['sus4', 'sus4', 'sus4', 'R 4 5'], ['add9', 'add9', 'add9', 'R 3 5 9'],
-    ['dim', 'dim', '디미니시', 'R b3 b5'], ['m7b5', 'm7♭5', '하프 디미니시', 'R b3 b5 b7']
+    ['dim', 'dim', '디미니시', 'R b3 b5'], ['m7b5', 'm7♭5', '하프 디미니시', 'R b3 b5 b7'], ['dim7', 'dim7', '디미니시 7', 'R b3 b5 bb7']
   ];
   // standard-tuning shapes, frets from the root fret, low string first (null = not played)
   var FBSH = {
@@ -1739,7 +1790,7 @@
     A: { maj: [null, 0, 2, 2, 2, 0], min: [null, 0, 2, 2, 1, 0], 5: [null, 0, 2, 2, null, null], 7: [null, 0, 2, 0, 2, 0], maj7: [null, 0, 2, 1, 2, 0], m7: [null, 0, 2, 0, 1, 0], sus2: [null, 0, 2, 2, 0, 0], sus4: [null, 0, 2, 2, 3, 0], add9: [null, 0, 2, 4, 2, 0], dim: [null, 0, 1, 2, 1, null], m7b5: [null, 0, 1, 0, 1, null] }
   };
   // scales that sit over a chord: [scale, root offset in semitones]
-  var FBFIT = { maj: [['maj', 0], ['Mpent', 0], ['lyd', 0]], min: [['min', 0], ['mpent', 0], ['dor', 0]], 5: [['mpent', 0], ['blues', 0], ['min', 0]], 7: [['mix', 0], ['blues', 0], ['Mpent', 0]], maj7: [['maj', 0], ['lyd', 0]], m7: [['dor', 0], ['mpent', 0], ['min', 0]], sus2: [['Mpent', 0], ['mix', 0]], sus4: [['mix', 0], ['Mpent', 0]], add9: [['maj', 0], ['Mpent', 0]], dim: [['hmin', 1]], m7b5: [['maj', 1], ['min', 10]] };
+  var FBFIT = { maj: [['maj', 0], ['Mpent', 0], ['lyd', 0]], min: [['min', 0], ['mpent', 0], ['dor', 0]], 5: [['mpent', 0], ['blues', 0], ['min', 0]], 7: [['mix', 0], ['blues', 0], ['Mpent', 0]], maj7: [['maj', 0], ['lyd', 0]], m7: [['dor', 0], ['mpent', 0], ['min', 0]], sus2: [['Mpent', 0], ['mix', 0]], sus4: [['mix', 0], ['Mpent', 0]], add9: [['maj', 0], ['Mpent', 0]], dim: [['hmin', 1]], m7b5: [['maj', 1], ['min', 10]], dim7: [['hmin', 1]] };
   var FBTUN = [['std', '표준', [40, 45, 50, 55, 59, 64], '대부분의 곡 · LEMON-DT도 줄은 표준(기기가 음을 내림)'], ['half', '반음 내림', [39, 44, 49, 54, 58, 63], '줄을 실제로 반음 내린 경우'], ['dropd', 'Drop D', [38, 45, 50, 55, 59, 64], 'ASSASSIN'], ['c6', '6번 현만 C', [36, 45, 50, 55, 59, 64], 'MOTP (20 문서 6장)']];
   var FB = { mode: 'scale', root: 9, sc: 'mpent', ch: 'm7', lab: 'iv', tun: 'std', win: -1, info: '', sp: null };
   (function () {
@@ -1861,7 +1912,7 @@
     return sc.map(function (s, i) {
       var t3 = (sc[(i + 2) % 7] - s + 12) % 12, t5 = (sc[(i + 4) % 7] - s + 12) % 12, t7 = (sc[(i + 6) % 7] - s + 12) % 12;
       var tri = t3 === 4 && t5 === 7 ? 'maj' : (t3 === 3 && t5 === 7 ? 'min' : (t3 === 3 && t5 === 6 ? 'dim' : (t3 === 4 && t5 === 8 ? 'aug' : '')));
-      var sev = { maj11: 'maj7', maj10: '7', min10: 'm7', dim10: 'm7b5' }[tri + t7] || '';
+      var sev = { maj11: 'maj7', maj10: '7', min10: 'm7', dim10: 'm7b5', dim9: 'dim7' }[tri + t7] || '';
       var acc = s - FBNAT[i], num = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][i];
       var rnum = (acc < 0 ? '♭' : (acc > 0 ? '♯' : '')) + (tri === 'min' || tri === 'dim' ? num.toLowerCase() : num) + (tri === 'dim' ? '°' : (tri === 'aug' ? '+' : ''));
       var type = sev || (FBCH.some(function (x) { return x[0] === tri; }) ? tri : '');
@@ -1891,7 +1942,7 @@
       if (fit.length) h += '<h3 class="sech">이 코드 위에서 쓰는 스케일</h3><p class="chips">' + fit.map(function (f) { var pc = (FB.root + f[1]) % 12, s = fbRow(FBSC, f[0]), nm = fbRootName(pc, fbSet('scale', s[0])); return '<button type="button" class="chip" data-fb="go" data-a="scale:' + pc + ':' + s[0] + ':' + esc(nm) + '">' + esc(nm + ' ' + s[1]) + '</button>'; }).join('') + '</p><p class="small mut">일반 화성 이론의 흔한 선택 · 곡마다 다름</p>';
     } else {
       var dia = fbDiatonic(N.set, N.rn);
-      if (dia.length) h += '<h3 class="sech">이 스케일로 만드는 코드</h3><p class="chips fb-dia-chips">' + dia.map(function (c) { return c.type ? '<button type="button" class="chip" data-fb="go" data-a="chord:' + c.pc + ':' + c.type + ':' + esc(c.name.replace(/(maj7|m7♭5|m7|7|m|dim)$/, '')) + '"><span class="mut">' + esc(c.rn) + '</span>&nbsp;' + esc(c.name) + '</button>' : '<span class="chip"><span class="mut">' + esc(c.rn) + '</span>&nbsp;' + esc(c.name) + '</span>'; }).join('') + '</p><p class="small mut">스케일 음을 한 칸씩 건너 쌓은 7음 코드 · 누르면 그 코드의 지판과 운지</p>';
+      if (dia.length) h += '<h3 class="sech">이 스케일로 만드는 코드</h3><p class="chips fb-dia-chips">' + dia.map(function (c) { return c.type ? '<button type="button" class="chip" data-fb="go" data-a="chord:' + c.pc + ':' + c.type + ':' + esc(c.name.replace(/(maj7|m7♭5|dim7|m7|7|m|dim)$/, '')) + '"><span class="mut">' + esc(c.rn) + '</span>&nbsp;' + esc(c.name) + '</button>' : '<span class="chip"><span class="mut">' + esc(c.rn) + '</span>&nbsp;' + esc(c.name) + '</span>'; }).join('') + '</p><p class="small mut">스케일 음을 한 칸씩 건너 쌓은 7음 코드 · 누르면 그 코드의 지판과 운지</p>';
       else h += '<p class="small mut">다섯·여섯 음 스케일: 코드보다 솔로 선율에 씀 · 같은 으뜸음의 ' + (fbMinorish(N.set) ? '마이너' : '메이저') + ' 스케일에서 몇 음을 뺀 것</p>';
     }
     return h;
@@ -4617,13 +4668,14 @@
       '<dt>튜토리얼</dt><dd>' + Object.keys(REC.tut).length + '건</dd><dt>음량 실측</dt><dd>' + Object.keys(REC.lvl).length + '건</dd></dl>' +
       '<p class="small mut">Claude 앱: 계정 저장소 (기기 간 공유) · 파일·브라우저: 그 브라우저에만 저장</p></div>' +
       '<div class="card"><h3>내보내기</h3><div class="seg" role="group" aria-label="형식">' + kinds.map(function (k) { return '<button type="button" data-export="' + k[0] + '" aria-pressed="' + (UI.exp === k[0]) + '">' + k[1] + '</button>'; }).join('') + '</div>' +
+      '<p class="small mut">들어감: 체크·측정·튜토리얼·음량·구간 고침·연습 설정 · 빠짐: 가상 기기 Rig(기기 > Rig 목록에서 하나씩 내보내기), 탭 연습 채보·음원·검토 결정, Tone Lab 체인·DI 파일 · 다른 기기에서는 그 파일을 다시 넣기</p>' +
       '<div class="row"><button type="button" class="btn pri" data-copy="1">복사</button><button type="button" class="btn" id="savefile" data-savefile="1"' + (canSaveFile() ? '' : ' hidden') + '>파일로 저장</button><span id="copymsg" class="small" role="status"></span></div>' +
       '<details style="margin-top:8px"><summary class="small">내용 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="exportbox" aria-label="내보내기 내용" style="width:100%;min-height:140px" readonly>' + esc(exportData(UI.exp)) + '</textarea></details></div>' +
       '<div class="card"><h3>가져오기</h3><input type="file" id="importfile" accept="application/json,.json" aria-label="JSON 기록 파일 선택">' +
       '<div class="field"><label for="importbox">또는 JSON 붙여넣기</label><textarea id="importbox" placeholder="{&quot;app&quot;:&quot;flexrig&quot;, ...}"></textarea></div><button type="button" class="btn" data-importtxt="1">붙여넣은 기록 가져오기</button>' +
       '<p class="small mut">같은 항목은 최근 기록 우선 · 형식 오류 항목은 건너뜀</p><p id="importmsg" class="small" role="status"></p>' +
       (lsGet('flexrig.v1') ? '<p class="small">v0.2 기록(flexrig.v1) 남아 있음 · 빈 항목만 채움</p><button type="button" class="btn" data-v1import="1">v0.2 체크 다시 가져오기</button>' : '') + '</div>' +
-      '<div class="card"><h3>초기화</h3><button type="button" class="btn warn" data-reset="1">' + (UI.resetArm ? '한 번 더 누르면 모두 삭제' : '모든 기록 지우기') + '</button></div>';
+      '<div class="card"><h3>초기화</h3><p class="small mut">지움: 위 기록 요약의 항목 · 남음: 화면 설정, 가상 기기 Rig, 탭 연습 파일, Tone Lab</p><button type="button" class="btn warn" data-reset="1">' + (UI.resetArm ? '한 번 더 누르면 기록 삭제' : '모든 기록 지우기') + '</button></div>';
   }
   function exportData(kind) {
     var stamp = now();
@@ -4633,7 +4685,7 @@
       var parts = k.split('@'), c = CHECK[parts[0]], r = REC.chk[k];
       rows.push([parts[0], c ? c.g.id : '', parts[1] || '', ST[r.st] || r.st, r.meas || '', r.env || '', r.ev || '', r.note || '', r.t || '', c ? c.it.cells[0] : '']);
     });
-    if (kind === 'csv') return rows.map(function (r) { return r.map(function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+    if (kind === 'csv') return rows.map(function (r) { return r.map(function (x) { x = String(x); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
     var md = ['# Flex Rig 기록 보고서', '', '- 내보낸 시각: ' + stamp + ' · 매뉴얼 v' + D.meta.version, '- 장비: ' + Object.keys(REC.env).map(function (k) { return k + '=' + REC.env[k]; }).join(', '), '', '| ID | Rig | 상태 | 측정값 | 환경 | 증거 | 메모 | 시각 |', '|---|---|---|---|---|---|---|---|'];
     rows.slice(1).forEach(function (r) { md.push('| ' + [r[0], r[2], r[3], r[4], r[5], r[6], r[7], r[8]].map(function (x) { return String(x).replace(/\|/g, '/').replace(/\n/g, ' '); }).join(' | ') + ' |'); });
     md.push('', '## 측정 기록');
@@ -4710,18 +4762,47 @@
     return idx;
   }
   var TLABEL = { tone: '레시피', doc: '문서', model: '모델', check: '체크', trouble: '문제', tut: '튜토리얼', rig: 'Rig', param: '파라미터', midi: 'MIDI' };
+  // the same thing said another way: Korean everyday words, Korean and English model names
+  var SSYN = [['무음', '소리 안', '소리가 안', '소리 없', '출력 없', 'no sound'], ['와미', 'wham', 'whammy'], ['오토스웰', 'autoswell', 'auto swell', '볼륨 스웰', 'volume swell'],
+    ['튜너', 'tuner'], ['딜레이', 'delay'], ['리버브', 'reverb'], ['코러스', 'chorus'], ['컴프', 'comp', 'compressor'], ['노이즈 게이트', 'gate', '게이트'], ['드라이브', 'drive', 'overdrive'],
+    ['페달', 'exp', 'expression'], ['캐비닛', 'cab', '캡'], ['잡음', '노이즈', 'noise', '험', 'hum'], ['끊김', '끊겨', '끊어'], ['뱅크', 'bank']];
+  function sNorm(q) {
+    q = String(q || '').normalize ? String(q).normalize('NFC') : String(q || '');
+    q = q.toLowerCase().replace(/[‐-―]/g, '-');
+    // phrase first: "소리가 안 나요", "소리 안 남" = 무음
+    q = q.replace(/소리\s*(가|이)?\s*(안|않|없)\S*(\s*(나|남|나요|나와|나와요|들려|들려요)\S*)?/g, '무음');
+    return q;
+  }
+  function sAlts(t) { var g = SSYN.filter(function (x) { return x.indexOf(t) >= 0; })[0]; return g || [t]; }
+  // Korean particles and filler words that a search box should not need
+  var SFILL = ['안', '좀', '왜', '나요', '돼요', '해요', '되요', '어떻게', '방법', '하는', '법', '때'];
+  function sStrip(t) { return t.length > 2 ? t.replace(/(이|가|은|는|을|를|에서|에|로|으로|와|과|도|만|요)$/, '') : t; }
   function search(q) {
     if (!SIDX) SIDX = buildIndex();
-    var terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+    var nq = sNorm(q), terms = nq.split(/\s+/).filter(Boolean);
     if (!terms.length) return [];
-    var res = [];
-    SIDX.forEach(function (x) {
-      var score = 0;
-      for (var i = 0; i < terms.length; i++) { if (x.lx.indexOf(terms[i]) < 0) return; score += x.lt.indexOf(terms[i]) >= 0 ? 5 : 1; }
-      res.push([score, x]);
-    });
-    res.sort(function (a, b) { return b[0] - a[0]; });
-    return res.slice(0, 60).map(function (r) { return r[1]; });
+    function run(ts) {
+      var res = [];
+      SIDX.forEach(function (x) {
+        var score = 0;
+        for (var i = 0; i < ts.length; i++) {
+          var al = sAlts(ts[i]), hit = 0;
+          for (var j = 0; j < al.length; j++) { if (x.lx.indexOf(al[j]) >= 0) { hit = Math.max(hit, x.lt.indexOf(al[j]) >= 0 ? 5 : 1); } }
+          if (!hit) return;
+          score += hit;
+        }
+        res.push([score, x]);
+      });
+      res.sort(function (a, b) { return b[0] - a[0]; });
+      return res.slice(0, 60).map(function (r) { return r[1]; });
+    }
+    var out = run(terms);
+    if (!out.length) {
+      // nothing with every word: drop filler words and particles, then try again
+      var t2 = terms.filter(function (t) { return SFILL.indexOf(t) < 0; }).map(sStrip).filter(Boolean);
+      if (t2.length && t2.join(' ') !== terms.join(' ')) { out = run(t2); out.loose = t2.join(' '); }
+    }
+    return out;
   }
   function snippet(x, q) {
     var t = q.toLowerCase().split(/\s+/)[0], s = x.text, i = s.toLowerCase().indexOf(t);
@@ -4738,8 +4819,8 @@
   };
   function resultsHtml(res, q) {
     if (!q) return '<p class="small mut">검색 범위: 문서 · 모델 380개 · 체크 · 문제 해결 · 튜토리얼 · Rig · MIDI</p>';
-    if (!res.length) return '<p>결과 없음</p>';
-    return '<p class="small mut">' + res.length + '건' + (res.length === 60 ? ' 이상' : '') + '</p><ul class="list">' + res.map(function (x) {
+    if (!res.length) return '<p>결과 없음</p><p class="small mut">증상은 짧게 (예: 무음, 끊김, 잡음) · 모델은 영문 이름도 (예: Wham, Klon) · <a href="#diag--troubles">문제 해결 목록</a></p>';
+    return '<p class="small mut">' + res.length + '건' + (res.length === 60 ? ' 이상' : '') + (res.loose ? ' · ‘' + esc(res.loose) + '’로 찾음' : '') + '</p><ul class="list">' + res.map(function (x) {
       return '<li><a href="' + x.go + '"' + (x.a ? ' data-a="' + esc(x.a) + '"' : '') + (x.q ? ' data-q="' + esc(x.q) + '"' : '') + '><span class="grow">' + badge(TLABEL[x.t]) + ' <b>' + esc(x.title) + '</b><br><span class="small mut">' + snippet(x, q) + '</span></span></a></li>';
     }).join('') + '</ul>';
   }
@@ -4762,6 +4843,7 @@
   // REC.perf[rig] and wins until "처음 순서로". The switch to press is recomputed from the rig's footswitch settings.
   function scenePos(n) { var m = /^([AB])([1-3]) /.exec(n || ''); return m ? { bank: m[1], pos: Number(m[2]) } : { bank: null, pos: null }; }
   function actualFs(r) { var f = r.footswitch || {}; if (!REC.ui.devg) return f; var g = dvLoadG(); return { function: g.fn, fs2Hold: g.fs2, fs3Hold: g.fs3, actual: true }; }
+  function fsDiffers(r) { var f = r.footswitch || {}, g = actualFs(r); return !!g.actual && (f.function !== g.function || f.fs2Hold !== g.fs2Hold || f.fs3Hold !== g.fs3Hold); }
   function switchAct(r, prev, scene) {
     var a = scenePos(prev), b = scenePos(scene), fs = actualFs(r);
     if (scene === prev) return '유지';
@@ -4788,7 +4870,7 @@
     return '<div class="card"><div class="row" style="justify-content:space-between"><h3>구간·연주</h3>' + (pf.edited ? badge('이 휴대폰에서 고침', 'b-warn') : '') + '</div>' +
       (pf.generic ? '<p class="small mut">범용 Rig · Scene 순서</p>' : '<p class="small mut">' + esc(meta || '키·템포 미확인') + '</p>' + (p.src ? '<details class="src"><summary>출처</summary><p class="small mut">' + esc(p.src) + '</p></details>' : '')) +
       (p.note ? '<p class="small">' + esc(p.note) + '</p>' : '') +
-      (function () { var f = r.footswitch || {}, g = actualFs(r); return g.actual && (f.function !== g.function || f.fs2Hold !== g.fs2Hold || f.fs3Hold !== g.fs3Hold) ? '<div class="banner">스위치 안내 기준: 가상 기기 전역 설정 (' + esc(g.function + ', FS2 길게 ' + g.fs2Hold + ', FS3 길게 ' + g.fs3Hold) + ') · Rig 설계 가정 ' + esc([f.function, f.fs2Hold && 'FS2 길게 ' + f.fs2Hold, f.fs3Hold && 'FS3 길게 ' + f.fs3Hold].filter(Boolean).join(', ')) + '</div>' : ''; })() +
+      (function () { var f = r.footswitch || {}, g = actualFs(r); return fsDiffers(r) ? '<div class="banner">스위치 안내 기준: 가상 기기 전역 설정 (' + esc(g.function + ', FS2 길게 ' + g.fs2Hold + ', FS3 길게 ' + g.fs3Hold) + ') · Rig 설계 가정 ' + esc([f.function, f.fs2Hold && 'FS2 길게 ' + f.fs2Hold, f.fs3Hold && 'FS3 길게 ' + f.fs3Hold].filter(Boolean).join(', ')) + '</div>' : ''; })() +
       '<ol class="secs">' + pf.sections.map(function (x, i) {
         var pl = [x.play, x.pickup ? '픽업 ' + x.pickup : '', x.pedal].filter(Boolean).join(' · ');
         return '<li><span class="i">' + (i + 1) + '</span><span><span class="nm">' + esc(x.name) + '</span>' + (x.sub ? ' <span class="mut small">' + esc(x.sub) + '</span>' : '') + ' <span class="act">' + esc(/^(유지|Rig 불러온)/.test(x.act) ? x.act + ' · ' + x.scene : x.act + ' → ' + x.scene) + '</span>' +
@@ -4836,7 +4918,7 @@
   function pressRow(r, x) {
     var act = x.act || '', hold = /길게/.test(act) ? Number(act.charAt(2)) : 0, go = scenePos(x.scene).pos;
     var idle = act === '유지' || act === 'Rig 불러온 상태 그대로';
-    var fs = (r.footswitch || {}).function;
+    var fs = actualFs(r).function; // the same settings switchAct used for the action
     var bk = scenePos(x.scene).bank || 'A';
     var dots = [1, 2, 3].map(function (n) {
       var q = r.scenes.filter(function (z) { return z.bank === bk && z.pos === n; })[0], col = q ? (LEDCOL[q.led] || RIGCOL[(n + 3) % 8]) : '#2a2a2e';
@@ -4866,7 +4948,7 @@
       (bpm ? '<button type="button" class="sbtn" data-pbeat="1" aria-pressed="' + (PLAY.beat && !RM.matches) + '"' + (RM.matches ? ' disabled title="동작 줄이기 설정에서는 끔"' : '') + '>박자</button>' : '') +
       '<button type="button" class="sbtn" data-plock="1" aria-pressed="' + PLAY.locked + '">' + (PLAY.locked ? '잠김' : '잠금') + '</button></div>' +
       '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
-      '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
+      '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + (fsDiffers(r) ? ' · 스위치: 가상 기기 설정 (' + esc(actualFs(r).function) + ')' : '') + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
       '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금' + (x.sub ? ' · ' + esc(x.sub) : '') + '</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
       (x.play ? '<div class="play">' + esc(x.play) + '</div>' : '') + (meta ? '<div class="meta">' + meta + '</div>' : '') +
       (x.bad ? '<div class="meta" style="color:#ff8a80">이 Bank로 전환 불가 · 구간 수정 필요</div>' : '') + '</div>' +
@@ -4883,17 +4965,22 @@
   function wakeNote(on) { var w = $('#wake'); if (w) { w.textContent = on ? '화면 켜짐 유지' : '자동 잠금 주의'; w.title = on ? '' : '화면 켜짐 유지 불가 · 설정 > 디스플레이 > 자동 잠금 연장'; } }
   function startPlay() {
     if (PLAY.wl) { wakeNote(true); return; }
+    if (PLAY.wlp) { beatRun(); return; } // a request is on its way
     try {
       if (navigator.wakeLock && navigator.wakeLock.request) {
+        var tok = PLAY.wlt = (PLAY.wlt || 0) + 1; PLAY.wlp = true;
         navigator.wakeLock.request('screen').then(function (lock) {
+          PLAY.wlp = false;
+          if (tok !== PLAY.wlt || !document.body.classList.contains('playing')) { try { lock.release(); } catch (e) { /* gone */ } return; }
           PLAY.wl = lock; wakeNote(true);
           if (lock.addEventListener) lock.addEventListener('release', function () { PLAY.wl = null; wakeNote(false); });
-        }, function () { wakeNote(false); });
+        }, function () { PLAY.wlp = false; if (tok === PLAY.wlt) wakeNote(false); });
       } else wakeNote(false);
     } catch (e) { wakeNote(false); }
     beatRun();
   }
   function stopPlay() {
+    PLAY.wlt = (PLAY.wlt || 0) + 1; PLAY.wlp = false;
     if (PLAY.wl) { try { PLAY.wl.release(); } catch (e) { /* gone */ } PLAY.wl = null; }
     clearInterval(PLAY.bt); PLAY.bt = null;
   }
@@ -4908,6 +4995,9 @@
   document.addEventListener('keydown', function (e) {
     if (!document.body.classList.contains('playing') || $('#sheet').classList.contains('open')) return;
     if ((e.key === ' ' || e.key === 'Enter') && e.target.closest && e.target.closest('button,a,input,select,textarea')) return;
+    if (e.target.closest && e.target.closest('input,select,textarea,[contenteditable]')) return; // the field gets its keys
+    // a held pedal or key repeats: one step per press (a quick second press still steps again)
+    if (e.repeat && ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'ArrowLeft', 'ArrowUp', 'PageUp'].indexOf(e.key) >= 0) { e.preventDefault(); return; }
     // page-turner pedals send keys: AirTurn/PEDpro default Up/Down arrows, Coda Left/Right, presentation mode PageUp/PageDown
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].indexOf(e.key) >= 0) { e.preventDefault(); playStep(1); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].indexOf(e.key) >= 0) { e.preventDefault(); playStep(-1); }
@@ -4996,7 +5086,9 @@
   }
   // the biggest transcription JSON (not review/evidence files) and the biggest MusicXML (the full score holds both parts)
   function zipPick(list, re, skip) { return list.filter(function (e) { return re.test(e.path) && !(skip && skip.test(e.path)); }).sort(function (a, b) { return b.csz - a.csz; })[0] || null; }
-  function tpCheck(d) {
+  // A file that breaks the checker itself is reported like any other format error (no exception, old tab kept).
+  function tpCheck(d) { try { return tpCheck0(d); } catch (e) { return { err: '형식을 읽지 못함 (' + (e && e.message || e) + ')' }; } }
+  function tpCheck0(d) {
     var err = '', warn = [], ks = tpTracks(d), ts = d && d.time_signature, bpm = Number(d && d.tempo_bpm);
     if (!ks.length) return { err: '마디(tracks)가 없는 JSON' };
     if (d.tempo_bpm !== undefined && !(bpm >= 20 && bpm <= 400)) return { err: 'tempo_bpm이 20~400 밖: ' + d.tempo_bpm };
@@ -5008,13 +5100,20 @@
         if (err) return;
         if (!m || !Array.isArray(m.events)) { err = k + ' ' + (i + 1) + '번째 마디에 events 없음'; return; }
         var sum = 0;
-        m.events.forEach(function (e) {
+        m.events.forEach(function (e, j) {
+          if (err) return;
+          var at = k + ' ' + (m.measure || i + 1) + '마디 ' + (j + 1) + '번째';
+          if (!e || typeof e !== 'object' || Array.isArray(e)) { err = at + ': 이벤트가 { } 형식이 아님'; return; }
           var du = Number(e.duration_eighths);
-          if (!(du > 0)) { err = err || k + ' ' + (m.measure || i + 1) + '마디: 음 길이(duration_eighths) 오류'; return; }
+          if (typeof e.duration_eighths === 'boolean' || !(du > 0)) { err = at + ': 음 길이(duration_eighths) 오류'; return; }
           sum += du;
+          if (e.notes !== undefined && e.notes !== null && !Array.isArray(e.notes)) { err = at + ': notes가 목록 [ ]이 아님'; return; }
           (e.notes || []).forEach(function (n) {
-            if (!(n.string >= 1 && n.string <= 7 && Math.floor(n.string) === n.string)) err = err || k + ' ' + (m.measure || i + 1) + '마디: 줄 번호 ' + n.string;
-            if (!(/^[xX]$/.test(String(n.fret)) || (Number(n.fret) >= 0 && Number(n.fret) <= 30))) err = err || k + ' ' + (m.measure || i + 1) + '마디: 프렛 ' + n.fret;
+            if (err) return;
+            if (!n || typeof n !== 'object') { err = at + ': notes 안의 음이 { } 형식이 아님'; return; }
+            if (!(typeof n.string === 'number' && n.string >= 1 && n.string <= 7 && Math.floor(n.string) === n.string)) { err = at + ': 줄 번호(string) ' + JSON.stringify(n.string); return; }
+            var fr = n.fret, okf = typeof fr === 'number' ? fr >= 0 && fr <= 30 && Math.floor(fr) === fr : (typeof fr === 'string' && (/^[xX]$/.test(fr) || (/^\d{1,2}$/.test(fr) && Number(fr) <= 30)));
+            if (!okf) err = at + ': 프렛(fret) ' + JSON.stringify(fr);
           });
         });
         if (!err && Math.abs(sum - e8) > 0.01 && odd.indexOf(m.measure || i + 1) < 0) odd.push(m.measure || i + 1);
@@ -5431,7 +5530,14 @@
     var a = document.getElementById('tpaudio');
     if (!a) {
       a = document.createElement('audio'); a.id = 'tpaudio'; a.preload = 'auto'; a.hidden = true; a.setAttribute('playsinline', '');
-      a.addEventListener('ended', function () { tpPause(); tpChrome(); });
+      a.addEventListener('ended', function () {
+        if (TP.on && TP.loop) {
+          var st = tpTimeAt(TP.loop[0]);
+          if (st + TP.off < a.duration - 0.05) { TP.msg = '음원이 반복 구간(' + TP.loop[2] + ') 끝보다 짧음: 음원 끝에서 처음으로'; tpSeek(st); tpPlayMedia(a); tpChrome(); return; }
+          TP.msg = '반복 시작이 음원 끝 뒤: 반복 끔 (오프셋·구간 확인)'; TP.loop = null;
+        }
+        tpPause(); tpChrome();
+      });
       a.addEventListener('loadedmetadata', function () { if (TP.seekTo !== null && TP.seekTo !== undefined) { try { a.currentTime = Math.max(0, TP.seekTo + TP.off); } catch (e) { /* later */ } TP.seekTo = null; } });
       // paused by the system (call, Control Center, headphones out): show it as paused
       a.addEventListener('pause', function () { if (TP.on && !TP.selfPause && !a.ended) { tpPause(); tpChrome(); } });
@@ -5571,9 +5677,17 @@
     for (; (bt = tpTimeAt(k / nb)) < lim; k++) { tpBeep(k % nb === 0, ac.currentTime + Math.max(0, (bt - t) / TP.speed)); TP.beat = k; }
   }
   function tpWake(on) {
-    if (!on) { if (TP.wl) { try { TP.wl.release(); } catch (e) { /* gone */ } } TP.wl = null; return; }
-    if (TP.wl || !navigator.wakeLock || !navigator.wakeLock.request) return;
-    try { navigator.wakeLock.request('screen').then(function (l) { TP.wl = l; if (l.addEventListener) l.addEventListener('release', function () { TP.wl = null; }); }, function () { /* not allowed here */ }); } catch (e) { /* no wake lock */ }
+    if (!on) { TP.wlt = (TP.wlt || 0) + 1; TP.wlp = false; if (TP.wl) { try { TP.wl.release(); } catch (e) { /* gone */ } } TP.wl = null; return; }
+    if (TP.wl || TP.wlp || !navigator.wakeLock || !navigator.wakeLock.request) return;
+    var tok = TP.wlt = (TP.wlt || 0) + 1; TP.wlp = true;
+    try {
+      navigator.wakeLock.request('screen').then(function (l) {
+        TP.wlp = false;
+        // left the tab screen while the request was on its way: let the screen sleep again
+        if (tok !== TP.wlt || !document.getElementById('tabp')) { try { l.release(); } catch (e) { /* gone */ } return; }
+        TP.wl = l; if (l.addEventListener) l.addEventListener('release', function () { if (TP.wl === l) TP.wl = null; });
+      }, function () { TP.wlp = false; });
+    } catch (e) { TP.wlp = false; }
   }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && document.getElementById('tabp') && TP.data) tpWake(true); });
   // notes: [{string, fret}] from the JSON (tuned by tpTuning) or MIDI numbers from alphaTab
@@ -5746,6 +5860,8 @@
   document.addEventListener('keydown', function (e) {
     if (!document.getElementById('tabp') || !TP.data || $('#sheet').classList.contains('open')) return;
     var inCtl = e.target.closest && e.target.closest('button,a,input,select,textarea');
+    if (e.target.closest && e.target.closest('input,select,textarea,[contenteditable]')) return; // a slider or field keeps its arrows
+    if (e.repeat && ['ArrowRight', 'ArrowDown', 'PageDown', 'ArrowLeft', 'ArrowUp', 'PageUp', ' ', 'Enter'].indexOf(e.key) >= 0) { if (!inCtl) e.preventDefault(); return; } // held key: once
     if ((e.key === ' ' || e.key === 'Enter') && !inCtl) { e.preventDefault(); tpCmd('play'); }
     else if (['ArrowRight', 'ArrowDown', 'PageDown'].indexOf(e.key) >= 0) { e.preventDefault(); tpCmd('secstep', 1); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].indexOf(e.key) >= 0) { e.preventDefault(); tpCmd('secstep', -1); }
@@ -5760,14 +5876,17 @@
       TP.rig = null; tpLoad(id);
       return;
     }
-    function take(text, err, name) {
+    // z (from a zip): { xml: {name, text} | null, xname } = the MusicXML replaces the stored one only with this JSON
+    function take(text, err, name, z) {
       var d = null;
       if (!err) { try { d = JSON.parse(text); } catch (x) { err = 'JSON을 읽지 못함'; } }
       var ck = err ? null : tpCheck(d);
       if (ck && ck.err) err = '채보를 쓸 수 없음: ' + ck.err;
-      if (err) { TP.msg = err; var m = document.getElementById('tpmsg'); if (m) m.textContent = err; return; }
+      if (err) { err += ' · 이전 채보 그대로'; TP.msg = err; var m = document.getElementById('tpmsg'); if (m) m.textContent = err; return; }
+      if (z) { if (z.xml) fdbSave(id + ':xml', z.xml); else fdbSet(id + ':xml', null); }
       fdbSave(id + ':json', { name: name || f.name, data: d, off: 0 });
-      TP.rig = null; tpLoad(id, ck.warn.length ? '확인: ' + ck.warn.join(' · ') : '');
+      var got = z ? '불러온 파일: ' + (name || f.name) + (z.xml ? ' + ' + z.xml.name : (z.xname ? ' (악보 ' + z.xname + '는 MusicXML이 아님)' : '')) : '';
+      TP.rig = null; tpLoad(id, [got, ck.warn.length ? '확인: ' + ck.warn.join(' · ') : ''].filter(Boolean).join(' · '));
     }
     var rd = new FileReader();
     if (/\.zip$/i.test(f.name)) {
@@ -5776,9 +5895,10 @@
         if (!list) return take(null, 'zip 형식이 아님');
         var j = zipPick(list, /\.json$/i, /review|evidence|audit/i), x = zipPick(list, /\.(musicxml|xml)$/i, /META-INF|container\.xml/i);
         if (!j) return take(null, 'zip 안에 채보 JSON이 없음');
-        function done() { zipRead(buf, j, function (t, err) { take(t, err, j.name); }); }
-        if (!x) { fdbSet(id + ':xml', null); return done(); }
-        zipRead(buf, x, function (t) { if (t && /<score-partwise|<score-timewise/.test(t)) fdbSave(id + ':xml', { name: x.name, text: t }); else fdbSet(id + ':xml', null); done(); });
+        zipRead(buf, j, function (t, err) {
+          if (!x) return take(t, err, j.name, { xml: null });
+          zipRead(buf, x, function (xt) { take(t, err, j.name, { xml: xt && /<score-partwise|<score-timewise/.test(xt) ? { name: x.name, text: xt } : null, xname: x.name }); });
+        });
       };
       rd.readAsArrayBuffer(f);
     } else if (/\.(musicxml|xml)$/i.test(f.name)) {
@@ -5977,6 +6097,7 @@
 
   // ------------------------------------------------------------ router
   // "#rig--LEMON-DT--scene" -> V.rig(['LEMON-DT', 'scene']). Anything else (old "#/..." links) -> home.
+  var ROUTEH = null;
   function route() {
     var h = location.hash.replace(/^#/, '');
     if (!/^[A-Za-z0-9-]*$/.test(h)) h = '';
@@ -5992,7 +6113,11 @@
     if (name !== 'tab') { tpPause(); tpWake(false); tpAtDestroy(); }
     if (FXD.key && location.hash !== FXD.hash) fxStop();
     if (name !== 'play') stopPlay();
+    // focus inside the old screen: the same control on a redraw of this screen, else the screen itself (not BODY)
+    var ae = document.activeElement, fin = ae && ae !== view && view.contains(ae), fk = fin && ROUTEH === location.hash ? fKey(ae) : null;
+    ROUTEH = location.hash;
     view.innerHTML = html;
+    if (fin) fGo(fFind(view, fk) || view);
     moEnter(name, parts);
     if (name === 'dev' && DV) spot(); // the practice spotlight is on from the first frame, not only after a press
     var tabName = name === 'doc' || name === 'file' || name === 'find' ? '' : (name === 'play' || name === 'send' ? 'rig' : name);
