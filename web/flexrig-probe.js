@@ -133,22 +133,56 @@
     } catch (er) { /* ignore */ }
     return XS.apply(this, arguments);
   };
-  var OW = window.WebSocket;
+  var OW = window.WebSocket, WSNOTE = '점검 전에 열린 연결은 보낼 때나 전역에 있을 때부터 기록 (그 전 메시지는 못 봄)';
+  function wsMsg(d) { return body(typeof d === 'string' ? d : '[' + Object.prototype.toString.call(d) + ']', ''); }
+  function wsSig(d) { return typeof d === 'string' ? d.replace(/[-\d.]+/g, '0').slice(0, 80) : 'bin'; }
+  // each socket once: a number, its address, and what it receives from now on (how: open = made after the probe,
+  // send = an earlier socket found when it sends, global = an earlier socket found in a global variable)
+  function hookWs(ws, how, pr) {
+    if (ws.__frN) return ws.__frN;
+    var n = ++WSN;
+    try { Object.defineProperty(ws, '__frN', { value: n }); } catch (e) { ws.__frN = n; }
+    try {
+      log({ kind: how === 'open' ? 'ws-open' : 'ws-seen', n: n, how: how, url: urlInfo(ws.url), protocols: pr === undefined ? undefined : maskStr(String(pr)), sig: String(n) });
+      ws.addEventListener('message', function (ev) { try { log({ kind: 'ws-recv', n: n, msg: wsMsg(ev.data), sig: wsSig(ev.data) }); } catch (e) { /* ignore */ } });
+      ws.addEventListener('close', function (ev) { log({ kind: 'ws-close', n: n, code: ev.code }); });
+    } catch (e) { /* ignore */ }
+    return n;
+  }
+  // earlier sockets kept in globals or one level inside them (not DOM nodes), at most 400 values looked at
+  function findSockets() {
+    var found = 0, looked = 0;
+    function check(v) { if (v instanceof OW && !v.__frN) { hookWs(v, 'global'); found++; } }
+    try {
+      Object.keys(window).forEach(function (k) {
+        if (k.indexOf('__flexrig') === 0 || looked > 400) return;
+        try {
+          var v = window[k]; looked++;
+          check(v);
+          if (v && typeof v === 'object' && !(v instanceof OW) && v !== window && v !== document && !(window.Node && v instanceof Node)) {
+            Object.keys(v).slice(0, 50).forEach(function (k2) { looked++; try { check(v[k2]); } catch (e) { /* getter */ } });
+          }
+        } catch (e) { /* getter threw */ }
+      });
+    } catch (e) { /* none */ }
+    return found;
+  }
   if (OW) {
     var W = function (u, pr) {
-      var ws = pr === undefined ? new OW(u) : new OW(u, pr), n = ++WSN;
-      try {
-        log({ kind: 'ws-open', n: n, url: urlInfo(u), protocols: pr === undefined ? undefined : maskStr(String(pr)) });
-        ws.addEventListener('message', function (ev) { try { log({ kind: 'ws-recv', n: n, msg: body(typeof ev.data === 'string' ? ev.data : '[' + Object.prototype.toString.call(ev.data) + ']', ''), sig: typeof ev.data === 'string' ? ev.data.replace(/[-\d.]+/g, '0').slice(0, 80) : 'bin' }); } catch (e) { /* ignore */ } });
-        ws.addEventListener('close', function (ev) { log({ kind: 'ws-close', n: n, code: ev.code }); });
-        var send = ws.send;
-        ws.send = function (d) { try { log({ kind: 'ws-send', n: n, msg: body(typeof d === 'string' ? d : '[' + Object.prototype.toString.call(d) + ']', ''), sig: typeof d === 'string' ? d.replace(/[-\d.]+/g, '0').slice(0, 80) : 'bin' }); } catch (e) { /* ignore */ } return send.apply(ws, arguments); };
-      } catch (e) { /* ignore */ }
+      var ws = pr === undefined ? new OW(u) : new OW(u, pr);
+      try { hookWs(ws, 'open', pr); } catch (e) { /* ignore */ }
       return ws;
     };
     W.prototype = OW.prototype;
     ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function (k) { W[k] = OW[k]; });
+    // every send, from sockets made before or after the probe
+    var PSEND = OW.prototype.send;
+    OW.prototype.send = function (d) {
+      try { log({ kind: 'ws-send', n: hookWs(this, 'send'), msg: wsMsg(d), sig: wsSig(d) }); } catch (e) { /* ignore */ }
+      return PSEND.apply(this, arguments);
+    };
     window.WebSocket = W;
+    findSockets();
   }
 
   // ------------------------------------------------------------ read test: GET only, against the paths the device API is known to use (22 doc 1)
@@ -256,6 +290,7 @@
   function run() {
     if (BUSY) return;
     BUSY = true;
+    if (OW) findSockets();
     ui.status('점검 중… (10~30초)');
     var rep = { probe: 'flexrig-probe ' + PV, time: new Date().toISOString(), note: '읽기(GET)만 보냄 · 쿠키·토큰·Wi-Fi·계정 값은 가림 · IP는 x.x.x.x' };
     rep.page = { origin: maskStr(location.protocol + '//' + location.host), path: location.pathname, title: maskStr(document.title || ''), secureContext: !!window.isSecureContext,
@@ -294,6 +329,7 @@
       rep.traffic = LOG.slice();
       rep.trafficNote = LOG.length ? '점검 판을 연 뒤 공식 편집기가 보낸 요청 ' + LOG.length + '건 (같은 모양 반복은 repeat로 셈)' : '점검 판을 연 뒤 공식 편집기 요청 없음: 판을 접고 블록·Scene을 눌러 본 뒤 다시 점검';
       rep.authSeen = AUTH ? AUTH.name : null;
+      rep.wsNote = WSNOTE;
       REPORT = JSON.stringify(rep, null, 1);
       ui.result(REPORT);
       ui.status('끝 · 결과 ' + Math.round(REPORT.length / 1000) + 'kB · 복사해서 대화에 붙여넣기');

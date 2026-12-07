@@ -2880,6 +2880,10 @@ var SUB = '/api/v1/subtree', PROPS = '/api/v1/object-properties', CALL = '/api/v
 function call(p) { return fetch(p, {headers: {'Authorization': 'Bearer ' + TOKEN}}).then(function (r) { return r.json(); }); }
 document.addEventListener('DOMContentLoaded', function () {
   call(SUB + '?path=/Evil/Engine/Patch/Chain');
+  // sockets the editor opened before the probe: one kept in a global, one hidden in a closure
+  window.edSock = new WebSocket('ws://' + location.host + '/ws-old');
+  var hid = new WebSocket('ws://' + location.host + '/ws-hidden');
+  document.getElementById('oldsend').onclick = function () { hid.send(JSON.stringify({get: '/Evil/Engine/Patch/Amp'})); };
   document.getElementById('sel').onclick = function () { call(PROPS + '?path=/Evil/Engine/Patch/Amp'); };
   document.getElementById('knob').onclick = function () { fetch(PROPS + '?path=/Evil/Engine/Patch/Amp', {method: 'PUT', headers: {'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json'}, body: JSON.stringify({Bass: 0.45})}); };
   document.getElementById('sock').onclick = function () { var ws = new WebSocket('ws://' + location.host + '/ws'); ws.onopen = function () { ws.send(JSON.stringify({sub: '/Evil/Engine/Patch/Chain'})); ws.send('hello wifi_pass: hunter2 bpm=120'); }; };
@@ -2903,7 +2907,7 @@ document.addEventListener('DOMContentLoaded', function () {
 """ % MOCK_TOKEN
 
 
-def mock_device(ctx, seen, csp=False):
+def mock_device(ctx, seen, csp=False, ws_routes=None):
     """A stand-in for the Flex Prime Remote Editor and its API (22 doc 1: /api/v1 reflection paths, values 0~1):
     the API answers only with the editor's Bearer token and holds Wi-Fi and account values the probe must mask."""
     import urllib.parse as up
@@ -2919,7 +2923,7 @@ def mock_device(ctx, seen, csp=False):
             h["X-Session-Id"] = "SESSIONVAL9"
             return route.fulfill(status=200, content_type="text/html", headers=h, body=(
                 "<!doctype html><html><head><meta charset='utf-8'><title>HeadRush Remote 192.168.0.23</title><script src='/static/app.js'></script></head>"
-                "<body><div id='app'>Mock Editor</div><button id='sel'>sel</button><button id='knob'>knob</button><button id='sock'>sock</button><button id='form'>form</button><button id='xhr'>xhr</button><button id='qtok'>qtok</button><button id='compat'>compat</button></body></html>"))
+                "<body><div id='app'>Mock Editor</div><button id='sel'>sel</button><button id='knob'>knob</button><button id='sock'>sock</button><button id='form'>form</button><button id='xhr'>xhr</button><button id='qtok'>qtok</button><button id='compat'>compat</button><button id='oldsend'>oldsend</button></body></html>"))
         if u.path == "/static/app.js":
             return route.fulfill(status=200, content_type="application/javascript", body=MOCK_APP)
         if not u.path.startswith("/api/v1"):
@@ -2946,6 +2950,8 @@ def mock_device(ctx, seen, csp=False):
                                           body=open(os.path.join(ROOT, "web", "flexrig-probe.js"), encoding="utf-8").read()))
 
     def ws(w):
+        if ws_routes is not None:
+            ws_routes[up.urlsplit(w.url).path] = w
         w.on_message(lambda m: w.send(json.dumps({"path": "/Evil/Engine/Patch/Chain", "value": 0.5, "user": "acct-owner-77"})))
     ctx.route_web_socket(re.compile(r"^ws://headrushflexprime\.local/"), ws)
 
@@ -2988,13 +2994,17 @@ def w33(browser, kw):
 
     seen = []
     ctx = browser.new_context(**kw)
-    mock_device(ctx, seen)
+    wsr = {}
+    mock_device(ctx, seen, ws_routes=wsr)
     page = ctx.new_page()
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto("http://headrushflexprime.local/")
     page.wait_for_timeout(300)
     page.evaluate(up.unquote(short[11:]))
     page.wait_for_selector("[data-a=run]", timeout=5000)
+    page.click("#oldsend")
+    page.wait_for_timeout(200)
+    wsr["/ws-old"].send(json.dumps({"push": "/Evil/Engine/Patch/Chain", "value": 0.25}))
     page.click("#sel")
     page.click("#knob")
     page.click("#sock")
@@ -3048,6 +3058,13 @@ def w33(browser, kw):
     ok(api.get("/api/v1/subtree", {}).get("status") == 401 and "/api/v1/object-properties" in api and "/api/v1/object-method" not in api,
        "W33 an endpoint found in the code is read when it looks like a read; object-method is never tried")
     tr = rep["traffic"]
+    seenws = {x["url"]["path"]: x for x in tr if x["kind"] == "ws-seen"}
+    ok(seenws.get("/ws-old", {}).get("how") == "global" and any(x["kind"] == "ws-recv" and x["n"] == seenws["/ws-old"]["n"] and "/Evil/Engine/Patch/Chain" in (x["msg"].get("paths") or []) for x in tr),
+       "W33 a socket opened before the probe and kept in a global is found and its pushes recorded")
+    ok(seenws.get("/ws-hidden", {}).get("how") == "send" and any(x["kind"] == "ws-send" and x["n"] == seenws["/ws-hidden"]["n"] for x in tr),
+       "W33 a socket opened before the probe is found when it sends")
+    ok(len([x for x in tr if x["kind"] == "ws-send" and (x["msg"].get("json") or {}).get("sub")]) == 1 and "보낼 때" in rep.get("wsNote", ""),
+       "W33 sends are recorded once per send; the report says what an earlier socket can hide")
     put = [x for x in tr if x["kind"] == "fetch" and x["method"] == "PUT"]
     ok(put and put[0]["sent"]["json"] == {"Bass": 0.45} and any(h.startswith("Authorization: Bearer …(") for h in put[0]["headers"]),
        "W33 the editor's PUT is recorded with its body shape and the header scheme only")
