@@ -384,12 +384,15 @@
   // Motion keeps the last frame as an inline style; a transform left on #view would make it the box for fixed layers
   // (full-screen tab practice, the score), so every animated property is cleared when the animation ends
   function moRun(el, kf, opt) {
-    var M = mo(); if (!M || !el) return null;
+    var M = mo();
+    if (el && el.__mo && !M) { var p0 = el.__mo; el.__mo = null; try { p0.a.cancel(); } catch (e) { /* gone */ } Object.keys(p0.kf).forEach(function (p) { el.style[p] = ''; }); } // reduced motion now: stop at once
+    if (!M || !el) return null;
     try {
-      // an animation cut short by a newer one leaves its frame behind: cancel it and clear what we animate
-      if (el.getAnimations) el.getAnimations().forEach(function (x) { try { x.cancel(); } catch (e) { /* gone */ } });
-      el.style.transform = ''; el.style.opacity = '';
-      var a = M.animate(el, kf, opt), clean = function () { Object.keys(kf).forEach(function (p) { el.style[p] = ''; }); };
+      // our animation cut short by a newer one leaves its frame behind: cancel it and clear what it animated
+      var prev = el.__mo;
+      if (prev) { try { prev.a.cancel(); } catch (e) { /* gone */ } Object.keys(prev.kf).forEach(function (p) { el.style[p] = ''; }); }
+      var a = M.animate(el, kf, opt), me = el.__mo = { a: a, kf: kf };
+      var clean = function () { if (el.__mo !== me) return; el.__mo = null; Object.keys(kf).forEach(function (p) { el.style[p] = ''; }); };
       if (a && a.finished) a.finished.then(clean, clean);
       return a;
     } catch (e) { return null; }
@@ -412,7 +415,8 @@
     s.setAttribute('aria-hidden', 'true');
     if (!M || !open) { s.classList.remove('open', 'closing'); return; }
     s.classList.add('closing'); // clicks pass through while it slides away
-    moRun($('.bg', s), { opacity: [1, 0] }, { duration: 0.16 });
+    // the backdrop ends a little after the panel: its style is cleared once the sheet is already hidden (no scrim flash)
+    moRun($('.bg', s), { opacity: [1, 0] }, { duration: 0.2 });
     SHEETA = moRun($('.pn', s), { transform: ['translateY(0)', 'translateY(100%)'] }, { duration: 0.18, ease: [0.4, 0, 1, 1] });
     var done = function () { if (s.classList.contains('closing')) s.classList.remove('open', 'closing'); SHEETA = null; };
     if (SHEETA && SHEETA.finished) SHEETA.finished.then(done, done); else done();
@@ -1631,7 +1635,7 @@
     if (ch && mo()) $$('#tlchain .tl-b[data-tl="sel"]').forEach(function (b) {
       var r0 = was[b.getAttribute('data-a')], r1 = b.getBoundingClientRect(), M = mo();
       if (!r0) { moRun(b, { opacity: [0, 1], transform: ['scale(.85)', 'scale(1)'] }, { type: M.spring, visualDuration: 0.3, bounce: 0.2 }); return; }
-      var dx = r0.left - r1.left, dy = r0.top - r1.top;
+      var z = uizNow(), dx = (r0.left - r1.left) / z, dy = (r0.top - r1.top) / z;
       if (Math.abs(dx) > 1 || Math.abs(dy) > 1) moRun(b, { transform: ['translate(' + dx + 'px,' + dy + 'px)', 'translate(0,0)'] }, { type: M.spring, visualDuration: 0.34, bounce: 0.15 });
     });
     if (key && key[0]) {
@@ -6021,13 +6025,13 @@
   document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('seg')) segFade(t); }, true);
   window.addEventListener('resize', function () { segFade(); });
   // Redraw the open view in place (a button lower on the page keeps the page where it was).
-  var MOV = { hash: null, depth: 0 };
+  var MOV = { hash: null, depth: 0, name: '' };
   function moEnter(name, parts) {
     var h = location.hash, d = parts.length + (name === 'home' ? 0 : 1), first = MOV.hash === null;
     if (h === MOV.hash) return;
-    var pd = MOV.depth; MOV.hash = h; MOV.depth = d;
+    var pd = MOV.depth, pn = MOV.name; MOV.hash = h; MOV.depth = d; MOV.name = name;
     if (first) return;
-    var dx = name === 'tab' || name === 'play' ? 0 : (d > pd ? 18 : (d < pd ? -18 : 0));
+    var dx = name === 'tab' || name === 'play' || name !== pn ? 0 : (d > pd ? 18 : (d < pd ? -18 : 0));
     moRun($('#view'), dx ? { opacity: [0, 1], transform: ['translateX(' + dx + 'px)', 'translateX(0)'] } : { opacity: [0, 1] }, { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] });
   }
   function redraw() { var y = window.scrollY || 0; route(); window.scrollTo(0, y); }
