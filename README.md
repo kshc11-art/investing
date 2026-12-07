@@ -1,10 +1,11 @@
-# flexprime-rig-system v0.15.4
+# flexprime-rig-system v0.15.5
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.15.4** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
+- 상태: **v0.15.5** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
 - **휴대폰 매뉴얼 바로 열기: https://kshc11-art.github.io/investing/** (GitHub Pages, main 브랜치 기준 · 21 문서 1장)
 - 도구 StemSplitter v0.4.0 (앱 버전은 그대로): 기타가 `06_other`로 빠지는 곡 보완(OTHER_AS_GUITAR), 셀 ⑤ 채보 검사: 채보를 원곡과 음 하나씩 대조해 의심 음·코드·운지 제안 (26 문서)
+- v0.15.5: Motion 애니메이션(화면 이동·시트 스프링·탭 칸·Tone Lab 블록 이동), vercel agent-skills 9개 (26 문서)
 - v0.15.4: 연주 화면 코드 줄 뺌, 탭 커서가 음표 사이 빈 박자에서도 이어서 움직임 (26 문서)
 - v0.15.3: 이음줄 첫 음이 무음이던 문제 수정, 글줄 검토(목록 설명색·코드 줄 ♭·최소 14px·넓은 화면 줄 폭) (26 문서)
 - v0.15.2: 앱처럼 고정된 화면(확대·밀림 없음, 글자 크기 설정), 긴 화면을 탭·접기로 정리, 경로·위치 그림, 채보 표기(팜 뮤트·렛 링·피킹 방향)와 JSON·악보 불일치 알림 (26 문서)
@@ -105,6 +106,7 @@ tools/StemSplitter.ipynb        음원 분리·채보 검사 Colab 노트북 (�
 tests/run_tests.py              전체 자동 시험 (검사기 입력 65개는 실행할 때 임시 폴더에 생성, 결과: tests/results/latest.txt)
 tests/test_web.py               Chromium·WebKit 브라우저 시험
 web/vendor/alphatab/           alphaTab 1.9.0 (MPL-2.0)·Bravura 글꼴 (OFL)·LICENSES.txt: 탭 연습 악보용, 그 화면에서만 불러옴
+web/vendor/motion/             Motion 15.0.1 mini (MIT)·LICENSE.md: 화면 애니메이션, 빌드가 페이지에 넣음
 web/template.html · app.js      휴대폰 매뉴얼 원본 (index.html은 생성물: 직접 고치지 않음, 글꼴은 기기의 Apple SD Gothic Neo)
 sources/                        제3자 라이선스 고지
 ```
@@ -190,3 +192,4 @@ python3 -I tools/models_db.py params <toolkit block-catalog.md> data/flexprime_m
 - 모델 이름·"Inspired by" 표기: HeadRush 공식 모델 페이지 (각 상표는 소유자 자산이며 제조사와 무관)
 - 파라미터 키·범위: [headrush-core-toolkit](https://github.com/venyavekk-dev/headrush-core-toolkit) (MIT, Copyright (c) 2026 venyavekk) → [sources/LICENSE-headrush-core-toolkit.txt](sources/LICENSE-headrush-core-toolkit.txt)
 - 매뉴얼 내용은 요약·재구성이며 원문 복제 아님, 세부는 01 문서 출처 목록 참조
+- 애니메이션: [Motion](https://motion.dev) (MIT, Copyright (c) 2024 Motion B.V.) → web/vendor/motion/LICENSE.md

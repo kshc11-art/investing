@@ -36,8 +36,8 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.15.4"
-DATE = "2026-12-03"
+VERSION = "0.15.5"
+DATE = "2026-12-07"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
 
@@ -1080,7 +1080,9 @@ def build_web(D, md_texts, errors):
     if "/*__DATA__*/" not in tpl or "/*__APP__*/" not in tpl:
         errors.append("web/template.html: placeholders /*__DATA__*/ and /*__APP__*/ required")
         return None
-    html = tpl.replace("{{VERSION}}", VERSION).replace("/*__DATA__*/", "window.FLEX = " + blob + ";").replace("/*__APP__*/", app.replace("</script", "<\\/script"))
+    mo = rel("web", "vendor", "motion", "motion-mini.min.js")
+    motion = readf(mo) if os.path.exists(mo) else ""  # Motion (MIT): animations only, the app works without it
+    html = tpl.replace("{{VERSION}}", VERSION).replace("/*__MOTION__*/", motion.replace("</script", "<\\/script")).replace("/*__DATA__*/", "window.FLEX = " + blob + ";").replace("/*__APP__*/", app.replace("</script", "<\\/script"))
     return html
 
 

@@ -1,4 +1,4 @@
-/* app.js v0.15.4 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.15.5 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -376,13 +376,51 @@
   }
 
   // ------------------------------------------------------------ sheet
+  // Motion (web/vendor/motion, MIT): short, meaningful movement only; nothing moves under reduced motion
+  function mo() {
+    var M = window.Motion, rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return M && M.animate && !rm ? M : null;
+  }
+  // Motion keeps the last frame as an inline style; a transform left on #view would make it the box for fixed layers
+  // (full-screen tab practice, the score), so every animated property is cleared when the animation ends
+  function moRun(el, kf, opt) {
+    var M = mo();
+    if (el && el.__mo && !M) { var p0 = el.__mo; el.__mo = null; try { p0.a.cancel(); } catch (e) { /* gone */ } Object.keys(p0.kf).forEach(function (p) { el.style[p] = ''; }); } // reduced motion now: stop at once
+    if (!M || !el) return null;
+    try {
+      // our animation cut short by a newer one leaves its frame behind: cancel it and clear what it animated
+      var prev = el.__mo;
+      if (prev) { try { prev.a.cancel(); } catch (e) { /* gone */ } Object.keys(prev.kf).forEach(function (p) { el.style[p] = ''; }); }
+      var a = M.animate(el, kf, opt), me = el.__mo = { a: a, kf: kf };
+      var clean = function () { if (el.__mo !== me) return; el.__mo = null; Object.keys(kf).forEach(function (p) { el.style[p] = ''; }); };
+      if (a && a.finished) a.finished.then(clean, clean);
+      return a;
+    } catch (e) { return null; }
+  }
+  var SHEETA = null;
   function openSheet(title, html) {
     $('#sheetttl').textContent = title;
     $('#sheetbody').innerHTML = html;
-    var s = $('#sheet'); s.classList.add('open'); s.setAttribute('aria-hidden', 'false');
+    var s = $('#sheet'), M = mo();
+    if (SHEETA) { try { SHEETA.stop(); } catch (e) { /* done */ } SHEETA = null; }
+    s.classList.remove('closing'); s.classList.add('open'); s.setAttribute('aria-hidden', 'false');
+    if (M) {
+      moRun($('.bg', s), { opacity: [0, 1] }, { duration: 0.2 });
+      moRun($('.pn', s), { transform: ['translateY(100%)', 'translateY(0)'] }, { type: M.spring, visualDuration: 0.32, bounce: 0.12 });
+    }
     var b = $('.grab button', s); if (b) b.focus();
   }
-  function closeSheet() { var s = $('#sheet'); s.classList.remove('open'); s.setAttribute('aria-hidden', 'true'); }
+  function closeSheet() {
+    var s = $('#sheet'), M = mo(), open = s.classList.contains('open') && !s.classList.contains('closing');
+    s.setAttribute('aria-hidden', 'true');
+    if (!M || !open) { s.classList.remove('open', 'closing'); return; }
+    s.classList.add('closing'); // clicks pass through while it slides away
+    // the backdrop ends a little after the panel: its style is cleared once the sheet is already hidden (no scrim flash)
+    moRun($('.bg', s), { opacity: [1, 0] }, { duration: 0.2 });
+    SHEETA = moRun($('.pn', s), { transform: ['translateY(0)', 'translateY(100%)'] }, { duration: 0.18, ease: [0.4, 0, 1, 1] });
+    var done = function () { if (s.classList.contains('closing')) s.classList.remove('open', 'closing'); SHEETA = null; };
+    if (SHEETA && SHEETA.finished) SHEETA.finished.then(done, done); else done();
+  }
   document.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) closeSheet(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
 
@@ -1140,7 +1178,7 @@
     if (b.hasAttribute('data-fxtab')) {
       FXT.tab = b.getAttribute('data-fxtab');
       $$('#view [data-fxtab]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-      $$('#view .fx-pane[data-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== FXT.tab; });
+      $$('#view .fx-pane[data-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== FXT.tab; if (!p.hidden) moRun(p, { opacity: [0, 1], transform: ['translateY(6px)', 'none'] }, { duration: 0.18 }); });
     } else if (b.hasAttribute('data-fxd')) {
       var k = Number(b.getAttribute('data-fxd')), c = b.getAttribute('data-c');
       FXT.dm[c] = k;
@@ -1150,7 +1188,7 @@
     } else {
       FXCV.tab = Number(b.getAttribute('data-fxcv'));
       $$('#view [data-fxcv]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-      $$('#view .fx-pane[data-cvp]').forEach(function (p) { p.hidden = Number(p.getAttribute('data-cvp')) !== FXCV.tab; });
+      $$('#view .fx-pane[data-cvp]').forEach(function (p) { p.hidden = Number(p.getAttribute('data-cvp')) !== FXCV.tab; if (!p.hidden) moRun(p, { opacity: [0, 1], transform: ['translateY(6px)', 'none'] }, { duration: 0.18 }); });
     }
     if (root && b.getBoundingClientRect().top < 0) b.scrollIntoView({ block: 'nearest' });
   });
@@ -1590,9 +1628,16 @@
   // redraw the two live regions in place; focus goes back to the control that was pressed
   function tlRender() {
     var ae = document.activeElement, key = ae && ae.getAttribute ? [ae.getAttribute('data-tl') || ae.getAttribute('data-fx'), ae.getAttribute('data-a')] : null;
-    var pl = document.getElementById('tlplay'), ch = document.getElementById('tlchain');
+    var pl = document.getElementById('tlplay'), ch = document.getElementById('tlchain'), was = {};
+    if (ch && mo()) $$('#tlchain .tl-b[data-tl="sel"]').forEach(function (b) { was[b.getAttribute('data-a')] = b.getBoundingClientRect(); });
     if (pl) pl.innerHTML = tlPlayHtml();
     if (ch) ch.innerHTML = tlChainHtml();
+    if (ch && mo()) $$('#tlchain .tl-b[data-tl="sel"]').forEach(function (b) {
+      var r0 = was[b.getAttribute('data-a')], r1 = b.getBoundingClientRect(), M = mo();
+      if (!r0) { moRun(b, { opacity: [0, 1], transform: ['scale(.85)', 'scale(1)'] }, { type: M.spring, visualDuration: 0.3, bounce: 0.2 }); return; }
+      var z = uizNow(), dx = (r0.left - r1.left) / z, dy = (r0.top - r1.top) / z;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) moRun(b, { transform: ['translate(' + dx + 'px,' + dy + 'px)', 'translate(0,0)'] }, { type: M.spring, visualDuration: 0.34, bounce: 0.15 });
+    });
     if (key && key[0]) {
       var t = [].filter.call(document.querySelectorAll('#tlplay [data-tl],#tlplay [data-fx],#tlchain [data-tl]'), function (e) { return (e.getAttribute('data-tl') || e.getAttribute('data-fx')) === key[0] && e.getAttribute('data-a') === key[1]; })[0];
       if (t && !t.disabled) { try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); } }
@@ -5948,6 +5993,7 @@
     if (FXD.key && location.hash !== FXD.hash) fxStop();
     if (name !== 'play') stopPlay();
     view.innerHTML = html;
+    moEnter(name, parts);
     if (name === 'dev' && DV) spot(); // the practice spotlight is on from the first frame, not only after a press
     var tabName = name === 'doc' || name === 'file' || name === 'find' ? '' : (name === 'play' || name === 'send' ? 'rig' : name);
     document.body.classList.toggle('wide', name === 'dev');
@@ -5979,6 +6025,15 @@
   document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('seg')) segFade(t); }, true);
   window.addEventListener('resize', function () { segFade(); });
   // Redraw the open view in place (a button lower on the page keeps the page where it was).
+  var MOV = { hash: null, depth: 0, name: '' };
+  function moEnter(name, parts) {
+    var h = location.hash, d = parts.length + (name === 'home' ? 0 : 1), first = MOV.hash === null;
+    if (h === MOV.hash) return;
+    var pd = MOV.depth, pn = MOV.name; MOV.hash = h; MOV.depth = d; MOV.name = name;
+    if (first) return;
+    var dx = name === 'tab' || name === 'play' || name !== pn ? 0 : (d > pd ? 18 : (d < pd ? -18 : 0));
+    moRun($('#view'), dx ? { opacity: [0, 1], transform: ['translateX(' + dx + 'px)', 'translateX(0)'] } : { opacity: [0, 1] }, { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] });
+  }
   function redraw() { var y = window.scrollY || 0; route(); window.scrollTo(0, y); }
   function nav(h) {
     closeSheet();
