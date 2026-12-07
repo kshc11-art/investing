@@ -1,10 +1,11 @@
-# flexprime-rig-system v0.16.0
+# flexprime-rig-system v0.17.0
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.16.0** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
+- 상태: **v0.17.0** (완성본 아님, 사용자 실기 검증 0건) · 변경 내역 26 문서
 - **휴대폰 매뉴얼 바로 열기: https://kshc11-art.github.io/investing/** (GitHub Pages, main 브랜치 기준 · 21 문서 1장)
 - 도구 StemSplitter v0.4.0 (앱 버전은 그대로): 기타가 `06_other`로 빠지는 곡 보완(OTHER_AS_GUITAR), 셀 ⑤ 채보 검사: 채보를 원곡과 음 하나씩 대조해 의심 음·코드·운지 제안 (26 문서)
+- v0.17.0: **Wi-Fi 점검 책갈피** (Rig 목록 › Wi-Fi 점검): 공식 편집기(headrushflexprime.local) 위에 판을 띄워 기기 API·인증 방식·느린 곳을 읽기만 → 결과를 대화에 붙이면 다음 단계에서 휴대폰용 리모컨 화면 (22 문서 3.1장)
 - v0.16.0: **.rig 파일 저장**(Rig › 기기 입력표 › 파일로 보내기) + **AI 톤**(원하는 소리 → AI 요청문 복사 → 답 붙여넣기 → 검사 → .rig 저장 → 아이폰 Dropbox → 기기 Load), 기기에서 열리는지는 TST-RT-01·02 전 (22 문서 2.2장)
 - v0.15.8: Rig 파일(.rig) 형식 풀림: HeadRush Prime 공개 Rig 2개로 확인한 결과 평문 JSON·화면 값 그대로·Scene 압축 블록, 기기 시험 TST-RT-01 뒤 생성기 (22 문서 2.1장)
 - v0.15.7: 외부 검토 보고서 v0.2.0 검증·수정(탭 연습 뒤로 가기 정지, 마지막 고른 파일 우선, zip 한 번에 저장, 다음 곡 박자, 닫히는 시트 초점, 내보내기 형식별 범위, 화면 읽기 이름, 검색 바로 가기) (26 문서)

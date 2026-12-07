@@ -474,7 +474,7 @@ ROUTES = ["#home", "#learn--map", "#learn--first", "#learn--tut--F07", "#learn--
           "#play--LEMON-DT", "#play--MASTER-D", "#send", "#send--HYSTERIA",
           "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--lab--tail", "#dev--lab--midi", "#dev--conn", "#dev--task--P01",
           "#learn--advanced", "#learn--sound", "#tab", "#tab--YOU", "#learn--fx", "#learn--fx--delay", "#learn--fx--chain", "#learn--fx--lab", "#learn--fb", "#learn--rhythm"]
-VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab", "ai")
+VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab", "ai", "remote")
 RESERVED = ("settings", "sidebar", "customize", "upgrade", "downloads")
 
 
@@ -2869,6 +2869,240 @@ def w32(browser, kw, R):
     ctx.close()
 
 
+MOCK_TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJvd25lciJ9.c2lnbmF0dXJlLXNpZ25hdHVyZQ"
+MOCK_APP = """
+var TOKEN = '%s';
+localStorage.setItem('hr_token', TOKEN); localStorage.setItem('ui_prefs', JSON.stringify({zoom: 1, theme: 'dark'}));
+localStorage.setItem('acct_cache', JSON.stringify({'owner@x.com': 1}));
+var LATER = ['/api/v1/scene/state/next', '/api/v1/status/toggle', '/api/v1/rig/list'];
+document.cookie = 'sid=SECRETCOOKIE123; path=/';
+var SUB = '/api/v1/subtree', PROPS = '/api/v1/object-properties', CALL = '/api/v1/object-method';
+function call(p) { return fetch(p, {headers: {'Authorization': 'Bearer ' + TOKEN}}).then(function (r) { return r.json(); }); }
+document.addEventListener('DOMContentLoaded', function () {
+  call(SUB + '?path=/Evil/Engine/Patch/Chain');
+  document.getElementById('sel').onclick = function () { call(PROPS + '?path=/Evil/Engine/Patch/Amp'); };
+  document.getElementById('knob').onclick = function () { fetch(PROPS + '?path=/Evil/Engine/Patch/Amp', {method: 'PUT', headers: {'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json'}, body: JSON.stringify({Bass: 0.45})}); };
+  document.getElementById('sock').onclick = function () { var ws = new WebSocket('ws://' + location.host + '/ws'); ws.onopen = function () { ws.send(JSON.stringify({sub: '/Evil/Engine/Patch/Chain'})); ws.send('hello wifi_pass: hunter2 bpm=120'); }; };
+  document.getElementById('xhr').onclick = function () {
+    var a = new XMLHttpRequest(); a.open('GET', PROPS + '?path=/Evil/Engine/Patch/Drive'); a.setRequestHeader('Authorization', 'Bearer ' + TOKEN); a.responseType = 'json'; a.send();
+    var b = new XMLHttpRequest(); b.open('PUT', PROPS + '?path=/Evil/Engine/Patch/Drive'); b.setRequestHeader('Authorization', 'Bearer ' + TOKEN); b.send('gain=0.7&wifi_key=hunter2');
+  };
+  document.getElementById('qtok').onclick = function () { fetch(SUB + '?path=/Evil/Engine/Patch/Chain&token=' + TOKEN, {headers: {'Authorization': 'Bearer ' + TOKEN}}); };
+  document.getElementById('compat').onclick = function () {
+    var c = window.__compat = {};
+    var ws = new WebSocket('ws://' + location.host + '/ws2');
+    c.inst = ws instanceof WebSocket; c.consts = WebSocket.OPEN === 1 && ws.CONNECTING === 0;
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = function () { ws.send(new Uint8Array([1, 2, 3]).buffer); c.bin = true; };
+    var x = new XMLHttpRequest(); x.open('GET', PROPS + '?path=/Evil/Engine/Patch/Cab'); x.setRequestHeader('Authorization', 'Bearer ' + TOKEN); x.responseType = 'arraybuffer';
+    x.onload = function () { c.ab = x.response instanceof ArrayBuffer && x.response.byteLength > 0; }; x.send();
+    fetch(new Request(PROPS + '?path=/Evil/Engine/Patch/Cab', {headers: {'Authorization': 'Bearer ' + TOKEN}})).then(function (r) { return r.json(); }).then(function (j) { c.req = j.Bass === 0.5; });
+  };
+  document.getElementById('form').onclick = function () { fetch('/api/v1/wifi', {method: 'POST', headers: {'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/x-www-form-urlencoded'}, body: 'ssid=MyHomeNet&pass=hunter2&mode=2'}); };
+});
+""" % MOCK_TOKEN
+
+
+def mock_device(ctx, seen, csp=False):
+    """A stand-in for the Flex Prime Remote Editor and its API (22 doc 1: /api/v1 reflection paths, values 0~1):
+    the API answers only with the editor's Bearer token and holds Wi-Fi and account values the probe must mask."""
+    import urllib.parse as up
+
+    def handle(route):
+        req = route.request
+        u = up.urlsplit(req.url)
+        q = dict(up.parse_qsl(u.query))
+        seen.append((req.method, u.path))
+        js = lambda o, st=200: route.fulfill(status=st, content_type="application/json", body=json.dumps(o))
+        if u.path == "/":
+            h = {"Content-Security-Policy": "script-src 'self'"} if csp else {}
+            h["X-Session-Id"] = "SESSIONVAL9"
+            return route.fulfill(status=200, content_type="text/html", headers=h, body=(
+                "<!doctype html><html><head><meta charset='utf-8'><title>HeadRush Remote 192.168.0.23</title><script src='/static/app.js'></script></head>"
+                "<body><div id='app'>Mock Editor</div><button id='sel'>sel</button><button id='knob'>knob</button><button id='sock'>sock</button><button id='form'>form</button><button id='xhr'>xhr</button><button id='qtok'>qtok</button><button id='compat'>compat</button></body></html>"))
+        if u.path == "/static/app.js":
+            return route.fulfill(status=200, content_type="application/javascript", body=MOCK_APP)
+        if not u.path.startswith("/api/v1"):
+            return route.fulfill(status=404, body="not found")
+        if req.headers.get("authorization") != "Bearer " + MOCK_TOKEN:
+            return js({"error": "unauthorized"}, 401)
+        if u.path in ("/api/v1", "/api/v1/"):
+            return js({"version": "5.2.0", "endpoints": ["subtree", "object-meta", "object-properties", "object-method"]})
+        if u.path in ("/api/v1/subtree", "/api/v1/object-meta", "/api/v1/object-properties") and "path" not in q:
+            return js({"error": "missing path"}, 400)
+        if u.path == "/api/v1/subtree":
+            return js({"path": q["path"], "children": {"/Evil/Engine/Patch/Chain": {"ModuleType1": 3, "ModuleType2": 0},
+                                                       "/Evil/System/Wifi": {"SSID": "MyHomeNet", "Password": "hunter2", "Address": "192.168.0.23", "macAddress": "a4:5e:60:12:34:56"},
+                                                       "/Evil/System/Cloud": {"Email": "me@example.com", "Account": "acct-owner-77"}}})
+        if u.path == "/api/v1/object-meta":
+            return js({"Bass": {"type": "number", "min": 0, "max": 1}})
+        if u.path == "/api/v1/object-properties" and req.method == "GET":
+            return js({"ModuleType1": 3, "Bass": 0.5})
+        return js({"ok": True})
+
+    ctx.route(re.compile(r"^http://headrushflexprime\.local/"), handle)
+    ctx.route(re.compile(r"^https://kshc11-art\.github\.io/investing/web/flexrig-probe\.js"),
+              lambda route: route.fulfill(status=200, content_type="application/javascript; charset=utf-8",
+                                          body=open(os.path.join(ROOT, "web", "flexrig-probe.js"), encoding="utf-8").read()))
+
+    def ws(w):
+        w.on_message(lambda m: w.send(json.dumps({"path": "/Evil/Engine/Patch/Chain", "value": 0.5, "user": "acct-owner-77"})))
+    ctx.route_web_socket(re.compile(r"^ws://headrushflexprime\.local/"), ws)
+
+
+def w33(browser, kw):
+    """v0.17.0: the Wi-Fi probe bookmark (22 doc 3.1) against a mock Remote Editor. The probe must only read (GET),
+    keep the editor working, record the editor's requests, and leave Wi-Fi, account, token and cookie values out."""
+    import urllib.parse as up
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL + "#remote")
+    page.wait_for_timeout(200)
+    short, long_ = page.input_value("#remshort"), page.input_value("#remlong")
+    ok(short.startswith("javascript:") and "flexrig-probe.js?v=" in short and all(ord(c) < 128 for c in short + long_) and "#" not in short + long_,
+       "W33 both bookmarks are ASCII javascript: URLs without a raw # (%d, %d chars)" % (len(short), len(long_)))
+    ok(page.evaluate("c => { try { new Function(c); return true; } catch (e) { return e.message; } }", up.unquote(long_[11:])) is True,
+       "W33 the long bookmark decodes to valid JavaScript")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("flexbuild33", os.path.join(ROOT, "tools", "build.py"))
+    B = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(B)
+    js = "/* head */\nvar a = '100% #1 \ud55c\uae00 \\'q\\' \"w\"';\n  // note: 50% off #x\nwindow.__bmk = a + '|' + (1 + 1); // tail"
+    bm = B.bookmarklet(js)
+    page.evaluate(up.unquote(bm[11:]))
+    ok(bm.startswith("javascript:") and all(ord(c) < 128 for c in bm) and "#" not in bm and "\n" not in bm and " " not in bm
+       and page.evaluate("window.__bmk") == "100% #1 \ud55c\uae00 'q' \"w\"|2",
+       "W33 bookmark encoding round trip: %%, #, Korean, quotes, comment lines (%r)" % page.evaluate("window.__bmk"))
+    with open(os.path.join(ROOT, "web", "flexrig-probe.js"), encoding="utf-8") as f:
+        on_disk = f.read()
+    ok(on_disk == B.probe_text() and "var PV = '%s';" % B.VERSION in on_disk and ("?v=" + B.VERSION) in short,
+       "W33 the probe file GitHub Pages serves carries this build's version (%s)" % B.VERSION)
+    page.click("[data-remcopy=short]")
+    page.wait_for_timeout(200)
+    ok(page.inner_text("#remmsg-short").strip() != "", "W33 the copy button answers (%r)" % page.inner_text("#remmsg-short"))
+    go(page, "#rig")
+    ok(page.locator("#view a[href='#remote']").count() == 1, "W33 rig list links to the Wi-Fi probe")
+    ctx.close()
+
+    seen = []
+    ctx = browser.new_context(**kw)
+    mock_device(ctx, seen)
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto("http://headrushflexprime.local/")
+    page.wait_for_timeout(300)
+    page.evaluate(up.unquote(short[11:]))
+    page.wait_for_selector("[data-a=run]", timeout=5000)
+    page.click("#sel")
+    page.click("#knob")
+    page.click("#sock")
+    page.click("#form")
+    page.click("#xhr")
+    page.click("#qtok")
+    page.click("#compat")
+    page.wait_for_function("() => window.__compat && window.__compat.bin && window.__compat.ab && window.__compat.req !== undefined", timeout=5000)
+    page.wait_for_timeout(300)
+    compat = page.evaluate("window.__compat")
+    ok(compat == {"inst": True, "consts": True, "bin": True, "ab": True, "req": True},
+       "W33 the editor still works under the hooks: instanceof WebSocket, its constants, binary frames, XHR arraybuffer, fetch(Request) (%s)" % compat)
+    ok(page.inner_text("[data-k=count]") not in ("", "0"), "W33 the panel counts the editor's requests (%s)" % page.inner_text("[data-k=count]"))
+    n_before = len(seen)
+    page.click("[data-a=run]")
+    page.click("[data-a=run]")  # a double tap must not start a second read test
+    page.wait_for_function("() => { const h = document.getElementById('__flexrig_probe'); const s = h && h.shadowRoot && h.shadowRoot.querySelector('[data-k=status]'); return s && /^끝/.test(s.textContent); }", timeout=30000)
+    text = page.input_value("textarea[data-k=out]")
+    rep = json.loads(text)
+    probe_reqs = seen[n_before:]
+    ok(rep["probe"] == "flexrig-probe " + probe_version(), "W33 report names the probe and its version (%s)" % rep["probe"])
+    ok(probe_reqs and all(m == "GET" for m, p in probe_reqs) and not any(p.endswith("object-method") for m, p in probe_reqs),
+       "W33 the probe sends only GET, never object-method (%s)" % sorted(set(probe_reqs))[:6])
+    leak = [s for s in ("hunter2", "MyHomeNet", "me@example.com", "acct-owner-77", "SECRETCOOKIE123", "192.168.0.23", "a4:5e:60", "owner@x.com", "SESSIONVAL9", MOCK_TOKEN, MOCK_TOKEN[:20]) if s in text]
+    ok(not leak, "W33 no Wi-Fi, account, cookie, token or IP value in the report %s" % leak)
+    meta = [p for m, p in probe_reqs if p == "/api/v1/object-meta"]
+    ok(len(meta) == 2, "W33 a double tap runs the read test once (object-meta: 401 then the editor's header = 2 requests, got %d)" % len(meta))
+    ok(("GET", "/api/v1/rig/list") in seen and not any(p.endswith(("/state/next", "/status/toggle")) for m, p in seen),
+       "W33 endpoints found in the editor's code: a read is tried, state/next and status/toggle are never called")
+    ok(rep["page"]["headers"].get("x-session-id", "").startswith("[가림") and rep["page"]["via"].startswith("짧은"),
+       "W33 page response headers masked by name; the report says which bookmark ran it (%s)" % rep["page"].get("via"))
+    sp = rep.get("speed") or {}
+    ok(isinstance(sp.get("page", {}).get("ms"), int) and sp.get("files", {}).get("count", 0) >= 1 and sp.get("slowest") and "ms" in sp["slowest"][0]
+       and all(isinstance(r.get("ms"), int) for r in rep["resources"]), "W33 speed: page load, file count and size, slowest files (%s)" % {k: sp.get(k) for k in ("page", "files")})
+    st = rep["storage"]
+    ok([c["name"] for c in st["cookies"]] == ["sid"] and any(x["key"] == "hr_token" and x["kind"] == "jwt 모양" and x.get("token") for x in st["local"])
+       and any(x["key"] == "ui_prefs" and x["keys"] == ["zoom", "theme"] for x in st["local"])
+       and any(x["key"] == "acct_cache" and x["keys"] == ["[email]"] for x in st["local"]), "W33 storage: names, kinds and lengths only, key names masked")
+    ok(any(r["url"]["path"] == "/api/v1/subtree" for r in rep["resources"]), "W33 requests made before the panel opened are listed from resource timing")
+    app = [s for s in rep["scripts"] if s.get("src") == "/static/app.js"]
+    ok(app and "/api/v1/object-method" in app[0]["api"] and "Authorization" in app[0]["headers"] and "hr_token" in app[0]["storageKeys"],
+       "W33 the editor's code is scanned for endpoints, header names and storage keys")
+    api = {a["url"]: a for a in rep["api"]}
+    sub = api.get("/api/v1/subtree?path=/Evil/Engine/Patch/Chain", {})
+    retry = sub.get("retry") or []
+    ok(sub.get("status") == 401 and retry and retry[0]["status"] == 200 and "authorization" in retry[0]["with"].lower(),
+       "W33 a 401 is repeated with the editor's own header and then answers")
+    got = retry[0]["body"] if retry else {}
+    ok("/Evil/System/Wifi" in got.get("paths", []) and "가림" in json.dumps(got["json"]["children"]["/Evil/System/Wifi"], ensure_ascii=False),
+       "W33 device paths kept, Wi-Fi values masked")
+    ok(api.get("/api/v1/subtree", {}).get("status") == 401 and "/api/v1/object-properties" in api and "/api/v1/object-method" not in api,
+       "W33 an endpoint found in the code is read when it looks like a read; object-method is never tried")
+    tr = rep["traffic"]
+    put = [x for x in tr if x["kind"] == "fetch" and x["method"] == "PUT"]
+    ok(put and put[0]["sent"]["json"] == {"Bass": 0.45} and any(h.startswith("Authorization: Bearer …(") for h in put[0]["headers"]),
+       "W33 the editor's PUT is recorded with its body shape and the header scheme only")
+    kinds = [x["kind"] for x in tr]
+    recv = [x for x in tr if x["kind"] == "ws-recv"]
+    ok("ws-open" in kinds and "ws-send" in kinds and recv and "가림" in recv[0]["msg"]["json"]["user"],
+       "W33 WebSocket open, send and receive recorded, user value masked (%s)" % kinds)
+    xg = [x for x in tr if x["kind"] == "xhr" and x["method"] == "GET"]
+    xp = [x for x in tr if x["kind"] == "xhr" and x["method"] == "PUT"]
+    ok(xg and xg[0].get("got", {}).get("json", {}).get("Bass") == 0.5 and any(h.startswith("Authorization: Bearer …(") for h in xg[0]["headers"]) and isinstance(xg[0].get("ms"), int)
+       and xp and xp[0]["sent"].get("form", {}).get("gain") == "0.7" and "가림" in xp[0]["sent"]["form"]["wifi_key"],
+       "W33 XHR GET and PUT recorded like fetch: header scheme only, json reply, form body masked, time")
+    qt = [x for x in tr if x["kind"] == "fetch" and (x["url"].get("query") or {}).get("token")]
+    bins = [x for x in tr if x["kind"] == "ws-send" and "ArrayBuffer" in (x["msg"].get("text") or "")]
+    ok(qt and qt[0]["url"]["query"]["token"].startswith("[가림") and bins and all(isinstance(x.get("ms"), int) for x in tr if x["kind"] == "fetch" and "status" in x),
+       "W33 a token in a query string is masked, binary WebSocket frames are named only, fetch times recorded")
+    post = [x for x in tr if x["kind"] == "fetch" and x["method"] == "POST"]
+    wtxt = [x["msg"].get("text", "") for x in tr if x["kind"] == "ws-send" and "text" in x["msg"]]
+    ok(post and post[0]["sent"].get("form", {}).get("mode") == "2" and "가림" in post[0]["sent"]["form"]["pass"] and "가림" in post[0]["sent"]["form"]["ssid"]
+       and wtxt and "bpm=120" in wtxt[0] and "가림" in wtxt[0], "W33 form and text bodies are masked by key (%s, %s)" % (post and post[0]["sent"], wtxt))
+    ok((rep["authSeen"] or "").lower() == "authorization" and page.evaluate("document.getElementById('app').textContent") == "Mock Editor",
+       "W33 the editor keeps running under the panel")
+    page.click("[data-a=copy]")
+    ok("복사" in page.inner_text("[data-k=status]"), "W33 copy answers (%r)" % page.inner_text("[data-k=status]"))
+    page.evaluate(up.unquote(short[11:]))
+    ok(page.locator("#__flexrig_probe").count() == 1, "W33 tapping the bookmark again shows the same panel")
+    # the long bookmark carries the whole probe
+    page2 = ctx.new_page()
+    page2.goto("http://headrushflexprime.local/")
+    page2.wait_for_timeout(300)
+    page2.evaluate(up.unquote(long_[11:]))
+    ok(page2.evaluate("window.__flexrigProbe && window.__flexrigProbe.version") == probe_version() and page2.locator("[data-a=run]").count() == 1,
+       "W33 the long bookmark opens the same panel without loading anything")
+    ctx.close()
+    # a page that blocks outside scripts: the short bookmark says so instead of doing nothing
+    ctx = browser.new_context(**kw)
+    mock_device(ctx, [], csp=True)
+    page = ctx.new_page()
+    msgs = []
+    page.on("dialog", lambda d: (msgs.append(d.message), d.dismiss()))
+    page.goto("http://headrushflexprime.local/")
+    page.wait_for_timeout(300)
+    page.evaluate(up.unquote(short[11:]))
+    page.wait_for_timeout(800)
+    ok(msgs and "불러오지 못함" in msgs[0] and "긴 책갈피" in msgs[0], "W33 blocked load: the short bookmark tells to use the long one (%s)" % msgs[:1])
+    ok(not errs, "W33 page errors: %s" % errs[:3])
+    ctx.close()
+
+
+def probe_version():
+    """The version line tools/build.py writes into web/flexrig-probe.js."""
+    m = re.search(r"var PV = '([^']+)'", open(os.path.join(ROOT, "web", "flexrig-probe.js"), encoding="utf-8").read())
+    return m.group(1) if m else ""
+
+
 def main():
     names = "chromium,webkit"
     for a in sys.argv[1:]:
@@ -2929,6 +3163,7 @@ def main():
             w30(browser, kw)
             w31(browser, kw)
             w32(browser, kw, R)
+            w33(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
