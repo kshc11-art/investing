@@ -15,7 +15,7 @@
 | 웹 .rig 생성 (저장소 Rig 10개, AI 톤) | STATIC VERIFIED (파일 구조) | 내려받은 파일을 2.1장 방식으로 풀어 키 정렬·스위치 6개 × 43키·Scene 상태·블록 켜짐을 설계와 대조, Prime 샘플과 키·순서 대조 (22 문서 2.2장, W32) |
 | 만든 .rig가 Flex Prime 5.2에서 열리고 값·Scene이 맞는지 | HARDWARE TEST REQUIRED | TST-RT-01(샘플 고친 것)·TST-RT-02(생성기 파일) · 생성 규칙 중 [추론]: 빠진 키 = 기본값, A/B 스위치 배치, 박자 값, Advanced Gain·입력 키, 페달 모드 |
 | AI 톤 흐름 (요청문·붙여넣기·검사·저장·지우기) | 자동 시험 (W32) | 실제 AI 답의 품질(소리)은 시험 대상 아님 · 아이폰 사파리 공유(Dropbox)는 미확인 |
-| 자동 시험 | PENDING | 전체 실행 뒤 채움 |
+| 자동 시험 | 88/88 PASS | Chromium 2993 assertions 0 failed (W32 추가: Rig 10개 .rig 풀어 대조 + AI 흐름), 병합 전 코드 검토 9건 반영 · WebKit은 이 환경에 없음 |
 
 ### v0.15.8 검증 상태 요약 (이전)
 

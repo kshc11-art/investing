@@ -474,7 +474,7 @@ ROUTES = ["#home", "#learn--map", "#learn--first", "#learn--tut--F07", "#learn--
           "#play--LEMON-DT", "#play--MASTER-D", "#send", "#send--HYSTERIA",
           "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--lab--tail", "#dev--lab--midi", "#dev--conn", "#dev--task--P01",
           "#learn--advanced", "#learn--sound", "#tab", "#tab--YOU", "#learn--fx", "#learn--fx--delay", "#learn--fx--chain", "#learn--fx--lab", "#learn--fb", "#learn--rhythm"]
-VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab")
+VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab", "ai")
 RESERVED = ("settings", "sidebar", "customize", "upgrade", "downloads")
 
 
