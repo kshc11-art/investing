@@ -1,11 +1,11 @@
 # run_tests v0.15.7 log
-- time (UTC): 2026-12-07 05:29:20
+- time (UTC): 2026-12-07 05:33:58
 - python: 3.13.18 on Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 65 generated in a temporary folder
-- web/index.html sha256: ac26e1384d802cb1433086db15e63f5578cac86b337a15072dd38199b2061c7c (2189390 bytes)
+- web/index.html sha256: dfe1560a02f266e2eac900048589886c25bb53ccef00088ce56faab8380192ee (2189477 bytes)
 - sources sha256: 8e29831f0be804de (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: 6b4cff5 + uncommitted changes
+- git HEAD: 7bf5268 + uncommitted changes
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -115,7 +115,7 @@ T5 R12 path typo                                              PASS  exit=1 expec
    # build v0.15.7
    - rigs 10, songs 10, checks 82, troubles 35, tutorials 24, models 380
    - generated regions 41, outputs 14, stale 0
-   - web/index.html 2189390 bytes
+   - web/index.html 2189477 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
