@@ -474,7 +474,7 @@ ROUTES = ["#home", "#learn--map", "#learn--first", "#learn--tut--F07", "#learn--
           "#play--LEMON-DT", "#play--MASTER-D", "#send", "#send--HYSTERIA",
           "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--lab--tail", "#dev--lab--midi", "#dev--conn", "#dev--task--P01",
           "#learn--advanced", "#learn--sound", "#tab", "#tab--YOU", "#learn--fx", "#learn--fx--delay", "#learn--fx--chain", "#learn--fx--lab", "#learn--fb", "#learn--rhythm"]
-VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab")
+VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab", "ai")
 RESERVED = ("settings", "sidebar", "customize", "upgrade", "downloads")
 
 
@@ -654,8 +654,9 @@ def w12(page, R):
     sv = page.locator("#view details.snd").text_content()
     ok("Dropbox" in v and "H-33" in sv, "send screen explains the Dropbox target and H-33")
     # v0.15.8: the format is known from public Prime rigs; one device test remains, no USB sample
-    ok("TST-RT-01" in sv and "형식 풀림" in sv and "샘플 1개" not in sv and "USB Transfer" not in sv,
-       "file card asks for the TST-RT-01 device test, not a USB sample")
+    # v0.16.0: the card now saves the .rig itself (W32 opens the file)
+    ok("TST-RT-01" in sv and "기기용 .rig 저장" in sv and "샘플 1개" not in sv and "USB Transfer" not in sv,
+       "file card saves a .rig and asks for the TST-RT-01 device test, not a USB sample")
     rows = page.locator("#view .elist > li").count()
     ok(rows == len(R["HYSTERIA"]["blocks"]), "entry sheet lists every block (%d)" % rows)
     sc = page.locator("#view table").first.locator("tbody tr").count()
@@ -2701,6 +2702,173 @@ def w31(browser, kw):
     ctx.close()
 
 
+def rig_open(text):
+    """v0.16.0: a .rig the web writer saved, opened the way 22 doc 2.1 describes: one sorted compact JSON line,
+    content = another such line, each footswitch scene = qCompress(14 x (int32 LE state + 32-byte name))."""
+    import base64
+    import struct
+    import zlib
+    o = json.loads(text)
+    c = json.loads(o["content"])
+    canon = lambda x: json.dumps(x, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    fs = c["FootSwitch"]["data"]["FootSwitch"]
+    patch = c["data"]["Patch"]
+    chain = [patch["children"]["Chain"]["children"]["ModuleType%d" % i]["string"] for i in range(1, 15)]
+    scenes = {}
+    for n in range(1, 7):
+        raw = base64.b64decode(fs["children"]["Scene%d" % n]["state"])
+        body = zlib.decompress(raw[4:])
+        rows = [(struct.unpack("<i", body[i * 36:i * 36 + 4])[0], body[i * 36 + 4:i * 36 + 36].split(b"\0")[0].decode("ascii")) for i in range(14)]
+        scenes[n] = {"len": struct.unpack(">I", raw[:4])[0], "body": len(body), "rows": rows,
+                     "mode": fs["children"]["ModeNew%d" % n]["string"], "text": fs["children"]["UserFootSwitchText%d" % n]["string"]}
+    return {"outer": o, "content": c, "canonical": canon(o) == text and canon(c) == o["content"], "fs": fs, "patch": patch,
+            "chain": chain, "scenes": scenes}
+
+
+def rig_matches(f, d, catalog):
+    """What a saved .rig must say for design d: slots, scene states per switch, block On from the saved scene."""
+    bad = []
+    blocks = {b["slot"]: b for b in d["blocks"]}
+    for q in range(1, 15):
+        b = blocks.get(q)
+        known = b is not None and norm_name(b["block"]) in catalog
+        if (f["chain"][q - 1] != "Empty Slot") != known:
+            bad.append("slot %d %s" % (q, f["chain"][q - 1]))
+    insts = [x for x in f["chain"] if x != "Empty Slot"]
+    if len(set(insts)) != len(insts) or sorted(insts) != sorted(f["patch"]["childorder"][5:]):
+        bad.append("instances %s" % insts)
+    want = {}
+    for name, st in (d.get("scenes") or {}).items():
+        m = re.match(r"([AB])([1-3])(\s|$)", name)
+        want[(0 if m.group(1) == "A" else 3) + int(m.group(2))] = st
+    for n, s in f["scenes"].items():
+        if s["len"] != 504 or s["body"] != 504 or [r[1] for r in s["rows"]] != f["chain"]:
+            bad.append("switch %d table" % n)
+        st = want.get(n)
+        exp = [0] * 14 if st is None else [({"O": 1, "X": 2}.get(st.get(str(q)), 0) if f["chain"][q - 1] != "Empty Slot" else 0) for q in range(1, 15)]
+        if [r[0] for r in s["rows"]] != exp or s["mode"] != ("Scene" if st else "Toggle"):
+            bad.append("switch %d states %s" % (n, [r[0] for r in s["rows"]]))
+    saved = (d.get("scenes") or {}).get(d.get("savedScene")) or {}
+    for q, b in blocks.items():
+        inst = f["chain"][q - 1]
+        if inst == "Empty Slot":
+            continue
+        on = b.get("control", "scene") != "auto-engage" and saved.get(str(q)) == "O"
+        if f["patch"]["children"][inst]["children"]["On"]["state"] != on:
+            bad.append("slot %d On" % q)
+    return bad
+
+
+def norm_name(s):
+    """Block name as the app's alias table reads it (tools/validate_rigdesign.py norm + CATALOG_ALIAS)."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import validate_rigdesign as VR
+    n = VR.norm(s)
+    return VR.CATALOG_ALIAS.get(n, n)
+
+
+def w32(browser, kw, R):
+    """v0.16.0: the .rig writer (22 doc 2.1) and the AI tone screen. The file is opened here the way the device
+    would read it; whether the device accepts it is TST-RT-01/02 (HARDWARE TEST REQUIRED)."""
+    params = json.load(open(os.path.join(ROOT, "data", "block_params_community.json"), encoding="utf-8"))
+    catalog = {norm_name(b["block"]) for b in params["blocks"]}
+    ctx = browser.new_context(accept_downloads=True, **kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    page.wait_for_timeout(200)
+    for rid in sorted(R):
+        go(page, "#send--" + rid)
+        page.evaluate("document.querySelector('#view details.snd').open = true")
+        with page.expect_download() as dl:
+            page.click("[data-rigsave]")
+        text = open(dl.value.path(), encoding="utf-8").read()
+        f = rig_open(text)
+        o, c = f["outer"], f["content"]
+        ok(f["canonical"] and "\n" not in text, "W32 %s: one sorted compact JSON line, content too" % rid)
+        ok(sorted(o) == ["author", "color", "content", "id", "order", "prog_num", "readonly"] and o["prog_num"] == -1 and o["readonly"] is False,
+           "W32 %s: outer keys as a Prime rig" % rid)
+        ok(sorted(c) == ["FootSwitch", "Pedal1", "Pedal2", "data", "info"] and c["info"] == {"version": "8.0.2"},
+           "W32 %s: content keys and version" % rid)
+        ok(len(f["fs"]["childorder"]) == 6 * 43 + 8 and "Scene7" not in f["fs"]["children"] and set(f["fs"]["childorder"]) == set(f["fs"]["children"]),
+           "W32 %s: six footswitches, 43 keys each + 8 shared" % rid)
+        ok(f["patch"]["childorder"][:5] == ["Chain", "Rig", "Input", "Output", "Mix"] and "type" not in f["patch"],
+           "W32 %s: patch starts with Chain, Rig, Input, Output, Mix" % rid)
+        bad = rig_matches(f, R[rid], catalog)
+        ok(not bad, "W32 %s: chain, scene states and On match the design %s" % (rid, bad[:3]))
+        ok(dl.value.suggested_filename == f["patch"]["children"]["Rig"]["children"]["PresetName"]["string"].replace(" ", "_") + ".rig",
+           "W32 %s: file name from the rig name (%s)" % (rid, dl.value.suggested_filename))
+    # a repo design may name a key the Core catalog lacks: the file is still made, the key goes to the hand list
+    go(page, "#send--YOU")
+    sv = page.locator("#view details.snd").text_content()
+    ok("블록 목록에 없는 키" in sv and "Mode" in sv and "Delay_Synced" in sv and "[추론]" in sv,
+       "W32 YOU: BBD Delay Mode left for the device, the synced delay listed as a guess")
+    # AI tone: request with the catalog, a wrong answer lists what to fix, a fenced answer is saved and written
+    go(page, "#rig")
+    ok(page.locator("#view a[href='#ai']").count() == 1, "W32 rig list links to the AI tone screen")
+    go(page, "#ai")
+    page.fill("#aiwish", "따뜻한 재즈 클린")
+    page.click("[data-aicopy]")
+    page.wait_for_timeout(300)
+    req = page.input_value("#aireq")
+    ok("따뜻한 재즈 클린" in req and "\nGray Comp (Compressor): Sustain 0~100" in req and "\nVocal" not in req and "\nIR (1024)" not in req and "In-Bus" not in req,
+       "W32 the request carries the wish and the block list (no vocal, IR or In-Bus) (%d chars)" % len(req))
+    ok(page.inner_text("#aicopymsg").strip() != "", "W32 the copy says what happened (%r)" % page.inner_text("#aicopymsg"))
+    ex = json.loads(req[req.index("형식 예\n") + 5:req.index("\n\n블록 목록")])
+    wrong = json.loads(json.dumps(ex))
+    wrong["blocks"][1]["params"]["Type"] = "Fake Amp"
+    wrong["blocks"][0]["params"]["Bogus"] = 3
+    wrong["scenes"]["C1 X"] = {"1": "O"}
+    page.fill("#aibox", "설명만 있고 JSON 없음")
+    page.click("[data-aicheck]")
+    ok("JSON을 찾지 못함" in page.inner_text("#aimsg") and page.input_value("#aibox") == "설명만 있고 JSON 없음",
+       "W32 no JSON: says so and keeps the pasted text")
+    page.fill("#aibox", json.dumps(wrong, ensure_ascii=False))
+    page.click("[data-aicheck]")
+    msg = page.inner_text("#aimsg")
+    ok("고칠 것 3건" in msg and "Fake Amp" in msg and "Bogus" in msg and "C1 X" in msg, "W32 a wrong answer lists what to fix (%r)" % msg[:120])
+    ok("Bogus" in page.input_value("#aifix") and page.evaluate("location.hash") == "#ai", "W32 and the fix list is ready to send back, nothing saved")
+    ok(page.evaluate("localStorage.getItem('flexrig.aitones')") is None, "W32 nothing stored for a wrong answer")
+    bad2 = json.loads(json.dumps(ex))
+    bad2["expression"] = {"mode": "Classic", "pedals": {"A": {"targets": [None, {"slot": 6, "param": "GainA"}, {"slot": 6, "param": "Type", "heel": 0, "toe": 100}]}}}
+    bad2["tempo"] = {"mode": "Fixed", "bpm": 900}
+    page.fill("#aibox", json.dumps(bad2, ensure_ascii=False))
+    page.click("[data-aicheck]")
+    msg = page.inner_text("#aimsg")
+    ok("tempo.bpm" in msg, "W32 a tempo out of range stops the file (%r)" % msg[:80])
+    bad2["tempo"] = {"mode": "Current"}
+    page.fill("#aibox", json.dumps(bad2, ensure_ascii=False))
+    page.click("[data-aicheck]")
+    msg = page.inner_text("#aimsg")
+    ok("고칠 것 3건" in msg and "대상 1" in msg and "heel·toe" in msg and "숫자 범위 파라미터가 아님" in msg,
+       "W32 pedal targets are checked: object, heel/toe, numeric parameter (%r)" % msg[:160])
+    ex["rig"] = "따뜻한 톤"
+    page.fill("#aibox", "신호 흐름:\n```\nComp > Amp > Cab > Reverb\n```\n이렇게 설계했어요.\n```json\n" + json.dumps(ex, ensure_ascii=False, indent=1) + "\n```\n즐거운 연주!")
+    page.click("[data-aicheck]")
+    page.wait_for_timeout(200)
+    ok(page.evaluate("location.hash").startswith("#ai--T"), "W32 the ```json fence is found after another fence, saved and opened")
+    v = page.inner_text("#view")
+    ok("AI TONE" in v and "영문·숫자 24자" in v and "Spring Reverb" in v and "A2 DRY" in v, "W32 detail: ASCII name with the reason, blocks, scenes")
+    with page.expect_download() as dl:
+        page.click("[data-rigsave]")
+    f = rig_open(open(dl.value.path(), encoding="utf-8").read())
+    ex["rig"] = "AI TONE"
+    ok(f["canonical"] and not rig_matches(f, ex, catalog) and f["scenes"][1]["text"] == "CLEAN" and f["scenes"][2]["text"] == "DRY",
+       "W32 the AI tone's .rig matches its design %s" % rig_matches(f, ex, catalog)[:3])
+    amp = f["patch"]["children"]["Amp"]["children"]
+    ok(amp["Type"] == {"string": "65 Black SR", "type": 4} and amp["GainA"] == {"type": 0, "value": 30} and "Bright" not in amp,
+       "W32 option as its label, number in screen units, unset keys left out")
+    ok(len(json.loads(page.evaluate("localStorage.getItem('flexrig.aitones')"))) == 1, "W32 one AI tone stored")
+    page.click("[data-aidel]")
+    ok("한 번 더" in page.inner_text("[data-aidel]"), "W32 delete asks once more")
+    page.click("[data-aidel]")
+    page.wait_for_timeout(200)
+    ok(page.evaluate("location.hash") == "#ai" and json.loads(page.evaluate("localStorage.getItem('flexrig.aitones')")) == [], "W32 deleted")
+    ok(not errs, "W32 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def main():
     names = "chromium,webkit"
     for a in sys.argv[1:]:
@@ -2760,6 +2928,7 @@ def main():
             w29(browser, kw)
             w30(browser, kw)
             w31(browser, kw)
+            w32(browser, kw, R)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
