@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.15.4 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.15.5 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -60,6 +60,8 @@ W27 v0.15.3 ties: the struck first note (tie start) sounds and has no brackets, 
     list notes, smallest notes, reading measure
 W28 v0.15.4 no chord line on the stage (section list keeps it); the tab cursor keeps moving with the beat between
     notes on the simple tab and on the score
+W29 v0.15.5 Motion (vendored mini): route enter, sheet spring, tab panes, Tone Lab block FLIP; no inline transform
+    left on #view (fixed layers stay right) even after interrupted routes; nothing moves under reduced motion
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -2244,10 +2246,57 @@ def w28(browser, kw):
     ctx.close()
 
 
+def w29(browser, kw):
+    """v0.15.5 Motion animations and their clean-up."""
+    import io
+    import zipfile
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    ok(page.evaluate("typeof (window.Motion || {}).animate") == "function", "W29 Motion bundle in the page")
+    go(page, "#learn")
+    go(page, "#learn--fx")
+    ok(page.evaluate("document.getElementById('view').getAnimations().length") >= 1, "W29 a deeper screen enters with movement")
+    page.wait_for_timeout(400)
+    ok(page.evaluate("document.getElementById('view').getAttribute('style') || ''") == "", "W29 no inline style left on #view after the enter")
+    # quick hops (each cuts the last one short), then the full-screen score must render
+    for r in ("#learn--fx--delay", "#learn--fx--chain", "#learn--effects", "#rig--HYSTERIA--blocks", "#learn--map"):
+        go(page, r)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("s/s.json", json.dumps(tab_sample()))
+        z.writestr("s/s.musicxml", tab_sample_xml())
+    page.set_input_files("#tpjson", files=[{"name": "s.zip", "mimeType": "application/zip", "buffer": buf.getvalue()}])
+    page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface text').length > 0", timeout=15000)
+    ok(page.evaluate("getComputedStyle(document.getElementById('view')).transform") == "none" and page.evaluate("document.getElementById('tabp').getBoundingClientRect().height") > 800, "W29 tab practice full screen after interrupted enters")
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(30)
+    ok(page.evaluate("document.querySelector('#sheet .pn').getAnimations().length") >= 1, "W29 the sheet slides up")
+    page.wait_for_timeout(500)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+    ok("open" not in page.evaluate("document.getElementById('sheet').className") and page.evaluate("document.querySelector('#sheet .pn').getAttribute('style') || ''") == "", "W29 the sheet slides away and leaves no style")
+    go(page, "#learn--fx--lab")
+    page.click("#tlchain .tl-b >> text=앰프")
+    page.click("[data-tl=mv][data-a='-1']")
+    page.wait_for_timeout(20)
+    ok(page.evaluate("[...document.querySelectorAll('#tlchain .tl-b')].filter(b => b.getAnimations().length).length") == 2, "W29 moved blocks travel (FLIP)")
+    page.emulate_media(reduced_motion="reduce")
+    go(page, "#learn--fx")
+    ok(page.evaluate("document.getElementById('view').getAnimations().length") == 0, "W29 nothing moves under reduced motion")
+    ok(not errs, "W29 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w8(browser, name, shots):
     sizes = [(320, 640), (375, 667), (375, 812), (390, 844), (430, 932), (812, 375), (844, 390), (1024, 768)]
     for w, h in sizes:
-        ctx = browser.new_context(viewport={"width": w, "height": h}, has_touch=True)
+        # the layout at rest: screen-enter movement (v0.15.5) would catch controls mid-slide at fractional sizes
+        ctx = browser.new_context(viewport={"width": w, "height": h}, has_touch=True, reduced_motion="reduce")
         page = ctx.new_page()
         errs = []
         page.on("pageerror", lambda e: errs.append(str(e)))
@@ -2322,6 +2371,7 @@ def main():
             w26(browser, kw)
             w27(browser, kw)
             w28(browser, kw)
+            w29(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

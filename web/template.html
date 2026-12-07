@@ -887,6 +887,7 @@ body.wide main>h2:first-of-type .mut{font-size:14px;margin-top:4px}
 /* ---------------------------------------------------------------- sheet, documents */
 .sheet{position:fixed;inset:0;z-index:50;display:none}
 .sheet.open{display:block}
+.sheet.closing{pointer-events:none}
 .sheet .bg{position:absolute;inset:0;background:rgba(0,0,0,.6)}
 .sheet .pn{position:absolute;left:0;right:0;bottom:0;max-height:calc(90vh - var(--sat));overflow:auto;background:#1b1b1e;border-radius:20px 20px 0 0;padding:8px calc(18px + var(--sar)) calc(22px + var(--safe)) calc(18px + var(--sal));box-shadow:0 -10px 30px rgba(0,0,0,.5)}
 .sheet .pn::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:#48484e;margin:2px auto 10px}
@@ -1332,6 +1333,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
  <a href="#diag" data-tab="diag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><span>진단</span></a>
 </nav>
 <div id="sheet" class="sheet" aria-hidden="true"><div class="bg" data-close="1"></div><div class="pn" role="dialog" aria-modal="true" aria-labelledby="sheetttl"><div class="grab"><h3 id="sheetttl"></h3><button type="button" class="btn sm" data-close="1">닫기</button></div><div id="sheetbody"></div></div></div>
+<script>
+/*__MOTION__*/
+</script>
 <script>
 /*__DATA__*/
 /*__APP__*/

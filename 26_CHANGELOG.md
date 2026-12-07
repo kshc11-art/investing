@@ -1,5 +1,29 @@
 # 26_CHANGELOG: 변경 이력 (이 파일 한 곳에만 기록)
 
+## v0.15.5: 2026-12-07 (Motion 애니메이션 · vercel agent-skills)
+
+사용자: `npm install motion` · `npm install motion-v` · `npx skills add vercel-labs/agent-skills`
+
+### Motion
+- 이 앱은 React·Vue 없는 순수 JavaScript 한 파일 앱: Motion의 일반 JS 판에서 `animate`(motion/mini, 브라우저 Web Animations API 위)·`spring`·`stagger`만 묶음 (Motion 15.0.1, MIT, 14 KB) · 전체 브라우저 판은 205 KB라 쓰지 않음 · motion-v(Vue)는 해당 없음
+- web/vendor/motion/motion-mini.min.js(만든 방법은 파일 머리) + LICENSE.md, 빌드가 페이지 안에 넣음(오프라인), 파일이 없으면 애니메이션만 빠짐
+- 쓰는 곳 (움직임이 뜻을 가질 때만, 움직임 줄이기 설정이면 모두 끔)
+  - 화면 이동: 깊어지면 오른쪽에서, 돌아가면 왼쪽에서 18px·0.24초, 같은 깊이는 페이드 · 같은 화면 다시 그리기는 안 움직임 · 탭 연습·연주 화면은 페이드만
+  - 아래 시트: 스프링으로 올라오고(0.32초) 빠르게 내려감(0.18초), 내려가는 동안 누름은 뒤 화면으로
+  - 강의·체인 탭: 보이는 칸이 6px 위로 자리 잡으며 나타남
+  - Tone Lab: 순서를 바꾼 블록이 원래 자리에서 새 자리로 이동(FLIP), 새 블록은 커지며 나타남
+- 만들며 찾은 문제와 수정: Motion은 끝난 애니메이션의 마지막 값을 인라인 style로 남김 → #view에 transform이 남으면 그 안의 고정 배치(전체 화면 탭 연습, alphaTab 악보)가 #view 기준으로 바뀌어 악보가 그려지지 않음 · 끝나면 움직인 속성을 지우고, 새 애니메이션 전에 이전 것을 취소하고 지움
+
+### vercel-labs/agent-skills
+- .claude/skills에 9개 설치(skills-lock.json 기록): web-design-guidelines, writing-guidelines, vercel-react-best-practices, vercel-react-view-transitions, vercel-composition-patterns, vercel-react-native-skills, vercel-optimize, deploy-to-vercel, vercel-cli-with-tokens
+- 이 앱에 바로 쓰이는 것: web-design-guidelines(화면 규칙 검토), writing-guidelines(글 검토) · 나머지는 React·Vercel 배포용
+- 설치 뒤 검토: vercel-optimize 스크립트는 자기 보고서 파일만 씀, 지우거나 외부 명령을 실행하는 코드 없음
+
+### 시험
+- W29 추가: Motion 들어 있음, 깊은 화면 들어갈 때 움직임·끝난 뒤 #view에 style 없음, 빠르게 여러 화면을 넘긴 뒤 탭 연습 전체 화면과 악보가 그려짐, 시트가 올라오고 내려간 뒤 style 없음, Tone Lab 블록 이동(FLIP), 움직임 줄이기면 없음
+- W8(화면 크기별 배치·44px 검사)은 움직임 줄이기로 멈춘 화면을 잼: 이동 중에는 단추가 소수점 크기(43.99px)로 재짐
+
+
 ## v0.15.4: 2026-12-03 (연주 화면 코드 줄 빼기 · 박자를 따라가는 탭 커서)
 
 사용자: "연주 시작에서 코드 나오는 게 의미가 없어 보임(탭 연습이 아니고 연주 시작 누를 때)" · "기타 탭에서 지금은 음표 있는 곳에만 현재 위치 바가 가는데, 박자에 맞게 빈 공간에도 가면 좋겠음"
