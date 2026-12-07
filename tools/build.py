@@ -36,7 +36,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.16.0"
+VERSION = "0.17.0"
 DATE = "2026-12-07"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
@@ -1051,6 +1051,40 @@ def rigfile_data(D):
     return {"format": "8.0.2", "blocks": blocks, "alias": alias, "designs": designs}
 
 
+PROBE_URL = "https://kshc11-art.github.io/investing/web/flexrig-probe.js"
+
+
+def probe_text():
+    """web/flexrig-probe.js with its version line set to this build (GitHub Pages serves the file as it is)."""
+    return re.sub(r"var PV = '[^']*';", "var PV = '%s';" % VERSION, readf(rel("web", "flexrig-probe.js")), count=1)
+
+
+def bookmarklet(js):
+    """A javascript: URL that survives being pasted into a Safari bookmark: ASCII only (\\uXXXX inside the
+    strings), indentation dropped, line breaks kept as %0A so // comments stay safe, % and # escaped."""
+    from urllib.parse import quote
+    js = re.sub(r"^\s*/\*.*?\*/", "", js, count=1, flags=re.S)  # the file's opening comment
+    js = "\n".join(l.strip() for l in js.split("\n") if l.strip() and not l.strip().startswith("//"))
+    out = []
+    for c in js:
+        if ord(c) < 128:
+            out.append(c)
+        else:
+            b = c.encode("utf-16-be")
+            out.extend("\\u%02x%02x" % (b[i], b[i + 1]) for i in range(0, len(b), 2))
+    return "javascript:" + quote("".join(out), safe="!$&'()*+,;=:@/?~-._[]{}<>|^`\"\\")
+
+
+def remote_data():
+    """The two bookmarks of the Wi-Fi probe (22 doc 3.1): a short one that loads the probe from GitHub Pages,
+    and a long one with the whole probe inside for a page that blocks outside scripts."""
+    msg = "Flex Rig 점검 스크립트를 불러오지 못함 (인터넷 연결 또는 페이지 차단) · 긴 책갈피를 쓰세요"
+    short = ("(function(){if(window.__flexrigProbe){window.__flexrigProbe.show();return}"
+             "var s=document.createElement('script');s.charset='utf-8';s.src='%s?v=%s';"
+             "s.onerror=function(){alert('%s')};(document.head||document.documentElement).appendChild(s)})()") % (PROBE_URL, VERSION, msg)
+    return {"url": PROBE_URL, "short": bookmarklet(short), "long": bookmarklet(probe_text())}
+
+
 def web_data(D, md_texts, errors):
     T = D["tut"]
     data = {
@@ -1073,6 +1107,7 @@ def web_data(D, md_texts, errors):
         "midi": D["midi"],
         "setlist": D["setlist"],
         "rigfile": rigfile_data(D),
+        "remote": remote_data(),
     }
     files = {}
     data["docs"] = render_docs(D, md_texts, errors, files)
@@ -1279,6 +1314,7 @@ def main():
     for f in sorted(glob.glob(rel("*.md")) + glob.glob(rel("rigs", "*.md"))):
         r = os.path.relpath(f, ROOT).replace(os.sep, "/")
         md_texts[r] = outputs.get(r, readf(f))
+    outputs["web/flexrig-probe.js"] = probe_text()
     html = build_web(D, md_texts, errors)
     if html is not None:
         outputs["web/index.html"] = html

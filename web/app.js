@@ -2293,7 +2293,8 @@
         D.rigs.filter(function (r) { return r.kind === 'song'; }).map(card).join('') + '</ul><h3 style="margin-top:18px">범용 Rig</h3><ul class="setlist">' +
         D.rigs.filter(function (r) { return r.kind !== 'song'; }).map(card).join('') + '</ul>' +
         '<h3 style="margin-top:18px">AI 톤</h3><ul class="setlist"><li><a href="#ai"><span class="grow"><span class="rn">새 AI 톤 만들기</span><span class="who">AI에게 설계 부탁 → 검사 → 기기용 .rig 저장</span></span><span class="chev" aria-hidden="true"></span></a></li>' +
-        aiTones().map(aiCard).join('') + '</ul>';
+        aiTones().map(aiCard).join('') + '</ul>' +
+        '<h3 style="margin-top:18px">Wi-Fi</h3><ul class="setlist"><li><a href="#remote"><span class="grow"><span class="rn">Wi-Fi 점검 (1단계)</span><span class="who">기기 편집기 위에 점검 판 · 읽기만 · 리모컨 준비</span></span><span class="chev" aria-hidden="true"></span></a></li></ul>';
     }
     var r = RIG[p[0]];
     if (!r) return '<p>Rig를 찾지 못했습니다.</p>';
@@ -6511,7 +6512,36 @@
       rigFileCard('rig:' + r.id, rigPlan(RF.designs[r.id])) +
       '<h4>처음 한 번: 기기 시험 TST-RT-01</h4><p class="small">' + linkify('대화에서 받은 TST-RT-01.rig(Prime 샘플을 고친 것)로 먼저 열리는지 확인 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
-      '<h4>Wi-Fi로 값 보내기 (실험)</h4><p class="snd-one">' + linkify('RushLink(커뮤니티 앱)가 5.1·5.2 Wi-Fi API로 블록 값을 바꿈 (01 문서 S88) · 브라우저에서 바로는 안 됨 (22 문서 3장 P3)') + '</p></div></details>';
+      '<h4>Wi-Fi로 값 보내기 (준비 중)</h4><p class="snd-one">' + linkify('이 페이지에서 기기로 바로는 못 보냄(https → http 차단) · 기기 편집기 위에 우리 화면을 띄우는 방식으로 준비: 1단계 읽기 전용 점검 (22 문서 3.1)') + '</p>' +
+      '<div class="row snd-go"><a class="btn" href="#remote">Wi-Fi 점검 (1단계)</a></div></div></details>';
+  };
+
+  // ------------------------------------------------------------ Wi-Fi probe (22 doc 3.1): a Safari bookmark that opens a read-only panel on the device editor
+  V.remote = function () {
+    var R = D.remote || {};
+    function code(w, label) {
+      return '<div class="row"><button type="button" class="btn' + (w === 'short' ? ' pri' : '') + '" data-remcopy="' + w + '">' + label + '</button><span id="remmsg-' + w + '" class="small" role="status"></span></div>' +
+        '<details style="margin-top:6px"><summary class="small">코드 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="rem' + w + '" class="entry mono" readonly aria-label="책갈피 코드">' + esc(R[w] || '') + '</textarea></details>';
+    }
+    return '<p><a href="#rig">‹ Rig 목록</a></p><h2>Wi-Fi 점검 <span class="mut small">1단계 · 읽기만</span></h2>' +
+      '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
+      '<p class="small">' + linkify('기기 편집기(headrushflexprime.local) 위에 점검 판을 띄워 기기와 주고받는 방식만 읽음 → 결과를 대화에 붙이면 2단계 리모컨 화면을 만듦 (22 문서 3.1, H-16)') + '</p>' +
+      '<div class="card"><h3>한 번만: 책갈피 만들기</h3><ol class="snd-ol"><li>아래 <b>책갈피 코드 복사</b></li><li>사파리에서 이 페이지를 연 채 공유 → <b>책갈피 추가</b> → 이름 <b>Flex Rig 점검</b> → 저장</li>' +
+      '<li>책 아이콘(책갈피) → 편집 → <b>Flex Rig 점검</b> → 주소 칸을 모두 지우고 붙여넣기 → 완료</li></ol>' + code('short', '책갈피 코드 복사') +
+      '<p class="small mut">홈 화면 앱이 아니라 사파리에서 · 코드는 https 주소의 점검 스크립트를 불러옴</p></div>' +
+      '<div class="card"><h3>점검하기</h3><ol class="snd-ol"><li>기기 Wi-Fi 연결 · HeadRush Remote On, 아이폰은 같은 Wi-Fi (VPN 끔)</li>' +
+      '<li>사파리 주소창에 <b>headrushflexprime.local</b> (안 되면 기기 Wi-Fi 화면의 IP) → 기기에서 연결 승인 → 공식 편집기가 뜰 때까지</li>' +
+      '<li>주소창을 누르고 <b>Flex Rig</b>를 입력 → 아래 책갈피 <b>Flex Rig 점검</b> 누르기 (책 아이콘에서 눌러도 됨)</li>' +
+      '<li>아래에 뜬 판에서 <b>점검 시작</b> (10~30초)</li>' +
+      '<li>(선택) <b>접기</b> → 공식 편집기에서 블록 2~3개와 Scene 하나를 눌러 보기 → <b>펴기</b> → 다시 <b>점검 시작</b> · 저장은 누르지 않음</li>' +
+      '<li><b>결과 복사</b> → Claude 대화에 붙여넣기 (또는 <b>파일로 저장</b> 뒤 첨부)</li></ol></div>' +
+      '<div class="card"><h3>안전</h3><ul class="small"><li>점검 판은 기기에 읽기 요청(GET)만 보냄 · 값 바꾸기·저장 없음</li>' +
+      '<li>공식 편집기에서 직접 바꾼 값은 저장하지 않으면 Rig를 다시 불러올 때 돌아감</li>' +
+      '<li>결과에는 쿠키·토큰·비밀번호·Wi-Fi 이름·계정 값이 들어가지 않음 (이름과 글자 수만) · IP는 x.x.x.x</li>' +
+      '<li>공식 편집기 안에서만 동작 · 닫기를 누르거나 페이지를 새로 열면 사라짐</li></ul></div>' +
+      '<div class="card"><h3>판이 안 뜨면</h3><p class="small">' + linkify('"불러오지 못함" 알림이 나오면 인터넷이 없거나 기기 페이지가 바깥 스크립트를 막는 것 → 점검 스크립트 전체가 든 긴 책갈피를 같은 방법으로 하나 더 만들기 (이름 Flex Rig 점검 긴) · 둘 다 아무 반응이 없으면 그것도 결과이니 대화에 알려 주기 (다음 방법: 사파리 확장 Userscripts, 22 문서 3.1)') + '</p>' +
+      code('long', '긴 책갈피 코드 복사') + '</div>' +
+      '<div class="row"><a class="btn" href="' + H('diag', 'item', 'H-16') + '">H-16 기록하기</a></div>';
   };
 
   // ------------------------------------------------------------ chrome: header title, accessory, scroll
@@ -6557,7 +6587,7 @@
     if (fin) fGo(fFind(view, fk) || view);
     moEnter(name, parts);
     if (name === 'dev' && DV) spot(); // the practice spotlight is on from the first frame, not only after a press
-    var tabName = name === 'doc' || name === 'file' || name === 'find' ? '' : (name === 'play' || name === 'send' || name === 'ai' ? 'rig' : name);
+    var tabName = name === 'doc' || name === 'file' || name === 'find' ? '' : (name === 'play' || name === 'send' || name === 'ai' || name === 'remote' ? 'rig' : name);
     document.body.classList.toggle('wide', name === 'dev');
     $$('.tabs a').forEach(function (a) { if (a.getAttribute('data-tab') === tabName) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     var sr = $('.hdr .srch'); if (sr) { if (name === 'find') sr.setAttribute('aria-current', 'page'); else sr.removeAttribute('aria-current'); }
@@ -6661,6 +6691,7 @@
     }
     if (t.hasAttribute('data-aicopy')) { var aw = $('#aiwish'), ar = $('#aireq'); UI.aiWish = aw ? aw.value : ''; ar.value = aiRequest(UI.aiWish.trim()); copyText(ar, function (m) { $('#aicopymsg').textContent = m; }); return; }
     if (t.hasAttribute('data-aicheck')) { var ab = $('#aibox'); aiCheck(ab ? ab.value : ''); return; }
+    if (t.hasAttribute('data-remcopy')) { var rw = t.getAttribute('data-remcopy'); copyText($('#rem' + rw), function (m) { var x = $('#remmsg-' + rw); if (x) x.textContent = m; }); return; }
     if (t.hasAttribute('data-aifix')) { copyText($('#aifix'), function (m) { $('#aifixmsg').textContent = m; }); return; }
     if (t.hasAttribute('data-aidel')) {
       var adel = t.getAttribute('data-aidel');

@@ -426,10 +426,10 @@
     },
     {
      "id": "H-16",
-     "t": "브라우저로 기기 API 읽기 (쓰기 금지)",
+     "t": "Wi-Fi 점검 책갈피로 기기 API 읽기 (쓰기 금지)",
      "cells": [
-      "컴퓨터 브라우저로 headrushflexprime.local의 /api/v1·/subtree 읽기 전용 조회 (Core에서 관찰된 API [커뮤니티 S12] · 쓰기 시험 금지)",
-      "22 P3"
+      "아이폰 사파리: 공식 편집기(headrushflexprime.local)에서 책갈피 'Flex Rig 점검'으로 /api/v1 읽기 전용 조회 → 결과 JSON을 대화에 (웹 Rig › Wi-Fi 점검 · Core에서 관찰된 API [커뮤니티 S12·S88] · 쓰기 시험 금지)",
+      "22 3.1"
      ]
     },
     {
