@@ -2883,6 +2883,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // sockets the editor opened before the probe: one kept in a global, one hidden in a closure
   window.edSock = new WebSocket('ws://' + location.host + '/ws-old');
   var hid = new WebSocket('ws://' + location.host + '/ws-hidden');
+  document.getElementById('flood').onclick = function () { for (var i = 0; i < 400; i++) fetch('/api/v1/f/' + i); };
   document.getElementById('oldsend').onclick = function () { hid.send(JSON.stringify({get: '/Evil/Engine/Patch/Amp'})); };
   document.getElementById('sel').onclick = function () { call(PROPS + '?path=/Evil/Engine/Patch/Amp'); };
   document.getElementById('knob').onclick = function () { fetch(PROPS + '?path=/Evil/Engine/Patch/Amp', {method: 'PUT', headers: {'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json'}, body: JSON.stringify({Bass: 0.45})}); };
@@ -2923,7 +2924,7 @@ def mock_device(ctx, seen, csp=False, ws_routes=None):
             h["X-Session-Id"] = "SESSIONVAL9"
             return route.fulfill(status=200, content_type="text/html", headers=h, body=(
                 "<!doctype html><html><head><meta charset='utf-8'><title>HeadRush Remote 192.168.0.23</title><script src='/static/app.js'></script></head>"
-                "<body><div id='app'>Mock Editor</div><button id='sel'>sel</button><button id='knob'>knob</button><button id='sock'>sock</button><button id='form'>form</button><button id='xhr'>xhr</button><button id='qtok'>qtok</button><button id='compat'>compat</button><button id='oldsend'>oldsend</button></body></html>"))
+                "<body><div id='app'>Mock Editor</div><button id='sel'>sel</button><button id='knob'>knob</button><button id='sock'>sock</button><button id='form'>form</button><button id='xhr'>xhr</button><button id='qtok'>qtok</button><button id='compat'>compat</button><button id='oldsend'>oldsend</button><button id='flood'>flood</button></body></html>"))
         if u.path == "/static/app.js":
             return route.fulfill(status=200, content_type="application/javascript", body=MOCK_APP)
         if not u.path.startswith("/api/v1"):
@@ -3018,6 +3019,22 @@ def w33(browser, kw):
     ok(compat == {"inst": True, "consts": True, "bin": True, "ab": True, "req": True},
        "W33 the editor still works under the hooks: instanceof WebSocket, its constants, binary frames, XHR arraybuffer, fetch(Request) (%s)" % compat)
     ok(page.inner_text("[data-k=count]") not in ("", "0"), "W33 the panel counts the editor's requests (%s)" % page.inner_text("[data-k=count]"))
+    # the scripted capture: fold, do each step in the editor, tap 완료 after each (22 doc 3.2, Fable #1)
+    page.click("[data-a=fold]")
+    page.click("[data-a=mark]")
+    label1 = page.inner_text("[data-k=step]")
+    page.click("#knob")
+    page.wait_for_timeout(150)
+    page.click("[data-a=mark]")
+    page.click("#knob")
+    page.wait_for_timeout(150)
+    page.click("[data-a=mark]")
+    page.click("#flood")
+    page.wait_for_timeout(800)
+    for _ in range(7):
+        page.click("[data-a=mark]")
+    label_end = page.inner_text("[data-k=step]")
+    page.click("[data-a=fold]")
     n_before = len(seen)
     page.click("[data-a=run]")
     page.click("[data-a=run]")  # a double tap must not start a second read test
@@ -3058,6 +3075,14 @@ def w33(browser, kw):
     ok(api.get("/api/v1/subtree", {}).get("status") == 401 and "/api/v1/object-properties" in api and "/api/v1/object-method" not in api,
        "W33 an endpoint found in the code is read when it looks like a read; object-method is never tried")
     tr = rep["traffic"]
+    marks = [x for x in tr if x["kind"] == "mark"]
+    ok(label1 == "다음: 모델 바꾸기" and [m["i"] for m in marks] == list(range(1, 9)) and marks[0]["step"] == "블록 추가 (빈 칸에)"
+       and marks[-1]["step"] == "다른 Rig 불러오기" and label_end == "끝" and rep.get("steps") == {"done": 8, "of": 8},
+       "W33 step marks: 완료 moves to the next step, stops at 8 with '끝' (%r, %r, %s)" % (label1, label_end, rep.get("steps")))
+    puts = [x for x in tr if x["kind"] == "fetch" and x["method"] == "PUT"]
+    ok(len(set(x.get("step") for x in puts)) >= 2, "W33 the same request in two steps is kept for each step (%s)" % [x.get("step") for x in puts])
+    ok(rep.get("logFull") is True and len(tr) <= 300 + 8 and any(m["i"] == 4 for m in marks),
+       "W33 a full log keeps the step marks and says it is full (%d entries)" % len(tr))
     seenws = {x["url"]["path"]: x for x in tr if x["kind"] == "ws-seen"}
     ok(seenws.get("/ws-old", {}).get("how") == "global" and any(x["kind"] == "ws-recv" and x["n"] == seenws["/ws-old"]["n"] and "/Evil/Engine/Patch/Chain" in (x["msg"].get("paths") or []) for x in tr),
        "W33 a socket opened before the probe and kept in a global is found and its pushes recorded")

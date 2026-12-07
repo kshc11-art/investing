@@ -7,7 +7,10 @@
   'use strict';
   var PV = '0.17.0';
   if (window.__flexrigProbe) { window.__flexrigProbe.show(); return; }
-  var T0 = Date.now(), LOG = [], MAXLOG = 120, AUTH = null, WSN = 0, DUP = {}, ui = null;
+  var T0 = Date.now(), LOG = [], MAXLOG = 300, LOGFULL = false, AUTH = null, WSN = 0, DUP = {}, ui = null;
+  // the scripted capture (22 doc 3.2): the user does these in the official editor and taps 완료 after each,
+  // so every request in the report carries the step it belongs to
+  var STEPS = ['블록 추가 (빈 칸에)', '모델 바꾸기', '그 블록 빼기', '다른 블록 켜기/끄기', '노브 하나 돌리기', '다른 이름 저장 TST-PROBE', '다시 TST-PROBE로 저장', '다른 Rig 불러오기'], STEP = 0;
   // the short bookmark loads this file with a script tag; the long one runs it from the bookmark itself
   var VIA = document.currentScript && document.currentScript.src ? '짧은 책갈피 (스크립트 불러옴)' : '긴 책갈피 (내장)';
   var SENS = /pass|pwd|token|secret|apikey|api_key|auth|cookie|session|e-?mail|ssid|wifi|wlan|account|user|login|serial|mac|owner|hostname|device_?name|nickname|phone|address|uuid|guid|cloud|tidal|dropbox|tone3000|bearer|pin$/i;
@@ -82,11 +85,19 @@
   function isApi(u) { try { var x = new URL(u, location.href); return x.origin === location.origin && !/\.(js|css|png|jpe?g|svg|woff2?|ttf|ico|map|html?)$/i.test(x.pathname); } catch (e) { return false; } }
   function log(e) {
     e.t = Date.now() - T0;
-    var sig = e.kind + ' ' + (e.method || '') + ' ' + (e.url && e.url.path) + ' ' + (e.sig || '');
+    if (e.kind === 'mark') { LOG.push(e); if (ui) ui.count(); return; }  // step marks are always kept
+    e.step = STEP < STEPS.length ? STEPS[STEP] : '끝';
+    var sig = STEP + ' ' + e.kind + ' ' + (e.method || '') + ' ' + (e.url && e.url.path) + ' ' + (e.sig || '');
     delete e.sig;
     if (DUP[sig]) { DUP[sig].repeat = (DUP[sig].repeat || 1) + 1; return; }
-    if (LOG.length >= MAXLOG) return;
+    if (LOG.length >= MAXLOG) { LOGFULL = true; return; }
     DUP[sig] = e; LOG.push(e); if (ui) ui.count();
+  }
+  function mark() {
+    if (STEP >= STEPS.length) return;
+    log({ kind: 'mark', i: STEP + 1, step: STEPS[STEP] });
+    STEP++;
+    if (ui) ui.step();
   }
   function remember(h) {
     // the official editor's own auth header (kept in memory only, never in the report) so the read test can repeat it
@@ -330,6 +341,8 @@
       rep.trafficNote = LOG.length ? '점검 판을 연 뒤 공식 편집기가 보낸 요청 ' + LOG.length + '건 (같은 모양 반복은 repeat로 셈)' : '점검 판을 연 뒤 공식 편집기 요청 없음: 판을 접고 블록·Scene을 눌러 본 뒤 다시 점검';
       rep.authSeen = AUTH ? AUTH.name : null;
       rep.wsNote = WSNOTE;
+      rep.steps = { done: STEP, of: STEPS.length };
+      rep.logFull = LOGFULL;
       REPORT = JSON.stringify(rep, null, 1);
       ui.result(REPORT);
       ui.status('끝 · 결과 ' + Math.round(REPORT.length / 1000) + 'kB · 복사해서 대화에 붙여넣기');
@@ -349,13 +362,14 @@
       'button{font:inherit;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #4a4238;background:#26221d;color:#f4f1ea;margin:4px 6px 4px 0}' +
       'button.pri{background:#d8c39a;color:#1a1611;border-color:#d8c39a;font-weight:600}' +
       'textarea{width:100%;box-sizing:border-box;height:160px;font:12px/1.4 ui-monospace,Menlo,monospace;background:#0e0d0c;color:#f4f1ea;border:1px solid #3a342c;border-radius:8px;padding:8px}' +
-      'ol{margin:6px 0 6px 20px;padding:0;color:#c9c0b2;font-size:14px}.hid{display:none}</style>' +
+      'ol{margin:6px 0 6px 20px;padding:0;color:#c9c0b2;font-size:14px}.hid{display:none}.m{display:flex;align-items:center;gap:8px}.m span{flex:1;color:#d8c39a;font-size:14px}</style>' +
       '<div class="p" role="dialog" aria-label="Flex Rig 점검"><div class="h"><b>Flex Rig 점검 (읽기만)</b><button type="button" data-a="fold">접기</button><button type="button" data-a="close">닫기</button></div>' +
-      '<div data-k="body"><ol><li>점검 시작 (기기에 쓰지 않음)</li><li>(선택) 접기 → 공식 편집기에서 블록·Scene을 눌러 보기 → 펴기 → 다시 점검 · 저장은 누르지 않음</li><li>결과 복사 → 대화에 붙여넣기</li></ol>' +
+      '<div class="m"><span data-k="step" role="status">다음: ' + STEPS[0] + '</span><button type="button" class="pri" data-a="mark">완료</button></div>' +
+      '<div data-k="body"><ol><li>점검 시작 (기기에 쓰지 않음)</li><li>접기 → 판 머리의 순서대로 공식 편집기에서 하고, 하나 끝낼 때마다 완료 · 저장은 TST-PROBE 이름으로만 → 펴기 → 다시 점검</li><li>결과 복사 → 대화에 붙여넣기</li></ol>' +
       '<div><button type="button" class="pri" data-a="run">점검 시작</button><button type="button" data-a="copy">결과 복사</button><button type="button" data-a="save">파일로 저장</button></div>' +
       '<p class="s" data-k="status" role="status">준비 · 이 판을 연 뒤 공식 편집기 요청 <span class="n" data-k="count">0</span>건 기록</p>' +
       '<textarea data-k="out" readonly aria-label="점검 결과" placeholder="점검 결과가 여기에 나옵니다"></textarea></div></div>';
-    ['body', 'status', 'count', 'out'].forEach(function (k) { el[k] = root.querySelector('[data-k="' + k + '"]'); });
+    ['body', 'status', 'count', 'out', 'step'].forEach(function (k) { el[k] = root.querySelector('[data-k="' + k + '"]'); });
     root.addEventListener('click', function (ev) {
       var a = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-a');
       if (a === 'run') run();
@@ -363,6 +377,7 @@
       else if (a === 'close') host.remove();
       else if (a === 'copy') copy();
       else if (a === 'save') save();
+      else if (a === 'mark') mark();
     });
     function copy() {
       if (!REPORT) { status('먼저 점검 시작'); return; }
@@ -387,6 +402,7 @@
       host: host, status: status,
       count: function () { if (el.count && el.count.isConnected) el.count.textContent = LOG.length; },
       result: function (t) { el.out.value = t; },
+      step: function () { el.step.textContent = STEP < STEPS.length ? '다음: ' + STEPS[STEP] : '끝'; },
       show: function () { if (!host.isConnected) (document.body || document.documentElement).appendChild(host); el.body.classList.remove('hid'); }
     };
   })();
