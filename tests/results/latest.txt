@@ -1,11 +1,11 @@
 # run_tests v0.16.0 log
-- time (UTC): 2026-12-07 07:47:16
+- time (UTC): 2026-12-07 07:52:07
 - python: 3.13.18 on Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 65 generated in a temporary folder
-- web/index.html sha256: b60116d6c12588923150fcd7ff13ee4b6a1fda9a2ae56c2f099715f591ff636a (2370970 bytes)
+- web/index.html sha256: 0dbb723387f586cfc54c572790b47702a218073fb4020000df89e77f1ba45253 (2371199 bytes)
 - sources sha256: 8a4341eb59c91d09 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: 766922b + uncommitted changes
+- git HEAD: 3828c0f + uncommitted changes
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -115,7 +115,7 @@ T5 R12 path typo                                              PASS  exit=1 expec
    # build v0.16.0
    - rigs 10, songs 10, checks 82, troubles 35, tutorials 24, models 380
    - generated regions 41, outputs 14, stale 0
-   - web/index.html 2370970 bytes
+   - web/index.html 2371199 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -131,17 +131,14 @@ T9 no sentence dash (table empty value and code comments allowed) PASS  0
 ## T7 web page in a headless browser
    ## chromium 158.0.8127.36
      W1 checked 569 block states
-     FAIL link '#ai' on #rig: unknown view
      W9 checked 372 distinct link targets
      chromium: 2993 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
    
    engines: chromium
    
-   2993 assertions, 1 failed
-   - link '#ai' on #rig: unknown view
-T7 test_web.py exit 0                                         FAIL  exit=1
+   2993 assertions, 0 failed
+T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
-- 88 checks, 87 PASS, 1 FAIL
-- FAIL T7 test_web.py exit 0
+- 88 checks, 88 PASS, 0 FAIL
