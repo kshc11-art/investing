@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_web.py v0.15.5 - opens web/index.html in headless Chromium and WebKit
+"""test_web.py v0.19.0 - opens web/index.html in headless Chromium and WebKit
 (Playwright) and checks it against the project data.
 Routes are plain "#name" hashes ("#rig--LEMON--diff"), as the Claude artifact frame requires.
 
@@ -66,6 +66,11 @@ W30 v0.15.6 external review: the sheet keeps Tab inside and gives focus back, th
     ignores a held key, the switch words follow the device settings in use, a malformed tab JSON is a message (old tab
     kept), a zip with a bad JSON leaves the stored score alone, a loop longer than the audio goes round, everyday
     search words, the zoom option, dim7 in harmonic minor, CSV cells that start with = stay text
+W34 v0.19.0 refused storage (Safari private mode): the tab song opens for this visit, says it was not kept, a tap
+    while it reloads throws nothing, the song file plays from memory; WebKit contexts get their own profile folder
+    (a normal Safari tab), since a plain Playwright WebKit context refuses Blobs like a private tab
+W35 v0.19.0 tone compare (Rig > 점검): a 2 kHz boost comes back as an end-EQ band 3 peak, a brighter original as a band 4
+    shelf; a second file picked while the first decodes still counts
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -76,6 +81,8 @@ import re
 import os
 import sys
 import glob
+import shutil
+import tempfile
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1844,7 +1851,10 @@ def w23(browser, kw):
     ok(len(page.get_attribute("#tlsw", "d") or "") > 200 and len(page.get_attribute("#tlsd", "d") or "") > 200, "W23 spectrum drawn for original and chain")
     page.click("#tlchain .tl-b >> text=앰프")
     page.click("[data-tl=mv][data-a='-1']")
-    page.wait_for_timeout(200)
+    try:  # v0.19.0: the block move animates; a busy WebKit run needed more than a fixed 200 ms once
+        page.wait_for_function("() => [...document.querySelectorAll('#tlchain .tl-b:not(.add)')].slice(0, 3).map(b => b.innerText.trim()).join() === '컴프,앰프,오버드라이브'", timeout=3000)
+    except Exception:
+        pass
     ok(blocks()[:3] == ["컴프", "앰프", "오버드라이브"], "W23 move a block forward (%s)" % blocks()[:3])
     ok(page.evaluate("document.activeElement && document.activeElement.getAttribute('data-tl')") == "mv", "W23 focus stays on the move button")
     page.click("[data-tl=par]")
@@ -2634,7 +2644,8 @@ def w31(browser, kw):
     ok(page.get_attribute("#results li a >> nth=0", "href") == "#learn--fb", "W31 '지판' opens the fretboard first")
     # label in name: the spoken name starts with (slots) or holds (tiles) the words on the button
     go(page, "#dev")
-    bad = page.evaluate("() => [...document.querySelectorAll('[data-dslot]:not(.empty)')].filter(b => !b.getAttribute('aria-label').startsWith(b.innerText.replace(/\\s+/g, ' ').trim())).map(b => b.getAttribute('aria-label'))")
+    # spaces are left out of the comparison: WebKit's innerText drops the gap before the clipped name span (v0.19.0)
+    bad = page.evaluate("() => [...document.querySelectorAll('[data-dslot]:not(.empty)')].filter(b => !b.getAttribute('aria-label').replace(/\\s+/g, '').startsWith(b.innerText.replace(/\\s+/g, ''))).map(b => b.getAttribute('aria-label'))")
     ok(not bad and page.locator("[data-dslot]").count() == 14, "W31 device slots: name starts with the pedal's words %s" % bad[:2])
     go(page, "#rig--LEMON")
     bad = page.evaluate("() => [...document.querySelectorAll('.tile')].filter(b => !b.getAttribute('aria-label').includes(b.innerText.replace(/\\s+/g, ' ').trim())).length")
@@ -3238,6 +3249,110 @@ def probe_version():
     return m.group(1) if m else ""
 
 
+class SafariLike:
+    """v0.19.0: a Playwright WebKit context behaves like a private Safari tab (IndexedDB refuses Blobs), so saved song
+    and DI files failed only in the test run. Each context here gets its own profile folder, like a normal Safari tab
+    on an iPhone; the refused-storage case is checked on purpose in W34."""
+    def __init__(self, p, browser, root):
+        self.p, self.b, self.root, self.version = p, browser, root, browser.version
+
+    def new_context(self, **k):
+        return self.p.webkit.launch_persistent_context(tempfile.mkdtemp(dir=self.root), **k)
+
+    def close(self):
+        self.b.close()
+        shutil.rmtree(self.root, ignore_errors=True)
+
+
+TONE_BANDS = [80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000]
+_TONE = {}
+
+
+def tone_wav(name, gains_db, secs=5.0, rate=22050, seed=1):
+    """One sine per 1/3-octave band at the given level (dB), random phases, slow level movement; mono 16-bit WAV."""
+    if name in _TONE:
+        return _TONE[name]
+    import math, random, struct, io, wave
+    rnd = random.Random(seed)
+    tones = [(f, 10 ** (g / 20.0), rnd.random() * 2 * math.pi) for f, g in zip(TONE_BANDS, gains_db) if f < rate / 2]
+    peak = sum(a for _, a, _ in tones)
+    out = bytearray()
+    for i in range(int(secs * rate)):
+        t = i / rate
+        v = sum(a * math.sin(2 * math.pi * f * t + p) for f, a, p in tones) / peak * 0.8 * (0.6 + 0.4 * math.sin(3 * math.pi * t) ** 2)
+        out += struct.pack("<h", int(max(-1.0, min(1.0, v)) * 32000))
+    b = io.BytesIO()
+    w = wave.open(b, "wb")
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(rate)
+    w.writeframes(bytes(out))
+    w.close()
+    _TONE[name] = b.getvalue()
+    return _TONE[name]
+
+
+def w35(browser, kw):
+    """v0.19.0 tone compare (Rig > 점검): a 2 kHz boost in the original comes back as an end-EQ band 3 peak near 2 kHz,
+    a brighter original as a band 4 shelf and '원곡이 밝음'; a file picked while the other one still decodes counts."""
+    import math
+    bell = lambda f: 6.0 / (1 + (math.log2(f / 2000.0) / 0.7) ** 2)
+    flat = tone_wav("flat", [0] * len(TONE_BANDS), seed=1)
+    peak = tone_wav("peak", [bell(f) for f in TONE_BANDS], seed=2)
+    bright = tone_wav("bright", [max(0.0, 3 * math.log2(f / 1000.0)) for f in TONE_BANDS], seed=3)
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#rig--LEMON--check")
+    page.wait_for_selector("#tca", state="attached", timeout=5000)
+    page.set_input_files("#tca", files=[{"name": "peak.wav", "mimeType": "audio/wav", "buffer": peak}])
+    page.set_input_files("#tcb", files=[{"name": "mine.wav", "mimeType": "audio/wav", "buffer": flat}])  # before the first is read
+    page.wait_for_selector("#tcout", state="attached", timeout=15000)
+    out = page.input_value("#tcout")
+    m = re.search(r"밴드 3: Freq3 (\d+) Hz, Gain3 \+([\d.]+) dB", out)
+    ok(bool(m) and 1600 <= int(m.group(1)) <= 2500 and 3.5 <= float(m.group(2)) <= 6, "W35 a 2 kHz boost in the original: band 3 peak near 2 kHz (%r)" % [x for x in out.split("\n") if "밴드" in x])
+    ok("14번 Para EQ (ROOM-THR)" in out and "고역: 비슷함" in out, "W35 LEMON end EQ named, highs alike (%r)" % out.split("\n")[2:5])
+    page.set_input_files("#tca", files=[{"name": "bright.wav", "mimeType": "audio/wav", "buffer": bright}])
+    page.wait_for_function("() => /bright\\.wav/.test((document.getElementById('tcout') || {}).value || '')", timeout=15000)
+    out = page.input_value("#tcout")
+    ok("원곡이 밝음" in out and bool(re.search(r"밴드 4 \(Type4 Shelf\): Freq4 2500 Hz, Gain4 \+[4-6]", out)), "W35 a brighter original: band 4 shelf (%r)" % [x for x in out.split("\n") if "고역" in x or "밴드" in x])
+    ok(page.locator("#tcres svg").count() == 1 and not errs, "W35 chart drawn, page errors: %s" % errs[:3])
+    ctx.close()
+
+
+def w34(browser, kw):
+    """v0.19.0: storage refused (Safari private mode, full disk): the song still opens for this visit, the page says
+    it was not kept, a tap while the song reloads throws nothing, and the song file plays from memory."""
+    ctx = browser.new_context(**kw)
+    ctx.add_init_script("IDBObjectStore.prototype.put = function () { throw new DOMException('refused', 'DataCloneError'); };")
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    page.set_input_files("#tpjson", files=[{"name": "sample.json", "mimeType": "application/json", "buffer": json.dumps(tab_sample()).encode("utf-8")}])
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.set_input_files("#tpaud2", files=[{"name": "silence.wav", "mimeType": "audio/wav", "buffer": silent_wav(20)}])
+    page.evaluate("() => { const b = document.querySelector('[data-tp=play]'); if (b) b.click(); }")  # while it reloads
+    page.wait_for_selector(".tp-m", timeout=5000)
+    page.wait_for_timeout(600)
+    ok("저장하지 못함" in page.inner_text("#tpmsg"), "W34 refused storage: the page says the files were not kept (%r)" % page.inner_text("#tpmsg"))
+    if page.evaluate("() => !document.getElementById('tpaudio').paused"):
+        page.click("[data-tp=play]")  # the early tap started it: stop, then start again below
+        page.wait_for_timeout(200)
+    page.click("[data-tp=play]")
+    page.wait_for_timeout(3600)
+    ct = page.evaluate("document.getElementById('tpaudio').currentTime")
+    ok(ct > 0.5, "W34 refused storage: the song file plays from memory (%.2f s)" % ct)
+    ok(not errs, "W34 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def main():
     names = "chromium,webkit"
     for a in sys.argv[1:]:
@@ -3255,6 +3370,8 @@ def main():
                 continue
             ran.append(name)
             print("## %s %s" % (name, browser.version))
+            if name == "webkit":
+                browser = SafariLike(p, browser, tempfile.mkdtemp(prefix="flexrig-webkit-"))
             kw = {"viewport": {"width": 390, "height": 844}, "has_touch": True}
             ctx = browser.new_context(**kw)
             page = ctx.new_page()
@@ -3299,6 +3416,8 @@ def main():
             w31(browser, kw)
             w32(browser, kw, R)
             w33(browser, kw)
+            w34(browser, kw)
+            w35(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

@@ -1,4 +1,4 @@
-/* app.js v0.15.5 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.19.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -2316,7 +2316,7 @@
       scene: function (x) { return rigScene(x) + '<h3 class="sech" id="rg-diff">Scene 바꾸면 달라지는 것</h3>' + rigDiff(x); },
       blocks: rigBlocks, cue: rigCue,
       pedal: function (x) { return '<h3 class="sech">페달</h3>' + rigPedal(x) + '<h3 class="sech" id="rg-level">Scene별 음량</h3>' + rigLevel(x); },
-      check: function (x) { return '<div id="rg-train">' + rigTrain(x) + '</div>' + rigCheck(x); }
+      check: function (x) { return '<div id="rg-train">' + rigTrain(x) + '</div>' + tcCard(x) + rigCheck(x); }
     }[tab] || rigScene;
     return head + body(r);
   };
@@ -4551,6 +4551,188 @@
       }).join('') + '</ul></div>' + stat;
   }
 
+  // ------------------------------------------------------------ tone compare (v0.19.0, Rig › 점검)
+  // The original guitar (a StemSplitter stem) against a recording of this Rig: long-term spectrum in 1/3-octave
+  // bands over the frames with sound, both levelled on the median of 250 Hz~2 kHz, difference = original − mine (3-band smoothing).
+  // Start values only: the stem carries the record's mix EQ and bleed, a phone microphone adds the room.
+  var TCB = [80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000];
+  var TC = { rig: '', a: null, b: null, res: null, msg: '', sc: '', seq: { a: 0, b: 0 } };
+  function tcFft(re, im) {
+    var n = re.length, i, j = 0, bit, len, h, k, ang, wr, wi, ur, ui, t, a, b, xr, xi;
+    for (i = 1; i < n; i++) {
+      bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) { t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+    }
+    for (len = 2; len <= n; len <<= 1) {
+      h = len >> 1; ang = -2 * Math.PI / len; wr = Math.cos(ang); wi = Math.sin(ang);
+      for (i = 0; i < n; i += len) {
+        ur = 1; ui = 0;
+        for (k = 0; k < h; k++) {
+          a = i + k; b = a + h;
+          xr = re[b] * ur - im[b] * ui; xi = re[b] * ui + im[b] * ur;
+          re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+          t = ur * wr - ui * wi; ui = ur * wi + ui * wr; ur = t;
+        }
+      }
+    }
+  }
+  // band levels (dB) of the frames within 30 dB of the loudest one, seconds used, crest factor (peak / RMS, dB)
+  function tcSpec(x, sr) {
+    var N = 4096, H = 2048, win = new Float64Array(N), re = new Float64Array(N), im = new Float64Array(N), P = new Float64Array(N / 2);
+    var fr = [], top = 0, i, f, s, kept = 0, sq = 0, pk = 0;
+    for (i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+    for (f = 0; f + N <= x.length; f += H) { s = 0; for (i = 0; i < N; i += 2) s += x[f + i] * x[f + i]; s = Math.sqrt(s / (N / 2)); fr.push([f, s]); if (s > top) top = s; }
+    fr.forEach(function (q) {
+      if (!top || q[1] < top * 0.0316) return;
+      kept++;
+      for (i = 0; i < N; i++) { re[i] = x[q[0] + i] * win[i]; im[i] = 0; }
+      tcFft(re, im);
+      for (i = 0; i < N / 2; i++) P[i] += re[i] * re[i] + im[i] * im[i];
+      for (i = 0; i < H; i++) { s = x[q[0] + i]; sq += s * s; if (Math.abs(s) > pk) pk = Math.abs(s); }
+    });
+    if (!kept) return null;
+    var db = TCB.map(function (fc) {
+      var a = Math.max(1, Math.ceil(fc / Math.pow(2, 1 / 6) * N / sr)), b = Math.min(N / 2, Math.ceil(fc * Math.pow(2, 1 / 6) * N / sr)), e = 0, k;
+      for (k = a; k < b; k++) e += P[k];
+      return 10 * Math.log10(e / kept + 1e-20);
+    });
+    return { db: db, sec: kept * H / sr, crest: 20 * Math.log10(pk / (Math.sqrt(sq / (kept * H)) || 1e-9)) };
+  }
+  function tcCompare(A, B) {
+    // level on the median of 250 Hz~2 kHz: a boost inside that range does not pull the rest down
+    function lvl(S) { var v = S.db.filter(function (x, i) { return TCB[i] >= 250 && TCB[i] <= 2000; }).sort(function (x, y) { return x - y; }), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; }
+    var la = lvl(A), lb = lvl(B), raw = TCB.map(function (fc, i) { return (A.db[i] - la) - (B.db[i] - lb); });
+    var d = raw.map(function (v, i) { return (raw[Math.max(0, i - 1)] + 2 * v + raw[Math.min(raw.length - 1, i + 1)]) / 4; });
+    function avg(lo, hi) { var t = 0, n = 0; TCB.forEach(function (fc, i) { if (fc >= lo && fc <= hi) { t += d[i]; n++; } }); return t / n; }
+    // a broad high difference (2.5~8 kHz, 3 dB or more) goes to band 4 as a shelf; up to two peak moves (bands 3 and 4
+    // take 200 Hz and up; one when band 4 is the shelf, then up to 2 kHz), an octave apart, at least 3 dB
+    var cand = [];
+    var high = avg(2500, 8000), shelf = Math.abs(high) >= 3 ? { f: 2500, g: Math.max(-6, Math.min(6, Math.round(high * 2) / 2)) } : null;
+    TCB.forEach(function (fc, i) {
+      if (fc < 200 || fc > (shelf ? 2000 : 6300) || Math.abs(d[i]) < 3) return;
+      if (Math.abs(d[i]) >= Math.abs(d[i - 1] || 0) && Math.abs(d[i]) >= Math.abs(d[i + 1] || 0)) cand.push(i);
+    });
+    cand.sort(function (x, y) { return Math.abs(d[y]) - Math.abs(d[x]); });
+    var pick = [];
+    cand.forEach(function (i) { if (pick.length < (shelf ? 1 : 2) && pick.every(function (j) { return Math.abs(i - j) >= 3; })) pick.push(i); });
+    pick.sort(function (x, y) { return x - y; });
+    return { raw: raw, d: d, low: avg(80, 200), high: high, shelf: shelf, crest: B.crest - A.crest, sa: A.sec, sb: B.sec,
+      peaks: pick.map(function (i) { return { f: TCB[i], g: Math.max(-6, Math.min(6, Math.round(d[i] * 2) / 2)) }; }) };
+  }
+  function tcDb(v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' dB'; }
+  function tcHz(f) { return f >= 1000 ? (f / 1000) + ' kHz' : f + ' Hz'; }
+  // the Rig's own EQ blocks: the first Para EQ (PRE-LOW, before the amp) and the last one (ROOM-THR, last slot)
+  function tcEqs(r) {
+    var eq = (r.blocks || []).filter(function (b) { return b.block === 'Para EQ'; });
+    return { pre: eq[0] && /^PRE-LOW/.test(eq[0].preset || '') ? eq[0] : null, end: eq.length && !/^PRE-LOW/.test(eq[eq.length - 1].preset || '') ? eq[eq.length - 1] : null };
+  }
+  function tcLines(r) {
+    var R = TC.res, q = tcEqs(r), L = [], end = q.end ? q.end.slot + '번 Para EQ' + (q.end.preset ? ' (' + q.end.preset + ')' : '') : 'EQ 블록';
+    function say(v, more, less) { return Math.abs(v) < 2 ? '비슷함' : (v > 0 ? more : less) + ' ' + tcDb(Math.abs(v)); }
+    L.push({ k: '저역', v: say(R.low, '원곡이 많음', '내 소리가 많음') + ' (80~200 Hz)' });
+    L.push({ k: '고역', v: say(R.high, '원곡이 밝음', '내 소리가 밝음') + ' (2.5~8 kHz)' });
+    L.push({ k: '눌림', v: Math.abs(R.crest) < 3 ? '비슷함' : (R.crest > 0 ? '원곡이 더 눌림: 드라이브·컴프를 조금 올려 보기 [추론]' : '원곡이 더 살아 있음: 드라이브·컴프를 조금 내려 보기 [추론]') });
+    var mv = R.peaks.map(function (p, i) {
+      var n = i + 3;
+      return end + ' 밴드 ' + n + (n === 4 ? ' (Type4 Peak)' : '') + ': Freq' + n + ' ' + p.f + ' Hz, Gain' + n + ' ' + tcDb(p.g) + ', Q' + n + ' 1.0';
+    });
+    if (R.shelf) mv.push(end + ' 밴드 4 (Type4 Shelf): Freq4 ' + R.shelf.f + ' Hz, Gain4 ' + tcDb(R.shelf.g) + ' [추론: 4번 밴드 Shelf = 고역 셸프]');
+    if (R.low >= 3 && q.pre) mv.push('저역이 모자람: ' + q.pre.slot + '번 Para EQ (' + q.pre.preset + ') Gain2를 0 쪽으로 (6번 줄 붕붕거림이 다시 생기는지 확인)');
+    if (R.low <= -3) mv.push('저역이 남음: ' + end + ' 밴드 3·4 중 빈 것으로 150 Hz 근처 감쇠');
+    if (R.high >= 3) mv.push('고역 대안: EQ 대신 앰프 Treble·Presence 올리기');
+    if (R.high <= -3) mv.push('고역 대안: EQ 대신 앰프 Treble·Presence 내리기, 캐비닛 마이크 Off Axis');
+    return { L: L, mv: mv };
+  }
+  function tcChart() {
+    var R = TC.res, W = 320, Hh = 150, x0 = 28, x1 = 312, y0 = 12, y1 = 128, lf0 = Math.log(80), lf1 = Math.log(10000);
+    function X(f) { return x0 + (Math.log(f) - lf0) / (lf1 - lf0) * (x1 - x0); }
+    function Y(v) { return y0 + (12 - Math.max(-12, Math.min(12, v))) / 24 * (y1 - y0); }
+    var g = [0, 6, -6].map(function (v) { return '<path class="g" d="M' + x0 + ' ' + Y(v).toFixed(1) + ' H' + x1 + '"/><text x="2" y="' + (Y(v) + 3).toFixed(1) + '">' + (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '</text>'; }).join('') +
+      [100, 1000, 10000].map(function (f) { return '<path class="g" d="M' + X(f).toFixed(1) + ' ' + y0 + ' V' + y1 + '"/><text x="' + (X(f) - (f === 10000 ? 18 : 8)).toFixed(1) + '" y="' + (y1 + 14) + '">' + (f >= 1000 ? f / 1000 + 'k' : f) + '</text>'; }).join('');
+    var cv = '<path class="cv" d="' + pl(TCB.map(function (f, i) { return [X(f), Y(R.d[i])]; })) + '"/>';
+    var pk = R.peaks.concat(R.shelf ? [R.shelf] : []).map(function (p) { return '<circle class="dot" cx="' + X(p.f).toFixed(1) + '" cy="' + Y(p.g).toFixed(1) + '" r="4"/>'; }).join('');
+    return svgWrap(g + cv + pk + '<text x="' + (x0 + 4) + '" y="' + (y0 + 9) + '">원곡이 큼</text><text x="' + (x0 + 4) + '" y="' + (y1 - 4) + '">내 소리가 큼</text>', '주파수별 차이: 원곡 기타 − 내 녹음', Hh);
+  }
+  function tcText(r) {
+    var R = TC.res, o = tcLines(r);
+    return ['원곡 비교 · ' + r.id + (TC.sc ? ' · ' + TC.sc : ''), '원곡: ' + TC.a.name + ' (' + R.sa.toFixed(0) + '초) · 내 녹음: ' + TC.b.name + ' (' + R.sb.toFixed(0) + '초)']
+      .concat(o.L.map(function (x) { return x.k + ': ' + x.v; }), o.mv.length ? ['조정 시작값:'].concat(o.mv.map(function (m) { return '- ' + m; })) : ['조정 시작값: 3 dB 넘는 차이 없음'],
+        ['주파수별 차이 (원곡 − 내 녹음, dB): ' + TCB.map(function (f, i) { return tcHz(f) + ' ' + R.d[i].toFixed(1); }).join(', ')]).join('\n');
+  }
+  // the file inputs stay put (a pick made while the other file decodes must not land on a replaced input):
+  // a repaint changes only the file names and the result
+  function tcName(x) { return x ? x.name + ' · ' + x.dur.toFixed(0) + '초' : '없음'; }
+  function tcRes(r) {
+    if (!TC.res) return '<p class="small mut">녹음: 기기 출력을 직접 받은 파일이 가장 정확함 · 휴대폰 마이크로 스피커 소리를 받으면 방 울림이 섞임</p>';
+    var o = tcLines(r);
+    return tcChart() + '<dl class="kv tc-kv">' + o.L.map(function (x) { return '<dt>' + esc(x.k) + '</dt><dd>' + esc(x.v) + '</dd>'; }).join('') + '</dl>' +
+      '<h4>조정 시작값</h4>' + (o.mv.length ? '<ul class="small">' + o.mv.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>' : '<p class="small">3 dB 넘는 차이 없음</p>') +
+      '<p class="small mut">원곡 파일에는 믹스 EQ와 다른 악기 소리가 섞임: 시작값으로 넣고 귀로 확인 (S-09) · 끝 EQ는 모든 Scene에 걸림</p>' +
+      '<textarea id="tcout" class="mono" rows="4" readonly aria-label="비교 결과 글">' + esc(tcText(r)) + '</textarea>' +
+      '<div class="row"><button type="button" class="btn sm" data-tccopy>결과 복사</button><span class="small mut" id="tccopymsg" role="status"></span></div>';
+  }
+  function tcCard(r) {
+    if (TC.rig !== r.id) { TC.rig = r.id; TC.a = TC.b = TC.res = null; TC.msg = ''; TC.sc = ((r.scenes || [])[0] || {}).name || ''; }
+    var sc = (r.scenes || []).map(function (x) { return x.name; });
+    function pick(id, lab, x) {
+      return '<div class="tc-f"><label class="btn sm tp-pick">' + lab + '<input type="file" id="' + id + '" accept="audio/*,.wav,.mp3,.m4a,.flac,.aac"></label>' +
+        '<span class="small' + (x ? '' : ' mut') + '" id="' + id + 'n">' + esc(tcName(x)) + '</span></div>';
+    }
+    return '<div class="card" id="tc"><h3>원곡과 비교</h3><p class="small mut">원곡 기타 파일(StemSplitter 결과)과 이 Rig로 같은 구간을 연주한 녹음, 각 10~30초</p>' +
+      pick('tca', '원곡 기타', TC.a) + pick('tcb', '내 녹음', TC.b) +
+      (sc.length ? '<label class="small tc-sc">Scene <select id="tcsc">' + sc.map(function (n) { return '<option' + (n === TC.sc ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' : '') +
+      '<p class="small" id="tcmsg" role="status">' + esc(TC.msg) + '</p><div id="tcres">' + tcRes(r) + '</div></div>';
+  }
+  function tcPaint() {
+    var r = RIG[TC.rig], el = document.getElementById('tcres');
+    if (!r || !el) return;
+    ['a', 'b'].forEach(function (k) { var n = document.getElementById('tc' + k + 'n'); if (n) { n.textContent = tcName(TC[k]); n.classList.toggle('mut', !TC[k]); } });
+    var m = document.getElementById('tcmsg'); if (m) m.textContent = TC.msg;
+    el.innerHTML = tcRes(r);
+  }
+  function tcSay(m) { TC.msg = m; var el = document.getElementById('tcmsg'); if (el) el.textContent = m; }
+  // up to 30 s, mixed to mono; a WAV is cut before decoding (tlWavCut), other formats up to 20 MB
+  function tcFile(f, k) {
+    var C = window.OfflineAudioContext || window.webkitOfflineAudioContext, seq = ++TC.seq[k], rig = TC.rig;
+    if (!C) return tcSay('이 브라우저는 파일 소리를 읽지 못함');
+    tcSay('파일 읽는 중: ' + f.name);
+    function fail(m) { if (seq === TC.seq[k] && rig === TC.rig) tcSay(m + ': ' + f.name); }
+    function decode(buf) {
+      var oc = null;
+      try { oc = new C(1, 1, 44100); } catch (e) { return fail('파일 소리를 읽지 못함'); }
+      function ok(ab) {
+        if (seq !== TC.seq[k] || rig !== TC.rig) return;
+        var n = Math.min(ab.length, Math.floor(30 * ab.sampleRate)), x = new Float32Array(n), ch = ab.numberOfChannels, i, c;
+        for (c = 0; c < ch; c++) { var s = ab.getChannelData(c); for (i = 0; i < n; i++) x[i] += s[i] / ch; }
+        var sp = tcSpec(x, ab.sampleRate);
+        if (!sp || sp.sec < 3) return fail('소리 있는 부분이 3초보다 짧음');
+        TC[k] = { name: f.name, dur: n / ab.sampleRate, sp: sp };
+        TC.res = TC.a && TC.b ? tcCompare(TC.a.sp, TC.b.sp) : null;
+        TC.msg = TC.res ? '' : (k === 'a' ? '내 녹음을 넣으면 비교함' : '원곡 기타 파일을 넣으면 비교함');
+        tcPaint();
+      }
+      try { var pr = oc.decodeAudioData(buf, ok, function () { fail('소리 파일로 읽지 못함'); }); if (pr && pr.then) pr.then(null, function () { /* the error callback said it */ }); } catch (e) { fail('소리 파일로 읽지 못함'); }
+    }
+    tlWavCut(f, 30, function (wav, why) {
+      if (seq !== TC.seq[k]) return;
+      if (wav) return decode(wav);
+      if (why) return fail(why);
+      if (f.size > 20 * 1024 * 1024) return fail('WAV가 아닌 파일은 20 MB까지: 30초 정도로 잘라서 넣기');
+      var fr = new FileReader();
+      fr.onload = function () { if (seq === TC.seq[k]) decode(fr.result); };
+      fr.onerror = function () { fail('파일을 읽지 못함'); };
+      fr.readAsArrayBuffer(f);
+    });
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t) return;
+    if ((t.id === 'tca' || t.id === 'tcb') && t.files && t.files[0]) tcFile(t.files[0], t.id === 'tca' ? 'a' : 'b');
+    else if (t.id === 'tcsc') { TC.sc = t.value; if (TC.res) { var o = document.getElementById('tcout'), r = RIG[TC.rig]; if (o && r) o.value = tcText(r); } }
+  });
+
   // ------------------------------------------------------------ diag
   V.diag = function (p) {
     if (p[0] === 'item') return itemView(p[1] || '', p[2] || null);
@@ -5646,6 +5828,7 @@
   }
   // called from a tap (button, Space, pedal key): iOS only allows starting sound here
   function tpPlay(count) {
+    if (!TP.data) return; // still loading (a slow store keeps the old buttons up for a moment): nothing to play yet
     var a = tpAudio(), info = tpInfo(), ac = audioUnlock(!TP.aurl), bT = tpBarAt(TP.t), beat = tpBarLen(Math.max(0, bT - 1)) / info.ts[0];
     tpWake(true);
     TP.beat = -1; TP.ev = -1; TP.preUntil = null; TP.msg = '';
@@ -6702,6 +6885,7 @@
     }
     if (t.hasAttribute('data-mdel')) { var did = t.getAttribute('data-mdel'), gone = REC.diag[did].splice(Number(t.getAttribute('data-i')), 1)[0]; if (gone) REC.ts['diag.' + (gone.id || hid(gone))] = stamp(); if (!REC.diag[did].length) delete REC.diag[did]; saveRec(); route(); return; }
     if (t.hasAttribute('data-export')) { UI.exp = t.getAttribute('data-export'); route(); return; }
+    if (t.hasAttribute('data-tccopy')) { copyText($('#tcout'), function (m) { $('#tccopymsg').textContent = m; }); return; }
     if (t.hasAttribute('data-copy')) { copyText($('#exportbox'), function (m) { $('#copymsg').textContent = m; }); return; }
     if (t.hasAttribute('data-rigsave') || t.hasAttribute('data-rigshare')) {
       var rsrc = t.getAttribute('data-rigsave') || t.getAttribute('data-rigshare'), RP = rigPlan(rigSrc(rsrc)), say = function (m) { var x = $('#rigmsg'); if (x) x.textContent = m; };

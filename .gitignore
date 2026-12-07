@@ -9,3 +9,6 @@ __pycache__/
 *.local.md
 # design-taste-frontend checker work folder
 .taste-skill/
+# design skills: installed per machine, pinned in skills-lock.json (v0.19.0: out of the repo, 2,474 files)
+.agents/
+.claude/skills/
