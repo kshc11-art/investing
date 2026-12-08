@@ -1,4 +1,4 @@
-/* app.js v0.21.1 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.21.6 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -5629,17 +5629,18 @@
   function tpKv(id, o) { var r = {}; Object.keys(o).forEach(function (k) { r[id + ':' + k] = o[k]; }); return r; }
   // save and tell the user when this browser could not keep it (it still works until the page is closed)
   function fdbSave(k, v, fail) { var o = {}; o[k] = v; fdbSaveAll(o, fail); }
+  var TP_NOSTORE = '이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)';
   function fdbSaveAll(kv, fail) {
     var ks = Object.keys(kv).join();
     fdbPut(kv, function (ok) {
-      if (ok && TP.saveFailK === ks) { TP.saveFail = ''; TP.saveFailK = ''; } // the same data stored on a later try
+      if (ok && TP.saveFailK === ks) { TP.saveFail = ''; TP.saveFailK = ''; TP.keepMsg = ''; } // the same data stored on a later try
       if (ok || Object.keys(kv).every(function (k) { return kv[k] === null; })) return;
-      var msg = '이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)';
+      var msg = TP_NOSTORE;
       if (fail) return fail(msg);
       var id = Object.keys(kv)[0].split(':')[0];
       TP.saveFail = id; TP.saveFailK = ks; // the next tpLoad of that song says it again (it may run right after this and clear TP.msg)
       if (TP.rig !== id) return; // another song is open: told when this one is opened again
-      TP.msg = msg;
+      TP.msg = msg; TP.keepMsg = msg;
       var m = document.getElementById('tpmsg'); if (m) m.textContent = TP.msg;
     });
   }
@@ -5932,7 +5933,7 @@
   function tpLoad(id, note) {
     tpPause();
     tpAtDestroy();
-    TP.rig = id; TP.st = 'loading'; TP.data = null; TP.file = ''; TP.aname = ''; TP.loop = null; TP.t = 0; TP.bar = -1; TP.msg = ''; TP.xml = ''; TP.xname = '';
+    TP.rig = id; TP.st = 'loading'; TP.data = null; TP.file = ''; TP.aname = ''; TP.loop = null; TP.t = 0; TP.bar = -1; TP.msg = ''; TP.keepMsg = ''; TP.xml = ''; TP.xname = '';
     if (TP.aurl) { URL.revokeObjectURL(TP.aurl); TP.aurl = ''; }
     fdbGet(id + ':json', function (j) {
       fdbGet(id + ':audio', function (a) { fdbGet(id + ':xml', function (x) { fdbGet(id + ':review', function (rv) {
@@ -5940,7 +5941,7 @@
         TP.rv = (rv && rv.d) || {}; TP.ck = null;
         if (x && x.text) { TP.xml = x.text; TP.xname = x.name || 'MusicXML'; }
         TP.msg = note || '';
-        if (TP.saveFail === id) { TP.msg = (TP.msg ? TP.msg + ' · ' : '') + '이 브라우저에 저장하지 못함: 이번 화면에서만 사용 (개인정보 보호 모드·저장 공간 확인)'; TP.saveFail = ''; TP.saveFailK = ''; }
+        if (TP.saveFail === id) { TP.msg = (TP.msg ? TP.msg + ' · ' : '') + TP_NOSTORE; TP.keepMsg = TP_NOSTORE; TP.saveFail = ''; TP.saveFailK = ''; }
         if (TP.pend && TP.pend[id]) { TP.msg = (TP.msg ? TP.msg + ' · ' : '') + TP.pend[id]; delete TP.pend[id]; } // a file read while another song was open
         if (TP.xml && j && j.data) {
           var bad = tpXmlFits(TP.xml, j.data, j.name, TP.xname);
@@ -6168,7 +6169,7 @@
     if (!TP.data) return; // still loading (a slow store keeps the old buttons up for a moment): nothing to play yet
     var a = tpAudio(), info = tpInfo(), ac = audioUnlock(!TP.aurl), bT = tpBarAt(TP.t), beat = tpBarLen(Math.max(0, bT - 1)) / info.ts[0];
     tpWake(true);
-    TP.beat = -1; TP.ev = -1; TP.preUntil = null; TP.msg = '';
+    TP.beat = -1; TP.ev = -1; TP.preUntil = null; TP.msg = TP.keepMsg || ''; // the not-kept warning stays until another song or file
     var pre = count && TP.count ? info.ts[0] * beat : 0;
     if (TP.aurl) {
       if (pre && TP.t - pre >= 0) {
