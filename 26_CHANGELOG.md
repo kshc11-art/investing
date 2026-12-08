@@ -8,9 +8,9 @@
 |---|---|---|
 | 설정 화면 | Safari 페이지 메뉴를 주소창 왼쪽 **≡** 단추로 (옛 iOS: 가가) · 확장 켜기는 ≡ → 확장 프로그램 관리 · 설치되면 목록에 Flex Rig Remote · 기기 주소에서 404 글자 위에 리모컨이 뜨면 끝 | 사용자 화면 |
 | 블록 공통 | `SltPhase`·`SltPhaseR`이 블록 키 맨 앞에 와서 블록 값처럼 보이던 것 → `Slt…`·`PreGain`·`PostGain`은 판 아래 '블록 공통'으로 | 실기와 같은 순서의 모의 Tri Fuzz |
-| 한글 뜻 | param_glossary에 `PreGain`·`PostGain`·`SltMix`·`SltPhase`·`SltPhaseR`·`SltEQOn` (Advanced Block Edit, 범위 [공식 S01·S03], 키 대응 [추론]) | 위상 뒤집기, Block Mix |
+| 한글 뜻 | param_glossary에 `PreGain`·`PostGain`·`SltMix`·`SltPhase`·`SltPhaseR`·`SltEQOn` (Advanced Block Edit, ±12 dB 범위 [공식 S01], Block Mix 5.0.0·Phase Invert 5.1.0 [공식 S03], 키 대응 [추론]) | 위상 뒤집기, Block Mix |
 | 모의 기기 | `/api/v1`을 실기처럼 404 JSON으로 (전에는 200) → 모든 W36이 404 화면에서 돎 | 404 화면에서 Rig 읽기 |
-| 기록 | 22 문서 3.2장 첫 실기: 설치 흐름, 404 JSON 위에 뜸(S171 추론 확인), 읽은 값, 16 ms · H-16은 Scene·풋스위치·다시 불러와 남는지만 남김 | |
+| 기록 | 22 문서 3.2장 첫 실기: 설치 흐름, 404 JSON 위에 뜸(S171 추론 확인), 읽은 값, 16 ms · 쓰기(복사·값·켜기·넣기/빼기·저장)는 사용자 "잘된다"로 항목별 확인 전 → H-16에 그대로, Scene·풋스위치·다시 불러와 남는지도 | |
 
 - 시험: __RUN__
 
