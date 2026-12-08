@@ -3510,6 +3510,147 @@ def dev_writes(st):
     return [x for x in st["log"] if x[0] in ("PUT", "POST")]
 
 
+def dev_set(page, k, pos, release=False):
+    """Move a value row's slider to pos (0~1000) the way a finger does: input, then change on release."""
+    page.locator("#frr [data-k='%s'] input[type=range]" % k).evaluate(
+        "(e, a) => { e.value = a[0]; e.dispatchEvent(new Event('input', {bubbles: true})); if (a[1]) e.dispatchEvent(new Event('change', {bubbles: true})); }", [pos, release])
+
+
+def dev_methods(st):
+    return [(x[1].rsplit("/", 1)[1], json.loads(x[2] or "{}").get("arguments")) for x in st["log"] if x[0] == "POST"]
+
+
+def w36_write(browser, kw):
+    """v0.20.0 Task 2: writes go only to a TST- rig the remote copied (or the device already had loaded); one value
+    request in flight per key, the newest wins, the device value is read back; save asks first."""
+    def opened(st, slot=5):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx)
+        page.locator("#frr [data-slot='%d']" % slot).click()
+        page.wait_for_selector("#frr [data-k]", timeout=5000)
+        page.wait_for_timeout(100)
+        return ctx, page, errs
+
+    # a song rig: everything that writes is shut, even when forced
+    st = dev_state(names=["CLEAN-01", "LEMON", "TST-LEMON"])
+    ctx, page, errs = opened(st)
+    lk = page.locator("#frr-lk").inner_text()
+    ok("곡 Rig" in lk and page.locator("#frr [data-a='copy']").is_enabled() and not page.locator("#frr [data-a='save']").is_visible()
+       and page.locator("#frr [data-k='Delay'] input[type=range]").is_disabled(),
+       "W36 a song rig is read only: the lock line offers 복사본 만들기, no 저장, the sliders are off: %r" % lk)
+    dev_set(page, "Delay", 700, True)
+    page.locator("#frr [data-a='on']").evaluate("e => e.dispatchEvent(new MouseEvent('click', {bubbles: true}))")
+    forced = page.evaluate("""() => { var a = window.__flexrigRemote.api, out = [];
+      function t(p) { return p.then(function () { return 'sent'; }, function () { return 'blocked'; }); }
+      return Promise.all([t(a.put('/Evil/Engine/Patch/AIR_Delay', {Mix: 1})), t(a.call('/Evil/API/Rigs', 'saveRig', [])),
+        t(a.call('/Evil/API/Rigs', 'saveRigAs', ['LEMON', -1])), t(a.call('/Evil/API/Rigs', 'loadRigConfirm', [1])),
+        t(a.call('/Evil/API/Rigs', 'saveRigAs', ['TST-OK', 3]))]); }""")
+    page.wait_for_timeout(300)
+    ok(forced == ["blocked"] * 5 and not dev_writes(st), "W36 on a song rig a slider, the On switch and direct API calls send nothing: %s %s" % (forced, dev_writes(st)[:2]))
+
+    # copy: a cancelled question sends nothing; then TST-LEMON exists, so the copy is TST-LEMON-2
+    page.once("dialog", lambda d: d.dismiss())
+    page.locator("#frr [data-a='copy']").click()
+    page.wait_for_timeout(300)
+    ok(not dev_writes(st), "W36 a cancelled copy question sends nothing")
+    asked = []
+    page.once("dialog", lambda d: (asked.append(d.message), d.accept()))
+    page.locator("#frr [data-a='copy']").click()
+    page.wait_for_selector("#frr [data-a='save']", timeout=5000)
+    page.wait_for_timeout(200)
+    ok(dev_methods(st) == [("saveRigAs", ["TST-LEMON-2", -1])] and st["rigs"]["loadedName"] == "TST-LEMON-2" and asked and "TST-LEMON-2" in asked[0],
+       "W36 the copy is saved as TST-LEMON-2 (TST-LEMON was taken) after one question: %s" % dev_methods(st))
+    ok(page.locator("#frr-lk").count() == 0 or not page.locator("#frr-lk").is_visible(), "W36 after the copy the lock line is gone")
+    ok(not page.locator("#frr [data-k='Delay'] input[type=range]").is_disabled(), "W36 after the copy the sliders work")
+    ok(not errs, "W36 no page errors (song rig, copy): %s" % errs[:3])
+    ctx.close()
+
+    # the device saved under another name: stay locked even though it starts with TST-
+    st = dev_state()
+    st["rename"] = "TST-LEMON X"
+    ctx, page, errs = opened(st)
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='copy']").click()
+    page.wait_for_function("() => { var b = document.querySelector('#__flexrig_remote').shadowRoot.querySelector('#frr-lk'); return b && !b.hidden && b.textContent.indexOf('잠금 유지') >= 0; }", timeout=5000)
+    dev_set(page, "Delay", 700, True)
+    page.wait_for_timeout(300)
+    ok([x[0] for x in dev_writes(st)] == ["POST"] and not page.locator("#frr [data-a='save']").is_visible(),
+       "W36 a copy that comes back under another name keeps the lock: %s" % dev_writes(st))
+    ctx.close()
+
+    # no rig list: no copy
+    st = dev_state(names=[])
+    ctx, page, errs = opened(st)
+    ok(page.locator("#frr [data-a='copy']").is_disabled() and "Rig 목록" in page.locator("#frr-lk").inner_text(),
+       "W36 without a rig list the copy is shut (the name check cannot run)")
+    ctx.close()
+
+    # a TST rig: values go out with few requests, the device value comes back
+    st = dev_state(rig="TST-LEMON")
+    ctx, page, errs = opened(st)
+    n0 = len(dev_writes(st))
+    page.locator("#frr [data-k='Delay'] input[type=range]").evaluate("""e => { for (var i = 1; i <= 20; i++) { e.value = 100 + i * 20; e.dispatchEvent(new Event('input', {bubbles: true})); }
+      e.dispatchEvent(new Event('change', {bubbles: true})); }""")
+    page.wait_for_timeout(800)
+    puts = [x for x in dev_writes(st)[n0:] if x[0] == "PUT"]
+    want = int(1 + 3999 * 0.5 + 0.5)  # 2000.5 ms on a 1 ms grid: JavaScript rounds half up
+    got = 1 + 3999 * st["objs"]["AIR_Delay"]["props"]["Delay"]
+    ok(1 <= len(puts) <= 4 and abs(got - want) <= 1 and "%d ms" % round(got) in page.locator("#frr [data-k='Delay']").inner_text(),
+       "W36 20 slider moves send %d PUTs, the last value lands on the device on the grid (%.2f ms) and shows" % (len(puts), got))
+    ok(all(x[1] == "/api/v1/object-properties/Evil/Engine/Patch/AIR_Delay" and list(json.loads(x[2])) == ["Delay"] for x in puts),
+       "W36 each PUT carries only the key moved, to the block's path")
+    # a late read-back does not undo a newer value
+    page.evaluate("""() => { var f = window.__fetch0 = window.fetch; window.fetch = function (u, o) { var p = f.apply(this, arguments);
+      if (/Patch\\/AIR_Delay$/.test(String(u)) && !(o && o.method && o.method !== 'GET')) return p.then(function (r) { return new Promise(function (res) { setTimeout(function () { res(r); }, 500); }); });
+      return p; }; }""")
+    dev_set(page, "Mix", 600, True)
+    page.wait_for_timeout(150)
+    dev_set(page, "Mix", 900, False)
+    page.wait_for_timeout(1200)
+    ok("90" in page.locator("#frr [data-k='Mix'] output").inner_text() and abs(st["objs"]["AIR_Delay"]["props"]["Mix"] - 0.9) < 1e-6,
+       "W36 a read-back that answers after a newer move is ignored: %r" % page.locator("#frr [data-k='Mix'] output").inner_text())
+    page.evaluate("() => { window.fetch = window.__fetch0; }")
+    # − / + one grid step, number entry
+    before = st["objs"]["AIR_Delay"]["props"]["Feedback"]
+    page.locator("#frr [data-k='Feedback'] [data-a='up']").click()
+    page.wait_for_timeout(400)
+    ok(abs((st["objs"]["AIR_Delay"]["props"]["Feedback"] - before) * 100 - 1) < 1e-6, "W36 + moves one grid step (Feedback 30 → 31)")
+    page.once("dialog", lambda d: d.accept("500"))
+    page.locator("#frr [data-k='Delay'] [data-a='num']").click()
+    page.wait_for_timeout(500)
+    ok(abs(1 + 3999 * st["objs"]["AIR_Delay"]["props"]["Delay"] - 500) < 1e-6 and "500 ms" in page.locator("#frr [data-k='Delay']").inner_text(),
+       "W36 typing 500 sets Delay to 500 ms")
+    # On and a named switch
+    page.locator("#frr [data-a='on']").click()
+    page.wait_for_timeout(400)
+    ok(st["objs"]["AIR_Delay"]["props"]["On"] is False and "꺼짐" in page.locator("#frr [data-a='on']").inner_text(), "W36 the On switch turns the block off on the device")
+    page.locator("#frr [data-slot='2']").click()
+    page.wait_for_selector("#frr [data-k='Bright']", timeout=5000)
+    page.locator("#frr [data-k='Bright'] button").click()
+    page.wait_for_timeout(400)
+    ok(st["objs"]["Amp"]["props"]["Bright"] is True and "켜짐" in page.locator("#frr [data-k='Bright']").inner_text(), "W36 Amp Bright turns on")
+    # save: asks, then one saveRig
+    n0 = len(dev_methods(st))
+    page.once("dialog", lambda d: d.dismiss())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(300)
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(500)
+    ok(dev_methods(st)[n0:] == [("saveRig", [])] and "저장" in page.locator("#frr-st").inner_text(), "W36 저장 asks first, then sends one saveRig: %s" % dev_methods(st)[n0:])
+    # the rig changed on the device: the next write checks and stops
+    st["rigs"]["loadedName"] = "LEMON"
+    page.wait_for_timeout(2100)
+    n0 = len(dev_writes(st))
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    page.wait_for_timeout(500)
+    ok(len(dev_writes(st)) == n0 and "곡 Rig" in page.locator("#frr-lk").inner_text(), "W36 after the device loaded a song rig, the next write stops at the check")
+    ok(all(m in ("saveRigAs", "saveRig") for m, a in dev_methods(st)), "W36 only saveRigAs and saveRig are ever called")
+    ok(not errs, "W36 no page errors (TST rig): %s" % errs[:3])
+    ctx.close()
+
+
 def w36(browser, kw):
     """v0.20.0: the iPhone remote (web/flexrig.user.js, 22 doc 3.2) against a mock Flex Prime that keeps state."""
     import importlib.util
@@ -3613,6 +3754,7 @@ def w36(browser, kw):
        "W36 one global name only")
     ok(not errs, "W36 no page errors on the editor: %s" % errs[:3])
     ctx.close()
+    w36_write(browser, kw)
 
 
 def main():

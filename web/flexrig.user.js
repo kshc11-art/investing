@@ -25,7 +25,9 @@
   var LIGHT = '/api/v1';
   var HIDE = { On: 1, PresetName: 1, PresetName2: 1, Colour: 1 };
   var COMMON = /^(PreGain|PostGain|SltEQ.*|SltMix)$/;
-  var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false };
+  var ALLOW = { saveRigAs: 1, saveRig: 1 };
+  var GATE_MS = 2000;
+  var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, busy: false, cur: null, q: {} };
   var host, root, el = {}, vp = null;
 
   // ------------------------------------------------------------ device API (same address, /api/v1 only)
@@ -46,10 +48,66 @@
       });
     }, function () { var x = new Error('net'); x.status = 0; throw x; });
   }
+  function no(why) { var x = new Error(why); x.status = -1; x.lock = why === 'lock'; return Promise.reject(x); }
+  function pathOk(p) { try { return ckPath(p); } catch (e) { return null; } }
   var api = {
-    get: function (p) { return req('GET', BASE + '/object-properties' + ckPath(p)); },
-    meta: function (p) { return req('GET', BASE + '/object-meta' + ckPath(p)); }
+    get: function (p) { var u = pathOk(p); return u ? req('GET', BASE + '/object-properties' + u) : no('path'); },
+    meta: function (p) { var u = pathOk(p); return u ? req('GET', BASE + '/object-meta' + u) : no('path'); },
+    // writes: block values and the chain under /Evil/Engine/Patch only, never the rig's name, and only on a TST rig
+    put: function (p, o) {
+      var u = pathOk(p);
+      if (!u || !/^\/Evil\/Engine\/Patch\/[^\/]+$/.test(p) || p === '/Evil/Engine/Patch/Rig' || !o || typeof o !== 'object' || 'PresetName' in o || 'PresetName2' in o) return no('path');
+      if (!canWrite()) return no('lock');
+      return req('PUT', BASE + '/object-properties' + u, o);
+    },
+    // methods: saveRigAs to a new TST- name, saveRig on a TST rig; nothing else
+    call: function (p, m, args) {
+      args = args || [];
+      if (p !== '/Evil/API/Rigs' || !ALLOW.hasOwnProperty(m)) return no('method');
+      if (m === 'saveRigAs' && !(args.length === 2 && typeof args[0] === 'string' && /^TST-[\x20-\x7e]{1,20}$/.test(args[0]) && args[1] === -1)) return no('method');
+      if (m === 'saveRig' && (args.length || !canWrite())) return no('lock');
+      return req('POST', BASE + '/object-method' + ckPath(p) + '/' + m, { arguments: args });
+    }
   };
+
+  // ------------------------------------------------------------ write lock (22 doc 3.2: change only a TST- copy)
+  function canWrite() {
+    var n = S.rigs && S.rigs.loadedName;
+    return typeof n === 'string' && /^TST-/.test(n) && n !== S.held;
+  }
+  function rigList(r) {
+    var k, l;
+    for (k in r) {
+      if (r.hasOwnProperty(k) && r[k] && typeof r[k] === 'object' && typeof r[k].length === 'number') {
+        l = names(r[k]);
+        if (l.indexOf(r.loadedName) >= 0) return l;
+      }
+    }
+    return null;
+  }
+  function tstName(from, list) {
+    var b = String(from || '').replace(/[^\x20-\x7e]/g, '').replace(/^\s+|\s+$/g, '').replace(/^TST-/i, '') || 'RIG', taken = {}, i, n, suf, nm;
+    for (i = 0; i < list.length; i++) taken[list[i].toLowerCase()] = 1;
+    for (n = 1; n < 100; n++) {
+      suf = n > 1 ? '-' + n : '';
+      nm = 'TST-' + b.slice(0, 20 - suf.length).replace(/\s+$/, '') + suf;
+      if (!taken[nm.toLowerCase()]) return nm;
+    }
+    return null;
+  }
+  // before the first write of a burst, read which rig is loaded again (it may have changed on the device)
+  function gate() {
+    var name = S.rigs && S.rigs.loadedName;
+    if (!canWrite()) return no('lock');
+    if (Date.now() - S.gateAt < GATE_MS) return Promise.resolve();
+    return api.get('/Evil/API/Rigs').then(function (r) {
+      S.rigs = r || {};
+      if (S.rigs.loadedName !== name || !canWrite()) { relock(); throw lockErr(); }
+      S.gateAt = Date.now();
+    });
+  }
+  function lockErr() { var x = new Error('lock'); x.status = -1; x.lock = true; return x; }
+  function relock() { drawLock(); status(); if (S.cur) drawBlock(S.cur.s, S.cur.meta, S.cur.v); }
 
   // ------------------------------------------------------------ values: 0~1 <-> device units
   function num(x) { return typeof x === 'number' && isFinite(x) ? x : null; }
@@ -137,7 +195,9 @@
       if (r[2]) S.types = names(r[2].ModuleTypes);
       S.slots = slotsOf(r[3] || {});
       S.ms = Date.now() - t0;
+      S.gateAt = Date.now();
       drawChain();
+      drawLock();
       status();
       if (S.sel) openSlot(S.sel, true);
     }, fail);
@@ -183,21 +243,22 @@
     });
   }
   function rowHtml(k, m, v) {
-    var t = kind(m), h = '<div class="row" data-k="' + esc(k) + '"><div class="rl"><b>' + esc(k) + '</b>' + (GL[k] ? '<span class="gl">' + esc(GL[k]) + '</span>' : ''), i, x;
+    var t = kind(m), w = canWrite() ? '' : ' disabled', h = '<div class="row" data-k="' + esc(k) + '"><div class="rl"><b>' + esc(k) + '</b>' + (GL[k] ? '<span class="gl">' + esc(GL[k]) + '</span>' : ''), i, x;
     if (t === 'enum') {
-      h += '</div><select disabled aria-label="' + esc(k) + '">';
+      h += '</div><select' + w + ' aria-label="' + esc(k) + '">';
       x = xo(m).strings;
       for (i = 0; i < x.length; i++) h += '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + esc(x[i]) + '</option>';
       return h + '</select></div>';
     }
-    if (t === 'bool') return h + '</div><button type="button" class="tg' + (v ? ' on' : '') + '" disabled aria-pressed="' + !!v + '">' + fmt(m, v) + '</button></div>';
-    h += '<output>' + esc(fmt(m, v)) + '</output></div>';
-    if (t === 'num') h += '<div class="rc"><button type="button" disabled aria-label="' + esc(k) + ' 내리기">−</button><input type="range" min="0" max="1000" step="1" value="' + Math.round((num(v) || 0) * 1000) + '" disabled aria-label="' + esc(k) + '"><button type="button" disabled aria-label="' + esc(k) + ' 올리기">+</button></div>';
-    return h + '</div>';
+    if (t === 'bool') return h + '</div><button type="button" class="tg' + (v ? ' on' : '') + '" data-a="tg"' + w + ' aria-pressed="' + !!v + '">' + fmt(m, v) + '</button></div>';
+    if (t !== 'num') return h + '<output>' + esc(fmt(m, v)) + '</output></div></div>';
+    h += '<button type="button" class="nb" data-a="num"' + w + ' aria-label="' + esc(k) + ' 숫자로 넣기"><output>' + esc(fmt(m, v)) + '</output></button></div>';
+    return h + '<div class="rc"><button type="button" data-a="dn"' + w + ' aria-label="' + esc(k) + ' 내리기">−</button><input type="range" min="0" max="1000" step="1" value="' + Math.round((num(v) || 0) * 1000) + '"' + w + ' aria-label="' + esc(k) + '"><button type="button" data-a="up"' + w + ' aria-label="' + esc(k) + ' 올리기">+</button></div></div>';
   }
   function drawBlock(s, meta, v) {
     var h = '', own = '', com = '', k, on = meta.On && kind(meta.On) === 'bool';
-    h += '<div class="bh"><h2>' + esc(s.name) + '</h2>' + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on" disabled aria-pressed="' + !!v.On + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + '</div>';
+    S.cur = { s: s, meta: meta, v: v };
+    h += '<div class="bh"><h2>' + esc(s.name) + '</h2>' + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (canWrite() ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + '</div>';
     if (meta.Type) own += rowHtml('Type', meta.Type, v.Type);
     for (k in meta) {
       if (!meta.hasOwnProperty(k) || HIDE[k] || k === 'Type' || !meta[k] || typeof meta[k] !== 'object' || meta[k].type === 'object' || meta[k].type === 'array') continue;
@@ -205,6 +266,165 @@
       else own += rowHtml(k, meta[k], v[k]);
     }
     el.pn.innerHTML = h + own + (com ? '<h3>블록 공통</h3>' + com : '');
+  }
+  function drawLock() {
+    var r = S.rigs || {}, w = canWrite(), list = rigList(r);
+    el.save.hidden = !w;
+    el.lk.hidden = w;
+    if (w) return;
+    el.lk.innerHTML = (S.held && r.loadedName === S.held ? '복사본 이름이 다름 (기기: ' + esc(S.held) + ') · 잠금 유지 · 기기에서 Rig 확인'
+      : '곡 Rig는 읽기만 · 바꾸려면 복사본에서' + (list ? '' : ' · Rig 목록을 못 읽어 복사 막음')) +
+      ' <button type="button" data-a="copy"' + (list && !S.busy ? '' : ' disabled') + '>복사본 만들기</button>';
+  }
+  // the row of a key shows a value (device value after a read-back, or the value just set)
+  function showVal(k, v) {
+    var c = S.cur, row, m, o, x, b;
+    if (!c || !c.meta[k] && k !== 'On') return;
+    c.v[k] = v;
+    if (k === 'On') {
+      b = el.pn.querySelector('[data-a="on"]');
+      if (b) { b.textContent = v ? '켜짐' : '꺼짐'; b.className = 'tg' + (v ? ' on' : ''); b.setAttribute('aria-pressed', !!v); }
+      return;
+    }
+    row = el.pn.querySelector('.row[data-k="' + k.replace(/["\\]/g, '\\$&') + '"]');
+    if (!row) return;
+    m = c.meta[k];
+    o = row.querySelector('output');
+    x = row.querySelector('input[type=range]');
+    b = row.querySelector('[data-a="tg"]');
+    if (o) o.textContent = fmt(m, v);
+    if (x && num(v) !== null) x.value = Math.round(v * 1000);
+    if (b) { b.textContent = fmt(m, v); b.className = 'tg' + (v ? ' on' : ''); b.setAttribute('aria-pressed', !!v); }
+    if (row.querySelector('select') && typeof v === 'number') row.querySelector('select').value = String(v);
+  }
+
+  // ------------------------------------------------------------ sending values (one request per key in flight, the newest wins)
+  function snap(m, v) {
+    var g = +xo(m).grid || 0, d = toDisp(m, v), n;
+    if (!g || d === null || d === Infinity) return v;
+    n = toNorm(m, Math.round(d / g) * g);
+    return n === null ? v : n;
+  }
+  function step(m, v, dir) {
+    var g = +xo(m).grid || 0, d = toDisp(m, v), n;
+    if (d === null || !g) return Math.min(1, Math.max(0, Math.round(((num(v) || 0) + dir * 0.01) * 1000) / 1000));
+    if (d === Infinity) d = toDisp(m, 0.99);
+    n = toNorm(m, Math.round(d / g) * g + dir * g);
+    return n === null ? v : n;
+  }
+  function send(k, v, release) {
+    var c = S.cur, id, o;
+    if (!c || !canWrite()) return;
+    id = c.s.path + '|' + k;
+    o = S.q[id] || (S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0 });
+    o.seq++;
+    if (release) o.rel = true;
+    if (!(release && v === o.sent && o.next === null)) o.next = v;
+    showVal(k, v);
+    pump(c.s, k, o);
+  }
+  function pump(s, k, o) {
+    var v, body, wait;
+    if (o.busy || o.timer) return;
+    if (o.next === null) { if (o.rel) { o.rel = false; readBack(s, k, o); } return; }
+    wait = 80 - (Date.now() - o.at);
+    if (wait > 0) { o.timer = setTimeout(function () { o.timer = 0; pump(s, k, o); }, wait); return; }
+    v = o.next;
+    o.next = null;
+    o.busy = true;
+    o.at = Date.now();
+    body = {};
+    body[k] = v;
+    gate().then(function () { return api.put(s.path, body); }).then(function () {
+      o.busy = false;
+      o.sent = v;
+      S.gateAt = Date.now();
+      pump(s, k, o);
+    }, function (e) {
+      o.busy = false;
+      o.next = null;
+      o.rel = false;
+      wrote(e);
+    });
+  }
+  function readBack(s, k, o) {
+    var my = o.seq;
+    api.get(s.path).then(function (r) {
+      if (my !== o.seq || !r || !S.cur || S.cur.s.path !== s.path || !(k in r)) return;
+      showVal(k, r[k]);
+    }, function () {});
+  }
+  function wrote(e) {
+    if (e && e.lock) { relock(); status('곡 Rig로 바뀜 · 쓰기 멈춤'); return; }
+    if (e && e.status === 404) { status('기기에 이 블록이 없음 · 다시 읽음'); load(); return; }
+    fail(e);
+  }
+  function enumSet(k, v) {
+    var c = S.cur;
+    if (!c || !canWrite()) return;
+    var body = {};
+    body[k] = v;
+    gate().then(function () { return api.put(c.s.path, body); }).then(function () {
+      S.gateAt = Date.now();
+      if (S.cur && S.cur.s.path === c.s.path) openSlot(c.s.n, true);
+    }, wrote);
+  }
+  function numEntry(k) {
+    var c = S.cur, m = c && c.meta[k], d, a, n, u;
+    if (!m || !canWrite()) return;
+    d = toDisp(m, c.v[k]);
+    u = d === null ? '%' : unit(m);
+    a = window.prompt(k + ' 값' + (u ? ' (' + u + ')' : ''), d === null ? String(Math.round((num(c.v[k]) || 0) * 100)) : d === Infinity ? '' : fmt(m, c.v[k]).split(' ')[0]);
+    if (a == null) return;
+    n = parseFloat(String(a).replace(',', '.'));
+    if (isNaN(n)) return status('숫자가 아님: ' + a);
+    n = d === null ? Math.min(1, Math.max(0, n / 100)) : toNorm(m, n);
+    if (n !== null) send(k, snap(m, n), true);
+  }
+
+  // ------------------------------------------------------------ copy and save (the only two methods)
+  function copy() {
+    var r = S.rigs || {}, from = r.loadedName, list = rigList(r), name;
+    if (S.busy || !list || canWrite()) return;
+    name = tstName(from, list);
+    if (!name || !window.confirm("'" + from + "'을 '" + name + "' 이름으로 복사하고 그 복사본을 고침 · 곡 Rig는 그대로")) return;
+    S.busy = true;
+    drawLock();
+    status('복사 중');
+    api.get('/Evil/API/Rigs').then(function (r2) {
+      var l2 = rigList(r2 || {});
+      if (!l2 || r2.loadedName !== from) { S.rigs = r2 || {}; throw new Error('changed'); }
+      name = tstName(from, l2);
+      return api.call('/Evil/API/Rigs', 'saveRigAs', [name, -1]);
+    }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r3) {
+      S.rigs = r3 || {};
+      S.held = S.rigs.loadedName === name ? null : S.rigs.loadedName;
+      S.gateAt = Date.now();
+      S.busy = false;
+      relock();
+      status(canWrite() ? '복사본 ' + name + ' · 이제 바꿀 수 있음' : undefined);
+    }).catch(function (e) {
+      S.busy = false;
+      relock();
+      if (e && e.message === 'changed') status('기기의 Rig가 바뀜 · 다시 확인 뒤 복사');
+      else fail(e);
+    });
+  }
+  function save() {
+    var name = S.rigs && S.rigs.loadedName;
+    if (S.busy || !canWrite() || !window.confirm("지금 Rig '" + name + "'를 기기에 저장")) return;
+    S.busy = true;
+    gate().then(function () { return api.call('/Evil/API/Rigs', 'saveRig', []); }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r) {
+      S.busy = false;
+      S.rigs = r || S.rigs;
+      status();
+      el.st.textContent = '저장함 · ' + el.st.textContent;
+    }, function (e) {
+      S.busy = false;
+      if (e && e.lock) return wrote(e);
+      status(e && e.status === 504 ? '저장 실패 (기기가 받지 않음) · 기기에서 저장' : undefined);
+      if (!(e && e.status === 504)) fail(e);
+    });
   }
 
   var CSS = ':host{all:initial}[hidden]{display:none!important}' +
@@ -220,6 +440,8 @@
     '.row{padding:10px 0;border-bottom:1px solid rgba(255,244,222,.08)}.rl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.gl{color:#aca69b}' +
     'output{margin-left:auto;font-weight:700;color:#e5d8b8;font-variant-numeric:tabular-nums}' +
     '.rc{display:flex;align-items:center;gap:8px;margin-top:6px}.rc input{flex:1;height:44px;margin:0;accent-color:#d8c8a2}' +
+    '#frr-lk{margin:6px 16px 0;padding:8px 12px;border-radius:12px;background:rgba(240,178,79,.12);color:#ffe2b0}#frr-lk button{margin-left:6px}' +
+    '.pri{background:#d8c8a2;color:#1c170e;font-weight:700}.nb{margin-left:auto;background:none;padding:0 0 0 12px;min-width:0}.nb output{margin:0}' +
     '.row select{width:100%;margin-top:6px}.tg{font-weight:700}.tg.on{background:#d8c8a2;color:#1c170e}.mu{color:#aca69b}' +
     '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#d8c8a2;color:#1c170e;box-shadow:0 6px 20px rgba(0,0,0,.45)}';
 
@@ -230,8 +452,8 @@
     host.style.cssText = 'all:initial';
     root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
     root.innerHTML = '<style>' + CSS + '</style><button type="button" id="frr-open" data-a="open" hidden>리모컨</button>' +
-      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" hidden><div class="hd"><b>Flex Rig 리모컨</b><button type="button" data-a="close">닫기</button></div>' +
-      '<p id="frr-st" role="status"></p>' +
+      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" hidden><div class="hd"><b>Flex Rig 리모컨</b><button type="button" class="pri" data-a="save" hidden>저장</button><button type="button" data-a="close">닫기</button></div>' +
+      '<p id="frr-st" role="status"></p><p id="frr-lk" hidden></p>' +
       (/^\/api\/v1\/?$/.test(location.pathname) ? '' : '<p class="nt">공식 편집기 위 · 가벼운 주소가 빠름: <a href="' + LIGHT + '">headrushflexprime.local/api/v1</a></p>') +
       '<div id="frr-ch"></div><div id="frr-pn"><p class="mu">블록을 누르면 값이 나옵니다</p></div></div>';
     el.open = root.querySelector('#frr-open');
@@ -239,14 +461,31 @@
     el.st = root.querySelector('#frr-st');
     el.ch = root.querySelector('#frr-ch');
     el.pn = root.querySelector('#frr-pn');
+    el.lk = root.querySelector('#frr-lk');
+    el.save = root.querySelector('[data-a="save"]');
     root.addEventListener('click', function (ev) {
-      var t = ev.target.closest ? ev.target.closest('[data-slot],[data-a]') : null;
-      if (!t) return;
+      var t = ev.target.closest ? ev.target.closest('[data-slot],[data-a]') : null, a, k, c = S.cur, m;
+      if (!t || t.disabled) return;
       if (t.hasAttribute('data-slot')) return openSlot(+t.getAttribute('data-slot'));
-      var a = t.getAttribute('data-a');
+      a = t.getAttribute('data-a');
+      k = t.closest('[data-k]') && t.closest('[data-k]').getAttribute('data-k');
       if (a === 'open') show();
       else if (a === 'close') hide();
+      else if (a === 'copy') copy();
+      else if (a === 'save') save();
+      else if (a === 'on' && c) send('On', !c.v.On, true);
+      else if (a === 'tg' && c && k) send(k, !c.v[k], true);
+      else if (a === 'num' && k) numEntry(k);
+      else if ((a === 'up' || a === 'dn') && c && k && (m = c.meta[k])) send(k, step(m, c.v[k], a === 'up' ? 1 : -1), true);
     });
+    function onInput(ev) {
+      var t = ev.target, r = t.closest && t.closest('[data-k]'), k = r && r.getAttribute('data-k'), c = S.cur;
+      if (!k || !c || !c.meta[k] || t.disabled) return;
+      if (t.tagName === 'SELECT') { if (ev.type === 'change') enumSet(k, +t.value); return; }
+      if (t.type === 'range') send(k, snap(c.meta[k], +t.value / 1000), ev.type === 'change');
+    }
+    root.addEventListener('input', onInput);
+    root.addEventListener('change', onInput);
     document.documentElement.appendChild(host);
     document.addEventListener('visibilitychange', function () { if (S.shown && document.visibilityState === 'visible') load(); });
   }
