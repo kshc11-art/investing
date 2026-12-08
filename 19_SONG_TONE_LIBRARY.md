@@ -240,8 +240,8 @@
 |---|---|---|---|---|
 | 1 | Gray Comp (Ross® Compressor) | Scene | 클린 균일화 | 프리셋 COMP-ROSS |
 | 2 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | 저역 정리 | 프리셋 PRE-LOW |
-| 3 | Palace OD (MXR® Duke of Tone) | Scene | 리듬 드라이브 | Type OD, Drive 40, Tone 55, Volume 55 |
-| 4 | Jimmy OD (MXR® Timmy) | Scene | 리드 추가 드라이브 | Gain 60, Treble 55, Bass 40, Volume 60 |
+| 3 | Palace OD (MXR® Duke of Tone) | Scene | 리듬·간주 크런치 | Type OD, Drive 50, Tone 55, Volume 55 |
+| 4 | Black Death (ProCo® Rat) | Scene | 솔로 강한 드라이브 (RAT 계열) | Distortion 60, Filter 35, Volume 50 |
 | 5 | Amp: 66 AC Hi BOOST (Vox® AC30 Top Boost) | Scene | 크런치 (고역 줄임) | Gain 30, Treble 45, Bass 40, Out Level 기본값 |
 | 6 | Cab: 2X12 AC BLUE | Scene | Vox 2x12, 마이크를 축에서 비켜 고역을 부드럽게 (v0.21.1) | OnAxis Off, Mic DYN 57 |
 | 7 | C2 Chorus (Boss® CE-2 Chorus) | Scene | 클린 반짝임 | Sync Off, Rate 0.8, Depth 30 |
@@ -261,8 +261,8 @@
 |---|---|---|---|---|
 | 1 Gray Comp COMP-ROSS | O | O | O | O |
 | 2 Para EQ PRE-LOW | O | O | O | O |
-| 3 Palace OD | X | O | O | X |
-| 4 Jimmy OD | X | X | O | X |
+| 3 Palace OD | X | O | X | O |
+| 4 Black Death | X | X | O | X |
 | 5 Amp | O | O | O | O |
 | 6 Cab | O | O | O | O |
 | 7 C2 Chorus | O | X | X | O |
@@ -279,6 +279,10 @@
   - 힐 값 = 블록 기본값(15·18) → 페달을 뒤로 두어도 Scene 표의 소리 유지 (힐 0이면 A3·B1에서 딜레이가 사라짐)
 - 픽업: CLEAN 넥 싱글 / DRIVE·LEAD 브릿지 험버커
 - 기기 보고 (2026-12-07): "클린이나 리드나 비슷해" → 웹 .rig에 앰프 Gain 30이 빠져 기기 기본 게인으로 들어갔음 [추론]. v0.18.0부터 `GainA`로 넣음 → 다시 저장해 Load한 뒤 ① 앰프 화면 Gain 30 ② A3에서 3 Palace OD·4 Jimmy OD 켜짐 ③ A1과 A3 차이를 확인
+- 기기 보고 3 (v0.21.1 파일, 2026-12-08): "솔로에 강한 드라이브 걸리고 그 전에도 약간 크런치 부분이 있는데 지금은 잘 안된다 · 딜레이 리버브는 잘 되고" → 설계 0.3.1
+  - 솔로(A3): Jimmy OD(투명형, Gain 60에서도 약함)를 RAT 계열 **Black Death**(Distortion 60, Filter 35)로 바꾸고 A3에서는 이것 하나만 켬 [실험값]
+  - 간주(B1)·후렴(A2): Palace OD를 B1에서도 켜고 Drive 40 → 50 · 원곡 측정에서도 간주는 클린보다 배음이 많음 (2.5)
+  - 그래도 무디면 v0.21.1에서 줄인 앰프 Treble 45를 50~55로 되돌려 봄: 고역을 줄이면 드라이브가 덜 들림 [추론]
 - 기기 보고 2 (v0.18.0 파일, 2026-12-07): "아까보다 나은데 리드의 오버드라이브가 약함" → A3에서만 켜지는 4 Jimmy OD Gain 35 → 60 (설계 0.2.1, A2는 그대로) [실험값]. 그래도 약하면 Jimmy OD Gain 70~75, 음량이 너무 뛰면 Jimmy OD Volume을 내림 · Palace OD Drive를 올리면 A2 DRIVE도 같이 세짐
 
 ### 2.4 구간·연주 (사용자 채보 v0.1.9 기준 · Scene은 [추론])
@@ -295,8 +299,8 @@
 | 4 | 벌스 2 · 29–36 · 1:02 | FS1 → A1 CLEAN | E♭ / B♭m / A♭ / A♭m ×2 (I / v / IV / iv) | 리드는 벌스 1보다 적게(27음) · 36마디 낮은 포지션 슬라이드로 프리코러스 2에 들어감 (슬라이드 시점은 잠정) · 픽업 넥 [사용자 채보 v0.1.9] |
 | 5 | 프리코러스 2 · 37–44 · 1:19 | FS2 → A2 DRIVE | Gm / A♭ / Fm / A♭m (2마디씩) (iii / IV / ii / iv) | 리드 고음 G5 반복: 37–40마디는 2번 줄 20프렛(1번 줄 15프렛과 같은 음, 채보의 손 편한 운지) · 43–44마디 아르페지오·붙임줄은 잠정 · 원곡은 후렴보다 덜 찌그러짐 → 기타 볼륨 7~8 [측정 + 추론] · 픽업 중간 [사용자 채보 v0.1.9] |
 | 6 | 후렴 2 · 45–54 · 1:37 | 유지 (A2 DRIVE) | E♭ B♭m / A♭ A♭m / E♭ B♭ / A♭ A♭m / E♭ B♭m / A♭ A♭m / Gm / A♭ / Gm / A♭m | 후렴 1보다 2마디 짧고 A♭m에서 바로 간주 · 51–54마디 바 딥(위와 같음) · 끝 마디에서 Bank B 준비 · 픽업 브릿지 [사용자 채보 v0.1.9] |
-| 7 | 간주 · 55–70 · 1:59 | FS2 길게 → Bank B, FS1 → B1 AMBI | E♭ / B♭m / A♭ / A♭m (2마디씩) ×2 (I / v / IV / iv) | 리드가 가장 바쁜 구간(116음) · 69–70마디 7프렛 자연 하모닉스(1·2번 줄, 채보에서 소리로 확인) · 딜레이 잔향으로 공간 · 픽업 넥 · EXP A 토 쪽 → 리버브 15→40·딜레이 18→30 [사용자 채보 v0.1.9] |
-| 8 | 솔로 · 71–78 · 2:33 | FS2 길게 → Bank A, FS3 → A3 LEAD | E♭ / B♭m / A♭ (2마디씩) / A♭m / B♭m B D♭ | A1 대비 +5 dB (원곡 솔로가 후렴보다 약 3.5 dB 큼, 가운데·고른 서스테인) · BBD 3/16 잔향 · 음 길이·줄 위치·벤드·레가토는 채보도 재검토 표시 → 원곡을 들으며 맞추기 · 픽업 브릿지 [사용자 채보 v0.1.9] |
+| 7 | 간주 · 55–70 · 1:59 | FS2 길게 → Bank B, FS1 → B1 AMBI | E♭ / B♭m / A♭ / A♭m (2마디씩) ×2 (I / v / IV / iv) | 리드가 가장 바쁜 구간(116음) · 69–70마디 7프렛 자연 하모닉스(1·2번 줄, 채보에서 소리로 확인) · 약간 크런치(Palace OD) + 코러스·딜레이 잔향 · 원곡도 클린보다 배음이 많음 [측정] · 픽업 넥 · EXP A 토 쪽 → 리버브 15→40·딜레이 18→30 [사용자 채보 v0.1.9] |
+| 8 | 솔로 · 71–78 · 2:33 | FS2 길게 → Bank A, FS3 → A3 LEAD | E♭ / B♭m / A♭ (2마디씩) / A♭m / B♭m B D♭ | RAT 계열 강한 드라이브(Black Death), A1 대비 +5 dB (원곡 솔로가 후렴보다 약 3.5 dB 큼, 가운데·고른 서스테인) · BBD 3/16 잔향 · 음 길이·줄 위치·벤드·레가토는 채보도 재검토 표시 → 원곡을 들으며 맞추기 · 픽업 브릿지 [사용자 채보 v0.1.9] |
 | 9 | 훅·끝 · 79–96 · 2:51 | FS2 → A2 DRIVE | E♭ / B♭m / A♭ / A♭m (2마디씩) ×2 → D♭ D / E♭ | 리듬이 가장 촘촘(120음) · 85–86마디 리드 벤드 유지·비브라토 · 마지막 E♭을 길게 · 픽업 브릿지 [사용자 채보 v0.1.9] |
 <!-- END GENERATED perform:YOU -->
 

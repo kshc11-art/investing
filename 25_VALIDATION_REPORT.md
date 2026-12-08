@@ -53,7 +53,7 @@
 |---|---|---|
 | 웹이 만든 .rig를 Dropbox로 기기에 넣기 | 부분 확인 [실기확인 사용자, 2026-12-07] | Lemon·YOU가 기기에서 열림, LEMON-DT 1번 블록 Drop Tune 보임, YOU는 블록 11개 순서·종류·B1 AMBI의 스위치 자리·글자·켜짐이 설계와 같음 (사진) · 블록 값·기본값, 앰프·캐비넷·마이크 이름, 덮어쓰기는 HARDWARE TEST REQUIRED (22 문서 4.1) |
 | Lemon B2 현악 패드: 앰프·캐비넷 끔 | HARDWARE TEST REQUIRED (S-10) | 신스가 기타 앰프·캐비넷을 건너뛰게 한 [추론] 변경, 밝기·폭·음량은 기기 청취로, 기기에 넣은 0.2.0 파일은 다시 저장해 Load (19 문서 1.5) |
-| YOU 리드 드라이브 (Jimmy OD Gain 60) | HARDWARE TEST REQUIRED | "리드의 오버드라이브가 약함" → A3에서만 켜지는 Jimmy OD Gain 35 → 60 [실험값], 기기 청취로 A3 드라이브·음량 확인 (19 문서 2.3) |
+| YOU 솔로·크런치 드라이브 (Black Death Distortion 60, Palace OD Drive 50) | HARDWARE TEST REQUIRED | "리드의 오버드라이브가 약함"(v0.18.0) → Jimmy OD Gain 60으로도 약함 → v0.21.2 "솔로에 강한 드라이브 ... 크런치 ... 잘 안된다": 솔로는 RAT 계열 Black Death(A3만), 후렴·간주는 Palace OD Drive 50 (A2·B1) [실험값], 기기 청취로 A3 드라이브·음량(+5 dB) 확인 (19 문서 2.3) |
 | 앰프 Gain → `GainA` (클린·리드가 비슷하다는 보고) | 간접 근거 [사용자 청취: "아까보다 나음"] · 화면 값은 HARDWARE TEST REQUIRED | 앰프 Gain이 파일에서 빠져 기기 자체 값으로 남았음 → `GainA`/`GainA2`로 넣음 [추론, 보고의 원인이라는 것도 추론], HYSTERIA B쪽 EQ·Master도 파일에 · 모든 Rig 다시 저장해 Load한 뒤 앰프 화면 게인 노브 값과 A1·A3 소리 차이 확인 (22 문서 2.2장, W32) |
 | FS2 길게 = Bank A/B | 사용자 겪음 → 안내 보강 | 기본값은 루퍼: 전역 설정이라 .rig에 안 들어감 → 웹 파일 카드 '기기에 넣기' 첫 줄 (W12) |
 | 자동 시험 | 88/88 PASS | Chromium 3062 assertions 0 failed (W32: Rig마다 앰프 Gain·B쪽 설정 대조, 숫자가 아닌 Gain, 설계가 적은 GainA 우선 · W12: 다시 저장 안내·FS2 전역 설정·Lemon B2·YOU 리드 드라이브), 병합 전 검토 2회 반영 · WebKit은 이 환경에 없음 |

@@ -780,7 +780,7 @@
     "where": "컴프·앞 EQ 뒤, 앰프 앞: 앰프에 들어가기 전 게인 단계",
     "good": [
      "PARA EQ PRE-LOW → 드라이브 → 앰프: 저역 부풂 없이 포화 (D04)",
-     "Palace OD(리듬) + Jimmy OD(리드) 직렬: 게인 2단 (YOU)",
+     "Palace OD → 66 AC Hi BOOST: 후렴·간주 크런치 (YOU A2·B1)",
      "K Drive → 64 BLACK LUX NORM: 후렴 가벼운 크런치 (LEMON)",
      "B2 Drive → Fender 클린 + SPRING REVERB: 블루스 (D02)"
     ],
@@ -3006,7 +3006,7 @@
     {
      "h": "내 Rig: YOU (11칸, Straight)",
      "lines": [
-      "Palace OD(리듬) → Jimmy OD(리드): A3 LEAD에서 둘 다 On",
+      "Palace OD(후렴·간주 크런치, A2·B1) / Black Death(솔로 디스토션, A3만): Scene마다 드라이브 하나 (v0.21.2)",
       "C2 Chorus는 캐비닛 뒤, GRAPHIC EQ LEAD+3은 딜레이 앞",
       "BBD DELAY Mode MOD: 켜고 끌 때 레벨 일정 [공식 S03]",
       "EXP A Advanced: AIR REVERB Mix 15→40 + BBD Mix 18→30",
@@ -3017,7 +3017,7 @@
        "Gray Comp",
        "PARA EQ (PRE-LOW)",
        "Palace OD",
-       "Jimmy OD",
+       "Black Death",
        "66 AC Hi BOOST",
        "2X12 AC BLUE",
        "C2 Chorus",

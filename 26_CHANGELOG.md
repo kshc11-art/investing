@@ -1,5 +1,19 @@
 # 26_CHANGELOG: 변경 이력 (이 파일 한 곳에만 기록)
 
+## v0.21.2: 2026-12-08 (YOU 솔로·크런치 드라이브)
+
+사용자 (v0.21.1 파일 기기 청취): "you는 솔로에 강한 드라이브 걸리고 그 전에도 약간 크런치 부분이 있는데 지금은 잘 안된다 · 딜레이 리버브는 잘 되고" → 오류 수정이라 0.x.y
+
+| 바뀐 것 | 내용 | 근거 |
+|---|---|---|
+| YOU 0.3.1 솔로 | 4번 Jimmy OD(MXR Timmy 계열 투명형) → **Black Death**(ProCo RAT 계열) Distortion 60·Filter 35·Volume 50, A3에서 이것 하나만 켬 (Palace OD는 A3에서 끔) | v0.18.0에 Gain 35 → 60으로 올려도 두 번 "약함" 보고 · 원곡 솔로는 고르고 긴 서스테인(음량 흔들림 0.7 dB) |
+| YOU 크런치 | 3번 Palace OD Drive 40 → 50, 간주 B1에서도 켬 | 원곡 간주는 클린보다 배음이 많음(−31 dB, 벌스 −34~−39 dB) |
+| 문서·시험 | 19 문서 2.3 기기 보고 3, 25 문서 YOU 행, 글로서리 YOU 예시, 시험 가드: Black Death는 A3에서만, Palace OD는 A2·B1 | |
+
+- 그래도 무디면: v0.21.1에서 줄인 앰프 Treble 45를 50~55로 되돌려 봄 (고역을 줄이면 드라이브가 덜 들림 [추론])
+- 시험: run_tests.py 92/92 PASS, test_web.py Chromium·WebKit(Safari 조건) 각 3080 assertions 0 failed (W32가 Black Death 블록이 든 YOU.rig를 풀어 Scene·켜짐 대조)
+
+
 ## v0.21.1: 2026-12-08 (YOU·ANNIE 원곡 측정으로 보정)
 
 사용자: "annie 랑 you도 원곡에 최대한 가깝게 세팅해줘" → v0.21.0 분석기로 두 곡의 원곡 분리 음원을 재서 Rig 값·목표 음색·구간을 고침 (기존 작업의 연속이라 0.x.y)

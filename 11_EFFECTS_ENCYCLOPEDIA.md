@@ -1,6 +1,6 @@
-# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v0.21.1)
+# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v0.21.2)
 
-- 문서 버전: v0.21.1 (2026-12-08), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
+- 문서 버전: v0.21.2 (2026-12-08), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
 - 수록 모델: **119개** (이펙트 분류, 아래 표 행 수에서 계산), 파라미터 카탈로그가 있는 모델 118개
 - 필드 구분
   - 모델 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07]
@@ -42,8 +42,8 @@
 
 ### Jimmy OD
 
-- Inspired by: MXR® Timmy · 펌웨어 5.0.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: YOU
-- 메모: 투명한 OD, 리드 추가 게인 (5.0.0~)
+- Inspired by: MXR® Timmy · 펌웨어 5.0.0~ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: 투명한 OD, 가벼운 부스트 (5.0.0~, 리드용으로는 게인이 모자람: YOU v0.21.2에서 뺌)
 - 원본: Paul Cochrane Timmy (2000년대) · MXR 미니 판 CSP027, 원음을 크게 바꾸지 않는 투명형 오버드라이브. 저역·고역을 깎기만 하는 EQ가 특징 (S131, S124, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
@@ -301,7 +301,8 @@
 
 ### Black Death
 
-- Inspired by: ProCo® Rat · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- Inspired by: ProCo® Rat · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: YOU
+- 메모: RAT 계열 디스토션, 솔로용 강한 드라이브 (YOU A3, v0.21.2)
 - 원본: Pro Co RAT (1978), LM308 옵앰프의 거친 디스토션. 그런지·펑크부터 퍼즈 같은 소리까지 폭넓음 (S110, S124, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
