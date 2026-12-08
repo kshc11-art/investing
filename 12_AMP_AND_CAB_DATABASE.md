@@ -1,6 +1,6 @@
-# 12_AMP_AND_CAB_DATABASE: 앰프·캐비닛·마이크·IR 목록 (v0.21.6)
+# 12_AMP_AND_CAB_DATABASE: 앰프·캐비닛·마이크·IR 목록 (v0.21.7)
 
-- 문서 버전: v0.21.6 (2026-12-08), `tools/build.py`가 data/flexprime_models.json에서 생성
+- 문서 버전: v0.21.7 (2026-12-08), `tools/build.py`가 data/flexprime_models.json에서 생성
 - 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07], Flex Prime 지원은 모델별 미확인 [실기확인]
 - 쓰는 Rig와 역할: rigs/*.rigdesign.json에서 자동 집계
 - 고르는 순서 [추론]: ① 곡의 원래 앰프 계열(Inspired by) → ② 게인 구간(클린/크런치/하이게인) → ③ 캐비닛 크기(1x12 = 가볍고 중역, 4x12 = 저역·압력) → ④ 마이크(Dyn = 단단한 중역, Ribbon = 부드러운 고역)
@@ -19,7 +19,7 @@
 | 64 BLACK VIB | Fender® Vibroverb | — |
 | 65 BLACK MINI | Fender® Champ 6w | — |
 | 65 BLACK PRINCE | Fender® Princeton | — |
-| 65 BLACK PRINCE REV | Fender® Princeton Reverb | ANNIE 5 |
+| 65 BLACK PRINCE REV | Fender® Princeton Reverb | ANNIE 4 |
 | 65 BLACK SR | Fender® Super Reverb "Blackface" | — |
 | 65 J45 | Marshall® JTM45 | — |
 | 66 AC Hi BOOST | Vox® AC30 Top Boost | CORE-ALT-LITE 6, CORE-ALT-LITE-6 6, YOU 4 |
@@ -122,7 +122,7 @@
 | 모델 | Inspired by | 쓰는 Rig 슬롯 |
 |---|---|---|
 | 1X8 CUSTOM | Fender® Champ | — |
-| 1X12 BLACK PANEL LUX | Fender® Deluxe Reverb “Blackface” (Jensen P12N) | ANNIE 6, LEMON 8, LEMON-DT 8, MASTER-D 8 |
+| 1X12 BLACK PANEL LUX | Fender® Deluxe Reverb “Blackface” (Jensen P12N) | ANNIE 5, LEMON 8, LEMON-DT 8, MASTER-D 8 |
 | 1X12 TWEED LUX | Fender® Tweed Deluxe (Jensen P12Q) | — |
 | 1X15 OPEN BACK | Ampeg® Reverberocket (Jensen C15N) | — |
 | 2X12 AC BLUE | Vox® AC30 (Celestion Alnico Blue) | CORE-ALT-LITE 7, CORE-ALT-LITE-6 7, YOU 5 |
@@ -148,7 +148,7 @@
 | COND 67 | Neumann® U67 | — |
 | COND 87 | Neumann® U87 | — |
 | COND 414 | AKG® C414 XLS | — |
-| RIBBON 121 | Royer® 121 | ANNIE 6 |
+| RIBBON 121 | Royer® 121 | ANNIE 5 |
 | DYN 20 | Electro-Voice® RE20 | — |
 | DYN 12 | AKG® D112 | — |
 

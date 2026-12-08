@@ -1,6 +1,6 @@
-# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v0.21.6)
+# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v0.21.7)
 
-- 문서 버전: v0.21.6 (2026-12-08), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
+- 문서 버전: v0.21.7 (2026-12-08), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
 - 수록 모델: **119개** (이펙트 분류, 아래 표 행 수에서 계산), 파라미터 카탈로그가 있는 모델 118개
 - 필드 구분
   - 모델 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07]
@@ -480,7 +480,7 @@
 
 ### GRAPHIC EQ
 
-- Inspired by: Avid® Custom Graphic EQ (Eleven Rack) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, MASTER-D, YOU
+- Inspired by: Avid® Custom Graphic EQ (Eleven Rack) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE, ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, MASTER-D, YOU
 - 메모: LEAD+3 (솔로 음량 목표 +3 dB) 공통 프리셋
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
@@ -1507,7 +1507,7 @@
 
 ### Octaves Up
 
-- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
 - 메모: 옥타브 위 겹침
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
@@ -1811,7 +1811,7 @@
 
 ### Volume
 
-- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT, YOU
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ANNIE, LEMON, LEMON-DT, YOU
 - 메모: 볼륨 페달 블록, Engage Tuner when Vol. is at 0% 설정 주의
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |

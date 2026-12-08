@@ -386,7 +386,7 @@
 | Ross 컴프레서 | Gray Comp = Ross Compressor 계열 | [공식 S07] |
 | Prince of Tone | Palace OD = MXR Duke of Tone 계열 (Prince of Tone 설계 계승 제품) | [공식 S07] + [추론] |
 | Warped Vinyl·Mobius 비브라토 | Vibrato (Boss CE-1 Vibrato Mode 계열) 또는 AIR Vibrato | [공식 S07] |
-| Micro POG | Octaves Up (HeadRush Original): POG와 동일 동작 아님 | [추론] |
+| Micro POG | Octaves Up (HeadRush Original): POG와 동일 동작 아님 · v0.21.7에 뺌 (annie. 녹음에 쓴 근거 없음, 청취 비교 대상 S-12) | [추론] |
 | DD-500 | Tape Echo | [추론] |
 | Generation Loss (카세트 로파이) | Vibrato 느린 흔들림 + Tape Echo Wow + 끝 Para EQ 4.5 kHz 위 차단 | [추론] + 원곡 측정 (3.6) |
 | Julianna (코러스·비브라토) | Vibrato | [추론] |
@@ -396,7 +396,7 @@
 ### 3.3 Rig「ANNIE」
 
 <!-- BEGIN GENERATED rig:ANNIE:blocks -->
-- 원천: `rigs/ANNIE.rigdesign.json` (10 블록, 경로 Straight, 스위치 On Release), 값은 시작값 [실험값]
+- 원천: `rigs/ANNIE.rigdesign.json` (11 블록, 경로 Straight, 스위치 On Release), 값은 시작값 [실험값]
 - 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기: 의미는 11 문서·웹 블록 상세
 
 | 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
@@ -404,13 +404,14 @@
 | 1 | Gray Comp (Ross® Compressor) | Scene | 상시 컴프 | Sustain 35, Level 50 |
 | 2 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | 저역 정리 | 프리셋 PRE-LOW-70 |
 | 3 | Palace OD (MXR® Duke of Tone) | Scene | 후렴·간주·아웃트로 거친 질감 (벌스 A1은 끔) | Type OD, Drive 35, Tone 45, Volume 60 |
-| 4 | Octaves Up (HeadRush® Original) | Scene | 은은한 옥타브 겹침 | OctaveA 30, OctaveB 0, Mix 20 |
-| 5 | Amp: 65 BLACK PRINCE REV (Fender® Princeton Reverb) | Scene | 작은 Fender 클린 | Gain 35, Treble 40, Bass 40, Out Level 기본값 |
-| 6 | Cab: 1X12 BLACK PANEL LUX | Scene | 1x12 | OnAxis Off, Mic RIBBON 121 |
-| 7 | Vibrato (Boss® CE-1 (Vibrato Mode)) | Scene | 로파이 흔들림 | Sync Off, Rate 3.2, Depth 25, Width 50 |
-| 8 | Tape Echo (Maestro® Echoplex EP-3) | Scene | 흐린 잔향 | Sync On, Delay_Synced 1/4, Feedback 25, Mix 10, Wow 15, Tails On |
-| 9 | AIR Reverb (Pro Tools® AIR Reverb (Plug-in)) | Scene | 공간 | Mode Room, Mix 22, Tails On |
-| 10 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | THR 보정 + 4.5 kHz 위 차단 (원곡의 어두운 로파이 고역, v0.21.1) | 프리셋 ROOM-THR (변경: Type4 12dB, Freq4 4500), Type4 12dB, Freq4 4500 |
+| 4 | Amp: 65 BLACK PRINCE REV (Fender® Princeton Reverb) | Scene | 작은 Fender 클린 | Gain 35, Treble 40, Bass 40, Out Level 기본값 |
+| 5 | Cab: 1X12 BLACK PANEL LUX | Scene | 1x12 | OnAxis Off, Mic RIBBON 121 |
+| 6 | Volume (HeadRush® Original) | Scene | 볼륨 페달 (EXP A) · 비브라토·딜레이·리버브 앞이라 줄여도 잔향 유지 | 기본값 |
+| 7 | Vibrato (Boss® CE-1 (Vibrato Mode)) | Scene | 벌스 로파이 흔들림 (A1만) | Sync Off, Rate 3.2, Depth 25, Width 50 |
+| 8 | Graphic EQ (Avid® Custom Graphic EQ (Eleven Rack)) | Scene | A3 DREAM 음량 +1 dB (A2 BIG 대비, 음색은 그대로) | MidGain 0, HiMidGain 0, Gain 1 |
+| 9 | Tape Echo (Maestro® Echoplex EP-3) | Scene | 흐린 잔향 | Sync On, Delay_Synced 1/4, Feedback 25, Mix 10, Wow 15, Tails On |
+| 10 | AIR Reverb (Pro Tools® AIR Reverb (Plug-in)) | Scene | 공간 | Mode Room, Mix 22, Tails On |
+| 11 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | THR 보정 + 4.5 kHz 위 차단 (원곡의 어두운 로파이 고역, v0.21.1) | 프리셋 ROOM-THR (변경: Type4 12dB, Freq4 4500), Type4 12dB, Freq4 4500 |
 <!-- END GENERATED rig:ANNIE:blocks -->
 
 ### 3.4 Scene
@@ -424,13 +425,14 @@
 | 1 Gray Comp | O | O | O |
 | 2 Para EQ PRE-LOW-70 | O | O | O |
 | 3 Palace OD | X | O | O |
-| 4 Octaves Up | X | X | O |
-| 5 Amp | O | O | O |
-| 6 Cab | O | O | O |
-| 7 Vibrato | O | X | O |
-| 8 Tape Echo | O | O | O |
-| 9 AIR Reverb | O | O | O |
-| 10 Para EQ ROOM-THR | O | O | O |
+| 4 Amp | O | O | O |
+| 5 Cab | O | O | O |
+| 6 Volume | O | O | O |
+| 7 Vibrato | O | X | X |
+| 8 Graphic EQ | X | X | O |
+| 9 Tape Echo | O | O | O |
+| 10 AIR Reverb | O | O | O |
+| 11 Para EQ ROOM-THR | O | O | O |
 | 목표 음량 (A1 MAIN 대비, 목표값) | 0 dB | +2 dB | +3 dB |
 
 - 목표 음량은 **목표값**이며 측정값이 아님 → 실측은 웹 매뉴얼 Rig 화면에 기록 (허용 ±1 dB) [추론]
@@ -438,10 +440,11 @@
 
 - A2 BIG: 비브라토를 끄고 Palace OD(OD, Drive 35)를 켬, 음량 +2 dB는 Palace OD Volume으로 (v0.21.5: 원곡 배음 밀도 벌스 −59 dB → 후렴 −39 dB, 후렴 기타가 벌스보다 약 2.5 dB 크고 음높이 흔들림이 절반)
 - A1 MAIN은 Palace OD를 끈 깨끗한 클린, A3 DREAM은 Palace OD를 켬 (아웃트로가 가장 거침 −33 dB) · 컴프 Sustain 50 → 35, Tape Echo Wow 30 → 15·Mix 15 → 10 (v0.21.5, GPT 검토 + 측정) → 블록 Preset 로드(Palace OD Drive 35 %)로 드라이브를 올리는 방식은 끊김 여부 확인 후 적용 [실기확인]
+- v0.21.7 (GPT ANNIE v0.2.0 중 맞는 것): 볼륨 페달(6 Volume) 추가, Octaves Up 뺌, 비브라토는 A1에만 (간주 흔들림이 후렴과 같은 위아래 18 cents), A3 DREAM 음량 +1 dB는 8 Graphic EQ (A2·A3이 같은 Palace OD를 써서)
 - 사용자 파트: 메인·리드 기타 → 원곡 메인 기타 리프·선율 중심 (BPM 74·키 F는 3.1 출처 기준, 청취 확인)
 - 픽업: 넥 싱글코일 (원 기타가 Telecaster 계열이라 싱글코일 질감에 가까움 [추론])
-- 익스프레션: Advanced, A = Vibrato > Depth (25 → 60 %), 로파이 흔들림 양을 발로 조절
-  - 힐 값 = 기본값 25 % (힐 0이면 A1·A3에서 비브라토가 사라짐)
+- 익스프레션 (v0.21.7): Advanced, **A = 볼륨**(6 Volume, 힐 0 = 무음, LEMON·YOU와 같음), 토 스위치 **B = Vibrato > Depth** (25 → 60 %, A1에서만 들림)
+  - B의 힐 값 = 기본값 25 % · B를 쓴 뒤 A로 돌아오면 깊이가 60으로 남음 [공식: Advanced 전환 규칙] → 벌스에서만 잠깐 쓰거나 쓰지 않음
   - Classic을 쓰지 않는 이유: 할당 파라미터 편집 잠김 + 토 스위치가 Vibrato 블록을 바이패스 [공식]
 
 ### 3.5 구간·연주
@@ -455,12 +458,12 @@
 | 1 | 인트로 · 1–3마디 · 0:00 | Rig 불러온 상태 그대로 → A1 MAIN | F E♭ / B♭/D D♭ (×2) | 원곡은 피아노만 (기타 없음) · 건반이 없을 때만 기타가 피아노 코드를 작게: 베이스 F→E♭→D→D♭ 하강 · 픽업 넥 [분리 음원 측정, v0.21.1] |
 | 2 | 벌스 1 · 4–12마디 · 0:10 | 유지 (A1 MAIN) | Fmaj7 / G7 / B♭maj7 / Fmaj7 (반복) | 짧게 끊는 저음 위주 클린 (원곡 어택 약 9 ms, 음이 빨리 끝남) · 톤 노브를 조금 줄여 로파이 질감 · 비브라토 켬 · 픽업 넥 [분리 음원 측정, v0.21.1] |
 | 3 | 벌스 2 · 13–19마디 · 0:39 | 유지 (A1 MAIN) | Dm / D♭dim / F/C / G/B / B♭/A / G7 / (G7) | 피아노·신스가 들어옴 · 베이스가 D→D♭→C→B→A로 내려감 · 기타는 벌스 1과 같은 크기, 17–19마디는 거의 빠짐 · 픽업 넥 [분리 음원 측정, v0.21.1] |
-| 4 | 후렴 · 20–26마디 · 1:02 | FS2 → A2 BIG | Fmaj7 / G7 / B♭maj7 / Fmaj7 (반복) | 코드 스트로크 · 원곡도 여기서 음높이 흔들림이 벌스의 절반(약 5 cents) → 비브라토 끔, Palace OD를 켜 거친 질감 (원곡 배음이 벌스보다 많음) · 기타가 벌스보다 약 2.5 dB 큼 · 픽업 중간 [분리 음원 측정, v0.21.1] |
-| 5 | 간주 · 27–31마디 · 1:25 | FS3 → A3 DREAM | F E♭ / F E♭ / B♭m/D♭ / F E♭ / D♭maj7 (인트로 진행) | 노래가 빠지고 기타가 앞으로 (벌스 1보다 3.4 dB) · 한 줄 선율 + 옥타브 겹침 · 원곡은 흔들림이 적음(약 5 cents) → 페달은 힐 쪽 · 픽업 넥 · EXP A 힐 (비브라토 기본 깊이) [분리 음원 측정, v0.21.1] |
+| 4 | 후렴 · 20–26마디 · 1:02 | FS2 → A2 BIG | Fmaj7 / G7 / B♭maj7 / Fmaj7 (반복) | 코드 스트로크 · 원곡도 여기서 음높이 흔들림이 벌스의 절반(위아래 합 약 17 cents, 벌스 38) → 비브라토 끔, Palace OD를 켜 거친 질감 (원곡 배음이 벌스보다 많음) · 기타가 벌스보다 약 2.5 dB 큼 · 픽업 중간 [분리 음원 측정, v0.21.1] |
+| 5 | 간주 · 27–31마디 · 1:25 | FS3 → A3 DREAM | F E♭ / F E♭ / B♭m/D♭ / F E♭ / D♭maj7 (인트로 진행) | 노래가 빠지고 기타가 앞으로 (벌스 1보다 3.4 dB) · 한 줄 선율 · 원곡 흔들림은 후렴과 같은 수준(위아래 합 약 18 cents) → 비브라토 끔 · 픽업 넥 · EXP A = 볼륨 [분리 음원 측정, v0.21.1] |
 | 6 | 브레이크 · 32–34마디 · 1:41 | FS1 → A1 MAIN | F6 / D♭maj7 / Gm7 (피아노) | 기타 쉼 (피아노와 노래만) · 쉬는 동안 FS1 · 픽업 넥 [분리 음원 측정, v0.21.1] |
 | 7 | 벌스 3 · 35–40마디 · 1:50 | 유지 (A1 MAIN) | G7 / Gm7 / C/A / C / C D♭ / D♭ E♭7 | 벌스 1과 같은 터치 · 끝 2마디 D♭·E♭7로 G♭ 조성 준비, 39–40마디는 기타가 작아짐 · 픽업 넥 [분리 음원 측정, v0.21.1] |
 | 8 | 후렴 반복 (반음 올림) · 41–56마디 · 2:10 | FS2 → A2 BIG | G♭maj7 / A♭ / Bmaj7 / G♭maj7 (반복) | 후렴 코드 모양을 1프렛 위로 (F G7 B♭ → G♭ A♭ B, 화음 추정으로 확인) · 49마디부터 신스가 커지고 기타도 더 세게 (벌스 1보다 약 5.6 dB) · 픽업 중간 [분리 음원 측정, v0.21.1] |
-| 9 | 아웃트로 · 57–61마디 · 3:02 | FS3 → A3 DREAM | Bmaj7 / A♭ / Bmaj7 / A♭7 / A♭ | 노래가 빠지고 기타가 가장 앞 (벌스 1보다 5.8 dB), 원곡에서 가장 거친 소리 (Palace OD 켜짐) · 마지막 A♭을 길게 · 픽업 넥 · EXP A 중간쯤 (원곡 아웃트로 흔들림 약 ±11 cents) [분리 음원 측정, v0.21.1] |
+| 9 | 아웃트로 · 57–61마디 · 3:02 | FS3 → A3 DREAM | Bmaj7 / A♭ / Bmaj7 / A♭7 / A♭ | 노래가 빠지고 기타가 가장 앞 (벌스 1보다 5.8 dB), 원곡에서 가장 거친 소리 (Palace OD 켜짐) · 원곡 흔들림 위아래 약 23 cents는 이 Scene에 없음 (S-12) · 마지막 A♭을 길게 · 픽업 넥 · EXP A = 볼륨: 마지막 A♭을 볼륨으로 줄이며 끝 [분리 음원 측정, v0.21.1] |
 <!-- END GENERATED perform:ANNIE -->
 
 - Tape Echo 1/4는 74 BPM에서 약 811 ms: 길게 느껴지면 1/8(약 405 ms)로 [계산·추론]
@@ -487,6 +490,7 @@
   - 음량: 후렴 +2.5 dB, 간주(기타 솔로 자리) +3.4 dB, 아웃트로 +5.8 dB → 목표 A2 +2 dB, A3 +3 dB
   - 벌스 1은 어택이 약 9 ms로 빠르고 음이 빨리 끝남: 짧게 끊는 저음 위주 클린
   - 인트로는 피아노만: 기타가 인트로를 치던 이전 표는 고침 (3.5)
+- 흔들림 수치는 모두 위아래 합(peak-to-peak, cents): 한쪽 폭은 그 절반 · v0.21.1 연주 화면의 "약 5 cents"는 같은 측정의 RMS 값이라 섞여 있었음 → v0.21.7에 위아래 합으로 통일 (GPT 검토 지적)
 - 확인 못 한 것: 딜레이 반복 시간(테이프 흔들림이 있으면 파형 자기상관으로 찾기 어려움), 옥타브 겹침 유무
 
 <!-- BEGIN GENERATED tone:ANNIE -->
@@ -500,8 +504,8 @@
 | A3 DREAM | 27~31마디 (간주, 기타 솔로 자리) · 1:25~1:41 (16초, 음 69개) | 대역 | 616 · 883 | −44.9 | 18.9 | — | 2.2 | 8.8 | 2.5 | — |
 
 - A1 MAIN: 사용자 원곡 annie_full.mp3(201.0초)를 BS-Roformer SW로 분리, 74 BPM 격자(1마디가 0.37초에서 시작), 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 스테레오 · 짧게 끊는 저음 위주 클린(어택 8.7 ms), 5 kHz 위가 거의 없음 · 좌우가 갈라져(상관 −0.18) 좌우 폭은 비교하지 않음
-- A2 BIG: 사용자 원곡 annie_full.mp3(201.0초)를 BS-Roformer SW로 분리, 74 BPM 격자(1마디가 0.37초에서 시작), 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 스테레오 · 코드 스트로크, 벌스보다 배음이 많고 음높이 흔들림이 적음(5.4 cents) → 비브라토 끔과 맞음
-- A3 DREAM: 사용자 원곡 annie_full.mp3(201.0초)를 BS-Roformer SW로 분리, 74 BPM 격자(1마디가 0.37초에서 시작), 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 스테레오 · 노래가 빠지고 기타가 앞으로(벌스 1보다 3.4 dB 큼) · 잔향 끝 감쇠가 느림(2.2 dB/s)
+- A2 BIG: 사용자 원곡 annie_full.mp3(201.0초)를 BS-Roformer SW로 분리, 74 BPM 격자(1마디가 0.37초에서 시작), 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 스테레오 · 코드 스트로크, 벌스보다 배음이 많고 음높이 흔들림이 절반 (위아래 합 17 cents, 벌스 38) → 비브라토 끔과 맞음
+- A3 DREAM: 사용자 원곡 annie_full.mp3(201.0초)를 BS-Roformer SW로 분리, 74 BPM 격자(1마디가 0.37초에서 시작), 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 스테레오 · 노래가 빠지고 기타가 앞으로(벌스 1보다 3.4 dB 큼) · 잔향 끝 감쇠가 느림(2.2 dB/s) · 음높이 흔들림이 후렴과 같은 수준(위아래 합 18 cents) → 비브라토 끔 (v0.21.7)
 <!-- END GENERATED tone:ANNIE -->
 
 ---
@@ -810,13 +814,13 @@
 | S-03 | Scene n×n 전환 결과가 표와 일치 | 전 Rig |
 | S-04 | Rig Tempo Fixed + Sync 딜레이가 지정 BPM으로 동작 | LEMON, YOU, ANNIE, ASSASSIN |
 | S-05 | Drop Tune Down 1의 코드 지연·음질 | LEMON-DT |
-| S-06 | Octaves Up 파라미터 의미(OctaveA/B) | ANNIE |
+| S-06 | Octaves Up 파라미터 의미(OctaveA/B) | (v0.21.7 ANNIE에서 뺌, 다시 넣을 때) |
 | S-07 | Round Fuzz + 하이게인 앰프 노이즈 | ASSASSIN |
 | S-08 | 곡 간 Rig 전환 음량 ±1 dB | Setlist |
 | S-09 | 사용자 청취로 원곡 기타 파트·톤 확인 | YOU, LEMON, ANNIE |
 | S-10 | A2 LEAD 옥타브 선율 서스테인 (K Drive + Gray Comp), STR-HALL·Tape Echo 양, A3 SOLO 음량 (원곡은 베이스·드럼이 빠지는 구간) · 앰프 리턴처럼 L 한쪽(모노)으로 들을 때 Stereo Doubler가 울렁이거나 얇아지면 그 자리에서는 Doubler를 끔 (GPT 검토, H-30) | LEMON A2·A3 |
 | S-11 | CPU: 12블록 LEMON (A3에서 리버브 2개 + 더블러 동시) ≤ 85 % [추론: 안전 여유], 초과 시 STR-HALL → Stereo Doubler 순서로 삭제 | LEMON·LEMON-DT |
-| S-12 | Scene마다 원곡과 같은 구간을 이 Rig로 녹음(5~30초) → 웹 Rig › 점검 › 원곡과 비교 › 기준 곡 목표값 → 후보를 TST 사본으로 들어 보고 고칠 값만 Rig에 반영 · ANNIE는 Para EQ 4번 밴드 12dB가 고역을 줄이는지(H-05), Vibrato가 튜너로 ±15~19 cents 흔들리는지 · YOU는 Treble 45·마이크 축 밖이 원곡보다 너무 어둡지 않은지, 앰프 B 드라이브가 후렴(A2)·솔로(A3)에 충분한지 | YOU, ANNIE |
+| S-12 | Scene마다 원곡과 같은 구간을 이 Rig로 녹음(5~30초) → 웹 Rig › 점검 › 원곡과 비교 › 기준 곡 목표값 → 후보를 TST 사본으로 들어 보고 고칠 값만 Rig에 반영 · ANNIE는 Para EQ 4번 밴드 12dB가 고역을 줄이는지(H-05), Vibrato(A1)가 튜너로 ±15~19 cents 흔들리는지, 간주에 옥타브가 겹쳐 들리면 Octaves Up을 다시 비교, 아웃트로(A3, 비브라토 꺼짐)가 원곡보다 덜 흔들려 아쉬운지 · YOU는 Treble 45·마이크 축 밖이 원곡보다 너무 어둡지 않은지, 앰프 B 드라이브가 후렴(A2)·솔로(A3)에 충분한지 | YOU, ANNIE |
 
 - Rig마다 따로 기록하는 항목 (체크 1개로 전 Rig 완료가 아님): S-01, S-02, S-03, S-04, S-11, S-12
 <!-- END GENERATED checks:S -->

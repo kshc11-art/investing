@@ -1,5 +1,22 @@
 # 26_CHANGELOG: 변경 이력 (이 파일 한 곳에만 기록)
 
+## v0.21.7: 2026-12-09 (GPT ANNIE v0.2.0 검토 반영)
+
+사용자: GPT가 만든 ANNIE v0.2.0(.rig + 저장소 형식 설계 JSON + 설명)을 첨부 → 저장소 검사기·분리 음원 측정으로 다시 확인하고 맞는 것만 반영 (기존 작업의 연속이라 0.x.y)
+
+| GPT v0.2.0 | 판단 | 반영 |
+|---|---|---|
+| 볼륨 페달(Volume 블록, EXP A), 비브라토 깊이는 EXP B로 | 맞음 · YOU에서 요청한 "페달로 볼륨"과 같게, LEMON·YOU·ANNIE 모두 A = 볼륨 | 6 Volume, A = 볼륨 0→100, B = Vibrato Depth 25→60 |
+| Octaves Up 뺌 | 맞음 · 녹음에 썼다는 근거 없음, 측정으로도 확인 못 함 | 뺌, 간주에 옥타브가 들리면 다시 비교 (S-12) |
+| DREAM 비브라토 끔 | 맞음 · 다시 재 보니 간주 흔들림 위아래 18 cents = 후렴 17 (비브라토 끈 곳), 벌스 38 | A1에만 켬 · 아웃트로는 23 cents라 조금 아쉬울 수 있음 (S-12) |
+| DREAM 전용 Graphic EQ +1 dB | 맞음 · A2·A3이 같은 Palace OD를 써서 A3 +3 dB(A2 +2)를 낼 곳이 없었음 | 8 Graphic EQ Gain +1, A3만 · GPT는 리버브 뒤에 두었으나 YOU처럼 딜레이 앞에 둠 (Scene이 바뀔 때 잔향 음량이 갑자기 1 dB 떨어지지 않게) |
+| 흔들림 수치가 문서 안에서 상충 (본문 "약 5 cents", 표 17·18 cents) | **맞음** · 같은 측정의 RMS(5.4)와 위아래 합(16.8)이 섞여 있었음 | 모두 위아래 합으로 통일 (연주 화면·목표값 메모·19 문서 3.6) |
+| 설계 JSON의 version "0.3.1"·note의 Git blob | 반영 안 함 | 블록 구성이 바뀌어 Rig 설계 0.4.0, 메모는 저장소 형식으로 |
+
+- 글로서리 ANNIE 항목이 v0.21.1 이전 구성(Boost, Wow 30, 옥타브)으로 남아 있던 것도 고침
+- 시험: run_tests.py 92/92 PASS (검사기로 Rig 10개 STATIC PASS), test_web.py Chromium·WebKit(Safari 조건) 각 3091 assertions 0 failed (W32: 새 ANNIE.rig를 풀어 블록·Scene·켜짐 대조)
+
+
 ## v0.21.6: 2026-12-09 (YOU를 Bank A 스위치 3개로)
 
 사용자: GPT가 만든 YOU v0.2.0(Bank A 3개, 구간 표·시뮬레이터)을 보여 주며 "너가 더 잘할 수 있으면 진행" → GPT 안의 맞는 부분만 가져오고 측정으로 다시 정함 (기존 작업의 연속이라 0.x.y)

@@ -100,7 +100,7 @@
 <!-- BEGIN GENERATED rigsummary -->
 | Rig | 경로 | 블록 | Scene | Switch-Doubling 슬롯 | Auto-Engage | 수동 블록 | 스위치 방식 | 최소 펌웨어 (I-FW) | 정적 검사 |
 |---|---|---|---|---|---|---|---|---|---|
-| ANNIE | Straight | 10 | 3 | — | — | — | On Release | 5.0.0 | STATIC PASS |
+| ANNIE | Straight | 11 | 3 | — | — | — | On Release | 5.0.0 | STATIC PASS |
 | ASSASSIN | Straight | 11 | 3 | — | 1 Wham | — | On Release | 5.0.0 | STATIC PASS |
 | CORE-ALT-LITE-6 | Straight | 12 | 6 | — | 1 Black Wah | 3 Para EQ, 12 Para EQ | On Release | 5.0.0 | STATIC PASS WITH WARNINGS |
 | CORE-ALT-LITE | Straight | 12 | 3 | — | 1 Black Wah | 3 Para EQ, 12 Para EQ | On Press | 5.0.0 | STATIC PASS WITH WARNINGS |
