@@ -105,8 +105,8 @@
 | CORE-ALT-LITE-6 | Straight | 12 | 6 | — | 1 Black Wah | 3 Para EQ, 12 Para EQ | On Release | 5.0.0 | STATIC PASS WITH WARNINGS |
 | CORE-ALT-LITE | Straight | 12 | 3 | — | 1 Black Wah | 3 Para EQ, 12 Para EQ | On Press | 5.0.0 | STATIC PASS WITH WARNINGS |
 | HYSTERIA | Straight | 10 | 6 | 4, 5 | 1 Chord Wham | — | On Release | 5.0.0 | STATIC PASS |
-| LEMON-DT | Straight | 14 | 6 | — | — | — | On Release | 4.0.0 | STATIC PASS |
-| LEMON | Straight | 14 | 6 | — | — | — | On Release | 4.0.0 | STATIC PASS |
+| LEMON-DT | Straight | 12 | 3 | — | — | — | On Release | 4.0.0 | STATIC PASS |
+| LEMON | Straight | 12 | 3 | — | — | — | On Release | 4.0.0 | STATIC PASS |
 | MASTER-D | Straight | 13 | 6 | 7, 8 | 1 Black Wah, 2 Wham | — | On Release | 5.0.0 | STATIC PASS WITH WARNINGS |
 | MOTP | Straight | 12 | 4 | — | 4 Wham | — | On Release | 5.0.0 | STATIC PASS |
 | YOU | Straight | 11 | 4 | — | — | — | On Release | 5.1.0 | STATIC PASS WITH WARNINGS |

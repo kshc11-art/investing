@@ -1,7 +1,7 @@
 # 19_SONG_TONE_LIBRARY: 합주곡 음색 라이브러리 (v0.2.0)
 
-- 문서 버전: v0.2.0 (2026-11-28), v0.18.0 개정 (2026-12-07, Lemon B2 현악 패드: 앰프·캐비넷 끔, 1.5 · YOU 기기 보고: 앰프 Gain, 2.3), v0.3.0 개정 (Rig·Scene·프리셋 표를 rigs/·data/에서 생성, LEMON-DT 앰프 시작값 정정), v0.3.1 개정 (2026-11-29, 곡마다 구간·연주 표, 곡 정보 보강·정정, Hysteria 상세 문서 통합)
-- 사용자 역할: 밴드에서 **메인·리드 기타**, Lemon은 현악 파트도 맡을 수 있게 (1.5)
+- 문서 버전: v0.2.0 (2026-11-28), v0.21.0 개정 (2026-12-08, Lemon을 두 기타 편곡의 리드 파트로: Bank A만, 코드·구간을 분리 음원으로 다시, 1.7 목표 음색), v0.18.0 개정 (2026-12-07, Lemon B2 현악 패드: 앰프·캐비넷 끔, 1.5 · YOU 기기 보고: 앰프 Gain, 2.3), v0.3.0 개정 (Rig·Scene·프리셋 표를 rigs/·data/에서 생성, LEMON-DT 앰프 시작값 정정), v0.3.1 개정 (2026-11-29, 곡마다 구간·연주 표, 곡 정보 보강·정정, Hysteria 상세 문서 통합)
+- 사용자 역할: 밴드에서 **메인·리드 기타**, Lemon은 두 기타 편곡의 리드 파트(현악 선율 포함, 1.5)
 - 수록: 米津玄師「Lemon」, Lacuna(라쿠나)「YOU」, wave to earth「annie.」, Muse「Assassin」, Muse「Hysteria」(5장, 이전 테스트 문서 통합), Map of the Problematique는 20 문서
 - 원래 지시의 19_MUSE_TONE_LIBRARY를 합주 범위 확대에 맞춰 이 파일로 통합 (Muse 곡 포함)
 - 기타: 사용자 Cort MBC-1 초기형 = 브릿지 험버커 + **넥 싱글코일**, 트레몰로 암 없음 (04 문서)
@@ -34,9 +34,9 @@
 | ROOM-FLAT | Para EQ | 모든 Gain 0, Band1 12dB 형식 40 Hz (Type1 12dB, Freq1 40) | 합주실·PA (ROOM-THR와 교체) | — |
 | LEAD+3 | Graphic EQ | MidGain +2.0, HiMidGain +1.5, Gain +3.0 dB (MidGain 2, HiMidGain 1.5, Gain 3) | 솔로 음량 목표 +3 dB (최종 체감 +3 dB를 보장하지 않음 · 실측으로 조정) | ASSASSIN, CORE-ALT-LITE, CORE-ALT-LITE-6, HYSTERIA, MASTER-D, YOU |
 | COMP-ROSS | Gray Comp | Sustain 40, Level 50에서 시작 → 켜고 끈 음량이 같아지게 Level 조정 (Sustain 40, Level 50) | 상시 컴프 (Ross Compressor 계열 [공식 S07]) | CORE-ALT-LITE, CORE-ALT-LITE-6, LEMON, LEMON-DT, MASTER-D, YOU |
-| STR-PAD | Hybrid Synth | 현악 패드 (Octave +/-0, Setup Detune 1, Shape Super Saw 1, Noise 0, Attack 55, Release 60, DryVol 0, SynthVol 80, VolTrack 60, MaxNoteVol 100, Stereo On, FilterMode 12dB, Highpass 150, Cutoff 45, Reso 10, Keytrack 50, Amptrack 30, FiltAtt 2, FiltDec 5, FiltSus 70, FiltRel 50, FiltDepth 25, ArpOn Off, PPTMono Poly, PPTRange Normal) | LEMON B2 | LEMON, LEMON-DT |
-| STR-BOW | Autoswell | 어택을 지워 활로 켜는 느낌 (Threshold 30, Attack 350, Mode Slow) | LEMON B1 바이올린 선율 | LEMON, LEMON-DT |
-| STR-HALL | Eleven Reverb | 현악 전용 홀 (Mode Concert Hall, Decay 55, Tone 45, Pre-Delay 30, Mix 25, Tails On) | LEMON B1·B2, CPU가 모자라면 가장 먼저 삭제 | LEMON, LEMON-DT |
+| STR-PAD | Hybrid Synth | 현악 패드 (Octave +/-0, Setup Detune 1, Shape Super Saw 1, Noise 0, Attack 55, Release 60, DryVol 0, SynthVol 80, VolTrack 60, MaxNoteVol 100, Stereo On, FilterMode 12dB, Highpass 150, Cutoff 45, Reso 10, Keytrack 50, Amptrack 30, FiltAtt 2, FiltDec 5, FiltSus 70, FiltRel 50, FiltDepth 25, ArpOn Off, PPTMono Poly, PPTRange Normal) | 쓰는 Rig 없음 (v0.21.0에 LEMON에서 뺌: 리드가 현악 선율을 맡는 편곡) · 현악 패드 시험용 | — |
+| STR-BOW | Autoswell | 어택을 지워 활로 켜는 느낌 (Threshold 30, Attack 350, Mode Slow) | 쓰는 Rig 없음 (v0.21.0에 LEMON에서 뺌: Attack 350 ms가 87 BPM 8분음표 345 ms와 같아 빠른 선율에 맞지 않음) · 느린 선율 시험용 | — |
+| STR-HALL | Eleven Reverb | 현악 전용 홀 (Mode Concert Hall, Decay 55, Tone 45, Pre-Delay 30, Mix 25, Tails On) | LEMON A2·A3 현악 선율·솔로, CPU가 모자라면 가장 먼저 삭제 | LEMON, LEMON-DT |
 | MOTP-ARP | Hybrid Synth | 신스 아르페지오 (방식 A) (Octave +/-0, Setup Oct 1, Shape Saw, Noise 0, Attack 0, Release 20, DryVol 0, SynthVol 85, VolTrack 50, MaxNoteVol 100, Stereo On, FilterMode 24dB, Highpass 80, Cutoff 40, Reso 35, Keytrack 50, Amptrack 40, FiltAtt 0, FiltDec 3, FiltSus 20, FiltRel 2, FiltDepth 55, ArpOn On, ArpMode Up, ArpRate 1/16, ArpGate 60, ArpSwing 0, ArpOct 1 (AA'-BB'), ArpSync BPM, ArpBPM 125, ArpRetrigger Resync 1/16, PPTMono Poly, PPTRange Normal) | MOTP A1 | MOTP |
 | MOTP-OCT | Kill Seq | 리듬 옥타브 토글 Toggle +12 (방식 B) (PattA Straight, SpeedA x 1, ModPattA 1, ModPreset Toggle +12, Attack 5, Decay 60, Sync BPM, BPMManual 125, OnPluck Resync 1/16) | MOTP A2 | MOTP |
 <!-- END GENERATED presets -->
@@ -67,74 +67,74 @@
 | ② 가상 반음 내림 (쓰지 않음) | Drop Tune: Mode = Down 1, Mix 100, Legacy = Refined → C장조 코드 모양으로 연주 | 운지 쉬움, 줄 감기 불필요 | 모든 소리가 피치 변환을 거쳐 벌스·후렴 코드까지 신스처럼 들림 [실기확인 사용자, v0.19.0], 처리 지연, 합주 전 튜닝 혼동 |
 | ③ 실제 반음 내림 | 기타를 Eb 튜닝 | 음질 최상 | 다른 곡과 같은 기타로 쓰기 불편 |
 
-- 권장: ① 표준 튜닝 + Rig「LEMON」. C장조 모양으로 치고 싶으면 ③ 기타를 Eb로 맞추고 같은 LEMON을 씀 (손 모양은 웹 연주 화면의 LEMON-DT 코드)
+- 권장 (v0.21.0): ③ 기타를 Eb로 맞추고 Rig「LEMON」. 두 기타 탭 v0.3.6의 프렛이 Eb 기준이고, 코드 손 모양은 웹 연주 화면의 LEMON-DT 열 · 표준 튜닝으로 치려면 탭을 B장조 모양으로 다시 짜야 함
+- v0.20.2까지 권장: ① 표준 튜닝 + LEMON (탭이 없던 때)
 - v0.19.0: 예전 권장(②로 시작)을 바꿈. 사용자가 LEMON-DT를 기기에 넣었더니 벌스·후렴이 모두 신디사이저 소리처럼 들렸음 (2026.12.7.)
 
-### 1.3 Rig「LEMON」 (Straight 경로, 14블록 = 최대)
+### 1.3 Rig「LEMON」 (Straight 경로, 12블록)
 
 <!-- BEGIN GENERATED rig:LEMON:blocks -->
-- 원천: `rigs/LEMON.rigdesign.json` (14 블록, 경로 Straight, 스위치 On Release), 값은 시작값 [실험값]
+- 원천: `rigs/LEMON.rigdesign.json` (12 블록, 경로 Straight, 스위치 On Release), 값은 시작값 [실험값]
 - 내부 키 이름 그대로 표기 (화면 라벨과 다를 수 있음), 단위가 확인된 값만 단위 표기: 의미는 11 문서·웹 블록 상세
 
 | 슬롯 | 블록 (기기 표기) | 제어 | 역할 | 시작값 [실험값] |
 |---|---|---|---|---|
 | 1 | Drop Tune (Digitech® Drop) | Scene | 가상 반음 내림 (변형 Rig "LEMON-DT"만 사용) | Mode Down 1, Mix 100, Level 0, Legacy Refined |
-| 2 | Gray Comp (Ross® Compressor) | Scene | 클린 아르페지오 균일화 | 프리셋 COMP-ROSS |
+| 2 | Gray Comp (Ross® Compressor) | Scene | 아르페지오 균일화, 현악 선율 서스테인 | 프리셋 COMP-ROSS |
 | 3 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | 저역 정리 | 프리셋 PRE-LOW |
-| 4 | Hybrid Synth (HeadRush® Original) | Scene | 현악 패드 (B2) · 기타 화음을 신스 현악으로 · B2는 앰프·캐비넷을 꺼서 기타 스피커가 현악 고음을 깎지 않게 | 프리셋 STR-PAD |
-| 5 | Autoswell (Digitech® Crescendo) | Scene | 바이올린 선율 (B1) · 피크 어택을 지워 활로 켜는 느낌 | 프리셋 STR-BOW |
-| 6 | K Drive (Klon® Centaur) | Scene | 후렴 가벼운 크런치 | Drive 30, Tone 55, Level 60 |
-| 7 | Amp: 64 BLACK LUX NORM (Fender® Deluxe Reverb (Normal)) | Scene | 맑은 클린 | Gain 35, Bass 40, Treble 60, Out Level 기본값 |
+| 6 | K Drive (Klon® Centaur) | Scene | A2·A3 현악 선율·솔로: 가벼운 드라이브로 음을 길게 (리드 톤) | Drive 30, Tone 55, Level 60 |
+| 7 | Amp: 64 BLACK LUX NORM (Fender® Deluxe Reverb (Normal)) | Scene | 맑은 클린 (A2·A3는 K Drive가 살짝 밀어 줌) | Gain 35, Bass 40, Treble 60, Out Level 기본값 |
 | 8 | Cab: 1X12 BLACK PANEL LUX | Scene | 1x12 오픈 계열 | OnAxis Off, Mic DYN 57 |
-| 9 | Stereo Doubler (Stereo Doubler (HeadRush® Original)) | Scene | 후렴 좌우 확장 (원곡 L/R 2트랙 대체), 현악 Scene 폭 | Intensity 50, Width 70, Output Gain −1 dB (Advanced) |
+| 9 | Stereo Doubler (Stereo Doubler (HeadRush® Original)) | Scene | A2·A3: 현악처럼 좌우로 넓게 (원곡 현악 좌우 상관 0.4) | Intensity 50, Width 70, Output Gain −1 dB (Advanced) |
 | 10 | Volume (HeadRush® Original) | Scene | 볼륨 페달 (EXP A) · 딜레이·리버브 앞이라 스웰 때 잔향 유지 | 기본값 |
-| 11 | Tape Echo (Maestro® Echoplex EP-3) | Scene | 간주·여린 구간, 바이올린 선율 잔향 | Sync On, Delay_Synced 1/8, Feedback 20, Mix 12, Tails On |
-| 12 | AIR Reverb (Pro Tools® AIR Reverb (Plug-in)) | Scene | 기본 공간 | Mode Room, Mix 15, Tails On |
-| 13 | Eleven Reverb (Avid® Reverb One (Eleven Rack)) | Scene | 현악 전용 홀 · CPU가 모자라면 가장 먼저 삭제 | 프리셋 STR-HALL |
+| 11 | Tape Echo (Maestro® Echoplex EP-3) | Scene | A2·A3 현악 선율 잔향 (1/8 = 345 ms) | Sync On, Delay_Synced 1/8, Feedback 20, Mix 12, Tails On |
+| 12 | AIR Reverb (Pro Tools® AIR Reverb (Plug-in)) | Scene | A1 기본 공간 · A3는 홀과 함께 (악기가 빠지는 브리지 솔로) | Mode Room, Mix 15, Tails On |
+| 13 | Eleven Reverb (Avid® Reverb One (Eleven Rack)) | Scene | A2·A3 현악 홀 · CPU가 모자라면 가장 먼저 삭제 | 프리셋 STR-HALL |
 | 14 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | THR 보정 | 프리셋 ROOM-THR |
 <!-- END GENERATED rig:LEMON:blocks -->
 
-### 1.4 Scene (Bank A = 기타, Bank B = 현악)
+### 1.4 Scene (Bank A만: 리드 파트)
 
 <!-- BEGIN GENERATED rig:LEMON:scenes -->
 - O = On, X = Off, − = No Change(수동 블록, 이전 상태 유지), Auto-Engage 블록은 모든 Scene X (Off Pos에서 Off Delay 뒤 바이패스 [공식 S01 4.6.3], 페달을 움직이면 켜짐은 [추론])
-- Rig 저장 상태 = **A1 VERSE** (R5) · 스위치 On Release
+- Rig 저장 상태 = **A1 ARP** (R5) · 스위치 On Release
 
-| 블록 | A1 VERSE | A2 CHORUS | A3 SOFT | B1 STR-LINE | B2 STR-PAD | B3 GTR-CLEAN |
-|---|---|---|---|---|---|---|
-| 1 Drop Tune | X | X | X | X | X | X |
-| 2 Gray Comp COMP-ROSS | O | O | O | O | O | O |
-| 3 Para EQ PRE-LOW | O | O | O | O | O | O |
-| 4 Hybrid Synth STR-PAD | X | X | X | X | O | X |
-| 5 Autoswell STR-BOW | X | X | X | O | X | X |
-| 6 K Drive | X | O | X | X | X | X |
-| 7 Amp | O | O | O | O | X | O |
-| 8 Cab | O | O | O | O | X | O |
-| 9 Stereo Doubler | X | O | X | O | O | X |
-| 10 Volume | O | O | O | O | O | O |
-| 11 Tape Echo | X | X | O | O | X | X |
-| 12 AIR Reverb | O | O | O | O | O | O |
-| 13 Eleven Reverb STR-HALL | X | X | X | O | O | X |
-| 14 Para EQ ROOM-THR | O | O | O | O | O | O |
-| 목표 음량 (A1 VERSE 대비, 목표값) | 0 dB | +1 dB | −1 dB | 0 dB | −1 dB | 0 dB |
+| 블록 | A1 ARP | A2 LEAD | A3 SOLO |
+|---|---|---|---|
+| 1 Drop Tune | X | X | X |
+| 2 Gray Comp COMP-ROSS | O | O | O |
+| 3 Para EQ PRE-LOW | O | O | O |
+| 6 K Drive | X | O | O |
+| 7 Amp | O | O | O |
+| 8 Cab | O | O | O |
+| 9 Stereo Doubler | X | O | O |
+| 10 Volume | O | O | O |
+| 11 Tape Echo | X | O | O |
+| 12 AIR Reverb | O | X | O |
+| 13 Eleven Reverb STR-HALL | X | O | O |
+| 14 Para EQ ROOM-THR | O | O | O |
+| 목표 음량 (A1 ARP 대비, 목표값) | 0 dB | +1 dB | 0 dB |
 
 - 목표 음량은 **목표값**이며 측정값이 아님 → 실측은 웹 매뉴얼 Rig 화면에 기록 (허용 ±1 dB) [추론]
 <!-- END GENERATED rig:LEMON:scenes -->
 
-- B3 GTR-CLEAN = A1과 같은 상태 → Bank B에 있는 채로 기타로 돌아갈 수 있게 함 (Bank 전환 없이)
-- 픽업 [추론]: VERSE 넥 싱글(톤 약간 줄임), CHORUS 브릿지 험버커, 현악 Scene은 넥 싱글 + 톤 노브 6 정도
+- v0.21.0: 두 기타 편곡(탭 v0.3.6)에 맞춰 Scene을 다시 짬 · 사용자는 리드: A1 고음 아르페지오, A2 현악 선율, A3 브리지 솔로 · 리듬 기타가 피아노 코드와 후렴 드라이브를 맡음
+  - 뺀 것: Bank B 현악 Scene 3개, Hybrid Synth(현악 패드), Autoswell(바이올린 어택 제거) · 패드는 맡는 사람이 없고, Autoswell Attack 350 ms는 87 BPM 8분음표(345 ms)와 같아 8분·16분 선율에서는 음이 커지기 전에 다음 음이 옴
+  - K Drive는 리드 현악 선율의 가벼운 드라이브로 씀: 원곡 후렴의 강한 코드 스트로크는 리듬 기타 몫
+  - A1은 v0.20.2까지의 A1 VERSE와 같은 상태 (이름만 바꿈)
+- 픽업 [추론]: 모든 Scene 넥 싱글 (아르페지오 톤 7, 현악 선율은 톤을 조금 줄여 부드럽게)
 - 익스프레션: Advanced, A = Volume > Volume (Heel 0 → Toe 100), 곡 시작 볼륨 스웰·음량 조절
   - Advanced를 쓰는 이유: Classic은 토 스위치가 Volume 블록을 바이패스해 Scene의 O 지정과 충돌할 수 있음 [공식 동작 기반 추론]
   - Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = **Off** (On이면 힐 위치에서 튜너 화면이 열려 FS2·FS3 기능이 바뀜) [공식]
   - 곡 시작 전 페달을 토 쪽으로 두기 (힐이면 소리가 나지 않음) [추론]
 - 변형 Rig「LEMON-DT」(쓰지 않음, 1.2 참조): 같은 구성에 Drop Tune을 모든 Scene에서 O (rigs/LEMON-DT.rigdesign.json)
-  - 기기 청취: 벌스·후렴까지 신스처럼 들림 [실기확인 사용자] · 현악 Scene은 신스가 피치 변환된 신호를 다시 추적해 지연·오음 위험 [추론]
+  - 기기 청취: 벌스·후렴까지 신스처럼 들림 [실기확인 사용자] · 줄을 Eb로 내리지 못할 때만
 <!-- BEGIN GENERATED rigdiff:LEMON:LEMON-DT -->
 - `LEMON` 대비 `LEMON-DT`의 차이 (자동 비교)
 - 블록: 동일
-- Scene: A1 VERSE: 슬롯 1 상태 다름; A2 CHORUS: 슬롯 1 상태 다름; A3 SOFT: 슬롯 1 상태 다름; B1 STR-LINE: 슬롯 1 상태 다름; B2 STR-PAD: 슬롯 1 상태 다름; B3 GTR-CLEAN: 슬롯 1 상태 다름
+- Scene: A1 ARP: 슬롯 1 상태 다름; A2 LEAD: 슬롯 1 상태 다름; A3 SOLO: 슬롯 1 상태 다름
 <!-- END GENERATED rigdiff:LEMON:LEMON-DT -->
-- 한계: 원곡 기타 2파트를 1명이 연주 → 섹션별로 더 중요한 파트를 선택해야 함, 실제 원곡 기타 톤(드라이브 양·모듈레이션)은 청취로 확인 필요
+- 원곡과 다른 점: 원곡 기타 2파트·현악·피아노를 기타 2대로 나눔 → 리드는 현악 선율을 한 옥타브 아래로 (탭 v0.3.6 review.md) · 원곡 기타 톤은 1.7 목표 음색과 웹 '원곡과 비교'로 맞춤
 
 ### 1.5 현악 파트 맡기 (사용자 요청)
 
@@ -145,41 +145,69 @@
 | 악보 | 출판 밴드 스코어 「BAND SCORE PIECE No.1997」(フェアリー, 2018-03) 존재 | [출판 악보 S47: 국립국회도서관 서지], 현악 파트 수록 여부 [확인불가] |
 | 「ウェッ」 소리 | 사람 목소리 샘플 → 기타로 재현 대상 아님 | [커뮤니티 S46] |
 
-- 두 가지 소리 [추론]
-  - **바이올린 선율 (B1 STR-LINE)**: Autoswell로 피크 어택 제거 + 넥 싱글 + 홀 리버브 → 한 줄 선율(대선율·간주)
-    - 연주법: 피크를 약하게, 음 사이를 레가토로, 왼손 비브라토로 바이올린 떨림 표현
-    - 볼륨 페달로 직접 스웰하면 더 자연스러움 (Autoswell을 끄고 EXP A로)
-  - **현악 패드 (B2 STR-PAD)**: Hybrid Synth가 기타 화음을 슈퍼소 신스로 바꿔 느린 어택의 현악 합주처럼
-    - v0.18.0: B2에서 앰프(7)·캐비넷(8)을 끔 → 신스가 기타 앰프·캐비넷을 건너뜀 (더블러·볼륨·리버브·ROOM-THR EQ는 그대로 거침). 기타 캐비넷은 고음을 깎고(1x12 기준 대략 5 kHz 위) 중음을 두드러지게 해 현악의 밝은 윗소리가 사라지고 '기타 앰프로 튼 신스'처럼 들림 [추론: 캐비넷 IR의 일반 특성, 기기 청취 전]
-    - 이 Scene만 앰프 음량을 거치지 않으므로 B2 음량이 A1과 다를 수 있음 → 크거나 작으면 Hybrid Synth SynthVol(80)로 맞춤 (S-10)
-    - 기기에 이미 넣은 Lemon 파일(설계 0.2.0)은 B2에서 앰프·캐비넷이 켜져 있음 → 웹 Rig › 기기 입력표 › 파일로 보내기에서 다시 저장해 Load (설계 0.3.0)
-    - 연주법: 3~4음 화음을 고음 줄 쪽에서 짧은 보이싱으로, 화음을 바꿀 때 줄을 확실히 끊기 (폴리 추적 오인식 줄이기)
-- 원곡 음역: 바이올린 선율이 기타보다 높으면 12프렛 이상에서 연주 [추론]
-- 밴드 편곡 정할 것: 현악을 맡는 구간에는 리드 기타가 비므로, 다른 기타·키보드와 구간 나누기 → 정해지면 웹 구간 화면에서 Scene 배치를 고침
+- v0.21.0: 두 기타 편곡에서 현악 선율은 리드가 **A2 LEAD**로 맡음 (후렴 1·2·3, 프리코러스 2는 m46부터), 브리지 바이올린 솔로는 **A3 SOLO**
+  - 리드 톤: Gray Comp와 K Drive(가벼운 드라이브)로 음을 길게, Stereo Doubler로 좌우 폭, Tape Echo 1/8과 STR-HALL 홀
+  - 연주법: 옥타브 주법 (4·2번 줄, 3·1번 줄: 아래 음을 누른 손가락으로 가운데 줄 막기), 레가토, 왼손 비브라토 · 긴 음은 EXP A로 스웰 (Autoswell 대신)
+  - A3 SOLO는 A2에 AIR Reverb를 더한 것: 원곡 브리지 솔로(m68~77)는 베이스·드럼이 빠져 공간이 드러남 → 음량은 올리지 않음
+- 원곡 측정 (사용자 영상 음원을 BS-Roformer SW로 분리, 2026-12-08)
+  - 현악: 좌우 상관 0.4, Side/Mid −3.5 dB (넓음)
+  - 후렴 기타 2대: 좌우로 갈라짐 (상관 −0.1) → 리듬 기타 몫
+  - 벌스 아르페지오: 아래 아르페지오는 왼쪽 (190~340 Hz 대역이 오른쪽보다 약 12 dB 큼), 위 아르페지오(450~900 Hz)는 좌우 같음, 위 대역 좌우 상관 0.42
+- 목표 음색 값은 1.7
 
 ### 1.6 구간·연주
 
 <!-- BEGIN GENERATED perform:LEMON -->
 - 원천: `data/songs.json` perform, 웹 매뉴얼 Rig 화면 "구간"과 연주 화면이 같은 표를 씀 (웹에서 고친 순서는 그 휴대폰·계정 기록에만 저장, 이 표는 그대로)
-- B장조 (브리지 A♭장조) · ♩ = 87 · 4/4 (16분 셔플 느낌), 출처: 키 B장조·87 BPM·4/4·브리지 A♭장조: Hooktheory·er-music·chordwiki·Karaoke-Version [여러 곳 일치] · 구간 순서(인트로 없음, 1절 A·A′, 후렴 1 뒤 4마디 간주, 2절 A 한 번, 후렴 2 → 바로 브리지, E로 끝): er-music·chordkaiseki·kasakashige [검색 요약, 중상] · 후렴 뒷부분·브리지 세부 코드는 한두 곳 [중] · Scene·연주법은 [추론], 2026-11-30 재조사, 원곡을 들으며 '구간' 화면에서 고칠 것
+- B장조 (브리지 A♭장조) · ♩ = 87 · 4/4 (16분 셔플 느낌, m1·m89는 2/4), 출처: 구간·마디·시각: 사용자 Songsterr 화면 6트랙(87 BPM, 92마디) [사용자 자료] · 코드: 베이스·피아노 분리 음원 대조 [원곡 음원, v0.21.0] · 키 B장조·브리지 A♭장조: Hooktheory·er-music [여러 곳 일치] · 리드 파트: 두 기타 탭 v0.3.6 · Scene은 [추론]
 
 | 순서 | 구간 | 스위치 → Scene | 코드 (소리) | LEMON-DT 손 모양 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|---|
-| 1 | 벌스 1 · A·A′ | Rig 불러온 상태 그대로 → A1 VERSE | G#m F# / E B / E B / Ddim D#7 ×2 (vi V / IV I / IV I / ♭iii° III7) | Am G / F C / F C / D#dim E7 ×2 | 인트로 없음: 피아노 4마디 뒤 노래 시작 · 8분 아르페지오를 작게, 코드가 바뀌는 첫 박만 또렷하게 · 픽업 넥 (톤 7) · EXP A 토 끝 (힐이면 무음) [검색 요약 er-music·ChorD-ON, 중상] [추론 연주] |
-| 2 | 프리코러스 | FS3 → A3 SOFT | C#m G#m / F# B (ii vi / V I) | Dm Am / G C | 4마디 · 코드를 길게 울려 Tape Echo 1/8 잔향을 살림, 피킹은 약하게 · 픽업 넥 [검색 요약, 중] |
-| 3 | 후렴 1 | FS2 → A2 CHORUS | E B / F# G#m / E B / F# D#7 … (IV I / V vi / IV I / V III7) | F C / G Am / F C / G E7 … | 16분 셔플 느낌 스트로크, 2·4박 강세를 드럼에 맞춤 · K Drive 크런치와 좌우 Doubler · 픽업 브릿지 [검색 요약, 한 곳] 뒷부분 A#m7♭5 D#7 G#m · C#m7 G#m · E F# 는 청취 확인 |
-| 4 | 간주 · 4마디 · 현악 | FS2 길게 → Bank B, FS1 → B1 STR-LINE | G#m F# / E B (vi V / IV I) | Am G / F C | 벌스 앞 절반 코드 위로 현악이 올라가는 선율 (피아노는 내려감) · 바이올린 선율 한 줄: 약한 피킹, 레가토, 비브라토 · 픽업 넥 (톤 6) · 음마다 EXP A로 스웰하면 활 소리에 더 가까움 [검색 요약 er-music, 중상] 위치 · 선율 음은 청취 확인 |
-| 5 | 벌스 2 · A 한 번 | FS2 길게 → Bank A, FS1 → A1 VERSE | G#m F# / E B / E B / Ddim D#7 (vi V / IV I / IV I / ♭iii° III7) | Am G / F C / F C / D#dim E7 | 벌스 1과 같게 한 번만, 리듬을 16분으로 조금 더 채움 [응용] · 픽업 넥 (톤 7) [검색 요약, 중상] |
-| 6 | 프리코러스 2 | FS3 → A3 SOFT | C#m G#m / F# B (ii vi / V I) | Dm Am / G C | 프리코러스 1과 같음 · 픽업 넥 |
-| 7 | 후렴 2 | FS2 → A2 CHORUS | E B / F# G#m / E B / F# D#7 … (IV I / V vi / IV I / V III7) | F C / G Am / F C / G E7 … | 후렴 1과 같음 · 끝에 1마디 더 붙고 바로 브리지 → 끝 마디에서 스위치 준비 · 픽업 브릿지 [검색 요약, 중] |
-| 8 | 브리지 · A♭장조 | FS2 길게 → Bank B, FS2 → B2 STR-PAD | Fm D♭ / E♭ A♭ / D♭ A♭ / E♭ A♭ (vi IV / V I / IV I / V I) | F#m D / E A / D A / E A | 고음 줄 3~4음 짧은 보이싱으로 현악 패드, 화음을 바꿀 때 줄을 확실히 끊기 (신스 음정 추적) · 픽업 넥 [검색 요약: 조는 여러 곳 일치, 코드 목록은 한 곳] |
-| 9 | 마지막 후렴 · E로 끝 | FS2 길게 → Bank A, FS2 → A2 CHORUS | E B / F# G#m / E B / F# D#7 … · 끝 E6(9) (IV I / V vi / … · 끝 IV) | F C / G Am / F C / G E7 … · 끝 F6(9) | 브리지 끝 마디 전에 Bank A로 돌아가 두기 (On Release: 발을 떼는 순간 바뀜) · 곡은 E(IV)에서 끝남, 마지막 코드를 길게 · 픽업 브릿지 · 끝 코드에서 EXP A를 힐 쪽으로 천천히 [검색 요약 ChorD-ON·kasakashige, 중상] 따로 된 엔딩 없음 |
+| 1 | 인트로 · m1~5 · 0:00 | Rig 불러온 상태 그대로 → A1 ARP | G#m F# / E B / E B / Ddim7 D# (vi V / IV I / IV I / ♭iii°7 III) | Am G / F C / F C / D#dim7 E | 리드는 쉼: 피아노와 노래뿐 · 리듬 기타가 피아노 코드와 근음 · 픽업 넥 · EXP A 토 끝 (힐이면 무음) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 2 | 테마 · m6~10 · 0:12 | 유지 (A1 ARP) | G#m F# / E B / E B / F# B / (쉼) (vi V / IV I / IV I / V I) | Am G / F C / F C / G C / (쉼) | 고음 아르페지오 (1~3번 줄 12~17프렛), 렛 링 · m10은 모두 쉼 · 픽업 넥 (톤 7) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 3 | 벌스 1 · m11~18 · 0:26 | 유지 (A1 ARP) | G#m F# / E B / E B / Ddim7 D# / G#m F# / E B / E B / D# G#m (vi V / IV I / IV I / ♭iii°7 III / … / III vi) | Am G / F C / F C / D#dim7 E / Am G / F C / F C / E Am | 테마와 같은 고음 아르페지오 · 리듬은 저음 아르페지오 · 픽업 넥 (톤 7) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 4 | 프리코러스 1 · m19~22 · 0:48 | 유지 (A1 ARP) | C#m G#m / F# B / C#m G#m / C#m F# (ii vi / V I / ii vi / ii V) | Dm Am / G C / Dm Am / Dm G | 리드는 쉼 · m22 끝에서 FS2 준비 (리듬은 3박 뮤트 스트로크부터 드라이브) · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 5 | 후렴 1 · m23~32 · 0:59 | FS2 → A2 LEAD | E B / F# G#m / E B / F# D#7 / E B / A#ø D# G#m / C#m G#m / E F# Fø / C#m G#m / E F# B (IV I / V vi / IV I / V III7 / …) | F C / G Am / F C / G E7 / F C / Bø E Am / Dm Am / F G F#ø / Dm Am / F G C | 현악 선율을 한 옥타브 아래로: 옥타브 주법 (4·2번 줄, 3·1번 줄), m23 첫 음은 1번 줄 15프렛만 · 긴 음은 EXP A로 스웰 · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 6 | 간주 · m33~36 · 1:26 | FS1 → A1 ARP | G#m F# / E B / E B / Ddim7 D# (vi V / IV I / IV I / ♭iii°7 III) | Am G / F C / F C / D#dim7 E | 고음 아르페지오 (원곡도 기타 아르페지오와 피아노, 현악 없음) · 픽업 넥 (톤 7) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 7 | 벌스 2 · m37~44 · 1:37 | 유지 (A1 ARP) | G#m F# / E B / E B / Ddim7 D# / G#m F# / E B / E B / D# G#m (vi V / IV I / IV I / ♭iii°7 III / … / III vi) | Am G / F C / F C / D#dim7 E / Am G / F C / F C / E Am | 벌스 1과 같음 · 픽업 넥 (톤 7) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 8 | 프리코러스 2 · m45~48 · 2:00 | FS2 → A2 LEAD | C#m G#m / F# B / C#m G#m / C#m F# (ii vi / V I / ii vi / ii V) | Dm Am / G C / Dm Am / Dm G | m45에서 FS2 · 현악 선율은 m46 3박부터 (원곡도 여기서 현악이 들어옴) · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 9 | 후렴 2 · m49~59 · 2:11 | 유지 (A2 LEAD) | E B / F# G#m / E B / F# D#7 / E B / A#ø D# G#m / C#m G#m / E F# Fø / C#m G#m / E F# B / B D# (IV I / V vi / … / I III) | F C / G Am / F C / G E7 / F C / Bø E Am / Dm Am / F G F#ø / Dm Am / F G C / C E | 후렴 1과 같은 현악 선율, 한 마디 더 붙고 바로 브리지 · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 10 | 브리지 앞 · m60~67 · 2:41 · A♭장조 | 유지 (A2 LEAD) | Fm D♭ / E♭ A♭ / D♭ A♭ / E♭ A♭ ×2 (vi IV / V I / IV I / V I) | F#m D / E A / D A / E A ×2 | 피아노 윗음 E♭4를 3박마다 (1번 줄 개방현, m60·m64는 쉼) · 딜레이로 길게 · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 11 | 브리지 솔로 · m68~77 · 3:03 | FS3 → A3 SOLO | Fm D♭ / E♭ A♭ / D♭ A♭ / E♭ A♭ / … / G♭ / (현악) (vi IV / V I / … / ♭VII) | F#m D / E A / D A / E A / … / G / (현악) | 바이올린 솔로 · 원곡은 베이스·드럼이 빠지는 구간이라 음량을 올리지 않음 · m76~77은 윗음만 (아랫줄은 리듬) · 픽업 넥 · 긴 음은 EXP A로 스웰 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 12 | 후렴 3 · m78~89 · 3:31 | FS2 → A2 LEAD | E B / F# G#m / E B / F# D#7 / E B / A#ø D# G#m / C#m G#m / E F# Fø / C#m G#m / E F# B / C#m G#m / E F# (IV I / V vi / … / IV V) | F C / G Am / F C / G E7 / F C / Bø E Am / Dm Am / F G F#ø / Dm Am / F G C / Dm Am / F G | 후렴 1과 같은 현악 선율 · m89는 2/4 · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 13 | 아웃트로 · m90~92 · 4:02 | FS1 → A1 ARP | E (IV) | F | 고음 아르페지오로 끝, 마지막 음을 길게 · 픽업 넥 · 끝 음에서 EXP A를 힐 쪽으로 천천히 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 
 - LEMON-DT: Drop Tune Down 1: 소리는 B장조, 손은 반음 위 모양(C장조·브리지 A장조)으로 연주 · 아래 코드는 손 모양
 <!-- END GENERATED perform:LEMON -->
 
-- 브리지 A♭장조는 원곡 B장조에서 단3도 아래: 손 모양이 크게 바뀌므로 브리지 첫 코드(Fm, 1프렛 바레)를 따로 연습 [추론]
+- 브리지 A♭장조는 원곡 B장조에서 단3도 아래: Eb 튜닝 손 모양은 F#m D E A (탭 v0.3.6), 리드는 m60~67에 1번 줄 개방현만 [추론 연습 포인트]
 - LEMON-DT 손 모양은 생성기가 반음 위로 옮긴 코드 (Drop Tune Down 1이 소리를 반음 내림)
+
+### 1.7 목표 음색 (원곡에서 잰 값, v0.21.0)
+
+<!-- BEGIN GENERATED tone:LEMON -->
+- 원천: `rigs/LEMON.rigdesign.json` toneTargets, 웹 매뉴얼 Rig 화면 "원곡과 비교"의 기준 "곡 목표값"이 같은 값을 씀
+- 비교에 쓰지 않는 항목은 —, 대역 22칸(80 Hz~10 kHz, 1/3옥타브)은 파일에만 있음
+
+| Scene | 원곡 구간 | 대역 | 밝기 · 고역 끝 (Hz) | 배음 밀도 (dB) | 어택 (ms) | 감쇠 (dB/s) | 첫 타격 (dB) | 음량 흔들림 (dB) | 좌우 폭 (dB) · 상관 |
+|---|---|---|---|---|---|---|---|---|---|
+| A1 ARP | m11~18 (벌스 1) · 0:26~0:48 (22초, 음 81개) | 대역 | 1171 · 2239 | −47.0 | 14.5 | 3.3 | 9.8 | 2.1 | — |
+| A2 LEAD | m78~89 (후렴 3) 앞 30초 · 3:31~4:01 (30초, 음 46개) | — | — | — | 20.3 | 3.1 | — | 3.7 | −4.0 · 0.43 |
+| A3 SOLO | m68~77 (브리지 솔로) · 3:03~3:31 (28초, 음 55개) | — | — | — | 29.0 | 7.5 | — | 4.8 | −3.5 · 0.39 |
+
+- A1 ARP: 사용자 영상 음원(Lemon, 256초)을 BS-Roformer SW로 분리, 0.39초 정렬·87 BPM, 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 오른쪽 채널: 위 아르페지오는 좌우 같고 아래 아르페지오가 12 dB 작은 쪽 · 아래 아르페지오가 조금 섞임 · 한 채널이라 좌우 폭은 비교하지 않음
+- A2 LEAD: 사용자 영상 음원(Lemon, 256초)을 BS-Roformer SW로 분리, 0.39초 정렬·87 BPM, 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · other 스템(현악) 스테레오 · 기타가 바이올린을 한 옥타브 아래로 흉내 내므로 주파수·밝기·배음은 비교하지 않고 어택·감쇠·음량 흔들림·좌우 폭만
+- A3 SOLO: 사용자 영상 음원(Lemon, 256초)을 BS-Roformer SW로 분리, 0.39초 정렬·87 BPM, 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · other 스템(현악) 스테레오 · 기타가 바이올린을 한 옥타브 아래로 흉내 내므로 주파수·밝기·배음은 비교하지 않고 어택·감쇠·음량 흔들림·좌우 폭만
+<!-- END GENERATED tone:LEMON -->
+
+- 쓰는 법: 웹 매뉴얼 Rig 화면 → "원곡과 비교" → 기준 **곡 목표값** → Scene 고르기 → 같은 구간을 이 Rig로 친 녹음(5~30초) 넣기
+  - 원곡 파일이 없어도 비교됨: 분리한 음원 파일은 저장소에 넣지 않고, 잰 숫자만 넣음 (저작권)
+  - 결과: 항목별 차이 → 파라미터 후보 → 일부 보정 JSON(rigpatch/0.1) 또는 시험용 TST-LEMON.rig 저장 (22 문서 6장)
+- A1 ARP만 대역·밝기·배음까지 비교: guitar 스템 한 채널이라 좌우는 보지 않음
+- A2 LEAD·A3 SOLO는 현악(other 스템)을 기타로 흉내 내는 자리 → 음높이가 다르므로 대역·밝기는 빼고 어택·감쇠·음량 흔들림·좌우만
+  - 어택 20~29 ms: 바이올린 활처럼 느린 어택 → EXP A 스웰이나 피킹 세기로 맞춤, Rig 값으로 못 맞추는 차이
+  - 좌우 폭 −4 dB · 상관 0.4: Stereo Doubler가 켜진 이유 (모노 출력이면 이 두 값은 의미 없음)
+- 목표값도 [측정값]이지만 음원 분리 결과라 다른 악기가 조금 섞임 → 차이가 작으면 귀로 판정 (S-09)
 
 ## 2. Lacuna (라쿠나)「YOU」(2022)
 
@@ -680,8 +708,8 @@
 | S-07 | Round Fuzz + 하이게인 앰프 노이즈 | ASSASSIN |
 | S-08 | 곡 간 Rig 전환 음량 ±1 dB | Setlist |
 | S-09 | 사용자 청취로 원곡 기타 파트·톤 확인 | YOU, LEMON, ANNIE |
-| S-10 | Hybrid Synth 화음 추적(지연·오음), Autoswell 어택 길이, 현악 Scene 음량 | LEMON B1·B2 |
-| S-11 | CPU: 14블록 LEMON (신스 + 리버브 2개) ≤ 85 % [추론: 안전 여유], 초과 시 STR-HALL → Stereo Doubler 순서로 삭제 | LEMON·LEMON-DT |
+| S-10 | A2 LEAD 옥타브 선율 서스테인 (K Drive + Gray Comp), STR-HALL·Tape Echo 양, A3 SOLO 음량 (원곡은 베이스·드럼이 빠지는 구간) | LEMON A2·A3 |
+| S-11 | CPU: 12블록 LEMON (A3에서 리버브 2개 + 더블러 동시) ≤ 85 % [추론: 안전 여유], 초과 시 STR-HALL → Stereo Doubler 순서로 삭제 | LEMON·LEMON-DT |
 
 - Rig마다 따로 기록하는 항목 (체크 1개로 전 Rig 완료가 아님): S-01, S-02, S-03, S-04, S-11
 <!-- END GENERATED checks:S -->
@@ -693,7 +721,7 @@
 
 | 순서 | Rig | 곡 | 튜닝 확인 |
 |---|---|---|---|
-| 1 | LEMON (또는 LEMON-DT) | Lemon | 표준 (LEMON-DT는 소리가 신스처럼 변해 쓰지 않음) |
+| 1 | LEMON (또는 LEMON-DT) | Lemon | **Eb 반음 내림으로 줄 내림** (두 기타 탭 v0.3.6 기준) · 줄을 못 내리면 LEMON-DT (소리가 신스처럼 변함) |
 | 2 | YOU | YOU | 표준 (채보 가정) |
 | 3 | ANNIE | annie. | 표준 |
 | 4 | HYSTERIA | Hysteria | 표준 |

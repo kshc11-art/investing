@@ -428,7 +428,7 @@
 ## 2. Rig 설계 정적 검증 결과 (tools/validate_rigdesign.py v0.3.0: build.py가 실행 결과로 생성)
 
 <!-- BEGIN GENERATED validation:summary -->
-- 실행: `python3 tools/validate_rigdesign.py` (v0.3.0), ERROR 0건, 모든 Rig의 DEVICE SUPPORT = UNKNOWN, HARDWARE = TEST REQUIRED
+- 실행: `python3 tools/validate_rigdesign.py` (v0.3.1), ERROR 0건, 모든 Rig의 DEVICE SUPPORT = UNKNOWN, HARDWARE = TEST REQUIRED
 - 판정 단계: SCHEMA(구조·자료형·중복 키·증거) → CATALOG(이름·분류·파라미터·프리셋) → RULES(Scene R2~R6·Bank·더블링·익스프레션·템포·펌웨어)
 - 최소 FW = 쓰는 모델·기능이 처음 들어온 펌웨어(릴리스 노트 S02~S05, I-FW 항목): 기기 확인 아님
 
@@ -481,7 +481,7 @@
 | H-18 | iPhone Safari로 Remote Editor 사용 가능 여부 (headrushflexprime.local 또는 IP로 편집·저장 · 공식 권장은 7" 이상 컴퓨터·태블릿 [공식 S01 4.22]) | 22 P1 |
 | H-19 | 튜너에 들어간 직후 원음 뮤트 기본 상태 · FS1·Mute로 켜고 끄기, FS2 탭 템포는 매뉴얼 4.13에 있음 [공식 S01] | 14·15 |
 | H-20 | 휴대폰 매뉴얼 동작: Claude 앱(아티팩트)·Safari·파일 앱 미리보기에서 검색·Scene·진단 기록·복사·저장·가져오기 · 재실행·다른 기기에서 기록 유지(계정 저장소) · 상단 가림 여부 | web/ |
-| H-21 | LEMON 현악 Scene (Autoswell 어택, Hybrid Synth 화음 추적, CPU) | 19 S-10·S-11 |
+| H-21 | LEMON A2 LEAD·A3 SOLO 리드 톤 (옥타브 선율이 끊기지 않고 이어지는지, 홀·딜레이 양, A1과 음량), CPU | 19 S-10·S-11 |
 | H-22 | THR-II 펌웨어 버전을 본체(TAP 누른 채 전원 ON · 1세대 THR 방법 [S63], THR-II 매뉴얼 미기재)로 확인할 수 있는지, 표시 형식 · 금지 조합: TAP + USER MEMORY 1(업데이트 모드), USER MEMORY 1+3+5(메모리 초기화), Wireless TAP/TUNER 누른 채 전원 OFF(ECO 전환) | 05·06 |
 | H-23 | On Press에서 불가한 Hold 기능 범위(모드 메뉴·튜너·루퍼·드럼머신·Practice Tool) · Stomp FS1+FS2·FS2+FS3 동시 누름(이전·다음 Rig) 동작 · 동시 누름 시 개별 스위치(Scene) 동작 · Setlist 순서 이동 · 대체 경로 | 07·13·15 |
 | H-24 | CORE-ALT-LITE(On Press 3 Scene)·CORE-ALT-LITE-6(On Release 6 Scene): CPU, 3×3 / 6×6 전환, 수동 블록 상태 유지 | 13 |

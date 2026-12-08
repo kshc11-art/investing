@@ -149,6 +149,14 @@ def hw_setting(evidence):
     return fn
 
 
+def tone_t(**kw):
+    """v0.21.0: a song tone target for one scene (rigdesign toneTargets, 19 doc 1.7)."""
+    t = {"src": "test stem", "section": "m1~4", "use": ["bands", "attack"], "bands": [0.0] * 22,
+         "features": {"centroid": 1200, "attack": 15.0, "width": None}}
+    t.update(kw)
+    return t
+
+
 BAD = {
     "num-param-string": (lambda d: blk(d, 5)["params"].__setitem__("Feedback", "25"), ["E-PARAM-TYPE"]),
     "num-param-null": (lambda d: blk(d, 5)["params"].__setitem__("Feedback", None), ["E-PARAM-TYPE"]),
@@ -196,6 +204,9 @@ BAD = {
     "setting-hw-no-evidence": (hw_setting(False), ["E-EVIDENCE"]),
     "status-hw-no-evidence": (lambda d: d.__setitem__("status", "HARDWARE VERIFIED"), ["E-EVIDENCE"]),
     "variant-malformed": (lambda d: d.__setitem__("variant", {"of": 5, "slots": ["1"]}), ["E-VARIANT"]),
+    "tone-scene": (lambda d: d.__setitem__("toneTargets", {"B9 NONE": tone_t()}), ["E-TONE"]),
+    "tone-bands": (lambda d: d.__setitem__("toneTargets", {"A1 CLEAN": tone_t(bands=[0.0] * 21)}), ["E-TONE"]),
+    "tone-feature": (lambda d: d.__setitem__("toneTargets", {"A1 CLEAN": tone_t(features={"loud": 3})}), ["E-TONE"]),
 }
 WARN = {
     "bpm-unset": (lambda d: d["tempo"].__setitem__("bpm", None), ["W-BPM"]),
@@ -211,6 +222,7 @@ WARN = {
 }
 GOOD = {
     "base": (lambda d: None, []),
+    "tone-target": (lambda d: d.__setitem__("toneTargets", {"A1 CLEAN": tone_t()}), []),
     "override": (lambda d: (blk(d, 2)["params"].__setitem__("Freq1", 70), blk(d, 2).__setitem__("overrides", ["Freq1"])), []),
     "split-path": (split_ok, []),
     "on-press-bank-a-only": (lambda d: (d["footswitch"].__setitem__("function", "On Press"), d["scenes"].pop("B1 HEAVY")), []),

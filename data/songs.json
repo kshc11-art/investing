@@ -5,7 +5,7 @@
   {
    "rig": "LEMON",
    "alt": "LEMON-DT",
-   "tuning": "표준 (LEMON-DT는 소리가 신스처럼 변해 쓰지 않음)"
+   "tuning": "**Eb 반음 내림으로 줄 내림** (두 기타 탭 v0.3.6 기준) · 줄을 못 내리면 LEMON-DT (소리가 신스처럼 변함)"
   },
   {
    "rig": "YOU",
@@ -31,23 +31,20 @@
    "title": "Lemon",
    "artist": "米津玄師",
    "tempoText": "87 BPM 고정",
-   "tuning": "표준",
-   "role": "메인·리드 + 현악 (Bank B)",
+   "tuning": "Eb 반음 내림 (탭 v0.3.6 기준)",
+   "role": "리드 (두 기타 탭 v0.3.6: 고음 아르페지오·현악 선율·브리지 솔로)",
    "levels": {
-    "A1 VERSE": 0,
-    "A2 CHORUS": 1,
-    "A3 SOFT": -1,
-    "B1 STR-LINE": 0,
-    "B2 STR-PAD": -1,
-    "B3 GTR-CLEAN": 0
+    "A1 ARP": 0,
+    "A2 LEAD": 1,
+    "A3 SOLO": 0
    },
    "cues": [
+    "기타를 Eb 반음 내림으로: 탭 v0.3.6의 프렛이 이 튜닝 기준 · 코드 손 모양은 LEMON-DT 열",
     "곡 시작 전 볼륨 페달을 토 쪽으로 (힐이면 무음)",
     "Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
-    "B1 바이올린 선율: 넥 싱글, 약한 피킹, 레가토",
-    "B2 현악 패드: 고음 줄 3~4음 짧은 보이싱, 화음 바꿀 때 확실히 끊기",
-    "B2는 신스가 앰프·캐비넷을 건너뜀 → A1보다 크거나 작으면 Hybrid Synth SynthVol(80)로 맞춤",
-    "B3 = A1과 같은 기타 클린 (Bank B에서 바로 복귀)",
+    "A1 고음 아르페지오: 넥 픽업, 렛 링, 피킹 세기를 고르게",
+    "A2 현악 선율: 옥타브 주법 (아래 음을 누른 손가락으로 가운데 줄 막기), 긴 음은 EXP A로 스웰",
+    "A3 브리지 솔로: 원곡은 베이스·드럼이 빠짐 → 음량은 A1과 같게",
     "CPU가 높으면 (안전 여유 85 %) STR-HALL부터 삭제"
    ],
    "docs": [
@@ -56,100 +53,145 @@
      "section": "1."
     }
    ],
-   "levelRef": "A1 VERSE",
+   "levelRef": "A1 ARP",
    "perform": {
-    "src": "키 B장조·87 BPM·4/4·브리지 A♭장조: Hooktheory·er-music·chordwiki·Karaoke-Version [여러 곳 일치] · 구간 순서(인트로 없음, 1절 A·A′, 후렴 1 뒤 4마디 간주, 2절 A 한 번, 후렴 2 → 바로 브리지, E로 끝): er-music·chordkaiseki·kasakashige [검색 요약, 중상] · 후렴 뒷부분·브리지 세부 코드는 한두 곳 [중] · Scene·연주법은 [추론], 2026-11-30 재조사, 원곡을 들으며 '구간' 화면에서 고칠 것",
+    "src": "구간·마디·시각: 사용자 Songsterr 화면 6트랙(87 BPM, 92마디) [사용자 자료] · 코드: 베이스·피아노 분리 음원 대조 [원곡 음원, v0.21.0] · 키 B장조·브리지 A♭장조: Hooktheory·er-music [여러 곳 일치] · 리드 파트: 두 기타 탭 v0.3.6 · Scene은 [추론]",
     "key": "B장조 (브리지 A♭장조)",
     "bpm": 87,
-    "meter": "4/4 (16분 셔플 느낌)",
+    "meter": "4/4 (16분 셔플 느낌, m1·m89는 2/4)",
     "sections": [
      {
-      "name": "벌스 1",
-      "sub": "A·A′",
-      "scene": "A1 VERSE",
-      "chords": "G#m F# | E B | E B | Ddim D#7 ×2",
-      "roman": "vi V | IV I | IV I | ♭iii° III7",
-      "pickup": "넥 (톤 7)",
-      "play": "인트로 없음: 피아노 4마디 뒤 노래 시작 · 8분 아르페지오를 작게, 코드가 바뀌는 첫 박만 또렷하게",
+      "name": "인트로",
+      "sub": "m1~5 · 0:00",
+      "scene": "A1 ARP",
+      "chords": "G#m F# | E B | E B | Ddim7 D#",
+      "roman": "vi V | IV I | IV I | ♭iii°7 III",
+      "pickup": "넥",
+      "play": "리드는 쉼: 피아노와 노래뿐 · 리듬 기타가 피아노 코드와 근음",
       "pedal": "EXP A 토 끝 (힐이면 무음)",
-      "src": "[검색 요약 er-music·ChorD-ON, 중상] [추론 연주]"
+      "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
      },
      {
-      "name": "프리코러스",
-      "scene": "A3 SOFT",
-      "chords": "C#m G#m | F# B",
-      "roman": "ii vi | V I",
+      "name": "테마",
+      "sub": "m6~10 · 0:12",
+      "scene": "A1 ARP",
+      "chords": "G#m F# | E B | E B | F# B | (쉼)",
+      "roman": "vi V | IV I | IV I | V I",
+      "pickup": "넥 (톤 7)",
+      "play": "고음 아르페지오 (1~3번 줄 12~17프렛), 렛 링 · m10은 모두 쉼",
+      "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
+     },
+     {
+      "name": "벌스 1",
+      "sub": "m11~18 · 0:26",
+      "scene": "A1 ARP",
+      "chords": "G#m F# | E B | E B | Ddim7 D# | G#m F# | E B | E B | D# G#m",
+      "roman": "vi V | IV I | IV I | ♭iii°7 III | … | III vi",
+      "pickup": "넥 (톤 7)",
+      "play": "테마와 같은 고음 아르페지오 · 리듬은 저음 아르페지오",
+      "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
+     },
+     {
+      "name": "프리코러스 1",
+      "sub": "m19~22 · 0:48",
+      "scene": "A1 ARP",
+      "chords": "C#m G#m | F# B | C#m G#m | C#m F#",
+      "roman": "ii vi | V I | ii vi | ii V",
       "pickup": "넥",
-      "play": "4마디 · 코드를 길게 울려 Tape Echo 1/8 잔향을 살림, 피킹은 약하게",
-      "src": "[검색 요약, 중]"
+      "play": "리드는 쉼 · m22 끝에서 FS2 준비 (리듬은 3박 뮤트 스트로크부터 드라이브)",
+      "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
      },
      {
       "name": "후렴 1",
-      "scene": "A2 CHORUS",
-      "chords": "E B | F# G#m | E B | F# D#7 …",
-      "roman": "IV I | V vi | IV I | V III7",
-      "pickup": "브릿지",
-      "play": "16분 셔플 느낌 스트로크, 2·4박 강세를 드럼에 맞춤 · K Drive 크런치와 좌우 Doubler",
-      "src": "[검색 요약, 한 곳] 뒷부분 A#m7♭5 D#7 G#m · C#m7 G#m · E F# 는 청취 확인"
+      "sub": "m23~32 · 0:59",
+      "scene": "A2 LEAD",
+      "chords": "E B | F# G#m | E B | F# D#7 | E B | A#ø D# G#m | C#m G#m | E F# Fø | C#m G#m | E F# B",
+      "roman": "IV I | V vi | IV I | V III7 | …",
+      "pickup": "넥",
+      "play": "현악 선율을 한 옥타브 아래로: 옥타브 주법 (4·2번 줄, 3·1번 줄), m23 첫 음은 1번 줄 15프렛만 · 긴 음은 EXP A로 스웰",
+      "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
      },
      {
       "name": "간주",
-      "sub": "4마디 · 현악",
-      "scene": "B1 STR-LINE",
-      "chords": "G#m F# | E B",
-      "roman": "vi V | IV I",
-      "pickup": "넥 (톤 6)",
-      "play": "벌스 앞 절반 코드 위로 현악이 올라가는 선율 (피아노는 내려감) · 바이올린 선율 한 줄: 약한 피킹, 레가토, 비브라토",
-      "pedal": "음마다 EXP A로 스웰하면 활 소리에 더 가까움",
-      "src": "[검색 요약 er-music, 중상] 위치 · 선율 음은 청취 확인"
+      "sub": "m33~36 · 1:26",
+      "scene": "A1 ARP",
+      "chords": "G#m F# | E B | E B | Ddim7 D#",
+      "roman": "vi V | IV I | IV I | ♭iii°7 III",
+      "pickup": "넥 (톤 7)",
+      "play": "고음 아르페지오 (원곡도 기타 아르페지오와 피아노, 현악 없음)",
+      "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
      },
      {
       "name": "벌스 2",
-      "sub": "A 한 번",
-      "scene": "A1 VERSE",
-      "chords": "G#m F# | E B | E B | Ddim D#7",
-      "roman": "vi V | IV I | IV I | ♭iii° III7",
+      "sub": "m37~44 · 1:37",
+      "scene": "A1 ARP",
+      "chords": "G#m F# | E B | E B | Ddim7 D# | G#m F# | E B | E B | D# G#m",
+      "roman": "vi V | IV I | IV I | ♭iii°7 III | … | III vi",
       "pickup": "넥 (톤 7)",
-      "play": "벌스 1과 같게 한 번만, 리듬을 16분으로 조금 더 채움 [응용]",
-      "src": "[검색 요약, 중상]"
+      "play": "벌스 1과 같음",
+      "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
      },
      {
       "name": "프리코러스 2",
-      "scene": "A3 SOFT",
-      "chords": "C#m G#m | F# B",
-      "roman": "ii vi | V I",
+      "sub": "m45~48 · 2:00",
+      "scene": "A2 LEAD",
+      "chords": "C#m G#m | F# B | C#m G#m | C#m F#",
+      "roman": "ii vi | V I | ii vi | ii V",
       "pickup": "넥",
-      "play": "프리코러스 1과 같음"
+      "play": "m45에서 FS2 · 현악 선율은 m46 3박부터 (원곡도 여기서 현악이 들어옴)",
+      "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
      },
      {
       "name": "후렴 2",
-      "scene": "A2 CHORUS",
-      "chords": "E B | F# G#m | E B | F# D#7 …",
-      "roman": "IV I | V vi | IV I | V III7",
-      "pickup": "브릿지",
-      "play": "후렴 1과 같음 · 끝에 1마디 더 붙고 바로 브리지 → 끝 마디에서 스위치 준비",
-      "src": "[검색 요약, 중]"
+      "sub": "m49~59 · 2:11",
+      "scene": "A2 LEAD",
+      "chords": "E B | F# G#m | E B | F# D#7 | E B | A#ø D# G#m | C#m G#m | E F# Fø | C#m G#m | E F# B | B D#",
+      "roman": "IV I | V vi | … | I III",
+      "pickup": "넥",
+      "play": "후렴 1과 같은 현악 선율, 한 마디 더 붙고 바로 브리지",
+      "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
      },
      {
-      "name": "브리지",
-      "sub": "A♭장조",
-      "scene": "B2 STR-PAD",
-      "chords": "Fm D♭ | E♭ A♭ | D♭ A♭ | E♭ A♭",
+      "name": "브리지 앞",
+      "sub": "m60~67 · 2:41 · A♭장조",
+      "scene": "A2 LEAD",
+      "chords": "Fm D♭ | E♭ A♭ | D♭ A♭ | E♭ A♭ ×2",
       "roman": "vi IV | V I | IV I | V I",
       "pickup": "넥",
-      "play": "고음 줄 3~4음 짧은 보이싱으로 현악 패드, 화음을 바꿀 때 줄을 확실히 끊기 (신스 음정 추적)",
-      "src": "[검색 요약: 조는 여러 곳 일치, 코드 목록은 한 곳]"
+      "play": "피아노 윗음 E♭4를 3박마다 (1번 줄 개방현, m60·m64는 쉼) · 딜레이로 길게",
+      "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
      },
      {
-      "name": "마지막 후렴",
-      "sub": "E로 끝",
-      "scene": "A2 CHORUS",
-      "chords": "E B | F# G#m | E B | F# D#7 … · 끝 E6(9)",
-      "roman": "IV I | V vi | … · 끝 IV",
-      "pickup": "브릿지",
-      "play": "브리지 끝 마디 전에 Bank A로 돌아가 두기 (On Release: 발을 떼는 순간 바뀜) · 곡은 E(IV)에서 끝남, 마지막 코드를 길게",
-      "pedal": "끝 코드에서 EXP A를 힐 쪽으로 천천히",
-      "src": "[검색 요약 ChorD-ON·kasakashige, 중상] 따로 된 엔딩 없음"
+      "name": "브리지 솔로",
+      "sub": "m68~77 · 3:03",
+      "scene": "A3 SOLO",
+      "chords": "Fm D♭ | E♭ A♭ | D♭ A♭ | E♭ A♭ | … | G♭ | (현악)",
+      "roman": "vi IV | V I | … | ♭VII",
+      "pickup": "넥",
+      "play": "바이올린 솔로 · 원곡은 베이스·드럼이 빠지는 구간이라 음량을 올리지 않음 · m76~77은 윗음만 (아랫줄은 리듬)",
+      "pedal": "긴 음은 EXP A로 스웰",
+      "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
+     },
+     {
+      "name": "후렴 3",
+      "sub": "m78~89 · 3:31",
+      "scene": "A2 LEAD",
+      "chords": "E B | F# G#m | E B | F# D#7 | E B | A#ø D# G#m | C#m G#m | E F# Fø | C#m G#m | E F# B | C#m G#m | E F#",
+      "roman": "IV I | V vi | … | IV V",
+      "pickup": "넥",
+      "play": "후렴 1과 같은 현악 선율 · m89는 2/4",
+      "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
+     },
+     {
+      "name": "아웃트로",
+      "sub": "m90~92 · 4:02",
+      "scene": "A1 ARP",
+      "chords": "E",
+      "roman": "IV",
+      "pickup": "넥",
+      "play": "고음 아르페지오로 끝, 마지막 음을 길게",
+      "pedal": "끝 음에서 EXP A를 힐 쪽으로 천천히",
+      "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
      }
     ]
    }
@@ -161,22 +203,19 @@
    "artist": "米津玄師",
    "tempoText": "87 BPM 고정",
    "tuning": "가상 반음 내림 (Drop Tune Down 1)",
-   "role": "메인·리드 + 현악 (Bank B)",
+   "role": "리드 (탭 v0.3.6), 줄을 못 내릴 때만",
    "levels": {
-    "A1 VERSE": 0,
-    "A2 CHORUS": 1,
-    "A3 SOFT": -1,
-    "B1 STR-LINE": 0,
-    "B2 STR-PAD": -1,
-    "B3 GTR-CLEAN": 0
+    "A1 ARP": 0,
+    "A2 LEAD": 1,
+    "A3 SOLO": 0
    },
    "cues": [
     "쓰지 않음: Drop Tune이 모든 소리를 피치 변환해 벌스·후렴 코드까지 신스처럼 들림 (기기 청취 2026.12.7.) → LEMON 사용",
     "같은 손 모양을 쓰려면 기타를 실제 반음 내림(Eb)으로 맞추고 LEMON을 넣음",
     "C장조 코드 모양으로 연주 → B장조 소리",
+    "탭 v0.3.6과 같은 프렛으로 연주 (Drop Tune이 소리를 반음 내림)",
     "곡 시작 전 볼륨 페달을 토 쪽으로 (힐이면 무음)",
     "Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
-    "B2는 신스가 앰프·캐비넷을 건너뜀 → A1보다 크거나 작으면 Hybrid Synth SynthVol(80)로 맞춤",
     "CPU가 높으면 (안전 여유 85 %) STR-HALL부터 삭제"
    ],
    "docs": [
@@ -185,7 +224,7 @@
      "section": "1."
     }
    ],
-   "levelRef": "A1 VERSE",
+   "levelRef": "A1 ARP",
    "perform": {
     "from": "LEMON",
     "shift": 1,
