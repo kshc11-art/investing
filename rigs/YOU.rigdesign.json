@@ -1,6 +1,6 @@
 {
  "schema": "rigdesign/0.3",
- "version": "0.3.0",
+ "version": "0.3.1",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "YOU",
@@ -46,25 +46,29 @@
    "block": "Palace OD",
    "params": {
     "Type": "OD",
-    "Drive": 40,
+    "Drive": 50,
     "Tone": 55,
     "Volume": 55
    },
-   "role": "리듬 드라이브"
+   "role": "리듬·간주 크런치",
+   "paramNotes": {
+    "Drive": "v0.21.2: 40 → 50 (사용자 기기 청취 '크런치가 잘 안 됨'), 간주 B1에서도 켬"
+   }
   },
   {
    "slot": 4,
-   "block": "Jimmy OD",
+   "block": "Black Death",
    "params": {
-    "Gain": 60,
-    "Treble": 55,
-    "Bass": 40,
-    "Volume": 60
+    "Distortion": 60,
+    "Filter": 35,
+    "Volume": 50
    },
+   "role": "솔로 강한 드라이브 (RAT 계열)",
    "paramNotes": {
-    "Gain": "v0.18.0: 35 → 60 (사용자 기기 청취: 리드의 오버드라이브가 약함) · A3에서만 켜지므로 A2는 그대로 [실험값] · 더 필요하면 70~75, 음량이 너무 뛰면 Volume을 내림"
-   },
-   "role": "리드 추가 드라이브"
+    "Distortion": "v0.21.2: 사용자 기기 청취 '솔로에 강한 드라이브가 안 걸림' → Jimmy OD(투명형, Gain 60에서도 약함)를 RAT 계열로 바꿈 [실험값]",
+    "Filter": "RAT의 Filter는 올릴수록 어두워짐 [추론: 원본 RAT 동작] · 원곡 솔로는 3.15 kHz가 중역과 같은 높이(벌스는 −11 dB) → 낮게 두어 윗중역을 살림",
+    "Volume": "A3 목표 +5 dB (A1 대비): LEAD+3이 +3 dB를 더하므로 이 블록은 A2 크런치와 같은 크기로 맞춤"
+   }
   },
   {
    "slot": 5,
@@ -215,7 +219,7 @@
   "A3 LEAD": {
    "1": "O",
    "2": "O",
-   "3": "O",
+   "3": "X",
    "4": "O",
    "5": "O",
    "6": "O",
@@ -228,7 +232,7 @@
   "B1 AMBI": {
    "1": "O",
    "2": "O",
-   "3": "X",
+   "3": "O",
    "4": "X",
    "5": "O",
    "6": "O",

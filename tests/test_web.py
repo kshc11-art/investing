@@ -683,11 +683,13 @@ def w12(page, R):
     # names the release a file must be newer than
     ok("v0.18.0 전에 저장한 파일" in sv and "앰프 Gain" in sv,
        "file card asks to re-save files saved before v0.18.0 (amp Gain was missing)")
-    # v0.18.0 guard (user: "리드의 오버드라이브가 약함" on YOU): the lead-only drive (Jimmy OD, on in A3 alone) is past a
-    # clean boost, so A3 gains drive without touching A2
-    jm = [b for b in R["YOU"]["blocks"] if b["block"] == "Jimmy OD"][0]
-    ok(jm["params"]["Gain"] >= 55 and [n for n, st in R["YOU"]["scenes"].items() if st.get(str(jm["slot"])) == "O"] == ["A3 LEAD"],
-       "YOU lead drive: Jimmy OD Gain %s, on in A3 only" % jm["params"]["Gain"])
+    # v0.18.0 guard (user: "리드의 오버드라이브가 약함" on YOU), v0.21.2 (user: "솔로에 강한 드라이브 ... 크런치 ... 잘 안된다"):
+    # the solo has its own RAT-type distortion, on in A3 alone; the rhythm crunch (Palace OD) is on in A2 and in the B1 interlude
+    on = lambda blk: [n for n, st in R["YOU"]["scenes"].items() if st.get(str([b for b in R["YOU"]["blocks"] if b["block"] == blk][0]["slot"])) == "O"]
+    bd = [b for b in R["YOU"]["blocks"] if b["block"] == "Black Death"][0]
+    ok(bd["params"]["Distortion"] >= 55 and on("Black Death") == ["A3 LEAD"] and not [b for b in R["YOU"]["blocks"] if b["block"] == "Jimmy OD"],
+       "YOU solo drive: Black Death Distortion %s, on in A3 only" % bd["params"]["Distortion"])
+    ok(on("Palace OD") == ["A2 DRIVE", "B1 AMBI"], "YOU crunch: Palace OD on in A2 and B1 (%s)" % on("Palace OD"))
     # v0.21.0 guard (two-guitar arrangement, user = lead): no string pad or autoswell left; the lead drive and the doubler
     # are on in A2 LEAD and A3 SOLO only; A1 ARP is the old A1 VERSE (clean)
     for k in ("LEMON", "LEMON-DT"):
