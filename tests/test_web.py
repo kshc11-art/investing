@@ -71,6 +71,9 @@ W34 v0.19.0 refused storage (Safari private mode): the tab song opens for this v
     (a normal Safari tab), since a plain Playwright WebKit context refuses Blobs like a private tab
 W35 v0.19.0 tone compare (Rig > 점검): a 2 kHz boost comes back as an end-EQ band 3 peak, a brighter original as a band 4
     shelf; a second file picked while the first decodes still counts
+W36 v0.20.0 iPhone remote (web/flexrig.user.js) on a mock Flex Prime that keeps state: rig, device, 14 slots,
+    values in screen units (curves 0/5/6/10, position only when unknown), Korean meanings, no writes while reading,
+    403/401 messages, a button over the official editor
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -2939,316 +2942,6 @@ def w32(browser, kw, R):
     ctx.close()
 
 
-MOCK_TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJvd25lciJ9.c2lnbmF0dXJlLXNpZ25hdHVyZQ"
-MOCK_APP = """
-var TOKEN = '%s';
-localStorage.setItem('hr_token', TOKEN); localStorage.setItem('ui_prefs', JSON.stringify({zoom: 1, theme: 'dark'}));
-localStorage.setItem('acct_cache', JSON.stringify({'owner@x.com': 1}));
-var LATER = ['/api/v1/scene/state/next', '/api/v1/status/toggle', '/api/v1/rig/list'];
-document.cookie = 'sid=SECRETCOOKIE123; path=/';
-var SUB = '/api/v1/subtree', PROPS = '/api/v1/object-properties', CALL = '/api/v1/object-method';
-function call(p) { return fetch(p, {headers: {'Authorization': 'Bearer ' + TOKEN}}).then(function (r) { return r.json(); }); }
-document.addEventListener('DOMContentLoaded', function () {
-  call(SUB + '?path=/Evil/Engine/Patch/Chain');
-  // sockets the editor opened before the probe: one kept in a global (after many library globals), one hidden in a closure
-  for (var gi = 0; gi < 200; gi++) window['libv' + gi] = 'v' + gi;
-  window.edSock = new WebSocket('ws://' + location.host + '/ws-old');
-  var hid = new WebSocket('ws://' + location.host + '/ws-hidden');
-  window.tokSock = new WebSocket('ws://' + location.host + '/ws-tok/abcdef0123456789abcdef01?sid=SIDVALUE12');
-  document.getElementById('flood').onclick = function () { for (var i = 0; i < 400; i++) fetch('/api/v1/f/' + i); };
-  document.getElementById('oldsend').onclick = function () { hid.send(JSON.stringify({get: '/Evil/Engine/Patch/Amp'})); };
-  document.getElementById('sel').onclick = function () { call(PROPS + '?path=/Evil/Engine/Patch/Amp'); };
-  document.getElementById('knob').onclick = function () { fetch(PROPS + '?path=/Evil/Engine/Patch/Amp', {method: 'PUT', headers: {'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json'}, body: JSON.stringify({Bass: 0.45})}); };
-  document.getElementById('sock').onclick = function () { var ws = new WebSocket('ws://' + location.host + '/ws'); ws.onopen = function () { ws.send(JSON.stringify({sub: '/Evil/Engine/Patch/Chain'})); ws.send('hello wifi_pass: hunter2 bpm=120'); }; };
-  document.getElementById('xhr').onclick = function () {
-    var a = new XMLHttpRequest(); a.open('GET', PROPS + '?path=/Evil/Engine/Patch/Drive'); a.setRequestHeader('Authorization', 'Bearer ' + TOKEN); a.responseType = 'json'; a.send();
-    var b = new XMLHttpRequest(); b.open('PUT', PROPS + '?path=/Evil/Engine/Patch/Drive'); b.setRequestHeader('Authorization', 'Bearer ' + TOKEN); b.send('gain=0.7&wifi_key=hunter2');
-  };
-  document.getElementById('qtok').onclick = function () {
-    fetch(SUB + '?path=/Evil/Engine/Patch/Chain&token=' + TOKEN, {headers: {'Authorization': 'Bearer ' + TOKEN}});
-    fetch('/api/v1/rig/info?access=ACCESSV77&ticket=TICKETV88', {headers: {'Authorization': 'Bearer ' + TOKEN}});
-    window.tokSock.send('ping');
-    new WebSocket('ws://' + location.host + '/ws-new', ['chat', 'tokABCDEF0123456789XYZ0123456789ABCDEFGHIJ']);
-  };
-  document.getElementById('compat').onclick = function () {
-    var c = window.__compat = {};
-    var ws = new WebSocket('ws://' + location.host + '/ws2');
-    c.inst = ws instanceof WebSocket; c.consts = WebSocket.OPEN === 1 && ws.CONNECTING === 0;
-    ws.binaryType = 'arraybuffer';
-    ws.onopen = function () { ws.send(new Uint8Array([1, 2, 3]).buffer); c.bin = true; };
-    var x = new XMLHttpRequest(); x.open('GET', PROPS + '?path=/Evil/Engine/Patch/Cab'); x.setRequestHeader('Authorization', 'Bearer ' + TOKEN); x.responseType = 'arraybuffer';
-    x.onload = function () { c.ab = x.response instanceof ArrayBuffer && x.response.byteLength > 0; }; x.send();
-    fetch(new Request(PROPS + '?path=/Evil/Engine/Patch/Cab', {headers: {'Authorization': 'Bearer ' + TOKEN}})).then(function (r) { return r.json(); }).then(function (j) { c.req = j.Bass === 0.5; });
-  };
-  document.getElementById('form').onclick = function () { fetch('/api/v1/wifi', {method: 'POST', headers: {'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/x-www-form-urlencoded'}, body: 'ssid=MyHomeNet&pass=hunter2&mode=2'}); };
-});
-""" % MOCK_TOKEN
-
-
-def mock_device(ctx, seen, csp=False, ws_routes=None):
-    """A stand-in for the Flex Prime Remote Editor and its API (22 doc 1: /api/v1 reflection paths, values 0~1):
-    the API answers only with the editor's Bearer token and holds Wi-Fi and account values the probe must mask."""
-    import urllib.parse as up
-
-    def handle(route):
-        req = route.request
-        u = up.urlsplit(req.url)
-        q = dict(up.parse_qsl(u.query))
-        seen.append((req.method, u.path))
-        js = lambda o, st=200: route.fulfill(status=st, content_type="application/json", body=json.dumps(o))
-        if u.path == "/":
-            h = {"Content-Security-Policy": "script-src 'self'"} if csp else {}
-            h["X-Session-Id"] = "SESSIONVAL9"
-            return route.fulfill(status=200, content_type="text/html", headers=h, body=(
-                "<!doctype html><html><head><meta charset='utf-8'><title>HeadRush Remote 192.168.0.23</title><script src='/static/app.js'></script></head>"
-                "<body><div id='app'>Mock Editor</div><button id='sel'>sel</button><button id='knob'>knob</button><button id='sock'>sock</button><button id='form'>form</button><button id='xhr'>xhr</button><button id='qtok'>qtok</button><button id='compat'>compat</button><button id='oldsend'>oldsend</button><button id='flood'>flood</button></body></html>"))
-        if u.path == "/static/app.js":
-            return route.fulfill(status=200, content_type="application/javascript", body=MOCK_APP)
-        if not u.path.startswith("/api/v1"):
-            return route.fulfill(status=404, body="not found")
-        if req.headers.get("authorization") != "Bearer " + MOCK_TOKEN:
-            return js({"error": "unauthorized"}, 401)
-        if u.path in ("/api/v1", "/api/v1/"):
-            return js({"version": "5.2.0", "endpoints": ["subtree", "object-meta", "object-properties", "object-method"]})
-        if u.path in ("/api/v1/subtree", "/api/v1/object-meta", "/api/v1/object-properties") and "path" not in q:
-            return js({"error": "missing path"}, 400)
-        if u.path == "/api/v1/subtree":
-            return js({"path": q["path"], "children": {"/Evil/Engine/Patch/Chain": {"ModuleType1": 3, "ModuleType2": 0},
-                                                       "/Evil/System/Wifi": {"SSID": "MyHomeNet", "Password": "hunter2", "Address": "192.168.0.23", "macAddress": "a4:5e:60:12:34:56"},
-                                                       "/Evil/System/Cloud": {"Email": "me@example.com", "Account": "acct-owner-77"}}})
-        if u.path == "/api/v1/object-meta":
-            return js({"Bass": {"type": "number", "min": 0, "max": 1}})
-        if u.path == "/api/v1/object-properties" and req.method == "GET":
-            return js({"ModuleType1": 3, "Bass": 0.5})
-        return js({"ok": True})
-
-    ctx.route(re.compile(r"^http://headrushflexprime\.local/"), handle)
-    ctx.route(re.compile(r"^https://kshc11-art\.github\.io/investing/web/flexrig-probe\.js"),
-              lambda route: route.fulfill(status=200, content_type="application/javascript; charset=utf-8",
-                                          body=open(os.path.join(ROOT, "web", "flexrig-probe.js"), encoding="utf-8").read()))
-
-    def ws(w):
-        if ws_routes is not None:
-            ws_routes[up.urlsplit(w.url).path] = w
-        w.on_message(lambda m: w.send(json.dumps({"path": "/Evil/Engine/Patch/Chain", "value": 0.5, "user": "acct-owner-77"})))
-    ctx.route_web_socket(re.compile(r"^ws://headrushflexprime\.local/"), ws)
-
-
-def w33(browser, kw):
-    """v0.17.0: the Wi-Fi probe bookmark (22 doc 3.1) against a mock Remote Editor. The probe must only read (GET),
-    keep the editor working, record the editor's requests, and leave Wi-Fi, account, token and cookie values out."""
-    import urllib.parse as up
-    ctx = browser.new_context(**kw)
-    page = ctx.new_page()
-    errs = []
-    page.on("pageerror", lambda e: errs.append(str(e)))
-    page.goto(URL + "#remote")
-    page.wait_for_timeout(200)
-    short, long_ = page.input_value("#remshort"), page.input_value("#remlong")
-    steps = ['블록 추가 (빈 칸에)', '모델 바꾸기', '그 블록 빼기', '다른 블록 켜기/끄기', '노브 하나 돌리기', '다른 이름 저장 TST-PROBE', '다시 TST-PROBE로 저장', '다른 Rig 불러오기']
-    vt = page.inner_text("#view")
-    pos = [vt.find(x) for x in steps]
-    ok(all(p >= 0 for p in pos) and pos == sorted(pos) and all(x in vt for x in ("곡 Rig에 저장하지 않음", "headrushflexprime.local/api/v1", "덮어쓰기를 물었는지", "같은 단계로 다시 열림")),
-       "W33 the guide lists the 8 capture steps in order, the TST-PROBE rule and the light-page run (%s)" % pos)
-    ok(short.startswith("javascript:") and "flexrig-probe.js?v=" in short and all(ord(c) < 128 for c in short + long_) and "#" not in short + long_,
-       "W33 both bookmarks are ASCII javascript: URLs without a raw # (%d, %d chars)" % (len(short), len(long_)))
-    ok(page.evaluate("c => { try { new Function(c); return true; } catch (e) { return e.message; } }", up.unquote(long_[11:])) is True,
-       "W33 the long bookmark decodes to valid JavaScript")
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("flexbuild33", os.path.join(ROOT, "tools", "build.py"))
-    B = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(B)
-    js = "/* head */\nvar a = '100% #1 \ud55c\uae00 \\'q\\' \"w\"';\n  // note: 50% off #x\nwindow.__bmk = a + '|' + (1 + 1); // tail"
-    bm = B.bookmarklet(js)
-    page.evaluate(up.unquote(bm[11:]))
-    ok(bm.startswith("javascript:") and all(ord(c) < 128 for c in bm) and "#" not in bm and "\n" not in bm and " " not in bm
-       and page.evaluate("window.__bmk") == "100% #1 \ud55c\uae00 'q' \"w\"|2",
-       "W33 bookmark encoding round trip: %%, #, Korean, quotes, comment lines (%r)" % page.evaluate("window.__bmk"))
-    with open(os.path.join(ROOT, "web", "flexrig-probe.js"), encoding="utf-8") as f:
-        on_disk = f.read()
-    ok(on_disk == B.probe_text() and "var PV = '%s';" % B.VERSION in on_disk and ("?v=" + B.VERSION) in short,
-       "W33 the probe file GitHub Pages serves carries this build's version (%s)" % B.VERSION)
-    page.click("[data-remcopy=short]")
-    page.wait_for_timeout(200)
-    ok(page.inner_text("#remmsg-short").strip() != "", "W33 the copy button answers (%r)" % page.inner_text("#remmsg-short"))
-    go(page, "#rig")
-    ok(page.locator("#view a[href='#remote']").count() == 1, "W33 rig list links to the Wi-Fi probe")
-    ctx.close()
-
-    seen = []
-    ctx = browser.new_context(**kw)
-    wsr = {}
-    mock_device(ctx, seen, ws_routes=wsr)
-    page = ctx.new_page()
-    page.on("pageerror", lambda e: errs.append(str(e)))
-    page.goto("http://headrushflexprime.local/")
-    page.wait_for_timeout(300)
-    page.evaluate(up.unquote(short[11:]))
-    page.wait_for_selector("[data-a=run]", timeout=5000)
-    page.click("#oldsend")
-    page.wait_for_timeout(200)
-    wsr["/ws-old"].send(json.dumps({"push": "/Evil/Engine/Patch/Chain", "value": 0.25}))
-    page.click("#sel")
-    page.click("#knob")
-    page.click("#sock")
-    page.click("#form")
-    page.click("#xhr")
-    page.click("#qtok")
-    page.click("#compat")
-    page.wait_for_function("() => window.__compat && window.__compat.bin && window.__compat.ab && window.__compat.req !== undefined", timeout=5000)
-    page.wait_for_timeout(300)
-    compat = page.evaluate("window.__compat")
-    ok(compat == {"inst": True, "consts": True, "bin": True, "ab": True, "req": True},
-       "W33 the editor still works under the hooks: instanceof WebSocket, its constants, binary frames, XHR arraybuffer, fetch(Request) (%s)" % compat)
-    ok(page.inner_text("[data-k=count]") not in ("", "0"), "W33 the panel counts the editor's requests (%s)" % page.inner_text("[data-k=count]"))
-    # the scripted capture: fold, do each step in the editor, tap 완료 after each (22 doc 3.2, Fable #1)
-    page.click("[data-a=fold]")
-    page.click("[data-a=mark]")
-    label1 = page.inner_text("[data-k=step]")
-    page.click("#knob")
-    page.wait_for_timeout(150)
-    page.click("[data-a=mark]")
-    page.click("#knob")
-    page.wait_for_timeout(150)
-    page.click("[data-a=mark]")
-    page.click("#flood")
-    page.wait_for_timeout(800)
-    page.click("[data-a=mark]")
-    label_full = page.inner_text("[data-k=step]")
-    page.click("#knob")
-    page.wait_for_timeout(150)
-    for _ in range(6):
-        page.click("[data-a=mark]")
-    label_end = page.inner_text("[data-k=step]")
-    page.click("[data-a=fold]")
-    n_before = len(seen)
-    page.click("[data-a=run]")
-    page.click("[data-a=run]")  # a double tap must not start a second read test
-    page.wait_for_function("() => { const h = document.getElementById('__flexrig_probe'); const s = h && h.shadowRoot && h.shadowRoot.querySelector('[data-k=status]'); return s && /^끝/.test(s.textContent); }", timeout=30000)
-    text = page.input_value("textarea[data-k=out]")
-    rep = json.loads(text)
-    probe_reqs = seen[n_before:]
-    ok(rep["probe"] == "flexrig-probe " + probe_version(), "W33 report names the probe and its version (%s)" % rep["probe"])
-    ok(probe_reqs and all(m == "GET" for m, p in probe_reqs) and not any(p.endswith("object-method") for m, p in probe_reqs),
-       "W33 the probe sends only GET, never object-method (%s)" % sorted(set(probe_reqs))[:6])
-    leak = [s for s in ("hunter2", "MyHomeNet", "me@example.com", "acct-owner-77", "SECRETCOOKIE123", "192.168.0.23", "a4:5e:60", "owner@x.com", "SESSIONVAL9", "SIDVALUE12", "abcdef0123456789abcdef01", "tokABCDEF0123456789XYZ", "ACCESSV77", "TICKETV88", MOCK_TOKEN, MOCK_TOKEN[:20]) if s in text]
-    ok(not leak, "W33 no Wi-Fi, account, cookie, token or IP value in the report %s" % leak)
-    meta = [p for m, p in probe_reqs if p == "/api/v1/object-meta"]
-    ok(len(meta) == 2, "W33 a double tap runs the read test once (object-meta: 401 then the editor's header = 2 requests, got %d)" % len(meta))
-    ok(("GET", "/api/v1/rig/list") in seen and not any(p.endswith(("/state/next", "/status/toggle")) for m, p in seen),
-       "W33 endpoints found in the editor's code: a read is tried, state/next and status/toggle are never called")
-    ok(rep["page"]["headers"].get("x-session-id", "").startswith("[가림") and rep["page"]["via"].startswith("짧은"),
-       "W33 page response headers masked by name; the report says which bookmark ran it (%s)" % rep["page"].get("via"))
-    sp = rep.get("speed") or {}
-    ok(isinstance(sp.get("page", {}).get("ms"), int) and sp.get("files", {}).get("count", 0) >= 1 and sp.get("slowest") and "ms" in sp["slowest"][0]
-       and all(isinstance(r.get("ms"), int) for r in rep["resources"]), "W33 speed: page load, file count and size, slowest files (%s)" % {k: sp.get(k) for k in ("page", "files")})
-    st = rep["storage"]
-    ok([c["name"] for c in st["cookies"]] == ["sid"] and any(x["key"] == "hr_token" and x["kind"] == "jwt 모양" and x.get("token") for x in st["local"])
-       and any(x["key"] == "ui_prefs" and x["keys"] == ["zoom", "theme"] for x in st["local"])
-       and any(x["key"] == "acct_cache" and x["keys"] == ["[email]"] for x in st["local"]), "W33 storage: names, kinds and lengths only, key names masked")
-    ok(any(r["url"]["path"] == "/api/v1/subtree" for r in rep["resources"]), "W33 requests made before the panel opened are listed from resource timing")
-    app = [s for s in rep["scripts"] if s.get("src") == "/static/app.js"]
-    ok(app and "/api/v1/object-method" in app[0]["api"] and "Authorization" in app[0]["headers"] and "hr_token" in app[0]["storageKeys"],
-       "W33 the editor's code is scanned for endpoints, header names and storage keys")
-    api = {a["url"]: a for a in rep["api"]}
-    sub = api.get("/api/v1/subtree?path=/Evil/Engine/Patch/Chain", {})
-    retry = sub.get("retry") or []
-    ok(sub.get("status") == 401 and retry and retry[0]["status"] == 200 and "authorization" in retry[0]["with"].lower(),
-       "W33 a 401 is repeated with the editor's own header and then answers")
-    got = retry[0]["body"] if retry else {}
-    ok("/Evil/System/Wifi" in got.get("paths", []) and "가림" in json.dumps(got["json"]["children"]["/Evil/System/Wifi"], ensure_ascii=False),
-       "W33 device paths kept, Wi-Fi values masked")
-    ok(api.get("/api/v1/subtree", {}).get("status") == 401 and "/api/v1/object-properties" in api and "/api/v1/object-method" not in api,
-       "W33 an endpoint found in the code is read when it looks like a read; object-method is never tried")
-    tr = rep["traffic"]
-    marks = [x for x in tr if x["kind"] == "mark"]
-    ok(label1 == "다음: 모델 바꾸기" and [m["i"] for m in marks] == list(range(1, 9)) and marks[0]["step"] == "블록 추가 (빈 칸에)"
-       and marks[-1]["step"] == "다른 Rig 불러오기" and label_end.startswith("끝") and rep.get("steps") == {"done": 8, "of": 8},
-       "W33 step marks: 완료 moves to the next step, stops at 8 with '끝' (%r, %r, %s)" % (label1, label_end, rep.get("steps")))
-    puts = [x for x in tr if x["kind"] == "fetch" and x["method"] == "PUT"]
-    ok(len(set(x.get("step") for x in puts)) >= 2, "W33 the same request in two steps is kept for each step (%s)" % [x.get("step") for x in puts])
-    ok(rep.get("logFull") is True and len(tr) <= 9 * 40 + 8 and any(m["i"] == 4 for m in marks) and "기록 가득" in label_full
-       and any(x.get("step") == "노브 하나 돌리기" for x in puts) and any(x.get("step") == "시작 전" for x in puts),
-       "W33 each step has its own room: a flood in one step leaves the next step recorded, the step row says the log filled (%d entries, %r)" % (len(tr), label_full))
-    seenws = {x["url"]["path"]: x for x in tr if x["kind"] == "ws-seen"}
-    ok(seenws.get("/ws-old", {}).get("how") == "global" and any(x["kind"] == "ws-recv" and x["n"] == seenws["/ws-old"]["n"] and "/Evil/Engine/Patch/Chain" in (x["msg"].get("paths") or []) for x in tr),
-       "W33 a socket opened before the probe and kept in a global is found and its pushes recorded")
-    ok(seenws.get("/ws-hidden", {}).get("how") == "send" and any(x["kind"] == "ws-send" and x["n"] == seenws["/ws-hidden"]["n"] for x in tr),
-       "W33 a socket opened before the probe is found when it sends")
-    ok(len([x for x in tr if x["kind"] == "ws-send" and (x["msg"].get("json") or {}).get("sub")]) == 1 and all(w in rep.get("wsNote", "") for w in ("보낼 때", "받기만", "iframe")),
-       "W33 sends are recorded once per send; the report says what an earlier socket can hide")
-    put = [x for x in tr if x["kind"] == "fetch" and x["method"] == "PUT"]
-    ok(put and put[0]["sent"]["json"] == {"Bass": 0.45} and any(h.startswith("Authorization: Bearer …(") for h in put[0]["headers"]),
-       "W33 the editor's PUT is recorded with its body shape and the header scheme only")
-    kinds = [x["kind"] for x in tr]
-    recv = [x for x in tr if x["kind"] == "ws-recv"]
-    ok("ws-open" in kinds and "ws-send" in kinds and recv and "가림" in recv[0]["msg"]["json"]["user"],
-       "W33 WebSocket open, send and receive recorded, user value masked (%s)" % kinds)
-    xg = [x for x in tr if x["kind"] == "xhr" and x["method"] == "GET"]
-    xp = [x for x in tr if x["kind"] == "xhr" and x["method"] == "PUT"]
-    ok(xg and xg[0].get("got", {}).get("json", {}).get("Bass") == 0.5 and any(h.startswith("Authorization: Bearer …(") for h in xg[0]["headers"]) and isinstance(xg[0].get("ms"), int)
-       and xp and xp[0]["sent"].get("form", {}).get("gain") == "0.7" and "가림" in xp[0]["sent"]["form"]["wifi_key"],
-       "W33 XHR GET and PUT recorded like fetch: header scheme only, json reply, form body masked, time")
-    qt = [x for x in tr if x["kind"] == "fetch" and (x["url"].get("query") or {}).get("token")]
-    bins = [x for x in tr if x["kind"] == "ws-send" and "ArrayBuffer" in (x["msg"].get("text") or "")]
-    ok(qt and qt[0]["url"]["query"]["token"].startswith("[가림") and bins and all(isinstance(x.get("ms"), int) for x in tr if x["kind"] == "fetch" and "status" in x),
-       "W33 a token in a query string is masked, binary WebSocket frames are named only, fetch times recorded")
-    post = [x for x in tr if x["kind"] == "fetch" and x["method"] == "POST"]
-    wtxt = [x["msg"].get("text", "") for x in tr if x["kind"] == "ws-send" and "text" in x["msg"]]
-    ok(post and post[0]["sent"].get("form", {}).get("mode") == "2" and "가림" in post[0]["sent"]["form"]["pass"] and "가림" in post[0]["sent"]["form"]["ssid"]
-       and wtxt and "bpm=120" in wtxt[0] and "가림" in wtxt[0], "W33 form and text bodies are masked by key (%s, %s)" % (post and post[0]["sent"], wtxt))
-    ok((rep["authSeen"] or "").lower() == "authorization" and page.evaluate("document.getElementById('app').textContent") == "Mock Editor",
-       "W33 the editor keeps running under the panel")
-    page.click("[data-a=copy]")
-    ok("복사" in page.inner_text("[data-k=status]"), "W33 copy answers (%r)" % page.inner_text("[data-k=status]"))
-    page.click("[data-a=close]")
-    page.evaluate(up.unquote(short[11:]))
-    ok(page.locator("#__flexrig_probe").count() == 1 and page.inner_text("[data-k=step]").startswith("끝"),
-       "W33 after 닫기 the bookmark shows the same panel at the same step")
-    # the long bookmark carries the whole probe
-    page2 = ctx.new_page()
-    page2.goto("http://headrushflexprime.local/")
-    page2.wait_for_timeout(300)
-    page2.evaluate(up.unquote(long_[11:]))
-    ok(page2.evaluate("window.__flexrigProbe && window.__flexrigProbe.version") == probe_version() and page2.locator("[data-a=run]").count() == 1,
-       "W33 the long bookmark opens the same panel without loading anything")
-    # the light page: the same address without the official editor (22 doc 3.2: first choice for the remote)
-    n_light = len(seen)
-    page3 = ctx.new_page()
-    page3.on("pageerror", lambda e: errs.append(str(e)))
-    page3.goto("http://headrushflexprime.local/api/v1")
-    page3.wait_for_timeout(300)
-    page3.evaluate(up.unquote(short[11:]))
-    page3.wait_for_selector("[data-a=run]", timeout=5000)
-    page3.click("[data-a=run]")
-    page3.wait_for_function("() => { const h = document.getElementById('__flexrig_probe'); const s = h && h.shadowRoot && h.shadowRoot.querySelector('[data-k=status]'); return s && /^끝/.test(s.textContent); }", timeout=30000)
-    r2 = json.loads(page3.input_value("textarea[data-k=out]"))
-    lsub = {a["url"]: a for a in r2["api"]}.get("/api/v1/subtree?path=/Evil/Engine/Patch/Chain", {})
-    ok(r2["page"]["path"] == "/api/v1" and "json" in (r2["page"].get("contentType") or "") and lsub.get("retry") and lsub["retry"][-1]["status"] == 200
-       and "hr_token" in lsub["retry"][-1]["with"] and all(m == "GET" for m, p in seen[n_light:]),
-       "W33 the light page: the panel opens on the JSON page and the API answers with the stored token (%s)" % r2["page"].get("contentType"))
-    ctx.close()
-    # a page that blocks outside scripts: the short bookmark says so instead of doing nothing
-    ctx = browser.new_context(**kw)
-    mock_device(ctx, [], csp=True)
-    page = ctx.new_page()
-    msgs = []
-    page.on("dialog", lambda d: (msgs.append(d.message), d.dismiss()))
-    page.goto("http://headrushflexprime.local/")
-    page.wait_for_timeout(300)
-    page.evaluate(up.unquote(short[11:]))
-    page.wait_for_timeout(800)
-    ok(msgs and "불러오지 못함" in msgs[0] and "긴 책갈피" in msgs[0], "W33 blocked load: the short bookmark tells to use the long one (%s)" % msgs[:1])
-    ok(not errs, "W33 page errors: %s" % errs[:3])
-    ctx.close()
-
-
-def probe_version():
-    """The version line tools/build.py writes into web/flexrig-probe.js."""
-    m = re.search(r"var PV = '([^']+)'", open(os.path.join(ROOT, "web", "flexrig-probe.js"), encoding="utf-8").read())
-    return m.group(1) if m else ""
-
-
 class SafariLike:
     """v0.19.0: a Playwright WebKit context behaves like a private Safari tab (IndexedDB refuses Blobs), so saved song
     and DI files failed only in the test run. Each context here gets its own profile folder, like a normal Safari tab
@@ -3353,6 +3046,679 @@ def w34(browser, kw):
     ctx.close()
 
 
+DEV = "http://headrushflexprime.local"
+REMOTE_FILE = os.path.join(ROOT, "web", "flexrig.user.js")
+
+
+def dev_num(lo, hi, grid=None, algo=None, unit=None):
+    """A number key as the device's object-meta schema gives it (S165: minimum/maximum, x-options normalizeAlgo/grid;
+    the unit field name is a guess, the remote shows it only when present)."""
+    xo = {}
+    if grid is not None:
+        xo["grid"] = grid
+    if algo is not None:
+        xo["normalizeAlgo"] = algo
+    if unit:
+        xo["unit"] = unit
+    return {"type": "number", "minimum": lo, "maximum": hi, "x-options": xo}
+
+
+DEV_BOOL = {"type": "boolean"}
+DEV_TYPES = ["Empty Slot", "Noise Gate", "Amp", "Cab", "Multi Chorus", "AIR Delay", "AIR Reverb", "ReValver Amp 2", "Tri Fuzz", "Sher'ff"]
+DEV_BLOCKS = {
+    # type name: (schema properties, default 0~1 values)
+    "Noise Gate": ({"On": DEV_BOOL, "Threshold": dev_num(-80, 0, 0.5, 0, "dB"), "Release": dev_num(1, 500, 1, 7, "ms")},
+                   {"On": True, "Threshold": 0.5, "Release": 0.5}),
+    "Amp": ({"On": DEV_BOOL, "Type": {"type": "integer", "minimum": 0, "maximum": 2, "x-options": {"strings": ["US Double Nrm", "Brit 800", "Jimmy OD"]}},
+             "GainA": dev_num(0, 100, 1), "Bass": dev_num(0, 100, 1), "Bright": DEV_BOOL, "PresetName": {"type": "string"}},
+            {"On": True, "Type": 1, "GainA": 0.3, "Bass": 0.6, "Bright": False, "PresetName": "Brit 800"}),
+    "Cab": ({"On": DEV_BOOL, "Type": {"type": "integer", "minimum": 0, "maximum": 1, "x-options": {"strings": ["1x12 Blue", "4x12 Green"]}}, "LowCut": dev_num(20, 2000, 1, 6, "Hz")},
+            {"On": True, "Type": 0, "LowCut": 0.2}),
+    "Multi Chorus": ({"On": DEV_BOOL, "Rate": dev_num(0.1, 10, 0.01, 6, "Hz"), "Depth": dev_num(0, 100, 1), "Mix": dev_num(0, 100, 1), "Width": dev_num(0, 10, None, 6)},
+                     {"On": False, "Rate": 0.5, "Depth": 0.4, "Mix": 0.35, "Width": 0.5}),
+    "AIR Delay": ({"On": DEV_BOOL, "Delay": dev_num(1, 4000, 1, 0, "ms"), "Feedback": dev_num(0, 100, 1), "Mix": dev_num(0, 100, 1)},
+                  {"On": True, "Delay": 0.095, "Feedback": 0.3, "Mix": 0.25}),
+    "AIR Reverb": ({"On": DEV_BOOL, "Time": dev_num(0.45, 100, 0.1, 10, "s"), "Mix": dev_num(0, 100, 1)},
+                   {"On": True, "Time": 0.3, "Mix": 0.2}),
+    "Tri Fuzz": ({"On": DEV_BOOL, "Sustain": dev_num(0, 100, 1)}, {"On": True, "Sustain": 0.5}),
+    "Sher'ff": ({"On": DEV_BOOL, "Drive": dev_num(0, 100, 1)}, {"On": True, "Drive": 0.5}),
+    # "ReValver Amp 2" is in ModuleTypes but has no object (S165: 404; writing it stopped the audio engine on a Core)
+}
+
+
+def dev_obj_name(chain, slot):
+    """Object name of the block in a chain slot: the type name, and "<name> 2" for its second copy (22 doc 2.1)."""
+    t = DEV_TYPES[chain[slot - 1]]
+    n = sum(1 for i in range(slot) if chain[i] == chain[slot - 1])
+    return t if n == 1 else "%s %d" % (t, n)
+
+
+def dev_state(rig="LEMON", names=None, chain=None):
+    chain = chain or [1, 2, 3, 4, 5, 6, 5, 0, 0, 0, 0, 0, 0, 0]
+    st = {"gui": {"AppVersion": "5.2.0.2a405ee", "DeviceName": "FLEX <i>PRIME</i>"},
+          "rigs": {"loadedID": 7, "loadedName": rig, "dirty": False, "rigNames": names if names is not None else ["CLEAN-01", rig, "YOU"]},
+          "chain": chain, "objs": {}, "log": [], "status": 200, "rename": None}
+    for s in range(1, 15):
+        dev_make(st, s)
+    return st
+
+
+def dev_make(st, slot):
+    """A block object with its default values for what the chain holds at that slot (a block put in resets to defaults)."""
+    t = DEV_TYPES[st["chain"][slot - 1]]
+    if t in DEV_BLOCKS:
+        meta, props = DEV_BLOCKS[t]
+        st["objs"][dev_obj_name(st["chain"], slot).replace(" ", "_")] = {"meta": {"type": "object", "properties": json.loads(json.dumps(meta))}, "props": dict(props)}
+
+
+def mock_dev(ctx, st):
+    """A stand-in for the Flex Prime's Remote API (S165 docs/api.md, MIT; Flex Prime 5.2): object-properties GET/PUT,
+    object-meta GET, object-method POST, no auth, no CORS. It keeps state, so a value written is read back."""
+    import urllib.parse as up
+    pre = {"/api/v1/object-properties": "props", "/api/v1/object-meta": "meta"}
+
+    def handle(route):
+        req = route.request
+        u = up.urlsplit(req.url)
+        path = up.unquote(u.path)
+        body = req.post_data if req.method in ("PUT", "POST") else None
+        st["log"].append((req.method, path, body))
+        js = lambda o, code=200: route.fulfill(status=code, content_type="application/json", body=json.dumps(o))
+        if path in ("/api/v1", "/api/v1/"):
+            return route.fulfill(status=200, content_type="application/json", body='{"api":"v1"}')
+        if path == "/":
+            return route.fulfill(status=200, content_type="text/html", body="<!doctype html><html><head><meta charset='utf-8'><title>HeadRush Remote</title></head><body><div id='app'>Mock Editor</div></body></html>")
+        if not path.startswith("/api/v1/"):
+            return route.fulfill(status=404, body="not found")
+        if st["status"] == 403:
+            return js({"desc": "DataModel: Web access temporarily disabled"}, 403)
+        if st["status"] == 401:
+            return js({"pairState": 0, "pairPin": "", "pairError": ""}, 401)
+        for p, kind in pre.items():
+            if path.startswith(p + "/"):
+                obj = path[len(p):]
+                if obj == "/Evil/Gui":
+                    target = {"props": st["gui"], "meta": {"type": "object", "properties": {}}}
+                elif obj == "/Evil/API/Rigs":
+                    target = {"props": st["rigs"], "meta": {"type": "object", "properties": {}}}
+                elif obj == "/Evil/API/Blocks":
+                    target = {"props": {"ModuleTypes": DEV_TYPES}, "meta": {"type": "object", "properties": {}}}
+                elif obj == "/Evil/Engine/Patch/Chain":
+                    props = {"ModuleType%d" % (i + 1): v for i, v in enumerate(st["chain"])}
+                    props["Routing"] = "S"
+                    target = {"props": props, "meta": {"type": "object", "properties": {}}}
+                elif obj.startswith("/Evil/Engine/Patch/") and obj[len("/Evil/Engine/Patch/"):] in st["objs"]:
+                    target = st["objs"][obj[len("/Evil/Engine/Patch/"):]]
+                else:
+                    return js({"desc": "no object " + obj}, 404)
+                if req.method == "GET":
+                    return js(target[kind])
+                if req.method == "PUT" and kind == "props":
+                    vals = json.loads(body or "{}")
+                    if obj == "/Evil/Engine/Patch/Chain":
+                        for k, v in vals.items():
+                            if k.startswith("ModuleType"):
+                                st["chain"][int(k[10:]) - 1] = int(v)
+                                dev_make(st, int(k[10:]))
+                    else:
+                        target["props"].update(vals)
+                        st["rigs"]["dirty"] = True
+                    return js({})
+                return js({"desc": "bad method"}, 405)
+        if path.startswith("/api/v1/object-method/") and req.method == "POST":
+            obj, _, meth = path[len("/api/v1/object-method"):].rpartition("/")
+            args = json.loads(body or "{}").get("arguments", [])
+            if obj == "/Evil/API/Rigs" and meth == "saveRigAs":
+                name = st["rename"] or args[0]
+                st["rigs"]["rigNames"].append(name)
+                st["rigs"]["loadedName"] = name
+                st["rigs"]["dirty"] = False
+                return js({"methodReturnValue": True})
+            if obj == "/Evil/API/Rigs" and meth == "saveRig":
+                st["rigs"]["dirty"] = False
+                return js({"methodReturnValue": True})
+            return js({"desc": "no method"}, 404)
+        return js({"desc": "not found"}, 404)
+
+    ctx.route(re.compile(r"^http://headrushflexprime\.local/"), handle)
+
+
+def remote_open(ctx, path="/api/v1", wait=True):
+    """Open a device page and run the remote file in it, as the Userscripts extension does."""
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(DEV + path)
+    page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+    if wait:
+        page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+    return page, errs
+
+
+def dev_writes(st):
+    return [x for x in st["log"] if x[0] in ("PUT", "POST")]
+
+
+def dev_set(page, k, pos, release=False):
+    """Move a value row's slider to pos (0~1000) the way a finger does: input, then change on release."""
+    page.locator("#frr [data-k='%s'] input[type=range]" % k).evaluate(
+        "(e, a) => { e.value = a[0]; e.dispatchEvent(new Event('input', {bubbles: true})); if (a[1]) e.dispatchEvent(new Event('change', {bubbles: true})); }", [pos, release])
+
+
+def dev_methods(st):
+    return [(x[1].rsplit("/", 1)[1], json.loads(x[2] or "{}").get("arguments")) for x in st["log"] if x[0] == "POST"]
+
+
+def w36_write(browser, kw):
+    """v0.20.0 Task 2: writes go only to a TST- rig the remote copied (or the device already had loaded); one value
+    request in flight per key, the newest wins, the device value is read back; save asks first."""
+    def opened(st, slot=5):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx)
+        page.locator("#frr [data-slot='%d']" % slot).click()
+        page.wait_for_selector("#frr [data-k]", timeout=5000)
+        page.wait_for_timeout(100)
+        return ctx, page, errs
+
+    # a song rig: everything that writes is shut, even when forced
+    st = dev_state(names=["CLEAN-01", "LEMON", "TST-LEMON"])
+    ctx, page, errs = opened(st)
+    lk = page.locator("#frr-lk").inner_text()
+    ok("곡 Rig" in lk and page.locator("#frr [data-a='copy']").is_enabled() and not page.locator("#frr [data-a='save']").is_visible()
+       and page.locator("#frr [data-k='Delay'] input[type=range]").is_disabled(),
+       "W36 a song rig is read only: the lock line offers 복사본 만들기, no 저장, the sliders are off: %r" % lk)
+    dev_set(page, "Delay", 700, True)
+    page.locator("#frr [data-a='on']").evaluate("e => e.dispatchEvent(new MouseEvent('click', {bubbles: true}))")
+    forced = page.evaluate("""() => { var a = window.__flexrigRemote.api, out = [];
+      function t(p) { return p.then(function () { return 'sent'; }, function () { return 'blocked'; }); }
+      return Promise.all([t(a.put('/Evil/Engine/Patch/AIR_Delay', {Mix: 1})), t(a.call('/Evil/API/Rigs', 'saveRig', [])),
+        t(a.call('/Evil/API/Rigs', 'saveRigAs', ['LEMON', -1])), t(a.call('/Evil/API/Rigs', 'loadRigConfirm', [1])),
+        t(a.call('/Evil/API/Rigs', 'saveRigAs', ['TST-OK', 3]))]); }""")
+    page.wait_for_timeout(300)
+    ok(forced == ["blocked"] * 5 and not dev_writes(st), "W36 on a song rig a slider, the On switch and direct API calls send nothing: %s %s" % (forced, dev_writes(st)[:2]))
+
+    # copy: a cancelled question sends nothing; then TST-LEMON exists, so the copy is TST-LEMON-2
+    page.once("dialog", lambda d: d.dismiss())
+    page.locator("#frr [data-a='copy']").click()
+    page.wait_for_timeout(300)
+    ok(not dev_writes(st), "W36 a cancelled copy question sends nothing")
+    asked = []
+    page.once("dialog", lambda d: (asked.append(d.message), d.accept()))
+    page.locator("#frr [data-a='copy']").click()
+    page.wait_for_selector("#frr [data-a='save']", timeout=5000)
+    page.wait_for_timeout(200)
+    ok(dev_methods(st) == [("saveRigAs", ["TST-LEMON-2", -1])] and st["rigs"]["loadedName"] == "TST-LEMON-2" and asked and "TST-LEMON-2" in asked[0],
+       "W36 the copy is saved as TST-LEMON-2 (TST-LEMON was taken) after one question: %s" % dev_methods(st))
+    ok(page.locator("#frr-lk").count() == 0 or not page.locator("#frr-lk").is_visible(), "W36 after the copy the lock line is gone")
+    ok(not page.locator("#frr [data-k='Delay'] input[type=range]").is_disabled(), "W36 after the copy the sliders work")
+    ok(not errs, "W36 no page errors (song rig, copy): %s" % errs[:3])
+    ctx.close()
+
+    # the device saved under another name: stay locked even though it starts with TST-
+    st = dev_state()
+    st["rename"] = "TST-LEMON X"
+    ctx, page, errs = opened(st)
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='copy']").click()
+    page.wait_for_function("() => { var b = document.querySelector('#__flexrig_remote').shadowRoot.querySelector('#frr-lk'); return b && !b.hidden && b.textContent.indexOf('잠금 유지') >= 0; }", timeout=5000)
+    dev_set(page, "Delay", 700, True)
+    page.wait_for_timeout(300)
+    ok([x[0] for x in dev_writes(st)] == ["POST"] and not page.locator("#frr [data-a='save']").is_visible(),
+       "W36 a copy that comes back under another name keeps the lock: %s" % dev_writes(st))
+    ctx.close()
+
+    # no rig list: no copy
+    st = dev_state(names=[])
+    ctx, page, errs = opened(st)
+    ok(page.locator("#frr [data-a='copy']").is_disabled() and "Rig 목록" in page.locator("#frr-lk").inner_text(),
+       "W36 without a rig list the copy is shut (the name check cannot run)")
+    ctx.close()
+
+    # a TST rig: values go out with few requests, the device value comes back
+    st = dev_state(rig="TST-LEMON")
+    ctx, page, errs = opened(st)
+    n0 = len(dev_writes(st))
+    page.locator("#frr [data-k='Delay'] input[type=range]").evaluate("""e => { for (var i = 1; i <= 20; i++) { e.value = 100 + i * 20; e.dispatchEvent(new Event('input', {bubbles: true})); }
+      e.dispatchEvent(new Event('change', {bubbles: true})); }""")
+    page.wait_for_timeout(800)
+    puts = [x for x in dev_writes(st)[n0:] if x[0] == "PUT"]
+    want = int(1 + 3999 * 0.5 + 0.5)  # 2000.5 ms on a 1 ms grid: JavaScript rounds half up
+    got = 1 + 3999 * st["objs"]["AIR_Delay"]["props"]["Delay"]
+    ok(1 <= len(puts) <= 4 and abs(got - want) <= 1 and "%d ms" % round(got) in page.locator("#frr [data-k='Delay']").inner_text(),
+       "W36 20 slider moves send %d PUTs, the last value lands on the device on the grid (%.2f ms) and shows" % (len(puts), got))
+    ok(all(x[1] == "/api/v1/object-properties/Evil/Engine/Patch/AIR_Delay" and list(json.loads(x[2])) == ["Delay"] for x in puts),
+       "W36 each PUT carries only the key moved, to the block's path")
+    # a late read-back does not undo a newer value
+    page.evaluate("""() => { var f = window.__fetch0 = window.fetch; window.fetch = function (u, o) { var p = f.apply(this, arguments);
+      if (/Patch\\/AIR_Delay$/.test(String(u)) && !(o && o.method && o.method !== 'GET')) return p.then(function (r) { return new Promise(function (res) { setTimeout(function () { res(r); }, 500); }); });
+      return p; }; }""")
+    dev_set(page, "Mix", 600, True)
+    page.wait_for_timeout(150)
+    dev_set(page, "Mix", 900, False)
+    page.wait_for_timeout(1200)
+    ok("90" in page.locator("#frr [data-k='Mix'] output").inner_text() and abs(st["objs"]["AIR_Delay"]["props"]["Mix"] - 0.9) < 1e-6,
+       "W36 a read-back that answers after a newer move is ignored: %r" % page.locator("#frr [data-k='Mix'] output").inner_text())
+    page.evaluate("() => { window.fetch = window.__fetch0; }")
+    # − / + one grid step, number entry
+    before = st["objs"]["AIR_Delay"]["props"]["Feedback"]
+    page.locator("#frr [data-k='Feedback'] [data-a='up']").click()
+    page.wait_for_timeout(400)
+    ok(abs((st["objs"]["AIR_Delay"]["props"]["Feedback"] - before) * 100 - 1) < 1e-6, "W36 + moves one grid step (Feedback 30 → 31)")
+    page.once("dialog", lambda d: d.accept("500"))
+    page.locator("#frr [data-k='Delay'] [data-a='num']").click()
+    page.wait_for_timeout(500)
+    ok(abs(1 + 3999 * st["objs"]["AIR_Delay"]["props"]["Delay"] - 500) < 1e-6 and "500 ms" in page.locator("#frr [data-k='Delay']").inner_text(),
+       "W36 typing 500 sets Delay to 500 ms")
+    # On and a named switch
+    page.locator("#frr [data-a='on']").click()
+    page.wait_for_timeout(400)
+    ok(st["objs"]["AIR_Delay"]["props"]["On"] is False and "꺼짐" in page.locator("#frr [data-a='on']").inner_text(), "W36 the On switch turns the block off on the device")
+    page.locator("#frr [data-slot='2']").click()
+    page.wait_for_selector("#frr [data-k='Bright']", timeout=5000)
+    page.locator("#frr [data-k='Bright'] button").click()
+    page.wait_for_timeout(400)
+    ok(st["objs"]["Amp"]["props"]["Bright"] is True and "켜짐" in page.locator("#frr [data-k='Bright']").inner_text(), "W36 Amp Bright turns on")
+    # save: asks, then one saveRig
+    n0 = len(dev_methods(st))
+    page.once("dialog", lambda d: d.dismiss())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(300)
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(500)
+    ok(dev_methods(st)[n0:] == [("saveRig", [])] and "저장" in page.locator("#frr-st").inner_text(), "W36 저장 asks first, then sends one saveRig: %s" % dev_methods(st)[n0:])
+    # the rig changed on the device: the next write checks and stops
+    st["rigs"]["loadedName"] = "LEMON"
+    page.wait_for_timeout(2100)
+    n0 = len(dev_writes(st))
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    page.wait_for_timeout(500)
+    ok(len(dev_writes(st)) == n0 and "곡 Rig" in page.locator("#frr-lk").inner_text(), "W36 after the device loaded a song rig, the next write stops at the check")
+    ok(all(m in ("saveRigAs", "saveRig") for m, a in dev_methods(st)), "W36 only saveRigAs and saveRig are ever called")
+    ok(not errs, "W36 no page errors (TST rig): %s" % errs[:3])
+    ctx.close()
+
+
+def w36_blocks(browser, kw):
+    """v0.20.0 Task 3: on a TST rig, an empty slot offers the device's block list (no empty names, no blocks without
+    an object) with a search; putting one in is one Chain PUT, read again 1.5 s later; 빼기 asks, then puts the
+    empty slot number; a model is the Type list; a slot that filled up meanwhile takes nothing."""
+    st = dev_state(rig="TST-LEMON")
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx)
+    chain_puts = lambda: [json.loads(x[2]) for x in st["log"] if x[0] == "PUT" and x[1].endswith("/Patch/Chain")]
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    names = page.locator("#frr [data-add]").all_inner_texts()
+    ok("Tri Fuzz" in names and "Sher'ff" in names and "Empty Slot" not in names and "ReValver Amp 2" not in names and names == sorted(names, key=str.lower),
+       "W36 an empty slot lists the device's blocks A~Z without the empty name and ReValver Amp 2: %s" % names)
+    page.locator("#frr #frr-q").fill("FUZZ")
+    vis = [b.inner_text() for b in page.locator("#frr [data-add]").all() if b.is_visible()]
+    ok(vis == ["Tri Fuzz"], "W36 the search narrows the list: %s" % vis)
+    page.locator("#frr [data-add]", has_text="Tri Fuzz").click()
+    page.wait_for_timeout(600)
+    ok(chain_puts() == [{"ModuleType8": 8}], "W36 putting Tri Fuzz in slot 8 is one Chain PUT: %s" % chain_puts())
+    page.wait_for_function("() => { var r = document.querySelector('#__flexrig_remote').shadowRoot; var b = r.querySelector(\"[data-slot='8']\"); return b && b.textContent === 'Tri Fuzz' && r.querySelector(\"[data-k='Sustain']\"); }", timeout=5000)
+    ok(True, "W36 1.5 s later the chain is read again: slot 8 shows Tri Fuzz with its values")
+    page.locator("#frr [data-slot='2']").click()
+    page.wait_for_selector("#frr [data-k='Type']", timeout=5000)
+    ok(page.locator("#frr [data-add]").count() == 0 and page.locator("#frr [data-a='rm']").is_visible(), "W36 a full slot offers 빼기, no block list")
+    # a model is the Type list
+    page.locator("#frr [data-k='Type'] select").select_option("2")
+    page.wait_for_timeout(600)
+    ok(st["objs"]["Amp"]["props"]["Type"] == 2 and page.locator("#frr [data-k='Type'] select").input_value() == "2", "W36 picking Jimmy OD puts Type 2 and reads the block again")
+    # names with a quote go to their own path
+    page.locator("#frr [data-slot='9']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    page.locator("#frr [data-add]", has_text="Sher'ff").click()
+    page.wait_for_function("() => { var r = document.querySelector('#__flexrig_remote').shadowRoot; return r.querySelector(\"[data-k='Drive']\"); }", timeout=5000)
+    ok(any(x[1] == "/api/v1/object-properties/Evil/Engine/Patch/Sher'ff" for x in st["log"]), "W36 Sher'ff is read from /Evil/Engine/Patch/Sher'ff")
+    # a slot that filled on the device meanwhile takes nothing
+    page.locator("#frr [data-slot='10']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    st["chain"][9] = 3
+    dev_make(st, 10)
+    n0 = len(chain_puts())
+    page.locator("#frr [data-add]", has_text="Tri Fuzz").click()
+    page.wait_for_timeout(800)
+    ok(len(chain_puts()) == n0 and "비어 있지 않음" in page.locator("#frr-st").inner_text(), "W36 a slot filled on the device meanwhile takes nothing: %s" % page.locator("#frr-st").inner_text())
+    # remove: asks, then the empty number
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-a='rm']", timeout=5000)
+    page.once("dialog", lambda d: d.dismiss())
+    page.locator("#frr [data-a='rm']").click()
+    page.wait_for_timeout(300)
+    n0 = len(chain_puts())
+    ok(n0 == 2, "W36 a cancelled 빼기 sends nothing")
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='rm']").click()
+    page.wait_for_function("() => { var b = document.querySelector('#__flexrig_remote').shadowRoot.querySelector(\"[data-slot='8']\"); return b && b.textContent === '+'; }", timeout=5000)
+    ok(chain_puts()[n0:] == [{"ModuleType8": 0}], "W36 빼기 puts the empty slot number in slot 8: %s" % chain_puts()[n0:])
+    blocked = page.evaluate("""() => { var a = window.__flexrigRemote.api;
+      function t(p) { return p.then(function () { return 'sent'; }, function () { return 'blocked'; }); }
+      return Promise.all([t(a.put('/Evil/Engine/Patch/Chain', {Routing: 'P'})), t(a.put('/Evil/Engine/Patch/Chain', {ModuleType8: 7})),
+        t(a.put('/Evil/Engine/Patch/Chain', {ModuleType15: 8})), t(a.put('/Evil/Engine/Patch/Chain', {ModuleType8: 8, ModuleType9: 8})), t(a.put('/Evil/Engine/Patch/Rig', {Tempo: 0.5}))]); }""")
+    ok(blocked == ["blocked"] * 5, "W36 the chain takes one known slot and block only, never ReValver Amp 2, routing or the rig object: %s" % blocked)
+    ok(not errs, "W36 no page errors (blocks): %s" % errs[:3])
+    ctx.close()
+
+    # a song rig: the empty slot says where blocks go in, no list
+    st = dev_state()
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_timeout(300)
+    ok(page.locator("#frr [data-add]").count() == 0 and "TST 복사본에서" in page.locator("#frr-pn").inner_text() and page.locator("#frr [data-slot='2']").count() == 1,
+       "W36 on a song rig an empty slot shows no block list")
+    page.locator("#frr [data-slot='2']").click()
+    page.wait_for_selector("#frr [data-k='Type']", timeout=5000)
+    ok(page.locator("#frr [data-a='rm']").is_disabled() and page.locator("#frr [data-k='Type'] select").is_disabled() and not dev_writes(st),
+       "W36 on a song rig 빼기 and the model list are off")
+    ctx.close()
+
+
+def w36_web(browser, kw):
+    """v0.20.0 Task 4: the manual's #remote page sets the remote up (Userscripts in four steps, daily use, a folded
+    bookmark for a phone without the extension, safety); the Wi-Fi probe and its bookmarks are gone."""
+    import urllib.parse as up
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("flexbuild36w", os.path.join(ROOT, "tools", "build.py"))
+    B = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(B)
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL + "#remote")
+    page.wait_for_timeout(200)
+    vt = page.inner_text("#view")
+    ok("폰 리모컨" in page.inner_text("#view > h2"), "W36 #remote is titled 폰 리모컨")
+    steps = ["App Store", "Safari", "설치 링크", "허용"]
+    pos = [vt.find(x) for x in steps]
+    ok(all(p >= 0 for p in pos) and pos == sorted(pos) and "Userscripts" in vt, "W36 the setup has four steps in order: %s" % pos)
+    ok(page.locator("#view a[href='%s']" % B.REMOTE_URL).count() == 1 and B.REMOTE_URL.endswith("/web/flexrig.user.js"),
+       "W36 the install link is the userscript on GitHub Pages")
+    ok(all(x in vt for x in ("headrushflexprime.local/api/v1", "즐겨찾기", "복사본 만들기", "TST-", "곡 Rig")),
+       "W36 daily use (the light address as a favourite) and the TST copy rule are on the page")
+    html = page.inner_html("#view")
+    ok("점검 시작" not in vt and "TST-PROBE" not in html and "flexrig-probe" not in html and page.locator("#remlong").count() == 0,
+       "W36 nothing of the Wi-Fi probe is left on the page")
+    det = page.locator("#view details.rembm")
+    ok(det.count() == 1 and not det.evaluate("d => d.open"), "W36 the bookmark way is folded")
+    short = page.input_value("#remshort")
+    ok(short.startswith("javascript:") and ("flexrig.user.js?v=" + B.VERSION) in up.unquote(short) and all(ord(c) < 128 for c in short) and "#" not in short,
+       "W36 the bookmark is an ASCII javascript: URL that loads flexrig.user.js?v=%s" % B.VERSION)
+    ok(page.evaluate("c => { try { new Function(c); return true; } catch (e) { return e.message; } }", up.unquote(short[11:])) is True,
+       "W36 the bookmark decodes to valid JavaScript")
+    js = "/* head */\nvar a = '100% #1 한글 \\'q\\' \"w\"';\n  // note: 50% off #x\nwindow.__bmk = a + '|' + (1 + 1); // tail"
+    bm = B.bookmarklet(js)
+    page.evaluate(up.unquote(bm[11:]))
+    ok(bm.startswith("javascript:") and all(ord(c) < 128 for c in bm) and "#" not in bm and "\n" not in bm and " " not in bm
+       and page.evaluate("window.__bmk") == "100% #1 한글 'q' \"w\"|2",
+       "W36 bookmark encoding round trip: %%, #, Korean, quotes, comment lines (%r)" % page.evaluate("window.__bmk"))
+    page.locator("#view details.rembm > summary").click()
+    page.click("[data-remcopy=short]")
+    page.wait_for_timeout(200)
+    ok(page.inner_text("#remmsg-short").strip() != "", "W36 the bookmark copy button answers (%r)" % page.inner_text("#remmsg-short"))
+    go(page, "#rig")
+    ok(page.locator("#view a[href='#remote']").count() == 1 and "폰 리모컨" in page.inner_text("#view"), "W36 the rig list links to 폰 리모컨")
+    ok(not errs, "W36 no page errors on #remote: %s" % errs[:3])
+    ctx.close()
+    ok(not os.path.exists(os.path.join(ROOT, "web", "flexrig-probe.js")) and not hasattr(B, "probe_text"), "W36 the probe file and its build step are gone")
+
+    # the bookmark on the official editor opens the panel at once (no button step), from the GitHub Pages file
+    st = dev_state()
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    ctx.route(re.compile(r"^https://kshc11-art\.github\.io/investing/web/flexrig\.user\.js"),
+              lambda route: route.fulfill(status=200, content_type="application/javascript; charset=utf-8", body=open(REMOTE_FILE, encoding="utf-8").read()))
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(DEV + "/")
+    page.evaluate(up.unquote(short[11:]))
+    page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+    ok(page.locator("#frr").is_visible() and not page.locator("#frr-open").is_visible(), "W36 the bookmark opens the panel over the editor")
+    page.locator("#frr [data-a='close']").click()
+    page.evaluate(up.unquote(short[11:]))
+    page.wait_for_timeout(300)
+    ok(page.locator("#frr").is_visible() and page.locator("#__flexrig_remote").count() == 1, "W36 the bookmark a second time opens the same panel again")
+    ok(not errs and not dev_writes(st), "W36 the bookmark run writes nothing and throws nothing: %s" % errs[:3])
+    ctx.close()
+
+
+def w36_fix(browser, kw):
+    """v0.20.0 review: only a read of the rig renews the 2 s rig check (writes do not), 저장 always checks, a rig
+    changed on the device reloads the screen (다시 읽기 too), a 404 re-reads before a block type is set aside, and a
+    request that hangs ends with the Wi-Fi message."""
+    def opened(st, slot=5):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx)
+        page.locator("#frr [data-slot='%d']" % slot).click()
+        page.wait_for_selector("#frr [data-k]", timeout=5000)
+        page.wait_for_timeout(100)
+        return ctx, page, errs
+
+    def up(page, k):
+        """A tap on +; once the lock is on, the button is off and the tap does nothing."""
+        page.locator("#frr [data-k='%s'] [data-a='up']" % k).click(force=True, timeout=3000)
+
+    puts = lambda st: [x for x in dev_writes(st) if x[0] == "PUT"]
+
+    # 1. tapping every 300 ms while the device loads a song rig: the writes stop within the 2 s check, not never
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"])
+    ctx, page, errs = opened(st)
+    page.wait_for_timeout(2100)
+    n_sw = None
+    for i in range(12):
+        up(page, "Feedback")
+        page.wait_for_timeout(300)
+        if i == 1:
+            st["rigs"]["loadedName"] = "LEMON"
+            n_sw = len(puts(st))
+    after = len(puts(st)) - n_sw
+    ok(after <= 6 and "곡 Rig" in page.locator("#frr-lk").inner_text(),
+       "W36 writes do not renew the rig check: after the device loads a song rig, %d of 10 taps still write (≤6)" % after)
+    ctx.close()
+
+    # 2. 저장 checks the rig every time, even right after a write
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"])
+    ctx, page, errs = opened(st)
+    up(page, "Feedback")
+    page.wait_for_timeout(300)
+    st["rigs"]["loadedName"] = "LEMON"
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(500)
+    ok(not [m for m, a in dev_methods(st) if m == "saveRig"] and "곡 Rig" in page.locator("#frr-lk").inner_text(),
+       "W36 저장 right after a write reads the rig first and sends no saveRig to a song rig: %s" % dev_methods(st))
+    ctx.close()
+
+    # 3. TST-LEMON → TST-B on the device: the screen reloads with the new values before anything is written
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON", "TST-B"])
+    ctx, page, errs = opened(st)
+    page.wait_for_timeout(2100)
+    st["rigs"]["loadedName"] = "TST-B"
+    st["objs"]["AIR_Delay"]["props"]["Feedback"] = 0.5
+    n0 = len(puts(st))
+    up(page, "Feedback")
+    page.wait_for_timeout(600)
+    stl = page.locator("#frr-st").inner_text()
+    ok(len(puts(st)) == n0 and "TST-B" in stl and "곡 Rig" not in stl and "50" in page.locator("#frr [data-k='Feedback'] output").inner_text(),
+       "W36 a rig changed to another TST rig stops the tap and shows the new rig's values: %r" % stl)
+    up(page, "Feedback")
+    page.wait_for_timeout(500)
+    ok(abs(st["objs"]["AIR_Delay"]["props"]["Feedback"] - 0.51) < 1e-6,
+       "W36 the next tap steps from the device's value (0.50 → 0.51), not the old screen value: %.2f" % st["objs"]["AIR_Delay"]["props"]["Feedback"])
+    st["objs"]["AIR_Delay"]["props"]["Mix"] = 0.2
+    n0 = sum(1 for x in st["log"] if x[0] == "GET" and x[1].endswith("/Patch/Chain"))
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_timeout(500)
+    ok(sum(1 for x in st["log"] if x[0] == "GET" and x[1].endswith("/Patch/Chain")) > n0 and "20" in page.locator("#frr [data-k='Mix'] output").inner_text(),
+       "W36 다시 읽기 reads the chain and the open block again")
+    ok(not errs, "W36 no page errors (rig changes): %s" % errs[:3])
+    ctx.close()
+
+    # 4. a 404 after the rig changed re-reads first and does not set the block type aside
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"])
+    ctx, page, errs = opened(st, slot=2)
+    st["chain"][4] = 0
+    del st["objs"]["AIR_Delay"]
+    page.locator("#frr [data-slot='5']").click()
+    page.wait_for_timeout(600)
+    pn = page.locator("#frr-pn").inner_text()
+    ok(page.locator("#frr [data-slot='5']").inner_text().strip() == "+" and "API에 이 블록이 없음" not in pn
+       and page.locator("#frr [data-add]", has_text=re.compile(r"^AIR Delay$")).count() == 1,
+       "W36 a 404 on a block the device took out re-reads: slot 5 is empty and AIR Delay stays in the add list: %r" % pn[:80])
+    # a block type that has no object (Tri Fuzz here) still gets the message after the re-read
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"], chain=[1, 2, 3, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    del st["objs"]["Tri_Fuzz"]
+    ctx2 = browser.new_context(**kw)
+    mock_dev(ctx2, st)
+    page2, errs2 = remote_open(ctx2)
+    page2.locator("#frr [data-slot='4']").click()
+    page2.wait_for_timeout(600)
+    ok("API에 이 블록이 없음" in page2.locator("#frr-pn").inner_text(), "W36 a block still in its slot that answers 404 says the API has no such block")
+    page2.locator("#frr [data-slot='5']").click()
+    page2.wait_for_timeout(200)
+    ok(page2.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).count() == 0, "W36 that block type is left out of the add list")
+    ctx2.close()
+    ctx.close()
+
+    # 5. a request that never answers ends after 8 s with the Wi-Fi message; the key can send again afterwards
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"])
+    ctx, page, errs = opened(st)
+    page.evaluate("""() => { var f = window.__fetch1 = window.fetch; window.fetch = function (u, o) {
+      if (o && o.method === 'PUT') return new Promise(function () {}); return f.apply(this, arguments); }; }""")
+    up(page, "Feedback")
+    page.wait_for_timeout(8600)
+    stl = page.locator("#frr-st").inner_text()
+    ok("연결 안 됨" in stl, "W36 a PUT that never answers ends after 8 s with the Wi-Fi message: %r" % stl)
+    page.evaluate("() => { window.fetch = window.__fetch1; }")
+    n0 = len(puts(st))
+    up(page, "Feedback")
+    page.wait_for_timeout(500)
+    ok(len(puts(st)) == n0 + 1, "W36 after the timeout the same key sends again")
+    ok(not errs, "W36 no page errors (404, timeout): %s" % errs[:3])
+    ctx.close()
+
+
+def w36(browser, kw):
+    """v0.20.0: the iPhone remote (web/flexrig.user.js, 22 doc 3.2) against a mock Flex Prime that keeps state."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("flexbuild36", os.path.join(ROOT, "tools", "build.py"))
+    B = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(B)
+    src = open(REMOTE_FILE, encoding="utf-8").read()
+    head = src.split("// ==/UserScript==")[0]
+    ok(src.startswith("// ==UserScript==") and re.search(r"^// @match\s+http://headrushflexprime\.local/\*$", head, re.M)
+       and re.search(r"^// @version\s+%s$" % re.escape(B.VERSION), head, re.M) and "var RV = '%s';" % B.VERSION in src,
+       "W36 the file is a userscript for the device address with this build's version (%s)" % B.VERSION)
+    ok(all(ord(c) < 128 for c in head), "W36 the userscript header is ASCII")
+    meta = open(os.path.join(ROOT, "web", "flexrig.meta.js"), encoding="utf-8").read()
+    ok(meta == head + "// ==/UserScript==\n" and "flexrig.meta.js" in head and re.search(r"^// @downloadURL\s+%s$" % re.escape(B.REMOTE_URL), head, re.M),
+       "W36 the update file is the same header (@updateURL .meta.js, @downloadURL the script)")
+
+    # read: rig, device, 14 slots, values in screen units, no writes
+    st = dev_state()
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx)
+    stl = page.locator("#frr-st").inner_text()
+    ok("LEMON" in stl and "FLEX" in stl and "ms" in stl and page.locator("#frr i").count() == 0,
+       "W36 the status line shows the rig, the device (as text) and the answer time: %r" % stl)
+    ok(page.evaluate("window.__flexrigRemote && window.__flexrigRemote.version") == B.VERSION, "W36 the remote reports its version")
+    chips = [page.locator("#frr [data-slot='%d']" % i).inner_text().strip() for i in range(1, 15)]
+    ok(chips[:7] == ["Noise Gate", "Amp", "Cab", "Multi Chorus", "AIR Delay", "AIR Reverb", "AIR Delay 2"] and chips[7:] == ["+"] * 7,
+       "W36 14 slots with block names, the second copy as '<name> 2', empty slots as +: %s" % chips)
+
+    def open_slot(n):
+        page.locator("#frr [data-slot='%d']" % n).click()
+        page.wait_for_selector("#frr [data-k]", timeout=5000)
+        page.wait_for_timeout(100)
+
+    def row(k):
+        return page.locator("#frr [data-k='%s']" % k).inner_text()
+
+    open_slot(5)
+    ok("381 ms" in row("Delay") and "30" in row("Feedback"), "W36 AIR Delay: Delay 0.095 on 1~4000 ms reads 381 ms: %r" % row("Delay"))
+    ok("원음과 효과음의 비율" in row("Mix"), "W36 a key shows its Korean meaning from the glossary: %r" % row("Mix"))
+    ok(page.locator("#frr-pn").inner_text().count("켜짐") >= 1, "W36 the block's On state shows as 켜짐")
+    open_slot(4)
+    ok("1.00 Hz" in row("Rate"), "W36 Multi Chorus Rate (exponential 0.1~10, 0.5) reads 1.00 Hz: %r" % row("Rate"))
+    ok("꺼짐" in page.locator("#frr-pn").inner_text(), "W36 a block that is off shows 꺼짐")
+    open_slot(6)
+    ok("1.1 s" in row("Time"), "W36 AIR Reverb Time (reverb curve, 0.3) reads 1.1 s: %r" % row("Time"))
+    open_slot(2)
+    ok(page.locator("#frr [data-k='Type'] select").input_value() == "1" and "Brit 800" in row("Type") and "Jimmy OD" in row("Type"),
+       "W36 Amp Type is a list of model names with the device's choice selected")
+    ok("꺼짐" in row("Bright") and "30" in row("GainA"), "W36 Amp Bright reads as off, GainA as 30: %r %r" % (row("Bright"), row("GainA")))
+    ok(page.locator("#frr [data-k='PresetName']").count() == 0, "W36 the block's preset name is not a value row")
+    open_slot(1)
+    ok("50%" in row("Release") and "ms" not in row("Release") and "-40.0 dB" in row("Threshold"),
+       "W36 an unknown curve shows position only (Release %r), a linear dB key its value (%r)" % (row("Release"), row("Threshold")))
+    open_slot(7)
+    ok(any(x[1] == "/api/v1/object-properties/Evil/Engine/Patch/AIR_Delay_2" for x in st["log"]),
+       "W36 the second AIR Delay is read from AIR_Delay_2")
+    ok(not dev_writes(st), "W36 reading sends no PUT or POST: %s" % dev_writes(st)[:3])
+
+    # curves: screen value <-> 0~1 within one grid step, unknown curves give nothing
+    rt = page.evaluate("""() => { var R = window.__flexrigRemote, out = [];
+      function m(lo, hi, g, a) { return {type: 'number', minimum: lo, maximum: hi, 'x-options': {grid: g, normalizeAlgo: a}}; }
+      [[m(1, 4000, 1, 0), 0.095], [m(0, 100, 1, 5), 0.5], [m(0.1, 10, 0.01, 6), 0.73], [m(0.45, 100, 0.1, 10), 0.6], [m(20, 2000, 1, 6), 0.2]].forEach(function (c) {
+        var d = R.toDisp(c[0], c[1]); out.push(Math.abs(R.toDisp(c[0], R.toNorm(c[0], d)) - d) <= c[0]['x-options'].grid + 1e-9); });
+      out.push(R.toDisp(m(0.45, 100, 0.1, 10), 0.995) === Infinity);
+      out.push(R.toDisp(m(0, 10, 0.1, 6), 0.5) === null && R.toNorm(m(0, 10, 0.1, 6), 5) === null);
+      out.push(R.toDisp(m(1, 500, 1, 7), 0.5) === null);
+      out.push(Math.abs(R.toNorm(m(1, 4000, 1, 0), 381) - 0.0950237) < 1e-4);
+      return out; }""")
+    ok(all(x is True for x in rt), "W36 curves 0/5/6/10 go there and back within one step; exp from 0 and unknown curves give null: %s" % rt)
+
+    # coming back to the page reads again (a change made on the device shows)
+    st["chain"][7] = 8
+    dev_make(st, 8)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function("() => { var b = document.querySelector('#__flexrig_remote'); b = b && (b.shadowRoot || b).querySelector(\"[data-slot='8']\"); return b && b.textContent.indexOf('Tri Fuzz') >= 0; }", timeout=5000)
+    ok(True, "W36 back on the page, the chain is read again")
+    ok(not errs, "W36 no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # device answers: Remote off (403), PIN on (401)
+    for code, word in ((403, "HeadRush Remote"), (401, "PIN")):
+        st = dev_state()
+        st["status"] = code
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx, wait=False)
+        page.wait_for_function("w => { var b = document.querySelector('#__flexrig_remote'); b = b && (b.shadowRoot || b).querySelector('#frr-st'); return b && b.textContent.indexOf(w) >= 0; }", arg=word, timeout=5000)
+        ok(not dev_writes(st) and not errs, "W36 a %d answer says '%s' and writes nothing" % (code, word))
+        ctx.close()
+
+    # over the official editor: a button, not the panel; the editor stays
+    st = dev_state()
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx, "/", wait=False)
+    page.wait_for_selector("#frr-open", timeout=5000)
+    ok(page.locator("#frr").count() == 0 or not page.locator("#frr").is_visible(), "W36 on the official editor the remote waits behind a button")
+    page.locator("#frr-open").click()
+    page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+    ok("/api/v1" in page.locator("#frr").inner_text() and page.locator("#app").inner_text() == "Mock Editor",
+       "W36 opened over the editor it points to the light address and leaves the editor in place")
+    ok(page.evaluate("Object.keys(window).filter(function (k) { return /flexrig/i.test(k); })") == ["__flexrigRemote"],
+       "W36 one global name only")
+    ok(not errs, "W36 no page errors on the editor: %s" % errs[:3])
+    ctx.close()
+    w36_write(browser, kw)
+    w36_blocks(browser, kw)
+    w36_web(browser, kw)
+    w36_fix(browser, kw)
+
+
 def main():
     names = "chromium,webkit"
     for a in sys.argv[1:]:
@@ -3415,9 +3781,9 @@ def main():
             w30(browser, kw)
             w31(browser, kw)
             w32(browser, kw, R)
-            w33(browser, kw)
             w34(browser, kw)
             w35(browser, kw)
+            w36(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

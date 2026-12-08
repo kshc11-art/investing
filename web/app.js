@@ -2294,7 +2294,7 @@
         D.rigs.filter(function (r) { return r.kind !== 'song'; }).map(card).join('') + '</ul>' +
         '<h3 style="margin-top:18px">AI 톤</h3><ul class="setlist"><li><a href="#ai"><span class="grow"><span class="rn">새 AI 톤 만들기</span><span class="who">AI에게 설계 부탁 → 검사 → 기기용 .rig 저장</span></span><span class="chev" aria-hidden="true"></span></a></li>' +
         aiTones().map(aiCard).join('') + '</ul>' +
-        '<h3 style="margin-top:18px">Wi-Fi</h3><ul class="setlist"><li><a href="#remote"><span class="grow"><span class="rn">Wi-Fi 점검 (1단계)</span><span class="who">기기 편집기 위에 점검 판 · 읽기만 · 리모컨 준비</span></span><span class="chev" aria-hidden="true"></span></a></li></ul>';
+        '<h3 style="margin-top:18px">Wi-Fi</h3><ul class="setlist"><li><a href="#remote"><span class="grow"><span class="rn">폰 리모컨</span><span class="who">기기 주소에서 블록·값 조정 · 곡 Rig는 읽기만</span></span><span class="chev" aria-hidden="true"></span></a></li></ul>';
     }
     var r = RIG[p[0]];
     if (!r) return '<p>Rig를 찾지 못했습니다.</p>';
@@ -6705,46 +6705,43 @@
       rigFileCard('rig:' + r.id, rigPlan(RF.designs[r.id])) +
       '<h4>넣은 뒤 한 번: 값·Scene 대조</h4><p class="small">설계 ' + esc(String((RF.designs[r.id] || {}).version || '')) + ' · 기기에 넣은 파일이 이보다 옛 판이면 다시 저장해 Load · v0.18.0 전에 저장한 파일은 앰프 Gain이 빠져 있어 다시 저장 · ' + linkify('기기 화면의 블록 값·Scene 켜짐·스위치 글자가 이 입력표와 같은지, 같은 이름 Rig가 덮어써지는지 대화에 한 줄 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
-      '<h4>Wi-Fi로 값 보내기 (준비 중)</h4><p class="snd-one">' + linkify('이 페이지에서 기기로 바로는 못 보냄(https → http 차단) · 기기 편집기 위에 우리 화면을 띄우는 방식으로 준비: 1단계 읽기 전용 점검 (22 문서 3.1)') + '</p>' +
-      '<div class="row snd-go"><a class="btn" href="#remote">Wi-Fi 점검 (1단계)</a></div></div></details>';
+      '<h4>폰 리모컨 (Wi-Fi)</h4><p class="snd-one">' + linkify('이 페이지에서 기기로 바로는 못 보냄(https → http 차단) · 기기 주소에서 뜨는 리모컨으로 블록 켜기·값 조정·블록 넣기 (TST 복사본에서, 22 문서 3.2)') + '</p>' +
+      '<div class="row snd-go"><a class="btn" href="#remote">폰 리모컨 설정</a></div></div></details>';
   };
 
-  // ------------------------------------------------------------ Wi-Fi probe (22 doc 3.1): a Safari bookmark that opens a read-only panel on the device editor
-  // the scripted capture steps; web/flexrig-probe.js STEPS holds the same words in the same order (W33)
-  var PROBE_STEPS = ['블록 추가 (빈 칸에)', '모델 바꾸기', '그 블록 빼기', '다른 블록 켜기/끄기', '노브 하나 돌리기', '다른 이름 저장 TST-PROBE', '다시 TST-PROBE로 저장', '다른 Rig 불러오기'];
+  // ------------------------------------------------------------ phone remote (22 doc 3.2): web/flexrig.user.js runs on the device address
   V.remote = function () {
     var R = D.remote || {};
-    function code(w, label) {
-      return '<div class="row"><button type="button" class="btn' + (w === 'short' ? ' pri' : '') + '" data-remcopy="' + w + '">' + label + '</button><span id="remmsg-' + w + '" class="small" role="status"></span></div>' +
-        '<details style="margin-top:6px"><summary class="small">코드 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="rem' + w + '" class="entry mono" readonly aria-label="책갈피 코드">' + esc(R[w] || '') + '</textarea></details>';
-    }
-    return '<p><a href="#rig">‹ Rig 목록</a></p><h2>Wi-Fi 점검 <span class="mut small">1단계 · 읽기만</span></h2>' +
+    return '<p><a href="#rig">‹ Rig 목록</a></p><h2>폰 리모컨 <span class="mut small">아이폰 · Wi-Fi</span></h2>' +
       '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
-      '<p class="small">' + linkify('기기 편집기(headrushflexprime.local) 위에 점검 판을 띄워 기기와 주고받는 방식과 느린 곳(페이지·파일·요청 시간)만 읽음 → 결과를 대화에 붙이면 2단계 리모컨 화면을 만듦 (22 문서 3.1, H-16)') + '</p>' +
-      '<div class="card"><h3>한 번만: 책갈피 만들기</h3><ol class="snd-ol"><li>아래 <b>책갈피 코드 복사</b></li><li>사파리에서 이 페이지를 연 채 공유 → <b>책갈피 추가</b> → 이름 <b>Flex Rig 점검</b> → 저장</li>' +
-      '<li>책 아이콘(책갈피) → 편집 → <b>Flex Rig 점검</b> → 주소 칸을 모두 지우고 붙여넣기 → 완료</li></ol>' + code('short', '책갈피 코드 복사') +
-      '<p class="small mut">홈 화면 앱이 아니라 사파리에서 · 코드는 https 주소의 점검 스크립트를 불러옴</p></div>' +
-      '<div class="card"><h3>점검하기</h3><ol class="snd-ol"><li>기기 Wi-Fi 연결 · HeadRush Remote On, 아이폰은 같은 Wi-Fi (VPN 끔)</li>' +
-      '<li>사파리 주소창에 <b>headrushflexprime.local</b> (안 되면 기기 Wi-Fi 화면의 IP) → 기기에서 연결 승인 → 공식 편집기가 뜰 때까지</li>' +
-      '<li>주소창을 누르고 <b>Flex Rig</b>를 입력 → 아래 책갈피 <b>Flex Rig 점검</b> 누르기 (책 아이콘에서 눌러도 됨)</li>' +
-      '<li>아래에 뜬 판에서 <b>점검 시작</b> (10~30초)</li>' +
-      '<li><b>접기</b> → 판 머리의 <b>다음:</b> 순서대로 공식 편집기에서 하고, 하나 끝낼 때마다 <b>완료</b>' +
-      '<ol class="snd-ol">' + PROBE_STEPS.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
-      '저장은 <b>TST-PROBE</b> 이름으로만 (곡 Rig에 저장하지 않음) · 두 번째 저장 때 덮어쓰기를 묻는지 기억' +
-      '<br>판이 편집기 버튼을 가리면 <b>닫기</b> → 그 단계 하기 → 책갈피를 다시 누르면 같은 단계로 다시 열림 (닫아도 기록은 이어짐)</li>' +
-      '<li><b>펴기</b> → 다시 <b>점검 시작</b> → <b>결과 복사</b> → Claude 대화에 붙여넣기 (또는 <b>파일로 저장</b> 뒤 첨부)</li></ol>' +
-      '<p class="small">붙여넣을 때 한 줄 덧붙이기: 책갈피 저장 됨/안 됨 · 판이 뜸/안 뜸 · 결과 복사 됨/안 됨 · 파일 저장 됨/안 됨 · 두 번째 저장 때 덮어쓰기를 물었는지 · 공식 편집기에서 특히 느린 동작</p></div>' +
-      '<div class="card"><h3>가벼운 페이지에서 한 번 더</h3><ol class="snd-ol"><li>사파리 새 탭 주소창에 <b>headrushflexprime.local/api/v1</b></li>' +
-      '<li>책갈피 <b>Flex Rig 점검</b> → <b>점검 시작</b> → <b>결과 복사</b> → 대화에 붙여넣기</li></ol>' +
-      '<p class="small">공식 편집기 없이 기기가 답하는지 보려는 것 · 답하면 리모컨을 이 가벼운 페이지에서 띄움 (더 빠름, 22 문서 3.2)</p></div>' +
-      '<div class="card"><h3>안전</h3><ul class="small"><li>점검 판은 기기에 읽기 요청(GET)만 보냄 · 값 바꾸기·저장 없음</li>' +
-      '<li>순서 안의 저장은 사용자가 공식 편집기에서 TST-PROBE 이름으로 (곡 Rig는 그대로)</li>' +
-      '<li>공식 편집기에서 직접 바꾼 값은 저장하지 않으면 Rig를 다시 불러올 때 돌아감</li>' +
-      '<li>결과에는 쿠키·토큰·비밀번호·Wi-Fi 이름·계정 값이 들어가지 않음 (이름과 글자 수만) · IP는 x.x.x.x</li>' +
-      '<li>기기 주소의 페이지(공식 편집기·/api/v1)에서만 동작 · 닫기를 누르거나 페이지를 새로 열면 사라짐</li></ul></div>' +
-      '<div class="card"><h3>판이 안 뜨면</h3><p class="small">' + linkify('"불러오지 못함" 알림이 나오면 인터넷이 없거나 기기 페이지가 바깥 스크립트를 막는 것 → 점검 스크립트 전체가 든 긴 책갈피를 같은 방법으로 하나 더 만들기 (이름 Flex Rig 점검 긴) · 둘 다 아무 반응이 없으면 그것도 결과이니 대화에 알려 주기 (다음 방법: 사파리 확장 Userscripts, 22 문서 3.1)') + '</p>' +
-      code('long', '긴 책갈피 코드 복사') + '</div>' +
-      '<div class="row"><a class="btn" href="' + H('diag', 'item', 'H-16') + '">H-16 기록하기</a></div>';
+      '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기 · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 실기 H-16)') + '</p>' +
+      '<div class="card"><h3>한 번만: 설정 (Userscripts)</h3><ol class="snd-ol">' +
+      '<li>App Store에서 <b>Userscripts</b> 설치 → 앱을 한 번 열기 (스크립트 폴더는 저절로 정해짐, 옛 판은 Set Userscripts Directory로 지정)</li>' +
+      '<li>설정 → Safari → 확장 프로그램 (iOS 18 이후: 설정 → 앱 → Safari → 확장 프로그램) → <b>Userscripts</b> 켜기</li>' +
+      '<li>Safari에서 <a href="' + esc(R.url || '') + '">설치 링크</a> 열기 → 주소창의 <b>가가</b> 단추 → <b>Userscripts</b> → 나온 설치 안내를 눌러 진행 · 권한을 물으면 허용</li>' +
+      '<li>Safari 주소창에 <b>headrushflexprime.local/api/v1</b> → <b>가가</b> 단추 → Userscripts → 이 웹 사이트 <b>항상 허용</b></li></ol>' +
+      '<p class="small mut">새 판: Userscripts 창(가가 단추)의 업데이트 목록에 보임 · 안 보이면 설치 링크를 다시 열기</p></div>' +
+      '<div class="card"><h3>매일 쓰기</h3><ol class="snd-ol">' +
+      '<li>기기 Wi-Fi 연결 · HeadRush Remote 켜기 · 아이폰은 같은 Wi-Fi (VPN 끔)</li>' +
+      '<li>Safari에서 <b>headrushflexprime.local/api/v1</b> → 리모컨이 뜸 · 이 주소를 Safari <b>즐겨찾기</b>에 두면 한 번에</li>' +
+      '<li>위 줄: 신호 순서대로 블록, <b>+</b> = 빈 칸 · 블록 누름 → 값 (슬라이더, −/+ 한 단계, 값 숫자를 누르면 직접 입력)</li>' +
+      '<li>곡 Rig에서는 읽기만 → <b>복사본 만들기</b> → 기기에 <b>TST-곡이름</b>으로 복사되고 그 복사본이 열림 → 바꾸기 → <b>저장</b></li>' +
+      '<li>다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기 또는 다른 이름 저장</li></ol>' +
+      '<p class="small mut">홈 화면 아이콘(웹 앱)으로 열면 확장이 돌지 않을 수 있음 · 공식 편집기(headrushflexprime.local)를 열면 오른쪽 아래 <b>리모컨</b> 단추 (가벼운 주소가 더 빠름) · Rig 바꾸기·Scene은 기기에서</p></div>' +
+      '<div class="card"><h3>안전</h3><ul class="small">' +
+      '<li>곡 Rig는 바뀌지 않음: 값·블록·저장은 이름이 TST-로 시작하는 Rig에서만 · 쓰는 동안 2초마다, 저장 전에는 매번 지금 Rig를 다시 읽고, 기기에서 Rig를 바꿨으면 멈추고 화면을 다시 읽음</li>' +
+      '<li>복사본 이름은 기기에 없는 이름으로 (TST-LEMON이 있으면 TST-LEMON-2) · 덮어쓰지 않음</li>' +
+      '<li>기기에 쓰는 것: 블록 값, 블록 넣기·빼기, 복사, 저장 · Rig 불러오기·지우기·기기 설정은 하지 않음 · 복사와 저장은 먼저 물음</li>' +
+      '<li>요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음)</li>' +
+      '<li>곡선을 모르는 값은 기기 단위 대신 위치(%)만 · 기기에서 직접 바꾼 값은 <b>다시 읽기</b>, 리모컨을 다시 열기, 화면으로 돌아오기 때 다시 읽음 · 8초 동안 답이 없으면 연결 안 됨으로 알림</li></ul></div>' +
+      '<details class="card rembm"><summary><b>Userscripts 없이: 책갈피</b></summary><ol class="snd-ol">' +
+      '<li>아래 <b>책갈피 코드 복사</b></li><li>Safari에서 이 페이지를 연 채 공유 → <b>책갈피 추가</b> → 이름 <b>Flex Rig 리모컨</b> → 저장</li>' +
+      '<li>책갈피 → 편집 → <b>Flex Rig 리모컨</b> → 주소 칸을 모두 지우고 붙여넣기 → 완료</li>' +
+      '<li>기기 주소를 연 채 주소창에 <b>Flex Rig</b> 입력 → 아래 책갈피 누르기</li></ol>' +
+      '<div class="row"><button type="button" class="btn pri" data-remcopy="short">책갈피 코드 복사</button><span id="remmsg-short" class="small" role="status"></span></div>' +
+      '<details style="margin-top:6px"><summary class="small">코드 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="remshort" class="entry mono" readonly aria-label="책갈피 코드">' + esc(R.short || '') + '</textarea></details>' +
+      '<p class="small mut">책갈피는 누를 때마다 GitHub Pages에서 스크립트를 받음 (인터넷 필요)</p></details>' +
+      '<div class="row" style="margin-top:12px"><a class="btn" href="' + H('diag', 'item', 'H-16') + '">H-16 첫 실기 기록</a></div>';
   };
 
   // ------------------------------------------------------------ chrome: header title, accessory, scroll

@@ -1,0 +1,645 @@
+// ==UserScript==
+// @name        Flex Rig Remote
+// @namespace   https://kshc11-art.github.io/investing/
+// @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; writes only on a TST- copy)
+// @version     0.20.0
+// @match       http://headrushflexprime.local/*
+// @run-at      document-end
+// @noframes
+// @updateURL   https://kshc11-art.github.io/investing/web/flexrig.meta.js
+// @downloadURL https://kshc11-art.github.io/investing/web/flexrig.user.js
+// ==/UserScript==
+/* Flex Rig remote (22 doc 3.2, plan v0.20.0). Runs on the device's own address, so it can call the device API
+   (no CORS): GET/PUT /api/v1/object-properties<path>, GET /api/v1/object-meta<path>,
+   POST /api/v1/object-method<path>/<method> (S165 docs/api.md, Flex Prime 5.2). Values travel as 0~1; the screen
+   shows device units through the key's curve (x-options.normalizeAlgo 0/5/6/10), or the position only when the
+   curve is unknown. One global name: window.__flexrigRemote. No requests leave the device address. */
+(function () {
+  'use strict';
+  var RV = '0.20.0';
+  var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
+  var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
+  if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
+  if (window.top !== window) return;
+
+  var BASE = '/api/v1';
+  var LIGHT = '/api/v1';
+  var HIDE = { On: 1, PresetName: 1, PresetName2: 1, Colour: 1 };
+  var COMMON = /^(PreGain|PostGain|SltEQ.*|SltMix)$/;
+  var ALLOW = { saveRigAs: 1, saveRig: 1 };
+  var GATE_MS = 2000;
+  var SETTLE_MS = 1500;
+  var TIMEOUT_MS = 8000;
+  // S165: these module types have no object behind them; putting one in stopped the audio engine on a Core
+  var DENY = /^(ReValver Amp 2|C-Verb 2)$/;
+  var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, busy: false, cur: null, q: {}, bad: {}, stale: false, chk: null };
+  var host, root, el = {}, vp = null;
+
+  // ------------------------------------------------------------ device API (same address, /api/v1 only)
+  function ckPath(p) {
+    if (typeof p !== 'string' || p.indexOf('/Evil/') !== 0 || /(^|\/)\.\.?(\/|$)|[?#\\]/.test(p)) throw new Error('path');
+    return encodeURI(p);
+  }
+  // a request that does not answer in 8 s ends as 'not connected' (Wi-Fi dropped, the name lookup stalled)
+  function req(method, url, body) {
+    var t0 = Date.now(), o = { method: method, credentials: 'same-origin', cache: 'no-store' },
+      ac = typeof AbortController === 'function' ? new AbortController() : null;
+    if (body !== undefined) { o.headers = { 'Content-Type': 'application/json' }; o.body = JSON.stringify(body); }
+    if (ac) o.signal = ac.signal;
+    return new Promise(function (done, failed) {
+      var tm = setTimeout(function () { var x = new Error('timeout'); x.status = 0; failed(x); if (ac) ac.abort(); }, TIMEOUT_MS);
+      fetch(url, o).then(function (r) {
+        S.ms = Date.now() - t0;
+        return r.text().then(function (t) {
+          var j = null;
+          try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+          if (!r.ok) { var x = new Error('HTTP ' + r.status); x.status = r.status; throw x; }
+          return j;
+        });
+      }, function () { var x = new Error('net'); x.status = 0; throw x; }).then(function (j) { clearTimeout(tm); done(j); }, function (e) { clearTimeout(tm); failed(e); });
+    });
+  }
+  function no(why) { var x = new Error(why); x.status = -1; x.lock = why === 'lock'; return Promise.reject(x); }
+  function pathOk(p) { try { return ckPath(p); } catch (e) { return null; } }
+  var api = {
+    get: function (p) { var u = pathOk(p); return u ? req('GET', BASE + '/object-properties' + u) : no('path'); },
+    meta: function (p) { var u = pathOk(p); return u ? req('GET', BASE + '/object-meta' + u) : no('path'); },
+    // writes: block values and the chain under /Evil/Engine/Patch only, never the rig's name, and only on a TST rig
+    put: function (p, o) {
+      var u = pathOk(p);
+      if (!u || !/^\/Evil\/Engine\/Patch\/[^\/]+$/.test(p) || p === '/Evil/Engine/Patch/Rig' || !o || typeof o !== 'object' || 'PresetName' in o || 'PresetName2' in o) return no('path');
+      if (p === '/Evil/Engine/Patch/Chain' && !chainOk(o)) return no('path');
+      if (!canWrite()) return no('lock');
+      return req('PUT', BASE + '/object-properties' + u, o);
+    },
+    // methods: saveRigAs to a new TST- name, saveRig on a TST rig; nothing else
+    call: function (p, m, args) {
+      args = args || [];
+      if (p !== '/Evil/API/Rigs' || !ALLOW.hasOwnProperty(m)) return no('method');
+      if (m === 'saveRigAs' && !(args.length === 2 && typeof args[0] === 'string' && /^TST-[\x20-\x7e]{1,20}$/.test(args[0]) && args[1] === -1)) return no('method');
+      if (m === 'saveRig' && (args.length || !canWrite())) return no('lock');
+      return req('POST', BASE + '/object-method' + ckPath(p) + '/' + m, { arguments: args });
+    }
+  };
+
+  // ------------------------------------------------------------ write lock (22 doc 3.2: change only a TST- copy)
+  function canWrite() {
+    var n = S.rigs && S.rigs.loadedName;
+    return typeof n === 'string' && /^TST-/.test(n) && n !== S.held && !S.stale;
+  }
+  function rigList(r) {
+    var k, l;
+    for (k in r) {
+      if (r.hasOwnProperty(k) && r[k] && typeof r[k] === 'object' && typeof r[k].length === 'number') {
+        l = names(r[k]);
+        if (l.indexOf(r.loadedName) >= 0) return l;
+      }
+    }
+    return null;
+  }
+  function tstName(from, list) {
+    var b = String(from || '').replace(/[^\x20-\x7e]/g, '').replace(/^\s+|\s+$/g, '').replace(/^TST-/i, '') || 'RIG', taken = {}, i, n, suf, nm;
+    for (i = 0; i < list.length; i++) taken[list[i].toLowerCase()] = 1;
+    for (n = 1; n < 100; n++) {
+      suf = n > 1 ? '-' + n : '';
+      nm = 'TST-' + b.slice(0, 20 - suf.length).replace(/\s+$/, '') + suf;
+      if (!taken[nm.toLowerCase()]) return nm;
+    }
+    return null;
+  }
+  // a write goes out only within 2 s of a read that showed this rig loaded (only reads renew it, writes do not);
+  // if the device loaded another rig, the screen is read again before anything more is sent
+  function gate() {
+    var name = S.rigs && S.rigs.loadedName;
+    if (!canWrite()) return no('lock');
+    if (Date.now() - S.gateAt < GATE_MS) return Promise.resolve();
+    return api.get('/Evil/API/Rigs').then(function (r) {
+      var x;
+      S.rigs = r || {};
+      if (S.rigs.loadedName !== name) {
+        S.stale = true;
+        S.cur = null;
+        drop();
+        load('기기의 Rig가 바뀜: ' + (S.rigs.loadedName || '(이름 없음)') + ' · 다시 읽음');
+        x = lockErr();
+        x.changed = true;
+        throw x;
+      }
+      if (!canWrite()) { relock(); throw lockErr(); }
+      S.gateAt = Date.now();
+    });
+  }
+  // values still waiting to go out belong to the screen that was on before: drop them
+  function drop() {
+    var k, o;
+    for (k in S.q) {
+      if (!S.q.hasOwnProperty(k)) continue;
+      o = S.q[k];
+      o.next = null;
+      o.rel = false;
+      if (o.timer) { clearTimeout(o.timer); o.timer = 0; }
+    }
+    S.q = {};
+  }
+  // a chain write is one slot (1~14) set to a known module type that is not denied
+  function chainOk(o) {
+    var k = Object.keys(o), v = o[k[0]];
+    return k.length === 1 && /^ModuleType([1-9]|1[0-4])$/.test(k[0]) && typeof v === 'number' && v % 1 === 0 && !!S.types && v >= 0 && v < S.types.length && !DENY.test(S.types[v]);
+  }
+  function lockErr() { var x = new Error('lock'); x.status = -1; x.lock = true; return x; }
+  function relock() { drawLock(); status(); if (S.cur) drawBlock(S.cur.s, S.cur.meta, S.cur.v); }
+
+  // ------------------------------------------------------------ values: 0~1 <-> device units
+  function num(x) { return typeof x === 'number' && isFinite(x) ? x : null; }
+  function xo(m) { return (m && (m['x-options'] || m.xOptions)) || {}; }
+  function lo(m) { return num(m.minimum != null ? m.minimum : m.min); }
+  function hi(m) { return num(m.maximum != null ? m.maximum : m.max); }
+  function algo(m) { var a = xo(m).normalizeAlgo; return a == null || a === '' ? 0 : +a; }
+  function kind(m) {
+    var x = xo(m);
+    if (!m) return 'text';
+    if (m.type === 'boolean') return 'bool';
+    if (x.strings && x.strings.length) return 'enum';
+    if (m.type === 'number') return 'num';
+    return 'text';
+  }
+  function toDisp(m, v) {
+    var a = algo(m), L = lo(m), H = hi(m);
+    if (num(v) === null || L === null || H === null) return null;
+    if (a === 0) return L + (H - L) * v;
+    if (a === 5) return L + (H - L) * v * v;
+    if (a === 6) return L > 0 && H > 0 ? L * Math.pow(H / L, v) : null;
+    if (a === 10) return v > 0.99 ? Infinity : (0.45 + v) / (1 - v);
+    return null;
+  }
+  function toNorm(m, d) {
+    var a = algo(m), L = lo(m), H = hi(m), v;
+    if (typeof d !== 'number' || isNaN(d) || L === null || H === null) return null;
+    if (a === 0 || a === 5) {
+      v = H === L ? 0 : (d - L) / (H - L);
+      if (a === 5) v = Math.sqrt(Math.max(0, v));
+    } else if (a === 6) {
+      if (!(L > 0 && H > 0 && H !== L && d > 0)) return null;
+      v = Math.log(d / L) / Math.log(H / L);
+    } else if (a === 10) {
+      v = d === Infinity ? 1 : (d - 0.45) / (1 + d);
+    } else return null;
+    return Math.min(1, Math.max(0, v));
+  }
+  function decs(g) {
+    var s = String(g), i = s.indexOf('.');
+    return !g || g >= 1 || i < 0 ? 0 : Math.min(3, s.length - i - 1);
+  }
+  function unit(m) { var x = xo(m); return x.unit || x.units || m.unit || ''; }
+  function fmt(m, v) {
+    var k = kind(m), x = xo(m), d, g, s;
+    if (k === 'bool') return v ? '켜짐' : '꺼짐';
+    if (k === 'enum') return x.strings[v] != null ? String(x.strings[v]) : String(v);
+    if (k !== 'num') return v == null ? '' : String(v);
+    d = toDisp(m, v);
+    if (d === Infinity) return '무한';
+    if (d === null) return num(v) === null ? '' : Math.round(v * 100) + '%';
+    g = +x.grid || 0;
+    if (g) s = (Math.round(d / g) * g).toFixed(decs(g));
+    else s = d.toFixed(Math.abs(d) >= 100 ? 0 : Math.abs(d) >= 10 ? 1 : 2);
+    if (/^-0(\.0+)?$/.test(s)) s = s.slice(1);
+    return s + (unit(m) ? ' ' + unit(m) : '');
+  }
+
+  // ------------------------------------------------------------ rig and chain
+  function names(a) {
+    var out = [], i;
+    if (!a || typeof a.length !== 'number') return out;
+    for (i = 0; i < a.length; i++) out.push(a[i] && typeof a[i] === 'object' ? String(a[i].name || a[i].Name || '') : String(a[i] == null ? '' : a[i]));
+    return out;
+  }
+  function isEmpty(n) { return !n || /^(empty( slot)?|none)$/i.test(n); }
+  function slotsOf(chain) {
+    var out = [], seen = {}, n, v, t, c;
+    for (n = 1; n <= 14; n++) {
+      v = chain['ModuleType' + n];
+      t = typeof v === 'string' ? v : (S.types && S.types[v]) || '';
+      if (isEmpty(t)) { out.push({ n: n, empty: true }); continue; }
+      c = seen[t] = (seen[t] || 0) + 1;
+      out.push({ n: n, type: t, name: c > 1 ? t + ' ' + c : t, path: '/Evil/Engine/Patch/' + (c > 1 ? t + ' ' + c : t).replace(/ /g, '_') });
+    }
+    return out;
+  }
+  function load(msg) {
+    var t0 = Date.now();
+    if (!S.slots.length) status('기기 읽는 중');
+    else if (msg) status(msg);
+    return Promise.all([api.get('/Evil/Gui'), api.get('/Evil/API/Rigs'), S.types ? null : api.get('/Evil/API/Blocks'), api.get('/Evil/Engine/Patch/Chain')]).then(function (r) {
+      S.gui = r[0] || {};
+      S.rigs = r[1] || {};
+      if (r[2]) S.types = names(r[2].ModuleTypes);
+      S.slots = slotsOf(r[3] || {});
+      S.ms = Date.now() - t0;
+      S.gateAt = Date.now();
+      S.stale = false;
+      drawChain();
+      drawLock();
+      status();
+      if (msg) el.st.textContent = msg + ' · ' + el.st.textContent;
+      if (S.sel) openSlot(S.sel, true);
+    }, fail);
+  }
+
+  // ------------------------------------------------------------ screen (shadow DOM: the editor's styles stay out)
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function status(msg) {
+    var r = S.rigs || {}, g = S.gui || {};
+    el.st.textContent = msg || [r.loadedName || '(이름 없음)', g.DeviceName || 'Flex Prime', '연결됨 ' + S.ms + 'ms'].join(' · ') + (r.dirty ? ' · 저장 안 한 변경' : '');
+  }
+  function fail(e) {
+    var s = e && e.status;
+    status(s === 403 ? '기기의 HeadRush Remote가 꺼져 있음 · 기기 설정에서 켜고 다시 열기'
+      : s === 401 ? '기기에서 PIN 인증(Authorize with PIN)이 켜져 있음 · 끄고 다시 열기'
+      : s === 0 ? '기기에 연결 안 됨 · 폰과 기기가 같은 Wi-Fi인지 확인'
+      : '기기 응답 오류 ' + (s || (e && e.message) || ''));
+  }
+  function drawChain() {
+    var h = '', i, s;
+    for (i = 0; i < S.slots.length; i++) {
+      s = S.slots[i];
+      h += '<button type="button" class="ch' + (s.empty ? ' em' : '') + (S.sel === s.n ? ' on' : '') + '" data-slot="' + s.n + '" aria-label="' + s.n + '번 칸 ' + esc(s.empty ? '빈 칸' : s.name) + '">' + (s.empty ? '+' : esc(s.name)) + '</button>';
+    }
+    el.ch.innerHTML = h;
+  }
+  function openSlot(n, quiet) {
+    var s = S.slots[n - 1], my;
+    if (!s) return;
+    S.sel = n;
+    if (!quiet) S.chk = null;
+    drawChain();
+    my = ++S.seq;
+    if (s.empty) { S.cur = null; return drawAdd(n); }
+    if (!quiet) el.pn.innerHTML = '<p class="mu">' + esc(s.name) + ' 읽는 중</p>';
+    Promise.all([S.meta[s.path] || api.meta(s.path), api.get(s.path)]).then(function (r) {
+      if (my !== S.seq) return;
+      S.meta[s.path] = r[0];
+      S.chk = null;
+      drawBlock(s, (r[0] && (r[0].properties || r[0])) || {}, r[1] || {});
+    }, function (e) {
+      if (my !== S.seq) return;
+      if (e && e.status === 404 && S.chk !== s.path) {
+        S.chk = s.path;
+        S.cur = null;
+        load(s.name + ' 블록을 못 찾아 다시 읽음');
+      } else if (e && e.status === 404) {
+        S.chk = null;
+        if (s.name === s.type) S.bad[s.type] = 1;
+        S.cur = { s: s, meta: {}, v: {} };
+        el.pn.innerHTML = '<div class="bh"><h2>' + esc(s.name) + '</h2>' + rmBtn() + '</div><p class="mu">기기 API에 이 블록이 없음 · 기기 화면에서 조정</p>';
+      } else fail(e);
+    });
+  }
+  function rowHtml(k, m, v) {
+    var t = kind(m), w = canWrite() ? '' : ' disabled', h = '<div class="row" data-k="' + esc(k) + '"><div class="rl"><b>' + esc(k) + '</b>' + (GL[k] ? '<span class="gl">' + esc(GL[k]) + '</span>' : ''), i, x;
+    if (t === 'enum') {
+      h += '</div><select' + w + ' aria-label="' + esc(k) + '">';
+      x = xo(m).strings;
+      for (i = 0; i < x.length; i++) h += '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + esc(x[i]) + '</option>';
+      return h + '</select></div>';
+    }
+    if (t === 'bool') return h + '</div><button type="button" class="tg' + (v ? ' on' : '') + '" data-a="tg"' + w + ' aria-pressed="' + !!v + '">' + fmt(m, v) + '</button></div>';
+    if (t !== 'num') return h + '<output>' + esc(fmt(m, v)) + '</output></div></div>';
+    h += '<button type="button" class="nb" data-a="num"' + w + ' aria-label="' + esc(k) + ' 숫자로 넣기"><output>' + esc(fmt(m, v)) + '</output></button></div>';
+    return h + '<div class="rc"><button type="button" data-a="dn"' + w + ' aria-label="' + esc(k) + ' 내리기">−</button><input type="range" min="0" max="1000" step="1" value="' + Math.round((num(v) || 0) * 1000) + '"' + w + ' aria-label="' + esc(k) + '"><button type="button" data-a="up"' + w + ' aria-label="' + esc(k) + ' 올리기">+</button></div></div>';
+  }
+  function drawBlock(s, meta, v) {
+    var h = '', own = '', com = '', k, on = meta.On && kind(meta.On) === 'bool';
+    S.cur = { s: s, meta: meta, v: v };
+    h += '<div class="bh"><h2>' + esc(s.name) + '</h2>' + rmBtn() + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (canWrite() ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + '</div>';
+    if (meta.Type) own += rowHtml('Type', meta.Type, v.Type);
+    for (k in meta) {
+      if (!meta.hasOwnProperty(k) || HIDE[k] || k === 'Type' || !meta[k] || typeof meta[k] !== 'object' || meta[k].type === 'object' || meta[k].type === 'array') continue;
+      if (COMMON.test(k)) com += rowHtml(k, meta[k], v[k]);
+      else own += rowHtml(k, meta[k], v[k]);
+    }
+    el.pn.innerHTML = h + own + (com ? '<h3>블록 공통</h3>' + com : '');
+  }
+  function rmBtn() { return '<button type="button" data-a="rm"' + (canWrite() ? '' : ' disabled') + '>빼기</button>'; }
+  function addable() {
+    var out = [], i, t;
+    for (i = 0; S.types && i < S.types.length; i++) {
+      t = S.types[i];
+      if (!isEmpty(t) && !DENY.test(t) && !S.bad[t]) out.push(i);
+    }
+    return out.sort(function (a, b) { return S.types[a].toLowerCase() < S.types[b].toLowerCase() ? -1 : 1; });
+  }
+  function drawAdd(n) {
+    var h = '<div class="bh"><h2>' + n + '번 칸: 빈 칸</h2></div>', l = addable(), i;
+    if (!canWrite()) { el.pn.innerHTML = h + '<p class="mu">블록 넣기는 TST 복사본에서</p>'; return; }
+    h += '<input type="search" id="frr-q" placeholder="블록 이름 찾기" aria-label="블록 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="al">';
+    for (i = 0; i < l.length; i++) h += '<button type="button" data-add="' + l[i] + '">' + esc(S.types[l[i]]) + '</button>';
+    el.pn.innerHTML = h + '</div>';
+  }
+  function filterAdd(q) {
+    var b = el.pn.querySelectorAll('[data-add]'), i;
+    q = q.toLowerCase().replace(/^\s+|\s+$/g, '');
+    for (i = 0; i < b.length; i++) b[i].hidden = !!q && b[i].textContent.toLowerCase().indexOf(q) < 0;
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function emptyIndex() {
+    for (var i = 0; S.types && i < S.types.length; i++) if (isEmpty(S.types[i])) return i;
+    return -1;
+  }
+  // a chain change: one slot, the device settles (new blocks start from defaults), then the chain is read again
+  function chainSet(n, idx, check, done) {
+    var body = {};
+    body['ModuleType' + n] = idx;
+    S.busy = true;
+    return gate().then(function () { return api.get('/Evil/Engine/Patch/Chain'); }).then(function (ch) {
+      var sl = slotsOf(ch || {})[n - 1];
+      if (!check(sl)) throw new Error('slot');
+      return api.put('/Evil/Engine/Patch/Chain', body);
+    }).then(function () { return wait(SETTLE_MS); }).then(function () {
+      S.busy = false;
+      return load();
+    }).then(done, function (e) {
+      S.busy = false;
+      if (e && e.message === 'slot') { load().then(function () { status(n + '번 칸이 ' + (idx === emptyIndex() ? '바뀌어 있음' : '비어 있지 않음') + ' · 다시 읽음'); }); return; }
+      wrote(e);
+    });
+  }
+  function addBlock(n, idx) {
+    var t = S.types && S.types[idx];
+    if (S.busy || !canWrite() || !t || isEmpty(t) || DENY.test(t)) return;
+    status(n + '번 칸에 ' + t + ' 넣는 중');
+    chainSet(n, idx, function (sl) { return sl && sl.empty; }, function () {
+      var sl = S.slots[n - 1];
+      status(sl && !sl.empty && sl.type === t ? n + '번 칸에 ' + t + ' 넣음 · ' + S.rigs.loadedName : '기기가 블록을 넣지 않음 · DSP 부족일 수 있음');
+    });
+  }
+  function removeBlock() {
+    var c = S.cur, e = emptyIndex(), s = c && c.s;
+    if (!s || S.busy || !canWrite() || e < 0) return;
+    if (!window.confirm(s.n + '번 칸 ' + s.name + ' 빼기 · 이 블록의 값도 사라짐')) return;
+    status(s.n + '번 칸 빼는 중');
+    chainSet(s.n, e, function (sl) { return sl && !sl.empty && sl.name === s.name; }, function () {
+      var sl = S.slots[s.n - 1];
+      status(sl && sl.empty ? s.n + '번 칸 ' + s.name + ' 뺌' : '기기가 블록을 빼지 않음');
+    });
+  }
+  function drawLock() {
+    var r = S.rigs || {}, w = canWrite(), list = rigList(r);
+    el.save.hidden = !w;
+    el.lk.hidden = w;
+    if (w) return;
+    el.lk.innerHTML = (S.held && r.loadedName === S.held ? '복사본 이름이 다름 (기기: ' + esc(S.held) + ') · 잠금 유지 · 기기에서 Rig 확인'
+      : '곡 Rig는 읽기만 · 바꾸려면 복사본에서' + (list ? '' : ' · Rig 목록을 못 읽어 복사 막음')) +
+      ' <button type="button" data-a="copy"' + (list && !S.busy ? '' : ' disabled') + '>복사본 만들기</button>';
+  }
+  // the row of a key shows a value (device value after a read-back, or the value just set)
+  function showVal(k, v) {
+    var c = S.cur, row, m, o, x, b;
+    if (!c || !c.meta[k] && k !== 'On') return;
+    c.v[k] = v;
+    if (k === 'On') {
+      b = el.pn.querySelector('[data-a="on"]');
+      if (b) { b.textContent = v ? '켜짐' : '꺼짐'; b.className = 'tg' + (v ? ' on' : ''); b.setAttribute('aria-pressed', !!v); }
+      return;
+    }
+    row = el.pn.querySelector('.row[data-k="' + k.replace(/["\\]/g, '\\$&') + '"]');
+    if (!row) return;
+    m = c.meta[k];
+    o = row.querySelector('output');
+    x = row.querySelector('input[type=range]');
+    b = row.querySelector('[data-a="tg"]');
+    if (o) o.textContent = fmt(m, v);
+    if (x && num(v) !== null) x.value = Math.round(v * 1000);
+    if (b) { b.textContent = fmt(m, v); b.className = 'tg' + (v ? ' on' : ''); b.setAttribute('aria-pressed', !!v); }
+    if (row.querySelector('select') && typeof v === 'number') row.querySelector('select').value = String(v);
+  }
+
+  // ------------------------------------------------------------ sending values (one request per key in flight, the newest wins)
+  function snap(m, v) {
+    var g = +xo(m).grid || 0, d = toDisp(m, v), n;
+    if (!g || d === null || d === Infinity) return v;
+    n = toNorm(m, Math.round(d / g) * g);
+    return n === null ? v : n;
+  }
+  function step(m, v, dir) {
+    var g = +xo(m).grid || 0, d = toDisp(m, v), n;
+    if (d === null || !g) return Math.min(1, Math.max(0, Math.round(((num(v) || 0) + dir * 0.01) * 1000) / 1000));
+    if (d === Infinity) d = toDisp(m, 0.99);
+    n = toNorm(m, Math.round(d / g) * g + dir * g);
+    return n === null ? v : n;
+  }
+  function send(k, v, release) {
+    var c = S.cur, id, o;
+    if (!c || !canWrite()) return;
+    id = c.s.path + '|' + k;
+    o = S.q[id] || (S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0 });
+    o.seq++;
+    if (release) o.rel = true;
+    if (!(release && v === o.sent && o.next === null)) o.next = v;
+    showVal(k, v);
+    pump(c.s, k, o);
+  }
+  function pump(s, k, o) {
+    var v, body, wait;
+    if (o.busy || o.timer) return;
+    if (o.next === null) { if (o.rel) { o.rel = false; readBack(s, k, o); } return; }
+    wait = 80 - (Date.now() - o.at);
+    if (wait > 0) { o.timer = setTimeout(function () { o.timer = 0; pump(s, k, o); }, wait); return; }
+    v = o.next;
+    o.next = null;
+    o.busy = true;
+    o.at = Date.now();
+    body = {};
+    body[k] = v;
+    gate().then(function () { return api.put(s.path, body); }).then(function () {
+      o.busy = false;
+      o.sent = v;
+      pump(s, k, o);
+    }, function (e) {
+      o.busy = false;
+      o.next = null;
+      o.rel = false;
+      wrote(e);
+    });
+  }
+  function readBack(s, k, o) {
+    var my = o.seq;
+    api.get(s.path).then(function (r) {
+      if (my !== o.seq || !r || !S.cur || S.cur.s.path !== s.path || !(k in r)) return;
+      showVal(k, r[k]);
+    }, function () {});
+  }
+  function wrote(e) {
+    if (e && e.changed) return;
+    if (e && e.lock) { relock(); status('곡 Rig로 바뀜 · 쓰기 멈춤'); return; }
+    if (e && e.status === 404) { status('기기에 이 블록이 없음 · 다시 읽음'); load(); return; }
+    fail(e);
+  }
+  function enumSet(k, v) {
+    var c = S.cur;
+    if (!c || !canWrite()) return;
+    var body = {};
+    body[k] = v;
+    gate().then(function () { return api.put(c.s.path, body); }).then(function () {
+      if (k === 'Type') delete S.meta[c.s.path];
+      if (S.cur && S.cur.s.path === c.s.path) openSlot(c.s.n, true);
+    }, wrote);
+  }
+  function numEntry(k) {
+    var c = S.cur, m = c && c.meta[k], d, a, n, u;
+    if (!m || !canWrite()) return;
+    d = toDisp(m, c.v[k]);
+    u = d === null ? '%' : unit(m);
+    a = window.prompt(k + ' 값' + (u ? ' (' + u + ')' : ''), d === null ? String(Math.round((num(c.v[k]) || 0) * 100)) : d === Infinity ? '' : fmt(m, c.v[k]).split(' ')[0]);
+    if (a == null) return;
+    n = parseFloat(String(a).replace(',', '.'));
+    if (isNaN(n)) return status('숫자가 아님: ' + a);
+    n = d === null ? Math.min(1, Math.max(0, n / 100)) : toNorm(m, n);
+    if (n !== null) send(k, snap(m, n), true);
+  }
+
+  // ------------------------------------------------------------ copy and save (the only two methods)
+  function copy() {
+    var r = S.rigs || {}, from = r.loadedName, list = rigList(r), name;
+    if (S.busy || !list || canWrite()) return;
+    name = tstName(from, list);
+    if (!name || !window.confirm("'" + from + "'을 '" + name + "' 이름으로 복사하고 그 복사본을 고침 · 곡 Rig는 그대로")) return;
+    S.busy = true;
+    drawLock();
+    status('복사 중');
+    api.get('/Evil/API/Rigs').then(function (r2) {
+      var l2 = rigList(r2 || {});
+      if (!l2 || r2.loadedName !== from) { S.rigs = r2 || {}; throw new Error('changed'); }
+      name = tstName(from, l2);
+      return api.call('/Evil/API/Rigs', 'saveRigAs', [name, -1]);
+    }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r3) {
+      S.rigs = r3 || {};
+      S.held = S.rigs.loadedName === name ? null : S.rigs.loadedName;
+      S.gateAt = Date.now();
+      S.busy = false;
+      relock();
+      status(canWrite() ? '복사본 ' + name + ' · 이제 바꿀 수 있음' : undefined);
+    }).catch(function (e) {
+      S.busy = false;
+      relock();
+      if (e && e.message === 'changed') status('기기의 Rig가 바뀜 · 다시 확인 뒤 복사');
+      else fail(e);
+    });
+  }
+  function save() {
+    var name = S.rigs && S.rigs.loadedName;
+    if (S.busy || !canWrite() || !window.confirm("지금 Rig '" + name + "'를 기기에 저장")) return;
+    S.busy = true;
+    S.gateAt = 0;
+    gate().then(function () { return api.call('/Evil/API/Rigs', 'saveRig', []); }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r) {
+      S.busy = false;
+      S.rigs = r || S.rigs;
+      status();
+      el.st.textContent = '저장함 · ' + el.st.textContent;
+    }, function (e) {
+      S.busy = false;
+      if (e && e.lock) return wrote(e);
+      status(e && e.status === 504 ? '저장 실패 (기기가 받지 않음) · 기기에서 저장' : undefined);
+      if (!(e && e.status === 504)) fail(e);
+    });
+  }
+
+  var CSS = ':host{all:initial}[hidden]{display:none!important}' +
+    '#frr{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;flex-direction:column;background:#0e0d0c;color:#f4f1ea;font:16px/1.5 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);word-break:keep-all}' +
+    '.hd{display:flex;align-items:center;gap:8px;padding:8px 16px 0}.hd b{flex:1;min-width:0;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    'button,select{font:inherit;color:inherit;min-height:44px;min-width:44px;border:0;border-radius:12px;background:#24221f;padding:0 14px;-webkit-tap-highlight-color:transparent}' +
+    'button:disabled,select:disabled,input:disabled{opacity:1}' +
+    '#frr-st{margin:4px 16px 0;color:#d8d3c9}.nt{margin:4px 16px 0;color:#aca69b}.nt a{color:#d8c8a2}' +
+    '#frr-ch{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;scrollbar-width:none;flex:none}#frr-ch::-webkit-scrollbar{display:none}' +
+    '.ch{flex:none;white-space:nowrap;font-weight:700}.ch.em{background:none;border:1px dashed #5a554d;color:#aca69b}.ch.on{background:#d8c8a2;color:#1c170e}' +
+    '#frr-pn{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 16px calc(24px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,244,222,.08)}' +
+    '.bh{display:flex;align-items:center;gap:8px;padding:10px 0}.bh h2{flex:1;margin:0;font-size:20px}h3{margin:18px 0 0;font-size:16px;color:#aca69b}' +
+    '.row{padding:10px 0;border-bottom:1px solid rgba(255,244,222,.08)}.rl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.gl{color:#aca69b}' +
+    'output{margin-left:auto;font-weight:700;color:#e5d8b8;font-variant-numeric:tabular-nums}' +
+    '.rc{display:flex;align-items:center;gap:8px;margin-top:6px}.rc input{flex:1;height:44px;margin:0;accent-color:#d8c8a2}' +
+    '#frr-lk{margin:6px 16px 0;padding:8px 12px;border-radius:12px;background:rgba(240,178,79,.12);color:#ffe2b0}#frr-lk button{margin-left:6px}' +
+    '.pri{background:#d8c8a2;color:#1c170e;font-weight:700}.nb{margin-left:auto;background:none;padding:0 0 0 12px;min-width:0}.nb output{margin:0}' +
+    '#frr-q{display:block;width:100%;min-height:46px;margin:4px 0 10px;padding:9px 14px;border:0;border-radius:12px;background:#24221f;color:#f4f1ea;font:inherit;-webkit-appearance:none}' +
+    '.al{display:flex;flex-wrap:wrap;gap:8px}.al button{flex:1 1 140px;text-align:left}' +
+    '.row select{width:100%;margin-top:6px}.tg{font-weight:700}.tg.on{background:#d8c8a2;color:#1c170e}.mu{color:#aca69b}' +
+    '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#d8c8a2;color:#1c170e;box-shadow:0 6px 20px rgba(0,0,0,.45)}';
+
+  function mount() {
+    if (host) return;
+    host = document.createElement('div');
+    host.id = '__flexrig_remote';
+    host.style.cssText = 'all:initial';
+    root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
+    root.innerHTML = '<style>' + CSS + '</style><button type="button" id="frr-open" data-a="open" hidden>리모컨</button>' +
+      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" hidden><div class="hd"><b>Flex Rig 리모컨</b><button type="button" class="pri" data-a="save" hidden>저장</button><button type="button" data-a="reload">다시 읽기</button><button type="button" data-a="close">닫기</button></div>' +
+      '<p id="frr-st" role="status"></p><p id="frr-lk" hidden></p>' +
+      (/^\/api\/v1\/?$/.test(location.pathname) ? '' : '<p class="nt">공식 편집기 위 · 가벼운 주소가 빠름: <a href="' + LIGHT + '">headrushflexprime.local/api/v1</a></p>') +
+      '<div id="frr-ch"></div><div id="frr-pn"><p class="mu">블록을 누르면 값이 나옵니다</p></div></div>';
+    el.open = root.querySelector('#frr-open');
+    el.frr = root.querySelector('#frr');
+    el.st = root.querySelector('#frr-st');
+    el.ch = root.querySelector('#frr-ch');
+    el.pn = root.querySelector('#frr-pn');
+    el.lk = root.querySelector('#frr-lk');
+    el.save = root.querySelector('[data-a="save"]');
+    root.addEventListener('click', function (ev) {
+      var t = ev.target.closest ? ev.target.closest('[data-slot],[data-add],[data-a]') : null, a, k, c = S.cur, m;
+      if (!t || t.disabled) return;
+      if (t.hasAttribute('data-slot')) return openSlot(+t.getAttribute('data-slot'));
+      if (t.hasAttribute('data-add')) return addBlock(S.sel, +t.getAttribute('data-add'));
+      a = t.getAttribute('data-a');
+      k = t.closest('[data-k]') && t.closest('[data-k]').getAttribute('data-k');
+      if (a === 'open') show();
+      else if (a === 'close') hide();
+      else if (a === 'reload') { if (!S.busy) { drop(); load('다시 읽음'); } }
+      else if (a === 'copy') copy();
+      else if (a === 'save') save();
+      else if (a === 'on' && c) send('On', !c.v.On, true);
+      else if (a === 'tg' && c && k) send(k, !c.v[k], true);
+      else if (a === 'num' && k) numEntry(k);
+      else if (a === 'rm') removeBlock();
+      else if ((a === 'up' || a === 'dn') && c && k && (m = c.meta[k])) send(k, step(m, c.v[k], a === 'up' ? 1 : -1), true);
+    });
+    function onInput(ev) {
+      var t = ev.target, r = t.closest && t.closest('[data-k]'), k = r && r.getAttribute('data-k'), c = S.cur;
+      if (t.id === 'frr-q') return filterAdd(t.value);
+      if (!k || !c || !c.meta[k] || t.disabled) return;
+      if (t.tagName === 'SELECT') { if (ev.type === 'change') enumSet(k, +t.value); return; }
+      if (t.type === 'range') send(k, snap(c.meta[k], +t.value / 1000), ev.type === 'change');
+    }
+    root.addEventListener('input', onInput);
+    root.addEventListener('change', onInput);
+    document.documentElement.appendChild(host);
+    document.addEventListener('visibilitychange', function () { if (S.shown && document.visibilityState === 'visible') load(); });
+  }
+  function setViewport() {
+    var m = document.querySelector('meta[name=viewport]');
+    vp = { m: m, c: m ? m.getAttribute('content') : null };
+    if (!m) { m = document.createElement('meta'); m.name = 'viewport'; (document.head || document.documentElement).appendChild(m); vp.m = m; vp.added = true; }
+    m.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');
+  }
+  function restoreViewport() {
+    if (!vp) return;
+    if (vp.added) vp.m.parentNode && vp.m.parentNode.removeChild(vp.m);
+    else vp.m.setAttribute('content', vp.c);
+    vp = null;
+  }
+  function show() {
+    mount();
+    if (!S.shown) setViewport();
+    S.shown = true;
+    el.open.hidden = true;
+    el.frr.hidden = false;
+    return load();
+  }
+  function hide() {
+    S.shown = false;
+    el.frr.hidden = true;
+    el.open.hidden = false;
+    restoreViewport();
+  }
+  function button() { mount(); el.open.hidden = false; }
+
+  window.__flexrigRemote = { version: RV, show: show, hide: hide, api: api, toDisp: toDisp, toNorm: toNorm, fmt: fmt };
+  if (OPEN || /^\/api\/v1\/?$/.test(location.pathname)) show();
+  else if (!/^\/(files|api)\//.test(location.pathname)) button();
+})();

@@ -36,8 +36,8 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.19.0"
-DATE = "2026-12-07"
+VERSION = "0.20.0"
+DATE = "2026-12-08"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
 
@@ -1051,12 +1051,34 @@ def rigfile_data(D):
     return {"format": "8.0.2", "blocks": blocks, "alias": alias, "designs": designs}
 
 
-PROBE_URL = "https://kshc11-art.github.io/investing/web/flexrig-probe.js"
+REMOTE_URL = "https://kshc11-art.github.io/investing/web/flexrig.user.js"
 
 
-def probe_text():
-    """web/flexrig-probe.js with its version line set to this build (GitHub Pages serves the file as it is)."""
-    return re.sub(r"var PV = '[^']*';", "var PV = '%s';" % VERSION, readf(rel("web", "flexrig-probe.js")), count=1)
+def remote_gloss(D):
+    """Key -> short Korean meaning for the remote's value rows (22 doc 3.2 B link): the meaning up to its first
+    ' · ', ' (' or ' ['."""
+    out = {}
+    for k, v in sorted(D["gloss"].get("keys", {}).items()):
+        m = isinstance(v, dict) and v.get("meaning")
+        if m:
+            out[k] = re.split(r" · | \(| \[", m, maxsplit=1)[0].strip()
+    return out
+
+
+def remote_text(D):
+    """web/flexrig.user.js (22 doc 3.2) with this build's version in its userscript header and code, and the
+    Korean key meanings; Userscripts installs and updates it from GitHub Pages as it is."""
+    t = readf(rel("web", "flexrig.user.js"))
+    t = re.sub(r"^// @version .*$", "// @version     %s" % VERSION, t, count=1, flags=re.M)
+    t = re.sub(r"var RV = '[^']*';", "var RV = '%s';" % VERSION, t, count=1)
+    gl = json.dumps(remote_gloss(D), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    return re.sub(r"var GL = \{[^\n]*\};", lambda m: "var GL = %s;" % gl, t, count=1)
+
+
+def remote_meta(text):
+    """web/flexrig.meta.js: the userscript header alone, which Userscripts reads at @updateURL to see a newer
+    @version (S169: the update URL ends in .meta.js)."""
+    return text.split("// ==/UserScript==")[0] + "// ==/UserScript==\n"
 
 
 def bookmarklet(js):
@@ -1076,13 +1098,13 @@ def bookmarklet(js):
 
 
 def remote_data():
-    """The two bookmarks of the Wi-Fi probe (22 doc 3.1): a short one that loads the probe from GitHub Pages,
-    and a long one with the whole probe inside for a page that blocks outside scripts."""
-    msg = "Flex Rig 점검 스크립트를 불러오지 못함 (인터넷 연결 또는 페이지 차단) · 긴 책갈피를 쓰세요"
-    short = ("(function(){if(window.__flexrigProbe){window.__flexrigProbe.show();return}"
-             "var s=document.createElement('script');s.charset='utf-8';s.src='%s?v=%s';"
-             "s.onerror=function(){alert('%s')};(document.head||document.documentElement).appendChild(s)})()") % (PROBE_URL, VERSION, msg)
-    return {"url": PROBE_URL, "short": bookmarklet(short), "long": bookmarklet(probe_text())}
+    """The fallback bookmark of the phone remote (22 doc 3.2): it loads web/flexrig.user.js from GitHub Pages on the
+    device page and opens the panel at once (data-flexrig-open); Userscripts is the first way."""
+    msg = "리모컨 스크립트를 불러오지 못함 (인터넷 연결 확인) · Userscripts 방법을 쓰세요"
+    short = ("(function(){if(window.__flexrigRemote){window.__flexrigRemote.show();return}"
+             "var s=document.createElement('script');s.charset='utf-8';s.setAttribute('data-flexrig-open','');s.src='%s?v=%s';"
+             "s.onerror=function(){alert('%s')};(document.head||document.documentElement).appendChild(s)})()") % (REMOTE_URL, VERSION, msg)
+    return {"url": REMOTE_URL, "short": bookmarklet(short)}
 
 
 def web_data(D, md_texts, errors):
@@ -1314,7 +1336,8 @@ def main():
     for f in sorted(glob.glob(rel("*.md")) + glob.glob(rel("rigs", "*.md"))):
         r = os.path.relpath(f, ROOT).replace(os.sep, "/")
         md_texts[r] = outputs.get(r, readf(f))
-    outputs["web/flexrig-probe.js"] = probe_text()
+    outputs["web/flexrig.user.js"] = remote_text(D)
+    outputs["web/flexrig.meta.js"] = remote_meta(outputs["web/flexrig.user.js"])
     html = build_web(D, md_texts, errors)
     if html is not None:
         outputs["web/index.html"] = html
