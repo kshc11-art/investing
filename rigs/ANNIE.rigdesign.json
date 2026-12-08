@@ -1,6 +1,6 @@
 {
  "schema": "rigdesign/0.3",
- "version": "0.3.0",
+ "version": "0.3.1",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "ANNIE",
@@ -22,10 +22,13 @@
    "slot": 1,
    "block": "Gray Comp",
    "params": {
-    "Sustain": 50,
+    "Sustain": 35,
     "Level": 50
    },
-   "role": "상시 컴프"
+   "role": "상시 컴프",
+   "paramNotes": {
+    "Sustain": "v0.21.5: 50 → 35 · 원곡 기타 음량 흔들림이 벌스 4.1·후렴 3.0 dB로 많이 눌린 소리가 아님 [측정] + GPT 검토(피킹 다이내믹)"
+   }
   },
   {
    "slot": 2,
@@ -44,12 +47,16 @@
    "slot": 3,
    "block": "Palace OD",
    "params": {
-    "Type": "Boost",
-    "Drive": 20,
+    "Type": "OD",
+    "Drive": 35,
     "Tone": 45,
-    "Volume": 55
+    "Volume": 60
    },
-   "role": "살짝 거친 클린"
+   "role": "후렴·간주·아웃트로 거친 질감 (벌스 A1은 끔)",
+   "paramNotes": {
+    "Drive": "v0.21.5: 원곡 배음 밀도가 벌스 −59 dB(아주 깨끗)·후렴 −39·아웃트로 −33 dB [측정] → 벌스에서 끄고 A2·A3에서 켬, Boost 20 → OD 35",
+    "Volume": "A2 BIG +2 dB 목표를 이 블록 음량으로: 켜고 끈 음량 차이를 기기 미터로 맞춤"
+   }
   },
   {
    "slot": 4,
@@ -143,11 +150,15 @@
     "Sync": true,
     "Delay_Synced": "1/4",
     "Feedback": 25,
-    "Mix": 15,
-    "Wow": 30,
+    "Mix": 10,
+    "Wow": 15,
     "Tails": true
    },
-   "role": "흐린 잔향"
+   "role": "흐린 잔향",
+   "paramNotes": {
+    "Wow": "v0.21.5: 30 → 15 · Vibrato와 겹쳐 흐려지는 것을 줄임 (GPT 검토), 원곡 분리 음원에서 반복음이 뚜렷하지 않음",
+    "Mix": "15 → 10 (같은 이유)"
+   }
   },
   {
    "slot": 9,
@@ -183,7 +194,7 @@
   "A1 MAIN": {
    "1": "O",
    "2": "O",
-   "3": "O",
+   "3": "X",
    "4": "X",
    "5": "O",
    "6": "O",
@@ -207,7 +218,7 @@
   "A3 DREAM": {
    "1": "O",
    "2": "O",
-   "3": "X",
+   "3": "O",
    "4": "O",
    "5": "O",
    "6": "O",

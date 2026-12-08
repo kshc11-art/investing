@@ -1,10 +1,11 @@
-# flexprime-rig-system v0.21.4
+# flexprime-rig-system v0.21.5
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.21.4** (완성본 아님, 사용자 실기 확인: 웹이 만든 .rig를 Dropbox로 기기에서 불러옴, 폰 리모컨이 아이폰에서 뜨고 기기를 읽음, 쓰기는 사용자 "잘된다"로 항목별 확인 전) · 변경 내역 26 문서
+- 상태: **v0.21.5** (완성본 아님, 사용자 실기 확인: 웹이 만든 .rig를 Dropbox로 기기에서 불러옴, 폰 리모컨이 아이폰에서 뜨고 기기를 읽음, 쓰기는 사용자 "잘된다"로 항목별 확인 전) · 변경 내역 26 문서
 - **휴대폰 매뉴얼 바로 열기: https://kshc11-art.github.io/investing/** (GitHub Pages, main 브랜치 기준 · 21 문서 1장)
 - 도구 StemSplitter v0.4.0 (앱 버전은 그대로): 기타가 `06_other`로 빠지는 곡 보완(OTHER_AS_GUITAR), 셀 ⑤ 채보 검사: 채보를 원곡과 음 하나씩 대조해 의심 음·코드·운지 제안 (26 문서)
+- v0.21.5: GPT .rig 검토 반영: .rig가 Scene별 앰프 A/B를 적음(선택지 이름은 추정), ANNIE 후렴·아웃트로에 드라이브(벌스는 깨끗하게)·컴프·테이프 흔들림 줄임, LEMON 모노 출력 주의 · 반영하지 않은 지적과 이유는 26 문서
 - v0.21.4: 이미 Scene인 스위치의 Scene 단추를 다시 누르면 Scene이 지워짐(사용자 실기) → 고칠 때는 Edit만 (튜토리얼 F07·기기로 보내기·H-40)
 - v0.21.3: YOU 드라이브를 앰프로: Scene마다 앰프 A(클린)·B(82 LEAD 800 드라이브)를 고르고 솔로는 부스트를 더함, 페달 A = 볼륨·B = 엔딩 공간 (기기 Scene Editor에서 Doubling A/B 지정)
 - v0.21.2: YOU 솔로를 RAT 계열 Black Death로 강하게, 후렴·간주 크런치(Palace OD Drive 50, 간주에서도 켬) (사용자 기기 청취)
