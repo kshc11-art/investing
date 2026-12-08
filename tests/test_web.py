@@ -685,11 +685,19 @@ def w12(page, R):
        "file card asks to re-save files saved before v0.18.0 (amp Gain was missing)")
     # v0.18.0 guard (user: "리드의 오버드라이브가 약함" on YOU), v0.21.2 (user: "솔로에 강한 드라이브 ... 크런치 ... 잘 안된다"):
     # the solo has its own RAT-type distortion, on in A3 alone; the rhythm crunch (Palace OD) is on in A2 and in the B1 interlude
+    # v0.21.3 (user: "풋스위치별로 앰프 설정도 다르게 ... 앰프로 드라이브 ... 페달로 볼륨도"): the drive comes from amp B
+    # (Switch-Doubling, B in A2/A3/B1), the solo adds a boost; pedal A is a volume pedal, B the ending ambience
     on = lambda blk: [n for n, st in R["YOU"]["scenes"].items() if st.get(str([b for b in R["YOU"]["blocks"] if b["block"] == blk][0]["slot"])) == "O"]
-    bd = [b for b in R["YOU"]["blocks"] if b["block"] == "Black Death"][0]
-    ok(bd["params"]["Distortion"] >= 55 and on("Black Death") == ["A3 LEAD"] and not [b for b in R["YOU"]["blocks"] if b["block"] == "Jimmy OD"],
-       "YOU solo drive: Black Death Distortion %s, on in A3 only" % bd["params"]["Distortion"])
-    ok(on("Palace OD") == ["A2 DRIVE", "B1 AMBI"], "YOU crunch: Palace OD on in A2 and B1 (%s)" % on("Palace OD"))
+    amp = [b for b in R["YOU"]["blocks"] if b["block"] == "Amp"][0]
+    ok(amp.get("doubling") == "switch" and amp.get("modelB") and {n: s.get("doubling") for n, s in R["YOU"]["scenes"].items()} == {"A1 CLEAN": "A", "A2 DRIVE": "B", "A3 LEAD": "B", "B1 AMBI": "B"},
+       "YOU amp drive: Switch-Doubling, A clean in A1, B in A2/A3/B1")
+    pb = [b for b in R["YOU"]["blocks"] if b["block"] == "Palace OD"][0]
+    ok(pb["params"]["Type"] == "Boost" and on("Palace OD") == ["A3 LEAD"] and not [b for b in R["YOU"]["blocks"] if b["block"] in ("Black Death", "Jimmy OD")],
+       "YOU solo: Palace OD as a boost, on in A3 only (%s)" % on("Palace OD"))
+    ex = R["YOU"]["expression"]["pedals"]
+    vs = [b for b in R["YOU"]["blocks"] if b["block"] == "Volume"][0]["slot"]
+    ok(ex["A"]["targets"] == [{"slot": vs, "param": "Volume", "heel": 0, "toe": 100}] and len(ex["B"]["targets"]) == 2 and on("Volume") == list(R["YOU"]["scenes"]),
+       "YOU pedal A = volume (every scene), B = ending ambience")
     # v0.21.0 guard (two-guitar arrangement, user = lead): no string pad or autoswell left; the lead drive and the doubler
     # are on in A2 LEAD and A3 SOLO only; A1 ARP is the old A1 VERSE (clean)
     for k in ("LEMON", "LEMON-DT"):

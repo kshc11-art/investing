@@ -109,7 +109,7 @@
 | LEMON | Straight | 12 | 3 | — | — | — | On Release | 4.0.0 | STATIC PASS |
 | MASTER-D | Straight | 13 | 6 | 7, 8 | 1 Black Wah, 2 Wham | — | On Release | 5.0.0 | STATIC PASS WITH WARNINGS |
 | MOTP | Straight | 12 | 4 | — | 4 Wham | — | On Release | 5.0.0 | STATIC PASS |
-| YOU | Straight | 11 | 4 | — | — | — | On Release | 5.1.0 | STATIC PASS WITH WARNINGS |
+| YOU | Straight | 11 | 4 | 4 | — | — | On Release | 5.1.0 | STATIC PASS WITH WARNINGS |
 <!-- END GENERATED rigsummary -->
 
 - 블록 수는 CPU 사용량이 아님, CPU는 블록 종류마다 다름 [공식 S01: 100 %에서 팝·클릭], 실기 S-02
