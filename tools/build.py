@@ -1051,14 +1051,6 @@ def rigfile_data(D):
     return {"format": "8.0.2", "blocks": blocks, "alias": alias, "designs": designs}
 
 
-PROBE_URL = "https://kshc11-art.github.io/investing/web/flexrig-probe.js"
-
-
-def probe_text():
-    """web/flexrig-probe.js with its version line set to this build (GitHub Pages serves the file as it is)."""
-    return re.sub(r"var PV = '[^']*';", "var PV = '%s';" % VERSION, readf(rel("web", "flexrig-probe.js")), count=1)
-
-
 REMOTE_URL = "https://kshc11-art.github.io/investing/web/flexrig.user.js"
 
 
@@ -1100,13 +1092,13 @@ def bookmarklet(js):
 
 
 def remote_data():
-    """The two bookmarks of the Wi-Fi probe (22 doc 3.1): a short one that loads the probe from GitHub Pages,
-    and a long one with the whole probe inside for a page that blocks outside scripts."""
-    msg = "Flex Rig 점검 스크립트를 불러오지 못함 (인터넷 연결 또는 페이지 차단) · 긴 책갈피를 쓰세요"
-    short = ("(function(){if(window.__flexrigProbe){window.__flexrigProbe.show();return}"
-             "var s=document.createElement('script');s.charset='utf-8';s.src='%s?v=%s';"
-             "s.onerror=function(){alert('%s')};(document.head||document.documentElement).appendChild(s)})()") % (PROBE_URL, VERSION, msg)
-    return {"url": PROBE_URL, "short": bookmarklet(short), "long": bookmarklet(probe_text())}
+    """The fallback bookmark of the phone remote (22 doc 3.2): it loads web/flexrig.user.js from GitHub Pages on the
+    device page and opens the panel at once (data-flexrig-open); Userscripts is the first way."""
+    msg = "리모컨 스크립트를 불러오지 못함 (인터넷 연결 확인) · Userscripts 방법을 쓰세요"
+    short = ("(function(){if(window.__flexrigRemote){window.__flexrigRemote.show();return}"
+             "var s=document.createElement('script');s.charset='utf-8';s.setAttribute('data-flexrig-open','');s.src='%s?v=%s';"
+             "s.onerror=function(){alert('%s')};(document.head||document.documentElement).appendChild(s)})()") % (REMOTE_URL, VERSION, msg)
+    return {"url": REMOTE_URL, "short": bookmarklet(short)}
 
 
 def web_data(D, md_texts, errors):
@@ -1338,7 +1330,6 @@ def main():
     for f in sorted(glob.glob(rel("*.md")) + glob.glob(rel("rigs", "*.md"))):
         r = os.path.relpath(f, ROOT).replace(os.sep, "/")
         md_texts[r] = outputs.get(r, readf(f))
-    outputs["web/flexrig-probe.js"] = probe_text()
     outputs["web/flexrig.user.js"] = remote_text(D)
     html = build_web(D, md_texts, errors)
     if html is not None:
