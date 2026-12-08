@@ -500,6 +500,7 @@
 | H-37 | 경로 변경(Straight ↔ Middle Split ↔ Immediate Split) 시 블록 위치 · * 표시 · MIX 앞뒤 이동 범위 · 4.3.2는 경로 모양만 기재 · 가상 기기는 칸 번호 유지 | 07·21 |
 | H-38 | 잔향 4조합: Rig TAIL On/Off × 블록 Tails On/Off에서 블록 Off·Rig 전환 시 잔향 유지 여부 (4.1.3은 상호 영향 없음만 기재) · FX Loop·USB Audio·NAM 사용 시 끊김 | 07·18·21 |
 | H-39 | FS1 Momnt 지정 시 FS1 길게(모드 선택) 차단 여부 · 4.6.1은 기본 Hold 기능 꺼짐만 기재 (예: FS2 Looper) · 차단 시 다른 경로(MIDI CC·화면) 확인 | 07·15·21 |
+| H-40 | 사용자 실기 (2026-12-08): Hardware Assign에서 Scene이라고 써 있는 단추를 누르니 설정이 다 지워짐 · 남은 확인: 누른 스위치의 Scene만인지 Rig의 Scene 전체인지, 저장 전 Discard로 돌아오는지 · 고칠 때는 Edit만 누름 | 07·15·19 |
 
 - Rig마다 따로 기록하는 항목 (체크 1개로 전 Rig 완료가 아님): H-12, H-24
 <!-- END GENERATED checks:H -->

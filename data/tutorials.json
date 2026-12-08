@@ -376,9 +376,9 @@
    "menu": "메인 화면 우상단 풋스위치 아이콘 → Hardware Assign → 스위치의 Latch/Momnt/Scene 탭 → Scene → Edit",
    "steps": [
     {
-     "do": "Hardware Assign에서 FS1의 Latch/Momnt/Scene을 눌러 Scene 선택",
+     "do": "Hardware Assign에서 FS1의 Latch/Momnt/Scene을 눌러 Scene 선택 · 이미 Scene인 스위치는 누르지 말고 Edit만",
      "ok": "Edit 버튼이 보임",
-     "fail": "—"
+     "fail": "이미 Scene인 스위치에서 Scene을 다시 누르면 Scene 내용이 지워짐 [실기확인 사용자, 2026-12-08] → 저장 전이면 다른 Rig를 부르고 Discard, 저장했으면 .rig를 다시 넣기 (H-40)"
     },
     {
      "do": "Edit → 블록마다 On / Off / No Change 지정 (이 프로젝트는 Scene 관리 블록에 On/Off만)",
@@ -417,7 +417,8 @@
    ],
    "expect": "FS1~3으로 세 음색 전환",
    "conflicts": [
-    "켜진 Scene을 다시 누를 때 동작 미기재 → 공연에서 연속 입력 금지 (R7, H-06)"
+    "켜진 Scene을 다시 누를 때 동작 미기재 → 공연에서 연속 입력 금지 (R7, H-06)",
+    "Scene 단추 다시 누름 = Scene 지워짐 [실기확인 사용자] → 고칠 때는 Edit만 (H-40)"
    ],
    "sources": [
     "S01 4.6.1 Footswitches",
@@ -428,7 +429,8 @@
    "hw": [
     "H-06",
     "H-07",
-    "H-08"
+    "H-08",
+    "H-40"
    ]
   },
   {
