@@ -227,7 +227,7 @@
 - 이 곡은 근거 자료가 거의 없어 **장르 일반형 설계**로 시작, 사용자 청취 확인 후 v0.2.x에서 수정
 - v0.21.1: 원곡을 분리해 구간마다 기타 음량·찌그러짐·밝기·좌우를 잼 → 앰프 Treble 55 → 45, 마이크 축 밖(Off), 목표 음량 A2 +2 dB·A3 +5 dB, Scene별 목표 음색 (2.5)
 - v0.21.3: 드라이브는 앰프 B(82 LEAD 800)로, Scene마다 앰프 A/B 선택, 페달 A = 볼륨 (2.3)
-- 사용자 파트: 메인·리드 기타 (2026-11-28 확인) → A3 LEAD·B1 AMBI가 핵심 Scene
+- 사용자 파트: 메인·리드 기타 (2026-11-28 확인) → A3 LEAD가 핵심 Scene, 간주는 앞 A1·뒤 A2 (v0.21.6 Bank A만)
 - 채보(S109, v0.1.9) 반영 (2026-11-30): BPM·키·구간·마디·코드·리드 구간 확인, 채보 안에서도 재검토 표시인 곳: 23–26·51–54(트레몰로 바 딥, MBC-1은 바 없음), 32–36(붙임줄·슬라이드), 69–70(하모닉스·딥), 71–78(솔로 음 길이·줄·벤드), 85–86(벤드 유지)
 - 아직 확인할 항목: ① 클린·드라이브 비율 ② 딜레이가 들리는 구간 ③ 솔로 세부 ④ 튜닝(채보는 표준으로 가정)
 
@@ -244,10 +244,10 @@
 | 3 | Palace OD (MXR® Duke of Tone) | Scene | 솔로 부스트: 드라이브 앰프(B)를 더 밀어 줌 | Type Boost, Drive 15, Tone 55, Volume 75 |
 | 4 | Amp (Switch-Doubling) A: 66 AC Hi BOOST / B: 82 LEAD 800 100W (Vox® AC30 Top Boost / Marshall® JCM800 (Normal)) | Scene | A: 클린 (벌스) / B: 앰프 드라이브 (후렴·간주·솔로) · Scene마다 A·B를 고름 | Gain 30, Treble 45, Bass 40, Out Level 기본값, B Gain 50, B Bass 40, B Mid 60, B Treble 55, B Presence 50, B Out Level 기본값 |
 | 5 | Cab: 2X12 AC BLUE | Scene | Vox 2x12 하나를 A·B가 같이 씀 (캐비닛까지 바꾸면 Doubling이 두 블록에 함께 걸리는지 HY-06 확인 필요), 마이크 축 밖 | OnAxis Off, Mic DYN 57 |
-| 6 | C2 Chorus (Boss® CE-2 Chorus) | Scene | 클린 반짝임 | Sync Off, Rate 0.8, Depth 30 |
+| 6 | C2 Chorus (Boss® CE-2 Chorus) | Scene | 클린 반짝임·간주 앞 넓은 공간 (A1) | Sync Off, Rate 0.8, Depth 30 |
 | 7 | Volume (HeadRush® Original) | Scene | 볼륨 페달 (EXP A) · 딜레이·리버브 앞이라 줄여도 잔향 유지 | 기본값 |
 | 8 | Graphic EQ (Avid® Custom Graphic EQ (Eleven Rack)) | Scene | 리드 음량 | 프리셋 LEAD+3 |
-| 9 | BBD Delay (EHX® Deluxe Memory Man) | Scene | 리드·간주 | Mode MOD, Sync On, Delay_Synced 3/16, Feedback 30, Mix 18, Tails On |
+| 9 | BBD Delay (EHX® Deluxe Memory Man) | Scene | 솔로 (A3) | Mode MOD, Sync On, Delay_Synced 3/16, Feedback 30, Mix 18, Tails On |
 | 10 | AIR Reverb (Pro Tools® AIR Reverb (Plug-in)) | Scene | 공간 | Mode Room, Mix 15, Tails On |
 | 11 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | THR 보정 | 프리셋 ROOM-THR |
 <!-- END GENERATED rig:YOU:blocks -->
@@ -258,21 +258,21 @@
 - O = On, X = Off, − = No Change(수동 블록, 이전 상태 유지), Auto-Engage 블록은 모든 Scene X (Off Pos에서 Off Delay 뒤 바이패스 [공식 S01 4.6.3], 페달을 움직이면 켜짐은 [추론])
 - Rig 저장 상태 = **A1 CLEAN** (R5) · 스위치 On Release
 
-| 블록 | A1 CLEAN | A2 DRIVE | A3 LEAD | B1 AMBI |
-|---|---|---|---|---|
-| 1 Gray Comp COMP-ROSS | O | O | O | O |
-| 2 Para EQ PRE-LOW | O | O | O | O |
-| 3 Palace OD | X | X | O | X |
-| 4 Amp | O | O | O | O |
-| 5 Cab | O | O | O | O |
-| 6 C2 Chorus | O | X | X | O |
-| 7 Volume | O | O | O | O |
-| 8 Graphic EQ LEAD+3 | X | X | O | X |
-| 9 BBD Delay | X | X | O | O |
-| 10 AIR Reverb | O | O | O | O |
-| 11 Para EQ ROOM-THR | O | O | O | O |
-| Doubling Switch | A | B | B | B |
-| 목표 음량 (A1 CLEAN 대비, 목표값) | 0 dB | +2 dB | +5 dB | 0 dB |
+| 블록 | A1 CLEAN | A2 DRIVE | A3 LEAD |
+|---|---|---|---|
+| 1 Gray Comp COMP-ROSS | O | O | O |
+| 2 Para EQ PRE-LOW | O | O | O |
+| 3 Palace OD | X | X | O |
+| 4 Amp | O | O | O |
+| 5 Cab | O | O | O |
+| 6 C2 Chorus | O | X | X |
+| 7 Volume | O | O | O |
+| 8 Graphic EQ LEAD+3 | X | X | O |
+| 9 BBD Delay | X | X | O |
+| 10 AIR Reverb | O | O | O |
+| 11 Para EQ ROOM-THR | O | O | O |
+| Doubling Switch | A | B | B |
+| 목표 음량 (A1 CLEAN 대비, 목표값) | 0 dB | +2 dB | +5 dB |
 
 - 목표 음량은 **목표값**이며 측정값이 아님 → 실측은 웹 매뉴얼 Rig 화면에 기록 (허용 ±1 dB) [추론]
 <!-- END GENERATED rig:YOU:scenes -->
@@ -282,7 +282,7 @@
   - B의 힐 값 = 블록 기본값(15·18) → 페달을 뒤로 두어도 Scene 표의 소리 유지
   - Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off (On이면 힐에서 튜너가 열림)
 - 앰프 Switch-Doubling (v0.21.3, 사용자 "풋스위치별로 앰프 설정도 다르게 · 앰프로 드라이브 주고 싶긴해"): A = 66 AC Hi BOOST Gain 30 (클린), B = 82 LEAD 800 100W Gain 50 (드라이브)
-  - Scene: A1 = A, A2·A3·B1 = B · 솔로는 B 앞의 Palace OD(Boost, Drive 15, Volume 75)가 앰프를 더 밀고 LEAD+3이 음량을 올림
+  - Scene: A1 = A, A2·A3 = B · 솔로는 B 앞의 Palace OD(Boost, Drive 15, Volume 75)가 앰프를 더 밀고 LEAD+3이 음량을 올림
   - Scene별 A/B 지정: v0.21.4까지는 웹 .rig가 적지 못해 Hardware Assign › 스위치마다 **Edit** › Doubling Switch로 지정 → v0.21.5부터 파일에 적음(아래), 그 화면에서는 확인만
   - 이미 Scene인 스위치의 **Scene 단추는 누르지 않음**: 다시 누르면 Scene 내용이 지워짐 [실기확인 사용자, 2026-12-08] → 저장 전이면 다른 Rig를 부르고 Discard, 저장했으면 YOU.rig를 다시 넣기 (H-40)
   - 캐비닛은 하나(2X12 AC BLUE)를 같이 씀: 캐비닛까지 더블링하면 Doubling이 두 블록에 함께 걸리는지(HY-06)부터 확인해야 함
@@ -311,10 +311,11 @@
 | 3 | 후렴 1 · 17–28 · 0:36 | 유지 (A2 DRIVE) | E♭ B♭m / A♭ A♭m / E♭ B♭ / A♭ A♭m / E♭ B♭m / A♭ A♭m / Gm / A♭ / Gm / A♭m / E♭ (2마디) | 리듬은 반 마디마다 코드 바꿈 · 23–26마디 원곡 트레몰로 바 딥: MBC-1은 바가 없어 생략하거나 손가락 벤드로 대신 [추론] · 픽업 브릿지 [사용자 채보 v0.1.9] |
 | 4 | 벌스 2 · 29–36 · 1:02 | FS1 → A1 CLEAN | E♭ / B♭m / A♭ / A♭m ×2 (I / v / IV / iv) | 리드는 벌스 1보다 적게(27음) · 36마디 낮은 포지션 슬라이드로 프리코러스 2에 들어감 (슬라이드 시점은 잠정) · 픽업 넥 [사용자 채보 v0.1.9] |
 | 5 | 프리코러스 2 · 37–44 · 1:19 | FS2 → A2 DRIVE | Gm / A♭ / Fm / A♭m (2마디씩) (iii / IV / ii / iv) | 리드 고음 G5 반복: 37–40마디는 2번 줄 20프렛(1번 줄 15프렛과 같은 음, 채보의 손 편한 운지) · 43–44마디 아르페지오·붙임줄은 잠정 · 원곡은 후렴보다 덜 찌그러짐 → 기타 볼륨 7~8 [측정 + 추론] · 픽업 중간 [사용자 채보 v0.1.9] |
-| 6 | 후렴 2 · 45–54 · 1:37 | 유지 (A2 DRIVE) | E♭ B♭m / A♭ A♭m / E♭ B♭ / A♭ A♭m / E♭ B♭m / A♭ A♭m / Gm / A♭ / Gm / A♭m | 후렴 1보다 2마디 짧고 A♭m에서 바로 간주 · 51–54마디 바 딥(위와 같음) · 끝 마디에서 Bank B 준비 · 픽업 브릿지 [사용자 채보 v0.1.9] |
-| 7 | 간주 · 55–70 · 1:59 | FS2 길게 → Bank B, FS1 → B1 AMBI | E♭ / B♭m / A♭ / A♭m (2마디씩) ×2 (I / v / IV / iv) | 리드가 가장 바쁜 구간(116음) · 69–70마디 7프렛 자연 하모닉스(1·2번 줄, 채보에서 소리로 확인) · 약간 크런치(앰프 B, 기타 볼륨 7~8) + 코러스·딜레이 잔향 · 원곡도 클린보다 배음이 많음 [측정] · 픽업 넥 · EXP A = 볼륨 (공간은 Scene의 코러스·딜레이로) [사용자 채보 v0.1.9] |
-| 8 | 솔로 · 71–78 · 2:33 | FS2 길게 → Bank A, FS3 → A3 LEAD | E♭ / B♭m / A♭ (2마디씩) / A♭m / B♭m B D♭ | 앰프 B 드라이브 + 부스트로 강하게, A1 대비 +5 dB (원곡 솔로가 후렴보다 약 3.5 dB 큼, 가운데·고른 서스테인) · BBD 3/16 잔향 · 음 길이·줄 위치·벤드·레가토는 채보도 재검토 표시 → 원곡을 들으며 맞추기 · 픽업 브릿지 [사용자 채보 v0.1.9] |
-| 9 | 훅·끝 · 79–96 · 2:51 | FS2 → A2 DRIVE | E♭ / B♭m / A♭ / A♭m (2마디씩) ×2 → D♭ D / E♭ | 리듬이 가장 촘촘(120음) · 85–86마디 리드 벤드 유지·비브라토 · 마지막 E♭을 길게 · 끝 음에서 토 스위치로 페달 B → 리버브·딜레이를 늘림 · 픽업 브릿지 [사용자 채보 v0.1.9] |
+| 6 | 후렴 2 · 45–54 · 1:37 | 유지 (A2 DRIVE) | E♭ B♭m / A♭ A♭m / E♭ B♭ / A♭ A♭m / E♭ B♭m / A♭ A♭m / Gm / A♭ / Gm / A♭m | 후렴 1보다 2마디 짧고 A♭m에서 바로 간주 · 51–54마디 바 딥(위와 같음) · 끝 마디에서 FS1 준비 (간주 앞은 클린) · 픽업 브릿지 [사용자 채보 v0.1.9] |
+| 7 | 간주 앞 · 55–62 · 1:59 | FS1 → A1 CLEAN | E♭ / B♭m / A♭ / A♭m (2마디씩) (I / v / IV / iv) | 리드가 가장 바쁜 구간의 앞 절반: 원곡은 거의 클린(배음 밀도 −40 dB)에 좌우가 넓음 → 클린 + 코러스 · 음량은 벌스보다 약 2 dB 큼 [측정] · 픽업 넥 · EXP A = 볼륨 [사용자 채보 v0.1.9] + [분리 음원 측정, v0.21.6] |
+| 8 | 간주 뒤 · 63–70 · 2:16 | FS2 → A2 DRIVE | E♭ / B♭m / A♭ / A♭m (2마디씩) (I / v / IV / iv) | 원곡은 여기서 드라이브가 들어옴(배음 밀도 −22 dB, 후렴과 비슷), 음량은 솔로보다 약 5 dB 작음 → 기타 볼륨 8 정도 · 69–70마디 7프렛 자연 하모닉스(1·2번 줄) [측정 + 채보] · 픽업 브릿지 [사용자 채보 v0.1.9] + [분리 음원 측정, v0.21.6] |
+| 9 | 솔로 · 71–78 · 2:33 | FS3 → A3 LEAD | E♭ / B♭m / A♭ (2마디씩) / A♭m / B♭m B D♭ | 앰프 B 드라이브 + 부스트로 강하게, A1 대비 +5 dB, 간주 뒤보다 약 5 dB 큼 (원곡 솔로가 후렴보다 약 3.5 dB 큼, 가운데·고른 서스테인) · BBD 3/16 잔향 · 음 길이·줄 위치·벤드·레가토는 채보도 재검토 표시 → 원곡을 들으며 맞추기 · 픽업 브릿지 [사용자 채보 v0.1.9] |
+| 10 | 훅·끝 · 79–96 · 2:51 | FS2 → A2 DRIVE | E♭ / B♭m / A♭ / A♭m (2마디씩) ×2 → D♭ D / E♭ | 리듬이 가장 촘촘(120음) · 85–86마디 리드 벤드 유지·비브라토 · 마지막 E♭을 길게 · 끝 음에서 토 스위치로 페달 B → 리버브·딜레이를 늘림 · 픽업 브릿지 [사용자 채보 v0.1.9] |
 <!-- END GENERATED perform:YOU -->
 
 - v0.3.1 재조사에서도 이 곡의 BPM·키·코드 자료를 찾지 못함 → 원곡을 들으며 구간을 고치고, BPM을 알게 되면 Rig Tempo(Fixed)와 웹 큐 화면 BPM에 입력
@@ -331,12 +332,14 @@
 | 벌스 2 · 29–36 | +0.3 | −39.0 | 292 | 0.17 | 3.2 |
 | 프리코러스 2 · 37–44 | −1.2 | −23.9 | 1044 | −0.05 | 2.2 |
 | 후렴 2 · 45–54 | +5.8 | −20.5 | 1266 | 0.52 | 6.6 |
-| 간주 · 55–68 | +1.0 | −31.3 | 816 | −0.16 | 3.7 |
+| 간주 앞 · 55–62 | +2.1 | −40.4 | 749 | −0.15 | 4.1 |
+| 간주 뒤 · 63–70 | +3.3 | −21.6 | 1274 | 0.27 | 4.8 |
 | 솔로 · 71–78 | +8.8 | −21.1 | 1287 | 0.69 | 0.7 |
 | 훅·끝 · 79–92 | +5.1 | −18.3 | 1416 | 0.51 | 0.9 |
 
 - 읽은 것
-  - 찌그러짐 순서: 벌스(클린) < 간주 < 프리코러스 < 후렴·솔로 < 훅. Scene 배치(A1 클린, A2 드라이브, A3 리드, B1 간주)와 맞음
+  - 찌그러짐 순서: 벌스·간주 앞(클린) < 프리코러스 < 후렴·간주 뒤·솔로 < 훅
+  - 간주는 63마디(2:16)에서 클린 → 드라이브로 바뀜 (v0.21.6에서 반으로 나눠 잼, 이전 30초 평균 −31 dB는 두 소리를 섞은 값) → B1 AMBI를 없애고 간주 앞 A1, 간주 뒤 A2, 솔로 A3: **Bank A 스위치 3개로 곡 전체** (GPT 검토의 "Bank B 없이" 제안, 2:16 경계도 GPT 구간 표와 같음)
   - 프리코러스는 후렴보다 덜 찌그러짐 → A2 그대로 두고 기타 볼륨을 7~8로 줄이거나 약하게 침 [추론]
   - 음량: 후렴이 벌스보다 약 5 dB, 솔로가 후렴보다 약 3.5 dB 큼 → 벌스를 약하게 치는 몫을 빼고 Scene 목표를 A2 +2 dB, A3 +5 dB로 [추론]
   - 솔로는 가운데(상관 0.69)에 있고 음량 흔들림이 0.7 dB로 매우 고름 → 컴프와 드라이브로 서스테인을 길게
@@ -353,12 +356,10 @@
 | A1 CLEAN | 1~8마디 (벌스 1) · 0:01~0:18 (18초, 음 64개) | 대역 | 262 · 312 | −34.0 | 26.1 | 26.0 | — | 4.5 | 3.8 | — |
 | A2 DRIVE | 17~28마디 (후렴 1) · 0:36~1:02 (26초, 음 81개) | 대역 | 1262 · 1960 | −22.1 | 31.9 | 0.7 | — | 9.1 | 6.7 | — |
 | A3 LEAD | 71~78마디 (솔로) · 2:33~2:51 (18초, 음 75개) | 대역 | 1287 · 2272 | −21.1 | 29.0 | −3.6 | — | 8.7 | 0.7 | — |
-| B1 AMBI | 55~68마디 (간주 앞 30초) · 1:59~2:29 (30초, 음 94개) | 대역 | 816 · 1174 | −31.3 | 31.9 | — | 7.0 | — | 3.7 | — |
 
 - A1 CLEAN: 사용자 원곡 you.mp3(214.8초)를 BS-Roformer SW로 분리, 110 BPM 격자(1마디가 0.7초에서 시작), 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 스테레오 · 두 기타가 같은 8분 아르페지오(저음 줄 포함)라 저역이 큼: 같은 음을 쳐야 대역 비교가 맞음 · 두 기타가 좌우로 갈라져 좌우 폭은 비교하지 않음
 - A2 DRIVE: 사용자 원곡 you.mp3(214.8초)를 BS-Roformer SW로 분리, 110 BPM 격자(1마디가 0.7초에서 시작), 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 스테레오 · 리드·리듬이 다른 파트를 같이 침: 대역·밝기는 참고 · 400 Hz 부근이 주변보다 약 10 dB 낮음(믹스 EQ로 보임)
 - A3 LEAD: 사용자 원곡 you.mp3(214.8초)를 BS-Roformer SW로 분리, 110 BPM 격자(1마디가 0.7초에서 시작), 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 스테레오 · 솔로가 가운데(좌우 상관 0.69), 음량 흔들림 0.7 dB로 매우 고름 → 서스테인이 긴 리드 · 아래에 리듬 기타가 섞임
-- B1 AMBI: 사용자 원곡 you.mp3(214.8초)를 BS-Roformer SW로 분리, 110 BPM 격자(1마디가 0.7초에서 시작), 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 스테레오 · 리드가 가장 바쁜 구간, 좌우가 넓음(상관 −0.16): 두 기타와 공간계 · other 스템에도 비슷한 크기의 소리가 있어 신스가 섞였을 수 있음
 <!-- END GENERATED tone:YOU -->
 
 ---

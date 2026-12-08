@@ -689,8 +689,8 @@ def w12(page, R):
     # (Switch-Doubling, B in A2/A3/B1), the solo adds a boost; pedal A is a volume pedal, B the ending ambience
     on = lambda blk: [n for n, st in R["YOU"]["scenes"].items() if st.get(str([b for b in R["YOU"]["blocks"] if b["block"] == blk][0]["slot"])) == "O"]
     amp = [b for b in R["YOU"]["blocks"] if b["block"] == "Amp"][0]
-    ok(amp.get("doubling") == "switch" and amp.get("modelB") and {n: s.get("doubling") for n, s in R["YOU"]["scenes"].items()} == {"A1 CLEAN": "A", "A2 DRIVE": "B", "A3 LEAD": "B", "B1 AMBI": "B"},
-       "YOU amp drive: Switch-Doubling, A clean in A1, B in A2/A3/B1")
+    ok(amp.get("doubling") == "switch" and amp.get("modelB") and {n: s.get("doubling") for n, s in R["YOU"]["scenes"].items()} == {"A1 CLEAN": "A", "A2 DRIVE": "B", "A3 LEAD": "B"},
+       "YOU amp drive: Switch-Doubling, A clean in A1, B in A2/A3 (v0.21.6: bank A only)")
     pb = [b for b in R["YOU"]["blocks"] if b["block"] == "Palace OD"][0]
     ok(pb["params"]["Type"] == "Boost" and on("Palace OD") == ["A3 LEAD"] and not [b for b in R["YOU"]["blocks"] if b["block"] in ("Black Death", "Jimmy OD")],
        "YOU solo: Palace OD as a boost, on in A3 only (%s)" % on("Palace OD"))
@@ -2596,9 +2596,9 @@ def w31(browser, kw):
     b2 = bpm()
     ok(b2 != b1 and abs(page.evaluate("window.__iv[window.__iv.length - 1]") - 60000 / b2) < 0.01, "W31 next song: beat at %d BPM, not %d" % (b2, b1))
     # 6.3: a bank change the switch settings cannot make is not lit as the switch to press
-    # (v0.21.0: Lemon stays in bank A, so You's B1 AMBI interlude is the bank change)
-    go(page, "#rig--YOU")
-    go(page, "#play--YOU")
+    # (v0.21.0: Lemon stays in bank A; v0.21.6: You too, so MOTP's B1 FUZZ-SYNTH is the bank change)
+    go(page, "#rig--MOTP")
+    go(page, "#play--MOTP")
     seen = 0
     for _ in range(10):
         if page.locator("#stage .press.bad").count():
@@ -2607,7 +2607,7 @@ def w31(browser, kw):
         if page.locator("[data-pnext]").is_disabled():
             break
         page.click("[data-pnext]")
-    ok(seen > 0, "W31 the On Press setting makes You's bank change impossible (%d rows)" % seen)
+    ok(seen > 0, "W31 the On Press setting makes MOTP's bank change impossible (%d rows)" % seen)
     # R06: the sheet is out of reach from the first frame of closing; a quick reopen stays open
     go(page, "#rig--LEMON")
     page.focus("[data-block] >> nth=0")
@@ -3288,6 +3288,8 @@ def w34(browser, kw):
     page.wait_for_timeout(3600)
     ct = page.evaluate("document.getElementById('tpaudio').currentTime")
     ok(ct > 0.5, "W34 refused storage: the song file plays from memory (%.2f s)" % ct)
+    # v0.21.6: starting playback no longer clears the warning (a tap right after it appeared used to wipe it)
+    ok("저장하지 못함" in page.inner_text("#tpmsg"), "W34 the not-kept warning stays while it plays (%r)" % page.inner_text("#tpmsg"))
     ok(not errs, "W34 page errors: %s" % errs[:3])
     ctx.close()
 
