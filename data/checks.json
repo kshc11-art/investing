@@ -726,7 +726,7 @@
      "id": "S-10",
      "t": "리드 톤 서스테인·현악 홀 음량",
      "cells": [
-      "A2 LEAD 옥타브 선율 서스테인 (K Drive + Gray Comp), STR-HALL·Tape Echo 양, A3 SOLO 음량 (원곡은 베이스·드럼이 빠지는 구간)",
+      "A2 LEAD 옥타브 선율 서스테인 (K Drive + Gray Comp), STR-HALL·Tape Echo 양, A3 SOLO 음량 (원곡은 베이스·드럼이 빠지는 구간) · 앰프 리턴처럼 L 한쪽(모노)으로 들을 때 Stereo Doubler가 울렁이거나 얇아지면 그 자리에서는 Doubler를 끔 (GPT 검토, H-30)",
       "LEMON A2·A3"
      ]
     },

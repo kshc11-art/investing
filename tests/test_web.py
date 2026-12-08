@@ -2850,6 +2850,15 @@ def w32(browser, kw, R):
            "W32 %s: patch starts with Chain, Rig, Input, Output, Mix" % rid)
         bad = rig_matches(f, R[rid], catalog)
         ok(not bad, "W32 %s: chain, scene states and On match the design %s" % (rid, bad[:3]))
+        # v0.21.5: each scene's amp/cab side goes into SceneDoubleSwitchN ("A"/"B" [추론]), scenes without one stay No Change
+        dsw = []
+        for sn, sv in R[rid]["scenes"].items():
+            i = (0 if sn[0] == "A" else 3) + int(sn[1])
+            want = sv.get("doubling") or "No Change"
+            got = f["fs"]["children"].get("SceneDoubleSwitch%d" % i, {}).get("string")
+            if got != want:
+                dsw.append("%s: %r" % (sn, got))
+        ok(not dsw, "W32 %s: scene doubling written per switch %s" % (rid, dsw))
         # v0.18.0: the amp Gain knob (design key unconfirmed) is written as GainA / GainA2 [추론], not left at the device default
         gx = []
         for b in R[rid]["blocks"]:

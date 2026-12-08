@@ -247,7 +247,8 @@
    },
    "cues": [
     "곡 시작 전 볼륨 페달을 토 쪽으로 (힐이면 무음) · Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
-    "드라이브는 앰프가 냄: A1 = 앰프 A(클린), A2·A3·B1 = 앰프 B(82 LEAD 800) · Hardware Assign › 스위치마다 Edit › Doubling Switch로 한 번 지정하고 Rig 저장 (파일에 아직 못 넣음, Scene 단추는 누르지 않음)",
+    "드라이브는 앰프가 냄: A1 = 앰프 A(클린), A2·A3·B1 = 앰프 B(82 LEAD 800) · 파일이 Scene별 A/B를 적음(추정) → 불러온 뒤 Hardware Assign › 스위치 › Edit에서 A/B인지 확인, No Change면 거기서 지정 (Scene 단추는 누르지 않음)",
+    "합주실: 앰프 FX Return에 꽂고 Cab 블록만 끔 · 루프 없는 앰프 INPUT에 꽂으면 앰프 블록을 꺼야 해서 드라이브가 사라짐",
     "솔로는 앰프 B + 부스트(Palace OD Boost) + LEAD+3, A2 +2 dB · A3 +5 dB (A1 대비)",
     "프리코러스는 원곡이 후렴보다 덜 찌그러짐: 기타 볼륨 7~8",
     "페달 A = 볼륨, 끝에서 토 스위치로 B = 리버브 15→40 + 딜레이 18→30 (B로 넘기면 볼륨은 최대로 남음)",
@@ -422,7 +423,7 @@
       "scene": "A2 BIG",
       "chords": "Fmaj7 | G7 | B♭maj7 | Fmaj7 (반복)",
       "pickup": "중간",
-      "play": "코드 스트로크 · 원곡도 여기서 음높이 흔들림이 벌스의 절반(약 5 cents) → 비브라토 끔 · 기타가 벌스보다 약 2.5 dB 큼",
+      "play": "코드 스트로크 · 원곡도 여기서 음높이 흔들림이 벌스의 절반(약 5 cents) → 비브라토 끔, Palace OD를 켜 거친 질감 (원곡 배음이 벌스보다 많음) · 기타가 벌스보다 약 2.5 dB 큼",
       "src": "[분리 음원 측정, v0.21.1]"
      },
      {
@@ -468,7 +469,7 @@
       "scene": "A3 DREAM",
       "chords": "Bmaj7 | A♭ | Bmaj7 | A♭7 | A♭",
       "pickup": "넥",
-      "play": "노래가 빠지고 기타가 가장 앞 (벌스 1보다 5.8 dB), 원곡에서 가장 거친 소리 · 마지막 A♭을 길게",
+      "play": "노래가 빠지고 기타가 가장 앞 (벌스 1보다 5.8 dB), 원곡에서 가장 거친 소리 (Palace OD 켜짐) · 마지막 A♭을 길게",
       "src": "[분리 음원 측정, v0.21.1]",
       "pedal": "EXP A 중간쯤 (원곡 아웃트로 흔들림 약 ±11 cents)"
      }

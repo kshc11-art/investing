@@ -6784,10 +6784,14 @@
         if (v != null && v !== 'O' && v !== 'X' && v !== '-') P.errors.push('Scene "' + n + '" 슬롯 ' + q + ': O·X·- 중 하나');
         states.push(bySlot[q] && !bySlot[q].skip ? (v === 'O' ? 1 : (v === 'X' ? 2 : 0)) : 0);
       }
-      if (st.doubling) P.manual.push('Scene ' + n + ': 앰프·캐비닛 ' + st.doubling + '쪽 (Scene Doubling 저장 방식 미확인) · Hardware Assign › 그 스위치 › Edit › Doubling Switch, 이미 Scene인 스위치의 Scene 단추는 누르지 않음 (다시 누르면 Scene이 지워짐, 사용자 실기)');
+      // v0.21.5: the scene's amp/cab side goes into SceneDoubleSwitchN as the option name "A"/"B" (Scene Editor shows
+      // A / B / No Change; the samples only had "No Change") [추론] - listed as a guess with the manual way as fallback
+      var dbl = st.doubling === 'A' || st.doubling === 'B' ? st.doubling : null;
+      if (st.doubling && !dbl) P.errors.push('Scene "' + n + '": doubling은 A 또는 B');
+      if (dbl) P.guess.push('Scene ' + n + ': 앰프·캐비닛 ' + dbl + '쪽 → SceneDoubleSwitch "' + dbl + '" [추론: 선택지 이름] · 기기 Hardware Assign › 그 스위치 › Edit에서 Doubling Switch가 ' + dbl + '인지 확인, No Change로 보이면 거기서 지정 (이미 Scene인 스위치의 Scene 단추는 누르지 않음: 다시 누르면 Scene이 지워짐)');
       if (st.path) P.manual.push('Scene ' + n + ': 경로 ' + st.path + ' (미확인)');
       var label = rfAscii(n.replace(RF_SCENE, ''), 16).toUpperCase() || (m[1] + m[2]);
-      fs[i] = { name: n, text: label, states: states };
+      fs[i] = { name: n, text: label, states: states, dbl: dbl };
       P.scenes.push({ name: n, fs: i + 1, text: label, raw: st });
     });
     P.scenes.sort(function (x, y) { return x.fs - y.fs; });
@@ -6838,7 +6842,7 @@
       fsK['Scene' + n] = { state: blob, type: 24 }; fsK['State2Scene' + n] = { state: blob, type: 24 };
       fsK['MacroColour' + n] = rfStr('Green', 4); fsK['State2MacroColour' + n] = rfStr('Red', 4);
       pre1.concat(pre2).forEach(function (k) { fsK[k] = rfStr('No Preset'); });
-      ['SceneDoubleSwitch', 'ScenePathSwitch', 'State2SceneDoubleSwitch', 'State2ScenePathSwitch'].forEach(function (k) { fsK[k + n] = rfStr('No Change', 4); });
+      ['SceneDoubleSwitch', 'ScenePathSwitch', 'State2SceneDoubleSwitch', 'State2ScenePathSwitch'].forEach(function (k) { fsK[k + n] = rfStr(/DoubleSwitch/.test(k) && f && f.dbl ? f.dbl : 'No Change', 4); });
       fsK['SceneMIDIOut' + n] = rfStr('--'); fsK['State2SceneMIDIOut' + n] = rfStr('--');
       fsK['UserFootSwitchText' + n] = rfStr(f ? f.text : ''); fsK['ModeNew' + n] = rfStr(f ? 'Scene' : 'Toggle', 4);
     }
