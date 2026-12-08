@@ -1,11 +1,11 @@
 # run_tests v0.20.2 log
-- time (UTC): 2026-12-08 10:22:04
+- time (UTC): 2026-12-08 10:30:47
 - python: 3.13.18 on Linux-6.18.44-fc-v1362-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 65 generated in a temporary folder
-- web/index.html sha256: b5e685dc2703f735d033209929902ab6c8c41da100b917d6405bb9801ee9eceb (2492422 bytes)
-- sources sha256: 7d36b6e834b12c58 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: e039adc + uncommitted changes
+- web/index.html sha256: 7b8660526d27ac45bfb616184dc60072b9dd49029360c6da5b27868d48146e5f (2493897 bytes)
+- sources sha256: db50cf6e8959b9a1 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
+- git HEAD: fef9961
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -114,10 +114,9 @@ T5 R12 path typo                                              PASS  exit=1 expec
 ## T6 build --check (generated files and cross-references)
    # build v0.20.2
    - rigs 10, songs 10, checks 82, troubles 35, tutorials 24, models 380
-   - generated regions 41, outputs 16, stale 1
-   - web/index.html 2492603 bytes
-     - STALE web/index.html
-T6 build.py --check exit 0                                    FAIL  exit=1
+   - generated regions 41, outputs 16, stale 0
+   - web/index.html 2493897 bytes
+T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
 T8 variant drift: LEMON-DT amp settings missing               PASS  LEMON-DT slot 7 differs from LEMON in ['settings'] but variant.slots does not list it
@@ -133,14 +132,13 @@ T9 no sentence dash (table empty value and code comments allowed) PASS  0
    ## chromium 158.0.8127.36
      W1 checked 569 block states
      W9 checked 372 distinct link targets
-     chromium: 3150 assertions
+     chromium: 3151 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
    
    engines: chromium
    
-   3150 assertions, 0 failed
+   3151 assertions, 0 failed
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
-- 88 checks, 87 PASS, 1 FAIL
-- FAIL T6 build.py --check exit 0
+- 88 checks, 88 PASS, 0 FAIL
