@@ -3111,7 +3111,10 @@ DEV_BLOCKS = {
                   {"On": True, "Delay": 0.095, "Feedback": 0.3, "Mix": 0.25}),
     "AIR Reverb": ({"On": DEV_BOOL, "Time": dev_num(0.45, 100, 0.1, 10, "s"), "Mix": dev_num(0, 100, 1)},
                    {"On": True, "Time": 0.3, "Mix": 0.2}),
-    "Tri Fuzz": ({"On": DEV_BOOL, "Sustain": dev_num(0, 100, 1)}, {"On": True, "Sustain": 0.5}),
+    # Tri Fuzz as the device lists it (H-16, firmware not read): SltPhase and SltPhaseR come before the block's own keys
+    "Tri Fuzz": ({"On": DEV_BOOL, "SltPhase": DEV_BOOL, "SltPhaseR": DEV_BOOL, "Sustain": dev_num(0, 100, 1),
+                  "PreGain": dev_num(-12, 12, 0.1, 0, "dB"), "PostGain": dev_num(-12, 12, 0.1, 0, "dB"), "SltEQOn": DEV_BOOL, "SltMix": dev_num(0, 100, 1)},
+                 {"On": True, "SltPhase": False, "SltPhaseR": False, "Sustain": 0.5, "PreGain": 0.5, "PostGain": 0.5, "SltEQOn": False, "SltMix": 1.0}),
     "Sher'ff": ({"On": DEV_BOOL, "Drive": dev_num(0, 100, 1)}, {"On": True, "Drive": 0.5}),
     "Wah #1?": ({"On": DEV_BOOL, "Depth": dev_num(0, 100, 1)}, {"On": True, "Depth": 0.4}),
     # "ReValver Amp 2" is in ModuleTypes but has no object (S166: 404; writing it stopped the audio engine on a Core)
@@ -3158,7 +3161,8 @@ def mock_dev(ctx, st):
         st["log"].append((req.method, path, body))
         js = lambda o, code=200: route.fulfill(status=code, content_type="application/json", body=json.dumps(o))
         if path in ("/api/v1", "/api/v1/"):
-            return route.fulfill(status=200, content_type="application/json", body='{"api":"v1"}')
+            # the device answers its API root itself with 404 JSON (H-16); the remote runs on it
+            return js({"desc": "Not found", "reason": "Not Found", "status": 404}, 404)
         if path == "/":
             return route.fulfill(status=200, content_type="text/html", body="<!doctype html><html><head><meta charset='utf-8'><title>HeadRush Remote</title></head><body><div id='app'>Mock Editor</div></body></html>")
         if not path.startswith("/api/v1/"):
@@ -3973,6 +3977,43 @@ def w36(browser, kw):
     w36_web(browser, kw)
     w36_fix(browser, kw)
     w36_more(browser, kw)
+    w36_dev(browser, kw)
+
+
+def w36_dev(browser, kw):
+    """v0.20.2 first device run (H-16, iPhone Safari + Userscripts, Flex Prime): /api/v1 itself answers 404 JSON and
+    the remote runs there; Tri Fuzz lists SltPhase and SltPhaseR before its own keys and the remote files them with
+    the block's common settings (Advanced Block Edit); the setup page names Safari's page menu as the ≡ button."""
+    ctx = browser.new_context(**kw)
+    st = dev_state(rig="Hot Fuzz Pie", chain=[0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    mock_dev(ctx, st)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    resp = page.goto(DEV + "/api/v1")
+    ok(resp.status == 404 and '"Not found"' in page.inner_text("body"),
+       "W36 the mock answers /api/v1 with the device's 404 JSON: %s" % resp.status)
+    page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+    page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+    ok("Hot Fuzz Pie" in page.locator("#frr-st").inner_text(), "W36 the remote reads the rig on the 404 page")
+    page.locator("#frr [data-slot='2']").click()
+    page.wait_for_selector("#frr [data-k='Sustain']", timeout=5000)
+    order = page.evaluate("""() => Array.from(document.querySelector('#__flexrig_remote').shadowRoot
+        .querySelectorAll('#frr-pn [data-k], #frr-pn h3')).map(e => e.tagName === 'H3' ? '#' + e.textContent : e.dataset.k)""")
+    h = order.index("#블록 공통") if "#블록 공통" in order else -1
+    ok(h > order.index("Sustain") and all(order.index(k) > h for k in ("SltPhase", "SltPhaseR", "SltMix", "SltEQOn", "PreGain", "PostGain")),
+       "W36 Slt keys and Pre/PostGain sit under 블록 공통, below the block's own keys: %s" % order)
+    ok("위상" in page.locator("#frr [data-k='SltPhase']").inner_text() and "Block Mix" in page.locator("#frr [data-k='SltMix']").inner_text(),
+       "W36 SltPhase and SltMix show their Korean meanings: %r" % page.locator("#frr [data-k='SltPhase']").inner_text())
+    ok(not errs, "W36 no page errors on the 404 page: %s" % errs[:3])
+    page.goto(URL + "#remote")
+    page.wait_for_timeout(200)
+    setup = page.locator("#view .card", has_text="한 번만").inner_text()
+    ok("가가" not in setup.replace("가가로 보이는 Safari도 있음", "") and setup.count("≡") >= 2 and "확장 프로그램 관리" in setup,
+       "W36 the setup names Safari's page menu as the ≡ button beside the address (가가 only as another look): %r" % setup[:200])
+    ok("설정 → (앱 →) Safari → 확장 프로그램" in setup,
+       "W36 the setup keeps the Settings path for both older and newer iOS: %r" % setup[:300])
+    ctx.close()
 
 
 def main():
