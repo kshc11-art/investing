@@ -3222,6 +3222,18 @@ def w37(browser, kw):
     page.set_input_files("#tcb", files=[{"name": "bad.wav", "mimeType": "audio/wav", "buffer": b"RIFF0000WAVEnot really"}])
     page.wait_for_function("() => /bad\\.wav/.test((document.getElementById('tcmsg') || {}).textContent || '')", timeout=15000)
     ok(page.locator("#tcout").count() == 0 and page.inner_text("#tcbn") == "없음", "W37 a failed file leaves no old result (%r)" % page.inner_text("#tcmsg"))
+    # v0.21.1: ANNIE's end EQ band 4 is a 12dB low-pass at 4.5 kHz: the card moves its corner, it never turns it into a shelf
+    go(page, "#rig--ANNIE--check")
+    page.wait_for_selector("#tcref", state="attached", timeout=5000)
+    page.select_option("#tcref", "target")
+    page.wait_for_timeout(150)
+    page.select_option("#tcsc", "A1 MAIN")
+    page.wait_for_timeout(150)
+    page.set_input_files("#tcb", files=[{"name": "annie_mine.wav", "mimeType": "audio/wav", "buffer": synth_wav("annie_mine", secs=10.0)}])
+    page.wait_for_timeout(1500)
+    out = page.input_value("#tcout")
+    ok("밴드 4는 고역 차단(Type4 12dB): Freq4 4500 →" in out and "Freq4 4500 Hz →" in out and "Type4 Shelf" not in out and "Type4 Peak" not in out,
+       "W37 ANNIE low-pass band 4 stays a filter, only its corner moves: %r" % [l for l in out.splitlines() if "Freq4" in l or "Type4" in l])
     ok(not errs, "W37 page errors: %s" % errs[:3])
     ctx.close()
 
