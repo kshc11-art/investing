@@ -1059,6 +1059,30 @@ def probe_text():
     return re.sub(r"var PV = '[^']*';", "var PV = '%s';" % VERSION, readf(rel("web", "flexrig-probe.js")), count=1)
 
 
+REMOTE_URL = "https://kshc11-art.github.io/investing/web/flexrig.user.js"
+
+
+def remote_gloss(D):
+    """Key -> short Korean meaning for the remote's value rows (22 doc 3.2 B link): the meaning up to its first
+    ' · ', ' (' or ' ['."""
+    out = {}
+    for k, v in sorted(D["gloss"].get("keys", {}).items()):
+        m = isinstance(v, dict) and v.get("meaning")
+        if m:
+            out[k] = re.split(r" · | \(| \[", m, maxsplit=1)[0].strip()
+    return out
+
+
+def remote_text(D):
+    """web/flexrig.user.js (22 doc 3.2) with this build's version in its userscript header and code, and the
+    Korean key meanings; Userscripts installs and updates it from GitHub Pages as it is."""
+    t = readf(rel("web", "flexrig.user.js"))
+    t = re.sub(r"^// @version .*$", "// @version     %s" % VERSION, t, count=1, flags=re.M)
+    t = re.sub(r"var RV = '[^']*';", "var RV = '%s';" % VERSION, t, count=1)
+    gl = json.dumps(remote_gloss(D), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    return re.sub(r"var GL = \{[^\n]*\};", lambda m: "var GL = %s;" % gl, t, count=1)
+
+
 def bookmarklet(js):
     """A javascript: URL that survives being pasted into a Safari bookmark: ASCII only (\\uXXXX inside the
     strings), indentation dropped, line breaks kept as %0A so // comments stay safe, % and # escaped."""
@@ -1315,6 +1339,7 @@ def main():
         r = os.path.relpath(f, ROOT).replace(os.sep, "/")
         md_texts[r] = outputs.get(r, readf(f))
     outputs["web/flexrig-probe.js"] = probe_text()
+    outputs["web/flexrig.user.js"] = remote_text(D)
     html = build_web(D, md_texts, errors)
     if html is not None:
         outputs["web/index.html"] = html

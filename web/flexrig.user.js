@@ -1,0 +1,284 @@
+// ==UserScript==
+// @name        Flex Rig Remote
+// @namespace   https://kshc11-art.github.io/investing/
+// @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; writes only on a TST- copy)
+// @version     0.19.0
+// @match       http://headrushflexprime.local/*
+// @run-at      document-end
+// @noframes
+// @updateURL   https://kshc11-art.github.io/investing/web/flexrig.user.js
+// @downloadURL https://kshc11-art.github.io/investing/web/flexrig.user.js
+// ==/UserScript==
+/* Flex Rig remote (22 doc 3.2, plan v0.20.0). Runs on the device's own address, so it can call the device API
+   (no CORS): GET/PUT /api/v1/object-properties<path>, GET /api/v1/object-meta<path>,
+   POST /api/v1/object-method<path>/<method> (S165 docs/api.md, Flex Prime 5.2). Values travel as 0~1; the screen
+   shows device units through the key's curve (x-options.normalizeAlgo 0/5/6/10), or the position only when the
+   curve is unknown. One global name: window.__flexrigRemote. No requests leave the device address. */
+(function () {
+  'use strict';
+  var RV = '0.19.0';
+  var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
+  if (window.__flexrigRemote) { window.__flexrigRemote.show(); return; }
+  if (window.top !== window) return;
+
+  var BASE = '/api/v1';
+  var LIGHT = '/api/v1';
+  var HIDE = { On: 1, PresetName: 1, PresetName2: 1, Colour: 1 };
+  var COMMON = /^(PreGain|PostGain|SltEQ.*|SltMix)$/;
+  var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false };
+  var host, root, el = {}, vp = null;
+
+  // ------------------------------------------------------------ device API (same address, /api/v1 only)
+  function ckPath(p) {
+    if (typeof p !== 'string' || p.indexOf('/Evil/') !== 0 || /(^|\/)\.\.?(\/|$)|[?#\\]/.test(p)) throw new Error('path');
+    return encodeURI(p);
+  }
+  function req(method, url, body) {
+    var t0 = Date.now(), o = { method: method, credentials: 'same-origin', cache: 'no-store' };
+    if (body !== undefined) { o.headers = { 'Content-Type': 'application/json' }; o.body = JSON.stringify(body); }
+    return fetch(url, o).then(function (r) {
+      S.ms = Date.now() - t0;
+      return r.text().then(function (t) {
+        var j = null;
+        try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+        if (!r.ok) { var x = new Error('HTTP ' + r.status); x.status = r.status; throw x; }
+        return j;
+      });
+    }, function () { var x = new Error('net'); x.status = 0; throw x; });
+  }
+  var api = {
+    get: function (p) { return req('GET', BASE + '/object-properties' + ckPath(p)); },
+    meta: function (p) { return req('GET', BASE + '/object-meta' + ckPath(p)); }
+  };
+
+  // ------------------------------------------------------------ values: 0~1 <-> device units
+  function num(x) { return typeof x === 'number' && isFinite(x) ? x : null; }
+  function xo(m) { return (m && (m['x-options'] || m.xOptions)) || {}; }
+  function lo(m) { return num(m.minimum != null ? m.minimum : m.min); }
+  function hi(m) { return num(m.maximum != null ? m.maximum : m.max); }
+  function algo(m) { var a = xo(m).normalizeAlgo; return a == null || a === '' ? 0 : +a; }
+  function kind(m) {
+    var x = xo(m);
+    if (!m) return 'text';
+    if (m.type === 'boolean') return 'bool';
+    if (x.strings && x.strings.length) return 'enum';
+    if (m.type === 'number') return 'num';
+    return 'text';
+  }
+  function toDisp(m, v) {
+    var a = algo(m), L = lo(m), H = hi(m);
+    if (num(v) === null || L === null || H === null) return null;
+    if (a === 0) return L + (H - L) * v;
+    if (a === 5) return L + (H - L) * v * v;
+    if (a === 6) return L > 0 && H > 0 ? L * Math.pow(H / L, v) : null;
+    if (a === 10) return v > 0.99 ? Infinity : (0.45 + v) / (1 - v);
+    return null;
+  }
+  function toNorm(m, d) {
+    var a = algo(m), L = lo(m), H = hi(m), v;
+    if (typeof d !== 'number' || isNaN(d) || L === null || H === null) return null;
+    if (a === 0 || a === 5) {
+      v = H === L ? 0 : (d - L) / (H - L);
+      if (a === 5) v = Math.sqrt(Math.max(0, v));
+    } else if (a === 6) {
+      if (!(L > 0 && H > 0 && H !== L && d > 0)) return null;
+      v = Math.log(d / L) / Math.log(H / L);
+    } else if (a === 10) {
+      v = d === Infinity ? 1 : (d - 0.45) / (1 + d);
+    } else return null;
+    return Math.min(1, Math.max(0, v));
+  }
+  function decs(g) {
+    var s = String(g), i = s.indexOf('.');
+    return !g || g >= 1 || i < 0 ? 0 : Math.min(3, s.length - i - 1);
+  }
+  function unit(m) { var x = xo(m); return x.unit || x.units || m.unit || ''; }
+  function fmt(m, v) {
+    var k = kind(m), x = xo(m), d, g, s;
+    if (k === 'bool') return v ? '켜짐' : '꺼짐';
+    if (k === 'enum') return x.strings[v] != null ? String(x.strings[v]) : String(v);
+    if (k !== 'num') return v == null ? '' : String(v);
+    d = toDisp(m, v);
+    if (d === Infinity) return '무한';
+    if (d === null) return num(v) === null ? '' : Math.round(v * 100) + '%';
+    g = +x.grid || 0;
+    if (g) s = (Math.round(d / g) * g).toFixed(decs(g));
+    else s = d.toFixed(Math.abs(d) >= 100 ? 0 : Math.abs(d) >= 10 ? 1 : 2);
+    if (/^-0(\.0+)?$/.test(s)) s = s.slice(1);
+    return s + (unit(m) ? ' ' + unit(m) : '');
+  }
+
+  // ------------------------------------------------------------ rig and chain
+  function names(a) {
+    var out = [], i;
+    if (!a || typeof a.length !== 'number') return out;
+    for (i = 0; i < a.length; i++) out.push(a[i] && typeof a[i] === 'object' ? String(a[i].name || a[i].Name || '') : String(a[i] == null ? '' : a[i]));
+    return out;
+  }
+  function isEmpty(n) { return !n || /^(empty( slot)?|none)$/i.test(n); }
+  function slotsOf(chain) {
+    var out = [], seen = {}, n, v, t, c;
+    for (n = 1; n <= 14; n++) {
+      v = chain['ModuleType' + n];
+      t = typeof v === 'string' ? v : (S.types && S.types[v]) || '';
+      if (isEmpty(t)) { out.push({ n: n, empty: true }); continue; }
+      c = seen[t] = (seen[t] || 0) + 1;
+      t = c > 1 ? t + ' ' + c : t;
+      out.push({ n: n, name: t, path: '/Evil/Engine/Patch/' + t.replace(/ /g, '_') });
+    }
+    return out;
+  }
+  function load() {
+    var t0 = Date.now();
+    if (!S.slots.length) status('기기 읽는 중');
+    return Promise.all([api.get('/Evil/Gui'), api.get('/Evil/API/Rigs'), S.types ? null : api.get('/Evil/API/Blocks'), api.get('/Evil/Engine/Patch/Chain')]).then(function (r) {
+      S.gui = r[0] || {};
+      S.rigs = r[1] || {};
+      if (r[2]) S.types = names(r[2].ModuleTypes);
+      S.slots = slotsOf(r[3] || {});
+      S.ms = Date.now() - t0;
+      drawChain();
+      status();
+      if (S.sel) openSlot(S.sel, true);
+    }, fail);
+  }
+
+  // ------------------------------------------------------------ screen (shadow DOM: the editor's styles stay out)
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function status(msg) {
+    var r = S.rigs || {}, g = S.gui || {};
+    el.st.textContent = msg || [r.loadedName || '(이름 없음)', g.DeviceName || 'Flex Prime', '연결됨 ' + S.ms + 'ms'].join(' · ') + (r.dirty ? ' · 저장 안 한 변경' : '');
+  }
+  function fail(e) {
+    var s = e && e.status;
+    status(s === 403 ? '기기의 HeadRush Remote가 꺼져 있음 · 기기 설정에서 켜고 다시 열기'
+      : s === 401 ? '기기에서 PIN 인증(Authorize with PIN)이 켜져 있음 · 끄고 다시 열기'
+      : s === 0 ? '기기에 연결 안 됨 · 폰과 기기가 같은 Wi-Fi인지 확인'
+      : '기기 응답 오류 ' + (s || (e && e.message) || ''));
+  }
+  function drawChain() {
+    var h = '', i, s;
+    for (i = 0; i < S.slots.length; i++) {
+      s = S.slots[i];
+      h += '<button type="button" class="ch' + (s.empty ? ' em' : '') + (S.sel === s.n ? ' on' : '') + '" data-slot="' + s.n + '" aria-label="' + s.n + '번 칸 ' + esc(s.empty ? '빈 칸' : s.name) + '">' + (s.empty ? '+' : esc(s.name)) + '</button>';
+    }
+    el.ch.innerHTML = h;
+  }
+  function openSlot(n, quiet) {
+    var s = S.slots[n - 1], my;
+    if (!s) return;
+    S.sel = n;
+    drawChain();
+    if (s.empty) { el.pn.innerHTML = '<p class="mu">' + n + '번 칸: 빈 칸</p>'; return; }
+    my = ++S.seq;
+    if (!quiet) el.pn.innerHTML = '<p class="mu">' + esc(s.name) + ' 읽는 중</p>';
+    Promise.all([S.meta[s.path] || api.meta(s.path), api.get(s.path)]).then(function (r) {
+      if (my !== S.seq) return;
+      S.meta[s.path] = r[0];
+      drawBlock(s, (r[0] && (r[0].properties || r[0])) || {}, r[1] || {});
+    }, function (e) {
+      if (my !== S.seq) return;
+      if (e && e.status === 404) el.pn.innerHTML = '<p class="mu">' + esc(s.name) + ': 기기 API에 이 블록이 없음 · 기기 화면에서 조정</p>';
+      else fail(e);
+    });
+  }
+  function rowHtml(k, m, v) {
+    var t = kind(m), h = '<div class="row" data-k="' + esc(k) + '"><div class="rl"><b>' + esc(k) + '</b>' + (GL[k] ? '<span class="gl">' + esc(GL[k]) + '</span>' : ''), i, x;
+    if (t === 'enum') {
+      h += '</div><select disabled aria-label="' + esc(k) + '">';
+      x = xo(m).strings;
+      for (i = 0; i < x.length; i++) h += '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + esc(x[i]) + '</option>';
+      return h + '</select></div>';
+    }
+    if (t === 'bool') return h + '</div><button type="button" class="tg' + (v ? ' on' : '') + '" disabled aria-pressed="' + !!v + '">' + fmt(m, v) + '</button></div>';
+    h += '<output>' + esc(fmt(m, v)) + '</output></div>';
+    if (t === 'num') h += '<div class="rc"><button type="button" disabled aria-label="' + esc(k) + ' 내리기">−</button><input type="range" min="0" max="1000" step="1" value="' + Math.round((num(v) || 0) * 1000) + '" disabled aria-label="' + esc(k) + '"><button type="button" disabled aria-label="' + esc(k) + ' 올리기">+</button></div>';
+    return h + '</div>';
+  }
+  function drawBlock(s, meta, v) {
+    var h = '', own = '', com = '', k, on = meta.On && kind(meta.On) === 'bool';
+    h += '<div class="bh"><h2>' + esc(s.name) + '</h2>' + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on" disabled aria-pressed="' + !!v.On + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + '</div>';
+    if (meta.Type) own += rowHtml('Type', meta.Type, v.Type);
+    for (k in meta) {
+      if (!meta.hasOwnProperty(k) || HIDE[k] || k === 'Type' || !meta[k] || typeof meta[k] !== 'object' || meta[k].type === 'object' || meta[k].type === 'array') continue;
+      if (COMMON.test(k)) com += rowHtml(k, meta[k], v[k]);
+      else own += rowHtml(k, meta[k], v[k]);
+    }
+    el.pn.innerHTML = h + own + (com ? '<h3>블록 공통</h3>' + com : '');
+  }
+
+  var CSS = ':host{all:initial}[hidden]{display:none!important}' +
+    '#frr{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;flex-direction:column;background:#0e0d0c;color:#f4f1ea;font:16px/1.5 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);word-break:keep-all}' +
+    '.hd{display:flex;align-items:center;gap:8px;padding:8px 16px 0}.hd b{flex:1;font-size:18px}' +
+    'button,select{font:inherit;color:inherit;min-height:44px;min-width:44px;border:0;border-radius:12px;background:#24221f;padding:0 14px;-webkit-tap-highlight-color:transparent}' +
+    'button:disabled,select:disabled,input:disabled{opacity:1}' +
+    '#frr-st{margin:4px 16px 0;color:#d8d3c9}.nt{margin:4px 16px 0;color:#aca69b}.nt a{color:#d8c8a2}' +
+    '#frr-ch{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;scrollbar-width:none;flex:none}#frr-ch::-webkit-scrollbar{display:none}' +
+    '.ch{flex:none;white-space:nowrap;font-weight:700}.ch.em{background:none;border:1px dashed #5a554d;color:#aca69b}.ch.on{background:#d8c8a2;color:#1c170e}' +
+    '#frr-pn{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 16px calc(24px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,244,222,.08)}' +
+    '.bh{display:flex;align-items:center;gap:8px;padding:10px 0}.bh h2{flex:1;margin:0;font-size:20px}h3{margin:18px 0 0;font-size:16px;color:#aca69b}' +
+    '.row{padding:10px 0;border-bottom:1px solid rgba(255,244,222,.08)}.rl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.gl{color:#aca69b}' +
+    'output{margin-left:auto;font-weight:700;color:#e5d8b8;font-variant-numeric:tabular-nums}' +
+    '.rc{display:flex;align-items:center;gap:8px;margin-top:6px}.rc input{flex:1;height:44px;margin:0;accent-color:#d8c8a2}' +
+    '.row select{width:100%;margin-top:6px}.tg{font-weight:700}.tg.on{background:#d8c8a2;color:#1c170e}.mu{color:#aca69b}' +
+    '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#d8c8a2;color:#1c170e;box-shadow:0 6px 20px rgba(0,0,0,.45)}';
+
+  function mount() {
+    if (host) return;
+    host = document.createElement('div');
+    host.id = '__flexrig_remote';
+    host.style.cssText = 'all:initial';
+    root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
+    root.innerHTML = '<style>' + CSS + '</style><button type="button" id="frr-open" data-a="open" hidden>리모컨</button>' +
+      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" hidden><div class="hd"><b>Flex Rig 리모컨</b><button type="button" data-a="close">닫기</button></div>' +
+      '<p id="frr-st" role="status"></p>' +
+      (/^\/api\/v1\/?$/.test(location.pathname) ? '' : '<p class="nt">공식 편집기 위 · 가벼운 주소가 빠름: <a href="' + LIGHT + '">headrushflexprime.local/api/v1</a></p>') +
+      '<div id="frr-ch"></div><div id="frr-pn"><p class="mu">블록을 누르면 값이 나옵니다</p></div></div>';
+    el.open = root.querySelector('#frr-open');
+    el.frr = root.querySelector('#frr');
+    el.st = root.querySelector('#frr-st');
+    el.ch = root.querySelector('#frr-ch');
+    el.pn = root.querySelector('#frr-pn');
+    root.addEventListener('click', function (ev) {
+      var t = ev.target.closest ? ev.target.closest('[data-slot],[data-a]') : null;
+      if (!t) return;
+      if (t.hasAttribute('data-slot')) return openSlot(+t.getAttribute('data-slot'));
+      var a = t.getAttribute('data-a');
+      if (a === 'open') show();
+      else if (a === 'close') hide();
+    });
+    document.documentElement.appendChild(host);
+    document.addEventListener('visibilitychange', function () { if (S.shown && document.visibilityState === 'visible') load(); });
+  }
+  function setViewport() {
+    var m = document.querySelector('meta[name=viewport]');
+    vp = { m: m, c: m ? m.getAttribute('content') : null };
+    if (!m) { m = document.createElement('meta'); m.name = 'viewport'; (document.head || document.documentElement).appendChild(m); vp.m = m; vp.added = true; }
+    m.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');
+  }
+  function restoreViewport() {
+    if (!vp) return;
+    if (vp.added) vp.m.parentNode && vp.m.parentNode.removeChild(vp.m);
+    else vp.m.setAttribute('content', vp.c);
+    vp = null;
+  }
+  function show() {
+    mount();
+    if (!S.shown) setViewport();
+    S.shown = true;
+    el.open.hidden = true;
+    el.frr.hidden = false;
+    return load();
+  }
+  function hide() {
+    S.shown = false;
+    el.frr.hidden = true;
+    el.open.hidden = false;
+    restoreViewport();
+  }
+  function button() { mount(); el.open.hidden = false; }
+
+  window.__flexrigRemote = { version: RV, show: show, hide: hide, api: api, toDisp: toDisp, toNorm: toNorm, fmt: fmt };
+  if (/^\/api\/v1\/?$/.test(location.pathname)) show();
+  else if (!/^\/(files|api)\//.test(location.pathname)) button();
+})();

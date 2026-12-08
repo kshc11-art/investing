@@ -71,6 +71,9 @@ W34 v0.19.0 refused storage (Safari private mode): the tab song opens for this v
     (a normal Safari tab), since a plain Playwright WebKit context refuses Blobs like a private tab
 W35 v0.19.0 tone compare (Rig > 점검): a 2 kHz boost comes back as an end-EQ band 3 peak, a brighter original as a band 4
     shelf; a second file picked while the first decodes still counts
+W36 v0.20.0 iPhone remote (web/flexrig.user.js) on a mock Flex Prime that keeps state: rig, device, 14 slots,
+    values in screen units (curves 0/5/6/10, position only when unknown), Korean meanings, no writes while reading,
+    403/401 messages, a button over the official editor
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -3353,6 +3356,265 @@ def w34(browser, kw):
     ctx.close()
 
 
+DEV = "http://headrushflexprime.local"
+REMOTE_FILE = os.path.join(ROOT, "web", "flexrig.user.js")
+
+
+def dev_num(lo, hi, grid=None, algo=None, unit=None):
+    """A number key as the device's object-meta schema gives it (S165: minimum/maximum, x-options normalizeAlgo/grid;
+    the unit field name is a guess, the remote shows it only when present)."""
+    xo = {}
+    if grid is not None:
+        xo["grid"] = grid
+    if algo is not None:
+        xo["normalizeAlgo"] = algo
+    if unit:
+        xo["unit"] = unit
+    return {"type": "number", "minimum": lo, "maximum": hi, "x-options": xo}
+
+
+DEV_BOOL = {"type": "boolean"}
+DEV_TYPES = ["Empty Slot", "Noise Gate", "Amp", "Cab", "Multi Chorus", "AIR Delay", "AIR Reverb", "ReValver Amp 2", "Tri Fuzz", "Sher'ff"]
+DEV_BLOCKS = {
+    # type name: (schema properties, default 0~1 values)
+    "Noise Gate": ({"On": DEV_BOOL, "Threshold": dev_num(-80, 0, 0.5, 0, "dB"), "Release": dev_num(1, 500, 1, 7, "ms")},
+                   {"On": True, "Threshold": 0.5, "Release": 0.5}),
+    "Amp": ({"On": DEV_BOOL, "Type": {"type": "integer", "minimum": 0, "maximum": 2, "x-options": {"strings": ["US Double Nrm", "Brit 800", "Jimmy OD"]}},
+             "GainA": dev_num(0, 100, 1), "Bass": dev_num(0, 100, 1), "Bright": DEV_BOOL, "PresetName": {"type": "string"}},
+            {"On": True, "Type": 1, "GainA": 0.3, "Bass": 0.6, "Bright": False, "PresetName": "Brit 800"}),
+    "Cab": ({"On": DEV_BOOL, "Type": {"type": "integer", "minimum": 0, "maximum": 1, "x-options": {"strings": ["1x12 Blue", "4x12 Green"]}}, "LowCut": dev_num(20, 2000, 1, 6, "Hz")},
+            {"On": True, "Type": 0, "LowCut": 0.2}),
+    "Multi Chorus": ({"On": DEV_BOOL, "Rate": dev_num(0.1, 10, 0.01, 6, "Hz"), "Depth": dev_num(0, 100, 1), "Mix": dev_num(0, 100, 1), "Width": dev_num(0, 10, None, 6)},
+                     {"On": False, "Rate": 0.5, "Depth": 0.4, "Mix": 0.35, "Width": 0.5}),
+    "AIR Delay": ({"On": DEV_BOOL, "Delay": dev_num(1, 4000, 1, 0, "ms"), "Feedback": dev_num(0, 100, 1), "Mix": dev_num(0, 100, 1)},
+                  {"On": True, "Delay": 0.095, "Feedback": 0.3, "Mix": 0.25}),
+    "AIR Reverb": ({"On": DEV_BOOL, "Time": dev_num(0.45, 100, 0.1, 10, "s"), "Mix": dev_num(0, 100, 1)},
+                   {"On": True, "Time": 0.3, "Mix": 0.2}),
+    "Tri Fuzz": ({"On": DEV_BOOL, "Sustain": dev_num(0, 100, 1)}, {"On": True, "Sustain": 0.5}),
+    "Sher'ff": ({"On": DEV_BOOL, "Drive": dev_num(0, 100, 1)}, {"On": True, "Drive": 0.5}),
+    # "ReValver Amp 2" is in ModuleTypes but has no object (S165: 404; writing it stopped the audio engine on a Core)
+}
+
+
+def dev_obj_name(chain, slot):
+    """Object name of the block in a chain slot: the type name, and "<name> 2" for its second copy (22 doc 2.1)."""
+    t = DEV_TYPES[chain[slot - 1]]
+    n = sum(1 for i in range(slot) if chain[i] == chain[slot - 1])
+    return t if n == 1 else "%s %d" % (t, n)
+
+
+def dev_state(rig="LEMON", names=None, chain=None):
+    chain = chain or [1, 2, 3, 4, 5, 6, 5, 0, 0, 0, 0, 0, 0, 0]
+    st = {"gui": {"AppVersion": "5.2.0.2a405ee", "DeviceName": "FLEX <i>PRIME</i>"},
+          "rigs": {"loadedID": 7, "loadedName": rig, "dirty": False, "rigNames": names if names is not None else ["CLEAN-01", rig, "YOU"]},
+          "chain": chain, "objs": {}, "log": [], "status": 200, "rename": None}
+    for s in range(1, 15):
+        dev_make(st, s)
+    return st
+
+
+def dev_make(st, slot):
+    """A block object with its default values for what the chain holds at that slot (a block put in resets to defaults)."""
+    t = DEV_TYPES[st["chain"][slot - 1]]
+    if t in DEV_BLOCKS:
+        meta, props = DEV_BLOCKS[t]
+        st["objs"][dev_obj_name(st["chain"], slot).replace(" ", "_")] = {"meta": {"type": "object", "properties": json.loads(json.dumps(meta))}, "props": dict(props)}
+
+
+def mock_dev(ctx, st):
+    """A stand-in for the Flex Prime's Remote API (S165 docs/api.md, MIT; Flex Prime 5.2): object-properties GET/PUT,
+    object-meta GET, object-method POST, no auth, no CORS. It keeps state, so a value written is read back."""
+    import urllib.parse as up
+    pre = {"/api/v1/object-properties": "props", "/api/v1/object-meta": "meta"}
+
+    def handle(route):
+        req = route.request
+        u = up.urlsplit(req.url)
+        path = up.unquote(u.path)
+        body = req.post_data if req.method in ("PUT", "POST") else None
+        st["log"].append((req.method, path, body))
+        js = lambda o, code=200: route.fulfill(status=code, content_type="application/json", body=json.dumps(o))
+        if path in ("/api/v1", "/api/v1/"):
+            return route.fulfill(status=200, content_type="application/json", body='{"api":"v1"}')
+        if path == "/":
+            return route.fulfill(status=200, content_type="text/html", body="<!doctype html><html><head><meta charset='utf-8'><title>HeadRush Remote</title></head><body><div id='app'>Mock Editor</div></body></html>")
+        if not path.startswith("/api/v1/"):
+            return route.fulfill(status=404, body="not found")
+        if st["status"] == 403:
+            return js({"desc": "DataModel: Web access temporarily disabled"}, 403)
+        if st["status"] == 401:
+            return js({"pairState": 0, "pairPin": "", "pairError": ""}, 401)
+        for p, kind in pre.items():
+            if path.startswith(p + "/"):
+                obj = path[len(p):]
+                if obj == "/Evil/Gui":
+                    target = {"props": st["gui"], "meta": {"type": "object", "properties": {}}}
+                elif obj == "/Evil/API/Rigs":
+                    target = {"props": st["rigs"], "meta": {"type": "object", "properties": {}}}
+                elif obj == "/Evil/API/Blocks":
+                    target = {"props": {"ModuleTypes": DEV_TYPES}, "meta": {"type": "object", "properties": {}}}
+                elif obj == "/Evil/Engine/Patch/Chain":
+                    props = {"ModuleType%d" % (i + 1): v for i, v in enumerate(st["chain"])}
+                    props["Routing"] = "S"
+                    target = {"props": props, "meta": {"type": "object", "properties": {}}}
+                elif obj.startswith("/Evil/Engine/Patch/") and obj[len("/Evil/Engine/Patch/"):] in st["objs"]:
+                    target = st["objs"][obj[len("/Evil/Engine/Patch/"):]]
+                else:
+                    return js({"desc": "no object " + obj}, 404)
+                if req.method == "GET":
+                    return js(target[kind])
+                if req.method == "PUT" and kind == "props":
+                    vals = json.loads(body or "{}")
+                    if obj == "/Evil/Engine/Patch/Chain":
+                        for k, v in vals.items():
+                            if k.startswith("ModuleType"):
+                                st["chain"][int(k[10:]) - 1] = int(v)
+                        for s in range(1, 15):
+                            dev_make(st, s)
+                    else:
+                        target["props"].update(vals)
+                        st["rigs"]["dirty"] = True
+                    return js({})
+                return js({"desc": "bad method"}, 405)
+        if path.startswith("/api/v1/object-method/") and req.method == "POST":
+            obj, _, meth = path[len("/api/v1/object-method"):].rpartition("/")
+            args = json.loads(body or "{}").get("arguments", [])
+            if obj == "/Evil/API/Rigs" and meth == "saveRigAs":
+                name = st["rename"] or args[0]
+                st["rigs"]["rigNames"].append(name)
+                st["rigs"]["loadedName"] = name
+                st["rigs"]["dirty"] = False
+                return js({"methodReturnValue": True})
+            if obj == "/Evil/API/Rigs" and meth == "saveRig":
+                st["rigs"]["dirty"] = False
+                return js({"methodReturnValue": True})
+            return js({"desc": "no method"}, 404)
+        return js({"desc": "not found"}, 404)
+
+    ctx.route(re.compile(r"^http://headrushflexprime\.local/"), handle)
+
+
+def remote_open(ctx, path="/api/v1", wait=True):
+    """Open a device page and run the remote file in it, as the Userscripts extension does."""
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(DEV + path)
+    page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+    if wait:
+        page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+    return page, errs
+
+
+def dev_writes(st):
+    return [x for x in st["log"] if x[0] in ("PUT", "POST")]
+
+
+def w36(browser, kw):
+    """v0.20.0: the iPhone remote (web/flexrig.user.js, 22 doc 3.2) against a mock Flex Prime that keeps state."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("flexbuild36", os.path.join(ROOT, "tools", "build.py"))
+    B = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(B)
+    src = open(REMOTE_FILE, encoding="utf-8").read()
+    head = src.split("// ==/UserScript==")[0]
+    ok(src.startswith("// ==UserScript==") and re.search(r"^// @match\s+http://headrushflexprime\.local/\*$", head, re.M)
+       and re.search(r"^// @version\s+%s$" % re.escape(B.VERSION), head, re.M) and "var RV = '%s';" % B.VERSION in src,
+       "W36 the file is a userscript for the device address with this build's version (%s)" % B.VERSION)
+    ok(all(ord(c) < 128 for c in head), "W36 the userscript header is ASCII")
+
+    # read: rig, device, 14 slots, values in screen units, no writes
+    st = dev_state()
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx)
+    stl = page.locator("#frr-st").inner_text()
+    ok("LEMON" in stl and "FLEX" in stl and "ms" in stl and page.locator("#frr i").count() == 0,
+       "W36 the status line shows the rig, the device (as text) and the answer time: %r" % stl)
+    ok(page.evaluate("window.__flexrigRemote && window.__flexrigRemote.version") == B.VERSION, "W36 the remote reports its version")
+    chips = [page.locator("#frr [data-slot='%d']" % i).inner_text().strip() for i in range(1, 15)]
+    ok(chips[:7] == ["Noise Gate", "Amp", "Cab", "Multi Chorus", "AIR Delay", "AIR Reverb", "AIR Delay 2"] and chips[7:] == ["+"] * 7,
+       "W36 14 slots with block names, the second copy as '<name> 2', empty slots as +: %s" % chips)
+
+    def open_slot(n):
+        page.locator("#frr [data-slot='%d']" % n).click()
+        page.wait_for_selector("#frr [data-k]", timeout=5000)
+        page.wait_for_timeout(100)
+
+    def row(k):
+        return page.locator("#frr [data-k='%s']" % k).inner_text()
+
+    open_slot(5)
+    ok("381 ms" in row("Delay") and "30" in row("Feedback"), "W36 AIR Delay: Delay 0.095 on 1~4000 ms reads 381 ms: %r" % row("Delay"))
+    ok("원음과 효과음의 비율" in row("Mix"), "W36 a key shows its Korean meaning from the glossary: %r" % row("Mix"))
+    ok(page.locator("#frr-pn").inner_text().count("켜짐") >= 1, "W36 the block's On state shows as 켜짐")
+    open_slot(4)
+    ok("1.00 Hz" in row("Rate"), "W36 Multi Chorus Rate (exponential 0.1~10, 0.5) reads 1.00 Hz: %r" % row("Rate"))
+    ok("꺼짐" in page.locator("#frr-pn").inner_text(), "W36 a block that is off shows 꺼짐")
+    open_slot(6)
+    ok("1.1 s" in row("Time"), "W36 AIR Reverb Time (reverb curve, 0.3) reads 1.1 s: %r" % row("Time"))
+    open_slot(2)
+    ok(page.locator("#frr [data-k='Type'] select").input_value() == "1" and "Brit 800" in row("Type") and "Jimmy OD" in row("Type"),
+       "W36 Amp Type is a list of model names with the device's choice selected")
+    ok("꺼짐" in row("Bright") and "30" in row("GainA"), "W36 Amp Bright reads as off, GainA as 30: %r %r" % (row("Bright"), row("GainA")))
+    ok(page.locator("#frr [data-k='PresetName']").count() == 0, "W36 the block's preset name is not a value row")
+    open_slot(1)
+    ok("50%" in row("Release") and "ms" not in row("Release") and "-40.0 dB" in row("Threshold"),
+       "W36 an unknown curve shows position only (Release %r), a linear dB key its value (%r)" % (row("Release"), row("Threshold")))
+    open_slot(7)
+    ok(any(x[1] == "/api/v1/object-properties/Evil/Engine/Patch/AIR_Delay_2" for x in st["log"]),
+       "W36 the second AIR Delay is read from AIR_Delay_2")
+    ok(not dev_writes(st), "W36 reading sends no PUT or POST: %s" % dev_writes(st)[:3])
+
+    # curves: screen value <-> 0~1 within one grid step, unknown curves give nothing
+    rt = page.evaluate("""() => { var R = window.__flexrigRemote, out = [];
+      function m(lo, hi, g, a) { return {type: 'number', minimum: lo, maximum: hi, 'x-options': {grid: g, normalizeAlgo: a}}; }
+      [[m(1, 4000, 1, 0), 0.095], [m(0, 100, 1, 5), 0.5], [m(0.1, 10, 0.01, 6), 0.73], [m(0.45, 100, 0.1, 10), 0.6], [m(20, 2000, 1, 6), 0.2]].forEach(function (c) {
+        var d = R.toDisp(c[0], c[1]); out.push(Math.abs(R.toDisp(c[0], R.toNorm(c[0], d)) - d) <= c[0]['x-options'].grid + 1e-9); });
+      out.push(R.toDisp(m(0.45, 100, 0.1, 10), 0.995) === Infinity);
+      out.push(R.toDisp(m(0, 10, 0.1, 6), 0.5) === null && R.toNorm(m(0, 10, 0.1, 6), 5) === null);
+      out.push(R.toDisp(m(1, 500, 1, 7), 0.5) === null);
+      out.push(Math.abs(R.toNorm(m(1, 4000, 1, 0), 381) - 0.0950237) < 1e-4);
+      return out; }""")
+    ok(all(x is True for x in rt), "W36 curves 0/5/6/10 go there and back within one step; exp from 0 and unknown curves give null: %s" % rt)
+
+    # coming back to the page reads again (a change made on the device shows)
+    st["chain"][7] = 8
+    dev_make(st, 8)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function("() => { var b = document.querySelector('#__flexrig_remote'); b = b && (b.shadowRoot || b).querySelector(\"[data-slot='8']\"); return b && b.textContent.indexOf('Tri Fuzz') >= 0; }", timeout=5000)
+    ok(True, "W36 back on the page, the chain is read again")
+    ok(not errs, "W36 no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # device answers: Remote off (403), PIN on (401)
+    for code, word in ((403, "HeadRush Remote"), (401, "PIN")):
+        st = dev_state()
+        st["status"] = code
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx, wait=False)
+        page.wait_for_function("w => { var b = document.querySelector('#__flexrig_remote'); b = b && (b.shadowRoot || b).querySelector('#frr-st'); return b && b.textContent.indexOf(w) >= 0; }", arg=word, timeout=5000)
+        ok(not dev_writes(st) and not errs, "W36 a %d answer says '%s' and writes nothing" % (code, word))
+        ctx.close()
+
+    # over the official editor: a button, not the panel; the editor stays
+    st = dev_state()
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx, "/", wait=False)
+    page.wait_for_selector("#frr-open", timeout=5000)
+    ok(page.locator("#frr").count() == 0 or not page.locator("#frr").is_visible(), "W36 on the official editor the remote waits behind a button")
+    page.locator("#frr-open").click()
+    page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+    ok("/api/v1" in page.locator("#frr").inner_text() and page.locator("#app").inner_text() == "Mock Editor",
+       "W36 opened over the editor it points to the light address and leaves the editor in place")
+    ok(page.evaluate("Object.keys(window).filter(function (k) { return /flexrig/i.test(k); })") == ["__flexrigRemote"],
+       "W36 one global name only")
+    ok(not errs, "W36 no page errors on the editor: %s" % errs[:3])
+    ctx.close()
+
+
 def main():
     names = "chromium,webkit"
     for a in sys.argv[1:]:
@@ -3418,6 +3680,7 @@ def main():
             w33(browser, kw)
             w34(browser, kw)
             w35(browser, kw)
+            w36(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
