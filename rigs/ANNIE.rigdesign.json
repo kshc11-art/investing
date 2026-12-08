@@ -1,6 +1,6 @@
 {
  "schema": "rigdesign/0.3",
- "version": "0.3.1",
+ "version": "0.4.0",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "ANNIE",
@@ -60,16 +60,6 @@
   },
   {
    "slot": 4,
-   "block": "Octaves Up",
-   "params": {
-    "OctaveA": 30,
-    "OctaveB": 0,
-    "Mix": 20
-   },
-   "role": "은은한 옥타브 겹침"
-  },
-  {
-   "slot": 5,
    "block": "Amp",
    "model": "65 BLACK PRINCE REV",
    "role": "작은 Fender 클린",
@@ -119,7 +109,7 @@
    ]
   },
   {
-   "slot": 6,
+   "slot": 5,
    "block": "Cab",
    "cab": "1X12 BLACK PANEL LUX",
    "mic": "RIBBON 121",
@@ -127,6 +117,13 @@
     "OnAxis": false
    },
    "role": "1x12"
+  },
+  {
+   "slot": 6,
+   "block": "Volume",
+   "params": {},
+   "role": "볼륨 페달 (EXP A) · 비브라토·딜레이·리버브 앞이라 줄여도 잔향 유지",
+   "note": "volume pedal (EXP A); before the vibrato and the time effects so swells keep tails (v0.21.7, GPT ANNIE v0.2.0)"
   },
   {
    "slot": 7,
@@ -137,7 +134,7 @@
     "Depth": 25,
     "Width": 50
    },
-   "role": "로파이 흔들림",
+   "role": "벌스 로파이 흔들림 (A1만)",
    "paramNotes": {
     "Rate": "v0.21.1: 원곡 벌스·아웃트로의 음높이 흔들림 2.7~3.7 Hz [측정] → 이 블록 최솟값 3.2 (범위 3.2~12)",
     "Depth": "원곡 벌스 흔들림 폭 약 31~38 cents(위아래 합) [측정]: 한 음을 길게 잡고 튜너가 ±15~19 cents 흔들리게 맞춤"
@@ -145,6 +142,19 @@
   },
   {
    "slot": 8,
+   "block": "Graphic EQ",
+   "params": {
+    "MidGain": 0,
+    "HiMidGain": 0,
+    "Gain": 1
+   },
+   "role": "A3 DREAM 음량 +1 dB (A2 BIG 대비, 음색은 그대로)",
+   "paramNotes": {
+    "Gain": "v0.21.7: A2·A3이 같은 Palace OD를 써서 A3 +3 dB(A2 +2) 차이를 이 블록으로 냄 (GPT ANNIE v0.2.0) · 딜레이·리버브 앞이라 바뀔 때 잔향이 끊기지 않음"
+   }
+  },
+  {
+   "slot": 9,
    "block": "Tape Echo",
    "params": {
     "Sync": true,
@@ -161,7 +171,7 @@
    }
   },
   {
-   "slot": 9,
+   "slot": 10,
    "block": "AIR Reverb",
    "params": {
     "Mode": "Room",
@@ -171,7 +181,7 @@
    "role": "공간"
   },
   {
-   "slot": 10,
+   "slot": 11,
    "block": "Para EQ",
    "preset": "ROOM-THR",
    "params": {
@@ -195,25 +205,27 @@
    "1": "O",
    "2": "O",
    "3": "X",
-   "4": "X",
+   "4": "O",
    "5": "O",
    "6": "O",
    "7": "O",
-   "8": "O",
+   "8": "X",
    "9": "O",
-   "10": "O"
+   "10": "O",
+   "11": "O"
   },
   "A2 BIG": {
    "1": "O",
    "2": "O",
    "3": "O",
-   "4": "X",
+   "4": "O",
    "5": "O",
    "6": "O",
    "7": "X",
-   "8": "O",
+   "8": "X",
    "9": "O",
-   "10": "O"
+   "10": "O",
+   "11": "O"
   },
   "A3 DREAM": {
    "1": "O",
@@ -222,10 +234,11 @@
    "4": "O",
    "5": "O",
    "6": "O",
-   "7": "O",
+   "7": "X",
    "8": "O",
    "9": "O",
-   "10": "O"
+   "10": "O",
+   "11": "O"
   }
  },
  "expression": {
@@ -233,6 +246,16 @@
   "rangeNote": "heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01",
   "pedals": {
    "A": {
+    "targets": [
+     {
+      "slot": 6,
+      "param": "Volume",
+      "heel": 0,
+      "toe": 100
+     }
+    ]
+   },
+   "B": {
     "targets": [
      {
       "slot": 7,
@@ -243,6 +266,7 @@
     ]
    }
   },
+  "note": "A = 볼륨 (힐 = 무음, 세 곡 모두 같음), 토 스위치로 B = 비브라토 깊이 (A1에서만 들림) · Advanced: B로 넘기면 볼륨은 최대로 남고, B를 쓴 뒤 A로 돌아오면 깊이가 60으로 남음 [공식] · Engage Tuner when Vol. is at 0% = Off",
   "savedPedal": "A"
  },
  "toneTargets": {
@@ -348,7 +372,7 @@
     "corr": 0.15,
     "notes": 111
    },
-   "note": "코드 스트로크, 벌스보다 배음이 많고 음높이 흔들림이 적음(5.4 cents) → 비브라토 끔과 맞음"
+   "note": "코드 스트로크, 벌스보다 배음이 많고 음높이 흔들림이 절반 (위아래 합 17 cents, 벌스 38) → 비브라토 끔과 맞음"
   },
   "A3 DREAM": {
    "src": "사용자 원곡 annie_full.mp3(201.0초)를 BS-Roformer SW로 분리, 74 BPM 격자(1마디가 0.37초에서 시작), 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 스테레오",
@@ -400,7 +424,7 @@
     "corr": -0.18,
     "notes": 69
    },
-   "note": "노래가 빠지고 기타가 앞으로(벌스 1보다 3.4 dB 큼) · 잔향 끝 감쇠가 느림(2.2 dB/s)"
+   "note": "노래가 빠지고 기타가 앞으로(벌스 1보다 3.4 dB 큼) · 잔향 끝 감쇠가 느림(2.2 dB/s) · 음높이 흔들림이 후렴과 같은 수준(위아래 합 18 cents) → 비브라토 끔 (v0.21.7)"
   }
  }
 }
