@@ -36,7 +36,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.19.0"
+VERSION = "0.20.0"
 DATE = "2026-12-07"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
@@ -1075,6 +1075,12 @@ def remote_text(D):
     return re.sub(r"var GL = \{[^\n]*\};", lambda m: "var GL = %s;" % gl, t, count=1)
 
 
+def remote_meta(text):
+    """web/flexrig.meta.js: the userscript header alone, which Userscripts reads at @updateURL to see a newer
+    @version (S169: the update URL ends in .meta.js)."""
+    return text.split("// ==/UserScript==")[0] + "// ==/UserScript==\n"
+
+
 def bookmarklet(js):
     """A javascript: URL that survives being pasted into a Safari bookmark: ASCII only (\\uXXXX inside the
     strings), indentation dropped, line breaks kept as %0A so // comments stay safe, % and # escaped."""
@@ -1331,6 +1337,7 @@ def main():
         r = os.path.relpath(f, ROOT).replace(os.sep, "/")
         md_texts[r] = outputs.get(r, readf(f))
     outputs["web/flexrig.user.js"] = remote_text(D)
+    outputs["web/flexrig.meta.js"] = remote_meta(outputs["web/flexrig.user.js"])
     html = build_web(D, md_texts, errors)
     if html is not None:
         outputs["web/index.html"] = html

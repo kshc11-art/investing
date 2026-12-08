@@ -6716,11 +6716,11 @@
       '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
       '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기 · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 실기 H-16)') + '</p>' +
       '<div class="card"><h3>한 번만: 설정 (Userscripts)</h3><ol class="snd-ol">' +
-      '<li>App Store에서 <b>Userscripts</b> 설치 (무료) → 앱을 한 번 열기 · 폴더를 고르라고 하면 그대로 확인</li>' +
-      '<li>설정 → 앱 → Safari → 확장 프로그램 → <b>Userscripts</b> 켜기</li>' +
-      '<li>Safari에서 <a href="' + esc(R.url || '') + '">설치 링크</a> 열기 → 주소창의 페이지 메뉴(가가 단추) → <b>Userscripts</b> → <b>Install</b> · 권한을 물으면 허용</li>' +
-      '<li>Safari 주소창에 <b>headrushflexprime.local/api/v1</b> → 페이지 메뉴 → Userscripts → 이 웹 사이트 <b>항상 허용</b></li></ol>' +
-      '<p class="small mut">새 판: Userscripts 앱의 업데이트 확인, 또는 설치 링크를 다시 열기</p></div>' +
+      '<li>App Store에서 <b>Userscripts</b> 설치 → 앱을 한 번 열기 (스크립트 폴더는 저절로 정해짐, 옛 판은 Set Userscripts Directory로 지정)</li>' +
+      '<li>설정 → Safari → 확장 프로그램 (iOS 18 이후: 설정 → 앱 → Safari → 확장 프로그램) → <b>Userscripts</b> 켜기</li>' +
+      '<li>Safari에서 <a href="' + esc(R.url || '') + '">설치 링크</a> 열기 → 주소창의 <b>가가</b> 단추 → <b>Userscripts</b> → 나온 설치 안내를 눌러 진행 · 권한을 물으면 허용</li>' +
+      '<li>Safari 주소창에 <b>headrushflexprime.local/api/v1</b> → <b>가가</b> 단추 → Userscripts → 이 웹 사이트 <b>항상 허용</b></li></ol>' +
+      '<p class="small mut">새 판: Userscripts 창(가가 단추)의 업데이트 목록에 보임 · 안 보이면 설치 링크를 다시 열기</p></div>' +
       '<div class="card"><h3>매일 쓰기</h3><ol class="snd-ol">' +
       '<li>기기 Wi-Fi 연결 · HeadRush Remote 켜기 · 아이폰은 같은 Wi-Fi (VPN 끔)</li>' +
       '<li>Safari에서 <b>headrushflexprime.local/api/v1</b> → 리모컨이 뜸 · 이 주소를 Safari <b>즐겨찾기</b>에 두면 한 번에</li>' +

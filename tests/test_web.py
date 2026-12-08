@@ -3501,6 +3501,9 @@ def w36(browser, kw):
        and re.search(r"^// @version\s+%s$" % re.escape(B.VERSION), head, re.M) and "var RV = '%s';" % B.VERSION in src,
        "W36 the file is a userscript for the device address with this build's version (%s)" % B.VERSION)
     ok(all(ord(c) < 128 for c in head), "W36 the userscript header is ASCII")
+    meta = open(os.path.join(ROOT, "web", "flexrig.meta.js"), encoding="utf-8").read()
+    ok(meta == head + "// ==/UserScript==\n" and "flexrig.meta.js" in head and re.search(r"^// @downloadURL\s+%s$" % re.escape(B.REMOTE_URL), head, re.M),
+       "W36 the update file is the same header (@updateURL .meta.js, @downloadURL the script)")
 
     # read: rig, device, 14 slots, values in screen units, no writes
     st = dev_state()
