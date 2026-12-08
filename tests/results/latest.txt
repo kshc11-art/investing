@@ -1,11 +1,11 @@
-# run_tests v0.20.2 log
-- time (UTC): 2026-12-08 10:30:47
+# run_tests v0.21.0 log
+- time (UTC): 2026-12-08 11:26:46
 - python: 3.13.18 on Linux-6.18.44-fc-v1362-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
-- fixtures: 65 generated in a temporary folder
-- web/index.html sha256: 7b8660526d27ac45bfb616184dc60072b9dd49029360c6da5b27868d48146e5f (2493897 bytes)
-- sources sha256: db50cf6e8959b9a1 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: fef9961
+- fixtures: 69 generated in a temporary folder
+- web/index.html sha256: 2e8131f3f6c8b6cb02f9f69201e1c6967d853f2c78d5f7754650bb7013f125af (2536045 bytes)
+- sources sha256: cb83981115d1d4f5 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
+- git HEAD: cc32de8 + uncommitted changes
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -73,6 +73,9 @@ T2 slot-string                                                PASS  exit=1 expec
 T2 split-no-switch                                            PASS  exit=1 expect=['E-R4'] got=['E-R4']
 T2 status-hw-no-evidence                                      PASS  exit=1 expect=['E-EVIDENCE'] got=['E-EVIDENCE']
 T2 tempo-mode                                                 PASS  exit=1 expect=['E-TEMPO-MODE'] got=['E-TEMPO-MODE']
+T2 tone-bands                                                 PASS  exit=1 expect=['E-TONE'] got=['E-TONE']
+T2 tone-feature                                               PASS  exit=1 expect=['E-TONE'] got=['E-TONE']
+T2 tone-scene                                                 PASS  exit=1 expect=['E-TONE'] got=['E-TONE']
 T2 variant-malformed                                          PASS  exit=1 expect=['E-VARIANT'] got=['E-VARIANT']
 
 ## T3 warn fixtures -> STATIC PASS WITH WARNINGS, exit 0, --strict exit 2
@@ -93,6 +96,7 @@ T4 hw-verified-with-evidence                                  PASS  exit=0 []
 T4 on-press-bank-a-only                                       PASS  exit=0 []
 T4 override                                                   PASS  exit=0 []
 T4 split-path                                                 PASS  exit=0 []
+T4 tone-target                                                PASS  exit=0 []
 T4 variant-declared                                           PASS  exit=0 []
 
 ## T5 external review counterexamples (v0.2.0 passed them silently)
@@ -112,15 +116,15 @@ T5 R12 split path without path switch                         PASS  exit=1 expec
 T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
 
 ## T6 build --check (generated files and cross-references)
-   # build v0.20.2
+   # build v0.21.0
    - rigs 10, songs 10, checks 82, troubles 35, tutorials 24, models 380
-   - generated regions 41, outputs 16, stale 0
-   - web/index.html 2493897 bytes
+   - generated regions 42, outputs 16, stale 0
+   - web/index.html 2536045 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
 T8 variant drift: LEMON-DT amp settings missing               PASS  LEMON-DT slot 7 differs from LEMON in ['settings'] but variant.slots does not list it
-T8 variant drift: LEMON-DT scene state changed                PASS  LEMON-DT scene A1 VERSE: slot 2 state differs from LEMON (not in variant.slots)
+T8 variant drift: LEMON-DT scene state changed                PASS  LEMON-DT scene A1 ARP: slot 2 state differs from LEMON (not in variant.slots)
 T8 tutorial step minFw format                                 PASS  tutorials.json F01: minFw '5.1' must look like 5.1.0
 T8 route id with '--' rejected                                PASS  web route: rig id 'BAD--ID' must be ASCII letters/digits/single hyphens
 T8 project data passes the same cross-checks                  PASS
@@ -130,15 +134,15 @@ T9 no sentence dash (table empty value and code comments allowed) PASS  0
 
 ## T7 web page in a headless browser
    ## chromium 158.0.8127.36
-     W1 checked 569 block states
+     W1 checked 473 block states
      W9 checked 372 distinct link targets
-     chromium: 3151 assertions
-   ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
+     chromium: 3074 assertions
+   ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_)
    
    engines: chromium
    
-   3151 assertions, 0 failed
+   3074 assertions, 0 failed
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
-- 88 checks, 88 PASS, 0 FAIL
+- 92 checks, 92 PASS, 0 FAIL

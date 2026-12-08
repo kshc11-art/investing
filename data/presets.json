@@ -137,8 +137,8 @@
     "PPTRange": "Normal"
    },
    "desc": "현악 패드",
-   "use": "LEMON B2",
-   "scope": "LEMON, LEMON-DT"
+   "use": "쓰는 Rig 없음 (v0.21.0에 LEMON에서 뺌: 리드가 현악 선율을 맡는 편곡) · 현악 패드 시험용",
+   "scope": ""
   },
   {
    "name": "STR-BOW",
@@ -149,8 +149,8 @@
     "Mode": "Slow"
    },
    "desc": "어택을 지워 활로 켜는 느낌",
-   "use": "LEMON B1 바이올린 선율",
-   "scope": "LEMON, LEMON-DT"
+   "use": "쓰는 Rig 없음 (v0.21.0에 LEMON에서 뺌: Attack 350 ms가 87 BPM 8분음표 345 ms와 같아 빠른 선율에 맞지 않음) · 느린 선율 시험용",
+   "scope": ""
   },
   {
    "name": "STR-HALL",
@@ -164,7 +164,7 @@
     "Tails": true
    },
    "desc": "현악 전용 홀",
-   "use": "LEMON B1·B2, CPU가 모자라면 가장 먼저 삭제",
+   "use": "LEMON A2·A3 현악 선율·솔로, CPU가 모자라면 가장 먼저 삭제",
    "scope": "LEMON, LEMON-DT"
   },
   {

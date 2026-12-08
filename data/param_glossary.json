@@ -2504,7 +2504,7 @@
     ],
     "where": "체인 맨 앞: 깨끗한 원음에서 음정 추적, 뒤에 앰프·공간계",
     "good": [
-     "Hybrid Synth(STR-PAD) → Hall, B2에서는 앰프·캐비넷을 꺼서 건너뜀 (v0.18.0): 현악 패드 (LEMON B2)",
+     "Hybrid Synth(STR-PAD) → Hall, 앰프·캐비넷을 꺼서 건너뜀: 현악 패드 (v0.18.0~v0.20.2 LEMON B2, 지금은 쓰는 Rig 없음)",
      "Hybrid Synth(MOTP-ARP, 1/16) → 공간계: 아르페지오 (MOTP A1)",
      "Kill Seq(Toggle +12) → TRI FUZZ → JCM800 (L10·MOTP A2)",
      "DB-33 Organ → Rotary: 오르간 + 회전 스피커 (L08)"

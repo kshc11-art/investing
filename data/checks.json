@@ -466,9 +466,9 @@
     },
     {
      "id": "H-21",
-     "t": "LEMON 현악 Scene 소리·CPU",
+     "t": "LEMON 리드 Scene 소리·CPU",
      "cells": [
-      "LEMON 현악 Scene (Autoswell 어택, Hybrid Synth 화음 추적, CPU)",
+      "LEMON A2 LEAD·A3 SOLO 리드 톤 (옥타브 선율이 끊기지 않고 이어지는지, 홀·딜레이 양, A1과 음량), CPU",
       "19 S-10·S-11"
      ]
     },
@@ -716,17 +716,17 @@
     },
     {
      "id": "S-10",
-     "t": "신스 화음 추적·스웰·현악 음량",
+     "t": "리드 톤 서스테인·현악 홀 음량",
      "cells": [
-      "Hybrid Synth 화음 추적(지연·오음), Autoswell 어택 길이, 현악 Scene 음량",
-      "LEMON B1·B2"
+      "A2 LEAD 옥타브 선율 서스테인 (K Drive + Gray Comp), STR-HALL·Tape Echo 양, A3 SOLO 음량 (원곡은 베이스·드럼이 빠지는 구간)",
+      "LEMON A2·A3"
      ]
     },
     {
      "id": "S-11",
-     "t": "LEMON 14블록 CPU",
+     "t": "LEMON 12블록 CPU",
      "cells": [
-      "CPU: 14블록 LEMON (신스 + 리버브 2개) ≤ 85 % [추론: 안전 여유], 초과 시 STR-HALL → Stereo Doubler 순서로 삭제",
+      "CPU: 12블록 LEMON (A3에서 리버브 2개 + 더블러 동시) ≤ 85 % [추론: 안전 여유], 초과 시 STR-HALL → Stereo Doubler 순서로 삭제",
       "LEMON·LEMON-DT"
      ],
      "perRig": [

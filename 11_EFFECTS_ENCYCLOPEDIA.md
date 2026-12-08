@@ -1,6 +1,6 @@
-# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v0.20.2)
+# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v0.21.0)
 
-- 문서 버전: v0.20.2 (2026-12-08), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
+- 문서 버전: v0.21.0 (2026-12-08), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
 - 수록 모델: **119개** (이펙트 분류, 아래 표 행 수에서 계산), 파라미터 카탈로그가 있는 모델 118개
 - 필드 구분
   - 모델 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07]
@@ -927,7 +927,7 @@
 ### ELEVEN REVERB
 
 - Inspired by: Avid® Reverb One (Eleven Rack) · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: ASSASSIN, HYSTERIA, LEMON, LEMON-DT
-- 메모: 모드가 많은 리버브 (Concert Hall 등), LEMON 현악 홀
+- 메모: 모드가 많은 리버브 (Concert Hall 등), LEMON A2·A3 현악 홀
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1573,8 +1573,8 @@
 
 ### Hybrid Synth
 
-- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT, MOTP
-- 메모: 기타 → 신스, 아르페지에이터(4.0.0~), LEMON 현악 패드, MOTP 아르페지오
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: MOTP
+- 메모: 기타 → 신스, 아르페지에이터(4.0.0~), MOTP 아르페지오 (LEMON 현악 패드는 v0.21.0에 뺌)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|
@@ -1771,8 +1771,8 @@
 
 ### Autoswell
 
-- Inspired by: Digitech® Crescendo · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT
-- 메모: 자동 볼륨 스웰, 바이올린처럼 어택 제거 (LEMON B1)
+- Inspired by: Digitech® Crescendo · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: 자동 볼륨 스웰, 바이올린처럼 어택 제거 (느린 선율용 STR-BOW, LEMON B1은 v0.21.0에 뺌)
 - 원본: Crescendo Auto Swell 계열 (확인된 같은 이름 제품은 TC Electronic Crescendo) [추론], 피킹 어택을 지우고 음량을 서서히 올려 바이올린 같은 볼륨 스웰을 자동으로 만듦 (S156, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |

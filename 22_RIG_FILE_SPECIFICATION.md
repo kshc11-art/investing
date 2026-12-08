@@ -1,6 +1,6 @@
 # 22_RIG_FILE_SPECIFICATION: Rig 파일 구조·전송 경로 조사
 
-- 문서 버전: v0.1.0 (2026-11-28), v0.20.2 개정 (2026-12-08, 3.2장 첫 실기: JSON 주소에서 뜸, Safari ≡ 메뉴, Slt 키는 블록 공통), v0.20.1 개정 (2026-12-08, 3.2장 리모컨 다듬기·JSON 주소·HTTPS 우선), v0.20.0 개정 (2026-12-08, 3.2장 첫 판: 아이폰 리모컨, 3.1장 점검 은퇴), v0.18.0 개정 (2026-12-07, 4.1장 실기 결과: 웹 .rig가 기기에서 열림, 2.2장 앰프 Gain → GainA), v0.17.1 개정 (2026-12-07, 3.1장 점검 보강: 이미 열린 연결·단계 표시·가벼운 페이지, 3.2장 리모컨 설계), v0.17.0 개정 (2026-12-07, 3.1장 Wi-Fi 점검 책갈피), v0.16.0 개정 (2026-12-07, 2.2장 웹 생성기 규칙, TST-RT-02, 스위치 6개 정정), v0.15.8 개정 (2026-12-07, 2.1장 Prime .rig 실제 구조, TST-RT-01), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분, 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
+- 문서 버전: v0.1.0 (2026-11-28), v0.21.0 개정 (2026-12-08, 6장 원곡 비교 결과를 Rig에 넣는 형식: rigpatch/0.1, TST 사본, 음색 지문, 리앰핑), v0.20.2 개정 (2026-12-08, 3.2장 첫 실기: JSON 주소에서 뜸, Safari ≡ 메뉴, Slt 키는 블록 공통), v0.20.1 개정 (2026-12-08, 3.2장 리모컨 다듬기·JSON 주소·HTTPS 우선), v0.20.0 개정 (2026-12-08, 3.2장 첫 판: 아이폰 리모컨, 3.1장 점검 은퇴), v0.18.0 개정 (2026-12-07, 4.1장 실기 결과: 웹 .rig가 기기에서 열림, 2.2장 앰프 Gain → GainA), v0.17.1 개정 (2026-12-07, 3.1장 점검 보강: 이미 열린 연결·단계 표시·가벼운 페이지, 3.2장 리모컨 설계), v0.17.0 개정 (2026-12-07, 3.1장 Wi-Fi 점검 책갈피), v0.16.0 개정 (2026-12-07, 2.2장 웹 생성기 규칙, TST-RT-02, 스위치 6개 정정), v0.15.8 개정 (2026-12-07, 2.1장 Prime .rig 실제 구조, TST-RT-01), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분, 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
 - 결론: **실제 Flex Prime에서 내보낸 원본 .rig 파일이 아직 없어 완성 Rig 파일은 만들지 않음**
 - 대신 이 저장소의 `rigs/*.rigdesign.json`(설계 파일)과 `tools/validate_rigdesign.py`(정적 검증)를 먼저 구축
 - v0.15.8 개정 (2026-12-07): HeadRush **Prime**에서 만든 공개 .rig 2개 [S163]로 형식을 풀었음 → 2.1장. Flex Prime이 같은 파일을 Dropbox로 받는지는 기기 시험 1번(TST-RT-01)으로 확인
@@ -309,3 +309,46 @@
 - NAM·IR·Clone 파일은 Rig 안에 들어가지 않고 이름(경로)으로 참조됨, Gigboard 파일의 IR 문자열, Core API의 `IRName`·`CloneName`·`ReverbFile` [커뮤니티 S12·S13] → Rig만 옮기면 소리가 달라짐: IR이 없으면 IR 블록에 빨간 "?"가 뜨고 기본 IR로 대체되지 않음 → `Impulse Responses > User`에 넣고 블록에서 다시 고른 뒤 Rig 저장 [공식 S74], Cloud·포럼에 Rig를 올린 사람에게 IR 배포 권한이 없을 수 있음 [공식 S74]
 - Cloud는 5.1.0부터 NAM을 Rig에 포함해 공유 가능 [공식 S03] → Cloud 경로는 NAM 누락 위험이 상대적으로 낮음 [추론], IR·클론이 함께 묶이는지는 문서에 없음
 - TONE3000 캡처는 제작자 배포 조건이 있으므로 저장소에 올리지 않고 이름·링크만 기록 [커뮤니티 S14 관행 참고]
+
+## 6. 원곡 비교 결과를 Rig에 넣는 형식 (v0.21.0)
+
+- 흐름: 웹 Rig 화면 "원곡과 비교"(10 문서 3.5) → 파라미터 후보 → **일부 보정 JSON** 또는 **시험용 .rig** → 기기에서 원래 Rig와 바꿔 들어 봄 → 좋으면 사람이 rigdesign을 고치고 버전을 올림
+- 원래 Rig 파일과 rigdesign은 자동으로 바뀌지 않음: 모든 후보는 `UNVERIFIED`, 파일 전체는 `HARDWARE TEST REQUIRED`
+
+### 6.1 rigpatch/0.1 (일부 보정 JSON)
+
+| 키 | 내용 |
+|---|---|
+| schema | `"rigpatch/0.1"` |
+| rig · rigdesignVersion | 대상 Rig와 그때 rigdesign 버전: 버전이 다르면 적용하지 않음 (from 값이 달라졌을 수 있음) |
+| scene · strength | 비교한 Scene, 바꾸는 폭 0.3 / 0.5 / 1 (후보 폭에 곱함) |
+| created · app | 만든 시각(ISO), 웹 매뉴얼 버전 |
+| basis.reference | 원곡 파일 `{name, start_s, length_s, channels}` 또는 곡 목표값 `{target, src}` |
+| basis.recording · align | 내 녹음 `{name, start_s, length_s, channels}`, 맞춘 시차 `{lag, score}` (원곡 파일일 때) |
+| basis.features | 차이가 난 항목만 `{reference, mine}` (centroid, rolloff, flat, attack, decay, tail, punch, even, width, corr) |
+| changes[] | 파라미터: `{slot, block, param, from, to, unit, reason, affectsScenes, verification}` · Scene 상태: `{slot, block, scene, state: {from, to}, reason, affectsScenes, verification}` |
+| notes · status | Rig 값으로 못 맞추는 차이(연주·픽업·녹음 방식) 안내, `"HARDWARE TEST REQUIRED"` |
+
+- affectsScenes: 같은 블록을 쓰는 다른 Scene 이름. 블록 파라미터는 Scene마다 따로 저장되지 않으므로 한 Scene을 맞추면 다른 Scene도 바뀜 [공식 S01, 15 문서]
+- 리모컨(3.2장)이 이 파일을 받을 때 지킬 것 [설계안]: 기기 현재 값이 from과 같을 때만 보냄, 다르면 멈춤 · 되돌리기용으로 from을 남김 · Scene 상태는 해당 Scene에서만 · 보낸 뒤 사용자가 기기에서 저장
+
+### 6.2 시험용 .rig (TST 사본)
+
+- 웹이 rigdesign을 복사해 changes를 적용하고 이름을 `TST-<Rig>`로 바꿔 2.2장 생성기로 저장 (예: TST-LEMON.rig)
+- 원래 Rig 이름을 덮지 않으므로 기기에 두 Rig를 나란히 두고 번갈아 들어 볼 수 있음, toneTargets는 사본에서 뺌
+- 판정: S-09(원곡과 청취), S-03(Scene 전환), CPU (H-21 등 Rig별 점검)
+
+### 6.3 음색 지문 (설계만, 데이터 파일은 만들지 않음)
+
+- 지금은 rigdesign의 `toneTargets`가 곡별 지문 역할 (19 문서 1.7): Scene 이름 → `{src, section, length_s, use, bands, features, note}`
+  - bands: 22칸(80 Hz~10 kHz, 1/3옥타브, 250 Hz~2 kHz 중앙값 기준 dB), features: 10 문서 3.5와 같은 항목, use: 비교에 쓸 항목
+  - 검사: `tools/validate_rigdesign.py` E-TONE (Scene이 있는지, 22칸, 항목 이름)
+- 규칙: 같은 분석기(`FLEXAPP.tone.spec`)로 잰 숫자만, 원곡·분리 음원 파일과 스펙트럼 원본은 넣지 않음 (저작권), src에 분리 도구·구간·채널·날짜
+- 곡이 늘어 지문끼리 비교할 일이 생기면 그때 따로 파일로 뺌 [추론: 대역 거리로 비슷한 원곡 Scene 찾기]
+
+### 6.4 리앰핑 (가능성 검토)
+
+- 기기 기능: USB Audio에서 Flex → 컴퓨터 3·4채널은 효과 없는 기타, 컴퓨터 → Flex 3채널이 리앰프 입력, USB Mode = Reamp [공식 S01 4.15.2, 07 문서]
+- 할 수 있는 것: PC·DAW로 한 번 연주를 DI(3채널)와 처리음(1·2채널)으로 같이 녹음 → 같은 DI를 원래 Rig와 TST 사본에 다시 넣어 처리음끼리 비교 → 연주 차이 없이 Rig 차이만 들림
+- 하지 않는 것: 웹에서 리앰프를 자동으로 되풀이하는 기능. PC가 필요하고, 브라우저에서 USB 출력 3채널을 고르는 방법과 기기 제어가 확인되지 않음 [추론], 아이폰 USB 오디오는 H-32
+

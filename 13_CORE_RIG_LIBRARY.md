@@ -17,7 +17,7 @@
 
 - 처음에는 CORE-ALT-LITE로 3 Scene 운용을 익히고, 곡이 늘면 -6 또는 곡별 Rig로 확장 [추론]
 - **주의: Footswitch Function은 전역 설정** (Global Settings > General) [공식 S01 4.19.1]
-  - On Press로 바꾸면 모든 Rig에서 Hold가 사라짐 → LEMON·HYSTERIA 등 Bank B를 쓰는 Rig의 B 뱅크에 갈 수 없음
+  - On Press로 바꾸면 모든 Rig에서 Hold가 사라짐 → YOU·HYSTERIA·MOTP 등 Bank B를 쓰는 Rig의 B 뱅크에 갈 수 없음 (LEMON은 v0.21.0부터 Bank A만)
   - 합주 당일 쓸 Rig들이 모두 3 Scene 이하일 때만 On Press
 
 ## 2. CORE-ALT-LITE: 3 Scene 직접 전환 (On Press)

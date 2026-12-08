@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""validate_rigdesign.py v0.3.0 - static checks for *.rigdesign.json files.
+"""validate_rigdesign.py v0.3.1 - static checks for *.rigdesign.json files.
 
 This does NOT create or read HeadRush .rig files. It checks the project's own
 rig design files against the project databases:
@@ -33,7 +33,7 @@ import os
 import re
 import sys
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 # code -> (stage, meaning). Kept here so the 22 and 25 docs can cite codes.
 CODES = {
@@ -65,6 +65,7 @@ CODES = {
     "E-BPM-RANGE": ("SCHEMA", "bpm is zero or negative"),
     "E-FS": ("SCHEMA", "footswitch section has an unknown value"),
     "E-EXP-TYPE": ("SCHEMA", "expression section has the wrong type"),
+    "E-TONE": ("SCHEMA", "toneTargets malformed (scene, 22 bands, features, use)"),
     "E-NAME": ("CATALOG", "block name not in the official list or the catalog"),
     "W-NAME-NOCAT": ("CATALOG", "documented block without catalog entry, parameters unchecked"),
     "E-CATEGORY": ("CATALOG", "model/cab/mic name is from another category"),
@@ -98,7 +99,10 @@ CODES = {
 }
 
 TOP_KEYS = {"schema", "version", "status", "values", "rig", "title", "path", "footswitch", "savedScene",
-            "tempo", "tuning", "role", "io", "blocks", "scenes", "expression", "note", "variant", "evidence"}
+            "tempo", "tuning", "role", "io", "blocks", "scenes", "expression", "note", "variant", "evidence", "toneTargets"}
+# v0.3.1: toneTargets = per scene, what the web tone analyzer measured on the original (22 doc 3.4)
+TONE_USE = ("bands", "bright", "dens", "attack", "decay", "tail", "punch", "even", "stereo")
+TONE_FEATURES = ("centroid", "rolloff", "flat", "attack", "decay", "tail", "punch", "even", "width", "corr", "rms", "notes")
 REQUIRED_TOP = ("rig", "path", "tempo", "blocks", "scenes")
 PATHS = ("Straight", "Middle Split 3-4-3", "Middle Split 5-3-3", "Middle Split 7-2-3", "Immediate Split")
 CONTROLS = ("scene", "manual", "auto-engage")
@@ -308,6 +312,7 @@ def validate(path, db):
     check_scenes(d, blocks, slots, split, r)
     check_tempo(d.get("tempo"), r)
     check_expression(d.get("expression"), blocks, db["catalog"], r)
+    check_tone(d.get("toneTargets"), d.get("scenes") if isinstance(d.get("scenes"), dict) else {}, r)
     check_meta(d, r)
     check_firmware(d, blocks, db, r)
     return rig, r
@@ -619,6 +624,33 @@ def check_tempo(t, r):
         r.add("E-BPM-RANGE", "bpm %g must be positive" % bpm)
     elif not 20 <= bpm <= 300:
         r.add("W-BPM", "bpm %g outside the project sanity range 20..300 (device range not documented)" % bpm)
+
+
+def check_tone(tt, scenes, r):
+    """toneTargets: {scene: {bands: 22 numbers, features: {name: number|null}, use: [...], src, section, ...}}."""
+    if tt is None:
+        return
+    if not isinstance(tt, dict):
+        r.add("E-TONE", "toneTargets must be an object")
+        return
+    for sc, t in tt.items():
+        if sc not in scenes:
+            r.add("E-TONE", "toneTargets %r is not a scene" % sc)
+        if not isinstance(t, dict):
+            r.add("E-TONE", "toneTargets %r must be an object" % sc)
+            continue
+        b = t.get("bands")
+        if not (isinstance(b, list) and len(b) == 22 and all(is_num(x) for x in b)):
+            r.add("E-TONE", "toneTargets %r: bands must be 22 numbers (80 Hz~10 kHz, 1/3 octave)" % sc)
+        f = t.get("features")
+        if not isinstance(f, dict) or any(k not in TONE_FEATURES or not (x is None or is_num(x)) for k, x in f.items()):
+            r.add("E-TONE", "toneTargets %r: features must map %s to numbers or null" % (sc, "/".join(TONE_FEATURES)))
+        u = t.get("use")
+        if not (isinstance(u, list) and u and all(x in TONE_USE for x in u)):
+            r.add("E-TONE", "toneTargets %r: use must list some of %s" % (sc, "/".join(TONE_USE)))
+        for k in ("src", "section"):
+            if not isinstance(t.get(k), str) or not t.get(k):
+                r.add("E-TONE", "toneTargets %r: %s must say where the values come from" % (sc, k))
 
 
 def check_expression(exp, blocks, catalog, r):

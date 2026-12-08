@@ -1,6 +1,6 @@
 {
  "schema": "rigdesign/0.3",
- "version": "0.3.0",
+ "version": "0.4.0",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "LEMON-DT",
@@ -11,12 +11,12 @@
   "fs3Hold": "Tuner",
   "note": "Global Settings > General 공통 설정 (전 Rig 같음) · FS2 길게 = Bank A/B, FS3 길게 = 튜너 [공식 S01 4.19.1]"
  },
- "savedScene": "A1 VERSE",
+ "savedScene": "A1 ARP",
  "tempo": {
   "mode": "Fixed",
   "bpm": 87
  },
- "role": "main/lead guitar; Bank B covers the string parts",
+ "role": "lead guitar of the two-guitar band arrangement (tab v0.3.6): clean high arpeggio (A1), string line in the choruses (A2), bridge violin solo (A3); the rhythm guitar plays the piano chords and the chorus drive",
  "blocks": [
   {
    "slot": 1,
@@ -38,7 +38,7 @@
     "Sustain": 40,
     "Level": 50
    },
-   "role": "클린 아르페지오 균일화"
+   "role": "아르페지오 균일화, 현악 선율 서스테인"
   },
   {
    "slot": 3,
@@ -54,52 +54,6 @@
    "role": "저역 정리"
   },
   {
-   "slot": 4,
-   "block": "Hybrid Synth",
-   "preset": "STR-PAD",
-   "params": {
-    "Octave": "+/-0",
-    "Setup": "Detune 1",
-    "Shape": "Super Saw 1",
-    "Noise": 0,
-    "Attack": 55,
-    "Release": 60,
-    "DryVol": 0,
-    "SynthVol": 80,
-    "VolTrack": 60,
-    "MaxNoteVol": 100,
-    "Stereo": true,
-    "FilterMode": "12dB",
-    "Highpass": 150,
-    "Cutoff": 45,
-    "Reso": 10,
-    "Keytrack": 50,
-    "Amptrack": 30,
-    "FiltAtt": 2,
-    "FiltDec": 5,
-    "FiltSus": 70,
-    "FiltRel": 50,
-    "FiltDepth": 25,
-    "ArpOn": false,
-    "PPTMono": "Poly",
-    "PPTRange": "Normal"
-   },
-   "note": "string pad (B2); B2 turns the amp and cab off so the synth reaches the output without the guitar speaker cutting its top end; polyphonic tracking quality and the B2 level are HARDWARE TEST REQUIRED",
-   "role": "현악 패드 (B2) · 기타 화음을 신스 현악으로 · B2는 앰프·캐비넷을 꺼서 기타 스피커가 현악 고음을 깎지 않게"
-  },
-  {
-   "slot": 5,
-   "block": "Autoswell",
-   "preset": "STR-BOW",
-   "params": {
-    "Threshold": 30,
-    "Attack": 350,
-    "Mode": "Slow"
-   },
-   "note": "removes the pick attack for a bowed violin line (B1)",
-   "role": "바이올린 선율 (B1) · 피크 어택을 지워 활로 켜는 느낌"
-  },
-  {
    "slot": 6,
    "block": "K Drive",
    "params": {
@@ -107,13 +61,13 @@
     "Tone": 55,
     "Level": 60
    },
-   "role": "후렴 가벼운 크런치"
+   "role": "A2·A3 현악 선율·솔로: 가벼운 드라이브로 음을 길게 (리드 톤)"
   },
   {
    "slot": 7,
    "block": "Amp",
    "model": "64 BLACK LUX NORM",
-   "role": "맑은 클린",
+   "role": "맑은 클린 (A2·A3는 K Drive가 살짝 밀어 줌)",
    "settings": [
     {
      "label": "Gain",
@@ -179,7 +133,7 @@
    "advanced": {
     "OutputGain_dB": -1
    },
-   "role": "후렴 좌우 확장 (원곡 L/R 2트랙 대체), 현악 Scene 폭"
+   "role": "A2·A3: 현악처럼 좌우로 넓게 (원곡 현악 좌우 상관 0.4)"
   },
   {
    "slot": 10,
@@ -198,7 +152,7 @@
     "Mix": 12,
     "Tails": true
    },
-   "role": "간주·여린 구간, 바이올린 선율 잔향"
+   "role": "A2·A3 현악 선율 잔향 (1/8 = 345 ms)"
   },
   {
    "slot": 12,
@@ -208,7 +162,7 @@
     "Mix": 15,
     "Tails": true
    },
-   "role": "기본 공간"
+   "role": "A1 기본 공간 · A3는 홀과 함께 (악기가 빠지는 브리지 솔로)"
   },
   {
    "slot": 13,
@@ -222,8 +176,8 @@
     "Mix": 25,
     "Tails": true
    },
-   "note": "strings only; first block to remove if CPU is too high",
-   "role": "현악 전용 홀 · CPU가 모자라면 가장 먼저 삭제"
+   "note": "string line and solo (A2, A3); first block to remove if CPU is too high",
+   "role": "A2·A3 현악 홀 · CPU가 모자라면 가장 먼저 삭제"
   },
   {
    "slot": 14,
@@ -237,12 +191,10 @@
   }
  ],
  "scenes": {
-  "A1 VERSE": {
+  "A1 ARP": {
    "1": "O",
    "2": "O",
    "3": "O",
-   "4": "X",
-   "5": "X",
    "6": "X",
    "7": "O",
    "8": "O",
@@ -253,45 +205,25 @@
    "13": "X",
    "14": "O"
   },
-  "A2 CHORUS": {
+  "A2 LEAD": {
    "1": "O",
    "2": "O",
    "3": "O",
-   "4": "X",
-   "5": "X",
    "6": "O",
    "7": "O",
    "8": "O",
    "9": "O",
    "10": "O",
-   "11": "X",
-   "12": "O",
-   "13": "X",
-   "14": "O"
-  },
-  "A3 SOFT": {
-   "1": "O",
-   "2": "O",
-   "3": "O",
-   "4": "X",
-   "5": "X",
-   "6": "X",
-   "7": "O",
-   "8": "O",
-   "9": "X",
-   "10": "O",
    "11": "O",
-   "12": "O",
-   "13": "X",
+   "12": "X",
+   "13": "O",
    "14": "O"
   },
-  "B1 STR-LINE": {
+  "A3 SOLO": {
    "1": "O",
    "2": "O",
    "3": "O",
-   "4": "X",
-   "5": "O",
-   "6": "X",
+   "6": "O",
    "7": "O",
    "8": "O",
    "9": "O",
@@ -299,38 +231,6 @@
    "11": "O",
    "12": "O",
    "13": "O",
-   "14": "O"
-  },
-  "B2 STR-PAD": {
-   "1": "O",
-   "2": "O",
-   "3": "O",
-   "4": "O",
-   "5": "X",
-   "6": "X",
-   "7": "X",
-   "8": "X",
-   "9": "O",
-   "10": "O",
-   "11": "X",
-   "12": "O",
-   "13": "O",
-   "14": "O"
-  },
-  "B3 GTR-CLEAN": {
-   "1": "O",
-   "2": "O",
-   "3": "O",
-   "4": "X",
-   "5": "X",
-   "6": "X",
-   "7": "O",
-   "8": "O",
-   "9": "X",
-   "10": "O",
-   "11": "X",
-   "12": "O",
-   "13": "X",
    "14": "O"
   }
  },
