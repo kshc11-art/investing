@@ -2914,6 +2914,37 @@ def w32(browser, kw, R):
     page.wait_for_timeout(150)
     ok(page.evaluate("localStorage.getItem('flexrig.aitones')") in (None, "[]"), "W32 the text-Gain tone is deleted again")
     go(page, "#ai")
+    # v0.20.1 (deferred since v0.18.0): a B-side Gain on an amp without doubling never lands on the A key, it is
+    # listed for the device; with switch doubling the same setting goes to GainA2
+    for dbl in (False, True):
+        g4 = json.loads(json.dumps(ex))
+        g4["rig"] = "B GAIN %d" % dbl
+        a4 = g4["blocks"][amp_i]
+        a4["params"] = {k: v for k, v in (a4.get("params") or {}).items() if k != "GainA"}
+        # B first: with A first, "the design set this key itself" would hide a B value written to GainA
+        a4["settings"] = [{"label": "Gain", "side": "B", "value": 70}, {"label": "Gain", "value": 40}]
+        if dbl:
+            a4["doubling"] = "switch"
+        else:
+            a4.pop("doubling", None)
+        page.fill("#aibox", json.dumps(g4, ensure_ascii=False))
+        page.click("[data-aicheck]")
+        page.wait_for_timeout(200)
+        v4 = page.inner_text("#view")
+        ok(page.evaluate("location.hash").startswith("#ai--T"), "W32 B-side Gain tone (doubling %s) is saved: %r" % (dbl, page.inner_text("#aimsg")[:120] if page.locator("#aimsg").count() else ""))
+        with page.expect_download() as dl:
+            page.click("[data-rigsave]")
+        amp4 = rig_open(open(dl.value.path(), encoding="utf-8").read())["patch"]["children"]["Amp"]["children"]
+        if dbl:
+            ok(amp4.get("GainA") == {"type": 0, "value": 40} and amp4.get("GainA2") == {"type": 0, "value": 70},
+               "W32 switch doubling: Gain 40 → GainA, B-side Gain 70 → GainA2 (%r %r)" % (amp4.get("GainA"), amp4.get("GainA2")))
+        else:
+            ok(amp4.get("GainA") == {"type": 0, "value": 40} and "GainA2" not in amp4 and "B쪽 Gain 70" in v4 and "내부 키 미확인" in v4,
+               "W32 no doubling: B-side Gain 70 stays off GainA (%r) and is listed for the device" % amp4.get("GainA"))
+        page.click("[data-aidel]")
+        page.click("[data-aidel]")
+        page.wait_for_timeout(150)
+        go(page, "#ai")
     # an explicit GainA beats the guessed Gain setting: the final AI tone below carries both (30 kept)
     ex["blocks"][amp_i]["settings"] = [{"label": "Gain", "value": 40}]
     ex["rig"] = "따뜻한 톤"
@@ -3051,7 +3082,7 @@ REMOTE_FILE = os.path.join(ROOT, "web", "flexrig.user.js")
 
 
 def dev_num(lo, hi, grid=None, algo=None, unit=None):
-    """A number key as the device's object-meta schema gives it (S165: minimum/maximum, x-options normalizeAlgo/grid;
+    """A number key as the device's object-meta schema gives it (S166: minimum/maximum, x-options normalizeAlgo/grid;
     the unit field name is a guess, the remote shows it only when present)."""
     xo = {}
     if grid is not None:
@@ -3082,13 +3113,14 @@ DEV_BLOCKS = {
                    {"On": True, "Time": 0.3, "Mix": 0.2}),
     "Tri Fuzz": ({"On": DEV_BOOL, "Sustain": dev_num(0, 100, 1)}, {"On": True, "Sustain": 0.5}),
     "Sher'ff": ({"On": DEV_BOOL, "Drive": dev_num(0, 100, 1)}, {"On": True, "Drive": 0.5}),
-    # "ReValver Amp 2" is in ModuleTypes but has no object (S165: 404; writing it stopped the audio engine on a Core)
+    "Wah #1?": ({"On": DEV_BOOL, "Depth": dev_num(0, 100, 1)}, {"On": True, "Depth": 0.4}),
+    # "ReValver Amp 2" is in ModuleTypes but has no object (S166: 404; writing it stopped the audio engine on a Core)
 }
 
 
-def dev_obj_name(chain, slot):
+def dev_obj_name(chain, slot, types=None):
     """Object name of the block in a chain slot: the type name, and "<name> 2" for its second copy (22 doc 2.1)."""
-    t = DEV_TYPES[chain[slot - 1]]
+    t = (types or DEV_TYPES)[chain[slot - 1]]
     n = sum(1 for i in range(slot) if chain[i] == chain[slot - 1])
     return t if n == 1 else "%s %d" % (t, n)
 
@@ -3105,14 +3137,15 @@ def dev_state(rig="LEMON", names=None, chain=None):
 
 def dev_make(st, slot):
     """A block object with its default values for what the chain holds at that slot (a block put in resets to defaults)."""
-    t = DEV_TYPES[st["chain"][slot - 1]]
+    types = st.get("types") or DEV_TYPES
+    t = types[st["chain"][slot - 1]]
     if t in DEV_BLOCKS:
         meta, props = DEV_BLOCKS[t]
-        st["objs"][dev_obj_name(st["chain"], slot).replace(" ", "_")] = {"meta": {"type": "object", "properties": json.loads(json.dumps(meta))}, "props": dict(props)}
+        st["objs"][dev_obj_name(st["chain"], slot, types).replace(" ", "_")] = {"meta": {"type": "object", "properties": json.loads(json.dumps(meta))}, "props": dict(props)}
 
 
 def mock_dev(ctx, st):
-    """A stand-in for the Flex Prime's Remote API (S165 docs/api.md, MIT; Flex Prime 5.2): object-properties GET/PUT,
+    """A stand-in for the Flex Prime's Remote API (S166 docs/api.md, MIT; Flex Prime 5.2): object-properties GET/PUT,
     object-meta GET, object-method POST, no auth, no CORS. It keeps state, so a value written is read back."""
     import urllib.parse as up
     pre = {"/api/v1/object-properties": "props", "/api/v1/object-meta": "meta"}
@@ -3141,8 +3174,8 @@ def mock_dev(ctx, st):
                     target = {"props": st["gui"], "meta": {"type": "object", "properties": {}}}
                 elif obj == "/Evil/API/Rigs":
                     target = {"props": st["rigs"], "meta": {"type": "object", "properties": {}}}
-                elif obj == "/Evil/API/Blocks":
-                    target = {"props": {"ModuleTypes": DEV_TYPES}, "meta": {"type": "object", "properties": {}}}
+                elif obj == "/Evil/API/Blocks" and not st.get("noblocks"):
+                    target = {"props": {"ModuleTypes": st.get("types") or DEV_TYPES}, "meta": {"type": "object", "properties": {}}}
                 elif obj == "/Evil/Engine/Patch/Chain":
                     props = {"ModuleType%d" % (i + 1): v for i, v in enumerate(st["chain"])}
                     props["Routing"] = "S"
@@ -3443,6 +3476,11 @@ def w36_web(browser, kw):
        "W36 the install link is the userscript on GitHub Pages")
     ok(all(x in vt for x in ("headrushflexprime.local/api/v1", "즐겨찾기", "복사본 만들기", "TST-", "곡 Rig")),
        "W36 daily use (the light address as a favourite) and the TST copy rule are on the page")
+    daily = page.locator("#view .card", has_text="매일 쓰기").locator("li").all_inner_texts()
+    ok(len(daily) >= 2 and "리모컨" in daily[1] and "headrushflexprime.local" in daily[1] and "단추" in daily[1],
+       "W36 daily step 2 says where the 리모컨 button is when the light address shows nothing: %r" % (daily[1:2],))
+    ok("IP 주소" in vt and "책갈피" in vt[vt.find("IP 주소") - 80:vt.find("IP 주소") + 120],
+       "W36 the page says that by IP address only the bookmark works")
     html = page.inner_html("#view")
     ok("점검 시작" not in vt and "TST-PROBE" not in html and "flexrig-probe" not in html and page.locator("#remlong").count() == 0,
        "W36 nothing of the Wi-Fi probe is left on the page")
@@ -3607,6 +3645,148 @@ def w36_fix(browser, kw):
     ctx.close()
 
 
+def w36_more(browser, kw):
+    """v0.20.1: the review's small points. A failed write reads the device value back, 저장 waits for values still
+    going out, a failed re-read after a chain change is not called a DSP shortage, a missing block list or empty name
+    is said, keys typed in the panel stay in it, a second copy of the script does not mount a second panel, a number
+    out of range says so, '?' and '#' in a block name reach the block, an unsaved rig says why copy is shut, the phone
+    viewport stays after closing on a page that had none."""
+    def opened(st, slot=5, path="/api/v1"):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx, path)
+        if slot:
+            page.locator("#frr [data-slot='%d']" % slot).click()
+            page.wait_for_selector("#frr [data-k]", timeout=5000)
+            page.wait_for_timeout(100)
+        return ctx, page, errs
+
+    tst = lambda **k: dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"], **k)
+    stl = lambda page: page.locator("#frr-st").inner_text()
+
+    # a write the device refuses: the row shows the device value again, the status says why
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate("""() => { var f = window.__f0 = window.fetch; window.fetch = function (u, o) {
+      if (o && o.method === 'PUT') return Promise.resolve(new Response('{}', {status: 500})); return f.apply(this, arguments); }; }""")
+    page.locator("#frr [data-k='Feedback'] [data-a='up']").click()
+    page.wait_for_timeout(600)
+    ok(page.locator("#frr [data-k='Feedback'] output").inner_text().strip() == "30" and "500" in stl(page),
+       "W36 a refused write shows the device value again (30) and the error: %r %r" % (page.locator("#frr [data-k='Feedback'] output").inner_text(), stl(page)))
+    page.evaluate("() => { window.fetch = window.__f0; }")
+    ctx.close()
+
+    # 저장 waits for the values still going out
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate("""() => { var f = window.fetch; window.fetch = function (u, o) { var a = arguments, t = this;
+      if (o && o.method === 'PUT') return new Promise(function (r) { setTimeout(r, 400); }).then(function () { return f.apply(t, a); });
+      return f.apply(this, arguments); }; }""")
+    dev_set(page, "Mix", 600)
+    page.wait_for_timeout(30)
+    dev_set(page, "Mix", 700, True)
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(2000)
+    puts_i = [i for i, x in enumerate(st["log"]) if x[0] == "PUT"]
+    save_i = [i for i, x in enumerate(st["log"]) if x[0] == "POST" and x[1].endswith("/saveRig")]
+    ok(save_i and puts_i and max(puts_i) < save_i[0] and abs(st["objs"]["AIR_Delay"]["props"]["Mix"] - 0.7) < 1e-6,
+       "W36 저장 goes out after the last value (PUT %s, saveRig %s)" % (puts_i, save_i))
+    ctx.close()
+
+    # the chain is read again after a block goes in; if that read fails, the status says the read failed
+    st = tst()
+    ctx, page, errs = opened(st, slot=0)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    page.evaluate("""() => { var f = window.fetch; window.fetch = function (u, o) {
+      if (/Patch\\/Chain$/.test(String(u)) && o && o.method === 'PUT') window.__put = 1;
+      else if (window.__put && /Patch\\/Chain$/.test(String(u))) return Promise.resolve(new Response('{}', {status: 500}));
+      return f.apply(this, arguments); }; }""")
+    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.wait_for_timeout(2600)
+    ok("DSP" not in stl(page) and "500" in stl(page), "W36 a failed read after putting a block in is not called a DSP shortage: %r" % stl(page))
+    ctx.close()
+
+    # no block list: the slots are shown by number and nothing can be put in or taken out
+    st = tst()
+    st["noblocks"] = True
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx, wait=False)
+    page.wait_for_timeout(1000)
+    chips = [x.strip() for x in page.locator("#frr [data-slot]").all_inner_texts()]
+    ok(len(chips) == 14 and "+" not in chips and "블록 목록" in stl(page),
+       "W36 without the block list the 14 slots still show (by number, no +) and the status says why: %s %r" % (chips[:3], stl(page)))
+    ctx.close()
+    # no empty name in the list: 빼기 says it cannot, nothing asked or sent
+    st = tst(chain=[1, 2, 3, 4, 5, 6, 5, 0, 0, 0, 0, 0, 0, 0])
+    st["types"] = ["Bypass Slot"] + DEV_TYPES[1:]
+    ctx, page, errs = opened(st, slot=2)
+    asked = []
+    page.on("dialog", lambda d: (asked.append(d.message), d.dismiss()))
+    page.locator("#frr [data-a='rm']").click()
+    page.wait_for_timeout(300)
+    ok(not asked and not dev_writes(st) and "빈 칸" in stl(page), "W36 with no empty name in the block list, 빼기 says it cannot: %r" % stl(page))
+    ctx.close()
+
+    # keys typed in the panel do not reach the page under it (the official editor's shortcuts)
+    st = tst()
+    ctx, page, errs = opened(st, slot=0)
+    page.evaluate("() => { window.__keys = 0; ['keydown', 'keyup', 'keypress'].forEach(function (t) { document.addEventListener(t, function () { window.__keys++; }); }); }")
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr-q", timeout=5000)
+    page.locator("#frr-q").press_sequentially("tri")
+    page.wait_for_timeout(100)
+    vis = [b for b in page.locator("#frr [data-add]").all() if b.is_visible()]
+    ok(page.evaluate("window.__keys") == 0 and [b.inner_text() for b in vis] == ["Tri Fuzz"],
+       "W36 typing in the block search stays in the panel (%d key events reached the page)" % page.evaluate("window.__keys"))
+    ctx.close()
+
+    # a second copy of the script (the extension in another world, then the bookmark) opens the same panel
+    st = tst()
+    ctx, page, errs = opened(st, slot=0)
+    page.locator("#frr [data-a='close']").click()
+    page.evaluate("""(src) => { delete window.__flexrigRemote; var s = document.createElement('script'); s.setAttribute('data-flexrig-open', '');
+      s.textContent = src; document.head.appendChild(s); }""", open(REMOTE_FILE, encoding="utf-8").read())
+    page.wait_for_timeout(500)
+    ok(page.evaluate("document.querySelectorAll('#__flexrig_remote').length") == 1 and page.locator("#frr").is_visible(),
+       "W36 a second copy of the script opens the panel that is there, no second panel")
+    ctx.close()
+
+    # a number out of range on an exponential key says so; '?' and '#' in a block name reach the block
+    st = tst()
+    st["types"] = DEV_TYPES + ["Wah #1?"]
+    st["chain"][7] = len(DEV_TYPES)
+    dev_make(st, 8)
+    ctx, page, errs = opened(st, slot=4)
+    page.once("dialog", lambda d: d.accept("0"))
+    page.locator("#frr [data-k='Rate'] [data-a='num']").click()
+    page.wait_for_timeout(300)
+    ok(not dev_writes(st) and "0.1" in stl(page) and "10" in stl(page), "W36 0 Hz on an exponential key (0.1~10 Hz) says the range, sends nothing: %r" % stl(page))
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_timeout(500)
+    ok(page.locator("#frr [data-k='Depth']").count() == 1 and any(x[1] == "/api/v1/object-properties/Evil/Engine/Patch/Wah_#1?" for x in st["log"]),
+       "W36 a block named 'Wah #1?' is read from its own path: %r" % page.locator("#frr-pn").inner_text()[:60])
+    ok(not errs, "W36 no page errors (small points): %s" % errs[:3])
+    ctx.close()
+
+    # a loaded rig that is not in the device's list yet (new, unsaved): the copy is shut and the line says why
+    st = dev_state(names=["CLEAN-01", "YOU"])
+    ctx, page, errs = opened(st, slot=0)
+    lk = page.locator("#frr-lk").inner_text()
+    ok("목록에 없음" in lk and page.locator("#frr [data-a='copy']").is_disabled(), "W36 an unsaved rig: copy shut, the line says it is not in the list: %r" % lk)
+    ctx.close()
+
+    # on a page with no viewport tag of its own, the phone width stays after closing (WebKit does not go back anyway)
+    st = tst()
+    ctx, page, errs = opened(st, slot=0)
+    page.locator("#frr [data-a='close']").click()
+    ok(page.evaluate("(document.querySelector('meta[name=viewport]') || {}).content || ''").startswith("width=device-width"),
+       "W36 after closing on /api/v1 the phone-width viewport stays")
+    ctx.close()
+
+
 def w36(browser, kw):
     """v0.20.0: the iPhone remote (web/flexrig.user.js, 22 doc 3.2) against a mock Flex Prime that keeps state."""
     import importlib.util
@@ -3717,6 +3897,7 @@ def w36(browser, kw):
     w36_blocks(browser, kw)
     w36_web(browser, kw)
     w36_fix(browser, kw)
+    w36_more(browser, kw)
 
 
 def main():

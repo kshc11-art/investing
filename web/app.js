@@ -6723,11 +6723,11 @@
       '<p class="small mut">새 판: Userscripts 창(가가 단추)의 업데이트 목록에 보임 · 안 보이면 설치 링크를 다시 열기</p></div>' +
       '<div class="card"><h3>매일 쓰기</h3><ol class="snd-ol">' +
       '<li>기기 Wi-Fi 연결 · HeadRush Remote 켜기 · 아이폰은 같은 Wi-Fi (VPN 끔)</li>' +
-      '<li>Safari에서 <b>headrushflexprime.local/api/v1</b> → 리모컨이 뜸 · 이 주소를 Safari <b>즐겨찾기</b>에 두면 한 번에</li>' +
+      '<li>Safari에서 <b>headrushflexprime.local/api/v1</b> → 리모컨이 뜸 · 이 주소를 Safari <b>즐겨찾기</b>에 두면 한 번에 · 안 뜨면 <b>headrushflexprime.local</b>(공식 편집기) 오른쪽 아래 <b>리모컨</b> 단추</li>' +
       '<li>위 줄: 신호 순서대로 블록, <b>+</b> = 빈 칸 · 블록 누름 → 값 (슬라이더, −/+ 한 단계, 값 숫자를 누르면 직접 입력)</li>' +
       '<li>곡 Rig에서는 읽기만 → <b>복사본 만들기</b> → 기기에 <b>TST-곡이름</b>으로 복사되고 그 복사본이 열림 → 바꾸기 → <b>저장</b></li>' +
       '<li>다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기 또는 다른 이름 저장</li></ol>' +
-      '<p class="small mut">홈 화면 아이콘(웹 앱)으로 열면 확장이 돌지 않을 수 있음 · 공식 편집기(headrushflexprime.local)를 열면 오른쪽 아래 <b>리모컨</b> 단추 (가벼운 주소가 더 빠름) · Rig 바꾸기·Scene은 기기에서</p></div>' +
+      '<p class="small mut">홈 화면 아이콘(웹 앱)으로 열면 확장이 돌지 않을 수 있음 · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → 아래 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · Rig 바꾸기·Scene은 기기에서</p></div>' +
       '<div class="card"><h3>안전</h3><ul class="small">' +
       '<li>곡 Rig는 바뀌지 않음: 값·블록·저장은 이름이 TST-로 시작하는 Rig에서만 · 쓰는 동안 2초마다, 저장 전에는 매번 지금 Rig를 다시 읽고, 기기에서 Rig를 바꿨으면 멈추고 화면을 다시 읽음</li>' +
       '<li>복사본 이름은 기기에 없는 이름으로 (TST-LEMON이 있으면 TST-LEMON-2) · 덮어쓰지 않음</li>' +
