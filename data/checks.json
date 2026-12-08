@@ -733,6 +733,18 @@
       "LEMON",
       "LEMON-DT"
      ]
+    },
+    {
+     "id": "S-12",
+     "t": "YOU·ANNIE 곡 목표값과 비교",
+     "cells": [
+      "Scene마다 원곡과 같은 구간을 이 Rig로 녹음(5~30초) → 웹 Rig › 점검 › 원곡과 비교 › 기준 곡 목표값 → 후보를 TST 사본으로 들어 보고 고칠 값만 Rig에 반영 · ANNIE는 Para EQ 4번 밴드 12dB가 고역을 줄이는지(H-05), Vibrato가 튜너로 ±15~19 cents 흔들리는지 · YOU는 Treble 45·마이크 축 밖이 원곡보다 너무 어둡지 않은지",
+      "YOU, ANNIE"
+     ],
+     "perRig": [
+      "YOU",
+      "ANNIE"
+     ]
     }
    ]
   },

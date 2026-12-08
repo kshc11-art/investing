@@ -1,4 +1,4 @@
-/* app.js v0.21.0 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
+/* app.js v0.21.1 - phone manual for the Flex Prime rig system: virtual Flex Prime (one linked state for screen,
    footswitches, pedal, Hardware Assign, Scenes, banks and rigs) shown three ways (whole unit, touchscreen, signal
    graph), guided practice with a spotlight, principle labs incl. MIDI and TAIL timelines, connection lab, manual map
    (S01 contents -> where to learn it); stage view, entry sheet, Korean status names.
@@ -4742,8 +4742,12 @@
     return { pre: eq[0] && /^PRE-LOW/.test(eq[0].preset || '') ? eq[0] : null, end: eq.length && !/^PRE-LOW/.test(eq[eq.length - 1].preset || '') ? eq[eq.length - 1] : null };
   }
   function tcUses(k) { var u = TC.res && TC.res.use; return !u || u.indexOf(k) >= 0; }
+  // v0.21.1: band 4 of the end EQ set as a pass filter (6dB/12dB/24dB, e.g. ANNIE's 4.5 kHz cut) stays a filter: its corner
+  // moves instead of turning it into a shelf or a peak
+  function tcLp(b) { return !!b && /^(6dB|12dB|24dB)$/.test(String(tcVal(b, 'Type4'))) && typeof tcVal(b, 'Freq4') === 'number'; }
+  function tcLpTo(b, high, k) { var f = tcVal(b, 'Freq4'); return Math.max(1000, Math.min(12000, Math.round(f * Math.pow(2, Math.max(-6, Math.min(6, high)) / 6 * k) / 100) * 100)); }
   function tcLines(r) {
-    var R = TC.res, q = tcEqs(r), L = [], end = q.end ? q.end.slot + '번 Para EQ' + (q.end.preset ? ' (' + q.end.preset + ')' : '') : 'EQ 블록';
+    var R = TC.res, q = tcEqs(tcDesign(r) || r), L = [], end = q.end ? q.end.slot + '번 Para EQ' + (q.end.preset ? ' (' + q.end.preset + ')' : '') : 'EQ 블록';
     function say(v, more, less) { return Math.abs(v) < 2 ? '비슷함' : (v > 0 ? more : less) + ' ' + tcDb(Math.abs(v)); }
     var bands = tcUses('bands');
     if (bands) {
@@ -4751,11 +4755,12 @@
       L.push({ k: '고역', v: say(R.high, '원곡이 밝음', '내 소리가 밝음') + ' (2.5~5 kHz)' });
     }
     if (R.crest != null) L.push({ k: '눌림', v: Math.abs(R.crest) < 3 ? '비슷함' : (R.crest > 0 ? '원곡이 더 눌림: 드라이브·컴프를 조금 올려 보기 [추론]' : '원곡이 더 살아 있음: 드라이브·컴프를 조금 내려 보기 [추론]') });
-    var mv = !bands ? [] : R.peaks.map(function (p, i) {
+    var lp = tcLp(q.end), mv = !bands ? [] : R.peaks.filter(function (p, i) { return !(lp && i === 1); }).map(function (p, i) {
       var n = i + 3;
       return end + ' 밴드 ' + n + (n === 4 ? ' (Type4 Peak)' : '') + ': Freq' + n + ' ' + p.f + ' Hz, Gain' + n + ' ' + tcDb(p.g) + ', Q' + n + ' 1.0';
     });
-    if (bands && R.shelf) mv.push(end + ' 밴드 4 (Type4 Shelf): Freq4 ' + R.shelf.f + ' Hz, Gain4 ' + tcDb(R.shelf.g) + ' [추론: 4번 밴드 Shelf = 고역 셸프]');
+    if (bands && R.shelf && lp) mv.push(end + ' 밴드 4는 고역 차단(Type4 ' + tcVal(q.end, 'Type4') + '): Freq4 ' + tcVal(q.end, 'Freq4') + ' → ' + tcLpTo(q.end, R.high, 1) + ' Hz (' + (R.high > 0 ? '원곡이 밝음' : '내 소리가 밝음') + ')');
+    else if (bands && R.shelf) mv.push(end + ' 밴드 4 (Type4 Shelf): Freq4 ' + R.shelf.f + ' Hz, Gain4 ' + tcDb(R.shelf.g) + ' [추론: 4번 밴드 Shelf = 고역 셸프]');
     if (bands && R.low >= 3 && q.pre) mv.push('저역이 모자람: ' + q.pre.slot + '번 Para EQ (' + q.pre.preset + ') Gain2를 0 쪽으로 (6번 줄 붕붕거림이 다시 생기는지 확인)');
     if (bands && R.low <= -3) mv.push('저역이 남음: ' + end + ' 밴드 3·4 중 빈 것으로 150 Hz 근처 감쇠');
     if (bands && R.high >= 3) mv.push('고역 대안: EQ 대신 앰프 Treble·Presence 올리기');
@@ -4824,14 +4829,17 @@
     // spectrum: the end EQ bands at the strength (the v0.19.0 lines above stay at the full difference)
     var q = tcEqs(d);
     if (tcUses('bands') && q.end && on(q.end)) {
+      var lp = tcLp(q.end);
       R.peaks.forEach(function (p, i) {
         var n = i + 3, before = out.length;
+        if (lp && n === 4) return;
         add(q.end, 'Gain' + n, tcVal(q.end, 'Gain' + n) || 0, p.g, '주파수 차이 ' + tcHz(p.f) + ' ' + tcDb(p.g), 'dB');
         if (out.length === before) return;
         if (n === 4) fix(q.end, 'Type4', 'Peak', '밴드 4를 Peak로');
         fix(q.end, 'Freq' + n, p.f, '밴드 ' + n + ' 위치'); fix(q.end, 'Q' + n, 1, '밴드 ' + n + ' 폭');
       });
-      if (R.shelf) { var b4 = out.length; add(q.end, 'Gain4', tcVal(q.end, 'Gain4') || 0, R.shelf.g, '고역 2.5~5 kHz ' + tcDb(R.high), 'dB'); if (out.length > b4) { fix(q.end, 'Type4', 'Shelf', '밴드 4를 Shelf로 [추론: 4번 밴드 Shelf = 고역 셸프]'); fix(q.end, 'Freq4', 2500, '셸프 시작'); } }
+      if (R.shelf && lp) fix(q.end, 'Freq4', tcLpTo(q.end, R.high, s), '고역 차단 위치: 고역 2.5~5 kHz ' + tcDb(R.high));
+      else if (R.shelf) { var b4 = out.length; add(q.end, 'Gain4', tcVal(q.end, 'Gain4') || 0, R.shelf.g, '고역 2.5~5 kHz ' + tcDb(R.high), 'dB'); if (out.length > b4) { fix(q.end, 'Type4', 'Shelf', '밴드 4를 Shelf로 [추론: 4번 밴드 Shelf = 고역 셸프]'); fix(q.end, 'Freq4', 2500, '셸프 시작'); } }
     }
     if (tcUses('bands') && R.low >= 3 && q.pre && on(q.pre)) add(q.pre, 'Gain2', tcVal(q.pre, 'Gain2') || 0, Math.min(3, -(tcVal(q.pre, 'Gain2') || 0)), '저역 80~200 Hz 원곡이 ' + tcDb(R.low) + ' 많음', 'dB');
     // brightness → amp Treble (when the amp is on and its Treble is written)

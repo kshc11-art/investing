@@ -36,7 +36,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.21.0"
+VERSION = "0.21.1"
 DATE = "2026-12-08"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
@@ -390,7 +390,8 @@ def gen_rig_scenes(D, rig):
 
 
 TONE_COLS = (("bright", "밝기 · 고역 끝 (Hz)", ("centroid", "rolloff")), ("dens", "배음 밀도 (dB)", ("flat",)),
-             ("attack", "어택 (ms)", ("attack",)), ("decay", "감쇠 (dB/s)", ("decay",)), ("punch", "첫 타격 (dB)", ("punch",)),
+             ("attack", "어택 (ms)", ("attack",)), ("decay", "감쇠 (dB/s)", ("decay",)), ("tail", "잔향 끝 (dB/s)", ("tail",)),
+             ("punch", "첫 타격 (dB)", ("punch",)),
              ("even", "음량 흔들림 (dB)", ("even",)), ("stereo", "좌우 폭 (dB) · 상관", ("width", "corr")))
 
 
@@ -644,6 +645,8 @@ REGIONS = [
     ("19_SONG_TONE_LIBRARY.md", "presets", gen_presets),
     ("19_SONG_TONE_LIBRARY.md", "rigdiff:LEMON:LEMON-DT", lambda D: gen_rig_diff(D, "LEMON", "LEMON-DT")),
     ("19_SONG_TONE_LIBRARY.md", "tone:LEMON", lambda D: gen_tone_targets(D, "LEMON")),
+    ("19_SONG_TONE_LIBRARY.md", "tone:YOU", lambda D: gen_tone_targets(D, "YOU")),
+    ("19_SONG_TONE_LIBRARY.md", "tone:ANNIE", lambda D: gen_tone_targets(D, "ANNIE")),
     ("14_MASTER_RIG_DESIGN.md", "rig:MASTER-D:blocks", lambda D: gen_rig_blocks(D, "MASTER-D")),
     ("14_MASTER_RIG_DESIGN.md", "rig:MASTER-D:scenes", lambda D: gen_rig_scenes(D, "MASTER-D")),
     ("20_MAP_OF_THE_PROBLEMATIQUE.md", "rig:MOTP:blocks", lambda D: gen_rig_blocks(D, "MOTP")),

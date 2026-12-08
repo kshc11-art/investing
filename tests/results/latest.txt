@@ -1,11 +1,11 @@
-# run_tests v0.21.0 log
-- time (UTC): 2026-12-08 11:26:46
+# run_tests v0.21.1 log
+- time (UTC): 2026-12-08 12:23:08
 - python: 3.13.18 on Linux-6.18.44-fc-v1362-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 69 generated in a temporary folder
-- web/index.html sha256: 2e8131f3f6c8b6cb02f9f69201e1c6967d853f2c78d5f7754650bb7013f125af (2536045 bytes)
-- sources sha256: cb83981115d1d4f5 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: cc32de8 + uncommitted changes
+- web/index.html sha256: 84d3215c7bf5ca3527cb6a95b8cd09fc6457856c90a7a92fca9ef6338426d191 (2567677 bytes)
+- sources sha256: 6c8c00c54dad059a (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
+- git HEAD: a8a28a0 + uncommitted changes
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -116,10 +116,10 @@ T5 R12 split path without path switch                         PASS  exit=1 expec
 T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
 
 ## T6 build --check (generated files and cross-references)
-   # build v0.21.0
-   - rigs 10, songs 10, checks 82, troubles 35, tutorials 24, models 380
-   - generated regions 42, outputs 16, stale 0
-   - web/index.html 2536045 bytes
+   # build v0.21.1
+   - rigs 10, songs 10, checks 83, troubles 35, tutorials 24, models 380
+   - generated regions 44, outputs 16, stale 0
+   - web/index.html 2567677 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -135,13 +135,13 @@ T9 no sentence dash (table empty value and code comments allowed) PASS  0
 ## T7 web page in a headless browser
    ## chromium 158.0.8127.36
      W1 checked 473 block states
-     W9 checked 372 distinct link targets
-     chromium: 3074 assertions
+     W9 checked 374 distinct link targets
+     chromium: 3079 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2359/pw_)
    
    engines: chromium
    
-   3074 assertions, 0 failed
+   3079 assertions, 0 failed
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
