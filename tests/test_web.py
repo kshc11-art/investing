@@ -3469,8 +3469,7 @@ def mock_dev(ctx, st):
                         for k, v in vals.items():
                             if k.startswith("ModuleType"):
                                 st["chain"][int(k[10:]) - 1] = int(v)
-                        for s in range(1, 15):
-                            dev_make(st, s)
+                                dev_make(st, int(k[10:]))
                     else:
                         target["props"].update(vals)
                         st["rigs"]["dirty"] = True
@@ -3651,6 +3650,85 @@ def w36_write(browser, kw):
     ctx.close()
 
 
+def w36_blocks(browser, kw):
+    """v0.20.0 Task 3: on a TST rig, an empty slot offers the device's block list (no empty names, no blocks without
+    an object) with a search; putting one in is one Chain PUT, read again 1.5 s later; 빼기 asks, then puts the
+    empty slot number; a model is the Type list; a slot that filled up meanwhile takes nothing."""
+    st = dev_state(rig="TST-LEMON")
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx)
+    chain_puts = lambda: [json.loads(x[2]) for x in st["log"] if x[0] == "PUT" and x[1].endswith("/Patch/Chain")]
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    names = page.locator("#frr [data-add]").all_inner_texts()
+    ok("Tri Fuzz" in names and "Sher'ff" in names and "Empty Slot" not in names and "ReValver Amp 2" not in names and names == sorted(names, key=str.lower),
+       "W36 an empty slot lists the device's blocks A~Z without the empty name and ReValver Amp 2: %s" % names)
+    page.locator("#frr #frr-q").fill("FUZZ")
+    vis = [b.inner_text() for b in page.locator("#frr [data-add]").all() if b.is_visible()]
+    ok(vis == ["Tri Fuzz"], "W36 the search narrows the list: %s" % vis)
+    page.locator("#frr [data-add]", has_text="Tri Fuzz").click()
+    page.wait_for_timeout(600)
+    ok(chain_puts() == [{"ModuleType8": 8}], "W36 putting Tri Fuzz in slot 8 is one Chain PUT: %s" % chain_puts())
+    page.wait_for_function("() => { var r = document.querySelector('#__flexrig_remote').shadowRoot; var b = r.querySelector(\"[data-slot='8']\"); return b && b.textContent === 'Tri Fuzz' && r.querySelector(\"[data-k='Sustain']\"); }", timeout=5000)
+    ok(True, "W36 1.5 s later the chain is read again: slot 8 shows Tri Fuzz with its values")
+    page.locator("#frr [data-slot='2']").click()
+    page.wait_for_selector("#frr [data-k='Type']", timeout=5000)
+    ok(page.locator("#frr [data-add]").count() == 0 and page.locator("#frr [data-a='rm']").is_visible(), "W36 a full slot offers 빼기, no block list")
+    # a model is the Type list
+    page.locator("#frr [data-k='Type'] select").select_option("2")
+    page.wait_for_timeout(600)
+    ok(st["objs"]["Amp"]["props"]["Type"] == 2 and page.locator("#frr [data-k='Type'] select").input_value() == "2", "W36 picking Jimmy OD puts Type 2 and reads the block again")
+    # names with a quote go to their own path
+    page.locator("#frr [data-slot='9']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    page.locator("#frr [data-add]", has_text="Sher'ff").click()
+    page.wait_for_function("() => { var r = document.querySelector('#__flexrig_remote').shadowRoot; return r.querySelector(\"[data-k='Drive']\"); }", timeout=5000)
+    ok(any(x[1] == "/api/v1/object-properties/Evil/Engine/Patch/Sher'ff" for x in st["log"]), "W36 Sher'ff is read from /Evil/Engine/Patch/Sher'ff")
+    # a slot that filled on the device meanwhile takes nothing
+    page.locator("#frr [data-slot='10']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    st["chain"][9] = 3
+    n0 = len(chain_puts())
+    page.locator("#frr [data-add]", has_text="Tri Fuzz").click()
+    page.wait_for_timeout(800)
+    ok(len(chain_puts()) == n0 and "비어 있지 않음" in page.locator("#frr-st").inner_text(), "W36 a slot filled on the device meanwhile takes nothing: %s" % page.locator("#frr-st").inner_text())
+    # remove: asks, then the empty number
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-a='rm']", timeout=5000)
+    page.once("dialog", lambda d: d.dismiss())
+    page.locator("#frr [data-a='rm']").click()
+    page.wait_for_timeout(300)
+    n0 = len(chain_puts())
+    ok(n0 == 2, "W36 a cancelled 빼기 sends nothing")
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='rm']").click()
+    page.wait_for_function("() => { var b = document.querySelector('#__flexrig_remote').shadowRoot.querySelector(\"[data-slot='8']\"); return b && b.textContent === '+'; }", timeout=5000)
+    ok(chain_puts()[n0:] == [{"ModuleType8": 0}], "W36 빼기 puts the empty slot number in slot 8: %s" % chain_puts()[n0:])
+    blocked = page.evaluate("""() => { var a = window.__flexrigRemote.api;
+      function t(p) { return p.then(function () { return 'sent'; }, function () { return 'blocked'; }); }
+      return Promise.all([t(a.put('/Evil/Engine/Patch/Chain', {Routing: 'P'})), t(a.put('/Evil/Engine/Patch/Chain', {ModuleType8: 7})),
+        t(a.put('/Evil/Engine/Patch/Chain', {ModuleType15: 8})), t(a.put('/Evil/Engine/Patch/Chain', {ModuleType8: 8, ModuleType9: 8})), t(a.put('/Evil/Engine/Patch/Rig', {Tempo: 0.5}))]); }""")
+    ok(blocked == ["blocked"] * 5, "W36 the chain takes one known slot and block only, never ReValver Amp 2, routing or the rig object: %s" % blocked)
+    ok(not errs, "W36 no page errors (blocks): %s" % errs[:3])
+    ctx.close()
+
+    # a song rig: the empty slot says where blocks go in, no list
+    st = dev_state()
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_timeout(300)
+    ok(page.locator("#frr [data-add]").count() == 0 and "TST 복사본에서" in page.locator("#frr-pn").inner_text() and page.locator("#frr [data-slot='2']").count() == 1,
+       "W36 on a song rig an empty slot shows no block list")
+    page.locator("#frr [data-slot='2']").click()
+    page.wait_for_selector("#frr [data-k='Type']", timeout=5000)
+    ok(page.locator("#frr [data-a='rm']").is_disabled() and page.locator("#frr [data-k='Type'] select").is_disabled() and not dev_writes(st),
+       "W36 on a song rig 빼기 and the model list are off")
+    ctx.close()
+
+
 def w36(browser, kw):
     """v0.20.0: the iPhone remote (web/flexrig.user.js, 22 doc 3.2) against a mock Flex Prime that keeps state."""
     import importlib.util
@@ -3755,6 +3833,7 @@ def w36(browser, kw):
     ok(not errs, "W36 no page errors on the editor: %s" % errs[:3])
     ctx.close()
     w36_write(browser, kw)
+    w36_blocks(browser, kw)
 
 
 def main():

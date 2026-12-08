@@ -27,7 +27,10 @@
   var COMMON = /^(PreGain|PostGain|SltEQ.*|SltMix)$/;
   var ALLOW = { saveRigAs: 1, saveRig: 1 };
   var GATE_MS = 2000;
-  var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, busy: false, cur: null, q: {} };
+  var SETTLE_MS = 1500;
+  // S165: these module types have no object behind them; putting one in stopped the audio engine on a Core
+  var DENY = /^(ReValver Amp 2|C-Verb 2)$/;
+  var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, busy: false, cur: null, q: {}, bad: {} };
   var host, root, el = {}, vp = null;
 
   // ------------------------------------------------------------ device API (same address, /api/v1 only)
@@ -57,6 +60,7 @@
     put: function (p, o) {
       var u = pathOk(p);
       if (!u || !/^\/Evil\/Engine\/Patch\/[^\/]+$/.test(p) || p === '/Evil/Engine/Patch/Rig' || !o || typeof o !== 'object' || 'PresetName' in o || 'PresetName2' in o) return no('path');
+      if (p === '/Evil/Engine/Patch/Chain' && !chainOk(o)) return no('path');
       if (!canWrite()) return no('lock');
       return req('PUT', BASE + '/object-properties' + u, o);
     },
@@ -105,6 +109,11 @@
       if (S.rigs.loadedName !== name || !canWrite()) { relock(); throw lockErr(); }
       S.gateAt = Date.now();
     });
+  }
+  // a chain write is one slot (1~14) set to a known module type that is not denied
+  function chainOk(o) {
+    var k = Object.keys(o), v = o[k[0]];
+    return k.length === 1 && /^ModuleType([1-9]|1[0-4])$/.test(k[0]) && typeof v === 'number' && v % 1 === 0 && !!S.types && v >= 0 && v < S.types.length && !DENY.test(S.types[v]);
   }
   function lockErr() { var x = new Error('lock'); x.status = -1; x.lock = true; return x; }
   function relock() { drawLock(); status(); if (S.cur) drawBlock(S.cur.s, S.cur.meta, S.cur.v); }
@@ -181,8 +190,7 @@
       t = typeof v === 'string' ? v : (S.types && S.types[v]) || '';
       if (isEmpty(t)) { out.push({ n: n, empty: true }); continue; }
       c = seen[t] = (seen[t] || 0) + 1;
-      t = c > 1 ? t + ' ' + c : t;
-      out.push({ n: n, name: t, path: '/Evil/Engine/Patch/' + t.replace(/ /g, '_') });
+      out.push({ n: n, type: t, name: c > 1 ? t + ' ' + c : t, path: '/Evil/Engine/Patch/' + (c > 1 ? t + ' ' + c : t).replace(/ /g, '_') });
     }
     return out;
   }
@@ -229,8 +237,8 @@
     if (!s) return;
     S.sel = n;
     drawChain();
-    if (s.empty) { el.pn.innerHTML = '<p class="mu">' + n + '번 칸: 빈 칸</p>'; return; }
     my = ++S.seq;
+    if (s.empty) { S.cur = null; return drawAdd(n); }
     if (!quiet) el.pn.innerHTML = '<p class="mu">' + esc(s.name) + ' 읽는 중</p>';
     Promise.all([S.meta[s.path] || api.meta(s.path), api.get(s.path)]).then(function (r) {
       if (my !== S.seq) return;
@@ -238,8 +246,11 @@
       drawBlock(s, (r[0] && (r[0].properties || r[0])) || {}, r[1] || {});
     }, function (e) {
       if (my !== S.seq) return;
-      if (e && e.status === 404) el.pn.innerHTML = '<p class="mu">' + esc(s.name) + ': 기기 API에 이 블록이 없음 · 기기 화면에서 조정</p>';
-      else fail(e);
+      if (e && e.status === 404) {
+        S.bad[s.type] = 1;
+        S.cur = { s: s, meta: {}, v: {} };
+        el.pn.innerHTML = '<div class="bh"><h2>' + esc(s.name) + '</h2>' + rmBtn() + '</div><p class="mu">기기 API에 이 블록이 없음 · 기기 화면에서 조정</p>';
+      } else fail(e);
     });
   }
   function rowHtml(k, m, v) {
@@ -258,7 +269,7 @@
   function drawBlock(s, meta, v) {
     var h = '', own = '', com = '', k, on = meta.On && kind(meta.On) === 'bool';
     S.cur = { s: s, meta: meta, v: v };
-    h += '<div class="bh"><h2>' + esc(s.name) + '</h2>' + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (canWrite() ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + '</div>';
+    h += '<div class="bh"><h2>' + esc(s.name) + '</h2>' + rmBtn() + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (canWrite() ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + '</div>';
     if (meta.Type) own += rowHtml('Type', meta.Type, v.Type);
     for (k in meta) {
       if (!meta.hasOwnProperty(k) || HIDE[k] || k === 'Type' || !meta[k] || typeof meta[k] !== 'object' || meta[k].type === 'object' || meta[k].type === 'array') continue;
@@ -266,6 +277,70 @@
       else own += rowHtml(k, meta[k], v[k]);
     }
     el.pn.innerHTML = h + own + (com ? '<h3>블록 공통</h3>' + com : '');
+  }
+  function rmBtn() { return '<button type="button" data-a="rm"' + (canWrite() ? '' : ' disabled') + '>빼기</button>'; }
+  function addable() {
+    var out = [], i, t;
+    for (i = 0; S.types && i < S.types.length; i++) {
+      t = S.types[i];
+      if (!isEmpty(t) && !DENY.test(t) && !S.bad[t]) out.push(i);
+    }
+    return out.sort(function (a, b) { return S.types[a].toLowerCase() < S.types[b].toLowerCase() ? -1 : 1; });
+  }
+  function drawAdd(n) {
+    var h = '<div class="bh"><h2>' + n + '번 칸: 빈 칸</h2></div>', l = addable(), i;
+    if (!canWrite()) { el.pn.innerHTML = h + '<p class="mu">블록 넣기는 TST 복사본에서</p>'; return; }
+    h += '<input type="search" id="frr-q" placeholder="블록 이름 찾기" aria-label="블록 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="al">';
+    for (i = 0; i < l.length; i++) h += '<button type="button" data-add="' + l[i] + '">' + esc(S.types[l[i]]) + '</button>';
+    el.pn.innerHTML = h + '</div>';
+  }
+  function filterAdd(q) {
+    var b = el.pn.querySelectorAll('[data-add]'), i;
+    q = q.toLowerCase().replace(/^\s+|\s+$/g, '');
+    for (i = 0; i < b.length; i++) b[i].hidden = !!q && b[i].textContent.toLowerCase().indexOf(q) < 0;
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function emptyIndex() {
+    for (var i = 0; S.types && i < S.types.length; i++) if (isEmpty(S.types[i])) return i;
+    return -1;
+  }
+  // a chain change: one slot, the device settles (new blocks start from defaults), then the chain is read again
+  function chainSet(n, idx, check, done) {
+    var body = {};
+    body['ModuleType' + n] = idx;
+    S.busy = true;
+    return gate().then(function () { return api.get('/Evil/Engine/Patch/Chain'); }).then(function (ch) {
+      var sl = slotsOf(ch || {})[n - 1];
+      if (!check(sl)) throw new Error('slot');
+      return api.put('/Evil/Engine/Patch/Chain', body);
+    }).then(function () { return wait(SETTLE_MS); }).then(function () {
+      S.busy = false;
+      S.gateAt = Date.now();
+      return load();
+    }).then(done, function (e) {
+      S.busy = false;
+      if (e && e.message === 'slot') { load().then(function () { status(n + '번 칸이 ' + (idx === emptyIndex() ? '바뀌어 있음' : '비어 있지 않음') + ' · 다시 읽음'); }); return; }
+      wrote(e);
+    });
+  }
+  function addBlock(n, idx) {
+    var t = S.types && S.types[idx];
+    if (S.busy || !canWrite() || !t || isEmpty(t) || DENY.test(t)) return;
+    status(n + '번 칸에 ' + t + ' 넣는 중');
+    chainSet(n, idx, function (sl) { return sl && sl.empty; }, function () {
+      var sl = S.slots[n - 1];
+      status(sl && !sl.empty && sl.type === t ? n + '번 칸에 ' + t + ' 넣음 · ' + S.rigs.loadedName : '기기가 블록을 넣지 않음 · DSP 부족일 수 있음');
+    });
+  }
+  function removeBlock() {
+    var c = S.cur, e = emptyIndex(), s = c && c.s;
+    if (!s || S.busy || !canWrite() || e < 0) return;
+    if (!window.confirm(s.n + '번 칸 ' + s.name + ' 빼기 · 이 블록의 값도 사라짐')) return;
+    status(s.n + '번 칸 빼는 중');
+    chainSet(s.n, e, function (sl) { return sl && !sl.empty && sl.name === s.name; }, function () {
+      var sl = S.slots[s.n - 1];
+      status(sl && sl.empty ? s.n + '번 칸 ' + s.name + ' 뺌' : '기기가 블록을 빼지 않음');
+    });
   }
   function drawLock() {
     var r = S.rigs || {}, w = canWrite(), list = rigList(r);
@@ -366,6 +441,7 @@
     body[k] = v;
     gate().then(function () { return api.put(c.s.path, body); }).then(function () {
       S.gateAt = Date.now();
+      if (k === 'Type') delete S.meta[c.s.path];
       if (S.cur && S.cur.s.path === c.s.path) openSlot(c.s.n, true);
     }, wrote);
   }
@@ -442,6 +518,8 @@
     '.rc{display:flex;align-items:center;gap:8px;margin-top:6px}.rc input{flex:1;height:44px;margin:0;accent-color:#d8c8a2}' +
     '#frr-lk{margin:6px 16px 0;padding:8px 12px;border-radius:12px;background:rgba(240,178,79,.12);color:#ffe2b0}#frr-lk button{margin-left:6px}' +
     '.pri{background:#d8c8a2;color:#1c170e;font-weight:700}.nb{margin-left:auto;background:none;padding:0 0 0 12px;min-width:0}.nb output{margin:0}' +
+    '#frr-q{display:block;width:100%;min-height:46px;margin:4px 0 10px;padding:9px 14px;border:0;border-radius:12px;background:#24221f;color:#f4f1ea;font:inherit;-webkit-appearance:none}' +
+    '.al{display:flex;flex-wrap:wrap;gap:8px}.al button{flex:1 1 140px;text-align:left}' +
     '.row select{width:100%;margin-top:6px}.tg{font-weight:700}.tg.on{background:#d8c8a2;color:#1c170e}.mu{color:#aca69b}' +
     '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#d8c8a2;color:#1c170e;box-shadow:0 6px 20px rgba(0,0,0,.45)}';
 
@@ -464,9 +542,10 @@
     el.lk = root.querySelector('#frr-lk');
     el.save = root.querySelector('[data-a="save"]');
     root.addEventListener('click', function (ev) {
-      var t = ev.target.closest ? ev.target.closest('[data-slot],[data-a]') : null, a, k, c = S.cur, m;
+      var t = ev.target.closest ? ev.target.closest('[data-slot],[data-add],[data-a]') : null, a, k, c = S.cur, m;
       if (!t || t.disabled) return;
       if (t.hasAttribute('data-slot')) return openSlot(+t.getAttribute('data-slot'));
+      if (t.hasAttribute('data-add')) return addBlock(S.sel, +t.getAttribute('data-add'));
       a = t.getAttribute('data-a');
       k = t.closest('[data-k]') && t.closest('[data-k]').getAttribute('data-k');
       if (a === 'open') show();
@@ -476,10 +555,12 @@
       else if (a === 'on' && c) send('On', !c.v.On, true);
       else if (a === 'tg' && c && k) send(k, !c.v[k], true);
       else if (a === 'num' && k) numEntry(k);
+      else if (a === 'rm') removeBlock();
       else if ((a === 'up' || a === 'dn') && c && k && (m = c.meta[k])) send(k, step(m, c.v[k], a === 'up' ? 1 : -1), true);
     });
     function onInput(ev) {
       var t = ev.target, r = t.closest && t.closest('[data-k]'), k = r && r.getAttribute('data-k'), c = S.cur;
+      if (t.id === 'frr-q') return filterAdd(t.value);
       if (!k || !c || !c.meta[k] || t.disabled) return;
       if (t.tagName === 'SELECT') { if (ev.type === 'change') enumSet(k, +t.value); return; }
       if (t.type === 'range') send(k, snap(c.meta[k], +t.value / 1000), ev.type === 'change');
