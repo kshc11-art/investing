@@ -14,7 +14,7 @@
 
 - 병합 전 검토 (별도 검토자): 중요 2건 반영 · 쓰기를 확인한 것처럼 쓴 README·21·26 문구(사용자 "잘된다"만 있음), 읽지 않은 펌웨어 "5.2"를 실기 관찰처럼 쓴 것(뜻 풀이·주석) · 작은 지적 반영: SltMix 범위 미확인, 출처 꼬리표, 관찰 기록을 단위 칸에서 뜻 칸으로, 설정 경로 `설정 → (앱 →) Safari`, '옛 iOS'라는 판 추정 삭제, 시험에 PostGain·SltEQOn과 제목 찾기
 - 작은 지적 (다음에): 찾기에서 Phase Invert·5.1.0이 SltPhase 뜻으로도 걸려 키가 없는 이펙터 목록으로 감, `SltEQHP`·`SltEQLP`·`SltEQF`·`SltEQG`·`SltEQQ` 한글 뜻 없음
-- 시험: __RUN__
+- 시험: run_tests.py 88/88 PASS, test_web.py Chromium 3151 assertions 0 failed (W36 120개)
 
 
 ## v0.20.1: 2026-12-08 (폰 리모컨 다듬기 · JSON 주소·HTTPS 우선 조사)
