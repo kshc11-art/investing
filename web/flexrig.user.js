@@ -29,7 +29,7 @@
   var BASE = '/api/v1';
   var LIGHT = '/api/v1';
   var HIDE = { On: 1, PresetName: 1, PresetName2: 1, Colour: 1 };
-  var COMMON = /^(PreGain|PostGain|Slt.+)$/; // Advanced Block Edit keys; SltPhase/SltPhaseR seen first on a 5.2 device (H-16)
+  var COMMON = /^(PreGain|PostGain|Slt.+)$/; // Advanced Block Edit keys; SltPhase/SltPhaseR seen first on the device (H-16)
   var ALLOW = { saveRigAs: 1, saveRig: 1 };
   var GATE_MS = 2000;
   var SETTLE_MS = 1500;

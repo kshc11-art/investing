@@ -3111,10 +3111,10 @@ DEV_BLOCKS = {
                   {"On": True, "Delay": 0.095, "Feedback": 0.3, "Mix": 0.25}),
     "AIR Reverb": ({"On": DEV_BOOL, "Time": dev_num(0.45, 100, 0.1, 10, "s"), "Mix": dev_num(0, 100, 1)},
                    {"On": True, "Time": 0.3, "Mix": 0.2}),
-    # Tri Fuzz as the device lists it (H-16, 5.2): SltPhase and SltPhaseR come before the block's own keys
+    # Tri Fuzz as the device lists it (H-16, firmware not read): SltPhase and SltPhaseR come before the block's own keys
     "Tri Fuzz": ({"On": DEV_BOOL, "SltPhase": DEV_BOOL, "SltPhaseR": DEV_BOOL, "Sustain": dev_num(0, 100, 1),
-                  "PreGain": dev_num(-12, 12, 0.1, 0, "dB"), "SltMix": dev_num(0, 100, 1)},
-                 {"On": True, "SltPhase": False, "SltPhaseR": False, "Sustain": 0.5, "PreGain": 0.5, "SltMix": 1.0}),
+                  "PreGain": dev_num(-12, 12, 0.1, 0, "dB"), "PostGain": dev_num(-12, 12, 0.1, 0, "dB"), "SltEQOn": DEV_BOOL, "SltMix": dev_num(0, 100, 1)},
+                 {"On": True, "SltPhase": False, "SltPhaseR": False, "Sustain": 0.5, "PreGain": 0.5, "PostGain": 0.5, "SltEQOn": False, "SltMix": 1.0}),
     "Sher'ff": ({"On": DEV_BOOL, "Drive": dev_num(0, 100, 1)}, {"On": True, "Drive": 0.5}),
     "Wah #1?": ({"On": DEV_BOOL, "Depth": dev_num(0, 100, 1)}, {"On": True, "Depth": 0.4}),
     # "ReValver Amp 2" is in ModuleTypes but has no object (S166: 404; writing it stopped the audio engine on a Core)
@@ -3161,7 +3161,7 @@ def mock_dev(ctx, st):
         st["log"].append((req.method, path, body))
         js = lambda o, code=200: route.fulfill(status=code, content_type="application/json", body=json.dumps(o))
         if path in ("/api/v1", "/api/v1/"):
-            # the device answers its API root itself with 404 JSON (H-16, Flex Prime 5.2); the remote runs on it
+            # the device answers its API root itself with 404 JSON (H-16); the remote runs on it
             return js({"desc": "Not found", "reason": "Not Found", "status": 404}, 404)
         if path == "/":
             return route.fulfill(status=200, content_type="text/html", body="<!doctype html><html><head><meta charset='utf-8'><title>HeadRush Remote</title></head><body><div id='app'>Mock Editor</div></body></html>")
@@ -4000,9 +4000,8 @@ def w36_dev(browser, kw):
     page.wait_for_selector("#frr [data-k='Sustain']", timeout=5000)
     order = page.evaluate("""() => Array.from(document.querySelector('#__flexrig_remote').shadowRoot
         .querySelectorAll('#frr-pn [data-k], #frr-pn h3')).map(e => e.tagName === 'H3' ? '#' + e.textContent : e.dataset.k)""")
-    h = [i for i, x in enumerate(order) if x.startswith("#")]
-    ok(len(h) == 1 and "블록 공통" in order[h[0]] and order.index("Sustain") < h[0]
-       and all(order.index(k) > h[0] for k in ("SltPhase", "SltPhaseR", "SltMix", "PreGain")),
+    h = order.index("#블록 공통") if "#블록 공통" in order else -1
+    ok(h > order.index("Sustain") and all(order.index(k) > h for k in ("SltPhase", "SltPhaseR", "SltMix", "SltEQOn", "PreGain", "PostGain")),
        "W36 Slt keys and Pre/PostGain sit under 블록 공통, below the block's own keys: %s" % order)
     ok("위상" in page.locator("#frr [data-k='SltPhase']").inner_text() and "Block Mix" in page.locator("#frr [data-k='SltMix']").inner_text(),
        "W36 SltPhase and SltMix show their Korean meanings: %r" % page.locator("#frr [data-k='SltPhase']").inner_text())
@@ -4010,8 +4009,10 @@ def w36_dev(browser, kw):
     page.goto(URL + "#remote")
     page.wait_for_timeout(200)
     setup = page.locator("#view .card", has_text="한 번만").inner_text()
-    ok("가가" not in setup.replace("옛 iOS: 가가", "") and setup.count("≡") >= 2 and "확장 프로그램 관리" in setup,
-       "W36 the setup names Safari's page menu as the ≡ button beside the address (가가 only as the old name): %r" % setup[:200])
+    ok("가가" not in setup.replace("가가로 보이는 Safari도 있음", "") and setup.count("≡") >= 2 and "확장 프로그램 관리" in setup,
+       "W36 the setup names Safari's page menu as the ≡ button beside the address (가가 only as another look): %r" % setup[:200])
+    ok("설정 → (앱 →) Safari → 확장 프로그램" in setup,
+       "W36 the setup keeps the Settings path for both older and newer iOS: %r" % setup[:300])
     ctx.close()
 
 

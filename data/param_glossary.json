@@ -476,17 +476,17 @@
   "SltMix": {
    "meaning": "Block Mix: 블록 안 원음·처리음 비율 (Advanced Block Edit, 5.0.0) [공식 S03, 키 대응 추론]",
    "response": "낮추면 원음이 섞여 슬롯 하나로 병렬 처리",
-   "unit": "0~100 눈금 (단위 미확인)"
+   "unit": "범위 미확인"
   },
   "SltPhase": {
-   "meaning": "위상 뒤집기 (Advanced Block Edit의 Phase Invert, 5.1.0) [공식 S03, 키 대응 추론]",
+   "meaning": "위상 뒤집기 (Advanced Block Edit의 Phase Invert, 5.1.0) [공식 S03, 키 대응 추론] · 실기에서 블록 키 목록 맨 앞에 보임 (H-16)",
    "response": "Block Mix로 섞어 소리가 얇아지면 켜서 비교",
-   "unit": "켜짐/꺼짐 · 5.2 실기에서 블록 키 목록 맨 앞에 보임 (H-16)"
+   "unit": "켜짐/꺼짐"
   },
   "SltPhaseR": {
-   "meaning": "R쪽 위상 뒤집기 (SltPhase의 스테레오 오른쪽으로 보임) [추론: 키 이름]",
+   "meaning": "R쪽 위상 뒤집기 (SltPhase의 스테레오 오른쪽으로 보임) [추론: 키 이름] · 실기에서 SltPhase 다음에 보임 (H-16)",
    "response": "스테레오 블록에서 한쪽만 얇아질 때 비교",
-   "unit": "켜짐/꺼짐 · 5.2 실기에서 SltPhase 다음에 보임 (H-16)"
+   "unit": "켜짐/꺼짐"
   },
   "SltEQOn": {
    "meaning": "블록 EQ 켜기 (Advanced Block Edit의 4밴드 EQ) [추론: 키 이름]",
