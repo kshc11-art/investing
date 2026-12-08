@@ -4,6 +4,7 @@
 // @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; writes only on a TST- copy)
 // @version     0.20.1
 // @match       http://headrushflexprime.local/*
+// @match       https://headrushflexprime.local/*
 // @run-at      document-end
 // @noframes
 // @updateURL   https://kshc11-art.github.io/investing/web/flexrig.meta.js
@@ -511,7 +512,7 @@
     if (a == null) return;
     n = parseFloat(String(a).replace(',', '.'));
     if (isNaN(n)) return status('숫자가 아님: ' + a);
-    if (d === null ? n < 0 || n > 100 : (v = toNorm(m, n)) === null || Math.abs(toDisp(m, v) - n) > Math.max(+xo(m).grid || 0, 1e-9)) {
+    if (d === null ? n < 0 || n > 100 : (v = toNorm(m, n)) === null || Math.abs(toDisp(m, v) - n) > Math.max((+xo(m).grid || 0) / 2, 1e-9)) {
       return status('범위 밖: ' + (d === null ? '0~100%' : fmt(m, 0) + ' ~ ' + fmt(m, 1)));
     }
     send(k, snap(m, d === null ? n / 100 : v), true);
@@ -562,7 +563,12 @@
     var name = S.rigs && S.rigs.loadedName;
     if (S.busy || !canWrite() || !window.confirm("지금 Rig '" + name + "'를 기기에 저장")) return;
     S.busy = true;
-    settled(10000).then(function () { S.gateAt = 0; return gate(); }).then(function () { return api.call('/Evil/API/Rigs', 'saveRig', []); }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r) {
+    status('저장 중 · 보내는 값부터');
+    settled(10000).then(function () { S.gateAt = 0; return gate(); }).then(function () {
+      // a read during the wait may show another TST rig: save only the one the user confirmed
+      if (!S.rigs || S.rigs.loadedName !== name) { var x = new Error('other'); x.status = -1; throw x; }
+      return api.call('/Evil/API/Rigs', 'saveRig', []);
+    }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r) {
       S.busy = false;
       S.rigs = r || S.rigs;
       status();
@@ -571,6 +577,7 @@
       S.busy = false;
       if (e && e.lock) return wrote(e);
       if (e && e.message === 'busy') return status('값을 보내는 중이라 저장 못 함 · 잠시 뒤 다시 저장');
+      if (e && e.message === 'other') return status("Rig가 바뀌어 저장 안 함 (확인한 Rig: " + name + ") · " + ((S.rigs && S.rigs.loadedName) || ''));
       status(e && e.status === 504 ? '저장 실패 (기기가 받지 않음) · 기기에서 저장' : undefined);
       if (!(e && e.status === 504)) fail(e);
     });
@@ -639,7 +646,8 @@
       if (t.tagName === 'SELECT') { if (ev.type === 'change') enumSet(k, +t.value); return; }
       if (t.type === 'range') send(k, snap(c.meta[k], +t.value / 1000), ev.type === 'change');
     }
-    // the official editor under the panel may have key shortcuts: keys typed here stay here
+    // the official editor under the panel may have key shortcuts: keys typed here do not bubble out (a listener the
+    // page puts on document or window in the capture phase still sees them first)
     ['keydown', 'keyup', 'keypress'].forEach(function (t) { root.addEventListener(t, function (ev) { ev.stopPropagation(); }); });
     root.addEventListener('input', onInput);
     root.addEventListener('change', onInput);

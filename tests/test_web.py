@@ -3175,7 +3175,7 @@ def mock_dev(ctx, st):
                 elif obj == "/Evil/API/Rigs":
                     target = {"props": st["rigs"], "meta": {"type": "object", "properties": {}}}
                 elif obj == "/Evil/API/Blocks" and not st.get("noblocks"):
-                    target = {"props": {"ModuleTypes": st.get("types") or DEV_TYPES}, "meta": {"type": "object", "properties": {}}}
+                    target = {"props": {"ModuleTypes": st["types"] if "types" in st else DEV_TYPES}, "meta": {"type": "object", "properties": {}}}
                 elif obj == "/Evil/Engine/Patch/Chain":
                     props = {"ModuleType%d" % (i + 1): v for i, v in enumerate(st["chain"])}
                     props["Routing"] = "S"
@@ -3481,6 +3481,8 @@ def w36_web(browser, kw):
        "W36 daily step 2 says where the 리모컨 button is when the light address shows nothing: %r" % (daily[1:2],))
     ok("IP 주소" in vt and "책갈피" in vt[vt.find("IP 주소") - 80:vt.find("IP 주소") + 120],
        "W36 the page says that by IP address only the bookmark works")
+    ok("http://headrushflexprime.local/api/v1" in vt and "https" in vt,
+       "W36 the page gives the address with http:// and says Safari may try https first")
     html = page.inner_html("#view")
     ok("점검 시작" not in vt and "TST-PROBE" not in html and "flexrig-probe" not in html and page.locator("#remlong").count() == 0,
        "W36 nothing of the Wi-Fi probe is left on the page")
@@ -3778,6 +3780,77 @@ def w36_more(browser, kw):
     ok("목록에 없음" in lk and page.locator("#frr [data-a='copy']").is_disabled(), "W36 an unsaved rig: copy shut, the line says it is not in the list: %r" % lk)
     ctx.close()
 
+    # v0.20.1 review: 저장 saves only the rig the user confirmed, even if a read during the wait shows another TST rig
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON", "TST-B"])
+    ctx, page, errs = opened(st)
+    page.evaluate("""() => { var f = window.fetch; window.fetch = function (u, o) { var a = arguments, t = this;
+      if (o && o.method === 'PUT') return new Promise(function (r) { setTimeout(r, 600); }).then(function () { return f.apply(t, a); });
+      return f.apply(this, arguments); }; }""")
+    dev_set(page, "Mix", 600, True)
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='save']").click()
+    ok("저장 중" in stl(page), "W36 저장 says it is saving while values still go out: %r" % stl(page))
+    st["rigs"]["loadedName"] = "TST-B"
+    page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_timeout(1500)
+    ok(not [m for m, a in dev_methods(st) if m == "saveRig"] and "TST-LEMON" in stl(page),
+       "W36 저장 confirmed for TST-LEMON does not save TST-B loaded meanwhile: %s %r" % (dev_methods(st), stl(page)))
+    ctx.close()
+
+    # number entry: a linear key out of range (150, 101 on 0~100) and a position-only key (120 %) say the range
+    st = tst()
+    ctx, page, errs = opened(st)
+    for x in ("150", "101"):
+        page.once("dialog", lambda d, x=x: d.accept(x))
+        page.locator("#frr [data-k='Feedback'] [data-a='num']").click()
+        page.wait_for_timeout(250)
+        ok(not dev_writes(st) and "범위 밖" in stl(page), "W36 %s on Feedback (0~100) says the range, sends nothing: %r" % (x, stl(page)))
+    page.locator("#frr [data-slot='4']").click()
+    page.wait_for_selector("#frr [data-k='Width']", timeout=5000)
+    page.once("dialog", lambda d: d.accept("120"))
+    page.locator("#frr [data-k='Width'] [data-a='num']").click()
+    page.wait_for_timeout(250)
+    ok(not dev_writes(st) and "0~100%" in stl(page), "W36 120 on a position-only key says 0~100%%: %r" % stl(page))
+    # a model the device refuses: the list shows the device's model again
+    page.locator("#frr [data-slot='2']").click()
+    page.wait_for_selector("#frr [data-k='Type'] select", timeout=5000)
+    page.evaluate("""() => { var f = window.fetch; window.fetch = function (u, o) {
+      if (o && o.method === 'PUT') return Promise.resolve(new Response('{}', {status: 500})); return f.apply(this, arguments); }; }""")
+    page.locator("#frr [data-k='Type'] select").select_option("2")
+    page.wait_for_timeout(600)
+    ok(page.locator("#frr [data-k='Type'] select").input_value() == "1" and st["objs"]["Amp"]["props"]["Type"] == 1,
+       "W36 a refused model shows the device's model again (Brit 800)")
+    ctx.close()
+
+    # a block list that answers but is empty: slots by number; a numbered slot opens nothing and writes nothing
+    st = tst()
+    st["types"] = []
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx)
+    page.locator("#frr [data-slot='2']").click()
+    page.wait_for_timeout(300)
+    ok(page.locator("#frr [data-slot='2']").inner_text().strip() == "#2" and "열 수 없음" in page.locator("#frr-pn").inner_text()
+       and page.locator("#frr [data-k], #frr [data-a='rm'], #frr [data-add]").count() == 0 and not dev_writes(st) and "블록 목록" in stl(page),
+       "W36 an empty block list: slot '#2' opens nothing, no 빼기, nothing written")
+    ctx.close()
+
+    # a second copy while the panel is open, and one without the bookmark's mark while it is closed: still one panel
+    st = tst()
+    ctx, page, errs = opened(st, slot=0)
+    src = open(REMOTE_FILE, encoding="utf-8").read()
+    add = """(a) => { delete window.__flexrigRemote; var s = document.createElement('script'); if (a[1]) s.setAttribute('data-flexrig-open', '');
+      s.textContent = a[0]; document.head.appendChild(s); }"""
+    page.evaluate(add, [src, True])
+    page.wait_for_timeout(300)
+    n1, open1 = page.evaluate("document.querySelectorAll('#__flexrig_remote').length"), page.locator("#frr").is_visible()
+    page.locator("#frr [data-a='close']").click()
+    page.evaluate(add, [src, False])
+    page.wait_for_timeout(300)
+    ok(n1 == 1 and open1 and page.evaluate("document.querySelectorAll('#__flexrig_remote').length") == 1 and not page.locator("#frr").is_visible(),
+       "W36 a second copy keeps one panel: open stays open, closed stays closed without the bookmark's mark")
+    ctx.close()
+
     # on a page with no viewport tag of its own, the phone width stays after closing (WebKit does not go back anyway)
     st = tst()
     ctx, page, errs = opened(st, slot=0)
@@ -3799,6 +3872,8 @@ def w36(browser, kw):
        and re.search(r"^// @version\s+%s$" % re.escape(B.VERSION), head, re.M) and "var RV = '%s';" % B.VERSION in src,
        "W36 the file is a userscript for the device address with this build's version (%s)" % B.VERSION)
     ok(all(ord(c) < 128 for c in head), "W36 the userscript header is ASCII")
+    ok(re.search(r"^// @match\s+https://headrushflexprime\.local/\*$", head, re.M),
+       "W36 the userscript also matches https (Safari 18.2 tries https first on a .local name, S170)")
     meta = open(os.path.join(ROOT, "web", "flexrig.meta.js"), encoding="utf-8").read()
     ok(meta == head + "// ==/UserScript==\n" and "flexrig.meta.js" in head and re.search(r"^// @downloadURL\s+%s$" % re.escape(B.REMOTE_URL), head, re.M),
        "W36 the update file is the same header (@updateURL .meta.js, @downloadURL the script)")
