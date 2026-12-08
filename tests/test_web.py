@@ -3379,6 +3379,7 @@ def w36_blocks(browser, kw):
     page.locator("#frr [data-slot='10']").click()
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     st["chain"][9] = 3
+    dev_make(st, 10)
     n0 = len(chain_puts())
     page.locator("#frr [data-add]", has_text="Tri Fuzz").click()
     page.wait_for_timeout(800)
@@ -3486,6 +3487,123 @@ def w36_web(browser, kw):
     page.wait_for_timeout(300)
     ok(page.locator("#frr").is_visible() and page.locator("#__flexrig_remote").count() == 1, "W36 the bookmark a second time opens the same panel again")
     ok(not errs and not dev_writes(st), "W36 the bookmark run writes nothing and throws nothing: %s" % errs[:3])
+    ctx.close()
+
+
+def w36_fix(browser, kw):
+    """v0.20.0 review: only a read of the rig renews the 2 s rig check (writes do not), 저장 always checks, a rig
+    changed on the device reloads the screen (다시 읽기 too), a 404 re-reads before a block type is set aside, and a
+    request that hangs ends with the Wi-Fi message."""
+    def opened(st, slot=5):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx)
+        page.locator("#frr [data-slot='%d']" % slot).click()
+        page.wait_for_selector("#frr [data-k]", timeout=5000)
+        page.wait_for_timeout(100)
+        return ctx, page, errs
+
+    def up(page, k):
+        """A tap on +; once the lock is on, the button is off and the tap does nothing."""
+        page.locator("#frr [data-k='%s'] [data-a='up']" % k).click(force=True, timeout=3000)
+
+    puts = lambda st: [x for x in dev_writes(st) if x[0] == "PUT"]
+
+    # 1. tapping every 300 ms while the device loads a song rig: the writes stop within the 2 s check, not never
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"])
+    ctx, page, errs = opened(st)
+    page.wait_for_timeout(2100)
+    n_sw = None
+    for i in range(12):
+        up(page, "Feedback")
+        page.wait_for_timeout(300)
+        if i == 1:
+            st["rigs"]["loadedName"] = "LEMON"
+            n_sw = len(puts(st))
+    after = len(puts(st)) - n_sw
+    ok(after <= 6 and "곡 Rig" in page.locator("#frr-lk").inner_text(),
+       "W36 writes do not renew the rig check: after the device loads a song rig, %d of 10 taps still write (≤6)" % after)
+    ctx.close()
+
+    # 2. 저장 checks the rig every time, even right after a write
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"])
+    ctx, page, errs = opened(st)
+    up(page, "Feedback")
+    page.wait_for_timeout(300)
+    st["rigs"]["loadedName"] = "LEMON"
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(500)
+    ok(not [m for m, a in dev_methods(st) if m == "saveRig"] and "곡 Rig" in page.locator("#frr-lk").inner_text(),
+       "W36 저장 right after a write reads the rig first and sends no saveRig to a song rig: %s" % dev_methods(st))
+    ctx.close()
+
+    # 3. TST-LEMON → TST-B on the device: the screen reloads with the new values before anything is written
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON", "TST-B"])
+    ctx, page, errs = opened(st)
+    page.wait_for_timeout(2100)
+    st["rigs"]["loadedName"] = "TST-B"
+    st["objs"]["AIR_Delay"]["props"]["Feedback"] = 0.5
+    n0 = len(puts(st))
+    up(page, "Feedback")
+    page.wait_for_timeout(600)
+    stl = page.locator("#frr-st").inner_text()
+    ok(len(puts(st)) == n0 and "TST-B" in stl and "곡 Rig" not in stl and "50" in page.locator("#frr [data-k='Feedback'] output").inner_text(),
+       "W36 a rig changed to another TST rig stops the tap and shows the new rig's values: %r" % stl)
+    up(page, "Feedback")
+    page.wait_for_timeout(500)
+    ok(abs(st["objs"]["AIR_Delay"]["props"]["Feedback"] - 0.51) < 1e-6,
+       "W36 the next tap steps from the device's value (0.50 → 0.51), not the old screen value: %.2f" % st["objs"]["AIR_Delay"]["props"]["Feedback"])
+    st["objs"]["AIR_Delay"]["props"]["Mix"] = 0.2
+    n0 = sum(1 for x in st["log"] if x[0] == "GET" and x[1].endswith("/Patch/Chain"))
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_timeout(500)
+    ok(sum(1 for x in st["log"] if x[0] == "GET" and x[1].endswith("/Patch/Chain")) > n0 and "20" in page.locator("#frr [data-k='Mix'] output").inner_text(),
+       "W36 다시 읽기 reads the chain and the open block again")
+    ok(not errs, "W36 no page errors (rig changes): %s" % errs[:3])
+    ctx.close()
+
+    # 4. a 404 after the rig changed re-reads first and does not set the block type aside
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"])
+    ctx, page, errs = opened(st, slot=2)
+    st["chain"][4] = 0
+    del st["objs"]["AIR_Delay"]
+    page.locator("#frr [data-slot='5']").click()
+    page.wait_for_timeout(600)
+    pn = page.locator("#frr-pn").inner_text()
+    ok(page.locator("#frr [data-slot='5']").inner_text().strip() == "+" and "API에 이 블록이 없음" not in pn
+       and page.locator("#frr [data-add]", has_text=re.compile(r"^AIR Delay$")).count() == 1,
+       "W36 a 404 on a block the device took out re-reads: slot 5 is empty and AIR Delay stays in the add list: %r" % pn[:80])
+    # a block type that has no object (Tri Fuzz here) still gets the message after the re-read
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"], chain=[1, 2, 3, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    del st["objs"]["Tri_Fuzz"]
+    ctx2 = browser.new_context(**kw)
+    mock_dev(ctx2, st)
+    page2, errs2 = remote_open(ctx2)
+    page2.locator("#frr [data-slot='4']").click()
+    page2.wait_for_timeout(600)
+    ok("API에 이 블록이 없음" in page2.locator("#frr-pn").inner_text(), "W36 a block still in its slot that answers 404 says the API has no such block")
+    page2.locator("#frr [data-slot='5']").click()
+    page2.wait_for_timeout(200)
+    ok(page2.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).count() == 0, "W36 that block type is left out of the add list")
+    ctx2.close()
+    ctx.close()
+
+    # 5. a request that never answers ends after 8 s with the Wi-Fi message; the key can send again afterwards
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"])
+    ctx, page, errs = opened(st)
+    page.evaluate("""() => { var f = window.__fetch1 = window.fetch; window.fetch = function (u, o) {
+      if (o && o.method === 'PUT') return new Promise(function () {}); return f.apply(this, arguments); }; }""")
+    up(page, "Feedback")
+    page.wait_for_timeout(8600)
+    stl = page.locator("#frr-st").inner_text()
+    ok("연결 안 됨" in stl, "W36 a PUT that never answers ends after 8 s with the Wi-Fi message: %r" % stl)
+    page.evaluate("() => { window.fetch = window.__fetch1; }")
+    n0 = len(puts(st))
+    up(page, "Feedback")
+    page.wait_for_timeout(500)
+    ok(len(puts(st)) == n0 + 1, "W36 after the timeout the same key sends again")
+    ok(not errs, "W36 no page errors (404, timeout): %s" % errs[:3])
     ctx.close()
 
 
@@ -3598,6 +3716,7 @@ def w36(browser, kw):
     w36_write(browser, kw)
     w36_blocks(browser, kw)
     w36_web(browser, kw)
+    w36_fix(browser, kw)
 
 
 def main():

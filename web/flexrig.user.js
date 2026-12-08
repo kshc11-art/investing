@@ -29,9 +29,10 @@
   var ALLOW = { saveRigAs: 1, saveRig: 1 };
   var GATE_MS = 2000;
   var SETTLE_MS = 1500;
+  var TIMEOUT_MS = 8000;
   // S165: these module types have no object behind them; putting one in stopped the audio engine on a Core
   var DENY = /^(ReValver Amp 2|C-Verb 2)$/;
-  var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, busy: false, cur: null, q: {}, bad: {} };
+  var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, busy: false, cur: null, q: {}, bad: {}, stale: false, chk: null };
   var host, root, el = {}, vp = null;
 
   // ------------------------------------------------------------ device API (same address, /api/v1 only)
@@ -39,18 +40,24 @@
     if (typeof p !== 'string' || p.indexOf('/Evil/') !== 0 || /(^|\/)\.\.?(\/|$)|[?#\\]/.test(p)) throw new Error('path');
     return encodeURI(p);
   }
+  // a request that does not answer in 8 s ends as 'not connected' (Wi-Fi dropped, the name lookup stalled)
   function req(method, url, body) {
-    var t0 = Date.now(), o = { method: method, credentials: 'same-origin', cache: 'no-store' };
+    var t0 = Date.now(), o = { method: method, credentials: 'same-origin', cache: 'no-store' },
+      ac = typeof AbortController === 'function' ? new AbortController() : null;
     if (body !== undefined) { o.headers = { 'Content-Type': 'application/json' }; o.body = JSON.stringify(body); }
-    return fetch(url, o).then(function (r) {
-      S.ms = Date.now() - t0;
-      return r.text().then(function (t) {
-        var j = null;
-        try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
-        if (!r.ok) { var x = new Error('HTTP ' + r.status); x.status = r.status; throw x; }
-        return j;
-      });
-    }, function () { var x = new Error('net'); x.status = 0; throw x; });
+    if (ac) o.signal = ac.signal;
+    return new Promise(function (done, failed) {
+      var tm = setTimeout(function () { var x = new Error('timeout'); x.status = 0; failed(x); if (ac) ac.abort(); }, TIMEOUT_MS);
+      fetch(url, o).then(function (r) {
+        S.ms = Date.now() - t0;
+        return r.text().then(function (t) {
+          var j = null;
+          try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+          if (!r.ok) { var x = new Error('HTTP ' + r.status); x.status = r.status; throw x; }
+          return j;
+        });
+      }, function () { var x = new Error('net'); x.status = 0; throw x; }).then(function (j) { clearTimeout(tm); done(j); }, function (e) { clearTimeout(tm); failed(e); });
+    });
   }
   function no(why) { var x = new Error(why); x.status = -1; x.lock = why === 'lock'; return Promise.reject(x); }
   function pathOk(p) { try { return ckPath(p); } catch (e) { return null; } }
@@ -78,7 +85,7 @@
   // ------------------------------------------------------------ write lock (22 doc 3.2: change only a TST- copy)
   function canWrite() {
     var n = S.rigs && S.rigs.loadedName;
-    return typeof n === 'string' && /^TST-/.test(n) && n !== S.held;
+    return typeof n === 'string' && /^TST-/.test(n) && n !== S.held && !S.stale;
   }
   function rigList(r) {
     var k, l;
@@ -100,16 +107,39 @@
     }
     return null;
   }
-  // before the first write of a burst, read which rig is loaded again (it may have changed on the device)
+  // a write goes out only within 2 s of a read that showed this rig loaded (only reads renew it, writes do not);
+  // if the device loaded another rig, the screen is read again before anything more is sent
   function gate() {
     var name = S.rigs && S.rigs.loadedName;
     if (!canWrite()) return no('lock');
     if (Date.now() - S.gateAt < GATE_MS) return Promise.resolve();
     return api.get('/Evil/API/Rigs').then(function (r) {
+      var x;
       S.rigs = r || {};
-      if (S.rigs.loadedName !== name || !canWrite()) { relock(); throw lockErr(); }
+      if (S.rigs.loadedName !== name) {
+        S.stale = true;
+        S.cur = null;
+        drop();
+        load('기기의 Rig가 바뀜: ' + (S.rigs.loadedName || '(이름 없음)') + ' · 다시 읽음');
+        x = lockErr();
+        x.changed = true;
+        throw x;
+      }
+      if (!canWrite()) { relock(); throw lockErr(); }
       S.gateAt = Date.now();
     });
+  }
+  // values still waiting to go out belong to the screen that was on before: drop them
+  function drop() {
+    var k, o;
+    for (k in S.q) {
+      if (!S.q.hasOwnProperty(k)) continue;
+      o = S.q[k];
+      o.next = null;
+      o.rel = false;
+      if (o.timer) { clearTimeout(o.timer); o.timer = 0; }
+    }
+    S.q = {};
   }
   // a chain write is one slot (1~14) set to a known module type that is not denied
   function chainOk(o) {
@@ -195,9 +225,10 @@
     }
     return out;
   }
-  function load() {
+  function load(msg) {
     var t0 = Date.now();
     if (!S.slots.length) status('기기 읽는 중');
+    else if (msg) status(msg);
     return Promise.all([api.get('/Evil/Gui'), api.get('/Evil/API/Rigs'), S.types ? null : api.get('/Evil/API/Blocks'), api.get('/Evil/Engine/Patch/Chain')]).then(function (r) {
       S.gui = r[0] || {};
       S.rigs = r[1] || {};
@@ -205,9 +236,11 @@
       S.slots = slotsOf(r[3] || {});
       S.ms = Date.now() - t0;
       S.gateAt = Date.now();
+      S.stale = false;
       drawChain();
       drawLock();
       status();
+      if (msg) el.st.textContent = msg + ' · ' + el.st.textContent;
       if (S.sel) openSlot(S.sel, true);
     }, fail);
   }
@@ -237,6 +270,7 @@
     var s = S.slots[n - 1], my;
     if (!s) return;
     S.sel = n;
+    if (!quiet) S.chk = null;
     drawChain();
     my = ++S.seq;
     if (s.empty) { S.cur = null; return drawAdd(n); }
@@ -244,11 +278,17 @@
     Promise.all([S.meta[s.path] || api.meta(s.path), api.get(s.path)]).then(function (r) {
       if (my !== S.seq) return;
       S.meta[s.path] = r[0];
+      S.chk = null;
       drawBlock(s, (r[0] && (r[0].properties || r[0])) || {}, r[1] || {});
     }, function (e) {
       if (my !== S.seq) return;
-      if (e && e.status === 404) {
-        S.bad[s.type] = 1;
+      if (e && e.status === 404 && S.chk !== s.path) {
+        S.chk = s.path;
+        S.cur = null;
+        load(s.name + ' 블록을 못 찾아 다시 읽음');
+      } else if (e && e.status === 404) {
+        S.chk = null;
+        if (s.name === s.type) S.bad[s.type] = 1;
         S.cur = { s: s, meta: {}, v: {} };
         el.pn.innerHTML = '<div class="bh"><h2>' + esc(s.name) + '</h2>' + rmBtn() + '</div><p class="mu">기기 API에 이 블록이 없음 · 기기 화면에서 조정</p>';
       } else fail(e);
@@ -316,7 +356,6 @@
       return api.put('/Evil/Engine/Patch/Chain', body);
     }).then(function () { return wait(SETTLE_MS); }).then(function () {
       S.busy = false;
-      S.gateAt = Date.now();
       return load();
     }).then(done, function (e) {
       S.busy = false;
@@ -414,7 +453,6 @@
     gate().then(function () { return api.put(s.path, body); }).then(function () {
       o.busy = false;
       o.sent = v;
-      S.gateAt = Date.now();
       pump(s, k, o);
     }, function (e) {
       o.busy = false;
@@ -431,6 +469,7 @@
     }, function () {});
   }
   function wrote(e) {
+    if (e && e.changed) return;
     if (e && e.lock) { relock(); status('곡 Rig로 바뀜 · 쓰기 멈춤'); return; }
     if (e && e.status === 404) { status('기기에 이 블록이 없음 · 다시 읽음'); load(); return; }
     fail(e);
@@ -441,7 +480,6 @@
     var body = {};
     body[k] = v;
     gate().then(function () { return api.put(c.s.path, body); }).then(function () {
-      S.gateAt = Date.now();
       if (k === 'Type') delete S.meta[c.s.path];
       if (S.cur && S.cur.s.path === c.s.path) openSlot(c.s.n, true);
     }, wrote);
@@ -491,6 +529,7 @@
     var name = S.rigs && S.rigs.loadedName;
     if (S.busy || !canWrite() || !window.confirm("지금 Rig '" + name + "'를 기기에 저장")) return;
     S.busy = true;
+    S.gateAt = 0;
     gate().then(function () { return api.call('/Evil/API/Rigs', 'saveRig', []); }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r) {
       S.busy = false;
       S.rigs = r || S.rigs;
@@ -506,7 +545,7 @@
 
   var CSS = ':host{all:initial}[hidden]{display:none!important}' +
     '#frr{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;flex-direction:column;background:#0e0d0c;color:#f4f1ea;font:16px/1.5 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);word-break:keep-all}' +
-    '.hd{display:flex;align-items:center;gap:8px;padding:8px 16px 0}.hd b{flex:1;font-size:18px}' +
+    '.hd{display:flex;align-items:center;gap:8px;padding:8px 16px 0}.hd b{flex:1;min-width:0;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     'button,select{font:inherit;color:inherit;min-height:44px;min-width:44px;border:0;border-radius:12px;background:#24221f;padding:0 14px;-webkit-tap-highlight-color:transparent}' +
     'button:disabled,select:disabled,input:disabled{opacity:1}' +
     '#frr-st{margin:4px 16px 0;color:#d8d3c9}.nt{margin:4px 16px 0;color:#aca69b}.nt a{color:#d8c8a2}' +
@@ -531,7 +570,7 @@
     host.style.cssText = 'all:initial';
     root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
     root.innerHTML = '<style>' + CSS + '</style><button type="button" id="frr-open" data-a="open" hidden>리모컨</button>' +
-      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" hidden><div class="hd"><b>Flex Rig 리모컨</b><button type="button" class="pri" data-a="save" hidden>저장</button><button type="button" data-a="close">닫기</button></div>' +
+      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" hidden><div class="hd"><b>Flex Rig 리모컨</b><button type="button" class="pri" data-a="save" hidden>저장</button><button type="button" data-a="reload">다시 읽기</button><button type="button" data-a="close">닫기</button></div>' +
       '<p id="frr-st" role="status"></p><p id="frr-lk" hidden></p>' +
       (/^\/api\/v1\/?$/.test(location.pathname) ? '' : '<p class="nt">공식 편집기 위 · 가벼운 주소가 빠름: <a href="' + LIGHT + '">headrushflexprime.local/api/v1</a></p>') +
       '<div id="frr-ch"></div><div id="frr-pn"><p class="mu">블록을 누르면 값이 나옵니다</p></div></div>';
@@ -551,6 +590,7 @@
       k = t.closest('[data-k]') && t.closest('[data-k]').getAttribute('data-k');
       if (a === 'open') show();
       else if (a === 'close') hide();
+      else if (a === 'reload') { if (!S.busy) { drop(); load('다시 읽음'); } }
       else if (a === 'copy') copy();
       else if (a === 'save') save();
       else if (a === 'on' && c) send('On', !c.v.On, true);
