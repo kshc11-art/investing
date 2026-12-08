@@ -283,7 +283,8 @@
   - Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off (On이면 힐에서 튜너가 열림)
 - 앰프 Switch-Doubling (v0.21.3, 사용자 "풋스위치별로 앰프 설정도 다르게 · 앰프로 드라이브 주고 싶긴해"): A = 66 AC Hi BOOST Gain 30 (클린), B = 82 LEAD 800 100W Gain 50 (드라이브)
   - Scene: A1 = A, A2·A3·B1 = B · 솔로는 B 앞의 Palace OD(Boost, Drive 15, Volume 75)가 앰프를 더 밀고 LEAD+3이 음량을 올림
-  - 웹 .rig는 Scene별 A/B를 아직 못 적음(형식 미확인, 22 문서 2.2) → 기기 Scene Editor에서 Scene마다 Doubling Switch를 한 번 지정하고 Rig 저장
+  - 웹 .rig는 Scene별 A/B를 아직 못 적음(형식 미확인, 22 문서 2.2) → Hardware Assign › 스위치마다 **Edit** › Doubling Switch를 한 번 지정하고 Rig 저장
+  - 이미 Scene인 스위치의 **Scene 단추는 누르지 않음**: 다시 누르면 Scene 내용이 지워짐 [실기확인 사용자, 2026-12-08] → 저장 전이면 다른 Rig를 부르고 Discard, 저장했으면 YOU.rig를 다시 넣기 (H-40)
   - 캐비닛은 하나(2X12 AC BLUE)를 같이 씀: 캐비닛까지 더블링하면 Doubling이 두 블록에 함께 걸리는지(HY-06)부터 확인해야 함
   - A·B 음량 차이는 앰프 Out Level(A·B 따로)로 맞춤: A2가 A1보다 약 +2 dB
 - 픽업: CLEAN 넥 싱글 / DRIVE·LEAD 브릿지 험버커

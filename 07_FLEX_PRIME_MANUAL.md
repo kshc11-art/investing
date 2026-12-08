@@ -399,7 +399,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 - 왜: 한 번 밟아 여러 블록을 동시에 바꿈 · 곡별 Rig의 기본 단위
 - 메뉴: 메인 화면 우상단 풋스위치 아이콘 → Hardware Assign → 스위치의 Latch/Momnt/Scene 탭 → Scene → Edit
 - 단계
-  1. Hardware Assign에서 FS1의 Latch/Momnt/Scene을 눌러 Scene 선택 → 성공: Edit 버튼이 보임
+  1. Hardware Assign에서 FS1의 Latch/Momnt/Scene을 눌러 Scene 선택 · 이미 Scene인 스위치는 누르지 말고 Edit만 → 성공: Edit 버튼이 보임 / 안 되면: 이미 Scene인 스위치에서 Scene을 다시 누르면 Scene 내용이 지워짐 [실기확인 사용자, 2026-12-08] → 저장 전이면 다른 Rig를 부르고 Discard, 저장했으면 .rig를 다시 넣기 (H-40)
   2. Edit → 블록마다 On / Off / No Change 지정 (이 프로젝트는 Scene 관리 블록에 On/Off만) → 성공: 모든 블록에 값 / 안 되면: No Change를 쓰면 이전 Scene에 따라 결과가 달라짐 (R2)
   3. Switch-Doubling·분기 경로가 있으면 Doubling Switch / Path Switch = A 또는 B → 안 되면: Scene Doubling Switch로 안 바뀌면 남는 풋스위치를 Signal Chain > Doubling: A <Switch> B에 할당 (4.1.4) · Scene 전환 기재: 4.6.2·4.0.0 노트 [공식 S01·S05] · 결과 H-07
   4. 색 선택 → 뒤로 → Edit 아래 이름 칸을 탭해 이름 입력 → 성공: 스위치 표시에 Scene 이름
@@ -411,7 +411,8 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 - 예상 결과: FS1~3으로 세 음색 전환
 - 충돌·주의
   - 켜진 Scene을 다시 누를 때 동작 미기재 → 공연에서 연속 입력 금지 (R7, H-06)
-- 근거: S01 4.6.1 Footswitches, S01 4.6.2 Scenes, 15 문서 · 검증: DOCUMENT · 실기 항목 H-06, H-07, H-08
+  - Scene 단추 다시 누름 = Scene 지워짐 [실기확인 사용자] → 고칠 때는 Edit만 (H-40)
+- 근거: S01 4.6.1 Footswitches, S01 4.6.2 Scenes, 15 문서 · 검증: DOCUMENT · 실기 항목 H-06, H-07, H-08, H-40
 
 #### F08 Setlist 만들기
 

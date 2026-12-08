@@ -6784,7 +6784,7 @@
         if (v != null && v !== 'O' && v !== 'X' && v !== '-') P.errors.push('Scene "' + n + '" 슬롯 ' + q + ': O·X·- 중 하나');
         states.push(bySlot[q] && !bySlot[q].skip ? (v === 'O' ? 1 : (v === 'X' ? 2 : 0)) : 0);
       }
-      if (st.doubling) P.manual.push('Scene ' + n + ': 앰프·캐비닛 ' + st.doubling + '쪽 (Scene Doubling 저장 방식 미확인)');
+      if (st.doubling) P.manual.push('Scene ' + n + ': 앰프·캐비닛 ' + st.doubling + '쪽 (Scene Doubling 저장 방식 미확인) · Hardware Assign › 그 스위치 › Edit › Doubling Switch, 이미 Scene인 스위치의 Scene 단추는 누르지 않음 (다시 누르면 Scene이 지워짐, 사용자 실기)');
       if (st.path) P.manual.push('Scene ' + n + ': 경로 ' + st.path + ' (미확인)');
       var label = rfAscii(n.replace(RF_SCENE, ''), 16).toUpperCase() || (m[1] + m[2]);
       fs[i] = { name: n, text: label, states: states };

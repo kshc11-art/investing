@@ -247,7 +247,7 @@
    },
    "cues": [
     "곡 시작 전 볼륨 페달을 토 쪽으로 (힐이면 무음) · Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
-    "드라이브는 앰프가 냄: A1 = 앰프 A(클린), A2·A3·B1 = 앰프 B(82 LEAD 800) · Scene Editor에서 Scene마다 Doubling A/B를 한 번 지정하고 Rig 저장 (파일에 아직 못 넣음)",
+    "드라이브는 앰프가 냄: A1 = 앰프 A(클린), A2·A3·B1 = 앰프 B(82 LEAD 800) · Hardware Assign › 스위치마다 Edit › Doubling Switch로 한 번 지정하고 Rig 저장 (파일에 아직 못 넣음, Scene 단추는 누르지 않음)",
     "솔로는 앰프 B + 부스트(Palace OD Boost) + LEAD+3, A2 +2 dB · A3 +5 dB (A1 대비)",
     "프리코러스는 원곡이 후렴보다 덜 찌그러짐: 기타 볼륨 7~8",
     "페달 A = 볼륨, 끝에서 토 스위치로 B = 리버브 15→40 + 딜레이 18→30 (B로 넘기면 볼륨은 최대로 남음)",

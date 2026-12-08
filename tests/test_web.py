@@ -3266,7 +3266,11 @@ def w34(browser, kw):
     page.set_input_files("#tpaud2", files=[{"name": "silence.wav", "mimeType": "audio/wav", "buffer": silent_wav(20)}])
     page.evaluate("() => { const b = document.querySelector('[data-tp=play]'); if (b) b.click(); }")  # while it reloads
     page.wait_for_selector(".tp-m", timeout=5000)
-    page.wait_for_timeout(600)
+    try:  # v0.21.4: wait for the message instead of a fixed 600 ms (failed twice under a busy machine)
+        page.wait_for_function("() => (document.getElementById('tpmsg') || {}).textContent.indexOf('저장하지 못함') >= 0", timeout=6000)
+    except Exception:
+        pass
+    page.wait_for_timeout(200)
     ok("저장하지 못함" in page.inner_text("#tpmsg"), "W34 refused storage: the page says the files were not kept (%r)" % page.inner_text("#tpmsg"))
     if page.evaluate("() => !document.getElementById('tpaudio').paused"):
         page.click("[data-tp=play]")  # the early tap started it: stop, then start again below
