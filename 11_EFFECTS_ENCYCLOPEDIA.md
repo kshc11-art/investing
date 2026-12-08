@@ -1,6 +1,6 @@
-# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v0.21.2)
+# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v0.21.3)
 
-- 문서 버전: v0.21.2 (2026-12-08), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
+- 문서 버전: v0.21.3 (2026-12-08), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
 - 수록 모델: **119개** (이펙트 분류, 아래 표 행 수에서 계산), 파라미터 카탈로그가 있는 모델 118개
 - 필드 구분
   - 모델 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07]
@@ -301,8 +301,8 @@
 
 ### Black Death
 
-- Inspired by: ProCo® Rat · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: YOU
-- 메모: RAT 계열 디스토션, 솔로용 강한 드라이브 (YOU A3, v0.21.2)
+- Inspired by: ProCo® Rat · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
+- 메모: RAT 계열 디스토션, 강한 드라이브 (v0.21.2 YOU 솔로에 썼다가 v0.21.3에 앰프 드라이브로 바꿈)
 - 원본: Pro Co RAT (1978), LM308 옵앰프의 거친 디스토션. 그런지·펑크부터 퍼즈 같은 소리까지 폭넓음 (S110, S124, S125, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
@@ -1811,7 +1811,7 @@
 
 ### Volume
 
-- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT
+- Inspired by: HeadRush® Original · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: LEMON, LEMON-DT, YOU
 - 메모: 볼륨 페달 블록, Engage Tuner when Vol. is at 0% 설정 주의
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |

@@ -36,7 +36,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.21.2"
+VERSION = "0.21.3"
 DATE = "2026-12-08"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
@@ -706,7 +706,7 @@ USE_NOTES = {
     "graphiceq": "LEAD+3 (솔로 음량 목표 +3 dB) 공통 프리셋",
     "palaceod": "부스트·OD 겸용, 리듬 드라이브 (5.0.0~)",
     "jimmyod": "투명한 OD, 가벼운 부스트 (5.0.0~, 리드용으로는 게인이 모자람: YOU v0.21.2에서 뺌)",
-    "blackdeath": "RAT 계열 디스토션, 솔로용 강한 드라이브 (YOU A3, v0.21.2)",
+    "blackdeath": "RAT 계열 디스토션, 강한 드라이브 (v0.21.2 YOU 솔로에 썼다가 v0.21.3에 앰프 드라이브로 바꿈)",
     "kdrive": "가벼운 크런치·부스트",
     "trifuzz": "두꺼운 퍼즈, Muse 계열 퍼즈 근사(Fuzz Factory 모델 없음)",
     "roundfuzz": "빈티지 퍼즈, 솔로용",

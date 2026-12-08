@@ -1,5 +1,21 @@
 # 26_CHANGELOG: 변경 이력 (이 파일 한 곳에만 기록)
 
+## v0.21.3: 2026-12-08 (YOU 앰프 드라이브·볼륨 페달)
+
+사용자: "풋스위치별로 앰프 설정도 다르게 할 수 있지 않나? 앰프로 드라이브 주고 싶긴해" · "페달로 볼륨도 조절하고" (앞서 Scene 방식은 "일단 이대로") → 기존 요구의 연속이라 0.x.y
+
+| 바뀐 것 | 내용 | 근거 |
+|---|---|---|
+| YOU 0.4.0 앰프 | 앰프 블록 Switch-Doubling: A = 66 AC Hi BOOST Gain 30 (클린), B = 82 LEAD 800 100W Gain 50·Mid 60 (드라이브) · Scene A1 = A, A2·A3·B1 = B | Scene마다 앰프를 고르는 기능 [공식 S05 4.0.0, S01 4.6.2], 이 저장소 HYSTERIA·MASTER-D와 같은 방식 |
+| 솔로 | Palace OD를 Boost(Drive 15, Volume 75)로 바꿔 A3에서만 앰프 B를 더 밂 + LEAD+3 · v0.21.2의 Black Death는 뺌 | 앰프 드라이브 + 부스트 = 리드 |
+| 볼륨 페달 | 7번에 Volume 블록 (딜레이·리버브 앞), 페달 A = 볼륨 0→100, 토 스위치 B = 엔딩 공간(리버브 15→40·딜레이 18→30) | Advanced에서 B로 넘기면 A 값은 최대로 남음 [공식] → 끝 음에서만 B |
+| 기기에서 할 일 | Scene Editor에서 Scene마다 Doubling A/B 지정 후 Rig 저장 (웹 .rig는 Scene별 A/B 형식을 아직 모름), Engage Tuner when Vol. is at 0% = Off, A·B Out Level로 A2 +2 dB | 22 문서 2.2 · H-07 |
+| 문서·시험 | 19 문서 2.3, 25 문서 YOU 행, 글로서리, H-07·S-12 보강, 시험 가드 (앰프 A/B·부스트·볼륨 페달) | |
+
+- 캐비닛은 2X12 AC BLUE 하나를 A·B가 같이 씀: 캐비닛까지 더블링하면 두 블록이 함께 바뀌는지(HY-06)부터 확인해야 해서 뺌
+- 시험: run_tests.py 92/92 PASS, test_web.py Chromium·WebKit(Safari 조건) 각 3089 assertions 0 failed · 기기로 보내기 화면에 Scene별 앰프 A/B가 '기기에서 직접'으로 나오는 것 확인
+
+
 ## v0.21.2: 2026-12-08 (YOU 솔로·크런치 드라이브)
 
 사용자 (v0.21.1 파일 기기 청취): "you는 솔로에 강한 드라이브 걸리고 그 전에도 약간 크런치 부분이 있는데 지금은 잘 안된다 · 딜레이 리버브는 잘 되고" → 오류 수정이라 0.x.y
