@@ -3407,6 +3407,10 @@ def mock_dev(ctx, st):
                     return js({"desc": "no object " + obj}, 404)
                 if req.method == "GET":
                     return js(target[kind])
+                if req.method == "PUT" and kind == "props" and st.get("hold_put") and obj != "/Evil/Engine/Patch/Chain":
+                    # a value write the device has not answered yet (released by the test)
+                    st.setdefault("held", []).append(route)
+                    return None
                 if req.method == "PUT" and kind == "props":
                     vals = json.loads(body or "{}")
                     if obj == "/Evil/Engine/Patch/Chain":
@@ -3424,8 +3428,22 @@ def mock_dev(ctx, st):
             args = json.loads(body or "{}").get("arguments", [])
             if obj == "/Evil/API/Rigs" and meth == "saveRigAs":
                 name = st["rename"] or args[0]
-                st["rigs"]["rigNames"].append(name)
-                st["rigs"]["loadedName"] = name
+                r = st["rigs"]
+                if name.lower() in [x.lower() for x in (r.get("rigNames") or r.get("RigNames") or [])]:
+                    st.setdefault("dup", []).append(name)
+                if "rigNames" in r:
+                    r["rigNames"].append(name)
+                else:
+                    # the device's own shape (H-16): name lists sorted, ids in the same order, loadedID a uuid string
+                    rid = "00000000-0000-4000-8000-%012d" % (len(r["RigIds"]) + 1)
+                    pairs = sorted(zip(r.get("RigNames", []) + [name], r["RigIds"][:len(r.get("RigNames", []))] + [rid]), key=lambda x: x[0].lower())
+                    r["RigNames"] = r["AllRigNames"] = [a for a, b in pairs]
+                    r["RigIds"] = r["AllRigIds"] = [b for a, b in pairs]
+                    r["AllRigColors"] = r["RigColors"] = [2] * len(pairs)
+                    if not st.get("stay"):
+                        r["loadedID"] = rid
+                if not st.get("stay"):
+                    st["rigs"]["loadedName"] = name
                 st["rigs"]["dirty"] = False
                 return js({"methodReturnValue": True})
             if obj == "/Evil/API/Rigs" and meth == "saveRig":
@@ -3434,6 +3452,7 @@ def mock_dev(ctx, st):
             return js({"desc": "no method"}, 404)
         return js({"desc": "not found"}, 404)
 
+    st["_handle"] = handle
     ctx.route(re.compile(r"^http://headrushflexprime\.local/"), handle)
 
 
@@ -3498,7 +3517,7 @@ def w36_write(browser, kw):
     page.wait_for_timeout(300)
     ok(not dev_writes(st), "W36 a cancelled copy question sends nothing")
     asked = []
-    page.once("dialog", lambda d: (asked.append(d.message), d.accept()))
+    page.once("dialog", lambda d: (asked.append(d.default_value), d.accept(d.default_value)))
     page.locator("#frr [data-a='copy']").click()
     page.wait_for_selector("#frr [data-a='save']", timeout=5000)
     page.wait_for_timeout(200)
@@ -3513,7 +3532,7 @@ def w36_write(browser, kw):
     st = dev_state()
     st["rename"] = "TST-LEMON X"
     ctx, page, errs = opened(st)
-    page.once("dialog", lambda d: d.accept())
+    page.once("dialog", lambda d: d.accept(d.default_value))
     page.locator("#frr [data-a='copy']").click()
     page.wait_for_function("() => { var b = document.querySelector('#__flexrig_remote').shadowRoot.querySelector('#frr-lk'); return b && !b.hidden && b.textContent.indexOf('잠금 유지') >= 0; }", timeout=5000)
     dev_set(page, "Delay", 700, True)
@@ -4195,6 +4214,193 @@ def w36(browser, kw):
     w36_fix(browser, kw)
     w36_more(browser, kw)
     w36_dev(browser, kw)
+    w36_name(browser, kw)
+    w36_name2(browser, kw)
+
+
+def dev_state_real(rig, names):
+    """dev_state with /Evil/API/Rigs in the device's own shape (H-16): RigNames/AllRigNames sorted, RigIds/AllRigIds in
+    the same order, colours, loadedID a uuid string, product HG12."""
+    st = dev_state(rig=rig)
+    names = sorted(names, key=lambda x: x.lower())
+    ids = ["00000000-0000-4000-8000-%012d" % (i + 1) for i in range(len(names))]
+    st["rigs"] = {"AllRigColors": [2] * len(names), "AllRigIds": list(ids), "AllRigNames": list(names), "RigColors": [2] * len(names),
+                  "RigIds": list(ids), "RigNames": list(names), "dirty": False, "loadedID": ids[names.index(rig)], "loadedName": rig, "product": "HG12"}
+    return st
+
+
+def w36_name(browser, kw):
+    """v0.22.0 names: the copy asks for its name (TST- added, ASCII 20 after it, not a name in the list); on a TST rig
+    '새 이름으로 저장' keeps the rig as a new TST- rig (values first, then saveRigAs), 저장 still overwrites the open one;
+    the rig list in the device's own shape (RigNames, RigIds, uuid loadedID) works."""
+    st = dev_state_real("Vibrato Surf Vibes", ["Classic 90 Lead", "Hot Fuzz Pie", "TST-Classic 90 Lead", "Vibrato Surf Vibes", "YOU"])
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx)
+    ok("Vibrato Surf Vibes" in page.locator("#frr-st").inner_text() and page.locator("#frr [data-a='copy']").is_enabled(),
+       "W36 the device's own rig list shape is read: copy is open on a song rig")
+    seen = []
+    page.once("dialog", lambda d: (seen.append((d.type, d.default_value, d.message)), d.dismiss()))
+    page.locator("#frr [data-a='copy']").click()
+    page.wait_for_timeout(300)
+    ok(seen and seen[0][0] == "prompt" and seen[0][1] == "TST-Vibrato Surf Vibes" and "곡 Rig는 그대로" in seen[0][2] and not dev_methods(st),
+       "W36 the copy asks for a name with TST-<rig> filled in; cancel sends nothing: %s" % seen)
+
+    def named(btn, text):
+        page.once("dialog", lambda d: d.accept(text))
+        page.locator("#frr [data-a='%s']" % btn).click()
+        page.wait_for_timeout(500)
+        return page.locator("#frr-st").inner_text()
+
+    for bad, why in (("리드", "영문"), ("", "비어"), ("   ", "비어"), ("TST-Classic 90 Lead", "이미 있는"), ("tst-classic 90 lead", "이미 있는"), ("A" * 21, "20자")):
+        msg = named("copy", bad)
+        ok(not dev_methods(st) and why in msg, "W36 copy name %r is refused (%s): %r" % (bad, why, msg))
+    msg = named("copy", "  Surf Lead ")
+    ok(dev_methods(st) == [("saveRigAs", ["TST-Surf Lead", -1])] and st["rigs"]["loadedName"] == "TST-Surf Lead" and "TST-Surf Lead" in st["rigs"]["RigNames"],
+       "W36 a name without TST- gets it, spaces trimmed: %s" % dev_methods(st))
+    page.wait_for_selector("#frr [data-a='saveas']", timeout=5000)
+    sv = page.locator("#frr-sv").inner_text()
+    ok(page.locator("#frr [data-a='save']").is_visible() and "덮어" in sv and "새 이름으로 저장" in sv,
+       "W36 on a TST rig the line says 저장 overwrites this rig, beside 새 이름으로 저장: %r" % sv)
+    page.locator("#frr [data-slot='5']").click()
+    page.wait_for_selector("#frr [data-k='Mix']", timeout=5000)
+    dev_set(page, "Mix", 900, release=True)
+    seen.clear()
+    page.once("dialog", lambda d: (seen.append(d.default_value), d.dismiss()))
+    page.locator("#frr [data-a='saveas']").click()
+    page.wait_for_timeout(300)
+    ok(seen == ["TST-Surf Lead-2"] and [m for m, a in dev_methods(st)].count("saveRigAs") == 1,
+       "W36 새 이름으로 저장 offers TST-<name>-2; cancel sends nothing: %s" % seen)
+    dev_set(page, "Mix", 800, release=True)
+    msg = named("saveas", "TST-Surf Lead B")
+    log = [(x[0], x[1]) for x in st["log"] if x[0] in ("PUT", "POST")]
+    last_put = max(i for i, x in enumerate(log) if x[0] == "PUT")
+    sra = [i for i, x in enumerate(log) if x[1].endswith("/saveRigAs")]
+    ok(dev_methods(st)[-1] == ("saveRigAs", ["TST-Surf Lead B", -1]) and sra[-1] > last_put and st["rigs"]["loadedName"] == "TST-Surf Lead B",
+       "W36 새 이름으로 저장 sends the waiting value first, then saveRigAs to the new name: %s" % dev_methods(st)[-2:])
+    ok("TST-Surf Lead B" in msg and "새 이름" in msg and page.locator("#frr [data-a='save']").is_visible(),
+       "W36 after it the new rig is the open one and can be changed: %r" % msg)
+    msg = named("saveas", "TST-Surf Lead")
+    ok(dev_methods(st)[-1] == ("saveRigAs", ["TST-Surf Lead B", -1]) and "이미 있는" in msg,
+       "W36 새 이름으로 저장 refuses a name in the list: %r" % msg)
+    n0 = len(dev_methods(st))
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(500)
+    ok(dev_methods(st)[n0:] == [("saveRig", [])], "W36 저장 still overwrites the open TST rig with one saveRig: %s" % dev_methods(st)[n0:])
+    st["rigs"]["loadedName"] = "YOU"
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_timeout(500)
+    ok(not page.locator("#frr-sv").is_visible() and page.locator("#frr [data-a='copy']").is_visible(),
+       "W36 back on a song rig the save line is gone and copy is offered")
+    ok(not errs, "W36 no page errors (names): %s" % errs[:3])
+    page.goto(URL + "#remote")
+    page.wait_for_timeout(200)
+    daily = page.locator("#view .card", has_text="매일 쓰기").inner_text()
+    safe = page.locator("#view .card", has_text="안전").inner_text()
+    ok("이름" in daily[daily.find("복사본 만들기"):] and "덮어" in daily and "새 이름으로 저장" in daily and "이미 있는 이름" in safe,
+       "W36 the manual says the copy asks for a name, 저장 overwrites the TST rig, 새 이름으로 저장 keeps it, a taken name is refused")
+    ctx.close()
+
+
+def w36_name2(browser, kw):
+    """v0.22.0 review: 새 이름으로 저장 checks the fresh list after the wait (none read → nothing sent, a name taken in
+    the meantime → nothing sent, copy too), sends after the value the device is still answering, stays usable when the
+    device keeps the open rig, stops when the rig changed; default name from TST-2024; file-system characters refused."""
+    names = ["Classic 90 Lead", "TST-2024", "TST-Classic 90 Lead", "TST-Surf Lead", "Vibrato Surf Vibes", "YOU"]
+
+    def opened(rig="TST-Surf Lead", **opt):
+        st = dev_state_real(rig, names)
+        st.update(opt)
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx)
+        return st, ctx, page, errs
+
+    def ask(page, btn, text, before=None):
+        seen = []
+
+        def h(d):
+            seen.append((d.default_value, d.message))
+            if before:
+                before()
+            d.accept(text)
+        page.once("dialog", h)
+        page.locator("#frr [data-a='%s']" % btn).click()
+        page.wait_for_timeout(600)
+        return seen, page.locator("#frr-st").inner_text()
+
+    def sra(st):
+        return [a for m, a in dev_methods(st) if m == "saveRigAs"]
+
+    # the list cannot be read after the wait: nothing is sent
+    st, ctx, page, errs = opened()
+    def nolist():
+        for k in ("RigNames", "AllRigNames"):
+            st["rigs"].pop(k, None)
+    seen, msg = ask(page, "saveas", "TST-New", nolist)
+    ok(not sra(st) and "Rig 목록" in msg, "W36 새 이름으로 저장 sends nothing when the fresh rig list cannot be read: %r %s" % (msg, sra(st)))
+    ok(seen and "영문·숫자 20자" in seen[0][1] and "그대로" not in seen[0][1], "W36 the save-as question names the rule and claims nothing about the old rig: %r" % (seen[:1],))
+    ctx.close()
+    # a name taken while the question was open: nothing is sent (save-as and copy)
+    st, ctx, page, errs = opened()
+    def take(n):
+        def f():
+            for k in ("RigNames", "AllRigNames"):
+                st["rigs"][k] = sorted(st["rigs"][k] + [n], key=lambda x: x.lower())
+        return f
+    seen, msg = ask(page, "saveas", "TST-Fresh", take("TST-Fresh"))
+    ok(not sra(st) and "이미 있는" in msg, "W36 새 이름으로 저장 checks the name again after the wait: %r" % msg)
+    ctx.close()
+    st, ctx, page, errs = opened("Vibrato Surf Vibes")
+    seen, msg = ask(page, "copy", "TST-Copy", take("TST-Copy"))
+    ok(not sra(st) and "이미 있는" in msg and "영문·숫자 20자" in seen[0][1], "W36 the copy checks the name again on the fresh list: %r" % msg)
+    ctx.close()
+    # the value the device is still answering goes first
+    st, ctx, page, errs = opened(hold_put=True)
+    page.locator("#frr [data-slot='5']").click()
+    page.wait_for_selector("#frr [data-k='Mix']", timeout=5000)
+    dev_set(page, "Mix", 700, release=True)
+    page.wait_for_timeout(300)
+    held = len(st.get("held", []))
+    seen, msg = ask(page, "saveas", "TST-Held")
+    early = list(sra(st))
+    st["hold_put"] = False
+    for r in st.pop("held", []):
+        st["_handle"](r)
+    page.wait_for_timeout(800)
+    ok(held >= 1 and not early and sra(st) == [["TST-Held", -1]] and st["objs"]["AIR_Delay"]["props"]["Mix"] == 0.7,
+       "W36 새 이름으로 저장 waits for the value the device has not answered, then saves: held %d, early %s, %s" % (held, early, sra(st)))
+    ctx.close()
+    # the device keeps the open rig: still usable, says so
+    st, ctx, page, errs = opened(stay=True)
+    seen, msg = ask(page, "saveas", "TST-Stay")
+    ok(sra(st) == [["TST-Stay", -1]] and page.locator("#frr [data-a='save']").is_visible() and "열리지 않음" in msg and "목록에 있음" in msg,
+       "W36 when the device keeps the open rig the remote stays usable and says the new rig did not open: %r" % msg)
+    ctx.close()
+    st, ctx, page, errs = opened("Vibrato Surf Vibes", stay=True)
+    seen, msg = ask(page, "copy", "TST-Stay Copy")
+    ok(sra(st) == [["TST-Stay Copy", -1]] and "열리지 않음" in msg and "목록에 있음" in msg and "이름이 다름" not in page.locator("#frr").inner_text(),
+       "W36 a copy the device did not open says so (not 'name differs'): %r" % msg)
+    ctx.close()
+    # the rig changed while the question was open: nothing is sent
+    st, ctx, page, errs = opened()
+    def other():
+        st["rigs"]["loadedName"] = "TST-Classic 90 Lead"
+    seen, msg = ask(page, "saveas", "TST-Other", other)
+    ok(not sra(st) and "바뀜" in msg, "W36 새 이름으로 저장 stops when the device loaded another rig: %r" % msg)
+    ctx.close()
+    # default name and characters
+    st, ctx, page, errs = opened("TST-2024")
+    page.once("dialog", lambda d: (seen.append(d.default_value), d.dismiss()))
+    seen = []
+    page.locator("#frr [data-a='saveas']").click()
+    page.wait_for_timeout(300)
+    ok(seen == ["TST-2024-2"], "W36 on TST-2024 the next name is TST-2024-2: %s" % seen)
+    seen, msg = ask(page, "saveas", "a/b")
+    ok(not sra(st) and "/" in msg, "W36 a name with / is refused: %r" % msg)
+    ok(not st.get("dup"), "W36 saveRigAs never got a name already in the list: %s" % st.get("dup"))
+    ctx.close()
 
 
 def w36_dev(browser, kw):
