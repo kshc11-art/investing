@@ -122,6 +122,7 @@
     if (!n) return { bad: '이름이 비어 있음' };
     if (/[^\x20-\x7e]/.test(n)) return { bad: '이름은 영문·숫자·기호만 (한글 안 됨)' };
     if (n.length > 20) return { bad: 'TST- 뒤는 20자까지' };
+    if (/[\/\\:*?"<>|]/.test(n)) return { bad: '이름에 / \\ : * ? " < > | 기호는 쓸 수 없음' };
     n = 'TST-' + n;
     for (i = 0; i < list.length; i++) if (String(list[i]).toLowerCase() === n.toLowerCase()) return { bad: '이미 있는 이름: ' + list[i] };
     return { name: n };
@@ -536,7 +537,7 @@
   function copy() {
     var r = S.rigs || {}, from = r.loadedName, list = rigList(r), name, t, v;
     if (S.busy || !list || canWrite()) return;
-    t = window.prompt("'" + from + "' 복사본 이름 (TST-로 시작, 영문 20자까지) · 복사본을 고치고 곡 Rig는 그대로", tstName(from, list) || '');
+    t = window.prompt("'" + from + "' 복사본 이름 (TST- 뒤 영문·숫자 20자까지) · 복사본을 고치고 곡 Rig는 그대로", tstName(from, list) || '');
     if (t === null) return;
     v = nameOf(t, list);
     if (v.bad) return status(v.bad);
@@ -550,12 +551,7 @@
       if ((x = nameOf(name, l2)).bad) throw new Error(x.bad);
       return api.call('/Evil/API/Rigs', 'saveRigAs', [name, -1]);
     }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r3) {
-      S.rigs = r3 || {};
-      S.held = S.rigs.loadedName === name ? null : S.rigs.loadedName;
-      S.gateAt = Date.now();
-      S.busy = false;
-      relock();
-      status(canWrite() ? '복사본 ' + name + ' · 이제 바꿀 수 있음' : undefined);
+      afterSaveAs(r3, name, from, '복사본 ' + name + ' · 이제 바꿀 수 있음', '복사본');
     }).catch(function (e) {
       S.busy = false;
       relock();
@@ -564,11 +560,29 @@
       else fail(e);
     });
   }
-  // on a TST rig: keep it as a new TST rig (values first, then saveRigAs); the open rig stays as last saved
+  // after saveRigAs: carry on only on the new rig · the device kept the open rig: say so, no hold · any other rig: hold
+  function afterSaveAs(r3, name, from, okMsg, what) {
+    var l, i, has = false;
+    S.rigs = r3 || {};
+    S.gateAt = Date.now();
+    S.busy = false;
+    if (S.rigs.loadedName === name) { S.held = null; relock(); return status(canWrite() ? okMsg : undefined); }
+    if (S.rigs.loadedName === from) {
+      S.held = null;
+      l = rigList(S.rigs);
+      for (i = 0; l && i < l.length; i++) if (String(l[i]).toLowerCase() === name.toLowerCase()) has = true;
+      relock();
+      return status(what + ' Rig가 열리지 않음 · ' + name + ' 기기 목록에 ' + (l ? (has ? '있음' : '없음') : '확인 못 함') + ' · 지금 Rig: ' + from);
+    }
+    S.held = S.rigs.loadedName;
+    relock();
+    status();
+  }
+  // on a TST rig: make a new TST rig from the values now (values first, then saveRigAs); the open rig is not written
   function saveAs() {
     var r = S.rigs || {}, from = r.loadedName, list = rigList(r), t, v;
     if (S.busy || !list || !canWrite()) return;
-    t = window.prompt("새 이름 (TST-로 시작, 영문 20자까지) · '" + from + "'는 마지막 저장 그대로", tstName(String(from).replace(/-\d+$/, ''), list) || '');
+    t = window.prompt('새 이름 (TST- 뒤 영문·숫자 20자까지) · 지금 값으로 새 TST Rig를 만듦', tstName(String(from).replace(/^(TST-.+?)-\d{1,2}$/, '$1'), list) || '');
     if (t === null) return;
     v = nameOf(t, list);
     if (v.bad) return status(v.bad);
@@ -578,20 +592,16 @@
     settled(10000).then(function () { S.gateAt = 0; return gate(); }).then(function () {
       var x;
       if (!S.rigs || S.rigs.loadedName !== from) { x = new Error('other'); x.status = -1; throw x; }
-      if ((x = nameOf(v.name, rigList(S.rigs) || [])).bad) { x = new Error(x.bad); x.status = -1; x.taken = true; throw x; }
+      if (!(x = rigList(S.rigs))) { x = new Error('Rig 목록을 못 읽어 저장 막음'); x.status = -1; x.say = true; throw x; }
+      if ((x = nameOf(v.name, x)).bad) { x = new Error(x.bad); x.status = -1; x.say = true; throw x; }
       return api.call('/Evil/API/Rigs', 'saveRigAs', [v.name, -1]);
     }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r3) {
-      S.rigs = r3 || {};
-      S.held = S.rigs.loadedName === v.name ? null : S.rigs.loadedName;
-      S.gateAt = Date.now();
-      S.busy = false;
-      relock();
-      status(canWrite() ? '새 이름으로 저장: ' + v.name + ' · 이제 이 Rig를 고침' : undefined);
+      afterSaveAs(r3, v.name, from, '새 이름으로 저장: ' + v.name + ' · 이제 이 Rig를 고침', '새 이름');
     }, function (e) {
       S.busy = false;
       relock();
       if (e && e.lock) return wrote(e);
-      if (e && e.taken) return status(e.message);
+      if (e && e.say) return status(e.message);
       if (e && e.message === 'busy') return status('값을 보내는 중이라 저장 못 함 · 잠시 뒤 다시 저장');
       if (e && e.message === 'other') return status("Rig가 바뀌어 저장 안 함 (확인한 Rig: " + from + ") · " + ((S.rigs && S.rigs.loadedName) || ''));
       status(e && e.status === 504 ? '저장 실패 (기기가 받지 않음) · 기기에서 저장' : undefined);
