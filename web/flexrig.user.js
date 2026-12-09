@@ -2,7 +2,7 @@
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
 // @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; writes only on a TST- copy)
-// @version     0.20.2
+// @version     0.21.0
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
 // @run-at      document-end
@@ -17,7 +17,7 @@
    curve is unknown. One global name: window.__flexrigRemote. No requests leave the device address. */
 (function () {
   'use strict';
-  var RV = '0.20.2';
+  var RV = '0.21.0';
   var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","PostGain":"블록 출력 이득","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","PreGain":"블록 입력 이득","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","SltEQOn":"블록 EQ 켜기","SltMix":"Block Mix: 블록 안 원음·처리음 비율","SltPhase":"위상 뒤집기","SltPhaseR":"R쪽 위상 뒤집기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
   var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
   if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
@@ -115,6 +115,16 @@
       if (!taken[nm.toLowerCase()]) return nm;
     }
     return null;
+  }
+  // a name typed for a new TST rig: TST- added, ASCII, 20 after it, not a name in the list (any case)
+  function nameOf(t, list) {
+    var n = String(t == null ? '' : t).replace(/^\s+|\s+$/g, '').replace(/^TST-\s*/i, ''), i;
+    if (!n) return { bad: '이름이 비어 있음' };
+    if (/[^\x20-\x7e]/.test(n)) return { bad: '이름은 영문·숫자·기호만 (한글 안 됨)' };
+    if (n.length > 20) return { bad: 'TST- 뒤는 20자까지' };
+    n = 'TST-' + n;
+    for (i = 0; i < list.length; i++) if (String(list[i]).toLowerCase() === n.toLowerCase()) return { bad: '이미 있는 이름: ' + list[i] };
+    return { name: n };
   }
   // a write goes out only within 2 s of a read that showed this rig loaded (only reads renew it, writes do not);
   // if the device loaded another rig, the screen is read again before anything more is sent
@@ -401,7 +411,11 @@
     var r = S.rigs || {}, w = canWrite(), list = rigList(r);
     el.save.hidden = !w;
     el.lk.hidden = w;
-    if (w) return;
+    el.sv.hidden = !w;
+    if (w) {
+      el.sv.innerHTML = '저장: 이 Rig에 덮어씀 <button type="button" data-a="saveas"' + (S.busy || !list ? ' disabled' : '') + '>새 이름으로 저장</button>';
+      return;
+    }
     el.lk.innerHTML = (S.held && r.loadedName === S.held ? '복사본 이름이 다름 (기기: ' + esc(S.held) + ') · 잠금 유지 · 기기에서 Rig 확인'
       : '곡 Rig는 읽기만 · 바꾸려면 복사본에서' + (list ? '' : listed(r) ? ' · 지금 Rig가 기기 목록에 없음(저장 안 한 새 Rig) · 기기에서 저장한 뒤 복사' : ' · Rig 목록을 못 읽어 복사 막음')) +
       ' <button type="button" data-a="copy"' + (list && !S.busy ? '' : ' disabled') + '>복사본 만들기</button>';
@@ -520,17 +534,20 @@
 
   // ------------------------------------------------------------ copy and save (the only two methods)
   function copy() {
-    var r = S.rigs || {}, from = r.loadedName, list = rigList(r), name;
+    var r = S.rigs || {}, from = r.loadedName, list = rigList(r), name, t, v;
     if (S.busy || !list || canWrite()) return;
-    name = tstName(from, list);
-    if (!name || !window.confirm("'" + from + "'을 '" + name + "' 이름으로 복사하고 그 복사본을 고침 · 곡 Rig는 그대로")) return;
+    t = window.prompt("'" + from + "' 복사본 이름 (TST-로 시작, 영문 20자까지) · 복사본을 고치고 곡 Rig는 그대로", tstName(from, list) || '');
+    if (t === null) return;
+    v = nameOf(t, list);
+    if (v.bad) return status(v.bad);
+    name = v.name;
     S.busy = true;
     drawLock();
     status('복사 중');
     api.get('/Evil/API/Rigs').then(function (r2) {
-      var l2 = rigList(r2 || {});
+      var l2 = rigList(r2 || {}), x;
       if (!l2 || r2.loadedName !== from) { S.rigs = r2 || {}; throw new Error('changed'); }
-      name = tstName(from, l2);
+      if ((x = nameOf(name, l2)).bad) throw new Error(x.bad);
       return api.call('/Evil/API/Rigs', 'saveRigAs', [name, -1]);
     }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r3) {
       S.rigs = r3 || {};
@@ -543,7 +560,42 @@
       S.busy = false;
       relock();
       if (e && e.message === 'changed') status('기기의 Rig가 바뀜 · 다시 확인 뒤 복사');
+      else if (e && /^이미 있는 이름/.test(e.message)) status(e.message);
       else fail(e);
+    });
+  }
+  // on a TST rig: keep it as a new TST rig (values first, then saveRigAs); the open rig stays as last saved
+  function saveAs() {
+    var r = S.rigs || {}, from = r.loadedName, list = rigList(r), t, v;
+    if (S.busy || !list || !canWrite()) return;
+    t = window.prompt("새 이름 (TST-로 시작, 영문 20자까지) · '" + from + "'는 마지막 저장 그대로", tstName(String(from).replace(/-\d+$/, ''), list) || '');
+    if (t === null) return;
+    v = nameOf(t, list);
+    if (v.bad) return status(v.bad);
+    S.busy = true;
+    drawLock();
+    status('새 이름으로 저장 중 · 보내는 값부터');
+    settled(10000).then(function () { S.gateAt = 0; return gate(); }).then(function () {
+      var x;
+      if (!S.rigs || S.rigs.loadedName !== from) { x = new Error('other'); x.status = -1; throw x; }
+      if ((x = nameOf(v.name, rigList(S.rigs) || [])).bad) { x = new Error(x.bad); x.status = -1; x.taken = true; throw x; }
+      return api.call('/Evil/API/Rigs', 'saveRigAs', [v.name, -1]);
+    }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r3) {
+      S.rigs = r3 || {};
+      S.held = S.rigs.loadedName === v.name ? null : S.rigs.loadedName;
+      S.gateAt = Date.now();
+      S.busy = false;
+      relock();
+      status(canWrite() ? '새 이름으로 저장: ' + v.name + ' · 이제 이 Rig를 고침' : undefined);
+    }, function (e) {
+      S.busy = false;
+      relock();
+      if (e && e.lock) return wrote(e);
+      if (e && e.taken) return status(e.message);
+      if (e && e.message === 'busy') return status('값을 보내는 중이라 저장 못 함 · 잠시 뒤 다시 저장');
+      if (e && e.message === 'other') return status("Rig가 바뀌어 저장 안 함 (확인한 Rig: " + from + ") · " + ((S.rigs && S.rigs.loadedName) || ''));
+      status(e && e.status === 504 ? '저장 실패 (기기가 받지 않음) · 기기에서 저장' : undefined);
+      if (!(e && e.status === 504)) fail(e);
     });
   }
   // values still waiting or on the way go out first (at most 10 s)
@@ -596,7 +648,7 @@
     '.row{padding:10px 0;border-bottom:1px solid rgba(255,244,222,.08)}.rl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.gl{color:#aca69b}' +
     'output{margin-left:auto;font-weight:700;color:#e5d8b8;font-variant-numeric:tabular-nums}' +
     '.rc{display:flex;align-items:center;gap:8px;margin-top:6px}.rc input{flex:1;height:44px;margin:0;accent-color:#d8c8a2}' +
-    '#frr-lk{margin:6px 16px 0;padding:8px 12px;border-radius:12px;background:rgba(240,178,79,.12);color:#ffe2b0}#frr-lk button{margin-left:6px}' +
+    '#frr-lk{margin:6px 16px 0;padding:8px 12px;border-radius:12px;background:rgba(240,178,79,.12);color:#ffe2b0}#frr-lk button{margin-left:6px}#frr-sv{margin:6px 16px 0;color:#aca69b}#frr-sv button{margin-left:6px}' +
     '.pri{background:#d8c8a2;color:#1c170e;font-weight:700}.nb{margin-left:auto;background:none;padding:0 0 0 12px;min-width:0}.nb output{margin:0}' +
     '#frr-q{display:block;width:100%;min-height:46px;margin:4px 0 10px;padding:9px 14px;border:0;border-radius:12px;background:#24221f;color:#f4f1ea;font:inherit;-webkit-appearance:none}' +
     '.al{display:flex;flex-wrap:wrap;gap:8px}.al button{flex:1 1 140px;text-align:left}' +
@@ -611,7 +663,7 @@
     root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
     root.innerHTML = '<style>' + CSS + '</style><button type="button" id="frr-open" data-a="open" hidden>리모컨</button>' +
       '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" hidden><div class="hd"><b>Flex Rig 리모컨</b><button type="button" class="pri" data-a="save" hidden>저장</button><button type="button" data-a="reload">다시 읽기</button><button type="button" data-a="close">닫기</button></div>' +
-      '<p id="frr-st" role="status"></p><p id="frr-lk" hidden></p>' +
+      '<p id="frr-st" role="status"></p><p id="frr-lk" hidden></p><p id="frr-sv" hidden></p>' +
       (/^\/api\/v1\/?$/.test(location.pathname) ? '' : '<p class="nt">공식 편집기 위 · 가벼운 주소가 빠름: <a href="' + LIGHT + '">headrushflexprime.local/api/v1</a></p>') +
       '<div id="frr-ch"></div><div id="frr-pn"><p class="mu">블록을 누르면 값이 나옵니다</p></div></div>';
     el.open = root.querySelector('#frr-open');
@@ -620,6 +672,7 @@
     el.ch = root.querySelector('#frr-ch');
     el.pn = root.querySelector('#frr-pn');
     el.lk = root.querySelector('#frr-lk');
+    el.sv = root.querySelector('#frr-sv');
     el.save = root.querySelector('[data-a="save"]');
     root.addEventListener('click', function (ev) {
       var t = ev.target.closest ? ev.target.closest('[data-slot],[data-add],[data-a]') : null, a, k, c = S.cur, m;
@@ -633,6 +686,7 @@
       else if (a === 'reload') { if (!S.busy) { drop(); load('다시 읽음'); } }
       else if (a === 'copy') copy();
       else if (a === 'save') save();
+      else if (a === 'saveas') saveAs();
       else if (a === 'on' && c) send('On', !c.v.On, true);
       else if (a === 'tg' && c && k) send(k, !c.v[k], true);
       else if (a === 'num' && k) numEntry(k);
