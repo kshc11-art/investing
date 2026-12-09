@@ -1,6 +1,6 @@
 {
  "schema": "rigdesign/0.3",
- "version": "0.3.0",
+ "version": "0.4.0",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "LEMON",
@@ -11,12 +11,13 @@
   "fs3Hold": "Tuner",
   "note": "Global Settings > General 공통 설정 (전 Rig 같음) · FS2 길게 = Bank A/B, FS3 길게 = 튜너 [공식 S01 4.19.1]"
  },
- "savedScene": "A1 VERSE",
+ "savedScene": "A1 ARP",
  "tempo": {
   "mode": "Fixed",
   "bpm": 87
  },
- "role": "main/lead guitar; Bank B covers the string parts",
+ "role": "lead guitar of the two-guitar band arrangement (tab v0.3.6): clean high arpeggio (A1), string line in the choruses (A2), bridge violin solo (A3); the rhythm guitar plays the piano chords and the chorus drive",
+ "tuning": "Eb (half step down, physical): the tab v0.3.6 frets are written for it",
  "blocks": [
   {
    "slot": 1,
@@ -38,7 +39,7 @@
     "Sustain": 40,
     "Level": 50
    },
-   "role": "클린 아르페지오 균일화"
+   "role": "아르페지오 균일화, 현악 선율 서스테인"
   },
   {
    "slot": 3,
@@ -54,52 +55,6 @@
    "role": "저역 정리"
   },
   {
-   "slot": 4,
-   "block": "Hybrid Synth",
-   "preset": "STR-PAD",
-   "params": {
-    "Octave": "+/-0",
-    "Setup": "Detune 1",
-    "Shape": "Super Saw 1",
-    "Noise": 0,
-    "Attack": 55,
-    "Release": 60,
-    "DryVol": 0,
-    "SynthVol": 80,
-    "VolTrack": 60,
-    "MaxNoteVol": 100,
-    "Stereo": true,
-    "FilterMode": "12dB",
-    "Highpass": 150,
-    "Cutoff": 45,
-    "Reso": 10,
-    "Keytrack": 50,
-    "Amptrack": 30,
-    "FiltAtt": 2,
-    "FiltDec": 5,
-    "FiltSus": 70,
-    "FiltRel": 50,
-    "FiltDepth": 25,
-    "ArpOn": false,
-    "PPTMono": "Poly",
-    "PPTRange": "Normal"
-   },
-   "note": "string pad (B2); B2 turns the amp and cab off so the synth reaches the output without the guitar speaker cutting its top end; polyphonic tracking quality and the B2 level are HARDWARE TEST REQUIRED",
-   "role": "현악 패드 (B2) · 기타 화음을 신스 현악으로 · B2는 앰프·캐비넷을 꺼서 기타 스피커가 현악 고음을 깎지 않게"
-  },
-  {
-   "slot": 5,
-   "block": "Autoswell",
-   "preset": "STR-BOW",
-   "params": {
-    "Threshold": 30,
-    "Attack": 350,
-    "Mode": "Slow"
-   },
-   "note": "removes the pick attack for a bowed violin line (B1)",
-   "role": "바이올린 선율 (B1) · 피크 어택을 지워 활로 켜는 느낌"
-  },
-  {
    "slot": 6,
    "block": "K Drive",
    "params": {
@@ -107,13 +62,13 @@
     "Tone": 55,
     "Level": 60
    },
-   "role": "후렴 가벼운 크런치"
+   "role": "A2·A3 현악 선율·솔로: 가벼운 드라이브로 음을 길게 (리드 톤)"
   },
   {
    "slot": 7,
    "block": "Amp",
    "model": "64 BLACK LUX NORM",
-   "role": "맑은 클린",
+   "role": "맑은 클린 (A2·A3는 K Drive가 살짝 밀어 줌)",
    "settings": [
     {
      "label": "Gain",
@@ -179,7 +134,7 @@
    "advanced": {
     "OutputGain_dB": -1
    },
-   "role": "후렴 좌우 확장 (원곡 L/R 2트랙 대체), 현악 Scene 폭"
+   "role": "A2·A3: 현악처럼 좌우로 넓게 (원곡 현악 좌우 상관 0.4)"
   },
   {
    "slot": 10,
@@ -198,7 +153,7 @@
     "Mix": 12,
     "Tails": true
    },
-   "role": "간주·여린 구간, 바이올린 선율 잔향"
+   "role": "A2·A3 현악 선율 잔향 (1/8 = 345 ms)"
   },
   {
    "slot": 12,
@@ -208,7 +163,7 @@
     "Mix": 15,
     "Tails": true
    },
-   "role": "기본 공간"
+   "role": "A1 기본 공간 · A3는 홀과 함께 (악기가 빠지는 브리지 솔로)"
   },
   {
    "slot": 13,
@@ -222,8 +177,8 @@
     "Mix": 25,
     "Tails": true
    },
-   "note": "strings only; first block to remove if CPU is too high",
-   "role": "현악 전용 홀 · CPU가 모자라면 가장 먼저 삭제"
+   "note": "string line and solo (A2, A3); first block to remove if CPU is too high",
+   "role": "A2·A3 현악 홀 · CPU가 모자라면 가장 먼저 삭제"
   },
   {
    "slot": 14,
@@ -237,12 +192,10 @@
   }
  ],
  "scenes": {
-  "A1 VERSE": {
+  "A1 ARP": {
    "1": "X",
    "2": "O",
    "3": "O",
-   "4": "X",
-   "5": "X",
    "6": "X",
    "7": "O",
    "8": "O",
@@ -253,45 +206,25 @@
    "13": "X",
    "14": "O"
   },
-  "A2 CHORUS": {
+  "A2 LEAD": {
    "1": "X",
    "2": "O",
    "3": "O",
-   "4": "X",
-   "5": "X",
    "6": "O",
    "7": "O",
    "8": "O",
    "9": "O",
    "10": "O",
-   "11": "X",
-   "12": "O",
-   "13": "X",
-   "14": "O"
-  },
-  "A3 SOFT": {
-   "1": "X",
-   "2": "O",
-   "3": "O",
-   "4": "X",
-   "5": "X",
-   "6": "X",
-   "7": "O",
-   "8": "O",
-   "9": "X",
-   "10": "O",
    "11": "O",
-   "12": "O",
-   "13": "X",
+   "12": "X",
+   "13": "O",
    "14": "O"
   },
-  "B1 STR-LINE": {
+  "A3 SOLO": {
    "1": "X",
    "2": "O",
    "3": "O",
-   "4": "X",
-   "5": "O",
-   "6": "X",
+   "6": "O",
    "7": "O",
    "8": "O",
    "9": "O",
@@ -300,38 +233,153 @@
    "12": "O",
    "13": "O",
    "14": "O"
+  }
+ },
+ "toneTargets": {
+  "A1 ARP": {
+   "src": "사용자 영상 음원(Lemon, 256초)을 BS-Roformer SW로 분리, 0.39초 정렬·87 BPM, 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 오른쪽 채널: 위 아르페지오는 좌우 같고 아래 아르페지오가 12 dB 작은 쪽",
+   "section": "m11~18 (벌스 1) · 0:26~0:48",
+   "length_s": 22.1,
+   "use": [
+    "bands",
+    "bright",
+    "dens",
+    "attack",
+    "decay",
+    "punch",
+    "even"
+   ],
+   "bands": [
+    -23.9,
+    -21.4,
+    -22.0,
+    -15.4,
+    -3.9,
+    -10.8,
+    -10.8,
+    2.5,
+    2.6,
+    -0.6,
+    0.6,
+    -12.2,
+    -13.6,
+    1.4,
+    2.6,
+    2.4,
+    -5.7,
+    -16.2,
+    -23.2,
+    -66.9,
+    -72.5,
+    -72.0
+   ],
+   "features": {
+    "centroid": 1171,
+    "rolloff": 2239,
+    "flat": -47.0,
+    "attack": 14.5,
+    "decay": 3.3,
+    "punch": 9.8,
+    "even": 2.1,
+    "notes": 81
+   },
+   "note": "아래 아르페지오가 조금 섞임 · 한 채널이라 좌우 폭은 비교하지 않음"
   },
-  "B2 STR-PAD": {
-   "1": "X",
-   "2": "O",
-   "3": "O",
-   "4": "O",
-   "5": "X",
-   "6": "X",
-   "7": "X",
-   "8": "X",
-   "9": "O",
-   "10": "O",
-   "11": "X",
-   "12": "O",
-   "13": "O",
-   "14": "O"
+  "A2 LEAD": {
+   "src": "사용자 영상 음원(Lemon, 256초)을 BS-Roformer SW로 분리, 0.39초 정렬·87 BPM, 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · other 스템(현악) 스테레오",
+   "section": "m78~89 (후렴 3) 앞 30초 · 3:31~4:01",
+   "length_s": 30.0,
+   "use": [
+    "attack",
+    "decay",
+    "even",
+    "stereo"
+   ],
+   "bands": [
+    -50.4,
+    -53.9,
+    -39.6,
+    -18.5,
+    -13.5,
+    -13.3,
+    -7.7,
+    -0.2,
+    5.1,
+    -0.3,
+    0.1,
+    4.6,
+    0.5,
+    -0.1,
+    1.6,
+    0.4,
+    -1.6,
+    -3.4,
+    -9.9,
+    -10.2,
+    -18.6,
+    -22.3
+   ],
+   "features": {
+    "centroid": 1292,
+    "rolloff": 2250,
+    "flat": -30.2,
+    "attack": 20.3,
+    "decay": 3.1,
+    "punch": 9.5,
+    "even": 3.7,
+    "width": -4.0,
+    "corr": 0.43,
+    "notes": 46
+   },
+   "note": "기타가 바이올린을 한 옥타브 아래로 흉내 내므로 주파수·밝기·배음은 비교하지 않고 어택·감쇠·음량 흔들림·좌우 폭만"
   },
-  "B3 GTR-CLEAN": {
-   "1": "X",
-   "2": "O",
-   "3": "O",
-   "4": "X",
-   "5": "X",
-   "6": "X",
-   "7": "O",
-   "8": "O",
-   "9": "X",
-   "10": "O",
-   "11": "X",
-   "12": "O",
-   "13": "X",
-   "14": "O"
+  "A3 SOLO": {
+   "src": "사용자 영상 음원(Lemon, 256초)을 BS-Roformer SW로 분리, 0.39초 정렬·87 BPM, 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · other 스템(현악) 스테레오",
+   "section": "m68~77 (브리지 솔로) · 3:03~3:31",
+   "length_s": 27.6,
+   "use": [
+    "attack",
+    "decay",
+    "even",
+    "stereo"
+   ],
+   "bands": [
+    -35.3,
+    -32.9,
+    -32.1,
+    -15.1,
+    0.2,
+    0.0,
+    -0.2,
+    0.9,
+    3.8,
+    -1.5,
+    -0.4,
+    3.5,
+    -1.0,
+    -0.0,
+    1.7,
+    0.1,
+    -2.2,
+    -4.2,
+    -9.5,
+    -10.2,
+    -15.2,
+    -18.2
+   ],
+   "features": {
+    "centroid": 1173,
+    "rolloff": 2121,
+    "flat": -26.3,
+    "attack": 29.0,
+    "decay": 7.5,
+    "punch": 8.2,
+    "even": 4.8,
+    "width": -3.5,
+    "corr": 0.39,
+    "notes": 55
+   },
+   "note": "기타가 바이올린을 한 옥타브 아래로 흉내 내므로 주파수·밝기·배음은 비교하지 않고 어택·감쇠·음량 흔들림·좌우 폭만"
   }
  },
  "expression": {

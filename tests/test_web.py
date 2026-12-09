@@ -71,6 +71,10 @@ W34 v0.19.0 refused storage (Safari private mode): the tab song opens for this v
     (a normal Safari tab), since a plain Playwright WebKit context refuses Blobs like a private tab
 W35 v0.19.0 tone compare (Rig > 점검): a 2 kHz boost comes back as an end-EQ band 3 peak, a brighter original as a band 4
     shelf; a second file picked while the first decodes still counts
+W37 v0.21.0 tone analyzer (Rig > 점검): measures on synthetic sounds (attack, decay, tail, evenness, stereo width and
+    correlation, mono detection), lining up a late take, scene-aware candidates scaled by the strength with the scenes a
+    shared block also touches, rigpatch/0.1 JSON, a TST- .rig with the patched value, the LEMON targets, start/length
+    of a file, and a failed file clearing the old result
 W36 v0.20.0 iPhone remote (web/flexrig.user.js) on a mock Flex Prime that keeps state: rig, device, 14 slots,
     values in screen units (curves 0/5/6/10, position only when unknown), Korean meanings, no writes while reading,
     403/401 messages, a button over the official editor
@@ -178,12 +182,12 @@ def w2(page):
     tt = {t["slot"]: t for t in tiles(page)}
     ok("64 BLACK LUX NORM" in tt[7]["text"] and "1X12 BLACK PANEL LUX" in tt[8]["text"], "MASTER-D A1 sides")
     go(page, "#rig--LEMON--diff")
-    page.select_option("#dA", "A1 VERSE")
+    page.select_option("#dA", "A1 ARP")
     page.wait_for_timeout(30)
-    page.select_option("#dB", "B2 STR-PAD")
+    page.select_option("#dB", "A2 LEAD")
     page.wait_for_timeout(30)
     txt = page.inner_text("#view")
-    ok("Hybrid Synth" in txt and "OFF → ON" in txt, "LEMON diff A1→B2 shows synth OFF → ON")
+    ok("K Drive" in txt and "OFF → ON" in txt, "LEMON diff A1→A2 shows the lead drive OFF → ON (v0.21.0)")
     # LEMON-DT amp now carries the LEMON start values (review finding 3); block notes are shown
     go(page, "#rig--LEMON-DT--blocks")
     page.evaluate("document.querySelectorAll('#view details.blk-p').forEach(d => d.open = true)")  # values folded under each block (v0.15.2)
@@ -615,9 +619,9 @@ def w12(page, R):
     secs = S["LEMON"]["perform"]["sections"]
     ok(page.locator("#view .secs li").count() == len(secs), "LEMON sections listed (%d)" % len(secs))
     txt = page.inner_text("#view .secs")
-    ok("Rig 불러온 상태 그대로" in txt and "FS2 길게 → Bank B, FS1" in txt and "FS2 길게 → Bank A, FS2" in txt, "LEMON switch column computed (bank B and back)")
+    ok("Rig 불러온 상태 그대로" in txt and "FS2 → A2 LEAD" in txt and "FS3 → A3 SOLO" in txt and "FS1 → A1 ARP" in txt, "LEMON switch column computed (v0.21.0 bank A only)")
     go(page, "#rig--LEMON-DT--cue")
-    ok("Am G | F C | F C | D#dim E7" in page.inner_text("#view .secs") and "F#m D | E A" in page.inner_text("#view .secs"), "LEMON-DT shows hand shapes a semitone up (v0.5.5 Lemon chords)")
+    ok("Am G | F C | F C | D#dim7 E" in page.inner_text("#view .secs") and "F#m D | E A" in page.inner_text("#view .secs"), "LEMON-DT shows hand shapes a semitone up (v0.21.0 chords from the bass stem)")
     # stage view
     go(page, "#play--HYSTERIA")
     hs = S["HYSTERIA"]["perform"]["sections"]
@@ -679,14 +683,28 @@ def w12(page, R):
     # names the release a file must be newer than
     ok("v0.18.0 전에 저장한 파일" in sv and "앰프 Gain" in sv,
        "file card asks to re-save files saved before v0.18.0 (amp Gain was missing)")
-    # v0.18.0 guard (user: "리드의 오버드라이브가 약함" on YOU): the lead-only drive (Jimmy OD, on in A3 alone) is past a
-    # clean boost, so A3 gains drive without touching A2
-    jm = [b for b in R["YOU"]["blocks"] if b["block"] == "Jimmy OD"][0]
-    ok(jm["params"]["Gain"] >= 55 and [n for n, st in R["YOU"]["scenes"].items() if st.get(str(jm["slot"])) == "O"] == ["A3 LEAD"],
-       "YOU lead drive: Jimmy OD Gain %s, on in A3 only" % jm["params"]["Gain"])
-    # v0.18.0 guard: Lemon B2 string pad skips the amp (7) and cab (8) in both variants
-    ok(all(R[k]["scenes"]["B2 STR-PAD"][s] == "X" for k in ("LEMON", "LEMON-DT") for s in ("7", "8")),
-       "LEMON and LEMON-DT B2 turn the amp and cab off")
+    # v0.18.0 guard (user: "리드의 오버드라이브가 약함" on YOU), v0.21.2 (user: "솔로에 강한 드라이브 ... 크런치 ... 잘 안된다"):
+    # the solo has its own RAT-type distortion, on in A3 alone; the rhythm crunch (Palace OD) is on in A2 and in the B1 interlude
+    # v0.21.3 (user: "풋스위치별로 앰프 설정도 다르게 ... 앰프로 드라이브 ... 페달로 볼륨도"): the drive comes from amp B
+    # (Switch-Doubling, B in A2/A3/B1), the solo adds a boost; pedal A is a volume pedal, B the ending ambience
+    on = lambda blk: [n for n, st in R["YOU"]["scenes"].items() if st.get(str([b for b in R["YOU"]["blocks"] if b["block"] == blk][0]["slot"])) == "O"]
+    amp = [b for b in R["YOU"]["blocks"] if b["block"] == "Amp"][0]
+    ok(amp.get("doubling") == "switch" and amp.get("modelB") and {n: s.get("doubling") for n, s in R["YOU"]["scenes"].items()} == {"A1 CLEAN": "A", "A2 DRIVE": "B", "A3 LEAD": "B"},
+       "YOU amp drive: Switch-Doubling, A clean in A1, B in A2/A3 (v0.21.6: bank A only)")
+    pb = [b for b in R["YOU"]["blocks"] if b["block"] == "Palace OD"][0]
+    ok(pb["params"]["Type"] == "Boost" and on("Palace OD") == ["A3 LEAD"] and not [b for b in R["YOU"]["blocks"] if b["block"] in ("Black Death", "Jimmy OD")],
+       "YOU solo: Palace OD as a boost, on in A3 only (%s)" % on("Palace OD"))
+    ex = R["YOU"]["expression"]["pedals"]
+    vs = [b for b in R["YOU"]["blocks"] if b["block"] == "Volume"][0]["slot"]
+    ok(ex["A"]["targets"] == [{"slot": vs, "param": "Volume", "heel": 0, "toe": 100}] and len(ex["B"]["targets"]) == 2 and on("Volume") == list(R["YOU"]["scenes"]),
+       "YOU pedal A = volume (every scene), B = ending ambience")
+    # v0.21.0 guard (two-guitar arrangement, user = lead): no string pad or autoswell left; the lead drive and the doubler
+    # are on in A2 LEAD and A3 SOLO only; A1 ARP is the old A1 VERSE (clean)
+    for k in ("LEMON", "LEMON-DT"):
+        bl = {b["block"]: str(b["slot"]) for b in R[k]["blocks"]}
+        on = lambda blk: [n for n, st in R[k]["scenes"].items() if st.get(bl[blk]) == "O"]
+        ok("Hybrid Synth" not in bl and "Autoswell" not in bl and on("K Drive") == ["A2 LEAD", "A3 SOLO"] and on("Stereo Doubler") == ["A2 LEAD", "A3 SOLO"],
+           "%s v0.21.0 lead scenes: drive and doubler on in A2/A3 only" % k)
     rows = page.locator("#view .elist > li").count()
     ok(rows == len(R["HYSTERIA"]["blocks"]), "entry sheet lists every block (%d)" % rows)
     sc = page.locator("#view table").first.locator("tbody tr").count()
@@ -2395,7 +2413,7 @@ def w30(browser, kw):
     go(page, "#play--LEMON")
     # v0.15.7 (review v0.2.0 6.4): said next to the advice, not in the one-line header
     words = []
-    for _ in range(3):
+    for _ in range(5):  # v0.21.0: Lemon's first switch press is the chorus (step 5)
         page.click("[data-pnext]")
         words.append(page.inner_text("#stage .press"))
     pos = " ".join(words)
@@ -2578,8 +2596,9 @@ def w31(browser, kw):
     b2 = bpm()
     ok(b2 != b1 and abs(page.evaluate("window.__iv[window.__iv.length - 1]") - 60000 / b2) < 0.01, "W31 next song: beat at %d BPM, not %d" % (b2, b1))
     # 6.3: a bank change the switch settings cannot make is not lit as the switch to press
-    go(page, "#rig--LEMON")
-    go(page, "#play--LEMON")
+    # (v0.21.0: Lemon stays in bank A; v0.21.6: You too, so MOTP's B1 FUZZ-SYNTH is the bank change)
+    go(page, "#rig--MOTP")
+    go(page, "#play--MOTP")
     seen = 0
     for _ in range(10):
         if page.locator("#stage .press.bad").count():
@@ -2588,7 +2607,7 @@ def w31(browser, kw):
         if page.locator("[data-pnext]").is_disabled():
             break
         page.click("[data-pnext]")
-    ok(seen > 0, "W31 the On Press setting makes Lemon's bank change impossible (%d rows)" % seen)
+    ok(seen > 0, "W31 the On Press setting makes MOTP's bank change impossible (%d rows)" % seen)
     # R06: the sheet is out of reach from the first frame of closing; a quick reopen stays open
     go(page, "#rig--LEMON")
     page.focus("[data-block] >> nth=0")
@@ -2831,6 +2850,15 @@ def w32(browser, kw, R):
            "W32 %s: patch starts with Chain, Rig, Input, Output, Mix" % rid)
         bad = rig_matches(f, R[rid], catalog)
         ok(not bad, "W32 %s: chain, scene states and On match the design %s" % (rid, bad[:3]))
+        # v0.21.5: each scene's amp/cab side goes into SceneDoubleSwitchN ("A"/"B" [추론]), scenes without one stay No Change
+        dsw = []
+        for sn, sv in R[rid]["scenes"].items():
+            i = (0 if sn[0] == "A" else 3) + int(sn[1])
+            want = sv.get("doubling") or "No Change"
+            got = f["fs"]["children"].get("SceneDoubleSwitch%d" % i, {}).get("string")
+            if got != want:
+                dsw.append("%s: %r" % (sn, got))
+        ok(not dsw, "W32 %s: scene doubling written per switch %s" % (rid, dsw))
         # v0.18.0: the amp Gain knob (design key unconfirmed) is written as GainA / GainA2 [추론], not left at the device default
         gx = []
         for b in R[rid]["blocks"]:
@@ -3046,6 +3074,189 @@ def w35(browser, kw):
     ctx.close()
 
 
+def synth_wav(name, secs=8.0, rate=44100, notes=None, attack_ms=2.0, decay_db=30.0, stereo=None, lead=0.0, trem=0.0, seed=1):
+    """v0.21.0 synthetic takes for the tone analyzer: plucked notes (3 harmonics, linear attack, exponential decay
+    in dB/s) at the given start times, or a steady tone with tremolo depth trem (dB); stereo: None = mono,
+    'wide' = independent noise-like detune per side, 'narrow' = the same sound with 2 % on the side; lead = silence first."""
+    key = (name, secs, rate, tuple(notes or ()), attack_ms, decay_db, stereo, lead, trem, seed)
+    if key in _TONE:
+        return _TONE[key]
+    import math, random, struct, io, wave
+    rnd = random.Random(seed)
+    n = int(secs * rate)
+    L = [0.0] * n
+    R = [0.0] * n if stereo else None
+    if notes:
+        for k, t0 in enumerate(notes):
+            f0 = [220.0, 247.0, 262.0, 294.0, 330.0, 349.0, 392.0][k % 7]
+            ph = [rnd.random() * 6.283 for _ in range(6)]
+            a = max(1, int(attack_ms / 1000.0 * rate))
+            i0 = int(t0 * rate)
+            for i in range(i0, min(n, i0 + int(3.0 * rate))):
+                t = (i - i0) / rate
+                env = (min(1.0, (i - i0) / a)) * 10 ** (-decay_db * t / 20.0)
+                if env < 1e-4 and i - i0 > a:
+                    break
+                v = sum(math.sin(2 * math.pi * f0 * h * t + ph[h - 1]) / h for h in (1, 2, 3))
+                L[i] += 0.3 * env * v
+                if R is not None:
+                    if stereo == "wide":
+                        w = sum(math.sin(2 * math.pi * f0 * h * 1.003 * t + ph[h + 2]) / h for h in (1, 2, 3))
+                    elif stereo == "narrow":
+                        w = v * 0.98 + 0.02 * math.sin(2 * math.pi * 1500 * t)
+                    else:
+                        w = v
+                    R[i] += 0.3 * env * w
+    else:
+        for i in range(n):
+            t = i / rate
+            g = 10 ** ((trem / 2.0) * math.sin(2 * math.pi * 3.0 * t) / 20.0)
+            L[i] = 0.25 * g * sum(math.sin(2 * math.pi * 330.0 * h * t) / h for h in (1, 2, 3))
+    pad = int(lead * rate)
+    if pad:
+        L = [0.0] * pad + L
+        R = [0.0] * pad + R if R is not None else None
+    out = bytearray()
+    for i in range(len(L)):
+        out += struct.pack("<h", int(max(-1.0, min(1.0, L[i])) * 32000))
+        if R is not None:
+            out += struct.pack("<h", int(max(-1.0, min(1.0, R[i])) * 32000))
+    b = io.BytesIO()
+    w = wave.open(b, "wb")
+    w.setnchannels(2 if R is not None else 1)
+    w.setsampwidth(2)
+    w.setframerate(rate)
+    w.writeframes(bytes(out))
+    w.close()
+    _TONE[key] = b.getvalue()
+    return _TONE[key]
+
+
+def w37(browser, kw):
+    """v0.21.0 tone analyzer: measures on synthetic takes through FLEXAPP.tone (the card's own code), then the card on
+    LEMON: lining up, candidates by scene and strength, rigpatch JSON, TST-LEMON.rig, targets, start time, failures."""
+    import base64
+    import random
+    rnd = random.Random(7)
+    times = []
+    t = 0.3
+    while t < 7.2:
+        times.append(round(t, 3))
+        t += rnd.choice([0.35, 0.45, 0.55, 0.7])
+    gappy = [0.3, 1.5, 2.7, 3.9, 5.1, 6.3]
+    ctx = browser.new_context(accept_downloads=True, **kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    page.wait_for_function("() => window.FLEXAPP && window.FLEXAPP.tone")
+    def spec(buf):
+        return page.evaluate("""async (b64) => {
+          const buf = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
+          const ab = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(buf);
+          const chs = []; for (let c = 0; c < ab.numberOfChannels; c++) chs.push(new Float32Array(ab.getChannelData(c)));
+          if (chs.length === 2) { let same = true; for (let i = 0; i < chs[0].length; i += 97) if (chs[0][i] !== chs[1][i]) { same = false; break; } if (same) chs.pop(); }
+          const S = FLEXAPP.tone.spec(chs, ab.sampleRate);
+          return { f: S.f, ch: S.ch, os: S.os };
+        }""", base64.b64encode(buf).decode())
+    fast = spec(synth_wav("fast", notes=times, attack_ms=2, decay_db=30))
+    slow = spec(synth_wav("slow", notes=times, attack_ms=40, decay_db=30))
+    fa, sa = fast["f"]["attack"], slow["f"]["attack"]
+    ok(fa is not None and sa is not None and fa < 12 and 20 <= sa <= 45 and sa > 2 * fa, "W37 attack: 2 ms ramp %.1f ms, 40 ms ramp %.1f ms" % (fa or -1, sa or -1))
+    ok(fast["f"]["notes"] >= len(times) - 2, "W37 note starts found %d of %d" % (fast["f"]["notes"], len(times)))
+    dec = fast["f"]["decay"]
+    ok(dec is not None and 22 <= dec <= 38, "W37 decay of a 30 dB/s note: %.1f dB/s" % (dec or -1))
+    t10 = spec(synth_wav("tail10", notes=gappy, attack_ms=2, decay_db=10))["f"]["tail"]
+    t40 = spec(synth_wav("tail40", notes=gappy, attack_ms=2, decay_db=40))["f"]["tail"]
+    ok(t10 is not None and t40 is not None and 7 <= t10 <= 13 and 30 <= t40 <= 50, "W37 tail slope with gaps: 10 dB/s → %.1f, 40 dB/s → %.1f" % (t10 or -1, t40 or -1))
+    e1 = spec(synth_wav("trem1", trem=1.0))["f"]["even"]
+    e6 = spec(synth_wav("trem6", trem=6.0))["f"]["even"]
+    ok(e1 is not None and e6 is not None and e6 > e1 + 1.0, "W37 evenness: tremolo 1 dB → %.2f, 6 dB → %.2f" % (e1 or -1, e6 or -1))
+    wide = spec(synth_wav("wide", notes=times, stereo="wide"))
+    narrow = spec(synth_wav("narrow", notes=times, stereo="narrow"))
+    mono2 = spec(synth_wav("mono2", notes=times, stereo="same"))
+    ok(wide["ch"] == 2 and wide["f"]["width"] > -6 and abs(wide["f"]["corr"]) < 0.5, "W37 wide stereo: width %.1f dB, corr %.2f" % (wide["f"]["width"], wide["f"]["corr"]))
+    ok(narrow["ch"] == 2 and narrow["f"]["width"] < -20 and narrow["f"]["corr"] > 0.95, "W37 narrow stereo: width %.1f dB, corr %.2f" % (narrow["f"]["width"], narrow["f"]["corr"]))
+    ok(mono2["ch"] == 1 and mono2["f"]["width"] is None, "W37 the same sound on both sides counts as mono")
+    g = page.evaluate("([a, b]) => FLEXAPP.tone.align({ os: a }, { os: b })", [fast["os"], spec(synth_wav("late", notes=times, attack_ms=2, decay_db=30, lead=1.3))["os"]])
+    ok(abs(g["lag"] + 1.3) <= 0.02 and g["score"] >= 0.8, "W37 a take 1.3 s late lines up: lag %.2f s, score %.2f" % (g["lag"], g["score"]))
+    rnd2 = random.Random(99)
+    other = sorted(round(rnd2.uniform(0.2, 7.5), 3) for _ in range(len(times)))
+    g2 = page.evaluate("([a, b]) => FLEXAPP.tone.align({ os: a }, { os: b })", [fast["os"], spec(synth_wav("other", notes=other, attack_ms=2, decay_db=30))["os"]])
+    ok(g2["score"] < 0.5, "W37 a different passage scores low (%.2f)" % g2["score"])
+    # the card on LEMON: the original is wide and sustains (10 dB/s), my take is narrow, dies sooner (40 dB/s), 0.7 s late
+    orig = synth_wav("orig", notes=times, attack_ms=2, decay_db=10, stereo="wide")
+    mine = synth_wav("mine", notes=times, attack_ms=2, decay_db=40, stereo="narrow", lead=0.7)
+    go(page, "#rig--LEMON--check")
+    page.wait_for_selector("#tca", state="attached", timeout=5000)
+    page.set_input_files("#tca", files=[{"name": "orig.wav", "mimeType": "audio/wav", "buffer": orig}])
+    page.set_input_files("#tcb", files=[{"name": "mine.wav", "mimeType": "audio/wav", "buffer": mine}])
+    page.wait_for_selector("#tcout", state="attached", timeout=30000)
+    out = page.input_value("#tcout")
+    ok("정렬: 내 녹음 0.70초 지점이 원곡 파일 시작과 맞음" in out, "W37 card lines the late take up (%r)" % [x for x in out.split("\n") if "정렬" in x])
+    ok("9 Stereo Doubler: A1 ARP에서 X → O" in out, "W37 A1 ARP: the doubler that is off here is offered on (%r)" % [x for x in out.split("\n") if "Doubler" in x])
+    ok("2 Gray Comp Sustain 40 → 45" in out and "모든 Scene" in out, "W37 A1 ARP at 50 %%: Gray Comp Sustain 40 → 45, shared by every scene (%r)" % [x for x in out.split("\n") if "Gray" in x])
+    page.select_option("#tcst", "1")
+    page.wait_for_function("() => /Sustain 40 → 50/.test((document.getElementById('tcout') || {}).value || '')", timeout=5000)
+    ok(True, "W37 strength 100 %: Sustain 40 → 50")
+    page.select_option("#tcsc", "A2 LEAD")
+    page.wait_for_function("() => /A2 LEAD/.test((document.getElementById('tcout') || {}).value || '')", timeout=5000)
+    out = page.input_value("#tcout")
+    ok("9 Stereo Doubler Width 70 → 80" in out and "다른 Scene에도 걸림: A3 SOLO" in out, "W37 A2 LEAD: the doubler is on, its Width moves, A3 SOLO shares it (%r)" % [x for x in out.split("\n") if "Doubler" in x])
+    page.select_option("#tcst", "0.5")
+    page.wait_for_timeout(100)
+    P = json.loads(page.input_value("#tcpatch"))
+    ch = [c for c in P["changes"] if c.get("param") == "Sustain"]
+    ok(P["schema"] == "rigpatch/0.1" and P["rig"] == "LEMON" and P["scene"] == "A2 LEAD" and P["strength"] == 0.5 and P["status"] == "HARDWARE TEST REQUIRED",
+       "W37 rigpatch head %r" % {k: P.get(k) for k in ("schema", "rig", "scene", "strength", "status")})
+    ok(ch and ch[0]["from"] == 40 and ch[0]["to"] == 45 and ch[0]["slot"] == 2 and ch[0]["verification"] == "UNVERIFIED" and ch[0]["affectsScenes"] == ["모든 Scene"],
+       "W37 rigpatch Gray Comp change %r" % ch)
+    ok(abs(P["basis"]["align"]["lag"] + 0.7) <= 0.02 and P["basis"]["recording"]["channels"] == 2, "W37 rigpatch basis keeps the lag and channels")
+    with page.expect_download() as dl:
+        page.click("[data-tcrig]")
+    ok(dl.value.suggested_filename == "TST-LEMON.rig", "W37 the .rig is named TST-LEMON.rig (%s)" % dl.value.suggested_filename)
+    f = rig_open(open(dl.value.path(), encoding="utf-8").read())
+    gc = f["patch"]["children"].get(f["chain"][1], {}).get("children", {})
+    sdw = f["patch"]["children"].get(f["chain"][8], {}).get("children", {})
+    ok(f["chain"][1] == "Gray Comp" and gc.get("Sustain", {}).get("value") == 45 and sdw.get("Width", {}).get("value") == 75,
+       "W37 TST-LEMON.rig carries Sustain 45 and Width 75 (%r, %r)" % (gc.get("Sustain"), sdw.get("Width")))
+    ok("TST-LEMON" in json.dumps(f["patch"], ensure_ascii=False), "W37 the patch inside the file is named TST-LEMON")
+    # the song target for A2 LEAD: strings, so no spectrum rows, stereo and dynamics only
+    page.select_option("#tcref", "target")
+    page.wait_for_function("() => /곡 목표값 A2 LEAD/.test((document.getElementById('tcout') || {}).value || '')", timeout=8000)
+    out = page.input_value("#tcout")
+    ok("좌우 폭" in out and "밝기" not in out and "주파수별 차이" not in out and page.locator("#tcres svg").count() == 0, "W37 A2 LEAD target: stereo and dynamics only, no spectrum")
+    ok(page.locator("#tca").count() == 0, "W37 target mode hides the original-file picker")
+    # start time: 6 s of silence before the take, start at 6 s
+    page.select_option("#tcref", "file")
+    page.wait_for_selector("#tca", state="attached", timeout=5000)
+    page.set_input_files("#tca", files=[{"name": "orig.wav", "mimeType": "audio/wav", "buffer": orig}])
+    page.fill("#tcb0", "6")
+    page.dispatch_event("#tcb0", "change")
+    page.set_input_files("#tcb", files=[{"name": "padded.wav", "mimeType": "audio/wav", "buffer": synth_wav("padded", notes=times, attack_ms=2, decay_db=40, stereo="narrow", lead=6.0)}])
+    page.wait_for_function("() => /padded\\.wav · 6초부터/.test((document.getElementById('tcbn') || {}).textContent || '')", timeout=30000)
+    page.wait_for_selector("#tcout", state="attached", timeout=30000)
+    ok("겹친" in page.input_value("#tcout") and "0.00초" in page.input_value("#tcout"), "W37 start 6 s skips the silence: lined up at once (%r)" % [x for x in page.input_value("#tcout").split("\n") if "정렬" in x])
+    # a file that does not decode clears the old result
+    page.set_input_files("#tcb", files=[{"name": "bad.wav", "mimeType": "audio/wav", "buffer": b"RIFF0000WAVEnot really"}])
+    page.wait_for_function("() => /bad\\.wav/.test((document.getElementById('tcmsg') || {}).textContent || '')", timeout=15000)
+    ok(page.locator("#tcout").count() == 0 and page.inner_text("#tcbn") == "없음", "W37 a failed file leaves no old result (%r)" % page.inner_text("#tcmsg"))
+    # v0.21.1: ANNIE's end EQ band 4 is a 12dB low-pass at 4.5 kHz: the card moves its corner, it never turns it into a shelf
+    go(page, "#rig--ANNIE--check")
+    page.wait_for_selector("#tcref", state="attached", timeout=5000)
+    page.select_option("#tcref", "target")
+    page.wait_for_timeout(150)
+    page.select_option("#tcsc", "A1 MAIN")
+    page.wait_for_timeout(150)
+    page.set_input_files("#tcb", files=[{"name": "annie_mine.wav", "mimeType": "audio/wav", "buffer": synth_wav("annie_mine", secs=10.0)}])
+    page.wait_for_timeout(1500)
+    out = page.input_value("#tcout")
+    ok("밴드 4는 고역 차단(Type4 12dB): Freq4 4500 →" in out and "Freq4 4500 Hz →" in out and "Type4 Shelf" not in out and "Type4 Peak" not in out,
+       "W37 ANNIE low-pass band 4 stays a filter, only its corner moves: %r" % [l for l in out.splitlines() if "Freq4" in l or "Type4" in l])
+    ok(not errs, "W37 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w34(browser, kw):
     """v0.19.0: storage refused (Safari private mode, full disk): the song still opens for this visit, the page says
     it was not kept, a tap while the song reloads throws nothing, and the song file plays from memory."""
@@ -3064,7 +3275,11 @@ def w34(browser, kw):
     page.set_input_files("#tpaud2", files=[{"name": "silence.wav", "mimeType": "audio/wav", "buffer": silent_wav(20)}])
     page.evaluate("() => { const b = document.querySelector('[data-tp=play]'); if (b) b.click(); }")  # while it reloads
     page.wait_for_selector(".tp-m", timeout=5000)
-    page.wait_for_timeout(600)
+    try:  # v0.21.4: wait for the message instead of a fixed 600 ms (failed twice under a busy machine)
+        page.wait_for_function("() => (document.getElementById('tpmsg') || {}).textContent.indexOf('저장하지 못함') >= 0", timeout=6000)
+    except Exception:
+        pass
+    page.wait_for_timeout(200)
     ok("저장하지 못함" in page.inner_text("#tpmsg"), "W34 refused storage: the page says the files were not kept (%r)" % page.inner_text("#tpmsg"))
     if page.evaluate("() => !document.getElementById('tpaudio').paused"):
         page.click("[data-tp=play]")  # the early tap started it: stop, then start again below
@@ -3073,6 +3288,8 @@ def w34(browser, kw):
     page.wait_for_timeout(3600)
     ct = page.evaluate("document.getElementById('tpaudio').currentTime")
     ok(ct > 0.5, "W34 refused storage: the song file plays from memory (%.2f s)" % ct)
+    # v0.21.6: starting playback no longer clears the warning (a tap right after it appeared used to wipe it)
+    ok("저장하지 못함" in page.inner_text("#tpmsg"), "W34 the not-kept warning stays while it plays (%r)" % page.inner_text("#tpmsg"))
     ok(not errs, "W34 page errors: %s" % errs[:3])
     ctx.close()
 
@@ -4013,7 +4230,7 @@ def dev_state_real(rig, names):
 
 
 def w36_name(browser, kw):
-    """v0.21.0 names: the copy asks for its name (TST- added, ASCII 20 after it, not a name in the list); on a TST rig
+    """v0.22.0 names: the copy asks for its name (TST- added, ASCII 20 after it, not a name in the list); on a TST rig
     '새 이름으로 저장' keeps the rig as a new TST- rig (values first, then saveRigAs), 저장 still overwrites the open one;
     the rig list in the device's own shape (RigNames, RigIds, uuid loadedID) works."""
     st = dev_state_real("Vibrato Surf Vibes", ["Classic 90 Lead", "Hot Fuzz Pie", "TST-Classic 90 Lead", "Vibrato Surf Vibes", "YOU"])
@@ -4087,7 +4304,7 @@ def w36_name(browser, kw):
 
 
 def w36_name2(browser, kw):
-    """v0.21.0 review: 새 이름으로 저장 checks the fresh list after the wait (none read → nothing sent, a name taken in
+    """v0.22.0 review: 새 이름으로 저장 checks the fresh list after the wait (none read → nothing sent, a name taken in
     the meantime → nothing sent, copy too), sends after the value the device is still answering, stays usable when the
     device keeps the open rig, stops when the rig changed; default name from TST-2024; file-system characters refused."""
     names = ["Classic 90 Lead", "TST-2024", "TST-Classic 90 Lead", "TST-Surf Lead", "Vibrato Surf Vibes", "YOU"]
@@ -4286,6 +4503,7 @@ def main():
             w32(browser, kw, R)
             w34(browser, kw)
             w35(browser, kw)
+            w37(browser, kw)
             w36(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))

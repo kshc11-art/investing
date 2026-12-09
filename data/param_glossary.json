@@ -780,7 +780,7 @@
     "where": "컴프·앞 EQ 뒤, 앰프 앞: 앰프에 들어가기 전 게인 단계",
     "good": [
      "PARA EQ PRE-LOW → 드라이브 → 앰프: 저역 부풂 없이 포화 (D04)",
-     "Palace OD(리듬) + Jimmy OD(리드) 직렬: 게인 2단 (YOU)",
+     "Palace OD Boost → 82 LEAD 800: 크런치 앰프를 부스트로 더 밀어 솔로 (YOU A3)",
      "K Drive → 64 BLACK LUX NORM: 후렴 가벼운 크런치 (LEMON)",
      "B2 Drive → Fender 클린 + SPRING REVERB: 블루스 (D02)"
     ],
@@ -1346,7 +1346,7 @@
     "good": [
      "Wham(+ 1 Oct) 맨 앞 → Jimmy OD → JCM800: 와미 리드 (L04)",
      "Drop Tune(Down 1, Mix 100, Refined) 맨 앞: 가상 반음 내림 (L14)",
-     "Octaves Up(Mix 20~30)을 앰프 앞에: 은은한 옥타브 (ANNIE·L05)",
+     "Octaves Up(Mix 20~30)을 앰프 앞에: 은은한 옥타브 (L05 · ANNIE는 v0.21.7에 뺌)",
      "Smart Harm 키별 Block Preset 저장 (예: HARM-Em, L06)"
     ],
     "bad": [
@@ -2504,7 +2504,7 @@
     ],
     "where": "체인 맨 앞: 깨끗한 원음에서 음정 추적, 뒤에 앰프·공간계",
     "good": [
-     "Hybrid Synth(STR-PAD) → Hall, B2에서는 앰프·캐비넷을 꺼서 건너뜀 (v0.18.0): 현악 패드 (LEMON B2)",
+     "Hybrid Synth(STR-PAD) → Hall, 앰프·캐비넷을 꺼서 건너뜀: 현악 패드 (v0.18.0~v0.20.2 LEMON B2, 지금은 쓰는 Rig 없음)",
      "Hybrid Synth(MOTP-ARP, 1/16) → 공간계: 아르페지오 (MOTP A1)",
      "Kill Seq(Toggle +12) → TRI FUZZ → JCM800 (L10·MOTP A2)",
      "DB-33 Organ → Rotary: 오르간 + 회전 스피커 (L08)"
@@ -3006,7 +3006,7 @@
     {
      "h": "내 Rig: YOU (11칸, Straight)",
      "lines": [
-      "Palace OD(리듬) → Jimmy OD(리드): A3 LEAD에서 둘 다 On",
+      "앰프 Switch-Doubling: A = 66 AC Hi BOOST 클린(A1), B = 82 LEAD 800 드라이브(A2·A3·B1), 솔로는 Palace OD Boost를 더함 (v0.21.3)",
       "C2 Chorus는 캐비닛 뒤, GRAPHIC EQ LEAD+3은 딜레이 앞",
       "BBD DELAY Mode MOD: 켜고 끌 때 레벨 일정 [공식 S03]",
       "EXP A Advanced: AIR REVERB Mix 15→40 + BBD Mix 18→30",
@@ -3017,8 +3017,7 @@
        "Gray Comp",
        "PARA EQ (PRE-LOW)",
        "Palace OD",
-       "Jimmy OD",
-       "66 AC Hi BOOST",
+       "66 AC Hi BOOST / 82 LEAD 800 100W",
        "2X12 AC BLUE",
        "C2 Chorus",
        "GRAPHIC EQ (LEAD+3)",
@@ -3029,23 +3028,23 @@
      }
     },
     {
-     "h": "내 Rig: ANNIE (10칸, Straight)",
+     "h": "내 Rig: ANNIE (11칸, Straight)",
      "lines": [
-      "Palace OD Type Boost: 살짝 거친 클린 (A1·A2)",
-      "Octaves Up을 앰프 앞에: 은은한 옥타브 (A3 DREAM)",
-      "Vibrato → TAPE ECHO(Wow 30): 로파이 흔들림",
-      "EXP A Advanced: Vibrato Depth 25→60",
-      "힐 값 25 = 블록 기본값과 같게 (16 문서 2장)"
+      "Palace OD Type OD 35: 후렴·간주·아웃트로만 (A2·A3), 벌스 A1은 깨끗한 클린",
+      "Volume → Vibrato(A1만) → Graphic EQ +1 dB(A3만) → TAPE ECHO(Wow 15): 로파이 흔들림은 벌스에만",
+      "끝 PARA EQ 4번 밴드 12dB 4.5 kHz: 원곡의 어두운 고역 (H-05)",
+      "EXP Advanced: A = 볼륨 0→100, 토 스위치 B = Vibrato Depth 25→60 (v0.21.7)"
      ],
      "flow": {
       "pre": [
        "Gray Comp",
        "PARA EQ (PRE-LOW-70)",
        "Palace OD",
-       "Octaves Up",
        "65 BLACK PRINCE REV",
        "1X12 BLACK PANEL LUX",
+       "Volume",
        "Vibrato",
+       "Graphic EQ",
        "TAPE ECHO",
        "AIR REVERB",
        "PARA EQ (ROOM-THR)"

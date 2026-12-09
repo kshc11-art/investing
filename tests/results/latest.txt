@@ -73,6 +73,9 @@ T2 slot-string                                                PASS  exit=1 expec
 T2 split-no-switch                                            PASS  exit=1 expect=['E-R4'] got=['E-R4']
 T2 status-hw-no-evidence                                      PASS  exit=1 expect=['E-EVIDENCE'] got=['E-EVIDENCE']
 T2 tempo-mode                                                 PASS  exit=1 expect=['E-TEMPO-MODE'] got=['E-TEMPO-MODE']
+T2 tone-bands                                                 PASS  exit=1 expect=['E-TONE'] got=['E-TONE']
+T2 tone-feature                                               PASS  exit=1 expect=['E-TONE'] got=['E-TONE']
+T2 tone-scene                                                 PASS  exit=1 expect=['E-TONE'] got=['E-TONE']
 T2 variant-malformed                                          PASS  exit=1 expect=['E-VARIANT'] got=['E-VARIANT']
 
 ## T3 warn fixtures -> STATIC PASS WITH WARNINGS, exit 0, --strict exit 2
@@ -93,6 +96,7 @@ T4 hw-verified-with-evidence                                  PASS  exit=0 []
 T4 on-press-bank-a-only                                       PASS  exit=0 []
 T4 override                                                   PASS  exit=0 []
 T4 split-path                                                 PASS  exit=0 []
+T4 tone-target                                                PASS  exit=0 []
 T4 variant-declared                                           PASS  exit=0 []
 
 ## T5 external review counterexamples (v0.2.0 passed them silently)
@@ -120,7 +124,7 @@ T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
 T8 variant drift: LEMON-DT amp settings missing               PASS  LEMON-DT slot 7 differs from LEMON in ['settings'] but variant.slots does not list it
-T8 variant drift: LEMON-DT scene state changed                PASS  LEMON-DT scene A1 VERSE: slot 2 state differs from LEMON (not in variant.slots)
+T8 variant drift: LEMON-DT scene state changed                PASS  LEMON-DT scene A1 ARP: slot 2 state differs from LEMON (not in variant.slots)
 T8 tutorial step minFw format                                 PASS  tutorials.json F01: minFw '5.1' must look like 5.1.0
 T8 route id with '--' rejected                                PASS  web route: rig id 'BAD--ID' must be ASCII letters/digits/single hyphens
 T8 project data passes the same cross-checks                  PASS
@@ -141,4 +145,4 @@ T9 no sentence dash (table empty value and code comments allowed) PASS  0
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
-- 88 checks, 88 PASS, 0 FAIL
+- 92 checks, 92 PASS, 0 FAIL

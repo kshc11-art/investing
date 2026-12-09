@@ -1,6 +1,6 @@
 {
  "schema": "rigdesign/0.3",
- "version": "0.2.1",
+ "version": "0.5.0",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "YOU",
@@ -45,32 +45,22 @@
    "slot": 3,
    "block": "Palace OD",
    "params": {
-    "Type": "OD",
-    "Drive": 40,
+    "Type": "Boost",
+    "Drive": 15,
     "Tone": 55,
-    "Volume": 55
+    "Volume": 75
    },
-   "role": "리듬 드라이브"
+   "role": "솔로 부스트: 드라이브 앰프(B)를 더 밀어 줌",
+   "paramNotes": {
+    "Type": "v0.21.3: 드라이브는 앰프가 내고 이 블록은 부스트만 (사용자 '앰프로 드라이브 주고 싶긴해')",
+    "Volume": "A3 목표 +5 dB (A1 대비): LEAD+3이 +3 dB, 이 부스트가 앰프를 더 밀어 나머지를 냄 [실험값]"
+   }
   },
   {
    "slot": 4,
-   "block": "Jimmy OD",
-   "params": {
-    "Gain": 60,
-    "Treble": 55,
-    "Bass": 40,
-    "Volume": 60
-   },
-   "paramNotes": {
-    "Gain": "v0.18.0: 35 → 60 (사용자 기기 청취: 리드의 오버드라이브가 약함) · A3에서만 켜지므로 A2는 그대로 [실험값] · 더 필요하면 70~75, 음량이 너무 뛰면 Volume을 내림"
-   },
-   "role": "리드 추가 드라이브"
-  },
-  {
-   "slot": 5,
    "block": "Amp",
    "model": "66 AC Hi BOOST",
-   "role": "밝은 크런치",
+   "role": "A: 클린 (벌스) / B: 앰프 드라이브 (후렴·간주·솔로) · Scene마다 A·B를 고름",
    "settings": [
     {
      "label": "Gain",
@@ -80,18 +70,18 @@
      "unit": "",
      "kind": "normalized",
      "verification": "UNVERIFIED",
-     "source": "19 문서 시작값 [실험값]",
+     "source": "19 문서 시작값 [실험값] · v0.21.3: A쪽은 클린 전용",
      "note": "게인 계열 노브 · 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인"
     },
     {
      "label": "Treble",
      "key": "Treble",
      "side": "A",
-     "value": 55,
+     "value": 45,
      "unit": "",
      "kind": "normalized",
      "verification": "UNVERIFIED",
-     "source": "19 문서 시작값 [실험값]"
+     "source": "v0.21.1: 원곡 분리 음원에서 기타 4~5 kHz가 250 Hz~2 kHz 중앙값보다 6~17 dB 낮음 (모든 구간) [측정] → AC Top Boost 밝기를 줄여 시작 [추론] (19 문서 2.5)"
     },
     {
      "label": "Bass",
@@ -113,32 +103,104 @@
      "verification": "UNVERIFIED",
      "source": "19 문서 시작값",
      "note": "기기 기본값 유지 · 음량 정합의 기준점, 맞출 때만 조정"
+    },
+    {
+     "label": "Gain",
+     "key": null,
+     "side": "B",
+     "value": 50,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "v0.21.3 시작값 [실험값]: 사용자 '풋스위치별로 앰프 설정도 다르게 · 앰프로 드라이브'",
+     "note": "게인 계열 노브 · 모델마다 라벨이 다름(Gain·Volume·Drive 등), 내부 키(GainA/B/C) 대응 미확인 (B = 82 LEAD 800 100W) · 후렴 크런치 기준, 솔로는 앞의 부스트로 더 밈"
+    },
+    {
+     "label": "Bass",
+     "key": "Bass",
+     "side": "B",
+     "value": 40,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "v0.21.3 시작값 [실험값]: 사용자 '풋스위치별로 앰프 설정도 다르게 · 앰프로 드라이브'"
+    },
+    {
+     "label": "Mid",
+     "key": "Mid",
+     "side": "B",
+     "value": 60,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "v0.21.3 시작값 [실험값]: 사용자 '풋스위치별로 앰프 설정도 다르게 · 앰프로 드라이브'",
+     "note": "중역을 살려 드라이브가 앞으로 나오게 [추론]"
+    },
+    {
+     "label": "Treble",
+     "key": "Treble",
+     "side": "B",
+     "value": 55,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "v0.21.3 시작값 [실험값]: 사용자 '풋스위치별로 앰프 설정도 다르게 · 앰프로 드라이브'"
+    },
+    {
+     "label": "Presence",
+     "key": "Presence",
+     "side": "B",
+     "value": 50,
+     "unit": "",
+     "kind": "normalized",
+     "verification": "UNVERIFIED",
+     "source": "v0.21.3 시작값 [실험값]: 사용자 '풋스위치별로 앰프 설정도 다르게 · 앰프로 드라이브'"
+    },
+    {
+     "label": "Out Level",
+     "key": null,
+     "side": "B",
+     "value": null,
+     "unit": "dB",
+     "kind": "default",
+     "verification": "UNVERIFIED",
+     "source": "19 문서 시작값",
+     "note": "기기 기본값에서 시작 · A2가 A1보다 약 +2 dB가 되게 기기에서 맞춤"
     }
-   ]
+   ],
+   "doubling": "switch",
+   "modelB": "82 LEAD 800 100W"
   },
   {
-   "slot": 6,
+   "slot": 5,
    "block": "Cab",
    "cab": "2X12 AC BLUE",
    "mic": "DYN 57",
    "params": {
-    "OnAxis": true
+    "OnAxis": false
    },
-   "role": "Vox 2x12"
+   "role": "Vox 2x12 하나를 A·B가 같이 씀 (캐비닛까지 바꾸면 Doubling이 두 블록에 함께 걸리는지 HY-06 확인 필요), 마이크 축 밖"
   },
   {
-   "slot": 7,
+   "slot": 6,
    "block": "C2 Chorus",
    "params": {
     "Sync": false,
     "Rate": 0.8,
     "Depth": 30
    },
-   "role": "클린 반짝임",
+   "role": "클린 반짝임·간주 앞 넓은 공간 (A1)",
    "paramNotes": {
     "Rate": "범위 0.01~10: 단위 Hz로 추정 [추론], 얕은 흔들림",
     "Depth": "얕게 시작"
    }
+  },
+  {
+   "slot": 7,
+   "block": "Volume",
+   "params": {},
+   "role": "볼륨 페달 (EXP A) · 딜레이·리버브 앞이라 줄여도 잔향 유지",
+   "note": "volume pedal (EXP A); before delay/reverb so swells keep tails"
   },
   {
    "slot": 8,
@@ -162,7 +224,7 @@
     "Mix": 18,
     "Tails": true
    },
-   "role": "리드·간주"
+   "role": "솔로 (A3)"
   },
   {
    "slot": 10,
@@ -190,27 +252,29 @@
    "1": "O",
    "2": "O",
    "3": "X",
-   "4": "X",
+   "4": "O",
    "5": "O",
    "6": "O",
    "7": "O",
    "8": "X",
    "9": "X",
    "10": "O",
-   "11": "O"
+   "11": "O",
+   "doubling": "A"
   },
   "A2 DRIVE": {
    "1": "O",
    "2": "O",
-   "3": "O",
-   "4": "X",
+   "3": "X",
+   "4": "O",
    "5": "O",
-   "6": "O",
-   "7": "X",
+   "6": "X",
+   "7": "O",
    "8": "X",
    "9": "X",
    "10": "O",
-   "11": "O"
+   "11": "O",
+   "doubling": "B"
   },
   "A3 LEAD": {
    "1": "O",
@@ -218,25 +282,13 @@
    "3": "O",
    "4": "O",
    "5": "O",
-   "6": "O",
-   "7": "X",
+   "6": "X",
+   "7": "O",
    "8": "O",
    "9": "O",
    "10": "O",
-   "11": "O"
-  },
-  "B1 AMBI": {
-   "1": "O",
-   "2": "O",
-   "3": "X",
-   "4": "X",
-   "5": "O",
-   "6": "O",
-   "7": "O",
-   "8": "X",
-   "9": "O",
-   "10": "O",
-   "11": "O"
+   "11": "O",
+   "doubling": "B"
   }
  },
  "expression": {
@@ -244,6 +296,16 @@
   "rangeNote": "heel/toe = % of the parameter's full range (manual 4.6.3); whether min and max can both be set is X-01",
   "pedals": {
    "A": {
+    "targets": [
+     {
+      "slot": 7,
+      "param": "Volume",
+      "heel": 0,
+      "toe": 100
+     }
+    ]
+   },
+   "B": {
     "targets": [
      {
       "slot": 10,
@@ -260,6 +322,165 @@
     ]
    }
   },
+  "note": "A = 볼륨 (힐 = 무음), 토 스위치로 B = 엔딩 공간 (Advanced: B로 넘기면 볼륨은 최대로 남음 [공식]) · Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
   "savedPedal": "A"
+ },
+ "toneTargets": {
+  "A1 CLEAN": {
+   "src": "사용자 원곡 you.mp3(214.8초)를 BS-Roformer SW로 분리, 110 BPM 격자(1마디가 0.7초에서 시작), 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 스테레오",
+   "section": "1~8마디 (벌스 1) · 0:01~0:18",
+   "length_s": 17.5,
+   "use": [
+    "bands",
+    "bright",
+    "dens",
+    "attack",
+    "decay",
+    "punch",
+    "even"
+   ],
+   "bands": [
+    -1.7,
+    12.8,
+    10.0,
+    12.0,
+    10.9,
+    10.7,
+    9.8,
+    -0.6,
+    3.2,
+    -2.2,
+    2.7,
+    0.6,
+    -1.0,
+    -1.9,
+    -3.4,
+    -5.6,
+    -11.1,
+    -13.8,
+    -12.1,
+    -18.4,
+    -27.2,
+    -25.4
+   ],
+   "features": {
+    "centroid": 262.06,
+    "rolloff": 312.23,
+    "flat": -33.98,
+    "attack": 26.12,
+    "decay": 25.98,
+    "tail": null,
+    "punch": 4.54,
+    "even": 3.78,
+    "width": -2.31,
+    "corr": 0.27,
+    "notes": 64
+   },
+   "note": "두 기타가 같은 8분 아르페지오(저음 줄 포함)라 저역이 큼: 같은 음을 쳐야 대역 비교가 맞음 · 두 기타가 좌우로 갈라져 좌우 폭은 비교하지 않음"
+  },
+  "A2 DRIVE": {
+   "src": "사용자 원곡 you.mp3(214.8초)를 BS-Roformer SW로 분리, 110 BPM 격자(1마디가 0.7초에서 시작), 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 스테레오",
+   "section": "17~28마디 (후렴 1) · 0:36~1:02",
+   "length_s": 26.2,
+   "use": [
+    "bands",
+    "bright",
+    "dens",
+    "attack",
+    "decay",
+    "punch",
+    "even"
+   ],
+   "bands": [
+    -25.6,
+    -9.7,
+    -14.1,
+    -7.9,
+    -9.0,
+    -6.9,
+    -5.2,
+    -9.5,
+    -1.9,
+    -0.1,
+    0.1,
+    2.5,
+    4.5,
+    1.2,
+    0.3,
+    0.4,
+    -8.5,
+    -11.6,
+    -13.4,
+    -17.9,
+    -31.3,
+    -35.0
+   ],
+   "features": {
+    "centroid": 1261.58,
+    "rolloff": 1959.52,
+    "flat": -22.09,
+    "attack": 31.93,
+    "decay": 0.68,
+    "tail": 22.7,
+    "punch": 9.06,
+    "even": 6.66,
+    "width": -4.36,
+    "corr": 0.46,
+    "notes": 81
+   },
+   "note": "리드·리듬이 다른 파트를 같이 침: 대역·밝기는 참고 · 400 Hz 부근이 주변보다 약 10 dB 낮음(믹스 EQ로 보임)"
+  },
+  "A3 LEAD": {
+   "src": "사용자 원곡 you.mp3(214.8초)를 BS-Roformer SW로 분리, 110 BPM 격자(1마디가 0.7초에서 시작), 웹 분석기(FLEXAPP.tone)로 측정 (2026-12-08) · guitar 스템 스테레오",
+   "section": "71~78마디 (솔로) · 2:33~2:51",
+   "length_s": 17.5,
+   "use": [
+    "bands",
+    "bright",
+    "dens",
+    "attack",
+    "decay",
+    "punch",
+    "even"
+   ],
+   "bands": [
+    -26.5,
+    -14.4,
+    -13.8,
+    -8.2,
+    -8.7,
+    -6.3,
+    -6.1,
+    -4.8,
+    -2.0,
+    2.0,
+    3.2,
+    2.5,
+    -0.1,
+    0.1,
+    0.1,
+    -1.5,
+    0.1,
+    -9.3,
+    -14.1,
+    -24.8,
+    -39.1,
+    -37.4
+   ],
+   "features": {
+    "centroid": 1286.91,
+    "rolloff": 2271.75,
+    "flat": -21.12,
+    "attack": 29.02,
+    "decay": -3.61,
+    "tail": null,
+    "punch": 8.65,
+    "even": 0.71,
+    "width": -7.34,
+    "corr": 0.69,
+    "notes": 75
+   },
+   "note": "솔로가 가운데(좌우 상관 0.69), 음량 흔들림 0.7 dB로 매우 고름 → 서스테인이 긴 리드 · 아래에 리듬 기타가 섞임"
+  }
  }
 }

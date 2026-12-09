@@ -1,6 +1,6 @@
 # 22_RIG_FILE_SPECIFICATION: Rig 파일 구조·전송 경로 조사
 
-- 문서 버전: v0.1.0 (2026-11-28), v0.21.0 개정 (2026-12-09, 3.2장 새 이름으로 저장·복사본 이름 입력, 실기 Rig 목록 모양, 저장은 TST Rig에 덮어씀), v0.20.2 개정 (2026-12-08, 3.2장 첫 실기: JSON 주소에서 뜸, Safari ≡ 메뉴, Slt 키는 블록 공통), v0.20.1 개정 (2026-12-08, 3.2장 리모컨 다듬기·JSON 주소·HTTPS 우선), v0.20.0 개정 (2026-12-08, 3.2장 첫 판: 아이폰 리모컨, 3.1장 점검 은퇴), v0.18.0 개정 (2026-12-07, 4.1장 실기 결과: 웹 .rig가 기기에서 열림, 2.2장 앰프 Gain → GainA), v0.17.1 개정 (2026-12-07, 3.1장 점검 보강: 이미 열린 연결·단계 표시·가벼운 페이지, 3.2장 리모컨 설계), v0.17.0 개정 (2026-12-07, 3.1장 Wi-Fi 점검 책갈피), v0.16.0 개정 (2026-12-07, 2.2장 웹 생성기 규칙, TST-RT-02, 스위치 6개 정정), v0.15.8 개정 (2026-12-07, 2.1장 Prime .rig 실제 구조, TST-RT-01), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분, 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
+- 문서 버전: v0.1.0 (2026-11-28), v0.22.0 개정 (2026-12-09, 3.2장 새 이름으로 저장·복사본 이름 입력, 실기 Rig 목록 모양, 저장은 TST Rig에 덮어씀), v0.21.5 개정 (2026-12-09, 2.2장 Scene 더블링 A/B를 파일에), v0.21.4 개정 (2026-12-08, 6.5장 리모컨에 넘길 요구: Scene 단위 조작), v0.21.0 개정 (2026-12-08, 6장 원곡 비교 결과를 Rig에 넣는 형식: rigpatch/0.1, TST 사본, 음색 지문, 리앰핑), v0.20.2 개정 (2026-12-08, 3.2장 첫 실기: JSON 주소에서 뜸, Safari ≡ 메뉴, Slt 키는 블록 공통), v0.20.1 개정 (2026-12-08, 3.2장 리모컨 다듬기·JSON 주소·HTTPS 우선), v0.20.0 개정 (2026-12-08, 3.2장 첫 판: 아이폰 리모컨, 3.1장 점검 은퇴), v0.18.0 개정 (2026-12-07, 4.1장 실기 결과: 웹 .rig가 기기에서 열림, 2.2장 앰프 Gain → GainA), v0.17.1 개정 (2026-12-07, 3.1장 점검 보강: 이미 열린 연결·단계 표시·가벼운 페이지, 3.2장 리모컨 설계), v0.17.0 개정 (2026-12-07, 3.1장 Wi-Fi 점검 책갈피), v0.16.0 개정 (2026-12-07, 2.2장 웹 생성기 규칙, TST-RT-02, 스위치 6개 정정), v0.15.8 개정 (2026-12-07, 2.1장 Prime .rig 실제 구조, TST-RT-01), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분, 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
 - 결론: **실제 Flex Prime에서 내보낸 원본 .rig 파일이 아직 없어 완성 Rig 파일은 만들지 않음**
 - 대신 이 저장소의 `rigs/*.rigdesign.json`(설계 파일)과 `tools/validate_rigdesign.py`(정적 검증)를 먼저 구축
 - v0.15.8 개정 (2026-12-07): HeadRush **Prime**에서 만든 공개 .rig 2개 [S163]로 형식을 풀었음 → 2.1장. Flex Prime이 같은 파일을 Dropbox로 받는지는 기기 시험 1번(TST-RT-01)으로 확인
@@ -89,7 +89,8 @@
 | 입력 | `Input Gain` → `InputGain`, `Gate Thrsh` → `GateThresh`, 나머지 입출력 값은 "직접 넣을 것" | [추론] |
 | 페달 | A = `Pedal1`, B = `Pedal2`, 대상 4개까지 Min/Max = heel/toe %, Off Pos → `AutoEngageMode` 대문자, 모드 → `PedalMode` | [추론] 샘플은 "TOE UP"·"Classic"만 |
 | 박자 | `Delay_Synced` 등은 선택지 이름(예 "1/8")으로 기록 | [추론] 샘플에 없음 (2.1장) |
-| 직접 넣을 것 | Scene 더블링·경로 전환, 키가 미확인인 설정(`key` 없음, 앰프 Gain 빼고), S12에 없는 블록 | 형식 미확인 |
+| Scene 더블링 (v0.21.5) | Scene의 doubling A/B → `SceneDoubleSwitchN` 선택지 이름 "A"/"B" (없으면 "No Change"), 추정 목록에 기기 확인 방법 | [추론] 샘플은 "No Change"만, Scene Editor 표시가 A / B / No Change [공식 S01 4.6.2] · GPT 검토 지적 |
+| 직접 넣을 것 | 경로 전환, 키가 미확인인 설정(`key` 없음, 앰프 Gain 빼고), S12에 없는 블록 | 형식 미확인 |
 | 바깥 | 새 UUID, `color` 4, `order` 0, `prog_num` -1, `author` "", `info.version` "8.0.2" | 2.1장 샘플 |
 | 저장 | 휴대폰: 파일로 저장(다운로드) 또는 공유 → Dropbox 앱 → 기기 Browse › Dropbox › Load | 3장 P2 |
 
@@ -132,7 +133,7 @@
 
 - 리모컨이 하는 일: Rig 이름·기기 이름·응답 시간 · 14칸 (빈 칸 `+`) · 블록 값(곡선을 알면 기기 단위, 모르면 위치 %) + 한글 뜻(param_glossary) · 켜짐/꺼짐 · 슬라이더·−/+ 한 단계(grid)·숫자 입력 · 모델(Type 목록) · 빈 칸에 블록 넣기(A~Z 목록·찾기)·빼기 · 저장
 - 안전 규칙 (W36이 확인)
-  - 쓰기는 지금 Rig 이름이 `TST-`로 시작할 때만 (화면·API 감싸개·메서드 허용 목록 세 곳) · 곡 Rig에서는 '복사본 만들기': 이름 입력(겹치지 않는 `TST-<이름>`이 채워져 있음, 이미 있으면 -2, -3… · v0.21.0부터 이름을 바꿀 수 있음: `TST-`를 붙이고 뒤는 ASCII 20자, 목록에 있는 이름은 대소문자 무시하고 막음) → `saveRigAs [이름, -1]` → 다시 읽어 `loadedName`이 글자 하나까지 같을 때만 풀림 · Rig 목록을 못 읽으면 복사도 막음
+  - 쓰기는 지금 Rig 이름이 `TST-`로 시작할 때만 (화면·API 감싸개·메서드 허용 목록 세 곳) · 곡 Rig에서는 '복사본 만들기': 이름 입력(겹치지 않는 `TST-<이름>`이 채워져 있음, 이미 있으면 -2, -3… · v0.22.0부터 이름을 바꿀 수 있음: `TST-`를 붙이고 뒤는 ASCII 20자, 목록에 있는 이름은 대소문자 무시하고 막음) → `saveRigAs [이름, -1]` → 다시 읽어 `loadedName`이 글자 하나까지 같을 때만 풀림 · Rig 목록을 못 읽으면 복사도 막음
   - 메서드는 `saveRigAs`(새 TST 이름, -1)·`saveRig []`(TST Rig, 확인 뒤)만 · Rig 불러오기·새 Rig·지우기·이름 바꾸기·Scene·설정·클라우드는 부르지 않음 · `Patch/Rig`(이름) 쓰기 금지 · 체인 쓰기는 칸 1~14 하나와 알려진 블록 번호 하나만
   - 쓰기는 지금 Rig를 읽어 확인한 뒤 2초 안에만 (쓰기로는 늘지 않음, 저장은 매번 읽음) · 기기에서 Rig를 바꿨으면 멈추고, 보내지 못한 값은 버리고, 화면을 다시 읽음 · 404 블록은 체인을 다시 읽은 뒤에도 같은 칸에 있을 때만 넣기 목록에서 뺌 · 요청은 8초에 끊음 · 값은 키마다 요청 하나만, 가장 새 값이 이김(80 ms 간격), 손을 떼면 기기 값을 다시 읽고 늦게 온 옛 응답은 버림 · 화면으로 돌아오면, **다시 읽기** 단추로 다시 읽음 (WebSocket 안 씀)
   - 요청은 같은 주소의 `/api/v1/`만 · 전역 이름 하나(`__flexrigRemote`), 화면은 shadow DOM
@@ -152,11 +153,11 @@
   - 읽기: Rig 이름(Hot Fuzz Pie)·기기 이름·응답 16 ms·칸(빈 칸, AIR Filter, Tri Fuzz, 빈 칸…)·Tri Fuzz Sustain 60·한글 뜻 · 곡 Rig 잠금 문구와 '블록 넣기는 TST 복사본에서'
   - 블록 키 목록 맨 앞에 `SltPhase`·`SltPhaseR`(켜짐/꺼짐)이 옴 → Advanced Block Edit 공통 설정(Phase Invert, 5.1.0 [공식 S03])으로 보고 `Slt…`·`PreGain`·`PostGain`을 판 아래 '블록 공통'으로, 한글 뜻은 param_glossary [키 대응 추론]
   - 복사본·값·켜기·넣기/빼기·저장: 사용자 "잘된다" (항목별 결과 전) → Scene·풋스위치 영향, 다시 불러와 남는지는 H-16에 남김
-- 실기 둘째 날 (v0.21.0, 2026-12-08~09) [실기확인 사용자]
+- 실기 둘째 날 (v0.22.0, 2026-12-08~09) [실기확인 사용자]
   - 리모컨 **저장**(`saveRig []`)은 동작하고 지금 열린 TST Rig 파일에 덮어씀 (새 파일 없음) · 사용자: "저장 되는데 기존 파일에 덧씌어지는듯" → 판을 남기는 **새 이름으로 저장**을 더함 (사용자 선택: 새 이름, 이름은 바꿀 수 있게)
   - `/Evil/API/Rigs` 실제 모양: `RigNames`·`AllRigNames`(이름순 글자 배열, 같은 내용), 같은 순서의 `RigIds`·`AllRigIds`(UUID 글자)·`RigColors`·`AllRigColors`·`RigSrIds`, `loadedName`, `loadedID`(UUID 글자, 숫자 아님), `loadedColor`, `dirty`, `product`(`HG12`), `availableProgMIDICC`, `has…` 설정값 · 복사본 3개(TST-Classic 90 Lead·TST-Squeaky MS-30 Clean·TST-Vibrato Surf Vibes)는 원본과 ID가 다르고 원본은 목록에 그대로, `loadedID`는 열린 복사본의 ID → 저장이 원본이 아닌 복사본에 간다는 근거 · 원본 내용이 그대로인지는 기기에서 불러와 볼 것 (H-16)
   - 모의 기기를 이 모양으로도 시험 (W36: 이름 배열 앞에 색 번호·ID 배열이 와도 `loadedName`이 든 배열을 찾음)
-- 새 이름으로 저장 (v0.21.0): TST Rig에서 상태 줄 아래 '저장: 이 Rig에 덮어씀 · **새 이름으로 저장**' → 이름 입력(`TST-<이름>-2`가 채워져 있음, 끝의 -숫자는 떼고 다음 번호) → 보내는 값이 다 나간 뒤 지금 Rig를 다시 읽어 같은 Rig인지, 이름이 목록에 없는지 확인 → `saveRigAs [새 이름, -1]` → 다시 읽어 새 이름이 열렸을 때만 계속 고침 · 기기가 지금 Rig를 그대로 열어 두면 잠그지 않고 '새 이름 Rig가 열리지 않음 · 기기 목록에 있음/없음'으로 알림 (복사본도 같음), 다른 Rig가 열리면 잠금 · 기다린 뒤 Rig 목록을 못 읽으면 막음 · 이름에 `/ \ : * ? " < > |`는 막음 (기기 파일 이름 규칙 미확인) · 이전 TST Rig는 마지막 저장 그대로 [추론: 기기 Save As 동작] · 기존 Rig 이름 바꾸기(`renameRig`)는 하지 않음 (안전 규칙)
+- 새 이름으로 저장 (v0.22.0): TST Rig에서 상태 줄 아래 '저장: 이 Rig에 덮어씀 · **새 이름으로 저장**' → 이름 입력(`TST-<이름>-2`가 채워져 있음, 끝의 -숫자는 떼고 다음 번호) → 보내는 값이 다 나간 뒤 지금 Rig를 다시 읽어 같은 Rig인지, 이름이 목록에 없는지 확인 → `saveRigAs [새 이름, -1]` → 다시 읽어 새 이름이 열렸을 때만 계속 고침 · 기기가 지금 Rig를 그대로 열어 두면 잠그지 않고 '새 이름 Rig가 열리지 않음 · 기기 목록에 있음/없음'으로 알림 (복사본도 같음), 다른 Rig가 열리면 잠금 · 기다린 뒤 Rig 목록을 못 읽으면 막음 · 이름에 `/ \ : * ? " < > |`는 막음 (기기 파일 이름 규칙 미확인) · 이전 TST Rig는 마지막 저장 그대로 [추론: 기기 Save As 동작] · 기존 Rig 이름 바꾸기(`renameRig`)는 하지 않음 (안전 규칙)
 - 이 판에서 정한 것 (틀리면 H-16에서 고침): 블록 넣기·빼기는 `PUT Chain ModuleType<n>` [S166] (설계 5번의 '공식 편집기와 같은 메서드'는 점검 은퇴로 알 수 없음 → TST 복사본에서만, Scene·풋스위치 배정이 어긋나는지 H-16) · 블록 켜짐 = `On` [추론: .rig 블록 노드] · Rig 목록 = `/Evil/API/Rigs`에서 `loadedName`이 든 글자 배열 (실기: `RigNames`·`AllRigNames`) · `saveRig` 인자 없음 (실기: 동작, 열린 Rig에 덮어씀) · 빈 칸 번호 = ModuleTypes의 빈 이름(`Empty Slot`) [추론] · object-meta는 JSON 스키마 꼴(`properties`·`minimum`·`maximum`·`x-options`), 단위는 `x-options.unit`이 있을 때만 [추론]
 - 아래 '설계'는 v0.17.1 계획: 바뀐 것은 전달(점검 책갈피 → Userscripts), 첫 화면(가벼운 주소), Rig 불러오기·새 Rig(이번 판 밖), 복사본 이름 겹침(묻지 않고 -2)
 
@@ -314,3 +315,61 @@
 - NAM·IR·Clone 파일은 Rig 안에 들어가지 않고 이름(경로)으로 참조됨, Gigboard 파일의 IR 문자열, Core API의 `IRName`·`CloneName`·`ReverbFile` [커뮤니티 S12·S13] → Rig만 옮기면 소리가 달라짐: IR이 없으면 IR 블록에 빨간 "?"가 뜨고 기본 IR로 대체되지 않음 → `Impulse Responses > User`에 넣고 블록에서 다시 고른 뒤 Rig 저장 [공식 S74], Cloud·포럼에 Rig를 올린 사람에게 IR 배포 권한이 없을 수 있음 [공식 S74]
 - Cloud는 5.1.0부터 NAM을 Rig에 포함해 공유 가능 [공식 S03] → Cloud 경로는 NAM 누락 위험이 상대적으로 낮음 [추론], IR·클론이 함께 묶이는지는 문서에 없음
 - TONE3000 캡처는 제작자 배포 조건이 있으므로 저장소에 올리지 않고 이름·링크만 기록 [커뮤니티 S14 관행 참고]
+
+## 6. 원곡 비교 결과를 Rig에 넣는 형식 (v0.21.0)
+
+- 흐름: 웹 Rig 화면 "원곡과 비교"(10 문서 3.5) → 파라미터 후보 → **일부 보정 JSON** 또는 **시험용 .rig** → 기기에서 원래 Rig와 바꿔 들어 봄 → 좋으면 사람이 rigdesign을 고치고 버전을 올림
+- 원래 Rig 파일과 rigdesign은 자동으로 바뀌지 않음: 모든 후보는 `UNVERIFIED`, 파일 전체는 `HARDWARE TEST REQUIRED`
+
+### 6.1 rigpatch/0.1 (일부 보정 JSON)
+
+| 키 | 내용 |
+|---|---|
+| schema | `"rigpatch/0.1"` |
+| rig · rigdesignVersion | 대상 Rig와 그때 rigdesign 버전: 버전이 다르면 적용하지 않음 (from 값이 달라졌을 수 있음) |
+| scene · strength | 비교한 Scene, 바꾸는 폭 0.3 / 0.5 / 1 (후보 폭에 곱함) |
+| created · app | 만든 시각(ISO), 웹 매뉴얼 버전 |
+| basis.reference | 원곡 파일 `{name, start_s, length_s, channels}` 또는 곡 목표값 `{target, src}` |
+| basis.recording · align | 내 녹음 `{name, start_s, length_s, channels}`, 맞춘 시차 `{lag, score}` (원곡 파일일 때) |
+| basis.features | 차이가 난 항목만 `{reference, mine}` (centroid, rolloff, flat, attack, decay, tail, punch, even, width, corr) |
+| changes[] | 파라미터: `{slot, block, param, from, to, unit, reason, affectsScenes, verification}` · Scene 상태: `{slot, block, scene, state: {from, to}, reason, affectsScenes, verification}` |
+| notes · status | Rig 값으로 못 맞추는 차이(연주·픽업·녹음 방식) 안내, `"HARDWARE TEST REQUIRED"` |
+
+- affectsScenes: 같은 블록을 쓰는 다른 Scene 이름. 블록 파라미터는 Scene마다 따로 저장되지 않으므로 한 Scene을 맞추면 다른 Scene도 바뀜 [공식 S01, 15 문서]
+- 리모컨(3.2장)이 이 파일을 받을 때 지킬 것 [설계안]: 기기 현재 값이 from과 같을 때만 보냄, 다르면 멈춤 · 되돌리기용으로 from을 남김 · Scene 상태는 해당 Scene에서만 · 보낸 뒤 사용자가 기기에서 저장
+
+### 6.2 시험용 .rig (TST 사본)
+
+- 웹이 rigdesign을 복사해 changes를 적용하고 이름을 `TST-<Rig>`로 바꿔 2.2장 생성기로 저장 (예: TST-LEMON.rig)
+- 원래 Rig 이름을 덮지 않으므로 기기에 두 Rig를 나란히 두고 번갈아 들어 볼 수 있음, toneTargets는 사본에서 뺌
+- 판정: S-09(원곡과 청취), S-03(Scene 전환), CPU (H-21 등 Rig별 점검)
+
+### 6.3 음색 지문 (설계만, 데이터 파일은 만들지 않음)
+
+- 지금은 rigdesign의 `toneTargets`가 곡별 지문 역할 (19 문서 1.7): Scene 이름 → `{src, section, length_s, use, bands, features, note}`
+  - bands: 22칸(80 Hz~10 kHz, 1/3옥타브, 250 Hz~2 kHz 중앙값 기준 dB), features: 10 문서 3.5와 같은 항목, use: 비교에 쓸 항목
+  - 검사: `tools/validate_rigdesign.py` E-TONE (Scene이 있는지, 22칸, 항목 이름)
+- 규칙: 같은 분석기(`FLEXAPP.tone.spec`)로 잰 숫자만, 원곡·분리 음원 파일과 스펙트럼 원본은 넣지 않음 (저작권), src에 분리 도구·구간·채널·날짜
+- 곡이 늘어 지문끼리 비교할 일이 생기면 그때 따로 파일로 뺌 [추론: 대역 거리로 비슷한 원곡 Scene 찾기]
+
+### 6.4 리앰핑 (가능성 검토)
+
+- 기기 기능: USB Audio에서 Flex → 컴퓨터 3·4채널은 효과 없는 기타, 컴퓨터 → Flex 3채널이 리앰프 입력, USB Mode = Reamp [공식 S01 4.15.2, 07 문서]
+- 할 수 있는 것: PC·DAW로 한 번 연주를 DI(3채널)와 처리음(1·2채널)으로 같이 녹음 → 같은 DI를 원래 Rig와 TST 사본에 다시 넣어 처리음끼리 비교 → 연주 차이 없이 Rig 차이만 들림
+- 하지 않는 것: 웹에서 리앰프를 자동으로 되풀이하는 기능. PC가 필요하고, 브라우저에서 USB 출력 3채널을 고르는 방법과 기기 제어가 확인되지 않음 [추론], 아이폰 USB 오디오는 H-32
+
+### 6.5 리모컨에 넘길 요구: Scene 단위 조작 (사용자, 2026-12-08)
+
+- 사용자: "원하는건 씬마다의 음량, 톤, 같은 이펙터지만 설정을 다 다르게 할 수 있는지?" · "이 부분이 특히 리모컨에 잘 반영이 되어야겠네" → 3.2장 리모컨 작업이 이어받을 요구 (이 장은 요구만 적고 리모컨 코드는 고치지 않음)
+
+| 요구 | 기기 기능 | 지금 아는 것 |
+|---|---|---|
+| Scene마다 같은 블록을 다른 값으로 | Scene Editor 블록 칸의 Preset: Scene이 켜질 때 블록 프리셋(모델·값 전체)을 불러옴 [공식 S01 4.6.2] | 끊김 H-08, 불러온 뒤 저장 안 됨(*) 표시 H-28 · .rig에는 프리셋 이름만 적힘(`SceneNSlotKPreset`, 2.1장), 프리셋 자체는 기기에 먼저 저장 |
+| Scene마다 음량 | 앰프 프리셋의 Out Level, 또는 그 Scene에서만 켜는 음량 블록(Graphic EQ Gain 등) | 15 문서 2장 |
+| Scene마다 앰프 A/B | Scene Editor의 Doubling Switch (A/B/No Change) | .rig 형식 미확인 → 지금은 기기에서 직접 (2.2장), Scene만으로 바뀌는지 H-07 |
+| Scene 내용 고치기 | Hardware Assign › 스위치 › Edit | 이미 Scene인 스위치의 Scene 단추를 다시 누르면 Scene이 지워짐 [실기확인 사용자, H-40] → 리모컨은 스위치 모드를 다시 지정하지 않고 Edit에 해당하는 값만 바꿔야 함 |
+| 스위치가 3개보다 많이 | Bank A/B로 Scene 6개, 외장 MIDI 컨트롤러 CC#21~26으로 6개 바로 [공식 S01 4.21, 17 문서] | 리모컨 화면에서 Scene 6개를 바로 누르는 단추가 필요한지는 사용자와 정할 일 |
+
+- 리모컨에서 바라는 화면 [추론: 사용자 요구를 옮긴 것]: Scene을 고르면 그 Scene의 블록 켜짐·앰프 A/B·불러올 프리셋·음량을 한 화면에서 보고 고침 → 저장 전 미리 듣기 → TST 사본에 저장 (곡 Rig는 읽기만, 3.2장 원칙 그대로)
+- 먼저 할 실기 확인: H-08(프리셋 로드 끊김), H-28(* 표시), H-40(Scene 단추 범위), 기기 API로 Scene의 블록 상태·Doubling·Preset 칸을 읽고 쓸 수 있는지
+

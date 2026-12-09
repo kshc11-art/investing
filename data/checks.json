@@ -355,7 +355,7 @@
      "id": "H-07",
      "t": "Scene으로 앰프·캐비닛 A/B 바꾸기",
      "cells": [
-      "Scene의 Doubling Switch만으로 앰프·캐비닛 A/B가 함께 바뀌는지, 전환 끊김 · 4.0.0 노트는 \"풋스위치 또는 Scene\"으로 전환 가능 [공식 S05], 매뉴얼 4.1.4는 풋스위치 할당만 기재",
+      "Scene의 Doubling Switch만으로 앰프·캐비닛 A/B가 함께 바뀌는지, 전환 끊김 · 4.0.0 노트는 \"풋스위치 또는 Scene\"으로 전환 가능 [공식 S05], 매뉴얼 4.1.4는 풋스위치 할당만 기재 · YOU(v0.21.3): Scene Editor에서 A1 = A, A2·A3·B1 = B로 지정한 뒤 FS1→FS2에서 앰프가 82 LEAD 800으로 바뀌는지",
       "15·19"
      ]
     },
@@ -428,7 +428,7 @@
      "id": "H-16",
      "t": "폰 리모컨 첫 실기 (TST 복사본에서)",
      "cells": [
-      "아이폰 Safari: 웹 Rig › 폰 리모컨대로 Userscripts 설정 (v0.20.2 첫 실기: ≡ 메뉴로 설치, http://headrushflexprime.local/api/v1의 404 JSON 위에 뜸, Rig 이름·칸·값 읽기 확인 [실기확인 사용자]) · 주소창이 https로 바뀌거나 몇 초 걸리는지 [S170] · 블록 하나의 값(ms·Hz·%)이 기기 화면 숫자와 같은지 → 복사본 만들기 → 기기에 TST-이름 Rig가 생겨 지금 Rig가 되는지 → 값 하나·켜기/끄기·빈 칸에 블록 넣기·빼기를 기기 소리·화면이 따라오는지 → 저장 → 다시 불러와 남았는지 · Scene을 바꾼 뒤 켜짐, 블록을 넣고 뺀 뒤 풋스위치 동작 · v0.21.0: 리모컨 저장 뒤 원본 곡 Rig(예: Vibrato Surf Vibes)를 불러와 바꾼 값이 없는지 · **새 이름으로 저장** → 새 TST Rig가 기기 목록에 생겨 열리고 이전 TST Rig는 마지막 저장 그대로인지 · 결과를 대화에 한 줄씩 [커뮤니티 S166]",
+      "아이폰 Safari: 웹 Rig › 폰 리모컨대로 Userscripts 설정 (v0.20.2 첫 실기: ≡ 메뉴로 설치, http://headrushflexprime.local/api/v1의 404 JSON 위에 뜸, Rig 이름·칸·값 읽기 확인 [실기확인 사용자]) · 주소창이 https로 바뀌거나 몇 초 걸리는지 [S170] · 블록 하나의 값(ms·Hz·%)이 기기 화면 숫자와 같은지 → 복사본 만들기 → 기기에 TST-이름 Rig가 생겨 지금 Rig가 되는지 → 값 하나·켜기/끄기·빈 칸에 블록 넣기·빼기를 기기 소리·화면이 따라오는지 → 저장 → 다시 불러와 남았는지 · Scene을 바꾼 뒤 켜짐, 블록을 넣고 뺀 뒤 풋스위치 동작 · v0.22.0: 리모컨 저장 뒤 원본 곡 Rig(예: Vibrato Surf Vibes)를 불러와 바꾼 값이 없는지 · **새 이름으로 저장** → 새 TST Rig가 기기 목록에 생겨 열리고 이전 TST Rig는 마지막 저장 그대로인지 · 결과를 대화에 한 줄씩 [커뮤니티 S166]",
       "22 3.2"
      ]
     },
@@ -466,9 +466,9 @@
     },
     {
      "id": "H-21",
-     "t": "LEMON 현악 Scene 소리·CPU",
+     "t": "LEMON 리드 Scene 소리·CPU",
      "cells": [
-      "LEMON 현악 Scene (Autoswell 어택, Hybrid Synth 화음 추적, CPU)",
+      "LEMON A2 LEAD·A3 SOLO 리드 톤 (옥타브 선율이 끊기지 않고 이어지는지, 홀·딜레이 양, A1과 음량), CPU",
       "19 S-10·S-11"
      ]
     },
@@ -619,6 +619,14 @@
       "FS1 Momnt 지정 시 FS1 길게(모드 선택) 차단 여부 · 4.6.1은 기본 Hold 기능 꺼짐만 기재 (예: FS2 Looper) · 차단 시 다른 경로(MIDI CC·화면) 확인",
       "07·15·21"
      ]
+    },
+    {
+     "id": "H-40",
+     "t": "Scene 단추를 다시 누르면 Scene이 지워지나",
+     "cells": [
+      "사용자 실기 (2026-12-08): Hardware Assign에서 Scene이라고 써 있는 단추를 누르니 설정이 다 지워짐 · 남은 확인: 누른 스위치의 Scene만인지 Rig의 Scene 전체인지, 저장 전 Discard로 돌아오는지 · 고칠 때는 Edit만 누름",
+      "07·15·19"
+     ]
     }
    ]
   },
@@ -687,7 +695,7 @@
      "t": "Octaves A/B 값의 뜻",
      "cells": [
       "Octaves Up 파라미터 의미(OctaveA/B)",
-      "ANNIE"
+      "(v0.21.7 ANNIE에서 뺌, 다시 넣을 때)"
      ]
     },
     {
@@ -716,22 +724,34 @@
     },
     {
      "id": "S-10",
-     "t": "신스 화음 추적·스웰·현악 음량",
+     "t": "리드 톤 서스테인·현악 홀 음량",
      "cells": [
-      "Hybrid Synth 화음 추적(지연·오음), Autoswell 어택 길이, 현악 Scene 음량",
-      "LEMON B1·B2"
+      "A2 LEAD 옥타브 선율 서스테인 (K Drive + Gray Comp), STR-HALL·Tape Echo 양, A3 SOLO 음량 (원곡은 베이스·드럼이 빠지는 구간) · 앰프 리턴처럼 L 한쪽(모노)으로 들을 때 Stereo Doubler가 울렁이거나 얇아지면 그 자리에서는 Doubler를 끔 (GPT 검토, H-30)",
+      "LEMON A2·A3"
      ]
     },
     {
      "id": "S-11",
-     "t": "LEMON 14블록 CPU",
+     "t": "LEMON 12블록 CPU",
      "cells": [
-      "CPU: 14블록 LEMON (신스 + 리버브 2개) ≤ 85 % [추론: 안전 여유], 초과 시 STR-HALL → Stereo Doubler 순서로 삭제",
+      "CPU: 12블록 LEMON (A3에서 리버브 2개 + 더블러 동시) ≤ 85 % [추론: 안전 여유], 초과 시 STR-HALL → Stereo Doubler 순서로 삭제",
       "LEMON·LEMON-DT"
      ],
      "perRig": [
       "LEMON",
       "LEMON-DT"
+     ]
+    },
+    {
+     "id": "S-12",
+     "t": "YOU·ANNIE 곡 목표값과 비교",
+     "cells": [
+      "Scene마다 원곡과 같은 구간을 이 Rig로 녹음(5~30초) → 웹 Rig › 점검 › 원곡과 비교 › 기준 곡 목표값 → 후보를 TST 사본으로 들어 보고 고칠 값만 Rig에 반영 · ANNIE는 Para EQ 4번 밴드 12dB가 고역을 줄이는지(H-05), Vibrato(A1)가 튜너로 ±15~19 cents 흔들리는지, 간주에 옥타브가 겹쳐 들리면 Octaves Up을 다시 비교, 아웃트로(A3, 비브라토 꺼짐)가 원곡보다 덜 흔들려 아쉬운지 · YOU는 Treble 45·마이크 축 밖이 원곡보다 너무 어둡지 않은지, 앰프 B 드라이브가 후렴(A2)·솔로(A3)에 충분한지",
+      "YOU, ANNIE"
+     ],
+     "perRig": [
+      "YOU",
+      "ANNIE"
      ]
     }
    ]

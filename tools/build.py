@@ -36,7 +36,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.21.0"
+VERSION = "0.22.0"
 DATE = "2026-12-09"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
@@ -389,6 +389,35 @@ def gen_rig_scenes(D, rig):
     return lines
 
 
+TONE_COLS = (("bright", "밝기 · 고역 끝 (Hz)", ("centroid", "rolloff")), ("dens", "배음 밀도 (dB)", ("flat",)),
+             ("attack", "어택 (ms)", ("attack",)), ("decay", "감쇠 (dB/s)", ("decay",)), ("tail", "잔향 끝 (dB/s)", ("tail",)),
+             ("punch", "첫 타격 (dB)", ("punch",)),
+             ("even", "음량 흔들림 (dB)", ("even",)), ("stereo", "좌우 폭 (dB) · 상관", ("width", "corr")))
+
+
+def gen_tone_targets(D, rig):
+    """v0.21.0: song tone targets measured from the original stems (rigdesign toneTargets), the web 'compare' card's reference."""
+    tt = D["rigs"][rig].get("toneTargets") or {}
+    lines = ["- 원천: `rigs/%s.rigdesign.json` toneTargets, 웹 매뉴얼 Rig 화면 \"원곡과 비교\"의 기준 \"곡 목표값\"이 같은 값을 씀" % rig,
+             "- 비교에 쓰지 않는 항목은 —, 대역 22칸(80 Hz~10 kHz, 1/3옥타브)은 파일에만 있음", ""]
+    rows = []
+    for name, x in tt.items():
+        f, use = x.get("features", {}), x.get("use", [])
+        cells = []
+        for key, _, ks in TONE_COLS:
+            if key not in use or any(f.get(k) is None for k in ks):
+                cells.append("—")
+            else:
+                nds = {"centroid": 0, "rolloff": 0, "corr": 2}
+                cells.append(" · ".join((("%." + str(nds.get(k, 1)) + "f") % f[k]).replace("-", MINUS) for k in ks))
+        rows.append([name, "%s (%.0f초, 음 %s개)" % (x.get("section", ""), x.get("length_s", 0), f.get("notes", "?")), "대역" if "bands" in use else "—"] + cells)
+    lines += md_table(["Scene", "원곡 구간", "대역"] + [c[1] for c in TONE_COLS], rows)
+    lines.append("")
+    for name, x in tt.items():
+        lines.append("- %s: %s · %s" % (name, x.get("src", ""), x.get("note", "")))
+    return lines
+
+
 def gen_rig_diff(D, a, b):
     A, B = D["rigs"][a], D["rigs"][b]
     lines = ["- `%s` 대비 `%s`의 차이 (자동 비교)" % (a, b)]
@@ -615,6 +644,9 @@ REGIONS = [
     ("20_MAP_OF_THE_PROBLEMATIQUE.md", "checks:M", lambda D: gen_checks(D, "M")),
     ("19_SONG_TONE_LIBRARY.md", "presets", gen_presets),
     ("19_SONG_TONE_LIBRARY.md", "rigdiff:LEMON:LEMON-DT", lambda D: gen_rig_diff(D, "LEMON", "LEMON-DT")),
+    ("19_SONG_TONE_LIBRARY.md", "tone:LEMON", lambda D: gen_tone_targets(D, "LEMON")),
+    ("19_SONG_TONE_LIBRARY.md", "tone:YOU", lambda D: gen_tone_targets(D, "YOU")),
+    ("19_SONG_TONE_LIBRARY.md", "tone:ANNIE", lambda D: gen_tone_targets(D, "ANNIE")),
     ("14_MASTER_RIG_DESIGN.md", "rig:MASTER-D:blocks", lambda D: gen_rig_blocks(D, "MASTER-D")),
     ("14_MASTER_RIG_DESIGN.md", "rig:MASTER-D:scenes", lambda D: gen_rig_scenes(D, "MASTER-D")),
     ("20_MAP_OF_THE_PROBLEMATIQUE.md", "rig:MOTP:blocks", lambda D: gen_rig_blocks(D, "MOTP")),
@@ -673,7 +705,8 @@ USE_NOTES = {
     "paraeq": "PRE-LOW·ROOM-THR·ROOM-FLAT 공통 프리셋, Band1·Band4만 형식 선택, Band2·3은 Peak 고정",
     "graphiceq": "LEAD+3 (솔로 음량 목표 +3 dB) 공통 프리셋",
     "palaceod": "부스트·OD 겸용, 리듬 드라이브 (5.0.0~)",
-    "jimmyod": "투명한 OD, 리드 추가 게인 (5.0.0~)",
+    "jimmyod": "투명한 OD, 가벼운 부스트 (5.0.0~, 리드용으로는 게인이 모자람: YOU v0.21.2에서 뺌)",
+    "blackdeath": "RAT 계열 디스토션, 강한 드라이브 (v0.21.2 YOU 솔로에 썼다가 v0.21.3에 앰프 드라이브로 바꿈)",
     "kdrive": "가벼운 크런치·부스트",
     "trifuzz": "두꺼운 퍼즈, Muse 계열 퍼즈 근사(Fuzz Factory 모델 없음)",
     "roundfuzz": "빈티지 퍼즈, 솔로용",
@@ -682,7 +715,7 @@ USE_NOTES = {
     "bbddelay": "모듈레이션 딜레이, Mode는 5.1.0 추가(카탈로그에 없음)",
     "stereodoubler": "좌우 더블링, 원곡 L/R 두 기타 대체, 모노 출력에서는 위상 주의",
     "airreverb": "기본 리버브 (Room·Hall 등 8모드)",
-    "elevenreverb": "모드가 많은 리버브 (Concert Hall 등), LEMON 현악 홀",
+    "elevenreverb": "모드가 많은 리버브 (Concert Hall 등), LEMON A2·A3 현악 홀",
     "shimmer": "옥타브 잔향 패드, CPU 확인",
     "cverb": "컨볼루션 리버브, Rig당 1개만",
     "c2chorus": "얕은 클린 코러스",
@@ -697,10 +730,10 @@ USE_NOTES = {
     "octavesup": "옥타브 위 겹침",
     "droptune": "가상 다운 튜닝 (모든 줄 함께), Refined/Legacy는 5.0.1~",
     "smartharm": "키·스케일 기반 화음, 2성부 선율",
-    "hybridsynth": "기타 → 신스, 아르페지에이터(4.0.0~), LEMON 현악 패드, MOTP 아르페지오",
+    "hybridsynth": "기타 → 신스, 아르페지에이터(4.0.0~), MOTP 아르페지오 (LEMON 현악 패드는 v0.21.0에 뺌)",
     "killseq": "리듬 게이트 + 피치 모듈레이션(Toggle +12 등), MOTP 옥타브 토글",
     "splicer": "리듬 슬라이스 효과",
-    "autoswell": "자동 볼륨 스웰, 바이올린처럼 어택 제거 (LEMON B1)",
+    "autoswell": "자동 볼륨 스웰, 바이올린처럼 어택 제거 (느린 선율용 STR-BOW, LEMON B1은 v0.21.0에 뺌)",
     "hold": "프리즈, 화음을 붙잡아 패드처럼",
     "volume": "볼륨 페달 블록, Engage Tuner when Vol. is at 0% 설정 주의",
     "feedback": "앰프 피드백 흉내 (Unity·4th·5th·Octave)",

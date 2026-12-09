@@ -1,6 +1,6 @@
-# 25_VALIDATION_REPORT: 검증 보고서 (v0.21.0)
+# 25_VALIDATION_REPORT: 검증 보고서 (v0.22.0)
 
-- 작성일: 2026-11-28, v0.3.1·v0.4.0·v0.4.1·v0.4.2 개정 2026-11-29, v0.5.0~v0.6.1 개정 2026-11-30, v0.6.2~v0.10.1 개정 2026-12-01, v0.10.2~v0.15.2 개정 2026-12-02, v0.15.3·v0.15.4 개정 2026-12-03, v0.15.5~v0.19.0 개정 2026-12-07, v0.20.0~v0.20.2 개정 2026-12-08, v0.21.0 개정 2026-12-09 (아래 0장)
+- 작성일: 2026-11-28, v0.3.1·v0.4.0·v0.4.1·v0.4.2 개정 2026-11-29, v0.5.0~v0.6.1 개정 2026-11-30, v0.6.2~v0.10.1 개정 2026-12-01, v0.10.2~v0.15.2 개정 2026-12-02, v0.15.3·v0.15.4 개정 2026-12-03, v0.15.5~v0.19.0 개정 2026-12-07, v0.20.0~v0.20.2 개정 2026-12-08, v0.22.0 개정 2026-12-09 (아래 0장, v0.21.x Rig 보정은 26 문서)
 - 검증 상태 표기 (지시서 19장)
   - DOCUMENT VERIFIED: 공식 자료와 대조 완료
   - STATIC VERIFIED: 데이터·구조를 도구로 검증
@@ -8,7 +8,7 @@
   - HARDWARE TEST REQUIRED: 실제 기기 검증 필요
   - HARDWARE VERIFIED: 실제 기기 검증 완료 (**이번 버전 0건**: 웹 .rig 불러오기·블록 순서·Scene 자리는 사용자 부분 확인 [실기확인 사용자], 값 대조 전이라 이 상태를 쓰지 않음 · 폰 리모컨 읽기·JSON 주소도 사용자 화면으로 부분 확인, 쓰기 항목별 결과 전)
 
-## 0. v0.21.0 검증 상태 요약
+## 0. v0.22.0 검증 상태 요약
 
 | 대상 | 상태 | 내용 |
 |---|---|---|
@@ -62,7 +62,7 @@
 |---|---|---|
 | 웹이 만든 .rig를 Dropbox로 기기에 넣기 | 부분 확인 [실기확인 사용자, 2026-12-07] | Lemon·YOU가 기기에서 열림, LEMON-DT 1번 블록 Drop Tune 보임, YOU는 블록 11개 순서·종류·B1 AMBI의 스위치 자리·글자·켜짐이 설계와 같음 (사진) · 블록 값·기본값, 앰프·캐비넷·마이크 이름, 덮어쓰기는 HARDWARE TEST REQUIRED (22 문서 4.1) |
 | Lemon B2 현악 패드: 앰프·캐비넷 끔 | HARDWARE TEST REQUIRED (S-10) | 신스가 기타 앰프·캐비넷을 건너뛰게 한 [추론] 변경, 밝기·폭·음량은 기기 청취로, 기기에 넣은 0.2.0 파일은 다시 저장해 Load (19 문서 1.5) |
-| YOU 리드 드라이브 (Jimmy OD Gain 60) | HARDWARE TEST REQUIRED | "리드의 오버드라이브가 약함" → A3에서만 켜지는 Jimmy OD Gain 35 → 60 [실험값], 기기 청취로 A3 드라이브·음량 확인 (19 문서 2.3) |
+| YOU 앰프 드라이브 (Switch-Doubling A 66 AC Hi BOOST Gain 30 / B 82 LEAD 800 Gain 50, 솔로 Palace OD Boost) | HARDWARE TEST REQUIRED | "리드의 오버드라이브가 약함"(v0.18.0) → Jimmy OD로도 약함 → v0.21.2 RAT 계열 → v0.21.3 사용자 "앰프로 드라이브 주고 싶긴해": 드라이브를 앰프 B로, Scene별 A/B는 기기 Scene Editor에서 지정 [실험값] · 기기 청취로 A2 크런치·A3 솔로·음량(+2·+5 dB) 확인 (19 문서 2.3) |
 | 앰프 Gain → `GainA` (클린·리드가 비슷하다는 보고) | 간접 근거 [사용자 청취: "아까보다 나음"] · 화면 값은 HARDWARE TEST REQUIRED | 앰프 Gain이 파일에서 빠져 기기 자체 값으로 남았음 → `GainA`/`GainA2`로 넣음 [추론, 보고의 원인이라는 것도 추론], HYSTERIA B쪽 EQ·Master도 파일에 · 모든 Rig 다시 저장해 Load한 뒤 앰프 화면 게인 노브 값과 A1·A3 소리 차이 확인 (22 문서 2.2장, W32) |
 | FS2 길게 = Bank A/B | 사용자 겪음 → 안내 보강 | 기본값은 루퍼: 전역 설정이라 .rig에 안 들어감 → 웹 파일 카드 '기기에 넣기' 첫 줄 (W12) |
 | 자동 시험 | 88/88 PASS | Chromium 3062 assertions 0 failed (W32: Rig마다 앰프 Gain·B쪽 설정 대조, 숫자가 아닌 Gain, 설계가 적은 GainA 우선 · W12: 다시 저장 안내·FS2 전역 설정·Lemon B2·YOU 리드 드라이브), 병합 전 검토 2회 반영 · WebKit은 이 환경에 없음 |
@@ -437,7 +437,7 @@
 ## 2. Rig 설계 정적 검증 결과 (tools/validate_rigdesign.py v0.3.0: build.py가 실행 결과로 생성)
 
 <!-- BEGIN GENERATED validation:summary -->
-- 실행: `python3 tools/validate_rigdesign.py` (v0.3.0), ERROR 0건, 모든 Rig의 DEVICE SUPPORT = UNKNOWN, HARDWARE = TEST REQUIRED
+- 실행: `python3 tools/validate_rigdesign.py` (v0.3.1), ERROR 0건, 모든 Rig의 DEVICE SUPPORT = UNKNOWN, HARDWARE = TEST REQUIRED
 - 판정 단계: SCHEMA(구조·자료형·중복 키·증거) → CATALOG(이름·분류·파라미터·프리셋) → RULES(Scene R2~R6·Bank·더블링·익스프레션·템포·펌웨어)
 - 최소 FW = 쓰는 모델·기능이 처음 들어온 펌웨어(릴리스 노트 S02~S05, I-FW 항목): 기기 확인 아님
 
@@ -476,7 +476,7 @@
 | H-04 | 04 문서 E01~E16 진단 실행·기록 | 04 |
 | H-05 | Para EQ Type1 "12dB" = 하이패스 여부, 블록 EQ Quality 방향 | 10 |
 | H-06 | 켜진 Scene 재입력 동작 | 15 R7 |
-| H-07 | Scene의 Doubling Switch만으로 앰프·캐비닛 A/B가 함께 바뀌는지, 전환 끊김 · 4.0.0 노트는 "풋스위치 또는 Scene"으로 전환 가능 [공식 S05], 매뉴얼 4.1.4는 풋스위치 할당만 기재 | 15·19 |
+| H-07 | Scene의 Doubling Switch만으로 앰프·캐비닛 A/B가 함께 바뀌는지, 전환 끊김 · 4.0.0 노트는 "풋스위치 또는 Scene"으로 전환 가능 [공식 S05], 매뉴얼 4.1.4는 풋스위치 할당만 기재 · YOU(v0.21.3): Scene Editor에서 A1 = A, A2·A3·B1 = B로 지정한 뒤 FS1→FS2에서 앰프가 82 LEAD 800으로 바뀌는지 | 15·19 |
 | H-08 | Scene 블록 Preset 로드 시 끊김 | 15 |
 | H-09 | Auto-Engage와 Scene Off 우선순위 | 16 X-02 |
 | H-10 | Range 최소·최대·역방향 | 16 X-01 |
@@ -485,12 +485,12 @@
 | H-13 | Rig Tempo Fixed + Sync 딜레이 | 19 S-04 |
 | H-14 | Drop Tune Down 1 코드 지연 | 19 S-05 |
 | H-15 | Hold Functions의 View가 뱅크를 바꾸지 않는지 확인만 · 문서상 On Press에서 Bank B로 가는 길은 MIDI CC#20·CC#24~26뿐 [공식 S05·S01 4.21] | 15 |
-| H-16 | 아이폰 Safari: 웹 Rig › 폰 리모컨대로 Userscripts 설정 (v0.20.2 첫 실기: ≡ 메뉴로 설치, http://headrushflexprime.local/api/v1의 404 JSON 위에 뜸, Rig 이름·칸·값 읽기 확인 [실기확인 사용자]) · 주소창이 https로 바뀌거나 몇 초 걸리는지 [S170] · 블록 하나의 값(ms·Hz·%)이 기기 화면 숫자와 같은지 → 복사본 만들기 → 기기에 TST-이름 Rig가 생겨 지금 Rig가 되는지 → 값 하나·켜기/끄기·빈 칸에 블록 넣기·빼기를 기기 소리·화면이 따라오는지 → 저장 → 다시 불러와 남았는지 · Scene을 바꾼 뒤 켜짐, 블록을 넣고 뺀 뒤 풋스위치 동작 · v0.21.0: 리모컨 저장 뒤 원본 곡 Rig(예: Vibrato Surf Vibes)를 불러와 바꾼 값이 없는지 · **새 이름으로 저장** → 새 TST Rig가 기기 목록에 생겨 열리고 이전 TST Rig는 마지막 저장 그대로인지 · 결과를 대화에 한 줄씩 [커뮤니티 S166] | 22 3.2 |
+| H-16 | 아이폰 Safari: 웹 Rig › 폰 리모컨대로 Userscripts 설정 (v0.20.2 첫 실기: ≡ 메뉴로 설치, http://headrushflexprime.local/api/v1의 404 JSON 위에 뜸, Rig 이름·칸·값 읽기 확인 [실기확인 사용자]) · 주소창이 https로 바뀌거나 몇 초 걸리는지 [S170] · 블록 하나의 값(ms·Hz·%)이 기기 화면 숫자와 같은지 → 복사본 만들기 → 기기에 TST-이름 Rig가 생겨 지금 Rig가 되는지 → 값 하나·켜기/끄기·빈 칸에 블록 넣기·빼기를 기기 소리·화면이 따라오는지 → 저장 → 다시 불러와 남았는지 · Scene을 바꾼 뒤 켜짐, 블록을 넣고 뺀 뒤 풋스위치 동작 · v0.22.0: 리모컨 저장 뒤 원본 곡 Rig(예: Vibrato Surf Vibes)를 불러와 바꾼 값이 없는지 · **새 이름으로 저장** → 새 TST Rig가 기기 목록에 생겨 열리고 이전 TST Rig는 마지막 저장 그대로인지 · 결과를 대화에 한 줄씩 [커뮤니티 S166] | 22 3.2 |
 | H-17 | Setlist 빈 칸([Empty])의 Stomp 모드 동작 | 19 7장 |
 | H-18 | iPhone Safari로 Remote Editor 사용 가능 여부 (headrushflexprime.local 또는 IP로 편집·저장 · 공식 권장은 7" 이상 컴퓨터·태블릿 [공식 S01 4.22]) | 22 P1 |
 | H-19 | 튜너에 들어간 직후 원음 뮤트 기본 상태 · FS1·Mute로 켜고 끄기, FS2 탭 템포는 매뉴얼 4.13에 있음 [공식 S01] | 14·15 |
 | H-20 | 휴대폰 매뉴얼 동작: Claude 앱(아티팩트)·Safari·파일 앱 미리보기에서 검색·Scene·진단 기록·복사·저장·가져오기 · 재실행·다른 기기에서 기록 유지(계정 저장소) · 상단 가림 여부 | web/ |
-| H-21 | LEMON 현악 Scene (Autoswell 어택, Hybrid Synth 화음 추적, CPU) | 19 S-10·S-11 |
+| H-21 | LEMON A2 LEAD·A3 SOLO 리드 톤 (옥타브 선율이 끊기지 않고 이어지는지, 홀·딜레이 양, A1과 음량), CPU | 19 S-10·S-11 |
 | H-22 | THR-II 펌웨어 버전을 본체(TAP 누른 채 전원 ON · 1세대 THR 방법 [S63], THR-II 매뉴얼 미기재)로 확인할 수 있는지, 표시 형식 · 금지 조합: TAP + USER MEMORY 1(업데이트 모드), USER MEMORY 1+3+5(메모리 초기화), Wireless TAP/TUNER 누른 채 전원 OFF(ECO 전환) | 05·06 |
 | H-23 | On Press에서 불가한 Hold 기능 범위(모드 메뉴·튜너·루퍼·드럼머신·Practice Tool) · Stomp FS1+FS2·FS2+FS3 동시 누름(이전·다음 Rig) 동작 · 동시 누름 시 개별 스위치(Scene) 동작 · Setlist 순서 이동 · 대체 경로 | 07·13·15 |
 | H-24 | CORE-ALT-LITE(On Press 3 Scene)·CORE-ALT-LITE-6(On Release 6 Scene): CPU, 3×3 / 6×6 전환, 수동 블록 상태 유지 | 13 |
@@ -509,6 +509,7 @@
 | H-37 | 경로 변경(Straight ↔ Middle Split ↔ Immediate Split) 시 블록 위치 · * 표시 · MIX 앞뒤 이동 범위 · 4.3.2는 경로 모양만 기재 · 가상 기기는 칸 번호 유지 | 07·21 |
 | H-38 | 잔향 4조합: Rig TAIL On/Off × 블록 Tails On/Off에서 블록 Off·Rig 전환 시 잔향 유지 여부 (4.1.3은 상호 영향 없음만 기재) · FX Loop·USB Audio·NAM 사용 시 끊김 | 07·18·21 |
 | H-39 | FS1 Momnt 지정 시 FS1 길게(모드 선택) 차단 여부 · 4.6.1은 기본 Hold 기능 꺼짐만 기재 (예: FS2 Looper) · 차단 시 다른 경로(MIDI CC·화면) 확인 | 07·15·21 |
+| H-40 | 사용자 실기 (2026-12-08): Hardware Assign에서 Scene이라고 써 있는 단추를 누르니 설정이 다 지워짐 · 남은 확인: 누른 스위치의 Scene만인지 Rig의 Scene 전체인지, 저장 전 Discard로 돌아오는지 · 고칠 때는 Edit만 누름 | 07·15·19 |
 
 - Rig마다 따로 기록하는 항목 (체크 1개로 전 Rig 완료가 아님): H-12, H-24
 <!-- END GENERATED checks:H -->
