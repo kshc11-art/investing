@@ -5888,7 +5888,8 @@
   // another number of notes is another song or arrangement. Bars of the same count with other notes are named once the
   // score is drawn (tpAtColor). <measure-numbering>, <measure-style>, <note-size> are not bars or notes. Counted like the
   // JSON's notes: each chord note (<chord/>) once, rests aside, and one staff only (staff 1, or notes without <staff>),
-  // since a notation + TAB part (<staves>2</staves>) writes every note once on each staff; tpAtColor reads staff 1 too.
+  // since a notation + TAB part (<staves>2</staves>) writes every note once on each staff; tpAtColor reads the TAB staff
+  // (tpAtStaff), which holds the same notes.
   function tpXmlFits(xml, d, jname, xname) {
     var parts = (xml.match(/<score-part\b/g) || []).length, a = xml.indexOf('<part '), b = xml.indexOf('</part>', a);
     var bars = a >= 0 ? (xml.slice(a, b > 0 ? b : undefined).match(/<measure[\s>]/g) || []).length : 0, n = d.tracks[tpTracks(d)[0]].length;
@@ -6190,6 +6191,12 @@
     var k = String(TP.track || '').toLowerCase(), i = names.findIndex(function (n) { return k && n.indexOf(k) >= 0; });
     return i >= 0 ? i : Math.max(0, tpTracks(TP.data).indexOf(TP.track));
   }
+  // the staff drawn as TAB: a notation + TAB part (<staves>2</staves>) comes in as one track of two staves, the
+  // notation one without strings (no tuning, no string or fret on its notes); a one-staff part is its staff 0
+  function tpAtStaff(tr) {
+    var s = tr.staves.filter(function (st) { return st.tuning && st.tuning.length; })[0];
+    return s || tr.staves[0];
+  }
   // JSON note by note onto the score (alphaTab): review colours, the playing marks a MusicXML export often leaves out
   // (palm mute, let ring, staccato, vibrato, pick direction), and the bars where the two files hold different notes
   function tpAtColor(score) {
@@ -6201,9 +6208,9 @@
       if (ti < 0) ti = ki;
       var tr = score.tracks[ti];
       if (!tr) return;
-      var st0 = tr.staves[0], nS = (st0.tuning && st0.tuning.length) || open.length;
+      var st0 = tpAtStaff(tr), nS = (st0.tuning && st0.tuning.length) || open.length;
       TP.data.tracks[k].forEach(function (m, mi) {
-        var bar = tr.staves[0].bars[mi], pool = [], miss = 0;
+        var bar = st0.bars[mi], pool = [], miss = 0;
         if (!bar) return;
         bar.voices.forEach(function (v) { v.beats.forEach(function (b) { b.notes.forEach(function (n) { n.style = undefined; pool.push(n); }); }); });
         var cum = 0;
@@ -6249,7 +6256,14 @@
     (TP.atDiff || []).forEach(function (d) { (by[d[0]] = by[d[0]] || []).push(d[1]); });
     return Object.keys(by).map(function (k) { return ({ Lead: '리드', Rhythm: '리듬' }[k] || k) + ' ' + by[k].join(', '); }).join(' · ');
   }
-  function tpAtStaves(score) { score.tracks.forEach(function (t) { t.staves.forEach(function (st) { st.showTablature = true; st.showStandardNotation = !!TP.std; }); }); }
+  // standard notation on the TAB staff only: a notation + TAB part would otherwise draw its notes twice (the notation
+  // staff, then the TAB staff's own notation, which carries the review colours and the JSON's marks)
+  function tpAtStaves(score) {
+    score.tracks.forEach(function (t) {
+      var strung = function (st) { return !!(st.tuning && st.tuning.length); }, any = t.staves.some(strung);
+      t.staves.forEach(function (st) { st.showTablature = true; st.showStandardNotation = !!TP.std && (!any || strung(st)); });
+    });
+  }
   function tpAtMount() {
     if (!TP.xml || !TP.data || TP.plain || !document.getElementById('tpbody')) return;
     tpAtLib(function (ok) {
@@ -6292,15 +6306,15 @@
   }
   function tpAtDraw(mi, pos) {
     var api = TP.at, cur = document.getElementById('tpcur'), body = document.getElementById('tpbody');
-    var bl = api && api.renderer && api.renderer.boundsLookup, tr = api && api.tracks && api.tracks[0];
-    var bar = tr && tr.staves[0].bars[mi];
+    var bl = api && api.renderer && api.renderer.boundsLookup, tr = api && api.tracks && api.tracks[0], st = tr && tpAtStaff(tr);
+    var bar = st && st.bars[mi];
     if (!cur || !bl || !bar) return;
     var beats = bar.voices[0].beats, ticks = pos * 480, hit = null;
     beats.forEach(function (b) { if (b.playbackStart <= ticks + 1) hit = b; });
     var bb = hit && bl.findBeat(hit), mb = bb && bb.barBounds.masterBarBounds.realBounds;
     if (pos < 0 || !bb) { cur.hidden = true; TP.curEv = -1; return; }
     var vb = bb.visualBounds, x = vb.x + vb.w / 2, nb = beats[beats.indexOf(hit) + 1], nx = mb.x + mb.w - 6;
-    if (!nb) { var nbar = tr.staves[0].bars[mi + 1], nfirst = nbar && nbar.voices[0].beats[0], nbb = nfirst && bl.findBeat(nfirst); if (nbb && Math.abs(nbb.barBounds.masterBarBounds.realBounds.y - mb.y) < 1) nx = nbb.visualBounds.x + nbb.visualBounds.w / 2; }
+    if (!nb) { var nbar = st.bars[mi + 1], nfirst = nbar && nbar.voices[0].beats[0], nbb = nfirst && bl.findBeat(nfirst); if (nbb && Math.abs(nbb.barBounds.masterBarBounds.realBounds.y - mb.y) < 1) nx = nbb.visualBounds.x + nbb.visualBounds.w / 2; }
     else { var nbb2 = bl.findBeat(nb); if (nbb2) nx = nbb2.visualBounds.x + nbb2.visualBounds.w / 2; }
     var fr = Math.max(0, Math.min(1, (ticks - hit.playbackStart) / (hit.playbackDuration || 1)));
     if (nx > x) x += (nx - x) * fr;
