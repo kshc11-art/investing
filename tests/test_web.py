@@ -4691,7 +4691,7 @@ def w38_write(browser, kw):
     page.wait_for_function("() => { const b = document.getElementById('__flexrig_remote').shadowRoot.querySelector(\"[data-ss='4'] [data-a='sm'][aria-pressed='true']\"); return b && b.textContent === '켬'; }", timeout=5000)
     ok(fs_puts(st)[-1] == {"Scene3_3_Mode": 1} and not any("SceneActive3" in x for x in fs_puts(st)), "W38 a scene that is not playing: one key, not fired")
     page.click("#frr [data-a='reload']")
-    page.wait_for_timeout(400)
+    page.wait_for_function("() => /다시 읽음 · .*연결됨/.test(document.getElementById('__flexrig_remote').shadowRoot.querySelector('#frr-st').textContent)", timeout=5000)
     ok("기기에 남기려면 저장" in page.inner_text("#frr-st"), "W38 the unsaved scene change is remembered across a reload")
     page.once("dialog", lambda d: d.accept())
     page.click("#frr [data-a='save']")
@@ -4718,6 +4718,8 @@ def w38_write(browser, kw):
     k = len(fs_puts(st))
     r = page.evaluate("(bs) => Promise.all(bs.map(b => window.__flexrigRemote.api.fs(b).then(() => 'sent', e => e.message)))", bad)
     ok(r == ["path"] * len(bad) and len(fs_puts(st)) == k, "W38 FootSwitch allow-list refuses %r" % [b for b, x in zip(bad, r) if x != "path"])
+    r = page.evaluate("() => window.__flexrigRemote.api.fs({Scene1_2_Mode: 1}).then(() => 'sent', e => e.message)")
+    ok(r == "sent" and fs_puts(st)[-1] == {"Scene1_2_Mode": 1}, "W38 at the same moment a valid scene key goes through (%s)" % r)
     r = page.evaluate("() => window.__flexrigRemote.api.put('/Evil/Engine/FootSwitch', {Scene1_2_Mode: 1}).then(() => 'sent', e => e.message)")
     ok(r == "path", "W38 the block-value write path does not reach the FootSwitch (%s)" % r)
     ok(not errs, "W38 page errors: %s" % errs[:3])
@@ -4728,6 +4730,82 @@ def w38_write(browser, kw):
     ctx, page, errs = scene_open(browser, kw, st)
     r = page.evaluate("() => Promise.all([window.__flexrigRemote.api.fs({SceneActive1: true}), window.__flexrigRemote.api.fs({Scene1_2_Mode: 2})].map(p => p.then(() => 'sent', e => e.message)))")
     ok(r == ["lock", "lock"] and not fs_puts(st), "W38 song rig: scene writes are locked (%r)" % r)
+    ctx.close()
+
+
+def w38_review(browser, kw):
+    """v0.23.0 code review: the rig is checked again right before a scene write, a write whose read-back fails still
+    asks for a save, anything but SceneNumberOfStates 1 is read-only, the table works again after a save, 부르기
+    reads the switches first, slots counted from 1 are written to the right key."""
+    st_ = "() => document.getElementById('__flexrig_remote').shadowRoot.querySelector('#frr-st').textContent"
+    # 1. the device loads the song rig while the table's slot is being checked again
+    st = scene_state(rig="TST-YOU")
+    ctx, page, errs = scene_open(browser, kw, st)
+    page.click("#frr [data-scene='1']")
+    page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
+    page.evaluate("() => { const f = window.fetch; window.fetch = (u, o) => (/FootSwitch/.test(u) && (!o || !o.method || o.method === 'GET')) ? new Promise(r => setTimeout(r, 3000)).then(() => f(u, o)) : f(u, o); }")
+    page.click("#frr [data-ss='3'] [data-a='sm'][data-v='2']")
+    page.wait_for_timeout(500)
+    st["rigs"]["loadedName"] = "YOU"
+    page.wait_for_timeout(5000)
+    ok(not fs_puts(st), "W38 review: no scene write after the device loaded the song rig (%r)" % fs_puts(st))
+    ok("Rig가 바뀜" in page.evaluate(st_), "W38 review: the status says the rig changed (%r)" % page.evaluate(st_))
+    ctx.close()
+    # 2. the write goes out, the read after it fails: the reminder to save is still there
+    st = scene_state(rig="TST-YOU")
+    ctx, page, errs = scene_open(browser, kw, st)
+    page.click("#frr [data-scene='1']")
+    page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
+    page.evaluate("() => { const f = window.fetch; let put = false; window.fetch = (u, o) => { if (/FootSwitch/.test(u) && o && o.method === 'PUT') { put = true; return f(u, o); } if (/FootSwitch/.test(u) && put) return Promise.reject(new Error('x')); return f(u, o); }; }")
+    page.click("#frr [data-ss='3'] [data-a='sm'][data-v='2']")
+    page.wait_for_timeout(1500)
+    ok(fs_puts(st) == [{"Scene1_2_Mode": 2}] and "기기에 남기려면 저장" in page.evaluate(st_), "W38 review: a write whose read-back fails still asks for a save (%r)" % page.evaluate(st_))
+    ctx.close()
+    # 3. two-state detection: only 1 is one state
+    for v in (3, "2", None):
+        st = scene_state(rig="TST-YOU")
+        if v is None:
+            del st["fs"]["props"]["SceneNumberOfStates1"]
+        else:
+            st["fs"]["props"]["SceneNumberOfStates1"] = v
+        ctx, page, errs = scene_open(browser, kw, st)
+        page.click("#frr [data-scene='1']")
+        page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
+        r = page.evaluate("() => window.__flexrigRemote.api.fs({SceneActive1: true}).then(() => 'sent', e => e.message)")
+        ok(page.locator("#frr-pn [data-a='fire']").count() == 0 and page.locator("#frr-pn button[data-a='sm']:not([disabled])").count() == 0 and r == "path" and not fs_puts(st),
+           "W38 review: SceneNumberOfStates %r is not treated as one state (%s)" % (v, r))
+        ctx.close()
+    # 4. a scene tapped while saving works again once the save is done
+    st = scene_state(rig="TST-YOU")
+    ctx, page, errs = scene_open(browser, kw, st)
+    page.evaluate("() => { const f = window.fetch; window.fetch = (u, o) => (o && o.method === 'POST') ? new Promise(r => setTimeout(r, 1500)).then(() => f(u, o)) : f(u, o); }")
+    page.once("dialog", lambda d: d.accept())
+    page.click("#frr [data-a='save']")
+    page.wait_for_timeout(300)
+    page.click("#frr [data-scene='1']")
+    page.wait_for_function("() => /저장함/.test(document.getElementById('__flexrig_remote').shadowRoot.querySelector('#frr-st').textContent)", timeout=8000)
+    ok(page.locator("#frr-pn button[data-a='sm']:not([disabled])").count() > 0 and page.locator("#frr-pn [data-a='fire']:not([disabled])").count() == 1,
+       "W38 review: after the save the scene table works again")
+    ctx.close()
+    # 5. 부르기 reads the switches first: a switch made a toggle on the device is not fired
+    st = scene_state(rig="TST-YOU")
+    ctx, page, errs = scene_open(browser, kw, st)
+    page.click("#frr [data-scene='1']")
+    page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
+    st["fs"]["props"]["ModeNew1"] = 0
+    page.click("#frr-pn [data-a='fire']")
+    page.wait_for_timeout(1200)
+    ok(not fs_puts(st) and page.locator("#frr [data-scene='1']").count() == 0, "W38 review: 부르기 does not fire a switch that is no longer a scene (%r)" % fs_puts(st))
+    ctx.close()
+    # 6. slots counted from 1: the write goes to the right key
+    st = scene_state(rig="TST-YOU", base=1)
+    ctx, page, errs = scene_open(browser, kw, st)
+    page.click("#frr [data-scene='1']")
+    page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
+    page.click("#frr [data-ss='3'] [data-a='sm'][data-v='2']")
+    page.wait_for_timeout(1000)
+    ok(fs_puts(st) == [{"Scene1_3_Mode": 2}], "W38 review: slots from 1: slot 3 is Scene1_3_Mode (%r)" % fs_puts(st))
+    ok(not errs, "W38 review page errors: %s" % errs[:3])
     ctx.close()
 
 
@@ -4756,6 +4834,7 @@ def w38(browser, kw):
     """v0.23.0: the remote's scene panel (22 doc 3.2 Scene 판) on the mock FootSwitch (S166)."""
     w38_read(browser, kw)
     w38_write(browser, kw)
+    w38_review(browser, kw)
     w38_web(browser, kw)
 
 
