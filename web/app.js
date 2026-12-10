@@ -4835,7 +4835,7 @@
     var dv = a - b, big = x.abs != null ? Math.abs(dv) >= x.abs : Math.abs(dv) >= Math.max(x.min || 0, x.rel * Math.max(Math.abs(a), Math.abs(b)));
     return { a: a, b: b, d: dv, big: big };
   }
-  function tcNum(v, f0) { return v == null ? '—' : (Math.round(v * Math.pow(10, f0)) / Math.pow(10, f0)).toFixed(f0).replace(/^-(?=\d*[1-9])/, '−').replace(/^-/, ''); }
+  function tcNum(v, f0) { return v == null ? '—' : (Math.round(v * Math.pow(10, f0)) / Math.pow(10, f0)).toFixed(f0).replace(/^-(?=.*[1-9])/, '−').replace(/^-/, ''); }
   function tcSide(x, z) {
     if (!z) return '—';
     if (!z.big) return '비슷함';

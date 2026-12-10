@@ -6266,6 +6266,20 @@ def w38_gpt(browser, kw):
     ctx.close()
 
 
+def w39_num(browser, kw):
+    """v0.23.1 (GPT review round 2): the tone card's number format keeps the minus sign between -1 and 0 and prints
+    it as the app's minus sign (a correlation of -0.5 read as 0.50 before)."""
+    src = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
+    m = re.search(r"^  function tcNum\(v, f0\) \{.*\}$", src, re.M)
+    ok(m is not None, "W39 tcNum found in app.js")
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.goto("about:blank")
+    got = page.evaluate("(s) => { const f = new Function(s + '; return tcNum;')(); return [f(-0.0079, 2), f(-0.25, 2), f(-0.6, 2), f(-1.2, 2), f(0.25, 2), f(-0.001, 2), f(null, 2)]; }", m.group(0) if m else "function tcNum(){}")
+    ok(got == ["−0.01", "−0.25", "−0.60", "−1.20", "0.25", "0.00", "—"], "W39 tcNum signs: %r" % got)
+    ctx.close()
+
+
 def w39_labels(browser, kw):
     """v0.23.1 (GPT review P1-07): buttons that open the virtual Flex Prime say so, so they are not read as the real
     device (the phone remote is the real one)."""
@@ -6357,6 +6371,7 @@ def main():
             w36(browser, kw)
             w38(browser, kw)
             w39_labels(browser, kw)
+            w39_num(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
