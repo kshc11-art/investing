@@ -4567,7 +4567,8 @@
   // Start values only: the stem carries the record's mix and bleed, a phone microphone adds the room, and how far a knob
   // moves a measure is not measured yet (the steps below are guesses until the tone fingerprints exist).
   var TCB = [80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000];
-  var TC = { rig: '', a: null, b: null, res: null, msg: '', sc: '', seq: { a: 0, b: 0 }, ref: 'file', st: 0.5, win: { a: [0, 30], b: [0, 30] }, f: { a: null, b: null } };
+  // ok: the user pressed '같은 구간 (귀로 확인)' for this pair of files; busy: a picked file still decoding
+  var TC = { rig: '', a: null, b: null, res: null, msg: '', sc: '', seq: { a: 0, b: 0 }, ref: 'file', st: 0.5, win: { a: [0, 30], b: [0, 30] }, f: { a: null, b: null }, ok: false, busy: { a: false, b: false } };
   function tcFft(re, im) {
     var n = re.length, i, j = 0, bit, len, h, k, ang, wr, wi, ur, ui, t, a, b, xr, xi;
     for (i = 1; i < n; i++) {
@@ -4713,12 +4714,28 @@
   }
   // the recording against the original: lag (s) that best lines up their note-start curves, within ±8 s, and the
   // correlation at that lag (external review A01: Pearson's r, −1~1, from the mean and spread of the overlapping part
-  // only, so a short overlap or a silence elsewhere does not raise it; 0.3 or more = the same passage). The overlap is
-  // at least 3 s and 60 % of the shorter curve: on synthetic takes unrelated note starts reached 0.44 with 3 s and 0.34
-  // with 60 %, the same passage replayed with note starts ±10~20 ms apart 0.27~0.54, so 0.3 stays. Lags are tried from
-  // 0 outward, a tie (a steady beat) goes to the smaller shift; no lag with enough overlap and movement → score null
+  // only, so a short overlap or a silence elsewhere does not raise it). The overlap is at least 3 s and 60 % of the
+  // shorter curve. Lags are tried from 0 outward, a tie (a steady beat) goes to the smaller shift; no lag with enough
+  // overlap and movement → score null.
+  // External review round 2 #1: both curves are first smoothed by a ±50 ms triangle (weights 1…6…1), so a note played
+  // 10~20 ms early or late still meets its partner; lined up from 0.5 (tcLined). Measured on 12 s riffs on a 120 BPM
+  // eighth grid, eight seeds (W37 R2-1 keeps one): the same notes with 15 ms spread 0.80~0.88 at the right lag (before
+  // the smoothing 0.33~0.46, one at a wrong lag), 1 % slower 0.52~0.62 (one of eight at a wrong lag), 2 % slower
+  // 0.27~0.43 at wrong lags; a different riff at the same tempo 0.63~0.75, even eighths of other notes 0.65~0.75.
+  // The same notes from a 10 dB/s original against a 40 dB/s take (another tone, 15 ms spread) 0.50~0.59 (before the
+  // smoothing 0.17~0.30); a 3~6 dB/s original falls to 0.24~0.54, mostly under 0.5: whole files, said so (tcLock).
+  // So the score finds the lag; it never proves the passage (tcLock asks the user)
+  function tcSmooth(v) {
+    var n = v.length, o = new Float64Array(n), i, j, q, s, w;
+    for (i = 0; i < n; i++) {
+      s = w = 0;
+      for (j = -5; j <= 5; j++) { q = i + j; if (q >= 0 && q < n) { s += v[q] * (6 - Math.abs(j)); w += 6 - Math.abs(j); } }
+      o[i] = s / w;
+    }
+    return o;
+  }
   function tcAlign(A, B) {
-    var a = A.os, b = B.os, best = null, bl = 0, L = 800, min = Math.max(300, Math.ceil(0.6 * Math.min(a.length, b.length))), k, lag, i, n, sa, sb, saa, sbb, sab, p, q, va, vb, r;
+    var a = tcSmooth(A.os), b = tcSmooth(B.os), best = null, bl = 0, L = 800, min = Math.max(300, Math.ceil(0.6 * Math.min(a.length, b.length))), k, lag, i, n, sa, sb, saa, sbb, sab, p, q, va, vb, r;
     for (k = 0; k <= 2 * L; k++) {
       lag = k % 2 ? (k + 1) / 2 : -k / 2;
       sa = sb = saa = sbb = sab = 0; n = 0;
@@ -4769,8 +4786,8 @@
   function tcLines(r) {
     var R = TC.res, q = tcEqs(tcDesign(r) || r), L = [], end = q.end ? q.end.slot + '번 Para EQ' + (q.end.preset ? ' (' + q.end.preset + ')' : '') : 'EQ 블록';
     function say(v, more, less) { return Math.abs(v) < 2 ? '비슷함' : (v > 0 ? more : less) + ' ' + tcDb(Math.abs(v)); }
-    var bands = tcUses('bands'), cancel = [['원곡', R.fa], ['내 녹음', R.fb]].filter(function (x) { return x[1].mono != null && x[1].mono >= 10; });
-    if (cancel.length) L.push({ k: '좌우 상쇄', v: cancel.map(function (x) { return x[0] + ' (모노 손실 ' + (x[1].mono >= 60 ? '60 dB 이상' : tcNum(x[1].mono, 1) + ' dB') + ')'; }).join(' · ') + ' → 한쪽 채널로 분석 · 모노 출력에서 소리가 줄어듦' });
+    var bands = tcUses('bands'), cancel = tcCancels();
+    if (cancel.length) L.push({ k: '좌우 상쇄', v: cancel.map(function (x) { return x[0] + ' (' + x[1] + ')'; }).join(' · ') + ' → 한쪽 채널로 분석 · 모노 출력에서 소리가 줄어듦' });
     if (bands) {
       L.push({ k: '저역', v: say(R.low, '원곡이 많음', '내 소리가 많음') + ' (80~200 Hz)' });
       L.push({ k: '고역', v: say(R.high, '원곡이 밝음', '내 소리가 밝음') + ' (2.5~5 kHz)' });
@@ -4802,10 +4819,19 @@
     { k: 'corr', s: '좌우 상관', use: 'stereo', t: '좌우 상관', u: '', f0: 2, abs: 0.25 },
     { k: 'mono', s: '모노 손실', use: 'stereo', t: '모노 손실 (좌우를 합칠 때 줄어드는 양)', u: 'dB', f0: 1, abs: 3 }
   ];
-  // difference of one feature: sign (+ = the reference has more), whether it counts, and a short verdict
+  // a take whose sides cancel (mono loss 10 dB or more, tcSpec): [side, mono loss] for each such side
+  function tcCancel(f) { return !!f && f.mono != null && f.mono >= 10; }
+  function tcCancels() {
+    var R = TC.res;
+    return [['원곡', R.fa], ['내 녹음', R.fb]].filter(function (x) { return tcCancel(x[1]); }).map(function (x) { return [x[0], '모노 손실 ' + (x[1].mono >= 60 ? '60 dB 이상' : tcNum(x[1].mono, 1) + ' dB')]; });
+  }
+  // difference of one feature: sign (+ = the reference has more), whether it counts, and a short verdict.
+  // External review round 2 #3: when a side cancels, its width is the 60 dB cap and its correlation about −1, a fault
+  // of polarity or wiring, not a stereo width: neither is compared (the mono loss row and a note say it instead)
   function tcFd(x) {
     var R = TC.res, a = R.fa[x.k], b = R.fb[x.k];
     if (a == null || b == null || !tcUses(x.use)) return null;
+    if ((x.k === 'width' || x.k === 'corr') && (tcCancel(R.fa) || tcCancel(R.fb))) return null;
     var dv = a - b, big = x.abs != null ? Math.abs(dv) >= x.abs : Math.abs(dv) >= Math.max(x.min || 0, x.rel * Math.max(Math.abs(a), Math.abs(b)));
     return { a: a, b: b, d: dv, big: big };
   }
@@ -4827,15 +4853,25 @@
     return p && p.params && p.params[k] != null ? p.params[k] : null;
   }
   function tcRange(b, k) { var cb = rfBlock(b.block || ''), p = cb && cb.spec.p.filter(function (x) { return x[0] === k; })[0]; return p && p[2] != null && p[3] != null ? [Math.min(p[2], p[3]), Math.max(p[2], p[3])] : null; }
+  // external review A04: '-' (No Change) keeps the previous scene's state, so it is neither on nor off: a block kept in
+  // the chosen scene gets no candidate (named in a note), a scene that keeps it is listed as uncertain. Round 2 #7: the
+  // note names a kept block only when it costs a candidate, found by a second pass that counts the kept blocks as on
   function tcCands(r) {
-    var d = tcDesign(r), R = TC.res, out = [], tips = [], sc = TC.sc, s = TC.st;
-    if (!d || !R || !d.scenes || !d.scenes[sc]) return { c: out, tips: tips };
-    var names = Object.keys(d.scenes), unsure = [];
-    function on(b) { return d.scenes[sc][String(b.slot)] === 'O'; }
-    // external review A04: '-' (No Change) keeps the previous scene's state, so it is neither on nor off: a block
-    // kept in the chosen scene gets no candidate (named in a note), a scene that keeps it is listed as uncertain
+    var d = tcDesign(r), R = TC.res, sc = TC.sc;
+    if (!d || !R || !d.scenes || !d.scenes[sc]) return { c: [], tips: [] };
+    var k = tcCand1(d, R, sc, false), have = k.c.map(function (c) { return c.slot; }),
+      kept = (d.blocks || []).filter(function (b) { var v = d.scenes[sc][String(b.slot)]; return v !== 'O' && v !== 'X'; });
+    if (kept.length) {
+      var all = tcCand1(d, R, sc, true).c, lost = kept.filter(function (b) { return have.indexOf(b.slot) < 0 && all.some(function (c) { return c.slot === b.slot; }); });
+      if (lost.length) k.tips.push('유지(-)라 이 Scene에서 켜짐 불확실, 후보에서 뺌: ' + lost.map(function (b) { return b.slot + ' ' + b.block; }).join(', '));
+    }
+    return k;
+  }
+  function tcCand1(d, R, sc, keepOn) {
+    var out = [], tips = [], s = TC.st, names = Object.keys(d.scenes);
     function kept(b, n) { var v = d.scenes[n][String(b.slot)]; return v !== 'O' && v !== 'X'; }
-    function live(b) { if (kept(b, sc) && unsure.indexOf(b) < 0) unsure.push(b); return on(b); }
+    function on(b) { return d.scenes[sc][String(b.slot)] === 'O' || (keepOn && kept(b, sc)); }
+    function live(b) { return on(b); }
     // a Switch-doubled block (amp/cab A/B) plays the side the scene picks: values, and the scenes they touch, are that side's
     function sideIn(b, n) { return b.doubling ? (d.scenes[n].doubling === 'B' ? 'B' : 'A') : null; }
     function others(b) { var o = names.filter(function (n) { return n !== sc && d.scenes[n][String(b.slot)] === 'O' && sideIn(b, n) === sideIn(b, sc); }); return o.length === names.length - 1 && o.length ? ['모든 Scene'] : o; }
@@ -4899,8 +4935,9 @@
       else if (!sd) tips.push('원곡이 넓음: 이 Rig에는 Stereo Doubler가 없음');
     }
     if (R.fb.width == null && R.fa.width != null && tcUses('stereo')) tips.push('내 녹음이 모노: 좌우 폭은 비교하지 않음 (기기 출력을 스테레오로 녹음)');
+    // round 2 #3: sides that cancel give no width move (tcFd leaves width out); the mono loss is said instead
+    if (tcUses('stereo') && tcCancels().length) tips.push(tcCancels().map(function (x) { return x[0] + ' 좌우 상쇄 (' + x[1] + ')'; }).join(' · ') + ': 좌우 폭 후보 없음 · 좌우 극성·연결 확인');
     if (z.attack && z.attack.big && z.attack.d > 0) tips.push('원곡 어택이 느림: 피킹을 부드럽게, 긴 음은 EXP A로 스웰 [추론]');
-    if (unsure.length) tips.push('유지(-)라 이 Scene에서 켜짐 불확실, 후보에서 뺌: ' + unsure.map(function (b) { return b.slot + ' ' + b.block; }).join(', '));
     return { c: out, tips: tips };
   }
   function tcCandLine(c) {
@@ -4914,7 +4951,9 @@
     function src(x) { return x ? { name: x.name, start_s: x.t0, length_s: Math.round(x.dur * 10) / 10, channels: x.sp.ch } : null; }
     return { schema: 'rigpatch/0.1', rig: r.id, rigdesignVersion: d.version || null, scene: TC.sc, strength: TC.st,
       created: new Date().toISOString(), app: (D.meta && D.meta.version) || null,
-      basis: { reference: TC.ref === 'target' ? { target: TC.sc, src: ((d.toneTargets || {})[TC.sc] || {}).src || null } : src(TC.a), recording: src(TC.b), align: R.align || null,
+      // round 2 #1/#2: whole = why the whole files were compared; confirmed = 'user' (a file pair is exported only then)
+      basis: { reference: TC.ref === 'target' ? { target: TC.sc, src: ((d.toneTargets || {})[TC.sc] || {}).src || null } : src(TC.a), recording: src(TC.b),
+        align: R.align ? { lag: R.align.lag, score: R.align.score, used: R.align.used, whole: R.align.used == null ? tcWhy(R.align) : null, confirmed: TC.ok ? 'user' : null } : null,
         features: TCF.reduce(function (o, x) { var z = tcFd(x); if (z) o[x.k] = { reference: +z.a.toFixed(3), mine: +z.b.toFixed(3) }; return o; }, {}) },
       changes: k.c.map(function (c) { var o = { slot: c.slot, block: c.block }; if (c.kind === 'scene') { o.scene = c.scene; o.state = { from: c.from, to: c.to }; } else { if (c.side) o.side = c.side; o.param = c.param; o.from = c.from; o.to = c.to; if (c.unit) o.unit = c.unit; } o.reason = c.why; o.affectsScenes = c.also; if (c.maybe && c.maybe.length) o.affectsScenesUncertain = c.maybe; o.verification = 'UNVERIFIED'; return o; }),
       notes: k.tips, status: 'HARDWARE TEST REQUIRED' };
@@ -4950,55 +4989,68 @@
     if (TC.ref === 'target') { var t = ((tcDesign(r) || {}).toneTargets || {})[TC.sc] || {}; return '곡 목표값 ' + TC.sc + (t.section ? ' (' + t.section + ')' : ''); }
     return TC.a.name + ' (' + (TC.res.sa || 0).toFixed(0) + '초)';
   }
+  // scores are written with tcNum, so a score below zero gets the app's minus (round 2 #6)
   function tcAlignLine() {
     var g = TC.res.align;
     if (!g) return '';
     if (g.score == null) return '정렬: 맞는 지점 없음 (겹친 부분이 짧거나 음 시작이 없음) · 두 파일 전체로 비교';
-    if (!tcSame(g)) return '정렬: 같은 구간이 아닐 수 있음 (점수 ' + g.score.toFixed(2) + ') · 두 파일 전체로 비교';
+    if (!tcLined(g)) return '정렬: 맞는 지점이 뚜렷하지 않음 (점수 ' + tcNum(g.score, 2) + ', 0.5 미만) · 두 파일 전체로 비교';
     return '정렬: ' + (g.lag >= 0 ? '원곡 파일 ' + g.lag.toFixed(2) + '초 지점이 내 녹음 시작과 맞음' : '내 녹음 ' + (-g.lag).toFixed(2) + '초 지점이 원곡 파일 시작과 맞음') +
-      (g.used != null ? ' → 겹친 ' + g.used.toFixed(0) + '초로 비교' : ' → ' + (TC.res.whole || '겹친 부분 분석 못 함') + ', 두 파일 전체로 비교') + ' (점수 ' + g.score.toFixed(2) + ')';
+      (g.used != null ? ' → 겹친 ' + g.used.toFixed(0) + '초로 비교' : ' → ' + (TC.res.whole || '겹친 부분 분석 못 함') + ', 두 파일 전체로 비교') + ' (점수 ' + tcNum(g.score, 2) + ')';
   }
-  // a file comparison whose two takes may not be the same passage gives no rigpatch and no TST file (external review A02)
+  // why the whole files were compared (align.used null)
+  function tcWhy(g) { return (TC.res && TC.res.whole) || (g.score == null ? '맞는 지점 없음' : '정렬 점수 ' + tcNum(g.score, 2) + ', 0.5 미만'); }
+  // External review A02 and round 2 #1/#2: the note-start score finds the lag but does not prove the same passage (a
+  // different riff at the same tempo scores as high as the same notes, tcAlign), so a file comparison gives no rigpatch
+  // and no TST file until the user presses '같은 구간 (귀로 확인)' (TC.ok, basis.align.confirmed = 'user'); a pressed
+  // pair is never blocked. A whole-file comparison says it mixes parts that only one file has
   function tcLock() {
     var g = TC.res && TC.res.align;
-    if (TC.ref !== 'file' || !g || tcSame(g)) return '';
-    return '보정안·TST 파일 없음: 같은 구간인지 불확실 (' + (g.score == null ? '맞는 지점 없음' : '정렬 점수 ' + g.score.toFixed(2) + ', 0.3 미만') + ') · 같은 구간을 녹음하거나 시작 시각 맞추기';
+    if (TC.ref !== 'file' || !g || TC.ok) return '';
+    return '보정안·TST 파일 없음: 같은 구간인지 귀로 확인 전 · ' + (g.used != null ? '정렬 점수는 음 시작만 맞춘 값 (빠르기가 같은 다른 구간도 높음)' : tcWhy(g) + ', 두 파일 전체로 비교 (한쪽에만 있는 부분도 섞임) · 시작·길이로 같은 부분 고르기');
   }
+  // round 2 #4: while locked, the start values and the candidates are reference only, in the card and in the text
   function tcText(r) {
-    var R = TC.res, o = tcLines(r), k = tcCands(r);
+    var R = TC.res, o = tcLines(r), k = tcCands(r), lock = tcLock(), ref = lock ? ' (참고용)' : '';
     return ['원곡 비교 · ' + r.id + (TC.sc ? ' · ' + TC.sc : ''), '원곡: ' + tcRefName(r) + ' · 내 녹음: ' + TC.b.name + ' (' + R.sb.toFixed(0) + '초)']
       .concat(TC.res.align ? [tcAlignLine()] : [], o.L.map(function (x) { return x.k + ': ' + x.v; }),
         TCF.map(function (x) { var z = tcFd(x); return z ? x.t + ': 원곡 ' + tcNum(z.a, x.f0) + ' · 내 녹음 ' + tcNum(z.b, x.f0) + (x.u ? ' ' + x.u : '') + ' → ' + tcSide(x, z) : null; }).filter(Boolean),
-        o.mv.length ? ['조정 시작값:'].concat(o.mv.map(function (m) { return '- ' + m; })) : (tcUses('bands') ? ['조정 시작값: 3 dB 넘는 차이 없음'] : []),
-        ['파라미터 후보 (' + (TC.sc || '—') + ' · 강도 ' + Math.round(TC.st * 100) + ' %):'].concat(k.c.length ? k.c.map(function (c) { return '- ' + tcCandLine(c); }) : ['- 바꿀 것 없음']), [tcLock() || tcBase(r)], k.tips.map(function (t) { return '참고: ' + t; }),
+        o.mv.length ? ['조정 시작값' + ref + ':'].concat(o.mv.map(function (m) { return '- ' + m; })) : (tcUses('bands') ? ['조정 시작값' + ref + ': 3 dB 넘는 차이 없음'] : []),
+        ['파라미터 후보 (' + (lock ? '참고용 · ' : '') + (TC.sc || '—') + ' · 강도 ' + Math.round(TC.st * 100) + ' %):'].concat(k.c.length ? k.c.map(function (c) { return '- ' + tcCandLine(c); }) : ['- 바꿀 것 없음']),
+        [lock || tcBase(r)], TC.ref === 'file' && TC.ok ? ['같은 구간: 귀로 확인함 (보정안에 기록)'] : [], k.tips.map(function (t) { return '참고: ' + t; }),
         tcUses('bands') ? ['주파수별 차이 (원곡 − 내 녹음, dB): ' + TCB.map(function (f, i) { return tcHz(f) + ' ' + R.d[i].toFixed(1); }).join(', ')] : []).join('\n');
   }
   // the file inputs stay put (a pick made while the other file decodes must not land on a replaced input):
   // a repaint changes only the file names and the result
   function tcName(x) { return x ? x.name + ' · ' + (x.t0 ? x.t0 + '초부터 ' : '') + x.dur.toFixed(0) + '초' + (x.sp.ch > 1 ? ' · 스테레오' + (x.sp.one ? ' (좌우 상쇄: ' + (x.sp.one === 'L' ? '왼쪽' : '오른쪽') + ' 채널로 분석)' : '') : ' · 모노') : '없음'; }
+  // one side's name: the decoded file, or the picked file while it decodes (round 2 #5: the old file is gone by then)
+  function tcFname(k) { return TC[k] ? tcName(TC[k]) : TC.busy[k] && TC.f[k] ? TC.f[k].name + ' · 읽는 중' : '없음'; }
   function tcRes(r) {
     if (!TC.res) return '<p class="small mut">녹음: 기기 출력을 직접 받은 파일이 가장 정확함 · 휴대폰 마이크로 스피커 소리를 받으면 방 울림이 섞임 · 같은 구간을 연주하면 시작이 달라도 맞춰서 비교함</p>';
-    var o = tcLines(r), k = tcCands(r), lock = tcLock(), rows = TCF.map(function (x) { var z = tcFd(x), u = x.u ? ' ' + x.u : ''; return z ? '<tr' + (z.big ? ' class="tc-big"' : '') + '><th scope="row" title="' + esc(x.t) + '">' + esc(x.s) + '</th><td>' + tcNum(z.a, x.f0) + u + '</td><td>' + tcNum(z.b, x.f0) + u + '</td><td>' + esc(tcSide(x, z)) + '</td></tr>' : ''; }).join('');
+    var o = tcLines(r), k = tcCands(r), lock = tcLock(), ref = lock ? ' · 참고용' : '', rows = TCF.map(function (x) { var z = tcFd(x), u = x.u ? ' ' + x.u : ''; return z ? '<tr' + (z.big ? ' class="tc-big"' : '') + '><th scope="row" title="' + esc(x.t) + '">' + esc(x.s) + '</th><td>' + tcNum(z.a, x.f0) + u + '</td><td>' + tcNum(z.b, x.f0) + u + '</td><td>' + esc(tcSide(x, z)) + '</td></tr>' : ''; }).join('');
     return (tcUses('bands') ? tcChart() : '') + (TC.res.align ? '<p class="small" id="tcalign">' + esc(tcAlignLine()) + '</p>' : '') +
       '<dl class="kv tc-kv">' + o.L.map(function (x) { return '<dt>' + esc(x.k) + '</dt><dd>' + esc(x.v) + '</dd>'; }).join('') + '</dl>' +
       (rows ? '<div class="tblwrap"><table class="tbl" id="tcfeat"><thead><tr><th>항목</th><th>원곡</th><th>내 녹음</th><th>판단</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
-      (tcUses('bands') ? '<h4>조정 시작값</h4>' + (o.mv.length ? '<ul class="small">' + o.mv.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>' : '<p class="small">3 dB 넘는 차이 없음</p>') : '') +
-      '<h4>파라미터 후보 · ' + esc(TC.sc || '—') + ' · 강도 ' + Math.round(TC.st * 100) + ' %</h4>' +
+      (tcUses('bands') ? '<h4>조정 시작값' + ref + '</h4>' + (o.mv.length ? '<ul class="small">' + o.mv.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>' : '<p class="small">3 dB 넘는 차이 없음</p>') : '') +
+      '<h4>파라미터 후보' + ref + ' · ' + esc(TC.sc || '—') + ' · 강도 ' + Math.round(TC.st * 100) + ' %</h4>' +
       (k.c.length ? '<ul class="small" id="tccand">' + k.c.map(function (c) { return '<li>' + esc(tcCandLine(c)) + '</li>'; }).join('') + '</ul>' : '<p class="small" id="tccand">바꿀 것 없음</p>') +
       (k.tips.length ? '<ul class="small mut">' + k.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
       '<p class="small mut">원곡 파일에는 믹스 EQ와 다른 악기 소리가 섞임: 시작값으로 넣고 귀로 확인 (S-09) · 끝 EQ는 모든 Scene에 걸림 · 보폭은 추정값이라 강도 30~50 %로 넣고 다시 녹음해 비교</p>' +
       '<textarea id="tcout" class="mono" rows="4" readonly aria-label="비교 결과 글">' + esc(tcText(r)) + '</textarea>' +
-      '<div class="row"><button type="button" class="btn sm" data-tccopy>결과 복사</button>' + (lock ? '' : '<button type="button" class="btn sm" data-tcpatch>보정안 JSON 복사</button>' +
+      (lock ? '<p class="small" id="tclock">' + esc(lock) + '</p>' : '') +
+      '<div class="row"><button type="button" class="btn sm" data-tccopy>결과 복사</button>' +
+      (TC.ref === 'file' ? '<button type="button" class="btn sm" data-tcsame aria-pressed="' + !!TC.ok + '">' + (TC.ok ? '같은 구간 확인함 ✓' : '같은 구간 (귀로 확인)') + '</button>' : '') +
+      (lock ? '' : '<button type="button" class="btn sm" data-tcpatch>보정안 JSON 복사</button>' +
       '<button type="button" class="btn sm" data-tcrig' + (k.c.length ? '' : ' disabled') + '>TST-' + esc(r.id) + '.rig 저장</button>') + '<span class="small mut" id="tccopymsg" role="status"></span></div>' +
-      (lock ? '<p class="small" id="tclock">' + esc(lock) + '</p>' : '<p class="small mut" id="tcbase">' + esc(tcBase(r)) + '</p>' +
+      (lock ? '' : '<p class="small mut" id="tcbase">' + esc(tcBase(r)) + '</p>' +
       '<textarea id="tcpatch" class="mono" rows="3" readonly aria-label="보정안 JSON">' + esc(JSON.stringify(tcPatch(r), null, 1)) + '</textarea>');
   }
   function tcCard(r) {
-    if (TC.rig !== r.id) { TC.rig = r.id; TC.a = TC.b = TC.res = null; TC.msg = ''; TC.f = { a: null, b: null }; TC.sc = ((r.scenes || [])[0] || {}).name || ''; TC.ref = 'file'; }
+    if (TC.rig !== r.id) { TC.rig = r.id; TC.a = TC.b = TC.res = null; TC.msg = ''; TC.f = { a: null, b: null }; TC.busy = { a: false, b: false }; TC.ok = false; TC.sc = ((r.scenes || [])[0] || {}).name || ''; TC.ref = 'file'; }
     var sc = (r.scenes || []).map(function (x) { return x.name; }), tg = (tcDesign(r) || {}).toneTargets || {}, hasT = Object.keys(tg).length > 0;
     function pick(id, lab, x, k) {
       return '<div class="tc-f"><label class="btn sm tp-pick">' + lab + '<input type="file" id="' + id + '" accept="audio/*,.wav,.mp3,.m4a,.flac,.aac"></label>' +
-        '<span class="small' + (x ? '' : ' mut') + '" id="' + id + 'n">' + esc(tcName(x)) + '</span>' +
+        '<span class="small' + (x ? '' : ' mut') + '" id="' + id + 'n">' + esc(tcFname(k)) + '</span>' +
         '<label class="small tc-w">시작 <input type="number" id="' + id + '0" min="0" step="1" value="' + TC.win[k][0] + '" inputmode="numeric">초</label>' +
         '<label class="small tc-w">길이 <input type="number" id="' + id + 'l" min="5" max="30" step="1" value="' + TC.win[k][1] + '" inputmode="numeric">초</label></div>';
     }
@@ -5012,7 +5064,7 @@
   function tcPaint() {
     var r = RIG[TC.rig], el = document.getElementById('tcres');
     if (!r || !el) return;
-    ['a', 'b'].forEach(function (k) { var n = document.getElementById('tc' + k + 'n'); if (n) { n.textContent = tcName(TC[k]); n.classList.toggle('mut', !TC[k]); } });
+    ['a', 'b'].forEach(function (k) { var n = document.getElementById('tc' + k + 'n'); if (n) { n.textContent = tcFname(k); n.classList.toggle('mut', !TC[k]); } });
     var m = document.getElementById('tcmsg'); if (m) m.textContent = TC.msg;
     el.innerHTML = tcRes(r);
   }
@@ -5023,8 +5075,10 @@
     if (!t || !Array.isArray(t.bands) || t.bands.length !== TCB.length) return null;
     return { db: t.bands, sec: t.length_s || null, crest: null, f: t.features || {}, use: t.use || null };
   }
-  function tcSame(g) { return !!g && g.score != null && g.score >= 0.3; }
-  // both sides ready → compare; two files are lined up first and cut to their overlap when they match (score ≥ 0.3).
+  // lined up: the lag can be used to cut both files to their overlap (smoothed score 0.5 or more, tcAlign). It says
+  // nothing about the passage being the same: that is the user's call (tcLock)
+  function tcLined(g) { return !!g && g.score != null && g.score >= 0.5; }
+  // both sides ready → compare; two files are lined up first and cut to their overlap when they line up (tcLined).
   // External review A02: both sides are analysed on the same overlap whenever it differs from either file (also at
   // lag 0 with two lengths); used = that overlap (s), null when the whole files were compared (res.whole says why)
   function tcRun() {
@@ -5039,8 +5093,8 @@
     }
     if (!TC.a) return '';
     var A = TC.a.sp, B = TC.b.sp, g = tcAlign(A, B), sr = TC.a.sr, used = null, why = '', la = TC.a.chs[0].length, lb = TC.b.chs[0].length;
-    if (tcSame(g) && TC.a.sr !== TC.b.sr) why = '샘플레이트가 다름';
-    else if (tcSame(g)) {
+    if (tcLined(g) && TC.a.sr !== TC.b.sr) why = '샘플레이트가 다름';
+    else if (tcLined(g)) {
       var sa = Math.max(0, Math.round(g.lag * sr)), sb = Math.max(0, Math.round(-g.lag * sr)), n = Math.min(la - sa, lb - sb);
       if (n < 5 * sr) why = '겹친 부분 5초 미만';
       else if (!sa && !sb && n === la && n === lb) used = n / sr;
@@ -5057,14 +5111,16 @@
   // the chosen part (start, up to 30 s) of a file, channels kept apart; a WAV is cut before decoding (tlWavCut),
   // other formats up to 20 MB. A failed file clears its side and the old result (v0.21.0: no stale result)
   function tcFile(f, k) {
-    var C = window.OfflineAudioContext || window.webkitOfflineAudioContext, seq = ++TC.seq[k], rig = TC.rig, w = TC.win[k], t0 = Math.max(0, +w[0] || 0), len = Math.max(5, Math.min(30, +w[1] || 30));
-    TC.f[k] = f;
-    if (TC.res) { TC.res = null; tcPaint(); } // the old comparison goes at once: no export of it while this file decodes (review A02)
+    var C = window.OfflineAudioContext || window.webkitOfflineAudioContext, seq = ++TC.seq[k], rig = TC.rig, w = TC.win[k], t0 = Math.max(0, +w[0] || 0), len = Math.max(5, Math.min(30, +w[1] || 30)), o = k === 'a' ? 'b' : 'a';
+    // the old comparison and this side's old file go at once (review A02, round 2 #5): while this file decodes the
+    // other side is not compared with the old file, nothing of it is exported, and the new pair needs a new confirmation
+    TC.f[k] = f; TC[k] = null; TC.res = null; TC.ok = false; TC.busy[k] = !!C;
+    tcPaint();
     if (!C) return tcSay('이 브라우저는 파일 소리를 읽지 못함');
     tcSay('파일 읽는 중: ' + f.name);
     function fail(m) {
       if (seq !== TC.seq[k] || rig !== TC.rig) return;
-      TC[k] = null; TC.res = null; TC.msg = m + ': ' + f.name; tcPaint();
+      TC[k] = null; TC.busy[k] = false; TC.res = null; TC.msg = m + ': ' + f.name; tcPaint();
     }
     function decode(buf, cut) {
       var oc = null;
@@ -5077,9 +5133,9 @@
         if (chs.length === 2) { var same = true; for (var i = 0; i < n; i += 97) if (chs[0][i] !== chs[1][i]) { same = false; break; } if (same) chs.pop(); }
         var sp = tcSpec(chs, ab.sampleRate);
         if (!sp || sp.sec < 3) return fail('소리 있는 부분이 3초보다 짧음');
-        TC[k] = { name: f.name, dur: n / ab.sampleRate, sp: sp, chs: chs, sr: ab.sampleRate, t0: t0 };
+        TC[k] = { name: f.name, dur: n / ab.sampleRate, sp: sp, chs: chs, sr: ab.sampleRate, t0: t0 }; TC.busy[k] = false;
         var why = tcRun();
-        TC.msg = TC.res ? '' : why || (k === 'a' ? '내 녹음을 넣으면 비교함' : '원곡 기타 파일을 넣으면 비교함');
+        TC.msg = TC.res ? '' : why || (TC.ref === 'file' && TC.busy[o] && TC.f[o] ? '파일 읽는 중: ' + TC.f[o].name : k === 'a' ? '내 녹음을 넣으면 비교함' : '원곡 기타 파일을 넣으면 비교함');
         tcPaint();
       }
       try { var pr = oc.decodeAudioData(buf, ok, function () { fail('소리 파일로 읽지 못함'); }); if (pr && pr.then) pr.then(null, function () { /* the error callback said it */ }); } catch (e) { fail('소리 파일로 읽지 못함'); }
@@ -5102,7 +5158,7 @@
     if ((t.id === 'tca' || t.id === 'tcb') && t.files && t.files[0]) tcFile(t.files[0], t.id === 'tca' ? 'a' : 'b');
     else if (t.id === 'tcsc') { TC.sc = t.value; if (TC.ref === 'target' || TC.res) tcRefresh(); }
     else if (t.id === 'tcst') { TC.st = +t.value || 0.5; if (TC.res) tcPaint(); }
-    else if (t.id === 'tcref') { TC.ref = t.value === 'target' ? 'target' : 'file'; TC.res = null; TC.msg = ''; var r = RIG[TC.rig], c = document.getElementById('tc'); if (r && c) c.outerHTML = tcCard(r); if (TC.b) tcRefresh(); }
+    else if (t.id === 'tcref') { TC.ref = t.value === 'target' ? 'target' : 'file'; TC.res = null; TC.ok = false; TC.msg = ''; var r = RIG[TC.rig], c = document.getElementById('tc'); if (r && c) c.outerHTML = tcCard(r); if (TC.b) tcRefresh(); }
     else if (/^tc[ab][0l]$/.test(t.id)) {
       var k = t.id.charAt(2), i = t.id.charAt(3) === '0' ? 0 : 1, v = +t.value;
       TC.win[k][i] = i ? Math.max(5, Math.min(30, v || 30)) : Math.max(0, v || 0);
@@ -5110,9 +5166,16 @@
     }
   });
   document.addEventListener('click', function (e) {
-    var t = e.target && e.target.closest ? e.target.closest('[data-tcpatch],[data-tcrig]') : null, r = RIG[TC.rig];
+    var t = e.target && e.target.closest ? e.target.closest('[data-tcpatch],[data-tcrig],[data-tcsame]') : null, r = RIG[TC.rig];
     if (!t || !r || !TC.res) return;
     var say = function (m) { var x = document.getElementById('tccopymsg'); if (x) x.textContent = m; };
+    // round 2 #1: the user's '같은 구간 (귀로 확인)' opens (or closes again) the export for this pair of files
+    if (t.hasAttribute('data-tcsame')) {
+      if (TC.ref !== 'file') return;
+      TC.ok = !TC.ok; tcPaint();
+      var nb = document.querySelector('[data-tcsame]'); if (nb) nb.focus();
+      return;
+    }
     if (tcLock()) { say(tcLock()); return; }
     if (t.hasAttribute('data-tcpatch')) { var box = document.getElementById('tcpatch'); box.value = JSON.stringify(tcPatch(r), null, 1); copyText(box, say); return; }
     var P = rigPlan(tcTst(r, tcPatch(r)), true);

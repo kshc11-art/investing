@@ -76,7 +76,10 @@ W37 v0.21.0 tone analyzer (Rig > 점검): measures on synthetic sounds (attack, 
     shared block also touches, rigpatch/0.1 JSON, a TST- .rig with the patched value, the LEMON targets, start/length
     of a file, and a failed file clearing the old result; external review A01-A05 (w37_gpt): lining-up score -1~1 over
     the overlap, both sides analysed on the same overlap, no rigpatch/TST for a different passage, cancelling sides,
-    a start past the end of a WAV, scene state '-' uncertain, the patch based on the repository design
+    a start past the end of a WAV, scene state '-' uncertain, the patch based on the repository design; round 2
+    (w37_gpt2): the score measured on drifted and same-tempo takes, the export only after '같은 구간 (귀로 확인)',
+    whole-file comparisons said and locked, no width move from cancelling sides, candidates marked reference only
+    while locked, a new pick clears its side, the app's minus in scores, the '유지(-)' note only when it costs a candidate
 W36 v0.20.0 iPhone remote (web/flexrig.user.js) on a mock Flex Prime that keeps state: rig, device, 14 slots,
     values in screen units (curves 0/5/6/10, position only when unknown), Korean meanings, no writes while reading,
     403/401 messages, a button over the official editor
@@ -3589,6 +3592,7 @@ def w37(browser, kw):
     ok("9 Stereo Doubler Width 70 → 80" in out and "다른 Scene에도 걸림: A3 SOLO" in out, "W37 A2 LEAD: the doubler is on, its Width moves, A3 SOLO shares it (%r)" % [x for x in out.split("\n") if "Doubler" in x])
     page.select_option("#tcst", "0.5")
     page.wait_for_timeout(100)
+    tc_confirm(page)  # external review round 2: a file comparison exports only after the user confirms the passage
     P = json.loads(page.input_value("#tcpatch"))
     ch = [c for c in P["changes"] if c.get("param") == "Sustain"]
     ok(P["schema"] == "rigpatch/0.1" and P["rig"] == "LEMON" and P["scene"] == "A2 LEAD" and P["strength"] == 0.5 and P["status"] == "HARDWARE TEST REQUIRED",
@@ -3667,6 +3671,16 @@ def w37(browser, kw):
     ok(not errs, "W37 page errors: %s" % errs[:3])
     ctx.close()
     w37_gpt(browser, kw)
+
+
+def tc_confirm(page):
+    """External review round 2: the note-start score lines two files up but cannot tell the same passage from
+    another one at the same tempo, so a file comparison gives a rigpatch and a TST file only after the user presses
+    '같은 구간 (귀로 확인)'. A no-op when the control is missing or already pressed."""
+    b = page.locator("[data-tcsame]")
+    if b.count() and b.get_attribute("aria-pressed") != "true":
+        b.click()
+        page.wait_for_timeout(60)
 
 
 def anti_wav(mono):
@@ -3803,7 +3817,10 @@ def w37_gpt(browser, kw):
     out = pick(None, ("mine.wav", mine))
     seen = page.evaluate("() => window.__tcseen")
     ok(False in seen and seen[-1] is True, "W37 A02 picking a file clears the old result first (%r)" % seen)
-    # A05: the patch and the TST file start from the repository design, not the device
+    # A05: the patch and the TST file start from the repository design, not the device (round 2: after the user
+    # confirms the passage; before that the lock line stands where the disclaimer goes)
+    tc_confirm(page)
+    out = page.input_value("#tcout") if page.locator("#tcout").count() else ""
     ok(page.locator("[data-tcrig]").count() == 1 and "저장소 설계 v0.4.0 기준" in txt("#tcbase") and "저장소 설계 v0.4.0 기준" in out,
        "W37 A05 the export says it starts from the repository design v0.4.0 (%r)" % txt("#tcbase"))
     # A03: a take whose sides cancel is analysed, named and its mono loss shown
@@ -3829,6 +3846,7 @@ def w37_gpt(browser, kw):
     dl = [x for x in out.splitlines() if "Stereo Doubler" in x]
     ok(gl and "다른 Scene에도 걸림: A2 LEAD" in gl[0] and "불확실: A3 SOLO" in gl[0] and "모든 Scene" not in gl[0], "W37 A04 Gray Comp kept (-) in A3 SOLO: A3 SOLO uncertain, not left out (%r)" % gl)
     ok(dl and "A1 ARP에서 유지(-) → O" in dl[0], "W37 A04 the doubler kept (-) in A1 ARP: from 유지(-), not X (%r)" % dl)
+    tc_confirm(page)
     P = json.loads(page.input_value("#tcpatch")) if page.locator("#tcpatch").count() else {"changes": []}
     cs = [c for c in P["changes"] if c.get("param") == "Sustain"]
     sd = [c for c in P["changes"] if c.get("state")]
@@ -3844,7 +3862,174 @@ def w37_gpt(browser, kw):
     ok(out and "Sustain" not in out and any("2 Gray Comp" in x and "유지(-)" in x for x in out.splitlines() if x.startswith("참고")),
        "W37 A04 Gray Comp kept (-) in the chosen scene: no candidate, a note says why (%r)" % [x for x in out.splitlines() if x.startswith("참고")])
     ok(not errs, "W37 A0x page errors: %s" % errs[:3])
+    w37_gpt2(page, errs, times, orig, mine, pick, line, txt)
     ctx.close()
+
+
+def w37_gpt2(page, errs, times, orig, mine, pick, line, txt):
+    """External review round 2 (tone analyzer, synthetic takes only). #1 the lining-up score measured on takes made
+    in the page: the same notes with 15 ms timing spread or 1 % slower line up, 2 % slower do not, and a different
+    passage at the same tempo scores as high as the same notes, so no score proves the same passage: a file
+    comparison gives no rigpatch and no TST file until the user presses '같은 구간 (귀로 확인)' (basis.align.confirmed
+    = 'user'), and a confirmed pair is never blocked; #2 a lined-up pair compared as whole files (overlap under 5 s)
+    says so and waits for the same confirmation; #3 a take whose sides cancel proposes no width change and says mono
+    loss; #4 while locked the candidates are marked reference only; #5 a new pick clears that side at once, so the
+    other side never meets the old file; #6 a score below zero uses the app's minus; #7 the '유지(-)' note only when a
+    candidate was really left out (CORE-ALT-LITE)."""
+    import base64
+    import math
+    import random
+    page.reload()
+    page.wait_for_function("() => window.FLEXAPP && window.FLEXAPP.tone")
+    syn = """const syn = (notes, secs, decay, lead) => { const sr = 44100, n = Math.round(secs * sr), x = new Float32Array(n);
+          notes.forEach(([t, f, amp]) => { const s0 = Math.round((t + lead) * sr);
+            for (let i = 0; i < Math.round(1.2 * sr) && s0 + i < n; i++) { if (s0 + i < 0) continue; const tt = i / sr, env = Math.min(1, tt / 0.003) * Math.exp(-tt * decay);
+              x[s0 + i] += amp * env * (Math.sin(2 * Math.PI * f * tt) + 0.5 * Math.sin(4 * Math.PI * f * tt) + 0.25 * Math.sin(6 * Math.PI * f * tt)); } });
+          return x; };"""
+
+    def take_wav(notes, secs, decay, lead):
+        """A mono 16-bit 44.1 kHz WAV of plucked notes [t, Hz, level], made in the page (fast) and handed back."""
+        b64 = page.evaluate("(a) => { " + syn + """ const x = syn(a[0], a[1], a[2], a[3]), n = x.length, v = new DataView(new ArrayBuffer(44 + 2 * n));
+          const s = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+          s(0, 'RIFF'); v.setUint32(4, 36 + 2 * n, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+          v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, 2 * n, true);
+          let pk = 1e-9; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(x[i]));
+          for (let i = 0; i < n; i++) v.setInt16(44 + 2 * i, Math.round(x[i] / pk * 30000), true);
+          const u = new Uint8Array(v.buffer); let str = ''; for (let i = 0; i < u.length; i += 32768) str += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
+          return btoa(str); }""", [notes, secs, decay, lead])
+        return base64.b64decode(b64)
+
+    def riff(rnd, secs, p):
+        """A riff on a 120 BPM eighth-note grid: each eighth played with chance p, random pitch and accent."""
+        o, t = [], 0.3
+        while t < secs - 0.3:
+            if rnd.random() < p:
+                o.append([round(t, 4), round(110 * 2 ** (rnd.randrange(15) / 12.0), 2), round(0.25 + 0.25 * rnd.random(), 3)])
+            t += 0.25
+        return o
+
+    def exports():
+        return page.locator("[data-tcrig]").count() + page.locator("[data-tcpatch]").count() + page.locator("#tcpatch").count()
+
+    def same():
+        return page.locator("[data-tcsame]")
+
+    def patch():
+        return json.loads(page.input_value("#tcpatch")) if page.locator("#tcpatch").count() else {}
+
+    # ---- #1 measure first: a 12 s riff and four takes 0.6 s late (score, lag) through FLEXAPP.tone (the card's code)
+    rr = random.Random(2)
+    secs, lead = 12.0, 0.6
+    ref = riff(rr, secs, 0.7)
+    takes = {"j15": [[t + rr.gauss(0, 0.015), f, a] for t, f, a in ref], "slow1": [[t * 1.01, f, a] for t, f, a in ref],
+             "slow2": [[t * 1.02, f, a] for t, f, a in ref]}
+    takes["even"] = [[0.3 + 0.25 * k, round(110 * 2 ** (rr.randrange(15) / 12.0), 2), 0.4] for k in range(int((secs - 0.6) / 0.25))]
+    takes["other"] = riff(rr, secs, 0.7)
+    G = page.evaluate("(a) => { " + syn + """ const [ref, takes, secs, lead] = a, A = FLEXAPP.tone.spec([syn(ref, secs, 4, 0)], 44100), o = {};
+          for (const k in takes) o[k] = FLEXAPP.tone.align(A, FLEXAPP.tone.spec([syn(takes[k], secs, 9, lead)], 44100));
+          return o; }""", [ref, takes, secs, lead])
+    sc = {k: (None if v["score"] is None else round(v["score"], 2), round(v["lag"], 2)) for k, v in G.items()}
+    lined = lambda g: g["score"] is not None and g["score"] >= 0.5
+    ok(lined(G["j15"]) and abs(G["j15"]["lag"] + lead) <= 0.03, "W37 R2-1 measure: the same notes with 15 ms timing spread line up at the right lag (%r)" % sc)
+    ok(lined(G["slow1"]) and abs(G["slow1"]["lag"] + lead) <= 0.15, "W37 R2-1 measure: the same notes 1 %% slower line up near the right lag (%r)" % sc)
+    ok(not lined(G["slow2"]), "W37 R2-1 measure: the same notes 2 %% slower do not line up, so whole files (%r)" % sc)
+    ok(lined(G["even"]) and lined(G["other"]) and min(G["even"]["score"], G["other"]["score"]) >= G["slow1"]["score"],
+       "W37 R2-1 measure: a different passage at the same tempo (even eighths, another riff) scores as high as the same notes: the score lines up, it does not prove the passage (%r)" % sc)
+    # ---- #1 the card: a different passage at the same tempo waits for the user; the same notes 2 % slower open on confirm
+    go(page, "#rig--LEMON--check")
+    page.wait_for_selector("#tca", state="attached", timeout=5000)
+    refw = take_wav(ref, secs, 4, 0)
+    out = pick(("ref12.wav", refw), ("even12.wav", take_wav(takes["even"], secs, 9, lead)))
+    ok(out and exports() == 0 and same().count() == 1 and "같은 구간인지" in txt("#tclock") and same().inner_text().strip() == "같은 구간 (귀로 확인)",
+       "W37 R2-1 a different passage at the same tempo (score %r): no rigpatch/TST until confirmed, the control offered (%r)" % (sc["even"], txt("#tclock")))
+    # #4: while locked the candidates are reference only, in the card and in the copied text
+    heads = page.evaluate("() => Array.from(document.querySelectorAll('#tcres h4')).map(h => h.textContent)")
+    ok(heads and all("참고용" in h for h in heads) and line(out, "파라미터 후보 (참고용") and line(out, "조정 시작값 (참고용"),
+       "W37 R2-4 locked: candidates and start values marked reference only (%r, %r)" % (heads, [x for x in out.splitlines() if "후보" in x or "시작값" in x]))
+    out = pick(None, ("slow2.wav", take_wav(takes["slow2"], secs, 9, lead)))
+    al = line(out, "정렬")
+    ok(out and exports() == 0 and same().count() == 1 and al and "두 파일 전체로 비교" in al[0], "W37 R2-1 the same notes 2 %% slower: whole files, locked, the control offered (%r, %r)" % (al, txt("#tclock")))
+    if same().count():
+        same().click()
+        page.wait_for_timeout(80)
+    out = page.input_value("#tcout") if page.locator("#tcout").count() else ""
+    al = (patch().get("basis") or {}).get("align") or {}
+    ok(page.locator("[data-tcrig]").count() == 1 and page.locator("[data-tcpatch]").count() == 1 and al.get("confirmed") == "user" and al.get("used") is None
+       and same().count() == 1 and same().get_attribute("aria-pressed") == "true" and page.locator("#tclock").count() == 0,
+       "W37 R2-1 confirmed by the user: rigpatch and TST offered, basis.align.confirmed = user (%r)" % al)
+    heads = page.evaluate("() => Array.from(document.querySelectorAll('#tcres h4')).map(h => h.textContent)")
+    ok(out and not any("참고용" in h for h in heads) and "참고용" not in out and "같은 구간: 귀로 확인함" in out, "W37 R2-4 confirmed: no reference-only mark, the text says who confirmed (%r)" % heads)
+    if page.locator("[data-tcrig]").count():
+        with page.expect_download() as dl:
+            page.click("[data-tcrig]")
+        ok(dl.value.suggested_filename == "TST-LEMON.rig", "W37 R2-1 a confirmed pair is not blocked: TST-LEMON.rig saved")
+    else:
+        ok(False, "W37 R2-1 a confirmed pair is not blocked: no TST button")
+    if same().count():
+        same().click()
+        page.wait_for_timeout(80)
+    ok(exports() == 0 and page.locator("#tclock").count() == 1, "W37 R2-1 pressed again: locked again")
+    tc_confirm(page)
+    out = pick(None, ("slow2b.wav", take_wav(takes["slow2"], secs, 9, lead)))
+    ok(out and exports() == 0 and same().count() == 1 and same().get_attribute("aria-pressed") == "false", "W37 R2-1 a new pick needs a new confirmation")
+    # ---- #2 lined up but only 4.5 s overlap: whole files, said in the lock line, locked until confirmed
+    ref6 = ("ref6.wav", synth_wav("a02_ref6", secs=6.0, notes=[x for x in times if x < 5.6], attack_ms=2, decay_db=20))
+    out = pick(ref6, ("short.wav", synth_wav("a02_short", secs=4.5, notes=[x for x in times if x < 4.3], attack_ms=2, decay_db=20, lead=1.5)))
+    lk = txt("#tclock")
+    ok(out and "1.50초" in "".join(line(out, "정렬")) and exports() == 0 and same().count() == 1 and "겹친 부분 5초 미만" in lk and "두 파일 전체로 비교" in lk and "한쪽에만 있는 부분" in lk,
+       "W37 R2-2 lined up, overlap under 5 s: whole files, locked until confirmed, said so (%r)" % lk)
+    tc_confirm(page)
+    al = (patch().get("basis") or {}).get("align") or {}
+    ok(al.get("confirmed") == "user" and al.get("used") is None and al.get("whole") == "겹친 부분 5초 미만" and page.locator("[data-tcrig]").count() == 1,
+       "W37 R2-2 confirmed: the patch records whole files and why (%r)" % al)
+    # ---- #3 a take whose sides cancel in A3 SOLO (Stereo Doubler on): no Width move, mono loss said instead
+    page.select_option("#tcsc", "A3 SOLO")
+    out = pick(("orig.wav", orig), ("anti.wav", anti_wav(synth_wav("fast", notes=times, attack_ms=2, decay_db=30))))
+    tips = line(out, "참고")
+    ok(out and not [x for x in out.splitlines() if "Stereo Doubler" in x] and not line(out, "좌우 폭") and not line(out, "좌우 상관")
+       and any("모노 손실" in x and "좌우 폭 후보 없음" in x for x in tips) and line(out, "모노 손실"),
+       "W37 R2-3 L = -R take in A3 SOLO: no Stereo Doubler candidate, no width/correlation verdict, mono loss said (%r)" % ([x for x in out.splitlines() if "Doubler" in x or "좌우" in x] + tips))
+    page.select_option("#tcsc", "A1 ARP")
+    # ---- #5 a new 원곡 pick clears that side at once: 내 녹음 decoding meanwhile does not meet the old 원곡
+    page.evaluate("""() => { const P = OfflineAudioContext.prototype, d = P.decodeAudioData; window.__tcq = []; window.__tchold = false;
+      P.decodeAudioData = function (buf, ok, err) { if (window.__tchold) { const me = this; window.__tcq.push(() => { const p = d.call(me, buf, ok, err); if (p && p.catch) p.catch(() => {}); }); return undefined; }
+        return d.call(this, buf, ok, err); }; }""")
+    out = pick(("orig.wav", orig), ("mine.wav", mine))
+    page.evaluate("() => { window.__tchold = true; }")
+    page.set_input_files("#tca", files=[{"name": "orig2.wav", "mimeType": "audio/wav", "buffer": orig}])
+    page.wait_for_function("() => window.__tcq.length === 1", timeout=10000)
+    page.evaluate("() => { window.__tchold = false; }")
+    page.dispatch_event("#tcb0", "change")
+    try:
+        page.wait_for_function("() => document.getElementById('tcout') || /orig2\\.wav/.test((document.getElementById('tcmsg') || {}).textContent || '')", timeout=15000)
+    except Exception:
+        pass
+    an = page.inner_text("#tcan")
+    ok(page.locator("#tcout").count() == 0 and exports() == 0 and "orig.wav" not in an.replace("orig2.wav", ""),
+       "W37 R2-5 while the new 원곡 decodes, 내 녹음 is not compared with the old one (%r, %r)" % (an, page.inner_text("#tcmsg")))
+    page.evaluate("() => window.__tcq.splice(0).forEach(f => f())")
+    try:
+        page.wait_for_function("() => /원곡: orig2\\.wav/.test((document.getElementById('tcout') || {}).value || '')", timeout=15000)
+    except Exception:
+        pass
+    ok("원곡: orig2.wav" in (page.input_value("#tcout") if page.locator("#tcout").count() else ""), "W37 R2-5 the new 원곡 compared once it lands")
+    # ---- #6 a best score below zero (notes only at the end of one file, only at the start of the other)
+    early = [[round(0.3 + 0.35 * k, 3), round(220.0 * 2 ** ((k * 5 % 12) / 12.0), 2), 0.4] for k in range(9)]
+    late = [[round(t + 8.4, 3), f, a] for t, f, a in early]
+    out = pick(("late12.wav", take_wav(late, 12.0, 4, 0)), ("early12.wav", take_wav(early, 12.0, 4, 0)))
+    al = line(out, "정렬")
+    ok(al and "점수 " in al[0] and not re.search(r"-\d", al[0]) and not re.search(r"점수 -", out),
+       "W37 R2-6 a score below zero is written with the app's minus, never '-0.00' (%r, %r)" % (al, txt("#tclock")))
+    # ---- #7 CORE-ALT-LITE keeps its Para EQs (slots 3 and 12) as '-' in every scene: the note only when it costs a candidate
+    go(page, "#rig--CORE-ALT-LITE--check")
+    page.wait_for_selector("#tca", state="attached", timeout=5000)
+    flat = tone_wav("flat", [0] * len(TONE_BANDS), seed=1)
+    out = pick(("flat_a.wav", flat), ("flat_b.wav", flat))
+    ok(out and not [x for x in out.splitlines() if "유지(-)" in x], "W37 R2-7 CORE-ALT-LITE, two equal takes: nothing to propose, no '유지(-)' note (%r)" % line(out, "참고"))
+    bell = lambda f: 6.0 / (1 + (math.log2(f / 2000.0) / 0.7) ** 2)
+    out = pick(("peak.wav", tone_wav("peak", [bell(f) for f in TONE_BANDS], seed=2)), ("flat_b.wav", flat))
+    ok(any("유지(-)" in x and "12 Para EQ" in x for x in line(out, "참고")), "W37 R2-7 CORE-ALT-LITE, a 2 kHz difference: the end EQ kept (-) is named as left out (%r)" % line(out, "참고"))
+    ok(not errs, "W37 R2 page errors: %s" % errs[:3])
 
 
 def w34(browser, kw):
