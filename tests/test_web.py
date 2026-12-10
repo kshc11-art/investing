@@ -1937,15 +1937,17 @@ def w19_gpt(browser, kw):
                          for i, (st, o) in enumerate([("E", 2), ("A", 2), ("D", 3), ("G", 3), ("B", 3), ("E", 4)]))
 
         def staff(m, sn, voice):
+            # a muted note (fret "x") as an x notehead on the open string, as Guitar Pro / MuseScore export it
             out = []
             for e in m["events"]:
                 d = e["duration_eighths"]
-                head = "<duration>%d</duration><voice>%d</voice><type>%s</type><staff>%d</staff>" % (d, voice, typ[d], sn)
+                head = "<duration>%d</duration><voice>%d</voice><type>%s</type>%%s<staff>%d</staff>" % (d, voice, typ[d], sn)
                 if not e["notes"]:
-                    out.append("<note><rest/>%s</note>" % head)
+                    out.append("<note><rest/>%s</note>" % (head % ""))
                 for i, n in enumerate(e["notes"]):
-                    tech = "<notations><technical><string>%d</string><fret>%d</fret></technical></notations>" % (n["string"], n["fret"]) if sn == 2 else ""
-                    out.append("<note>%s%s%s%s</note>" % ("<chord/>" if i else "", pitch(open6[n["string"] - 1] + n["fret"]), head, tech))
+                    fr = 0 if n["fret"] == "x" else n["fret"]
+                    tech = "<notations><technical><string>%d</string><fret>%d</fret></technical></notations>" % (n["string"], fr) if sn == 2 else ""
+                    out.append("<note>%s%s%s%s</note>" % ("<chord/>" if i else "", pitch(open6[n["string"] - 1] + fr), head % ("<notehead>x</notehead>" if n["fret"] == "x" else ""), tech))
             return "".join(out)
 
         def part(pid, bars):
@@ -1991,6 +1993,50 @@ def w19_gpt(browser, kw):
     msg = msg_now()
     ok(page.locator("#tpat .at-surface > *").count() > 0 and "맞지 않아" not in msg,
        "W19 GPT R2 a notation + TAB score (2 staves a part, chords, rests) of the same notes is drawn (%r)" % msg[:200])
+    # round 3: alphaTab makes such a part one track of two staves (notation without strings, then TAB) and draws the
+    # TAB staff: the cursor, the bar label, the JSON's marks, the muted-note match and the notation switch follow it
+    pm = json.loads(json.dumps(cr))
+    pm["tracks"]["Lead"][0]["events"][0]["palm_mute"] = True
+    pm["tracks"]["Lead"][1]["events"][3]["notes"] = [{"string": 6, "fret": "x"}]
+    page.evaluate("() => { const t = document.getElementById('tpat'); if (t) t.setAttribute('data-old', '1'); }")
+    safe_pick(zbuf("p.zip", zipped([("s/sample_v0.2.0.json", pm), ("s/sample_v0.2.0.musicxml", staves2(pm))])))
+    try:
+        page.wait_for_function("() => { const t = document.getElementById('tpat'); return t && !t.hasAttribute('data-old') && t.querySelectorAll('.at-surface > *').length > 0; }", timeout=15000)
+    except Exception:
+        pass
+    page.wait_for_timeout(800)
+    msg = msg_now()
+    texts = page.evaluate("() => [...document.querySelectorAll('#tpat .at-surface text')].map(t => t.textContent)")
+    ok(page.locator("#tpat .at-surface > *").count() > 0 and "맞지 않아" not in msg and "다른 마디" not in msg,
+       "W19 GPT R3 notation + TAB score with an x note: same notes, no bar named as different (%r)" % msg[:200])
+    ok("P.M." in texts, "W19 GPT R3 palm mute from the JSON shown on the TAB staff (%s)" % [t for t in texts if not re.search("[-]", t)][:12])
+    page.click("[data-tp=play]")
+    try:
+        page.wait_for_function("() => /^[2-8]\\/8마디/.test(document.getElementById('tppos').textContent)", timeout=9000)
+    except Exception:
+        pass
+    pos = page.inner_text("#tppos")
+    hid = page.evaluate("() => { const c = document.getElementById('tpcur'); return !c || c.hidden; }")
+    page.click("[data-tp=play]")
+    ok(not hid and re.match("[2-8]/8마디", pos), "W19 GPT R3 notation + TAB score: cursor shown and the bar label moves while playing (%r, hidden %s)" % (pos, hid))
+    CLEFS = """() => { let g = 0, t = 0; document.querySelectorAll('#tpat .at-surface text').forEach(x => { for (const ch of x.textContent) {
+      const c = ch.codePointAt(0); if (c >= 0xE050 && c <= 0xE054) g++; if (c === 0xE06D) t++; } }); return [g, t]; }"""
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.click("[data-tp=std]")
+    page.keyboard.press("Escape")
+    try:
+        page.wait_for_function("() => (" + CLEFS + ")()[0] > 0", timeout=8000)
+    except Exception:
+        pass
+    page.wait_for_timeout(800)
+    g, t = page.evaluate(CLEFS)
+    ok(t > 0 and g == t, "W19 GPT R3 notation + TAB score with 오선보 on: one notation staff a line (%d treble clefs, %d TAB clefs)" % (g, t))
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.click("[data-tp=std]")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
     # the same layout with half the notes a staff: the two staves together hold the JSON's count, one staff does not
     thin = json.loads(json.dumps(cr))
     for k, f in (("Lead", 7), ("Rhythm", 0)):
