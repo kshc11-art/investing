@@ -74,7 +74,9 @@ W35 v0.19.0 tone compare (Rig > 점검): a 2 kHz boost comes back as an end-EQ b
 W37 v0.21.0 tone analyzer (Rig > 점검): measures on synthetic sounds (attack, decay, tail, evenness, stereo width and
     correlation, mono detection), lining up a late take, scene-aware candidates scaled by the strength with the scenes a
     shared block also touches, rigpatch/0.1 JSON, a TST- .rig with the patched value, the LEMON targets, start/length
-    of a file, and a failed file clearing the old result
+    of a file, and a failed file clearing the old result; external review A01-A05 (w37_gpt): lining-up score -1~1 over
+    the overlap, both sides analysed on the same overlap, no rigpatch/TST for a different passage, cancelling sides,
+    a start past the end of a WAV, scene state '-' uncertain, the patch based on the repository design
 W36 v0.20.0 iPhone remote (web/flexrig.user.js) on a mock Flex Prime that keeps state: rig, device, 14 slots,
     values in screen units (curves 0/5/6/10, position only when unknown), Korean meanings, no writes while reading,
     403/401 messages, a button over the official editor
@@ -3310,6 +3312,185 @@ def w37(browser, kw):
     ok(f["chain"][3] == "Amp" and amp.get("Treble", {}).get("value") == 45 and amp.get("Treble2", {}).get("value") == 65,
        "W37 TST-YOU.rig: A Treble stays 45, B Treble2 becomes 65 (%r, %r)" % (amp.get("Treble"), amp.get("Treble2")))
     ok(not errs, "W37 page errors: %s" % errs[:3])
+    ctx.close()
+    w37_gpt(browser, kw)
+
+
+def anti_wav(mono):
+    """A stereo 16-bit WAV whose right side is the left side upside down (L = -R): silent when summed to mono."""
+    import io, wave, struct
+    r = wave.open(io.BytesIO(mono), "rb")
+    n, rate, raw = r.getnframes(), r.getframerate(), r.readframes(r.getnframes())
+    v = struct.unpack("<%dh" % n, raw)
+    b = io.BytesIO()
+    w = wave.open(b, "wb")
+    w.setnchannels(2)
+    w.setsampwidth(2)
+    w.setframerate(rate)
+    w.writeframes(b"".join(struct.pack("<hh", x, -x) for x in v))
+    w.close()
+    return b.getvalue()
+
+
+def odd_chunk_wav(mono):
+    """The same WAV with a 3-byte LIST chunk (and its pad byte) between fmt and data."""
+    import struct
+    p = mono.index(b"data")
+    body = mono[12:p] + b"LIST" + struct.pack("<I", 3) + b"abc\x00" + mono[p:]
+    return b"RIFF" + struct.pack("<I", 4 + len(body)) + b"WAVE" + body
+
+
+def w37_gpt(browser, kw):
+    """External review A01-A05 (tone analyzer, synthetic takes only): the lining-up score is a correlation over
+    the overlap alone (-1~1, overlap at least 60 % of the shorter take, a tie goes to the smaller shift); the compared
+    length is what both sides were analysed on, a short overlap says whole files; a different passage gives no rigpatch
+    or TST file; a new pick clears the old result; a take whose sides cancel is analysed and its mono loss shown; a start
+    past the end of a WAV says so; a scene state '-' is uncertain; the patch says it starts from the repository design."""
+    import base64
+    import random
+    rnd = random.Random(7)
+    times = []
+    t = 0.3
+    while t < 7.2:
+        times.append(round(t, 3))
+        t += rnd.choice([0.35, 0.45, 0.55, 0.7])
+    ctx = browser.new_context(accept_downloads=True, **kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    page.wait_for_function("() => window.FLEXAPP && window.FLEXAPP.tone")
+    al = lambda a, b: page.evaluate("([a, b]) => FLEXAPP.tone.align({ os: a }, { os: b })", [a, b])
+    def spec(buf):
+        return page.evaluate("""async (b64) => {
+          const buf = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
+          const ab = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(buf);
+          const chs = []; for (let c = 0; c < ab.numberOfChannels; c++) chs.push(new Float32Array(ab.getChannelData(c)));
+          const S = FLEXAPP.tone.spec(chs, ab.sampleRate);
+          return S ? { f: S.f, ch: S.ch, os: S.os, sec: S.sec, one: S.one } : null;
+        }""", base64.b64encode(buf).decode())
+    def inr(g):
+        return g["score"] is not None and -1 - 1e-9 <= g["score"] <= 1 + 1e-9
+    # ---- A01: the score is Pearson's r over the overlapping part, -1~1; at least 3 s and 60 % of the shorter curve
+    a, b = [0] * 1200, [0] * 1200
+    for j in range(850, 1200, 17):
+        a[j] = 3
+    for j in range(0, 350, 17):
+        b[j] = 3
+    g = al(a, b)
+    ok(inr(g) and g["score"] < 0.3, "W37 A01 (review) pulses shared only by the last 3.5 s of one curve and the first of the other: score in -1~1, under 0.3 (%r)" % g)
+    rp = random.Random(5)
+    q = [0.0] * 1500
+    for j in sorted(rp.sample(range(20, 1480), 40)):
+        q[j] = round(rp.uniform(1, 3), 3)
+    g = al(q, [0.0] * 100 + q[:1400])
+    ok(abs(g["lag"] + 1.0) < 1e-9 and g["score"] > 0.99 and inr(g), "W37 A01 a curve 1 s late: lag -1.00, score near 1 and not above (%r)" % g)
+    g = al(q, q[100:])
+    ok(abs(g["lag"] - 1.0) < 1e-9 and g["score"] > 0.99 and inr(g), "W37 A01 a curve 1 s early: lag +1.00, score near 1 (%r)" % g)
+    steady = [3 if j % 50 == 0 else 0 for j in range(1200)]
+    g = al(steady, steady)
+    ok(g["lag"] == 0 and abs(g["score"] - 1) < 1e-9, "W37 A01 a steady pulse against itself: a tie goes to lag 0, score 1 (%r)" % g)
+    g0, gc, gs = al([0] * 1000, q[:1000]), al([1.5] * 1000, q[:1000]), al(q[:250], q[:250])
+    ok(g0["score"] is None and gc["score"] is None and gs["score"] is None, "W37 A01 silence, a flat curve or 2.5 s: no score (%r, %r, %r)" % (g0, gc, gs))
+    fast = spec(synth_wav("fast", notes=times, attack_ms=2, decay_db=30))
+    g = al(fast["os"], spec(synth_wav("late", notes=times, attack_ms=2, decay_db=30, lead=1.3))["os"])
+    ok(abs(g["lag"] + 1.3) <= 0.02 and g["score"] >= 0.8 and inr(g), "W37 A01 the W37 take 1.3 s late: score within 0.8~1 (%r)" % g)
+    g = al(fast["os"], spec(synth_wav("padded", notes=times, attack_ms=2, decay_db=40, stereo="narrow", lead=6.0))["os"])
+    ok(abs(g["lag"] + 6.0) <= 0.02 and inr(g), "W37 A01 8 s against 14 s (6 s silence first): lag -6.00, score within -1~1 (%r)" % g)
+    rnd2 = random.Random(99)
+    other = sorted(round(rnd2.uniform(0.2, 7.5), 3) for _ in range(len(times)))
+    g = al(fast["os"], spec(synth_wav("other", notes=other, attack_ms=2, decay_db=30))["os"])
+    ok(g["score"] < 0.3, "W37 A01 the W37 different passage stays under the 0.3 threshold (%r)" % g)
+    # ---- A03: L = -R (the reviewer's 440 Hz, 4 s) is sound, not silence; mono loss = side level over mid level
+    g = page.evaluate("""() => { const sr = 44100, L = new Float32Array(sr * 4), R = new Float32Array(sr * 4);
+      for (let i = 0; i < L.length; i++) { L[i] = Math.sin(2 * Math.PI * 440 * i / sr) * 0.5; R[i] = -L[i]; }
+      const S = FLEXAPP.tone.spec([L, R], sr); return S ? { sec: S.sec, mono: S.f.mono, one: S.one, ch: S.ch } : null; }""")
+    ok(g is not None and g["sec"] >= 3 and g["mono"] >= 10 and g["one"] in ("L", "R") and g["ch"] == 2, "W37 A03 (review) L = -R 440 Hz 4 s: analysed from one side, mono loss %r" % g)
+    wide = spec(synth_wav("wide", notes=times, stereo="wide"))
+    narrow = spec(synth_wav("narrow", notes=times, stereo="narrow"))
+    ok(narrow["f"].get("mono") is not None and abs(narrow["f"]["mono"]) < 1 and narrow["one"] is None and 1.5 < (wide["f"].get("mono") or 0) < 6 and wide["one"] is None,
+       "W37 A03 mono loss: narrow %r dB, wide %r dB, both analysed on the mid" % (narrow["f"].get("mono"), wide["f"].get("mono")))
+    # ---- the card on LEMON
+    orig = synth_wav("orig", notes=times, attack_ms=2, decay_db=10, stereo="wide")
+    mine = synth_wav("mine", notes=times, attack_ms=2, decay_db=40, stereo="narrow", lead=0.7)
+    go(page, "#rig--LEMON--check")
+    page.wait_for_selector("#tca", state="attached", timeout=5000)
+    def pick(a, b):
+        if a:
+            page.set_input_files("#tca", files=[{"name": a[0], "mimeType": "audio/wav", "buffer": a[1]}])
+        page.set_input_files("#tcb", files=[{"name": b[0], "mimeType": "audio/wav", "buffer": b[1]}])
+        try:
+            page.wait_for_function("(n) => ((document.getElementById('tcout') || {}).value || '').indexOf('내 녹음: ' + n) >= 0", arg=b[0], timeout=20000)
+        except Exception:
+            pass
+        return page.input_value("#tcout") if page.locator("#tcout").count() else ""
+    def line(out, s):
+        return [x for x in out.splitlines() if x.startswith(s)]
+    def txt(sel):
+        return page.inner_text(sel) if page.locator(sel).count() else ""
+    # A02 (review): same start, 6 s against 10 s: both analysed on the same 6 s
+    ref6 = ("ref6.wav", synth_wav("a02_ref6", secs=6.0, notes=[x for x in times if x < 5.6], attack_ms=2, decay_db=20))
+    out = pick(ref6, ("mine10.wav", synth_wav("a02_mine10", secs=10.0, notes=times + [7.6, 8.1, 8.5, 9.0, 9.4], attack_ms=2, decay_db=20)))
+    m = re.search(r"내 녹음: mine10\.wav \((\d+)초\)", out)
+    ok("겹친 6초로 비교" in out and m and int(m.group(1)) <= 6, "W37 A02 (review) same start, 6 s and 10 s: both analysed on the 6 s overlap (%r)" % (line(out, "원곡:") + line(out, "정렬")))
+    # A02: lined up, but only 4.5 s overlap: whole files, said so
+    out = pick(None, ("short.wav", synth_wav("a02_short", secs=4.5, notes=[x for x in times if x < 4.3], attack_ms=2, decay_db=20, lead=1.5)))
+    al2 = line(out, "정렬")
+    ok(al2 and "1.50초" in al2[0] and "5초 미만" in al2[0] and "두 파일 전체로 비교" in al2[0] and "겹친 4초로" not in al2[0] and "겹친 5초로" not in al2[0],
+       "W37 A02 a 4.5 s overlap: the line says whole files (%r)" % al2)
+    # A02: a different passage (W37's orig against random note starts, old score 0.34): no rigpatch, no TST file, why
+    ro = random.Random(1010)
+    out = pick(("orig.wav", orig), ("other10.wav", synth_wav("other10", notes=sorted(round(ro.uniform(0.2, 7.5), 3) for _ in range(len(times))), attack_ms=2, decay_db=30)))
+    lk = txt("#tclock")
+    ok(page.locator("[data-tcrig]").count() == 0 and page.locator("[data-tcpatch]").count() == 0 and page.locator("#tcpatch").count() == 0 and "같은 구간" in lk and "두 파일 전체로 비교" in "".join(line(out, "정렬")),
+       "W37 A02 a different passage: no rigpatch/TST export, reason shown (%r, %r)" % (lk, line(out, "정렬")))
+    ok("같은 구간" in out and "보정안" in out, "W37 A02 the copied result says why there is no patch")
+    # A02: a new pick clears the old result at once (no export of the old comparison while the new file decodes)
+    page.evaluate("""() => { window.__tcseen = []; new MutationObserver(() => window.__tcseen.push(!!document.getElementById('tcout'))).observe(document.getElementById('tcres'), { childList: true }); }""")
+    out = pick(None, ("mine.wav", mine))
+    seen = page.evaluate("() => window.__tcseen")
+    ok(False in seen and seen[-1] is True, "W37 A02 picking a file clears the old result first (%r)" % seen)
+    # A05: the patch and the TST file start from the repository design, not the device
+    ok(page.locator("[data-tcrig]").count() == 1 and "저장소 설계 v0.4.0 기준" in txt("#tcbase") and "저장소 설계 v0.4.0 기준" in out,
+       "W37 A05 the export says it starts from the repository design v0.4.0 (%r)" % txt("#tcbase"))
+    # A03: a take whose sides cancel is analysed, named and its mono loss shown
+    out = pick(None, ("anti.wav", anti_wav(synth_wav("fast", notes=times, attack_ms=2, decay_db=30))))
+    ok("좌우 상쇄" in page.inner_text("#tcbn") and "좌우 상쇄" in out and "모노 손실" in out, "W37 A03 an L = -R take: compared, sides cancel named, mono loss row (%r, %r)" % (page.inner_text("#tcbn"), page.inner_text("#tcmsg")))
+    # A03 (tlWavCut): a start past the end of a WAV says so; a chunk with a pad byte before the samples still reads
+    page.fill("#tcb0", "60")
+    page.dispatch_event("#tcb0", "change")
+    try:
+        page.wait_for_function("() => /anti\\.wav/.test((document.getElementById('tcmsg') || {}).textContent || '')", timeout=15000)
+    except Exception:
+        pass
+    ok("시작 시각이 파일 길이를 넘음" in page.inner_text("#tcmsg"), "W37 A03 start 60 s on an 8 s WAV: %r" % page.inner_text("#tcmsg"))
+    page.fill("#tcb0", "0")
+    page.dispatch_event("#tcb0", "change")
+    out = pick(None, ("odd.wav", odd_chunk_wav(synth_wav("fast", notes=times, attack_ms=2, decay_db=30))))
+    ok("odd.wav" in page.inner_text("#tcbn") and line(out, "정렬"), "W37 A03 a 3-byte chunk and its pad byte before the samples: read")
+    # A04: scene state '-' (No Change) is uncertain, never on or off: A3 SOLO keeps Gray Comp, A1 ARP keeps the doubler
+    page.evaluate("""() => { const s = window.FLEX.rigfile.designs.LEMON.scenes; s['A3 SOLO']['2'] = '-'; s['A1 ARP']['9'] = '-'; }""")
+    page.select_option("#tcsc", "A1 ARP")
+    out = pick(None, ("mine.wav", synth_wav("mine", notes=times, attack_ms=2, decay_db=40, stereo="narrow", lead=0.7)))
+    gl = [x for x in out.splitlines() if "Gray Comp" in x]
+    dl = [x for x in out.splitlines() if "Stereo Doubler" in x]
+    ok(gl and "다른 Scene에도 걸림: A2 LEAD" in gl[0] and "불확실: A3 SOLO" in gl[0] and "모든 Scene" not in gl[0], "W37 A04 Gray Comp kept (-) in A3 SOLO: A3 SOLO uncertain, not left out (%r)" % gl)
+    ok(dl and "A1 ARP에서 유지(-) → O" in dl[0], "W37 A04 the doubler kept (-) in A1 ARP: from 유지(-), not X (%r)" % dl)
+    P = json.loads(page.input_value("#tcpatch")) if page.locator("#tcpatch").count() else {"changes": []}
+    cs = [c for c in P["changes"] if c.get("param") == "Sustain"]
+    sd = [c for c in P["changes"] if c.get("state")]
+    ok(cs and cs[0]["affectsScenes"] == ["A2 LEAD"] and cs[0].get("affectsScenesUncertain") == ["A3 SOLO"] and sd and sd[0]["state"]["from"] == "-",
+       "W37 A04 rigpatch: uncertain scenes apart, the doubler from '-' (%r, %r)" % (cs, sd))
+    page.evaluate("""() => { window.FLEX.rigfile.designs.LEMON.scenes['A2 LEAD']['2'] = '-'; }""")
+    page.select_option("#tcsc", "A2 LEAD")
+    try:
+        page.wait_for_function("() => /A2 LEAD/.test((document.getElementById('tcout') || {}).value || '')", timeout=5000)
+    except Exception:
+        pass
+    out = page.input_value("#tcout") if page.locator("#tcout").count() else ""
+    ok(out and "Sustain" not in out and any("2 Gray Comp" in x and "유지(-)" in x for x in out.splitlines() if x.startswith("참고")),
+       "W37 A04 Gray Comp kept (-) in the chosen scene: no candidate, a note says why (%r)" % [x for x in out.splitlines() if x.startswith("참고")])
+    ok(not errs, "W37 A0x page errors: %s" % errs[:3])
     ctx.close()
 
 
