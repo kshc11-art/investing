@@ -5657,6 +5657,20 @@ def w38_gpt(browser, kw):
     ctx.close()
 
 
+def w39_labels(browser, kw):
+    """v0.23.1 (GPT review P1-07): buttons that open the virtual Flex Prime say so, so they are not read as the real
+    device (the phone remote is the real one)."""
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.goto(URL)
+    page.wait_for_timeout(200)
+    b = page.locator("#view a[href^='#dev']", has_text="기기에서 열기")
+    ok(b.count() >= 1 and all(t.startswith("가상 기기") for t in b.all_inner_texts()), "W39 home: the virtual device button says 가상 기기 (%r)" % b.all_inner_texts())
+    src = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    ok(not re.search(r"[^상] 기기에서 열기|'>기기에서 열기|\+ ' 기기에서 열기", src), "W39 no plain '기기에서 열기' button text is left in the page")
+    ctx.close()
+
+
 def w38(browser, kw):
     """v0.23.0: the remote's scene panel (22 doc 3.2 Scene 판) on the mock FootSwitch (S166)."""
     w38_read(browser, kw)
@@ -5733,6 +5747,7 @@ def main():
             w37(browser, kw)
             w36(browser, kw)
             w38(browser, kw)
+            w39_labels(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

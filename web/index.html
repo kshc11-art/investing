@@ -1907,7 +1907,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       '<p class="links"><a href="#learn--map">매뉴얼 목차</a><a href="' + H('dev', 'tasks') + '">실습 ' + done + '/' + TASKS.length + '</a><a href="' + H('dev', 'lab', 'eq') + '">원리 실험</a></p>';
     var nowrig = '<section class="hero nowrig" aria-label="불러온 Rig"><div class="hd"><div class="t"><small>' + esc(hr.artist || '범용 Rig') + '</small><b>' + esc(hr.title) + '</b></div><em>저장 Scene ' + esc(hr.savedScene || '—') + '</em></div>' +
       chainPic(hr, hs) + '<div class="scb">' + mini + '</div>' +
-      '<div class="row"><a class="btn" href="' + H('dev', hr.id) + '">기기에서 열기</a><a class="btn pri" href="' + H('play', hr.id) + '">' + ICON.play + '연주 시작</a></div></section>';
+      '<div class="row"><a class="btn" href="' + H('dev', hr.id) + '">가상 기기에서 열기</a><a class="btn pri" href="' + H('play', hr.id) + '">' + ICON.play + '연주 시작</a></div></section>';
     var gear = '<nav class="gear" aria-label="장비"><a href="' + H('dev', 'conn') + '"><span>기타</span><b>MBC-1</b></a><a href="' + H('dev', 'conn') + '"><span>프로세서</span><b>Flex Prime</b></a><a href="' + H('dev', 'conn') + '"><span>모니터</span><b>THR-II</b></a></nav>';
     var hp = {};
     hp.pend = (pend.length ? '<div class="card"><h3>기기에서 확인할 것</h3><ul class="list">' + pend.map(function (id) { return '<li><a href="' + H('diag', 'item', id) + '"><span class="grow"><b>' + esc(chkT(CHECK[id].it)) + '</b><br><span class="small mut">' + esc(id) + '</span></span>›</a></li>'; }).join('') + '</ul></div>' : '');
@@ -5857,7 +5857,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     var f = r.footswitch || {}, own = TASKS.filter(function (t) { return t.rig === r.id; });
     var g = dvLoadG(), diff = [f.function && f.function !== g.fn ? 'Footswitch Function ' + f.function : '', f.fs2Hold && f.fs2Hold !== g.fs2 ? 'FS2 길게 ' + f.fs2Hold : '', f.fs3Hold && f.fs3Hold !== g.fs3 ? 'FS3 길게 ' + f.fs3Hold : ''].filter(Boolean);
     return '<div class="card"><h3>가상 기기 연습</h3><p class="small mut">화면 · 풋스위치 · 페달 · Scene · 저장(*) 한 상태로 연동</p>' +
-      '<a class="btn pri" href="' + H('dev', r.id) + '">' + esc(r.title) + ' 기기에서 열기</a>' +
+      '<a class="btn pri" href="' + H('dev', r.id) + '">' + esc(r.title) + ' 가상 기기에서 열기</a>' +
       (diff.length ? '<div class="banner">전역 설정 차이: 이 Rig 설계는 ' + esc(diff.join(', ')) + ' 가정 · 가상 기기 Global Settings와 다름</div>' : '') +
       (own.length ? '<h4 style="margin-top:14px">이 Rig 실습</h4><ul class="list">' + own.map(function (t) { var dn = REC.prac[t.id] && REC.prac[t.id].st === 'done'; return '<li><a href="' + H('dev', 'task', t.id) + '"><span class="grow"><b>' + esc(t.id + ' ' + t.t) + '</b> <span class="small mut">' + t.s.length + '단계' + (dn ? ' · 완료' : '') + '</span></span><span class="chev"></span></a></li>'; }).join('') + '</ul>' : '') + '</div>';
   }
