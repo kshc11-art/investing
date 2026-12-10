@@ -1684,7 +1684,9 @@ def w19_gpt(browser, kw):
     file size), a bar label is text wherever it is drawn (T02, also a label stored by an older version), a broken or
     oversized zip is a message (offsets, entry count, inflated size, method, encryption), a refused file leaves the
     loaded tab on screen, a score whose bars hold other numbers of notes is not used (T03), and the bars of the same
-    count but other notes are still named once the score is drawn."""
+    count but other notes are still named once the score is drawn. Round 2: a notation + TAB score (two staves a part)
+    counts one staff, the chord-count and score-entry messages, string letters from the file's tuning, and a
+    transcription stored by an older version is checked again when the song opens."""
     import io
     import struct
     import zipfile
@@ -1871,7 +1873,27 @@ def w19_gpt(browser, kw):
     ok(page.locator("#tpat").count() == 1 and "맞지 않아" not in msg, "W19 GPT T03 measure-numbering is not counted as a bar (%r)" % msg[:200])
     ok(not errs, "W19 GPT page errors: %s" % errs[:3])
     ctx.close()
-    # T02: a label stored by an older version (no check then) is drawn as text in the bar and in the button name
+    def msg_now():
+        return page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+
+    PUT = """d => new Promise(res => { const rq = indexedDB.open('flexrig-files', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('f'); rq.onerror = () => res(false);
+      rq.onsuccess = () => { const tx = rq.result.transaction('f', 'readwrite'), s = tx.objectStore('f'); ['xml', 'review', 'wave'].forEach(k => s.delete('YOU:' + k));
+        s.put({ name: 'old.json', data: d, off: 0 }, 'YOU:json'); tx.oncomplete = () => { rq.result.close(); res(true); }; tx.onerror = () => res(false); }; })"""
+
+    def reopen(data):
+        # a transcription stored by an older version (its checks were looser), then the song opened again
+        put = page.evaluate(PUT, data)
+        page.reload()
+        go(page, "#tab--YOU")
+        try:
+            page.wait_for_function("() => document.querySelector('.tp-m') || document.querySelector('#tpjson') || /그리지 못했습니다/.test(document.getElementById('view').textContent)", timeout=6000)
+        except Exception:
+            pass
+        page.wait_for_timeout(300)
+        return put
+
+    # T02: a label stored by an older version (no check then) is checked again on opening (round 2): the loader names it
+    # as text, and no attribute or element is made from it; a short label and a missing one are drawn as before
     ctx = browser.new_context(**kw)
     page = ctx.new_page()
     page.set_default_timeout(8000)
@@ -1879,22 +1901,160 @@ def w19_gpt(browser, kw):
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(URL)
     raw = '1" data-review-marker="injected'
-    d = tab_sample(); d["tracks"]["Lead"][0]["measure"] = raw; d["tracks"]["Lead"][1]["measure"] = "<b>2</b>"
+    d = tab_sample(); d["tracks"]["Lead"][0]["measure"] = raw
+    stored = reopen(d)
+    msg = msg_now()
+    ok(stored and page.locator(".tp-m").count() == 0 and "저장된 채보를 쓸 수 없음" in msg and "마디 번호" in msg, "W19 GPT T02 stored bar label with a quote: checked again on opening (%r)" % msg[:160])
+    ok(page.locator("[data-review-marker]").count() == 0 and page.locator("#tpmsg *").count() == 0 and "data-review-marker" in msg,
+       "W19 GPT T02 the stored label is text in the message, no attribute or element (%r)" % msg[:160])
+    d = tab_sample(); d["tracks"]["Lead"][0]["measure"] = "<b>2</b>"
+    reopen(d)
+    msg = msg_now()
+    ok(page.locator(".tp-m").count() == 0 and page.locator("#tpmsg *").count() == 0 and "<b>2</b>" in msg, "W19 GPT T02 stored label <b>2</b>: text in the message (%r)" % msg[:160])
+    d = tab_sample(); d["tracks"]["Lead"][0]["measure"] = "12a"
     del d["tracks"]["Lead"][2]["measure"]
-    stored = page.evaluate("""d => new Promise(res => { const rq = indexedDB.open('flexrig-files', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('f'); rq.onerror = () => res(false);
-      rq.onsuccess = () => { const tx = rq.result.transaction('f', 'readwrite'); tx.objectStore('f').put({ name: 'old.json', data: d, off: 0 }, 'YOU:json');
-        tx.oncomplete = () => { rq.result.close(); res(true); }; tx.onerror = () => res(false); }; })""", d)
+    reopen(d)
+    mn = page.evaluate("[...document.querySelectorAll('.tp-m text.mn')].slice(0, 3).map(t => t.textContent)")
+    ok(mn == ["12a", "2", "3"], "W19 GPT T02 stored labels drawn as text, a missing one as its place (%s)" % mn)
+    ok(page.locator(".tp-mb").count() == 8 and page.get_attribute(".tp-mb >> nth=0", "aria-label") == "12a마디부터", "W19 GPT T02 the bar button name keeps the label")
+    ok(not errs, "W19 GPT T02 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- round 2 (review of the round-1 fixes): a notation + TAB score counts one staff, the chord-count message, the
+    # score entry's zip messages, string letters from the file's tuning, a stored transcription checked again on load
+    def pitch(m):
+        st, al = [("C", 0), ("C", 1), ("D", 0), ("D", 1), ("E", 0), ("F", 0), ("F", 1), ("G", 0), ("G", 1), ("A", 0), ("A", 1), ("B", 0)][m % 12]
+        return "<pitch><step>%s</step>%s<octave>%d</octave></pitch>" % (st, "<alter>1</alter>" if al else "", m // 12 - 1)
+
+    def staves2(data):
+        # a "guitar + tablature" export (Guitar Pro, MuseScore): each part has a notation staff 1 and a TAB staff 2, and
+        # every note, chord note (<chord/>) and rest is written once on each staff, staff 2 after a <backup>
+        open6, typ = [64, 59, 55, 50, 45, 40], {1: "eighth", 2: "quarter", 4: "half", 8: "whole"}
+        tuning = "".join('<staff-tuning line="%d"><tuning-step>%s</tuning-step><tuning-octave>%d</tuning-octave></staff-tuning>' % (i + 1, st, o)
+                         for i, (st, o) in enumerate([("E", 2), ("A", 2), ("D", 3), ("G", 3), ("B", 3), ("E", 4)]))
+
+        def staff(m, sn, voice):
+            out = []
+            for e in m["events"]:
+                d = e["duration_eighths"]
+                head = "<duration>%d</duration><voice>%d</voice><type>%s</type><staff>%d</staff>" % (d, voice, typ[d], sn)
+                if not e["notes"]:
+                    out.append("<note><rest/>%s</note>" % head)
+                for i, n in enumerate(e["notes"]):
+                    tech = "<notations><technical><string>%d</string><fret>%d</fret></technical></notations>" % (n["string"], n["fret"]) if sn == 2 else ""
+                    out.append("<note>%s%s%s%s</note>" % ("<chord/>" if i else "", pitch(open6[n["string"] - 1] + n["fret"]), head, tech))
+            return "".join(out)
+
+        def part(pid, bars):
+            out = []
+            for i, m in enumerate(bars):
+                attrs = ('<attributes><divisions>2</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves>'
+                         '<clef number="1"><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>'
+                         '<clef number="2"><sign>TAB</sign><line>5</line></clef><staff-details number="2"><staff-lines>6</staff-lines>%s</staff-details></attributes>'
+                         '<sound tempo="120"/>' % tuning) if i == 0 else ""
+                out.append('<measure number="%d">%s%s<backup><duration>8</duration></backup>%s</measure>' % (i + 1, attrs, staff(m, 1, 1), staff(m, 2, 5)))
+            return '<part id="%s">%s</part>' % (pid, "".join(out))
+        return ('<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list>'
+                '<score-part id="P1"><part-name>Lead Guitar</part-name></score-part><score-part id="P2"><part-name>Rhythm Guitar</part-name></score-part>'
+                '</part-list>' + part("P1", data["tracks"]["Lead"]) + part("P2", data["tracks"]["Rhythm"]) + '</score-partwise>')
+
+    def drawn_at(wait=15000):
+        try:
+            page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface > *').length > 0", timeout=wait)
+        except Exception:
+            pass
+        page.wait_for_timeout(500)
+
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.set_default_timeout(8000)
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
     go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    load_keep()
+    # a chord list over the limit is named as too many chords, not as "not a list"
+    d = tab_sample(); d["tracks"]["Lead"][1]["chords"] = [{"label": "E", "offset_eighths": 0} for _ in range(300)]
+    refused("R2 300 chords in a bar", jbuf("c300.json", d), "코드(chords)가 너무 많음 (300개, 최대 256개)")
+    # a notation + TAB score: two staves a part, each note once a staff, with a chord and a rest in every bar
+    cr = tab_sample()
+    for k, (f, f2) in (("Lead", (7, 9)), ("Rhythm", (0, 2))):
+        for m in cr["tracks"][k]:
+            m["events"] = [{"duration_eighths": 2, "notes": [{"string": 6, "fret": f}, {"string": 5, "fret": f2}]}, {"duration_eighths": 2, "notes": []},
+                           {"duration_eighths": 2, "notes": [{"string": 6, "fret": f}]}, {"duration_eighths": 2, "notes": [{"string": 6, "fret": f}]}]
+    safe_pick(zbuf("g.zip", zipped([("s/sample_v0.2.0.json", cr), ("s/sample_v0.2.0.musicxml", staves2(cr))])))
+    drawn_at()
+    msg = msg_now()
+    ok(page.locator("#tpat .at-surface > *").count() > 0 and "맞지 않아" not in msg,
+       "W19 GPT R2 a notation + TAB score (2 staves a part, chords, rests) of the same notes is drawn (%r)" % msg[:200])
+    # the same layout with half the notes a staff: the two staves together hold the JSON's count, one staff does not
+    thin = json.loads(json.dumps(cr))
+    for k, f in (("Lead", 7), ("Rhythm", 0)):
+        for m in thin["tracks"][k]:
+            m["events"] = [{"duration_eighths": 4, "notes": [{"string": 6, "fret": f}]} for _ in range(2)]
+    safe_pick(zbuf("h.zip", zipped([("s/sample_v0.2.0.json", cr), ("s/sample_v0.2.0.musicxml", staves2(thin))])))
+    page.wait_for_timeout(2500)
+    msg = msg_now()
+    ok(page.locator("#tpat").count() == 0 and page.locator(".tp-m").count() == 8 and "맞지 않아" in msg and "음 수" in msg,
+       "W19 GPT R2 a notation + TAB score with half the notes a staff is not used (%r)" % msg[:200])
+    # a score entry the zip reader refuses next to a good JSON: the JSON loads, the message is about the score
+    for label, pat, want in (("method 12", "meth", "압축 방식 (12)"), ("encrypted", "enc", "암호")):
+        z = zipped([("s/sample_v0.2.0.json", tab_sample()), ("s/sample_v0.2.0.musicxml", tab_sample_xml())])
+        c = cdir(z)["s/sample_v0.2.0.musicxml"]; lo = struct.unpack_from("<I", z, c + 42)[0]
+        if pat == "meth":
+            struct.pack_into("<H", z, c + 10, 12); struct.pack_into("<H", z, lo + 8, 12)
+        else:
+            struct.pack_into("<H", z, c + 8, struct.unpack_from("<H", z, c + 8)[0] | 1)
+        safe_pick(zbuf("x.zip", z))
+        page.wait_for_timeout(1200)
+        msg = msg_now()
+        tail = msg.split("악보 쓰지 않음: ")[-1] if "악보 쓰지 않음: " in msg else ""
+        ok(page.locator(".tp-m").count() == 8 and want in tail and "MusicXML" in tail and "JSON만 넣기" not in msg,
+           "W19 GPT R2 score entry %s: the message is about the score, not the JSON (%r)" % (label, msg[:200]))
+    # string letters follow the file's tuning (note names), the standard letters without one
+    def letters(data, name, lines):
+        safe_pick(jbuf(name, data))
+        try:
+            page.wait_for_function("n => { const s = document.querySelector('.tp-m'); return s && s.querySelectorAll('text.sn').length === n; }", arg=lines, timeout=5000)
+        except Exception:
+            pass
+        page.wait_for_timeout(400)
+        return "".join(page.evaluate("() => [...(document.querySelector('.tp-m') || document.body).querySelectorAll('text.sn')].map(t => t.textContent)"))
+    d = tab_sample(); d["tuning_high_to_low_midi"] = [64, 59, 55, 50, 45, 38]
+    got = letters(d, "dropd.json", 6)
+    ok(got == "EBGDAD", "W19 GPT R2 drop D tuning: string letters E B G D A D (%r)" % got)
+    d = tab_sample(); d["tuning_high_to_low_midi"] = [64, 59, 55, 50, 45, 40, 33]
+    got = letters(d, "a7.json", 7)
+    ok(got == "EBGDAEA", "W19 GPT R2 7-string drop A tuning: the lowest line is A (%r)" % got)
+    got = letters(tab_sample(), "std.json", 6)
+    ok(got == "EBGDAE", "W19 GPT R2 no tuning in the file: standard letters (%r)" % got)
+    ok(not errs, "W19 GPT R2 page errors: %s" % errs[:3])
+    # stored by an older version: chords that are not a list, a null chord: refused on opening with the reason, the tab
+    # page stays usable (no '화면을 그리지 못했습니다' banner; tpSvg also skips them)
+    for label, chords, want in (("chords 'E'", "E", "chords가 목록"), ("a null chord", [None, {"label": "A", "offset_eighths": 4}], "코드(chords) null")):
+        n0 = len(errs)
+        d = tab_sample(); d["tracks"]["Lead"][1]["chords"] = chords
+        put = reopen(d)
+        msg, broke = msg_now(), page.locator("#view .banner.red").all_text_contents()
+        ok(put and page.locator(".tp-m").count() == 0 and page.locator("#tpjson").count() == 1 and not broke and "저장된 채보를 쓸 수 없음" in msg and want in msg and len(errs) == n0,
+           "W19 GPT R2 stored %s: checked again on opening, the loader says why (%r, %s, %s)" % (label, msg[:160], broke[:1], errs[n0:n0 + 1]))
+    # stored by an older version: an Infinity note length, a 7th string without a 7-string tuning: refused on opening
+    for label, bad, want in (("an Infinity note length", ("duration_eighths", "Infinity"), "음 길이"), ("a 7th string without a tuning", ("notes", [{"string": 7, "fret": 2}]), "7줄 튜닝")):
+        n0 = len(errs)
+        d = tab_sample(); d["tracks"]["Lead"][1]["events"][0][bad[0]] = bad[1]
+        put = reopen(d)
+        msg = msg_now()
+        ok(put and page.locator(".tp-m").count() == 0 and page.locator("#tpjson").count() == 1 and "저장된 채보를 쓸 수 없음" in msg and want in msg and len(errs) == n0,
+           "W19 GPT R2 stored transcription with %s: checked again on opening, the message instead of the tab (%r, %s)" % (label, msg[:160], errs[n0:n0 + 1]))
+    # a good file replaces it
+    safe_pick(jbuf("good.json", tab_sample()))
     try:
         page.wait_for_selector(".tp-m", timeout=5000)
     except Exception:
         pass
-    ok(stored and page.locator(".tp-m").count() == 8, "W19 GPT T02 stored transcription drawn")
-    ok(page.locator("[data-review-marker]").count() == 0 and page.locator("#tpbody b").count() == 0, "W19 GPT T02 a stored bar label makes no attribute or element")
-    mn = page.evaluate("[...document.querySelectorAll('.tp-m text.mn')].slice(0, 3).map(t => t.textContent)")
-    ok(mn == [raw, "<b>2</b>", "3"], "W19 GPT T02 bar labels drawn as text, a missing one as its place (%s)" % mn)
-    ok(page.get_attribute(".tp-mb >> nth=0", "aria-label") == raw + "마디부터", "W19 GPT T02 the bar button name keeps the label as text (%r)" % page.get_attribute(".tp-mb >> nth=0", "aria-label"))
-    ok(not errs, "W19 GPT T02 page errors: %s" % errs[:3])
+    ok(page.locator(".tp-m").count() == 8 and "저장된 채보" not in msg_now(), "W19 GPT R2 after a refused stored file a new file loads (%r)" % msg_now()[:120])
+    ok(not errs, "W19 GPT R2 page errors: %s" % errs[:3])
     ctx.close()
 
 
