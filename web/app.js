@@ -7058,7 +7058,7 @@
     var R = D.remote || {};
     return '<p><a href="#rig">‹ Rig 목록</a></p><h2>폰 리모컨 <span class="mut small">아이폰 · Wi-Fi</span></h2>' +
       '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
-      '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기 · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 실기 H-16)') + '</p>' +
+      '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 실기 H-16)') + '</p>' +
       '<div class="card"><h3>한 번만: 설정 (Userscripts)</h3><ol class="snd-ol">' +
       '<li>App Store에서 <b>Userscripts</b> 설치 → 앱을 한 번 열기 (스크립트 폴더는 저절로 정해짐, 옛 판은 Set Userscripts Directory로 지정)</li>' +
       '<li>Safari 주소창 왼쪽 <b>≡</b> 단추 → <b>확장 프로그램 관리</b> → <b>Userscripts</b> 켜기 (또는 설정 → (앱 →) Safari → 확장 프로그램)</li>' +
@@ -7068,14 +7068,15 @@
       '<div class="card"><h3>매일 쓰기</h3><ol class="snd-ol">' +
       '<li>기기 Wi-Fi 연결 · HeadRush Remote 켜기 · 아이폰은 같은 Wi-Fi (VPN 끔)</li>' +
       '<li>Safari에서 <b>http://headrushflexprime.local/api/v1</b> → 리모컨이 뜸 · 이 주소를 Safari <b>즐겨찾기</b>에 두면 한 번에 · 안 뜨면 <b>headrushflexprime.local</b>(공식 편집기) 오른쪽 아래 <b>리모컨</b> 단추</li>' +
-      '<li>위 줄: 신호 순서대로 블록, <b>+</b> = 빈 칸 · 블록 누름 → 값 (슬라이더, −/+ 한 단계, 값 숫자를 누르면 직접 입력)</li>' +
+      '<li>위 줄: 신호 순서대로 블록, <b>+</b> = 빈 칸 · 블록 누름 → 값 (슬라이더, −/+ 한 단계, 값 숫자를 누르면 직접 입력) · 블록 값은 모든 Scene에 같이 바뀜</li>' +
+      '<li>둘째 줄: <b>Scene</b> 단추 (A1 CLEAN처럼, • = 지금 Scene) · 누름 → 그 Scene 표: 블록마다 <b>켬·끔·그대로</b>, <b>앰프 A/B</b>, 불러올 프리셋 · TST 복사본에서 바꾸고 <b>부르기</b>로 듣기 → <b>저장</b>해야 기기에 남음 · Scene마다 다른 값은 같은 블록을 빈 칸에 <b>하나 더</b> 넣고 Scene마다 하나만 켬 · Scene 음량은 그 Scene에서만 켜는 EQ·Volume 블록</li>' +
       '<li>곡 Rig에서는 읽기만 → <b>복사본 만들기</b> → 이름 입력 (<b>TST-곡이름</b>이 채워져 있음, TST- 뒤 영문·숫자 20자까지) → 그 복사본이 열림 → 바꾸기 → <b>저장</b> (이 복사본에 덮어씀)</li>' +
       '<li>판을 남기려면 <b>새 이름으로 저장</b> (TST-이름-2가 채워져 있음, 이름은 바꿀 수 있음) → 새 복사본이 열림 · 이전 복사본에는 쓰지 않음 (그대로 남는지는 기기 확인 전) · 다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기</li></ol>' +
-      '<p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · 홈 화면 아이콘(웹 앱)으로 열면 확장이 돌지 않을 수 있음 · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → 아래 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · Rig 바꾸기·Scene은 기기에서</p></div>' +
+      '<p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · 홈 화면 아이콘(웹 앱)으로 열면 확장이 돌지 않을 수 있음 · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → 아래 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · Rig 바꾸기·스위치를 Scene으로 정하기(Hardware Assign)는 기기에서</p></div>' +
       '<div class="card"><h3>안전</h3><ul class="small">' +
       '<li>곡 Rig는 바뀌지 않음: 값·블록·저장은 이름이 TST-로 시작하는 Rig에서만 · 쓰는 동안 2초마다, 저장 전에는 매번 지금 Rig를 다시 읽고, 기기에서 Rig를 바꿨으면 멈추고 화면을 다시 읽음</li>' +
       '<li>새 Rig 이름은 TST-로 시작하고 기기에 없는 이름만 (이미 있는 이름이면 막음) · 저장은 지금 열린 TST Rig에만 덮어씀</li>' +
-      '<li>기기에 쓰는 것: 블록 값, 블록 넣기·빼기, 복사, 저장, 새 이름으로 저장 · Rig 불러오기·지우기·이름 바꾸기·기기 설정은 하지 않음 · 복사와 저장은 먼저 물음</li>' +
+      '<li>기기에 쓰는 것: 블록 값, 블록 넣기·빼기, Scene 켬/끔·앰프 A/B·부르기, 복사, 저장, 새 이름으로 저장 · Rig 불러오기·지우기·이름 바꾸기·스위치 모드·블록 프리셋·기기 설정은 하지 않음 · 복사와 저장은 먼저 물음 · Scene 표는 쓰기 직전에 칸을 다시 읽어 블록이 바뀌었으면 쓰지 않음</li>' +
       '<li>요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음)</li>' +
       '<li>곡선을 모르는 값은 기기 단위 대신 위치(%)만 · 기기에서 직접 바꾼 값은 <b>다시 읽기</b>, 리모컨을 다시 열기, 화면으로 돌아오기 때 다시 읽음 · 8초 동안 답이 없으면 연결 안 됨으로 알림</li></ul></div>' +
       '<details class="card rembm"><summary><b>Userscripts 없이: 책갈피</b></summary><ol class="snd-ol">' +
@@ -7085,7 +7086,7 @@
       '<div class="row"><button type="button" class="btn pri" data-remcopy="short">책갈피 코드 복사</button><span id="remmsg-short" class="small" role="status"></span></div>' +
       '<details style="margin-top:6px"><summary class="small">코드 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="remshort" class="entry mono" readonly aria-label="책갈피 코드">' + esc(R.short || '') + '</textarea></details>' +
       '<p class="small mut">책갈피는 누를 때마다 GitHub Pages에서 스크립트를 받음 (인터넷 필요)</p></details>' +
-      '<div class="row" style="margin-top:12px"><a class="btn" href="' + H('diag', 'item', 'H-16') + '">H-16 첫 실기 기록</a></div>';
+      '<div class="row" style="margin-top:12px"><a class="btn" href="' + H('diag', 'item', 'H-16') + '">H-16 첫 실기 기록</a><a class="btn" href="' + H('diag', 'item', 'H-41') + '">H-41 Scene 실기 확인</a></div>';
   };
 
   // ------------------------------------------------------------ chrome: header title, accessory, scroll
