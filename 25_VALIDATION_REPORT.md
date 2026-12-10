@@ -476,7 +476,7 @@
 | H-04 | 04 문서 E01~E16 진단 실행·기록 | 04 |
 | H-05 | Para EQ Type1 "12dB" = 하이패스 여부, 블록 EQ Quality 방향 | 10 |
 | H-06 | 켜진 Scene 재입력 동작 | 15 R7 |
-| H-07 | Scene의 Doubling Switch만으로 앰프·캐비닛 A/B가 함께 바뀌는지, 전환 끊김 · 4.0.0 노트는 "풋스위치 또는 Scene"으로 전환 가능 [공식 S05], 매뉴얼 4.1.4는 풋스위치 할당만 기재 · YOU(v0.21.3): Scene Editor에서 A1 = A, A2·A3·B1 = B로 지정한 뒤 FS1→FS2에서 앰프가 82 LEAD 800으로 바뀌는지 | 15·19 |
+| H-07 | Scene의 Doubling Switch만으로 앰프·캐비닛 A/B가 함께 바뀌는지, 전환 끊김 · 4.0.0 노트는 "풋스위치 또는 Scene"으로 전환 가능 [공식 S05], 매뉴얼 4.1.4는 풋스위치 할당만 기재 · YOU(v0.21.3, v0.21.6부터 Scene 3개): Scene Editor에서 A1 = A, A2·A3 = B로 지정한 뒤 FS1→FS2에서 앰프가 82 LEAD 800으로 바뀌는지 | 15·19 |
 | H-08 | Scene 블록 Preset 로드 시 끊김 | 15 |
 | H-09 | Auto-Engage와 Scene Off 우선순위 | 16 X-02 |
 | H-10 | Range 최소·최대·역방향 | 16 X-01 |

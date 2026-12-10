@@ -3074,6 +3074,32 @@ def w35(browser, kw):
     ctx.close()
 
 
+def dull_wav(secs=10.0, rate=44100):
+    """v0.22.1: a dark mono take (plucked notes, harmonics falling as 1/h^2) for a 'the original is brighter' verdict."""
+    import io, wave, struct, math
+    key = ("dull", secs, rate)
+    if key in _TONE:
+        return _TONE[key]
+    n = int(secs * rate)
+    L = [0.0] * n
+    for k in range(int(secs / 0.4)):
+        i0, f0 = int(k * 0.4 * rate), (220, 247, 262, 294, 330)[k % 5]
+        for i in range(i0, min(n, i0 + int(0.38 * rate))):
+            t = (i - i0) / rate
+            env = min(1, (i - i0) / 80) * 10 ** (-t)
+            L[i] += 0.2 * env * sum(math.sin(2 * math.pi * f0 * h * t) / (h * h) for h in range(1, 25))
+    m = max(abs(v) for v in L) or 1
+    b = io.BytesIO()
+    w = wave.open(b, "wb")
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(rate)
+    w.writeframes(b"".join(struct.pack("<h", int(v / m * 30000)) for v in L))
+    w.close()
+    _TONE[key] = b.getvalue()
+    return _TONE[key]
+
+
 def synth_wav(name, secs=8.0, rate=44100, notes=None, attack_ms=2.0, decay_db=30.0, stereo=None, lead=0.0, trem=0.0, seed=1):
     """v0.21.0 synthetic takes for the tone analyzer: plucked notes (3 harmonics, linear attack, exponential decay
     in dB/s) at the given start times, or a steady tone with tremolo depth trem (dB); stereo: None = mono,
@@ -3253,6 +3279,33 @@ def w37(browser, kw):
     out = page.input_value("#tcout")
     ok("밴드 4는 고역 차단(Type4 12dB): Freq4 4500 →" in out and "Freq4 4500 Hz →" in out and "Type4 Shelf" not in out and "Type4 Peak" not in out,
        "W37 ANNIE low-pass band 4 stays a filter, only its corner moves: %r" % [l for l in out.splitlines() if "Freq4" in l or "Type4" in l])
+    # v0.22.1 (merge review): YOU A2 DRIVE plays the amp's B side (82 LEAD 800): the Treble candidate starts from B's 55,
+    # says B, touches only the scenes on B (A3 LEAD), and the TST .rig changes Treble2 while the clean A side stays 45
+    go(page, "#rig--YOU--check")
+    page.wait_for_selector("#tcref", state="attached", timeout=5000)
+    page.select_option("#tcref", "target")
+    page.wait_for_timeout(150)
+    page.select_option("#tcsc", "A2 DRIVE")
+    page.wait_for_timeout(150)
+    page.select_option("#tcst", "1")
+    page.wait_for_timeout(100)
+    page.set_input_files("#tcb", files=[{"name": "you_dull.wav", "mimeType": "audio/wav", "buffer": dull_wav()}])
+    page.wait_for_selector("#tcout", state="attached", timeout=30000)
+    page.wait_for_function("() => /Treble/.test((document.getElementById('tcout') || {}).value || '')", timeout=15000)
+    out = page.input_value("#tcout")
+    tl = [l for l in out.splitlines() if "Treble" in l]
+    ok(any("4 Amp B쪽 Treble 55 → 65" in l and "다른 Scene에도 걸림: A3 LEAD" in l for l in tl) and not any("Treble 45" in l for l in tl),
+       "W37 YOU A2 DRIVE (amp B): Treble 55 → 65 on the B side, shared with A3 LEAD only (%r)" % tl)
+    P = json.loads(page.input_value("#tcpatch"))
+    ch = [c for c in P["changes"] if c.get("param") == "Treble"]
+    ok(ch and ch[0]["from"] == 55 and ch[0]["to"] == 65 and ch[0].get("side") == "B" and ch[0]["affectsScenes"] == ["A3 LEAD"],
+       "W37 rigpatch Treble change carries side B, from 55, A3 LEAD (%r)" % ch)
+    with page.expect_download() as dl:
+        page.click("[data-tcrig]")
+    f = rig_open(open(dl.value.path(), encoding="utf-8").read())
+    amp = f["patch"]["children"].get(f["chain"][3], {}).get("children", {})
+    ok(f["chain"][3] == "Amp" and amp.get("Treble", {}).get("value") == 45 and amp.get("Treble2", {}).get("value") == 65,
+       "W37 TST-YOU.rig: A Treble stays 45, B Treble2 becomes 65 (%r, %r)" % (amp.get("Treble"), amp.get("Treble2")))
     ok(not errs, "W37 page errors: %s" % errs[:3])
     ctx.close()
 
@@ -3364,6 +3417,52 @@ def dev_make(st, slot):
         st["objs"][dev_obj_name(st["chain"], slot, types).replace(" ", "_")] = {"meta": {"type": "object", "properties": json.loads(json.dumps(meta))}, "props": dict(props)}
 
 
+def dev_fs(st, scenes, last=0, base=0, modes=None, effects=True, two=(), dbl=None, presets=None):
+    """/Evil/Engine/FootSwitch as S166 describes it for Flex Prime 5.2 (v0.23.0): switch n = 1~6, ModeNew<n> 2 = Scene,
+    UserFootSwitchText<n>, per-slot Scene<n>_<i>_Mode (0 no change, 1 on, 2 off) and the read-only _Effect name
+    (index from `base`: the doc does not say 0 or 1), SceneDoubleSwitch<n> (0/1/2 = no change/A/B),
+    Scene<n>Slot<k>Preset, LastScene (0-based). `scenes` maps switch → text; `modes` maps switch → {slot: mode}."""
+    p = {"LastScene": last, "LastSceneState": 0, "AnySwitchDoubling": False}
+    for n in range(1, 7):
+        p["ModeNew%d" % n] = 2 if n in scenes else 0
+        p["UserFootSwitchText%d" % n] = scenes.get(n, "FS%d" % n)
+        p["SceneNumberOfStates%d" % n] = 2 if n in two else 1
+        p["SceneState%d" % n] = 0
+        p["SceneDoubleSwitch%d" % n] = (dbl or {}).get(n, 0)
+        p["ScenePathSwitch%d" % n] = 0
+        p["Module%d" % n] = 0
+        p["Operation%d" % n] = 0
+        for s in range(1, 15):
+            p["Scene%d_%d_Mode" % (n, s - 1 + base)] = (modes or {}).get(n, {}).get(s, 0)
+            p["State2Scene%d_%d_Mode" % (n, s - 1 + base)] = 0
+            p["Scene%dSlot%dPreset" % (n, s)] = (presets or {}).get((n, s), "No Preset")
+    st["fs"] = {"props": p, "base": base, "effects": effects}
+    return st
+
+
+def dev_fs_props(st):
+    """FootSwitch values as the device would answer now: the _Effect names follow the chain."""
+    fs = st["fs"]
+    p = dict(fs["props"])
+    types = st.get("types") or DEV_TYPES
+    if fs["effects"]:
+        for n in range(1, 7):
+            for s in range(1, 15):
+                p["Scene%d_%d_Effect" % (n, s - 1 + fs["base"])] = fs["effects"](s) if callable(fs["effects"]) else types[st["chain"][s - 1]]
+    return p
+
+
+def dev_fire(st, n):
+    """SceneActive<n> = true: the scene's slot states go onto the blocks, LastScene follows (S166)."""
+    fs = st["fs"]
+    for s in range(1, 15):
+        m = fs["props"]["Scene%d_%d_Mode" % (n, s - 1 + fs["base"])]
+        obj = st["objs"].get(dev_obj_name(st["chain"], s, st.get("types")).replace(" ", "_"))
+        if obj and m in (1, 2):
+            obj["props"]["On"] = m == 1
+    fs["props"]["LastScene"] = n - 1
+
+
 def mock_dev(ctx, st):
     """A stand-in for the Flex Prime's Remote API (S166 docs/api.md, MIT; Flex Prime 5.2): object-properties GET/PUT,
     object-meta GET, object-method POST, no auth, no CORS. It keeps state, so a value written is read back."""
@@ -3401,6 +3500,17 @@ def mock_dev(ctx, st):
                     props = {"ModuleType%d" % (i + 1): v for i, v in enumerate(st["chain"])}
                     props["Routing"] = "S"
                     target = {"props": props, "meta": {"type": "object", "properties": {}}}
+                elif obj == "/Evil/Engine/FootSwitch" and st.get("fs"):
+                    if req.method == "PUT" and kind == "props":
+                        vals = json.loads(body or "{}")
+                        for k, v in vals.items():
+                            m = re.match(r"^SceneActive([1-6])$", k)
+                            if m and v is True:
+                                dev_fire(st, int(m.group(1)))
+                            elif not m:
+                                st["fs"]["props"][k] = v
+                        return js({})
+                    target = {"props": dev_fs_props(st), "meta": {"type": "object", "properties": {}}}
                 elif obj.startswith("/Evil/Engine/Patch/") and obj[len("/Evil/Engine/Patch/"):] in st["objs"]:
                     target = st["objs"][obj[len("/Evil/Engine/Patch/"):]]
                 else:

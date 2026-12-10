@@ -161,6 +161,55 @@
 - 이 판에서 정한 것 (틀리면 H-16에서 고침): 블록 넣기·빼기는 `PUT Chain ModuleType<n>` [S166] (설계 5번의 '공식 편집기와 같은 메서드'는 점검 은퇴로 알 수 없음 → TST 복사본에서만, Scene·풋스위치 배정이 어긋나는지 H-16) · 블록 켜짐 = `On` [추론: .rig 블록 노드] · Rig 목록 = `/Evil/API/Rigs`에서 `loadedName`이 든 글자 배열 (실기: `RigNames`·`AllRigNames`) · `saveRig` 인자 없음 (실기: 동작, 열린 Rig에 덮어씀) · 빈 칸 번호 = ModuleTypes의 빈 이름(`Empty Slot`) [추론] · object-meta는 JSON 스키마 꼴(`properties`·`minimum`·`maximum`·`x-options`), 단위는 `x-options.unit`이 있을 때만 [추론]
 - 아래 '설계'는 v0.17.1 계획: 바뀐 것은 전달(점검 책갈피 → Userscripts), 첫 화면(가벼운 주소), Rig 불러오기·새 Rig(이번 판 밖), 복사본 이름 겹침(묻지 않고 -2)
 
+### Scene 판 (v0.23.0 설계, 2026-12-10)
+
+- 사용자 (6.5장): "씬마다의 음량, 톤, 같은 이펙터지만 설정을 다 다르게" · "리모컨에 잘 반영" → 처음 설계의 (가) 'Scene은 발로'를 넓힘 · "씬별 조작 리모컨 작업 진행해줘" (2026-12-10)
+- 기기 API: `/Evil/Engine/FootSwitch` 한 객체, 스위치 n = 1~6 (1~3 Bank A, 4~6 Bank B) [S166 Flex Prime 5.2 관찰, S12 Core 5.0.1]
+
+| 키 | 뜻 |
+|---|---|
+| `ModeNew<n>` | 0 Toggle · 1 Hold · 2 Scene |
+| `UserFootSwitchText<n>` | 스위치 글자 |
+| `Scene<n>_<칸>_Mode` | 0 그대로 · 1 켬 · 2 끔 (칸 번호가 0부터인지 1부터인지는 문서에 없음) |
+| `Scene<n>_<칸>_Effect` | 그 칸의 블록 이름 (읽기만) |
+| `SceneDoubleSwitch<n>` | 앰프 A/B: 0 그대로 · 1 A · 2 B |
+| `Scene<n>Slot<칸>Preset` | Scene이 불러올 블록 프리셋 이름, `No Preset` = 안 바꿈 |
+| `SceneActive<n>` | true를 쓰면 그 Scene을 부름 |
+| `LastScene` | 지금 Scene (0부터) |
+| `SceneNumberOfStates<n>`·`SceneState<n>`·`State2…` | 두 상태 Scene |
+
+- 주의 [S166]: Scene 내용은 Rig 저장 뒤에 남음 · 값 쓰기는 `dirty`를 켜지 않음 · 지금 뱅크(A/B)를 알려 주는 키 없음 · Flex Prime에서 두 상태 Scene을 부르면 둘째 상태가 안 걸린 기록 · 블록 프리셋 메서드(`blockPresets`·`loadBlockPreset`·`createPreset` 등, `/Evil/API/Blocks`)는 Core 5.0.1 기록뿐 [S12]
+- 블록 값은 Scene마다 따로 저장되지 않음 [공식 S01, 15 문서] → Scene마다 같은 이펙터를 다르게 하는 길은 둘: 기기 방식인 블록 프리셋(6.5장), 또는 같은 블록을 하나 더 두고 Scene마다 하나만 켬 (저장소 Rig가 이미 쓰는 방식: ANNIE A3에서만 켜는 Graphic EQ +1 dB, 15 문서 2장)
+
+| 방식 | 장점 | 단점 | 판단 |
+|---|---|---|---|
+| 같은 블록 하나 더 (Scene마다 하나만 켬) | 값이 모두 Rig 안 · 켜고 끄기라 프리셋 불러올 때의 끊김(H-08) 없음 · 이미 동작하는 블록 넣기·값 쓰기에 Scene 켬/끔만 더함 | DSP를 더 씀 · 바로 옆 칸이 비어야 함 | **선택** |
+| 블록 프리셋 (Scene이 프리셋을 불러옴) | 기기 Scene Editor 방식, DSP 그대로 | 프리셋 저장은 Rig 밖 기기 프리셋 목록에 씀(새 쓰기 종류) · Flex Prime에서 메서드 미확인 · 끊김 H-08·* 표시 H-28 | 이번에는 불러올 프리셋 이름만 보임, 고르기·저장은 실기 확인 뒤 |
+| Scene 표 보기만 | 위험 없음 | 요구(고치기)를 못 채움 | 곡 Rig에서만 |
+
+```
+┌ Flex Rig 리모컨           저장 ┐
+│ TST-YOU · 연결됨 30ms           │
+│ [Gate][Comp][Amp][Cab][+]       │ ← 칸
+│ [A1 CLEAN][A2 DRIVE •][A3 LEAD] │ ← • 지금 Scene
+├────────────────────────────────┤
+│ A2 DRIVE · 지금 Scene           │
+│ 앰프 A/B    [그대로][A][B]        │
+│ 1 Noise Gate [켬][끔][그대로]     │
+│ 3 Amp        [켬][끔][그대로]     │
+│   불러올 프리셋: Crunch           │
+└────────────────────────────────┘
+```
+
+- 읽기 (모든 Rig): 처음 읽을 때·다시 읽기 때 FootSwitch도 읽음 · Scene 스위치(`ModeNew` 2)만 단추로, 이름 = 뱅크(A/B)·번호 + 스위치 글자 · 지금 Scene = `LastScene` + 1 · FootSwitch를 못 읽으면 Scene 줄 없이 지금처럼
+- 칸 대응: `_Effect` 이름과 체인 칸 이름을 0부터·1부터 두 가지로 맞춰 블록이 있는 칸이 모두 맞는 쪽 · 어느 쪽도 다 맞지 않거나 이름 키가 없으면 Scene 표는 '칸 대응 확인 못 함' 읽기만 · 빈 칸은 표에서 뺌
+- 곡 Rig: Scene 단추 = 그 Scene 표 보기만 (부르지 않음, 쓰기 없음)
+- TST Rig: Scene 단추 = 그 Scene을 부름(`SceneActive<n>` true) + 표 · 켬/끔/그대로·앰프 A/B를 누르면 그 키 하나만 씀 → 지금 Scene이면 다시 불러 소리에 반영 → FootSwitch·열린 블록 다시 읽음 · 상태 줄 '저장해야 남음'
+- 블록 판 한 줄: 'Scene: A1 켬 · A2 끔 · A3 그대로 · 값은 모든 Scene에 같이 바뀜'
+- **이 Scene용으로 하나 더** (TST, 지금 Scene에서 켜진 블록이 다른 Scene에서도 켜져 있을 때): 바로 옆 빈 칸(오른쪽 먼저, 그다음 왼쪽)에 같은 블록 넣기 → 원래 블록 값 복사(한 번에) → 지금 Scene: 원래 끔·새 블록 켬, 다른 Scene: 새 블록 끔 → 지금 Scene 다시 부름 → 새 블록 판 · 옆 칸이 비어 있지 않으면 알림 · 이 Scene에서만 켜진 블록은 단추 대신 '이 Scene에서만 켜짐: 값을 바꿔도 다른 Scene은 그대로'
+- 안전 (W38): FootSwitch 쓰기도 TST Rig·2초 관문·8초 끊기 그대로 · 키는 `Scene<n>_<칸>_Mode`(0·1·2)·`SceneDoubleSwitch<n>`(0·1·2)·`SceneActive<n>`(true)만, n은 마지막으로 읽은 Scene 스위치, 칸은 읽은 키에 있는 번호 · `ModeNew`·`SceneNumberOfStates`·`SceneState`·`State2…`·스위치 글자·프리셋·`LastScene`·Scene 메서드(`createNewSceneState` 등)는 쓰지 않음 (스위치 모드는 건드리지 않음: Scene 단추를 다시 누르면 Scene이 지워진 H-40) · 두 상태 Scene은 첫 상태만 보이고 고침
+- 실기 확인 (H-41): Scene 부르기·켬/끔·앰프 A/B가 기기 화면과 맞는지, 칸 번호, Bank A에서 Bank B Scene을 부를 때, 저장 뒤 다시 불러와 남는지, 하나 더 만든 블록의 소리·DSP
+
 ### 목적 (사용자, 2026-12-07)
 
 - "이펙터 추가 및 세밀하게 조정하는 것 등을 모바일에서 바로바로 쉽게" · 기기는 바닥에 두니까 폰으로 바로 설정하고 톤을 만들고 싶음
@@ -332,10 +381,10 @@
 | basis.reference | 원곡 파일 `{name, start_s, length_s, channels}` 또는 곡 목표값 `{target, src}` |
 | basis.recording · align | 내 녹음 `{name, start_s, length_s, channels}`, 맞춘 시차 `{lag, score}` (원곡 파일일 때) |
 | basis.features | 차이가 난 항목만 `{reference, mine}` (centroid, rolloff, flat, attack, decay, tail, punch, even, width, corr) |
-| changes[] | 파라미터: `{slot, block, param, from, to, unit, reason, affectsScenes, verification}` · Scene 상태: `{slot, block, scene, state: {from, to}, reason, affectsScenes, verification}` |
+| changes[] | 파라미터: `{slot, block, side, param, from, to, unit, reason, affectsScenes, verification}` (`side`는 Switch 더블링 블록만: 그 Scene이 쓰는 "A"/"B", v0.22.1) · Scene 상태: `{slot, block, scene, state: {from, to}, reason, affectsScenes, verification}` |
 | notes · status | Rig 값으로 못 맞추는 차이(연주·픽업·녹음 방식) 안내, `"HARDWARE TEST REQUIRED"` |
 
-- affectsScenes: 같은 블록을 쓰는 다른 Scene 이름. 블록 파라미터는 Scene마다 따로 저장되지 않으므로 한 Scene을 맞추면 다른 Scene도 바뀜 [공식 S01, 15 문서]
+- affectsScenes: 같은 블록을 쓰는 다른 Scene 이름 (더블링 블록은 같은 쪽 A/B를 쓰는 Scene만, v0.22.1). 블록 파라미터는 Scene마다 따로 저장되지 않으므로 한 Scene을 맞추면 다른 Scene도 바뀜 [공식 S01, 15 문서]
 - 리모컨(3.2장)이 이 파일을 받을 때 지킬 것 [설계안]: 기기 현재 값이 from과 같을 때만 보냄, 다르면 멈춤 · 되돌리기용으로 from을 남김 · Scene 상태는 해당 Scene에서만 · 보낸 뒤 사용자가 기기에서 저장
 
 ### 6.2 시험용 .rig (TST 사본)
@@ -372,4 +421,5 @@
 
 - 리모컨에서 바라는 화면 [추론: 사용자 요구를 옮긴 것]: Scene을 고르면 그 Scene의 블록 켜짐·앰프 A/B·불러올 프리셋·음량을 한 화면에서 보고 고침 → 저장 전 미리 듣기 → TST 사본에 저장 (곡 Rig는 읽기만, 3.2장 원칙 그대로)
 - 먼저 할 실기 확인: H-08(프리셋 로드 끊김), H-28(* 표시), H-40(Scene 단추 범위), 기기 API로 Scene의 블록 상태·Doubling·Preset 칸을 읽고 쓸 수 있는지
+- v0.23.0: 3.2장 **Scene 판**으로 이어받음 (기기 API의 Scene 키 [S166], Scene마다 다른 값은 같은 블록 하나 더, 블록 프리셋은 보기만)
 

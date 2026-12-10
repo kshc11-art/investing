@@ -4809,7 +4809,9 @@
     if (!d || !R || !d.scenes || !d.scenes[sc]) return { c: out, tips: tips };
     var names = Object.keys(d.scenes);
     function on(b) { return d.scenes[sc][String(b.slot)] === 'O'; }
-    function others(b) { var o = names.filter(function (n) { return n !== sc && d.scenes[n][String(b.slot)] === 'O'; }); return o.length === names.length - 1 && o.length ? ['모든 Scene'] : o; }
+    // a Switch-doubled block (amp/cab A/B) plays the side the scene picks: values, and the scenes they touch, are that side's
+    function sideIn(b, n) { return b.doubling ? (d.scenes[n].doubling === 'B' ? 'B' : 'A') : null; }
+    function others(b) { var o = names.filter(function (n) { return n !== sc && d.scenes[n][String(b.slot)] === 'O' && sideIn(b, n) === sideIn(b, sc); }); return o.length === names.length - 1 && o.length ? ['모든 Scene'] : o; }
     function blk(re, any) { return (d.blocks || []).filter(function (b) { return re.test(b.block) && (any || on(b)); }); }
     function add(b, k, from, step, why, unit) {
       if (typeof from !== 'number') return;
@@ -4817,14 +4819,14 @@
       if (unit !== 'dB') to = from + Math.round(step * s);
       if (rg) to = Math.max(rg[0], Math.min(rg[1], to));
       if (to === from) return;
-      out.push({ kind: 'param', slot: b.slot, block: b.block, param: k, from: from, to: to, unit: unit || '', why: why, also: others(b) });
+      out.push({ kind: 'param', slot: b.slot, block: b.block, side: sideIn(b, sc), param: k, from: from, to: to, unit: unit || '', why: why, also: others(b) });
     }
     function fix(b, k, v, why) {
       var cur = tcVal(b, k);
       if (cur === v) return;
       out.push({ kind: 'param', slot: b.slot, block: b.block, param: k, from: cur == null ? null : cur, to: v, unit: /^Freq/.test(k) ? 'Hz' : '', why: why, also: others(b) });
     }
-    function setting(b, k) { return (b.settings || []).filter(function (x) { return x.key === k && typeof x.value === 'number'; })[0]; }
+    function setting(b, k) { return (b.settings || []).filter(function (x) { return x.key === k && typeof x.value === 'number' && (!b.doubling || (x.side || 'A') === sideIn(b, sc)); })[0]; }
     var z = {}; TCF.forEach(function (x) { z[x.k] = tcFd(x); });
     // spectrum: the end EQ bands at the strength (the v0.19.0 lines above stay at the full difference)
     var q = tcEqs(d);
@@ -4875,7 +4877,7 @@
   function tcCandLine(c) {
     var also = c.also && c.also.length ? ' · 다른 Scene에도 걸림: ' + c.also.join(', ') : '';
     if (c.kind === 'scene') return c.slot + ' ' + c.block + ': ' + c.scene + '에서 X → O · ' + c.why;
-    return c.slot + ' ' + c.block + ' ' + c.param + ' ' + (c.from == null ? '(기본값)' : c.from + (c.unit ? ' ' + c.unit : '')) + ' → ' + c.to + (c.unit ? ' ' + c.unit : '') + ' · ' + c.why + also;
+    return c.slot + ' ' + c.block + (c.side ? ' ' + c.side + '쪽' : '') + ' ' + c.param + ' ' + (c.from == null ? '(기본값)' : c.from + (c.unit ? ' ' + c.unit : '')) + ' → ' + c.to + (c.unit ? ' ' + c.unit : '') + ' · ' + c.why + also;
   }
   // rigpatch/0.1: only what changes, with where it came from (22 doc 3.4); read by the remote later, a TST- .rig now
   function tcPatch(r) {
@@ -4885,7 +4887,7 @@
       created: new Date().toISOString(), app: (D.meta && D.meta.version) || null,
       basis: { reference: TC.ref === 'target' ? { target: TC.sc, src: ((d.toneTargets || {})[TC.sc] || {}).src || null } : src(TC.a), recording: src(TC.b), align: R.align || null,
         features: TCF.reduce(function (o, x) { var z = tcFd(x); if (z) o[x.k] = { reference: +z.a.toFixed(3), mine: +z.b.toFixed(3) }; return o; }, {}) },
-      changes: k.c.map(function (c) { var o = { slot: c.slot, block: c.block }; if (c.kind === 'scene') { o.scene = c.scene; o.state = { from: c.from, to: c.to }; } else { o.param = c.param; o.from = c.from; o.to = c.to; if (c.unit) o.unit = c.unit; } o.reason = c.why; o.affectsScenes = c.also; o.verification = 'UNVERIFIED'; return o; }),
+      changes: k.c.map(function (c) { var o = { slot: c.slot, block: c.block }; if (c.kind === 'scene') { o.scene = c.scene; o.state = { from: c.from, to: c.to }; } else { if (c.side) o.side = c.side; o.param = c.param; o.from = c.from; o.to = c.to; if (c.unit) o.unit = c.unit; } o.reason = c.why; o.affectsScenes = c.also; o.verification = 'UNVERIFIED'; return o; }),
       notes: k.tips, status: 'HARDWARE TEST REQUIRED' };
   }
   // a copy of the design with the patch applied, named TST-<rig>, for the .rig writer (the song rig stays as it is)
@@ -4897,7 +4899,7 @@
       var b = (d.blocks || []).filter(function (x) { return x.slot === c.slot; })[0];
       if (!b) return;
       if (c.state) { d.scenes[c.scene][String(c.slot)] = c.state.to; return; }
-      var st = (b.settings || []).filter(function (x) { return x.key === c.param; })[0];
+      var st = (b.settings || []).filter(function (x) { return x.key === c.param && (!c.side || (x.side || 'A') === c.side); })[0];
       if (st) { st.value = c.to; return; }
       b.params = b.params || {}; b.params[c.param] = c.to;
     });
