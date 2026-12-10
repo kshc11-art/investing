@@ -5067,7 +5067,7 @@
     if (!t || !r || !TC.res) return;
     var say = function (m) { var x = document.getElementById('tccopymsg'); if (x) x.textContent = m; };
     if (t.hasAttribute('data-tcpatch')) { var box = document.getElementById('tcpatch'); box.value = JSON.stringify(tcPatch(r), null, 1); copyText(box, say); return; }
-    var P = rigPlan(tcTst(r, tcPatch(r)));
+    var P = rigPlan(tcTst(r, tcPatch(r)), true);
     if (!P.file) { say('파일로 못 만듦: ' + (P.errors[0] || '')); return; }
     saveFile(P.fileName, P.file, 'application/octet-stream', say);
   });
@@ -6650,8 +6650,13 @@
   var RF_COL = { Compressor: 'Red', Dynamics: 'Red', Overdrive: 'Yellow', Distortion: 'Yellow', Amp: 'Yellow', Clone: 'Yellow', Eq: 'Yellow',
     Cab: 'Green', Delay: 'Green', Reverb: 'Blue', Chorus: 'Purple', Phaser: 'Purple', Vib: 'Purple', Filter: 'Purple', Synth: 'Purple', Pitch: 'Purple', Rhythmic: 'Purple' };
   var RF_SCENE = /^([AB])([1-3])(\s|$)/;
+  // blocks the AI request leaves out of its list (aiCatalog): vocal, and those that need a file on the device
+  var RF_NOAI = { g: { Vocal: 1 }, n: { 'Amp Clone': 1, 'Pedal Clone': 1, SuperClone: 1, IR: 1, 'IR (1024)': 1 } };
+  // pedal targets per mode (manual 4.6.3, 16 doc; tools/validate_rigdesign.py EXP_LIMIT) and the Auto-Engage Off Pos choices
+  var RF_EXP = { Classic: 1, Advanced: 4, 'Auto-Engage': 2 }, RF_OFFPOS = ['Toe Up', 'Toe Down', 'Stop'];
   function rfNorm(s) { return String(s).toLowerCase().replace(/[^a-z0-9+\-]+/g, ''); }
-  function rfBlock(name) { var n = RF.alias[rfNorm(name)]; return n ? { name: n, spec: RF.blocks[n] } : null; }
+  // own keys only: a name such as "constructor" is not a block
+  function rfBlock(name) { var k = rfNorm(name), n = Object.prototype.hasOwnProperty.call(RF.alias, k) ? RF.alias[k] : null; return n && RF.blocks[n] ? { name: n, spec: RF.blocks[n] } : null; }
   function rfAscii(s, max) { return String(s || '').replace(/[^\x20-\x7e]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
   function rfOpt(opts, v) { var n = rfNorm(v); for (var i = 0; i < opts.length; i++) if (rfNorm(opts[i]) === n) return i; return -1; }
   // one value as the file writes it, or the reason it cannot be written
@@ -6701,18 +6706,27 @@
   function rfNode(order, kids, noType) { var n = { childorder: order.filter(function (k) { return kids.hasOwnProperty(k); }), children: kids }; if (!noType) n.type = 'Node'; return n; }
   function rfStr(s, t) { return { string: s, type: t || 8 }; }
   // design -> { name, file, blocks, scenes, errors, manual, guess }: errors stop the file, manual = put in by hand on the device,
-  // guess = written by an inferred key or meaning, check on the device
-  function rigPlan(d) {
+  // guess = written by an inferred key or meaning, check on the device.
+  // repo = a repository design (rigs/*.rigdesign.json, gated by tools/validate_rigdesign.py): a block, key or preset the
+  // catalog lacks goes to the manual list (NAM, a Prime 5.x key). Without it (an AI answer, GPT review V01/V02) the
+  // design must stick to the request's list and every such name is an error, so no file is made from a partial design.
+  // Both: tempo, control, scene and pedal rules mirror the validator codes named below.
+  function rigPlan(d, repo) {
     var P = { errors: [], manual: [], guess: [], unknown: [], blocks: [], scenes: [], file: null };
     if (!isObj(d)) { P.errors.push('JSON 객체가 아님'); return P; }
+    var js = function (v) { return v === undefined ? '없음' : JSON.stringify(v); }, own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
     var rawName = d.rig || d.name || 'AI TONE';
     P.name = rfAscii(rawName, 24) || 'AI TONE';
     if (P.name !== String(rawName)) P.guess.push('Rig 이름은 영문·숫자 24자까지: "' + P.name + '" (한글은 기기 저장 방식 미확인)');
     if (d.path && d.path !== 'Straight') P.errors.push('경로 ' + d.path + ': 지금은 Straight(한 줄)만 파일로 만듦');
+    // E-TEMPO-MODE: no silent Current
+    var tempo = isObj(d.tempo) ? d.tempo : {}, fixed = tempo.mode === 'Fixed';
+    if (!isObj(d.tempo)) P.errors.push('tempo가 없음: {"mode":"Current"} 또는 {"mode":"Fixed","bpm":숫자}');
+    else if (tempo.mode !== 'Current' && !fixed) P.errors.push('tempo.mode = ' + js(tempo.mode) + ': Current 또는 Fixed');
     if (!Array.isArray(d.blocks) || !d.blocks.length) P.errors.push('blocks 목록이 없음');
-    var bySlot = {}, seen = {}, chain = [];
+    var bySlot = Object.create(null), seen = {}, chain = [];
     for (var s = 0; s < 14; s++) chain.push('Empty Slot');
-    var presets = {};
+    var presets = Object.create(null);
     (D.presets || []).forEach(function (x) { presets[x.name] = x; });
     var patchKids = {}, patchOrder = ['Chain', 'Rig', 'Input', 'Output', 'Mix'];
     (Array.isArray(d.blocks) ? d.blocks : []).slice().sort(function (x, y) { return (x && x.slot) - (y && y.slot); }).forEach(function (b) {
@@ -6720,14 +6734,23 @@
       var sl = b.slot, tag = '슬롯 ' + sl + ' ' + (b.block || '?');
       if (typeof sl !== 'number' || sl % 1 || sl < 1 || sl > 14) { P.errors.push(tag + ': slot은 1~14 정수'); return; }
       if (bySlot[sl]) { P.errors.push(tag + ': 같은 slot이 두 번'); return; }
-      var cb = rfBlock(b.block || '');
-      if (!cb) { P.manual.push(tag + ': 블록 목록에 없는 이름 → 기기에서 직접 넣기 (NAM·Graphic Bass EQ 등)'); bySlot[sl] = { slot: sl, block: b.block, skip: true }; return; }
+      // E-CONTROL: an unknown control was read as scene
+      if (b.control != null && b.control !== 'scene' && b.control !== 'manual' && b.control !== 'auto-engage') P.errors.push(tag + ': control ' + js(b.control) + ': scene·manual·auto-engage 중 하나');
+      // E-NAME: the slot stays known to the scenes either way
+      var cb = rfBlock(b.block || ''), noai = cb && !repo && (RF_NOAI.g[cb.spec.g] || RF_NOAI.n[cb.name]);
+      if (!cb || noai) {
+        bySlot[sl] = { slot: sl, block: b.block, skip: true };
+        if (repo) P.manual.push(tag + ': 블록 목록에 없는 이름 → 기기에서 직접 넣기 (NAM·Graphic Bass EQ 등)');
+        else P.errors.push(tag + ': ' + (noai ? '요청문 목록 밖 블록 (보컬·클론·IR)' : '블록 목록에 없는 이름'));
+        return;
+      }
       seen[cb.name] = (seen[cb.name] || 0) + 1;
-      var inst = cb.name + (seen[cb.name] > 1 ? ' ' + seen[cb.name] : ''), sp = {}, vals = {};
+      var inst = cb.name + (seen[cb.name] > 1 ? ' ' + seen[cb.name] : ''), sp = Object.create(null), vals = {};
       cb.spec.p.forEach(function (p) { sp[p[0]] = p; });
       function put(k, v) {
         // a key the catalog (dumped from a Core) lacks: a repo design may name a Prime 5.x key, so it is left
-        // for the device; an AI answer must stick to the catalog (aiCheck treats these as errors)
+        // for the device; an AI answer must stick to the catalog
+        if (!sp[k] && !repo) { P.errors.push(tag + ': 파라미터 ' + k + '는 블록 목록에 없음'); return; }
         if (!sp[k]) { P.unknown.push(tag + ': 파라미터 ' + k + '는 블록 목록에 없음'); P.manual.push(tag + ': ' + k + ' ' + JSON.stringify(v) + ' (블록 목록에 없는 키 → 기기에서 직접)'); return; }
         var e = rfEntry(sp[k], v);
         if (typeof e === 'string') { P.errors.push(tag + ' ' + k + ' = ' + JSON.stringify(v) + ': ' + e); return; }
@@ -6735,7 +6758,7 @@
         if (/_Synced\d?$/.test(k)) P.guess.push(tag + ': ' + k + ' ' + e.string + ' (박자 값 저장 방식은 샘플에 없음 [추론] · 기기에서 박자 확인)');
       }
       var pre = b.preset ? presets[b.preset] : null;
-      if (b.preset && !pre) P.manual.push(tag + ': 프리셋 ' + b.preset + '를 찾지 못함 → 값만 넣음');
+      if (b.preset && !pre) { if (repo) P.manual.push(tag + ': 프리셋 ' + b.preset + '를 찾지 못함 → 값만 넣음'); else P.errors.push(tag + ': 프리셋 ' + b.preset + '를 찾지 못함'); }
       if (pre) Object.keys(pre.params || {}).forEach(function (k) { put(k, pre.params[k]); });
       var prm = isObj(b.params) ? b.params : {};
       Object.keys(prm).forEach(function (k) { put(k, prm[k]); });
@@ -6743,6 +6766,7 @@
       if (dbl) { put('Doubling', true); put('DoubleMode', 'Switch'); }
       [['model', 'Type'], ['modelB', 'Type2'], ['cab', 'CabType'], ['cabB', 'CabType2'], ['mic', 'MicType'], ['micB', 'MicType2']].forEach(function (m) {
         if (b[m[0]] == null) return;
+        if (!sp[m[1]] && !repo) { P.errors.push(tag + ': ' + m[0] + ' 칸은 이 블록에 없음'); return; } // E-FIELD-PLACE
         if (!sp[m[1]]) { P.manual.push(tag + ': ' + m[0] + ' ' + b[m[0]] + ' → 기기에서 고르기'); return; }
         put(m[1], b[m[0]]);
       });
@@ -6782,11 +6806,20 @@
       if (!m || !isObj(st)) { P.errors.push('Scene "' + n + '": 이름은 A1~A3 또는 B1~B3로 시작'); return; }
       var i = (m[1] === 'A' ? 0 : 3) + Number(m[2]) - 1, states = [];
       if (fs[i]) { P.errors.push('Scene "' + n + '": ' + m[1] + m[2] + ' 자리가 두 번'); return; }
+      // E-SCENE-KEY: a key for a slot without a block was dropped without a word
+      Object.keys(st).forEach(function (k) {
+        if (k !== 'doubling' && k !== 'path' && !(bySlot[k] && String(bySlot[k].slot) === k)) P.errors.push('Scene "' + n + '" 키 "' + k + '": 블록이 있는 슬롯 번호·doubling·path만');
+      });
+      // E-R2/E-R3: each block slot is written in each scene ("-" written is allowed and shown as kept);
+      // a slot left out was written as No Change
+      var miss = [];
       for (var q = 1; q <= 14; q++) {
         var v = st[String(q)];
         if (v != null && v !== 'O' && v !== 'X' && v !== '-') P.errors.push('Scene "' + n + '" 슬롯 ' + q + ': O·X·- 중 하나');
+        if (bySlot[q] && v == null) miss.push(q);
         states.push(bySlot[q] && !bySlot[q].skip ? (v === 'O' ? 1 : (v === 'X' ? 2 : 0)) : 0);
       }
+      if (miss.length) P.errors.push('Scene "' + n + '": 슬롯 ' + miss.join(', ') + ' 누락 (O·X·- 중 하나)');
       // v0.21.5: the scene's amp/cab side goes into SceneDoubleSwitchN as the option name "A"/"B" (Scene Editor shows
       // A / B / No Change; the samples only had "No Change") [추론] - listed as a guess with the manual way as fallback
       var dbl = st.doubling === 'A' || st.doubling === 'B' ? st.doubling : null;
@@ -6798,8 +6831,11 @@
       P.scenes.push({ name: n, fs: i + 1, text: label, raw: st });
     });
     P.scenes.sort(function (x, y) { return x.fs - y.fs; });
-    var saved = scenes[d.savedScene] || (P.scenes[0] && P.scenes[0].raw) || {};
-    if (d.savedScene && !scenes[d.savedScene]) P.errors.push('savedScene "' + d.savedScene + '"가 scenes에 없음');
+    var hasSaved = d.savedScene != null && own(scenes, d.savedScene);
+    var saved = (hasSaved && scenes[d.savedScene]) || (P.scenes[0] && P.scenes[0].raw) || {};
+    if (d.savedScene && !hasSaved) P.errors.push('savedScene "' + d.savedScene + '"가 scenes에 없음');
+    // nothing the file can hold (every block left for the device): no empty .rig
+    if (!P.blocks.length && !P.errors.length) P.errors.push('파일에 넣을 블록이 없음');
     if (P.errors.length) return P;
     // blocks: On = the saved scene ('-' and auto-engage start Off)
     P.blocks.forEach(function (x) {
@@ -6813,9 +6849,16 @@
       patchKids[x.inst] = rfNode(order, kids);
       patchOrder.push(x.inst);
     });
-    var tempo = isObj(d.tempo) ? d.tempo : {}, fixed = tempo.mode === 'Fixed';
     if (fixed && !(typeof tempo.bpm === 'number' && tempo.bpm >= 30 && tempo.bpm <= 300)) { P.errors.push('tempo.bpm = ' + JSON.stringify(tempo.bpm) + ': Fixed면 30~300 숫자여야 함'); return P; }
-    var ex = isObj(d.expression) ? d.expression : null;
+    // E-EXP-TYPE / E-EXP: the mode was written to PedalMode as given, other pedal names were dropped
+    var ex = isObj(d.expression) ? d.expression : null, exMode = ex && own(RF_EXP, ex.mode) ? ex.mode : null;
+    if (d.expression != null && !ex) P.errors.push('expression은 객체여야 함');
+    if (ex && Object.keys(ex).length) {
+      if (!exMode) P.errors.push('페달 모드 ' + js(ex.mode) + ': Classic·Advanced·Auto-Engage 중 하나');
+      if (ex.savedPedal != null && ex.savedPedal !== 'A' && ex.savedPedal !== 'B') P.errors.push('savedPedal ' + js(ex.savedPedal) + ': A 또는 B');
+      if (ex.pedals != null && !isObj(ex.pedals)) P.errors.push('expression.pedals는 객체여야 함');
+      Object.keys(isObj(ex.pedals) ? ex.pedals : {}).forEach(function (k) { if (k !== 'A' && k !== 'B') P.errors.push('페달 ' + k + ': A 또는 B만'); });
+    }
     patchKids.Chain = rfNode(['Routing', 'Tails', 'DoubleSwitch'].concat(chain.map(function (c, i) { return 'ModuleType' + (i + 1); }), ['Para1Level', 'Para2Level', 'Para1Pan', 'Para2Pan', 'ParaDelay', 'ParaXFade']), (function () {
       var k = { Routing: rfStr('S', 4), Tails: { state: true, type: 1 }, DoubleSwitch: { state: false, type: 1 }, Para1Level: { type: 0, value: -6 }, Para2Level: { type: 0, value: -6 }, Para1Pan: { type: 0, value: 0 }, Para2Pan: { type: 0, value: 0 }, ParaDelay: { type: 0, value: 0 }, ParaXFade: { type: 0, value: 0 } };
       chain.forEach(function (c, i) { k['ModuleType' + (i + 1)] = rfStr(c, 4); });
@@ -6826,7 +6869,7 @@
     var io = isObj(d.io) ? d.io : {};
     (Array.isArray(io.input) ? io.input : []).concat(Array.isArray(io.output) ? io.output : []).forEach(function (st) {
       if (!isObj(st) || st.value == null || st.kind === 'default') return;
-      var k = { 'Input Gain': 'InputGain', 'Gate Thrsh': 'GateThresh' }[st.label];
+      var ik = { 'Input Gain': 'InputGain', 'Gate Thrsh': 'GateThresh' }, k = own(ik, st.label) ? ik[st.label] : null;
       if (k && typeof st.value === 'number') { inK[k] = { type: 0, value: st.value }; P.guess.push('입력 ' + st.label + ' ' + st.value + ' ' + (st.unit || '') + ' → ' + k + ' [추론]'); }
       else P.manual.push('입출력 ' + st.label + ' ' + st.value + (st.unit ? ' ' + st.unit : ''));
     });
@@ -6860,15 +6903,22 @@
       k.AutoEngageMode = rfStr(cfg && cfg.offPos ? String(cfg.offPos).toUpperCase() : 'TOE UP', 4); k.AutoEngageDelay = { type: 0, value: cfg && typeof cfg.offDelay_ms === 'number' ? cfg.offDelay_ms : 0 };
       if (cfg && cfg.offPos) P.guess.push('페달 ' + (key === 'Pedal1' ? 'A' : 'B') + ' Auto-Engage Off Pos ' + cfg.offPos + ' · Off Delay ' + (cfg.offDelay_ms || 0) + ' ms [추론]');
       if (key === 'Pedal1') { o.push('PedalMode'); k.PedalMode = rfStr(ex && ex.mode ? ex.mode : 'Classic', 4); }
-      var pn = '페달 ' + (key === 'Pedal1' ? 'A' : 'B'), tg = isObj(cfg) ? cfg.targets : null;
+      var pn = '페달 ' + (key === 'Pedal1' ? 'A' : 'B'), tg = isObj(cfg) ? cfg.targets : null, lim = exMode ? RF_EXP[exMode] : 4;
+      if (cfg != null && !isObj(cfg)) P.errors.push(pn + ': {targets} 객체여야 함');
       if (tg != null && !Array.isArray(tg)) { P.errors.push(pn + ': targets는 목록이어야 함'); tg = []; }
-      (tg || []).slice(0, 4).forEach(function (t, i) {
+      // more targets than the mode takes were cut to 4 without a word (the file holds 4)
+      if (tg && tg.length > lim) P.errors.push(pn + ': 대상 ' + tg.length + '개 (' + (exMode || '파일') + ' 최대 ' + lim + '개)');
+      if (isObj(cfg) && (cfg.offPos != null || exMode === 'Auto-Engage') && rfOpt(RF_OFFPOS, cfg.offPos) < 0) P.errors.push(pn + ': offPos ' + js(cfg.offPos) + ': Toe Up·Toe Down·Stop 중 하나');
+      if (isObj(cfg) && (cfg.offDelay_ms != null || exMode === 'Auto-Engage') && !(typeof cfg.offDelay_ms === 'number' && cfg.offDelay_ms >= 0 && cfg.offDelay_ms <= 5000)) P.errors.push(pn + ': offDelay_ms ' + js(cfg.offDelay_ms) + ': 0~5000 숫자여야 함');
+      (tg || []).forEach(function (t, i) {
         if (!isObj(t)) { P.errors.push(pn + ' 대상 ' + (i + 1) + ': {slot, param, heel, toe} 객체여야 함'); return; }
         var pct = function (x) { return typeof x === 'number' && isFinite(x) && x >= 0 && x <= 100; };
         if (!pct(t.heel) || !pct(t.toe)) { P.errors.push(pn + ' 대상 ' + (i + 1) + ': heel·toe는 0~100 숫자여야 함'); return; }
         var bx = bySlot[t.slot];
-        if (!bx || bx.skip || !t.param) { P.manual.push(pn + ': 슬롯 ' + t.slot + ' ' + (t.param || '파라미터 미정') + ' ' + t.heel + '→' + t.toe + ' %'); return; }
+        if (!bx) { P.errors.push(pn + ': 슬롯 ' + t.slot + '에 블록이 없음'); return; } // E-EXP
+        if (bx.skip || !t.param) { P.manual.push(pn + ': 슬롯 ' + t.slot + ' ' + (t.param || '파라미터 미정') + ' ' + t.heel + '→' + t.toe + ' %'); return; }
         var ps = RF.blocks[bx.block].p.filter(function (p) { return p[0] === t.param; })[0];
+        if (!ps && !repo) { P.errors.push(pn + ': 슬롯 ' + t.slot + ' ' + t.param + '는 블록 목록에 없는 파라미터'); return; }
         if (!ps) { P.unknown.push(pn + ': 슬롯 ' + t.slot + ' ' + t.param + '는 블록 목록에 없는 파라미터'); P.manual.push(pn + ': 슬롯 ' + t.slot + ' ' + t.param + ' ' + t.heel + '→' + t.toe + ' % (블록 목록에 없는 키)'); return; }
         if (ps[1] === 'b' || ps[1] === 's' || ps[4]) { P.errors.push(pn + ': 슬롯 ' + t.slot + ' ' + t.param + '는 숫자 범위 파라미터가 아님'); return; }
         k['Module' + (i + 1)] = rfStr(bx.inst); k['Param' + (i + 1)] = rfStr(t.param); k['Min' + (i + 1)] = { type: 0, value: t.heel }; k['Max' + (i + 1)] = { type: 0, value: t.toe };
@@ -6940,8 +6990,8 @@
   var AICAT = null;
   function aiCatalog() {
     if (AICAT) return AICAT;
-    var skip = { Vocal: 1 }, files = { 'Amp Clone': 1, 'Pedal Clone': 1, SuperClone: 1, IR: 1, 'IR (1024)': 1 };
-    return (AICAT = Object.keys(RF.blocks).sort().filter(function (n) { return !skip[RF.blocks[n].g] && !files[n]; }).map(function (n) {
+    // the same list rigPlan holds an AI answer to (RF_NOAI)
+    return (AICAT = Object.keys(RF.blocks).sort().filter(function (n) { return !RF_NOAI.g[RF.blocks[n].g] && !RF_NOAI.n[n]; }).map(function (n) {
       var ps = RF.blocks[n].p, keys = {};
       ps.forEach(function (p) { keys[p[0]] = 1; });
       return n + ' (' + RF.blocks[n].g + '): ' + ps.filter(function (p) {
@@ -6961,10 +7011,10 @@
       '- 블록 이름·파라미터 키·선택지는 맨 아래 목록의 글자 그대로. 값은 목록 범위 안 (기기 화면 단위: dB·Hz·ms·0~100)',
       '- slot 1~14, 신호는 1 → 14 한 줄 (path "Straight"). 블록은 10개 안팎 (CPU 여유)',
       '- 앰프는 Amp 블록 params.Type(모델) + Cab 블록 CabType·MicType. 클론·IR·NAM은 기기에 파일이 있어야 해서 쓰지 않음',
-      '- Scene은 "A1 이름"~"A3 이름", "B1 이름"~"B3 이름" (이름은 영문 대문자 짧게). 블록 slot마다 "O" 켜짐 · "X" 꺼짐 · "-" 그대로',
+      '- Scene은 "A1 이름"~"A3 이름", "B1 이름"~"B3 이름" (이름은 영문 대문자 짧게). 블록 slot마다 빠짐없이 "O" 켜짐 · "X" 꺼짐 · "-" 그대로',
       '- savedScene = 처음 켜질 Scene, Scene끼리 음량이 비슷하게 (드라이브 Scene에서 Level 조정)',
       '- tempo: {"mode":"Fixed","bpm":숫자} 또는 {"mode":"Current"}',
-      '- 익스프레션 페달을 쓰면 expression: {"mode":"Classic","pedals":{"A":{"targets":[{"slot":번호,"param":"키","heel":0,"toe":100}]}}} (heel·toe는 범위의 %)',
+      '- 익스프레션 페달을 쓰면 expression: {"mode":"Classic","pedals":{"A":{"targets":[{"slot":번호,"param":"키","heel":0,"toe":100}]}}} (heel·toe는 범위의 %, 페달마다 대상 Classic 1개 · Advanced 4개까지)',
       '- 기타: Cort 싱글·험버커 / 출력: Yamaha THR-II AUX 또는 헤드폰', '',
       '형식 예',
       JSON.stringify({ schema: 'rigdesign/0.3', rig: 'WARM CLEAN', note: '설계 의도와 연주 팁', path: 'Straight', tempo: { mode: 'Current' }, savedScene: 'A1 CLEAN',
@@ -7013,7 +7063,7 @@
     var r = aiParse(text);
     UI.aiFix = '';
     if (r.err) { UI.aiMsg = esc(r.err); route(); return; }
-    var P = rigPlan(r.d), bad = P.errors.concat(P.unknown);
+    var P = rigPlan(r.d), bad = P.errors;
     if (bad.length) {
       UI.aiMsg = '<b>고칠 것 ' + bad.length + '건</b><ul>' + bad.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
       UI.aiFix = '이 Rig 설계 JSON에 아래 문제가 있습니다. 앞의 블록 목록 그대로 고쳐서 JSON 전체를 다시 주세요.\n' + bad.map(function (e) { return '- ' + e; }).join('\n');
@@ -7046,7 +7096,7 @@
       '<details style="margin-top:8px"><summary>텍스트로 복사</summary><textarea id="exportbox" class="entry mono" readonly aria-label="입력표 텍스트">' + esc(entryText(r)) + '</textarea>' +
       '<div class="row"><button type="button" class="btn" data-copy="1">복사</button></div><p id="copymsg" class="small" role="status"></p></details></div>' +
       '<details class="card snd"><summary><span class="snd-ic" aria-hidden="true">' + GICON.xfer + '</span><span class="grow"><b>파일로 보내기</b><span class="small mut">기기용 .rig 저장 · Dropbox로 넣기 (기기에서 열림 확인)</span></span></summary><div class="snd-b">' +
-      rigFileCard('rig:' + r.id, rigPlan(RF.designs[r.id])) +
+      rigFileCard('rig:' + r.id, rigPlan(RF.designs[r.id], true)) +
       '<h4>넣은 뒤 한 번: 값·Scene 대조</h4><p class="small">설계 ' + esc(String((RF.designs[r.id] || {}).version || '')) + ' · 기기에 넣은 파일이 이보다 옛 판이면 다시 저장해 Load · v0.18.0 전에 저장한 파일은 앰프 Gain이 빠져 있어 다시 저장 · ' + linkify('기기 화면의 블록 값·Scene 켜짐·스위치 글자가 이 입력표와 같은지, 같은 이름 Rig가 덮어써지는지 대화에 한 줄 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
       '<h4>폰 리모컨 (Wi-Fi)</h4><p class="snd-one">' + linkify('이 페이지에서 기기로 바로는 못 보냄(https → http 차단) · 기기 주소에서 뜨는 리모컨으로 블록 켜기·값 조정·블록 넣기 (TST 복사본에서, 22 문서 3.2)') + '</p>' +
@@ -7230,7 +7280,7 @@
     if (t.hasAttribute('data-tccopy')) { copyText($('#tcout'), function (m) { $('#tccopymsg').textContent = m; }); return; }
     if (t.hasAttribute('data-copy')) { copyText($('#exportbox'), function (m) { $('#copymsg').textContent = m; }); return; }
     if (t.hasAttribute('data-rigsave') || t.hasAttribute('data-rigshare')) {
-      var rsrc = t.getAttribute('data-rigsave') || t.getAttribute('data-rigshare'), RP = rigPlan(rigSrc(rsrc)), say = function (m) { var x = $('#rigmsg'); if (x) x.textContent = m; };
+      var rsrc = t.getAttribute('data-rigsave') || t.getAttribute('data-rigshare'), RP = rigPlan(rigSrc(rsrc), /^rig:/.test(rsrc)), say = function (m) { var x = $('#rigmsg'); if (x) x.textContent = m; };
       if (!RP.file) { say('파일로 못 만듦: 아래 목록 확인'); return; }
       if (t.hasAttribute('data-rigshare')) rigShare(RP.fileName, RP.file, say); else saveFile(RP.fileName, RP.file, 'application/octet-stream', say);
       return;

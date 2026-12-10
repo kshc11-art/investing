@@ -2928,8 +2928,9 @@ def w32(browser, kw, R):
     page.fill("#aibox", json.dumps(bad2, ensure_ascii=False))
     page.click("[data-aicheck]")
     msg = page.inner_text("#aimsg")
-    ok("고칠 것 3건" in msg and "대상 1" in msg and "heel·toe" in msg and "숫자 범위 파라미터가 아님" in msg,
-       "W32 pedal targets are checked: object, heel/toe, numeric parameter (%r)" % msg[:160])
+    # GPT review V02: a Classic pedal takes one target (16 doc, validator E-EXP); three were written as given
+    ok("고칠 것 4건" in msg and "대상 1" in msg and "heel·toe" in msg and "숫자 범위 파라미터가 아님" in msg and "대상 3개 (Classic 최대 1개)" in msg,
+       "W32 pedal targets are checked: count for the mode, object, heel/toe, numeric parameter (%r)" % msg[:200])
     # v0.18.0 review: a Gain setting that is not a number goes to the hand list (no GainA error blocking the file)
     g3 = json.loads(json.dumps(ex))
     amp_i = [i for i, b in enumerate(g3["blocks"]) if b.get("block") == "Amp"][0]
@@ -3001,6 +3002,137 @@ def w32(browser, kw, R):
     page.wait_for_timeout(200)
     ok(page.evaluate("location.hash") == "#ai" and json.loads(page.evaluate("localStorage.getItem('flexrig.aitones')")) == [], "W32 deleted")
     ok(not errs, "W32 page errors: %s" % errs[:3])
+    ctx.close()
+    w32_gpt(browser, kw, R)
+
+
+def w32_gpt(browser, kw, R):
+    """GPT review of v0.23.0, V01/V02: an AI design is checked strictly before it is stored or written. An unknown
+    block, a block outside the request's list, a scene that leaves a block slot out, an unknown tempo, control or
+    pedal mode, and more pedal targets than the mode allows stop the file (no silent drop or default); "-" written
+    in a scene stays allowed and is shown. The repository rigs keep their hand list (w32 above)."""
+    ctx = browser.new_context(accept_downloads=True, **kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    page.wait_for_timeout(200)
+    go(page, "#ai")
+    req = page.input_value("#aireq")
+    ok("빠짐없이" in req and "Classic 1개" in req and "Advanced 4개" in req,
+       "W32 GPT the request says every block slot goes in each scene and how many pedal targets a mode takes")
+    ex = json.loads(req[req.index("형식 예\n") + 5:req.index("\n\n블록 목록")])
+    none_stored = lambda: page.evaluate("localStorage.getItem('flexrig.aitones')") in (None, "[]")
+
+    def refused(d, label, *want):
+        page.fill("#aibox", json.dumps(d, ensure_ascii=False))
+        page.click("[data-aicheck]")
+        page.wait_for_timeout(150)
+        h = page.evaluate("location.hash")
+        msg = page.inner_text("#aimsg") if page.locator("#aimsg").count() else ""
+        ok(h == "#ai" and "고칠 것" in msg and all(w in msg for w in want) and none_stored(),
+           "W32 GPT %s: not stored, listed to fix (%s %r)" % (label, h, msg[:240]))
+        if h != "#ai":
+            page.click("[data-aidel]")
+            page.click("[data-aidel]")
+            page.wait_for_timeout(150)
+            go(page, "#ai")
+        return msg
+
+    def copy(**k):
+        d = json.loads(json.dumps(ex))
+        d.update(k)
+        return d
+
+    # V01 (GPT counterexample): a design whose only block is not in the block list made an empty .rig and was stored
+    v01 = {"rig": "REVIEW", "path": "Straight", "tempo": {"mode": "Current"}, "blocks": [{"slot": 1, "block": "Totally Not A Block", "params": {"test": 1}}],
+           "scenes": {"A1 CLEAN": {"1": "O"}}, "savedScene": "A1 CLEAN"}
+    refused(v01, "V01 unknown block only", "Totally Not A Block", "블록 목록에 없는 이름")
+    # the same name next to real blocks went to the hand list and the file was made without it
+    d = copy()
+    d["blocks"].append({"slot": 3, "block": "Totally Not A Block"})
+    for st in d["scenes"].values():
+        st["3"] = "O"
+    refused(d, "V01 unknown block among real ones", "슬롯 3 Totally Not A Block")
+    # a block the request leaves out (file-backed IR, clones, vocal)
+    d = copy()
+    d["blocks"].append({"slot": 4, "block": "IR", "params": {"Mix": 50}})
+    for st in d["scenes"].values():
+        st["4"] = "O"
+    refused(d, "block outside the request's list", "슬롯 4 IR", "요청문 목록 밖")
+    refused(copy(blocks=[]), "no blocks", "blocks 목록이 없음")
+    # unknown preset, model field on a block without that choice: no silent "values only" / "pick on the device"
+    d = copy()
+    d["blocks"][0]["preset"] = "NO SUCH PRESET"
+    d["blocks"][3]["model"] = "65 Black SR"
+    refused(d, "unknown preset, model on a reverb", "NO SUCH PRESET", "슬롯 12 Spring Reverb: model")
+    # V02 (GPT counterexample): unknown tempo mode and a scene that states no slot made a file
+    v02 = {"rig": "REVIEW", "path": "Straight", "tempo": {"mode": "UNKNOWN"}, "blocks": [{"slot": 1, "block": "Amp", "params": {"Type": "65 Black SR"}}],
+           "scenes": {"A1 CLEAN": {}}, "savedScene": "A1 CLEAN"}
+    refused(v02, "V02 unknown tempo mode, empty scene", "tempo.mode", "UNKNOWN", 'Scene "A1 CLEAN": 슬롯 1 누락')
+    d = copy()
+    del d["tempo"]
+    refused(d, "no tempo", "tempo가 없음")
+    # a slot left out of a scene that is not the saved one was written as No Change without a word
+    d = copy()
+    del d["scenes"]["A2 DRY"]["12"]
+    del d["scenes"]["A2 DRY"]["7"]
+    refused(d, "slots left out of a scene", 'Scene "A2 DRY": 슬롯 7, 12 누락')
+    d = copy()
+    d["scenes"]["A1 CLEAN"]["9"] = "O"
+    d["scenes"]["A1 CLEAN"]["solo"] = "X"
+    refused(d, "scene keys without a block", 'Scene "A1 CLEAN" 키 "9"', '키 "solo"')
+    d = copy()
+    d["blocks"][0]["control"] = "latch"
+    refused(d, "unknown control", "latch", "scene·manual·auto-engage")
+    # expression: the writer kept 4 targets and dropped the rest; the mode was written as given
+    tg = [{"slot": 6, "param": k, "heel": 0, "toe": 100} for k in ("Bass", "Mid", "Treble", "Master", "Presence")]
+    refused(copy(expression={"mode": "Advanced", "pedals": {"A": {"targets": tg}}}), "five Advanced targets", "페달 A: 대상 5개 (Advanced 최대 4개)")
+    refused(copy(expression={"mode": "Classic", "pedals": {"A": {"targets": tg[:2]}}}), "two Classic targets", "페달 A: 대상 2개 (Classic 최대 1개)")
+    refused(copy(expression={"mode": "Banana", "pedals": {"A": {"targets": tg[:1]}}}), "unknown pedal mode", "Banana", "Classic·Advanced·Auto-Engage")
+    refused(copy(expression={"mode": "Advanced", "savedPedal": "Z", "pedals": {"C": {"targets": tg[:1]}, "A": {"targets": [{"slot": 9, "param": "Mix", "heel": 0, "toe": 100}]}}}),
+            "pedal keys, savedPedal, target slot without a block", "savedPedal", "페달 C", "페달 A: 슬롯 9에 블록이 없음")
+    refused(copy(expression={"mode": "Auto-Engage", "pedals": {"A": {"offPos": "Sideways", "offDelay_ms": 99999, "targets": tg[:1]}, "B": {"targets": tg[1:2]}}}),
+            "Auto-Engage Off Pos and Off Delay", "Sideways", "Toe Up·Toe Down·Stop", "페달 A: offDelay_ms", "페달 B: offPos")
+    refused(copy(expression="Classic"), "expression not an object", "expression은 객체")
+    # names that are also built-in object keys were read as catalog entries: a page error, or a key written as given
+    d = copy()
+    d["blocks"].append({"slot": 5, "block": "constructor"})
+    d["blocks"][0]["params"]["toString"] = 1
+    for st in d["scenes"].values():
+        st["5"] = "X"
+    refused(d, "built-in names as block and key", "슬롯 5 constructor", "toString")
+    refused(copy(savedScene="toString"), "built-in name as savedScene", 'savedScene "toString"')
+    refused(copy(expression={"mode": "Advanced", "pedals": {"A": {"targets": [{"slot": "constructor", "param": "Mix", "heel": 0, "toe": 100}]}}}),
+            "built-in name as pedal target slot", "슬롯 constructor에 블록이 없음")
+    # "-" written in a scene stays allowed: saved, shown as kept, written as No Change (0)
+    d = copy(rig="KEEP DASH")
+    d["scenes"]["A2 DRY"]["12"] = "-"
+    page.fill("#aibox", json.dumps(d, ensure_ascii=False))
+    page.click("[data-aicheck]")
+    page.wait_for_timeout(200)
+    ok(page.evaluate("location.hash").startswith("#ai--T"), "W32 GPT a written '-' is accepted (%r)" % (page.inner_text("#aimsg")[:160] if page.locator("#aimsg").count() else ""))
+    row = page.evaluate("""() => { var r = Array.from(document.querySelectorAll('#view table.tbl tbody tr')).filter(function (x) { return x.innerText.indexOf('A2 DRY') >= 0; })[0];
+        return r ? Array.from(r.querySelectorAll('td')).map(function (c) { return c.innerText.trim(); }) : null; }""")
+    ok(row is not None and len(row) == 5 and row[4] == "−" and row[3] == "O", "W32 GPT the scene table shows the '-' as kept (%r)" % row)
+    with page.expect_download() as dl:
+        page.click("[data-rigsave]")
+    f = rig_open(open(dl.value.path(), encoding="utf-8").read())
+    ok([r[0] for r in f["scenes"][2]["rows"]][:12] == [1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0], "W32 GPT A2 DRY slot 12 written as No Change (%r)" % [r[0] for r in f["scenes"][2]["rows"]])
+    page.click("[data-aidel]")
+    page.click("[data-aidel]")
+    page.wait_for_timeout(150)
+    # a tone stored by v0.23.0 or earlier with an unknown block: its page lists the problem and cannot write the file
+    page.evaluate("t => { localStorage.setItem('flexrig.aitones', JSON.stringify([t])); }",
+                  {"id": "Told", "name": "REVIEW", "t": "2026-12-09T00:00", "d": v01})
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#ai--Told")
+    v = page.inner_text("#view")
+    ok(page.locator("[data-rigsave]").is_disabled() and "파일로 못 만듦" in v and "Totally Not A Block" in v,
+       "W32 GPT a stored tone with an unknown block: file blocked, reason shown (%r)" % v[:200])
+    page.evaluate("localStorage.removeItem('flexrig.aitones')")
+    ok(not errs, "W32 GPT page errors: %s" % errs[:3])
     ctx.close()
 
 
