@@ -145,7 +145,7 @@
     var name = S.rigs && S.rigs.loadedName, t0 = Date.now();
     if (!canWrite()) return no('lock');
     if (drag && t0 - S.gateAt < GATE_MS) return Promise.resolve();
-    return rigNow().then(function (r) {
+    return rigNow(S.ld).then(function (r) {
       var x;
       S.rigs = r || {};
       if (S.rigs.loadedName !== name) {
@@ -157,18 +157,31 @@
         x.changed = true;
         throw x;
       }
-      if (!canWrite()) { relock(); throw lockErr(); }
+      // after a failed read the lock line is already drawn: the failure message stays
+      if (!canWrite()) { if (!S.stale) relock(); throw lockErr(); }
       S.gateAt = t0;
     });
   }
-  // a rig read a write waits on: when it fails, nothing is written until the screen is read again (fail closed)
-  function rigNow() {
-    return api.get('/Evil/API/Rigs').then(null, function (e) {
+  // a rig read a write waits on: when it fails, nothing is written until the screen is read again (fail closed). A read
+  // of the screen started after it was sent (my: the read number then) is newer: this answer or failure is not used,
+  // and the write waits for that read and is not sent
+  function rigNow(my) {
+    return api.get('/Evil/API/Rigs').then(function (r) {
+      if (my !== S.ld) return older();
+      return r;
+    }, function (e) {
+      if (my !== S.ld) return older();
       S.gateAt = 0;
       S.stale = true;
       relock();
       throw e;
     });
+  }
+  function older() {
+    var x = lockErr();
+    x.old = true;
+    function stop() { throw x; }
+    return S.lp.then(stop, stop);
   }
   // a model, a chain or a scene write on the way: 저장 waits for these too
   function track(p) {
@@ -205,7 +218,13 @@
     return false;
   }
   function lockErr() { var x = new Error('lock'); x.status = -1; x.lock = true; return x; }
-  function relock() { drawLock(); status(); if (S.cur) drawBlock(S.cur.s, S.cur.meta, S.cur.v); else if (S.view) drawScene(); }
+  function relock() {
+    drawLock();
+    status();
+    if (S.cur) drawBlock(S.cur.s, S.cur.meta, S.cur.v);
+    else if (S.view) drawScene();
+    else if (S.sel && S.slots[S.sel - 1] && S.slots[S.sel - 1].empty) drawAdd(S.sel);
+  }
 
   // ------------------------------------------------------------ values: 0~1 <-> device units
   function num(x) { return typeof x === 'number' && isFinite(x) ? x : null; }
@@ -687,6 +706,8 @@
     if (e && e.changed) return;
     // stopped after a failed read: the lock line and the failure message are already on screen
     if (e && e.lock && S.stale) return;
+    // a read of the screen started while this write waited on its rig read: that read's screen decides, nothing sent
+    if (e && e.old && canWrite()) return status('다시 읽는 중이라 안 보냄 · 읽은 화면에서 다시');
     if (e && e.lock) { relock(); status('곡 Rig로 바뀜 · 쓰기 멈춤'); return; }
     if (e && e.status === 404) { status('기기에 이 블록이 없음 · 다시 읽음'); load(); return; }
     fail(e);
@@ -722,12 +743,13 @@
   // right before a chain or scene write: the chain (and the FootSwitch) read again, then the rig last (a read can take
   // seconds on Wi-Fi, and the device may load another rig meanwhile)
   function fresh(name, fsToo) {
-    var got, t0;
+    var got, t0, my = S.ld;
     if (!canWrite() || S.rigs.loadedName !== name) return no('lock');
     return Promise.all([api.get('/Evil/Engine/Patch/Chain'), fsToo ? api.get(FS) : null]).then(function (r) {
       got = r;
       t0 = Date.now();
-      return rigNow();
+      // my was taken before the chain read: a read of the screen started since is newer than that chain read too
+      return rigNow(my);
     }).then(function (rg) {
       var x, r = got;
       S.rigs = rg || {};
@@ -780,7 +802,8 @@
       status();
       // the device took the write; what it did is what the read after it shows
       now = S.scn && S.scn.cur && sceneBy(S.scn.cur);
-      el.st.textContent = x.label + (fs && fs.LastScene === n - 1 ? ' 부름' : ' 부름 보냄 · 읽은 지금 Scene: ' + (now ? now.label : '확인 못 함') + ' (요청과 다름)') +
+      // no answer to the read: the scene before the fire is not the one read
+      el.st.textContent = x.label + (fs && fs.LastScene === n - 1 ? ' 부름' : ' 부름 보냄 · 읽은 지금 Scene: ' + (!fs ? '확인 못 함' : (now ? now.label : '확인 못 함') + ' (요청과 다름)')) +
         (moved ? ' · 칸 다시 읽음' : '') + ' · ' + el.st.textContent;
     }, function (e) {
       S.busy = false;
