@@ -77,7 +77,7 @@
 |---|---|---|
 | 값 | 설계에 적힌 값만 기록, 나머지 키는 빼서 기기 기본값에 맡김 | [추론] 기기가 빠진 키를 기본값으로 채운다고 가정 (TST-RT-02 ②) |
 | 값 형식 | 숫자 = type 0 화면 단위, 켜짐/꺼짐 = type 1 (선택지 2개짜리는 0번 = false, 예 `CabOff` On/Off), 선택지 = type 4 선택지 이름, 글자 = type 8 | 2.1장 표 |
-| 범위·이름 검사 | 블록 이름·키·선택지·범위를 S12 목록과 대조. 범위 밖·없는 선택지는 오류(파일 안 만듦). S12에 없는 키는 저장소 설계면 "직접 넣을 것"(Prime 5.x 키일 수 있음), AI 설계면 오류 | S12는 Core에서 뽑은 목록 |
+| 범위·이름 검사 | 블록 이름·키·선택지·범위를 S12 목록과 대조. 범위 밖·없는 선택지는 오류(파일 안 만듦). S12에 없는 키는 저장소 설계면 "직접 넣을 것"(Prime 5.x 키일 수 있음), AI 설계면 오류 · v0.23.1 (GPT 검토 V01·V02): AI 설계는 목록에 없는 블록·키·프리셋·모델·설정 이름도 오류, 넣을 블록이 없으면 파일 안 만듦, Scene이 없거나 savedScene이 없으면 오류, 모든 설계에서 tempo.mode(Current·Fixed)·control·Scene마다 모든 칸 적기(`-` 허용)·페달 모드·대상 개수(넘으면 오류, 예전에는 말없이 잘라냄)·Off Pos 검사, 오류는 한 번에 모두 보임 | S12는 Core에서 뽑은 목록 · 검사기 코드(E-TEMPO-MODE·E-CONTROL·E-R2·E-R3·E-SCENE-KEY·E-EXP)와 맞춤 |
 | 블록 | slot 1~14 → `ModuleType1~14`, 같은 블록 두 번째는 "이름 2", S12에 없는 블록(NAM 등)은 빈칸 + "직접 넣을 것" | 2.1장 블록 노드 |
 | 경로 | Straight(한 줄)만. 다른 경로는 오류 | 병렬 키(`Para…`)는 기본값만 확인 |
 | Scene | 이름 "A1~A3 …" → 스위치 1~3, "B1~B3 …" → 4~6, O = 1(On) · X = 2(Off) · - = 0(No Change), 스위치 글자는 이름 뒤쪽 영문 대문자 16자, 안 쓰는 스위치는 Toggle | 2.1장 Scene 이진, [추론] 뱅크 배치 |
@@ -135,7 +135,7 @@
 - 안전 규칙 (W36이 확인)
   - 쓰기는 지금 Rig 이름이 `TST-`로 시작할 때만 (화면·API 감싸개·메서드 허용 목록 세 곳) · 곡 Rig에서는 '복사본 만들기': 이름 입력(겹치지 않는 `TST-<이름>`이 채워져 있음, 이미 있으면 -2, -3… · v0.22.0부터 이름을 바꿀 수 있음: `TST-`를 붙이고 뒤는 ASCII 20자, 목록에 있는 이름은 대소문자 무시하고 막음) → `saveRigAs [이름, -1]` → 다시 읽어 `loadedName`이 글자 하나까지 같을 때만 풀림 · Rig 목록을 못 읽으면 복사도 막음
   - 메서드는 `saveRigAs`(새 TST 이름, -1)·`saveRig []`(TST Rig, 확인 뒤)만 · Rig 불러오기·새 Rig·지우기·이름 바꾸기·Scene·설정·클라우드는 부르지 않음 · `Patch/Rig`(이름) 쓰기 금지 · 체인 쓰기는 칸 1~14 하나와 알려진 블록 번호 하나만
-  - 쓰기는 지금 Rig를 읽어 확인한 뒤 2초 안에만 (쓰기로는 늘지 않음, 저장은 매번 읽음) · 기기에서 Rig를 바꿨으면 멈추고, 보내지 못한 값은 버리고, 화면을 다시 읽음 · 404 블록은 체인을 다시 읽은 뒤에도 같은 칸에 있을 때만 넣기 목록에서 뺌 · 요청은 8초에 끊음 · 값은 키마다 요청 하나만, 가장 새 값이 이김(80 ms 간격), 손을 떼면 기기 값을 다시 읽고 늦게 온 옛 응답은 버림 · 화면으로 돌아오면, **다시 읽기** 단추로 다시 읽음 (WebSocket 안 씀)
+  - 쓰기는 지금 Rig를 읽어 확인한 뒤에만: v0.23.1부터 누름·선택·블록 넣기/빼기·Scene·저장은 쓰기마다 바로 앞에서 Rig를 다시 읽음, 슬라이더를 끄는 동안만 2초 창 (값마다 읽으면 1초에 10번 넘게 Rig 목록 전체를 받음) · 읽기가 실패하거나 늦게 온 옛 응답이면 쓰기 멈춤, 다음 다시 읽기가 성공할 때까지 · 저장은 보내는 값과 다른 쓰기(선택·블록·Scene)가 다 끝난 뒤, 그사이 값 바꾸기는 막음 · 한계: 기기 API에 'Rig가 같을 때만 쓰기'가 없어 [S166], 읽은 뒤 쓰기 사이에 기기나 공식 편집기에서 Rig를 바꾸면 막지 못함 (같은 시간에 두 곳에서 고치지 않기) · 기기에서 Rig를 바꿨으면 멈추고, 보내지 못한 값은 버리고, 화면을 다시 읽음 · 404 블록은 체인을 다시 읽은 뒤에도 같은 칸에 있을 때만 넣기 목록에서 뺌 · 요청은 8초에 끊음 · 값은 키마다 요청 하나만, 가장 새 값이 이김(80 ms 간격), 손을 떼면 기기 값을 다시 읽고 늦게 온 옛 응답은 버림 · 화면으로 돌아오면, **다시 읽기** 단추로 다시 읽음 (WebSocket 안 씀)
   - 요청은 같은 주소의 `/api/v1/`만 · 전역 이름 하나(`__flexrigRemote`), 화면은 shadow DOM
 - v0.20.1 다듬기 (검토 작은 지적, W36이 확인)
   - 기기가 거절한 값·모델은 기기 값을 다시 읽어 표시 · 저장은 보내는 중인 값이 다 나간 뒤(최대 10초, '저장 중' 표시), 그사이 다른 TST Rig로 바뀌었으면 저장 안 함 · 체인 다시 읽기가 실패하면 'DSP 부족' 대신 실패 문구
@@ -383,12 +383,12 @@
 | scene · strength | 비교한 Scene, 바꾸는 폭 0.3 / 0.5 / 1 (후보 폭에 곱함) |
 | created · app | 만든 시각(ISO), 웹 매뉴얼 버전 |
 | basis.reference | 원곡 파일 `{name, start_s, length_s, channels}` 또는 곡 목표값 `{target, src}` |
-| basis.recording · align | 내 녹음 `{name, start_s, length_s, channels}`, 맞춘 시차 `{lag, score}` (원곡 파일일 때) |
-| basis.features | 차이가 난 항목만 `{reference, mine}` (centroid, rolloff, flat, attack, decay, tail, punch, even, width, corr) |
+| basis.recording · align | 내 녹음 `{name, start_s, length_s, channels}`, 맞춘 시차 `{lag, score, used}` (원곡 파일일 때, v0.23.1: score는 겹친 부분의 상관 −1~1, 두 파일 전체로 비교했으면 used null과 `whole` 이유, 사용자가 같은 구간이라고 확인했으면 `confirmed: "user"`) |
+| basis.features | 차이가 난 항목만 `{reference, mine}` (centroid, rolloff, flat, attack, decay, tail, punch, even, width, corr, mono: 좌우를 합칠 때 줄어드는 dB) · 한쪽이 좌우 상쇄면 width·corr 없음 |
 | changes[] | 파라미터: `{slot, block, side, param, from, to, unit, reason, affectsScenes, verification}` (`side`는 Switch 더블링 블록만: 그 Scene이 쓰는 "A"/"B", v0.22.1) · Scene 상태: `{slot, block, scene, state: {from, to}, reason, affectsScenes, verification}` |
 | notes · status | Rig 값으로 못 맞추는 차이(연주·픽업·녹음 방식) 안내, `"HARDWARE TEST REQUIRED"` |
 
-- affectsScenes: 같은 블록을 쓰는 다른 Scene 이름 (더블링 블록은 같은 쪽 A/B를 쓰는 Scene만, v0.22.1). 블록 파라미터는 Scene마다 따로 저장되지 않으므로 한 Scene을 맞추면 다른 Scene도 바뀜 [공식 S01, 15 문서]
+- affectsScenes: 같은 블록을 쓰는 다른 Scene 이름 (더블링 블록은 같은 쪽 A/B를 쓰는 Scene만, v0.22.1) · v0.23.1: 그 블록이 유지(`-`)인 Scene은 켜짐이 앞 Scene에 달려 `affectsScenesUncertain`으로 따로, 고르는 Scene에서 유지인 블록은 후보에서 뺌 · 바꾸기 전 값은 저장소 설계 버전 기준 (기기에서 바꾼 값은 들어가지 않음). 블록 파라미터는 Scene마다 따로 저장되지 않으므로 한 Scene을 맞추면 다른 Scene도 바뀜 [공식 S01, 15 문서]
 - 리모컨(3.2장)이 이 파일을 받을 때 지킬 것 [설계안]: 기기 현재 값이 from과 같을 때만 보냄, 다르면 멈춤 · 되돌리기용으로 from을 남김 · Scene 상태는 해당 Scene에서만 · 보낸 뒤 사용자가 기기에서 저장
 
 ### 6.2 시험용 .rig (TST 사본)
