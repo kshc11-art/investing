@@ -3233,7 +3233,9 @@ def w32_gpt(browser, kw, R):
     """GPT review of v0.23.0, V01/V02: an AI design is checked strictly before it is stored or written. An unknown
     block, a block outside the request's list, a scene that leaves a block slot out, an unknown tempo, control or
     pedal mode, and more pedal targets than the mode allows stop the file (no silent drop or default); "-" written
-    in a scene stays allowed and is shown. The repository rigs keep their hand list (w32 above)."""
+    in a scene stays allowed and is shown. The repository rigs keep their hand list (w32 above).
+    Round 2 (review of those fixes): a scene and a savedScene are required, the Off Pos option is written as matched,
+    a pedal mode must be text, every error is listed in one pass, unknown settings/Advanced/io/scene path are errors."""
     ctx = browser.new_context(accept_downloads=True, **kw)
     page = ctx.new_page()
     errs = []
@@ -3345,16 +3347,97 @@ def w32_gpt(browser, kw, R):
     page.click("[data-aidel]")
     page.click("[data-aidel]")
     page.wait_for_timeout(150)
-    # a tone stored by v0.23.0 or earlier with an unknown block: its page lists the problem and cannot write the file
+    go(page, "#ai")
+    # round 2, finding 1: no scenes (key left out, or {}) made a file with every block Off and six Toggle switches;
+    # an AI design needs a scene and a savedScene that is one of them (validator E-TOP-MISSING, W-NOSCENE, W-R5, E-R5)
+    ns = {"rig": "NO SCENES", "path": "Straight", "tempo": {"mode": "Current"},
+          "blocks": [{"slot": 1, "block": "Gray Comp", "params": {"Sustain": 40}}, {"slot": 6, "block": "Amp", "params": {"Type": "65 Black SR", "GainA": 30}}]}
+    refused(ns, "no scenes key (reviewer case)", "Scene이 없음", "savedScene이 없음")
+    d = copy(scenes={})
+    del d["savedScene"]
+    refused(d, "scenes {}", "Scene이 없음")
+    d = copy()
+    del d["savedScene"]
+    refused(d, "no savedScene", "savedScene이 없음")
+    refused(copy(savedScene=""), "empty savedScene", "savedScene이 없음")
+    refused(copy(savedScene=["A1 CLEAN"]), "savedScene not text", 'savedScene ["A1 CLEAN"]')
+    # round 2, finding 2: Off Pos is matched loosely (case, spaces, underscores) but was written as typed, upper-cased
+    # ("TOE_DOWN"); the file gets the option the check matched
+    d = copy(rig="AUTO WAH")
+    d["blocks"].append({"slot": 2, "block": "Bud Wah", "control": "auto-engage", "params": {"Pedal": 50}})
+    for st in d["scenes"].values():
+        st["2"] = "X"
+    d["expression"] = {"mode": "Auto-Engage", "savedPedal": "A",
+                       "pedals": {"A": {"offPos": "toe_down", "offDelay_ms": 300, "targets": [{"slot": 2, "param": "Pedal", "heel": 0, "toe": 100}]}}}
+    page.fill("#aibox", json.dumps(d, ensure_ascii=False))
+    page.click("[data-aicheck]")
+    page.wait_for_timeout(200)
+    ok(page.evaluate("location.hash").startswith("#ai--T"), "W32 GPT an Auto-Engage wah is saved (%r)" % (page.inner_text("#aimsg")[:160] if page.locator("#aimsg").count() else ""))
+    if page.locator("[data-rigsave]").count():
+        v = page.inner_text("#view")
+        with page.expect_download() as dl:
+            page.click("[data-rigsave]")
+        p1 = rig_open(open(dl.value.path(), encoding="utf-8").read())["content"]["Pedal1"]["data"]["Pedal1"]["children"]
+        ok(p1.get("AutoEngageMode") == {"string": "TOE DOWN", "type": 4} and p1.get("PedalMode") == {"string": "Auto-Engage", "type": 4}
+           and "Off Pos Toe Down" in v and "Off Pos toe_down" not in v,
+           "W32 GPT offPos 'toe_down' written as the option TOE DOWN (%r) and shown as Toe Down" % p1.get("AutoEngageMode"))
+        page.click("[data-aidel]")
+        page.click("[data-aidel]")
+        page.wait_for_timeout(150)
+        go(page, "#ai")
+    # round 2, finding 3: a mode that is not text (["Classic"]) passed the own-key check and was written as PedalMode;
+    # ["Auto-Engage"] also skipped the Off Pos / Off Delay rule
+    refused(copy(expression={"mode": ["Classic"], "pedals": {"A": {"targets": tg[:1]}}}), "pedal mode not text", '페달 모드 ["Classic"]', "Classic·Advanced·Auto-Engage")
+    refused(copy(expression={"mode": ["Auto-Engage"], "pedals": {"A": {"targets": tg[:1]}}}), "Auto-Engage mode not text", '페달 모드 ["Auto-Engage"]')
+    # round 2, finding 5: every error in one pass, so one AI round trip can fix them all (the bpm and expression errors
+    # were listed only once the block and scene errors were gone)
+    d = copy(expression={"mode": "Banana", "savedPedal": "Z", "pedals": {"C": {}}})
+    d["scenes"]["A1 CLEAN"]["9"] = "O"
+    m = refused(d, "a scene key and pedal errors together", 'Scene "A1 CLEAN" 키 "9"', "Banana", "savedPedal", "페달 C")
+    ok("고칠 것 4건" in m, "W32 GPT one pass: four to fix (%r)" % m[:60])
+    refused(copy(tempo={"mode": "Fixed", "bpm": 999}, expression={"mode": "Classic", "pedals": {"A": {"targets": tg[:2]}}}),
+            "bpm and Classic targets together", "tempo.bpm", "페달 A: 대상 2개 (Classic 최대 1개)")
+    d = copy(expression={"mode": "Classic", "pedals": {"A": {"targets": [{"slot": 6, "param": "Nonesuch", "heel": 0, "toe": 100}]}}})
+    d["blocks"].append({"slot": 3, "block": "Totally Not A Block"})
+    for st in d["scenes"].values():
+        st["3"] = "O"
+    refused(d, "an unknown block and pedal target together", "슬롯 3 Totally Not A Block", "슬롯 6 Nonesuch")
+    # round 2, finding 6: in an AI design, a settings key or label the writer does not know, an Advanced key other than
+    # the two gains, an input/output label and a scene path went to the hand list; now they are listed to fix. A known
+    # label the writer cannot place (a text Gain, a B-side Gain without doubling) stays on the hand list (w32 above)
+    d = copy()
+    d["blocks"][0]["settings"] = [{"label": "Foo", "key": "Bogus", "value": 3}, {"label": "Totally", "value": 4}]
+    d["blocks"][0]["advanced"] = {"Wat": 3}
+    d["io"] = {"input": [{"label": "Bogus In", "value": 3}]}
+    d["scenes"]["A1 CLEAN"]["path"] = "A"
+    m = refused(d, "unknown settings, Advanced key, io label, scene path", "settings 키 Bogus", "settings Totally", "Advanced Wat", '입출력 "Bogus In"', 'Scene "A1 CLEAN": path')
+    ok("고칠 것 5건" in m, "W32 GPT five to fix (%r)" % m[:60])
+    # a tone stored by v0.23.0 or earlier with an unknown block next to real ones (the file was made without it): its
+    # page lists the problem and cannot write the file. Only the strict read refuses this design, so the page and the
+    # save handler must both read a stored "ai:" tone strictly (round 2, finding 4: v01 failed on '파일에 넣을 블록이 없음' too)
+    old = copy(rig="OLD PARTIAL")
+    old["blocks"].append({"slot": 3, "block": "Totally Not A Block"})
+    for st in old["scenes"].values():
+        st["3"] = "O"
     page.evaluate("t => { localStorage.setItem('flexrig.aitones', JSON.stringify([t])); }",
-                  {"id": "Told", "name": "REVIEW", "t": "2026-12-09T00:00", "d": v01})
+                  {"id": "Told", "name": "OLD PARTIAL", "t": "2026-12-09T00:00", "d": old})
     page.reload()
     page.wait_for_timeout(200)
     go(page, "#ai--Told")
     v = page.inner_text("#view")
-    ok(page.locator("[data-rigsave]").is_disabled() and "파일로 못 만듦" in v and "Totally Not A Block" in v,
-       "W32 GPT a stored tone with an unknown block: file blocked, reason shown (%r)" % v[:200])
+    ok(page.locator("[data-rigsave]").is_disabled() and "파일로 못 만듦" in v and "Totally Not A Block" in v and "기기에서 직접 넣을 것" not in v,
+       "W32 GPT a stored tone with an unknown block among real ones: file blocked, reason shown (%r)" % v[:200])
+    dls = []
+    page.on("download", lambda x: dls.append(x))
+    page.evaluate("document.querySelector('[data-rigsave]').disabled = false")
+    page.click("[data-rigsave]")
+    page.wait_for_timeout(400)
+    ok(not dls and "파일로 못 만듦" in page.inner_text("#rigmsg"), "W32 GPT the save handler reads the stored tone strictly too (%d files, %r)" % (len(dls), page.inner_text("#rigmsg")))
     page.evaluate("localStorage.removeItem('flexrig.aitones')")
+    # repository rigs keep their hand list (an input/output label the writer cannot place)
+    go(page, "#send--HYSTERIA")
+    sv = page.locator("#view details.snd").text_content()
+    ok("입출력 Rig Vol 0 dB" in sv and "파일로 못 만듦" not in sv, "W32 GPT HYSTERIA: io labels stay on the hand list, the file is made")
     ok(not errs, "W32 GPT page errors: %s" % errs[:3])
     ctx.close()
 
