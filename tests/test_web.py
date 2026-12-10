@@ -5380,6 +5380,16 @@ def w38_gpt(browser, kw):
     slow_rigs = """(a) => { const f = window.fetch; let n = 0; window.fetch = (u, o) => { const p = f(u, o);
       if (/\\/Evil\\/API\\/Rigs$/.test(u) && (!o || !o.method || o.method === 'GET') && (!a[1] || n++ === 0)) return p.then(r => new Promise(res => setTimeout(() => res(r), a[0])));
       return p; }; }"""
+    # rig reads in order from now: a[i] = [ms] answers `ms` late (the device answers when the request arrives), [ms, 1]
+    # fails after `ms`, past the list as usual; window.__late counts the reads delivered or failed so far
+    slow_nth = """(a) => { const f = window.fetch; let n = 0; window.__late = 0; window.fetch = (u, o) => {
+      if (!/\\/Evil\\/API\\/Rigs$/.test(u) || (o && o.method && o.method !== 'GET')) return f(u, o);
+      const s = a[n++];
+      if (!s) return f(u, o);
+      const p = s[1] ? null : f(u, o);
+      return new Promise((res, rej) => setTimeout(() => { window.__late++; if (s[1]) rej(new TypeError('down')); else p.then(res, rej); }, s[0])); }; }"""
+    song_lock = "() => { const l = %s.querySelector('#frr-lk'); return !l.hidden && /곡 Rig/.test(l.textContent); }" % SH
+    lock_txt = lambda page: page.locator("#frr-lk").inner_text() if page.locator("#frr-lk").is_visible() else ""
 
     def opened(st, slot=2):
         ctx = browser.new_context(**kw)
@@ -5495,21 +5505,24 @@ def w38_gpt(browser, kw):
     ok(not errs, "W38 review R03 page errors: %s" % errs[:3])
     ctx.close()
 
-    # R03: an older read that answers after a newer one is ignored (it would open a song rig to writes again)
+    # R03: an older read that answers after a newer one is ignored (it would open a song rig to writes again); looked at
+    # right after the late answer lands, while the older read's 2 s window would still be open
     st = tst()
     ctx, page, errs = opened(st)
-    page.evaluate(slow_rigs, [1500, True])
+    page.evaluate(slow_nth, [[1200]])
     page.locator("#frr [data-a='reload']").click()
     page.wait_for_timeout(250)
     st["rigs"]["loadedName"] = "LEMON"
     page.locator("#frr [data-a='reload']").click()
-    page.wait_for_function("() => { const l = %s.querySelector('#frr-lk'); return !l.hidden && /곡 Rig/.test(l.textContent); }" % SH, timeout=5000)
-    page.wait_for_timeout(1700)
+    page.wait_for_function(song_lock, timeout=5000)
+    page.wait_for_function("() => window.__late >= 1", timeout=5000)
+    page.wait_for_timeout(150)
+    shown, lk = page.locator("#frr [data-a='save']").is_visible(), lock_txt(page)
     n0 = len(st["log"])
     dev_set(page, "GainA", 800)
-    page.wait_for_timeout(500)
-    ok(not puts(st, n0) and not page.locator("#frr [data-a='save']").is_visible() and "LEMON" in stx(page) and "TST-LEMON" not in stx(page),
-       "W38 review R03 a late answer from an older read does not reopen writing on the song rig (%r, %r)" % (stx(page), puts(st, n0)))
+    page.wait_for_timeout(400)
+    ok(not shown and "곡 Rig" in lk and not puts(st, n0) and not page.locator("#frr [data-a='save']").is_visible() and "LEMON" in stx(page) and "TST-LEMON" not in stx(page),
+       "W38 review R03 a late answer from an older read does not reopen writing on the song rig (save shown %s, lock %r, %r, %r)" % (shown, lk, stx(page), puts(st, n0)))
     ctx.close()
 
     # R03: a read that starts closes the old 2 s window (a drag during it reads the rig itself)
@@ -5654,6 +5667,174 @@ def w38_gpt(browser, kw):
     ok("곡 Rig는 바뀌지 않음" not in safe and "쓰기 직전" in safe and "2초" in safe and "읽기에 실패" in safe and "한 번에" in safe and "공식 편집기" in safe,
        "W38 review R01 the safety card: a rig read right before each write, the drag window, the limit of the device API: %r" % safe[:400])
     ok("PIN" in safe and "믿을 수 있는" in safe, "W38 review R05 the safety card says the remote has no PIN support")
+    ctx.close()
+
+    # review round 2, 1: the rig read a tap waits on answers after a newer 다시 읽기 has shown the song rig; that older
+    # answer is not used: nothing goes to the song rig and the lock stays
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate(slow_nth, [[1500]])
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    page.wait_for_timeout(200)
+    st["rigs"]["loadedName"] = "LEMON"
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function(song_lock, timeout=5000)
+    page.wait_for_function("() => window.__late >= 1", timeout=5000)
+    page.wait_for_timeout(300)
+    ok(not puts(st, n0) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6 and "곡 Rig" in lock_txt(page) and not page.locator("#frr [data-a='save']").is_visible()
+       and "쓰기 멈춤" in stx(page),
+       "W38 review2 1 a tap whose rig read answers after a newer read showed the song rig sends nothing (%r, lock %r, %r)" % (puts(st, n0), lock_txt(page), stx(page)))
+    ctx.close()
+
+    # round 2, 1: that older answer does not open the 2 s drag window while the newer read is still on the way
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate(slow_nth, [[900], [2500]])
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    page.wait_for_timeout(150)
+    st["rigs"]["loadedName"] = "LEMON"
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function("() => window.__late >= 1", timeout=5000)
+    page.wait_for_timeout(100)
+    dev_set(page, "GainA", 800)
+    page.wait_for_function("() => window.__late >= 2", timeout=6000)
+    page.wait_for_timeout(400)
+    ok(not puts(st, n0) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6 and "곡 Rig" in lock_txt(page),
+       "W38 review2 1 a late rig read does not open the drag window while 다시 읽기 is still reading (%r, lock %r)" % (puts(st, n0), lock_txt(page)))
+    ctx.close()
+
+    # round 2, 1: a newer read that shows the same TST rig: the tap that waited on the older read is not sent (the screen
+    # read again decides) and the status says so
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate(slow_nth, [[800]])
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    page.wait_for_timeout(150)
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function("() => window.__late >= 1", timeout=5000)
+    page.wait_for_timeout(300)
+    ok(not puts(st, n0) and "다시 읽는 중이라 안 보냄" in stx(page) and page.locator("#frr [data-a='save']").is_visible()
+       and page.locator("#frr [data-k='GainA'] output").inner_text().strip() == "30",
+       "W38 review2 1 a tap that waited on a rig read older than 다시 읽기 is not sent and says so (%r, %r)" % (puts(st, n0), stx(page)))
+    ctx.close()
+
+    # round 2, 1: the same for a block put in: the rig read after its chain read answers after a newer read of the screen
+    st = tst()
+    ctx, page, errs = opened(st, slot=0)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    page.evaluate(slow_nth, [[1500]])
+    n0 = len(st["log"])
+    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.wait_for_timeout(200)
+    st["rigs"]["loadedName"] = "LEMON"
+    # 다시 읽기 waits while a chain write runs; coming back to the page reads the screen
+    page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function(song_lock, timeout=5000)
+    page.wait_for_function("() => window.__late >= 1", timeout=5000)
+    page.wait_for_timeout(400)
+    ok(not puts(st, n0) and st["chain"][7] == 0 and "곡 Rig" in lock_txt(page),
+       "W38 review2 1 a block put in whose rig read answers after a newer read showed the song rig is not sent (%r, lock %r)" % (puts(st, n0), lock_txt(page)))
+    ok(not errs, "W38 review2 1 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # round 2, 1: a read of the screen that starts during a block put in's chain read is newer than that chain read: a
+    # block the device put in that slot meanwhile (the newer read shows it) is not written over
+    st = tst()
+    ctx, page, errs = opened(st, slot=0)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    page.evaluate("""() => { const f = window.fetch; let n = 0; window.__late = 0; window.fetch = (u, o) => { const p = f(u, o);
+      if (/Patch\\/Chain$/.test(u) && (!o || !o.method || o.method === 'GET') && n++ === 0) return p.then(r => new Promise(res => setTimeout(() => { window.__late++; res(r); }, 800)));
+      return p; }; }""")
+    n0 = len(st["log"])
+    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.wait_for_timeout(150)
+    st["chain"][7] = 9
+    dev_make(st, 8)
+    page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function("() => window.__late >= 1", timeout=5000)
+    page.wait_for_timeout(500)
+    ok(not puts(st, n0) and st["chain"][7] == 9 and page.locator("#frr [data-slot='8']").inner_text().strip() == "Sher'ff",
+       "W38 review2 1 a block put in after an older chain read does not write over the block a newer read shows (%r, slot 8 %r)" % (puts(st, n0), page.locator("#frr [data-slot='8']").inner_text()))
+    ctx.close()
+
+    # round 2, 3: a read fails while the add-block panel is open: the panel stops offering blocks
+    st = tst()
+    ctx, page, errs = opened(st, slot=0)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    page.evaluate("() => { const f = window.__gf = window.fetch; window.fetch = (u, o) => (!o || !o.method || o.method === 'GET') ? Promise.reject(new TypeError('down')) : f(u, o); }")
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function("() => /연결 안 됨/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    page.evaluate("() => { window.fetch = window.__gf; }")
+    pn = page.locator("#frr-pn").inner_text()
+    ok(page.locator("#frr [data-add]:not([disabled])").count() == 0 and "블록 넣기 멈춤" in pn,
+       "W38 review2 3 after a failed read the add-block panel offers no block (%d buttons, %r)" % (page.locator("#frr [data-add]").count(), pn[:120]))
+    ctx.close()
+
+    # round 2, 4: the FootSwitch read after 부르기 comes back empty: the status does not name the scene from before the
+    # fire as the one read (the device is on A1 now; the read before the fire said A2)
+    st = scene_state(rig="TST-YOU")
+    ctx, page, errs = scene_open(browser, kw, st)
+    page.click("#frr [data-scene='1']")
+    page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
+    page.evaluate("""() => { const f = window.fetch; let put = false; window.fetch = (u, o) => {
+      if (/FootSwitch$/.test(u)) { if (o && o.method === 'PUT') put = true; else if (put) return Promise.resolve(new Response('', {status: 200})); }
+      return f(u, o); }; }""")
+    page.click("#frr-pn [data-a='fire']")
+    page.wait_for_function("() => /A1 CLEAN 부름/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    msg = stx(page)
+    ok(st["fs"]["props"]["LastScene"] == 0 and "확인 못 함" in msg and "A2" not in msg and "요청과 다름" not in msg,
+       "W38 review2 4 부르기 with an empty read-back says the scene could not be read: %r" % msg)
+    ok(not errs, "W38 review2 4 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # round 2, 5a: a chain write's rig read answers while an earlier rig read has failed: writing stays stopped while the
+    # screen is read again (the stop of the failed read is kept)
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate(slow_nth, [[400, 1], [900], [1500]])
+    n0 = len(st["log"])
+    page.once("dialog", lambda d: d.accept())
+    page.evaluate("""() => { const r = %s; r.querySelector("[data-k='GainA'] [data-a='up']").click(); r.querySelector("[data-a='rm']").click(); }""" % SH)
+    page.wait_for_function("() => window.__late >= 2", timeout=5000)
+    page.wait_for_timeout(100)
+    r = page.evaluate("() => window.__flexrigRemote.api.put('/Evil/Engine/Patch/Amp', {GainA: 0.9}).then(() => 'sent', e => e.message)")
+    page.wait_for_function("() => window.__late >= 3", timeout=5000)
+    page.wait_for_timeout(300)
+    ok(r == "lock" and not puts(st, n0) and st["chain"][1] == 2,
+       "W38 review2 5 a stop after a failed rig read holds while the screen is read again (%s, %r)" % (r, puts(st, n0)))
+    ctx.close()
+
+    # round 2, 5b: a rig read answers after another one failed: the failure message stays (not '곡 Rig로 바뀜')
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate(slow_nth, [[300, 1], [700]])
+    n0 = len(st["log"])
+    page.evaluate("""() => { const r = %s; r.querySelector("[data-k='GainA'] [data-a='up']").click(); r.querySelector("[data-k='Bass'] [data-a='up']").click(); }""" % SH)
+    page.wait_for_function("() => window.__late >= 2", timeout=5000)
+    page.wait_for_timeout(300)
+    ok(not puts(st, n0) and "연결 안 됨" in stx(page) and "곡 Rig로" not in stx(page) and "다시 읽기" in lock_txt(page),
+       "W38 review2 5 a write stopped by an earlier failed read keeps the failure message (%r, %r)" % (stx(page), puts(st, n0)))
+    ctx.close()
+
+    # round 2, 5c: after a failed read a copy is refused even if a copy button were there (the stale lock line has none)
+    st = dev_state(rig="LEMON")
+    ctx, page, errs = opened(st, slot=0)
+    page.evaluate("() => { const f = window.__gf = window.fetch; window.fetch = (u, o) => (!o || !o.method || o.method === 'GET') ? Promise.reject(new TypeError('down')) : f(u, o); }")
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function("() => /연결 안 됨/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    page.evaluate("() => { window.fetch = window.__gf; }")
+    asked = []
+    page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
+    no_btn = page.locator("#frr [data-a='copy']").count() == 0
+    page.evaluate("() => { const l = %s.querySelector('#frr-lk'); l.insertAdjacentHTML('beforeend', '<button type=\"button\" data-a=\"copy\">x</button>'); l.lastChild.click(); }" % SH)
+    page.wait_for_timeout(500)
+    ok(no_btn and not asked and not dev_methods(st), "W38 review2 5 no copy after a failed read (button %s, asked %r, %r)" % (not no_btn, asked, dev_methods(st)))
     ctx.close()
 
 
