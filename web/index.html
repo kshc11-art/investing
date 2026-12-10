@@ -2917,8 +2917,11 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
           if (!fmt) return done(null, lost);
           var fv = new DataView(fmt), byteRate = fv.getUint32(8, true), align = fv.getUint16(12, true) || 1;
           if (!sz || sz === 0xFFFFFFFF) sz = f.size - p - 8;
-          var skip = Math.min(Math.floor((from || 0) * byteRate / align) * align, Math.max(0, sz - align));
-          var keep = Math.min(sz - skip, f.size - p - 8 - skip, Math.floor(secs * byteRate / align) * align); // bytes, whole frames
+          // external review A03: a start at or past the end is an error, not the last frame
+          var have = Math.min(sz, f.size - p - 8), skip = Math.floor((from || 0) * byteRate / align) * align;
+          if (have < align) return done(null, lost);
+          if (skip >= have) return done(null, '시작 시각이 파일 길이를 넘음');
+          var keep = Math.min(have - skip, Math.floor(secs * byteRate / align) * align); // bytes, whole frames
           keep -= keep % align;
           if (keep <= 0) return done(null, '시작 시각이 파일 길이를 넘음');
           rd(p + 8 + skip, p + 8 + skip + keep, function (pcm) {
@@ -5961,10 +5964,19 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     return { P: P, kept: kept, frames: fr, top: top, H: H, flat: tcMed(fl) };
   }
   // one channel set (mono [x] or [L, R]) → band levels, crest, features and the 100 Hz note-start curve for lining up
+  // external review A03: mono loss = the level of each side (mean) over the level of the mid, dB (0 = the
+  // same on both sides, about 3 = unrelated sides); from 10 dB (the sides cancel, L = −R) the louder side is analysed
+  // instead of the mid, so a take is not lost as silence (one: 'L'/'R')
   function tcSpec(chs, sr) {
     if (!Array.isArray(chs)) chs = [chs];
-    var n = chs[0].length, x = new Float32Array(n), i, c;
+    var n = chs[0].length, x = new Float32Array(n), i, c, mono = null, one = null;
     for (c = 0; c < chs.length; c++) for (i = 0; i < n; i++) x[i] += chs[c][i] / chs.length;
+    if (chs.length > 1) {
+      var e0 = 0, e1 = 0, eM = 0;
+      for (i = 0; i < n; i++) { e0 += chs[0][i] * chs[0][i]; e1 += chs[1][i] * chs[1][i]; eM += x[i] * x[i]; }
+      if (e0 + e1 > 0) mono = eM > 0 ? Math.min(60, 10 * Math.log10((e0 + e1) / 2 / eM)) : 60;
+      if (mono != null && mono >= 10) { one = e0 >= e1 ? 'L' : 'R'; x = chs[one === 'L' ? 0 : 1]; }
+    }
     var M = tcAvg(x, 4096, sr), Lo = tcAvg(x, 16384, 0);
     if (!M.kept) return null;
     var db = TCB.map(function (fc) {
@@ -5988,10 +6000,10 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     });
     var nk = M.kept * M.H, rms = Math.sqrt(sq / nk) || 1e-9;
     var F = { centroid: tot ? mom / tot : null, rolloff: roll, flat: M.flat, rms: 20 * Math.log10(rms),
-      width: st && em > 0 ? 10 * Math.log10((es + 1e-20) / em) : null, corr: st && ll > 0 && rr > 0 ? lr / Math.sqrt(ll * rr) : null };
+      width: st && em > 0 ? Math.min(60, 10 * Math.log10((es + 1e-20) / em)) : st && es > 0 ? 60 : null, corr: st && ll > 0 && rr > 0 ? lr / Math.sqrt(ll * rr) : null, mono: mono };
     var ev = tcNotes(x, sr);
     F.attack = ev.attack; F.decay = ev.decay; F.tail = ev.tail; F.punch = ev.punch; F.even = ev.even; F.notes = ev.n;
-    return { db: db, sec: nk / sr, crest: 20 * Math.log10(pk / rms), f: F, os: ev.os, ch: chs.length };
+    return { db: db, sec: nk / sr, crest: 20 * Math.log10(pk / rms), f: F, os: ev.os, ch: chs.length, one: one };
   }
   // note starts by spectral flux (1024-point frames, hop 256, log magnitudes; a peak above 1.5 × the running median of
   // ±0.5 s, at least 30 % of the highest peak within ±1 s and 15 % of the 95th percentile, so beating between ringing
@@ -6054,14 +6066,22 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       punch: enough && P.length >= 5 ? tcMed(P) : null, even: even, os: os };
   }
   // the recording against the original: lag (s) that best lines up their note-start curves, within ±8 s, and the
-  // normalised correlation at that lag (0~1, 0.3 or more = the same passage)
+  // correlation at that lag (external review A01: Pearson's r, −1~1, from the mean and spread of the overlapping part
+  // only, so a short overlap or a silence elsewhere does not raise it; 0.3 or more = the same passage). The overlap is
+  // at least 3 s and 60 % of the shorter curve: on synthetic takes unrelated note starts reached 0.44 with 3 s and 0.34
+  // with 60 %, the same passage replayed with note starts ±10~20 ms apart 0.27~0.54, so 0.3 stays. Lags are tried from
+  // 0 outward, a tie (a steady beat) goes to the smaller shift; no lag with enough overlap and movement → score null
   function tcAlign(A, B) {
-    function z(v) { var m = 0, s = 0, i; for (i = 0; i < v.length; i++) m += v[i]; m /= v.length || 1; for (i = 0; i < v.length; i++) s += (v[i] - m) * (v[i] - m); s = Math.sqrt(s / (v.length || 1)) || 1; return v.map(function (x) { return (x - m) / s; }); }
-    var a = z(A.os), b = z(B.os), best = -2, bl = 0, L = 800, lag, i, n, s;
-    for (lag = -L; lag <= L; lag++) {
-      s = 0; n = 0;
-      for (i = Math.max(0, -lag); i < b.length && i + lag < a.length; i++) { s += b[i] * a[i + lag]; n++; }
-      if (n >= 300 && s / n > best) { best = s / n; bl = lag; }
+    var a = A.os, b = B.os, best = null, bl = 0, L = 800, min = Math.max(300, Math.ceil(0.6 * Math.min(a.length, b.length))), k, lag, i, n, sa, sb, saa, sbb, sab, p, q, va, vb, r;
+    for (k = 0; k <= 2 * L; k++) {
+      lag = k % 2 ? (k + 1) / 2 : -k / 2;
+      sa = sb = saa = sbb = sab = 0; n = 0;
+      for (i = Math.max(0, -lag); i < b.length && i + lag < a.length; i++) { p = a[i + lag]; q = b[i]; sa += p; sb += q; saa += p * p; sbb += q * q; sab += p * q; n++; }
+      if (n < min) continue;
+      va = saa - sa * sa / n; vb = sbb - sb * sb / n;
+      if (va <= 1e-9 * n || vb <= 1e-9 * n) continue;
+      r = (sab - sa * sb / n) / Math.sqrt(va * vb);
+      if (best == null || r > best + 1e-9) { best = r; bl = lag; }
     }
     return { lag: bl / 100, score: best };
   }
@@ -6103,7 +6123,8 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
   function tcLines(r) {
     var R = TC.res, q = tcEqs(tcDesign(r) || r), L = [], end = q.end ? q.end.slot + '번 Para EQ' + (q.end.preset ? ' (' + q.end.preset + ')' : '') : 'EQ 블록';
     function say(v, more, less) { return Math.abs(v) < 2 ? '비슷함' : (v > 0 ? more : less) + ' ' + tcDb(Math.abs(v)); }
-    var bands = tcUses('bands');
+    var bands = tcUses('bands'), cancel = [['원곡', R.fa], ['내 녹음', R.fb]].filter(function (x) { return x[1].mono != null && x[1].mono >= 10; });
+    if (cancel.length) L.push({ k: '좌우 상쇄', v: cancel.map(function (x) { return x[0] + ' (모노 손실 ' + (x[1].mono >= 60 ? '60 dB 이상' : tcNum(x[1].mono, 1) + ' dB') + ')'; }).join(' · ') + ' → 한쪽 채널로 분석 · 모노 출력에서 소리가 줄어듦' });
     if (bands) {
       L.push({ k: '저역', v: say(R.low, '원곡이 많음', '내 소리가 많음') + ' (80~200 Hz)' });
       L.push({ k: '고역', v: say(R.high, '원곡이 밝음', '내 소리가 밝음') + ' (2.5~5 kHz)' });
@@ -6132,7 +6153,8 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     { k: 'punch', s: '첫 타격', use: 'punch', t: '첫 타격 (크레스트)', u: 'dB', f0: 1, abs: 2 },
     { k: 'even', s: '음량 흔들림', use: 'even', t: '음량 흔들림', u: 'dB', f0: 1, abs: 1.5 },
     { k: 'width', s: '좌우 폭', use: 'stereo', t: '좌우 폭 (Side/Mid)', u: 'dB', f0: 1, abs: 3 },
-    { k: 'corr', s: '좌우 상관', use: 'stereo', t: '좌우 상관', u: '', f0: 2, abs: 0.25 }
+    { k: 'corr', s: '좌우 상관', use: 'stereo', t: '좌우 상관', u: '', f0: 2, abs: 0.25 },
+    { k: 'mono', s: '모노 손실', use: 'stereo', t: '모노 손실 (좌우를 합칠 때 줄어드는 양)', u: 'dB', f0: 1, abs: 3 }
   ];
   // difference of one feature: sign (+ = the reference has more), whether it counts, and a short verdict
   function tcFd(x) {
@@ -6148,7 +6170,8 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     var more = z.d > 0;
     return ({ centroid: more ? '원곡이 밝음' : '내 소리가 밝음', rolloff: more ? '원곡 고역이 더 뻗음' : '내 고역이 더 뻗음', flat: more ? '원곡이 더 거침 (배음 많음)' : '내 소리가 더 거침',
       attack: more ? '원곡 어택이 느림' : '원곡 어택이 빠름', decay: more ? '원곡이 빨리 줄어듦' : '내 소리가 빨리 줄어듦', tail: more ? '원곡 잔향이 짧음' : '원곡 잔향이 김',
-      punch: more ? '원곡 첫 타격이 셈' : '내 첫 타격이 셈', even: more ? '원곡 음량이 더 출렁임' : '내 음량이 더 출렁임', width: more ? '원곡이 넓음' : '내 소리가 넓음', corr: more ? '원곡이 더 모노' : '원곡이 더 퍼짐' })[x.k];
+      punch: more ? '원곡 첫 타격이 셈' : '내 첫 타격이 셈', even: more ? '원곡 음량이 더 출렁임' : '내 음량이 더 출렁임', width: more ? '원곡이 넓음' : '내 소리가 넓음', corr: more ? '원곡이 더 모노' : '원곡이 더 퍼짐',
+      mono: more ? '원곡이 모노에서 더 줄어듦' : '내 소리가 모노에서 더 줄어듦' })[x.k];
   }
   // ---- parameter candidates for the chosen scene, scaled by the strength; steps at 100 % are guesses (22 doc 3.4)
   function tcDesign(r) { return RF.designs[r.id] || null; }
@@ -6161,30 +6184,35 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
   function tcCands(r) {
     var d = tcDesign(r), R = TC.res, out = [], tips = [], sc = TC.sc, s = TC.st;
     if (!d || !R || !d.scenes || !d.scenes[sc]) return { c: out, tips: tips };
-    var names = Object.keys(d.scenes);
+    var names = Object.keys(d.scenes), unsure = [];
     function on(b) { return d.scenes[sc][String(b.slot)] === 'O'; }
+    // external review A04: '-' (No Change) keeps the previous scene's state, so it is neither on nor off: a block
+    // kept in the chosen scene gets no candidate (named in a note), a scene that keeps it is listed as uncertain
+    function kept(b, n) { var v = d.scenes[n][String(b.slot)]; return v !== 'O' && v !== 'X'; }
+    function live(b) { if (kept(b, sc) && unsure.indexOf(b) < 0) unsure.push(b); return on(b); }
     // a Switch-doubled block (amp/cab A/B) plays the side the scene picks: values, and the scenes they touch, are that side's
     function sideIn(b, n) { return b.doubling ? (d.scenes[n].doubling === 'B' ? 'B' : 'A') : null; }
     function others(b) { var o = names.filter(function (n) { return n !== sc && d.scenes[n][String(b.slot)] === 'O' && sideIn(b, n) === sideIn(b, sc); }); return o.length === names.length - 1 && o.length ? ['모든 Scene'] : o; }
-    function blk(re, any) { return (d.blocks || []).filter(function (b) { return re.test(b.block) && (any || on(b)); }); }
+    function maybe(b) { return names.filter(function (n) { return n !== sc && kept(b, n) && sideIn(b, n) === sideIn(b, sc); }); }
+    function blk(re, any) { return (d.blocks || []).filter(function (b) { return re.test(b.block) && (any || live(b)); }); }
     function add(b, k, from, step, why, unit) {
       if (typeof from !== 'number') return;
       var rg = tcRange(b, k), to = from + Math.round(step * s * 2) / 2;
       if (unit !== 'dB') to = from + Math.round(step * s);
       if (rg) to = Math.max(rg[0], Math.min(rg[1], to));
       if (to === from) return;
-      out.push({ kind: 'param', slot: b.slot, block: b.block, side: sideIn(b, sc), param: k, from: from, to: to, unit: unit || '', why: why, also: others(b) });
+      out.push({ kind: 'param', slot: b.slot, block: b.block, side: sideIn(b, sc), param: k, from: from, to: to, unit: unit || '', why: why, also: others(b), maybe: maybe(b) });
     }
     function fix(b, k, v, why) {
       var cur = tcVal(b, k);
       if (cur === v) return;
-      out.push({ kind: 'param', slot: b.slot, block: b.block, param: k, from: cur == null ? null : cur, to: v, unit: /^Freq/.test(k) ? 'Hz' : '', why: why, also: others(b) });
+      out.push({ kind: 'param', slot: b.slot, block: b.block, param: k, from: cur == null ? null : cur, to: v, unit: /^Freq/.test(k) ? 'Hz' : '', why: why, also: others(b), maybe: maybe(b) });
     }
     function setting(b, k) { return (b.settings || []).filter(function (x) { return x.key === k && typeof x.value === 'number' && (!b.doubling || (x.side || 'A') === sideIn(b, sc)); })[0]; }
     var z = {}; TCF.forEach(function (x) { z[x.k] = tcFd(x); });
     // spectrum: the end EQ bands at the strength (the v0.19.0 lines above stay at the full difference)
     var q = tcEqs(d);
-    if (tcUses('bands') && q.end && on(q.end)) {
+    if (tcUses('bands') && q.end && live(q.end)) {
       var lp = tcLp(q.end);
       R.peaks.forEach(function (p, i) {
         var n = i + 3, before = out.length;
@@ -6197,7 +6225,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       if (R.shelf && lp) fix(q.end, 'Freq4', tcLpTo(q.end, R.high, s), '고역 차단 위치: 고역 2.5~5 kHz ' + tcDb(R.high));
       else if (R.shelf) { var b4 = out.length; add(q.end, 'Gain4', tcVal(q.end, 'Gain4') || 0, R.shelf.g, '고역 2.5~5 kHz ' + tcDb(R.high), 'dB'); if (out.length > b4) { fix(q.end, 'Type4', 'Shelf', '밴드 4를 Shelf로 [추론: 4번 밴드 Shelf = 고역 셸프]'); fix(q.end, 'Freq4', 2500, '셸프 시작'); } }
     }
-    if (tcUses('bands') && R.low >= 3 && q.pre && on(q.pre)) add(q.pre, 'Gain2', tcVal(q.pre, 'Gain2') || 0, Math.min(3, -(tcVal(q.pre, 'Gain2') || 0)), '저역 80~200 Hz 원곡이 ' + tcDb(R.low) + ' 많음', 'dB');
+    if (tcUses('bands') && R.low >= 3 && q.pre && live(q.pre)) add(q.pre, 'Gain2', tcVal(q.pre, 'Gain2') || 0, Math.min(3, -(tcVal(q.pre, 'Gain2') || 0)), '저역 80~200 Hz 원곡이 ' + tcDb(R.low) + ' 많음', 'dB');
     // brightness → amp Treble (when the amp is on and its Treble is written)
     var amp = blk(/^(Amp|ReValver Amp)/)[0], br = z.centroid && z.centroid.big ? z.centroid : (tcUses('bands') && Math.abs(R.high) >= 3 ? { d: R.high } : null);
     if (amp && br && setting(amp, 'Treble')) add(amp, 'Treble', setting(amp, 'Treble').value, br.d > 0 ? 10 : -10, br.d > 0 ? '원곡이 밝음' : '내 소리가 밝음');
@@ -6220,17 +6248,18 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     // stereo → Stereo Doubler: off in this scene → on; on → Width
     if (z.width && z.width.big) {
       var sd = blk(/Stereo Doubler|Doubler/, true)[0];
-      if (sd && !on(sd) && z.width.d > 0) out.push({ kind: 'scene', slot: sd.slot, block: sd.block, scene: sc, from: 'X', to: 'O', why: '원곡이 ' + tcDb(z.width.d) + ' 넓음: 이 Scene에서 켜기', also: [] });
+      if (sd && !on(sd) && z.width.d > 0) out.push({ kind: 'scene', slot: sd.slot, block: sd.block, scene: sc, from: d.scenes[sc][String(sd.slot)] || '-', to: 'O', why: '원곡이 ' + tcDb(z.width.d) + ' 넓음: 이 Scene에서 켜기', also: [] });
       else if (sd && on(sd)) add(sd, 'Width', tcVal(sd, 'Width'), z.width.d > 0 ? 10 : -10, z.width.d > 0 ? '원곡이 넓음' : '내 소리가 넓음');
       else if (!sd) tips.push('원곡이 넓음: 이 Rig에는 Stereo Doubler가 없음');
     }
     if (R.fb.width == null && R.fa.width != null && tcUses('stereo')) tips.push('내 녹음이 모노: 좌우 폭은 비교하지 않음 (기기 출력을 스테레오로 녹음)');
     if (z.attack && z.attack.big && z.attack.d > 0) tips.push('원곡 어택이 느림: 피킹을 부드럽게, 긴 음은 EXP A로 스웰 [추론]');
+    if (unsure.length) tips.push('유지(-)라 이 Scene에서 켜짐 불확실, 후보에서 뺌: ' + unsure.map(function (b) { return b.slot + ' ' + b.block; }).join(', '));
     return { c: out, tips: tips };
   }
   function tcCandLine(c) {
-    var also = c.also && c.also.length ? ' · 다른 Scene에도 걸림: ' + c.also.join(', ') : '';
-    if (c.kind === 'scene') return c.slot + ' ' + c.block + ': ' + c.scene + '에서 X → O · ' + c.why;
+    var also = (c.also && c.also.length ? ' · 다른 Scene에도 걸림: ' + c.also.join(', ') : '') + (c.maybe && c.maybe.length ? ' · 유지(-)라 불확실: ' + c.maybe.join(', ') : '');
+    if (c.kind === 'scene') return c.slot + ' ' + c.block + ': ' + c.scene + '에서 ' + (c.from === '-' ? '유지(-)' : c.from) + ' → ' + c.to + ' · ' + c.why;
     return c.slot + ' ' + c.block + (c.side ? ' ' + c.side + '쪽' : '') + ' ' + c.param + ' ' + (c.from == null ? '(기본값)' : c.from + (c.unit ? ' ' + c.unit : '')) + ' → ' + c.to + (c.unit ? ' ' + c.unit : '') + ' · ' + c.why + also;
   }
   // rigpatch/0.1: only what changes, with where it came from (22 doc 3.4); read by the remote later, a TST- .rig now
@@ -6241,7 +6270,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       created: new Date().toISOString(), app: (D.meta && D.meta.version) || null,
       basis: { reference: TC.ref === 'target' ? { target: TC.sc, src: ((d.toneTargets || {})[TC.sc] || {}).src || null } : src(TC.a), recording: src(TC.b), align: R.align || null,
         features: TCF.reduce(function (o, x) { var z = tcFd(x); if (z) o[x.k] = { reference: +z.a.toFixed(3), mine: +z.b.toFixed(3) }; return o; }, {}) },
-      changes: k.c.map(function (c) { var o = { slot: c.slot, block: c.block }; if (c.kind === 'scene') { o.scene = c.scene; o.state = { from: c.from, to: c.to }; } else { if (c.side) o.side = c.side; o.param = c.param; o.from = c.from; o.to = c.to; if (c.unit) o.unit = c.unit; } o.reason = c.why; o.affectsScenes = c.also; o.verification = 'UNVERIFIED'; return o; }),
+      changes: k.c.map(function (c) { var o = { slot: c.slot, block: c.block }; if (c.kind === 'scene') { o.scene = c.scene; o.state = { from: c.from, to: c.to }; } else { if (c.side) o.side = c.side; o.param = c.param; o.from = c.from; o.to = c.to; if (c.unit) o.unit = c.unit; } o.reason = c.why; o.affectsScenes = c.also; if (c.maybe && c.maybe.length) o.affectsScenesUncertain = c.maybe; o.verification = 'UNVERIFIED'; return o; }),
       notes: k.tips, status: 'HARDWARE TEST REQUIRED' };
   }
   // a copy of the design with the patch applied, named TST-<rig>, for the .rig writer (the song rig stays as it is)
@@ -6269,6 +6298,8 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     var pk = R.peaks.concat(R.shelf ? [R.shelf] : []).map(function (p) { return '<circle class="dot" cx="' + X(p.f).toFixed(1) + '" cy="' + Y(p.g).toFixed(1) + '" r="4"/>'; }).join('');
     return svgWrap(g + cv + pk + '<text x="' + (x0 + 4) + '" y="' + (y0 + 9) + '">원곡이 큼</text><text x="' + (x0 + 4) + '" y="' + (y1 - 4) + '">내 소리가 큼</text>', '주파수별 차이: 원곡 기타 − 내 녹음', Hh);
   }
+  // the candidates' "from" values and the TST file come from the repository design, not from the device (review A05)
+  function tcBase(r) { var d = tcDesign(r) || {}; return '바꾸기 전 값·TST 파일: 저장소 설계' + (d.version ? ' v' + d.version : '') + ' 기준 · 기기에서 바꾼 값은 들어가지 않음'; }
   function tcRefName(r) {
     if (TC.ref === 'target') { var t = ((tcDesign(r) || {}).toneTargets || {})[TC.sc] || {}; return '곡 목표값 ' + TC.sc + (t.section ? ' (' + t.section + ')' : ''); }
     return TC.a.name + ' (' + (TC.res.sa || 0).toFixed(0) + '초)';
@@ -6276,8 +6307,16 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
   function tcAlignLine() {
     var g = TC.res.align;
     if (!g) return '';
-    if (g.score < 0.3) return '정렬: 같은 구간이 아닐 수 있음 (점수 ' + g.score.toFixed(2) + ') · 두 파일 전체로 비교';
-    return '정렬: ' + (g.lag >= 0 ? '원곡 파일 ' + g.lag.toFixed(2) + '초 지점이 내 녹음 시작과 맞음' : '내 녹음 ' + (-g.lag).toFixed(2) + '초 지점이 원곡 파일 시작과 맞음') + ' → 겹친 ' + g.used.toFixed(0) + '초로 비교 (점수 ' + g.score.toFixed(2) + ')';
+    if (g.score == null) return '정렬: 맞는 지점 없음 (겹친 부분이 짧거나 음 시작이 없음) · 두 파일 전체로 비교';
+    if (!tcSame(g)) return '정렬: 같은 구간이 아닐 수 있음 (점수 ' + g.score.toFixed(2) + ') · 두 파일 전체로 비교';
+    return '정렬: ' + (g.lag >= 0 ? '원곡 파일 ' + g.lag.toFixed(2) + '초 지점이 내 녹음 시작과 맞음' : '내 녹음 ' + (-g.lag).toFixed(2) + '초 지점이 원곡 파일 시작과 맞음') +
+      (g.used != null ? ' → 겹친 ' + g.used.toFixed(0) + '초로 비교' : ' → ' + (TC.res.whole || '겹친 부분 분석 못 함') + ', 두 파일 전체로 비교') + ' (점수 ' + g.score.toFixed(2) + ')';
+  }
+  // a file comparison whose two takes may not be the same passage gives no rigpatch and no TST file (external review A02)
+  function tcLock() {
+    var g = TC.res && TC.res.align;
+    if (TC.ref !== 'file' || !g || tcSame(g)) return '';
+    return '보정안·TST 파일 없음: 같은 구간인지 불확실 (' + (g.score == null ? '맞는 지점 없음' : '정렬 점수 ' + g.score.toFixed(2) + ', 0.3 미만') + ') · 같은 구간을 녹음하거나 시작 시각 맞추기';
   }
   function tcText(r) {
     var R = TC.res, o = tcLines(r), k = tcCands(r);
@@ -6285,15 +6324,15 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       .concat(TC.res.align ? [tcAlignLine()] : [], o.L.map(function (x) { return x.k + ': ' + x.v; }),
         TCF.map(function (x) { var z = tcFd(x); return z ? x.t + ': 원곡 ' + tcNum(z.a, x.f0) + ' · 내 녹음 ' + tcNum(z.b, x.f0) + (x.u ? ' ' + x.u : '') + ' → ' + tcSide(x, z) : null; }).filter(Boolean),
         o.mv.length ? ['조정 시작값:'].concat(o.mv.map(function (m) { return '- ' + m; })) : (tcUses('bands') ? ['조정 시작값: 3 dB 넘는 차이 없음'] : []),
-        ['파라미터 후보 (' + (TC.sc || '—') + ' · 강도 ' + Math.round(TC.st * 100) + ' %):'].concat(k.c.length ? k.c.map(function (c) { return '- ' + tcCandLine(c); }) : ['- 바꿀 것 없음']), k.tips.map(function (t) { return '참고: ' + t; }),
+        ['파라미터 후보 (' + (TC.sc || '—') + ' · 강도 ' + Math.round(TC.st * 100) + ' %):'].concat(k.c.length ? k.c.map(function (c) { return '- ' + tcCandLine(c); }) : ['- 바꿀 것 없음']), [tcLock() || tcBase(r)], k.tips.map(function (t) { return '참고: ' + t; }),
         tcUses('bands') ? ['주파수별 차이 (원곡 − 내 녹음, dB): ' + TCB.map(function (f, i) { return tcHz(f) + ' ' + R.d[i].toFixed(1); }).join(', ')] : []).join('\n');
   }
   // the file inputs stay put (a pick made while the other file decodes must not land on a replaced input):
   // a repaint changes only the file names and the result
-  function tcName(x) { return x ? x.name + ' · ' + (x.t0 ? x.t0 + '초부터 ' : '') + x.dur.toFixed(0) + '초' + (x.sp.ch > 1 ? ' · 스테레오' : ' · 모노') : '없음'; }
+  function tcName(x) { return x ? x.name + ' · ' + (x.t0 ? x.t0 + '초부터 ' : '') + x.dur.toFixed(0) + '초' + (x.sp.ch > 1 ? ' · 스테레오' + (x.sp.one ? ' (좌우 상쇄: ' + (x.sp.one === 'L' ? '왼쪽' : '오른쪽') + ' 채널로 분석)' : '') : ' · 모노') : '없음'; }
   function tcRes(r) {
     if (!TC.res) return '<p class="small mut">녹음: 기기 출력을 직접 받은 파일이 가장 정확함 · 휴대폰 마이크로 스피커 소리를 받으면 방 울림이 섞임 · 같은 구간을 연주하면 시작이 달라도 맞춰서 비교함</p>';
-    var o = tcLines(r), k = tcCands(r), rows = TCF.map(function (x) { var z = tcFd(x), u = x.u ? ' ' + x.u : ''; return z ? '<tr' + (z.big ? ' class="tc-big"' : '') + '><th scope="row" title="' + esc(x.t) + '">' + esc(x.s) + '</th><td>' + tcNum(z.a, x.f0) + u + '</td><td>' + tcNum(z.b, x.f0) + u + '</td><td>' + esc(tcSide(x, z)) + '</td></tr>' : ''; }).join('');
+    var o = tcLines(r), k = tcCands(r), lock = tcLock(), rows = TCF.map(function (x) { var z = tcFd(x), u = x.u ? ' ' + x.u : ''; return z ? '<tr' + (z.big ? ' class="tc-big"' : '') + '><th scope="row" title="' + esc(x.t) + '">' + esc(x.s) + '</th><td>' + tcNum(z.a, x.f0) + u + '</td><td>' + tcNum(z.b, x.f0) + u + '</td><td>' + esc(tcSide(x, z)) + '</td></tr>' : ''; }).join('');
     return (tcUses('bands') ? tcChart() : '') + (TC.res.align ? '<p class="small" id="tcalign">' + esc(tcAlignLine()) + '</p>' : '') +
       '<dl class="kv tc-kv">' + o.L.map(function (x) { return '<dt>' + esc(x.k) + '</dt><dd>' + esc(x.v) + '</dd>'; }).join('') + '</dl>' +
       (rows ? '<div class="tblwrap"><table class="tbl" id="tcfeat"><thead><tr><th>항목</th><th>원곡</th><th>내 녹음</th><th>판단</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
@@ -6303,9 +6342,10 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       (k.tips.length ? '<ul class="small mut">' + k.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
       '<p class="small mut">원곡 파일에는 믹스 EQ와 다른 악기 소리가 섞임: 시작값으로 넣고 귀로 확인 (S-09) · 끝 EQ는 모든 Scene에 걸림 · 보폭은 추정값이라 강도 30~50 %로 넣고 다시 녹음해 비교</p>' +
       '<textarea id="tcout" class="mono" rows="4" readonly aria-label="비교 결과 글">' + esc(tcText(r)) + '</textarea>' +
-      '<div class="row"><button type="button" class="btn sm" data-tccopy>결과 복사</button><button type="button" class="btn sm" data-tcpatch>보정안 JSON 복사</button>' +
-      '<button type="button" class="btn sm" data-tcrig' + (k.c.length ? '' : ' disabled') + '>TST-' + esc(r.id) + '.rig 저장</button><span class="small mut" id="tccopymsg" role="status"></span></div>' +
-      '<textarea id="tcpatch" class="mono" rows="3" readonly aria-label="보정안 JSON">' + esc(JSON.stringify(tcPatch(r), null, 1)) + '</textarea>';
+      '<div class="row"><button type="button" class="btn sm" data-tccopy>결과 복사</button>' + (lock ? '' : '<button type="button" class="btn sm" data-tcpatch>보정안 JSON 복사</button>' +
+      '<button type="button" class="btn sm" data-tcrig' + (k.c.length ? '' : ' disabled') + '>TST-' + esc(r.id) + '.rig 저장</button>') + '<span class="small mut" id="tccopymsg" role="status"></span></div>' +
+      (lock ? '<p class="small" id="tclock">' + esc(lock) + '</p>' : '<p class="small mut" id="tcbase">' + esc(tcBase(r)) + '</p>' +
+      '<textarea id="tcpatch" class="mono" rows="3" readonly aria-label="보정안 JSON">' + esc(JSON.stringify(tcPatch(r), null, 1)) + '</textarea>');
   }
   function tcCard(r) {
     if (TC.rig !== r.id) { TC.rig = r.id; TC.a = TC.b = TC.res = null; TC.msg = ''; TC.f = { a: null, b: null }; TC.sc = ((r.scenes || [])[0] || {}).name || ''; TC.ref = 'file'; }
@@ -6337,7 +6377,10 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     if (!t || !Array.isArray(t.bands) || t.bands.length !== TCB.length) return null;
     return { db: t.bands, sec: t.length_s || null, crest: null, f: t.features || {}, use: t.use || null };
   }
-  // both sides ready → compare; two files are lined up first and cut to their overlap when they match (score ≥ 0.3)
+  function tcSame(g) { return !!g && g.score != null && g.score >= 0.3; }
+  // both sides ready → compare; two files are lined up first and cut to their overlap when they match (score ≥ 0.3).
+  // External review A02: both sides are analysed on the same overlap whenever it differs from either file (also at
+  // lag 0 with two lengths); used = that overlap (s), null when the whole files were compared (res.whole says why)
   function tcRun() {
     var r = RIG[TC.rig];
     TC.res = null;
@@ -6349,17 +6392,20 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       return '';
     }
     if (!TC.a) return '';
-    var A = TC.a.sp, B = TC.b.sp, g = tcAlign(A, B), sr = TC.a.sr, used = null;
-    if (g.score >= 0.3 && TC.a.sr === TC.b.sr) {
-      var sa = Math.max(0, Math.round(g.lag * sr)), sb = Math.max(0, Math.round(-g.lag * sr)), n = Math.min(TC.a.chs[0].length - sa, TC.b.chs[0].length - sb);
-      if (n >= 5 * sr && (sa || sb)) {
-        A = tcSpec(TC.a.chs.map(function (c) { return c.subarray(sa, sa + n); }), sr) || A;
-        B = tcSpec(TC.b.chs.map(function (c) { return c.subarray(sb, sb + n); }), sr) || B;
+    var A = TC.a.sp, B = TC.b.sp, g = tcAlign(A, B), sr = TC.a.sr, used = null, why = '', la = TC.a.chs[0].length, lb = TC.b.chs[0].length;
+    if (tcSame(g) && TC.a.sr !== TC.b.sr) why = '샘플레이트가 다름';
+    else if (tcSame(g)) {
+      var sa = Math.max(0, Math.round(g.lag * sr)), sb = Math.max(0, Math.round(-g.lag * sr)), n = Math.min(la - sa, lb - sb);
+      if (n < 5 * sr) why = '겹친 부분 5초 미만';
+      else if (!sa && !sb && n === la && n === lb) used = n / sr;
+      else {
+        var A2 = tcSpec(TC.a.chs.map(function (c) { return c.subarray(sa, sa + n); }), sr), B2 = tcSpec(TC.b.chs.map(function (c) { return c.subarray(sb, sb + n); }), sr);
+        if (A2 && B2 && A2.sec >= 3 && B2.sec >= 3) { A = A2; B = B2; used = n / sr; } else why = '겹친 부분에 소리 3초 미만';
       }
-      used = Math.min(n, TC.a.chs[0].length) / sr;
     }
     TC.res = tcCompare(A, B);
-    TC.res.align = { lag: g.lag, score: g.score, used: used == null ? Math.min(TC.a.dur, TC.b.dur) : used };
+    TC.res.align = { lag: g.lag, score: g.score, used: used };
+    TC.res.whole = why;
     return '';
   }
   // the chosen part (start, up to 30 s) of a file, channels kept apart; a WAV is cut before decoding (tlWavCut),
@@ -6367,6 +6413,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
   function tcFile(f, k) {
     var C = window.OfflineAudioContext || window.webkitOfflineAudioContext, seq = ++TC.seq[k], rig = TC.rig, w = TC.win[k], t0 = Math.max(0, +w[0] || 0), len = Math.max(5, Math.min(30, +w[1] || 30));
     TC.f[k] = f;
+    if (TC.res) { TC.res = null; tcPaint(); } // the old comparison goes at once: no export of it while this file decodes (review A02)
     if (!C) return tcSay('이 브라우저는 파일 소리를 읽지 못함');
     tcSay('파일 읽는 중: ' + f.name);
     function fail(m) {
@@ -6420,8 +6467,9 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     var t = e.target && e.target.closest ? e.target.closest('[data-tcpatch],[data-tcrig]') : null, r = RIG[TC.rig];
     if (!t || !r || !TC.res) return;
     var say = function (m) { var x = document.getElementById('tccopymsg'); if (x) x.textContent = m; };
+    if (tcLock()) { say(tcLock()); return; }
     if (t.hasAttribute('data-tcpatch')) { var box = document.getElementById('tcpatch'); box.value = JSON.stringify(tcPatch(r), null, 1); copyText(box, say); return; }
-    var P = rigPlan(tcTst(r, tcPatch(r)));
+    var P = rigPlan(tcTst(r, tcPatch(r)), true);
     if (!P.file) { say('파일로 못 만듦: ' + (P.errors[0] || '')); return; }
     saveFile(P.fileName, P.file, 'application/octet-stream', say);
   });
@@ -7001,71 +7049,149 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     });
   }
   // the JSON inside a transcription zip (stored or deflated entries; deflate needs DecompressionStream)
+  // The file list is read only inside the file: every record and name within the central directory, at most 2000
+  // entries; a broken list throws a message (tpFile shows it and keeps the loaded tab), not a RangeError.
   function zipEntries(buf) {
-    var v = new DataView(buf), n = buf.byteLength, end = -1, i, p, out = [], dec = new TextDecoder();
+    var v = new DataView(buf), n = buf.byteLength, end = -1, i, p, q, cnt, ce, out = [], dec = new TextDecoder(), bad = 'zip이 손상됨 (파일 목록)';
     for (i = n - 22; i >= Math.max(0, n - 65558); i--) if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
     if (end < 0) return null;
-    p = v.getUint32(end + 16, true);
-    for (i = v.getUint16(end + 10, true); i > 0 && p + 46 <= n && v.getUint32(p, true) === 0x02014b50; i--) {
+    cnt = v.getUint16(end + 10, true); p = v.getUint32(end + 16, true); ce = p + v.getUint32(end + 12, true);
+    if (cnt > 2000) throw new Error('zip 안 파일이 너무 많음: ' + cnt + '개 (최대 2000개)');
+    if (ce > end) throw new Error(bad);
+    for (i = 0; i < cnt; i++) {
+      if (p + 46 > ce || v.getUint32(p, true) !== 0x02014b50) throw new Error(bad);
       var nl = v.getUint16(p + 28, true);
-      out.push({ path: dec.decode(new Uint8Array(buf, p + 46, nl)), meth: v.getUint16(p + 10, true), csz: v.getUint32(p + 20, true), lo: v.getUint32(p + 42, true) });
-      p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+      q = p + 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+      if (q > ce) throw new Error(bad);
+      out.push({ path: dec.decode(new Uint8Array(buf, p + 46, nl)), fl: v.getUint16(p + 8, true), meth: v.getUint16(p + 10, true), csz: v.getUint32(p + 20, true), usz: v.getUint32(p + 24, true), lo: v.getUint32(p + 42, true) });
+      p = q;
     }
     out.forEach(function (e) { e.name = e.path.split('/').pop(); });
     return out;
   }
+  // One entry as text: its local header and data inside the file, not encrypted, stored or deflated, at most 20 MB
+  // unpacked (the size it declares, then the bytes as they come out, so a small entry that unpacks huge stops there).
   function zipRead(buf, e, cb) {
-    var v = new DataView(buf), lo = e.lo, raw = new Uint8Array(buf, lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), e.csz);
+    var v = new DataView(buf), n = buf.byteLength, lo = e.lo, MAX = 20 * 1048576, a, raw, rd, parts = [], got = 0, said = false;
+    var big = 'zip 안 파일이 너무 큼: ' + e.name + ' (풀면 20 MB 넘음)', bad = 'zip이 손상됨 (' + e.name + ')';
+    function fin(t, err) { if (!said) { said = true; cb(t, err); } }
+    if (lo + 30 > n || v.getUint32(lo, true) !== 0x04034b50) return cb(null, bad);
+    a = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true);
+    if (a + e.csz > n) return cb(null, bad);
+    if (e.fl & 1) return cb(null, '암호가 걸린 zip: 안의 JSON만 넣기');
+    if (e.meth !== 0 && e.meth !== 8) return cb(null, '지원하지 않는 zip 압축 방식 (' + e.meth + '): 안의 JSON만 넣기');
+    if (e.usz > MAX || (e.meth === 0 && e.csz > MAX)) return cb(null, big);
+    raw = new Uint8Array(buf, a, e.csz);
     if (e.meth === 0) return cb(new TextDecoder().decode(raw), null);
-    if (e.meth !== 8 || typeof DecompressionStream === 'undefined') return cb(null, '이 브라우저는 zip을 풀지 못함: 안의 JSON만 넣기');
-    new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text().then(function (t) { cb(t, null); }, function () { cb(null, 'zip 풀기 실패: JSON만 넣기'); });
+    if (typeof DecompressionStream === 'undefined') return cb(null, '이 브라우저는 zip을 풀지 못함: 안의 JSON만 넣기');
+    rd = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    function step(r) {
+      if (r.done) {
+        var all = new Uint8Array(got), o = 0;
+        parts.forEach(function (c) { all.set(c, o); o += c.length; });
+        return fin(new TextDecoder().decode(all), null);
+      }
+      got += r.value.length;
+      if (got > MAX) { try { rd.cancel().then(null, function () { /* stopped */ }); } catch (x) { /* stopped */ } return fin(null, big); }
+      parts.push(r.value);
+      return rd.read().then(step);
+    }
+    rd.read().then(step).then(null, function () { fin(null, 'zip 풀기 실패: JSON만 넣기'); });
   }
   // the biggest transcription JSON (not review/evidence files) and the biggest MusicXML (the full score holds both parts)
   function zipPick(list, re, skip) { return list.filter(function (e) { return re.test(e.path) && !(skip && skip.test(e.path)); }).sort(function (a, b) { return b.csz - a.csz; })[0] || null; }
   // A file that breaks the checker itself is reported like any other format error (no exception, old tab kept).
   function tpCheck(d) { try { return tpCheck0(d); } catch (e) { return { err: '형식을 읽지 못함 (' + (e && e.message || e) + ')' }; } }
+  // Limits for a phone tab viewer, checked before anything is drawn or stored: tracks, bars a track, events a bar,
+  // notes an event, events in all, note length and chord offset in eighths, beats a bar. Numbers may come as text
+  // ("2"), never as Infinity, NaN or a boolean. Strings: the six lines the simple tab draws, a seventh only with its
+  // open string in tuning_high_to_low_midi (sound and lines need it).
   function tpCheck0(d) {
-    var err = '', warn = [], ks = tpTracks(d), ts = d && d.time_signature, bpm = Number(d && d.tempo_bpm);
+    var L = { trk: 16, bar: 3000, ev: 256, note: 12, all: 200000, du: 64, beat: 32 };
+    function num(v, lo, hi) { return (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi; }
+    function show(v) { var s = JSON.stringify(v); s = s === undefined ? String(v) : s; return s.length > 24 ? s.slice(0, 24) + '…' : s; }
+    function blank(v) { return v === undefined || v === null; }
+    var err = '', warn = [], ks = tpTracks(d), ts = d && d.time_signature, bpm = Number(d && d.tempo_bpm), all = 0;
     if (!ks.length) return { err: '마디(tracks)가 없는 JSON' };
-    if (d.tempo_bpm !== undefined && !(bpm >= 20 && bpm <= 400)) return { err: 'tempo_bpm이 20~400 밖: ' + d.tempo_bpm };
-    if (ts !== undefined && !(Array.isArray(ts) && ts.length === 2 && ts[0] > 0 && [1, 2, 4, 8, 16].indexOf(Number(ts[1])) >= 0)) return { err: 'time_signature 형식 오류: ' + JSON.stringify(ts) };
+    if (ks.length > L.trk) return { err: '트랙이 너무 많음: ' + ks.length + '개 (최대 ' + L.trk + '개)' };
+    if (d.tempo_bpm !== undefined && !(bpm >= 20 && bpm <= 400)) return { err: 'tempo_bpm이 20~400 밖: ' + show(d.tempo_bpm) };
+    if (ts !== undefined && !(Array.isArray(ts) && ts.length === 2 && num(ts[0], 0, L.beat) && ts[0] > 0 && [1, 2, 4, 8, 16].indexOf(Number(ts[1])) >= 0)) return { err: 'time_signature 형식 오류: ' + show(ts) };
+    var oa = d.original_audio_review, org = oa && typeof oa === 'object' ? oa.grid_origin_seconds_approx : undefined;
+    if (!blank(org) && org !== '' && !num(org, -3600, 3600)) return { err: '음원 시작 위치(grid_origin_seconds_approx) 오류: ' + show(org) };
+    var tu = d.tuning_high_to_low_midi, ns = Array.isArray(tu) && tu.length >= 7 && tu.every(function (x) { return x >= 20 && x <= 90; }) ? 7 : 6;
     var e8 = ts ? ts[0] * 8 / ts[1] : 8, n0 = d.tracks[ks[0]].length, odd = [];
     ks.forEach(function (k) {
+      if (err) return;
+      if (d.tracks[k].length > L.bar) { err = k + ' 마디가 너무 많음: ' + d.tracks[k].length + '개 (최대 ' + L.bar + '개)'; return; }
       if (d.tracks[k].length !== n0) warn.push(k + ' 마디 수 ' + d.tracks[k].length + ' (첫 트랙 ' + n0 + ')');
       d.tracks[k].forEach(function (m, i) {
         if (err) return;
-        if (!m || !Array.isArray(m.events)) { err = k + ' ' + (i + 1) + '번째 마디에 events 없음'; return; }
+        if (!m || typeof m !== 'object' || !Array.isArray(m.events)) { err = k + ' ' + (i + 1) + '번째 마디에 events 없음'; return; }
+        // bar number: a whole number or a short label of letters and digits ("12a"), shown as text
+        var mn = m.measure, no = blank(mn) || mn === '' ? i + 1 : mn, at0 = k + ' ' + (i + 1) + '번째 마디';
+        if (!(no === i + 1 || (typeof mn === 'number' && mn >= 0 && mn <= 9999 && Math.floor(mn) === mn) || (typeof mn === 'string' && /^[0-9A-Za-z]{1,6}$/.test(mn)))) { err = at0 + ': 마디 번호(measure) ' + show(mn); return; }
+        if (m.events.length > L.ev) { err = at0 + ': 이벤트가 너무 많음 (' + m.events.length + '개, 최대 ' + L.ev + '개)'; return; }
+        all += m.events.length;
+        if (all > L.all) { err = '이벤트가 너무 많음 (전체 ' + L.all + '개 넘음)'; return; }
+        if (!blank(m.section) && !((typeof m.section === 'string' || typeof m.section === 'number') && String(m.section).length <= 200)) { err = at0 + ': 구간 이름(section) ' + show(m.section); return; }
+        if (!blank(m.chords)) {
+          if (!Array.isArray(m.chords) || m.chords.length > L.ev) { err = at0 + ': chords가 목록 [ ]이 아님'; return; }
+          m.chords.forEach(function (c) {
+            if (err) return;
+            var okc = c && typeof c === 'object' && !Array.isArray(c) && (blank(c.label) || ((typeof c.label === 'string' || typeof c.label === 'number') && String(c.label).length <= 40)) && (blank(c.offset_eighths) || num(c.offset_eighths, 0, L.du));
+            if (!okc) err = at0 + ': 코드(chords) ' + show(c);
+          });
+          if (err) return;
+        }
         var sum = 0;
         m.events.forEach(function (e, j) {
           if (err) return;
-          var at = k + ' ' + (m.measure || i + 1) + '마디 ' + (j + 1) + '번째';
+          var at = k + ' ' + no + '마디 ' + (j + 1) + '번째';
           if (!e || typeof e !== 'object' || Array.isArray(e)) { err = at + ': 이벤트가 { } 형식이 아님'; return; }
           var du = Number(e.duration_eighths);
-          if (typeof e.duration_eighths === 'boolean' || !(du > 0)) { err = at + ': 음 길이(duration_eighths) 오류'; return; }
+          if (!num(e.duration_eighths, 0, L.du) || !(du > 0)) { err = at + ': 음 길이(duration_eighths) ' + show(e.duration_eighths) + ' (0 초과 ' + L.du + ' 이하)'; return; }
           sum += du;
           if (e.notes !== undefined && e.notes !== null && !Array.isArray(e.notes)) { err = at + ': notes가 목록 [ ]이 아님'; return; }
+          if ((e.notes || []).length > L.note) { err = at + ': 음이 너무 많음 (' + e.notes.length + '개, 최대 ' + L.note + '개)'; return; }
           (e.notes || []).forEach(function (n) {
             if (err) return;
             if (!n || typeof n !== 'object') { err = at + ': notes 안의 음이 { } 형식이 아님'; return; }
-            if (!(typeof n.string === 'number' && n.string >= 1 && n.string <= 7 && Math.floor(n.string) === n.string)) { err = at + ': 줄 번호(string) ' + JSON.stringify(n.string); return; }
+            if (!(typeof n.string === 'number' && n.string >= 1 && n.string <= ns && Math.floor(n.string) === n.string)) { err = at + ': 줄 번호(string) ' + show(n.string) + (n.string === 7 ? ' (7줄 튜닝 tuning_high_to_low_midi 7개 없음)' : ''); return; }
             var fr = n.fret, okf = typeof fr === 'number' ? fr >= 0 && fr <= 30 && Math.floor(fr) === fr : (typeof fr === 'string' && (/^[xX]$/.test(fr) || (/^\d{1,2}$/.test(fr) && Number(fr) <= 30)));
-            if (!okf) err = at + ': 프렛(fret) ' + JSON.stringify(fr);
+            if (!okf) err = at + ': 프렛(fret) ' + show(fr);
           });
         });
-        if (!err && Math.abs(sum - e8) > 0.01 && odd.indexOf(m.measure || i + 1) < 0) odd.push(m.measure || i + 1);
+        if (!err && Math.abs(sum - e8) > 0.01 && odd.indexOf(no) < 0) odd.push(no);
       });
     });
     if (odd.length) warn.push('박자 합이 맞지 않는 마디 ' + odd.length + '개 (예: ' + odd.slice(0, 4).join(', ') + ')');
     return { err: err, warn: warn };
   }
-  // MusicXML belongs to this JSON? part count, bar count of the first part, version in the file names
+  // MusicXML belongs to this JSON? part count, bar count of the first part, version in the file names, then the notes
+  // in each bar (rests aside) of the part named like each track (else the part in the same place): a score whose bars
+  // mostly hold another number of notes is another song or arrangement. Bars of the same count with other notes are
+  // named once the score is drawn (tpAtColor). <measure-numbering>, <measure-style>, <note-size> are not bars or notes.
   function tpXmlFits(xml, d, jname, xname) {
     var parts = (xml.match(/<score-part\b/g) || []).length, a = xml.indexOf('<part '), b = xml.indexOf('</part>', a);
-    var bars = a >= 0 ? (xml.slice(a, b > 0 ? b : undefined).match(/<measure\b/g) || []).length : 0, n = d.tracks[tpTracks(d)[0]].length;
+    var bars = a >= 0 ? (xml.slice(a, b > 0 ? b : undefined).match(/<measure[\s>]/g) || []).length : 0, n = d.tracks[tpTracks(d)[0]].length;
     var vj = /v?(\d+\.\d+\.\d+)/.exec(jname || ''), vx = /v?(\d+\.\d+\.\d+)/.exec(xname || '');
     if (vj && vx && vj[1] !== vx[1]) return '파일 버전이 다름 (JSON ' + vj[1] + ', 악보 ' + vx[1] + ')';
     if (bars && bars !== n) return '마디 수가 다름 (JSON ' + n + ', 악보 ' + bars + ')';
     if (parts && parts < Math.min(2, tpTracks(d).length)) return '파트 수가 다름 (JSON ' + tpTracks(d).length + ', 악보 ' + parts + ')';
+    var names = [], bodies = [], re = /<part-name[^>]*>([^<]*)<\/part-name>/g, pr = /<part\s[^>]*>([\s\S]*?)<\/part>/g, mm, dif = 0, tot = 0;
+    while ((mm = re.exec(xml))) names.push(mm[1].toLowerCase());
+    while ((mm = pr.exec(xml))) bodies.push(mm[1]);
+    tpTracks(d).forEach(function (k, ki) {
+      var ti = names.findIndex(function (nm) { return nm.indexOf(k.toLowerCase()) >= 0; }), body = bodies[ti >= 0 ? ti : ki];
+      if (!body) return;
+      body.split(/<measure[\s>]/).slice(1).forEach(function (bx, mi) {
+        var m = d.tracks[k][mi], nj = 0, nx = (bx.match(/<note[\s>][\s\S]*?<\/note>/g) || []).filter(function (x) { return !/<rest[\s>\/]/.test(x); }).length;
+        if (!m) return;
+        (m.events || []).forEach(function (e) { nj += ((e && e.notes) || []).length; });
+        if (nx || nj) { tot++; if (nx !== nj) dif++; }
+      });
+    });
+    if (dif * 2 > tot) return '마디별 음 수가 다름 (' + dif + '/' + tot + '마디)';
     return '';
   }
   // a chord line: flats and sharps in the text face (the condensed face has none), bar lines light
@@ -7250,13 +7376,15 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     return (ck.any ? '<button type="button" class="sbtn tp-rvchip" data-tp="review" aria-label="채보 검토: 결정 안 한 의심·제안 ' + nf + '개, 전체 ' + all.length + '개">검토 ' + nf + '</button>' : '') + tpSecs(TP.data.tracks[TP.track]).map(function (s, i) { return '<button type="button" class="sbtn" data-tp="sec" data-a="' + i + '" data-from="' + s.a + '" data-to="' + s.b + '">' + esc(tpSecName(s.name)) + '</button>'; }).join('');
   }
   function tpSecName(s) { var m = String(s || '').match(/^(.*?)(\s+\d+)?$/); return (TPKO[m[1]] || m[1] || '—') + (m[2] || ''); }
-  // one bar as SVG at the size of a phone tab viewer: six lines, fret numbers on their beat, a capsule cursor
+  // one bar as SVG at the size of a phone tab viewer: six lines (seven for a 7-string tuning, info.ns), fret numbers on
+  // their beat, a capsule cursor. The bar label is the file's text (escaped), or the bar's place when it has none.
   function tpSvg(m, i, sec, info) {
-    var W = 360, top = 38, g = 22, H = top + g * 5 + 46, lead = i === 0, x0 = lead ? 36 : 14, x1 = W - 10, sp = (x1 - x0) / info.e8, cum = 0, h = '', ev = [], xs = [], s;
-    h += '<text class="mn" x="2" y="12">' + m.measure + '</text>' + (sec ? '<text class="sc" x="' + (lead ? 36 : 24) + '" y="12">' + esc(tpSecName(sec)) + '</text>' : '');
-    (m.chords || []).forEach(function (c) { h += '<text class="ch" x="' + (x0 + (c.offset_eighths || 0) * sp + 2).toFixed(1) + '" y="27">' + esc(c.label) + '</text>'; });
-    for (s = 0; s < 6; s++) h += '<line x1="' + (lead ? 30 : 0) + '" x2="' + W + '" y1="' + (top + s * g) + '" y2="' + (top + s * g) + '"/>' + (lead ? '<text class="sn" x="13" y="' + (top + s * g + 4) + '">' + 'EBGDAE'.charAt(s) + '</text>' : '');
-    h += '<line class="bl" x1="' + (W - 0.5) + '" x2="' + (W - 0.5) + '" y1="' + top + '" y2="' + (top + 5 * g) + '"/>';
+    var ns = info.ns === 7 ? 7 : 6, W = 360, top = 38, g = 22, yb = top + (ns - 1) * g, H = yb + 46, lead = i === 0, x0 = lead ? 36 : 14, x1 = W - 10, sp = (x1 - x0) / info.e8, cum = 0, h = '', ev = [], xs = [], s;
+    var mn = esc(m.measure !== undefined && m.measure !== null && m.measure !== '' ? m.measure : i + 1);
+    h += '<text class="mn" x="2" y="12">' + mn + '</text>' + (sec ? '<text class="sc" x="' + (lead ? 36 : 24) + '" y="12">' + esc(tpSecName(sec)) + '</text>' : '');
+    (Array.isArray(m.chords) ? m.chords : []).forEach(function (c) { h += '<text class="ch" x="' + (x0 + (Number(c && c.offset_eighths) || 0) * sp + 2).toFixed(1) + '" y="27">' + esc(c && c.label) + '</text>'; });
+    for (s = 0; s < ns; s++) h += '<line x1="' + (lead ? 30 : 0) + '" x2="' + W + '" y1="' + (top + s * g) + '" y2="' + (top + s * g) + '"/>' + (lead ? '<text class="sn" x="13" y="' + (top + s * g + 4) + '">' + 'EBGDAEB'.charAt(s) + '</text>' : '');
+    h += '<line class="bl" x1="' + (W - 0.5) + '" x2="' + (W - 0.5) + '" y1="' + top + '" y2="' + yb + '"/>';
     (m.events || []).forEach(function (e, ei) {
       var d = Number(e.duration_eighths) || 1, cx = x0 + (cum + Math.min(d, 1) / 2) * sp;
       xs.push(cum.toFixed(2) + ',' + d + ',' + cx.toFixed(1));
@@ -7272,7 +7400,6 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       cum += d;
     });
     // pick direction under the strings; palm mute and let ring as a label with a dashed line over the events they cover
-    var yb = top + 5 * g;
     ev.forEach(function (q) { if (q.sk) h += '<text class="sk" x="' + q.x.toFixed(1) + '" y="' + (yb + 25) + '" text-anchor="middle">' + (q.sk === 'up' ? '↑' : '↓') + '</text>'; });
     [['pm', 'P.M.'], ['lr', 'let ring']].forEach(function (kd) {
       for (var a = 0; a < ev.length; a++) {
@@ -7283,8 +7410,8 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
         a = b;
       }
     });
-    return '<button type="button" class="tp-mb" data-tp="seek" data-a="' + i + '" aria-label="' + m.measure + '마디부터"><svg class="tp-m" data-x="' + xs.join(';') + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + h +
-      '<rect class="cur" x="0" y="' + (top - 13) + '" width="26" height="' + (5 * g + 26) + '" rx="13" visibility="hidden"/></svg></button>';
+    return '<button type="button" class="tp-mb" data-tp="seek" data-a="' + i + '" aria-label="' + mn + '마디부터"><svg class="tp-m" data-x="' + xs.join(';') + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + h +
+      '<rect class="cur" x="0" y="' + (top - 13) + '" width="26" height="' + (yb - top + 26) + '" rx="13" visibility="hidden"/></svg></button>';
   }
   function tpLoad(id, note) {
     tpPause();
@@ -7458,7 +7585,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       TP.bar = mi;
       if (TP.follow && body) body.scrollTo({ top: Math.max(0, mb.y - body.clientHeight * 0.2), behavior: RM.matches || !TP.on ? 'auto' : 'smooth' });
       var lb = document.getElementById('tppos'), T = TP.data.tracks[TP.track];
-      if (lb && T[mi]) lb.textContent = T[mi].measure + '/' + T.length + '마디 · ' + tpSecName(T[mi].section);
+      if (lb && T[mi]) lb.textContent = tpMno(T[mi], mi) + '/' + T.length + '마디 · ' + tpSecName(T[mi].section);
       $$('#tabp .tp-secs button').forEach(function (x2) { x2.classList.toggle('now', mi >= Number(x2.getAttribute('data-from')) && mi < Number(x2.getAttribute('data-to'))); });
       var scn2 = document.getElementById('tpscene'); if (scn2) scn2.innerHTML = tpSceneLine(mi);
     }
@@ -7680,7 +7807,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       TP.bar = mi;
       if (TP.follow) { var row = svg.parentNode, top = row.offsetTop - body.clientHeight * 0.2; body.scrollTo({ top: Math.max(0, top), behavior: RM.matches || !TP.on ? 'auto' : 'smooth' }); }
       var lb = document.getElementById('tppos'), T = TP.data.tracks[TP.track];
-      if (lb) lb.textContent = T[mi].measure + '/' + T.length + '마디 · ' + tpSecName(T[mi].section);
+      if (lb) lb.textContent = tpMno(T[mi], mi) + '/' + T.length + '마디 · ' + tpSecName(T[mi].section);
       $$('#tabp .tp-secs button').forEach(function (x) { x.classList.toggle('now', mi >= Number(x.getAttribute('data-from')) && mi < Number(x.getAttribute('data-to'))); });
       var scn = document.getElementById('tpscene'); if (scn) scn.innerHTML = tpSceneLine(mi);
     }
@@ -7830,13 +7957,18 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       var kv = { json: { name: name || f.name, data: d, off: 0 } };
       if (z) kv.xml = z.xml || null;
       fdbSaveAll(tpKv(id, kv));
-      var got = z ? '불러온 파일: ' + (name || f.name) + (z.xml ? ' + ' + z.xml.name : (z.xname ? ' (악보 ' + z.xname + '는 MusicXML이 아님)' : '')) : '';
+      var got = z ? '불러온 파일: ' + (name || f.name) + (z.xml ? ' + ' + z.xml.name : (z.xname ? ' (악보 ' + (z.xerr ? '쓰지 않음: ' + z.xerr : z.xname + '는 MusicXML이 아님') + ')' : '')) : '';
       reload([got, ck.warn.length ? '확인: ' + ck.warn.join(' · ') : ''].filter(Boolean).join(' · '));
     }
+    // size before reading: a transcription or score up to 20 MB, a zip up to 100 MB (only its JSON and MusicXML are unpacked)
+    var cap = /\.zip$/i.test(f.name) ? 100 : 20;
+    if (f.size > cap * 1048576) return take(null, '파일이 너무 큼: ' + Math.ceil(f.size / 1048576) + ' MB (최대 ' + cap + ' MB)');
     var rd = new FileReader();
+    rd.onerror = function () { take(null, '파일을 읽지 못함'); };
     if (/\.zip$/i.test(f.name)) {
       rd.onload = function () {
-        var buf = rd.result, list = zipEntries(buf);
+        var buf = rd.result, list;
+        try { list = zipEntries(buf); } catch (er) { return take(null, String((er && er.message) || er)); }
         if (!list) return take(null, 'zip 형식이 아님');
         var j = zipPick(list, /\.json$/i, /review|evidence|audit/i), x = zipPick(list, /\.(musicxml|xml)$/i, /META-INF|container\.xml/i);
         if (!j) {
@@ -7846,7 +7978,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
         }
         zipRead(buf, j, function (t, err) {
           if (!x) return take(t, err, j.name, { xml: null });
-          zipRead(buf, x, function (xt) { take(t, err, j.name, { xml: xt && /<score-partwise|<score-timewise/.test(xt) ? { name: x.name, text: xt } : null, xname: x.name }); });
+          zipRead(buf, x, function (xt, xe) { take(t, err, j.name, { xml: xt && /<score-partwise|<score-timewise/.test(xt) ? { name: x.name, text: xt } : null, xname: x.name, xerr: xe }); });
         });
       };
       rd.readAsArrayBuffer(f);
@@ -7878,6 +8010,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
   }
   function tpBars() {
     var info = tpInfo(), T = TP.data.tracks[TP.track], prev = null;
+    info.ns = Math.min(7, tpTuning().length); // a 7-string tuning in the transcription draws seven lines
     return T.map(function (m, i) { var s = m.section !== prev ? m.section : ''; prev = m.section; return tpSvg(m, i, s, info); }).join('');
   }
   function tpReviewSheet() {
@@ -8004,8 +8137,13 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
   var RF_COL = { Compressor: 'Red', Dynamics: 'Red', Overdrive: 'Yellow', Distortion: 'Yellow', Amp: 'Yellow', Clone: 'Yellow', Eq: 'Yellow',
     Cab: 'Green', Delay: 'Green', Reverb: 'Blue', Chorus: 'Purple', Phaser: 'Purple', Vib: 'Purple', Filter: 'Purple', Synth: 'Purple', Pitch: 'Purple', Rhythmic: 'Purple' };
   var RF_SCENE = /^([AB])([1-3])(\s|$)/;
+  // blocks the AI request leaves out of its list (aiCatalog): vocal, and those that need a file on the device
+  var RF_NOAI = { g: { Vocal: 1 }, n: { 'Amp Clone': 1, 'Pedal Clone': 1, SuperClone: 1, IR: 1, 'IR (1024)': 1 } };
+  // pedal targets per mode (manual 4.6.3, 16 doc; tools/validate_rigdesign.py EXP_LIMIT) and the Auto-Engage Off Pos choices
+  var RF_EXP = { Classic: 1, Advanced: 4, 'Auto-Engage': 2 }, RF_OFFPOS = ['Toe Up', 'Toe Down', 'Stop'];
   function rfNorm(s) { return String(s).toLowerCase().replace(/[^a-z0-9+\-]+/g, ''); }
-  function rfBlock(name) { var n = RF.alias[rfNorm(name)]; return n ? { name: n, spec: RF.blocks[n] } : null; }
+  // own keys only: a name such as "constructor" is not a block
+  function rfBlock(name) { var k = rfNorm(name), n = Object.prototype.hasOwnProperty.call(RF.alias, k) ? RF.alias[k] : null; return n && RF.blocks[n] ? { name: n, spec: RF.blocks[n] } : null; }
   function rfAscii(s, max) { return String(s || '').replace(/[^\x20-\x7e]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max); }
   function rfOpt(opts, v) { var n = rfNorm(v); for (var i = 0; i < opts.length; i++) if (rfNorm(opts[i]) === n) return i; return -1; }
   // one value as the file writes it, or the reason it cannot be written
@@ -8055,18 +8193,27 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
   function rfNode(order, kids, noType) { var n = { childorder: order.filter(function (k) { return kids.hasOwnProperty(k); }), children: kids }; if (!noType) n.type = 'Node'; return n; }
   function rfStr(s, t) { return { string: s, type: t || 8 }; }
   // design -> { name, file, blocks, scenes, errors, manual, guess }: errors stop the file, manual = put in by hand on the device,
-  // guess = written by an inferred key or meaning, check on the device
-  function rigPlan(d) {
+  // guess = written by an inferred key or meaning, check on the device.
+  // repo = a repository design (rigs/*.rigdesign.json, gated by tools/validate_rigdesign.py): a block, key or preset the
+  // catalog lacks goes to the manual list (NAM, a Prime 5.x key). Without it (an AI answer, GPT review V01/V02) the
+  // design must stick to the request's list and every such name is an error, so no file is made from a partial design.
+  // Both: tempo, control, scene and pedal rules mirror the validator codes named below.
+  function rigPlan(d, repo) {
     var P = { errors: [], manual: [], guess: [], unknown: [], blocks: [], scenes: [], file: null };
     if (!isObj(d)) { P.errors.push('JSON 객체가 아님'); return P; }
+    var js = function (v) { return v === undefined ? '없음' : JSON.stringify(v); }, own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
     var rawName = d.rig || d.name || 'AI TONE';
     P.name = rfAscii(rawName, 24) || 'AI TONE';
     if (P.name !== String(rawName)) P.guess.push('Rig 이름은 영문·숫자 24자까지: "' + P.name + '" (한글은 기기 저장 방식 미확인)');
     if (d.path && d.path !== 'Straight') P.errors.push('경로 ' + d.path + ': 지금은 Straight(한 줄)만 파일로 만듦');
+    // E-TEMPO-MODE: no silent Current
+    var tempo = isObj(d.tempo) ? d.tempo : {}, fixed = tempo.mode === 'Fixed';
+    if (!isObj(d.tempo)) P.errors.push('tempo가 없음: {"mode":"Current"} 또는 {"mode":"Fixed","bpm":숫자}');
+    else if (tempo.mode !== 'Current' && !fixed) P.errors.push('tempo.mode = ' + js(tempo.mode) + ': Current 또는 Fixed');
     if (!Array.isArray(d.blocks) || !d.blocks.length) P.errors.push('blocks 목록이 없음');
-    var bySlot = {}, seen = {}, chain = [];
+    var bySlot = Object.create(null), seen = {}, chain = [];
     for (var s = 0; s < 14; s++) chain.push('Empty Slot');
-    var presets = {};
+    var presets = Object.create(null);
     (D.presets || []).forEach(function (x) { presets[x.name] = x; });
     var patchKids = {}, patchOrder = ['Chain', 'Rig', 'Input', 'Output', 'Mix'];
     (Array.isArray(d.blocks) ? d.blocks : []).slice().sort(function (x, y) { return (x && x.slot) - (y && y.slot); }).forEach(function (b) {
@@ -8074,14 +8221,23 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       var sl = b.slot, tag = '슬롯 ' + sl + ' ' + (b.block || '?');
       if (typeof sl !== 'number' || sl % 1 || sl < 1 || sl > 14) { P.errors.push(tag + ': slot은 1~14 정수'); return; }
       if (bySlot[sl]) { P.errors.push(tag + ': 같은 slot이 두 번'); return; }
-      var cb = rfBlock(b.block || '');
-      if (!cb) { P.manual.push(tag + ': 블록 목록에 없는 이름 → 기기에서 직접 넣기 (NAM·Graphic Bass EQ 등)'); bySlot[sl] = { slot: sl, block: b.block, skip: true }; return; }
+      // E-CONTROL: an unknown control was read as scene
+      if (b.control != null && b.control !== 'scene' && b.control !== 'manual' && b.control !== 'auto-engage') P.errors.push(tag + ': control ' + js(b.control) + ': scene·manual·auto-engage 중 하나');
+      // E-NAME: the slot stays known to the scenes either way
+      var cb = rfBlock(b.block || ''), noai = cb && !repo && (RF_NOAI.g[cb.spec.g] || RF_NOAI.n[cb.name]);
+      if (!cb || noai) {
+        bySlot[sl] = { slot: sl, block: b.block, skip: true };
+        if (repo) P.manual.push(tag + ': 블록 목록에 없는 이름 → 기기에서 직접 넣기 (NAM·Graphic Bass EQ 등)');
+        else P.errors.push(tag + ': ' + (noai ? '요청문 목록 밖 블록 (보컬·클론·IR)' : '블록 목록에 없는 이름'));
+        return;
+      }
       seen[cb.name] = (seen[cb.name] || 0) + 1;
-      var inst = cb.name + (seen[cb.name] > 1 ? ' ' + seen[cb.name] : ''), sp = {}, vals = {};
+      var inst = cb.name + (seen[cb.name] > 1 ? ' ' + seen[cb.name] : ''), sp = Object.create(null), vals = {};
       cb.spec.p.forEach(function (p) { sp[p[0]] = p; });
       function put(k, v) {
         // a key the catalog (dumped from a Core) lacks: a repo design may name a Prime 5.x key, so it is left
-        // for the device; an AI answer must stick to the catalog (aiCheck treats these as errors)
+        // for the device; an AI answer must stick to the catalog
+        if (!sp[k] && !repo) { P.errors.push(tag + ': 파라미터 ' + k + '는 블록 목록에 없음'); return; }
         if (!sp[k]) { P.unknown.push(tag + ': 파라미터 ' + k + '는 블록 목록에 없음'); P.manual.push(tag + ': ' + k + ' ' + JSON.stringify(v) + ' (블록 목록에 없는 키 → 기기에서 직접)'); return; }
         var e = rfEntry(sp[k], v);
         if (typeof e === 'string') { P.errors.push(tag + ' ' + k + ' = ' + JSON.stringify(v) + ': ' + e); return; }
@@ -8089,7 +8245,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
         if (/_Synced\d?$/.test(k)) P.guess.push(tag + ': ' + k + ' ' + e.string + ' (박자 값 저장 방식은 샘플에 없음 [추론] · 기기에서 박자 확인)');
       }
       var pre = b.preset ? presets[b.preset] : null;
-      if (b.preset && !pre) P.manual.push(tag + ': 프리셋 ' + b.preset + '를 찾지 못함 → 값만 넣음');
+      if (b.preset && !pre) { if (repo) P.manual.push(tag + ': 프리셋 ' + b.preset + '를 찾지 못함 → 값만 넣음'); else P.errors.push(tag + ': 프리셋 ' + b.preset + '를 찾지 못함'); }
       if (pre) Object.keys(pre.params || {}).forEach(function (k) { put(k, pre.params[k]); });
       var prm = isObj(b.params) ? b.params : {};
       Object.keys(prm).forEach(function (k) { put(k, prm[k]); });
@@ -8097,6 +8253,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       if (dbl) { put('Doubling', true); put('DoubleMode', 'Switch'); }
       [['model', 'Type'], ['modelB', 'Type2'], ['cab', 'CabType'], ['cabB', 'CabType2'], ['mic', 'MicType'], ['micB', 'MicType2']].forEach(function (m) {
         if (b[m[0]] == null) return;
+        if (!sp[m[1]] && !repo) { P.errors.push(tag + ': ' + m[0] + ' 칸은 이 블록에 없음'); return; } // E-FIELD-PLACE
         if (!sp[m[1]]) { P.manual.push(tag + ': ' + m[0] + ' ' + b[m[0]] + ' → 기기에서 고르기'); return; }
         put(m[1], b[m[0]]);
       });
@@ -8136,11 +8293,20 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       if (!m || !isObj(st)) { P.errors.push('Scene "' + n + '": 이름은 A1~A3 또는 B1~B3로 시작'); return; }
       var i = (m[1] === 'A' ? 0 : 3) + Number(m[2]) - 1, states = [];
       if (fs[i]) { P.errors.push('Scene "' + n + '": ' + m[1] + m[2] + ' 자리가 두 번'); return; }
+      // E-SCENE-KEY: a key for a slot without a block was dropped without a word
+      Object.keys(st).forEach(function (k) {
+        if (k !== 'doubling' && k !== 'path' && !(bySlot[k] && String(bySlot[k].slot) === k)) P.errors.push('Scene "' + n + '" 키 "' + k + '": 블록이 있는 슬롯 번호·doubling·path만');
+      });
+      // E-R2/E-R3: each block slot is written in each scene ("-" written is allowed and shown as kept);
+      // a slot left out was written as No Change
+      var miss = [];
       for (var q = 1; q <= 14; q++) {
         var v = st[String(q)];
         if (v != null && v !== 'O' && v !== 'X' && v !== '-') P.errors.push('Scene "' + n + '" 슬롯 ' + q + ': O·X·- 중 하나');
+        if (bySlot[q] && v == null) miss.push(q);
         states.push(bySlot[q] && !bySlot[q].skip ? (v === 'O' ? 1 : (v === 'X' ? 2 : 0)) : 0);
       }
+      if (miss.length) P.errors.push('Scene "' + n + '": 슬롯 ' + miss.join(', ') + ' 누락 (O·X·- 중 하나)');
       // v0.21.5: the scene's amp/cab side goes into SceneDoubleSwitchN as the option name "A"/"B" (Scene Editor shows
       // A / B / No Change; the samples only had "No Change") [추론] - listed as a guess with the manual way as fallback
       var dbl = st.doubling === 'A' || st.doubling === 'B' ? st.doubling : null;
@@ -8152,8 +8318,11 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       P.scenes.push({ name: n, fs: i + 1, text: label, raw: st });
     });
     P.scenes.sort(function (x, y) { return x.fs - y.fs; });
-    var saved = scenes[d.savedScene] || (P.scenes[0] && P.scenes[0].raw) || {};
-    if (d.savedScene && !scenes[d.savedScene]) P.errors.push('savedScene "' + d.savedScene + '"가 scenes에 없음');
+    var hasSaved = d.savedScene != null && own(scenes, d.savedScene);
+    var saved = (hasSaved && scenes[d.savedScene]) || (P.scenes[0] && P.scenes[0].raw) || {};
+    if (d.savedScene && !hasSaved) P.errors.push('savedScene "' + d.savedScene + '"가 scenes에 없음');
+    // nothing the file can hold (every block left for the device): no empty .rig
+    if (!P.blocks.length && !P.errors.length) P.errors.push('파일에 넣을 블록이 없음');
     if (P.errors.length) return P;
     // blocks: On = the saved scene ('-' and auto-engage start Off)
     P.blocks.forEach(function (x) {
@@ -8167,9 +8336,16 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       patchKids[x.inst] = rfNode(order, kids);
       patchOrder.push(x.inst);
     });
-    var tempo = isObj(d.tempo) ? d.tempo : {}, fixed = tempo.mode === 'Fixed';
     if (fixed && !(typeof tempo.bpm === 'number' && tempo.bpm >= 30 && tempo.bpm <= 300)) { P.errors.push('tempo.bpm = ' + JSON.stringify(tempo.bpm) + ': Fixed면 30~300 숫자여야 함'); return P; }
-    var ex = isObj(d.expression) ? d.expression : null;
+    // E-EXP-TYPE / E-EXP: the mode was written to PedalMode as given, other pedal names were dropped
+    var ex = isObj(d.expression) ? d.expression : null, exMode = ex && own(RF_EXP, ex.mode) ? ex.mode : null;
+    if (d.expression != null && !ex) P.errors.push('expression은 객체여야 함');
+    if (ex && Object.keys(ex).length) {
+      if (!exMode) P.errors.push('페달 모드 ' + js(ex.mode) + ': Classic·Advanced·Auto-Engage 중 하나');
+      if (ex.savedPedal != null && ex.savedPedal !== 'A' && ex.savedPedal !== 'B') P.errors.push('savedPedal ' + js(ex.savedPedal) + ': A 또는 B');
+      if (ex.pedals != null && !isObj(ex.pedals)) P.errors.push('expression.pedals는 객체여야 함');
+      Object.keys(isObj(ex.pedals) ? ex.pedals : {}).forEach(function (k) { if (k !== 'A' && k !== 'B') P.errors.push('페달 ' + k + ': A 또는 B만'); });
+    }
     patchKids.Chain = rfNode(['Routing', 'Tails', 'DoubleSwitch'].concat(chain.map(function (c, i) { return 'ModuleType' + (i + 1); }), ['Para1Level', 'Para2Level', 'Para1Pan', 'Para2Pan', 'ParaDelay', 'ParaXFade']), (function () {
       var k = { Routing: rfStr('S', 4), Tails: { state: true, type: 1 }, DoubleSwitch: { state: false, type: 1 }, Para1Level: { type: 0, value: -6 }, Para2Level: { type: 0, value: -6 }, Para1Pan: { type: 0, value: 0 }, Para2Pan: { type: 0, value: 0 }, ParaDelay: { type: 0, value: 0 }, ParaXFade: { type: 0, value: 0 } };
       chain.forEach(function (c, i) { k['ModuleType' + (i + 1)] = rfStr(c, 4); });
@@ -8180,7 +8356,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     var io = isObj(d.io) ? d.io : {};
     (Array.isArray(io.input) ? io.input : []).concat(Array.isArray(io.output) ? io.output : []).forEach(function (st) {
       if (!isObj(st) || st.value == null || st.kind === 'default') return;
-      var k = { 'Input Gain': 'InputGain', 'Gate Thrsh': 'GateThresh' }[st.label];
+      var ik = { 'Input Gain': 'InputGain', 'Gate Thrsh': 'GateThresh' }, k = own(ik, st.label) ? ik[st.label] : null;
       if (k && typeof st.value === 'number') { inK[k] = { type: 0, value: st.value }; P.guess.push('입력 ' + st.label + ' ' + st.value + ' ' + (st.unit || '') + ' → ' + k + ' [추론]'); }
       else P.manual.push('입출력 ' + st.label + ' ' + st.value + (st.unit ? ' ' + st.unit : ''));
     });
@@ -8214,15 +8390,22 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       k.AutoEngageMode = rfStr(cfg && cfg.offPos ? String(cfg.offPos).toUpperCase() : 'TOE UP', 4); k.AutoEngageDelay = { type: 0, value: cfg && typeof cfg.offDelay_ms === 'number' ? cfg.offDelay_ms : 0 };
       if (cfg && cfg.offPos) P.guess.push('페달 ' + (key === 'Pedal1' ? 'A' : 'B') + ' Auto-Engage Off Pos ' + cfg.offPos + ' · Off Delay ' + (cfg.offDelay_ms || 0) + ' ms [추론]');
       if (key === 'Pedal1') { o.push('PedalMode'); k.PedalMode = rfStr(ex && ex.mode ? ex.mode : 'Classic', 4); }
-      var pn = '페달 ' + (key === 'Pedal1' ? 'A' : 'B'), tg = isObj(cfg) ? cfg.targets : null;
+      var pn = '페달 ' + (key === 'Pedal1' ? 'A' : 'B'), tg = isObj(cfg) ? cfg.targets : null, lim = exMode ? RF_EXP[exMode] : 4;
+      if (cfg != null && !isObj(cfg)) P.errors.push(pn + ': {targets} 객체여야 함');
       if (tg != null && !Array.isArray(tg)) { P.errors.push(pn + ': targets는 목록이어야 함'); tg = []; }
-      (tg || []).slice(0, 4).forEach(function (t, i) {
+      // more targets than the mode takes were cut to 4 without a word (the file holds 4)
+      if (tg && tg.length > lim) P.errors.push(pn + ': 대상 ' + tg.length + '개 (' + (exMode || '파일') + ' 최대 ' + lim + '개)');
+      if (isObj(cfg) && (cfg.offPos != null || exMode === 'Auto-Engage') && rfOpt(RF_OFFPOS, cfg.offPos) < 0) P.errors.push(pn + ': offPos ' + js(cfg.offPos) + ': Toe Up·Toe Down·Stop 중 하나');
+      if (isObj(cfg) && (cfg.offDelay_ms != null || exMode === 'Auto-Engage') && !(typeof cfg.offDelay_ms === 'number' && cfg.offDelay_ms >= 0 && cfg.offDelay_ms <= 5000)) P.errors.push(pn + ': offDelay_ms ' + js(cfg.offDelay_ms) + ': 0~5000 숫자여야 함');
+      (tg || []).forEach(function (t, i) {
         if (!isObj(t)) { P.errors.push(pn + ' 대상 ' + (i + 1) + ': {slot, param, heel, toe} 객체여야 함'); return; }
         var pct = function (x) { return typeof x === 'number' && isFinite(x) && x >= 0 && x <= 100; };
         if (!pct(t.heel) || !pct(t.toe)) { P.errors.push(pn + ' 대상 ' + (i + 1) + ': heel·toe는 0~100 숫자여야 함'); return; }
         var bx = bySlot[t.slot];
-        if (!bx || bx.skip || !t.param) { P.manual.push(pn + ': 슬롯 ' + t.slot + ' ' + (t.param || '파라미터 미정') + ' ' + t.heel + '→' + t.toe + ' %'); return; }
+        if (!bx) { P.errors.push(pn + ': 슬롯 ' + t.slot + '에 블록이 없음'); return; } // E-EXP
+        if (bx.skip || !t.param) { P.manual.push(pn + ': 슬롯 ' + t.slot + ' ' + (t.param || '파라미터 미정') + ' ' + t.heel + '→' + t.toe + ' %'); return; }
         var ps = RF.blocks[bx.block].p.filter(function (p) { return p[0] === t.param; })[0];
+        if (!ps && !repo) { P.errors.push(pn + ': 슬롯 ' + t.slot + ' ' + t.param + '는 블록 목록에 없는 파라미터'); return; }
         if (!ps) { P.unknown.push(pn + ': 슬롯 ' + t.slot + ' ' + t.param + '는 블록 목록에 없는 파라미터'); P.manual.push(pn + ': 슬롯 ' + t.slot + ' ' + t.param + ' ' + t.heel + '→' + t.toe + ' % (블록 목록에 없는 키)'); return; }
         if (ps[1] === 'b' || ps[1] === 's' || ps[4]) { P.errors.push(pn + ': 슬롯 ' + t.slot + ' ' + t.param + '는 숫자 범위 파라미터가 아님'); return; }
         k['Module' + (i + 1)] = rfStr(bx.inst); k['Param' + (i + 1)] = rfStr(t.param); k['Min' + (i + 1)] = { type: 0, value: t.heel }; k['Max' + (i + 1)] = { type: 0, value: t.toe };
@@ -8294,8 +8477,8 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
   var AICAT = null;
   function aiCatalog() {
     if (AICAT) return AICAT;
-    var skip = { Vocal: 1 }, files = { 'Amp Clone': 1, 'Pedal Clone': 1, SuperClone: 1, IR: 1, 'IR (1024)': 1 };
-    return (AICAT = Object.keys(RF.blocks).sort().filter(function (n) { return !skip[RF.blocks[n].g] && !files[n]; }).map(function (n) {
+    // the same list rigPlan holds an AI answer to (RF_NOAI)
+    return (AICAT = Object.keys(RF.blocks).sort().filter(function (n) { return !RF_NOAI.g[RF.blocks[n].g] && !RF_NOAI.n[n]; }).map(function (n) {
       var ps = RF.blocks[n].p, keys = {};
       ps.forEach(function (p) { keys[p[0]] = 1; });
       return n + ' (' + RF.blocks[n].g + '): ' + ps.filter(function (p) {
@@ -8315,10 +8498,10 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       '- 블록 이름·파라미터 키·선택지는 맨 아래 목록의 글자 그대로. 값은 목록 범위 안 (기기 화면 단위: dB·Hz·ms·0~100)',
       '- slot 1~14, 신호는 1 → 14 한 줄 (path "Straight"). 블록은 10개 안팎 (CPU 여유)',
       '- 앰프는 Amp 블록 params.Type(모델) + Cab 블록 CabType·MicType. 클론·IR·NAM은 기기에 파일이 있어야 해서 쓰지 않음',
-      '- Scene은 "A1 이름"~"A3 이름", "B1 이름"~"B3 이름" (이름은 영문 대문자 짧게). 블록 slot마다 "O" 켜짐 · "X" 꺼짐 · "-" 그대로',
+      '- Scene은 "A1 이름"~"A3 이름", "B1 이름"~"B3 이름" (이름은 영문 대문자 짧게). 블록 slot마다 빠짐없이 "O" 켜짐 · "X" 꺼짐 · "-" 그대로',
       '- savedScene = 처음 켜질 Scene, Scene끼리 음량이 비슷하게 (드라이브 Scene에서 Level 조정)',
       '- tempo: {"mode":"Fixed","bpm":숫자} 또는 {"mode":"Current"}',
-      '- 익스프레션 페달을 쓰면 expression: {"mode":"Classic","pedals":{"A":{"targets":[{"slot":번호,"param":"키","heel":0,"toe":100}]}}} (heel·toe는 범위의 %)',
+      '- 익스프레션 페달을 쓰면 expression: {"mode":"Classic","pedals":{"A":{"targets":[{"slot":번호,"param":"키","heel":0,"toe":100}]}}} (heel·toe는 범위의 %, 페달마다 대상 Classic 1개 · Advanced 4개까지)',
       '- 기타: Cort 싱글·험버커 / 출력: Yamaha THR-II AUX 또는 헤드폰', '',
       '형식 예',
       JSON.stringify({ schema: 'rigdesign/0.3', rig: 'WARM CLEAN', note: '설계 의도와 연주 팁', path: 'Straight', tempo: { mode: 'Current' }, savedScene: 'A1 CLEAN',
@@ -8367,7 +8550,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     var r = aiParse(text);
     UI.aiFix = '';
     if (r.err) { UI.aiMsg = esc(r.err); route(); return; }
-    var P = rigPlan(r.d), bad = P.errors.concat(P.unknown);
+    var P = rigPlan(r.d), bad = P.errors;
     if (bad.length) {
       UI.aiMsg = '<b>고칠 것 ' + bad.length + '건</b><ul>' + bad.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
       UI.aiFix = '이 Rig 설계 JSON에 아래 문제가 있습니다. 앞의 블록 목록 그대로 고쳐서 JSON 전체를 다시 주세요.\n' + bad.map(function (e) { return '- ' + e; }).join('\n');
@@ -8400,7 +8583,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       '<details style="margin-top:8px"><summary>텍스트로 복사</summary><textarea id="exportbox" class="entry mono" readonly aria-label="입력표 텍스트">' + esc(entryText(r)) + '</textarea>' +
       '<div class="row"><button type="button" class="btn" data-copy="1">복사</button></div><p id="copymsg" class="small" role="status"></p></details></div>' +
       '<details class="card snd"><summary><span class="snd-ic" aria-hidden="true">' + GICON.xfer + '</span><span class="grow"><b>파일로 보내기</b><span class="small mut">기기용 .rig 저장 · Dropbox로 넣기 (기기에서 열림 확인)</span></span></summary><div class="snd-b">' +
-      rigFileCard('rig:' + r.id, rigPlan(RF.designs[r.id])) +
+      rigFileCard('rig:' + r.id, rigPlan(RF.designs[r.id], true)) +
       '<h4>넣은 뒤 한 번: 값·Scene 대조</h4><p class="small">설계 ' + esc(String((RF.designs[r.id] || {}).version || '')) + ' · 기기에 넣은 파일이 이보다 옛 판이면 다시 저장해 Load · v0.18.0 전에 저장한 파일은 앰프 Gain이 빠져 있어 다시 저장 · ' + linkify('기기 화면의 블록 값·Scene 켜짐·스위치 글자가 이 입력표와 같은지, 같은 이름 Rig가 덮어써지는지 대화에 한 줄 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
       '<h4>폰 리모컨 (Wi-Fi)</h4><p class="snd-one">' + linkify('이 페이지에서 기기로 바로는 못 보냄(https → http 차단) · 기기 주소에서 뜨는 리모컨으로 블록 켜기·값 조정·블록 넣기 (TST 복사본에서, 22 문서 3.2)') + '</p>' +
@@ -8428,10 +8611,11 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
       '<li>판을 남기려면 <b>새 이름으로 저장</b> (TST-이름-2가 채워져 있음, 이름은 바꿀 수 있음) → 새 복사본이 열림 · 이전 복사본에는 쓰지 않음 (그대로 남는지는 기기 확인 전) · 다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기</li></ol>' +
       '<p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · 홈 화면 아이콘(웹 앱)으로 열면 확장이 돌지 않을 수 있음 · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → 아래 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · Rig 바꾸기·스위치를 Scene으로 정하기(Hardware Assign)는 기기에서</p></div>' +
       '<div class="card"><h3>안전</h3><ul class="small">' +
-      '<li>곡 Rig는 바뀌지 않음: 값·블록·저장은 이름이 TST-로 시작하는 Rig에서만 · 쓰는 동안 2초마다, 저장 전에는 매번 지금 Rig를 다시 읽고, 기기에서 Rig를 바꿨으면 멈추고 화면을 다시 읽음</li>' +
+      '<li>곡 Rig 보호: 값·블록·Scene·저장은 이름이 TST-로 시작하는 Rig에서만 · 쓰기 직전마다 지금 Rig를 다시 읽음 (슬라이더를 미는 동안만 2초마다) · 기기에서 Rig를 바꿨거나 읽기에 실패하면 쓰지 않고, 기기를 다시 읽기 전까지 멈춤</li>' +
+      '<li>한계: 기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음 · 리모컨으로 고치는 동안 기기·공식 편집기에서 Rig 바꾸지 않기</li>' +
       '<li>새 Rig 이름은 TST-로 시작하고 기기에 없는 이름만 (이미 있는 이름이면 막음) · 저장은 지금 열린 TST Rig에만 덮어씀</li>' +
       '<li>기기에 쓰는 것: 블록 값, 블록 넣기·빼기, Scene 켬/끔·앰프 A/B·부르기, 복사, 저장, 새 이름으로 저장 · Rig 불러오기·지우기·이름 바꾸기·스위치 모드·블록 프리셋·기기 설정은 하지 않음 · 복사와 저장은 먼저 물음 · Scene 표는 쓰기 직전에 칸을 다시 읽어 블록이 바뀌었으면 쓰지 않음</li>' +
-      '<li>요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음)</li>' +
+      '<li>요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음) · PIN 인증(Authorize with PIN)이 켜진 기기는 읽지 못함 (리모컨은 PIN 미지원) · PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만</li>' +
       '<li>곡선을 모르는 값은 기기 단위 대신 위치(%)만 · 기기에서 직접 바꾼 값은 <b>다시 읽기</b>, 리모컨을 다시 열기, 화면으로 돌아오기 때 다시 읽음 · 8초 동안 답이 없으면 연결 안 됨으로 알림</li></ul></div>' +
       '<details class="card rembm"><summary><b>Userscripts 없이: 책갈피</b></summary><ol class="snd-ol">' +
       '<li>아래 <b>책갈피 코드 복사</b></li><li>Safari에서 이 페이지를 연 채 공유 → <b>책갈피 추가</b> → 이름 <b>Flex Rig 리모컨</b> → 저장</li>' +
@@ -8584,7 +8768,7 @@ window.FLEX = {"meta":{"version":"0.23.0","fwBase":"5.2.0","validator":"0.3.1","
     if (t.hasAttribute('data-tccopy')) { copyText($('#tcout'), function (m) { $('#tccopymsg').textContent = m; }); return; }
     if (t.hasAttribute('data-copy')) { copyText($('#exportbox'), function (m) { $('#copymsg').textContent = m; }); return; }
     if (t.hasAttribute('data-rigsave') || t.hasAttribute('data-rigshare')) {
-      var rsrc = t.getAttribute('data-rigsave') || t.getAttribute('data-rigshare'), RP = rigPlan(rigSrc(rsrc)), say = function (m) { var x = $('#rigmsg'); if (x) x.textContent = m; };
+      var rsrc = t.getAttribute('data-rigsave') || t.getAttribute('data-rigshare'), RP = rigPlan(rigSrc(rsrc), /^rig:/.test(rsrc)), say = function (m) { var x = $('#rigmsg'); if (x) x.textContent = m; };
       if (!RP.file) { say('파일로 못 만듦: 아래 목록 확인'); return; }
       if (t.hasAttribute('data-rigshare')) rigShare(RP.fileName, RP.file, say); else saveFile(RP.fileName, RP.file, 'application/octet-stream', say);
       return;
