@@ -4830,12 +4830,306 @@ def w38_web(browser, kw):
     ctx.close()
 
 
+def w38_gpt(browser, kw):
+    """External review of v0.23.0 (R01~R05, phone remote), ported counterexamples. A tap, a model, a chain write and a
+    scene write read the loaded rig right before they go out (only a slider drag keeps the 2 s window); a failed or
+    superseded read stops writing until a good read; 저장 waits for every write on the way and takes no new value
+    meanwhile; a chain write checks the rig again after its chain read; a block number the list does not have is not
+    an empty slot; a scene write keeps the chain it read; scene read-backs that differ say so; the 401 line and the
+    manual's safety card claim no more than the remote does. All on the mock device."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    RIGS = "/api/v1/object-properties/Evil/API/Rigs"
+    stx = lambda page: page.locator("#frr-st").inner_text()
+    puts = lambda st, n0=0: [x for x in st["log"][n0:] if x[0] == "PUT"]
+    tst = lambda: dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"])
+    # the device answers a rig read as it is when the request arrives; the answer reaches the page `ms` later
+    slow_rigs = """(a) => { const f = window.fetch; let n = 0; window.fetch = (u, o) => { const p = f(u, o);
+      if (/\\/Evil\\/API\\/Rigs$/.test(u) && (!o || !o.method || o.method === 'GET') && (!a[1] || n++ === 0)) return p.then(r => new Promise(res => setTimeout(() => res(r), a[0])));
+      return p; }; }"""
+
+    def opened(st, slot=2):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx)
+        if slot:
+            page.locator("#frr [data-slot='%d']" % slot).click()
+            page.wait_for_selector("#frr [data-k]", timeout=5000)
+            page.wait_for_timeout(100)
+        return ctx, page, errs
+
+    def reload(page, st):
+        """다시 읽기, then wait until the chain was read again and the screen settled."""
+        chains = lambda: sum(1 for x in st["log"] if x[0] == "GET" and x[1].endswith("/Patch/Chain"))
+        n = chains()
+        page.locator("#frr [data-a='reload']").click()
+        for _ in range(100):
+            if chains() > n:
+                break
+            page.wait_for_timeout(20)
+        page.wait_for_timeout(200)
+
+    def unlocked(page):
+        page.locator("#frr [data-a='save']").wait_for(state="visible", timeout=5000)
+
+    # R01 (the review's counterexample): the remote has just read TST-LEMON, the device then loads the song rig LEMON;
+    # a tap on GainA + within the old 2 s window went out as PUT Patch/Amp to LEMON. Now the tap reads the rig first.
+    st = tst()
+    ctx, page, errs = opened(st)
+    reload(page, st)
+    st["rigs"]["loadedName"] = "LEMON"
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    page.wait_for_timeout(600)
+    ok(not puts(st, n0) and any(x[0] == "GET" and x[1] == RIGS for x in st["log"][n0:]) and "곡 Rig" in page.locator("#frr-lk").inner_text()
+       and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6,
+       "W38 review R01 a tap right after the device loaded a song rig reads the rig and sends nothing (%r)" % puts(st, n0))
+    # the model list, the same way
+    st["rigs"]["loadedName"] = "TST-LEMON"
+    reload(page, st)
+    unlocked(page)
+    page.wait_for_selector("#frr [data-k='Type'] select:not([disabled])", timeout=5000)
+    st["rigs"]["loadedName"] = "LEMON"
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='Type'] select").select_option("2")
+    page.wait_for_timeout(600)
+    ok(not puts(st, n0) and st["objs"]["Amp"]["props"]["Type"] == 1, "W38 review R01 a model picked right after the device loaded a song rig is not sent (%r)" % puts(st, n0))
+    # a block put in, the same way
+    st["rigs"]["loadedName"] = "TST-LEMON"
+    page.locator("#frr [data-slot='8']").click()
+    reload(page, st)
+    unlocked(page)
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    st["rigs"]["loadedName"] = "LEMON"
+    n0 = len(st["log"])
+    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.wait_for_timeout(900)
+    ok(not puts(st, n0) and st["chain"][7] == 0, "W38 review R01 a block put in right after the device loaded a song rig is not sent (%r)" % puts(st, n0))
+    ok(not errs, "W38 review R01 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # R01: a tap's PUT has a rig read right before it; a slider drag keeps the 2 s window (no rig read per value)
+    st = tst()
+    ctx, page, errs = opened(st, slot=5)
+    reload(page, st)
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='Feedback'] [data-a='up']").click()
+    page.wait_for_timeout(500)
+    after = st["log"][n0:]
+    pi = [i for i, x in enumerate(after) if x[0] == "PUT"]
+    ok(len(pi) == 1 and [x for x in after[:pi[0]] if x[0] == "GET"][-1:] == [("GET", RIGS, None)],
+       "W38 review R01 a tap reads the loaded rig right before its PUT: %r" % [(x[0], x[1].rsplit("/", 1)[-1]) for x in after])
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='Mix'] input[type=range]").evaluate("""e => { for (var i = 1; i <= 20; i++) { e.value = 100 + i * 30;
+      e.dispatchEvent(new Event('input', {bubbles: true})); } }""")
+    page.wait_for_timeout(600)
+    after = st["log"][n0:]
+    ok(sum(1 for x in after if x[0] == "GET" and x[1] == RIGS) <= 1 and 1 <= len([x for x in after if x[0] == "PUT"]) <= 3
+       and abs(st["objs"]["AIR_Delay"]["props"]["Mix"] - 0.7) < 1e-6,
+       "W38 review R01 a 20-step drag within 2 s of a read sends its values without a rig read per value (no flood): %r" % [(x[0], x[1].rsplit("/", 1)[-1]) for x in after])
+    ctx.close()
+
+    # R03 (the review's counterexample): a read of the screen that fails leaves no write authority until a good read
+    st = tst()
+    ctx, page, errs = opened(st, slot=5)
+    page.evaluate("() => { const f = window.__gf = window.fetch; window.fetch = (u, o) => (!o || !o.method || o.method === 'GET') ? Promise.reject(new TypeError('down')) : f(u, o); }")
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function("() => /연결 안 됨/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    page.evaluate("() => { window.fetch = window.__gf; }")
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='Feedback'] [data-a='up']").click(force=True)
+    page.wait_for_timeout(500)
+    lk = page.locator("#frr-lk").inner_text() if page.locator("#frr-lk").is_visible() else ""
+    ok(not puts(st, n0) and "다시 읽기" in lk and not page.locator("#frr [data-a='save']").is_visible() and page.locator("#frr [data-k='Feedback'] [data-a='up']").is_disabled(),
+       "W38 review R03 after a failed read the TST rig is locked until 다시 읽기 (lock %r, sent %r)" % (lk, puts(st, n0)))
+    reload(page, st)
+    unlocked(page)
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='Feedback'] [data-a='up']").click()
+    page.wait_for_timeout(500)
+    ok(len(puts(st, n0)) == 1, "W38 review R03 a good read opens writing again")
+    # the rig read right before a write fails: nothing is sent, and nothing more until a good read of the screen
+    page.evaluate("() => { const f = window.__gf = window.fetch; window.fetch = (u, o) => /\\/Evil\\/API\\/Rigs$/.test(u) ? Promise.reject(new TypeError('down')) : f(u, o); }")
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='Feedback'] [data-a='up']").click()
+    page.wait_for_timeout(500)
+    first = puts(st, n0)
+    page.evaluate("() => { window.fetch = window.__gf; }")
+    page.locator("#frr [data-k='Feedback'] [data-a='up']").click(force=True)
+    page.wait_for_timeout(500)
+    ok(not first and not puts(st, n0) and "연결 안 됨" in stx(page) and "다시 읽기" in page.locator("#frr-lk").inner_text(),
+       "W38 review R03 a failed rig read before a write sends nothing and locks until 다시 읽기 (%r, %r)" % (puts(st, n0), stx(page)))
+    ok(not errs, "W38 review R03 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # R03: an older read that answers after a newer one is ignored (it would open a song rig to writes again)
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate(slow_rigs, [1500, True])
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_timeout(250)
+    st["rigs"]["loadedName"] = "LEMON"
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function("() => { const l = %s.querySelector('#frr-lk'); return !l.hidden && /곡 Rig/.test(l.textContent); }" % SH, timeout=5000)
+    page.wait_for_timeout(1700)
+    n0 = len(st["log"])
+    dev_set(page, "GainA", 800)
+    page.wait_for_timeout(500)
+    ok(not puts(st, n0) and not page.locator("#frr [data-a='save']").is_visible() and "LEMON" in stx(page) and "TST-LEMON" not in stx(page),
+       "W38 review R03 a late answer from an older read does not reopen writing on the song rig (%r, %r)" % (stx(page), puts(st, n0)))
+    ctx.close()
+
+    # R03: a read that starts closes the old 2 s window (a drag during it reads the rig itself)
+    st = tst()
+    ctx, page, errs = opened(st)
+    reload(page, st)
+    page.evaluate(slow_rigs, [1200, False])
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_timeout(150)
+    st["rigs"]["loadedName"] = "LEMON"
+    n0 = len(st["log"])
+    dev_set(page, "GainA", 800)
+    page.wait_for_timeout(2600)
+    ok(not puts(st, n0) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6,
+       "W38 review R03 a drag while a read is on the way does not use the window of the read before (%r)" % puts(st, n0))
+    ok(not errs, "W38 review R03 page errors (late reads): %s" % errs[:3])
+    ctx.close()
+
+    # R02 (the review's counterexample): 저장 waits for a model change the device has not answered yet, and a value
+    # moved while saving is not sent
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["hold_put"] = True
+    page.locator("#frr [data-k='Type'] select").select_option("2")
+    for _ in range(40):
+        if st.get("held"):
+            break
+        page.wait_for_timeout(50)
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(700)
+    early = [m for m, a in dev_methods(st) if m == "saveRig"]
+    dev_set(page, "GainA", 800, True)
+    page.wait_for_timeout(400)
+    during = stx(page)
+    gain = [x for x in st["log"] if x[0] == "PUT" and "GainA" in (x[2] or "")]
+    held = st.pop("held", [])
+    st["hold_put"] = False
+    for r in held:
+        st["_handle"](r)
+    page.wait_for_function("() => /저장함/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=8000)
+    log = st["log"]
+    ti = max([i for i, x in enumerate(log) if x[0] == "PUT" and '"Type"' in (x[2] or "")] or [-1])
+    si = [i for i, x in enumerate(log) if x[0] == "POST" and x[1].endswith("/saveRig")]
+    ok(len(held) == 1 and not early and si and si[0] > ti and st["objs"]["Amp"]["props"]["Type"] == 2,
+       "W38 review R02 저장 goes out only after the model change was answered (held %d, early %s, Type PUT %d, saveRig %s)" % (len(held), early, ti, si))
+    page.wait_for_selector("#frr [data-k='GainA'] output", timeout=5000)
+    ok(not gain and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6 and "안 보냄" in during and page.locator("#frr [data-k='GainA'] output").inner_text().strip() == "30",
+       "W38 review R02 a value moved while saving is not sent and the row shows the device value (%r, %r)" % (during, gain))
+    ok(not errs, "W38 review R02 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # R04: a chain write checks the rig again after its chain read
+    st = tst()
+    ctx, page, errs = opened(st, slot=0)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    page.evaluate("""() => { const f = window.fetch; window.fetch = (u, o) => { const p = f(u, o);
+      return (/Patch\\/Chain$/.test(u) && (!o || !o.method || o.method === 'GET')) ? p.then(r => new Promise(res => setTimeout(() => res(r), 800))) : p; }; }""")
+    n0 = len(st["log"])
+    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.wait_for_timeout(300)
+    st["rigs"]["loadedName"] = "LEMON"
+    page.wait_for_timeout(2000)
+    ok(not puts(st, n0) and st["chain"][7] == 0, "W38 review R04 a rig loaded during the chain read stops the block from going in (%r)" % puts(st, n0))
+    ctx.close()
+
+    # R04: a block number past the device's list is a block the remote cannot name, not an empty slot
+    st = tst()
+    st["chain"][7] = 99
+    ctx, page, errs = opened(st, slot=0)
+    chip = page.locator("#frr [data-slot='8']").inner_text().strip()
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_timeout(300)
+    ok(chip == "#99" and page.locator("#frr [data-add]").count() == 0 and "열 수 없음" in page.locator("#frr-pn").inner_text() and not dev_writes(st),
+       "W38 review R04 block number 99 (list of %d) shows as #99 and offers no block list (chip %r)" % (len(DEV_TYPES), chip))
+    ctx.close()
+
+    # R04: a block model changed on the device can change the block's keys: 다시 읽기 reads the keys again
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["objs"]["Amp"]["meta"]["properties"]["Mid"] = dev_num(0, 100, 1)
+    st["objs"]["Amp"]["props"]["Mid"] = 0.4
+    reload(page, st)
+    page.wait_for_timeout(300)
+    ok(page.locator("#frr [data-k='Mid']").count() == 1, "W38 review R04 다시 읽기 reads the block's keys again (a key the device added shows)")
+    ctx.close()
+
+    # R04: a scene write keeps the chain it read: a block changed on the device in another slot shows, the table works
+    st = scene_state(rig="TST-YOU")
+    ctx, page, errs = scene_open(browser, kw, st)
+    page.click("#frr [data-scene='1']")
+    page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
+    st["chain"][5] = 8
+    dev_make(st, 6)
+    page.click("#frr [data-ss='3'] [data-a='sm'][data-v='2']")
+    page.wait_for_function("() => /3 Cab 끔/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    ok(fs_puts(st) == [{"Scene1_2_Mode": 2}] and page.locator("#frr [data-slot='6']").inner_text().strip() == "Tri Fuzz"
+       and page.locator("#frr [data-ss='6']").count() == 1 and "Tri Fuzz" in page.inner_text("#frr [data-ss='6']")
+       and page.locator("#frr-pn button[data-a='sm']:not([disabled])").count() > 0,
+       "W38 review R04 after a scene write the chain row and table follow the chain it read (slot 6 %r)" % page.locator("#frr [data-slot='6']").inner_text())
+    ok(not errs, "W38 review R04 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # R05: a scene read-back that differs from the request is said, not called done
+    swallow = "() => { const f = window.fetch; window.fetch = (u, o) => (/FootSwitch/.test(u) && o && o.method === 'PUT') ? Promise.resolve(new Response('{}', {status: 200})) : f(u, o); }"
+    st = scene_state(rig="TST-YOU")
+    ctx, page, errs = scene_open(browser, kw, st)
+    page.click("#frr [data-scene='1']")
+    page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
+    page.evaluate(swallow)
+    page.click("#frr-pn [data-a='fire']")
+    page.wait_for_function("() => /A1 CLEAN 부름/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    msg = stx(page)
+    ok("요청과 다름" in msg and "A2" in msg and page.locator("#frr [data-scene='2']").get_attribute("aria-current") == "true",
+       "W38 review R05 부르기 whose read-back still shows A2 says so: %r" % msg)
+    page.click("#frr [data-ss='3'] [data-a='sm'][data-v='2']")
+    page.wait_for_function("() => /3 Cab 끔/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    msg = stx(page)
+    ok("요청과 다름" in msg and "켬" in msg.split("요청과 다름")[0] and scene_seg(page, 3) == "켬",
+       "W38 review R05 a slot state whose read-back differs says so and the table shows the device value: %r" % msg)
+    ok(not errs, "W38 review R05 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # R05: PIN on (401): the remote has no PIN support; turning it off only on a trusted home network
+    st = dev_state()
+    st["status"] = 401
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx, wait=False)
+    page.wait_for_function("() => /PIN/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    msg = stx(page)
+    ok("PIN 미지원" in msg and "믿을 수 있는" in msg and "끄고 다시 열기" not in msg, "W38 review R05 the 401 line: %r" % msg)
+    ctx.close()
+
+    # R01/R05: the manual's safety card says what the remote does and what it cannot rule out
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.goto(URL + "#remote")
+    page.wait_for_timeout(200)
+    safe = page.locator("#view .card", has_text="안전").inner_text()
+    ok("곡 Rig는 바뀌지 않음" not in safe and "쓰기 직전" in safe and "2초" in safe and "읽기에 실패" in safe and "한 번에" in safe and "공식 편집기" in safe,
+       "W38 review R01 the safety card: a rig read right before each write, the drag window, the limit of the device API: %r" % safe[:400])
+    ok("PIN" in safe and "믿을 수 있는" in safe, "W38 review R05 the safety card says the remote has no PIN support")
+    ctx.close()
+
+
 def w38(browser, kw):
     """v0.23.0: the remote's scene panel (22 doc 3.2 Scene 판) on the mock FootSwitch (S166)."""
     w38_read(browser, kw)
     w38_write(browser, kw)
     w38_review(browser, kw)
     w38_web(browser, kw)
+    w38_gpt(browser, kw)
 
 
 def main():
