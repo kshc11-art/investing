@@ -1,6 +1,6 @@
 # 22_RIG_FILE_SPECIFICATION: Rig 파일 구조·전송 경로 조사
 
-- 문서 버전: v0.1.0 (2026-11-28), v0.22.0 개정 (2026-12-09, 3.2장 새 이름으로 저장·복사본 이름 입력, 실기 Rig 목록 모양, 저장은 TST Rig에 덮어씀), v0.21.5 개정 (2026-12-09, 2.2장 Scene 더블링 A/B를 파일에), v0.21.4 개정 (2026-12-08, 6.5장 리모컨에 넘길 요구: Scene 단위 조작), v0.21.0 개정 (2026-12-08, 6장 원곡 비교 결과를 Rig에 넣는 형식: rigpatch/0.1, TST 사본, 음색 지문, 리앰핑), v0.20.2 개정 (2026-12-08, 3.2장 첫 실기: JSON 주소에서 뜸, Safari ≡ 메뉴, Slt 키는 블록 공통), v0.20.1 개정 (2026-12-08, 3.2장 리모컨 다듬기·JSON 주소·HTTPS 우선), v0.20.0 개정 (2026-12-08, 3.2장 첫 판: 아이폰 리모컨, 3.1장 점검 은퇴), v0.18.0 개정 (2026-12-07, 4.1장 실기 결과: 웹 .rig가 기기에서 열림, 2.2장 앰프 Gain → GainA), v0.17.1 개정 (2026-12-07, 3.1장 점검 보강: 이미 열린 연결·단계 표시·가벼운 페이지, 3.2장 리모컨 설계), v0.17.0 개정 (2026-12-07, 3.1장 Wi-Fi 점검 책갈피), v0.16.0 개정 (2026-12-07, 2.2장 웹 생성기 규칙, TST-RT-02, 스위치 6개 정정), v0.15.8 개정 (2026-12-07, 2.1장 Prime .rig 실제 구조, TST-RT-01), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분, 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
+- 문서 버전: v0.1.0 (2026-11-28), v0.23.0 개정 (2026-12-10, 3.2장 Scene 판: 기기 API Scene 키 [S166], Scene 보기·부르기·켬/끔·앰프 A/B, 하나 더 자동화는 H-41 뒤, 6.5장 이어받음), v0.22.1 개정 (2026-12-10, 6.1장 rigpatch `side`), v0.22.0 개정 (2026-12-09, 3.2장 새 이름으로 저장·복사본 이름 입력, 실기 Rig 목록 모양, 저장은 TST Rig에 덮어씀), v0.21.5 개정 (2026-12-09, 2.2장 Scene 더블링 A/B를 파일에), v0.21.4 개정 (2026-12-08, 6.5장 리모컨에 넘길 요구: Scene 단위 조작), v0.21.0 개정 (2026-12-08, 6장 원곡 비교 결과를 Rig에 넣는 형식: rigpatch/0.1, TST 사본, 음색 지문, 리앰핑), v0.20.2 개정 (2026-12-08, 3.2장 첫 실기: JSON 주소에서 뜸, Safari ≡ 메뉴, Slt 키는 블록 공통), v0.20.1 개정 (2026-12-08, 3.2장 리모컨 다듬기·JSON 주소·HTTPS 우선), v0.20.0 개정 (2026-12-08, 3.2장 첫 판: 아이폰 리모컨, 3.1장 점검 은퇴), v0.18.0 개정 (2026-12-07, 4.1장 실기 결과: 웹 .rig가 기기에서 열림, 2.2장 앰프 Gain → GainA), v0.17.1 개정 (2026-12-07, 3.1장 점검 보강: 이미 열린 연결·단계 표시·가벼운 페이지, 3.2장 리모컨 설계), v0.17.0 개정 (2026-12-07, 3.1장 Wi-Fi 점검 책갈피), v0.16.0 개정 (2026-12-07, 2.2장 웹 생성기 규칙, TST-RT-02, 스위치 6개 정정), v0.15.8 개정 (2026-12-07, 2.1장 Prime .rig 실제 구조, TST-RT-01), v0.3.0 개정 (4.1 원본 샘플 세트 TST-00~10, 4.2 PC 없는 경로 구분, 설계 JSON 형식은 README 6장), v0.3.1 개정 (2026-11-29, 심층 조사: Cloud 공개(A3)·Core/Prime 호환(A4)·Gigboard 키 순서(A6) 정정, USB-A·백업 범위·파일 위치, Wi-Fi API 커뮤니티 도구, Dropbox 전송 목표 경로, TST-11·12)
 - 결론: **실제 Flex Prime에서 내보낸 원본 .rig 파일이 아직 없어 완성 Rig 파일은 만들지 않음**
 - 대신 이 저장소의 `rigs/*.rigdesign.json`(설계 파일)과 `tools/validate_rigdesign.py`(정적 검증)를 먼저 구축
 - v0.15.8 개정 (2026-12-07): HeadRush **Prime**에서 만든 공개 .rig 2개 [S163]로 형식을 풀었음 → 2.1장. Flex Prime이 같은 파일을 Dropbox로 받는지는 기기 시험 1번(TST-RT-01)으로 확인
@@ -160,6 +160,59 @@
 - 새 이름으로 저장 (v0.22.0): TST Rig에서 상태 줄 아래 '저장: 이 Rig에 덮어씀 · **새 이름으로 저장**' → 이름 입력(`TST-<이름>-2`가 채워져 있음, 끝의 -숫자는 떼고 다음 번호) → 보내는 값이 다 나간 뒤 지금 Rig를 다시 읽어 같은 Rig인지, 이름이 목록에 없는지 확인 → `saveRigAs [새 이름, -1]` → 다시 읽어 새 이름이 열렸을 때만 계속 고침 · 기기가 지금 Rig를 그대로 열어 두면 잠그지 않고 '새 이름 Rig가 열리지 않음 · 기기 목록에 있음/없음'으로 알림 (복사본도 같음), 다른 Rig가 열리면 잠금 · 기다린 뒤 Rig 목록을 못 읽으면 막음 · 이름에 `/ \ : * ? " < > |`는 막음 (기기 파일 이름 규칙 미확인) · 이전 TST Rig는 마지막 저장 그대로 [추론: 기기 Save As 동작] · 기존 Rig 이름 바꾸기(`renameRig`)는 하지 않음 (안전 규칙)
 - 이 판에서 정한 것 (틀리면 H-16에서 고침): 블록 넣기·빼기는 `PUT Chain ModuleType<n>` [S166] (설계 5번의 '공식 편집기와 같은 메서드'는 점검 은퇴로 알 수 없음 → TST 복사본에서만, Scene·풋스위치 배정이 어긋나는지 H-16) · 블록 켜짐 = `On` [추론: .rig 블록 노드] · Rig 목록 = `/Evil/API/Rigs`에서 `loadedName`이 든 글자 배열 (실기: `RigNames`·`AllRigNames`) · `saveRig` 인자 없음 (실기: 동작, 열린 Rig에 덮어씀) · 빈 칸 번호 = ModuleTypes의 빈 이름(`Empty Slot`) [추론] · object-meta는 JSON 스키마 꼴(`properties`·`minimum`·`maximum`·`x-options`), 단위는 `x-options.unit`이 있을 때만 [추론]
 - 아래 '설계'는 v0.17.1 계획: 바뀐 것은 전달(점검 책갈피 → Userscripts), 첫 화면(가벼운 주소), Rig 불러오기·새 Rig(이번 판 밖), 복사본 이름 겹침(묻지 않고 -2)
+
+### Scene 판 (v0.23.0 설계, 2026-12-10)
+
+- 사용자 (6.5장): "씬마다의 음량, 톤, 같은 이펙터지만 설정을 다 다르게" · "리모컨에 잘 반영" → 처음 설계의 (가) 'Scene은 발로'를 넓힘 · "씬별 조작 리모컨 작업 진행해줘" (2026-12-10)
+- 기기 API: `/Evil/Engine/FootSwitch` 한 객체, 스위치 n = 1~6 (1~3 Bank A, 4~6 Bank B) [S166 Flex Prime 5.2 관찰, S12 Core 5.0.1]
+
+| 키 | 뜻 |
+|---|---|
+| `ModeNew<n>` | 0 Toggle · 1 Hold · 2 Scene |
+| `UserFootSwitchText<n>` | 스위치 글자 |
+| `Scene<n>_<칸>_Mode` | 0 그대로 · 1 켬 · 2 끔 (칸 번호가 0부터인지 1부터인지는 문서에 없음) |
+| `Scene<n>_<칸>_Effect` | 그 칸의 블록 이름 (읽기만) |
+| `SceneDoubleSwitch<n>` | 앰프 A/B: 0 그대로 · 1 A · 2 B |
+| `Scene<n>Slot<칸>Preset` | Scene이 불러올 블록 프리셋 이름, `No Preset` = 안 바꿈 |
+| `SceneActive<n>` | true를 쓰면 그 Scene을 부름 |
+| `LastScene` | 지금 Scene (0부터) |
+| `SceneNumberOfStates<n>`·`SceneState<n>`·`State2…` | 두 상태 Scene |
+
+- 주의 [S166]: Scene 내용은 Rig 저장 뒤에 남음 · 값 쓰기는 `dirty`를 켜지 않음 · 지금 뱅크(A/B)를 알려 주는 키 없음 · Flex Prime에서 두 상태 Scene을 부르면 둘째 상태가 안 걸린 기록 · 블록 프리셋 메서드(`blockPresets`·`loadBlockPreset`·`createPreset` 등, `/Evil/API/Blocks`)는 Core 5.0.1 기록뿐 [S12]
+- 블록 값은 Scene마다 따로 저장되지 않음 [공식 S01, 15 문서] → Scene마다 같은 이펙터를 다르게 하는 길은 둘: 기기 방식인 블록 프리셋(6.5장), 또는 같은 블록을 하나 더 두고 Scene마다 하나만 켬 (저장소 Rig가 이미 쓰는 방식: ANNIE A3에서만 켜는 Graphic EQ +1 dB, 15 문서 2장)
+
+| 방식 | 장점 | 단점 | 판단 |
+|---|---|---|---|
+| 같은 블록 하나 더 (Scene마다 하나만 켬) | 값이 모두 Rig 안 · 켜고 끄기라 프리셋 불러올 때의 끊김(H-08) 없음 · 이미 동작하는 블록 넣기·값 쓰기에 Scene 켬/끔만 더함 | DSP를 더 씀 · 바로 옆 칸이 비어야 함 | **선택** (이번 판은 블록 넣기 + Scene 표로 손으로, 자동화는 H-41 뒤) |
+| 블록 프리셋 (Scene이 프리셋을 불러옴) | 기기 Scene Editor 방식, DSP 그대로 | 프리셋 저장은 Rig 밖 기기 프리셋 목록에 씀(새 쓰기 종류) · Flex Prime에서 메서드 미확인 · 끊김 H-08·* 표시 H-28 | 이번에는 불러올 프리셋 이름만 보임, 고르기·저장은 실기 확인 뒤 |
+| Scene 표 보기만 | 위험 없음 | 요구(고치기)를 못 채움 | 곡 Rig에서만 |
+
+```
+┌ Flex Rig 리모컨           저장 ┐
+│ TST-YOU · 연결됨 30ms           │
+│ [Gate][Comp][Amp][Cab][+]       │ ← 칸
+│ [A1 CLEAN][A2 DRIVE •][A3 LEAD] │ ← • 지금 Scene
+├────────────────────────────────┤
+│ A2 DRIVE · 지금 Scene   [부르기] │
+│ 앰프 A/B    [그대로][A][B]        │
+│ 1 Noise Gate [켬][끔][그대로]     │
+│ 3 Amp        [켬][끔][그대로]     │
+│   불러올 프리셋: Crunch           │
+└────────────────────────────────┘
+```
+
+- 읽기 (모든 Rig): 처음 읽을 때·다시 읽기 때 FootSwitch도 읽음 · Scene 스위치(`ModeNew` 2)만 단추로, 이름 = 뱅크(A/B)·번호 + 스위치 글자 · 지금 Scene = `LastScene` + 1 · Scene 스위치가 없으면 'Scene 스위치 없음' 한 줄 · FootSwitch를 못 읽으면 Scene 줄 없이 지금처럼
+- 칸 대응: `_Effect` 이름과 체인 칸의 블록 종류를 0부터·1부터 두 가지로 맞춰 블록이 있는 칸이 모두 맞는 쪽 하나 · 둘 다 맞거나 둘 다 틀리거나 이름 키가 없으면 'Scene 칸 대응 확인 못 함' 읽기만 · 상태 값이 숫자 0·1·2가 아니면(파일처럼 글자) 읽기만 · 빈 칸은 표에서 뺌
+- Scene 단추 = 그 Scene 표 보기 (부르지 않음) · TST Rig에서는 표 머리의 **부르기** 단추로 그 Scene을 부름(`SceneActive<n>` true, 발로 누른 것과 같음: 손으로 켠 블록·불러올 프리셋도 Scene대로 돌아감)
+- TST Rig: 켬/끔/그대로·앰프 A/B를 누르면 체인과 FootSwitch를 다시 읽어 칸 대응과 그 칸의 블록이 그대로인지 확인한 뒤 그 키 하나만 씀 → FootSwitch 다시 읽음 · 지금 Scene을 고쳐도 소리는 다시 부를 때 바뀜 (저절로 다시 부르지 않음: 손으로 바꾼 값이 프리셋으로 덮일 수 있음) · 리모컨이 'Scene 바꿈 · 기기에 남기려면 저장'을 저장·다른 Rig까지 표시 (기기는 `dirty`를 켜지 않음)
+- 곡 Rig: 보기만 (부르기·고치기 단추 없음) · 두 상태 Scene: 첫 상태 보기만, 부르기·고치기 없음
+- 블록 판 한 줄: 'Scene: A1 켬 · A2 끔 · A3 그대로 · 값은 모든 Scene에 같이 바뀜'
+- Scene마다 다른 값 (이번 판은 손으로): 빈 칸에 같은 블록을 하나 더 넣고(블록 넣기) 값을 맞춘 뒤 Scene 표에서 Scene마다 하나만 켬 · Scene마다 음량: 그 Scene에서만 켜는 EQ·Volume 블록 (15 문서 2장) · '그대로'는 앞 Scene의 켜짐을 이어받아 순서에 따라 소리가 달라짐 (15 문서 1장) → 표 아래 안내
+- 안전 (W38): FootSwitch 쓰기도 TST Rig·2초 관문·8초 끊기 그대로, 리모컨 안에 따로 둔 쓰기 길(블록 값 길과 섞지 않음) · 키는 `Scene<n>_<칸>_Mode`(0·1·2)·`SceneDoubleSwitch<n>`(0·1·2)·`SceneActive<n>`(true, 혼자)만, n은 마지막으로 읽은 한 상태 Scene 스위치, 칸은 읽은 키에 있는 번호 · `ModeNew`·`SceneNumberOfStates`·`SceneState`·`State2…`·스위치 글자·프리셋·`LastScene`·Scene 메서드(`createNewSceneState` 등)는 쓰지 않음 (스위치 모드는 건드리지 않음: Scene 단추를 다시 누르면 Scene이 지워진 H-40)
+- 실기 확인 (H-41): Scene 부르기·켬/끔·앰프 A/B가 기기 화면과 맞는지, 칸 번호(0부터·1부터), Bank A에서 Bank B Scene을 부를 때, Scene만 고친 뒤 저장해도 남는지(`dirty`가 꺼져 있어 저장을 건너뛰는지), 블록 넣은 직후 `_Effect`가 바로 바뀌는지
+- 설계 검토 (2026-12-10, 별도 검토자) 반영: 누르면 보기·부르기 따로, 고친 뒤 저절로 다시 부르지 않음, 쓰기 전 칸 대응 다시 확인, 두 상태 Scene 보기만, 리모컨이 저장 안 한 Scene 변경을 기억
+- 코드 검토 반영 (v0.23.0): 쓰기(부르기 포함) 바로 앞 순서 = 체인·FootSwitch 다시 읽기 → Rig 마지막으로 다시 읽기 → 키 하나 · `SceneNumberOfStates`가 1이 아니면 보기만 · 기기가 받은 즉시 '저장해야 남음'을 기억 (뒤의 확인 읽기가 실패해도)
+- 다음 (H-41 뒤): **이 Scene용으로 하나 더** 자동화 · 검토에서 나온 조건: 오른쪽 옆 칸만(왼쪽에 넣으면 같은 종류 둘째 이름 `… 2`가 원래 블록을 가리킬 수 있음), 직렬 경로(`Routing` S)만, 원래 블록이 모든 Scene에서 켬/끔으로 정해져 있을 때만('그대로'가 있으면 다른 Scene이 깨짐), 넣은 즉시 새 블록 끔 → 값 복사(meta의 숫자·선택지·켜짐 키, `On`·`PresetName` 빼고, 더블링 블록은 B쪽 `…2`와 `Doubling`까지) → 다시 읽어 다른 키 알림 → Scene 상태, 파일 블록(IR·클론·C-Verb)·`DENY` 종류는 막음, 토글 스위치·페달 배정은 원래 블록만 가리킨다는 알림, 중간 실패 시 멈춘 단계와 남은 일을 알림
 
 ### 목적 (사용자, 2026-12-07)
 
@@ -332,10 +385,10 @@
 | basis.reference | 원곡 파일 `{name, start_s, length_s, channels}` 또는 곡 목표값 `{target, src}` |
 | basis.recording · align | 내 녹음 `{name, start_s, length_s, channels}`, 맞춘 시차 `{lag, score}` (원곡 파일일 때) |
 | basis.features | 차이가 난 항목만 `{reference, mine}` (centroid, rolloff, flat, attack, decay, tail, punch, even, width, corr) |
-| changes[] | 파라미터: `{slot, block, param, from, to, unit, reason, affectsScenes, verification}` · Scene 상태: `{slot, block, scene, state: {from, to}, reason, affectsScenes, verification}` |
+| changes[] | 파라미터: `{slot, block, side, param, from, to, unit, reason, affectsScenes, verification}` (`side`는 Switch 더블링 블록만: 그 Scene이 쓰는 "A"/"B", v0.22.1) · Scene 상태: `{slot, block, scene, state: {from, to}, reason, affectsScenes, verification}` |
 | notes · status | Rig 값으로 못 맞추는 차이(연주·픽업·녹음 방식) 안내, `"HARDWARE TEST REQUIRED"` |
 
-- affectsScenes: 같은 블록을 쓰는 다른 Scene 이름. 블록 파라미터는 Scene마다 따로 저장되지 않으므로 한 Scene을 맞추면 다른 Scene도 바뀜 [공식 S01, 15 문서]
+- affectsScenes: 같은 블록을 쓰는 다른 Scene 이름 (더블링 블록은 같은 쪽 A/B를 쓰는 Scene만, v0.22.1). 블록 파라미터는 Scene마다 따로 저장되지 않으므로 한 Scene을 맞추면 다른 Scene도 바뀜 [공식 S01, 15 문서]
 - 리모컨(3.2장)이 이 파일을 받을 때 지킬 것 [설계안]: 기기 현재 값이 from과 같을 때만 보냄, 다르면 멈춤 · 되돌리기용으로 from을 남김 · Scene 상태는 해당 Scene에서만 · 보낸 뒤 사용자가 기기에서 저장
 
 ### 6.2 시험용 .rig (TST 사본)
@@ -372,4 +425,5 @@
 
 - 리모컨에서 바라는 화면 [추론: 사용자 요구를 옮긴 것]: Scene을 고르면 그 Scene의 블록 켜짐·앰프 A/B·불러올 프리셋·음량을 한 화면에서 보고 고침 → 저장 전 미리 듣기 → TST 사본에 저장 (곡 Rig는 읽기만, 3.2장 원칙 그대로)
 - 먼저 할 실기 확인: H-08(프리셋 로드 끊김), H-28(* 표시), H-40(Scene 단추 범위), 기기 API로 Scene의 블록 상태·Doubling·Preset 칸을 읽고 쓸 수 있는지
+- v0.23.0: 3.2장 **Scene 판**으로 이어받음 (기기 API의 Scene 키 [S166], Scene마다 다른 값은 같은 블록 하나 더, 블록 프리셋은 보기만)
 

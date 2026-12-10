@@ -2,7 +2,7 @@
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
 // @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; writes only on a TST- copy)
-// @version     0.22.0
+// @version     0.23.0
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
 // @run-at      document-end
@@ -17,7 +17,7 @@
    curve is unknown. One global name: window.__flexrigRemote. No requests leave the device address. */
 (function () {
   'use strict';
-  var RV = '0.22.0';
+  var RV = '0.23.0';
   var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","PostGain":"블록 출력 이득","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","PreGain":"블록 입력 이득","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","SltEQOn":"블록 EQ 켜기","SltMix":"Block Mix: 블록 안 원음·처리음 비율","SltPhase":"위상 뒤집기","SltPhaseR":"R쪽 위상 뒤집기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
   var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
   if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
@@ -36,7 +36,9 @@
   var TIMEOUT_MS = 8000;
   // S166: these module types have no object behind them; putting one in stopped the audio engine on a Core
   var DENY = /^(ReValver Amp 2|C-Verb 2)$/;
-  var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, busy: false, cur: null, q: {}, bad: {}, stale: false, chk: null };
+  var FS = '/Evil/Engine/FootSwitch';
+  var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, busy: false, cur: null, q: {}, bad: {}, stale: false, chk: null,
+    fs: null, scn: null, view: 0, sdirty: null };
   var host, root, el = {}, vp = null;
 
   // ------------------------------------------------------------ device API (same address, /api/v1 only)
@@ -75,6 +77,13 @@
       if (p === '/Evil/Engine/Patch/Chain' && !chainOk(o)) return no('path');
       if (!canWrite()) return no('lock');
       return req('PUT', BASE + '/object-properties' + u, o);
+    },
+    // scenes (22 doc 3.2 Scene 판, S166): one key per request on /Evil/Engine/FootSwitch, a TST rig, a one-state scene
+    // switch read last, slot keys the device listed; never the switch mode, texts, presets, two-state keys or methods
+    fs: function (o) {
+      if (!fsOk(o)) return no('path');
+      if (!canWrite()) return no('lock');
+      return req('PUT', BASE + '/object-properties' + ckPath(FS), o);
     },
     // methods: saveRigAs to a new TST- name, saveRig on a TST rig; nothing else
     call: function (p, m, args) {
@@ -166,8 +175,20 @@
     var k = Object.keys(o), v = o[k[0]];
     return k.length === 1 && /^ModuleType([1-9]|1[0-4])$/.test(k[0]) && typeof v === 'number' && v % 1 === 0 && !!S.types && v >= 0 && v < S.types.length && !DENY.test(S.types[v]);
   }
+  function fsOk(o) {
+    var c = S.scn, k, m, v, x;
+    if (!o || typeof o !== 'object' || !c || !c.ok || !S.fs) return false;
+    k = Object.keys(o);
+    if (k.length !== 1) return false;
+    v = o[k[0]];
+    if ((m = /^SceneActive([1-6])$/.exec(k[0]))) return v === true && !!(x = sceneBy(+m[1])) && !x.two;
+    if (!(v === 0 || v === 1 || v === 2) || !S.fs.hasOwnProperty(k[0])) return false;
+    if ((m = /^SceneDoubleSwitch([1-6])$/.exec(k[0]))) return !!(x = sceneBy(+m[1])) && !x.two;
+    if ((m = /^Scene([1-6])_(\d{1,2})_Mode$/.exec(k[0]))) return !!(x = sceneBy(+m[1])) && !x.two && +m[2] - c.base >= 0 && +m[2] - c.base < 14;
+    return false;
+  }
   function lockErr() { var x = new Error('lock'); x.status = -1; x.lock = true; return x; }
-  function relock() { drawLock(); status(); if (S.cur) drawBlock(S.cur.s, S.cur.meta, S.cur.v); }
+  function relock() { drawLock(); status(); if (S.cur) drawBlock(S.cur.s, S.cur.meta, S.cur.v); else if (S.view) drawScene(); }
 
   // ------------------------------------------------------------ values: 0~1 <-> device units
   function num(x) { return typeof x === 'number' && isFinite(x) ? x : null; }
@@ -246,24 +267,78 @@
     }
     return out;
   }
+  // ------------------------------------------------------------ scenes (FootSwitch, S166: ModeNew 2 = Scene, slot states 0/1/2)
+  function sceneBy(n, c) {
+    c = c || S.scn;
+    for (var i = 0; c && i < c.list.length; i++) if (c.list[i].n === n) return c.list[i];
+    return null;
+  }
+  // the slot names under one numbering (0- or 1-based) match every block in the chain
+  function fits(fs, slots, n, b) {
+    var i, s, e, any = false;
+    for (i = 0; i < slots.length; i++) {
+      s = slots[i];
+      if (!fs.hasOwnProperty('Scene' + n + '_' + (s.n - 1 + b) + '_Mode')) return false;
+      if (s.empty) continue;
+      if (s.unknown) return false;
+      e = fs['Scene' + n + '_' + (s.n - 1 + b) + '_Effect'];
+      if (typeof e !== 'string' || (e.toLowerCase() !== s.type.toLowerCase() && e.toLowerCase() !== s.name.toLowerCase())) return false;
+      any = true;
+    }
+    return any;
+  }
+  function scenesOf(fs, slots) {
+    var c = { list: [], cur: null, base: null, ok: false, why: '' }, n, t, i, j, b0, b1, v;
+    if (!fs || typeof fs !== 'object') return null;
+    for (n = 1; n <= 6; n++) {
+      if (!(fs['ModeNew' + n] === 2 || /^scene$/i.test(fs['ModeNew' + n]))) continue;
+      t = String(fs['UserFootSwitchText' + n] == null ? '' : fs['UserFootSwitchText' + n]).replace(/^\s+|\s+$/g, '');
+      c.list.push({ n: n, label: (n <= 3 ? 'A' : 'B') + ((n - 1) % 3 + 1) + (t ? ' ' + t : ''), short: (n <= 3 ? 'A' : 'B') + ((n - 1) % 3 + 1), two: fs['SceneNumberOfStates' + n] !== 1 });
+    }
+    if (typeof fs.LastScene === 'number' && sceneBy(fs.LastScene + 1, c)) c.cur = fs.LastScene + 1;
+    if (!c.list.length) return c;
+    b0 = b1 = true;
+    for (i = 0; i < c.list.length; i++) { b0 = b0 && fits(fs, slots, c.list[i].n, 0); b1 = b1 && fits(fs, slots, c.list[i].n, 1); }
+    if (b0 === b1) { c.why = 'Scene 칸 대응 확인 못 함 · 읽기만'; return c; }
+    c.base = b0 ? 0 : 1;
+    for (i = 0; i < c.list.length; i++) {
+      v = fs['SceneDoubleSwitch' + c.list[i].n];
+      if (v != null && !(v === 0 || v === 1 || v === 2)) c.why = '상태 값 형식이 다름 (숫자 0·1·2 아님) · 읽기만';
+      for (j = 0; j < slots.length; j++) {
+        if (slots[j].empty) continue;
+        v = fs['Scene' + c.list[i].n + '_' + (slots[j].n - 1 + c.base) + '_Mode'];
+        if (!(v === 0 || v === 1 || v === 2)) c.why = '상태 값 형식이 다름 (숫자 0·1·2 아님) · 읽기만';
+      }
+    }
+    c.ok = !c.why;
+    return c;
+  }
+  function modeAt(n, slot) { return S.fs['Scene' + n + '_' + (slot - 1 + S.scn.base) + '_Mode']; }
+  function modeName(m) { return m === 1 ? '켬' : m === 2 ? '끔' : '그대로'; }
   function load(msg) {
     var t0 = Date.now();
     if (!S.slots.length) status('기기 읽는 중');
     else if (msg) status(msg);
-    return Promise.all([api.get('/Evil/Gui'), api.get('/Evil/API/Rigs'), S.types ? null : api.get('/Evil/API/Blocks').then(null, function () { return null; }), api.get('/Evil/Engine/Patch/Chain')]).then(function (r) {
+    return Promise.all([api.get('/Evil/Gui'), api.get('/Evil/API/Rigs'), S.types ? null : api.get('/Evil/API/Blocks').then(null, function () { return null; }), api.get('/Evil/Engine/Patch/Chain'),
+      api.get(FS).then(null, function () { return null; })]).then(function (r) {
       var t = r[2] && names(r[2].ModuleTypes);
       S.gui = r[0] || {};
       S.rigs = r[1] || {};
       if (t && t.length) S.types = t;
       S.slots = slotsOf(r[3] || {});
+      S.fs = r[4] || null;
+      S.scn = scenesOf(S.fs, S.slots);
       S.ms = Date.now() - t0;
       S.gateAt = Date.now();
       S.stale = false;
       drawChain();
+      drawScenes();
       drawLock();
       status();
       if (msg) el.st.textContent = msg + ' · ' + el.st.textContent;
       if (S.sel) openSlot(S.sel, true);
+      else if (S.view && sceneBy(S.view)) drawScene();
+      else if (S.view) { S.view = 0; drawScenes(); el.pn.innerHTML = '<p class="mu">블록을 누르면 값이 나옵니다</p>'; }
       return true;
     }, function (e) { fail(e); return false; });
   }
@@ -272,8 +347,10 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function status(msg) {
     var r = S.rigs || {}, g = S.gui || {};
+    // the device does not mark scene edits as unsaved (S166): the remote remembers them until a save or another rig
+    if (S.sdirty && r.loadedName !== S.sdirty) S.sdirty = null;
     el.st.textContent = msg || [r.loadedName || '(이름 없음)', g.DeviceName || 'Flex Prime', '연결됨 ' + S.ms + 'ms'].join(' · ') + (r.dirty ? ' · 저장 안 한 변경' : '') +
-      (S.types ? '' : ' · 블록 목록을 못 읽어 칸은 번호로만, 읽기만');
+      (S.sdirty ? ' · Scene 바꿈 · 기기에 남기려면 저장' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 칸은 번호로만, 읽기만');
   }
   function fail(e) {
     var s = e && e.status;
@@ -290,12 +367,72 @@
     }
     el.ch.innerHTML = h;
   }
+  function drawScenes() {
+    var c = S.scn, h = '<span class="mu sl">Scene</span>', i, x;
+    if (!c) { el.sc.hidden = true; el.sc.innerHTML = ''; return; }
+    el.sc.hidden = false;
+    if (!c.list.length) { el.sc.innerHTML = '<p class="mu">Scene 스위치 없음 · 기기 Hardware Assign에서</p>'; return; }
+    for (i = 0; i < c.list.length; i++) {
+      x = c.list[i];
+      h += '<button type="button" class="ch sc' + (S.view === x.n ? ' on' : '') + '" data-scene="' + x.n + '"' + (c.cur === x.n ? ' aria-current="true"' : '') +
+        ' aria-label="Scene ' + esc(x.label) + (c.cur === x.n ? ' (지금 Scene)' : '') + '">' + esc(x.label) + (c.cur === x.n ? ' •' : '') + '</button>';
+    }
+    el.sc.innerHTML = h;
+  }
+  // three or more choices in a row: the pressed one shows the device value
+  function seg(a, v, opts, w) {
+    var h = '<div class="seg">', i;
+    for (i = 0; i < opts.length; i++) h += '<button type="button" data-a="' + a + '" data-v="' + opts[i][0] + '" aria-pressed="' + (v === opts[i][0]) + '"' + (w ? '' : ' disabled') + '>' + opts[i][1] + '</button>';
+    return h + '</div>';
+  }
+  function drawScene() {
+    var c = S.scn, x = sceneBy(S.view), w, h, i, s, p;
+    if (!x) return;
+    w = canWrite() && c.ok && !x.two && !S.busy;
+    h = '<div class="bh"><h2>' + esc(x.label) + '</h2>' + (c.cur === x.n ? '<span class="mu">지금 Scene</span>' : '') +
+      (canWrite() && c.ok && !x.two ? '<button type="button" data-a="fire"' + (S.busy ? ' disabled' : '') + '>' + (c.cur === x.n ? '다시 부르기' : '부르기') + '</button>' : '') + '</div>';
+    if (!canWrite()) h += '<p class="mu">곡 Rig는 보기만 · 고치려면 복사본에서</p>';
+    if (x.two) h += '<p class="mu">' + (S.fs['SceneNumberOfStates' + x.n] === 2 ? '두 상태 Scene: 첫 상태만 보기 · 둘째 상태와 고치기는 기기에서' : '한 상태 Scene인지 확인 못 함 · 보기만') + '</p>';
+    if (!c.ok) { el.pn.innerHTML = h + '<p class="mu">' + esc(c.why) + ' · 기기 화면에서</p>'; return; }
+    if (S.fs.hasOwnProperty('SceneDoubleSwitch' + x.n)) {
+      h += '<div class="row" data-ab><div class="rl"><b>앰프 A/B</b><span class="gl">더블링 블록의 A쪽·B쪽</span></div>' + seg('ab', S.fs['SceneDoubleSwitch' + x.n], [[0, '그대로'], [1, 'A'], [2, 'B']], w) + '</div>';
+    }
+    for (i = 0; i < S.slots.length; i++) {
+      s = S.slots[i];
+      if (s.empty) continue;
+      p = S.fs['Scene' + x.n + 'Slot' + s.n + 'Preset'];
+      h += '<div class="row" data-ss="' + s.n + '"><div class="rl"><b>' + s.n + ' ' + esc(s.name) + '</b>' +
+        (typeof p === 'string' && p && !/^no preset$/i.test(p) ? '<span class="gl">불러올 프리셋: ' + esc(p) + '</span>' : '') + '</div>' +
+        seg('sm', modeAt(x.n, s.n), [[1, '켬'], [2, '끔'], [0, '그대로']], w) + '</div>';
+    }
+    el.pn.innerHTML = h + '<p class="mu">그대로: 앞 Scene의 켜짐을 이어받아 순서에 따라 소리가 달라짐 · 블록 값은 Scene마다 따로 저장되지 않음: Scene마다 다른 값은 같은 블록을 빈 칸에 하나 더 넣고 Scene마다 하나만 켬 · ' +
+      'Scene 음량은 그 Scene에서만 켜는 EQ·Volume 블록 · 고친 Scene은 부르기로 듣고, 저장해야 기기에 남음</p>';
+  }
+  function sceneLine(s) {
+    var c = S.scn, out = [], i;
+    if (!c || !c.ok || !c.list.length || s.unknown) return '';
+    for (i = 0; i < c.list.length; i++) out.push(c.list[i].short + ' ' + modeName(modeAt(c.list[i].n, s.n)));
+    return '<p class="mu">Scene: ' + out.join(' · ') + ' · 값은 모든 Scene에 같이 바뀜</p>';
+  }
+  function openScene(n) {
+    if (!sceneBy(n)) return;
+    S.view = n;
+    S.sel = 0;
+    S.cur = null;
+    S.chk = null;
+    S.seq++;
+    drawChain();
+    drawScenes();
+    drawScene();
+  }
   function openSlot(n, quiet) {
     var s = S.slots[n - 1], my;
     if (!s) return;
     S.sel = n;
+    S.view = 0;
     if (!quiet) S.chk = null;
     drawChain();
+    drawScenes();
     my = ++S.seq;
     if (s.empty) { S.cur = null; return drawAdd(n); }
     if (s.unknown) { S.cur = null; el.pn.innerHTML = '<p class="mu">블록 목록을 못 읽어 이 칸을 열 수 없음 · 다시 읽기</p>'; return; }
@@ -335,7 +472,7 @@
   function drawBlock(s, meta, v) {
     var h = '', own = '', com = '', k, on = meta.On && kind(meta.On) === 'bool';
     S.cur = { s: s, meta: meta, v: v };
-    h += '<div class="bh"><h2>' + esc(s.name) + '</h2>' + rmBtn() + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (canWrite() ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + '</div>';
+    h += '<div class="bh"><h2>' + esc(s.name) + '</h2>' + rmBtn() + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (canWrite() ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + '</div>' + sceneLine(s);
     if (meta.Type) own += rowHtml('Type', meta.Type, v.Type);
     for (k in meta) {
       if (!meta.hasOwnProperty(k) || HIDE[k] || k === 'Type' || !meta[k] || typeof meta[k] !== 'object' || meta[k].type === 'object' || meta[k].type === 'array') continue;
@@ -533,6 +670,96 @@
     send(k, snap(m, d === null ? n / 100 : v), true);
   }
 
+  // ------------------------------------------------------------ scene writes (TST rig): fire, a slot state, the amp side
+  // right before a scene write: the chain and the FootSwitch read again, then the rig last (a read can take seconds
+  // on Wi-Fi, and the device may load another rig meanwhile)
+  function fresh(name) {
+    var got;
+    return gate().then(function () { return Promise.all([api.get('/Evil/Engine/Patch/Chain'), api.get(FS)]); }).then(function (r) {
+      got = r;
+      return api.get('/Evil/API/Rigs');
+    }).then(function (rg) {
+      var x, r = got;
+      S.rigs = rg || {};
+      if (S.rigs.loadedName !== name || !canWrite()) {
+        S.stale = S.rigs.loadedName !== name;
+        S.cur = null;
+        drop();
+        load('기기의 Rig가 바뀜: ' + (S.rigs.loadedName || '(이름 없음)') + ' · 다시 읽음');
+        x = lockErr();
+        x.changed = true;
+        throw x;
+      }
+      S.gateAt = Date.now();
+      return { sl: slotsOf(r[0] || {}), fs: r[1] };
+    });
+  }
+  function fire() {
+    var n = S.view, x = sceneBy(n), name = S.rigs && S.rigs.loadedName, body = {};
+    if (S.busy || !canWrite() || !x || x.two || !S.scn.ok) return;
+    body['SceneActive' + n] = true;
+    S.busy = true;
+    drawScene();
+    status(x.label + ' 부르는 중');
+    fresh(name).then(function (f) {
+      var c = scenesOf(f.fs, f.sl), e;
+      if (!c || !c.ok || !sceneBy(n, c) || sceneBy(n, c).two) { e = new Error('scene'); e.status = -1; throw e; }
+      S.fs = f.fs;
+      S.scn = c;
+      return api.fs(body);
+    }).then(function () { return api.get(FS); }).then(function (fs) {
+      S.busy = false;
+      S.fs = fs || S.fs;
+      S.scn = scenesOf(S.fs, S.slots);
+      drawScenes();
+      drawScene();
+      status();
+      el.st.textContent = x.label + ' 부름 · ' + el.st.textContent;
+    }, function (e) {
+      S.busy = false;
+      if (e && e.message === 'scene') { load().then(function (ok) { if (ok) status(x.label + ': Scene 스위치가 바뀌어 부르지 않음 · 다시 읽음'); }); return; }
+      drawScene();
+      wrote(e);
+    });
+  }
+  // one key, after the chain and the FootSwitch are read again: the slot must still hold the block the table showed
+  function sceneSet(slot, v, what) {
+    var n = S.view, x = sceneBy(n), name = S.rigs && S.rigs.loadedName, typ = slot ? S.slots[slot - 1] && S.slots[slot - 1].type : null, sent = false, put = false;
+    if (S.busy || !canWrite() || !S.scn || !S.scn.ok || !x || x.two) return;
+    S.busy = true;
+    drawScene();
+    fresh(name).then(function (f) {
+      var sl = f.sl, c = scenesOf(f.fs, sl), body = {}, e;
+      if (!c || !c.ok || !sceneBy(n, c) || sceneBy(n, c).two || (slot && !(sl[slot - 1] && !sl[slot - 1].empty && sl[slot - 1].type === typ))) { e = new Error('slot'); e.status = -1; throw e; }
+      S.fs = f.fs;
+      S.scn = c;
+      body[slot ? 'Scene' + n + '_' + (slot - 1 + c.base) + '_Mode' : 'SceneDoubleSwitch' + n] = v;
+      sent = true;
+      return api.fs(body);
+    }).then(function () {
+      // the device took it: the reminder to save holds even if the read after it fails
+      S.sdirty = name;
+      put = true;
+      return api.get(FS);
+    }).then(function (fs) {
+      S.busy = false;
+      S.fs = fs || S.fs;
+      S.scn = scenesOf(S.fs, S.slots);
+      drawScenes();
+      drawScene();
+      status();
+      el.st.textContent = x.label + ': ' + what + ' · ' + el.st.textContent;
+    }, function (e) {
+      S.busy = false;
+      // a write that timed out may still have reached the device
+      if (sent && e && e.status === 0 && S.rigs && S.rigs.loadedName === name) S.sdirty = name;
+      if (put) { drawScene(); status(); el.st.textContent = x.label + ': ' + what + ' 보냄 · 확인 읽기 실패 (다시 읽기) · ' + el.st.textContent; return; }
+      if (e && e.message === 'slot') { load().then(function (ok) { if (ok) status(x.label + ': 칸이 바뀌어 쓰지 않음 · 다시 읽음'); }); return; }
+      drawScene();
+      wrote(e);
+    });
+  }
+
   // ------------------------------------------------------------ copy and save (the only two methods)
   function copy() {
     var r = S.rigs || {}, from = r.loadedName, list = rigList(r), name, t, v;
@@ -633,10 +860,13 @@
     }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r) {
       S.busy = false;
       S.rigs = r || S.rigs;
+      if (S.rigs.loadedName === name) S.sdirty = null;
+      if (S.view) drawScene();
       status();
       el.st.textContent = '저장함 · ' + el.st.textContent;
     }, function (e) {
       S.busy = false;
+      if (S.view) drawScene();
       if (e && e.lock) return wrote(e);
       if (e && e.message === 'busy') return status('값을 보내는 중이라 저장 못 함 · 잠시 뒤 다시 저장');
       if (e && e.message === 'other') return status("Rig가 바뀌어 저장 안 함 (확인한 Rig: " + name + ") · " + ((S.rigs && S.rigs.loadedName) || ''));
@@ -652,6 +882,8 @@
     'button:disabled,select:disabled,input:disabled{opacity:1}' +
     '#frr-st{margin:4px 16px 0;color:#d8d3c9}.nt{margin:4px 16px 0;color:#aca69b}.nt a{color:#d8c8a2}' +
     '#frr-ch{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;scrollbar-width:none;flex:none}#frr-ch::-webkit-scrollbar{display:none}' +
+    '#frr-sc{display:flex;gap:8px;overflow-x:auto;padding:0 16px 10px;scrollbar-width:none;flex:none}#frr-sc::-webkit-scrollbar{display:none}#frr-sc p{margin:0}#frr-sc .sl{flex:none;align-self:center}' +
+    '.seg{display:flex;gap:6px;margin-top:6px}.seg button{flex:1;padding:0 6px}.seg button[aria-pressed=true]{background:#d8c8a2;color:#1c170e;font-weight:700}' +
     '.ch{flex:none;white-space:nowrap;font-weight:700}.ch.em{background:none;border:1px dashed #5a554d;color:#aca69b}.ch.on{background:#d8c8a2;color:#1c170e}' +
     '#frr-pn{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 16px calc(24px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,244,222,.08)}' +
     '.bh{display:flex;align-items:center;gap:8px;padding:10px 0}.bh h2{flex:1;margin:0;font-size:20px}h3{margin:18px 0 0;font-size:16px;color:#aca69b}' +
@@ -675,19 +907,21 @@
       '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" hidden><div class="hd"><b>Flex Rig 리모컨</b><button type="button" class="pri" data-a="save" hidden>저장</button><button type="button" data-a="reload">다시 읽기</button><button type="button" data-a="close">닫기</button></div>' +
       '<p id="frr-st" role="status"></p><p id="frr-lk" hidden></p><p id="frr-sv" hidden></p>' +
       (/^\/api\/v1\/?$/.test(location.pathname) ? '' : '<p class="nt">공식 편집기 위 · 가벼운 주소가 빠름: <a href="' + LIGHT + '">headrushflexprime.local/api/v1</a></p>') +
-      '<div id="frr-ch"></div><div id="frr-pn"><p class="mu">블록을 누르면 값이 나옵니다</p></div></div>';
+      '<div id="frr-ch"></div><div id="frr-sc" hidden></div><div id="frr-pn"><p class="mu">블록을 누르면 값이 나옵니다</p></div></div>';
     el.open = root.querySelector('#frr-open');
     el.frr = root.querySelector('#frr');
     el.st = root.querySelector('#frr-st');
     el.ch = root.querySelector('#frr-ch');
+    el.sc = root.querySelector('#frr-sc');
     el.pn = root.querySelector('#frr-pn');
     el.lk = root.querySelector('#frr-lk');
     el.sv = root.querySelector('#frr-sv');
     el.save = root.querySelector('[data-a="save"]');
     root.addEventListener('click', function (ev) {
-      var t = ev.target.closest ? ev.target.closest('[data-slot],[data-add],[data-a]') : null, a, k, c = S.cur, m;
+      var t = ev.target.closest ? ev.target.closest('[data-slot],[data-scene],[data-add],[data-a]') : null, a, k, c = S.cur, m, r;
       if (!t || t.disabled) return;
       if (t.hasAttribute('data-slot')) return openSlot(+t.getAttribute('data-slot'));
+      if (t.hasAttribute('data-scene')) return openScene(+t.getAttribute('data-scene'));
       if (t.hasAttribute('data-add')) return addBlock(S.sel, +t.getAttribute('data-add'));
       a = t.getAttribute('data-a');
       k = t.closest('[data-k]') && t.closest('[data-k]').getAttribute('data-k');
@@ -701,6 +935,9 @@
       else if (a === 'tg' && c && k) send(k, !c.v[k], true);
       else if (a === 'num' && k) numEntry(k);
       else if (a === 'rm') removeBlock();
+      else if (a === 'fire') fire();
+      else if (a === 'sm' && (r = t.closest('[data-ss]')) && S.slots[+r.getAttribute('data-ss') - 1]) sceneSet(+r.getAttribute('data-ss'), +t.getAttribute('data-v'), r.getAttribute('data-ss') + ' ' + S.slots[+r.getAttribute('data-ss') - 1].name + ' ' + t.textContent);
+      else if (a === 'ab') sceneSet(0, +t.getAttribute('data-v'), '앰프 ' + t.textContent);
       else if ((a === 'up' || a === 'dn') && c && k && (m = c.meta[k])) send(k, step(m, c.v[k], a === 'up' ? 1 : -1), true);
     });
     function onInput(ev) {
