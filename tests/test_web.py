@@ -74,7 +74,12 @@ W35 v0.19.0 tone compare (Rig > 점검): a 2 kHz boost comes back as an end-EQ b
 W37 v0.21.0 tone analyzer (Rig > 점검): measures on synthetic sounds (attack, decay, tail, evenness, stereo width and
     correlation, mono detection), lining up a late take, scene-aware candidates scaled by the strength with the scenes a
     shared block also touches, rigpatch/0.1 JSON, a TST- .rig with the patched value, the LEMON targets, start/length
-    of a file, and a failed file clearing the old result
+    of a file, and a failed file clearing the old result; external review A01-A05 (w37_gpt): lining-up score -1~1 over
+    the overlap, both sides analysed on the same overlap, no rigpatch/TST for a different passage, cancelling sides,
+    a start past the end of a WAV, scene state '-' uncertain, the patch based on the repository design; round 2
+    (w37_gpt2): the score measured on drifted and same-tempo takes, the export only after '같은 구간 (귀로 확인)',
+    whole-file comparisons said and locked, no width move from cancelling sides, candidates marked reference only
+    while locked, a new pick clears its side, the app's minus in scores, the '유지(-)' note only when it costs a candidate
 W36 v0.20.0 iPhone remote (web/flexrig.user.js) on a mock Flex Prime that keeps state: rig, device, 14 slots,
     values in screen units (curves 0/5/6/10, position only when unknown), Korean meanings, no writes while reading,
     403/401 messages, a button over the official editor
@@ -1673,6 +1678,433 @@ def w19(browser, kw):
     ok("저장하지 못함" in page.inner_text("#tpmsg"), "W19 C06 storage failure is said: %r" % page.inner_text("#tpmsg"))
     ok(not errs, "W19 page errors: %s" % errs[:3])
     ctx.close()
+    w19_gpt(browser, kw)
+
+
+def w19_gpt(browser, kw):
+    """v0.23.0 external review T01-T03 (tab import, the reviewer's counterexamples ported): a file is checked before it
+    is drawn or stored (finite bounded note lengths, bar numbers, only the strings the tab draws, chord lists, counts,
+    file size), a bar label is text wherever it is drawn (T02, also a label stored by an older version), a broken or
+    oversized zip is a message (offsets, entry count, inflated size, method, encryption), a refused file leaves the
+    loaded tab on screen, a score whose bars hold other numbers of notes is not used (T03), and the bars of the same
+    count but other notes are still named once the score is drawn. Round 2: a notation + TAB score (two staves a part)
+    counts one staff, the chord-count and score-entry messages, string letters from the file's tuning, and a
+    transcription stored by an older version is checked again when the song opens."""
+    import io
+    import struct
+    import zipfile
+
+    def pick(page, files):
+        if page.locator("#tpjson").count():
+            page.set_input_files("#tpjson", files=files)
+        else:
+            page.click("[data-tp=sheet]")
+            page.wait_for_timeout(150)
+            page.set_input_files("#tpjson2", files=files)
+
+    def jbuf(name, data):
+        return [{"name": name, "mimeType": "application/json", "buffer": data if isinstance(data, bytes) else json.dumps(data).encode("utf-8")}]
+
+    def zbuf(name, data):
+        return [{"name": name, "mimeType": "application/zip", "buffer": bytes(data)}]
+
+    def zipped(entries):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for n, t in entries:
+                z.writestr(n, t if isinstance(t, str) else json.dumps(t))
+        return bytearray(buf.getvalue())
+
+    def cdir(b):
+        # central directory records by name (offsets into b)
+        e = b.rfind(b"PK\x05\x06")
+        n, p, out = struct.unpack_from("<H", b, e + 10)[0], struct.unpack_from("<I", b, e + 16)[0], {}
+        for _ in range(n):
+            nl, xl, cl = struct.unpack_from("<HHH", b, p + 28)
+            out[bytes(b[p + 46:p + 46 + nl]).decode()] = p
+            p += 46 + nl + xl + cl
+        return out
+
+    def score(names, bars, per_bar, dur, typ, frets):
+        # a MusicXML with TAB parts: per_bar equal notes on string 6 at frets[part]
+        tuning = "".join('<staff-tuning line="%d"><tuning-step>%s</tuning-step><tuning-octave>%d</tuning-octave></staff-tuning>' % (i + 1, st, o)
+                         for i, (st, o) in enumerate([("E", 2), ("A", 2), ("D", 3), ("G", 3), ("B", 3), ("E", 4)]))
+        def part(pid, fret):
+            out = []
+            for m in range(bars):
+                attrs = ('<attributes><divisions>2</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time>'
+                         '<clef><sign>TAB</sign><line>5</line></clef><staff-details><staff-lines>6</staff-lines>%s</staff-details></attributes>'
+                         '<sound tempo="120"/>' % tuning) if m == 0 else ''
+                notes = "".join('<note><pitch><step>E</step><octave>2</octave></pitch><duration>%d</duration><type>%s</type>'
+                                '<notations><technical><string>6</string><fret>%d</fret></technical></notations></note>' % (dur, typ, fret) for _ in range(per_bar))
+                out.append('<measure number="%d">%s%s</measure>' % (m + 1, attrs, notes))
+            return '<part id="%s">%s</part>' % (pid, "".join(out))
+        return ('<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list>' +
+                "".join('<score-part id="P%d"><part-name>%s</part-name></score-part>' % (i + 1, n) for i, n in enumerate(names)) +
+                '</part-list>' + "".join(part("P%d" % (i + 1), frets[i]) for i in range(len(names))) + '</score-partwise>')
+
+    KEPT = "() => [...document.querySelectorAll('.tp-m text.ch')].some(t => t.textContent === 'KEEP')"
+    keep = tab_sample()
+    for k in keep["tracks"]:
+        keep["tracks"][k][0]["chords"] = [{"label": "KEEP", "offset_eighths": 0}]
+
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.set_default_timeout(8000)
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+
+    def load_keep():
+        # back to the good file from an empty song (a bad file the app took may have broken the view)
+        if page.evaluate(KEPT) and not page.locator("#tpat").count():
+            return
+        try:
+            page.evaluate("""() => new Promise(res => { const rq = indexedDB.open('flexrig-files', 1); rq.onsuccess = () => { const tx = rq.result.transaction('f', 'readwrite');
+              ['json', 'xml', 'review', 'wave'].forEach(k => tx.objectStore('f').delete('YOU:' + k)); tx.oncomplete = () => { rq.result.close(); res(true); }; }; rq.onerror = () => res(false); })""")
+            page.reload()
+            go(page, "#tab--YOU")
+            page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+            pick(page, jbuf("keep.json", keep))
+            page.wait_for_function(KEPT, timeout=5000)
+        except Exception:
+            pass
+
+    def safe_pick(files):
+        try:
+            pick(page, files)
+        except Exception as x:
+            errs.append("pick: %s" % str(x)[:80])
+
+    def refused(label, files, want, wait=450, also=None):
+        n0 = len(errs)
+        safe_pick(files)
+        page.wait_for_timeout(wait)
+        msg = page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+        kept = page.evaluate(KEPT)
+        if also:
+            also()
+        ok(want in msg and "이전 채보 그대로" in msg, "W19 GPT %s: refused with a message (%r)" % (label, msg[:160]))
+        ok(kept and len(errs) == n0, "W19 GPT %s: the loaded tab stays on screen, no exception %s" % (label, errs[n0:n0 + 1]))
+        if not kept or page.locator("#tpat").count():
+            load_keep()
+
+    load_keep()
+    ok(page.evaluate(KEPT), "W19 GPT a good transcription loads first")
+    # T01 (the reviewer's case): a string measure, a note length "Infinity" and a 7th string, all in one bar
+    ce = {"tempo_bpm": 120, "time_signature": [4, 4], "tracks": {"lead": [{"measure": "not-a-number", "events": [{"duration_eighths": "Infinity", "notes": [{"string": 7, "fret": 2}]}]}]}}
+    refused("T01 reviewer's file", jbuf("ce.json", ce), "채보를 쓸 수 없음")
+    d = tab_sample(); d["tracks"]["Lead"][1]["events"][0]["duration_eighths"] = "Infinity"
+    refused("T01 note length Infinity", jbuf("inf.json", d), "음 길이")
+    d = tab_sample(); d["tracks"]["Lead"][1]["events"][0]["duration_eighths"] = 1e9
+    refused("T01 note length 1e9", jbuf("huge.json", d), "음 길이")
+    d = tab_sample(); d["tracks"]["Lead"][1]["measure"] = "not-a-number"
+    refused("T01 bar number not a number", jbuf("m.json", d), "마디 번호")
+    d = tab_sample(); d["tracks"]["Lead"][1]["events"][0]["notes"] = [{"string": 7, "fret": 2}]
+    refused("T01 7th string on a six-line tab", jbuf("s7.json", d), "7줄 튜닝")
+    d = tab_sample(); d["tracks"]["Lead"][1]["chords"] = "E"
+    refused("T01 chords not a list", jbuf("c1.json", d), "chords")
+    d = tab_sample(); d["tracks"]["Lead"][1]["chords"] = [None]
+    refused("T01 chord not an object", jbuf("c2.json", d), "chords")
+    d = tab_sample(); d["time_signature"] = [1000, 4]
+    refused("T01 time signature 1000/4", jbuf("ts.json", d), "time_signature")
+    d = tab_sample(); d["original_audio_review"] = {"grid_origin_seconds_approx": "Infinity"}
+    refused("T01 grid origin Infinity", jbuf("org.json", d), "grid_origin_seconds_approx")
+    d = tab_sample(); d["tracks"] = {"T%d" % i: tab_sample()["tracks"]["Lead"][:1] for i in range(17)}
+    refused("T01 17 tracks", jbuf("trk.json", d), "트랙이 너무 많음")
+    d = tab_sample(); d["tracks"]["Lead"][1]["events"] = [{"duration_eighths": 0.02, "notes": []} for _ in range(300)]
+    refused("T01 300 events in a bar", jbuf("ev.json", d), "이벤트가 너무 많음")
+    refused("T01 a 20 MB file", jbuf("big.json", b" " * (20 * 1048576 + 1)), "너무 큼", 1500)
+    # T02 (the reviewer's case): a bar label with a quote is refused and never becomes an attribute
+    d = tab_sample(); d["tracks"]["Lead"][0]["measure"] = '1" data-review-marker="injected'
+    refused("T02 bar label with a quote", jbuf("q.json", d), "마디 번호",
+            also=lambda: ok(page.locator("[data-review-marker]").count() == 0, "W19 GPT T02 no attribute made from a bar label"))
+    # zip: a local header offset past the end, an entry that inflates past 20 MB (declared, and declared small),
+    # 2001 entries, an encrypted entry, a method the browser cannot unpack
+    z = zipped([("s/s.json", tab_sample())]); struct.pack_into("<I", z, cdir(z)["s/s.json"] + 42, 0x7FFFFFF0)
+    refused("zip local header past the end", zbuf("off.zip", z), "손상")
+    big = '{"tracks": "' + "x" * (21 * 1048576) + '"}'
+    refused("zip entry over 20 MB", zbuf("bomb.zip", zipped([("s/s.json", big)])), "너무 큼", 1500)
+    z = zipped([("s/s.json", big)]); c = cdir(z)["s/s.json"]; lo = struct.unpack_from("<I", z, c + 42)[0]
+    struct.pack_into("<I", z, c + 24, 100); struct.pack_into("<I", z, lo + 22, 100)
+    refused("zip entry over 20 MB declared as 100 bytes", zbuf("bomb2.zip", z), "너무 큼", 1500)
+    refused("zip with 2001 entries", zbuf("many.zip", zipped([("s/s.json", tab_sample())] + [("s/f%d.txt" % i, "") for i in range(2000)])), "너무 많음", 800)
+    z = zipped([("s/s.json", tab_sample())]); c = cdir(z)["s/s.json"]; struct.pack_into("<H", z, c + 8, struct.unpack_from("<H", z, c + 8)[0] | 1)
+    refused("zip encrypted entry", zbuf("enc.zip", z), "암호")
+    z = zipped([("s/s.json", tab_sample())]); c = cdir(z)["s/s.json"]; lo = struct.unpack_from("<I", z, c + 42)[0]
+    struct.pack_into("<H", z, c + 10, 12); struct.pack_into("<H", z, lo + 8, 12)
+    refused("zip method 12 (bzip2)", zbuf("bz.zip", z), "압축 방식")
+    # a 7-string transcription that gives its 7 open strings: seven lines, the 7th-string note on the lowest
+    seven = tab_sample()
+    seven["tuning_high_to_low_midi"] = [64, 59, 55, 50, 45, 40, 35]
+    seven["tracks"]["Lead"][0]["events"][0]["notes"] = [{"string": 7, "fret": 3}]
+    load_keep()
+    safe_pick(jbuf("seven.json", seven))
+    page.wait_for_timeout(600)
+    g = page.evaluate("""() => { const s = document.querySelectorAll('.tp-m')[0]; if (!s) return null;
+        const ys = [...s.querySelectorAll('line')].filter(l => !l.getAttribute('class')).map(l => +l.getAttribute('y1'));
+        const t = [...s.querySelectorAll('text.fn')].map(t => +t.getAttribute('y'));
+        return { lines: ys.length, low: Math.max(...ys), note: t[0], h: +s.getAttribute('viewBox').split(' ')[3] }; }""")
+    ok(bool(g) and g["lines"] == 7 and g["note"] - 6 == g["low"] and g["h"] > g["note"] + 30, "W19 GPT T01 7-string tab with a 7-string tuning: seven lines, note on the 7th (%s)" % g)
+    # T03: the same file names (version) and bar count, but every bar of the score holds 2 notes where the JSON has 4
+    other = score(["Lead Guitar", "Rhythm Guitar"], 8, 2, 4, "half", [7, 0])
+    safe_pick(zbuf("s.zip", zipped([("s/sample_v0.2.0.json", tab_sample()), ("s/sample_v0.2.0.musicxml", other)])))
+    page.wait_for_timeout(2500)
+    msg = page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+    ok(page.locator("#tpat").count() == 0 and page.locator(".tp-m").count() == 8 and "맞지 않아" in msg and "음 수" in msg,
+       "W19 GPT T03 a score whose bars hold other note counts is not used (%r)" % msg[:200])
+    # T03 (the reviewer's case): one bar, one note each, another note in the score: drawn, and the bar is named
+    ce3 = {"tempo_bpm": 120, "time_signature": [4, 4], "tracks": {"Lead": [{"measure": 1, "events": [{"duration_eighths": 8, "notes": [{"string": 1, "fret": 2}]}]}]}}
+    safe_pick(zbuf("t.zip", zipped([("s/test_v0.1.0.json", ce3), ("s/test_v0.1.0.musicxml", score(["Lead Guitar"], 1, 1, 8, "whole", [0]))])))
+    try:
+        page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface > *').length > 0", timeout=15000)
+    except Exception:
+        pass
+    page.wait_for_timeout(800)
+    msg = page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+    ok(page.locator("#tpat").count() == 1 and "다른 마디: 리드 1" in msg, "W19 GPT T03 same count, other note: the score names the bar (%r)" % msg[:200])
+    # <measure-numbering> (a print setting some editors write in bar 1) is not a bar: the matching score is used
+    numbered = tab_sample_xml().replace('<measure number="1">', '<measure number="1"><print><measure-numbering>system</measure-numbering></print>')
+    safe_pick(zbuf("n.zip", zipped([("s/sample_v0.2.0.json", tab_sample()), ("s/sample_v0.2.0.musicxml", numbered)])))
+    try:
+        page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface > *').length > 0", timeout=15000)
+    except Exception:
+        pass
+    msg = page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+    ok(page.locator("#tpat").count() == 1 and "맞지 않아" not in msg, "W19 GPT T03 measure-numbering is not counted as a bar (%r)" % msg[:200])
+    ok(not errs, "W19 GPT page errors: %s" % errs[:3])
+    ctx.close()
+    def msg_now():
+        return page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+
+    PUT = """d => new Promise(res => { const rq = indexedDB.open('flexrig-files', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('f'); rq.onerror = () => res(false);
+      rq.onsuccess = () => { const tx = rq.result.transaction('f', 'readwrite'), s = tx.objectStore('f'); ['xml', 'review', 'wave'].forEach(k => s.delete('YOU:' + k));
+        s.put({ name: 'old.json', data: d, off: 0 }, 'YOU:json'); tx.oncomplete = () => { rq.result.close(); res(true); }; tx.onerror = () => res(false); }; })"""
+
+    def reopen(data):
+        # a transcription stored by an older version (its checks were looser), then the song opened again
+        put = page.evaluate(PUT, data)
+        page.reload()
+        go(page, "#tab--YOU")
+        try:
+            page.wait_for_function("() => document.querySelector('.tp-m') || document.querySelector('#tpjson') || /그리지 못했습니다/.test(document.getElementById('view').textContent)", timeout=6000)
+        except Exception:
+            pass
+        page.wait_for_timeout(300)
+        return put
+
+    # T02: a label stored by an older version (no check then) is checked again on opening (round 2): the loader names it
+    # as text, and no attribute or element is made from it; a short label and a missing one are drawn as before
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.set_default_timeout(8000)
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    raw = '1" data-review-marker="injected'
+    d = tab_sample(); d["tracks"]["Lead"][0]["measure"] = raw
+    stored = reopen(d)
+    msg = msg_now()
+    ok(stored and page.locator(".tp-m").count() == 0 and "저장된 채보를 쓸 수 없음" in msg and "마디 번호" in msg, "W19 GPT T02 stored bar label with a quote: checked again on opening (%r)" % msg[:160])
+    ok(page.locator("[data-review-marker]").count() == 0 and page.locator("#tpmsg *").count() == 0 and "data-review-marker" in msg,
+       "W19 GPT T02 the stored label is text in the message, no attribute or element (%r)" % msg[:160])
+    d = tab_sample(); d["tracks"]["Lead"][0]["measure"] = "<b>2</b>"
+    reopen(d)
+    msg = msg_now()
+    ok(page.locator(".tp-m").count() == 0 and page.locator("#tpmsg *").count() == 0 and "<b>2</b>" in msg, "W19 GPT T02 stored label <b>2</b>: text in the message (%r)" % msg[:160])
+    d = tab_sample(); d["tracks"]["Lead"][0]["measure"] = "12a"
+    del d["tracks"]["Lead"][2]["measure"]
+    reopen(d)
+    mn = page.evaluate("[...document.querySelectorAll('.tp-m text.mn')].slice(0, 3).map(t => t.textContent)")
+    ok(mn == ["12a", "2", "3"], "W19 GPT T02 stored labels drawn as text, a missing one as its place (%s)" % mn)
+    ok(page.locator(".tp-mb").count() == 8 and page.get_attribute(".tp-mb >> nth=0", "aria-label") == "12a마디부터", "W19 GPT T02 the bar button name keeps the label")
+    ok(not errs, "W19 GPT T02 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- round 2 (review of the round-1 fixes): a notation + TAB score counts one staff, the chord-count message, the
+    # score entry's zip messages, string letters from the file's tuning, a stored transcription checked again on load
+    def pitch(m):
+        st, al = [("C", 0), ("C", 1), ("D", 0), ("D", 1), ("E", 0), ("F", 0), ("F", 1), ("G", 0), ("G", 1), ("A", 0), ("A", 1), ("B", 0)][m % 12]
+        return "<pitch><step>%s</step>%s<octave>%d</octave></pitch>" % (st, "<alter>1</alter>" if al else "", m // 12 - 1)
+
+    def staves2(data):
+        # a "guitar + tablature" export (Guitar Pro, MuseScore): each part has a notation staff 1 and a TAB staff 2, and
+        # every note, chord note (<chord/>) and rest is written once on each staff, staff 2 after a <backup>
+        open6, typ = [64, 59, 55, 50, 45, 40], {1: "eighth", 2: "quarter", 4: "half", 8: "whole"}
+        tuning = "".join('<staff-tuning line="%d"><tuning-step>%s</tuning-step><tuning-octave>%d</tuning-octave></staff-tuning>' % (i + 1, st, o)
+                         for i, (st, o) in enumerate([("E", 2), ("A", 2), ("D", 3), ("G", 3), ("B", 3), ("E", 4)]))
+
+        def staff(m, sn, voice):
+            # a muted note (fret "x") as an x notehead on the open string, as Guitar Pro / MuseScore export it
+            out = []
+            for e in m["events"]:
+                d = e["duration_eighths"]
+                head = "<duration>%d</duration><voice>%d</voice><type>%s</type>%%s<staff>%d</staff>" % (d, voice, typ[d], sn)
+                if not e["notes"]:
+                    out.append("<note><rest/>%s</note>" % (head % ""))
+                for i, n in enumerate(e["notes"]):
+                    fr = 0 if n["fret"] == "x" else n["fret"]
+                    tech = "<notations><technical><string>%d</string><fret>%d</fret></technical></notations>" % (n["string"], fr) if sn == 2 else ""
+                    out.append("<note>%s%s%s%s</note>" % ("<chord/>" if i else "", pitch(open6[n["string"] - 1] + fr), head % ("<notehead>x</notehead>" if n["fret"] == "x" else ""), tech))
+            return "".join(out)
+
+        def part(pid, bars):
+            out = []
+            for i, m in enumerate(bars):
+                attrs = ('<attributes><divisions>2</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves>'
+                         '<clef number="1"><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>'
+                         '<clef number="2"><sign>TAB</sign><line>5</line></clef><staff-details number="2"><staff-lines>6</staff-lines>%s</staff-details></attributes>'
+                         '<sound tempo="120"/>' % tuning) if i == 0 else ""
+                out.append('<measure number="%d">%s%s<backup><duration>8</duration></backup>%s</measure>' % (i + 1, attrs, staff(m, 1, 1), staff(m, 2, 5)))
+            return '<part id="%s">%s</part>' % (pid, "".join(out))
+        return ('<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list>'
+                '<score-part id="P1"><part-name>Lead Guitar</part-name></score-part><score-part id="P2"><part-name>Rhythm Guitar</part-name></score-part>'
+                '</part-list>' + part("P1", data["tracks"]["Lead"]) + part("P2", data["tracks"]["Rhythm"]) + '</score-partwise>')
+
+    def drawn_at(wait=15000):
+        try:
+            page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface > *').length > 0", timeout=wait)
+        except Exception:
+            pass
+        page.wait_for_timeout(500)
+
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.set_default_timeout(8000)
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    load_keep()
+    # a chord list over the limit is named as too many chords, not as "not a list"
+    d = tab_sample(); d["tracks"]["Lead"][1]["chords"] = [{"label": "E", "offset_eighths": 0} for _ in range(300)]
+    refused("R2 300 chords in a bar", jbuf("c300.json", d), "코드(chords)가 너무 많음 (300개, 최대 256개)")
+    # a notation + TAB score: two staves a part, each note once a staff, with a chord and a rest in every bar
+    cr = tab_sample()
+    for k, (f, f2) in (("Lead", (7, 9)), ("Rhythm", (0, 2))):
+        for m in cr["tracks"][k]:
+            m["events"] = [{"duration_eighths": 2, "notes": [{"string": 6, "fret": f}, {"string": 5, "fret": f2}]}, {"duration_eighths": 2, "notes": []},
+                           {"duration_eighths": 2, "notes": [{"string": 6, "fret": f}]}, {"duration_eighths": 2, "notes": [{"string": 6, "fret": f}]}]
+    safe_pick(zbuf("g.zip", zipped([("s/sample_v0.2.0.json", cr), ("s/sample_v0.2.0.musicxml", staves2(cr))])))
+    drawn_at()
+    msg = msg_now()
+    ok(page.locator("#tpat .at-surface > *").count() > 0 and "맞지 않아" not in msg,
+       "W19 GPT R2 a notation + TAB score (2 staves a part, chords, rests) of the same notes is drawn (%r)" % msg[:200])
+    # round 3: alphaTab makes such a part one track of two staves (notation without strings, then TAB) and draws the
+    # TAB staff: the cursor, the bar label, the JSON's marks, the muted-note match and the notation switch follow it
+    pm = json.loads(json.dumps(cr))
+    pm["tracks"]["Lead"][0]["events"][0]["palm_mute"] = True
+    pm["tracks"]["Lead"][1]["events"][3]["notes"] = [{"string": 6, "fret": "x"}]
+    page.evaluate("() => { const t = document.getElementById('tpat'); if (t) t.setAttribute('data-old', '1'); }")
+    safe_pick(zbuf("p.zip", zipped([("s/sample_v0.2.0.json", pm), ("s/sample_v0.2.0.musicxml", staves2(pm))])))
+    try:
+        page.wait_for_function("() => { const t = document.getElementById('tpat'); return t && !t.hasAttribute('data-old') && t.querySelectorAll('.at-surface > *').length > 0; }", timeout=15000)
+    except Exception:
+        pass
+    page.wait_for_timeout(800)
+    msg = msg_now()
+    texts = page.evaluate("() => [...document.querySelectorAll('#tpat .at-surface text')].map(t => t.textContent)")
+    ok(page.locator("#tpat .at-surface > *").count() > 0 and "맞지 않아" not in msg and "다른 마디" not in msg,
+       "W19 GPT R3 notation + TAB score with an x note: same notes, no bar named as different (%r)" % msg[:200])
+    ok("P.M." in texts, "W19 GPT R3 palm mute from the JSON shown on the TAB staff (%s)" % [t for t in texts if not re.search("[-]", t)][:12])
+    page.click("[data-tp=play]")
+    try:
+        page.wait_for_function("() => /^[2-8]\\/8마디/.test(document.getElementById('tppos').textContent)", timeout=9000)
+    except Exception:
+        pass
+    pos = page.inner_text("#tppos")
+    hid = page.evaluate("() => { const c = document.getElementById('tpcur'); return !c || c.hidden; }")
+    page.click("[data-tp=play]")
+    ok(not hid and re.match("[2-8]/8마디", pos), "W19 GPT R3 notation + TAB score: cursor shown and the bar label moves while playing (%r, hidden %s)" % (pos, hid))
+    CLEFS = """() => { let g = 0, t = 0; document.querySelectorAll('#tpat .at-surface text').forEach(x => { for (const ch of x.textContent) {
+      const c = ch.codePointAt(0); if (c >= 0xE050 && c <= 0xE054) g++; if (c === 0xE06D) t++; } }); return [g, t]; }"""
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.click("[data-tp=std]")
+    page.keyboard.press("Escape")
+    try:
+        page.wait_for_function("() => (" + CLEFS + ")()[0] > 0", timeout=8000)
+    except Exception:
+        pass
+    page.wait_for_timeout(800)
+    g, t = page.evaluate(CLEFS)
+    ok(t > 0 and g == t, "W19 GPT R3 notation + TAB score with 오선보 on: one notation staff a line (%d treble clefs, %d TAB clefs)" % (g, t))
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.click("[data-tp=std]")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    # the same layout with half the notes a staff: the two staves together hold the JSON's count, one staff does not
+    thin = json.loads(json.dumps(cr))
+    for k, f in (("Lead", 7), ("Rhythm", 0)):
+        for m in thin["tracks"][k]:
+            m["events"] = [{"duration_eighths": 4, "notes": [{"string": 6, "fret": f}]} for _ in range(2)]
+    safe_pick(zbuf("h.zip", zipped([("s/sample_v0.2.0.json", cr), ("s/sample_v0.2.0.musicxml", staves2(thin))])))
+    page.wait_for_timeout(2500)
+    msg = msg_now()
+    ok(page.locator("#tpat").count() == 0 and page.locator(".tp-m").count() == 8 and "맞지 않아" in msg and "음 수" in msg,
+       "W19 GPT R2 a notation + TAB score with half the notes a staff is not used (%r)" % msg[:200])
+    # a score entry the zip reader refuses next to a good JSON: the JSON loads, the message is about the score
+    for label, pat, want in (("method 12", "meth", "압축 방식 (12)"), ("encrypted", "enc", "암호")):
+        z = zipped([("s/sample_v0.2.0.json", tab_sample()), ("s/sample_v0.2.0.musicxml", tab_sample_xml())])
+        c = cdir(z)["s/sample_v0.2.0.musicxml"]; lo = struct.unpack_from("<I", z, c + 42)[0]
+        if pat == "meth":
+            struct.pack_into("<H", z, c + 10, 12); struct.pack_into("<H", z, lo + 8, 12)
+        else:
+            struct.pack_into("<H", z, c + 8, struct.unpack_from("<H", z, c + 8)[0] | 1)
+        safe_pick(zbuf("x.zip", z))
+        page.wait_for_timeout(1200)
+        msg = msg_now()
+        tail = msg.split("악보 쓰지 않음: ")[-1] if "악보 쓰지 않음: " in msg else ""
+        ok(page.locator(".tp-m").count() == 8 and want in tail and "MusicXML" in tail and "JSON만 넣기" not in msg,
+           "W19 GPT R2 score entry %s: the message is about the score, not the JSON (%r)" % (label, msg[:200]))
+    # string letters follow the file's tuning (note names), the standard letters without one
+    def letters(data, name, lines):
+        safe_pick(jbuf(name, data))
+        try:
+            page.wait_for_function("n => { const s = document.querySelector('.tp-m'); return s && s.querySelectorAll('text.sn').length === n; }", arg=lines, timeout=5000)
+        except Exception:
+            pass
+        page.wait_for_timeout(400)
+        return "".join(page.evaluate("() => [...(document.querySelector('.tp-m') || document.body).querySelectorAll('text.sn')].map(t => t.textContent)"))
+    d = tab_sample(); d["tuning_high_to_low_midi"] = [64, 59, 55, 50, 45, 38]
+    got = letters(d, "dropd.json", 6)
+    ok(got == "EBGDAD", "W19 GPT R2 drop D tuning: string letters E B G D A D (%r)" % got)
+    d = tab_sample(); d["tuning_high_to_low_midi"] = [64, 59, 55, 50, 45, 40, 33]
+    got = letters(d, "a7.json", 7)
+    ok(got == "EBGDAEA", "W19 GPT R2 7-string drop A tuning: the lowest line is A (%r)" % got)
+    got = letters(tab_sample(), "std.json", 6)
+    ok(got == "EBGDAE", "W19 GPT R2 no tuning in the file: standard letters (%r)" % got)
+    ok(not errs, "W19 GPT R2 page errors: %s" % errs[:3])
+    # stored by an older version: chords that are not a list, a null chord: refused on opening with the reason, the tab
+    # page stays usable (no '화면을 그리지 못했습니다' banner; tpSvg also skips them)
+    for label, chords, want in (("chords 'E'", "E", "chords가 목록"), ("a null chord", [None, {"label": "A", "offset_eighths": 4}], "코드(chords) null")):
+        n0 = len(errs)
+        d = tab_sample(); d["tracks"]["Lead"][1]["chords"] = chords
+        put = reopen(d)
+        msg, broke = msg_now(), page.locator("#view .banner.red").all_text_contents()
+        ok(put and page.locator(".tp-m").count() == 0 and page.locator("#tpjson").count() == 1 and not broke and "저장된 채보를 쓸 수 없음" in msg and want in msg and len(errs) == n0,
+           "W19 GPT R2 stored %s: checked again on opening, the loader says why (%r, %s, %s)" % (label, msg[:160], broke[:1], errs[n0:n0 + 1]))
+    # stored by an older version: an Infinity note length, a 7th string without a 7-string tuning: refused on opening
+    for label, bad, want in (("an Infinity note length", ("duration_eighths", "Infinity"), "음 길이"), ("a 7th string without a tuning", ("notes", [{"string": 7, "fret": 2}]), "7줄 튜닝")):
+        n0 = len(errs)
+        d = tab_sample(); d["tracks"]["Lead"][1]["events"][0][bad[0]] = bad[1]
+        put = reopen(d)
+        msg = msg_now()
+        ok(put and page.locator(".tp-m").count() == 0 and page.locator("#tpjson").count() == 1 and "저장된 채보를 쓸 수 없음" in msg and want in msg and len(errs) == n0,
+           "W19 GPT R2 stored transcription with %s: checked again on opening, the message instead of the tab (%r, %s)" % (label, msg[:160], errs[n0:n0 + 1]))
+    # a good file replaces it
+    safe_pick(jbuf("good.json", tab_sample()))
+    try:
+        page.wait_for_selector(".tp-m", timeout=5000)
+    except Exception:
+        pass
+    ok(page.locator(".tp-m").count() == 8 and "저장된 채보" not in msg_now(), "W19 GPT R2 after a refused stored file a new file loads (%r)" % msg_now()[:120])
+    ok(not errs, "W19 GPT R2 page errors: %s" % errs[:3])
+    ctx.close()
 
 
 def w20(browser, kw):
@@ -2928,8 +3360,9 @@ def w32(browser, kw, R):
     page.fill("#aibox", json.dumps(bad2, ensure_ascii=False))
     page.click("[data-aicheck]")
     msg = page.inner_text("#aimsg")
-    ok("고칠 것 3건" in msg and "대상 1" in msg and "heel·toe" in msg and "숫자 범위 파라미터가 아님" in msg,
-       "W32 pedal targets are checked: object, heel/toe, numeric parameter (%r)" % msg[:160])
+    # GPT review V02: a Classic pedal takes one target (16 doc, validator E-EXP); three were written as given
+    ok("고칠 것 4건" in msg and "대상 1" in msg and "heel·toe" in msg and "숫자 범위 파라미터가 아님" in msg and "대상 3개 (Classic 최대 1개)" in msg,
+       "W32 pedal targets are checked: count for the mode, object, heel/toe, numeric parameter (%r)" % msg[:200])
     # v0.18.0 review: a Gain setting that is not a number goes to the hand list (no GainA error blocking the file)
     g3 = json.loads(json.dumps(ex))
     amp_i = [i for i, b in enumerate(g3["blocks"]) if b.get("block") == "Amp"][0]
@@ -3001,6 +3434,220 @@ def w32(browser, kw, R):
     page.wait_for_timeout(200)
     ok(page.evaluate("location.hash") == "#ai" and json.loads(page.evaluate("localStorage.getItem('flexrig.aitones')")) == [], "W32 deleted")
     ok(not errs, "W32 page errors: %s" % errs[:3])
+    ctx.close()
+    w32_gpt(browser, kw, R)
+
+
+def w32_gpt(browser, kw, R):
+    """GPT review of v0.23.0, V01/V02: an AI design is checked strictly before it is stored or written. An unknown
+    block, a block outside the request's list, a scene that leaves a block slot out, an unknown tempo, control or
+    pedal mode, and more pedal targets than the mode allows stop the file (no silent drop or default); "-" written
+    in a scene stays allowed and is shown. The repository rigs keep their hand list (w32 above).
+    Round 2 (review of those fixes): a scene and a savedScene are required, the Off Pos option is written as matched,
+    a pedal mode must be text, every error is listed in one pass, unknown settings/Advanced/io/scene path are errors."""
+    ctx = browser.new_context(accept_downloads=True, **kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    page.wait_for_timeout(200)
+    go(page, "#ai")
+    req = page.input_value("#aireq")
+    ok("빠짐없이" in req and "Classic 1개" in req and "Advanced 4개" in req,
+       "W32 GPT the request says every block slot goes in each scene and how many pedal targets a mode takes")
+    ex = json.loads(req[req.index("형식 예\n") + 5:req.index("\n\n블록 목록")])
+    none_stored = lambda: page.evaluate("localStorage.getItem('flexrig.aitones')") in (None, "[]")
+
+    def refused(d, label, *want):
+        page.fill("#aibox", json.dumps(d, ensure_ascii=False))
+        page.click("[data-aicheck]")
+        page.wait_for_timeout(150)
+        h = page.evaluate("location.hash")
+        msg = page.inner_text("#aimsg") if page.locator("#aimsg").count() else ""
+        ok(h == "#ai" and "고칠 것" in msg and all(w in msg for w in want) and none_stored(),
+           "W32 GPT %s: not stored, listed to fix (%s %r)" % (label, h, msg[:240]))
+        if h != "#ai":
+            page.click("[data-aidel]")
+            page.click("[data-aidel]")
+            page.wait_for_timeout(150)
+            go(page, "#ai")
+        return msg
+
+    def copy(**k):
+        d = json.loads(json.dumps(ex))
+        d.update(k)
+        return d
+
+    # V01 (GPT counterexample): a design whose only block is not in the block list made an empty .rig and was stored
+    v01 = {"rig": "REVIEW", "path": "Straight", "tempo": {"mode": "Current"}, "blocks": [{"slot": 1, "block": "Totally Not A Block", "params": {"test": 1}}],
+           "scenes": {"A1 CLEAN": {"1": "O"}}, "savedScene": "A1 CLEAN"}
+    refused(v01, "V01 unknown block only", "Totally Not A Block", "블록 목록에 없는 이름")
+    # the same name next to real blocks went to the hand list and the file was made without it
+    d = copy()
+    d["blocks"].append({"slot": 3, "block": "Totally Not A Block"})
+    for st in d["scenes"].values():
+        st["3"] = "O"
+    refused(d, "V01 unknown block among real ones", "슬롯 3 Totally Not A Block")
+    # a block the request leaves out (file-backed IR, clones, vocal)
+    d = copy()
+    d["blocks"].append({"slot": 4, "block": "IR", "params": {"Mix": 50}})
+    for st in d["scenes"].values():
+        st["4"] = "O"
+    refused(d, "block outside the request's list", "슬롯 4 IR", "요청문 목록 밖")
+    refused(copy(blocks=[]), "no blocks", "blocks 목록이 없음")
+    # unknown preset, model field on a block without that choice: no silent "values only" / "pick on the device"
+    d = copy()
+    d["blocks"][0]["preset"] = "NO SUCH PRESET"
+    d["blocks"][3]["model"] = "65 Black SR"
+    refused(d, "unknown preset, model on a reverb", "NO SUCH PRESET", "슬롯 12 Spring Reverb: model")
+    # V02 (GPT counterexample): unknown tempo mode and a scene that states no slot made a file
+    v02 = {"rig": "REVIEW", "path": "Straight", "tempo": {"mode": "UNKNOWN"}, "blocks": [{"slot": 1, "block": "Amp", "params": {"Type": "65 Black SR"}}],
+           "scenes": {"A1 CLEAN": {}}, "savedScene": "A1 CLEAN"}
+    refused(v02, "V02 unknown tempo mode, empty scene", "tempo.mode", "UNKNOWN", 'Scene "A1 CLEAN": 슬롯 1 누락')
+    d = copy()
+    del d["tempo"]
+    refused(d, "no tempo", "tempo가 없음")
+    # a slot left out of a scene that is not the saved one was written as No Change without a word
+    d = copy()
+    del d["scenes"]["A2 DRY"]["12"]
+    del d["scenes"]["A2 DRY"]["7"]
+    refused(d, "slots left out of a scene", 'Scene "A2 DRY": 슬롯 7, 12 누락')
+    d = copy()
+    d["scenes"]["A1 CLEAN"]["9"] = "O"
+    d["scenes"]["A1 CLEAN"]["solo"] = "X"
+    refused(d, "scene keys without a block", 'Scene "A1 CLEAN" 키 "9"', '키 "solo"')
+    d = copy()
+    d["blocks"][0]["control"] = "latch"
+    refused(d, "unknown control", "latch", "scene·manual·auto-engage")
+    # expression: the writer kept 4 targets and dropped the rest; the mode was written as given
+    tg = [{"slot": 6, "param": k, "heel": 0, "toe": 100} for k in ("Bass", "Mid", "Treble", "Master", "Presence")]
+    refused(copy(expression={"mode": "Advanced", "pedals": {"A": {"targets": tg}}}), "five Advanced targets", "페달 A: 대상 5개 (Advanced 최대 4개)")
+    refused(copy(expression={"mode": "Classic", "pedals": {"A": {"targets": tg[:2]}}}), "two Classic targets", "페달 A: 대상 2개 (Classic 최대 1개)")
+    refused(copy(expression={"mode": "Banana", "pedals": {"A": {"targets": tg[:1]}}}), "unknown pedal mode", "Banana", "Classic·Advanced·Auto-Engage")
+    refused(copy(expression={"mode": "Advanced", "savedPedal": "Z", "pedals": {"C": {"targets": tg[:1]}, "A": {"targets": [{"slot": 9, "param": "Mix", "heel": 0, "toe": 100}]}}}),
+            "pedal keys, savedPedal, target slot without a block", "savedPedal", "페달 C", "페달 A: 슬롯 9에 블록이 없음")
+    refused(copy(expression={"mode": "Auto-Engage", "pedals": {"A": {"offPos": "Sideways", "offDelay_ms": 99999, "targets": tg[:1]}, "B": {"targets": tg[1:2]}}}),
+            "Auto-Engage Off Pos and Off Delay", "Sideways", "Toe Up·Toe Down·Stop", "페달 A: offDelay_ms", "페달 B: offPos")
+    refused(copy(expression="Classic"), "expression not an object", "expression은 객체")
+    # names that are also built-in object keys were read as catalog entries: a page error, or a key written as given
+    d = copy()
+    d["blocks"].append({"slot": 5, "block": "constructor"})
+    d["blocks"][0]["params"]["toString"] = 1
+    for st in d["scenes"].values():
+        st["5"] = "X"
+    refused(d, "built-in names as block and key", "슬롯 5 constructor", "toString")
+    refused(copy(savedScene="toString"), "built-in name as savedScene", 'savedScene "toString"')
+    refused(copy(expression={"mode": "Advanced", "pedals": {"A": {"targets": [{"slot": "constructor", "param": "Mix", "heel": 0, "toe": 100}]}}}),
+            "built-in name as pedal target slot", "슬롯 constructor에 블록이 없음")
+    # "-" written in a scene stays allowed: saved, shown as kept, written as No Change (0)
+    d = copy(rig="KEEP DASH")
+    d["scenes"]["A2 DRY"]["12"] = "-"
+    page.fill("#aibox", json.dumps(d, ensure_ascii=False))
+    page.click("[data-aicheck]")
+    page.wait_for_timeout(200)
+    ok(page.evaluate("location.hash").startswith("#ai--T"), "W32 GPT a written '-' is accepted (%r)" % (page.inner_text("#aimsg")[:160] if page.locator("#aimsg").count() else ""))
+    row = page.evaluate("""() => { var r = Array.from(document.querySelectorAll('#view table.tbl tbody tr')).filter(function (x) { return x.innerText.indexOf('A2 DRY') >= 0; })[0];
+        return r ? Array.from(r.querySelectorAll('td')).map(function (c) { return c.innerText.trim(); }) : null; }""")
+    ok(row is not None and len(row) == 5 and row[4] == "−" and row[3] == "O", "W32 GPT the scene table shows the '-' as kept (%r)" % row)
+    with page.expect_download() as dl:
+        page.click("[data-rigsave]")
+    f = rig_open(open(dl.value.path(), encoding="utf-8").read())
+    ok([r[0] for r in f["scenes"][2]["rows"]][:12] == [1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0], "W32 GPT A2 DRY slot 12 written as No Change (%r)" % [r[0] for r in f["scenes"][2]["rows"]])
+    page.click("[data-aidel]")
+    page.click("[data-aidel]")
+    page.wait_for_timeout(150)
+    go(page, "#ai")
+    # round 2, finding 1: no scenes (key left out, or {}) made a file with every block Off and six Toggle switches;
+    # an AI design needs a scene and a savedScene that is one of them (validator E-TOP-MISSING, W-NOSCENE, W-R5, E-R5)
+    ns = {"rig": "NO SCENES", "path": "Straight", "tempo": {"mode": "Current"},
+          "blocks": [{"slot": 1, "block": "Gray Comp", "params": {"Sustain": 40}}, {"slot": 6, "block": "Amp", "params": {"Type": "65 Black SR", "GainA": 30}}]}
+    refused(ns, "no scenes key (reviewer case)", "Scene이 없음", "savedScene이 없음")
+    d = copy(scenes={})
+    del d["savedScene"]
+    refused(d, "scenes {}", "Scene이 없음")
+    d = copy()
+    del d["savedScene"]
+    refused(d, "no savedScene", "savedScene이 없음")
+    refused(copy(savedScene=""), "empty savedScene", "savedScene이 없음")
+    refused(copy(savedScene=["A1 CLEAN"]), "savedScene not text", 'savedScene ["A1 CLEAN"]')
+    # round 2, finding 2: Off Pos is matched loosely (case, spaces, underscores) but was written as typed, upper-cased
+    # ("TOE_DOWN"); the file gets the option the check matched
+    d = copy(rig="AUTO WAH")
+    d["blocks"].append({"slot": 2, "block": "Bud Wah", "control": "auto-engage", "params": {"Pedal": 50}})
+    for st in d["scenes"].values():
+        st["2"] = "X"
+    d["expression"] = {"mode": "Auto-Engage", "savedPedal": "A",
+                       "pedals": {"A": {"offPos": "toe_down", "offDelay_ms": 300, "targets": [{"slot": 2, "param": "Pedal", "heel": 0, "toe": 100}]}}}
+    page.fill("#aibox", json.dumps(d, ensure_ascii=False))
+    page.click("[data-aicheck]")
+    page.wait_for_timeout(200)
+    ok(page.evaluate("location.hash").startswith("#ai--T"), "W32 GPT an Auto-Engage wah is saved (%r)" % (page.inner_text("#aimsg")[:160] if page.locator("#aimsg").count() else ""))
+    if page.locator("[data-rigsave]").count():
+        v = page.inner_text("#view")
+        with page.expect_download() as dl:
+            page.click("[data-rigsave]")
+        p1 = rig_open(open(dl.value.path(), encoding="utf-8").read())["content"]["Pedal1"]["data"]["Pedal1"]["children"]
+        ok(p1.get("AutoEngageMode") == {"string": "TOE DOWN", "type": 4} and p1.get("PedalMode") == {"string": "Auto-Engage", "type": 4}
+           and "Off Pos Toe Down" in v and "Off Pos toe_down" not in v,
+           "W32 GPT offPos 'toe_down' written as the option TOE DOWN (%r) and shown as Toe Down" % p1.get("AutoEngageMode"))
+        page.click("[data-aidel]")
+        page.click("[data-aidel]")
+        page.wait_for_timeout(150)
+        go(page, "#ai")
+    # round 2, finding 3: a mode that is not text (["Classic"]) passed the own-key check and was written as PedalMode;
+    # ["Auto-Engage"] also skipped the Off Pos / Off Delay rule
+    refused(copy(expression={"mode": ["Classic"], "pedals": {"A": {"targets": tg[:1]}}}), "pedal mode not text", '페달 모드 ["Classic"]', "Classic·Advanced·Auto-Engage")
+    refused(copy(expression={"mode": ["Auto-Engage"], "pedals": {"A": {"targets": tg[:1]}}}), "Auto-Engage mode not text", '페달 모드 ["Auto-Engage"]')
+    # round 2, finding 5: every error in one pass, so one AI round trip can fix them all (the bpm and expression errors
+    # were listed only once the block and scene errors were gone)
+    d = copy(expression={"mode": "Banana", "savedPedal": "Z", "pedals": {"C": {}}})
+    d["scenes"]["A1 CLEAN"]["9"] = "O"
+    m = refused(d, "a scene key and pedal errors together", 'Scene "A1 CLEAN" 키 "9"', "Banana", "savedPedal", "페달 C")
+    ok("고칠 것 4건" in m, "W32 GPT one pass: four to fix (%r)" % m[:60])
+    refused(copy(tempo={"mode": "Fixed", "bpm": 999}, expression={"mode": "Classic", "pedals": {"A": {"targets": tg[:2]}}}),
+            "bpm and Classic targets together", "tempo.bpm", "페달 A: 대상 2개 (Classic 최대 1개)")
+    d = copy(expression={"mode": "Classic", "pedals": {"A": {"targets": [{"slot": 6, "param": "Nonesuch", "heel": 0, "toe": 100}]}}})
+    d["blocks"].append({"slot": 3, "block": "Totally Not A Block"})
+    for st in d["scenes"].values():
+        st["3"] = "O"
+    refused(d, "an unknown block and pedal target together", "슬롯 3 Totally Not A Block", "슬롯 6 Nonesuch")
+    # round 2, finding 6: in an AI design, a settings key or label the writer does not know, an Advanced key other than
+    # the two gains, an input/output label and a scene path went to the hand list; now they are listed to fix. A known
+    # label the writer cannot place (a text Gain, a B-side Gain without doubling) stays on the hand list (w32 above)
+    d = copy()
+    d["blocks"][0]["settings"] = [{"label": "Foo", "key": "Bogus", "value": 3}, {"label": "Totally", "value": 4}]
+    d["blocks"][0]["advanced"] = {"Wat": 3}
+    d["io"] = {"input": [{"label": "Bogus In", "value": 3}]}
+    d["scenes"]["A1 CLEAN"]["path"] = "A"
+    m = refused(d, "unknown settings, Advanced key, io label, scene path", "settings 키 Bogus", "settings Totally", "Advanced Wat", '입출력 "Bogus In"', 'Scene "A1 CLEAN": path')
+    ok("고칠 것 5건" in m, "W32 GPT five to fix (%r)" % m[:60])
+    # a tone stored by v0.23.0 or earlier with an unknown block next to real ones (the file was made without it): its
+    # page lists the problem and cannot write the file. Only the strict read refuses this design, so the page and the
+    # save handler must both read a stored "ai:" tone strictly (round 2, finding 4: v01 failed on '파일에 넣을 블록이 없음' too)
+    old = copy(rig="OLD PARTIAL")
+    old["blocks"].append({"slot": 3, "block": "Totally Not A Block"})
+    for st in old["scenes"].values():
+        st["3"] = "O"
+    page.evaluate("t => { localStorage.setItem('flexrig.aitones', JSON.stringify([t])); }",
+                  {"id": "Told", "name": "OLD PARTIAL", "t": "2026-12-09T00:00", "d": old})
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#ai--Told")
+    v = page.inner_text("#view")
+    ok(page.locator("[data-rigsave]").is_disabled() and "파일로 못 만듦" in v and "Totally Not A Block" in v and "기기에서 직접 넣을 것" not in v,
+       "W32 GPT a stored tone with an unknown block among real ones: file blocked, reason shown (%r)" % v[:200])
+    dls = []
+    page.on("download", lambda x: dls.append(x))
+    page.evaluate("document.querySelector('[data-rigsave]').disabled = false")
+    page.click("[data-rigsave]")
+    page.wait_for_timeout(400)
+    ok(not dls and "파일로 못 만듦" in page.inner_text("#rigmsg"), "W32 GPT the save handler reads the stored tone strictly too (%d files, %r)" % (len(dls), page.inner_text("#rigmsg")))
+    page.evaluate("localStorage.removeItem('flexrig.aitones')")
+    # repository rigs keep their hand list (an input/output label the writer cannot place)
+    go(page, "#send--HYSTERIA")
+    sv = page.locator("#view details.snd").text_content()
+    ok("입출력 Rig Vol 0 dB" in sv and "파일로 못 만듦" not in sv, "W32 GPT HYSTERIA: io labels stay on the hand list, the file is made")
+    ok(not errs, "W32 GPT page errors: %s" % errs[:3])
     ctx.close()
 
 
@@ -3234,6 +3881,7 @@ def w37(browser, kw):
     ok("9 Stereo Doubler Width 70 → 80" in out and "다른 Scene에도 걸림: A3 SOLO" in out, "W37 A2 LEAD: the doubler is on, its Width moves, A3 SOLO shares it (%r)" % [x for x in out.split("\n") if "Doubler" in x])
     page.select_option("#tcst", "0.5")
     page.wait_for_timeout(100)
+    tc_confirm(page)  # external review round 2: a file comparison exports only after the user confirms the passage
     P = json.loads(page.input_value("#tcpatch"))
     ch = [c for c in P["changes"] if c.get("param") == "Sustain"]
     ok(P["schema"] == "rigpatch/0.1" and P["rig"] == "LEMON" and P["scene"] == "A2 LEAD" and P["strength"] == 0.5 and P["status"] == "HARDWARE TEST REQUIRED",
@@ -3311,6 +3959,366 @@ def w37(browser, kw):
        "W37 TST-YOU.rig: A Treble stays 45, B Treble2 becomes 65 (%r, %r)" % (amp.get("Treble"), amp.get("Treble2")))
     ok(not errs, "W37 page errors: %s" % errs[:3])
     ctx.close()
+    w37_gpt(browser, kw)
+
+
+def tc_confirm(page):
+    """External review round 2: the note-start score lines two files up but cannot tell the same passage from
+    another one at the same tempo, so a file comparison gives a rigpatch and a TST file only after the user presses
+    '같은 구간 (귀로 확인)'. A no-op when the control is missing or already pressed."""
+    b = page.locator("[data-tcsame]")
+    if b.count() and b.get_attribute("aria-pressed") != "true":
+        b.click()
+        page.wait_for_timeout(60)
+
+
+def anti_wav(mono):
+    """A stereo 16-bit WAV whose right side is the left side upside down (L = -R): silent when summed to mono."""
+    import io, wave, struct
+    r = wave.open(io.BytesIO(mono), "rb")
+    n, rate, raw = r.getnframes(), r.getframerate(), r.readframes(r.getnframes())
+    v = struct.unpack("<%dh" % n, raw)
+    b = io.BytesIO()
+    w = wave.open(b, "wb")
+    w.setnchannels(2)
+    w.setsampwidth(2)
+    w.setframerate(rate)
+    w.writeframes(b"".join(struct.pack("<hh", x, -x) for x in v))
+    w.close()
+    return b.getvalue()
+
+
+def odd_chunk_wav(mono):
+    """The same WAV with a 3-byte LIST chunk (and its pad byte) between fmt and data."""
+    import struct
+    p = mono.index(b"data")
+    body = mono[12:p] + b"LIST" + struct.pack("<I", 3) + b"abc\x00" + mono[p:]
+    return b"RIFF" + struct.pack("<I", 4 + len(body)) + b"WAVE" + body
+
+
+def w37_gpt(browser, kw):
+    """External review A01-A05 (tone analyzer, synthetic takes only): the lining-up score is a correlation over
+    the overlap alone (-1~1, overlap at least 60 % of the shorter take, a tie goes to the smaller shift); the compared
+    length is what both sides were analysed on, a short overlap says whole files; a different passage gives no rigpatch
+    or TST file; a new pick clears the old result; a take whose sides cancel is analysed and its mono loss shown; a start
+    past the end of a WAV says so; a scene state '-' is uncertain; the patch says it starts from the repository design."""
+    import base64
+    import random
+    rnd = random.Random(7)
+    times = []
+    t = 0.3
+    while t < 7.2:
+        times.append(round(t, 3))
+        t += rnd.choice([0.35, 0.45, 0.55, 0.7])
+    ctx = browser.new_context(accept_downloads=True, **kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    page.wait_for_function("() => window.FLEXAPP && window.FLEXAPP.tone")
+    al = lambda a, b: page.evaluate("([a, b]) => FLEXAPP.tone.align({ os: a }, { os: b })", [a, b])
+    def spec(buf):
+        return page.evaluate("""async (b64) => {
+          const buf = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
+          const ab = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(buf);
+          const chs = []; for (let c = 0; c < ab.numberOfChannels; c++) chs.push(new Float32Array(ab.getChannelData(c)));
+          const S = FLEXAPP.tone.spec(chs, ab.sampleRate);
+          return S ? { f: S.f, ch: S.ch, os: S.os, sec: S.sec, one: S.one } : null;
+        }""", base64.b64encode(buf).decode())
+    def inr(g):
+        return g["score"] is not None and -1 - 1e-9 <= g["score"] <= 1 + 1e-9
+    # ---- A01: the score is Pearson's r over the overlapping part, -1~1; at least 3 s and 60 % of the shorter curve
+    a, b = [0] * 1200, [0] * 1200
+    for j in range(850, 1200, 17):
+        a[j] = 3
+    for j in range(0, 350, 17):
+        b[j] = 3
+    g = al(a, b)
+    ok(inr(g) and g["score"] < 0.3, "W37 A01 (review) pulses shared only by the last 3.5 s of one curve and the first of the other: score in -1~1, under 0.3 (%r)" % g)
+    rp = random.Random(5)
+    q = [0.0] * 1500
+    for j in sorted(rp.sample(range(20, 1480), 40)):
+        q[j] = round(rp.uniform(1, 3), 3)
+    g = al(q, [0.0] * 100 + q[:1400])
+    ok(abs(g["lag"] + 1.0) < 1e-9 and g["score"] > 0.99 and inr(g), "W37 A01 a curve 1 s late: lag -1.00, score near 1 and not above (%r)" % g)
+    g = al(q, q[100:])
+    ok(abs(g["lag"] - 1.0) < 1e-9 and g["score"] > 0.99 and inr(g), "W37 A01 a curve 1 s early: lag +1.00, score near 1 (%r)" % g)
+    steady = [3 if j % 50 == 0 else 0 for j in range(1200)]
+    g = al(steady, steady)
+    ok(g["lag"] == 0 and abs(g["score"] - 1) < 1e-9, "W37 A01 a steady pulse against itself: a tie goes to lag 0, score 1 (%r)" % g)
+    g0, gc, gs = al([0] * 1000, q[:1000]), al([1.5] * 1000, q[:1000]), al(q[:250], q[:250])
+    ok(g0["score"] is None and gc["score"] is None and gs["score"] is None, "W37 A01 silence, a flat curve or 2.5 s: no score (%r, %r, %r)" % (g0, gc, gs))
+    fast = spec(synth_wav("fast", notes=times, attack_ms=2, decay_db=30))
+    g = al(fast["os"], spec(synth_wav("late", notes=times, attack_ms=2, decay_db=30, lead=1.3))["os"])
+    ok(abs(g["lag"] + 1.3) <= 0.02 and g["score"] >= 0.8 and inr(g), "W37 A01 the W37 take 1.3 s late: score within 0.8~1 (%r)" % g)
+    g = al(fast["os"], spec(synth_wav("padded", notes=times, attack_ms=2, decay_db=40, stereo="narrow", lead=6.0))["os"])
+    ok(abs(g["lag"] + 6.0) <= 0.02 and inr(g), "W37 A01 8 s against 14 s (6 s silence first): lag -6.00, score within -1~1 (%r)" % g)
+    rnd2 = random.Random(99)
+    other = sorted(round(rnd2.uniform(0.2, 7.5), 3) for _ in range(len(times)))
+    g = al(fast["os"], spec(synth_wav("other", notes=other, attack_ms=2, decay_db=30))["os"])
+    ok(g["score"] < 0.3, "W37 A01 the W37 different passage stays under the 0.3 threshold (%r)" % g)
+    # ---- A03: L = -R (the reviewer's 440 Hz, 4 s) is sound, not silence; mono loss = side level over mid level
+    g = page.evaluate("""() => { const sr = 44100, L = new Float32Array(sr * 4), R = new Float32Array(sr * 4);
+      for (let i = 0; i < L.length; i++) { L[i] = Math.sin(2 * Math.PI * 440 * i / sr) * 0.5; R[i] = -L[i]; }
+      const S = FLEXAPP.tone.spec([L, R], sr); return S ? { sec: S.sec, mono: S.f.mono, one: S.one, ch: S.ch } : null; }""")
+    ok(g is not None and g["sec"] >= 3 and g["mono"] >= 10 and g["one"] in ("L", "R") and g["ch"] == 2, "W37 A03 (review) L = -R 440 Hz 4 s: analysed from one side, mono loss %r" % g)
+    wide = spec(synth_wav("wide", notes=times, stereo="wide"))
+    narrow = spec(synth_wav("narrow", notes=times, stereo="narrow"))
+    ok(narrow["f"].get("mono") is not None and abs(narrow["f"]["mono"]) < 1 and narrow["one"] is None and 1.5 < (wide["f"].get("mono") or 0) < 6 and wide["one"] is None,
+       "W37 A03 mono loss: narrow %r dB, wide %r dB, both analysed on the mid" % (narrow["f"].get("mono"), wide["f"].get("mono")))
+    # ---- the card on LEMON
+    orig = synth_wav("orig", notes=times, attack_ms=2, decay_db=10, stereo="wide")
+    mine = synth_wav("mine", notes=times, attack_ms=2, decay_db=40, stereo="narrow", lead=0.7)
+    go(page, "#rig--LEMON--check")
+    page.wait_for_selector("#tca", state="attached", timeout=5000)
+    def pick(a, b):
+        if a:
+            page.set_input_files("#tca", files=[{"name": a[0], "mimeType": "audio/wav", "buffer": a[1]}])
+        page.set_input_files("#tcb", files=[{"name": b[0], "mimeType": "audio/wav", "buffer": b[1]}])
+        try:
+            page.wait_for_function("(n) => ((document.getElementById('tcout') || {}).value || '').indexOf('내 녹음: ' + n) >= 0", arg=b[0], timeout=20000)
+        except Exception:
+            pass
+        return page.input_value("#tcout") if page.locator("#tcout").count() else ""
+    def line(out, s):
+        return [x for x in out.splitlines() if x.startswith(s)]
+    def txt(sel):
+        return page.inner_text(sel) if page.locator(sel).count() else ""
+    # A02 (review): same start, 6 s against 10 s: both analysed on the same 6 s
+    ref6 = ("ref6.wav", synth_wav("a02_ref6", secs=6.0, notes=[x for x in times if x < 5.6], attack_ms=2, decay_db=20))
+    out = pick(ref6, ("mine10.wav", synth_wav("a02_mine10", secs=10.0, notes=times + [7.6, 8.1, 8.5, 9.0, 9.4], attack_ms=2, decay_db=20)))
+    m = re.search(r"내 녹음: mine10\.wav \((\d+)초\)", out)
+    ok("겹친 6초로 비교" in out and m and int(m.group(1)) <= 6, "W37 A02 (review) same start, 6 s and 10 s: both analysed on the 6 s overlap (%r)" % (line(out, "원곡:") + line(out, "정렬")))
+    # A02: lined up, but only 4.5 s overlap: whole files, said so
+    out = pick(None, ("short.wav", synth_wav("a02_short", secs=4.5, notes=[x for x in times if x < 4.3], attack_ms=2, decay_db=20, lead=1.5)))
+    al2 = line(out, "정렬")
+    ok(al2 and "1.50초" in al2[0] and "5초 미만" in al2[0] and "두 파일 전체로 비교" in al2[0] and "겹친 4초로" not in al2[0] and "겹친 5초로" not in al2[0],
+       "W37 A02 a 4.5 s overlap: the line says whole files (%r)" % al2)
+    # A02: a different passage (W37's orig against random note starts, old score 0.34): no rigpatch, no TST file, why
+    ro = random.Random(1010)
+    out = pick(("orig.wav", orig), ("other10.wav", synth_wav("other10", notes=sorted(round(ro.uniform(0.2, 7.5), 3) for _ in range(len(times))), attack_ms=2, decay_db=30)))
+    lk = txt("#tclock")
+    ok(page.locator("[data-tcrig]").count() == 0 and page.locator("[data-tcpatch]").count() == 0 and page.locator("#tcpatch").count() == 0 and "같은 구간" in lk and "두 파일 전체로 비교" in "".join(line(out, "정렬")),
+       "W37 A02 a different passage: no rigpatch/TST export, reason shown (%r, %r)" % (lk, line(out, "정렬")))
+    ok("같은 구간" in out and "보정안" in out, "W37 A02 the copied result says why there is no patch")
+    # A02: a new pick clears the old result at once (no export of the old comparison while the new file decodes)
+    page.evaluate("""() => { window.__tcseen = []; new MutationObserver(() => window.__tcseen.push(!!document.getElementById('tcout'))).observe(document.getElementById('tcres'), { childList: true }); }""")
+    out = pick(None, ("mine.wav", mine))
+    seen = page.evaluate("() => window.__tcseen")
+    ok(False in seen and seen[-1] is True, "W37 A02 picking a file clears the old result first (%r)" % seen)
+    # A05: the patch and the TST file start from the repository design, not the device (round 2: after the user
+    # confirms the passage; before that the lock line stands where the disclaimer goes)
+    tc_confirm(page)
+    out = page.input_value("#tcout") if page.locator("#tcout").count() else ""
+    ok(page.locator("[data-tcrig]").count() == 1 and "저장소 설계 v0.4.0 기준" in txt("#tcbase") and "저장소 설계 v0.4.0 기준" in out,
+       "W37 A05 the export says it starts from the repository design v0.4.0 (%r)" % txt("#tcbase"))
+    # A03: a take whose sides cancel is analysed, named and its mono loss shown
+    out = pick(None, ("anti.wav", anti_wav(synth_wav("fast", notes=times, attack_ms=2, decay_db=30))))
+    ok("좌우 상쇄" in page.inner_text("#tcbn") and "좌우 상쇄" in out and "모노 손실" in out, "W37 A03 an L = -R take: compared, sides cancel named, mono loss row (%r, %r)" % (page.inner_text("#tcbn"), page.inner_text("#tcmsg")))
+    # A03 (tlWavCut): a start past the end of a WAV says so; a chunk with a pad byte before the samples still reads
+    page.fill("#tcb0", "60")
+    page.dispatch_event("#tcb0", "change")
+    try:
+        page.wait_for_function("() => /anti\\.wav/.test((document.getElementById('tcmsg') || {}).textContent || '')", timeout=15000)
+    except Exception:
+        pass
+    ok("시작 시각이 파일 길이를 넘음" in page.inner_text("#tcmsg"), "W37 A03 start 60 s on an 8 s WAV: %r" % page.inner_text("#tcmsg"))
+    page.fill("#tcb0", "0")
+    page.dispatch_event("#tcb0", "change")
+    out = pick(None, ("odd.wav", odd_chunk_wav(synth_wav("fast", notes=times, attack_ms=2, decay_db=30))))
+    ok("odd.wav" in page.inner_text("#tcbn") and line(out, "정렬"), "W37 A03 a 3-byte chunk and its pad byte before the samples: read")
+    # A04: scene state '-' (No Change) is uncertain, never on or off: A3 SOLO keeps Gray Comp, A1 ARP keeps the doubler
+    page.evaluate("""() => { const s = window.FLEX.rigfile.designs.LEMON.scenes; s['A3 SOLO']['2'] = '-'; s['A1 ARP']['9'] = '-'; }""")
+    page.select_option("#tcsc", "A1 ARP")
+    out = pick(None, ("mine.wav", synth_wav("mine", notes=times, attack_ms=2, decay_db=40, stereo="narrow", lead=0.7)))
+    gl = [x for x in out.splitlines() if "Gray Comp" in x]
+    dl = [x for x in out.splitlines() if "Stereo Doubler" in x]
+    ok(gl and "다른 Scene에도 걸림: A2 LEAD" in gl[0] and "불확실: A3 SOLO" in gl[0] and "모든 Scene" not in gl[0], "W37 A04 Gray Comp kept (-) in A3 SOLO: A3 SOLO uncertain, not left out (%r)" % gl)
+    ok(dl and "A1 ARP에서 유지(-) → O" in dl[0], "W37 A04 the doubler kept (-) in A1 ARP: from 유지(-), not X (%r)" % dl)
+    tc_confirm(page)
+    P = json.loads(page.input_value("#tcpatch")) if page.locator("#tcpatch").count() else {"changes": []}
+    cs = [c for c in P["changes"] if c.get("param") == "Sustain"]
+    sd = [c for c in P["changes"] if c.get("state")]
+    ok(cs and cs[0]["affectsScenes"] == ["A2 LEAD"] and cs[0].get("affectsScenesUncertain") == ["A3 SOLO"] and sd and sd[0]["state"]["from"] == "-",
+       "W37 A04 rigpatch: uncertain scenes apart, the doubler from '-' (%r, %r)" % (cs, sd))
+    page.evaluate("""() => { window.FLEX.rigfile.designs.LEMON.scenes['A2 LEAD']['2'] = '-'; }""")
+    page.select_option("#tcsc", "A2 LEAD")
+    try:
+        page.wait_for_function("() => /A2 LEAD/.test((document.getElementById('tcout') || {}).value || '')", timeout=5000)
+    except Exception:
+        pass
+    out = page.input_value("#tcout") if page.locator("#tcout").count() else ""
+    ok(out and "Sustain" not in out and any("2 Gray Comp" in x and "유지(-)" in x for x in out.splitlines() if x.startswith("참고")),
+       "W37 A04 Gray Comp kept (-) in the chosen scene: no candidate, a note says why (%r)" % [x for x in out.splitlines() if x.startswith("참고")])
+    ok(not errs, "W37 A0x page errors: %s" % errs[:3])
+    w37_gpt2(page, errs, times, orig, mine, pick, line, txt)
+    ctx.close()
+
+
+def w37_gpt2(page, errs, times, orig, mine, pick, line, txt):
+    """External review round 2 (tone analyzer, synthetic takes only). #1 the lining-up score measured on takes made
+    in the page: the same notes with 15 ms timing spread or 1 % slower line up, 2 % slower do not, and a different
+    passage at the same tempo scores as high as the same notes, so no score proves the same passage: a file
+    comparison gives no rigpatch and no TST file until the user presses '같은 구간 (귀로 확인)' (basis.align.confirmed
+    = 'user'), and a confirmed pair is never blocked; #2 a lined-up pair compared as whole files (overlap under 5 s)
+    says so and waits for the same confirmation; #3 a take whose sides cancel proposes no width change and says mono
+    loss; #4 while locked the candidates are marked reference only; #5 a new pick clears that side at once, so the
+    other side never meets the old file; #6 a score below zero uses the app's minus; #7 the '유지(-)' note only when a
+    candidate was really left out (CORE-ALT-LITE)."""
+    import base64
+    import math
+    import random
+    page.reload()
+    page.wait_for_function("() => window.FLEXAPP && window.FLEXAPP.tone")
+    syn = """const syn = (notes, secs, decay, lead) => { const sr = 44100, n = Math.round(secs * sr), x = new Float32Array(n);
+          notes.forEach(([t, f, amp]) => { const s0 = Math.round((t + lead) * sr);
+            for (let i = 0; i < Math.round(1.2 * sr) && s0 + i < n; i++) { if (s0 + i < 0) continue; const tt = i / sr, env = Math.min(1, tt / 0.003) * Math.exp(-tt * decay);
+              x[s0 + i] += amp * env * (Math.sin(2 * Math.PI * f * tt) + 0.5 * Math.sin(4 * Math.PI * f * tt) + 0.25 * Math.sin(6 * Math.PI * f * tt)); } });
+          return x; };"""
+
+    def take_wav(notes, secs, decay, lead):
+        """A mono 16-bit 44.1 kHz WAV of plucked notes [t, Hz, level], made in the page (fast) and handed back."""
+        b64 = page.evaluate("(a) => { " + syn + """ const x = syn(a[0], a[1], a[2], a[3]), n = x.length, v = new DataView(new ArrayBuffer(44 + 2 * n));
+          const s = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+          s(0, 'RIFF'); v.setUint32(4, 36 + 2 * n, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+          v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, 2 * n, true);
+          let pk = 1e-9; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(x[i]));
+          for (let i = 0; i < n; i++) v.setInt16(44 + 2 * i, Math.round(x[i] / pk * 30000), true);
+          const u = new Uint8Array(v.buffer); let str = ''; for (let i = 0; i < u.length; i += 32768) str += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
+          return btoa(str); }""", [notes, secs, decay, lead])
+        return base64.b64decode(b64)
+
+    def riff(rnd, secs, p):
+        """A riff on a 120 BPM eighth-note grid: each eighth played with chance p, random pitch and accent."""
+        o, t = [], 0.3
+        while t < secs - 0.3:
+            if rnd.random() < p:
+                o.append([round(t, 4), round(110 * 2 ** (rnd.randrange(15) / 12.0), 2), round(0.25 + 0.25 * rnd.random(), 3)])
+            t += 0.25
+        return o
+
+    def exports():
+        return page.locator("[data-tcrig]").count() + page.locator("[data-tcpatch]").count() + page.locator("#tcpatch").count()
+
+    def same():
+        return page.locator("[data-tcsame]")
+
+    def patch():
+        return json.loads(page.input_value("#tcpatch")) if page.locator("#tcpatch").count() else {}
+
+    # ---- #1 measure first: a 12 s riff and four takes 0.6 s late (score, lag) through FLEXAPP.tone (the card's code)
+    rr = random.Random(2)
+    secs, lead = 12.0, 0.6
+    ref = riff(rr, secs, 0.7)
+    takes = {"j15": [[t + rr.gauss(0, 0.015), f, a] for t, f, a in ref], "slow1": [[t * 1.01, f, a] for t, f, a in ref],
+             "slow2": [[t * 1.02, f, a] for t, f, a in ref]}
+    takes["even"] = [[0.3 + 0.25 * k, round(110 * 2 ** (rr.randrange(15) / 12.0), 2), 0.4] for k in range(int((secs - 0.6) / 0.25))]
+    takes["other"] = riff(rr, secs, 0.7)
+    G = page.evaluate("(a) => { " + syn + """ const [ref, takes, secs, lead] = a, A = FLEXAPP.tone.spec([syn(ref, secs, 4, 0)], 44100), o = {};
+          for (const k in takes) o[k] = FLEXAPP.tone.align(A, FLEXAPP.tone.spec([syn(takes[k], secs, 9, lead)], 44100));
+          return o; }""", [ref, takes, secs, lead])
+    sc = {k: (None if v["score"] is None else round(v["score"], 2), round(v["lag"], 2)) for k, v in G.items()}
+    lined = lambda g: g["score"] is not None and g["score"] >= 0.5
+    ok(lined(G["j15"]) and abs(G["j15"]["lag"] + lead) <= 0.03, "W37 R2-1 measure: the same notes with 15 ms timing spread line up at the right lag (%r)" % sc)
+    ok(lined(G["slow1"]) and abs(G["slow1"]["lag"] + lead) <= 0.15, "W37 R2-1 measure: the same notes 1 %% slower line up near the right lag (%r)" % sc)
+    ok(not lined(G["slow2"]), "W37 R2-1 measure: the same notes 2 %% slower do not line up, so whole files (%r)" % sc)
+    ok(lined(G["even"]) and lined(G["other"]) and min(G["even"]["score"], G["other"]["score"]) >= G["slow1"]["score"],
+       "W37 R2-1 measure: a different passage at the same tempo (even eighths, another riff) scores as high as the same notes: the score lines up, it does not prove the passage (%r)" % sc)
+    # ---- #1 the card: a different passage at the same tempo waits for the user; the same notes 2 % slower open on confirm
+    go(page, "#rig--LEMON--check")
+    page.wait_for_selector("#tca", state="attached", timeout=5000)
+    refw = take_wav(ref, secs, 4, 0)
+    out = pick(("ref12.wav", refw), ("even12.wav", take_wav(takes["even"], secs, 9, lead)))
+    ok(out and exports() == 0 and same().count() == 1 and "같은 구간인지" in txt("#tclock") and same().inner_text().strip() == "같은 구간 (귀로 확인)",
+       "W37 R2-1 a different passage at the same tempo (score %r): no rigpatch/TST until confirmed, the control offered (%r)" % (sc["even"], txt("#tclock")))
+    # #4: while locked the candidates are reference only, in the card and in the copied text
+    heads = page.evaluate("() => Array.from(document.querySelectorAll('#tcres h4')).map(h => h.textContent)")
+    ok(heads and all("참고용" in h for h in heads) and line(out, "파라미터 후보 (참고용") and line(out, "조정 시작값 (참고용"),
+       "W37 R2-4 locked: candidates and start values marked reference only (%r, %r)" % (heads, [x for x in out.splitlines() if "후보" in x or "시작값" in x]))
+    out = pick(None, ("slow2.wav", take_wav(takes["slow2"], secs, 9, lead)))
+    al = line(out, "정렬")
+    ok(out and exports() == 0 and same().count() == 1 and al and "두 파일 전체로 비교" in al[0], "W37 R2-1 the same notes 2 %% slower: whole files, locked, the control offered (%r, %r)" % (al, txt("#tclock")))
+    if same().count():
+        same().click()
+        page.wait_for_timeout(80)
+    out = page.input_value("#tcout") if page.locator("#tcout").count() else ""
+    al = (patch().get("basis") or {}).get("align") or {}
+    ok(page.locator("[data-tcrig]").count() == 1 and page.locator("[data-tcpatch]").count() == 1 and al.get("confirmed") == "user" and al.get("used") is None
+       and same().count() == 1 and same().get_attribute("aria-pressed") == "true" and page.locator("#tclock").count() == 0,
+       "W37 R2-1 confirmed by the user: rigpatch and TST offered, basis.align.confirmed = user (%r)" % al)
+    heads = page.evaluate("() => Array.from(document.querySelectorAll('#tcres h4')).map(h => h.textContent)")
+    ok(out and not any("참고용" in h for h in heads) and "참고용" not in out and "같은 구간: 귀로 확인함" in out, "W37 R2-4 confirmed: no reference-only mark, the text says who confirmed (%r)" % heads)
+    if page.locator("[data-tcrig]").count():
+        with page.expect_download() as dl:
+            page.click("[data-tcrig]")
+        ok(dl.value.suggested_filename == "TST-LEMON.rig", "W37 R2-1 a confirmed pair is not blocked: TST-LEMON.rig saved")
+    else:
+        ok(False, "W37 R2-1 a confirmed pair is not blocked: no TST button")
+    if same().count():
+        same().click()
+        page.wait_for_timeout(80)
+    ok(exports() == 0 and page.locator("#tclock").count() == 1, "W37 R2-1 pressed again: locked again")
+    tc_confirm(page)
+    out = pick(None, ("slow2b.wav", take_wav(takes["slow2"], secs, 9, lead)))
+    ok(out and exports() == 0 and same().count() == 1 and same().get_attribute("aria-pressed") == "false", "W37 R2-1 a new pick needs a new confirmation")
+    # ---- #2 lined up but only 4.5 s overlap: whole files, said in the lock line, locked until confirmed
+    ref6 = ("ref6.wav", synth_wav("a02_ref6", secs=6.0, notes=[x for x in times if x < 5.6], attack_ms=2, decay_db=20))
+    out = pick(ref6, ("short.wav", synth_wav("a02_short", secs=4.5, notes=[x for x in times if x < 4.3], attack_ms=2, decay_db=20, lead=1.5)))
+    lk = txt("#tclock")
+    ok(out and "1.50초" in "".join(line(out, "정렬")) and exports() == 0 and same().count() == 1 and "겹친 부분 5초 미만" in lk and "두 파일 전체로 비교" in lk and "한쪽에만 있는 부분" in lk,
+       "W37 R2-2 lined up, overlap under 5 s: whole files, locked until confirmed, said so (%r)" % lk)
+    tc_confirm(page)
+    al = (patch().get("basis") or {}).get("align") or {}
+    ok(al.get("confirmed") == "user" and al.get("used") is None and al.get("whole") == "겹친 부분 5초 미만" and page.locator("[data-tcrig]").count() == 1,
+       "W37 R2-2 confirmed: the patch records whole files and why (%r)" % al)
+    # ---- #3 a take whose sides cancel in A3 SOLO (Stereo Doubler on): no Width move, mono loss said instead
+    page.select_option("#tcsc", "A3 SOLO")
+    out = pick(("orig.wav", orig), ("anti.wav", anti_wav(synth_wav("fast", notes=times, attack_ms=2, decay_db=30))))
+    tips = line(out, "참고")
+    ok(out and not [x for x in out.splitlines() if "Stereo Doubler" in x] and not line(out, "좌우 폭") and not line(out, "좌우 상관")
+       and any("모노 손실" in x and "좌우 폭 후보 없음" in x for x in tips) and line(out, "모노 손실"),
+       "W37 R2-3 L = -R take in A3 SOLO: no Stereo Doubler candidate, no width/correlation verdict, mono loss said (%r)" % ([x for x in out.splitlines() if "Doubler" in x or "좌우" in x] + tips))
+    page.select_option("#tcsc", "A1 ARP")
+    # ---- #5 a new 원곡 pick clears that side at once: 내 녹음 decoding meanwhile does not meet the old 원곡
+    page.evaluate("""() => { const P = OfflineAudioContext.prototype, d = P.decodeAudioData; window.__tcq = []; window.__tchold = false;
+      P.decodeAudioData = function (buf, ok, err) { if (window.__tchold) { const me = this; window.__tcq.push(() => { const p = d.call(me, buf, ok, err); if (p && p.catch) p.catch(() => {}); }); return undefined; }
+        return d.call(this, buf, ok, err); }; }""")
+    out = pick(("orig.wav", orig), ("mine.wav", mine))
+    page.evaluate("() => { window.__tchold = true; }")
+    page.set_input_files("#tca", files=[{"name": "orig2.wav", "mimeType": "audio/wav", "buffer": orig}])
+    page.wait_for_function("() => window.__tcq.length === 1", timeout=10000)
+    page.evaluate("() => { window.__tchold = false; }")
+    page.dispatch_event("#tcb0", "change")
+    try:
+        page.wait_for_function("() => document.getElementById('tcout') || /orig2\\.wav/.test((document.getElementById('tcmsg') || {}).textContent || '')", timeout=15000)
+    except Exception:
+        pass
+    an = page.inner_text("#tcan")
+    ok(page.locator("#tcout").count() == 0 and exports() == 0 and "orig.wav" not in an.replace("orig2.wav", ""),
+       "W37 R2-5 while the new 원곡 decodes, 내 녹음 is not compared with the old one (%r, %r)" % (an, page.inner_text("#tcmsg")))
+    page.evaluate("() => window.__tcq.splice(0).forEach(f => f())")
+    try:
+        page.wait_for_function("() => /원곡: orig2\\.wav/.test((document.getElementById('tcout') || {}).value || '')", timeout=15000)
+    except Exception:
+        pass
+    ok("원곡: orig2.wav" in (page.input_value("#tcout") if page.locator("#tcout").count() else ""), "W37 R2-5 the new 원곡 compared once it lands")
+    # ---- #6 a best score below zero (notes only at the end of one file, only at the start of the other)
+    early = [[round(0.3 + 0.35 * k, 3), round(220.0 * 2 ** ((k * 5 % 12) / 12.0), 2), 0.4] for k in range(9)]
+    late = [[round(t + 8.4, 3), f, a] for t, f, a in early]
+    out = pick(("late12.wav", take_wav(late, 12.0, 4, 0)), ("early12.wav", take_wav(early, 12.0, 4, 0)))
+    al = line(out, "정렬")
+    ok(al and "점수 " in al[0] and not re.search(r"-\d", al[0]) and not re.search(r"점수 -", out),
+       "W37 R2-6 a score below zero is written with the app's minus, never '-0.00' (%r, %r)" % (al, txt("#tclock")))
+    # ---- #7 CORE-ALT-LITE keeps its Para EQs (slots 3 and 12) as '-' in every scene: the note only when it costs a candidate
+    go(page, "#rig--CORE-ALT-LITE--check")
+    page.wait_for_selector("#tca", state="attached", timeout=5000)
+    flat = tone_wav("flat", [0] * len(TONE_BANDS), seed=1)
+    out = pick(("flat_a.wav", flat), ("flat_b.wav", flat))
+    ok(out and not [x for x in out.splitlines() if "유지(-)" in x], "W37 R2-7 CORE-ALT-LITE, two equal takes: nothing to propose, no '유지(-)' note (%r)" % line(out, "참고"))
+    bell = lambda f: 6.0 / (1 + (math.log2(f / 2000.0) / 0.7) ** 2)
+    out = pick(("peak.wav", tone_wav("peak", [bell(f) for f in TONE_BANDS], seed=2)), ("flat_b.wav", flat))
+    ok(any("유지(-)" in x and "12 Para EQ" in x for x in line(out, "참고")), "W37 R2-7 CORE-ALT-LITE, a 2 kHz difference: the end EQ kept (-) is named as left out (%r)" % line(out, "참고"))
+    ok(not errs, "W37 R2 page errors: %s" % errs[:3])
 
 
 def w34(browser, kw):
@@ -4830,12 +5838,515 @@ def w38_web(browser, kw):
     ctx.close()
 
 
+def w38_gpt(browser, kw):
+    """External review of v0.23.0 (R01~R05, phone remote), ported counterexamples. A tap, a model, a chain write and a
+    scene write read the loaded rig right before they go out (only a slider drag keeps the 2 s window); a failed or
+    superseded read stops writing until a good read; 저장 waits for every write on the way and takes no new value
+    meanwhile; a chain write checks the rig again after its chain read; a block number the list does not have is not
+    an empty slot; a scene write keeps the chain it read; scene read-backs that differ say so; the 401 line and the
+    manual's safety card claim no more than the remote does. All on the mock device."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    RIGS = "/api/v1/object-properties/Evil/API/Rigs"
+    stx = lambda page: page.locator("#frr-st").inner_text()
+    puts = lambda st, n0=0: [x for x in st["log"][n0:] if x[0] == "PUT"]
+    tst = lambda: dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"])
+    # the device answers a rig read as it is when the request arrives; the answer reaches the page `ms` later
+    slow_rigs = """(a) => { const f = window.fetch; let n = 0; window.fetch = (u, o) => { const p = f(u, o);
+      if (/\\/Evil\\/API\\/Rigs$/.test(u) && (!o || !o.method || o.method === 'GET') && (!a[1] || n++ === 0)) return p.then(r => new Promise(res => setTimeout(() => res(r), a[0])));
+      return p; }; }"""
+    # rig reads in order from now: a[i] = [ms] answers `ms` late (the device answers when the request arrives), [ms, 1]
+    # fails after `ms`, past the list as usual; window.__late counts the reads delivered or failed so far
+    slow_nth = """(a) => { const f = window.fetch; let n = 0; window.__late = 0; window.fetch = (u, o) => {
+      if (!/\\/Evil\\/API\\/Rigs$/.test(u) || (o && o.method && o.method !== 'GET')) return f(u, o);
+      const s = a[n++];
+      if (!s) return f(u, o);
+      const p = s[1] ? null : f(u, o);
+      return new Promise((res, rej) => setTimeout(() => { window.__late++; if (s[1]) rej(new TypeError('down')); else p.then(res, rej); }, s[0])); }; }"""
+    song_lock = "() => { const l = %s.querySelector('#frr-lk'); return !l.hidden && /곡 Rig/.test(l.textContent); }" % SH
+    lock_txt = lambda page: page.locator("#frr-lk").inner_text() if page.locator("#frr-lk").is_visible() else ""
+
+    def opened(st, slot=2):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx)
+        if slot:
+            page.locator("#frr [data-slot='%d']" % slot).click()
+            page.wait_for_selector("#frr [data-k]", timeout=5000)
+            page.wait_for_timeout(100)
+        return ctx, page, errs
+
+    def reload(page, st):
+        """다시 읽기, then wait until the chain was read again and the screen settled."""
+        chains = lambda: sum(1 for x in st["log"] if x[0] == "GET" and x[1].endswith("/Patch/Chain"))
+        n = chains()
+        page.locator("#frr [data-a='reload']").click()
+        for _ in range(100):
+            if chains() > n:
+                break
+            page.wait_for_timeout(20)
+        page.wait_for_timeout(200)
+
+    def unlocked(page):
+        page.locator("#frr [data-a='save']").wait_for(state="visible", timeout=5000)
+
+    # R01 (the review's counterexample): the remote has just read TST-LEMON, the device then loads the song rig LEMON;
+    # a tap on GainA + within the old 2 s window went out as PUT Patch/Amp to LEMON. Now the tap reads the rig first.
+    st = tst()
+    ctx, page, errs = opened(st)
+    reload(page, st)
+    st["rigs"]["loadedName"] = "LEMON"
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    page.wait_for_timeout(600)
+    ok(not puts(st, n0) and any(x[0] == "GET" and x[1] == RIGS for x in st["log"][n0:]) and "곡 Rig" in page.locator("#frr-lk").inner_text()
+       and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6,
+       "W38 review R01 a tap right after the device loaded a song rig reads the rig and sends nothing (%r)" % puts(st, n0))
+    # the model list, the same way
+    st["rigs"]["loadedName"] = "TST-LEMON"
+    reload(page, st)
+    unlocked(page)
+    page.wait_for_selector("#frr [data-k='Type'] select:not([disabled])", timeout=5000)
+    st["rigs"]["loadedName"] = "LEMON"
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='Type'] select").select_option("2")
+    page.wait_for_timeout(600)
+    ok(not puts(st, n0) and st["objs"]["Amp"]["props"]["Type"] == 1, "W38 review R01 a model picked right after the device loaded a song rig is not sent (%r)" % puts(st, n0))
+    # a block put in, the same way
+    st["rigs"]["loadedName"] = "TST-LEMON"
+    page.locator("#frr [data-slot='8']").click()
+    reload(page, st)
+    unlocked(page)
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    st["rigs"]["loadedName"] = "LEMON"
+    n0 = len(st["log"])
+    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.wait_for_timeout(900)
+    ok(not puts(st, n0) and st["chain"][7] == 0, "W38 review R01 a block put in right after the device loaded a song rig is not sent (%r)" % puts(st, n0))
+    ok(not errs, "W38 review R01 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # R01: a tap's PUT has a rig read right before it; a slider drag keeps the 2 s window (no rig read per value)
+    st = tst()
+    ctx, page, errs = opened(st, slot=5)
+    reload(page, st)
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='Feedback'] [data-a='up']").click()
+    page.wait_for_timeout(500)
+    after = st["log"][n0:]
+    pi = [i for i, x in enumerate(after) if x[0] == "PUT"]
+    ok(len(pi) == 1 and [x for x in after[:pi[0]] if x[0] == "GET"][-1:] == [("GET", RIGS, None)],
+       "W38 review R01 a tap reads the loaded rig right before its PUT: %r" % [(x[0], x[1].rsplit("/", 1)[-1]) for x in after])
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='Mix'] input[type=range]").evaluate("""e => { for (var i = 1; i <= 20; i++) { e.value = 100 + i * 30;
+      e.dispatchEvent(new Event('input', {bubbles: true})); } }""")
+    page.wait_for_timeout(600)
+    after = st["log"][n0:]
+    ok(sum(1 for x in after if x[0] == "GET" and x[1] == RIGS) <= 1 and 1 <= len([x for x in after if x[0] == "PUT"]) <= 3
+       and abs(st["objs"]["AIR_Delay"]["props"]["Mix"] - 0.7) < 1e-6,
+       "W38 review R01 a 20-step drag within 2 s of a read sends its values without a rig read per value (no flood): %r" % [(x[0], x[1].rsplit("/", 1)[-1]) for x in after])
+    ctx.close()
+
+    # R03 (the review's counterexample): a read of the screen that fails leaves no write authority until a good read
+    st = tst()
+    ctx, page, errs = opened(st, slot=5)
+    page.evaluate("() => { const f = window.__gf = window.fetch; window.fetch = (u, o) => (!o || !o.method || o.method === 'GET') ? Promise.reject(new TypeError('down')) : f(u, o); }")
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function("() => /연결 안 됨/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    page.evaluate("() => { window.fetch = window.__gf; }")
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='Feedback'] [data-a='up']").click(force=True)
+    page.wait_for_timeout(500)
+    lk = page.locator("#frr-lk").inner_text() if page.locator("#frr-lk").is_visible() else ""
+    ok(not puts(st, n0) and "다시 읽기" in lk and not page.locator("#frr [data-a='save']").is_visible() and page.locator("#frr [data-k='Feedback'] [data-a='up']").is_disabled(),
+       "W38 review R03 after a failed read the TST rig is locked until 다시 읽기 (lock %r, sent %r)" % (lk, puts(st, n0)))
+    reload(page, st)
+    unlocked(page)
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='Feedback'] [data-a='up']").click()
+    page.wait_for_timeout(500)
+    ok(len(puts(st, n0)) == 1, "W38 review R03 a good read opens writing again")
+    # the rig read right before a write fails: nothing is sent, and nothing more until a good read of the screen
+    page.evaluate("() => { const f = window.__gf = window.fetch; window.fetch = (u, o) => /\\/Evil\\/API\\/Rigs$/.test(u) ? Promise.reject(new TypeError('down')) : f(u, o); }")
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='Feedback'] [data-a='up']").click()
+    page.wait_for_timeout(500)
+    first = puts(st, n0)
+    page.evaluate("() => { window.fetch = window.__gf; }")
+    page.locator("#frr [data-k='Feedback'] [data-a='up']").click(force=True)
+    page.wait_for_timeout(500)
+    ok(not first and not puts(st, n0) and "연결 안 됨" in stx(page) and "다시 읽기" in page.locator("#frr-lk").inner_text(),
+       "W38 review R03 a failed rig read before a write sends nothing and locks until 다시 읽기 (%r, %r)" % (puts(st, n0), stx(page)))
+    ok(not errs, "W38 review R03 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # R03: an older read that answers after a newer one is ignored (it would open a song rig to writes again); looked at
+    # right after the late answer lands, while the older read's 2 s window would still be open
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate(slow_nth, [[1200]])
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_timeout(250)
+    st["rigs"]["loadedName"] = "LEMON"
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function(song_lock, timeout=5000)
+    page.wait_for_function("() => window.__late >= 1", timeout=5000)
+    page.wait_for_timeout(150)
+    shown, lk = page.locator("#frr [data-a='save']").is_visible(), lock_txt(page)
+    n0 = len(st["log"])
+    dev_set(page, "GainA", 800)
+    page.wait_for_timeout(400)
+    ok(not shown and "곡 Rig" in lk and not puts(st, n0) and not page.locator("#frr [data-a='save']").is_visible() and "LEMON" in stx(page) and "TST-LEMON" not in stx(page),
+       "W38 review R03 a late answer from an older read does not reopen writing on the song rig (save shown %s, lock %r, %r, %r)" % (shown, lk, stx(page), puts(st, n0)))
+    ctx.close()
+
+    # R03: a read that starts closes the old 2 s window (a drag during it reads the rig itself)
+    st = tst()
+    ctx, page, errs = opened(st)
+    reload(page, st)
+    page.evaluate(slow_rigs, [1200, False])
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_timeout(150)
+    st["rigs"]["loadedName"] = "LEMON"
+    n0 = len(st["log"])
+    dev_set(page, "GainA", 800)
+    page.wait_for_timeout(2600)
+    ok(not puts(st, n0) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6,
+       "W38 review R03 a drag while a read is on the way does not use the window of the read before (%r)" % puts(st, n0))
+    ok(not errs, "W38 review R03 page errors (late reads): %s" % errs[:3])
+    ctx.close()
+
+    # R02 (the review's counterexample): 저장 waits for a model change the device has not answered yet, and a value
+    # moved while saving is not sent
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["hold_put"] = True
+    page.locator("#frr [data-k='Type'] select").select_option("2")
+    for _ in range(40):
+        if st.get("held"):
+            break
+        page.wait_for_timeout(50)
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(700)
+    early = [m for m, a in dev_methods(st) if m == "saveRig"]
+    dev_set(page, "GainA", 800, True)
+    page.wait_for_timeout(400)
+    during = stx(page)
+    gain = [x for x in st["log"] if x[0] == "PUT" and "GainA" in (x[2] or "")]
+    held = st.pop("held", [])
+    st["hold_put"] = False
+    for r in held:
+        st["_handle"](r)
+    page.wait_for_function("() => /저장함/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=8000)
+    log = st["log"]
+    ti = max([i for i, x in enumerate(log) if x[0] == "PUT" and '"Type"' in (x[2] or "")] or [-1])
+    si = [i for i, x in enumerate(log) if x[0] == "POST" and x[1].endswith("/saveRig")]
+    ok(len(held) == 1 and not early and si and si[0] > ti and st["objs"]["Amp"]["props"]["Type"] == 2,
+       "W38 review R02 저장 goes out only after the model change was answered (held %d, early %s, Type PUT %d, saveRig %s)" % (len(held), early, ti, si))
+    page.wait_for_selector("#frr [data-k='GainA'] output", timeout=5000)
+    ok(not gain and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6 and "안 보냄" in during and page.locator("#frr [data-k='GainA'] output").inner_text().strip() == "30",
+       "W38 review R02 a value moved while saving is not sent and the row shows the device value (%r, %r)" % (during, gain))
+    ok(not errs, "W38 review R02 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # R04: a chain write checks the rig again after its chain read
+    st = tst()
+    ctx, page, errs = opened(st, slot=0)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    page.evaluate("""() => { const f = window.fetch; window.fetch = (u, o) => { const p = f(u, o);
+      return (/Patch\\/Chain$/.test(u) && (!o || !o.method || o.method === 'GET')) ? p.then(r => new Promise(res => setTimeout(() => res(r), 800))) : p; }; }""")
+    n0 = len(st["log"])
+    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.wait_for_timeout(300)
+    st["rigs"]["loadedName"] = "LEMON"
+    page.wait_for_timeout(2000)
+    ok(not puts(st, n0) and st["chain"][7] == 0, "W38 review R04 a rig loaded during the chain read stops the block from going in (%r)" % puts(st, n0))
+    ctx.close()
+
+    # R04: a block number past the device's list is a block the remote cannot name, not an empty slot
+    st = tst()
+    st["chain"][7] = 99
+    ctx, page, errs = opened(st, slot=0)
+    chip = page.locator("#frr [data-slot='8']").inner_text().strip()
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_timeout(300)
+    ok(chip == "#99" and page.locator("#frr [data-add]").count() == 0 and "열 수 없음" in page.locator("#frr-pn").inner_text() and not dev_writes(st),
+       "W38 review R04 block number 99 (list of %d) shows as #99 and offers no block list (chip %r)" % (len(DEV_TYPES), chip))
+    ctx.close()
+
+    # R04: a block model changed on the device can change the block's keys: 다시 읽기 reads the keys again
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["objs"]["Amp"]["meta"]["properties"]["Mid"] = dev_num(0, 100, 1)
+    st["objs"]["Amp"]["props"]["Mid"] = 0.4
+    reload(page, st)
+    page.wait_for_timeout(300)
+    ok(page.locator("#frr [data-k='Mid']").count() == 1, "W38 review R04 다시 읽기 reads the block's keys again (a key the device added shows)")
+    ctx.close()
+
+    # R04: a scene write keeps the chain it read: a block changed on the device in another slot shows, the table works
+    st = scene_state(rig="TST-YOU")
+    ctx, page, errs = scene_open(browser, kw, st)
+    page.click("#frr [data-scene='1']")
+    page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
+    st["chain"][5] = 8
+    dev_make(st, 6)
+    page.click("#frr [data-ss='3'] [data-a='sm'][data-v='2']")
+    page.wait_for_function("() => /3 Cab 끔/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    ok(fs_puts(st) == [{"Scene1_2_Mode": 2}] and page.locator("#frr [data-slot='6']").inner_text().strip() == "Tri Fuzz"
+       and page.locator("#frr [data-ss='6']").count() == 1 and "Tri Fuzz" in page.inner_text("#frr [data-ss='6']")
+       and page.locator("#frr-pn button[data-a='sm']:not([disabled])").count() > 0,
+       "W38 review R04 after a scene write the chain row and table follow the chain it read (slot 6 %r)" % page.locator("#frr [data-slot='6']").inner_text())
+    ok(not errs, "W38 review R04 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # R05: a scene read-back that differs from the request is said, not called done
+    swallow = "() => { const f = window.fetch; window.fetch = (u, o) => (/FootSwitch/.test(u) && o && o.method === 'PUT') ? Promise.resolve(new Response('{}', {status: 200})) : f(u, o); }"
+    st = scene_state(rig="TST-YOU")
+    ctx, page, errs = scene_open(browser, kw, st)
+    page.click("#frr [data-scene='1']")
+    page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
+    page.evaluate(swallow)
+    page.click("#frr-pn [data-a='fire']")
+    page.wait_for_function("() => /A1 CLEAN 부름/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    msg = stx(page)
+    ok("요청과 다름" in msg and "A2" in msg and page.locator("#frr [data-scene='2']").get_attribute("aria-current") == "true",
+       "W38 review R05 부르기 whose read-back still shows A2 says so: %r" % msg)
+    page.click("#frr [data-ss='3'] [data-a='sm'][data-v='2']")
+    page.wait_for_function("() => /3 Cab 끔/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    msg = stx(page)
+    ok("요청과 다름" in msg and "켬" in msg.split("요청과 다름")[0] and scene_seg(page, 3) == "켬",
+       "W38 review R05 a slot state whose read-back differs says so and the table shows the device value: %r" % msg)
+    ok(not errs, "W38 review R05 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # R05: PIN on (401): the remote has no PIN support; turning it off only on a trusted home network
+    st = dev_state()
+    st["status"] = 401
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx, wait=False)
+    page.wait_for_function("() => /PIN/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    msg = stx(page)
+    ok("PIN 미지원" in msg and "믿을 수 있는" in msg and "끄고 다시 열기" not in msg, "W38 review R05 the 401 line: %r" % msg)
+    ctx.close()
+
+    # R01/R05: the manual's safety card says what the remote does and what it cannot rule out
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.goto(URL + "#remote")
+    page.wait_for_timeout(200)
+    safe = page.locator("#view .card", has_text="안전").inner_text()
+    ok("곡 Rig는 바뀌지 않음" not in safe and "쓰기 직전" in safe and "2초" in safe and "읽기에 실패" in safe and "한 번에" in safe and "공식 편집기" in safe,
+       "W38 review R01 the safety card: a rig read right before each write, the drag window, the limit of the device API: %r" % safe[:400])
+    ok("PIN" in safe and "믿을 수 있는" in safe, "W38 review R05 the safety card says the remote has no PIN support")
+    ctx.close()
+
+    # review round 2, 1: the rig read a tap waits on answers after a newer 다시 읽기 has shown the song rig; that older
+    # answer is not used: nothing goes to the song rig and the lock stays
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate(slow_nth, [[1500]])
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    page.wait_for_timeout(200)
+    st["rigs"]["loadedName"] = "LEMON"
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function(song_lock, timeout=5000)
+    page.wait_for_function("() => window.__late >= 1", timeout=5000)
+    page.wait_for_timeout(300)
+    ok(not puts(st, n0) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6 and "곡 Rig" in lock_txt(page) and not page.locator("#frr [data-a='save']").is_visible()
+       and "쓰기 멈춤" in stx(page),
+       "W38 review2 1 a tap whose rig read answers after a newer read showed the song rig sends nothing (%r, lock %r, %r)" % (puts(st, n0), lock_txt(page), stx(page)))
+    ctx.close()
+
+    # round 2, 1: that older answer does not open the 2 s drag window while the newer read is still on the way
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate(slow_nth, [[900], [2500]])
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    page.wait_for_timeout(150)
+    st["rigs"]["loadedName"] = "LEMON"
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function("() => window.__late >= 1", timeout=5000)
+    page.wait_for_timeout(100)
+    dev_set(page, "GainA", 800)
+    page.wait_for_function("() => window.__late >= 2", timeout=6000)
+    page.wait_for_timeout(400)
+    ok(not puts(st, n0) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6 and "곡 Rig" in lock_txt(page),
+       "W38 review2 1 a late rig read does not open the drag window while 다시 읽기 is still reading (%r, lock %r)" % (puts(st, n0), lock_txt(page)))
+    ctx.close()
+
+    # round 2, 1: a newer read that shows the same TST rig: the tap that waited on the older read is not sent (the screen
+    # read again decides) and the status says so
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate(slow_nth, [[800]])
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    page.wait_for_timeout(150)
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function("() => window.__late >= 1", timeout=5000)
+    page.wait_for_timeout(300)
+    ok(not puts(st, n0) and "다시 읽는 중이라 안 보냄" in stx(page) and page.locator("#frr [data-a='save']").is_visible()
+       and page.locator("#frr [data-k='GainA'] output").inner_text().strip() == "30",
+       "W38 review2 1 a tap that waited on a rig read older than 다시 읽기 is not sent and says so (%r, %r)" % (puts(st, n0), stx(page)))
+    ctx.close()
+
+    # round 2, 1: the same for a block put in: the rig read after its chain read answers after a newer read of the screen
+    st = tst()
+    ctx, page, errs = opened(st, slot=0)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    page.evaluate(slow_nth, [[1500]])
+    n0 = len(st["log"])
+    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.wait_for_timeout(200)
+    st["rigs"]["loadedName"] = "LEMON"
+    # 다시 읽기 waits while a chain write runs; coming back to the page reads the screen
+    page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function(song_lock, timeout=5000)
+    page.wait_for_function("() => window.__late >= 1", timeout=5000)
+    page.wait_for_timeout(400)
+    ok(not puts(st, n0) and st["chain"][7] == 0 and "곡 Rig" in lock_txt(page),
+       "W38 review2 1 a block put in whose rig read answers after a newer read showed the song rig is not sent (%r, lock %r)" % (puts(st, n0), lock_txt(page)))
+    ok(not errs, "W38 review2 1 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # round 2, 1: a read of the screen that starts during a block put in's chain read is newer than that chain read: a
+    # block the device put in that slot meanwhile (the newer read shows it) is not written over
+    st = tst()
+    ctx, page, errs = opened(st, slot=0)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    page.evaluate("""() => { const f = window.fetch; let n = 0; window.__late = 0; window.fetch = (u, o) => { const p = f(u, o);
+      if (/Patch\\/Chain$/.test(u) && (!o || !o.method || o.method === 'GET') && n++ === 0) return p.then(r => new Promise(res => setTimeout(() => { window.__late++; res(r); }, 800)));
+      return p; }; }""")
+    n0 = len(st["log"])
+    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.wait_for_timeout(150)
+    st["chain"][7] = 9
+    dev_make(st, 8)
+    page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function("() => window.__late >= 1", timeout=5000)
+    page.wait_for_timeout(500)
+    ok(not puts(st, n0) and st["chain"][7] == 9 and page.locator("#frr [data-slot='8']").inner_text().strip() == "Sher'ff",
+       "W38 review2 1 a block put in after an older chain read does not write over the block a newer read shows (%r, slot 8 %r)" % (puts(st, n0), page.locator("#frr [data-slot='8']").inner_text()))
+    ctx.close()
+
+    # round 2, 3: a read fails while the add-block panel is open: the panel stops offering blocks
+    st = tst()
+    ctx, page, errs = opened(st, slot=0)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    page.evaluate("() => { const f = window.__gf = window.fetch; window.fetch = (u, o) => (!o || !o.method || o.method === 'GET') ? Promise.reject(new TypeError('down')) : f(u, o); }")
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function("() => /연결 안 됨/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    page.evaluate("() => { window.fetch = window.__gf; }")
+    pn = page.locator("#frr-pn").inner_text()
+    ok(page.locator("#frr [data-add]:not([disabled])").count() == 0 and "블록 넣기 멈춤" in pn,
+       "W38 review2 3 after a failed read the add-block panel offers no block (%d buttons, %r)" % (page.locator("#frr [data-add]").count(), pn[:120]))
+    ctx.close()
+
+    # round 2, 4: the FootSwitch read after 부르기 comes back empty: the status does not name the scene from before the
+    # fire as the one read (the device is on A1 now; the read before the fire said A2)
+    st = scene_state(rig="TST-YOU")
+    ctx, page, errs = scene_open(browser, kw, st)
+    page.click("#frr [data-scene='1']")
+    page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
+    page.evaluate("""() => { const f = window.fetch; let put = false; window.fetch = (u, o) => {
+      if (/FootSwitch$/.test(u)) { if (o && o.method === 'PUT') put = true; else if (put) return Promise.resolve(new Response('', {status: 200})); }
+      return f(u, o); }; }""")
+    page.click("#frr-pn [data-a='fire']")
+    page.wait_for_function("() => /A1 CLEAN 부름/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    msg = stx(page)
+    ok(st["fs"]["props"]["LastScene"] == 0 and "확인 못 함" in msg and "A2" not in msg and "요청과 다름" not in msg,
+       "W38 review2 4 부르기 with an empty read-back says the scene could not be read: %r" % msg)
+    ok(not errs, "W38 review2 4 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # round 2, 5a: a chain write's rig read answers while an earlier rig read has failed: writing stays stopped while the
+    # screen is read again (the stop of the failed read is kept)
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate(slow_nth, [[400, 1], [900], [1500]])
+    n0 = len(st["log"])
+    page.once("dialog", lambda d: d.accept())
+    page.evaluate("""() => { const r = %s; r.querySelector("[data-k='GainA'] [data-a='up']").click(); r.querySelector("[data-a='rm']").click(); }""" % SH)
+    page.wait_for_function("() => window.__late >= 2", timeout=5000)
+    page.wait_for_timeout(100)
+    r = page.evaluate("() => window.__flexrigRemote.api.put('/Evil/Engine/Patch/Amp', {GainA: 0.9}).then(() => 'sent', e => e.message)")
+    page.wait_for_function("() => window.__late >= 3", timeout=5000)
+    page.wait_for_timeout(300)
+    ok(r == "lock" and not puts(st, n0) and st["chain"][1] == 2,
+       "W38 review2 5 a stop after a failed rig read holds while the screen is read again (%s, %r)" % (r, puts(st, n0)))
+    ctx.close()
+
+    # round 2, 5b: a rig read answers after another one failed: the failure message stays (not '곡 Rig로 바뀜')
+    st = tst()
+    ctx, page, errs = opened(st)
+    page.evaluate(slow_nth, [[300, 1], [700]])
+    n0 = len(st["log"])
+    page.evaluate("""() => { const r = %s; r.querySelector("[data-k='GainA'] [data-a='up']").click(); r.querySelector("[data-k='Bass'] [data-a='up']").click(); }""" % SH)
+    page.wait_for_function("() => window.__late >= 2", timeout=5000)
+    page.wait_for_timeout(300)
+    ok(not puts(st, n0) and "연결 안 됨" in stx(page) and "곡 Rig로" not in stx(page) and "다시 읽기" in lock_txt(page),
+       "W38 review2 5 a write stopped by an earlier failed read keeps the failure message (%r, %r)" % (stx(page), puts(st, n0)))
+    ctx.close()
+
+    # round 2, 5c: after a failed read a copy is refused even if a copy button were there (the stale lock line has none)
+    st = dev_state(rig="LEMON")
+    ctx, page, errs = opened(st, slot=0)
+    page.evaluate("() => { const f = window.__gf = window.fetch; window.fetch = (u, o) => (!o || !o.method || o.method === 'GET') ? Promise.reject(new TypeError('down')) : f(u, o); }")
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_function("() => /연결 안 됨/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
+    page.evaluate("() => { window.fetch = window.__gf; }")
+    asked = []
+    page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
+    no_btn = page.locator("#frr [data-a='copy']").count() == 0
+    page.evaluate("() => { const l = %s.querySelector('#frr-lk'); l.insertAdjacentHTML('beforeend', '<button type=\"button\" data-a=\"copy\">x</button>'); l.lastChild.click(); }" % SH)
+    page.wait_for_timeout(500)
+    ok(no_btn and not asked and not dev_methods(st), "W38 review2 5 no copy after a failed read (button %s, asked %r, %r)" % (not no_btn, asked, dev_methods(st)))
+    ctx.close()
+
+
+def w39_num(browser, kw):
+    """v0.23.1 (GPT review round 2): the tone card's number format keeps the minus sign between -1 and 0 and prints
+    it as the app's minus sign (a correlation of -0.5 read as 0.50 before)."""
+    src = open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()
+    m = re.search(r"^  function tcNum\(v, f0\) \{.*\}$", src, re.M)
+    ok(m is not None, "W39 tcNum found in app.js")
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.goto("about:blank")
+    got = page.evaluate("(s) => { const f = new Function(s + '; return tcNum;')(); return [f(-0.0079, 2), f(-0.25, 2), f(-0.6, 2), f(-1.2, 2), f(0.25, 2), f(-0.001, 2), f(null, 2)]; }", m.group(0) if m else "function tcNum(){}")
+    ok(got == ["−0.01", "−0.25", "−0.60", "−1.20", "0.25", "0.00", "—"], "W39 tcNum signs: %r" % got)
+    ctx.close()
+
+
+def w39_labels(browser, kw):
+    """v0.23.1 (GPT review P1-07): buttons that open the virtual Flex Prime say so, so they are not read as the real
+    device (the phone remote is the real one)."""
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.goto(URL)
+    page.wait_for_timeout(200)
+    b = page.locator("#view a[href^='#dev']", has_text="기기에서 열기")
+    ok(b.count() >= 1 and all(t.startswith("가상 기기") for t in b.all_inner_texts()), "W39 home: the virtual device button says 가상 기기 (%r)" % b.all_inner_texts())
+    src = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    ok(not re.search(r"[^상] 기기에서 열기|'>기기에서 열기|\+ ' 기기에서 열기", src), "W39 no plain '기기에서 열기' button text is left in the page")
+    ctx.close()
+
+
 def w38(browser, kw):
     """v0.23.0: the remote's scene panel (22 doc 3.2 Scene 판) on the mock FootSwitch (S166)."""
     w38_read(browser, kw)
     w38_write(browser, kw)
     w38_review(browser, kw)
     w38_web(browser, kw)
+    w38_gpt(browser, kw)
 
 
 def main():
@@ -4905,6 +6416,8 @@ def main():
             w37(browser, kw)
             w36(browser, kw)
             w38(browser, kw)
+            w39_labels(browser, kw)
+            w39_num(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

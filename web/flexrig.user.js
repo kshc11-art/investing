@@ -2,7 +2,7 @@
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
 // @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; writes only on a TST- copy)
-// @version     0.23.0
+// @version     0.23.1
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
 // @run-at      document-end
@@ -17,7 +17,7 @@
    curve is unknown. One global name: window.__flexrigRemote. No requests leave the device address. */
 (function () {
   'use strict';
-  var RV = '0.23.0';
+  var RV = '0.23.1';
   var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","PostGain":"블록 출력 이득","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","PreGain":"블록 입력 이득","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","SltEQOn":"블록 EQ 켜기","SltMix":"Block Mix: 블록 안 원음·처리음 비율","SltPhase":"위상 뒤집기","SltPhaseR":"R쪽 위상 뒤집기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
   var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
   if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
@@ -38,7 +38,7 @@
   var DENY = /^(ReValver Amp 2|C-Verb 2)$/;
   var FS = '/Evil/Engine/FootSwitch';
   var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, busy: false, cur: null, q: {}, bad: {}, stale: false, chk: null,
-    fs: null, scn: null, view: 0, sdirty: null };
+    fs: null, scn: null, view: 0, sdirty: null, fly: 0, ld: 0, lp: null };
   var host, root, el = {}, vp = null;
 
   // ------------------------------------------------------------ device API (same address, /api/v1 only)
@@ -136,13 +136,16 @@
     for (i = 0; i < list.length; i++) if (String(list[i]).toLowerCase() === n.toLowerCase()) return { bad: '이미 있는 이름: ' + list[i] };
     return { name: n };
   }
-  // a write goes out only within 2 s of a read that showed this rig loaded (only reads renew it, writes do not);
-  // if the device loaded another rig, the screen is read again before anything more is sent
-  function gate() {
-    var name = S.rigs && S.rigs.loadedName;
+  // a write goes out right after a read that shows this rig still loaded: a tap, a model, a chain or scene write and
+  // a save read the rig each time; only the values of a slider being dragged go out within 2 s of the last read sent
+  // (a rig read per value, up to 12 a second with the whole rig list in each answer, would crowd the device); if the
+  // device loaded another rig, the screen is read again before anything more is sent. The device API (S166) has no
+  // write that checks the rig itself, so a rig loaded between the read and the write is not caught.
+  function gate(drag) {
+    var name = S.rigs && S.rigs.loadedName, t0 = Date.now();
     if (!canWrite()) return no('lock');
-    if (Date.now() - S.gateAt < GATE_MS) return Promise.resolve();
-    return api.get('/Evil/API/Rigs').then(function (r) {
+    if (drag && t0 - S.gateAt < GATE_MS) return Promise.resolve();
+    return rigNow(S.ld).then(function (r) {
       var x;
       S.rigs = r || {};
       if (S.rigs.loadedName !== name) {
@@ -154,9 +157,36 @@
         x.changed = true;
         throw x;
       }
-      if (!canWrite()) { relock(); throw lockErr(); }
-      S.gateAt = Date.now();
+      // after a failed read the lock line is already drawn: the failure message stays
+      if (!canWrite()) { if (!S.stale) relock(); throw lockErr(); }
+      S.gateAt = t0;
     });
+  }
+  // a rig read a write waits on: when it fails, nothing is written until the screen is read again (fail closed). A read
+  // of the screen started after it was sent (my: the read number then) is newer: this answer or failure is not used,
+  // and the write waits for that read and is not sent
+  function rigNow(my) {
+    return api.get('/Evil/API/Rigs').then(function (r) {
+      if (my !== S.ld) return older();
+      return r;
+    }, function (e) {
+      if (my !== S.ld) return older();
+      S.gateAt = 0;
+      S.stale = true;
+      relock();
+      throw e;
+    });
+  }
+  function older() {
+    var x = lockErr();
+    x.old = true;
+    function stop() { throw x; }
+    return S.lp.then(stop, stop);
+  }
+  // a model, a chain or a scene write on the way: 저장 waits for these too
+  function track(p) {
+    S.fly++;
+    return p.then(function (x) { S.fly--; return x; }, function (e) { S.fly--; throw e; });
   }
   // values still waiting to go out belong to the screen that was on before: drop them
   function drop() {
@@ -188,7 +218,13 @@
     return false;
   }
   function lockErr() { var x = new Error('lock'); x.status = -1; x.lock = true; return x; }
-  function relock() { drawLock(); status(); if (S.cur) drawBlock(S.cur.s, S.cur.meta, S.cur.v); else if (S.view) drawScene(); }
+  function relock() {
+    drawLock();
+    status();
+    if (S.cur) drawBlock(S.cur.s, S.cur.meta, S.cur.v);
+    else if (S.view) drawScene();
+    else if (S.sel && S.slots[S.sel - 1] && S.slots[S.sel - 1].empty) drawAdd(S.sel);
+  }
 
   // ------------------------------------------------------------ values: 0~1 <-> device units
   function num(x) { return typeof x === 'number' && isFinite(x) ? x : null; }
@@ -259,8 +295,13 @@
     var out = [], seen = {}, n, v, t, c;
     for (n = 1; n <= 14; n++) {
       v = chain['ModuleType' + n];
-      if (typeof v === 'number' && !S.types) { out.push({ n: n, unknown: true, name: '#' + v }); continue; }
-      t = typeof v === 'string' ? v : (S.types && S.types[v]) || '';
+      // a number the block list does not have (or no list), or no number at all, is a block the remote cannot name:
+      // never an empty slot (an empty slot takes a new block)
+      if (typeof v === 'number' ? !S.types || !(v >= 0 && v < S.types.length && v % 1 === 0) : typeof v !== 'string') {
+        out.push({ n: n, unknown: true, name: typeof v === 'number' ? '#' + v : '?' });
+        continue;
+      }
+      t = typeof v === 'string' ? v : S.types[v];
       if (isEmpty(t)) { out.push({ n: n, empty: true }); continue; }
       c = seen[t] = (seen[t] || 0) + 1;
       out.push({ n: n, type: t, name: c > 1 ? t + ' ' + c : t, path: '/Evil/Engine/Patch/' + (c > 1 ? t + ' ' + c : t).replace(/ /g, '_') });
@@ -315,21 +356,28 @@
   }
   function modeAt(n, slot) { return S.fs['Scene' + n + '_' + (slot - 1 + S.scn.base) + '_Mode']; }
   function modeName(m) { return m === 1 ? '켬' : m === 2 ? '끔' : '그대로'; }
+  // a read of the screen: it closes the 2 s window of the read before; an older read answering after a newer one is
+  // ignored; a read that fails leaves no write until a read succeeds (fail closed)
   function load(msg) {
-    var t0 = Date.now();
+    var t0 = Date.now(), my = ++S.ld;
+    S.gateAt = 0;
     if (!S.slots.length) status('기기 읽는 중');
     else if (msg) status(msg);
-    return Promise.all([api.get('/Evil/Gui'), api.get('/Evil/API/Rigs'), S.types ? null : api.get('/Evil/API/Blocks').then(null, function () { return null; }), api.get('/Evil/Engine/Patch/Chain'),
+    S.lp = Promise.all([api.get('/Evil/Gui'), api.get('/Evil/API/Rigs'), S.types ? null : api.get('/Evil/API/Blocks').then(null, function () { return null; }), api.get('/Evil/Engine/Patch/Chain'),
       api.get(FS).then(null, function () { return null; })]).then(function (r) {
-      var t = r[2] && names(r[2].ModuleTypes);
+      var t;
+      if (my !== S.ld) return S.lp;
+      t = r[2] && names(r[2].ModuleTypes);
       S.gui = r[0] || {};
       S.rigs = r[1] || {};
       if (t && t.length) S.types = t;
       S.slots = slotsOf(r[3] || {});
       S.fs = r[4] || null;
       S.scn = scenesOf(S.fs, S.slots);
+      // a model changed on the device or in the official editor can change a block's keys and curves
+      S.meta = {};
       S.ms = Date.now() - t0;
-      S.gateAt = Date.now();
+      S.gateAt = t0;
       S.stale = false;
       drawChain();
       drawScenes();
@@ -340,7 +388,15 @@
       else if (S.view && sceneBy(S.view)) drawScene();
       else if (S.view) { S.view = 0; drawScenes(); el.pn.innerHTML = '<p class="mu">블록을 누르면 값이 나옵니다</p>'; }
       return true;
-    }, function (e) { fail(e); return false; });
+    }, function (e) {
+      if (my !== S.ld) return S.lp;
+      S.stale = true;
+      S.gateAt = 0;
+      relock();
+      fail(e);
+      return false;
+    });
+    return S.lp;
   }
 
   // ------------------------------------------------------------ screen (shadow DOM: the editor's styles stay out)
@@ -355,7 +411,7 @@
   function fail(e) {
     var s = e && e.status;
     status(s === 403 ? '기기의 HeadRush Remote가 꺼져 있음 · 기기 설정에서 켜고 다시 열기'
-      : s === 401 ? '기기에서 PIN 인증(Authorize with PIN)이 켜져 있음 · 끄고 다시 열기'
+      : s === 401 ? '기기에서 PIN 인증(Authorize with PIN)이 켜져 있음 · 리모컨은 PIN 미지원 · PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만'
       : s === 0 ? '기기에 연결 안 됨 · 폰과 기기가 같은 Wi-Fi인지 확인'
       : '기기 응답 오류 ' + (s || (e && e.message) || ''));
   }
@@ -391,7 +447,7 @@
     w = canWrite() && c.ok && !x.two && !S.busy;
     h = '<div class="bh"><h2>' + esc(x.label) + '</h2>' + (c.cur === x.n ? '<span class="mu">지금 Scene</span>' : '') +
       (canWrite() && c.ok && !x.two ? '<button type="button" data-a="fire"' + (S.busy ? ' disabled' : '') + '>' + (c.cur === x.n ? '다시 부르기' : '부르기') + '</button>' : '') + '</div>';
-    if (!canWrite()) h += '<p class="mu">곡 Rig는 보기만 · 고치려면 복사본에서</p>';
+    if (!canWrite()) h += '<p class="mu">' + (S.stale ? '기기를 다시 읽기 전까지 보기만' : '곡 Rig는 보기만 · 고치려면 복사본에서') + '</p>';
     if (x.two) h += '<p class="mu">' + (S.fs['SceneNumberOfStates' + x.n] === 2 ? '두 상태 Scene: 첫 상태만 보기 · 둘째 상태와 고치기는 기기에서' : '한 상태 Scene인지 확인 못 함 · 보기만') + '</p>';
     if (!c.ok) { el.pn.innerHTML = h + '<p class="mu">' + esc(c.why) + ' · 기기 화면에서</p>'; return; }
     if (S.fs.hasOwnProperty('SceneDoubleSwitch' + x.n)) {
@@ -435,7 +491,7 @@
     drawScenes();
     my = ++S.seq;
     if (s.empty) { S.cur = null; return drawAdd(n); }
-    if (s.unknown) { S.cur = null; el.pn.innerHTML = '<p class="mu">블록 목록을 못 읽어 이 칸을 열 수 없음 · 다시 읽기</p>'; return; }
+    if (s.unknown) { S.cur = null; el.pn.innerHTML = '<p class="mu">' + (S.types ? '블록 목록에 없는 블록이라 이 칸을 열 수 없음 · 기기 화면에서' : '블록 목록을 못 읽어 이 칸을 열 수 없음 · 다시 읽기') + '</p>'; return; }
     if (!quiet) el.pn.innerHTML = '<p class="mu">' + esc(s.name) + ' 읽는 중</p>';
     Promise.all([S.meta[s.path] || api.meta(s.path), api.get(s.path)]).then(function (r) {
       if (my !== S.seq) return;
@@ -492,7 +548,7 @@
   }
   function drawAdd(n) {
     var h = '<div class="bh"><h2>' + n + '번 칸: 빈 칸</h2></div>', l = addable(), i;
-    if (!canWrite()) { el.pn.innerHTML = h + '<p class="mu">블록 넣기는 TST 복사본에서</p>'; return; }
+    if (!canWrite()) { el.pn.innerHTML = h + '<p class="mu">' + (S.stale ? '기기를 다시 읽기 전까지 블록 넣기 멈춤' : '블록 넣기는 TST 복사본에서') + '</p>'; return; }
     h += '<input type="search" id="frr-q" placeholder="블록 이름 찾기" aria-label="블록 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="al">';
     for (i = 0; i < l.length; i++) h += '<button type="button" data-add="' + l[i] + '">' + esc(S.types[l[i]]) + '</button>';
     el.pn.innerHTML = h + '</div>';
@@ -507,16 +563,16 @@
     for (var i = 0; S.types && i < S.types.length; i++) if (isEmpty(S.types[i])) return i;
     return -1;
   }
-  // a chain change: one slot, the device settles (new blocks start from defaults), then the chain is read again
+  // a chain change: one slot, after the chain and then the rig are read again, the device settles (new blocks start
+  // from defaults), then the chain is read again
   function chainSet(n, idx, check, done) {
-    var body = {};
+    var body = {}, name = S.rigs && S.rigs.loadedName;
     body['ModuleType' + n] = idx;
     S.busy = true;
-    return gate().then(function () { return api.get('/Evil/Engine/Patch/Chain'); }).then(function (ch) {
-      var sl = slotsOf(ch || {})[n - 1];
-      if (!check(sl)) throw new Error('slot');
+    return track(fresh(name, false).then(function (f) {
+      if (!check(f.sl[n - 1])) throw new Error('slot');
       return api.put('/Evil/Engine/Patch/Chain', body);
-    }).then(function () { return wait(SETTLE_MS); }).then(function () {
+    })).then(function () { return wait(SETTLE_MS); }).then(function () {
       S.busy = false;
       return load();
     }).then(function (ok) { if (ok) done(); }, function (e) {
@@ -554,6 +610,8 @@
       el.sv.innerHTML = '저장: 이 Rig에 덮어씀 <button type="button" data-a="saveas"' + (S.busy || !list ? ' disabled' : '') + '>새 이름으로 저장</button>';
       return;
     }
+    // a read failed or the rig changed: no write and no copy until a read of the screen succeeds
+    if (S.stale) { el.lk.textContent = '기기를 다시 읽기 전까지 쓰기 멈춤 (읽기 실패 또는 Rig 바뀜)'; return; }
     el.lk.innerHTML = (S.held && r.loadedName === S.held ? '복사본 이름이 다름 (기기: ' + esc(S.held) + ') · 잠금 유지 · 기기에서 Rig 확인'
       : '곡 Rig는 읽기만 · 바꾸려면 복사본에서' + (list ? '' : listed(r) ? ' · 지금 Rig가 기기 목록에 없음(저장 안 한 새 Rig) · 기기에서 저장한 뒤 복사' : ' · Rig 목록을 못 읽어 복사 막음')) +
       ' <button type="button" data-a="copy"' + (list && !S.busy ? '' : ' disabled') + '>복사본 만들기</button>';
@@ -594,14 +652,22 @@
     n = toNorm(m, Math.round(d / g) * g + dir * g);
     return n === null ? v : n;
   }
-  function send(k, v, release) {
+  // a new value while 저장 or a chain or scene write is on the way would land in the middle of it: not sent
+  function busyNow(k) {
+    if (!S.busy) return false;
+    status('다른 쓰기 중이라 값 안 보냄 · 끝난 뒤 다시');
+    showVal(k, S.cur.v[k]);
+    return true;
+  }
+  // drag: a value from a slider still moving (the 2 s window); anything else reads the rig first
+  function send(k, v, release, drag) {
     var c = S.cur, id, o;
-    if (!c || !canWrite()) return;
+    if (!c || !canWrite() || busyNow(k)) return;
     id = c.s.path + '|' + k;
-    o = S.q[id] || (S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0 });
+    o = S.q[id] || (S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0, drag: false });
     o.seq++;
     if (release) o.rel = true;
-    if (!(release && v === o.sent && o.next === null)) o.next = v;
+    if (!(release && v === o.sent && o.next === null)) { o.next = v; o.drag = !!drag; }
     showVal(k, v);
     pump(c.s, k, o);
   }
@@ -617,7 +683,7 @@
     o.at = Date.now();
     body = {};
     body[k] = v;
-    gate().then(function () { return api.put(s.path, body); }).then(function () {
+    gate(o.drag).then(function () { return api.put(s.path, body); }).then(function () {
       o.busy = false;
       o.sent = v;
       pump(s, k, o);
@@ -638,16 +704,19 @@
   }
   function wrote(e) {
     if (e && e.changed) return;
+    // stopped after a failed read: the lock line and the failure message are already on screen
+    if (e && e.lock && S.stale) return;
+    // a read of the screen started while this write waited on its rig read: that read's screen decides, nothing sent
+    if (e && e.old && canWrite()) return status('다시 읽는 중이라 안 보냄 · 읽은 화면에서 다시');
     if (e && e.lock) { relock(); status('곡 Rig로 바뀜 · 쓰기 멈춤'); return; }
     if (e && e.status === 404) { status('기기에 이 블록이 없음 · 다시 읽음'); load(); return; }
     fail(e);
   }
   function enumSet(k, v) {
-    var c = S.cur;
-    if (!c || !canWrite()) return;
-    var body = {};
+    var c = S.cur, body = {};
+    if (!c || !canWrite() || busyNow(k)) return;
     body[k] = v;
-    gate().then(function () { return api.put(c.s.path, body); }).then(function () {
+    track(gate().then(function () { return api.put(c.s.path, body); })).then(function () {
       if (k === 'Type') delete S.meta[c.s.path];
       if (S.cur && S.cur.s.path === c.s.path) openSlot(c.s.n, true);
     }, function (e) {
@@ -671,18 +740,22 @@
   }
 
   // ------------------------------------------------------------ scene writes (TST rig): fire, a slot state, the amp side
-  // right before a scene write: the chain and the FootSwitch read again, then the rig last (a read can take seconds
-  // on Wi-Fi, and the device may load another rig meanwhile)
-  function fresh(name) {
-    var got;
-    return gate().then(function () { return Promise.all([api.get('/Evil/Engine/Patch/Chain'), api.get(FS)]); }).then(function (r) {
+  // right before a chain or scene write: the chain (and the FootSwitch) read again, then the rig last (a read can take
+  // seconds on Wi-Fi, and the device may load another rig meanwhile)
+  function fresh(name, fsToo) {
+    var got, t0, my = S.ld;
+    if (!canWrite() || S.rigs.loadedName !== name) return no('lock');
+    return Promise.all([api.get('/Evil/Engine/Patch/Chain'), fsToo ? api.get(FS) : null]).then(function (r) {
       got = r;
-      return api.get('/Evil/API/Rigs');
+      t0 = Date.now();
+      // my was taken before the chain read: a read of the screen started since is newer than that chain read too
+      return rigNow(my);
     }).then(function (rg) {
       var x, r = got;
       S.rigs = rg || {};
       if (S.rigs.loadedName !== name || !canWrite()) {
-        S.stale = S.rigs.loadedName !== name;
+        // a stop after a failed read lasts until a read of the screen succeeds
+        S.stale = S.stale || S.rigs.loadedName !== name;
         S.cur = null;
         drop();
         load('기기의 Rig가 바뀜: ' + (S.rigs.loadedName || '(이름 없음)') + ' · 다시 읽음');
@@ -690,31 +763,48 @@
         x.changed = true;
         throw x;
       }
-      S.gateAt = Date.now();
+      S.gateAt = t0;
       return { sl: slotsOf(r[0] || {}), fs: r[1] };
     });
   }
+  // a scene write keeps the chain it read: the chain row and the table follow it (true when it changed)
+  function keep(sl) {
+    var i, same = sl.length === S.slots.length;
+    for (i = 0; same && i < sl.length; i++) same = sl[i].name === S.slots[i].name && !sl[i].empty === !S.slots[i].empty && !sl[i].unknown === !S.slots[i].unknown;
+    if (same) return false;
+    S.slots = sl;
+    drawChain();
+    return true;
+  }
+  // a slot state or amp side as read back
+  function stateName(slot, m) { return m == null ? '없음' : m === 0 ? '그대로' : m === 1 ? (slot ? '켬' : 'A') : m === 2 ? (slot ? '끔' : 'B') : String(m); }
   function fire() {
-    var n = S.view, x = sceneBy(n), name = S.rigs && S.rigs.loadedName, body = {};
+    var n = S.view, x = sceneBy(n), name = S.rigs && S.rigs.loadedName, body = {}, moved = false;
     if (S.busy || !canWrite() || !x || x.two || !S.scn.ok) return;
     body['SceneActive' + n] = true;
     S.busy = true;
     drawScene();
     status(x.label + ' 부르는 중');
-    fresh(name).then(function (f) {
+    track(fresh(name, true).then(function (f) {
       var c = scenesOf(f.fs, f.sl), e;
       if (!c || !c.ok || !sceneBy(n, c) || sceneBy(n, c).two) { e = new Error('scene'); e.status = -1; throw e; }
+      moved = keep(f.sl);
       S.fs = f.fs;
       S.scn = c;
       return api.fs(body);
-    }).then(function () { return api.get(FS); }).then(function (fs) {
+    })).then(function () { return api.get(FS); }).then(function (fs) {
+      var now;
       S.busy = false;
       S.fs = fs || S.fs;
       S.scn = scenesOf(S.fs, S.slots);
       drawScenes();
       drawScene();
       status();
-      el.st.textContent = x.label + ' 부름 · ' + el.st.textContent;
+      // the device took the write; what it did is what the read after it shows
+      now = S.scn && S.scn.cur && sceneBy(S.scn.cur);
+      // no answer to the read: the scene before the fire is not the one read
+      el.st.textContent = x.label + (fs && fs.LastScene === n - 1 ? ' 부름' : ' 부름 보냄 · 읽은 지금 Scene: ' + (!fs ? '확인 못 함' : (now ? now.label : '확인 못 함') + ' (요청과 다름)')) +
+        (moved ? ' · 칸 다시 읽음' : '') + ' · ' + el.st.textContent;
     }, function (e) {
       S.busy = false;
       if (e && e.message === 'scene') { load().then(function (ok) { if (ok) status(x.label + ': Scene 스위치가 바뀌어 부르지 않음 · 다시 읽음'); }); return; }
@@ -724,31 +814,34 @@
   }
   // one key, after the chain and the FootSwitch are read again: the slot must still hold the block the table showed
   function sceneSet(slot, v, what) {
-    var n = S.view, x = sceneBy(n), name = S.rigs && S.rigs.loadedName, typ = slot ? S.slots[slot - 1] && S.slots[slot - 1].type : null, sent = false, put = false;
+    var n = S.view, x = sceneBy(n), name = S.rigs && S.rigs.loadedName, typ = slot ? S.slots[slot - 1] && S.slots[slot - 1].type : null, sent = false, put = false, key = null, moved = false;
     if (S.busy || !canWrite() || !S.scn || !S.scn.ok || !x || x.two) return;
     S.busy = true;
     drawScene();
-    fresh(name).then(function (f) {
+    track(fresh(name, true).then(function (f) {
       var sl = f.sl, c = scenesOf(f.fs, sl), body = {}, e;
       if (!c || !c.ok || !sceneBy(n, c) || sceneBy(n, c).two || (slot && !(sl[slot - 1] && !sl[slot - 1].empty && sl[slot - 1].type === typ))) { e = new Error('slot'); e.status = -1; throw e; }
+      moved = keep(sl);
       S.fs = f.fs;
       S.scn = c;
-      body[slot ? 'Scene' + n + '_' + (slot - 1 + c.base) + '_Mode' : 'SceneDoubleSwitch' + n] = v;
+      key = slot ? 'Scene' + n + '_' + (slot - 1 + c.base) + '_Mode' : 'SceneDoubleSwitch' + n;
+      body[key] = v;
       sent = true;
       return api.fs(body);
-    }).then(function () {
+    })).then(function () {
       // the device took it: the reminder to save holds even if the read after it fails
       S.sdirty = name;
       put = true;
       return api.get(FS);
     }).then(function (fs) {
+      var got = fs ? fs[key] : undefined;
       S.busy = false;
       S.fs = fs || S.fs;
       S.scn = scenesOf(S.fs, S.slots);
       drawScenes();
       drawScene();
       status();
-      el.st.textContent = x.label + ': ' + what + ' · ' + el.st.textContent;
+      el.st.textContent = x.label + ': ' + what + (got === v ? '' : ' 보냄 · 읽은 값: ' + stateName(slot, got) + ' (요청과 다름)') + (moved ? ' · 칸 다시 읽음' : '') + ' · ' + el.st.textContent;
     }, function (e) {
       S.busy = false;
       // a write that timed out may still have reached the device
@@ -763,7 +856,7 @@
   // ------------------------------------------------------------ copy and save (the only two methods)
   function copy() {
     var r = S.rigs || {}, from = r.loadedName, list = rigList(r), name, t, v;
-    if (S.busy || !list || canWrite()) return;
+    if (S.busy || !list || canWrite() || S.stale) return;
     t = window.prompt("'" + from + "' 복사본 이름 (TST- 뒤 영문·숫자 20자까지) · 복사본을 고치고 곡 Rig는 그대로", tstName(from, list) || '');
     if (t === null) return;
     v = nameOf(t, list);
@@ -816,7 +909,7 @@
     S.busy = true;
     drawLock();
     status('새 이름으로 저장 중 · 보내는 값부터');
-    settled(10000).then(function () { S.gateAt = 0; return gate(); }).then(function () {
+    settled(10000).then(function () { return gate(); }).then(function () {
       var x;
       if (!S.rigs || S.rigs.loadedName !== from) { x = new Error('other'); x.status = -1; throw x; }
       if (!(x = rigList(S.rigs))) { x = new Error('Rig 목록을 못 읽어 저장 막음'); x.status = -1; x.say = true; throw x; }
@@ -835,12 +928,12 @@
       if (!(e && e.status === 504)) fail(e);
     });
   }
-  // values still waiting or on the way go out first (at most 10 s)
+  // values still waiting or on the way, and model, chain and scene writes on the way, go out first (at most 10 s)
   function settled(ms) {
     var t0 = Date.now();
     return new Promise(function (done, failed) {
       (function chk() {
-        var k, o, b = false, x;
+        var k, o, b = S.fly > 0, x;
         for (k in S.q) if (S.q.hasOwnProperty(k)) { o = S.q[k]; if (o.busy || o.timer || o.next !== null) b = true; }
         if (!b) return done();
         if (Date.now() - t0 > ms) { x = new Error('busy'); x.status = -1; return failed(x); }
@@ -853,7 +946,7 @@
     if (S.busy || !canWrite() || !window.confirm("지금 Rig '" + name + "'를 기기에 저장")) return;
     S.busy = true;
     status('저장 중 · 보내는 값부터');
-    settled(10000).then(function () { S.gateAt = 0; return gate(); }).then(function () {
+    settled(10000).then(function () { return gate(); }).then(function () {
       // a read during the wait may show another TST rig: save only the one the user confirmed
       if (!S.rigs || S.rigs.loadedName !== name) { var x = new Error('other'); x.status = -1; throw x; }
       return api.call('/Evil/API/Rigs', 'saveRig', []);
@@ -945,7 +1038,7 @@
       if (t.id === 'frr-q') return filterAdd(t.value);
       if (!k || !c || !c.meta[k] || t.disabled) return;
       if (t.tagName === 'SELECT') { if (ev.type === 'change') enumSet(k, +t.value); return; }
-      if (t.type === 'range') send(k, snap(c.meta[k], +t.value / 1000), ev.type === 'change');
+      if (t.type === 'range') send(k, snap(c.meta[k], +t.value / 1000), ev.type === 'change', ev.type === 'input');
     }
     // the official editor under the panel may have key shortcuts: keys typed here do not bubble out (a listener the
     // page puts on document or window in the capture phase still sees them first)
