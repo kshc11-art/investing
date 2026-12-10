@@ -6905,8 +6905,10 @@
   // guess = written by an inferred key or meaning, check on the device.
   // repo = a repository design (rigs/*.rigdesign.json, gated by tools/validate_rigdesign.py): a block, key or preset the
   // catalog lacks goes to the manual list (NAM, a Prime 5.x key). Without it (an AI answer, GPT review V01/V02) the
-  // design must stick to the request's list and every such name is an error, so no file is made from a partial design.
-  // Both: tempo, control, scene and pedal rules mirror the validator codes named below.
+  // design must stick to the request's list and every such name is an error, so no file is made from a partial design;
+  // it also needs a scene and a savedScene, and a settings/Advanced/io item or scene path the writer cannot place is an error.
+  // Both: tempo, control, scene and pedal rules mirror the validator codes named below. Every error is listed in one
+  // pass (the file is built either way and only written without errors), so one AI round trip can fix them all.
   function rigPlan(d, repo) {
     var P = { errors: [], manual: [], guess: [], unknown: [], blocks: [], scenes: [], file: null };
     if (!isObj(d)) { P.errors.push('JSON 객체가 아님'); return P; }
@@ -6968,6 +6970,11 @@
       });
       (Array.isArray(b.settings) ? b.settings : []).forEach(function (st) {
         if (!isObj(st) || st.kind === 'default' || st.value == null) return;
+        // an AI answer: a key the catalog lacks, or a label without a key other than the amp Gain, was put on the hand list
+        if (!repo && (st.key ? !sp[st.key] : !(st.label === 'Gain' && sp.GainA))) {
+          P.errors.push(tag + ': settings ' + (st.key ? '키 ' + st.key + '는 블록 목록에 없음' : (st.label || '?') + ' ' + st.value + ': 내부 키 미확인 (params에 블록 목록 키로)'));
+          return;
+        }
         // the amp Gain knob has no confirmed key; left out, the device keeps its own gain (user heard clean and lead
         // alike on YOU, 2026-12-07 [추론: this is the cause]). GainA is the catalog's gain key and the AI tone's: a value
         // it takes is written there, flagged; anything else stays on the hand list
@@ -6989,7 +6996,8 @@
         else if (k === 'OutputGain_dB' || k === 'InputGain_dB') {
           vals[k === 'OutputGain_dB' ? 'PostGain' : 'PreGain'] = { type: 0, value: adv[k] };
           P.guess.push(tag + ': Advanced ' + (k === 'OutputGain_dB' ? 'Output' : 'Input') + ' Gain ' + adv[k] + ' dB → ' + (k === 'OutputGain_dB' ? 'PostGain' : 'PreGain') + ' 키로 넣음 [추론]');
-        } else P.manual.push(tag + ': Advanced ' + k + ' ' + adv[k] + ' (내부 키 미확인)');
+        } else if (!repo) P.errors.push(tag + ': Advanced ' + k + ': OutputGain_dB·InputGain_dB만');
+        else P.manual.push(tag + ': Advanced ' + k + ' ' + adv[k] + ' (내부 키 미확인)');
       });
       chain[sl - 1] = inst;
       bySlot[sl] = { slot: sl, block: cb.name, inst: inst, vals: vals, control: b.control || 'scene', role: b.role || '' };
@@ -7021,18 +7029,24 @@
       var dbl = st.doubling === 'A' || st.doubling === 'B' ? st.doubling : null;
       if (st.doubling && !dbl) P.errors.push('Scene "' + n + '": doubling은 A 또는 B');
       if (dbl) P.guess.push('Scene ' + n + ': 앰프·캐비닛 ' + dbl + '쪽 → SceneDoubleSwitch "' + dbl + '" [추론: 선택지 이름] · 기기 Hardware Assign › 그 스위치 › Edit에서 Doubling Switch가 ' + dbl + '인지 확인, No Change로 보이면 거기서 지정 (이미 Scene인 스위치의 Scene 단추는 누르지 않음: 다시 누르면 Scene이 지워짐)');
-      if (st.path) P.manual.push('Scene ' + n + ': 경로 ' + st.path + ' (미확인)');
+      // E-R4-UNUSED: only a Straight path is written, so an AI answer's scene path is not left for the device
+      if (!repo && own(st, 'path')) P.errors.push('Scene "' + n + '": path는 Straight(한 줄)에서 쓰지 않음');
+      else if (st.path) P.manual.push('Scene ' + n + ': 경로 ' + st.path + ' (미확인)');
       var label = rfAscii(n.replace(RF_SCENE, ''), 16).toUpperCase() || (m[1] + m[2]);
       fs[i] = { name: n, text: label, states: states, dbl: dbl };
       P.scenes.push({ name: n, fs: i + 1, text: label, raw: st });
     });
     P.scenes.sort(function (x, y) { return x.fs - y.fs; });
-    var hasSaved = d.savedScene != null && own(scenes, d.savedScene);
+    // E-TOP-MISSING / W-NOSCENE: an AI answer without a scene wrote every block Off and six Toggle switches
+    if (!repo && !Object.keys(scenes).length) P.errors.push(d.scenes != null && !isObj(d.scenes) ? 'scenes는 객체여야 함' : 'Scene이 없음: scenes에 "A1 이름"~"B3 이름" 하나 이상');
+    // E-R5 / W-R5: the saved scene is one of the scenes, by its name as text (["A1 CLEAN"] read as a key)
+    var noSaved = d.savedScene == null || d.savedScene === '', hasSaved = typeof d.savedScene === 'string' && own(scenes, d.savedScene);
     var saved = (hasSaved && scenes[d.savedScene]) || (P.scenes[0] && P.scenes[0].raw) || {};
-    if (d.savedScene && !hasSaved) P.errors.push('savedScene "' + d.savedScene + '"가 scenes에 없음');
-    // nothing the file can hold (every block left for the device): no empty .rig
-    if (!P.blocks.length && !P.errors.length) P.errors.push('파일에 넣을 블록이 없음');
-    if (P.errors.length) return P;
+    if (!noSaved && !hasSaved) P.errors.push('savedScene ' + js(d.savedScene) + '가 scenes에 없음');
+    else if (noSaved && !repo) P.errors.push('savedScene이 없음: 처음 켜질 Scene 이름');
+    // the rest is checked too (no early return), so all errors come in one list; guesses made while building are
+    // dropped again when no file is made
+    var g0 = P.guess.length;
     // blocks: On = the saved scene ('-' and auto-engage start Off)
     P.blocks.forEach(function (x) {
       var v = saved[String(x.slot)], spc = RF.blocks[x.block], kids = { PresetName: rfStr('') };
@@ -7045,9 +7059,10 @@
       patchKids[x.inst] = rfNode(order, kids);
       patchOrder.push(x.inst);
     });
-    if (fixed && !(typeof tempo.bpm === 'number' && tempo.bpm >= 30 && tempo.bpm <= 300)) { P.errors.push('tempo.bpm = ' + JSON.stringify(tempo.bpm) + ': Fixed면 30~300 숫자여야 함'); return P; }
-    // E-EXP-TYPE / E-EXP: the mode was written to PedalMode as given, other pedal names were dropped
-    var ex = isObj(d.expression) ? d.expression : null, exMode = ex && own(RF_EXP, ex.mode) ? ex.mode : null;
+    if (fixed && !(typeof tempo.bpm === 'number' && tempo.bpm >= 30 && tempo.bpm <= 300)) P.errors.push('tempo.bpm = ' + JSON.stringify(tempo.bpm) + ': Fixed면 30~300 숫자여야 함');
+    // E-EXP-TYPE / E-EXP: the mode was written to PedalMode as given (also a list such as ["Classic"], read as its
+    // text by the own-key check), other pedal names were dropped
+    var ex = isObj(d.expression) ? d.expression : null, exMode = ex && typeof ex.mode === 'string' && own(RF_EXP, ex.mode) ? ex.mode : null;
     if (d.expression != null && !ex) P.errors.push('expression은 객체여야 함');
     if (ex && Object.keys(ex).length) {
       if (!exMode) P.errors.push('페달 모드 ' + js(ex.mode) + ': Classic·Advanced·Auto-Engage 중 하나');
@@ -7067,6 +7082,7 @@
       if (!isObj(st) || st.value == null || st.kind === 'default') return;
       var ik = { 'Input Gain': 'InputGain', 'Gate Thrsh': 'GateThresh' }, k = own(ik, st.label) ? ik[st.label] : null;
       if (k && typeof st.value === 'number') { inK[k] = { type: 0, value: st.value }; P.guess.push('입력 ' + st.label + ' ' + st.value + ' ' + (st.unit || '') + ' → ' + k + ' [추론]'); }
+      else if (!k && !repo) P.errors.push('입출력 ' + js(st.label) + ': Input Gain·Gate Thrsh만'); // an AI answer: a label the writer cannot place
       else P.manual.push('입출력 ' + st.label + ' ' + st.value + (st.unit ? ' ' + st.unit : ''));
     });
     patchKids.Input = rfNode(['PresetName', 'InputGain', 'GateThresh'], inK);
@@ -7096,15 +7112,17 @@
       var k = {}, o = [];
       for (var i = 1; i <= 4; i++) { o.push('Module' + i, 'Param' + i, 'Min' + i, 'Max' + i); k['Module' + i] = rfStr('Unassigned'); k['Param' + i] = rfStr(''); k['Min' + i] = { type: 0, value: 0 }; k['Max' + i] = { type: 0, value: 100 }; }
       o.push('AutoEngageMode', 'AutoEngageDelay');
-      k.AutoEngageMode = rfStr(cfg && cfg.offPos ? String(cfg.offPos).toUpperCase() : 'TOE UP', 4); k.AutoEngageDelay = { type: 0, value: cfg && typeof cfg.offDelay_ms === 'number' ? cfg.offDelay_ms : 0 };
-      if (cfg && cfg.offPos) P.guess.push('페달 ' + (key === 'Pedal1' ? 'A' : 'B') + ' Auto-Engage Off Pos ' + cfg.offPos + ' · Off Delay ' + (cfg.offDelay_ms || 0) + ' ms [추론]');
-      if (key === 'Pedal1') { o.push('PedalMode'); k.PedalMode = rfStr(ex && ex.mode ? ex.mode : 'Classic', 4); }
       var pn = '페달 ' + (key === 'Pedal1' ? 'A' : 'B'), tg = isObj(cfg) ? cfg.targets : null, lim = exMode ? RF_EXP[exMode] : 4;
+      // Off Pos is matched loosely ("toe_down"); the file gets the option it matched, not the text as typed
+      var op = isObj(cfg) && typeof cfg.offPos === 'string' ? rfOpt(RF_OFFPOS, cfg.offPos) : -1;
+      k.AutoEngageMode = rfStr(op >= 0 ? RF_OFFPOS[op].toUpperCase() : 'TOE UP', 4); k.AutoEngageDelay = { type: 0, value: cfg && typeof cfg.offDelay_ms === 'number' ? cfg.offDelay_ms : 0 };
+      if (op >= 0) P.guess.push(pn + ' Auto-Engage Off Pos ' + RF_OFFPOS[op] + ' · Off Delay ' + (cfg.offDelay_ms || 0) + ' ms [추론]');
+      if (key === 'Pedal1') { o.push('PedalMode'); k.PedalMode = rfStr(exMode || 'Classic', 4); }
       if (cfg != null && !isObj(cfg)) P.errors.push(pn + ': {targets} 객체여야 함');
       if (tg != null && !Array.isArray(tg)) { P.errors.push(pn + ': targets는 목록이어야 함'); tg = []; }
       // more targets than the mode takes were cut to 4 without a word (the file holds 4)
       if (tg && tg.length > lim) P.errors.push(pn + ': 대상 ' + tg.length + '개 (' + (exMode || '파일') + ' 최대 ' + lim + '개)');
-      if (isObj(cfg) && (cfg.offPos != null || exMode === 'Auto-Engage') && rfOpt(RF_OFFPOS, cfg.offPos) < 0) P.errors.push(pn + ': offPos ' + js(cfg.offPos) + ': Toe Up·Toe Down·Stop 중 하나');
+      if (isObj(cfg) && (cfg.offPos != null || exMode === 'Auto-Engage') && op < 0) P.errors.push(pn + ': offPos ' + js(cfg.offPos) + ': Toe Up·Toe Down·Stop 중 하나');
       if (isObj(cfg) && (cfg.offDelay_ms != null || exMode === 'Auto-Engage') && !(typeof cfg.offDelay_ms === 'number' && cfg.offDelay_ms >= 0 && cfg.offDelay_ms <= 5000)) P.errors.push(pn + ': offDelay_ms ' + js(cfg.offDelay_ms) + ': 0~5000 숫자여야 함');
       (tg || []).forEach(function (t, i) {
         if (!isObj(t)) { P.errors.push(pn + ' 대상 ' + (i + 1) + ': {slot, param, heel, toe} 객체여야 함'); return; }
@@ -7122,13 +7140,15 @@
       return { data: (function () { var x = {}; x[key] = rfNode(o, k, true); return x; })(), info: { version: RF.format } };
     }
     var peds = ex && isObj(ex.pedals) ? ex.pedals : {};
-    if (ex && ex.mode && ex.mode !== 'Classic') P.guess.push('페달 모드 ' + ex.mode + ' → PedalMode [추론]');
+    if (exMode && exMode !== 'Classic') P.guess.push('페달 모드 ' + exMode + ' → PedalMode [추론]');
     var content = {
       FootSwitch: { data: { FootSwitch: rfNode(fsO, fsK, true) }, info: { version: RF.format } },
       Pedal1: pedal('Pedal1', peds.A), Pedal2: pedal('Pedal2', peds.B),
       data: { Patch: rfNode(patchOrder, patchKids, true) }, info: { version: RF.format }
     };
-    if (P.errors.length) return P;
+    // nothing the file can hold (every block left for the device) and nothing else wrong: no empty .rig
+    if (!P.blocks.length && !P.errors.length) P.errors.push('파일에 넣을 블록이 없음');
+    if (P.errors.length) { P.guess.length = g0; return P; }
     P.file = rfJSON({ author: '', color: 4, content: rfJSON(content), id: rfUuid(), order: 0, prog_num: -1, readonly: false });
     P.fileName = (P.name.replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '_') || 'AI_TONE') + '.rig';
     return P;
