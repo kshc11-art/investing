@@ -1675,6 +1675,227 @@ def w19(browser, kw):
     ok("저장하지 못함" in page.inner_text("#tpmsg"), "W19 C06 storage failure is said: %r" % page.inner_text("#tpmsg"))
     ok(not errs, "W19 page errors: %s" % errs[:3])
     ctx.close()
+    w19_gpt(browser, kw)
+
+
+def w19_gpt(browser, kw):
+    """v0.23.0 external review T01-T03 (tab import, the reviewer's counterexamples ported): a file is checked before it
+    is drawn or stored (finite bounded note lengths, bar numbers, only the strings the tab draws, chord lists, counts,
+    file size), a bar label is text wherever it is drawn (T02, also a label stored by an older version), a broken or
+    oversized zip is a message (offsets, entry count, inflated size, method, encryption), a refused file leaves the
+    loaded tab on screen, a score whose bars hold other numbers of notes is not used (T03), and the bars of the same
+    count but other notes are still named once the score is drawn."""
+    import io
+    import struct
+    import zipfile
+
+    def pick(page, files):
+        if page.locator("#tpjson").count():
+            page.set_input_files("#tpjson", files=files)
+        else:
+            page.click("[data-tp=sheet]")
+            page.wait_for_timeout(150)
+            page.set_input_files("#tpjson2", files=files)
+
+    def jbuf(name, data):
+        return [{"name": name, "mimeType": "application/json", "buffer": data if isinstance(data, bytes) else json.dumps(data).encode("utf-8")}]
+
+    def zbuf(name, data):
+        return [{"name": name, "mimeType": "application/zip", "buffer": bytes(data)}]
+
+    def zipped(entries):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for n, t in entries:
+                z.writestr(n, t if isinstance(t, str) else json.dumps(t))
+        return bytearray(buf.getvalue())
+
+    def cdir(b):
+        # central directory records by name (offsets into b)
+        e = b.rfind(b"PK\x05\x06")
+        n, p, out = struct.unpack_from("<H", b, e + 10)[0], struct.unpack_from("<I", b, e + 16)[0], {}
+        for _ in range(n):
+            nl, xl, cl = struct.unpack_from("<HHH", b, p + 28)
+            out[bytes(b[p + 46:p + 46 + nl]).decode()] = p
+            p += 46 + nl + xl + cl
+        return out
+
+    def score(names, bars, per_bar, dur, typ, frets):
+        # a MusicXML with TAB parts: per_bar equal notes on string 6 at frets[part]
+        tuning = "".join('<staff-tuning line="%d"><tuning-step>%s</tuning-step><tuning-octave>%d</tuning-octave></staff-tuning>' % (i + 1, st, o)
+                         for i, (st, o) in enumerate([("E", 2), ("A", 2), ("D", 3), ("G", 3), ("B", 3), ("E", 4)]))
+        def part(pid, fret):
+            out = []
+            for m in range(bars):
+                attrs = ('<attributes><divisions>2</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time>'
+                         '<clef><sign>TAB</sign><line>5</line></clef><staff-details><staff-lines>6</staff-lines>%s</staff-details></attributes>'
+                         '<sound tempo="120"/>' % tuning) if m == 0 else ''
+                notes = "".join('<note><pitch><step>E</step><octave>2</octave></pitch><duration>%d</duration><type>%s</type>'
+                                '<notations><technical><string>6</string><fret>%d</fret></technical></notations></note>' % (dur, typ, fret) for _ in range(per_bar))
+                out.append('<measure number="%d">%s%s</measure>' % (m + 1, attrs, notes))
+            return '<part id="%s">%s</part>' % (pid, "".join(out))
+        return ('<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list>' +
+                "".join('<score-part id="P%d"><part-name>%s</part-name></score-part>' % (i + 1, n) for i, n in enumerate(names)) +
+                '</part-list>' + "".join(part("P%d" % (i + 1), frets[i]) for i in range(len(names))) + '</score-partwise>')
+
+    KEPT = "() => [...document.querySelectorAll('.tp-m text.ch')].some(t => t.textContent === 'KEEP')"
+    keep = tab_sample()
+    for k in keep["tracks"]:
+        keep["tracks"][k][0]["chords"] = [{"label": "KEEP", "offset_eighths": 0}]
+
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.set_default_timeout(8000)
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+
+    def load_keep():
+        # back to the good file from an empty song (a bad file the app took may have broken the view)
+        if page.evaluate(KEPT) and not page.locator("#tpat").count():
+            return
+        try:
+            page.evaluate("""() => new Promise(res => { const rq = indexedDB.open('flexrig-files', 1); rq.onsuccess = () => { const tx = rq.result.transaction('f', 'readwrite');
+              ['json', 'xml', 'review', 'wave'].forEach(k => tx.objectStore('f').delete('YOU:' + k)); tx.oncomplete = () => { rq.result.close(); res(true); }; }; rq.onerror = () => res(false); })""")
+            page.reload()
+            go(page, "#tab--YOU")
+            page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+            pick(page, jbuf("keep.json", keep))
+            page.wait_for_function(KEPT, timeout=5000)
+        except Exception:
+            pass
+
+    def safe_pick(files):
+        try:
+            pick(page, files)
+        except Exception as x:
+            errs.append("pick: %s" % str(x)[:80])
+
+    def refused(label, files, want, wait=450, also=None):
+        n0 = len(errs)
+        safe_pick(files)
+        page.wait_for_timeout(wait)
+        msg = page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+        kept = page.evaluate(KEPT)
+        if also:
+            also()
+        ok(want in msg and "이전 채보 그대로" in msg, "W19 GPT %s: refused with a message (%r)" % (label, msg[:160]))
+        ok(kept and len(errs) == n0, "W19 GPT %s: the loaded tab stays on screen, no exception %s" % (label, errs[n0:n0 + 1]))
+        if not kept or page.locator("#tpat").count():
+            load_keep()
+
+    load_keep()
+    ok(page.evaluate(KEPT), "W19 GPT a good transcription loads first")
+    # T01 (the reviewer's case): a string measure, a note length "Infinity" and a 7th string, all in one bar
+    ce = {"tempo_bpm": 120, "time_signature": [4, 4], "tracks": {"lead": [{"measure": "not-a-number", "events": [{"duration_eighths": "Infinity", "notes": [{"string": 7, "fret": 2}]}]}]}}
+    refused("T01 reviewer's file", jbuf("ce.json", ce), "채보를 쓸 수 없음")
+    d = tab_sample(); d["tracks"]["Lead"][1]["events"][0]["duration_eighths"] = "Infinity"
+    refused("T01 note length Infinity", jbuf("inf.json", d), "음 길이")
+    d = tab_sample(); d["tracks"]["Lead"][1]["events"][0]["duration_eighths"] = 1e9
+    refused("T01 note length 1e9", jbuf("huge.json", d), "음 길이")
+    d = tab_sample(); d["tracks"]["Lead"][1]["measure"] = "not-a-number"
+    refused("T01 bar number not a number", jbuf("m.json", d), "마디 번호")
+    d = tab_sample(); d["tracks"]["Lead"][1]["events"][0]["notes"] = [{"string": 7, "fret": 2}]
+    refused("T01 7th string on a six-line tab", jbuf("s7.json", d), "7줄 튜닝")
+    d = tab_sample(); d["tracks"]["Lead"][1]["chords"] = "E"
+    refused("T01 chords not a list", jbuf("c1.json", d), "chords")
+    d = tab_sample(); d["tracks"]["Lead"][1]["chords"] = [None]
+    refused("T01 chord not an object", jbuf("c2.json", d), "chords")
+    d = tab_sample(); d["time_signature"] = [1000, 4]
+    refused("T01 time signature 1000/4", jbuf("ts.json", d), "time_signature")
+    d = tab_sample(); d["original_audio_review"] = {"grid_origin_seconds_approx": "Infinity"}
+    refused("T01 grid origin Infinity", jbuf("org.json", d), "grid_origin_seconds_approx")
+    d = tab_sample(); d["tracks"] = {"T%d" % i: tab_sample()["tracks"]["Lead"][:1] for i in range(17)}
+    refused("T01 17 tracks", jbuf("trk.json", d), "트랙이 너무 많음")
+    d = tab_sample(); d["tracks"]["Lead"][1]["events"] = [{"duration_eighths": 0.02, "notes": []} for _ in range(300)]
+    refused("T01 300 events in a bar", jbuf("ev.json", d), "이벤트가 너무 많음")
+    refused("T01 a 20 MB file", jbuf("big.json", b" " * (20 * 1048576 + 1)), "너무 큼", 1500)
+    # T02 (the reviewer's case): a bar label with a quote is refused and never becomes an attribute
+    d = tab_sample(); d["tracks"]["Lead"][0]["measure"] = '1" data-review-marker="injected'
+    refused("T02 bar label with a quote", jbuf("q.json", d), "마디 번호",
+            also=lambda: ok(page.locator("[data-review-marker]").count() == 0, "W19 GPT T02 no attribute made from a bar label"))
+    # zip: a local header offset past the end, an entry that inflates past 20 MB (declared, and declared small),
+    # 2001 entries, an encrypted entry, a method the browser cannot unpack
+    z = zipped([("s/s.json", tab_sample())]); struct.pack_into("<I", z, cdir(z)["s/s.json"] + 42, 0x7FFFFFF0)
+    refused("zip local header past the end", zbuf("off.zip", z), "손상")
+    big = '{"tracks": "' + "x" * (21 * 1048576) + '"}'
+    refused("zip entry over 20 MB", zbuf("bomb.zip", zipped([("s/s.json", big)])), "너무 큼", 1500)
+    z = zipped([("s/s.json", big)]); c = cdir(z)["s/s.json"]; lo = struct.unpack_from("<I", z, c + 42)[0]
+    struct.pack_into("<I", z, c + 24, 100); struct.pack_into("<I", z, lo + 22, 100)
+    refused("zip entry over 20 MB declared as 100 bytes", zbuf("bomb2.zip", z), "너무 큼", 1500)
+    refused("zip with 2001 entries", zbuf("many.zip", zipped([("s/s.json", tab_sample())] + [("s/f%d.txt" % i, "") for i in range(2000)])), "너무 많음", 800)
+    z = zipped([("s/s.json", tab_sample())]); c = cdir(z)["s/s.json"]; struct.pack_into("<H", z, c + 8, struct.unpack_from("<H", z, c + 8)[0] | 1)
+    refused("zip encrypted entry", zbuf("enc.zip", z), "암호")
+    z = zipped([("s/s.json", tab_sample())]); c = cdir(z)["s/s.json"]; lo = struct.unpack_from("<I", z, c + 42)[0]
+    struct.pack_into("<H", z, c + 10, 12); struct.pack_into("<H", z, lo + 8, 12)
+    refused("zip method 12 (bzip2)", zbuf("bz.zip", z), "압축 방식")
+    # a 7-string transcription that gives its 7 open strings: seven lines, the 7th-string note on the lowest
+    seven = tab_sample()
+    seven["tuning_high_to_low_midi"] = [64, 59, 55, 50, 45, 40, 35]
+    seven["tracks"]["Lead"][0]["events"][0]["notes"] = [{"string": 7, "fret": 3}]
+    load_keep()
+    safe_pick(jbuf("seven.json", seven))
+    page.wait_for_timeout(600)
+    g = page.evaluate("""() => { const s = document.querySelectorAll('.tp-m')[0]; if (!s) return null;
+        const ys = [...s.querySelectorAll('line')].filter(l => !l.getAttribute('class')).map(l => +l.getAttribute('y1'));
+        const t = [...s.querySelectorAll('text.fn')].map(t => +t.getAttribute('y'));
+        return { lines: ys.length, low: Math.max(...ys), note: t[0], h: +s.getAttribute('viewBox').split(' ')[3] }; }""")
+    ok(bool(g) and g["lines"] == 7 and g["note"] - 6 == g["low"] and g["h"] > g["note"] + 30, "W19 GPT T01 7-string tab with a 7-string tuning: seven lines, note on the 7th (%s)" % g)
+    # T03: the same file names (version) and bar count, but every bar of the score holds 2 notes where the JSON has 4
+    other = score(["Lead Guitar", "Rhythm Guitar"], 8, 2, 4, "half", [7, 0])
+    safe_pick(zbuf("s.zip", zipped([("s/sample_v0.2.0.json", tab_sample()), ("s/sample_v0.2.0.musicxml", other)])))
+    page.wait_for_timeout(2500)
+    msg = page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+    ok(page.locator("#tpat").count() == 0 and page.locator(".tp-m").count() == 8 and "맞지 않아" in msg and "음 수" in msg,
+       "W19 GPT T03 a score whose bars hold other note counts is not used (%r)" % msg[:200])
+    # T03 (the reviewer's case): one bar, one note each, another note in the score: drawn, and the bar is named
+    ce3 = {"tempo_bpm": 120, "time_signature": [4, 4], "tracks": {"Lead": [{"measure": 1, "events": [{"duration_eighths": 8, "notes": [{"string": 1, "fret": 2}]}]}]}}
+    safe_pick(zbuf("t.zip", zipped([("s/test_v0.1.0.json", ce3), ("s/test_v0.1.0.musicxml", score(["Lead Guitar"], 1, 1, 8, "whole", [0]))])))
+    try:
+        page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface > *').length > 0", timeout=15000)
+    except Exception:
+        pass
+    page.wait_for_timeout(800)
+    msg = page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+    ok(page.locator("#tpat").count() == 1 and "다른 마디: 리드 1" in msg, "W19 GPT T03 same count, other note: the score names the bar (%r)" % msg[:200])
+    # <measure-numbering> (a print setting some editors write in bar 1) is not a bar: the matching score is used
+    numbered = tab_sample_xml().replace('<measure number="1">', '<measure number="1"><print><measure-numbering>system</measure-numbering></print>')
+    safe_pick(zbuf("n.zip", zipped([("s/sample_v0.2.0.json", tab_sample()), ("s/sample_v0.2.0.musicxml", numbered)])))
+    try:
+        page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface > *').length > 0", timeout=15000)
+    except Exception:
+        pass
+    msg = page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+    ok(page.locator("#tpat").count() == 1 and "맞지 않아" not in msg, "W19 GPT T03 measure-numbering is not counted as a bar (%r)" % msg[:200])
+    ok(not errs, "W19 GPT page errors: %s" % errs[:3])
+    ctx.close()
+    # T02: a label stored by an older version (no check then) is drawn as text in the bar and in the button name
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.set_default_timeout(8000)
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    raw = '1" data-review-marker="injected'
+    d = tab_sample(); d["tracks"]["Lead"][0]["measure"] = raw; d["tracks"]["Lead"][1]["measure"] = "<b>2</b>"
+    del d["tracks"]["Lead"][2]["measure"]
+    stored = page.evaluate("""d => new Promise(res => { const rq = indexedDB.open('flexrig-files', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('f'); rq.onerror = () => res(false);
+      rq.onsuccess = () => { const tx = rq.result.transaction('f', 'readwrite'); tx.objectStore('f').put({ name: 'old.json', data: d, off: 0 }, 'YOU:json');
+        tx.oncomplete = () => { rq.result.close(); res(true); }; tx.onerror = () => res(false); }; })""", d)
+    go(page, "#tab--YOU")
+    try:
+        page.wait_for_selector(".tp-m", timeout=5000)
+    except Exception:
+        pass
+    ok(stored and page.locator(".tp-m").count() == 8, "W19 GPT T02 stored transcription drawn")
+    ok(page.locator("[data-review-marker]").count() == 0 and page.locator("#tpbody b").count() == 0, "W19 GPT T02 a stored bar label makes no attribute or element")
+    mn = page.evaluate("[...document.querySelectorAll('.tp-m text.mn')].slice(0, 3).map(t => t.textContent)")
+    ok(mn == [raw, "<b>2</b>", "3"], "W19 GPT T02 bar labels drawn as text, a missing one as its place (%s)" % mn)
+    ok(page.get_attribute(".tp-mb >> nth=0", "aria-label") == raw + "마디부터", "W19 GPT T02 the bar button name keeps the label as text (%r)" % page.get_attribute(".tp-mb >> nth=0", "aria-label"))
+    ok(not errs, "W19 GPT T02 page errors: %s" % errs[:3])
+    ctx.close()
 
 
 def w20(browser, kw):
