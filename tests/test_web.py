@@ -2818,8 +2818,10 @@ def w30(browser, kw):
     """v0.15.6: findings of the external review (Investing_HTML_Review v0.1.0) that held up on v0.15.5."""
     import io
     import zipfile
-    v3 = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {"H-02": {"st": "fail", "t": "2026-12-01 10:00:00", "note": "=HYPERLINK(1)", "meas": "-18"}}, "diag": {}, "lvl": {}, "bpm": {},
-          "ui": {"devg": "P|B|T|1|0"}, "perf": {}, "prac": {}, "ts": {}}
+    # v0.23.2 (U01): the stage follows the switch settings the person confirmed on the unit (home 장비 상태, REC.env),
+    # no longer the virtual device's own global settings (ui.devg): the same On Press / Bank A/B / Tuner now sits in env
+    v3 = {"v": 3, "env": {"fsFn": "On Press", "fs2": "Bank A/B", "fs3": "Tuner"}, "tut": {}, "steps": {}, "chk": {"H-02": {"st": "fail", "t": "2026-12-01 10:00:00", "note": "=HYPERLINK(1)", "meas": "-18"}}, "diag": {}, "lvl": {}, "bpm": {},
+          "ui": {}, "perf": {}, "prac": {}, "ts": {}}
     ctx = browser.new_context(**kw)
     ctx.add_init_script("try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('flexrig.v3', %s);localStorage.setItem('flexrig.tp', '{\"count\":false,\"click\":false}')}}catch(e){}" % json.dumps(json.dumps(v3)))
     page = ctx.new_page()
@@ -2844,7 +2846,7 @@ def w30(browser, kw):
     page.wait_for_timeout(400)
     ok(page.evaluate("() => !!document.activeElement.closest('[data-block]') && !document.getElementById('view').hasAttribute('inert')"),
        "W30 Escape gives the focus back to the block that opened the sheet (%s)" % page.evaluate("document.activeElement.outerHTML.slice(0, 60)"))
-    # P01: virtual device set to On Press: the timing words follow it, and the stage says so
+    # P01: the person's unit set to On Press (v0.23.2: confirmed in 장비 상태, was the virtual device): the timing words follow it, and the stage says so
     go(page, "#play--LEMON")
     # v0.15.7 (review v0.2.0 6.4): said next to the advice, not in the one-line header
     words = []
@@ -2852,7 +2854,7 @@ def w30(browser, kw):
         page.click("[data-pnext]")
         words.append(page.inner_text("#stage .press"))
     pos = " ".join(words)
-    ok("가상 기기 설정" in pos and "On Press" in pos and "가상 기기" not in page.inner_text("#stage .pos"), "W30 stage names the switch settings in use (%r)" % pos)
+    ok("내가 확인한 설정 (On Press) 기준" in pos and "내가 확인" not in page.inner_text("#stage .pos"), "W30 stage names the switch settings in use (%r)" % pos)
     go(page, "#play--YOU")
     go(page, "#play--LEMON")
     words = []
@@ -2979,13 +2981,138 @@ def w30(browser, kw):
     ok(page.evaluate("getComputedStyle(document.querySelector('.press .fsr i.cur b, .press .fsr i.go b')).opacity") == "1", "W30 current/next switch label at full strength")
     ok(not errs, "W30 page errors: %s" % errs[:3])
     ctx.close()
+    w30_u01(browser, kw)
+
+
+def w30_u01(browser, kw):
+    """v0.23.2 (GPT v0.2.0 U01): the stage's switch advice follows the settings the person confirmed on the unit
+    (home 장비 상태: Footswitch Function, FS2 길게, FS3 길게), else the rig design. The virtual device's own
+    global settings (ui.devg) stay with the virtual device; someone who had changed them is told once on the stage."""
+    old = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {"devg": "P|B|T|1|0"}, "perf": {}, "prac": {}, "ts": {}}
+    ctx = browser.new_context(**kw)
+    ctx.add_init_script("try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('flexrig.v3', %s)}}catch(e){}" % json.dumps(json.dumps(old)))
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    note = "스위치 설정: 설계값 기준 · 장비 상태에서 내 기기 설정 고르기"
+
+    def stored():
+        return json.loads(page.evaluate("localStorage.getItem('flexrig.v3')"))
+
+    def rows(rig):
+        # every press row from the first section (another rig's stage first: the stage starts again at section 1)
+        go(page, "#play--" + ("YOU" if rig != "YOU" else "LEMON"))
+        go(page, "#play--" + rig)
+        out, bad = [], 0
+        for _ in range(16):
+            out.append(page.inner_text("#stage .press"))
+            bad += page.locator("#stage .press.bad").count()
+            if page.locator("[data-pnext]").is_disabled():
+                break
+            page.click("[data-pnext]")
+        return " ".join(out), bad
+
+    def env_pick(k, v):
+        go(page, "#home")
+        if not page.evaluate("document.querySelector('.envc').open"):
+            page.click(".envc summary")
+        if page.locator("#env-" + k).count():  # (before v0.23.2 there is no such field: the checks below fail, not time out)
+            page.select_option("#env-" + k, v)
+            page.wait_for_timeout(100)
+
+    # 2a: only the virtual device was set (On Press): the rig page shows no banner, the stage keeps the design (On Release)
+    go(page, "#rig--LEMON--cue")
+    ok("스위치 안내 기준" not in page.inner_text("#view"), "W30 U01 virtual device settings only: no switch-settings banner on the rig page")
+    # 2c: the first stage says once that the advice follows the design now, next to the advice (not in the header line)
+    go(page, "#play--LEMON")
+    ok(page.locator("#stage .now .fsn").count() == 1 and page.inner_text("#stage .now .fsn") == note,
+       "W30 U01 first stage after the rule change: one-time note (%r)" % (page.inner_text("#stage .now .fsn") if page.locator("#stage .now .fsn").count() else ""))
+    ok("설계값" not in page.inner_text("#stage .pos"), "W30 U01 the note is not in the header line")
+    txt = []
+    for _ in range(16):
+        txt.append(page.inner_text("#stage .press"))
+        if page.locator("[data-pnext]").is_disabled():
+            break
+        page.click("[data-pnext]")
+    txt = " ".join(txt)
+    ok("뗄 때" in txt and "밟는 순간" not in txt and "내가 확인한 설정" not in txt and "가상 기기" not in txt,
+       "W30 U01 virtual On Press does not change the stage: On Release timing from the design (%r)" % txt[:160])
+    go(page, "#rig--LEMON")
+    go(page, "#play--LEMON")
+    ok(page.locator("#stage .fsn").count() == 0, "W30 U01 the note is shown once, not on the next stage visit")
+    st = stored()
+    ok(st["ui"].get("fsnote") and st["ui"].get("devg") == "P|B|T|1|0" and "fsFn" not in st["env"],
+       "W30 U01 note remembered, virtual setting kept, nothing copied into the confirmed settings (%s, %s)" % (st["ui"], st["env"]))
+    page.reload()
+    go(page, "#play--LEMON")
+    ok(page.locator("#stage .fsn").count() == 0, "W30 U01 and not again after a reload")
+    # 2a, the GPT counterexample as it stands: a bank change the design allows keeps its cue (FS2 길게 → Bank B, FS1)
+    t, bad = rows("MOTP")
+    ok("FS2 길게 → Bank B, FS1" in t and bad == 0, "W30 U01 MOTP bank change cue from the design, not made impossible by the virtual On Press (%d bad, %r)" % (bad, t[:160]))
+    # 2d: the virtual device's Global Settings screen reads and writes ui.devg as before
+    go(page, "#dev--LEMON")
+    dvc(page, "menu")
+    dvc(page, "menugo", "global")
+    g = dv(page)["g"]
+    ok(g["fn"] == "On Press" and g["fs2"] == "Bank A/B" and g["fs3"] == "Tuner", "W30 U01 virtual Global Settings read ui.devg (%s)" % g)
+    dvc(page, "gset", "fn", "On Release")
+    st = stored()
+    ok(st["ui"]["devg"].startswith("R|") and "fsFn" not in st["env"], "W30 U01 virtual Global Settings write ui.devg only (%s)" % st["ui"]["devg"])
+    dvc(page, "gset", "fn", "On Press")
+    ok(stored()["ui"]["devg"] == "P|B|T|1|0", "W30 U01 and back to On Press")
+    dvc(page, "back")
+    dvc(page, "back")
+    t, bad = rows("MOTP")
+    ok("FS2 길게 → Bank B, FS1" in t and bad == 0, "W30 U01 a virtual Global Settings change leaves the stage alone")
+    # 2e: an older records file (flexrig-records/3 without the switch fields) imports without errors; the fields stay 미확인
+    oldfile = {"app": "flexrig", "schema": "flexrig-records/3", "manual": "0.23.1", "exported": "2026-12-01 10:00:00",
+               "data": {"v": 3, "env": {"fw": "5.2.0"}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {"devg": "P|L|T|1|0"},
+                        "perf": {}, "prac": {}, "ts": {"env.fw": "2026-12-01 10:00:00"}}}
+    go(page, "#diag--records")
+    page.fill("#importbox", json.dumps(oldfile, ensure_ascii=False))
+    page.click("[data-importtxt]")
+    page.wait_for_timeout(150)
+    ok("가져옴" in page.inner_text("#importmsg") and "실패" not in page.inner_text("#importmsg"), "W30 U01 older records file imports (%r)" % page.inner_text("#importmsg"))
+    go(page, "#home")
+    page.click(".envc summary")
+    vals = [page.input_value("#env-" + k) if page.locator("#env-" + k).count() else None for k in ("fw", "fsFn", "fs2", "fs3")]
+    ok(vals == ["5.2.0", "미확인", "미확인", "미확인"], "W30 U01 home 장비 상태: switch fields 미확인 after the old file (%s)" % vals)
+    fs2opts = page.evaluate("[...document.querySelectorAll('#env-fs2 option')].map(o => o.textContent)") if page.locator("#env-fs2").count() else []
+    ok(fs2opts == ["미확인", "Looper", "Bank A/B", "Drum Machine", "Practice Tool"], "W30 U01 FS2 길게 choices are the unit's (%s)" % fs2opts)
+    t, bad = rows("MOTP")
+    ok("FS2 길게 → Bank B, FS1" in t and bad == 0, "W30 U01 the imported virtual setting does not become the confirmed one")
+    # 2b: On Press confirmed in 장비 상태: the stage says 밟는 순간 and whose settings it follows; the rig page shows the banner
+    env_pick("fsFn", "On Press")
+    ok(stored()["env"].get("fsFn") == "On Press", "W30 U01 the choice is stored in the records (env.fsFn)")
+    t, bad = rows("LEMON")
+    ok("밟는 순간" in t and "뗄 때" not in t and "내가 확인한 설정 (On Press) 기준" in t, "W30 U01 confirmed On Press: timing and source on the stage (%r)" % t[:200])
+    go(page, "#rig--LEMON--cue")
+    v = page.inner_text("#view")
+    ok("스위치 안내 기준: 내가 확인한 설정 (On Press" in v and "Rig 설계 가정 On Release" in v, "W30 U01 rig page banner names the confirmed settings and the design")
+    go(page, "#play--LEMON")
+    ok(page.locator("#stage .fsn").count() == 0, "W30 U01 no design note once settings are confirmed")
+    # 미확인 again = not confirmed: back to the design
+    env_pick("fsFn", "미확인")
+    t, bad = rows("LEMON")
+    ok("뗄 때" in t and "내가 확인한 설정" not in t, "W30 U01 미확인 = back to the design (%r)" % t[:120])
+    # one field confirmed, the others 미확인: those come from the design, and the banner says so
+    env_pick("fs2", "Looper")
+    t, bad = rows("MOTP")
+    ok(bad > 0 and "못 감" in t, "W30 U01 FS2 길게 = Looper confirmed (FS3 = Tuner from the design): MOTP bank change impossible (%d)" % bad)
+    go(page, "#rig--MOTP--cue")
+    v = page.inner_text("#view")
+    ok("내가 확인한 설정 (On Release, FS2 길게 Looper, FS3 길게 Tuner)" in v and "미확인 칸은 설계값" in v, "W30 U01 a partly confirmed set: banner says the rest is the design (%r)" % v[v.find("스위치 안내"):][:140])
+    ok(not errs, "W30 U01 page errors: %s" % errs[:3])
+    ctx.close()
 
 
 def w31(browser, kw):
     """v0.15.7: findings of the external review (Investing_HTML_Review v0.2.0) that held up on v0.15.6."""
     import io
     import zipfile
-    v3 = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {"devg": "P|B|T|1|0"}, "perf": {}, "prac": {}, "ts": {}}
+    # v0.23.2 (U01): On Press as the person's confirmed unit setting (env), not the virtual device's (ui.devg)
+    v3 = {"v": 3, "env": {"fsFn": "On Press", "fs2": "Bank A/B", "fs3": "Tuner"}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {}, "perf": {}, "prac": {}, "ts": {}}
     ctx = browser.new_context(**kw)
     # a wake lock whose answers the test releases one by one; setInterval delays recorded; zoom setting cannot be stored;
     # the Tone Lab remembers a DI that is not in the browser

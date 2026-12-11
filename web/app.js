@@ -560,6 +560,11 @@
     hp.setlist = '<div class="card"><h3>합주 세트리스트</h3><ul class="setlist">' + setlist + '</ul><div class="row" style="margin-top:10px"><a class="btn" href="#send">' + ICON.send + '기기 입력표</a></div></div>';
     hp.env = '<details class="card envc"><summary><span class="grow"><b>장비 상태</b><span class="small mut">' + esc(envLine(e)) + '</span></span></summary><p class="small mut">모르는 항목은 미확인 · 저장 위치 ' + esc(storeWhere()) + '</p>' +
       sel('fw', 'Flex Prime 펌웨어 (Global Settings > Info)', FW) +
+      // v0.23.2 (U01): the unit's switch settings as the person read them on it; the stage's switch advice follows these
+      sel('fsFn', 'Footswitch Function (Global Settings)', ['미확인', 'On Release', 'On Press']) +
+      sel('fs2', 'FS2 길게', ['미확인'].concat(Object.keys(F2).map(function (k) { return F2[k]; }))) +
+      sel('fs3', 'FS3 길게', ['미확인'].concat(Object.keys(F3).map(function (k) { return F3[k]; }))) +
+      '<p class="small mut">스위치 세 칸: 연주 안내 기준 · 미확인이면 Rig 설계값</p>' +
       sel('thr', 'THR-II 기종', ['미확인', 'THR10II', 'THR10II Wireless', 'THR30II Wireless']) +
       '<div class="field"><label for="env-thrFw">THR-II 펌웨어 (확인 방법 H-22)</label><input id="env-thrFw" data-env="thrFw" value="' + esc(e.thrFw || '') + '" placeholder="예: 1.50"><span class="small mut">누르지 말 것: TAP+USER MEMORY 1(업데이트 모드) · USER MEMORY 1+3+5(초기화)</span></div>' +
       sel('circle', 'Wireless 하부 원형 표식', ['미확인', '있음', '없음', '해당 없음']) +
@@ -5512,8 +5517,26 @@
   // Default order comes from data/songs.json (the same table as the docs); an edit on this phone is kept in
   // REC.perf[rig] and wins until "처음 순서로". The switch to press is recomputed from the rig's footswitch settings.
   function scenePos(n) { var m = /^([AB])([1-3]) /.exec(n || ''); return m ? { bank: m[1], pos: Number(m[2]) } : { bank: null, pos: null }; }
-  function actualFs(r) { var f = r.footswitch || {}; if (!REC.ui.devg) return f; var g = dvLoadG(); return { function: g.fn, fs2Hold: g.fs2, fs3Hold: g.fs3, actual: true }; }
-  function fsDiffers(r) { var f = r.footswitch || {}, g = actualFs(r); return !!g.actual && (f.function !== g.function || f.fs2Hold !== g.fs2Hold || f.fs3Hold !== g.fs3Hold); }
+  // v0.23.2 (U01): the switch settings the cues follow are the ones the person confirmed on the unit (home 장비 상태,
+  // REC.env.fsFn / fs2 / fs3; 미확인 or an unknown value = not confirmed), field by field, else the rig design.
+  // The virtual device's own Global Settings (REC.ui.devg) are for the virtual device only. src: 'user' when any field is confirmed.
+  function actualFs(r) {
+    var f = r.footswitch || {}, e = REC.env || {};
+    var fn = e.fsFn === 'On Release' || e.fsFn === 'On Press' ? e.fsFn : '', f2 = keyOf(F2, e.fs2) ? e.fs2 : '', f3 = keyOf(F3, e.fs3) ? e.fs3 : '';
+    var n = (fn ? 1 : 0) + (f2 ? 1 : 0) + (f3 ? 1 : 0);
+    return { function: fn || f.function, fs2Hold: f2 || f.fs2Hold, fs3Hold: f3 || f.fs3Hold, src: n ? 'user' : 'design', n: n };
+  }
+  function fsDiffers(r) { var f = r.footswitch || {}, g = actualFs(r); return g.src === 'user' && (f.function !== g.function || f.fs2Hold !== g.fs2Hold || f.fs3Hold !== g.fs3Hold); }
+  // Someone who had changed the virtual device's Global Settings saw the cues follow them before v0.23.2: the first stage
+  // after the change says once (REC.ui.fsnote) that the cues follow the design until the unit's settings are picked.
+  function fsNoteDue(r) {
+    if (PLAY.fsn) return true;
+    if (REC.ui.fsnote || !REC.ui.devg || actualFs(r).src !== 'design') return false;
+    var f = r.footswitch || {}, g = dvLoadG();
+    if (g.fn === f.function && g.fs2 === f.fs2Hold && g.fs3 === f.fs3Hold) return false;
+    REC.ui.fsnote = '1'; saveRec(); PLAY.fsn = true;
+    return true;
+  }
   function switchAct(r, prev, scene) {
     var a = scenePos(prev), b = scenePos(scene), fs = actualFs(r);
     if (scene === prev) return '유지';
@@ -5540,7 +5563,11 @@
     return '<div class="card"><div class="row" style="justify-content:space-between"><h3>구간·연주</h3>' + (pf.edited ? badge('이 휴대폰에서 고침', 'b-warn') : '') + '</div>' +
       (pf.generic ? '<p class="small mut">범용 Rig · Scene 순서</p>' : '<p class="small mut">' + esc(meta || '키·템포 미확인') + '</p>' + (p.src ? '<details class="src"><summary>출처</summary><p class="small mut">' + esc(p.src) + '</p></details>' : '')) +
       (p.note ? '<p class="small">' + esc(p.note) + '</p>' : '') +
-      (function () { var f = r.footswitch || {}, g = actualFs(r); return fsDiffers(r) ? '<div class="banner">스위치 안내 기준: 가상 기기 전역 설정 (' + esc(g.function + ', FS2 길게 ' + g.fs2Hold + ', FS3 길게 ' + g.fs3Hold) + ') · Rig 설계 가정 ' + esc([f.function, f.fs2Hold && 'FS2 길게 ' + f.fs2Hold, f.fs3Hold && 'FS3 길게 ' + f.fs3Hold].filter(Boolean).join(', ')) + '</div>' : ''; })() +
+      (function () {
+        var f = r.footswitch || {}, g = actualFs(r), d = [f.function, f.fs2Hold && 'FS2 길게 ' + f.fs2Hold, f.fs3Hold && 'FS3 길게 ' + f.fs3Hold].filter(Boolean).join(', ');
+        return fsDiffers(r) ? '<div class="banner">스위치 안내 기준: 내가 확인한 설정 (' + esc([g.function, g.fs2Hold && 'FS2 길게 ' + g.fs2Hold, g.fs3Hold && 'FS3 길게 ' + g.fs3Hold].filter(Boolean).join(', ')) + ')' +
+          (d ? ' · Rig 설계 가정 ' + esc(d) : '') + (g.n < 3 ? ' · 미확인 칸은 설계값' : '') + '</div>' : '';
+      })() +
       '<ol class="secs">' + pf.sections.map(function (x, i) {
         var pl = [x.play, x.pickup ? '픽업 ' + x.pickup : '', x.pedal].filter(Boolean).join(' · ');
         return '<li><span class="i">' + (i + 1) + '</span><span><span class="nm">' + esc(x.name) + '</span>' + (x.sub ? ' <span class="mut small">' + esc(x.sub) + '</span>' : '') + ' <span class="act">' + esc(/^(유지|Rig 불러온)/.test(x.act) ? x.act + ' · ' + x.scene : x.act + ' → ' + x.scene) + '</span>' +
@@ -5597,7 +5624,7 @@
     // bad: a bank change these switch settings cannot make (switchAct gave null): no switch is lit as the one to press
     var how = bad ? 'Bank ' + bk + '로 못 감 · FS2·FS3 길게 = Bank A/B (On Release) 필요 · 구간이나 설정 고치기' : idle ? '누르지 않음' : (fs === 'On Release' ? '뗄 때 전환 · 박자 앞에서 미리' : (fs === 'On Press' ? '밟는 순간 바뀜' : ''));
     // 6.4: which settings the advice follows sits with the advice, not in the one-line header
-    if (fsDiffers(r) && !idle) how += ' · 가상 기기 설정 (' + fs + ') 기준';
+    if (fsDiffers(r) && !idle) how += ' · 내가 확인한 설정 (' + fs + ') 기준';
     return '<div class="press' + (bad ? ' bad' : '') + '"><span class="fsr" aria-hidden="true">' + dots + '</span><span class="what"><b>' + esc(idle || bad ? act : act + ' → ' + x.scene) + '</b><span>' +
       esc((idle ? x.scene + ' · ' : (bad ? x.scene + ' · ' : 'Bank ' + scenePos(x.scene).bank + ' · ')) + how) + '</span></span></div>';
   }
@@ -5623,6 +5650,7 @@
       '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
       '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
       '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금' + (x.sub ? ' · ' + esc(x.sub) : '') + '</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
+      (fsNoteDue(r) ? '<div class="meta fsn">스위치 설정: 설계값 기준 · 장비 상태에서 내 기기 설정 고르기</div>' : '') +
       (x.play ? '<div class="play">' + esc(x.play) + '</div>' : '') + (meta ? '<div class="meta">' + meta + '</div>' : '') +
 '</div>' +
       '<div class="ctl"><div class="nxt">' + next + '</div>' +
@@ -5654,6 +5682,7 @@
     } catch (e) { PLAY.wlp = false; wakeNote(false); }
   }
   function stopPlay() {
+    PLAY.fsn = false; // the one-time switch-settings note (fsNoteDue) ends with this stage visit
     PLAY.wlt = (PLAY.wlt || 0) + 1; PLAY.wlp = false;
     if (PLAY.wl) { var l = PLAY.wl; PLAY.wl = null; try { l.release(); } catch (e) { /* gone */ } }
     clearInterval(PLAY.bt); PLAY.bt = null; PLAY.bk = '';
