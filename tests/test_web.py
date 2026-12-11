@@ -3686,7 +3686,8 @@ def w32_gpt(browser, kw, R):
     """GPT review of v0.23.0, V01/V02: an AI design is checked strictly before it is stored or written. An unknown
     block, a block outside the request's list, a scene that leaves a block slot out, an unknown tempo, control or
     pedal mode, and more pedal targets than the mode allows stop the file (no silent drop or default); "-" written
-    in a scene stays allowed and is shown. The repository rigs keep their hand list (w32 above).
+    in a scene stays allowed on a manual or auto-engage block and is shown (v0.23.2 V03: not on a block the scenes
+    switch). The repository rigs keep their hand list (w32 above).
     Round 2 (review of those fixes): a scene and a savedScene are required, the Off Pos option is written as matched,
     a pedal mode must be text, every error is listed in one pass, unknown settings/Advanced/io/scene path are errors."""
     ctx = browser.new_context(accept_downloads=True, **kw)
@@ -3783,8 +3784,10 @@ def w32_gpt(browser, kw, R):
     refused(copy(savedScene="toString"), "built-in name as savedScene", 'savedScene "toString"')
     refused(copy(expression={"mode": "Advanced", "pedals": {"A": {"targets": [{"slot": "constructor", "param": "Mix", "heel": 0, "toe": 100}]}}}),
             "built-in name as pedal target slot", "슬롯 constructor에 블록이 없음")
-    # "-" written in a scene stays allowed: saved, shown as kept, written as No Change (0)
+    # "-" written in a scene stays allowed: saved, shown as kept, written as No Change (0). v0.23.2 V03: only on a
+    # block the scenes do not switch (here manual); on a scene block it is an error (4a below)
     d = copy(rig="KEEP DASH")
+    d["blocks"][3]["control"] = "manual"
     d["scenes"]["A2 DRY"]["12"] = "-"
     page.fill("#aibox", json.dumps(d, ensure_ascii=False))
     page.click("[data-aicheck]")
@@ -3891,6 +3894,87 @@ def w32_gpt(browser, kw, R):
     go(page, "#send--HYSTERIA")
     sv = page.locator("#view details.snd").text_content()
     ok("입출력 Rig Vol 0 dB" in sv and "파일로 못 만듦" not in sv, "W32 GPT HYSTERIA: io labels stay on the hand list, the file is made")
+    # v0.23.2 4a, V03 (GPT counterexample, user decision 2026-12-11): in an AI design a block the scenes switch
+    # (control "scene" or none) is O or X in every scene, as the validator's E-R2. "-" was written as No Change and the
+    # block, Off in the saved scene, was saved with only a guess line. Reloaded first: the page still holds the tone
+    # removed from storage above
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#ai")
+    ok('"-"는 control "manual"' in page.input_value("#aireq"), "W32 GPT V03 the request says '-' is for blocks the scenes do not switch")
+    v03 = {"rig": "REVIEW", "path": "Straight", "tempo": {"mode": "Current"}, "blocks": [{"slot": 1, "block": "Amp", "params": {"Type": "65 Black SR"}, "control": "scene"}],
+           "scenes": {"A1 CLEAN": {"1": "-"}}, "savedScene": "A1 CLEAN"}
+    refused(v03, "4a V03 '-' on a scene block", 'Scene "A1 CLEAN" 슬롯 1: Scene으로 켜고 끄는 블록은 O 또는 X')
+    d = copy()
+    d["scenes"]["A2 DRY"]["12"] = "-"
+    refused(d, "4a '-' on a block without control", 'Scene "A2 DRY" 슬롯 12: Scene으로 켜고 끄는 블록은 O 또는 X')
+    # 4b: "-" on an auto-engage block stays allowed (the manual case is KEEP DASH above), written as No Change; a
+    # field given as null counts as left out
+    d = copy(rig="AUTO DASH")
+    d["blocks"].append({"slot": 2, "block": "Bud Wah", "control": "auto-engage", "params": {"Pedal": 50}, "settings": None, "advanced": None})
+    d["scenes"]["A1 CLEAN"]["2"] = "X"
+    d["scenes"]["A2 DRY"]["2"] = "-"
+    page.fill("#aibox", json.dumps(d, ensure_ascii=False))
+    page.click("[data-aicheck]")
+    page.wait_for_timeout(200)
+    ok(page.evaluate("location.hash").startswith("#ai--T"), "W32 GPT 4b '-' on an auto-engage block is accepted (%r)" % (page.inner_text("#aimsg")[:160] if page.locator("#aimsg").count() else ""))
+    if page.locator("[data-rigsave]").count():
+        with page.expect_download() as dl:
+            page.click("[data-rigsave]")
+        f = rig_open(open(dl.value.path(), encoding="utf-8").read())
+        ok([r[0] for r in f["scenes"][2]["rows"]][:2] == [1, 0] and [r[0] for r in f["scenes"][1]["rows"]][:2] == [1, 2],
+           "W32 GPT 4b A2 DRY auto-engage slot 2 written as No Change, A1 CLEAN as Off (%r)" % [r[0] for r in f["scenes"][2]["rows"]][:2])
+        page.click("[data-aidel]")
+        page.click("[data-aidel]")
+        page.wait_for_timeout(150)
+        go(page, "#ai")
+    # 4c, V04 (GPT counterexample): params given as a list was read as {} and the file made without its values; a
+    # params, settings or advanced field of the wrong shape is an error in an AI design (left out stays allowed)
+    v04 = json.loads(json.dumps(v03))
+    v04["blocks"][0]["params"] = []
+    v04["scenes"]["A1 CLEAN"]["1"] = "O"
+    refused(v04, "4c V04 params as a list", "슬롯 1 Amp: params는 객체여야 함")
+    d = copy()
+    d["blocks"][0]["settings"] = {"Sustain": 40}
+    d["blocks"][1]["advanced"] = [3]
+    d["blocks"][2]["params"] = "CabType 2x12"
+    m = refused(d, "4c settings, advanced, params of the wrong shape", "슬롯 1 Gray Comp: settings는 목록이어야 함",
+                "슬롯 6 Amp: advanced는 객체여야 함", "슬롯 7 Cab: params는 객체여야 함")
+    ok("고칠 것 3건" in m, "W32 GPT 4c three to fix (%r)" % m[:60])
+    # 4c: a repository design with the same shapes, and "-" on a scene block, keeps its file and lists them by hand
+    page.evaluate("""() => { var d = window.FLEX.rigfile.designs.YOU, by = {};
+        d.blocks.forEach(function (b) { by[b.slot] = b; });
+        by[6].params = []; by[4].settings = { Gain: 30 }; by[9].advanced = [1]; d.scenes['A2 DRIVE']['1'] = '-'; }""")
+    go(page, "#send--YOU")
+    sv = page.locator("#view details.snd").text_content()
+    ok("파일로 못 만듦" not in sv and not page.locator("[data-rigsave]").is_disabled()
+       and all(w in sv for w in ("슬롯 6 C2 Chorus: params는 객체여야 함", "슬롯 4 Amp: settings는 목록이어야 함", "슬롯 9 BBD Delay: advanced는 객체여야 함",
+                                 'Scene "A2 DRIVE" 슬롯 1: Scene으로 켜고 끄는 블록은 O 또는 X')),
+       "W32 GPT 4c a repository design keeps its file and lists the wrong shapes and the '-' by hand (%r)"
+       % [x for x in sv.split("\n") if "여야 함" in x or "O 또는 X" in x][:4])
+    page.reload()
+    page.wait_for_timeout(200)
+    # 4d: a tone stored before v0.23.2 with "-" on a scene block: the list and its page open without an error, the
+    # file button is off with the reason, and the save handler refuses it too
+    old = copy(rig="OLD DASH")
+    old["scenes"]["A2 DRY"]["12"] = "-"
+    page.evaluate("t => { localStorage.setItem('flexrig.aitones', JSON.stringify([t])); }",
+                  {"id": "Tdash", "name": "OLD DASH", "t": "2026-12-10T00:00", "d": old})
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#ai")
+    ok("OLD DASH" in page.inner_text("#view"), "W32 GPT 4d the stored tone is listed")
+    go(page, "#ai--Tdash")
+    v = page.inner_text("#view")
+    ok(page.locator("[data-rigsave]").is_disabled() and "파일로 못 만듦" in v and 'Scene "A2 DRY" 슬롯 12: Scene으로 켜고 끄는 블록은 O 또는 X' in v
+       and page.locator("#view table.tbl").count() == 1,
+       "W32 GPT 4d a stored tone with '-' on a scene block: page and scene table shown, file blocked with the reason (%r)" % v[:200])
+    n0 = len(dls)
+    page.evaluate("document.querySelector('[data-rigsave]').disabled = false")
+    page.click("[data-rigsave]")
+    page.wait_for_timeout(400)
+    ok(len(dls) == n0 and "파일로 못 만듦" in page.inner_text("#rigmsg"), "W32 GPT 4d the save handler refuses it (%d files, %r)" % (len(dls) - n0, page.inner_text("#rigmsg")))
+    page.evaluate("localStorage.removeItem('flexrig.aitones')")
     ok(not errs, "W32 GPT page errors: %s" % errs[:3])
     ctx.close()
 
