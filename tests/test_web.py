@@ -2106,6 +2106,123 @@ def w19_gpt(browser, kw):
     ok(not errs, "W19 GPT R2 page errors: %s" % errs[:3])
     ctx.close()
 
+    # ---- v0.23.2 (GPT review v0.2.0 T04-T06): malformed tempo, meter and tuning are refused (T05), a tempo written
+    # as text is taken as a number with a note, a score with fewer parts than the JSON's tracks is not drawn (T06),
+    # and the Scene line follows a play order edited after the tab was opened (T04)
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.set_default_timeout(8000)
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    load_keep()
+    # 3b T05 (the reviewer's file): tempo [120], meter [3.5, [4]], eight open strings with a fraction, all in one file
+    bar = {"measure": 1, "events": [{"duration_eighths": 8, "notes": [{"string": 1, "fret": 3}]}]}
+    ce5 = {"tempo_bpm": [120], "time_signature": [3.5, [4]], "tuning_high_to_low_midi": [64, 59, 55, 50, 45, 40, 35.5, 30], "tracks": {"lead": [bar]}}
+    refused("T05 reviewer's file", jbuf("ce5.json", ce5), "tempo_bpm은 20~400 숫자")
+    TS, TU = "time_signature 형식 오류", "tuning_high_to_low_midi는 6 또는 7개 정수(20~90)"
+    for label, key, val, want in (("T05 tempo [120]", "tempo_bpm", [120], "tempo_bpm은 20~400 숫자"),
+                                  ("T05 tempo true", "tempo_bpm", True, "tempo_bpm은 20~400 숫자"),
+                                  ("T05 tempo object", "tempo_bpm", {"bpm": 120}, "tempo_bpm은 20~400 숫자"),
+                                  ("T05 meter [3.5, [4]]", "time_signature", [3.5, [4]], TS),
+                                  ("T05 meter [4, [4]]", "time_signature", [4, [4]], TS),
+                                  ("T05 meter [3.5, 4]", "time_signature", [3.5, 4], TS),
+                                  ("T05 meter [4, true]", "time_signature", [4, True], TS),
+                                  ("T05 meter [4, 3]", "time_signature", [4, 3], TS),
+                                  ("T05 tuning 8 strings", "tuning_high_to_low_midi", [64, 59, 55, 50, 45, 40, 35, 30], TU),
+                                  ("T05 tuning with a fraction", "tuning_high_to_low_midi", [64, 59, 55, 50, 45, 40.5], TU),
+                                  ("T05 tuning 5 strings", "tuning_high_to_low_midi", [64, 59, 55, 50, 45], TU),
+                                  ("T05 tuning out of range", "tuning_high_to_low_midi", [64, 59, 55, 50, 45, 10], TU),
+                                  ("T05 tuning not a list", "tuning_high_to_low_midi", "EADGBE", TU)):
+        d = tab_sample(); d[key] = val
+        refused(label, jbuf("t05.json", d), want)
+    # 3c an older transcription's tempo written as text ("120"): taken, as the number 120, with a note
+    d = tab_sample(); d["tempo_bpm"] = "120"
+    load_keep()
+    safe_pick(jbuf("t05s.json", d))
+    try:
+        page.wait_for_function("() => !document.querySelector('.tp-m text.ch') || ![...document.querySelectorAll('.tp-m text.ch')].some(t => t.textContent === 'KEEP')", timeout=5000)
+    except Exception:
+        pass
+    page.wait_for_timeout(400)
+    msg = msg_now()
+    got = page.evaluate("""() => new Promise(res => { const rq = indexedDB.open('flexrig-files', 1); rq.onerror = () => res(null);
+      rq.onsuccess = () => { const g = rq.result.transaction('f').objectStore('f').get('YOU:json'); g.onsuccess = () => { rq.result.close(); res(g.result ? g.result.data.tempo_bpm : null); }; g.onerror = () => res(null); }; })""")
+    ok(page.locator(".tp-m").count() == 8 and "tempo_bpm 글자 → 숫자" in msg and "채보를 쓸 수 없음" not in msg and got == 120 and not isinstance(got, str),
+       "W19 GPT T05 tempo \"120\" taken as the number 120 with a note (%r, stored %r)" % (msg[:160], got))
+    # 3e seven open strings as seven whole numbers still load (seven lines); six do too
+    for label, tu, lines in (("7 strings", [64, 59, 55, 50, 45, 40, 35], 7), ("6 strings", [64, 59, 55, 50, 45, 38], 6)):
+        d = tab_sample(); d["tuning_high_to_low_midi"] = tu
+        safe_pick(jbuf("t05t.json", d))
+        try:
+            page.wait_for_function("n => { const s = document.querySelector('.tp-m'); return s && s.querySelectorAll('text.sn').length === n; }", arg=lines, timeout=5000)
+        except Exception:
+            pass
+        page.wait_for_timeout(300)
+        n = page.evaluate("() => { const s = document.querySelector('.tp-m'); return s ? s.querySelectorAll('text.sn').length : 0; }")
+        ok(n == lines and "채보를 쓸 수 없음" not in msg_now(), "W19 GPT T05 tuning of %s still loads (%d lines, %r)" % (label, n, msg_now()[:120]))
+    # 3d T06: a JSON of three tracks with a score of two parts: the score is not drawn over the wrong track, the simple
+    # tab and the reason instead
+    d3 = tab_sample(); d3["tracks"]["Bass"] = json.loads(json.dumps(d3["tracks"]["Rhythm"]))
+    safe_pick(zbuf("p3.zip", zipped([("s/sample_v0.2.0.json", d3), ("s/sample_v0.2.0.musicxml", tab_sample_xml())])))
+    page.wait_for_timeout(2500)
+    msg = msg_now()
+    ok(page.locator("#tpat").count() == 0 and page.locator(".tp-m").count() == 8 and "악보에 파트가 모자람 (JSON 3, 악보 2)" in msg,
+       "W19 GPT T06 a score with fewer parts than tracks is not used (%r)" % msg[:220])
+    # the same score with the two-track JSON is still drawn
+    safe_pick(zbuf("p2.zip", zipped([("s/sample_v0.2.0.json", tab_sample()), ("s/sample_v0.2.0.musicxml", tab_sample_xml())])))
+    drawn_at()
+    msg = msg_now()
+    ok(page.locator("#tpat .at-surface > *").count() > 0 and "파트가 모자람" not in msg, "W19 GPT T06 two tracks, two parts: the score is drawn (%r)" % msg[:160])
+    ok(not errs, "W19 GPT T05/T06 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 3a T04: the tab is open (Scene line from the song's bar ranges), the play order is edited on the rig page, back on
+    # the tab the Scene line follows the edit, not the line kept from before. Ten bars, one section each, so that the
+    # edited order (which keeps no bar ranges) still maps section by section.
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.set_default_timeout(8000)
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    ten = tab_sample()
+    for k in ten["tracks"]:
+        b8 = ten["tracks"][k]
+        ten["tracks"][k] = []
+        for i in range(10):
+            m = json.loads(json.dumps(b8[i % 8]))
+            m["measure"], m["section"] = i + 1, "S%d" % (i + 1)
+            ten["tracks"][k].append(m)
+    safe_pick(jbuf("ten.json", ten))
+    try:
+        page.wait_for_selector(".tp-m", timeout=5000)
+    except Exception:
+        pass
+    page.wait_for_timeout(300)
+    s0 = page.inner_text("#tpscene") if page.locator("#tpscene").count() else ""
+    ok("A1 CLEAN" in s0 and "벌스 1" in s0, "W19 GPT T04 Scene line from the song's bar ranges (%r)" % s0)
+    go(page, "#rig--YOU--cue")
+    page.locator('[data-secedit="0"]').click()
+    page.fill("#se-name", "고친 벌스")
+    page.select_option("#se-scene", "A3 LEAD")
+    page.locator("[data-secsave]").click()
+    page.wait_for_timeout(100)
+    go(page, "#tab--YOU")
+    try:
+        page.wait_for_selector(".tp-m", timeout=5000)
+    except Exception:
+        pass
+    page.wait_for_timeout(300)
+    s1 = page.inner_text("#tpscene") if page.locator("#tpscene").count() else ""
+    ok("A3 LEAD" in s1 and "고친 벌스" in s1 and "벌스 1" not in s1, "W19 GPT T04 Scene line follows the edited play order (%r, before %r)" % (s1, s0))
+    ok(not errs, "W19 GPT T04 page errors: %s" % errs[:3])
+    ctx.close()
+
 
 def w20(browser, kw):
     """v0.11.0 practice integration: Scene line from the rig's song sections, A-B loop from the settings, timeline strip
