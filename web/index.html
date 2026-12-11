@@ -1938,16 +1938,18 @@ window.FLEX = {"meta":{"version":"0.23.2","fwBase":"5.2.0","validator":"0.3.1","
     // 장비 상태 entries carry their change time in REC.ts ('env.<field>'): the newest is the last time the person read the unit
     var seen = Object.keys(REC.ts).filter(function (k) { return k.indexOf('env.') === 0; }).map(function (k) { return REC.ts[k]; }).sort().pop() || '';
     var real = '<section class="card" aria-labelledby="real-t"><h3 id="real-t">실제 기기</h3><p>기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함</p>' + remoteRow() +
-      '<p class="small mut">마지막 내가 확인: ' + (seen ? esc(localDay(seen)) : '없음') + '</p>' +
       '<p class="small mut">홈 화면 아이콘으로 연 매뉴얼에서는 리모컨이 안 뜰 수 있음 · Safari에서 열기</p>' +
-      (pend.length ? '<p class="links"><a href="' + H('diag', 'checks') + '">기기에서 확인할 것 ' + pend.length + '</a></p>' : '') + '</section>';
+      // one line for the record state, so the task tiles start on the first screen
+      '<p class="small mut">마지막 내가 확인: ' + (seen ? esc(localDay(seen)) : '없음') +
+      (pend.length ? ' · <a href="' + H('diag', 'checks') + '">기기에서 확인할 것 ' + pend.length + '</a>' : '') + '</p></section>';
     var G = [
-      ['톤 만들기', '설계 → 리모컨으로 반영', '#tone', 'cab'],
+      // one short line each (390 px): a longer one wrapped with a lone '·' at the line end
+      ['톤 만들기', '설계 → 리모컨 반영', '#tone', 'cab'],
       ['연습', 'TAB · 곡 구간', '#tab', 'song'],
-      ['레슨', '이펙터 · 지판 · 리듬 · 이론', '#learn', 'book'],
-      ['합주 준비', '리드 음량 · 볼륨 페달 · 세트리스트', H('rig', hr.id, 'pedal'), 'pedal'],
-      ['가상 기기', '조작 실습 · 실제 기기 아님', '#dev', 'fs'],
-      ['문제 해결', '무음 · 저역 · 점검 기록', '#diag', 'mute']
+      ['레슨', '이펙터 · 기타 이론', '#learn', 'book'],
+      ['합주 준비', '음량 · 볼륨 페달', H('rig', hr.id, 'pedal'), 'pedal'],
+      ['가상 기기', '실습용 · 기기 아님', '#dev', 'fs'],
+      ['문제 해결', '무음 · 저역 · 점검', '#diag', 'mute']
     ];
     var goals = '<h3 class="sech">작업</h3><nav class="goals" aria-label="작업">' + G.map(function (g) { return '<a href="' + g[2] + '">' + GICON[g[3]] + '<span class="gt"><b>' + esc(g[0]) + '</b><span>' + esc(g[1]) + '</span></span></a>'; }).join('') + '</nav>';
     var nowrig = '<h3 class="sech" id="nowrig-t">최근 곡 (설계)</h3><section class="hero nowrig" aria-labelledby="nowrig-t"><div class="hd"><div class="t"><small>' + esc(hr.artist || '범용 Rig') + '</small><b>' + esc(hr.title) + '</b></div><em>저장 Scene ' + esc(hr.savedScene || '—') + '</em></div>' +
@@ -6601,7 +6603,7 @@ window.FLEX = {"meta":{"version":"0.23.2","fwBase":"5.2.0","validator":"0.3.1","
     if (p[0] === 'item') return itemView(p[1] || '', p[2] || null);
     if (p[0] === 'trouble') return troubleView(p[1] || '');
     var sub = p[0] || 'string6';
-    var seg = '<div class="seg" role="group" aria-label="문제 해결 화면">' + [['string6', '6번 현'], ['checks', '실기 체크'], ['troubles', '문제 해결'], ['records', '기록']].map(function (x) {
+    var seg = '<div class="seg" role="group" aria-label="문제 해결 화면">' + [['string6', '6번 현'], ['checks', '실기 체크'], ['troubles', '증상별'], ['records', '기록']].map(function (x) {
       return '<button type="button" data-go="' + H('diag', x[0]) + '" aria-pressed="' + (x[0] === sub) + '">' + x[1] + '</button>';
     }).join('') + '</div>';
     var body = { string6: diagString6, checks: diagChecks, troubles: diagTroubles, records: diagRecords }[sub];

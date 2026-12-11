@@ -6960,14 +6960,23 @@ def w40_home(browser, kw):
     pend = card.locator('a[href="#diag--checks"]')
     ok(pend.count() == 1 and pend.inner_text().strip() == "기기에서 확인할 것 5", "W40 기기에서 확인할 것 5 opens the checks (%r)" % pend.all_inner_texts())
     # six task tiles, two columns
-    T = [["톤 만들기", "설계 → 리모컨으로 반영", "#tone"], ["연습", "TAB · 곡 구간", "#tab"], ["레슨", "이펙터 · 지판 · 리듬 · 이론", "#learn"],
-         ["합주 준비", "리드 음량 · 볼륨 페달 · 세트리스트", "#rig--LEMON--pedal"], ["가상 기기", "조작 실습 · 실제 기기 아님", "#dev"], ["문제 해결", "무음 · 저역 · 점검 기록", "#diag"]]
+    T = [["톤 만들기", "설계 → 리모컨 반영", "#tone"], ["연습", "TAB · 곡 구간", "#tab"], ["레슨", "이펙터 · 기타 이론", "#learn"],
+         ["합주 준비", "음량 · 볼륨 페달", "#rig--LEMON--pedal"], ["가상 기기", "실습용 · 기기 아님", "#dev"], ["문제 해결", "무음 · 저역 · 점검", "#diag"]]
     got = page.evaluate("""() => Array.from(document.querySelectorAll('#view .goals a')).map(a => [(a.querySelector('.gt b') || {}).textContent,
         (a.querySelector('.gt span') || {}).textContent, a.getAttribute('href'), !!a.querySelector('svg')])""")
     ok([g[:3] for g in got] == T, "W40 six task tiles in order: %r" % [g[:3] for g in got])
     ok(got and all(g[3] for g in got), "W40 every tile has its icon")
     cols = page.evaluate("() => { const g = document.querySelector('#view .goals'); return g ? getComputedStyle(g).gridTemplateColumns.split(' ').length : 0; }")
     ok(cols == 2, "W40 tiles in two columns at 390 px (%d)" % cols)
+    # each tile's line fits on one line at 390 px (no line ending in a lone '·'), and the first two rows sit above the
+    # tab bar on the first screen (390 x 844)
+    lines = page.evaluate("""() => Array.from(document.querySelectorAll('#view .goals .gt span')).map(s => {
+        const r = document.createRange(); r.selectNodeContents(s); return new Set(Array.from(r.getClientRects()).map(x => Math.round(x.top))).size; })""")
+    ok(lines and all(n == 1 for n in lines), "W40 tile lines are one line each at 390 px (%r)" % lines)
+    page.evaluate("() => window.scrollTo(0, 0)")
+    fold = page.evaluate("""() => { const t = document.querySelector('[data-tab="home"]').parentElement.getBoundingClientRect().top;
+        return [t, Array.from(document.querySelectorAll('#view .goals a')).slice(0, 4).map(a => Math.round(a.getBoundingClientRect().bottom))]; }""")
+    ok(fold[1] and max(fold[1]) <= fold[0], "W40 the first four task tiles are on the first screen above the tab bar (tab bar %r, tiles %r)" % (fold[0], fold[1]))
     # the old home blocks are gone
     old = ["#learn--tut--F01", "#dev--task--P01", "#dev--task--P08", "#dev--task--P06", "#dev--conn", "#send"]
     ok(not [h for h in old if page.locator('#view .goals a[href="%s"]' % h).count()], "W40 the 8 old tiles are gone")
@@ -7078,6 +7087,8 @@ def w40_home(browser, kw):
     ok(last is not None and last[0] == "DETAILS" and last[1] is False and (last[2] or "").strip() == "검증 표시", "W40 검증 표시 folded at the end of #diag (%r)" % last)
     ok(page.locator("#view > details:last-child").count() == 1 and "HARDWARE TEST REQUIRED" in page.inner_html("#view > details:last-child"), "W40 검증 표시 keeps its rows")
     ok(txt(page, "#view > h2") == "문제 해결", "W40 the 문제 해결 tab opens 문제 해결")
+    segs = page.evaluate("() => Array.from(document.querySelectorAll('#view .seg button, #view .seg a')).map(b => b.textContent.trim())")
+    ok(segs[:4] == ["6번 현", "실기 체크", "증상별", "기록"], "W40 the 문제 해결 page's own parts do not repeat its name (%r)" % segs)
     # every old tile target within two taps from home
     def tap(sel):
         if page.locator(sel).count():
