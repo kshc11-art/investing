@@ -123,10 +123,10 @@
   - K Drive는 리드 현악 선율의 가벼운 드라이브로 씀: 원곡 후렴의 강한 코드 스트로크는 리듬 기타 몫
   - A1은 v0.20.2까지의 A1 VERSE와 같은 상태 (이름만 바꿈)
 - 픽업 [추론]: 모든 Scene 넥 싱글 (아르페지오 톤 7, 현악 선율은 톤을 조금 줄여 부드럽게)
-- 익스프레션: Advanced, A = Volume > Volume (Heel 0 → Toe 100), 곡 시작 볼륨 스웰·음량 조절
+- 익스프레션: Advanced, A = Volume > Volume (Heel 40 → Toe 100, v0.23.2: 예전 Heel 0), 볼륨 스웰·음량 조절
   - Advanced를 쓰는 이유: Classic은 토 스위치가 Volume 블록을 바이패스해 Scene의 O 지정과 충돌할 수 있음 [공식 동작 기반 추론]
   - Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = **Off** (On이면 힐 위치에서 튜너 화면이 열려 FS2·FS3 기능이 바뀜) [공식]
-  - 곡 시작 전 페달을 토 쪽으로 두기 (힐이면 소리가 나지 않음) [추론]
+  - 곡 시작 전 페달을 토 쪽으로 두기 (힐 40 %에서도 소리가 남, 무음은 기기 볼륨·튜너·기타 볼륨)
 - 변형 Rig「LEMON-DT」(쓰지 않음, 1.2 참조): 같은 구성에 Drop Tune을 모든 Scene에서 O (rigs/LEMON-DT.rigdesign.json)
   - 기기 청취: 벌스·후렴까지 신스처럼 들림 [실기확인 사용자] · 줄을 Eb로 내리지 못할 때만
 <!-- BEGIN GENERATED rigdiff:LEMON:LEMON-DT -->

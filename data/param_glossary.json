@@ -3033,7 +3033,7 @@
       "Palace OD Type OD 35: 후렴·간주·아웃트로만 (A2·A3), 벌스 A1은 깨끗한 클린",
       "Volume → Vibrato(A1만) → Graphic EQ +1 dB(A3만) → TAPE ECHO(Wow 15): 로파이 흔들림은 벌스에만",
       "끝 PARA EQ 4번 밴드 12dB 4.5 kHz: 원곡의 어두운 고역 (H-05)",
-      "EXP Advanced: A = 볼륨 0→100, 토 스위치 B = Vibrato Depth 25→60 (v0.21.7)"
+      "EXP Advanced: A = 볼륨 40→100 (v0.23.2, 예전 0→100), 토 스위치 B = Vibrato Depth 25→60 (v0.21.7)"
      ],
      "flow": {
       "pre": [
