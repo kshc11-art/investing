@@ -7011,8 +7011,17 @@ def w40_home(browser, kw):
     tb = page.evaluate("""() => { const b = document.querySelector('#view .banner'), c = document.querySelector('#view section[aria-labelledby=real-t]');
         return b && c ? [b.getBoundingClientRect().top, c.getBoundingClientRect().top] : null; }""")
     ok(tb is not None and tb[0] < tb[1], "W40 the THR-II safety banner stays first (%r)" % tb)
-    day = page.evaluate("() => window.FLEXAPP.REC().ts['env.thr'].slice(0, 10)")
+    day = page.evaluate("() => { const d = new Date(window.FLEXAPP.REC().ts['env.thr'].replace(' ', 'T') + 'Z'); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }")
     ok("마지막 내가 확인: " + day in txt(page, "#view section[aria-labelledby=real-t]"), "W40 마지막 내가 확인 shows the 장비 상태 date (%s)" % day)
+    # record times are UTC (stamp()); the line shows the phone's own date: 20:00 UTC on the 10th is the 11th in Seoul
+    ctx2 = browser.new_context(timezone_id="Asia/Seoul", **kw)
+    ctx2.add_init_script("localStorage.setItem('flexrig.v3', JSON.stringify({v: 3, env: {fw: '5.2.0'}, ts: {'env.fw': '2026-12-10 20:00:00'}}))")
+    p2 = ctx2.new_page()
+    p2.goto(URL)
+    p2.wait_for_timeout(200)
+    t2 = txt(p2, "#view section[aria-labelledby=real-t]")
+    ok("마지막 내가 확인: 2026-12-11" in t2, "W40 마지막 내가 확인 in the phone's time zone (%r)" % t2[-120:])
+    ctx2.close()
     # 합주 준비 follows the rig in use
     go(page, "#rig--YOU")
     go(page, "#home")

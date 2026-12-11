@@ -525,6 +525,12 @@
   function homeRig() { return RIG[REC.ui.rig] || RIG[((D.setlist || [])[0] || {}).rig] || D.rigs[0]; }
   // the phone remote (Safari userscript on the device address, #remote) is the only part that talks to the unit
   var REMOTEURL = 'http://headrushflexprime.local/api/v1';
+  // a record time (UTC, from stamp()) as this phone's own date
+  function localDay(t) {
+    var d = new Date(String(t).replace(' ', 'T') + 'Z');
+    function p2(n) { return (n < 10 ? '0' : '') + n; }
+    return isNaN(d.getTime()) ? String(t).slice(0, 10) : d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  }
   function remoteRow() { return '<div class="row" style="margin:0 0 10px"><a class="btn pri" href="' + REMOTEURL + '">리모컨 열기</a><a class="btn" href="#remote">설정 방법</a></div>'; }
   // moved from home in v0.24.0: the next first-use tutorial (top of 레슨) and the quick settings
   function nextCue() {
@@ -578,7 +584,7 @@
     // 장비 상태 entries carry their change time in REC.ts ('env.<field>'): the newest is the last time the person read the unit
     var seen = Object.keys(REC.ts).filter(function (k) { return k.indexOf('env.') === 0; }).map(function (k) { return REC.ts[k]; }).sort().pop() || '';
     var real = '<section class="card" aria-labelledby="real-t"><h3 id="real-t">실제 기기</h3><p>기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함</p>' + remoteRow() +
-      '<p class="small mut">마지막 내가 확인: ' + (seen ? esc(seen.slice(0, 10)) : '없음') + '</p>' +
+      '<p class="small mut">마지막 내가 확인: ' + (seen ? esc(localDay(seen)) : '없음') + '</p>' +
       '<p class="small mut">홈 화면 아이콘으로 연 매뉴얼에서는 리모컨이 안 뜰 수 있음 · Safari에서 열기</p>' +
       (pend.length ? '<p class="links"><a href="' + H('diag', 'checks') + '">기기에서 확인할 것 ' + pend.length + '</a></p>' : '') + '</section>';
     var G = [
