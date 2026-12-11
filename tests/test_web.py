@@ -1267,13 +1267,15 @@ def w14(browser, kw, R):
     dvc(page, "dvimp")
     d = dv(page)
     ok(d["cur"]["name"].endswith("(가져옴)") and d["cur"]["slots"][0] is None, "C13 pasted virtual rig imported as a new rig")
-    # C18: the stage cue follows the global settings put into the virtual device, and says so
+    # C18 (rule changed in v0.23.2, GPT review v0.2.0 U01): the virtual device's global settings stay with the virtual
+    # device; the rig's cues follow the design until the unit's own settings are picked in 장비 상태 (W30 U01)
     go(page, "#dev--HYSTERIA")
     dvc(page, "menu")
     dvc(page, "menugo", "global")
     dvc(page, "gset", "fs2", "Looper")
     go(page, "#rig--HYSTERIA--cue")
-    ok(page.locator("#view .banner").count() >= 1 and "가상 기기" in page.inner_text("#view"), "C18 cue warns that the switches follow the device's FS2 hold = Looper")
+    v = page.inner_text("#view")
+    ok("스위치 안내 기준" not in v and "FS2 길게 Looper" not in v, "C18 virtual FS2 hold = Looper does not change the rig's cues (%r)" % v[v.find("스위치"):][:120])
     go(page, "#dev--HYSTERIA")
     ok(dv(page)["ui"]["scr"] == "global", "the device is still on Global Settings after the detour")
     dvc(page, "gset", "fs2", "Bank A/B")
