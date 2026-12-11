@@ -123,10 +123,10 @@
   - K Drive는 리드 현악 선율의 가벼운 드라이브로 씀: 원곡 후렴의 강한 코드 스트로크는 리듬 기타 몫
   - A1은 v0.20.2까지의 A1 VERSE와 같은 상태 (이름만 바꿈)
 - 픽업 [추론]: 모든 Scene 넥 싱글 (아르페지오 톤 7, 현악 선율은 톤을 조금 줄여 부드럽게)
-- 익스프레션: Advanced, A = Volume > Volume (Heel 0 → Toe 100), 곡 시작 볼륨 스웰·음량 조절
+- 익스프레션: Advanced, A = Volume > Volume (Heel 40 → Toe 100, v0.23.2: 예전 Heel 0), 볼륨 스웰·음량 조절
   - Advanced를 쓰는 이유: Classic은 토 스위치가 Volume 블록을 바이패스해 Scene의 O 지정과 충돌할 수 있음 [공식 동작 기반 추론]
   - Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = **Off** (On이면 힐 위치에서 튜너 화면이 열려 FS2·FS3 기능이 바뀜) [공식]
-  - 곡 시작 전 페달을 토 쪽으로 두기 (힐이면 소리가 나지 않음) [추론]
+  - 곡 시작 전 페달을 토 쪽으로 두기 (힐 40 %에서도 소리가 남, 무음은 기기 볼륨·튜너·기타 볼륨)
 - 변형 Rig「LEMON-DT」(쓰지 않음, 1.2 참조): 같은 구성에 Drop Tune을 모든 Scene에서 O (rigs/LEMON-DT.rigdesign.json)
   - 기기 청취: 벌스·후렴까지 신스처럼 들림 [실기확인 사용자] · 줄을 Eb로 내리지 못할 때만
 <!-- BEGIN GENERATED rigdiff:LEMON:LEMON-DT -->
@@ -147,7 +147,7 @@
 
 - v0.21.0: 두 기타 편곡에서 현악 선율은 리드가 **A2 LEAD**로 맡음 (후렴 1·2·3, 프리코러스 2는 m46부터), 브리지 바이올린 솔로는 **A3 SOLO**
   - 리드 톤: Gray Comp와 K Drive(가벼운 드라이브)로 음을 길게, Stereo Doubler로 좌우 폭, Tape Echo 1/8과 STR-HALL 홀
-  - 연주법: 옥타브 주법 (4·2번 줄, 3·1번 줄: 아래 음을 누른 손가락으로 가운데 줄 막기), 레가토, 왼손 비브라토 · 긴 음은 EXP A로 스웰 (Autoswell 대신)
+  - 연주법: 옥타브 주법 (4·2번 줄, 3·1번 줄: 아래 음을 누른 손가락으로 가운데 줄 막기), 레가토, 왼손 비브라토 · 긴 음은 EXP A로 스웰 (Autoswell 대신, v0.23.2부터 힐 40 %라 무음부터는 기타 볼륨)
   - A3 SOLO는 A2에 AIR Reverb를 더한 것: 원곡 브리지 솔로(m68~77)는 베이스·드럼이 빠져 공간이 드러남 → 음량은 올리지 않음
 - 원곡 측정 (사용자 영상 음원을 BS-Roformer SW로 분리, 2026-12-08)
   - 현악: 좌우 상관 0.4, Side/Mid −3.5 dB (넓음)
@@ -163,19 +163,19 @@
 
 | 순서 | 구간 | 스위치 → Scene | 코드 (소리) | LEMON-DT 손 모양 | 연주 · 픽업 · 페달 |
 |---|---|---|---|---|---|
-| 1 | 인트로 · m1~5 · 0:00 | Rig 불러온 상태 그대로 → A1 ARP | G#m F# / E B / E B / Ddim7 D# (vi V / IV I / IV I / ♭iii°7 III) | Am G / F C / F C / D#dim7 E | 리드는 쉼: 피아노와 노래뿐 · 리듬 기타가 피아노 코드와 근음 · 픽업 넥 · EXP A 토 끝 (힐이면 무음) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 1 | 인트로 · m1~5 · 0:00 | Rig 불러온 상태 그대로 → A1 ARP | G#m F# / E B / E B / Ddim7 D# (vi V / IV I / IV I / ♭iii°7 III) | Am G / F C / F C / D#dim7 E | 리드는 쉼: 피아노와 노래뿐 · 리듬 기타가 피아노 코드와 근음 · 픽업 넥 · EXP A 토 끝 (힐 40 %) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 2 | 테마 · m6~10 · 0:12 | 유지 (A1 ARP) | G#m F# / E B / E B / F# B / (쉼) (vi V / IV I / IV I / V I) | Am G / F C / F C / G C / (쉼) | 고음 아르페지오 (1~3번 줄 12~17프렛), 렛 링 · m10은 모두 쉼 · 픽업 넥 (톤 7) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 3 | 벌스 1 · m11~18 · 0:26 | 유지 (A1 ARP) | G#m F# / E B / E B / Ddim7 D# / G#m F# / E B / E B / D# G#m (vi V / IV I / IV I / ♭iii°7 III / … / III vi) | Am G / F C / F C / D#dim7 E / Am G / F C / F C / E Am | 테마와 같은 고음 아르페지오 · 리듬은 저음 아르페지오 · 픽업 넥 (톤 7) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 4 | 프리코러스 1 · m19~22 · 0:48 | 유지 (A1 ARP) | C#m G#m / F# B / C#m G#m / C#m F# (ii vi / V I / ii vi / ii V) | Dm Am / G C / Dm Am / Dm G | 리드는 쉼 · m22 끝에서 FS2 준비 (리듬은 3박 뮤트 스트로크부터 드라이브) · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
-| 5 | 후렴 1 · m23~32 · 0:59 | FS2 → A2 LEAD | E B / F# G#m / E B / F# D#7 / E B / A#ø D# G#m / C#m G#m / E F# Fø / C#m G#m / E F# B (IV I / V vi / IV I / V III7 / …) | F C / G Am / F C / G E7 / F C / Bø E Am / Dm Am / F G F#ø / Dm Am / F G C | 현악 선율을 한 옥타브 아래로: 옥타브 주법 (4·2번 줄, 3·1번 줄), m23 첫 음은 1번 줄 15프렛만 · 긴 음은 EXP A로 스웰 · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 5 | 후렴 1 · m23~32 · 0:59 | FS2 → A2 LEAD | E B / F# G#m / E B / F# D#7 / E B / A#ø D# G#m / C#m G#m / E F# Fø / C#m G#m / E F# B (IV I / V vi / IV I / V III7 / …) | F C / G Am / F C / G E7 / F C / Bø E Am / Dm Am / F G F#ø / Dm Am / F G C | 현악 선율을 한 옥타브 아래로: 옥타브 주법 (4·2번 줄, 3·1번 줄), m23 첫 음은 1번 줄 15프렛만 · 긴 음은 EXP A로 스웰 (힐 40 %부터 · 무음부터는 기타 볼륨) · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 6 | 간주 · m33~36 · 1:26 | FS1 → A1 ARP | G#m F# / E B / E B / Ddim7 D# (vi V / IV I / IV I / ♭iii°7 III) | Am G / F C / F C / D#dim7 E | 고음 아르페지오 (원곡도 기타 아르페지오와 피아노, 현악 없음) · 픽업 넥 (톤 7) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 7 | 벌스 2 · m37~44 · 1:37 | 유지 (A1 ARP) | G#m F# / E B / E B / Ddim7 D# / G#m F# / E B / E B / D# G#m (vi V / IV I / IV I / ♭iii°7 III / … / III vi) | Am G / F C / F C / D#dim7 E / Am G / F C / F C / E Am | 벌스 1과 같음 · 픽업 넥 (톤 7) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 8 | 프리코러스 2 · m45~48 · 2:00 | FS2 → A2 LEAD | C#m G#m / F# B / C#m G#m / C#m F# (ii vi / V I / ii vi / ii V) | Dm Am / G C / Dm Am / Dm G | m45에서 FS2 · 현악 선율은 m46 3박부터 (원곡도 여기서 현악이 들어옴) · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 9 | 후렴 2 · m49~59 · 2:11 | 유지 (A2 LEAD) | E B / F# G#m / E B / F# D#7 / E B / A#ø D# G#m / C#m G#m / E F# Fø / C#m G#m / E F# B / B D# (IV I / V vi / … / I III) | F C / G Am / F C / G E7 / F C / Bø E Am / Dm Am / F G F#ø / Dm Am / F G C / C E | 후렴 1과 같은 현악 선율, 한 마디 더 붙고 바로 브리지 · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 10 | 브리지 앞 · m60~67 · 2:41 · A♭장조 | 유지 (A2 LEAD) | Fm D♭ / E♭ A♭ / D♭ A♭ / E♭ A♭ ×2 (vi IV / V I / IV I / V I) | F#m D / E A / D A / E A ×2 | 피아노 윗음 E♭4를 3박마다 (1번 줄 개방현, m60·m64는 쉼) · 딜레이로 길게 · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
-| 11 | 브리지 솔로 · m68~77 · 3:03 | FS3 → A3 SOLO | Fm D♭ / E♭ A♭ / D♭ A♭ / E♭ A♭ / … / G♭ / (현악) (vi IV / V I / … / ♭VII) | F#m D / E A / D A / E A / … / G / (현악) | 바이올린 솔로 · 원곡은 베이스·드럼이 빠지는 구간이라 음량을 올리지 않음 · m76~77은 윗음만 (아랫줄은 리듬) · 픽업 넥 · 긴 음은 EXP A로 스웰 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 11 | 브리지 솔로 · m68~77 · 3:03 | FS3 → A3 SOLO | Fm D♭ / E♭ A♭ / D♭ A♭ / E♭ A♭ / … / G♭ / (현악) (vi IV / V I / … / ♭VII) | F#m D / E A / D A / E A / … / G / (현악) | 바이올린 솔로 · 원곡은 베이스·드럼이 빠지는 구간이라 음량을 올리지 않음 · m76~77은 윗음만 (아랫줄은 리듬) · 픽업 넥 · 긴 음은 EXP A로 스웰 (힐 40 %부터 · 무음부터는 기타 볼륨) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 12 | 후렴 3 · m78~89 · 3:31 | FS2 → A2 LEAD | E B / F# G#m / E B / F# D#7 / E B / A#ø D# G#m / C#m G#m / E F# Fø / C#m G#m / E F# B / C#m G#m / E F# (IV I / V vi / … / IV V) | F C / G Am / F C / G E7 / F C / Bø E Am / Dm Am / F G F#ø / Dm Am / F G C / Dm Am / F G | 후렴 1과 같은 현악 선율 · m89는 2/4 · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
-| 13 | 아웃트로 · m90~92 · 4:02 | FS1 → A1 ARP | E (IV) | F | 고음 아르페지오로 끝, 마지막 음을 길게 · 픽업 넥 · 끝 음에서 EXP A를 힐 쪽으로 천천히 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 13 | 아웃트로 · m90~92 · 4:02 | FS1 → A1 ARP | E (IV) | F | 고음 아르페지오로 끝, 마지막 음을 길게 · 픽업 넥 · 끝 음에서 EXP A를 힐 쪽으로 천천히 (40 %까지 · 무음까지는 기타 볼륨) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 
 - LEMON-DT: Drop Tune Down 1: 소리는 B장조, 손은 반음 위 모양(C장조·브리지 A장조)으로 연주 · 아래 코드는 손 모양
 <!-- END GENERATED perform:LEMON -->
@@ -225,7 +225,7 @@
 | 기타 장비 | 확인 못 함 (v0.21.1 다시 찾아도 공개 자료 없음) → 원곡 분리 음원을 재서 맞춤 (2.5) | [확인불가] |
 
 - 이 곡은 근거 자료가 거의 없어 **장르 일반형 설계**로 시작, 사용자 청취 확인 후 v0.2.x에서 수정
-- v0.21.1: 원곡을 분리해 구간마다 기타 음량·찌그러짐·밝기·좌우를 잼 → 앰프 Treble 55 → 45, 마이크 축 밖(Off), 목표 음량 A2 +2 dB·A3 +5 dB, Scene별 목표 음색 (2.5)
+- v0.21.1: 원곡을 분리해 구간마다 기타 음량·찌그러짐·밝기·좌우를 잼 → 앰프 Treble 55 → 45, 마이크 축 밖(Off), 목표 음량 A2 +2 dB·A3 +5 dB(v0.23.2 합주에서 커서 A3 +3 dB), Scene별 목표 음색 (2.5)
 - v0.21.3: 드라이브는 앰프 B(82 LEAD 800)로, Scene마다 앰프 A/B 선택, 페달 A = 볼륨 (2.3)
 - 사용자 파트: 메인·리드 기타 (2026-11-28 확인) → A3 LEAD가 핵심 Scene, 간주는 앞 A1·뒤 A2 (v0.21.6 Bank A만)
 - 채보(S109, v0.1.9) 반영 (2026-11-30): BPM·키·구간·마디·코드·리드 구간 확인, 채보 안에서도 재검토 표시인 곳: 23–26·51–54(트레몰로 바 딥, MBC-1은 바 없음), 32–36(붙임줄·슬라이드), 69–70(하모닉스·딥), 71–78(솔로 음 길이·줄·벤드), 85–86(벤드 유지)
@@ -246,7 +246,7 @@
 | 5 | Cab: 2X12 AC BLUE | Scene | Vox 2x12 하나를 A·B가 같이 씀 (캐비닛까지 바꾸면 Doubling이 두 블록에 함께 걸리는지 HY-06 확인 필요), 마이크 축 밖 | OnAxis Off, Mic DYN 57 |
 | 6 | C2 Chorus (Boss® CE-2 Chorus) | Scene | 클린 반짝임·간주 앞 넓은 공간 (A1) | Sync Off, Rate 0.8, Depth 30 |
 | 7 | Volume (HeadRush® Original) | Scene | 볼륨 페달 (EXP A) · 딜레이·리버브 앞이라 줄여도 잔향 유지 | 기본값 |
-| 8 | Graphic EQ (Avid® Custom Graphic EQ (Eleven Rack)) | Scene | 리드 음량 | 프리셋 LEAD+3 |
+| 8 | Graphic EQ (Avid® Custom Graphic EQ (Eleven Rack)) | Scene | 리드 음량 | 프리셋 LEAD+3 (변경: Gain 1) |
 | 9 | BBD Delay (EHX® Deluxe Memory Man) | Scene | 솔로 (A3) | Mode MOD, Sync On, Delay_Synced 3/16, Feedback 30, Mix 18, Tails On |
 | 10 | AIR Reverb (Pro Tools® AIR Reverb (Plug-in)) | Scene | 공간 | Mode Room, Mix 15, Tails On |
 | 11 | Para EQ (Avid® Custom Parametric EQ (Eleven Rack)) | Scene | THR 보정 | 프리셋 ROOM-THR |
@@ -272,12 +272,12 @@
 | 10 AIR Reverb | O | O | O |
 | 11 Para EQ ROOM-THR | O | O | O |
 | Doubling Switch | A | B | B |
-| 목표 음량 (A1 CLEAN 대비, 목표값) | 0 dB | +2 dB | +5 dB |
+| 목표 음량 (A1 CLEAN 대비, 목표값) | 0 dB | +2 dB | +3 dB |
 
 - 목표 음량은 **목표값**이며 측정값이 아님 → 실측은 웹 매뉴얼 Rig 화면에 기록 (허용 ±1 dB) [추론]
 <!-- END GENERATED rig:YOU:scenes -->
 
-- 익스프레션 (v0.21.3): Advanced, **A = 볼륨**(7 Volume, 힐 0 = 무음), 토 스위치 **B = 엔딩 공간**(AIR Reverb Mix 15→40 + BBD Delay Mix 18→30, 16 문서 #1 변형)
+- 익스프레션 (v0.21.3): Advanced, **A = 볼륨**(7 Volume, v0.23.2부터 힐 40 % · 무음은 기기 볼륨 또는 튜너), 토 스위치 **B = 엔딩 공간**(AIR Reverb Mix 15→40 + BBD Delay Mix 18→30, 16 문서 #1 변형)
   - Advanced에서 B로 넘기면 A의 볼륨은 최대로 남음 [공식] → 끝 음에서만 B로. 반대로 B를 쓴 뒤 A로 돌아오면 리버브·딜레이가 최대로 남으므로 곡 중간(간주 등)에서는 B를 쓰지 않음
   - B의 힐 값 = 블록 기본값(15·18) → 페달을 뒤로 두어도 Scene 표의 소리 유지
   - Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off (On이면 힐에서 튜너가 열림)
@@ -314,7 +314,7 @@
 | 6 | 후렴 2 · 45–54 · 1:37 | 유지 (A2 DRIVE) | E♭ B♭m / A♭ A♭m / E♭ B♭ / A♭ A♭m / E♭ B♭m / A♭ A♭m / Gm / A♭ / Gm / A♭m | 후렴 1보다 2마디 짧고 A♭m에서 바로 간주 · 51–54마디 바 딥(위와 같음) · 끝 마디에서 FS1 준비 (간주 앞은 클린) · 픽업 브릿지 [사용자 채보 v0.1.9] |
 | 7 | 간주 앞 · 55–62 · 1:59 | FS1 → A1 CLEAN | E♭ / B♭m / A♭ / A♭m (2마디씩) (I / v / IV / iv) | 리드가 가장 바쁜 구간의 앞 절반: 원곡은 거의 클린(배음 밀도 −40 dB)에 좌우가 넓음 → 클린 + 코러스 · 음량은 벌스보다 약 2 dB 큼 [측정] · 픽업 넥 · EXP A = 볼륨 [사용자 채보 v0.1.9] + [분리 음원 측정, v0.21.6] |
 | 8 | 간주 뒤 · 63–70 · 2:16 | FS2 → A2 DRIVE | E♭ / B♭m / A♭ / A♭m (2마디씩) (I / v / IV / iv) | 원곡은 여기서 드라이브가 들어옴(배음 밀도 −22 dB, 후렴과 비슷), 음량은 솔로보다 약 5 dB 작음 → 기타 볼륨 8 정도 · 69–70마디 7프렛 자연 하모닉스(1·2번 줄) [측정 + 채보] · 픽업 브릿지 [사용자 채보 v0.1.9] + [분리 음원 측정, v0.21.6] |
-| 9 | 솔로 · 71–78 · 2:33 | FS3 → A3 LEAD | E♭ / B♭m / A♭ (2마디씩) / A♭m / B♭m B D♭ | 앰프 B 드라이브 + 부스트로 강하게, A1 대비 +5 dB, 간주 뒤보다 약 5 dB 큼 (원곡 솔로가 후렴보다 약 3.5 dB 큼, 가운데·고른 서스테인) · BBD 3/16 잔향 · 음 길이·줄 위치·벤드·레가토는 채보도 재검토 표시 → 원곡을 들으며 맞추기 · 픽업 브릿지 [사용자 채보 v0.1.9] |
+| 9 | 솔로 · 71–78 · 2:33 | FS3 → A3 LEAD | E♭ / B♭m / A♭ (2마디씩) / A♭m / B♭m B D♭ | 앰프 B 드라이브 + 부스트로 강하게, A1 대비 +3 dB (원곡 솔로는 간주 뒤보다 약 5 dB, 후렴보다 약 3.5 dB 큼, 가운데·고른 서스테인) · BBD 3/16 잔향 · 음 길이·줄 위치·벤드·레가토는 채보도 재검토 표시 → 원곡을 들으며 맞추기 · 픽업 브릿지 [사용자 채보 v0.1.9] |
 | 10 | 훅·끝 · 79–96 · 2:51 | FS2 → A2 DRIVE | E♭ / B♭m / A♭ / A♭m (2마디씩) ×2 → D♭ D / E♭ | 리듬이 가장 촘촘(120음) · 85–86마디 리드 벤드 유지·비브라토 · 마지막 E♭을 길게 · 끝 음에서 토 스위치로 페달 B → 리버브·딜레이를 늘림 · 픽업 브릿지 [사용자 채보 v0.1.9] |
 <!-- END GENERATED perform:YOU -->
 
@@ -341,7 +341,7 @@
   - 찌그러짐 순서: 벌스·간주 앞(클린) < 프리코러스 < 후렴·간주 뒤·솔로 < 훅
   - 간주는 63마디(2:16)에서 클린 → 드라이브로 바뀜 (v0.21.6에서 반으로 나눠 잼, 이전 30초 평균 −31 dB는 두 소리를 섞은 값) → B1 AMBI를 없애고 간주 앞 A1, 간주 뒤 A2, 솔로 A3: **Bank A 스위치 3개로 곡 전체** (GPT 검토의 "Bank B 없이" 제안, 2:16 경계도 GPT 구간 표와 같음)
   - 프리코러스는 후렴보다 덜 찌그러짐 → A2 그대로 두고 기타 볼륨을 7~8로 줄이거나 약하게 침 [추론]
-  - 음량: 후렴이 벌스보다 약 5 dB, 솔로가 후렴보다 약 3.5 dB 큼 → 벌스를 약하게 치는 몫을 빼고 Scene 목표를 A2 +2 dB, A3 +5 dB로 [추론]
+  - 음량: 후렴이 벌스보다 약 5 dB, 솔로가 후렴보다 약 3.5 dB 큼 → 벌스를 약하게 치는 몫을 빼고 Scene 목표를 A2 +2 dB, A3 +5 dB로 [추론] → v0.23.2 합주에서 리드가 너무 커서 A3 +3 dB (8 Graphic EQ Gain 3 → 1)
   - 솔로는 가운데(상관 0.69)에 있고 음량 흔들림이 0.7 dB로 매우 고름 → 컴프와 드라이브로 서스테인을 길게
   - 고역: 모든 구간에서 4~5 kHz가 중역(250 Hz~2 kHz 중앙값)보다 6~17 dB 낮음 → 밝은 AC Top Boost에서 Treble을 줄이고 마이크를 축 밖으로 [추론]
   - 벌스는 저역(100~315 Hz)이 중역보다 10~13 dB 큼: 두 기타가 저음 줄을 섞은 아르페지오를 침(벌스 1에는 베이스가 거의 없음) → 톤보다 연주 음 차이
@@ -443,7 +443,7 @@
 - v0.21.7 (GPT ANNIE v0.2.0 중 맞는 것): 볼륨 페달(6 Volume) 추가, Octaves Up 뺌, 비브라토는 A1에만 (간주 흔들림이 후렴과 같은 위아래 18 cents), A3 DREAM 음량 +1 dB는 8 Graphic EQ (A2·A3이 같은 Palace OD를 써서)
 - 사용자 파트: 메인·리드 기타 → 원곡 메인 기타 리프·선율 중심 (BPM 74·키 F는 3.1 출처 기준, 청취 확인)
 - 픽업: 넥 싱글코일 (원 기타가 Telecaster 계열이라 싱글코일 질감에 가까움 [추론])
-- 익스프레션 (v0.21.7): Advanced, **A = 볼륨**(6 Volume, 힐 0 = 무음, LEMON·YOU와 같음), 토 스위치 **B = Vibrato > Depth** (25 → 60 %, A1에서만 들림)
+- 익스프레션 (v0.21.7): Advanced, **A = 볼륨**(6 Volume, v0.23.2부터 힐 40 %, LEMON·YOU와 같음), 토 스위치 **B = Vibrato > Depth** (25 → 60 %, A1에서만 들림)
   - B의 힐 값 = 기본값 25 % · B를 쓴 뒤 A로 돌아오면 깊이가 60으로 남음 [공식: Advanced 전환 규칙] → 벌스에서만 잠깐 쓰거나 쓰지 않음
   - Classic을 쓰지 않는 이유: 할당 파라미터 편집 잠김 + 토 스위치가 Vibrato 블록을 바이패스 [공식]
 
@@ -463,7 +463,7 @@
 | 6 | 브레이크 · 32–34마디 · 1:41 | FS1 → A1 MAIN | F6 / D♭maj7 / Gm7 (피아노) | 기타 쉼 (피아노와 노래만) · 쉬는 동안 FS1 · 픽업 넥 [분리 음원 측정, v0.21.1] |
 | 7 | 벌스 3 · 35–40마디 · 1:50 | 유지 (A1 MAIN) | G7 / Gm7 / C/A / C / C D♭ / D♭ E♭7 | 벌스 1과 같은 터치 · 끝 2마디 D♭·E♭7로 G♭ 조성 준비, 39–40마디는 기타가 작아짐 · 픽업 넥 [분리 음원 측정, v0.21.1] |
 | 8 | 후렴 반복 (반음 올림) · 41–56마디 · 2:10 | FS2 → A2 BIG | G♭maj7 / A♭ / Bmaj7 / G♭maj7 (반복) | 후렴 코드 모양을 1프렛 위로 (F G7 B♭ → G♭ A♭ B, 화음 추정으로 확인) · 49마디부터 신스가 커지고 기타도 더 세게 (벌스 1보다 약 5.6 dB) · 픽업 중간 [분리 음원 측정, v0.21.1] |
-| 9 | 아웃트로 · 57–61마디 · 3:02 | FS3 → A3 DREAM | Bmaj7 / A♭ / Bmaj7 / A♭7 / A♭ | 노래가 빠지고 기타가 가장 앞 (벌스 1보다 5.8 dB), 원곡에서 가장 거친 소리 (Palace OD 켜짐) · 원곡 흔들림 위아래 약 23 cents는 이 Scene에 없음 (S-12) · 마지막 A♭을 길게 · 픽업 넥 · EXP A = 볼륨: 마지막 A♭을 볼륨으로 줄이며 끝 [분리 음원 측정, v0.21.1] |
+| 9 | 아웃트로 · 57–61마디 · 3:02 | FS3 → A3 DREAM | Bmaj7 / A♭ / Bmaj7 / A♭7 / A♭ | 노래가 빠지고 기타가 가장 앞 (벌스 1보다 5.8 dB), 원곡에서 가장 거친 소리 (Palace OD 켜짐) · 원곡 흔들림 위아래 약 23 cents는 이 Scene에 없음 (S-12) · 마지막 A♭을 길게 · 픽업 넥 · EXP A = 볼륨: 마지막 A♭을 볼륨으로 줄이며 끝 (힐 40 %까지 · 무음까지는 기타 볼륨) [분리 음원 측정, v0.21.1] |
 <!-- END GENERATED perform:ANNIE -->
 
 - Tape Echo 1/4는 74 BPM에서 약 811 ms: 길게 느껴지면 1/8(약 405 ms)로 [계산·추론]

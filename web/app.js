@@ -560,6 +560,11 @@
     hp.setlist = '<div class="card"><h3>합주 세트리스트</h3><ul class="setlist">' + setlist + '</ul><div class="row" style="margin-top:10px"><a class="btn" href="#send">' + ICON.send + '기기 입력표</a></div></div>';
     hp.env = '<details class="card envc"><summary><span class="grow"><b>장비 상태</b><span class="small mut">' + esc(envLine(e)) + '</span></span></summary><p class="small mut">모르는 항목은 미확인 · 저장 위치 ' + esc(storeWhere()) + '</p>' +
       sel('fw', 'Flex Prime 펌웨어 (Global Settings > Info)', FW) +
+      // v0.23.2 (U01): the unit's switch settings as the person read them on it; the stage's switch advice follows these
+      sel('fsFn', 'Footswitch Function (Global Settings)', ['미확인', 'On Release', 'On Press']) +
+      sel('fs2', 'FS2 길게', ['미확인'].concat(Object.keys(F2).map(function (k) { return F2[k]; }))) +
+      sel('fs3', 'FS3 길게', ['미확인'].concat(Object.keys(F3).map(function (k) { return F3[k]; }))) +
+      '<p class="small mut">스위치 세 칸: 연주 안내 기준 · 미확인이면 Rig 설계값</p>' +
       sel('thr', 'THR-II 기종', ['미확인', 'THR10II', 'THR10II Wireless', 'THR30II Wireless']) +
       '<div class="field"><label for="env-thrFw">THR-II 펌웨어 (확인 방법 H-22)</label><input id="env-thrFw" data-env="thrFw" value="' + esc(e.thrFw || '') + '" placeholder="예: 1.50"><span class="small mut">누르지 말 것: TAP+USER MEMORY 1(업데이트 모드) · USER MEMORY 1+3+5(초기화)</span></div>' +
       sel('circle', 'Wireless 하부 원형 표식', ['미확인', '있음', '없음', '해당 없음']) +
@@ -3945,7 +3950,7 @@
       ['← 메인 · 페달 이동 → Chord Wham 켜짐', function () { return Object.keys(DV.auto).some(function (k) { return DV.auto[k]; }); }, '[data-dv="back"],.pedal'],
       ['페달 0 %(Toe Up) → 300 ms 뒤 꺼짐', function () { return DV.flags.autooff; }, '.pedal']] },
     { id: 'P09', t: '볼륨 0 무음 원인', rig: 'LEMON', ref: 'S01 4.19.9', s: [
-      ['페달 0 % → Rig 출력 0, 상태 줄에 원인', function () { return DV.cur.id === 'LEMON' && DV.expPos === 0 && outLevel().v === 0; }, '.pedal'],
+      ['페달 0 % → 힐 40 %라 소리 남음 (무음은 기기 볼륨 또는 튜너)', function () { return DV.cur.id === 'LEMON' && DV.expPos === 0 && outLevel().v > 0; }, '.pedal'],
       ['Menu → Global Settings → Engage Tuner when Vol. is at 0% = On', function () { return DV.g.tuner0; }, GLOB + ',[data-dv="gset"][data-a="tuner0"][data-b="On"]'],
       ['페달을 올렸다가 0 % → 튜너가 열림', function () { return DV.tuner.on; }, '[data-dv="back"],.pedal'],
       ['FS3 → 튜너 나가기', function () { return !DV.tuner.on; }, '[data-dfs="3"]']] },
@@ -5512,8 +5517,26 @@
   // Default order comes from data/songs.json (the same table as the docs); an edit on this phone is kept in
   // REC.perf[rig] and wins until "처음 순서로". The switch to press is recomputed from the rig's footswitch settings.
   function scenePos(n) { var m = /^([AB])([1-3]) /.exec(n || ''); return m ? { bank: m[1], pos: Number(m[2]) } : { bank: null, pos: null }; }
-  function actualFs(r) { var f = r.footswitch || {}; if (!REC.ui.devg) return f; var g = dvLoadG(); return { function: g.fn, fs2Hold: g.fs2, fs3Hold: g.fs3, actual: true }; }
-  function fsDiffers(r) { var f = r.footswitch || {}, g = actualFs(r); return !!g.actual && (f.function !== g.function || f.fs2Hold !== g.fs2Hold || f.fs3Hold !== g.fs3Hold); }
+  // v0.23.2 (U01): the switch settings the cues follow are the ones the person confirmed on the unit (home 장비 상태,
+  // REC.env.fsFn / fs2 / fs3; 미확인 or an unknown value = not confirmed), field by field, else the rig design.
+  // The virtual device's own Global Settings (REC.ui.devg) are for the virtual device only. src: 'user' when any field is confirmed.
+  function actualFs(r) {
+    var f = r.footswitch || {}, e = REC.env || {};
+    var fn = e.fsFn === 'On Release' || e.fsFn === 'On Press' ? e.fsFn : '', f2 = keyOf(F2, e.fs2) ? e.fs2 : '', f3 = keyOf(F3, e.fs3) ? e.fs3 : '';
+    var n = (fn ? 1 : 0) + (f2 ? 1 : 0) + (f3 ? 1 : 0);
+    return { function: fn || f.function, fs2Hold: f2 || f.fs2Hold, fs3Hold: f3 || f.fs3Hold, src: n ? 'user' : 'design', n: n, fnUser: !!fn };
+  }
+  function fsDiffers(r) { var f = r.footswitch || {}, g = actualFs(r); return g.src === 'user' && (f.function !== g.function || f.fs2Hold !== g.fs2Hold || f.fs3Hold !== g.fs3Hold); }
+  // Someone who had changed the virtual device's Global Settings saw the cues follow them before v0.23.2: the first stage
+  // after the change says once (REC.ui.fsnote) that the cues follow the design until the unit's settings are picked.
+  function fsNoteDue(r) {
+    if (PLAY.fsn) return true;
+    if (REC.ui.fsnote || !REC.ui.devg || actualFs(r).src !== 'design') return false;
+    var f = r.footswitch || {}, g = dvLoadG();
+    if (g.fn === f.function && g.fs2 === f.fs2Hold && g.fs3 === f.fs3Hold) return false;
+    REC.ui.fsnote = '1'; saveRec(); PLAY.fsn = true;
+    return true;
+  }
   function switchAct(r, prev, scene) {
     var a = scenePos(prev), b = scenePos(scene), fs = actualFs(r);
     if (scene === prev) return '유지';
@@ -5540,7 +5563,11 @@
     return '<div class="card"><div class="row" style="justify-content:space-between"><h3>구간·연주</h3>' + (pf.edited ? badge('이 휴대폰에서 고침', 'b-warn') : '') + '</div>' +
       (pf.generic ? '<p class="small mut">범용 Rig · Scene 순서</p>' : '<p class="small mut">' + esc(meta || '키·템포 미확인') + '</p>' + (p.src ? '<details class="src"><summary>출처</summary><p class="small mut">' + esc(p.src) + '</p></details>' : '')) +
       (p.note ? '<p class="small">' + esc(p.note) + '</p>' : '') +
-      (function () { var f = r.footswitch || {}, g = actualFs(r); return fsDiffers(r) ? '<div class="banner">스위치 안내 기준: 가상 기기 전역 설정 (' + esc(g.function + ', FS2 길게 ' + g.fs2Hold + ', FS3 길게 ' + g.fs3Hold) + ') · Rig 설계 가정 ' + esc([f.function, f.fs2Hold && 'FS2 길게 ' + f.fs2Hold, f.fs3Hold && 'FS3 길게 ' + f.fs3Hold].filter(Boolean).join(', ')) + '</div>' : ''; })() +
+      (function () {
+        var f = r.footswitch || {}, g = actualFs(r), d = [f.function, f.fs2Hold && 'FS2 길게 ' + f.fs2Hold, f.fs3Hold && 'FS3 길게 ' + f.fs3Hold].filter(Boolean).join(', ');
+        return fsDiffers(r) ? '<div class="banner">스위치 안내 기준: 내가 확인한 설정 (' + esc([g.function, g.fs2Hold && 'FS2 길게 ' + g.fs2Hold, g.fs3Hold && 'FS3 길게 ' + g.fs3Hold].filter(Boolean).join(', ')) + ')' +
+          (d ? ' · Rig 설계 가정 ' + esc(d) : '') + (g.n < 3 ? ' · 미확인 칸은 설계값' : '') + '</div>' : '';
+      })() +
       '<ol class="secs">' + pf.sections.map(function (x, i) {
         var pl = [x.play, x.pickup ? '픽업 ' + x.pickup : '', x.pedal].filter(Boolean).join(' · ');
         return '<li><span class="i">' + (i + 1) + '</span><span><span class="nm">' + esc(x.name) + '</span>' + (x.sub ? ' <span class="mut small">' + esc(x.sub) + '</span>' : '') + ' <span class="act">' + esc(/^(유지|Rig 불러온)/.test(x.act) ? x.act + ' · ' + x.scene : x.act + ' → ' + x.scene) + '</span>' +
@@ -5588,7 +5615,7 @@
   function pressRow(r, x) {
     var act = x.act || '', hold = /길게/.test(act) ? Number(act.charAt(2)) : 0, go = scenePos(x.scene).pos;
     var idle = act === '유지' || act === 'Rig 불러온 상태 그대로', bad = !!x.bad;
-    var fs = actualFs(r).function; // the same settings switchAct used for the action
+    var g = actualFs(r), fs = g.function; // the same settings switchAct used for the action
     var bk = scenePos(x.scene).bank || 'A';
     var dots = [1, 2, 3].map(function (n) {
       var q = r.scenes.filter(function (z) { return z.bank === bk && z.pos === n; })[0], col = q ? (LEDCOL[q.led] || RIGCOL[(n + 3) % 8]) : '#2a2a2e';
@@ -5597,7 +5624,8 @@
     // bad: a bank change these switch settings cannot make (switchAct gave null): no switch is lit as the one to press
     var how = bad ? 'Bank ' + bk + '로 못 감 · FS2·FS3 길게 = Bank A/B (On Release) 필요 · 구간이나 설정 고치기' : idle ? '누르지 않음' : (fs === 'On Release' ? '뗄 때 전환 · 박자 앞에서 미리' : (fs === 'On Press' ? '밟는 순간 바뀜' : ''));
     // 6.4: which settings the advice follows sits with the advice, not in the one-line header
-    if (fsDiffers(r) && !idle) how += ' · 가상 기기 설정 (' + fs + ') 기준';
+    // the press timing is the confirmed one only when Footswitch Function itself was picked (else the design's)
+    if (fsDiffers(r) && !idle) how += ' · ' + (g.fnUser ? '내가 확인한 설정' : '설계값') + ' (' + fs + ') 기준';
     return '<div class="press' + (bad ? ' bad' : '') + '"><span class="fsr" aria-hidden="true">' + dots + '</span><span class="what"><b>' + esc(idle || bad ? act : act + ' → ' + x.scene) + '</b><span>' +
       esc((idle ? x.scene + ' · ' : (bad ? x.scene + ' · ' : 'Bank ' + scenePos(x.scene).bank + ' · ')) + how) + '</span></span></div>';
   }
@@ -5623,6 +5651,7 @@
       '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
       '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
       '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금' + (x.sub ? ' · ' + esc(x.sub) : '') + '</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
+      (fsNoteDue(r) ? '<div class="meta fsn">스위치 설정: 설계값 기준 · 장비 상태에서 내 기기 설정 고르기</div>' : '') +
       (x.play ? '<div class="play">' + esc(x.play) + '</div>' : '') + (meta ? '<div class="meta">' + meta + '</div>' : '') +
 '</div>' +
       '<div class="ctl"><div class="nxt">' + next + '</div>' +
@@ -5654,6 +5683,7 @@
     } catch (e) { PLAY.wlp = false; wakeNote(false); }
   }
   function stopPlay() {
+    PLAY.fsn = false; // the one-time switch-settings note (fsNoteDue) ends with this stage visit
     PLAY.wlt = (PLAY.wlt || 0) + 1; PLAY.wlp = false;
     if (PLAY.wl) { var l = PLAY.wl; PLAY.wl = null; try { l.release(); } catch (e) { /* gone */ } }
     clearInterval(PLAY.bt); PLAY.bt = null; PLAY.bk = '';
@@ -5819,21 +5849,28 @@
   function tpCheck(d) { try { return tpCheck0(d); } catch (e) { return { err: '형식을 읽지 못함 (' + (e && e.message || e) + ')' }; } }
   // Limits for a phone tab viewer, checked before anything is drawn or stored: tracks, bars a track, events a bar,
   // notes an event, events in all, note length and chord offset in eighths, beats a bar. Numbers may come as text
-  // ("2"), never as Infinity, NaN or a boolean. Strings: the six lines the simple tab draws, a seventh only with its
-  // open string in tuning_high_to_low_midi (sound and lines need it).
+  // ("2"), never as Infinity, NaN, a boolean, a list or an object. Tempo 20-400 (text becomes a number, with a note);
+  // meter: whole beats 1-32 over 1, 2, 4, 8 or 16; tuning, when given: six or seven whole MIDI notes 20-90. Strings:
+  // the six lines the simple tab draws, a seventh only with its open string in tuning_high_to_low_midi.
   function tpCheck0(d) {
     var L = { trk: 16, bar: 3000, ev: 256, note: 12, all: 200000, du: 64, beat: 32 };
     function num(v, lo, hi) { return (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi; }
+    function whole(v, lo, hi) { return num(v, lo, hi) && Math.floor(Number(v)) === Number(v); }
     function show(v) { var s = JSON.stringify(v); s = s === undefined ? String(v) : s; return s.length > 24 ? s.slice(0, 24) + '…' : s; }
     function blank(v) { return v === undefined || v === null; }
-    var err = '', warn = [], ks = tpTracks(d), ts = d && d.time_signature, bpm = Number(d && d.tempo_bpm), all = 0;
+    var err = '', warn = [], ks = tpTracks(d), ts = d && d.time_signature, all = 0;
     if (!ks.length) return { err: '마디(tracks)가 없는 JSON' };
     if (ks.length > L.trk) return { err: '트랙이 너무 많음: ' + ks.length + '개 (최대 ' + L.trk + '개)' };
-    if (d.tempo_bpm !== undefined && !(bpm >= 20 && bpm <= 400)) return { err: 'tempo_bpm이 20~400 밖: ' + show(d.tempo_bpm) };
-    if (ts !== undefined && !(Array.isArray(ts) && ts.length === 2 && num(ts[0], 0, L.beat) && ts[0] > 0 && [1, 2, 4, 8, 16].indexOf(Number(ts[1])) >= 0)) return { err: 'time_signature 형식 오류: ' + show(ts) };
+    if (d.tempo_bpm !== undefined) {
+      if (!num(d.tempo_bpm, 20, 400)) return { err: 'tempo_bpm은 20~400 숫자: ' + show(d.tempo_bpm) };
+      if (typeof d.tempo_bpm === 'string') { d.tempo_bpm = Number(d.tempo_bpm); warn.push('tempo_bpm 글자 → 숫자'); }
+    }
+    if (ts !== undefined && !(Array.isArray(ts) && ts.length === 2 && whole(ts[0], 1, L.beat) && whole(ts[1], 1, 16) && [1, 2, 4, 8, 16].indexOf(Number(ts[1])) >= 0)) return { err: 'time_signature 형식 오류: ' + show(ts) };
     var oa = d.original_audio_review, org = oa && typeof oa === 'object' ? oa.grid_origin_seconds_approx : undefined;
     if (!blank(org) && org !== '' && !num(org, -3600, 3600)) return { err: '음원 시작 위치(grid_origin_seconds_approx) 오류: ' + show(org) };
-    var tu = d.tuning_high_to_low_midi, ns = Array.isArray(tu) && tu.length >= 7 && tu.every(function (x) { return x >= 20 && x <= 90; }) ? 7 : 6;
+    var tu = d.tuning_high_to_low_midi;
+    if (!blank(tu) && !(Array.isArray(tu) && (tu.length === 6 || tu.length === 7) && tu.every(function (x) { return whole(x, 20, 90); }))) return { err: 'tuning_high_to_low_midi는 6 또는 7개 정수(20~90): ' + show(tu) };
+    var ns = Array.isArray(tu) && tu.length === 7 ? 7 : 6;
     var e8 = ts ? ts[0] * 8 / ts[1] : 8, n0 = d.tracks[ks[0]].length, odd = [];
     ks.forEach(function (k) {
       if (err) return;
@@ -5896,7 +5933,7 @@
     var vj = /v?(\d+\.\d+\.\d+)/.exec(jname || ''), vx = /v?(\d+\.\d+\.\d+)/.exec(xname || '');
     if (vj && vx && vj[1] !== vx[1]) return '파일 버전이 다름 (JSON ' + vj[1] + ', 악보 ' + vx[1] + ')';
     if (bars && bars !== n) return '마디 수가 다름 (JSON ' + n + ', 악보 ' + bars + ')';
-    if (parts && parts < Math.min(2, tpTracks(d).length)) return '파트 수가 다름 (JSON ' + tpTracks(d).length + ', 악보 ' + parts + ')';
+    if (parts < tpTracks(d).length) return '악보에 파트가 모자람 (JSON ' + tpTracks(d).length + ', 악보 ' + parts + ')';
     var names = [], bodies = [], re = /<part-name[^>]*>([^<]*)<\/part-name>/g, pr = /<part\s[^>]*>([\s\S]*?)<\/part>/g, mm, dif = 0, tot = 0;
     while ((mm = re.exec(xml))) names.push(mm[1].toLowerCase());
     while ((mm = pr.exec(xml))) bodies.push(mm[1]);
@@ -5950,11 +5987,14 @@
   }
   function tpBarLen(b) { var i = Math.floor(b); return tpTimeAt(i + 1) - tpTimeAt(i); }
   // ---- the rig's song sections on the tab timeline (v0.11.0): which Scene, what to press next
+  // kept while the transcription, the rig and the song's sections (name, Scene, bar range, what to press) stay the same:
+  // an order edited on the rig page, or another switch setting, makes a new one
   function tpPerf() {
     var r = RIG[TP.rig];
     if (!r || !TP.data) return null;
-    if (TP.pf && TP.pf.d === TP.data && TP.pf.r === r) return TP.pf;
-    var secs = perfOf(r).sections, T = TP.data.tracks[tpTracks(TP.data)[0]], n = T.length, map = null, i;
+    var secs = perfOf(r).sections, key = secs.map(function (x) { return [x.name, x.scene, x.sub || '', x.act].join('\u0001'); }).join('\u0002');
+    if (TP.pf && TP.pf.d === TP.data && TP.pf.r === r && TP.pf.key === key) return TP.pf;
+    var T = TP.data.tracks[tpTracks(TP.data)[0]], n = T.length, map = null, i;
     // 1) bar ranges written in the section notes ("1–8마디 · 0:01"), 2) the same number of sections in order
     var rng = secs.map(function (x) { var m = /^(\d+)\s*[–-]\s*(\d+)/.exec(x.sub || ''); return m ? [Number(m[1]), Number(m[2])] : null; });
     if (secs.length && rng.every(Boolean)) {
@@ -5964,7 +6004,7 @@
       var ts = tpSecs(T);
       if (secs.length && ts.length === secs.length) { map = []; ts.forEach(function (sx, k) { for (i = sx.a; i < sx.b; i++) map[i] = k; }); }
     }
-    TP.pf = { d: TP.data, r: r, secs: secs, map: map };
+    TP.pf = { d: TP.data, r: r, key: key, secs: secs, map: map };
     return TP.pf;
   }
   function tpSceneLine(mi) {
@@ -6967,6 +7007,13 @@
       if (bySlot[sl]) { P.errors.push(tag + ': 같은 slot이 두 번'); return; }
       // E-CONTROL: an unknown control was read as scene
       if (b.control != null && b.control !== 'scene' && b.control !== 'manual' && b.control !== 'auto-engage') P.errors.push(tag + ': control ' + js(b.control) + ': scene·manual·auto-engage 중 하나');
+      // V04: a params, settings or advanced field of the wrong shape (params []) was read as left out and the file
+      // made without its values; left out or null stays allowed. A repo design keeps its file, the field goes by hand
+      [['params', isObj, '객체여야 함'], ['settings', Array.isArray, '목록이어야 함'], ['advanced', isObj, '객체여야 함']].forEach(function (f) {
+        if (b[f[0]] == null || f[1](b[f[0]])) return;
+        if (repo) P.manual.push(tag + ': ' + f[0] + '는 ' + f[2] + ' → 이 칸 값은 기기에서 직접');
+        else P.errors.push(tag + ': ' + f[0] + '는 ' + f[2]);
+      });
       // E-NAME: the slot stays known to the scenes either way
       var cb = rfBlock(b.block || ''), noai = cb && !repo && (RF_NOAI.g[cb.spec.g] || RF_NOAI.n[cb.name]);
       if (!cb || noai) {
@@ -7047,12 +7094,18 @@
       Object.keys(st).forEach(function (k) {
         if (k !== 'doubling' && k !== 'path' && !(bySlot[k] && String(bySlot[k].slot) === k)) P.errors.push('Scene "' + n + '" 키 "' + k + '": 블록이 있는 슬롯 번호·doubling·path만');
       });
-      // E-R2/E-R3: each block slot is written in each scene ("-" written is allowed and shown as kept);
-      // a slot left out was written as No Change
+      // E-R2/E-R3: each block slot is written in each scene ("-" written on a manual or auto-engage block is
+      // allowed and shown as kept); a slot left out was written as No Change
       var miss = [];
       for (var q = 1; q <= 14; q++) {
         var v = st[String(q)];
         if (v != null && v !== 'O' && v !== 'X' && v !== '-') P.errors.push('Scene "' + n + '" 슬롯 ' + q + ': O·X·- 중 하나');
+        // E-R2 (V03): a block the scenes switch (control scene or none) is O or X; "-" is for manual and auto-engage
+        // blocks. It was written as No Change, so the block kept whatever the last scene left. A repo design: by hand
+        if (v === '-' && bySlot[q] && !bySlot[q].skip && bySlot[q].control === 'scene') {
+          var r2 = 'Scene "' + n + '" 슬롯 ' + q + ': Scene으로 켜고 끄는 블록은 O 또는 X';
+          if (repo) P.manual.push(r2 + ' (파일에는 유지 · 기기에서 켬·끔 정하기)'); else P.errors.push(r2);
+        }
         if (bySlot[q] && v == null) miss.push(q);
         states.push(bySlot[q] && !bySlot[q].skip ? (v === 'O' ? 1 : (v === 'X' ? 2 : 0)) : 0);
       }
@@ -7260,7 +7313,7 @@
       '- 블록 이름·파라미터 키·선택지는 맨 아래 목록의 글자 그대로. 값은 목록 범위 안 (기기 화면 단위: dB·Hz·ms·0~100)',
       '- slot 1~14, 신호는 1 → 14 한 줄 (path "Straight"). 블록은 10개 안팎 (CPU 여유)',
       '- 앰프는 Amp 블록 params.Type(모델) + Cab 블록 CabType·MicType. 클론·IR·NAM은 기기에 파일이 있어야 해서 쓰지 않음',
-      '- Scene은 "A1 이름"~"A3 이름", "B1 이름"~"B3 이름" (이름은 영문 대문자 짧게). 블록 slot마다 빠짐없이 "O" 켜짐 · "X" 꺼짐 · "-" 그대로',
+      '- Scene은 "A1 이름"~"A3 이름", "B1 이름"~"B3 이름" (이름은 영문 대문자 짧게). 블록 slot마다 빠짐없이 "O" 켜짐 · "X" 꺼짐 · "-" 그대로 ("-"는 control "manual"·"auto-engage" 블록만, control 없으면 "scene")',
       '- savedScene = 처음 켜질 Scene, Scene끼리 음량이 비슷하게 (드라이브 Scene에서 Level 조정)',
       '- tempo: {"mode":"Fixed","bpm":숫자} 또는 {"mode":"Current"}',
       '- 익스프레션 페달을 쓰면 expression: {"mode":"Classic","pedals":{"A":{"targets":[{"slot":번호,"param":"키","heel":0,"toe":100}]}}} (heel·toe는 범위의 %, 페달마다 대상 Classic 1개 · Advanced 4개까지)',

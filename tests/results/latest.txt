@@ -1,11 +1,11 @@
-# run_tests v0.23.1 log
-- time (UTC): 2026-12-10 10:58:25
-- python: 3.13.18 on Linux-6.18.44-fc-v1478-x86_64-with-glibc2.39
+# run_tests v0.23.2 log
+- time (UTC): 2026-12-11 04:38:47
+- python: 3.13.18 on Linux-6.18.44-fc-v1523-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 69 generated in a temporary folder
-- web/index.html sha256: f374a677c2392f6ce06ad91a9b6466f5c5d8fe7ac9dcfb09ab897fd0bc572424 (2681650 bytes)
-- sources sha256: 09808563e37256d8 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: ca2f9b3
+- web/index.html sha256: ca88f6503ceb270dbedf45b0b251c34a36f5e14f86ba25afd9ba8ff8968b543c (2708283 bytes)
+- sources sha256: 46ac93f12c05c013 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
+- git HEAD: 7081db3
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -116,10 +116,10 @@ T5 R12 split path without path switch                         PASS  exit=1 expec
 T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
 
 ## T6 build --check (generated files and cross-references)
-   # build v0.23.1
-   - rigs 10, songs 10, checks 85, troubles 35, tutorials 24, models 380
-   - generated regions 44, outputs 16, stale 0
-   - web/index.html 2681650 bytes
+   # build v0.23.2
+   - rigs 10, songs 10, checks 86, troubles 35, tutorials 24, models 380
+   - generated regions 45, outputs 16, stale 0
+   - web/index.html 2708283 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -132,17 +132,28 @@ T8 project data passes the same cross-checks                  PASS
 ## T9 sentence dash in project text (v0.6.2)
 T9 no sentence dash (table empty value and code comments allowed) PASS  0
 
+## T10 feature inventory (v0.23.2): data/features.json names real tests
+T10 a test name tests/test_web.py does not define              PASS  features.json F-Z01: test 'w99_missing' is not a test function in tests/test_web.py (no def w99_missing( at th
+T10 a nested helper is not a test (pick)                       PASS  features.json F-Z01: test 'pick' is not a test function in tests/test_web.py (no def pick( at the top level)
+T10 status outside 시험 있음/일부/없음/실기 필요                           PASS  features.json F-Z01: status '통과' is not one of 시험 있음, 일부, 없음, 실기 필요
+T10 the same ID twice                                          PASS  features.json: ID F-Z01 twice
+T10 an ID without F- and two digits                            PASS  features.json R08: ID must be F-, a capital letter and two digits (F-R08)
+T10 시험 있음 without a test                                       PASS  features.json F-Z01: status 시험 있음 names no test
+T10 a missing field                                            PASS  features.json F-Z01: field pass missing or empty
+T10 data/features.json passes the build checks (10 rows)       PASS
+T10 25 doc feature table: one row per feature                  PASS  doc 10 rows, data 10
+
 ## T7 web page in a headless browser
    ## chromium 158.0.8127.36
      W1 checked 465 block states
-     W9 checked 376 distinct link targets
-     chromium: 3380 assertions
+     W9 checked 377 distinct link targets
+     chromium: 3489 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
    
    engines: chromium
    
-   3380 assertions, 0 failed
+   3489 assertions, 0 failed
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
-- 92 checks, 92 PASS, 0 FAIL
+- 101 checks, 101 PASS, 0 FAIL

@@ -704,8 +704,30 @@ def w12(page, R):
        "YOU solo: Palace OD as a boost, on in A3 only (%s)" % on("Palace OD"))
     ex = R["YOU"]["expression"]["pedals"]
     vs = [b for b in R["YOU"]["blocks"] if b["block"] == "Volume"][0]["slot"]
-    ok(ex["A"]["targets"] == [{"slot": vs, "param": "Volume", "heel": 0, "toe": 100}] and len(ex["B"]["targets"]) == 2 and on("Volume") == list(R["YOU"]["scenes"]),
-       "YOU pedal A = volume (every scene), B = ending ambience")
+    # v0.23.2 (user: the volume pedal is hard to handle in rehearsal): heel 40 %, not silence (was heel 0)
+    ok(ex["A"]["targets"] == [{"slot": vs, "param": "Volume", "heel": 40, "toe": 100}] and len(ex["B"]["targets"]) == 2 and on("Volume") == list(R["YOU"]["scenes"]),
+       "YOU pedal A = volume heel 40 (every scene), B = ending ambience")
+    # v0.23.2 (user: "YOU 리드로 바꿀 때 음량이 너무 큼"): lead target A3 +5 -> +3 dB over A1; the LEAD+3 EQ adds 1 dB, not 3
+    geq = [b for b in R["YOU"]["blocks"] if b["block"] == "Graphic EQ"][0]
+    ok(S["YOU"]["levels"] == {"A1 CLEAN": 0, "A2 DRIVE": 2, "A3 LEAD": 3} and geq["slot"] == 8 and geq["params"]["Gain"] == 1.0
+       and "Gain" in (geq.get("overrides") or []) and on("Graphic EQ") == ["A3 LEAD"],
+       "YOU lead level: targets 0 / +2 / +3 dB, slot 8 Graphic EQ Gain 1.0 (LEAD+3 with Gain changed), on in A3 only")
+    ok(any("A3 +3 dB" in c for c in S["YOU"]["cues"]) and "+5 dB" not in json.dumps(S["YOU"], ensure_ascii=False),
+       "YOU cue names the A3 +3 dB target, no +5 dB left in cues or sections")
+    # the four song rigs with a volume pedal: heel 40, toe 100; silence is the device volume or the tuner, not the pedal
+    for k in ("YOU", "ANNIE", "LEMON", "LEMON-DT"):
+        vt = [t for t in R[k]["expression"]["pedals"]["A"]["targets"]
+              if [b for b in R[k]["blocks"] if b["slot"] == t["slot"]][0]["block"] == "Volume"]
+        cues = " ".join(S[k]["cues"]) + " ".join(sec.get("pedal", "") for sec in (S[k].get("perform") or {}).get("sections", []))
+        ok(len(vt) == 1 and vt[0]["param"] == "Volume" and vt[0]["heel"] == 40 and vt[0]["toe"] == 100
+           and "힐이면 무음" not in cues and "무음은 기기 볼륨 또는 튜너" in cues and "힐 = 무음" not in R[k]["expression"].get("note", ""),
+           "%s volume pedal heel 40 / toe 100, cue says silence is the device volume or the tuner (%r)" % (k, vt))
+        # v0.23.2 review: heel 40 % no longer reaches silence, so a fade or swell cue says the guitar volume does the rest
+        secs = (S[k].get("perform") or {}).get("sections", [])
+        texts = list(S[k]["cues"]) + [sec.get(f) or "" for sec in secs for f in ("name", "play", "pedal")]
+        fade = [x for x in texts if re.search("스웰|힐 쪽으로|줄이며 끝", x)]
+        ok(all("기타 볼륨" in x for x in fade),
+           "%s fade and swell cues say the pedal stops at heel 40 %% and the guitar volume goes to silence (%r)" % (k, [x for x in fade if "기타 볼륨" not in x]))
     # v0.21.0 guard (two-guitar arrangement, user = lead): no string pad or autoswell left; the lead drive and the doubler
     # are on in A2 LEAD and A3 SOLO only; A1 ARP is the old A1 VERSE (clean)
     for k in ("LEMON", "LEMON-DT"):
@@ -724,6 +746,10 @@ def w12(page, R):
     go(page, "#home")
     ok("Assassin" in page.inner_text(".nowrig") and page.locator('.nowrig a[href="#play--ASSASSIN"]').count() == 1, "home shows the last rig and its stage view")
     ok(page.locator("#acc").count() == 0, "no accessory bar")
+    # v0.23.2: the scene board shows the lowered lead target
+    open_scene(page, "YOU", "A3 LEAD")
+    ok("+3 dB" in page.inner_text(".boardstat") and "+5 dB" not in page.inner_text(".boardstat"),
+       "YOU A3 LEAD board shows the +3 dB target (%r)" % page.inner_text(".boardstat"))
 
 
 def w13(browser, kw, R):
@@ -861,10 +887,25 @@ def w13(browser, kw, R):
         pedal(page, v)
         dvc(page, "toe")
         ok(dv(page)["expSide"] == want, "UI-08 toe at %d %% -> pedal %s" % (v, want))
+    # v0.23.2: LEMON's volume pedal keeps 40 % at the heel (OUT 70 x 40 % = 28), the pedal alone no longer mutes it
     dv_reset(page, "LEMON")
     pedal(page, 0)
     d = dv(page)
-    ok(d["out"]["v"] == 0 and "볼륨" in d["out"]["why"] and "볼륨" in page.inner_text("#dvstate"), "UI-04 volume pedal 0 %: OUT 0 and the reason shown")
+    ok(d["out"]["v"] == 28 and not d["out"]["why"] and "볼륨 블록" not in page.inner_text("#dvstate"),
+       "UI-04 LEMON heel 40 %%: pedal 0 %% keeps OUT %d, no silence reason (%r)" % (d["out"]["v"], d["out"]["why"]))
+    # a heel set to 0 on the Hardware Assign RANGE (as a user may on the device) still gives silence and its reason
+    dvc(page, "hwmenu")
+    dvc(page, "hw")
+    dvc(page, "exprng")
+    dvc(page, "rngsel", "0", "heel")
+    for _ in range(8):
+        dvc(page, "rngadj", "-5")
+    ok(dv(page)["cur"]["exp"]["A"]["t"][0]["heel"] == 0, "UI-04 RANGE heel 40 -> 0 in eight -5 steps")
+    dvc(page, "back")
+    pedal(page, 50)
+    pedal(page, 0)
+    d = dv(page)
+    ok(d["out"]["v"] == 0 and "볼륨" in d["out"]["why"] and "볼륨" in page.inner_text("#dvstate"), "UI-04 volume pedal 0 % with heel 0: OUT 0 and the reason shown")
     go(page, "#dev--conn")
     ok("Rig 블록" in page.inner_text(".chainx li.stop"), "UI-04 signal trace stops at the rig's volume block, before MAIN/cable")
     go(page, "#dev")
@@ -952,6 +993,28 @@ def w13(browser, kw, R):
     dvc(page, "hw")
     dvc(page, "back")
     ok(page.evaluate("() => window.FLEXAPP.REC().prac.P01 && window.FLEXAPP.REC().prac.P01.st") == "done" and page.locator(".coach.done").count() == 1, "P01 completed and recorded")
+    # v0.23.2: P09 runs on LEMON, whose volume heel is now 40 %: step 1 says the rig stays audible at pedal 0 %, the
+    # tuner at 0 % is the silence; the practice can still be finished (it asked for OUT 0, which heel 40 never gives)
+    dv_reset(page, "LEMON")
+    go(page, "#dev--task--P09")
+    ok(dv(page)["task"] == "P09" and "힐 40 %" in page.inner_text(".coach") and "Rig 출력 0" not in page.inner_text(".coach"),
+       "P09 step 1 names the 40 %% heel (%r)" % page.inner_text(".coach")[:120])
+    pedal(page, 50)
+    pedal(page, 0)
+    ok(dv(page)["tstep"] == 1 and dv(page)["out"]["v"] > 0, "P09 step 1: pedal 0 %% on LEMON leaves OUT %d" % dv(page)["out"]["v"])
+    dvc(page, "menu")
+    dvc(page, "menugo", "global")
+    dvc(page, "gset", "tuner0", "On")
+    dvc(page, "back")
+    dvc(page, "back")
+    pedal(page, 40)
+    pedal(page, 0)
+    fs_press(page, 3)
+    ok(page.evaluate("() => window.FLEXAPP.REC().prac.P09 && window.FLEXAPP.REC().prac.P09.st") == "done",
+       "P09 completed on LEMON with heel 40 %% (step %r)" % dv(page)["tstep"])
+    dvc(page, "menu")
+    dvc(page, "menugo", "global")
+    dvc(page, "gset", "tuner0", "Off")
     ok(not errs, "W13 page errors: %s" % errs[:3])
     ctx.close()
 
@@ -1204,13 +1267,15 @@ def w14(browser, kw, R):
     dvc(page, "dvimp")
     d = dv(page)
     ok(d["cur"]["name"].endswith("(가져옴)") and d["cur"]["slots"][0] is None, "C13 pasted virtual rig imported as a new rig")
-    # C18: the stage cue follows the global settings put into the virtual device, and says so
+    # C18 (rule changed in v0.23.2, GPT review v0.2.0 U01): the virtual device's global settings stay with the virtual
+    # device; the rig's cues follow the design until the unit's own settings are picked in 장비 상태 (W30 U01)
     go(page, "#dev--HYSTERIA")
     dvc(page, "menu")
     dvc(page, "menugo", "global")
     dvc(page, "gset", "fs2", "Looper")
     go(page, "#rig--HYSTERIA--cue")
-    ok(page.locator("#view .banner").count() >= 1 and "가상 기기" in page.inner_text("#view"), "C18 cue warns that the switches follow the device's FS2 hold = Looper")
+    v = page.inner_text("#view")
+    ok("스위치 안내 기준" not in v and "FS2 길게 Looper" not in v, "C18 virtual FS2 hold = Looper does not change the rig's cues (%r)" % v[v.find("스위치"):][:120])
     go(page, "#dev--HYSTERIA")
     ok(dv(page)["ui"]["scr"] == "global", "the device is still on Global Settings after the detour")
     dvc(page, "gset", "fs2", "Bank A/B")
@@ -2106,6 +2171,123 @@ def w19_gpt(browser, kw):
     ok(not errs, "W19 GPT R2 page errors: %s" % errs[:3])
     ctx.close()
 
+    # ---- v0.23.2 (GPT review v0.2.0 T04-T06): malformed tempo, meter and tuning are refused (T05), a tempo written
+    # as text is taken as a number with a note, a score with fewer parts than the JSON's tracks is not drawn (T06),
+    # and the Scene line follows a play order edited after the tab was opened (T04)
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.set_default_timeout(8000)
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    load_keep()
+    # 3b T05 (the reviewer's file): tempo [120], meter [3.5, [4]], eight open strings with a fraction, all in one file
+    bar = {"measure": 1, "events": [{"duration_eighths": 8, "notes": [{"string": 1, "fret": 3}]}]}
+    ce5 = {"tempo_bpm": [120], "time_signature": [3.5, [4]], "tuning_high_to_low_midi": [64, 59, 55, 50, 45, 40, 35.5, 30], "tracks": {"lead": [bar]}}
+    refused("T05 reviewer's file", jbuf("ce5.json", ce5), "tempo_bpm은 20~400 숫자")
+    TS, TU = "time_signature 형식 오류", "tuning_high_to_low_midi는 6 또는 7개 정수(20~90)"
+    for label, key, val, want in (("T05 tempo [120]", "tempo_bpm", [120], "tempo_bpm은 20~400 숫자"),
+                                  ("T05 tempo true", "tempo_bpm", True, "tempo_bpm은 20~400 숫자"),
+                                  ("T05 tempo object", "tempo_bpm", {"bpm": 120}, "tempo_bpm은 20~400 숫자"),
+                                  ("T05 meter [3.5, [4]]", "time_signature", [3.5, [4]], TS),
+                                  ("T05 meter [4, [4]]", "time_signature", [4, [4]], TS),
+                                  ("T05 meter [3.5, 4]", "time_signature", [3.5, 4], TS),
+                                  ("T05 meter [4, true]", "time_signature", [4, True], TS),
+                                  ("T05 meter [4, 3]", "time_signature", [4, 3], TS),
+                                  ("T05 tuning 8 strings", "tuning_high_to_low_midi", [64, 59, 55, 50, 45, 40, 35, 30], TU),
+                                  ("T05 tuning with a fraction", "tuning_high_to_low_midi", [64, 59, 55, 50, 45, 40.5], TU),
+                                  ("T05 tuning 5 strings", "tuning_high_to_low_midi", [64, 59, 55, 50, 45], TU),
+                                  ("T05 tuning out of range", "tuning_high_to_low_midi", [64, 59, 55, 50, 45, 10], TU),
+                                  ("T05 tuning not a list", "tuning_high_to_low_midi", "EADGBE", TU)):
+        d = tab_sample(); d[key] = val
+        refused(label, jbuf("t05.json", d), want)
+    # 3c an older transcription's tempo written as text ("120"): taken, as the number 120, with a note
+    d = tab_sample(); d["tempo_bpm"] = "120"
+    load_keep()
+    safe_pick(jbuf("t05s.json", d))
+    try:
+        page.wait_for_function("() => !document.querySelector('.tp-m text.ch') || ![...document.querySelectorAll('.tp-m text.ch')].some(t => t.textContent === 'KEEP')", timeout=5000)
+    except Exception:
+        pass
+    page.wait_for_timeout(400)
+    msg = msg_now()
+    got = page.evaluate("""() => new Promise(res => { const rq = indexedDB.open('flexrig-files', 1); rq.onerror = () => res(null);
+      rq.onsuccess = () => { const g = rq.result.transaction('f').objectStore('f').get('YOU:json'); g.onsuccess = () => { rq.result.close(); res(g.result ? g.result.data.tempo_bpm : null); }; g.onerror = () => res(null); }; })""")
+    ok(page.locator(".tp-m").count() == 8 and "tempo_bpm 글자 → 숫자" in msg and "채보를 쓸 수 없음" not in msg and got == 120 and not isinstance(got, str),
+       "W19 GPT T05 tempo \"120\" taken as the number 120 with a note (%r, stored %r)" % (msg[:160], got))
+    # 3e seven open strings as seven whole numbers still load (seven lines); six do too
+    for label, tu, lines in (("7 strings", [64, 59, 55, 50, 45, 40, 35], 7), ("6 strings", [64, 59, 55, 50, 45, 38], 6)):
+        d = tab_sample(); d["tuning_high_to_low_midi"] = tu
+        safe_pick(jbuf("t05t.json", d))
+        try:
+            page.wait_for_function("n => { const s = document.querySelector('.tp-m'); return s && s.querySelectorAll('text.sn').length === n; }", arg=lines, timeout=5000)
+        except Exception:
+            pass
+        page.wait_for_timeout(300)
+        n = page.evaluate("() => { const s = document.querySelector('.tp-m'); return s ? s.querySelectorAll('text.sn').length : 0; }")
+        ok(n == lines and "채보를 쓸 수 없음" not in msg_now(), "W19 GPT T05 tuning of %s still loads (%d lines, %r)" % (label, n, msg_now()[:120]))
+    # 3d T06: a JSON of three tracks with a score of two parts: the score is not drawn over the wrong track, the simple
+    # tab and the reason instead
+    d3 = tab_sample(); d3["tracks"]["Bass"] = json.loads(json.dumps(d3["tracks"]["Rhythm"]))
+    safe_pick(zbuf("p3.zip", zipped([("s/sample_v0.2.0.json", d3), ("s/sample_v0.2.0.musicxml", tab_sample_xml())])))
+    page.wait_for_timeout(2500)
+    msg = msg_now()
+    ok(page.locator("#tpat").count() == 0 and page.locator(".tp-m").count() == 8 and "악보에 파트가 모자람 (JSON 3, 악보 2)" in msg,
+       "W19 GPT T06 a score with fewer parts than tracks is not used (%r)" % msg[:220])
+    # the same score with the two-track JSON is still drawn
+    safe_pick(zbuf("p2.zip", zipped([("s/sample_v0.2.0.json", tab_sample()), ("s/sample_v0.2.0.musicxml", tab_sample_xml())])))
+    drawn_at()
+    msg = msg_now()
+    ok(page.locator("#tpat .at-surface > *").count() > 0 and "파트가 모자람" not in msg, "W19 GPT T06 two tracks, two parts: the score is drawn (%r)" % msg[:160])
+    ok(not errs, "W19 GPT T05/T06 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 3a T04: the tab is open (Scene line from the song's bar ranges), the play order is edited on the rig page, back on
+    # the tab the Scene line follows the edit, not the line kept from before. Ten bars, one section each, so that the
+    # edited order (which keeps no bar ranges) still maps section by section.
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    page.set_default_timeout(8000)
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    ten = tab_sample()
+    for k in ten["tracks"]:
+        b8 = ten["tracks"][k]
+        ten["tracks"][k] = []
+        for i in range(10):
+            m = json.loads(json.dumps(b8[i % 8]))
+            m["measure"], m["section"] = i + 1, "S%d" % (i + 1)
+            ten["tracks"][k].append(m)
+    safe_pick(jbuf("ten.json", ten))
+    try:
+        page.wait_for_selector(".tp-m", timeout=5000)
+    except Exception:
+        pass
+    page.wait_for_timeout(300)
+    s0 = page.inner_text("#tpscene") if page.locator("#tpscene").count() else ""
+    ok("A1 CLEAN" in s0 and "벌스 1" in s0, "W19 GPT T04 Scene line from the song's bar ranges (%r)" % s0)
+    go(page, "#rig--YOU--cue")
+    page.locator('[data-secedit="0"]').click()
+    page.fill("#se-name", "고친 벌스")
+    page.select_option("#se-scene", "A3 LEAD")
+    page.locator("[data-secsave]").click()
+    page.wait_for_timeout(100)
+    go(page, "#tab--YOU")
+    try:
+        page.wait_for_selector(".tp-m", timeout=5000)
+    except Exception:
+        pass
+    page.wait_for_timeout(300)
+    s1 = page.inner_text("#tpscene") if page.locator("#tpscene").count() else ""
+    ok("A3 LEAD" in s1 and "고친 벌스" in s1 and "벌스 1" not in s1, "W19 GPT T04 Scene line follows the edited play order (%r, before %r)" % (s1, s0))
+    ok(not errs, "W19 GPT T04 page errors: %s" % errs[:3])
+    ctx.close()
+
 
 def w20(browser, kw):
     """v0.11.0 practice integration: Scene line from the rig's song sections, A-B loop from the settings, timeline strip
@@ -2818,8 +3000,10 @@ def w30(browser, kw):
     """v0.15.6: findings of the external review (Investing_HTML_Review v0.1.0) that held up on v0.15.5."""
     import io
     import zipfile
-    v3 = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {"H-02": {"st": "fail", "t": "2026-12-01 10:00:00", "note": "=HYPERLINK(1)", "meas": "-18"}}, "diag": {}, "lvl": {}, "bpm": {},
-          "ui": {"devg": "P|B|T|1|0"}, "perf": {}, "prac": {}, "ts": {}}
+    # v0.23.2 (U01): the stage follows the switch settings the person confirmed on the unit (home 장비 상태, REC.env),
+    # no longer the virtual device's own global settings (ui.devg): the same On Press / Bank A/B / Tuner now sits in env
+    v3 = {"v": 3, "env": {"fsFn": "On Press", "fs2": "Bank A/B", "fs3": "Tuner"}, "tut": {}, "steps": {}, "chk": {"H-02": {"st": "fail", "t": "2026-12-01 10:00:00", "note": "=HYPERLINK(1)", "meas": "-18"}}, "diag": {}, "lvl": {}, "bpm": {},
+          "ui": {}, "perf": {}, "prac": {}, "ts": {}}
     ctx = browser.new_context(**kw)
     ctx.add_init_script("try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('flexrig.v3', %s);localStorage.setItem('flexrig.tp', '{\"count\":false,\"click\":false}')}}catch(e){}" % json.dumps(json.dumps(v3)))
     page = ctx.new_page()
@@ -2844,7 +3028,7 @@ def w30(browser, kw):
     page.wait_for_timeout(400)
     ok(page.evaluate("() => !!document.activeElement.closest('[data-block]') && !document.getElementById('view').hasAttribute('inert')"),
        "W30 Escape gives the focus back to the block that opened the sheet (%s)" % page.evaluate("document.activeElement.outerHTML.slice(0, 60)"))
-    # P01: virtual device set to On Press: the timing words follow it, and the stage says so
+    # P01: the person's unit set to On Press (v0.23.2: confirmed in 장비 상태, was the virtual device): the timing words follow it, and the stage says so
     go(page, "#play--LEMON")
     # v0.15.7 (review v0.2.0 6.4): said next to the advice, not in the one-line header
     words = []
@@ -2852,7 +3036,7 @@ def w30(browser, kw):
         page.click("[data-pnext]")
         words.append(page.inner_text("#stage .press"))
     pos = " ".join(words)
-    ok("가상 기기 설정" in pos and "On Press" in pos and "가상 기기" not in page.inner_text("#stage .pos"), "W30 stage names the switch settings in use (%r)" % pos)
+    ok("내가 확인한 설정 (On Press) 기준" in pos and "내가 확인" not in page.inner_text("#stage .pos"), "W30 stage names the switch settings in use (%r)" % pos)
     go(page, "#play--YOU")
     go(page, "#play--LEMON")
     words = []
@@ -2979,13 +3163,141 @@ def w30(browser, kw):
     ok(page.evaluate("getComputedStyle(document.querySelector('.press .fsr i.cur b, .press .fsr i.go b')).opacity") == "1", "W30 current/next switch label at full strength")
     ok(not errs, "W30 page errors: %s" % errs[:3])
     ctx.close()
+    w30_u01(browser, kw)
+
+
+def w30_u01(browser, kw):
+    """v0.23.2 (GPT v0.2.0 U01): the stage's switch advice follows the settings the person confirmed on the unit
+    (home 장비 상태: Footswitch Function, FS2 길게, FS3 길게), else the rig design. The virtual device's own
+    global settings (ui.devg) stay with the virtual device; someone who had changed them is told once on the stage."""
+    old = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {"devg": "P|B|T|1|0"}, "perf": {}, "prac": {}, "ts": {}}
+    ctx = browser.new_context(**kw)
+    ctx.add_init_script("try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('flexrig.v3', %s)}}catch(e){}" % json.dumps(json.dumps(old)))
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    note = "스위치 설정: 설계값 기준 · 장비 상태에서 내 기기 설정 고르기"
+
+    def stored():
+        return json.loads(page.evaluate("localStorage.getItem('flexrig.v3')"))
+
+    def rows(rig):
+        # every press row from the first section (another rig's stage first: the stage starts again at section 1)
+        go(page, "#play--" + ("YOU" if rig != "YOU" else "LEMON"))
+        go(page, "#play--" + rig)
+        out, bad = [], 0
+        for _ in range(16):
+            out.append(page.inner_text("#stage .press"))
+            bad += page.locator("#stage .press.bad").count()
+            if page.locator("[data-pnext]").is_disabled():
+                break
+            page.click("[data-pnext]")
+        return " ".join(out), bad
+
+    def env_pick(k, v):
+        go(page, "#home")
+        if not page.evaluate("document.querySelector('.envc').open"):
+            page.click(".envc summary")
+        if page.locator("#env-" + k).count():  # (before v0.23.2 there is no such field: the checks below fail, not time out)
+            page.select_option("#env-" + k, v)
+            page.wait_for_timeout(100)
+
+    # 2a: only the virtual device was set (On Press): the rig page shows no banner, the stage keeps the design (On Release)
+    go(page, "#rig--LEMON--cue")
+    ok("스위치 안내 기준" not in page.inner_text("#view"), "W30 U01 virtual device settings only: no switch-settings banner on the rig page")
+    # 2c: the first stage says once that the advice follows the design now, next to the advice (not in the header line)
+    go(page, "#play--LEMON")
+    ok(page.locator("#stage .now .fsn").count() == 1 and page.inner_text("#stage .now .fsn") == note,
+       "W30 U01 first stage after the rule change: one-time note (%r)" % (page.inner_text("#stage .now .fsn") if page.locator("#stage .now .fsn").count() else ""))
+    ok("설계값" not in page.inner_text("#stage .pos"), "W30 U01 the note is not in the header line")
+    txt = []
+    for _ in range(16):
+        txt.append(page.inner_text("#stage .press"))
+        if page.locator("[data-pnext]").is_disabled():
+            break
+        page.click("[data-pnext]")
+    txt = " ".join(txt)
+    ok("뗄 때" in txt and "밟는 순간" not in txt and "내가 확인한 설정" not in txt and "가상 기기" not in txt,
+       "W30 U01 virtual On Press does not change the stage: On Release timing from the design (%r)" % txt[:160])
+    go(page, "#rig--LEMON")
+    go(page, "#play--LEMON")
+    ok(page.locator("#stage .fsn").count() == 0, "W30 U01 the note is shown once, not on the next stage visit")
+    st = stored()
+    ok(st["ui"].get("fsnote") and st["ui"].get("devg") == "P|B|T|1|0" and "fsFn" not in st["env"],
+       "W30 U01 note remembered, virtual setting kept, nothing copied into the confirmed settings (%s, %s)" % (st["ui"], st["env"]))
+    page.reload()
+    go(page, "#play--LEMON")
+    ok(page.locator("#stage .fsn").count() == 0, "W30 U01 and not again after a reload")
+    # 2a, the GPT counterexample as it stands: a bank change the design allows keeps its cue (FS2 길게 → Bank B, FS1)
+    t, bad = rows("MOTP")
+    ok("FS2 길게 → Bank B, FS1" in t and bad == 0, "W30 U01 MOTP bank change cue from the design, not made impossible by the virtual On Press (%d bad, %r)" % (bad, t[:160]))
+    # 2d: the virtual device's Global Settings screen reads and writes ui.devg as before
+    go(page, "#dev--LEMON")
+    dvc(page, "menu")
+    dvc(page, "menugo", "global")
+    g = dv(page)["g"]
+    ok(g["fn"] == "On Press" and g["fs2"] == "Bank A/B" and g["fs3"] == "Tuner", "W30 U01 virtual Global Settings read ui.devg (%s)" % g)
+    dvc(page, "gset", "fn", "On Release")
+    st = stored()
+    ok(st["ui"]["devg"].startswith("R|") and "fsFn" not in st["env"], "W30 U01 virtual Global Settings write ui.devg only (%s)" % st["ui"]["devg"])
+    dvc(page, "gset", "fn", "On Press")
+    ok(stored()["ui"]["devg"] == "P|B|T|1|0", "W30 U01 and back to On Press")
+    dvc(page, "back")
+    dvc(page, "back")
+    t, bad = rows("MOTP")
+    ok("FS2 길게 → Bank B, FS1" in t and bad == 0, "W30 U01 a virtual Global Settings change leaves the stage alone")
+    # 2e: an older records file (flexrig-records/3 without the switch fields) imports without errors; the fields stay 미확인
+    oldfile = {"app": "flexrig", "schema": "flexrig-records/3", "manual": "0.23.1", "exported": "2026-12-01 10:00:00",
+               "data": {"v": 3, "env": {"fw": "5.2.0"}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {"devg": "P|L|T|1|0"},
+                        "perf": {}, "prac": {}, "ts": {"env.fw": "2026-12-01 10:00:00"}}}
+    go(page, "#diag--records")
+    page.fill("#importbox", json.dumps(oldfile, ensure_ascii=False))
+    page.click("[data-importtxt]")
+    page.wait_for_timeout(150)
+    ok("가져옴" in page.inner_text("#importmsg") and "실패" not in page.inner_text("#importmsg"), "W30 U01 older records file imports (%r)" % page.inner_text("#importmsg"))
+    go(page, "#home")
+    page.click(".envc summary")
+    vals = [page.input_value("#env-" + k) if page.locator("#env-" + k).count() else None for k in ("fw", "fsFn", "fs2", "fs3")]
+    ok(vals == ["5.2.0", "미확인", "미확인", "미확인"], "W30 U01 home 장비 상태: switch fields 미확인 after the old file (%s)" % vals)
+    fs2opts = page.evaluate("[...document.querySelectorAll('#env-fs2 option')].map(o => o.textContent)") if page.locator("#env-fs2").count() else []
+    ok(fs2opts == ["미확인", "Looper", "Bank A/B", "Drum Machine", "Practice Tool"], "W30 U01 FS2 길게 choices are the unit's (%s)" % fs2opts)
+    t, bad = rows("MOTP")
+    ok("FS2 길게 → Bank B, FS1" in t and bad == 0, "W30 U01 the imported virtual setting does not become the confirmed one")
+    # 2b: On Press confirmed in 장비 상태: the stage says 밟는 순간 and whose settings it follows; the rig page shows the banner
+    env_pick("fsFn", "On Press")
+    ok(stored()["env"].get("fsFn") == "On Press", "W30 U01 the choice is stored in the records (env.fsFn)")
+    t, bad = rows("LEMON")
+    ok("밟는 순간" in t and "뗄 때" not in t and "내가 확인한 설정 (On Press) 기준" in t, "W30 U01 confirmed On Press: timing and source on the stage (%r)" % t[:200])
+    go(page, "#rig--LEMON--cue")
+    v = page.inner_text("#view")
+    ok("스위치 안내 기준: 내가 확인한 설정 (On Press" in v and "Rig 설계 가정 On Release" in v, "W30 U01 rig page banner names the confirmed settings and the design")
+    go(page, "#play--LEMON")
+    ok(page.locator("#stage .fsn").count() == 0, "W30 U01 no design note once settings are confirmed")
+    # 미확인 again = not confirmed: back to the design
+    env_pick("fsFn", "미확인")
+    t, bad = rows("LEMON")
+    ok("뗄 때" in t and "내가 확인한 설정" not in t, "W30 U01 미확인 = back to the design (%r)" % t[:120])
+    # one field confirmed, the others 미확인: those come from the design, and the banner says so
+    env_pick("fs2", "Looper")
+    t, bad = rows("MOTP")
+    ok(bad > 0 and "못 감" in t, "W30 U01 FS2 길게 = Looper confirmed (FS3 = Tuner from the design): MOTP bank change impossible (%d)" % bad)
+    # v0.23.2 review: the press timing still comes from the design here, so the stage does not call it the confirmed one
+    ok("내가 확인한 설정 (On Release) 기준" not in t and "설계값 (On Release) 기준" in t,
+       "W30 U01 a partly confirmed set: the stage names the design's On Release as the design's (%r)" % t[:240])
+    go(page, "#rig--MOTP--cue")
+    v = page.inner_text("#view")
+    ok("내가 확인한 설정 (On Release, FS2 길게 Looper, FS3 길게 Tuner)" in v and "미확인 칸은 설계값" in v, "W30 U01 a partly confirmed set: banner says the rest is the design (%r)" % v[v.find("스위치 안내"):][:140])
+    ok(not errs, "W30 U01 page errors: %s" % errs[:3])
+    ctx.close()
 
 
 def w31(browser, kw):
     """v0.15.7: findings of the external review (Investing_HTML_Review v0.2.0) that held up on v0.15.6."""
     import io
     import zipfile
-    v3 = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {"devg": "P|B|T|1|0"}, "perf": {}, "prac": {}, "ts": {}}
+    # v0.23.2 (U01): On Press as the person's confirmed unit setting (env), not the virtual device's (ui.devg)
+    v3 = {"v": 3, "env": {"fsFn": "On Press", "fs2": "Bank A/B", "fs3": "Tuner"}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {}, "perf": {}, "prac": {}, "ts": {}}
     ctx = browser.new_context(**kw)
     # a wake lock whose answers the test releases one by one; setInterval delays recorded; zoom setting cannot be stored;
     # the Tone Lab remembers a DI that is not in the browser
@@ -3314,6 +3626,14 @@ def w32(browser, kw, R):
                     if node.get(k) != {"type": 0, "value": st["value"]}:
                         bx.append("slot %d %s %r" % (b["slot"], k, node.get(k)))
         ok(not bx, "W32 %s: B-side settings written to the B keys %s" % (rid, bx))
+        # v0.23.2: the volume pedal of the four song rigs keeps 40 % at the heel (Pedal1 Min = heel %, Max = toe %)
+        if rid in ("YOU", "ANNIE", "LEMON", "LEMON-DT"):
+            p1 = c["Pedal1"]["data"]["Pedal1"]["children"]
+            vslot = [b["slot"] for b in R[rid]["blocks"] if b["block"] == "Volume"][0]
+            vi = [i for i in range(1, 5) if p1.get("Param%d" % i, {}).get("string") == "Volume"
+                  and p1.get("Module%d" % i, {}).get("string") == f["chain"][vslot - 1]]
+            ok(len(vi) == 1 and p1["Min%d" % vi[0]] == {"type": 0, "value": 40} and p1["Max%d" % vi[0]] == {"type": 0, "value": 100},
+               "W32 %s: Pedal1 volume target Min 40 / Max 100 (%r)" % (rid, [(p1.get("Min%d" % i), p1.get("Max%d" % i)) for i in vi]))
         ok(dl.value.suggested_filename == f["patch"]["children"]["Rig"]["children"]["PresetName"]["string"].replace(" ", "_") + ".rig",
            "W32 %s: file name from the rig name (%s)" % (rid, dl.value.suggested_filename))
     # a repo design may name a key the Core catalog lacks: the file is still made, the key goes to the hand list
@@ -3442,7 +3762,8 @@ def w32_gpt(browser, kw, R):
     """GPT review of v0.23.0, V01/V02: an AI design is checked strictly before it is stored or written. An unknown
     block, a block outside the request's list, a scene that leaves a block slot out, an unknown tempo, control or
     pedal mode, and more pedal targets than the mode allows stop the file (no silent drop or default); "-" written
-    in a scene stays allowed and is shown. The repository rigs keep their hand list (w32 above).
+    in a scene stays allowed on a manual or auto-engage block and is shown (v0.23.2 V03: not on a block the scenes
+    switch). The repository rigs keep their hand list (w32 above).
     Round 2 (review of those fixes): a scene and a savedScene are required, the Off Pos option is written as matched,
     a pedal mode must be text, every error is listed in one pass, unknown settings/Advanced/io/scene path are errors."""
     ctx = browser.new_context(accept_downloads=True, **kw)
@@ -3539,8 +3860,10 @@ def w32_gpt(browser, kw, R):
     refused(copy(savedScene="toString"), "built-in name as savedScene", 'savedScene "toString"')
     refused(copy(expression={"mode": "Advanced", "pedals": {"A": {"targets": [{"slot": "constructor", "param": "Mix", "heel": 0, "toe": 100}]}}}),
             "built-in name as pedal target slot", "슬롯 constructor에 블록이 없음")
-    # "-" written in a scene stays allowed: saved, shown as kept, written as No Change (0)
+    # "-" written in a scene stays allowed: saved, shown as kept, written as No Change (0). v0.23.2 V03: only on a
+    # block the scenes do not switch (here manual); on a scene block it is an error (4a below)
     d = copy(rig="KEEP DASH")
+    d["blocks"][3]["control"] = "manual"
     d["scenes"]["A2 DRY"]["12"] = "-"
     page.fill("#aibox", json.dumps(d, ensure_ascii=False))
     page.click("[data-aicheck]")
@@ -3647,6 +3970,87 @@ def w32_gpt(browser, kw, R):
     go(page, "#send--HYSTERIA")
     sv = page.locator("#view details.snd").text_content()
     ok("입출력 Rig Vol 0 dB" in sv and "파일로 못 만듦" not in sv, "W32 GPT HYSTERIA: io labels stay on the hand list, the file is made")
+    # v0.23.2 4a, V03 (GPT counterexample, user decision 2026-12-11): in an AI design a block the scenes switch
+    # (control "scene" or none) is O or X in every scene, as the validator's E-R2. "-" was written as No Change and the
+    # block, Off in the saved scene, was saved with only a guess line. Reloaded first: the page still holds the tone
+    # removed from storage above
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#ai")
+    ok('"-"는 control "manual"' in page.input_value("#aireq"), "W32 GPT V03 the request says '-' is for blocks the scenes do not switch")
+    v03 = {"rig": "REVIEW", "path": "Straight", "tempo": {"mode": "Current"}, "blocks": [{"slot": 1, "block": "Amp", "params": {"Type": "65 Black SR"}, "control": "scene"}],
+           "scenes": {"A1 CLEAN": {"1": "-"}}, "savedScene": "A1 CLEAN"}
+    refused(v03, "4a V03 '-' on a scene block", 'Scene "A1 CLEAN" 슬롯 1: Scene으로 켜고 끄는 블록은 O 또는 X')
+    d = copy()
+    d["scenes"]["A2 DRY"]["12"] = "-"
+    refused(d, "4a '-' on a block without control", 'Scene "A2 DRY" 슬롯 12: Scene으로 켜고 끄는 블록은 O 또는 X')
+    # 4b: "-" on an auto-engage block stays allowed (the manual case is KEEP DASH above), written as No Change; a
+    # field given as null counts as left out
+    d = copy(rig="AUTO DASH")
+    d["blocks"].append({"slot": 2, "block": "Bud Wah", "control": "auto-engage", "params": {"Pedal": 50}, "settings": None, "advanced": None})
+    d["scenes"]["A1 CLEAN"]["2"] = "X"
+    d["scenes"]["A2 DRY"]["2"] = "-"
+    page.fill("#aibox", json.dumps(d, ensure_ascii=False))
+    page.click("[data-aicheck]")
+    page.wait_for_timeout(200)
+    ok(page.evaluate("location.hash").startswith("#ai--T"), "W32 GPT 4b '-' on an auto-engage block is accepted (%r)" % (page.inner_text("#aimsg")[:160] if page.locator("#aimsg").count() else ""))
+    if page.locator("[data-rigsave]").count():
+        with page.expect_download() as dl:
+            page.click("[data-rigsave]")
+        f = rig_open(open(dl.value.path(), encoding="utf-8").read())
+        ok([r[0] for r in f["scenes"][2]["rows"]][:2] == [1, 0] and [r[0] for r in f["scenes"][1]["rows"]][:2] == [1, 2],
+           "W32 GPT 4b A2 DRY auto-engage slot 2 written as No Change, A1 CLEAN as Off (%r)" % [r[0] for r in f["scenes"][2]["rows"]][:2])
+        page.click("[data-aidel]")
+        page.click("[data-aidel]")
+        page.wait_for_timeout(150)
+        go(page, "#ai")
+    # 4c, V04 (GPT counterexample): params given as a list was read as {} and the file made without its values; a
+    # params, settings or advanced field of the wrong shape is an error in an AI design (left out stays allowed)
+    v04 = json.loads(json.dumps(v03))
+    v04["blocks"][0]["params"] = []
+    v04["scenes"]["A1 CLEAN"]["1"] = "O"
+    refused(v04, "4c V04 params as a list", "슬롯 1 Amp: params는 객체여야 함")
+    d = copy()
+    d["blocks"][0]["settings"] = {"Sustain": 40}
+    d["blocks"][1]["advanced"] = [3]
+    d["blocks"][2]["params"] = "CabType 2x12"
+    m = refused(d, "4c settings, advanced, params of the wrong shape", "슬롯 1 Gray Comp: settings는 목록이어야 함",
+                "슬롯 6 Amp: advanced는 객체여야 함", "슬롯 7 Cab: params는 객체여야 함")
+    ok("고칠 것 3건" in m, "W32 GPT 4c three to fix (%r)" % m[:60])
+    # 4c: a repository design with the same shapes, and "-" on a scene block, keeps its file and lists them by hand
+    page.evaluate("""() => { var d = window.FLEX.rigfile.designs.YOU, by = {};
+        d.blocks.forEach(function (b) { by[b.slot] = b; });
+        by[6].params = []; by[4].settings = { Gain: 30 }; by[9].advanced = [1]; d.scenes['A2 DRIVE']['1'] = '-'; }""")
+    go(page, "#send--YOU")
+    sv = page.locator("#view details.snd").text_content()
+    ok("파일로 못 만듦" not in sv and not page.locator("[data-rigsave]").is_disabled()
+       and all(w in sv for w in ("슬롯 6 C2 Chorus: params는 객체여야 함", "슬롯 4 Amp: settings는 목록이어야 함", "슬롯 9 BBD Delay: advanced는 객체여야 함",
+                                 'Scene "A2 DRIVE" 슬롯 1: Scene으로 켜고 끄는 블록은 O 또는 X')),
+       "W32 GPT 4c a repository design keeps its file and lists the wrong shapes and the '-' by hand (%r)"
+       % [x for x in sv.split("\n") if "여야 함" in x or "O 또는 X" in x][:4])
+    page.reload()
+    page.wait_for_timeout(200)
+    # 4d: a tone stored before v0.23.2 with "-" on a scene block: the list and its page open without an error, the
+    # file button is off with the reason, and the save handler refuses it too
+    old = copy(rig="OLD DASH")
+    old["scenes"]["A2 DRY"]["12"] = "-"
+    page.evaluate("t => { localStorage.setItem('flexrig.aitones', JSON.stringify([t])); }",
+                  {"id": "Tdash", "name": "OLD DASH", "t": "2026-12-10T00:00", "d": old})
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#ai")
+    ok("OLD DASH" in page.inner_text("#view"), "W32 GPT 4d the stored tone is listed")
+    go(page, "#ai--Tdash")
+    v = page.inner_text("#view")
+    ok(page.locator("[data-rigsave]").is_disabled() and "파일로 못 만듦" in v and 'Scene "A2 DRY" 슬롯 12: Scene으로 켜고 끄는 블록은 O 또는 X' in v
+       and page.locator("#view table.tbl").count() == 1,
+       "W32 GPT 4d a stored tone with '-' on a scene block: page and scene table shown, file blocked with the reason (%r)" % v[:200])
+    n0 = len(dls)
+    page.evaluate("document.querySelector('[data-rigsave]').disabled = false")
+    page.click("[data-rigsave]")
+    page.wait_for_timeout(400)
+    ok(len(dls) == n0 and "파일로 못 만듦" in page.inner_text("#rigmsg"), "W32 GPT 4d the save handler refuses it (%d files, %r)" % (len(dls) - n0, page.inner_text("#rigmsg")))
+    page.evaluate("localStorage.removeItem('flexrig.aitones')")
     ok(not errs, "W32 GPT page errors: %s" % errs[:3])
     ctx.close()
 
@@ -4110,8 +4514,10 @@ def w37_gpt(browser, kw):
     # confirms the passage; before that the lock line stands where the disclaimer goes)
     tc_confirm(page)
     out = page.input_value("#tcout") if page.locator("#tcout").count() else ""
-    ok(page.locator("[data-tcrig]").count() == 1 and "저장소 설계 v0.4.0 기준" in txt("#tcbase") and "저장소 설계 v0.4.0 기준" in out,
-       "W37 A05 the export says it starts from the repository design v0.4.0 (%r)" % txt("#tcbase"))
+    # v0.23.2: the version is read from the design (LEMON 0.4.0 -> 0.4.1 with the volume heel), not written here
+    lv = "저장소 설계 v%s 기준" % rigs()["LEMON"]["version"]
+    ok(page.locator("[data-tcrig]").count() == 1 and lv in txt("#tcbase") and lv in out,
+       "W37 A05 the export says it starts from the repository design (%s: %r)" % (lv, txt("#tcbase")))
     # A03: a take whose sides cancel is analysed, named and its mono loss shown
     out = pick(None, ("anti.wav", anti_wav(synth_wav("fast", notes=times, attack_ms=2, decay_db=30))))
     ok("좌우 상쇄" in page.inner_text("#tcbn") and "좌우 상쇄" in out and "모노 손실" in out, "W37 A03 an L = -R take: compared, sides cancel named, mono loss row (%r, %r)" % (page.inner_text("#tcbn"), page.inner_text("#tcmsg")))
@@ -6309,6 +6715,169 @@ def w38_gpt(browser, kw):
     page.evaluate("() => { const l = %s.querySelector('#frr-lk'); l.insertAdjacentHTML('beforeend', '<button type=\"button\" data-a=\"copy\">x</button>'); l.lastChild.click(); }" % SH)
     page.wait_for_timeout(500)
     ok(no_btn and not asked and not dev_methods(st), "W38 review2 5 no copy after a failed read (button %s, asked %r, %r)" % (not no_btn, asked, dev_methods(st)))
+    ctx.close()
+
+    # v0.23.2 R04 (GPT review v0.2.0, table R21·R10): a value waiting to go out belongs to the rig it was entered on.
+    # GainA 20 goes out and the device holds its answer; 80 is let go and waits behind it (hold_first)
+    def hold_first(page, st):
+        st["hold_put"] = True
+        dev_set(page, "GainA", 200)
+        for _ in range(40):
+            if st.get("held"):
+                break
+            page.wait_for_timeout(50)
+        dev_set(page, "GainA", 800, True)
+        page.wait_for_timeout(200)
+        return bool(st.get("held"))
+
+    def answer(st):
+        held = st.pop("held", [])
+        st["hold_put"] = False
+        for r in held:
+            st["_handle"](r)
+        return len(held)
+
+    def came_back(page, st):
+        """The page comes back to the front (visibilitychange): the screen is read again; wait until the chain was read
+        and the block row drawn again."""
+        chains = lambda: sum(1 for x in st["log"] if x[0] == "GET" and x[1].endswith("/Patch/Chain"))
+        n = chains()
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        for _ in range(100):
+            if chains() > n:
+                break
+            page.wait_for_timeout(20)
+        page.wait_for_timeout(300)
+
+    def gain_puts(st, n0, v):
+        """PUTs since n0 that carry GainA = v."""
+        out = []
+        for x in puts(st, n0):
+            g = json.loads(x[2] or "{}").get("GainA")
+            if isinstance(g, (int, float)) and abs(g - v) < 1e-6:
+                out.append(x)
+        return out
+
+    row_of = lambda page: page.locator("#frr [data-k='GainA'] output").inner_text().strip() if page.locator("#frr [data-k='GainA'] output").count() else ""
+
+    # 1a (the review's counterexample): on TST-A the device loads TST-B and the page comes back (a read of the screen);
+    # then the answer to 20 arrives: 80 is not sent to TST-B, and the status says so
+    st = dev_state(rig="TST-A", names=["LEMON", "TST-A", "TST-B"])
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    st["rigs"]["loadedName"] = "TST-B"
+    n0 = len(st["log"])
+    came_back(page, st)
+    answer(st)
+    page.wait_for_timeout(800)
+    ok(held and "TST-B" in stx(page) and not gain_puts(st, n0, 0.8) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.2) < 1e-6 and "다른 Rig라 안 보냄" in stx(page),
+       "W38 v0.23.2 1a a value waiting on TST-A is not sent after the device loaded TST-B (held %s, sent %r, GainA %r, %r)" % (held, [x[2] for x in puts(st, n0)], st["objs"]["Amp"]["props"]["GainA"], stx(page)))
+    ok(not errs, "W38 v0.23.2 1a page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 1b: 닫기 drops what waits: nothing goes out after the remote is closed
+    st = tst()
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    page.locator("#frr [data-a='close']").click()
+    n0 = len(st["log"])
+    answer(st)
+    page.wait_for_timeout(800)
+    ok(held and not page.locator("#frr").is_visible() and not gain_puts(st, n0, 0.8) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.2) < 1e-6,
+       "W38 v0.23.2 1b a value waiting when the remote closes is not sent (held %s, sent %r)" % (held, [x[2] for x in puts(st, n0)]))
+    ok(not errs, "W38 v0.23.2 1b page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 1c: a block put in drops what waits first (a chain change can move a block's object name); the status says so
+    st = tst()
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    n0 = len(st["log"])
+    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    for _ in range(100):
+        if any(x[1].endswith("/Patch/Chain") for x in puts(st, n0)):
+            break
+        page.wait_for_timeout(20)
+    answer(st)
+    page.wait_for_function("() => /8번 칸에 Tri Fuzz 넣음/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=8000)
+    page.wait_for_timeout(300)
+    ok(held and st["chain"][7] == 8 and not gain_puts(st, n0, 0.8) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.2) < 1e-6 and "기다리던 값 안 보냄" in stx(page),
+       "W38 v0.23.2 1c a value waiting when a block is put in is dropped and said (held %s, sent %r, %r)" % (held, [x[2] for x in puts(st, n0)], stx(page)))
+    ok(not errs, "W38 v0.23.2 1c page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 1d: the same TST rig, the page comes back (a read of the screen only): what waits is not dropped without a word.
+    # (i) the value let go goes out after the read and the row shows it, or the status says it was not sent
+    st = tst()
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    came_back(page, st)
+    answer(st)
+    page.wait_for_timeout(1000)
+    g, row, msg = st["objs"]["Amp"]["props"]["GainA"], row_of(page), stx(page)
+    ok(held and ((abs(g - 0.8) < 1e-6 and row == "80") or ("안 보냄" in msg and row == "%d" % round(g * 100))) and "다른 Rig" not in msg,
+       "W38 v0.23.2 1d (i) after a read of the same TST rig the last value goes out or the status says not sent (GainA %r, row %r, %r)" % (g, row, msg))
+    # (ii) a drag value whose release never reached the panel (the read drew the row again under the finger): it goes
+    # out after the read, and the row then shows the device value, not the older read's
+    st["hold_put"] = True
+    dev_set(page, "GainA", 400)
+    for _ in range(40):
+        if st.get("held"):
+            break
+        page.wait_for_timeout(50)
+    held = bool(st.get("held"))
+    dev_set(page, "GainA", 900)
+    page.wait_for_timeout(200)
+    came_back(page, st)
+    before = row_of(page)
+    answer(st)
+    page.wait_for_timeout(1000)
+    g, row, msg = st["objs"]["Amp"]["props"]["GainA"], row_of(page), stx(page)
+    ok(held and ((abs(g - 0.9) < 1e-6 and row == "90") or ("안 보냄" in msg and row == "%d" % round(g * 100))),
+       "W38 v0.23.2 1d (ii) a drag value entered before the read goes out and the row then shows the device value (held %s, GainA %r, row %r before %r, %r)" % (held, g, row, before, msg))
+    ok(not errs, "W38 v0.23.2 1d page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 1e (review): 닫기 while 저장 waits for a value already on the way: the save still waits for that value's answer
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["hold_put"] = True
+    dev_set(page, "GainA", 600, True)
+    for _ in range(40):
+        if st.get("held"):
+            break
+        page.wait_for_timeout(50)
+    held = bool(st.get("held"))
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(300)
+    page.locator("#frr [data-a='close']").click()
+    page.wait_for_timeout(800)
+    early = [m for m, a in dev_methods(st) if m == "saveRig"]
+    answer(st)
+    page.wait_for_timeout(1200)
+    ok(held and not early and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.6) < 1e-6,
+       "W38 v0.23.2 1e 닫기 during 저장 does not let the save pass a value still on the way (held %s, saveRig before its answer %r)" % (held, early))
+    ok(not errs, "W38 v0.23.2 1e page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 1f (review): a block put in that fails still says the waiting value was not sent
+    st = tst()
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    page.evaluate("() => { const f = window.fetch; window.fetch = (u, o) => (o && o.method === 'PUT' && /\\/Patch\\/Chain$/.test(u)) ? Promise.reject(new TypeError('down')) : f(u, o); }")
+    n0 = len(st["log"])
+    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.wait_for_function("() => /연결 안 됨/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=8000)
+    answer(st)
+    page.wait_for_timeout(600)
+    ok(held and "기다리던 값 안 보냄" in stx(page) and not gain_puts(st, n0, 0.8),
+       "W38 v0.23.2 1f a failed block put-in still says the waiting value was not sent (held %s, sent %r, %r)" % (held, [x[2] for x in puts(st, n0)], stx(page)))
+    ok(not errs, "W38 v0.23.2 1f page errors: %s" % errs[:3])
     ctx.close()
 
 

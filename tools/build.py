@@ -17,11 +17,13 @@ Sources
   data/flexprime_models.json      official model list (doc 11, 12, web)
   data/block_params_community.json community parameter catalog
   data/midi_cc.json               MIDI CC list (web)
+  data/features.json              feature inventory (doc 25 기능 점검표, v0.23.2), its test names checked against
+                                  the top-level functions of tests/test_web.py
 
 The build fails (exit 1) on: validator ERRORs, a rig without a song entry or a
 song without a rig, level/LED keys that are not scenes, unknown check/preset
 references, duplicate IDs, empty groups, broken relative links in the docs,
-missing or unknown generated markers.
+missing or unknown generated markers, a feature row naming a test that tests/test_web.py does not define.
 
 Usage: python3 tools/build.py            write every output
        python3 tools/build.py --check    fail if any output is out of date (writes nothing)
@@ -36,8 +38,8 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.23.1"
-DATE = "2026-12-10"
+VERSION = "0.23.2"
+DATE = "2026-12-11"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
 
@@ -91,6 +93,8 @@ def load_all():
     D["tones"] = jload("data", "tones.json")
     D["gloss"] = jload("data", "param_glossary.json")
     D["midi"] = jload("data", "midi_cc.json")
+    D["features"] = jload("data", "features.json")
+    D["testNames"] = test_names()
     D["validation"] = V.run(D["rigfiles"], ROOT)
     D["perform"], D["performErrors"] = build_perform(D)
     D["usedBy"] = {}
@@ -542,6 +546,24 @@ def gen_validation(D):
         ["", "- 부정 입력 fixture 시험: `python3 tests/run_tests.py` → tests/results/latest.txt"]
 
 
+def gen_features(D):
+    """25 doc 5장: the feature inventory (data/features.json), one row per feature, sorted by ID. A malformed row is
+    reported by check_features (the build then fails); here it only must not stop the build with a traceback."""
+    rows = [f for f in (D.get("features") or {}).get("features") or [] if isinstance(f, dict)]
+    rows = sorted(({k: f.get(k) or ([] if k == "tests" else "") for k in FEATURE_KEYS} for f in rows), key=lambda f: str(f["id"]))
+    for f in rows:
+        f["tests"] = [str(t) for t in f["tests"]] if isinstance(f["tests"], list) else []
+    count = ", ".join("%s %d" % (s, sum(1 for f in rows if f["status"] == s)) for s in FEATURE_STATUS)
+    return ["## 5. 기능 점검표", "",
+            "- 원천: `data/features.json` (%d행), 판마다 건드린 기능을 더함 · 시험 이름은 `tests/test_web.py`의 시험 함수, 없는 이름이면 빌드 오류" % len(rows),
+            "- 상태: 시험 있음 = 합격 기준을 단언하는 자동 시험, 일부 = 기준 일부만 시험, 없음 = 자동 시험 없음, 실기 필요 = 기기에서만 확인",
+            "- 집계: " + count,
+            "- 자동 시험은 모의 기기와 합성 자료 기준, 실기 확인(HARDWARE VERIFIED) 아님", ""] + \
+        md_table(["ID", "영역", "기능 · 주소", "합격 기준", "시험", "상태"],
+                 [[f["id"], f["area"], "%s · `%s`" % (f["name"], f["route"]), f["pass"],
+                   ", ".join("`%s`" % t for t in f["tests"]) or "—", f["status"]] for f in rows])
+
+
 def gen_rigsummary(D):
     rows = []
     vby = {x["rig"]: x["summary"]["verdict"] for x in D["validation"]}
@@ -638,6 +660,7 @@ REGIONS = [
     ("04_GUITAR_SETUP_AND_DIAGNOSTICS.md", "checks:E", lambda D: gen_checks(D, "E")),
     ("25_VALIDATION_REPORT.md", "checks:H", lambda D: gen_checks(D, "H")),
     ("25_VALIDATION_REPORT.md", "validation:summary", gen_validation),
+    ("25_VALIDATION_REPORT.md", "features", gen_features),
     ("19_SONG_TONE_LIBRARY.md", "checks:S", lambda D: gen_checks(D, "S")),
     ("16_EXPRESSION_PEDAL.md", "checks:X", lambda D: gen_checks(D, "X")),
     ("18_NAM_CLONE_IR.md", "checks:N", lambda D: gen_checks(D, "N")),
@@ -1292,6 +1315,64 @@ def cross_check(D, errors):
             if x.get("minFw") is not None and not re.match(r"^\d+\.\d+\.\d+$", str(x["minFw"])):
                 errors.append("tutorials.json %s: minFw %r must look like 5.1.0" % (t["id"], x["minFw"]))
     check_variants(D, errors)
+    check_features(D, errors)
+
+
+FEATURE_SCHEMA = "flexrig-features/1"
+FEATURE_KEYS = ("id", "area", "name", "route", "pass", "tests", "status")
+FEATURE_STATUS = ("시험 있음", "일부", "없음", "실기 필요")
+FEATURE_ID_RE = re.compile(r"^F-[A-Z]\d{2}$")
+
+
+def test_names():
+    """The top-level functions of tests/test_web.py ("def name(" at the start of a line): the names a feature row
+    may cite. A helper nested inside a test (an indented "def pick(") is not a test of its own."""
+    p = rel("tests", "test_web.py")
+    return set(re.findall(r"^def (\w+)\(", readf(p), re.M)) if os.path.exists(p) else set()
+
+
+def check_features(D, errors):
+    """data/features.json (v0.23.2): every row has the seven fields, an F- ID used once, a known status, and names only
+    tests that tests/test_web.py defines; 시험 있음 and 일부 name at least one test, 없음 names none."""
+    F = D.get("features") or {}
+    if F.get("schema") != FEATURE_SCHEMA:
+        errors.append("features.json: schema %r, expected %s" % (F.get("schema"), FEATURE_SCHEMA))
+    rows = F.get("features")
+    if not isinstance(rows, list) or not rows:
+        errors.append("features.json: no features")
+        return
+    names = D.get("testNames") or set()
+    seen = set()
+    for i, f in enumerate(rows):
+        if not isinstance(f, dict):
+            errors.append("features.json row %d: not an object" % (i + 1))
+            continue
+        where = "features.json %s" % (f.get("id") or "row %d" % (i + 1))
+        for k in FEATURE_KEYS:
+            v = f.get(k)
+            if k == "tests":
+                if not isinstance(v, list) or not all(isinstance(t, str) and t for t in v):
+                    errors.append("%s: field tests missing or not a list of test names" % where)
+            elif not isinstance(v, str) or not v.strip():
+                errors.append("%s: field %s missing or empty" % (where, k))
+        fid = f.get("id")
+        if isinstance(fid, str) and fid:
+            if not FEATURE_ID_RE.match(fid):
+                errors.append("%s: ID must be F-, a capital letter and two digits (F-R08)" % where)
+            if fid in seen:
+                errors.append("features.json: ID %s twice" % fid)
+            seen.add(fid)
+        st = f.get("status")
+        if isinstance(st, str) and st and st not in FEATURE_STATUS:
+            errors.append("%s: status %r is not one of %s" % (where, st, ", ".join(FEATURE_STATUS)))
+        tests = f.get("tests") if isinstance(f.get("tests"), list) else []
+        for t in tests:
+            if isinstance(t, str) and t and t not in names:
+                errors.append("%s: test %r is not a test function in tests/test_web.py (no def %s( at the top level)" % (where, t, t))
+        if st in ("시험 있음", "일부") and not tests:
+            errors.append("%s: status %s names no test" % (where, st))
+        if st == "없음" and tests:
+            errors.append("%s: status 없음 but tests are listed" % where)
 
 
 TEXT_KEYS = ("note", "role", "paramNotes")
