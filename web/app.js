@@ -5848,21 +5848,28 @@
   function tpCheck(d) { try { return tpCheck0(d); } catch (e) { return { err: '형식을 읽지 못함 (' + (e && e.message || e) + ')' }; } }
   // Limits for a phone tab viewer, checked before anything is drawn or stored: tracks, bars a track, events a bar,
   // notes an event, events in all, note length and chord offset in eighths, beats a bar. Numbers may come as text
-  // ("2"), never as Infinity, NaN or a boolean. Strings: the six lines the simple tab draws, a seventh only with its
-  // open string in tuning_high_to_low_midi (sound and lines need it).
+  // ("2"), never as Infinity, NaN, a boolean, a list or an object. Tempo 20-400 (text becomes a number, with a note);
+  // meter: whole beats 1-32 over 1, 2, 4, 8 or 16; tuning, when given: six or seven whole MIDI notes 20-90. Strings:
+  // the six lines the simple tab draws, a seventh only with its open string in tuning_high_to_low_midi.
   function tpCheck0(d) {
     var L = { trk: 16, bar: 3000, ev: 256, note: 12, all: 200000, du: 64, beat: 32 };
     function num(v, lo, hi) { return (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi; }
+    function whole(v, lo, hi) { return num(v, lo, hi) && Math.floor(Number(v)) === Number(v); }
     function show(v) { var s = JSON.stringify(v); s = s === undefined ? String(v) : s; return s.length > 24 ? s.slice(0, 24) + '…' : s; }
     function blank(v) { return v === undefined || v === null; }
-    var err = '', warn = [], ks = tpTracks(d), ts = d && d.time_signature, bpm = Number(d && d.tempo_bpm), all = 0;
+    var err = '', warn = [], ks = tpTracks(d), ts = d && d.time_signature, all = 0;
     if (!ks.length) return { err: '마디(tracks)가 없는 JSON' };
     if (ks.length > L.trk) return { err: '트랙이 너무 많음: ' + ks.length + '개 (최대 ' + L.trk + '개)' };
-    if (d.tempo_bpm !== undefined && !(bpm >= 20 && bpm <= 400)) return { err: 'tempo_bpm이 20~400 밖: ' + show(d.tempo_bpm) };
-    if (ts !== undefined && !(Array.isArray(ts) && ts.length === 2 && num(ts[0], 0, L.beat) && ts[0] > 0 && [1, 2, 4, 8, 16].indexOf(Number(ts[1])) >= 0)) return { err: 'time_signature 형식 오류: ' + show(ts) };
+    if (d.tempo_bpm !== undefined) {
+      if (!num(d.tempo_bpm, 20, 400)) return { err: 'tempo_bpm은 20~400 숫자: ' + show(d.tempo_bpm) };
+      if (typeof d.tempo_bpm === 'string') { d.tempo_bpm = Number(d.tempo_bpm); warn.push('tempo_bpm 글자 → 숫자'); }
+    }
+    if (ts !== undefined && !(Array.isArray(ts) && ts.length === 2 && whole(ts[0], 1, L.beat) && whole(ts[1], 1, 16) && [1, 2, 4, 8, 16].indexOf(Number(ts[1])) >= 0)) return { err: 'time_signature 형식 오류: ' + show(ts) };
     var oa = d.original_audio_review, org = oa && typeof oa === 'object' ? oa.grid_origin_seconds_approx : undefined;
     if (!blank(org) && org !== '' && !num(org, -3600, 3600)) return { err: '음원 시작 위치(grid_origin_seconds_approx) 오류: ' + show(org) };
-    var tu = d.tuning_high_to_low_midi, ns = Array.isArray(tu) && tu.length >= 7 && tu.every(function (x) { return x >= 20 && x <= 90; }) ? 7 : 6;
+    var tu = d.tuning_high_to_low_midi;
+    if (!blank(tu) && !(Array.isArray(tu) && (tu.length === 6 || tu.length === 7) && tu.every(function (x) { return whole(x, 20, 90); }))) return { err: 'tuning_high_to_low_midi는 6 또는 7개 정수(20~90): ' + show(tu) };
+    var ns = Array.isArray(tu) && tu.length === 7 ? 7 : 6;
     var e8 = ts ? ts[0] * 8 / ts[1] : 8, n0 = d.tracks[ks[0]].length, odd = [];
     ks.forEach(function (k) {
       if (err) return;
@@ -5925,7 +5932,7 @@
     var vj = /v?(\d+\.\d+\.\d+)/.exec(jname || ''), vx = /v?(\d+\.\d+\.\d+)/.exec(xname || '');
     if (vj && vx && vj[1] !== vx[1]) return '파일 버전이 다름 (JSON ' + vj[1] + ', 악보 ' + vx[1] + ')';
     if (bars && bars !== n) return '마디 수가 다름 (JSON ' + n + ', 악보 ' + bars + ')';
-    if (parts && parts < Math.min(2, tpTracks(d).length)) return '파트 수가 다름 (JSON ' + tpTracks(d).length + ', 악보 ' + parts + ')';
+    if (parts < tpTracks(d).length) return '악보에 파트가 모자람 (JSON ' + tpTracks(d).length + ', 악보 ' + parts + ')';
     var names = [], bodies = [], re = /<part-name[^>]*>([^<]*)<\/part-name>/g, pr = /<part\s[^>]*>([\s\S]*?)<\/part>/g, mm, dif = 0, tot = 0;
     while ((mm = re.exec(xml))) names.push(mm[1].toLowerCase());
     while ((mm = pr.exec(xml))) bodies.push(mm[1]);
@@ -5979,11 +5986,14 @@
   }
   function tpBarLen(b) { var i = Math.floor(b); return tpTimeAt(i + 1) - tpTimeAt(i); }
   // ---- the rig's song sections on the tab timeline (v0.11.0): which Scene, what to press next
+  // kept while the transcription, the rig and the song's sections (name, Scene, bar range, what to press) stay the same:
+  // an order edited on the rig page, or another switch setting, makes a new one
   function tpPerf() {
     var r = RIG[TP.rig];
     if (!r || !TP.data) return null;
-    if (TP.pf && TP.pf.d === TP.data && TP.pf.r === r) return TP.pf;
-    var secs = perfOf(r).sections, T = TP.data.tracks[tpTracks(TP.data)[0]], n = T.length, map = null, i;
+    var secs = perfOf(r).sections, key = secs.map(function (x) { return [x.name, x.scene, x.sub || '', x.act].join('\u0001'); }).join('\u0002');
+    if (TP.pf && TP.pf.d === TP.data && TP.pf.r === r && TP.pf.key === key) return TP.pf;
+    var T = TP.data.tracks[tpTracks(TP.data)[0]], n = T.length, map = null, i;
     // 1) bar ranges written in the section notes ("1–8마디 · 0:01"), 2) the same number of sections in order
     var rng = secs.map(function (x) { var m = /^(\d+)\s*[–-]\s*(\d+)/.exec(x.sub || ''); return m ? [Number(m[1]), Number(m[2])] : null; });
     if (secs.length && rng.every(Boolean)) {
@@ -5993,7 +6003,7 @@
       var ts = tpSecs(T);
       if (secs.length && ts.length === secs.length) { map = []; ts.forEach(function (sx, k) { for (i = sx.a; i < sx.b; i++) map[i] = k; }); }
     }
-    TP.pf = { d: TP.data, r: r, secs: secs, map: map };
+    TP.pf = { d: TP.data, r: r, key: key, secs: secs, map: map };
     return TP.pf;
   }
   function tpSceneLine(mi) {
