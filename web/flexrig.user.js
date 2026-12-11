@@ -140,10 +140,12 @@
   // a save read the rig each time; only the values of a slider being dragged go out within 2 s of the last read sent
   // (a rig read per value, up to 12 a second with the whole rig list in each answer, would crowd the device); if the
   // device loaded another rig, the screen is read again before anything more is sent. The device API (S166) has no
-  // write that checks the rig itself, so a rig loaded between the read and the write is not caught.
-  function gate(drag) {
-    var name = S.rigs && S.rigs.loadedName, t0 = Date.now();
+  // write that checks the rig itself, so a rig loaded between the read and the write is not caught. want: the rig the
+  // value was entered on (a value waiting to go out); a read since that shows another rig keeps it from this one
+  function gate(drag, want) {
+    var name = want != null ? want : S.rigs && S.rigs.loadedName, t0 = Date.now(), x;
     if (!canWrite()) return no('lock');
+    if (S.rigs.loadedName !== name) { x = lockErr(); x.other = true; return Promise.reject(x); }
     if (drag && t0 - S.gateAt < GATE_MS) return Promise.resolve();
     return rigNow(S.ld).then(function (r) {
       var x;
@@ -188,17 +190,22 @@
     S.fly++;
     return p.then(function (x) { S.fly--; return x; }, function (e) { S.fly--; throw e; });
   }
-  // values still waiting to go out belong to the screen that was on before: drop them
-  function drop() {
-    var k, o;
+  // values still waiting to go out (the 80 ms wait, behind a request, or their rig read on the way) belong to the rig
+  // they were entered on: drop them all, or those entered on a rig other than keep. Returns how many were not sent
+  function drop(keep) {
+    var k, o, n = 0;
     for (k in S.q) {
       if (!S.q.hasOwnProperty(k)) continue;
       o = S.q[k];
+      if (keep != null && o.rig === keep) continue;
+      if (o.next !== null || o.gating) n++;
       o.next = null;
       o.rel = false;
+      o.gone = true;
       if (o.timer) { clearTimeout(o.timer); o.timer = 0; }
+      delete S.q[k];
     }
-    S.q = {};
+    return n;
   }
   // a chain write is one slot (1~14) set to a known module type that is not denied
   function chainOk(o) {
@@ -365,11 +372,13 @@
     else if (msg) status(msg);
     S.lp = Promise.all([api.get('/Evil/Gui'), api.get('/Evil/API/Rigs'), S.types ? null : api.get('/Evil/API/Blocks').then(null, function () { return null; }), api.get('/Evil/Engine/Patch/Chain'),
       api.get(FS).then(null, function () { return null; })]).then(function (r) {
-      var t;
+      var t, lost, m = msg;
       if (my !== S.ld) return S.lp;
       t = r[2] && names(r[2].ModuleTypes);
       S.gui = r[0] || {};
       S.rigs = r[1] || {};
+      // values entered on another rig do not go to this one (the same rig keeps them: they go out after this read)
+      lost = drop(S.rigs.loadedName);
       if (t && t.length) S.types = t;
       S.slots = slotsOf(r[3] || {});
       S.fs = r[4] || null;
@@ -383,7 +392,8 @@
       drawScenes();
       drawLock();
       status();
-      if (msg) el.st.textContent = msg + ' · ' + el.st.textContent;
+      if (lost) m = '다른 Rig라 안 보냄' + (m ? ' · ' + m : '');
+      if (m) el.st.textContent = m + ' · ' + el.st.textContent;
       if (S.sel) openSlot(S.sel, true);
       else if (S.view && sceneBy(S.view)) drawScene();
       else if (S.view) { S.view = 0; drawScenes(); el.pn.innerHTML = '<p class="mu">블록을 누르면 값이 나옵니다</p>'; }
@@ -566,8 +576,11 @@
   // a chain change: one slot, after the chain and then the rig are read again, the device settles (new blocks start
   // from defaults), then the chain is read again
   function chainSet(n, idx, check, done) {
-    var body = {}, name = S.rigs && S.rigs.loadedName;
+    var body = {}, name = S.rigs && S.rigs.loadedName, lost;
     body['ModuleType' + n] = idx;
+    // values still waiting go first: a chain change can give a block another object name
+    lost = drop();
+    function said() { if (lost) el.st.textContent += ' · 기다리던 값 안 보냄'; }
     S.busy = true;
     return track(fresh(name, false).then(function (f) {
       if (!check(f.sl[n - 1])) throw new Error('slot');
@@ -575,9 +588,9 @@
     })).then(function () { return wait(SETTLE_MS); }).then(function () {
       S.busy = false;
       return load();
-    }).then(function (ok) { if (ok) done(); }, function (e) {
+    }).then(function (ok) { if (ok) { done(); said(); } }, function (e) {
       S.busy = false;
-      if (e && e.message === 'slot') { load().then(function (ok) { if (ok) status(n + '번 칸이 ' + (idx === emptyIndex() ? '바뀌어 있음' : '비어 있지 않음') + ' · 다시 읽음'); }); return; }
+      if (e && e.message === 'slot') { load().then(function (ok) { if (ok) { status(n + '번 칸이 ' + (idx === emptyIndex() ? '바뀌어 있음' : '비어 있지 않음') + ' · 다시 읽음'); said(); } }); return; }
       wrote(e);
     });
   }
@@ -664,35 +677,49 @@
     var c = S.cur, id, o;
     if (!c || !canWrite() || busyNow(k)) return;
     id = c.s.path + '|' + k;
-    o = S.q[id] || (S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0, drag: false });
+    o = S.q[id] || (S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0, drag: false, rig: null, ld: 0, gating: false, gone: false });
     o.seq++;
     if (release) o.rel = true;
-    if (!(release && v === o.sent && o.next === null)) { o.next = v; o.drag = !!drag; }
+    // a value belongs to the rig on the screen when it was entered, and to that read of the screen (S.ld)
+    if (!(release && v === o.sent && o.next === null)) { o.next = v; o.drag = !!drag; o.rig = S.rigs.loadedName; o.ld = S.ld; }
     showVal(k, v);
     pump(c.s, k, o);
   }
   function pump(s, k, o) {
-    var v, body, wait;
-    if (o.busy || o.timer) return;
+    var v, body, wait, want, ld;
+    if (o.busy || o.timer || o.gone) return;
     if (o.next === null) { if (o.rel) { o.rel = false; readBack(s, k, o); } return; }
     wait = 80 - (Date.now() - o.at);
     if (wait > 0) { o.timer = setTimeout(function () { o.timer = 0; pump(s, k, o); }, wait); return; }
     v = o.next;
+    want = o.rig;
+    ld = o.ld;
     o.next = null;
     o.busy = true;
+    o.gating = true;
     o.at = Date.now();
     body = {};
     body[k] = v;
-    gate(o.drag).then(function () { return api.put(s.path, body); }).then(function () {
+    gate(o.drag, want).then(function () {
+      var x;
+      // dropped while its rig read was on the way (닫기, a block put in or taken out)
+      if (o.gone) { x = new Error('gone'); x.status = -1; x.gone = true; throw x; }
+      o.gating = false;
+      return api.put(s.path, body);
+    }).then(function () {
       o.busy = false;
       o.sent = v;
+      // the screen was read again after this value was entered: its row shows that read, so the key is read back once
+      // the last value is out
+      if (ld !== S.ld && !o.gone) o.rel = true;
       pump(s, k, o);
     }, function (e) {
       o.busy = false;
+      o.gating = false;
       o.next = null;
       o.rel = false;
       wrote(e);
-      if (e && !e.lock && e.status !== 404) readBack(s, k, o);
+      if (e && !e.lock && !e.gone && e.status !== 404) readBack(s, k, o);
     });
   }
   function readBack(s, k, o) {
@@ -703,7 +730,9 @@
     }, function () {});
   }
   function wrote(e) {
-    if (e && e.changed) return;
+    if (e && (e.changed || e.gone)) return;
+    // a value entered on the rig shown before: this rig does not get it
+    if (e && e.other) { status(); el.st.textContent = '다른 Rig라 안 보냄 · ' + el.st.textContent; return; }
     // stopped after a failed read: the lock line and the failure message are already on screen
     if (e && e.lock && S.stale) return;
     // a read of the screen started while this write waited on its rig read: that read's screen decides, nothing sent
@@ -1069,6 +1098,8 @@
     return load();
   }
   function hide() {
+    // what still waits to go out is not sent once the remote is closed
+    drop();
     S.shown = false;
     el.frr.hidden = true;
     el.open.hidden = false;

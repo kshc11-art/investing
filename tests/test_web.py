@@ -6311,6 +6311,129 @@ def w38_gpt(browser, kw):
     ok(no_btn and not asked and not dev_methods(st), "W38 review2 5 no copy after a failed read (button %s, asked %r, %r)" % (not no_btn, asked, dev_methods(st)))
     ctx.close()
 
+    # v0.23.2 R04 (GPT review v0.2.0, table R21·R10): a value waiting to go out belongs to the rig it was entered on.
+    # GainA 20 goes out and the device holds its answer; 80 is let go and waits behind it (hold_first)
+    def hold_first(page, st):
+        st["hold_put"] = True
+        dev_set(page, "GainA", 200)
+        for _ in range(40):
+            if st.get("held"):
+                break
+            page.wait_for_timeout(50)
+        dev_set(page, "GainA", 800, True)
+        page.wait_for_timeout(200)
+        return bool(st.get("held"))
+
+    def answer(st):
+        held = st.pop("held", [])
+        st["hold_put"] = False
+        for r in held:
+            st["_handle"](r)
+        return len(held)
+
+    def came_back(page, st):
+        """The page comes back to the front (visibilitychange): the screen is read again; wait until the chain was read
+        and the block row drawn again."""
+        chains = lambda: sum(1 for x in st["log"] if x[0] == "GET" and x[1].endswith("/Patch/Chain"))
+        n = chains()
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        for _ in range(100):
+            if chains() > n:
+                break
+            page.wait_for_timeout(20)
+        page.wait_for_timeout(300)
+
+    def gain_puts(st, n0, v):
+        """PUTs since n0 that carry GainA = v."""
+        out = []
+        for x in puts(st, n0):
+            g = json.loads(x[2] or "{}").get("GainA")
+            if isinstance(g, (int, float)) and abs(g - v) < 1e-6:
+                out.append(x)
+        return out
+
+    row_of = lambda page: page.locator("#frr [data-k='GainA'] output").inner_text().strip() if page.locator("#frr [data-k='GainA'] output").count() else ""
+
+    # 1a (the review's counterexample): on TST-A the device loads TST-B and the page comes back (a read of the screen);
+    # then the answer to 20 arrives: 80 is not sent to TST-B, and the status says so
+    st = dev_state(rig="TST-A", names=["LEMON", "TST-A", "TST-B"])
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    st["rigs"]["loadedName"] = "TST-B"
+    n0 = len(st["log"])
+    came_back(page, st)
+    answer(st)
+    page.wait_for_timeout(800)
+    ok(held and "TST-B" in stx(page) and not gain_puts(st, n0, 0.8) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.2) < 1e-6 and "다른 Rig라 안 보냄" in stx(page),
+       "W38 v0.23.2 1a a value waiting on TST-A is not sent after the device loaded TST-B (held %s, sent %r, GainA %r, %r)" % (held, [x[2] for x in puts(st, n0)], st["objs"]["Amp"]["props"]["GainA"], stx(page)))
+    ok(not errs, "W38 v0.23.2 1a page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 1b: 닫기 drops what waits: nothing goes out after the remote is closed
+    st = tst()
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    page.locator("#frr [data-a='close']").click()
+    n0 = len(st["log"])
+    answer(st)
+    page.wait_for_timeout(800)
+    ok(held and not page.locator("#frr").is_visible() and not gain_puts(st, n0, 0.8) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.2) < 1e-6,
+       "W38 v0.23.2 1b a value waiting when the remote closes is not sent (held %s, sent %r)" % (held, [x[2] for x in puts(st, n0)]))
+    ok(not errs, "W38 v0.23.2 1b page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 1c: a block put in drops what waits first (a chain change can move a block's object name); the status says so
+    st = tst()
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    n0 = len(st["log"])
+    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    for _ in range(100):
+        if any(x[1].endswith("/Patch/Chain") for x in puts(st, n0)):
+            break
+        page.wait_for_timeout(20)
+    answer(st)
+    page.wait_for_function("() => /8번 칸에 Tri Fuzz 넣음/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=8000)
+    page.wait_for_timeout(300)
+    ok(held and st["chain"][7] == 8 and not gain_puts(st, n0, 0.8) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.2) < 1e-6 and "기다리던 값 안 보냄" in stx(page),
+       "W38 v0.23.2 1c a value waiting when a block is put in is dropped and said (held %s, sent %r, %r)" % (held, [x[2] for x in puts(st, n0)], stx(page)))
+    ok(not errs, "W38 v0.23.2 1c page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 1d: the same TST rig, the page comes back (a read of the screen only): what waits is not dropped without a word.
+    # (i) the value let go goes out after the read and the row shows it, or the status says it was not sent
+    st = tst()
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    came_back(page, st)
+    answer(st)
+    page.wait_for_timeout(1000)
+    g, row, msg = st["objs"]["Amp"]["props"]["GainA"], row_of(page), stx(page)
+    ok(held and ((abs(g - 0.8) < 1e-6 and row == "80") or ("안 보냄" in msg and row == "%d" % round(g * 100))) and "다른 Rig" not in msg,
+       "W38 v0.23.2 1d (i) after a read of the same TST rig the last value goes out or the status says not sent (GainA %r, row %r, %r)" % (g, row, msg))
+    # (ii) a drag value whose release never reached the panel (the read drew the row again under the finger): it goes
+    # out after the read, and the row then shows the device value, not the older read's
+    st["hold_put"] = True
+    dev_set(page, "GainA", 400)
+    for _ in range(40):
+        if st.get("held"):
+            break
+        page.wait_for_timeout(50)
+    held = bool(st.get("held"))
+    dev_set(page, "GainA", 900)
+    page.wait_for_timeout(200)
+    came_back(page, st)
+    before = row_of(page)
+    answer(st)
+    page.wait_for_timeout(1000)
+    g, row, msg = st["objs"]["Amp"]["props"]["GainA"], row_of(page), stx(page)
+    ok(held and ((abs(g - 0.9) < 1e-6 and row == "90") or ("안 보냄" in msg and row == "%d" % round(g * 100))),
+       "W38 v0.23.2 1d (ii) a drag value entered before the read goes out and the row then shows the device value (held %s, GainA %r, row %r before %r, %r)" % (held, g, row, before, msg))
+    ok(not errs, "W38 v0.23.2 1d page errors: %s" % errs[:3])
+    ctx.close()
+
 
 def w39_num(browser, kw):
     """v0.23.1 (GPT review round 2): the tone card's number format keeps the minus sign between -1 and 0 and prints
