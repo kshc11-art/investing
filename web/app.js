@@ -6967,6 +6967,13 @@
       if (bySlot[sl]) { P.errors.push(tag + ': 같은 slot이 두 번'); return; }
       // E-CONTROL: an unknown control was read as scene
       if (b.control != null && b.control !== 'scene' && b.control !== 'manual' && b.control !== 'auto-engage') P.errors.push(tag + ': control ' + js(b.control) + ': scene·manual·auto-engage 중 하나');
+      // V04: a params, settings or advanced field of the wrong shape (params []) was read as left out and the file
+      // made without its values; left out or null stays allowed. A repo design keeps its file, the field goes by hand
+      [['params', isObj, '객체여야 함'], ['settings', Array.isArray, '목록이어야 함'], ['advanced', isObj, '객체여야 함']].forEach(function (f) {
+        if (b[f[0]] == null || f[1](b[f[0]])) return;
+        if (repo) P.manual.push(tag + ': ' + f[0] + '는 ' + f[2] + ' → 이 칸 값은 기기에서 직접');
+        else P.errors.push(tag + ': ' + f[0] + '는 ' + f[2]);
+      });
       // E-NAME: the slot stays known to the scenes either way
       var cb = rfBlock(b.block || ''), noai = cb && !repo && (RF_NOAI.g[cb.spec.g] || RF_NOAI.n[cb.name]);
       if (!cb || noai) {
@@ -7047,12 +7054,18 @@
       Object.keys(st).forEach(function (k) {
         if (k !== 'doubling' && k !== 'path' && !(bySlot[k] && String(bySlot[k].slot) === k)) P.errors.push('Scene "' + n + '" 키 "' + k + '": 블록이 있는 슬롯 번호·doubling·path만');
       });
-      // E-R2/E-R3: each block slot is written in each scene ("-" written is allowed and shown as kept);
-      // a slot left out was written as No Change
+      // E-R2/E-R3: each block slot is written in each scene ("-" written on a manual or auto-engage block is
+      // allowed and shown as kept); a slot left out was written as No Change
       var miss = [];
       for (var q = 1; q <= 14; q++) {
         var v = st[String(q)];
         if (v != null && v !== 'O' && v !== 'X' && v !== '-') P.errors.push('Scene "' + n + '" 슬롯 ' + q + ': O·X·- 중 하나');
+        // E-R2 (V03): a block the scenes switch (control scene or none) is O or X; "-" is for manual and auto-engage
+        // blocks. It was written as No Change, so the block kept whatever the last scene left. A repo design: by hand
+        if (v === '-' && bySlot[q] && !bySlot[q].skip && bySlot[q].control === 'scene') {
+          var r2 = 'Scene "' + n + '" 슬롯 ' + q + ': Scene으로 켜고 끄는 블록은 O 또는 X';
+          if (repo) P.manual.push(r2 + ' (파일에는 유지 · 기기에서 켬·끔 정하기)'); else P.errors.push(r2);
+        }
         if (bySlot[q] && v == null) miss.push(q);
         states.push(bySlot[q] && !bySlot[q].skip ? (v === 'O' ? 1 : (v === 'X' ? 2 : 0)) : 0);
       }
@@ -7260,7 +7273,7 @@
       '- 블록 이름·파라미터 키·선택지는 맨 아래 목록의 글자 그대로. 값은 목록 범위 안 (기기 화면 단위: dB·Hz·ms·0~100)',
       '- slot 1~14, 신호는 1 → 14 한 줄 (path "Straight"). 블록은 10개 안팎 (CPU 여유)',
       '- 앰프는 Amp 블록 params.Type(모델) + Cab 블록 CabType·MicType. 클론·IR·NAM은 기기에 파일이 있어야 해서 쓰지 않음',
-      '- Scene은 "A1 이름"~"A3 이름", "B1 이름"~"B3 이름" (이름은 영문 대문자 짧게). 블록 slot마다 빠짐없이 "O" 켜짐 · "X" 꺼짐 · "-" 그대로',
+      '- Scene은 "A1 이름"~"A3 이름", "B1 이름"~"B3 이름" (이름은 영문 대문자 짧게). 블록 slot마다 빠짐없이 "O" 켜짐 · "X" 꺼짐 · "-" 그대로 ("-"는 control "manual"·"auto-engage" 블록만, control 없으면 "scene")',
       '- savedScene = 처음 켜질 Scene, Scene끼리 음량이 비슷하게 (드라이브 Scene에서 Level 조정)',
       '- tempo: {"mode":"Fixed","bpm":숫자} 또는 {"mode":"Current"}',
       '- 익스프레션 페달을 쓰면 expression: {"mode":"Classic","pedals":{"A":{"targets":[{"slot":번호,"param":"키","heel":0,"toe":100}]}}} (heel·toe는 범위의 %, 페달마다 대상 Classic 1개 · Advanced 4개까지)',
