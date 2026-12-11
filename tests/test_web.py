@@ -722,6 +722,12 @@ def w12(page, R):
         ok(len(vt) == 1 and vt[0]["param"] == "Volume" and vt[0]["heel"] == 40 and vt[0]["toe"] == 100
            and "힐이면 무음" not in cues and "무음은 기기 볼륨 또는 튜너" in cues and "힐 = 무음" not in R[k]["expression"].get("note", ""),
            "%s volume pedal heel 40 / toe 100, cue says silence is the device volume or the tuner (%r)" % (k, vt))
+        # v0.23.2 review: heel 40 % no longer reaches silence, so a fade or swell cue says the guitar volume does the rest
+        secs = (S[k].get("perform") or {}).get("sections", [])
+        texts = list(S[k]["cues"]) + [sec.get(f) or "" for sec in secs for f in ("name", "play", "pedal")]
+        fade = [x for x in texts if re.search("스웰|힐 쪽으로|줄이며 끝", x)]
+        ok(all("기타 볼륨" in x for x in fade),
+           "%s fade and swell cues say the pedal stops at heel 40 %% and the guitar volume goes to silence (%r)" % (k, [x for x in fade if "기타 볼륨" not in x]))
     # v0.21.0 guard (two-guitar arrangement, user = lead): no string pad or autoswell left; the lead drive and the doubler
     # are on in A2 LEAD and A3 SOLO only; A1 ARP is the old A1 VERSE (clean)
     for k in ("LEMON", "LEMON-DT"):
@@ -3274,6 +3280,9 @@ def w30_u01(browser, kw):
     env_pick("fs2", "Looper")
     t, bad = rows("MOTP")
     ok(bad > 0 and "못 감" in t, "W30 U01 FS2 길게 = Looper confirmed (FS3 = Tuner from the design): MOTP bank change impossible (%d)" % bad)
+    # v0.23.2 review: the press timing still comes from the design here, so the stage does not call it the confirmed one
+    ok("내가 확인한 설정 (On Release) 기준" not in t and "설계값 (On Release) 기준" in t,
+       "W30 U01 a partly confirmed set: the stage names the design's On Release as the design's (%r)" % t[:240])
     go(page, "#rig--MOTP--cue")
     v = page.inner_text("#view")
     ok("내가 확인한 설정 (On Release, FS2 길게 Looper, FS3 길게 Tuner)" in v and "미확인 칸은 설계값" in v, "W30 U01 a partly confirmed set: banner says the rest is the design (%r)" % v[v.find("스위치 안내"):][:140])
@@ -6827,6 +6836,46 @@ def w38_gpt(browser, kw):
     ok(held and ((abs(g - 0.9) < 1e-6 and row == "90") or ("안 보냄" in msg and row == "%d" % round(g * 100))),
        "W38 v0.23.2 1d (ii) a drag value entered before the read goes out and the row then shows the device value (held %s, GainA %r, row %r before %r, %r)" % (held, g, row, before, msg))
     ok(not errs, "W38 v0.23.2 1d page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 1e (review): 닫기 while 저장 waits for a value already on the way: the save still waits for that value's answer
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["hold_put"] = True
+    dev_set(page, "GainA", 600, True)
+    for _ in range(40):
+        if st.get("held"):
+            break
+        page.wait_for_timeout(50)
+    held = bool(st.get("held"))
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(300)
+    page.locator("#frr [data-a='close']").click()
+    page.wait_for_timeout(800)
+    early = [m for m, a in dev_methods(st) if m == "saveRig"]
+    answer(st)
+    page.wait_for_timeout(1200)
+    ok(held and not early and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.6) < 1e-6,
+       "W38 v0.23.2 1e 닫기 during 저장 does not let the save pass a value still on the way (held %s, saveRig before its answer %r)" % (held, early))
+    ok(not errs, "W38 v0.23.2 1e page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 1f (review): a block put in that fails still says the waiting value was not sent
+    st = tst()
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    page.locator("#frr [data-slot='8']").click()
+    page.wait_for_selector("#frr [data-add]", timeout=5000)
+    page.evaluate("() => { const f = window.fetch; window.fetch = (u, o) => (o && o.method === 'PUT' && /\\/Patch\\/Chain$/.test(u)) ? Promise.reject(new TypeError('down')) : f(u, o); }")
+    n0 = len(st["log"])
+    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.wait_for_function("() => /연결 안 됨/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=8000)
+    answer(st)
+    page.wait_for_timeout(600)
+    ok(held and "기다리던 값 안 보냄" in stx(page) and not gain_puts(st, n0, 0.8),
+       "W38 v0.23.2 1f a failed block put-in still says the waiting value was not sent (held %s, sent %r, %r)" % (held, [x[2] for x in puts(st, n0)], stx(page)))
+    ok(not errs, "W38 v0.23.2 1f page errors: %s" % errs[:3])
     ctx.close()
 
 

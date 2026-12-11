@@ -147,7 +147,7 @@
 
 - v0.21.0: 두 기타 편곡에서 현악 선율은 리드가 **A2 LEAD**로 맡음 (후렴 1·2·3, 프리코러스 2는 m46부터), 브리지 바이올린 솔로는 **A3 SOLO**
   - 리드 톤: Gray Comp와 K Drive(가벼운 드라이브)로 음을 길게, Stereo Doubler로 좌우 폭, Tape Echo 1/8과 STR-HALL 홀
-  - 연주법: 옥타브 주법 (4·2번 줄, 3·1번 줄: 아래 음을 누른 손가락으로 가운데 줄 막기), 레가토, 왼손 비브라토 · 긴 음은 EXP A로 스웰 (Autoswell 대신)
+  - 연주법: 옥타브 주법 (4·2번 줄, 3·1번 줄: 아래 음을 누른 손가락으로 가운데 줄 막기), 레가토, 왼손 비브라토 · 긴 음은 EXP A로 스웰 (Autoswell 대신, v0.23.2부터 힐 40 %라 무음부터는 기타 볼륨)
   - A3 SOLO는 A2에 AIR Reverb를 더한 것: 원곡 브리지 솔로(m68~77)는 베이스·드럼이 빠져 공간이 드러남 → 음량은 올리지 않음
 - 원곡 측정 (사용자 영상 음원을 BS-Roformer SW로 분리, 2026-12-08)
   - 현악: 좌우 상관 0.4, Side/Mid −3.5 dB (넓음)
@@ -167,15 +167,15 @@
 | 2 | 테마 · m6~10 · 0:12 | 유지 (A1 ARP) | G#m F# / E B / E B / F# B / (쉼) (vi V / IV I / IV I / V I) | Am G / F C / F C / G C / (쉼) | 고음 아르페지오 (1~3번 줄 12~17프렛), 렛 링 · m10은 모두 쉼 · 픽업 넥 (톤 7) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 3 | 벌스 1 · m11~18 · 0:26 | 유지 (A1 ARP) | G#m F# / E B / E B / Ddim7 D# / G#m F# / E B / E B / D# G#m (vi V / IV I / IV I / ♭iii°7 III / … / III vi) | Am G / F C / F C / D#dim7 E / Am G / F C / F C / E Am | 테마와 같은 고음 아르페지오 · 리듬은 저음 아르페지오 · 픽업 넥 (톤 7) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 4 | 프리코러스 1 · m19~22 · 0:48 | 유지 (A1 ARP) | C#m G#m / F# B / C#m G#m / C#m F# (ii vi / V I / ii vi / ii V) | Dm Am / G C / Dm Am / Dm G | 리드는 쉼 · m22 끝에서 FS2 준비 (리듬은 3박 뮤트 스트로크부터 드라이브) · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
-| 5 | 후렴 1 · m23~32 · 0:59 | FS2 → A2 LEAD | E B / F# G#m / E B / F# D#7 / E B / A#ø D# G#m / C#m G#m / E F# Fø / C#m G#m / E F# B (IV I / V vi / IV I / V III7 / …) | F C / G Am / F C / G E7 / F C / Bø E Am / Dm Am / F G F#ø / Dm Am / F G C | 현악 선율을 한 옥타브 아래로: 옥타브 주법 (4·2번 줄, 3·1번 줄), m23 첫 음은 1번 줄 15프렛만 · 긴 음은 EXP A로 스웰 · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 5 | 후렴 1 · m23~32 · 0:59 | FS2 → A2 LEAD | E B / F# G#m / E B / F# D#7 / E B / A#ø D# G#m / C#m G#m / E F# Fø / C#m G#m / E F# B (IV I / V vi / IV I / V III7 / …) | F C / G Am / F C / G E7 / F C / Bø E Am / Dm Am / F G F#ø / Dm Am / F G C | 현악 선율을 한 옥타브 아래로: 옥타브 주법 (4·2번 줄, 3·1번 줄), m23 첫 음은 1번 줄 15프렛만 · 긴 음은 EXP A로 스웰 (힐 40 %부터 · 무음부터는 기타 볼륨) · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 6 | 간주 · m33~36 · 1:26 | FS1 → A1 ARP | G#m F# / E B / E B / Ddim7 D# (vi V / IV I / IV I / ♭iii°7 III) | Am G / F C / F C / D#dim7 E | 고음 아르페지오 (원곡도 기타 아르페지오와 피아노, 현악 없음) · 픽업 넥 (톤 7) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 7 | 벌스 2 · m37~44 · 1:37 | 유지 (A1 ARP) | G#m F# / E B / E B / Ddim7 D# / G#m F# / E B / E B / D# G#m (vi V / IV I / IV I / ♭iii°7 III / … / III vi) | Am G / F C / F C / D#dim7 E / Am G / F C / F C / E Am | 벌스 1과 같음 · 픽업 넥 (톤 7) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 8 | 프리코러스 2 · m45~48 · 2:00 | FS2 → A2 LEAD | C#m G#m / F# B / C#m G#m / C#m F# (ii vi / V I / ii vi / ii V) | Dm Am / G C / Dm Am / Dm G | m45에서 FS2 · 현악 선율은 m46 3박부터 (원곡도 여기서 현악이 들어옴) · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 9 | 후렴 2 · m49~59 · 2:11 | 유지 (A2 LEAD) | E B / F# G#m / E B / F# D#7 / E B / A#ø D# G#m / C#m G#m / E F# Fø / C#m G#m / E F# B / B D# (IV I / V vi / … / I III) | F C / G Am / F C / G E7 / F C / Bø E Am / Dm Am / F G F#ø / Dm Am / F G C / C E | 후렴 1과 같은 현악 선율, 한 마디 더 붙고 바로 브리지 · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 10 | 브리지 앞 · m60~67 · 2:41 · A♭장조 | 유지 (A2 LEAD) | Fm D♭ / E♭ A♭ / D♭ A♭ / E♭ A♭ ×2 (vi IV / V I / IV I / V I) | F#m D / E A / D A / E A ×2 | 피아노 윗음 E♭4를 3박마다 (1번 줄 개방현, m60·m64는 쉼) · 딜레이로 길게 · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
-| 11 | 브리지 솔로 · m68~77 · 3:03 | FS3 → A3 SOLO | Fm D♭ / E♭ A♭ / D♭ A♭ / E♭ A♭ / … / G♭ / (현악) (vi IV / V I / … / ♭VII) | F#m D / E A / D A / E A / … / G / (현악) | 바이올린 솔로 · 원곡은 베이스·드럼이 빠지는 구간이라 음량을 올리지 않음 · m76~77은 윗음만 (아랫줄은 리듬) · 픽업 넥 · 긴 음은 EXP A로 스웰 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 11 | 브리지 솔로 · m68~77 · 3:03 | FS3 → A3 SOLO | Fm D♭ / E♭ A♭ / D♭ A♭ / E♭ A♭ / … / G♭ / (현악) (vi IV / V I / … / ♭VII) | F#m D / E A / D A / E A / … / G / (현악) | 바이올린 솔로 · 원곡은 베이스·드럼이 빠지는 구간이라 음량을 올리지 않음 · m76~77은 윗음만 (아랫줄은 리듬) · 픽업 넥 · 긴 음은 EXP A로 스웰 (힐 40 %부터 · 무음부터는 기타 볼륨) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 | 12 | 후렴 3 · m78~89 · 3:31 | FS2 → A2 LEAD | E B / F# G#m / E B / F# D#7 / E B / A#ø D# G#m / C#m G#m / E F# Fø / C#m G#m / E F# B / C#m G#m / E F# (IV I / V vi / … / IV V) | F C / G Am / F C / G E7 / F C / Bø E Am / Dm Am / F G F#ø / Dm Am / F G C / Dm Am / F G | 후렴 1과 같은 현악 선율 · m89는 2/4 · 픽업 넥 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
-| 13 | 아웃트로 · m90~92 · 4:02 | FS1 → A1 ARP | E (IV) | F | 고음 아르페지오로 끝, 마지막 음을 길게 · 픽업 넥 · 끝 음에서 EXP A를 힐 쪽으로 천천히 [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
+| 13 | 아웃트로 · m90~92 · 4:02 | FS1 → A1 ARP | E (IV) | F | 고음 아르페지오로 끝, 마지막 음을 길게 · 픽업 넥 · 끝 음에서 EXP A를 힐 쪽으로 천천히 (40 %까지 · 무음까지는 기타 볼륨) [사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6] |
 
 - LEMON-DT: Drop Tune Down 1: 소리는 B장조, 손은 반음 위 모양(C장조·브리지 A장조)으로 연주 · 아래 코드는 손 모양
 <!-- END GENERATED perform:LEMON -->
@@ -463,7 +463,7 @@
 | 6 | 브레이크 · 32–34마디 · 1:41 | FS1 → A1 MAIN | F6 / D♭maj7 / Gm7 (피아노) | 기타 쉼 (피아노와 노래만) · 쉬는 동안 FS1 · 픽업 넥 [분리 음원 측정, v0.21.1] |
 | 7 | 벌스 3 · 35–40마디 · 1:50 | 유지 (A1 MAIN) | G7 / Gm7 / C/A / C / C D♭ / D♭ E♭7 | 벌스 1과 같은 터치 · 끝 2마디 D♭·E♭7로 G♭ 조성 준비, 39–40마디는 기타가 작아짐 · 픽업 넥 [분리 음원 측정, v0.21.1] |
 | 8 | 후렴 반복 (반음 올림) · 41–56마디 · 2:10 | FS2 → A2 BIG | G♭maj7 / A♭ / Bmaj7 / G♭maj7 (반복) | 후렴 코드 모양을 1프렛 위로 (F G7 B♭ → G♭ A♭ B, 화음 추정으로 확인) · 49마디부터 신스가 커지고 기타도 더 세게 (벌스 1보다 약 5.6 dB) · 픽업 중간 [분리 음원 측정, v0.21.1] |
-| 9 | 아웃트로 · 57–61마디 · 3:02 | FS3 → A3 DREAM | Bmaj7 / A♭ / Bmaj7 / A♭7 / A♭ | 노래가 빠지고 기타가 가장 앞 (벌스 1보다 5.8 dB), 원곡에서 가장 거친 소리 (Palace OD 켜짐) · 원곡 흔들림 위아래 약 23 cents는 이 Scene에 없음 (S-12) · 마지막 A♭을 길게 · 픽업 넥 · EXP A = 볼륨: 마지막 A♭을 볼륨으로 줄이며 끝 [분리 음원 측정, v0.21.1] |
+| 9 | 아웃트로 · 57–61마디 · 3:02 | FS3 → A3 DREAM | Bmaj7 / A♭ / Bmaj7 / A♭7 / A♭ | 노래가 빠지고 기타가 가장 앞 (벌스 1보다 5.8 dB), 원곡에서 가장 거친 소리 (Palace OD 켜짐) · 원곡 흔들림 위아래 약 23 cents는 이 Scene에 없음 (S-12) · 마지막 A♭을 길게 · 픽업 넥 · EXP A = 볼륨: 마지막 A♭을 볼륨으로 줄이며 끝 (힐 40 %까지 · 무음까지는 기타 볼륨) [분리 음원 측정, v0.21.1] |
 <!-- END GENERATED perform:ANNIE -->
 
 - Tape Echo 1/4는 74 BPM에서 약 811 ms: 길게 느껴지면 1/8(약 405 ms)로 [계산·추론]

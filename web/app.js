@@ -5524,7 +5524,7 @@
     var f = r.footswitch || {}, e = REC.env || {};
     var fn = e.fsFn === 'On Release' || e.fsFn === 'On Press' ? e.fsFn : '', f2 = keyOf(F2, e.fs2) ? e.fs2 : '', f3 = keyOf(F3, e.fs3) ? e.fs3 : '';
     var n = (fn ? 1 : 0) + (f2 ? 1 : 0) + (f3 ? 1 : 0);
-    return { function: fn || f.function, fs2Hold: f2 || f.fs2Hold, fs3Hold: f3 || f.fs3Hold, src: n ? 'user' : 'design', n: n };
+    return { function: fn || f.function, fs2Hold: f2 || f.fs2Hold, fs3Hold: f3 || f.fs3Hold, src: n ? 'user' : 'design', n: n, fnUser: !!fn };
   }
   function fsDiffers(r) { var f = r.footswitch || {}, g = actualFs(r); return g.src === 'user' && (f.function !== g.function || f.fs2Hold !== g.fs2Hold || f.fs3Hold !== g.fs3Hold); }
   // Someone who had changed the virtual device's Global Settings saw the cues follow them before v0.23.2: the first stage
@@ -5615,7 +5615,7 @@
   function pressRow(r, x) {
     var act = x.act || '', hold = /길게/.test(act) ? Number(act.charAt(2)) : 0, go = scenePos(x.scene).pos;
     var idle = act === '유지' || act === 'Rig 불러온 상태 그대로', bad = !!x.bad;
-    var fs = actualFs(r).function; // the same settings switchAct used for the action
+    var g = actualFs(r), fs = g.function; // the same settings switchAct used for the action
     var bk = scenePos(x.scene).bank || 'A';
     var dots = [1, 2, 3].map(function (n) {
       var q = r.scenes.filter(function (z) { return z.bank === bk && z.pos === n; })[0], col = q ? (LEDCOL[q.led] || RIGCOL[(n + 3) % 8]) : '#2a2a2e';
@@ -5624,7 +5624,8 @@
     // bad: a bank change these switch settings cannot make (switchAct gave null): no switch is lit as the one to press
     var how = bad ? 'Bank ' + bk + '로 못 감 · FS2·FS3 길게 = Bank A/B (On Release) 필요 · 구간이나 설정 고치기' : idle ? '누르지 않음' : (fs === 'On Release' ? '뗄 때 전환 · 박자 앞에서 미리' : (fs === 'On Press' ? '밟는 순간 바뀜' : ''));
     // 6.4: which settings the advice follows sits with the advice, not in the one-line header
-    if (fsDiffers(r) && !idle) how += ' · 내가 확인한 설정 (' + fs + ') 기준';
+    // the press timing is the confirmed one only when Footswitch Function itself was picked (else the design's)
+    if (fsDiffers(r) && !idle) how += ' · ' + (g.fnUser ? '내가 확인한 설정' : '설계값') + ' (' + fs + ') 기준';
     return '<div class="press' + (bad ? ' bad' : '') + '"><span class="fsr" aria-hidden="true">' + dots + '</span><span class="what"><b>' + esc(idle || bad ? act : act + ' → ' + x.scene) + '</b><span>' +
       esc((idle ? x.scene + ' · ' : (bad ? x.scene + ' · ' : 'Bank ' + scenePos(x.scene).bank + ' · ')) + how) + '</span></span></div>';
   }

@@ -592,6 +592,7 @@
       S.busy = false;
       if (e && e.message === 'slot') { load().then(function (ok) { if (ok) { status(n + '번 칸이 ' + (idx === emptyIndex() ? '바뀌어 있음' : '비어 있지 않음') + ' · 다시 읽음'); said(); } }); return; }
       wrote(e);
+      said();
     });
   }
   function addBlock(n, idx) {
@@ -705,7 +706,8 @@
       // dropped while its rig read was on the way (닫기, a block put in or taken out)
       if (o.gone) { x = new Error('gone'); x.status = -1; x.gone = true; throw x; }
       o.gating = false;
-      return api.put(s.path, body);
+      // tracked: 저장 waits for this answer even if 닫기 drops the entry from the queue meanwhile
+      return track(api.put(s.path, body));
     }).then(function () {
       o.busy = false;
       o.sent = v;
