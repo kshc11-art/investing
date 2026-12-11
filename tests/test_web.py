@@ -86,6 +86,9 @@ W36 v0.20.0 iPhone remote (web/flexrig.user.js) on a mock Flex Prime that keeps 
 W38 v0.23.0 remote scene panel (S166 FootSwitch): scene switches with the current one, a scene's table (slot states,
     amp A/B, preset), read-only on song rigs, unconfirmed slot names, text states and two-state scenes; on a TST rig
     부르기, one-key writes after a fresh read, unsaved scene changes remembered until a save, the FootSwitch allow-list
+W40 v0.24.0 home (21 doc 6.1): the 실제 기기 card (remote link, setup, 마지막 내가 확인, checks to do), six task tiles,
+    the #tone hub (설계 in the app, 반영 with the remote), tab names, the 기기 확인 N/M badge, source lines on the
+    virtual device, the stage and the tone compare, the old home blocks on 레슨 and 문제 해결, 320 px layout
 W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812, 812x375, 844x390, 1024x768,
     controls (buttons, selects, inputs, tab bar) at least 44 px, no console errors, no network requests
 A browser engine is not an iPhone: real Safari stays H-20.
@@ -105,6 +108,12 @@ ROOT = os.path.dirname(HERE)
 URL = "file://" + os.path.join(ROOT, "web", "index.html")
 FAILS = []
 COUNT = [0]
+
+
+def hw_items():
+    """v0.24.0: the number of hardware check items (kind 'hardware' groups in data/checks.json), M of the header badge"""
+    d = json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))
+    return sum(len(g["items"]) for g in d["groups"] if g["kind"] == "hardware")
 
 
 def ok(cond, msg):
@@ -267,7 +276,8 @@ def w5(browser, kw):
     page.reload()
     go(page, "#diag--item--H-22")
     ok(page.input_value('textarea[data-f="meas"]') == "1.50 표시", "record persists after reload")
-    ok(page.inner_text("#hwbadge").strip() == "실기 1", "badge counts 1 user pass")
+    # v0.24.0 home redesign: the badge reads 기기 확인 N/M (M = hardware check items)
+    ok(page.inner_text("#hwbadge").strip() == "기기 확인 1/%d" % hw_items(), "badge counts 1 user pass")
     go(page, "#diag--records")
     ok("브라우저" in page.inner_text("#view"), "records screen names the browser store")
     page.locator('[data-export="json"]').click()
@@ -284,17 +294,20 @@ def w5(browser, kw):
     page.locator('[data-export="json"]').click()
     page.locator("[data-reset]").click()
     page.locator("[data-reset]").click()
-    ok(page.inner_text("#hwbadge").strip() == "실기 0", "reset")
+    # v0.24.0 home redesign: the badge reads 기기 확인 N/M (M = hardware check items)
+    ok(page.inner_text("#hwbadge").strip() == "기기 확인 0/%d" % hw_items(), "reset")
     tmp = os.path.join(ROOT, "tests", "results", "import-test.json")
     os.makedirs(os.path.dirname(tmp), exist_ok=True)
     json.dump(data, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
     page.set_input_files("#importfile", tmp)
     page.wait_for_timeout(200)
     ok("가져옴" in page.inner_text("#importmsg"), "import JSON file")
-    ok("초기화" in page.inner_text("#importmsg") and page.inner_text("#hwbadge").strip() == "실기 0", "records older than 'reset all' are held back and the reason shown")
+    # v0.24.0 home redesign: the badge reads 기기 확인 N/M (M = hardware check items)
+    ok("초기화" in page.inner_text("#importmsg") and page.inner_text("#hwbadge").strip() == "기기 확인 0/%d" % hw_items(), "records older than 'reset all' are held back and the reason shown")
     page.locator("[data-unreset]").click()
     page.wait_for_timeout(100)
-    ok(page.inner_text("#hwbadge").strip() == "실기 1", "restoring them on purpose brings the pass record back")
+    # v0.24.0 home redesign: the badge reads 기기 확인 N/M (M = hardware check items)
+    ok(page.inner_text("#hwbadge").strip() == "기기 확인 1/%d" % hw_items(), "restoring them on purpose brings the pass record back")
     os.remove(tmp)
     # pasted import with malformed entries: they are skipped and counted, exports still work
     bad = json.loads(json.dumps(data))
@@ -489,14 +502,14 @@ def w7(page):
     ok(page.evaluate("() => location.hash") == "#doc--07" and page.evaluate("() => window.scrollY") > 0, "TOC entry scrolls within the same #doc route")
 
 
-ROUTES = ["#home", "#learn--map", "#learn--first", "#learn--tut--F07", "#learn--tones", "#learn--tone--D11", "#learn--effects", "#learn--model--k-drive", "#rig", "#rig--LEMON",
+ROUTES = ["#home", "#tone", "#rig--LEMON--compare", "#learn--map", "#learn--first", "#learn--tut--F07", "#learn--tones", "#learn--tone--D11", "#learn--effects", "#learn--model--k-drive", "#rig", "#rig--LEMON",
           "#rig--HYSTERIA--blocks", "#rig--LEMON--diff", "#rig--HYSTERIA--train", "#rig--MASTER-D--pedal", "#rig--LEMON--level",
           "#rig--ASSASSIN--cue", "#rig--YOU--check", "#diag", "#diag--item--E04", "#diag--checks", "#diag--troubles", "#diag--records",
           "#find", "#doc--19", "#doc--07", "#file--sources-license-headrush-core-toolkit-txt", "#rig--HYSTERIA--cue",
           "#play--LEMON-DT", "#play--MASTER-D", "#send", "#send--HYSTERIA",
           "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--lab--tail", "#dev--lab--midi", "#dev--conn", "#dev--task--P01",
           "#learn--advanced", "#learn--sound", "#tab", "#tab--YOU", "#learn--fx", "#learn--fx--delay", "#learn--fx--chain", "#learn--fx--lab", "#learn--fb", "#learn--rhythm"]
-VIEWS = ("home", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab", "ai", "remote")
+VIEWS = ("home", "tone", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab", "ai", "remote")
 RESERVED = ("settings", "sidebar", "customize", "upgrade", "downloads")
 
 
@@ -551,7 +564,8 @@ def w10(browser, kw):
     ok(st == "db", "account store in use (%s)" % st)
     rec = page.evaluate("() => window.FLEXAPP.REC()")
     ok(rec["chk"].get("H-01", {}).get("st") == "pass", "account store record merged on load")
-    ok(page.inner_text("#hwbadge").strip() == "실기 1", "badge reflects the account store record")
+    # v0.24.0 home redesign: the badge reads 기기 확인 N/M (M = hardware check items)
+    ok(page.inner_text("#hwbadge").strip() == "기기 확인 1/%d" % hw_items(), "badge reflects the account store record")
     go(page, "#diag--item--H-25")
     page.select_option('select[data-f="st"]', "fail")
     page.wait_for_timeout(1200)
@@ -1236,7 +1250,11 @@ def w14(browser, kw, R):
     dvc(page, "back")
     # home: purpose first
     go(page, "#home")
-    ok(page.locator(".goals a").count() == 8 and page.locator('.goals a[href="#dev--task--P08"]').count() == 1, "home starts with 8 goals (Wham -> P08)")
+    # v0.24.0 home redesign: six task tiles; Wham (P08) is in the 가상 기기 > 실습 list, two taps from home
+    ok(page.locator(".goals a").count() == 6 and page.locator('.goals a[href="#dev"]').count() == 1, "home starts with 6 task tiles (가상 기기 -> #dev)")
+    go(page, "#dev--tasks")
+    ok(page.locator('#view [data-dv="task"][data-a="P08"]').count() == 1, "Wham practice P08 in the 가상 기기 실습 list")
+    go(page, "#home")
     ok(page.locator("#acc").count() == 0 and page.locator(".devhero").count() == 0, "no accessory bar, no hero card")
     # C13: a saved virtual rig survives a reload; export -> wipe -> import
     dv_reset(page, "MOTP")
@@ -6909,6 +6927,189 @@ def w39_labels(browser, kw):
     ctx.close()
 
 
+REMOTE_URL = "http://headrushflexprime.local/api/v1"
+
+
+def txt(page, sel):
+    """inner text of the first match, '' when there is none (a missing element is a failed check, not a 30 s wait)"""
+    loc = page.locator(sel)
+    return loc.first.inner_text().strip() if loc.count() else ""
+
+
+def w40_home(browser, kw):
+    """v0.24.0 첫 화면 재구성 (21 doc 6.1, user: "뭐가 실제고 뭐가 단순 설명 매뉴얼인지 헷갈림"): the web app cannot read the
+    unit, only the phone remote talks to it, and the home screen says so first; the work starts from six task tiles."""
+    M = hw_items()
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    page.wait_for_timeout(200)
+    go(page, "#home")
+    # the 실제 기기 card: the only real-device element on home
+    card = page.locator("#view section[aria-labelledby=real-t]")
+    ok(card.count() == 1 and card.locator("h3").inner_text().strip() == "실제 기기", "W40 home has one 실제 기기 card")
+    ct = card.inner_text() if card.count() else ""
+    ok("기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함" in ct, "W40 the card says only the remote works the unit (%r)" % ct[:90])
+    ok(card.locator('a[href="%s"]' % REMOTE_URL, has_text="리모컨 열기").count() == 1, "W40 리모컨 열기 opens the device address")
+    ok(card.locator('a[href="#remote"]', has_text="설정 방법").count() == 1, "W40 설정 방법 opens the remote setup page")
+    ok(page.locator('#view a[href^="http://headrushflexprime"]').count() == 1, "W40 one device link on home")
+    ok("마지막 내가 확인: 없음" in ct, "W40 no 장비 상태 entry yet: 마지막 내가 확인: 없음 (%r)" % ct[:160])
+    ok("홈 화면 아이콘으로 연 매뉴얼에서는 리모컨이 안 뜰 수 있음 · Safari에서 열기" in ct, "W40 the home-screen icon note")
+    pend = card.locator('a[href="#diag--checks"]')
+    ok(pend.count() == 1 and pend.inner_text().strip() == "기기에서 확인할 것 5", "W40 기기에서 확인할 것 5 opens the checks (%r)" % pend.all_inner_texts())
+    # six task tiles, two columns
+    T = [["톤 만들기", "설계 → 리모컨으로 반영", "#tone"], ["연습", "TAB · 곡 구간", "#tab"], ["레슨", "이펙터 · 지판 · 리듬 · 이론", "#learn"],
+         ["합주 준비", "리드 음량 · 볼륨 페달 · 세트리스트", "#rig--LEMON--pedal"], ["가상 기기", "조작 실습 · 실제 기기 아님", "#dev"], ["문제 해결", "무음 · 저역 · 점검 기록", "#diag"]]
+    got = page.evaluate("""() => Array.from(document.querySelectorAll('#view .goals a')).map(a => [(a.querySelector('.gt b') || {}).textContent,
+        (a.querySelector('.gt span') || {}).textContent, a.getAttribute('href'), !!a.querySelector('svg')])""")
+    ok([g[:3] for g in got] == T, "W40 six task tiles in order: %r" % [g[:3] for g in got])
+    ok(got and all(g[3] for g in got), "W40 every tile has its icon")
+    cols = page.evaluate("() => { const g = document.querySelector('#view .goals'); return g ? getComputedStyle(g).gridTemplateColumns.split(' ').length : 0; }")
+    ok(cols == 2, "W40 tiles in two columns at 390 px (%d)" % cols)
+    # the old home blocks are gone
+    old = ["#learn--tut--F01", "#dev--task--P01", "#dev--task--P08", "#dev--task--P06", "#dev--conn", "#send"]
+    ok(not [h for h in old if page.locator('#view .goals a[href="%s"]' % h).count()], "W40 the 8 old tiles are gone")
+    ok(page.locator("#view .gear").count() == 0 and page.locator("#view .cue").count() == 0, "W40 no gear nav, no 다음 단계 cue on home")
+    vh = page.inner_html("#view")
+    ok("빠른 설정" not in vh and "검증 표시" not in vh and "불러온 Rig" not in vh, "W40 no 빠른 설정, 검증 표시 or 불러온 Rig on home")
+    # 최근 곡 (설계): the old hero with its picture, scenes, stage and virtual device buttons
+    ok("최근 곡 (설계)" in page.inner_text("#view") and page.locator("#view .nowrig .chainv").count() == 1 and page.locator("#view .nowrig .scb a").count() >= 1,
+       "W40 최근 곡 (설계) keeps the chain picture and the scene buttons")
+    ok(page.locator('#view .nowrig a[href="#play--LEMON"]', has_text="연주 시작").count() == 1 and page.locator('#view .nowrig a[href="#dev--LEMON"]', has_text="가상 기기에서 열기").count() == 1,
+       "W40 최근 곡 keeps 연주 시작 and 가상 기기에서 열기")
+    env = page.locator("#view details.envc")
+    ok(env.count() == 1 and not env.evaluate("e => e.open") and all(page.locator("#env-" + k).count() == 1 for k in ("fsFn", "fs2", "fs3")),
+       "W40 장비 상태 folded, with the three switch fields")
+    tops = page.evaluate("""() => ['section[aria-labelledby=real-t]', '.goals', '.nowrig', 'ul.setlist', 'details.envc', '.zsel', ':scope > p.small.mut:last-child'].map(q => {
+        const e = document.getElementById('view').querySelector(q); return e ? Math.round(e.getBoundingClientRect().top) : null; })""")
+    ok(None not in tops and tops == sorted(tops), "W40 home order: 실제 기기, tiles, 최근 곡, 세트리스트, 장비 상태, 글자 크기, version (%r)" % tops)
+    ok("매뉴얼 v" in page.inner_text("#view > p.small.mut:last-child"), "W40 the version line ends home")
+    # tabs: names only, addresses as before
+    tabs = page.evaluate("() => Array.from(document.querySelectorAll('.tabs a')).map(a => [a.textContent.trim(), a.getAttribute('href'), a.getAttribute('data-tab')])")
+    ok(tabs == [["홈", "#home", "home"], ["레슨", "#learn", "learn"], ["가상 기기", "#dev", "dev"], ["톤·Rig", "#rig", "rig"], ["문제 해결", "#diag", "diag"]], "W40 tab names (%r)" % tabs)
+    # header badge: 기기 확인 N/M
+    b = page.locator("#hwbadge")
+    ok(b.inner_text().strip() == "기기 확인 0/%d" % M, "W40 badge 기기 확인 0/%d (%r)" % (M, b.inner_text()))
+    ttl = b.get_attribute("title") or ""
+    ok("통과" in ttl and ("%d" % M) in ttl and "문서·정적·브라우저 검증은 포함하지 않음" in ttl, "W40 badge title keeps its meaning (%r)" % ttl)
+    go(page, "#diag--item--H-01")
+    page.select_option('select[data-f="st"]', "pass")
+    page.wait_for_timeout(60)
+    ok(b.inner_text().strip() == "기기 확인 1/%d" % M, "W40 a pass on H-01 counts (%r)" % b.inner_text())
+    go(page, "#diag--item--S-05")
+    page.select_option('select[data-f="st"]', "pass")
+    page.wait_for_timeout(60)
+    ok(b.inner_text().strip() == "기기 확인 1/%d" % M, "W40 a song check (S-05) is not a hardware item (%r)" % b.inner_text())
+    go(page, "#home")
+    ok(txt(page, '#view a[href="#diag--checks"]') == "기기에서 확인할 것 4", "W40 the checks-to-do count follows the records")
+    # 장비 상태: the THR-II safety banner stays first, 마지막 내가 확인 takes the newest entry time
+    page.evaluate("() => { const d = document.querySelector('#view details'); if (d) d.open = true; }")
+    page.select_option("#env-thr", "THR10II Wireless")
+    page.wait_for_timeout(60)
+    tb = page.evaluate("""() => { const b = document.querySelector('#view .banner'), c = document.querySelector('#view section[aria-labelledby=real-t]');
+        return b && c ? [b.getBoundingClientRect().top, c.getBoundingClientRect().top] : null; }""")
+    ok(tb is not None and tb[0] < tb[1], "W40 the THR-II safety banner stays first (%r)" % tb)
+    day = page.evaluate("() => window.FLEXAPP.REC().ts['env.thr'].slice(0, 10)")
+    ok("마지막 내가 확인: " + day in txt(page, "#view section[aria-labelledby=real-t]"), "W40 마지막 내가 확인 shows the 장비 상태 date (%s)" % day)
+    # 합주 준비 follows the rig in use
+    go(page, "#rig--YOU")
+    go(page, "#home")
+    ok(page.locator('#view .goals a[href="#rig--YOU--pedal"]', has_text="합주 준비").count() == 1, "W40 합주 준비 opens the pedal page of the rig in use")
+    # the #tone hub
+    go(page, "#tone")
+    ok(txt(page, "#view > h2").startswith("톤 만들기"), "W40 #tone is 톤 만들기")
+    secs = page.evaluate("""() => Array.from(document.querySelectorAll('#view h3.sech')).map(h => { const n = h.nextElementSibling;
+        return [h.textContent.trim(), n && n.hasAttribute('data-src') ? n.textContent.trim() : null]; })""")
+    ok(secs == [["앱에서 설계", "설계·파일 · 기기에 안 보냄"], ["기기에 반영", "실제 기기 · 리모컨에서만"]], "W40 #tone sections and their source lines (%r)" % secs)
+    links = page.evaluate("() => Array.from(document.querySelectorAll('#view ul.setlist a')).map(a => [((a.querySelector('.rn') || {}).textContent || '').trim(), a.getAttribute('href')])")
+    ok(links == [["곡 Rig 목록", "#rig"], ["AI 톤", "#ai"], ["원곡과 비교", "#rig--YOU--compare"], ["음량 맞추기", "#rig--YOU--level"], ["기기 입력표 · .rig", "#send"]],
+       "W40 #tone design links (%r)" % links)
+    ok(page.locator('#view a[href="%s"]' % REMOTE_URL, has_text="리모컨 열기").count() == 1 and page.locator('#view a[href="#remote"]', has_text="설정 방법").count() == 1,
+       "W40 #tone 기기에 반영: 리모컨 열기 and 설정 방법")
+    ok("연결됨" not in page.inner_text("#view") and page.locator("#view .dot, #view [data-conn]").count() == 0, "W40 #tone shows no connection status")
+    cur = page.evaluate("() => (document.querySelector('.tabs a[aria-current=page]') || {}).getAttribute && document.querySelector('.tabs a[aria-current=page]').getAttribute('data-tab')")
+    ok(cur == "rig", "W40 #tone highlights the 톤·Rig tab (%r)" % cur)
+    # 원곡과 비교 and 음량 맞추기 land on their place of the rig page
+    go(page, "#rig--YOU--compare")
+    page.wait_for_timeout(120)
+    ok(page.locator("#tc").count() == 1 and page.locator('#view .seg button[aria-pressed="true"]').first.get_attribute("data-go") == "#rig--YOU--check", "W40 원곡과 비교 opens the 점검 tab with the compare card")
+    src = page.locator("#tc [data-src]")
+    ok(src.count() == 1 and src.inner_text().strip() == "분석 · 이 폰에서 내 파일로", "W40 원곡과 비교 source line")
+    ok(page.evaluate("() => { const e = document.getElementById('tc'), r = e && e.getBoundingClientRect(); return !!r && r.top >= 0 && r.top < innerHeight; }"), "W40 원곡과 비교 is on screen")
+    go(page, "#rig--YOU--level")
+    ok(page.locator("#rg-level").count() == 1, "W40 음량 맞추기 opens the Scene별 음량 table")
+    # source lines on the virtual device and the stage
+    go(page, "#dev")
+    s = page.evaluate("() => { const h = document.querySelector('#view > h2'), n = h && h.nextElementSibling; return n && n.hasAttribute('data-src') ? n.textContent.trim() : null; }")
+    ok(s == "가상 실습 · 기기에 안 보냄", "W40 가상 기기 source line under the title (%r)" % s)
+    go(page, "#play--YOU")
+    st = page.locator("#stage [data-src]")
+    ok(st.count() == 1 and st.inner_text().strip() == "수동 연주 안내 · 기기에 안 보냄" and st.is_visible(), "W40 stage source line")
+    ok(page.evaluate("() => { const a = document.querySelector('#stage [data-src]'), b = document.querySelector('#stage .stbody'); return !!a && !!b && a.getBoundingClientRect().top < b.getBoundingClientRect().top; }"),
+       "W40 the stage source line is above the section")
+    go(page, "#home")
+    # the moved blocks: 다음 단계 and 빠른 설정 on the first 레슨 screen, 검증 표시 at the end of the first 문제 해결 screen
+    go(page, "#learn")
+    cue = page.locator("#view .cue")
+    ok(cue.count() == 1 and "다음 단계 F01" in cue.inner_text() and cue.locator('a[href="#learn--tut--F01"]', has_text="튜토리얼 열기").count() == 1, "W40 다음 단계 on #learn")
+    qk = page.locator("#view .card", has=page.locator("h3", has_text="빠른 설정"))
+    nq = len(json.load(open(os.path.join(ROOT, "data", "tutorials.json"), encoding="utf-8"))["quick"])
+    ok(qk.count() == 1 and qk.locator("details").count() == nq, "W40 빠른 설정 on #learn (%d)" % nq)
+    pos = page.evaluate("() => ['.cue', '.card', 'ul.list'].map(q => { const e = document.querySelector('#view ' + q); return e ? e.getBoundingClientRect().top : null; })")
+    ok(None not in pos and pos[0] < pos[2] and pos[1] < pos[2], "W40 다음 단계 and 빠른 설정 above the tutorial list (%r)" % pos)
+    ok(txt(page, "#view > h2") == "레슨", "W40 the 레슨 tab opens 레슨")
+    go(page, "#learn--fx")
+    ok(page.locator("#view .cue").count() == 0, "W40 다음 단계 only on the first 레슨 screen")
+    go(page, "#learn--effects")
+    ok(txt(page, '#view a[href="#learn"]') == "‹ 레슨", "W40 the back link to #learn says 레슨 (%r)" % txt(page, '#view a[href="#learn"]'))
+    go(page, "#diag")
+    last = page.evaluate("() => { const e = document.querySelector('#view').lastElementChild; return e ? [e.tagName, e.open, (e.querySelector('summary') || {}).textContent] : null; }")
+    ok(last is not None and last[0] == "DETAILS" and last[1] is False and (last[2] or "").strip() == "검증 표시", "W40 검증 표시 folded at the end of #diag (%r)" % last)
+    ok(page.locator("#view > details:last-child").count() == 1 and "HARDWARE TEST REQUIRED" in page.inner_html("#view > details:last-child"), "W40 검증 표시 keeps its rows")
+    ok(txt(page, "#view > h2") == "문제 해결", "W40 the 문제 해결 tab opens 문제 해결")
+    # every old tile target within two taps from home
+    def tap(sel):
+        if page.locator(sel).count():
+            page.locator(sel).first.click()
+            page.wait_for_timeout(80)
+    go(page, "#home")
+    tap('#view .goals a[href="#dev"]')
+    tap('#view .seg [data-go="#dev--tasks"]')
+    ok(all(page.locator('#view [data-dv="task"][data-a="%s"]' % t).count() == 1 for t in ("P01", "P06", "P08")), "W40 Hardware Assign, Scene, Wham practice: 가상 기기 > 실습")
+    go(page, "#home")
+    tap('#view .goals a[href="#dev"]')
+    tap('#view .seg [data-go="#dev--conn"]')
+    ok(page.evaluate("location.hash") == "#dev--conn", "W40 무음 진단: 가상 기기 > 연결")
+    go(page, "#home")
+    tap('#view .goals a[href="#learn"]')
+    ok(page.locator('#view a[href="#learn--tut--F01"]').count() >= 1, "W40 처음 연결 F01: 레슨")
+    go(page, "#home")
+    tap('#view .goals a[href="#tone"]')
+    ok(page.locator('#view a[href="#send"]').count() == 1, "W40 기기 입력표: 톤 만들기")
+    go(page, "#home")
+    tap('#view .goals a[href="#diag"]')
+    ok(page.locator("#view .tree").count() >= 1, "W40 6번 현 저역: 문제 해결")
+    go(page, "#home")
+    tap('#view .goals a[href="#tab"]')
+    ok(page.evaluate("location.hash") == "#tab", "W40 탭 연습: 연습")
+    # 320 px: no sideways scroll, the five tab names on one line and whole
+    page.set_viewport_size({"width": 320, "height": 640})
+    for r in ("#home", "#tone", "#learn", "#diag", "#dev", "#play--YOU"):
+        go(page, r)
+        sw = page.evaluate("() => [document.documentElement.scrollWidth, innerWidth]")
+        ok(sw[0] <= sw[1], "W40 320 px %s: no horizontal overflow (%r)" % (r, sw))
+    go(page, "#home")
+    lab = page.evaluate("""() => Array.from(document.querySelectorAll('.tabs a span')).map(s => { const r = s.getBoundingClientRect();
+        return [s.textContent, Math.round(r.height), s.scrollWidth <= s.clientWidth, r.left >= 0 && r.right <= innerWidth]; })""")
+    ok(len(lab) == 5 and len(set(x[1] for x in lab)) == 1 and all(x[2] and x[3] for x in lab), "W40 320 px tab names on one line, not cut (%r)" % lab)
+    hb = page.evaluate("() => { const r = document.getElementById('hwbadge').getBoundingClientRect(); return r.right <= innerWidth && r.height < 40; }")
+    ok(hb, "W40 320 px header badge fits")
+    ok(not errs, "W40 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w38(browser, kw):
     """v0.23.0: the remote's scene panel (22 doc 3.2 Scene 판) on the mock FootSwitch (S166)."""
     w38_read(browser, kw)
@@ -6987,6 +7188,7 @@ def main():
             w38(browser, kw)
             w39_labels(browser, kw)
             w39_num(browser, kw)
+            w40_home(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

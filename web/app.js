@@ -229,7 +229,7 @@
     return '저장 안 됨 (닫으면 사라짐)';
   }
   function showStore() {
-    var w = $('#storewarn'), msg = STORE.err || (STORE.state === 'memory' ? '기록을 저장할 곳이 없습니다 (개인정보 보호 모드 등). 이 화면을 닫기 전에 진단 > 기록에서 복사하세요.' : '') || STORE.note;
+    var w = $('#storewarn'), msg = STORE.err || (STORE.state === 'memory' ? '기록을 저장할 곳이 없습니다 (개인정보 보호 모드 등). 이 화면을 닫기 전에 문제 해결 > 기록에서 복사하세요.' : '') || STORE.note;
     if (!w) return;
     w.hidden = !msg; w.textContent = msg || '';
   }
@@ -266,7 +266,7 @@
   }
   function saveRec() {
     var txt = JSON.stringify(REC);
-    if (STORE.local && !lsSet(KEY, txt)) { STORE.local = false; if (STORE.state === 'local') STORE.state = 'memory'; STORE.err = STORE.ref ? '' : '브라우저 저장 실패 · 진단 > 기록에서 복사 보관'; }
+    if (STORE.local && !lsSet(KEY, txt)) { STORE.local = false; if (STORE.state === 'local') STORE.state = 'memory'; STORE.err = STORE.ref ? '' : '브라우저 저장 실패 · 문제 해결 > 기록에서 복사 보관'; }
     if (STORE.ref) { clearTimeout(STORE.timer); STORE.timer = setTimeout(flushDb, 800); }
     showStore();
     updateBadge();
@@ -301,7 +301,7 @@
       else if (code === 'too_big') STORE.err = '기록 240 KB 초과 · 계정 저장 실패 · 내보낸 뒤 측정 기록 정리';
       else if ((code === 'unavailable' || code === 'resource_exhausted') && !STORE.retried) { STORE.retried = true; setTimeout(flushDb, 1500 + Math.random() * 2000); }
       else {
-        STORE.err = dbErr(code) + ' · ' + (STORE.local ? '이 브라우저에 저장됨' : '진단 > 기록에서 복사 보관');
+        STORE.err = dbErr(code) + ' · ' + (STORE.local ? '이 브라우저에 저장됨' : '문제 해결 > 기록에서 복사 보관');
         if (['invalid_argument', 'revoked', 'not_granted', 'capability_disabled', 'capability_removed'].indexOf(code) >= 0) { STORE.ref = null; STORE.state = STORE.local ? 'local' : 'memory'; }
       }
     }).then(function () { STORE.busy = false; showStore(); if (STORE.again) { STORE.again = false; flushDb(); } });
@@ -367,12 +367,27 @@
     Object.keys(REC.chk).forEach(function (k) { var r = REC.chk[k]; if (r && r.st === 'pass') { n++; if (r.ev) ev++; } });
     return { n: n, ev: ev };
   }
+  // v0.24.0: the header badge "기기 확인 N/M": M = the hardware check items (kind 'hardware' groups), N = those the person
+  // passed on the unit; an item checked per rig counts once every rig it lists has a pass
+  function hwItems() {
+    var n = 0, m = 0, ev = 0;
+    D.checks.forEach(function (g) {
+      if (g.kind !== 'hardware') return;
+      g.items.forEach(function (it) {
+        var ids = !it.perRig ? [it.id] : (it.perRig === 'all' ? D.rigs.map(function (r) { return r.id; }) : it.perRig).map(function (rid) { return it.id + '@' + rid; });
+        var rs = ids.map(function (k) { return REC.chk[k]; });
+        m++;
+        if (rs.every(function (r) { return r && r.st === 'pass'; })) { n++; if (rs.some(function (r) { return r.ev; })) ev++; }
+      });
+    });
+    return { n: n, m: m, ev: ev };
+  }
   function updateBadge() {
-    var c = hwCount();
+    var c = hwItems();
     var b = $('#hwbadge');
-    b.textContent = '실기 ' + c.n;
+    b.textContent = '기기 확인 ' + c.n + '/' + c.m;
     b.className = 'badge ' + (c.n ? 'b-ok' : 'b-unk');
-    b.title = '사용자가 통과로 기록한 실기 항목 ' + c.n + '건 (증거 기록 ' + c.ev + '건). 문서·정적·브라우저 검증은 포함하지 않음';
+    b.title = '사용자가 통과로 기록한 실기 항목 ' + c.n + '건 (전체 ' + c.m + '건, 증거 기록 ' + c.ev + '건). 문서·정적·브라우저 검증은 포함하지 않음';
   }
 
   // ------------------------------------------------------------ sheet
@@ -493,6 +508,7 @@
     mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>',
     cab: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="14" r="4"/><circle cx="12" cy="7" r="1.2"/></svg>',
     xfer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>',
+    book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H4zM20 5h-6a3 3 0 0 0-3 3"/><path d="M20 5v13h-7"/></svg>',
     rec: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>'
   };
   function chainPic(r, sc) {
@@ -505,6 +521,33 @@
     return '<div class="chainv" aria-hidden="true">' + h + '</div>';
   }
 
+  // v0.24.0 (21 doc 6.1): the rig in use on home and #tone: the rig opened last, else the first setlist song
+  function homeRig() { return RIG[REC.ui.rig] || RIG[((D.setlist || [])[0] || {}).rig] || D.rigs[0]; }
+  // the phone remote (Safari userscript on the device address, #remote) is the only part that talks to the unit
+  var REMOTEURL = 'http://headrushflexprime.local/api/v1';
+  function remoteRow() { return '<div class="row" style="margin:0 0 10px"><a class="btn pri" href="' + REMOTEURL + '">리모컨 열기</a><a class="btn" href="#remote">설정 방법</a></div>'; }
+  // moved from home in v0.24.0: the next first-use tutorial (top of 레슨) and the quick settings
+  function nextCue() {
+    var next = D.tutorials.tutorials.filter(function (t) { return t.cat === 'first' && !(REC.tut[t.id] && REC.tut[t.id].st === 'done'); })[0];
+    return next
+      ? '<section class="cue" aria-labelledby="cue-t"><span class="tape">다음 단계 ' + esc(next.id) + '</span><h2 id="cue-t">' + esc(next.title) + '</h2><p>' + linkify(next.what) + '</p><a class="btn pri" href="' + H('learn', 'tut', next.id) + '">튜토리얼 열기</a></section>'
+      : '<section class="cue" aria-labelledby="cue-t"><span class="tape">처음 사용 완료</span><h2 id="cue-t">실기 확인</h2><p>기기에서 확인한 결과를 문제 해결 탭에 기록</p><a class="btn pri" href="' + H('diag', 'checks') + '">실기 체크</a></section>';
+  }
+  function quickCard() {
+    return '<div class="card"><h3>빠른 설정</h3>' + D.tutorials.quick.map(function (q) {
+      return '<details><summary><b>' + esc(q.t) + '</b></summary><ul>' + q.s.map(function (x) { return '<li>' + linkify(x) + '</li>'; }).join('') + '</ul></details>';
+    }).join('') + '</div>';
+  }
+  // moved from home in v0.24.0 to the end of the first 문제 해결 screen
+  function verifyCard() {
+    var c = hwCount();
+    return '<details class="card"><summary><b>검증 표시</b></summary><dl class="kv"><dt>실기 통과 기록</dt><dd><b>' + c.n + '건</b> · 증거 ' + c.ev + '건 (사용자 기록만)</dd>' +
+      '<dt>문서 대조</dt><dd>' + badge('DOCUMENT', 'b-doc') + ' 매뉴얼 원문 대조 (기기 시험 아님)</dd>' +
+      '<dt>정적 검사</dt><dd>' + badge('STATIC', 'b-doc') + ' validate_rigdesign v' + esc(D.meta.validator) + ' (소리·CPU·메뉴 판정 불가)</dd>' +
+      '<dt>기기 지원</dt><dd>' + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + ' 모델 목록은 Prime 기준</dd>' +
+      '<dt>실기</dt><dd>' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' 모든 Rig·메뉴·값</dd></dl></details>';
+  }
+
   V.home = function () {
     var e = REC.env;
     function sel(id, label, opts) {
@@ -515,16 +558,11 @@
       var k = [['fw', 'Flex Prime'], ['thr', 'THR-II'], ['circle', '원형 표식'], ['hp', 'Britz']].filter(function (q) { return !x[q[0]] || x[q[0]] === '미확인'; }).length + (x.thrFw ? 0 : 1);
       return [x.fw && x.fw !== '미확인' ? 'FW ' + x.fw : '', x.thr && x.thr !== '미확인' ? x.thr : '', x.conn ? x.conn.replace(/\s*\(.*\)/, '') : '방식 A'].filter(Boolean).join(' · ') + (k ? ' · 미확인 ' + k : '');
     }
-    var c = hwCount();
     var wl = (e.thr || '').indexOf('Wireless') >= 0;
     var safety = '';
     if (wl && e.circle === '없음') safety = '<div class="banner red">THR-II 안전 공지 대상 (원형 표식 없는 Wireless). 본체 펌웨어 업데이트 1순위. ' + linkify('06 문서') + '</div>';
     else if (wl && (e.circle || '미확인') === '미확인') safety = '<div class="banner">THR-II Wireless 하부 원형 표식 확인 필요 (2020 안전 공지, H-26)</div>';
-    var next = D.tutorials.tutorials.filter(function (t) { return t.cat === 'first' && !(REC.tut[t.id] && REC.tut[t.id].st === 'done'); })[0];
     var pend = ['H-01', 'H-22', 'H-26', 'H-25', 'H-20'].filter(function (id) { return CHECK[id] && !(REC.chk[id] && REC.chk[id].st === 'pass'); });
-    var cue = next
-      ? '<section class="cue" aria-labelledby="cue-t"><span class="tape">다음 단계 ' + esc(next.id) + '</span><h2 id="cue-t">' + esc(next.title) + '</h2><p>' + linkify(next.what) + '</p><a class="btn pri" href="' + H('learn', 'tut', next.id) + '">튜토리얼 열기</a></section>'
-      : '<section class="cue" aria-labelledby="cue-t"><span class="tape">처음 사용 완료</span><h2 id="cue-t">실기 확인</h2><p>기기에서 확인한 결과를 진단 탭에 기록</p><a class="btn pri" href="' + H('diag', 'checks') + '">실기 체크</a></section>';
     var setlist = (D.setlist || []).map(function (x, i) {
       var r = RIG[x.rig];
       if (!r) return '';
@@ -532,31 +570,30 @@
         (x.alt && RIG[x.alt] ? ' · 또는 ' + esc(x.alt) : '') + '</span><span class="tuning">' + linkify(x.tuning || r.tuning) + '</span></span></a>' +
         '<a class="play" href="' + H('play', r.id) + '" aria-label="' + esc(r.title + ' 연주 화면') + '">' + ICON.play + '</a></li>';
     }).join('');
-    var hr = RIG[REC.ui.rig] || D.rigs[0], hs = sceneByName(hr, hr.savedScene);
+    var hr = homeRig(), hs = sceneByName(hr, hr.savedScene);
     var mini = [1, 2, 3].map(function (pos) {
       var sc = hr.scenes.filter(function (x) { return x.bank === 'A' && x.pos === pos; })[0], col = sc ? (LEDCOL[sc.led] || RIGCOL[(pos + 3) % 8]) : '#3a3d42';
       return sc ? '<a href="' + H('rig', hr.id) + '" style="--fc:' + col + ';--fi:' + inkOn(col, 0.68) + ';--fil:' + inkOn(col) + '" class="' + (hs && sc.name === hs.name ? 'lit' : '') + '">' + esc(sc.name) + '<small>FS' + pos + '</small></a>' : '<span style="--fc:' + col + '">—<small>FS' + pos + '</small></span>';
     }).join('');
-    var done = Object.keys(REC.prac).filter(function (k) { return REC.prac[k] && REC.prac[k].st === 'done'; }).length;
-    function pd(id) { return !!(REC.prac[id] && REC.prac[id].st === 'done'); }
+    // 장비 상태 entries carry their change time in REC.ts ('env.<field>'): the newest is the last time the person read the unit
+    var seen = Object.keys(REC.ts).filter(function (k) { return k.indexOf('env.') === 0; }).map(function (k) { return REC.ts[k]; }).sort().pop() || '';
+    var real = '<section class="card" aria-labelledby="real-t"><h3 id="real-t">실제 기기</h3><p>기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함</p>' + remoteRow() +
+      '<p class="small mut">마지막 내가 확인: ' + (seen ? esc(seen.slice(0, 10)) : '없음') + '</p>' +
+      '<p class="small mut">홈 화면 아이콘으로 연 매뉴얼에서는 리모컨이 안 뜰 수 있음 · Safari에서 열기</p>' +
+      (pend.length ? '<p class="links"><a href="' + H('diag', 'checks') + '">기기에서 확인할 것 ' + pend.length + '</a></p>' : '') + '</section>';
     var G = [
-      ['처음 연결', '기타 · Flex Prime · THR-II', H('learn', 'tut', 'F01'), !!(REC.tut.F01 && REC.tut.F01.st === 'done'), 'conn'],
-      ['Hardware Assign', '풋스위치 · 페달 할당', H('dev', 'task', 'P01'), pd('P01'), 'fs'],
-      ['와미 페달 할당', 'EXP A · 음정 범위', H('dev', 'task', 'P08'), pd('P08'), 'pedal'],
-      ['Scene 전환', '블록 묶음 한 번에', H('dev', 'task', 'P06'), pd('P06'), 'scene'],
-      ['무음 진단', '끊긴 지점 찾기', H('dev', 'conn'), false, 'mute'],
-      ['6번 현 저역', '붕붕거림 원인 진단', H('diag'), false, 'wave'],
-      ['탭 연습', '채보 · 음원 따라 연습', '#tab', false, 'song'],
-      ['기기 입력표', '블록 · Scene · 값', '#send', false, 'list']
+      ['톤 만들기', '설계 → 리모컨으로 반영', '#tone', 'cab'],
+      ['연습', 'TAB · 곡 구간', '#tab', 'song'],
+      ['레슨', '이펙터 · 지판 · 리듬 · 이론', '#learn', 'book'],
+      ['합주 준비', '리드 음량 · 볼륨 페달 · 세트리스트', H('rig', hr.id, 'pedal'), 'pedal'],
+      ['가상 기기', '조작 실습 · 실제 기기 아님', '#dev', 'fs'],
+      ['문제 해결', '무음 · 저역 · 점검 기록', '#diag', 'mute']
     ];
-    var goals = '<h3 class="sech">작업</h3><nav class="goals" aria-label="작업">' + G.map(function (g) { return '<a href="' + g[2] + '">' + GICON[g[4]] + '<span class="gt"><b>' + esc(g[0]) + '</b><span>' + esc(g[1]) + '</span></span>' + (g[3] ? '<i>완료</i>' : '') + '</a>'; }).join('') + '</nav>' +
-      '<p class="links"><a href="#learn--map">매뉴얼 목차</a><a href="' + H('dev', 'tasks') + '">실습 ' + done + '/' + TASKS.length + '</a><a href="' + H('dev', 'lab', 'eq') + '">원리 실험</a></p>';
-    var nowrig = '<section class="hero nowrig" aria-label="불러온 Rig"><div class="hd"><div class="t"><small>' + esc(hr.artist || '범용 Rig') + '</small><b>' + esc(hr.title) + '</b></div><em>저장 Scene ' + esc(hr.savedScene || '—') + '</em></div>' +
+    var goals = '<h3 class="sech">작업</h3><nav class="goals" aria-label="작업">' + G.map(function (g) { return '<a href="' + g[2] + '">' + GICON[g[3]] + '<span class="gt"><b>' + esc(g[0]) + '</b><span>' + esc(g[1]) + '</span></span></a>'; }).join('') + '</nav>';
+    var nowrig = '<h3 class="sech" id="nowrig-t">최근 곡 (설계)</h3><section class="hero nowrig" aria-labelledby="nowrig-t"><div class="hd"><div class="t"><small>' + esc(hr.artist || '범용 Rig') + '</small><b>' + esc(hr.title) + '</b></div><em>저장 Scene ' + esc(hr.savedScene || '—') + '</em></div>' +
       chainPic(hr, hs) + '<div class="scb">' + mini + '</div>' +
       '<div class="row"><a class="btn" href="' + H('dev', hr.id) + '">가상 기기에서 열기</a><a class="btn pri" href="' + H('play', hr.id) + '">' + ICON.play + '연주 시작</a></div></section>';
-    var gear = '<nav class="gear" aria-label="장비"><a href="' + H('dev', 'conn') + '"><span>기타</span><b>MBC-1</b></a><a href="' + H('dev', 'conn') + '"><span>프로세서</span><b>Flex Prime</b></a><a href="' + H('dev', 'conn') + '"><span>모니터</span><b>THR-II</b></a></nav>';
     var hp = {};
-    hp.pend = (pend.length ? '<div class="card"><h3>기기에서 확인할 것</h3><ul class="list">' + pend.map(function (id) { return '<li><a href="' + H('diag', 'item', id) + '"><span class="grow"><b>' + esc(chkT(CHECK[id].it)) + '</b><br><span class="small mut">' + esc(id) + '</span></span>›</a></li>'; }).join('') + '</ul></div>' : '');
     hp.setlist = '<div class="card"><h3>합주 세트리스트</h3><ul class="setlist">' + setlist + '</ul><div class="row" style="margin-top:10px"><a class="btn" href="#send">' + ICON.send + '기기 입력표</a></div></div>';
     hp.env = '<details class="card envc"><summary><span class="grow"><b>장비 상태</b><span class="small mut">' + esc(envLine(e)) + '</span></span></summary><p class="small mut">모르는 항목은 미확인 · 저장 위치 ' + esc(storeWhere()) + '</p>' +
       sel('fw', 'Flex Prime 펌웨어 (Global Settings > Info)', FW) +
@@ -570,21 +607,31 @@
       sel('circle', 'Wireless 하부 원형 표식', ['미확인', '있음', '없음', '해당 없음']) +
       sel('conn', '연결 방식', ['방식 A (PHONES → AUX)', '방식 B', '방식 C (1/4" → INPUT)', '미정']) +
       sel('hp', 'Britz ANC1000XL3 유선 입력 (H-25)', ['미확인', '됨', '안 됨 (마이크 전용)']) + '</details>';
-    hp.quick = '<div class="card"><h3>빠른 설정</h3>' + D.tutorials.quick.map(function (q) {
-        return '<details><summary><b>' + esc(q.t) + '</b></summary><ul>' + q.s.map(function (x) { return '<li>' + linkify(x) + '</li>'; }).join('') + '</ul></details>';
-      }).join('') + '</div>';
-    hp.verify = '<details class="card"><summary><b>검증 표시</b></summary><dl class="kv"><dt>실기 통과 기록</dt><dd><b>' + c.n + '건</b> · 증거 ' + c.ev + '건 (사용자 기록만)</dd>' +
-      '<dt>문서 대조</dt><dd>' + badge('DOCUMENT', 'b-doc') + ' 매뉴얼 원문 대조 (기기 시험 아님)</dd>' +
-      '<dt>정적 검사</dt><dd>' + badge('STATIC', 'b-doc') + ' validate_rigdesign v' + esc(D.meta.validator) + ' (소리·CPU·메뉴 판정 불가)</dd>' +
-      '<dt>기기 지원</dt><dd>' + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + ' 모델 목록은 Prime 기준</dd>' +
-      '<dt>실기</dt><dd>' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' 모든 Rig·메뉴·값</dd></dl></details>';
     function ho(n, h) { return h ? '<div class="ho" style="order:' + n + '">' + h + '</div>' : ''; }
     return '<h2>Flex Prime 운용 매뉴얼<span class="mut">S01 v5.2.0 기준</span></h2>' +
-      '<div class="hgrid"><div class="hc">' + ho(1, gear) + ho(2, nowrig) + ho(7, hp.setlist) + ho(8, hp.env) + '</div>' +
-      '<div class="hc">' + ho(3, goals) + ho(4, safety) + ho(5, cue) + ho(6, hp.pend) + ho(9, hp.quick) + ho(10, hp.verify) + '</div></div>' +
+      '<div class="hgrid"><div class="hc">' + ho(1, safety) + ho(2, real) + ho(3, goals) + '</div>' +
+      '<div class="hc">' + ho(4, nowrig) + ho(5, hp.setlist) + ho(6, hp.env) + '</div></div>' +
       '<div class="seg zsel" role="group" aria-label="글자 크기">' + UIZ.map(function (z) { return '<button type="button" data-uiz="' + z[0] + '" aria-pressed="' + (uizNow() === z[0]) + '">글자 ' + z[1] + '</button>'; }).join('') + '</div>' +
       '<p class="row"><button type="button" class="btn sm" data-zoom="1" aria-pressed="' + zoomOk() + '">두 손가락 확대 허용</button><span class="small mut" data-zoomnote="1" role="status">끄면 앱처럼 고정 · 켜면 브라우저 확대</span></p>' +
       '<p class="small mut">매뉴얼 v' + esc(D.meta.version) + ' · 데이터: Rig ' + D.meta.counts.rigs + ', 체크 ' + D.meta.counts.checks + ', 문제 해결 ' + D.meta.counts.troubles + ', 튜토리얼 ' + D.meta.counts.tutorials + ', 모델 ' + D.meta.counts.models + ', 기준 펌웨어 ' + D.meta.fwBase + '</p>';
+  };
+
+  // ------------------------------------------------------------ tone (v0.24.0): 톤 만들기 hub
+  // two sources kept apart in words: what the app designs (files, never sent to the unit) and what the remote applies
+  V.tone = function () {
+    var r = homeRig();
+    var L = [
+      ['곡 Rig 목록', '곡별 · 범용 Rig 설계', '#rig'],
+      ['AI 톤', 'AI에게 설계 부탁 → 검사 → 기기용 .rig 저장', '#ai'],
+      ['원곡과 비교', r.title + ' · 원곡 기타 파일과 내 녹음', H('rig', r.id, 'compare')],
+      ['음량 맞추기', r.title + ' · Scene별 음량 목표와 실측', H('rig', r.id, 'level')],
+      ['기기 입력표 · .rig', '블록 · Scene · 값', '#send']
+    ];
+    return '<h2>톤 만들기<span class="mut">설계는 앱에서 · 반영은 리모컨에서</span></h2>' +
+      '<h3 class="sech">앱에서 설계</h3><p class="small mut" data-src="1">설계·파일 · 기기에 안 보냄</p><ul class="setlist">' + L.map(function (x) {
+        return '<li><a href="' + x[2] + '"><span class="grow"><span class="rn">' + esc(x[0]) + '</span><span class="who">' + esc(x[1]) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('') + '</ul>' +
+      '<h3 class="sech">기기에 반영</h3><p class="small mut" data-src="1">실제 기기 · 리모컨에서만</p>' + remoteRow();
   };
 
   // ---------------------------------------------------------- learn
@@ -610,7 +657,8 @@
     }).join('');
     var extra = cat === 'tone' ? '<li><a href="#learn--tones"><span class="grow"><b>음색 레시피 ' + D.tones.tones.length + '종</b><br><span class="small mut">클린 · 드라이브 · 리드/특수</span></span>›</a></li>' : '';
     if (cat === 'advanced') extra = '<li><a href="#learn--sound"><span class="grow"><b>소리 · 파일</b><br><span class="small mut">Practice Tool · NAM · Clone · IR · USB</span></span>›</a></li>';
-    return '<h2>학습</h2>' + seg + '<ul class="list">' + extra + items + '</ul>';
+    // v0.24.0: the first 레슨 screen starts with the next first-use step and the quick settings (were on home)
+    return '<h2>레슨</h2>' + seg + (cat === 'first' ? nextCue() + quickCard() : '') + '<ul class="list">' + extra + items + '</ul>';
   };
 
   function seglearn(cat) {
@@ -2232,7 +2280,7 @@
       if (!ql) return true;
       return (m.n + ' ' + m.i + ' ' + m.s).toLowerCase().indexOf(ql) >= 0;
     });
-    return '<p><a href="#learn">‹ 학습</a></p><h2>이펙터 사전</h2><a class="card fx-chainlink" href="#learn--fx"><span class="snd-ic" aria-hidden="true">' + GICON.wave + '</span><span class="grow"><b>이펙터 학습</b><span class="small mut">종류별 원리 · 시연음 · 조합 · 순서 · 직렬과 병렬</span></span><span class="chev" aria-hidden="true"></span></a>' +
+    return '<p><a href="#learn">‹ 레슨</a></p><h2>이펙터 사전</h2><a class="card fx-chainlink" href="#learn--fx"><span class="snd-ic" aria-hidden="true">' + GICON.wave + '</span><span class="grow"><b>이펙터 학습</b><span class="small mut">종류별 원리 · 시연음 · 조합 · 순서 · 직렬과 병렬</span></span><span class="chev" aria-hidden="true"></span></a>' +
       '<p class="small mut">HeadRush 공식 모델 목록 · Flex Prime 지원 여부는 미확인</p>' +
       '<div class="seg">' + MCATS.map(function (c) { return '<button type="button" data-go="' + H('learn', 'effects', c[0]) + '" aria-pressed="' + (c[0] === cat) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
       '<input type="search" id="mq" aria-label="모델 검색" placeholder="모델명·원본 장비 (예: Klon, 4x12, fuzz)" value="' + esc(UI.mq || '') + '" data-cat="' + esc(cat) + '">' +
@@ -2285,7 +2333,7 @@
 
   // ------------------------------------------------------------ rig
   var RIGTABS = [['scene', 'Scene'], ['blocks', '블록'], ['cue', '구간'], ['pedal', '페달·음량'], ['check', '점검']];
-  var RIGALIAS = { diff: ['scene', 'rg-diff'], train: ['check', 'rg-train'], level: ['pedal', 'rg-level'] }; // v0.7 routes still open
+  var RIGALIAS = { diff: ['scene', 'rg-diff'], train: ['check', 'rg-train'], level: ['pedal', 'rg-level'], compare: ['check', 'tc'] }; // v0.7 routes still open; compare: v0.24.0 #tone
   var UI = { scene: {}, bank: {}, diffA: {}, diffB: {}, mq: '', q: '', tq: '', docAnchor: '', exp: 'json', mlim: 40, mcat: '' };
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-mmore]');
@@ -4045,7 +4093,7 @@
     else if (a === 'lab') { sub = LABDEF[p[1]] ? p[1] : 'eq'; a = 'labs'; }
     else if (DV.saved[a] && RIG[a]) { if (fresh && DV.cur.id !== a) dvReqLoad(a, 'Rig 화면에서'); a = ''; }
     var tab = a === 'tasks' || a === 'labs' || a === 'conn' ? a : '';
-    var head = '<h2>가상 Flex Prime<span class="mut">S01 v5.2.0 동작 모형</span></h2>' +
+    var head = '<h2>가상 Flex Prime<span class="mut">S01 v5.2.0 동작 모형</span></h2><p class="small mut" data-src="1">가상 실습 · 기기에 안 보냄</p>' +
       '<div class="seg" role="group" aria-label="기기 화면"><a class="btn devexit" href="#home">홈</a>' + DEVTABS.map(function (t) { return '<button type="button" data-go="' + (t[0] ? H('dev', t[0]) : '#dev') + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     if (tab === 'tasks') return head + tasksPage();
     if (tab === 'labs') return head + labsPage(sub || 'eq');
@@ -5059,7 +5107,7 @@
         '<label class="small tc-w">시작 <input type="number" id="' + id + '0" min="0" step="1" value="' + TC.win[k][0] + '" inputmode="numeric">초</label>' +
         '<label class="small tc-w">길이 <input type="number" id="' + id + 'l" min="5" max="30" step="1" value="' + TC.win[k][1] + '" inputmode="numeric">초</label></div>';
     }
-    return '<div class="card" id="tc"><h3>원곡과 비교</h3><p class="small mut">원곡 기타 파일(StemSplitter 결과) 또는 곡 목표값과, 이 Rig로 같은 구간을 연주한 녹음 (5~30초)</p>' +
+    return '<div class="card" id="tc"><h3>원곡과 비교</h3><p class="small mut" data-src="1">분석 · 이 폰에서 내 파일로</p><p class="small mut">원곡 기타 파일(StemSplitter 결과) 또는 곡 목표값과, 이 Rig로 같은 구간을 연주한 녹음 (5~30초)</p>' +
       (hasT ? '<label class="small tc-sc">기준 <select id="tcref"><option value="file"' + (TC.ref === 'file' ? ' selected' : '') + '>원곡 기타 파일</option><option value="target"' + (TC.ref === 'target' ? ' selected' : '') + '>곡 목표값 (원곡에서 잰 값)</option></select></label>' : '') +
       (TC.ref === 'file' ? pick('tca', '원곡 기타', TC.a, 'a') : '') + pick('tcb', '내 녹음', TC.b, 'b') +
       (sc.length ? '<label class="small tc-sc">Scene <select id="tcsc">' + sc.map(function (n) { return '<option' + (n === TC.sc ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' : '') +
@@ -5193,10 +5241,12 @@
     if (p[0] === 'item') return itemView(p[1] || '', p[2] || null);
     if (p[0] === 'trouble') return troubleView(p[1] || '');
     var sub = p[0] || 'string6';
-    var seg = '<div class="seg" role="group" aria-label="진단 화면">' + [['string6', '6번 현'], ['checks', '실기 체크'], ['troubles', '문제 해결'], ['records', '기록']].map(function (x) {
+    var seg = '<div class="seg" role="group" aria-label="문제 해결 화면">' + [['string6', '6번 현'], ['checks', '실기 체크'], ['troubles', '문제 해결'], ['records', '기록']].map(function (x) {
       return '<button type="button" data-go="' + H('diag', x[0]) + '" aria-pressed="' + (x[0] === sub) + '">' + x[1] + '</button>';
     }).join('') + '</div>';
-    return '<h2>진단</h2>' + seg + ({ string6: diagString6, checks: diagChecks, troubles: diagTroubles, records: diagRecords }[sub] || diagString6)(p);
+    var body = { string6: diagString6, checks: diagChecks, troubles: diagTroubles, records: diagRecords }[sub];
+    // v0.24.0: 검증 표시 (was on home) folded at the end of the first screen
+    return '<h2>문제 해결</h2>' + seg + (body || diagString6)(p) + (body && sub !== 'string6' ? '' : verifyCard());
   };
   var TREE = [
     { q: '① 앰프 없는 생음에서도 6번 현만 튐·울렁임', yes: ['기타 자체 → E01·E14·E15', ['E01', 'E14', 'E15']], no: 2 },
@@ -5320,7 +5370,7 @@
       '<dt>튜토리얼</dt><dd>' + Object.keys(REC.tut).length + '건</dd><dt>음량 실측</dt><dd>' + Object.keys(REC.lvl).length + '건</dd></dl>' +
       '<p class="small mut">Claude 앱: 계정 저장소 (기기 간 공유) · 파일·브라우저: 그 브라우저에만 저장</p></div>' +
       '<div class="card"><h3>내보내기</h3><div class="seg" role="group" aria-label="형식">' + kinds.map(function (k) { return '<button type="button" data-export="' + k[0] + '" aria-pressed="' + (UI.exp === k[0]) + '">' + k[1] + '</button>'; }).join('') + '</div>' +
-      '<p class="small mut" id="expscope">' + EXPSCOPE[UI.exp in EXPSCOPE ? UI.exp : 'json'] + ' · 모든 형식에서 빠짐: 가상 기기 Rig(기기 > Rig 목록에서 하나씩 내보내기), 탭 연습 채보·음원·검토 결정, Tone Lab 체인·DI 파일 · 다른 기기에서는 그 파일을 다시 넣기</p>' +
+      '<p class="small mut" id="expscope">' + EXPSCOPE[UI.exp in EXPSCOPE ? UI.exp : 'json'] + ' · 모든 형식에서 빠짐: 가상 기기 Rig(가상 기기 > Rig 목록에서 하나씩 내보내기), 탭 연습 채보·음원·검토 결정, Tone Lab 체인·DI 파일 · 다른 기기에서는 그 파일을 다시 넣기</p>' +
       '<div class="row"><button type="button" class="btn pri" data-copy="1">복사</button><button type="button" class="btn" id="savefile" data-savefile="1"' + (canSaveFile() ? '' : ' hidden') + '>파일로 저장</button><span id="copymsg" class="small" role="status"></span></div>' +
       '<details style="margin-top:8px"><summary class="small">내용 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="exportbox" aria-label="내보내기 내용" style="width:100%;min-height:140px" readonly>' + esc(exportData(UI.exp)) + '</textarea></details></div>' +
       '<div class="card"><h3>가져오기</h3><input type="file" id="importfile" accept="application/json,.json" aria-label="JSON 기록 파일 선택">' +
@@ -5649,7 +5699,7 @@
       (bpm ? '<button type="button" class="sbtn" data-pbeat="1" aria-pressed="' + (PLAY.beat && !RM.matches) + '"' + (RM.matches ? ' disabled title="동작 줄이기 설정에서는 끔"' : '') + '>박자</button>' : '') +
       '<button type="button" class="sbtn" data-plock="1" aria-pressed="' + PLAY.locked + '">' + (PLAY.locked ? '잠김' : '잠금') + '</button></div>' +
       '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
-      '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div>' +
+      '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div><div class="pos" data-src="1">수동 연주 안내 · 기기에 안 보냄</div>' +
       '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금' + (x.sub ? ' · ' + esc(x.sub) : '') + '</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
       (fsNoteDue(r) ? '<div class="meta fsn">스위치 설정: 설계값 기준 · 장비 상태에서 내 기기 설정 고르기</div>' : '') +
       (x.play ? '<div class="play">' + esc(x.play) + '</div>' : '') + (meta ? '<div class="meta">' + meta + '</div>' : '') +
@@ -7485,7 +7535,7 @@
     if (fin) fGo(fFind(view, fk) || view);
     moEnter(name, parts);
     if (name === 'dev' && DV) spot(); // the practice spotlight is on from the first frame, not only after a press
-    var tabName = name === 'doc' || name === 'file' || name === 'find' ? '' : (name === 'play' || name === 'send' || name === 'ai' || name === 'remote' ? 'rig' : name);
+    var tabName = name === 'doc' || name === 'file' || name === 'find' ? '' : (name === 'play' || name === 'send' || name === 'ai' || name === 'remote' || name === 'tone' ? 'rig' : name);
     document.body.classList.toggle('wide', name === 'dev');
     $$('.tabs a').forEach(function (a) { if (a.getAttribute('data-tab') === tabName) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     var sr = $('.hdr .srch'); if (sr) { if (name === 'find') sr.setAttribute('aria-current', 'page'); else sr.removeAttribute('aria-current'); }
