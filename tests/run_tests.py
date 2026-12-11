@@ -15,6 +15,9 @@ T7  tests/test_web.py: the generated page in a headless browser (needs playwrigh
 T8  build.py cross-checks catch the v0.3.0 review counterexamples: an undeclared variant drift
     (LEMON-DT amp settings missing, scene state changed), a route id with "--", a bad step minFw
 T9  no sentence dash in project text (v0.6.2, build.py dash_hits: colon or comma instead)
+T10 feature inventory (v0.23.2, data/features.json): a row naming a test that tests/test_web.py does not define
+    (def name( at the top level), an unknown status, a repeated or malformed ID stops the build; the 25 doc
+    table has one row per feature
 
 None of these touch the hardware: passing them is not HARDWARE VERIFIED.
 Usage: python3 tests/run_tests.py [--skip-web]
@@ -430,6 +433,42 @@ def t9():
            ("%d: %s" % (len(hits), ", ".join(hits[:5]))) if hits else "0")
 
 
+def t10():
+    log("\n## T10 feature inventory (v0.23.2): data/features.json names real tests")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("flexbuild10", os.path.join(ROOT, "tools", "build.py"))
+    B = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(B)
+    D0 = B.load_all()
+    row = {"id": "F-Z01", "area": "시험", "name": "시험 행", "route": "#home", "pass": "시험 기준", "tests": ["w1"], "status": "시험 있음"}
+
+    def run(name, rows, want):
+        # the same cross-checks main() runs, on the project data with only the inventory replaced
+        D = dict(D0)
+        D["features"] = {"schema": "flexrig-features/1", "features": rows}
+        errors = []
+        B.cross_check(D, errors)
+        hit = [e for e in errors if "features.json" in e and want in e]
+        record("T10", name, bool(hit) and len(hit) == len(errors), (hit or errors or ["no error: the build accepts it"])[0][:110])
+
+    run("a test name tests/test_web.py does not define", [dict(row, tests=["w1", "w99_missing"])], "w99_missing")
+    run("a nested helper is not a test (pick)", [dict(row, tests=["pick"])], "pick")
+    run("status outside 시험 있음/일부/없음/실기 필요", [dict(row, status="통과")], "통과")
+    run("the same ID twice", [row, dict(row, name="다른 행")], "F-Z01")
+    run("an ID without F- and two digits", [dict(row, id="R08")], "R08")
+    run("시험 있음 without a test", [dict(row, tests=[])], "F-Z01")
+    run("a missing field", [{k: v for k, v in row.items() if k != "pass"}], "pass")
+    errors = []
+    B.cross_check(D0, errors)
+    feats = (D0.get("features") or {}).get("features") or []
+    record("T10", "data/features.json passes the build checks (%d rows)" % len(feats), bool(feats) and not errors, "; ".join(errors)[:110])
+    doc = open(os.path.join(ROOT, "25_VALIDATION_REPORT.md"), encoding="utf-8").read()
+    m = re.search(r"<!-- BEGIN GENERATED features -->(.*?)<!-- END GENERATED features -->", doc, re.S)
+    ids = re.findall(r"^\| (F-[A-Z]\d{2}) \|", m.group(1), re.M) if m else []
+    want = sorted(f["id"] for f in feats)
+    record("T10", "25 doc feature table: one row per feature", bool(want) and sorted(ids) == want, "doc %d rows, data %d" % (len(ids), len(want)))
+
+
 def source_hash():
     """One hash over the files the web page is built from, so a test log can be matched to any commit."""
     h = hashlib.sha256()
@@ -474,6 +513,7 @@ def main():
     t6()
     t8()
     t9()
+    t10()
     if "--skip-web" not in sys.argv:
         t7()
     fails = [r for r in RESULTS if not r[2]]
