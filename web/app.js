@@ -3945,7 +3945,7 @@
       ['← 메인 · 페달 이동 → Chord Wham 켜짐', function () { return Object.keys(DV.auto).some(function (k) { return DV.auto[k]; }); }, '[data-dv="back"],.pedal'],
       ['페달 0 %(Toe Up) → 300 ms 뒤 꺼짐', function () { return DV.flags.autooff; }, '.pedal']] },
     { id: 'P09', t: '볼륨 0 무음 원인', rig: 'LEMON', ref: 'S01 4.19.9', s: [
-      ['페달 0 % → Rig 출력 0, 상태 줄에 원인', function () { return DV.cur.id === 'LEMON' && DV.expPos === 0 && outLevel().v === 0; }, '.pedal'],
+      ['페달 0 % → 힐 40 %라 소리 남음 (무음은 기기 볼륨 또는 튜너)', function () { return DV.cur.id === 'LEMON' && DV.expPos === 0 && outLevel().v > 0; }, '.pedal'],
       ['Menu → Global Settings → Engage Tuner when Vol. is at 0% = On', function () { return DV.g.tuner0; }, GLOB + ',[data-dv="gset"][data-a="tuner0"][data-b="On"]'],
       ['페달을 올렸다가 0 % → 튜너가 열림', function () { return DV.tuner.on; }, '[data-dv="back"],.pedal'],
       ['FS3 → 튜너 나가기', function () { return !DV.tuner.on; }, '[data-dfs="3"]']] },

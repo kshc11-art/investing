@@ -40,7 +40,7 @@
    },
    "cues": [
     "기타를 Eb 반음 내림으로: 탭 v0.3.6의 프렛이 이 튜닝 기준 · 코드 손 모양은 LEMON-DT 열",
-    "곡 시작 전 볼륨 페달을 토 쪽으로 (힐이면 무음)",
+    "곡 시작 전 볼륨 페달을 토 쪽으로 (힐 40 %, 무음은 기기 볼륨 또는 튜너)",
     "Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
     "A1 고음 아르페지오: 넥 픽업, 렛 링, 피킹 세기를 고르게",
     "A2 현악 선율: 옥타브 주법 (아래 음을 누른 손가락으로 가운데 줄 막기), 긴 음은 EXP A로 스웰",
@@ -68,7 +68,7 @@
       "roman": "vi V | IV I | IV I | ♭iii°7 III",
       "pickup": "넥",
       "play": "리드는 쉼: 피아노와 노래뿐 · 리듬 기타가 피아노 코드와 근음",
-      "pedal": "EXP A 토 끝 (힐이면 무음)",
+      "pedal": "EXP A 토 끝 (힐 40 %)",
       "src": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]"
      },
      {
@@ -214,7 +214,7 @@
     "같은 손 모양을 쓰려면 기타를 실제 반음 내림(Eb)으로 맞추고 LEMON을 넣음",
     "C장조 코드 모양으로 연주 → B장조 소리",
     "탭 v0.3.6과 같은 프렛으로 연주 (Drop Tune이 소리를 반음 내림)",
-    "곡 시작 전 볼륨 페달을 토 쪽으로 (힐이면 무음)",
+    "곡 시작 전 볼륨 페달을 토 쪽으로 (힐 40 %, 무음은 기기 볼륨 또는 튜너)",
     "Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
     "CPU가 높으면 (안전 여유 85 %) STR-HALL부터 삭제"
    ],
@@ -242,14 +242,14 @@
    "levels": {
     "A1 CLEAN": 0,
     "A2 DRIVE": 2,
-    "A3 LEAD": 5
+    "A3 LEAD": 3
    },
    "cues": [
-    "곡 시작 전 볼륨 페달을 토 쪽으로 (힐이면 무음) · Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
+    "곡 시작 전 볼륨 페달을 토 쪽으로 (힐 40 %, 무음은 기기 볼륨 또는 튜너) · Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
     "Bank A 스위치 3개로 곡 전체 (v0.21.6): 간주 앞 FS1 클린 → 간주 뒤 FS2 드라이브 → 솔로 FS3",
     "드라이브는 앰프가 냄: A1 = 앰프 A(클린), A2·A3 = 앰프 B(82 LEAD 800) · 파일이 Scene별 A/B를 적음(추정) → 불러온 뒤 Hardware Assign › 스위치 › Edit에서 A/B인지 확인, No Change면 거기서 지정 (Scene 단추는 누르지 않음)",
     "합주실: 앰프 FX Return에 꽂고 Cab 블록만 끔 · 루프 없는 앰프 INPUT에 꽂으면 앰프 블록을 꺼야 해서 드라이브가 사라짐",
-    "솔로는 앰프 B + 부스트(Palace OD Boost) + LEAD+3, A2 +2 dB · A3 +5 dB (A1 대비)",
+    "솔로는 앰프 B + 부스트(Palace OD Boost) + LEAD+3(Gain +1 dB), A2 +2 dB · A3 +3 dB (A1 대비)",
     "프리코러스는 원곡이 후렴보다 덜 찌그러짐: 기타 볼륨 7~8",
     "페달 A = 볼륨, 끝에서 토 스위치로 B = 리버브 15→40 + 딜레이 18→30 (B로 넘기면 볼륨은 최대로 남음)",
     "원곡과 비교: 웹 Rig › 점검 › 기준 곡 목표값 (19 문서 2.5)"
@@ -352,7 +352,7 @@
       "scene": "A3 LEAD",
       "chords": "E♭ | B♭m | A♭ (2마디씩) | A♭m | B♭m B D♭",
       "pickup": "브릿지",
-      "play": "앰프 B 드라이브 + 부스트로 강하게, A1 대비 +5 dB, 간주 뒤보다 약 5 dB 큼 (원곡 솔로가 후렴보다 약 3.5 dB 큼, 가운데·고른 서스테인) · BBD 3/16 잔향 · 음 길이·줄 위치·벤드·레가토는 채보도 재검토 표시 → 원곡을 들으며 맞추기",
+      "play": "앰프 B 드라이브 + 부스트로 강하게, A1 대비 +3 dB (원곡 솔로는 간주 뒤보다 약 5 dB, 후렴보다 약 3.5 dB 큼, 가운데·고른 서스테인) · BBD 3/16 잔향 · 음 길이·줄 위치·벤드·레가토는 채보도 재검토 표시 → 원곡을 들으며 맞추기",
       "src": "[사용자 채보 v0.1.9]"
      },
      {
@@ -381,7 +381,7 @@
     "A3 DREAM": 3
    },
    "cues": [
-    "곡 시작 전 볼륨 페달을 토 쪽으로 (힐이면 무음) · Engage Tuner when Vol. is at 0% = Off",
+    "곡 시작 전 볼륨 페달을 토 쪽으로 (힐 40 %, 무음은 기기 볼륨 또는 튜너) · Engage Tuner when Vol. is at 0% = Off",
     "원곡 인트로는 피아노만: 건반이 없을 때만 기타로",
     "A2 BIG +2 dB · A3 DREAM +3 dB (A1 대비, 원곡 분리 음원 측정에서 정함)",
     "비브라토는 벌스(A1)에만: 한 음을 길게 잡고 튜너가 ±15~19 cents 흔들리게",
