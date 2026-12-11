@@ -11,6 +11,10 @@
   {"id": "F-P06", "area": "탭 연습", "name": "MusicXML 악보 함께 열기", "route": "#tab--ID", "pass": "악보 파트가 JSON 트랙보다 적으면 악보 없이 간단 탭과 알림", "tests": ["w19_gpt"], "status": "시험 있음"},
   {"id": "F-P12", "area": "합주", "name": "합주 음량 설계값 (리드 음량, 볼륨 페달)", "route": "#rig--ID--pedal", "pass": "YOU A3 리드 목표 +3 dB, 볼륨 페달 heel 40 %(YOU, ANNIE, LEMON, LEMON-DT), .rig 페달 최소 40, 페이드·스웰 안내는 무음까지 기타 볼륨 (소리는 실기 H-42)", "tests": ["w12", "w32"], "status": "일부"},
   {"id": "F-R08", "area": "리모컨", "name": "리모컨 값 보내기 (슬라이더, 대기 값)", "route": "headrushflexprime.local/api/v1", "pass": "값을 넣은 Rig와 보내기 직전 기기 Rig가 다르면 보내지 않고 상태 줄에 알림", "tests": ["w38_gpt"], "status": "시험 있음"},
-  {"id": "F-R21", "area": "리모컨", "name": "리모컨 대기 값 정리", "route": "headrushflexprime.local/api/v1", "pass": "리모컨 닫기, 블록 넣기·빼기 전에 대기 값 버림(넣기 실패여도 알림), 같은 Rig 다시 읽기 뒤 마지막 값은 보내거나 안 보냈다고 알림, 닫기 뒤에도 저장은 보낸 값의 응답을 기다림", "tests": ["w38_gpt"], "status": "일부"}
+  {"id": "F-R21", "area": "리모컨", "name": "리모컨 대기 값 정리", "route": "headrushflexprime.local/api/v1", "pass": "리모컨 닫기, 블록 넣기·빼기 전에 대기 값 버림(넣기 실패여도 알림), 같은 Rig 다시 읽기 뒤 마지막 값은 보내거나 안 보냈다고 알림, 닫기 뒤에도 저장은 보낸 값의 응답을 기다림", "tests": ["w38_gpt"], "status": "일부"},
+  {"id": "F-H01", "area": "홈", "name": "첫 화면 (실제 기기 카드, 작업 단추 6개)", "route": "#home", "pass": "맨 위 실제 기기 카드(리모컨 열기·설정 방법·마지막 내가 확인), 작업 단추 6개는 한 줄 설명이고 390 px 첫 화면에 4개, 옛 타일 목적지는 세 번 누름 안에", "tests": ["w40_home", "w14"], "status": "시험 있음"},
+  {"id": "F-H02", "area": "톤 만들기", "name": "톤 만들기 화면 #tone", "route": "#tone", "pass": "앱에서 설계(곡 Rig·AI 톤·원곡과 비교·음량 맞추기·입력표)와 기기에 반영(리모컨) 두 구역, 출처 줄, 톤·Rig 탭 강조", "tests": ["w40_home"], "status": "시험 있음"},
+  {"id": "F-H03", "area": "화면 공통", "name": "탭 이름·출처 줄·기기 확인 칩", "route": "모든 화면", "pass": "하단 탭 홈·레슨·가상 기기·톤·Rig·문제 해결(320 px 한 줄), 가상 기기·연주·원곡 비교 위 출처 한 줄, 머리 칩 기기 확인 N/M", "tests": ["w40_home", "w5", "w10"], "status": "시험 있음"},
+  {"id": "F-H04", "area": "홈", "name": "리모컨 열기 (홈·톤 만들기)", "route": "http://headrushflexprime.local/api/v1", "pass": "Safari에서 기기 주소가 열리고 리모컨이 뜸, 홈 화면 아이콘·Claude 앱 안에서 열 때의 동작", "tests": [], "status": "실기 필요"}
  ]
 }

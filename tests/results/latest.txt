@@ -1,11 +1,11 @@
-# run_tests v0.23.2 log
-- time (UTC): 2026-12-11 04:38:47
+# run_tests v0.24.0 log
+- time (UTC): 2026-12-11 05:56:42
 - python: 3.13.18 on Linux-6.18.44-fc-v1523-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 69 generated in a temporary folder
-- web/index.html sha256: ca88f6503ceb270dbedf45b0b251c34a36f5e14f86ba25afd9ba8ff8968b543c (2708283 bytes)
-- sources sha256: 46ac93f12c05c013 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: 7081db3
+- web/index.html sha256: 36c45e1770981d90991e6de588f9e7339bb48f23f4be910a0d777cdaecc9a279 (2723325 bytes)
+- sources sha256: b55deb857402e6a4 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
+- git HEAD: 0191c10
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -116,10 +116,10 @@ T5 R12 split path without path switch                         PASS  exit=1 expec
 T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
 
 ## T6 build --check (generated files and cross-references)
-   # build v0.23.2
+   # build v0.24.0
    - rigs 10, songs 10, checks 86, troubles 35, tutorials 24, models 380
    - generated regions 45, outputs 16, stale 0
-   - web/index.html 2708283 bytes
+   - web/index.html 2723325 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -140,19 +140,19 @@ T10 the same ID twice                                          PASS  features.js
 T10 an ID without F- and two digits                            PASS  features.json R08: ID must be F-, a capital letter and two digits (F-R08)
 T10 시험 있음 without a test                                       PASS  features.json F-Z01: status 시험 있음 names no test
 T10 a missing field                                            PASS  features.json F-Z01: field pass missing or empty
-T10 data/features.json passes the build checks (10 rows)       PASS
-T10 25 doc feature table: one row per feature                  PASS  doc 10 rows, data 10
+T10 data/features.json passes the build checks (14 rows)       PASS
+T10 25 doc feature table: one row per feature                  PASS  doc 14 rows, data 14
 
 ## T7 web page in a headless browser
    ## chromium 158.0.8127.36
      W1 checked 465 block states
-     W9 checked 377 distinct link targets
-     chromium: 3489 assertions
+     W9 checked 388 distinct link targets
+     chromium: 3632 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
    
    engines: chromium
    
-   3489 assertions, 0 failed
+   3632 assertions, 0 failed
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary

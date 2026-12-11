@@ -38,7 +38,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.23.2"
+VERSION = "0.24.0"
 DATE = "2026-12-11"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
@@ -790,7 +790,7 @@ def gen_doc11(D):
     les = D["gloss"].get("lessons", {}) or {}
     orig = {k: v for k, v in (D["gloss"].get("origins", {}) or {}).items() if not k.startswith("_")}
     if les.get("order"):
-        L += ["## 이펙터 학습 과정 (v0.10.0, 웹 학습 > 이펙터 학습)", "",
+        L += ["## 이펙터 학습 과정 (v0.10.0, 웹 레슨 > 이펙터 학습)", "",
               "- 원천: `data/param_glossary.json` lessons, 종류마다 하는 일·노브·체인 위치·조합·Flex Prime 적용·시연음(휴대폰 합성 원리음), 순서·직렬·병렬은 별도 화면 (근거는 09 문서)", ""]
         L += md_table(["종류", "한 줄", "블록 수", "시연음"], [[les["cats"][c]["t"], les["cats"][c]["one"], str(len(les["cats"][c].get("models", []))),
                                                          ", ".join(x.get("label", x["id"]) for x in les["cats"][c].get("demo", []))] for c in les["order"]]) + [""]
