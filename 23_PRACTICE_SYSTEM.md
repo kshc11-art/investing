@@ -29,7 +29,7 @@
 
 - 나가기: 어느 뱅크에서나 FS3 길게
 - 화면: Track(곡 고르기·X로 빼기), Loop On/Off(파형 위 노란 화살표로 구간), Volume, Tempo(음정 그대로 속도만 · ±10% 단추), Pitch(반음 단위, 속도 그대로)
-- 웹 매뉴얼: 학습 > 고급 > 소리·파일 (`#learn--sound`), 이 표와 NAM·Clone·IR·USB 절차를 카드로
+- 웹 매뉴얼: 레슨 > 고급 > 소리·파일 (`#learn--sound`), 이 표와 NAM·Clone·IR·USB 절차를 카드로
 
 ## 1.1 연습용 반주 만들기 (tools/StemSplitter.ipynb)
 

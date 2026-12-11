@@ -522,7 +522,11 @@
   }
 
   // v0.24.0 (21 doc 6.1): the rig in use on home and #tone: the rig opened last, else the first setlist song
-  function homeRig() { return RIG[REC.ui.rig] || RIG[((D.setlist || [])[0] || {}).rig] || D.rigs[0]; }
+  // v0.24.0 review: the home's 최근 곡, 합주 준비 and 톤 만들기 follow the last song rig (setlist rig or its alternative)
+  // opened on a design page (REC.ui.song); a 범용 rig page or the virtual device (REC.ui.dvrig) does not move them
+  function isSong(id) { return (D.setlist || []).some(function (x) { return x.rig === id || x.alt === id; }); }
+  function homeRig() { return RIG[REC.ui.song] || (isSong(REC.ui.rig) && RIG[REC.ui.rig]) || RIG[((D.setlist || [])[0] || {}).rig] || D.rigs[0]; }
+  function seenRig(r) { var c = false; if (REC.ui.rig !== r.id) { REC.ui.rig = r.id; c = true; } if (isSong(r.id) && REC.ui.song !== r.id) { REC.ui.song = r.id; c = true; } if (c) saveRec(); }
   // the phone remote (Safari userscript on the device address, #remote) is the only part that talks to the unit
   var REMOTEURL = 'http://headrushflexprime.local/api/v1';
   // a record time (UTC, from stamp()) as this phone's own date
@@ -546,8 +550,9 @@
   }
   // moved from home in v0.24.0 to the end of the first 문제 해결 screen
   function verifyCard() {
-    var c = hwCount();
-    return '<details class="card"><summary><b>검증 표시</b></summary><dl class="kv"><dt>실기 통과 기록</dt><dd><b>' + c.n + '건</b> · 증거 ' + c.ev + '건 (사용자 기록만)</dd>' +
+    // the same count as the header chip; all passes (diagnostics, song checks, per rig) are a second number
+    var c = hwCount(), h = hwItems();
+    return '<details class="card"><summary><b>검증 표시</b></summary><dl class="kv"><dt>실기 통과 기록</dt><dd><b>기기 확인 ' + h.n + '/' + h.m + '</b> · 증거 ' + h.ev + '건 (사용자 기록만) · 진단·곡 확인까지 모든 통과 ' + c.n + '건</dd>' +
       '<dt>문서 대조</dt><dd>' + badge('DOCUMENT', 'b-doc') + ' 매뉴얼 원문 대조 (기기 시험 아님)</dd>' +
       '<dt>정적 검사</dt><dd>' + badge('STATIC', 'b-doc') + ' validate_rigdesign v' + esc(D.meta.validator) + ' (소리·CPU·메뉴 판정 불가)</dd>' +
       '<dt>기기 지원</dt><dd>' + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + ' 모델 목록은 Prime 기준</dd>' +
@@ -582,12 +587,13 @@
       return sc ? '<a href="' + H('rig', hr.id) + '" style="--fc:' + col + ';--fi:' + inkOn(col, 0.68) + ';--fil:' + inkOn(col) + '" class="' + (hs && sc.name === hs.name ? 'lit' : '') + '">' + esc(sc.name) + '<small>FS' + pos + '</small></a>' : '<span style="--fc:' + col + '">—<small>FS' + pos + '</small></span>';
     }).join('');
     // 장비 상태 entries carry their change time in REC.ts ('env.<field>'): the newest is the last time the person read the unit
-    var seen = Object.keys(REC.ts).filter(function (k) { return k.indexOf('env.') === 0; }).map(function (k) { return REC.ts[k]; }).sort().pop() || '';
+    var seen = Object.keys(REC.ts).filter(function (k) { var f = k.slice(4), v = REC.env[f]; return k.indexOf('env.') === 0 && f !== 'conn' && v && v !== '미확인'; })
+      .map(function (k) { return REC.ts[k]; }).sort().pop() || '';
     var real = '<section class="card" aria-labelledby="real-t"><h3 id="real-t">실제 기기</h3><p>기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함</p>' + remoteRow() +
       '<p class="small mut">홈 화면 아이콘으로 연 매뉴얼에서는 리모컨이 안 뜰 수 있음 · Safari에서 열기</p>' +
       // one line for the record state, so the task tiles start on the first screen
       '<p class="small mut">마지막 내가 확인: ' + (seen ? esc(localDay(seen)) : '없음') +
-      (pend.length ? ' · <a href="' + H('diag', 'checks') + '">기기에서 확인할 것 ' + pend.length + '</a>' : '') + '</p></section>';
+      (pend.length ? ' · <a href="' + H('diag', 'checks') + '">먼저 확인할 것 ' + pend.length + '</a>' : '') + '</p></section>';
     var G = [
       // one short line each (390 px): a longer one wrapped with a lone '·' at the line end
       ['톤 만들기', '설계 → 리모컨 반영', '#tone', 'cab'],
@@ -595,7 +601,7 @@
       ['레슨', '이펙터 · 기타 이론', '#learn', 'book'],
       ['합주 준비', '음량 · 볼륨 페달', H('rig', hr.id, 'pedal'), 'pedal'],
       ['가상 기기', '실습용 · 기기 아님', '#dev', 'fs'],
-      ['문제 해결', '무음 · 저역 · 점검', '#diag', 'mute']
+      ['문제 해결', '저역 · 증상 · 점검', '#diag', 'mute']
     ];
     var goals = '<h3 class="sech">작업</h3><nav class="goals" aria-label="작업">' + G.map(function (g) { return '<a href="' + g[2] + '">' + GICON[g[3]] + '<span class="gt"><b>' + esc(g[0]) + '</b><span>' + esc(g[1]) + '</span></span></a>'; }).join('') + '</nav>';
     var nowrig = '<h3 class="sech" id="nowrig-t">최근 곡 (설계)</h3><section class="hero nowrig" aria-labelledby="nowrig-t"><div class="hd"><div class="t"><small>' + esc(hr.artist || '범용 Rig') + '</small><b>' + esc(hr.title) + '</b></div><em>저장 Scene ' + esc(hr.savedScene || '—') + '</em></div>' +
@@ -680,29 +686,29 @@
   // viz = a picture or table explains it (not a device action); doc = 07 document / tutorial only; none = not here.
   var MAN = [
     ['2.0', 'Setup', '연결 구성 · 출력 레벨 Amp/Line', [['연결 탭', '#dev--conn'], ['F01', '#learn--tut--F01'], ['07 5장', 'doc:5-입력출력전역-설정']], 'viz', '포트 지도와 소리 끊김 추적 (기기 연결 자체는 실기)'],
-    ['3.1', 'Top Panel', '윗면: 화면 · MAIN · 엔코더 · 풋스위치 · LED · 페달', [['기기', '#dev']], 'dev', ''],
+    ['3.1', 'Top Panel', '윗면: 화면 · MAIN · 엔코더 · 풋스위치 · LED · 페달', [['가상 기기', '#dev']], 'dev', ''],
     ['3.2', 'Rear Panel', '뒷면 단자 11개', [['연결 탭', '#dev--conn']], 'viz', '단자별 방향·케이블·주의'],
-    ['4.1.1', 'Main Screen: Overview', '메인 화면 구성', [['기기', '#dev']], 'dev', 'CPU 미터는 예측하지 않음 (S-02)'],
+    ['4.1.1', 'Main Screen: Overview', '메인 화면 구성', [['가상 기기', '#dev']], 'dev', 'CPU 미터는 예측하지 않음 (S-02)'],
     ['4.1.2', 'Basic Operations', '탭 · 두 번 탭 · 끌기 · Rig 이름', [['실습 P02', '#dev--task--P02'], ['07 2장', 'doc:2-rig-관리']], 'dev', '끌기는 "길게 → 칸 탭"으로 대신'],
     ['4.1.3', 'Reverb/Delay Tail Spillover', 'TAIL과 블록 Tails', [['원리 TAIL', '#dev--lab--tail'], ['실습 P04', '#dev--task--P04'], ['T08', '#learn--tut--T08']], 'dev', '두 설정이 섞인 조합은 H-38'],
     ['4.1.4', 'Amp/Cab Doubling', 'X2: Stereo-Doubling · Switch-Doubling', [['실습 P07', '#dev--task--P07'], ['T02', '#learn--tut--T02'], ['07 3장', 'doc:3-블록-공통']], 'dev', ''],
-    ['4.2', 'Menu Screen', '메뉴 화면', [['기기', '#dev']], 'part', 'Drum Machine·Practice Tool·Hands-Free는 열기·나가기만'],
+    ['4.2', 'Menu Screen', '메뉴 화면', [['가상 기기', '#dev']], 'part', 'Drum Machine·Practice Tool·Hands-Free는 열기·나가기만'],
     ['4.3.1', 'Creating a New Rig', '새 Rig · 블록 추가', [['실습 P03', '#dev--task--P03'], ['F04', '#learn--tut--F04']], 'dev', ''],
     ['4.3.2', 'Signal Path', '신호 경로 5종 · Path Mix', [['기기 신호 흐름', '#dev'], ['실습 P04', '#dev--task--P04'], ['T05', '#learn--tut--T05'], ['07 4장', 'doc:4-신호-경로와-스테레오']], 'dev', '경로를 바꿀 때 블록 자리는 H-37'],
     ['4.3.3', 'Stereo vs. Mono', '스테레오 판정', [['기기 OUT · 신호 흐름', '#dev'], ['09 2장', 'doc09:2-모노스테레오-판정-공식-s01-433']], 'part', '규칙은 공식, 블록이 스테레오인지는 이름으로 추정'],
     ['4.3.4', 'Saving a Rig', '저장 · * 표시 · 확인 창', [['실습 P03', '#dev--task--P03'], ['실습 P10', '#dev--task--P10'], ['F06', '#learn--tut--F06']], 'dev', ''],
-    ['4.3.5', 'Renaming a Rig', '이름 바꾸기', [['기기', '#dev']], 'dev', 'Rig 이름 두 번 탭'],
-    ['4.3.6', 'Deleting a Rig', 'Rig 삭제', [['기기', '#dev']], 'dev', 'Rig 목록 휴지통 (가상 목록에서만)'],
-    ['4.4.1', 'Adjusting Settings: Overview', '블록 설정 · Advanced Block Edit', [['기기', '#dev'], ['T06', '#learn--tut--T06']], 'dev', ''],
+    ['4.3.5', 'Renaming a Rig', '이름 바꾸기', [['가상 기기', '#dev']], 'dev', 'Rig 이름 두 번 탭'],
+    ['4.3.6', 'Deleting a Rig', 'Rig 삭제', [['가상 기기', '#dev']], 'dev', 'Rig 목록 휴지통 (가상 목록에서만)'],
+    ['4.4.1', 'Adjusting Settings: Overview', '블록 설정 · Advanced Block Edit', [['가상 기기', '#dev'], ['T06', '#learn--tut--T06']], 'dev', ''],
     ['4.4.2', 'Parameters', '블록 · Input · Output · Mix 파라미터', [['이펙터 사전', '#learn--effects'], ['07 3장', 'doc:3-블록-공통']], 'part', '범위는 모델 DB, 기기의 기본값은 미확인'],
-    ['4.4.3', 'Saving a Block Preset', '블록 프리셋 저장', [['기기', '#dev'], ['07 3장', 'doc:3-블록-공통']], 'dev', ''],
+    ['4.4.3', 'Saving a Block Preset', '블록 프리셋 저장', [['가상 기기', '#dev'], ['07 3장', 'doc:3-블록-공통']], 'dev', ''],
     ['4.5', 'Footswitch Modes', 'Stomp · Rig · Hybrid · Setlist', [['실습 P05', '#dev--task--P05'], ['T07', '#learn--tut--T07'], ['07 6.1', 'doc:61-모드-전환-fs1-길게-누른-뒤']], 'dev', ''],
     ['4.6', 'Hardware Assign', 'Rig 색 · Tempo · MIDI PROG · MIDI SEND', [['실습 P01', '#dev--task--P01'], ['07 6.3', 'doc:63-hardware-assign']], 'part', 'MIDI SEND 설정 화면은 없음 (MIDI 원리에 흐름 그림)'],
     ['4.6.1', 'Footswitches', '풋스위치 할당 · Latch · Momnt · Bank A/B', [['실습 P14', '#dev--task--P14'], ['실습 P07', '#dev--task--P07'], ['T01', '#learn--tut--T01'], ['07 6.3', 'doc:63-hardware-assign']], 'dev', ''],
     ['4.6.2', 'Scenes', 'On · Off · No Change · 상태 2 · Doubling/Path', [['실습 P06', '#dev--task--P06'], ['F07', '#learn--tut--F07'], ['07 6.4', 'doc:64-scene'], ['15 문서', 'doc15:']], 'part', 'Scene의 Preset 칸·MIDI OUT 칸은 생략'],
     ['4.6.3', 'Expression Pedal', 'Classic · Advanced · Auto-Engage · RANGE · 토 스위치', [['실습 P08', '#dev--task--P08'], ['실습 P12', '#dev--task--P12'], ['원리 피치', '#dev--lab--pitch'], ['T03', '#learn--tut--T03'], ['07 6.3', 'doc:63-hardware-assign'], ['16 문서', 'doc16:']], 'dev', 'Auto-Engage 켜짐 조건 X-02'],
     ['4.6.4', 'MIDI Out Messages', 'Rig 로드 · Scene · 풋스위치에서 MIDI 최대 5개', [['원리 MIDI', '#dev--lab--midi'], ['07 8장', 'doc:8-midi']], 'viz', '보내는 흐름 그림만'],
-    ['4.7', 'Hands-Free Mode', '풋스위치로 화면 조작', [['기기', '#dev']], 'part', '들어가기·나가기만'],
+    ['4.7', 'Hands-Free Mode', '풋스위치로 화면 조작', [['가상 기기', '#dev']], 'part', '들어가기·나가기만'],
     ['4.8', 'File Browser', '파일 브라우저', [['07 10장', 'doc:10-무선usb파일'], ['22 문서', 'doc22:']], 'doc', ''],
     ['4.9', 'Setlists', '셋리스트 · 빈 칸', [['실습 P13', '#dev--task--P13'], ['F08', '#learn--tut--F08']], 'dev', ''],
     ['4.10', 'Drum Machine', '드럼 머신', [['07 9장', 'doc:9-연습유틸리티']], 'doc', '가상 기기는 화면 이름만'],
@@ -711,7 +717,7 @@
     ['4.13', 'Tuner', '튜너', [['실습 P11', '#dev--task--P11'], ['F03', '#learn--tut--F03']], 'dev', '들어간 직후 Mute 여부 H-19'],
     ['4.14', 'Practice Tool', '연습 도구', [['07 9장', 'doc:9-연습유틸리티']], 'doc', '가상 기기는 화면 이름만'],
     ['4.15', 'USB: Files · Recording · Reamping', 'USB 파일 옮기기 · 녹음 · 리앰핑', [['A02', '#learn--tut--A02'], ['07 10장', 'doc:10-무선usb파일']], 'doc', ''],
-    ['4.16', 'Lock Screen', '화면 잠금', [['기기', '#dev']], 'dev', 'FS1 길게 → FS3 → FS1 길게'],
+    ['4.16', 'Lock Screen', '화면 잠금', [['가상 기기', '#dev']], 'dev', 'FS1 길게 → FS3 → FS1 길게'],
     ['4.17', 'HeadRush Cloud · TONE3000', '클라우드 · TONE3000', [['07 7장', 'doc:7-nam--tone3000--cloud'], ['A04', '#learn--tut--A04']], 'doc', ''],
     ['4.18', 'Global EQ', '전체 EQ', [['07 5장', 'doc:5-입력출력전역-설정'], ['원리 EQ', '#dev--lab--eq']], 'doc', 'EQ 곡선 원리는 개념 그림'],
     ['4.19.1', 'Global Settings: General', 'Footswitch Function · FS2/FS3 길게 · Confirm Unsaved', [['기기 메뉴', '#dev'], ['F02', '#learn--tut--F02']], 'part', '밝기 등 나머지 항목은 07 5장'],
@@ -2365,7 +2371,7 @@
     }
     var r = RIG[p[0]];
     if (!r) return '<p>Rig를 찾지 못했습니다.</p>';
-    if (REC.ui.rig !== r.id) { REC.ui.rig = r.id; saveRec(); }
+    seenRig(r);
     var tab = p[1] || 'scene', jump = RIGALIAS[tab];
     if (jump) { tab = jump[0]; setTimeout(function () { var el = document.getElementById(jump[1]); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }, 0); }
     var s = r.validation.summary || {};
@@ -2691,7 +2697,8 @@
     var sl = (D.setlist || []).map(function (x) { return x.rig; }).filter(function (id) { return DV.saved[id]; });
     DV.sets = [{ name: '합주 세트리스트', rigs: sl }, { name: '빈 칸 연습 (가상)', rigs: ['HYSTERIA', null, 'MASTER-D'].filter(function (id) { return id === null || DV.saved[id]; }) }];
     dvRestore();
-    dvLoad(DV.saved[REC.ui.rig] && DV.rigs.indexOf(REC.ui.rig) >= 0 ? REC.ui.rig : DV.rigs[0], true);
+    var last = [REC.ui.dvrig, REC.ui.rig].filter(function (id) { return id && DV.saved[id] && DV.rigs.indexOf(id) >= 0; })[0];
+    dvLoad(last || DV.rigs[0], true);
     var nmod = DV.rigs.filter(function (id) { return DV.saved[id] !== DV.orig[id]; }).length;
     if (nmod) tr('이 브라우저에 저장해 둔 가상 Rig ' + nmod + '개를 불러옴 (Rig 목록 > 내보내기·되돌리기)', 'c');
     tr('가상 기기 시작: ' + DV.cur.name + ' · 저장된 상태(설계상 저장 Scene ' + (DV.cur.saved || '없음') + ')로 불러옴', 'd', 'R5');
@@ -2742,7 +2749,7 @@
     DV.ui.sel = null; DV.ui.move = null; DV.ui.scr = 'main'; DV.ui.pop = null; DV.ui.blk = null; DV.pathSw = false;
     var rt = RIG[id] ? String(RIG[id].tuning || '') : ''; DV.tuning = /drop ?d/i.test(rt) ? 'D' : (/E♭|Eb|반음/.test(rt) ? 'Eb' : 'E');
     if (how && /Rig 모드/.test(how)) DV.flags.rigload = true;
-    if (RIG[id]) { REC.ui.rig = id; saveRec(); }
+    if (RIG[id] && REC.ui.dvrig !== id) { REC.ui.dvrig = id; saveRec(); }
     if (quiet) return;
     tr((how ? how + ' → ' : '') + 'Rig 로드: ' + x.name + ' · 저장된 블록 On/Off 상태로 시작, 이름 옆 * 없음', 'o', 'S01 4.1.2');
     if (sc) tr('저장 상태 = Scene ' + sc.name + ' 상태 (이 프로젝트의 저장 규칙)', 'd', 'R5');
@@ -4102,7 +4109,7 @@
     else if (DV.saved[a] && RIG[a]) { if (fresh && DV.cur.id !== a) dvReqLoad(a, 'Rig 화면에서'); a = ''; }
     var tab = a === 'tasks' || a === 'labs' || a === 'conn' ? a : '';
     var head = '<h2>가상 Flex Prime<span class="mut">S01 v5.2.0 동작 모형</span></h2><p class="small mut" data-src="1">가상 실습 · 기기에 안 보냄</p>' +
-      '<div class="seg" role="group" aria-label="기기 화면"><a class="btn devexit" href="#home">홈</a>' + DEVTABS.map(function (t) { return '<button type="button" data-go="' + (t[0] ? H('dev', t[0]) : '#dev') + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('') + '</div>';
+      '<div class="seg" role="group" aria-label="가상 기기 화면"><a class="btn devexit" href="#home">홈</a>' + DEVTABS.map(function (t) { return '<button type="button" data-go="' + (t[0] ? H('dev', t[0]) : '#dev') + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     if (tab === 'tasks') return head + tasksPage();
     if (tab === 'labs') return head + labsPage(sub || 'eq');
     if (tab === 'conn') return head + '<div class="devwrap mini">' + viewSwitch() + hwPanel() + '</div>' + connPage();
@@ -5371,10 +5378,10 @@
     return '<p><a href="#diag--troubles">‹ 문제 해결</a></p><h2>' + esc(id) + ' ' + esc(t.it.cells[0]) + '</h2><div class="card"><dl class="kv">' + t.g.columns.slice(1).map(function (c, i) { return '<dt>' + esc(c) + '</dt><dd>' + linkify(t.it.cells[i + 1]) + '</dd>'; }).join('') + '</dl></div>';
   }
   function diagRecords() {
-    var c = hwCount();
+    var c = hwCount(), h = hwItems();
     var nchk = Object.keys(REC.chk).length, nd = Object.keys(REC.diag).reduce(function (a, k) { return a + (REC.diag[k] || []).length; }, 0);
     var kinds = [['json', 'JSON (복원용)'], ['csv', 'CSV (표)'], ['md', 'Markdown (보고서)']];
-    return '<div class="card"><h3>기록 요약</h3><dl class="kv"><dt>저장 위치</dt><dd>' + (STORE.state === 'memory' ? '<b style="color:var(--red)">' + esc(storeWhere()) + '</b>' : esc(storeWhere())) + '</dd><dt>체크 기록</dt><dd>' + nchk + '건 (실기 통과 ' + c.n + ', 증거 ' + c.ev + ')</dd><dt>측정 기록</dt><dd>' + nd + '건</dd>' +
+    return '<div class="card"><h3>기록 요약</h3><dl class="kv"><dt>저장 위치</dt><dd>' + (STORE.state === 'memory' ? '<b style="color:var(--red)">' + esc(storeWhere()) + '</b>' : esc(storeWhere())) + '</dd><dt>체크 기록</dt><dd>' + nchk + '건 (기기 확인 ' + h.n + '/' + h.m + ', 모든 통과 ' + c.n + ', 증거 ' + c.ev + ')</dd><dt>측정 기록</dt><dd>' + nd + '건</dd>' +
       '<dt>튜토리얼</dt><dd>' + Object.keys(REC.tut).length + '건</dd><dt>음량 실측</dt><dd>' + Object.keys(REC.lvl).length + '건</dd></dl>' +
       '<p class="small mut">Claude 앱: 계정 저장소 (기기 간 공유) · 파일·브라우저: 그 브라우저에만 저장</p></div>' +
       '<div class="card"><h3>내보내기</h3><div class="seg" role="group" aria-label="형식">' + kinds.map(function (k) { return '<button type="button" data-export="' + k[0] + '" aria-pressed="' + (UI.exp === k[0]) + '">' + k[1] + '</button>'; }).join('') + '</div>' +
@@ -5457,7 +5464,7 @@
     ['지판·이론', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
-    ['실기 체크', '#diag--checks', '실기 체크 점검 항목'], ['문제 해결', '#diag--troubles', '문제 해결 증상 고장'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
+    ['실기 체크', '#diag--checks', '실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
     ['6번 현 저역', '#diag--string6', '6번 현 저역 붕붕 진단']];
   function buildIndex() {
     var idx = STOOLS.map(function (x) { return { t: 'tool', title: x[0], text: x[2], go: x[1] }; });
@@ -5691,7 +5698,7 @@
     var r = RIG[p[0]];
     if (!r) return '<p><a href="#rig">‹ Rig 목록</a></p><p>Rig를 찾지 못했습니다.</p>';
     if (PLAY.id !== r.id) { PLAY.id = r.id; PLAY.i = 0; PLAY.locked = false; }
-    if (REC.ui.rig !== r.id) { REC.ui.rig = r.id; saveRec(); }
+    seenRig(r);
     var pf = perfOf(r), S = pf.sections, n = S.length, base = pf.base || {};
     PLAY.i = Math.max(0, Math.min(PLAY.i, n - 1));
     var x = S[PLAY.i], nx = S[PLAY.i + 1], ns = nx ? null : nextSong(r);

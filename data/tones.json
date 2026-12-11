@@ -8,7 +8,7 @@
   "room": "방식 A(PHONES → THR AUX)로 들을 때 마지막 슬롯에 Para EQ 프리셋 ROOM-THR (수동 블록)",
   "thr": "AUDIO 12~2시 고정, 음량은 Flex Main (05 문서 3.2)",
   "realAmp": "앰프의 기타 입력(INPUT)에 연결할 때: Amp·Cab 블록을 끄고(또는 삭제) 앰프 앞 페달 블록만 사용, Main Out Level = Amp(+6 dBu) [공식 S01] · 앰프의 FX Return(파워앰프 입력)에 넣을 때: Amp 블록은 켜 두고 Cab 블록(또는 IR)만 끔 · 실제 앰프의 프리앰프를 건너뛰므로 Flex의 Amp 블록이 프리앰프 역할 [추론]",
-  "verify": "① 입력 미터 확인 ② 켜고 끈 음량 비교 ③ CPU 미터 ④ 원하는 음색과 청취 비교 → 웹 진단 기록",
+  "verify": "① 입력 미터 확인 ② 켜고 끈 음량 비교 ③ CPU 미터 ④ 원하는 음색과 청취 비교 → 웹 문제 해결 기록",
   "scenes": "레시피는 단일 음색(Scene 1개)의 출발점 · 곡 Rig로 만들 때 Scene 표는 19 문서 서식, 블록 상태 규칙은 15 문서 R1~R6"
  },
  "groups": {

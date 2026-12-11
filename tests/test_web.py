@@ -6958,10 +6958,10 @@ def w40_home(browser, kw):
     ok("마지막 내가 확인: 없음" in ct, "W40 no 장비 상태 entry yet: 마지막 내가 확인: 없음 (%r)" % ct[:160])
     ok("홈 화면 아이콘으로 연 매뉴얼에서는 리모컨이 안 뜰 수 있음 · Safari에서 열기" in ct, "W40 the home-screen icon note")
     pend = card.locator('a[href="#diag--checks"]')
-    ok(pend.count() == 1 and pend.inner_text().strip() == "기기에서 확인할 것 5", "W40 기기에서 확인할 것 5 opens the checks (%r)" % pend.all_inner_texts())
+    ok(pend.count() == 1 and pend.inner_text().strip() == "먼저 확인할 것 5", "W40 먼저 확인할 것 5 opens the checks (%r)" % pend.all_inner_texts())
     # six task tiles, two columns
     T = [["톤 만들기", "설계 → 리모컨 반영", "#tone"], ["연습", "TAB · 곡 구간", "#tab"], ["레슨", "이펙터 · 기타 이론", "#learn"],
-         ["합주 준비", "음량 · 볼륨 페달", "#rig--LEMON--pedal"], ["가상 기기", "실습용 · 기기 아님", "#dev"], ["문제 해결", "무음 · 저역 · 점검", "#diag"]]
+         ["합주 준비", "음량 · 볼륨 페달", "#rig--LEMON--pedal"], ["가상 기기", "실습용 · 기기 아님", "#dev"], ["문제 해결", "저역 · 증상 · 점검", "#diag"]]
     got = page.evaluate("""() => Array.from(document.querySelectorAll('#view .goals a')).map(a => [(a.querySelector('.gt b') || {}).textContent,
         (a.querySelector('.gt span') || {}).textContent, a.getAttribute('href'), !!a.querySelector('svg')])""")
     ok([g[:3] for g in got] == T, "W40 six task tiles in order: %r" % [g[:3] for g in got])
@@ -7012,7 +7012,7 @@ def w40_home(browser, kw):
     page.wait_for_timeout(60)
     ok(b.inner_text().strip() == "기기 확인 1/%d" % M, "W40 a song check (S-05) is not a hardware item (%r)" % b.inner_text())
     go(page, "#home")
-    ok(txt(page, '#view a[href="#diag--checks"]') == "기기에서 확인할 것 4", "W40 the checks-to-do count follows the records")
+    ok(txt(page, '#view a[href="#diag--checks"]') == "먼저 확인할 것 4", "W40 the checks-to-do count follows the records")
     # 장비 상태: the THR-II safety banner stays first, 마지막 내가 확인 takes the newest entry time
     page.evaluate("() => { const d = document.querySelector('#view details'); if (d) d.open = true; }")
     page.select_option("#env-thr", "THR10II Wireless")
@@ -7130,6 +7130,103 @@ def w40_home(browser, kw):
     ctx.close()
 
 
+def w40_review(browser, kw):
+    """v0.24.0 final review: every screen shows one count of device checks; the home's 최근 곡, 합주 준비 and 톤 만들기
+    follow the song rigs opened on design pages, not the virtual device (which keeps its own last rig); 마지막 내가 확인
+    counts only fields read on the unit; old tab names no longer give directions; search knows 톤 만들기."""
+    M = hw_items()
+    T0 = "2026-12-01T00:00:00Z"
+    rec = {"v": 3, "env": {}, "tut": {}, "steps": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {}, "perf": {}, "prac": {}, "ts": {},
+           "chk": {"H-01": {"st": "pass", "t": T0}, "E04": {"st": "pass", "t": T0}, "S-05@LEMON": {"st": "pass", "t": T0}}}
+    ctx = browser.new_context(**kw)
+    # seeded once: a reload keeps what the page stored (the reload below checks the virtual device's own memory)
+    ctx.add_init_script("try{if(!localStorage.getItem('flexrig.v3')){localStorage.setItem('flexrig.v3', %s)}}catch(e){}" % json.dumps(json.dumps(rec)))
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    page.wait_for_timeout(200)
+    # 1. one count: a hardware item, a diagnostic and a song check passed = 기기 확인 1/M on the header, 검증 표시 and 기록
+    want = "기기 확인 1/%d" % M
+    go(page, "#home")
+    ok(page.inner_text("#hwbadge").strip() == want, "W40R header %s (%r)" % (want, page.inner_text("#hwbadge")))
+    go(page, "#diag")
+    vc = page.locator("#view details", has=page.locator("summary", has_text="검증 표시"))
+    if vc.count():
+        vc.locator("summary").click()
+    v = vc.inner_text() if vc.count() else ""
+    ok(want in v, "W40R 검증 표시 shows the header's count (%r)" % v[:160])
+    go(page, "#diag--records")
+    v = page.inner_text("#view")
+    ok(want in v, "W40R 기록 요약 shows the header's count (%r)" % v[v.find("체크 기록"):][:120])
+    # 2. the virtual device and a 범용 rig page do not move the home's song
+    def tile():
+        go(page, "#home")
+        return page.evaluate("""() => { const a = Array.from(document.querySelectorAll('#view .goals a')).filter(x => /합주 준비/.test(x.textContent))[0]; return a ? a.getAttribute('href') : ''; }""")
+    go(page, "#rig--YOU")
+    ok(tile() == "#rig--YOU--pedal", "W40R a song rig page opened: 합주 준비 follows it")
+    go(page, "#dev--CORE-ALT-LITE")
+    page.wait_for_timeout(150)
+    ok(tile() == "#rig--YOU--pedal", "W40R a rig loaded in the virtual device does not move 합주 준비 (%r)" % tile())
+    go(page, "#rig--CORE-ALT-LITE")
+    ok(tile() == "#rig--YOU--pedal", "W40R a 범용 rig page does not move 합주 준비 (%r)" % tile())
+    go(page, "#home")
+    hero = page.inner_text("#view .nowrig") if page.locator("#view .nowrig").count() else ""
+    ok("Lacuna" in hero, "W40R 최근 곡 (설계) stays the song rig YOU (%r)" % hero[:60])
+    go(page, "#tone")
+    ok(page.locator('#view a[href="#rig--YOU--compare"]').count() == 1, "W40R 톤 만들기 원곡과 비교 is the song rig's")
+    # the virtual device keeps its own last rig across a reload
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#dev")
+    page.wait_for_timeout(150)
+    ok(dv(page)["cur"]["id"] == "CORE-ALT-LITE", "W40R the virtual device reopens the rig last loaded in it (%r)" % dv(page)["cur"]["id"])
+    # 3. 마지막 내가 확인: only fields read on the unit (not 연결 방식, not 미확인)
+    def pick(k, val):
+        go(page, "#home")
+        if not page.evaluate("document.querySelector('.envc').open"):
+            page.click(".envc summary")
+        page.select_option("#env-" + k, val)
+        page.wait_for_timeout(100)
+    def seen():
+        go(page, "#home")
+        c = page.inner_text("#view section[aria-labelledby=real-t]")
+        return c[c.find("마지막 내가 확인"):].split("·")[0].strip()
+    pick("conn", "방식 B")
+    ok(seen() == "마지막 내가 확인: 없음", "W40R picking 연결 방식 (a plan) gives no date (%r)" % seen())
+    pick("fsFn", "On Press")
+    ok(re.match(r"마지막 내가 확인: \d{4}-\d{2}-\d{2}$", seen()), "W40R a field read on the unit gives the date (%r)" % seen())
+    pick("fsFn", "미확인")
+    ok(seen() == "마지막 내가 확인: 없음", "W40R back to 미확인: no date (%r)" % seen())
+    # 4. search: 톤 만들기 is a shortcut; the symptom list is named 증상별 문제 해결
+    go(page, "#find")
+    page.fill("#q", "톤 만들기")
+    page.wait_for_timeout(100)
+    ok(page.locator('#results a[href="#tone"]').count() >= 1, "W40R search 톤 만들기 offers the hub")
+    page.fill("#q", "증상")
+    page.wait_for_timeout(100)
+    ok("증상별 문제 해결" in page.inner_text("#results"), "W40R the symptom list shortcut is 증상별 문제 해결")
+    # 5. the manual map's chips name the virtual device as such
+    go(page, "#learn--map")
+    chips = page.evaluate("() => Array.from(document.querySelectorAll('#view a[href=\"#dev\"]')).map(a => a.textContent.trim())")
+    ok(chips and all(c != "기기" for c in chips), "W40R manual map chips to #dev are not just '기기' (%r)" % chips[:4])
+    ok(not errs, "W40R page errors: %s" % errs[:3])
+    ctx.close()
+    # 6. docs and data no longer direct the user to the old tab names (history in 26 stays)
+    old = re.compile(r"진단 탭|학습 탭|(?<!가상 )기기 탭|연주 탭|웹 진단|진단 > |(?<!이펙터 )학습 > |웹 학습")
+    hits = []
+    for f in sorted(os.listdir(ROOT)):
+        if f.endswith(".md") and f != "26_CHANGELOG.md":
+            for i, line in enumerate(open(os.path.join(ROOT, f), encoding="utf-8"), 1):
+                if old.search(line):
+                    hits.append("%s:%d" % (f, i))
+    for f in ("data/tones.json", "data/tutorials.json", "tools/build.py"):
+        for i, line in enumerate(open(os.path.join(ROOT, f), encoding="utf-8"), 1):
+            if old.search(line):
+                hits.append("%s:%d" % (f, i))
+    ok(not hits, "W40R no old tab names as directions in docs and data (%r)" % hits[:12])
+
+
 def w38(browser, kw):
     """v0.23.0: the remote's scene panel (22 doc 3.2 Scene 판) on the mock FootSwitch (S166)."""
     w38_read(browser, kw)
@@ -7209,6 +7306,7 @@ def main():
             w39_labels(browser, kw)
             w39_num(browser, kw)
             w40_home(browser, kw)
+            w40_review(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
