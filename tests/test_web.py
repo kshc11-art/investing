@@ -704,8 +704,24 @@ def w12(page, R):
        "YOU solo: Palace OD as a boost, on in A3 only (%s)" % on("Palace OD"))
     ex = R["YOU"]["expression"]["pedals"]
     vs = [b for b in R["YOU"]["blocks"] if b["block"] == "Volume"][0]["slot"]
-    ok(ex["A"]["targets"] == [{"slot": vs, "param": "Volume", "heel": 0, "toe": 100}] and len(ex["B"]["targets"]) == 2 and on("Volume") == list(R["YOU"]["scenes"]),
-       "YOU pedal A = volume (every scene), B = ending ambience")
+    # v0.23.2 (user: the volume pedal is hard to handle in rehearsal): heel 40 %, not silence (was heel 0)
+    ok(ex["A"]["targets"] == [{"slot": vs, "param": "Volume", "heel": 40, "toe": 100}] and len(ex["B"]["targets"]) == 2 and on("Volume") == list(R["YOU"]["scenes"]),
+       "YOU pedal A = volume heel 40 (every scene), B = ending ambience")
+    # v0.23.2 (user: "YOU 리드로 바꿀 때 음량이 너무 큼"): lead target A3 +5 -> +3 dB over A1; the LEAD+3 EQ adds 1 dB, not 3
+    geq = [b for b in R["YOU"]["blocks"] if b["block"] == "Graphic EQ"][0]
+    ok(S["YOU"]["levels"] == {"A1 CLEAN": 0, "A2 DRIVE": 2, "A3 LEAD": 3} and geq["slot"] == 8 and geq["params"]["Gain"] == 1.0
+       and "Gain" in (geq.get("overrides") or []) and on("Graphic EQ") == ["A3 LEAD"],
+       "YOU lead level: targets 0 / +2 / +3 dB, slot 8 Graphic EQ Gain 1.0 (LEAD+3 with Gain changed), on in A3 only")
+    ok(any("A3 +3 dB" in c for c in S["YOU"]["cues"]) and "+5 dB" not in json.dumps(S["YOU"], ensure_ascii=False),
+       "YOU cue names the A3 +3 dB target, no +5 dB left in cues or sections")
+    # the four song rigs with a volume pedal: heel 40, toe 100; silence is the device volume or the tuner, not the pedal
+    for k in ("YOU", "ANNIE", "LEMON", "LEMON-DT"):
+        vt = [t for t in R[k]["expression"]["pedals"]["A"]["targets"]
+              if [b for b in R[k]["blocks"] if b["slot"] == t["slot"]][0]["block"] == "Volume"]
+        cues = " ".join(S[k]["cues"]) + " ".join(sec.get("pedal", "") for sec in (S[k].get("perform") or {}).get("sections", []))
+        ok(len(vt) == 1 and vt[0]["param"] == "Volume" and vt[0]["heel"] == 40 and vt[0]["toe"] == 100
+           and "힐이면 무음" not in cues and "무음은 기기 볼륨 또는 튜너" in cues and "힐 = 무음" not in R[k]["expression"].get("note", ""),
+           "%s volume pedal heel 40 / toe 100, cue says silence is the device volume or the tuner (%r)" % (k, vt))
     # v0.21.0 guard (two-guitar arrangement, user = lead): no string pad or autoswell left; the lead drive and the doubler
     # are on in A2 LEAD and A3 SOLO only; A1 ARP is the old A1 VERSE (clean)
     for k in ("LEMON", "LEMON-DT"):
@@ -724,6 +740,10 @@ def w12(page, R):
     go(page, "#home")
     ok("Assassin" in page.inner_text(".nowrig") and page.locator('.nowrig a[href="#play--ASSASSIN"]').count() == 1, "home shows the last rig and its stage view")
     ok(page.locator("#acc").count() == 0, "no accessory bar")
+    # v0.23.2: the scene board shows the lowered lead target
+    open_scene(page, "YOU", "A3 LEAD")
+    ok("+3 dB" in page.inner_text(".boardstat") and "+5 dB" not in page.inner_text(".boardstat"),
+       "YOU A3 LEAD board shows the +3 dB target (%r)" % page.inner_text(".boardstat"))
 
 
 def w13(browser, kw, R):
@@ -861,10 +881,25 @@ def w13(browser, kw, R):
         pedal(page, v)
         dvc(page, "toe")
         ok(dv(page)["expSide"] == want, "UI-08 toe at %d %% -> pedal %s" % (v, want))
+    # v0.23.2: LEMON's volume pedal keeps 40 % at the heel (OUT 70 x 40 % = 28), the pedal alone no longer mutes it
     dv_reset(page, "LEMON")
     pedal(page, 0)
     d = dv(page)
-    ok(d["out"]["v"] == 0 and "볼륨" in d["out"]["why"] and "볼륨" in page.inner_text("#dvstate"), "UI-04 volume pedal 0 %: OUT 0 and the reason shown")
+    ok(d["out"]["v"] == 28 and not d["out"]["why"] and "볼륨 블록" not in page.inner_text("#dvstate"),
+       "UI-04 LEMON heel 40 %%: pedal 0 %% keeps OUT %d, no silence reason (%r)" % (d["out"]["v"], d["out"]["why"]))
+    # a heel set to 0 on the Hardware Assign RANGE (as a user may on the device) still gives silence and its reason
+    dvc(page, "hwmenu")
+    dvc(page, "hw")
+    dvc(page, "exprng")
+    dvc(page, "rngsel", "0", "heel")
+    for _ in range(8):
+        dvc(page, "rngadj", "-5")
+    ok(dv(page)["cur"]["exp"]["A"]["t"][0]["heel"] == 0, "UI-04 RANGE heel 40 -> 0 in eight -5 steps")
+    dvc(page, "back")
+    pedal(page, 50)
+    pedal(page, 0)
+    d = dv(page)
+    ok(d["out"]["v"] == 0 and "볼륨" in d["out"]["why"] and "볼륨" in page.inner_text("#dvstate"), "UI-04 volume pedal 0 % with heel 0: OUT 0 and the reason shown")
     go(page, "#dev--conn")
     ok("Rig 블록" in page.inner_text(".chainx li.stop"), "UI-04 signal trace stops at the rig's volume block, before MAIN/cable")
     go(page, "#dev")
@@ -952,6 +987,28 @@ def w13(browser, kw, R):
     dvc(page, "hw")
     dvc(page, "back")
     ok(page.evaluate("() => window.FLEXAPP.REC().prac.P01 && window.FLEXAPP.REC().prac.P01.st") == "done" and page.locator(".coach.done").count() == 1, "P01 completed and recorded")
+    # v0.23.2: P09 runs on LEMON, whose volume heel is now 40 %: step 1 says the rig stays audible at pedal 0 %, the
+    # tuner at 0 % is the silence; the practice can still be finished (it asked for OUT 0, which heel 40 never gives)
+    dv_reset(page, "LEMON")
+    go(page, "#dev--task--P09")
+    ok(dv(page)["task"] == "P09" and "힐 40 %" in page.inner_text(".coach") and "Rig 출력 0" not in page.inner_text(".coach"),
+       "P09 step 1 names the 40 %% heel (%r)" % page.inner_text(".coach")[:120])
+    pedal(page, 50)
+    pedal(page, 0)
+    ok(dv(page)["tstep"] == 1 and dv(page)["out"]["v"] > 0, "P09 step 1: pedal 0 %% on LEMON leaves OUT %d" % dv(page)["out"]["v"])
+    dvc(page, "menu")
+    dvc(page, "menugo", "global")
+    dvc(page, "gset", "tuner0", "On")
+    dvc(page, "back")
+    dvc(page, "back")
+    pedal(page, 40)
+    pedal(page, 0)
+    fs_press(page, 3)
+    ok(page.evaluate("() => window.FLEXAPP.REC().prac.P09 && window.FLEXAPP.REC().prac.P09.st") == "done",
+       "P09 completed on LEMON with heel 40 %% (step %r)" % dv(page)["tstep"])
+    dvc(page, "menu")
+    dvc(page, "menugo", "global")
+    dvc(page, "gset", "tuner0", "Off")
     ok(not errs, "W13 page errors: %s" % errs[:3])
     ctx.close()
 
@@ -3558,6 +3615,14 @@ def w32(browser, kw, R):
                     if node.get(k) != {"type": 0, "value": st["value"]}:
                         bx.append("slot %d %s %r" % (b["slot"], k, node.get(k)))
         ok(not bx, "W32 %s: B-side settings written to the B keys %s" % (rid, bx))
+        # v0.23.2: the volume pedal of the four song rigs keeps 40 % at the heel (Pedal1 Min = heel %, Max = toe %)
+        if rid in ("YOU", "ANNIE", "LEMON", "LEMON-DT"):
+            p1 = c["Pedal1"]["data"]["Pedal1"]["children"]
+            vslot = [b["slot"] for b in R[rid]["blocks"] if b["block"] == "Volume"][0]
+            vi = [i for i in range(1, 5) if p1.get("Param%d" % i, {}).get("string") == "Volume"
+                  and p1.get("Module%d" % i, {}).get("string") == f["chain"][vslot - 1]]
+            ok(len(vi) == 1 and p1["Min%d" % vi[0]] == {"type": 0, "value": 40} and p1["Max%d" % vi[0]] == {"type": 0, "value": 100},
+               "W32 %s: Pedal1 volume target Min 40 / Max 100 (%r)" % (rid, [(p1.get("Min%d" % i), p1.get("Max%d" % i)) for i in vi]))
         ok(dl.value.suggested_filename == f["patch"]["children"]["Rig"]["children"]["PresetName"]["string"].replace(" ", "_") + ".rig",
            "W32 %s: file name from the rig name (%s)" % (rid, dl.value.suggested_filename))
     # a repo design may name a key the Core catalog lacks: the file is still made, the key goes to the hand list
@@ -4438,8 +4503,10 @@ def w37_gpt(browser, kw):
     # confirms the passage; before that the lock line stands where the disclaimer goes)
     tc_confirm(page)
     out = page.input_value("#tcout") if page.locator("#tcout").count() else ""
-    ok(page.locator("[data-tcrig]").count() == 1 and "저장소 설계 v0.4.0 기준" in txt("#tcbase") and "저장소 설계 v0.4.0 기준" in out,
-       "W37 A05 the export says it starts from the repository design v0.4.0 (%r)" % txt("#tcbase"))
+    # v0.23.2: the version is read from the design (LEMON 0.4.0 -> 0.4.1 with the volume heel), not written here
+    lv = "저장소 설계 v%s 기준" % rigs()["LEMON"]["version"]
+    ok(page.locator("[data-tcrig]").count() == 1 and lv in txt("#tcbase") and lv in out,
+       "W37 A05 the export says it starts from the repository design (%s: %r)" % (lv, txt("#tcbase")))
     # A03: a take whose sides cancel is analysed, named and its mono loss shown
     out = pick(None, ("anti.wav", anti_wav(synth_wav("fast", notes=times, attack_ms=2, decay_db=30))))
     ok("좌우 상쇄" in page.inner_text("#tcbn") and "좌우 상쇄" in out and "모노 손실" in out, "W37 A03 an L = -R take: compared, sides cancel named, mono loss row (%r, %r)" % (page.inner_text("#tcbn"), page.inner_text("#tcmsg")))

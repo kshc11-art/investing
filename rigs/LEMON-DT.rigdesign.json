@@ -1,6 +1,6 @@
 {
  "schema": "rigdesign/0.3",
- "version": "0.4.0",
+ "version": "0.4.1",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "LEMON-DT",
@@ -243,13 +243,13 @@
      {
       "slot": 10,
       "param": "Volume",
-      "heel": 0,
+      "heel": 40,
       "toe": 100
      }
     ]
    }
   },
-  "note": "Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
+  "note": "A = 볼륨 (힐 40 %, 무음은 기기 볼륨 또는 튜너) · Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
   "savedPedal": "A"
  },
  "variant": {

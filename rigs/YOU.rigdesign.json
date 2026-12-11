@@ -1,6 +1,6 @@
 {
  "schema": "rigdesign/0.3",
- "version": "0.5.0",
+ "version": "0.5.1",
  "status": "HARDWARE TEST REQUIRED",
  "values": "experimental starting points",
  "rig": "YOU",
@@ -53,7 +53,7 @@
    "role": "솔로 부스트: 드라이브 앰프(B)를 더 밀어 줌",
    "paramNotes": {
     "Type": "v0.21.3: 드라이브는 앰프가 내고 이 블록은 부스트만 (사용자 '앰프로 드라이브 주고 싶긴해')",
-    "Volume": "A3 목표 +5 dB (A1 대비): LEAD+3이 +3 dB, 이 부스트가 앰프를 더 밀어 나머지를 냄 [실험값]"
+    "Volume": "A3 목표 +3 dB (A1 대비, v0.23.2 합주 음량 +5 → +3): 8번 EQ Gain +1 dB, 이 부스트가 앰프를 더 밀어 나머지를 냄 · 합주에서 크면 이 Volume부터 낮춤 [실험값]"
    }
   },
   {
@@ -209,9 +209,15 @@
    "params": {
     "MidGain": 2.0,
     "HiMidGain": 1.5,
-    "Gain": 3.0
+    "Gain": 1.0
    },
-   "role": "리드 음량"
+   "role": "리드 음량",
+   "overrides": [
+    "Gain"
+   ],
+   "paramNotes": {
+    "Gain": "v0.23.2: 3.0 → 1.0 (합주에서 리드가 너무 큼, A3 목표 +5 → +3 dB) [실험값]"
+   }
   },
   {
    "slot": 9,
@@ -300,7 +306,7 @@
      {
       "slot": 7,
       "param": "Volume",
-      "heel": 0,
+      "heel": 40,
       "toe": 100
      }
     ]
@@ -322,7 +328,7 @@
     ]
    }
   },
-  "note": "A = 볼륨 (힐 = 무음), 토 스위치로 B = 엔딩 공간 (Advanced: B로 넘기면 볼륨은 최대로 남음 [공식]) · Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
+  "note": "A = 볼륨 (힐 40 %, 무음은 기기 볼륨 또는 튜너), 토 스위치로 B = 엔딩 공간 (Advanced: B로 넘기면 볼륨은 최대로 남음 [공식]) · Global Settings > Expression Pedal > Engage Tuner when Vol. is at 0% = Off",
   "savedPedal": "A"
  },
  "toneTargets": {
