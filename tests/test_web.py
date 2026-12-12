@@ -8671,6 +8671,363 @@ def w41_remote(browser, kw):
     ok(not bad, "W41 layout no banned word or em dash on the remote (%r)" % bad[:3])
 
 
+def w41_t3(browser, kw):
+    """v0.25.0 T3 (plan v0.25.0 A and D T3, w41_move): moving a block one slot behind the menu's switch '확인 전 기능:
+    블록 옮기기' on the YOU-shaped mock rig. Off (the default, not stored): no ↑ ↓ in the block sheet. On: 8 Graphic EQ
+    ↑ swaps with 7 Volume in 4 chain PUTs of one key (out, out, in, in), after the values, the FootSwitch and the chain
+    are read; both blocks' values come back (read back on the device) and every scene's states for the two slots follow,
+    one key per PUT, with a line that compares them; a block next to an empty slot moves in 2 chain PUTs. Each blocked
+    case of plan A shows its reason instead of the button (a second block of the type, a preset recall, a file or DENY
+    block, an unknown slot, Routing not S, a two-state scene, a key not in meta, a song rig: no write). A device that
+    refuses a step (500, or takes it and does nothing) stops the move: the line names the step, nothing more is sent,
+    the menu offers 다시 넣기, which puts the blocks back with their values and scene states. Values still waiting are
+    dropped and said; a value on the way is waited for. Device check H-43 is what this cannot show."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    CH = "/api/v1/object-properties/Evil/Engine/Patch/Chain"
+    PATCH = "/api/v1/object-properties/Evil/Engine/Patch/"
+    chain_puts = lambda st: [json.loads(x[2]) for x in st["log"] if x[0] == "PUT" and x[1] == CH]
+    seen = []
+
+    def until(page, fn, n=80):
+        for _ in range(n):
+            if fn():
+                return True
+            page.wait_for_timeout(50)
+        return bool(fn())
+
+    def opened(st, size=None):
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+
+        # the mock device as it is, except: st["refuse"] = (test of a chain PUT body, '500' | 'silent') refuses that
+        # chain write (an error, or an answer that changes nothing), st["routing"] answers the chain's Routing
+        def wrap(route):
+            q = route.request
+            path = up.unquote(up.urlsplit(q.url).path)
+            rf = st.get("refuse")
+            if q.method == "PUT" and path == CH and rf and rf[0](json.loads(q.post_data or "{}")):
+                st["log"].append(("PUT", path, q.post_data))
+                st["refused"] = st.get("refused", 0) + 1
+                if rf[1] == "silent":
+                    return route.fulfill(status=200, content_type="application/json", body="{}")
+                return route.fulfill(status=500, content_type="application/json", body='{"desc":"refused"}')
+            if q.method == "GET" and path == CH and "routing" in st:
+                st["log"].append(("GET", path, None))
+                props = {"ModuleType%d" % (i + 1): v for i, v in enumerate(st["chain"])}
+                if st["routing"] is not None:
+                    props["Routing"] = st["routing"]
+                return route.fulfill(status=200, content_type="application/json", body=json.dumps(props))
+            return st["_handle"](route)
+        ctx.route(re.compile(r"^http://headrushflexprime\.local/"), wrap)
+        page = ctx.new_page()
+        errs = []
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept()))
+        page.goto(DEV + "/api/v1")
+        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+        page.wait_for_timeout(150)
+        return ctx, page, errs
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def pn(page):
+        return page.locator("#frr-pn").inner_text() if page.locator("#frr-sh").is_visible() else ""
+
+    def btns(page):
+        return page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-a=mv]')).map(b => b.getAttribute('data-v') + ' ' + b.textContent.trim())" % SH)
+
+    def switch(page):
+        rmenu(page)
+        b = page.locator("#frr-pn [data-a='mvsw']")
+        if b.count():
+            b.click()
+            page.wait_for_timeout(100)
+        state = (b.get_attribute("aria-pressed"), b.inner_text().strip()) if b.count() else None
+        seen.append(pn(page))
+        rclose(page)
+        return state
+
+    def sheet(page, n):
+        rslot(page, n)
+        try:
+            page.wait_for_selector("#frr-pn [data-k]", timeout=4000)
+        except Exception:
+            pass
+        until(page, lambda: "앞뒤 자리 확인 중" not in pn(page))
+        seen.append(pn(page))
+        return btns(page), pn(page)
+
+    def move(page, d, word="블록 옮김|블록 옮기기 멈춤|블록 옮기지 않음", n=500):
+        b = page.locator("#frr-pn [data-a='mv'][data-v='%d']" % d)
+        if not b.count():
+            return ""
+        b.click()
+        until(page, lambda: re.search(word, stx(page)), n)
+        page.wait_for_timeout(100)
+        seen.append(stx(page))
+        return stx(page)
+
+    def fsmode(st, n, slot):
+        return st["fs"]["props"]["Scene%d_%d_Mode" % (n, slot - 1)]
+
+    def writes_after(st, i):
+        return [x for x in st["log"][i + 1:] if x[0] in ("PUT", "POST")]
+
+    def you(**fs):
+        st = dev_you(**fs)
+        st["objs"]["Graphic_EQ"]["props"].update({"On": True, "Gain": 0.7})
+        st["objs"]["Volume"]["props"]["Volume"] = 0.8
+        return st
+
+    GEQ, VOL = YOU_TYPES.index("Graphic EQ"), YOU_TYPES.index("Volume")
+    OLD7 = {n: YOU_MODES[n][7] for n in (1, 2, 3)}
+    OLD8 = {n: YOU_MODES[n][8] for n in (1, 2, 3)}
+
+    # ---------------------------------------------------------------- off by default; on in the menu, for this page only
+    st = you()
+    ctx, page, errs = opened(st)
+    b0, p0 = sheet(page, 8)
+    rmenu(page)
+    sw = page.locator("#frr-pn [data-a='mvsw']")
+    sw0 = (sw.get_attribute("aria-pressed"), sw.inner_text().strip(), sw.get_attribute("aria-label")) if sw.count() else None
+    menu0 = pn(page)
+    rclose(page)
+    ok(b0 == [] and "빼기" in p0 and sw0 == ("false", "꺼짐", "확인 전 기능: 블록 옮기기") and "확인 전 기능" in menu0,
+       "W41 move off by default: no ↑ ↓ in the block sheet, the menu's switch '확인 전 기능: 블록 옮기기' says 꺼짐 (%r, %r)" % (b0, sw0))
+    sw1 = switch(page)
+    b1, p1 = sheet(page, 8)
+    store = page.evaluate("() => [localStorage.length, sessionStorage.length]")
+    ok(sw1 == ("true", "켜짐") and b1 == ["-1 ↑ 앞 칸으로", "1 ↓ 뒤 칸으로"] and store == [0, 0] and not dev_writes(st),
+       "W41 move on: 8 Graphic EQ shows ↑ 앞 칸으로 and ↓ 뒤 칸으로, nothing stored, nothing written (%r, %r, %r)" % (sw1, b1, store))
+    switch(page)
+    b2, _ = sheet(page, 8)
+    switch(page)
+    ok(b2 == [], "W41 move switched off again: the buttons go (%r)" % b2)
+
+    # ---------------------------------------------------------------- 8 <-> 7: 4 chain PUTs, values and scene states follow
+    sheet(page, 8)
+    n0 = len(st["log"])
+    line = move(page, -1)
+    log = st["log"][n0:]
+    cp = chain_puts(st)
+    ok(cp == [{"ModuleType8": 0}, {"ModuleType7": 0}, {"ModuleType8": VOL}, {"ModuleType7": GEQ}] and st["chain"][6:8] == [GEQ, VOL],
+       "W41 move 8 ↔ 7: 4 chain PUTs of one key (8 out, 7 out, Volume into 8, Graphic EQ into 7) (%r, %r)" % (cp, st["chain"][6:8]))
+    wi = [i for i, x in enumerate(log) if x[0] in ("PUT", "POST")]
+    first = wi[0] if wi else 0
+    reads = [x[1] for x in log[:first] if x[0] == "GET"]
+    ok(wi and log[first][1] == CH and PATCH + "Graphic_EQ" in reads and PATCH + "Volume" in reads and FS_URL in reads,
+       "W41 move reads both blocks' values and the FootSwitch before the first write (%r)" % reads[-8:])
+    fresh_ok = True
+    prev = -1
+    for i, x in enumerate(log):
+        if x[0] == "PUT" and x[1] == CH:
+            between = [y[1] for y in log[prev + 1:i] if y[0] == "GET"]
+            fresh_ok = fresh_ok and CH in between and "/api/v1/object-properties/Evil/API/Rigs" in between and \
+                between.index(CH) < len(between) - 1 - between[::-1].index("/api/v1/object-properties/Evil/API/Rigs")
+        if x[0] in ("PUT", "POST"):
+            prev = i
+    ok(fresh_ok, "W41 move: each chain PUT right after a chain read and then a rig read")
+    g, v = st["objs"]["Graphic_EQ"]["props"], st["objs"]["Volume"]["props"]
+    ok(abs(g["Gain"] - 0.7) < 1e-9 and g["On"] is True and abs(v["Volume"] - 0.8) < 1e-9,
+       "W41 move: both blocks keep their values after the move (Gain %r, On %r, Volume %r)" % (g["Gain"], g["On"], v["Volume"]))
+    ok(all(fsmode(st, n, 7) == OLD8[n] and fsmode(st, n, 8) == OLD7[n] for n in (1, 2, 3)),
+       "W41 move: every scene's states for the two slots follow their blocks (7 %r, 8 %r)" % ([fsmode(st, n, 7) for n in (1, 2, 3)], [fsmode(st, n, 8) for n in (1, 2, 3)]))
+    puts = [(x[1], json.loads(x[2])) for x in log if x[0] == "PUT"]
+    vi = [i for i, p in enumerate(puts) if p[0].startswith(PATCH) and p[0] != CH]
+    fi = [i for i, p in enumerate(puts) if p[0] == FS_URL]
+    ok(all(len(p[1]) == 1 for p in puts) and not any("PresetName" in p[1] or "PresetName2" in p[1] for p in puts) and not [x for x in log if x[0] == "POST"]
+       and vi and fi and min(vi) > 3 and min(fi) > max(vi) and all(re.match(r"^Scene[1-3]_[67]_Mode$", list(p[1])[0]) for p in puts if p[0] == FS_URL),
+       "W41 move: one key per PUT, no PresetName, no method; values after the chain, scene states after the values (%r)" % puts[4:12])
+    ok("블록 옮김" in line and "Graphic EQ 8→7번 칸" in line and "Volume 7→8번 칸" in line and "값 6개 맞음" in line and "Scene 상태 6개 맞음" in line
+       and "토글 스위치·페달 배정은 기기에서 확인" in line and "기다리던 값" not in line,
+       "W41 move: the line compares what was read back (%r)" % line)
+    cells = [page.locator("#frr [data-cell='%d:7']" % n).inner_text().strip() for n in (1, 2, 3)]
+    names = [page.locator("#frr [data-slot='%d']" % n).inner_text().strip() for n in (7, 8)]
+    ok(names == ["Graphic EQ", "Volume"] and cells == ["끔", "끔", "켬"] and any("체인 쓰기 4번" in a for a in st.get("asked", [])),
+       "W41 move: the grid shows the new order with the states (%r, %r); the confirm says 4 chain writes" % (names, cells))
+    ok(not errs, "W41 move page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- next to an empty slot: 2 chain PUTs
+    modes = {n: dict(YOU_MODES[n]) for n in (1, 2, 3)}
+    for n, m in ((1, 2), (2, 1), (3, 0)):
+        modes[n][10], modes[n][11] = m, 0
+    st = dev_you(modes=modes)
+    st["chain"][10] = 0
+    st["objs"] = {}
+    for s in range(1, 15):
+        dev_make(st, s)
+    st["objs"]["AIR_Reverb"]["props"]["Mix"] = 0.6
+    ctx, page, errs = opened(st)
+    switch(page)
+    b3, _ = sheet(page, 10)
+    line = move(page, 1)
+    cp = chain_puts(st)
+    rev = YOU_TYPES.index("AIR Reverb")
+    fp = fs_puts(st)
+    ok(b3 == ["-1 ↑ 앞 칸으로", "1 ↓ 뒤 칸으로"] and cp == [{"ModuleType10": 0}, {"ModuleType11": rev}] and st["chain"][9:11] == [0, rev]
+       and abs(st["objs"]["AIR_Reverb"]["props"]["Mix"] - 0.6) < 1e-9 and [fsmode(st, n, 11) for n in (1, 2, 3)] == [2, 1, 0]
+       and fp == [{"Scene1_10_Mode": 2}, {"Scene2_10_Mode": 1}] and "AIR Reverb 10→11번 칸" in line and "Scene 상태 3개 맞음" in line
+       and any("체인 쓰기 2번" in a for a in st.get("asked", [])),
+       "W41 move next to an empty slot: 2 chain PUTs (out, in), values and states follow, only the states that differ sent (%r, %r, %r)" % (cp, fp, line))
+    ok(not errs, "W41 move (empty neighbour) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- blocked cases: a reason instead of the button
+    def blocked(st, slot, want, words, where, routing=False):
+        ctx, page, errs = opened(st)
+        switch(page)
+        b, p = sheet(page, slot)
+        ok(b == want and all(w in p for w in words) and not dev_writes(st) and not errs,
+           "W41 move blocked, %s: buttons %r (want %r), reason %r in %r, no write" % (where, b, want, words, p[:220]))
+        ctx.close()
+        return p
+
+    blocked(dev_you(), 2, [], ["같은 종류 블록이 둘 이상", "Para EQ 2", "옮기지 않음"], "a second Para EQ in the rig (slot 2)")
+    blocked(dev_you(), 3, ["1 ↓ 뒤 칸으로"], ["앞 칸(2번)", "같은 종류 블록이 둘 이상"], "slot 3 next to Para EQ: ↓ only")
+    blocked(you(presets={(2, 8): "Lead EQ"}), 8, [], ["A2 8번 칸에 프리셋 불러오기(Lead EQ)", "옮기지 않음"], "a preset recall on the slot")
+    blocked(you(presets={(1, 7): "Swell"}), 8, ["1 ↓ 뒤 칸으로"], ["앞 칸(7번)", "프리셋 불러오기(Swell)"], "a preset recall on the neighbour: ↓ only")
+    st = dev_you()
+    st["types"] = YOU_TYPES + ["IR"]
+    st["chain"][8], st["chain"][10] = len(YOU_TYPES), YOU_TYPES.index("ReValver Amp 2")
+    st["objs"] = {}
+    for s in range(1, 15):
+        dev_make(st, s)
+    st["objs"]["IR"] = {"meta": {"type": "object", "properties": {"On": DEV_BOOL, "Level": dev_num(0, 100, 1), "IRName": {"type": "string"}}},
+                        "props": {"On": True, "Level": 0.5, "IRName": "Impulse Responses/User/A.wav"}}
+    blocked(json.loads(json.dumps(st)), 9, [], ["IR: 파일을 쓰는 블록", "옮기지 않음"], "a file block (IR)")
+    blocked(json.loads(json.dumps(st)), 10, [], ["앞 칸(9번): IR: 파일을 쓰는 블록", "뒤 칸(11번): ReValver Amp 2: 리모컨이 넣지 않는 블록"], "between a file block and a DENY block")
+    # a number the block list does not have in slot 9 (the FootSwitch names it as the device would, something unknown)
+    st = dev_you(effects=lambda s: "Mystery FX" if s == 9 else YOU_TYPES[YOU_CHAIN[s - 1]])
+    st["chain"][8] = 99
+    blocked(st, 8, [], ["9번 칸 블록을 몰라 옮기지 않음"], "an unknown slot next to it")
+    st = you()
+    st["routing"] = "SPS-1"
+    blocked(st, 8, [], ["경로(Routing)가 직렬 S로 읽히지 않음 (SPS-1)"], "Routing not read as serial S")
+    st = you()
+    st["routing"] = None
+    blocked(st, 8, [], ["경로(Routing)가 직렬 S로 읽히지 않음 (값 없음)"], "no Routing in the chain answer")
+    blocked(you(two=(2,)), 8, [], ["A2: 두 상태 Scene이 있어 옮기지 않음"], "a two-state scene")
+    st = you()
+    st["objs"]["Graphic_EQ"]["props"]["Mystery"] = 3
+    blocked(st, 8, [], ["값 Mystery: meta에 없는 키라 되쓰지 못해 옮기지 않음"], "a value key not in meta")
+    st = you(rig="YOU")
+    p = blocked(st, 8, [], ["곡 Rig는 읽기만"], "a song rig")
+    ok("앞 칸" not in p and "뒤 칸" not in p, "W41 move song rig: the sheet's own line says why, no second line (%r)" % p[:160])
+
+    # ---------------------------------------------------------------- the device refuses a step: stop, 다시 넣기
+    st = you()
+    st["refuse"] = (lambda body: body == {"ModuleType7": GEQ}, "500")
+    ctx, page, errs = opened(st)
+    switch(page)
+    sheet(page, 8)
+    line = move(page, -1)
+    ri = max([i for i, x in enumerate(st["log"]) if x[0] == "PUT" and x[1] == CH] or [len(st["log"]) - 1])
+    menu = pn(page)
+    ok(chain_puts(st) == [{"ModuleType8": 0}, {"ModuleType7": 0}, {"ModuleType8": VOL}, {"ModuleType7": GEQ}] and st["refused"] == 1 and not writes_after(st, ri)
+       and st["chain"][6:8] == [0, VOL],
+       "W41 move refused at the 4th step: nothing sent after it (%r, %r)" % (chain_puts(st), writes_after(st, ri)[:3]))
+    ok("블록 옮기기 멈춤: 4/4 7번 칸에 Graphic EQ 넣기 · 기기 응답 오류 500" in line and "빠진 블록: Graphic EQ" in line and "값을 못 되쓴 블록: Volume" in line and "메뉴의 다시 넣기" in line,
+       "W41 move refused: the line names the step and the blocks left out (%r)" % line)
+    ok(page.locator("#frr-pn [data-a='mvundo']").count() == 1 and page.locator("#frr-pn [data-a='mvundo']").inner_text().strip() == "다시 넣기"
+       and "옮기기 멈춤" in menu and "빠진 블록: Graphic EQ (8번 칸에서)" in menu and "값을 못 되쓴 블록: Volume (8번 칸)" in menu,
+       "W41 move refused: the menu opens on 다시 넣기 with what it puts back (%r)" % menu[menu.find("확인 전"):][:200])
+    seen.append(menu)
+    _, p6 = sheet(page, 6)
+    ok("옮기다 멈춘 블록이 있음" in p6 and btns(page) == [], "W41 move refused: no other move before 다시 넣기 (%r)" % p6[:160])
+    st["refuse"] = None
+    rmenu(page)
+    if page.locator("#frr-pn [data-a='mvundo']").count():
+        page.locator("#frr-pn [data-a='mvundo']").click()
+    until(page, lambda: re.search("다시 넣음|다시 넣기 멈춤|다시 넣지 않음", stx(page)), 400)
+    page.wait_for_timeout(100)
+    line = stx(page)
+    seen.append(line)
+    g, v = st["objs"]["Graphic_EQ"]["props"], st["objs"]["Volume"]["props"]
+    ok(chain_puts(st)[4:] == [{"ModuleType7": GEQ}] and st["chain"][6:8] == [GEQ, VOL] and abs(g["Gain"] - 0.7) < 1e-9 and g["On"] is True and abs(v["Volume"] - 0.8) < 1e-9
+       and all(fsmode(st, n, 7) == OLD8[n] and fsmode(st, n, 8) == OLD7[n] for n in (1, 2, 3))
+       and "다시 넣음: Graphic EQ 7번 칸, Volume 8번 칸" in line and "값 6개 맞음" in line and "Scene 상태 6개 맞음" in line,
+       "W41 move 다시 넣기: Graphic EQ into the empty slot 7, both blocks get their values and scene states back (%r, %r)" % (chain_puts(st)[4:], line))
+    rmenu(page)
+    ok(page.locator("#frr-pn [data-a='mvundo']").count() == 0, "W41 move 다시 넣기 done: nothing left to put back")
+    rclose(page)
+    ok(not errs, "W41 move (refused) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # the device takes a step and does nothing (DSP full): stop at that step; 다시 넣기 puts both back where they were
+    st = you()
+    st["refuse"] = (lambda body: body == {"ModuleType8": VOL}, "silent")
+    ctx, page, errs = opened(st)
+    switch(page)
+    sheet(page, 8)
+    line = move(page, -1)
+    ri = max([i for i, x in enumerate(st["log"]) if x[0] == "PUT" and x[1] == CH] or [len(st["log"]) - 1])
+    ok(chain_puts(st) == [{"ModuleType8": 0}, {"ModuleType7": 0}, {"ModuleType8": VOL}] and not writes_after(st, ri)
+       and "3/4 8번 칸에 Volume 넣기 · 기기가 블록을 넣지 않음" in line and "빠진 블록: Graphic EQ, Volume" in line,
+       "W41 move a step the device did not take: stop there, nothing more sent (%r, %r)" % (chain_puts(st), line))
+    st["refuse"] = None
+    rmenu(page)
+    if page.locator("#frr-pn [data-a='mvundo']").count():
+        page.locator("#frr-pn [data-a='mvundo']").click()
+    until(page, lambda: re.search("다시 넣음|다시 넣기 멈춤|다시 넣지 않음", stx(page)), 400)
+    page.wait_for_timeout(100)
+    line = stx(page)
+    g, v = st["objs"]["Graphic_EQ"]["props"], st["objs"]["Volume"]["props"]
+    ok(chain_puts(st)[3:] == [{"ModuleType8": GEQ}, {"ModuleType7": VOL}] and st["chain"][6:8] == [VOL, GEQ] and abs(g["Gain"] - 0.7) < 1e-9 and abs(v["Volume"] - 0.8) < 1e-9
+       and all(fsmode(st, n, 7) == OLD7[n] and fsmode(st, n, 8) == OLD8[n] for n in (1, 2, 3)) and "다시 넣음" in line,
+       "W41 move 다시 넣기 after both were left out: each back in its own slot with its values and states (%r, %r)" % (chain_puts(st)[3:], line))
+    ok(not errs, "W41 move (not taken) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- values waiting: dropped and said; one on the way waited for
+    st = you()
+    ctx, page, errs = opened(st)
+    switch(page)
+    sheet(page, 8)
+    st["hold_put"] = True
+    dev_set(page, "Gain", 800, True)
+    until(page, lambda: bool(st.get("held")))
+    if page.locator("#frr-pn [data-a='mv'][data-v='-1']").count():
+        page.locator("#frr-pn [data-a='mv'][data-v='-1']").click()
+    page.wait_for_timeout(500)
+    early = chain_puts(st)
+    held = st.pop("held", [])
+    st["hold_put"] = False
+    for r in held:
+        st["_handle"](r)
+    until(page, lambda: re.search("블록 옮김|블록 옮기기 멈춤|블록 옮기지 않음", stx(page)), 500)
+    page.wait_for_timeout(100)
+    line = stx(page)
+    gains = [(i, json.loads(x[2])) for i, x in enumerate(st["log"]) if x[0] == "PUT" and x[1] == PATCH + "Graphic_EQ" and "Gain" in json.loads(x[2])]
+    c0 = min([i for i, x in enumerate(st["log"]) if x[0] == "PUT" and x[1] == CH] or [0])
+    # the held Gain is logged when it comes and again when the test lets it through; the waiting one would be a 4th
+    ok(len(held) == 1 and early == [] and "블록 옮김" in line and "기다리던 값 안 보냄" in line and len(gains) == 3 and gains[1][0] < c0 < gains[2][0]
+       and abs(st["objs"]["Graphic_EQ"]["props"]["Gain"] - 0.8) < 1e-9,
+       "W41 move: the value on the way goes first, the one waiting is dropped and said, the move carries the device value (%r, %r, %r)" % (early, gains, line))
+    ok(not errs, "W41 move (waiting values) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- 320 wide: the moves fit, 44 x 44
+    st = you()
+    ctx, page, errs = opened(st, (320, 568))
+    switch(page)
+    sheet(page, 8)
+    box = page.evaluate("""() => Array.from(%s.querySelectorAll('#frr-pn [data-mv], #frr-pn [data-a=rm]')).map(e => { const b = e.getBoundingClientRect();
+      return [Math.round(b.left), Math.round(b.right), Math.round(b.width), Math.round(b.height), e.scrollWidth <= e.clientWidth + 1]; })""" % SH)
+    ok(len(box) == 3 and all(b[0] >= 0 and b[1] <= 320 and b[2] >= 44 and b[3] >= 44 and b[4] for b in box), "W41 move 320: ↑ ↓ and 빼기 in one row, 44 x 44, no text cut (%r)" % box)
+    ok(not errs, "W41 move 320 page errors: %s" % errs[:3])
+    ctx.close()
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(not bad and seen, "W41 move no banned word or em dash in the sheet, the menu and the lines (%r)" % bad[:3])
+
+
 def w39_num(browser, kw):
     """v0.23.1 (GPT review round 2): the tone card's number format keeps the minus sign between -1 and 0 and prints
     it as the app's minus sign (a correlation of -0.5 read as 0.50 before)."""
