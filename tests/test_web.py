@@ -9481,8 +9481,9 @@ def w41_t3(browser, kw):
     sw1 = switch(page)
     b1, p1 = sheet(page, 8)
     store = page.evaluate("() => [localStorage.length, sessionStorage.length]")
-    ok(sw1 == ("true", "켜짐") and b1 == ["-1 ↑ 앞 칸으로", "1 ↓ 뒤 칸으로"] and store == [0, 0] and not dev_writes(st),
-       "W41 move on: 8 Graphic EQ shows ↑ 앞 칸으로 and ↓ 뒤 칸으로, nothing stored, nothing written (%r, %r, %r)" % (sw1, b1, store))
+    # v0.25.0 review: the move buttons are nouns ('↑ 앞 칸', '↓ 뒤 칸')
+    ok(sw1 == ("true", "켜짐") and b1 == ["-1 ↑ 앞 칸", "1 ↓ 뒤 칸"] and store == [0, 0] and not dev_writes(st),
+       "W41 move on: 8 Graphic EQ shows ↑ 앞 칸 and ↓ 뒤 칸, nothing stored, nothing written (%r, %r, %r)" % (sw1, b1, store))
     switch(page)
     b2, _ = sheet(page, 8)
     switch(page)
@@ -9549,7 +9550,8 @@ def w41_t3(browser, kw):
     cp = chain_puts(st)
     rev = YOU_TYPES.index("AIR Reverb")
     fp = fs_puts(st)
-    ok(b3 == ["-1 ↑ 앞 칸으로", "1 ↓ 뒤 칸으로"] and cp == [{"ModuleType10": 0}, {"ModuleType11": rev}] and st["chain"][9:11] == [0, rev]
+    # v0.25.0 review: noun labels
+    ok(b3 == ["-1 ↑ 앞 칸", "1 ↓ 뒤 칸"] and cp == [{"ModuleType10": 0}, {"ModuleType11": rev}] and st["chain"][9:11] == [0, rev]
        and abs(st["objs"]["AIR_Reverb"]["props"]["Mix"] - 0.6) < 1e-9 and [fsmode(st, n, 11) for n in (1, 2, 3)] == [2, 1, 0]
        and fp == [{"Scene1_10_Mode": 2}, {"Scene2_10_Mode": 1}] and "AIR Reverb 10→11번 칸" in line and "Scene 상태 3개 맞음" in line
        and any("체인 쓰기 2번" in a for a in st.get("asked", [])),
@@ -9568,9 +9570,9 @@ def w41_t3(browser, kw):
         return p
 
     blocked(dev_you(), 2, [], ["같은 종류 블록이 둘 이상", "Para EQ 2", "옮기지 않음"], "a second Para EQ in the rig (slot 2)")
-    blocked(dev_you(), 3, ["1 ↓ 뒤 칸으로"], ["앞 칸(2번)", "같은 종류 블록이 둘 이상"], "slot 3 next to Para EQ: ↓ only")
+    blocked(dev_you(), 3, ["1 ↓ 뒤 칸"], ["앞 칸(2번)", "같은 종류 블록이 둘 이상"], "slot 3 next to Para EQ: ↓ only")  # v0.25.0 review: noun labels
     blocked(you(presets={(2, 8): "Lead EQ"}), 8, [], ["A2 8번 칸에 프리셋 불러오기(Lead EQ)", "옮기지 않음"], "a preset recall on the slot")
-    blocked(you(presets={(1, 7): "Swell"}), 8, ["1 ↓ 뒤 칸으로"], ["앞 칸(7번)", "프리셋 불러오기(Swell)"], "a preset recall on the neighbour: ↓ only")
+    blocked(you(presets={(1, 7): "Swell"}), 8, ["1 ↓ 뒤 칸"], ["앞 칸(7번)", "프리셋 불러오기(Swell)"], "a preset recall on the neighbour: ↓ only")  # v0.25.0 review: noun labels
     st = dev_you()
     st["types"] = YOU_TYPES + ["IR"]
     st["chain"][8], st["chain"][10] = len(YOU_TYPES), YOU_TYPES.index("ReValver Amp 2")
@@ -9728,6 +9730,519 @@ def w41_t4(browser, kw):
     ok("EQ·Volume 블록" not in src, "W41 T4 the scene sheet note does not offer a Volume block for Scene 음량")
     ok(not errs, "W41 T4 page errors: %s" % errs[:3])
     ctx.close()
+
+
+def w41_fix(browser, kw):
+    """v0.25.0 review fixes (Fable remote review of b078376, merge notes v250-ledger) on the YOU-shaped mock.
+    1 A block move stays on the rig it started on (name and id): the unit loading another TST rig (or the same name
+    with another id) after the chain steps gets no value or scene write; the line says the rig changed and which blocks
+    wait on which rig; 다시 넣기 is refused on the other rig and works once the unit has the first rig again.
+    2 A scene swap stopped midway keeps the pairs not sent with their values from before: the line names the keys
+    left, both scenes' sheets offer '자리 바꾸기 이어서' and '처음대로' and no plain swap of the two; 이어서 gives the
+    full swap, 처음대로 the scenes as they were; a key changed on the unit meanwhile refuses both; 다시 읽기 forgets it.
+    3 저장 / 새 이름으로 저장 while a stopped move holds a block out: the first press stops and names the blocks; the
+    next asks with those names and saves only on yes.
+    4 A scene batch reads the chain again every 3 keys and before the read-back: a block moved on the unit stops it
+    ('<n>개 보낸 뒤 멈춤 · 칸이 바뀜'); a newer read of the screen stops it before the next key.
+    Minor: '보내는 중 i/N' shows in the bottom bar while a sheet is open; 다시 읽기 is off while a write runs; 리모컨
+    닫기 during a batch or a move asks, and closed, nothing goes out after the key or step on the way; a NAM amp counts
+    as the amp for Scene 음량 (a drive before it is not the knob); a Scene 음량 tap reads the FootSwitch before it
+    writes and sends nothing when the block is no longer on in that scene only; a short step at the range end says
+    '범위 끝까지 +0.5 dB'; the move buttons are nouns ('↑ 앞 칸', '↓ 뒤 칸', aria-label '앞 칸으로 옮기기 …')."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    CH = "/api/v1/object-properties/Evil/Engine/Patch/Chain"
+    PATCH = "/api/v1/object-properties/Evil/Engine/Patch/"
+    GEQ = PATCH + "Graphic_EQ"
+    chain_puts = lambda st: [json.loads(x[2]) for x in st["log"] if x[0] == "PUT" and x[1] == CH]
+    posts = lambda st: [x for x in st["log"] if x[0] == "POST"]
+    db = lambda d: (d + 12) / 24.0
+    seen = []
+
+    def until(page, fn, n=160):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def opened(st, hook=None):
+        """the mock device; hook(route, method, path, body) sees each request first and returns True when it took it"""
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+
+        def wrap(route):
+            q = route.request
+            if hook and hook(route, q.method, up.unquote(up.urlsplit(q.url).path), q.post_data):
+                return None
+            return st["_handle"](route)
+        ctx.route(re.compile(r"^http://headrushflexprime\.local/"), wrap)
+        page = ctx.new_page()
+        errs = []
+        page.on("pageerror", lambda e: errs.append(str(e)))
+
+        def dlg(d):
+            st.setdefault("asked", []).append(d.message)
+            a = st.get("answers") or []
+            if a.pop(0) if a else True:
+                d.accept()
+            else:
+                d.dismiss()
+        page.on("dialog", dlg)
+        page.goto(DEV + "/api/v1")
+        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+        page.wait_for_timeout(150)
+        return ctx, page, errs
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def lastl(page):
+        return page.locator("#frr-last").inner_text()
+
+    def pn(page):
+        return page.locator("#frr-pn").inner_text() if page.locator("#frr-sh").is_visible() else ""
+
+    def has(page, sel):
+        return page.locator("#frr-pn " + sel).count()
+
+    def tapif(page, sel):
+        """tap sel (inside #frr) when it is there (a button the fix adds is missing before it)"""
+        if page.locator("#frr " + sel).count():
+            page.locator("#frr " + sel).first.click(timeout=3000)
+            return True
+        return False
+
+    def mvon(page):
+        rmenu(page)
+        page.locator("#frr-pn [data-a='mvsw']").click()
+        page.wait_for_timeout(100)
+        rclose(page)
+
+    def sheet(page, n):
+        rslot(page, n)
+        until(page, lambda: page.locator("#frr-pn [data-a='mv']").count() and "앞뒤 자리 확인 중" not in pn(page))
+        seen.append(pn(page))
+
+    def move(page, d, word="블록 옮김|블록 옮기기 멈춤|블록 옮기지 않음"):
+        page.locator("#frr-pn [data-a='mv'][data-v='%d']" % d).click()
+        until(page, lambda: re.search(word, stx(page)), 400)
+        page.wait_for_timeout(300)
+        seen.append(stx(page))
+        return stx(page)
+
+    def undo(page):
+        rmenu(page)
+        if has(page, "[data-a='mvundo']"):
+            page.locator("#frr-pn [data-a='mvundo']").click()
+        until(page, lambda: re.search("다시 넣음|다시 넣기 멈춤|다시 넣지 않음", stx(page)), 400)
+        page.wait_for_timeout(200)
+        seen.append(stx(page))
+        return stx(page)
+
+    def you(**a):
+        st = dev_you(**a)
+        st["objs"]["Graphic_EQ"]["props"].update({"On": True, "Gain": 0.7})
+        st["objs"]["Volume"]["props"]["Volume"] = 0.8
+        return st
+
+    def fsmode(st, n, slot):
+        return st["fs"]["props"]["Scene%d_%d_Mode" % (n, slot - 1)]
+
+    GEQI, VOLI = YOU_TYPES.index("Graphic EQ"), YOU_TYPES.index("Volume")
+    OLD7 = {n: YOU_MODES[n][7] for n in (1, 2, 3)}
+    OLD8 = {n: YOU_MODES[n][8] for n in (1, 2, 3)}
+
+    # ================================================================ 1 a move stays on its rig (name and id)
+    for tag, other in (("another TST rig", ("TST-YOU-2", 9)), ("the same name, another id", ("TST-YOU", 8))):
+        st = you(names=["CLEAN-01", "YOU", "TST-YOU", "TST-YOU-2"])
+        sw = {"puts": 0, "at": None}
+
+        # the unit loads the other rig once the 4th chain step is read back (the same blocks: the mock has one state)
+        def flip(route, m, path, body, st=st, sw=sw, other=other):
+            if m == "PUT" and path == CH:
+                sw["puts"] += 1
+            elif m == "GET" and path == CH and sw["puts"] == 4 and sw["at"] is None:
+                sw["at"] = len(st["log"])
+                st["rigs"]["loadedName"], st["rigs"]["loadedID"] = other
+            return False
+        ctx, page, errs = opened(st, flip)
+        mvon(page)
+        sheet(page, 8)
+        if tag == "another TST rig":
+            labels = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-a=mv]')).map(b => [b.textContent.trim(), b.getAttribute('aria-label')])" % SH)
+            ok([x[0] for x in labels] == ["↑ 앞 칸", "↓ 뒤 칸"] and labels[0][1].startswith("앞 칸으로 옮기기") and labels[1][1].startswith("뒤 칸으로 옮기기"),
+               "W41 fix move buttons are nouns: '↑ 앞 칸' / '↓ 뒤 칸', aria-label '앞 칸으로 옮기기 …' (%r)" % labels)
+        line = move(page, -1)
+        after = [x for x in st["log"][(sw["at"] or len(st["log"])):] if x[0] in ("PUT", "POST")]
+        menu = pn(page)
+        seen.append(menu)
+        ok(len(chain_puts(st)) == 4 and sw["at"] is not None and after == [],
+           "W41 fix move, %s after the chain steps: no value or scene write after the rig changed (%r)" % (tag, after[:4]))
+        ok("블록 옮기기 멈춤" in line and "기기의 Rig가 바뀜" in line and "TST-YOU에서 · 값을 못 되쓴 블록: Graphic EQ, Volume" in line
+           and "빠진 블록" not in line and ("ID 다름" in line) == (other[0] == "TST-YOU"),
+           "W41 fix move, %s: the line says the rig changed and the blocks wait on TST-YOU with their values not written back (%r)" % (tag, line))
+        ok(not has(page, "[data-a='mvundo']") and "다시 넣기 못 함" in menu and "TST-YOU" in menu and "값을 못 되쓴 블록: Graphic EQ (7번 칸), Volume (8번 칸)" in menu,
+           "W41 fix move, %s: the menu has no 다시 넣기 on the other rig and says where the blocks are (%r)" % (tag, menu[menu.find("확인 전"):][:220]))
+        # the unit has TST-YOU (id 7) again: 다시 넣기 is offered and gives both blocks their values and states back
+        st["rigs"]["loadedName"], st["rigs"]["loadedID"] = "TST-YOU", 7
+        rclose(page, "[data-a='reload']")
+        page.wait_for_timeout(400)
+        line = undo(page)
+        g, v = st["objs"]["Graphic_EQ"]["props"], st["objs"]["Volume"]["props"]
+        ok("다시 넣음: Graphic EQ 7번 칸, Volume 8번 칸" in line and "값 6개 맞음" in line and "Scene 상태 6개 맞음" in line and len(chain_puts(st)) == 4
+           and abs(g["Gain"] - 0.7) < 1e-9 and g["On"] is True and abs(v["Volume"] - 0.8) < 1e-9
+           and all(fsmode(st, n, 7) == OLD8[n] and fsmode(st, n, 8) == OLD7[n] for n in (1, 2, 3)),
+           "W41 fix move, %s: back on TST-YOU id 7, 다시 넣기 writes the values and states there (%r)" % (tag, line))
+        ok(not errs, "W41 fix move (%s) page errors: %s" % (tag, errs[:3]))
+        ctx.close()
+
+    # ================================================================ 2 a scene swap stopped midway
+    def rows(st):
+        pr = st["fs"]["props"]
+        return [[pr["Scene%d_%d_Mode" % (n, i)] for i in range(14)] + [pr["SceneDoubleSwitch%d" % n]] for n in (1, 2)]
+
+    def swap_stopped():
+        st = dev_you()
+        c = {"n": 0, "fail": 4}
+
+        def refuse(route, m, path, body):
+            if m == "PUT" and path == FS_URL:
+                c["n"] += 1
+                if c["n"] == c["fail"]:
+                    st["log"].append((m, path, body))
+                    route.fulfill(status=500, content_type="application/json", body="{}")
+                    return True
+            return False
+        ctx, page, errs = opened(st, refuse)
+        r0 = rows(st)
+        rscene(page, 1)
+        page.wait_for_selector("#frr-pn [data-a='scswap'][data-v='2']", timeout=5000)
+        page.locator("#frr-pn [data-a='scswap'][data-v='2']").click()
+        until(page, lambda: "멈춤" in lastl(page), 200)
+        page.wait_for_timeout(300)
+        seen.append(lastl(page))
+        return st, c, ctx, page, errs, r0
+
+    def swap_btns(page):
+        return page.evaluate("() => Array.from(%s.querySelectorAll(\"#frr-pn [data-a='scswap'], #frr-pn [data-a='swgo'], #frr-pn [data-a='swback']\")).map(b => b.getAttribute('data-a') + ':' + (b.getAttribute('data-v') || '') + ':' + b.textContent.trim())" % SH)
+
+    st, c, ctx, page, errs, r0 = swap_stopped()
+    line = lastl(page)
+    b1 = swap_btns(page)
+    p1 = pn(page)
+    rscene(page, 2)
+    page.wait_for_timeout(200)
+    b2 = swap_btns(page)
+    seen.extend([p1, pn(page)])
+    ok("3개 보낸 뒤 멈춤" in line and "남은 키 1개" in line and "A2 앰프 A" in line and "자리 바꾸기 이어서" in line and "처음대로" in line,
+       "W41 fix swap stopped after 3 of 4 keys: the line names the key left and what to do (%r)" % line)
+    ok(b1 == ["swgo::자리 바꾸기 이어서", "swback::처음대로", "scswap:3:A3 LEAD"] and b2 == ["swgo::자리 바꾸기 이어서", "swback::처음대로", "scswap:3:A3 LEAD"]
+       and "자리 바꾸기 멈춤" in p1 and "남은 키 1개" in p1,
+       "W41 fix swap stopped: both sheets offer 자리 바꾸기 이어서 and 처음대로, no plain swap of A1 and A2 (%r, %r)" % (b1, b2))
+    k = len(fs_puts(st))
+    c["fail"] = -1
+    tapif(page, "#frr-pn [data-a='swgo']")
+    until(page, lambda: "이어서" in lastl(page) and re.search("맞음|멈춤", lastl(page)), 200)
+    page.wait_for_timeout(200)
+    line = lastl(page)
+    ok(rows(st) == [r0[1], r0[0]] and fs_puts(st)[k:] == [{"SceneDoubleSwitch2": 1}] and "맞음" in line,
+       "W41 fix swap 이어서: the key left goes out (SceneDoubleSwitch2 A) and the two scenes are fully swapped (%r, %r)" % (fs_puts(st)[k:], line))
+    ok(swap_btns(page) == ["scswap:1:A1 CLEAN", "scswap:3:A3 LEAD"], "W41 fix swap 이어서 done: the plain swaps are back (%r)" % swap_btns(page))
+    ok(not errs, "W41 fix swap 이어서 page errors: %s" % errs[:3])
+    ctx.close()
+
+    st, c, ctx, page, errs, r0 = swap_stopped()
+    k = len(fs_puts(st))
+    c["fail"] = -1
+    tapif(page, "#frr-pn [data-a='swback']")
+    until(page, lambda: "처음대로" in lastl(page) and re.search("맞음|멈춤", lastl(page)), 200)
+    page.wait_for_timeout(200)
+    ok(rows(st) == r0 and sorted(list(x)[0] for x in fs_puts(st)[k:]) == ["Scene1_5_Mode", "Scene2_5_Mode", "SceneDoubleSwitch1"],
+       "W41 fix swap 처음대로: the 3 keys sent go back, the scenes are as they were (%r, %r)" % (fs_puts(st)[k:], lastl(page)))
+    ctx.close()
+
+    st, c, ctx, page, errs, r0 = swap_stopped()
+    st["fs"]["props"]["SceneDoubleSwitch1"] = 0
+    k = len(fs_puts(st))
+    c["fail"] = -1
+    tapif(page, "#frr-pn [data-a='swgo']")
+    page.wait_for_timeout(800)
+    line = stx(page)
+    ok(fs_puts(st)[k:] == [] and "기기에서 바뀜" in line, "W41 fix swap 이어서 after a key changed on the unit: nothing sent, why (%r)" % line)
+    rclose(page, "[data-a='reload']")
+    page.wait_for_timeout(400)
+    rscene(page, 1)
+    page.wait_for_timeout(200)
+    ok(swap_btns(page) == ["scswap:2:A2 DRIVE", "scswap:3:A3 LEAD"], "W41 fix swap: 다시 읽기 forgets the stopped swap, the plain swaps are back (%r)" % swap_btns(page))
+    ctx.close()
+
+    # ================================================================ 3 저장 while a stopped move holds a block out
+    def refused_move():
+        st = you()
+        st["refuse"] = True
+
+        def refuse(route, m, path, body):
+            if m == "PUT" and path == CH and st.get("refuse") and json.loads(body or "{}") == {"ModuleType7": GEQI}:
+                st["log"].append((m, path, body))
+                route.fulfill(status=500, content_type="application/json", body='{"desc":"refused"}')
+                return True
+            return False
+        ctx, page, errs = opened(st, refuse)
+        mvon(page)
+        sheet(page, 8)
+        line = move(page, -1)
+        st["refuse"] = False
+        rclose(page)
+        return st, ctx, page, errs, line
+
+    st, ctx, page, errs, line = refused_move()
+    st["asked"] = []
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(400)
+    s1 = stx(page)
+    ok("빠진 블록: Graphic EQ" in line and not posts(st) and not st["asked"] and "저장 안 함" in s1 and "빠진 블록: Graphic EQ (8번 칸에서)" in s1 and "다시 넣기 먼저" in s1,
+       "W41 fix 저장 with a block left out: the first press stops and names it (%r)" % s1)
+    st["answers"] = [False]
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(400)
+    a2 = list(st["asked"])
+    st["answers"] = [True]
+    page.locator("#frr [data-a='save']").click()
+    until(page, lambda: posts(st) and "저장" in stx(page) and not page.locator("#frr [data-a='save']").is_disabled(), 100)
+    ok(len(a2) == 1 and "Graphic EQ" in a2[0] and "빠진 블록" in a2[0] and len(st["asked"]) == 2 and [x[1].rsplit("/", 1)[1] for x in posts(st)] == ["saveRig"],
+       "W41 fix 저장 the next press asks with the blocks named; no keeps it, yes saves (%r, %r)" % (a2, posts(st)))
+    seen.append(s1)
+    ok(not errs, "W41 fix 저장 page errors: %s" % errs[:3])
+    ctx.close()
+
+    st, ctx, page, errs, line = refused_move()
+    st["asked"] = []
+    rmenu(page, "saveas")
+    page.wait_for_timeout(400)
+    s1 = stx(page)
+    st["answers"] = [False]
+    rmenu(page, "saveas")
+    page.wait_for_timeout(400)
+    ok(not posts(st) and "빠진 블록: Graphic EQ" in s1 and "다시 넣기 먼저" in s1 and len(st["asked"]) == 1 and "Graphic EQ" in st["asked"][0],
+       "W41 fix 새 이름으로 저장 with a block left out: the first press stops and names it, the next asks with it (%r, %r)" % (s1, st["asked"]))
+    ctx.close()
+
+    # ================================================================ 4 a scene batch reads the chain again
+    five = dict(scenes={1: "CLEAN", 2: "DRIVE", 3: "LEAD", 4: "SOLO", 5: "AMB"}, last=3, dbl={1: 1, 2: 2, 3: 2, 4: 1, 5: 1})
+
+    def all_scope(page):
+        page.locator("#frr [data-a='scope'][data-v='all']").click()
+        page.wait_for_timeout(80)
+
+    def batch_done(page, n=200):
+        until(page, lambda: re.search("맞음|멈춤|같음", lastl(page)), n)
+        page.wait_for_timeout(500)
+        seen.append(lastl(page))
+        return lastl(page)
+
+    # five keys (모든 Scene 7 Volume 켬), the unit swaps 7 Volume and 8 Graphic EQ once the first key is in
+    st = dev_you(**five)
+    c = {"n": 0}
+
+    def mover(route, m, path, body):
+        if m == "PUT" and path == FS_URL:
+            c["n"] += 1
+            if c["n"] == 1:
+                st["_handle"](route)
+                st["chain"][6], st["chain"][7] = st["chain"][7], st["chain"][6]
+                return True
+        return False
+    ctx, page, errs = opened(st, mover)
+    all_scope(page)
+    page.locator("#frr [data-cell='4:7']").click()
+    line = batch_done(page)
+    ok(fs_puts(st) == [{"Scene%d_6_Mode" % n: 1} for n in (1, 2, 3)] and "3개 보낸 뒤 멈춤" in line and "칸이 바뀜" in line and "맞음" not in line
+       and page.locator("#frr [data-slot='7']").inner_text().strip() == "Graphic EQ",
+       "W41 fix batch: a block moved on the unit after key 1 stops it at the chain read after key 3 (%r, %r)" % (fs_puts(st), line))
+    ctx.close()
+
+    # two keys, the chain changes while the second goes out: the chain read before the read-back stops it
+    st = dev_you()
+    c = {"n": 0}
+
+    def mover2(route, m, path, body):
+        if m == "PUT" and path == FS_URL:
+            c["n"] += 1
+            if c["n"] == 2:
+                st["chain"][7], st["chain"][8] = st["chain"][8], st["chain"][7]
+        return False
+    ctx, page, errs = opened(st, mover2)
+    all_scope(page)
+    page.locator("#frr [data-cell='1:8']").click()
+    line = batch_done(page)
+    ok(len(fs_puts(st)) == 2 and "2개 보낸 뒤 멈춤" in line and "칸이 바뀜" in line and "맞음" not in line,
+       "W41 fix batch: a chain changed by the last key is caught before the read-back (%r)" % line)
+    ctx.close()
+
+    # a newer read of the screen (the page shown again) while key 2 is on the way: no key after it
+    st = dev_you(**five)
+    hold = []
+
+    def holder(route, m, path, body):
+        if m == "PUT" and path == FS_URL and st.get("hold") and len(fs_puts(st)) == 1:
+            st["log"].append((m, path, body))
+            hold.append(route)
+            return True
+        return False
+    ctx, page, errs = opened(st, holder)
+    all_scope(page)
+    st["hold"] = True
+    page.locator("#frr [data-cell='4:7']").click()
+    until(page, lambda: hold)
+    page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_timeout(400)
+    st["hold"] = False
+    for r in hold:
+        st["log"].pop(next(i for i in range(len(st["log"]) - 1, -1, -1) if st["log"][i][0] == "PUT" and st["log"][i][1] == FS_URL))
+        st["_handle"](r)
+    line = batch_done(page)
+    ok(len(hold) == 1 and len(fs_puts(st)) == 2 and "2개 보낸 뒤 멈춤" in line,
+       "W41 fix batch: a read of the screen started while key 2 waited stops it before key 3 (%r, %r)" % (fs_puts(st), line))
+    ok(not errs, "W41 fix batch page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ minor: progress, 다시 읽기, 리모컨 닫기
+    st = dev_you()
+    hold = []
+
+    def holder2(route, m, path, body):
+        if m == "PUT" and path == FS_URL and st.get("hold") and len(fs_puts(st)) == 1:
+            st["log"].append((m, path, body))
+            hold.append(route)
+            return True
+        return False
+    ctx, page, errs = opened(st, holder2)
+    rscene(page, 3)
+    page.wait_for_selector("#frr-pn [data-a='sccopy'][data-v='1']", timeout=5000)
+    st["hold"] = True
+    page.locator("#frr-pn [data-a='sccopy'][data-v='1']").click()
+    until(page, lambda: hold)
+    page.wait_for_timeout(100)
+    prog = lastl(page)
+    dis = page.locator("#frr [data-a='reload']").is_disabled()
+    ok(page.locator("#frr-sh").is_visible() and "보내는 중 2/5" in prog and dis,
+       "W41 fix while a copy sends from the scene sheet: the bottom bar says '보내는 중 2/5', 다시 읽기 is off (%r, %r)" % (prog, dis))
+    st["asked"] = []
+    st["answers"] = [False]
+    rmenu(page, "close")
+    page.wait_for_timeout(200)
+    still = page.locator("#frr").is_visible()
+    st["answers"] = [True]
+    if still:
+        page.locator("#frr-pn [data-a='close']").click()
+    page.wait_for_timeout(200)
+    gone = not page.locator("#frr").is_visible()
+    st["hold"] = False
+    for r in hold:
+        st["log"].pop(next(i for i in range(len(st["log"]) - 1, -1, -1) if st["log"][i][0] == "PUT" and st["log"][i][1] == FS_URL))
+        st["_handle"](r)
+    page.wait_for_timeout(1200)
+    ok(len(st["asked"]) == 2 and "A1" in st["asked"][0] and "멈춤" in st["asked"][0] and still and gone and len(fs_puts(st)) == 2,
+       "W41 fix 리모컨 닫기 during a copy asks (no keeps it open); closed, nothing goes out after the key on the way (%r, %r)" % (st["asked"], fs_puts(st)))
+    page.evaluate("() => window.__flexrigRemote.show()")
+    page.wait_for_timeout(500)
+    ok(not page.locator("#frr [data-a='reload']").is_disabled() and "닫아 멈춤" in " ".join(page.evaluate("() => Array.from(%s.querySelectorAll('#frr-last')).map(e => e.textContent)" % SH)),
+       "W41 fix opened again: 다시 읽기 on, the result says the copy stopped as the remote closed (%r)" % lastl(page))
+    seen.append(lastl(page))
+    ok(not errs, "W41 fix close page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 리모컨 닫기 during a move: nothing after the chain step on the way
+    st = you()
+    hold = []
+
+    def holder3(route, m, path, body):
+        if m == "PUT" and path == CH and st.get("hold") and len(chain_puts(st)) == 1:
+            st["log"].append((m, path, body))
+            hold.append(route)
+            return True
+        return False
+    ctx, page, errs = opened(st, holder3)
+    mvon(page)
+    sheet(page, 8)
+    st["hold"] = True
+    page.locator("#frr-pn [data-a='mv'][data-v='-1']").click()
+    until(page, lambda: hold)
+    st["asked"] = []
+    rmenu(page, "close")
+    page.wait_for_timeout(200)
+    st["hold"] = False
+    for r in hold:
+        st["log"].pop(next(i for i in range(len(st["log"]) - 1, -1, -1) if st["log"][i][0] == "PUT" and st["log"][i][1] == CH))
+        st["_handle"](r)
+    page.wait_for_timeout(2500)
+    ci = max(i for i, x in enumerate(st["log"]) if x[0] == "PUT" and x[1] == CH)
+    ok(len(st["asked"]) == 1 and "블록 옮기기" in st["asked"][0] and not page.locator("#frr").is_visible() and len(chain_puts(st)) == 2
+       and not [x for x in st["log"][ci + 1:] if x[0] in ("PUT", "POST")],
+       "W41 fix 리모컨 닫기 during a move asks; closed, nothing goes out after the chain step on the way (%r, %r)" % (st["asked"], chain_puts(st)))
+    ctx.close()
+
+    # ================================================================ minor: Scene 음량
+    KN = ("() => { const b = %s.querySelector(\"[data-gain][data-gw='now']\"); if (!b) return null; const k = b.querySelector('[data-gs]'), "
+          "o = b.querySelector('[data-gv]'), y = b.querySelector('[data-why]'); return {slot: k ? +k.getAttribute('data-gs') : null, val: o ? o.textContent.trim() : null, "
+          "why: y ? y.getAttribute('data-why') : null, wait: !!b.querySelector('[data-wait]'), text: b.textContent.replace(/\\s+/g, ' ').trim(), "
+          "btn: b.querySelectorAll(\"[data-a='gain']\").length}; }") % SH
+
+    def knob(page, fn=None):
+        until(page, lambda: (lambda o: o and not o["wait"] and (o["slot"] or o["why"]) and (fn is None or fn(o)))(page.evaluate(KN)))
+        o = page.evaluate(KN) or {}
+        seen.append(o.get("text", ""))
+        return o
+
+    gput = lambda st: [json.loads(x[2]) for x in st["log"] if x[0] == "PUT" and x[1] == GEQ]
+    # a NAM amp in slot 4 (no Amp, no Cab): 3 Palace OD before it, on in A3 only with a dB Gain, is not the knob
+    st = dev_you()
+    st["types"] = YOU_TYPES + ["NAM"]
+    st["chain"][3], st["chain"][4] = len(YOU_TYPES), 0
+    st["objs"] = {}
+    for s in range(1, 15):
+        dev_make(st, s)
+    st["objs"]["Palace_OD"]["meta"]["properties"]["Gain"] = dev_num(-12, 12, 0.1, 0, "dB")
+    st["objs"]["Palace_OD"]["props"]["Gain"] = 0.5
+    ctx, page, errs = opened(st)
+    k = knob(page)
+    ok(k.get("slot") == 8, "W41 fix Scene 음량: a NAM block counts as the amp, the drive before it (3 Palace OD) is not the knob (%r)" % k)
+    ctx.close()
+
+    # a short step at the range end says so; a tap reads the FootSwitch first and sends nothing when 8 is on in A1 too
+    st = dev_you()
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = db(11.5)
+    ctx, page, errs = opened(st)
+    knob(page, lambda o: o["val"] == "+11.5 dB")
+    n0 = len(st["log"])
+    page.locator("#frr [data-gw='now'] [data-a='gain'][data-v='1']").click()
+    k = knob(page, lambda o: o["val"] == "+12.0 dB" and "보내는 중" not in o["text"] and len([x for x in st["log"][n0:] if x[0] == "GET" and x[1] == GEQ]) >= 2)
+    fsr = [i for i, x in enumerate(st["log"][n0:]) if x[0] == "GET" and x[1] == FS_URL]
+    pi = [i for i, x in enumerate(st["log"][n0:]) if x[0] == "PUT"]
+    ok([round(x["Gain"], 6) for x in gput(st)] == [1.0] and "범위 끝까지 +0.5 dB" in k.get("text", "") and fsr and pi and fsr[0] < pi[0],
+       "W41 fix Scene 음량 11.5 -> 12.0 dB: one PUT after a FootSwitch read, the knob says '범위 끝까지 +0.5 dB' (%r, %r)" % (gput(st), k.get("text")))
+    m = len(gput(st))
+    page.locator("#frr [data-gw='now'] [data-a='gain'][data-v='-1']").click()
+    st["fs"]["props"]["Scene1_7_Mode"] = 1
+    page.wait_for_timeout(1200)
+    k = knob(page)
+    said = lastl(page)
+    ok(len(gput(st)) == m and "안 보냄" in said and "A1" in said and k.get("btn") == 0 and page.locator("#frr [data-cell='1:8']").inner_text().strip() == "켬",
+       "W41 fix Scene 음량: 8 Graphic EQ turned on in A1 on the unit before the tap went out: no PUT, why, the grid and the knob follow the read (%r, %r)" % (said, k))
+    ok(not errs, "W41 fix Scene 음량 page errors: %s" % errs[:3])
+    ctx.close()
+
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W41 fix no banned word or em dash in the lines, sheets and menu (%r)" % bad[:3])
 
 
 def w39_num(browser, kw):
