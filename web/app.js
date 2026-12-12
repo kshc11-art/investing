@@ -151,6 +151,8 @@
       var a = v.s.filter(function (x) { return isObj(x) && names.indexOf(x.scene) >= 0; }).slice(0, 60).map(function (x) {
         var y = { scene: x.scene, name: str(x.name).slice(0, 60) || x.scene };
         ['chords', 'pickup', 'play', 'pedal', 'src'].forEach(function (f) { if (x[f]) y[f] = str(x[f]).slice(0, 300); });
+        // the bar range note ("1–8마디 · 0:01") the tab's Scene line reads and the Roman numerals travel with the section (T10)
+        ['sub', 'roman'].forEach(function (f) { if (typeof x[f] === 'string' && x[f]) y[f] = x[f].slice(0, 300); });
         return y;
       });
       bad += v.s.length - a.length;
@@ -5698,8 +5700,9 @@
       (i >= 0 ? '<button type="button" class="btn" data-secmove="' + i + ':-1"' + (i === 0 ? ' disabled' : '') + '>위로</button><button type="button" class="btn" data-secmove="' + i + ':1"' + (i === pf.sections.length - 1 ? ' disabled' : '') + '>아래로</button><button type="button" class="btn warn" data-secdel="' + i + '">삭제</button>' : '') + '</div>';
     openSheet(i >= 0 ? (i + 1) + '번 구간 고치기' : '구간 추가', html);
   }
+  // an edited order keeps each section's bar range (sub, read by the tab's Scene line) and Roman numerals (T09)
   function secWrite(r, fn) {
-    var list = perfOf(r).sections.map(function (x) { var y = { name: x.name, scene: x.scene }; ['chords', 'pickup', 'play', 'pedal', 'src'].forEach(function (f) { if (x[f]) y[f] = x[f]; }); return y; });
+    var list = perfOf(r).sections.map(function (x) { var y = { name: x.name, scene: x.scene }; ['chords', 'pickup', 'play', 'pedal', 'src', 'sub', 'roman'].forEach(function (f) { if (x[f]) y[f] = x[f]; }); return y; });
     fn(list);
     REC.perf[r.id] = { t: stamp(), s: list };
     UI.secResetArm = false;
@@ -6023,6 +6026,18 @@
       });
     });
     if (odd.length) warn.push('박자 합이 맞지 않는 마디 ' + odd.length + '개 (예: ' + odd.slice(0, 4).join(', ') + ')');
+    // bar start times (measure_start_seconds, else start_sec on the first track's bars), when every bar has one: a first
+    // bar before -10 s, a bar outside 0.2-30 s (going back included) or a last bar ending by 0 s (the player starts at 0 s)
+    // is not used: tpTL plays on the tempo grid, one note here, the file still loads (rubato and a pickup bar stay inside)
+    var ms = Array.isArray(d.measure_start_seconds) ? d.measure_start_seconds : null, tl = [], tw = '', ti;
+    if (!err) d.tracks[ks[0]].forEach(function (m, i) { var x = ms ? ms[i] : m && m.start_sec; tl.push(num(x, -Infinity, Infinity) ? Number(x) : NaN); });
+    if (tl.length > 1 && tl.every(isFinite)) {
+      if (tl[0] < -10) tw = '첫 마디 시작 ' + Math.round(tl[0] * 100) / 100 + '초, -10초보다 앞';
+      for (ti = 1; !tw && ti < tl.length; ti++) if (!(tl[ti] - tl[ti - 1] >= 0.2 && tl[ti] - tl[ti - 1] <= 30)) tw = ti + '번째 마디 길이 ' + Math.round((tl[ti] - tl[ti - 1]) * 100) / 100 + '초, 0.2~30초 밖';
+      ti = tl.length - 1;
+      if (!tw && !(2 * tl[ti] - tl[ti - 1] > 0)) tw = '마지막 마디가 ' + Math.round((2 * tl[ti] - tl[ti - 1]) * 100) / 100 + '초에 끝남, 0초보다 앞';
+      if (tw) warn.push('마디별 시각을 쓰지 않음 (' + tw + ') · 고정 템포로 재생');
+    }
     return { err: err, warn: warn };
   }
   // MusicXML belongs to this JSON? part count, bar count of the first part, version in the file names, then the notes
@@ -6039,9 +6054,16 @@
     if (vj && vx && vj[1] !== vx[1]) return '파일 버전이 다름 (JSON ' + vj[1] + ', 악보 ' + vx[1] + ')';
     if (bars && bars !== n) return '마디 수가 다름 (JSON ' + n + ', 악보 ' + bars + ')';
     if (parts < tpTracks(d).length) return '악보에 파트가 모자람 (JSON ' + tpTracks(d).length + ', 악보 ' + parts + ')';
-    var names = [], bodies = [], re = /<part-name[^>]*>([^<]*)<\/part-name>/g, pr = /<part\s[^>]*>([\s\S]*?)<\/part>/g, mm, dif = 0, tot = 0;
+    var names = [], bodies = [], re = /<part-name[^>]*>([^<]*)<\/part-name>/g, pr = /<part\s([^>]*)>([\s\S]*?)<\/part>/g, mm, dif = 0, tot = 0, own = {}, nb = 0;
     while ((mm = re.exec(xml))) names.push(mm[1].toLowerCase());
-    while ((mm = pr.exec(xml))) bodies.push(mm[1]);
+    // T07: a part named in <part-list> needs a body of its own: a <part> with bars or notes (by id: a score-timewise file
+    // writes one <part> a part in every bar)
+    while ((mm = pr.exec(xml))) {
+      var pid = (/\bid\s*=\s*["']([^"']*)["']/.exec(mm[1]) || [])[1], pk = 'p' + (pid === undefined ? '#' + bodies.length : pid);
+      bodies.push(mm[2]);
+      if (/<(measure|note)[\s>]/.test(mm[2]) && !own[pk]) { own[pk] = 1; nb++; }
+    }
+    if (nb < tpTracks(d).length) return '악보에 파트 본문이 모자람 (JSON ' + tpTracks(d).length + ', 악보 ' + nb + ')';
     tpTracks(d).forEach(function (k, ki) {
       var ti = names.findIndex(function (nm) { return nm.indexOf(k.toLowerCase()) >= 0; }), body = bodies[ti >= 0 ? ti : ki];
       if (!body) return;
@@ -6067,11 +6089,19 @@
     var d = TP.data, ts = d.time_signature || [4, 4], bpm = Number(d.tempo_bpm) || 120;
     return { bpm: bpm, ts: ts, e8: ts[0] * 8 / ts[1], bar: 60 / bpm * ts[0] * 4 / ts[1], org: Number((d.original_audio_review || {}).grid_origin_seconds_approx || 0) };
   }
+  // the bar timeline (measure_start_seconds, else start_sec on the first track's bars) when every bar has a time, the
+  // first from -10 s, each bar 0.2-30 s long and the last ending after 0 s (a song wholly before 0 s cannot be reached:
+  // the player starts at 0 s); else the tempo grid (tpCheck0 notes a timeline out of these bounds)
   function tpTL() {
     var d = TP.data, info = tpInfo(), T = d.tracks[tpTracks(d)[0]] || [], n = T.length, st = [], i, arr = Array.isArray(d.measure_start_seconds) ? d.measure_start_seconds : null, ok = n > 1;
     if (TP.tl && TP.tl.d === d) return TP.tl;
-    for (i = 0; i < n; i++) { var v = arr ? Number(arr[i]) : Number(T[i] && T[i].start_sec); if (!isFinite(v) || (i && v <= st[i - 1])) ok = false; st.push(v); }
+    for (i = 0; i < n; i++) {
+      var x = arr ? arr[i] : T[i] && T[i].start_sec, v = typeof x === 'number' || (typeof x === 'string' && x.trim() !== '') ? Number(x) : NaN;
+      if (!isFinite(v) || (i ? !(v - st[i - 1] >= 0.2 && v - st[i - 1] <= 30) : v < -10)) ok = false;
+      st.push(v);
+    }
     if (ok) st.push(st[n - 1] + (st[n - 1] - st[n - 2]));
+    if (ok && !(st[n] > 0)) ok = false;
     TP.tl = ok ? { d: d, st: st, n: n, src: 'timeline' } : { d: d, n: n, src: 'grid', org: info.org, bar: info.bar };
     return TP.tl;
   }
@@ -6100,8 +6130,9 @@
     var secs = perfOf(r).sections, key = secs.map(function (x) { return [x.name, x.scene, x.sub || '', x.act].join('\u0001'); }).join('\u0002');
     if (TP.pf && TP.pf.d === TP.data && TP.pf.r === r && TP.pf.key === key) return TP.pf;
     var T = TP.data.tracks[tpTracks(TP.data)[0]], n = T.length, map = null, i;
-    // 1) bar ranges written in the section notes ("1–8마디 · 0:01"), 2) the same number of sections in order
-    var rng = secs.map(function (x) { var m = /^(\d+)\s*[–-]\s*(\d+)/.exec(x.sub || ''); return m ? [Number(m[1]), Number(m[2])] : null; });
+    // 1) bar ranges written in the section notes ("1–8마디 · 0:01", or "m1~5 · 0:00" as LEMON's are), 2) the same number
+    // of sections in order
+    var rng = secs.map(function (x) { var m = /^[mM]?(\d+)\s*[–~-]\s*(\d+)/.exec(x.sub || ''); return m ? [Number(m[1]), Number(m[2])] : null; });
     if (secs.length && rng.every(Boolean)) {
       map = [];
       for (i = 0; i < n; i++) { var me = Number(T[i].measure) || i + 1, k = -1; rng.forEach(function (q, j) { if (me >= q[0] && me <= q[1]) k = j; }); map.push(k); }
@@ -7856,7 +7887,7 @@
       if (sv.hasAttribute('data-secsave')) {
         var i = Number(sv.getAttribute('data-secsave')), y = { name: ($('#se-name').value || '').trim() || $('#se-scene').value, scene: $('#se-scene').value };
         ['chords', 'play', 'pickup', 'pedal'].forEach(function (f) { var v = ($('#se-' + f).value || '').trim(); if (v) y[f] = v; });
-        secWrite(rr, function (L) { if (i >= 0) { if (L[i] && L[i].src) y.src = L[i].src; L[i] = y; } else L.push(y); });
+        secWrite(rr, function (L) { if (i >= 0) { if (L[i]) ['src', 'sub', 'roman'].forEach(function (f) { if (L[i][f]) y[f] = L[i][f]; }); L[i] = y; } else L.push(y); });
       } else if (sv.hasAttribute('data-secmove')) {
         var mv = sv.getAttribute('data-secmove').split(':').map(Number);
         secWrite(rr, function (L) { var j = mv[0] + mv[1]; if (j < 0 || j >= L.length) return; var tmp = L[j]; L[j] = L[mv[0]]; L[mv[0]] = tmp; });

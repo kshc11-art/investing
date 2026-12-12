@@ -2265,6 +2265,7 @@ def w19_gpt(browser, kw):
     # 3a T04: the tab is open (Scene line from the song's bar ranges), the play order is edited on the rig page, back on
     # the tab the Scene line follows the edit, not the line kept from before. Ten bars, one section each, so that the
     # edited order (which keeps no bar ranges) still maps section by section.
+    # v0.24.1 the edited order keeps its bar ranges (T09, w19_gpt3): bar 1 is the first section either way
     ctx = browser.new_context(**kw)
     page = ctx.new_page()
     page.set_default_timeout(8000)
@@ -2304,6 +2305,238 @@ def w19_gpt(browser, kw):
     s1 = page.inner_text("#tpscene") if page.locator("#tpscene").count() else ""
     ok("A3 LEAD" in s1 and "고친 벌스" in s1 and "벌스 1" not in s1, "W19 GPT T04 Scene line follows the edited play order (%r, before %r)" % (s1, s0))
     ok(not errs, "W19 GPT T04 page errors: %s" % errs[:3])
+    ctx.close()
+
+
+def w19_gpt3(browser, kw):
+    """v0.24.1 (GPT review v0.3.0 T07-T10 and the section notes' bar-range forms). w19_xml_bodies: a score whose part
+    list names two parts but holds fewer part bodies than the JSON's tracks is not drawn ('악보에 파트 본문이 모자람'),
+    a normal two-part score and a two-staff (notation + TAB) score still are. w19_timeline_validate: bar start times
+    with a bar outside 0.2-30 s, a first bar before -10 s or a last bar ending by 0 s (the player starts at 0 s: such a
+    song overflowed the play loop) play on the tempo grid with one note, the file still loads, no page error; rubato
+    (bars of 0.8-3 s) and a pickup bar keep the timeline. w19_preserve_sub: a section renamed on the rig page
+    keeps its bar range and Roman numerals, and the Scene line keeps its bars (YOU: 96 bars, the transcription's one
+    Interlude split into two song sections by the bar ranges alone). w14_perf_migrate: an imported record, and the
+    same record read back after a reload, keep 'sub' and 'roman' (strings, up to 300 characters). w19_sub_format: the
+    'm1~5 · 0:00' form (LEMON) maps bars like the '1–8마디 · 0:01' form (YOU)."""
+    import io
+    import zipfile
+
+    def pick(page, files):
+        if page.locator("#tpjson").count():
+            page.set_input_files("#tpjson", files=files)
+        else:
+            page.click("[data-tp=sheet]")
+            page.wait_for_timeout(150)
+            page.set_input_files("#tpjson2", files=files)
+
+    def jbuf(name, data):
+        return [{"name": name, "mimeType": "application/json", "buffer": json.dumps(data).encode("utf-8")}]
+
+    def zbuf(name, entries):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for n, t in entries:
+                z.writestr(n, t if isinstance(t, str) else json.dumps(t))
+        return [{"name": name, "mimeType": "application/zip", "buffer": buf.getvalue()}]
+
+    def fresh(rig):
+        ctx = browser.new_context(**kw)
+        page = ctx.new_page()
+        page.set_default_timeout(8000)
+        errs = []
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.goto(URL)
+        go(page, "#tab--" + rig)
+        page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+        return ctx, page, errs
+
+    def msg_now(page):
+        return page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+
+    def load(page, files, bars):
+        pick(page, files)
+        try:
+            page.wait_for_function("n => document.querySelectorAll('.tp-m').length === n", arg=bars, timeout=6000)
+        except Exception:
+            pass
+        page.wait_for_timeout(400)
+
+    def time_line(page):
+        # the settings sheet names the clock the tab plays on: "마디별 시각" (timeline) or "고정 템포" (tempo grid)
+        page.click("[data-tp=sheet]")
+        page.wait_for_timeout(150)
+        t = page.inner_text("#sheet")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        return "timeline" if "시간 마디별 시각" in t else ("grid" if "시간 고정 템포" in t else "?")
+
+    def scene_at(page, mi):
+        page.click("[data-tp=seek][data-a='%d']" % mi)
+        page.wait_for_timeout(250)
+        return (page.inner_text("#tpscene") if page.locator("#tpscene").count() else ""), page.inner_text("#tppos")
+
+    def plain_bars(sections, fret):
+        # one bar a (measure, section): four quarter notes on string 6
+        return [{"measure": no, "section": sec, "events": [{"duration_eighths": 2, "notes": [{"string": 6, "fret": fret}]} for _ in range(4)]}
+                for no, sec in sections]
+
+    # ---- w19_xml_bodies (T07): two parts named, one body (or an empty one) for a JSON of two tracks
+    ctx, page, errs = fresh("YOU")
+    full = tab_sample_xml()
+    p2 = full.index('<part id="P2">')
+    for label, xml in (("one body", full[:p2] + "</score-partwise>"), ("an empty second body", full[:p2] + '<part id="P2"></part></score-partwise>')):
+        load(page, zbuf("b.zip", [("s/sample_v0.2.0.json", tab_sample()), ("s/sample_v0.2.0.musicxml", xml)]), 8)
+        page.wait_for_timeout(1500)
+        msg = msg_now(page)
+        ok(page.locator("#tpat").count() == 0 and page.locator(".tp-m").count() == 8 and "악보에 파트 본문이 모자람 (JSON 2, 악보 1)" in msg,
+           "W19 GPT3 T07 two parts named, %s: the score is not drawn, the simple tab and the reason (%r)" % (label, msg[:200]))
+
+    def two_staff(data):
+        # a notation + TAB export: staves 1 and 2 in each part, every note once a staff (staff 2 after a <backup>)
+        tuning = "".join('<staff-tuning line="%d"><tuning-step>%s</tuning-step><tuning-octave>%d</tuning-octave></staff-tuning>' % (i + 1, st, o)
+                         for i, (st, o) in enumerate([("E", 2), ("A", 2), ("D", 3), ("G", 3), ("B", 3), ("E", 4)]))
+
+        def staff(m, sn, voice):
+            return "".join('<note><pitch><step>E</step><octave>2</octave></pitch><duration>2</duration><voice>%d</voice><type>quarter</type><staff>%d</staff>%s</note>'
+                           % (voice, sn, '<notations><technical><string>6</string><fret>%d</fret></technical></notations>' % e["notes"][0]["fret"] if sn == 2 else "")
+                           for e in m["events"])
+
+        def part(pid, bars):
+            out = []
+            for i, m in enumerate(bars):
+                attrs = ('<attributes><divisions>2</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves>'
+                         '<clef number="1"><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef>'
+                         '<clef number="2"><sign>TAB</sign><line>5</line></clef><staff-details number="2"><staff-lines>6</staff-lines>%s</staff-details></attributes>'
+                         '<sound tempo="120"/>' % tuning) if i == 0 else ""
+                out.append('<measure number="%d">%s%s<backup><duration>8</duration></backup>%s</measure>' % (i + 1, attrs, staff(m, 1, 1), staff(m, 2, 5)))
+            return '<part id="%s">%s</part>' % (pid, "".join(out))
+        return ('<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list>'
+                '<score-part id="P1"><part-name>Lead Guitar</part-name></score-part><score-part id="P2"><part-name>Rhythm Guitar</part-name></score-part>'
+                '</part-list>' + part("P1", data["tracks"]["Lead"]) + part("P2", data["tracks"]["Rhythm"]) + '</score-partwise>')
+
+    for label, xml in (("a normal two-part score", full), ("a two-staff score", two_staff(tab_sample()))):
+        pick(page, zbuf("g.zip", [("s/sample_v0.2.0.json", tab_sample()), ("s/sample_v0.2.0.musicxml", xml)]))
+        try:
+            page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface > *').length > 0", timeout=15000)
+        except Exception:
+            pass
+        page.wait_for_timeout(500)
+        msg = msg_now(page)
+        ok(page.locator("#tpat .at-surface > *").count() > 0 and "모자람" not in msg and "맞지 않아" not in msg, "W19 GPT3 T07 %s is still drawn (%r)" % (label, msg[:200]))
+    ok(not errs, "W19 GPT3 T07 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- w19_timeline_validate (T08): bar start times out of common sense play on the tempo grid, with one note
+    ctx, page, errs = fresh("YOU")
+    NOTE = "마디별 시각을 쓰지 않음"
+    for label, field, val, want in (("first bar at -100 s", "measure_start_seconds", [-100 + 2 * i for i in range(8)], "-100초"),
+                                    ("a bar at 700000 s", "measure_start_seconds", [0, 2, 4, 700000, 700002, 700004, 700006, 700008], "0.2~30초"),
+                                    ("the reviewer's start_sec -100 and 700000", "start_sec", [-100, 700000, 700002, 700004, 700006, 700008, 700010, 700012], "-100초"),
+                                    ("a bar of 0.1 s", "measure_start_seconds", [0, 0.1, 2.1, 4.1, 6.1, 8.1, 10.1, 12.1], "0.2~30초"),
+                                    ("a bar going back in time", "measure_start_seconds", [0, 2, 4, 3, 6, 8, 10, 12], "0.2~30초"),
+                                    ("bars ending before 0 s", "measure_start_seconds", [-10 + 0.25 * i for i in range(8)], "0초보다 앞")):
+        d = tab_sample()
+        if field == "start_sec":
+            for i, m in enumerate(d["tracks"]["Lead"]):
+                m["start_sec"] = val[i]
+        else:
+            d[field] = val
+        load(page, jbuf("tl.json", d), 8)
+        msg = msg_now(page)
+        ok(page.locator(".tp-m").count() == 8 and "채보를 쓸 수 없음" not in msg and msg.count(NOTE) == 1 and want in msg and "고정 템포로 재생" in msg,
+           "W19 GPT3 T08 %s: the file loads, one note (%r)" % (label, msg[:200]))
+        ok(time_line(page) == "grid", "W19 GPT3 T08 %s: plays on the tempo grid" % label)
+    # rubato (0.8-3 s a bar) and a pickup bar (half a second, starting at -0.5 s) keep the bar timeline, no note
+    rub = tab_sample(); rub["measure_start_seconds"] = [0, 0.8, 3.8, 5.0, 8.0, 9.5, 10.3, 13.3]
+    pk = tab_sample()
+    for k in pk["tracks"]:
+        for i, m in enumerate(pk["tracks"][k]):
+            m["measure"] = i
+        pk["tracks"][k][0]["events"] = pk["tracks"][k][0]["events"][:1]
+    pk["measure_start_seconds"] = [-0.5, 0, 2, 4, 6, 8, 10, 12]
+    for label, d in (("rubato", rub), ("a pickup bar", pk)):
+        load(page, jbuf("ok.json", d), 8)
+        msg = msg_now(page)
+        ok(page.locator(".tp-m").count() == 8 and NOTE not in msg and "채보를 쓸 수 없음" not in msg, "W19 GPT3 T08 %s: no note (%r)" % (label, msg[:200]))
+        ok(time_line(page) == "timeline", "W19 GPT3 T08 %s keeps the bar timeline" % label)
+    ok(not errs, "W19 GPT3 T08 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- w19_preserve_sub (T09) on YOU's real layout: the transcription (v0.1.9) has one Interlude for bars 55-70, the
+    # song has two sections there (간주 앞 55–62 A1 CLEAN, 간주 뒤 63–70 A2 DRIVE): only the bar ranges split them
+    you_secs = [("Verse", 1, 8), ("Pre-Chorus", 9, 16), ("Chorus", 17, 28), ("Verse 2", 29, 36), ("Pre-Chorus 2", 37, 44), ("Chorus 2", 45, 54),
+                ("Interlude", 55, 70), ("Solo", 71, 78), ("Hook", 79, 96)]
+    lay = [(no, s) for s, a, b in you_secs for no in range(a, b + 1)]
+    you = {"tempo_bpm": 110, "time_signature": [4, 4], "tracks": {"Lead": plain_bars(lay, 7), "Rhythm": plain_bars(lay, 0)}}
+    ctx, page, errs = fresh("YOU")
+    load(page, jbuf("you.json", you), 96)
+    s55, s63 = scene_at(page, 54)[0], scene_at(page, 62)
+    ok("간주 앞" in s55 and "A1 CLEAN" in s55 and "간주 뒤" in s63[0] and "A2 DRIVE" in s63[0] and s63[1].startswith("63/96"),
+       "W19 GPT3 sub YOU's '1–8마디 · 0:01' bar ranges place the Scene line (bar 55 %r, bar 63 %r)" % (s55, s63))
+    song = page.evaluate("() => window.FLEXAPP.RIG.YOU.perform.sections.map(x => [x.sub || null, x.roman || null])")
+    go(page, "#rig--YOU--cue")
+    page.locator('[data-secedit="0"]').click()
+    page.fill("#se-name", "벌스 하나")
+    page.locator("[data-secsave]").click()
+    page.wait_for_timeout(150)
+    st = page.evaluate("() => (window.FLEXAPP.REC().perf.YOU || {s: []}).s.map(x => [x.name, x.sub || null, x.roman || null])")
+    ok(len(st) == 10 and st[0] == ["벌스 하나", "1–8마디 · 0:01", "I | v | IV | iv"] and [x[1:] for x in st] == song,
+       "W19 GPT3 T09 renamed section keeps its bar range and Roman numerals, the others too (%s)" % st[:2])
+    row = page.inner_text(".secs li >> nth=0")
+    ok("벌스 하나" in row and "1–8마디 · 0:01" in row, "W19 GPT3 T09 the play order row shows the kept bar range (%r)" % row)
+    go(page, "#tab--YOU")
+    try:
+        page.wait_for_function("() => document.querySelectorAll('.tp-m').length === 96", timeout=6000)
+    except Exception:
+        pass
+    page.wait_for_timeout(300)
+    a1, a63 = scene_at(page, 0)[0], scene_at(page, 62)[0]
+    ok("벌스 하나" in a1 and "A1 CLEAN" in a1 and "간주 뒤" in a63 and "A2 DRIVE" in a63,
+       "W19 GPT3 T09 after the rename the Scene line keeps its bars (bar 1 %r, bar 63 %r)" % (a1, a63))
+    ok(not errs, "W19 GPT3 T09 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- w14_perf_migrate (T10): import, then the stored record read back on reload, keep sub and roman
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    long_roman = "I V vi IV | " * 40
+    rec = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {}, "prac": {}, "ts": {},
+           "perf": {"YOU": {"t": "2099-01-01 00:00:00", "s": [{"name": "Verse", "scene": "A1 CLEAN", "sub": "1–8마디 · 0:01", "roman": "I | v | IV | iv"},
+                                                             {"name": "Long", "scene": "A2 DRIVE", "sub": "m9~16 · 0:18", "roman": long_roman},
+                                                             {"name": "Odd", "scene": "A2 DRIVE", "sub": 17, "roman": ["I"]}]}}}
+    go(page, "#diag--records")
+    page.fill("#importbox", json.dumps({"app": "flexrig", "schema": "flexrig-records/3", "data": rec}, ensure_ascii=False))
+    page.locator("[data-importtxt]").click()
+    page.wait_for_timeout(150)
+    want = [["1–8마디 · 0:01", "I | v | IV | iv"], ["m9~16 · 0:18", long_roman[:300]], [None, None]]
+    got = page.evaluate("() => ((window.FLEXAPP.REC().perf.YOU || {}).s || []).map(x => [x.sub === undefined ? null : x.sub, x.roman === undefined ? null : x.roman])")
+    ok(got == want, "W19 GPT3 T10 an imported record keeps sub and roman (strings, 300 characters), drops other types (%s)" % [g[:1] for g in got])
+    page.reload()
+    page.wait_for_timeout(300)
+    got = page.evaluate("() => ((window.FLEXAPP.REC().perf.YOU || {}).s || []).map(x => [x.sub === undefined ? null : x.sub, x.roman === undefined ? null : x.roman])")
+    ok(got == want, "W19 GPT3 T10 the stored record read back on reload keeps them (%s)" % [g[:1] for g in got])
+    ok(not errs, "W19 GPT3 T10 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- w19_sub_format: LEMON writes its bar ranges as 'm1~5 · 0:00'. A transcription whose sections do not match the
+    # song's in number (the two bridge sections as one) gets a Scene line only from those ranges
+    ctx, page, errs = fresh("LEMON")
+    page_secs = page.evaluate("() => window.FLEXAPP.RIG.LEMON.perform.sections.map(x => [x.name, x.scene, x.sub])")
+    secs = []
+    for j, (nm, sc, sub) in enumerate(page_secs):
+        a, b = [int(x) for x in sub.split(" ")[0][1:].split("~")]
+        secs += [(no, "Bridge" if j in (9, 10) else "S%d" % j) for no in range(a, b + 1)]
+    lemon = {"tempo_bpm": 120, "time_signature": [4, 4], "tracks": {"Lead": plain_bars(secs, 5)}}
+    ok(len(secs) == 92 and page_secs[0][2].startswith("m1~5"), "W19 GPT3 sub LEMON's section notes are in the 'm1~5 · 0:00' form (%r)" % page_secs[0][2])
+    load(page, jbuf("lemon.json", lemon), 92)
+    b1, b60, b68 = scene_at(page, 0)[0], scene_at(page, 59)[0], scene_at(page, 67)[0]
+    ok("인트로" in b1 and "A1 ARP" in b1 and "브리지 앞" in b60 and "A2 LEAD" in b60 and "브리지 솔로" in b68 and "A3 SOLO" in b68,
+       "W19 GPT3 sub LEMON's 'm1~5' bar ranges place the Scene line (bar 1 %r, bar 60 %r, bar 68 %r)" % (b1, b60, b68))
+    ok(not errs, "W19 GPT3 sub page errors: %s" % errs[:3])
     ctx.close()
 
 
