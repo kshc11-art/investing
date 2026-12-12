@@ -26,7 +26,7 @@
 
 - 다음: v0.25.1 실기 반영 (H-41·H-43 결과) · v0.26.0 블록 사이에 넣기, 'Scene만 다른 값' 자동(같은 블록 하나 더), Scene 이름 옮기기 (`UserFootSwitchText`, H-44 뒤) · v0.27.0 매뉴얼 전체를 같은 컨셉으로 + 탭 재편
 - 사용자가 할 일: 폰에서 ≡ → Userscripts → 업데이트 확인 (리모컨 v0.25.0)
-- 시험: (전체 실행 뒤 적음)
+- 시험: run_tests.py 107/107 PASS (같은 이름 함수 빌드 오류 T10 +1), test_web.py Chromium 4262 assertions 0 failed (새 묶음 W41 remote 81·t1 35·t2 47·t3 42·t4 14·fix 37, W38 gpt4 45·save_review 8, W40 gpt4 81·fix 56) · GPT 반례 스크립트 v0.4.0 52/52, v0.3.0 32/32 · WebKit은 이 환경에 설치되지 않음 · 기기 실기는 하지 않음
 
 ## v0.24.1: 2026-12-12 (앱에서 리모컨 열기 · GPT v0.24.0 검토 v0.3.0)
 
