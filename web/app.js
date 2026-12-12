@@ -535,7 +535,38 @@
     function p2(n) { return (n < 10 ? '0' : '') + n; }
     return isNaN(d.getTime()) ? String(t).slice(0, 10) : d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   }
-  function remoteRow() { return '<div class="row" style="margin:0 0 10px"><a class="btn pri" href="' + REMOTEURL + '">리모컨 열기</a><a class="btn" href="#remote">설정 방법</a></div>'; }
+  // v0.24.1 (plan A2): Userscripts runs only in the Safari app. A link tapped in the manual opened from its home-screen
+  // icon or inside another app opens a window with X at the top left (not Safari): the device's 404 shows, the remote
+  // does not. x-safari-http:// asks iOS to hand the address to Safari (no Apple document, H-16), so the ways that work
+  // anywhere come in words first: the compass button of that window and the copied address.
+  var SAFARIURL = 'x-safari-' + REMOTEURL;
+  function isIOS() { var u = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); }
+  function remSafari(pri) { return isIOS() ? '<a class="btn' + (pri ? ' pri' : '') + '" href="' + SAFARIURL + '">Safari로 열기</a>' : ''; }
+  // 주소 복사 answer and the address field it falls back to (hidden until the Clipboard API is missing or refuses)
+  function remCopyBtn() { return '<button type="button" class="btn" data-remaddr="1">주소 복사</button>'; }
+  function remAddr() { return '<p class="small remmsg" role="status"></p><input class="remaddr" type="text" readonly hidden value="' + REMOTEURL + '" aria-label="기기 주소">'; }
+  function remoteRow() {
+    // from the home-screen icon (navigator.standalone) a plain link opens the X window, so Safari로 열기 leads there
+    var app = isIOS() && navigator.standalone === true, open = '<a class="btn' + (app ? '' : ' pri') + '" href="' + REMOTEURL + '">리모컨 열기</a>';
+    return '<div class="remgo"><div class="row">' + (app ? remSafari(true) + open : open + remSafari(false)) + remCopyBtn() + '<a class="btn" href="#remote">설정 방법</a></div>' + remAddr() +
+      '<p class="small mut">X 단추가 있는 창에서는 리모컨이 안 뜸 · <span class="nowrap">오른쪽 아래 나침반 단추로</span> Safari에서 열기</p></div>';
+  }
+  function remCopy(box) {
+    var f = box && $('.remaddr', box), m = box && $('.remmsg', box);
+    if (!f) return;
+    function say(x) { if (m) m.textContent = x; }
+    function done() { f.hidden = true; say('복사함 · Safari 주소창에 붙여넣기'); }
+    // the old way: a selected field and execCommand; when that fails too the field stays up, selected, to hold and copy
+    function field() {
+      var c = false;
+      f.hidden = false;
+      try { f.removeAttribute('readonly'); f.focus(); f.select(); f.setSelectionRange(0, f.value.length); c = document.execCommand('copy'); } catch (e) { c = false; }
+      f.setAttribute('readonly', '');
+      if (c) done(); else say('자동 복사 안 됨 · 아래 칸을 길게 눌러 복사');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(REMOTEURL).then(done, field);
+    else field();
+  }
   // moved from home in v0.24.0: the next first-use tutorial (top of 레슨) and the quick settings
   function nextCue() {
     var next = D.tutorials.tutorials.filter(function (t) { return t.cat === 'first' && !(REC.tut[t.id] && REC.tut[t.id].st === 'done'); })[0];
@@ -590,7 +621,6 @@
     var seen = Object.keys(REC.ts).filter(function (k) { var f = k.slice(4), v = REC.env[f]; return k.indexOf('env.') === 0 && f !== 'conn' && v && v !== '미확인'; })
       .map(function (k) { return REC.ts[k]; }).sort().pop() || '';
     var real = '<section class="card" aria-labelledby="real-t"><h3 id="real-t">실제 기기</h3><p>기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함</p>' + remoteRow() +
-      '<p class="small mut">홈 화면 아이콘으로 연 매뉴얼에서는 리모컨이 안 뜰 수 있음 · Safari에서 열기</p>' +
       // one line for the record state, so the task tiles start on the first screen
       '<p class="small mut">마지막 내가 확인: ' + (seen ? esc(localDay(seen)) : '없음') +
       (pend.length ? ' · <a href="' + H('diag', 'checks') + '">먼저 확인할 것 ' + pend.length + '</a>' : '') + '</p></section>';
@@ -7476,12 +7506,23 @@
     return '<p><a href="#rig">‹ Rig 목록</a></p><h2>폰 리모컨 <span class="mut small">아이폰 · Wi-Fi</span></h2>' +
       '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
       '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 실기 H-16)') + '</p>' +
+      // v0.24.1 (plan A2): the window with X is not Safari, so the remote does not run there; then a new remote version
+      // (fixes reach the phone only when its script is fetched again)
+      '<div class="card"><h3>앱 안에서 열었을 때</h3>' +
+      '<p class="small">홈 화면 아이콘으로 연 매뉴얼이나 다른 앱 안에서 링크를 누르면 왼쪽 위에 <b>X</b> 단추가 있는 창이 뜸 · 이 창은 Safari가 아니라서 리모컨(Userscripts)이 돌지 않고 404 글자만 보임 (스크립트 고장 아님)</p><ol class="snd-ol">' +
+      '<li>그 창 오른쪽 아래 <b>나침반</b> 단추 → Safari에서 열림 → 리모컨이 뜸</li>' +
+      '<li>아래 <b>Safari로 열기</b> (아이폰·아이패드에서만 보임 · 안 열리면 3번)</li>' +
+      '<li>아래 <b>주소 복사</b> → Safari 주소창에 붙여넣기</li></ol>' +
+      '<div class="remgo"><div class="row">' + remSafari(true) + remCopyBtn() + '</div>' + remAddr() + '</div></div>' +
+      '<div class="card"><h3>리모컨 새 판 받기</h3><ol class="snd-ol">' +
+      '<li>Safari에서 기기 주소를 연 채 주소창 왼쪽 <b>≡</b> 단추 → <b>Userscripts</b> → <b>업데이트 확인</b></li>' +
+      '<li>새 판이 안 보이면 아래 설정 3번의 설치 링크를 다시 열기</li></ol>' +
+      '<p class="small mut">리모컨 고침은 이 폰의 스크립트를 새로 받아야 들어감 (매뉴얼만 새로 열어서는 안 바뀜)</p></div>' +
       '<div class="card"><h3>한 번만: 설정 (Userscripts)</h3><ol class="snd-ol">' +
       '<li>App Store에서 <b>Userscripts</b> 설치 → 앱을 한 번 열기 (스크립트 폴더는 저절로 정해짐, 옛 판은 Set Userscripts Directory로 지정)</li>' +
       '<li>Safari 주소창 왼쪽 <b>≡</b> 단추 → <b>확장 프로그램 관리</b> → <b>Userscripts</b> 켜기 (또는 설정 → (앱 →) Safari → 확장 프로그램)</li>' +
       '<li>Safari에서 <a href="' + esc(R.url || '') + '">설치 링크</a> 열기 → 주소창 왼쪽 <b>≡</b> 단추 (가가로 보이는 Safari도 있음) → <b>Userscripts</b> → 나온 설치 안내를 눌러 진행 · 권한을 물으면 허용 · 목록에 <b>Flex Rig Remote</b>가 보이면 설치됨</li>' +
-      '<li>Safari 주소창에 <b>http://headrushflexprime.local/api/v1</b> → <b>≡</b> 단추 → Userscripts → 이 웹 사이트 <b>항상 허용</b> · 404 글자 위에 리모컨이 뜨면 끝</li></ol>' +
-      '<p class="small mut">새 판: <b>≡</b> → Userscripts 창의 업데이트 확인 · 안 보이면 설치 링크를 다시 열기</p></div>' +
+      '<li>Safari 주소창에 <b>http://headrushflexprime.local/api/v1</b> → <b>≡</b> 단추 → Userscripts → 이 웹 사이트 <b>항상 허용</b> · 404 글자 위에 리모컨이 뜨면 끝</li></ol></div>' +
       '<div class="card"><h3>매일 쓰기</h3><ol class="snd-ol">' +
       '<li>기기 Wi-Fi 연결 · HeadRush Remote 켜기 · 아이폰은 같은 Wi-Fi (VPN 끔)</li>' +
       '<li>Safari에서 <b>http://headrushflexprime.local/api/v1</b> → 리모컨이 뜸 · 이 주소를 Safari <b>즐겨찾기</b>에 두면 한 번에 · 안 뜨면 <b>headrushflexprime.local</b>(공식 편집기) 오른쪽 아래 <b>리모컨</b> 단추</li>' +
@@ -7489,7 +7530,7 @@
       '<li>둘째 줄: <b>Scene</b> 단추 (A1 CLEAN처럼, • = 지금 Scene) · 누름 → 그 Scene 표: 블록마다 <b>켬·끔·그대로</b>, <b>앰프 A/B</b>, 불러올 프리셋 · TST 복사본에서 바꾸고 <b>부르기</b>로 듣기 → <b>저장</b>해야 기기에 남음 · Scene마다 다른 값은 같은 블록을 빈 칸에 <b>하나 더</b> 넣고 Scene마다 하나만 켬 · Scene 음량은 그 Scene에서만 켜는 EQ·Volume 블록</li>' +
       '<li>곡 Rig에서는 읽기만 → <b>복사본 만들기</b> → 이름 입력 (<b>TST-곡이름</b>이 채워져 있음, TST- 뒤 영문·숫자 20자까지) → 그 복사본이 열림 → 바꾸기 → <b>저장</b> (이 복사본에 덮어씀)</li>' +
       '<li>판을 남기려면 <b>새 이름으로 저장</b> (TST-이름-2가 채워져 있음, 이름은 바꿀 수 있음) → 새 복사본이 열림 · 이전 복사본에는 쓰지 않음 (그대로 남는지는 기기 확인 전) · 다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기</li></ol>' +
-      '<p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · 홈 화면 아이콘(웹 앱)으로 열면 확장이 돌지 않을 수 있음 · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → 아래 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · Rig 바꾸기·스위치를 Scene으로 정하기(Hardware Assign)는 기기에서</p></div>' +
+      '<p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → 아래 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · Rig 바꾸기·스위치를 Scene으로 정하기(Hardware Assign)는 기기에서</p></div>' +
       '<div class="card"><h3>안전</h3><ul class="small">' +
       '<li>곡 Rig 보호: 값·블록·Scene·저장은 이름이 TST-로 시작하는 Rig에서만 · 쓰기 직전마다 지금 Rig를 다시 읽음 (슬라이더를 미는 동안만 2초마다) · 기기에서 Rig를 바꿨거나 읽기에 실패하면 쓰지 않고, 기기를 다시 읽기 전까지 멈춤</li>' +
       '<li>한계: 기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음 · 리모컨으로 고치는 동안 기기·공식 편집기에서 Rig 바꾸지 않기</li>' +
@@ -7656,6 +7697,7 @@
     if (t.hasAttribute('data-aicopy')) { var aw = $('#aiwish'), ar = $('#aireq'); UI.aiWish = aw ? aw.value : ''; ar.value = aiRequest(UI.aiWish.trim()); copyText(ar, function (m) { $('#aicopymsg').textContent = m; }); return; }
     if (t.hasAttribute('data-aicheck')) { var ab = $('#aibox'); aiCheck(ab ? ab.value : ''); return; }
     if (t.hasAttribute('data-remcopy')) { var rw = t.getAttribute('data-remcopy'); copyText($('#rem' + rw), function (m) { var x = $('#remmsg-' + rw); if (x) x.textContent = m; }); return; }
+    if (t.hasAttribute('data-remaddr')) { remCopy(t.closest('.remgo')); return; }
     if (t.hasAttribute('data-aifix')) { copyText($('#aifix'), function (m) { $('#aifixmsg').textContent = m; }); return; }
     if (t.hasAttribute('data-aidel')) {
       var adel = t.getAttribute('data-aidel');

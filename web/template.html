@@ -976,6 +976,14 @@ details.snd>summary::after{margin-left:4px}
 .snd-fs td:first-child{width:3.2em;font:700 15px var(--cond);color:var(--sel)}
 .snd-b .tut-warn{margin:8px 0 0}
 .snd-go{margin:14px 0 6px}
+/* v0.24.1 the way into the remote: two buttons a line, the copy answer and the address field under them */
+.remgo{margin:0 0 10px}
+.remgo .row .btn{flex:1 1 calc(50% - 4px);min-width:0;padding:6px 8px}
+.remgo .remmsg{margin:8px 0 0}.remgo .remmsg:empty{display:none}
+.remgo .remaddr{display:block;width:100%;min-height:44px;margin:8px 0 0;padding:9px 13px;border:0;border-radius:var(--r);background:var(--panel2)}
+.remgo .remaddr[hidden]{display:none}
+.remgo>p.mut{margin:8px 0 0}
+.snd-ol+.remgo{margin:10px 0 0}
 .tp-dev{display:flex;align-items:center;gap:12px;margin:18px 0 0;padding:12px 14px;border-radius:var(--r);background:var(--panel2);color:var(--ink);text-decoration:none;min-height:56px}
 .tp-dev svg{flex:none;width:22px;height:22px;color:var(--sel)}
 /* parameter list (v0.7.0): name and value on one line, meaning under it, details in the block sheet */
