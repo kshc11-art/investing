@@ -513,6 +513,8 @@ def check_settings(sts, tag, spec, pspecs, dbl, r):
 
 
 def check_io(io, r):
+    # Shape only. The web writer (rigPlan, v0.24.1 V07) is stricter on purpose: an io.output entry is never written
+    # to the input node (hand list), and Input Gain / Gate Thrsh must be numbers; no range check on either side.
     if io is None:
         return
     if not isinstance(io, dict) or any(k not in ("input", "output") or not isinstance(v, list) for k, v in io.items()):

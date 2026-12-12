@@ -151,6 +151,8 @@
       var a = v.s.filter(function (x) { return isObj(x) && names.indexOf(x.scene) >= 0; }).slice(0, 60).map(function (x) {
         var y = { scene: x.scene, name: str(x.name).slice(0, 60) || x.scene };
         ['chords', 'pickup', 'play', 'pedal', 'src'].forEach(function (f) { if (x[f]) y[f] = str(x[f]).slice(0, 300); });
+        // the bar range note ("1–8마디 · 0:01") the tab's Scene line reads and the Roman numerals travel with the section (T10)
+        ['sub', 'roman'].forEach(function (f) { if (typeof x[f] === 'string' && x[f]) y[f] = x[f].slice(0, 300); });
         return y;
       });
       bad += v.s.length - a.length;
@@ -535,7 +537,38 @@
     function p2(n) { return (n < 10 ? '0' : '') + n; }
     return isNaN(d.getTime()) ? String(t).slice(0, 10) : d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   }
-  function remoteRow() { return '<div class="row" style="margin:0 0 10px"><a class="btn pri" href="' + REMOTEURL + '">리모컨 열기</a><a class="btn" href="#remote">설정 방법</a></div>'; }
+  // v0.24.1 (plan A2): Userscripts runs only in the Safari app. A link tapped in the manual opened from its home-screen
+  // icon or inside another app opens a window with X at the top left (not Safari): the device's 404 shows, the remote
+  // does not. x-safari-http:// asks iOS to hand the address to Safari (no Apple document, H-16), so the ways that work
+  // anywhere come in words first: the compass button of that window and the copied address.
+  var SAFARIURL = 'x-safari-' + REMOTEURL;
+  function isIOS() { var u = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); }
+  function remSafari(pri) { return isIOS() ? '<a class="btn' + (pri ? ' pri' : '') + '" href="' + SAFARIURL + '">Safari로 열기</a>' : ''; }
+  // 주소 복사 answer and the address field it falls back to (hidden until the Clipboard API is missing or refuses)
+  function remCopyBtn() { return '<button type="button" class="btn" data-remaddr="1">주소 복사</button>'; }
+  function remAddr() { return '<p class="small remmsg" role="status"></p><input class="remaddr" type="text" readonly hidden value="' + REMOTEURL + '" aria-label="기기 주소">'; }
+  function remoteRow() {
+    // from the home-screen icon (navigator.standalone) a plain link opens the X window, so Safari로 열기 leads there
+    var app = isIOS() && navigator.standalone === true, open = '<a class="btn' + (app ? '' : ' pri') + '" href="' + REMOTEURL + '">리모컨 열기</a>';
+    return '<div class="remgo"><div class="row">' + (app ? remSafari(true) + open : open + remSafari(false)) + remCopyBtn() + '<a class="btn" href="#remote">설정 방법</a></div>' + remAddr() +
+      '<p class="small mut">X 단추가 있는 창에서는 리모컨이 안 뜸 · <span class="nowrap">오른쪽 아래 나침반 단추로</span> Safari에서 열기</p></div>';
+  }
+  function remCopy(box) {
+    var f = box && $('.remaddr', box), m = box && $('.remmsg', box);
+    if (!f) return;
+    function say(x) { if (m) m.textContent = x; }
+    function done() { f.hidden = true; say('복사함 · Safari 주소창에 붙여넣기'); }
+    // the old way: a selected field and execCommand; when that fails too the field stays up, selected, to hold and copy
+    function field() {
+      var c = false;
+      f.hidden = false;
+      try { f.removeAttribute('readonly'); f.focus(); f.select(); f.setSelectionRange(0, f.value.length); c = document.execCommand('copy'); } catch (e) { c = false; }
+      f.setAttribute('readonly', '');
+      if (c) done(); else say('자동 복사 안 됨 · 아래 칸을 길게 눌러 복사');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(REMOTEURL).then(done, field);
+    else field();
+  }
   // moved from home in v0.24.0: the next first-use tutorial (top of 레슨) and the quick settings
   function nextCue() {
     var next = D.tutorials.tutorials.filter(function (t) { return t.cat === 'first' && !(REC.tut[t.id] && REC.tut[t.id].st === 'done'); })[0];
@@ -590,7 +623,6 @@
     var seen = Object.keys(REC.ts).filter(function (k) { var f = k.slice(4), v = REC.env[f]; return k.indexOf('env.') === 0 && f !== 'conn' && v && v !== '미확인'; })
       .map(function (k) { return REC.ts[k]; }).sort().pop() || '';
     var real = '<section class="card" aria-labelledby="real-t"><h3 id="real-t">실제 기기</h3><p>기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함</p>' + remoteRow() +
-      '<p class="small mut">홈 화면 아이콘으로 연 매뉴얼에서는 리모컨이 안 뜰 수 있음 · Safari에서 열기</p>' +
       // one line for the record state, so the task tiles start on the first screen
       '<p class="small mut">마지막 내가 확인: ' + (seen ? esc(localDay(seen)) : '없음') +
       (pend.length ? ' · <a href="' + H('diag', 'checks') + '">먼저 확인할 것 ' + pend.length + '</a>' : '') + '</p></section>';
@@ -2412,8 +2444,15 @@
     if (v.cab !== undefined) name = v.cab ? b.block + ': ' + v.cab : b.block + ' ' + side + ': 캐비닛 미설정';
     if (v.mic !== undefined) sub.push(v.mic ? 'Mic ' + v.mic : 'Mic ' + side + ' 미설정');
     if (b.doubling) sub.unshift('Doubling ' + side);
-    if (b.preset) sub.push('프리셋 ' + b.preset);
+    if (b.preset) sub.push('프리셋 ' + presetLine(b));
     return { name: name, sub: sub.join(', '), view: v };
+  }
+  // review round 3 #6.2: the preset name with the values this block changes (YOU 8: 'LEAD+3 (변경: Gain 1)', not the
+  // preset's Gain 3), in the words of the start values line (tools/build.py start_values)
+  function blockVal(b, k) { var p = ((b.sides.A || {}).params || []).concat((b.sides.B || {}).params || []).filter(function (x) { return x.key === k; })[0]; return p ? p.value : null; }
+  function presetLine(b) {
+    var ch = (b.overrides || []).map(function (k) { return k + ' ' + fv(blockVal(b, k)); });
+    return b.preset + (ch.length ? ' (변경: ' + ch.join(', ') + ')' : '');
   }
   function tile(r, b, sc) {
     var st = stateOf(b, sc), side = sideOf(b, sc), rs = resolve(b, side);
@@ -2479,7 +2518,7 @@
     var html = '<dl class="kv"><dt>역할</dt><dd>' + linkify(b.role || '—') + '</dd><dt>제어</dt><dd>' + esc(b.ctlLabel) + '</dd>' +
       (b.note ? '<dt>메모</dt><dd>' + linkify(b.note) + '</dd>' : '') +
       (b.insp ? '<dt>원본 장비</dt><dd>' + esc(b.insp) + '</dd>' : '') +
-      (b.preset ? '<dt>블록 프리셋</dt><dd>' + esc(b.preset) + (b.overrides.length ? ' (변경: ' + esc(b.overrides.join(', ')) + ')' : '') + '</dd>' : '') +
+      (b.preset ? '<dt>블록 프리셋</dt><dd>' + esc(presetLine(b)) + '</dd>' : '') +
       (b.dep ? '<dt>외부 파일</dt><dd>' + esc(b.dep) + '</dd>' : '') + '<dt>시작값</dt><dd class="small">' + esc(b.start) + '</dd></dl>' +
       (b.doubling ? '<div class="seg">' + sides.map(function (s) { return '<button type="button" data-sheetside="' + s + '" aria-pressed="' + (s === side) + '">' + s + (s === side ? ' (이 Scene)' : '') + '</button>'; }).join('') + '</div>' : '') +
       sides.map(function (s) { return '<div data-sidepane="' + s + '"' + (s !== side ? ' hidden' : '') + '>' + paramTable(b.sides[s], b, true) + '</div>'; }).join('') +
@@ -4923,7 +4962,8 @@
   function tcRange(b, k) { var cb = rfBlock(b.block || ''), p = cb && cb.spec.p.filter(function (x) { return x[0] === k; })[0]; return p && p[2] != null && p[3] != null ? [Math.min(p[2], p[3]), Math.max(p[2], p[3])] : null; }
   // external review A04: '-' (No Change) keeps the previous scene's state, so it is neither on nor off: a block kept in
   // the chosen scene gets no candidate (named in a note), a scene that keeps it is listed as uncertain. Round 2 #7: the
-  // note names a kept block only when it costs a candidate, found by a second pass that counts the kept blocks as on
+  // note names a kept block only when it costs a candidate, found by a second pass that counts the kept blocks as on.
+  // Round 3 A06: a kept Stereo Doubler is never offered on (only an explicit X is); tcCand1 says so in its own note
   function tcCands(r) {
     var d = tcDesign(r), R = TC.res, sc = TC.sc;
     if (!d || !R || !d.scenes || !d.scenes[sc]) return { c: [], tips: [] };
@@ -4995,10 +5035,12 @@
       var rv = blk(/Reverb|Verb|Hall|Room|Spring|Plate|Echo|Delay/).filter(function (b) { return typeof tcVal(b, 'Mix') === 'number'; }).pop();
       if (rv) add(rv, 'Mix', tcVal(rv, 'Mix'), z.tail.d < 0 ? 5 : -5, z.tail.d < 0 ? '원곡 잔향이 김' : '원곡 잔향이 짧음');
     }
-    // stereo → Stereo Doubler: off in this scene → on; on → Width
+    // stereo → Stereo Doubler: X in this scene → on; O → Width. Review round 3 A06: kept (-) in this scene it may be on
+    // or off, so a wider original gives no candidate in either pass, only a note (tcCands adds no second one)
     if (z.width && z.width.big) {
       var sd = blk(/Stereo Doubler|Doubler/, true)[0];
-      if (sd && !on(sd) && z.width.d > 0) out.push({ kind: 'scene', slot: sd.slot, block: sd.block, scene: sc, from: d.scenes[sc][String(sd.slot)] || '-', to: 'O', why: '원곡이 ' + tcDb(z.width.d) + ' 넓음: 이 Scene에서 켜기', also: [] });
+      if (sd && kept(sd, sc) && z.width.d > 0) tips.push('유지(-)라 이 Scene에서 켜짐을 모름: ' + sd.slot + ' ' + sd.block + ' · 원곡이 ' + tcDb(z.width.d) + ' 넓음 → 기기에서 꺼져 있으면 켜기, 켜져 있으면 Width 올리기');
+      else if (sd && !on(sd) && z.width.d > 0) out.push({ kind: 'scene', slot: sd.slot, block: sd.block, scene: sc, from: 'X', to: 'O', why: '원곡이 ' + tcDb(z.width.d) + ' 넓음: 이 Scene에서 켜기', also: [] });
       else if (sd && on(sd)) add(sd, 'Width', tcVal(sd, 'Width'), z.width.d > 0 ? 10 : -10, z.width.d > 0 ? '원곡이 넓음' : '내 소리가 넓음');
       else if (!sd) tips.push('원곡이 넓음: 이 Rig에는 Stereo Doubler가 없음');
     }
@@ -5658,8 +5700,9 @@
       (i >= 0 ? '<button type="button" class="btn" data-secmove="' + i + ':-1"' + (i === 0 ? ' disabled' : '') + '>위로</button><button type="button" class="btn" data-secmove="' + i + ':1"' + (i === pf.sections.length - 1 ? ' disabled' : '') + '>아래로</button><button type="button" class="btn warn" data-secdel="' + i + '">삭제</button>' : '') + '</div>';
     openSheet(i >= 0 ? (i + 1) + '번 구간 고치기' : '구간 추가', html);
   }
+  // an edited order keeps each section's bar range (sub, read by the tab's Scene line) and Roman numerals (T09)
   function secWrite(r, fn) {
-    var list = perfOf(r).sections.map(function (x) { var y = { name: x.name, scene: x.scene }; ['chords', 'pickup', 'play', 'pedal', 'src'].forEach(function (f) { if (x[f]) y[f] = x[f]; }); return y; });
+    var list = perfOf(r).sections.map(function (x) { var y = { name: x.name, scene: x.scene }; ['chords', 'pickup', 'play', 'pedal', 'src', 'sub', 'roman'].forEach(function (f) { if (x[f]) y[f] = x[f]; }); return y; });
     fn(list);
     REC.perf[r.id] = { t: stamp(), s: list };
     UI.secResetArm = false;
@@ -5937,6 +5980,9 @@
     if (!blank(tu) && !(Array.isArray(tu) && (tu.length === 6 || tu.length === 7) && tu.every(function (x) { return whole(x, 20, 90); }))) return { err: 'tuning_high_to_low_midi는 6 또는 7개 정수(20~90): ' + show(tu) };
     var ns = Array.isArray(tu) && tu.length === 7 ? 7 : 6;
     var e8 = ts ? ts[0] * 8 / ts[1] : 8, n0 = d.tracks[ks[0]].length, odd = [];
+    // v0.24.1: a grid origin that puts the whole song before 0 s cannot be played (the song ends before the audio starts)
+    var bs = 60 / (Number(d.tempo_bpm) || 120) * (ts ? ts[0] * 4 / ts[1] : 4), len = n0 * bs;
+    var orgBad = !blank(org) && org !== '' && Number(org) < 0 && Number(org) + len <= 0;
     ks.forEach(function (k) {
       if (err) return;
       if (d.tracks[k].length > L.bar) { err = k + ' 마디가 너무 많음: ' + d.tracks[k].length + '개 (최대 ' + L.bar + '개)'; return; }
@@ -5983,6 +6029,21 @@
       });
     });
     if (odd.length) warn.push('박자 합이 맞지 않는 마디 ' + odd.length + '개 (예: ' + odd.slice(0, 4).join(', ') + ')');
+    // bar start times (measure_start_seconds, else start_sec on the first track's bars), when every bar has one: a first
+    // bar before -10 s, a bar outside 0.2-30 s (going back included) or a last bar ending by 0 s (the player starts at 0 s)
+    // is not used: tpTL plays on the tempo grid, one note here, the file still loads (rubato and a pickup bar stay inside)
+    var ms = Array.isArray(d.measure_start_seconds) ? d.measure_start_seconds : null, tl = [], tw = '', ti;
+    if (!err) d.tracks[ks[0]].forEach(function (m, i) { var x = ms ? ms[i] : m && m.start_sec; tl.push(num(x, -Infinity, Infinity) ? Number(x) : NaN); });
+    if (tl.length > 1 && tl.every(isFinite)) {
+      if (tl[0] < -10) tw = '첫 마디 시작 ' + Math.round(tl[0] * 100) / 100 + '초, -10초보다 앞';
+      // the first bar may be a short pickup (one 16th at 120 BPM is 0.125 s): over 0.01 s
+      for (ti = 1; !tw && ti < tl.length; ti++) if (!(tl[ti] - tl[ti - 1] >= (ti === 1 ? 0.01 : 0.2) && tl[ti] - tl[ti - 1] <= 30)) tw = ti + '번째 마디 길이 ' + Math.round((tl[ti] - tl[ti - 1]) * 100) / 100 + '초, ' + (ti === 1 ? '0.01' : '0.2') + '~30초 밖';
+      ti = tl.length - 1;
+      if (!tw && !(2 * tl[ti] - tl[ti - 1] > 0)) tw = '마지막 마디가 ' + Math.round((2 * tl[ti] - tl[ti - 1]) * 100) / 100 + '초에 끝남, 0초보다 앞';
+      if (tw) warn.push('마디별 시각을 쓰지 않음 (' + tw + ') · 고정 템포로 재생');
+    }
+    // the grid origin is read only on the tempo grid: a usable bar timeline makes it unused
+    if (!err && orgBad && !(tl.length > 1 && tl.every(isFinite) && !tw)) return { err: '음원 시작 위치가 곡 끝보다 앞: ' + show(org) + '초 (곡 ' + Math.round(len) + '초)' };
     return { err: err, warn: warn };
   }
   // MusicXML belongs to this JSON? part count, bar count of the first part, version in the file names, then the notes
@@ -5999,9 +6060,16 @@
     if (vj && vx && vj[1] !== vx[1]) return '파일 버전이 다름 (JSON ' + vj[1] + ', 악보 ' + vx[1] + ')';
     if (bars && bars !== n) return '마디 수가 다름 (JSON ' + n + ', 악보 ' + bars + ')';
     if (parts < tpTracks(d).length) return '악보에 파트가 모자람 (JSON ' + tpTracks(d).length + ', 악보 ' + parts + ')';
-    var names = [], bodies = [], re = /<part-name[^>]*>([^<]*)<\/part-name>/g, pr = /<part\s[^>]*>([\s\S]*?)<\/part>/g, mm, dif = 0, tot = 0;
+    var names = [], bodies = [], re = /<part-name[^>]*>([^<]*)<\/part-name>/g, pr = /<part\s([^>]*)>([\s\S]*?)<\/part>/g, mm, dif = 0, tot = 0, own = {}, nb = 0;
     while ((mm = re.exec(xml))) names.push(mm[1].toLowerCase());
-    while ((mm = pr.exec(xml))) bodies.push(mm[1]);
+    // T07: a part named in <part-list> needs a body of its own: a <part> with bars or notes (by id: a score-timewise file
+    // writes one <part> a part in every bar)
+    while ((mm = pr.exec(xml))) {
+      var pid = (/\bid\s*=\s*["']([^"']*)["']/.exec(mm[1]) || [])[1], pk = 'p' + (pid === undefined ? '#' + bodies.length : pid);
+      bodies.push(mm[2]);
+      if (/<(measure|note)[\s>]/.test(mm[2]) && !own[pk]) { own[pk] = 1; nb++; }
+    }
+    if (nb < tpTracks(d).length) return '악보에 파트 본문이 모자람 (JSON ' + tpTracks(d).length + ', 악보 ' + nb + ')';
     tpTracks(d).forEach(function (k, ki) {
       var ti = names.findIndex(function (nm) { return nm.indexOf(k.toLowerCase()) >= 0; }), body = bodies[ti >= 0 ? ti : ki];
       if (!body) return;
@@ -6027,11 +6095,19 @@
     var d = TP.data, ts = d.time_signature || [4, 4], bpm = Number(d.tempo_bpm) || 120;
     return { bpm: bpm, ts: ts, e8: ts[0] * 8 / ts[1], bar: 60 / bpm * ts[0] * 4 / ts[1], org: Number((d.original_audio_review || {}).grid_origin_seconds_approx || 0) };
   }
+  // the bar timeline (measure_start_seconds, else start_sec on the first track's bars) when every bar has a time, the
+  // first from -10 s, each bar 0.2-30 s long and the last ending after 0 s (a song wholly before 0 s cannot be reached:
+  // the player starts at 0 s); else the tempo grid (tpCheck0 notes a timeline out of these bounds)
   function tpTL() {
     var d = TP.data, info = tpInfo(), T = d.tracks[tpTracks(d)[0]] || [], n = T.length, st = [], i, arr = Array.isArray(d.measure_start_seconds) ? d.measure_start_seconds : null, ok = n > 1;
     if (TP.tl && TP.tl.d === d) return TP.tl;
-    for (i = 0; i < n; i++) { var v = arr ? Number(arr[i]) : Number(T[i] && T[i].start_sec); if (!isFinite(v) || (i && v <= st[i - 1])) ok = false; st.push(v); }
+    for (i = 0; i < n; i++) {
+      var x = arr ? arr[i] : T[i] && T[i].start_sec, v = typeof x === 'number' || (typeof x === 'string' && x.trim() !== '') ? Number(x) : NaN;
+      if (!isFinite(v) || (i ? !(v - st[i - 1] >= (i === 1 ? 0.01 : 0.2) && v - st[i - 1] <= 30) : v < -10)) ok = false;
+      st.push(v);
+    }
     if (ok) st.push(st[n - 1] + (st[n - 1] - st[n - 2]));
+    if (ok && !(st[n] > 0)) ok = false;
     TP.tl = ok ? { d: d, st: st, n: n, src: 'timeline' } : { d: d, n: n, src: 'grid', org: info.org, bar: info.bar };
     return TP.tl;
   }
@@ -6060,8 +6136,9 @@
     var secs = perfOf(r).sections, key = secs.map(function (x) { return [x.name, x.scene, x.sub || '', x.act].join('\u0001'); }).join('\u0002');
     if (TP.pf && TP.pf.d === TP.data && TP.pf.r === r && TP.pf.key === key) return TP.pf;
     var T = TP.data.tracks[tpTracks(TP.data)[0]], n = T.length, map = null, i;
-    // 1) bar ranges written in the section notes ("1–8마디 · 0:01"), 2) the same number of sections in order
-    var rng = secs.map(function (x) { var m = /^(\d+)\s*[–-]\s*(\d+)/.exec(x.sub || ''); return m ? [Number(m[1]), Number(m[2])] : null; });
+    // 1) bar ranges written in the section notes ("1–8마디 · 0:01", or "m1~5 · 0:00" as LEMON's are), 2) the same number
+    // of sections in order
+    var rng = secs.map(function (x) { var m = /^[mM]?(\d+)\s*[–~-]\s*(\d+)/.exec(x.sub || ''); return m ? [Number(m[1]), Number(m[2])] : null; });
     if (secs.length && rng.every(Boolean)) {
       map = [];
       for (i = 0; i < n; i++) { var me = Number(T[i].measure) || i + 1, k = -1; rng.forEach(function (q, j) { if (me >= q[0] && me <= q[1]) k = j; }); map.push(k); }
@@ -6256,7 +6333,9 @@
         if (TP.pend && TP.pend[id]) { TP.msg = (TP.msg ? TP.msg + ' · ' : '') + TP.pend[id]; delete TP.pend[id]; } // a file read while another song was open
         // a transcription stored by an older version passed looser checks: the same check as an import, else the
         // loader with the reason (the stored file stays until another is put in)
-        var old = j && j.data ? tpCheck(j.data).err : '';
+        var ck = j && j.data ? tpCheck(j.data) : null, old = ck ? ck.err : '';
+        // v0.24.1 review: the timeline note shows again when a stored transcription opens (not only on import)
+        if (ck && !old && ck.warn) ck.warn.forEach(function (w) { if (/^마디별 시각/.test(w) && TP.msg.indexOf(w) < 0) TP.msg = (TP.msg ? TP.msg + ' · ' : '') + w; });
         if (old) { j = null; TP.xml = ''; TP.msg = (TP.msg ? TP.msg + ' · ' : '') + '저장된 채보를 쓸 수 없음: ' + old + ' · 채보 다시 넣기'; }
         if (TP.xml && j && j.data) {
           var bad = tpXmlFits(TP.xml, j.data, j.name, TP.xname);
@@ -6623,7 +6702,8 @@
     var inPre = TP.preUntil !== null && TP.preUntil !== undefined && t < TP.preUntil - 0.01;
     if (!inPre && TP.preUntil !== null && TP.preUntil !== undefined) TP.preUntil = null;
     if (TP.loop && TP.on && !inPre && (b >= TP.loop[1] || b < TP.loop[0] - 0.02)) { tpSeek(tpTimeAt(TP.loop[0])); b = TP.loop[0]; }
-    if (b >= T.length) { tpPause(); tpSeek(tpTimeAt(0)); tpChrome(); return; }
+    // the end of the song: back to bar 1 once (a song wholly before 0 s would land past the end again: no loop)
+    if (b >= T.length) { tpPause(); if (!TP.ending) { TP.ending = true; try { tpSeek(tpTimeAt(0)); } finally { TP.ending = false; } } tpChrome(); return; }
     // bar starts land on a float a hair below the integer (audio clock steps, rounding): 1/1000 bar of slack
     var mi = Math.max(0, Math.floor(b + 1e-3)), pos = b < -1e-3 ? -1 : Math.max(0, (b - mi) * info.e8);
     tpWavePos(t);
@@ -6949,9 +7029,10 @@
   // ------------------------------------------------------------ send to the device (#send--ID)
   // Target (22 doc, P2): make a .rig here -> iPhone Dropbox folder -> File Browser > Dropbox > Load on the unit.
   // Not possible until one real .rig sample is analysed; until then one compact entry sheet per rig.
-  function presetText(name) {
+  // the preset's own values; one the block changes shows both (YOU 8: 'Gain 3 → 1', review round 3 #6.2)
+  function presetText(name, b) {
     var p = (D.presets || []).filter(function (x) { return x.name === name; })[0];
-    return p ? Object.keys(p.params || {}).map(function (k) { return k + ' ' + fv(p.params[k]); }).join(', ') : '';
+    return p ? Object.keys(p.params || {}).map(function (k) { return k + ' ' + fv(p.params[k]) + (b && (b.overrides || []).indexOf(k) >= 0 ? ' → ' + fv(blockVal(b, k)) : ''); }).join(', ') : '';
   }
   function entryBlocks(r) {
     return r.blocks.map(function (b) {
@@ -6960,7 +7041,7 @@
       var m = one(A);
       if (m) nm += ': ' + m;
       if (B && one(B)) nm += ' / B: ' + one(B);
-      return { slot: b.slot, name: nm, ctl: b.ctlLabel, val: b.start + (b.preset ? ' = ' + presetText(b.preset) : ''), adv: b.advanced };
+      return { slot: b.slot, name: nm, ctl: b.ctlLabel, val: b.start + (b.preset ? ' = ' + presetText(b.preset, b) : ''), adv: b.advanced };
     });
   }
   function entryText(r) {
@@ -7113,8 +7194,14 @@
         if (!sp[m[1]]) { P.manual.push(tag + ': ' + m[0] + ' ' + b[m[0]] + ' → 기기에서 고르기'); return; }
         put(m[1], b[m[0]]);
       });
-      (Array.isArray(b.settings) ? b.settings : []).forEach(function (st) {
-        if (!isObj(st) || st.kind === 'default' || st.value == null) return;
+      (Array.isArray(b.settings) ? b.settings : []).forEach(function (st, si) {
+        // V05: a number or null in the list was skipped without a word (validator E-SETTING); a repo design: by hand
+        if (!isObj(st)) {
+          var s5 = tag + ': settings[' + si + '] = ' + js(st) + ': 객체여야 함';
+          if (repo) P.manual.push(s5 + ' → 이 칸 값은 기기에서 직접'); else P.errors.push(s5);
+          return;
+        }
+        if (st.kind === 'default' || st.value == null) return;
         // an AI answer: a key the catalog lacks, or a label without a key other than the amp Gain, was put on the hand list
         if (!repo && (st.key ? !sp[st.key] : !(st.label === 'Gain' && sp.GainA))) {
           P.errors.push(tag + ': settings ' + (st.key ? '키 ' + st.key + '는 블록 목록에 없음' : (st.label || '?') + ' ' + st.value + ': 내부 키 미확인 (params에 블록 목록 키로)'));
@@ -7170,6 +7257,12 @@
         if (v === '-' && bySlot[q] && !bySlot[q].skip && bySlot[q].control === 'scene') {
           var r2 = 'Scene "' + n + '" 슬롯 ' + q + ': Scene으로 켜고 끄는 블록은 O 또는 X';
           if (repo) P.manual.push(r2 + ' (파일에는 유지 · 기기에서 켬·끔 정하기)'); else P.errors.push(r2);
+        }
+        // E-R6 (V08): an auto-engage block is X in every scene, the pedal switches it on; O was written as On.
+        // "-" stays allowed here (user decision V03; the validator's E-R2 also refuses it). A repo design: by hand
+        if (v === 'O' && bySlot[q] && !bySlot[q].skip && bySlot[q].control === 'auto-engage') {
+          var r6 = 'Scene "' + n + '" 슬롯 ' + q + ': auto-engage 블록은 X 또는 -';
+          if (repo) P.manual.push(r6 + ' (파일에는 O대로 · 기기에서 X로)'); else P.errors.push(r6 + ' (페달을 움직이면 켜짐)');
         }
         if (bySlot[q] && v == null) miss.push(q);
         states.push(bySlot[q] && !bySlot[q].skip ? (v === 'O' ? 1 : (v === 'X' ? 2 : 0)) : 0);
@@ -7228,13 +7321,29 @@
     })());
     patchKids.Rig = rfNode(['PresetName', 'Tempo', 'TempoFromMaster', 'MIDIOut', 'RigCurPedalAB'], { PresetName: rfStr(P.name), Tempo: { type: 0, value: fixed ? tempo.bpm : 120 }, TempoFromMaster: { state: !fixed, type: 1 }, MIDIOut: rfStr('--'), RigCurPedalAB: { state: !!(ex && ex.savedPedal === 'B'), type: 1 } });
     var inK = { PresetName: rfStr('') };
-    var io = isObj(d.io) ? d.io : {};
-    (Array.isArray(io.input) ? io.input : []).concat(Array.isArray(io.output) ? io.output : []).forEach(function (st) {
-      if (!isObj(st) || st.value == null || st.kind === 'default') return;
-      var ik = { 'Input Gain': 'InputGain', 'Gate Thrsh': 'GateThresh' }, k = own(ik, st.label) ? ik[st.label] : null;
-      if (k && typeof st.value === 'number') { inK[k] = { type: 0, value: st.value }; P.guess.push('입력 ' + st.label + ' ' + st.value + ' ' + (st.unit || '') + ' → ' + k + ' [추론]'); }
-      else if (!k && !repo) P.errors.push('입출력 ' + js(st.label) + ': Input Gain·Gate Thrsh만'); // an AI answer: a label the writer cannot place
-      else P.manual.push('입출력 ' + st.label + ' ' + st.value + (st.unit ? ' ' + st.unit : ''));
+    // V06: io given as a list, io.input / io.output not lists and an entry that is not an object were read as left
+    // out (validator E-TOP-TYPE, E-SETTING); io left out stays allowed. A repo design: by hand
+    var io = d.io == null ? {} : d.io, ioBad = function (s, hand) { if (repo) P.manual.push(s + ' → ' + hand); else P.errors.push(s); };
+    if (!isObj(io)) { ioBad('io = ' + js(io) + ': {"input":[…], "output":[…]} 객체여야 함', '입출력 값은 기기에서 직접'); io = {}; }
+    ['input', 'output'].forEach(function (side) {
+      var L = io[side];
+      if (L == null) return;
+      if (!Array.isArray(L)) { ioBad('io.' + side + ' = ' + js(L) + ': 목록이어야 함', '입출력 값은 기기에서 직접'); return; }
+      L.forEach(function (st, i) {
+        var at = 'io.' + side + '[' + i + ']';
+        if (!isObj(st)) { ioBad(at + ' = ' + js(st) + ': 객체여야 함', '기기에서 직접'); return; }
+        if (st.value == null || st.kind === 'default') return;
+        var ik = { 'Input Gain': 'InputGain', 'Gate Thrsh': 'GateThresh' }, k = typeof st.label === 'string' && own(ik, st.label) ? ik[st.label] : null;
+        var hand = '입출력 ' + st.label + ' ' + st.value + (st.unit ? ' ' + st.unit : '');
+        // V07: the output list was mixed into the input list and an output "Input Gain" written to the input node;
+        // the writer has no output key, so an output value only goes by hand
+        if (side === 'output') { if (repo) P.manual.push(hand); else P.errors.push(at + ' ' + js(st.label) + ': 출력 값은 파일에 넣지 못함 (Input Gain·Gate Thrsh는 io.input에)'); return; }
+        // a number only; no range check: the device's Input Gain range has no confirmed source (plan v0.24.1 V07)
+        if (k && typeof st.value === 'number' && isFinite(st.value)) { inK[k] = { type: 0, value: st.value }; P.guess.push('입력 ' + st.label + ' ' + st.value + ' ' + (st.unit || '') + ' → ' + k + ' [추론]'); }
+        else if (k && !repo) P.errors.push(at + ' ' + st.label + ' = ' + js(st.value) + ': 숫자여야 함');
+        else if (!k && !repo) P.errors.push('입출력 ' + js(st.label) + ': Input Gain·Gate Thrsh만'); // an AI answer: a label the writer cannot place
+        else P.manual.push(hand);
+      });
     });
     patchKids.Input = rfNode(['PresetName', 'InputGain', 'GateThresh'], inK);
     patchKids.Output = rfNode(['PresetName'], { PresetName: rfStr('') });
@@ -7297,6 +7406,16 @@
       Pedal1: pedal('Pedal1', peds.A), Pedal2: pedal('Pedal2', peds.B),
       data: { Patch: rfNode(patchOrder, patchKids, true) }, info: { version: RF.format }
     };
+    // E-EXP (V08): an auto-engage block is a target of a pedal in Auto-Engage mode; without one (no expression, another
+    // mode, not in targets) nothing switches it on and it was written without a word. A repo design: by hand
+    var aeT = Object.create(null);
+    if (exMode === 'Auto-Engage') ['A', 'B'].forEach(function (k) { var c = peds[k]; (isObj(c) && Array.isArray(c.targets) ? c.targets : []).forEach(function (t) { if (isObj(t)) aeT[t.slot] = 1; }); });
+    P.blocks.forEach(function (x) {
+      if (x.control !== 'auto-engage' || aeT[x.slot]) return;
+      var t8 = '슬롯 ' + x.slot + ' ' + x.block;
+      if (repo) P.manual.push(t8 + ': auto-engage 블록에 Auto-Engage 페달이 없음 → 기기 Hardware Assign에서 페달 지정');
+      else P.errors.push(t8 + ': auto-engage 블록은 Auto-Engage 페달 대상이어야 함 (expression mode "Auto-Engage", pedals의 targets에 slot ' + x.slot + ')');
+    });
     // nothing the file can hold (every block left for the device) and nothing else wrong: no empty .rig
     if (!P.blocks.length && !P.errors.length) P.errors.push('파일에 넣을 블록이 없음');
     if (P.errors.length) { P.guess.length = g0; return P; }
@@ -7381,7 +7500,9 @@
       '- Scene은 "A1 이름"~"A3 이름", "B1 이름"~"B3 이름" (이름은 영문 대문자 짧게). 블록 slot마다 빠짐없이 "O" 켜짐 · "X" 꺼짐 · "-" 그대로 ("-"는 control "manual"·"auto-engage" 블록만, control 없으면 "scene")',
       '- savedScene = 처음 켜질 Scene, Scene끼리 음량이 비슷하게 (드라이브 Scene에서 Level 조정)',
       '- tempo: {"mode":"Fixed","bpm":숫자} 또는 {"mode":"Current"}',
-      '- 익스프레션 페달을 쓰면 expression: {"mode":"Classic","pedals":{"A":{"targets":[{"slot":번호,"param":"키","heel":0,"toe":100}]}}} (heel·toe는 범위의 %, 페달마다 대상 Classic 1개 · Advanced 4개까지)',
+      '- 익스프레션 페달을 쓰면 expression: {"mode":"Classic","pedals":{"A":{"targets":[{"slot":번호,"param":"키","heel":0,"toe":100}]}}} (heel·toe는 범위의 %, 페달마다 대상 Classic 1개 · Advanced 4개 · Auto-Engage 2개까지)',
+      '- control "auto-engage" 블록 (페달을 움직이면 켜짐): 모든 Scene에서 "X" 또는 "-" ("O" 안 됨) · expression mode "Auto-Engage" 페달의 targets에 넣기 · 그 페달(pedals.A 또는 B)에 offPos ("Toe Up"·"Toe Down"·"Stop")와 offDelay_ms (0~5000) 필수',
+      '- settings·io는 빼도 됨. 쓰면 settings는 객체 목록 [{"label":"화면 이름","key":"목록 키","value":값}], io는 {"input":[{"label":"Input Gain","value":숫자,"unit":"dB"}]} (label은 Input Gain·Gate Thrsh만, output 값은 파일에 못 넣음)',
       '- 기타: Cort 싱글·험버커 / 출력: Yamaha THR-II AUX 또는 헤드폰', '',
       '형식 예',
       JSON.stringify({ schema: 'rigdesign/0.3', rig: 'WARM CLEAN', note: '설계 의도와 연주 팁', path: 'Straight', tempo: { mode: 'Current' }, savedScene: 'A1 CLEAN',
@@ -7402,6 +7523,10 @@
         '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
         (d.note ? '<p class="small">' + esc(d.note) + '</p>' : '') +
         '<div class="card"><h3>기기로 보내기</h3>' + rigFileCard('ai:' + t.id, P) + '</div>' +
+        // v0.24.1: a tone saved before a stricter check cannot make a file now: the text to send back to the AI
+        (P.errors.length ? '<div class="card"><h3>AI에게 고쳐 달라고 하기</h3><p class="small mut">이 톤은 저장한 뒤 검사가 엄격해져 파일로 못 만듦 · 아래 글을 AI에게 보내고 답을 AI 톤 만들기의 2번에 넣기</p>' +
+          '<div class="field"><label for="aifix">AI에게 다시 보낼 글</label><textarea id="aifix" class="entry mono" readonly>' + esc(aiFixText(P.errors, d)) + '</textarea></div>' +
+          '<div class="row"><button type="button" class="btn pri" data-aifix="1">고칠 글 복사</button><span id="aifixmsg" class="small" role="status"></span></div></div>' : '') +
         '<div class="card"><h3>블록</h3><ol class="elist">' + P.blocks.map(function (b) {
           return '<li><div class="el-h"><span class="blk-n">' + b.slot + '</span><span class="grow"><b>' + esc(b.inst) + '</b><span class="small mut">' + esc(b.role) + '</span></span></div><p class="el-v">' +
             esc(Object.keys(b.vals).map(function (k) { var v = b.vals[k]; return k + ' ' + (v.type === 1 ? (v.state ? 'On' : 'Off') : (v.string != null ? v.string : v.value)); }).join(', ') || '기본값') + '</p></li>';
@@ -7423,8 +7548,14 @@
       '<div class="card"><h3>저장한 AI 톤</h3>' + (list.length ? '<ul class="setlist">' + list.map(aiCard).join('') + '</ul>' : '<p class="small mut">아직 없음</p>') +
       (AIMEM && UI.aiNoStore ? '<p class="small">이 브라우저에 저장하지 못함: 이 화면에서만 남음</p>' : '') + '</div>';
   };
+  // the text that asks the AI to fix a design: the problems, and the design itself when it is not in that chat any more
+  function aiFixText(bad, d) {
+    return '이 Rig 설계 JSON에 아래 문제가 있습니다. 앞의 블록 목록 그대로 고쳐서 JSON 전체를 다시 주세요.\n' + bad.map(function (e) { return '- ' + e; }).join('\n') +
+      (d ? '\n\n설계 JSON:\n' + JSON.stringify(d, null, 1) : '');
+  }
   function aiCard(t) {
-    return '<li><a href="' + H('ai', t.id) + '"><span class="grow"><span class="rn">' + esc(t.name) + '</span><span class="who">' + esc((t.d.blocks || []).length + '블록 · ' + Object.keys(t.d.scenes || {}).length + ' Scene · ' + String(t.t || '').slice(0, 10)) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
+    var nb = rigPlan(t.d).errors.length;
+    return '<li><a href="' + H('ai', t.id) + '"><span class="grow"><span class="rn">' + esc(t.name) + '</span><span class="who">' + esc((t.d.blocks || []).length + '블록 · ' + Object.keys(t.d.scenes || {}).length + ' Scene · ' + String(t.t || '').slice(0, 10) + (nb ? ' · 고칠 것 ' + nb : '')) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
   }
   function aiCheck(text) {
     var r = aiParse(text);
@@ -7433,7 +7564,7 @@
     var P = rigPlan(r.d), bad = P.errors;
     if (bad.length) {
       UI.aiMsg = '<b>고칠 것 ' + bad.length + '건</b><ul>' + bad.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
-      UI.aiFix = '이 Rig 설계 JSON에 아래 문제가 있습니다. 앞의 블록 목록 그대로 고쳐서 JSON 전체를 다시 주세요.\n' + bad.map(function (e) { return '- ' + e; }).join('\n');
+      UI.aiFix = aiFixText(bad);
       route(); return;
     }
     var id = 'T' + Date.now().toString(36);
@@ -7476,12 +7607,23 @@
     return '<p><a href="#rig">‹ Rig 목록</a></p><h2>폰 리모컨 <span class="mut small">아이폰 · Wi-Fi</span></h2>' +
       '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
       '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 실기 H-16)') + '</p>' +
+      // v0.24.1 (plan A2): the window with X is not Safari, so the remote does not run there; then a new remote version
+      // (fixes reach the phone only when its script is fetched again)
+      '<div class="card"><h3>앱 안에서 열었을 때</h3>' +
+      '<p class="small">홈 화면 아이콘으로 연 매뉴얼이나 다른 앱 안에서 링크를 누르면 왼쪽 위에 <b>X</b> 단추가 있는 창이 뜸 · 이 창은 Safari가 아니라서 리모컨(Userscripts)이 돌지 않고 404 글자만 보임 (스크립트 고장 아님)</p><ol class="snd-ol">' +
+      '<li>그 창 오른쪽 아래 <b>나침반</b> 단추 → Safari에서 열림 → 리모컨이 뜸</li>' +
+      '<li>아래 <b>Safari로 열기</b> (아이폰·아이패드에서만 보임 · 안 열리면 3번)</li>' +
+      '<li>아래 <b>주소 복사</b> → Safari 주소창에 붙여넣기</li></ol>' +
+      '<div class="remgo"><div class="row">' + remSafari(true) + remCopyBtn() + '</div>' + remAddr() + '</div></div>' +
+      '<div class="card"><h3>리모컨 새 판 받기</h3><ol class="snd-ol">' +
+      '<li>Safari에서 기기 주소를 연 채 주소창 왼쪽 <b>≡</b> 단추 → <b>Userscripts</b> → <b>업데이트 확인</b></li>' +
+      '<li>새 판이 안 보이면 아래 설정 3번의 설치 링크를 다시 열기</li></ol>' +
+      '<p class="small mut">리모컨 고침은 이 폰의 스크립트를 새로 받아야 들어감 (매뉴얼만 새로 열어서는 안 바뀜)</p></div>' +
       '<div class="card"><h3>한 번만: 설정 (Userscripts)</h3><ol class="snd-ol">' +
       '<li>App Store에서 <b>Userscripts</b> 설치 → 앱을 한 번 열기 (스크립트 폴더는 저절로 정해짐, 옛 판은 Set Userscripts Directory로 지정)</li>' +
       '<li>Safari 주소창 왼쪽 <b>≡</b> 단추 → <b>확장 프로그램 관리</b> → <b>Userscripts</b> 켜기 (또는 설정 → (앱 →) Safari → 확장 프로그램)</li>' +
       '<li>Safari에서 <a href="' + esc(R.url || '') + '">설치 링크</a> 열기 → 주소창 왼쪽 <b>≡</b> 단추 (가가로 보이는 Safari도 있음) → <b>Userscripts</b> → 나온 설치 안내를 눌러 진행 · 권한을 물으면 허용 · 목록에 <b>Flex Rig Remote</b>가 보이면 설치됨</li>' +
-      '<li>Safari 주소창에 <b>http://headrushflexprime.local/api/v1</b> → <b>≡</b> 단추 → Userscripts → 이 웹 사이트 <b>항상 허용</b> · 404 글자 위에 리모컨이 뜨면 끝</li></ol>' +
-      '<p class="small mut">새 판: <b>≡</b> → Userscripts 창의 업데이트 확인 · 안 보이면 설치 링크를 다시 열기</p></div>' +
+      '<li>Safari 주소창에 <b>http://headrushflexprime.local/api/v1</b> → <b>≡</b> 단추 → Userscripts → 이 웹 사이트 <b>항상 허용</b> · 404 글자 위에 리모컨이 뜨면 끝</li></ol></div>' +
       '<div class="card"><h3>매일 쓰기</h3><ol class="snd-ol">' +
       '<li>기기 Wi-Fi 연결 · HeadRush Remote 켜기 · 아이폰은 같은 Wi-Fi (VPN 끔)</li>' +
       '<li>Safari에서 <b>http://headrushflexprime.local/api/v1</b> → 리모컨이 뜸 · 이 주소를 Safari <b>즐겨찾기</b>에 두면 한 번에 · 안 뜨면 <b>headrushflexprime.local</b>(공식 편집기) 오른쪽 아래 <b>리모컨</b> 단추</li>' +
@@ -7489,7 +7631,7 @@
       '<li>둘째 줄: <b>Scene</b> 단추 (A1 CLEAN처럼, • = 지금 Scene) · 누름 → 그 Scene 표: 블록마다 <b>켬·끔·그대로</b>, <b>앰프 A/B</b>, 불러올 프리셋 · TST 복사본에서 바꾸고 <b>부르기</b>로 듣기 → <b>저장</b>해야 기기에 남음 · Scene마다 다른 값은 같은 블록을 빈 칸에 <b>하나 더</b> 넣고 Scene마다 하나만 켬 · Scene 음량은 그 Scene에서만 켜는 EQ·Volume 블록</li>' +
       '<li>곡 Rig에서는 읽기만 → <b>복사본 만들기</b> → 이름 입력 (<b>TST-곡이름</b>이 채워져 있음, TST- 뒤 영문·숫자 20자까지) → 그 복사본이 열림 → 바꾸기 → <b>저장</b> (이 복사본에 덮어씀)</li>' +
       '<li>판을 남기려면 <b>새 이름으로 저장</b> (TST-이름-2가 채워져 있음, 이름은 바꿀 수 있음) → 새 복사본이 열림 · 이전 복사본에는 쓰지 않음 (그대로 남는지는 기기 확인 전) · 다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기</li></ol>' +
-      '<p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · 홈 화면 아이콘(웹 앱)으로 열면 확장이 돌지 않을 수 있음 · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → 아래 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · Rig 바꾸기·스위치를 Scene으로 정하기(Hardware Assign)는 기기에서</p></div>' +
+      '<p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → 아래 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · Rig 바꾸기·스위치를 Scene으로 정하기(Hardware Assign)는 기기에서</p></div>' +
       '<div class="card"><h3>안전</h3><ul class="small">' +
       '<li>곡 Rig 보호: 값·블록·Scene·저장은 이름이 TST-로 시작하는 Rig에서만 · 쓰기 직전마다 지금 Rig를 다시 읽음 (슬라이더를 미는 동안만 2초마다) · 기기에서 Rig를 바꿨거나 읽기에 실패하면 쓰지 않고, 기기를 다시 읽기 전까지 멈춤</li>' +
       '<li>한계: 기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음 · 리모컨으로 고치는 동안 기기·공식 편집기에서 Rig 바꾸지 않기</li>' +
@@ -7656,6 +7798,7 @@
     if (t.hasAttribute('data-aicopy')) { var aw = $('#aiwish'), ar = $('#aireq'); UI.aiWish = aw ? aw.value : ''; ar.value = aiRequest(UI.aiWish.trim()); copyText(ar, function (m) { $('#aicopymsg').textContent = m; }); return; }
     if (t.hasAttribute('data-aicheck')) { var ab = $('#aibox'); aiCheck(ab ? ab.value : ''); return; }
     if (t.hasAttribute('data-remcopy')) { var rw = t.getAttribute('data-remcopy'); copyText($('#rem' + rw), function (m) { var x = $('#remmsg-' + rw); if (x) x.textContent = m; }); return; }
+    if (t.hasAttribute('data-remaddr')) { remCopy(t.closest('.remgo')); return; }
     if (t.hasAttribute('data-aifix')) { copyText($('#aifix'), function (m) { $('#aifixmsg').textContent = m; }); return; }
     if (t.hasAttribute('data-aidel')) {
       var adel = t.getAttribute('data-aidel');
@@ -7763,7 +7906,7 @@
       if (sv.hasAttribute('data-secsave')) {
         var i = Number(sv.getAttribute('data-secsave')), y = { name: ($('#se-name').value || '').trim() || $('#se-scene').value, scene: $('#se-scene').value };
         ['chords', 'play', 'pickup', 'pedal'].forEach(function (f) { var v = ($('#se-' + f).value || '').trim(); if (v) y[f] = v; });
-        secWrite(rr, function (L) { if (i >= 0) { if (L[i] && L[i].src) y.src = L[i].src; L[i] = y; } else L.push(y); });
+        secWrite(rr, function (L) { if (i >= 0) { if (L[i]) ['src', 'sub', 'roman'].forEach(function (f) { if (L[i][f]) y[f] = L[i][f]; }); L[i] = y; } else L.push(y); });
       } else if (sv.hasAttribute('data-secmove')) {
         var mv = sv.getAttribute('data-secmove').split(':').map(Number);
         secWrite(rr, function (L) { var j = mv[0] + mv[1]; if (j < 0 || j >= L.length) return; var tmp = L[j]; L[j] = L[mv[0]]; L[mv[0]] = tmp; });

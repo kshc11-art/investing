@@ -17,7 +17,8 @@ T8  build.py cross-checks catch the v0.3.0 review counterexamples: an undeclared
 T9  no sentence dash in project text (v0.6.2, build.py dash_hits: colon or comma instead)
 T10 feature inventory (v0.23.2, data/features.json): a row naming a test that tests/test_web.py does not define
     (def name( at the top level), an unknown status, a repeated or malformed ID stops the build; the 25 doc
-    table has one row per feature
+    table has one row per feature. v0.24.1: a helper (ok, go, main) or a test named twice in a row stops it too,
+    and a file whose top level is not an object gives an error line, not a traceback
 
 None of these touch the hardware: passing them is not HARDWARE VERIFIED.
 Usage: python3 tests/run_tests.py [--skip-web]
@@ -442,14 +443,30 @@ def t10():
     D0 = B.load_all()
     row = {"id": "F-Z01", "area": "시험", "name": "시험 행", "route": "#home", "pass": "시험 기준", "tests": ["w1"], "status": "시험 있음"}
 
-    def run(name, rows, want):
-        # the same cross-checks main() runs, on the project data with only the inventory replaced
+    def check(F):
+        # the same cross-checks main() runs, on the project data with only the inventory replaced; v0.24.1 (review
+        # 12.3): also the 25 doc table, and a traceback in either is a miss (a build error line is wanted)
         D = dict(D0)
-        D["features"] = {"schema": "flexrig-features/1", "features": rows}
+        D["features"] = F
         errors = []
-        B.cross_check(D, errors)
-        hit = [e for e in errors if "features.json" in e and want in e]
-        record("T10", name, bool(hit) and len(hit) == len(errors), (hit or errors or ["no error: the build accepts it"])[0][:110])
+        try:
+            B.cross_check(D, errors)
+            B.gen_features(D)
+        except Exception as e:  # noqa: BLE001 - the case under test
+            errors.append("traceback %s: %s" % (type(e).__name__, e))
+        return errors
+
+    def run(name, rows, want, names=(), roots=None):
+        # roots: whole files in place of {"schema", "features": rows}, each must give only the wanted error
+        miss, said = [], []
+        for F in (roots if roots is not None else [{"schema": "flexrig-features/1", "features": rows}]):
+            errors = check(F)
+            hit = [e for e in errors if "features.json" in e and want in e]
+            if hit and len(hit) == len(errors) and all(any("%r" % n in e for e in hit) for n in names):
+                said.append(hit[0])
+            else:
+                miss.append((errors or ["no error: the build accepts it"])[0])
+        record("T10", name, not miss, (miss or said)[0][:110])
 
     run("a test name tests/test_web.py does not define", [dict(row, tests=["w1", "w99_missing"])], "w99_missing")
     run("a nested helper is not a test (pick)", [dict(row, tests=["pick"])], "pick")
@@ -458,6 +475,11 @@ def t10():
     run("an ID without F- and two digits", [dict(row, id="R08")], "R08")
     run("시험 있음 without a test", [dict(row, tests=[])], "F-Z01")
     run("a missing field", [{k: v for k, v in row.items() if k != "pass"}], "pass")
+    # v0.24.1 (review 12.3): only test functions (w and a digit), each once in a row; a root that is not an object
+    run("a top-level helper is not a test (ok, go, main)", [dict(row, tests=["w1", "ok", "go", "main"])], "not a test", names=("ok", "go", "main"))
+    run("the same test twice in one row", [dict(row, tests=["w1", "w12", "w1"])], "'w1' twice")
+    run("a top-level list instead of the object", None, "top level is a list", roots=[[row]])
+    run("a top-level text, number or null", None, "top level is", roots=["flexrig-features/1", 42, None])
     errors = []
     B.cross_check(D0, errors)
     feats = (D0.get("features") or {}).get("features") or []

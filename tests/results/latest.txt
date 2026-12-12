@@ -1,11 +1,11 @@
-# run_tests v0.24.0 log
-- time (UTC): 2026-12-11 05:56:42
-- python: 3.13.18 on Linux-6.18.44-fc-v1523-x86_64-with-glibc2.39
+# run_tests v0.24.1 log
+- time (UTC): 2026-12-12 05:38:44
+- python: 3.13.18 on Linux-6.18.44-fc-v1607-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 69 generated in a temporary folder
-- web/index.html sha256: 36c45e1770981d90991e6de588f9e7339bb48f23f4be910a0d777cdaecc9a279 (2723325 bytes)
-- sources sha256: b55deb857402e6a4 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: 0191c10
+- web/index.html sha256: 397265af7f86ed41acf9dbc624e9c7d921d97153b76e39bb1a05259d70960fbd (2752005 bytes)
+- sources sha256: 2e31195162f8b125 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
+- git HEAD: 7a29ba4
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -116,10 +116,10 @@ T5 R12 split path without path switch                         PASS  exit=1 expec
 T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
 
 ## T6 build --check (generated files and cross-references)
-   # build v0.24.0
+   # build v0.24.1
    - rigs 10, songs 10, checks 86, troubles 35, tutorials 24, models 380
    - generated regions 45, outputs 16, stale 0
-   - web/index.html 2723325 bytes
+   - web/index.html 2752005 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -134,12 +134,16 @@ T9 no sentence dash (table empty value and code comments allowed) PASS  0
 
 ## T10 feature inventory (v0.23.2): data/features.json names real tests
 T10 a test name tests/test_web.py does not define              PASS  features.json F-Z01: test 'w99_missing' is not a test function in tests/test_web.py (no def w99_missing( at th
-T10 a nested helper is not a test (pick)                       PASS  features.json F-Z01: test 'pick' is not a test function in tests/test_web.py (no def pick( at the top level)
+T10 a nested helper is not a test (pick)                       PASS  features.json F-Z01: field tests: 'pick' is not a test (a test function of tests/test_web.py is w and a digit:
 T10 status outside 시험 있음/일부/없음/실기 필요                           PASS  features.json F-Z01: status '통과' is not one of 시험 있음, 일부, 없음, 실기 필요
 T10 the same ID twice                                          PASS  features.json: ID F-Z01 twice
 T10 an ID without F- and two digits                            PASS  features.json R08: ID must be F-, a capital letter and two digits (F-R08)
 T10 시험 있음 without a test                                       PASS  features.json F-Z01: status 시험 있음 names no test
 T10 a missing field                                            PASS  features.json F-Z01: field pass missing or empty
+T10 a top-level helper is not a test (ok, go, main)            PASS  features.json F-Z01: field tests: 'ok' is not a test (a test function of tests/test_web.py is w and a digit: w
+T10 the same test twice in one row                             PASS  features.json F-Z01: field tests names 'w1' twice
+T10 a top-level list instead of the object                     PASS  features.json: top level is a list, expected an object {"schema": "flexrig-features/1", "features": [rows]}
+T10 a top-level text, number or null                           PASS  features.json: top level is a text, expected an object {"schema": "flexrig-features/1", "features": [rows]}
 T10 data/features.json passes the build checks (14 rows)       PASS
 T10 25 doc feature table: one row per feature                  PASS  doc 14 rows, data 14
 
@@ -147,13 +151,13 @@ T10 25 doc feature table: one row per feature                  PASS  doc 14 rows
    ## chromium 158.0.8127.36
      W1 checked 465 block states
      W9 checked 388 distinct link targets
-     chromium: 3632 assertions
+     chromium: 3817 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
    
    engines: chromium
    
-   3632 assertions, 0 failed
+   3817 assertions, 0 failed
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
-- 101 checks, 101 PASS, 0 FAIL
+- 105 checks, 105 PASS, 0 FAIL

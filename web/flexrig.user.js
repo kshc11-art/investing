@@ -2,7 +2,7 @@
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
 // @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; writes only on a TST- copy)
-// @version     0.24.0
+// @version     0.24.1
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
 // @run-at      document-end
@@ -17,7 +17,7 @@
    curve is unknown. One global name: window.__flexrigRemote. No requests leave the device address. */
 (function () {
   'use strict';
-  var RV = '0.24.0';
+  var RV = '0.24.1';
   var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","PostGain":"블록 출력 이득","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","PreGain":"블록 입력 이득","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","SltEQOn":"블록 EQ 켜기","SltMix":"Block Mix: 블록 안 원음·처리음 비율","SltPhase":"위상 뒤집기","SltPhaseR":"R쪽 위상 뒤집기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
   var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
   if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
@@ -38,7 +38,7 @@
   var DENY = /^(ReValver Amp 2|C-Verb 2)$/;
   var FS = '/Evil/Engine/FootSwitch';
   var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, busy: false, cur: null, q: {}, bad: {}, stale: false, chk: null,
-    fs: null, scn: null, view: 0, sdirty: null, fly: 0, ld: 0, lp: null };
+    fs: null, scn: null, view: 0, sdirty: null, fly: 0, ld: 0, lp: null, wf: 0 };
   var host, root, el = {}, vp = null;
 
   // ------------------------------------------------------------ device API (same address, /api/v1 only)
@@ -136,25 +136,39 @@
     for (i = 0; i < list.length; i++) if (String(list[i]).toLowerCase() === n.toLowerCase()) return { bad: '이미 있는 이름: ' + list[i] };
     return { name: n };
   }
+  // a rig is its name and its id (loadedID, a uuid on the device; v0.24.1): two reads show the same rig when the names
+  // match and, when both carry an id, the ids too (an answer without an id is told apart by its name only, as before)
+  function rigKey(r) { r = r || {}; return { loadedName: r.loadedName, loadedID: r.loadedID }; }
+  function sameRig(a, b) {
+    a = a || {};
+    b = b || {};
+    if (typeof a.loadedName !== 'string' || a.loadedName !== b.loadedName) return false;
+    return a.loadedID == null || a.loadedID === '' || b.loadedID == null || b.loadedID === '' || String(a.loadedID) === String(b.loadedID);
+  }
+  // the line for a rig read that shows another rig than k (the same name with another id says so)
+  function rigMsg(k) {
+    var n = S.rigs && S.rigs.loadedName;
+    return '기기의 Rig가 바뀜: ' + (n || '(이름 없음)') + (n && n === k.loadedName ? ' (이름 같고 ID 다름)' : '') + ' · 다시 읽음';
+  }
   // a write goes out right after a read that shows this rig still loaded: a tap, a model, a chain or scene write and
   // a save read the rig each time; only the values of a slider being dragged go out within 2 s of the last read sent
   // (a rig read per value, up to 12 a second with the whole rig list in each answer, would crowd the device); if the
   // device loaded another rig, the screen is read again before anything more is sent. The device API (S166) has no
   // write that checks the rig itself, so a rig loaded between the read and the write is not caught. want: the rig the
-  // value was entered on (a value waiting to go out); a read since that shows another rig keeps it from this one
+  // value was entered on (a value waiting to go out, rigKey); a read since that shows another rig keeps it from this one
   function gate(drag, want) {
-    var name = want != null ? want : S.rigs && S.rigs.loadedName, t0 = Date.now(), x;
+    var k = want || rigKey(S.rigs), t0 = Date.now(), x;
     if (!canWrite()) return no('lock');
-    if (S.rigs.loadedName !== name) { x = lockErr(); x.other = true; return Promise.reject(x); }
+    if (!sameRig(S.rigs, k)) { x = lockErr(); x.other = true; return Promise.reject(x); }
     if (drag && t0 - S.gateAt < GATE_MS) return Promise.resolve();
     return rigNow(S.ld).then(function (r) {
       var x;
       S.rigs = r || {};
-      if (S.rigs.loadedName !== name) {
+      if (!sameRig(S.rigs, k)) {
         S.stale = true;
         S.cur = null;
         drop();
-        load('기기의 Rig가 바뀜: ' + (S.rigs.loadedName || '(이름 없음)') + ' · 다시 읽음');
+        load(rigMsg(k));
         x = lockErr();
         x.changed = true;
         throw x;
@@ -190,14 +204,19 @@
     S.fly++;
     return p.then(function (x) { S.fly--; return x; }, function (e) { S.fly--; throw e; });
   }
+  // v0.24.1 review: a read of the screen started before now is no longer used (its answer would reopen writing with what
+  // it read then): a new read number, and nothing older to wait on
+  function cut() { S.ld++; S.lp = Promise.resolve(false); }
   // values still waiting to go out (the 80 ms wait, behind a request, or their rig read on the way) belong to the rig
-  // they were entered on: drop them all, or those entered on a rig other than keep. Returns how many were not sent
-  function drop(keep) {
-    var k, o, n = 0;
+  // they were entered on and to the block in their slot: drop them all, or those entered on a rig other than keep, or
+  // (sl: the slots just read) those whose slot no longer holds their block. Returns how many were not sent
+  function drop(keep, sl) {
+    var k, o, n = 0, s;
     for (k in S.q) {
       if (!S.q.hasOwnProperty(k)) continue;
       o = S.q[k];
-      if (keep != null && o.rig === keep) continue;
+      s = sl && sl[o.n - 1];
+      if (keep != null && sameRig(keep, o.rig) && (!sl || (s && s.path === o.path))) continue;
       if (o.next !== null || o.gating) n++;
       o.next = null;
       o.rel = false;
@@ -205,6 +224,9 @@
       if (o.timer) { clearTimeout(o.timer); o.timer = 0; }
       delete S.q[k];
     }
+    // v0.24.1 review: an unsent value dropped while 저장 waits (닫기, a read that moved its slot) stops that save too;
+    // values of another rig do not (the save's own rig check stops it and says the rig changed)
+    if (n && (keep == null || sl)) S.wf++;
     return n;
   }
   // a chain write is one slot (1~14) set to a known module type that is not denied
@@ -363,24 +385,41 @@
   }
   function modeAt(n, slot) { return S.fs['Scene' + n + '_' + (slot - 1 + S.scn.base) + '_Mode']; }
   function modeName(m) { return m === 1 ? '켬' : m === 2 ? '끔' : '그대로'; }
+  // the chain answer names all 14 slots (ModuleType1~14, a number or a name; the empty slot is a number too)
+  // v0.24.1: a chain answer with no ModuleType slot at all is a failed read; one that misses some slots still reads
+  // (those slots stay unknown and cannot be opened), so an answer shape the unit may have does not lock the remote
+  function chainRead(c) {
+    var n, v;
+    if (!c || typeof c !== 'object') return false;
+    for (n = 1; n <= 14; n++) { v = c['ModuleType' + n]; if (typeof v === 'number' || typeof v === 'string') return true; }
+    return false;
+  }
   // a read of the screen: it closes the 2 s window of the read before; an older read answering after a newer one is
-  // ignored; a read that fails leaves no write until a read succeeds (fail closed)
+  // ignored; a read that fails leaves no write until a read succeeds (fail closed). Every write is checked against the
+  // rig's name and the chain's 14 slots: an answer without them (empty, no name, no ModuleType slot) is a failed read;
+  // the device name, the block list and the FootSwitch may be missing (the screen then reads only)
   function load(msg) {
     var t0 = Date.now(), my = ++S.ld;
     S.gateAt = 0;
     if (!S.slots.length) status('기기 읽는 중');
     else if (msg) status(msg);
+    function stop() { S.stale = true; S.gateAt = 0; relock(); return false; }
     S.lp = Promise.all([api.get('/Evil/Gui'), api.get('/Evil/API/Rigs'), S.types ? null : api.get('/Evil/API/Blocks').then(null, function () { return null; }), api.get('/Evil/Engine/Patch/Chain'),
       api.get(FS).then(null, function () { return null; })]).then(function (r) {
-      var t, lost, m = msg;
+      var t, lost, moved, m = msg, why;
       if (my !== S.ld) return S.lp;
+      // an empty name (a rig not saved yet on the unit, maybe) reads as a read-only screen; no name at all is a failed read
+      why = !r[1] || typeof r[1] !== 'object' || typeof r[1].loadedName !== 'string' ? 'Rig 이름' : !chainRead(r[3]) ? '블록 칸(ModuleType)' : '';
+      if (why) { stop(); status('읽기 실패: 기기 응답에 ' + why + '이 없음 · 다시 읽기'); return false; }
       t = r[2] && names(r[2].ModuleTypes);
       S.gui = r[0] || {};
-      S.rigs = r[1] || {};
-      // values entered on another rig do not go to this one (the same rig keeps them: they go out after this read)
-      lost = drop(S.rigs.loadedName);
+      S.rigs = r[1];
+      // values entered on another rig (name and id) do not go to this one; the same rig keeps them (they go out after
+      // this read) unless the slot they were entered on now holds another block (4.7)
+      lost = drop(S.rigs);
       if (t && t.length) S.types = t;
-      S.slots = slotsOf(r[3] || {});
+      S.slots = slotsOf(r[3]);
+      moved = drop(S.rigs, S.slots);
       S.fs = r[4] || null;
       S.scn = scenesOf(S.fs, S.slots);
       // a model changed on the device or in the official editor can change a block's keys and curves
@@ -392,6 +431,7 @@
       drawScenes();
       drawLock();
       status();
+      if (moved) m = '칸의 블록이 바뀌어 기다리던 값 안 보냄' + (m ? ' · ' + m : '');
       if (lost) m = '다른 Rig라 안 보냄' + (m ? ' · ' + m : '');
       if (m) el.st.textContent = m + ' · ' + el.st.textContent;
       if (S.sel) openSlot(S.sel, true);
@@ -400,9 +440,7 @@
       return true;
     }, function (e) {
       if (my !== S.ld) return S.lp;
-      S.stale = true;
-      S.gateAt = 0;
-      relock();
+      stop();
       fail(e);
       return false;
     });
@@ -678,11 +716,12 @@
     var c = S.cur, id, o;
     if (!c || !canWrite() || busyNow(k)) return;
     id = c.s.path + '|' + k;
-    o = S.q[id] || (S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0, drag: false, rig: null, ld: 0, gating: false, gone: false });
+    o = S.q[id] || (S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0, drag: false, rig: null, ld: 0, gating: false, gone: false, n: 0, path: c.s.path });
     o.seq++;
     if (release) o.rel = true;
-    // a value belongs to the rig on the screen when it was entered, and to that read of the screen (S.ld)
-    if (!(release && v === o.sent && o.next === null)) { o.next = v; o.drag = !!drag; o.rig = S.rigs.loadedName; o.ld = S.ld; }
+    // a value belongs to the rig on the screen when it was entered (name and id), to that read of the screen (S.ld) and
+    // to the block in its slot (a read that shows another block there drops it)
+    if (!(release && v === o.sent && o.next === null)) { o.next = v; o.drag = !!drag; o.rig = rigKey(S.rigs); o.ld = S.ld; o.n = c.s.n; }
     showVal(k, v);
     pump(c.s, k, o);
   }
@@ -721,17 +760,30 @@
       o.next = null;
       o.rel = false;
       wrote(e);
-      if (e && !e.lock && !e.gone && e.status !== 404) readBack(s, k, o);
+      if (e && !e.lock && !e.gone && e.status !== 404) readBack(s, k, o, true);
     });
   }
-  function readBack(s, k, o) {
-    var my = o.seq;
+  // the device value of a key after its last value went out (after: that value's write failed). An answer from before
+  // a read of the screen or from another rig is not drawn (the old rig can have a block at the same path, R07); after a
+  // failed write, a read-back that fails too leaves the device value unknown: nothing is written until a good read
+  function readBack(s, k, o, after) {
+    var my = o.seq, ld = S.ld, rk = rigKey(S.rigs);
     api.get(s.path).then(function (r) {
-      if (my !== o.seq || !r || !S.cur || S.cur.s.path !== s.path || !(k in r)) return;
+      if (after && (!r || typeof r !== 'object')) return lost();
+      if (my !== o.seq || ld !== S.ld || !sameRig(S.rigs, rk) || !r || !S.cur || S.cur.s.path !== s.path || !(k in r)) return;
       showVal(k, r[k]);
-    }, function () {});
+    }, function () { if (after) lost(); });
+    function lost() {
+      if (my !== o.seq || ld !== S.ld || S.stale) return;
+      S.stale = true;
+      S.gateAt = 0;
+      relock();
+      status('값 쓰기와 되읽기 실패 · 다시 읽기 전까지 쓰기 멈춤');
+    }
   }
+  // a write that failed or was not sent (counted in S.wf: 저장 does not go after one while it waited) says why
   function wrote(e) {
+    S.wf++;
     if (e && (e.changed || e.gone)) return;
     // a value entered on the rig shown before: this rig does not get it
     if (e && e.other) { status(); el.st.textContent = '다른 Rig라 안 보냄 · ' + el.st.textContent; return; }
@@ -774,7 +826,7 @@
   // right before a chain or scene write: the chain (and the FootSwitch) read again, then the rig last (a read can take
   // seconds on Wi-Fi, and the device may load another rig meanwhile)
   function fresh(name, fsToo) {
-    var got, t0, my = S.ld;
+    var got, t0, my = S.ld, k = rigKey(S.rigs);
     if (!canWrite() || S.rigs.loadedName !== name) return no('lock');
     return Promise.all([api.get('/Evil/Engine/Patch/Chain'), fsToo ? api.get(FS) : null]).then(function (r) {
       got = r;
@@ -784,12 +836,12 @@
     }).then(function (rg) {
       var x, r = got;
       S.rigs = rg || {};
-      if (S.rigs.loadedName !== name || !canWrite()) {
+      if (!sameRig(S.rigs, k) || !canWrite()) {
         // a stop after a failed read lasts until a read of the screen succeeds
-        S.stale = S.stale || S.rigs.loadedName !== name;
+        S.stale = S.stale || !sameRig(S.rigs, k);
         S.cur = null;
         drop();
-        load('기기의 Rig가 바뀜: ' + (S.rigs.loadedName || '(이름 없음)') + ' · 다시 읽음');
+        load(rigMsg(k));
         x = lockErr();
         x.changed = true;
         throw x;
@@ -886,7 +938,7 @@
 
   // ------------------------------------------------------------ copy and save (the only two methods)
   function copy() {
-    var r = S.rigs || {}, from = r.loadedName, list = rigList(r), name, t, v;
+    var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), name, t, v, sent = false;
     if (S.busy || !list || canWrite() || S.stale) return;
     t = window.prompt("'" + from + "' 복사본 이름 (TST- 뒤 영문·숫자 20자까지) · 복사본을 고치고 곡 Rig는 그대로", tstName(from, list) || '');
     if (t === null) return;
@@ -898,40 +950,56 @@
     status('복사 중');
     api.get('/Evil/API/Rigs').then(function (r2) {
       var l2 = rigList(r2 || {}), x;
-      if (!l2 || r2.loadedName !== from) { S.rigs = r2 || {}; throw new Error('changed'); }
+      // the copy is made of the rig on the screen (name and id)
+      if (!l2 || !sameRig(r2, fk)) { S.rigs = r2 || {}; throw new Error('changed'); }
       if ((x = nameOf(name, l2)).bad) throw new Error(x.bad);
       return api.call('/Evil/API/Rigs', 'saveRigAs', [name, -1]);
-    }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r3) {
-      afterSaveAs(r3, name, from, '복사본 ' + name + ' · 이제 바꿀 수 있음', '복사본');
+    }).then(function () { sent = true; return api.get('/Evil/API/Rigs'); }).then(function (r3) {
+      afterSaveAs(r3, name, fk, '복사본 ' + name + ' · 이제 바꿀 수 있음', '복사본');
     }).catch(function (e) {
       S.busy = false;
+      // the copy went out and the read after it failed: what the device opened is not known
+      if (sent) return afterSaveAs(null, name, fk, '', '복사본');
+      // another rig: the screen is read again before a copy (the copy takes the rig the device has loaded)
+      if (e && e.message === 'changed') { S.stale = true; S.cur = null; drop(); relock(); load('기기의 Rig가 바뀜 · 다시 확인 뒤 복사'); return; }
       relock();
-      if (e && e.message === 'changed') status('기기의 Rig가 바뀜 · 다시 확인 뒤 복사');
-      else if (e && /^이미 있는 이름/.test(e.message)) status(e.message);
+      if (e && /^이미 있는 이름/.test(e.message)) status(e.message);
       else fail(e);
     });
   }
-  // after saveRigAs: carry on only on the new rig · the device kept the open rig: say so, no hold · any other rig: hold
+  // after saveRigAs: carry on only on the new rig · the device kept the open rig (from: its name and id): say so, no
+  // hold · any other rig: a name other than from is held (it may be the copy under another name), writing stops and the
+  // screen is read again · no answer or no rig name: the read failed, nothing is written until a good read (R09)
   function afterSaveAs(r3, name, from, okMsg, what) {
     var l, i, has = false;
-    S.rigs = r3 || {};
-    S.gateAt = Date.now();
     S.busy = false;
+    if (!r3 || typeof r3 !== 'object' || typeof r3.loadedName !== 'string' || !r3.loadedName) {
+      cut();
+      S.stale = true;
+      S.gateAt = 0;
+      relock();
+      return status(what + ' 저장 보냄 · 확인 읽기 실패 · 다시 읽기');
+    }
+    S.rigs = r3;
+    S.gateAt = Date.now();
     if (S.rigs.loadedName === name) { S.held = null; relock(); return status(canWrite() ? okMsg : undefined); }
-    if (S.rigs.loadedName === from) {
+    if (sameRig(S.rigs, from)) {
       S.held = null;
       l = rigList(S.rigs);
       for (i = 0; l && i < l.length; i++) if (String(l[i]).toLowerCase() === name.toLowerCase()) has = true;
       relock();
-      return status(what + ' Rig가 열리지 않음 · ' + name + ' 기기 목록에 ' + (l ? (has ? '있음' : '없음') : '확인 못 함') + ' · 지금 Rig: ' + from);
+      return status(what + ' Rig가 열리지 않음 · ' + name + ' 기기 목록에 ' + (l ? (has ? '있음' : '없음') : '확인 못 함') + ' · 지금 Rig: ' + from.loadedName);
     }
-    S.held = S.rigs.loadedName;
+    if (S.rigs.loadedName !== from.loadedName) S.held = S.rigs.loadedName;
+    S.stale = true;
+    S.cur = null;
+    drop();
     relock();
-    status();
+    load(what + ' 저장 보냄 · 기기의 Rig가 바뀜 · 확인 못 함');
   }
   // on a TST rig: make a new TST rig from the values now (values first, then saveRigAs); the open rig is not written
   function saveAs() {
-    var r = S.rigs || {}, from = r.loadedName, list = rigList(r), t, v;
+    var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), t, v, sent = false;
     if (S.busy || !list || !canWrite()) return;
     t = window.prompt('새 이름 (TST- 뒤 영문·숫자 20자까지) · 지금 값으로 새 TST Rig를 만듦', tstName(String(from).replace(/^(TST-.+?)-\d{1,2}$/, '$1'), list) || '');
     if (t === null) return;
@@ -940,63 +1008,83 @@
     S.busy = true;
     drawLock();
     status('새 이름으로 저장 중 · 보내는 값부터');
-    settled(10000).then(function () { return gate(); }).then(function () {
+    settled(10000, S.wf).then(function () { return gate(); }).then(function () {
       var x;
-      if (!S.rigs || S.rigs.loadedName !== from) { x = new Error('other'); x.status = -1; throw x; }
+      if (!sameRig(S.rigs, fk)) { x = new Error('other'); x.status = -1; throw x; }
       if (!(x = rigList(S.rigs))) { x = new Error('Rig 목록을 못 읽어 저장 막음'); x.status = -1; x.say = true; throw x; }
       if ((x = nameOf(v.name, x)).bad) { x = new Error(x.bad); x.status = -1; x.say = true; throw x; }
       return api.call('/Evil/API/Rigs', 'saveRigAs', [v.name, -1]);
-    }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r3) {
-      afterSaveAs(r3, v.name, from, '새 이름으로 저장: ' + v.name + ' · 이제 이 Rig를 고침', '새 이름');
+    }).then(function () { sent = true; return api.get('/Evil/API/Rigs'); }).then(function (r3) {
+      afterSaveAs(r3, v.name, fk, '새 이름으로 저장: ' + v.name + ' · 이제 이 Rig를 고침', '새 이름');
     }, function (e) {
       S.busy = false;
+      if (sent) return afterSaveAs(null, v.name, fk, '', '새 이름');
       relock();
       if (e && e.lock) return wrote(e);
       if (e && e.say) return status(e.message);
+      if (e && e.message === 'unsent') return status('값을 못 보내 저장 안 함 · 값 확인 뒤 다시 저장');
       if (e && e.message === 'busy') return status('값을 보내는 중이라 저장 못 함 · 잠시 뒤 다시 저장');
       if (e && e.message === 'other') return status("Rig가 바뀌어 저장 안 함 (확인한 Rig: " + from + ") · " + ((S.rigs && S.rigs.loadedName) || ''));
       status(e && e.status === 504 ? '저장 실패 (기기가 받지 않음) · 기기에서 저장' : undefined);
       if (!(e && e.status === 504)) fail(e);
     });
   }
-  // values still waiting or on the way, and model, chain and scene writes on the way, go out first (at most 10 s)
-  function settled(ms) {
+  // values still waiting or on the way, and model, chain and scene writes on the way, go out first (at most 10 s); a
+  // write that failed or was not sent meanwhile (S.wf moved on from w0) stops the save: the device may not hold what the
+  // screen showed (R08)
+  function settled(ms, w0) {
     var t0 = Date.now();
     return new Promise(function (done, failed) {
       (function chk() {
         var k, o, b = S.fly > 0, x;
         for (k in S.q) if (S.q.hasOwnProperty(k)) { o = S.q[k]; if (o.busy || o.timer || o.next !== null) b = true; }
+        if (!b && w0 != null && S.wf !== w0) { x = new Error('unsent'); x.status = -1; return failed(x); }
         if (!b) return done();
         if (Date.now() - t0 > ms) { x = new Error('busy'); x.status = -1; return failed(x); }
         setTimeout(chk, 50);
       })();
     });
   }
+  // 저장함 only when the read after saveRig shows the rig the user confirmed (name and id, R09): another rig stops
+  // writing and reads the screen again; a failed read stops writing until a good read
   function save() {
-    var name = S.rigs && S.rigs.loadedName;
+    var k = rigKey(S.rigs), name = k.loadedName, sent = false;
     if (S.busy || !canWrite() || !window.confirm("지금 Rig '" + name + "'를 기기에 저장")) return;
     S.busy = true;
     status('저장 중 · 보내는 값부터');
-    settled(10000).then(function () { return gate(); }).then(function () {
-      // a read during the wait may show another TST rig: save only the one the user confirmed
-      if (!S.rigs || S.rigs.loadedName !== name) { var x = new Error('other'); x.status = -1; throw x; }
+    settled(10000, S.wf).then(function () { return gate(); }).then(function () {
+      // a read during the wait may show another TST rig, or another rig of the same name: save only the one confirmed
+      if (!sameRig(S.rigs, k)) { var x = new Error('other'); x.status = -1; throw x; }
       return api.call('/Evil/API/Rigs', 'saveRig', []);
-    }).then(function () { return api.get('/Evil/API/Rigs'); }).then(function (r) {
+    }).then(function () { sent = true; return api.get('/Evil/API/Rigs'); }).then(function (r) {
       S.busy = false;
-      S.rigs = r || S.rigs;
-      if (S.rigs.loadedName === name) S.sdirty = null;
+      if (!r || typeof r !== 'object' || typeof r.loadedName !== 'string' || !r.loadedName) return unread();
+      S.rigs = r;
+      if (!sameRig(r, k)) {
+        S.stale = true;
+        S.cur = null;
+        drop();
+        relock();
+        load(r.loadedName === name ? '저장 보냄 · Rig ID가 바뀜 · 다시 읽음' : '저장 보냄 · 기기의 Rig가 바뀜 · 확인 못 함');
+        return;
+      }
+      S.sdirty = null;
       if (S.view) drawScene();
       status();
       el.st.textContent = '저장함 · ' + el.st.textContent;
     }, function (e) {
       S.busy = false;
+      if (sent) return unread();
       if (S.view) drawScene();
       if (e && e.lock) return wrote(e);
+      if (e && e.message === 'unsent') return status('값을 못 보내 저장 안 함 · 값 확인 뒤 다시 저장');
       if (e && e.message === 'busy') return status('값을 보내는 중이라 저장 못 함 · 잠시 뒤 다시 저장');
       if (e && e.message === 'other') return status("Rig가 바뀌어 저장 안 함 (확인한 Rig: " + name + ") · " + ((S.rigs && S.rigs.loadedName) || ''));
       status(e && e.status === 504 ? '저장 실패 (기기가 받지 않음) · 기기에서 저장' : undefined);
       if (!(e && e.status === 504)) fail(e);
     });
+    // a read started before the save (S.ld) must not reopen writing with what it read then
+    function unread() { cut(); S.stale = true; S.gateAt = 0; relock(); status('저장 보냄 · 확인 읽기 실패 · 다시 읽기'); }
   }
 
   var CSS = ':host{all:initial}[hidden]{display:none!important}' +
@@ -1051,7 +1139,7 @@
       k = t.closest('[data-k]') && t.closest('[data-k]').getAttribute('data-k');
       if (a === 'open') show();
       else if (a === 'close') hide();
-      else if (a === 'reload') { if (!S.busy) { drop(); load('다시 읽음'); } }
+      else if (a === 'reload') { if (!S.busy) load(drop() ? '다시 읽음 · 기다리던 값 안 보냄' : '다시 읽음'); }
       else if (a === 'copy') copy();
       else if (a === 'save') save();
       else if (a === 'saveas') saveAs();
