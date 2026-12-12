@@ -1319,12 +1319,13 @@ def cross_check(D, errors):
                 errors.append("tutorials.json %s: minFw %r must look like 5.1.0" % (t["id"], x["minFw"]))
     check_variants(D, errors)
     check_features(D, errors)
-    # v0.25.0 (GPT review v0.4.0 W38): a test function defined twice runs only as its last definition
+    # v0.25.0 (GPT review v0.4.0 W38): a test function defined twice runs only as its last definition; v0.25.0 review:
+    # any top-level function, a helper too (a second "def go(" changes every test that calls go)
     seen = {}
     for n in D.get("testDefs") or []:
         seen[n] = seen.get(n, 0) + 1
     for n in sorted(k for k, c in seen.items() if c > 1):
-        errors.append("tests/test_web.py: %s defined twice (only the last runs, the first one's checks are lost)" % n)
+        errors.append("tests/test_web.py: %s defined twice (only the last definition is used, the first one is lost)" % n)
 
 
 FEATURE_SCHEMA = "flexrig-features/1"
@@ -1344,10 +1345,13 @@ def test_names():
     return set(n for n in re.findall(r"^def (\w+)\(", readf(p), re.M) if TEST_NAME_RE.match(n)) if os.path.exists(p) else set()
 
 
-def test_defs():
-    """Every top-level test function definition in tests/test_web.py, in order, repeats kept (v0.25.0)."""
+def test_defs(text=None):
+    """Every top-level function definition in tests/test_web.py (or in text), in order, repeats kept (v0.25.0): tests
+    and helpers alike (v0.25.0 review), a nested helper (an indented "def pick(") is not top-level."""
     p = rel("tests", "test_web.py")
-    return [n for n in re.findall(r"^def (\w+)\(", readf(p), re.M) if TEST_NAME_RE.match(n)] if os.path.exists(p) else []
+    if text is None:
+        text = readf(p) if os.path.exists(p) else ""
+    return re.findall(r"^def (\w+)\(", text, re.M)
 
 
 def json_kind(v):
