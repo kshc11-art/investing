@@ -5450,7 +5450,9 @@ def w36_web(browser, kw):
     vt = page.inner_text("#view")
     ok("폰 리모컨" in page.inner_text("#view > h2"), "W36 #remote is titled 폰 리모컨")
     steps = ["App Store", "Safari", "설치 링크", "허용"]
-    pos = [vt.find(x) for x in steps]
+    # v0.24.1 the setup card is no longer first (앱 안에서 열었을 때 and 새 판 come before it): the order is the card's own
+    sv = page.locator("#view .card", has=page.locator("h3", has_text="한 번만: 설정")).inner_text()
+    pos = [sv.find(x) for x in steps]
     ok(all(p >= 0 for p in pos) and pos == sorted(pos) and "Userscripts" in vt, "W36 the setup has four steps in order: %s" % pos)
     ok(page.locator("#view a[href='%s']" % B.REMOTE_URL).count() == 1 and B.REMOTE_URL.endswith("/web/flexrig.user.js"),
        "W36 the install link is the userscript on GitHub Pages")
@@ -7151,7 +7153,8 @@ def w40_home(browser, kw):
     ok(card.locator('a[href="#remote"]', has_text="설정 방법").count() == 1, "W40 설정 방법 opens the remote setup page")
     ok(page.locator('#view a[href^="http://headrushflexprime"]').count() == 1, "W40 one device link on home")
     ok("마지막 내가 확인: 없음" in ct, "W40 no 장비 상태 entry yet: 마지막 내가 확인: 없음 (%r)" % ct[:160])
-    ok("홈 화면 아이콘으로 연 매뉴얼에서는 리모컨이 안 뜰 수 있음 · Safari에서 열기" in ct, "W40 the home-screen icon note")
+    # v0.24.1 the home-screen icon note became the X window line that names the compass button (plan A2, w40_remote)
+    ok("X 단추가 있는 창에서는 리모컨이 안 뜸 · 오른쪽 아래 나침반 단추로 Safari에서 열기" in ct, "W40 the X window note")
     pend = card.locator('a[href="#diag--checks"]')
     ok(pend.count() == 1 and pend.inner_text().strip() == "먼저 확인할 것 5", "W40 먼저 확인할 것 5 opens the checks (%r)" % pend.all_inner_texts())
     # six task tiles, two columns
@@ -7420,6 +7423,166 @@ def w40_review(browser, kw):
             if old.search(line):
                 hits.append("%s:%d" % (f, i))
     ok(not hits, "W40R no old tab names as directions in docs and data (%r)" % hits[:12])
+
+
+def w40_remote(browser, kw):
+    """v0.24.1 (plan A2): the manual's way into the remote. Userscripts runs only in the Safari app, so a tap on
+    리모컨 열기 from a home-screen icon or another app's window (X at the top left) shows the device's 404 without the
+    remote. Home and 톤 만들기 offer 리모컨 열기 (http), Safari로 열기 (x-safari-http://, iPhone/iPad only, the main
+    button in a home-screen app), 주소 복사 (works without the Clipboard API) and 설정 방법; one line names the compass
+    button; #remote starts with '앱 안에서 열었을 때' and shows how to get a new remote version."""
+    IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+    PC = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15"
+    SAF = "x-safari-" + REMOTE_URL
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    out = []
+
+    def open_ctx(ua, init=None, perms=True, touch=True):
+        k = dict(kw)
+        k["user_agent"] = ua
+        k["has_touch"] = touch
+        if perms:
+            k["permissions"] = ["clipboard-read", "clipboard-write"]
+        c = browser.new_context(**k)
+        def gate(route):
+            u = route.request.url
+            if u.startswith(("file:", "data:", "blob:", "about:")):
+                route.continue_()
+            else:
+                out.append(u)
+                route.abort()
+        c.route("**/*", gate)
+        if init:
+            c.add_init_script(init)
+        p = c.new_page()
+        p.on("request", lambda q: out.append(q.url) if not q.url.startswith(("file:", "data:", "blob:", "about:")) else None)
+        er = []
+        p.on("pageerror", lambda e: er.append(str(e)))
+        p.goto(URL)
+        p.wait_for_timeout(200)
+        return c, p, er
+
+    def ctrls(page, scope):
+        """[label, href or 'button', primary] of the remote buttons in scope, in screen order"""
+        return page.evaluate("""s => { const e = document.querySelector(s); if (!e) return null;
+            return Array.from(e.querySelectorAll('.remgo .btn')).map(b => [b.textContent.trim(), b.tagName === 'A' ? b.getAttribute('href') : 'button', b.classList.contains('pri')]); }""", scope)
+
+    def tap(loc):
+        """a missing control is a failed check, not a 30 s wait"""
+        if loc.count():
+            loc.first.click()
+            loc.page.wait_for_timeout(150)
+
+    HOME, TONE = "#view section[aria-labelledby=real-t]", "#view"
+    FOUR = [["리모컨 열기", REMOTE_URL, True], ["Safari로 열기", SAF, False], ["주소 복사", "button", False], ["설정 방법", "#remote", False]]
+
+    # 1. iPhone Safari: four controls on home and 톤 만들기, 리모컨 열기 the main one
+    ctx, page, errs = open_ctx(IOS)
+    go(page, "#home")
+    ok(ctrls(page, HOME) == FOUR, "W40M iPhone home: 리모컨 열기, Safari로 열기, 주소 복사, 설정 방법 (%r)" % ctrls(page, HOME))
+    card = page.inner_text(HOME)
+    hint = page.evaluate("""() => { const c = document.querySelector('#view section[aria-labelledby=real-t]');
+        return c ? Array.from(c.querySelectorAll('p')).map(p => p.textContent.trim()).filter(t => /나침반/.test(t)) : []; }""")
+    ok(len(hint) == 1 and "Safari" in hint[0] and "X" in hint[0] and "리모컨" in hint[0], "W40M home hint line: X window, compass, Safari (%r)" % hint)
+    ok("홈 화면 아이콘" not in card, "W40M the old home-screen icon line is gone (%r)" % card[:200])
+    hs = page.evaluate("() => Array.from(document.querySelectorAll('#view .remgo .btn')).map(b => Math.round(b.getBoundingClientRect().height))")
+    ok(hs and min(hs) >= 44, "W40M home remote buttons at least 44 px tall (%r)" % hs)
+    page.evaluate("() => window.scrollTo(0, 0)")
+    fold = page.evaluate("""() => { const t = document.querySelector('[data-tab="home"]').parentElement.getBoundingClientRect().top;
+        return [t, Array.from(document.querySelectorAll('#view .goals a')).slice(0, 4).map(a => Math.round(a.getBoundingClientRect().bottom))]; }""")
+    ok(fold[1] and max(fold[1]) <= fold[0], "W40M iPhone 390 x 844: the first four task tiles above the tab bar (tab bar %r, tiles %r)" % (fold[0], fold[1]))
+    # 주소 복사: the address on the clipboard, an answer next to the button
+    tap(page.locator(HOME + " [data-remaddr]"))
+    clip = page.evaluate("() => navigator.clipboard.readText()")
+    msg = page.inner_text(HOME + " .remmsg") if page.locator(HOME + " .remmsg").count() else ""
+    ok(clip == REMOTE_URL, "W40M 주소 복사 puts the device address on the clipboard (%r)" % clip)
+    ok("복사함" in msg and "Safari 주소창에 붙여넣기" in msg, "W40M 주소 복사 answers 복사함 · Safari 주소창에 붙여넣기 (%r)" % msg)
+    newtxt = [card, msg]
+    go(page, "#tone")
+    ok(ctrls(page, TONE) == FOUR, "W40M iPhone #tone 기기에 반영: the same four controls (%r)" % ctrls(page, TONE))
+    tl = page.evaluate("() => Array.from(document.querySelectorAll('#view p')).map(p => p.textContent.trim()).filter(t => /나침반/.test(t))")
+    ok(len(tl) == 1 and "Safari" in tl[0], "W40M #tone has the compass line too (%r)" % tl)
+    newtxt += tl
+    # #remote: '앱 안에서 열었을 때' is the first card; the new-version step has its own card before the setup
+    go(page, "#remote")
+    cards = page.evaluate("() => Array.from(document.querySelectorAll('#view > .card, #view > details.card')).map(c => ((c.querySelector('h3, summary') || {}).textContent || '').trim())")
+    ok(cards[:1] == ["앱 안에서 열었을 때"], "W40M #remote starts with the card 앱 안에서 열었을 때 (%r)" % cards[:3])
+    app = page.locator("#view > .card", has=page.locator("h3", has_text="앱 안에서 열었을 때"))
+    at = app.inner_text() if app.count() else ""
+    ok(all(x in at for x in ("X", "나침반", "Safari", "Userscripts")), "W40M the card says why (Userscripts only in Safari) and names the compass (%r)" % at[:200])
+    ok(ctrls(page, "#view > .card") == [["Safari로 열기", SAF, True], ["주소 복사", "button", False]], "W40M the card has Safari로 열기 and 주소 복사 (%r)" % ctrls(page, "#view > .card"))
+    up = [c for c in cards if "새 판" in c]
+    ok(len(up) == 1 and cards.index(up[0]) < cards.index("한 번만: 설정 (Userscripts)"), "W40M a card for a new remote version before the setup (%r)" % cards)
+    ut = page.locator("#view > .card", has=page.locator("h3", has_text="새 판")).inner_text() if up else ""
+    st = [ut.find(x) for x in ("≡", "Userscripts", "업데이트 확인")]
+    ok(min(st) >= 0 and st == sorted(st), "W40M the new-version card says ≡ → Userscripts → 업데이트 확인 (%r)" % ut[:200])
+    page.evaluate("() => navigator.clipboard.writeText('x')")
+    tap(app.locator("[data-remaddr]"))
+    ok(page.evaluate("() => navigator.clipboard.readText()") == REMOTE_URL and "복사함" in app.inner_text(), "W40M 주소 복사 on #remote works")
+    newtxt += [at, ut]
+    hs = page.evaluate("() => Array.from(document.querySelectorAll('#view .remgo .btn')).map(b => Math.round(b.getBoundingClientRect().height))")
+    ok(hs and min(hs) >= 44, "W40M #remote buttons at least 44 px tall (%r)" % hs)
+    # 320 px: nothing sideways, every button inside its card
+    page.set_viewport_size({"width": 320, "height": 568})
+    for r in ("#home", "#tone", "#remote"):
+        go(page, r)
+        sw = page.evaluate("""() => [document.documentElement.scrollWidth, innerWidth, Array.from(document.querySelectorAll('#view .remgo .btn')).filter(b => {
+            const c = b.closest('.card, section, main').getBoundingClientRect(), x = b.getBoundingClientRect(); return x.left < c.left || x.right > c.right + 0.5; }).length,
+            Math.min.apply(null, Array.from(document.querySelectorAll('#view .remgo .btn')).map(b => b.getBoundingClientRect().height))]""")
+        ok(sw[0] <= sw[1] and sw[2] == 0 and sw[3] >= 44, "W40M 320 px %s: no horizontal overflow, buttons inside and 44 px (%r)" % (r, sw))
+    ok(not errs, "W40M iPhone page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 2. desktop (and a Mac without touch): no Safari로 열기, the other three stay
+    for ua, touch, name in ((PC, True, "Windows"), (MAC, False, "Mac")):
+        ctx, page, errs = open_ctx(ua, touch=touch)
+        go(page, "#home")
+        h = ctrls(page, HOME)
+        go(page, "#tone")
+        t = ctrls(page, TONE)
+        go(page, "#remote")
+        r = ctrls(page, "#view > .card")
+        three = [FOUR[0], FOUR[2], FOUR[3]]
+        ok(h == three and t == three and r == [["주소 복사", "button", False]] and page.locator('#view a[href^="x-safari"]').count() == 0,
+           "W40M %s: no Safari로 열기 (home %r, tone %r, remote %r)" % (name, h, t, r))
+        ok(not errs, "W40M %s page errors: %s" % (name, errs[:3]))
+        ctx.close()
+
+    # 3. the manual opened from its home-screen icon (navigator.standalone): Safari로 열기 is the main button, first
+    ctx, page, errs = open_ctx(IOS, "Object.defineProperty(navigator, 'standalone', {value: true, configurable: true})")
+    go(page, "#home")
+    h = ctrls(page, HOME)
+    go(page, "#tone")
+    t = ctrls(page, TONE)
+    want = [["Safari로 열기", SAF, True], ["리모컨 열기", REMOTE_URL, False], FOUR[2], FOUR[3]]
+    ok(h == want and t == want, "W40M home-screen app: Safari로 열기 first and primary (home %r, tone %r)" % (h, t))
+    ok(not errs, "W40M standalone page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 4. no Clipboard API: the address comes up in a selected field; copied by the old way when it works
+    NOCLIP = "Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true});"
+    for ex, name in (("false", "copy refused"), ("true", "copy works")):
+        ctx, page, errs = open_ctx(IOS, NOCLIP + "document.execCommand = function () { window.__ex = (window.__ex || 0) + 1; return %s; };" % ex, perms=False)
+        go(page, "#home")
+        ok(page.locator(HOME + " input.remaddr").count() == 1 and not page.locator(HOME + " input.remaddr").is_visible(), "W40M %s: the address field waits hidden" % name)
+        tap(page.locator(HOME + " [data-remaddr]"))
+        f = page.evaluate("""() => { const i = document.querySelector('#view section[aria-labelledby=real-t] input.remaddr'), m = document.querySelector('#view section[aria-labelledby=real-t] .remmsg');
+            return i ? [i.value, i.offsetParent !== null, document.activeElement === i, i.selectionStart, i.selectionEnd, i.readOnly, (m || {}).textContent || '', window.__ex || 0,
+                Math.round(i.getBoundingClientRect().height)] : null; }""")
+        if ex == "false":
+            ok(f and f[0] == REMOTE_URL and f[1] and f[2] and f[3] == 0 and f[4] == len(REMOTE_URL) and f[5] and f[7] == 1 and f[8] >= 44,
+               "W40M %s: the address shown in a selected read-only field (%r)" % (name, f))
+            ok(f and "복사함" not in f[6] and "길게 눌러" in f[6], "W40M %s: the answer says to hold the field (%r)" % (name, f and f[6]))
+        else:
+            ok(f and f[7] == 1 and "복사함" in f[6] and "Safari 주소창에 붙여넣기" in f[6], "W40M %s: 복사함 by the old copy (%r)" % (name, f))
+        newtxt.append(f[6] if f else "")
+        ok(not errs, "W40M %s page errors: %s" % (name, errs[:3]))
+        ctx.close()
+
+    bad = [x for x in newtxt if BAN.search(x)]
+    ok(not bad, "W40M no banned word or em dash in the new text (%r)" % [BAN.findall(x) for x in bad])
+    ok(not out, "W40M no request leaves the page (%r)" % out[:5])
 
 
 def w38(browser, kw):
