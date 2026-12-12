@@ -10524,6 +10524,7 @@ def w40_review(browser, kw):
         if (dv(page).get("cur") or {}).get("id") == "CORE-ALT-LITE":
             break
         page.wait_for_timeout(100)
+    ok((dv(page).get("cur") or {}).get("id") == "CORE-ALT-LITE", "W40R #dev--CORE-ALT-LITE opens that rig in the virtual device (%r, %r)" % ((dv(page).get("cur") or {}).get("id"), page.evaluate("() => [location.hash, (JSON.parse(localStorage.getItem('flexrig.v3') || '{}').ui || {}).dvrig]")))
     ok(tile() == "#rig--YOU--pedal", "W40R a rig loaded in the virtual device does not move 합주 준비 (%r)" % tile())
     go(page, "#rig--CORE-ALT-LITE")
     ok(tile() == "#rig--YOU--pedal", "W40R a 범용 rig page does not move 합주 준비 (%r)" % tile())
@@ -10541,7 +10542,7 @@ def w40_review(browser, kw):
         if dv(page)["cur"]["id"] == "CORE-ALT-LITE":
             break
         page.wait_for_timeout(100)
-    ok(dv(page)["cur"]["id"] == "CORE-ALT-LITE", "W40R the virtual device reopens the rig last loaded in it (%r)" % dv(page)["cur"]["id"])
+    ok(dv(page)["cur"]["id"] == "CORE-ALT-LITE", "W40R the virtual device reopens the rig last loaded in it (%r, stored %r)" % (dv(page)["cur"]["id"], page.evaluate("() => { try { const u = JSON.parse(localStorage.getItem('flexrig.v3') || '{}').ui || {}; return [u.dvrig, u.rig, location.hash]; } catch (e) { return String(e); } }")))
     # 3. 마지막 내가 확인: only fields read on the unit (not 연결 방식, not 미확인)
     def pick(k, val):
         go(page, "#home")
@@ -11616,6 +11617,7 @@ def main():
             w41_t2(browser, kw)
             w41_t3(browser, kw)
             w41_t4(browser, kw)
+            w41_fix(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

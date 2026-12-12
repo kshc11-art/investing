@@ -501,13 +501,15 @@
     S.cnBase = '연결됨 ' + S.ms + 'ms' + (r.dirty || S.sdirty ? ' · 저장 안 한 변경' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 읽기만');
     S.dev = dn || 'Flex Prime';
     el.st.textContent = msg || S.stBase;
-    el.cn.textContent = msg || S.cnBase;
+    // GPT's audit harness (ce4) stubs only el.st: the header's nodes are skipped when they are not there
+    if (el.cn) el.cn.textContent = msg || S.cnBase;
     head();
   }
   // title and chip: TST · 고칠 수 있음 (canDo('edit')) / 멈춤 · 다시 읽기 (a failed read, no rig name, no block list, a held
   // name: writing stopped until something is read again or checked) / 곡 Rig · 읽기만 (any other rig)
   function head() {
     var r = S.rigs || {}, n = r.loadedName, c;
+    if (!el.rn || !el.chip) return;
     el.rn.textContent = typeof n === 'string' ? n || '(이름 없음)' : 'Flex Rig 리모컨';
     c = canDo('edit') ? ['w', 'TST · 고칠 수 있음'] : S.stale || typeof n !== 'string' || noList() || (S.held && n === S.held) ? ['stop', '멈춤 · 다시 읽기'] : ['ro', '곡 Rig · 읽기만'];
     el.chip.className = 'chip ' + c[0];
@@ -519,7 +521,7 @@
     var d = new Date(), t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
     S.log.unshift({ m: String(m), t: t });
     if (S.log.length > 5) S.log.length = 5;
-    el.last.innerHTML = '<b>방금</b> ' + esc(m) + ' · ' + t;
+    if (el.last) el.last.innerHTML = '<b>방금</b> ' + esc(m) + ' · ' + t;
     if (S.sheet === 'menu') menu();
   }
   // v0.25.0 review: a write of many keys or steps says how far it is in the bottom bar too ('보내는 중 3/14 · …'), which
