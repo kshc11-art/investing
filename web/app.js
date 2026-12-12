@@ -5980,6 +5980,9 @@
     if (!blank(tu) && !(Array.isArray(tu) && (tu.length === 6 || tu.length === 7) && tu.every(function (x) { return whole(x, 20, 90); }))) return { err: 'tuning_high_to_low_midi는 6 또는 7개 정수(20~90): ' + show(tu) };
     var ns = Array.isArray(tu) && tu.length === 7 ? 7 : 6;
     var e8 = ts ? ts[0] * 8 / ts[1] : 8, n0 = d.tracks[ks[0]].length, odd = [];
+    // v0.24.1: a grid origin that puts the whole song before 0 s cannot be played (the song ends before the audio starts)
+    var bs = 60 / (Number(d.tempo_bpm) || 120) * (ts ? ts[0] * 4 / ts[1] : 4), len = n0 * bs;
+    if (!blank(org) && org !== '' && Number(org) < 0 && Number(org) + len <= 0) return { err: '음원 시작 위치가 곡 끝보다 앞: ' + show(org) + '초 (곡 ' + Math.round(len) + '초)' };
     ks.forEach(function (k) {
       if (err) return;
       if (d.tracks[k].length > L.bar) { err = k + ' 마디가 너무 많음: ' + d.tracks[k].length + '개 (최대 ' + L.bar + '개)'; return; }
@@ -6694,7 +6697,8 @@
     var inPre = TP.preUntil !== null && TP.preUntil !== undefined && t < TP.preUntil - 0.01;
     if (!inPre && TP.preUntil !== null && TP.preUntil !== undefined) TP.preUntil = null;
     if (TP.loop && TP.on && !inPre && (b >= TP.loop[1] || b < TP.loop[0] - 0.02)) { tpSeek(tpTimeAt(TP.loop[0])); b = TP.loop[0]; }
-    if (b >= T.length) { tpPause(); tpSeek(tpTimeAt(0)); tpChrome(); return; }
+    // the end of the song: back to bar 1 once (a song wholly before 0 s would land past the end again: no loop)
+    if (b >= T.length) { tpPause(); if (!TP.ending) { TP.ending = true; try { tpSeek(tpTimeAt(0)); } finally { TP.ending = false; } } tpChrome(); return; }
     // bar starts land on a float a hair below the integer (audio clock steps, rounding): 1/1000 bar of slack
     var mi = Math.max(0, Math.floor(b + 1e-3)), pos = b < -1e-3 ? -1 : Math.max(0, (b - mi) * info.e8);
     tpWavePos(t);

@@ -380,15 +380,17 @@
   function modeAt(n, slot) { return S.fs['Scene' + n + '_' + (slot - 1 + S.scn.base) + '_Mode']; }
   function modeName(m) { return m === 1 ? '켬' : m === 2 ? '끔' : '그대로'; }
   // the chain answer names all 14 slots (ModuleType1~14, a number or a name; the empty slot is a number too)
+  // v0.24.1: a chain answer with no ModuleType slot at all is a failed read; one that misses some slots still reads
+  // (those slots stay unknown and cannot be opened), so an answer shape the unit may have does not lock the remote
   function chainRead(c) {
     var n, v;
     if (!c || typeof c !== 'object') return false;
-    for (n = 1; n <= 14; n++) { v = c['ModuleType' + n]; if (typeof v !== 'number' && typeof v !== 'string') return false; }
-    return true;
+    for (n = 1; n <= 14; n++) { v = c['ModuleType' + n]; if (typeof v === 'number' || typeof v === 'string') return true; }
+    return false;
   }
   // a read of the screen: it closes the 2 s window of the read before; an older read answering after a newer one is
   // ignored; a read that fails leaves no write until a read succeeds (fail closed). Every write is checked against the
-  // rig's name and the chain's 14 slots: an answer without them (empty, no name, no ModuleType1~14) is a failed read;
+  // rig's name and the chain's 14 slots: an answer without them (empty, no name, no ModuleType slot) is a failed read;
   // the device name, the block list and the FootSwitch may be missing (the screen then reads only)
   function load(msg) {
     var t0 = Date.now(), my = ++S.ld;

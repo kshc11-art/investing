@@ -7650,6 +7650,16 @@ def w38_gpt3(browser, kw):
        "W38 v0.24.1 snapshot_partial 14 empty slots and no device-name answer read as before (%s, %r)" % (chips[:3], stx(page)))
     ok(not errs, "W38 v0.24.1 snapshot_partial page errors (empty chain): %s" % errs[:3])
     ctx.close()
+    # merge ruling (v0.24.1): a chain answer that misses some slots (here 14) still reads; the missing slot cannot be
+    # opened. Only an answer with no ModuleType slot at all is a failed read (the unit's answer shape is a device check)
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"], chain=[0] * 14)
+    st["blank"] = {"/Evil/Engine/Patch/Chain": json.dumps(dict(("ModuleType%d" % i, 0) for i in range(1, 14)))}
+    ctx, page, errs = opened(st, slot=0)
+    chips = [x.strip() for x in page.locator("#frr [data-slot]").all_inner_texts()]
+    ok(len(chips) == 14 and chips[:13] == ["+"] * 13 and chips[13] != "+" and page.locator("#frr [data-a='save']").is_visible() and "읽기 실패" not in stx(page),
+       "W38 v0.24.1 snapshot_partial a chain missing one slot still reads, that slot unknown (%s, %r)" % (chips[-2:], stx(page)))
+    ok(not errs, "W38 v0.24.1 snapshot_partial page errors (partial chain): %s" % errs[:3])
+    ctx.close()
 
     # late_readback (R07): the read-back of a tap on TST-A is held; the device loads TST-B (the same block path) and the
     # page comes back; the old answer (88) arrives last: the row keeps TST-B's value
@@ -8084,7 +8094,11 @@ def w40_review(browser, kw):
     page.reload()
     page.wait_for_timeout(200)
     go(page, "#dev")
-    page.wait_for_timeout(150)
+    # v0.24.1: under load the virtual device can still be opening when a fixed wait ends: wait for its rig (up to 3 s)
+    for _ in range(30):
+        if dv(page)["cur"]["id"] == "CORE-ALT-LITE":
+            break
+        page.wait_for_timeout(100)
     ok(dv(page)["cur"]["id"] == "CORE-ALT-LITE", "W40R the virtual device reopens the rig last loaded in it (%r)" % dv(page)["cur"]["id"])
     # 3. 마지막 내가 확인: only fields read on the unit (not 연결 방식, not 미확인)
     def pick(k, val):
@@ -8378,6 +8392,7 @@ def main():
             w32_gpt3(browser, kw)
             w37_gpt3(browser, kw)
             w40_remote(browser, kw)
+            w38_gpt3(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
