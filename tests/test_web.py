@@ -2540,6 +2540,35 @@ def w19_gpt3(browser, kw):
     ctx.close()
 
 
+def w19_origin(browser, kw):
+    """v0.24.1 (found while fixing T08): a grid origin that puts the whole song before 0 s (original_audio_review.
+    grid_origin_seconds_approx -100 on 16 s of bars) passed the -3600..3600 check and then the playback loop seeked to
+    0 s, still past the end, forever (stack overflow). Now the file is refused with the reason, and the loop never
+    recurses at the end of a song."""
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)[:200]))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    d = tab_sample()
+    d["original_audio_review"] = {"grid_origin_seconds_approx": -100}
+    page.set_input_files("#tpjson", files=[{"name": "neg.json", "mimeType": "application/json", "buffer": json.dumps(d).encode()}])
+    page.wait_for_timeout(700)
+    msg = page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+    ok("음원 시작 위치" in msg and "곡 끝" in msg, "W19 origin a grid origin past the song's end is refused with the reason (%r)" % msg[:120])
+    # a negative origin inside the song (a pickup before the audio starts) still loads
+    d = tab_sample()
+    d["original_audio_review"] = {"grid_origin_seconds_approx": -3}
+    page.set_input_files("#tpjson", files=[{"name": "pick.json", "mimeType": "application/json", "buffer": json.dumps(d).encode()}])
+    page.wait_for_timeout(700)
+    ok(page.locator(".tp-m").count() > 0 and "곡 끝" not in page.inner_text("#tpmsg"), "W19 origin -3 s (inside the song) still loads")
+    ok(not [e for e in errs if "stack" in e.lower()], "W19 origin no stack overflow (%r)" % errs[:2])
+    ok(not errs, "W19 origin page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w20(browser, kw):
     """v0.11.0 practice integration: Scene line from the rig's song sections, A-B loop from the settings, timeline strip
     (bars without a song file, waveform with one), tap the strip to go there."""
@@ -7986,6 +8015,12 @@ def main():
             w39_num(browser, kw)
             w40_home(browser, kw)
             w40_review(browser, kw)
+            # v0.24.1 (GPT review v0.3.0)
+            w19_gpt3(browser, kw)
+            w19_origin(browser, kw)
+            w32_gpt3(browser, kw)
+            w37_gpt3(browser, kw)
+            w40_remote(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
