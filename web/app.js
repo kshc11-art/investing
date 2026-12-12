@@ -2442,8 +2442,15 @@
     if (v.cab !== undefined) name = v.cab ? b.block + ': ' + v.cab : b.block + ' ' + side + ': 캐비닛 미설정';
     if (v.mic !== undefined) sub.push(v.mic ? 'Mic ' + v.mic : 'Mic ' + side + ' 미설정');
     if (b.doubling) sub.unshift('Doubling ' + side);
-    if (b.preset) sub.push('프리셋 ' + b.preset);
+    if (b.preset) sub.push('프리셋 ' + presetLine(b));
     return { name: name, sub: sub.join(', '), view: v };
+  }
+  // review round 3 #6.2: the preset name with the values this block changes (YOU 8: 'LEAD+3 (변경: Gain 1)', not the
+  // preset's Gain 3), in the words of the start values line (tools/build.py start_values)
+  function blockVal(b, k) { var p = ((b.sides.A || {}).params || []).concat((b.sides.B || {}).params || []).filter(function (x) { return x.key === k; })[0]; return p ? p.value : null; }
+  function presetLine(b) {
+    var ch = (b.overrides || []).map(function (k) { return k + ' ' + fv(blockVal(b, k)); });
+    return b.preset + (ch.length ? ' (변경: ' + ch.join(', ') + ')' : '');
   }
   function tile(r, b, sc) {
     var st = stateOf(b, sc), side = sideOf(b, sc), rs = resolve(b, side);
@@ -2509,7 +2516,7 @@
     var html = '<dl class="kv"><dt>역할</dt><dd>' + linkify(b.role || '—') + '</dd><dt>제어</dt><dd>' + esc(b.ctlLabel) + '</dd>' +
       (b.note ? '<dt>메모</dt><dd>' + linkify(b.note) + '</dd>' : '') +
       (b.insp ? '<dt>원본 장비</dt><dd>' + esc(b.insp) + '</dd>' : '') +
-      (b.preset ? '<dt>블록 프리셋</dt><dd>' + esc(b.preset) + (b.overrides.length ? ' (변경: ' + esc(b.overrides.join(', ')) + ')' : '') + '</dd>' : '') +
+      (b.preset ? '<dt>블록 프리셋</dt><dd>' + esc(presetLine(b)) + '</dd>' : '') +
       (b.dep ? '<dt>외부 파일</dt><dd>' + esc(b.dep) + '</dd>' : '') + '<dt>시작값</dt><dd class="small">' + esc(b.start) + '</dd></dl>' +
       (b.doubling ? '<div class="seg">' + sides.map(function (s) { return '<button type="button" data-sheetside="' + s + '" aria-pressed="' + (s === side) + '">' + s + (s === side ? ' (이 Scene)' : '') + '</button>'; }).join('') + '</div>' : '') +
       sides.map(function (s) { return '<div data-sidepane="' + s + '"' + (s !== side ? ' hidden' : '') + '>' + paramTable(b.sides[s], b, true) + '</div>'; }).join('') +
@@ -4953,7 +4960,8 @@
   function tcRange(b, k) { var cb = rfBlock(b.block || ''), p = cb && cb.spec.p.filter(function (x) { return x[0] === k; })[0]; return p && p[2] != null && p[3] != null ? [Math.min(p[2], p[3]), Math.max(p[2], p[3])] : null; }
   // external review A04: '-' (No Change) keeps the previous scene's state, so it is neither on nor off: a block kept in
   // the chosen scene gets no candidate (named in a note), a scene that keeps it is listed as uncertain. Round 2 #7: the
-  // note names a kept block only when it costs a candidate, found by a second pass that counts the kept blocks as on
+  // note names a kept block only when it costs a candidate, found by a second pass that counts the kept blocks as on.
+  // Round 3 A06: a kept Stereo Doubler is never offered on (only an explicit X is); tcCand1 says so in its own note
   function tcCands(r) {
     var d = tcDesign(r), R = TC.res, sc = TC.sc;
     if (!d || !R || !d.scenes || !d.scenes[sc]) return { c: [], tips: [] };
@@ -5025,10 +5033,12 @@
       var rv = blk(/Reverb|Verb|Hall|Room|Spring|Plate|Echo|Delay/).filter(function (b) { return typeof tcVal(b, 'Mix') === 'number'; }).pop();
       if (rv) add(rv, 'Mix', tcVal(rv, 'Mix'), z.tail.d < 0 ? 5 : -5, z.tail.d < 0 ? '원곡 잔향이 김' : '원곡 잔향이 짧음');
     }
-    // stereo → Stereo Doubler: off in this scene → on; on → Width
+    // stereo → Stereo Doubler: X in this scene → on; O → Width. Review round 3 A06: kept (-) in this scene it may be on
+    // or off, so a wider original gives no candidate in either pass, only a note (tcCands adds no second one)
     if (z.width && z.width.big) {
       var sd = blk(/Stereo Doubler|Doubler/, true)[0];
-      if (sd && !on(sd) && z.width.d > 0) out.push({ kind: 'scene', slot: sd.slot, block: sd.block, scene: sc, from: d.scenes[sc][String(sd.slot)] || '-', to: 'O', why: '원곡이 ' + tcDb(z.width.d) + ' 넓음: 이 Scene에서 켜기', also: [] });
+      if (sd && kept(sd, sc) && z.width.d > 0) tips.push('유지(-)라 이 Scene에서 켜짐을 모름: ' + sd.slot + ' ' + sd.block + ' · 원곡이 ' + tcDb(z.width.d) + ' 넓음 → 기기에서 꺼져 있으면 켜기, 켜져 있으면 Width 올리기');
+      else if (sd && !on(sd) && z.width.d > 0) out.push({ kind: 'scene', slot: sd.slot, block: sd.block, scene: sc, from: 'X', to: 'O', why: '원곡이 ' + tcDb(z.width.d) + ' 넓음: 이 Scene에서 켜기', also: [] });
       else if (sd && on(sd)) add(sd, 'Width', tcVal(sd, 'Width'), z.width.d > 0 ? 10 : -10, z.width.d > 0 ? '원곡이 넓음' : '내 소리가 넓음');
       else if (!sd) tips.push('원곡이 넓음: 이 Rig에는 Stereo Doubler가 없음');
     }
@@ -6979,9 +6989,10 @@
   // ------------------------------------------------------------ send to the device (#send--ID)
   // Target (22 doc, P2): make a .rig here -> iPhone Dropbox folder -> File Browser > Dropbox > Load on the unit.
   // Not possible until one real .rig sample is analysed; until then one compact entry sheet per rig.
-  function presetText(name) {
+  // the preset's own values; one the block changes shows both (YOU 8: 'Gain 3 → 1', review round 3 #6.2)
+  function presetText(name, b) {
     var p = (D.presets || []).filter(function (x) { return x.name === name; })[0];
-    return p ? Object.keys(p.params || {}).map(function (k) { return k + ' ' + fv(p.params[k]); }).join(', ') : '';
+    return p ? Object.keys(p.params || {}).map(function (k) { return k + ' ' + fv(p.params[k]) + (b && (b.overrides || []).indexOf(k) >= 0 ? ' → ' + fv(blockVal(b, k)) : ''); }).join(', ') : '';
   }
   function entryBlocks(r) {
     return r.blocks.map(function (b) {
@@ -6990,7 +7001,7 @@
       var m = one(A);
       if (m) nm += ': ' + m;
       if (B && one(B)) nm += ' / B: ' + one(B);
-      return { slot: b.slot, name: nm, ctl: b.ctlLabel, val: b.start + (b.preset ? ' = ' + presetText(b.preset) : ''), adv: b.advanced };
+      return { slot: b.slot, name: nm, ctl: b.ctlLabel, val: b.start + (b.preset ? ' = ' + presetText(b.preset, b) : ''), adv: b.advanced };
     });
   }
   function entryText(r) {
