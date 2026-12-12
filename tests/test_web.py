@@ -10004,6 +10004,11 @@ def w40_review(browser, kw):
     ok(tile() == "#rig--YOU--pedal", "W40R a song rig page opened: 합주 준비 follows it")
     go(page, "#dev--CORE-ALT-LITE")
     page.wait_for_timeout(150)
+    # v0.25.0: under load the rig can still be opening when the wait ends; the reload check below needs it loaded
+    for _ in range(30):
+        if (dv(page).get("cur") or {}).get("id") == "CORE-ALT-LITE":
+            break
+        page.wait_for_timeout(100)
     ok(tile() == "#rig--YOU--pedal", "W40R a rig loaded in the virtual device does not move 합주 준비 (%r)" % tile())
     go(page, "#rig--CORE-ALT-LITE")
     ok(tile() == "#rig--YOU--pedal", "W40R a 범용 rig page does not move 합주 준비 (%r)" % tile())
@@ -11087,6 +11092,7 @@ def main():
             w37_gpt3(browser, kw)
             w40_remote(browser, kw)
             w40_gpt4(browser, kw)
+            w40_fix(browser, kw)
             w38_gpt3(browser, kw)
             w38_save_review(browser, kw)
             w38_gpt4(browser, kw)
