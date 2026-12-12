@@ -8362,11 +8362,13 @@ def w40_home(browser, kw):
     ok(page.locator('#view a[href^="http://headrushflexprime"]').count() == 1, "W40 one device link on home")
     ok("마지막 내가 확인: 없음" in ct, "W40 no 장비 상태 entry yet: 마지막 내가 확인: 없음 (%r)" % ct[:160])
     # v0.24.1 the home-screen icon note became the X window line that names the compass button (plan A2, w40_remote)
-    ok("X 단추가 있는 창에서는 리모컨이 안 뜸 · 오른쪽 아래 나침반 단추로 Safari에서 열기" in ct, "W40 the X window note")
+    # v0.25.0 the line shows on iPhone/iPad only (GPT review v0.4.0 UX, w40_gpt4); this run is a desktop browser
+    ok("나침반" not in ct, "W40 no X window note off iPhone/iPad")
     pend = card.locator('a[href="#diag--checks"]')
     ok(pend.count() == 1 and pend.inner_text().strip() == "먼저 확인할 것 5", "W40 먼저 확인할 것 5 opens the checks (%r)" % pend.all_inner_texts())
     # six task tiles, two columns
-    T = [["톤 만들기", "설계 → 리모컨 반영", "#tone"], ["연습", "TAB · 곡 구간", "#tab"], ["레슨", "이펙터 · 기타 이론", "#learn"],
+    # v0.25.0 '설계 → 리모컨 반영' became '기기에서 현재 Rig 편집' (GPT review v0.4.0 UX)
+    T = [["톤 만들기", "기기에서 현재 Rig 편집", "#tone"], ["연습", "TAB · 곡 구간", "#tab"], ["레슨", "이펙터 · 기타 이론", "#learn"],
          ["합주 준비", "음량 · 볼륨 페달", "#rig--LEMON--pedal"], ["가상 기기", "실습용 · 기기 아님", "#dev"], ["문제 해결", "저역 · 증상 · 점검", "#diag"]]
     got = page.evaluate("""() => Array.from(document.querySelectorAll('#view .goals a')).map(a => [(a.querySelector('.gt b') || {}).textContent,
         (a.querySelector('.gt span') || {}).textContent, a.getAttribute('href'), !!a.querySelector('svg')])""")
@@ -8420,7 +8422,8 @@ def w40_home(browser, kw):
     go(page, "#home")
     ok(txt(page, '#view a[href="#diag--checks"]') == "먼저 확인할 것 4", "W40 the checks-to-do count follows the records")
     # 장비 상태: the THR-II safety banner stays first, 마지막 내가 확인 takes the newest entry time
-    page.evaluate("() => { const d = document.querySelector('#view details'); if (d) d.open = true; }")
+    # v0.25.0 the real-device card's '연결이 안 돼요' is the first details on home now: open 장비 상태 by its class
+    page.evaluate("() => { const d = document.querySelector('#view details.envc'); if (d) d.open = true; }")
     page.select_option("#env-thr", "THR10II Wireless")
     page.wait_for_timeout(60)
     tb = page.evaluate("""() => { const b = document.querySelector('#view .banner'), c = document.querySelector('#view section[aria-labelledby=real-t]');
@@ -8446,7 +8449,8 @@ def w40_home(browser, kw):
     ok(txt(page, "#view > h2").startswith("톤 만들기"), "W40 #tone is 톤 만들기")
     secs = page.evaluate("""() => Array.from(document.querySelectorAll('#view h3.sech')).map(h => { const n = h.nextElementSibling;
         return [h.textContent.trim(), n && n.hasAttribute('data-src') ? n.textContent.trim() : null]; })""")
-    ok(secs == [["앱에서 설계", "설계·파일 · 기기에 안 보냄"], ["기기에 반영", "실제 기기 · 리모컨에서만"]], "W40 #tone sections and their source lines (%r)" % secs)
+    # v0.25.0 '기기에 반영' became '기기에서 현재 Rig 편집' (GPT review v0.4.0 UX)
+    ok(secs == [["앱에서 설계", "설계·파일 · 기기에 안 보냄"], ["기기에서 현재 Rig 편집", "실제 기기 · 리모컨에서만"]], "W40 #tone sections and their source lines (%r)" % secs)
     links = page.evaluate("() => Array.from(document.querySelectorAll('#view ul.setlist a')).map(a => [((a.querySelector('.rn') || {}).textContent || '').trim(), a.getAttribute('href')])")
     ok(links == [["곡 Rig 목록", "#rig"], ["AI 톤", "#ai"], ["원곡과 비교", "#rig--YOU--compare"], ["음량 맞추기", "#rig--YOU--level"], ["기기 입력표 · .rig", "#send"]],
        "W40 #tone design links (%r)" % links)
@@ -8687,7 +8691,12 @@ def w40_remote(browser, kw):
             loc.page.wait_for_timeout(150)
 
     HOME, TONE = "#view section[aria-labelledby=real-t]", "#view"
-    FOUR = [["리모컨 열기", REMOTE_URL, True], ["Safari로 열기", SAF, False], ["주소 복사", "button", False], ["설정 방법", "#remote", False]]
+    # v0.25.0 주소 복사 moved into the folded '연결이 안 돼요' after 설정 방법 (GPT review v0.4.0 UX, w40_gpt4)
+    FOUR = [["리모컨 열기", REMOTE_URL, True], ["Safari로 열기", SAF, False], ["설정 방법", "#remote", False], ["주소 복사", "button", False]]
+
+    def unfold(page):
+        """v0.25.0: open '연결이 안 돼요' (주소 복사 and the address field are inside it)"""
+        page.evaluate("() => document.querySelectorAll('#view details.remhelp').forEach(d => d.open = true)")
 
     # 1. iPhone Safari: four controls on home and 톤 만들기, 리모컨 열기 the main one
     ctx, page, errs = open_ctx(IOS)
@@ -8698,12 +8707,14 @@ def w40_remote(browser, kw):
         return c ? Array.from(c.querySelectorAll('p')).map(p => p.textContent.trim()).filter(t => /나침반/.test(t)) : []; }""")
     ok(len(hint) == 1 and "Safari" in hint[0] and "X" in hint[0] and "리모컨" in hint[0], "W40M home hint line: X window, compass, Safari (%r)" % hint)
     ok("홈 화면 아이콘" not in card, "W40M the old home-screen icon line is gone (%r)" % card[:200])
+    unfold(page)  # v0.25.0 every remote button measured, 주소 복사 too
     hs = page.evaluate("() => Array.from(document.querySelectorAll('#view .remgo .btn')).map(b => Math.round(b.getBoundingClientRect().height))")
     ok(hs and min(hs) >= 44, "W40M home remote buttons at least 44 px tall (%r)" % hs)
-    page.evaluate("() => window.scrollTo(0, 0)")
+    page.evaluate("() => { document.querySelectorAll('#view details.remhelp').forEach(d => d.open = false); window.scrollTo(0, 0); }")  # v0.25.0 folded as it opens
     fold = page.evaluate("""() => { const t = document.querySelector('[data-tab="home"]').parentElement.getBoundingClientRect().top;
         return [t, Array.from(document.querySelectorAll('#view .goals a')).slice(0, 4).map(a => Math.round(a.getBoundingClientRect().bottom))]; }""")
     ok(fold[1] and max(fold[1]) <= fold[0], "W40M iPhone 390 x 844: the first four task tiles above the tab bar (tab bar %r, tiles %r)" % (fold[0], fold[1]))
+    unfold(page)
     # 주소 복사: the address on the clipboard, an answer next to the button
     tap(page.locator(HOME + " [data-remaddr]"))
     clip = page.evaluate("() => navigator.clipboard.readText()")
@@ -8739,6 +8750,7 @@ def w40_remote(browser, kw):
     page.set_viewport_size({"width": 320, "height": 568})
     for r in ("#home", "#tone", "#remote"):
         go(page, r)
+        unfold(page)  # v0.25.0
         sw = page.evaluate("""() => [document.documentElement.scrollWidth, innerWidth, Array.from(document.querySelectorAll('#view .remgo .btn')).filter(b => {
             const c = b.closest('.card, section, main').getBoundingClientRect(), x = b.getBoundingClientRect(); return x.left < c.left || x.right > c.right + 0.5; }).length,
             Math.min.apply(null, Array.from(document.querySelectorAll('#view .remgo .btn')).map(b => b.getBoundingClientRect().height))]""")
@@ -8777,6 +8789,7 @@ def w40_remote(browser, kw):
     for ex, name in (("false", "copy refused"), ("true", "copy works")):
         ctx, page, errs = open_ctx(IOS, NOCLIP + "document.execCommand = function () { window.__ex = (window.__ex || 0) + 1; return %s; };" % ex, perms=False)
         go(page, "#home")
+        unfold(page)  # v0.25.0
         ok(page.locator(HOME + " input.remaddr").count() == 1 and not page.locator(HOME + " input.remaddr").is_visible(), "W40M %s: the address field waits hidden" % name)
         tap(page.locator(HOME + " [data-remaddr]"))
         f = page.evaluate("""() => { const i = document.querySelector('#view section[aria-labelledby=real-t] input.remaddr'), m = document.querySelector('#view section[aria-labelledby=real-t] .remmsg');
@@ -8795,6 +8808,466 @@ def w40_remote(browser, kw):
     bad = [x for x in newtxt if BAN.search(x)]
     ok(not bad, "W40M no banned word or em dash in the new text (%r)" % [BAN.findall(x) for x in bad])
     ok(not out, "W40M no request leaves the page (%r)" % out[:5])
+
+
+def w40_gpt4(browser, kw):
+    """v0.25.0, GPT review v0.4.0 (app side). T15: the tab's Scene line works out what to press from this bar's Scene to
+    the next bar's in score order (YOU with 프리코러스 and 후렴 1 swapped read 유지 at 8→9 and FS2 at 16→17); the stage
+    keeps the edited play order, 처음 순서로 and a rename keep the bars, LEMON's 'm1~5' ranges and Bank-change-impossible
+    still hold. T11/T12: a score whose part ids do not match the list, or whose second part is a bar short, is not
+    drawn. T13/T14: bar times after an hour, for some bars only, or starting after the song file ends play on the tempo
+    grid with the reason. V09-V12: io Input Gain outside -60~12 dB (S01), io.inputs, a setting without a value and an
+    input given twice are refused (AI) or left to the hand list unwritten (repository), the validator says the same,
+    the in-range values are still written. A07: the stereo width note follows the direction; similar and excluded
+    widths say nothing; a kept (-) doubler is never guessed. UX: the home Scene buttons open their own Scene and Bank
+    (no request), 톤 만들기 says 기기에서 현재 Rig 편집 and that the app sends nothing, the compass line only on
+    iPhone/iPad, 주소 복사 and the checks folded in '연결이 안 돼요' (official editor, Userscripts, IP), the four tiles
+    still above the tab bar."""
+    import io
+    import zipfile
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import validate_rigdesign as VR
+    db = VR.load_db(ROOT)
+    R = rigs()
+    IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    out = []
+
+    def fresh(rig=None, ua=None, init=None, downloads=False):
+        k = dict(kw)
+        if ua:
+            k["user_agent"] = ua
+        if downloads:
+            k["accept_downloads"] = True
+        c = browser.new_context(**k)
+
+        def gate(route):
+            u = route.request.url
+            if u.startswith(("file:", "data:", "blob:", "about:")):
+                route.continue_()
+            else:
+                out.append(u)
+                route.abort()
+        c.route("**/*", gate)
+        if init:
+            c.add_init_script(init)
+        p = c.new_page()
+        p.set_default_timeout(8000)
+        er = []
+        p.on("pageerror", lambda e: er.append(str(e)))
+        p.goto(URL)
+        p.wait_for_timeout(200)
+        if rig:
+            go(p, "#tab--" + rig)
+            p.wait_for_selector("#tpjson", state="attached", timeout=5000)
+        return c, p, er
+
+    def pick(page, files):
+        if page.locator("#tpjson").count():
+            page.set_input_files("#tpjson", files=files)
+        else:
+            page.click("[data-tp=sheet]")
+            page.wait_for_timeout(150)
+            page.set_input_files("#tpjson2", files=files)
+
+    def jbuf(name, data):
+        return [{"name": name, "mimeType": "application/json", "buffer": json.dumps(data).encode("utf-8")}]
+
+    def zbuf(name, entries):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for n, t in entries:
+                z.writestr(n, t if isinstance(t, str) else json.dumps(t))
+        return [{"name": name, "mimeType": "application/zip", "buffer": buf.getvalue()}]
+
+    def wait_bars(page, bars):
+        try:
+            page.wait_for_function("n => document.querySelectorAll('.tp-m').length === n", arg=bars, timeout=6000)
+        except Exception:
+            pass
+        page.wait_for_timeout(300)
+
+    def load(page, files, bars):
+        pick(page, files)
+        wait_bars(page, bars)
+
+    def msg_now(page):
+        return page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+
+    def time_line(page):
+        page.click("[data-tp=sheet]")
+        page.wait_for_timeout(150)
+        t = page.inner_text("#sheet")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        return "timeline" if "시간 마디별 시각" in t else ("grid" if "시간 고정 템포" in t else "?")
+
+    def line_at(page, mi):
+        page.click("[data-tp=seek][data-a='%d']" % mi)
+        page.wait_for_timeout(200)
+        return page.inner_text("#tpscene") if page.locator("#tpscene").count() else ""
+
+    def plain_bars(sections, fret):
+        return [{"measure": no, "section": sec, "events": [{"duration_eighths": 2, "notes": [{"string": 6, "fret": fret}]} for _ in range(4)]}
+                for no, sec in sections]
+
+    def song_bars(rid):
+        # one bar a measure, sections from the song's own bar ranges ('1–8마디 · 0:01', '9–16 · 0:18', 'm1~5 · 0:00')
+        lay = []
+        for x in [s for s in json.load(open(os.path.join(ROOT, "data", "songs.json"), encoding="utf-8"))["songs"] if s["rig"] == rid][0]["perform"]["sections"]:
+            m = re.match(r"^[mM]?(\d+)\s*[–~-]\s*(\d+)", x["sub"])
+            lay += [(no, x["name"]) for no in range(int(m.group(1)), int(m.group(2)) + 1)]
+        return lay
+
+    def move(page, rid, i, d):
+        go(page, "#rig--%s--cue" % rid)
+        page.locator('[data-secedit="%d"]' % i).click()
+        page.locator('[data-secmove="%d:%d"]' % (i, d)).click()
+        page.wait_for_timeout(150)
+
+    # ---- T15: YOU with 2 프리코러스 and 3 후렴 1 swapped on the rig page; the tab follows the score
+    ctx, page, errs = fresh("YOU")
+    lay = song_bars("YOU")
+    load(page, jbuf("you.json", {"tempo_bpm": 110, "time_signature": [4, 4], "tracks": {"Lead": plain_bars(lay, 7)}}), 96)
+    b8, b16 = line_at(page, 7), line_at(page, 15)
+    ok("1마디 뒤 프리코러스 · FS2 → A2 DRIVE" in b8 and "1마디 뒤 후렴 1 · 유지" in b16, "W40G T15 before the edit: 8→9 FS2, 16→17 유지 (%r, %r)" % (b8, b16))
+    move(page, "YOU", 1, 1)
+    order = page.evaluate("() => ((window.FLEXAPP.REC().perf.YOU || {}).s || []).map(x => [x.name, x.sub])")
+    ok([x[0] for x in order[:3]] == ["벌스 1", "후렴 1", "프리코러스"] and order[1][1].startswith("17–28"), "W40G T15 the play order is edited, bar ranges kept (%r)" % order[:3])
+    row = page.evaluate("() => Array.from(document.querySelectorAll('.secs li .act')).slice(0, 3).map(e => e.textContent)")
+    ok(row[:3] == ["Rig 불러온 상태 그대로 · A1 CLEAN", "FS2 → A2 DRIVE", "유지 · A2 DRIVE"], "W40G T15 the rig page keeps the stage's order and its presses (%r)" % row)
+    go(page, "#play--YOU")
+    page.wait_for_timeout(150)
+    n0 = txt(page, "#stage .nxt b")
+    if page.locator("#stage [data-pnext]").count():
+        page.locator("#stage [data-pnext]").click()
+        page.wait_for_timeout(150)
+    s1, n1 = txt(page, "#stage h2.sec"), txt(page, "#stage .nxt b")
+    ok(n0 == "후렴 1 · FS2" and s1 == "후렴 1" and n1 == "프리코러스 · 유지", "W40G T15 the stage plays the edited order with its own presses (%r, %r, %r)" % (n0, s1, n1))
+    go(page, "#tab--YOU")
+    wait_bars(page, 96)
+    a8, a16 = line_at(page, 7), line_at(page, 15)
+    ok("1마디 뒤 프리코러스 · FS2 → A2 DRIVE" in a8, "W40G T15 bar 8→9 after the swap: FS2 from A1 CLEAN to A2 DRIVE (%r)" % a8)
+    ok("1마디 뒤 후렴 1 · 유지" in a16 and "FS2" not in a16, "W40G T15 bar 16→17 after the swap: 유지 (A2 DRIVE stays) (%r)" % a16)
+    # a rename keeps the bars and the presses; 처음 순서로 brings the song's order back, the tab is the same
+    go(page, "#rig--YOU--cue")
+    page.locator('[data-secedit="2"]').click()
+    page.fill("#se-name", "프리 고침")
+    page.locator("[data-secsave]").click()
+    page.wait_for_timeout(150)
+    go(page, "#tab--YOU")
+    wait_bars(page, 96)
+    r8, r12 = line_at(page, 7), line_at(page, 11)
+    ok("1마디 뒤 프리 고침 · FS2 → A2 DRIVE" in r8 and "프리 고침" in r12 and "A2 DRIVE" in r12, "W40G T15 a renamed section keeps its bars (%r, %r)" % (r8, r12))
+    go(page, "#rig--YOU--cue")
+    page.locator("[data-secreset]").click()
+    page.locator("[data-secreset]").click()
+    page.wait_for_timeout(150)
+    ok(page.evaluate("() => !window.FLEXAPP.REC().perf.YOU"), "W40G T15 처음 순서로 drops the edited order")
+    go(page, "#tab--YOU")
+    wait_bars(page, 96)
+    c8, c16 = line_at(page, 7), line_at(page, 15)
+    ok("1마디 뒤 프리코러스 · FS2 → A2 DRIVE" in c8 and "1마디 뒤 후렴 1 · 유지" in c16, "W40G T15 restored: the same presses (%r, %r)" % (c8, c16))
+    ok(not errs, "W40G T15 YOU page errors: %s" % errs[:3])
+    ctx.close()
+    # LEMON's 'm1~5' ranges, the order edited (프리코러스 1 below 후렴 1): 22→23 is still FS2 to A2 LEAD, 32→33 FS1
+    ctx, page, errs = fresh("LEMON")
+    load(page, jbuf("lemon.json", {"tempo_bpm": 120, "time_signature": [4, 4], "tracks": {"Lead": plain_bars(song_bars("LEMON"), 5)}}), 92)
+    l22 = line_at(page, 21)
+    move(page, "LEMON", 3, 1)
+    go(page, "#tab--LEMON")
+    wait_bars(page, 92)
+    m22, m32 = line_at(page, 21), line_at(page, 31)
+    ok("1마디 뒤 후렴 1 · FS2 → A2 LEAD" in l22 and "1마디 뒤 후렴 1 · FS2 → A2 LEAD" in m22 and "1마디 뒤 간주 · FS1 → A1 ARP" in m32,
+       "W40G T15 LEMON m1~5 ranges, edited order: the tab keeps the score's presses (%r, %r, %r)" % (l22, m22, m32))
+    ok(not errs, "W40G T15 LEMON page errors: %s" % errs[:3])
+    ctx.close()
+    # Bank change impossible (switches read as On Press on the unit) still says so on the tab; On Release names the hold
+    for fn, want in (("On Press", "1마디 뒤 S2 · Bank 전환 불가 → B1 FUZZ-SYNTH"), ("On Release", "1마디 뒤 S2 · FS2 길게 → Bank B, FS1")):
+        rec = {"v": 3, "env": {"fsFn": fn}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {}, "prac": {}, "ts": {}, "perf": {"MOTP": {"t": "2026-12-12 00:00:00", "s": [
+            {"name": "S2", "scene": "B1 FUZZ-SYNTH", "sub": "3–4"}, {"name": "S1", "scene": "A1 SYNTH-ARP", "sub": "1–2"}]}}}
+        ctx, page, errs = fresh("MOTP", init="try{localStorage.setItem('flexrig.v3', %s)}catch(e){}" % json.dumps(json.dumps(rec)))
+        load(page, jbuf("motp.json", {"tempo_bpm": 120, "time_signature": [4, 4], "tracks": {"Lead": plain_bars([(1, "a"), (2, "a"), (3, "b"), (4, "b")], 3)}}), 4)
+        s2 = line_at(page, 1)
+        ok(want in s2, "W40G T15 MOTP %s: A1 → B1 on the tab (%r)" % (fn, s2))
+        ok(not errs, "W40G T15 MOTP page errors: %s" % errs[:3])
+        ctx.close()
+
+    # ---- T11/T12: part ids and every part's bars
+    ctx, page, errs = fresh("YOU")
+    full = tab_sample_xml()
+    p2 = full.index('<part id="P2">')
+    for label, xml, want in (("a body under another id", full[:p2] + full[p2:].replace('<part id="P2">', '<part id="P9">'), "악보 파트 ID가 맞지 않음 (목록 P2에 본문 없음 · 본문 P9)"),
+                             ("the second part a bar short", full[:p2] + full[p2:].replace('<measure number="8">', '<!--8-->').split('<!--8-->')[0] + '</part></score-partwise>',
+                              "마디 수가 다름 (Rhythm: JSON 8, 악보 7)")):
+        load(page, zbuf("x.zip", [("s/sample_v0.2.0.json", tab_sample()), ("s/sample_v0.2.0.musicxml", xml)]), 8)
+        page.wait_for_timeout(800)
+        msg = msg_now(page)
+        ok(page.locator("#tpat").count() == 0 and page.locator(".tp-m").count() == 8 and want in msg,
+           "W40G T11/T12 %s: not drawn, the simple tab and the reason (%r)" % (label, msg[:220]))
+    load(page, zbuf("g.zip", [("s/sample_v0.2.0.json", tab_sample()), ("s/sample_v0.2.0.musicxml", full)]), 8)
+    page.wait_for_timeout(800)
+    ok("맞지 않아" not in msg_now(page), "W40G T11/T12 the matching score is taken (%r)" % msg_now(page)[:160])
+    ok(not errs, "W40G T11/T12 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- T13/T14: bar times after an hour, for some bars only, after the song file's end
+    ctx, page, errs = fresh("YOU")
+    NOTE = "마디별 시각을 쓰지 않음"
+    for label, val, want in (("a first bar at 700000 s", [700000 + 2 * i for i in range(8)], "3600초(1시간)보다 뒤"),
+                             ("bar 2 without a time", [0, None, 4, 6, 8, 10, 12, 14], "8마디 가운데 1마디 시각 없음"),
+                             ("times for two bars of eight", [0, 2], "8마디 가운데 6마디 시각 없음")):
+        d = tab_sample()
+        d["measure_start_seconds"] = val
+        load(page, jbuf("tl.json", d), 8)
+        msg = msg_now(page)
+        ok(page.locator(".tp-m").count() == 8 and msg.count(NOTE) == 1 and want in msg and "고정 템포로 재생" in msg,
+           "W40G T13/T14 %s: the file loads, the reason once (%r)" % (label, msg[:200]))
+        ok(time_line(page) == "grid", "W40G T13/T14 %s: the tempo grid" % label)
+    d = tab_sample()
+    d["measure_start_seconds"] = [10 + 2 * i for i in range(8)]
+    load(page, jbuf("late.json", d), 8)
+    ok(NOTE not in msg_now(page) and time_line(page) == "timeline", "W40G T13 bars from 10 s without a song file: the bar timeline (%r)" % msg_now(page)[:120])
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.set_input_files("#tpaud2", files=[{"name": "short.wav", "mimeType": "audio/wav", "buffer": silent_wav(3)}])
+    wait_bars(page, 8)
+    page.wait_for_timeout(500)
+    msg = msg_now(page)
+    ok("첫 마디 10초, 음원 길이 3초보다 뒤" in msg and "고정 템포로 재생" in msg and time_line(page) == "grid",
+       "W40G T13 bars from 10 s with a 3 s song file: the tempo grid and why (%r)" % msg[:200])
+    ok(not errs, "W40G T13/T14 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- V09-V12 (AI answer refused, repository design: hand list, nothing written), the validator in step
+    ctx, page, errs = fresh(downloads=True)
+    good = lambda: {"rig": "REVIEW", "path": "Straight", "tempo": {"mode": "Current"}, "savedScene": "A1 CLEAN",
+                    "blocks": [{"slot": 1, "block": "Amp", "params": {"Type": "65 Black SR"}, "control": "scene"}], "scenes": {"A1 CLEAN": {"1": "O"}}}
+
+    def answer(d):
+        go(page, "#ai")
+        page.fill("#aibox", json.dumps(d, ensure_ascii=False))
+        page.click("[data-aicheck]")
+        page.wait_for_timeout(150)
+        h, m = page.evaluate("location.hash"), (page.inner_text("#aimsg") if page.locator("#aimsg").count() else "")
+        f = None
+        if h.startswith("#ai--T"):
+            with page.expect_download() as dl:
+                page.click("[data-rigsave]")
+            f = rig_open(open(dl.value.path(), encoding="utf-8").read())
+            page.click("[data-aidel]")
+            page.click("[data-aidel]")
+            page.wait_for_timeout(150)
+        return h, m, f
+
+    def pycodes(d):
+        tmp = tempfile.mkdtemp()
+        try:
+            p = os.path.join(tmp, "case.rigdesign.json")
+            with open(p, "w", encoding="utf-8") as fh:
+                json.dump(d, fh, ensure_ascii=False)
+            return [i["code"] for i in VR.validate(p, db)[1].items if i["level"] == "ERROR"]
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    cases = (("V09 Input Gain 999 dB", lambda d: d.__setitem__("io", {"input": [{"label": "Input Gain", "kind": "physical", "value": 999, "unit": "dB"}]}),
+              "io.input[0] Input Gain 999 dB: -60~12 dB 안의 숫자여야 함 [공식 S01]", "E-IO"),
+             ("V09 Gate Thrsh 5 dB", lambda d: d.__setitem__("io", {"input": [{"label": "Gate Thrsh", "value": 5, "unit": "dB"}]}), "Gate Thrsh 5 dB: -120~0 dB", "E-IO"),
+             ("V09 Input Gain in %", lambda d: d.__setitem__("io", {"input": [{"label": "Input Gain", "value": 2, "unit": "%"}]}), "Input Gain 2 %: -60~12 dB", "E-IO"),
+             ("V10 io.inputs", lambda d: d.__setitem__("io", {"inputs": [{"label": "Input Gain", "kind": "physical", "value": 2}]}), "io.inputs: input·output만", "E-TOP-TYPE"),
+             ("V11 a setting without a value", lambda d: d["blocks"][0].__setitem__("settings", [{"key": "GainA", "label": "Gain", "kind": "physical"}]),
+              '슬롯 1 Amp: settings[0] "Gain": value가 없음', "E-SETTING"),
+             ("V11 an io entry without a value", lambda d: d.__setitem__("io", {"input": [{"label": "Gate Thrsh", "kind": "physical", "unit": "dB"}]}),
+              'io.input[0] "Gate Thrsh": value가 없음', "E-SETTING"),
+             ("V12 Input Gain 1 and 3", lambda d: d.__setitem__("io", {"input": [{"label": "Input Gain", "kind": "physical", "value": 1}, {"label": "Input Gain", "kind": "physical", "value": 3}]}),
+              'io.input "Input Gain" 2번 (1, 3): 하나만', "E-IO"))
+    for label, fn, want, code in cases:
+        d = good()
+        fn(d)
+        h, m, f = answer(d)
+        ok(h == "#ai" and "고칠 것 1건" in m and want in m, "W40G %s: an AI design is refused with the reason (%s %r)" % (label, h, m[:240]))
+    d = good()
+    d["io"] = {"input": [{"label": "Input Gain", "value": -60, "unit": "dB"}, {"label": "Gate Thrsh", "value": -120}]}
+    h, m, f = answer(d)
+    ok(f is not None and f["patch"]["children"]["Input"]["children"].get("InputGain") == {"type": 0, "value": -60}
+       and f["patch"]["children"]["Input"]["children"].get("GateThresh") == {"type": 0, "value": -120},
+       "W40G V09 the range ends are written (%r)" % (f and f["patch"]["children"]["Input"]["children"]))
+
+    def repo(rid, d):
+        page.evaluate("([id, d]) => { window.FLEX.rigfile.designs[id] = d; }", [rid, d])
+        go(page, "#home")  # the same address twice draws nothing new
+        go(page, "#send--" + rid)
+        page.evaluate("document.querySelector('#view details.snd').open = true")
+        sv = page.locator("#view details.snd").text_content()
+        if "파일로 못 만듦" in sv or page.locator("[data-rigsave]").is_disabled():
+            return sv, None
+        with page.expect_download() as dl:
+            page.click("[data-rigsave]")
+        return sv, rig_open(open(dl.value.path(), encoding="utf-8").read())
+    stock = json.loads(json.dumps(R["HYSTERIA"]))
+    sv, f = repo("HYSTERIA", stock)
+    ok(f is not None and f["patch"]["children"]["Input"]["children"].get("InputGain") == {"type": 0, "value": 0.0}
+       and f["patch"]["children"]["Input"]["children"].get("GateThresh") == {"type": 0, "value": -60} and not pycodes(stock),
+       "W40G V09 stock HYSTERIA: Input Gain 0 and Gate Thrsh -60 still written, no validator error (%r)" % (f and f["patch"]["children"]["Input"]["children"]))
+    for label, fn, want, code in (("V09 Input Gain 999", lambda d: d["io"]["input"][0].__setitem__("value", 999), "io.input[0] Input Gain 999 dB: -60~12 dB 안의 숫자여야 함 [공식 S01] → 파일에 넣지 않음", "E-IO"),
+                                  ("V12 Input Gain 0 and 3", lambda d: d["io"]["input"].append(dict(d["io"]["input"][0], value=3)), 'io.input "Input Gain" 2번 (0, 3): 하나만 → 파일에 넣지 않음', "E-IO"),
+                                  ("V10 io.inputs", lambda d: d["io"].__setitem__("inputs", []), "io.inputs: input·output만", "E-TOP-TYPE"),
+                                  ("V11 a setting without a value", lambda d: [b for b in d["blocks"] if b.get("settings")][0]["settings"][0].pop("value"), "value가 없음", "E-SETTING")):
+        d = json.loads(json.dumps(R["HYSTERIA"]))
+        fn(d)
+        sv, f = repo("HYSTERIA", d)
+        inp = f["patch"]["children"]["Input"]["children"] if f else {}
+        ok(f is not None and want in sv and (code == "E-SETTING" or ("InputGain" not in inp) == label.startswith(("V09", "V12"))),
+           "W40G %s on a repository design: the file is made, the value on the hand list, not written (%r, %r)" % (label, [x for x in sv.split("\n") if "input" in x or "value" in x][:2], inp))
+        ok(code in pycodes(d), "W40G %s: the validator says %s (%r)" % (label, code, pycodes(d)))
+    ok(not [rid for rid in R if pycodes(R[rid])], "W40G the ten repository rigs have no validator error")
+    ok(not errs, "W40G V09-V12 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- A07: the width note follows the direction; similar and excluded say nothing; a kept (-) doubler is not guessed
+    import random
+    rnd = random.Random(7)
+    times = []
+    t = 0.3
+    while t < 7.2:
+        times.append(round(t, 3))
+        t += rnd.choice([0.35, 0.45, 0.55, 0.7])
+    wide = synth_wav("orig", notes=times, attack_ms=2, decay_db=10, stereo="wide")
+    narrow = synth_wav("mine", notes=times, attack_ms=2, decay_db=10, stereo="narrow")
+    mono = synth_wav("mono", notes=times, attack_ms=2, decay_db=10)
+    ctx, page, errs = fresh()
+
+    def compare(rid, a, b, sc):
+        go(page, "#rig--%s--check" % rid)
+        page.wait_for_selector("#tca", state="attached", timeout=5000)
+        page.evaluate("() => { const o = document.getElementById('tcout'); if (o) o.value = ''; }")
+        if a:
+            page.set_input_files("#tca", files=[{"name": "orig.wav", "mimeType": "audio/wav", "buffer": a}])
+        page.set_input_files("#tcb", files=[{"name": "mine.wav", "mimeType": "audio/wav", "buffer": b}])
+        try:
+            page.wait_for_function("() => ((document.getElementById('tcout') || {}).value || '').length > 0", timeout=30000)
+        except Exception:
+            pass
+        page.select_option("#tcsc", sc)
+        try:
+            page.wait_for_function("(n) => ((document.getElementById('tcout') || {}).value || '').indexOf('· ' + n + ' · 강도') >= 0", arg=sc, timeout=5000)
+        except Exception:
+            pass
+        o = page.input_value("#tcout") if page.locator("#tcout").count() else ""
+        return [x for x in o.splitlines() if "넓음" in x or "Doubler" in x or "모노" in x], o
+    w, o = compare("YOU", narrow, wide, "A1 CLEAN")
+    ok(o and any("내 소리가 넓음: 이 Rig에는 Stereo Doubler가 없음" in x for x in w) and not [x for x in w if "원곡이 넓음" in x],
+       "W40G A07 YOU (no doubler), original narrow, mine wide: '내 소리가 넓음', never '원곡이 넓음' (%r)" % w)
+    w, o = compare("YOU", wide, narrow, "A1 CLEAN")
+    ok(o and any("원곡이 넓음: 이 Rig에는 Stereo Doubler가 없음" in x for x in w) and not [x for x in w if "내 소리가 넓음" in x],
+       "W40G A07 YOU, original wide, mine narrow: '원곡이 넓음' (%r)" % w)
+    w, o = compare("YOU", wide, wide, "A1 CLEAN")
+    ok(o and not [x for x in w if "넓음" in x], "W40G A07 YOU, the same width: no width note (%r)" % w)
+    w, o = compare("YOU", wide, mono, "A1 CLEAN")
+    ok(o and not [x for x in w if "넓음" in x] and any("내 녹음이 모노" in x for x in w), "W40G A07 YOU, my take mono: width not compared, said so (%r)" % w)
+    # LEMON slot 9 Stereo Doubler: A1 ARP X, A2 LEAD O; mine wider
+    w, o = compare("LEMON", narrow, wide, "A1 ARP")
+    ok(o and any("내 소리가 넓음: 9 Stereo Doubler는 이 Scene에서 꺼짐" in x for x in w) and not [x for x in w if "X → O" in x or "원곡이 넓음" in x],
+       "W40G A07 LEMON X in A1 ARP, mine wider: no 켜기, the doubler named off (%r)" % w)
+    page.select_option("#tcsc", "A2 LEAD")
+    page.wait_for_timeout(300)
+    w = [x for x in page.input_value("#tcout").splitlines() if "Doubler" in x]
+    ok(any(x.startswith("- 9 Stereo Doubler Width 70 → ") and "내 소리가 넓음" in x for x in w), "W40G A07 LEMON O in A2 LEAD, mine wider: Width down (%r)" % w)
+    page.evaluate("() => { window.FLEX.rigfile.designs.LEMON.scenes['A1 ARP']['9'] = '-'; }")
+    page.select_option("#tcsc", "A1 ARP")
+    page.wait_for_timeout(300)
+    w = [x for x in page.input_value("#tcout").splitlines() if "Doubler" in x or "넓음" in x]
+    ok(not [x for x in w if x.startswith("- ") or "꺼짐" in x or "켜기" in x or "원곡이 넓음" in x] and any("유지(-)" in x and "9 Stereo Doubler" in x for x in w),
+       "W40G A07 LEMON kept (-) in A1 ARP, mine wider: no candidate, no on/off said, only the unknown-state note (%r)" % w)
+    page.evaluate("() => { window.FLEX.rigfile.designs.LEMON.scenes['A1 ARP']['9'] = 'X'; }")
+    ok(not errs, "W40G A07 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- UX: home Scene buttons, 톤 만들기 wording, the compass line on iPhone/iPad only, '연결이 안 돼요'
+    newtxt = []
+    ctx, page, errs = fresh(ua=IOS)
+    go(page, "#home")
+    btns = page.evaluate("() => Array.from(document.querySelectorAll('#view .nowrig .scb a')).map(a => a.textContent)")
+    ok(len(btns) == 3 and page.locator("#view .nowrig .scb a").first.get_attribute("href") == "#rig--LEMON", "W40G home 최근 곡 LEMON with three Scene buttons (%r)" % btns)
+    for i, sc in ((2, "A3 SOLO"), (1, "A2 LEAD"), (0, "A1 ARP")):
+        go(page, "#home")
+        page.locator("#view .nowrig .scb a").nth(i).click()
+        page.wait_for_timeout(150)
+        cur = page.evaluate("() => [location.hash, (document.querySelector('.scn [data-scene][aria-pressed=true]') || {}).getAttribute ? document.querySelector('.scn [data-scene][aria-pressed=true]').getAttribute('data-scene') : null]")
+        ok(cur == ["#rig--LEMON", sc], "W40G home %s button opens the rig page with %s picked (%r)" % (sc[:2], sc, cur))
+    # the Bank goes along: HYSTERIA's page left on Bank B, then A2 from home shows Bank A with A2
+    go(page, "#rig--HYSTERIA")
+    page.locator('[data-bank="B"]').click()
+    page.wait_for_timeout(100)
+    go(page, "#home")
+    page.locator("#view .nowrig .scb a").nth(1).click()
+    page.wait_for_timeout(150)
+    cur = page.evaluate("() => [location.hash, (document.querySelector('[data-bank][aria-pressed=true]') || {}).textContent, (document.querySelector('.scn [data-scene][aria-pressed=true]') || {}).textContent]")
+    ok(cur[0] == "#rig--HYSTERIA" and cur[1] == "A" and "A2 CHORUS" in (cur[2] or ""), "W40G home A2 button on HYSTERIA: Bank A and A2 picked, not the Bank B left open (%r)" % cur)
+    # 톤 만들기: the tile and the hub
+    go(page, "#home")
+    tl = page.evaluate("() => Array.from(document.querySelectorAll('#view .goals a')).map(a => [(a.querySelector('.gt b') || {}).textContent, (a.querySelector('.gt span') || {}).textContent])")
+    ok(tl[:1] == [["톤 만들기", "기기에서 현재 Rig 편집"]], "W40G the 톤 만들기 tile says 기기에서 현재 Rig 편집 (%r)" % tl[:1])
+    card = page.locator("#view section[aria-labelledby=real-t]")
+    hint = page.evaluate("() => Array.from(document.querySelectorAll('#view section[aria-labelledby=real-t] p')).map(p => p.textContent.trim()).filter(t => /나침반/.test(t))")
+    ok(len(hint) == 1 and page.locator("#view section[aria-labelledby=real-t] p", has_text="나침반").first.is_visible(), "W40G iPhone: the compass line in sight on home (%r)" % hint)
+    shown = """() => Array.from(document.querySelectorAll('#view section[aria-labelledby=real-t] .remgo .btn')).map(b => [b.textContent.trim(), b.offsetParent !== null && !b.closest('details:not([open])')])"""
+    vis = page.evaluate(shown)
+    ok(vis == [["리모컨 열기", True], ["Safari로 열기", True], ["설정 방법", True], ["주소 복사", False]], "W40G iPhone home: 리모컨 열기, Safari로 열기, 설정 방법 in sight, 주소 복사 folded (%r)" % vis)
+    det = card.locator("details.remhelp")
+    ok(det.count() == 1 and not det.evaluate("e => e.open") and det.locator("summary").inner_text().strip() == "연결이 안 돼요", "W40G '연결이 안 돼요' folded")
+    steps = det.locator("ol li").all_text_contents()
+    ok(len(steps) == 3 and "headrushflexprime.local" in steps[0] and "공식 편집기" in steps[0] and "Userscripts" in steps[1] and "항상 허용" in steps[1]
+       and "업데이트 확인" in steps[1] and "IP 주소" in steps[2], "W40G the checks in order: official editor, Userscripts and version, IP address (%r)" % [s[:30] for s in steps])
+    if det.count():
+        det.locator("summary").click()
+        page.wait_for_timeout(100)
+        det.locator("[data-remaddr]").click()
+        page.wait_for_timeout(150)
+    msg = det.locator(".remmsg").inner_text() if det.locator(".remmsg").count() else ""
+    ok("Safari 주소창에 붙여넣기" in msg or "길게 눌러" in msg, "W40G 주소 복사 inside '연결이 안 돼요' answers (%r)" % msg)
+    newtxt += [card.inner_text()] + steps
+    page.evaluate("() => { const d = document.querySelector('#view .remhelp'); if (d) d.open = false; window.scrollTo(0, 0); }")
+    fold = page.evaluate("""() => { const t = document.querySelector('[data-tab="home"]').parentElement.getBoundingClientRect().top;
+        return [t, Array.from(document.querySelectorAll('#view .goals a')).slice(0, 4).map(a => Math.round(a.getBoundingClientRect().bottom))]; }""")
+    ok(fold[1] and max(fold[1]) <= fold[0], "W40G iPhone 390 x 844: the first four tiles above the tab bar (%r)" % fold)
+    go(page, "#tone")
+    tt = page.inner_text("#view")
+    secs = page.evaluate("() => Array.from(document.querySelectorAll('#view h3.sech')).map(h => h.textContent.trim())")
+    ok(secs == ["앱에서 설계", "기기에서 현재 Rig 편집"] and "앱에서 기기로 자동 전송 없음" in tt and "리모컨 반영" not in tt and "반영은" not in tt,
+       "W40G #tone: 기기에서 현재 Rig 편집 and the app sends nothing (%r)" % secs)
+    ok(page.locator("#view details.remhelp").count() == 1 and len(page.evaluate("() => Array.from(document.querySelectorAll('#view p')).filter(p => /나침반/.test(p.textContent))")) == 1,
+       "W40G iPhone #tone: the same fold and the compass line")
+    newtxt += [tt]
+    go(page, "#remote")
+    rc = page.locator("#view > .card", has=page.locator("h3", has_text="연결이 안 돼요"))
+    rs = rc.locator("ol li").all_text_contents() if rc.count() else []
+    ok(rc.count() == 1 and rs == steps, "W40G #remote has the same '연결이 안 돼요' card (%r)" % [s[:20] for s in rs])
+    ok(not errs, "W40G iPhone page errors: %s" % errs[:3])
+    ctx.close()
+    # desktop: no compass line on home and #tone; the fold and 설정 방법 stay; the tiles above the tab bar
+    ctx, page, errs = fresh()
+    go(page, "#home")
+    ct = page.inner_text("#view section[aria-labelledby=real-t]")
+    vis = page.evaluate(shown)
+    ok("나침반" not in page.inner_html("#view section[aria-labelledby=real-t]") and vis == [["리모컨 열기", True], ["설정 방법", True], ["주소 복사", False]],
+       "W40G desktop home: no compass line, 리모컨 열기 and 설정 방법 in sight, 주소 복사 folded (%r)" % vis)
+    page.evaluate("() => window.scrollTo(0, 0)")
+    fold = page.evaluate("""() => { const t = document.querySelector('[data-tab="home"]').parentElement.getBoundingClientRect().top;
+        return [t, Array.from(document.querySelectorAll('#view .goals a')).slice(0, 4).map(a => Math.round(a.getBoundingClientRect().bottom))]; }""")
+    ok(fold[1] and max(fold[1]) <= fold[0], "W40G desktop 390 x 844: the first four tiles above the tab bar (%r)" % fold)
+    go(page, "#tone")
+    ok("나침반" not in page.inner_html("#view") and page.locator("#view details.remhelp").count() == 1, "W40G desktop #tone: no compass line, the fold")
+    page.set_viewport_size({"width": 320, "height": 568})
+    for r in ("#home", "#tone", "#remote"):
+        go(page, r)
+        page.evaluate("() => document.querySelectorAll('#view details.remhelp').forEach(d => d.open = true)")
+        sw = page.evaluate("""() => [document.documentElement.scrollWidth, innerWidth, Math.min.apply(null, Array.from(document.querySelectorAll('#view .remgo .btn')).filter(b => b.offsetParent).map(b => b.getBoundingClientRect().height))]""")
+        ok(sw[0] <= sw[1] and sw[2] >= 44, "W40G 320 px %s with '연결이 안 돼요' open: no sideways scroll, buttons 44 px (%r)" % (r, sw))
+    ok(not errs, "W40G desktop page errors: %s" % errs[:3])
+    ctx.close()
+    bad = [x for x in newtxt if BAN.search(x)]
+    ok(not bad, "W40G no banned word or em dash in the changed text (%r)" % [BAN.findall(x) for x in bad])
+    ok(not out, "W40G no request leaves the page (%r)" % out[:5])
 
 
 def w38(browser, kw):
