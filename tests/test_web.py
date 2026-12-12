@@ -3504,8 +3504,7 @@ def w30_u01(browser, kw):
     global settings (ui.devg) stay with the virtual device; someone who had changed them is told once on the stage."""
     old = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {"devg": "P|B|T|1|0"}, "perf": {}, "prac": {}, "ts": {}}
     ctx = browser.new_context(**kw)
-    # v0.25.0: seeded only while no record exists (on a file:// page sessionStorage did not keep the guard across the
-    # reload below, so the old record came back and the once-only note showed again)
+    # v0.25.0: seeded only while no record exists, so the reload below keeps what the page stored
     ctx.add_init_script("try{if(!localStorage.getItem('flexrig.v3')){localStorage.setItem('flexrig.v3', %s)}}catch(e){}" % json.dumps(json.dumps(old)))
     page = ctx.new_page()
     errs = []
@@ -9784,7 +9783,8 @@ def w40_home(browser, kw):
     ct = card.inner_text() if card.count() else ""
     ok("기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함" in ct, "W40 the card says only the remote works the unit (%r)" % ct[:90])
     ok(card.locator('a[href="%s"]' % REMOTE_URL, has_text="리모컨 열기").count() == 1, "W40 리모컨 열기 opens the device address")
-    ok(card.locator('a[href="#remote"]', has_text="설정 방법").count() == 1, "W40 설정 방법 opens the remote setup page")
+    # v0.25.0 review: 설정 방법 sits in the folded '연결이 안 돼요' (the row wrapped at 375 px, w40_fix)
+    ok(card.locator('details.remhelp a[href="#remote"]', has_text="설정 방법").count() == 1, "W40 설정 방법 opens the remote setup page, from '연결이 안 돼요'")
     ok(page.locator('#view a[href^="http://headrushflexprime"]').count() == 1, "W40 one device link on home")
     ok("마지막 내가 확인: 없음" in ct, "W40 no 장비 상태 entry yet: 마지막 내가 확인: 없음 (%r)" % ct[:160])
     # v0.24.1 the home-screen icon note became the X window line that names the compass button (plan A2, w40_remote)
@@ -9880,8 +9880,9 @@ def w40_home(browser, kw):
     links = page.evaluate("() => Array.from(document.querySelectorAll('#view ul.setlist a')).map(a => [((a.querySelector('.rn') || {}).textContent || '').trim(), a.getAttribute('href')])")
     ok(links == [["곡 Rig 목록", "#rig"], ["AI 톤", "#ai"], ["원곡과 비교", "#rig--YOU--compare"], ["음량 맞추기", "#rig--YOU--level"], ["기기 입력표 · .rig", "#send"]],
        "W40 #tone design links (%r)" % links)
-    ok(page.locator('#view a[href="%s"]' % REMOTE_URL, has_text="리모컨 열기").count() == 1 and page.locator('#view a[href="#remote"]', has_text="설정 방법").count() == 1,
-       "W40 #tone 기기에 반영: 리모컨 열기 and 설정 방법")
+    # v0.25.0 review: 설정 방법 in '연결이 안 돼요' (w40_fix)
+    ok(page.locator('#view a[href="%s"]' % REMOTE_URL, has_text="리모컨 열기").count() == 1 and page.locator('#view details.remhelp a[href="#remote"]', has_text="설정 방법").count() == 1,
+       "W40 #tone 기기에 반영: 리모컨 열기, and 설정 방법 in '연결이 안 돼요'")
     ok("연결됨" not in page.inner_text("#view") and page.locator("#view .dot, #view [data-conn]").count() == 0, "W40 #tone shows no connection status")
     cur = page.evaluate("() => (document.querySelector('.tabs a[aria-current=page]') || {}).getAttribute && document.querySelector('.tabs a[aria-current=page]').getAttribute('data-tab')")
     ok(cur == "rig", "W40 #tone highlights the 톤·Rig tab (%r)" % cur)
@@ -10117,8 +10118,9 @@ def w40_remote(browser, kw):
             loc.page.wait_for_timeout(150)
 
     HOME, TONE = "#view section[aria-labelledby=real-t]", "#view"
-    # v0.25.0 주소 복사 moved into the folded '연결이 안 돼요' after 설정 방법 (GPT review v0.4.0 UX, w40_gpt4)
-    FOUR = [["리모컨 열기", REMOTE_URL, True], ["Safari로 열기", SAF, False], ["설정 방법", "#remote", False], ["주소 복사", "button", False]]
+    # v0.25.0 주소 복사 moved into the folded '연결이 안 돼요' (GPT review v0.4.0 UX, w40_gpt4); v0.25.0 review: 설정 방법
+    # followed it there, after 주소 복사 (the row wrapped at 375 px, w40_fix)
+    FOUR = [["리모컨 열기", REMOTE_URL, True], ["Safari로 열기", SAF, False], ["주소 복사", "button", False], ["설정 방법", "#remote", False]]
 
     def unfold(page):
         """v0.25.0: open '연결이 안 돼요' (주소 복사 and the address field are inside it)"""
@@ -10498,7 +10500,8 @@ def w40_gpt4(browser, kw):
     cases = (("V09 Input Gain 999 dB", lambda d: d.__setitem__("io", {"input": [{"label": "Input Gain", "kind": "physical", "value": 999, "unit": "dB"}]}),
               "io.input[0] Input Gain 999 dB: -60~12 dB 안의 숫자여야 함 [공식 S01]", "E-IO"),
              ("V09 Gate Thrsh 5 dB", lambda d: d.__setitem__("io", {"input": [{"label": "Gate Thrsh", "value": 5, "unit": "dB"}]}), "Gate Thrsh 5 dB: -120~0 dB", "E-IO"),
-             ("V09 Input Gain in %", lambda d: d.__setitem__("io", {"input": [{"label": "Input Gain", "value": 2, "unit": "%"}]}), "Input Gain 2 %: -60~12 dB", "E-IO"),
+             # v0.25.0 review: a unit other than dB is named as the cause (w40_fix)
+             ("V09 Input Gain in %", lambda d: d.__setitem__("io", {"input": [{"label": "Input Gain", "value": 2, "unit": "%"}]}), 'Input Gain 2: 단위 "%" (dB여야 함)', "E-IO"),
              ("V10 io.inputs", lambda d: d.__setitem__("io", {"inputs": [{"label": "Input Gain", "kind": "physical", "value": 2}]}), "io.inputs: input·output만", "E-TOP-TYPE"),
              ("V11 a setting without a value", lambda d: d["blocks"][0].__setitem__("settings", [{"key": "GainA", "label": "Gain", "kind": "physical"}]),
               '슬롯 1 Amp: settings[0] "Gain": value가 없음', "E-SETTING"),
@@ -10638,7 +10641,8 @@ def w40_gpt4(browser, kw):
     ok(len(hint) == 1 and page.locator("#view section[aria-labelledby=real-t] p", has_text="나침반").first.is_visible(), "W40G iPhone: the compass line in sight on home (%r)" % hint)
     shown = """() => Array.from(document.querySelectorAll('#view section[aria-labelledby=real-t] .remgo .btn')).map(b => [b.textContent.trim(), b.offsetParent !== null && !b.closest('details:not([open])')])"""
     vis = page.evaluate(shown)
-    ok(vis == [["리모컨 열기", True], ["Safari로 열기", True], ["설정 방법", True], ["주소 복사", False]], "W40G iPhone home: 리모컨 열기, Safari로 열기, 설정 방법 in sight, 주소 복사 folded (%r)" % vis)
+    # v0.25.0 review: 설정 방법 folded with 주소 복사 (the row wrapped at 375 px, w40_fix)
+    ok(vis == [["리모컨 열기", True], ["Safari로 열기", True], ["주소 복사", False], ["설정 방법", False]], "W40G iPhone home: 리모컨 열기, Safari로 열기 in sight, 주소 복사 and 설정 방법 folded (%r)" % vis)
     det = card.locator("details.remhelp")
     ok(det.count() == 1 and not det.evaluate("e => e.open") and det.locator("summary").inner_text().strip() == "연결이 안 돼요", "W40G '연결이 안 돼요' folded")
     steps = det.locator("ol li").all_text_contents()
@@ -10670,13 +10674,14 @@ def w40_gpt4(browser, kw):
     ok(rc.count() == 1 and rs == steps, "W40G #remote has the same '연결이 안 돼요' card (%r)" % [s[:20] for s in rs])
     ok(not errs, "W40G iPhone page errors: %s" % errs[:3])
     ctx.close()
-    # desktop: no compass line on home and #tone; the fold and 설정 방법 stay; the tiles above the tab bar
+    # desktop: no compass line on home and #tone; the fold stays (설정 방법 in it, v0.25.0 review); the tiles above the tab bar
     ctx, page, errs = fresh()
     go(page, "#home")
     ct = page.inner_text("#view section[aria-labelledby=real-t]")
     vis = page.evaluate(shown)
-    ok("나침반" not in page.inner_html("#view section[aria-labelledby=real-t]") and vis == [["리모컨 열기", True], ["설정 방법", True], ["주소 복사", False]],
-       "W40G desktop home: no compass line, 리모컨 열기 and 설정 방법 in sight, 주소 복사 folded (%r)" % vis)
+    # v0.25.0 review: 설정 방법 folded with 주소 복사 (w40_fix)
+    ok("나침반" not in page.inner_html("#view section[aria-labelledby=real-t]") and vis == [["리모컨 열기", True], ["주소 복사", False], ["설정 방법", False]],
+       "W40G desktop home: no compass line, 리모컨 열기 in sight, 주소 복사 and 설정 방법 folded (%r)" % vis)
     page.evaluate("() => window.scrollTo(0, 0)")
     fold = page.evaluate("""() => { const t = document.querySelector('[data-tab="home"]').parentElement.getBoundingClientRect().top;
         return [t, Array.from(document.querySelectorAll('#view .goals a')).slice(0, 4).map(a => Math.round(a.getBoundingClientRect().bottom))]; }""")
@@ -10694,6 +10699,303 @@ def w40_gpt4(browser, kw):
     bad = [x for x in newtxt if BAN.search(x)]
     ok(not bad, "W40G no banned word or em dash in the changed text (%r)" % [BAN.findall(x) for x in bad])
     ok(not out, "W40G no request leaves the page (%r)" % out[:5])
+
+
+def w40_fix(browser, kw):
+    """v0.25.0 review fixes (app side). T15 on rigs without bar ranges (MOTP, ASSASSIN, HYSTERIA): the tab maps the
+    score's section runs by the rig's own section order (data/songs.json), not by the order edited on the rig page,
+    which stays the stage's; Bank change impossible still shows. tpXmlFits takes the scores that drew in v0.24.1 (a
+    score part with more bars than its track, a declared part no track uses and without a body), stored ones too,
+    still refuses a part with fewer bars than its track, and says a missing body without an empty list. The home
+    실제 기기 row is one line at 320/375/390 px on iPhone (설정 방법 moved into '연결이 안 돼요'). A wrong io unit is
+    named as the cause, on an AI answer and a stored AI tone, and the AI request states the io rules. Moving the song
+    file offset (음원 맞춤) redoes the bar timeline or tempo grid choice."""
+    import io
+    import zipfile
+    IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    out = []
+
+    def fresh(rig=None, ua=None, init=None, vp=None):
+        k = dict(kw)
+        if ua:
+            k["user_agent"] = ua
+        if vp:
+            k["viewport"] = {"width": vp[0], "height": vp[1]}
+        c = browser.new_context(**k)
+
+        def gate(route):
+            u = route.request.url
+            if u.startswith(("file:", "data:", "blob:", "about:")):
+                route.continue_()
+            else:
+                out.append(u)
+                route.abort()
+        c.route("**/*", gate)
+        if init:
+            c.add_init_script(init)
+        p = c.new_page()
+        p.set_default_timeout(8000)
+        er = []
+        p.on("pageerror", lambda e: er.append(str(e)))
+        p.goto(URL)
+        p.wait_for_timeout(200)
+        if rig:
+            go(p, "#tab--" + rig)
+            p.wait_for_selector("#tpjson", state="attached", timeout=5000)
+        return c, p, er
+
+    def pick(page, files):
+        if page.locator("#tpjson").count():
+            page.set_input_files("#tpjson", files=files)
+        else:
+            page.click("[data-tp=sheet]")
+            page.wait_for_timeout(150)
+            page.set_input_files("#tpjson2", files=files)
+
+    def jbuf(name, data):
+        return [{"name": name, "mimeType": "application/json", "buffer": json.dumps(data).encode("utf-8")}]
+
+    def zbuf(name, entries):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for n, t in entries:
+                z.writestr(n, t if isinstance(t, str) else json.dumps(t))
+        return [{"name": name, "mimeType": "application/zip", "buffer": buf.getvalue()}]
+
+    def wait_bars(page, bars):
+        try:
+            page.wait_for_function("n => document.querySelectorAll('.tp-m').length === n", arg=bars, timeout=6000)
+        except Exception:
+            pass
+        page.wait_for_timeout(300)
+
+    def wait_score(page):
+        # the score drawn by alphaTab, or the simple tab with the reason
+        try:
+            page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface > *').length > 0 || document.querySelectorAll('.tp-m').length > 0", timeout=15000)
+        except Exception:
+            pass
+        page.wait_for_timeout(300)
+        return page.locator("#tpat .at-surface > *").count() > 0
+
+    def msg_now(page):
+        return page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+
+    def sheet_text(page):
+        page.click("[data-tp=sheet]")
+        page.wait_for_timeout(150)
+        return page.inner_text("#sheet")
+
+    def line_at(page, mi):
+        page.click("[data-tp=seek][data-a='%d']" % mi)
+        page.wait_for_timeout(200)
+        return page.inner_text("#tpscene") if page.locator("#tpscene").count() else ""
+
+    def plain_bars(sections, fret):
+        return [{"measure": no, "section": sec, "events": [{"duration_eighths": 2, "notes": [{"string": 6, "fret": fret}]} for _ in range(4)]}
+                for no, sec in sections]
+
+    def move(page, rid, i, d):
+        go(page, "#rig--%s--cue" % rid)
+        page.locator('[data-secedit="%d"]' % i).click()
+        page.locator('[data-secmove="%d:%d"]' % (i, d)).click()
+        page.wait_for_timeout(150)
+
+    # ---- T15 without bar ranges: MOTP, 12 bars in six section runs, 리프 moved below 벌스 on the rig page
+    runs = [s for s, n in (("Intro", 2), ("Riff", 2), ("Verse", 2), ("Chorus", 2), ("Synth", 2), ("Outro", 2)) for _ in range(n)]
+    motp = {"tempo_bpm": 125, "time_signature": [4, 4], "tracks": {"Lead": plain_bars([(i + 1, s) for i, s in enumerate(runs)], 3)}}
+    ctx, page, errs = fresh("MOTP")
+    pick(page, jbuf("motp.json", motp))
+    wait_bars(page, 12)
+    b2, b3, b8 = line_at(page, 1), line_at(page, 2), line_at(page, 7)
+    ok("1마디 뒤 리프 · FS3 → A3 RIFF" in b2 and "A3 RIFF" in b3 and "리프" in b3 and "1마디 뒤 신스 + 퍼즈 · FS2 길게 → Bank B, FS1" in b8,
+       "W40F T15 MOTP before the edit: bar 2 → FS3 A3 RIFF, bar 3 리프, bar 8 → Bank B (%r, %r, %r)" % (b2, b3, b8))
+    move(page, "MOTP", 1, 1)
+    order = page.evaluate("() => ((window.FLEXAPP.REC().perf.MOTP || {}).s || []).map(x => x.name)")
+    ok(order[:4] == ["인트로", "벌스", "리프", "후렴"], "W40F T15 MOTP play order edited: 리프 below 벌스 (%r)" % order)
+    go(page, "#tab--MOTP")
+    wait_bars(page, 12)
+    a2, a3, a4 = line_at(page, 1), line_at(page, 2), line_at(page, 3)
+    ok("1마디 뒤 리프 · FS3 → A3 RIFF" in a2, "W40F T15 MOTP edited order: bar 2's next press is still FS3 → A3 RIFF (%r)" % a2)
+    ok(all("A3 RIFF" in x and "리프" in x and "A2 OCT-SEQ" not in x.split("뒤")[0] for x in (a3, a4)),
+       "W40F T15 MOTP edited order: bars 3-4 still read A3 RIFF (%r, %r)" % (a3, a4))
+    a5 = line_at(page, 4)
+    ok("A2 OCT-SEQ" in a5 and "벌스" in a5 and "1마디 뒤" not in a5, "W40F T15 MOTP edited order: bar 5 is 벌스 on A2 OCT-SEQ (%r)" % a5)
+    # the stage keeps the edited order: 인트로 → 벌스 → 리프
+    go(page, "#play--MOTP")
+    page.wait_for_timeout(150)
+    n0 = txt(page, "#stage .nxt b")
+    if page.locator("#stage [data-pnext]").count():
+        page.locator("#stage [data-pnext]").click()
+        page.wait_for_timeout(150)
+    s1, n1 = txt(page, "#stage h2.sec"), txt(page, "#stage .nxt b")
+    ok(n0 == "벌스 · FS2" and s1 == "벌스" and n1 == "리프 · FS3", "W40F T15 MOTP the stage plays the edited order (%r, %r, %r)" % (n0, s1, n1))
+    # On Press confirmed on the unit: bar 8 (후렴, A3) to 신스 + 퍼즈 (B1) cannot change Bank, said on the tab
+    go(page, "#home")
+    page.evaluate("() => { const d = document.querySelector('#view details.envc'); if (d) d.open = true; }")
+    if page.locator("#env-fsFn").count():
+        page.select_option("#env-fsFn", "On Press")
+        page.wait_for_timeout(100)
+    go(page, "#tab--MOTP")
+    wait_bars(page, 12)
+    p8, p3 = line_at(page, 7), line_at(page, 2)
+    ok("1마디 뒤 신스 + 퍼즈 · Bank 전환 불가 → B1 FUZZ-SYNTH" in p8 and "A3 RIFF" in p3,
+       "W40F T15 MOTP On Press, edited order: Bank change impossible still shown, bar 3 A3 RIFF (%r, %r)" % (p8, p3))
+    ok(not errs, "W40F T15 MOTP page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- tpXmlFits: scores that drew in v0.24.1, imported and stored; a part with fewer bars stays refused
+    full = tab_sample_xml()
+    short = tab_sample()
+    short["tracks"]["Rhythm"] = short["tracks"]["Rhythm"][:7]
+    p2 = full.index('<part id="P2">')
+    third = full.replace("</part-list>", '<score-part id="P3"><part-name>Bass</part-name></score-part></part-list>')
+    ctx, page, errs = fresh("YOU")
+    for label, data, xml in (("the JSON's Rhythm a bar shorter than Lead, the score's parts 8 bars each", short, full),
+                             ("a third declared part (P3) without a body, two tracks", tab_sample(), third)):
+        pick(page, zbuf("x.zip", [("s/sample_v0.2.0.json", data), ("s/sample_v0.2.0.musicxml", xml)]))
+        drawn = wait_score(page)
+        ok(drawn and "맞지 않아" not in msg_now(page), "W40F tpXmlFits %s: the score is drawn (%r)" % (label, msg_now(page)[:200]))
+    for label, xml, want in (("the Rhythm part a bar short of its track (T12)", full[:p2] + full[p2:].split('<measure number="8">')[0] + "</part></score-partwise>",
+                              "마디 수가 다름 (Rhythm: JSON 8, 악보 7)"),
+                             ("the part matched to Rhythm (P2) without a body, P3's body there", third[:third.index('<part id="P2">')] + third[third.index('<part id="P2">'):].replace('<part id="P2">', '<part id="P3">'),
+                              "악보 파트 ID가 맞지 않음 (목록 P2에 본문 없음)")):
+        pick(page, zbuf("x.zip", [("s/sample_v0.2.0.json", tab_sample()), ("s/sample_v0.2.0.musicxml", xml)]))
+        drawn = wait_score(page)
+        msg = msg_now(page)
+        ok(not drawn and page.locator(".tp-m").count() == 8 and want in msg and "· 본문 )" not in msg and "목록 에" not in msg,
+           "W40F tpXmlFits %s: not drawn, the reason without an empty list (%r)" % (label, msg[:220]))
+    # stored by v0.24.1 (it drew then): the same check on opening draws it
+    PUT = """([d, x]) => new Promise(res => { const rq = indexedDB.open('flexrig-files', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('f'); rq.onerror = () => res(false);
+      rq.onsuccess = () => { const tx = rq.result.transaction('f', 'readwrite'), s = tx.objectStore('f'); ['review', 'wave', 'audio'].forEach(k => s.delete('YOU:' + k));
+        s.put({ name: 'old_v0.2.0.json', data: d, off: 0 }, 'YOU:json'); s.put({ name: 'old_v0.2.0.musicxml', text: x }, 'YOU:xml');
+        tx.oncomplete = () => { rq.result.close(); res(true); }; tx.onerror = () => res(false); }; })"""
+    for label, data, xml in (("the Rhythm a bar shorter", short, full), ("a third declared part without a body", tab_sample(), third)):
+        put = page.evaluate(PUT, [data, xml])
+        page.reload()
+        go(page, "#tab--YOU")
+        drawn = wait_score(page)
+        ok(put and drawn and "맞지 않아" not in msg_now(page), "W40F tpXmlFits stored v0.24.1 transcription, %s: still drawn (%r)" % (label, msg_now(page)[:200]))
+    ok(not errs, "W40F tpXmlFits page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- the home 실제 기기 row on iPhone: one line at 320, 375 and 390 px; 설정 방법 in '연결이 안 돼요'
+    ROW = """() => { const r = document.querySelector('#view .remgo > .row'); if (!r) return null;
+        const b = Array.from(r.querySelectorAll('.btn')).map(e => { const q = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(q.top), Math.round(q.height)]; });
+        return [b.map(x => x[0]), new Set(b.map(x => x[1])).size, Math.round(r.getBoundingClientRect().height)]; }"""
+    TILES = """() => { const t = document.querySelector('[data-tab="home"]').parentElement.getBoundingClientRect().top;
+        return [Math.round(t), Array.from(document.querySelectorAll('#view .goals a')).slice(0, 4).map(a => Math.round(a.getBoundingClientRect().bottom)),
+          Array.from(document.querySelectorAll('#view .goals a .gt b')).slice(0, 2).map(b => Math.round(b.getBoundingClientRect().bottom))]; }"""
+    newtxt = []
+    for w, h, standalone in ((320, 568, False), (375, 667, False), (390, 844, False), (320, 568, True)):
+        init = "Object.defineProperty(navigator, 'standalone', { get: () => true });" if standalone else None
+        ctx, page, errs = fresh(ua=IOS, vp=(w, h), init=init)
+        for r in ("#home", "#tone"):
+            go(page, r)
+            row = page.evaluate(ROW)
+            want = ["Safari로 열기", "리모컨 열기"] if standalone else ["리모컨 열기", "Safari로 열기"]
+            ok(row is not None and row[0] == want and row[1] == 1 and row[2] < 60,
+               "W40F iPhone %s %d x %d%s: the remote row is one line, %s (%r)" % (r, w, h, " home-screen app" if standalone else "", " and ".join(want), row))
+            fold = page.locator("#view details.remhelp")
+            setup = fold.locator('a[href="#remote"]', has_text="설정 방법")
+            ok(fold.count() == 1 and setup.count() == 1 and not setup.is_visible(), "W40F iPhone %s %d px: 설정 방법 inside the folded '연결이 안 돼요'" % (r, w))
+        go(page, "#home")
+        page.evaluate("() => window.scrollTo(0, 0)")
+        tiles = page.evaluate(TILES)
+        if (w, h) == (390, 844) and not standalone:
+            ok(tiles[1] and max(tiles[1]) <= tiles[0], "W40F iPhone 390 x 844: the first four task tiles above the tab bar (%r)" % tiles)
+        if (w, h) == (375, 667):
+            # the first row in sight: both tiles' names above the tab bar (their second lines may sit under it on this
+            # shorter screen; before v0.25.0's fix the row of three buttons wrapped and the names were under the tab bar)
+            ok(len(tiles[2]) == 2 and max(tiles[2]) <= tiles[0], "W40F iPhone 375 x 667: the first row of task tiles in sight, names above the tab bar (%r)" % tiles)
+        if (w, h) == (390, 844) and not standalone:
+            # 설정 방법 opens the setup page from the fold
+            page.locator("#view section[aria-labelledby=real-t] details.remhelp summary").click()
+            page.wait_for_timeout(100)
+            a = page.locator('#view section[aria-labelledby=real-t] details.remhelp a[href="#remote"]', has_text="설정 방법")
+            vis = a.count() == 1 and a.is_visible()
+            if vis:
+                a.click()
+                page.wait_for_timeout(150)
+            ok(vis and page.evaluate("location.hash") == "#remote", "W40F 설정 방법 in the open fold leads to #remote (%r)" % page.evaluate("location.hash"))
+            go(page, "#home")
+            newtxt.append(page.inner_text("#view section[aria-labelledby=real-t]"))
+        ok(page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), "W40F iPhone %d px: no sideways scroll" % w)
+        ok(not errs, "W40F iPhone %d px page errors: %s" % (w, errs[:3]))
+        ctx.close()
+    ctx, page, errs = fresh()
+    go(page, "#home")
+    row = page.evaluate(ROW)
+    ok(row is not None and row[0] == ["리모컨 열기"], "W40F desktop home row: 리모컨 열기 alone, 설정 방법 in the fold (%r)" % row)
+    ok(not errs, "W40F desktop page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- io unit: the unit named as the cause; the AI request states the io rules; a stored AI tone says the same
+    def good():
+        return {"rig": "REVIEW", "path": "Straight", "tempo": {"mode": "Current"}, "savedScene": "A1 CLEAN",
+                "blocks": [{"slot": 1, "block": "Amp", "params": {"Type": "65 Black SR"}, "control": "scene"}], "scenes": {"A1 CLEAN": {"1": "O"}}}
+    old = good()
+    old["io"] = {"input": [{"label": "Input Gain", "kind": "physical", "value": 2, "unit": ""}]}
+    seed = json.dumps([{"id": "TOLD1", "name": "OLD UNIT", "d": old}])
+    ctx, page, errs = fresh(init="try{if(!localStorage.getItem('flexrig.aitones')){localStorage.setItem('flexrig.aitones', %s)}}catch(e){}" % json.dumps(seed))
+
+    def answer(d):
+        go(page, "#ai")
+        page.fill("#aibox", json.dumps(d, ensure_ascii=False))
+        page.click("[data-aicheck]")
+        page.wait_for_timeout(150)
+        return page.evaluate("location.hash"), (page.inner_text("#aimsg") if page.locator("#aimsg").count() else "")
+    for label, io_, want, no in (("unit \"\"", {"input": [{"label": "Input Gain", "value": 2, "unit": ""}]}, 'io.input[0] Input Gain 2: 단위 "" (dB여야 함)', "-60~12 dB 안의"),
+                                 ("unit %", {"input": [{"label": "Gate Thrsh", "value": -30, "unit": "%"}]}, 'io.input[0] Gate Thrsh -30: 단위 "%" (dB여야 함)', "-120~0 dB 안의"),
+                                 ("dB out of range", {"input": [{"label": "Gate Thrsh", "value": 5, "unit": "dB"}]}, "io.input[0] Gate Thrsh 5 dB: -120~0 dB 안의 숫자여야 함 [공식 S01]", "단위")):
+        d = good()
+        d["io"] = io_
+        h, m = answer(d)
+        ok(h == "#ai" and "고칠 것 1건" in m and want in m and no not in m, "W40F io %s: the AI answer is refused, the cause named (%r)" % (label, m[:200]))
+        newtxt.append(m)
+    go(page, "#ai")
+    req = page.input_value("#aireq") if page.locator("#aireq").count() else ""
+    line = [x for x in req.split("\n") if "Input Gain -60~12 dB" in x]
+    ok(len(line) == 1 and all(k in line[0] for k in ("Gate Thrsh -120~0 dB", 'unit은 "dB"', "label은 한 번만", "input·output만")),
+       "W40F the AI request has one line with the io ranges, unit, each label once, input and output keys only (%r)" % line)
+    newtxt += line
+    go(page, "#ai--TOLD1")
+    fix = page.input_value("#aifix") if page.locator("#aifix").count() else ""
+    ok('io.input[0] Input Gain 2: 단위 "" (dB여야 함)' in fix, "W40F a stored AI tone with unit \"\": the fix text names the unit (%r)" % fix[:200])
+    ok(not errs, "W40F io unit page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- the song file offset (음원 맞춤) redoes the timeline-or-grid choice: bars from 2.9 s, a 3 s song file
+    ctx, page, errs = fresh("YOU")
+    d = tab_sample()
+    d["measure_start_seconds"] = [round(2.9 + 2 * i, 2) for i in range(8)]
+    pick(page, jbuf("off.json", d))
+    wait_bars(page, 8)
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.set_input_files("#tpaud2", files=[{"name": "three.wav", "mimeType": "audio/wav", "buffer": silent_wav(3)}])
+    wait_bars(page, 8)
+    page.wait_for_timeout(500)
+    t0 = sheet_text(page)
+    ok("시간 마디별 시각" in t0 and "음원 맞춤 +0.00초" in t0, "W40F offset 0: first bar 2.9 s inside the 3 s song file, the bar timeline (%r)" % t0[t0.find("음원 맞춤"):][:30])
+    for _ in range(3):
+        if page.locator('#sheet [data-tp=off][data-a="0.05"]').count():
+            page.locator('#sheet [data-tp=off][data-a="0.05"]').click()
+            page.wait_for_timeout(120)
+    t1 = page.inner_text("#sheet")
+    ok("음원 맞춤 +0.15초" in t1 and "시간 고정 템포" in t1, "W40F offset +0.15: the first bar at 3.05 s of the song file, past its end: the tempo grid (%r)" % [x for x in t1.split("\n") if "시간" in x or "맞춤" in x][:3])
+    for _ in range(3):
+        if page.locator('#sheet [data-tp=off][data-a="-0.05"]').count():
+            page.locator('#sheet [data-tp=off][data-a="-0.05"]').click()
+            page.wait_for_timeout(120)
+    t2 = page.inner_text("#sheet")
+    ok("음원 맞춤 +0.00초" in t2 and "시간 마디별 시각" in t2, "W40F offset back to 0: the bar timeline again (%r)" % [x for x in t2.split("\n") if "시간" in x or "맞춤" in x][:3])
+    ok(not errs, "W40F offset page errors: %s" % errs[:3])
+    ctx.close()
+    bad = [x for x in newtxt if BAN.search(x)]
+    ok(not bad, "W40F no banned word or em dash in the changed text (%r)" % [BAN.findall(x) for x in bad])
+    ok(not out, "W40F no request leaves the page (%r)" % out[:5])
 
 
 def w38(browser, kw):
