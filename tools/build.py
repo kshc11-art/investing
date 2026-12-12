@@ -38,7 +38,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.24.1"
+VERSION = "0.25.0"
 DATE = "2026-12-12"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
@@ -95,6 +95,7 @@ def load_all():
     D["midi"] = jload("data", "midi_cc.json")
     D["features"] = jload("data", "features.json")
     D["testNames"] = test_names()
+    D["testDefs"] = test_defs()
     D["validation"] = V.run(D["rigfiles"], ROOT)
     D["perform"], D["performErrors"] = build_perform(D)
     D["usedBy"] = {}
@@ -1318,6 +1319,13 @@ def cross_check(D, errors):
                 errors.append("tutorials.json %s: minFw %r must look like 5.1.0" % (t["id"], x["minFw"]))
     check_variants(D, errors)
     check_features(D, errors)
+    # v0.25.0 (GPT review v0.4.0 W38): a test function defined twice runs only as its last definition; v0.25.0 review:
+    # any top-level function, a helper too (a second "def go(" changes every test that calls go)
+    seen = {}
+    for n in D.get("testDefs") or []:
+        seen[n] = seen.get(n, 0) + 1
+    for n in sorted(k for k, c in seen.items() if c > 1):
+        errors.append("tests/test_web.py: %s defined twice (only the last definition is used, the first one is lost)" % n)
 
 
 FEATURE_SCHEMA = "flexrig-features/1"
@@ -1335,6 +1343,15 @@ def test_names():
     main) is not a test of its own."""
     p = rel("tests", "test_web.py")
     return set(n for n in re.findall(r"^def (\w+)\(", readf(p), re.M) if TEST_NAME_RE.match(n)) if os.path.exists(p) else set()
+
+
+def test_defs(text=None):
+    """Every top-level function definition in tests/test_web.py (or in text), in order, repeats kept (v0.25.0): tests
+    and helpers alike (v0.25.0 review), a nested helper (an indented "def pick(") is not top-level."""
+    p = rel("tests", "test_web.py")
+    if text is None:
+        text = readf(p) if os.path.exists(p) else ""
+    return re.findall(r"^def (\w+)\(", text, re.M)
 
 
 def json_kind(v):

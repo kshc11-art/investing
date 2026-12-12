@@ -2,7 +2,7 @@
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
 // @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; writes only on a TST- copy)
-// @version     0.24.1
+// @version     0.25.0
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
 // @run-at      document-end
@@ -17,7 +17,7 @@
    curve is unknown. One global name: window.__flexrigRemote. No requests leave the device address. */
 (function () {
   'use strict';
-  var RV = '0.24.1';
+  var RV = '0.25.0';
   var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","PostGain":"블록 출력 이득","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","PreGain":"블록 입력 이득","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","SltEQOn":"블록 EQ 켜기","SltMix":"Block Mix: 블록 안 원음·처리음 비율","SltPhase":"위상 뒤집기","SltPhaseR":"R쪽 위상 뒤집기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
   var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
   if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
@@ -37,9 +37,19 @@
   // S166: these module types have no object behind them; putting one in stopped the audio engine on a Core
   var DENY = /^(ReValver Amp 2|C-Verb 2)$/;
   var FS = '/Evil/Engine/FootSwitch';
-  var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, busy: false, cur: null, q: {}, bad: {}, stale: false, chk: null,
-    fs: null, scn: null, view: 0, sdirty: null, fly: 0, ld: 0, lp: null, wf: 0 };
-  var host, root, el = {}, vp = null;
+  // v0.25.0 screen state: sheet '' | 'block' | 'add' | 'scene' | 'menu' (one sheet over the grid), bank 'A' | 'B' (more
+  // than three scenes; '' = the bank of the scene now), scope 'one' | 'all' (what a cell tap changes; 'all' once T1 adds
+  // ACT.cellAll), log: the last 5 results (newest first), stBase/stSeen: the status line without a result and as last seen,
+  // cnBase: the header's short line, dev: the device's name as text, top: the grid's scroll before a sheet opened;
+  // job: the words of a write of many keys or steps on the way (a scene batch, a block move: 리모컨 닫기 asks first),
+  // off: how many times the remote was closed (such a write stops after the key or step on the way when it moves on)
+  var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, cur: null, q: {}, bad: {}, stale: false, chk: null,
+    fs: null, scn: null, view: 0, sdirty: null, fly: 0, ld: 0, lp: null, wf: 0, uc: {}, sheet: '', bank: '', scope: 'one', log: [], stBase: '', stSeen: '', cnBase: '', dev: '', top: 0,
+    job: '', off: 0 };
+  var host, root, el = {}, vp = null, isBusy = false;
+  // S.busy (a chain, scene or method write, or a save, on the way): every button drawn with data-can follows it at once,
+  // whoever sets it (disabled = !canDo(a) || S.busy)
+  Object.defineProperty(S, 'busy', { enumerable: true, get: function () { return isBusy; }, set: function (v) { v = !!v; if (v !== isBusy) { isBusy = v; sync(); } } });
 
   // ------------------------------------------------------------ device API (same address, /api/v1 only)
   function ckPath(p) {
@@ -85,21 +95,45 @@
       if (!canWrite()) return no('lock');
       return req('PUT', BASE + '/object-properties' + ckPath(FS), o);
     },
-    // methods: saveRigAs to a new TST- name, saveRig on a TST rig; nothing else
+    // methods: saveRigAs to a new TST- name, saveRig on a TST rig; nothing else. The same canDo answer as the buttons (R16)
     call: function (p, m, args) {
       args = args || [];
       if (p !== '/Evil/API/Rigs' || !ALLOW.hasOwnProperty(m)) return no('method');
       if (m === 'saveRigAs' && !(args.length === 2 && typeof args[0] === 'string' && /^TST-[\x20-\x7e]{1,20}$/.test(args[0]) && args[1] === -1)) return no('method');
-      if (m === 'saveRig' && (args.length || !canWrite())) return no('lock');
+      if (m === 'saveRig' && (args.length || !canDo('save'))) return no('lock');
+      if (m === 'saveRigAs' && !canDo('saveas') && !canDo('copy')) return no('lock');
       return req('POST', BASE + '/object-method' + ckPath(p) + '/' + m, { arguments: args });
     }
   };
 
   // ------------------------------------------------------------ write lock (22 doc 3.2: change only a TST- copy)
-  function canWrite() {
-    var n = S.rigs && S.rigs.loadedName;
-    return typeof n === 'string' && /^TST-/.test(n) && n !== S.held && !S.stale;
+  // canDo(a): may action a send its request now? The one place that decides it (v0.25.0, GPT review R16): the buttons
+  // show or turn on with it, and the request paths ask it again right before sending (api.put and api.fs: 'edit',
+  // api.call: saveRig 'save', saveRigAs 'saveas' or 'copy'), so a screen that says 읽기만 sends nothing.
+  //   a = 'edit'   values, model, chain and scene writes on the open rig (canWrite() is canDo('edit'))
+  //       'save'   saveRig: the open rig saved over itself
+  //       'saveas' saveRigAs of the open TST rig to a new TST- name (새 이름으로 저장)
+  //       'copy'   saveRigAs of a rig edit does not take (a song rig, a held name) to a new TST- name (복사본 만들기)
+  // Every action needs the last read of the screen to have worked (not stale, the rig's name read) and, once it read the
+  // slots, the block list (ModuleTypes): slots without the list are the screen that says 읽기만 (noList), and nothing
+  // goes out, not even a copy. edit, save and saveas need a TST- rig that is not the held name; saveas and copy need the
+  // device's rig list. Pure (reads S, changes nothing); it does not look at S.busy (a write or a save on the way): a
+  // button adds '|| S.busy' itself. whyNot(a) is the same answer as a reason line for the screen ('' when allowed).
+  function whyNot(a) {
+    var r = S.rigs || {}, n = r.loadedName, mine = typeof n === 'string' && /^TST-/.test(n) && n !== S.held;
+    if (a !== 'edit' && a !== 'save' && a !== 'saveas' && a !== 'copy') return '모르는 동작';
+    if (S.stale) return '기기를 다시 읽기 전까지 쓰기 멈춤';
+    if (typeof n !== 'string') return 'Rig 이름을 못 읽음';
+    if (noList()) return '블록 목록을 못 읽어 읽기만';
+    if (a === 'copy') return mine ? 'TST 복사본은 그대로 고침' : rigList(r) ? '' : 'Rig 목록을 못 읽어 복사 막음';
+    if (!mine) return S.held && n === S.held ? '복사본 이름이 다름 · 잠금 유지' : '곡 Rig는 읽기만 · 바꾸려면 복사본에서';
+    if (a === 'saveas' && !rigList(r)) return 'Rig 목록을 못 읽어 새 이름 저장 막음';
+    return '';
   }
+  function canDo(a) { return !whyNot(a); }
+  function canWrite() { return canDo('edit'); }
+  // the slots are read and the block list is not (the status line and the lock line say 읽기만)
+  function noList() { return !S.types && S.slots.length > 0; }
   function rigList(r) {
     var k, l;
     for (k in r) {
@@ -250,9 +284,10 @@
   function relock() {
     drawLock();
     status();
+    drawGrid();
     if (S.cur) drawBlock(S.cur.s, S.cur.meta, S.cur.v);
     else if (S.view) drawScene();
-    else if (S.sel && S.slots[S.sel - 1] && S.slots[S.sel - 1].empty) drawAdd(S.sel);
+    else redraw();
   }
 
   // ------------------------------------------------------------ values: 0~1 <-> device units
@@ -427,6 +462,8 @@
       S.ms = Date.now() - t0;
       S.gateAt = t0;
       S.stale = false;
+      // a good read of the screen is the fresh read a value not confirmed before it waited for (R10~R15)
+      ucOld(my);
       drawChain();
       drawScenes();
       drawLock();
@@ -436,7 +473,8 @@
       if (m) el.st.textContent = m + ' · ' + el.st.textContent;
       if (S.sel) openSlot(S.sel, true);
       else if (S.view && sceneBy(S.view)) drawScene();
-      else if (S.view) { S.view = 0; drawScenes(); el.pn.innerHTML = '<p class="mu">블록을 누르면 값이 나옵니다</p>'; }
+      else if (S.view) shut();
+      else redraw();
       return true;
     }, function (e) {
       if (my !== S.ld) return S.lp;
@@ -449,12 +487,68 @@
 
   // ------------------------------------------------------------ screen (shadow DOM: the editor's styles stay out)
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  // the status line (#frr-st, a result put in front of it; v0.25.0 a live region the header and the bottom bar show in
+  // parts, see heard) and the header: the rig's name as the title, the chip in three words, the device's name as plain
+  // text (the device answers markup in it)
   function status(msg) {
-    var r = S.rigs || {}, g = S.gui || {};
+    var r = S.rigs || {}, g = S.gui || {}, i, num = false, dn = String(g.DeviceName || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
     // the device does not mark scene edits as unsaved (S166): the remote remembers them until a save or another rig
     if (S.sdirty && r.loadedName !== S.sdirty) S.sdirty = null;
-    el.st.textContent = msg || [r.loadedName || '(이름 없음)', g.DeviceName || 'Flex Prime', '연결됨 ' + S.ms + 'ms'].join(' · ') + (r.dirty ? ' · 저장 안 한 변경' : '') +
-      (S.sdirty ? ' · Scene 바꿈 · 기기에 남기려면 저장' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 칸은 번호로만, 읽기만');
+    for (i = 0; i < S.slots.length; i++) num = num || !!S.slots[i].unknown;
+    S.stBase = [r.loadedName || '(이름 없음)', dn || 'Flex Prime', '연결됨 ' + S.ms + 'ms'].join(' · ') + (r.dirty ? ' · 저장 안 한 변경' : '') +
+      (S.sdirty ? ' · Scene 바꿈 · 기기에 남기려면 저장' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 ' + (num ? '칸은 번호로만, ' : '') + '읽기만');
+    // the header's line, short enough for one line beside the chip at 390 px (the device's name is in the menu)
+    S.cnBase = '연결됨 ' + S.ms + 'ms' + (r.dirty || S.sdirty ? ' · 저장 안 한 변경' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 읽기만');
+    S.dev = dn || 'Flex Prime';
+    el.st.textContent = msg || S.stBase;
+    // GPT's audit harness (ce4) stubs only el.st: the header's nodes are skipped when they are not there
+    if (el.cn) el.cn.textContent = msg || S.cnBase;
+    head();
+  }
+  // title and chip: TST · 고칠 수 있음 (canDo('edit')) / 멈춤 · 다시 읽기 (a failed read, no rig name, no block list, a held
+  // name: writing stopped until something is read again or checked) / 곡 Rig · 읽기만 (any other rig)
+  function head() {
+    var r = S.rigs || {}, n = r.loadedName, c;
+    if (!el.rn || !el.chip) return;
+    el.rn.textContent = typeof n === 'string' ? n || '(이름 없음)' : 'Flex Rig 리모컨';
+    c = canDo('edit') ? ['w', 'TST · 고칠 수 있음'] : S.stale || typeof n !== 'string' || noList() || (S.held && n === S.held) ? ['stop', '멈춤 · 다시 읽기'] : ['ro', '곡 Rig · 읽기만'];
+    el.chip.className = 'chip ' + c[0];
+    el.chip.textContent = c[1];
+    el.chip.hidden = !S.rigs && !S.stale;
+  }
+  // a result: '방금 …' in the bottom bar (it stays when the screen is read again) and the menu's log of 5
+  function logLine(m) {
+    var d = new Date(), t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    S.log.unshift({ m: String(m), t: t });
+    if (S.log.length > 5) S.log.length = 5;
+    if (el.last) el.last.innerHTML = '<b>방금</b> ' + esc(m) + ' · ' + t;
+    if (S.sheet === 'menu') menu();
+  }
+  // v0.25.0 review: a write of many keys or steps says how far it is in the bottom bar too ('보내는 중 3/14 · …'), which
+  // stays above any sheet; the result that ends it takes the line
+  function going(h, m) { if (el.last) el.last.innerHTML = '<b>' + esc(h) + '</b> ' + esc(m); }
+  // the status line (#frr-st, a live region for screen readers and the hook the tests read) changed: what was put in
+  // front of it is a result for the bottom bar, and the header keeps the line without it (the grid does not move when a
+  // result comes); a line of its own (a read or a write on the way, a failure, a result said alone) shows in the header
+  // too. A result is not '… 중' (on the way) and not a plain '다시 읽음'
+  function heard() {
+    var t = el.st.textContent, p = S.stSeen, b = S.stBase, m = t, end = function (x) { return x && t.length > x.length + 3 && t.slice(-(x.length + 3)) === ' · ' + x; };
+    S.stSeen = t;
+    if (t === b) el.cn.textContent = S.cnBase;
+    if (t === b || t === p) return;
+    if (end(p)) m = t.slice(0, t.length - p.length - 3);
+    else if (end(b)) { m = t.slice(0, t.length - b.length - 3); el.cn.textContent = S.cnBase; }
+    else el.cn.textContent = t;
+    if (!m || m === '다시 읽음' || /중$/.test(m.split(' · ')[0])) return;
+    logLine(m);
+  }
+  // a result put in front of the line on screen
+  function say(m) { el.st.textContent = m + ' · ' + el.st.textContent; }
+  // the line after a save the device answered: pre in front; when pre already says the rig is not saved, the line does
+  // not say it twice (R13)
+  function saidSaved(pre) {
+    status();
+    el.st.textContent = pre + ' · ' + (/저장 안 한 변경/.test(pre) ? el.st.textContent.replace(' · 저장 안 한 변경', '') : el.st.textContent);
   }
   function fail(e) {
     var s = e && e.status;
@@ -463,44 +557,186 @@
       : s === 0 ? '기기에 연결 안 됨 · 폰과 기기가 같은 Wi-Fi인지 확인'
       : '기기 응답 오류 ' + (s || (e && e.message) || ''));
   }
-  function drawChain() {
-    var h = '', i, s;
+  // v0.25.0 the main screen is one scene x block grid (plan v0.25.0 B): the scene now ('지금' and Scene 음량 from T2), the
+  // tap scope (once T1 adds 모든 Scene), a header row of scenes (#frr-sc, sticky), the amp A/B row, one row per slot in
+  // chain order (#frr-ch; consecutive empty slots three to a row as +n). drawChain and drawScenes draw it all.
+  function drawChain() { drawGrid(); }
+  function drawScenes() { drawGrid(); }
+  // the scenes the grid shows: all of them up to three, else the bank chosen (A: switches 1~3, B: 4~6; the bank of the
+  // scene now first)
+  function cols() {
+    var c = S.scn, l = c ? c.list : [], b, out = [], i;
+    if (l.length <= 3) return l.slice();
+    b = bankOf();
+    for (i = 0; i < l.length; i++) if ((l[i].n <= 3 ? 'A' : 'B') === b) out.push(l[i]);
+    return out;
+  }
+  function bankOf() {
+    var c = S.scn, l = c ? c.list : [], has = { A: 0, B: 0 }, i;
+    for (i = 0; i < l.length; i++) has[l[i].n <= 3 ? 'A' : 'B']++;
+    if (S.bank && has[S.bank]) return S.bank;
+    return c && c.cur ? (c.cur <= 3 ? 'A' : 'B') : has.A ? 'A' : 'B';
+  }
+  // a cell's state, its next value on a tap (켬 <-> 끔, 그대로 -> 켬; amp A -> B -> 그대로 -> A) and its words
+  function cellOf(t) {
+    var p = String(t.getAttribute('data-cell') || '').split(':'), n = +p[0], x = sceneBy(n), ab = p[1] === 'ab', slot = ab ? 0 : +p[1], s = slot ? S.slots[slot - 1] : null, m, v;
+    if (!x || !S.fs || !S.scn || !S.scn.ok || (!ab && !(s && !s.empty && !s.unknown))) return null;
+    m = ab ? S.fs['SceneDoubleSwitch' + n] : modeAt(n, slot);
+    v = ab ? (m === 1 ? 2 : m === 2 ? 0 : 1) : (m === 1 ? 2 : 1);
+    return { n: n, x: x, slot: slot, s: s, m: m, v: v, what: ab ? '앰프 ' + stateName(0, v) : slot + ' ' + s.name + ' ' + modeName(v) };
+  }
+  function drawGrid() {
+    var c = S.scn, k = cols(), ok = !!(c && c.ok), w = canDo('edit'), h = '', i, j, x, s, m, r, e, run, amp = false, now;
+    if (!el.ch) return;
+    el.frr.className = w ? '' : 'ro';
+    // the scene now (T2 adds Scene 음량 in VIEW.now)
+    now = c && c.list.length ? sceneBy(c.cur) : null;
+    el.now.hidden = !(c && c.list.length);
+    if (!el.now.hidden) el.now.innerHTML = '<div class="nn"><em>지금</em><b>' + (now ? esc(now.label) : 'Scene 확인 못 함') + '</b></div>' + (VIEW.now ? VIEW.now(now) : '');
+    // the tap scope: shown once T1 registers ACT.cellAll, on a rig the remote may write
+    el.mode.hidden = !(ACT.cellAll && w && ok && k.length);
+    if (!el.mode.hidden) el.mode.innerHTML = '<span>누르는 범위</span>' + seg('scope', S.scope, [['one', '이 Scene만'], ['all', '모든 Scene']], true, '');
+    // header row
+    el.grid.className = 'grid k' + (ok ? k.length : 0);
+    if (!c) { el.sc.hidden = true; el.sc.innerHTML = ''; }
+    else if (!c.list.length) { el.sc.hidden = false; el.sc.className = 'hrow none'; el.sc.innerHTML = '<p class="mu">Scene 스위치 없음 · 기기 Hardware Assign에서</p>'; }
+    else {
+      el.sc.hidden = false;
+      el.sc.className = 'hrow';
+      h = c.list.length > 3 ? '<span class="corner bank">' + bankBtn('A') + bankBtn('B') + '</span>' : '<span class="corner">블록</span>';
+      for (i = 0; i < k.length; i++) {
+        x = k[i];
+        h += '<button type="button" class="sh' + (c.cur === x.n ? ' now' : '') + (S.view === x.n ? ' view' : '') + '" data-scene="' + x.n + '"' + (c.cur === x.n ? ' aria-current="true"' : '') +
+          ' aria-label="Scene ' + esc(x.label) + (c.cur === x.n ? ' (지금 Scene)' : '') + (x.two ? ' (두 상태)' : '') + '"><b>' + x.short + '</b>' +
+          (x.label.length > x.short.length ? '<span>' + esc(x.label.slice(x.short.length + 1)) + '</span>' : '') + (c.cur === x.n ? '<em>지금</em>' : '') + '</button>';
+      }
+      if (!ok) h += '<p class="why">' + esc(c.why) + ' · 기기 화면에서</p>';
+      el.sc.innerHTML = h;
+    }
+    // rows: amp A/B (when a scene shown has the key), then the slots
+    h = '';
+    for (i = 0; ok && i < k.length; i++) amp = amp || S.fs.hasOwnProperty('SceneDoubleSwitch' + k[i].n);
+    if (amp) {
+      h += '<div class="r amp"><span class="nm">앰프 A/B</span>';
+      for (i = 0; i < k.length; i++) {
+        x = k[i];
+        m = S.fs['SceneDoubleSwitch' + x.n];
+        h += x.two ? '<span class="c two">두 상태</span>' : !S.fs.hasOwnProperty('SceneDoubleSwitch' + x.n) ? '<span class="c two">없음</span>'
+          : cellBtn(x, 'ab', 'ab', stateName(0, m), x.short + ' 앰프 ' + stateName(0, m), w);
+      }
+      h += '</div>';
+    }
     for (i = 0; i < S.slots.length; i++) {
       s = S.slots[i];
-      h += '<button type="button" class="ch' + (s.empty ? ' em' : '') + (S.sel === s.n ? ' on' : '') + '" data-slot="' + s.n + '" aria-label="' + s.n + '번 칸 ' + esc(s.empty ? '빈 칸' : s.unknown ? '블록 ' + s.name : s.name) + '">' + (s.empty ? '+' : esc(s.name)) + '</button>';
+      if (s.empty) {
+        // consecutive empty slots, three to a row
+        for (run = []; i < S.slots.length && S.slots[i].empty && run.length < 3; i++) run.push(S.slots[i].n);
+        i--;
+        h += '<div class="r emp"><span class="nm">빈 칸</span>';
+        for (j = 0; j < run.length; j++) h += '<button type="button" class="c add" data-slot="' + run[j] + '" aria-label="' + run[j] + '번 칸 빈 칸">+</button>';
+        h += '</div>';
+        continue;
+      }
+      r = '<div class="r' + (S.sel === s.n ? ' sel' : '') + '"><button type="button" class="nm' + (s.unknown ? ' unk' : '') + '" data-slot="' + s.n + '" aria-label="' + s.n + '번 칸 ' + esc(s.unknown ? '블록 ' + s.name : s.name) + '">' + esc(s.name) + '</button>';
+      for (j = 0; ok && !s.unknown && j < k.length; j++) {
+        x = k[j];
+        m = modeAt(x.n, s.n);
+        e = m === 1 ? 'on' : m === 2 ? 'off' : 'keep';
+        r += x.two ? '<span class="c two">두 상태</span>' : cellBtn(x, s.n, e, modeName(m), x.short + ' ' + s.n + ' ' + s.name + ' ' + modeName(m), w);
+      }
+      h += r + '</div>';
     }
     el.ch.innerHTML = h;
   }
-  function drawScenes() {
-    var c = S.scn, h = '<span class="mu sl">Scene</span>', i, x;
-    if (!c) { el.sc.hidden = true; el.sc.innerHTML = ''; return; }
-    el.sc.hidden = false;
-    if (!c.list.length) { el.sc.innerHTML = '<p class="mu">Scene 스위치 없음 · 기기 Hardware Assign에서</p>'; return; }
-    for (i = 0; i < c.list.length; i++) {
-      x = c.list[i];
-      h += '<button type="button" class="ch sc' + (S.view === x.n ? ' on' : '') + '" data-scene="' + x.n + '"' + (c.cur === x.n ? ' aria-current="true"' : '') +
-        ' aria-label="Scene ' + esc(x.label) + (c.cur === x.n ? ' (지금 Scene)' : '') + '">' + esc(x.label) + (c.cur === x.n ? ' •' : '') + '</button>';
-    }
-    el.sc.innerHTML = h;
+  function bankBtn(b) { return '<button type="button" data-a="bank" data-v="' + b + '" aria-pressed="' + (bankOf() === b) + '" aria-label="뱅크 ' + b + '">' + b + '</button>'; }
+  function cellBtn(x, slot, cls, word, label, w) {
+    return '<button type="button" class="c ' + cls + '" data-a="cell" data-cell="' + x.n + ':' + slot + '"' + (w ? ' data-can="edit"' : '') + (!w || S.busy ? ' disabled' : '') +
+      ' aria-label="' + esc(label) + '">' + word + '</button>';
   }
-  // three or more choices in a row: the pressed one shows the device value
-  function seg(a, v, opts, w) {
-    var h = '<div class="seg">', i;
-    for (i = 0; i < opts.length; i++) h += '<button type="button" data-a="' + a + '" data-v="' + opts[i][0] + '" aria-pressed="' + (v === opts[i][0]) + '"' + (w ? '' : ' disabled') + '>' + opts[i][1] + '</button>';
+  // three or more choices in a row: the pressed one shows the device value; w: open apart from S.busy (data-can follows it)
+  function seg(a, v, opts, w, can) {
+    var h = '<div class="seg">', i, d = !w || (can !== '' && S.busy);
+    for (i = 0; i < opts.length; i++) h += '<button type="button" data-a="' + a + '" data-v="' + opts[i][0] + '" aria-pressed="' + (v === opts[i][0]) + '"' + (w && can !== '' ? ' data-can="' + (can || 'edit') + '"' : '') + (d ? ' disabled' : '') + '>' + opts[i][1] + '</button>';
     return h + '</div>';
   }
+  // the buttons drawn with data-can="<action>": disabled = !canDo(action) || S.busy (R16, v0.25.0); data-busy: off while
+  // S.busy only (다시 읽기, which a song rig keeps)
+  function sync() {
+    var b, i;
+    if (!root || !root.querySelectorAll) return;
+    b = root.querySelectorAll('[data-can],[data-busy]');
+    for (i = 0; i < b.length; i++) b[i].disabled = S.busy || (b[i].hasAttribute('data-can') && !canDo(b[i].getAttribute('data-can')));
+  }
+  // one sheet over the grid (block, add, scene, menu); the bottom bar stays above it. kind '' closes it. Opened, the grid
+  // scrolls so that its header row shows above the sheet (plan B); closed, it goes back where it was
+  function sheet(kind) {
+    if (kind && !S.sheet) { S.top = el.scr.scrollTop; el.scr.scrollTop = Math.max(S.top, el.grid.offsetTop); }
+    else if (!kind && S.sheet) el.scr.scrollTop = S.top || 0;
+    S.sheet = kind || '';
+    el.sh.hidden = el.veil.hidden = !kind;
+    if (kind) el.sh.setAttribute('aria-label', kind === 'menu' ? '메뉴' : kind === 'scene' ? 'Scene' : kind === 'add' ? '블록 넣기' : '블록');
+  }
+  // close the open sheet: nothing is selected, a block read on the way is not drawn; values still waiting go out
+  function shut() {
+    S.sel = 0;
+    S.view = 0;
+    S.cur = null;
+    S.chk = null;
+    S.seq++;
+    sheet('');
+    el.pn.innerHTML = '';
+    drawGrid();
+  }
+  // the sheets that are not a block or a scene drawn again after a read
+  function redraw() {
+    if (S.sheet === 'add' && !S.sel) drawAdd(0);
+    else if (S.sheet === 'add' && S.slots[S.sel - 1] && S.slots[S.sel - 1].empty) drawAdd(S.sel);
+    else if (S.sheet === 'menu') menu();
+  }
+  function shutBtn() { return '<button type="button" class="ghost" data-a="shut">닫기</button>'; }
+  // the menu: 새 이름으로 저장, the last 5 results, T3's 확인 전 기능 (VIEW.menu), the manual (a link: nothing is asked of
+  // the web before a tap), 리모컨 닫기, the remote's version
+  function menu() {
+    var h, i, sv = canDo('save');
+    S.sel = 0;
+    S.view = 0;
+    S.cur = null;
+    S.seq++;
+    sheet('menu');
+    h = '<div class="bh"><h2><small>Flex Rig 리모컨</small>메뉴</h2>' + shutBtn() + '</div>' +
+      '<div class="sec" id="frr-sv"><h3>새 이름으로 저장</h3>' + (sv ? '<p class="hint">저장: 이 Rig에 덮어씀 · 새 이름으로 저장: 지금 값으로 새 TST Rig를 만들고 그 Rig를 고침</p>' : '') +
+      '<button type="button" class="wide" data-a="saveas" data-can="saveas"' + (S.busy || !canDo('saveas') ? ' disabled' : '') + '>새 이름으로 저장</button>' +
+      (canDo('saveas') ? '' : '<p class="hint">' + esc(whyNot('saveas')) + '</p>') + '</div><div class="sec"><h3>기록 <span>최근 5개</span></h3>';
+    if (!S.log.length) h += '<p class="hint">아직 없음</p>';
+    else {
+      h += '<ol class="log">';
+      for (i = 0; i < S.log.length; i++) h += '<li><span>' + S.log[i].t + '</span>' + esc(S.log[i].m) + '</li>';
+      h += '</ol>';
+    }
+    el.pn.innerHTML = h + '</div>' + (VIEW.menu ? VIEW.menu() : '') +
+      '<div class="sec"><h3>도움말</h3><a class="lnk" href="https://kshc11-art.github.io/investing/#remote" target="_blank" rel="noopener noreferrer">리모컨 매뉴얼</a></div>' +
+      '<div class="sec"><button type="button" class="wide" data-a="close">리모컨 닫기</button><p class="hint">공식 편집기로 돌아감 · 아직 안 보낸 값은 보내지 않음</p></div>' +
+      '<p class="ver">리모컨 판 ' + RV + ' · 기기 ' + esc(S.dev || 'Flex Prime') + ' · 연결됨 ' + S.ms + 'ms</p>';
+  }
+  // the scene sheet: a preview of one scene (v0.25.0, GPT review UX: 지금 A2 / 보는 중 A3); only 기기에서 A3 부르기 sends.
+  // T2 adds Scene 음량 (VIEW.sceneGain), T1 the copy and swap (VIEW.sceneCopy); the slot table keeps data-ss / data-ab
   function drawScene() {
-    var c = S.scn, x = sceneBy(S.view), w, h, i, s, p;
+    var c = S.scn, x = sceneBy(S.view), now = c && sceneBy(c.cur), e = canDo('edit'), w, h, i, s, p, f;
     if (!x) return;
-    w = canWrite() && c.ok && !x.two && !S.busy;
-    h = '<div class="bh"><h2>' + esc(x.label) + '</h2>' + (c.cur === x.n ? '<span class="mu">지금 Scene</span>' : '') +
-      (canWrite() && c.ok && !x.two ? '<button type="button" data-a="fire"' + (S.busy ? ' disabled' : '') + '>' + (c.cur === x.n ? '다시 부르기' : '부르기') + '</button>' : '') + '</div>';
-    if (!canWrite()) h += '<p class="mu">' + (S.stale ? '기기를 다시 읽기 전까지 보기만' : '곡 Rig는 보기만 · 고치려면 복사본에서') + '</p>';
+    w = e && c.ok && !x.two;
+    f = c.cur === x.n;
+    h = '<div class="bh"><h2><small>' + (f ? 'Scene ' + x.short + ' · 지금' : (now ? '지금 ' + esc(now.label) : '지금 Scene 확인 못 함') + ' · 보는 중 ' + x.short) + '</small>' + esc(x.label) + '</h2>' + shutBtn() + '</div>';
+    if (w) h += '<button type="button" class="pri wide" data-a="fire" data-can="edit"' + (S.busy ? ' disabled' : '') + '>기기에서 ' + x.short + (f ? ' 다시' : '') + ' 부르기</button>' +
+      (f ? '' : '<p class="hint">보는 것만으로는 기기 소리가 바뀌지 않음 · 부르기를 눌러야 ' + x.short + '로 바뀜</p>');
+    if (!e) h += '<p class="mu">' + esc(whyNot('edit')) + '</p>';
     if (x.two) h += '<p class="mu">' + (S.fs['SceneNumberOfStates' + x.n] === 2 ? '두 상태 Scene: 첫 상태만 보기 · 둘째 상태와 고치기는 기기에서' : '한 상태 Scene인지 확인 못 함 · 보기만') + '</p>';
     if (!c.ok) { el.pn.innerHTML = h + '<p class="mu">' + esc(c.why) + ' · 기기 화면에서</p>'; return; }
+    h += VIEW.sceneGain ? VIEW.sceneGain(x) : '';
     if (S.fs.hasOwnProperty('SceneDoubleSwitch' + x.n)) {
       h += '<div class="row" data-ab><div class="rl"><b>앰프 A/B</b><span class="gl">더블링 블록의 A쪽·B쪽</span></div>' + seg('ab', S.fs['SceneDoubleSwitch' + x.n], [[0, '그대로'], [1, 'A'], [2, 'B']], w) + '</div>';
     }
+    h += VIEW.sceneCopy ? VIEW.sceneCopy(x) : '';
+    h += '<div class="sec"><h3>칸마다 켬·끔·그대로</h3>';
     for (i = 0; i < S.slots.length; i++) {
       s = S.slots[i];
       if (s.empty) continue;
@@ -509,8 +745,8 @@
         (typeof p === 'string' && p && !/^no preset$/i.test(p) ? '<span class="gl">불러올 프리셋: ' + esc(p) + '</span>' : '') + '</div>' +
         seg('sm', modeAt(x.n, s.n), [[1, '켬'], [2, '끔'], [0, '그대로']], w) + '</div>';
     }
-    el.pn.innerHTML = h + '<p class="mu">그대로: 앞 Scene의 켜짐을 이어받아 순서에 따라 소리가 달라짐 · 블록 값은 Scene마다 따로 저장되지 않음: Scene마다 다른 값은 같은 블록을 빈 칸에 하나 더 넣고 Scene마다 하나만 켬 · ' +
-      'Scene 음량은 그 Scene에서만 켜는 EQ·Volume 블록 · 고친 Scene은 부르기로 듣고, 저장해야 기기에 남음</p>';
+    el.pn.innerHTML = h + '</div><p class="hint">그대로: 앞 Scene의 켜짐을 이어받아 순서에 따라 소리가 달라짐 · 블록 값은 모든 Scene이 함께 씀: Scene마다 다른 값은 같은 블록을 빈 칸에 하나 더 넣고 Scene마다 하나만 켬 · ' +
+      'Scene 음량은 그 Scene에서만 켜진 앰프 뒤 블록의 dB 값 · 고친 Scene은 부르기로 듣고, 저장해야 기기에 남음</p>';
   }
   function sceneLine(s) {
     var c = S.scn, out = [], i;
@@ -525,22 +761,26 @@
     S.cur = null;
     S.chk = null;
     S.seq++;
-    drawChain();
-    drawScenes();
+    sheet('scene');
+    el.sh.scrollTop = 0;
+    drawGrid();
     drawScene();
   }
+  // a slot's sheet: a block's values (block) or the block list for an empty slot (add); quiet: drawn again after a read
   function openSlot(n, quiet) {
-    var s = S.slots[n - 1], my;
+    var s = S.slots[n - 1], my, top = '';
     if (!s) return;
     S.sel = n;
     S.view = 0;
     if (!quiet) S.chk = null;
-    drawChain();
-    drawScenes();
+    sheet(s.empty ? 'add' : 'block');
+    if (!quiet) el.sh.scrollTop = 0;
+    drawGrid();
     my = ++S.seq;
     if (s.empty) { S.cur = null; return drawAdd(n); }
-    if (s.unknown) { S.cur = null; el.pn.innerHTML = '<p class="mu">' + (S.types ? '블록 목록에 없는 블록이라 이 칸을 열 수 없음 · 기기 화면에서' : '블록 목록을 못 읽어 이 칸을 열 수 없음 · 다시 읽기') + '</p>'; return; }
-    if (!quiet) el.pn.innerHTML = '<p class="mu">' + esc(s.name) + ' 읽는 중</p>';
+    top = '<div class="bh"><h2><small>' + n + '번 칸</small>' + esc(s.name) + '</h2>' + shutBtn() + '</div>';
+    if (s.unknown) { S.cur = null; el.pn.innerHTML = top + '<p class="mu">' + (S.types ? '블록 목록에 없는 블록이라 이 칸을 열 수 없음 · 기기 화면에서' : '블록 목록을 못 읽어 이 칸을 열 수 없음 · 다시 읽기') + '</p>'; return; }
+    if (!quiet) el.pn.innerHTML = top + '<p class="mu">' + esc(s.name) + ' 읽는 중</p>';
     Promise.all([S.meta[s.path] || api.meta(s.path), api.get(s.path)]).then(function (r) {
       if (my !== S.seq) return;
       S.meta[s.path] = r[0];
@@ -556,12 +796,13 @@
         S.chk = null;
         if (s.name === s.type) S.bad[s.type] = 1;
         S.cur = { s: s, meta: {}, v: {} };
-        el.pn.innerHTML = '<div class="bh"><h2>' + esc(s.name) + '</h2>' + rmBtn() + '</div><p class="mu">기기 API에 이 블록이 없음 · 기기 화면에서 조정</p>';
+        el.pn.innerHTML = '<div class="bh"><h2><small>' + n + '번 칸</small>' + esc(s.name) + '</h2>' + shutBtn() + '</div><div class="sec"><h3>자리</h3><div class="row3">' + rmBtn() +
+          '</div></div><p class="mu">기기 API에 이 블록이 없음 · 기기 화면에서 조정</p>';
       } else fail(e);
     });
   }
   function rowHtml(k, m, v) {
-    var t = kind(m), w = canWrite() ? '' : ' disabled', h = '<div class="row" data-k="' + esc(k) + '"><div class="rl"><b>' + esc(k) + '</b>' + (GL[k] ? '<span class="gl">' + esc(GL[k]) + '</span>' : ''), i, x;
+    var t = kind(m), w = canDo('edit') ? '' : ' disabled', h = '<div class="row" data-k="' + esc(k) + '"><div class="rl"><b>' + esc(k) + '</b>' + (GL[k] ? '<span class="gl">' + esc(GL[k]) + '</span>' : ''), i, x;
     if (t === 'enum') {
       h += '</div><select' + w + ' aria-label="' + esc(k) + '">';
       x = xo(m).strings;
@@ -573,19 +814,24 @@
     h += '<button type="button" class="nb" data-a="num"' + w + ' aria-label="' + esc(k) + ' 숫자로 넣기"><output>' + esc(fmt(m, v)) + '</output></button></div>';
     return h + '<div class="rc"><button type="button" data-a="dn"' + w + ' aria-label="' + esc(k) + ' 내리기">−</button><input type="range" min="0" max="1000" step="1" value="' + Math.round((num(v) || 0) * 1000) + '"' + w + ' aria-label="' + esc(k) + '"><button type="button" data-a="up"' + w + ' aria-label="' + esc(k) + ' 올리기">+</button></div></div>';
   }
+  // the block sheet: 켜짐, 자리 (빼기; T3 adds the moves in VIEW.blockMove), Scene 상태 (T1 adds 모든 Scene in
+  // VIEW.blockAll), the value rows (data-k) and 블록 공통. Value rows follow canDo('edit'); a value moved while another
+  // write is on the way is not sent and says so (busyNow), so they do not wait on S.busy
   function drawBlock(s, meta, v) {
-    var h = '', own = '', com = '', k, on = meta.On && kind(meta.On) === 'bool';
+    var h = '', own = '', com = '', k, on = meta.On && kind(meta.On) === 'bool', sl = sceneLine(s);
     S.cur = { s: s, meta: meta, v: v };
-    h += '<div class="bh"><h2>' + esc(s.name) + '</h2>' + rmBtn() + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (canWrite() ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + '</div>' + sceneLine(s);
+    h += '<div class="bh"><h2><small>' + s.n + '번 칸</small>' + esc(s.name) + '</h2>' + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (canDo('edit') ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + shutBtn() + '</div>' +
+      '<div class="sec"><h3>자리</h3><div class="row3">' + (VIEW.blockMove ? VIEW.blockMove(s) : '') + rmBtn() + '</div>' + (canDo('edit') ? '' : '<p class="hint">' + esc(whyNot('edit')) + '</p>') + '</div>' +
+      (sl ? '<div class="sec"><h3>Scene 상태</h3>' + sl + (VIEW.blockAll ? VIEW.blockAll(s) : '') + '</div>' : '');
     if (meta.Type) own += rowHtml('Type', meta.Type, v.Type);
     for (k in meta) {
       if (!meta.hasOwnProperty(k) || HIDE[k] || k === 'Type' || !meta[k] || typeof meta[k] !== 'object' || meta[k].type === 'object' || meta[k].type === 'array') continue;
       if (COMMON.test(k)) com += rowHtml(k, meta[k], v[k]);
       else own += rowHtml(k, meta[k], v[k]);
     }
-    el.pn.innerHTML = h + own + (com ? '<h3>블록 공통</h3>' + com : '');
+    el.pn.innerHTML = h + (own ? '<div class="sec"><h3>값</h3>' + own + '</div>' : '') + (com ? '<h3>블록 공통</h3>' + com : '');
   }
-  function rmBtn() { return '<button type="button" data-a="rm"' + (canWrite() ? '' : ' disabled') + '>빼기</button>'; }
+  function rmBtn() { return '<button type="button" class="dg" data-a="rm" data-can="edit"' + (canDo('edit') && !S.busy ? '' : ' disabled') + '>빼기</button>'; }
   function addable() {
     var out = [], i, t;
     for (i = 0; S.types && i < S.types.length; i++) {
@@ -594,12 +840,22 @@
     }
     return out.sort(function (a, b) { return S.types[a].toLowerCase() < S.types[b].toLowerCase() ? -1 : 1; });
   }
+  // the add sheet: the empty slots to pick (n: the one picked, 0 = none yet), a search and the block list (data-add)
   function drawAdd(n) {
-    var h = '<div class="bh"><h2>' + n + '번 칸: 빈 칸</h2></div>', l = addable(), i;
-    if (!canWrite()) { el.pn.innerHTML = h + '<p class="mu">' + (S.stale ? '기기를 다시 읽기 전까지 블록 넣기 멈춤' : '블록 넣기는 TST 복사본에서') + '</p>'; return; }
-    h += '<input type="search" id="frr-q" placeholder="블록 이름 찾기" aria-label="블록 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="al">';
-    for (i = 0; i < l.length; i++) h += '<button type="button" data-add="' + l[i] + '">' + esc(S.types[l[i]]) + '</button>';
-    el.pn.innerHTML = h + '</div>';
+    var l = addable(), em = [], i, q = '', h, qe = el.pn.querySelector('#frr-q');
+    if (S.sheet === 'add' && qe) q = qe.value;
+    for (i = 0; i < S.slots.length; i++) if (S.slots[i].empty) em.push(S.slots[i].n);
+    h = '<div class="bh"><h2><small>블록 넣기</small>' + (n ? n + '번 칸: 빈 칸' : '빈 칸 고르기') + '</h2>' + shutBtn() + '</div>';
+    if (!canDo('edit')) { el.pn.innerHTML = h + '<p class="mu">' + esc(whyNot('edit')) + '</p>'; return; }
+    if (!em.length) { el.pn.innerHTML = h + '<p class="mu">빈 칸 없음 · 블록을 빼면 빈 칸이 생김</p>'; return; }
+    h += '<div class="sec"><h3>넣을 칸</h3><div class="slots">';
+    for (i = 0; i < em.length; i++) h += '<button type="button" data-a="pick" data-v="' + em[i] + '" aria-pressed="' + (em[i] === n) + '" aria-label="' + em[i] + '번 칸">+' + em[i] + '</button>';
+    h += '</div></div>';
+    if (!n) { el.pn.innerHTML = h + '<p class="hint">넣을 칸을 고르면 블록 목록이 나옴</p>'; return; }
+    h += '<div class="sec"><h3>블록</h3><input type="search" id="frr-q" placeholder="블록 이름 찾기" aria-label="블록 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="al">';
+    for (i = 0; i < l.length; i++) h += '<button type="button" data-add="' + l[i] + '" data-can="edit"' + (S.busy ? ' disabled' : '') + '>' + esc(S.types[l[i]]) + '</button>';
+    el.pn.innerHTML = h + '</div></div>';
+    if (q) { el.pn.querySelector('#frr-q').value = q; filterAdd(q); }
   }
   function filterAdd(q) {
     var b = el.pn.querySelectorAll('[data-add]'), i;
@@ -653,20 +909,24 @@
       status(sl && sl.empty ? s.n + '번 칸 ' + s.name + ' 뺌' : '기기가 블록을 빼지 않음');
     });
   }
+  // the buttons follow canDo (R16): 저장 and 새 이름으로 저장 (menu) with 'save' and 'saveas', 복사본 만들기 with 'copy',
+  // 블록 넣기 with 'edit'; the lock box says whyNot. The main action sits at the right of the bottom bar, above any sheet
+  // (GPT review UX): 저장 on a TST rig, 복사본 만들기 on any other rig (none while writing is stopped)
   function drawLock() {
-    var r = S.rigs || {}, w = canWrite(), list = rigList(r);
+    var r = S.rigs || {}, w = canDo('save'), list = rigList(r), why = whyNot('edit');
     el.save.hidden = !w;
+    el.save.disabled = S.busy;
+    el.copy.hidden = w || S.stale || noList() || typeof r.loadedName !== 'string';
+    el.copy.disabled = S.busy || !canDo('copy');
+    el.put.disabled = S.busy || !canDo('edit');
     el.lk.hidden = w;
-    el.sv.hidden = !w;
-    if (w) {
-      el.sv.innerHTML = '저장: 이 Rig에 덮어씀 <button type="button" data-a="saveas"' + (S.busy || !list ? ' disabled' : '') + '>새 이름으로 저장</button>';
-      return;
-    }
+    if (w) return;
     // a read failed or the rig changed: no write and no copy until a read of the screen succeeds
-    if (S.stale) { el.lk.textContent = '기기를 다시 읽기 전까지 쓰기 멈춤 (읽기 실패 또는 Rig 바뀜)'; return; }
-    el.lk.innerHTML = (S.held && r.loadedName === S.held ? '복사본 이름이 다름 (기기: ' + esc(S.held) + ') · 잠금 유지 · 기기에서 Rig 확인'
-      : '곡 Rig는 읽기만 · 바꾸려면 복사본에서' + (list ? '' : listed(r) ? ' · 지금 Rig가 기기 목록에 없음(저장 안 한 새 Rig) · 기기에서 저장한 뒤 복사' : ' · Rig 목록을 못 읽어 복사 막음')) +
-      ' <button type="button" data-a="copy"' + (list && !S.busy ? '' : ' disabled') + '>복사본 만들기</button>';
+    if (S.stale) { el.lk.textContent = why + ' (읽기 실패 또는 Rig 바뀜)'; return; }
+    // no block list: the screen reads only, on a TST rig and a song rig alike (no copy either)
+    if (noList()) { el.lk.textContent = why + ' · 쓰기·저장·복사 멈춤 · 다시 읽기'; return; }
+    el.lk.innerHTML = S.held && r.loadedName === S.held ? '복사본 이름이 다름 (기기: ' + esc(S.held) + ') · 잠금 유지 · 기기에서 Rig 확인'
+      : esc(why) + (list ? '' : listed(r) ? ' · 지금 Rig가 기기 목록에 없음(저장 안 한 새 Rig) · 기기에서 저장한 뒤 복사' : ' · ' + esc(whyNot('copy')));
   }
   // the row of a key shows a value (device value after a read-back, or the value just set)
   function showVal(k, v) {
@@ -750,6 +1010,8 @@
     }).then(function () {
       o.busy = false;
       o.sent = v;
+      // the device took it: a value of this key it did not confirm before is no longer the question
+      ucDel(want, s, k);
       // the screen was read again after this value was entered: its row shows that read, so the key is read back once
       // the last value is out
       if (ld !== S.ld && !o.gone) o.rel = true;
@@ -760,26 +1022,129 @@
       o.next = null;
       o.rel = false;
       wrote(e);
-      if (e && !e.lock && !e.gone && e.status !== 404) readBack(s, k, o, true);
+      if (e && !e.lock && !e.gone && e.status !== 404) readBack(s, k, o, true, v);
     });
   }
-  // the device value of a key after its last value went out (after: that value's write failed). An answer from before
-  // a read of the screen or from another rig is not drawn (the old rig can have a block at the same path, R07); after a
-  // failed write, a read-back that fails too leaves the device value unknown: nothing is written until a good read
-  function readBack(s, k, o, after) {
-    var my = o.seq, ld = S.ld, rk = rigKey(S.rigs);
+  // the device value of a key after its last value went out (after: the write of v failed). An answer from before a
+  // read of the screen or from another rig is not drawn (the old rig can have a block at the same path, R07). Until it
+  // answers the value is not confirmed (S.uc: 저장 waits for it after a write the device took, and stops after one that
+  // failed, R10·R11). The answer is compared with the value sent in the key's unit and step: the same clears it, another
+  // value shows both side by side and stops the next 저장 (R15); nothing is sent again. After a failed write, a read-back
+  // that fails or has no value of the key (an empty answer, R12) leaves the device value unknown: nothing is written
+  // until a good read; after a write the device took, the same stops the next 저장 until a read or the user's choice
+  function readBack(s, k, o, after, v) {
+    var my = o.seq, ld = S.ld, rk = rigKey(S.rigs), e = ucPut(rk, ld, s, k, after ? 'wait' : 'rb', after ? v : o.sent, metaOf(s, k));
     api.get(s.path).then(function (r) {
-      if (after && (!r || typeof r !== 'object')) return lost();
-      if (my !== o.seq || ld !== S.ld || !sameRig(S.rigs, rk) || !r || !S.cur || S.cur.s.path !== s.path || !(k in r)) return;
-      showVal(k, r[k]);
-    }, function () { if (after) lost(); });
-    function lost() {
-      if (my !== o.seq || ld !== S.ld || S.stale) return;
+      if (S.uc[e.id] !== e) e = null;
+      if (my !== o.seq || ld !== S.ld || !sameRig(S.rigs, rk)) return older();
+      if (!r || typeof r !== 'object' || !(k in r)) return after ? lost('되읽기에 ' + k + ' 값 없음') : unread('값 없음');
+      if (e) {
+        if (e.sent == null || near(e.m, e.sent, r[k])) delete S.uc[e.id];
+        else { e.st = 'diff'; e.got = r[k]; say((after ? '값 안 들어감' : '기기 값 다름') + ' · ' + ucVals(e)); }
+      }
+      if (S.cur && S.cur.s.path === s.path) showVal(k, r[k]);
+    }, function () {
+      if (S.uc[e.id] !== e) e = null;
+      if (my !== o.seq || ld !== S.ld || !sameRig(S.rigs, rk)) return older();
+      return after ? lost() : unread('실패');
+    });
+    // a newer value of the key, a read of the screen or another rig decides: 저장 does not wait for this answer
+    function older() { if (e && e.st === 'rb') delete S.uc[e.id]; }
+    function unread(why) {
+      if (!e) return;
+      e.st = 'lost';
+      say(k + ' 보냄 ' + shown(e.m, e.sent) + ' · 되읽기 ' + why + ' · 저장 전에 다시 읽기');
+    }
+    function lost(why) {
+      if (S.stale) return;
+      if (e) e.st = 'lost';
       S.stale = true;
       S.gateAt = 0;
       relock();
-      status('값 쓰기와 되읽기 실패 · 다시 읽기 전까지 쓰기 멈춤');
+      status(why ? '값 쓰기 실패 · ' + why + ' · 다시 읽기 전까지 쓰기 멈춤' : '값 쓰기와 되읽기 실패 · 다시 읽기 전까지 쓰기 멈춤');
     }
+  }
+
+  // ------------------------------------------------------------ values the device has not confirmed (GPT review R10~R15)
+  // S.uc: one entry per rig (name and id), read of the screen (S.ld), slot, block path and key, from the read-back of a
+  // value written until its answer: st 'rb' (the device took it, read-back on the way: 저장 waits), 'wait' (the write
+  // failed, read-back on the way: 저장 stops), 'diff' (read back another value than sent), 'lost' (no value read back).
+  // A 저장 press that stops names every entry and marks it seen; 'diff' and 'lost' entries the user has seen do not stop
+  // the next press, whose confirm names them again (the user's choice: the device keeps its value). A good read of the
+  // screen clears the entries from before it; the next value the device takes for the key clears that key's.
+  function ucPut(rk, ld, s, k, st, sent, m) {
+    var e = { rig: rk, ld: ld, n: s.n, path: s.path, k: k, st: st, sent: sent, got: undefined, m: m || null, seen: false };
+    ucDel(rk, s, k);
+    e.id = JSON.stringify([rk.loadedName, rk.loadedID == null ? '' : String(rk.loadedID), ld, s.n, s.path, k]);
+    S.uc[e.id] = e;
+    return e;
+  }
+  function ucDel(rk, s, k) {
+    var id, e;
+    for (id in S.uc) if (S.uc.hasOwnProperty(id)) { e = S.uc[id]; if (e.n === s.n && e.path === s.path && e.k === k && sameRig(e.rig, rk || {})) delete S.uc[id]; }
+  }
+  function ucOld(ld) { for (var id in S.uc) if (S.uc.hasOwnProperty(id) && S.uc[id].ld !== ld) delete S.uc[id]; }
+  // a save the device confirmed (the same rig, not marked changed): it holds that rig's values as they are
+  function ucDone(rig) { for (var id in S.uc) if (S.uc.hasOwnProperty(id) && sameRig(S.uc[id].rig, rig)) delete S.uc[id]; }
+  // the entries of the rig on the screen a save stops for
+  function ucList() {
+    var out = [], id, e;
+    for (id in S.uc) if (S.uc.hasOwnProperty(id)) { e = S.uc[id]; if (e.st !== 'rb' && sameRig(e.rig, S.rigs)) out.push(e); }
+    return out;
+  }
+  // a read-back of the screen's rig after a write the device took, answer not in yet (from the read now on screen)
+  function ucWait() {
+    for (var id in S.uc) if (S.uc.hasOwnProperty(id) && S.uc[id].st === 'rb' && S.uc[id].ld === S.ld && sameRig(S.uc[id].rig, S.rigs)) return true;
+    return false;
+  }
+  function ucVals(e) { return e.k + ' 보냄 ' + shown(e.m, e.sent) + ' · ' + (e.st === 'wait' ? '되읽는 중' : e.st === 'lost' ? '되읽기 못 함' : '읽음 ' + shown(e.m, e.got)); }
+  // ' · <the values>' for a line (marks them seen: the user was told), '' when none
+  function ucSay() {
+    var l = ucList(), out = [], i;
+    for (i = 0; i < l.length; i++) { l[i].seen = true; out.push(ucVals(l[i])); }
+    return out.length ? ' · ' + out.join(' · ') : '';
+  }
+  // what stops a 저장 now: '' when nothing does. A write that failed with its read-back on the way stops it (R10·R11; it
+  // does not wait); a value read back different or not read back stops the first press that sees it (R12·R15)
+  function ucStop() {
+    var l = ucList(), i, w = false, fresh = false, v;
+    for (i = 0; i < l.length; i++) { if (l[i].st === 'wait') w = true; else if (!l[i].seen) fresh = true; }
+    if (!w && !fresh) return '';
+    v = ucSay();
+    return w ? '값 확인 중이라 저장 안 함' + v + ' · 되읽은 뒤 다시 저장' : '저장 안 함' + v + ' · 다시 읽기, 또는 기기 값으로 저장하려면 저장 한 번 더';
+  }
+  // the values a save keeps as the device holds them, for its confirm (the user saw them in a stopped press)
+  function ucKeep() {
+    var l = ucList(), out = [], i;
+    for (i = 0; i < l.length; i++) out.push(ucVals(l[i]));
+    return out.length ? ' · 확인 안 된 값은 기기 값으로 저장: ' + out.join(' · ') : '';
+  }
+  function sayErr(m) { var x = new Error(m); x.status = -1; x.say = true; return x; }
+  function metaOf(s, k) {
+    var m = S.meta[s.path];
+    m = m && (m.properties || m);
+    if (m && m[k]) return m[k];
+    return S.cur && S.cur.s.path === s.path && S.cur.meta ? S.cur.meta[k] || null : null;
+  }
+  // a value as the screen shows it (device units through the key's curve, the choice, on/off)
+  function shown(m, v) { var t = fmt(m || {}, v); return t === '' ? String(v) : t; }
+  // sent and read are the same value: in the key's unit within half its step (the grid on its curve; no grid: the
+  // screen's rounding; no curve: 1 % of the travel), the same choice, the same on/off
+  function near(m, a, b) {
+    var t, x, y, g, d;
+    m = m || {};
+    t = kind(m);
+    if (a === b) return true;
+    if (t === 'bool') return !!a === !!b;
+    if (num(a) === null || num(b) === null) return false;
+    if (t === 'enum') return Math.round(a) === Math.round(b);
+    x = toDisp(m, a);
+    y = toDisp(m, b);
+    if (x === null || y === null) return Math.abs(a - b) <= 0.005 + 1e-9;
+    if (x === Infinity || y === Infinity) return x === y;
+    g = +xo(m).grid || 0;
+    d = Math.max(Math.abs(x), Math.abs(y));
+    return Math.abs(x - y) <= (g ? g / 2 : d >= 100 ? 0.5 : d >= 10 ? 0.05 : 0.005) + 1e-9;
   }
   // a write that failed or was not sent (counted in S.wf: 저장 does not go after one while it waited) says why
   function wrote(e) {
@@ -895,9 +1260,10 @@
       wrote(e);
     });
   }
-  // one key, after the chain and the FootSwitch are read again: the slot must still hold the block the table showed
-  function sceneSet(slot, v, what) {
-    var n = S.view, x = sceneBy(n), name = S.rigs && S.rigs.loadedName, typ = slot ? S.slots[slot - 1] && S.slots[slot - 1].type : null, sent = false, put = false, key = null, moved = false;
+  // one key of scene n, after the chain and the FootSwitch are read again: the slot must still hold the block the table
+  // showed (slot 0: the amp side). v0.25.0: the scene is an argument (a grid cell or the scene sheet)
+  function sceneSet(n, slot, v, what) {
+    var x = sceneBy(n), name = S.rigs && S.rigs.loadedName, typ = slot ? S.slots[slot - 1] && S.slots[slot - 1].type : null, sent = false, put = false, key = null, moved = false;
     if (S.busy || !canWrite() || !S.scn || !S.scn.ok || !x || x.two) return;
     S.busy = true;
     drawScene();
@@ -939,7 +1305,7 @@
   // ------------------------------------------------------------ copy and save (the only two methods)
   function copy() {
     var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), name, t, v, sent = false;
-    if (S.busy || !list || canWrite() || S.stale) return;
+    if (S.busy || !canDo('copy')) return;
     t = window.prompt("'" + from + "' 복사본 이름 (TST- 뒤 영문·숫자 20자까지) · 복사본을 고치고 곡 Rig는 그대로", tstName(from, list) || '');
     if (t === null) return;
     v = nameOf(t, list);
@@ -982,7 +1348,13 @@
     }
     S.rigs = r3;
     S.gateAt = Date.now();
-    if (S.rigs.loadedName === name) { S.held = null; relock(); return status(canWrite() ? okMsg : undefined); }
+    if (S.rigs.loadedName === name) {
+      S.held = null;
+      relock();
+      // the new rig opened but the device still marks it changed: the request went out, not said saved (R13)
+      if (r3.dirty === true && canWrite()) return saidSaved(what + ' 저장 보냄 · ' + name + ' 열림 · 기기는 아직 저장 안 한 변경');
+      return status(canWrite() ? okMsg : undefined);
+    }
     if (sameRig(S.rigs, from)) {
       S.held = null;
       l = rigList(S.rigs);
@@ -997,11 +1369,13 @@
     relock();
     load(what + ' 저장 보냄 · 기기의 Rig가 바뀜 · 확인 못 함');
   }
-  // on a TST rig: make a new TST rig from the values now (values first, then saveRigAs); the open rig is not written
+  // on a TST rig: make a new TST rig from the values now (values first, then saveRigAs); the open rig is not written. A
+  // value not confirmed stops it as it stops 저장 (R11), before the name is asked
   function saveAs() {
-    var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), t, v, sent = false;
-    if (S.busy || !list || !canWrite()) return;
-    t = window.prompt('새 이름 (TST- 뒤 영문·숫자 20자까지) · 지금 값으로 새 TST Rig를 만듦', tstName(String(from).replace(/^(TST-.+?)-\d{1,2}$/, '$1'), list) || '');
+    var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), t, v, sent = false, u;
+    if (S.busy || !canDo('saveas')) return;
+    if ((u = ucStop() || guardStop())) return status(u);
+    t = window.prompt('새 이름 (TST- 뒤 영문·숫자 20자까지) · 지금 값으로 새 TST Rig를 만듦' + ucKeep() + guardKeep(), tstName(String(from).replace(/^(TST-.+?)-\d{1,2}$/, '$1'), list) || '');
     if (t === null) return;
     v = nameOf(t, list);
     if (v.bad) return status(v.bad);
@@ -1022,34 +1396,41 @@
       relock();
       if (e && e.lock) return wrote(e);
       if (e && e.say) return status(e.message);
-      if (e && e.message === 'unsent') return status('값을 못 보내 저장 안 함 · 값 확인 뒤 다시 저장');
+      if (e && e.message === 'unsent') return status('값을 못 보내 저장 안 함' + ucSay() + ' · 값 확인 뒤 다시 저장');
       if (e && e.message === 'busy') return status('값을 보내는 중이라 저장 못 함 · 잠시 뒤 다시 저장');
       if (e && e.message === 'other') return status("Rig가 바뀌어 저장 안 함 (확인한 Rig: " + from + ") · " + ((S.rigs && S.rigs.loadedName) || ''));
       status(e && e.status === 504 ? '저장 실패 (기기가 받지 않음) · 기기에서 저장' : undefined);
       if (!(e && e.status === 504)) fail(e);
     });
   }
-  // values still waiting or on the way, and model, chain and scene writes on the way, go out first (at most 10 s); a
-  // write that failed or was not sent meanwhile (S.wf moved on from w0) stops the save: the device may not hold what the
-  // screen showed (R08)
+  // values still waiting or on the way, and model, chain and scene writes on the way, go out first, and the read-back of
+  // a value the device took comes in (at most 10 s); a write that failed or was not sent meanwhile (S.wf moved on from
+  // w0) stops the save: the device may not hold what the screen showed (R08); so does a value read back different from
+  // the one sent, or not read back, that the user has not seen yet (S.uc, R10~R15)
   function settled(ms, w0) {
     var t0 = Date.now();
     return new Promise(function (done, failed) {
       (function chk() {
-        var k, o, b = S.fly > 0, x;
+        var k, o, b = S.fly > 0 || (w0 != null && ucWait()), x;
         for (k in S.q) if (S.q.hasOwnProperty(k)) { o = S.q[k]; if (o.busy || o.timer || o.next !== null) b = true; }
         if (!b && w0 != null && S.wf !== w0) { x = new Error('unsent'); x.status = -1; return failed(x); }
+        if (!b && w0 != null && (x = ucStop())) return failed(sayErr(x));
         if (!b) return done();
         if (Date.now() - t0 > ms) { x = new Error('busy'); x.status = -1; return failed(x); }
         setTimeout(chk, 50);
       })();
     });
   }
-  // 저장함 only when the read after saveRig shows the rig the user confirmed (name and id, R09): another rig stops
-  // writing and reads the screen again; a failed read stops writing until a good read
+  // 저장함 only when the read after saveRig shows the rig the user confirmed (name and id, R09) and the device no longer
+  // marks it changed: a read that still says dirty is the request sent, not saved (R13); a read without the id is told
+  // apart by its name only (policy; what saveRig does to the id is device check H-16) and says so (R14); another rig
+  // stops writing and reads the screen again; a failed read stops writing until a good read. A value not confirmed stops
+  // the press (ucStop) before it asks; the values the user saw are named in the confirm
   function save() {
-    var k = rigKey(S.rigs), name = k.loadedName, sent = false;
-    if (S.busy || !canWrite() || !window.confirm("지금 Rig '" + name + "'를 기기에 저장")) return;
+    var k = rigKey(S.rigs), name = k.loadedName, sent = false, u;
+    if (S.busy || !canDo('save')) return;
+    if ((u = ucStop() || guardStop())) return status(u);
+    if (!window.confirm("지금 Rig '" + name + "'를 기기에 저장" + ucKeep() + guardKeep())) return;
     S.busy = true;
     status('저장 중 · 보내는 값부터');
     settled(10000, S.wf).then(function () { return gate(); }).then(function () {
@@ -1057,6 +1438,7 @@
       if (!sameRig(S.rigs, k)) { var x = new Error('other'); x.status = -1; throw x; }
       return api.call('/Evil/API/Rigs', 'saveRig', []);
     }).then(function () { sent = true; return api.get('/Evil/API/Rigs'); }).then(function (r) {
+      var dirty, noId;
       S.busy = false;
       if (!r || typeof r !== 'object' || typeof r.loadedName !== 'string' || !r.loadedName) return unread();
       S.rigs = r;
@@ -1068,16 +1450,19 @@
         load(r.loadedName === name ? '저장 보냄 · Rig ID가 바뀜 · 다시 읽음' : '저장 보냄 · 기기의 Rig가 바뀜 · 확인 못 함');
         return;
       }
-      S.sdirty = null;
+      dirty = r.dirty === true;
+      noId = k.loadedID != null && k.loadedID !== '' && (r.loadedID == null || r.loadedID === '');
+      // the device says it holds the rig as saved: what the remote waited on for it is done
+      if (!dirty) { S.sdirty = null; ucDone(k); }
       if (S.view) drawScene();
-      status();
-      el.st.textContent = '저장함 · ' + el.st.textContent;
+      saidSaved((dirty || noId ? '저장 보냄' : '저장함') + (dirty ? ' · 기기는 아직 저장 안 한 변경' : '') + (noId ? ' · 이름으로만 확인 (응답에 Rig ID 없음)' : ''));
     }, function (e) {
       S.busy = false;
       if (sent) return unread();
       if (S.view) drawScene();
       if (e && e.lock) return wrote(e);
-      if (e && e.message === 'unsent') return status('값을 못 보내 저장 안 함 · 값 확인 뒤 다시 저장');
+      if (e && e.say) return status(e.message);
+      if (e && e.message === 'unsent') return status('값을 못 보내 저장 안 함' + ucSay() + ' · 값 확인 뒤 다시 저장');
       if (e && e.message === 'busy') return status('값을 보내는 중이라 저장 못 함 · 잠시 뒤 다시 저장');
       if (e && e.message === 'other') return status("Rig가 바뀌어 저장 안 함 (확인한 Rig: " + name + ") · " + ((S.rigs && S.rigs.loadedName) || ''));
       status(e && e.status === 504 ? '저장 실패 (기기가 받지 않음) · 기기에서 저장' : undefined);
@@ -1087,26 +1472,1253 @@
     function unread() { cut(); S.stale = true; S.gateAt = 0; relock(); status('저장 보냄 · 확인 읽기 실패 · 다시 읽기'); }
   }
 
-  var CSS = ':host{all:initial}[hidden]{display:none!important}' +
-    '#frr{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;flex-direction:column;background:#0e0d0c;color:#f4f1ea;font:16px/1.5 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);word-break:keep-all}' +
-    '.hd{display:flex;align-items:center;gap:8px;padding:8px 16px 0}.hd b{flex:1;min-width:0;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    'button,select{font:inherit;color:inherit;min-height:44px;min-width:44px;border:0;border-radius:12px;background:#24221f;padding:0 14px;-webkit-tap-highlight-color:transparent}' +
-    'button:disabled,select:disabled,input:disabled{opacity:1}' +
-    '#frr-st{margin:4px 16px 0;color:#d8d3c9}.nt{margin:4px 16px 0;color:#aca69b}.nt a{color:#d8c8a2}' +
-    '#frr-ch{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;scrollbar-width:none;flex:none}#frr-ch::-webkit-scrollbar{display:none}' +
-    '#frr-sc{display:flex;gap:8px;overflow-x:auto;padding:0 16px 10px;scrollbar-width:none;flex:none}#frr-sc::-webkit-scrollbar{display:none}#frr-sc p{margin:0}#frr-sc .sl{flex:none;align-self:center}' +
-    '.seg{display:flex;gap:6px;margin-top:6px}.seg button{flex:1;padding:0 6px}.seg button[aria-pressed=true]{background:#d8c8a2;color:#1c170e;font-weight:700}' +
-    '.ch{flex:none;white-space:nowrap;font-weight:700}.ch.em{background:none;border:1px dashed #5a554d;color:#aca69b}.ch.on{background:#d8c8a2;color:#1c170e}' +
-    '#frr-pn{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 16px calc(24px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,244,222,.08)}' +
-    '.bh{display:flex;align-items:center;gap:8px;padding:10px 0}.bh h2{flex:1;margin:0;font-size:20px}h3{margin:18px 0 0;font-size:16px;color:#aca69b}' +
-    '.row{padding:10px 0;border-bottom:1px solid rgba(255,244,222,.08)}.rl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.gl{color:#aca69b}' +
-    'output{margin-left:auto;font-weight:700;color:#e5d8b8;font-variant-numeric:tabular-nums}' +
-    '.rc{display:flex;align-items:center;gap:8px;margin-top:6px}.rc input{flex:1;height:44px;margin:0;accent-color:#d8c8a2}' +
-    '#frr-lk{margin:6px 16px 0;padding:8px 12px;border-radius:12px;background:rgba(240,178,79,.12);color:#ffe2b0}#frr-lk button{margin-left:6px}#frr-sv{margin:6px 16px 0;color:#aca69b}#frr-sv button{margin-left:6px}' +
-    '.pri{background:#d8c8a2;color:#1c170e;font-weight:700}.nb{margin-left:auto;background:none;padding:0 0 0 12px;min-width:0}.nb output{margin:0}' +
-    '#frr-q{display:block;width:100%;min-height:46px;margin:4px 0 10px;padding:9px 14px;border:0;border-radius:12px;background:#24221f;color:#f4f1ea;font:inherit;-webkit-appearance:none}' +
-    '.al{display:flex;flex-wrap:wrap;gap:8px}.al button{flex:1 1 140px;text-align:left}' +
-    '.row select{width:100%;margin-top:6px}.tg{font-weight:700}.tg.on{background:#d8c8a2;color:#1c170e}.mu{color:#aca69b}' +
+  // ------------------------------------------------------------ taps: one table (v0.25.0 T0, plan v0.25.0 D)
+  // ACT.<name> = function (t, ev): what a tap on an enabled element does. The name is its data-a, or slot / scene / add
+  // for the data-slot / data-scene / data-add hooks; t is that element. The one click handler (mount) looks names up
+  // here and nothing else: T1~T3 add a button by drawing data-a="<name>" (data-v for a value; data-can="<canDo action>"
+  // keeps it disabled while !canDo(action) || S.busy) and registering ACT.<name> = fn in their own section below.
+  // VIEW.<name> = function (arg) { return html; }: what T1~T3 put on the screen, drawn where T0 leaves room:
+  //   VIEW.now(x)        the bar of the scene now, beside '지금 <scene>' (T2: Scene 음량 −1 / +1); x may be null
+  //   VIEW.sceneGain(x)  the scene sheet, under 부르기 (T2: that scene's Scene 음량)
+  //   VIEW.sceneCopy(x)  the scene sheet, under 앰프 A/B (T1: 켬·끔 복사, 자리 바꾸기)
+  //   VIEW.blockAll(s)   the block sheet's Scene 상태 section (T1: 모든 Scene 켬 / 끔 / 그대로)
+  //   VIEW.blockMove(s)  the block sheet's 자리 row, before 빼기 (T3: ↑ 앞 칸, ↓ 뒤 칸)
+  //   VIEW.menu()        the menu, after 기록 (T3: 확인 전 기능)
+  // ACT.cellAll(t, p) is the cell tap when the scope is 모든 Scene (T1; p = cellOf(t)); the scope switch shows once it is
+  // registered. Writes go only through the existing paths (gate, fresh, sceneSet, chainSet, send, api).
+  // GUARD.stop() / GUARD.keep() (v0.25.0 review, T3): what else stops a 저장 or 새 이름으로 저장 press, as ucStop: stop()
+  // names it and marks it seen ('' when nothing stops), keep() the words the question of the next press adds
+  var ACT = {}, VIEW = {}, GUARD = {};
+  function guardStop() { return GUARD.stop ? GUARD.stop() : ''; }
+  function guardKeep() { return GUARD.keep ? GUARD.keep() : ''; }
+  ACT.slot = function (t) { openSlot(+t.getAttribute('data-slot')); };
+  ACT.scene = function (t) { openScene(+t.getAttribute('data-scene')); };
+  ACT.add = function (t) { addBlock(S.sel, +t.getAttribute('data-add')); };
+  // a cell: this scene only (sceneSet, one key), or every scene once T1 is in
+  ACT.cell = function (t) {
+    var p = cellOf(t);
+    if (!p) return;
+    if (S.scope === 'all' && ACT.cellAll) return ACT.cellAll(t, p);
+    sceneSet(p.n, p.slot, p.v, p.what);
+  };
+  ACT.scope = function (t) { S.scope = t.getAttribute('data-v') === 'all' ? 'all' : 'one'; drawGrid(); };
+  ACT.bank = function (t) { S.bank = t.getAttribute('data-v') === 'B' ? 'B' : 'A'; drawGrid(); };
+  ACT.shut = function () { shut(); };
+  ACT.menu = function () { menu(); el.sh.scrollTop = 0; drawGrid(); };
+  // 블록 넣기: the add sheet on the first empty slot (another one can be picked there)
+  ACT.put = function () {
+    for (var i = 0; i < S.slots.length; i++) if (S.slots[i].empty) return openSlot(S.slots[i].n);
+    S.sel = 0;
+    S.view = 0;
+    S.cur = null;
+    S.seq++;
+    sheet('add');
+    drawGrid();
+    drawAdd(0);
+  };
+  ACT.pick = function (t) { openSlot(+t.getAttribute('data-v')); };
+  ACT.open = function () { show(); };
+  // a scene batch or a block move on the way (S.job): asked first; closed, it stops after the key or step on the way
+  ACT.close = function () {
+    if (S.job && !window.confirm("'" + S.job + "' 보내는 중 · 닫으면 지금 보내는 것까지 보내고 멈춤 · 리모컨 닫기")) return;
+    shut();
+    hide();
+  };
+  ACT.reload = function () { if (!S.busy) load(drop() ? '다시 읽음 · 기다리던 값 안 보냄' : '다시 읽음'); };
+  ACT.copy = function () { copy(); };
+  ACT.save = function () { save(); };
+  ACT.saveas = function () { shut(); saveAs(); };
+  ACT.on = function () { if (S.cur) send('On', !S.cur.v.On, true); };
+  ACT.tg = function (t) { var k = keyOf(t); if (S.cur && k) send(k, !S.cur.v[k], true); };
+  ACT.num = function (t) { var k = keyOf(t); if (k) numEntry(k); };
+  ACT.up = function (t) { stepKey(t, 1); };
+  ACT.dn = function (t) { stepKey(t, -1); };
+  ACT.rm = function () { removeBlock(); };
+  ACT.fire = function () { fire(); };
+  // the scene sheet's table (data-ss rows) and amp row (data-ab): the scene viewed
+  ACT.sm = function (t) {
+    var r = t.closest('[data-ss]'), n = r && +r.getAttribute('data-ss'), s = n && S.slots[n - 1];
+    if (s) sceneSet(S.view, n, +t.getAttribute('data-v'), n + ' ' + s.name + ' ' + t.textContent);
+  };
+  ACT.ab = function (t) { sceneSet(S.view, 0, +t.getAttribute('data-v'), '앰프 ' + t.textContent); };
+  function keyOf(t) { var r = t.closest('[data-k]'); return r && r.getAttribute('data-k'); }
+  function stepKey(t, dir) { var c = S.cur, k = keyOf(t), m = c && k && c.meta[k]; if (m) send(k, step(m, c.v[k], dir), true); }
+
+  // ---- [T1] Scene 맞추기·복사·자리 바꾸기 (T1 only): sceneBatch rowAll sceneCopy sceneSwap abAll; ACT.cellAll, VIEW.sceneCopy, VIEW.blockAll
+  // v0.25.0 T1 (plan v0.25.0 A 묶음 쓰기, D T1): many scene keys as one action through the scene write path there is
+  // (fresh, gate, api.fs and its allow-list fsOk), no new kind of write. Only Scene<n>_<i>_Mode and SceneDoubleSwitch<n>
+  // of one-state scenes; never UserFootSwitchText (names), ModeNew, colours or Scene<n>Slot<k>Preset (preset recall).
+  // sceneBatch(words, plan, opt): S.busy while it runs (저장, value writes, other scene and chain writes do not go out),
+  // the chain, the FootSwitch and then the rig read again (a chain that changed since the screen: nothing sent, read
+  // again); plan(fs, c) gives the keys from that read: { items: [{ key, v, slot (0 = amp side), what }], skip: [words] }
+  // or { no: why }. A key already at its value is not sent; the others go one per request, each after a rig read of the
+  // rig the batch started on (gate). v0.25.0 review: before each key a newer read of the screen (S.ld moved) or 리모컨
+  // 닫기 (S.off) stops it, and the chain is read again every 3 keys and before the read-back: a block moved on the unit
+  // stops it ('<n>개 보낸 뒤 멈춤 · 칸이 바뀜'); the bottom bar says '보내는 중 i/N'. The first failure, a rig change
+  // or a newer read stops it ('<n>개 보낸 뒤 멈춤', the screen read again); at the end the FootSwitch is read back and
+  // every key compared ('<n>개 가운데 <m>개 맞음', or '읽은 값 다름' with the keys). opt.stop({sent, todo, items, put, e,
+  // rk}) on a stop gives words for the end of the line; opt.end() runs when it ran to the end.
+  function sceneBatch(words, plan, opt) {
+    var name = S.rigs && S.rigs.loadedName, k0 = rigKey(S.rigs), ld0 = S.ld, off0 = S.off, sl0 = null, items = [], todo = [], skip = [], sent = 0, out = false, nope = 0, put = false;
+    if (S.busy || !canWrite() || !S.scn || !S.scn.ok) return;
+    opt = opt || {};
+    S.busy = true;
+    S.job = words;
+    status('읽는 중 · ' + words);
+    going('읽는 중', words);
+    function bad(m) { var x = new Error(m); x.status = -1; return x; }
+    function live() {
+      var x;
+      if (S.off !== off0) throw bad('closed');
+      if (S.ld !== ld0) { x = lockErr(); x.old = true; throw x; }
+    }
+    // the chain as the batch read it, slot by slot (a block moved, put in or taken out on the unit since: 'moved')
+    function chain() {
+      return api.get('/Evil/Engine/Patch/Chain').then(function (c) {
+        if (!chainRead(c) || !sameSl(slotsOf(c), sl0)) throw bad('moved');
+      });
+    }
+    // one key after a rig read; the line says how far it is ('… 중' first: not a result for the log)
+    function next(i) {
+      live();
+      if (i >= todo.length) return sent ? chain() : null;
+      status('보내는 중 · ' + (i + 1) + '/' + todo.length + ' · ' + words);
+      going('보내는 중', (i + 1) + '/' + todo.length + ' · ' + words);
+      return Promise.resolve(i && i % 3 === 0 ? chain() : null).then(function () {
+        live();
+        return gate(false, k0);
+      }).then(function () {
+        var b = {};
+        live();
+        b[todo[i].key] = todo[i].v;
+        put = true;
+        return api.fs(b);
+      }).then(function () {
+        put = false;
+        sent++;
+        // the device took it: the reminder to save holds even if a read after it fails
+        S.sdirty = name;
+        return next(i + 1);
+      });
+    }
+    track(fresh(name, true).then(function (f) {
+      var c = scenesOf(f.fs, f.sl), p, i, b;
+      if (!c || !c.ok) throw bad('scene');
+      if (keep(f.sl)) throw bad('slot');
+      sl0 = f.sl;
+      S.fs = f.fs;
+      S.scn = c;
+      p = plan(f.fs, c) || { no: '보낼 키 없음' };
+      if (p.no) throw sayErr(p.no);
+      items = p.items;
+      skip = p.skip || [];
+      for (i = 0; i < items.length; i++) {
+        b = {};
+        b[items[i].key] = items[i].v;
+        if (f.fs[items[i].key] === items[i].v) continue;
+        if (fsOk(b)) todo.push(items[i]);
+        else nope++;
+      }
+      return next(0);
+    })).then(function () {
+      out = true;
+      return sent ? api.get(FS) : S.fs;
+    }).then(function (fs) {
+      var i, got, m = 0, diff = [];
+      S.busy = false;
+      S.job = '';
+      if (!fs || typeof fs !== 'object') return unread();
+      S.fs = fs;
+      S.scn = scenesOf(S.fs, S.slots);
+      for (i = 0; i < items.length; i++) {
+        got = fs[items[i].key];
+        if (got === items[i].v) m++;
+        else diff.push(items[i].what + ' ' + stateName(items[i].slot, items[i].v) + ' 보냄, 읽음 ' + stateName(items[i].slot, got));
+      }
+      if (opt.end) opt.end();
+      relock();
+      say(words + ': ' + (sent ? sent + '개 보냄' : '이미 같음 · 보낸 것 없음') + (nope ? ' · 쓸 수 없는 키 ' + nope + '개 안 보냄' : '') +
+        (diff.length ? ' · 읽은 값 다름 (' + diff.slice(0, 3).join(' · ') + (diff.length > 3 ? ' 외 ' + (diff.length - 3) + '개' : '') + ')' : '') +
+        (sent || diff.length ? ' · ' + items.length + '개 가운데 ' + m + '개 맞음' : '') + (skip.length ? ' · ' + skip.join(' · ') : ''));
+    }, function (e) {
+      S.busy = false;
+      S.job = '';
+      if (out) return unread();
+      stop(e);
+    });
+    function unread() { relock(); say(words + ': ' + sent + '개 보냄 · 확인 읽기 실패 (다시 읽기)'); }
+    function stop(e) {
+      var pre = words + ': ' + (sent ? sent + '개 보낸 뒤 멈춤' : '보내기 전에 멈춤'), tail;
+      S.wf++;
+      // a key whose write timed out may still have reached the device
+      if (put && e && e.status === 0 && S.rigs && S.rigs.loadedName === name) S.sdirty = name;
+      tail = opt.stop ? opt.stop({ sent: sent, todo: todo, items: items, put: put, e: e, rk: k0 }) || '' : '';
+      if (!sent && e && (e.message === 'slot' || e.message === 'scene')) {
+        load().then(function (ok) { if (ok) status(words + ': ' + (e.message === 'slot' ? '칸이' : 'Scene 스위치가') + ' 바뀌어 쓰지 않음 · 다시 읽음'); });
+        return;
+      }
+      if (!sent && e && e.say) { relock(); status(words + ': ' + e.message); return; }
+      // closed: nothing more goes out; the screen is read when it opens again
+      if (e && e.message === 'closed') { relock(); say(pre + ' · 리모컨을 닫아 멈춤' + tail); return; }
+      // another rig (name or id), or a read of the screen started meanwhile: that read is on the way and says so
+      if (e && (e.changed || e.old)) { S.lp.then(function () { say(pre + (e.old ? ' · 새로 읽은 화면이 있어 멈춤' : '') + tail); }); return; }
+      load().then(function () {
+        say(pre + ' · ' + (!e ? '' : e.message === 'moved' ? '칸이 바뀜' : e.status === 0 ? '기기 응답 없음' : e.status > 0 ? '기기 응답 오류 ' + e.status : e.lock ? '쓰기 멈춤' : '허용 안 된 키') + ' · 다시 읽음' + tail);
+      });
+    }
+  }
+  // two chains name the same block in every slot (as keep compares them)
+  function sameSl(a, b) {
+    var i, same = !!a && !!b && a.length === b.length;
+    for (i = 0; same && i < a.length; i++) same = a[i].name === b[i].name && !a[i].empty === !b[i].empty && !a[i].unknown === !b[i].unknown;
+    return same;
+  }
+  // a preset the scene recalls in slot k ('' none): Scene<n>Slot<k>Preset is read, never written
+  function presetOf(fs, n, k) { var p = fs['Scene' + n + 'Slot' + k + 'Preset']; return p == null || p === '' || /^no preset$/i.test(String(p)) ? '' : String(p); }
+  // why scene y cannot take scene x's states ('' when it can): a two-state scene, or a preset recall that differs
+  function cpWhy(fs, x, y) {
+    var k;
+    if (y.two) return y.short + ': 두 상태 Scene이라 받을 수 없음';
+    for (k = 1; k <= 14; k++) if (presetOf(fs, x.n, k) !== presetOf(fs, y.n, k)) return y.short + ': 프리셋 불러오기가 달라 복사·자리 바꾸기 막음 (' + k + '번 칸)';
+    return '';
+  }
+  function slotWord(i) { var s = S.slots[i - 1]; return i + ' ' + (!s || s.empty ? '빈 칸' : s.name); }
+  // scene y's keys set to scene n's states: the 14 slot keys (empty slots too: a block put in later follows them) and
+  // the amp side, where n holds a state and y has the key
+  function cpKeys(fs, c, n, y) {
+    var out = [], i, kf, kt, v;
+    for (i = 0; i < 14; i++) {
+      kf = 'Scene' + n + '_' + (i + c.base) + '_Mode';
+      kt = 'Scene' + y.n + '_' + (i + c.base) + '_Mode';
+      v = fs[kf];
+      if ((v === 0 || v === 1 || v === 2) && fs.hasOwnProperty(kt)) out.push({ key: kt, v: v, slot: i + 1, what: y.short + ' ' + slotWord(i + 1) });
+    }
+    v = fs['SceneDoubleSwitch' + n];
+    if ((v === 0 || v === 1 || v === 2) && fs.hasOwnProperty('SceneDoubleSwitch' + y.n)) out.push({ key: 'SceneDoubleSwitch' + y.n, v: v, slot: 0, what: y.short + ' 앰프' });
+    return out;
+  }
+  // one slot (or, slot 0, the amp side) set to v in every one-state scene; two-state scenes are skipped and named
+  function rowAll(slot, v) {
+    var s = S.slots[slot - 1];
+    if (!s || s.empty || s.unknown) return;
+    sceneBatch('모든 Scene ' + slot + ' ' + s.name + ' ' + modeName(v), function (fs, c) { return rowKeys(fs, c, function (x) { return 'Scene' + x.n + '_' + (slot - 1 + c.base) + '_Mode'; }, slot, v); });
+  }
+  function abAll(v) {
+    sceneBatch('모든 Scene 앰프 ' + stateName(0, v), function (fs, c) { return rowKeys(fs, c, function (x) { return 'SceneDoubleSwitch' + x.n; }, 0, v); });
+  }
+  function rowKeys(fs, c, keyOf, slot, v) {
+    var out = [], two = [], none = [], i, x, k;
+    for (i = 0; i < c.list.length; i++) {
+      x = c.list[i];
+      k = keyOf(x);
+      if (x.two) two.push(x.short);
+      else if (fs.hasOwnProperty(k)) out.push({ key: k, v: v, slot: slot, what: x.short + ' ' + (slot ? slotWord(slot) : '앰프') });
+      else none.push(x.short);
+    }
+    if (!out.length) return { no: '바꿀 수 있는 Scene 없음' + (two.length ? ' (두 상태: ' + two.join(', ') + ')' : '') };
+    return { items: out, skip: (two.length ? ['두 상태 Scene 건너뜀: ' + two.join(', ')] : []).concat(none.length ? [(slot ? '칸 키 없음: ' : '앰프 A/B 없음: ') + none.join(', ')] : []) };
+  }
+  // scene src's slot states and amp side to scene 'to' (a number) or to every other one-state scene ('all') whose preset
+  // recall matches; the names, colours and presets stay
+  function sceneCopy(src, to) {
+    var a = sceneBy(src), b = to === 'all' ? null : sceneBy(to), words;
+    if (S.busy || !canWrite() || !a || a.two || (to !== 'all' && (!b || b.n === src))) return;
+    words = a.label + ' → ' + (b ? b.label : '모든 Scene') + ' 복사';
+    if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀 · 이름(스위치 글자)·색·프리셋 불러오기는 그대로 · 저장해야 기기에 남음')) return;
+    sceneBatch(words, function (fs, c) {
+      var x = sceneBy(src, c), out = [], skip = [], i, y, why, n = 0;
+      if (!x || x.two) return { no: x ? '두 상태 Scene이 되어 복사 안 함' : 'Scene 스위치가 바뀌어 복사 안 함' };
+      for (i = 0; i < c.list.length; i++) {
+        y = c.list[i];
+        if (y.n === src || (b && y.n !== b.n)) continue;
+        why = cpWhy(fs, x, y);
+        if (why) { skip.push(why); continue; }
+        out = out.concat(cpKeys(fs, c, src, y));
+        n++;
+      }
+      if (!n) return { no: skip.join(' · ') || '받을 Scene 없음' };
+      return { items: out, skip: skip };
+    });
+  }
+  // two scenes trade their slot states and amp sides (both sides' keys, slot by slot); the switch names stay. v0.25.0
+  // review: a swap that stops after a key went out keeps every pair with its value from before (SW.pend, for this rig):
+  // the line names the keys left, both scenes' sheets offer 자리 바꾸기 이어서 / 처음대로 (swRest), and a plain swap of
+  // the two waits until one of them ran to the end or 다시 읽기 (a swap read from a half-swapped pair loses values)
+  var SW = { pend: null };
+  function swPend() { return SW.pend && sameRig(S.rigs, SW.pend.rig) ? SW.pend : null; }
+  // '남은 키 <n>개: A2 앰프 A, …' (the first three with the value each still waits for)
+  function swKeys(l) {
+    var out = [], i;
+    for (i = 0; i < l.length && i < 3; i++) out.push(l[i].what + ' ' + stateName(l[i].slot, l[i].v));
+    return l.length ? '남은 키 ' + l.length + '개: ' + out.join(', ') + (l.length > 3 ? ' 외 ' + (l.length - 3) + '개' : '') : '남은 키 없음 · 이어서로 확인';
+  }
+  function swLeft(l) { return ' · ' + swKeys(l) + ' · Scene 판의 자리 바꾸기 이어서 또는 처음대로'; }
+  function sceneSwap(n1, n2) {
+    var a = sceneBy(n1), b = sceneBy(n2), p = swPend(), words;
+    if (S.busy || !canWrite() || !a || !b || a.two || b.two || n1 === n2) return;
+    words = a.label + ' ↔ ' + b.label + ' 자리 바꾸기';
+    if (p && p.n.indexOf(n1) >= 0 && p.n.indexOf(n2) >= 0) return status(words + ': 멈춘 자리 바꾸기부터 · 이어서 또는 처음대로, 또는 다시 읽기 뒤에 새로');
+    if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 그대로라 기기에서 바꿈 · 저장해야 기기에 남음')) return;
+    sceneBatch(words, function (fs, c) {
+      var x = sceneBy(n1, c), y = sceneBy(n2, c), out = [], i, ka, kb, va, vb, why;
+      if (!x || !y) return { no: 'Scene 스위치가 바뀌어 바꾸지 않음' };
+      why = cpWhy(fs, x, y) || cpWhy(fs, y, x);
+      if (why) return { no: why };
+      for (i = 0; i <= 14; i++) {
+        ka = i < 14 ? 'Scene' + n1 + '_' + (i + c.base) + '_Mode' : 'SceneDoubleSwitch' + n1;
+        kb = i < 14 ? 'Scene' + n2 + '_' + (i + c.base) + '_Mode' : 'SceneDoubleSwitch' + n2;
+        va = fs[ka];
+        vb = fs[kb];
+        if (!(va === 0 || va === 1 || va === 2) || !(vb === 0 || vb === 1 || vb === 2)) continue;
+        out.push({ key: ka, v: vb, from: va, slot: i < 14 ? i + 1 : 0, what: x.short + ' ' + (i < 14 ? slotWord(i + 1) : '앰프') });
+        out.push({ key: kb, v: va, from: vb, slot: i < 14 ? i + 1 : 0, what: y.short + ' ' + (i < 14 ? slotWord(i + 1) : '앰프') });
+      }
+      return { items: out };
+    }, { stop: function (x) {
+      // a key on the way that timed out may have reached the device: kept too
+      if (!x.sent && !(x.put && x.e && x.e.status === 0)) return '';
+      SW.pend = { rig: x.rk, n: [n1, n2], words: words, items: x.items };
+      return swLeft(x.todo.slice(x.sent));
+    } });
+  }
+  // the rest of a stopped swap (back false: every key to its swapped value) or the pair as it was (back true: every key
+  // to its value from before), from the FootSwitch read now: a key holding neither value was changed on the unit, and
+  // nothing is sent; done, the pair is free again
+  function swRest(back) {
+    var p = swPend();
+    if (!p || S.busy || !canWrite()) return;
+    sceneBatch(p.words + (back ? ' · 처음대로' : ' · 이어서'), function (fs, c) {
+      var out = [], i, it, v, x = sceneBy(p.n[0], c), y = sceneBy(p.n[1], c);
+      if (SW.pend !== p) return { no: '멈춘 자리 바꾸기가 없음' };
+      if (!x || !y || x.two || y.two) return { no: 'Scene 스위치가 바뀌어 안 보냄 · 다시 읽은 뒤 새로' };
+      for (i = 0; i < p.items.length; i++) {
+        it = p.items[i];
+        v = fs[it.key];
+        if (v !== it.v && v !== it.from) return { no: it.what + ' 값이 기기에서 바뀜 (' + stateName(it.slot, v) + ') · 다시 읽은 뒤 새로' };
+        out.push({ key: it.key, v: back ? it.from : it.v, slot: it.slot, what: it.what });
+      }
+      return { items: out };
+    }, { stop: function (x) { return SW.pend === p ? swLeft(x.todo.slice(x.sent)) : ''; }, end: function () { if (SW.pend === p) SW.pend = null; } });
+  }
+  // the box of a stopped swap in the sheet of either scene: the keys not at their swapped value yet, 이어서, 처음대로
+  function swBox(p, d) {
+    var l = [], i, it;
+    for (i = 0; i < p.items.length; i++) { it = p.items[i]; if (!S.fs || S.fs[it.key] !== it.v) l.push(it); }
+    return '<div class="sec" data-swp><h3>자리 바꾸기 멈춤 <span>' + esc(sceneBy(p.n[0]) ? sceneBy(p.n[0]).short : '') + ' ↔ ' + esc(sceneBy(p.n[1]) ? sceneBy(p.n[1]).short : '') + '</span></h3>' +
+      '<p class="hint">' + esc(swKeys(l)) + '</p><div class="slots">' +
+      '<button type="button" data-a="swgo" data-can="edit"' + d + '>자리 바꾸기 이어서</button><button type="button" data-a="swback" data-can="edit"' + d + '>처음대로</button></div>' +
+      '<p class="hint">이어서: 남은 키를 보내 자리 바꾸기를 마침 · 처음대로: 보낸 키를 원래 값으로 · 두 Scene의 새 자리 바꾸기는 둘 가운데 하나를 끝낸 뒤, 또는 다시 읽기 뒤에</p></div>';
+  }
+  // the grid's cell under 모든 Scene: the row (or the amp row) takes the value this cell would take
+  ACT.cellAll = function (t, p) { if (p.slot) rowAll(p.slot, p.v); else abAll(p.v); };
+  ACT.rowall = function (t) { if (S.cur && S.cur.s) rowAll(S.cur.s.n, +t.getAttribute('data-v')); };
+  ACT.sccopy = function (t) { var v = t.getAttribute('data-v'); sceneCopy(S.view, v === 'all' ? 'all' : +v); };
+  ACT.scswap = function (t) { sceneSwap(S.view, +t.getAttribute('data-v')); };
+  ACT.swgo = function () { swRest(false); };
+  ACT.swback = function () { swRest(true); };
+  // 다시 읽기 starts again from what the unit holds: a stopped swap is forgotten (the plain swap of the two is open again)
+  ACT.reload = (function (f) { return function (t, ev) { if (!S.busy) SW.pend = null; return f(t, ev); }; })(ACT.reload);
+  // the block sheet's Scene 상태: 모든 Scene 켬 / 끔 / 그대로 (the state every one-state scene shares is pressed)
+  VIEW.blockAll = function (s) {
+    var c = S.scn, one = 0, two = [], m = null, same = true, i, x, v;
+    if (!canDo('edit') || !c || !c.ok || !s || s.empty || s.unknown) return '';
+    for (i = 0; i < c.list.length; i++) {
+      x = c.list[i];
+      if (x.two) { two.push(x.short); continue; }
+      v = modeAt(x.n, s.n);
+      if (!one++) m = v;
+      else if (v !== m) same = false;
+    }
+    if (!one) return '<p class="hint">한 상태 Scene이 없어 모든 Scene 맞추기 없음 · 기기에서</p>';
+    return '<div class="row" data-all><div class="rl"><b>모든 Scene</b><span class="gl">' + one + '개 Scene 한 번에</span></div>' +
+      seg('rowall', same ? m : -1, [[1, '켬'], [2, '끔'], [0, '그대로']], true) + '</div>' + (two.length ? '<p class="hint">두 상태 Scene은 건너뜀: ' + two.join(', ') + '</p>' : '');
+  };
+  // the scene sheet: 켬·끔 복사 (another scene, 모든 Scene) and 자리 바꾸기; a scene that cannot take them has no button
+  // and says why
+  VIEW.sceneCopy = function (x) {
+    var c = S.scn, cp = '', sw = '', no = [], n = 0, i, y, why, d = S.busy ? ' disabled' : '', p = swPend(), mate = 0;
+    if (!canDo('edit') || !c || !c.ok || !x || x.two || c.list.length < 2) return '';
+    if (p && p.n.indexOf(x.n) >= 0) mate = p.n[0] === x.n ? p.n[1] : p.n[0];
+    for (i = 0; i < c.list.length; i++) {
+      y = c.list[i];
+      if (y.n === x.n) continue;
+      why = cpWhy(S.fs, x, y);
+      if (why) { no.push(why); continue; }
+      n++;
+      cp += '<button type="button" data-a="sccopy" data-v="' + y.n + '" data-can="edit"' + d + ' aria-label="' + esc(x.label + ' → ' + y.label + ' 복사') + '">' + esc(y.label) + '</button>';
+      if (y.n !== mate) sw += '<button type="button" data-a="scswap" data-v="' + y.n + '" data-can="edit"' + d + ' aria-label="' + esc(x.label + ' ↔ ' + y.label + ' 자리 바꾸기') + '">' + esc(y.label) + '</button>';
+    }
+    if (n > 1) cp += '<button type="button" data-a="sccopy" data-v="all" data-can="edit"' + d + ' aria-label="' + esc(x.label + ' → 모든 Scene 복사') + '">모든 Scene</button>';
+    no = no.length ? '<p class="hint">' + esc(no.join(' · ')) + '</p>' : '';
+    return (mate ? swBox(p, d) : '') + '<div class="sec" data-copy><h3>켬·끔 복사 <span>' + x.short + ' → 받을 Scene</span></h3>' + (cp ? '<div class="slots">' + cp + '</div>' +
+      '<p class="hint">받을 Scene의 켬·끔·그대로와 앰프 A/B를 덮어씀 · 이름(스위치 글자)·색·프리셋 불러오기는 그대로</p>' : '') + no + '</div>' +
+      (sw ? '<div class="sec" data-swap><h3>자리 바꾸기 <span>' + x.short + ' ↔</span></h3><div class="slots">' + sw + '</div>' +
+        '<p class="hint">두 Scene의 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 기기에서</p></div>' : '');
+  };
+  // ---- [T1] end
+
+  // ---- [T2] Scene 음량 (T2 only): gainPick gainStep drawGain; VIEW.now, VIEW.sceneGain and their ACT names
+  // Scene 음량 (plan v0.24.1 D, v0.25.0 T2): one dB key of a block only one scene turns on, stepped 1 dB on the device's
+  // grid. The candidate comes from the live read alone (FootSwitch slot states, chain, object meta), never from a list:
+  // the block is on in that scene and off in every other scene (그대로 nowhere in its row), no scene has two states, the
+  // slot mapping was read, it sits after the last Amp or Cab, or a block that plays an amp or cab from a file (IR, a
+  // clone, NAM: GFILE, v0.25.0 review; before it the level is drive), it is not a Volume (a pedal
+  // may move it), an Amp or a Cab (A/B shared), no scene recalls a preset in its slot (the recall overwrites the value),
+  // and its meta gives a key in dB on a linear curve with a step and a range, looked for in the order of GK. Blocks rank by
+  // that key's place in GK, then by chain order. The number shown is the key as read from the unit: how much louder the
+  // scene sounds is device check H-42. Writes go out as a block value does (S.q entry, pump, gate): one key, a TST rig.
+  var GK = ['Gain', 'Level', 'Volume', 'OutGain', 'PostGain'], GAMP = /(^|\s)(amp|cab)(\s|\d|$)|^ir(\s|\(|$)/i, GVOL = /^volume(\s|$)/i, GTAP = 250,
+    GFILE = /^(IR\b|.*Clone|NAM\b|Neural)/i;
+  // an amp or a cab: a model block, or one that plays a file (clone, NAM, IR; T3's FILEB without C-Verb, a reverb)
+  function gainAmp(t) { return GAMP.test(t || '') || GFILE.test(t || ''); }
+  // G.rd: values read for a knob (path: {ld, r, stale: its block sheet was open}), G.fly / G.bad: reads on the way /
+  // failed (path|m meta, path|v values: the read number of the screen), G.want: the value of the last tap per key until
+  // it is read back (path|key: {n, s, k, m, v, o, rig}), G.msg: a word for scene n's knob ({t, ld}: 범위 끝, 읽은 값 다름)
+  var G = { rd: {}, fly: {}, bad: {}, want: {}, msg: {} };
+  function gainDb(m) {
+    var g = +xo(m).grid || 0, L = m && lo(m), H = m && hi(m);
+    return !!m && kind(m) === 'num' && /^db$/i.test(unit(m)) && algo(m) === 0 && g > 0 && L !== null && H !== null && L < H;
+  }
+  function gainKey(meta) {
+    for (var i = 0; meta && i < GK.length; i++) if (meta[GK[i]] && gainDb(meta[GK[i]])) return GK[i];
+    return null;
+  }
+  // a scene that recalls a preset in this slot (the same reading as the scene sheet's 불러올 프리셋)
+  function gainRecall(n, slot) { var p = S.fs['Scene' + n + 'Slot' + slot + 'Preset']; return typeof p === 'string' && !!p && !/^no preset$/i.test(p); }
+  // a read for a knob, once per read of the screen: the block's meta (kept in S.meta, as a block sheet keeps it) or values
+  function gainGet(s, w) {
+    var id = s.path + '|' + w, ld = S.ld;
+    if (G.fly[id] === ld) return;
+    G.fly[id] = ld;
+    (w === 'm' ? api.meta(s.path) : api.get(s.path)).then(function (r) {
+      if (G.fly[id] === ld) delete G.fly[id];
+      if (ld !== S.ld) return;
+      if (w === 'm') S.meta[s.path] = r || {};
+      else G.rd[s.path] = { ld: ld, r: r && typeof r === 'object' ? r : {} };
+      delete G.bad[id];
+      gainPaint();
+    }, function () {
+      if (G.fly[id] === ld) delete G.fly[id];
+      if (ld !== S.ld) return;
+      // values not read again after a block sheet: the old ones are not shown either (and not asked for again until a read)
+      if (w === 'v') delete G.rd[s.path];
+      G.bad[id] = ld;
+      gainPaint();
+    });
+  }
+  // the meta's keys (null: on the way, false: the read failed)
+  function gainMeta(s) {
+    var m = S.meta[s.path];
+    if (m) return m.properties || m;
+    if (G.bad[s.path + '|m'] === S.ld) return false;
+    gainGet(s, 'm');
+    return null;
+  }
+  // the block's values (null: on the way, false: the read failed); read again once its block sheet has closed
+  function gainVal(s) {
+    var r = G.rd[s.path];
+    if (r && r.ld === S.ld && !(r.stale && S.sel !== s.n)) return r.r;
+    if (r && r.stale) delete G.bad[s.path + '|v'];
+    if (G.bad[s.path + '|v'] === S.ld) return false;
+    gainGet(s, 'v');
+    return null;
+  }
+  // a block sheet open on a block: its values may change there
+  function gainSeen() { var s = S.sel && S.slots[S.sel - 1], r = s && G.rd[s.path]; if (r) r.stale = true; }
+  function gainNo(why, x, a, b) { return { ok: false, why: why, n: x.n, x: x, line: a + ' · ' + b }; }
+  // scene n's knob from the read on screen: {ok, s, k (the key), m (its meta), v (0~1 read)}, {wait} while a meta or a
+  // value is read, or {ok: false, why, line}: why one of map, two, keep, preset, unit, none (plan v0.24.1 D) or read,
+  // line the reason and what to do
+  function gainPick(n) {
+    var c = S.scn, x = sceneBy(n), i, j, s, y, m, b, r, v, kp, pr, on, two = [], near = [], end = 0, e = 0, pre = false, vol = false, wait = false, best = null, g;
+    if (!x || !c || !S.fs) return null;
+    if (!c.ok) return gainNo('map', x, String(c.why || 'Scene 칸 대응 확인 못 함').split(' · ')[0], '기기 화면에서 Scene을 확인하고 다시 읽기');
+    for (i = 0; i < c.list.length; i++) if (c.list[i].two) two.push(c.list[i].short);
+    if (two.length) return gainNo('two', x, '두 상태 Scene이 있음 (' + two.join('·') + ')', '상태마다 켬·끔이 달라 음량은 기기에서');
+    for (i = 0; i < S.slots.length; i++) if (!S.slots[i].empty && gainAmp(S.slots[i].type)) end = S.slots[i].n;
+    for (i = 0; i < S.slots.length && !e; i++) if (S.slots[i].empty && S.slots[i].n > end) e = S.slots[i].n;
+    for (i = 0; i < S.slots.length; i++) {
+      s = S.slots[i];
+      if (s.empty || s.unknown || modeAt(n, s.n) !== 1) continue;
+      kp = [];
+      pr = [];
+      on = false;
+      for (j = 0; j < c.list.length; j++) {
+        y = c.list[j];
+        if (y.n !== n && modeAt(y.n, s.n) === 1) on = true;
+        if (y.n !== n && modeAt(y.n, s.n) === 0) kp.push(y.short);
+        if (gainRecall(y.n, s.n)) pr.push(y.short);
+      }
+      if (on) continue;
+      if (s.n <= end || gainAmp(s.type) || GVOL.test(s.type)) {
+        if (!kp.length && s.n > end && GVOL.test(s.type)) vol = true;
+        else if (!kp.length) pre = true;
+        continue;
+      }
+      m = gainMeta(s);
+      if (m === null) wait = true;
+      near.push({ s: s, kp: kp, pr: pr, m: m, k: m ? gainKey(m) : null });
+    }
+    if (wait) return { wait: true, n: n, x: x };
+    for (i = 0; i < near.length; i++) {
+      b = near[i];
+      if (b.k && !b.kp.length && !b.pr.length && (!best || GK.indexOf(b.k) < GK.indexOf(best.k))) best = b;
+    }
+    if (best) {
+      r = gainVal(best.s);
+      if (r === null) return { wait: true, n: n, x: x };
+      v = r ? r[best.k] : null;
+      if (num(v) === null) return gainNo('read', x, best.s.n + ' ' + best.s.name + ' 값을 못 읽음', '다시 읽기');
+      return { ok: true, n: n, x: x, s: best.s, k: best.k, m: best.m[best.k], v: v };
+    }
+    // no knob: the reason of the block nearest to one (a dB key held back by 그대로 or a preset recall, a read that
+    // failed, no dB key), else no block on in this scene only; what to do: a Graphic EQ on in this scene only after the amp
+    g = (e ? (end ? '앰프 뒤 빈 칸 ' : '빈 칸 ') + e + '에' : end ? 'Cab 뒤 빈 칸 없음 · 기기에서 Cab 뒤에' : '빈 칸 없음 · 기기에서') + ' Graphic EQ를 넣고 ' + x.short + '만 켬';
+    for (i = 0; i < near.length; i++) {
+      b = near[i];
+      if (b.k && b.kp.length) return gainNo('keep', x, b.s.n + ' ' + b.s.name + ' · ' + b.kp.join('·') + '에서 그대로', '표에서 ' + b.kp.join('·') + ' 칸을 끔으로 바꾸면 나옴');
+      if (b.k && b.pr.length) return gainNo('preset', x, b.s.n + ' ' + b.s.name + ' · ' + b.pr.join('·') + '에서 프리셋을 불러와 값이 덮임', '기기에서 그 프리셋 불러오기를 끄면 나옴');
+    }
+    for (i = 0; i < near.length; i++) if (near[i].m === false) return gainNo('read', x, near[i].s.n + ' ' + near[i].s.name + ' 값을 못 읽음', '다시 읽기');
+    if (near.length) return gainNo('unit', x, near[0].s.n + ' ' + near[0].s.name + ' · dB 값 없음', g);
+    return gainNo('none', x, x.short + '에서만 켜진 블록 없음' + (pre || vol ? ' (' + (pre ? '앰프와 그 앞' : '') + (pre && vol ? ', ' : '') + (vol ? 'Volume' : '') + '은 뺌)' : ''), g);
+  }
+  // a value of the key as the knob shows it: the device's unit, + in front of a gain above 0
+  function gainText(m, v) { var t = fmt(m, v), d = toDisp(m, v); return d !== null && d > (+xo(m).grid || 0) / 2 ? '+' + t : t; }
+  function gainMsg(n) { var m = G.msg[n]; return m && m.ld === S.ld ? m.t : ''; }
+  // ±1 dB from the value shown (the last tap's value until it is read back), on the device grid, stopped at the range
+  // ends (a step cut short there says '범위 끝까지 +0.5 dB'). The value waits GTAP ms for more taps (rapid taps send the
+  // last one), the FootSwitch is read again (gainGo: the block must still be on in that scene only), then it goes out as
+  // a block value does: the key's S.q entry, pump (one request per key in flight, the newest wins), gate (a rig read, a
+  // TST rig), and the read-back that 저장 waits for; the knob reads the block once more and shows that
+  function gainStep(n, dir) {
+    var p = gainPick(n), s, k, m, id, w, g, L, H, d0, d, v, o, want, end;
+    if (!p || !p.ok || !canWrite() || S.busy) return;
+    s = p.s;
+    k = p.k;
+    m = p.m;
+    id = s.path + '|' + k;
+    w = G.want[id];
+    g = +xo(m).grid;
+    L = lo(m);
+    H = hi(m);
+    d0 = toDisp(m, w && sameRig(w.rig, S.rigs) ? w.v : p.v);
+    if (d0 === null) return;
+    d0 = gainGrid(d0, g);
+    want = gainGrid(d0 + dir, g);
+    if (Math.abs(want - d0) < g / 2) want = gainGrid(d0 + dir * g, g);
+    d = Math.min(H, Math.max(L, want));
+    if (Math.abs(d - d0) < g / 2) { G.msg[n] = { t: '범위 끝', ld: S.ld }; return gainPaint(); }
+    end = Math.abs(d - want) > g / 2 ? '범위 끝까지 ' + (dir > 0 ? '+' : '−') + gainGrid(Math.abs(d - d0), g).toFixed(decs(g)) + (unit(m) ? ' ' + unit(m) : '') : '';
+    v = toNorm(m, d);
+    if (v === null) return;
+    o = S.q[id] || (S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0, drag: false, rig: null, ld: 0, gating: false, gone: false, n: 0, path: s.path });
+    o.seq++;
+    o.rel = true;
+    o.next = v;
+    o.drag = false;
+    o.rig = rigKey(S.rigs);
+    o.ld = S.ld;
+    o.n = s.n;
+    // a watch still waiting for this key's value goes on with the new one; one already reading the block does not
+    G.want[id] = { id: id, n: n, x: p.x, s: s, k: k, m: m, v: v, o: o, rig: o.rig, end: end, watch: w && w.watch === 'poll' ? 'poll' : '' };
+    delete G.msg[n];
+    if (S.cur && S.cur.s.path === s.path) showVal(k, v);
+    // o.timer held (the wait, then -1 while the FootSwitch is read): pump does not send it on its own, 저장 waits for it
+    if (o.timer !== -1) {
+      if (o.timer) clearTimeout(o.timer);
+      o.timer = setTimeout(function () { gainGo(id); }, GTAP);
+    }
+    gainPaint();
+    gainWatch(id);
+  }
+  // the tapped value of key id goes out (pump) once a FootSwitch read shows its block still on in that scene only; else
+  // nothing is sent, the line says why and the screen takes that FootSwitch read (the grid and the knob follow it)
+  function gainGo(id) {
+    var w = G.want[id], o = w && w.o, ld = S.ld;
+    if (!w || S.q[id] !== o || o.gone) { if (o && o.timer !== -1) o.timer = 0; return; }
+    if (o.busy || o.gating) { o.timer = setTimeout(function () { gainGo(id); }, 50); return; }
+    o.timer = -1;
+    api.get(FS).then(null, function () { return null; }).then(function (fs) {
+      var why;
+      o.timer = 0;
+      if (o.gone || S.q[id] !== o) return;
+      w = G.want[id] || w;
+      if (!(why = gainStill(fs, w))) return pump(w.s, w.k, o);
+      // a value not sent: a 저장 waiting does not go after it (as wrote); a value of the key sent before is read back
+      // (pump), and the knob reads the block again
+      o.next = null;
+      if (o.sent === null) o.rel = false;
+      S.wf++;
+      delete G.want[id];
+      delete G.rd[w.s.path];
+      pump(w.s, w.k, o);
+      if (fs && typeof fs === 'object' && ld === S.ld) {
+        S.fs = fs;
+        S.scn = scenesOf(fs, S.slots);
+        drawGrid();
+        if (S.view && S.sheet === 'scene') drawScene();
+      }
+      G.msg[w.n] = { t: '안 보냄 · ' + why, ld: S.ld };
+      say(w.x.label + ' Scene 음량 안 보냄 · ' + why);
+      gainPaint();
+    });
+  }
+  // why the block of a tapped value is no longer the knob of scene w.n in this FootSwitch read ('' it still is)
+  function gainStill(fs, w) {
+    var s = w.s, c, i, y, m, pr;
+    if (!fs || typeof fs !== 'object') return 'FootSwitch를 못 읽음 · 다시 읽기';
+    c = scenesOf(fs, S.slots);
+    if (!c || !c.ok || !sceneBy(w.n, c)) return 'Scene 칸 대응 확인 못 함 · 다시 읽기';
+    for (i = 0; i < c.list.length; i++) {
+      y = c.list[i];
+      if (y.two) return y.short + ' 두 상태 Scene';
+      m = fs['Scene' + y.n + '_' + (s.n - 1 + c.base) + '_Mode'];
+      if (y.n === w.n ? m !== 1 : m !== 2) return s.n + ' ' + s.name + ' · ' + y.short + (y.n !== w.n && m === 1 ? '에서도 켬' : '에서 ' + modeName(m));
+      pr = fs['Scene' + y.n + 'Slot' + s.n + 'Preset'];
+      if (typeof pr === 'string' && pr && !/^no preset$/i.test(pr)) return s.n + ' ' + s.name + ' · ' + y.short + '에서 프리셋을 불러옴';
+    }
+    return '';
+  }
+  function gainGrid(d, g) { return parseFloat((Math.round(d / g) * g).toFixed(6)); }
+  // after the last value of a key is out (or dropped: 닫기, another rig, a moved block), read the block: the knob shows
+  // the dB read; a value other than the last tap's says 읽은 값 다름 (pump's read-back has stopped the next 저장 for it)
+  function gainWatch(id) {
+    var t0 = Date.now(), w0 = G.want[id];
+    if (!w0 || w0.watch) return;
+    w0.watch = 'poll';
+    (function chk() {
+      var w = G.want[id], o, ld, rk;
+      if (!w) return;
+      o = w.o;
+      if (S.q[id] !== o) { delete G.want[id]; return gainPaint(); }
+      if (o.busy || o.timer || o.gating || o.next !== null) {
+        if (Date.now() - t0 < 30000) setTimeout(chk, 50);
+        else w.watch = '';
+        return;
+      }
+      w.watch = 'read';
+      ld = S.ld;
+      rk = rigKey(S.rigs);
+      api.get(w.s.path).then(function (r) {
+        var got = r && typeof r === 'object' ? r[w.k] : undefined, rd = G.rd[w.s.path];
+        if (G.want[id] !== w) return;
+        delete G.want[id];
+        if (ld !== S.ld || !sameRig(S.rigs, rk)) return gainPaint();
+        if (num(got) === null) G.msg[w.n] = { t: '되읽기에 값 없음 · 다시 읽기', ld: ld };
+        else {
+          if (rd && rd.ld === ld) rd.r[w.k] = got;
+          if (near(w.m, w.v, got)) {
+            say(w.x.label + ' Scene 음량: ' + w.s.n + ' ' + w.s.name + ' ' + w.k + ' ' + gainText(w.m, got) + ' 읽음' + (w.end ? ' · ' + w.end : ''));
+            if (w.end) G.msg[w.n] = { t: w.end, ld: ld };
+          } else G.msg[w.n] = { t: '읽은 값 다름 · 보냄 ' + gainText(w.m, w.v), ld: ld };
+        }
+        gainPaint();
+      }, function () {
+        if (G.want[id] !== w) return;
+        delete G.want[id];
+        if (ld === S.ld) G.msg[w.n] = { t: '되읽기 못 함 · 다시 읽기', ld: ld };
+        gainPaint();
+      });
+    })();
+  }
+  // a knob: where 'now' (the main bar, its two cells of the bar's grid) or 'sheet' (the scene sheet). A candidate shows
+  // −1, the dB, +1 and the line '8 Graphic EQ · Gain · A3에서만 켜짐' (in the sheet '부르면 들림' when it is not the scene
+  // now); on a rig the remote may not write the buttons are off and carry why (the lock box and the sheet say it on
+  // screen, not said twice); no candidate: one line, why and
+  // what to do (data-why). sig: the knob's shape; while it stays, a new value or word changes the text only (the button
+  // under a thumb tapping again is not replaced)
+  function gainParts(n, where) {
+    var p = gainPick(n), sh = where === 'sheet', e = canDo('edit'), h = sh ? '<h3>Scene 음량</h3>' : '', w, msg, q;
+    if (!p) return { sig: '', html: '' };
+    if (p.wait) return { sig: 'wait', html: h + gainLine(sh, sh ? '' : 'Scene 음량', '읽는 중', ' data-wait="1"') };
+    if (!p.ok) return { sig: 'no ' + p.why + ' ' + p.line, html: h + gainLine(sh, sh ? '' : 'Scene 음량 없음', p.line, ' data-why="' + p.why + '"') };
+    w = G.want[p.s.path + '|' + p.k];
+    msg = w ? '보내는 중' + (w.end ? ' · ' + w.end : '') : gainMsg(n);
+    q = { sig: 'knob ' + p.s.n + ' ' + p.k + ' ' + e, val: gainText(p.m, w ? w.v : p.v) };
+    q.line = gainIn(sh ? '' : 'Scene 음량', p.s.n + ' ' + p.s.name + ' · ' + p.k + ' · ' + p.x.short + '에서만 켜짐' + (sh && S.scn.cur !== n ? ' · 부르면 들림' : '') +
+      (msg ? ' · ' + msg : ''));
+    q.html = h + '<div data-gs="' + p.s.n + '" data-gk="' + esc(p.k) + '" style="display:flex;align-items:center;gap:6px' + (sh ? ';margin-bottom:2px' : '') + '">' + gainBtn(p, -1, e) +
+      '<output data-gv style="margin:0;min-width:4.4em;font-size:18px;text-align:center">' + esc(q.val) + '</output>' + gainBtn(p, 1, e) + '</div>' + gainP(sh, ' data-gi="1"', q.line) +
+      (sh ? gainLine(sh, '', '숫자는 블록 값 · 들리는 크기 차이는 합주에서 확인', '') : '');
+    return q;
+  }
+  function gainLine(sh, b, t, a) { return gainP(sh, a, gainIn(b, t)); }
+  function gainIn(b, t) { return (b ? '<b style="color:var(--text)">' + b + '</b> ' : '') + esc(t); }
+  function gainP(sh, a, h) { return '<p' + a + (sh ? ' class="hint"' : ' style="grid-column:1/-1;font-size:13px;line-height:1.35;color:var(--sub)"') + '>' + h + '</p>'; }
+  function gainBtn(p, d, e) {
+    return '<button type="button" data-a="gain" data-v="' + d + '" data-can="edit"' + (e && !S.busy ? '' : ' disabled') +
+      ' aria-label="' + esc(p.x.short + ' ' + p.s.n + ' ' + p.s.name + ' ' + p.k + ' 1 dB ' + (d > 0 ? '올리기' : '내리기') + (e ? '' : ' · ' + whyNot('edit'))) + '"' +
+      (e ? '' : ' title="' + esc(whyNot('edit')) + '"') + ' style="min-height:52px;min-width:48px;padding:0 6px;font-size:18px' +
+      (e ? '' : ';opacity:.45') + '">' + (d > 0 ? '+1' : '−1') + '</button>';
+  }
+  // the knob of scene n in its box (VIEW.now, VIEW.sceneGain)
+  function drawGain(n, where) {
+    var q = gainParts(n, where);
+    return '<div data-gain="' + n + '" data-gw="' + where + '" data-gsig="' + esc(q.sig) + '"' + (where === 'sheet' ? ' class="sec"' : ' style="display:contents"') + '>' + q.html + '</div>';
+  }
+  // the knobs on screen drawn again (a read came in, a tap, a read-back)
+  function gainPaint() {
+    var b = root && root.querySelectorAll ? root.querySelectorAll('[data-gain]') : [], i, q, v, l;
+    for (i = 0; i < b.length; i++) {
+      q = gainParts(+b[i].getAttribute('data-gain'), b[i].getAttribute('data-gw'));
+      v = b[i].querySelector('[data-gv]');
+      l = b[i].querySelector('[data-gi]');
+      if (q.val != null && v && l && b[i].getAttribute('data-gsig') === q.sig) {
+        v.textContent = q.val;
+        l.innerHTML = q.line;
+      } else {
+        b[i].innerHTML = q.html;
+        b[i].setAttribute('data-gsig', q.sig);
+      }
+    }
+  }
+  VIEW.now = function (x) { gainSeen(); return x ? drawGain(x.n, 'now') : ''; };
+  VIEW.sceneGain = function (x) { gainSeen(); return x ? drawGain(x.n, 'sheet') : ''; };
+  ACT.gain = function (t) { var b = t.closest('[data-gain]'); if (b) gainStep(+b.getAttribute('data-gain'), +t.getAttribute('data-v') > 0 ? 1 : -1); };
+  // ---- [T2] end
+
+  // ---- [T3] 블록 옮기기, 확인 전 기능 (T3 only): moveOk moveBlock valuesOf valuesPut moveUndo; VIEW.blockMove, VIEW.menu and their ACT names
+  // plan v0.25.0 A and D T3: the device API has no move (S166), so a move takes the blocks out and puts them back with
+  // the writes the remote already has. Both blocks' values and every scene's states for the two slots are read first;
+  // the two slots are emptied and the blocks put in each other's slot (4 chain PUTs; 2 when the neighbour is empty: out,
+  // then in), each one slot (chainOk) after the chain and the rig are read again (fresh), then the device settles
+  // (SETTLE_MS, as chainSet) and a chain read checks the step. The values go back one key per request after a rig read
+  // (gate, the value path), the scene states one key per request after the chain, the FootSwitch and the rig are read
+  // again (sceneSet's checks), then everything is read back and compared in one line. A step that fails stops the move:
+  // nothing more is sent, the line names the step, and a block left out or not given its values back (kept here) can be
+  // put back from the menu (다시 넣기). It shows only behind the menu's switch '확인 전 기능: 블록 옮기기' (off; kept for
+  // this page only, not stored) until device check H-43 (do switch and pedal assignments follow, does a block put in
+  // clear its scene states, how a second block of a type is named). v0.25.0 review: every step stays on the rig the move
+  // started on (name and id, m.rk: mvPin before each chain step, value and scene key and after each read of the screen;
+  // the values go out through gate with that rig), 리모컨 닫기 stops it before the next step (S.off), and a 저장 press
+  // while it holds blocks stops first (GUARD).
+  // MV: on (the switch), rt / rtLd / rtAsk (the chain's Routing as read for the screen read S.ld, and the read asked),
+  // pend (a move that stopped: {rig, blks, step, why, seen: a 저장 press named it})
+  var MV = { on: false, rt: undefined, rtLd: -1, rtAsk: -1, pend: null }, CHAIN = '/Evil/Engine/Patch/Chain';
+  // blocks that name a file (IR, clones, C-Verb, NAM: text keys IR, LoadedClone, ReverbFile..., 22 doc 2.1) stay put
+  var FILEB = /^(IR\b|.*Clone|C-Verb|NAM\b|Neural)/i;
+  function mvErr(c) { var x = new Error(c); x.status = -1; x.mv = c; return x; }
+  function typeAt(t, sl) { for (var i = 0; i < sl.length; i++) if (!sl[i].empty && !sl[i].unknown && sl[i].type === t) return sl[i].n; return 0; }
+  function sameBlk(a, b) { return !!(a && b && !a.empty && !a.unknown && a.type === b.type && a.name === b.name); }
+  function sceneOf(n) { var x = sceneBy(n); return x ? x.short : 'Scene ' + n; }
+  // why the block in slot s cannot be taken out and put back ('' when it can): sl is the chain it was read in
+  function blockWhy(s, sl) {
+    var l = [], i;
+    if (s.unknown) return s.n + '번 칸 블록을 몰라 옮기지 않음';
+    if (DENY.test(s.type)) return s.name + ': 리모컨이 넣지 않는 블록이라 옮기지 않음';
+    if (FILEB.test(s.type)) return s.name + ': 파일을 쓰는 블록(IR·클론·C-Verb·NAM)이라 옮기지 않음 · 기기에서';
+    for (i = 0; i < sl.length; i++) if (!sl[i].empty && sl[i].type === s.type) l.push(sl[i].name);
+    if (l.length > 1) return '같은 종류 블록이 둘 이상(' + l.join(', ') + ') · 빼고 넣으면 이름이 어느 블록을 가리킬지 몰라 옮기지 않음';
+    if (!S.types || S.types.indexOf(s.type) < 0) return s.name + ': 블록 목록 번호를 몰라 옮기지 않음';
+    if (S.bad[s.type]) return s.name + ': 기기 API에 없는 블록이라 옮기지 않음';
+    return '';
+  }
+  // why the scene states of these slots cannot follow ('' when they can): every scene one-state, no preset recall there
+  function sceneWhy(c, fs, ns) {
+    var i, j, x, p;
+    if (!fs || !c) return 'FootSwitch를 못 읽어 Scene 상태를 옮기지 못함 · 다시 읽기';
+    if (c.list.length && !c.ok) return c.why + ' · 옮기지 않음';
+    for (i = 0; i < c.list.length; i++) {
+      x = c.list[i];
+      if (x.two) return x.short + ': ' + (fs['SceneNumberOfStates' + x.n] === 2 ? '두 상태 Scene' : '한 상태인지 확인 못 한 Scene') + '이 있어 옮기지 않음 · 둘째 상태는 기기에서';
+      for (j = 0; j < ns.length; j++) {
+        p = fs['Scene' + x.n + 'Slot' + ns[j] + 'Preset'];
+        if (typeof p === 'string' && p && !/^no preset$/i.test(p)) return x.short + ' ' + ns[j] + '번 칸에 프리셋 불러오기(' + p + ')가 있어 옮기지 않음 · 프리셋은 기기에서';
+      }
+    }
+    return '';
+  }
+  // a block's values the remote can write back: numbers and on/off of keys the device describes (meta), PresetName
+  // aside (never written: its display is lost); a key not in meta, a text (a file name) or a value of another shape stops
+  function valuesWhy(s, meta, v) {
+    var k, m;
+    for (k in v) {
+      if (!v.hasOwnProperty(k) || k === 'PresetName' || k === 'PresetName2') continue;
+      m = meta[k];
+      if (!m || typeof m !== 'object') return s.name + ': 값 ' + k + ': meta에 없는 키라 되쓰지 못해 옮기지 않음';
+      if (!(typeof v[k] === 'number' || typeof v[k] === 'boolean') || m.type === 'object' || m.type === 'array' || m.type === 'string') return s.name + ': 값 ' + k + ': 글자·파일 값이라 되쓰지 못해 옮기지 않음';
+    }
+    return '';
+  }
+  // may the block in slot s go one slot to the front (d -1) or back (d 1)? '' yes · null no slot there · '?' the chain's
+  // Routing not read yet for this screen read · anything else: the reason
+  function moveOk(s, d) {
+    var n = s ? s.n + d : 0, o = n >= 1 && n <= 14 ? S.slots[n - 1] : null, w;
+    if (!MV.on) return '확인 전 기능이 꺼져 있음';
+    if (!canDo('edit')) return whyNot('edit');
+    if (!s || s.empty) return '빈 칸';
+    if (!o) return null;
+    if (o.unknown) return n + '번 칸 블록을 몰라 옮기지 않음';
+    if ((w = blockWhy(s, S.slots)) || (!o.empty && (w = blockWhy(o, S.slots)))) return w;
+    if (emptyIndex() < 0) return '블록 목록에 빈 칸 이름이 없어 옮기지 않음';
+    if ((w = sceneWhy(S.scn, S.fs, [s.n, n]))) return w;
+    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 메뉴의 다시 넣기부터';
+    if (S.cur && S.cur.s.path === s.path && (w = valuesWhy(s, S.cur.meta || {}, S.cur.v || {}))) return w;
+    if (MV.rtLd !== S.ld) return '?';
+    if (MV.rt !== 'S') return MV.rt === undefined ? '경로(Routing)를 못 읽음 · 다시 읽기' : '경로(Routing)가 직렬 S로 읽히지 않음 (' + (MV.rt === null ? '값 없음' : MV.rt) + ') · 옮기지 않음';
+    return '';
+  }
+  // the chain's Routing for this screen read (one chain read, asked once per read of the screen while a block sheet shows
+  // the moves); the moves of the open sheet are drawn again with the answer
+  function rtRead() {
+    var my = S.ld;
+    if (MV.rtAsk === my) return;
+    MV.rtAsk = my;
+    api.get(CHAIN).then(function (c) {
+      if (my !== S.ld) return;
+      MV.rt = c && typeof c === 'object' ? (c.Routing == null ? null : String(c.Routing)) : null;
+      MV.rtLd = my;
+      mvRedraw();
+    }, function () {
+      if (my !== S.ld) return;
+      MV.rt = undefined;
+      MV.rtLd = my;
+      mvRedraw();
+    });
+  }
+  function mvRedraw() {
+    var c = S.cur, old, b, i;
+    if (!c || S.sheet !== 'block' || !el.pn) return;
+    b = el.pn.querySelector('.row3 [data-a="rm"]');
+    if (!b) return;
+    old = el.pn.querySelectorAll('[data-mv]');
+    for (i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+    b.insertAdjacentHTML('beforebegin', VIEW.blockMove(c.s));
+  }
+  // the block sheet's 자리 row (before 빼기): ↑ 앞 칸 / ↓ 뒤 칸 (nouns, the arrow a symbol) where a move may go, else one
+  // line saying why. Off
+  // the switch: nothing; a rig that cannot be edited: nothing (the sheet's own line says why)
+  VIEW.blockMove = function (s) {
+    var u, d, h = '', l = [], line = function (t) { return '<p class="hint" data-mv style="grid-column:1/-1;grid-row:2;margin:0">' + esc(t) + '</p>'; };
+    if (!MV.on || !canDo('edit') || !s || s.empty || s.unknown) return '';
+    u = moveOk(s, -1);
+    d = moveOk(s, 1);
+    if (u === '?' || d === '?') { rtRead(); return line('앞뒤 자리 확인 중'); }
+    if (u === '') h += mvBtn(s, -1);
+    if (d === '') h += mvBtn(s, 1);
+    // one reason for both ways, or the one way there is, without naming the side
+    if (u && (d === u || d === null)) l.push(u);
+    else if (d && u === null) l.push(d);
+    else {
+      if (u) l.push('앞 칸(' + (s.n - 1) + '번): ' + u);
+      if (d) l.push('뒤 칸(' + (s.n + 1) + '번): ' + d);
+    }
+    return h + (l.length ? line(l.join(' · ')) : '');
+  };
+  function mvBtn(s, d) {
+    return '<button type="button" data-a="mv" data-v="' + d + '" data-mv data-can="edit"' + (S.busy ? ' disabled' : '') + ' style="grid-column:' + (d < 0 ? 1 : 2) + '" aria-label="' +
+      esc((d < 0 ? '앞' : '뒤') + ' 칸으로 옮기기 (' + s.n + '번 ' + s.name + ', ' + (s.n + d) + '번 칸)') + '"><span aria-hidden="true">' + (d < 0 ? '↑' : '↓') + '</span> ' + (d < 0 ? '앞 칸' : '뒤 칸') + '</button>';
+  }
+  // the menu's section: the switch, and a move that stopped with 다시 넣기
+  VIEW.menu = function () {
+    return '<div class="sec" id="frr-mv"><h3>확인 전 기능 <span>기기 확인(H-43) 전</span></h3>' + pendHtml() +
+      '<div class="row"><div class="rl"><b>블록 옮기기</b><span class="gl">블록 판의 ↑ 앞 칸 · ↓ 뒤 칸</span></div>' +
+      '<button type="button" class="tg' + (MV.on ? ' on' : '') + '" data-a="mvsw" aria-pressed="' + MV.on + '" aria-label="확인 전 기능: 블록 옮기기">' + (MV.on ? '켜짐' : '꺼짐') + '</button></div>' +
+      '<p class="hint">빼고 다시 넣어 옮긴 뒤 값과 Scene 상태를 되써서 대조 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 이 페이지를 다시 열면 꺼짐</p></div>';
+  };
+  function pendHtml() {
+    var p = MV.pend, l, h;
+    if (!p) return '';
+    l = pendLists(p);
+    h = '<div class="row" data-mvp><div class="rl"><b>옮기기 멈춤</b><span class="gl">' + esc(p.step + ' · ' + p.why) + '</span></div>' +
+      (l.out.length ? '<p class="hint">빠진 블록: ' + esc(l.out.join(', ')) + '</p>' : '') + (l.back.length ? '<p class="hint">값을 못 되쓴 블록: ' + esc(l.back.join(', ')) + '</p>' : '');
+    if (!sameRig(S.rigs, p.rig)) return h + '<p class="hint">' + esc(p.rig.loadedName) + ' Rig의 블록 · Rig가 바뀌어 다시 넣기 못 함 · 기기에서 ' + esc(p.rig.loadedName) + ' Rig를 다시 부르면 다시 넣기, 저장 전이라 처음 상태일 수 있음</p></div>';
+    return h + '<button type="button" class="wide" data-a="mvundo" data-can="edit"' + (S.busy || !canDo('edit') ? ' disabled' : '') + '>다시 넣기</button>' +
+      (canDo('edit') ? '' : '<p class="hint">' + esc(whyNot('edit')) + '</p>') + '<p class="hint">기억한 값과 Scene 상태를 되씀 · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태</p></div>';
+  }
+  // a block's values as the device answers them now, with its keys described (meta read again): {meta, v, keys}. The
+  // keys go back in this order: the model (Type), the keys that change other keys (Doubling, Mode, Sync), the rest, On
+  function valuesOf(s) {
+    return Promise.all([api.meta(s.path), api.get(s.path)]).then(function (r) {
+      var meta = (r[0] && (r[0].properties || r[0])) || {}, v = r[1], why, k, g = [[], [], [], []], m;
+      if (!v || typeof v !== 'object') throw sayErr(s.name + ' 값을 못 읽음');
+      if ((why = valuesWhy(s, meta, v))) throw sayErr(why);
+      S.meta[s.path] = r[0];
+      for (k in v) {
+        if (!v.hasOwnProperty(k) || k === 'PresetName' || k === 'PresetName2') continue;
+        m = meta[k];
+        if (m.readOnly === true) continue;
+        g[/^Type\d?$/.test(k) ? 0 : /^(Doubling|DoubleMode|Mode|Sync)$/.test(k) ? 1 : k === 'On' ? 3 : 2].push(k);
+      }
+      return { meta: meta, v: v, keys: g[0].concat(g[1], g[2], g[3]) };
+    });
+  }
+  // the values of b back on the block in slot s: one key per request, each after a rig read (gate, as the value path)
+  function valuesPut(s, b, m) {
+    return mvEach(b.keys, function (k) {
+      var body = {};
+      body[k] = b.v[k];
+      if (m) { mvPin(m); m.step = b.type + ' 값 되쓰기 (' + k + ')'; m.sent = true; }
+      return gate(false, m ? m.rk : undefined).then(function () { return track(api.put(s.path, body)); });
+    });
+  }
+  function mvEach(l, fn) {
+    var i = 0;
+    function next() { return i < l.length ? Promise.resolve(fn(l[i++])).then(next) : Promise.resolve(); }
+    return next();
+  }
+  // one scene key for the block of type typ in slot, as sceneSet sends one: after the chain, the FootSwitch and the rig
+  // (the move's, m.rk) are read again, the scene one-state and the slot still holding that block; a key already right is
+  // not sent
+  function sceneKey(m, n, slot, typ, v) {
+    var name = m.name;
+    return Promise.resolve().then(function () { mvPin(m); return fresh(name, true); }).then(function (f) {
+      var c = scenesOf(f.fs, f.sl), x = c && sceneBy(n, c), s = f.sl[slot - 1], body = {}, k;
+      if (!c || !c.ok || !x || x.two || !s || s.empty || s.type !== typ) throw mvErr('slot');
+      keep(f.sl);
+      S.fs = f.fs;
+      S.scn = c;
+      k = 'Scene' + n + '_' + (slot - 1 + c.base) + '_Mode';
+      if (f.fs[k] === v) return;
+      body[k] = v;
+      return track(api.fs(body)).then(function () { S.sdirty = name; });
+    });
+  }
+  // a block taken part in a move: its type, list number, slots (from, to, at: where it is now), values, scene states
+  function mvBlk(s, to) {
+    return { type: s.type, name: s.name, idx: S.types.indexOf(s.type), from: s.n, to: to, at: s.n, v: null, meta: null, keys: [], st: {}, sent: false, outOk: false, out: false, done: false };
+  }
+  function outOp(b, n) {
+    return { w: n + '번 칸 비우기 (' + b.type + ' 빼기)', n: n, idx: emptyIndex(), b: b, out: true,
+      pre: function (sl) { return sameBlk(sl[n - 1], b); }, post: function (sl) { return !!(sl[n - 1] && sl[n - 1].empty); } };
+  }
+  function inOp(b, n) {
+    return { w: n + '번 칸에 ' + b.type + ' 넣기', n: n, idx: b.idx, b: b, out: false,
+      pre: function (sl) { return !!(sl[n - 1] && sl[n - 1].empty) && !typeAt(b.type, sl); }, post: function (sl) { return !!(sl[n - 1] && !sl[n - 1].empty && sl[n - 1].type === b.type); } };
+  }
+  // one chain step: one slot, after the chain and the rig are read again (fresh) and the slot is as the step expects;
+  // the device settles (as chainSet), then a chain read must show the step done
+  function mvChain(m, p) {
+    var body = {};
+    body['ModuleType' + p.n] = p.idx;
+    return Promise.resolve().then(function () { mvPin(m); return fresh(m.name, false); }).then(function (f) {
+      if (!p.pre(f.sl)) throw mvErr('slot');
+      p.b.sent = m.sent = true;
+      return track(api.put(CHAIN, body));
+    }).then(function () { return wait(SETTLE_MS); }).then(function () { return api.get(CHAIN); }).then(function (c) {
+      var sl = chainRead(c) ? slotsOf(c) : null;
+      if (!sl) throw mvErr('read');
+      if (!p.post(sl)) throw mvErr('took');
+      // the grid shows the chain as the step left it
+      keep(sl);
+    });
+  }
+  function mvSay(m) { status(m.ing + ' · ' + m.step); going(m.ing, m.step); }
+  // the rig on the screen is still the move's (name and id) and the remote was not closed since the move started
+  function mvPin(m) {
+    var x;
+    if (S.off !== m.off) throw mvErr('closed');
+    if (!sameRig(S.rigs, m.rk)) { x = lockErr(); x.changed = true; throw x; }
+  }
+  // a move or a 다시 넣기: values on the way go first (dropped, said at the end), then prep (reads, checks, the steps),
+  // the chain steps, a read of the screen, each block's values and scene states, a read of everything and the line
+  function mvGo(m, prep) {
+    S.busy = true;
+    S.job = m.undo ? '다시 넣기' : '블록 옮기기';
+    m.off = S.off;
+    m.lost = drop();
+    shut();
+    mvSay(m);
+    settled(10000).then(function () { mvPin(m); return prep(); }).then(function () {
+      var i = 0;
+      function op() {
+        var p = m.ops[i++];
+        if (!p) return null;
+        m.op = p;
+        m.step = (m.ops.length > 1 ? i + '/' + m.ops.length + ' ' : '') + p.w;
+        mvSay(m);
+        return mvChain(m, p).then(function () {
+          if (p.out) p.b.outOk = p.b.out = true;
+          else { p.b.at = p.n; p.b.out = false; }
+          return op();
+        });
+      }
+      return op();
+    }).then(function () {
+      m.step = '다시 읽기';
+      return load().then(function (ok) { if (!ok) throw mvErr('read'); mvPin(m); });
+    }).then(function () {
+      // the values of every block first, then their scene states
+      return mvEach(m.blks, function (b) {
+        var s = S.slots[b.at - 1];
+        m.step = b.type + ' 값 되쓰기';
+        mvSay(m);
+        if (!s || s.empty || s.type !== b.type) throw mvErr('slot');
+        return valuesPut(s, b, m);
+      });
+    }).then(function () {
+      return mvEach(m.blks, function (b) {
+        var ns = [], n;
+        for (n in b.st) if (b.st.hasOwnProperty(n)) ns.push(+n);
+        return mvEach(ns, function (n) {
+          m.step = 'Scene 상태 되쓰기 (' + sceneOf(n) + ' ' + b.at + '번 칸 ' + b.type + ')';
+          mvSay(m);
+          m.sent = true;
+          return sceneKey(m, n, b.at, b.type, b.st[n]);
+        }).then(function () { b.done = true; });
+      });
+    }).then(function () {
+      m.step = '되읽어 대조';
+      mvSay(m);
+      return load().then(function (ok) {
+        var l = [], i;
+        if (!ok) throw mvErr('read');
+        mvPin(m);
+        for (i = 0; i < m.blks.length; i++) l.push(S.slots[m.blks[i].at - 1] && S.slots[m.blks[i].at - 1].path ? api.get(S.slots[m.blks[i].at - 1].path) : null);
+        return Promise.all(l);
+      });
+    }).then(function (got) {
+      S.busy = false;
+      S.job = '';
+      if (m.undo) MV.pend = null;
+      status();
+      say(mvSum(m, got));
+    }, function (e) { mvStop(m, e); });
+  }
+  // the line after a move: where each block went, its values and scene states as read back
+  function mvSum(m, got) {
+    var nv = 0, ns = 0, dv = [], ds = [], at = [], i, j, b, r, s, k, n, key, c = S.scn;
+    for (i = 0; i < m.blks.length; i++) {
+      b = m.blks[i];
+      r = got[i] || {};
+      s = S.slots[b.at - 1];
+      at.push(b.type + ' ' + (m.undo ? '' : b.from + '→') + b.at + '번 칸');
+      if (!s || s.empty || s.type !== b.type) dv.push(b.type + ' 자리 다름');
+      for (j = 0; j < b.keys.length; j++) {
+        k = b.keys[j];
+        nv++;
+        if (!(k in r) || !near(b.meta[k], b.v[k], r[k])) dv.push(b.type + ' ' + k + ' 보냄 ' + shown(b.meta[k], b.v[k]) + ' · 읽음 ' + (k in r ? shown(b.meta[k], r[k]) : '없음'));
+      }
+      for (n in b.st) {
+        if (!b.st.hasOwnProperty(n)) continue;
+        ns++;
+        key = c && c.ok ? 'Scene' + n + '_' + (b.at - 1 + c.base) + '_Mode' : null;
+        if (!key || !S.fs || S.fs[key] !== b.st[n]) ds.push(sceneOf(+n) + ' ' + b.at + '번 ' + modeName(b.st[n]) + ' · 읽음 ' + (key && S.fs ? stateName(1, S.fs[key]) : '확인 못 함'));
+      }
+    }
+    return (m.undo ? '다시 넣음: ' : '블록 옮김: ') + at.join(', ') + ' · ' + (dv.length ? '값 ' + dv.length + '개 다름: ' + dv.join(' · ') : '값 ' + nv + '개 맞음') +
+      (ns ? ' · ' + (ds.length ? 'Scene 상태 ' + ds.length + '개 다름: ' + ds.join(' · ') : 'Scene 상태 ' + ns + '개 맞음') : '') +
+      ' · 토글 스위치·페달 배정은 기기에서 확인' + (m.lost ? ' · 기다리던 값 안 보냄' : '');
+  }
+  function mvWhy(e, p) {
+    if (!e) return '알 수 없는 오류';
+    if (e.say) return e.message;
+    if (e.mv === 'slot') return '칸이 바뀌어 있음';
+    if (e.mv === 'took') return p && !p.out ? '기기가 블록을 넣지 않음 · DSP 부족일 수 있음' : '기기가 칸을 비우지 않음';
+    if (e.mv === 'read') return '다시 읽기 실패';
+    if (e.mv === 'closed') return '리모컨을 닫아 멈춤';
+    if (e.changed || e.other) return '기기의 Rig가 바뀜';
+    if (e.old) return '다시 읽는 중이라 멈춤';
+    if (e.lock) return '쓰기 멈춤 · ' + (whyNot('edit') || '잠금');
+    if (e.message === 'busy') return '값을 보내는 중이라 시작 안 함 · 잠시 뒤 다시';
+    if (e.status === 0) return '기기에 연결 안 됨';
+    if (e.status > 0) return '기기 응답 오류 ' + e.status;
+    return e.message || '알 수 없는 오류';
+  }
+  // a step failed: nothing more is sent; the screen is read again (reads only) and the blocks left out or not given their
+  // values back are kept for 다시 넣기 (the menu opens on it). Another rig on the unit now (whatever stopped the move): the
+  // line says so and names the blocks as the move left them on its rig, where alone 다시 넣기 goes
+  function mvStop(m, e) {
+    var why = mvWhy(e, m.op);
+    S.busy = false;
+    S.job = '';
+    (e && (e.changed || e.other) ? S.lp || Promise.resolve(false) : load()).then(function () {
+      var here = sameRig(S.rigs, m.rk), left = [], i, b, n, l, rn = m.rk.loadedName, now = S.rigs && S.rigs.loadedName;
+      if (!here && typeof now === 'string') why = '기기의 Rig가 바뀜 (지금 ' + (now || '이름 없음') + (now === rn ? ', ID 다름' : '') + ')';
+      for (i = 0; i < m.blks.length; i++) {
+        b = m.blks[i];
+        if (b.done || !(b.sent || b.outOk)) continue;
+        n = here ? typeAt(b.type, S.slots) : 0;
+        // a step that did not take leaves its block where it was, values and all
+        if (here && n && !b.outOk) continue;
+        if (here) { b.out = !n; if (n) b.at = n; }
+        left.push(b);
+      }
+      if (left.length) MV.pend = { rig: m.rk, blks: left, step: m.step, why: why, seen: false };
+      else if (m.undo) MV.pend = null;
+      l = left.length ? pendLists(MV.pend) : null;
+      status();
+      say((m.sent ? m.stopW : m.notW) + ': ' + m.step + ' · ' + why +
+        (l ? (here ? '' : ' · ' + rn + '에서') + (l.outT.length ? ' · 빠진 블록: ' + l.outT.join(', ') : '') + (l.backT.length ? ' · 값을 못 되쓴 블록: ' + l.backT.join(', ') : '') +
+          (here ? ' · 메뉴의 다시 넣기' : ' · 다시 넣기는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
+          : m.sent ? ' · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태' : ' · 바뀐 것 없음') + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
+      if (left.length) {
+        menu();
+        b = el.pn.querySelector('#frr-mv');
+        el.sh.scrollTop = b ? Math.max(0, b.offsetTop - 64) : 0;
+        drawGrid();
+      }
+    });
+  }
+  // the blocks a stopped move left: out of the chain (with the slot it came from) and back in without their values
+  // (with its slot), on the move's rig as read now, or, another rig on the unit, as the move left them there
+  function pendLists(p) {
+    var r = { out: [], back: [], outT: [], backT: [] }, here = sameRig(S.rigs, p.rig), i, b, n;
+    for (i = 0; i < p.blks.length; i++) {
+      b = p.blks[i];
+      n = here ? typeAt(b.type, S.slots) : b.out ? 0 : b.at;
+      if (n) { r.back.push(b.type + ' (' + n + '번 칸)'); r.backT.push(b.type); }
+      else { r.out.push(b.type + ' (' + b.from + '번 칸에서)'); r.outT.push(b.type); }
+    }
+    return r;
+  }
+  // ' · 빠진 블록: … · 값을 못 되쓴 블록: …' of a stopped move on the rig on the screen ('' none). 저장 and 새 이름으로
+  // 저장 (GUARD, as ucStop): the first press stops and names them, the next asks with them and goes only on yes
+  function mvHeld() {
+    var p = MV.pend, l;
+    if (!p || !sameRig(S.rigs, p.rig)) return '';
+    l = pendLists(p);
+    return (l.out.length ? ' · 빠진 블록: ' + l.out.join(', ') : '') + (l.back.length ? ' · 값을 못 되쓴 블록: ' + l.back.join(', ') : '');
+  }
+  GUARD.stop = function () {
+    var h = mvHeld();
+    if (!h || MV.pend.seen) return '';
+    MV.pend.seen = true;
+    return '저장 안 함 · 옮기다 멈춘 블록' + h + ' · 다시 넣기 먼저 · 이대로 저장하려면 저장 한 번 더';
+  };
+  GUARD.keep = function () { var h = mvHeld(); return h ? ' · 옮기다 멈춘 블록을 이대로 저장' + h : ''; };
+  // the block in slot s one slot to the front (d -1) or back (d 1), the neighbour into its slot
+  function moveBlock(s, d) {
+    var name = S.rigs && S.rigs.loadedName, t = s.n + d, o = S.slots[t - 1], A, B, m;
+    if (S.busy || !canWrite() || moveOk(s, d) !== '') return;
+    A = mvBlk(s, t);
+    B = o.empty ? null : mvBlk(o, s.n);
+    if (!window.confirm(s.n + '번 ' + s.name + (B ? ' ↔ ' + t + '번 ' + o.name + ' 자리 바꾸기' : ' → ' + t + '번 빈 칸으로 옮기기') + ' (확인 전 기능) · 빼고 다시 넣기: 체인 쓰기 ' + (B ? 4 : 2) +
+      '번, 값과 Scene 상태는 되써서 대조 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태')) return;
+    m = { name: name, rk: rigKey(S.rigs), blks: B ? [A, B] : [A], ops: [], step: '읽기', sent: false, undo: false, ing: '블록 옮기는 중', stopW: '블록 옮기기 멈춤', notW: '블록 옮기지 않음' };
+    mvGo(m, function () {
+      return Promise.all([valuesOf(s), B ? valuesOf(o) : null, api.get(CHAIN)]).then(function (r) {
+        var rt = r[2] && typeof r[2] === 'object' ? r[2].Routing : undefined;
+        A.v = r[0].v; A.meta = r[0].meta; A.keys = r[0].keys;
+        if (B) { B.v = r[1].v; B.meta = r[1].meta; B.keys = r[1].keys; }
+        if (rt !== 'S') throw sayErr('경로(Routing)가 직렬 S로 읽히지 않음 (' + (rt == null ? '값 없음' : rt) + ')');
+        return fresh(name, true);
+      }).then(function (f) {
+        var sl = f.sl, c = scenesOf(f.fs, sl), w, i, x;
+        if (!sameBlk(sl[s.n - 1], s) || (B ? !sameBlk(sl[t - 1], o) : !(sl[t - 1] && sl[t - 1].empty))) throw mvErr('slot');
+        if ((w = blockWhy(sl[s.n - 1], sl) || (B ? blockWhy(sl[t - 1], sl) : '') || sceneWhy(c, f.fs, [s.n, t]))) throw sayErr(w);
+        keep(sl);
+        S.fs = f.fs;
+        S.scn = c;
+        for (i = 0; i < c.list.length; i++) {
+          x = c.list[i];
+          A.st[x.n] = f.fs['Scene' + x.n + '_' + (s.n - 1 + c.base) + '_Mode'];
+          if (B) B.st[x.n] = f.fs['Scene' + x.n + '_' + (t - 1 + c.base) + '_Mode'];
+        }
+        m.ops.push(outOp(A, s.n));
+        if (B) m.ops.push(outOp(B, t), inOp(B, s.n));
+        m.ops.push(inOp(A, t));
+      });
+    });
+  }
+  // 다시 넣기: each block a move left out goes into an empty slot (where it was, else where it was going) and every block
+  // of that move not given its values back gets its values and scene states (as the move would have)
+  function moveUndo() {
+    var p = MV.pend, name = S.rigs && S.rigs.loadedName, m;
+    if (!p || S.busy || !canWrite() || !sameRig(S.rigs, p.rig)) return;
+    m = { name: name, rk: rigKey(S.rigs), blks: p.blks, ops: [], step: '읽기', sent: false, undo: true, ing: '다시 넣는 중', stopW: '다시 넣기 멈춤', notW: '다시 넣지 않음' };
+    mvGo(m, function () {
+      return fresh(name, true).then(function (f) {
+        var sl = f.sl, c = scenesOf(f.fs, sl), used = {}, ns = [], i, b, n, w;
+        for (i = 0; i < m.blks.length; i++) {
+          b = m.blks[i];
+          b.done = false;
+          b.outOk = true;
+          n = typeAt(b.type, sl);
+          b.out = !n;
+          if (n) { b.at = n; ns.push(n); continue; }
+          n = sl[b.from - 1] && sl[b.from - 1].empty && !used[b.from] ? b.from : sl[b.to - 1] && sl[b.to - 1].empty && !used[b.to] ? b.to : 0;
+          if (!n) throw sayErr(b.type + ': 넣을 빈 칸이 없음 (' + b.from + '번·' + b.to + '번)');
+          used[n] = 1;
+          ns.push(n);
+          m.ops.push(inOp(b, n));
+        }
+        if ((w = sceneWhy(c, f.fs, ns))) throw sayErr(w);
+        keep(sl);
+        S.fs = f.fs;
+        S.scn = c;
+      });
+    });
+  }
+  ACT.mvsw = function () { var t = el.sh.scrollTop; MV.on = !MV.on; menu(); el.sh.scrollTop = t; };
+  ACT.mv = function (t) { if (S.cur) moveBlock(S.cur.s, +t.getAttribute('data-v') < 0 ? -1 : 1); };
+  ACT.mvundo = function () { moveUndo(); };
+  // ---- [T3] end
+
+  // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)
+  var CSS = ':host{all:initial}[hidden]{display:none!important}*{box-sizing:border-box}' +
+    '#frr{--bg:#0e0d0c;--surf:#1a1917;--raise:#24221f;--text:#f4f1ea;--sub:#b5afa3;--label:#958f84;--acc:#d8c8a2;--ink:#1c170e;--line:#5a554d;--sheet:#191816;--pad:12px;--cw:72px;--gap:5px;' +
+    'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;' +
+    '-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);word-break:keep-all}' +
+    'p,h1,h2,h3,ol{margin:0}em{font-style:normal}' +
+    'button,select{font:inherit;font-weight:700;color:inherit;min-height:44px;min-width:44px;border:0;border-radius:12px;background:var(--raise);padding:0 14px;-webkit-tap-highlight-color:transparent;' +
+    'box-shadow:inset 0 1px 0 rgba(255,244,222,.07),0 1px 0 rgba(0,0,0,.6)}' +
+    'button:disabled,select:disabled,input:disabled{opacity:1}.pri:disabled,.dg:disabled,.wide:disabled,.acts button:disabled,.al button:disabled{opacity:.45}' +
+    '.pri{background:var(--acc);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}.ghost{background:none;box-shadow:inset 0 0 0 1px rgba(255,244,222,.16)}.dg{background:#3a1d18;color:#ffb4a6}' +
+    '.mid{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}' +
+    '.scr{position:relative;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 var(--pad)}' +
+    '.top{padding:12px 0 8px}.rl1{display:flex;align-items:center;gap:8px}h1{flex:1;min-width:0;font-size:22px;line-height:1.2;font-weight:800;overflow-wrap:anywhere}' +
+    '.stl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:2px;font-size:14px;color:var(--sub)}#frr-cn{min-width:0;overflow-wrap:anywhere}' +
+    '.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);border:0}' +
+    '.chip{font-size:13px;font-weight:700;padding:2px 8px;border-radius:6px;white-space:nowrap}.chip.w{background:rgba(216,200,162,.14);color:var(--acc)}' +
+    '.chip.ro{background:#2b2926;color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}.chip.stop{background:#3a1d18;color:#ffb4a6}' +
+    '.nt{margin-top:2px;font-size:13px;color:var(--sub)}.nt a{display:inline-flex;align-items:center;min-height:44px;color:var(--acc)}' +
+    '#frr-lk{margin-top:8px;padding:8px 10px;border-radius:12px;background:var(--surf);box-shadow:inset 0 0 0 1px var(--line);color:var(--sub);font-size:14px}' +
+    
+    '.now{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:10px 12px;margin:4px 0 10px;border-radius:16px;' +
+    'background:linear-gradient(180deg,#201e1b,#181715);box-shadow:inset 0 1px 0 rgba(255,244,222,.08),inset 0 0 0 1px rgba(255,244,222,.06)}' +
+    '.nn{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}.nn b{font-size:20px;line-height:1.15;font-weight:800;overflow-wrap:anywhere}' +
+    '.nn em{font-size:12px;font-weight:800;padding:1px 7px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
+    '.mode{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:13px;color:var(--label)}.mode .seg{flex:1}' +
+    '.seg{display:flex;gap:3px;padding:3px;border-radius:12px;background:var(--surf)}.seg button{flex:1;min-width:0;padding:0 6px;border-radius:9px;background:none;box-shadow:none;color:var(--sub);font-size:15px}' +
+    '.seg button[aria-pressed=true]{background:var(--acc);color:var(--ink)}' +
+    '.grid{padding-bottom:12px}.hrow,.r{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,var(--cw));gap:var(--gap);align-items:stretch}' +
+    '.k0 .r{grid-template-columns:minmax(0,1fr)}.k1 .hrow,.k1 .r{grid-template-columns:minmax(0,1fr) var(--cw)}.k2 .hrow,.k2 .r{grid-template-columns:minmax(0,1fr) repeat(2,var(--cw))}' +
+    '.grid .r.emp{grid-template-columns:minmax(0,1fr) repeat(3,var(--cw))}' +
+    '.hrow{position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0}.hrow.none{display:block}.hrow .why{grid-column:1/-1;font-size:13px;color:var(--sub)}' +
+    '.corner{align-self:end;font-size:12px;color:var(--label);padding:0 0 4px 4px}.corner.bank{display:flex;gap:4px;padding:0;align-self:center}.corner.bank button{padding:0;font-size:15px}' +
+    '.corner.bank button[aria-pressed=true]{background:var(--acc);color:var(--ink)}' +
+    '.sh{min-height:48px;min-width:0;padding:0 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;position:relative;border-radius:10px;background:var(--surf);color:var(--sub);box-shadow:none}' +
+    '.sh b{font-size:16px;font-weight:800;color:var(--text)}.sh span{max-width:100%;font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.sh.now{box-shadow:inset 0 -3px 0 var(--acc)}.sh.now b,.sh.now span{color:var(--acc)}.sh.view{box-shadow:inset 0 0 0 2px var(--text)}' +
+    '.sh em{position:absolute;top:-5px;right:-2px;font-size:11px;font-weight:800;padding:0 5px;line-height:15px;border-radius:4px;background:var(--acc);color:var(--ink)}' +
+    '.r{margin-top:var(--gap)}.nm{min-height:44px;min-width:0;display:flex;align-items:center;gap:6px;text-align:left;padding:0 6px 0 8px;border-radius:10px;background:var(--surf);box-shadow:none;' +
+    'font-size:15px;line-height:1.15;font-weight:700;overflow-wrap:anywhere}' +
+    'button.nm::before{content:attr(data-slot);flex:none;width:17px;font-size:12px;font-weight:400;color:var(--label);font-variant-numeric:tabular-nums;text-align:right}' +
+    'span.nm{background:none;color:var(--sub)}.nm.unk{color:var(--sub)}.r.sel .nm{box-shadow:inset 0 0 0 1.5px var(--acc)}' +
+    '.c{min-height:44px;min-width:0;padding:0 2px;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:10px;box-shadow:none;text-align:center}' +
+    '.c.on{background:var(--acc);color:var(--ink)}.c.on::before,.c.off::before{content:"";flex:none;width:7px;height:7px;border-radius:50%}' +
+    '.c.on::before{background:#6b5a2c;box-shadow:0 0 0 2px rgba(255,255,255,.35)}.c.off{background:var(--raise);color:var(--sub)}.c.off::before{background:#57524a}' +
+    '.c.keep{background:none;color:var(--sub);box-shadow:inset 0 0 0 1px var(--line);font-size:13px}' +
+    '.c.ab{background:var(--surf);color:var(--text);box-shadow:inset 0 0 0 1px rgba(255,244,222,.10)}' +
+    '.c.two{background:none;color:var(--label);font-size:12px;line-height:1.1;box-shadow:inset 0 0 0 1px #3a3733}' +
+    '.c.add{background:none;color:var(--sub);border:1px dashed var(--line)}.c.add::after{content:" " attr(data-slot);white-space:pre}' +
+    '.ro .c.on{background:none;color:var(--text);box-shadow:inset 0 0 0 1px #8a8376}.ro .c.on::before{background:var(--acc);box-shadow:none}' +
+    '.ro .c.off{background:none;box-shadow:inset 0 0 0 1px #3a3733}.ro .c.ab{background:none}' +
+    '.dock{flex:none;position:relative;z-index:6;padding:8px var(--pad) calc(10px + env(safe-area-inset-bottom));background:#141312;box-shadow:0 -1px 0 rgba(255,244,222,.09)}' +
+    '.last{margin-bottom:6px;font-size:13px;line-height:1.35;color:var(--sub);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}.last b{color:var(--text);margin-right:4px}' +
+    '.acts{display:flex;gap:8px}.acts button{flex:1;min-width:0;min-height:52px;padding:0 6px}.acts .pri{flex:1.2}' +
+    '.veil{position:absolute;top:0;right:0;bottom:0;left:0;z-index:4;background:rgba(0,0,0,.55)}' +
+    '.sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:78%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:6px var(--pad) 18px;' +
+    'background:var(--sheet);border-radius:20px 20px 0 0;box-shadow:0 -1px 0 rgba(255,244,222,.14),0 -18px 40px rgba(0,0,0,.6)}' +
+    '.grab{width:40px;height:4px;border-radius:2px;margin:2px auto 4px;background:var(--label)}' +
+    '.bh{display:flex;align-items:center;gap:8px;padding:6px 0 8px;position:sticky;top:-6px;z-index:1;background:var(--sheet)}' +
+    '.bh h2{flex:1;min-width:0;font-size:22px;line-height:1.15;font-weight:800;overflow-wrap:anywhere}.bh h2 small{display:block;font-size:12px;font-weight:700;color:var(--label)}' +
+    '.sec{margin-top:14px}h3{margin:0 0 6px;font-size:13px;font-weight:800;color:var(--sub)}h3 span{font-weight:400;color:var(--label);margin-left:6px}#frr-pn>h3{margin-top:18px}' +
+    '.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.row3 button{padding:0 4px;font-size:15px}.row3 .dg{grid-column:3}' +
+    '.hint{margin-top:6px;font-size:13px;color:var(--sub)}.mu{margin:8px 0;color:var(--sub)}.wide{display:block;width:100%;min-height:52px;font-size:18px;margin-top:8px}.bh+.wide{margin-top:4px}' +
+    '.row{padding:8px 0;border-bottom:1px solid rgba(255,244,222,.06)}.rl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.rl b{font-size:16px}.gl{font-size:13px;color:var(--label)}' +
+    'output{margin-left:auto;font-size:19px;font-weight:800;color:#eadfc2;font-variant-numeric:tabular-nums}.nb{margin-left:auto;background:none;box-shadow:none;padding:0 0 0 12px;min-width:0}.nb output{margin:0}' +
+    '.row .seg{margin-top:6px}.rc{display:flex;align-items:center;gap:10px;margin-top:4px}.rc button{width:48px;padding:0;font-size:20px}.rc input{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--acc)}' +
+    '.row select{width:100%;margin-top:6px}.tg.on{background:var(--acc);color:var(--ink)}' +
+    '#frr-q{display:block;width:100%;min-height:46px;margin:0 0 10px;padding:9px 14px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:inherit;-webkit-appearance:none}' +
+    '.al{display:flex;flex-wrap:wrap;gap:8px}.al button{flex:1 1 140px;text-align:left}.slots{display:flex;flex-wrap:wrap;gap:8px}.slots button{min-width:60px}' +
+    '.slots button[aria-pressed=true]{background:var(--acc);color:var(--ink)}' +
+    '.log{padding:0;list-style:none}.log li{padding:6px 0;border-bottom:1px solid rgba(255,244,222,.06);font-size:14px;color:var(--sub);overflow-wrap:anywhere}.log li span{color:var(--label);margin-right:8px}' +
+    '.lnk{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;background:var(--raise);color:var(--text);font-weight:700;text-decoration:none}' +
+    '.ver{margin-top:14px;font-size:13px;color:var(--label)}' +
+    '@media (max-width:350px){#frr{--cw:58px;--pad:8px}h1{font-size:20px}.nn b{font-size:18px}.nm{font-size:14px}.c{font-size:13px;gap:3px}.row3 button{font-size:14px}.acts button{font-size:15px}.acts .pri{flex:1.4}}' +
     '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#d8c8a2;color:#1c170e;box-shadow:0 6px 20px rgba(0,0,0,.45)}';
 
   function mount() {
@@ -1116,41 +2728,43 @@
     host.style.cssText = 'all:initial';
     root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
     root.innerHTML = '<style>' + CSS + '</style><button type="button" id="frr-open" data-a="open" hidden>리모컨</button>' +
-      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" hidden><div class="hd"><b>Flex Rig 리모컨</b><button type="button" class="pri" data-a="save" hidden>저장</button><button type="button" data-a="reload">다시 읽기</button><button type="button" data-a="close">닫기</button></div>' +
-      '<p id="frr-st" role="status"></p><p id="frr-lk" hidden></p><p id="frr-sv" hidden></p>' +
+      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" hidden><div class="mid"><div class="scr"><header class="top"><div class="rl1"><h1 id="frr-rn">Flex Rig 리모컨</h1>' +
+      '<button type="button" class="ghost" data-a="menu" aria-haspopup="dialog">메뉴</button></div>' +
+      '<p class="stl"><span id="frr-chip" class="chip" hidden></span><span id="frr-cn" aria-hidden="true"></span><span id="frr-st" class="vh" role="status"></span></p>' +
       (/^\/api\/v1\/?$/.test(location.pathname) ? '' : '<p class="nt">공식 편집기 위 · 가벼운 주소가 빠름: <a href="' + LIGHT + '">headrushflexprime.local/api/v1</a></p>') +
-      '<div id="frr-ch"></div><div id="frr-sc" hidden></div><div id="frr-pn"><p class="mu">블록을 누르면 값이 나옵니다</p></div></div>';
+      '<div id="frr-lk" hidden></div></header><section id="frr-now" class="now" aria-label="지금 Scene" hidden></section><div id="frr-mode" class="mode" hidden></div>' +
+      '<div id="frr-grid" class="grid"><div id="frr-sc" class="hrow" hidden></div><div id="frr-ch"></div></div></div>' +
+      '<div id="frr-veil" class="veil" data-a="shut" hidden></div><section id="frr-sh" class="sheet" role="dialog" hidden><div class="grab"></div><div id="frr-pn"></div></section></div>' +
+      '<footer class="dock"><p id="frr-last" class="last"><b>방금</b> 아직 없음</p><div class="acts"><button type="button" data-a="reload" data-busy>다시 읽기</button>' +
+      '<button type="button" data-a="put" data-can="edit">블록 넣기</button><button type="button" class="pri" data-a="save" data-can="save" hidden>저장</button>' +
+      '<button type="button" class="pri" data-a="copy" data-can="copy" hidden>복사본 만들기</button></div></footer></div>';
     el.open = root.querySelector('#frr-open');
     el.frr = root.querySelector('#frr');
+    el.rn = root.querySelector('#frr-rn');
+    el.chip = root.querySelector('#frr-chip');
     el.st = root.querySelector('#frr-st');
+    el.cn = root.querySelector('#frr-cn');
+    el.now = root.querySelector('#frr-now');
+    el.mode = root.querySelector('#frr-mode');
+    el.grid = root.querySelector('#frr-grid');
+    el.scr = root.querySelector('.scr');
     el.ch = root.querySelector('#frr-ch');
     el.sc = root.querySelector('#frr-sc');
+    el.veil = root.querySelector('#frr-veil');
+    el.sh = root.querySelector('#frr-sh');
     el.pn = root.querySelector('#frr-pn');
     el.lk = root.querySelector('#frr-lk');
-    el.sv = root.querySelector('#frr-sv');
+    el.last = root.querySelector('#frr-last');
     el.save = root.querySelector('[data-a="save"]');
+    el.put = root.querySelector('[data-a="put"]');
+    el.copy = root.querySelector('[data-a="copy"]');
+    // results said on the status line (by any write or read) go to the result line and the log
+    if (typeof MutationObserver === 'function') new MutationObserver(heard).observe(el.st, { childList: true, characterData: true, subtree: true });
     root.addEventListener('click', function (ev) {
-      var t = ev.target.closest ? ev.target.closest('[data-slot],[data-scene],[data-add],[data-a]') : null, a, k, c = S.cur, m, r;
-      if (!t || t.disabled) return;
-      if (t.hasAttribute('data-slot')) return openSlot(+t.getAttribute('data-slot'));
-      if (t.hasAttribute('data-scene')) return openScene(+t.getAttribute('data-scene'));
-      if (t.hasAttribute('data-add')) return addBlock(S.sel, +t.getAttribute('data-add'));
-      a = t.getAttribute('data-a');
-      k = t.closest('[data-k]') && t.closest('[data-k]').getAttribute('data-k');
-      if (a === 'open') show();
-      else if (a === 'close') hide();
-      else if (a === 'reload') { if (!S.busy) load(drop() ? '다시 읽음 · 기다리던 값 안 보냄' : '다시 읽음'); }
-      else if (a === 'copy') copy();
-      else if (a === 'save') save();
-      else if (a === 'saveas') saveAs();
-      else if (a === 'on' && c) send('On', !c.v.On, true);
-      else if (a === 'tg' && c && k) send(k, !c.v[k], true);
-      else if (a === 'num' && k) numEntry(k);
-      else if (a === 'rm') removeBlock();
-      else if (a === 'fire') fire();
-      else if (a === 'sm' && (r = t.closest('[data-ss]')) && S.slots[+r.getAttribute('data-ss') - 1]) sceneSet(+r.getAttribute('data-ss'), +t.getAttribute('data-v'), r.getAttribute('data-ss') + ' ' + S.slots[+r.getAttribute('data-ss') - 1].name + ' ' + t.textContent);
-      else if (a === 'ab') sceneSet(0, +t.getAttribute('data-v'), '앰프 ' + t.textContent);
-      else if ((a === 'up' || a === 'dn') && c && k && (m = c.meta[k])) send(k, step(m, c.v[k], a === 'up' ? 1 : -1), true);
+      var t = ev.target.closest ? ev.target.closest('[data-slot],[data-scene],[data-add],[data-a]') : null,
+        a = t && (t.hasAttribute('data-slot') ? 'slot' : t.hasAttribute('data-scene') ? 'scene' : t.hasAttribute('data-add') ? 'add' : t.getAttribute('data-a'));
+      if (!t || t.disabled || !a || !ACT.hasOwnProperty(a)) return;
+      ACT[a](t, ev);
     });
     function onInput(ev) {
       var t = ev.target, r = t.closest && t.closest('[data-k]'), k = r && r.getAttribute('data-k'), c = S.cur;
@@ -1188,8 +2802,9 @@
     return load();
   }
   function hide() {
-    // what still waits to go out is not sent once the remote is closed
+    // what still waits to go out is not sent once the remote is closed; a batch or a move stops before its next key
     drop();
+    S.off++;
     S.shown = false;
     el.frr.hidden = true;
     el.open.hidden = false;
@@ -1197,7 +2812,7 @@
   }
   function button() { mount(); el.open.hidden = false; }
 
-  window.__flexrigRemote = { version: RV, show: show, hide: hide, api: api, toDisp: toDisp, toNorm: toNorm, fmt: fmt };
+  window.__flexrigRemote = { version: RV, show: show, hide: hide, api: api, toDisp: toDisp, toNorm: toNorm, fmt: fmt, canDo: canDo };
   if (OPEN || /^\/api\/v1\/?$/.test(location.pathname)) show();
   else if (!/^\/(files|api)\//.test(location.pathname)) button();
 })();

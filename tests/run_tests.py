@@ -18,7 +18,8 @@ T9  no sentence dash in project text (v0.6.2, build.py dash_hits: colon or comma
 T10 feature inventory (v0.23.2, data/features.json): a row naming a test that tests/test_web.py does not define
     (def name( at the top level), an unknown status, a repeated or malformed ID stops the build; the 25 doc
     table has one row per feature. v0.24.1: a helper (ok, go, main) or a test named twice in a row stops it too,
-    and a file whose top level is not an object gives an error line, not a traceback
+    and a file whose top level is not an object gives an error line, not a traceback. v0.25.0: a top-level function of
+    tests/test_web.py (a test or a helper) defined twice stops it
 
 None of these touch the hardware: passing them is not HARDWARE VERIFIED.
 Usage: python3 tests/run_tests.py [--skip-web]
@@ -480,6 +481,26 @@ def t10():
     run("the same test twice in one row", [dict(row, tests=["w1", "w12", "w1"])], "'w1' twice")
     run("a top-level list instead of the object", None, "top level is a list", roots=[[row]])
     run("a top-level text, number or null", None, "top level is", roots=["flexrig-features/1", 42, None])
+    # v0.25.0 (GPT review v0.4.0 W38): a test function defined twice in tests/test_web.py runs only as its last
+    # definition, so the first one's checks are lost without a word; the build refuses it
+    D = dict(D0)
+    D["testDefs"] = list(D0.get("testDefs") or []) + ["w1"]
+    errors = []
+    B.cross_check(D, errors)
+    hit = [e for e in errors if "w1" in e and "twice" in e]
+    record("T10", "a test function defined twice is a build error", len(hit) == 1, (hit or errors or ["no error: the build accepts it"])[0][:110])
+    # v0.25.0 review: a top-level helper defined twice (a second "def go(" at the end of the file) is refused as well,
+    # not only a w-name; the names come from the file's text as the build reads it
+    errors = []
+    try:
+        src = open(os.path.join(ROOT, "tests", "test_web.py"), encoding="utf-8").read()
+        D = dict(D0)
+        D["testDefs"] = B.test_defs(src + "\n\ndef go(page, h):\n    pass\n")
+        B.cross_check(D, errors)
+    except Exception as e:  # noqa: BLE001 - the case under test
+        errors.append("traceback %s: %s" % (type(e).__name__, e))
+    hit = [e for e in errors if e.startswith("tests/test_web.py: go defined twice")]
+    record("T10", "a top-level helper defined twice is a build error (go)", len(hit) == 1 and len(errors) == 1, (hit or errors or ["no error: the build accepts it"])[0][:110])
     errors = []
     B.cross_check(D0, errors)
     feats = (D0.get("features") or {}).get("features") or []

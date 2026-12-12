@@ -54,6 +54,7 @@ CODES = {
     "E-EVIDENCE": ("SCHEMA", "HARDWARE VERIFIED declared without evidence"),
     "E-VARIANT": ("SCHEMA", "variant section malformed"),
     "E-SETTING": ("SCHEMA", "settings entry malformed"),
+    "E-IO": ("SCHEMA", "io entry given twice, or outside its official range or unit"),
     "E-SCENE-TYPE": ("SCHEMA", "scene is not an object of slot -> O/X/-"),
     "E-SCENE-NAME": ("SCHEMA", "scene name does not start with A1..A3 / B1..B3"),
     "E-SCENE-POS": ("SCHEMA", "two scenes on the same footswitch position"),
@@ -512,9 +513,16 @@ def check_settings(sts, tag, spec, pspecs, dbl, r):
             r.add("W-SETTING-KEY", "%s: key %r not in the community catalog" % (stag, st["key"]))
 
 
+# Official ranges of the In and Out screens (S01, 07 doc 5; the web virtual device's faders use the same).
+IO_RANGE = {"input": {"Input Gain": (-60, 12, "dB"), "Gate Thrsh": (-120, 0, "dB"), "Gate": (1, 3000, "ms"), "Noise Filt": (-120, -60, "dB")},
+            "output": {"Rig Vol": (-60, 36, "dB"), "Rig Width": (0, 100, "%")}}
+
+
 def check_io(io, r):
-    # Shape only. The web writer (rigPlan, v0.24.1 V07) is stricter on purpose: an io.output entry is never written
-    # to the input node (hand list), and Input Gain / Gate Thrsh must be numbers; no range check on either side.
+    # The web writer (rigPlan) puts only io.input Input Gain and Gate Thrsh in the file; an io.output entry is never
+    # written to the input node (hand list). v0.25.0 (GPT review v0.4.0 V09/V12), kept in step with it: a label given
+    # twice on one side (Input Gain 1 and 3: the writer kept the last) and a value outside its official range or unit
+    # are errors. Shape: io.inputs and other keys E-TOP-TYPE (V10), a value left out E-SETTING (V11).
     if io is None:
         return
     if not isinstance(io, dict) or any(k not in ("input", "output") or not isinstance(v, list) for k, v in io.items()):
@@ -522,6 +530,20 @@ def check_io(io, r):
         return
     for k, v in io.items():
         check_settings(v, "io." + k, None, {}, None, r)
+        seen = {}
+        for i, st in enumerate(v):
+            if not isinstance(st, dict) or not isinstance(st.get("label"), str):
+                continue
+            seen.setdefault(st["label"], []).append(i)
+            rg, val, unit = IO_RANGE[k].get(st["label"]), st.get("value"), st.get("unit")
+            if rg and st.get("kind") != "default" and is_num(val):
+                if unit is not None and str(unit).lower() != rg[2].lower():
+                    r.add("E-IO", "io.%s settings[%d] %s: unit %r, the device shows %s" % (k, i, st["label"], unit, rg[2]))
+                elif not rg[0] <= val <= rg[1]:
+                    r.add("E-IO", "io.%s settings[%d] %s = %r: outside %s..%s %s (S01)" % (k, i, st["label"], val, rg[0], rg[1], rg[2]))
+        for lb, at in seen.items():
+            if len(at) > 1:
+                r.add("E-IO", "io.%s %r given %d times (settings %s): keep one" % (k, lb, len(at), ", ".join(map(str, at))))
 
 
 def check_scenes(d, blocks, slots, split, r):

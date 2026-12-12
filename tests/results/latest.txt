@@ -1,11 +1,11 @@
-# run_tests v0.24.1 log
-- time (UTC): 2026-12-12 05:38:44
+# run_tests v0.25.0 log
+- time (UTC): 2026-12-12 16:55:20
 - python: 3.13.18 on Linux-6.18.44-fc-v1607-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 69 generated in a temporary folder
-- web/index.html sha256: 397265af7f86ed41acf9dbc624e9c7d921d97153b76e39bb1a05259d70960fbd (2752005 bytes)
-- sources sha256: 2e31195162f8b125 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: 7a29ba4
+- web/index.html sha256: e9839e06111f108278fb055b0c65968df101b074808b271d2aa8e2f9ac031816 (2783308 bytes)
+- sources sha256: 3c369189d6b4398a (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
+- git HEAD: 01680db + uncommitted changes
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -116,10 +116,10 @@ T5 R12 split path without path switch                         PASS  exit=1 expec
 T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
 
 ## T6 build --check (generated files and cross-references)
-   # build v0.24.1
-   - rigs 10, songs 10, checks 86, troubles 35, tutorials 24, models 380
+   # build v0.25.0
+   - rigs 10, songs 10, checks 88, troubles 35, tutorials 24, models 380
    - generated regions 45, outputs 16, stale 0
-   - web/index.html 2752005 bytes
+   - web/index.html 2783308 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -144,20 +144,22 @@ T10 a top-level helper is not a test (ok, go, main)            PASS  features.js
 T10 the same test twice in one row                             PASS  features.json F-Z01: field tests names 'w1' twice
 T10 a top-level list instead of the object                     PASS  features.json: top level is a list, expected an object {"schema": "flexrig-features/1", "features": [rows]}
 T10 a top-level text, number or null                           PASS  features.json: top level is a text, expected an object {"schema": "flexrig-features/1", "features": [rows]}
-T10 data/features.json passes the build checks (14 rows)       PASS
-T10 25 doc feature table: one row per feature                  PASS  doc 14 rows, data 14
+T10 a test function defined twice is a build error             PASS  tests/test_web.py: w1 defined twice (only the last definition is used, the first one is lost)
+T10 a top-level helper defined twice is a build error (go)     PASS  tests/test_web.py: go defined twice (only the last definition is used, the first one is lost)
+T10 data/features.json passes the build checks (18 rows)       PASS
+T10 25 doc feature table: one row per feature                  PASS  doc 18 rows, data 18
 
 ## T7 web page in a headless browser
    ## chromium 158.0.8127.36
      W1 checked 465 block states
-     W9 checked 388 distinct link targets
-     chromium: 3817 assertions
+     W9 checked 390 distinct link targets
+     chromium: 4262 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
    
    engines: chromium
    
-   3817 assertions, 0 failed
+   4262 assertions, 0 failed
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
-- 105 checks, 105 PASS, 0 FAIL
+- 107 checks, 107 PASS, 0 FAIL
