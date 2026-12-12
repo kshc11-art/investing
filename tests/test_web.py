@@ -3504,7 +3504,9 @@ def w30_u01(browser, kw):
     global settings (ui.devg) stay with the virtual device; someone who had changed them is told once on the stage."""
     old = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {"devg": "P|B|T|1|0"}, "perf": {}, "prac": {}, "ts": {}}
     ctx = browser.new_context(**kw)
-    ctx.add_init_script("try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('flexrig.v3', %s)}}catch(e){}" % json.dumps(json.dumps(old)))
+    # v0.25.0: seeded only while no record exists (on a file:// page sessionStorage did not keep the guard across the
+    # reload below, so the old record came back and the once-only note showed again)
+    ctx.add_init_script("try{if(!localStorage.getItem('flexrig.v3')){localStorage.setItem('flexrig.v3', %s)}}catch(e){}" % json.dumps(json.dumps(old)))
     page = ctx.new_page()
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
@@ -9358,6 +9360,7 @@ def main():
             w32_review(browser, kw)
             w37_gpt3(browser, kw)
             w40_remote(browser, kw)
+            w40_gpt4(browser, kw)
             w38_gpt3(browser, kw)
             w38_save_review(browser, kw)
             w38_gpt4(browser, kw)
