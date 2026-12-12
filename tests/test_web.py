@@ -2569,6 +2569,49 @@ def w19_origin(browser, kw):
     ctx.close()
 
 
+def w19_review(browser, kw):
+    """v0.24.1 final review (TAB): a short pickup bar (one 16th, 0.125 s) keeps the bar timeline; a stored transcription
+    whose timeline is not used says so when it opens again (not only on import); a grid origin past the song's end
+    does not refuse a file whose bar timeline is used (the origin is not read then)."""
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)[:200]))
+    page.goto(URL)
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    note = "마디별 시각을 쓰지 않음"
+
+    def put(d, name):
+        page.set_input_files("#tpjson", files=[{"name": name, "mimeType": "application/json", "buffer": json.dumps(d).encode()}])
+        page.wait_for_timeout(700)
+        return page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+
+    d = tab_sample()
+    d["measure_start_seconds"] = [0, 0.125] + [0.125 + 2 * i for i in range(1, len(d["tracks"][list(d["tracks"])[0]]) - 1)]
+    msg = put(d, "pickup.json")
+    ok(note not in msg and page.locator(".tp-m").count() > 0, "W19 review a 0.125 s pickup bar keeps the bar timeline (%r)" % msg[:120])
+    # a bar of 0.1 s in the middle: the timeline is not used, said on import and again when the stored file opens
+    d = tab_sample()
+    n = len(d["tracks"][list(d["tracks"])[0]])
+    d["measure_start_seconds"] = [2 * i for i in range(3)] + [4.1] + [4.1 + 2 * i for i in range(1, n - 3)]
+    msg = put(d, "short.json")
+    ok(note in msg, "W19 review a 0.1 s middle bar: the note on import (%r)" % msg[:120])
+    go(page, "#tab--LEMON")
+    page.wait_for_timeout(400)
+    go(page, "#tab--YOU")
+    page.wait_for_timeout(900)
+    ok(note in page.inner_text("#tpmsg"), "W19 review the stored file says it again when it opens (%r)" % page.inner_text("#tpmsg")[:120])
+    # a grid origin past the end with a usable bar timeline: loads (the origin is not used)
+    d = tab_sample()
+    d["measure_start_seconds"] = [2 * i for i in range(n)]
+    d["original_audio_review"] = {"grid_origin_seconds_approx": -100}
+    msg = put(d, "tlorigin.json")
+    ok("곡 끝" not in msg and page.locator(".tp-m").count() > 0, "W19 review a bar timeline wins over a bad grid origin (%r)" % msg[:120])
+    ok(not errs, "W19 review page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w20(browser, kw):
     """v0.11.0 practice integration: Scene line from the rig's song sections, A-B loop from the settings, timeline strip
     (bars without a song file, waveform with one), tap the strip to go there."""
@@ -4547,6 +4590,37 @@ class SafariLike:
 
 TONE_BANDS = [80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000]
 _TONE = {}
+
+
+def w32_review(browser, kw):
+    """v0.24.1 final review (AI tones): a tone saved before the stricter checks (here HYSTERIA's design with a Classic
+    pedal on its auto-engage wah) cannot make a .rig now; its page gives the text to send back to the AI (the problems
+    and the design) with a copy button, and the saved list marks it. The request names offPos and offDelay_ms as
+    needed for an auto-engage pedal."""
+    R = rigs()
+    d = json.loads(json.dumps(R["HYSTERIA"]))
+    d["expression"]["mode"] = "Classic"
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)[:200]))
+    page.goto(URL)
+    page.evaluate("t => { localStorage.setItem('flexrig.aitones', JSON.stringify([t])); }",
+                  {"id": "Tcls", "name": "OLD WAH", "t": "2026-12-10T00:00", "d": d})
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#ai--Tcls")
+    v = page.inner_text("#view")
+    fix = page.input_value("#aifix") if page.locator("#aifix").count() else ""
+    ok(page.locator("[data-rigsave]").is_disabled() and "Auto-Engage" in fix and '"rig"' in fix and page.locator("[data-aifix]").count() == 1,
+       "W32 review an old tone that fails the stricter checks gives the text to send back with its design (%r)" % fix[:140])
+    go(page, "#ai")
+    card = page.locator('#view a[href="#ai--Tcls"]')
+    ok(card.count() == 1 and "고칠 것" in card.inner_text(), "W32 review the saved list marks the tone (%r)" % (card.inner_text() if card.count() else ""))
+    req = page.input_value("#aireq") if page.locator("#aireq").count() else ""
+    ok("offPos" in req and "offDelay_ms" in req and "필수" in req, "W32 review the request says offPos and offDelay_ms are needed")
+    ok(not errs, "W32 review page errors: %s" % errs[:3])
+    ctx.close()
 
 
 def tone_wav(name, gains_db, secs=5.0, rate=22050, seed=1):
@@ -7813,6 +7887,106 @@ def w38_gpt3(browser, kw):
     ctx.close()
 
 
+def w38_review(browser, kw):
+    """v0.24.1 final review of the remote: a value dropped while 저장 waits (닫기, or the slot's block changed on a read)
+    keeps the save from going out; a read started before a save cannot reopen writing after the save's confirm read
+    failed; an empty rig name reads as a read-only screen (a missing name is still a failed read). Mock device only."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    stx = lambda page: page.evaluate("() => %s.querySelector('#frr-st').textContent" % SH)
+    tst = lambda: dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON", "TST-B"])
+
+    def opened(st, slot=2, wait=True):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx, wait=wait)
+        if slot and wait:
+            page.locator("#frr [data-slot='%d']" % slot).click()
+            page.wait_for_selector("#frr [data-k]", timeout=5000)
+            page.wait_for_timeout(100)
+        return ctx, page, errs
+
+    def until(page, fn, n=60):
+        for _ in range(n):
+            if fn():
+                return True
+            page.wait_for_timeout(50)
+        return bool(fn())
+
+    def hold_first(page, st):
+        st["hold_put"] = True
+        dev_set(page, "GainA", 200)
+        until(page, lambda: st.get("held"), 40)
+        dev_set(page, "GainA", 800, True)
+        page.wait_for_timeout(200)
+        return bool(st.get("held"))
+
+    def answer(st):
+        held = st.pop("held", [])
+        st["hold_put"] = False
+        for r in held:
+            st["_handle"](r)
+
+    def save(page):
+        page.once("dialog", lambda d: d.accept())
+        page.locator("#frr [data-a='save']").click()
+
+    saves = lambda st: [m for m, a in dev_methods(st) if m == "saveRig"]
+    # A: 20 on the way, 80 waiting, 저장, then 닫기 drops 80: the save does not go out
+    st = tst()
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    save(page)
+    page.wait_for_timeout(200)
+    page.locator("#frr [data-a='close']").click()
+    page.wait_for_timeout(100)
+    answer(st)
+    page.wait_for_timeout(1200)
+    ok(held and not saves(st), "W38 review A 닫기 drops a waiting value while 저장 waits: no saveRig (%r)" % dev_methods(st))
+    ok(not errs, "W38 review A page errors: %s" % errs[:3])
+    ctx.close()
+    # B: the same, but the slot's block changes and the page comes back (a read drops 80): no saveRig, the line says so
+    st = tst()
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    save(page)
+    page.wait_for_timeout(200)
+    st["chain"][1] = 8
+    dev_make(st, 2)
+    page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_timeout(600)
+    answer(st)
+    page.wait_for_timeout(1200)
+    ok(held and not saves(st) and "저장함" not in stx(page), "W38 review B a value dropped by a read while 저장 waits: no saveRig, no 저장함 (%r, %r)" % (dev_methods(st), stx(page)))
+    ok(not errs, "W38 review B page errors: %s" % errs[:3])
+    ctx.close()
+    # C: a screen read held from before the save answers after the save's confirm read failed: writing stays stopped
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["hold_get"] = r"^/Evil/Gui$"
+    page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+    until(page, lambda: st.get("held_get"))
+    st["on_save"] = lambda s: s.__setitem__("fail_get", r"^/Evil/API/Rigs$")
+    save(page)
+    page.wait_for_timeout(900)
+    m1 = stx(page)
+    for r in st.pop("held_get", []):
+        r.fulfill(status=200, content_type="application/json", body=json.dumps(st["gui"]))
+    page.wait_for_timeout(600)
+    ok("확인 읽기 실패" in m1 and not page.locator("#frr [data-a='save']").is_visible() and "읽기" in stx(page),
+       "W38 review C an older read does not reopen writing after a failed confirm read (%r -> %r, 저장 %s)" % (m1, stx(page), page.locator("#frr [data-a='save']").is_visible()))
+    ok(not errs, "W38 review C page errors: %s" % errs[:3])
+    ctx.close()
+    # E: an empty rig name (an unsaved rig on the unit, maybe) reads as a read-only screen, not a failed read
+    st = dev_state(rig="LEMON", names=["LEMON"])
+    st["rigs"]["loadedName"] = ""
+    ctx, page, errs = opened(st, slot=0, wait=False)
+    page.wait_for_timeout(1500)
+    ok(page.locator("#frr [data-slot]").count() == 14 and "읽기 실패" not in stx(page) and not page.locator("#frr [data-a='save']").is_visible(),
+       "W38 review E an empty rig name reads, read only (%r, slots %d)" % (stx(page), page.locator("#frr [data-slot]").count()))
+    ok(not errs, "W38 review E page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w39_num(browser, kw):
     """v0.23.1 (GPT review round 2): the tone card's number format keeps the minus sign between -1 and 0 and prints
     it as the app's minus sign (a correlation of -0.5 read as 0.50 before)."""
@@ -8389,10 +8563,13 @@ def main():
             # v0.24.1 (GPT review v0.3.0)
             w19_gpt3(browser, kw)
             w19_origin(browser, kw)
+            w19_review(browser, kw)
             w32_gpt3(browser, kw)
+            w32_review(browser, kw)
             w37_gpt3(browser, kw)
             w40_remote(browser, kw)
             w38_gpt3(browser, kw)
+            w38_review(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
