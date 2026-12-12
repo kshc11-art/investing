@@ -1527,6 +1527,227 @@
   function stepKey(t, dir) { var c = S.cur, k = keyOf(t), m = c && k && c.meta[k]; if (m) send(k, step(m, c.v[k], dir), true); }
 
   // ---- [T1] Scene 맞추기·복사·자리 바꾸기 (T1 only): sceneBatch rowAll sceneCopy sceneSwap abAll; ACT.cellAll, VIEW.sceneCopy, VIEW.blockAll
+  // v0.25.0 T1 (plan v0.25.0 A 묶음 쓰기, D T1): many scene keys as one action through the scene write path there is
+  // (fresh, gate, api.fs and its allow-list fsOk), no new kind of write. Only Scene<n>_<i>_Mode and SceneDoubleSwitch<n>
+  // of one-state scenes; never UserFootSwitchText (names), ModeNew, colours or Scene<n>Slot<k>Preset (preset recall).
+  // sceneBatch(words, plan): S.busy while it runs (저장, value writes, other scene and chain writes do not go out), the
+  // chain, the FootSwitch and then the rig read again (a chain that changed since the screen: nothing sent, read again);
+  // plan(fs, c) gives the keys from that read: { items: [{ key, v, slot (0 = amp side), what }], skip: [words] } or
+  // { no: why }. A key already at its value is not sent; the others go one per request, each after a rig read of the
+  // rig the batch started on (gate). The first failure, a rig change or a newer read of the screen stops it ('<n>개
+  // 보낸 뒤 멈춤', the screen read again); at the end the FootSwitch is read back and every key compared ('<n>개 가운데
+  // <m>개 맞음', or '읽은 값 다름' with the keys).
+  function sceneBatch(words, plan) {
+    var name = S.rigs && S.rigs.loadedName, k0 = rigKey(S.rigs), items = [], todo = [], skip = [], sent = 0, out = false, nope = 0, put = false;
+    if (S.busy || !canWrite() || !S.scn || !S.scn.ok) return;
+    S.busy = true;
+    status('읽는 중 · ' + words);
+    function bad(m) { var x = new Error(m); x.status = -1; return x; }
+    // one key after a rig read; the line says how far it is ('… 중' first: not a result for the log)
+    function next(i) {
+      if (i >= todo.length) return null;
+      status('보내는 중 · ' + (i + 1) + '/' + todo.length + ' · ' + words);
+      return gate(false, k0).then(function () {
+        var b = {};
+        b[todo[i].key] = todo[i].v;
+        put = true;
+        return api.fs(b);
+      }).then(function () {
+        put = false;
+        sent++;
+        // the device took it: the reminder to save holds even if a read after it fails
+        S.sdirty = name;
+        return next(i + 1);
+      });
+    }
+    track(fresh(name, true).then(function (f) {
+      var c = scenesOf(f.fs, f.sl), p, i, b;
+      if (!c || !c.ok) throw bad('scene');
+      if (keep(f.sl)) throw bad('slot');
+      S.fs = f.fs;
+      S.scn = c;
+      p = plan(f.fs, c) || { no: '보낼 키 없음' };
+      if (p.no) throw sayErr(p.no);
+      items = p.items;
+      skip = p.skip || [];
+      for (i = 0; i < items.length; i++) {
+        b = {};
+        b[items[i].key] = items[i].v;
+        if (f.fs[items[i].key] === items[i].v) continue;
+        if (fsOk(b)) todo.push(items[i]);
+        else nope++;
+      }
+      return next(0);
+    })).then(function () {
+      out = true;
+      return sent ? api.get(FS) : S.fs;
+    }).then(function (fs) {
+      var i, got, m = 0, diff = [];
+      S.busy = false;
+      if (!fs || typeof fs !== 'object') return unread();
+      S.fs = fs;
+      S.scn = scenesOf(S.fs, S.slots);
+      for (i = 0; i < items.length; i++) {
+        got = fs[items[i].key];
+        if (got === items[i].v) m++;
+        else diff.push(items[i].what + ' ' + stateName(items[i].slot, items[i].v) + ' 보냄, 읽음 ' + stateName(items[i].slot, got));
+      }
+      relock();
+      say(words + ': ' + (sent ? sent + '개 보냄' : '이미 같음 · 보낸 것 없음') + (nope ? ' · 쓸 수 없는 키 ' + nope + '개 안 보냄' : '') +
+        (diff.length ? ' · 읽은 값 다름 (' + diff.slice(0, 3).join(' · ') + (diff.length > 3 ? ' 외 ' + (diff.length - 3) + '개' : '') + ')' : '') +
+        (sent || diff.length ? ' · ' + items.length + '개 가운데 ' + m + '개 맞음' : '') + (skip.length ? ' · ' + skip.join(' · ') : ''));
+    }, function (e) {
+      S.busy = false;
+      if (out) return unread();
+      stop(e);
+    });
+    function unread() { relock(); say(words + ': ' + sent + '개 보냄 · 확인 읽기 실패 (다시 읽기)'); }
+    function stop(e) {
+      var pre = words + ': ' + (sent ? sent + '개 보낸 뒤 멈춤' : '보내기 전에 멈춤');
+      S.wf++;
+      // a key whose write timed out may still have reached the device
+      if (put && e && e.status === 0 && S.rigs && S.rigs.loadedName === name) S.sdirty = name;
+      if (!sent && e && (e.message === 'slot' || e.message === 'scene')) {
+        load().then(function (ok) { if (ok) status(words + ': ' + (e.message === 'slot' ? '칸이' : 'Scene 스위치가') + ' 바뀌어 쓰지 않음 · 다시 읽음'); });
+        return;
+      }
+      if (!sent && e && e.say) { relock(); status(words + ': ' + e.message); return; }
+      // another rig (name or id), or a read of the screen started meanwhile: that read is on the way and says so
+      if (e && (e.changed || e.old)) { S.lp.then(function () { say(pre); }); return; }
+      load().then(function () { say(pre + ' · ' + (!e ? '' : e.status === 0 ? '기기 응답 없음' : e.status > 0 ? '기기 응답 오류 ' + e.status : e.lock ? '쓰기 멈춤' : '허용 안 된 키') + ' · 다시 읽음'); });
+    }
+  }
+  // a preset the scene recalls in slot k ('' none): Scene<n>Slot<k>Preset is read, never written
+  function presetOf(fs, n, k) { var p = fs['Scene' + n + 'Slot' + k + 'Preset']; return p == null || p === '' || /^no preset$/i.test(String(p)) ? '' : String(p); }
+  // why scene y cannot take scene x's states ('' when it can): a two-state scene, or a preset recall that differs
+  function cpWhy(fs, x, y) {
+    var k;
+    if (y.two) return y.short + ': 두 상태 Scene이라 받을 수 없음';
+    for (k = 1; k <= 14; k++) if (presetOf(fs, x.n, k) !== presetOf(fs, y.n, k)) return y.short + ': 프리셋 불러오기가 달라 복사·자리 바꾸기 막음 (' + k + '번 칸)';
+    return '';
+  }
+  function slotWord(i) { var s = S.slots[i - 1]; return i + ' ' + (!s || s.empty ? '빈 칸' : s.name); }
+  // scene y's keys set to scene n's states: the 14 slot keys (empty slots too: a block put in later follows them) and
+  // the amp side, where n holds a state and y has the key
+  function cpKeys(fs, c, n, y) {
+    var out = [], i, kf, kt, v;
+    for (i = 0; i < 14; i++) {
+      kf = 'Scene' + n + '_' + (i + c.base) + '_Mode';
+      kt = 'Scene' + y.n + '_' + (i + c.base) + '_Mode';
+      v = fs[kf];
+      if ((v === 0 || v === 1 || v === 2) && fs.hasOwnProperty(kt)) out.push({ key: kt, v: v, slot: i + 1, what: y.short + ' ' + slotWord(i + 1) });
+    }
+    v = fs['SceneDoubleSwitch' + n];
+    if ((v === 0 || v === 1 || v === 2) && fs.hasOwnProperty('SceneDoubleSwitch' + y.n)) out.push({ key: 'SceneDoubleSwitch' + y.n, v: v, slot: 0, what: y.short + ' 앰프' });
+    return out;
+  }
+  // one slot (or, slot 0, the amp side) set to v in every one-state scene; two-state scenes are skipped and named
+  function rowAll(slot, v) {
+    var s = S.slots[slot - 1];
+    if (!s || s.empty || s.unknown) return;
+    sceneBatch('모든 Scene ' + slot + ' ' + s.name + ' ' + modeName(v), function (fs, c) { return rowKeys(fs, c, function (x) { return 'Scene' + x.n + '_' + (slot - 1 + c.base) + '_Mode'; }, slot, v); });
+  }
+  function abAll(v) {
+    sceneBatch('모든 Scene 앰프 ' + stateName(0, v), function (fs, c) { return rowKeys(fs, c, function (x) { return 'SceneDoubleSwitch' + x.n; }, 0, v); });
+  }
+  function rowKeys(fs, c, keyOf, slot, v) {
+    var out = [], two = [], none = [], i, x, k;
+    for (i = 0; i < c.list.length; i++) {
+      x = c.list[i];
+      k = keyOf(x);
+      if (x.two) two.push(x.short);
+      else if (fs.hasOwnProperty(k)) out.push({ key: k, v: v, slot: slot, what: x.short + ' ' + (slot ? slotWord(slot) : '앰프') });
+      else none.push(x.short);
+    }
+    if (!out.length) return { no: '바꿀 수 있는 Scene 없음' + (two.length ? ' (두 상태: ' + two.join(', ') + ')' : '') };
+    return { items: out, skip: (two.length ? ['두 상태 Scene 건너뜀: ' + two.join(', ')] : []).concat(none.length ? [(slot ? '칸 키 없음: ' : '앰프 A/B 없음: ') + none.join(', ')] : []) };
+  }
+  // scene src's slot states and amp side to scene 'to' (a number) or to every other one-state scene ('all') whose preset
+  // recall matches; the names, colours and presets stay
+  function sceneCopy(src, to) {
+    var a = sceneBy(src), b = to === 'all' ? null : sceneBy(to), words;
+    if (S.busy || !canWrite() || !a || a.two || (to !== 'all' && (!b || b.n === src))) return;
+    words = a.label + ' → ' + (b ? b.label : '모든 Scene') + ' 복사';
+    if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀 · 이름(스위치 글자)·색·프리셋 불러오기는 그대로 · 저장해야 기기에 남음')) return;
+    sceneBatch(words, function (fs, c) {
+      var x = sceneBy(src, c), out = [], skip = [], i, y, why, n = 0;
+      if (!x || x.two) return { no: x ? '두 상태 Scene이 되어 복사 안 함' : 'Scene 스위치가 바뀌어 복사 안 함' };
+      for (i = 0; i < c.list.length; i++) {
+        y = c.list[i];
+        if (y.n === src || (b && y.n !== b.n)) continue;
+        why = cpWhy(fs, x, y);
+        if (why) { skip.push(why); continue; }
+        out = out.concat(cpKeys(fs, c, src, y));
+        n++;
+      }
+      if (!n) return { no: skip.join(' · ') || '받을 Scene 없음' };
+      return { items: out, skip: skip };
+    });
+  }
+  // two scenes trade their slot states and amp sides (both sides' keys, slot by slot); the switch names stay
+  function sceneSwap(n1, n2) {
+    var a = sceneBy(n1), b = sceneBy(n2), words;
+    if (S.busy || !canWrite() || !a || !b || a.two || b.two || n1 === n2) return;
+    words = a.label + ' ↔ ' + b.label + ' 자리 바꾸기';
+    if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 그대로라 기기에서 바꿈 · 저장해야 기기에 남음')) return;
+    sceneBatch(words, function (fs, c) {
+      var x = sceneBy(n1, c), y = sceneBy(n2, c), out = [], i, ka, kb, va, vb, why;
+      if (!x || !y) return { no: 'Scene 스위치가 바뀌어 바꾸지 않음' };
+      why = cpWhy(fs, x, y) || cpWhy(fs, y, x);
+      if (why) return { no: why };
+      for (i = 0; i <= 14; i++) {
+        ka = i < 14 ? 'Scene' + n1 + '_' + (i + c.base) + '_Mode' : 'SceneDoubleSwitch' + n1;
+        kb = i < 14 ? 'Scene' + n2 + '_' + (i + c.base) + '_Mode' : 'SceneDoubleSwitch' + n2;
+        va = fs[ka];
+        vb = fs[kb];
+        if (!(va === 0 || va === 1 || va === 2) || !(vb === 0 || vb === 1 || vb === 2)) continue;
+        out.push({ key: ka, v: vb, slot: i < 14 ? i + 1 : 0, what: x.short + ' ' + (i < 14 ? slotWord(i + 1) : '앰프') });
+        out.push({ key: kb, v: va, slot: i < 14 ? i + 1 : 0, what: y.short + ' ' + (i < 14 ? slotWord(i + 1) : '앰프') });
+      }
+      return { items: out };
+    });
+  }
+  // the grid's cell under 모든 Scene: the row (or the amp row) takes the value this cell would take
+  ACT.cellAll = function (t, p) { if (p.slot) rowAll(p.slot, p.v); else abAll(p.v); };
+  ACT.rowall = function (t) { if (S.cur && S.cur.s) rowAll(S.cur.s.n, +t.getAttribute('data-v')); };
+  ACT.sccopy = function (t) { var v = t.getAttribute('data-v'); sceneCopy(S.view, v === 'all' ? 'all' : +v); };
+  ACT.scswap = function (t) { sceneSwap(S.view, +t.getAttribute('data-v')); };
+  // the block sheet's Scene 상태: 모든 Scene 켬 / 끔 / 그대로 (the state every one-state scene shares is pressed)
+  VIEW.blockAll = function (s) {
+    var c = S.scn, one = 0, two = [], m = null, same = true, i, x, v;
+    if (!canDo('edit') || !c || !c.ok || !s || s.empty || s.unknown) return '';
+    for (i = 0; i < c.list.length; i++) {
+      x = c.list[i];
+      if (x.two) { two.push(x.short); continue; }
+      v = modeAt(x.n, s.n);
+      if (!one++) m = v;
+      else if (v !== m) same = false;
+    }
+    if (!one) return '<p class="hint">한 상태 Scene이 없어 모든 Scene 맞추기 없음 · 기기에서</p>';
+    return '<div class="row" data-all><div class="rl"><b>모든 Scene</b><span class="gl">' + one + '개 Scene 한 번에</span></div>' +
+      seg('rowall', same ? m : -1, [[1, '켬'], [2, '끔'], [0, '그대로']], true) + '</div>' + (two.length ? '<p class="hint">두 상태 Scene은 건너뜀: ' + two.join(', ') + '</p>' : '');
+  };
+  // the scene sheet: 켬·끔 복사 (another scene, 모든 Scene) and 자리 바꾸기; a scene that cannot take them has no button
+  // and says why
+  VIEW.sceneCopy = function (x) {
+    var c = S.scn, cp = '', sw = '', no = [], n = 0, i, y, why, d = S.busy ? ' disabled' : '';
+    if (!canDo('edit') || !c || !c.ok || !x || x.two || c.list.length < 2) return '';
+    for (i = 0; i < c.list.length; i++) {
+      y = c.list[i];
+      if (y.n === x.n) continue;
+      why = cpWhy(S.fs, x, y);
+      if (why) { no.push(why); continue; }
+      n++;
+      cp += '<button type="button" data-a="sccopy" data-v="' + y.n + '" data-can="edit"' + d + ' aria-label="' + esc(x.label + ' → ' + y.label + ' 복사') + '">' + esc(y.label) + '</button>';
+      sw += '<button type="button" data-a="scswap" data-v="' + y.n + '" data-can="edit"' + d + ' aria-label="' + esc(x.label + ' ↔ ' + y.label + ' 자리 바꾸기') + '">' + esc(y.label) + '</button>';
+    }
+    if (n > 1) cp += '<button type="button" data-a="sccopy" data-v="all" data-can="edit"' + d + ' aria-label="' + esc(x.label + ' → 모든 Scene 복사') + '">모든 Scene</button>';
+    no = no.length ? '<p class="hint">' + esc(no.join(' · ')) + '</p>' : '';
+    return '<div class="sec" data-copy><h3>켬·끔 복사 <span>' + x.short + ' → 받을 Scene</span></h3>' + (cp ? '<div class="slots">' + cp + '</div>' +
+      '<p class="hint">받을 Scene의 켬·끔·그대로와 앰프 A/B를 덮어씀 · 이름(스위치 글자)·색·프리셋 불러오기는 그대로</p>' : '') + no + '</div>' +
+      (sw ? '<div class="sec" data-swap><h3>자리 바꾸기 <span>' + x.short + ' ↔</span></h3><div class="slots">' + sw + '</div>' +
+        '<p class="hint">두 Scene의 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 기기에서</p></div>' : '');
+  };
   // ---- [T1] end
 
   // ---- [T2] Scene 음량 (T2 only): gainPick gainStep drawGain; VIEW.now, VIEW.sceneGain and their ACT names

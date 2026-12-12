@@ -8671,6 +8671,373 @@ def w41_remote(browser, kw):
     ok(not bad, "W41 layout no banned word or em dash on the remote (%r)" % bad[:3])
 
 
+def w41_t1(browser, kw):
+    """v0.25.0 T1 (plan v0.25.0 A 묶음 쓰기, D T1 맞추기·복사·자리 바꾸기) on the YOU-shaped mock and a five-scene mock
+    (bank B). w41_unify: with the tap scope 모든 Scene a cell sets that row in every one-state scene, one FootSwitch PUT
+    per key, each after a rig read, keys already equal not sent (the amp row too); the block sheet's 모든 Scene 켬 / 끔 /
+    그대로 the same; a two-state scene is skipped and named; a rig change on the way stops it with no PUT left ('2개 보낸
+    뒤 멈춤'); a key read back with another value says '읽은 값 다름'; while it runs 저장 is off and a value write is
+    not sent; five scenes: the scenes of the bank not shown are set too. w41_scene_copy: A3 -> A1 writes only the keys
+    of A1 that differ (Scene1_<i>_Mode, SceneDoubleSwitch1), none of A3; A3 -> 모든 Scene; a scene whose preset recall
+    differs has no button and a reason; A1 <-> A3 writes both sides and reads them back; B1 <-> A3 on five scenes; never
+    UserFootSwitchText, ModeNew or a preset key; a song rig writes nothing and shows none of these buttons."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    RIGS = "/api/v1/object-properties/Evil/API/Rigs"
+    allputs, seen = [], []
+    txt = lambda page, sel: page.locator("#frr " + sel).first.inner_text().strip() if page.locator("#frr " + sel).count() else None
+    cell = lambda page, k: txt(page, "[data-cell='%s']" % k)
+
+    def until(page, fn, n=160):
+        for _ in range(n):
+            if fn():
+                return True
+            page.wait_for_timeout(50)
+        return bool(fn())
+
+    def busy(page):
+        return page.evaluate("() => { const b = %s.querySelector(\"#frr [data-a='save']\"); return !b || b.disabled; }" % SH)
+
+    def opened(st, hook=None):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        if hook:
+            # registered after the mock, so it sees every request first (Playwright runs the last route first)
+            ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        page, errs = remote_open(ctx)
+        page.wait_for_timeout(150)
+        return ctx, page, errs
+
+    def fs_put(r):
+        q = r.request
+        return q.method == "PUT" and q.url.split("?")[0].endswith("/Evil/Engine/FootSwitch") and json.loads(q.post_data or "{}")
+
+    def done(page, st, ctx, line=None):
+        """the batch ended: 저장 on again (S.busy off) and, when given, the result line has `line`"""
+        until(page, lambda: not busy(page) and (line is None or line in (txt(page, "#frr-last") or "")))
+        page.wait_for_timeout(100)
+        seen.append(page.locator("#frr").inner_text())
+        allputs.extend(fs_puts(st))
+        return txt(page, "#frr-last") or ""
+
+    def all_scope(page):
+        b = page.locator("#frr [data-a='scope'][data-v='all']")
+        if b.count():
+            b.click()
+            page.wait_for_timeout(80)
+        return b.count() == 1 and b.get_attribute("aria-pressed") == "true"
+
+    def tap(page, k):
+        if page.locator("#frr [data-cell='%s']" % k).count():
+            page.locator("#frr [data-cell='%s']" % k).click()
+            return True
+        return False
+
+    def gated(st):
+        """every FootSwitch PUT came after a rig read sent since the request before it that was a PUT"""
+        out, last = [], -1
+        for i, x in enumerate(st["log"]):
+            if x[0] == "PUT" and x[1] == FS_URL:
+                out.append(any(y[0] == "GET" and y[1] == RIGS for y in st["log"][last + 1:i]))
+            if x[0] in ("PUT", "POST"):
+                last = i
+        return out
+
+    def btn(page, a, v):
+        return page.locator("#frr-pn [data-a='%s'][data-v='%s']" % (a, v))
+
+    def dialog_ok(page, box):
+        page.once("dialog", lambda d: (box.append(d.message), d.accept()))
+
+    # ================================================================ w41_unify
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    has_scope = all_scope(page)
+    ok(has_scope, "W41 unify the tap scope shows 이 Scene만 / 모든 Scene on a TST rig, and 모든 Scene can be pressed")
+    # A1 slot 8 Graphic EQ (A1 끔, A2 끔, A3 켬): one tap sets the row to 켬; A3 already 켬 is not sent
+    n0 = len(st["log"])
+    tap(page, "1:8")
+    last = done(page, st, ctx, "맞음")
+    ok(fs_puts(st) == [{"Scene1_7_Mode": 1}, {"Scene2_7_Mode": 1}] and gated(st) == [True, True],
+       "W41 unify 모든 Scene, A1 8 Graphic EQ 끔 -> 켬: one PUT per scene that differs, each after a rig read (%r %r)" % (fs_puts(st), gated(st)))
+    ok([cell(page, "%d:8" % n) for n in (1, 2, 3)] == ["켬", "켬", "켬"] and "2개 보냄" in last and "3개 가운데 3개 맞음" in last,
+       "W41 unify the row reads 켬 in every scene and the result says 2 sent, 3 of 3 read back (%r)" % last)
+    # the amp row: A1 A -> B for all (A2 and A3 already B)
+    k = len(fs_puts(st))
+    tap(page, "1:ab")
+    last = done(page, st, ctx, "앰프")
+    ok(fs_puts(st)[k:] == [{"SceneDoubleSwitch1": 2}] and "3개 가운데 3개 맞음" in last,
+       "W41 unify 모든 Scene amp row A -> B: only SceneDoubleSwitch1 (A2, A3 already B) (%r, %r)" % (fs_puts(st)[k:], last))
+    # the block sheet: 모든 Scene 켬 / 끔 / 그대로
+    rclose(page)
+    rslot(page, 8)
+    page.wait_for_timeout(300)
+    rows = page.evaluate("() => Array.from(%s.querySelectorAll(\"#frr-pn [data-a='rowall']\")).map(b => [b.getAttribute('data-v'), b.textContent, b.getAttribute('aria-pressed')])" % SH)
+    ok(rows == [["1", "켬", "true"], ["2", "끔", "false"], ["0", "그대로", "false"]],
+       "W41 unify the block sheet has 모든 Scene 켬 / 끔 / 그대로, the state they share pressed (%r)" % rows)
+    k = len(fs_puts(st))
+    if rows:
+        btn(page, "rowall", 2).click()
+    last = done(page, st, ctx, "맞음")
+    ok(fs_puts(st)[k:] == [{"Scene1_7_Mode": 2}, {"Scene2_7_Mode": 2}, {"Scene3_7_Mode": 2}] and "3개 가운데 3개 맞음" in last,
+       "W41 unify block sheet 모든 Scene 끔: Scene1/2/3_7_Mode 2, one key each (%r, %r)" % (fs_puts(st)[k:], last))
+    k = len(fs_puts(st))
+    if rows:
+        btn(page, "rowall", 2).click()
+    last = done(page, st, ctx, "같음")
+    ok(fs_puts(st)[k:] == [] and "이미 같음" in last, "W41 unify 모든 Scene 끔 again: nothing sent, it says so (%r)" % last)
+    # while a batch runs: 저장 off, a value write not sent, the other buttons off; the batch carries on afterwards
+    hold = []
+    st["hook"] = lambda r: (hold.append(r) or True) if fs_put(r) and st.get("hold_fs") else None
+    ctx.route(ROUTE, lambda r: st["hook"](r) or st["_handle"](r))
+    st["hold_fs"] = True
+    k = len(fs_puts(st))
+    w0 = len(dev_writes(st))
+    if rows:
+        btn(page, "rowall", 1).click()
+    until(page, lambda: hold)
+    during = [busy(page), page.locator("#frr-pn [data-a='rowall'][data-v='0']").is_disabled() if rows else None,
+              page.locator("#frr [data-a='reload']").count() == 1]
+    dev_set(page, "Gain", 700, True)
+    page.wait_for_timeout(300)
+    page.evaluate("() => %s.querySelector(\"#frr [data-a='save']\").click()" % SH)
+    page.wait_for_timeout(200)
+    said = page.locator("#frr-st").text_content() or ""
+    vals = [x for x in dev_writes(st)[w0:] if not x[1].endswith("/FootSwitch")]
+    ok(len(hold) == 1 and during[0] and during[1] and not vals and "안 보냄" in said and not [m for m, a in dev_methods(st)],
+       "W41 unify while the batch waits: 저장 off, the other buttons off, a value write and 저장 send nothing (%r %r %r)" % (during, vals, said[:60]))
+    st["hold_fs"] = False
+    for r in hold:
+        st["_handle"](r)
+    last = done(page, st, ctx, "맞음")
+    ok(fs_puts(st)[k:] == [{"Scene1_7_Mode": 1}, {"Scene2_7_Mode": 1}, {"Scene3_7_Mode": 1}] and "3개 가운데 3개 맞음" in last,
+       "W41 unify the held batch carries on once answered (%r, %r)" % (fs_puts(st)[k:], last))
+    ok(not errs, "W41 unify page errors: %s" % errs[:3])
+    ctx.close()
+
+    # a two-state scene is skipped and named
+    st = dev_you(two=(2,))
+    ctx, page, errs = opened(st)
+    all_scope(page)
+    tap(page, "1:7")
+    last = done(page, st, ctx, "맞음")
+    ok(fs_puts(st) == [{"Scene1_6_Mode": 1}, {"Scene3_6_Mode": 1}] and "두 상태" in last and "A2" in last,
+       "W41 unify a two-state scene (A2) is skipped and the result names it (%r, %r)" % (fs_puts(st), last))
+    rslot(page, 7)
+    page.wait_for_timeout(300)
+    pn = page.locator("#frr-pn").inner_text()
+    ok(page.locator("#frr-pn [data-a='rowall']").count() == 3 and "두 상태" in pn and "A2" in pn,
+       "W41 unify the block sheet says the two-state scene is skipped (%r)" % pn[:200])
+    ctx.close()
+
+    # the rig changes on the way: after 2 PUTs no PUT is left
+    cnt = []
+
+    def swap_rig(r):
+        if fs_put(r):
+            cnt.append(1)
+            st["_handle"](r)
+            if len(cnt) == 2:
+                st["rigs"]["loadedName"] = "TST-OTHER"
+                st["rigs"]["rigNames"].append("TST-OTHER")
+            return True
+        return None
+    st = dev_you()
+    ctx, page, errs = opened(st, swap_rig)
+    all_scope(page)
+    tap(page, "1:7")
+    last = done(page, st, ctx, "멈춤")
+    page.wait_for_timeout(600)
+    ok(fs_puts(st) == [{"Scene1_6_Mode": 1}, {"Scene2_6_Mode": 1}] and "2개 보낸 뒤 멈춤" in last and "TST-OTHER" in (txt(page, "#frr-rn") or ""),
+       "W41 unify the rig changes after 2 PUTs: none left, '2개 보낸 뒤 멈춤', the new rig read (%r, %r)" % (fs_puts(st), last))
+    ok(not errs, "W41 unify rig change page errors: %s" % errs[:3])
+    ctx.close()
+
+    # a key read back with another value: 읽은 값 다름
+    def deaf(r):
+        b = fs_put(r)
+        if b and "Scene2_6_Mode" in b:
+            old = st["fs"]["props"]["Scene2_6_Mode"]
+            st["_handle"](r)
+            st["fs"]["props"]["Scene2_6_Mode"] = old
+            return True
+        return None
+    st = dev_you()
+    ctx, page, errs = opened(st, deaf)
+    all_scope(page)
+    tap(page, "1:7")
+    last = done(page, st, ctx, "맞음")
+    ok(len(fs_puts(st)) == 3 and "읽은 값 다름" in last and "A2" in last and "3개 가운데 2개 맞음" in last and cell(page, "2:7") == "그대로",
+       "W41 unify a key read back different: '읽은 값 다름' names A2, 2 of 3, the grid shows the device value (%r)" % last)
+    ctx.close()
+
+    # the device refuses the second key: it stops there, nothing after it
+    tries = []
+
+    def refuse(r):
+        if fs_put(r):
+            tries.append(1)
+            if len(tries) == 2:
+                st["log"].append(("PUT", FS_URL, r.request.post_data))
+                r.fulfill(status=500, content_type="application/json", body="{}")
+                return True
+        return None
+    st = dev_you()
+    ctx, page, errs = opened(st, refuse)
+    all_scope(page)
+    tap(page, "1:7")
+    last = done(page, st, ctx, "멈춤")
+    page.wait_for_timeout(500)
+    p = st["fs"]["props"]
+    ok(fs_puts(st) == [{"Scene1_6_Mode": 1}, {"Scene2_6_Mode": 1}] and p["Scene2_6_Mode"] == 0 and p["Scene3_6_Mode"] == 0 and "1개 보낸 뒤 멈춤" in last and "500" in last,
+       "W41 unify a key the device refuses stops the batch: no PUT after it, '1개 보낸 뒤 멈춤' and why (%r, %r)" % (fs_puts(st), last))
+    ctx.close()
+
+    # five scenes, bank B shown: 모든 Scene sets the scenes of bank A too
+    five = dict(scenes={1: "CLEAN", 2: "DRIVE", 3: "LEAD", 4: "SOLO", 5: "AMB"}, last=3, dbl={1: 1, 2: 2, 3: 2, 4: 1, 5: 1})
+    st = dev_you(**five)
+    ctx, page, errs = opened(st)
+    all_scope(page)
+    tap(page, "4:7")
+    last = done(page, st, ctx, "맞음")
+    ok(fs_puts(st) == [{"Scene%d_6_Mode" % n: 1} for n in range(1, 6)] and "5개 가운데 5개 맞음" in last,
+       "W41 unify five scenes, B1 7 Volume 그대로 -> 켬 from bank B: all five scenes, one key each (%r, %r)" % (fs_puts(st), last))
+    if page.locator("#frr [data-a='bank'][data-v='A']").count():
+        page.locator("#frr [data-a='bank'][data-v='A']").click()
+        page.wait_for_timeout(100)
+    ok([cell(page, "%d:7" % n) for n in (1, 2, 3)] == ["켬"] * 3, "W41 unify five scenes: bank A reads 켬 too (%r)" % [cell(page, "%d:7" % n) for n in (1, 2, 3)])
+    ok(not errs, "W41 unify five scenes page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ w41_scene_copy
+    def scene_btns(page):
+        return page.evaluate("() => Array.from(%s.querySelectorAll(\"#frr-pn [data-a='sccopy'], #frr-pn [data-a='scswap']\")).map(b => b.getAttribute('data-a') + ':' + b.getAttribute('data-v'))" % SH)
+
+    modes = lambda st, n: [st["fs"]["props"]["Scene%d_%d_Mode" % (n, i)] for i in range(14)]
+    st = dev_you()
+    before = {n: modes(st, n) for n in (1, 2, 3)}
+    ctx, page, errs = opened(st)
+    rscene(page, 3)
+    page.wait_for_timeout(200)
+    b3 = scene_btns(page)
+    ok(b3 == ["sccopy:1", "sccopy:2", "sccopy:all", "scswap:1", "scswap:2"],
+       "W41 scene_copy the A3 sheet has 켬·끔 복사 to A1, A2, 모든 Scene and 자리 바꾸기 with A1, A2 (%r)" % b3)
+    asked = []
+    page.once("dialog", lambda d: (asked.append(d.message), d.dismiss()))
+    if b3:
+        btn(page, "sccopy", 1).click()
+    page.wait_for_timeout(300)
+    ok(asked and "A1" in asked[0] and not fs_puts(st), "W41 scene_copy the copy asks first; no means nothing sent (%r)" % asked)
+    asked = []
+    dialog_ok(page, asked)
+    if b3:
+        btn(page, "sccopy", 1).click()
+    last = done(page, st, ctx, "맞음")
+    exp = [{"Scene1_2_Mode": 1}, {"Scene1_5_Mode": 2}, {"Scene1_7_Mode": 1}, {"Scene1_8_Mode": 1}, {"SceneDoubleSwitch1": 2}]
+    ok(fs_puts(st) == exp and gated(st) == [True] * 5 and modes(st, 1) == before[3] and modes(st, 3) == before[3] and st["fs"]["props"]["SceneDoubleSwitch1"] == 2,
+       "W41 scene_copy A3 -> A1: only the A1 keys that differ and SceneDoubleSwitch1, none of A3, each after a rig read (%r)" % fs_puts(st))
+    ok("5개 보냄" in last and "15개 가운데 15개 맞음" in last and "A1" in last and asked and "이름" in asked[0],
+       "W41 scene_copy the result: 5 sent, 15 of 15 read back; the question says the name stays (%r, %r)" % (last, asked))
+    ok(page.locator("#frr-sh").is_visible() and [cell(page, "1:%d" % s) for s in (3, 6, 8, 9)] == ["켬", "끔", "켬", "켬"],
+       "W41 scene_copy the grid shows A1 as A3 now (%r)" % [cell(page, "1:%d" % s) for s in (3, 6, 8, 9)])
+    ok(not errs, "W41 scene_copy page errors: %s" % errs[:3])
+    ctx.close()
+
+    # A3 -> 모든 Scene
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    rscene(page, 3)
+    page.wait_for_timeout(200)
+    asked = []
+    dialog_ok(page, asked)
+    if btn(page, "sccopy", "all").count():
+        btn(page, "sccopy", "all").click()
+    last = done(page, st, ctx, "맞음")
+    exp2 = exp + [{"Scene2_2_Mode": 1}, {"Scene2_7_Mode": 1}, {"Scene2_8_Mode": 1}]
+    ok(fs_puts(st) == exp2 and modes(st, 1) == modes(st, 3) and modes(st, 2) == modes(st, 3) and "8개 보냄" in last and "30개 가운데 30개 맞음" in last,
+       "W41 scene_copy A3 -> 모든 Scene: A1's and A2's keys that differ, none of A3 (%r, %r)" % (fs_puts(st), last))
+    ctx.close()
+
+    # a scene whose preset recall differs: no button, a reason
+    st = dev_you(presets={(1, 2): "Crunch"})
+    ctx, page, errs = opened(st)
+    rscene(page, 3)
+    page.wait_for_timeout(200)
+    b3 = scene_btns(page)
+    pn = page.locator("#frr-pn").inner_text()
+    ok(b3 == ["sccopy:2", "scswap:2"] and "A1" in pn and "프리셋" in pn,
+       "W41 scene_copy A1 recalls a preset A3 does not: no copy or swap button for A1 (nor 모든 Scene), the reason shown (%r, %r)" % (b3, pn[:300]))
+    rscene(page, 1)
+    page.wait_for_timeout(200)
+    b1 = scene_btns(page)
+    pn = page.locator("#frr-pn").inner_text()
+    ok(b1 == [] and "A2" in pn and "A3" in pn and "프리셋" in pn and not fs_puts(st), "W41 scene_copy the A1 sheet: no target, both reasons (%r, %r)" % (b1, pn[:300]))
+    ctx.close()
+
+    # A1 <-> A3: both sides written and read back
+    st = dev_you()
+    before = {n: modes(st, n) for n in (1, 2, 3)}
+    ctx, page, errs = opened(st)
+    rscene(page, 3)
+    page.wait_for_timeout(200)
+    asked = []
+    dialog_ok(page, asked)
+    if btn(page, "scswap", 1).count():
+        btn(page, "scswap", 1).click()
+    last = done(page, st, ctx, "맞음")
+    exp3 = [{"Scene3_2_Mode": 2}, {"Scene1_2_Mode": 1}, {"Scene3_5_Mode": 1}, {"Scene1_5_Mode": 2}, {"Scene3_7_Mode": 2}, {"Scene1_7_Mode": 1},
+            {"Scene3_8_Mode": 2}, {"Scene1_8_Mode": 1}, {"SceneDoubleSwitch3": 1}, {"SceneDoubleSwitch1": 2}]
+    p = st["fs"]["props"]
+    ok(fs_puts(st) == exp3 and modes(st, 1) == before[3] and modes(st, 3) == before[1] and modes(st, 2) == before[2] and p["SceneDoubleSwitch1"] == 2 and p["SceneDoubleSwitch3"] == 1,
+       "W41 scene_copy A3 <-> A1: both sides' keys that differ, one key each, A2 untouched (%r)" % fs_puts(st))
+    ok("10개 보냄" in last and "30개 가운데 30개 맞음" in last and p["UserFootSwitchText1"] == "CLEAN" and p["UserFootSwitchText3"] == "LEAD" and asked and "글자" in asked[0],
+       "W41 scene_copy A3 <-> A1: 30 of 30 read back; the switch names stay and the question says so (%r, %r)" % (last, asked))
+    ctx.close()
+
+    # five scenes: B1 <-> A3 from bank B
+    st = dev_you(**five)
+    before = {n: modes(st, n) for n in range(1, 6)}
+    ctx, page, errs = opened(st)
+    rscene(page, 4)
+    page.wait_for_timeout(200)
+    b4 = scene_btns(page)
+    asked = []
+    dialog_ok(page, asked)
+    if btn(page, "scswap", 3).count():
+        btn(page, "scswap", 3).click()
+    last = done(page, st, ctx, "맞음")
+    p = st["fs"]["props"]
+    keys = [list(x)[0] for x in fs_puts(st)]
+    ok(b4 == ["sccopy:1", "sccopy:2", "sccopy:3", "sccopy:5", "sccopy:all", "scswap:1", "scswap:2", "scswap:3", "scswap:5"]
+       and modes(st, 4) == before[3] and modes(st, 3) == before[4] and p["SceneDoubleSwitch4"] == 2 and p["SceneDoubleSwitch3"] == 1
+       and len(keys) == 22 and all(re.match(r"^Scene[34]_\d+_Mode$|^SceneDoubleSwitch[34]$", x) for x in keys) and "22개 보냄" in last,
+       "W41 scene_copy five scenes B1 <-> A3: both sides, nothing else (%r, %r, %r)" % (b4, keys[:6], last))
+    ok(not errs, "W41 scene_copy five scenes page errors: %s" % errs[:3])
+    ctx.close()
+
+    # a song rig: none of these buttons, nothing written
+    st = dev_you(rig="YOU")
+    ctx, page, errs = opened(st)
+    sc = page.locator("#frr [data-a='scope']").count()
+    rslot(page, 8)
+    page.wait_for_timeout(300)
+    ra = page.locator("#frr-pn [data-a='rowall']").count()
+    rscene(page, 3)
+    page.wait_for_timeout(200)
+    sb = scene_btns(page)
+    page.evaluate("() => %s.querySelectorAll('[data-cell]').forEach(b => b.click())" % SH)
+    page.wait_for_timeout(400)
+    ok(sc == 0 and ra == 0 and sb == [] and not dev_writes(st), "W41 scene_copy song rig: no scope switch, no 모든 Scene, no copy or swap, no write (%r %r %r %r)" % (sc, ra, sb, dev_writes(st)))
+    seen.append(page.locator("#frr").inner_text())
+    ctx.close()
+
+    bad = [k for x in allputs for k in x if re.search(r"UserFootSwitchText|ModeNew|Preset|SceneActive|Colou?r", k)]
+    ok(allputs and not bad and all(len(x) == 1 for x in allputs), "W41 T1 every PUT is one key, never a name, mode, preset, colour or fire key (%r)" % bad[:4])
+    words = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(not words, "W41 T1 no banned word or em dash (%r)" % words[:3])
+
+
 def w39_num(browser, kw):
     """v0.23.1 (GPT review round 2): the tone card's number format keeps the minus sign between -1 and 0 and prints
     it as the app's minus sign (a correlation of -0.5 read as 0.50 before)."""
