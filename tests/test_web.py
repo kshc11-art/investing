@@ -4558,13 +4558,15 @@ def w37_gpt(browser, kw):
     gl = [x for x in out.splitlines() if "Gray Comp" in x]
     dl = [x for x in out.splitlines() if "Stereo Doubler" in x]
     ok(gl and "다른 Scene에도 걸림: A2 LEAD" in gl[0] and "불확실: A3 SOLO" in gl[0] and "모든 Scene" not in gl[0], "W37 A04 Gray Comp kept (-) in A3 SOLO: A3 SOLO uncertain, not left out (%r)" % gl)
-    ok(dl and "A1 ARP에서 유지(-) → O" in dl[0], "W37 A04 the doubler kept (-) in A1 ARP: from 유지(-), not X (%r)" % dl)
+    # v0.24.1 review A06: a doubler kept (-) is no longer offered on from 유지(-); a note says its state is unknown
+    ok(dl and not [x for x in dl if x.startswith("- ")] and any(x.startswith("참고") and "켜짐을 모름" in x for x in dl), "W37 A04 the doubler kept (-) in A1 ARP: no candidate, a note (%r)" % dl)
     tc_confirm(page)
     P = json.loads(page.input_value("#tcpatch")) if page.locator("#tcpatch").count() else {"changes": []}
     cs = [c for c in P["changes"] if c.get("param") == "Sustain"]
     sd = [c for c in P["changes"] if c.get("state")]
-    ok(cs and cs[0]["affectsScenes"] == ["A2 LEAD"] and cs[0].get("affectsScenesUncertain") == ["A3 SOLO"] and sd and sd[0]["state"]["from"] == "-",
-       "W37 A04 rigpatch: uncertain scenes apart, the doubler from '-' (%r, %r)" % (cs, sd))
+    # v0.24.1 review A06: no state change for the doubler kept (-)
+    ok(cs and cs[0]["affectsScenes"] == ["A2 LEAD"] and cs[0].get("affectsScenesUncertain") == ["A3 SOLO"] and not sd,
+       "W37 A04 rigpatch: uncertain scenes apart, no state change for the doubler kept (-) (%r, %r)" % (cs, sd))
     page.evaluate("""() => { window.FLEX.rigfile.designs.LEMON.scenes['A2 LEAD']['2'] = '-'; }""")
     page.select_option("#tcsc", "A2 LEAD")
     try:
@@ -4743,6 +4745,92 @@ def w37_gpt2(page, errs, times, orig, mine, pick, line, txt):
     out = pick(("peak.wav", tone_wav("peak", [bell(f) for f in TONE_BANDS], seed=2)), ("flat_b.wav", flat))
     ok(any("유지(-)" in x and "12 Para EQ" in x for x in line(out, "참고")), "W37 R2-7 CORE-ALT-LITE, a 2 kHz difference: the end EQ kept (-) is named as left out (%r)" % line(out, "참고"))
     ok(not errs, "W37 R2 page errors: %s" % errs[:3])
+
+
+def w37_gpt3(browser, kw):
+    """v0.24.1 external review round 3. A06 (tone analyzer, synthetic takes): a Stereo Doubler kept '-' in the chosen
+    scene may be on or off, so a wider original gives no '켜기' candidate and no Width move there, only one note that
+    its state is unknown ('유지(-)라 … 켜짐을 모름'), and the rigpatch carries no state change from '-'; an explicit X
+    gives the 켜기 candidate, O the Width candidate. 6.2: a block card that names its preset also names the values the
+    block changes (YOU 8 LEAD+3 with Gain 1, not the preset's 3; ANNIE 11 ROOM-THR with Type4 and Freq4), in the
+    scene tile, the block sheet and the device entry sheet; a block that changes nothing names the preset alone."""
+    import random
+    rnd = random.Random(7)
+    times = []
+    t = 0.3
+    while t < 7.2:
+        times.append(round(t, 3))
+        t += rnd.choice([0.35, 0.45, 0.55, 0.7])
+    ctx = browser.new_context(accept_downloads=True, **kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    page.wait_for_function("() => window.FLEXAPP && window.FLEXAPP.tone")
+    orig = synth_wav("orig", notes=times, attack_ms=2, decay_db=10, stereo="wide")
+    mine = synth_wav("mine", notes=times, attack_ms=2, decay_db=40, stereo="narrow", lead=0.7)
+
+    def out_now():
+        return page.input_value("#tcout") if page.locator("#tcout").count() else ""
+
+    def scene(n):
+        page.select_option("#tcsc", n)
+        try:
+            page.wait_for_function("(n) => ((document.getElementById('tcout') || {}).value || '').indexOf('· ' + n + ' · 강도') >= 0", arg=n, timeout=5000)
+        except Exception:
+            pass
+        return out_now()
+
+    def dbl(out):
+        return [x for x in out.splitlines() if "Stereo Doubler" in x]
+    # ---- A06 on LEMON (slot 9 Stereo Doubler: A1 ARP X, A2 LEAD O, A3 SOLO O); the original is wider than my take
+    go(page, "#rig--LEMON--check")
+    page.wait_for_selector("#tca", state="attached", timeout=5000)
+    page.set_input_files("#tca", files=[{"name": "orig.wav", "mimeType": "audio/wav", "buffer": orig}])
+    page.set_input_files("#tcb", files=[{"name": "mine.wav", "mimeType": "audio/wav", "buffer": mine}])
+    page.wait_for_selector("#tcout", state="attached", timeout=30000)
+    out = scene("A1 ARP")
+    ok("9 Stereo Doubler: A1 ARP에서 X → O" in out and not [x for x in dbl(out) if "켜짐을 모름" in x],
+       "W37 A06 explicit X in A1 ARP: the 켜기 candidate, no unknown-state note (%r)" % dbl(out))
+    out = scene("A2 LEAD")
+    ok([x for x in dbl(out) if x.startswith("- 9 Stereo Doubler Width 70 → ")] and not [x for x in dbl(out) if "A2 LEAD에서" in x],
+       "W37 A06 O in A2 LEAD: the Width candidate, no 켜기 candidate (%r)" % dbl(out))
+    page.evaluate("""() => { window.FLEX.rigfile.designs.LEMON.scenes['A1 ARP']['9'] = '-'; }""")
+    out = scene("A1 ARP")
+    notes = [x for x in dbl(out) if x.startswith("참고")]
+    ok(out and not [x for x in dbl(out) if x.startswith("- ")], "W37 A06 kept (-) in A1 ARP: no 켜기 and no Width candidate for the doubler (%r)" % dbl(out))
+    ok(len(notes) == 1 and "9 Stereo Doubler" in notes[0] and "유지(-)" in notes[0] and "켜짐을 모름" in notes[0],
+       "W37 A06 kept (-) in A1 ARP: one note that its state is unknown (%r)" % notes)
+    tc_confirm(page)
+    P = json.loads(page.input_value("#tcpatch")) if page.locator("#tcpatch").count() else {"changes": None, "notes": []}
+    ok(P["changes"] is not None and not [c for c in P["changes"] if c.get("state") or c.get("slot") == 9] and any("켜짐을 모름" in n for n in P.get("notes") or []),
+       "W37 A06 rigpatch: no state change from '-', the note carried (%r, %r)" % ([c for c in P["changes"] or [] if c.get("slot") == 9], P.get("notes")))
+    page.evaluate("""() => { window.FLEX.rigfile.designs.LEMON.scenes['A1 ARP']['9'] = 'X'; }""")
+    # ---- 6.2 the preset named on the rig page says what the block changes
+    open_scene(page, "YOU", "A3 LEAD")
+    ts = {x["slot"]: x["text"] for x in tiles(page)}
+    t8, t1 = ts.get(8, ""), ts.get(1, "")
+    ok("LEAD+3" in t8 and "Gain 1" in t8 and "Gain 3" not in t8, "W37 6.2 YOU slot 8 tile: preset LEAD+3 with the changed Gain 1 (%r)" % t8)
+    ok("COMP-ROSS" in t1 and "변경" not in t1, "W37 6.2 YOU slot 1 tile: a preset used as it is names the preset alone (%r)" % t1)
+    lab = page.locator('.chain .tile[data-block="8"]').get_attribute("aria-label") or ""
+    ok("LEAD+3" in lab and "Gain 1" in lab, "W37 6.2 YOU slot 8 tile: the spoken name carries the change too (%r)" % lab)
+    page.locator('.chain .tile[data-block="8"]').click()
+    page.wait_for_timeout(60)
+    sh = page.inner_text("#sheetbody") if page.locator("#sheetbody").count() else ""
+    pre = [x for x in sh.splitlines() if x.startswith("LEAD+3") or "프리셋 LEAD+3" in x]
+    ok(len(pre) >= 2 and all("Gain 1" in x for x in pre), "W37 6.2 YOU slot 8 sheet: the block preset and the start values both say Gain 1 with LEAD+3 (%r)" % pre)
+    page.locator("#sheet [data-close]").last.click()
+    page.wait_for_timeout(60)
+    # the device entry sheet spells the preset out: the changed value shows the block's value next to the preset's
+    go(page, "#send--YOU")
+    e8 = [x for x in (page.input_value("#exportbox") if page.locator("#exportbox").count() else "").splitlines() if x.startswith("8 Graphic EQ")]
+    ok(e8 and "LEAD+3 (변경: Gain 1)" in e8[0] and "Gain 3 → 1" in e8[0] and not re.search(r"Gain 3(?! → 1)", e8[0]),
+       "W37 6.2 YOU entry sheet slot 8: the preset's Gain 3 is shown changed to 1, never alone (%r)" % e8)
+    open_scene(page, "ANNIE", "A1 MAIN")
+    t11 = {x["slot"]: x["text"] for x in tiles(page)}.get(11, "")
+    ok("ROOM-THR" in t11 and "Type4 12dB" in t11 and "Freq4 4500" in t11, "W37 6.2 ANNIE slot 11 tile: ROOM-THR with the changed Type4 and Freq4 (%r)" % t11)
+    ok(not errs, "W37 A06/6.2 page errors: %s" % errs[:3])
+    ctx.close()
 
 
 def w34(browser, kw):

@@ -18,7 +18,7 @@ Sources
   data/block_params_community.json community parameter catalog
   data/midi_cc.json               MIDI CC list (web)
   data/features.json              feature inventory (doc 25 기능 점검표, v0.23.2), its test names checked against
-                                  the top-level functions of tests/test_web.py
+                                  the top-level test functions of tests/test_web.py (w and a digit, v0.24.1)
 
 The build fails (exit 1) on: validator ERRORs, a rig without a song entry or a
 song without a rig, level/LED keys that are not scenes, unknown check/preset
@@ -549,7 +549,9 @@ def gen_validation(D):
 def gen_features(D):
     """25 doc 5장: the feature inventory (data/features.json), one row per feature, sorted by ID. A malformed row is
     reported by check_features (the build then fails); here it only must not stop the build with a traceback."""
-    rows = [f for f in (D.get("features") or {}).get("features") or [] if isinstance(f, dict)]
+    F = D.get("features")
+    rows = F.get("features") if isinstance(F, dict) else None
+    rows = [f for f in rows if isinstance(f, dict)] if isinstance(rows, list) else []
     rows = sorted(({k: f.get(k) or ([] if k == "tests" else "") for k in FEATURE_KEYS} for f in rows), key=lambda f: str(f["id"]))
     for f in rows:
         f["tests"] = [str(t) for t in f["tests"]] if isinstance(f["tests"], list) else []
@@ -1322,19 +1324,35 @@ FEATURE_SCHEMA = "flexrig-features/1"
 FEATURE_KEYS = ("id", "area", "name", "route", "pass", "tests", "status")
 FEATURE_STATUS = ("시험 있음", "일부", "없음", "실기 필요")
 FEATURE_ID_RE = re.compile(r"^F-[A-Z]\d{2}$")
+# v0.24.1 (review 12.3): a test of tests/test_web.py is named w, a digit, then anything (w12, w40_home, w38_gpt);
+# the other top-level functions (ok, go, main, synth_wav) are helpers
+TEST_NAME_RE = re.compile(r"^w\d\w*$")
 
 
 def test_names():
-    """The top-level functions of tests/test_web.py ("def name(" at the start of a line): the names a feature row
-    may cite. A helper nested inside a test (an indented "def pick(") is not a test of its own."""
+    """The top-level test functions of tests/test_web.py ("def w<digit>…(" at the start of a line): the names a
+    feature row may cite. A helper nested inside a test (an indented "def pick(") or a top-level helper (ok, go,
+    main) is not a test of its own."""
     p = rel("tests", "test_web.py")
-    return set(re.findall(r"^def (\w+)\(", readf(p), re.M)) if os.path.exists(p) else set()
+    return set(n for n in re.findall(r"^def (\w+)\(", readf(p), re.M) if TEST_NAME_RE.match(n)) if os.path.exists(p) else set()
+
+
+def json_kind(v):
+    """A JSON value's kind in words, for an error line about a file's shape."""
+    if isinstance(v, bool):
+        return "true/false"
+    return {list: "a list", dict: "an object", str: "a text", type(None): "null"}.get(type(v), "a number" if isinstance(v, (int, float)) else type(v).__name__)
 
 
 def check_features(D, errors):
     """data/features.json (v0.23.2): every row has the seven fields, an F- ID used once, a known status, and names only
-    tests that tests/test_web.py defines; 시험 있음 and 일부 name at least one test, 없음 names none."""
-    F = D.get("features") or {}
+    tests that tests/test_web.py defines; 시험 있음 and 일부 name at least one test, 없음 names none. v0.24.1 (review
+    12.3): a test name is a test function (w and a digit), never a helper; a row names a test once; a file whose top
+    level is not an object gives one error line, not a traceback."""
+    F = D.get("features")
+    if not isinstance(F, dict):
+        errors.append('features.json: top level is %s, expected an object {"schema": "%s", "features": [rows]}' % (json_kind(F), FEATURE_SCHEMA))
+        return
     if F.get("schema") != FEATURE_SCHEMA:
         errors.append("features.json: schema %r, expected %s" % (F.get("schema"), FEATURE_SCHEMA))
     rows = F.get("features")
@@ -1366,8 +1384,15 @@ def check_features(D, errors):
         if isinstance(st, str) and st and st not in FEATURE_STATUS:
             errors.append("%s: status %r is not one of %s" % (where, st, ", ".join(FEATURE_STATUS)))
         tests = f.get("tests") if isinstance(f.get("tests"), list) else []
-        for t in tests:
-            if isinstance(t, str) and t and t not in names:
+        for j, t in enumerate(tests):
+            if not isinstance(t, str) or not t:
+                continue
+            if t in tests[:j]:
+                if tests[:j].count(t) == 1:
+                    errors.append("%s: field tests names %r twice" % (where, t))
+            elif not TEST_NAME_RE.match(t):
+                errors.append("%s: field tests: %r is not a test (a test function of tests/test_web.py is w and a digit: w12, w40_home)" % (where, t))
+            elif t not in names:
                 errors.append("%s: test %r is not a test function in tests/test_web.py (no def %s( at the top level)" % (where, t, t))
         if st in ("시험 있음", "일부") and not tests:
             errors.append("%s: status %s names no test" % (where, st))
