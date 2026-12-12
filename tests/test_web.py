@@ -7996,6 +7996,314 @@ def w38_save_review(browser, kw):
     ctx.close()
 
 
+def w38_gpt4(browser, kw):
+    """v0.25.0 (GPT review v0.4.0 R10~R16, remote save and confirm): 저장 and 새 이름으로 저장 do not go out while a value
+    the device has not confirmed is open: a value write that failed and whose read-back has not answered (R10, R11; the
+    pressed save stops, it does not wait), a failed write whose read-back has no value of the key (R12: writing stops
+    until a read of the screen), a read-back that differs from the value sent in the key's unit and step (R15: both values
+    side by side, nothing resent, a read of the screen or a second press whose confirm names both); a save also waits
+    for the read-back of a value the device took. After saveRig a read that still says dirty is not 저장함 (R13); a read
+    without the id keeps the names-only comparison, said at that level (R14, H-16). Without the block list the screen
+    reads only and no write, save or copy request goes out, buttons and request paths alike (R16, canDo). Mock device."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    stx = lambda page: page.evaluate("() => %s.querySelector('#frr-st').textContent" % SH)
+    puts = lambda st, n0=0: [x for x in st["log"][n0:] if x[0] == "PUT"]
+    saves = lambda st, m="saveRig": [a for x, a in dev_methods(st) if x == m]
+    lock_txt = lambda page: page.locator("#frr-lk").inner_text() if page.locator("#frr-lk").is_visible() else ""
+    vis = lambda page, sel: page.locator("#frr " + sel).count() > 0 and page.locator("#frr " + sel).first.is_visible()
+    tst = lambda: dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON", "TST-B"])
+    AMP = "/Evil/Engine/Patch/Amp"
+    amp = lambda st, **k: json.dumps(dict(st["objs"]["Amp"]["props"], **k))
+    can = lambda page: page.evaluate("() => ['edit', 'save', 'saveas', 'copy'].map(a => window.__flexrigRemote.canDo ? window.__flexrigRemote.canDo(a) : null)")
+    direct = lambda page, js: page.evaluate("() => %s.then(() => 'sent', e => e.message)" % js)
+
+    def opened(st, slot=2, wait=True):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx, wait=wait)
+        if slot and wait:
+            page.locator("#frr [data-slot='%d']" % slot).click()
+            page.wait_for_selector("#frr [data-k]", timeout=5000)
+            page.wait_for_timeout(100)
+        return ctx, page, errs
+
+    def until(page, fn, n=60):
+        for _ in range(n):
+            if fn():
+                return True
+            page.wait_for_timeout(50)
+        return bool(fn())
+
+    def answer(st, code=200):
+        held = st.pop("held", [])
+        st["hold_put"] = False
+        for r in held:
+            if code == 200:
+                st["_handle"](r)
+            else:
+                r.fulfill(status=code, content_type="application/json", body="{}")
+        return len(held)
+
+    def press(page, btn="save", name=None, accept=True, ms=900):
+        """a press of 저장 (or 새 이름으로 저장): the messages of the dialogs it opened (accepted, or dismissed)"""
+        asked = []
+
+        def on(d):
+            asked.append(d.message)
+            if not accept:
+                d.dismiss()
+            elif name and d.type == "prompt":
+                d.accept(name)
+            else:
+                d.accept()
+        page.on("dialog", on)
+        try:
+            page.locator("#frr [data-a='%s']" % btn).click(timeout=2000)
+        except Exception:
+            pass
+        page.wait_for_timeout(ms)
+        page.remove_listener("dialog", on)
+        return asked
+
+    def enter(page, k, val):
+        """a value typed with the number button (one value, one request)"""
+        page.once("dialog", lambda d: d.accept(val))
+        page.locator("#frr [data-k='%s'] [data-a='num']" % k).click()
+
+    def chains(st):
+        return sum(1 for x in st["log"] if x[0] == "GET" and x[1].endswith("/Patch/Chain"))
+
+    def reload(page, st):
+        n = chains(st)
+        page.locator("#frr [data-a='reload']").click()
+        for _ in range(100):
+            if chains(st) > n:
+                break
+            page.wait_for_timeout(20)
+        page.wait_for_timeout(400)
+
+    def tap_up(page):
+        try:
+            page.locator("#frr [data-k='GainA'] [data-a='up']").click(timeout=2000)
+        except Exception:
+            pass
+
+    # R10, R11: GainA 31 is written and fails (500); its read-back is held when 저장 / 새 이름으로 저장 is pressed: that save
+    # stops (no dialog, no method) and does not go when the read-back answers; the read-back shows both values; the next
+    # press asks with them and goes once; nothing is resent
+    for rid, btn, meth, name, want in (("R10", "save", "saveRig", None, [[]]), ("R11", "saveas", "saveRigAs", "TST-R11", [["TST-R11", -1]])):
+        st = tst()
+        ctx, page, errs = opened(st)
+        st["hold_put"] = True
+        tap_up(page)
+        until(page, lambda: st.get("held"))
+        st["hold_get"] = r"^/Evil/Engine/Patch/Amp$"
+        answer(st, 500)
+        held = until(page, lambda: st.get("held_get"))
+        asked = press(page, btn, name, ms=700)
+        early, m1 = saves(st, meth), stx(page)
+        for r in st.pop("held_get", []):
+            r.fulfill(status=200, content_type="application/json", body=amp(st))
+        page.wait_for_timeout(900)
+        m2 = stx(page)
+        ok(held and not early and not saves(st, meth) and not asked and "저장 안 함" in m1,
+           "W38 gpt4 %s a failed write whose read-back has not answered stops %s (held %s, %r, asked %r, %r)" % (rid, meth, held, saves(st, meth), asked, m1))
+        ok("보냄 31 · 읽음 30" in m2, "W38 gpt4 %s the read-back after the failed write shows both values (%r)" % (rid, m2))
+        asked = press(page, btn, name)
+        page.wait_for_timeout(300)
+        ok(saves(st, meth) == want and asked and "보냄 31 · 읽음 30" in asked[0],
+           "W38 gpt4 %s the next press asks with both values and goes once (%r, asked %r)" % (rid, saves(st, meth), asked))
+        ok(len([x for x in puts(st) if "GainA" in (x[2] or "")]) == 1, "W38 gpt4 %s the failed value is not sent again (%r)" % (rid, [x[2] for x in puts(st)]))
+        ok(not errs, "W38 gpt4 %s page errors: %s" % (rid, errs[:3]))
+        ctx.close()
+    # the normal save goes once (a tap read back, then 저장), and a 저장 pressed while the tap's read-back is on the way
+    # waits for it and goes once too
+    st = tst()
+    ctx, page, errs = opened(st)
+    tap_up(page)
+    page.wait_for_timeout(600)
+    asked = press(page)
+    ok(saves(st) == [[]] and stx(page).startswith("저장함") and asked and "보냄" not in asked[0],
+       "W38 gpt4 control a normal save goes once (%r, %r, asked %r)" % (saves(st), stx(page), asked))
+    tap_up(page)
+    asked = press(page, ms=1200)
+    ok(saves(st) == [[], []] and stx(page).startswith("저장함") and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.32) < 1e-6,
+       "W38 gpt4 control 저장 right after a tap waits for its read-back and goes once (%r, %r)" % (saves(st), stx(page)))
+    ok(not errs, "W38 gpt4 control page errors: %s" % errs[:3])
+    ctx.close()
+
+    # R12: the write fails and its read-back has no value of the key (an empty answer, an answer without GainA): not
+    # confirmed: writing and saving stop until a read of the screen (no saveRig, the request path refuses too)
+    for name, body in (("an empty answer", "{}"), ("an answer without the key", json.dumps({"Bass": 0.6}))):
+        st = tst()
+        ctx, page, errs = opened(st)
+        st["hold_put"] = True
+        tap_up(page)
+        until(page, lambda: st.get("held"))
+        st["blank"] = {AMP: body}
+        answer(st, 500)
+        page.wait_for_timeout(700)
+        shown, lk, m = vis(page, "[data-a='save']"), lock_txt(page), stx(page)
+        if shown:
+            press(page)
+        r = direct(page, "window.__flexrigRemote.api.call('/Evil/API/Rigs', 'saveRig', [])")
+        page.wait_for_timeout(300)
+        ok(not saves(st) and not shown and r == "lock" and "쓰기 멈춤" in lk and "값 없음" in m,
+           "W38 gpt4 R12 %s after a failed write is not a confirmation: 저장 stops (saveRig %r, 저장 %s, %s, lock %r, %r)" % (name, saves(st), shown, r, lk, m))
+        st.pop("blank", None)
+        reload(page, st)
+        ok(vis(page, "[data-a='save']") and "쓰기 멈춤" not in lock_txt(page), "W38 gpt4 R12 %s a read of the screen opens writing again (%r)" % (name, stx(page)))
+        ok(not errs, "W38 gpt4 R12 %s page errors: %s" % (name, errs[:3]))
+        ctx.close()
+
+    # R15: 80 goes out and the device reads 10: both values side by side when it is read back; 저장 stops (no dialog), and
+    # nothing is sent again; a read of the screen is the fresh read: the next 저장 goes once without naming values
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["blank"] = {AMP: amp(st, GainA=0.1)}
+    enter(page, "GainA", "80")
+    page.wait_for_timeout(700)
+    m1, n1 = stx(page), len(st["log"])
+    asked = press(page)
+    m2 = stx(page)
+    ok("보냄 80 · 읽음 10" in m1 and "다름" in m1, "W38 gpt4 R15 the read-back that differs shows both values (%r)" % m1)
+    ok(not saves(st) and not asked and "보냄 80 · 읽음 10" in m2 and "저장 안 함" in m2,
+       "W38 gpt4 R15 저장 stops on a value read back different (saveRig %r, asked %r, %r)" % (saves(st), asked, m2))
+    ok(not puts(st, n1), "W38 gpt4 R15 nothing is sent again (%r)" % [x[2] for x in puts(st, n1)])
+    reload(page, st)
+    asked = press(page)
+    ok(saves(st) == [[]] and asked and "보냄" not in asked[0] and stx(page).startswith("저장함"),
+       "W38 gpt4 R15 after a read of the screen 저장 goes once (%r, asked %r, %r)" % (saves(st), asked, stx(page)))
+    ok(not errs, "W38 gpt4 R15 page errors: %s" % errs[:3])
+    ctx.close()
+    # the user's choice: the second press asks with both values; dismissed, nothing goes; accepted, the save goes once
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["blank"] = {AMP: amp(st, GainA=0.1)}
+    enter(page, "GainA", "80")
+    page.wait_for_timeout(700)
+    a1 = press(page)
+    a2 = press(page, accept=False)
+    s2 = saves(st)
+    a3 = press(page)
+    ok(not a1 and a2 and "보냄 80 · 읽음 10" in a2[0] and not s2 and a3 and saves(st) == [[]] and not puts(st, 0)[1:],
+       "W38 gpt4 R15 the second press names both values; dismissed nothing goes, accepted once (asked %r %r %r, saveRig %r → %r)" % (a1, a2, a3, s2, saves(st)))
+    ok(not errs, "W38 gpt4 R15 choice page errors: %s" % errs[:3])
+    ctx.close()
+    # a 저장 pressed while the read-back is on the way waits for it, then stops on the difference
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["hold_get"] = r"^/Evil/Engine/Patch/Amp$"
+    enter(page, "GainA", "80")
+    held = until(page, lambda: st.get("held_get"))
+    asked = press(page, ms=500)
+    early = saves(st)
+    for r in st.pop("held_get", []):
+        r.fulfill(status=200, content_type="application/json", body=amp(st, GainA=0.1))
+    page.wait_for_timeout(900)
+    ok(held and not early and not saves(st) and "보냄 80 · 읽음 10" in stx(page) and "저장 안 함" in stx(page),
+       "W38 gpt4 R15 저장 waits for the read-back on the way and stops on the difference (held %s, %r → %r, %r)" % (held, early, saves(st), stx(page)))
+    ok(not errs, "W38 gpt4 R15 wait page errors: %s" % errs[:3])
+    ctx.close()
+    # compared in the key's unit and step: GainA (0~100, step 1) read 80.4 for 80 is the same value (저장 goes on the first
+    # press); AIR Delay Delay (1~4000 ms, step 1) read 105 ms for 100 ms differs although the slider moved by 0.1 %
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["blank"] = {AMP: amp(st, GainA=0.804)}
+    enter(page, "GainA", "80")
+    page.wait_for_timeout(700)
+    m1 = stx(page)
+    asked = press(page)
+    ok("다름" not in m1 and saves(st) == [[]] and stx(page).startswith("저장함"),
+       "W38 gpt4 R15 a read-back within half a step is the same value (%r, saveRig %r, %r)" % (m1, saves(st), stx(page)))
+    ctx.close()
+    st = tst()
+    ctx, page, errs = opened(st, slot=5)
+    st["blank"] = {"/Evil/Engine/Patch/AIR_Delay": json.dumps(dict(st["objs"]["AIR_Delay"]["props"], Delay=0.026))}
+    enter(page, "Delay", "100")
+    page.wait_for_timeout(700)
+    m1 = stx(page)
+    asked = press(page)
+    ok("보냄 100 ms · 읽음 105 ms" in m1 and not saves(st) and not asked,
+       "W38 gpt4 R15 Delay read 105 ms for 100 ms differs in its unit and stops 저장 (%r, saveRig %r)" % (m1, saves(st)))
+    ok(not errs, "W38 gpt4 R15 unit page errors: %s" % errs[:3])
+    ctx.close()
+
+    # R13: after saveRig the device still says dirty: the request went out, the device has not saved: no 저장함, the
+    # state is said once
+    st = tst()
+    st["on_save"] = lambda s: s["rigs"].__setitem__("dirty", True)
+    ctx, page, errs = opened(st)
+    press(page)
+    msg = stx(page)
+    ok(saves(st) == [[]] and "저장함" not in msg and msg.startswith("저장 보냄 · 기기는 아직 저장 안 한 변경") and msg.count("저장 안 한 변경") == 1 and vis(page, "[data-a='save']"),
+       "W38 gpt4 R13 a read that still says dirty after saveRig is not 저장함 (%r)" % msg)
+    ok(not errs, "W38 gpt4 R13 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # R14: the read after saveRig has the rig's name but no id (the read before had one): compared by name only (the same
+    # rig: writing stays open, no read again, the next value goes out), said at that level, not 저장함
+    st = dev_state_real("TST-A", ["LEMON", "TST-A", "TST-B"])
+    st["on_save"] = lambda s: s["rigs"].pop("loadedID", None)
+    ctx, page, errs = opened(st)
+    c0 = chains(st)
+    press(page)
+    msg = stx(page)
+    ok(saves(st) == [[]] and "저장함" not in msg and msg.startswith("저장 보냄") and "이름으로만 확인" in msg,
+       "W38 gpt4 R14 a read without the id after saveRig: names only, said at that level (%r)" % msg)
+    n0 = len(st["log"])
+    tap_up(page)
+    page.wait_for_timeout(600)
+    ok(vis(page, "[data-a='save']") and chains(st) == c0 and "쓰기 멈춤" not in lock_txt(page) and len(puts(st, n0)) == 1,
+       "W38 gpt4 R14 names only: the same rig, writing stays open, no read again (chain reads %d → %d, PUT %r)" % (c0, chains(st), [x[2] for x in puts(st, n0)]))
+    ok(not errs, "W38 gpt4 R14 page errors: %s" % errs[:3])
+    ctx.close()
+    # a device that gives no id at all: names are the only identity: 저장함 as before
+    st = tst()
+    del st["rigs"]["loadedID"]
+    ctx, page, errs = opened(st)
+    press(page)
+    ok(saves(st) == [[]] and stx(page).startswith("저장함"), "W38 gpt4 R14 no id in any read: 저장함 as before (%r)" % stx(page))
+    ctx.close()
+
+    # R16: the block list (ModuleTypes) cannot be read, the chain names its 14 slots: the screen says 읽기만 and no write,
+    # save or copy request goes out (canDo answers no for every action; the buttons and the request paths agree); once
+    # the block list reads, the same rig opens again
+    for rig, names in (("TST-LEMON", ["LEMON", "TST-LEMON", "TST-B"]), ("LEMON", ["LEMON", "TST-LEMON"])):
+        st = dev_state(rig=rig, names=names)
+        st["noblocks"] = True
+        st["blank"] = {"/Evil/Engine/Patch/Chain": json.dumps(dict([("ModuleType%d" % (i + 1), DEV_TYPES[v]) for i, v in enumerate(st["chain"])] + [("Routing", "S")]))}
+        ctx, page, errs = opened(st, slot=0)
+        chips = [x.strip() for x in page.locator("#frr [data-slot]").all_inner_texts()]
+        m, lk, cd = stx(page), lock_txt(page), can(page)
+        bt = [vis(page, "[data-a='save']"), vis(page, "[data-a='saveas']"), page.locator("#frr [data-a='copy']:not([disabled])").count()]
+        page.locator("#frr [data-slot='2']").click()
+        page.wait_for_selector("#frr [data-k]", timeout=5000)
+        page.wait_for_timeout(100)
+        dis = page.locator("#frr [data-k='GainA'] [data-a='up']").is_disabled()
+        try:
+            page.locator("#frr [data-k='GainA'] [data-a='up']").click(force=True, timeout=1000)
+        except Exception:
+            pass
+        page.wait_for_timeout(300)
+        rq = [direct(page, "window.__flexrigRemote.api.put('%s', {GainA: 0.9})" % AMP),
+              direct(page, "window.__flexrigRemote.api.call('/Evil/API/Rigs', 'saveRig', [])"),
+              direct(page, "window.__flexrigRemote.api.call('/Evil/API/Rigs', 'saveRigAs', ['TST-R16', -1])")]
+        page.wait_for_timeout(300)
+        ok(chips[1] == "Amp" and "읽기만" in m and "블록 목록" in lk and bt == [False, False, 0] and dis,
+           "W38 gpt4 R16 %s no block list: 읽기만 and no 저장, 새 이름, 복사본 or value button (%r, lock %r, buttons %r, up disabled %s)" % (rig, m, lk, bt, dis))
+        ok(cd == [False, False, False, False] and rq == ["lock", "lock", "lock"] and not dev_writes(st),
+           "W38 gpt4 R16 %s canDo says no and the request paths refuse: nothing sent (canDo %r, %r, writes %r)" % (rig, cd, rq, dev_writes(st)))
+        st["noblocks"] = False
+        reload(page, st)
+        tst_rig = rig.startswith("TST-")
+        ok(can(page) == ([True, True, True, False] if tst_rig else [False, False, False, True]) and
+           (vis(page, "[data-a='save']") if tst_rig else page.locator("#frr [data-a='copy']:not([disabled])").count() == 1),
+           "W38 gpt4 R16 %s once the block list reads, the rig opens as before (canDo %r, %r)" % (rig, can(page), lock_txt(page)))
+        ok(not errs, "W38 gpt4 R16 %s page errors: %s" % (rig, errs[:3]))
+        ctx.close()
+
+
 def w39_num(browser, kw):
     """v0.23.1 (GPT review round 2): the tone card's number format keeps the minus sign between -1 and 0 and prints
     it as the app's minus sign (a correlation of -0.5 read as 0.50 before)."""

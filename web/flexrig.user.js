@@ -38,7 +38,7 @@
   var DENY = /^(ReValver Amp 2|C-Verb 2)$/;
   var FS = '/Evil/Engine/FootSwitch';
   var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, busy: false, cur: null, q: {}, bad: {}, stale: false, chk: null,
-    fs: null, scn: null, view: 0, sdirty: null, fly: 0, ld: 0, lp: null, wf: 0 };
+    fs: null, scn: null, view: 0, sdirty: null, fly: 0, ld: 0, lp: null, wf: 0, uc: {} };
   var host, root, el = {}, vp = null;
 
   // ------------------------------------------------------------ device API (same address, /api/v1 only)
@@ -85,21 +85,45 @@
       if (!canWrite()) return no('lock');
       return req('PUT', BASE + '/object-properties' + ckPath(FS), o);
     },
-    // methods: saveRigAs to a new TST- name, saveRig on a TST rig; nothing else
+    // methods: saveRigAs to a new TST- name, saveRig on a TST rig; nothing else. The same canDo answer as the buttons (R16)
     call: function (p, m, args) {
       args = args || [];
       if (p !== '/Evil/API/Rigs' || !ALLOW.hasOwnProperty(m)) return no('method');
       if (m === 'saveRigAs' && !(args.length === 2 && typeof args[0] === 'string' && /^TST-[\x20-\x7e]{1,20}$/.test(args[0]) && args[1] === -1)) return no('method');
-      if (m === 'saveRig' && (args.length || !canWrite())) return no('lock');
+      if (m === 'saveRig' && (args.length || !canDo('save'))) return no('lock');
+      if (m === 'saveRigAs' && !canDo('saveas') && !canDo('copy')) return no('lock');
       return req('POST', BASE + '/object-method' + ckPath(p) + '/' + m, { arguments: args });
     }
   };
 
   // ------------------------------------------------------------ write lock (22 doc 3.2: change only a TST- copy)
-  function canWrite() {
-    var n = S.rigs && S.rigs.loadedName;
-    return typeof n === 'string' && /^TST-/.test(n) && n !== S.held && !S.stale;
+  // canDo(a): may action a send its request now? The one place that decides it (v0.25.0, GPT review R16): the buttons
+  // show or turn on with it, and the request paths ask it again right before sending (api.put and api.fs: 'edit',
+  // api.call: saveRig 'save', saveRigAs 'saveas' or 'copy'), so a screen that says 읽기만 sends nothing.
+  //   a = 'edit'   values, model, chain and scene writes on the open rig (canWrite() is canDo('edit'))
+  //       'save'   saveRig: the open rig saved over itself
+  //       'saveas' saveRigAs of the open TST rig to a new TST- name (새 이름으로 저장)
+  //       'copy'   saveRigAs of a rig edit does not take (a song rig, a held name) to a new TST- name (복사본 만들기)
+  // Every action needs the last read of the screen to have worked (not stale, the rig's name read) and, once it read the
+  // slots, the block list (ModuleTypes): slots without the list are the screen that says 읽기만 (noList), and nothing
+  // goes out, not even a copy. edit, save and saveas need a TST- rig that is not the held name; saveas and copy need the
+  // device's rig list. Pure (reads S, changes nothing); it does not look at S.busy (a write or a save on the way): a
+  // button adds '|| S.busy' itself. whyNot(a) is the same answer as a reason line for the screen ('' when allowed).
+  function whyNot(a) {
+    var r = S.rigs || {}, n = r.loadedName, mine = typeof n === 'string' && /^TST-/.test(n) && n !== S.held;
+    if (a !== 'edit' && a !== 'save' && a !== 'saveas' && a !== 'copy') return '모르는 동작';
+    if (S.stale) return '기기를 다시 읽기 전까지 쓰기 멈춤';
+    if (typeof n !== 'string') return 'Rig 이름을 못 읽음';
+    if (noList()) return '블록 목록을 못 읽어 읽기만';
+    if (a === 'copy') return mine ? 'TST 복사본은 그대로 고침' : rigList(r) ? '' : 'Rig 목록을 못 읽어 복사 막음';
+    if (!mine) return S.held && n === S.held ? '복사본 이름이 다름 · 잠금 유지' : '곡 Rig는 읽기만 · 바꾸려면 복사본에서';
+    if (a === 'saveas' && !rigList(r)) return 'Rig 목록을 못 읽어 새 이름 저장 막음';
+    return '';
   }
+  function canDo(a) { return !whyNot(a); }
+  function canWrite() { return canDo('edit'); }
+  // the slots are read and the block list is not (the status line and the lock line say 읽기만)
+  function noList() { return !S.types && S.slots.length > 0; }
   function rigList(r) {
     var k, l;
     for (k in r) {
@@ -427,6 +451,8 @@
       S.ms = Date.now() - t0;
       S.gateAt = t0;
       S.stale = false;
+      // a good read of the screen is the fresh read a value not confirmed before it waited for (R10~R15)
+      ucOld(my);
       drawChain();
       drawScenes();
       drawLock();
@@ -450,11 +476,20 @@
   // ------------------------------------------------------------ screen (shadow DOM: the editor's styles stay out)
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function status(msg) {
-    var r = S.rigs || {}, g = S.gui || {};
+    var r = S.rigs || {}, g = S.gui || {}, i, num = false;
     // the device does not mark scene edits as unsaved (S166): the remote remembers them until a save or another rig
     if (S.sdirty && r.loadedName !== S.sdirty) S.sdirty = null;
+    for (i = 0; i < S.slots.length; i++) num = num || !!S.slots[i].unknown;
     el.st.textContent = msg || [r.loadedName || '(이름 없음)', g.DeviceName || 'Flex Prime', '연결됨 ' + S.ms + 'ms'].join(' · ') + (r.dirty ? ' · 저장 안 한 변경' : '') +
-      (S.sdirty ? ' · Scene 바꿈 · 기기에 남기려면 저장' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 칸은 번호로만, 읽기만');
+      (S.sdirty ? ' · Scene 바꿈 · 기기에 남기려면 저장' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 ' + (num ? '칸은 번호로만, ' : '') + '읽기만');
+  }
+  // a result put in front of the line on screen
+  function say(m) { el.st.textContent = m + ' · ' + el.st.textContent; }
+  // the line after a save the device answered: pre in front; when pre already says the rig is not saved, the line does
+  // not say it twice (R13)
+  function saidSaved(pre) {
+    status();
+    el.st.textContent = pre + ' · ' + (/저장 안 한 변경/.test(pre) ? el.st.textContent.replace(' · 저장 안 한 변경', '') : el.st.textContent);
   }
   function fail(e) {
     var s = e && e.status;
@@ -653,20 +688,23 @@
       status(sl && sl.empty ? s.n + '번 칸 ' + s.name + ' 뺌' : '기기가 블록을 빼지 않음');
     });
   }
+  // the buttons follow canDo (R16): 저장 and 새 이름으로 저장 with 'save' and 'saveas', 복사본 만들기 with 'copy'
   function drawLock() {
-    var r = S.rigs || {}, w = canWrite(), list = rigList(r);
+    var r = S.rigs || {}, w = canDo('save'), list = rigList(r);
     el.save.hidden = !w;
     el.lk.hidden = w;
     el.sv.hidden = !w;
     if (w) {
-      el.sv.innerHTML = '저장: 이 Rig에 덮어씀 <button type="button" data-a="saveas"' + (S.busy || !list ? ' disabled' : '') + '>새 이름으로 저장</button>';
+      el.sv.innerHTML = '저장: 이 Rig에 덮어씀 <button type="button" data-a="saveas"' + (S.busy || !canDo('saveas') ? ' disabled' : '') + '>새 이름으로 저장</button>';
       return;
     }
     // a read failed or the rig changed: no write and no copy until a read of the screen succeeds
     if (S.stale) { el.lk.textContent = '기기를 다시 읽기 전까지 쓰기 멈춤 (읽기 실패 또는 Rig 바뀜)'; return; }
+    // no block list: the screen reads only, on a TST rig and a song rig alike (no copy either)
+    if (noList()) { el.lk.textContent = '블록 목록을 못 읽어 읽기만 · 쓰기·저장·복사 멈춤 · 다시 읽기'; return; }
     el.lk.innerHTML = (S.held && r.loadedName === S.held ? '복사본 이름이 다름 (기기: ' + esc(S.held) + ') · 잠금 유지 · 기기에서 Rig 확인'
       : '곡 Rig는 읽기만 · 바꾸려면 복사본에서' + (list ? '' : listed(r) ? ' · 지금 Rig가 기기 목록에 없음(저장 안 한 새 Rig) · 기기에서 저장한 뒤 복사' : ' · Rig 목록을 못 읽어 복사 막음')) +
-      ' <button type="button" data-a="copy"' + (list && !S.busy ? '' : ' disabled') + '>복사본 만들기</button>';
+      ' <button type="button" data-a="copy"' + (canDo('copy') && !S.busy ? '' : ' disabled') + '>복사본 만들기</button>';
   }
   // the row of a key shows a value (device value after a read-back, or the value just set)
   function showVal(k, v) {
@@ -750,6 +788,8 @@
     }).then(function () {
       o.busy = false;
       o.sent = v;
+      // the device took it: a value of this key it did not confirm before is no longer the question
+      ucDel(want, s, k);
       // the screen was read again after this value was entered: its row shows that read, so the key is read back once
       // the last value is out
       if (ld !== S.ld && !o.gone) o.rel = true;
@@ -760,26 +800,129 @@
       o.next = null;
       o.rel = false;
       wrote(e);
-      if (e && !e.lock && !e.gone && e.status !== 404) readBack(s, k, o, true);
+      if (e && !e.lock && !e.gone && e.status !== 404) readBack(s, k, o, true, v);
     });
   }
-  // the device value of a key after its last value went out (after: that value's write failed). An answer from before
-  // a read of the screen or from another rig is not drawn (the old rig can have a block at the same path, R07); after a
-  // failed write, a read-back that fails too leaves the device value unknown: nothing is written until a good read
-  function readBack(s, k, o, after) {
-    var my = o.seq, ld = S.ld, rk = rigKey(S.rigs);
+  // the device value of a key after its last value went out (after: the write of v failed). An answer from before a
+  // read of the screen or from another rig is not drawn (the old rig can have a block at the same path, R07). Until it
+  // answers the value is not confirmed (S.uc: 저장 waits for it after a write the device took, and stops after one that
+  // failed, R10·R11). The answer is compared with the value sent in the key's unit and step: the same clears it, another
+  // value shows both side by side and stops the next 저장 (R15); nothing is sent again. After a failed write, a read-back
+  // that fails or has no value of the key (an empty answer, R12) leaves the device value unknown: nothing is written
+  // until a good read; after a write the device took, the same stops the next 저장 until a read or the user's choice
+  function readBack(s, k, o, after, v) {
+    var my = o.seq, ld = S.ld, rk = rigKey(S.rigs), e = ucPut(rk, ld, s, k, after ? 'wait' : 'rb', after ? v : o.sent, metaOf(s, k));
     api.get(s.path).then(function (r) {
-      if (after && (!r || typeof r !== 'object')) return lost();
-      if (my !== o.seq || ld !== S.ld || !sameRig(S.rigs, rk) || !r || !S.cur || S.cur.s.path !== s.path || !(k in r)) return;
-      showVal(k, r[k]);
-    }, function () { if (after) lost(); });
-    function lost() {
-      if (my !== o.seq || ld !== S.ld || S.stale) return;
+      if (S.uc[e.id] !== e) e = null;
+      if (my !== o.seq || ld !== S.ld || !sameRig(S.rigs, rk)) return older();
+      if (!r || typeof r !== 'object' || !(k in r)) return after ? lost('되읽기에 ' + k + ' 값 없음') : unread('값 없음');
+      if (e) {
+        if (e.sent == null || near(e.m, e.sent, r[k])) delete S.uc[e.id];
+        else { e.st = 'diff'; e.got = r[k]; say((after ? '값 안 들어감' : '기기 값 다름') + ' · ' + ucVals(e)); }
+      }
+      if (S.cur && S.cur.s.path === s.path) showVal(k, r[k]);
+    }, function () {
+      if (S.uc[e.id] !== e) e = null;
+      if (my !== o.seq || ld !== S.ld || !sameRig(S.rigs, rk)) return older();
+      return after ? lost() : unread('실패');
+    });
+    // a newer value of the key, a read of the screen or another rig decides: 저장 does not wait for this answer
+    function older() { if (e && e.st === 'rb') delete S.uc[e.id]; }
+    function unread(why) {
+      if (!e) return;
+      e.st = 'lost';
+      say(k + ' 보냄 ' + shown(e.m, e.sent) + ' · 되읽기 ' + why + ' · 저장 전에 다시 읽기');
+    }
+    function lost(why) {
+      if (S.stale) return;
+      if (e) e.st = 'lost';
       S.stale = true;
       S.gateAt = 0;
       relock();
-      status('값 쓰기와 되읽기 실패 · 다시 읽기 전까지 쓰기 멈춤');
+      status(why ? '값 쓰기 실패 · ' + why + ' · 다시 읽기 전까지 쓰기 멈춤' : '값 쓰기와 되읽기 실패 · 다시 읽기 전까지 쓰기 멈춤');
     }
+  }
+
+  // ------------------------------------------------------------ values the device has not confirmed (GPT review R10~R15)
+  // S.uc: one entry per rig (name and id), read of the screen (S.ld), slot, block path and key, from the read-back of a
+  // value written until its answer: st 'rb' (the device took it, read-back on the way: 저장 waits), 'wait' (the write
+  // failed, read-back on the way: 저장 stops), 'diff' (read back another value than sent), 'lost' (no value read back).
+  // A 저장 press that stops names every entry and marks it seen; 'diff' and 'lost' entries the user has seen do not stop
+  // the next press, whose confirm names them again (the user's choice: the device keeps its value). A good read of the
+  // screen clears the entries from before it; the next value the device takes for the key clears that key's.
+  function ucPut(rk, ld, s, k, st, sent, m) {
+    var e = { rig: rk, ld: ld, n: s.n, path: s.path, k: k, st: st, sent: sent, got: undefined, m: m || null, seen: false };
+    ucDel(rk, s, k);
+    e.id = JSON.stringify([rk.loadedName, rk.loadedID == null ? '' : String(rk.loadedID), ld, s.n, s.path, k]);
+    S.uc[e.id] = e;
+    return e;
+  }
+  function ucDel(rk, s, k) {
+    var id, e;
+    for (id in S.uc) if (S.uc.hasOwnProperty(id)) { e = S.uc[id]; if (e.n === s.n && e.path === s.path && e.k === k && sameRig(e.rig, rk || {})) delete S.uc[id]; }
+  }
+  function ucOld(ld) { for (var id in S.uc) if (S.uc.hasOwnProperty(id) && S.uc[id].ld !== ld) delete S.uc[id]; }
+  // a save the device confirmed (the same rig, not marked changed): it holds that rig's values as they are
+  function ucDone(rig) { for (var id in S.uc) if (S.uc.hasOwnProperty(id) && sameRig(S.uc[id].rig, rig)) delete S.uc[id]; }
+  // the entries of the rig on the screen a save stops for
+  function ucList() {
+    var out = [], id, e;
+    for (id in S.uc) if (S.uc.hasOwnProperty(id)) { e = S.uc[id]; if (e.st !== 'rb' && sameRig(e.rig, S.rigs)) out.push(e); }
+    return out;
+  }
+  // a read-back of the screen's rig after a write the device took, answer not in yet (from the read now on screen)
+  function ucWait() {
+    for (var id in S.uc) if (S.uc.hasOwnProperty(id) && S.uc[id].st === 'rb' && S.uc[id].ld === S.ld && sameRig(S.uc[id].rig, S.rigs)) return true;
+    return false;
+  }
+  function ucVals(e) { return e.k + ' 보냄 ' + shown(e.m, e.sent) + ' · ' + (e.st === 'wait' ? '되읽는 중' : e.st === 'lost' ? '되읽기 못 함' : '읽음 ' + shown(e.m, e.got)); }
+  // ' · <the values>' for a line (marks them seen: the user was told), '' when none
+  function ucSay() {
+    var l = ucList(), out = [], i;
+    for (i = 0; i < l.length; i++) { l[i].seen = true; out.push(ucVals(l[i])); }
+    return out.length ? ' · ' + out.join(' · ') : '';
+  }
+  // what stops a 저장 now: '' when nothing does. A write that failed with its read-back on the way stops it (R10·R11; it
+  // does not wait); a value read back different or not read back stops the first press that sees it (R12·R15)
+  function ucStop() {
+    var l = ucList(), i, w = false, fresh = false, v;
+    for (i = 0; i < l.length; i++) { if (l[i].st === 'wait') w = true; else if (!l[i].seen) fresh = true; }
+    if (!w && !fresh) return '';
+    v = ucSay();
+    return w ? '값 확인 중이라 저장 안 함' + v + ' · 되읽은 뒤 다시 저장' : '저장 안 함' + v + ' · 다시 읽기, 또는 기기 값으로 저장하려면 저장 한 번 더';
+  }
+  // the values a save keeps as the device holds them, for its confirm (the user saw them in a stopped press)
+  function ucKeep() {
+    var l = ucList(), out = [], i;
+    for (i = 0; i < l.length; i++) out.push(ucVals(l[i]));
+    return out.length ? ' · 확인 안 된 값은 기기 값으로 저장: ' + out.join(' · ') : '';
+  }
+  function sayErr(m) { var x = new Error(m); x.status = -1; x.say = true; return x; }
+  function metaOf(s, k) {
+    var m = S.meta[s.path];
+    m = m && (m.properties || m);
+    if (m && m[k]) return m[k];
+    return S.cur && S.cur.s.path === s.path && S.cur.meta ? S.cur.meta[k] || null : null;
+  }
+  // a value as the screen shows it (device units through the key's curve, the choice, on/off)
+  function shown(m, v) { var t = fmt(m || {}, v); return t === '' ? String(v) : t; }
+  // sent and read are the same value: in the key's unit within half its step (the grid on its curve; no grid: the
+  // screen's rounding; no curve: 1 % of the travel), the same choice, the same on/off
+  function near(m, a, b) {
+    var t, x, y, g, d;
+    m = m || {};
+    t = kind(m);
+    if (a === b) return true;
+    if (t === 'bool') return !!a === !!b;
+    if (num(a) === null || num(b) === null) return false;
+    if (t === 'enum') return Math.round(a) === Math.round(b);
+    x = toDisp(m, a);
+    y = toDisp(m, b);
+    if (x === null || y === null) return Math.abs(a - b) <= 0.005 + 1e-9;
+    if (x === Infinity || y === Infinity) return x === y;
+    g = +xo(m).grid || 0;
+    d = Math.max(Math.abs(x), Math.abs(y));
+    return Math.abs(x - y) <= (g ? g / 2 : d >= 100 ? 0.5 : d >= 10 ? 0.05 : 0.005) + 1e-9;
   }
   // a write that failed or was not sent (counted in S.wf: 저장 does not go after one while it waited) says why
   function wrote(e) {
@@ -939,7 +1082,7 @@
   // ------------------------------------------------------------ copy and save (the only two methods)
   function copy() {
     var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), name, t, v, sent = false;
-    if (S.busy || !list || canWrite() || S.stale) return;
+    if (S.busy || !canDo('copy')) return;
     t = window.prompt("'" + from + "' 복사본 이름 (TST- 뒤 영문·숫자 20자까지) · 복사본을 고치고 곡 Rig는 그대로", tstName(from, list) || '');
     if (t === null) return;
     v = nameOf(t, list);
@@ -982,7 +1125,13 @@
     }
     S.rigs = r3;
     S.gateAt = Date.now();
-    if (S.rigs.loadedName === name) { S.held = null; relock(); return status(canWrite() ? okMsg : undefined); }
+    if (S.rigs.loadedName === name) {
+      S.held = null;
+      relock();
+      // the new rig opened but the device still marks it changed: the request went out, not said saved (R13)
+      if (r3.dirty === true && canWrite()) return saidSaved(what + ' 저장 보냄 · ' + name + ' 열림 · 기기는 아직 저장 안 한 변경');
+      return status(canWrite() ? okMsg : undefined);
+    }
     if (sameRig(S.rigs, from)) {
       S.held = null;
       l = rigList(S.rigs);
@@ -997,11 +1146,13 @@
     relock();
     load(what + ' 저장 보냄 · 기기의 Rig가 바뀜 · 확인 못 함');
   }
-  // on a TST rig: make a new TST rig from the values now (values first, then saveRigAs); the open rig is not written
+  // on a TST rig: make a new TST rig from the values now (values first, then saveRigAs); the open rig is not written. A
+  // value not confirmed stops it as it stops 저장 (R11), before the name is asked
   function saveAs() {
-    var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), t, v, sent = false;
-    if (S.busy || !list || !canWrite()) return;
-    t = window.prompt('새 이름 (TST- 뒤 영문·숫자 20자까지) · 지금 값으로 새 TST Rig를 만듦', tstName(String(from).replace(/^(TST-.+?)-\d{1,2}$/, '$1'), list) || '');
+    var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), t, v, sent = false, u;
+    if (S.busy || !canDo('saveas')) return;
+    if ((u = ucStop())) return status(u);
+    t = window.prompt('새 이름 (TST- 뒤 영문·숫자 20자까지) · 지금 값으로 새 TST Rig를 만듦' + ucKeep(), tstName(String(from).replace(/^(TST-.+?)-\d{1,2}$/, '$1'), list) || '');
     if (t === null) return;
     v = nameOf(t, list);
     if (v.bad) return status(v.bad);
@@ -1022,34 +1173,41 @@
       relock();
       if (e && e.lock) return wrote(e);
       if (e && e.say) return status(e.message);
-      if (e && e.message === 'unsent') return status('값을 못 보내 저장 안 함 · 값 확인 뒤 다시 저장');
+      if (e && e.message === 'unsent') return status('값을 못 보내 저장 안 함' + ucSay() + ' · 값 확인 뒤 다시 저장');
       if (e && e.message === 'busy') return status('값을 보내는 중이라 저장 못 함 · 잠시 뒤 다시 저장');
       if (e && e.message === 'other') return status("Rig가 바뀌어 저장 안 함 (확인한 Rig: " + from + ") · " + ((S.rigs && S.rigs.loadedName) || ''));
       status(e && e.status === 504 ? '저장 실패 (기기가 받지 않음) · 기기에서 저장' : undefined);
       if (!(e && e.status === 504)) fail(e);
     });
   }
-  // values still waiting or on the way, and model, chain and scene writes on the way, go out first (at most 10 s); a
-  // write that failed or was not sent meanwhile (S.wf moved on from w0) stops the save: the device may not hold what the
-  // screen showed (R08)
+  // values still waiting or on the way, and model, chain and scene writes on the way, go out first, and the read-back of
+  // a value the device took comes in (at most 10 s); a write that failed or was not sent meanwhile (S.wf moved on from
+  // w0) stops the save: the device may not hold what the screen showed (R08); so does a value read back different from
+  // the one sent, or not read back, that the user has not seen yet (S.uc, R10~R15)
   function settled(ms, w0) {
     var t0 = Date.now();
     return new Promise(function (done, failed) {
       (function chk() {
-        var k, o, b = S.fly > 0, x;
+        var k, o, b = S.fly > 0 || (w0 != null && ucWait()), x;
         for (k in S.q) if (S.q.hasOwnProperty(k)) { o = S.q[k]; if (o.busy || o.timer || o.next !== null) b = true; }
         if (!b && w0 != null && S.wf !== w0) { x = new Error('unsent'); x.status = -1; return failed(x); }
+        if (!b && w0 != null && (x = ucStop())) return failed(sayErr(x));
         if (!b) return done();
         if (Date.now() - t0 > ms) { x = new Error('busy'); x.status = -1; return failed(x); }
         setTimeout(chk, 50);
       })();
     });
   }
-  // 저장함 only when the read after saveRig shows the rig the user confirmed (name and id, R09): another rig stops
-  // writing and reads the screen again; a failed read stops writing until a good read
+  // 저장함 only when the read after saveRig shows the rig the user confirmed (name and id, R09) and the device no longer
+  // marks it changed: a read that still says dirty is the request sent, not saved (R13); a read without the id is told
+  // apart by its name only (policy; what saveRig does to the id is device check H-16) and says so (R14); another rig
+  // stops writing and reads the screen again; a failed read stops writing until a good read. A value not confirmed stops
+  // the press (ucStop) before it asks; the values the user saw are named in the confirm
   function save() {
-    var k = rigKey(S.rigs), name = k.loadedName, sent = false;
-    if (S.busy || !canWrite() || !window.confirm("지금 Rig '" + name + "'를 기기에 저장")) return;
+    var k = rigKey(S.rigs), name = k.loadedName, sent = false, u;
+    if (S.busy || !canDo('save')) return;
+    if ((u = ucStop())) return status(u);
+    if (!window.confirm("지금 Rig '" + name + "'를 기기에 저장" + ucKeep())) return;
     S.busy = true;
     status('저장 중 · 보내는 값부터');
     settled(10000, S.wf).then(function () { return gate(); }).then(function () {
@@ -1057,6 +1215,7 @@
       if (!sameRig(S.rigs, k)) { var x = new Error('other'); x.status = -1; throw x; }
       return api.call('/Evil/API/Rigs', 'saveRig', []);
     }).then(function () { sent = true; return api.get('/Evil/API/Rigs'); }).then(function (r) {
+      var dirty, noId;
       S.busy = false;
       if (!r || typeof r !== 'object' || typeof r.loadedName !== 'string' || !r.loadedName) return unread();
       S.rigs = r;
@@ -1068,16 +1227,19 @@
         load(r.loadedName === name ? '저장 보냄 · Rig ID가 바뀜 · 다시 읽음' : '저장 보냄 · 기기의 Rig가 바뀜 · 확인 못 함');
         return;
       }
-      S.sdirty = null;
+      dirty = r.dirty === true;
+      noId = k.loadedID != null && k.loadedID !== '' && (r.loadedID == null || r.loadedID === '');
+      // the device says it holds the rig as saved: what the remote waited on for it is done
+      if (!dirty) { S.sdirty = null; ucDone(k); }
       if (S.view) drawScene();
-      status();
-      el.st.textContent = '저장함 · ' + el.st.textContent;
+      saidSaved((dirty || noId ? '저장 보냄' : '저장함') + (dirty ? ' · 기기는 아직 저장 안 한 변경' : '') + (noId ? ' · 이름으로만 확인 (응답에 Rig ID 없음)' : ''));
     }, function (e) {
       S.busy = false;
       if (sent) return unread();
       if (S.view) drawScene();
       if (e && e.lock) return wrote(e);
-      if (e && e.message === 'unsent') return status('값을 못 보내 저장 안 함 · 값 확인 뒤 다시 저장');
+      if (e && e.say) return status(e.message);
+      if (e && e.message === 'unsent') return status('값을 못 보내 저장 안 함' + ucSay() + ' · 값 확인 뒤 다시 저장');
       if (e && e.message === 'busy') return status('값을 보내는 중이라 저장 못 함 · 잠시 뒤 다시 저장');
       if (e && e.message === 'other') return status("Rig가 바뀌어 저장 안 함 (확인한 Rig: " + name + ") · " + ((S.rigs && S.rigs.loadedName) || ''));
       status(e && e.status === 504 ? '저장 실패 (기기가 받지 않음) · 기기에서 저장' : undefined);
@@ -1197,7 +1359,7 @@
   }
   function button() { mount(); el.open.hidden = false; }
 
-  window.__flexrigRemote = { version: RV, show: show, hide: hide, api: api, toDisp: toDisp, toNorm: toNorm, fmt: fmt };
+  window.__flexrigRemote = { version: RV, show: show, hide: hide, api: api, toDisp: toDisp, toNorm: toNorm, fmt: fmt, canDo: canDo };
   if (OPEN || /^\/api\/v1\/?$/.test(location.pathname)) show();
   else if (!/^\/(files|api)\//.test(location.pathname)) button();
 })();
