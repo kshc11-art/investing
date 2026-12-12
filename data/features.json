@@ -15,6 +15,10 @@
   {"id": "F-H01", "area": "홈", "name": "첫 화면 (실제 기기 카드, 작업 단추 6개)", "route": "#home", "pass": "맨 위 실제 기기 카드(리모컨 열기·설정 방법·마지막 내가 확인), 작업 단추 6개는 한 줄 설명이고 390 px 첫 화면에 4개, 옛 타일 목적지는 세 번 누름 안에", "tests": ["w40_home", "w14"], "status": "시험 있음"},
   {"id": "F-H02", "area": "톤 만들기", "name": "톤 만들기 화면 #tone", "route": "#tone", "pass": "앱에서 설계(곡 Rig·AI 톤·원곡과 비교·음량 맞추기·입력표)와 기기에 반영(리모컨) 두 구역, 출처 줄, 톤·Rig 탭 강조", "tests": ["w40_home"], "status": "시험 있음"},
   {"id": "F-H03", "area": "화면 공통", "name": "탭 이름·출처 줄·기기 확인 칩", "route": "모든 화면", "pass": "하단 탭 홈·레슨·가상 기기·톤·Rig·문제 해결(320 px 한 줄), 가상 기기·연주·원곡 비교 위 출처 한 줄, 머리 칩 기기 확인 N/M", "tests": ["w40_home", "w5", "w10"], "status": "시험 있음"},
-  {"id": "F-H04", "area": "홈", "name": "리모컨 열기 (홈·톤 만들기)", "route": "http://headrushflexprime.local/api/v1", "pass": "Safari에서 기기 주소가 열리고 리모컨이 뜸, 앱 안 창에서는 Safari로 열기·주소 복사·나침반 안내 (화면은 w40_remote, 실제 열림은 실기 H-16)", "tests": ["w40_remote"], "status": "실기 필요"}
+  {"id": "F-H04", "area": "홈", "name": "리모컨 열기 (홈·톤 만들기)", "route": "http://headrushflexprime.local/api/v1", "pass": "Safari에서 기기 주소가 열리고 리모컨이 뜸, 앱 안 창에서는 Safari로 열기·주소 복사·나침반 안내 (화면은 w40_remote, 실제 열림은 실기 H-16)", "tests": ["w40_remote"], "status": "실기 필요"},
+  {"id": "F-R30", "area": "리모컨", "name": "리모컨 새 화면 (블록 × Scene 표, Scene·블록 창)", "route": "headrushflexprime.local/api/v1", "pass": "표 칸 누름 = 그 Scene·칸 키 하나, 앰프 A/B 줄, 두 상태 Scene은 못 누름, 보는 Scene과 지금 Scene 구분, 기기에서 부르기만 전환, 320·390 px 넘침 없음·44 px", "tests": ["w41_remote", "w41_t4"], "status": "시험 있음"},
+  {"id": "F-R31", "area": "리모컨", "name": "모든 Scene 맞추기·Scene 복사·자리 바꾸기", "route": "headrushflexprime.local/api/v1", "pass": "키를 한 번에 하나씩, 같은 값은 안 보냄, 실패·Rig 바뀜·칸 바뀜이면 멈춤, 되읽어 대조, 이름·색·프리셋 키는 쓰지 않음", "tests": ["w41_t1"], "status": "시험 있음"},
+  {"id": "F-R32", "area": "리모컨", "name": "Scene 음량 ±1 dB", "route": "headrushflexprime.local/api/v1", "pass": "그 Scene에서만 켜진 앰프 뒤 블록의 dB 키만, 없으면 까닭·넣는 법, 설계 10개에서 7곳 (모두 A3 Graphic EQ Gain), 들리는 크기는 실기 H-42", "tests": ["w41_t2"], "status": "일부"},
+  {"id": "F-R33", "area": "리모컨", "name": "블록 옮기기 (확인 전 기능)", "route": "headrushflexprime.local/api/v1", "pass": "메뉴 스위치를 켤 때만, 칸 하나씩 체인 쓰기, 값·Scene 상태를 다시 넣고 대조, 막는 경우마다 까닭, 중간 실패면 다시 넣기, 실기 H-43", "tests": ["w41_t3"], "status": "실기 필요"}
  ]
 }
