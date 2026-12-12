@@ -480,6 +480,14 @@ def t10():
     run("the same test twice in one row", [dict(row, tests=["w1", "w12", "w1"])], "'w1' twice")
     run("a top-level list instead of the object", None, "top level is a list", roots=[[row]])
     run("a top-level text, number or null", None, "top level is", roots=["flexrig-features/1", 42, None])
+    # v0.25.0 (GPT review v0.4.0 W38): a test function defined twice in tests/test_web.py runs only as its last
+    # definition, so the first one's checks are lost without a word; the build refuses it
+    D = dict(D0)
+    D["testDefs"] = list(D0.get("testDefs") or []) + ["w1"]
+    errors = []
+    B.cross_check(D, errors)
+    hit = [e for e in errors if "w1" in e and "twice" in e]
+    record("T10", "a test function defined twice is a build error", len(hit) == 1, (hit or errors or ["no error: the build accepts it"])[0][:110])
     errors = []
     B.cross_check(D0, errors)
     feats = (D0.get("features") or {}).get("features") or []

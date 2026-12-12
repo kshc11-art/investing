@@ -95,6 +95,7 @@ def load_all():
     D["midi"] = jload("data", "midi_cc.json")
     D["features"] = jload("data", "features.json")
     D["testNames"] = test_names()
+    D["testDefs"] = test_defs()
     D["validation"] = V.run(D["rigfiles"], ROOT)
     D["perform"], D["performErrors"] = build_perform(D)
     D["usedBy"] = {}
@@ -1318,6 +1319,12 @@ def cross_check(D, errors):
                 errors.append("tutorials.json %s: minFw %r must look like 5.1.0" % (t["id"], x["minFw"]))
     check_variants(D, errors)
     check_features(D, errors)
+    # v0.25.0 (GPT review v0.4.0 W38): a test function defined twice runs only as its last definition
+    seen = {}
+    for n in D.get("testDefs") or []:
+        seen[n] = seen.get(n, 0) + 1
+    for n in sorted(k for k, c in seen.items() if c > 1):
+        errors.append("tests/test_web.py: %s defined twice (only the last runs, the first one's checks are lost)" % n)
 
 
 FEATURE_SCHEMA = "flexrig-features/1"
@@ -1335,6 +1342,12 @@ def test_names():
     main) is not a test of its own."""
     p = rel("tests", "test_web.py")
     return set(n for n in re.findall(r"^def (\w+)\(", readf(p), re.M) if TEST_NAME_RE.match(n)) if os.path.exists(p) else set()
+
+
+def test_defs():
+    """Every top-level test function definition in tests/test_web.py, in order, repeats kept (v0.25.0)."""
+    p = rel("tests", "test_web.py")
+    return [n for n in re.findall(r"^def (\w+)\(", readf(p), re.M) if TEST_NAME_RE.match(n)] if os.path.exists(p) else []
 
 
 def json_kind(v):

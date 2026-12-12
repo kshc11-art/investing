@@ -7896,7 +7896,7 @@ def w38_gpt3(browser, kw):
     ctx.close()
 
 
-def w38_review(browser, kw):
+def w38_save_review(browser, kw):
     """v0.24.1 final review of the remote: a value dropped while 저장 waits (닫기, or the slot's block changed on a read)
     keeps the save from going out; a read started before a save cannot reopen writing after the save's confirm read
     failed; an empty rig name reads as a read-only screen (a missing name is still a failed read). Mock device only."""
@@ -8578,7 +8578,7 @@ def main():
             w37_gpt3(browser, kw)
             w40_remote(browser, kw)
             w38_gpt3(browser, kw)
-            w38_review(browser, kw)
+            w38_save_review(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
