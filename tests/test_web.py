@@ -10097,6 +10097,7 @@ def main():
             w38_save_review(browser, kw)
             w38_gpt4(browser, kw)
             w41_remote(browser, kw)
+            w41_t1(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
