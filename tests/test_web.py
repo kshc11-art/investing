@@ -5674,6 +5674,68 @@ def dev_methods(st):
     return [(x[1].rsplit("/", 1)[1], json.loads(x[2] or "{}").get("arguments")) for x in st["log"] if x[0] == "POST"]
 
 
+def rclose(page, sel=None):
+    """v0.25.0 remote: a block, scene, add or menu sheet covers the grid and the header (one level): close the open
+    sheet with its 닫기, then tap sel (a selector inside #frr) when given. The bottom bar stays above a sheet."""
+    sh = page.locator("#frr-sh")
+    if sh.count() and sh.is_visible():
+        page.locator("#frr-sh [data-a='shut']").first.click()
+    if sel:
+        page.locator("#frr " + sel).first.click()
+
+
+def rslot(page, n):
+    """v0.25.0: a tap on slot n of the grid (a block name or an empty slot's +n) after closing an open sheet."""
+    rclose(page, "[data-slot='%d']" % n)
+
+
+def rscene(page, n):
+    """v0.25.0: a tap on the header of scene switch n after closing an open sheet (with more than three scenes the
+    header shows one bank: its A/B button first)."""
+    rclose(page)
+    if not page.locator("#frr [data-scene='%d']" % n).count() and page.locator("#frr [data-a='bank']").count():
+        page.locator("#frr [data-a='bank'][data-v='%s']" % ("A" if n <= 3 else "B")).click()
+    page.locator("#frr [data-scene='%d']" % n).click()
+
+
+def rmenu(page, a=None):
+    """v0.25.0: open the remote's menu (새 이름으로 저장, 기록, 매뉴얼, 리모컨 닫기), then tap [data-a=a] in it when given."""
+    rclose(page, "[data-a='menu']")
+    if a:
+        page.locator("#frr-pn [data-a='%s']" % a).click()
+
+
+# v0.25.0: a YOU-shaped rig (rigs/YOU.rigdesign.json: 11 blocks, Para EQ twice, slots 12~14 empty) on the mock device
+YOU_TYPES = ["Empty Slot", "Gray Comp", "Para EQ", "Palace OD", "Amp", "Cab", "C2 Chorus", "Volume", "Graphic EQ", "BBD Delay", "AIR Reverb", "Tri Fuzz", "ReValver Amp 2"]
+YOU_CHAIN = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 2, 0, 0, 0]
+YOU_MODES = {1: {1: 1, 2: 1, 3: 2, 4: 1, 5: 1, 6: 1, 7: 0, 8: 2, 9: 2, 10: 1, 11: 1},
+             2: {1: 1, 2: 1, 3: 2, 4: 1, 5: 1, 6: 2, 7: 0, 8: 2, 9: 2, 10: 1, 11: 1},
+             3: {1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 2, 7: 0, 8: 1, 9: 1, 10: 1, 11: 1}}
+DEV_BLOCKS.update({
+    "Gray Comp": ({"On": DEV_BOOL, "Sustain": dev_num(0, 100, 1), "Level": dev_num(0, 100, 1)}, {"On": True, "Sustain": 0.4, "Level": 0.5}),
+    "Para EQ": ({"On": DEV_BOOL, "Gain1": dev_num(-12, 12, 0.1, 0, "dB"), "Freq1": dev_num(20, 20000, 1, 6, "Hz")}, {"On": True, "Gain1": 0.5, "Freq1": 0.4}),
+    "Palace OD": ({"On": DEV_BOOL, "Drive": dev_num(0, 100, 1), "Tone": dev_num(0, 100, 1), "Level": dev_num(0, 100, 1)}, {"On": False, "Drive": 0.6, "Tone": 0.5, "Level": 0.5}),
+    "C2 Chorus": ({"On": DEV_BOOL, "Rate": dev_num(0.1, 10, 0.01, 6, "Hz"), "Depth": dev_num(0, 100, 1), "Mix": dev_num(0, 100, 1)}, {"On": True, "Rate": 0.4, "Depth": 0.5, "Mix": 0.3}),
+    "Volume": ({"On": DEV_BOOL, "Volume": dev_num(0, 100, 1)}, {"On": True, "Volume": 1.0}),
+    "Graphic EQ": ({"On": DEV_BOOL, "Gain": dev_num(-12, 12, 0.1, 0, "dB"), "MidGain": dev_num(-12, 12, 0.1, 0, "dB"), "HiMidGain": dev_num(-12, 12, 0.1, 0, "dB")},
+                   {"On": False, "Gain": 0.5417, "MidGain": 0.5833, "HiMidGain": 0.5625}),
+    "BBD Delay": ({"On": DEV_BOOL, "Delay": dev_num(20, 1200, 1, 0, "ms"), "Feedback": dev_num(0, 100, 1), "Mix": dev_num(0, 100, 1)}, {"On": False, "Delay": 0.3, "Feedback": 0.3, "Mix": 0.25}),
+})
+
+
+def dev_you(rig="TST-YOU", names=None, **fs):
+    """A YOU-shaped rig with the scenes A1 CLEAN, A2 DRIVE, A3 LEAD (A3 now, amp A/B/B) unless fs says otherwise."""
+    st = dev_state(rig, names if names is not None else ["CLEAN-01", "YOU", "TST-YOU"])
+    st["types"] = YOU_TYPES
+    st["chain"] = list(YOU_CHAIN)
+    st["objs"] = {}
+    for s in range(1, 15):
+        dev_make(st, s)
+    a = dict(scenes={1: "CLEAN", 2: "DRIVE", 3: "LEAD"}, last=2, modes=YOU_MODES, dbl={1: 1, 2: 2, 3: 2})
+    a.update(fs)
+    return dev_fs(st, **a)
+
+
 def w36_write(browser, kw):
     """v0.20.0 Task 2: writes go only to a TST- rig the remote copied (or the device already had loaded); one value
     request in flight per key, the newest wins, the device value is read back; save asks first."""
@@ -5681,7 +5743,7 @@ def w36_write(browser, kw):
         ctx = browser.new_context(**kw)
         mock_dev(ctx, st)
         page, errs = remote_open(ctx)
-        page.locator("#frr [data-slot='%d']" % slot).click()
+        rslot(page, slot)
         page.wait_for_selector("#frr [data-k]", timeout=5000)
         page.wait_for_timeout(100)
         return ctx, page, errs
@@ -5779,7 +5841,7 @@ def w36_write(browser, kw):
     page.locator("#frr [data-a='on']").click()
     page.wait_for_timeout(400)
     ok(st["objs"]["AIR_Delay"]["props"]["On"] is False and "꺼짐" in page.locator("#frr [data-a='on']").inner_text(), "W36 the On switch turns the block off on the device")
-    page.locator("#frr [data-slot='2']").click()
+    rslot(page, 2)
     page.wait_for_selector("#frr [data-k='Bright']", timeout=5000)
     page.locator("#frr [data-k='Bright'] button").click()
     page.wait_for_timeout(400)
@@ -5814,7 +5876,7 @@ def w36_blocks(browser, kw):
     mock_dev(ctx, st)
     page, errs = remote_open(ctx)
     chain_puts = lambda: [json.loads(x[2]) for x in st["log"] if x[0] == "PUT" and x[1].endswith("/Patch/Chain")]
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     names = page.locator("#frr [data-add]").all_inner_texts()
     ok("Tri Fuzz" in names and "Sher'ff" in names and "Empty Slot" not in names and "ReValver Amp 2" not in names and names == sorted(names, key=str.lower),
@@ -5827,7 +5889,7 @@ def w36_blocks(browser, kw):
     ok(chain_puts() == [{"ModuleType8": 8}], "W36 putting Tri Fuzz in slot 8 is one Chain PUT: %s" % chain_puts())
     page.wait_for_function("() => { var r = document.querySelector('#__flexrig_remote').shadowRoot; var b = r.querySelector(\"[data-slot='8']\"); return b && b.textContent === 'Tri Fuzz' && r.querySelector(\"[data-k='Sustain']\"); }", timeout=5000)
     ok(True, "W36 1.5 s later the chain is read again: slot 8 shows Tri Fuzz with its values")
-    page.locator("#frr [data-slot='2']").click()
+    rslot(page, 2)
     page.wait_for_selector("#frr [data-k='Type']", timeout=5000)
     ok(page.locator("#frr [data-add]").count() == 0 and page.locator("#frr [data-a='rm']").is_visible(), "W36 a full slot offers 빼기, no block list")
     # a model is the Type list
@@ -5835,13 +5897,13 @@ def w36_blocks(browser, kw):
     page.wait_for_timeout(600)
     ok(st["objs"]["Amp"]["props"]["Type"] == 2 and page.locator("#frr [data-k='Type'] select").input_value() == "2", "W36 picking Jimmy OD puts Type 2 and reads the block again")
     # names with a quote go to their own path
-    page.locator("#frr [data-slot='9']").click()
+    rslot(page, 9)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     page.locator("#frr [data-add]", has_text="Sher'ff").click()
     page.wait_for_function("() => { var r = document.querySelector('#__flexrig_remote').shadowRoot; return r.querySelector(\"[data-k='Drive']\"); }", timeout=5000)
     ok(any(x[1] == "/api/v1/object-properties/Evil/Engine/Patch/Sher'ff" for x in st["log"]), "W36 Sher'ff is read from /Evil/Engine/Patch/Sher'ff")
     # a slot that filled on the device meanwhile takes nothing
-    page.locator("#frr [data-slot='10']").click()
+    rslot(page, 10)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     st["chain"][9] = 3
     dev_make(st, 10)
@@ -5850,7 +5912,7 @@ def w36_blocks(browser, kw):
     page.wait_for_timeout(800)
     ok(len(chain_puts()) == n0 and "비어 있지 않음" in page.locator("#frr-st").inner_text(), "W36 a slot filled on the device meanwhile takes nothing: %s" % page.locator("#frr-st").inner_text())
     # remove: asks, then the empty number
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     page.wait_for_selector("#frr [data-a='rm']", timeout=5000)
     page.once("dialog", lambda d: d.dismiss())
     page.locator("#frr [data-a='rm']").click()
@@ -5874,11 +5936,12 @@ def w36_blocks(browser, kw):
     ctx = browser.new_context(**kw)
     mock_dev(ctx, st)
     page, errs = remote_open(ctx)
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     page.wait_for_timeout(300)
-    ok(page.locator("#frr [data-add]").count() == 0 and "TST 복사본에서" in page.locator("#frr-pn").inner_text() and page.locator("#frr [data-slot='2']").count() == 1,
+    # v0.25.0 the add sheet's reason is whyNot('edit'): '곡 Rig는 읽기만 · 바꾸려면 복사본에서'
+    ok(page.locator("#frr [data-add]").count() == 0 and "복사본에서" in page.locator("#frr-pn").inner_text() and page.locator("#frr [data-slot='2']").count() == 1,
        "W36 on a song rig an empty slot shows no block list")
-    page.locator("#frr [data-slot='2']").click()
+    rslot(page, 2)
     page.wait_for_selector("#frr [data-k='Type']", timeout=5000)
     ok(page.locator("#frr [data-a='rm']").is_disabled() and page.locator("#frr [data-k='Type'] select").is_disabled() and not dev_writes(st),
        "W36 on a song rig 빼기 and the model list are off")
@@ -5956,7 +6019,7 @@ def w36_web(browser, kw):
     page.evaluate(up.unquote(short[11:]))
     page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
     ok(page.locator("#frr").is_visible() and not page.locator("#frr-open").is_visible(), "W36 the bookmark opens the panel over the editor")
-    page.locator("#frr [data-a='close']").click()
+    rmenu(page, "close")
     page.evaluate(up.unquote(short[11:]))
     page.wait_for_timeout(300)
     ok(page.locator("#frr").is_visible() and page.locator("#__flexrig_remote").count() == 1, "W36 the bookmark a second time opens the same panel again")
@@ -5972,7 +6035,7 @@ def w36_fix(browser, kw):
         ctx = browser.new_context(**kw)
         mock_dev(ctx, st)
         page, errs = remote_open(ctx)
-        page.locator("#frr [data-slot='%d']" % slot).click()
+        rslot(page, slot)
         page.wait_for_selector("#frr [data-k]", timeout=5000)
         page.wait_for_timeout(100)
         return ctx, page, errs
@@ -6042,7 +6105,7 @@ def w36_fix(browser, kw):
     ctx, page, errs = opened(st, slot=2)
     st["chain"][4] = 0
     del st["objs"]["AIR_Delay"]
-    page.locator("#frr [data-slot='5']").click()
+    rslot(page, 5)
     page.wait_for_timeout(600)
     pn = page.locator("#frr-pn").inner_text()
     ok(page.locator("#frr [data-slot='5']").inner_text().strip() == "+" and "API에 이 블록이 없음" not in pn
@@ -6054,10 +6117,10 @@ def w36_fix(browser, kw):
     ctx2 = browser.new_context(**kw)
     mock_dev(ctx2, st)
     page2, errs2 = remote_open(ctx2)
-    page2.locator("#frr [data-slot='4']").click()
+    rslot(page2, 4)
     page2.wait_for_timeout(600)
     ok("API에 이 블록이 없음" in page2.locator("#frr-pn").inner_text(), "W36 a block still in its slot that answers 404 says the API has no such block")
-    page2.locator("#frr [data-slot='5']").click()
+    rslot(page2, 5)
     page2.wait_for_timeout(200)
     ok(page2.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).count() == 0, "W36 that block type is left out of the add list")
     ctx2.close()
@@ -6092,7 +6155,7 @@ def w36_more(browser, kw):
         mock_dev(ctx, st)
         page, errs = remote_open(ctx, path)
         if slot:
-            page.locator("#frr [data-slot='%d']" % slot).click()
+            rslot(page, slot)
             page.wait_for_selector("#frr [data-k]", timeout=5000)
             page.wait_for_timeout(100)
         return ctx, page, errs
@@ -6133,7 +6196,7 @@ def w36_more(browser, kw):
     # the chain is read again after a block goes in; if that read fails, the status says the read failed
     st = tst()
     ctx, page, errs = opened(st, slot=0)
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     page.evaluate("""() => { var f = window.fetch; window.fetch = function (u, o) {
       if (/Patch\\/Chain$/.test(String(u)) && o && o.method === 'PUT') window.__put = 1;
@@ -6170,7 +6233,7 @@ def w36_more(browser, kw):
     st = tst()
     ctx, page, errs = opened(st, slot=0)
     page.evaluate("() => { window.__keys = 0; ['keydown', 'keyup', 'keypress'].forEach(function (t) { document.addEventListener(t, function () { window.__keys++; }); }); }")
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     page.wait_for_selector("#frr-q", timeout=5000)
     page.locator("#frr-q").press_sequentially("tri")
     page.wait_for_timeout(100)
@@ -6182,7 +6245,7 @@ def w36_more(browser, kw):
     # a second copy of the script (the extension in another world, then the bookmark) opens the same panel
     st = tst()
     ctx, page, errs = opened(st, slot=0)
-    page.locator("#frr [data-a='close']").click()
+    rmenu(page, "close")
     page.evaluate("""(src) => { delete window.__flexrigRemote; var s = document.createElement('script'); s.setAttribute('data-flexrig-open', '');
       s.textContent = src; document.head.appendChild(s); }""", open(REMOTE_FILE, encoding="utf-8").read())
     page.wait_for_timeout(500)
@@ -6200,7 +6263,7 @@ def w36_more(browser, kw):
     page.locator("#frr [data-k='Rate'] [data-a='num']").click()
     page.wait_for_timeout(300)
     ok(not dev_writes(st) and "0.1" in stl(page) and "10" in stl(page), "W36 0 Hz on an exponential key (0.1~10 Hz) says the range, sends nothing: %r" % stl(page))
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     page.wait_for_timeout(500)
     ok(page.locator("#frr [data-k='Depth']").count() == 1 and any(x[1] == "/api/v1/object-properties/Evil/Engine/Patch/Wah_#1?" for x in st["log"]),
        "W36 a block named 'Wah #1?' is read from its own path: %r" % page.locator("#frr-pn").inner_text()[:60])
@@ -6239,14 +6302,14 @@ def w36_more(browser, kw):
         page.locator("#frr [data-k='Feedback'] [data-a='num']").click()
         page.wait_for_timeout(250)
         ok(not dev_writes(st) and "범위 밖" in stl(page), "W36 %s on Feedback (0~100) says the range, sends nothing: %r" % (x, stl(page)))
-    page.locator("#frr [data-slot='4']").click()
+    rslot(page, 4)
     page.wait_for_selector("#frr [data-k='Width']", timeout=5000)
     page.once("dialog", lambda d: d.accept("120"))
     page.locator("#frr [data-k='Width'] [data-a='num']").click()
     page.wait_for_timeout(250)
     ok(not dev_writes(st) and "0~100%" in stl(page), "W36 120 on a position-only key says 0~100%%: %r" % stl(page))
     # a model the device refuses: the list shows the device's model again
-    page.locator("#frr [data-slot='2']").click()
+    rslot(page, 2)
     page.wait_for_selector("#frr [data-k='Type'] select", timeout=5000)
     page.evaluate("""() => { var f = window.fetch; window.fetch = function (u, o) {
       if (o && o.method === 'PUT') return Promise.resolve(new Response('{}', {status: 500})); return f.apply(this, arguments); }; }""")
@@ -6262,7 +6325,7 @@ def w36_more(browser, kw):
     ctx = browser.new_context(**kw)
     mock_dev(ctx, st)
     page, errs = remote_open(ctx)
-    page.locator("#frr [data-slot='2']").click()
+    rslot(page, 2)
     page.wait_for_timeout(300)
     ok(page.locator("#frr [data-slot='2']").inner_text().strip() == "#2" and "열 수 없음" in page.locator("#frr-pn").inner_text()
        and page.locator("#frr [data-k], #frr [data-a='rm'], #frr [data-add]").count() == 0 and not dev_writes(st) and "블록 목록" in stl(page),
@@ -6278,7 +6341,7 @@ def w36_more(browser, kw):
     page.evaluate(add, [src, True])
     page.wait_for_timeout(300)
     n1, open1 = page.evaluate("document.querySelectorAll('#__flexrig_remote').length"), page.locator("#frr").is_visible()
-    page.locator("#frr [data-a='close']").click()
+    rmenu(page, "close")
     page.evaluate(add, [src, False])
     page.wait_for_timeout(300)
     ok(n1 == 1 and open1 and page.evaluate("document.querySelectorAll('#__flexrig_remote').length") == 1 and not page.locator("#frr").is_visible(),
@@ -6288,7 +6351,7 @@ def w36_more(browser, kw):
     # on a page with no viewport tag of its own, the phone width stays after closing (WebKit does not go back anyway)
     st = tst()
     ctx, page, errs = opened(st, slot=0)
-    page.locator("#frr [data-a='close']").click()
+    rmenu(page, "close")
     ok(page.evaluate("(document.querySelector('meta[name=viewport]') || {}).content || ''").startswith("width=device-width"),
        "W36 after closing on /api/v1 the phone-width viewport stays")
     ctx.close()
@@ -6326,7 +6389,7 @@ def w36(browser, kw):
        "W36 14 slots with block names, the second copy as '<name> 2', empty slots as +: %s" % chips)
 
     def open_slot(n):
-        page.locator("#frr [data-slot='%d']" % n).click()
+        rslot(page, n)
         page.wait_for_selector("#frr [data-k]", timeout=5000)
         page.wait_for_timeout(100)
 
@@ -6442,7 +6505,8 @@ def w36_name(browser, kw):
 
     def named(btn, text):
         page.once("dialog", lambda d: d.accept(text))
-        page.locator("#frr [data-a='%s']" % btn).click()
+        # v0.25.0 새 이름으로 저장 is in the menu
+        rmenu(page, btn) if btn == "saveas" else page.locator("#frr [data-a='%s']" % btn).click()
         page.wait_for_timeout(500)
         return page.locator("#frr-st").inner_text()
 
@@ -6452,19 +6516,22 @@ def w36_name(browser, kw):
     msg = named("copy", "  Surf Lead ")
     ok(dev_methods(st) == [("saveRigAs", ["TST-Surf Lead", -1])] and st["rigs"]["loadedName"] == "TST-Surf Lead" and "TST-Surf Lead" in st["rigs"]["RigNames"],
        "W36 a name without TST- gets it, spaces trimmed: %s" % dev_methods(st))
+    rmenu(page)  # v0.25.0 새 이름으로 저장 and the line about 저장 are in the menu
     page.wait_for_selector("#frr [data-a='saveas']", timeout=5000)
     sv = page.locator("#frr-sv").inner_text()
     ok(page.locator("#frr [data-a='save']").is_visible() and "덮어" in sv and "새 이름으로 저장" in sv,
        "W36 on a TST rig the line says 저장 overwrites this rig, beside 새 이름으로 저장: %r" % sv)
-    page.locator("#frr [data-slot='5']").click()
+    rslot(page, 5)
     page.wait_for_selector("#frr [data-k='Mix']", timeout=5000)
     dev_set(page, "Mix", 900, release=True)
     seen.clear()
     page.once("dialog", lambda d: (seen.append(d.default_value), d.dismiss()))
-    page.locator("#frr [data-a='saveas']").click()
+    rmenu(page, "saveas")  # v0.25.0 in the menu
     page.wait_for_timeout(300)
     ok(seen == ["TST-Surf Lead-2"] and [m for m, a in dev_methods(st)].count("saveRigAs") == 1,
        "W36 새 이름으로 저장 offers TST-<name>-2; cancel sends nothing: %s" % seen)
+    rslot(page, 5)  # v0.25.0 the menu took the place of the block sheet (one sheet at a time)
+    page.wait_for_selector("#frr [data-k='Mix']", timeout=5000)
     dev_set(page, "Mix", 800, release=True)
     msg = named("saveas", "TST-Surf Lead B")
     log = [(x[0], x[1]) for x in st["log"] if x[0] in ("PUT", "POST")]
@@ -6520,7 +6587,8 @@ def w36_name2(browser, kw):
                 before()
             d.accept(text)
         page.once("dialog", h)
-        page.locator("#frr [data-a='%s']" % btn).click()
+        # v0.25.0 새 이름으로 저장 is in the menu
+        rmenu(page, btn) if btn == "saveas" else page.locator("#frr [data-a='%s']" % btn).click()
         page.wait_for_timeout(600)
         return seen, page.locator("#frr-st").inner_text()
 
@@ -6552,7 +6620,7 @@ def w36_name2(browser, kw):
     ctx.close()
     # the value the device is still answering goes first
     st, ctx, page, errs = opened(hold_put=True)
-    page.locator("#frr [data-slot='5']").click()
+    rslot(page, 5)
     page.wait_for_selector("#frr [data-k='Mix']", timeout=5000)
     dev_set(page, "Mix", 700, release=True)
     page.wait_for_timeout(300)
@@ -6588,7 +6656,7 @@ def w36_name2(browser, kw):
     st, ctx, page, errs = opened("TST-2024")
     page.once("dialog", lambda d: (seen.append(d.default_value), d.dismiss()))
     seen = []
-    page.locator("#frr [data-a='saveas']").click()
+    rmenu(page, "saveas")  # v0.25.0 in the menu
     page.wait_for_timeout(300)
     ok(seen == ["TST-2024-2"], "W36 on TST-2024 the next name is TST-2024-2: %s" % seen)
     seen, msg = ask(page, "saveas", "a/b")
@@ -6613,7 +6681,7 @@ def w36_dev(browser, kw):
     page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
     page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
     ok("Hot Fuzz Pie" in page.locator("#frr-st").inner_text(), "W36 the remote reads the rig on the 404 page")
-    page.locator("#frr [data-slot='2']").click()
+    rslot(page, 2)
     page.wait_for_selector("#frr [data-k='Sustain']", timeout=5000)
     order = page.evaluate("""() => Array.from(document.querySelector('#__flexrig_remote').shadowRoot
         .querySelectorAll('#frr-pn [data-k], #frr-pn h3')).map(e => e.tagName === 'H3' ? '#' + e.textContent : e.dataset.k)""")
@@ -6668,27 +6736,29 @@ def w38_read(browser, kw):
     ctx, page, errs = scene_open(browser, kw, st)
     page.wait_for_selector("#frr [data-scene='1']", timeout=5000)
     sc = page.locator("#frr [data-scene]")
-    labels = [sc.nth(i).inner_text().replace("•", "").strip() for i in range(sc.count())]
+    # v0.25.0 a scene header shows A1 over CLEAN (and '지금'): its full name is the aria-label
+    labels = [sc.nth(i).get_attribute("aria-label").replace(" (지금 Scene)", "").replace("Scene ", "", 1) for i in range(sc.count())]
     ok(labels == ["A1 CLEAN", "A2 DRIVE", "A3 LEAD"], "W38 scene switches only, bank and number with the switch text: %r" % labels)
     ok(page.locator("#frr [data-scene='2']").get_attribute("aria-current") == "true" and page.locator("#frr [data-scene='1']").get_attribute("aria-current") != "true",
        "W38 LastScene 1 marks A2 DRIVE as the scene now")
     ok(any(x[0] == "GET" and x[1] == FS_URL for x in st["log"]) and not dev_writes(st), "W38 the FootSwitch is read, nothing written")
-    page.click("#frr [data-scene='1']")
+    rscene(page, 1)
     page.wait_for_selector("#frr [data-ss='4']", timeout=5000)
     pn = page.inner_text("#frr-pn")
-    ok("A1 CLEAN" in pn and "곡 Rig는 보기만" in pn, "W38 a song rig's scene table is for looking (%r)" % pn[:120])
+    # v0.25.0 the reason line is whyNot('edit')
+    ok("A1 CLEAN" in pn and "곡 Rig는 읽기만" in pn, "W38 a song rig's scene table is for looking (%r)" % pn[:120])
     ok(scene_seg(page, 4) == "끔" and scene_seg(page, 2) == "켬" and page.locator("#frr [data-ss='8']").count() == 0,
        "W38 A1 table: Multi Chorus off, Amp on, empty slots left out")
     ok(page.locator("#frr-pn button[data-a='sm']:not([disabled]), #frr-pn button[data-a='ab']:not([disabled]), #frr-pn [data-a='fire']").count() == 0,
        "W38 song rig: no enabled scene buttons, no 부르기")
-    page.click("#frr [data-scene='2']")
+    rscene(page, 2)
     page.wait_for_function("() => /A2 DRIVE/.test(document.getElementById('__flexrig_remote').shadowRoot.querySelector('#frr-pn').textContent)", timeout=5000)
     pn = page.inner_text("#frr-pn")
     ok("불러올 프리셋: Crunch" in page.inner_text("#frr [data-ss='2']") and scene_seg(page, 7) == "그대로", "W38 A2 table shows the Amp preset and a 그대로 slot (%r)" % pn[:200])
     ok(page.locator("#frr [data-ab] [data-a='ab'][aria-pressed='true']").inner_text() == "B", "W38 A2 amp side B")
     ok("그대로" in pn and "앞 Scene" in pn, "W38 the table explains 그대로 (follows the scene before)")
     ok(not dev_writes(st), "W38 looking at scenes writes nothing (%r)" % dev_writes(st))
-    page.click("#frr [data-slot='4']")
+    rslot(page, 4)
     page.wait_for_selector("#frr [data-k='Rate']", timeout=5000)
     bl = page.inner_text("#frr-pn")
     ok("Scene: A1 끔 · A2 켬 · A3 끔" in bl and "값은 모든 Scene에 같이 바뀜" in bl, "W38 the block panel's scene line (%r)" % [l for l in bl.splitlines() if "Scene" in l])
@@ -6698,7 +6768,7 @@ def w38_read(browser, kw):
     # slots counted from 1: the same table
     st = scene_state(base=1)
     ctx, page, errs = scene_open(browser, kw, st)
-    page.click("#frr [data-scene='1']")
+    rscene(page, 1)
     page.wait_for_selector("#frr [data-ss='4']", timeout=5000)
     ok(scene_seg(page, 4) == "끔" and scene_seg(page, 5) == "끔" and scene_seg(page, 6) == "켬", "W38 slots counted from 1 map to the same blocks")
     ctx.close()
@@ -6709,7 +6779,7 @@ def w38_read(browser, kw):
         if name == "text states":
             st["fs"]["props"]["Scene1_0_Mode"] = "On"
         ctx, page, errs = scene_open(browser, kw, st)
-        page.click("#frr [data-scene='1']")
+        rscene(page, 1)
         page.wait_for_function("() => /A1 CLEAN/.test(document.getElementById('__flexrig_remote').shadowRoot.querySelector('#frr-pn').textContent)", timeout=5000)
         pn = page.inner_text("#frr-pn")
         ok(("칸 대응 확인 못 함" in pn if name != "text states" else "형식" in pn) and page.locator("#frr-pn button[data-a='sm']:not([disabled])").count() == 0,
@@ -6731,7 +6801,7 @@ def w38_read(browser, kw):
     ctx.close()
     st = scene_state(rig="TST-YOU", two=(3,))
     ctx, page, errs = scene_open(browser, kw, st)
-    page.click("#frr [data-scene='3']")
+    rscene(page, 3)
     page.wait_for_selector("#frr [data-ss='4']", timeout=5000)
     ok("두 상태" in page.inner_text("#frr-pn") and page.locator("#frr-pn [data-a='fire']").count() == 0 and page.locator("#frr-pn button[data-a='sm']:not([disabled])").count() == 0,
        "W38 a two-state scene: first state shown, no 부르기, no edits")
@@ -6746,7 +6816,7 @@ def w38_write(browser, kw):
     a save; the FootSwitch allow-list refuses everything else."""
     st = scene_state(rig="TST-YOU")
     ctx, page, errs = scene_open(browser, kw, st)
-    page.click("#frr [data-scene='1']")
+    rscene(page, 1)
     page.wait_for_selector("#frr [data-ss='4']", timeout=5000)
     ok(not fs_puts(st), "W38 tapping a scene on a TST rig only shows it")
     page.click("#frr-pn [data-a='fire']")
@@ -6766,7 +6836,7 @@ def w38_write(browser, kw):
     page.click("#frr [data-ab] [data-a='ab'][data-v='1']")
     page.wait_for_function("() => { const b = document.getElementById('__flexrig_remote').shadowRoot.querySelector(\"[data-ab] [aria-pressed='true']\"); return b && b.textContent === 'A'; }", timeout=5000)
     ok(fs_puts(st)[-1] == {"SceneDoubleSwitch1": 1}, "W38 amp A writes SceneDoubleSwitch1 = 1 (%r)" % fs_puts(st)[-1])
-    page.click("#frr [data-scene='3']")
+    rscene(page, 3)
     page.wait_for_selector("#frr [data-ss='4'] [data-a='sm'][aria-pressed='true']", timeout=5000)
     page.click("#frr [data-ss='4'] [data-a='sm'][data-v='1']")
     page.wait_for_function("() => { const b = document.getElementById('__flexrig_remote').shadowRoot.querySelector(\"[data-ss='4'] [data-a='sm'][aria-pressed='true']\"); return b && b.textContent === '켬'; }", timeout=5000)
@@ -6780,7 +6850,7 @@ def w38_write(browser, kw):
     ok("기기에 남기려면 저장" not in page.inner_text("#frr-st"), "W38 a save clears it")
 
     # the slot changed on the device since the table was drawn: nothing is written, the table is read again
-    page.click("#frr [data-scene='1']")
+    rscene(page, 1)
     page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
     st["chain"][2] = 4
     dev_make(st, 3)
@@ -6822,7 +6892,7 @@ def w38_review(browser, kw):
     # 1. the device loads the song rig while the table's slot is being checked again
     st = scene_state(rig="TST-YOU")
     ctx, page, errs = scene_open(browser, kw, st)
-    page.click("#frr [data-scene='1']")
+    rscene(page, 1)
     page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
     page.evaluate("() => { const f = window.fetch; window.fetch = (u, o) => (/FootSwitch/.test(u) && (!o || !o.method || o.method === 'GET')) ? new Promise(r => setTimeout(r, 3000)).then(() => f(u, o)) : f(u, o); }")
     page.click("#frr [data-ss='3'] [data-a='sm'][data-v='2']")
@@ -6835,7 +6905,7 @@ def w38_review(browser, kw):
     # 2. the write goes out, the read after it fails: the reminder to save is still there
     st = scene_state(rig="TST-YOU")
     ctx, page, errs = scene_open(browser, kw, st)
-    page.click("#frr [data-scene='1']")
+    rscene(page, 1)
     page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
     page.evaluate("() => { const f = window.fetch; let put = false; window.fetch = (u, o) => { if (/FootSwitch/.test(u) && o && o.method === 'PUT') { put = true; return f(u, o); } if (/FootSwitch/.test(u) && put) return Promise.reject(new Error('x')); return f(u, o); }; }")
     page.click("#frr [data-ss='3'] [data-a='sm'][data-v='2']")
@@ -6850,7 +6920,7 @@ def w38_review(browser, kw):
         else:
             st["fs"]["props"]["SceneNumberOfStates1"] = v
         ctx, page, errs = scene_open(browser, kw, st)
-        page.click("#frr [data-scene='1']")
+        rscene(page, 1)
         page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
         r = page.evaluate("() => window.__flexrigRemote.api.fs({SceneActive1: true}).then(() => 'sent', e => e.message)")
         ok(page.locator("#frr-pn [data-a='fire']").count() == 0 and page.locator("#frr-pn button[data-a='sm']:not([disabled])").count() == 0 and r == "path" and not fs_puts(st),
@@ -6863,7 +6933,7 @@ def w38_review(browser, kw):
     page.once("dialog", lambda d: d.accept())
     page.click("#frr [data-a='save']")
     page.wait_for_timeout(300)
-    page.click("#frr [data-scene='1']")
+    rscene(page, 1)
     page.wait_for_function("() => /저장함/.test(document.getElementById('__flexrig_remote').shadowRoot.querySelector('#frr-st').textContent)", timeout=8000)
     ok(page.locator("#frr-pn button[data-a='sm']:not([disabled])").count() > 0 and page.locator("#frr-pn [data-a='fire']:not([disabled])").count() == 1,
        "W38 review: after the save the scene table works again")
@@ -6871,7 +6941,7 @@ def w38_review(browser, kw):
     # 5. 부르기 reads the switches first: a switch made a toggle on the device is not fired
     st = scene_state(rig="TST-YOU")
     ctx, page, errs = scene_open(browser, kw, st)
-    page.click("#frr [data-scene='1']")
+    rscene(page, 1)
     page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
     st["fs"]["props"]["ModeNew1"] = 0
     page.click("#frr-pn [data-a='fire']")
@@ -6881,7 +6951,7 @@ def w38_review(browser, kw):
     # 6. slots counted from 1: the write goes to the right key
     st = scene_state(rig="TST-YOU", base=1)
     ctx, page, errs = scene_open(browser, kw, st)
-    page.click("#frr [data-scene='1']")
+    rscene(page, 1)
     page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
     page.click("#frr [data-ss='3'] [data-a='sm'][data-v='2']")
     page.wait_for_timeout(1000)
@@ -6943,7 +7013,7 @@ def w38_gpt(browser, kw):
         mock_dev(ctx, st)
         page, errs = remote_open(ctx)
         if slot:
-            page.locator("#frr [data-slot='%d']" % slot).click()
+            rslot(page, slot)
             page.wait_for_selector("#frr [data-k]", timeout=5000)
             page.wait_for_timeout(100)
         return ctx, page, errs
@@ -6986,7 +7056,7 @@ def w38_gpt(browser, kw):
     ok(not puts(st, n0) and st["objs"]["Amp"]["props"]["Type"] == 1, "W38 review R01 a model picked right after the device loaded a song rig is not sent (%r)" % puts(st, n0))
     # a block put in, the same way
     st["rigs"]["loadedName"] = "TST-LEMON"
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     reload(page, st)
     unlocked(page)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
@@ -7125,7 +7195,7 @@ def w38_gpt(browser, kw):
     # R04: a chain write checks the rig again after its chain read
     st = tst()
     ctx, page, errs = opened(st, slot=0)
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     page.evaluate("""() => { const f = window.fetch; window.fetch = (u, o) => { const p = f(u, o);
       return (/Patch\\/Chain$/.test(u) && (!o || !o.method || o.method === 'GET')) ? p.then(r => new Promise(res => setTimeout(() => res(r), 800))) : p; }; }""")
@@ -7142,7 +7212,7 @@ def w38_gpt(browser, kw):
     st["chain"][7] = 99
     ctx, page, errs = opened(st, slot=0)
     chip = page.locator("#frr [data-slot='8']").inner_text().strip()
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     page.wait_for_timeout(300)
     ok(chip == "#99" and page.locator("#frr [data-add]").count() == 0 and "열 수 없음" in page.locator("#frr-pn").inner_text() and not dev_writes(st),
        "W38 review R04 block number 99 (list of %d) shows as #99 and offers no block list (chip %r)" % (len(DEV_TYPES), chip))
@@ -7161,7 +7231,7 @@ def w38_gpt(browser, kw):
     # R04: a scene write keeps the chain it read: a block changed on the device in another slot shows, the table works
     st = scene_state(rig="TST-YOU")
     ctx, page, errs = scene_open(browser, kw, st)
-    page.click("#frr [data-scene='1']")
+    rscene(page, 1)
     page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
     st["chain"][5] = 8
     dev_make(st, 6)
@@ -7178,7 +7248,7 @@ def w38_gpt(browser, kw):
     swallow = "() => { const f = window.fetch; window.fetch = (u, o) => (/FootSwitch/.test(u) && o && o.method === 'PUT') ? Promise.resolve(new Response('{}', {status: 200})) : f(u, o); }"
     st = scene_state(rig="TST-YOU")
     ctx, page, errs = scene_open(browser, kw, st)
-    page.click("#frr [data-scene='1']")
+    rscene(page, 1)
     page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
     page.evaluate(swallow)
     page.click("#frr-pn [data-a='fire']")
@@ -7271,7 +7341,7 @@ def w38_gpt(browser, kw):
     # round 2, 1: the same for a block put in: the rig read after its chain read answers after a newer read of the screen
     st = tst()
     ctx, page, errs = opened(st, slot=0)
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     page.evaluate(slow_nth, [[1500]])
     n0 = len(st["log"])
@@ -7292,7 +7362,7 @@ def w38_gpt(browser, kw):
     # block the device put in that slot meanwhile (the newer read shows it) is not written over
     st = tst()
     ctx, page, errs = opened(st, slot=0)
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     page.evaluate("""() => { const f = window.fetch; let n = 0; window.__late = 0; window.fetch = (u, o) => { const p = f(u, o);
       if (/Patch\\/Chain$/.test(u) && (!o || !o.method || o.method === 'GET') && n++ === 0) return p.then(r => new Promise(res => setTimeout(() => { window.__late++; res(r); }, 800)));
@@ -7312,14 +7382,15 @@ def w38_gpt(browser, kw):
     # round 2, 3: a read fails while the add-block panel is open: the panel stops offering blocks
     st = tst()
     ctx, page, errs = opened(st, slot=0)
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     page.evaluate("() => { const f = window.__gf = window.fetch; window.fetch = (u, o) => (!o || !o.method || o.method === 'GET') ? Promise.reject(new TypeError('down')) : f(u, o); }")
     page.locator("#frr [data-a='reload']").click()
     page.wait_for_function("() => /연결 안 됨/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=5000)
     page.evaluate("() => { window.fetch = window.__gf; }")
     pn = page.locator("#frr-pn").inner_text()
-    ok(page.locator("#frr [data-add]:not([disabled])").count() == 0 and "블록 넣기 멈춤" in pn,
+    # v0.25.0 the add sheet's reason is whyNot('edit'): '기기를 다시 읽기 전까지 쓰기 멈춤'
+    ok(page.locator("#frr [data-add]:not([disabled])").count() == 0 and "쓰기 멈춤" in pn,
        "W38 review2 3 after a failed read the add-block panel offers no block (%d buttons, %r)" % (page.locator("#frr [data-add]").count(), pn[:120]))
     ctx.close()
 
@@ -7327,7 +7398,7 @@ def w38_gpt(browser, kw):
     # fire as the one read (the device is on A1 now; the read before the fire said A2)
     st = scene_state(rig="TST-YOU")
     ctx, page, errs = scene_open(browser, kw, st)
-    page.click("#frr [data-scene='1']")
+    rscene(page, 1)
     page.wait_for_selector("#frr [data-ss='3']", timeout=5000)
     page.evaluate("""() => { const f = window.fetch; let put = false; window.fetch = (u, o) => {
       if (/FootSwitch$/.test(u)) { if (o && o.method === 'PUT') put = true; else if (put) return Promise.resolve(new Response('', {status: 200})); }
@@ -7378,7 +7449,7 @@ def w38_gpt(browser, kw):
     page.evaluate("() => { window.fetch = window.__gf; }")
     asked = []
     page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
-    no_btn = page.locator("#frr [data-a='copy']").count() == 0
+    no_btn = page.locator("#frr [data-a='copy']:visible").count() == 0  # v0.25.0 the bottom bar's 복사본 만들기 is there, hidden
     page.evaluate("() => { const l = %s.querySelector('#frr-lk'); l.insertAdjacentHTML('beforeend', '<button type=\"button\" data-a=\"copy\">x</button>'); l.lastChild.click(); }" % SH)
     page.wait_for_timeout(500)
     ok(no_btn and not asked and not dev_methods(st), "W38 review2 5 no copy after a failed read (button %s, asked %r, %r)" % (not no_btn, asked, dev_methods(st)))
@@ -7446,7 +7517,7 @@ def w38_gpt(browser, kw):
     st = tst()
     ctx, page, errs = opened(st)
     held = hold_first(page, st)
-    page.locator("#frr [data-a='close']").click()
+    rmenu(page, "close")
     n0 = len(st["log"])
     answer(st)
     page.wait_for_timeout(800)
@@ -7459,7 +7530,7 @@ def w38_gpt(browser, kw):
     st = tst()
     ctx, page, errs = opened(st)
     held = hold_first(page, st)
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     n0 = len(st["log"])
     page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
@@ -7520,7 +7591,7 @@ def w38_gpt(browser, kw):
     page.once("dialog", lambda d: d.accept())
     page.locator("#frr [data-a='save']").click()
     page.wait_for_timeout(300)
-    page.locator("#frr [data-a='close']").click()
+    rmenu(page, "close")
     page.wait_for_timeout(800)
     early = [m for m, a in dev_methods(st) if m == "saveRig"]
     answer(st)
@@ -7534,7 +7605,7 @@ def w38_gpt(browser, kw):
     st = tst()
     ctx, page, errs = opened(st)
     held = hold_first(page, st)
-    page.locator("#frr [data-slot='8']").click()
+    rslot(page, 8)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     page.evaluate("() => { const f = window.fetch; window.fetch = (u, o) => (o && o.method === 'PUT' && /\\/Patch\\/Chain$/.test(u)) ? Promise.reject(new TypeError('down')) : f(u, o); }")
     n0 = len(st["log"])
@@ -7568,7 +7639,7 @@ def w38_gpt3(browser, kw):
         mock_dev(ctx, st)
         page, errs = remote_open(ctx, wait=wait)
         if slot and wait:
-            page.locator("#frr [data-slot='%d']" % slot).click()
+            rslot(page, slot)
             page.wait_for_selector("#frr [data-k]", timeout=5000)
             page.wait_for_timeout(100)
         return ctx, page, errs
@@ -7647,7 +7718,8 @@ def w38_gpt3(browser, kw):
 
     def save(page, btn="save", name=None):
         page.once("dialog", lambda d: d.accept(name) if name else d.accept())
-        page.locator("#frr [data-a='%s']" % btn).click()
+        # v0.25.0 새 이름으로 저장 is in the menu
+        rmenu(page, btn) if btn == "saveas" else page.locator("#frr [data-a='%s']" % btn).click()
 
     # owner_uuid (R05): on TST-A (id ...02) 20 goes out, 80 waits; the device loads another rig also named TST-A (a new
     # id) and the page comes back: 80 is not sent, the status says so
@@ -7909,7 +7981,7 @@ def w38_save_review(browser, kw):
         mock_dev(ctx, st)
         page, errs = remote_open(ctx, wait=wait)
         if slot and wait:
-            page.locator("#frr [data-slot='%d']" % slot).click()
+            rslot(page, slot)
             page.wait_for_selector("#frr [data-k]", timeout=5000)
             page.wait_for_timeout(100)
         return ctx, page, errs
@@ -7946,7 +8018,7 @@ def w38_save_review(browser, kw):
     held = hold_first(page, st)
     save(page)
     page.wait_for_timeout(200)
-    page.locator("#frr [data-a='close']").click()
+    rmenu(page, "close")
     page.wait_for_timeout(100)
     answer(st)
     page.wait_for_timeout(1200)
@@ -8022,7 +8094,7 @@ def w38_gpt4(browser, kw):
         mock_dev(ctx, st)
         page, errs = remote_open(ctx, wait=wait)
         if slot and wait:
-            page.locator("#frr [data-slot='%d']" % slot).click()
+            rslot(page, slot)
             page.wait_for_selector("#frr [data-k]", timeout=5000)
             page.wait_for_timeout(100)
         return ctx, page, errs
@@ -8058,7 +8130,8 @@ def w38_gpt4(browser, kw):
                 d.accept()
         page.on("dialog", on)
         try:
-            page.locator("#frr [data-a='%s']" % btn).click(timeout=2000)
+            # v0.25.0 새 이름으로 저장 is in the menu
+            rmenu(page, btn) if btn == "saveas" else page.locator("#frr [data-a='%s']" % btn).click(timeout=2000)
         except Exception:
             pass
         page.wait_for_timeout(ms)
@@ -8277,7 +8350,7 @@ def w38_gpt4(browser, kw):
         chips = [x.strip() for x in page.locator("#frr [data-slot]").all_inner_texts()]
         m, lk, cd = stx(page), lock_txt(page), can(page)
         bt = [vis(page, "[data-a='save']"), vis(page, "[data-a='saveas']"), page.locator("#frr [data-a='copy']:not([disabled])").count()]
-        page.locator("#frr [data-slot='2']").click()
+        rslot(page, 2)
         page.wait_for_selector("#frr [data-k]", timeout=5000)
         page.wait_for_timeout(100)
         dis = page.locator("#frr [data-k='GainA'] [data-a='up']").is_disabled()
@@ -8302,6 +8375,298 @@ def w38_gpt4(browser, kw):
            "W38 gpt4 R16 %s once the block list reads, the rig opens as before (canDo %r, %r)" % (rig, can(page), lock_txt(page)))
         ok(not errs, "W38 gpt4 R16 %s page errors: %s" % (rig, errs[:3]))
         ctx.close()
+
+
+def w41_remote(browser, kw):
+    """v0.25.0 T0 (plan v0.25.0 B and D T0, concept 1 샴페인 패널): the remote's main screen is one scene x block grid on
+    a YOU-shaped mock rig. w41_layout: at 390 x 844 and 320 x 568 nothing goes sideways, every target is 44 x 44, 저장
+    and 부르기 are 52 tall, the grid starts within 260 px (song rig 290) and its header row stays on top, the status chip
+    says one of three states, '지금' marks only the scene now, a song rig's grid looks read-only and writes nothing, the
+    device name shows no markup, the result line stays after a read and the menu keeps 5 lines, the menu has the version
+    and a manual link (no request), no violet, no banned word. w41_grid: a cell is one FootSwitch PUT of that scene's
+    slot key (켬 <-> 끔, 그대로 -> 켬), an amp cell one SceneDoubleSwitch PUT, a two-state scene's cells say 두 상태 and
+    take no tap, more than three scenes show one bank of three with A/B; a scene header opens a preview (지금 A3 / 보는
+    중 A1) and only 기기에서 A1 부르기 sends. w41_add: +12 and 블록 넣기 open the add sheet; a block picked there after
+    its slot is one chain PUT. The three marked sections and the ACT table for T1~T3 are in the file."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    src = open(REMOTE_FILE, encoding="utf-8").read()
+    ok(all(("// ---- [%s]" % t) in src for t in ("T1", "T2", "T3")) and "var ACT = {}" in src and "VIEW = {}" in src,
+       "W41 the remote has the ACT table and three marked sections for T1~T3")
+    cell = lambda page, k: page.locator("#frr [data-cell='%s']" % k)
+    txt = lambda page, sel: page.locator("#frr " + sel).first.inner_text().strip() if page.locator("#frr " + sel).count() else None
+    chain_puts = lambda st: [json.loads(x[2]) for x in st["log"] if x[0] == "PUT" and x[1].endswith("/Evil/Engine/Patch/Chain")]
+
+    def until(page, fn, n=80):
+        for _ in range(n):
+            if fn():
+                return True
+            page.wait_for_timeout(50)
+        return bool(fn())
+
+    def opened(st, size=None):
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+        out = []
+        page = ctx.new_page()
+        errs = []
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
+        page.goto(DEV + "/api/v1")
+        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        try:
+            page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+            page.wait_for_timeout(150)
+        except Exception:
+            pass
+        return ctx, page, errs, out
+
+    # one look at the screen: sideways overflow, small targets, text, colors, the grid's top
+    LOOK = """() => { const r = %s, fr = r && r.getElementById('frr'), W = innerWidth, out = {over: [], small: [], violet: [], top: null, text: '', tall: {}};
+      if (!fr) return out;
+      const box = e => { const b = e.getBoundingClientRect(), s = getComputedStyle(e); return (!b.width || !b.height || s.visibility === 'hidden') ? null : b; };
+      const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).replace(/ /g, '.') : '') + ' ' + (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 18);
+      const violet = c => { const m = /rgba?\\(([^)]+)\\)/g; let x, bad = false; while ((x = m.exec(c))) { const v = x[1].split(/[ ,\\/]+/).map(Number), R = v[0] / 255, G = v[1] / 255, B = v[2] / 255, A = v.length > 3 ? v[3] : 1;
+        const mx = Math.max(R, G, B), mn = Math.min(R, G, B), d = mx - mn; if (A < 0.05 || d < 0.12) continue;
+        let h = mx === R ? ((G - B) / d) %% 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4; h = (h * 60 + 360) %% 360; if (h >= 255 && h <= 330) bad = true; } return bad; };
+      fr.querySelectorAll('*').forEach(e => { const b = box(e); if (!b) return; if (b.right > W + 0.5 || b.left < -0.5) out.over.push(name(e) + ' ' + Math.round(b.left) + '~' + Math.round(b.right));
+        const s = getComputedStyle(e); if ([s.color, s.backgroundColor, s.borderTopColor, s.borderBottomColor, s.outlineColor, s.boxShadow, s.backgroundImage].some(violet)) out.violet.push(name(e)); });
+      fr.querySelectorAll('button, a, select, input').forEach(e => { const b = box(e); if (b && (b.width < 43.5 || b.height < 43.5)) out.small.push(name(e) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height)); });
+      [['save', "[data-a='save']"], ['fire', "#frr-pn [data-a='fire']"]].forEach(p => { const e = fr.querySelector(p[1]), b = e && box(e); if (b) out.tall[p[0]] = Math.round(b.height); });
+      fr.querySelectorAll('button').forEach(e => { const t = e.textContent.trim(), b = box(e); if (b && /^[−+-]1$/.test(t)) out.tall[t] = Math.round(b.height); });
+      const g = r.getElementById('frr-sc'); if (g && box(g)) out.top = Math.round(g.getBoundingClientRect().top);
+      out.text = fr.textContent + ' ' + Array.from(fr.querySelectorAll('[aria-label],[placeholder]')).map(e => (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('placeholder') || '')).join(' ');
+      out.wide = [document.documentElement.scrollWidth, W, fr.scrollWidth, fr.clientWidth];
+      return out; }""" % SH
+
+    def look(page, where, seen):
+        o = page.evaluate(LOOK)
+        seen.append(o["text"])
+        ok(not o["over"] and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3], "W41 layout %s: nothing sideways (%r %r)" % (where, o["over"][:4], o.get("wide")))
+        ok(not o["small"], "W41 layout %s: every target 44 x 44 (%r)" % (where, o["small"][:6]))
+        ok(not o["violet"], "W41 layout %s: no violet (%r)" % (where, o["violet"][:4]))
+        return o
+
+    # ---------------------------------------------------------------- w41_layout
+    seen = []
+    for size in ((390, 844), (320, 568)):
+        w = "%dx%d" % size
+        st = dev_you()
+        ctx, page, errs, out = opened(st, size)
+        o = look(page, w + " TST main", seen)
+        chip = txt(page, "#frr-chip")
+        # plan B measured the concept at 246 px (TST, 390) and 271~277 px (song rig, 320); at 320 the concept's TST screen
+        # (Scene 음량 and the tap scope in) starts near 298 px
+        lim = 260 if size[0] == 390 else 300
+        ok(o["top"] is not None and o["top"] <= lim and chip == "TST · 고칠 수 있음", "W41 layout %s TST: grid starts at %r px (<= %d), chip %r" % (w, o["top"], lim, chip))
+        ok(o["tall"].get("save", 0) >= 52 and all(v >= 52 for k, v in o["tall"].items()), "W41 layout %s: 저장 (and -1/+1 when there) 52 tall (%r)" % (w, o["tall"]))
+        heads = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-sc [data-scene]')).map(b => [b.getAttribute('data-scene'), /지금/.test(b.textContent)])" % SH)
+        ok(heads == [["1", False], ["2", False], ["3", True]], "W41 layout %s: '지금' on the header of the scene now only (A3) (%r)" % (w, heads))
+        st_line = txt(page, "#frr-st") or ""
+        ok("<" not in st_line and "FLEX PRIME" in st_line and page.locator("#frr-rn").count() == 1 and txt(page, "#frr-rn") == "TST-YOU",
+           "W41 layout %s: the rig name is the title, the device name has no markup (%r, %r)" % (w, txt(page, "#frr-rn"), st_line))
+        sv = page.locator("#frr [data-a='save']")
+        ok(sv.count() == 1 and sv.is_visible() and "pri" in (sv.get_attribute("class") or ""), "W41 layout %s TST: 저장 is the main action in the bottom bar" % w)
+        if size == (320, 568):
+            stick = page.evaluate("""() => { const r = %s, s = r.querySelector('.scr'), g = r.getElementById('frr-sc'); if (!s || !g) return null; s.scrollTop = 1e4;
+                const a = s.getBoundingClientRect().top, b = g.getBoundingClientRect().top, c = r.querySelector('#frr-ch .r'); return [Math.round(a), Math.round(b), c ? Math.round(c.getBoundingClientRect().top) : null, s.scrollTop]; }""" % SH)
+            ok(stick and stick[3] > 0 and abs(stick[0] - stick[1]) <= 1 and stick[2] is not None and stick[2] < stick[1],
+               "W41 layout 320: the header row stays on top while the grid scrolls (%r)" % stick)
+            page.evaluate("() => { const s = %s.querySelector('.scr'); if (s) s.scrollTop = 0; }" % SH)
+        # the sheets: a block, a scene, an empty slot, the menu
+        rslot(page, 8) if page.locator("#frr [data-slot='8']").count() else None
+        try:
+            page.wait_for_selector("#frr-pn [data-k='Gain']", timeout=3000)
+        except Exception:
+            pass
+        look(page, w + " block sheet", seen)
+        ok(page.locator("#frr-sh").count() == 1 and page.locator("#frr-sh").is_visible() and page.locator("#frr-pn [data-a='rm']").count() == 1
+           and page.locator("#frr-pn [data-a='on']").count() == 1 and page.locator("#frr-pn [data-k='Gain'] [data-a='up']").count() == 1,
+           "W41 layout %s: a block name opens its sheet (켜짐, 빼기, value rows)" % w)
+        if page.locator("#frr [data-scene='1']").count():
+            rscene(page, 1)
+            page.wait_for_timeout(150)
+        o = look(page, w + " scene sheet", seen)
+        ok(o["tall"].get("fire", 0) >= 52, "W41 layout %s: 부르기 52 tall (%r)" % (w, o["tall"]))
+        if page.locator("#frr [data-slot='12']").count():
+            rslot(page, 12)
+            page.wait_for_timeout(150)
+        look(page, w + " add sheet", seen)
+        if page.locator("#frr [data-a='menu']").count():
+            rmenu(page)
+            page.wait_for_timeout(150)
+        look(page, w + " menu", seen)
+        rclose(page)
+        ok(not out and not errs, "W41 layout %s: no request off the device, no page error (%r, %r)" % (w, out[:3], errs[:3]))
+        ctx.close()
+        # a song rig: read-only grid, 복사본 만들기 the main action
+        st = dev_you(rig="YOU")
+        ctx, page, errs, out = opened(st, size)
+        o = look(page, w + " song rig", seen)
+        chip = txt(page, "#frr-chip")
+        cp = page.locator("#frr [data-a='copy']")
+        ok(o["top"] is not None and o["top"] <= 290 and chip == "곡 Rig · 읽기만" and cp.count() == 1 and cp.is_visible() and "pri" in (cp.get_attribute("class") or "")
+           and not page.locator("#frr [data-a='save']").is_visible(),
+           "W41 layout %s song rig: grid at %r px (<= 290), chip %r, 복사본 만들기 the main action, no 저장" % (w, o["top"], chip))
+        ctx.close()
+
+    # read-only cells look different and take no tap; the stopped state
+    def cellbg(page, k):
+        return page.evaluate("k => { const e = %s.querySelector(`[data-cell='${k}']`); if (!e) return null; const s = getComputedStyle(e); return [s.backgroundColor, s.boxShadow, e.disabled]; }" % SH, k)
+    st = dev_you()
+    ctx, page, errs, out = opened(st)
+    tst_bg = cellbg(page, "1:1")
+    ctx.close()
+    st = dev_you(rig="YOU")
+    ctx, page, errs, out = opened(st)
+    ro_bg = cellbg(page, "1:1")
+    page.evaluate("() => %s.querySelectorAll('[data-cell]').forEach(b => b.click())" % SH)
+    page.wait_for_timeout(600)
+    ok(tst_bg and ro_bg and ro_bg[:2] != tst_bg[:2] and ro_bg[2] and not tst_bg[2] and not dev_writes(st),
+       "W41 layout song rig: cells drawn read-only (no fill) and a tap writes nothing (%r vs %r, %r)" % (tst_bg, ro_bg, dev_writes(st)))
+    ctx.close()
+    st = dev_you()
+    ctx, page, errs, out = opened(st)
+    st["fail_get"] = r"^/Evil/API/Rigs$"
+    page.locator("#frr [data-a='reload']").click()
+    until(page, lambda: txt(page, "#frr-chip") == "멈춤 · 다시 읽기")
+    ok(txt(page, "#frr-chip") == "멈춤 · 다시 읽기" and not dev_writes(st), "W41 layout a failed read: chip 멈춤 · 다시 읽기 (%r)" % txt(page, "#frr-chip"))
+    ctx.close()
+
+    # ---------------------------------------------------------------- w41_grid
+    st = dev_you()
+    ctx, page, errs, out = opened(st)
+
+    def tap(k):
+        n0, before = len(fs_puts(st)), txt(page, "[data-cell='%s']" % k)
+        if not cell(page, k).count():
+            return None, before, None
+        cell(page, k).click()
+        until(page, lambda: len(fs_puts(st)) > n0 and txt(page, "[data-cell='%s']" % k) != before and cell(page, k).is_enabled())
+        return fs_puts(st)[n0:], before, txt(page, "[data-cell='%s']" % k)
+
+    n0 = len(st["log"])
+    r1 = tap("1:3")
+    pre = st["log"][n0:]
+    pi = [i for i, x in enumerate(pre) if x[0] == "PUT"]
+    ok(r1 == ([{"Scene1_2_Mode": 1}], "끔", "켬") and pi and any(x[1].endswith("/Patch/Chain") for x in pre[:pi[0]]) and any(x[1] == FS_URL and x[0] == "GET" for x in pre[:pi[0]]),
+       "W41 grid A1 slot 3 끔 -> 켬: one PUT Scene1_2_Mode 1 after the chain and FootSwitch reads (%r)" % (r1,))
+    r2 = tap("1:1")
+    ok(r2 == ([{"Scene1_0_Mode": 2}], "켬", "끔"), "W41 grid A1 slot 1 켬 -> 끔: one PUT Scene1_0_Mode 2 (%r)" % (r2,))
+    r3 = tap("2:7")
+    ok(r3 == ([{"Scene2_6_Mode": 1}], "그대로", "켬"), "W41 grid A2 slot 7 그대로 -> 켬: one PUT Scene2_6_Mode 1 (%r)" % (r3,))
+    r4 = tap("1:ab")
+    ok(r4 == ([{"SceneDoubleSwitch1": 2}], "A", "B"), "W41 grid amp A1 A -> B: one PUT SceneDoubleSwitch1 2 (%r)" % (r4,))
+    r5 = tap("2:ab")
+    ok(r5 == ([{"SceneDoubleSwitch2": 0}], "B", "그대로"), "W41 grid amp A2 B -> 그대로: one PUT SceneDoubleSwitch2 0 (%r)" % (r5,))
+    ok(all(len(x) == 1 for x in fs_puts(st)) and st["fs"]["props"]["LastScene"] == 2 and not chain_puts(st),
+       "W41 grid: one key per PUT, the scene now not fired, no chain write (%r)" % fs_puts(st))
+    last = txt(page, "#frr-last") or ""
+    ok("방금" in last and "A2 DRIVE" in last and "앰프" in last, "W41 layout the result line says what was just done (%r)" % last)
+    page.locator("#frr [data-a='reload']").click()
+    page.wait_for_timeout(700)
+    ok(txt(page, "#frr-last") == last, "W41 layout the result line stays after 다시 읽기 (%r -> %r)" % (last, txt(page, "#frr-last")))
+    tap("3:9")
+    if page.locator("#frr [data-a='menu']").count():
+        rmenu(page)
+        page.wait_for_timeout(150)
+    logs = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn .log li')).map(l => l.textContent)" % SH)
+    ok(len(logs) == 5 and "A3 LEAD" in logs[0] and "A2 DRIVE: 앰프" in logs[1], "W41 layout the menu keeps the last 5 results, newest first (%r)" % logs)
+    menu = page.locator("#frr-pn").inner_text() if page.locator("#frr-sh").is_visible() else ""
+    link = page.locator("#frr-pn a[href='https://kshc11-art.github.io/investing/#remote']")
+    ver = page.evaluate("window.__flexrigRemote.version")
+    ok(ver in menu and "FLEX PRIME" in menu and "<" not in menu and "새 이름으로 저장" in menu and link.count() == 1 and link.get_attribute("target") == "_blank" and "noreferrer" in (link.get_attribute("rel") or "")
+       and page.locator("#frr-pn [data-a='close']").count() == 1,
+       "W41 layout the menu: version %s, the device name as text, 새 이름으로 저장, the manual link, 리모컨 닫기 (%r)" % (ver, menu[:160]))
+    ok(not out, "W41 layout no request off the device before a tap on the manual link (%r)" % out[:3])
+    rclose(page)
+    # a scene header is a preview: 지금 A3 / 보는 중 A1; only 기기에서 A1 부르기 sends
+    k = len(fs_puts(st))
+    if page.locator("#frr [data-scene='1']").count():
+        rscene(page, 1)
+        page.wait_for_timeout(200)
+    pn = page.locator("#frr-pn").inner_text() if page.locator("#frr-sh").is_visible() else ""
+    fb = page.locator("#frr-pn [data-a='fire']")
+    ok("지금 A3" in pn and "보는 중 A1" in pn and len(fs_puts(st)) == k and fb.count() == 1 and fb.inner_text().strip() == "기기에서 A1 부르기",
+       "W41 grid a scene header opens a preview: 지금 A3 / 보는 중 A1, no write, 기기에서 A1 부르기 (%r)" % pn[:120])
+    if fb.count():
+        fb.click()
+        until(page, lambda: len(fs_puts(st)) > k and page.locator("#frr [data-scene='1'][aria-current='true']").count() == 1)
+    ok(fs_puts(st)[k:] == [{"SceneActive1": True}] and page.locator("#frr [data-scene='1'][aria-current='true']").count() == 1,
+       "W41 grid 기기에서 A1 부르기 sends SceneActive1 alone and A1 becomes the scene now (%r)" % fs_puts(st)[k:])
+    ok(not errs, "W41 grid page errors: %s" % errs[:3])
+    ctx.close()
+    # a two-state scene: no tap, 두 상태
+    st = dev_you(two=(3,))
+    ctx, page, errs, out = opened(st)
+    row1 = page.evaluate("() => { const b = %s.querySelector(\"[data-slot='1']\"); return b ? b.parentElement.innerText : ''; }" % SH)
+    page.evaluate("() => %s.querySelectorAll('#frr-ch .two').forEach(b => b.click())" % SH)
+    page.wait_for_timeout(500)
+    ok(page.locator("#frr [data-cell^='3:']").count() == 0 and page.locator("#frr [data-cell^='1:']").count() > 0 and "두 상태" in row1 and not fs_puts(st),
+       "W41 grid a two-state scene's cells say 두 상태 and take no tap (%r, %r)" % (row1, fs_puts(st)))
+    ctx.close()
+    # five scenes: one bank of three, the bank of the scene now first
+    st = dev_you(scenes={1: "CLEAN", 2: "DRIVE", 3: "LEAD", 4: "SOLO", 5: "AMB"}, last=3, dbl={1: 1, 2: 2, 3: 2, 4: 1, 5: 1})
+    ctx, page, errs, out = opened(st)
+    hs = lambda: page.evaluate("() => Array.from(%s.querySelectorAll('#frr-sc [data-scene]')).map(b => +b.getAttribute('data-scene'))" % SH)
+    h1 = hs()
+    banks = page.locator("#frr [data-a='bank']").count()
+    pressed = page.locator("#frr [data-a='bank'][aria-pressed='true']").first.inner_text() if banks else None
+    if banks:
+        page.locator("#frr [data-a='bank'][data-v='A']").click()
+        page.wait_for_timeout(150)
+    h2 = hs()
+    cols = page.evaluate("() => { const r = %s.querySelector('#frr-ch .r'); return r ? r.querySelectorAll('.c').length : null; }" % SH)
+    ok(h1 == [4, 5] and banks == 2 and pressed == "B" and h2 == [1, 2, 3] and cols == 3,
+       "W41 grid five scenes: bank B (the scene now) first, A/B buttons, three columns (%r, %r, %r, %r)" % (h1, pressed, h2, cols))
+    ctx.close()
+
+    # ---------------------------------------------------------------- w41_add
+    st = dev_you()
+    ctx, page, errs, out = opened(st)
+    tri = YOU_TYPES.index("Tri Fuzz")
+    plus = txt(page, "[data-slot='12']")
+    if page.locator("#frr [data-slot='12']").count():
+        rslot(page, 12)
+        page.wait_for_timeout(150)
+    sel = page.locator("#frr-pn [data-a='pick'][aria-pressed='true']")
+    ok(page.locator("#frr-sh").is_visible() and page.locator("#frr-q").is_visible() and sel.count() == 1 and sel.get_attribute("data-v") == "12" and plus == "+",
+       "W41 add +12 opens the add sheet on slot 12 (%r)" % plus)
+    if page.locator("#frr-pn [data-add='%d']" % tri).count():
+        page.locator("#frr-pn [data-add='%d']" % tri).click()
+        until(page, lambda: txt(page, "[data-slot='12']") == "Tri Fuzz")
+    ok(chain_puts(st) == [{"ModuleType12": tri}] and txt(page, "[data-slot='12']") == "Tri Fuzz", "W41 add a block picked: one chain PUT ModuleType12 (%r)" % chain_puts(st))
+    rclose(page)
+    put = page.locator("#frr [data-a='put']")
+    if put.count():
+        put.click()
+        page.wait_for_timeout(150)
+    picks = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-a=pick]')).map(b => [b.getAttribute('data-v'), b.getAttribute('aria-pressed')])" % SH)
+    ok(picks == [["13", "true"], ["14", "false"]], "W41 add 블록 넣기 opens the add sheet with the empty slots to pick, the first picked (%r)" % picks)
+    if picks:
+        page.locator("#frr-pn [data-a='pick'][data-v='14']").click()
+        page.wait_for_timeout(150)
+        page.locator("#frr-pn [data-add='%d']" % tri).click()
+        until(page, lambda: len(chain_puts(st)) > 1 and txt(page, "[data-slot='14']") == "Tri Fuzz 2")
+    ok(chain_puts(st) == [{"ModuleType12": tri}, {"ModuleType14": tri}] and txt(page, "[data-slot='14']") == "Tri Fuzz 2",
+       "W41 add slot 14 picked, then a block: one chain PUT ModuleType14 (%r)" % chain_puts(st))
+    ok(not errs and not out, "W41 add page errors, requests off the device: %s %r" % (errs[:3], out[:3]))
+    ctx.close()
+    st = dev_you(rig="YOU")
+    ctx, page, errs, out = opened(st)
+    dis = page.locator("#frr [data-a='put']").count() == 1 and page.locator("#frr [data-a='put']").is_disabled()
+    if page.locator("#frr [data-slot='12']").count():
+        rslot(page, 12)
+        page.wait_for_timeout(150)
+    pn = page.locator("#frr-pn").inner_text()
+    ok(dis and "곡 Rig는 읽기만" in pn and page.locator("#frr-pn [data-add]").count() == 0 and not dev_writes(st),
+       "W41 add song rig: 블록 넣기 off, +12 shows the reason, no block list (%r)" % pn[:80])
+    ctx.close()
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(not bad, "W41 layout no banned word or em dash on the remote (%r)" % bad[:3])
 
 
 def w39_num(browser, kw):
