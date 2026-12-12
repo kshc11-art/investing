@@ -536,7 +536,7 @@
 | H-13 | Rig Tempo Fixed + Sync 딜레이 | 19 S-04 |
 | H-14 | Drop Tune Down 1 코드 지연 | 19 S-05 |
 | H-15 | Hold Functions의 View가 뱅크를 바꾸지 않는지 확인만 · 문서상 On Press에서 Bank B로 가는 길은 MIDI CC#20·CC#24~26뿐 [공식 S05·S01 4.21] | 15 |
-| H-16 | 아이폰 Safari: 웹 Rig › 폰 리모컨대로 Userscripts 설정 (v0.20.2 첫 실기: ≡ 메뉴로 설치, http://headrushflexprime.local/api/v1의 404 JSON 위에 뜸, Rig 이름·칸·값 읽기 확인 [실기확인 사용자]) · 주소창이 https로 바뀌거나 몇 초 걸리는지 [S170] · 블록 하나의 값(ms·Hz·%)이 기기 화면 숫자와 같은지 → 복사본 만들기 → 기기에 TST-이름 Rig가 생겨 지금 Rig가 되는지 → 값 하나·켜기/끄기·빈 칸에 블록 넣기·빼기를 기기 소리·화면이 따라오는지 → 저장 → 다시 불러와 남았는지 · Scene을 바꾼 뒤 켜짐, 블록을 넣고 뺀 뒤 풋스위치 동작 · v0.22.0: 리모컨 저장 뒤 원본 곡 Rig(예: Vibrato Surf Vibes)를 불러와 바꾼 값이 없는지 · **새 이름으로 저장** → 새 TST Rig가 기기 목록에 생겨 열리고 이전 TST Rig는 마지막 저장 그대로인지 · 결과를 대화에 한 줄씩 [커뮤니티 S166] · v0.24.0: 홈·톤 만들기의 리모컨 열기 단추로 기기 주소가 열리고 리모컨이 뜨는지 (Safari, 홈 화면 아이콘으로 연 매뉴얼, Claude 앱 안) · v0.24.1: 앱 안 Safari 창(X)의 나침반으로 Safari에서 열면 리모컨이 뜨는지 · Safari로 열기 단추(x-safari-http)를 Safari 탭·홈 화면 아이콘·Claude 앱 안에서 각각 눌러 열림/물어봄/오류 · X 창의 ≡ 메뉴에 Userscripts가 있는지 · 주소 복사가 세 곳에서 되는지 · Userscripts 업데이트 확인으로 새 리모컨을 받는지 · 저장 뒤 loadedID가 그대로인지 (바뀌면 저장마다 'Rig ID가 바뀜') · 기기의 체인 응답에 ModuleType1~14가 모두 있는지 | 22 3.2 |
+| H-16 | 아이폰 Safari: 웹 Rig › 폰 리모컨대로 Userscripts 설정 (v0.20.2 첫 실기: ≡ 메뉴로 설치, http://headrushflexprime.local/api/v1의 404 JSON 위에 뜸, Rig 이름·칸·값 읽기 확인 [실기확인 사용자]) · 주소창이 https로 바뀌거나 몇 초 걸리는지 [S170] · 블록 하나의 값(ms·Hz·%)이 기기 화면 숫자와 같은지 → 복사본 만들기 → 기기에 TST-이름 Rig가 생겨 지금 Rig가 되는지 → 값 하나·켜기/끄기·빈 칸에 블록 넣기·빼기를 기기 소리·화면이 따라오는지 → 저장 → 다시 불러와 남았는지 · Scene을 바꾼 뒤 켜짐, 블록을 넣고 뺀 뒤 풋스위치 동작 · v0.22.0: 리모컨 저장 뒤 원본 곡 Rig(예: Vibrato Surf Vibes)를 불러와 바꾼 값이 없는지 · **새 이름으로 저장** → 새 TST Rig가 기기 목록에 생겨 열리고 이전 TST Rig는 마지막 저장 그대로인지 · 결과를 대화에 한 줄씩 [커뮤니티 S166] · v0.24.0: 홈·톤 만들기의 리모컨 열기 단추로 기기 주소가 열리고 리모컨이 뜨는지 (Safari, 홈 화면 아이콘으로 연 매뉴얼, Claude 앱 안) · v0.24.1: 앱 안 Safari 창(X)의 나침반으로 Safari에서 열면 리모컨이 뜨는지 · Safari로 열기 단추(x-safari-http)를 Safari 탭·홈 화면 아이콘·Claude 앱 안에서 각각 눌러 열림/물어봄/오류 · X 창의 ≡ 메뉴에 Userscripts가 있는지 · 주소 복사가 세 곳에서 되는지 · Userscripts 업데이트 확인으로 새 리모컨을 받는지 · 저장 뒤 loadedID가 그대로인지 (바뀌면 저장마다 'Rig ID가 바뀜') · 기기의 체인 응답에 ModuleType1~14가 모두 있는지 · v0.25.0 새 화면: 한 손으로 표 칸·Scene 창·블록 창·아래 줄을 누를 수 있는지, 머리 줄이 스크롤에 남는지, 메뉴의 판 번호가 0.25.0인지 (Userscripts 업데이트 확인 뒤) | 22 3.2 |
 | H-17 | Setlist 빈 칸([Empty])의 Stomp 모드 동작 | 19 7장 |
 | H-18 | iPhone Safari로 Remote Editor 사용 가능 여부 (headrushflexprime.local 또는 IP로 편집·저장 · 공식 권장은 7" 이상 컴퓨터·태블릿 [공식 S01 4.22]) | 22 P1 |
 | H-19 | 튜너에 들어간 직후 원음 뮤트 기본 상태 · FS1·Mute로 켜고 끄기, FS2 탭 템포는 매뉴얼 4.13에 있음 [공식 S01] | 14·15 |
@@ -561,8 +561,10 @@
 | H-38 | 잔향 4조합: Rig TAIL On/Off × 블록 Tails On/Off에서 블록 Off·Rig 전환 시 잔향 유지 여부 (4.1.3은 상호 영향 없음만 기재) · FX Loop·USB Audio·NAM 사용 시 끊김 | 07·18·21 |
 | H-39 | FS1 Momnt 지정 시 FS1 길게(모드 선택) 차단 여부 · 4.6.1은 기본 Hold 기능 꺼짐만 기재 (예: FS2 Looper) · 차단 시 다른 경로(MIDI CC·화면) 확인 | 07·15·21 |
 | H-40 | 사용자 실기 (2026-12-08): Hardware Assign에서 Scene이라고 써 있는 단추를 누르니 설정이 다 지워짐 · 남은 확인: 누른 스위치의 Scene만인지 Rig의 Scene 전체인지, 저장 전 Discard로 돌아오는지 · 고칠 때는 Edit만 누름 | 07·15·19 |
-| H-41 | v0.23.0 폰 리모컨 Scene 줄 (TST 복사본에서): Scene 단추 이름·지금 Scene(•)이 기기와 같은지 · Scene 표의 켬·끔·그대로·앰프 A/B·불러올 프리셋이 기기 Scene Editor와 같은지 (칸 번호 0부터·1부터) · 부르기 = 발로 누른 것과 같은 소리 · Bank A에서 Bank B Scene을 부르면 · 표에서 바꾼 뒤 부르기로 소리가 바뀌는지 · Scene만 바꾸고 저장 → Rig를 다시 불러 남는지 (기기가 저장 안 한 변경으로 안 잡아 저장을 건너뛰는지) · 블록을 넣은 직후 Scene 표 칸 이름이 바로 바뀌는지 · v0.24.1 (Scene 음량 준비): Graphic EQ Gain의 단위·눈금(dB)과 범위, Scene이 그 칸에 프리셋을 불러오게 되어 있는지 | 15·21·22 |
-| H-42 | v0.23.2: 홈 장비 상태에서 Footswitch Function·FS2 길게·FS3 길게를 기기 Global Settings와 같게 고른 뒤 연주 안내의 '뗄 때 전환·밟는 순간'과 Bank 전환 안내가 발로 누른 결과와 같은지 · YOU A3 LEAD가 A1 CLEAN보다 약 3 dB 큰지(합주에서 너무 크지 않은지, 크면 3번 Palace OD Volume부터) · 볼륨 페달 힐 40 %에서 소리가 남는지, 끝 음 페이드는 기타 볼륨으로 · Engage Tuner when Vol. is at 0%가 페달 위치 0에서 열리는지, Volume 값 0에서만 열리는지 (가상 기기는 페달 위치로 봄, 곡 Rig 안내는 Off) | 15·16·19·21 |
+| H-41 | v0.23.0 폰 리모컨 Scene 줄 (TST 복사본에서): Scene 단추 이름·지금 Scene(•)이 기기와 같은지 · Scene 표의 켬·끔·그대로·앰프 A/B·불러올 프리셋이 기기 Scene Editor와 같은지 (칸 번호 0부터·1부터) · 부르기 = 발로 누른 것과 같은 소리 · Bank A에서 Bank B Scene을 부르면 · 표에서 바꾼 뒤 부르기로 소리가 바뀌는지 · Scene만 바꾸고 저장 → Rig를 다시 불러 남는지 (기기가 저장 안 한 변경으로 안 잡아 저장을 건너뛰는지) · 블록을 넣은 직후 Scene 표 칸 이름이 바로 바뀌는지 · v0.24.1 (Scene 음량 준비): Graphic EQ Gain의 단위·눈금(dB)과 범위, Scene이 그 칸에 프리셋을 불러오게 되어 있는지 · v0.25.0: 표에서 칸을 누르거나 모든 Scene·복사·자리 바꾸기를 한 뒤 기기 Scene Editor와 같은지, 빈 칸의 Scene 키도 남는지 · Graphic EQ Gain의 단위가 dB이고 눈금·범위가 리모컨과 같은지 (커뮤니티 자료는 −20~6, 단위 없음) | 15·21·22 |
+| H-42 | v0.23.2: 홈 장비 상태에서 Footswitch Function·FS2 길게·FS3 길게를 기기 Global Settings와 같게 고른 뒤 연주 안내의 '뗄 때 전환·밟는 순간'과 Bank 전환 안내가 발로 누른 결과와 같은지 · YOU A3 LEAD가 A1 CLEAN보다 약 3 dB 큰지(합주에서 너무 크지 않은지, 크면 3번 Palace OD Volume부터) · 볼륨 페달 힐 40 %에서 소리가 남는지, 끝 음 페이드는 기타 볼륨으로 · Engage Tuner when Vol. is at 0%가 페달 위치 0에서 열리는지, Volume 값 0에서만 열리는지 (가상 기기는 페달 위치로 봄, 곡 Rig 안내는 Off) · v0.25.0 Scene 음량: YOU A3에서 +1/−1 한 단계가 들리는 크기로 얼마인지, A2→A3 전환이 합주에서 맞는지 | 15·16·19·21 |
+| H-43 | v0.25.0 확인 전 기능 (TST 복사본에서, 메뉴에서 켬): 블록을 한 칸 옮긴 뒤 두 블록의 값·모든 Scene의 켬·끔·그대로가 그대로인지 · 토글 스위치·익스프레션 페달 배정이 블록을 따라가는지 (리모컨은 옮기지 않음) · 블록을 빼고 다시 넣을 때 Scene 칸이 지워지는지 · 같은 종류 블록이 둘일 때 앞을 빼면 뒤의 이름이 어떻게 되는지 (지금은 막음) · 체인 응답의 Routing이 글자 'S'인지 · 한 번 옮기는 데 걸리는 시간 · 저장 전에 기기에서 Rig를 다시 부르면 처음 상태로 돌아가는지 | 15·22 |
+| H-44 | v0.26.0 전 확인 (사용자 승인 2026-12-12, 쓰기 허용 목록에 UserFootSwitchText 추가 예정): 기기 스위치 글자 키 이름과 길이 제한, 리모컨으로 바꾼 글자가 기기 화면·Scene Editor에 보이는지, 저장 뒤 남는지, 스위치 색 키 이름 | 15·22 |
 
 - Rig마다 따로 기록하는 항목 (체크 1개로 전 Rig 완료가 아님): H-12, H-24
 <!-- END GENERATED checks:H -->
@@ -581,9 +583,9 @@
 <!-- BEGIN GENERATED features -->
 ## 5. 기능 점검표
 
-- 원천: `data/features.json` (14행), 판마다 건드린 기능을 더함 · 시험 이름은 `tests/test_web.py`의 시험 함수, 없는 이름이면 빌드 오류
+- 원천: `data/features.json` (18행), 판마다 건드린 기능을 더함 · 시험 이름은 `tests/test_web.py`의 시험 함수, 없는 이름이면 빌드 오류
 - 상태: 시험 있음 = 합격 기준을 단언하는 자동 시험, 일부 = 기준 일부만 시험, 없음 = 자동 시험 없음, 실기 필요 = 기기에서만 확인
-- 집계: 시험 있음 10, 일부 3, 없음 0, 실기 필요 1
+- 집계: 시험 있음 12, 일부 4, 없음 0, 실기 필요 2
 - 자동 시험은 모의 기기와 합성 자료 기준, 실기 확인(HARDWARE VERIFIED) 아님
 
 | ID | 영역 | 기능 · 주소 | 합격 기준 | 시험 | 상태 |
@@ -602,4 +604,8 @@
 | F-P12 | 합주 | 합주 음량 설계값 (리드 음량, 볼륨 페달) · `#rig--ID--pedal` | YOU A3 리드 목표 +3 dB, 볼륨 페달 heel 40 %(YOU, ANNIE, LEMON, LEMON-DT), .rig 페달 최소 40, 페이드·스웰 안내는 무음까지 기타 볼륨 (소리는 실기 H-42) | `w12`, `w32` | 일부 |
 | F-R08 | 리모컨 | 리모컨 값 보내기 (슬라이더, 대기 값) · `headrushflexprime.local/api/v1` | 값을 넣은 Rig와 보내기 직전 기기 Rig가 다르면 보내지 않고 상태 줄에 알림 | `w38_gpt`, `w38_gpt3` | 시험 있음 |
 | F-R21 | 리모컨 | 리모컨 대기 값 정리 · `headrushflexprime.local/api/v1` | 리모컨 닫기, 블록 넣기·빼기 전에 대기 값 버림(넣기 실패여도 알림), 같은 Rig 다시 읽기 뒤 마지막 값은 보내거나 안 보냈다고 알림, 닫기 뒤에도 저장은 보낸 값의 응답을 기다림 | `w38_gpt`, `w38_gpt3` | 일부 |
+| F-R30 | 리모컨 | 리모컨 새 화면 (블록 × Scene 표, Scene·블록 창) · `headrushflexprime.local/api/v1` | 표 칸 누름 = 그 Scene·칸 키 하나, 앰프 A/B 줄, 두 상태 Scene은 못 누름, 보는 Scene과 지금 Scene 구분, 기기에서 부르기만 전환, 320·390 px 넘침 없음·44 px | `w41_remote`, `w41_t4` | 시험 있음 |
+| F-R31 | 리모컨 | 모든 Scene 맞추기·Scene 복사·자리 바꾸기 · `headrushflexprime.local/api/v1` | 키를 한 번에 하나씩, 같은 값은 안 보냄, 실패·Rig 바뀜·칸 바뀜이면 멈춤, 되읽어 대조, 이름·색·프리셋 키는 쓰지 않음 | `w41_t1` | 시험 있음 |
+| F-R32 | 리모컨 | Scene 음량 ±1 dB · `headrushflexprime.local/api/v1` | 그 Scene에서만 켜진 앰프 뒤 블록의 dB 키만, 없으면 까닭·넣는 법, 설계 10개에서 7곳 (모두 A3 Graphic EQ Gain), 들리는 크기는 실기 H-42 | `w41_t2` | 일부 |
+| F-R33 | 리모컨 | 블록 옮기기 (확인 전 기능) · `headrushflexprime.local/api/v1` | 메뉴 스위치를 켤 때만, 칸 하나씩 체인 쓰기, 값·Scene 상태를 다시 넣고 대조, 막는 경우마다 까닭, 중간 실패면 다시 넣기, 실기 H-43 | `w41_t3` | 실기 필요 |
 <!-- END GENERATED features -->
