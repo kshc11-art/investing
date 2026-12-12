@@ -737,7 +737,7 @@
         seg('sm', modeAt(x.n, s.n), [[1, '켬'], [2, '끔'], [0, '그대로']], w) + '</div>';
     }
     el.pn.innerHTML = h + '</div><p class="hint">그대로: 앞 Scene의 켜짐을 이어받아 순서에 따라 소리가 달라짐 · 블록 값은 모든 Scene이 함께 씀: Scene마다 다른 값은 같은 블록을 빈 칸에 하나 더 넣고 Scene마다 하나만 켬 · ' +
-      'Scene 음량은 그 Scene에서만 켜는 EQ·Volume 블록 · 고친 Scene은 부르기로 듣고, 저장해야 기기에 남음</p>';
+      'Scene 음량은 그 Scene에서만 켜진 앰프 뒤 블록의 dB 값 · 고친 Scene은 부르기로 듣고, 저장해야 기기에 남음</p>';
   }
   function sceneLine(s) {
     var c = S.scn, out = [], i;

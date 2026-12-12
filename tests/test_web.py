@@ -9705,6 +9705,31 @@ def w41_t3(browser, kw):
     ok(not bad and seen, "W41 move no banned word or em dash in the sheet, the menu and the lines (%r)" % bad[:3])
 
 
+def w41_t4(browser, kw):
+    """v0.25.0 T4: the manual's remote page describes the new remote screen (the scene x block grid, 모든 Scene, the
+    scene sheet with 기기에서 … 부르기, Scene 음량, copy and swap, the menu's 확인 전 기능 for 블록 옮기기), not the old
+    top-row/second-row layout; the remote's scene sheet note says the Scene 음량 knob uses a block on only in that
+    scene (not a Volume block, which the knob leaves out)."""
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)[:200]))
+    page.goto(URL)
+    go(page, "#remote")
+    daily = " ".join(page.locator("#view .card", has_text="매일 쓰기").locator("li").all_inner_texts())
+    for w in ("표", "모든 Scene", "Scene 음량", "기기에서", "복사", "자리 바꾸기", "확인 전 기능", "블록 옮기기", "메뉴"):
+        ok(w in daily, "W41 T4 the daily-use card names %s (%r)" % (w, daily[:160]))
+    ok("위 줄:" not in daily and "둘째 줄:" not in daily, "W41 T4 no old top-row / second-row description")
+    safe = page.locator("#view .card", has_text="안전").inner_text()
+    ok("한 번에 하나" in safe and "확인 전 기능" in safe, "W41 T4 safety says batch writes go one key at a time and the move sits behind 확인 전 기능 (%r)" % safe[:200])
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ok(not BAN.search(daily + safe), "W41 T4 no banned word or em dash")
+    src = open(os.path.join(ROOT, "web", "flexrig.user.js"), encoding="utf-8").read()
+    ok("EQ·Volume 블록" not in src, "W41 T4 the scene sheet note does not offer a Volume block for Scene 음량")
+    ok(not errs, "W41 T4 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w39_num(browser, kw):
     """v0.23.1 (GPT review round 2): the tone card's number format keeps the minus sign between -1 and 0 and prints
     it as the app's minus sign (a correlation of -0.5 read as 0.50 before)."""
@@ -10767,6 +10792,7 @@ def main():
             w41_t1(browser, kw)
             w41_t2(browser, kw)
             w41_t3(browser, kw)
+            w41_t4(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
