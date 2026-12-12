@@ -5982,7 +5982,7 @@
     var e8 = ts ? ts[0] * 8 / ts[1] : 8, n0 = d.tracks[ks[0]].length, odd = [];
     // v0.24.1: a grid origin that puts the whole song before 0 s cannot be played (the song ends before the audio starts)
     var bs = 60 / (Number(d.tempo_bpm) || 120) * (ts ? ts[0] * 4 / ts[1] : 4), len = n0 * bs;
-    if (!blank(org) && org !== '' && Number(org) < 0 && Number(org) + len <= 0) return { err: '음원 시작 위치가 곡 끝보다 앞: ' + show(org) + '초 (곡 ' + Math.round(len) + '초)' };
+    var orgBad = !blank(org) && org !== '' && Number(org) < 0 && Number(org) + len <= 0;
     ks.forEach(function (k) {
       if (err) return;
       if (d.tracks[k].length > L.bar) { err = k + ' 마디가 너무 많음: ' + d.tracks[k].length + '개 (최대 ' + L.bar + '개)'; return; }
@@ -6036,11 +6036,14 @@
     if (!err) d.tracks[ks[0]].forEach(function (m, i) { var x = ms ? ms[i] : m && m.start_sec; tl.push(num(x, -Infinity, Infinity) ? Number(x) : NaN); });
     if (tl.length > 1 && tl.every(isFinite)) {
       if (tl[0] < -10) tw = '첫 마디 시작 ' + Math.round(tl[0] * 100) / 100 + '초, -10초보다 앞';
-      for (ti = 1; !tw && ti < tl.length; ti++) if (!(tl[ti] - tl[ti - 1] >= 0.2 && tl[ti] - tl[ti - 1] <= 30)) tw = ti + '번째 마디 길이 ' + Math.round((tl[ti] - tl[ti - 1]) * 100) / 100 + '초, 0.2~30초 밖';
+      // the first bar may be a short pickup (one 16th at 120 BPM is 0.125 s): over 0.01 s
+      for (ti = 1; !tw && ti < tl.length; ti++) if (!(tl[ti] - tl[ti - 1] >= (ti === 1 ? 0.01 : 0.2) && tl[ti] - tl[ti - 1] <= 30)) tw = ti + '번째 마디 길이 ' + Math.round((tl[ti] - tl[ti - 1]) * 100) / 100 + '초, ' + (ti === 1 ? '0.01' : '0.2') + '~30초 밖';
       ti = tl.length - 1;
       if (!tw && !(2 * tl[ti] - tl[ti - 1] > 0)) tw = '마지막 마디가 ' + Math.round((2 * tl[ti] - tl[ti - 1]) * 100) / 100 + '초에 끝남, 0초보다 앞';
       if (tw) warn.push('마디별 시각을 쓰지 않음 (' + tw + ') · 고정 템포로 재생');
     }
+    // the grid origin is read only on the tempo grid: a usable bar timeline makes it unused
+    if (!err && orgBad && !(tl.length > 1 && tl.every(isFinite) && !tw)) return { err: '음원 시작 위치가 곡 끝보다 앞: ' + show(org) + '초 (곡 ' + Math.round(len) + '초)' };
     return { err: err, warn: warn };
   }
   // MusicXML belongs to this JSON? part count, bar count of the first part, version in the file names, then the notes
@@ -6100,7 +6103,7 @@
     if (TP.tl && TP.tl.d === d) return TP.tl;
     for (i = 0; i < n; i++) {
       var x = arr ? arr[i] : T[i] && T[i].start_sec, v = typeof x === 'number' || (typeof x === 'string' && x.trim() !== '') ? Number(x) : NaN;
-      if (!isFinite(v) || (i ? !(v - st[i - 1] >= 0.2 && v - st[i - 1] <= 30) : v < -10)) ok = false;
+      if (!isFinite(v) || (i ? !(v - st[i - 1] >= (i === 1 ? 0.01 : 0.2) && v - st[i - 1] <= 30) : v < -10)) ok = false;
       st.push(v);
     }
     if (ok) st.push(st[n - 1] + (st[n - 1] - st[n - 2]));
@@ -6330,7 +6333,9 @@
         if (TP.pend && TP.pend[id]) { TP.msg = (TP.msg ? TP.msg + ' · ' : '') + TP.pend[id]; delete TP.pend[id]; } // a file read while another song was open
         // a transcription stored by an older version passed looser checks: the same check as an import, else the
         // loader with the reason (the stored file stays until another is put in)
-        var old = j && j.data ? tpCheck(j.data).err : '';
+        var ck = j && j.data ? tpCheck(j.data) : null, old = ck ? ck.err : '';
+        // v0.24.1 review: the timeline note shows again when a stored transcription opens (not only on import)
+        if (ck && !old && ck.warn) ck.warn.forEach(function (w) { if (/^마디별 시각/.test(w) && TP.msg.indexOf(w) < 0) TP.msg = (TP.msg ? TP.msg + ' · ' : '') + w; });
         if (old) { j = null; TP.xml = ''; TP.msg = (TP.msg ? TP.msg + ' · ' : '') + '저장된 채보를 쓸 수 없음: ' + old + ' · 채보 다시 넣기'; }
         if (TP.xml && j && j.data) {
           var bad = tpXmlFits(TP.xml, j.data, j.name, TP.xname);
@@ -7496,7 +7501,7 @@
       '- savedScene = 처음 켜질 Scene, Scene끼리 음량이 비슷하게 (드라이브 Scene에서 Level 조정)',
       '- tempo: {"mode":"Fixed","bpm":숫자} 또는 {"mode":"Current"}',
       '- 익스프레션 페달을 쓰면 expression: {"mode":"Classic","pedals":{"A":{"targets":[{"slot":번호,"param":"키","heel":0,"toe":100}]}}} (heel·toe는 범위의 %, 페달마다 대상 Classic 1개 · Advanced 4개 · Auto-Engage 2개까지)',
-      '- control "auto-engage" 블록 (페달을 움직이면 켜짐): 모든 Scene에서 "X" 또는 "-" ("O" 안 됨) · expression mode "Auto-Engage" 페달의 targets에 넣기 (offPos "Toe Up"·"Toe Down"·"Stop", offDelay_ms 0~5000)',
+      '- control "auto-engage" 블록 (페달을 움직이면 켜짐): 모든 Scene에서 "X" 또는 "-" ("O" 안 됨) · expression mode "Auto-Engage" 페달의 targets에 넣기 · 그 페달(pedals.A 또는 B)에 offPos ("Toe Up"·"Toe Down"·"Stop")와 offDelay_ms (0~5000) 필수',
       '- settings·io는 빼도 됨. 쓰면 settings는 객체 목록 [{"label":"화면 이름","key":"목록 키","value":값}], io는 {"input":[{"label":"Input Gain","value":숫자,"unit":"dB"}]} (label은 Input Gain·Gate Thrsh만, output 값은 파일에 못 넣음)',
       '- 기타: Cort 싱글·험버커 / 출력: Yamaha THR-II AUX 또는 헤드폰', '',
       '형식 예',
@@ -7518,6 +7523,10 @@
         '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
         (d.note ? '<p class="small">' + esc(d.note) + '</p>' : '') +
         '<div class="card"><h3>기기로 보내기</h3>' + rigFileCard('ai:' + t.id, P) + '</div>' +
+        // v0.24.1: a tone saved before a stricter check cannot make a file now: the text to send back to the AI
+        (P.errors.length ? '<div class="card"><h3>AI에게 고쳐 달라고 하기</h3><p class="small mut">이 톤은 저장한 뒤 검사가 엄격해져 파일로 못 만듦 · 아래 글을 AI에게 보내고 답을 AI 톤 만들기의 2번에 넣기</p>' +
+          '<div class="field"><label for="aifix">AI에게 다시 보낼 글</label><textarea id="aifix" class="entry mono" readonly>' + esc(aiFixText(P.errors, d)) + '</textarea></div>' +
+          '<div class="row"><button type="button" class="btn pri" data-aifix="1">고칠 글 복사</button><span id="aifixmsg" class="small" role="status"></span></div></div>' : '') +
         '<div class="card"><h3>블록</h3><ol class="elist">' + P.blocks.map(function (b) {
           return '<li><div class="el-h"><span class="blk-n">' + b.slot + '</span><span class="grow"><b>' + esc(b.inst) + '</b><span class="small mut">' + esc(b.role) + '</span></span></div><p class="el-v">' +
             esc(Object.keys(b.vals).map(function (k) { var v = b.vals[k]; return k + ' ' + (v.type === 1 ? (v.state ? 'On' : 'Off') : (v.string != null ? v.string : v.value)); }).join(', ') || '기본값') + '</p></li>';
@@ -7539,8 +7548,14 @@
       '<div class="card"><h3>저장한 AI 톤</h3>' + (list.length ? '<ul class="setlist">' + list.map(aiCard).join('') + '</ul>' : '<p class="small mut">아직 없음</p>') +
       (AIMEM && UI.aiNoStore ? '<p class="small">이 브라우저에 저장하지 못함: 이 화면에서만 남음</p>' : '') + '</div>';
   };
+  // the text that asks the AI to fix a design: the problems, and the design itself when it is not in that chat any more
+  function aiFixText(bad, d) {
+    return '이 Rig 설계 JSON에 아래 문제가 있습니다. 앞의 블록 목록 그대로 고쳐서 JSON 전체를 다시 주세요.\n' + bad.map(function (e) { return '- ' + e; }).join('\n') +
+      (d ? '\n\n설계 JSON:\n' + JSON.stringify(d, null, 1) : '');
+  }
   function aiCard(t) {
-    return '<li><a href="' + H('ai', t.id) + '"><span class="grow"><span class="rn">' + esc(t.name) + '</span><span class="who">' + esc((t.d.blocks || []).length + '블록 · ' + Object.keys(t.d.scenes || {}).length + ' Scene · ' + String(t.t || '').slice(0, 10)) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
+    var nb = rigPlan(t.d).errors.length;
+    return '<li><a href="' + H('ai', t.id) + '"><span class="grow"><span class="rn">' + esc(t.name) + '</span><span class="who">' + esc((t.d.blocks || []).length + '블록 · ' + Object.keys(t.d.scenes || {}).length + ' Scene · ' + String(t.t || '').slice(0, 10) + (nb ? ' · 고칠 것 ' + nb : '')) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
   }
   function aiCheck(text) {
     var r = aiParse(text);
@@ -7549,7 +7564,7 @@
     var P = rigPlan(r.d), bad = P.errors;
     if (bad.length) {
       UI.aiMsg = '<b>고칠 것 ' + bad.length + '건</b><ul>' + bad.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
-      UI.aiFix = '이 Rig 설계 JSON에 아래 문제가 있습니다. 앞의 블록 목록 그대로 고쳐서 JSON 전체를 다시 주세요.\n' + bad.map(function (e) { return '- ' + e; }).join('\n');
+      UI.aiFix = aiFixText(bad);
       route(); return;
     }
     var id = 'T' + Date.now().toString(36);

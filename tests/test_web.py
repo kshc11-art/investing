@@ -2433,7 +2433,8 @@ def w19_gpt3(browser, kw):
     for label, field, val, want in (("first bar at -100 s", "measure_start_seconds", [-100 + 2 * i for i in range(8)], "-100초"),
                                     ("a bar at 700000 s", "measure_start_seconds", [0, 2, 4, 700000, 700002, 700004, 700006, 700008], "0.2~30초"),
                                     ("the reviewer's start_sec -100 and 700000", "start_sec", [-100, 700000, 700002, 700004, 700006, 700008, 700010, 700012], "-100초"),
-                                    ("a bar of 0.1 s", "measure_start_seconds", [0, 0.1, 2.1, 4.1, 6.1, 8.1, 10.1, 12.1], "0.2~30초"),
+                                    # v0.24.1 review: the first bar may be a short pickup, so the short bar sits in the middle
+                                    ("a bar of 0.1 s", "measure_start_seconds", [0, 2, 4, 4.1, 6.1, 8.1, 10.1, 12.1], "0.2~30초"),
                                     ("a bar going back in time", "measure_start_seconds", [0, 2, 4, 3, 6, 8, 10, 12], "0.2~30초"),
                                     ("bars ending before 0 s", "measure_start_seconds", [-10 + 0.25 * i for i in range(8)], "0초보다 앞")):
         d = tab_sample()
@@ -2583,7 +2584,15 @@ def w19_review(browser, kw):
     note = "마디별 시각을 쓰지 않음"
 
     def put(d, name):
-        page.set_input_files("#tpjson", files=[{"name": name, "mimeType": "application/json", "buffer": json.dumps(d).encode()}])
+        # the loader picker, or "채보 바꾸기" in the settings once a transcription is loaded
+        f = [{"name": name, "mimeType": "application/json", "buffer": json.dumps(d).encode()}]
+        if page.locator("#tpjson").count():
+            page.set_input_files("#tpjson", files=f)
+        else:
+            page.click("[data-tp=sheet]")
+            page.wait_for_timeout(150)
+            page.set_input_files("#tpjson2", files=f)
+            page.keyboard.press("Escape")
         page.wait_for_timeout(700)
         return page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
 
