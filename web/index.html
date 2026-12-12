@@ -8467,8 +8467,14 @@ window.FLEX = {"meta":{"version":"0.24.0","fwBase":"5.2.0","validator":"0.3.1","
         if (!sp[m[1]]) { P.manual.push(tag + ': ' + m[0] + ' ' + b[m[0]] + ' → 기기에서 고르기'); return; }
         put(m[1], b[m[0]]);
       });
-      (Array.isArray(b.settings) ? b.settings : []).forEach(function (st) {
-        if (!isObj(st) || st.kind === 'default' || st.value == null) return;
+      (Array.isArray(b.settings) ? b.settings : []).forEach(function (st, si) {
+        // V05: a number or null in the list was skipped without a word (validator E-SETTING); a repo design: by hand
+        if (!isObj(st)) {
+          var s5 = tag + ': settings[' + si + '] = ' + js(st) + ': 객체여야 함';
+          if (repo) P.manual.push(s5 + ' → 이 칸 값은 기기에서 직접'); else P.errors.push(s5);
+          return;
+        }
+        if (st.kind === 'default' || st.value == null) return;
         // an AI answer: a key the catalog lacks, or a label without a key other than the amp Gain, was put on the hand list
         if (!repo && (st.key ? !sp[st.key] : !(st.label === 'Gain' && sp.GainA))) {
           P.errors.push(tag + ': settings ' + (st.key ? '키 ' + st.key + '는 블록 목록에 없음' : (st.label || '?') + ' ' + st.value + ': 내부 키 미확인 (params에 블록 목록 키로)'));
@@ -8524,6 +8530,12 @@ window.FLEX = {"meta":{"version":"0.24.0","fwBase":"5.2.0","validator":"0.3.1","
         if (v === '-' && bySlot[q] && !bySlot[q].skip && bySlot[q].control === 'scene') {
           var r2 = 'Scene "' + n + '" 슬롯 ' + q + ': Scene으로 켜고 끄는 블록은 O 또는 X';
           if (repo) P.manual.push(r2 + ' (파일에는 유지 · 기기에서 켬·끔 정하기)'); else P.errors.push(r2);
+        }
+        // E-R6 (V08): an auto-engage block is X in every scene, the pedal switches it on; O was written as On.
+        // "-" stays allowed here (user decision V03; the validator's E-R2 also refuses it). A repo design: by hand
+        if (v === 'O' && bySlot[q] && !bySlot[q].skip && bySlot[q].control === 'auto-engage') {
+          var r6 = 'Scene "' + n + '" 슬롯 ' + q + ': auto-engage 블록은 X 또는 -';
+          if (repo) P.manual.push(r6 + ' (파일에는 O대로 · 기기에서 X로)'); else P.errors.push(r6 + ' (페달을 움직이면 켜짐)');
         }
         if (bySlot[q] && v == null) miss.push(q);
         states.push(bySlot[q] && !bySlot[q].skip ? (v === 'O' ? 1 : (v === 'X' ? 2 : 0)) : 0);
@@ -8582,13 +8594,29 @@ window.FLEX = {"meta":{"version":"0.24.0","fwBase":"5.2.0","validator":"0.3.1","
     })());
     patchKids.Rig = rfNode(['PresetName', 'Tempo', 'TempoFromMaster', 'MIDIOut', 'RigCurPedalAB'], { PresetName: rfStr(P.name), Tempo: { type: 0, value: fixed ? tempo.bpm : 120 }, TempoFromMaster: { state: !fixed, type: 1 }, MIDIOut: rfStr('--'), RigCurPedalAB: { state: !!(ex && ex.savedPedal === 'B'), type: 1 } });
     var inK = { PresetName: rfStr('') };
-    var io = isObj(d.io) ? d.io : {};
-    (Array.isArray(io.input) ? io.input : []).concat(Array.isArray(io.output) ? io.output : []).forEach(function (st) {
-      if (!isObj(st) || st.value == null || st.kind === 'default') return;
-      var ik = { 'Input Gain': 'InputGain', 'Gate Thrsh': 'GateThresh' }, k = own(ik, st.label) ? ik[st.label] : null;
-      if (k && typeof st.value === 'number') { inK[k] = { type: 0, value: st.value }; P.guess.push('입력 ' + st.label + ' ' + st.value + ' ' + (st.unit || '') + ' → ' + k + ' [추론]'); }
-      else if (!k && !repo) P.errors.push('입출력 ' + js(st.label) + ': Input Gain·Gate Thrsh만'); // an AI answer: a label the writer cannot place
-      else P.manual.push('입출력 ' + st.label + ' ' + st.value + (st.unit ? ' ' + st.unit : ''));
+    // V06: io given as a list, io.input / io.output not lists and an entry that is not an object were read as left
+    // out (validator E-TOP-TYPE, E-SETTING); io left out stays allowed. A repo design: by hand
+    var io = d.io == null ? {} : d.io, ioBad = function (s, hand) { if (repo) P.manual.push(s + ' → ' + hand); else P.errors.push(s); };
+    if (!isObj(io)) { ioBad('io = ' + js(io) + ': {"input":[…], "output":[…]} 객체여야 함', '입출력 값은 기기에서 직접'); io = {}; }
+    ['input', 'output'].forEach(function (side) {
+      var L = io[side];
+      if (L == null) return;
+      if (!Array.isArray(L)) { ioBad('io.' + side + ' = ' + js(L) + ': 목록이어야 함', '입출력 값은 기기에서 직접'); return; }
+      L.forEach(function (st, i) {
+        var at = 'io.' + side + '[' + i + ']';
+        if (!isObj(st)) { ioBad(at + ' = ' + js(st) + ': 객체여야 함', '기기에서 직접'); return; }
+        if (st.value == null || st.kind === 'default') return;
+        var ik = { 'Input Gain': 'InputGain', 'Gate Thrsh': 'GateThresh' }, k = typeof st.label === 'string' && own(ik, st.label) ? ik[st.label] : null;
+        var hand = '입출력 ' + st.label + ' ' + st.value + (st.unit ? ' ' + st.unit : '');
+        // V07: the output list was mixed into the input list and an output "Input Gain" written to the input node;
+        // the writer has no output key, so an output value only goes by hand
+        if (side === 'output') { if (repo) P.manual.push(hand); else P.errors.push(at + ' ' + js(st.label) + ': 출력 값은 파일에 넣지 못함 (Input Gain·Gate Thrsh는 io.input에)'); return; }
+        // a number only; no range check: the device's Input Gain range has no confirmed source (plan v0.24.1 V07)
+        if (k && typeof st.value === 'number' && isFinite(st.value)) { inK[k] = { type: 0, value: st.value }; P.guess.push('입력 ' + st.label + ' ' + st.value + ' ' + (st.unit || '') + ' → ' + k + ' [추론]'); }
+        else if (k && !repo) P.errors.push(at + ' ' + st.label + ' = ' + js(st.value) + ': 숫자여야 함');
+        else if (!k && !repo) P.errors.push('입출력 ' + js(st.label) + ': Input Gain·Gate Thrsh만'); // an AI answer: a label the writer cannot place
+        else P.manual.push(hand);
+      });
     });
     patchKids.Input = rfNode(['PresetName', 'InputGain', 'GateThresh'], inK);
     patchKids.Output = rfNode(['PresetName'], { PresetName: rfStr('') });
@@ -8651,6 +8679,16 @@ window.FLEX = {"meta":{"version":"0.24.0","fwBase":"5.2.0","validator":"0.3.1","
       Pedal1: pedal('Pedal1', peds.A), Pedal2: pedal('Pedal2', peds.B),
       data: { Patch: rfNode(patchOrder, patchKids, true) }, info: { version: RF.format }
     };
+    // E-EXP (V08): an auto-engage block is a target of a pedal in Auto-Engage mode; without one (no expression, another
+    // mode, not in targets) nothing switches it on and it was written without a word. A repo design: by hand
+    var aeT = Object.create(null);
+    if (exMode === 'Auto-Engage') ['A', 'B'].forEach(function (k) { var c = peds[k]; (isObj(c) && Array.isArray(c.targets) ? c.targets : []).forEach(function (t) { if (isObj(t)) aeT[t.slot] = 1; }); });
+    P.blocks.forEach(function (x) {
+      if (x.control !== 'auto-engage' || aeT[x.slot]) return;
+      var t8 = '슬롯 ' + x.slot + ' ' + x.block;
+      if (repo) P.manual.push(t8 + ': auto-engage 블록에 Auto-Engage 페달이 없음 → 기기 Hardware Assign에서 페달 지정');
+      else P.errors.push(t8 + ': auto-engage 블록은 Auto-Engage 페달 대상이어야 함 (expression mode "Auto-Engage", pedals의 targets에 slot ' + x.slot + ')');
+    });
     // nothing the file can hold (every block left for the device) and nothing else wrong: no empty .rig
     if (!P.blocks.length && !P.errors.length) P.errors.push('파일에 넣을 블록이 없음');
     if (P.errors.length) { P.guess.length = g0; return P; }
@@ -8735,7 +8773,9 @@ window.FLEX = {"meta":{"version":"0.24.0","fwBase":"5.2.0","validator":"0.3.1","
       '- Scene은 "A1 이름"~"A3 이름", "B1 이름"~"B3 이름" (이름은 영문 대문자 짧게). 블록 slot마다 빠짐없이 "O" 켜짐 · "X" 꺼짐 · "-" 그대로 ("-"는 control "manual"·"auto-engage" 블록만, control 없으면 "scene")',
       '- savedScene = 처음 켜질 Scene, Scene끼리 음량이 비슷하게 (드라이브 Scene에서 Level 조정)',
       '- tempo: {"mode":"Fixed","bpm":숫자} 또는 {"mode":"Current"}',
-      '- 익스프레션 페달을 쓰면 expression: {"mode":"Classic","pedals":{"A":{"targets":[{"slot":번호,"param":"키","heel":0,"toe":100}]}}} (heel·toe는 범위의 %, 페달마다 대상 Classic 1개 · Advanced 4개까지)',
+      '- 익스프레션 페달을 쓰면 expression: {"mode":"Classic","pedals":{"A":{"targets":[{"slot":번호,"param":"키","heel":0,"toe":100}]}}} (heel·toe는 범위의 %, 페달마다 대상 Classic 1개 · Advanced 4개 · Auto-Engage 2개까지)',
+      '- control "auto-engage" 블록 (페달을 움직이면 켜짐): 모든 Scene에서 "X" 또는 "-" ("O" 안 됨) · expression mode "Auto-Engage" 페달의 targets에 넣기 (offPos "Toe Up"·"Toe Down"·"Stop", offDelay_ms 0~5000)',
+      '- settings·io는 빼도 됨. 쓰면 settings는 객체 목록 [{"label":"화면 이름","key":"목록 키","value":값}], io는 {"input":[{"label":"Input Gain","value":숫자,"unit":"dB"}]} (label은 Input Gain·Gate Thrsh만, output 값은 파일에 못 넣음)',
       '- 기타: Cort 싱글·험버커 / 출력: Yamaha THR-II AUX 또는 헤드폰', '',
       '형식 예',
       JSON.stringify({ schema: 'rigdesign/0.3', rig: 'WARM CLEAN', note: '설계 의도와 연주 팁', path: 'Straight', tempo: { mode: 'Current' }, savedScene: 'A1 CLEAN',

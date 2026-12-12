@@ -4008,6 +4008,8 @@ def w32_gpt(browser, kw, R):
     d["blocks"].append({"slot": 2, "block": "Bud Wah", "control": "auto-engage", "params": {"Pedal": 50}, "settings": None, "advanced": None})
     d["scenes"]["A1 CLEAN"]["2"] = "X"
     d["scenes"]["A2 DRY"]["2"] = "-"
+    # v0.24.1 V08: an auto-engage block needs an Auto-Engage pedal target (validator E-EXP), so the case carries one
+    d["expression"] = {"mode": "Auto-Engage", "pedals": {"A": {"offPos": "Toe Up", "offDelay_ms": 0, "targets": [{"slot": 2, "param": "Pedal", "heel": 0, "toe": 100}]}}}
     page.fill("#aibox", json.dumps(d, ensure_ascii=False))
     page.click("[data-aicheck]")
     page.wait_for_timeout(200)
@@ -4070,6 +4072,199 @@ def w32_gpt(browser, kw, R):
     ok(len(dls) == n0 and "파일로 못 만듦" in page.inner_text("#rigmsg"), "W32 GPT 4d the save handler refuses it (%d files, %r)" % (len(dls) - n0, page.inner_text("#rigmsg")))
     page.evaluate("localStorage.removeItem('flexrig.aitones')")
     ok(not errs, "W32 GPT page errors: %s" % errs[:3])
+    ctx.close()
+
+
+def w32_gpt3(browser, kw):
+    """v0.24.1, GPT review v0.3.0 V05~V08 (plan B1): the nested parts of a design are checked, not dropped or misplaced.
+    shape_nested: a settings item that is not an object, io given as a list, io.input / io.output not lists: an AI design
+    is refused with the slot or field named; a repository design keeps its file and lists them by hand ([] and kind
+    "default" pass). io_scope: an io.output entry is never written to the input node (an output "Input Gain" 999 was),
+    an input value is a number; no range check (no source for the device's Input Gain range). auto_engage: an
+    auto-engage block O in a scene (validator E-R6) or without an Auto-Engage pedal target (E-EXP) is refused, X and
+    '-' stay allowed (user decision, V03). 7.5: the validator runs on the same repository cases. volume_override
+    (deferred since v0.23.2): YOU's .rig has Graphic EQ Gain 1, the four song rigs' Pedal1 volume Min 40."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import validate_rigdesign as VR
+    db = VR.load_db(ROOT)
+    R = rigs()
+    ctx = browser.new_context(accept_downloads=True, **kw)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    page.wait_for_timeout(200)
+    none_stored = lambda: page.evaluate("localStorage.getItem('flexrig.aitones')") in (None, "[]")
+
+    def answer(d):
+        page.fill("#aibox", json.dumps(d, ensure_ascii=False))
+        page.click("[data-aicheck]")
+        page.wait_for_timeout(150)
+        return page.evaluate("location.hash"), (page.inner_text("#aimsg") if page.locator("#aimsg").count() else "")
+
+    def drop():
+        page.click("[data-aidel]")
+        page.click("[data-aidel]")
+        page.wait_for_timeout(150)
+        go(page, "#ai")
+
+    def refused(d, label, n, *want):
+        h, msg = answer(d)
+        ok(h == "#ai" and ("고칠 것 %d건" % n) in msg and all(w in msg for w in want) and none_stored(),
+           "W32 GPT3 %s: not stored, %d to fix (%s %r)" % (label, n, h, msg[:300]))
+        if h != "#ai":
+            drop()
+
+    def accepted(d, label):
+        h, msg = answer(d)
+        ok(h.startswith("#ai--T"), "W32 GPT3 %s: saved (%s %r)" % (label, h, msg[:300]))
+        if not h.startswith("#ai--T"):
+            return None
+        with page.expect_download() as dl:
+            page.click("[data-rigsave]")
+        f = rig_open(open(dl.value.path(), encoding="utf-8").read())
+        drop()
+        return f
+
+    def repo(rid, d=None):
+        """a repository rig's send page (its design replaced in the page when d is given): hand list text and .rig"""
+        if d is not None:
+            page.evaluate("([id, d]) => { window.FLEX.rigfile.designs[id] = d; }", [rid, d])
+        go(page, "#send--" + rid)
+        page.evaluate("document.querySelector('#view details.snd').open = true")
+        sv = page.locator("#view details.snd").text_content()
+        if "파일로 못 만듦" in sv or page.locator("[data-rigsave]").is_disabled():
+            return sv, None
+        with page.expect_download() as dl:
+            page.click("[data-rigsave]")
+        return sv, rig_open(open(dl.value.path(), encoding="utf-8").read())
+
+    def pycodes(d):
+        """error codes of tools/validate_rigdesign.py for the same design (7.5: both checks on the same cases)"""
+        tmp = tempfile.mkdtemp()
+        try:
+            p = os.path.join(tmp, "case.rigdesign.json")
+            with open(p, "w", encoding="utf-8") as fh:
+                json.dump(d, fh, ensure_ascii=False)
+            return [i["code"] for i in VR.validate(p, db)[1].items if i["level"] == "ERROR"]
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    # w32_volume_override: the lead level and the volume pedal heel as the designs set them (v0.23.2)
+    for rid in ("YOU", "ANNIE", "LEMON", "LEMON-DT"):
+        sv, f = repo(rid)
+        p1 = f["content"]["Pedal1"]["data"]["Pedal1"]["children"] if f else {}
+        vslot = [b["slot"] for b in R[rid]["blocks"] if b["block"] == "Volume"][0]
+        vi = [i for i in range(1, 5) if f and p1.get("Param%d" % i, {}).get("string") == "Volume"
+              and p1.get("Module%d" % i, {}).get("string") == f["chain"][vslot - 1]]
+        ok(len(vi) == 1 and p1["Min%d" % vi[0]] == {"type": 0, "value": 40},
+           "W32 GPT3 volume_override %s: Pedal1 volume Min 40 (%r)" % (rid, [p1.get("Min%d" % i) for i in vi]))
+        if rid == "YOU":
+            geq = f["patch"]["children"].get("Graphic EQ", {}).get("children", {}).get("Gain") if f else None
+            ok(geq == {"type": 0, "value": 1}, "W32 GPT3 volume_override YOU: Graphic EQ Gain 1 in the .rig (%r)" % geq)
+    go(page, "#ai")
+    req = page.input_value("#aireq")
+    ok('"O" 안 됨' in req and '"Auto-Engage" 페달' in req and "Auto-Engage 2개" in req and "output 값은 파일에 못 넣음" in req
+       and '"-"는 control "manual"' in req,
+       "W32 GPT3 the request says how auto-engage blocks, settings and io are written")
+    good = lambda: {"rig": "REVIEW", "path": "Straight", "tempo": {"mode": "Current"}, "savedScene": "A1 CLEAN",
+                    "blocks": [{"slot": 1, "block": "Amp", "params": {"Type": "65 Black SR"}, "control": "scene"}], "scenes": {"A1 CLEAN": {"1": "O"}}}
+    # w32_shape_nested, V05 (GPT case): numbers and null in settings were skipped without a word
+    d = good()
+    d["blocks"][0]["settings"] = [42, None]
+    refused(d, "shape_nested V05 settings [42, null]", 2, "슬롯 1 Amp: settings[0] = 42: 객체여야 함", "슬롯 1 Amp: settings[1] = null: 객체여야 함")
+    # V06 (GPT case): io [] was read as {} and the file made
+    d = good()
+    d["io"] = []
+    refused(d, "shape_nested V06 io []", 1, "io = []", "객체여야 함")
+    d = good()
+    d["io"] = {"input": {"label": "Input Gain", "value": 3}, "output": "Rig Vol 0"}
+    refused(d, "shape_nested io.input / io.output not lists", 2, "io.input = ", 'io.output = "Rig Vol 0"', "목록이어야 함")
+    d = good()
+    d["io"] = {"input": [5, None]}
+    refused(d, "shape_nested io entries not objects", 2, "io.input[0] = 5: 객체여야 함", "io.input[1] = null: 객체여야 함")
+    d = good()
+    d["rig"] = "EMPTY LISTS"
+    d["blocks"][0]["settings"] = []
+    d["io"] = {"input": [], "output": []}
+    accepted(d, "shape_nested settings [] and empty io lists")
+    d = good()
+    d["rig"] = "DEFAULT SET"
+    d["blocks"][0]["settings"] = [{"label": "Gain", "kind": "default", "value": None}]
+    accepted(d, "shape_nested a kind default setting")
+    # w32_io_scope, V07 (GPT case): io.input and io.output were mixed and an output "Input Gain" written to the input node
+    d = good()
+    d["io"] = {"output": [{"label": "Input Gain", "value": 999, "unit": "dB"}]}
+    refused(d, "io_scope V07 output Input Gain 999", 1, 'io.output[0] "Input Gain": 출력 값은 파일에 넣지 못함')
+    d = good()
+    d["io"] = {"input": [{"label": "Input Gain", "value": "3", "unit": "dB"}, {"label": "Gate Thrsh", "value": True}]}
+    refused(d, "io_scope input values not numbers", 2, 'io.input[0] Input Gain = "3": 숫자여야 함', "io.input[1] Gate Thrsh = true: 숫자여야 함")
+    d = good()
+    d["io"] = {"input": [{"label": ["Input Gain"], "value": 2}]}
+    refused(d, "io_scope a label that is not text", 1, '입출력 ["Input Gain"]')
+    d = good()
+    d["rig"] = "INPUT GAIN"
+    d["io"] = {"input": [{"label": "Input Gain", "value": 2, "unit": "dB"}]}
+    f = accepted(d, "io_scope input Input Gain 2")
+    ok(f is not None and f["patch"]["children"]["Input"]["children"].get("InputGain") == {"type": 0, "value": 2},
+       "W32 GPT3 io_scope an input Input Gain is written to the input node (%r)" % (f and f["patch"]["children"]["Input"]["children"]))
+
+    # w32_auto_engage, V08: an auto-engage block was written O in a scene, or with no pedal to switch it
+    def ae(a1, a2, mode="Auto-Engage"):
+        d = good()
+        d["rig"] = "AUTO WAH"
+        d["blocks"].append({"slot": 2, "block": "Bud Wah", "control": "auto-engage", "params": {"Pedal": 50}})
+        d["scenes"] = {"A1 CLEAN": {"1": "O", "2": a1}, "A2 LEAD": {"1": "O", "2": a2}}
+        tg = [{"slot": 2, "param": "Pedal", "heel": 0, "toe": 100}]
+        if mode == "Auto-Engage":
+            d["expression"] = {"mode": mode, "savedPedal": "A", "pedals": {"A": {"offPos": "Toe Up", "offDelay_ms": 200, "targets": tg}}}
+        elif mode:
+            d["expression"] = {"mode": mode, "pedals": {"A": {"targets": tg}}}
+        return d
+    refused(ae("O", "X"), "auto_engage O in a scene", 1, 'Scene "A1 CLEAN" 슬롯 2: auto-engage 블록은 X 또는 -')
+    f = accepted(ae("X", "-"), "auto_engage X and '-' stay allowed")
+    ok(f is not None and [r[0] for r in f["scenes"][1]["rows"]][:2] == [1, 2] and [r[0] for r in f["scenes"][2]["rows"]][:2] == [1, 0]
+       and f["patch"]["children"]["Bud Wah"]["children"]["On"]["state"] is False,
+       "W32 GPT3 auto_engage X written Off, '-' as No Change, the block saved Off")
+    refused(ae("X", "X", None), "auto_engage without a pedal", 1, "슬롯 2 Bud Wah: auto-engage 블록은 Auto-Engage 페달 대상")
+    refused(ae("X", "X", "Classic"), "auto_engage on a Classic pedal", 1, "슬롯 2 Bud Wah: auto-engage 블록은 Auto-Engage 페달 대상")
+    d = good()
+    d["blocks"][0]["control"] = "auto-engage"
+    refused(d, "auto_engage GPT V08 case (Amp auto-engage, O, no pedal)", 2, 'Scene "A1 CLEAN" 슬롯 1: auto-engage', "슬롯 1 Amp: auto-engage 블록은 Auto-Engage 페달 대상")
+
+    # repository designs: the same shapes keep the file and go to the hand list; the validator gives the matching codes
+    page.reload()
+    page.wait_for_timeout(200)
+    cp = lambda rid: json.loads(json.dumps(R[rid]))
+    for rid in ("YOU", "ANNIE", "ASSASSIN", "MOTP"):
+        ok(not pycodes(R[rid]), "W32 GPT3 validator: stock %s has no error (%r)" % (rid, pycodes(R[rid])))
+    d = cp("YOU")
+    [b for b in d["blocks"] if b["slot"] == 4][0]["settings"] = [42, None]
+    d["io"] = []
+    sv, f = repo("YOU", d)
+    ok(f is not None and all(w in sv for w in ("슬롯 4 Amp: settings[0] = 42: 객체여야 함", "슬롯 4 Amp: settings[1] = null: 객체여야 함", "io = []")),
+       "W32 GPT3 shape_nested repository YOU: file made, settings items and io listed by hand (%r)" % [x for x in sv.split("\n") if "여야 함" in x][:3])
+    pc = pycodes(d)
+    ok(pc.count("E-SETTING") == 2 and "E-TOP-TYPE" in pc, "W32 GPT3 validator on the same YOU case: E-SETTING x2, E-TOP-TYPE (%r)" % pc)
+    # the validator checks only the shape of io (7.5, a known difference): the app keeps the output list off the input node
+    d = cp("ANNIE")
+    d["io"] = {"input": [{"label": "Input Gain", "value": 2, "unit": "dB"}], "output": [{"label": "Input Gain", "value": 999, "unit": "dB"}]}
+    sv, f = repo("ANNIE", d)
+    ok(f is not None and f["patch"]["children"]["Input"]["children"].get("InputGain") == {"type": 0, "value": 2} and "입출력 Input Gain 999 dB" in sv,
+       "W32 GPT3 io_scope repository ANNIE: input 2 written, output 999 only on the hand list (%r)" % (f and f["patch"]["children"]["Input"]["children"].get("InputGain")))
+    d = cp("ASSASSIN")
+    d["scenes"]["A1 RIFF"]["1"] = "O"
+    sv, f = repo("ASSASSIN", d)
+    ok(f is not None and 'Scene "A1 RIFF" 슬롯 1: auto-engage 블록은 X 또는 -' in sv and [r[0] for r in f["scenes"][1]["rows"]][0] == 1,
+       "W32 GPT3 auto_engage repository ASSASSIN: O kept in the file and listed by hand")
+    ok("E-R6" in pycodes(d), "W32 GPT3 validator on the same ASSASSIN case: E-R6 (%r)" % pycodes(d))
+    d = cp("MOTP")
+    del d["expression"]
+    sv, f = repo("MOTP", d)
+    ok(f is not None and "슬롯 4 Wham: auto-engage 블록에 Auto-Engage 페달이 없음" in sv,
+       "W32 GPT3 auto_engage repository MOTP without a pedal: file made, listed by hand")
+    ok("E-EXP" in pycodes(d), "W32 GPT3 validator on the same MOTP case: E-EXP (%r)" % pycodes(d))
+    ok(not errs, "W32 GPT3 page errors: %s" % errs[:3])
     ctx.close()
 
 
