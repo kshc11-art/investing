@@ -5470,6 +5470,17 @@ def mock_dev(ctx, st):
         for p, kind in pre.items():
             if path.startswith(p + "/"):
                 obj = path[len(p):]
+                if req.method == "GET" and kind == "props":
+                    # v0.24.1: a read that fails (fail_get), one read the device has not answered yet (hold_get, once; the
+                    # test answers it with what it wants), an answer with a body of its own (blank: '' empty, '{}', 'null')
+                    if st.get("fail_get") and re.search(st["fail_get"], obj):
+                        return route.abort("failed")
+                    if st.get("hold_get") and re.search(st["hold_get"], obj):
+                        st["hold_get"] = None
+                        st.setdefault("held_get", []).append(route)
+                        return None
+                    if obj in st.get("blank", {}):
+                        return route.fulfill(status=200, content_type="application/json", body=st["blank"][obj])
                 if obj == "/Evil/Gui":
                     target = {"props": st["gui"], "meta": {"type": "object", "properties": {}}}
                 elif obj == "/Evil/API/Rigs":
@@ -5523,6 +5534,9 @@ def mock_dev(ctx, st):
                     st.setdefault("dup", []).append(name)
                 if "rigNames" in r:
                     r["rigNames"].append(name)
+                    # a new rig has an id of its own (v0.24.1: the remote tells rigs apart by name and id)
+                    if "loadedID" in r and not st.get("stay"):
+                        r["loadedID"] = 100 + len(r["rigNames"])
                 else:
                     # the device's own shape (H-16): name lists sorted, ids in the same order, loadedID a uuid string
                     rid = "00000000-0000-4000-8000-%012d" % (len(r["RigIds"]) + 1)
@@ -5535,9 +5549,14 @@ def mock_dev(ctx, st):
                 if not st.get("stay"):
                     st["rigs"]["loadedName"] = name
                 st["rigs"]["dirty"] = False
+                if st.get("on_save"):
+                    st["on_save"](st)
                 return js({"methodReturnValue": True})
             if obj == "/Evil/API/Rigs" and meth == "saveRig":
                 st["rigs"]["dirty"] = False
+                # v0.24.1: what the device does right after a save (load another rig, change the id, fail the next read)
+                if st.get("on_save"):
+                    st["on_save"](st)
                 return js({"methodReturnValue": True})
             return js({"desc": "no method"}, 404)
         return js({"desc": "not found"}, 404)
@@ -7443,6 +7462,344 @@ def w38_gpt(browser, kw):
     ok(held and "기다리던 값 안 보냄" in stx(page) and not gain_puts(st, n0, 0.8),
        "W38 v0.23.2 1f a failed block put-in still says the waiting value was not sent (held %s, sent %r, %r)" % (held, [x[2] for x in puts(st, n0)], stx(page)))
     ok(not errs, "W38 v0.23.2 1f page errors: %s" % errs[:3])
+    ctx.close()
+
+
+def w38_gpt3(browser, kw):
+    """v0.24.1 (GPT review v0.3.0, R05~R09 and the block-slot check of 4.7): a rig is its name and its id (loadedID, ids
+    compared only when both reads carry one); a read without the rig's name or the chain's 14 slots is a failed read; a
+    late read-back from before a read of the screen or another rig does not draw; 저장 does not go after a value write
+    that failed while it waited, and says 저장함 only when the read after it shows the same rig; a value waiting on a
+    slot whose block changed is not sent; 다시 읽기 says when it drops a waiting value. All on the mock device."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    stx = lambda page: page.locator("#frr-st").inner_text()
+    puts = lambda st, n0=0: [x for x in st["log"][n0:] if x[0] == "PUT"]
+    saves = lambda st, m="saveRig": [a for x, a in dev_methods(st) if x == m]
+    lock_txt = lambda page: page.locator("#frr-lk").inner_text() if page.locator("#frr-lk").is_visible() else ""
+    tst = lambda **k: dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON", "TST-B"], **k)
+    row_of = lambda page: page.locator("#frr [data-k='GainA'] output").inner_text().strip() if page.locator("#frr [data-k='GainA'] output").count() else ""
+    gain = lambda st: st["objs"]["Amp"]["props"]["GainA"]
+
+    def opened(st, slot=2, wait=True):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx, wait=wait)
+        if slot and wait:
+            page.locator("#frr [data-slot='%d']" % slot).click()
+            page.wait_for_selector("#frr [data-k]", timeout=5000)
+            page.wait_for_timeout(100)
+        return ctx, page, errs
+
+    def until(page, fn, n=60):
+        for _ in range(n):
+            if fn():
+                return True
+            page.wait_for_timeout(50)
+        return bool(fn())
+
+    def wait_st(page, rx, ms=5000):
+        """wait until the status line matches rx; a timeout is a failed check below, not an exception"""
+        try:
+            page.wait_for_function("(r) => new RegExp(r).test(%s.querySelector('#frr-st').textContent)" % SH, arg=rx, timeout=ms)
+        except Exception:
+            pass
+
+    def tap(page, k="GainA"):
+        """a tap on +; once the lock is on, the button is off and the tap does nothing (no row: nothing to tap)"""
+        try:
+            page.locator("#frr [data-k='%s'] [data-a='up']" % k).click(force=True, timeout=2000)
+        except Exception:
+            pass
+
+    def hold_first(page, st):
+        """GainA 20 goes out and the device holds its answer; 80 is let go and waits behind it."""
+        st["hold_put"] = True
+        dev_set(page, "GainA", 200)
+        until(page, lambda: st.get("held"), 40)
+        dev_set(page, "GainA", 800, True)
+        page.wait_for_timeout(200)
+        return bool(st.get("held"))
+
+    def answer(st, code=200):
+        held = st.pop("held", [])
+        st["hold_put"] = False
+        for r in held:
+            if code == 200:
+                st["_handle"](r)
+            elif code == 0:
+                r.abort("failed")
+            else:
+                r.fulfill(status=code, content_type="application/json", body="{}")
+        return len(held)
+
+    def chains(st):
+        return sum(1 for x in st["log"] if x[0] == "GET" and x[1].endswith("/Patch/Chain"))
+
+    def came_back(page, st):
+        """The page comes back to the front (visibilitychange): a read of the screen only, nothing dropped by a button."""
+        n = chains(st)
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        for _ in range(100):
+            if chains(st) > n:
+                break
+            page.wait_for_timeout(20)
+        page.wait_for_timeout(300)
+
+    def reload(page, st):
+        n = chains(st)
+        page.locator("#frr [data-a='reload']").click()
+        for _ in range(100):
+            if chains(st) > n:
+                break
+            page.wait_for_timeout(20)
+        page.wait_for_timeout(300)
+
+    def gain_puts(st, n0, v):
+        out = []
+        for x in puts(st, n0):
+            g = json.loads(x[2] or "{}").get("GainA")
+            if isinstance(g, (int, float)) and abs(g - v) < 1e-6:
+                out.append(x)
+        return out
+
+    def save(page, btn="save", name=None):
+        page.once("dialog", lambda d: d.accept(name) if name else d.accept())
+        page.locator("#frr [data-a='%s']" % btn).click()
+
+    # owner_uuid (R05): on TST-A (id ...02) 20 goes out, 80 waits; the device loads another rig also named TST-A (a new
+    # id) and the page comes back: 80 is not sent, the status says so
+    st = dev_state_real("TST-A", ["LEMON", "TST-A", "TST-B"])
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    st["rigs"]["loadedID"] = "00000000-0000-4000-8000-0000000000ff"
+    n0 = len(st["log"])
+    came_back(page, st)
+    answer(st)
+    page.wait_for_timeout(800)
+    ok(held and not gain_puts(st, n0, 0.8) and abs(gain(st) - 0.2) < 1e-6 and "다른 Rig라 안 보냄" in stx(page),
+       "W38 v0.24.1 owner_uuid a value waiting on TST-A is not sent to another rig named TST-A (held %s, sent %r, %r)" % (held, [x[2] for x in puts(st, n0)], stx(page)))
+    # a value pressed on the new rig goes out
+    n0 = len(st["log"])
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    page.wait_for_timeout(500)
+    ok(len(puts(st, n0)) == 1 and "GainA" in (puts(st, n0)[0][2] or "") and page.locator("#frr [data-a='save']").is_visible(),
+       "W38 v0.24.1 owner_uuid a value pressed after the read of the new TST-A goes out (%r)" % [x[2] for x in puts(st, n0)])
+    # the rig read right before a tap shows the same name with another id: nothing sent, the screen is read again
+    st["rigs"]["loadedID"] = "00000000-0000-4000-8000-0000000000fe"
+    n0, c0 = len(st["log"]), chains(st)
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    page.wait_for_timeout(800)
+    ok(not puts(st, n0) and "이름 같고 ID 다름" in stx(page) and chains(st) > c0 and page.locator("#frr [data-a='save']").is_visible(),
+       "W38 v0.24.1 owner_uuid a tap whose rig read shows the same name with another id sends nothing and reads again (%r, %r)" % ([x[2] for x in puts(st, n0)], stx(page)))
+    ok(not errs, "W38 v0.24.1 owner_uuid page errors: %s" % errs[:3])
+    ctx.close()
+    # answers without an id: names only, as before (the waiting value goes out after the read of the same rig); the same
+    # when only the older read had an id
+    for name, before in (("no ids", False), ("id then none", True)):
+        st = tst()
+        if not before:
+            del st["rigs"]["loadedID"]
+        ctx, page, errs = opened(st)
+        held = hold_first(page, st)
+        st["rigs"].pop("loadedID", None)
+        came_back(page, st)
+        answer(st)
+        page.wait_for_timeout(1000)
+        ok(held and abs(gain(st) - 0.8) < 1e-6 and row_of(page) == "80" and "다른 Rig" not in stx(page),
+           "W38 v0.24.1 owner_uuid %s: compared by name, the waiting value goes out (GainA %r, row %r, %r)" % (name, gain(st), row_of(page), stx(page)))
+        ctx.close()
+
+    # snapshot_partial (R06): the rig's name and the 14 chain slots are needed; a read without them is a failed read
+    st = tst()
+    ctx, page, errs = opened(st)
+    for name, set_, part in (("empty rig answer", lambda: st.__setitem__("blank", {"/Evil/API/Rigs": ""}), "Rig 이름"),
+                             ("no rig name", lambda: st["rigs"].pop("loadedName"), "Rig 이름"),
+                             ("no chain answer", lambda: st.__setitem__("blank", {"/Evil/Engine/Patch/Chain": ""}), "블록 칸"),
+                             ("chain without slots", lambda: st.__setitem__("blank", {"/Evil/Engine/Patch/Chain": "{\"Routing\": \"S\"}"}), "블록 칸")):
+        set_()
+        reload(page, st)
+        msg, lk = stx(page), lock_txt(page)
+        n0 = len(st["log"])
+        tap(page)
+        page.wait_for_timeout(400)
+        r = page.evaluate("() => window.__flexrigRemote.api.put('/Evil/Engine/Patch/Amp', {GainA: 0.9}).then(() => 'sent', e => e.message)")
+        ok("읽기 실패" in msg and part in msg and "쓰기 멈춤" in lk and not page.locator("#frr [data-a='save']").is_visible() and not puts(st, n0) and r == "lock",
+           "W38 v0.24.1 snapshot_partial %s: a failed read, the stop line, no 저장, nothing written (%r, lock %r, %s)" % (name, msg, lk, r))
+        st.pop("blank", None)
+        st["rigs"]["loadedName"] = "TST-LEMON"
+        reload(page, st)
+        ok(page.locator("#frr [data-a='save']").is_visible() and "읽기 실패" not in stx(page),
+           "W38 v0.24.1 snapshot_partial %s: a good read opens writing again (%r)" % (name, stx(page)))
+    ok(not errs, "W38 v0.24.1 snapshot_partial page errors: %s" % errs[:3])
+    ctx.close()
+    # the first read without the rig's name: no slots, no 저장, the status says the read failed
+    st = tst()
+    st["blank"] = {"/Evil/API/Rigs": "null"}
+    ctx, page, errs = opened(st, wait=False)
+    wait_st(page, "읽기 실패")
+    page.wait_for_timeout(300)
+    ok(page.locator("#frr [data-slot]").count() == 0 and not page.locator("#frr [data-a='save']").is_visible() and "쓰기 멈춤" in lock_txt(page) and not dev_writes(st),
+       "W38 v0.24.1 snapshot_partial the first read with a null rig answer is a failed read (%r)" % stx(page))
+    ctx.close()
+    # a normal empty chain (14 empty slots) and a missing device-name answer still read
+    st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"], chain=[0] * 14)
+    st["blank"] = {"/Evil/Gui": ""}
+    ctx, page, errs = opened(st, slot=0)
+    chips = [x.strip() for x in page.locator("#frr [data-slot]").all_inner_texts()]
+    ok(chips == ["+"] * 14 and page.locator("#frr [data-a='save']").is_visible() and "읽기 실패" not in stx(page) and "Flex Prime" in stx(page),
+       "W38 v0.24.1 snapshot_partial 14 empty slots and no device-name answer read as before (%s, %r)" % (chips[:3], stx(page)))
+    ok(not errs, "W38 v0.24.1 snapshot_partial page errors (empty chain): %s" % errs[:3])
+    ctx.close()
+
+    # late_readback (R07): the read-back of a tap on TST-A is held; the device loads TST-B (the same block path) and the
+    # page comes back; the old answer (88) arrives last: the row keeps TST-B's value
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["hold_get"] = r"^/Evil/Engine/Patch/Amp$"
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    got = until(page, lambda: st.get("held_get"))
+    st["rigs"].update(loadedName="TST-B", loadedID=9)
+    st["objs"]["Amp"]["props"]["GainA"] = 0.5
+    came_back(page, st)
+    before = row_of(page)
+    for r in st.pop("held_get", []):
+        r.fulfill(status=200, content_type="application/json", body=json.dumps(dict(st["objs"]["Amp"]["props"], GainA=0.88)))
+    page.wait_for_timeout(500)
+    ok(got and before == "50" and row_of(page) == "50" and "TST-B" in stx(page),
+       "W38 v0.24.1 late_readback an old rig's late read-back does not draw over the new rig's row (held %s, before %r, now %r)" % (bool(got), before, row_of(page)))
+    ok(not errs, "W38 v0.24.1 late_readback page errors: %s" % errs[:3])
+    ctx.close()
+
+    # save_uncertain (R08): a value PUT fails while 저장 waits: no saveRig, the status says so; the next 저장 goes out
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["hold_put"] = True
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    until(page, lambda: st.get("held"))
+    save(page)
+    page.wait_for_timeout(300)
+    early = saves(st)
+    answer(st, 500)
+    page.wait_for_timeout(800)
+    msg = stx(page)
+    ok(not early and not saves(st) and "값을 못 보내 저장 안 함" in msg and abs(gain(st) - 0.3) < 1e-6 and row_of(page) == "30",
+       "W38 v0.24.1 save_uncertain a value PUT that fails while 저장 waits stops the save (saveRig %r, %r, row %r)" % (saves(st), msg, row_of(page)))
+    save(page)
+    wait_st(page, "저장함")
+    ok(saves(st) == [[]], "W38 v0.24.1 save_uncertain the next 저장 press goes out (%r)" % saves(st))
+    # 새 이름으로 저장: the same
+    st["hold_put"] = True
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    until(page, lambda: st.get("held"))
+    save(page, "saveas", "TST-New")
+    page.wait_for_timeout(300)
+    early = saves(st, "saveRigAs")
+    answer(st, 500)
+    page.wait_for_timeout(800)
+    msg = stx(page)
+    ok(not early and not saves(st, "saveRigAs") and "값을 못 보내 저장 안 함" in msg and st["rigs"]["loadedName"] == "TST-LEMON",
+       "W38 v0.24.1 save_uncertain 새 이름으로 저장 does not go after a failed value PUT (%r, %r)" % (saves(st, "saveRigAs"), msg))
+    save(page, "saveas", "TST-New")
+    page.wait_for_timeout(800)
+    ok(saves(st, "saveRigAs") == [["TST-New", -1]] and st["rigs"]["loadedName"] == "TST-New",
+       "W38 v0.24.1 save_uncertain the next 새 이름으로 저장 goes out (%r)" % saves(st, "saveRigAs"))
+    ok(not errs, "W38 v0.24.1 save_uncertain page errors: %s" % errs[:3])
+    ctx.close()
+    # the value PUT fails and its read-back fails too: writing stops until a good read
+    st = tst()
+    ctx, page, errs = opened(st)
+    st["hold_put"] = True
+    page.locator("#frr [data-k='GainA'] [data-a='up']").click()
+    until(page, lambda: st.get("held"))
+    save(page)
+    page.wait_for_timeout(300)
+    st["fail_get"] = r"^/Evil/Engine/Patch/Amp$"
+    answer(st, 0)
+    page.wait_for_timeout(1000)
+    st["fail_get"] = None
+    lk = lock_txt(page)
+    n0 = len(st["log"])
+    tap(page)
+    page.wait_for_timeout(400)
+    ok(not saves(st) and "쓰기 멈춤" in lk and not page.locator("#frr [data-a='save']").is_visible() and not puts(st, n0),
+       "W38 v0.24.1 save_uncertain a failed value PUT whose read-back fails too stops writing (saveRig %r, lock %r, %r)" % (saves(st), lk, stx(page)))
+    reload(page, st)
+    ok(page.locator("#frr [data-a='save']").is_visible(), "W38 v0.24.1 save_uncertain a good read opens writing again")
+    ok(not errs, "W38 v0.24.1 save_uncertain page errors (read-back): %s" % errs[:3])
+    ctx.close()
+
+    # save_target_verify (R09): 저장함 only when the read after saveRig shows the same rig
+    for name, after, want, stop in (("another rig", lambda s: s["rigs"].update(loadedName="TST-B", loadedID=9), "기기의 Rig가 바뀜", False),
+                                    ("the same name, another id", lambda s: s["rigs"].update(loadedID=99), "Rig ID가 바뀜", False),
+                                    ("the read fails", lambda s: s.__setitem__("fail_get", r"^/Evil/API/Rigs$"), "확인 읽기 실패", True),
+                                    ("an empty read", lambda s: s.__setitem__("blank", {"/Evil/API/Rigs": ""}), "확인 읽기 실패", True)):
+        st = tst()
+        st["on_save"] = after
+        ctx, page, errs = opened(st)
+        n0 = chains(st)
+        save(page)
+        page.wait_for_timeout(900)
+        msg = stx(page)
+        st["fail_get"] = None
+        st.pop("blank", None)
+        ok(saves(st) == [[]] and not msg.startswith("저장함") and "저장함" not in msg and msg.startswith("저장 보냄") and want in msg,
+           "W38 v0.24.1 save_target_verify %s: no 저장함 (%r)" % (name, msg))
+        if stop:
+            ok("쓰기 멈춤" in lock_txt(page) and not page.locator("#frr [data-a='save']").is_visible(),
+               "W38 v0.24.1 save_target_verify %s: writing stops until a read (lock %r)" % (name, lock_txt(page)))
+        else:
+            ok(chains(st) > n0 and page.locator("#frr [data-a='save']").is_visible(),
+               "W38 v0.24.1 save_target_verify %s: the screen is read again (chain reads %d → %d)" % (name, n0, chains(st)))
+        ok(not errs, "W38 v0.24.1 save_target_verify %s page errors: %s" % (name, errs[:3]))
+        ctx.close()
+    st = tst()
+    ctx, page, errs = opened(st)
+    save(page)
+    wait_st(page, "저장함")
+    ok(stx(page).startswith("저장함") and saves(st) == [[]], "W38 v0.24.1 save_target_verify the same rig: 저장함 (%r)" % stx(page))
+    ctx.close()
+    # 새 이름으로 저장 whose read after it fails says so and stops
+    st = tst()
+    st["on_save"] = lambda s: s.__setitem__("fail_get", r"^/Evil/API/Rigs$")
+    ctx, page, errs = opened(st)
+    save(page, "saveas", "TST-Next")
+    page.wait_for_timeout(900)
+    st["fail_get"] = None
+    msg = stx(page)
+    ok(saves(st, "saveRigAs") == [["TST-Next", -1]] and "저장 보냄" in msg and "확인 읽기 실패" in msg and "쓰기 멈춤" in lock_txt(page) and not page.locator("#frr [data-a='save']").is_visible(),
+       "W38 v0.24.1 save_target_verify 새 이름으로 저장 with a failed read after it: no success, writing stops (%r)" % msg)
+    ok(not errs, "W38 v0.24.1 save_target_verify page errors (save as): %s" % errs[:3])
+    ctx.close()
+
+    # chain_moved (4.7): the same rig, read again, shows another block in the slot the value was entered on: not sent
+    st = tst()
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    st["chain"][1] = 8
+    dev_make(st, 2)
+    n0 = len(st["log"])
+    came_back(page, st)
+    answer(st)
+    page.wait_for_timeout(800)
+    ok(held and not gain_puts(st, n0, 0.8) and "칸의 블록이 바뀌어" in stx(page) and "기다리던 값 안 보냄" in stx(page) and page.locator("#frr [data-slot='2']").inner_text().strip() == "Tri Fuzz",
+       "W38 v0.24.1 chain_moved a value waiting on slot 2 is not sent after the slot shows another block (held %s, sent %r, %r)" % (held, [x[2] for x in puts(st, n0)], stx(page)))
+    ok(not errs, "W38 v0.24.1 chain_moved page errors: %s" % errs[:3])
+    ctx.close()
+
+    # reload_says (v0.23.2 deferred): 다시 읽기 that drops a waiting value says so; with nothing waiting it does not
+    st = tst()
+    ctx, page, errs = opened(st)
+    held = hold_first(page, st)
+    n0 = len(st["log"])
+    reload(page, st)
+    msg = stx(page)
+    answer(st)
+    page.wait_for_timeout(600)
+    ok(held and "기다리던 값 안 보냄" in msg and not gain_puts(st, n0, 0.8), "W38 v0.24.1 reload_says 다시 읽기 says the waiting value was not sent (%r)" % msg)
+    reload(page, st)
+    ok("기다리던 값 안 보냄" not in stx(page) and "다시 읽음" in stx(page), "W38 v0.24.1 reload_says with nothing waiting it says only 다시 읽음 (%r)" % stx(page))
+    ok(all(m in ("saveRigAs", "saveRig") for m, a in dev_methods(st)), "W38 v0.24.1 only saveRigAs and saveRig are called")
+    ok(not errs, "W38 v0.24.1 reload_says page errors: %s" % errs[:3])
     ctx.close()
 
 
