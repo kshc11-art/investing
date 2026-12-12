@@ -976,9 +976,11 @@ details.snd>summary::after{margin-left:4px}
 .snd-fs td:first-child{width:3.2em;font:700 15px var(--cond);color:var(--sel)}
 .snd-b .tut-warn{margin:8px 0 0}
 .snd-go{margin:14px 0 6px}
-/* v0.24.1 the way into the remote: two buttons a line, the copy answer and the address field under them */
+/* v0.24.1 the way into the remote, the copy answer and the address field under the buttons; v0.25.0 buttons as wide as
+   their words (one line at 390 px), 주소 복사 and the checks folded in '연결이 안 돼요' (.remhelp) */
 .remgo{margin:0 0 10px}
-.remgo .row .btn{flex:1 1 calc(50% - 4px);min-width:0;padding:6px 8px}
+.remgo .row .btn{flex:1 1 auto;min-width:0;padding:6px 8px}
+.remgo .remhelp{margin:6px 0 0}.remgo .remhelp>summary{font-size:15px;font-weight:700;color:var(--ink2)}.remgo .remhelp .snd-ol{margin:0 0 8px}
 .remgo .remmsg{margin:8px 0 0}.remgo .remmsg:empty{display:none}
 .remgo .remaddr{display:block;width:100%;min-height:44px;margin:8px 0 0;padding:9px 13px;border:0;border-radius:var(--r);background:var(--panel2)}
 .remgo .remaddr[hidden]{display:none}
