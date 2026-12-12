@@ -1530,6 +1530,266 @@
   // ---- [T1] end
 
   // ---- [T2] Scene 음량 (T2 only): gainPick gainStep drawGain; VIEW.now, VIEW.sceneGain and their ACT names
+  // Scene 음량 (plan v0.24.1 D, v0.25.0 T2): one dB key of a block only one scene turns on, stepped 1 dB on the device's
+  // grid. The candidate comes from the live read alone (FootSwitch slot states, chain, object meta), never from a list:
+  // the block is on in that scene and off in every other scene (그대로 nowhere in its row), no scene has two states, the
+  // slot mapping was read, it sits after the last Amp or Cab (before it the level is drive), it is not a Volume (a pedal
+  // may move it), an Amp or a Cab (A/B shared), no scene recalls a preset in its slot (the recall overwrites the value),
+  // and its meta gives a key in dB on a linear curve with a step and a range, looked for in the order of GK. Blocks rank by
+  // that key's place in GK, then by chain order. The number shown is the key as read from the unit: how much louder the
+  // scene sounds is device check H-42. Writes go out as a block value does (S.q entry, pump, gate): one key, a TST rig.
+  var GK = ['Gain', 'Level', 'Volume', 'OutGain', 'PostGain'], GAMP = /(^|\s)(amp|cab)(\s|\d|$)|^ir(\s|\(|$)/i, GVOL = /^volume(\s|$)/i, GTAP = 250;
+  // G.rd: values read for a knob (path: {ld, r, stale: its block sheet was open}), G.fly / G.bad: reads on the way /
+  // failed (path|m meta, path|v values: the read number of the screen), G.want: the value of the last tap per key until
+  // it is read back (path|key: {n, s, k, m, v, o, rig}), G.msg: a word for scene n's knob ({t, ld}: 범위 끝, 읽은 값 다름)
+  var G = { rd: {}, fly: {}, bad: {}, want: {}, msg: {} };
+  function gainDb(m) {
+    var g = +xo(m).grid || 0, L = m && lo(m), H = m && hi(m);
+    return !!m && kind(m) === 'num' && /^db$/i.test(unit(m)) && algo(m) === 0 && g > 0 && L !== null && H !== null && L < H;
+  }
+  function gainKey(meta) {
+    for (var i = 0; meta && i < GK.length; i++) if (meta[GK[i]] && gainDb(meta[GK[i]])) return GK[i];
+    return null;
+  }
+  // a scene that recalls a preset in this slot (the same reading as the scene sheet's 불러올 프리셋)
+  function gainRecall(n, slot) { var p = S.fs['Scene' + n + 'Slot' + slot + 'Preset']; return typeof p === 'string' && !!p && !/^no preset$/i.test(p); }
+  // a read for a knob, once per read of the screen: the block's meta (kept in S.meta, as a block sheet keeps it) or values
+  function gainGet(s, w) {
+    var id = s.path + '|' + w, ld = S.ld;
+    if (G.fly[id] === ld) return;
+    G.fly[id] = ld;
+    (w === 'm' ? api.meta(s.path) : api.get(s.path)).then(function (r) {
+      if (G.fly[id] === ld) delete G.fly[id];
+      if (ld !== S.ld) return;
+      if (w === 'm') S.meta[s.path] = r || {};
+      else G.rd[s.path] = { ld: ld, r: r && typeof r === 'object' ? r : {} };
+      delete G.bad[id];
+      gainPaint();
+    }, function () {
+      if (G.fly[id] === ld) delete G.fly[id];
+      if (ld !== S.ld) return;
+      // values not read again after a block sheet: the old ones are not shown either (and not asked for again until a read)
+      if (w === 'v') delete G.rd[s.path];
+      G.bad[id] = ld;
+      gainPaint();
+    });
+  }
+  // the meta's keys (null: on the way, false: the read failed)
+  function gainMeta(s) {
+    var m = S.meta[s.path];
+    if (m) return m.properties || m;
+    if (G.bad[s.path + '|m'] === S.ld) return false;
+    gainGet(s, 'm');
+    return null;
+  }
+  // the block's values (null: on the way, false: the read failed); read again once its block sheet has closed
+  function gainVal(s) {
+    var r = G.rd[s.path];
+    if (r && r.ld === S.ld && !(r.stale && S.sel !== s.n)) return r.r;
+    if (r && r.stale) delete G.bad[s.path + '|v'];
+    if (G.bad[s.path + '|v'] === S.ld) return false;
+    gainGet(s, 'v');
+    return null;
+  }
+  // a block sheet open on a block: its values may change there
+  function gainSeen() { var s = S.sel && S.slots[S.sel - 1], r = s && G.rd[s.path]; if (r) r.stale = true; }
+  function gainNo(why, x, a, b) { return { ok: false, why: why, n: x.n, x: x, line: a + ' · ' + b }; }
+  // scene n's knob from the read on screen: {ok, s, k (the key), m (its meta), v (0~1 read)}, {wait} while a meta or a
+  // value is read, or {ok: false, why, line}: why one of map, two, keep, preset, unit, none (plan v0.24.1 D) or read,
+  // line the reason and what to do
+  function gainPick(n) {
+    var c = S.scn, x = sceneBy(n), i, j, s, y, m, b, r, v, kp, pr, on, two = [], near = [], end = 0, e = 0, pre = false, vol = false, wait = false, best = null, g;
+    if (!x || !c || !S.fs) return null;
+    if (!c.ok) return gainNo('map', x, String(c.why || 'Scene 칸 대응 확인 못 함').split(' · ')[0], '기기 화면에서 Scene을 확인하고 다시 읽기');
+    for (i = 0; i < c.list.length; i++) if (c.list[i].two) two.push(c.list[i].short);
+    if (two.length) return gainNo('two', x, '두 상태 Scene이 있음 (' + two.join('·') + ')', '상태마다 켬·끔이 달라 음량은 기기에서');
+    for (i = 0; i < S.slots.length; i++) if (!S.slots[i].empty && GAMP.test(S.slots[i].type || '')) end = S.slots[i].n;
+    for (i = 0; i < S.slots.length && !e; i++) if (S.slots[i].empty && S.slots[i].n > end) e = S.slots[i].n;
+    for (i = 0; i < S.slots.length; i++) {
+      s = S.slots[i];
+      if (s.empty || s.unknown || modeAt(n, s.n) !== 1) continue;
+      kp = [];
+      pr = [];
+      on = false;
+      for (j = 0; j < c.list.length; j++) {
+        y = c.list[j];
+        if (y.n !== n && modeAt(y.n, s.n) === 1) on = true;
+        if (y.n !== n && modeAt(y.n, s.n) === 0) kp.push(y.short);
+        if (gainRecall(y.n, s.n)) pr.push(y.short);
+      }
+      if (on) continue;
+      if (s.n <= end || GAMP.test(s.type) || GVOL.test(s.type)) {
+        if (!kp.length && s.n > end && GVOL.test(s.type)) vol = true;
+        else if (!kp.length) pre = true;
+        continue;
+      }
+      m = gainMeta(s);
+      if (m === null) wait = true;
+      near.push({ s: s, kp: kp, pr: pr, m: m, k: m ? gainKey(m) : null });
+    }
+    if (wait) return { wait: true, n: n, x: x };
+    for (i = 0; i < near.length; i++) {
+      b = near[i];
+      if (b.k && !b.kp.length && !b.pr.length && (!best || GK.indexOf(b.k) < GK.indexOf(best.k))) best = b;
+    }
+    if (best) {
+      r = gainVal(best.s);
+      if (r === null) return { wait: true, n: n, x: x };
+      v = r ? r[best.k] : null;
+      if (num(v) === null) return gainNo('read', x, best.s.n + ' ' + best.s.name + ' 값을 못 읽음', '다시 읽기');
+      return { ok: true, n: n, x: x, s: best.s, k: best.k, m: best.m[best.k], v: v };
+    }
+    // no knob: the reason of the block nearest to one (a dB key held back by 그대로 or a preset recall, a read that
+    // failed, no dB key), else no block on in this scene only; what to do: a Graphic EQ on in this scene only after the amp
+    g = (e ? (end ? '앰프 뒤 빈 칸 ' : '빈 칸 ') + e + '에' : end ? 'Cab 뒤 빈 칸 없음 · 기기에서 Cab 뒤에' : '빈 칸 없음 · 기기에서') + ' Graphic EQ를 넣고 ' + x.short + '만 켬';
+    for (i = 0; i < near.length; i++) {
+      b = near[i];
+      if (b.k && b.kp.length) return gainNo('keep', x, b.s.n + ' ' + b.s.name + ' · ' + b.kp.join('·') + '에서 그대로', '표에서 ' + b.kp.join('·') + ' 칸을 끔으로 바꾸면 나옴');
+      if (b.k && b.pr.length) return gainNo('preset', x, b.s.n + ' ' + b.s.name + ' · ' + b.pr.join('·') + '에서 프리셋을 불러와 값이 덮임', '기기에서 그 프리셋 불러오기를 끄면 나옴');
+    }
+    for (i = 0; i < near.length; i++) if (near[i].m === false) return gainNo('read', x, near[i].s.n + ' ' + near[i].s.name + ' 값을 못 읽음', '다시 읽기');
+    if (near.length) return gainNo('unit', x, near[0].s.n + ' ' + near[0].s.name + ' · dB 값 없음', g);
+    return gainNo('none', x, x.short + '에서만 켜진 블록 없음' + (pre || vol ? ' (' + (pre ? '앰프와 그 앞' : '') + (pre && vol ? ', ' : '') + (vol ? 'Volume' : '') + '은 뺌)' : ''), g);
+  }
+  // a value of the key as the knob shows it: the device's unit, + in front of a gain above 0
+  function gainText(m, v) { var t = fmt(m, v), d = toDisp(m, v); return d !== null && d > (+xo(m).grid || 0) / 2 ? '+' + t : t; }
+  function gainMsg(n) { var m = G.msg[n]; return m && m.ld === S.ld ? m.t : ''; }
+  // ±1 dB from the value shown (the last tap's value until it is read back), on the device grid, stopped at the range
+  // ends. The value waits GTAP ms for more taps (rapid taps send the last one), then goes out as a block value does:
+  // the key's S.q entry, pump (one request per key in flight, the newest wins), gate (a rig read, a TST rig), and the
+  // read-back that 저장 waits for; the knob reads the block once more and shows that
+  function gainStep(n, dir) {
+    var p = gainPick(n), s, k, m, id, w, g, L, H, d0, d, v, o;
+    if (!p || !p.ok || !canWrite() || S.busy) return;
+    s = p.s;
+    k = p.k;
+    m = p.m;
+    id = s.path + '|' + k;
+    w = G.want[id];
+    g = +xo(m).grid;
+    L = lo(m);
+    H = hi(m);
+    d0 = toDisp(m, w && sameRig(w.rig, S.rigs) ? w.v : p.v);
+    if (d0 === null) return;
+    d0 = gainGrid(d0, g);
+    d = Math.min(H, Math.max(L, gainGrid(d0 + dir, g)));
+    if (Math.abs(d - d0) < g / 2) d = Math.min(H, Math.max(L, gainGrid(d0 + dir * g, g)));
+    if (Math.abs(d - d0) < g / 2) { G.msg[n] = { t: '범위 끝', ld: S.ld }; return gainPaint(); }
+    v = toNorm(m, d);
+    if (v === null) return;
+    o = S.q[id] || (S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0, drag: false, rig: null, ld: 0, gating: false, gone: false, n: 0, path: s.path });
+    o.seq++;
+    o.rel = true;
+    o.next = v;
+    o.drag = false;
+    o.rig = rigKey(S.rigs);
+    o.ld = S.ld;
+    o.n = s.n;
+    // a watch still waiting for this key's value goes on with the new one; one already reading the block does not
+    G.want[id] = { id: id, n: n, x: p.x, s: s, k: k, m: m, v: v, o: o, rig: o.rig, watch: w && w.watch === 'poll' ? 'poll' : '' };
+    delete G.msg[n];
+    if (S.cur && S.cur.s.path === s.path) showVal(k, v);
+    if (!o.busy) {
+      if (o.timer) clearTimeout(o.timer);
+      o.timer = setTimeout(function () { o.timer = 0; pump(s, k, o); }, GTAP);
+    }
+    gainPaint();
+    gainWatch(id);
+  }
+  function gainGrid(d, g) { return parseFloat((Math.round(d / g) * g).toFixed(6)); }
+  // after the last value of a key is out (or dropped: 닫기, another rig, a moved block), read the block: the knob shows
+  // the dB read; a value other than the last tap's says 읽은 값 다름 (pump's read-back has stopped the next 저장 for it)
+  function gainWatch(id) {
+    var t0 = Date.now(), w0 = G.want[id];
+    if (!w0 || w0.watch) return;
+    w0.watch = 'poll';
+    (function chk() {
+      var w = G.want[id], o, ld, rk;
+      if (!w) return;
+      o = w.o;
+      if (S.q[id] !== o) { delete G.want[id]; return gainPaint(); }
+      if (o.busy || o.timer || o.gating || o.next !== null) {
+        if (Date.now() - t0 < 30000) setTimeout(chk, 50);
+        else w.watch = '';
+        return;
+      }
+      w.watch = 'read';
+      ld = S.ld;
+      rk = rigKey(S.rigs);
+      api.get(w.s.path).then(function (r) {
+        var got = r && typeof r === 'object' ? r[w.k] : undefined, rd = G.rd[w.s.path];
+        if (G.want[id] !== w) return;
+        delete G.want[id];
+        if (ld !== S.ld || !sameRig(S.rigs, rk)) return gainPaint();
+        if (num(got) === null) G.msg[w.n] = { t: '되읽기에 값 없음 · 다시 읽기', ld: ld };
+        else {
+          if (rd && rd.ld === ld) rd.r[w.k] = got;
+          if (near(w.m, w.v, got)) say(w.x.label + ' Scene 음량: ' + w.s.n + ' ' + w.s.name + ' ' + w.k + ' ' + gainText(w.m, got) + ' 읽음');
+          else G.msg[w.n] = { t: '읽은 값 다름 · 보냄 ' + gainText(w.m, w.v), ld: ld };
+        }
+        gainPaint();
+      }, function () {
+        if (G.want[id] !== w) return;
+        delete G.want[id];
+        if (ld === S.ld) G.msg[w.n] = { t: '되읽기 못 함 · 다시 읽기', ld: ld };
+        gainPaint();
+      });
+    })();
+  }
+  // a knob: where 'now' (the main bar, its two cells of the bar's grid) or 'sheet' (the scene sheet). A candidate shows
+  // −1, the dB, +1 and the line '8 Graphic EQ · Gain · A3에서만 켜짐' (in the sheet '부르면 들림' when it is not the scene
+  // now); on a rig the remote may not write the buttons are off and carry why (the lock box and the sheet say it on
+  // screen, not said twice); no candidate: one line, why and
+  // what to do (data-why). sig: the knob's shape; while it stays, a new value or word changes the text only (the button
+  // under a thumb tapping again is not replaced)
+  function gainParts(n, where) {
+    var p = gainPick(n), sh = where === 'sheet', e = canDo('edit'), h = sh ? '<h3>Scene 음량</h3>' : '', w, msg, q;
+    if (!p) return { sig: '', html: '' };
+    if (p.wait) return { sig: 'wait', html: h + gainLine(sh, sh ? '' : 'Scene 음량', '읽는 중', ' data-wait="1"') };
+    if (!p.ok) return { sig: 'no ' + p.why + ' ' + p.line, html: h + gainLine(sh, sh ? '' : 'Scene 음량 없음', p.line, ' data-why="' + p.why + '"') };
+    w = G.want[p.s.path + '|' + p.k];
+    msg = w ? '보내는 중' : gainMsg(n);
+    q = { sig: 'knob ' + p.s.n + ' ' + p.k + ' ' + e, val: gainText(p.m, w ? w.v : p.v) };
+    q.line = gainIn(sh ? '' : 'Scene 음량', p.s.n + ' ' + p.s.name + ' · ' + p.k + ' · ' + p.x.short + '에서만 켜짐' + (sh && S.scn.cur !== n ? ' · 부르면 들림' : '') +
+      (msg ? ' · ' + msg : ''));
+    q.html = h + '<div data-gs="' + p.s.n + '" data-gk="' + esc(p.k) + '" style="display:flex;align-items:center;gap:6px' + (sh ? ';margin-bottom:2px' : '') + '">' + gainBtn(p, -1, e) +
+      '<output data-gv style="margin:0;min-width:4.4em;font-size:18px;text-align:center">' + esc(q.val) + '</output>' + gainBtn(p, 1, e) + '</div>' + gainP(sh, ' data-gi="1"', q.line) +
+      (sh ? gainLine(sh, '', '숫자는 블록 값 · 들리는 크기 차이는 합주에서 확인', '') : '');
+    return q;
+  }
+  function gainLine(sh, b, t, a) { return gainP(sh, a, gainIn(b, t)); }
+  function gainIn(b, t) { return (b ? '<b style="color:var(--text)">' + b + '</b> ' : '') + esc(t); }
+  function gainP(sh, a, h) { return '<p' + a + (sh ? ' class="hint"' : ' style="grid-column:1/-1;font-size:13px;line-height:1.35;color:var(--sub)"') + '>' + h + '</p>'; }
+  function gainBtn(p, d, e) {
+    return '<button type="button" data-a="gain" data-v="' + d + '" data-can="edit"' + (e && !S.busy ? '' : ' disabled') +
+      ' aria-label="' + esc(p.x.short + ' ' + p.s.n + ' ' + p.s.name + ' ' + p.k + ' 1 dB ' + (d > 0 ? '올리기' : '내리기') + (e ? '' : ' · ' + whyNot('edit'))) + '"' +
+      (e ? '' : ' title="' + esc(whyNot('edit')) + '"') + ' style="min-height:52px;min-width:48px;padding:0 6px;font-size:18px' +
+      (e ? '' : ';opacity:.45') + '">' + (d > 0 ? '+1' : '−1') + '</button>';
+  }
+  // the knob of scene n in its box (VIEW.now, VIEW.sceneGain)
+  function drawGain(n, where) {
+    var q = gainParts(n, where);
+    return '<div data-gain="' + n + '" data-gw="' + where + '" data-gsig="' + esc(q.sig) + '"' + (where === 'sheet' ? ' class="sec"' : ' style="display:contents"') + '>' + q.html + '</div>';
+  }
+  // the knobs on screen drawn again (a read came in, a tap, a read-back)
+  function gainPaint() {
+    var b = root && root.querySelectorAll ? root.querySelectorAll('[data-gain]') : [], i, q, v, l;
+    for (i = 0; i < b.length; i++) {
+      q = gainParts(+b[i].getAttribute('data-gain'), b[i].getAttribute('data-gw'));
+      v = b[i].querySelector('[data-gv]');
+      l = b[i].querySelector('[data-gi]');
+      if (q.val != null && v && l && b[i].getAttribute('data-gsig') === q.sig) {
+        v.textContent = q.val;
+        l.innerHTML = q.line;
+      } else {
+        b[i].innerHTML = q.html;
+        b[i].setAttribute('data-gsig', q.sig);
+      }
+    }
+  }
+  VIEW.now = function (x) { gainSeen(); return x ? drawGain(x.n, 'now') : ''; };
+  VIEW.sceneGain = function (x) { gainSeen(); return x ? drawGain(x.n, 'sheet') : ''; };
+  ACT.gain = function (t) { var b = t.closest('[data-gain]'); if (b) gainStep(+b.getAttribute('data-gain'), +t.getAttribute('data-v') > 0 ? 1 : -1); };
   // ---- [T2] end
 
   // ---- [T3] 블록 옮기기, 확인 전 기능 (T3 only): moveOk moveBlock valuesOf valuesPut moveUndo; VIEW.blockMove, VIEW.menu and their ACT names

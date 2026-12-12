@@ -8671,6 +8671,316 @@ def w41_remote(browser, kw):
     ok(not bad, "W41 layout no banned word or em dash on the remote (%r)" % bad[:3])
 
 
+def w41_t2(browser, kw):
+    """v0.25.0 T2 Scene 음량 (plan v0.25.0 D T2: w41_scene_gain = plan v0.24.1 E w41_scene_gain_scope; rules plan
+    v0.24.1 D; GPT review EQ). On the YOU-shaped mock (8 Graphic EQ on in A3 only) the main bar shows the knob of the
+    scene now (−1, the dB read, +1, '8 Graphic EQ · Gain · A3에서만 켜짐'); +1 is one PUT of Gain alone on that block
+    after a rig read and the knob shows the dB read back; −1 too; the shared Volume, the Amp and the OD before the amp
+    are no candidates; 그대로, a two-state scene, a slot mapping not read, a key without dB, a scene preset recall and no
+    block on in that scene only each leave no button and one line with why and what to do; a song rig shows the value
+    with the buttons off and why; the range ends stop; rapid taps send the last value once; a rig changed meanwhile gets
+    no PUT; a read-back that differs says 읽은 값 다름; the scene sheet shows that scene's knob and '부르면 들림' when it
+    is not the scene now. The ten repository designs loaded into the mock give a knob exactly where the GPT review lists
+    an exclusive Graphic EQ Gain (all A3: slot 8 YOU ANNIE ASSASSIN CORE-ALT-LITE CORE-ALT-LITE-6, 6 HYSTERIA, 9
+    MASTER-D; test expectations, the remote has no list) and none on LEMON / LEMON-DT (10 Volume shared). Nothing says
+    the dB on the unit is the change in loudness (device check H-42)."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    GEQ = "/Evil/Engine/Patch/Graphic_EQ"
+    LOUD = re.compile(r"음량\s*[+−-]\d|\d\s*dB\s*(커|작|크|더)|들리는 (음량|크기)[^·]*(같|만큼)")
+    db = lambda d: (d + 12) / 24.0  # the mock's Graphic EQ Gain: -12~12 dB, linear, grid 0.1
+    seen = []
+
+    def until(page, fn, n=80):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def opened(st, size=None):
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+        out, errs = [], []
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
+        page.goto(DEV + "/api/v1")
+        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        try:
+            page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+        except Exception:
+            pass
+        return ctx, page, errs, out
+
+    # what a knob shows: the main bar's (now) or the scene sheet's (sheet)
+    KNOB = """w => { const r = %s, b = r && r.querySelector(`[data-gain][data-gw='${w}']`); if (!b) return null;
+      const k = b.querySelector('[data-gs]'), why = b.querySelector('[data-why]'), o = b.querySelector('[data-gv]');
+      return {n: +b.getAttribute('data-gain'), slot: k ? +k.getAttribute('data-gs') : null, key: k ? k.getAttribute('data-gk') : null,
+        val: o ? o.textContent.trim() : null, why: why ? why.getAttribute('data-why') : null, wait: !!b.querySelector('[data-wait]'),
+        text: Array.from(b.querySelectorAll('h3, output, p')).map(e => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | '), btn: Array.from(b.querySelectorAll("[data-a='gain']")).map(e => [e.textContent.trim(), e.disabled])}; }""" % SH
+
+    def knob(page, w="now", fn=None):
+        until(page, lambda: (lambda o: o and not o["wait"] and (o["slot"] or o["why"]) and (fn is None or fn(o)))(page.evaluate(KNOB, w)))
+        o = page.evaluate(KNOB, w)
+        if o:
+            seen.append(o["text"])
+        return o or {}
+
+    def gput(st):
+        return [json.loads(x[2]) for x in st["log"] if x[0] == "PUT" and x[1].endswith(GEQ)]
+
+    def tap(page, d, w="now", force=False):
+        b = page.locator("#frr [data-gain][data-gw='%s'] [data-a='gain'][data-v='%d']" % (w, d))
+        if b.count():
+            b.first.click(force=force, timeout=2000)
+        return b.count()
+
+    def gain(st):
+        return st["objs"]["Graphic_EQ"]["props"]["Gain"]
+
+    # ---------------------------------------------------------------- the knob of the scene now, +1, −1
+    st = dev_you()
+    ctx, page, errs, out = opened(st)
+    k = knob(page)
+    ok(k.get("n") == 3 and k.get("slot") == 8 and k.get("key") == "Gain" and k.get("val") == "+1.0 dB" and "8 Graphic EQ · Gain · A3에서만 켜짐" in k.get("text", "")
+       and [b[0] for b in k.get("btn", [])] == ["−1", "+1"] and not any(b[1] for b in k.get("btn", [])),
+       "W41 T2 the main bar: the knob of the scene now (A3), −1, +1.0 dB read, +1, '8 Graphic EQ · Gain · A3에서만 켜짐' (%r)" % k)
+    ok("Palace" not in k.get("text", "") and "BBD" not in k.get("text", ""),
+       "W41 T2 3 Palace OD (on in A3 only, before the amp) and 9 BBD Delay (no dB key) are not the knob (%r)" % k.get("text"))
+    n0 = len(st["log"])
+    tap(page, 1)
+    until(page, lambda: gput(st) and page.evaluate(KNOB, "now")["val"] == "+2.0 dB" and any(x[0] == "GET" and x[1].endswith(GEQ) for x in st["log"][n0 + 2:]))
+    page.wait_for_timeout(300)
+    log = st["log"][n0:]
+    wr = [x for x in log if x[0] in ("PUT", "POST")]
+    pi = [i for i, x in enumerate(log) if x[0] == "PUT"]
+    ri = [i for i, x in enumerate(log) if x[0] == "GET" and x[1].endswith("/Evil/API/Rigs")]
+    body = json.loads(wr[0][2]) if wr else {}
+    ok(len(wr) == 1 and wr[0][1].endswith(GEQ) and list(body) == ["Gain"] and abs(body["Gain"] - db(2)) < 1e-6 and ri and pi and ri[0] < pi[0],
+       "W41 T2 +1: one PUT, Gain alone on 8 Graphic EQ, 1.0 -> 2.0 dB, after a rig read (gate) (%r)" % [(x[0], x[1], x[2]) for x in log][:8])
+    k = knob(page)
+    rb = [i for i, x in enumerate(log) if x[0] == "GET" and x[1].endswith(GEQ) and pi and i > pi[0]]
+    ok(rb and k.get("val") == "+2.0 dB" and abs(gain(st) - db(2)) < 1e-6 and "다름" not in k.get("text", ""),
+       "W41 T2 +1: the block is read back and the knob shows the dB read (%r, %r)" % (k.get("val"), k.get("text")))
+    tap(page, -1)
+    until(page, lambda: len(gput(st)) == 2 and page.evaluate(KNOB, "now")["val"] == "+1.0 dB")
+    page.wait_for_timeout(300)
+    ok([round(x["Gain"], 6) for x in gput(st)] == [round(db(2), 6), round(db(1), 6)] and knob(page).get("val") == "+1.0 dB",
+       "W41 T2 −1: one PUT back to 1.0 dB (%r)" % gput(st))
+    # rapid taps: the last value once
+    page.evaluate("() => { const b = %s.querySelector(\"[data-gw='now'] [data-a='gain'][data-v='1']\"); for (let i = 0; b && i < 4; i++) b.click(); }" % SH)
+    until(page, lambda: len(gput(st)) >= 3 and page.evaluate(KNOB, "now")["val"] == "+5.0 dB")
+    page.wait_for_timeout(500)
+    ok([round(x["Gain"], 6) for x in gput(st)[2:]] == [round(db(5), 6)] and knob(page).get("val") == "+5.0 dB",
+       "W41 T2 four quick taps: one PUT of the last value (5.0 dB) (%r)" % gput(st)[2:])
+    # the range end: 11.5 -> 12.0 sent, then nothing
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = db(11.5)
+    rclose(page, "[data-a='reload']")
+    k = knob(page, fn=lambda o: o["val"] == "+11.5 dB")
+    m = len(gput(st))
+    tap(page, 1)
+    until(page, lambda: len(gput(st)) > m and page.evaluate(KNOB, "now")["val"] == "+12.0 dB")
+    page.wait_for_timeout(300)
+    tap(page, 1)
+    page.wait_for_timeout(700)
+    k = knob(page)
+    ok([round(x["Gain"], 6) for x in gput(st)[m:]] == [1.0] and k.get("val") == "+12.0 dB" and "범위 끝" in k.get("text", ""),
+       "W41 T2 range end: 11.5 -> 12.0 dB sent once, the next +1 sends nothing and says 범위 끝 (%r, %r)" % (gput(st)[m:], k.get("text")))
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.0
+    rclose(page, "[data-a='reload']")
+    knob(page, fn=lambda o: o["val"] == "-12.0 dB")
+    m = len(gput(st))
+    tap(page, -1)
+    page.wait_for_timeout(700)
+    k = knob(page)
+    ok(len(gput(st)) == m and k.get("val") == "-12.0 dB" and "범위 끝" in k.get("text", ""), "W41 T2 range end: −1 at -12 dB sends nothing, 범위 끝 (%r)" % k.get("text"))
+    # a read-back that differs: the device keeps its value
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = db(1)
+    rclose(page, "[data-a='reload']")
+    knob(page, fn=lambda o: o["val"] == "+1.0 dB")
+    st["hold_put"] = True
+    tap(page, 1)
+    until(page, lambda: st.get("held"))
+    held = st.pop("held", [])
+    st["hold_put"] = False
+    for r in held:
+        r.fulfill(status=200, content_type="application/json", body="{}")
+    until(page, lambda: "다름" in page.evaluate(KNOB, "now")["text"])
+    k = knob(page)
+    ok(len(held) == 1 and k.get("val") == "+1.0 dB" and "읽은 값 다름" in k.get("text", "") and "+2.0 dB" in k.get("text", ""),
+       "W41 T2 a read-back that differs: the knob shows the dB read (1.0) and 읽은 값 다름 with the value sent (%r, %r)" % (k.get("val"), k.get("text")))
+    # the rig changes before the value goes out: no PUT
+    rclose(page, "[data-a='reload']")
+    knob(page, fn=lambda o: "다름" not in o["text"])
+    m = len(gput(st))
+    tap(page, 1)
+    st["rigs"]["loadedID"] = 8
+    page.wait_for_timeout(1500)
+    stl = page.locator("#frr-st").inner_text()
+    ok(len(gput(st)) == m and "Rig가 바뀜" in stl, "W41 T2 the rig changed (same name, another id) before the value went out: no PUT (%r, %r)" % (gput(st)[m:], stl[:80]))
+    ok(not errs and not out, "W41 T2 page errors, requests off the device: %s %r" % (errs[:3], out[:3]))
+    ctx.close()
+
+    # a value moved in the block's own sheet shows on the knob once the sheet closes; a value read that fails says so
+    # once (no read again until the screen is read)
+    st = dev_you()
+    ctx, page, errs, out = opened(st)
+    knob(page)
+    rslot(page, 8)
+    page.wait_for_selector("#frr-pn [data-k='Gain'] [data-a='up']", timeout=3000)
+    for _ in range(3):
+        page.locator("#frr-pn [data-k='Gain'] [data-a='up']").click()
+        page.wait_for_timeout(250)
+    until(page, lambda: abs(gain(st) - db(1.3)) < 1e-6)
+    rclose(page)
+    k = knob(page, fn=lambda o: o["val"] != "+1.0 dB")
+    ok(abs(gain(st) - db(1.3)) < 1e-6 and k.get("val") == "+1.3 dB", "W41 T2 Gain moved in 8 Graphic EQ's sheet (1.3 dB): the knob reads it again when the sheet closes (%r)" % k.get("val"))
+    rslot(page, 8)
+    page.wait_for_selector("#frr-pn [data-k='Gain'] [data-a='up']", timeout=3000)
+    st["fail_get"] = r"^/Evil/Engine/Patch/Graphic_EQ$"
+    rclose(page)
+    k = knob(page, fn=lambda o: o["why"] == "read")
+    n1 = sum(1 for x in st["log"] if x[0] == "GET" and x[1].endswith("/object-properties" + GEQ))
+    page.wait_for_timeout(800)
+    n2 = sum(1 for x in st["log"] if x[0] == "GET" and x[1].endswith("/object-properties" + GEQ))
+    ok(k.get("why") == "read" and not k.get("btn") and "다시 읽기" in k.get("text", "") and n2 == n1,
+       "W41 T2 the block's values not read: no button, 다시 읽기, not asked again meanwhile (%r, GETs %d -> %d)" % (k, n1, n2))
+    st["fail_get"] = None
+    ctx.close()
+
+    # ---------------------------------------------------------------- the scene sheet: that scene's knob, 부르면 들림
+    st = dev_you(last=0)
+    ctx, page, errs, out = opened(st)
+    k = knob(page)
+    ok(k.get("n") == 1 and k.get("why") == "unit" and not k.get("btn") and "6 C2 Chorus" in k.get("text", "") and "Graphic EQ" in k.get("text", "") and "A1만 켬" in k.get("text", ""),
+       "W41 T2 A1 now: the main bar is A1's, 6 C2 Chorus (on in A1 only) has no dB key: no button, why and what to do (%r)" % k)
+    rscene(page, 3)
+    s3 = knob(page, "sheet")
+    ok(s3.get("n") == 3 and s3.get("slot") == 8 and s3.get("val") == "+1.0 dB" and "부르면 들림" in s3.get("text", "") and "블록 값" in s3.get("text", ""),
+       "W41 T2 the A3 sheet while A1 is now: A3's knob, 부르면 들림, the number is the block's value (%r)" % s3)
+    tap(page, 1, "sheet")
+    until(page, lambda: gput(st) and page.evaluate(KNOB, "sheet")["val"] == "+2.0 dB")
+    ok([round(x["Gain"], 6) for x in gput(st)] == [round(db(2), 6)] and not [x for x in st["log"] if x[0] == "PUT" and "FootSwitch" in x[1]],
+       "W41 T2 +1 in the A3 sheet: one Gain PUT, no scene fired (%r)" % gput(st))
+    rscene(page, 2)
+    s2 = knob(page, "sheet")
+    ok(s2.get("n") == 2 and s2.get("why") == "none" and not s2.get("btn") and "A2에서만" in s2.get("text", "") and "빈 칸 12" in s2.get("text", "")
+       and "Graphic EQ" in s2.get("text", "") and "A2만 켬" in s2.get("text", ""),
+       "W41 T2 A2 sheet: no block on in A2 only: no button, add a Graphic EQ in empty slot 12 after the amp and turn it on in A2 only (%r)" % s2)
+    ok(not errs and not out, "W41 T2 sheet page errors: %s %r" % (errs[:3], out[:3]))
+    ctx.close()
+    st = dev_you()
+    ctx, page, errs, out = opened(st)
+    rscene(page, 3)
+    s3 = knob(page, "sheet")
+    ok(s3.get("slot") == 8 and "부르면 들림" not in s3.get("text", ""), "W41 T2 the A3 sheet while A3 is now: no 부르면 들림 (%r)" % s3.get("text"))
+    ctx.close()
+
+    # ---------------------------------------------------------------- not candidates: Volume, Amp, the OD before the amp
+    md = {n: dict(YOU_MODES[n]) for n in YOU_MODES}
+    for n in (1, 3):
+        md[n].update({3: 2, 4: 2, 7: 2})
+    md[2].update({3: 1, 4: 1, 7: 1})
+    st = dev_you(last=1, modes=md)
+    ctx, page, errs, out = opened(st)
+    k = knob(page)
+    ok(k.get("n") == 2 and k.get("why") == "none" and not k.get("btn"),
+       "W41 T2 7 Volume, 4 Amp and 3 Palace OD on in A2 only: no knob (pedal, A/B shared, before the amp) (%r)" % k)
+    ctx.close()
+
+    # ---------------------------------------------------------------- the six reasons: no button, one line why + what to do
+    keep = {n: dict(YOU_MODES[n]) for n in YOU_MODES}
+    keep[1][8] = 0
+    nodb = dev_you()
+    nodb["objs"]["Graphic_EQ"]["meta"]["properties"]["Gain"] = dev_num(-12, 12, 0.1, 0)
+    cases = [("keep", dev_you(modes=keep), ["8 Graphic EQ", "A1", "그대로"]),
+             ("two", dev_you(two=(2,)), ["두 상태", "A2"]),
+             ("map", dev_you(effects=lambda s: "Other"), ["칸 대응"]),
+             ("unit", nodb, ["8 Graphic EQ", "dB"]),
+             ("preset", dev_you(presets={(1, 8): "LEAD+3"}), ["8 Graphic EQ", "A1", "프리셋"]),
+             ("none", dev_you(last=1), ["A2에서만", "Graphic EQ", "A2만 켬"])]
+    for why, st, words in cases:
+        ctx, page, errs, out = opened(st)
+        k = knob(page)
+        ok(k.get("why") == why and not k.get("btn") and all(w in k.get("text", "") for w in words) and " · " in k.get("text", "") and not dev_writes(st),
+           "W41 T2 no knob (%s): no button, one line with why and what to do %r (%r)" % (why, words, k))
+        ok(not errs, "W41 T2 %s page errors: %s" % (why, errs[:3]))
+        ctx.close()
+
+    # ---------------------------------------------------------------- a song rig: the value, the buttons off and why
+    st = dev_you(rig="YOU")
+    ctx, page, errs, out = opened(st)
+    k = knob(page)
+    tap(page, 1, force=True)
+    page.wait_for_timeout(500)
+    why = page.evaluate("() => Array.from(%s.querySelectorAll(\"[data-gw='now'] [data-a='gain']\")).map(e => e.getAttribute('aria-label') + ' | ' + e.getAttribute('title'))" % SH)
+    lk = page.locator("#frr-lk").inner_text() if page.locator("#frr-lk").is_visible() else ""
+    ok(k.get("slot") == 8 and k.get("val") == "+1.0 dB" and [b[1] for b in k.get("btn", [])] == [True, True] and len(why) == 2 and all(w.count("곡 Rig는 읽기만") == 2 for w in why)
+       and "곡 Rig는 읽기만" in lk and "곡 Rig" not in k.get("text", "") and not dev_writes(st),
+       "W41 T2 song rig: the value shown, −1 / +1 off and carrying why (said once on screen, in the lock box); a tap writes nothing (%r, %r, %r)" % (k, why, lk))
+    ctx.close()
+
+    # ---------------------------------------------------------------- the ten repository designs (GPT review EQ)
+    EXP = {("YOU", "A3"): 8, ("ANNIE", "A3"): 8, ("ASSASSIN", "A3"): 8, ("CORE-ALT-LITE", "A3"): 8, ("CORE-ALT-LITE-6", "A3"): 8,
+           ("HYSTERIA", "A3"): 6, ("MASTER-D", "A3"): 9}
+    found, whys, wtxt, scenes, names = {}, {}, {}, 0, []
+    for rig, d in sorted(rigs().items()):
+        blocks = dict((b["slot"], b["block"]) for b in d["blocks"])
+        types = ["Empty Slot"] + sorted(set(blocks.values()))
+        chain = [types.index(blocks[s]) if s in blocks else 0 for s in range(1, 15)]
+        st = dev_state("TST-" + rig, ["CLEAN-01", "TST-" + rig])
+        st["types"], st["chain"], st["objs"] = types, chain, {}
+        for s in range(1, 15):
+            dev_make(st, s)
+            t = types[chain[s - 1]]
+            # a block the mock does not describe: a stand-in without a dB key (the unit's keys are device check H-41)
+            if t != "Empty Slot" and t not in DEV_BLOCKS:
+                st["objs"][dev_obj_name(chain, s, types).replace(" ", "_")] = {"meta": {"type": "object", "properties": {"On": DEV_BOOL, "Mix": dev_num(0, 100, 1)}}, "props": {"On": True, "Mix": 0.5}}
+        sc, md, dbl = {}, {}, {}
+        for name, row in d["scenes"].items():
+            code, _, text = name.partition(" ")
+            n = (0 if code[0] == "A" else 3) + int(code[1])
+            sc[n] = text
+            md[n] = dict((int(a), {"O": 1, "X": 2, "-": 0}[v]) for a, v in row.items() if a.isdigit())
+            if row.get("doubling") in ("A", "B"):
+                dbl[n] = 1 if row["doubling"] == "A" else 2
+        dev_fs(st, sc, last=0, modes=md, dbl=dbl)
+        ctx, page, errs, out = opened(st)
+        for n in sorted(sc):
+            scenes += 1
+            short = ("A" if n <= 3 else "B") + str((n - 1) % 3 + 1)
+            rscene(page, n)
+            k = knob(page, "sheet", fn=lambda o, n=n: o["n"] == n)
+            if k.get("slot"):
+                found[(rig, short)] = k["slot"]
+                names.append((rig, short, blocks.get(k["slot"]), k.get("key")))
+            else:
+                whys[(rig, short)] = k.get("why")
+                wtxt[(rig, short)] = k.get("text", "")
+        ok(not errs, "W41 T2 design %s page errors: %s" % (rig, errs[:3]))
+        ctx.close()
+    ok(found == EXP and all(b == "Graphic EQ" and key == "Gain" for r, s, b, key in names),
+       "W41 T2 the ten designs: a knob exactly on the GPT review's exclusive Graphic EQ Gain list (all A3) (%r, %r)" % (sorted(found.items()), names))
+    ok(scenes == 40 and all(w in ("keep", "two", "map", "unit", "preset", "none") for w in whys.values()) and len(whys) == 40 - len(EXP),
+       "W41 T2 the other scenes of the ten designs say one of the six reasons (%d scenes, %r)" % (scenes, sorted(set(whys.values()))))
+    ok(all(whys.get((r, s)) == "none" and "Cab 뒤" in wtxt.get((r, s), "") and s + "만 켬" in wtxt.get((r, s), "") and "10 Volume" not in wtxt.get((r, s), "")
+           for r in ("LEMON", "LEMON-DT") for s in ("A1", "A2", "A3")),
+       "W41 T2 LEMON / LEMON-DT: no knob in any scene (10 Volume shared, no block on in one scene only), no empty slot after the cab: "
+       "add a Graphic EQ after the cab on the unit (%r)" % [(r, s, whys.get((r, s)), wtxt.get((r, s))) for r in ("LEMON", "LEMON-DT") for s in ("A1", "A2", "A3")][:2])
+    bad = [x for x in seen if BAN.search(x) or LOUD.search(x)]
+    ok(seen and not bad, "W41 T2 no banned word, em dash or loudness claim in the knob lines (%r)" % bad[:3])
+
+
 def w39_num(browser, kw):
     """v0.23.1 (GPT review round 2): the tone card's number format keeps the minus sign between -1 and 0 and prints
     it as the app's minus sign (a correlation of -0.5 read as 0.50 before)."""
