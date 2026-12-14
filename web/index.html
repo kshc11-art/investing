@@ -2008,7 +2008,8 @@ window.FLEX = {"meta":{"version":"0.25.0","fwBase":"5.2.0","validator":"0.3.1","
     var G = [
       // one short line each (390 px): a longer one wrapped with a lone '·' at the line end
       // v0.25.0 (GPT review v0.4.0 UX): the app cannot read or send to the unit; '설계 → 리모컨 반영' read as if designs went over
-      ['톤 만들기', '기기에서 현재 Rig 편집', '#tone', 'cab'],
+      // v0.25.1 (GPT review v0.5.0 UX): the tile names what #tone holds first (the app's design); 리모컨 열기 is on the card above
+      ['톤 만들기', '곡 설계 · 비교 · 파일', '#tone', 'cab'],
       ['연습', 'TAB · 곡 구간', '#tab', 'song'],
       ['레슨', '이펙터 · 기타 이론', '#learn', 'book'],
       ['합주 준비', '음량 · 볼륨 페달', H('rig', hr.id, 'pedal'), 'pedal'],
@@ -2057,7 +2058,7 @@ window.FLEX = {"meta":{"version":"0.25.0","fwBase":"5.2.0","validator":"0.3.1","
       '<h3 class="sech">앱에서 설계</h3><p class="small mut" data-src="1">설계·파일 · 기기에 안 보냄</p><ul class="setlist">' + L.map(function (x) {
         return '<li><a href="' + x[2] + '"><span class="grow"><span class="rn">' + esc(x[0]) + '</span><span class="who">' + esc(x[1]) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
       }).join('') + '</ul>' +
-      '<h3 class="sech">기기에서 현재 Rig 편집</h3><p class="small mut" data-src="1">실제 기기 · 리모컨에서만</p>' +
+      '<h3 class="sech">기기에서 열린 Rig 편집</h3><p class="small mut" data-src="1">실제 기기 · 리모컨에서만</p>' +
       '<p class="small">앱에서 기기로 자동 전송 없음 · 리모컨이 기기에 지금 열린 Rig를 읽고 누른 것만 전송</p>' + remoteRow();
   };
 
@@ -4083,17 +4084,32 @@ window.FLEX = {"meta":{"version":"0.25.0","fwBase":"5.2.0","validator":"0.3.1","
   var DKEY = 'flexrig.dev.v1';
   function dvPersist() {
     if (!STORE.local) return;
-    var keep = {};
+    var keep = {}, o;
     DV.rigs.forEach(function (id) { if (DV.saved[id] !== DV.orig[id]) keep[id] = DV.saved[id]; });
-    lsSet(DKEY, JSON.stringify({ v: 1, rigs: DV.rigs, saved: keep, seq: DV.seq, sets: DV.sets }));
+    o = { v: 1, rigs: DV.rigs, saved: keep, seq: DV.seq, sets: DV.sets };
+    if (DV.bad && Object.keys(DV.bad).length) o.bad = DV.bad; // v0.25.1 stored rigs set aside by dvRestore, written back as they were
+    lsSet(DKEY, JSON.stringify(o));
   }
-  function okRig(x) { return isObj(x) && typeof x.name === 'string' && Array.isArray(x.slots) && x.slots.length === 14 && Array.isArray(x.scenes) && isObj(x.fs) && isObj(x.exp) && isObj(x.io) && PATHK[x.path]; }
+  // v0.25.1 (GPT review v0.5.0 DV01): tempo too (a stored rig without it passed and threw in dvLoad at x.tempo.mode)
+  function okRig(x) {
+    return isObj(x) && typeof x.name === 'string' && Array.isArray(x.slots) && x.slots.length === 14 && Array.isArray(x.scenes) && isObj(x.fs) && isObj(x.exp) && isObj(x.io) && !!PATHK[x.path] &&
+      isObj(x.tempo) && (x.tempo.mode === 'Current' || x.tempo.mode === 'Fixed') && typeof x.tempo.bpm === 'number' && isFinite(x.tempo.bpm);
+  }
   function dvRestore() {
     var raw = STORE.local ? lsGet(DKEY) : null, o;
+    DV.bad = {};
     if (!raw) return;
     try { o = JSON.parse(raw); } catch (e) { return; }
     if (!isObj(o) || o.v !== 1) return;
-    Object.keys(o.saved || {}).forEach(function (id) { try { var x = JSON.parse(o.saved[id]); if (okRig(x) && x.id === id) DV.saved[id] = o.saved[id]; } catch (e) { /* skip */ } });
+    // v0.25.1 (DV01): a stored rig that does not pass okRig, or is filed under another id, is not loaded and not dropped:
+    // its stored text stays in DV.bad (written back under 'bad' by every save) and the built-in rig of that id is used
+    if (isObj(o.bad)) Object.keys(o.bad).forEach(function (id) { DV.bad[id] = o.bad[id]; });
+    var sv = isObj(o.saved) ? o.saved : {};
+    Object.keys(sv).forEach(function (id) {
+      var x = null;
+      try { x = JSON.parse(sv[id]); } catch (e) { /* not JSON: kept below */ }
+      if (okRig(x) && x.id === id) DV.saved[id] = sv[id]; else DV.bad[id] = sv[id];
+    });
     if (Array.isArray(o.rigs)) {
       var order = o.rigs.filter(function (id) { return typeof id === 'string' && DV.saved[id]; });
       if (order.length) DV.rigs = order;
@@ -4121,6 +4137,12 @@ window.FLEX = {"meta":{"version":"0.25.0","fwBase":"5.2.0","validator":"0.3.1","
     dvLoad(last || DV.rigs[0], true);
     var nmod = DV.rigs.filter(function (id) { return DV.saved[id] !== DV.orig[id]; }).length;
     if (nmod) tr('이 브라우저에 저장해 둔 가상 Rig ' + nmod + '개를 불러옴 (Rig 목록 > 내보내기·되돌리기)', 'c');
+    // v0.25.1 (DV01): one line for each stored rig set aside, while no good stored copy of that id is in use
+    Object.keys(DV.bad).forEach(function (id) {
+      var nm = '저장된 가상 Rig ' + id.slice(0, 24) + ': 형식이 맞지 않아 ';
+      if (DV.orig[id] && DV.saved[id] === DV.orig[id]) tr(nm + '내장 Rig로 시작 · 저장 자료는 그대로 둠', 'c');
+      else if (!DV.saved[id]) tr(nm + '열지 않음 · 저장 자료는 그대로 둠', 'c');
+    });
     tr('가상 기기 시작: ' + DV.cur.name + ' · 저장된 상태(설계상 저장 Scene ' + (DV.cur.saved || '없음') + ')로 불러옴', 'd', 'R5');
   }
   function tr(msg, k, ref) {
@@ -6886,20 +6908,24 @@ window.FLEX = {"meta":{"version":"0.25.0","fwBase":"5.2.0","validator":"0.3.1","
   // ------------------------------------------------------------ find / docs
   var SIDX = null;
   // the app's own tools, so "Tone Lab" or "지판" opens the tool, not the changelog line that mentions it
+  // v0.25.1 (GPT review v0.5.0 UX): 리모컨 is a task too ('리모컨 안됨', '404' and '리모컨 연결' found no way to the setup)
   var STOOLS = [['Tone Lab', '#learn--fx--lab', '톤랩 블록 조합 순서 직렬 병렬 DI 파일 음량 맞춤 주파수'], ['탭 연습', '#tab', '채보 tab 악보 음원 구간 반복 속도 연습'],
     ['지판·이론', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
-    ['실기 체크', '#diag--checks', '실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
+    ['실기 체크', '#diag--checks', '실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
+    ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 안 열림 기기 Rig 편집 Wi-Fi 주소'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
     ['6번 현 저역', '#diag--string6', '6번 현 저역 붕붕 진단']];
   function buildIndex() {
-    var idx = STOOLS.map(function (x) { return { t: 'tool', title: x[0], text: x[2], go: x[1] }; });
+    // a tool's own words, each whole (lw): a whole word there counts as much as its name, so '404' opens the remote task, not 4047 SV
+    var idx = STOOLS.map(function (x) { return { t: 'tool', title: x[0], text: x[2], go: x[1], lw: ' ' + x[2].toLowerCase().split(/\s+/).join(' ') + ' ' }; });
     var tmp = document.createElement('div');
     D.docs.forEach(function (d) {
       if (!d.html) { idx.push({ t: 'doc', title: d.title, text: d.title, go: H('doc', d.k) }); return; }
       tmp.innerHTML = d.html;
       var cur = { id: '', title: d.title, text: '' };
-      var push = function () { if (cur.text || cur.id) idx.push({ t: 'doc', title: d.file.replace(/\.md$/, '') + ' › ' + cur.title, text: cur.text, go: H('doc', d.k), a: cur.id }); };
+      // v0.25.1 the changelog is history (변경 이력), listed after other results of the same score
+      var push = function () { if (cur.text || cur.id) idx.push({ t: d.file === '26_CHANGELOG.md' ? 'log' : 'doc', title: d.file.replace(/\.md$/, '') + ' › ' + cur.title, text: cur.text, go: H('doc', d.k), a: cur.id }); };
       Array.prototype.forEach.call(tmp.children, function (el) {
         if (/^H[1-4]$/.test(el.tagName)) { push(); cur = { id: el.id, title: el.textContent, text: '' }; }
         else cur.text += ' ' + el.textContent;
@@ -6917,11 +6943,11 @@ window.FLEX = {"meta":{"version":"0.25.0","fwBase":"5.2.0","validator":"0.3.1","
     idx.forEach(function (x) { x.lt = x.title.toLowerCase(); x.lx = (x.title + ' ' + x.text).toLowerCase(); });
     return idx;
   }
-  var TLABEL = { tool: '바로 가기', tone: '레시피', doc: '문서', model: '모델', check: '체크', trouble: '문제', tut: '튜토리얼', rig: 'Rig', param: '파라미터', midi: 'MIDI' };
+  var TLABEL = { tool: '작업', tone: '레시피', doc: '문서', log: '변경 이력', model: '모델', check: '체크', trouble: '문제', tut: '튜토리얼', rig: 'Rig', param: '파라미터', midi: 'MIDI' };
   // the same thing said another way: Korean everyday words, Korean and English model names
   var SSYN = [['무음', '출력 없', 'no sound'], ['와미', 'wham', 'whammy'], ['오토스웰', 'autoswell', 'auto swell', '볼륨 스웰', 'volume swell'], ['톤랩', 'tone lab', '톤 랩'],
     ['튜너', 'tuner'], ['딜레이', 'delay'], ['리버브', 'reverb'], ['코러스', 'chorus'], ['컴프', 'compressor', '컴프레서'], ['노이즈 게이트', 'noise gate', '게이트'], ['드라이브', 'drive', 'overdrive'],
-    ['페달', 'expression'], ['캐비닛', 'cabinet'], ['잡음', '노이즈', 'noise'], ['끊김', '끊겨', '끊어'], ['뱅크', 'bank']];
+    ['페달', 'expression'], ['캐비닛', 'cabinet'], ['잡음', '노이즈', 'noise'], ['끊김', '끊겨', '끊어'], ['뱅크', 'bank'], ['리모컨', '리모콘', 'remote']];
   function sNorm(q) {
     q = String(q || ''); if (q.normalize) q = q.normalize('NFC');
     q = q.toLowerCase().replace(/[‐-―]/g, '-');
@@ -6940,7 +6966,7 @@ window.FLEX = {"meta":{"version":"0.25.0","fwBase":"5.2.0","validator":"0.3.1","
   }
   function sAlts(t) { var g = SSYN.filter(function (x) { return x.indexOf(t) >= 0; })[0]; return g || [t]; }
   // Korean particles and filler words that a search box should not need
-  var SFILL = ['안', '좀', '왜', '나요', '돼요', '해요', '되요', '어떻게', '방법', '하는', '법', '때'];
+  var SFILL = ['안', '안됨', '안돼', '안되', '좀', '왜', '나요', '돼요', '해요', '되요', '어떻게', '방법', '하는', '법', '때'];
   function sStrip(t) { return t.length > 2 ? t.replace(/(이|가|은|는|을|를|에서|에|로|으로|와|과|도|만|요)$/, '') : t; }
   function search(q) {
     if (!SIDX) SIDX = buildIndex();
@@ -6949,16 +6975,22 @@ window.FLEX = {"meta":{"version":"0.25.0","fwBase":"5.2.0","validator":"0.3.1","
     function run(ts) {
       var res = [];
       SIDX.forEach(function (x) {
-        var score = 0;
+        var score = 0, own = 0;
         for (var i = 0; i < ts.length; i++) {
-          var al = sAlts(ts[i]), hit = 0;
-          for (var j = 0; j < al.length; j++) { if (x.lx.indexOf(al[j]) >= 0) { hit = Math.max(hit, x.lt.indexOf(al[j]) >= 0 ? 5 : 1); } }
+          var al = sAlts(ts[i]), hit = 0, by = 0;
+          for (var j = 0; j < al.length; j++) {
+            if (x.lx.indexOf(al[j]) < 0) continue;
+            var h = x.lt.indexOf(al[j]) >= 0 || (x.lw && x.lw.indexOf(' ' + al[j] + ' ') >= 0) ? 5 : 1;
+            if (h > hit) { hit = h; by = 0; }
+            if (h === hit && al[j] === ts[i]) by = 1;
+          }
           if (!hit) return;
-          score += hit;
+          score += hit; own += by;
         }
-        res.push([score + (x.t === 'tool' ? 1 : 0), x]); // a tool's own name opens the tool before notes about it
+        res.push([score + (x.t === 'tool' ? 1 : 0), x, own]); // a tool's own name opens the tool before notes about it
       });
-      res.sort(function (a, b) { return b[0] - a[0]; });
+      // the same score: the changelog last (v0.25.1), then the word as typed before a synonym ('리모컨' before THR Remote)
+      res.sort(function (a, b) { return b[0] - a[0] || (a[1].t === 'log') - (b[1].t === 'log') || b[2] - a[2]; });
       return res.slice(0, 60).map(function (r) { return r[1]; });
     }
     var out = run(terms);
@@ -9079,12 +9111,13 @@ window.FLEX = {"meta":{"version":"0.25.0","fwBase":"5.2.0","validator":"0.3.1","
       '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 실기 H-16)') + '</p>' +
       // v0.24.1 (plan A2): the window with X is not Safari, so the remote does not run there; then a new remote version
       // (fixes reach the phone only when its script is fetched again)
-      '<div class="card"><h3>앱 안에서 열었을 때</h3>' +
-      '<p class="small">홈 화면 아이콘으로 연 매뉴얼이나 다른 앱 안에서 링크를 누르면 왼쪽 위에 <b>X</b> 단추가 있는 창이 뜸 · 이 창은 Safari가 아니라서 리모컨(Userscripts)이 돌지 않고 404 글자만 보임 (스크립트 고장 아님)</p><ol class="snd-ol">' +
+      // v0.25.1 (GPT review v0.5.0 UX): the card only on iPhone/iPad (as home's compass line), and a 404 names no cause
+      (isIOS() ? '<div class="card"><h3>앱 안에서 열었을 때</h3>' +
+      '<p class="small">홈 화면 아이콘으로 연 매뉴얼이나 다른 앱 안에서 링크를 누르면 왼쪽 위에 <b>X</b> 단추가 있는 창이 뜸 · 이 창은 Safari가 아니라서 리모컨(Userscripts)이 돌지 않음 · 기기의 404 글자만 보일 수 있음 (404만으로는 원인을 알 수 없음 · 아래 <b>연결이 안 돼요</b> 순서로)</p><ol class="snd-ol">' +
       '<li>그 창 오른쪽 아래 <b>나침반</b> 단추 → Safari에서 열림 → 리모컨이 뜸</li>' +
       '<li>아래 <b>Safari로 열기</b> (아이폰·아이패드에서만 보임 · 안 열리면 3번)</li>' +
       '<li>아래 <b>주소 복사</b> → Safari 주소창에 붙여넣기</li></ol>' +
-      '<div class="remgo"><div class="row">' + remSafari(true) + remCopyBtn() + '</div>' + remAddr() + '</div></div>' +
+      '<div class="remgo"><div class="row">' + remSafari(true) + remCopyBtn() + '</div>' + remAddr() + '</div></div>' : '') +
       // v0.25.0 (GPT review v0.4.0 UX): the same checks as home's '연결이 안 돼요', in the same order
       '<div class="card"><h3>연결이 안 돼요</h3>' + remHelp() + '</div>' +
       '<div class="card"><h3>리모컨 새 판 받기</h3><ol class="snd-ol">' +
