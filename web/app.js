@@ -4869,7 +4869,9 @@
   // 0.27~0.43 at wrong lags; a different riff at the same tempo 0.63~0.75, even eighths of other notes 0.65~0.75.
   // The same notes from a 10 dB/s original against a 40 dB/s take (another tone, 15 ms spread) 0.50~0.59 (before the
   // smoothing 0.17~0.30); a 3~6 dB/s original falls to 0.24~0.54, mostly under 0.5: whole files, said so (tcLock).
-  // So the score finds the lag; it never proves the passage (tcLock asks the user)
+  // So the score finds the lag; it never proves the passage (tcLock asks the user). v0.25.1 (GPT review v0.5.0 A03): a
+  // strictly repeating rhythm scores as high one beat away, so ambiguous = another lag at least 0.2 s from the chosen one
+  // scores within 0.02 of it (the chosen lag and score stay), said on the alignment line (tcAlignLine)
   function tcSmooth(v) {
     var n = v.length, o = new Float64Array(n), i, j, q, s, w;
     for (i = 0; i < n; i++) {
@@ -4880,7 +4882,7 @@
     return o;
   }
   function tcAlign(A, B) {
-    var a = tcSmooth(A.os), b = tcSmooth(B.os), best = null, bl = 0, L = 800, min = Math.max(300, Math.ceil(0.6 * Math.min(a.length, b.length))), k, lag, i, n, sa, sb, saa, sbb, sab, p, q, va, vb, r;
+    var a = tcSmooth(A.os), b = tcSmooth(B.os), best = null, bl = 0, L = 800, min = Math.max(300, Math.ceil(0.6 * Math.min(a.length, b.length))), k, lag, i, n, sa, sb, saa, sbb, sab, p, q, va, vb, r, all = [], amb = false;
     for (k = 0; k <= 2 * L; k++) {
       lag = k % 2 ? (k + 1) / 2 : -k / 2;
       sa = sb = saa = sbb = sab = 0; n = 0;
@@ -4889,9 +4891,11 @@
       va = saa - sa * sa / n; vb = sbb - sb * sb / n;
       if (va <= 1e-9 * n || vb <= 1e-9 * n) continue;
       r = (sab - sa * sb / n) / Math.sqrt(va * vb);
+      all.push([lag, r]);
       if (best == null || r > best + 1e-9) { best = r; bl = lag; }
     }
-    return { lag: bl / 100, score: best };
+    for (k = 0; best != null && k < all.length; k++) if (Math.abs(all[k][0] - bl) >= 20 && all[k][1] >= best - 0.02) amb = true;
+    return { lag: bl / 100, score: best, ambiguous: amb };
   }
   // compare two analyses (or a stored target, whose bands are already levelled): v0.19.0 EQ moves plus feature deltas
   function tcCompare(A, B) {
@@ -5147,7 +5151,8 @@
     if (g.score == null) return '정렬: 맞는 지점 없음 (겹친 부분이 짧거나 음 시작이 없음) · 두 파일 전체로 비교';
     if (!tcLined(g)) return '정렬: 맞는 지점이 뚜렷하지 않음 (점수 ' + tcNum(g.score, 2) + ', 0.5 미만) · 두 파일 전체로 비교';
     return '정렬: ' + (g.lag >= 0 ? '원곡 파일 ' + g.lag.toFixed(2) + '초 지점이 내 녹음 시작과 맞음' : '내 녹음 ' + (-g.lag).toFixed(2) + '초 지점이 원곡 파일 시작과 맞음') +
-      (g.used != null ? ' → 겹친 ' + g.used.toFixed(0) + '초로 비교' : ' → ' + (TC.res.whole || '겹친 부분 분석 못 함') + ', 두 파일 전체로 비교') + ' (점수 ' + tcNum(g.score, 2) + ')';
+      (g.used != null ? ' → 겹친 ' + g.used.toFixed(0) + '초로 비교' : ' → ' + (TC.res.whole || '겹친 부분 분석 못 함') + ', 두 파일 전체로 비교') + ' (점수 ' + tcNum(g.score, 2) + ')' +
+      (g.ambiguous ? ' · 반복 리듬이라 맞는 자리가 여럿일 수 있음 · 구간을 귀로 확인' : '');
   }
   // why the whole files were compared (align.used null)
   function tcWhy(g) { return (TC.res && TC.res.whole) || (g.score == null ? '맞는 지점 없음' : '정렬 점수 ' + tcNum(g.score, 2) + ', 0.5 미만'); }
@@ -5255,7 +5260,7 @@
       }
     }
     TC.res = tcCompare(A, B);
-    TC.res.align = { lag: g.lag, score: g.score, used: used };
+    TC.res.align = { lag: g.lag, score: g.score, used: used, ambiguous: !!g.ambiguous };
     TC.res.whole = why;
     return '';
   }
@@ -6089,6 +6094,10 @@
     // the tempo grid without a word; T13: a first bar after an hour (700000 s, the grid origin's own limit) was used
     var tn = tl.filter(isFinite).length;
     if (tl.length > 1 && tn && tn < tl.length) warn.push('마디별 시각을 쓰지 않음 (' + tl.length + '마디 가운데 ' + (tl.length - tn) + '마디 시각 없음) · 고정 템포로 재생');
+    // v0.25.1 (GPT review v0.5.0 X05, X06): a list with no time in it ([null, null]) fell back to the tempo grid without a
+    // word, and times past the last bar were dropped without one; a file without the list says neither
+    if (!err && ms && !tn) warn.push('마디별 시각이 모두 비어 있음 · 고정 템포로 재생');
+    if (!err && ms && ms.length > tl.length) warn.push('measure_start_seconds ' + ms.length + '개 · 마디 ' + tl.length + '개보다 많아 앞 ' + tl.length + '개만 씀');
     if (tl.length > 1 && tl.every(isFinite)) {
       if (tl[0] < -10) tw = '첫 마디 시작 ' + Math.round(tl[0] * 100) / 100 + '초, -10초보다 앞';
       else if (tl[0] > 3600) tw = '첫 마디 시작 ' + Math.round(tl[0] * 100) / 100 + '초, 3600초(1시간)보다 뒤';
@@ -6103,56 +6112,66 @@
     return { err: err, warn: warn };
   }
   // MusicXML belongs to this JSON? part count, bar count of the first part, version in the file names, then the notes
-  // in each bar of the part named like each track (else the part in the same place): a score whose bars mostly hold
-  // another number of notes is another song or arrangement. Bars of the same count with other notes are named once the
+  // in each bar of the part matched to each track (tpPartOf's rule, below): a score whose bars mostly hold another
+  // number of notes is another song or arrangement. Bars of the same count with other notes are named once the
   // score is drawn (tpAtColor). <measure-numbering>, <measure-style>, <note-size> are not bars or notes. Counted like the
   // JSON's notes: each chord note (<chord/>) once, rests aside, and one staff only (staff 1, or notes without <staff>),
   // since a notation + TAB part (<staves>2</staves>) writes every note once on each staff; tpAtColor reads the TAB staff
   // (tpAtStaff), which holds the same notes.
+  // v0.25.1 (GPT review v0.5.0 X01-X03): one matching for the bar check and the notes check. Declared ids that repeat are
+  // refused; tracks take parts one to one (the same name, then a name holding the track's, then the part in the same
+  // place, then the first one left), so one part named 'lead rhythm' no longer stands for both tracks; a <part> without
+  // an id is placed by its place (a timewise file: its place in the bar) and its bars are counted like the others
   function tpXmlFits(xml, d, jname, xname) {
-    var parts = (xml.match(/<score-part\b/g) || []).length, a = xml.indexOf('<part '), b = xml.indexOf('</part>', a);
-    var bars = a >= 0 ? (xml.slice(a, b > 0 ? b : undefined).match(/<measure[\s>]/g) || []).length : 0, n = d.tracks[tpTracks(d)[0]].length;
+    var ks = tpTracks(d), parts = (xml.match(/<score-part\b/g) || []).length, a = xml.search(/<part[\s>]/), b = xml.indexOf('</part>', a);
+    var bars = a >= 0 ? (xml.slice(a, b > 0 ? b : undefined).match(/<measure[\s>]/g) || []).length : 0, n = d.tracks[ks[0]].length;
     var vj = /v?(\d+\.\d+\.\d+)/.exec(jname || ''), vx = /v?(\d+\.\d+\.\d+)/.exec(xname || '');
     if (vj && vx && vj[1] !== vx[1]) return '파일 버전이 다름 (JSON ' + vj[1] + ', 악보 ' + vx[1] + ')';
     if (bars && bars !== n) return '마디 수가 다름 (JSON ' + n + ', 악보 ' + bars + ')';
-    if (parts < tpTracks(d).length) return '악보에 파트가 모자람 (JSON ' + tpTracks(d).length + ', 악보 ' + parts + ')';
-    var names = [], bodies = [], re = /<part-name[^>]*>([^<]*)<\/part-name>/g, pr = /<part\s([^>]*)>([\s\S]*?)<\/part>/g, mm, dif = 0, tot = 0, own = {}, nb = 0;
-    while ((mm = re.exec(xml))) names.push(mm[1].toLowerCase());
+    if (parts < ks.length) return '악보에 파트가 모자람 (JSON ' + ks.length + ', 악보 ' + parts + ')';
+    var idOf = function (t) { return (/\bid\s*=\s*["']([^"']*)["']/.exec(t) || [])[1]; }, list = [], mm, dif = 0, tot = 0, own = {}, nb = 0;
+    // the list: each <score-part>'s id and name, in order
+    xml.split(/<score-part\b/).slice(1).forEach(function (t) {
+      var nm = /<part-name[^>]*>([^<]*)<\/part-name>/.exec(t.split(/<\/score-part>/)[0]);
+      list.push({ id: idOf(t.slice(0, t.indexOf('>'))), name: nm ? nm[1].toLowerCase() : '' });
+    });
+    var twice = list.map(function (p) { return p.id; }).filter(function (x, xi, A) { return x !== undefined && A.indexOf(x) !== xi && A.indexOf(x, A.indexOf(x) + 1) === xi; });
+    if (twice.length) return '악보 파트 ID가 겹침 (' + twice.slice(0, 3).join(', ') + ')';
     // T07: a part named in <part-list> needs a body of its own: a <part> with bars or notes (by id: a score-timewise file
     // writes one <part> a part in every bar)
-    while ((mm = pr.exec(xml))) {
-      var pid = (/\bid\s*=\s*["']([^"']*)["']/.exec(mm[1]) || [])[1], pk = 'p' + (pid === undefined ? '#' + bodies.length : pid);
-      bodies.push(mm[2]);
-      if (/<(measure|note)[\s>]/.test(mm[2]) && !own[pk]) { own[pk] = 1; nb++; }
-    }
-    if (nb < tpTracks(d).length) return '악보에 파트 본문이 모자람 (JSON ' + tpTracks(d).length + ', 악보 ' + nb + ')';
-    // v0.25.0 (GPT review v0.4.0 T11): the same number of bodies is not enough, each part matched to a track has a body
-    // of its own id (a body 'notRhythm' for the declared 'rhythm' passed); checked when every part on both sides has an id.
-    // T12: and every part matched to a track has at least the track's bars, not only the first part (a second part one
-    // bar short passed). A partwise body holds its bars; a timewise file writes one <part> a bar, so its bars count by id
-    var ids = [], ir = /<score-part\b[^>]*?\bid\s*=\s*["']([^"']*)["']/g, tw = /<score-timewise\b/.test(xml), pbar = Object.create(null), anon = 0, short = '';
-    while ((mm = ir.exec(xml))) ids.push(mm[1]);
-    pr.lastIndex = 0;
-    while ((mm = pr.exec(xml))) {
-      var qid = (/\bid\s*=\s*["']([^"']*)["']/.exec(mm[1]) || [])[1];
-      if (qid === undefined) anon++;
-      else pbar[qid] = (pbar[qid] || 0) + (tw ? 1 : (mm[2].match(/<measure[\s>]/g) || []).length);
-    }
-    if (ids.length && !anon) {
-      // v0.25.0 review: only the parts matched to a track need a body (a declared third part no track uses, without a
-      // body, drew in v0.24.1), and a part may hold more bars than its track (a JSON track a bar short of the others
-      // drew too); a part with fewer bars than its track lacks bars the tab plays (T12)
-      var used = tpTracks(d).map(function (k, ki) { var ti = names.findIndex(function (nm) { return nm.indexOf(k.toLowerCase()) >= 0; }); return [k, ids[ti >= 0 ? ti : ki]]; });
-      var nobody = used.map(function (u) { return u[1]; }).filter(function (x, xi, a) { return x !== undefined && !(x in pbar) && a.indexOf(x) === xi; });
-      var extra = Object.keys(pbar).filter(function (x) { return ids.indexOf(x) < 0; });
-      if (nobody.length) return '악보 파트 ID가 맞지 않음 (목록 ' + nobody.slice(0, 3).join(', ') + '에 본문 없음' + (extra.length ? ' · 본문 ' + extra.slice(0, 3).join(', ') : '') + ')';
-      used.forEach(function (u) {
-        if (!short && u[1] !== undefined && pbar[u[1]] < d.tracks[u[0]].length) short = '마디 수가 다름 (' + u[0] + ': JSON ' + d.tracks[u[0]].length + ', 악보 ' + pbar[u[1]] + ')';
+    var tw = /<score-timewise\b/.test(xml), pbar = [], pbody = [], extra = [], pr = /<part(?=[\s>])([^>]*)>([\s\S]*?)<\/part>/g, bi = 0;
+    (tw ? xml.split(/<measure[\s>]/).slice(1) : [xml]).forEach(function (chunk) {
+      var j = 0, q;
+      pr.lastIndex = 0;
+      while ((q = pr.exec(chunk))) {
+        var pid = idOf(q[1]), pk = 'p' + (pid === undefined ? '#' + bi : pid), li = -1, x;
+        bi++;
+        if (/<(measure|note)[\s>]/.test(q[2]) && !own[pk]) { own[pk] = 1; nb++; }
+        if (pid === undefined) li = j < list.length ? j : -1;
+        else for (x = 0; x < list.length; x++) if (list[x].id === pid) { li = x; break; }
+        j++;
+        if (li < 0) { x = pid === undefined ? '(ID 없음)' : pid; if (extra.indexOf(x) < 0) extra.push(x); continue; }
+        pbar[li] = (pbar[li] || 0) + (tw ? 1 : (q[2].match(/<measure[\s>]/g) || []).length);
+        if (!tw) pbody[li] = (pbody[li] || '') + q[2];
+      }
+    });
+    if (nb < ks.length) return '악보에 파트 본문이 모자람 (JSON ' + ks.length + ', 악보 ' + nb + ')';
+    // tracks to parts, one to one (tpPartOf keeps the same rule for the drawn score)
+    var tk = ks.map(function () { return -1; }), took = [];
+    [function (nm, kl) { return nm === kl; }, function (nm, kl) { return !!kl && nm.indexOf(kl) >= 0; }, function (nm, kl, i, ki) { return i === ki; }, function () { return true; }].forEach(function (test) {
+      ks.forEach(function (k, ki) {
+        for (var i = 0; tk[ki] < 0 && i < list.length; i++) if (took.indexOf(i) < 0 && test(list[i].name, k.toLowerCase(), i, ki)) { tk[ki] = i; took.push(i); }
       });
-    }
-    if (short) return short;
-    tpTracks(d).forEach(function (k, ki) {
-      var ti = names.findIndex(function (nm) { return nm.indexOf(k.toLowerCase()) >= 0; }), body = bodies[ti >= 0 ? ti : ki];
+    });
+    // v0.25.0 (GPT review v0.4.0 T11): each part matched to a track has a body of its own (a body 'notRhythm' for the
+    // declared 'rhythm' passed); only the parts matched to a track need one (a declared third part no track uses drew in
+    // v0.24.1). T12: and at least the track's bars, not only the first part (a part may hold more bars than its track);
+    // a partwise body holds its bars, a timewise file writes one <part> a bar
+    var nobody = tk.filter(function (i) { return pbar[i] === undefined; }).map(function (i) { return list[i].id !== undefined ? list[i].id : (i + 1) + '번째 파트'; });
+    if (nobody.length) return '악보 파트 ID가 맞지 않음 (목록 ' + nobody.slice(0, 3).join(', ') + '에 본문 없음' + (extra.length ? ' · 본문 ' + extra.slice(0, 3).join(', ') : '') + ')';
+    for (var ki = 0; ki < ks.length; ki++) if (pbar[tk[ki]] < d.tracks[ks[ki]].length) return '마디 수가 다름 (' + ks[ki] + ': JSON ' + d.tracks[ks[ki]].length + ', 악보 ' + pbar[tk[ki]] + ')';
+    ks.forEach(function (k, ki) {
+      var body = pbody[tk[ki]];
       if (!body) return;
       body.split(/<measure[\s>]/).slice(1).forEach(function (bx, mi) {
         var m = d.tracks[k][mi], nj = 0, nx = (bx.match(/<note[\s>][\s\S]*?<\/note>/g) || []).filter(function (x) { var sf = /<staff>\s*(\d+)\s*<\/staff>/.exec(x); return !/<rest[\s>\/]/.test(x) && (!sf || Number(sf[1]) === 1); }).length;
@@ -6163,6 +6182,18 @@
     });
     if (dif * 2 > tot) return '마디별 음 수가 다름 (' + dif + '/' + tot + '마디)';
     return '';
+  }
+  // the parts (names from <part-name>, or alphaTab's track names, in list order) the tracks take, one to one: the same
+  // name, then a name holding the track's, then the part in the same place, then the first one left; tpXmlFits keeps
+  // the same rule inside (the review harnesses copy it alone). v0.25.1 (GPT review v0.5.0 X02)
+  function tpPartOf(names, ks) {
+    var tk = ks.map(function () { return -1; }), took = [];
+    [function (nm, kl) { return nm === kl; }, function (nm, kl) { return !!kl && nm.indexOf(kl) >= 0; }, function (nm, kl, i, ki) { return i === ki; }, function () { return true; }].forEach(function (test) {
+      ks.forEach(function (k, ki) {
+        for (var i = 0; tk[ki] < 0 && i < names.length; i++) if (took.indexOf(i) < 0 && test(names[i], String(k).toLowerCase(), i, ki)) { tk[ki] = i; took.push(i); }
+      });
+    });
+    return tk;
   }
   // a chord line: flats and sharps in the text face (the condensed face has none), bar lines light
   function chordHtml(c) { return esc(c).replace(/[♭♯]/g, function (a) { return '<span class="flat">' + a + '</span>'; }).replace(/\|/g, '<span class="cbar">|</span>'); }
@@ -6177,8 +6208,9 @@
     return { bpm: bpm, ts: ts, e8: ts[0] * 8 / ts[1], bar: 60 / bpm * ts[0] * 4 / ts[1], org: Number((d.original_audio_review || {}).grid_origin_seconds_approx || 0) };
   }
   // the bar timeline (measure_start_seconds, else start_sec on the first track's bars) when every bar has a time, the
-  // first from -10 s, each bar 0.2-30 s long and the last ending after 0 s (a song wholly before 0 s cannot be reached:
-  // the player starts at 0 s); else the tempo grid (tpCheck0 notes a timeline out of these bounds)
+  // first from -10 s, each bar 0.2-30 s long and the last ending after 0 s of the song file, offset included (a song
+  // wholly before 0 s cannot be reached: the player starts at 0 s); else the tempo grid (tpCheck0 notes a timeline out
+  // of these bounds, why the ones that depend on the song file)
   function tpTL() {
     var d = TP.data, info = tpInfo(), T = d.tracks[tpTracks(d)[0]] || [], n = T.length, st = [], i, arr = Array.isArray(d.measure_start_seconds) ? d.measure_start_seconds : null, ok = n > 1;
     // v0.25.0 (GPT review v0.4.0 T13): the song file's length, once known (TP.adur), is part of the choice, and so is the
@@ -6193,6 +6225,9 @@
     }
     if (ok) st.push(st[n - 1] + (st[n - 1] - st[n - 2]));
     if (ok && !(st[n] > 0)) ok = false;
+    // v0.25.1 (GPT review v0.5.0 X04): the offset may put the whole song before 0 s of the song file (bars 0~4 s, 음원
+    // 맞춤 -5 s): the player starts at 0 s, so the tempo grid, with the reason
+    else if (ok && !(st[n] + off > 0)) { ok = false; why = '마디별 시각을 쓰지 않음 (음원 맞춤 ' + off.toFixed(2) + '초로 끝 마디가 0초보다 앞) · 고정 템포로 재생'; }
     // a timeline that starts where the song file has already ended does not overlap it: the tempo grid, with the reason
     if (ok && ad > 0 && st[0] + off >= ad) { ok = false; why = '마디별 시각을 쓰지 않음 (첫 마디 ' + Math.round(st[0] * 10) / 10 + '초, 음원 길이 ' + Math.round(ad * 10) / 10 + '초보다 뒤) · 고정 템포로 재생'; }
     TP.tl = ok ? { d: d, ad: ad, off: off, st: st, n: n, src: 'timeline' } : { d: d, ad: ad, off: off, n: n, src: 'grid', org: info.org, bar: info.bar, why: why };
@@ -6473,8 +6508,8 @@
   function tpAtTrack() {
     var names = [], re = /<part-name[^>]*>([^<]*)<\/part-name>/g, m;
     while ((m = re.exec(TP.xml))) names.push(m[1].toLowerCase());
-    var k = String(TP.track || '').toLowerCase(), i = names.findIndex(function (n) { return k && n.indexOf(k) >= 0; });
-    return i >= 0 ? i : Math.max(0, tpTracks(TP.data).indexOf(TP.track));
+    var ks = tpTracks(TP.data), i = tpPartOf(names, ks)[ks.indexOf(TP.track)];
+    return i >= 0 ? i : Math.max(0, ks.indexOf(TP.track));
   }
   // the staff drawn as TAB: a notation + TAB part (<staves>2</staves>) comes in as one track of two staves, the
   // notation one without strings (no tuning, no string or fret on its notes); a one-staff part is its staff 0
@@ -6487,11 +6522,9 @@
   function tpAtColor(score) {
     var M = window.alphaTab && window.alphaTab.model, ck = tpChecks(), diff = [];
     if (!M) return;
-    var names = score.tracks.map(function (t) { return String(t.name || '').toLowerCase(); }), open = tpTuning();
+    var names = score.tracks.map(function (t) { return String(t.name || '').toLowerCase(); }), open = tpTuning(), tk = tpPartOf(names, tpTracks(TP.data));
     tpTracks(TP.data).forEach(function (k, ki) {
-      var ti = names.findIndex(function (n) { return n.indexOf(k.toLowerCase()) >= 0; });
-      if (ti < 0) ti = ki;
-      var tr = score.tracks[ti];
+      var tr = score.tracks[tk[ki]];
       if (!tr) return;
       var st0 = tpAtStaff(tr), nS = (st0.tuning && st0.tuning.length) || open.length;
       TP.data.tracks[k].forEach(function (m, mi) {
@@ -7301,6 +7334,16 @@
         if (!sp[m[1]]) { P.manual.push(tag + ': ' + m[0] + ' ' + b[m[0]] + ' → 기기에서 고르기'); return; }
         put(m[1], b[m[0]]);
       });
+      // v0.25.1 (GPT review v0.5.0 V03): the same key given twice for one side (Bass 1 and Bass 3; side A when left out, an
+      // entry without a key by its label, kind default aside) wrote the last one: neither is written, said once, as io
+      // does (V12); the validator says E-SETTING
+      var stw = Object.create(null), stIds = function (st) { var id = isObj(st) && st.kind !== 'default' ? (typeof st.key === 'string' && st.key ? st.key : typeof st.label === 'string' ? st.label : null) : null; return id == null ? null : (st.side === 'B' ? 'B' : 'A') + '\u0001' + id; };
+      (Array.isArray(b.settings) ? b.settings : []).forEach(function (st) { var q = stIds(st); if (q) (stw[q] = stw[q] || []).push(st.value === undefined ? null : st.value); });
+      Object.keys(stw).forEach(function (q) {
+        if (stw[q].length < 2) return;
+        var s3 = tag + ': settings ' + (q.charAt(0) === 'B' ? 'B쪽 ' : '') + q.slice(2) + ' ' + stw[q].length + '번 (' + stw[q].map(js).join(', ') + '): 하나만';
+        if (repo) P.manual.push(s3 + ' → 파일에 넣지 않음 · 기기에서 직접'); else P.errors.push(s3);
+      });
       (Array.isArray(b.settings) ? b.settings : []).forEach(function (st, si) {
         // V05: a number or null in the list was skipped without a word (validator E-SETTING); a repo design: by hand
         if (!isObj(st)) {
@@ -7316,6 +7359,8 @@
           if (repo) P.manual.push(s11 + ' → 이 칸 값은 기기에서 직접'); else P.errors.push(s11);
           return;
         }
+        var q3 = stIds(st);
+        if (q3 && stw[q3].length > 1) return;
         // an AI answer: a key the catalog lacks, or a label without a key other than the amp Gain, was put on the hand list
         if (!repo && (st.key ? !sp[st.key] : !(st.label === 'Gain' && sp.GainA))) {
           P.errors.push(tag + ': settings ' + (st.key ? '키 ' + st.key + '는 블록 목록에 없음' : (st.label || '?') + ' ' + st.value + ': 내부 키 미확인 (params에 블록 목록 키로)'));
@@ -7465,8 +7510,9 @@
         // the writer has no output key, so an output value only goes by hand
         if (side === 'output') { if (repo) P.manual.push(hand); else P.errors.push(at + ' ' + js(st.label) + ': 출력 값은 파일에 넣지 못함 (Input Gain·Gate Thrsh는 io.input에)'); return; }
         var rg = k ? ioRange[st.label] : null, num = typeof st.value === 'number' && isFinite(st.value);
-        // v0.25.0 review: a unit other than dB ("", "%") is named as the cause, as the validator does (unit first, then range)
-        if (rg && num && st.unit != null && String(st.unit).toLowerCase() !== 'db') {
+        // v0.25.0 review: a unit other than dB ("", "%") is named as the cause, as the validator does (unit first, then range);
+        // v0.25.1 (GPT review v0.5.0 V01): a unit that is not text (["dB"] read as "db") is one of them
+        if (rg && num && st.unit != null && (typeof st.unit !== 'string' || st.unit.toLowerCase() !== 'db')) {
           ioBad(at + ' ' + st.label + ' ' + js(st.value) + ': 단위 ' + js(st.unit) + ' (dB여야 함)', '파일에 넣지 않음 · 기기에서 직접');
           return;
         }

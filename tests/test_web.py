@@ -12217,6 +12217,292 @@ def w40_gpt4(browser, kw):
     ok(not out, "W40G no request leaves the page (%r)" % out[:5])
 
 
+def w42_app(browser, kw):
+    """v0.25.1, GPT review v0.5.0 (app side). X01-X03: a score's tracks take its parts one to one (the same name first,
+    then a name holding it, then the same place, never a part another track took), a <part> without an id is placed by
+    its place and its bars counted, declared ids that repeat are refused, so a short second part is named in each case
+    and the matching score is still drawn. X04: a bar timeline the song file offset (음원 맞춤) puts wholly before 0 s
+    plays on the tempo grid with the reason. X05/X06: bar times all empty, or more times than bars, are said; a file
+    without the list says neither. V01: an io unit that is not text (["dB"]) is refused. V03: a block's settings giving
+    the same key (or label) for the same side twice write neither and say so (AI answer refused, repository design on
+    the hand list), the validator reports it; the ten rigs stay clean. A03: a strictly repeating rhythm says that several
+    lags fit (the lag and score kept); an irregular one does not. (A01/A02 held back: the start floor changed existing
+    fixtures' note counts.)"""
+    import io
+    import random
+    import zipfile
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import validate_rigdesign as VR
+    db = VR.load_db(ROOT)
+    R = rigs()
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    out, newtxt = [], []
+
+    def fresh(rig=None, downloads=False):
+        k = dict(kw)
+        if downloads:
+            k["accept_downloads"] = True
+        c = browser.new_context(**k)
+
+        def gate(route):
+            u = route.request.url
+            if u.startswith(("file:", "data:", "blob:", "about:")):
+                route.continue_()
+            else:
+                out.append(u)
+                route.abort()
+        c.route("**/*", gate)
+        p = c.new_page()
+        p.set_default_timeout(8000)
+        er = []
+        p.on("pageerror", lambda e: er.append(str(e)))
+        p.goto(URL)
+        p.wait_for_timeout(200)
+        if rig:
+            go(p, "#tab--" + rig)
+            p.wait_for_selector("#tpjson", state="attached", timeout=5000)
+        return c, p, er
+
+    def pick(page, files):
+        if page.locator("#tpjson").count():
+            page.set_input_files("#tpjson", files=files)
+        else:
+            page.click("[data-tp=sheet]")
+            page.wait_for_timeout(150)
+            page.set_input_files("#tpjson2", files=files)
+
+    def jbuf(name, data):
+        return [{"name": name, "mimeType": "application/json", "buffer": json.dumps(data).encode("utf-8")}]
+
+    def zbuf(name, entries):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for n, t in entries:
+                z.writestr(n, t if isinstance(t, str) else json.dumps(t))
+        return [{"name": name, "mimeType": "application/zip", "buffer": buf.getvalue()}]
+
+    def load(page, files, bars):
+        pick(page, files)
+        try:
+            page.wait_for_function("n => document.querySelectorAll('.tp-m').length === n", arg=bars, timeout=6000)
+        except Exception:
+            pass
+        page.wait_for_timeout(300)
+
+    def msg_now(page):
+        return page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+
+    def time_line(page):
+        page.click("[data-tp=sheet]")
+        page.wait_for_timeout(150)
+        t = page.inner_text("#sheet")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(100)
+        return "timeline" if "시간 마디별 시각" in t else ("grid" if "시간 고정 템포" in t else "?")
+
+    # ---- X01-X03: two tracks of two bars, scores whose second part is a bar short or whose ids repeat
+    bar = lambda no: {"measure": no, "events": [{"duration_eighths": 8, "notes": [{"string": 1, "fret": 3}]}]}
+    two = {"tempo_bpm": 120, "time_signature": [4, 4], "tracks": {"lead": [bar(1), bar(2)], "rhythm": [bar(1), bar(2)]}}
+
+    def score(head, bodies):
+        # TAB parts as tab_sample_xml writes them, one whole note G4 (string 1, fret 3) a bar
+        tun = "".join('<staff-tuning line="%d"><tuning-step>%s</tuning-step><tuning-octave>%d</tuning-octave></staff-tuning>' % (i + 1, st, o)
+                      for i, (st, o) in enumerate([("E", 2), ("A", 2), ("D", 3), ("G", 3), ("B", 3), ("E", 4)]))
+        att = ('<attributes><divisions>2</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>TAB</sign><line>5</line></clef>'
+               '<staff-details><staff-lines>6</staff-lines>%s</staff-details></attributes><sound tempo="120"/>' % tun)
+        meas = lambda n: "".join('<measure number="%d">%s<note><pitch><step>G</step><octave>4</octave></pitch><duration>8</duration><type>whole</type>'
+                                 '<notations><technical><string>1</string><fret>3</fret></technical></notations></note></measure>' % (j + 1, att if not j else "") for j in range(n))
+        return ('<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list>' +
+                "".join('<score-part id="%s"><part-name>%s</part-name></score-part>' % (i, nm) for i, nm in head) + '</part-list>' +
+                "".join((tag if pid is None else '<part id="%s">' % pid) + meas(n) + '</part>' for pid, n, tag in bodies) + '</score-partwise>')
+    LR = [("P1", "lead"), ("P2", "rhythm")]
+    SHORT = "마디 수가 다름 (rhythm: JSON 2, 악보 1)"
+    ctx, page, errs = fresh("YOU")
+    for label, head, bodies, want in (("X01 the first body without an id ('<part >'), the second a bar short", LR, [(None, 2, "<part >"), ("P2", 1, None)], SHORT),
+                                      ("X01 the first body without an id ('<part>'), the second a bar short", LR, [(None, 2, "<part>"), ("P2", 1, None)], SHORT),
+                                      ("X02 one part named 'lead rhythm', the part named 'rhythm' a bar short", [("P1", "lead rhythm"), ("P2", "rhythm")], [("P1", 2, None), ("P2", 1, None)], SHORT),
+                                      ("X03 the declared ids P1, P1", [("P1", "lead"), ("P1", "rhythm")], [("P1", 2, None), ("P2", 2, None)], "악보 파트 ID가 겹침 (P1)")):
+        load(page, zbuf("x.zip", [("s/two.json", two), ("s/two.musicxml", score(head, bodies))]), 2)
+        page.wait_for_timeout(800)
+        msg = msg_now(page)
+        ok(page.locator("#tpat").count() == 0 and page.locator(".tp-m").count() == 2 and want in msg,
+           "W42A %s: not drawn, the simple tab and the reason (%r)" % (label, msg[:220]))
+        newtxt.append(msg)
+    load(page, zbuf("g.zip", [("s/two.json", two), ("s/two.musicxml", score(LR, [("P1", 2, None), ("P2", 2, None)]))]), 2)
+    try:
+        page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface > *').length > 0", timeout=15000)
+    except Exception:
+        pass
+    ok("맞지 않아" not in msg_now(page) and page.locator("#tpat .at-surface > *").count() > 0, "W42A X01-X03 the matching two-part score is drawn (%r)" % msg_now(page)[:160])
+    # bodies without ids, placed by their place, pass the check (it said '본문이 모자람 (JSON 2, 악보 0)'); alphaTab's own
+    # reading of such a file decides whether it draws (it falls back to the simple tab with its own note)
+    load(page, zbuf("n.zip", [("s/two.json", two), ("s/two.musicxml", score(LR, [(None, 2, "<part>"), (None, 2, "<part>")]))]), 2)
+    page.wait_for_timeout(800)
+    ok("맞지 않아" not in msg_now(page) and page.locator(".tp-m").count() == 2, "W42A X01 two bodies without ids, placed by their place: not refused by the check (%r)" % msg_now(page)[:160])
+    ok(not errs, "W42A X01-X03 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- X04-X06: the bar times of the same two bars
+    def tl_json(val):
+        d = json.loads(json.dumps(two))
+        if val is not None:
+            d["measure_start_seconds"] = val
+        return d
+    ctx, page, errs = fresh("YOU")
+    load(page, jbuf("x05.json", tl_json([None, None])), 2)
+    msg = msg_now(page)
+    ok("마디별 시각이 모두 비어 있음 · 고정 템포로 재생" in msg and time_line(page) == "grid", "W42A X05 bar times all null: said, the tempo grid (%r)" % msg[:200])
+    newtxt.append(msg)
+    load(page, jbuf("x06.json", tl_json([0, 2, 3])), 2)
+    msg = msg_now(page)
+    ok("measure_start_seconds 3개 · 마디 2개보다 많아 앞 2개만 씀" in msg and time_line(page) == "timeline", "W42A X06 three times for two bars: said, the bar timeline still used (%r)" % msg[:200])
+    newtxt.append(msg)
+    load(page, jbuf("plain.json", tl_json(None)), 2)
+    msg = msg_now(page)
+    ok("모두 비어 있음" not in msg and "보다 많아" not in msg and "마디별 시각" not in msg, "W42A X05/X06 a file without measure_start_seconds says neither (%r)" % msg[:200])
+    load(page, jbuf("x04.json", tl_json([0, 2])), 2)
+    ok(time_line(page) == "timeline", "W42A X04 bars at 0 and 2 s, offset 0: the bar timeline")
+    page.click("[data-tp=sheet]")
+    page.wait_for_timeout(150)
+    page.evaluate("""() => { for (let i = 0; i < 100; i++) { const b = document.querySelector('#sheet [data-tp=off][data-a="-0.05"]'); if (b) b.click(); } }""")
+    page.wait_for_timeout(600)
+    sh = page.inner_text("#sheet")
+    ok("음원 맞춤 -5.00초" in sh, "W42A X04 the song file offset moved to -5 s (%r)" % [x for x in sh.split("\n") if "맞춤" in x][:1])
+    page.set_input_files("#tpaud2", files=[{"name": "ten.wav", "mimeType": "audio/wav", "buffer": silent_wav(10)}])
+    page.wait_for_timeout(1200)
+    msg = msg_now(page)
+    ok("마디별 시각을 쓰지 않음 (음원 맞춤 -5.00초로 끝 마디가 0초보다 앞) · 고정 템포로 재생" in msg and time_line(page) == "grid",
+       "W42A X04 offset -5 s with a 10 s song file: the last bar ends before 0 s, the tempo grid and why (%r)" % msg[:240])
+    newtxt.append(msg)
+    ok(not errs, "W42A X04-X06 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- V01, V03: the AI answer is refused, a repository design keeps its file with the value on the hand list
+    ctx, page, errs = fresh(downloads=True)
+    good = lambda: {"rig": "REVIEW", "path": "Straight", "tempo": {"mode": "Current"}, "savedScene": "A1 CLEAN",
+                    "blocks": [{"slot": 1, "block": "Amp", "model": "65 Black SR", "control": "scene"}], "scenes": {"A1 CLEAN": {"1": "O"}}}
+
+    def answer(d):
+        go(page, "#ai")
+        page.fill("#aibox", json.dumps(d, ensure_ascii=False))
+        page.click("[data-aicheck]")
+        page.wait_for_timeout(150)
+        h, m = page.evaluate("location.hash"), (page.inner_text("#aimsg") if page.locator("#aimsg").count() else "")
+        f = None
+        if h.startswith("#ai--T"):
+            with page.expect_download() as dl:
+                page.click("[data-rigsave]")
+            f = rig_open(open(dl.value.path(), encoding="utf-8").read())
+            page.click("[data-aidel]")
+            page.click("[data-aidel]")
+            page.wait_for_timeout(150)
+        return h, m, f
+
+    def pyitems(d):
+        tmp = tempfile.mkdtemp()
+        try:
+            p = os.path.join(tmp, "case.rigdesign.json")
+            with open(p, "w", encoding="utf-8") as fh:
+                json.dump(d, fh, ensure_ascii=False)
+            return [(i["code"], i["msg"]) for i in VR.validate(p, db)[1].items if i["level"] == "ERROR"]
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    d = good()
+    d["io"] = {"input": [{"label": "Input Gain", "kind": "physical", "value": 1, "unit": ["dB"]}]}
+    h, m, f = answer(d)
+    ok(h == "#ai" and f is None and "고칠 것 1건" in m and 'io.input[0] Input Gain 1: 단위 ["dB"] (dB여야 함)' in m, "W42A V01 unit [\"dB\"]: the AI answer is refused, no file (%s %r)" % (h, m[:240]))
+    ok(any(c == "E-IO" for c, _ in pyitems(d)), "W42A V01 the validator says E-IO (%r)" % pyitems(d))
+    newtxt.append(m)
+    bass = lambda v: {"label": "Bass", "key": "Bass", "value": v, "kind": "normalized"}
+    for label, sts, want in (("Bass 1 and Bass 3", [bass(1), bass(3)], "슬롯 1 Amp: settings Bass 2번 (1, 3): 하나만"),
+                             ("Gain 40 and Gain 50 by label", [{"label": "Gain", "value": 40, "kind": "normalized"}, {"label": "Gain", "value": 50, "kind": "normalized"}], "슬롯 1 Amp: settings Gain 2번 (40, 50): 하나만")):
+        d = good()
+        d["blocks"][0]["settings"] = sts
+        h, m, f = answer(d)
+        ok(h == "#ai" and f is None and "고칠 것 1건" in m and want in m, "W42A V03 %s: the AI answer is refused once, no file (%s %r)" % (label, h, m[:240]))
+        it = [x for x in pyitems(d) if x[0] == "E-SETTING" and "given 2 times" in x[1]]
+        ok(len(it) == 1 and "slot 1 Amp" in it[0][1] and repr(sts[0].get("key") or sts[0]["label"]) in it[0][1], "W42A V03 %s: the validator says E-SETTING with the block and key (%r)" % (label, pyitems(d)))
+        newtxt.append(m)
+    d = good()
+    d["blocks"][0]["settings"] = [bass(1)]
+    h, m, f = answer(d)
+    ok(f is not None and f["patch"]["children"]["Amp"]["children"].get("Bass") == {"type": 0, "value": 1} and not pyitems(d), "W42A V03 one Bass 1: written, no validator error (%r)" % (f and f["patch"]["children"]["Amp"]["children"].get("Bass")))
+
+    def repo(rid, dd):
+        page.evaluate("([id, d]) => { window.FLEX.rigfile.designs[id] = d; }", [rid, dd])
+        go(page, "#home")
+        go(page, "#send--" + rid)
+        page.evaluate("document.querySelector('#view details.snd').open = true")
+        sv = page.locator("#view details.snd").text_content()
+        if "파일로 못 만듦" in sv or page.locator("[data-rigsave]").is_disabled():
+            return sv, None
+        with page.expect_download() as dl:
+            page.click("[data-rigsave]")
+        return sv, rig_open(open(dl.value.path(), encoding="utf-8").read())
+    d = json.loads(json.dumps(R["HYSTERIA"]))
+    amp = [b for b in d["blocks"] if b["block"] == "ReValver Amp"][0]
+    amp["settings"].append(dict([s for s in amp["settings"] if s.get("key") == "Bass"][0], value=50))
+    sv, f = repo("HYSTERIA", d)
+    node = [v for k, v in (f["patch"]["children"] if f else {}).items() if k.startswith("ReValver Amp")]
+    ok(f is not None and "슬롯 4 ReValver Amp: settings Bass 2번 (45, 50): 하나만 → 파일에 넣지 않음" in sv and node and "Bass" not in node[0]["children"] and "Mid" in node[0]["children"],
+       "W42A V03 HYSTERIA with Bass 45 and 50: the file is made, Bass on the hand list and not written, Mid still written (%r)" % [x for x in sv.split("\n") if "Bass" in x][:2])
+    ok([c for c, msg in pyitems(d) if c == "E-SETTING" and "'Bass'" in msg and "slot 4 ReValver Amp" in msg], "W42A V03 HYSTERIA: the validator says E-SETTING (%r)" % pyitems(d))
+    clean = []
+    for rid in sorted(R):
+        sv, f = repo(rid, json.loads(json.dumps(R[rid])))
+        if f is None or "하나만" in sv or pyitems(R[rid]):
+            clean.append(rid)
+    ok(len(R) == 10 and not clean, "W42A V01/V03 the ten repository rigs: a file each, nothing given twice, no validator error (%r)" % clean)
+    ok(not errs, "W42A V01/V03 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- A03: the compare card (Rig > 점검) and FLEXAPP.tone.align (the card's code)
+    ctx, page, errs = fresh()
+    page.wait_for_function("() => window.FLEXAPP && window.FLEXAPP.tone")
+
+    def compare(rid, a, b, sc):
+        go(page, "#rig--%s--check" % rid)
+        page.wait_for_selector("#tca", state="attached", timeout=5000)
+        page.evaluate("() => { const o = document.getElementById('tcout'); if (o) o.value = ''; }")
+        page.set_input_files("#tca", files=[{"name": "orig.wav", "mimeType": "audio/wav", "buffer": a}])
+        page.set_input_files("#tcb", files=[{"name": "mine.wav", "mimeType": "audio/wav", "buffer": b}])
+        try:
+            page.wait_for_function("() => ((document.getElementById('tcout') || {}).value || '').length > 0", timeout=30000)
+        except Exception:
+            pass
+        page.select_option("#tcsc", sc)
+        page.wait_for_timeout(300)
+        o = page.input_value("#tcout") if page.locator("#tcout").count() else ""
+        al = page.inner_text("#tcalign") if page.locator("#tcalign").count() else ""
+        rows = page.evaluate("() => Array.from(document.querySelectorAll('#tcfeat th[scope=row]')).map(t => t.textContent)")
+        return o, al, rows
+
+    # ---- A03: a click every 0.5 s to the end of an 8 s take, against the same clicks from 0.5 s later: several lags fit,
+    # said where the alignment is shown
+    REP = "반복 리듬이라 맞는 자리가 여럿일 수 있음 · 구간을 귀로 확인"
+    o, al, rows = compare("YOU", synth_wav("rep", notes=[round(0.3 + 0.5 * k, 3) for k in range(16)], attack_ms=2, decay_db=30),
+                          synth_wav("rep_late", notes=[round(0.8 + 0.5 * k, 3) for k in range(15)], attack_ms=2, decay_db=30), "A1 CLEAN")
+    ok(al.startswith("정렬: ") and "점수" in al and REP in al and REP in o, "W42A A03 a strictly repeating click, one take 0.5 s late: the alignment line says several lags may fit (%r)" % al)
+    newtxt.append(al)
+    rnd = random.Random(7)
+    times, t = [], 0.3
+    while t < 7.2:
+        times.append(round(t, 3))
+        t += rnd.choice([0.35, 0.45, 0.55, 0.7])
+    o, al, rows = compare("YOU", synth_wav("orig", notes=times, attack_ms=2, decay_db=10, stereo="wide"), synth_wav("mine", notes=times, attack_ms=2, decay_db=40, stereo="narrow", lead=0.7), "A1 CLEAN")
+    ok("0.70초 지점" in al and "여럿일" not in al and "여럿일" not in o, "W42A A03 the irregular takes 0.7 s apart (w37): lined up, no such note (%r)" % al)
+    g = page.evaluate("""() => { const per = Array.from({ length: 900 }, (_, i) => i % 50 === 25 ? 1 : 0), late = Array.from({ length: 900 }, (_, i) => i >= 50 ? per[i - 50] : 0);
+        const a = Array(900).fill(0), d = Array(900).fill(0); for (const p of [51, 120, 225, 306, 360, 463, 547, 622, 685, 777]) { a[p + 37] = 1; d[p] = 1; }
+        return [FLEXAPP.tone.align({ os: per }, { os: late }), FLEXAPP.tone.align({ os: a }, { os: d })]; }""")
+    ok(g[0].get("ambiguous") is True and g[0]["score"] > 0.98 and g[1].get("ambiguous") is False and abs(g[1]["lag"] - 0.37) < 0.01 and g[1]["score"] > 0.98,
+       "W42A A03 FLEXAPP.tone.align: a pulse every 0.5 s is ambiguous (lag and score kept), irregular starts 370 ms apart are not (%r)" % g)
+    ok(not errs, "W42A A03 page errors: %s" % errs[:3])
+    ctx.close()
+    bad = [x for x in newtxt if BAN.search(x)]
+    ok(not bad, "W42A no banned word or em dash in the changed text (%r)" % [BAN.findall(x) for x in bad])
+    ok(not out, "W42A no request leaves the page (%r)" % out[:5])
+
+
 def w40_fix(browser, kw):
     """v0.25.0 review fixes (app side). T15 on rigs without bar ranges (MOTP, ASSASSIN, HYSTERIA): the tab maps the
     score's section runs by the rig's own section order (data/songs.json), not by the order edited on the rig page,
