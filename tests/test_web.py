@@ -10450,6 +10450,22 @@ def w42_move(browser, kw):
     ok(not errs, "W42 move M03 page errors: %s" % errs[:3])
     ctx.close()
 
+    # v0.25.1 merge (hold + move): accepting the held save as the device's values saves once, and the device's answer
+    # (dirty false) lets the kept move go through save() -> GUARD.done, so the next 저장 asks the plain question
+    st = you()
+    ctx, page, errs = start(st)
+    st["ignore"] = lambda obj, body: obj == "Graphic_EQ" and "Gain" in body
+    move(page, -1)
+    press(page, "save")
+    asked, s7 = press(page, "save", True, "저장함|저장 보냄|저장 안 함")
+    ok(len(asked) == 1 and "옮긴 뒤 대조 안 된 것을 기기 값으로 저장" in asked[0] and dev_methods(st) == [("saveRig", [])] and "저장함" in s7,
+       "W42 move hold+save: the second 저장, accepted, saves once (%r, %r, %r)" % (asked, dev_methods(st), s7))
+    asked, s8 = press(page, "save", False)
+    ok(len(asked) == 1 and "옮긴 뒤" not in asked[0] and dev_methods(st) == [("saveRig", [])],
+       "W42 move hold+save: after the confirmed save the kept move is gone, the next 저장 asks plainly (%r, %r)" % (asked, s8))
+    ok(not errs, "W42 move hold+save page errors: %s" % errs[:3])
+    ctx.close()
+
     # ---------------------------------------------------------------- M04: the last FootSwitch read fails: 확인 못 함, not 다름
     st = you()
     ctx, page, errs = start(st)
@@ -12588,6 +12604,7 @@ def main():
             w40_remote(browser, kw)
             w40_gpt4(browser, kw)
             w40_fix(browser, kw)
+            w42_find(browser, kw)
             w38_gpt3(browser, kw)
             w38_save_review(browser, kw)
             w38_gpt4(browser, kw)
@@ -12597,6 +12614,9 @@ def main():
             w41_t3(browser, kw)
             w41_t4(browser, kw)
             w41_fix(browser, kw)
+            w42_hold(browser, kw)
+            w42_move(browser, kw)
+            w42_gain(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
