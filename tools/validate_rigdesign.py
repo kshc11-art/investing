@@ -53,7 +53,7 @@ CODES = {
     "E-FIELD-MISSING": ("SCHEMA", "Amp block without model, or Cab block without cab/mic"),
     "E-EVIDENCE": ("SCHEMA", "HARDWARE VERIFIED declared without evidence"),
     "E-VARIANT": ("SCHEMA", "variant section malformed"),
-    "E-SETTING": ("SCHEMA", "settings entry malformed"),
+    "E-SETTING": ("SCHEMA", "settings entry malformed, or one key given twice for one side"),
     "E-IO": ("SCHEMA", "io entry given twice, or outside its official range or unit"),
     "E-SCENE-TYPE": ("SCHEMA", "scene is not an object of slot -> O/X/-"),
     "E-SCENE-NAME": ("SCHEMA", "scene name does not start with A1..A3 / B1..B3"),
@@ -489,7 +489,19 @@ def check_blocks(blocks, db, r):
                 r.add("E-OVERRIDE", "%s: overrides %r but the block does not set it" % (tag, k))
 
 
-def check_settings(sts, tag, spec, pspecs, dbl, r):
+def check_settings(sts, tag, spec, pspecs, dbl, r, twice=True):
+    # v0.25.1 (GPT review v0.5.0 V03), kept in step with the web writer (rigPlan): a block's settings giving the same key
+    # for one side twice (side A when left out, an entry without a key by its label, kind default aside) wrote the last
+    # one there; io reports its own labels given twice (E-IO), so check_io turns this off
+    seen = {}
+    for i, st in enumerate(sts):
+        if twice and isinstance(st, dict) and st.get("kind") != "default":
+            k = st.get("key") if isinstance(st.get("key"), str) and st.get("key") else st.get("label")
+            if isinstance(k, str):
+                seen.setdefault(("B" if st.get("side") == "B" else "A", k), []).append(i)
+    for (side, k), at in seen.items():
+        if len(at) > 1:
+            r.add("E-SETTING", "%s: settings %r side %s given %d times (settings %s): keep one" % (tag, k, side, len(at), ", ".join(map(str, at))))
     for i, st in enumerate(sts):
         stag = "%s settings[%d]" % (tag, i)
         if not isinstance(st, dict) or not isinstance(st.get("label"), str):
@@ -529,7 +541,7 @@ def check_io(io, r):
         r.add("E-TOP-TYPE", "io must be {input: [...], output: [...]}")
         return
     for k, v in io.items():
-        check_settings(v, "io." + k, None, {}, None, r)
+        check_settings(v, "io." + k, None, {}, None, r, twice=False)
         seen = {}
         for i, st in enumerate(v):
             if not isinstance(st, dict) or not isinstance(st.get("label"), str):
