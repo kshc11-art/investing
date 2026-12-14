@@ -9037,6 +9037,332 @@ def w41_t1(browser, kw):
     ok(not words, "W41 T1 no banned word or em dash (%r)" % words[:3])
 
 
+def w42_hold(browser, kw):
+    """v0.25.1 (GPT review v0.5.0 S01~S10) on the YOU-shaped mock (A1 CLEAN / A2 DRIVE / A3 LEAD). A scene write the
+    device took that its read-back did not confirm holds the first 저장 / 새 이름으로 저장 press: no dialog, no POST, a
+    line naming what is not confirmed; the next press asks with it and goes only on yes. a) A1 <-> A3 with one PUT not
+    taken (S01) b) the same, 새 이름으로 저장 (S10) c) the read-back failing (S02) d) a PUT refused: 다시 읽기 keeps the
+    values from before (S04), 이어서 read back different keeps them (S05), 이어서 done frees 저장 e) 지금대로 forgets
+    them, no request f) one cell (S09) g) 모든 Scene (S06) h) the tap scope goes back to 이 Scene만 on another rig, and
+    under 모든 Scene a cell's label says how many scenes (S07) i) a save answer without dirty is not 저장함 (S08)."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    seen = []
+
+    def until(page, fn, n=160):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def fs_put(r):
+        q = r.request
+        return q.method == "PUT" and q.url.split("?")[0].endswith("/Evil/Engine/FootSwitch") and json.loads(q.post_data or "{}")
+
+    def fs_get(r):
+        q = r.request
+        return q.method == "GET" and q.url.split("?")[0].endswith("/Evil/Engine/FootSwitch")
+
+    def opened(st):
+        """the mock, wrapped: c['mute'] FootSwitch PUTs (counted from 1) answer {} and the device keeps its value,
+        c['fail'] ones answer 500, c['drop'] = n fails the first FootSwitch read after the n-th PUT. Every dialog lands in
+        st['asked'] and is answered from st['answers'] (yes once it runs out)"""
+        c = {"n": 0, "mute": (), "fail": (), "drop": None}
+
+        def hook(r):
+            b = fs_put(r)
+            if b:
+                c["n"] += 1
+                if c["n"] in c["fail"]:
+                    st["log"].append(("PUT", FS_URL, r.request.post_data))
+                    r.fulfill(status=500, content_type="application/json", body="{}")
+                    return True
+                if c["n"] in c["mute"]:
+                    old = dict((k, st["fs"]["props"][k]) for k in b)
+                    st["_handle"](r)
+                    st["fs"]["props"].update(old)
+                    return True
+            elif c["drop"] is not None and c["n"] >= c["drop"] and fs_get(r):
+                c["drop"] = None
+                st["log"].append(("GET", FS_URL, None))
+                r.abort("failed")
+                return True
+            return None
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        page, errs = remote_open(ctx)
+        st["asked"], st["answers"] = [], []
+
+        def dlg(d):
+            st["asked"].append(d.message)
+            if st["answers"].pop(0) if st["answers"] else True:
+                d.accept()
+            else:
+                d.dismiss()
+        page.on("dialog", dlg)
+        page.wait_for_timeout(150)
+        return c, ctx, page, errs
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def lastl(page):
+        return page.locator("#frr-last").inner_text()
+
+    def busy(page):
+        return page.evaluate("() => { const b = %s.querySelector(\"#frr [data-a='save']\"); return !b || b.disabled; }" % SH)
+
+    def posts(st):
+        return [m for m, a in dev_methods(st)]
+
+    def boxed(page):
+        """the buttons of the stopped swap's box in the open sheet ([] when there is none)"""
+        return page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-swp] button')).map(b => b.getAttribute('data-a') + ':' + b.textContent.trim())" % SH)
+
+    def acts(b):
+        return [x.split(":")[0] for x in b]
+
+    def ended(page, word="맞음|멈춤|실패"):
+        until(page, lambda: not busy(page) and re.search(word, lastl(page)), 200)
+        page.wait_for_timeout(250)
+        seen.append(lastl(page))
+        return lastl(page)
+
+    def swap(page):
+        """A1 CLEAN <-> A3 LEAD from the A1 sheet (its question answered yes); the result line"""
+        rscene(page, 1)
+        page.wait_for_selector("#frr-pn [data-a='scswap'][data-v='3']", timeout=5000)
+        page.locator("#frr-pn [data-a='scswap'][data-v='3']").click()
+        return ended(page)
+
+    def press(page, st, menu=False):
+        """저장 once (menu: 새 이름으로 저장 from the menu): the dialogs it asked, the POSTs it sent, the status line;
+        st['reqs']: how many requests it made"""
+        a, p, n = len(st["asked"]), len(posts(st)), len(st["log"])
+        if menu:
+            rmenu(page, "saveas")
+        else:
+            page.locator("#frr [data-a='save']").click(timeout=3000)
+        page.wait_for_timeout(300)
+        until(page, lambda: not busy(page))
+        page.wait_for_timeout(200)
+        seen.append(stx(page))
+        st["reqs"] = len(st["log"]) - n
+        return st["asked"][a:], posts(st)[p:], stx(page)
+
+    def tapif(page, sel):
+        if page.locator("#frr " + sel).count():
+            page.locator("#frr " + sel).first.click(timeout=3000)
+            return True
+        return False
+
+    def reread(page, n=1):
+        """다시 읽기, then the scene n sheet again"""
+        rclose(page, "[data-a='reload']")
+        page.wait_for_timeout(400)
+        until(page, lambda: not busy(page))
+        rscene(page, n)
+        page.wait_for_timeout(250)
+
+    modes = lambda st, n: [st["fs"]["props"]["Scene%d_%d_Mode" % (n, i)] for i in range(14)] + [st["fs"]["props"]["SceneDoubleSwitch%d" % n]]
+
+    # ================================================================ a) a swap read back different (S01)
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["mute"] = (2,)
+    line = swap(page)
+    b = boxed(page)
+    ok("10개 보냄" in line and "읽은 값 다름" in line and "30개 가운데 29개 맞음" in line,
+       "W42 hold a) A1 <-> A3, the 2nd PUT answered but not taken: 10 sent, 읽은 값 다름, 29 of 30 (%r)" % line)
+    ok(acts(b) == ["swgo", "swback", "swkeep"] and "swkeep:지금대로" in b,
+       "W42 hold a) the A1 sheet keeps the swap's values from before: 이어서, 처음대로, 지금대로 (%r)" % b)
+    q1, p1, s1 = press(page, st)
+    ok(not q1 and not p1 and st["reqs"] == 0 and "저장 안 함" in s1 and "멈춘 자리 바꾸기" in s1 and "남은 키 1개" in s1 and "Scene 값 확인 안 됨" not in s1,
+       "W42 hold a) the first 저장 asks nothing and sends nothing (no request at all); the line names the stopped swap, once (%r %r %r %r)" % (q1, p1, st["reqs"], s1))
+    st["answers"] = [False]
+    q2, p2, s2 = press(page, st)
+    ok(len(q2) == 1 and "멈춘 자리 바꾸기를 이대로 저장" in q2[0] and "확인 안 된 Scene 값" not in q2[0] and not p2,
+       "W42 hold a) the next 저장 asks with the swap named; no sends nothing (%r %r)" % (q2, p2))
+    ok(not errs, "W42 hold a) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ b) the same, 새 이름으로 저장 (S10)
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["mute"] = (2,)
+    swap(page)
+    q1, p1, s1 = press(page, st, True)
+    r1 = st["reqs"]
+    st["answers"] = [False]
+    q2, p2, s2 = press(page, st, True)
+    ok(not q1 and not p1 and r1 == 0 and "저장 안 함 · 멈춘 자리 바꾸기 A1 CLEAN ↔ A3 LEAD" in s1 and "남은 키 1개" in s1,
+       "W42 hold b) 새 이름으로 저장 after the swap read back different: no name asked, no request, the same stop (%r %r %r %r)" % (q1, p1, r1, s1))
+    ok(len(q2) == 1 and "멈춘 자리 바꾸기를 이대로 저장" in q2[0] and not p2,
+       "W42 hold b) the next 새 이름으로 저장 asks the name with the swap named; no sends nothing (%r %r)" % (q2, p2))
+    ctx.close()
+
+    # ================================================================ c) the swap's read-back fails (S02)
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["drop"] = 10
+    line = swap(page)
+    b = boxed(page)
+    ok("10개 보냄" in line and "확인 읽기 실패" in line and acts(b) == ["swgo", "swback", "swkeep"],
+       "W42 hold c) the read-back after the 10 keys fails: 확인 읽기 실패, the swap kept (%r %r)" % (line, b))
+    q1, p1, s1 = press(page, st)
+    ok(not q1 and not p1 and "저장 안 함 · 멈춘 자리 바꾸기" in s1 and "되읽기 못 함" in s1,
+       "W42 hold c) the first 저장 stops: the swap was not read back (%r %r %r)" % (q1, p1, s1))
+    # 다시 읽기 shows every key at its swapped value: the swap is done and holds nothing
+    reread(page)
+    b = boxed(page)
+    st["answers"] = [False]
+    q2, p2, s2 = press(page, st)
+    ok(b == [] and len(q2) == 1 and "멈춘" not in q2[0] and not p2,
+       "W42 hold c) 다시 읽기 reads the swap done: no box, 저장 asks as usual (%r %r)" % (b, q2))
+    ok(not errs, "W42 hold c) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ d) a PUT refused: 다시 읽기 (S04), 이어서 (S05)
+    st = dev_you()
+    before = {n: modes(st, n) for n in (1, 2, 3)}
+    c, ctx, page, errs = opened(st)
+    c["fail"] = (2,)
+    line = swap(page)
+    b0 = boxed(page)
+    reread(page)
+    b1 = boxed(page)
+    ok("1개 보낸 뒤 멈춤" in line and "500" in line and "남은 키 9개" in line and acts(b0) == ["swgo", "swback", "swkeep"],
+       "W42 hold d) the 2nd PUT refused: stopped after 1 key, the swap kept (%r %r)" % (line, b0))
+    ok(acts(b1) == ["swgo", "swback", "swkeep"], "W42 hold d) 다시 읽기 keeps the stopped swap (S04) (%r)" % b1)
+    c["mute"] = (c["n"] + 1,)
+    tapif(page, "#frr-pn [data-a='swgo']")
+    line = ended(page)
+    b2 = boxed(page)
+    ok("이어서" in line and "읽은 값 다름" in line and acts(b2) == ["swgo", "swback", "swkeep"],
+       "W42 hold d) 이어서 with a key not taken: 읽은 값 다름 and the swap kept (S05) (%r %r)" % (line, b2))
+    c["mute"] = ()
+    k = len(fs_puts(st))
+    tapif(page, "#frr-pn [data-a='swgo']")
+    line = ended(page)
+    b3 = boxed(page)
+    ok("30개 가운데 30개 맞음" in line and b3 == [] and len(fs_puts(st)) - k == 1 and modes(st, 1) == before[3] and modes(st, 3) == before[1] and modes(st, 2) == before[2],
+       "W42 hold d) 이어서 again: the key left goes out, 30 of 30, the box gone, A1 and A3 swapped (%r %r)" % (line, b3))
+    st["answers"] = [True]
+    q, p, s = press(page, st)
+    ok(len(q) == 1 and "멈춘" not in q[0] and p == ["saveRig"] and "저장함" in s,
+       "W42 hold d) 저장 then asks as usual and saves once (%r %r %r)" % (q, p, s[:60]))
+    ok(not errs, "W42 hold d) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ e) 지금대로
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["fail"] = (2,)
+    swap(page)
+    n0, a0 = len(st["log"]), len(st["asked"])
+    st["answers"] = [True]
+    tapif(page, "#frr-pn [data-a='swkeep']")
+    page.wait_for_timeout(300)
+    q = st["asked"][a0:]
+    s = stx(page)
+    seen.extend(q + [s])
+    ok(len(q) == 1 and "지금 기기 값대로 둠" in q[0] and "처음대로를 못 함" in q[0] and boxed(page) == [] and len(st["log"]) == n0
+       and page.locator("#frr-pn [data-a='scswap'][data-v='3']").count() == 1 and "지금대로 둠" in s,
+       "W42 hold e) 지금대로: one question, no request, the box gone, the plain swap of A1 and A3 back (%r %r %r)" % (q, st["log"][n0:], s[:80]))
+    st["answers"] = [False]
+    q2, p2, s2 = press(page, st)
+    ok(len(q2) == 1 and "멈춘" not in q2[0] and not p2, "W42 hold e) after 지금대로 저장 asks as usual (%r)" % q2)
+    ok(not errs, "W42 hold e) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ f) one cell read back different (S09)
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["mute"] = (1,)
+    page.locator("#frr [data-cell='1:8']").click()
+    until(page, lambda: not busy(page) and "Graphic EQ" in stx(page))
+    s0 = stx(page)
+    seen.append(s0)
+    q1, p1, s1 = press(page, st)
+    ok("읽은 값" in s0 and "요청과 다름" in s0, "W42 hold f) A1 8 Graphic EQ 켬 not taken: the line says so (%r)" % s0)
+    ok(not q1 and not p1 and st["reqs"] == 0 and "저장 안 함 · Scene 값 확인 안 됨: A1 8 Graphic EQ 켬 보냄, 읽음 끔" in s1 and "다시 읽기, 또는 기기 값으로 저장하려면 저장 한 번 더" in s1,
+       "W42 hold f) the first 저장 stops and names the key (%r %r %r)" % (q1, p1, s1))
+    c["mute"] = ()
+    page.locator("#frr [data-cell='1:8']").click()
+    until(page, lambda: not busy(page) and page.locator("#frr [data-cell='1:8']").inner_text().strip() == "켬")
+    st["answers"] = [True]
+    q2, p2, s2 = press(page, st)
+    ok(len(q2) == 1 and "확인 안 된" not in q2[0] and p2 == ["saveRig"],
+       "W42 hold f) the same cell again, read back as sent: 저장 asks as usual and saves once (%r %r)" % (q2, p2))
+    ok(not errs, "W42 hold f) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ g) 모든 Scene read back different (S06)
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["mute"] = (1,)
+    page.locator("#frr [data-a='scope'][data-v='all']").click()
+    page.wait_for_timeout(80)
+    page.locator("#frr [data-cell='1:8']").click()
+    line = ended(page)
+    q1, p1, s1 = press(page, st)
+    r1 = st["reqs"]
+    st["answers"] = [True]
+    q2, p2, s2 = press(page, st)
+    ok("3개 가운데 2개 맞음" in line and not q1 and not p1 and r1 == 0 and "저장 안 함 · Scene 값 확인 안 됨: A1 8 Graphic EQ 켬 보냄, 읽음 끔" in s1,
+       "W42 hold g) 모든 Scene 8 Graphic EQ 켬, A1 not taken: 2 of 3, the first 저장 stops (%r %r %r)" % (line, q1, s1))
+    ok(len(q2) == 1 and "확인 안 된 Scene 값은 기기 값으로 저장: A1 8 Graphic EQ 켬 보냄, 읽음 끔" in q2[0] and p2 == ["saveRig"] and "저장함" in s2,
+       "W42 hold g) the next 저장 asks with the key named and saves once on yes (%r %r %r)" % (q2, p2, s2[:40]))
+    ok(not errs, "W42 hold g) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ h) the tap scope on another rig (S07)
+    st = dev_you(names=["CLEAN-01", "YOU", "TST-YOU", "TST-NEXT"])
+    c, ctx, page, errs = opened(st)
+    page.locator("#frr [data-a='scope'][data-v='all']").click()
+    page.wait_for_timeout(80)
+    lab = page.locator("#frr [data-cell='1:7']").get_attribute("aria-label") or ""
+    st["rigs"]["loadedName"], st["rigs"]["loadedID"] = "TST-NEXT", 12
+    rclose(page, "[data-a='reload']")
+    until(page, lambda: "TST-NEXT" in page.locator("#frr-rn").inner_text())
+    page.wait_for_timeout(200)
+    one = page.locator("#frr [data-a='scope'][data-v='one']").get_attribute("aria-pressed")
+    lab2 = page.locator("#frr [data-cell='1:7']").get_attribute("aria-label") or ""
+    k = len(fs_puts(st))
+    page.locator("#frr [data-cell='1:7']").click()
+    until(page, lambda: not busy(page) and "Volume" in stx(page))
+    page.wait_for_timeout(300)
+    ok(lab.startswith("모든 Scene 3개 · ") and not lab2.startswith("모든 Scene"),
+       "W42 hold h) under 모든 Scene a cell's label starts with how many scenes, not on 이 Scene만 (%r %r)" % (lab, lab2))
+    ok(one == "true" and fs_puts(st)[k:] == [{"Scene1_6_Mode": 1}],
+       "W42 hold h) another TST rig read: the scope is 이 Scene만 again, one cell tap sends one key (%r %r)" % (one, fs_puts(st)[k:]))
+    ok(not errs, "W42 hold h) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ i) a save answer without dirty (S08)
+    st = dev_you()
+    st["on_save"] = lambda s: s["rigs"].pop("dirty", None)
+    c, ctx, page, errs = opened(st)
+    st["answers"] = [True]
+    q, p, s = press(page, st)
+    ok(p == ["saveRig"] and "저장 보냄 · 결과 확인 못 함 (응답에 dirty 없음)" in s and "저장함" not in s,
+       "W42 hold i) the rig read after saveRig has no dirty: not 저장함 (%r)" % s[:90])
+    ok(not errs, "W42 hold i) page errors: %s" % errs[:3])
+    ctx.close()
+
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W42 hold no banned word or em dash in the lines and questions (%r)" % bad[:3])
+
+
 def w41_t2(browser, kw):
     """v0.25.0 T2 Scene 음량 (plan v0.25.0 D T2: w41_scene_gain = plan v0.24.1 E w41_scene_gain_scope; rules plan
     v0.24.1 D; GPT review EQ). On the YOU-shaped mock (8 Graphic EQ on in A3 only) the main bar shows the knob of the
@@ -9738,7 +10064,8 @@ def w41_fix(browser, kw):
     wait on which rig; 다시 넣기 is refused on the other rig and works once the unit has the first rig again.
     2 A scene swap stopped midway keeps the pairs not sent with their values from before: the line names the keys
     left, both scenes' sheets offer '자리 바꾸기 이어서' and '처음대로' and no plain swap of the two; 이어서 gives the
-    full swap, 처음대로 the scenes as they were; a key changed on the unit meanwhile refuses both; 다시 읽기 forgets it.
+    full swap, 처음대로 the scenes as they were; a key changed on the unit meanwhile refuses both; 다시 읽기 keeps it and
+    지금대로 forgets it (v0.25.1).
     3 저장 / 새 이름으로 저장 while a stopped move holds a block out: the first press stops and names the blocks; the
     next asks with those names and saves only on yes.
     4 A scene batch reads the chain again every 3 keys and before the read-back: a block moved on the unit stops it
@@ -9981,7 +10308,12 @@ def w41_fix(browser, kw):
     page.wait_for_timeout(400)
     rscene(page, 1)
     page.wait_for_timeout(200)
-    ok(swap_btns(page) == ["scswap:2:A2 DRIVE", "scswap:3:A3 LEAD"], "W41 fix swap: 다시 읽기 forgets the stopped swap, the plain swaps are back (%r)" % swap_btns(page))
+    # v0.25.1 다시 읽기 keeps a stopped swap (GPT review v0.5.0 S04); 지금대로 forgets it
+    b1 = swap_btns(page)
+    tapif(page, "#frr-pn [data-a='swkeep']")
+    page.wait_for_timeout(300)
+    ok(b1 == ["swgo::자리 바꾸기 이어서", "swback::처음대로", "scswap:3:A3 LEAD"] and swap_btns(page) == ["scswap:2:A2 DRIVE", "scswap:3:A3 LEAD"],
+       "W41 fix swap: 다시 읽기 keeps the stopped swap; 지금대로 forgets it, the plain swaps are back (%r %r)" % (b1, swap_btns(page)))
     ctx.close()
 
     # ================================================================ 3 저장 while a stopped move holds a block out
