@@ -2239,10 +2239,13 @@
   // clear its scene states, how a second block of a type is named). v0.25.0 review: every step stays on the rig the move
   // started on (name and id, m.rk: mvPin before each chain step, value and scene key and after each read of the screen;
   // the values go out through gate with that rig), 리모컨 닫기 stops it before the next step (S.off), and a 저장 press
-  // while it holds blocks stops first (GUARD).
+  // while it holds blocks stops first (GUARD). v0.25.1 (GPT review v0.5.0 M01~M04): a value answer without a key the
+  // meta describes as one to write back starts nothing; a move or 다시 넣기 that ends with a value or a scene state read
+  // back different, or not read back, is kept (MV.diff): the first 저장 stops, 다시 읽기 compares it again.
   // MV: on (the switch), rt / rtLd / rtAsk (the chain's Routing as read for the screen read S.ld, and the read asked),
-  // pend (a move that stopped: {rig, blks, step, why, seen: a 저장 press named it})
-  var MV = { on: false, rt: undefined, rtLd: -1, rtAsk: -1, pend: null }, CHAIN = '/Evil/Engine/Patch/Chain';
+  // pend (a move that stopped: {rig, blks, step, why, seen: a 저장 press named it}), diff (a move that ran to the end
+  // and was not read back as sent: {rig, words: what the line named, seen, blks: the blocks to compare again})
+  var MV = { on: false, rt: undefined, rtLd: -1, rtAsk: -1, pend: null, diff: null }, CHAIN = '/Evil/Engine/Patch/Chain';
   // blocks that name a file (IR, clones, C-Verb, NAM: text keys IR, LoadedClone, ReverbFile..., 22 doc 2.1) stay put
   var FILEB = /^(IR\b|.*Clone|C-Verb|NAM\b|Neural)/i;
   function mvErr(c) { var x = new Error(c); x.status = -1; x.mv = c; return x; }
@@ -2270,8 +2273,9 @@
       x = c.list[i];
       if (x.two) return x.short + ': ' + (fs['SceneNumberOfStates' + x.n] === 2 ? '두 상태 Scene' : '한 상태인지 확인 못 한 Scene') + '이 있어 옮기지 않음 · 둘째 상태는 기기에서';
       for (j = 0; j < ns.length; j++) {
-        p = fs['Scene' + x.n + 'Slot' + ns[j] + 'Preset'];
-        if (typeof p === 'string' && p && !/^no preset$/i.test(p)) return x.short + ' ' + ns[j] + '번 칸에 프리셋 불러오기(' + p + ')가 있어 옮기지 않음 · 프리셋은 기기에서';
+        // v0.25.1 (G03): a recall as [T1] reads one (presetOf: any value but none, '' and 'No Preset', a number too)
+        p = presetOf(fs, x.n, ns[j]);
+        if (p) return x.short + ' ' + ns[j] + '번 칸에 프리셋 불러오기(' + p + ')가 있어 옮기지 않음 · 프리셋은 기기에서';
       }
     }
     return '';
@@ -2375,12 +2379,24 @@
       (canDo('edit') ? '' : '<p class="hint">' + esc(whyNot('edit')) + '</p>') + '<p class="hint">기억한 값과 Scene 상태를 되씀 · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태</p></div>';
   }
   // a block's values as the device answers them now, with its keys described (meta read again): {meta, v, keys}. The
-  // keys go back in this order: the model (Type), the keys that change other keys (Doubling, Mode, Sync), the rest, On
+  // keys go back in this order: the model (Type), the keys that change other keys (Doubling, Mode, Sync), the rest, On.
+  // v0.25.1 (M01, M02): every key the meta describes as one to write back (a number, an integer or on/off, not
+  // read-only; PresetName aside) must be in the answer, and there must be one: else the move starts nothing (a block
+  // put in again starts from its defaults). Which keys the unit answers for each model is device check H-43
   function valuesOf(s) {
     return Promise.all([api.meta(s.path), api.get(s.path)]).then(function (r) {
-      var meta = (r[0] && (r[0].properties || r[0])) || {}, v = r[1], why, k, g = [[], [], [], []], m;
+      var meta = (r[0] && (r[0].properties || r[0])) || {}, v = r[1], why, k, g = [[], [], [], []], m, miss = [], n = 0;
       if (!v || typeof v !== 'object') throw sayErr(s.name + ' 값을 못 읽음');
       if ((why = valuesWhy(s, meta, v))) throw sayErr(why);
+      for (k in meta) {
+        if (!meta.hasOwnProperty(k) || k === 'PresetName' || k === 'PresetName2') continue;
+        m = meta[k];
+        if (!m || typeof m !== 'object' || m.readOnly === true || !(m.type === 'number' || m.type === 'integer' || m.type === 'boolean')) continue;
+        n++;
+        if (!v.hasOwnProperty(k)) miss.push(k);
+      }
+      if (miss.length) throw sayErr(s.name + ': 값 ' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? ' 외 ' + (miss.length - 3) + '개' : '') + ' 못 읽음 · 옮기지 않음 · 다시 읽기');
+      if (!n) throw sayErr(s.name + ': 값 못 읽음 (meta에 되쓸 키 없음) · 옮기지 않음 · 다시 읽기');
       S.meta[s.path] = r[0];
       for (k in v) {
         if (!v.hasOwnProperty(k) || k === 'PresetName' || k === 'PresetName2') continue;
@@ -2469,6 +2485,8 @@
     mvSay(m);
     settled(10000).then(function () { mvPin(m); return prep(); }).then(function () {
       var i = 0;
+      // the writes start: a move kept before (MV.diff) is not compared again, this one is compared anew
+      MV.diff = null;
       function op() {
         var p = m.ops[i++];
         if (!p) return null;
@@ -2512,41 +2530,67 @@
         var l = [], i;
         if (!ok) throw mvErr('read');
         mvPin(m);
-        for (i = 0; i < m.blks.length; i++) l.push(S.slots[m.blks[i].at - 1] && S.slots[m.blks[i].at - 1].path ? api.get(S.slots[m.blks[i].at - 1].path) : null);
+        for (i = 0; i < m.blks.length; i++) l.push(mvRead(m.blks[i]));
         return Promise.all(l);
       });
     }).then(function (got) {
+      var c;
       S.busy = false;
       S.job = '';
       if (m.undo) MV.pend = null;
+      // v0.25.1 (M03, M04): a value or a scene state read back different, or not read back, is kept: the first 저장
+      // stops (GUARD) and 다시 읽기 compares it again
+      c = mvCmp(m.blks, got);
+      MV.diff = c.ok ? null : { rig: m.rk, words: c.bad, seen: false, blks: m.blks };
       status();
-      say(mvSum(m, got));
+      say(mvSum(m, c));
     }, function (e) { mvStop(m, e); });
   }
-  // the line after a move: where each block went, its values and scene states as read back
-  function mvSum(m, got) {
-    var nv = 0, ns = 0, dv = [], ds = [], at = [], i, j, b, r, s, k, n, key, c = S.scn;
-    for (i = 0; i < m.blks.length; i++) {
-      b = m.blks[i];
-      r = got[i] || {};
+  // the values of a block a move put back, read from its slot (null: the slot holds another block, or no answer)
+  function mvRead(b) {
+    var s = S.slots[b.at - 1];
+    return s && !s.empty && s.type === b.type && s.path ? api.get(s.path).then(null, function () { return null; }) : null;
+  }
+  // what the read of the screen (S.slots, S.fs, S.scn) and got (got[i]: the values read for blks[i], null when not read)
+  // show of the blocks a move or 다시 넣기 put back, against what it sent. v0.25.1 (M03, M04): read different is 다름;
+  // not read (no answer, the key not in it, no FootSwitch) is 확인 못 함, never called 다름.
+  // {ok: all as sent, line: the values' and the scene states' part of the line, bad: the part of it not as sent}
+  function mvCmp(blks, got) {
+    var nv = 0, ns = 0, dv = [], uv = [], nu = 0, ds = [], us = [], nus = 0, c = S.scn, fsOk = !!(S.fs && c && c.ok), bv = [], bs = [], i, j, b, r, s, k, n, key;
+    for (i = 0; i < blks.length; i++) {
+      b = blks[i];
+      r = got[i];
       s = S.slots[b.at - 1];
-      at.push(b.type + ' ' + (m.undo ? '' : b.from + '→') + b.at + '번 칸');
       if (!s || s.empty || s.type !== b.type) dv.push(b.type + ' 자리 다름');
-      for (j = 0; j < b.keys.length; j++) {
-        k = b.keys[j];
-        nv++;
-        if (!(k in r) || !near(b.meta[k], b.v[k], r[k])) dv.push(b.type + ' ' + k + ' 보냄 ' + shown(b.meta[k], b.v[k]) + ' · 읽음 ' + (k in r ? shown(b.meta[k], r[k]) : '없음'));
+      else if (!r || typeof r !== 'object') { nv += b.keys.length; nu += b.keys.length; if (b.keys.length) uv.push(b.type + ' 값 못 읽음'); }
+      else {
+        for (j = 0; j < b.keys.length; j++) {
+          k = b.keys[j];
+          nv++;
+          if (!r.hasOwnProperty(k)) { nu++; uv.push(b.type + ' ' + k + ' 읽음 없음'); }
+          else if (!near(b.meta[k], b.v[k], r[k])) dv.push(b.type + ' ' + k + ' 보냄 ' + shown(b.meta[k], b.v[k]) + ' · 읽음 ' + shown(b.meta[k], r[k]));
+        }
       }
       for (n in b.st) {
         if (!b.st.hasOwnProperty(n)) continue;
         ns++;
-        key = c && c.ok ? 'Scene' + n + '_' + (b.at - 1 + c.base) + '_Mode' : null;
-        if (!key || !S.fs || S.fs[key] !== b.st[n]) ds.push(sceneOf(+n) + ' ' + b.at + '번 ' + modeName(b.st[n]) + ' · 읽음 ' + (key && S.fs ? stateName(1, S.fs[key]) : '확인 못 함'));
+        key = fsOk ? 'Scene' + n + '_' + (b.at - 1 + c.base) + '_Mode' : '';
+        if (!fsOk || !S.fs.hasOwnProperty(key)) { nus++; if (fsOk) us.push(sceneOf(+n) + ' ' + b.at + '번 읽음 없음'); }
+        else if (S.fs[key] !== b.st[n]) ds.push(sceneOf(+n) + ' ' + b.at + '번 ' + modeName(b.st[n]) + ' · 읽음 ' + stateName(1, S.fs[key]));
       }
     }
-    return (m.undo ? '다시 넣음: ' : '블록 옮김: ') + at.join(', ') + ' · ' + (dv.length ? '값 ' + dv.length + '개 다름: ' + dv.join(' · ') : '값 ' + nv + '개 맞음') +
-      (ns ? ' · ' + (ds.length ? 'Scene 상태 ' + ds.length + '개 다름: ' + ds.join(' · ') : 'Scene 상태 ' + ns + '개 맞음') : '') +
-      ' · 토글 스위치·페달 배정은 기기에서 확인' + (m.lost ? ' · 기다리던 값 안 보냄' : '');
+    if (dv.length) bv.push('값 ' + dv.length + '개 다름: ' + dv.join(' · '));
+    if (nu) bv.push('값 ' + nu + '개 확인 못 함: ' + uv.join(' · '));
+    if (ds.length) bs.push('Scene 상태 ' + ds.length + '개 다름: ' + ds.join(' · '));
+    if (nus) bs.push('Scene 상태 ' + nus + '개 확인 못 함' + (fsOk ? ': ' + us.join(' · ') : ' (' + (!S.fs ? 'FootSwitch 못 읽음' : c && c.why ? c.why.replace(/ · 읽기만$/, '') : 'Scene 칸 못 읽음') + ')'));
+    return { ok: !bv.length && !bs.length, bad: bv.concat(bs).join(' · '),
+      line: (bv.length ? bv : ['값 ' + nv + '개 맞음']).concat(!ns ? [] : bs.length ? bs : ['Scene 상태 ' + ns + '개 맞음']).join(' · ') };
+  }
+  // the line after a move: where each block went, its values and scene states as read back (c: mvCmp)
+  function mvSum(m, c) {
+    var at = [], i, b;
+    for (i = 0; i < m.blks.length; i++) { b = m.blks[i]; at.push(b.type + ' ' + (m.undo ? '' : b.from + '→') + b.at + '번 칸'); }
+    return (m.undo ? '다시 넣음: ' : '블록 옮김: ') + at.join(', ') + ' · ' + c.line + ' · 토글 스위치·페달 배정은 기기에서 확인' + (m.lost ? ' · 기다리던 값 안 보냄' : '');
   }
   function mvWhy(e, p) {
     if (!e) return '알 수 없는 오류';
@@ -2571,7 +2615,7 @@
     S.busy = false;
     S.job = '';
     (e && (e.changed || e.other) ? S.lp || Promise.resolve(false) : load()).then(function () {
-      var here = sameRig(S.rigs, m.rk), left = [], i, b, n, l, rn = m.rk.loadedName, now = S.rigs && S.rigs.loadedName;
+      var here = sameRig(S.rigs, m.rk), left = [], i, b, n, l, rn = m.rk.loadedName, now = S.rigs && S.rigs.loadedName, all;
       if (!here && typeof now === 'string') why = '기기의 Rig가 바뀜 (지금 ' + (now || '이름 없음') + (now === rn ? ', ID 다름' : '') + ')';
       for (i = 0; i < m.blks.length; i++) {
         b = m.blks[i];
@@ -2584,12 +2628,16 @@
       }
       if (left.length) MV.pend = { rig: m.rk, blks: left, step: m.step, why: why, seen: false };
       else if (m.undo) MV.pend = null;
+      // v0.25.1: every block got its values and scene states back and only the read that compares them stopped: kept as
+      // a move not compared (the first 저장 stops, 다시 읽기 compares)
+      for (i = 0, all = m.blks.length > 0; i < m.blks.length; i++) all = all && m.blks[i].done;
+      if (all && here && !left.length) MV.diff = { rig: m.rk, words: '되읽어 대조 못 함 (' + why + ')', seen: false, blks: m.blks };
       l = left.length ? pendLists(MV.pend) : null;
       status();
       say((m.sent ? m.stopW : m.notW) + ': ' + m.step + ' · ' + why +
         (l ? (here ? '' : ' · ' + rn + '에서') + (l.outT.length ? ' · 빠진 블록: ' + l.outT.join(', ') : '') + (l.backT.length ? ' · 값을 못 되쓴 블록: ' + l.backT.join(', ') : '') +
           (here ? ' · 메뉴의 다시 넣기' : ' · 다시 넣기는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
-          : m.sent ? ' · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태' : ' · 바뀐 것 없음') + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
+          : m.sent ? ' · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태' : ' · 바뀐 것 없음') + (all && here && !left.length ? ' · 다시 읽기로 대조' : '') + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
       if (left.length) {
         menu();
         b = el.pn.querySelector('#frr-mv');
@@ -2618,13 +2666,24 @@
     l = pendLists(p);
     return (l.out.length ? ' · 빠진 블록: ' + l.out.join(', ') : '') + (l.back.length ? ' · 값을 못 되쓴 블록: ' + l.back.join(', ') : '');
   }
+  // v0.25.1 (M03, M04): then a move of the rig on the screen kept as not read back as sent (MV.diff) stops the first
+  // press after it, and the next asks with it. GUARD.done(k): save() calls it when the device confirmed a save of rig k
+  // (where it calls ucDone): the rig is held as it is, nothing is kept for it
   GUARD.stop = function () {
-    var h = mvHeld();
-    if (!h || MV.pend.seen) return '';
-    MV.pend.seen = true;
-    return '저장 안 함 · 옮기다 멈춘 블록' + h + ' · 다시 넣기 먼저 · 이대로 저장하려면 저장 한 번 더';
+    var h = mvHeld(), d = MV.diff;
+    if (h && !MV.pend.seen) {
+      MV.pend.seen = true;
+      return '저장 안 함 · 옮기다 멈춘 블록' + h + ' · 다시 넣기 먼저 · 이대로 저장하려면 저장 한 번 더';
+    }
+    if (!d || d.seen || !sameRig(S.rigs, d.rig)) return '';
+    d.seen = true;
+    return '저장 안 함 · 옮긴 뒤 대조 안 됨: ' + d.words + ' · 다시 읽기로 대조, 또는 기기 값으로 저장하려면 저장 한 번 더';
   };
-  GUARD.keep = function () { var h = mvHeld(); return h ? ' · 옮기다 멈춘 블록을 이대로 저장' + h : ''; };
+  GUARD.keep = function () {
+    var h = mvHeld(), d = MV.diff;
+    return (h ? ' · 옮기다 멈춘 블록을 이대로 저장' + h : '') + (d && sameRig(S.rigs, d.rig) ? ' · 옮긴 뒤 대조 안 된 것을 기기 값으로 저장: ' + d.words : '');
+  };
+  GUARD.done = function (k) { if (MV.diff && sameRig(MV.diff.rig, k)) MV.diff = null; };
   // the block in slot s one slot to the front (d -1) or back (d 1), the neighbour into its slot
   function moveBlock(s, d) {
     var name = S.rigs && S.rigs.loadedName, t = s.n + d, o = S.slots[t - 1], A, B, m;
@@ -2691,6 +2750,32 @@
   ACT.mvsw = function () { var t = el.sh.scrollTop; MV.on = !MV.on; menu(); el.sh.scrollTop = t; };
   ACT.mv = function (t) { if (S.cur) moveBlock(S.cur.s, +t.getAttribute('data-v') < 0 ? -1 : 1); };
   ACT.mvundo = function () { moveUndo(); };
+  // v0.25.1 (M03, M04): 다시 읽기 while a move is kept compares it again once the read of the screen is in, on the same
+  // rig: one value read per block of it (2 at most) and the scene states as read; all as sent lets it go. Nothing kept:
+  // nothing more is read. Another rig read: the move is not on the unit any more (a rig loaded again is as saved)
+  ACT.reload = (function (f) {
+    return function (t, ev) {
+      var d = MV.diff, my = S.ld, r = f(t, ev);
+      if (d && S.ld !== my) mvAgain(d, S.ld, S.lp);
+      return r;
+    };
+  })(ACT.reload);
+  function mvAgain(d, my, lp) {
+    lp.then(function (ok) {
+      var l = [], i;
+      if (!ok || my !== S.ld || MV.diff !== d) return;
+      if (!sameRig(S.rigs, d.rig)) { MV.diff = null; return; }
+      for (i = 0; i < d.blks.length; i++) l.push(mvRead(d.blks[i]));
+      return Promise.all(l).then(function (got) {
+        var c;
+        if (my !== S.ld || MV.diff !== d || !sameRig(S.rigs, d.rig)) return;
+        c = mvCmp(d.blks, got);
+        if (c.ok) MV.diff = null;
+        else d.words = c.bad;
+        say('옮긴 블록 다시 대조: ' + (c.ok ? '맞음' : c.bad));
+      });
+    });
+  }
   // ---- [T3] end
 
   // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)

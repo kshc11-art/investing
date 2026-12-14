@@ -9931,6 +9931,289 @@ def w41_t3(browser, kw):
     ok(not bad and seen, "W41 move no banned word or em dash in the sheet, the menu and the lines (%r)" % bad[:3])
 
 
+def w42_move(browser, kw):
+    """v0.25.1 move (GPT review v0.5.0 M01~M04, the T3 half of G03), behind the menu's switch as w41_t3, with its move
+    (8 Graphic EQ ↑ swaps with 7 Volume, 4 chain PUTs). A value answer that lacks a key the meta describes as writable
+    ({} or only On) stops the move before any write. A move or 다시 넣기 that ends with a value read back different, or a
+    check it could not make (the last FootSwitch read failing), keeps what it compared: the line says 다름 or 확인 못 함,
+    the first 저장 stops (no dialog, no POST), the next asks with it; 다시 읽기 compares again (one GET per moved block)
+    and a match lets 저장 go with the plain question. A normal move still saves on the first press. A preset recall the
+    FootSwitch answers as a number stops a move as a name does. Device check H-43 is what this cannot show."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    CH = "/api/v1/object-properties/Evil/Engine/Patch/Chain"
+    PATCH = "/api/v1/object-properties/Evil/Engine/Patch/"
+    GEQ, VOL = YOU_TYPES.index("Graphic EQ"), YOU_TYPES.index("Volume")
+    seen = []
+
+    def until(page, fn, n=80):
+        for _ in range(n):
+            if fn():
+                return True
+            page.wait_for_timeout(50)
+        return bool(fn())
+
+    def you(**fs):
+        st = dev_you(**fs)
+        st["objs"]["Graphic_EQ"]["props"].update({"On": True, "Gain": 0.7})
+        st["objs"]["Volume"]["props"]["Volume"] = 0.8
+        return st
+
+    def opened(st):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+
+        # the mock as it is, except: st["ignore"] (a test of a block's name and a value PUT body) answers that PUT {}
+        # once without applying it; st["fail_after"] = (n, path) fails, once, the read of path after the n-th
+        # FootSwitch PUT; st["refuse"] (a chain PUT body) answers that chain write 500 once
+        def hook(route):
+            q = route.request
+            path = up.unquote(up.urlsplit(q.url).path)
+            body = json.loads(q.post_data or "{}") if q.method == "PUT" else None
+            ig, rf, fa = st.get("ignore"), st.get("refuse"), st.get("fail_after")
+            if q.method == "PUT" and ig and path.startswith(PATCH) and path != CH and ig(path[len(PATCH):], body):
+                st["ignore"] = None
+                st["log"].append(("PUT", path, q.post_data))
+                route.fulfill(status=200, content_type="application/json", body="{}")
+                return True
+            if q.method == "PUT" and rf and path == CH and rf(body):
+                st["refuse"] = None
+                st["log"].append(("PUT", path, q.post_data))
+                route.fulfill(status=500, content_type="application/json", body='{"desc":"refused"}')
+                return True
+            if q.method == "GET" and fa and path == fa[1] and len(fs_puts(st)) >= fa[0]:
+                st["fail_after"] = None
+                st["log"].append(("GET", path, None))
+                route.abort("failed")
+                return True
+            return None
+        ctx.route(re.compile(r"^http://headrushflexprime\.local/"), lambda r: hook(r) or st["_handle"](r))
+        page = ctx.new_page()
+        errs = []
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept() if st.get("answer", True) else d.dismiss()))
+        page.goto(DEV + "/api/v1")
+        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+        page.wait_for_timeout(150)
+        return ctx, page, errs
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def pn(page):
+        return page.locator("#frr-pn").inner_text() if page.locator("#frr-sh").is_visible() else ""
+
+    def btns(page):
+        return page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-a=mv]')).map(b => b.getAttribute('data-v') + ' ' + b.textContent.trim())" % SH)
+
+    def sheet(page, n):
+        rslot(page, n)
+        try:
+            page.wait_for_selector("#frr-pn [data-k]", timeout=4000)
+        except Exception:
+            pass
+        until(page, lambda: "앞뒤 자리 확인 중" not in pn(page))
+        seen.append(pn(page))
+        return btns(page), pn(page)
+
+    def start(st):
+        """the remote open, the switch on, the block sheet of slot 8"""
+        ctx, page, errs = opened(st)
+        rmenu(page)
+        page.locator("#frr-pn [data-a='mvsw']").click()
+        page.wait_for_timeout(100)
+        rclose(page)
+        sheet(page, 8)
+        return ctx, page, errs
+
+    def move(page, d, word="블록 옮김|블록 옮기기 멈춤|블록 옮기지 않음"):
+        b = page.locator("#frr-pn [data-a='mv'][data-v='%d']" % d)
+        if not b.count():
+            return ""
+        b.click()
+        until(page, lambda: re.search(word, stx(page)), 500)
+        page.wait_for_timeout(150)
+        seen.append(stx(page))
+        return stx(page)
+
+    def press(page, a, answer=True, word=None):
+        """tap [data-a=a] of the bottom bar with the sheet closed; returns (dialogs asked, the status line)"""
+        st["answer"] = answer
+        k = len(st.get("asked", []))
+        rclose(page)
+        page.locator("#frr [data-a='%s']" % a).click()
+        if word:
+            until(page, lambda: re.search(word, stx(page)), 200)
+        page.wait_for_timeout(250)
+        seen.append(stx(page))
+        return st.get("asked", [])[k:], stx(page)
+
+    def blk_gets(st, i):
+        return [x[1][len(PATCH):] for x in st["log"][i:] if x[0] == "GET" and x[1].startswith(PATCH) and x[1] != CH]
+
+    def more(a, b):
+        """the block GETs of a 다시 읽기 (a) beyond those of one with nothing kept (b: the Scene 음량 bar reads its block)"""
+        a = list(a)
+        for x in b:
+            if x in a:
+                a.remove(x)
+        return sorted(a)
+
+    def again(page, st):
+        """다시 읽기 that compares again, then one with nothing kept: (the line, the GETs the compare added)"""
+        i0 = len(st["log"])
+        _, s = press(page, "reload", word="옮긴 블록 다시 대조")
+        g = blk_gets(st, i0)
+        i1 = len(st["log"])
+        press(page, "reload")
+        return s, more(g, blk_gets(st, i1)), [x for x in st["log"][i0:] if x[0] in ("PUT", "POST")]
+
+    # ---------------------------------------------------------------- M01: the value answer is {}: no write at all
+    st = you()
+    ctx, page, errs = start(st)
+    st["blank"] = {"/Evil/Engine/Patch/Graphic_EQ": "{}"}
+    line = move(page, -1)
+    st["blank"] = {}
+    ok(not dev_writes(st) and st["chain"][6:8] == [VOL, GEQ] and any("체인 쓰기 4번" in a for a in st.get("asked", []))
+       and "블록 옮기지 않음: 읽기 · Graphic EQ: 값 On, Gain, MidGain 외 1개 못 읽음 · 옮기지 않음 · 다시 읽기 · 바뀐 것 없음" in line,
+       "W42 move M01: a value answer {} stops the move after the confirm, before any write; the chain is unchanged (%r, %r)" % (dev_writes(st)[:3], line))
+    ok(not errs, "W42 move M01 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- M02: only On in the answer: the first keys missing named
+    st = you()
+    ctx, page, errs = start(st)
+    st["blank"] = {"/Evil/Engine/Patch/Graphic_EQ": '{"On": true}'}
+    line = move(page, -1)
+    st["blank"] = {}
+    ok(not dev_writes(st) and st["chain"][6:8] == [VOL, GEQ] and "블록 옮기지 않음" in line
+       and "Graphic EQ: 값 Gain, MidGain, HiMidGain 못 읽음 · 옮기지 않음 · 다시 읽기" in line and " 외 " not in line,
+       "W42 move M02: an answer with On only stops the move before any write and names the keys missing (%r, %r)" % (dev_writes(st)[:3], line))
+    ok(not errs, "W42 move M02 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- M03: one value not taken: kept, the first 저장 stops
+    st = you()
+    ctx, page, errs = start(st)
+    st["ignore"] = lambda obj, body: obj == "Graphic_EQ" and "Gain" in body
+    line = move(page, -1)
+    ok(st["chain"][6:8] == [GEQ, VOL] and st.get("ignore") is None and "블록 옮김" in line and "값 1개 다름: Graphic EQ Gain 보냄 4.8 dB · 읽음 1.0 dB" in line
+       and "Scene 상태 6개 맞음" in line and "확인 못 함" not in line,
+       "W42 move M03: the value not taken is read back different, the line says 값 1개 다름 (%r)" % line)
+    asked, s1 = press(page, "save")
+    ok(asked == [] and not dev_methods(st) and "저장 안 함 · 옮긴 뒤 대조 안 됨: 값 1개 다름: Graphic EQ Gain" in s1 and "다시 읽기로 대조, 또는 기기 값으로 저장하려면 저장 한 번 더" in s1,
+       "W42 move M03: the first 저장 stops: no dialog, no POST, it names what differs (%r, %r)" % (asked, s1))
+    asked, s2 = press(page, "save", False)
+    ok(len(asked) == 1 and "옮긴 뒤 대조 안 된 것을 기기 값으로 저장: 값 1개 다름: Graphic EQ Gain" in asked[0] and not dev_methods(st),
+       "W42 move M03: the next 저장 asks with it; dismissed, no POST (%r)" % asked)
+    i0 = len(st["log"])
+    _, s5 = press(page, "reload", word="옮긴 블록 다시 대조")
+    asked, s6 = press(page, "save", False)
+    ok("옮긴 블록 다시 대조: 값 1개 다름: Graphic EQ Gain 보냄 4.8 dB · 읽음 1.0 dB" in s5 and len(asked) == 1 and "옮긴 뒤 대조 안 된 것을 기기 값으로 저장" in asked[0]
+       and not dev_methods(st) and not [x for x in st["log"][i0:] if x[0] in ("PUT", "POST")],
+       "W42 move M03: 다시 읽기 that still reads it different keeps it and says so (%r, %r)" % (s5, asked))
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.7
+    s3, g3, w3 = again(page, st)
+    ok("옮긴 블록 다시 대조: 맞음" in s3 and g3 == ["Graphic_EQ", "Volume"] and not w3,
+       "W42 move M03: 다시 읽기 compares again with one GET per moved block, no write, and lets it go (%r, %r, %r)" % (s3, g3, w3))
+    asked, s4 = press(page, "save", True, "저장함|저장 보냄|저장 안 함")
+    ok(len(asked) == 1 and "옮긴 뒤" not in asked[0] and dev_methods(st) == [("saveRig", [])] and "저장함" in s4,
+       "W42 move M03: after the match 저장 asks the plain question and saves once (%r, %r, %r)" % (asked, dev_methods(st), s4))
+    ok(not errs, "W42 move M03 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- M04: the last FootSwitch read fails: 확인 못 함, not 다름
+    st = you()
+    ctx, page, errs = start(st)
+    st["fail_after"] = (len(fs_puts(st)) + 6, FS_URL)
+    line = move(page, -1)
+    ok(st["chain"][6:8] == [GEQ, VOL] and len(fs_puts(st)) == 6 and st.get("fail_after") is None and "블록 옮김" in line and "값 6개 맞음" in line
+       and "Scene 상태 6개 확인 못 함 (FootSwitch 못 읽음)" in line and "다름" not in line,
+       "W42 move M04: the scene states not read back are 확인 못 함, apart from 다름 (%r)" % line)
+    asked, s1 = press(page, "save")
+    ok(asked == [] and not dev_methods(st) and "저장 안 함 · 옮긴 뒤 대조 안 됨: Scene 상태 6개 확인 못 함 (FootSwitch 못 읽음)" in s1,
+       "W42 move M04: the first 저장 stops (%r, %r)" % (asked, s1))
+    s2, g2, w2 = again(page, st)
+    ok("옮긴 블록 다시 대조: 맞음" in s2 and g2 == ["Graphic_EQ", "Volume"] and not w2,
+       "W42 move M04: 다시 읽기 reads the FootSwitch again and the compare matches (%r, %r, %r)" % (s2, g2, w2))
+    asked, s3 = press(page, "save", True, "저장함|저장 보냄|저장 안 함")
+    ok(len(asked) == 1 and "옮긴 뒤" not in asked[0] and dev_methods(st) == [("saveRig", [])],
+       "W42 move M04: then 저장 asks the plain question and saves once (%r, %r)" % (asked, dev_methods(st)))
+    ok(not errs, "W42 move M04 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- everything written back, the read to compare fails
+    st = you()
+    ctx, page, errs = start(st)
+    st["fail_after"] = (len(fs_puts(st)) + 6, CH)
+    line = move(page, -1)
+    ok(st["chain"][6:8] == [GEQ, VOL] and len(fs_puts(st)) == 6 and st.get("fail_after") is None and "블록 옮기기 멈춤: 되읽어 대조 · 다시 읽기 실패" in line
+       and "다시 읽기로 대조" in line and "다시 넣기" not in line,
+       "W42 move: the read that compares fails after every write: stopped there, nothing to put back, 다시 읽기로 대조 (%r)" % line)
+    asked, s1 = press(page, "save")
+    ok(asked == [] and not dev_methods(st) and "저장 안 함 · 옮긴 뒤 대조 안 됨: 되읽어 대조 못 함 (다시 읽기 실패)" in s1,
+       "W42 move: then the first 저장 stops (%r, %r)" % (asked, s1))
+    s2, g2, w2 = again(page, st)
+    asked, s3 = press(page, "save", True, "저장함|저장 보냄|저장 안 함")
+    ok("옮긴 블록 다시 대조: 맞음" in s2 and g2 == ["Graphic_EQ", "Volume"] and not w2 and len(asked) == 1 and "옮긴 뒤" not in asked[0] and dev_methods(st) == [("saveRig", [])],
+       "W42 move: 다시 읽기 compares, then 저장 asks the plain question and saves once (%r, %r, %r)" % (s2, g2, asked))
+    ok(not errs, "W42 move (compare read failed) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- C06: a normal move saves on the first press
+    st = you()
+    ctx, page, errs = start(st)
+    line = move(page, -1)
+    i0 = len(st["log"])
+    press(page, "reload")
+    g0 = blk_gets(st, i0)
+    i1 = len(st["log"])
+    press(page, "reload")
+    g1 = blk_gets(st, i1)
+    ok("블록 옮김" in line and "값 6개 맞음 · Scene 상태 6개 맞음" in line and "다름" not in line and "확인 못 함" not in line and g0 == g1 and "Volume" not in g0,
+       "W42 move C06: a normal move compares all as sent; nothing kept, 다시 읽기 reads no moved block (%r, %r, %r)" % (line, g0, g1))
+    asked, s1 = press(page, "save", True, "저장함|저장 보냄|저장 안 함")
+    ok(len(asked) == 1 and "옮긴 뒤" not in asked[0] and dev_methods(st) == [("saveRig", [])] and "저장함" in s1,
+       "W42 move C06: 저장 asks once and saves (%r, %r, %r)" % (asked, dev_methods(st), s1))
+    ok(not errs, "W42 move C06 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- 다시 넣기 that ends with a value not taken: kept too
+    st = you()
+    ctx, page, errs = start(st)
+    st["refuse"] = lambda body: body == {"ModuleType7": GEQ}
+    line = move(page, -1)
+    ok("블록 옮기기 멈춤" in line and "메뉴의 다시 넣기" in line, "W42 move refused at the 4th step: stopped (%r)" % line)
+    st["ignore"] = lambda obj, body: obj == "Volume" and "Volume" in body
+    rmenu(page)
+    if page.locator("#frr-pn [data-a='mvundo']").count():
+        page.locator("#frr-pn [data-a='mvundo']").click()
+    until(page, lambda: re.search("다시 넣음|다시 넣기 멈춤|다시 넣지 않음", stx(page)), 400)
+    page.wait_for_timeout(150)
+    line = stx(page)
+    seen.append(line)
+    ok("다시 넣음" in line and "값 1개 다름: Volume Volume 보냄" in line and st.get("ignore") is None,
+       "W42 move 다시 넣기: the value not taken is read back different (%r)" % line)
+    asked, s1 = press(page, "save")
+    ok(asked == [] and not dev_methods(st) and "저장 안 함 · 옮긴 뒤 대조 안 됨: 값 1개 다름: Volume Volume" in s1,
+       "W42 move 다시 넣기: the first 저장 stops (%r, %r)" % (asked, s1))
+    ok(not errs, "W42 move 다시 넣기 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- G03: a preset recall answered as a number stops a move
+    st = you(presets={(2, 8): 7})
+    ctx, page, errs = start(st)
+    b, p = btns(page), pn(page)
+    ok(b == [] and "A2 8번 칸에 프리셋 불러오기(7)가 있어 옮기지 않음" in p and not dev_writes(st),
+       "W42 move G03: a preset recall the FootSwitch answers as a number stops a move as a name does (%r, %r)" % (b, p[:200]))
+    ok(not errs, "W42 move G03 page errors: %s" % errs[:3])
+    ctx.close()
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(not bad and seen, "W42 move no banned word or em dash in the sheet and the lines (%r)" % bad[:3])
+
+
 def w41_t4(browser, kw):
     """v0.25.0 T4: the manual's remote page describes the new remote screen (the scene x block grid, 모든 Scene, the
     scene sheet with 기기에서 … 부르기, Scene 음량, copy and swap, the menu's 확인 전 기능 for 블록 옮기기), not the old
