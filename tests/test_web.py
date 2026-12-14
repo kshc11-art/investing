@@ -12891,6 +12891,7 @@ def main():
             w40_gpt4(browser, kw)
             w40_fix(browser, kw)
             w42_find(browser, kw)
+            w42_app(browser, kw)
             w38_gpt3(browser, kw)
             w38_save_review(browser, kw)
             w38_gpt4(browser, kw)
