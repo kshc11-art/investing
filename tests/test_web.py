@@ -10309,7 +10309,8 @@ def w40_home(browser, kw):
     ok(pend.count() == 1 and pend.inner_text().strip() == "먼저 확인할 것 5", "W40 먼저 확인할 것 5 opens the checks (%r)" % pend.all_inner_texts())
     # six task tiles, two columns
     # v0.25.0 '설계 → 리모컨 반영' became '기기에서 현재 Rig 편집' (GPT review v0.4.0 UX)
-    T = [["톤 만들기", "기기에서 현재 Rig 편집", "#tone"], ["연습", "TAB · 곡 구간", "#tab"], ["레슨", "이펙터 · 기타 이론", "#learn"],
+    # v0.25.1 the tile names #tone's design part first: '곡 설계 · 비교 · 파일' (GPT review v0.5.0 UX, w42_find)
+    T = [["톤 만들기", "곡 설계 · 비교 · 파일", "#tone"], ["연습", "TAB · 곡 구간", "#tab"], ["레슨", "이펙터 · 기타 이론", "#learn"],
          ["합주 준비", "음량 · 볼륨 페달", "#rig--LEMON--pedal"], ["가상 기기", "실습용 · 기기 아님", "#dev"], ["문제 해결", "저역 · 증상 · 점검", "#diag"]]
     got = page.evaluate("""() => Array.from(document.querySelectorAll('#view .goals a')).map(a => [(a.querySelector('.gt b') || {}).textContent,
         (a.querySelector('.gt span') || {}).textContent, a.getAttribute('href'), !!a.querySelector('svg')])""")
@@ -10391,7 +10392,8 @@ def w40_home(browser, kw):
     secs = page.evaluate("""() => Array.from(document.querySelectorAll('#view h3.sech')).map(h => { const n = h.nextElementSibling;
         return [h.textContent.trim(), n && n.hasAttribute('data-src') ? n.textContent.trim() : null]; })""")
     # v0.25.0 '기기에 반영' became '기기에서 현재 Rig 편집' (GPT review v0.4.0 UX)
-    ok(secs == [["앱에서 설계", "설계·파일 · 기기에 안 보냄"], ["기기에서 현재 Rig 편집", "실제 기기 · 리모컨에서만"]], "W40 #tone sections and their source lines (%r)" % secs)
+    # v0.25.1 '기기에서 열린 Rig 편집' (GPT review v0.5.0 UX, w42_find)
+    ok(secs == [["앱에서 설계", "설계·파일 · 기기에 안 보냄"], ["기기에서 열린 Rig 편집", "실제 기기 · 리모컨에서만"]], "W40 #tone sections and their source lines (%r)" % secs)
     links = page.evaluate("() => Array.from(document.querySelectorAll('#view ul.setlist a')).map(a => [((a.querySelector('.rn') || {}).textContent || '').trim(), a.getAttribute('href')])")
     ok(links == [["곡 Rig 목록", "#rig"], ["AI 톤", "#ai"], ["원곡과 비교", "#rig--YOU--compare"], ["음량 맞추기", "#rig--YOU--level"], ["기기 입력표 · .rig", "#send"]],
        "W40 #tone design links (%r)" % links)
@@ -10717,7 +10719,8 @@ def w40_remote(browser, kw):
         go(page, "#remote")
         r = ctrls(page, "#view > .card")
         three = [FOUR[0], FOUR[2], FOUR[3]]
-        ok(h == three and t == three and r == [["주소 복사", "button", False]] and page.locator('#view a[href^="x-safari"]').count() == 0,
+        # v0.25.1 '앱 안에서 열었을 때' (and its 주소 복사) only on iPhone/iPad (GPT review v0.5.0 UX, w42_find)
+        ok(h == three and t == three and r == [] and page.locator('#view a[href^="x-safari"]').count() == 0,
            "W40M %s: no Safari로 열기 (home %r, tone %r, remote %r)" % (name, h, t, r))
         ok(not errs, "W40M %s page errors: %s" % (name, errs[:3]))
         ctx.close()
@@ -10757,6 +10760,140 @@ def w40_remote(browser, kw):
     bad = [x for x in newtxt if BAN.search(x)]
     ok(not bad, "W40M no banned word or em dash in the new text (%r)" % [BAN.findall(x) for x in bad])
     ok(not out, "W40M no request leaves the page (%r)" % out[:5])
+
+
+def w42_find(browser, kw):
+    """v0.25.1 (GPT review v0.5.0 UX, DV01): search finds the remote for '리모컨 안됨', '리모콘', '404' and '리모컨 연결'
+    (a 리모컨 task, a synonym, filler words); changelog sections are labelled 변경 이력 and come after other results of
+    the same score; the 톤 만들기 tile and the #tone heading say what they open; #remote's '앱 안에서 열었을 때' card
+    shows on iPhone/iPad only and names no cause for a 404. A stored virtual rig without a valid tempo threw in dvLoad:
+    it is kept aside under 'bad', the built-in rig opens and the trace says so once."""
+    IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    out = []
+
+    def fresh(ua=None):
+        k = dict(kw)
+        if ua:
+            k["user_agent"] = ua
+        c = browser.new_context(**k)
+        p = c.new_page()
+        p.on("request", lambda q: out.append(q.url) if not q.url.startswith(("file:", "data:", "blob:", "about:")) else None)
+        er = []
+        p.on("pageerror", lambda e: er.append(str(e)))
+        # route() catches a view's exception and draws '화면을 그리지 못했습니다' (console.error): counted as an error too
+        p.on("console", lambda m: er.append(m.text) if m.type == "error" else None)
+        p.goto(URL)
+        p.wait_for_timeout(200)
+        return c, p, er
+
+    ctx, page, errs = fresh()
+    go(page, "#find")
+
+    def rows(q):
+        """[label, title, href] of every result row, in screen order"""
+        page.fill("#q", q)
+        page.wait_for_timeout(150)
+        return page.evaluate("""() => Array.from(document.querySelectorAll('#results li a')).map(a => [((a.querySelector('.badge') || {}).textContent || '').trim(),
+            ((a.querySelector('b') || {}).textContent || '').trim(), a.getAttribute('href')])""")
+
+    REM = ["작업", "리모컨", "#remote"]  # v0.25.1 the tool label is 작업 (the user bans the word 바로 in UI text)
+    r = rows("리모컨 안됨")
+    ok(r[:1] == [REM], "W42F '리모컨 안됨' opens the 리모컨 task first (%r)" % r[:2])
+    a, b = rows("리모콘"), rows("리모컨")
+    ok(a and len(a) == len(b) and a[:1] == b[:1] == [REM], "W42F '리모콘' finds what '리모컨' finds, the task first (%d %r / %d %r)" % (len(a), a[:1], len(b), b[:1]))
+    r = rows("404")
+    ok(r[:1] == [REM] and any(x[1] == "4047 SV (LC)" for x in r), "W42F '404' opens the 리모컨 task first, 4047 SV (LC) still listed (%r)" % r[:3])
+    for q in ("리모컨 연결", "볼륨 페달"):
+        r = rows(q)
+        if q == "리모컨 연결":
+            ok(r[:1] == [REM], "W42F '리모컨 연결' opens the 리모컨 task first (%r)" % r[:2])
+        ch = [x for x in r if x[1].startswith("26_CHANGELOG")]
+        ok(r and not r[0][1].startswith("26_CHANGELOG") and r[0][0] != "변경 이력", "W42F '%s': the first result is not the changelog (%r)" % (q, r[:2]))
+        ok(ch and all(x[0] == "변경 이력" for x in ch) and all(x[0] != "변경 이력" for x in r if not x[1].startswith("26_CHANGELOG")),
+           "W42F '%s': changelog rows (%d) and only they carry 변경 이력 (%r)" % (q, len(ch), [x[0] for x in r[:6]]))
+    ok(not BAN.search(" ".join(x[0] for x in rows("지판") + rows("리모컨"))), "W42F no banned word in the result labels")
+    # 2. wording: the 톤 만들기 tile, the #tone heading, #remote off iPhone/iPad
+    go(page, "#home")
+    tl = page.evaluate("() => Array.from(document.querySelectorAll('#view .goals a')).map(a => [(a.querySelector('.gt b') || {}).textContent, (a.querySelector('.gt span') || {}).textContent, a.getAttribute('href')])")
+    ok(tl[:1] == [["톤 만들기", "곡 설계 · 비교 · 파일", "#tone"]], "W42F the 톤 만들기 tile says 곡 설계 · 비교 · 파일 (%r)" % tl[:1])
+    go(page, "#tone")
+    secs = page.evaluate("() => Array.from(document.querySelectorAll('#view h3.sech')).map(h => h.textContent.trim())")
+    ok(secs == ["앱에서 설계", "기기에서 열린 Rig 편집"], "W42F #tone headings (%r)" % secs)
+    go(page, "#remote")
+    vt = page.inner_text("#view")
+    ok("나침반" not in vt and "앱 안에서 열었을 때" not in vt and "스크립트 고장" not in vt, "W42F desktop #remote: no '앱 안에서 열었을 때' card, no compass (%r)" % vt[:160])
+    ok(not errs, "W42F page errors: %s" % errs[:3])
+    ctx.close()
+    c2, p2, e2 = fresh(IOS)
+    go(p2, "#remote")
+    app = p2.locator("#view > .card", has=p2.locator("h3", has_text="앱 안에서 열었을 때"))
+    at = app.inner_text() if app.count() else ""
+    ok(app.count() == 1 and "기기의 404 글자만 보일 수 있음 (404만으로는 원인을 알 수 없음 · 아래 연결이 안 돼요 순서로)" in at and "스크립트 고장" not in at and "나침반" in at,
+       "W42F iPhone #remote: the card says a 404 can show and names no cause (%r)" % at[:220])
+    ok(not BAN.search(at + " ".join(t[1] or "" for t in tl) + " ".join(secs)), "W42F no banned word or em dash in the changed text")
+    ok(not e2, "W42F iPhone page errors: %s" % e2[:3])
+    c2.close()
+    # 3. DV01: YOU's stored virtual rig without tempo
+    ctx, page, errs = fresh()
+
+    def edit_save(rig, cut=True):
+        """take slot 1's block out (when cut) and Save; a screen that did not draw is a failed check, not a 30 s wait"""
+        go(page, "#dev--" + rig)
+        if not page.locator('[data-dv="savemenu"]').count():
+            return
+        if cut:
+            page.locator('[data-dslot="0"]').click()
+            page.locator('[data-dslot="0"]').click()
+            dvc(page, "bdel")
+        dvc(page, "savemenu")
+        dvc(page, "save")
+
+    go(page, "#dev--YOU")
+    name = dv(page)["cur"]["name"]
+    edit_save("YOU")
+    raw = page.evaluate("() => localStorage.getItem('flexrig.dev.v1')")
+    o = json.loads(raw or "{}")
+    you = json.loads(o.get("saved", {}).get("YOU", "{}"))
+    ok(you.get("id") == "YOU" and isinstance(you.get("tempo"), dict), "W42F the page stored YOU with its tempo (%r)" % list(o.get("saved", {}))[:4])
+    you.pop("tempo", None)
+    broken = json.dumps(you, ensure_ascii=False)
+    o["saved"]["YOU"] = broken
+    page.evaluate("v => localStorage.setItem('flexrig.dev.v1', v)", json.dumps(o, ensure_ascii=False))
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#dev--YOU")
+    page.wait_for_timeout(100)
+    ok(not errs and "화면을 그리지 못했습니다" not in page.inner_text("#view"), "W42F a stored rig without tempo opens without an error (%s)" % errs[:2])
+    d = dv(page) if not errs else {"cur": {}, "trace": []}
+    shown = txt(page, '[data-dv="rigname"]')
+    ok(d["cur"].get("id") == "YOU" and d["cur"].get("name") == name and name in shown and isinstance(d["cur"].get("tempo"), dict) and d["cur"].get("slots", [None])[0] is not None,
+       "W42F the device shows YOU's built-in rig (%r, %r)" % (shown, d["cur"].get("tempo")))
+    tr = [t["m"] for t in d["trace"] if "저장된 가상 Rig YOU" in t["m"]]
+    ok(tr == ["저장된 가상 Rig YOU: 형식이 맞지 않아 내장 Rig로 시작 · 저장 자료는 그대로 둠"], "W42F the trace says it once (%r)" % tr)
+    # the page saves again (another rig): the broken text is still there, under 'bad'
+    edit_save("HYSTERIA")
+    o2 = json.loads(page.evaluate("() => localStorage.getItem('flexrig.dev.v1')") or "{}")
+    ok((o2.get("bad") or {}).get("YOU") == broken and "YOU" not in (o2.get("saved") or {}) and "HYSTERIA" in (o2.get("saved") or {}),
+       "W42F after a save the broken YOU text is kept under bad (%r)" % sorted(o2))
+    # other stored shapes: null, not JSON, a JSON string, a rig of another id; no exception, all kept
+    o2["saved"].update({"MOTP": None, "LEMON": "{nope", "ANNIE": json.dumps("str"), "U9": broken})
+    page.evaluate("v => localStorage.setItem('flexrig.dev.v1', v)", json.dumps(o2, ensure_ascii=False))
+    page.reload()
+    page.wait_for_timeout(200)
+    for h in ("#dev--MOTP", "#dev--LEMON", "#dev--ANNIE", "#dev--YOU"):
+        go(page, h)
+    ok(not errs and "화면을 그리지 못했습니다" not in page.inner_text("#view"), "W42F null, broken and foreign stored rigs open without an error (%s)" % errs[:2])
+    d = dv(page) if not errs else {"cur": {}, "trace": []}
+    kept = {t["m"].split(":")[0] for t in d["trace"] if "형식이 맞지 않아" in t["m"]}
+    ok(kept == {"저장된 가상 Rig " + i for i in ("YOU", "MOTP", "LEMON", "ANNIE", "U9")}, "W42F one line for each set-aside rig (%r)" % sorted(kept))
+    edit_save("YOU", cut=False)
+    o3 = json.loads(page.evaluate("() => localStorage.getItem('flexrig.dev.v1')") or "{}")
+    bd = o3.get("bad") or {}
+    ok(bd.get("YOU") == broken and bd.get("U9") == broken and "MOTP" in bd and bd["MOTP"] is None and bd.get("LEMON") == "{nope" and "HYSTERIA" in (o3.get("saved") or {}),
+       "W42F every set-aside text is written back under bad (%r)" % sorted(bd))
+    ok(not out, "W42F no request leaves the page (%r)" % out[:5])
+    ctx.close()
 
 
 def w40_gpt4(browser, kw):
@@ -11156,7 +11293,8 @@ def w40_gpt4(browser, kw):
     # 톤 만들기: the tile and the hub
     go(page, "#home")
     tl = page.evaluate("() => Array.from(document.querySelectorAll('#view .goals a')).map(a => [(a.querySelector('.gt b') || {}).textContent, (a.querySelector('.gt span') || {}).textContent])")
-    ok(tl[:1] == [["톤 만들기", "기기에서 현재 Rig 편집"]], "W40G the 톤 만들기 tile says 기기에서 현재 Rig 편집 (%r)" % tl[:1])
+    # v0.25.1 '곡 설계 · 비교 · 파일' (GPT review v0.5.0 UX, w42_find)
+    ok(tl[:1] == [["톤 만들기", "곡 설계 · 비교 · 파일"]], "W40G the 톤 만들기 tile says 곡 설계 · 비교 · 파일 (%r)" % tl[:1])
     card = page.locator("#view section[aria-labelledby=real-t]")
     hint = page.evaluate("() => Array.from(document.querySelectorAll('#view section[aria-labelledby=real-t] p')).map(p => p.textContent.trim()).filter(t => /나침반/.test(t))")
     ok(len(hint) == 1 and page.locator("#view section[aria-labelledby=real-t] p", has_text="나침반").first.is_visible(), "W40G iPhone: the compass line in sight on home (%r)" % hint)
@@ -11184,8 +11322,9 @@ def w40_gpt4(browser, kw):
     go(page, "#tone")
     tt = page.inner_text("#view")
     secs = page.evaluate("() => Array.from(document.querySelectorAll('#view h3.sech')).map(h => h.textContent.trim())")
-    ok(secs == ["앱에서 설계", "기기에서 현재 Rig 편집"] and "앱에서 기기로 자동 전송 없음" in tt and "리모컨 반영" not in tt and "반영은" not in tt,
-       "W40G #tone: 기기에서 현재 Rig 편집 and the app sends nothing (%r)" % secs)
+    # v0.25.1 '기기에서 열린 Rig 편집' (GPT review v0.5.0 UX, w42_find)
+    ok(secs == ["앱에서 설계", "기기에서 열린 Rig 편집"] and "앱에서 기기로 자동 전송 없음" in tt and "리모컨 반영" not in tt and "반영은" not in tt,
+       "W40G #tone: 기기에서 열린 Rig 편집 and the app sends nothing (%r)" % secs)
     ok(page.locator("#view details.remhelp").count() == 1 and len(page.evaluate("() => Array.from(document.querySelectorAll('#view p')).filter(p => /나침반/.test(p.textContent))")) == 1,
        "W40G iPhone #tone: the same fold and the compass line")
     newtxt += [tt]
