@@ -5084,7 +5084,8 @@ def w37_gpt(browser, kw):
     page.fill("#tcb0", "60")
     page.dispatch_event("#tcb0", "change")
     try:
-        page.wait_for_function("() => /anti\\.wav/.test((document.getElementById('tcmsg') || {}).textContent || '')", timeout=15000)
+        # v0.25.1: wait for this message itself (the earlier line also named anti.wav, so under load the check read it)
+        page.wait_for_function("() => /시작 시각이 파일 길이를 넘음/.test((document.getElementById('tcmsg') || {}).textContent || '')", timeout=15000)
     except Exception:
         pass
     ok("시작 시각이 파일 길이를 넘음" in page.inner_text("#tcmsg"), "W37 A03 start 60 s on an 8 s WAV: %r" % page.inner_text("#tcmsg"))
