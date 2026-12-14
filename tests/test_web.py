@@ -9125,7 +9125,8 @@ def w41_t2(browser, kw):
        "W41 T2 3 Palace OD (on in A3 only, before the amp) and 9 BBD Delay (no dB key) are not the knob (%r)" % k.get("text"))
     n0 = len(st["log"])
     tap(page, 1)
-    until(page, lambda: gput(st) and page.evaluate(KNOB, "now")["val"] == "+2.0 dB" and any(x[0] == "GET" and x[1].endswith(GEQ) for x in st["log"][n0 + 2:]))
+    # v0.25.1 the block and the chain are read before the write: the read-back GET comes after FootSwitch, block, Chain, Rigs, PUT
+    until(page, lambda: gput(st) and page.evaluate(KNOB, "now")["val"] == "+2.0 dB" and any(x[0] == "GET" and x[1].endswith(GEQ) for x in st["log"][n0 + 4:]))
     page.wait_for_timeout(300)
     log = st["log"][n0:]
     wr = [x for x in log if x[0] in ("PUT", "POST")]
@@ -9345,6 +9346,230 @@ def w41_t2(browser, kw):
        "add a Graphic EQ after the cab on the unit (%r)" % [(r, s, whys.get((r, s)), wtxt.get((r, s))) for r in ("LEMON", "LEMON-DT") for s in ("A1", "A2", "A3")][:2])
     bad = [x for x in seen if BAN.search(x) or LOUD.search(x)]
     ok(seen and not bad, "W41 T2 no banned word, em dash or loudness claim in the knob lines (%r)" % bad[:3])
+
+
+def w42_gain(browser, kw):
+    """v0.25.1 gain (GPT review v0.5.0 C04, G01~G04) on the YOU-shaped mock (A3 knob 8 Graphic EQ Gain, +1.0 dB, grid
+    0.1). a) +1 reads the FootSwitch, the block and the chain side by side, then the rig (gate), then one PUT of Gain alone
+    (+2.0 dB). b) Gain moved on the unit after the screen was read: nothing sent (3 GETs, no PUT), the knob shows the device
+    value and '기기 값이 +6.0 dB로 바뀌어 있음', the next +1 steps from it (+7.0 dB). c) two quick taps send the last value
+    once; a tap after the read-back and a tap while the PUT is still on the way go out: the remote's own writes are not a
+    change on the unit. d) a Gain grid of 3 dB: no knob (1 dB is no whole number of steps), why 'unit' and '눈금 3 dB'.
+    e) a preset recall read as a number (Scene1Slot8Preset 7): nothing sent. f) the chain's Routing 'SPS-1': nothing sent,
+    '직렬 S가 아님 (SPS-1)'. g) the chain not read, another block in the slot, the block's value not read: nothing sent,
+    each says why. Whether the unit's Graphic EQ step and Routing look like this is device check H-41 / H-42."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    P = "/api/v1/object-properties/Evil/"
+    GEQ, CH, RIGS = P + "Engine/Patch/Graphic_EQ", P + "Engine/Patch/Chain", P + "API/Rigs"
+    db = lambda d: (d + 12) / 24.0  # the mock's Graphic EQ Gain: -12~12 dB, linear, grid 0.1
+    seen = []
+
+    def until(page, fn, n=100):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def opened(st):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        out, errs = [], []
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
+        page.goto(DEV + "/api/v1")
+        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        try:
+            page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+        except Exception:
+            pass
+        return ctx, page, errs, out
+
+    KNOB = """() => { const r = %s, b = r && r.querySelector("[data-gain][data-gw='now']"); if (!b) return null;
+      const k = b.querySelector('[data-gs]'), why = b.querySelector('[data-why]'), o = b.querySelector('[data-gv]');
+      return {slot: k ? +k.getAttribute('data-gs') : null, key: k ? k.getAttribute('data-gk') : null, val: o ? o.textContent.trim() : null,
+        why: why ? why.getAttribute('data-why') : null, wait: !!b.querySelector('[data-wait]'),
+        text: Array.from(b.querySelectorAll('output, p')).map(e => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | '),
+        btn: b.querySelectorAll("[data-a='gain']").length}; }""" % SH
+
+    def kn(page):
+        return page.evaluate(KNOB) or {}
+
+    def knob(page, fn=None):
+        until(page, lambda: (lambda o: o and not o["wait"] and (o["slot"] or o["why"]) and (fn is None or fn(o)))(kn(page)))
+        o = kn(page)
+        seen.append(o.get("text", ""))
+        return o
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def gput(st, n=0):
+        return [json.loads(x[2]) for x in st["log"][n:] if x[0] == "PUT" and x[1] == GEQ]
+
+    def tap(page, d=1):
+        b = page.locator("#frr [data-gw='now'] [data-a='gain'][data-v='%d']" % d)
+        if b.count():
+            b.first.click(timeout=2000)
+        return b.count()
+
+    def settled(page, st, n, val):
+        """the PUTs since log index n are out, read back (the knob no longer says 보내는 중) and it shows val"""
+        until(page, lambda: gput(st, n) and (lambda o: o.get("val") == val and "보내는 중" not in o.get("text", ""))(kn(page)), 120)
+        page.wait_for_timeout(300)
+        return knob(page)
+
+    def gain(st):
+        return st["objs"]["Graphic_EQ"]["props"]["Gain"]
+
+    def close(ctx, errs, out, what):
+        ok(not errs and not out, "W42 gain %s: page errors, requests off the device: %s %r" % (what, errs[:3], out[:3]))
+        ctx.close()
+
+    # ---------------------------------------------------------------- a) one +1: FootSwitch, block, chain, rig, one PUT (C04)
+    st = dev_you()
+    ctx, page, errs, out = opened(st)
+    k = knob(page)
+    ok(k.get("slot") == 8 and k.get("key") == "Gain" and k.get("val") == "+1.0 dB" and k.get("btn") == 2,
+       "W42 gain the A3 knob is 8 Graphic EQ Gain at +1.0 dB with −1 / +1 (%r)" % k)
+    n0 = len(st["log"])
+    tap(page)
+    k = settled(page, st, n0, "+2.0 dB")
+    log = st["log"][n0:]
+    pi = [i for i, x in enumerate(log) if x[0] == "PUT"]
+    pre = [x[1] for x in log[:pi[0]]] if pi else []
+    ok(gput(st, n0) and list(gput(st, n0)[0]) == ["Gain"] and [round(x["Gain"], 6) for x in gput(st, n0)] == [round(db(2), 6)]
+       and len([x for x in log if x[0] in ("PUT", "POST")]) == 1 and sorted(pre[:3]) == sorted([FS_URL, GEQ, CH]) and pre[3:] == [RIGS]
+       and k.get("val") == "+2.0 dB" and abs(gain(st) - db(2)) < 1e-6,
+       "W42 gain a) +1: the FootSwitch, the block and the chain read side by side, then the rig, then one PUT of Gain +2.0 dB (%r, %r)" % (pre, gput(st, n0)))
+    close(ctx, errs, out, "a")
+
+    # ---------------------------------------------------------------- b) Gain moved on the unit (G02)
+    st = dev_you()
+    ctx, page, errs, out = opened(st)
+    knob(page)
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.75
+    n0 = len(st["log"])
+    tap(page)
+    until(page, lambda: "바뀌어 있음" in kn(page).get("text", "") or gput(st, n0), 120)
+    page.wait_for_timeout(500)
+    k = knob(page)
+    gets = sorted(x[1] for x in st["log"][n0:])
+    ok(not gput(st, n0) and abs(gain(st) - 0.75) < 1e-6 and k.get("val") == "+6.0 dB" and "기기 값이 +6.0 dB로 바뀌어 있음" in k.get("text", "")
+       and "다시 누르면 이 값에서" in k.get("text", "") and "바뀌어 있음" in stx(page) and gets == sorted([FS_URL, GEQ, CH])
+       and all(x[0] == "GET" for x in st["log"][n0:]),
+       "W42 gain b) Gain moved to +6.0 dB on the unit: no PUT, 3 GETs, the knob shows +6.0 dB and why (%r, %r, %r)" % (gput(st, n0), k, gets))
+    n1 = len(st["log"])
+    tap(page)
+    k = settled(page, st, n1, "+7.0 dB")
+    ok([round(x["Gain"], 6) for x in gput(st, n1)] == [round(db(7), 6)] and abs(gain(st) - db(7)) < 1e-6 and k.get("val") == "+7.0 dB" and "바뀌어" not in k.get("text", ""),
+       "W42 gain b) the next +1 steps from the device value: one PUT, read back +7.0 dB (%r, %r)" % (gput(st, n1), k))
+    close(ctx, errs, out, "b")
+
+    # ---------------------------------------------------------------- c) the remote's own writes are not a change on the unit
+    st = dev_you()
+    ctx, page, errs, out = opened(st)
+    knob(page)
+    n0 = len(st["log"])
+    page.evaluate("() => { const b = %s.querySelector(\"[data-gw='now'] [data-a='gain'][data-v='1']\"); for (let i = 0; b && i < 2; i++) b.click(); }" % SH)
+    k = settled(page, st, n0, "+3.0 dB")
+    ok([round(x["Gain"], 6) for x in gput(st, n0)] == [round(db(3), 6)] and k.get("val") == "+3.0 dB", "W42 gain c) two quick taps: one PUT of +3.0 dB (%r)" % gput(st, n0))
+    n1 = len(st["log"])
+    tap(page)
+    k = settled(page, st, n1, "+4.0 dB")
+    ok([round(x["Gain"], 6) for x in gput(st, n1)] == [round(db(4), 6)] and "안 보냄" not in k.get("text", "") and "안 보냄" not in stx(page),
+       "W42 gain c) a third tap after the read-back: one PUT of +4.0 dB, no refusal (%r, %r)" % (gput(st, n1), k.get("text")))
+    # a tap while the PUT of the tap before is on the way: checked once that PUT is answered, the device holds the value the
+    # remote sent, not the run's first value, and the tap goes out
+    n2 = len(st["log"])
+    st["hold_put"] = True
+    tap(page)
+    until(page, lambda: st.get("held"))
+    held = st.pop("held", [])
+    st["hold_put"] = False
+    tap(page)
+    page.wait_for_timeout(600)
+    for r in held:
+        st["objs"]["Graphic_EQ"]["props"].update(json.loads(r.request.post_data or "{}"))
+        r.fulfill(status=200, content_type="application/json", body="{}")
+    until(page, lambda: len(gput(st, n2)) >= 2 and (lambda o: o.get("val") == "+6.0 dB" and "보내는 중" not in o.get("text", ""))(kn(page)), 120)
+    page.wait_for_timeout(300)
+    k = knob(page)
+    ok(len(held) == 1 and [round(x["Gain"], 6) for x in gput(st, n2)] == [round(db(5), 6), round(db(6), 6)] and abs(gain(st) - db(6)) < 1e-6
+       and k.get("val") == "+6.0 dB" and "안 보냄" not in stx(page),
+       "W42 gain c) a tap while the PUT before it is on the way goes out after it: +5.0 then +6.0 dB, no refusal (%r, %r)" % (gput(st, n2), k.get("text")))
+    close(ctx, errs, out, "c")
+
+    # ---------------------------------------------------------------- d) a grid of 3 dB: no knob (G01)
+    st = dev_you()
+    st["objs"]["Graphic_EQ"]["meta"]["properties"]["Gain"]["x-options"]["grid"] = 3
+    ctx, page, errs, out = opened(st)
+    k = knob(page)
+    tap(page)
+    page.wait_for_timeout(700)
+    ok(k.get("why") == "unit" and not k.get("btn") and "8 Graphic EQ · Gain 눈금 3 dB라 ±1 dB 없음" in k.get("text", "") and " · " in k.get("text", "").split("없음", 1)[-1]
+       and not gput(st) and not dev_writes(st),
+       "W42 gain d) Gain on a 3 dB grid: no −1 / +1, why unit '눈금 3 dB', what to do, no PUT (%r, %r)" % (k, gput(st)))
+    close(ctx, errs, out, "d")
+
+    # ---------------------------------------------------------------- e) a preset recall read as a number (G03)
+    st = dev_you()
+    ctx, page, errs, out = opened(st)
+    knob(page)
+    st["fs"]["props"]["Scene1Slot8Preset"] = 7
+    n0 = len(st["log"])
+    tap(page)
+    until(page, lambda: "안 보냄" in stx(page) or gput(st, n0), 120)
+    page.wait_for_timeout(500)
+    k = knob(page)
+    ok(not gput(st, n0) and "안 보냄" in stx(page) and "프리셋" in stx(page) and k.get("why") == "preset" and "프리셋" in k.get("text", ""),
+       "W42 gain e) Scene1Slot8Preset 7 on the unit: no PUT, why (프리셋), the knob takes that read (%r, %r)" % (stx(page)[:120], k))
+    close(ctx, errs, out, "e")
+
+    # ---------------------------------------------------------------- f) a chain Routing other than S (G04)
+    st = dev_you()
+    ctx, page, errs, out = opened(st)
+    knob(page)
+    props = dict(("ModuleType%d" % (i + 1), v) for i, v in enumerate(st["chain"]))
+    props["Routing"] = "SPS-1"
+    st.setdefault("blank", {})["/Evil/Engine/Patch/Chain"] = json.dumps(props)
+    n0 = len(st["log"])
+    tap(page)
+    until(page, lambda: "안 보냄" in stx(page) or gput(st, n0), 120)
+    page.wait_for_timeout(500)
+    k = knob(page)
+    ok(not gput(st, n0) and "직렬 S가 아님 (SPS-1)" in k.get("text", "") and "Scene 음량은 직렬 경로에서만" in k.get("text", "") and "직렬 S가 아님 (SPS-1)" in stx(page),
+       "W42 gain f) Routing SPS-1: no PUT, the knob and the line say why (%r, %r)" % (gput(st, n0), k.get("text")))
+    close(ctx, errs, out, "f")
+
+    # ---------------------------------------------------------------- g) the chain not read, another block in the slot, no value
+    other = YOU_TYPES.index("BBD Delay")
+    for what, change, word in [("chain not read", lambda st: st.update(fail_get=r"^/Evil/Engine/Patch/Chain$"), "경로를 못 읽음"),
+                               ("another block in slot 8", lambda st: st["chain"].__setitem__(7, other), "칸의 블록이 바뀜"),
+                               ("no value", lambda st: st.setdefault("blank", {}).__setitem__("/Evil/Engine/Patch/Graphic_EQ", "{}"), "값을 못 읽음")]:
+        st = dev_you()
+        ctx, page, errs, out = opened(st)
+        knob(page)
+        change(st)
+        n0 = len(st["log"])
+        tap(page)
+        until(page, lambda: "안 보냄" in stx(page) or gput(st, n0), 120)
+        page.wait_for_timeout(500)
+        seen.append(stx(page))
+        ok(not gput(st, n0) and not dev_writes(st) and ("안 보냄 · " + word) in stx(page),
+           "W42 gain g) %s: no PUT, the line says '%s' (%r)" % (what, word, stx(page)[:140]))
+        close(ctx, errs, out, "g " + what)
+
+    bad = [x for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W42 gain no banned word or em dash in the knob lines (%r)" % bad[:3])
 
 
 def w41_t3(browser, kw):

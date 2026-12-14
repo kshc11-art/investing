@@ -1873,18 +1873,30 @@
   function gainAmp(t) { return GAMP.test(t || '') || GFILE.test(t || ''); }
   // G.rd: values read for a knob (path: {ld, r, stale: its block sheet was open}), G.fly / G.bad: reads on the way /
   // failed (path|m meta, path|v values: the read number of the screen), G.want: the value of the last tap per key until
-  // it is read back (path|key: {n, s, k, m, v, o, rig}), G.msg: a word for scene n's knob ({t, ld}: 범위 끝, 읽은 값 다름)
+  // it is read back (path|key: {n, s, k, m, v, o, rig, base, own}: base the value the first tap of this run of taps
+  // stepped from, own the values this run sent; a run starts when no entry of the key is waiting), G.msg: a word for
+  // scene n's knob ({t, ld}: 범위 끝, 읽은 값 다름, 안 보냄)
   var G = { rd: {}, fly: {}, bad: {}, want: {}, msg: {} };
-  function gainDb(m) {
+  // a key in dB on a linear curve with a step and a range
+  function gainLin(m) {
     var g = +xo(m).grid || 0, L = m && lo(m), H = m && hi(m);
     return !!m && kind(m) === 'num' && /^db$/i.test(unit(m)) && algo(m) === 0 && g > 0 && L !== null && H !== null && L < H;
   }
+  // ... whose step makes 1 dB in a whole number of steps (v0.25.1, GPT review v0.5.0 G01: a 3 dB grid would send 3 dB
+  // for +1); the unit's Graphic EQ step is device check H-41 / H-42
+  function gainDb(m) { var g = +xo(m).grid || 0; return gainLin(m) && g <= 1 && Math.abs(1 / g - Math.round(1 / g)) < 1e-6; }
   function gainKey(meta) {
     for (var i = 0; meta && i < GK.length; i++) if (meta[GK[i]] && gainDb(meta[GK[i]])) return GK[i];
     return null;
   }
-  // a scene that recalls a preset in this slot (the same reading as the scene sheet's 불러올 프리셋)
-  function gainRecall(n, slot) { var p = S.fs['Scene' + n + 'Slot' + slot + 'Preset']; return typeof p === 'string' && !!p && !/^no preset$/i.test(p); }
+  // the first key of GK in dB whose step does not make 1 dB (the reason when a block has no other)
+  function gainOff(meta) {
+    for (var i = 0; meta && i < GK.length; i++) if (meta[GK[i]] && gainLin(meta[GK[i]]) && !gainDb(meta[GK[i]])) return GK[i];
+    return null;
+  }
+  // a scene that recalls a preset in this slot: read as [T1]'s presetOf does (any value but none, '' or No Preset; the
+  // value's shape on the unit, text or number, is device check H-41)
+  function gainRecall(n, slot) { return !!presetOf(S.fs, n, slot); }
   // a read for a knob, once per read of the screen: the block's meta (kept in S.meta, as a block sheet keeps it) or values
   function gainGet(s, w) {
     var id = s.path + '|' + w, ld = S.ld;
@@ -1957,7 +1969,7 @@
       }
       m = gainMeta(s);
       if (m === null) wait = true;
-      near.push({ s: s, kp: kp, pr: pr, m: m, k: m ? gainKey(m) : null });
+      near.push({ s: s, kp: kp, pr: pr, m: m, k: m ? gainKey(m) : null, off: m ? gainOff(m) : null });
     }
     if (wait) return { wait: true, n: n, x: x };
     for (i = 0; i < near.length; i++) {
@@ -1980,6 +1992,10 @@
       if (b.k && b.pr.length) return gainNo('preset', x, b.s.n + ' ' + b.s.name + ' · ' + b.pr.join('·') + '에서 프리셋을 불러와 값이 덮임', '기기에서 그 프리셋 불러오기를 끄면 나옴');
     }
     for (i = 0; i < near.length; i++) if (near[i].m === false) return gainNo('read', x, near[i].s.n + ' ' + near[i].s.name + ' 값을 못 읽음', '다시 읽기');
+    for (i = 0; i < near.length; i++) {
+      b = near[i];
+      if (!b.k && b.off) return gainNo('unit', x, b.s.n + ' ' + b.s.name + ' · ' + b.off + ' 눈금 ' + String(+xo(b.m[b.off]).grid) + ' dB라 ±1 dB 없음', g);
+    }
     if (near.length) return gainNo('unit', x, near[0].s.n + ' ' + near[0].s.name + ' · dB 값 없음', g);
     return gainNo('none', x, x.short + '에서만 켜진 블록 없음' + (pre || vol ? ' (' + (pre ? '앰프와 그 앞' : '') + (pre && vol ? ', ' : '') + (vol ? 'Volume' : '') + '은 뺌)' : ''), g);
   }
@@ -1988,21 +2004,24 @@
   function gainMsg(n) { var m = G.msg[n]; return m && m.ld === S.ld ? m.t : ''; }
   // ±1 dB from the value shown (the last tap's value until it is read back), on the device grid, stopped at the range
   // ends (a step cut short there says '범위 끝까지 +0.5 dB'). The value waits GTAP ms for more taps (rapid taps send the
-  // last one), the FootSwitch is read again (gainGo: the block must still be on in that scene only), then it goes out as
+  // last one), the FootSwitch, the block and the chain are read again (gainGo: the block still on in that scene only and
+  // in its slot, a serial path, the value not moved on the unit), then it goes out as
   // a block value does: the key's S.q entry, pump (one request per key in flight, the newest wins), gate (a rig read, a
   // TST rig), and the read-back that 저장 waits for; the knob reads the block once more and shows that
   function gainStep(n, dir) {
-    var p = gainPick(n), s, k, m, id, w, g, L, H, d0, d, v, o, want, end;
+    var p = gainPick(n), s, k, m, id, w, g, L, H, d0, d, v, o, want, end, run;
     if (!p || !p.ok || !canWrite() || S.busy) return;
     s = p.s;
     k = p.k;
     m = p.m;
     id = s.path + '|' + k;
     w = G.want[id];
+    // a run of taps goes on while a value of the key waits (or is being read back) on this rig; else it starts here
+    run = !!w && sameRig(w.rig, S.rigs) && !!w.own;
     g = +xo(m).grid;
     L = lo(m);
     H = hi(m);
-    d0 = toDisp(m, w && sameRig(w.rig, S.rigs) ? w.v : p.v);
+    d0 = toDisp(m, run ? w.v : p.v);
     if (d0 === null) return;
     d0 = gainGrid(d0, g);
     want = gainGrid(d0 + dir, g);
@@ -2021,10 +2040,12 @@
     o.ld = S.ld;
     o.n = s.n;
     // a watch still waiting for this key's value goes on with the new one; one already reading the block does not
-    G.want[id] = { id: id, n: n, x: p.x, s: s, k: k, m: m, v: v, o: o, rig: o.rig, end: end, watch: w && w.watch === 'poll' ? 'poll' : '' };
+    G.want[id] = { id: id, n: n, x: p.x, s: s, k: k, m: m, v: v, o: o, rig: o.rig, end: end, watch: w && w.watch === 'poll' ? 'poll' : '',
+      base: run ? w.base : p.v, own: run ? w.own : [] };
     delete G.msg[n];
     if (S.cur && S.cur.s.path === s.path) showVal(k, v);
-    // o.timer held (the wait, then -1 while the FootSwitch is read): pump does not send it on its own, 저장 waits for it
+    // o.timer held (the wait, then -1 while the FootSwitch, the block and the chain are read): pump does not send it on
+    // its own, 저장 waits for it
     if (o.timer !== -1) {
       if (o.timer) clearTimeout(o.timer);
       o.timer = setTimeout(function () { gainGo(id); }, GTAP);
@@ -2032,26 +2053,35 @@
     gainPaint();
     gainWatch(id);
   }
-  // the tapped value of key id goes out (pump) once a FootSwitch read shows its block still on in that scene only; else
-  // nothing is sent, the line says why and the screen takes that FootSwitch read (the grid and the knob follow it)
+  // the tapped value of key id goes out (pump) once three reads side by side (v0.25.1, GPT review v0.5.0 G02, G04) show
+  // the chain's Routing serial S with the block still in its slot (gainPath), the FootSwitch with the block still on in
+  // that scene only (gainStill), and the block's value of the key still the run's base or a value the run sent
+  // (gainSame); else nothing is sent, the line says why, the screen takes that FootSwitch read (the grid and the knob
+  // follow it) and the knob takes the block's values as read (a tap steps from them). No device lock holds between
+  // these reads and the write (the API has none)
   function gainGo(id) {
-    var w = G.want[id], o = w && w.o, ld = S.ld;
+    var w = G.want[id], o = w && w.o, ld = S.ld, rd = function (p) { return api.get(p).then(null, function () { return null; }); };
     if (!w || S.q[id] !== o || o.gone) { if (o && o.timer !== -1) o.timer = 0; return; }
     if (o.busy || o.gating) { o.timer = setTimeout(function () { gainGo(id); }, 50); return; }
     o.timer = -1;
-    api.get(FS).then(null, function () { return null; }).then(function (fs) {
-      var why;
+    Promise.all([rd(FS), rd(w.s.path), rd('/Evil/Engine/Patch/Chain')]).then(function (a) {
+      var fs = a[0], r = a[1], why;
       o.timer = 0;
       if (o.gone || S.q[id] !== o) return;
       w = G.want[id] || w;
-      if (!(why = gainStill(fs, w))) return pump(w.s, w.k, o);
+      if (!(why = gainPath(a[2], w) || gainStill(fs, w) || gainSame(r, w))) {
+        if (o.next !== null && w.own) w.own.push(o.next);
+        return pump(w.s, w.k, o);
+      }
       // a value not sent: a 저장 waiting does not go after it (as wrote); a value of the key sent before is read back
-      // (pump), and the knob reads the block again
+      // (pump); the knob shows the block's values as read here (no second read), or reads the block again when that
+      // read had no value of the key
       o.next = null;
       if (o.sent === null) o.rel = false;
       S.wf++;
       delete G.want[id];
-      delete G.rd[w.s.path];
+      if (ld === S.ld && r && typeof r === 'object' && num(r[w.k]) !== null) G.rd[w.s.path] = { ld: ld, r: r };
+      else delete G.rd[w.s.path];
       pump(w.s, w.k, o);
       if (fs && typeof fs === 'object' && ld === S.ld) {
         S.fs = fs;
@@ -2066,7 +2096,7 @@
   }
   // why the block of a tapped value is no longer the knob of scene w.n in this FootSwitch read ('' it still is)
   function gainStill(fs, w) {
-    var s = w.s, c, i, y, m, pr;
+    var s = w.s, c, i, y, m;
     if (!fs || typeof fs !== 'object') return 'FootSwitch를 못 읽음 · 다시 읽기';
     c = scenesOf(fs, S.slots);
     if (!c || !c.ok || !sceneBy(w.n, c)) return 'Scene 칸 대응 확인 못 함 · 다시 읽기';
@@ -2075,10 +2105,27 @@
       if (y.two) return y.short + ' 두 상태 Scene';
       m = fs['Scene' + y.n + '_' + (s.n - 1 + c.base) + '_Mode'];
       if (y.n === w.n ? m !== 1 : m !== 2) return s.n + ' ' + s.name + ' · ' + y.short + (y.n !== w.n && m === 1 ? '에서도 켬' : '에서 ' + modeName(m));
-      pr = fs['Scene' + y.n + 'Slot' + s.n + 'Preset'];
-      if (typeof pr === 'string' && pr && !/^no preset$/i.test(pr)) return s.n + ' ' + s.name + ' · ' + y.short + '에서 프리셋을 불러옴';
+      if (presetOf(fs, y.n, s.n)) return s.n + ' ' + s.name + ' · ' + y.short + '에서 프리셋을 불러옴';
     }
     return '';
+  }
+  // why the chain as read now does not take the tapped value ('' it does): not read, a Routing other than serial S (what
+  // 'after the last amp or cab' means on a parallel path is device check H-42), or another block in the slot
+  function gainPath(c, w) {
+    var t;
+    if (!c || typeof c !== 'object') return '경로를 못 읽음 · 다시 읽기';
+    if (c.Routing !== 'S') return '경로(Routing)가 직렬 S가 아님 (' + (c.Routing == null ? '값 없음' : String(c.Routing)) + ') · Scene 음량은 직렬 경로에서만';
+    t = slotsOf(c)[w.s.n - 1];
+    return t && t.path === w.s.path ? '' : '칸의 블록이 바뀜 · 다시 읽기';
+  }
+  // why the block's value of the key as read now does not take the tapped value ('' it does): not read, or moved on the
+  // unit (neither the run's base nor a value the run sent, in the key's unit within half its step)
+  function gainSame(r, w) {
+    var v = r && typeof r === 'object' ? r[w.k] : undefined, i, own = w.own || [];
+    if (num(v) === null) return '값을 못 읽음 · 다시 읽기';
+    if (w.base !== undefined && near(w.m, w.base, v)) return '';
+    for (i = 0; i < own.length; i++) if (near(w.m, own[i], v)) return '';
+    return '기기 값이 ' + gainText(w.m, v) + '로 바뀌어 있음 · 다시 누르면 이 값에서';
   }
   function gainGrid(d, g) { return parseFloat((Math.round(d / g) * g).toFixed(6)); }
   // after the last value of a key is out (or dropped: 닫기, another rig, a moved block), read the block: the knob shows
