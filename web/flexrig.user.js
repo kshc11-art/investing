@@ -2264,7 +2264,9 @@
   function gainPath(c, w) {
     var t;
     if (!c || typeof c !== 'object') return '경로를 못 읽음 · 다시 읽기';
-    if (c.Routing !== 'S') return '경로(Routing)가 직렬 S가 아님 (' + (c.Routing == null ? '값 없음' : String(c.Routing)) + ') · Scene 음량은 직렬 경로에서만';
+    // v0.25.1 review: a chain answer without Routing (the unit's answer is not yet seen, H-42) is not taken as a parallel
+    // path; a Routing that is there and is not S is (G04)
+    if (c.Routing != null && c.Routing !== 'S') return '경로(Routing)가 직렬 S가 아님 (' + String(c.Routing) + ') · Scene 음량은 직렬 경로에서만';
     t = slotsOf(c)[w.s.n - 1];
     return t && t.path === w.s.path ? '' : '칸의 블록이 바뀜 · 다시 읽기';
   }

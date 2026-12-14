@@ -5554,11 +5554,12 @@
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
     ['실기 체크', '#diag--checks', '실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
-    ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 안 열림 안됨 안돼 안되 기기 Rig 편집 Wi-Fi 주소'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
+    ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 안 열림 기기 Rig 편집 Wi-Fi 주소', '404 Userscripts'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
     ['6번 현 저역', '#diag--string6', '6번 현 저역 붕붕 진단']];
   function buildIndex() {
-    // a tool's own words, each whole (lw): a whole word there counts as much as its name, so '404' opens the remote task, not 4047 SV
-    var idx = STOOLS.map(function (x) { return { t: 'tool', title: x[0], text: x[2], go: x[1], lw: ' ' + x[2].toLowerCase().split(/\s+/).join(' ') + ' ' }; });
+    // a tool's key words (lw, the 4th item), each whole: such a word counts as much as its name, so '404' opens the remote
+    // task, not 4047 SV. v0.25.1 review: only these, not every word in its list ('음량' put Tone Lab above the doc on 음량)
+    var idx = STOOLS.map(function (x) { return { t: 'tool', title: x[0], text: x[2], go: x[1], lw: x[3] ? ' ' + x[3].toLowerCase().split(/\s+/).join(' ') + ' ' : '' }; });
     var tmp = document.createElement('div');
     D.docs.forEach(function (d) {
       if (!d.html) { idx.push({ t: 'doc', title: d.title, text: d.title, go: H('doc', d.k) }); return; }
@@ -5633,7 +5634,10 @@
       res.sort(function (a, b) { return b[0] - a[0] || (a[1].t === 'log') - (b[1].t === 'log') || b[2] - a[2]; });
       return res.slice(0, 60).map(function (r) { return r[1]; });
     }
-    var out = run(terms);
+    // v0.25.1 review: filler words (SFILL) need not match: with them the first pass found only notes quoting '… 안됨'
+    var t0 = terms.filter(function (t) { return SFILL.indexOf(t) < 0; });
+    var out = run(t0.length ? t0 : terms);
+    if (t0.length && t0.length < terms.length && out.length) out.loose = t0.join(' ');
     if (/무음/.test(nq) && !/무음/.test(q)) out.norm = nq; // "소리가 안 나요" was read as 무음: said above the results
     if (!out.length) {
       // nothing with every word: drop filler words and particles, then try again

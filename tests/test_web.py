@@ -9877,6 +9877,22 @@ def w42_gain(browser, kw):
        "W42 gain f) Routing SPS-1: no PUT, the knob and the line say why (%r, %r)" % (gput(st, n0), k.get("text")))
     close(ctx, errs, out, "f")
 
+    # v0.25.1 review: a chain answer without Routing (not yet seen on the unit, H-42) is not a parallel path: the tap goes
+    # out as before; only a Routing that is there and is not S stops it (G04 above)
+    st = dev_you()
+    ctx, page, errs, out = opened(st)
+    knob(page)
+    props = dict(("ModuleType%d" % (i + 1), v) for i, v in enumerate(st["chain"]))
+    props.pop("Routing", None)
+    st.setdefault("blank", {})["/Evil/Engine/Patch/Chain"] = json.dumps(props)
+    n0 = len(st["log"])
+    tap(page)
+    until(page, lambda: "안 보냄" in stx(page) or gput(st, n0), 120)
+    page.wait_for_timeout(500)
+    ok(len(gput(st, n0)) == 1 and "직렬 S가 아님" not in stx(page),
+       "W42 gain f2) a chain without Routing: the tap goes out, one PUT (%r, %r)" % (gput(st, n0), stx(page)))
+    close(ctx, errs, out, "f2")
+
     # ---------------------------------------------------------------- g) the chain not read, another block in the slot, no value
     other = YOU_TYPES.index("BBD Delay")
     for what, change, word in [("chain not read", lambda st: st.update(fail_get=r"^/Evil/Engine/Patch/Chain$"), "경로를 못 읽음"),
@@ -11661,6 +11677,14 @@ def w42_find(browser, kw):
     ok(a and len(a) == len(b) and a[:1] == b[:1] == [REM], "W42F '리모콘' finds what '리모컨' finds, the task first (%d %r / %d %r)" % (len(a), a[:1], len(b), b[:1]))
     r = rows("404")
     ok(r[:1] == [REM] and any(x[1] == "4047 SV (LC)" for x in r), "W42F '404' opens the 리모컨 task first, 4047 SV (LC) still listed (%r)" % r[:3])
+    # v0.25.1 review: filler words need not match, so a doc quoting '… 안됨' (this release's own notes) does not hide the rest
+    for q in ("저장 안됨", "튜너 안됨", "페달 안됨", "딜레이 안됨"):
+        x, y = rows(q), rows(q.split()[0])
+        ok(x and x == y, "W42F '%s' finds what '%s' finds (%d %r / %d %r)" % (q, q.split()[0], len(x), x[:2], len(y), y[:2]))
+    # v0.25.1 review: only a task's own key words lift it; a general word in its list does not put it above what the word names
+    for q in ("음량", "설정", "파일", "블록", "앰프", "화면", "연결"):
+        r = rows(q)
+        ok(r and r[0][0] != "작업", "W42F '%s': the first result is not a task listed by a general word (%r)" % (q, r[:2]))
     for q in ("리모컨 연결", "볼륨 페달"):
         r = rows(q)
         if q == "리모컨 연결":
