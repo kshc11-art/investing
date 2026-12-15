@@ -11182,6 +11182,29 @@ def w43_move(browser, kw):
        "W43 move d) a normal move, then a second normal move, then 저장 on the first press: one dialog, one POST (%r, %r, %r, %r)" % (l1[:80], l2[:80], asked, dev_methods(st)))
     ok(not errs, "W43 move d) page errors: %s" % errs[:3])
     ctx.close()
+
+    # ---------------------------------------------------------------- e) v0.25.2 merge (rmt + keep): a move not compared,
+    # the page closed and the remote opened again: GUARD.note() went into the device origin's record, so the first 저장 stops
+    st = you()
+    ctx, page, errs = start(st)
+    st["ignore"] = lambda obj, body: obj == "Graphic_EQ" and "Gain" in body
+    line = move(page, -1)
+    page.close()
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept() if st.get("answer", True) else d.dismiss()))
+    page.goto(DEV + "/api/v1")
+    page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+    page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+    page.wait_for_timeout(300)
+    n0 = len(dev_methods(st))
+    asked, s5 = press(page, "save", True, "저장 안 함|저장함|저장 보냄")
+    ok("값 1개 다름" in line and asked == [] and len(dev_methods(st)) == n0 and "이전 접속에서 남은 것" in s5 and "옮긴 뒤 대조 안 됨" in s5,
+       "W43 move e) a move not compared survives closing the page: after the reopen the first 저장 stops with the note (%r, %r, %r)" % (line[:60], asked, s5[:160]))
+    asked, s6 = press(page, "save", False, "저장 안 함|저장함|저장 보냄")
+    ok(len(asked) == 1 and len(dev_methods(st)) == n0, "W43 move e) the next 저장 asks; no sends nothing (%r)" % asked)
+    ok(not errs, "W43 move e) page errors: %s" % errs[:3])
+    ctx.close()
     bad = [BAN.findall(x) for x in seen if BAN.search(x)]
     ok(not bad and seen, "W43 move no banned word or em dash in the sheet and the lines (%r)" % bad[:3])
 
@@ -12170,6 +12193,30 @@ def w43_keep(browser, kw):
     ok(not errs, "W43 keep l) page errors: %s" % errs[:3])
     ctx.close()
 
+    # ================================================================ m) v0.25.2 merge (swap + keep): the stopped swap's
+    # fingerprint (SW.pend.chk) goes through the record: slot 3 changed on the unit while the page was closed, 이어서 sends nothing
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["mute"] = (2,)
+    line = swap(page)
+    page.close()
+    st["chain"][2] = 11
+    dev_make(st, 3)
+    w0 = len(dev_writes(st))
+    page, errs2 = remote_open(ctx)
+    ask(page, st)
+    quiet(page, st)
+    sheet1(page)
+    b = boxed(page)
+    tap(page, "#frr-pn [data-a='swgo']")
+    page.wait_for_timeout(400)
+    until(page, lambda: not busy(page))
+    s1 = said(page)
+    ok("30개 가운데 29개 맞음" in line and "swgo" in acts(b) and len(dev_writes(st)) == w0 and "3번 칸의 블록이 바뀜" in s1,
+       "W43 keep m) the swap's slot check survives the reopen: 3 changed while closed, 이어서 sends nothing and says why (%r %r %r)" % (b, dev_writes(st)[w0:], s1[:160]))
+    ok(not errs and not errs2, "W43 keep m) page errors: %s %s" % (errs[:3], errs2[:3]))
+    ctx.close()
+
     bad = [BAN.findall(x) for x in seen if BAN.search(x)]
     ok(seen and not bad, "W43 keep no banned word or em dash in the lines, questions and menu (%r)" % bad[:3])
 
@@ -12850,13 +12897,15 @@ def w43_find(browser, kw):
     BAN = re.compile("꼭|바로|따로|보통|—")
     out = []
 
-    def fresh(ua=None, perms=False):
+    def fresh(ua=None, perms=False, init=None):
         k = dict(kw)
         if ua:
             k["user_agent"] = ua
         if perms:
             k["permissions"] = ["clipboard-read", "clipboard-write"]
         c = browser.new_context(**k)
+        if init:
+            c.add_init_script(init)
         p = c.new_page()
         p.on("request", lambda q: out.append(q.url) if not q.url.startswith(("file:", "data:", "blob:", "about:")) else None)
         er = []
@@ -12952,6 +13001,18 @@ def w43_find(browser, kw):
         newtxt += [got["text"]] + msgs
         ok(not e, "W43F %s page errors: %s" % (name, e[:3]))
         c.close()
+    # v0.25.2 merge: opened from the home-screen icon (navigator.standalone) a plain link opens the X window, so the top
+    # row leads with Safari로 열기 there, as home does (w40_remote 3.)
+    c, p, e = fresh(IOS, perms=True, init="Object.defineProperty(navigator, 'standalone', {value: true, configurable: true})")
+    go(p, "#remote")
+    p.wait_for_selector("#view .card", state="attached", timeout=5000)
+    top = p.evaluate("""() => { const v = document.getElementById('view'), card = v.querySelector('.card'),
+        box = Array.from(v.querySelectorAll('.remgo')).filter(b => card && (b.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING))[0];
+        return box ? Array.from(box.querySelectorAll('.row .btn')).map(b => [b.textContent.trim(), b.tagName === 'A' ? b.getAttribute('href') : 'button', b.classList.contains('pri')]) : null; }""")
+    ok(top == [["Safari로 열기", SAF, True], ["리모컨 열기", REMOTE_URL, False], ["주소 복사", "button", False]],
+       "W43F iPhone home-screen icon #remote: the top row leads with Safari로 열기, as home does (%r)" % top)
+    ok(not e, "W43F standalone page errors: %s" % e[:3])
+    c.close()
     ok(not [t for t in newtxt if BAN.search(t)], "W43F no banned word or em dash in the changed text (%r)" % [BAN.findall(t) for t in newtxt if BAN.search(t)])
     ok(not out, "W43F no request leaves the page (%r)" % out[:5])
 
@@ -14578,6 +14639,9 @@ def main():
             w40_fix(browser, kw)
             w42_find(browser, kw)
             w42_app(browser, kw)
+            w43_app(browser, kw)
+            w43_score(browser, kw)
+            w43_find(browser, kw)
             w38_gpt3(browser, kw)
             w38_save_review(browser, kw)
             w38_gpt4(browser, kw)
@@ -14590,6 +14654,10 @@ def main():
             w42_hold(browser, kw)
             w42_move(browser, kw)
             w42_gain(browser, kw)
+            w43_swap(browser, kw)
+            w43_keep(browser, kw)
+            w43_gain(browser, kw)
+            w43_move(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

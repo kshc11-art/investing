@@ -9242,7 +9242,8 @@ window.FLEX = {"meta":{"version":"0.25.1","fwBase":"5.2.0","validator":"0.3.1","
       '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
       '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 실기 H-16)') + '</p>' +
       // v0.25.2 (GPT review v0.6.0 U1): the device link as on home, on every browser (the iPhone card below keeps its own row)
-      '<div class="remgo"><div class="row"><a class="btn pri" href="' + REMOTEURL + '">리모컨 열기</a>' + remSafari(false) + remCopyBtn() + '</div>' + remAddr() + '</div>' +
+      // v0.25.2 merge: from the home-screen icon Safari로 열기 leads, as on home (a plain link opens the X window there)
+      '<div class="remgo"><div class="row">' + (isIOS() && navigator.standalone === true ? remSafari(true) + '<a class="btn" href="' + REMOTEURL + '">리모컨 열기</a>' : '<a class="btn pri" href="' + REMOTEURL + '">리모컨 열기</a>' + remSafari(false)) + remCopyBtn() + '</div>' + remAddr() + '</div>' +
       // v0.24.1 (plan A2): the window with X is not Safari, so the remote does not run there; then a new remote version
       // (fixes reach the phone only when its script is fetched again)
       // v0.25.1 (GPT review v0.5.0 UX): the card only on iPhone/iPad (as home's compass line), and a 404 names no cause
