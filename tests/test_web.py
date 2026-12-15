@@ -9915,6 +9915,137 @@ def w42_gain(browser, kw):
     ok(seen and not bad, "W42 gain no banned word or em dash in the knob lines (%r)" % bad[:3])
 
 
+def w43_gain(browser, kw):
+    """v0.25.2 gain (GPT review v0.6.0 G1) on the YOU-shaped mock (A3 knob 8 Graphic EQ Gain, +1.0 dB): the chain read
+    before a tap goes out is counted again as the screen counts it to pick the knob (the block after the last Amp or
+    Cab). a) a Cab put into the empty slot 12 after the knob was drawn: +1 sends nothing (the 3 reads, no PUT), the knob
+    says 안 보냄 and '12번 칸에 앰프·Cab이 들어옴'. b) the same with ReValver Amp 2. c) an ordinary effect (Tri Fuzz) put
+    there, d) no change: one PUT of +2.0 dB as before. Which chains the unit allows an amp or a cab behind a Graphic EQ is
+    device check H-42."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    P = "/api/v1/object-properties/Evil/"
+    GEQ, CH = P + "Engine/Patch/Graphic_EQ", P + "Engine/Patch/Chain"
+    db = lambda d: (d + 12) / 24.0  # the mock's Graphic EQ Gain: -12~12 dB, linear, grid 0.1
+    seen = []
+
+    def until(page, fn, n=100):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def opened(st):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        out, errs = [], []
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
+        page.goto(DEV + "/api/v1")
+        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        try:
+            page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+        except Exception:
+            pass
+        return ctx, page, errs, out
+
+    KNOB = """() => { const r = %s, b = r && r.querySelector("[data-gain][data-gw='now']"); if (!b) return null;
+      const k = b.querySelector('[data-gs]'), why = b.querySelector('[data-why]'), o = b.querySelector('[data-gv]');
+      return {slot: k ? +k.getAttribute('data-gs') : null, key: k ? k.getAttribute('data-gk') : null, val: o ? o.textContent.trim() : null,
+        why: why ? why.getAttribute('data-why') : null, wait: !!b.querySelector('[data-wait]'),
+        text: Array.from(b.querySelectorAll('output, p')).map(e => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | '),
+        btn: b.querySelectorAll("[data-a='gain']").length}; }""" % SH
+
+    def kn(page):
+        return page.evaluate(KNOB) or {}
+
+    def knob(page, fn=None):
+        until(page, lambda: (lambda o: o and not o["wait"] and (o["slot"] or o["why"]) and (fn is None or fn(o)))(kn(page)))
+        o = kn(page)
+        seen.append(o.get("text", ""))
+        return o
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def gput(st, n=0):
+        return [json.loads(x[2]) for x in st["log"][n:] if x[0] == "PUT" and x[1] == GEQ]
+
+    def tap(page, d=1):
+        b = page.locator("#frr [data-gw='now'] [data-a='gain'][data-v='%d']" % d)
+        if b.count():
+            b.first.click(timeout=2000)
+        return b.count()
+
+    def settled(page, st, n, val):
+        """the PUTs since log index n are out, read back (the knob no longer says 보내는 중) and it shows val"""
+        until(page, lambda: gput(st, n) and (lambda o: o.get("val") == val and "보내는 중" not in o.get("text", ""))(kn(page)), 120)
+        page.wait_for_timeout(300)
+        return knob(page)
+
+    def gain(st):
+        return st["objs"]["Graphic_EQ"]["props"]["Gain"]
+
+    def put12(t):
+        def f(st):
+            st["chain"][11] = t
+            dev_make(st, 12)
+        return f
+
+    for case, what, change in [("a", "Cab", put12(YOU_TYPES.index("Cab"))), ("b", "ReValver Amp 2", put12(YOU_TYPES.index("ReValver Amp 2")))]:
+        # ------------------------------------------------------------ a) b) an amp or a cab put in behind the knob's block
+        st = dev_you()
+        ctx, page, errs, out = opened(st)
+        k = knob(page)
+        ok(k.get("slot") == 8 and k.get("key") == "Gain" and k.get("val") == "+1.0 dB" and k.get("btn") == 2,
+           "W43 gain %s) the A3 knob is 8 Graphic EQ Gain at +1.0 dB with −1 / +1 (%r)" % (case, k))
+        g0 = gain(st)
+        change(st)
+        n0 = len(st["log"])
+        tap(page)
+        until(page, lambda: "안 보냄" in kn(page).get("text", "") or gput(st, n0), 120)
+        page.wait_for_timeout(500)
+        k = knob(page)
+        log = st["log"][n0:]
+        gets = sorted(x[1] for x in log if x[0] == "GET")
+        seen.append(stx(page))
+        ok(not gput(st, n0) and not [x for x in log if x[0] in ("PUT", "POST")] and gets == sorted([FS_URL, GEQ, CH]) and len(log) == 3
+           and "안 보냄" in k.get("text", "") and "8 Graphic EQ 뒤 12번 칸에 앰프·Cab이 들어옴 · Scene 음량은 마지막 앰프·Cab 뒤 블록만 · 다시 읽기" in k.get("text", "")
+           and "Scene 음량 안 보냄 · 8 Graphic EQ 뒤 12번 칸에 앰프·Cab이 들어옴" in stx(page) and abs(gain(st) - g0) < 1e-9,
+           "W43 gain %s) %s put into slot 12 after the knob was drawn: no PUT, the 3 reads only, the knob and the line say why, Gain as it was (%r, %r, %r)"
+           % (case, what, gput(st, n0), [(x[0], x[1].rsplit("/", 1)[-1]) for x in log], k.get("text")))
+        ok(not errs and not out, "W43 gain %s) page errors, requests off the device: %s %r" % (case, errs[:3], out[:3]))
+        ctx.close()
+
+    for case, what, change in [("c", "Tri Fuzz put into slot 12", put12(YOU_TYPES.index("Tri Fuzz"))), ("d", "no change", None)]:
+        # ------------------------------------------------------------ c) d) an ordinary effect behind it, or no change: sent
+        st = dev_you()
+        ctx, page, errs, out = opened(st)
+        knob(page)
+        if change:
+            change(st)
+        n0 = len(st["log"])
+        tap(page)
+        k = settled(page, st, n0, "+2.0 dB")
+        log = st["log"][n0:]
+        ok([round(x["Gain"], 6) for x in gput(st, n0)] == [round(db(2), 6)] and len([x for x in log if x[0] in ("PUT", "POST")]) == 1
+           and abs(gain(st) - db(2)) < 1e-6 and k.get("val") == "+2.0 dB" and "안 보냄" not in k.get("text", "") and "안 보냄" not in stx(page),
+           "W43 gain %s) %s: one PUT of Gain +2.0 dB as before (%r, %r)" % (case, what, gput(st, n0), k.get("text")))
+        ok(not errs and not out, "W43 gain %s) page errors, requests off the device: %s %r" % (case, errs[:3], out[:3]))
+        ctx.close()
+
+    bad = [x for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W43 gain no banned word or em dash in the knob lines (%r)" % bad[:3])
+
+
 def w41_t3(browser, kw):
     """v0.25.0 T3 (plan v0.25.0 A and D T3, w41_move): moving a block one slot behind the menu's switch '확인 전 기능:
     블록 옮기기' on the YOU-shaped mock rig. Off (the default, not stored): no ↑ ↓ in the block sheet. On: 8 Graphic EQ
@@ -10404,13 +10535,31 @@ def w42_move(browser, kw):
                 a.remove(x)
         return sorted(a)
 
+    def quiet(page, st):
+        """v0.25.2 (GPT review v0.6.0 QA W42 move): the Scene 음량 bar has read its block (no [data-wait]) and the request
+        log has not grown for 400 ms (polled every 50 ms, at most 5 s), so that read falls in one window only"""
+        import time
+        t0 = t1 = time.time()
+        n = -1
+        while time.time() - t0 < 5:
+            busy = page.evaluate("() => !!%s.querySelector('[data-gain] [data-wait]')" % SH)
+            if busy or len(st["log"]) != n:
+                n, t1 = len(st["log"]), time.time()
+            elif time.time() - t1 >= 0.4:
+                return True
+            page.wait_for_timeout(50)
+        return False
+
     def again(page, st):
         """다시 읽기 that compares again, then one with nothing kept: (the line, the GETs the compare added)"""
+        quiet(page, st)
         i0 = len(st["log"])
         _, s = press(page, "reload", word="옮긴 블록 다시 대조")
+        quiet(page, st)
         g = blk_gets(st, i0)
         i1 = len(st["log"])
         press(page, "reload")
+        quiet(page, st)
         return s, more(g, blk_gets(st, i1)), [x for x in st["log"][i0:] if x[0] in ("PUT", "POST")]
 
     # ---------------------------------------------------------------- M01: the value answer is {}: no write at all
@@ -10451,9 +10600,11 @@ def w42_move(browser, kw):
     asked, s2 = press(page, "save", False)
     ok(len(asked) == 1 and "옮긴 뒤 대조 안 된 것을 기기 값으로 저장: 값 1개 다름: Graphic EQ Gain" in asked[0] and not dev_methods(st),
        "W42 move M03: the next 저장 asks with it; dismissed, no POST (%r)" % asked)
+    quiet(page, st)
     i0 = len(st["log"])
     _, s5 = press(page, "reload", word="옮긴 블록 다시 대조")
     asked, s6 = press(page, "save", False)
+    quiet(page, st)
     ok("옮긴 블록 다시 대조: 값 1개 다름: Graphic EQ Gain 보냄 4.8 dB · 읽음 1.0 dB" in s5 and len(asked) == 1 and "옮긴 뒤 대조 안 된 것을 기기 값으로 저장" in asked[0]
        and not dev_methods(st) and not [x for x in st["log"][i0:] if x[0] in ("PUT", "POST")],
        "W42 move M03: 다시 읽기 that still reads it different keeps it and says so (%r, %r)" % (s5, asked))
@@ -10525,11 +10676,14 @@ def w42_move(browser, kw):
     st = you()
     ctx, page, errs = start(st)
     line = move(page, -1)
+    quiet(page, st)
     i0 = len(st["log"])
     press(page, "reload")
+    quiet(page, st)
     g0 = blk_gets(st, i0)
     i1 = len(st["log"])
     press(page, "reload")
+    quiet(page, st)
     g1 = blk_gets(st, i1)
     ok("블록 옮김" in line and "값 6개 맞음 · Scene 상태 6개 맞음" in line and "다름" not in line and "확인 못 함" not in line and g0 == g1 and "Volume" not in g0,
        "W42 move C06: a normal move compares all as sent; nothing kept, 다시 읽기 reads no moved block (%r, %r, %r)" % (line, g0, g1))
@@ -10571,6 +10725,175 @@ def w42_move(browser, kw):
     ctx.close()
     bad = [BAN.findall(x) for x in seen if BAN.search(x)]
     ok(not bad and seen, "W42 move no banned word or em dash in the sheet and the lines (%r)" % bad[:3])
+
+
+def w43_move(browser, kw):
+    """v0.25.2 move (GPT review v0.6.0 M1), behind the menu's switch as w42_move, with its move (8 Graphic EQ ↑ swaps with
+    7 Volume). A move kept as not compared (MV.diff: a value read back different) holds every new move on that rig: the
+    block sheet offers no ↑ 앞 칸 / ↓ 뒤 칸 and says why (a) 9 BBD Delay, b) 7 Graphic EQ itself), nothing is written and
+    the first 저장 still stops. c) 다시 읽기 that compares it as sent lets it go: the next move goes, 저장 asks the plain
+    question and saves once. d) two normal moves one after the other, then 저장 on the first press. Device check H-43."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    CH = "/api/v1/object-properties/Evil/Engine/Patch/Chain"
+    PATCH = "/api/v1/object-properties/Evil/Engine/Patch/"
+    GEQ, VOL = YOU_TYPES.index("Graphic EQ"), YOU_TYPES.index("Volume")
+    BBD, AIR = YOU_TYPES.index("BBD Delay"), YOU_TYPES.index("AIR Reverb")
+    WHY = "옮긴 뒤 대조 안 된 블록이 있음 · 다시 읽기로 대조하거나 저장한 뒤에"
+    seen = []
+
+    def until(page, fn, n=80):
+        for _ in range(n):
+            if fn():
+                return True
+            page.wait_for_timeout(50)
+        return bool(fn())
+
+    def you(**fs):
+        st = dev_you(**fs)
+        st["objs"]["Graphic_EQ"]["props"].update({"On": True, "Gain": 0.7})
+        st["objs"]["Volume"]["props"]["Volume"] = 0.8
+        return st
+
+    def opened(st):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+
+        # the mock as it is, except: st["ignore"] (a test of a block's name and a value PUT body) answers that PUT {}
+        # once without applying it
+        def hook(route):
+            q = route.request
+            path = up.unquote(up.urlsplit(q.url).path)
+            body = json.loads(q.post_data or "{}") if q.method == "PUT" else None
+            ig = st.get("ignore")
+            if q.method == "PUT" and ig and path.startswith(PATCH) and path != CH and ig(path[len(PATCH):], body):
+                st["ignore"] = None
+                st["log"].append(("PUT", path, q.post_data))
+                route.fulfill(status=200, content_type="application/json", body="{}")
+                return True
+            return None
+        ctx.route(re.compile(r"^http://headrushflexprime\.local/"), lambda r: hook(r) or st["_handle"](r))
+        page = ctx.new_page()
+        errs = []
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept() if st.get("answer", True) else d.dismiss()))
+        page.goto(DEV + "/api/v1")
+        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+        page.wait_for_timeout(150)
+        return ctx, page, errs
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def pn(page):
+        return page.locator("#frr-pn").inner_text() if page.locator("#frr-sh").is_visible() else ""
+
+    def btns(page):
+        return page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-a=mv]')).map(b => b.getAttribute('data-v') + ' ' + b.textContent.trim())" % SH)
+
+    def sheet(page, n):
+        rslot(page, n)
+        try:
+            page.wait_for_selector("#frr-pn [data-k]", timeout=4000)
+        except Exception:
+            pass
+        until(page, lambda: "앞뒤 자리 확인 중" not in pn(page))
+        seen.append(pn(page))
+        return btns(page), pn(page)
+
+    def start(st):
+        """the remote open, the switch on, the block sheet of slot 8"""
+        ctx, page, errs = opened(st)
+        rmenu(page)
+        page.locator("#frr-pn [data-a='mvsw']").click()
+        page.wait_for_timeout(100)
+        rclose(page)
+        sheet(page, 8)
+        return ctx, page, errs
+
+    def move(page, d, word="블록 옮김|블록 옮기기 멈춤|블록 옮기지 않음"):
+        b = page.locator("#frr-pn [data-a='mv'][data-v='%d']" % d)
+        if not b.count():
+            return ""
+        b.click()
+        until(page, lambda: re.search(word, stx(page)), 500)
+        page.wait_for_timeout(150)
+        seen.append(stx(page))
+        return stx(page)
+
+    def press(page, a, answer=True, word=None):
+        """tap [data-a=a] of the bottom bar with the sheet closed; returns (dialogs asked, the status line)"""
+        st["answer"] = answer
+        k = len(st.get("asked", []))
+        rclose(page)
+        page.locator("#frr [data-a='%s']" % a).click()
+        if word:
+            until(page, lambda: re.search(word, stx(page)), 200)
+        page.wait_for_timeout(250)
+        seen.append(stx(page))
+        return st.get("asked", [])[k:], stx(page)
+
+    def chain_any(st, i=0):
+        """the chain read or written since log index i (a sheet that may offer a move reads the chain's Routing once)"""
+        return [x[0] for x in st["log"][i:] if x[1] == CH]
+
+    # ---------------------------------------------------------------- a) M03 kept, then 9 BBD Delay: no move offered
+    st = you()
+    ctx, page, errs = start(st)
+    st["ignore"] = lambda obj, body: obj == "Graphic_EQ" and "Gain" in body
+    line = move(page, -1)
+    ok(st["chain"][6:8] == [GEQ, VOL] and "블록 옮김" in line and "값 1개 다름: Graphic EQ Gain" in line,
+       "W43 move a) the move of M03 ends with 값 1개 다름 (%r)" % line)
+    i0 = len(st["log"])
+    b, p = sheet(page, 9)
+    ok(b == [] and WHY in p and p.count("옮긴 뒤 대조 안 된 블록이 있음") == 1 and st["chain"][6:10] == [GEQ, VOL, BBD, AIR] and not chain_any(st, i0)
+       and not [x for x in st["log"][i0:] if x[0] in ("PUT", "POST")],
+       "W43 move a) a move not compared holds the next: the sheet of 9 BBD Delay offers no ↑ / ↓ and says why once, no chain read or write (%r, %r, %r, %r)"
+       % (b, p[-160:], st["chain"], chain_any(st, i0)))
+    asked, s1 = press(page, "save")
+    ok(asked == [] and not dev_methods(st) and "저장 안 함 · 옮긴 뒤 대조 안 됨" in s1,
+       "W43 move a) then 저장: no dialog, no POST, it stops for the move not compared (%r, %r)" % (asked, s1))
+
+    # ---------------------------------------------------------------- b) the moved Graphic EQ itself (now slot 7)
+    i0 = len(st["log"])
+    b, p = sheet(page, 7)
+    ok(b == [] and WHY in p and p.count("옮긴 뒤 대조 안 된 블록이 있음") == 1 and not chain_any(st, i0) and st["chain"][6:10] == [GEQ, VOL, BBD, AIR]
+       and not [x for x in st["log"][i0:] if x[0] in ("PUT", "POST")],
+       "W43 move b) the sheet of 7 Graphic EQ (the block moved) offers no ↑ / ↓ either, the same reason, no chain read, nothing written (%r, %r, %r)"
+       % (b, p[-160:], chain_any(st, i0)))
+
+    # ---------------------------------------------------------------- c) 다시 읽기 compares it as sent: moves go again
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.7
+    i0 = len(st["log"])
+    _, s2 = press(page, "reload", word="옮긴 블록 다시 대조")
+    b, p = sheet(page, 9)
+    ok("옮긴 블록 다시 대조: 맞음" in s2 and b == ["-1 ↑ 앞 칸", "1 ↓ 뒤 칸"] and "옮긴 뒤 대조 안 된" not in p and not [x for x in st["log"][i0:] if x[0] in ("PUT", "POST")],
+       "W43 move c) 다시 읽기 that compares as sent lets it go: the sheet of 9 offers ↑ 앞 칸 and ↓ 뒤 칸 (%r, %r, %r)" % (s2, b, p[-160:]))
+    line = move(page, 1)
+    ok(st["chain"][6:10] == [GEQ, VOL, AIR, BBD] and "블록 옮김" in line and re.search("값 \\d+개 맞음", line) and "다름" not in line,
+       "W43 move c) then 9 ↓ moves: BBD Delay and AIR Reverb change places, the values read back as sent (%r, %r)" % (line, st["chain"]))
+    asked, s3 = press(page, "save", True, "저장함|저장 보냄|저장 안 함")
+    ok(len(asked) == 1 and "옮긴 뒤" not in asked[0] and dev_methods(st) == [("saveRig", [])] and "저장함" in s3,
+       "W43 move c) 저장 asks the plain question once and saves once (%r, %r, %r)" % (asked, dev_methods(st), s3))
+    ok(not errs, "W43 move a~c page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- d) two normal moves, then 저장 on the first press
+    st = you()
+    ctx, page, errs = start(st)
+    l1 = move(page, -1)
+    b, p = sheet(page, 9)
+    l2 = move(page, 1)
+    asked, s4 = press(page, "save", True, "저장함|저장 보냄|저장 안 함")
+    ok("블록 옮김" in l1 and "다름" not in l1 and b == ["-1 ↑ 앞 칸", "1 ↓ 뒤 칸"] and "블록 옮김" in l2 and "다름" not in l2
+       and st["chain"][6:10] == [GEQ, VOL, AIR, BBD] and len(asked) == 1 and "옮긴 뒤" not in asked[0] and dev_methods(st) == [("saveRig", [])] and "저장함" in s4,
+       "W43 move d) a normal move, then a second normal move, then 저장 on the first press: one dialog, one POST (%r, %r, %r, %r)" % (l1[:80], l2[:80], asked, dev_methods(st)))
+    ok(not errs, "W43 move d) page errors: %s" % errs[:3])
+    ctx.close()
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(not bad and seen, "W43 move no banned word or em dash in the sheet and the lines (%r)" % bad[:3])
 
 
 def w41_t4(browser, kw):
