@@ -12825,6 +12825,198 @@ def w40_fix(browser, kw):
     ok(not out, "W40F no request leaves the page (%r)" % out[:5])
 
 
+def w43_score(browser, kw):
+    """v0.25.2, GPT review v0.6.0 X1, A1 (app side). X1: the drawn track follows the part list: a <score-part> without
+    a <part-name>, or with <part-name/>, keeps its place, so the track rhythm draws the part named rhythm (it drew the
+    first part), on a track switch and on opening with rhythm chosen; a score-partwise file giving one part's body twice
+    is refused with the reason (its bars were added up and it passed), a score-timewise file keeps one <part> a bar and
+    is refused only for the same part twice in one bar; the matching score is still drawn. A1: note starts without a
+    level rise around them (weak starts) are counted beside the starts, none dropped and the count unchanged, and the
+    tone compare says so in one line for a side where half or more are weak (a steady tone), not for plucked takes."""
+    import base64
+    import io
+    import random
+    import zipfile
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    out, newtxt = [], []
+
+    def fresh(rig=None):
+        c = browser.new_context(**kw)
+
+        def gate(route):
+            u = route.request.url
+            if u.startswith(("file:", "data:", "blob:", "about:")):
+                route.continue_()
+            else:
+                out.append(u)
+                route.abort()
+        c.route("**/*", gate)
+        p = c.new_page()
+        p.set_default_timeout(8000)
+        er = []
+        p.on("pageerror", lambda e: er.append(str(e)))
+        p.goto(URL)
+        p.wait_for_function("() => window.FLEXAPP && window.FLEXAPP.tone")
+        if rig:
+            go(p, "#tab--" + rig)
+            p.wait_for_selector("#tpjson", state="attached", timeout=5000)
+        return c, p, er
+
+    def pick(page, files):
+        if page.locator("#tpjson").count():
+            page.set_input_files("#tpjson", files=files)
+        else:
+            page.click("[data-tp=sheet]")
+            page.wait_for_selector("#tpjson2", state="attached")
+            page.set_input_files("#tpjson2", files=files)
+
+    def zbuf(name, entries):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for n, t in entries:
+                z.writestr(n, t if isinstance(t, str) else json.dumps(t))
+        return [{"name": name, "mimeType": "application/zip", "buffer": buf.getvalue()}]
+
+    def msg_now(page):
+        return page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
+
+    def load(page, files, bars):
+        # the file is read: the simple tab with a reason, or the score drawn by alphaTab (its fret numbers are text nodes)
+        page.evaluate("() => { const t = document.getElementById('tpat'); if (t) t.setAttribute('data-old', '1'); const m = document.getElementById('tpmsg'); if (m) m.textContent = ''; }")
+        pick(page, files)
+        try:
+            page.wait_for_function("""n => { const t = document.getElementById('tpat'), m = (document.getElementById('tpmsg') || {}).textContent || '';
+                return (t && !t.hasAttribute('data-old') && t.querySelectorAll('.at-surface text').length > 0) ||
+                  (!t && document.querySelectorAll('.tp-m').length === n && /맞지 않아|그리지 못해/.test(m)); }""", arg=bars, timeout=15000)
+        except Exception:
+            pass
+        page.wait_for_timeout(300)
+        return page.locator("#tpat .at-surface text").count() > 0
+
+    def frets(page):
+        return page.evaluate("() => [...document.querySelectorAll('#tpat .at-surface text')].map(t => t.textContent.trim()).filter(t => t === '3' || t === '5')")
+
+    def choose(page, k):
+        # the track buttons; a score already drawn is drawn again for the track (wait for its new surface)
+        if page.get_attribute("[data-tp=track][data-a=%s]" % k, "aria-pressed") == "true":
+            return
+        page.evaluate("() => document.querySelectorAll('#tpat .at-surface > *').forEach(x => x.setAttribute('data-old', '1'))")
+        page.click("[data-tp=track][data-a=%s]" % k)
+        try:
+            page.wait_for_function("() => !document.querySelector('#tpat .at-surface [data-old]') && document.querySelectorAll('#tpat .at-surface text').length > 0", timeout=15000)
+        except Exception:
+            pass
+        page.wait_for_timeout(300)
+
+    # TAB parts as tab_sample_xml writes them (w42_app's score), one whole note a bar on string 1: fret 3 (G4), or fret 5
+    # (A4) for the parts named in five; a name None writes no <part-name>, '' writes <part-name/>; tw: score-timewise
+    def score(head, bodies, five=(), tw=False):
+        tun = "".join('<staff-tuning line="%d"><tuning-step>%s</tuning-step><tuning-octave>%d</tuning-octave></staff-tuning>' % (i + 1, st, o)
+                      for i, (st, o) in enumerate([("E", 2), ("A", 2), ("D", 3), ("G", 3), ("B", 3), ("E", 4)]))
+        att = ('<attributes><divisions>2</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>TAB</sign><line>5</line></clef>'
+               '<staff-details><staff-lines>6</staff-lines>%s</staff-details></attributes><sound tempo="120"/>' % tun)
+        note = lambda fr: ('<note><pitch><step>%s</step><octave>4</octave></pitch><duration>8</duration><type>whole</type><notations><technical><string>1</string><fret>%d</fret></technical></notations></note>'
+                           % ("A" if fr == 5 else "G", fr))
+        pn = lambda nm: "" if nm is None else "<part-name/>" if nm == "" else "<part-name>%s</part-name>" % nm
+        root = "score-timewise" if tw else "score-partwise"
+        x = '<?xml version="1.0" encoding="UTF-8"?><%s version="4.0"><part-list>' % root + "".join('<score-part id="%s">%s</score-part>' % (i, pn(nm)) for i, nm in head) + '</part-list>'
+        if tw:
+            # bodies: the ids of each bar's <part>s
+            x += "".join('<measure number="%d">' % (j + 1) + "".join('<part id="%s">%s%s</part>' % (pid, att if not j else "", note(5 if pid in five else 3)) for pid in ids) + '</measure>'
+                         for j, ids in enumerate(bodies))
+        else:
+            x += "".join((tag if pid is None else '<part id="%s">' % pid) + "".join('<measure number="%d">%s%s</measure>' % (j + 1, att if not j else "", note(5 if pid in five else 3)) for j in range(n)) + '</part>'
+                         for pid, n, tag in bodies)
+        return x + '</%s>' % root
+    bar = lambda no, fr=3: {"measure": no, "events": [{"duration_eighths": 8, "notes": [{"string": 1, "fret": fr}]}]}
+    two = {"tempo_bpm": 120, "time_signature": [4, 4], "tracks": {"lead": [bar(1), bar(2)], "rhythm": [bar(1), bar(2)]}}
+    LR = [("P1", "lead"), ("P2", "rhythm")]
+    TWICE = "악보 파트 본문이 겹침 (P2)"
+
+    # ---- X1b: score-partwise, P2's one-bar body given twice (its bars were added up to the two the track needs)
+    ctx, page, errs = fresh("YOU")
+    drawn = load(page, zbuf("x.zip", [("s/two.json", two), ("s/two.musicxml", score(LR, [("P1", 2, None), ("P2", 1, None), ("P2", 1, None)]))]), 2)
+    msg = msg_now(page)
+    ok(not drawn and page.locator("#tpat").count() == 0 and page.locator(".tp-m").count() == 2 and TWICE in msg,
+       "W43S X1 partwise P2 body twice: not drawn, the simple tab and the reason (%r)" % msg[:220])
+    newtxt.append(msg)
+    drawn = load(page, zbuf("g.zip", [("s/two.json", two), ("s/two.musicxml", score(LR, [("P1", 2, None), ("P2", 2, None)]))]), 2)
+    ok(drawn and "맞지 않아" not in msg_now(page), "W43S X1 control: the matching partwise score (w42_app) is still drawn (%r)" % msg_now(page)[:160])
+    # score-timewise writes one <part> a part in every bar: two bars of P1 and P2 pass the check; P2 twice in one bar does not
+    load(page, zbuf("t.zip", [("s/two.json", two), ("s/two.musicxml", score(LR, [("P1", "P2"), ("P1", "P2")], tw=True))]), 2)
+    ok("맞지 않아" not in msg_now(page), "W43S X1 timewise, P1 and P2 in each of two bars: not refused by the check (%r)" % msg_now(page)[:160])
+    drawn = load(page, zbuf("t2.zip", [("s/two.json", two), ("s/two.musicxml", score(LR, [("P1", "P2"), ("P1", "P2", "P2")], tw=True))]), 2)
+    msg = msg_now(page)
+    ok(not drawn and page.locator(".tp-m").count() == 2 and TWICE in msg, "W43S X1 timewise, P2 twice in bar 2: not drawn, the same reason (%r)" % msg[:220])
+    newtxt.append(msg)
+    ok(not errs, "W43S X1b page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- X1a: the first <score-part> without a name; P2 named rhythm on fret 5, lead on fret 3, the JSON alike
+    lr = {"tempo_bpm": 120, "time_signature": [4, 4], "tracks": {"lead": [bar(1), bar(2)], "rhythm": [bar(1, 5), bar(2, 5)]}}
+    ctx, page, errs = fresh("YOU")
+    for label, nm in (("no <part-name>", None), ("<part-name/>", "")):
+        drawn = load(page, zbuf("a.zip", [("s/lr.json", lr), ("s/lr.musicxml", score([("P1", nm), ("P2", "rhythm")], [("P1", 2, None), ("P2", 2, None)], five=("P2",)))]), 2)
+        now = "rhythm" if page.get_attribute("[data-tp=track][data-a=rhythm]", "aria-pressed") == "true" else "lead"
+        f0 = frets(page)
+        if now == "lead":
+            ok(drawn and f0 and set(f0) == {"3"}, "W43S X1 first part %s, track lead: part 1 drawn, fret 3 only (%r %r)" % (label, f0, msg_now(page)[:160]))
+            choose(page, "rhythm")
+        f1 = frets(page)
+        ok(page.get_attribute("[data-tp=track][data-a=rhythm]", "aria-pressed") == "true" and f1 and set(f1) == {"5"} and "다른 마디" not in msg_now(page),
+           "W43S X1 first part %s, track rhythm (%s): the part named rhythm drawn, fret 5 only, no bar named as different (%r %r)" % (label, "switched" if now == "lead" else "opened with it", f1, msg_now(page)[:200]))
+    ok(not errs, "W43S X1a page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- A1: weak starts counted on FLEXAPP.tone.spec (the card's code), the one line on LEMON's compare card
+    ctx, page, errs = fresh()
+
+    def spec(buf):
+        return page.evaluate("""async (b64) => {
+          const buf = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
+          const ab = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(buf);
+          const chs = []; for (let c = 0; c < ab.numberOfChannels; c++) chs.push(new Float32Array(ab.getChannelData(c)));
+          if (chs.length === 2) { let same = true; for (let i = 0; i < chs[0].length; i += 97) if (chs[0][i] !== chs[1][i]) { same = false; break; } if (same) chs.pop(); }
+          const S = FLEXAPP.tone.spec(chs, ab.sampleRate);
+          return { f: S.f, ch: S.ch };
+        }""", base64.b64encode(buf).decode())
+    rnd = random.Random(7)
+    times, t = [], 0.3
+    while t < 7.2:
+        times.append(round(t, 3))
+        t += rnd.choice([0.35, 0.45, 0.55, 0.7])
+    steady, pl = synth_wav("steady", secs=4.0), synth_wav("pl", notes=times, attack_ms=2.0)
+    fs, fp = spec(steady)["f"], spec(pl)["f"]
+    ok(fs["notes"] >= 8 and fs.get("weak") == fs["notes"], "W43S A1 steady tone: every start weak (notes %r, weak %r)" % (fs["notes"], fs.get("weak")))
+    ok(isinstance(fp.get("weak"), int) and fp["weak"] * 2 < fp["notes"] and fp["notes"] == 15,
+       "W43S A1 plucked take (w37's times, 2 ms attack): fewer than half weak, the start count as at 856bb5c (notes %r, weak %r)" % (fp["notes"], fp.get("weak")))
+
+    def card(a, b):
+        page.reload()
+        page.wait_for_function("() => window.FLEXAPP && window.FLEXAPP.tone")
+        go(page, "#rig--LEMON--check")
+        page.wait_for_selector("#tca", state="attached", timeout=5000)
+        page.set_input_files("#tca", files=[{"name": "orig.wav", "mimeType": "audio/wav", "buffer": a}])
+        page.set_input_files("#tcb", files=[{"name": "mine.wav", "mimeType": "audio/wav", "buffer": b}])
+        try:
+            page.wait_for_function("() => ((document.getElementById('tcout') || {}).value || '').length > 0", timeout=30000)
+        except Exception:
+            pass
+        return page.evaluate("() => [...document.querySelectorAll('#tcres [data-tcweak]')].map(x => [x.textContent, x.className, !!x.closest('#tcres') && !!document.querySelector('#tcfeat') && !!(document.querySelector('#tcfeat').compareDocumentPosition(x) & 4)])"), page.locator("#tcout").count()
+    w, n = card(steady, pl)
+    ok(n == 1 and len(w) == 1 and w[0][0].startswith("원곡: 음 시작 ") and "곳 가운데 " in w[0][0] and "곳은 음량이 오르지 않음 (지속음·떨림일 수 있음) · 어택·감쇠·첫 타격은 참고만" in w[0][0]
+       and w[0][1] == "small mut" and w[0][2], "W43S A1 card, steady original and plucked take: one line for the original under the measures (%r)" % w)
+    newtxt += [x[0] for x in w]
+    # w37's take: narrow, 40 dB/s, 0.7 s late (w37's let-ring original, 10 dB/s, has 10 weak starts of 22: under half)
+    w, n = card(pl, synth_wav("mine", notes=times, attack_ms=2, decay_db=40, stereo="narrow", lead=0.7))
+    ok(n == 1 and not w, "W43S A1 card, two plucked takes: no such line (%r)" % w)
+    ok(not errs, "W43S A1 page errors: %s" % errs[:3])
+    ctx.close()
+    bad = [x for x in newtxt if BAN.search(x)]
+    ok(not bad, "W43S no banned word or em dash in the new text (%r)" % [BAN.findall(x) for x in bad])
+    ok(not out, "W43S no request leaves the page (%r)" % out[:5])
+
+
 def w38(browser, kw):
     """v0.23.0: the remote's scene panel (22 doc 3.2 Scene 판) on the mock FootSwitch (S166)."""
     w38_read(browser, kw)
