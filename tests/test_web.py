@@ -5744,15 +5744,21 @@ def mock_dev(ctx, st):
     ctx.route(re.compile(r"^http://headrushflexprime\.local/"), handle)
 
 
-def remote_open(ctx, path="/api/v1", wait=True):
-    """Open a device page and run the remote file in it, as the Userscripts extension does."""
+def remote_open(ctx, path="/api/v1", wait=True, tab="edit"):
+    """Open a device page and run the remote file in it, as the Userscripts extension does. v0.26.0: the remote opens
+    on the tab 연주; tab (default 편집, where the grid and its sheets are) is tapped right after the script runs, None
+    stays on 연주. wait: slot 14 shown (편집) or, on another tab, there (the screen was read)."""
     page = ctx.new_page()
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(DEV + path)
     page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
-    if wait:
+    if tab:
+        rtab(page, tab)
+    if wait and tab == "edit":
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+    elif wait:
+        page.wait_for_selector("#frr [data-slot='14']", state="attached", timeout=5000)
     return page, errs
 
 
@@ -5799,6 +5805,14 @@ def rmenu(page, a=None):
     rclose(page, "[data-a='menu']")
     if a:
         page.locator("#frr-pn [data-a='%s']" % a).click()
+
+
+def rtab(page, key="edit"):
+    """v0.26.0: a tap on the remote's bottom tab key (play 연주, edit 편집, rig Rig, dev 기기); it works while the panel
+    is hidden (over the official editor, before 리모컨) and does nothing where there are no tabs."""
+    l = page.locator("#frr-tabs [data-a='tab'][data-v='%s']" % key)
+    if l.count():
+        l.dispatch_event("click")
 
 
 # v0.25.0: a YOU-shaped rig (rigs/YOU.rigdesign.json: 11 blocks, Para EQ twice, slots 12~14 empty) on the mock device
@@ -6275,7 +6289,7 @@ def w36_web(browser, kw):
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(DEV + "/")
     page.evaluate(up.unquote(short[11:]))
-    page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+    page.wait_for_selector("#frr [data-slot='14']", state="attached", timeout=5000)  # v0.26.0 the first tab is 연주; the grid is read, on 편집
     ok(page.locator("#frr").is_visible() and not page.locator("#frr-open").is_visible(), "W36 the bookmark opens the panel over the editor")
     rmenu(page, "close")
     page.evaluate(up.unquote(short[11:]))
@@ -6937,6 +6951,7 @@ def w36_dev(browser, kw):
     ok(resp.status == 404 and '"Not found"' in page.inner_text("body"),
        "W36 the mock answers /api/v1 with the device's 404 JSON: %s" % resp.status)
     page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+    rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
     page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
     ok("Hot Fuzz Pie" in page.locator("#frr-st").inner_text(), "W36 the remote reads the rig on the 404 page")
     rslot(page, 2)
@@ -8675,6 +8690,7 @@ def w41_remote(browser, kw):
         page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         try:
             page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
             page.wait_for_timeout(150)
@@ -8925,6 +8941,185 @@ def w41_remote(browser, kw):
     ctx.close()
     bad = [BAN.findall(x) for x in seen if BAN.search(x)]
     ok(not bad, "W41 layout no banned word or em dash on the remote (%r)" % bad[:3])
+
+
+def w44_tabs(browser, kw):
+    """v0.26.0 tabs (plan v0.26.0 A, B.0 and tabs): the remote has four bottom tabs 연주 · 편집 · Rig · 기기 and opens on
+    연주; the grid and its sheets are on 편집 as before (블록 넣기, 저장, 복사본 만들기 and the lock box there only),
+    다시 읽기 and 메뉴 on every tab; a tab tap closes an open sheet, scrolls to the top and sends nothing; a read keeps
+    the tab; tabs 44 x 44, nothing sideways at 320, 375 and 390 px, the dock on 연주 within 170 px; the hooks of wave 2
+    stay shut without their owners (canDo play / load, loadRigConfirm), api.tree is one GET of subtree and takes only
+    /Evil/ paths; over the official editor the 리모컨 button opens 연주."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    KEYS = ["play", "edit", "rig", "dev"]
+
+    def until(page, fn, n=100):
+        for _ in range(n):
+            if fn():
+                return True
+            page.wait_for_timeout(50)
+        return bool(fn())
+
+    def quiet(page, st, ms=400):
+        # the request log stays the same for ms
+        for _ in range(60):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def opened(st, size=None, path="/api/v1"):
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx, path, tab=None)
+        quiet(page, st)
+        return ctx, page, errs
+
+    def tabs(page):
+        return page.evaluate("""() => { const r = %s; return r ? Array.from(r.querySelectorAll('#frr-tabs [data-a=tab]')).map(b =>
+          [b.textContent.trim(), b.getAttribute('aria-selected'), b.getAttribute('data-v'), b.getAttribute('aria-controls'), b.getAttribute('role')]) : []; }""" % SH)
+
+    def dtab(page):
+        return page.evaluate("() => { const f = %s.getElementById('frr'); return f && f.getAttribute('data-tab'); }" % SH)
+
+    def acts(page):
+        return page.evaluate("() => Array.from(%s.querySelectorAll('.acts button')).filter(b => b.getBoundingClientRect().height > 0).map(b => b.textContent.trim())" % SH)
+
+    def tap(page, key):
+        l = page.locator("#frr-tabs [data-a='tab'][data-v='%s']" % key)
+        if l.count():
+            l.click()
+            page.wait_for_timeout(100)
+        return l.count()
+
+    shown = lambda page, sel: page.locator("#frr " + sel).count() > 0 and page.locator("#frr " + sel).first.is_visible()
+
+    # a) the first tab is 연주: four tabs, only 연주 selected, the grid there but not shown, 다시 읽기 alone in the bar
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    t = tabs(page)
+    ok(dtab(page) == "play" and [x[0] for x in t] == ["연주", "편집", "Rig", "기기"] and [x[1] for x in t] == ["true", "false", "false", "false"],
+       "W44 tabs a) the remote opens on 연주: data-tab %r, tabs %r" % (dtab(page), t))
+    panes = page.evaluate("() => ['play', 'edit', 'rig', 'dev'].map(k => { const p = %s.getElementById('frr-t-' + k); return p ? [p.getAttribute('role'), p.hidden] : null; })" % SH)
+    ok([x[2] for x in t] == KEYS and [x[3] for x in t] == ["frr-t-" + k for k in KEYS] and all(x[4] == "tab" for x in t)
+       and panes == [["tabpanel", False], ["tabpanel", True], ["tabpanel", True], ["tabpanel", True]],
+       "W44 tabs a) each tab controls its pane; only the 연주 pane shows (%r, %r)" % (t, panes))
+    s14 = page.locator("#frr [data-slot='14']")
+    ok(s14.count() == 1 and not s14.is_visible() and acts(page) == ["다시 읽기"] and shown(page, "[data-a='menu']"),
+       "W44 tabs a) on 연주 the grid is there and not shown, the bar shows 다시 읽기 only, 메뉴 in the header (%r)" % acts(page))
+    ok(not errs, "W44 tabs a) no page errors: %s" % errs[:3])
+
+    # b) 편집: the grid as before, 블록 넣기 and 저장 in the bar
+    tap(page, "edit")
+    ok(dtab(page) == "edit" and s14.is_visible() and acts(page) == ["다시 읽기", "블록 넣기", "저장"] and [x[1] for x in tabs(page)] == ["false", "true", "false", "false"],
+       "W44 tabs b) 편집 on TST-YOU: the grid shows, 다시 읽기 · 블록 넣기 · 저장 (%r, %r)" % (dtab(page), acts(page)))
+
+    # c) a sheet open, a tab tap closes it first and scrolls to the top
+    rslot(page, 5)
+    try:
+        page.wait_for_selector("#frr-pn [data-k]", timeout=5000)
+    except Exception:
+        pass
+    sh1 = page.locator("#frr-sh").is_visible()
+    page.evaluate("() => { const s = %s.querySelector('.scr'); if (s) s.scrollTop = 120; }" % SH)
+    n0 = len(st["log"])
+    tap(page, "rig")
+    top = page.evaluate("() => { const s = %s.querySelector('.scr'); return s ? s.scrollTop : null; }" % SH)
+    ok(sh1 and not page.locator("#frr-sh").is_visible() and dtab(page) == "rig" and top == 0 and not s14.is_visible(),
+       "W44 tabs c) slot 5's sheet open, Rig: the sheet closes, data-tab %r, scrolled to the top (%r)" % (dtab(page), top))
+    tap(page, "edit")
+    ok(dtab(page) == "edit" and s14.is_visible() and not page.locator("#frr-sh").is_visible(),
+       "W44 tabs c) back on 편집: the grid shows, no sheet")
+
+    # d) 다시 읽기 on Rig keeps the tab
+    tap(page, "rig")
+    n1 = len(st["log"])
+    if shown(page, "[data-a='reload']"):
+        page.locator("#frr [data-a='reload']").click()
+    until(page, lambda: len(st["log"]) > n1 + 2)
+    quiet(page, st)
+    ok(len(st["log"]) > n1 + 2 and dtab(page) == "rig" and [x[1] for x in tabs(page)] == ["false", "false", "true", "false"] and not s14.is_visible(),
+       "W44 tabs d) 다시 읽기 on Rig reads the device (%d requests) and stays on Rig (%r)" % (len(st["log"]) - n1, dtab(page)))
+
+    # e) tab taps send nothing
+    n2 = len(st["log"])
+    for k in ("play", "edit", "rig", "dev"):
+        tap(page, k)
+    page.wait_for_timeout(400)
+    ok(len(st["log"]) == n2 and dtab(page) == "dev" and len(st["log"]) > n0, "W44 tabs e) four tab taps send no request (%r)" % st["log"][n2:][:3])
+    ok(not errs, "W44 tabs a~e) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # a) b) a song rig: no lock box on 연주; on 편집 복사본 만들기 and the lock box
+    st = dev_you(rig="YOU")
+    ctx, page, errs = opened(st)
+    ok(dtab(page) == "play" and not shown(page, "#frr-lk") and acts(page) == ["다시 읽기"],
+       "W44 tabs a) song rig on 연주: no lock box, 다시 읽기 only (%r)" % acts(page))
+    tap(page, "edit")
+    ok(shown(page, "#frr-lk") and acts(page) == ["다시 읽기", "블록 넣기", "복사본 만들기"] and page.locator("#frr [data-slot='14']").is_visible(),
+       "W44 tabs b) song rig on 편집: the lock box, 다시 읽기 · 블록 넣기 · 복사본 만들기 (%r)" % acts(page))
+    ok(not errs, "W44 tabs song rig: no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # f) sizes: tabs 44 x 44, nothing sideways on any tab, the tab bar on screen, the dock on 연주 within 170 px
+    MEASURE = """() => { const r = %s, f = r && r.getElementById('frr'), nav = r && r.getElementById('frr-tabs'), d = r && r.querySelector('.dock');
+      if (!f || !nav) return null;
+      const b = Array.from(nav.querySelectorAll('[data-a=tab]')).map(e => { const x = e.getBoundingClientRect(); return [Math.round(x.width), Math.round(x.height)]; });
+      const n = nav.getBoundingClientRect(), m = r.querySelector("[data-a='menu']").getBoundingClientRect(), q = r.querySelector("[data-a='reload']").getBoundingClientRect();
+      return { tabs: b, wide: [document.documentElement.scrollWidth, innerWidth, f.scrollWidth, f.clientWidth], bottom: Math.round(n.bottom), vh: innerHeight,
+        dock: Math.round(d.getBoundingClientRect().height), menu: m.height > 0, reload: q.height > 0 }; }""" % SH
+    for size in ((320, 568), (375, 667), (390, 844)):
+        w = "%dx%d" % size
+        st = dev_you()
+        ctx, page, errs = opened(st, size)
+        for k in KEYS:
+            tap(page, k)
+            o = page.evaluate(MEASURE)
+            ok(o is not None and dtab(page) == k and all(a >= 44 and b >= 44 for a, b in o["tabs"]) and len(o["tabs"]) == 4
+               and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3] and o["bottom"] <= o["vh"] and o["menu"] and o["reload"],
+               "W44 tabs f) %s %s: tabs %r, nothing sideways %r, tab bar bottom %r <= %r, 메뉴 and 다시 읽기 shown" % (w, k, o and o["tabs"], o and o["wide"], o and o["bottom"], o and o["vh"]))
+            if k == "play":
+                ok(o is not None and o["dock"] <= 170, "W44 tabs f) %s 연주: the dock %r px <= 170" % (w, o and o["dock"]))
+        ok(not errs, "W44 tabs f) %s no page errors: %s" % (w, errs[:3]))
+        ctx.close()
+
+    # g) the hooks of wave 2 are shut without their owners (TST-YOU); api.tree is one GET of subtree
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    # an action whose section is not in yet (no CAN.<a> in the file) is off; with it, its own test says when it is on
+    src = open(REMOTE_FILE, encoding="utf-8").read()
+    own = [bool(re.search(r"\bCAN\.%s\s*=" % a, src)) for a in ("play", "load")]
+    can = page.evaluate("() => [window.__flexrigRemote.canDo('play'), window.__flexrigRemote.canDo('load'), window.__flexrigRemote.canDo('edit')]")
+    n0 = len(st["log"])
+    call = page.evaluate("""() => window.__flexrigRemote.api.call('/Evil/API/Rigs', 'loadRigConfirm', ['x']).then(() => 'sent', e => 'no ' + e.message)""")
+    page.wait_for_timeout(300)
+    ok(all(o or c is False for o, c in zip(own, can)) and can[2] is True and call == "no lock" and len(st["log"]) == n0,
+       "W44 tabs g) canDo play / load false without their section (in: %r), loadRigConfirm with an argument no press prepared refused as lock, no request (%r, %r, %r)" % (own, can, call, st["log"][n0:]))
+    tree = page.evaluate("""() => { const a = window.__flexrigRemote.api; if (!a.tree) return ['none'];
+      const t = p => a.tree(p).then(() => 'got', e => 'no ' + (e.status === -1 ? e.message : e.status)); return Promise.all([t('/Evil/API'), t('/x'), t('/Evil/../x')]); }""")
+    page.wait_for_timeout(300)
+    got = st["log"][n0:]
+    ok(tree[1:] == ["no path", "no path"] and got == [("GET", "/api/v1/subtree/Evil/API", None)],
+       "W44 tabs g) api.tree('/Evil/API') is one GET /api/v1/subtree/Evil/API; '/x' and '/Evil/../x' refused with no request (%r, %r)" % (tree, got))
+    ok(not errs, "W44 tabs g) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # h) over the official editor the 리모컨 button opens the panel on 연주
+    st = dev_you()
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx, "/", wait=False, tab=None)
+    page.wait_for_selector("#frr-open", timeout=5000)
+    page.locator("#frr-open").click()
+    page.wait_for_selector("#frr [data-slot='14']", state="attached", timeout=5000)
+    ok(page.locator("#frr").is_visible() and dtab(page) == "play" and [x[1] for x in tabs(page)] == ["true", "false", "false", "false"]
+       and not page.locator("#frr [data-slot='14']").is_visible(),
+       "W44 tabs h) on the official editor 리모컨 opens the panel on 연주 (%r)" % dtab(page))
+    ok(not errs, "W44 tabs h) no page errors: %s" % errs[:3])
+    ctx.close()
 
 
 def w41_t1(browser, kw):
@@ -9938,6 +10133,7 @@ def w41_t2(browser, kw):
         page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         try:
             page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         except Exception:
@@ -10243,6 +10439,7 @@ def w42_gain(browser, kw):
         page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         try:
             page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         except Exception:
@@ -10480,6 +10677,7 @@ def w43_gain(browser, kw):
         page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         try:
             page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         except Exception:
@@ -10634,6 +10832,7 @@ def w41_t3(browser, kw):
         page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept()))
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         page.wait_for_timeout(150)
         return ctx, page, errs
@@ -10998,6 +11197,7 @@ def w42_move(browser, kw):
         page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept() if st.get("answer", True) else d.dismiss()))
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         page.wait_for_timeout(150)
         return ctx, page, errs
@@ -11309,6 +11509,7 @@ def w43_move(browser, kw):
         page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept() if st.get("answer", True) else d.dismiss()))
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         page.wait_for_timeout(150)
         return ctx, page, errs
@@ -11434,6 +11635,7 @@ def w43_move(browser, kw):
     page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept() if st.get("answer", True) else d.dismiss()))
     page.goto(DEV + "/api/v1")
     page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+    rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
     page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
     page.wait_for_timeout(300)
     n0 = len(dev_methods(st))
@@ -11540,6 +11742,7 @@ def w41_fix(browser, kw):
         page.on("dialog", dlg)
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         page.wait_for_timeout(150)
         return ctx, page, errs

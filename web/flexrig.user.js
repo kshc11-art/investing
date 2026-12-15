@@ -32,7 +32,11 @@
   var LIGHT = '/api/v1';
   var HIDE = { On: 1, PresetName: 1, PresetName2: 1, Colour: 1 };
   var COMMON = /^(PreGain|PostGain|Slt.+)$/; // Advanced Block Edit keys; SltPhase/SltPhaseR seen first on the device (H-16)
-  var ALLOW = { saveRigAs: 1, saveRig: 1 };
+  // v0.26.0 loadRigConfirm (Rig 불러오기, plan v0.26.0 A): only with the one argument a press prepared (CAN.loadArg, [T6])
+  var ALLOW = { saveRigAs: 1, saveRig: 1, loadRigConfirm: 1 };
+  // v0.26.0 the play actions of any rig (plan v0.26.0 B.0): CAN.play (Scene 부르기, [T5]) and CAN.load (Rig 불러오기,
+  // [T6]) return '' or the reason they are off, read only; CAN.loadArg(v) is true for the argument a load press prepared
+  var CAN = {};
   var GATE_MS = 2000;
   var SETTLE_MS = 1500;
   var TIMEOUT_MS = 8000;
@@ -84,6 +88,8 @@
   var api = {
     get: function (p) { var u = pathOk(p); return u ? req('GET', BASE + '/object-properties' + u) : no('path'); },
     meta: function (p) { var u = pathOk(p); return u ? req('GET', BASE + '/object-meta' + u) : no('path'); },
+    // v0.26.0 GET subtree (Core doc [S12]) for the read-only API check of the 기기 tab: names, never a write
+    tree: function (p) { var u = pathOk(p); return u ? req('GET', BASE + '/subtree' + u) : no('path'); },
     // writes: block values and the chain under /Evil/Engine/Patch only, never the rig's name, and only on a TST rig
     put: function (p, o) {
       var u = pathOk(p);
@@ -93,10 +99,11 @@
       return req('PUT', BASE + '/object-properties' + u, o);
     },
     // scenes (22 doc 3.2 Scene 판, S166): one key per request on /Evil/Engine/FootSwitch, a TST rig, a one-state scene
-    // switch read last, slot keys the device listed; never the switch mode, texts, presets, two-state keys or methods
+    // switch read last, slot keys the device listed; never the switch mode, texts, presets, two-state keys or methods.
+    // v0.26.0 (plan A, 범위 C): SceneActive<n> (Scene 부르기) on any rig too, when canDo('play')
     fs: function (o) {
       if (!fsOk(o)) return no('path');
-      if (!canWrite()) return no('lock');
+      if (!canWrite() && !(/^SceneActive[1-6]$/.test(Object.keys(o)[0]) && canDo('play'))) return no('lock');
       return req('PUT', BASE + '/object-properties' + ckPath(FS), o);
     },
     // methods: saveRigAs to a new TST- name, saveRig on a TST rig; nothing else. The same canDo answer as the buttons (R16)
@@ -106,6 +113,7 @@
       if (m === 'saveRigAs' && !(args.length === 2 && typeof args[0] === 'string' && /^TST-[\x20-\x7e]{1,20}$/.test(args[0]) && args[1] === -1)) return no('method');
       if (m === 'saveRig' && (args.length || !canDo('save'))) return no('lock');
       if (m === 'saveRigAs' && !canDo('saveas') && !canDo('copy')) return no('lock');
+      if (m === 'loadRigConfirm' && !(args.length === 1 && CAN.loadArg && CAN.loadArg(args[0]) === true && canDo('load'))) return no('lock');
       return req('POST', BASE + '/object-method' + ckPath(p) + '/' + m, { arguments: args });
     }
   };
@@ -118,6 +126,10 @@
   //       'save'   saveRig: the open rig saved over itself
   //       'saveas' saveRigAs of the open TST rig to a new TST- name (새 이름으로 저장)
   //       'copy'   saveRigAs of a rig edit does not take (a song rig, a held name) to a new TST- name (복사본 만들기)
+  //       'play'   v0.26.0 Scene 부르기 on any rig (SceneActive<n> through api.fs; CAN.play, [T5])
+  //       'load'   v0.26.0 Rig 불러오기 (loadRigConfirm through api.call; CAN.load, [T6])
+  //       play and load need the last read to have worked and the rig's name read; then their section answers (CAN),
+  //       '이 판에 없는 기능' while it is not in
   // Every action needs the last read of the screen to have worked (not stale, the rig's name read) and, once it read the
   // slots, the block list (ModuleTypes): slots without the list are the screen that says 읽기만 (noList), and nothing
   // goes out, not even a copy. edit, save and saveas need a TST- rig that is not the held name; saveas and copy need the
@@ -125,6 +137,7 @@
   // button adds '|| S.busy' itself. whyNot(a) is the same answer as a reason line for the screen ('' when allowed).
   function whyNot(a) {
     var r = S.rigs || {}, n = r.loadedName, mine = typeof n === 'string' && /^TST-/.test(n) && n !== S.held;
+    if (a === 'play' || a === 'load') return S.stale ? '기기를 다시 읽기 전까지 멈춤' : typeof n !== 'string' ? 'Rig 이름을 못 읽음' : !CAN[a] ? '이 판에 없는 기능' : CAN[a]();
     if (a !== 'edit' && a !== 'save' && a !== 'saveas' && a !== 'copy') return '모르는 동작';
     if (S.stale) return '기기를 다시 읽기 전까지 쓰기 멈춤';
     if (typeof n !== 'string') return 'Rig 이름을 못 읽음';
@@ -658,6 +671,7 @@
       h += r + '</div>';
     }
     el.ch.innerHTML = h;
+    tabDraw();
   }
   function bankBtn(b) { return '<button type="button" data-a="bank" data-v="' + b + '" aria-pressed="' + (bankOf() === b) + '" aria-label="뱅크 ' + b + '">' + b + '</button>'; }
   function cellBtn(x, slot, cls, word, label, w) {
@@ -3195,6 +3209,76 @@
   }
   // ---- [T3] end
 
+  // ---- [T4] 탭 (v260/tabs only): tabGo tabDraw tabBar tabPut; S.tab, PANE, ACT.tab
+  // v0.26.0 (plan v0.26.0 A and B.0): four tabs at the bottom, 연주 · 편집 · Rig · 기기; the remote opens on 연주 (S.tab, not
+  // kept). 편집 holds the screen of v0.25.2 as it was (지금 Scene, 누르는 범위, the grid and its sheets). 다시 읽기 and
+  // 메뉴 stay on every tab; 블록 넣기, 저장, 복사본 만들기 and the lock box show on 편집 only (CSS [T4]; drawLock as
+  // before). A tab tap sends nothing: an open sheet closes first (shut), then the tab shows from the top. A read of the
+  // screen keeps the tab. What the other tabs show comes from their sections, drawn after every drawGrid while the tab
+  // shows (tabDraw is drawGrid's last line):
+  //   VIEW.rigNav()      연주, #frr-pl-nav: 이전·다음 Rig ([T6])
+  //   VIEW.playScenes()  연주, #frr-pl-sc: 지금 Scene, the scene buttons, Bank ([T5])
+  //   VIEW.playTools()   연주, #frr-pl-tools (v0.27.0)
+  //   PANE.rig(box)      the Rig pane ([T6]); PANE.dev(box) the 기기 pane ([T7]): each builds its frame once, then
+  //                      updates parts (typed text, an open row and a report shown survive a redraw)
+  // The 연주 parts are set only when their html changed, so a button held under the finger is not replaced.
+  S.tab = 'play';
+  var PANE = {}, TABS = [['play', '연주'], ['edit', '편집'], ['rig', 'Rig'], ['dev', '기기']], TABH = {};
+  function tabBar() {
+    var h = '', i, k;
+    for (i = 0; i < TABS.length; i++) {
+      k = TABS[i][0];
+      h += '<button type="button" role="tab" id="frr-tab-' + k + '" data-a="tab" data-v="' + k + '" aria-selected="' + (S.tab === k) + '" aria-controls="frr-t-' + k + '">' + TABS[i][1] + '</button>';
+    }
+    return h;
+  }
+  function tabGo(k) {
+    var i, known = false;
+    for (i = 0; i < TABS.length; i++) known = known || TABS[i][0] === k;
+    if (!known) return;
+    if (S.sheet) shut();
+    S.tab = k;
+    if (el.scr) el.scr.scrollTop = 0;
+    tabDraw();
+  }
+  function tabDraw() {
+    var k = S.tab, p = { play: el.tPlay, edit: el.tEdit, rig: el.tRig, dev: el.tDev }, b, i, x;
+    if (!el.tabs) return;
+    el.frr.setAttribute('data-tab', k);
+    b = el.tabs.querySelectorAll('[data-a="tab"]');
+    for (i = 0; i < b.length; i++) b[i].setAttribute('aria-selected', String(b[i].getAttribute('data-v') === k));
+    for (x in p) if (p.hasOwnProperty(x) && p[x]) p[x].hidden = x !== k;
+    if (k === 'play') {
+      tabPut('nav', el.plNav, VIEW.rigNav ? VIEW.rigNav() : '');
+      tabPut('sc', el.plSc, VIEW.playScenes ? VIEW.playScenes() : '');
+      tabPut('tools', el.plTools, VIEW.playTools ? VIEW.playTools() : '');
+    } else if (k === 'rig') {
+      if (PANE.rig) PANE.rig(el.tRig);
+    } else if (k === 'dev') {
+      if (PANE.dev) PANE.dev(el.tDev);
+    }
+  }
+  function tabPut(id, box, h) {
+    h = h == null ? '' : String(h);
+    if (!box || TABH[id] === h) return;
+    TABH[id] = h;
+    box.innerHTML = h;
+  }
+  ACT.tab = function (t) { tabGo(t.getAttribute('data-v')); };
+  // ---- [T4] end
+  // · two lines between the sections (plan v0.26.0 B.0), so that the inserts of wave 2 do not touch each other;
+  // · each section reaches the core through CAN, VIEW, PANE, ACT and wraps only functions of its own
+  // ---- [T5] 연주 (v260/play only)
+  // ---- [T5] end
+  // ·
+  // ·
+  // ---- [T6] Rig (v260/rig only)
+  // ---- [T6] end
+  // ·
+  // ·
+  // ---- [T7] 기기 (v260/dev only)
+  // ---- [T7] end
+
   // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)
   var CSS = ':host{all:initial}[hidden]{display:none!important}*{box-sizing:border-box}' +
     '#frr{--bg:#0e0d0c;--surf:#1a1917;--raise:#24221f;--text:#f4f1ea;--sub:#b5afa3;--label:#958f84;--acc:#d8c8a2;--ink:#1c170e;--line:#5a554d;--sheet:#191816;--pad:12px;--cw:72px;--gap:5px;' +
@@ -3269,6 +3353,20 @@
     '.ver{margin-top:14px;font-size:13px;color:var(--label)}' +
     '@media (max-width:350px){#frr{--cw:58px;--pad:8px}h1{font-size:20px}.nn b{font-size:18px}.nm{font-size:14px}.c{font-size:13px;gap:3px}.row3 button{font-size:14px}.acts button{font-size:15px}.acts .pri{flex:1.4}}' +
     '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#d8c8a2;color:#1c170e;box-shadow:0 6px 20px rgba(0,0,0,.45)}';
+  // ---- [CSS v0.26.0] structure rules of the tabs (the look above this line belongs to the design session)
+  CSS += '' +
+    // [T4] tabs: replace the next line
+    '.tabp[hidden]{display:none!important}#frr:not([data-tab=edit]) #frr-lk{display:none}#frr:not([data-tab=edit]) .acts>:not([data-a=reload]){display:none}.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:6px}.tabs button{min-height:48px;min-width:0;padding:0 2px;border-radius:10px;background:none;box-shadow:none;font-weight:500;color:var(--sub);overflow-wrap:anywhere}.tabs button[aria-selected=true]{font-weight:800;color:var(--text);box-shadow:inset 0 -3px 0 var(--acc)}#frr[data-tab=play] .scr{display:flex;flex-direction:column}#frr-t-play{display:flex;flex-direction:column;flex:1 0 auto}#frr-pl-sc{margin-top:auto}' +
+    // [T5] 연주: replace the next line (v260/play)
+    // .
+    '' +
+    // [T6] Rig: replace the next line (v260/rig)
+    // .
+    '' +
+    // [T7] 기기: replace the next line (v260/dev)
+    // .
+    '';
+  // ---- [CSS v0.26.0] end
 
   function mount() {
     if (host) return;
@@ -3277,16 +3375,20 @@
     host.style.cssText = 'all:initial';
     root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
     root.innerHTML = '<style>' + CSS + '</style><button type="button" id="frr-open" data-a="open" hidden>리모컨</button>' +
-      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" hidden><div class="mid"><div class="scr"><header class="top"><div class="rl1"><h1 id="frr-rn">Flex Rig 리모컨</h1>' +
+      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" data-tab="play" hidden><div class="mid"><div class="scr"><header class="top"><div class="rl1"><h1 id="frr-rn">Flex Rig 리모컨</h1>' +
       '<button type="button" class="ghost" data-a="menu" aria-haspopup="dialog">메뉴</button></div>' +
       '<p class="stl"><span id="frr-chip" class="chip" hidden></span><span id="frr-cn" aria-hidden="true"></span><span id="frr-st" class="vh" role="status"></span></p>' +
       (/^\/api\/v1\/?$/.test(location.pathname) ? '' : '<p class="nt">공식 편집기 위 · 가벼운 주소가 빠름: <a href="' + LIGHT + '">headrushflexprime.local/api/v1</a></p>') +
-      '<div id="frr-lk" hidden></div></header><section id="frr-now" class="now" aria-label="지금 Scene" hidden></section><div id="frr-mode" class="mode" hidden></div>' +
+      '<div id="frr-lk" hidden></div></header>' +
+      '<div id="frr-t-play" class="tabp" role="tabpanel" aria-labelledby="frr-tab-play"><div id="frr-pl-nav"></div><div id="frr-pl-sc"></div><div id="frr-pl-tools"></div></div>' +
+      '<div id="frr-t-edit" class="tabp" role="tabpanel" aria-labelledby="frr-tab-edit" hidden><section id="frr-now" class="now" aria-label="지금 Scene" hidden></section><div id="frr-mode" class="mode" hidden></div>' +
       '<div id="frr-grid" class="grid"><div id="frr-sc" class="hrow" hidden></div><div id="frr-ch"></div></div></div>' +
+      '<div id="frr-t-rig" class="tabp" role="tabpanel" aria-labelledby="frr-tab-rig" hidden></div><div id="frr-t-dev" class="tabp" role="tabpanel" aria-labelledby="frr-tab-dev" hidden></div></div>' +
       '<div id="frr-veil" class="veil" data-a="shut" hidden></div><section id="frr-sh" class="sheet" role="dialog" hidden><div class="grab"></div><div id="frr-pn"></div></section></div>' +
       '<footer class="dock"><p id="frr-last" class="last"><b>방금</b> 아직 없음</p><div class="acts"><button type="button" data-a="reload" data-busy>다시 읽기</button>' +
       '<button type="button" data-a="put" data-can="edit">블록 넣기</button><button type="button" class="pri" data-a="save" data-can="save" hidden>저장</button>' +
-      '<button type="button" class="pri" data-a="copy" data-can="copy" hidden>복사본 만들기</button></div></footer></div>';
+      '<button type="button" class="pri" data-a="copy" data-can="copy" hidden>복사본 만들기</button></div>' +
+      '<nav id="frr-tabs" class="tabs" role="tablist" aria-label="리모컨 탭">' + tabBar() + '</nav></footer></div>';
     el.open = root.querySelector('#frr-open');
     el.frr = root.querySelector('#frr');
     el.rn = root.querySelector('#frr-rn');
@@ -3307,6 +3409,15 @@
     el.save = root.querySelector('[data-a="save"]');
     el.put = root.querySelector('[data-a="put"]');
     el.copy = root.querySelector('[data-a="copy"]');
+    // v0.26.0 the tabs and their panes ([T4])
+    el.tabs = root.querySelector('#frr-tabs');
+    el.tPlay = root.querySelector('#frr-t-play');
+    el.tEdit = root.querySelector('#frr-t-edit');
+    el.tRig = root.querySelector('#frr-t-rig');
+    el.tDev = root.querySelector('#frr-t-dev');
+    el.plNav = root.querySelector('#frr-pl-nav');
+    el.plSc = root.querySelector('#frr-pl-sc');
+    el.plTools = root.querySelector('#frr-pl-tools');
     // results said on the status line (by any write or read) go to the result line and the log
     if (typeof MutationObserver === 'function') new MutationObserver(heard).observe(el.st, { childList: true, characterData: true, subtree: true });
     root.addEventListener('click', function (ev) {
@@ -3344,6 +3455,7 @@
   }
   function show() {
     mount();
+    tabDraw();
     if (!S.shown) setViewport();
     S.shown = true;
     el.open.hidden = true;
