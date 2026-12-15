@@ -12376,6 +12376,39 @@ def w44_rig(browser, kw):
            "W44 rig n) %s 연주: nothing sideways %r, previous and next %r >= 44, the previous is the 30-character name (%r)" % (w, o["wide"], o["nav"], v and v["b"]))
         ok(not errs, "W44 rig n) %s page errors: %s" % (w, errs[:3]))
         ctx.close()
+
+    # ---------------------------------------------------------------- v0.26.0 merge: the joins of play, rig and dev
+    st = rigset("TST-YOU")
+    c, ctx, page, errs = opened(st, (320, 568))
+    page.locator("#frr-t-rig [data-a='ldsw']").click()
+    line, _ = press(page, st, "LEMON")
+    # play + rig: a song rig loaded on the Rig tab, then a scene tap on 연주: one FootSwitch PUT, the rig stays read-only
+    rtab(page, "play")
+    n0 = len(st["log"])
+    b = page.locator("#frr-pl-sc [data-a='plfire'][data-v='2']")
+    ok(b.count() == 1, "W44 rig join: 연주 offers LEMON's scene 2 (%r)" % page.locator("#frr-pl-sc").inner_text()[:120])
+    if b.count():
+        b.click()
+        until(page, lambda: [x for x in st["log"][n0:] if x[0] == "PUT"] and not busy(page), 160)
+        quiet(page, st)
+    puts = [json.loads(x[2] or "{}") for x in st["log"][n0:] if x[0] == "PUT"]
+    ro = page.evaluate("() => window.__flexrigRemote.canDo('edit')")
+    ok("불러옴" in line and rn(page) == "LEMON" and puts == [{"SceneActive2": True}] and ro is False,
+       "W44 rig join: LEMON loaded (%r), a scene tap on 연주 sends one key (%r), editing stays off on the song rig (%r)" % (line[:60], puts, ro))
+    # rig + play at 320 px: the previous and next buttons above the scene pad, not over it
+    geo = page.evaluate("""() => { const r = %s, n = Array.from(r.querySelectorAll('#frr-pl-nav button')).map(x => x.getBoundingClientRect()),
+        p = r.querySelector('#frr-pl-sc [data-a=plfire]'); const q = p && p.getBoundingClientRect();
+        return { nav: n.map(x => [x.top, x.bottom]), pad: q ? q.top : null }; }""" % SH)
+    ok(len(geo["nav"]) == 2 and geo["pad"] is not None and max(x[1] for x in geo["nav"]) <= geo["pad"],
+       "W44 rig join 320 px: previous and next end above the scene pad (%r)" % geo)
+    # rig + dev: after one load the API report's last line names the form that worked
+    rtab(page, "dev")
+    page.locator("#frr-t-dev [data-a='apichk']").click()
+    until(page, lambda: "sum |" in page.evaluate("() => { const e = %s.getElementById('frr-rep'); return e ? (e.value || e.textContent) : ''; }" % SH), 400)
+    rep = page.evaluate("() => { const e = %s.getElementById('frr-rep'); return e ? (e.value || e.textContent) : ''; }" % SH).strip().split("\n")
+    ok(rep and rep[-1] == "L form id | ok 1 | 504 id 0 name 0", "W44 rig join: the API report ends with the load that worked (%r)" % rep[-1:])
+    ok(not errs, "W44 rig join page errors: %s" % errs[:3])
+    ctx.close()
     bad = [BAN.findall(x) for x in seen if x and BAN.search(x)]
     ok(not bad and seen, "W44 rig no banned word or em dash in the lines and the open row (%r)" % bad[:3])
 
@@ -13531,7 +13564,7 @@ def w44_dev(browser, kw):
             "T 404 /Evil/Gui"]
     ok(all(w in rep for w in want), "W44 dev c) report lines %r" % [w for w in want if w not in rep])
     ok(len(rep) > 2 and re.match(r"^FLEXRIG-API 1 \| remote %s \| fw 5\.2\.0\.2a405ee \| page /api/v1 \| \d{4}-\d\d-\d\d$" % re.escape(RV), rep[0])
-       and rep[1] == "sum | req 33 | 200 7 | 404 26 | other 0" and rep[-1] == "L -",
+       and rep[1] == "sum | req 33 | 200 7 | 404 26 | other 0" and rep[-1] == "L form - | ok 0 | 504 id 0 name 0",  # v0.26.0 merge: rig's VIEW.loadNote fills the L line (no load tried yet)
        "W44 dev c) first lines and the last (%r, %r, %r)" % (rep[:1], rep[1:2], rep[-1:]))
     ok([x.split(" ")[2] for x in rep if x.startswith("M ")] == CHK and [x.split(" ")[2] for x in rep if x.startswith("T ")] == CHT
        and len(rep) == 2 + 33 + 2 and rep[-2].startswith("E 2: ")
@@ -16357,6 +16390,7 @@ def main():
             w43_app(browser, kw)
             w43_score(browser, kw)
             w43_find(browser, kw)
+            w44_app(browser, kw)
             w38_gpt3(browser, kw)
             w38_save_review(browser, kw)
             w38_gpt4(browser, kw)
@@ -16373,6 +16407,11 @@ def main():
             w43_keep(browser, kw)
             w43_gain(browser, kw)
             w43_move(browser, kw)
+            w44_mock(browser, kw)
+            w44_tabs(browser, kw)
+            w44_play(browser, kw)
+            w44_rig(browser, kw)
+            w44_dev(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
