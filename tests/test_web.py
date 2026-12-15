@@ -5545,6 +5545,51 @@ def dev_fire(st, n):
     fs["props"]["LastScene"] = n - 1
 
 
+def dev_rigset(st, *others, more=()):
+    """v0.26.0: several rigs on one mock device. /Evil/API/Rigs in the device's own shape (H-16) for st's rig, each other
+    state's rig and the names in `more`: RigNames/AllRigNames sorted case-insensitively, RigIds/AllRigIds uuids in that
+    order, colours, loadedID of st's rig, product. st["rigset"][name] keeps the saved chain, blocks and FootSwitch of st
+    and of each other state (a name in `more` has none: it opens as 14 empty slots without FootSwitch; one already there
+    is listed twice). mock_dev then opens a rig on loadRigConfirm and stores the live one on saveRig/saveRigAs. Returns st."""
+    types = st.get("types") or DEV_TYPES
+    assert all((o.get("types") or DEV_TYPES) == types for o in others), "dev_rigset: every state needs the same block list (types)"
+    own = [st] + list(others)
+    rig = st["rigs"]["loadedName"]
+    names = sorted([s["rigs"]["loadedName"] for s in own] + list(more), key=lambda x: x.lower())
+    assert len(set(s["rigs"]["loadedName"] for s in own)) == len(own), "dev_rigset: two states with one rig name"
+    ids = ["00000000-0000-4000-8000-%012d" % (i + 1) for i in range(len(names))]
+    st["rigset"] = {s["rigs"]["loadedName"]: dev_snap(s) for s in own}
+    st["rigs"] = {"AllRigColors": [2] * len(names), "AllRigIds": list(ids), "AllRigNames": list(names), "RigColors": [2] * len(names),
+                  "RigIds": list(ids), "RigNames": list(names), "dirty": st["rigs"].get("dirty", False), "loadedID": ids[names.index(rig)],
+                  "loadedName": rig, "product": "HG12"}
+    return st
+
+
+def dev_load(st, name):
+    """v0.26.0: the mock device opens rig `name` as it was saved (st["rigset"]; what was not saved is gone): chain, blocks
+    and FootSwitch copied in, loadedName and loadedID (from the list) follow, dirty off. A name without a stored rig
+    opens as 14 empty slots without FootSwitch."""
+    s = dev_snap(st["rigset"].get(name) or {"chain": [0] * 14, "objs": {}, "fs": None})
+    st["chain"], st["objs"] = s["chain"], s["objs"]
+    if s["fs"]:
+        st["fs"] = s["fs"]
+    else:
+        st.pop("fs", None)
+    r = st["rigs"]
+    names, ids = r.get("RigNames") or [], r.get("RigIds") or []
+    r["loadedName"] = name
+    if name in names and len(ids) == len(names):
+        r["loadedID"] = ids[names.index(name)]
+    r["dirty"] = False
+    return st
+
+
+def dev_snap(s):
+    """v0.26.0: a copy of a rig's chain, blocks and FootSwitch (dev_rigset, dev_load, a save on a mock with a rigset)."""
+    fs = s.get("fs")
+    return {"chain": list(s["chain"]), "objs": json.loads(json.dumps(s["objs"])), "fs": dict(fs, props=dict(fs["props"])) if fs else None}
+
+
 def mock_dev(ctx, st):
     """A stand-in for the Flex Prime's Remote API (S166 docs/api.md, MIT; Flex Prime 5.2): object-properties GET/PUT,
     object-meta GET, object-method POST, no auth, no CORS. It keeps state, so a value written is read back."""
@@ -5583,6 +5628,16 @@ def mock_dev(ctx, st):
                         return None
                     if obj in st.get("blank", {}):
                         return route.fulfill(status=200, content_type="application/json", body=st["blank"][obj])
+                # v0.26.0: a meta answer of the test's own for any object (st["meta"]); objects the mock does not
+                # otherwise have (st["extra"][obj] = {"meta", "props"}), read only: a write there is 405
+                if req.method == "GET" and kind == "meta" and obj in st.get("meta", {}):
+                    return js(st["meta"][obj])
+                if obj in st.get("extra", {}):
+                    if req.method != "GET":
+                        return js({"desc": "bad method"}, 405)
+                    if kind not in st["extra"][obj]:
+                        return js({"desc": "no object " + obj}, 404)
+                    return js(st["extra"][obj][kind])
                 if obj == "/Evil/Gui":
                     target = {"props": st["gui"], "meta": {"type": "object", "properties": {}}}
                 elif obj == "/Evil/API/Rigs":
@@ -5651,16 +5706,38 @@ def mock_dev(ctx, st):
                 if not st.get("stay"):
                     st["rigs"]["loadedName"] = name
                 st["rigs"]["dirty"] = False
+                if "rigset" in st:
+                    st["rigset"][name] = dev_snap(st)  # v0.26.0: the live rig is now saved under the new name
                 if st.get("on_save"):
                     st["on_save"](st)
                 return js({"methodReturnValue": True})
             if obj == "/Evil/API/Rigs" and meth == "saveRig":
                 st["rigs"]["dirty"] = False
+                if "rigset" in st:
+                    st["rigset"][st["rigs"]["loadedName"]] = dev_snap(st)  # v0.26.0: the live rig is now the saved one
                 # v0.24.1: what the device does right after a save (load another rig, change the id, fail the next read)
                 if st.get("on_save"):
                     st["on_save"](st)
                 return js({"methodReturnValue": True})
+            if obj == "/Evil/API/Rigs" and meth == "loadRigConfirm" and "rigset" in st:
+                # v0.26.0: one argument, the rig's id (RigIds) or, with st["load_form"] = "name", its name (RigNames); the
+                # docs do not give the form (H-45), anything else is 504. st["on_load"](st, name) says what the device
+                # opens (None: it keeps its rig); what was not saved is gone (dev_load)
+                r = st["rigs"]
+                names = r.get("RigNames") or []
+                pick = {"id": r.get("RigIds") or [], "name": names}.get(st.get("load_form", "id"), [])
+                if not isinstance(args, list) or len(args) != 1 or args[0] not in pick or len(pick) != len(names):
+                    return js({"desc": "bad arguments"}, 504)
+                name = names[pick.index(args[0])]
+                if st.get("on_load"):
+                    name = st["on_load"](st, name)
+                if name is not None:
+                    dev_load(st, name)
+                return js({"methodReturnValue": True})
             return js({"desc": "no method"}, 404)
+        if path.startswith("/api/v1/subtree/") and req.method == "GET" and path[len("/api/v1/subtree"):] in st.get("tree", {}):
+            # v0.26.0: GET /subtree (Core docs [S12]) for the paths the test gives (st["tree"]); any other is 404 as before
+            return js(st["tree"][path[len("/api/v1/subtree"):]])
         return js({"desc": "not found"}, 404)
 
     st["_handle"] = handle
@@ -5753,6 +5830,168 @@ def dev_you(rig="TST-YOU", names=None, **fs):
     a = dict(scenes={1: "CLEAN", 2: "DRIVE", 3: "LEAD"}, last=2, modes=YOU_MODES, dbl={1: 1, 2: 2, 3: 2})
     a.update(fs)
     return dev_fs(st, **a)
+
+
+def w44_mock(browser, kw):
+    """v0.26.0: the mock device holds several rigs (dev_rigset) and loads one by loadRigConfirm (the id, or the name with
+    load_form "name"; 504 for a wrong argument; on_load decides what opens), drops what was not saved, keeps what
+    saveRig/saveRigAs saved, and answers extra objects, replaced metas and subtree reads. Requests by fetch from a
+    device page, without the remote."""
+    st = dev_rigset(dev_you("YOU"), dev_you("TST-YOU", last=0), dev_you("LEMON", scenes={1: "INTRO", 2: "SOLO"}, last=1), more=["CLEAN-01"])
+    ids = ["00000000-0000-4000-8000-%012d" % i for i in range(1, 6)]
+    ret = {"methodReturnValue": True}
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(DEV + "/api/v1")
+
+    def rq(method, path, body=None, pg=None):
+        """One same-origin request as the remote sends it: [status, parsed JSON or None]."""
+        return (pg or page).evaluate("""async (a) => {
+          const o = {method: a[0]};
+          if (a[2] !== null) { o.body = a[2]; o.headers = {'Content-Type': 'application/json'}; }
+          const r = await fetch(a[1], o), t = await r.text();
+          let j = null; try { j = JSON.parse(t); } catch (e) {}
+          return [r.status, j]; }""", [method, path, None if body is None else json.dumps(body)])
+
+    def get(obj, kind="properties", pg=None):
+        return rq("GET", "/api/v1/object-%s%s" % (kind, obj), pg=pg)
+
+    def put(obj, vals):
+        return rq("PUT", "/api/v1/object-properties" + obj, vals)
+
+    def call(meth, args, pg=None):
+        return rq("POST", "/api/v1/object-method/Evil/API/Rigs/" + meth, {"arguments": args}, pg)
+
+    def rig():
+        r = get("/Evil/API/Rigs")[1] or {}
+        return (r.get("loadedName"), r.get("loadedID"), r.get("dirty"))
+
+    def val(obj, k):
+        return (get(obj)[1] or {}).get(k)
+
+    # the list in the device's own shape (H-16), sorted case-insensitively, ids in that order; CLEAN-01 has no stored rig
+    r = get("/Evil/API/Rigs")[1] or {}
+    ok(r.get("RigNames") == ["CLEAN-01", "LEMON", "TST-YOU", "YOU"] and r.get("AllRigNames") == r.get("RigNames")
+       and r.get("RigIds") == ids[:4] and r.get("AllRigIds") == ids[:4] and len(r.get("RigColors") or []) == 4 and len(r.get("AllRigColors") or []) == 4
+       and r["RigIds"][3] == r.get("loadedID") == "00000000-0000-4000-8000-000000000004" and r.get("loadedName") == "YOU" and r.get("dirty") is False
+       and r.get("product") == "HG12" and "rigNames" not in r and sorted(st.get("rigset") or {}) == ["LEMON", "TST-YOU", "YOU"],
+       "W44 mock dev_rigset: RigNames/RigIds in the device's shape, YOU loaded as ...0004, stored rigs LEMON, TST-YOU, YOU: %s" % r)
+    try:
+        dev_rigset(dev_you("YOU"), dev_state("LEMON"))
+        mixed = "accepted"
+    except AssertionError:
+        mixed = "refused"
+    ok(mixed == "refused", "W44 mock dev_rigset refuses states whose block lists differ (%s)" % mixed)
+    two = dev_rigset(dev_you("YOU"), more=["LEMON", "YOU"])["rigs"]
+    ok(two["RigNames"] == ["LEMON", "YOU", "YOU"] and two["loadedID"] == ids[1], "W44 mock dev_rigset: a name in more that is there already is listed twice: %s" % two["RigNames"])
+
+    # the default form is the id: a name or an id not in the list is 504 and nothing changes
+    a1 = call("loadRigConfirm", ["LEMON"])
+    a2 = call("loadRigConfirm", ["00000000-0000-4000-8000-000000000009"])
+    ok(a1 == [504, {"desc": "bad arguments"}] and a2[0] == 504 and rig() == ("YOU", ids[3], False),
+       "W44 mock loadRigConfirm by name with the id form, or an unknown id: 504 and YOU stays: %s %s" % (a1, a2))
+    a = call("loadRigConfirm", [ids[1]])
+    fs = get("/Evil/Engine/FootSwitch")[1] or {}
+    ok(a == [200, ret] and rig() == ("LEMON", ids[1], False) and fs.get("UserFootSwitchText1") == "INTRO" and fs.get("UserFootSwitchText2") == "SOLO"
+       and fs.get("ModeNew3") == 0 and fs.get("LastScene") == 1,
+       "W44 mock loadRigConfirm [LEMON's id] opens LEMON with its scenes (INTRO, SOLO, LastScene 1): %s %s %s" % (a, rig(), [fs.get(k) for k in ("UserFootSwitchText1", "LastScene")]))
+    st["load_form"] = "name"
+    a1 = call("loadRigConfirm", [ids[2]])
+    a2 = call("loadRigConfirm", ["TST-YOU"])
+    fs = get("/Evil/Engine/FootSwitch")[1] or {}
+    ok(a1[0] == 504 and a2 == [200, ret] and rig() == ("TST-YOU", ids[2], False) and fs.get("UserFootSwitchText1") == "CLEAN" and fs.get("LastScene") == 0,
+       "W44 mock load_form 'name': an id is 504, the name opens TST-YOU (LastScene 0): %s %s %s" % (a1, a2, rig()))
+    del st["load_form"]
+    a1 = call("loadRigConfirm", [])
+    a2 = call("loadRigConfirm", [ids[3], ids[1]])
+    ok(a1[0] == 504 and a2[0] == 504 and rig()[0] == "TST-YOU", "W44 mock loadRigConfirm with no argument or two: 504, TST-YOU stays: %s %s" % (a1, a2))
+    ok(dev_methods(st)[-3:] == [("loadRigConfirm", ["TST-YOU"]), ("loadRigConfirm", []), ("loadRigConfirm", [ids[3], ids[1]])],
+       "W44 mock every load request is in the log with its arguments: %s" % dev_methods(st)[-3:])
+
+    # what was not saved is dropped by a load; saveRig and saveRigAs keep the live rig under its name
+    call("loadRigConfirm", [ids[3]])
+    put("/Evil/Engine/Patch/Gray_Comp", {"Sustain": 0.9})
+    put("/Evil/Engine/FootSwitch", {"SceneActive1": True})
+    d1, l1 = rig()[2], val("/Evil/Engine/FootSwitch", "LastScene")
+    call("loadRigConfirm", [ids[1]])
+    call("loadRigConfirm", [ids[3]])
+    s1, l2 = val("/Evil/Engine/Patch/Gray_Comp", "Sustain"), val("/Evil/Engine/FootSwitch", "LastScene")
+    ok(d1 is True and l1 == 0 and s1 == 0.4 and l2 == 2 and rig() == ("YOU", ids[3], False),
+       "W44 mock unsaved Sustain 0.9 and the scene recalled are gone after LEMON and back to YOU: %s %s %s %s %s" % (d1, l1, s1, l2, rig()))
+    put("/Evil/Engine/Patch/Gray_Comp", {"Sustain": 0.9})
+    sv = call("saveRig", [])
+    call("loadRigConfirm", [ids[1]])
+    s_lemon = val("/Evil/Engine/Patch/Gray_Comp", "Sustain")
+    call("loadRigConfirm", [ids[3]])
+    s1 = val("/Evil/Engine/Patch/Gray_Comp", "Sustain")
+    ok(sv == [200, ret] and s_lemon == 0.4 and s1 == 0.9, "W44 mock saveRig keeps Sustain 0.9 on YOU only (LEMON %s, YOU %s)" % (s_lemon, s1))
+    put("/Evil/Engine/Patch/Gray_Comp", {"Sustain": 0.7})
+    sv = call("saveRigAs", ["TST-NEW", -1])
+    r = get("/Evil/API/Rigs")[1] or {}
+    call("loadRigConfirm", [ids[3]])
+    s1 = val("/Evil/Engine/Patch/Gray_Comp", "Sustain")
+    call("loadRigConfirm", [ids[4]])
+    s2, r2 = val("/Evil/Engine/Patch/Gray_Comp", "Sustain"), rig()
+    ok(sv == [200, ret] and r.get("loadedName") == "TST-NEW" and r.get("loadedID") == ids[4] and r.get("RigNames") == ["CLEAN-01", "LEMON", "TST-NEW", "TST-YOU", "YOU"]
+       and s1 == 0.9 and s2 == 0.7 and r2 == ("TST-NEW", ids[4], False),
+       "W44 mock saveRigAs TST-NEW keeps 0.7 there and YOU keeps 0.9: %s %s %s %s" % (r.get("RigNames"), s1, s2, r2))
+
+    # on_load decides what the device opens: None keeps the rig (and its unsaved value), a name opens that rig
+    call("loadRigConfirm", [ids[3]])
+    put("/Evil/Engine/Patch/Gray_Comp", {"Sustain": 0.5})
+    seen = []
+    st["on_load"] = lambda s, n: seen.append(n)
+    a = call("loadRigConfirm", [ids[1]])
+    ok(a == [200, ret] and seen == ["LEMON"] and rig() == ("YOU", ids[3], True) and val("/Evil/Engine/Patch/Gray_Comp", "Sustain") == 0.5,
+       "W44 mock on_load None: 200, the device keeps YOU and its unsaved value: %s %s %s" % (a, seen, rig()))
+    st["on_load"] = lambda s, n: "CLEAN-01"
+    a = call("loadRigConfirm", [ids[1]])
+    ch = get("/Evil/Engine/Patch/Chain")[1] or {}
+    f404, g404 = get("/Evil/Engine/FootSwitch")[0], get("/Evil/Engine/Patch/Gray_Comp")[0]
+    ok(a == [200, ret] and rig() == ("CLEAN-01", ids[0], False) and [ch.get("ModuleType%d" % i) for i in range(1, 15)] == [0] * 14 and f404 == 404 and g404 == 404,
+       "W44 mock on_load 'CLEAN-01': a rig without a stored state opens as 14 empty slots without FootSwitch: %s %s %s" % (rig(), f404, g404))
+    del st["on_load"]
+    a = call("loadRigConfirm", [ids[3]])
+    ch = get("/Evil/Engine/Patch/Chain")[1] or {}
+    fs = get("/Evil/Engine/FootSwitch")[1] or {}
+    ok(a == [200, ret] and [ch.get("ModuleType%d" % i) for i in range(1, 15)] == YOU_CHAIN and fs.get("UserFootSwitchText1") == "CLEAN" and fs.get("LastScene") == 2
+       and val("/Evil/Engine/Patch/Gray_Comp", "Sustain") == 0.9, "W44 mock YOU opens again with its chain, scenes and saved value")
+
+    # extra objects, replaced metas, subtree
+    tm = {"type": "object", "properties": {"Active": {"type": "boolean"}, "Reference": {"type": "number", "minimum": 430, "maximum": 450}}}
+    tp = {"Active": False, "Reference": 440}
+    st["extra"] = {"/Evil/Engine/Tuner": {"meta": tm, "props": dict(tp)}}
+    rm = {"type": "object", "properties": {"loadedName": {"type": "string"}}, "methods": {"loadRigConfirm": {"arguments": [{"type": "string"}]}}}
+    st["meta"] = {"/Evil/API/Rigs": rm}
+    tree = {"Rigs": {"RigNames": ["x"], "loadedName": "YOU"}, "Count": 2}
+    st["tree"] = {"/Evil/API": tree}
+    m, p, w = get("/Evil/Engine/Tuner", "meta"), get("/Evil/Engine/Tuner"), put("/Evil/Engine/Tuner", {"Active": True})
+    ok(m == [200, tm] and p == [200, tp] and w[0] == 405 and get("/Evil/Engine/Tuner") == [200, tp] and rig()[2] is False,
+       "W44 mock an extra object answers its meta and values, a write is 405 and changes nothing: %s %s %s" % (m[0], p, w))
+    m, p, g = get("/Evil/API/Rigs", "meta"), get("/Evil/API/Rigs"), get("/Evil/Gui", "meta")
+    ok(m == [200, rm] and (p[1] or {}).get("loadedName") == "YOU" and g == [200, {"type": "object", "properties": {}}] and get("/Evil/Engine/Looper", "meta")[0] == 404,
+       "W44 mock st['meta'] replaces the Rigs meta only (values as before, Gui meta as before, Looper 404): %s %s" % (m, g))
+    n0 = len(st["log"])
+    t1, t2 = rq("GET", "/api/v1/subtree/Evil/API"), rq("GET", "/api/v1/subtree/Evil/Gui")
+    ok(t1 == [200, tree] and t2[0] == 404 and [x[:2] for x in st["log"][n0:]] == [("GET", "/api/v1/subtree/Evil/API"), ("GET", "/api/v1/subtree/Evil/Gui")],
+       "W44 mock subtree: /Evil/API answers st['tree'], /Evil/Gui 404: %s %s" % (t1[0], t2[0]))
+    ok(not errs, "W44 mock page errors: %s" % errs[:3])
+    ctx.close()
+
+    # a state without rigset, extra, meta or tree answers as before
+    st2 = dev_you("YOU")
+    ctx2 = browser.new_context(**kw)
+    mock_dev(ctx2, st2)
+    page2 = ctx2.new_page()
+    page2.goto(DEV + "/api/v1")
+    a = call("loadRigConfirm", [ids[3]], page2)
+    ok(a == [404, {"desc": "no method"}] and get("/Evil/Engine/Tuner", "meta", page2)[0] == 404 and get("/Evil/API/Rigs", "meta", page2) == [200, {"type": "object", "properties": {}}]
+       and rq("GET", "/api/v1/subtree/Evil/API", pg=page2) == [404, {"desc": "not found"}] and st2["rigs"]["loadedName"] == "YOU" and "rigset" not in st2,
+       "W44 mock without rigset: loadRigConfirm 404 'no method', no Tuner, the old Rigs meta, subtree 404: %s" % a)
+    ctx2.close()
 
 
 def w36_write(browser, kw):
