@@ -51,7 +51,7 @@
     {
      "id": "P-05",
      "cells": [
-      "Scene을 바꾸면 음량이 튐",
+      "Scene을 바꾸면 음량이 튐 (리드·솔로가 너무 크거나 작음)",
       "Scene별 목표 음량 ±1 dB",
       "레벨 블록(Graphic EQ Gain) 또는 앰프 Out Level로 맞춤",
       "[추론, 15 문서 2장]"

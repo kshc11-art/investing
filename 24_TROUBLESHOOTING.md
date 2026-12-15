@@ -15,7 +15,7 @@
 | P-02 | THR이 연습 중 꺼짐 | Auto Power Off (약 20분 무조작) | USER MEMORY [1]·[2]·[4] 동시 길게 → 해제 | [공식 S20] |
 | P-03 | 6번 줄이 너무 크고 저역이 부풂 | 기타 → Flex → THR 중 어디서 생기는지 | 04 문서 E01~E16 순서대로 | [추론] |
 | P-04 | AUX 연결에서 거친 찌그러짐 | Flex Main 노브가 너무 높은지 | Main을 낮추고 THR AUDIO를 올림 | [추론] |
-| P-05 | Scene을 바꾸면 음량이 튐 | Scene별 목표 음량 ±1 dB | 레벨 블록(Graphic EQ Gain) 또는 앰프 Out Level로 맞춤 | [추론, 15 문서 2장] |
+| P-05 | Scene을 바꾸면 음량이 튐 (리드·솔로가 너무 크거나 작음) | Scene별 목표 음량 ±1 dB | 레벨 블록(Graphic EQ Gain) 또는 앰프 Out Level로 맞춤 | [추론, 15 문서 2장] |
 | P-06 | 볼륨 페달을 끝까지 내리면 튜너가 뜸 | Engage Tuner when Vol. is at 0% | Global Settings > Expression Pedal에서 Off | [공식 S01] |
 | P-07 | 켜 둔 딜레이·비브라토가 안 들림 | 그 파라미터에 페달이 할당돼 있고 힐 값이 0인지 | 페달 Range 최소값 = 블록 기본값으로 (검사 도구가 경고) | [공식 동작 기반 추론] |
 <!-- END GENERATED troubles:1 -->

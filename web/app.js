@@ -2717,18 +2717,37 @@
   // synced record: one rig is 5-15 KB. Export/import moves one rig as JSON (schema flexrig-dev-rig/1). Turning a virtual rig
   // into a rigdesign.json for the validator, or into a device .rig, is not done here.
   var DKEY = 'flexrig.dev.v1';
+  // v0.25.2 (GPT review v0.6.0 D1): the write's result was dropped, so a Save the browser refused (quota) took the * away
+  // and said nothing. true: written, or no browser storage at all (the page already says records are not kept); false:
+  // refused, said in the trace and the banner, which the next write that works clears (only this banner)
   function dvPersist() {
-    if (!STORE.local) return;
+    var FULL = '가상 Rig를 이 브라우저에 저장 못 함 · 저장 공간 확인 · Rig 목록 > 내보내기';
+    if (!STORE.local) return true;
     var keep = {}, o;
     DV.rigs.forEach(function (id) { if (DV.saved[id] !== DV.orig[id]) keep[id] = DV.saved[id]; });
     o = { v: 1, rigs: DV.rigs, saved: keep, seq: DV.seq, sets: DV.sets };
     if (DV.bad && Object.keys(DV.bad).length) o.bad = DV.bad; // v0.25.1 stored rigs set aside by dvRestore, written back as they were
-    lsSet(DKEY, JSON.stringify(o));
+    if (lsSet(DKEY, JSON.stringify(o))) {
+      if (STORE.err === FULL) { STORE.err = ''; showStore(); }
+      return true;
+    }
+    tr('가상 Rig를 이 브라우저에 저장 못 함 (저장 공간) · 새로 고치면 사라짐 · 공간을 비운 뒤 Save 다시 · Rig 목록 > 내보내기', 'c');
+    STORE.err = FULL; showStore();
+    return false;
   }
   // v0.25.1 (GPT review v0.5.0 DV01): tempo too (a stored rig without it passed and threw in dvLoad at x.tempo.mode)
+  // v0.25.2 (GPT review v0.6.0 D2): the parts the screen reads too (scenes [null], exp {}, fs {}, a slot {} or 'X' threw
+  // while drawing) and a Fixed tempo inside the device's 20~300 BPM; every rig the app writes has them
   function okRig(x) {
-    return isObj(x) && typeof x.name === 'string' && Array.isArray(x.slots) && x.slots.length === 14 && Array.isArray(x.scenes) && isObj(x.fs) && isObj(x.exp) && isObj(x.io) && !!PATHK[x.path] &&
-      isObj(x.tempo) && (x.tempo.mode === 'Current' || x.tempo.mode === 'Fixed') && typeof x.tempo.bpm === 'number' && isFinite(x.tempo.bpm);
+    if (!(isObj(x) && typeof x.name === 'string' && Array.isArray(x.slots) && x.slots.length === 14 && Array.isArray(x.scenes) && isObj(x.fs) && isObj(x.exp) && isObj(x.io) && !!PATHK[x.path] &&
+      isObj(x.tempo) && (x.tempo.mode === 'Current' || x.tempo.mode === 'Fixed') && typeof x.tempo.bpm === 'number' && isFinite(x.tempo.bpm))) return false;
+    if (x.tempo.mode === 'Fixed' && (x.tempo.bpm < 20 || x.tempo.bpm > 300)) return false;
+    var txt = function (v) { return typeof v === 'string'; };
+    return x.slots.every(function (b) { return b === null || (isObj(b) && txt(b.name) && txt(b.u) && Array.isArray(b.p)); }) &&
+      x.scenes.every(function (s) { return isObj(s) && txt(s.name) && isObj(s.st); }) &&
+      ['A', 'B'].every(function (k) {
+        return Array.isArray(x.fs[k]) && x.fs[k].length === 3 && x.fs[k].every(function (a) { return isObj(a) && txt(a.t); }) && isObj(x.exp[k]) && Array.isArray(x.exp[k].t);
+      });
   }
   function dvRestore() {
     var raw = STORE.local ? lsGet(DKEY) : null, o;
@@ -2826,7 +2845,7 @@
     DV.ui.sel = null; DV.ui.move = null; DV.ui.scr = 'main'; DV.ui.pop = null; DV.ui.blk = null; DV.pathSw = false;
     var rt = RIG[id] ? String(RIG[id].tuning || '') : ''; DV.tuning = /drop ?d/i.test(rt) ? 'D' : (/E♭|Eb|반음/.test(rt) ? 'Eb' : 'E');
     if (how && /Rig 모드/.test(how)) DV.flags.rigload = true;
-    if (RIG[id] && REC.ui.dvrig !== id) { REC.ui.dvrig = id; saveRec(); }
+    if (DV.saved[id] && REC.ui.dvrig !== id) { REC.ui.dvrig = id; saveRec(); } // v0.25.2 (D1): a rig the person made too
     if (quiet) return;
     tr((how ? how + ' → ' : '') + 'Rig 로드: ' + x.name + ' · 저장된 블록 On/Off 상태로 시작, 이름 옆 * 없음', 'o', 'S01 4.1.2');
     if (sc) tr('저장 상태 = Scene ' + sc.name + ' 상태 (이 프로젝트의 저장 규칙)', 'd', 'R5');
@@ -2869,8 +2888,11 @@
       DV.rigs.splice(DV.idx + 1, 0, x.id); DV.saved[x.id] = JSON.stringify(x); DV.cur = x; DV.idx = DV.idx + 1;
       tr('Save New Rig → 새 Rig "' + x.name + '" (가상 목록에만)', 'o', 'S01 4.3.4');
     } else { DV.saved[x.id] = JSON.stringify(x); tr('Save → ' + x.name + ' 덮어씀 (가상 기기 안에서만, 프로젝트 파일은 그대로)', 'o', 'S01 4.3.4'); }
-    DV.star = false; DV.changed = false;
-    dvPersist();
+    // v0.25.2 (GPT review v0.6.0 D1): a write the browser refused keeps the * and the change mark (Save again retries);
+    // a new copy kept is the rig the device opens next time (it was set on screen without dvLoad, so MOTP came back)
+    var kept = dvPersist();
+    DV.star = !kept; DV.changed = !kept;
+    if (asNew && kept && REC.ui.dvrig !== x.id) { REC.ui.dvrig = x.id; saveRec(); }
   }
   function dvDiscard() { dvLoad(DV.cur.id, true); tr('변경 버리고 저장 상태로 되돌림', 'o', 'S01 4.3.4'); }
 
@@ -4333,8 +4355,9 @@
         try { got = JSON.parse(raw); got = got && got.rig ? got.rig : got; } catch (er) { got = null; }
         if (!okRig(got)) { tr('가져오기 실패: flexrig-dev-rig/1 형식이 아님 (14칸 slots·scenes·fs·exp·io 필요)', 'c'); break; }
         got.id = 'U' + (++DV.seq); got.name = String(got.name).slice(0, 20) + ' (가져옴)';
-        DV.saved[got.id] = JSON.stringify(got); DV.rigs.push(got.id); dvPersist();
-        tr('가상 Rig 가져옴: ' + got.name + ' · 이 브라우저에 저장', 'c'); dvReqLoad(got.id, '가져오기'); break;
+        DV.saved[got.id] = JSON.stringify(got); DV.rigs.push(got.id);
+        // v0.25.2 (D1): the line said 이 브라우저에 저장 when the write failed (dvPersist says that) or there is no storage
+        tr('가상 Rig 가져옴: ' + got.name + (dvPersist() && STORE.local ? ' · 이 브라우저에 저장' : ''), 'c'); dvReqLoad(got.id, '가져오기'); break;
       case 'devwipe':
         if (!DV.ui.wipeArm) { DV.ui.wipeArm = true; break; }
         DV.ui.wipeArm = false; try { window.localStorage.removeItem(DKEY); } catch (er) { /* ignore */ }
@@ -4794,7 +4817,7 @@
     var F = { centroid: tot ? mom / tot : null, rolloff: roll, flat: M.flat, rms: 20 * Math.log10(rms),
       width: st && em > 0 ? Math.min(60, 10 * Math.log10((es + 1e-20) / em)) : st && es > 0 ? 60 : null, corr: st && ll > 0 && rr > 0 ? lr / Math.sqrt(ll * rr) : null, mono: mono };
     var ev = tcNotes(x, sr);
-    F.attack = ev.attack; F.decay = ev.decay; F.tail = ev.tail; F.punch = ev.punch; F.even = ev.even; F.notes = ev.n;
+    F.attack = ev.attack; F.decay = ev.decay; F.tail = ev.tail; F.punch = ev.punch; F.even = ev.even; F.notes = ev.n; F.weak = ev.weak;
     return { db: db, sec: nk / sr, crest: 20 * Math.log10(pk / rms), f: F, os: ev.os, ch: chs.length, one: one };
   }
   // note starts by spectral flux (1024-point frames, hop 256, log magnitudes; a peak above 1.5 × the running median of
@@ -4818,13 +4841,20 @@
       flux.push(fl); lev.push(10 * Math.log10(s / FN + 1e-18)); prev = cur;
     }
     var ltop = -200; lev.forEach(function (v) { if (v > ltop) ltop = v; });
-    var W = Math.round(0.5 * sr / FH), gap = Math.round(0.06 * sr / FH), last = -1e9, on = [], j,
+    // v0.25.2 (GPT review v0.6.0 A1): a start whose level (median of lev over about 25 ms after it, against the same before
+    // it) rises less than 1.5 dB is weak: a steady tone or tremolo makes such starts, a soft attack (70 ms) does too, so
+    // none is dropped; they are counted (weak) and the compare says so. A deep fast tremolo (6~8 dB at 6 Hz) rises with
+    // each swell and is not caught.
+    var W = Math.round(0.5 * sr / FH), gap = Math.round(0.06 * sr / FH), last = -1e9, on = [], j, weak = 0, nb = Math.max(1, Math.round(0.025 * sr / FH)),
       srt = flux.slice().sort(function (p, q) { return p - q; }), floor = 0.15 * (srt[Math.floor(0.95 * (srt.length - 1))] || 0);
     for (i = 1; i < flux.length - 1; i++) {
       if (lev[i] < ltop - 35 || flux[i] < flux[i - 1] || flux[i] < flux[i + 1] || i - last < gap) continue;
       var w0 = Math.max(0, i - W), w1 = Math.min(flux.length, i + W + 1), loc = Array.prototype.slice.call(flux, w0, w1).sort(function (p, q) { return p - q; }), med = loc[loc.length >> 1];
       var mx = 0; for (j = Math.max(0, i - 2 * W); j < Math.min(flux.length, i + 2 * W + 1); j++) if (flux[j] > mx) mx = flux[j];
-      if (flux[i] > 1.5 * med + 1e-6 && flux[i] > floor && flux[i] >= 0.3 * mx) { on.push(Math.round(i * FH / H)); last = i; }
+      if (flux[i] > 1.5 * med + 1e-6 && flux[i] > floor && flux[i] >= 0.3 * mx) {
+        on.push(Math.round(i * FH / H)); last = i;
+        if (tcMed(lev.slice(i + 1, i + 1 + nb)) - tcMed(lev.slice(Math.max(0, i - nb), i)) < 1.5) weak++;
+      }
     }
     var fs = sr / H, A = [], Dc = [], T = [], P = [];
     function slope(a, b) { var n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, q; for (q = a; q <= b; q++) { var t = q / fs; n++; sx += t; sy += d[q]; sxx += t * t; sxy += t * d[q]; } var den = n * sxx - sx * sx; return n > 2 && den ? (n * sxy - sx * sy) / den : null; }
@@ -4854,7 +4884,7 @@
     for (f = 0; f + 2 * h2 <= x.length; f += h2) { s = 0; for (i = f; i < f + 2 * h2; i++) s += x[i] * x[i]; en.push(s); if (s > emax) emax = s; }
     en.forEach(function (v, q) { var lv = Math.log(Math.max(v, emax * 1e-4) + 1e-30), lp = q ? Math.log(Math.max(en[q - 1], emax * 1e-4) + 1e-30) : lv; os.push(Math.min(3, Math.max(0, lv - lp))); });
     var enough = on.length >= 8;
-    return { n: on.length, attack: enough && A.length >= 5 ? tcMed(A) : null, decay: enough && Dc.length >= 5 ? tcMed(Dc) : null, tail: T.length >= 3 ? tcMed(T) : null,
+    return { n: on.length, weak: weak, attack: enough && A.length >= 5 ? tcMed(A) : null, decay: enough && Dc.length >= 5 ? tcMed(Dc) : null, tail: T.length >= 3 ? tcMed(T) : null,
       punch: enough && P.length >= 5 ? tcMed(P) : null, even: even, os: os };
   }
   // the recording against the original: lag (s) that best lines up their note-start curves, within ±8 s, and the
@@ -5187,6 +5217,7 @@
     return (tcUses('bands') ? tcChart() : '') + (TC.res.align ? '<p class="small" id="tcalign">' + esc(tcAlignLine()) + '</p>' : '') +
       '<dl class="kv tc-kv">' + o.L.map(function (x) { return '<dt>' + esc(x.k) + '</dt><dd>' + esc(x.v) + '</dd>'; }).join('') + '</dl>' +
       (rows ? '<div class="tblwrap"><table class="tbl" id="tcfeat"><thead><tr><th>항목</th><th>원곡</th><th>내 녹음</th><th>판단</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
+      [['원곡', TC.res.fa], ['내 녹음', TC.res.fb]].map(function (x) { var f = x[1] || {}; return f.notes >= 8 && f.weak * 2 >= f.notes ? '<p class="small mut" data-tcweak>' + esc(x[0] + ': 음 시작 ' + f.notes + '곳 가운데 ' + f.weak + '곳은 음량이 오르지 않음 (지속음·떨림일 수 있음) · 어택·감쇠·첫 타격은 참고만') + '</p>' : ''; }).join('') +
       (tcUses('bands') ? '<h4>조정 시작값' + ref + '</h4>' + (o.mv.length ? '<ul class="small">' + o.mv.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul>' : '<p class="small">3 dB 넘는 차이 없음</p>') : '') +
       '<h4>파라미터 후보' + ref + ' · ' + esc(TC.sc || '—') + ' · 강도 ' + Math.round(TC.st * 100) + ' %</h4>' +
       (k.c.length ? '<ul class="small" id="tccand">' + k.c.map(function (c) { return '<li>' + esc(tcCandLine(c)) + '</li>'; }).join('') + '</ul>' : '<p class="small" id="tccand">바꿀 것 없음</p>') +
@@ -5549,12 +5580,13 @@
   var SIDX = null;
   // the app's own tools, so "Tone Lab" or "지판" opens the tool, not the changelog line that mentions it
   // v0.25.1 (GPT review v0.5.0 UX): 리모컨 is a task too ('리모컨 안됨', '404' and '리모컨 연결' found no way to the setup)
+  // v0.25.2 (GPT review v0.6.0 U1): '화면 404' (the page the device shows without the remote) is the remote's too
   var STOOLS = [['Tone Lab', '#learn--fx--lab', '톤랩 블록 조합 순서 직렬 병렬 DI 파일 음량 맞춤 주파수'], ['탭 연습', '#tab', '채보 tab 악보 음원 구간 반복 속도 연습'],
     ['지판·이론', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
     ['실기 체크', '#diag--checks', '실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
-    ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 안 열림 기기 Rig 편집 Wi-Fi 주소', '404 Userscripts'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
+    ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 화면 안 열림 기기 Rig 편집 Wi-Fi 주소', '404 Userscripts'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
     ['6번 현 저역', '#diag--string6', '6번 현 저역 붕붕 진단']];
   function buildIndex() {
     // a tool's key words (lw, the 4th item), each whole: such a word counts as much as its name, so '404' opens the remote
@@ -5586,15 +5618,20 @@
   }
   var TLABEL = { tool: '작업', tone: '레시피', doc: '문서', log: '변경 이력', model: '모델', check: '체크', trouble: '문제', tut: '튜토리얼', rig: 'Rig', param: '파라미터', midi: 'MIDI' };
   // the same thing said another way: Korean everyday words, Korean and English model names
-  var SSYN = [['무음', '출력 없', 'no sound'], ['와미', 'wham', 'whammy'], ['오토스웰', 'autoswell', 'auto swell', '볼륨 스웰', 'volume swell'], ['톤랩', 'tone lab', '톤 랩'],
+  // v0.25.2 (GPT review v0.6.0 U1): '씬 볼륨' found nothing; 무음 also finds P-01 '소리가 안 남'
+  var SSYN = [['무음', '출력 없', 'no sound', '소리가 안 남'], ['와미', 'wham', 'whammy'], ['오토스웰', 'autoswell', 'auto swell', '볼륨 스웰', 'volume swell'], ['톤랩', 'tone lab', '톤 랩'],
     ['튜너', 'tuner'], ['딜레이', 'delay'], ['리버브', 'reverb'], ['코러스', 'chorus'], ['컴프', 'compressor', '컴프레서'], ['노이즈 게이트', 'noise gate', '게이트'], ['드라이브', 'drive', 'overdrive'],
-    ['페달', 'expression'], ['캐비닛', 'cabinet'], ['잡음', '노이즈', 'noise'], ['끊김', '끊겨', '끊어'], ['뱅크', 'bank'], ['리모컨', '리모콘', 'remote']];
-  function sNorm(q) {
+    ['페달', 'expression'], ['캐비닛', 'cabinet'], ['잡음', '노이즈', 'noise'], ['끊김', '끊겨', '끊어'], ['뱅크', 'bank'], ['리모컨', '리모콘', 'remote'],
+    ['scene', '씬', '장면'], ['음량', '볼륨', 'volume']];
+  function sNorm(q, plain) {
     q = String(q || ''); if (q.normalize) q = q.normalize('NFC');
     q = q.toLowerCase().replace(/[‐-―]/g, '-');
+    if (plain) return q;
     // phrase first: "소리가 안 나요", "소리는 안 들려요", "소리 없음", "소리가 나지 않아요" = 무음
     // ("소리가 안 끊겨요" is not: 안 has to go with 나다·들리다, or end the query while typing)
     q = q.replace(/소리\s*(?:가|이|는|도|만)?\s*(?:(?:안|않)\s*(?:(?:나|남|들)\S*|$)|없\S*|나지\s*않\S*|들리지\s*않\S*)/g, '무음');
+    // v0.25.2 (GPT review v0.6.0 U1): "소리가 너무 커요", "소리가 작아요", "소리 크기" = 음량 ("리드 소리가 너무 커요" found nothing)
+    q = q.replace(/소리\s*(?:가|이|는|도)?\s*(?:(?:너무|좀|많이)\s*)?(?:커|크|작)\S*/g, '음량');
     return q;
   }
   // multi-word names ("auto swell", "볼륨 스웰", "no sound") are taken out whole before the query is split into words
@@ -5607,18 +5644,28 @@
   }
   function sAlts(t) { var g = SSYN.filter(function (x) { return x.indexOf(t) >= 0; })[0]; return g || [t]; }
   // Korean particles and filler words that a search box should not need
-  var SFILL = ['안', '안됨', '안돼', '안되', '좀', '왜', '나요', '돼요', '해요', '되요', '어떻게', '방법', '하는', '법', '때'];
+  // v0.25.2 (GPT review v0.6.0 U1): '안돼요', '안되요', '안되는', '너무' too ('리모컨이 안돼요' found only a changelog line)
+  var SFILL = ['안', '안됨', '안돼', '안되', '안돼요', '안되요', '안되는', '너무', '좀', '왜', '나요', '돼요', '해요', '되요', '어떻게', '방법', '하는', '법', '때'];
   function sStrip(t) { return t.length > 2 ? t.replace(/(이|가|은|는|을|를|에서|에|로|으로|와|과|도|만|요)$/, '') : t; }
   function search(q) {
     if (!SIDX) SIDX = buildIndex();
     var nq = sNorm(q), terms = sTerms(nq);
     if (!terms.length) return [];
+    // v0.25.2 (GPT review v0.6.0 U1): a symptom is being described (filler words dropped, or the query read another way):
+    // rows of the same score put 문제 first ('저장이 안돼요' → P-32, '소리 안남' → P-01)
+    var t0 = terms.filter(function (t) { return SFILL.indexOf(t) < 0; }), rw = nq !== sNorm(q, true), sym = rw || (t0.length > 0 && t0.length < terms.length);
     function run(ts) {
       var res = [];
+      // v0.25.2 (GPT review v0.6.0 U1): a word also matches without its particle ('리모컨이' finds 리모컨); the word as
+      // typed still wins a tie (by)
+      var als = ts.map(function (t) {
+        var a = sAlts(t), s = sStrip(t);
+        return s && s !== t ? a.concat(sAlts(s).filter(function (w) { return a.indexOf(w) < 0; })) : a;
+      });
       SIDX.forEach(function (x) {
         var score = 0, own = 0;
         for (var i = 0; i < ts.length; i++) {
-          var al = sAlts(ts[i]), hit = 0, by = 0;
+          var al = als[i], hit = 0, by = 0;
           for (var j = 0; j < al.length; j++) {
             if (x.lx.indexOf(al[j]) < 0) continue;
             var h = x.lt.indexOf(al[j]) >= 0 || (x.lw && x.lw.indexOf(' ' + al[j] + ' ') >= 0) ? 5 : 1;
@@ -5630,15 +5677,18 @@
         }
         res.push([score + (x.t === 'tool' ? 1 : 0), x, own]); // a tool's own name opens the tool before notes about it
       });
-      // the same score: the changelog last (v0.25.1), then the word as typed before a synonym ('리모컨' before THR Remote)
-      res.sort(function (a, b) { return b[0] - a[0] || (a[1].t === 'log') - (b[1].t === 'log') || b[2] - a[2]; });
+      // v0.25.2 (GPT review v0.6.0 U1): the changelog after every other row, whatever its score (history, not an answer:
+      // '화면 404' opened a changelog section first); then the score, a symptom's 문제 rows, the word as typed before a
+      // synonym ('리모컨' before THR Remote)
+      res.sort(function (a, b) {
+        return (a[1].t === 'log') - (b[1].t === 'log') || b[0] - a[0] || (sym ? (b[1].t === 'trouble') - (a[1].t === 'trouble') : 0) || b[2] - a[2];
+      });
       return res.slice(0, 60).map(function (r) { return r[1]; });
     }
     // v0.25.1 review: filler words (SFILL) need not match: with them the first pass found only notes quoting '… 안됨'
-    var t0 = terms.filter(function (t) { return SFILL.indexOf(t) < 0; });
     var out = run(t0.length ? t0 : terms);
     if (t0.length && t0.length < terms.length && out.length) out.loose = t0.join(' ');
-    if (/무음/.test(nq) && !/무음/.test(q)) out.norm = nq; // "소리가 안 나요" was read as 무음: said above the results
+    if (rw) out.norm = nq; // "소리가 안 나요" was read as 무음, "소리가 너무 커요" as 음량: said above the results
     if (!out.length) {
       // nothing with every word: drop filler words and particles, then try again
       var t2 = terms.filter(function (t) { return SFILL.indexOf(t) < 0; }).map(sStrip).filter(Boolean);
@@ -6143,13 +6193,17 @@
     if (twice.length) return '악보 파트 ID가 겹침 (' + twice.slice(0, 3).join(', ') + ')';
     // T07: a part named in <part-list> needs a body of its own: a <part> with bars or notes (by id: a score-timewise file
     // writes one <part> a part in every bar)
-    var tw = /<score-timewise\b/.test(xml), pbar = [], pbody = [], extra = [], pr = /<part(?=[\s>])([^>]*)>([\s\S]*?)<\/part>/g, bi = 0;
+    // v0.25.2 (GPT review v0.6.0 X1): a score-partwise file gives each part one body (two bodies of one id had their bars
+    // added up and passed); a timewise file gives each part one <part> in every bar, so there only the same id twice in
+    // one bar is refused
+    var tw = /<score-timewise\b/.test(xml), pbar = [], pbody = [], extra = [], pr = /<part(?=[\s>])([^>]*)>([\s\S]*?)<\/part>/g, bi = 0, dup = [];
     (tw ? xml.split(/<measure[\s>]/).slice(1) : [xml]).forEach(function (chunk) {
-      var j = 0, q;
+      var j = 0, q, seen = {};
       pr.lastIndex = 0;
       while ((q = pr.exec(chunk))) {
         var pid = idOf(q[1]), pk = 'p' + (pid === undefined ? '#' + bi : pid), li = -1, x;
         bi++;
+        if (pid !== undefined) { if (seen[pk] && dup.indexOf(pid) < 0) dup.push(pid); seen[pk] = 1; }
         if (/<(measure|note)[\s>]/.test(q[2]) && !own[pk]) { own[pk] = 1; nb++; }
         if (pid === undefined) li = j < list.length ? j : -1;
         else for (x = 0; x < list.length; x++) if (list[x].id === pid) { li = x; break; }
@@ -6159,6 +6213,7 @@
         if (!tw) pbody[li] = (pbody[li] || '') + q[2];
       }
     });
+    if (dup.length) return '악보 파트 본문이 겹침 (' + dup.slice(0, 3).join(', ') + ')';
     if (nb < ks.length) return '악보에 파트 본문이 모자람 (JSON ' + ks.length + ', 악보 ' + nb + ')';
     // tracks to parts, one to one (tpPartOf keeps the same rule for the drawn score)
     var tk = ks.map(function () { return -1; }), took = [];
@@ -6509,9 +6564,15 @@
     document.head.appendChild(sc);
   }
   function tpAtDestroy() { if (TP.at) { try { TP.at.destroy(); } catch (e) { /* gone */ } } TP.at = null; TP.atReady = false; }
+  // the part drawn for the chosen track: the names as tpXmlFits lists them (one per <score-part>, in order, '' when it
+  // has no <part-name> or a self-closing one; tpXmlFits keeps the same rule inside, the review harnesses copy it alone),
+  // so alphaTab's track index is the place in the part list. v0.25.2 (GPT review v0.6.0 X1): the names of the whole
+  // file skipped a part without a name, and lead and rhythm both drew the first part
   function tpAtTrack() {
-    var names = [], re = /<part-name[^>]*>([^<]*)<\/part-name>/g, m;
-    while ((m = re.exec(TP.xml))) names.push(m[1].toLowerCase());
+    var names = TP.xml.split(/<score-part\b/).slice(1).map(function (t) {
+      var nm = /<part-name[^>]*>([^<]*)<\/part-name>/.exec(t.split(/<\/score-part>/)[0]);
+      return nm ? nm[1].toLowerCase() : '';
+    });
     var ks = tpTracks(TP.data), i = tpPartOf(names, ks)[ks.indexOf(TP.track)];
     return i >= 0 ? i : Math.max(0, ks.indexOf(TP.track));
   }
@@ -7341,21 +7402,42 @@
       // v0.25.1 (GPT review v0.5.0 V03): the same key given twice for one side (Bass 1 and Bass 3; side A when left out, an
       // entry without a key by its label, kind default aside) wrote the last one: neither is written, said once, as io
       // does (V12); the validator says E-SETTING
-      var stw = Object.create(null), stIds = function (st) { var id = isObj(st) && st.kind !== 'default' ? (typeof st.key === 'string' && st.key ? st.key : typeof st.label === 'string' ? st.label : null) : null; return id == null ? null : (st.side === 'B' ? 'B' : 'A') + '\u0001' + id; };
-      (Array.isArray(b.settings) ? b.settings : []).forEach(function (st) { var q = stIds(st); if (q) (stw[q] = stw[q] || []).push(st.value === undefined ? null : st.value); });
+      // v0.25.2 (GPT review v0.6.0 V1): a key that is not text (["Bass"]) was read as the label, a side other than A and B
+      // ("X") as A: neither is written, said first (an AI answer refused, a repository design on the hand list). The
+      // twice-check groups by the file key an entry writes (side B Bass and side B Bass2 both write Bass2, a Gain label
+      // without a key GainA or GainA2), and by side and key or label where none resolves
+      var stl = Array.isArray(b.settings) ? b.settings : [], stBad = {};
+      stl.forEach(function (st, si) {
+        if (!isObj(st) || st.kind === 'default') return;
+        var why = [];
+        if (st.key != null && typeof st.key !== 'string') why.push('key ' + js(st.key) + ': 글자여야 함');
+        if (own(st, 'side') && st.side !== 'A' && st.side !== 'B') why.push('side ' + js(st.side) + ': A 또는 B');
+        why.forEach(function (w) { var s0 = tag + ': settings[' + si + '] ' + w; if (repo) P.manual.push(s0 + ' → 이 칸 값은 기기에서 직접'); else P.errors.push(s0); });
+        if (why.length) stBad[si] = true;
+      });
+      var stw = Object.create(null), stIds = function (st, si) {
+        if (!isObj(st) || st.kind === 'default' || stBad[si]) return null;
+        var key = typeof st.key === 'string' && st.key ? st.key : null, k = key || (st.label === 'Gain' && sp.GainA ? 'GainA' : null);
+        if (k && st.side === 'B') k = !dbl ? null : sp[k + '2'] ? k + '2' : /2$/.test(k) && sp[k] && sp[k.slice(0, -1)] ? k : null;
+        if (k && sp[k]) return 'K\u0001' + k;
+        var id = key || (typeof st.label === 'string' ? st.label : null);
+        return id == null ? null : (st.side === 'B' ? 'B' : 'A') + '\u0001' + id;
+      };
+      stl.forEach(function (st, si) { var q = stIds(st, si); if (q) (stw[q] = stw[q] || { st: st, v: [] }).v.push(st.value === undefined ? null : st.value); });
       Object.keys(stw).forEach(function (q) {
-        if (stw[q].length < 2) return;
-        var s3 = tag + ': settings ' + (q.charAt(0) === 'B' ? 'B쪽 ' : '') + q.slice(2) + ' ' + stw[q].length + '번 (' + stw[q].map(js).join(', ') + '): 하나만';
+        var g = stw[q], f = g.st;
+        if (g.v.length < 2) return;
+        var s3 = tag + ': settings ' + (f.side === 'B' ? 'B쪽 ' : '') + (typeof f.key === 'string' && f.key ? f.key : f.label) + ' ' + g.v.length + '번 (' + g.v.map(js).join(', ') + '): 하나만';
         if (repo) P.manual.push(s3 + ' → 파일에 넣지 않음 · 기기에서 직접'); else P.errors.push(s3);
       });
-      (Array.isArray(b.settings) ? b.settings : []).forEach(function (st, si) {
+      stl.forEach(function (st, si) {
         // V05: a number or null in the list was skipped without a word (validator E-SETTING); a repo design: by hand
         if (!isObj(st)) {
           var s5 = tag + ': settings[' + si + '] = ' + js(st) + ': 객체여야 함';
           if (repo) P.manual.push(s5 + ' → 이 칸 값은 기기에서 직접'); else P.errors.push(s5);
           return;
         }
-        if (st.kind === 'default') return;
+        if (st.kind === 'default' || stBad[si]) return;
         // v0.25.0 (GPT review v0.4.0 V11): a value left out (kind other than default) was skipped without a word
         // (validator E-SETTING); a repo design: by hand
         if (st.value == null) {
@@ -7363,8 +7445,8 @@
           if (repo) P.manual.push(s11 + ' → 이 칸 값은 기기에서 직접'); else P.errors.push(s11);
           return;
         }
-        var q3 = stIds(st);
-        if (q3 && stw[q3].length > 1) return;
+        var q3 = stIds(st, si);
+        if (q3 && stw[q3].v.length > 1) return;
         // an AI answer: a key the catalog lacks, or a label without a key other than the amp Gain, was put on the hand list
         if (!repo && (st.key ? !sp[st.key] : !(st.label === 'Gain' && sp.GainA))) {
           P.errors.push(tag + ': settings ' + (st.key ? '키 ' + st.key + '는 블록 목록에 없음' : (st.label || '?') + ' ' + st.value + ': 내부 키 미확인 (params에 블록 목록 키로)'));
@@ -7794,6 +7876,9 @@
     return '<p><a href="#rig">‹ Rig 목록</a></p><h2>폰 리모컨 <span class="mut small">아이폰 · Wi-Fi</span></h2>' +
       '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
       '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 실기 H-16)') + '</p>' +
+      // v0.25.2 (GPT review v0.6.0 U1): the device link as on home, on every browser (the iPhone card below keeps its own row)
+      // v0.25.2 merge: from the home-screen icon Safari로 열기 leads, as on home (a plain link opens the X window there)
+      '<div class="remgo"><div class="row">' + (isIOS() && navigator.standalone === true ? remSafari(true) + '<a class="btn" href="' + REMOTEURL + '">리모컨 열기</a>' : '<a class="btn pri" href="' + REMOTEURL + '">리모컨 열기</a>' + remSafari(false)) + remCopyBtn() + '</div>' + remAddr() + '</div>' +
       // v0.24.1 (plan A2): the window with X is not Safari, so the remote does not run there; then a new remote version
       // (fixes reach the phone only when its script is fetched again)
       // v0.25.1 (GPT review v0.5.0 UX): the card only on iPhone/iPad (as home's compass line), and a 404 names no cause
