@@ -2505,15 +2505,21 @@
     return '';
   }
   // why the chain as read now does not take the tapped value ('' it does): not read, a Routing other than serial S (what
-  // 'after the last amp or cab' means on a parallel path is device check H-42), or another block in the slot
+  // 'after the last amp or cab' means on a parallel path is device check H-42), another block in the slot, or an amp or
+  // a cab in a slot from the block's on (v0.25.2, GPT review v0.6.0 G1: counted as gainPick counts it for the screen, the
+  // last slot whose block is not empty and gainAmp; a slot the remote cannot name is not counted there either). An
+  // ordinary effect put in behind the block takes the value as before; which chains the unit allows is device check H-42
   function gainPath(c, w) {
-    var t;
+    var t, sl, i, end = 0;
     if (!c || typeof c !== 'object') return '경로를 못 읽음 · 다시 읽기';
     // v0.25.1 review: a chain answer without Routing (the unit's answer is not yet seen, H-42) is not taken as a parallel
     // path; a Routing that is there and is not S is (G04)
     if (c.Routing != null && c.Routing !== 'S') return '경로(Routing)가 직렬 S가 아님 (' + String(c.Routing) + ') · Scene 음량은 직렬 경로에서만';
-    t = slotsOf(c)[w.s.n - 1];
-    return t && t.path === w.s.path ? '' : '칸의 블록이 바뀜 · 다시 읽기';
+    sl = slotsOf(c);
+    t = sl[w.s.n - 1];
+    if (!t || t.path !== w.s.path) return '칸의 블록이 바뀜 · 다시 읽기';
+    for (i = 0; i < sl.length; i++) if (!sl[i].empty && gainAmp(sl[i].type)) end = sl[i].n;
+    return w.s.n <= end ? w.s.n + ' ' + w.s.name + ' 뒤 ' + end + '번 칸에 앰프·Cab이 들어옴 · Scene 음량은 마지막 앰프·Cab 뒤 블록만 · 다시 읽기' : '';
   }
   // why the block's value of the key as read now does not take the tapped value ('' it does): not read, or moved on the
   // unit (neither the run's base nor a value the run sent, in the key's unit within half its step)
@@ -2702,6 +2708,10 @@
     if (emptyIndex() < 0) return '블록 목록에 빈 칸 이름이 없어 옮기지 않음';
     if ((w = sceneWhy(S.scn, S.fs, [s.n, n]))) return w;
     if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 메뉴의 다시 넣기부터';
+    // v0.25.2 (GPT review v0.6.0 M1): a move of this rig not read back as sent (MV.diff) holds every new move, either way
+    // the same words (the sheet says it once); it lets go on a 다시 읽기 that compares it as sent or a save the device
+    // confirmed (GUARD.done)
+    if (MV.diff && sameRig(MV.diff.rig, S.rigs)) return '옮긴 뒤 대조 안 된 블록이 있음 · 다시 읽기로 대조하거나 저장한 뒤에';
     if (S.cur && S.cur.s.path === s.path && (w = valuesWhy(s, S.cur.meta || {}, S.cur.v || {}))) return w;
     if (MV.rtLd !== S.ld) return '?';
     if (MV.rt !== 'S') return MV.rt === undefined ? '경로(Routing)를 못 읽음 · 다시 읽기' : '경로(Routing)가 직렬 S로 읽히지 않음 (' + (MV.rt === null ? '값 없음' : MV.rt) + ') · 옮기지 않음';
@@ -2882,8 +2892,10 @@
     mvSay(m);
     settled(10000).then(function () { mvPin(m); return prep(); }).then(function () {
       var i = 0;
-      // the writes start: a move kept before (MV.diff) is not compared again, this one is compared anew
-      MV.diff = null;
+      // the writes start. v0.25.2 (M1): MV.diff is not cleared here any more. A move does not start over one of its rig
+      // (moveOk), and 다시 넣기 runs only while MV.pend holds, when no MV.diff of another move of that rig can exist (a
+      // move that stopped leaving blocks keeps MV.pend and sets no MV.diff, and no move starts while either holds); this
+      // one sets MV.diff when it ends
       function op() {
         var p = m.ops[i++];
         if (!p) return null;
@@ -3081,6 +3093,14 @@
     return (h ? ' · 옮기다 멈춘 블록을 이대로 저장' + h : '') + (d && sameRig(S.rigs, d.rig) ? ' · 옮긴 뒤 대조 안 된 것을 기기 값으로 저장: ' + d.words : '');
   };
   GUARD.done = function (k) { if (MV.diff && sameRig(MV.diff.rig, k)) MV.diff = null; };
+  // v0.25.2 (plan v0.25.2 B rmt, for keep): the words of what a move left unresolved on the rig on the screen ('' none):
+  // a move that stopped holding blocks, and a move not read back as sent, joined with ' · '. Reads only
+  GUARD.note = function () {
+    var h = mvHeld(), d = MV.diff, l = [];
+    if (h) l.push('옮기다 멈춘 블록' + h);
+    if (d && sameRig(S.rigs, d.rig)) l.push('옮긴 뒤 대조 안 됨: ' + d.words);
+    return l.join(' · ');
+  };
   // the block in slot s one slot to the front (d -1) or back (d 1), the neighbour into its slot
   function moveBlock(s, d) {
     var name = S.rigs && S.rigs.loadedName, t = s.n + d, o = S.slots[t - 1], A, B, m;
