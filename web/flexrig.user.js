@@ -3277,6 +3277,265 @@
   // ·
   // ·
   // ---- [T7] 기기 (v260/dev only)
+  // v0.26.0 (plan v0.26.0 A and dev): the 기기 tab (PANE.dev): 연결, 기기 and its firmware, 리모컨 (version and address),
+  // the read-only 기기 API 확인 with its report, the manual and 리모컨 닫기. API 확인 asks, on a press and one request at
+  // a time, GET object-meta of the 30 paths of CHK, then GET subtree of the 3 of CHT (Core docs [S12]; a 404 is an
+  // answer too): never object-properties (a value could be a Wi-Fi name) and never a write. A failed answer is written
+  // down and the next path asked, except 401 or 403 (the device refuses every request) and three lost answers in a row:
+  // the check stops there. 멈춤, and closing the remote, stop it before the next request. It runs on any rig and on a
+  // stale screen, not while a write is on the way (S.busy, S.job), and changes nothing in S but what req sets (S.ms): no
+  // load, no status line. The report (FLEXRIG-API 1, at most 16000 characters, lines past that dropped) holds names and
+  // types only: per path its status, top-level keys, property names with a type letter (s n i b a o ?, r read only,
+  // e<n> a list of n choices) and the entries of a key that looks like methods with their schema (80 characters); per
+  // subtree its size and two levels of names; the /api/v1 addresses this page called that are not the remote's own (the
+  // official editor's, from the browser's resource timing: no request); the load line of [T6] (VIEW.loadNote). Each
+  // answer is reduced to its line when it comes, so no value is kept; a rig's or the device's name read on the screen is
+  // '~' even where a name goes (a tree keyed by rig name). 보고서 복사: the Clipboard API; without it (the
+  // device page is http, where Safari has none) or refused, the box selected and the old copy (execCommand, as the
+  // manual's 주소 복사); that failing too, the box stays selected to hold and copy.
+  var CHK = ['/Evil/Gui', '/Evil/API', '/Evil/API/Rigs', '/Evil/API/Blocks', '/Evil/API/Setlists', '/Evil/API/Setlist', '/Evil/API/Tuner',
+      '/Evil/API/Looper', '/Evil/API/Settings', '/Evil/API/GlobalSettings', '/Evil/API/Presets', '/Evil/Engine', '/Evil/Engine/Patch',
+      '/Evil/Engine/Patch/Chain', '/Evil/Engine/Patch/Rig', '/Evil/Engine/Patch/Tempo', '/Evil/Engine/FootSwitch', '/Evil/Engine/Pedal1',
+      '/Evil/Engine/Pedal2', '/Evil/Engine/Tuner', '/Evil/Engine/Looper', '/Evil/Engine/Metronome', '/Evil/Engine/Tempo', '/Evil/Engine/Setlist',
+      '/Evil/Engine/Global', '/Evil/Engine/GlobalEQ', '/Evil/Engine/Settings', '/Evil/Engine/Input', '/Evil/Engine/Output', '/Evil/Gui/Tuner'],
+    CHT = ['/Evil/API', '/Evil/Gui', '/Evil/Engine'], CKN = CHK.length + CHT.length, CKMAX = 16000;
+  // CK: the check (run, stop '' | 'user' | the status that stopped it, done, z: lost answers in a row, n: 200 / 404 /
+  // other, lines, why: the words of a stop, text: the report, sum: the summary line, mask: names not to write); CKV: the pane drawn (box, the html
+  // of the run part and of the report part, the message line); CKE: the /api/v1 addresses seen since the remote started
+  var CK = { run: false, stop: '', done: 0, z: 0, n: [0, 0, 0], lines: [], why: '', text: '', sum: '', off: 0, my: 0, mask: {} },
+    CKV = { box: null, run: null, res: null, msg: '' }, CKE = { l: [], h: {} };
+  // resource timing keeps 250 entries by default, which an editor that polls fills: the addresses called from now on are
+  // kept too (names only, at most 300; the harnesses have no PerformanceObserver)
+  function ckUrl(u) {
+    var o = location.protocol + '//' + location.host;
+    u = String(u || '');
+    if (u.indexOf(o + '/') !== 0) return '';
+    u = u.slice(o.length).replace(/[?#].*$/, '');
+    try { u = decodeURI(u); } catch (e) { u = String(u); }
+    return u.indexOf(BASE + '/') === 0 ? u.slice(0, 200) : '';
+  }
+  try {
+    if (typeof PerformanceObserver === 'function') {
+      new PerformanceObserver(function (l) {
+        var e = l.getEntries(), i, u;
+        for (i = 0; i < e.length && CKE.l.length < 300; i++) {
+          u = ckUrl(e[i] && e[i].name);
+          if (u && !CKE.h[u]) { CKE.h[u] = 1; CKE.l.push(u); }
+        }
+      }).observe({ entryTypes: ['resource'] });
+    }
+  } catch (e) { CKE.l = []; }
+  function ckObj(j) { return !!j && typeof j === 'object' && !Array.isArray(j); }
+  function ckCut(l, max, sep) { return l.slice(0, max).join(sep) + (l.length > max ? ' +' + (l.length - max) : ''); }
+  function ckFlat(v) { return String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').slice(0, 200); }
+  // a key's type letter: s n i b a o, ? (other or none), then r (read only), e<n> (n choices)
+  function ckTy(d) {
+    var c = { string: 's', number: 'n', integer: 'i', boolean: 'b', array: 'a', object: 'o' }, o = ckObj(d), t = o ? d.type : null, x = o ? d['x-options'] : null;
+    return (typeof t === 'string' && c.hasOwnProperty(t) ? c[t] : '?') + (o && d.readOnly === true ? 'r' : '') + (ckObj(x) && Array.isArray(x.strings) ? 'e' + x.strings.length : '');
+  }
+  function ckBody(j) { return ' | body ' + (Array.isArray(j) ? 'a' : j === null ? '?' : ckTy({ type: typeof j })); }
+  // a name the device holds as a value (a rig's name, the device's) does not go into the report as a key name either
+  // (a tree keyed by rig name): '~' (CK.mask, read from the screen when the check starts)
+  function ckNm(k) { return CK.mask.hasOwnProperty(k) ? '~' : k; }
+  function ckMask() {
+    var r = S.rigs || {}, g = S.gui || {}, l = [r.loadedName, g.DeviceName, String(g.DeviceName || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '')], h = {}, i, k = ['RigNames', 'AllRigNames', 'rigNames'];
+    for (i = 0; i < k.length; i++) if (Array.isArray(r[k[i]])) l = l.concat(r[k[i]]);
+    for (i = 0; i < l.length; i++) if (typeof l[i] === 'string' && l[i]) h[l[i]] = 1;
+    return h;
+  }
+  // a method's entry with its schema as JSON (80 characters): key names kept, of the texts only a type, a name, a title
+  // or a description, of the flags readOnly and required; any other value (a default, a list of choices) is its type letter
+  function ckFn(n, v) {
+    var s = '';
+    try {
+      s = v === undefined ? '' : JSON.stringify(v, function (k, x) {
+        return x === null || typeof x === 'object' ? x : typeof x === 'string' && /^(type|name|title|description)$/.test(k) ? ckNm(x)
+          : typeof x === 'boolean' && /^(readOnly|required)$/.test(k) ? x : ckTy({ type: typeof x });
+      });
+    } catch (e) { s = '?'; }
+    return ckNm(n) + '(' + String(s == null ? '' : s).slice(0, 80) + ')';
+  }
+  // M <status> <path> | top <keys> | props <n>: <name>:<type>, … | <methods key> <n>: <name>(<schema>), …
+  function ckMeta(p, s, j) {
+    var h = 'M ' + s + ' ' + p, k, t, l = [], i, v, m, x;
+    if (s !== 200) return h;
+    if (!ckObj(j)) return h + ckBody(j);
+    k = Object.keys(j);
+    t = ckObj(j.properties) ? j.properties : j;
+    for (x in t) if (t.hasOwnProperty(x)) l.push(ckNm(x) + ':' + ckTy(t[x]));
+    h += ' | top ' + ckCut(k.map(ckNm), 60, ',') + ' | props ' + l.length + (l.length ? ': ' + ckCut(l, 60, ', ') : '');
+    for (i = 0; i < k.length; i++) {
+      v = j[k[i]];
+      if (!/method|function|command|action/i.test(k[i]) || !v || typeof v !== 'object') continue;
+      m = [];
+      if (Array.isArray(v)) {
+        for (x = 0; x < v.length; x++) m.push(typeof v[x] === 'string' ? ckFn(v[x]) : ckFn(ckObj(v[x]) && typeof v[x].name === 'string' ? v[x].name : '#' + x, v[x]));
+      } else {
+        for (x in v) if (v.hasOwnProperty(x)) m.push(ckFn(x, v[x]));
+      }
+      h += ' | ' + ckNm(k[i]) + ' ' + m.length + (m.length ? ': ' + ckCut(m, 40, ', ') : '');
+    }
+    return h;
+  }
+  // the size of an answer as read (compact JSON, UTF-8 bytes: req hands over the parsed answer)
+  function ckSize(j) {
+    var s = '';
+    try { s = JSON.stringify(j) || ''; return unescape(encodeURIComponent(s)).length; } catch (e) { return s.length; }
+  }
+  // T <status> <path> | <size>B | <key>{<n>: <its first 12 key names>} … | keys <other top-level keys>
+  function ckTree(p, s, j) {
+    var h = 'T ' + s + ' ' + p, k, o = [], n = 0, i, v, w;
+    if (s !== 200) return h;
+    h += ' | ' + ckSize(j) + 'B';
+    if (Array.isArray(j)) return h + ' | array ' + j.length;
+    if (!ckObj(j)) return h + ckBody(j);
+    k = Object.keys(j);
+    for (i = 0; i < k.length; i++) {
+      v = j[k[i]];
+      if (!ckObj(v)) { n++; continue; }
+      w = Object.keys(v).map(ckNm);
+      o.push(ckNm(k[i]) + '{' + w.length + (w.length ? ': ' + ckCut(w, 12, ',') : '') + '}');
+    }
+    return h + (o.length ? ' | ' + ckCut(o, 80, ' ') : '') + (n ? ' | keys ' + n : '');
+  }
+  // E <n>: the /api/v1 addresses this page called that are not the remote's own (the official editor's), names only.
+  // The remote's own: the check's 33, the five objects a read of the screen asks, and the block objects in the chain
+  // (/Evil/Engine/Patch/<block>, values and metas: a block sheet and Scene 음량 read them; known from 22 doc 2.1)
+  function ckSeen() {
+    var own = {}, l = [], h = {}, x = [], i, u, c = ['/Evil/Gui', '/Evil/API/Rigs', '/Evil/API/Blocks', '/Evil/Engine/Patch/Chain', FS],
+      blk = /^\/api\/v1\/object-(properties|meta)\/Evil\/Engine\/Patch\/([^\/]+)$/, m;
+    for (i = 0; i < CHK.length; i++) own[BASE + '/object-meta' + CHK[i]] = 1;
+    for (i = 0; i < CHT.length; i++) own[BASE + '/subtree' + CHT[i]] = 1;
+    for (i = 0; i < c.length; i++) own[BASE + '/object-properties' + c[i]] = 1;
+    try { if (typeof performance !== 'undefined' && performance.getEntriesByType) x = performance.getEntriesByType('resource') || []; } catch (e) { x = []; }
+    for (i = 0; i < x.length + CKE.l.length; i++) {
+      u = i < x.length ? ckUrl(x[i] && x[i].name) : CKE.l[i - x.length];
+      m = u && blk.exec(u);
+      if (u && !own[u] && !h[u] && !(m && !/^(Chain|Rig|Tempo)$/.test(m[2]))) { h[u] = 1; l.push(u.split('/').map(ckNm).join('/')); }
+    }
+    return l.length ? 'E ' + l.length + ': ' + ckCut(l, 60, ', ') : '';
+  }
+  // the words of the remote's failure line (fail) for a status that stops the check; fail itself is not called, as it
+  // writes the status line
+  function ckWhy(s) {
+    return s === 403 ? '기기의 HeadRush Remote가 꺼져 있음 · 기기 설정에서 켜고 다시 열기'
+      : s === 401 ? '기기에서 PIN 인증(Authorize with PIN)이 켜져 있음 · 리모컨은 PIN 미지원 · PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만'
+      : '기기에 연결 안 됨 · 폰과 기기가 같은 Wi-Fi인지 확인';
+  }
+  function ckReport() {
+    var d = new Date(), g = S.gui || {}, c = CK.n, l, e, out = [], len = 0, i, two = function (x) { return ('0' + x).slice(-2); };
+    l = ['FLEXRIG-API 1 | remote ' + RV + ' | fw ' + (g.AppVersion != null && g.AppVersion !== '' ? ckFlat(g.AppVersion) : '?') + ' | page ' + ckFlat(location.pathname) +
+      ' | ' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()),
+      'sum | req ' + CK.done + ' | 200 ' + c[0] + ' | 404 ' + c[1] + ' | other ' + c[2] + (CK.stop ? ' | stopped ' + CK.done + '/' + CKN + ' ' + CK.stop : '')].concat(CK.lines);
+    e = ckSeen();
+    if (e) l.push(e);
+    try { l.push(VIEW.loadNote ? ckFlat(VIEW.loadNote()) : 'L -'); } catch (x) { l.push('L ?'); }
+    if (l.join('\n').length <= CKMAX) return l.join('\n');
+    for (i = 0; i < l.length && len + l[i].length + 1 <= CKMAX - 20; i++) { out.push(l[i]); len += l[i].length + 1; }
+    out.push('cut ' + (l.length - i) + ' lines');
+    return out.join('\n');
+  }
+  function ckSay(m) {
+    var x = CKV.box && CKV.box.querySelector('#frr-ckm');
+    CKV.msg = m || '';
+    if (x) x.textContent = CKV.msg;
+  }
+  // the run part (API 확인, or 확인 중 and 멈춤) and the report part, each set only when it changed: 멈춤 stays the same
+  // button while the count moves (a finger on it is not lost), a report shown keeps its box (and what is selected in it)
+  // through every redraw
+  function ckDraw() {
+    var b = CKV.box, r = b && b.querySelector('#frr-ckr'), d = b && b.querySelector('#frr-ckd'), h, t;
+    if (!b) return;
+    h = CK.run ? '<p class="hint" role="status"></p><button type="button" class="wide" data-a="apistop"' + (CK.stop ? ' disabled' : '') + '>멈춤</button>'
+      : '<button type="button" class="wide" data-a="apichk">API 확인</button>';
+    if (r && CKV.run !== h) { CKV.run = h; r.innerHTML = h; }
+    t = CK.run && r && r.querySelector('p');
+    if (t) t.textContent = '확인 중 ' + Math.min(CK.done + 1, CKN) + '/' + CKN + (CK.stop ? ' · 멈추는 중' : '');
+    h = CK.text ? CK.sum + '\n' + CK.text : '';
+    if (d && CKV.res !== h) {
+      CKV.res = h;
+      d.innerHTML = CK.text ? '<p id="frr-cks" class="hint">' + esc(CK.sum) + '</p><textarea id="frr-rep" readonly rows="8" aria-label="API 확인 보고서"></textarea>' +
+        '<button type="button" class="wide pri" data-a="apicopy">보고서 복사</button>' : '';
+      t = d.querySelector('#frr-rep');
+      if (t) t.value = CK.text;
+    }
+  }
+  function ckEnd() {
+    var c = CK.n;
+    CK.run = false;
+    CK.sum = (CK.stop ? CK.done + '/' + CKN + '건에서 멈춤' : CKN + '건') + ' · 있음 ' + c[0] + ' · 없음 ' + c[1] + ' · 그 밖 ' + c[2];
+    CK.text = ckReport();
+    ckDraw();
+    ckSay(CK.why);
+  }
+  function ckNext(my) {
+    var i = CK.done, m = i < CHK.length, p = m ? CHK[i] : CHT[i - CHK.length];
+    if (my !== CK.my) return;
+    if (!CK.stop && S.off !== CK.off) CK.stop = 'user';
+    if (CK.stop === 'user' && i >= CKN) CK.stop = '';
+    if (CK.stop || i >= CKN) return ckEnd();
+    ckDraw();
+    (m ? api.meta(p) : api.tree(p)).then(function (j) { ckGot(my, m, p, 200, j); }, function (e) { ckGot(my, m, p, e && typeof e.status === 'number' ? e.status : 0, null); });
+  }
+  function ckGot(my, m, p, s, j) {
+    var line;
+    if (my !== CK.my) return;
+    try { line = m ? ckMeta(p, s, j) : ckTree(p, s, j); } catch (e) { line = (m ? 'M ' : 'T ') + s + ' ' + p + ' | ?'; }
+    CK.lines.push(line);
+    CK.done++;
+    CK.n[s === 200 ? 0 : s === 404 ? 1 : 2]++;
+    CK.z = s === 0 ? CK.z + 1 : 0;
+    if (s === 401 || s === 403) { CK.stop = String(s); CK.why = ckWhy(s); }
+    else if (CK.z >= 3) { CK.stop = '0'; CK.why = ckWhy(0); }
+    ckNext(my);
+  }
+  PANE.dev = function (box) {
+    var g = S.gui || {}, dn, set = function (id, v) { var x = box.querySelector('#' + id); if (x && x.textContent !== v) x.textContent = v; };
+    if (!box) return;
+    if (CKV.box !== box || !box.querySelector('#frr-ck')) {
+      CKV.box = box;
+      CKV.run = CKV.res = null;
+      box.innerHTML = '<div class="sec"><h3>기기</h3><div class="row"><div class="rl"><b>연결</b><span id="frr-di-cn"></span></div></div>' +
+        '<div class="row"><div class="rl"><b>기기</b><span id="frr-di-dev"></span></div></div><div class="row"><div class="rl"><b>리모컨</b><span id="frr-di-rv"></span></div></div></div>' +
+        '<div class="sec" id="frr-ck"><h3>API 확인 <span>읽기만 · ' + CKN + '건</span></h3><div id="frr-ckr"></div>' +
+        '<p class="hint">기기에 무엇이 있는지 읽기만 함 · 값은 담지 않고 이름과 종류만 · 끝나면 보고서 복사 → 대화에 붙여넣기 · 공식 편집기 위에서 돌리면 편집기가 부른 주소도 담김</p>' +
+        '<div id="frr-ckd"></div><p id="frr-ckm" class="hint" role="status"></p></div>' +
+        '<div class="sec"><h3>도움말</h3><a class="lnk" href="https://kshc11-art.github.io/investing/#remote" target="_blank" rel="noopener noreferrer">리모컨 매뉴얼</a></div>' +
+        '<div class="sec"><button type="button" class="wide" data-a="close">리모컨 닫기</button></div>';
+      ckSay(CKV.msg);
+    }
+    // the device's name as status() makes it (S.dev is set after the first drawGrid of a read)
+    dn = String(g.DeviceName || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '') || S.dev || 'Flex Prime';
+    set('frr-di-cn', linked() ? '연결됨 ' + S.ms + 'ms' : '연결 확인 안 됨');
+    set('frr-di-dev', dn + ' · ' + (g.AppVersion != null && g.AppVersion !== '' ? '펌웨어 ' + ckFlat(g.AppVersion) : '펌웨어 모름'));
+    set('frr-di-rv', '판 ' + RV + ' · 주소 ' + location.pathname);
+    ckDraw();
+  };
+  ACT.apichk = function () {
+    if (CK.run) return;
+    if (S.busy || S.job) return ckSay('보내는 중 · 끝난 뒤 API 확인');
+    CK = { run: true, stop: '', done: 0, z: 0, n: [0, 0, 0], lines: [], why: '', text: '', sum: '', off: S.off, my: CK.my + 1, mask: ckMask() };
+    ckSay('');
+    ckNext(CK.my);
+  };
+  ACT.apistop = function () {
+    if (!CK.run || CK.stop) return;
+    CK.stop = 'user';
+    ckDraw();
+  };
+  ACT.apicopy = function () {
+    var t = CKV.box && CKV.box.querySelector('#frr-rep'), x = CK.text, c = null;
+    if (!t || !x) return;
+    function done() { ckSay('복사함 · 대화에 붙여넣기'); }
+    function old() {
+      var ok = false;
+      try { t.focus(); t.select(); t.setSelectionRange(0, t.value.length); ok = !!document.execCommand('copy'); } catch (e) { ok = false; }
+      ckSay(ok ? '복사함 · 대화에 붙여넣기' : '복사 못 함 · 글자를 길게 눌러 복사');
+    }
+    try { c = typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function' ? navigator.clipboard : null; } catch (e) { c = null; }
+    if (!c) return old();
+    try { c.writeText(x).then(done, old); } catch (e) { old(); }
+  };
   // ---- [T7] end
 
   // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)
@@ -3365,7 +3624,7 @@
     '' +
     // [T7] 기기: replace the next line (v260/dev)
     // .
-    '';
+    '#frr-t-dev{padding-bottom:16px}#frr-t-dev .rl span{margin-left:auto;min-width:0;text-align:right;color:var(--sub);overflow-wrap:anywhere}#frr-rep{display:block;width:100%;max-width:100%;margin-top:8px;padding:9px 12px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;overflow-wrap:normal;resize:vertical;-webkit-appearance:none}';
   // ---- [CSS v0.26.0] end
 
   function mount() {

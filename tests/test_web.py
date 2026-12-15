@@ -12663,6 +12663,359 @@ def w43_keep(browser, kw):
     ok(seen and not bad, "W43 keep no banned word or em dash in the lines, questions and menu (%r)" % bad[:3])
 
 
+def w44_dev(browser, kw):
+    """v0.26.0 dev (plan v0.26.0 A and dev): the 기기 tab shows the connection, the device and its firmware, the remote's
+    version and address, the manual and 리모컨 닫기. API 확인 (read only) asks, one request at a time, object-meta of
+    the 30 paths of A and subtree of 3 (33 GETs; never object-properties, never a write) and writes a report of names
+    and types only (no value), with the /api/v1 addresses this page called before and the load line; a summary line;
+    보고서 복사 (the Clipboard API, else the box selected and the old copy); 멈춤; a stop on 403 or three lost answers;
+    nothing while a write is on the way; the report stays through 다시 읽기 and a tab change; nothing sideways at 320,
+    375 and 390 px, buttons 44 px."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    CHK = ["/Evil/Gui", "/Evil/API", "/Evil/API/Rigs", "/Evil/API/Blocks", "/Evil/API/Setlists", "/Evil/API/Setlist", "/Evil/API/Tuner",
+           "/Evil/API/Looper", "/Evil/API/Settings", "/Evil/API/GlobalSettings", "/Evil/API/Presets", "/Evil/Engine", "/Evil/Engine/Patch",
+           "/Evil/Engine/Patch/Chain", "/Evil/Engine/Patch/Rig", "/Evil/Engine/Patch/Tempo", "/Evil/Engine/FootSwitch", "/Evil/Engine/Pedal1",
+           "/Evil/Engine/Pedal2", "/Evil/Engine/Tuner", "/Evil/Engine/Looper", "/Evil/Engine/Metronome", "/Evil/Engine/Tempo", "/Evil/Engine/Setlist",
+           "/Evil/Engine/Global", "/Evil/Engine/GlobalEQ", "/Evil/Engine/Settings", "/Evil/Engine/Input", "/Evil/Engine/Output", "/Evil/Gui/Tuner"]
+    CHT = ["/Evil/API", "/Evil/Gui", "/Evil/Engine"]
+    WANT = [("GET", "/api/v1/object-meta" + p, None) for p in CHK] + [("GET", "/api/v1/subtree" + p, None) for p in CHT]
+    RV = re.search(r"var RV = '([^']+)'", open(REMOTE_FILE, encoding="utf-8").read()).group(1)
+    TREE = {"Rigs": {"RigNames": ["secret-rig"], "loadedName": "YOU"}, "Setlists": {"Names": ["gig"], "Ids": ["1"]}, "Count": 2}
+    seen = []
+
+    def state(rig="YOU"):
+        st = dev_you(rig)
+        st["extra"] = {"/Evil/Engine/Tuner": {"meta": {"type": "object", "properties": {"Active": {"type": "boolean"}, "Reference": {"type": "number", "minimum": 430, "maximum": 450},
+                                                                                         "Note": {"type": "string", "readOnly": True}}},
+                                              "props": {"Active": False, "Reference": 440, "Note": "E"}}}
+        st["meta"] = {"/Evil/API/Rigs": {"type": "object", "properties": {"loadedName": {"type": "string"}, "RigNames": {"type": "array"}},
+                                         "methods": {"loadRigConfirm": {"arguments": [{"type": "string"}]}}}}
+        st["tree"] = {"/Evil/API": json.loads(json.dumps(TREE))}
+        return st
+
+    def until(page, fn, n=160):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=400):
+        """until no request came for ms (polled every 50 ms, at most 6 s)"""
+        n, t = len(st["log"]), 0
+        for _ in range(120):
+            page.wait_for_timeout(50)
+            if len(st["log"]) != n:
+                n, t = len(st["log"]), 0
+            else:
+                t += 50
+                if t >= ms:
+                    return
+
+    def is_chk(r):
+        p = up.unquote(up.urlsplit(r.request.url).path)
+        return p.startswith("/api/v1/object-meta/") or p.startswith("/api/v1/subtree/")
+
+    def opened(st, size=None, hook=None, tab="dev"):
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+        if hook:
+            ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        page, errs = remote_open(ctx, tab=tab)
+        quiet(page, st)
+        return ctx, page, errs
+
+    def pane(page):
+        return page.evaluate("""() => { const r = %s, p = r && r.getElementById('frr-t-dev'); if (!p) return null;
+          const t = e => e ? e.textContent : null, ta = r.getElementById('frr-rep');
+          return { rows: Array.from(p.querySelectorAll('.row')).map(x => [t(x.querySelector('b')), t(x.querySelector('span'))]),
+            acts: Array.from(p.querySelectorAll('[data-a]')).map(b => b.getAttribute('data-a') + ':' + b.textContent.trim()),
+            run: t(p.querySelector('#frr-ck p[role=status]')), cks: t(r.getElementById('frr-cks')), ckm: t(r.getElementById('frr-ckm')),
+            rep: ta ? ta.value : null, ro: ta ? ta.readOnly : null, hidden: p.hidden, hint: Array.from(p.querySelectorAll('.hint')).map(t),
+            link: Array.from(p.querySelectorAll('a')).map(a => [a.textContent, a.getAttribute('href'), a.getAttribute('target')]) }; }""" % SH)
+
+    def tap(page, a):
+        l = page.locator("#frr-t-dev [data-a='%s']" % a)
+        if l.count():
+            l.first.click()
+
+    def ended(page):
+        return until(page, lambda: page.locator("#frr-rep").count() == 1 and page.locator("#frr-t-dev [data-a='apistop']").count() == 0
+                     and page.locator("#frr-t-dev [data-a='apichk']").count() == 1, 240)
+
+    def check(page, st):
+        """API 확인 tapped once: the requests it made, the report and the pane after it ended"""
+        n0 = len(st["log"])
+        tap(page, "apichk")
+        ended(page)
+        page.wait_for_timeout(300)
+        p = pane(page)
+        seen.extend([p["cks"] or "", p["ckm"] or ""] + p["hint"])
+        return st["log"][n0:], (p["rep"] or "").split("\n"), p
+
+    def sel(page):
+        return page.evaluate("() => { const r = %s, t = r.getElementById('frr-rep'); return t ? [t.selectionStart, t.selectionEnd, t.value.length, r.activeElement === t] : null; }" % SH)
+
+    # a) the rows: connection, device and firmware, the remote's version and address; the check, the manual, 리모컨 닫기
+    st = state()
+    ctx, page, errs = opened(st)
+    p = pane(page)
+    ok(p is not None and page.locator("#frr-t-dev [data-a='apichk']").count() == 1,
+       "W44 dev a) the 기기 tab has API 확인 (%r)" % (p and p["acts"]))
+    rows = p["rows"] if p else []
+    ok(len(rows) == 3 and rows[0][0] == "연결" and re.match(r"^연결됨 \d+ms$", rows[0][1] or "") and rows[1] == ["기기", "FLEX PRIME · 펌웨어 5.2.0.2a405ee"]
+       and rows[2] == ["리모컨", "판 " + RV + " · 주소 /api/v1"],
+       "W44 dev a) rows 연결됨 <n>ms · FLEX PRIME · 펌웨어 5.2.0.2a405ee · 판 %s · 주소 /api/v1 (%r)" % (RV, rows))
+    ok(p and p["acts"] == ["apichk:API 확인", "close:리모컨 닫기"] and p["link"] == [["리모컨 매뉴얼", "https://kshc11-art.github.io/investing/#remote", "_blank"]]
+       and "기기에 무엇이 있는지 읽기만 함 · 값은 담지 않고 이름과 종류만 · 끝나면 보고서 복사 → 대화에 붙여넣기 · 공식 편집기 위에서 돌리면 편집기가 부른 주소도 담김" in p["hint"]
+       and p["rep"] is None and not p["cks"],
+       "W44 dev a) before a check: API 확인, the hint, the manual link, 리모컨 닫기, no report (%r)" % (p and [p["acts"], p["link"], p["hint"]]))
+
+    # b) API 확인: exactly 33 GETs, the 30 object-meta in A's order, then subtree of /Evil/API, /Evil/Gui, /Evil/Engine
+    # (the page itself called five addresses first, as the official editor would: the report names the two that are not
+    # the remote's own reads or blocks)
+    page.evaluate("() => Promise.all(['/api/v1/object-properties/Evil/Engine/Looper?x=1', '/api/v1/object-properties/Evil/Engine/Looper', '/api/v1/object-properties/Evil/Gui', '/api/v1/object-properties/Evil/Engine/Patch/Amp', '/api/v1/object-properties/Evil/Engine/Patch/Rig'].map(u => fetch(u).then(r => r.text())))")
+    quiet(page, st)
+    got, rep, p = check(page, st)
+    ok(got == WANT, "W44 dev b) 33 GETs in the plan's order, no PUT, no POST, no object-properties (%d: %r)" % (len(got), [g for g in got if g not in WANT][:3] or got[len(WANT):][:3]))
+    ok(not [g for g in got if g[0] != "GET" or "object-properties" in g[1]], "W44 dev b) nothing but GET object-meta and subtree (%r)" % got[:3])
+
+    # c) the report: the lines of the extra Tuner, a 404, the methods of the Rigs meta, the subtree names, the sum, the load line
+    n = len(json.dumps(TREE, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    want = ["M 200 /Evil/Engine/Tuner | top type,properties | props 3: Active:b, Reference:n, Note:sr",
+            "M 404 /Evil/Engine/Looper",
+            'M 200 /Evil/API/Rigs | top type,properties,methods | props 2: loadedName:s, RigNames:a | methods 1: loadRigConfirm({"arguments":[{"type":"string"}]})',
+            "T 200 /Evil/API | %dB | Rigs{2: RigNames,loadedName} Setlists{2: Names,Ids} | keys 1" % n,
+            "T 404 /Evil/Gui"]
+    ok(all(w in rep for w in want), "W44 dev c) report lines %r" % [w for w in want if w not in rep])
+    ok(len(rep) > 2 and re.match(r"^FLEXRIG-API 1 \| remote %s \| fw 5\.2\.0\.2a405ee \| page /api/v1 \| \d{4}-\d\d-\d\d$" % re.escape(RV), rep[0])
+       and rep[1] == "sum | req 33 | 200 7 | 404 26 | other 0" and rep[-1] == "L -",
+       "W44 dev c) first lines and the last (%r, %r, %r)" % (rep[:1], rep[1:2], rep[-1:]))
+    ok([x.split(" ")[2] for x in rep if x.startswith("M ")] == CHK and [x.split(" ")[2] for x in rep if x.startswith("T ")] == CHT
+       and len(rep) == 2 + 33 + 2 and rep[-2].startswith("E 2: ")
+       and sorted(rep[-2][5:].split(", ")) == ["/api/v1/object-properties/Evil/Engine/Looper", "/api/v1/object-properties/Evil/Engine/Patch/Rig"],
+       "W44 dev c) one line per path in order; E: the addresses the page called that are not the remote's own (its reads, blocks), before the load line (%r)" % rep[-2:])
+    ok(p["cks"] == "33건 · 있음 7 · 없음 26 · 그 밖 0" and p["ro"] is True and "apicopy:보고서 복사" in p["acts"] and p["acts"][0] == "apichk:API 확인",
+       "W44 dev c) the summary %r, the box read only, 보고서 복사, API 확인 back (%r)" % (p["cks"], p["acts"]))
+    # d) names and types only: no rig name, setlist name, device name or value
+    txt = "\n".join(rep)
+    ok(not [w for w in ("secret-rig", "gig", "CLEAN-01", "TST-YOU", "FLEX PRIME", "440", "Sustain") if w in txt] and len(txt) <= 16000,
+       "W44 dev d) the report holds no value (%r)" % [w for w in ("secret-rig", "gig", "CLEAN-01", "TST-YOU", "FLEX PRIME", "440", "Sustain") if w in txt])
+
+    # i) the report stays through 다시 읽기 and a tab change (the same box, the same text)
+    page.evaluate("() => { %s.getElementById('frr-rep').__mark = 1; }" % SH)
+    n0 = len(st["log"])
+    page.locator("#frr [data-a='reload']").click()
+    until(page, lambda: len(st["log"]) >= n0 + 4)
+    quiet(page, st)
+    p1 = pane(page)
+    rtab(page, "edit")
+    page.wait_for_timeout(150)
+    rtab(page, "dev")
+    page.wait_for_timeout(150)
+    p2 = pane(page)
+    mark = page.evaluate("() => { const t = %s.getElementById('frr-rep'); return !!(t && t.__mark); }" % SH)
+    ok(len(st["log"]) > n0 + 3 and p1["rep"] == txt and p2["rep"] == txt and p2["cks"] == p["cks"] and mark and not p2["hidden"] and p1["rows"][0][1].startswith("연결됨"),
+       "W44 dev i) the report and its summary stay through 다시 읽기 and 편집 → 기기 (same box %r, %d requests)" % (mark, len(st["log"]) - n0))
+
+    # e) 보고서 복사: the Clipboard API; refused or missing: the box focused and selected, the old copy tried
+    page.evaluate("() => Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: t => { window.__clip = t; return Promise.resolve(); }}})")
+    n0 = len(st["log"])
+    tap(page, "apicopy")
+    until(page, lambda: pane(page)["ckm"] == "복사함 · 대화에 붙여넣기")
+    clip = page.evaluate("() => window.__clip")
+    ok(clip == txt and pane(page)["ckm"] == "복사함 · 대화에 붙여넣기" and len(st["log"]) == n0,
+       "W44 dev e) 보고서 복사: the clipboard holds the box's text, 복사함 · 대화에 붙여넣기, no request (%r)" % pane(page)["ckm"])
+    for name, js, ex in (("refused", "{configurable: true, value: {writeText: () => Promise.reject(new Error('no'))}}", "false"),
+                         ("no API", "{configurable: true, value: undefined}", "false"),
+                         ("no API, the old copy works", "{configurable: true, value: undefined}", "true")):
+        page.evaluate("""() => { const r = %s, t = r.getElementById('frr-rep'), m = r.getElementById('frr-ckm'); m.textContent = ''; t.setSelectionRange(0, 0); t.blur();
+          window.__ex = []; Object.defineProperty(navigator, 'clipboard', %s);
+          document.execCommand = c => { window.__ex.push([c, t.selectionStart, t.selectionEnd]); return %s; }; }""" % (SH, js, ex))
+        tap(page, "apicopy")
+        until(page, lambda: pane(page)["ckm"])
+        page.wait_for_timeout(100)
+        m, s, x = pane(page)["ckm"], sel(page), page.evaluate("() => window.__ex")
+        seen.append(m)
+        if ex == "false":
+            ok(m == "복사 못 함 · 글자를 길게 눌러 복사" and s == [0, len(txt), len(txt), True] and x == [["copy", 0, len(txt)]],
+               "W44 dev e) %s: 복사 못 함 · 글자를 길게 눌러 복사, the box focused and its text selected (%r, %r, %r)" % (name, m, s, x))
+        else:
+            ok(m == "복사함 · 대화에 붙여넣기" and x == [["copy", 0, len(txt)]], "W44 dev e) %s: 복사함 by the old copy of the selected text (%r, %r)" % (name, m, x))
+    ok(len(st["log"]) == n0, "W44 dev e) copying sends nothing (%r)" % st["log"][n0:][:3])
+    ok(not errs, "W44 dev a~e, i) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # f) 멈춤: the second request held (멈춤 is there), then the sixth (none goes out while it waits: one at a time, and
+    # 멈춤 is the same button), 멈춤, the sixth answered: no seventh
+    st = state()
+    c = {"n": 0, "hold": (), "held": [], "lost": False}
+
+    def hook(r):
+        if not is_chk(r):
+            return None
+        c["n"] += 1
+        if c["lost"]:
+            st["log"].append(("GET", up.unquote(up.urlsplit(r.request.url).path), None))
+            r.abort("failed")
+            return True
+        if c["n"] in c["hold"]:
+            c["held"].append(r)
+            return True
+        return None
+    ctx, page, errs = opened(st, hook=hook)
+    c["n"], c["hold"] = 0, (2, 6)
+    n0 = len(st["log"])
+    tap(page, "apichk")
+    until(page, lambda: c["held"])
+    stop = page.locator("#frr-t-dev [data-a='apistop']")
+    page.evaluate("() => { const b = %s.querySelector(\"#frr-t-dev [data-a='apistop']\"); if (b) b.__mark = 1; }" % SH)
+    r2 = pane(page)["run"]
+    st["_handle"](c["held"].pop())
+    until(page, lambda: c["held"])
+    page.wait_for_timeout(400)
+    mid = st["log"][n0:]
+    p = pane(page)
+    h = stop.bounding_box() if stop.count() else None
+    same = page.evaluate("() => { const b = %s.querySelector(\"#frr-t-dev [data-a='apistop']\"); return !!(b && b.__mark); }" % SH)
+    ok(r2 == "확인 중 2/33" and len(c["held"]) == 1 and mid == WANT[:5] and p["run"] == "확인 중 6/33" and stop.count() == 1 and stop.inner_text() == "멈춤" and h and h["height"] >= 44
+       and same and page.locator("#frr-t-dev [data-a='apichk']").count() == 0,
+       "W44 dev f) while the sixth waits: five answered, none after it, %r then %r, the same 멈춤 button (%r, %r, %r)" % (r2, p["run"], len(mid), same, h))
+    stop.click()
+    page.wait_for_timeout(200)
+    r3, off = pane(page)["run"], stop.is_disabled()
+    ok(r3 == "확인 중 6/33 · 멈추는 중" and off and len(st["log"]) == n0 + 5, "W44 dev f) 멈춤 pressed: %r, 멈춤 off, nothing more sent" % r3)
+    seen.append(r3 or "")
+    for r in c["held"]:
+        st["_handle"](r)
+    ended(page)
+    page.wait_for_timeout(1000)
+    got = st["log"][n0:]
+    p = pane(page)
+    rep = (p["rep"] or "").split("\n")
+    seen.extend([p["cks"] or "", p["run"] or ""])
+    ok(got == WANT[:6] and len(rep) > 1 and rep[1].endswith("| stopped 6/33 user") and rep[1].startswith("sum | req 6 |")
+       and (p["cks"] or "").startswith("6/33건에서 멈춤 · 있음 ") and len([x for x in rep if x.startswith("M ")]) == 6,
+       "W44 dev f) 멈춤: the sixth answered, no seventh after 1 s, %r, %r" % (rep[1:2], p["cks"]))
+
+    # g) three lost answers in a row: it stops, 기기에 연결 안 됨
+    c["n"], c["hold"], c["held"], c["lost"] = 0, (), [], True
+    n0 = len(st["log"])
+    tap(page, "apichk")
+    ended(page)
+    page.wait_for_timeout(400)
+    got, p = st["log"][n0:], pane(page)
+    rep = (p["rep"] or "").split("\n")
+    seen.append(p["ckm"] or "")
+    ok(got == WANT[:3] and len(rep) > 1 and rep[1] == "sum | req 3 | 200 0 | 404 0 | other 3 | stopped 3/33 0" and "기기에 연결 안 됨" in (p["ckm"] or "")
+       and "M 0 /Evil/Gui" in rep,
+       "W44 dev g) three lost answers: 3 requests, %r, %r" % (rep[1:2], p["ckm"]))
+    c["lost"] = False
+    ok(not errs, "W44 dev f, g) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # g) 403 (HeadRush Remote off): one request, the words of the remote's failure line, the status line as it was
+    st = state()
+    ctx, page, errs = opened(st)
+    stx = page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+    st["status"] = 403
+    n0 = len(st["log"])
+    tap(page, "apichk")
+    ended(page)
+    page.wait_for_timeout(400)
+    got, p = st["log"][n0:], pane(page)
+    rep = (p["rep"] or "").split("\n")
+    seen.append(p["ckm"] or "")
+    st["status"] = 200
+    ok(got == WANT[:1] and "HeadRush Remote가 꺼져 있음" in (p["ckm"] or "") and len(rep) > 1 and rep[1].endswith("| stopped 1/33 403")
+       and page.evaluate("() => %s.getElementById('frr-st').textContent" % SH) == stx,
+       "W44 dev g) 403: one request, %r, %r, the status line kept" % (p["ckm"], rep[1:2]))
+    ok(not errs, "W44 dev g) 403 no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # d) a device that answers values where names would go: a tree keyed by rig name, choices and a default in a method's
+    # schema, a rig name in an address the page called: rig and device names are '~', other values their type letter
+    st = state()
+    st["meta"]["/Evil/API/Rigs"]["methods"]["loadRigConfirm"] = {"arguments": [{"type": "string", "x-options": {"strings": ["CLEAN-01", "YOU", "TST-YOU"]}, "default": "YOU", "minimum": 0}]}
+    st["tree"]["/Evil/Engine"] = {"Rigs": {"CLEAN-01": {"Gain": 1}, "YOU": {}, "TST-YOU": {}}, "Patch": {"Amp": {"Gain": 0.5}}, "Name": "FLEX PRIME"}
+    ctx, page, errs = opened(st)
+    page.evaluate("() => fetch('/api/v1/object-properties/Evil/Rigs/TST-YOU').then(r => r.text())")
+    quiet(page, st)
+    got, rep, p = check(page, st)
+    txt = "\n".join(rep)
+    js = json.dumps({"arguments": [{"type": "string", "x-options": {"strings": ["s", "s", "s"]}, "default": "s", "minimum": "n"}]}, separators=(",", ":"))[:80]
+    n = len(json.dumps(st["tree"]["/Evil/Engine"], separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    want = ["M 200 /Evil/API/Rigs | top type,properties,methods | props 2: loadedName:s, RigNames:a | methods 1: loadRigConfirm(%s)" % js,
+            "T 200 /Evil/Engine | %dB | Rigs{3: ~,~,~} Patch{1: Amp} | keys 1" % n, "E 1: /api/v1/object-properties/Evil/Rigs/~"]
+    ok(got == WANT and all(w in rep for w in want) and rep[1] == "sum | req 33 | 200 8 | 404 25 | other 0",
+       "W44 dev d) values where names go are not written: %r" % [w for w in want if w not in rep])
+    ok(not [w for w in ("CLEAN-01", "TST-YOU", "YOU(", "{YOU", "FLEX PRIME", "PRIME", "0.5") if w in txt], "W44 dev d) no rig name, device name or value (%r)" % [w for w in ("CLEAN-01", "TST-YOU", "YOU(", "{YOU", "FLEX PRIME", "PRIME", "0.5") if w in txt])
+    ok(not errs, "W44 dev d) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # h) a write on the way (TST-YOU: a model change held, 저장 waiting for it): API 확인 sends nothing and says so
+    st = state("TST-YOU")
+    ctx, page, errs = opened(st, tab="edit")
+    rslot(page, 4)
+    page.wait_for_selector("#frr [data-k='Type'] select", timeout=5000)
+    st["hold_put"] = True
+    page.locator("#frr [data-k='Type'] select").select_option("2")
+    until(page, lambda: st.get("held"))
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(300)
+    rtab(page, "dev")
+    page.wait_for_timeout(150)
+    n0 = len(st["log"])
+    tap(page, "apichk")
+    page.wait_for_timeout(500)
+    p = pane(page)
+    seen.append(p["ckm"] or "")
+    ok(st.get("held") and len(st["log"]) == n0 and p["ckm"] == "보내는 중 · 끝난 뒤 API 확인" and p["rep"] is None,
+       "W44 dev h) a write on the way: API 확인 sends nothing, %r (%r)" % (p["ckm"], st["log"][n0:][:3]))
+    held = st.pop("held", [])
+    st["hold_put"] = False
+    for r in held:
+        st["_handle"](r)
+    quiet(page, st)
+    ok(not errs, "W44 dev h) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # j) sizes: nothing sideways (the report scrolls inside its box), buttons and the link 44 px
+    MEASURE = """() => { const r = %s, f = r.getElementById('frr'), s = r.querySelector('.scr'), p = r.getElementById('frr-t-dev'), t = r.getElementById('frr-rep');
+      const b = Array.from(p.querySelectorAll('button, a')).filter(e => e.getBoundingClientRect().height > 0).map(e => { const x = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(x.width), Math.round(x.height)]; });
+      return { wide: [document.documentElement.scrollWidth, innerWidth, f.scrollWidth, f.clientWidth, s.scrollWidth, s.clientWidth, p.scrollWidth, p.clientWidth],
+        box: t ? [t.scrollWidth > t.clientWidth, Math.round(t.getBoundingClientRect().right) <= innerWidth, getComputedStyle(t).whiteSpace, parseFloat(getComputedStyle(t).fontSize)] : null, b: b }; }""" % SH
+    for size in ((320, 568), (375, 667), (390, 844)):
+        w = "%dx%d" % size
+        st = state()
+        ctx, page, errs = opened(st, size)
+        check(page, st)
+        o = page.evaluate(MEASURE)
+        ok(o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3] and o["wide"][4] <= o["wide"][5] and o["wide"][6] <= o["wide"][7],
+           "W44 dev j) %s nothing sideways %r" % (w, o["wide"]))
+        ok(o["box"] and o["box"][0] and o["box"][1] and o["box"][2] == "pre" and o["box"][3] == 12,
+           "W44 dev j) %s the report scrolls inside its box, 12 px, white-space pre (%r)" % (w, o["box"]))
+        ok(len(o["b"]) >= 4 and all(x[1] >= 44 and x[2] >= 44 for x in o["b"]), "W44 dev j) %s buttons and the link 44 px (%r)" % (w, o["b"]))
+        ok(not errs, "W44 dev j) %s no page errors: %s" % (w, errs[:3]))
+        ctx.close()
+
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W44 dev no banned word or em dash in the lines (%r)" % bad[:3])
+
+
 def w39_num(browser, kw):
     """v0.23.1 (GPT review round 2): the tone card's number format keeps the minus sign between -1 and 0 and prints
     it as the app's minus sign (a correlation of -0.5 read as 0.50 before)."""
