@@ -14206,7 +14206,8 @@ def w40_review(browser, kw):
     ok(not errs, "W40R page errors: %s" % errs[:3])
     ctx.close()
     # 6. docs and data no longer direct the user to the old tab names (history in 26 stays)
-    old = re.compile(r"진단 탭|학습 탭|(?<!가상 )기기 탭|연주 탭|웹 진단|진단 > |(?<!이펙터 )학습 > |웹 학습")
+    # v0.26.0: the remote's own tabs 연주 and 기기 are named with 리모컨 in front; the manual's old tab names stay banned
+    old = re.compile(r"진단 탭|학습 탭|(?<!가상 )(?<!리모컨 )기기 탭|(?<!리모컨 )연주 탭|웹 진단|진단 > |(?<!이펙터 )학습 > |웹 학습")
     hits = []
     for f in sorted(os.listdir(ROOT)):
         if f.endswith(".md") and f != "26_CHANGELOG.md":
