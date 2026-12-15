@@ -12803,6 +12803,296 @@ def w42_app(browser, kw):
     ok(not out, "W42A no request leaves the page (%r)" % out[:5])
 
 
+def w43_app(browser, kw):
+    """v0.25.2, GPT review v0.6.0 (app side). D1: a browser write of the virtual rigs (flexrig.dev.v1) that failed (quota)
+    was dropped without a word and the rig lost its *: the * and the change mark stay, the banner and the trace say it,
+    the next Save writes it and clears the banner; a new copy saved is the rig the device opens next time. D2: a stored
+    virtual rig whose scenes, exp, fs or slots entries have the wrong shape drew '화면을 그리지 못했습니다', a Fixed tempo
+    of -5 BPM was taken: set aside under 'bad' alone, the built-in rig opens, one trace line; what the app itself writes
+    (the ten rigs, a new rig with a block added, an imported rig) still opens. V1: settings given twice are found by the
+    file key they write (side B Bass and Bass2 both write Bass2, a Gain label and GainA both write GainA); a key that is
+    not text or a side other than A and B is not written and is said; the validator says E-SETTING (no TypeError)."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import validate_rigdesign as VR
+    db = VR.load_db(ROOT)
+    R = rigs()
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    out, newtxt = [], []
+    LINE = "가상 Rig를 이 브라우저에 저장 못 함 (저장 공간) · 새로 고치면 사라짐 · 공간을 비운 뒤 Save 다시 · Rig 목록 > 내보내기"
+    BANNER = "가상 Rig를 이 브라우저에 저장 못 함 · 저장 공간 확인 · Rig 목록 > 내보내기"
+    ASIDE = "저장된 가상 Rig YOU: 형식이 맞지 않아 내장 Rig로 시작 · 저장 자료는 그대로 둠"
+    newtxt += [LINE, BANNER]
+
+    def fresh(downloads=False):
+        k = dict(kw)
+        if downloads:
+            k["accept_downloads"] = True
+        c = browser.new_context(**k)
+
+        def gate(route):
+            u = route.request.url
+            if u.startswith(("file:", "data:", "blob:", "about:")):
+                route.continue_()
+            else:
+                out.append(u)
+                route.abort()
+        c.route("**/*", gate)
+        p = c.new_page()
+        p.set_default_timeout(8000)
+        er = []
+        p.on("pageerror", lambda e: er.append(str(e)))
+        # route() catches a view's exception and draws '화면을 그리지 못했습니다' (console.error): counted as an error too
+        p.on("console", lambda m: er.append(m.text) if m.type == "error" else None)
+        p.goto(URL)
+        p.wait_for_timeout(200)
+        return c, p, er
+
+    def stored(page):
+        return page.evaluate("() => localStorage.getItem('flexrig.dev.v1')")
+
+    def edit_save(page, rig=None, cmd="save", cut=True):
+        """take slot 1's block out (when cut) and Save (or Save New Rig); a screen that did not draw is a failed check"""
+        if rig:
+            go(page, "#dev--" + rig)
+        if not page.locator('[data-dv="savemenu"]').count():
+            return
+        if cut:
+            page.locator('[data-dslot="0"]').click()
+            page.locator('[data-dslot="0"]').click()
+            dvc(page, "bdel")
+        dvc(page, "savemenu")
+        dvc(page, cmd)
+
+    def dvs(page):
+        try:
+            return dv(page) or {"cur": {}, "trace": []}
+        except Exception as e:
+            return {"cur": {}, "trace": [], "err": str(e)[:80]}
+
+    # ---- D1: the browser refuses flexrig.dev.v1 (quota), every other key is written
+    ctx, page, errs = fresh()
+    go(page, "#dev--MOTP")
+    page.evaluate("""() => { window.__set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
+        if (k === 'flexrig.dev.v1') throw new DOMException('full', 'QuotaExceededError'); return window.__set.call(this, k, v); }; }""")
+    edit_save(page, "MOTP")
+    d = dvs(page)
+    ban = page.locator("#storewarn")
+    bt = ban.text_content() if ban.count() else ""
+    ok(d.get("star") is True and d.get("changed") is True and "*" in txt(page, '[data-dv="rigname"]'),
+       "W43A D1 a Save the browser did not keep: the rig keeps its * and change mark (%r %r %r)" % (d.get("star"), d.get("changed"), txt(page, '[data-dv="rigname"]')))
+    ok(ban.count() == 1 and ban.is_visible() and BANNER in bt, "W43A D1 the banner says the virtual rig was not kept (%r)" % bt)
+    ok(d["trace"][:1] and d["trace"][0]["m"] == LINE and d["trace"][0]["k"] == "c", "W43A D1 the newest trace line says 저장 못 함 (저장 공간) (%r)" % [t["m"] for t in d["trace"][:2]])
+    ok(stored(page) is None, "W43A D1 nothing was stored (%r)" % (stored(page) or "")[:80])
+    # the browser takes it again: the next Save writes it, the banner goes
+    page.evaluate("() => { Storage.prototype.setItem = window.__set; }")
+    edit_save(page, cmd="save", cut=False)
+    d = dvs(page)
+    o = json.loads(stored(page) or "{}")
+    mo = json.loads((o.get("saved") or {}).get("MOTP") or "{}")
+    ok(d.get("star") is False and d.get("changed") is False and ban.is_hidden(), "W43A D1 Save again with storage working: no *, the banner hidden (%r %r %r)" % (d.get("star"), d.get("changed"), ban.text_content()))
+    ok(mo.get("id") == "MOTP" and (mo.get("slots") or [1])[0] is None, "W43A D1 the stored record holds MOTP with slot 1 taken out (%r)" % sorted(o.get("saved") or {}))
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#dev--MOTP")
+    d = dvs(page)
+    ok(d["cur"].get("id") == "MOTP" and (d["cur"].get("slots") or [1])[0] is None, "W43A D1 after a reload MOTP's slot 1 is still empty (%r)" % ((d["cur"].get("slots") or [None])[0] or {}).get("name"))
+    # a new copy saved and stored is the rig the device opens next time
+    edit_save(page, cmd="savenew", cut=False)
+    nid = dvs(page)["cur"].get("id")
+    go(page, "#dev")
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#dev")
+    d = dvs(page)
+    ok(nid == "U1" and d["cur"].get("id") == "U1" and "U1" in (json.loads(stored(page) or "{}").get("saved") or {}),
+       "W43A D1 Save New Rig, reload: the device opens the new copy (%r, %r)" % (nid, d["cur"].get("id")))
+    ok(not errs, "W43A D1 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- D2: YOU's stored text with one part of the wrong shape, one at a time
+    ctx, page, errs = fresh()
+    go(page, "#dev--YOU")
+    name = dvs(page)["cur"].get("name")
+    edit_save(page, "YOU")
+    o = json.loads(stored(page) or "{}")
+    you = (o.get("saved") or {}).get("YOU")
+    ok(you and json.loads(you).get("slots", [1])[0] is None, "W43A D2 the page stored YOU with slot 1 taken out (%r)" % sorted(o.get("saved") or {}))
+    you = you or "{}"
+
+    def put(rec):
+        page.evaluate("v => localStorage.setItem('flexrig.dev.v1', v)", json.dumps(rec, ensure_ascii=False))
+        page.reload()
+        page.wait_for_timeout(200)
+        go(page, "#dev--YOU")
+        page.wait_for_timeout(100)
+
+    def at(i, v):
+        def f(x):
+            x["slots"][i] = v
+        return f
+    for label, cut in (("scenes=[None]", lambda x: x.update(scenes=[None])), ("exp={}", lambda x: x.update(exp={})), ("fs={}", lambda x: x.update(fs={})),
+                       ("slots[1]={}", at(1, {})), ("slots[1]='X'", at(1, "X")), ("tempo Fixed -5 BPM", lambda x: x.update(tempo={"mode": "Fixed", "bpm": -5})),
+                       ("no tempo (w42_find)", lambda x: x.pop("tempo", None))):
+        x = json.loads(you)
+        cut(x)
+        broken = json.dumps(x, ensure_ascii=False)
+        rec = json.loads(json.dumps(o))
+        rec["saved"]["YOU"] = broken
+        n0 = len(errs)
+        put(rec)
+        e = errs[n0:]
+        v = page.inner_text("#view")
+        d = dvs(page)
+        c = d["cur"]
+        ok(not e and "화면을 그리지 못했습니다" not in v and c.get("id") == "YOU" and c.get("name") == name and (c.get("slots") or [None])[0] is not None and name in txt(page, '[data-dv="rigname"]'),
+           "W43A D2 YOU stored with %s: the built-in YOU opens without an error (%r, %r, slot 1 %r)" % (label, e[:2], c.get("tempo"), ((c.get("slots") or [None])[0] or {}).get("name")))
+        tr = [t["m"] for t in d["trace"] if "저장된 가상 Rig YOU" in t["m"]]
+        ok(tr == [ASIDE], "W43A D2 YOU stored with %s: one trace line says it is set aside (%r)" % (label, tr))
+        edit_save(page, "HYSTERIA", cut=False)
+        o2 = json.loads(stored(page) or "{}")
+        ok((o2.get("bad") or {}).get("YOU") == broken and "YOU" not in (o2.get("saved") or {}), "W43A D2 YOU stored with %s: after another rig is saved the text is still under bad (%r)" % (label, sorted(o2)))
+    # control: the stored YOU as the page wrote it opens with its edit
+    n0 = len(errs)
+    put(o)
+    d = dvs(page)
+    ok(not errs[n0:] and d["cur"].get("id") == "YOU" and (d["cur"].get("slots") or [1])[0] is None and not [t for t in d["trace"] if "형식이 맞지 않아" in t["m"]],
+       "W43A D2 control: the stored YOU opens with slot 1 taken out, nothing set aside (%s)" % errs[n0:n0 + 2])
+    # what the app writes still opens: a new rig with a block added, the same rig imported, the ten rigs (renamed, so stored)
+    dvc(page, "plus")
+    dvc(page, "newrig")
+    page.locator('[data-dslot="0"]').click()
+    dvc(page, "addsec", "DELAY")
+    dvc(page, "addmodel", "STEREO DOUBLER")
+    dvc(page, "savemenu")
+    dvc(page, "save")
+    page.locator('[data-dv="rigname"]').focus()
+    page.keyboard.press("ArrowDown")
+    page.wait_for_timeout(60)
+    page.locator("details.s-xio").evaluate("el => el.open = true")
+    dvc(page, "dvimp")
+    mine = [i for i in json.loads(stored(page) or "{}").get("saved", {}) if i.startswith("U")]
+    rec = json.loads(stored(page) or "{}")
+    for rid in sorted(R):
+        go(page, "#dev--" + rid)
+        c = dvs(page)["cur"]
+        c["name"] = c.get("name", "")[:20] + " v"
+        rec["saved"][rid] = json.dumps(c, ensure_ascii=False)
+    page.evaluate("v => localStorage.setItem('flexrig.dev.v1', v)", json.dumps(rec, ensure_ascii=False))
+    go(page, "#dev")
+    page.reload()
+    page.wait_for_timeout(200)
+    go(page, "#dev")
+    d = dvs(page)
+    ok(len(mine) == 2 and not errs[n0:] and not [t for t in d["trace"] if "형식이 맞지 않아" in t["m"]] and [t for t in d["trace"] if "가상 Rig 12개를 불러옴" in t["m"]],
+       "W43A D2 the ten rigs, a new rig with a block added and its import, as the app writes them, all open (%r, %r)" % (mine, [t["m"] for t in d["trace"] if "불러옴" in t["m"] or "형식" in t["m"]][:3]))
+    ok(not errs, "W43A D2 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---- V1: the file key a setting writes; key and side types
+    ctx, page, errs = fresh(downloads=True)
+    good = lambda: {"rig": "REVIEW", "path": "Straight", "tempo": {"mode": "Current"}, "savedScene": "A1 CLEAN",
+                    "blocks": [{"slot": 1, "block": "Amp", "model": "65 Black SR", "control": "scene"}], "scenes": {"A1 CLEAN": {"1": "O"}}}
+
+    def answer(d):
+        go(page, "#ai")
+        page.fill("#aibox", json.dumps(d, ensure_ascii=False))
+        page.click("[data-aicheck]")
+        page.wait_for_timeout(150)
+        h, m = page.evaluate("location.hash"), (page.inner_text("#aimsg") if page.locator("#aimsg").count() else "")
+        f = None
+        if h.startswith("#ai--T"):
+            with page.expect_download() as dl:
+                page.click("[data-rigsave]")
+            f = rig_open(open(dl.value.path(), encoding="utf-8").read())
+            page.click("[data-aidel]")
+            page.click("[data-aidel]")
+            page.wait_for_timeout(150)
+        return h, m, f
+
+    def pyitems(d):
+        tmp = tempfile.mkdtemp()
+        try:
+            p = os.path.join(tmp, "case.rigdesign.json")
+            with open(p, "w", encoding="utf-8") as fh:
+                json.dump(d, fh, ensure_ascii=False)
+            return [(i["code"], i["msg"]) for i in VR.validate(p, db)[1].items if i["level"] == "ERROR"]
+        except Exception as e:
+            return "%s: %s" % (type(e).__name__, str(e)[:80])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def repo(rid, dd):
+        page.evaluate("([id, d]) => { window.FLEX.rigfile.designs[id] = d; }", [rid, dd])
+        go(page, "#home")
+        go(page, "#send--" + rid)
+        page.evaluate("document.querySelector('#view details.snd').open = true")
+        sv = page.locator("#view details.snd").text_content()
+        if "파일로 못 만듦" in sv or page.locator("[data-rigsave]").is_disabled():
+            return sv, None
+        with page.expect_download() as dl:
+            page.click("[data-rigsave]")
+        return sv, rig_open(open(dl.value.path(), encoding="utf-8").read())
+
+    def hyst(extra):
+        """HYSTERIA, slot 4 ReValver Amp (Switch-Doubling) without its own side B Bass entry, plus extra settings"""
+        d = json.loads(json.dumps(R["HYSTERIA"]))
+        amp = [b for b in d["blocks"] if b["block"] == "ReValver Amp"][0]
+        amp["settings"] = [s for s in amp["settings"] if not (s.get("side") == "B" and s.get("key") in ("Bass", "Bass2"))]
+        amp["settings"] += extra
+        sv, f = repo("HYSTERIA", d)
+        node = [v for k, v in (f["patch"]["children"] if f else {}).items() if k.startswith("ReValver Amp")]
+        ch = node[0]["children"] if node else {}
+        val = lambda k: (ch.get(k) or {}).get("value")
+        return d, sv, f, val, len(amp["settings"]) - 1
+    B = lambda k, v, side="B": {"label": "Bass", "key": k, "value": v, "kind": "normalized", "side": side}
+    T = "슬롯 4 ReValver Amp: "
+    for label, extra, want, py in (("B Bass 10, B Bass2 30", [B("Bass", 10), B("Bass2", 30)], T + "settings B쪽 Bass 2번 (10, 30): 하나만 → 파일에 넣지 않음 · 기기에서 직접", "settings 'Bass' side B given 2 times"),
+                                   ("B Bass2 30, B Bass 10", [B("Bass2", 30), B("Bass", 10)], T + "settings B쪽 Bass2 2번 (30, 10): 하나만 → 파일에 넣지 않음 · 기기에서 직접", "settings 'Bass2' side B given 2 times")):
+        d, sv, f, val, n = hyst(extra)
+        it = [m for c, m in (pyitems(d) if isinstance(pyitems(d), list) else []) if c == "E-SETTING" and "given 2 times" in m]
+        ok(f is not None and val("Bass2") is None and val("Bass") == 45 and want in sv, "W43A V1 HYSTERIA %s: both write Bass2, neither is written, said once (Bass2 %r, %r)" % (label, val("Bass2"), [x for x in sv.split("하나만")][:1]))
+        ok(len(it) == 1 and py in it[0] and "slot 4 ReValver Amp" in it[0], "W43A V1 HYSTERIA %s: the validator says E-SETTING given 2 times (%r)" % (label, pyitems(d)))
+        newtxt.append(want)
+    d, sv, f, val, n = hyst([B("Bass", 10)])
+    ok(f is not None and val("Bass2") == 10 and val("Bass") == 45 and "하나만" not in sv and pyitems(d) == [], "W43A V1 HYSTERIA B Bass 10 alone: Bass2 10, no validator error (%r %r)" % (val("Bass2"), pyitems(d)))
+    d, sv, f, val, n = hyst([{"label": "Gain", "key": "GainA", "value": 20, "kind": "normalized"}])
+    it = [m for c, m in (pyitems(d) if isinstance(pyitems(d), list) else []) if c == "E-SETTING" and "given 2 times" in m]
+    ok(f is not None and val("GainA") is None and T + "settings Gain 2번 (40, 20): 하나만 → 파일에 넣지 않음" in sv and len(it) == 1 and "settings 'Gain' side A given 2 times" in it[0],
+       "W43A V1 HYSTERIA the Gain label 40 and key GainA 20 both write GainA: neither, said, E-SETTING (GainA %r, %r)" % (val("GainA"), pyitems(d)))
+    d, sv, f, val, n = hyst([B("Bass", 10, "X")])
+    want = T + 'settings[%d] side "X": A 또는 B → 이 칸 값은 기기에서 직접' % n
+    py = pyitems(d)
+    ok(f is not None and val("Bass") == 45 and val("Bass2") is None and want in sv and "하나만" not in sv, "W43A V1 HYSTERIA side \"X\": not written (not as side A), on the hand list (Bass %r, %r)" % (val("Bass"), [x for x in sv.split("→") if "side" in x][:1]))
+    ok(isinstance(py, list) and [m for c, m in py if c == "E-SETTING" and "settings[%d]" % n in m], "W43A V1 HYSTERIA side \"X\": the validator says E-SETTING (%r)" % py)
+    newtxt.append(want)
+    d, sv, f, val, n = hyst([{"label": "Bass", "key": ["Bass"], "value": 12, "kind": "normalized"}])
+    want = T + 'settings[%d] key ["Bass"]: 글자여야 함 → 이 칸 값은 기기에서 직접' % n
+    py = pyitems(d)
+    ok(f is not None and val("Bass") == 45 and want in sv and "하나만" not in sv, "W43A V1 HYSTERIA key [\"Bass\"]: not written (not as Bass), on the hand list (Bass %r, %r)" % (val("Bass"), [x for x in sv.split("→") if "key" in x][:1]))
+    ok(isinstance(py, list) and ("E-SETTING", "slot 4 ReValver Amp settings[%d]: key must be text" % n) in py, "W43A V1 HYSTERIA key [\"Bass\"]: the validator returns E-SETTING key must be text (%r)" % py)
+    newtxt.append(want)
+    for label, st, want in (('key ["Bass"]', {"label": "Bass", "key": ["Bass"], "value": 12, "kind": "normalized"}, '슬롯 1 Amp: settings[0] key ["Bass"]: 글자여야 함'),
+                            ('side "X"', {"label": "Bass", "key": "Bass", "value": 12, "kind": "normalized", "side": "X"}, '슬롯 1 Amp: settings[0] side "X": A 또는 B')):
+        d = good()
+        d["blocks"][0]["settings"] = [st]
+        h, m, f = answer(d)
+        py = pyitems(d)
+        ok(h == "#ai" and f is None and "고칠 것 1건" in m and want in m, "W43A V1 AI answer %s: refused, no file (%s %r)" % (label, h, m[:240]))
+        ok(isinstance(py, list) and [c for c, _ in py if c == "E-SETTING"], "W43A V1 AI answer %s: the validator says E-SETTING (%r)" % (label, py))
+        newtxt.append(m)
+    clean = []
+    for rid in sorted(R):
+        sv, f = repo(rid, json.loads(json.dumps(R[rid])))
+        if f is None or "하나만" in sv or "글자여야 함" in sv or "A 또는 B" in sv or pyitems(R[rid]):
+            clean.append(rid)
+    ok(len(R) == 10 and not clean, "W43A V1 the ten repository rigs: a file each, nothing given twice, no validator error (%r)" % clean)
+    ok(not errs, "W43A V1 page errors: %s" % errs[:3])
+    ctx.close()
+    bad = [x for x in newtxt if BAN.search(x)]
+    ok(not bad, "W43A no banned word or em dash in the changed text (%r)" % [BAN.findall(x) for x in bad])
+    ok(not out, "W43A no request leaves the page (%r)" % out[:5])
+
+
 def w40_fix(browser, kw):
     """v0.25.0 review fixes (app side). T15 on rigs without bar ranges (MOTP, ASSASSIN, HYSTERIA): the tab maps the
     score's section runs by the rig's own section order (data/songs.json), not by the order edited on the rig page,

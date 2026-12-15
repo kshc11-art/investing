@@ -4082,18 +4082,37 @@ window.FLEX = {"meta":{"version":"0.25.1","fwBase":"5.2.0","validator":"0.3.1","
   // synced record: one rig is 5-15 KB. Export/import moves one rig as JSON (schema flexrig-dev-rig/1). Turning a virtual rig
   // into a rigdesign.json for the validator, or into a device .rig, is not done here.
   var DKEY = 'flexrig.dev.v1';
+  // v0.25.2 (GPT review v0.6.0 D1): the write's result was dropped, so a Save the browser refused (quota) took the * away
+  // and said nothing. true: written, or no browser storage at all (the page already says records are not kept); false:
+  // refused, said in the trace and the banner, which the next write that works clears (only this banner)
   function dvPersist() {
-    if (!STORE.local) return;
+    var FULL = '가상 Rig를 이 브라우저에 저장 못 함 · 저장 공간 확인 · Rig 목록 > 내보내기';
+    if (!STORE.local) return true;
     var keep = {}, o;
     DV.rigs.forEach(function (id) { if (DV.saved[id] !== DV.orig[id]) keep[id] = DV.saved[id]; });
     o = { v: 1, rigs: DV.rigs, saved: keep, seq: DV.seq, sets: DV.sets };
     if (DV.bad && Object.keys(DV.bad).length) o.bad = DV.bad; // v0.25.1 stored rigs set aside by dvRestore, written back as they were
-    lsSet(DKEY, JSON.stringify(o));
+    if (lsSet(DKEY, JSON.stringify(o))) {
+      if (STORE.err === FULL) { STORE.err = ''; showStore(); }
+      return true;
+    }
+    tr('가상 Rig를 이 브라우저에 저장 못 함 (저장 공간) · 새로 고치면 사라짐 · 공간을 비운 뒤 Save 다시 · Rig 목록 > 내보내기', 'c');
+    STORE.err = FULL; showStore();
+    return false;
   }
   // v0.25.1 (GPT review v0.5.0 DV01): tempo too (a stored rig without it passed and threw in dvLoad at x.tempo.mode)
+  // v0.25.2 (GPT review v0.6.0 D2): the parts the screen reads too (scenes [null], exp {}, fs {}, a slot {} or 'X' threw
+  // while drawing) and a Fixed tempo inside the device's 20~300 BPM; every rig the app writes has them
   function okRig(x) {
-    return isObj(x) && typeof x.name === 'string' && Array.isArray(x.slots) && x.slots.length === 14 && Array.isArray(x.scenes) && isObj(x.fs) && isObj(x.exp) && isObj(x.io) && !!PATHK[x.path] &&
-      isObj(x.tempo) && (x.tempo.mode === 'Current' || x.tempo.mode === 'Fixed') && typeof x.tempo.bpm === 'number' && isFinite(x.tempo.bpm);
+    if (!(isObj(x) && typeof x.name === 'string' && Array.isArray(x.slots) && x.slots.length === 14 && Array.isArray(x.scenes) && isObj(x.fs) && isObj(x.exp) && isObj(x.io) && !!PATHK[x.path] &&
+      isObj(x.tempo) && (x.tempo.mode === 'Current' || x.tempo.mode === 'Fixed') && typeof x.tempo.bpm === 'number' && isFinite(x.tempo.bpm))) return false;
+    if (x.tempo.mode === 'Fixed' && (x.tempo.bpm < 20 || x.tempo.bpm > 300)) return false;
+    var txt = function (v) { return typeof v === 'string'; };
+    return x.slots.every(function (b) { return b === null || (isObj(b) && txt(b.name) && txt(b.u) && Array.isArray(b.p)); }) &&
+      x.scenes.every(function (s) { return isObj(s) && txt(s.name) && isObj(s.st); }) &&
+      ['A', 'B'].every(function (k) {
+        return Array.isArray(x.fs[k]) && x.fs[k].length === 3 && x.fs[k].every(function (a) { return isObj(a) && txt(a.t); }) && isObj(x.exp[k]) && Array.isArray(x.exp[k].t);
+      });
   }
   function dvRestore() {
     var raw = STORE.local ? lsGet(DKEY) : null, o;
@@ -4191,7 +4210,7 @@ window.FLEX = {"meta":{"version":"0.25.1","fwBase":"5.2.0","validator":"0.3.1","
     DV.ui.sel = null; DV.ui.move = null; DV.ui.scr = 'main'; DV.ui.pop = null; DV.ui.blk = null; DV.pathSw = false;
     var rt = RIG[id] ? String(RIG[id].tuning || '') : ''; DV.tuning = /drop ?d/i.test(rt) ? 'D' : (/E♭|Eb|반음/.test(rt) ? 'Eb' : 'E');
     if (how && /Rig 모드/.test(how)) DV.flags.rigload = true;
-    if (RIG[id] && REC.ui.dvrig !== id) { REC.ui.dvrig = id; saveRec(); }
+    if (DV.saved[id] && REC.ui.dvrig !== id) { REC.ui.dvrig = id; saveRec(); } // v0.25.2 (D1): a rig the person made too
     if (quiet) return;
     tr((how ? how + ' → ' : '') + 'Rig 로드: ' + x.name + ' · 저장된 블록 On/Off 상태로 시작, 이름 옆 * 없음', 'o', 'S01 4.1.2');
     if (sc) tr('저장 상태 = Scene ' + sc.name + ' 상태 (이 프로젝트의 저장 규칙)', 'd', 'R5');
@@ -4234,8 +4253,11 @@ window.FLEX = {"meta":{"version":"0.25.1","fwBase":"5.2.0","validator":"0.3.1","
       DV.rigs.splice(DV.idx + 1, 0, x.id); DV.saved[x.id] = JSON.stringify(x); DV.cur = x; DV.idx = DV.idx + 1;
       tr('Save New Rig → 새 Rig "' + x.name + '" (가상 목록에만)', 'o', 'S01 4.3.4');
     } else { DV.saved[x.id] = JSON.stringify(x); tr('Save → ' + x.name + ' 덮어씀 (가상 기기 안에서만, 프로젝트 파일은 그대로)', 'o', 'S01 4.3.4'); }
-    DV.star = false; DV.changed = false;
-    dvPersist();
+    // v0.25.2 (GPT review v0.6.0 D1): a write the browser refused keeps the * and the change mark (Save again retries);
+    // a new copy kept is the rig the device opens next time (it was set on screen without dvLoad, so MOTP came back)
+    var kept = dvPersist();
+    DV.star = !kept; DV.changed = !kept;
+    if (asNew && kept && REC.ui.dvrig !== x.id) { REC.ui.dvrig = x.id; saveRec(); }
   }
   function dvDiscard() { dvLoad(DV.cur.id, true); tr('변경 버리고 저장 상태로 되돌림', 'o', 'S01 4.3.4'); }
 
@@ -5698,8 +5720,9 @@ window.FLEX = {"meta":{"version":"0.25.1","fwBase":"5.2.0","validator":"0.3.1","
         try { got = JSON.parse(raw); got = got && got.rig ? got.rig : got; } catch (er) { got = null; }
         if (!okRig(got)) { tr('가져오기 실패: flexrig-dev-rig/1 형식이 아님 (14칸 slots·scenes·fs·exp·io 필요)', 'c'); break; }
         got.id = 'U' + (++DV.seq); got.name = String(got.name).slice(0, 20) + ' (가져옴)';
-        DV.saved[got.id] = JSON.stringify(got); DV.rigs.push(got.id); dvPersist();
-        tr('가상 Rig 가져옴: ' + got.name + ' · 이 브라우저에 저장', 'c'); dvReqLoad(got.id, '가져오기'); break;
+        DV.saved[got.id] = JSON.stringify(got); DV.rigs.push(got.id);
+        // v0.25.2 (D1): the line said 이 브라우저에 저장 when the write failed (dvPersist says that) or there is no storage
+        tr('가상 Rig 가져옴: ' + got.name + (dvPersist() && STORE.local ? ' · 이 브라우저에 저장' : ''), 'c'); dvReqLoad(got.id, '가져오기'); break;
       case 'devwipe':
         if (!DV.ui.wipeArm) { DV.ui.wipeArm = true; break; }
         DV.ui.wipeArm = false; try { window.localStorage.removeItem(DKEY); } catch (er) { /* ignore */ }
@@ -8706,21 +8729,42 @@ window.FLEX = {"meta":{"version":"0.25.1","fwBase":"5.2.0","validator":"0.3.1","
       // v0.25.1 (GPT review v0.5.0 V03): the same key given twice for one side (Bass 1 and Bass 3; side A when left out, an
       // entry without a key by its label, kind default aside) wrote the last one: neither is written, said once, as io
       // does (V12); the validator says E-SETTING
-      var stw = Object.create(null), stIds = function (st) { var id = isObj(st) && st.kind !== 'default' ? (typeof st.key === 'string' && st.key ? st.key : typeof st.label === 'string' ? st.label : null) : null; return id == null ? null : (st.side === 'B' ? 'B' : 'A') + '\u0001' + id; };
-      (Array.isArray(b.settings) ? b.settings : []).forEach(function (st) { var q = stIds(st); if (q) (stw[q] = stw[q] || []).push(st.value === undefined ? null : st.value); });
+      // v0.25.2 (GPT review v0.6.0 V1): a key that is not text (["Bass"]) was read as the label, a side other than A and B
+      // ("X") as A: neither is written, said first (an AI answer refused, a repository design on the hand list). The
+      // twice-check groups by the file key an entry writes (side B Bass and side B Bass2 both write Bass2, a Gain label
+      // without a key GainA or GainA2), and by side and key or label where none resolves
+      var stl = Array.isArray(b.settings) ? b.settings : [], stBad = {};
+      stl.forEach(function (st, si) {
+        if (!isObj(st) || st.kind === 'default') return;
+        var why = [];
+        if (st.key != null && typeof st.key !== 'string') why.push('key ' + js(st.key) + ': 글자여야 함');
+        if (own(st, 'side') && st.side !== 'A' && st.side !== 'B') why.push('side ' + js(st.side) + ': A 또는 B');
+        why.forEach(function (w) { var s0 = tag + ': settings[' + si + '] ' + w; if (repo) P.manual.push(s0 + ' → 이 칸 값은 기기에서 직접'); else P.errors.push(s0); });
+        if (why.length) stBad[si] = true;
+      });
+      var stw = Object.create(null), stIds = function (st, si) {
+        if (!isObj(st) || st.kind === 'default' || stBad[si]) return null;
+        var key = typeof st.key === 'string' && st.key ? st.key : null, k = key || (st.label === 'Gain' && sp.GainA ? 'GainA' : null);
+        if (k && st.side === 'B') k = !dbl ? null : sp[k + '2'] ? k + '2' : /2$/.test(k) && sp[k] && sp[k.slice(0, -1)] ? k : null;
+        if (k && sp[k]) return 'K\u0001' + k;
+        var id = key || (typeof st.label === 'string' ? st.label : null);
+        return id == null ? null : (st.side === 'B' ? 'B' : 'A') + '\u0001' + id;
+      };
+      stl.forEach(function (st, si) { var q = stIds(st, si); if (q) (stw[q] = stw[q] || { st: st, v: [] }).v.push(st.value === undefined ? null : st.value); });
       Object.keys(stw).forEach(function (q) {
-        if (stw[q].length < 2) return;
-        var s3 = tag + ': settings ' + (q.charAt(0) === 'B' ? 'B쪽 ' : '') + q.slice(2) + ' ' + stw[q].length + '번 (' + stw[q].map(js).join(', ') + '): 하나만';
+        var g = stw[q], f = g.st;
+        if (g.v.length < 2) return;
+        var s3 = tag + ': settings ' + (f.side === 'B' ? 'B쪽 ' : '') + (typeof f.key === 'string' && f.key ? f.key : f.label) + ' ' + g.v.length + '번 (' + g.v.map(js).join(', ') + '): 하나만';
         if (repo) P.manual.push(s3 + ' → 파일에 넣지 않음 · 기기에서 직접'); else P.errors.push(s3);
       });
-      (Array.isArray(b.settings) ? b.settings : []).forEach(function (st, si) {
+      stl.forEach(function (st, si) {
         // V05: a number or null in the list was skipped without a word (validator E-SETTING); a repo design: by hand
         if (!isObj(st)) {
           var s5 = tag + ': settings[' + si + '] = ' + js(st) + ': 객체여야 함';
           if (repo) P.manual.push(s5 + ' → 이 칸 값은 기기에서 직접'); else P.errors.push(s5);
           return;
         }
-        if (st.kind === 'default') return;
+        if (st.kind === 'default' || stBad[si]) return;
         // v0.25.0 (GPT review v0.4.0 V11): a value left out (kind other than default) was skipped without a word
         // (validator E-SETTING); a repo design: by hand
         if (st.value == null) {
@@ -8728,8 +8772,8 @@ window.FLEX = {"meta":{"version":"0.25.1","fwBase":"5.2.0","validator":"0.3.1","
           if (repo) P.manual.push(s11 + ' → 이 칸 값은 기기에서 직접'); else P.errors.push(s11);
           return;
         }
-        var q3 = stIds(st);
-        if (q3 && stw[q3].length > 1) return;
+        var q3 = stIds(st, si);
+        if (q3 && stw[q3].v.length > 1) return;
         // an AI answer: a key the catalog lacks, or a label without a key other than the amp Gain, was put on the hand list
         if (!repo && (st.key ? !sp[st.key] : !(st.label === 'Gain' && sp.GainA))) {
           P.errors.push(tag + ': settings ' + (st.key ? '키 ' + st.key + '는 블록 목록에 없음' : (st.label || '?') + ' ' + st.value + ': 내부 키 미확인 (params에 블록 목록 키로)'));
