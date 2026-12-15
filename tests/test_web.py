@@ -11117,6 +11117,448 @@ def w41_fix(browser, kw):
     ok(seen and not bad, "W41 fix no banned word or em dash in the lines, sheets and menu (%r)" % bad[:3])
 
 
+def w43_keep(browser, kw):
+    """v0.25.2 (GPT review v0.6.0 R3, U1 연결 표시) on the YOU-shaped mock (A1 CLEAN / A2 DRIVE / A3 LEAD). What was
+    unresolved survives closing and reopening the remote page, in one record of the device origin's localStorage
+    (flexrig.remote.hold.v1): a stopped swap (its keys, never a block value), scene keys not confirmed, a note (a move
+    not compared, a write of many keys closed on the way). The next page's first good read compares it with the
+    device: what is settled goes, what is left holds the first 저장 / 새 이름으로 저장 press as in the page before, and
+    nothing is sent on restore. a) a swap read back different, reopened: the line, the box, the save stop b) 새 이름으로
+    저장 c) 이어서 frees it d) 지금대로 e) the unit holding the rig as before: nothing left f) another rig on the unit:
+    the record is left alone g) a tampered record is removed h) one cell i) a note alone, 표식 지우기 j) no 연결됨
+    before a read worked or while the screen is stale k) storage refusing writes or reads l) closed in the middle of a
+    swap."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    KEY = "flexrig.remote.hold.v1"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    LEFT = "이전 접속에서 끝나지 않은 것 있음 · 저장 전에 Scene 판과 메뉴에서 확인"
+    seen = []
+
+    def until(page, fn, n=160):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def fs_put(r):
+        q = r.request
+        return q.method == "PUT" and q.url.split("?")[0].endswith("/Evil/Engine/FootSwitch") and json.loads(q.post_data or "{}")
+
+    def quiet(page, st, ms=400):
+        """until no request came for ms (polled every 50 ms, at most 6 s)"""
+        n, t = len(st["log"]), 0
+        for _ in range(120):
+            page.wait_for_timeout(50)
+            if len(st["log"]) != n:
+                n, t = len(st["log"]), 0
+                continue
+            t += 50
+            if t >= ms:
+                return True
+        return False
+
+    def ask(page, st):
+        def dlg(d):
+            st["asked"].append(d.message)
+            if st["answers"].pop(0) if st["answers"] else True:
+                d.accept()
+            else:
+                d.dismiss()
+        page.on("dialog", dlg)
+
+    def opened(st, init=None, seed=None):
+        """the mock, wrapped as in w42_hold: c['mute'] FootSwitch PUTs (counted from 1) answer {} and the device keeps
+        its value; c['hold'] = n leaves the n-th unanswered (kept in c['held']). init: a script for every page of the
+        context; seed: a record put in the key on the device origin before the remote opens. Every dialog lands in
+        st['asked'] and is answered from st['answers'] (yes once it runs out)"""
+        c = {"n": 0, "mute": (), "hold": None, "held": []}
+
+        def hook(r):
+            b = fs_put(r)
+            if b:
+                c["n"] += 1
+                if c["n"] == c["hold"]:
+                    st["log"].append(("PUT", FS_URL, r.request.post_data))
+                    c["held"].append(r)
+                    return True
+                if c["n"] in c["mute"]:
+                    old = dict((k, st["fs"]["props"][k]) for k in b)
+                    st["_handle"](r)
+                    st["fs"]["props"].update(old)
+                    return True
+            return None
+        ctx = browser.new_context(**kw)
+        if init:
+            ctx.add_init_script(init)
+        mock_dev(ctx, st)
+        ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        if seed is not None:
+            p = ctx.new_page()
+            p.goto(DEV + "/")
+            p.evaluate("(a) => localStorage.setItem(a[0], a[1])", [KEY, json.dumps(seed, ensure_ascii=False)])
+            p.close()
+        page, errs = remote_open(ctx)
+        st["asked"], st["answers"] = [], []
+        ask(page, st)
+        quiet(page, st)
+        return c, ctx, page, errs
+
+    def reopen(ctx, page, st):
+        """the page closed and the remote opened again in the same context (the same device origin, the same mock);
+        the new page's errors and its requests up to its first quiet moment"""
+        page.close()
+        n = len(st["log"])
+        page, errs = remote_open(ctx)
+        ask(page, st)
+        quiet(page, st)
+        return page, errs, st["log"][n:]
+
+    def held(page):
+        t = page.evaluate("(k) => localStorage.getItem(k)", KEY)
+        return json.loads(t) if t else None
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def lastl(page):
+        return page.locator("#frr-last").inner_text()
+
+    def said(page):
+        """the status line and the bottom bar's result"""
+        t = stx(page) + " | " + lastl(page)
+        seen.append(t)
+        return t
+
+    def busy(page):
+        return page.evaluate("() => { const b = %s.querySelector(\"#frr [data-a='save']\"); return !b || b.disabled; }" % SH)
+
+    def posts(st):
+        return [m for m, a in dev_methods(st)]
+
+    def boxed(page):
+        """the buttons of the stopped swap's box in the open sheet ([] when there is none)"""
+        return page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-swp] button')).map(b => b.getAttribute('data-a') + ':' + b.textContent.trim())" % SH)
+
+    def acts(b):
+        return [x.split(":")[0] for x in b]
+
+    def tap(page, sel):
+        if page.locator("#frr " + sel).count():
+            page.locator("#frr " + sel).first.click(timeout=3000)
+            return True
+        return False
+
+    def ended(page, word="맞음|멈춤|실패"):
+        until(page, lambda: not busy(page) and re.search(word, lastl(page)), 200)
+        page.wait_for_timeout(250)
+        seen.append(lastl(page))
+        return lastl(page)
+
+    def swap(page):
+        """A1 CLEAN <-> A3 LEAD from the A1 sheet (its question answered yes); the result line"""
+        rscene(page, 1)
+        page.wait_for_selector("#frr-pn [data-a='scswap'][data-v='3']", timeout=5000)
+        page.locator("#frr-pn [data-a='scswap'][data-v='3']").click()
+        return ended(page)
+
+    def sheet1(page, sel="[data-copy]"):
+        """the A1 sheet, once its copy section (or sel) is drawn"""
+        rscene(page, 1)
+        page.wait_for_selector("#frr-pn " + sel, timeout=5000)
+        page.wait_for_timeout(100)
+
+    def press(page, st, menu=False):
+        """저장 once (menu: 새 이름으로 저장 from the menu): the dialogs it asked, the POSTs it sent, the status line;
+        st['reqs']: how many requests it made"""
+        a, p, n = len(st["asked"]), len(posts(st)), len(st["log"])
+        if menu:
+            rmenu(page, "saveas")
+        else:
+            page.locator("#frr [data-a='save']").click(timeout=3000)
+        page.wait_for_timeout(300)
+        until(page, lambda: not busy(page))
+        page.wait_for_timeout(200)
+        seen.append(stx(page))
+        seen.extend(st["asked"][a:])
+        st["reqs"] = len(st["log"]) - n
+        return st["asked"][a:], posts(st)[p:], stx(page)
+
+    def shape(rec):
+        """the record holds the fields of the plan and nothing else: no block value, no rig list, no FootSwitch read"""
+        sw = rec.get("sw") or {}
+        return (set(rec) <= {"v", "at", "rig", "sw", "hd", "note", "job"} and set(rec.get("rig") or {}) <= {"loadedName", "loadedID"}
+                and set(sw) <= {"rig", "n", "words", "ab", "abs", "items", "lost", "chk"} and all(set(x) <= {"key", "v", "from", "slot", "what"} for x in sw.get("items", []))
+                and all(set(x) <= {"key", "v", "slot", "what", "st", "got"} for x in rec.get("hd") or []) and "rigNames" not in json.dumps(rec))
+
+    # ================================================================ a) a swap read back different, the page reopened
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["mute"] = (2,)
+    line = swap(page)
+    rec = held(page)
+    ok("30개 가운데 29개 맞음" in line and bool(rec) and rec.get("v") == 1 and rec["rig"].get("loadedName") == "TST-YOU" and len((rec.get("sw") or {}).get("items", [])) == 30
+       and "fs" not in rec["sw"] and "seen" not in rec["sw"] and rec.get("hd") == [] and shape(rec),
+       "W43 keep a) the stopped swap is kept in %s: the rig, its 30 keys, no FootSwitch read, no block value (%r %r)" % (KEY, line[:60], rec and dict((k, rec[k]) for k in rec if k != "sw")))
+    w0 = len(dev_writes(st))
+    page, errs, reqs = reopen(ctx, page, st)
+    s0 = said(page)
+    sheet1(page)
+    b = boxed(page)
+    ok(LEFT in s0 and acts(b) == ["swgo", "swback", "swkeep"] and len(dev_writes(st)) == w0 and all(x[0] == "GET" for x in reqs),
+       "W43 keep a) reopened: the line says something was left, the A1 sheet has the stopped swap's box, the reopen sent nothing (%r %r %r)" % (s0[:110], b, dev_writes(st)[w0:]))
+    q1, p1, s1 = press(page, st)
+    ok(not q1 and not p1 and st["reqs"] == 0 and "저장 안 함 · 멈춘 자리 바꾸기 A1 CLEAN ↔ A3 LEAD" in s1 and "남은 키 1개" in s1,
+       "W43 keep a) the first 저장 after the reopen asks nothing and sends nothing; the line names the stopped swap (%r %r %r %r)" % (q1, p1, st["reqs"], s1[:120]))
+    st["answers"] = [False]
+    q2, p2, s2 = press(page, st)
+    ok(len(q2) == 1 and "멈춘 자리 바꾸기를 이대로 저장" in q2[0] and not p2,
+       "W43 keep a) the next 저장 asks with the swap named; no sends nothing (%r %r)" % (q2, p2))
+    ok(not errs, "W43 keep a) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ b) the same, 새 이름으로 저장
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["mute"] = (2,)
+    swap(page)
+    page, errs, reqs = reopen(ctx, page, st)
+    q1, p1, s1 = press(page, st, True)
+    ok(not q1 and not p1 and st["reqs"] == 0 and "저장 안 함 · 멈춘 자리 바꾸기 A1 CLEAN ↔ A3 LEAD" in s1,
+       "W43 keep b) 새 이름으로 저장 after the reopen: no name asked, no request, the same stop (%r %r %r %r)" % (q1, p1, st["reqs"], s1[:100]))
+    ok(not errs, "W43 keep b) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ c) 이어서 after the reopen
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["mute"] = (2,)
+    swap(page)
+    c["mute"] = ()
+    page, errs, reqs = reopen(ctx, page, st)
+    sheet1(page)
+    k = len(fs_puts(st))
+    tap(page, "#frr-pn [data-a='swgo']")
+    line = ended(page)
+    rec = held(page)
+    ok("30개 가운데 30개 맞음" in line and len(fs_puts(st)) - k == 1 and boxed(page) == [] and rec is None,
+       "W43 keep c) 이어서 after the reopen: the key left goes out (1 PUT), 30 of 30, the box and the record gone (%r %r %r)" % (line[:80], fs_puts(st)[k:], rec and rec.get("note")))
+    st["answers"] = [True]
+    q, p, s = press(page, st)
+    ok(len(q) == 1 and "멈춘" not in q[0] and "이전 접속" not in q[0] and p == ["saveRig"] and "저장함" in s,
+       "W43 keep c) 저장 then asks as usual and saves once (%r %r %r)" % (q, p, s[:60]))
+    ok(not errs, "W43 keep c) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ d) 지금대로 after the reopen
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["mute"] = (2,)
+    swap(page)
+    page, errs, reqs = reopen(ctx, page, st)
+    sheet1(page)
+    n0 = len(st["log"])
+    st["answers"] = [True]
+    got = tap(page, "#frr-pn [data-a='swkeep']")
+    until(page, lambda: boxed(page) == [] and held(page) is None)
+    page.wait_for_timeout(150)
+    ok(got and boxed(page) == [] and held(page) is None and len(st["log"]) == n0,
+       "W43 keep d) 지금대로 after the reopen: the box and the record gone, no request (%r %r)" % (got, st["log"][n0:]))
+    ok(not errs, "W43 keep d) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ e) the unit loaded the rig again: nothing left
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["mute"] = (2,)
+    swap(page)
+    st["fs"]["props"].update(dev_you()["fs"]["props"])
+    page, errs, reqs = reopen(ctx, page, st)
+    s0 = said(page)
+    sheet1(page)
+    b, rec = boxed(page), held(page)
+    st["answers"] = [False]
+    q, p, s = press(page, st)
+    ok(b == [] and "이전 접속" not in s0 and rec is None and len(q) == 1 and "멈춘" not in q[0] and "이전 접속" not in q[0] and not p,
+       "W43 keep e) every key back at its value from before: no box, no words, the record gone, 저장 asks as usual (%r %r %r %r)" % (b, s0[:80], rec and rec.get("rig"), q))
+    ok(not errs, "W43 keep e) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ f) another rig on the unit: the record is left alone
+    st = dev_you(names=["CLEAN-01", "YOU", "TST-YOU", "TST-OTHER"])
+    c, ctx, page, errs = opened(st)
+    c["mute"] = (2,)
+    swap(page)
+    st["rigs"]["loadedName"] = "TST-OTHER"
+    page, errs, reqs = reopen(ctx, page, st)
+    s0 = said(page)
+    sheet1(page)
+    b = boxed(page)
+    st["answers"] = [False]
+    q, p, s = press(page, st)
+    rec = held(page)
+    ok("TST-OTHER" in page.locator("#frr-rn").inner_text() and b == [] and "이전 접속" not in s0 and len(q) == 1 and "멈춘" not in q[0] and not p,
+       "W43 keep f) TST-OTHER on the unit: no box, no words, 저장 asks as usual (%r %r %r)" % (b, s0[:80], q))
+    ok(bool(rec) and rec["rig"].get("loadedName") == "TST-YOU" and len((rec.get("sw") or {}).get("items", [])) == 30,
+       "W43 keep f) the TST-YOU record stays (%r)" % (rec and rec.get("rig")))
+    ok(not errs, "W43 keep f) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ g) a tampered record
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["mute"] = (2,)
+    swap(page)
+    bent = page.evaluate("""(k) => { const r = JSON.parse(localStorage.getItem(k) || 'null'); if (!r || !r.sw) return false;
+      r.sw.items[0].key = 'UserFootSwitchText1'; localStorage.setItem(k, JSON.stringify(r)); return true; }""", KEY)
+    w0 = len(dev_writes(st))
+    page, errs, reqs = reopen(ctx, page, st)
+    s0 = said(page)
+    sheet1(page)
+    b, rec = boxed(page), held(page)
+    ok(bent and b == [] and "이전 접속" not in s0 and rec is None and len(dev_writes(st)) == w0,
+       "W43 keep g) a record with a key outside the scene keys: not taken, removed, nothing sent (%r %r %r)" % (bent, b, rec and rec.get("rig")))
+    ok(not errs, "W43 keep g) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ h) one cell read back different
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["mute"] = (1,)
+    page.locator("#frr [data-cell='1:8']").click()
+    until(page, lambda: not busy(page) and "Graphic EQ" in stx(page))
+    quiet(page, st)
+    rec = held(page)
+    page, errs, reqs = reopen(ctx, page, st)
+    s0 = said(page)
+    q1, p1, s1 = press(page, st)
+    st["answers"] = [False]
+    q2, p2, s2 = press(page, st)
+    ok(bool(rec) and rec.get("sw") is None and [(x.get("key"), x.get("v")) for x in rec.get("hd") or []] == [("Scene1_7_Mode", 1)] and shape(rec),
+       "W43 keep h) A1 8 Graphic EQ 켬 not taken: the key is kept with the value sent (%r)" % (rec and rec.get("hd")))
+    ok(LEFT in s0 and not q1 and not p1 and "저장 안 함 · Scene 값 확인 안 됨: A1 8 Graphic EQ 켬 보냄, 읽음 끔" in s1,
+       "W43 keep h) reopened: the first 저장 stops and names the key (%r %r %r)" % (s0[:80], q1, s1[:120]))
+    ok(len(q2) == 1 and "확인 안 된 Scene 값은 기기 값으로 저장: A1 8 Graphic EQ 켬 보냄, 읽음 끔" in q2[0] and not p2,
+       "W43 keep h) the next 저장 asks with the key named (%r)" % q2)
+    ok(not errs, "W43 keep h) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ i) a note alone, 표식 지우기
+    st = dev_you()
+    note = "옮긴 뒤 대조 안 됨: 값 1개 다름"
+    c, ctx, page, errs = opened(st, seed={"v": 1, "at": 0, "rig": {"loadedName": "TST-YOU", "loadedID": 7}, "sw": None, "hd": [], "note": note})
+    s0 = said(page)
+    q1, p1, s1 = press(page, st)
+    rmenu(page)
+    sec = page.locator("#frr-pn #frr-left")
+    t = sec.inner_text() if sec.count() else ""
+    seen.append(t)
+    n0 = len(st["log"])
+    got = tap(page, "#frr-pn [data-a='leftrm']")
+    until(page, lambda: page.locator("#frr-pn #frr-left").count() == 0 and held(page) is None)
+    page.wait_for_timeout(150)
+    gone, rec, n1, s9 = page.locator("#frr-pn #frr-left").count() == 0, held(page), len(st["log"]), said(page)
+    st["answers"] = [False]
+    q2, p2, s2 = press(page, st)
+    ok(LEFT in s0 and not q1 and not p1 and st["reqs"] == 0 and "저장 안 함 · 이전 접속에서 남은 것: " + note + " · 기기에서 확인 · 이대로 저장하려면 저장 한 번 더" in s1,
+       "W43 keep i) a note from the page before: the first 저장 asks nothing and names it (%r %r %r)" % (s0[:80], q1, s1[:140]))
+    ok("이전 접속" in t and "끝나지 않은 것" in t and note in t and "표식 지우기" in t and "글만 지움 · 기기 값은 그대로" in t,
+       "W43 keep i) the menu has the section with the note and 표식 지우기 (%r)" % t)
+    ok(got and gone and rec is None and n1 == n0 and "이전 접속 표식 지움" in s9,
+       "W43 keep i) 표식 지우기: the section and the record gone, no request (%r %r %r %r)" % (got, gone, st["log"][n0:n1], s9[:60]))
+    ok(len(q2) == 1 and "이전 접속" not in q2[0] and not p2, "W43 keep i) then 저장 asks as usual (%r)" % q2)
+    ok(not errs, "W43 keep i) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ j) 연결 표시
+    def ver(page):
+        rmenu(page)
+        page.wait_for_selector("#frr-pn .ver", timeout=5000)
+        v = page.locator("#frr-pn .ver").inner_text()
+        rclose(page)
+        return v
+    st = dev_you()
+    st["status"] = 403
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx, wait=False)
+    until(page, lambda: "꺼져 있음" in stx(page))
+    v0 = ver(page)
+    st["status"] = 200
+    rclose(page, "[data-a='reload']")
+    page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+    quiet(page, st)
+    v1 = ver(page)
+    st["fail_get"] = "API/Rigs"
+    rclose(page, "[data-a='reload']")
+    until(page, lambda: "다시 읽기" in page.locator("#frr-chip").inner_text())
+    quiet(page, st)
+    v2 = ver(page)
+    st["fail_get"] = None
+    st["blank"] = {"/Evil/API/Rigs": "{}"}
+    rclose(page, "[data-a='reload']")
+    until(page, lambda: "Rig 이름" in stx(page))
+    quiet(page, st)
+    v3 = ver(page)
+    seen.extend([v0, v1, v2, v3])
+    ok("연결 확인 안 됨" in v0 and "연결됨" not in v0, "W43 keep j) 403 before any read worked: the menu's line says 연결 확인 안 됨 (%r)" % v0)
+    ok("연결됨" in v1 and "ms" in v1 and "연결 확인 안 됨" not in v1, "W43 keep j) after a read worked: 연결됨 <n>ms (%r)" % v1)
+    ok("연결 확인 안 됨" in v2 and "연결됨" not in v2 and "연결 확인 안 됨" in v3 and "연결됨" not in v3,
+       "W43 keep j) a failed read (stale) and a rig answer without a name: 연결 확인 안 됨 again (%r %r)" % (v2, v3))
+    ok(not errs, "W43 keep j) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ k) storage refusing writes, then reads
+    for init, what in (("Storage.prototype.setItem = function () { throw new DOMException('refused', 'QuotaExceededError'); };", "setItem throws"),
+                       ("Object.defineProperty(window, 'localStorage', { configurable: true, get: function () { throw new DOMException('denied', 'SecurityError'); } });", "localStorage throws")):
+        st = dev_you()
+        c, ctx, page, errs = opened(st, init=init)
+        c["mute"] = (2,)
+        line = swap(page)
+        b = boxed(page)
+        q1, p1, s1 = press(page, st)
+        ok("30개 가운데 29개 맞음" in line and acts(b) == ["swgo", "swback", "swkeep"] and not q1 and not p1 and "저장 안 함 · 멈춘 자리 바꾸기" in s1,
+           "W43 keep k) %s: the swap, its box and the save stop work as without storage (%r %r %r)" % (what, line[:60], b, s1[:60]))
+        ok(not errs, "W43 keep k) %s: page errors: %s" % (what, errs[:3]))
+        ctx.close()
+
+    # ================================================================ l) closed in the middle of a swap
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    c["hold"] = c["n"] + 3
+    sheet1(page, "[data-a='scswap'][data-v='3']")
+    page.locator("#frr-pn [data-a='scswap'][data-v='3']").click()
+    until(page, lambda: c["held"])
+    page.wait_for_timeout(150)
+    rec0 = held(page)
+    w0 = len(dev_writes(st))
+    page, errs, reqs = reopen(ctx, page, st)
+    s0 = said(page)
+    q1, p1, s1 = press(page, st)
+    rmenu(page)
+    t = page.locator("#frr-pn #frr-left").inner_text() if page.locator("#frr-pn #frr-left").count() else ""
+    got = tap(page, "#frr-pn [data-a='leftrm']")
+    until(page, lambda: held(page) is None)
+    ok(bool(rec0) and rec0.get("job") == "A1 CLEAN ↔ A3 LEAD 자리 바꾸기" and shape(rec0),
+       "W43 keep l) while the swap is on the way the record names it (%r)" % rec0)
+    ok(LEFT in s0 and not q1 and not p1 and "저장 안 함 · 이전 접속에서 남은 것: 보내던 중 닫힘: A1 CLEAN ↔ A3 LEAD 자리 바꾸기 · 기기 값 확인" in s1 and len(dev_writes(st)) == w0,
+       "W43 keep l) closed on the 3rd key, reopened: the first 저장 stops with the note, the reopen sent nothing (%r %r %r)" % (s0[:80], q1, s1[:140]))
+    ok("보내던 중 닫힘" in t and got and held(page) is None and page.locator("#frr-pn #frr-left").count() == 0,
+       "W43 keep l) the menu names it and 표식 지우기 clears it (%r %r)" % (t[:80], got))
+    ok(not errs, "W43 keep l) page errors: %s" % errs[:3])
+    ctx.close()
+
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W43 keep no banned word or em dash in the lines, questions and menu (%r)" % bad[:3])
+
+
 def w39_num(browser, kw):
     """v0.23.1 (GPT review round 2): the tone card's number format keeps the minus sign between -1 and 0 and prints
     it as the app's minus sign (a correlation of -0.5 read as 0.50 before)."""
