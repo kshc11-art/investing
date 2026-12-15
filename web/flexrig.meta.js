@@ -2,7 +2,7 @@
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
 // @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; writes only on a TST- copy)
-// @version     0.25.2
+// @version     0.26.0
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
 // @run-at      document-end
