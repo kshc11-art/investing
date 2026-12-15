@@ -12435,6 +12435,9 @@ def w41_t4(browser, kw):
     for w in ("연주 · 편집 · Rig · 기기", "표는 편집 탭", "Rig 불러오기", "API 확인"):
         ok(w in daily, "W41 T4 v0.26.0 the daily-use card names %s (%r)" % (w, daily[:200]))
     ok("첫 화면 = 표" not in daily, "W41 T4 v0.26.0 the table is no longer the first screen")
+    ok("Rig 바꾸기·스위치를" not in page.inner_text("#view"), "W41 T4 v0.26.0 review: no line says rig changes happen only on the unit")
+    src4 = open(os.path.join(ROOT, "web", "flexrig.user.js"), encoding="utf-8").read().split("\n")[3]
+    ok("writes only on a TST- copy" not in src4 and "scene recall and rig loading" in src4, "W41 T4 v0.26.0 review: the userscript's description names play actions (%r)" % src4)
     ok("곡 Rig에서도" in safe and "Rig 불러오기·지우기" not in safe,
        "W41 T4 v0.26.0 safety: scene recall and rig loading on song rigs, deleting and renaming still not done (%r)" % safe[-300:])
     BAN = re.compile("꼭|바로|따로|보통|—")
@@ -13781,6 +13784,87 @@ def w44_dev(browser, kw):
         ok(len(o["b"]) >= 4 and all(x[1] >= 44 and x[2] >= 44 for x in o["b"]), "W44 dev j) %s buttons and the link 44 px (%r)" % (w, o["b"]))
         ok(not errs, "W44 dev j) %s no page errors: %s" % (w, errs[:3]))
         ctx.close()
+
+    # k) v0.26.0 review: while API 확인 runs, a scene recall (연주) and a rig load (Rig) wait and say why (they would overlap
+    # its reads); a value write started meanwhile on 편집 stops the check before its next request
+    kc = {"n": 0, "held": []}
+
+    def khook(r):
+        if not is_chk(r) or not kc.get("on"):
+            return None
+        kc["n"] += 1
+        if kc["n"] == 6:
+            kc["held"].append(r)
+            return True
+        return None
+    st = state()
+    dev_rigset(st, dev_you("LEMON", scenes={1: "INTRO", 2: "SOLO"}, last=1))
+    ctx, page, errs = opened(st, hook=khook)
+    kc["on"] = True
+    tap(page, "apichk")
+    until(page, lambda: kc["held"])
+    n0 = len(st["log"])
+    rtab(page, "play")
+    b = page.locator("#frr-pl-sc [data-a='plfire'][data-v='2']")
+    if b.count():
+        b.click()
+    page.wait_for_timeout(500)
+    s1 = page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+    rtab(page, "rig")
+    sw = page.locator("#frr-t-rig [data-a='ldsw']")
+    if sw.count():
+        sw.click()
+    row = page.locator("#frr-t-rig [data-a='rigrow']", has_text="LEMON")
+    if row.count():
+        row.first.click()
+    ld = page.locator("#frr-t-rig [data-a='rigload']")
+    if ld.count() and not ld.is_disabled():
+        ld.click()
+    page.wait_for_timeout(500)
+    s2 = page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+    sent = [x for x in st["log"][n0:] if x[0] in ("PUT", "POST")]
+    seen.extend([s1[:120], s2[:120]])
+    ok(b.count() == 1 and not sent and "API 확인 중" in s1 and "API 확인 중" in s2,
+       "W44 dev k) while the check runs a scene tap and 불러오기 send nothing and say why (%r, %r, %r)" % (sent, s1[:80], s2[:80]))
+    rtab(page, "dev")
+    for r in kc["held"]:
+        st["_handle"](r)
+    ended(page)
+    page.wait_for_timeout(300)
+    rep = (pane(page)["rep"] or "").split("\n")
+    ok(len(rep) > 1 and rep[1].startswith("sum | req 33 |"), "W44 dev k) the check then runs to its end (%r)" % rep[1:2])
+    ok(not errs, "W44 dev k) no page errors: %s" % errs[:3])
+    ctx.close()
+    st = state("TST-YOU")
+    kc = {"n": 0, "held": []}
+    ctx, page, errs = opened(st, hook=khook)
+    kc["on"] = True
+    tap(page, "apichk")
+    until(page, lambda: kc["held"])
+    rtab(page, "edit")
+    rslot(page, 4)
+    page.wait_for_selector("#frr [data-k='Type'] select", timeout=5000)
+    st["hold_put"] = True
+    page.locator("#frr [data-k='Type'] select").select_option("2")
+    until(page, lambda: st.get("held"))
+    rclose(page)
+    rtab(page, "dev")
+    for r in kc["held"]:
+        st["_handle"](r)
+    until(page, lambda: page.locator("#frr-rep").count() == 1, 120)
+    page.wait_for_timeout(300)
+    p = pane(page)
+    rep = (p["rep"] or "").split("\n")
+    seen.append(p["ckm"] or "")
+    ok(len(rep) > 1 and rep[1].endswith("| stopped 6/33 write") and p["ckm"] == "쓰기와 겹쳐 멈춤 · 끝난 뒤 다시 API 확인",
+       "W44 dev k) a value write on the way stops the check before its next request (%r, %r)" % (rep[1:2], p["ckm"]))
+    held = st.pop("held", [])
+    st["hold_put"] = False
+    for r in held:
+        st["_handle"](r)
+    quiet(page, st)
+    ok(not errs, "W44 dev k) write case no page errors: %s" % errs[:3])
+    ctx.close()
 
     bad = [BAN.findall(x) for x in seen if BAN.search(x)]
     ok(seen and not bad, "W44 dev no banned word or em dash in the lines (%r)" % bad[:3])

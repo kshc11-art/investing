@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
-// @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; writes only on a TST- copy)
+// @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; edits only on a TST- copy; scene recall and rig loading on any rig)
 // @version     0.26.0
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
@@ -3864,6 +3864,9 @@
     if (my !== CK.my) return;
     if (!CK.stop && S.off !== CK.off) CK.stop = 'user';
     if (CK.stop === 'user' && i >= CKN) CK.stop = '';
+    // v0.26.0 review: a write that started meanwhile (a value, a save, a multi-key job, a value still queued) stops the
+    // check before its next request, so its reads never overlap the write on the unit
+    if (!CK.stop && i < CKN && ckWriting()) { CK.stop = 'write'; CK.why = '쓰기와 겹쳐 멈춤 · 끝난 뒤 다시 API 확인'; }
     if (CK.stop || i >= CKN) return ckEnd();
     ckDraw();
     (m ? api.meta(p) : api.tree(p)).then(function (j) { ckGot(my, m, p, 200, j); }, function (e) { ckGot(my, m, p, e && typeof e.status === 'number' ? e.status : 0, null); });
@@ -3904,7 +3907,7 @@
   };
   ACT.apichk = function () {
     if (CK.run) return;
-    if (S.busy || S.job) return ckSay('보내는 중 · 끝난 뒤 API 확인');
+    if (ckWriting()) return ckSay('보내는 중 · 끝난 뒤 API 확인');
     CK = { run: true, stop: '', done: 0, z: 0, n: [0, 0, 0], lines: [], why: '', text: '', sum: '', off: S.off, my: CK.my + 1, mask: ckMask() };
     ckSay('');
     ckNext(CK.my);
@@ -3927,6 +3930,15 @@
     if (!c) return old();
     try { c.writeText(x).then(done, old); } catch (e) { old(); }
   };
+  // v0.26.0 review: something going to the unit: a save or a load (S.busy), a multi-key job, a value on the way or queued
+  function ckWriting() { return !!(S.busy || S.job || S.fly > 0 || (typeof ldQueued === 'function' && ldQueued())); }
+  // v0.26.0 review: while the check runs, a scene recall (연주) and a rig load (Rig, or the long press on 연주) wait: they
+  // would overlap its reads on the unit. Nothing is sent; the line says why and where the check is
+  (function () {
+    var pf = ACT.plfire, rl = typeof rigLoad === 'function' ? rigLoad : null, wait = 'API 확인 중 · 끝나거나 멈춘 뒤 (기기 탭)';
+    if (pf) ACT.plfire = function () { if (CK.run) return status(wait + ' 부르기'); return pf.apply(this, arguments); };
+    if (rl) rigLoad = function () { if (CK.run) return ldSay(wait + ' 불러오기'); return rl.apply(this, arguments); };
+  })();
   // ---- [T7] end
 
   // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)
