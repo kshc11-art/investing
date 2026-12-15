@@ -3360,6 +3360,310 @@
   // ·
   // ·
   // ---- [T6] Rig (v260/rig only)
+  // v0.26.0 (plan v0.26.0 A, B.0 and rig, 범위 C): the Rig tab (the device's rig list in its order, a search, a row that
+  // opens to 불러오기; 복사본 만들기 / 새 이름으로 저장 of the rig now through the core's copy and saveAs) and Rig
+  // 불러오기, also from 연주 (VIEW.rigNav: the previous and next rig of the list, a 600 ms press loads). Loading is one
+  // POST /Evil/API/Rigs/loadRigConfirm with one argument per press (CAN.loadArg: only the argument the press just
+  // prepared passes api.call; LD.arg is set right before and cleared right after the call is made), behind the switch
+  // '확인 전 기능: Rig 불러오기' (off; once turned on kept on this phone with the form that worked, LD_KEY), after, in
+  // order: nothing on the way, nothing unresolved on the rig now (a refusal, no request), a fresh Rigs read (the rig now
+  // and the target in the list, the ids in the names' order), unsaved changes asked. The argument is the rig's id
+  // (RigIds beside RigNames), the name when the answer has no ids or the device answered 504 to the id (on the next
+  // press; never sent again by itself). 1.5 s later the screen is read again (once more when it still shows the rig
+  // before) and compared: '<name> 불러옴' / '기기는 그대로' / '열린 Rig X (요청 Y와 다름)'; the lock follows the name
+  // read, as always. Device check H-45 (the argument form, dirty after a load).
+  // LD: on (the switch), form ('id' | 'name' | '': the form that worked), ok (loads read back as asked), bad (504s per
+  // form, this page), arg (the argument of the press on its way), wrote (the rig this page wrote to that the device
+  // answered, until a save of it or a load: the unit may not flag a value write as dirty), q (the search typed), open /
+  // openN (the open row's index and name), list (the names as drawn, for the taps)
+  var LD = { on: false, form: '', ok: 0, bad: { id: 0, name: 0 }, arg: null, wrote: null, q: '', open: -1, list: null, openN: '' },
+    LD_KEY = 'flexrig.remote.load.v1', LDP = { h: {}, inp: false, on: false, hold: null, fired: false },
+    LD_HINT = '<p class="hint">불러온 뒤 기기를 다시 읽어 요청과 대조 · 저장 안 한 변경은 묻고, 확인 안 된 값이 있으면 막음 · 켠 상태는 이 폰에 남음</p>';
+  // the stored part, read once ({ v: 1, on, form }; no storage or another shape: off, as a new phone)
+  (function () {
+    var o = null;
+    try { o = typeof window !== 'undefined' && window.localStorage ? JSON.parse(window.localStorage.getItem(LD_KEY) || 'null') : null; } catch (e) { o = null; }
+    if (o && typeof o === 'object' && o.v === 1 && typeof o.on === 'boolean') {
+      LD.on = o.on;
+      LD.form = o.form === 'id' || o.form === 'name' ? o.form : '';
+    }
+  })();
+  function ldPut() {
+    try { window.localStorage.setItem(LD_KEY, JSON.stringify({ v: 1, on: LD.on, form: LD.form })); } catch (e) { /* no storage: kept for this page */ }
+  }
+  // the device's rig list as names and, beside it, the ids in the same order (null when there are none of that length)
+  function rigLists(r) {
+    var P = [['RigNames', 'RigIds'], ['rigNames', 'rigIds'], ['AllRigNames', 'AllRigIds']], i, a, b, l;
+    r = r || {};
+    for (i = 0; i < P.length; i++) {
+      a = r[P[i][0]];
+      if (!a || typeof a !== 'object' || typeof a.length !== 'number') continue;
+      b = r[P[i][1]];
+      return { names: names(a), ids: b && typeof b === 'object' && typeof b.length === 'number' && b.length === a.length ? b : null };
+    }
+    l = rigList(r);
+    return l ? { names: l, ids: null } : null;
+  }
+  function rigNames(r) { var l = rigLists(r); return l ? l.names : null; }
+  function rigIds(r) { var l = rigLists(r); return l ? l.ids : null; }
+  // the index of the rig now in the list (by its id when the list has ids, else by name; -1 not listed)
+  function rigCur(l, r) {
+    var i, f = -1;
+    r = r || {};
+    for (i = 0; l && i < l.names.length; i++) {
+      if (l.names[i] !== r.loadedName) continue;
+      if (f < 0) f = i;
+      if (l.ids && r.loadedID != null && String(l.ids[i]) === String(r.loadedID)) return i;
+    }
+    return f;
+  }
+  CAN.load = function () { return !LD.on ? 'Rig 불러오기 꺼짐 (확인 전 기능)' : !rigNames(S.rigs) ? 'Rig 목록을 못 읽음' : ''; };
+  CAN.loadArg = function (x) { return LD.arg !== null && x === LD.arg; };
+  // unsaved marks: a write the device answered (not a scene recall) marks the rig it went to; what api.put and api.fs
+  // return is unchanged (the same promise)
+  api.put = (function (f) {
+    return function (p, o) {
+      var k = rigKey(S.rigs), x = f(p, o);
+      x.then(function () { LD.wrote = k; }, function () {});
+      return x;
+    };
+  })(api.put);
+  api.fs = (function (f) {
+    return function (o) {
+      var k = rigKey(S.rigs), x = f(o), one = !!o && typeof o === 'object' && /^SceneActive[1-6]$/.test(Object.keys(o)[0] || '');
+      if (!one) x.then(function () { LD.wrote = k; }, function () {});
+      return x;
+    };
+  })(api.fs);
+  // a save the device confirmed (dirty false) holds that rig as it is (T3's GUARD.done kept)
+  GUARD.done = (function (f) {
+    return function (k) {
+      var r = f ? f(k) : undefined;
+      if (LD.wrote && sameRig(LD.wrote, k)) LD.wrote = null;
+      return r;
+    };
+  })(GUARD.done);
+  function ldSay(m) { status(); say(m); }
+  // a value waiting or on the way (S.q), or its read-back after the device took it
+  function ldQueued() {
+    var k, o;
+    for (k in S.q) if (S.q.hasOwnProperty(k)) { o = S.q[k]; if (o.busy || o.timer || o.gating || o.next !== null) return true; }
+    return ucWait();
+  }
+  // one path for the Rig tab and 연주: one press, at most one POST
+  function rigLoad(name) {
+    var w = whyNot('load'), k;
+    if (w) return ldSay(w);
+    if (S.busy || S.job || S.fly > 0 || ldQueued()) return ldSay('보내는 중이라 불러오기 안 함 · 끝난 뒤');
+    if (ucList().length || holdNow()) return ldSay('확인 안 된 값이 남아 불러오기 막음 · 저장하거나 편집 탭에서 확인');
+    S.busy = true;
+    status(name + ' 불러오는 중');
+    k = rigKey(S.rigs);
+    rigNow(S.ld).then(function (r) {
+      var l, ids, i, n = 0, at = -1, form, arg, tid, p, cur = [], hit = false;
+      S.rigs = r = r || {};
+      if (!sameRig(r, k)) {
+        S.busy = false;
+        S.stale = true;
+        S.cur = null;
+        drop();
+        load(rigMsg(k));
+        return;
+      }
+      l = rigLists(r);
+      for (i = 0; l && i < l.names.length; i++) {
+        if (l.names[i] === name) { n++; at = i; }
+        if (l.names[i] === r.loadedName) cur.push(i);
+      }
+      if (n !== 1 || name === r.loadedName) {
+        S.busy = false;
+        if (name === r.loadedName) return ldSay('지금 열린 Rig: ' + name);
+        load(!l ? 'Rig 목록을 못 읽음 · 다시 읽음' : n ? '같은 이름이 둘이라 불러오기 막음: ' + name + ' · 다시 읽음' : '목록에 없는 Rig: ' + name + ' · 다시 읽음');
+        return;
+      }
+      ids = l.ids;
+      for (i = 0; ids && i < cur.length; i++) hit = hit || (r.loadedID != null && String(ids[cur[i]]) === String(r.loadedID));
+      if (ids && cur.length && !hit) { S.busy = false; return ldSay('Rig 목록과 ID 순서가 맞지 않아 불러오기 막음'); }
+      form = LD.form === 'id' && ids && !LD.bad.id ? 'id' : LD.form === 'name' && !LD.bad.name ? 'name' : ids && !LD.bad.id ? 'id' : !LD.bad.name ? 'name' : '';
+      if (!form) { S.busy = false; return ldSay('기기가 두 형식 다 받지 않음 · 기기 탭 API 확인 보고서로'); }
+      if (r.dirty === true || (S.sdirty && S.sdirty === r.loadedName) || (LD.wrote && sameRig(LD.wrote, r))) {
+        if (!window.confirm(r.loadedName + '에 저장 안 한 변경이 있음 · 버리고 ' + name + ' 불러오기')) { S.busy = false; return ldSay('불러오기 취소'); }
+      }
+      tid = ids ? ids[at] : null;
+      arg = form === 'id' ? tid : name;
+      shut();
+      LD.arg = arg;
+      p = track(api.call('/Evil/API/Rigs', 'loadRigConfirm', [arg]));
+      LD.arg = null;
+      return p.then(function () {
+        return wait(SETTLE_MS).then(function () { return load(); }).then(function (ok) {
+          return ok && sameRig(S.rigs, k) ? wait(SETTLE_MS).then(function () { return load(); }) : ok;
+        }).then(function (ok) {
+          var g = S.rigs || {};
+          S.busy = false;
+          if (!ok) return say('불러오기 보냄 · 확인 읽기 실패');
+          if (!sameRig(g, k)) LD.wrote = null;
+          if (g.loadedName === name && (!ids || String(g.loadedID) === String(tid))) {
+            LD.ok++;
+            LD.form = form;
+            ldPut();
+            S.bank = '';
+            drawGrid();
+            return say(name + ' 불러옴');
+          }
+          if (sameRig(g, k)) return say('불러오기 보냄 · 기기는 그대로 ' + k.loadedName + ' · 기기에서 확인');
+          say('불러오기 보냄 · 열린 Rig ' + (g.loadedName || '(이름 없음)') + ' (요청 ' + name + '와 다름)');
+        });
+      }, function (e) {
+        var o, m;
+        if (e && e.status === -1) { S.busy = false; return ldSay('불러오기 안 보냄 · ' + (whyNot('load') || '다시 읽기')); }
+        if (e && e.status === 504) {
+          LD.bad[form]++;
+          o = form === 'id' ? (!LD.bad.name ? '이름' : '') : ids && !LD.bad.id ? 'ID' : '';
+          m = '기기가 불러오기 인자를 받지 않음 (504, ' + (form === 'id' ? 'ID' : '이름') + ' 형식)' + (o ? ' · 한 번 더 누르면 ' + o + ' 형식' : ' · 기기 탭 API 확인 보고서로');
+        } else m = '불러오기 응답 없음 · 다시 읽음';
+        return load(m).then(function (ok) { S.busy = false; if (!ok) say(m); });
+      });
+    }, function (e) {
+      // the Rigs read failed (writing stops until a good read, rigNow) or a read of the screen started since decides
+      S.busy = false;
+      if (e && e.old) return ldSay('다시 읽는 중이라 불러오기 안 함 · 읽은 화면에서 다시');
+      fail(e);
+    }).then(null, function (e) { S.busy = false; fail(e); });
+  }
+  // ---- the Rig tab: built once, its parts set only when their html changed (the search text and the open row stay)
+  function ldRow() {
+    return '<div class="row"><div class="rl"><b>Rig 불러오기</b><span class="gl">목록의 불러오기 · 연주 탭의 이전·다음</span></div>' +
+      '<button type="button" class="tg' + (LD.on ? ' on' : '') + '" data-a="ldsw" aria-pressed="' + LD.on + '" aria-label="확인 전 기능: Rig 불러오기">' + (LD.on ? '켜짐' : '꺼짐') + '</button></div>';
+  }
+  function rigPart(box, id, h) {
+    var e = box.querySelector('#frr-' + id);
+    if (!e || LDP.h[id] === h) return;
+    LDP.h[id] = h;
+    e.innerHTML = h;
+  }
+  // [count line, rows]
+  function rigRows() {
+    var l = rigLists(S.rigs), q = String(LD.q || '').toLowerCase().replace(/^\s+|\s+$/g, ''), h = '', i, n, m = 0, shown = 0, cnt = {}, cur, now, w = whyNot('load');
+    if (!l) { LD.list = null; return ['Rig 목록을 못 읽음 · 다시 읽기', '']; }
+    LD.list = l.names;
+    if (LD.open >= 0 && l.names[LD.open] !== LD.openN) LD.open = l.names.indexOf(LD.openN);
+    for (i = 0; i < l.names.length; i++) cnt['=' + l.names[i]] = (cnt['=' + l.names[i]] || 0) + 1;
+    cur = rigCur(l, S.rigs);
+    for (i = 0; i < l.names.length; i++) {
+      n = l.names[i];
+      if (q && n.toLowerCase().indexOf(q) < 0) continue;
+      m++;
+      if (shown >= 300) continue;
+      shown++;
+      now = i === cur;
+      h += '<button type="button" class="rr' + (now ? ' now' : '') + '" data-a="rigrow" data-v="' + i + '" aria-expanded="' + (LD.open === i) + '"' + (now ? ' aria-current="true"' : '') + '><span>' + esc(n) + '</span>' +
+        (now ? '<em>지금</em>' : '') + (/^TST-/.test(n) ? '<i>TST</i>' : '') + '</button>';
+      if (LD.open !== i) continue;
+      h += '<div class="ro2">' + (now ? '<p class="hint">지금 열린 Rig</p>' : cnt['=' + n] > 1 ? '<p class="hint">같은 이름이 둘이라 불러오기 막음</p>'
+        : '<button type="button" class="wide pri" data-a="rigload" data-v="' + i + '" data-can="load"' + (S.busy || w ? ' disabled' : '') + ' aria-label="' + esc(n) + ' 불러오기">불러오기</button>' +
+        (w ? '<p class="hint">' + esc(w) + '</p>' : '')) + '</div>';
+    }
+    if (m > shown) h += '<p class="hint">외 ' + (m - shown) + '개 · 찾기로 좁히기</p>';
+    return ['기기 목록 ' + (q ? m + '/' : '') + l.names.length + '개 · 기기 순서', h];
+  }
+  function rigNowHtml() {
+    var n = (S.rigs || {}).loadedName, c = canDo('copy'), s = canDo('saveas'), h = '<h3>지금 Rig</h3>';
+    if (c) h += '<button type="button" class="wide" data-a="copy" data-can="copy"' + (S.busy ? ' disabled' : '') + '>복사본 만들기</button>';
+    if (s) h += '<button type="button" class="wide" data-a="saveas" data-can="saveas"' + (S.busy ? ' disabled' : '') + '>새 이름으로 저장</button>';
+    if (!c && !s) h += '<p class="hint">' + esc(whyNot(typeof n === 'string' && /^TST-/.test(n) ? 'saveas' : 'copy')) + '</p>';
+    return h;
+  }
+  function rigDraw() { if (el.tRig && PANE.rig) PANE.rig(el.tRig); }
+  PANE.rig = function (box) {
+    var x;
+    if (!box || !box.querySelector) return;
+    ldHook();
+    if (!box.querySelector('#frr-rq')) {
+      box.innerHTML = '<input id="frr-rq" type="search" placeholder="Rig 찾기" aria-label="Rig 찾기" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+        '<p id="frr-rc" class="hint"></p><div id="frr-rl"></div><div id="frr-rn2" class="sec"></div><div id="frr-ld" class="sec"></div>';
+      LDP.h = {};
+      box.querySelector('#frr-rq').value = LD.q;
+    }
+    if (!LDP.inp) {
+      LDP.inp = true;
+      box.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'frr-rq') { LD.q = ev.target.value; rigDraw(); } });
+    }
+    x = rigRows();
+    rigPart(box, 'rc', esc(x[0]));
+    rigPart(box, 'rl', x[1]);
+    rigPart(box, 'rn2', rigNowHtml());
+    rigPart(box, 'ld', '<h3>확인 전 기능 <span>기기 확인(H-45) 전</span></h3>' + ldRow() + LD_HINT);
+  };
+  // the menu's 확인 전 기능 gets the same switch (T3's html kept, no second element with an id)
+  VIEW.menu = (function (f) { return function () { return (f ? f() : '') + '<div class="sec">' + ldRow() + LD_HINT + '</div>'; }; })(VIEW.menu);
+  // ---- 연주: the previous and next rig of the device's list (TST rigs too), a press of 600 ms loads
+  function rigNavBtn(i, w, a) {
+    var n = LD.list && LD.list[i];
+    if (typeof n !== 'string') return '<button type="button" class="rnb" disabled aria-label="' + w + ' Rig 없음">' + a + '</button>';
+    return '<button type="button" class="rnb" data-a="rignav" data-hold="1" data-v="' + i + '" data-can="load"' + (S.busy || !canDo('load') ? ' disabled' : '') +
+      ' aria-label="' + w + ' Rig ' + esc(n) + ' · 길게 눌러 불러오기">' + (a === '‹' ? '‹ <span>' + esc(n) + '</span>' : '<span>' + esc(n) + '</span> ›') + '</button>';
+  }
+  VIEW.rigNav = function () {
+    var l = rigLists(S.rigs), cur;
+    ldHook();
+    if (!l) return '';
+    LD.list = l.names;
+    cur = rigCur(l, S.rigs);
+    if (cur < 0) return '<p class="hint">지금 Rig가 기기 목록에 없음</p>';
+    return '<div class="rnv">' + rigNavBtn(cur - 1, '이전', '‹') + '<span class="rnp">' + (cur + 1) + '/' + l.names.length + '</span>' + rigNavBtn(cur + 1, '다음', '›') + '</div>' +
+      '<p class="hint">' + (LD.on ? '이전·다음 Rig: 길게 눌러 불러오기 · 기기 목록 순서' : '이전·다음 Rig 불러오기: 확인 전 기능 · Rig 탭에서 켜기') + '</p>';
+  };
+  // the hold (listeners on root, added once from the first PANE or VIEW call): 600 ms on a [data-hold] button loads its
+  // rig; pointerup, pointercancel, leaving the button or a move over 10 px ends it; the click after a hold that loaded
+  // is not a tap
+  function ldHoldEnd() { if (LDP.hold) { clearTimeout(LDP.hold.tm); LDP.hold = null; } }
+  function ldHook() {
+    if (LDP.on || !root || !root.addEventListener) return;
+    LDP.on = true;
+    root.addEventListener('pointerdown', function (ev) {
+      var t = ev.target && ev.target.closest ? ev.target.closest('[data-hold]') : null, n = t && LD.list ? LD.list[+t.getAttribute('data-v')] : null;
+      LDP.fired = false;
+      ldHoldEnd();
+      if (!t || t.disabled || typeof n !== 'string') return;
+      LDP.hold = { t: t, x: ev.clientX || 0, y: ev.clientY || 0, tm: setTimeout(function () { LDP.hold = null; LDP.fired = true; rigLoad(n); }, 600) };
+    });
+    function end(ev) { if (LDP.hold && (ev.type !== 'pointerleave' || ev.target === LDP.hold.t)) ldHoldEnd(); }
+    root.addEventListener('pointerup', end);
+    root.addEventListener('pointercancel', end);
+    root.addEventListener('pointerleave', end, true);
+    root.addEventListener('pointermove', function (ev) {
+      var h = LDP.hold, dx, dy;
+      if (!h) return;
+      dx = (ev.clientX || 0) - h.x;
+      dy = (ev.clientY || 0) - h.y;
+      if (dx * dx + dy * dy > 100) ldHoldEnd();
+    });
+    root.addEventListener('contextmenu', function (ev) { if (ev.target && ev.target.closest && ev.target.closest('[data-hold]')) ev.preventDefault(); });
+  }
+  // the report line of the 기기 tab's API check ([T7])
+  VIEW.loadNote = function () { return 'L form ' + (LD.form || '-') + ' | ok ' + LD.ok + ' | 504 id ' + LD.bad.id + ' name ' + LD.bad.name; };
+  ACT.rigrow = function (t) {
+    var i = +t.getAttribute('data-v'), b;
+    LD.open = LD.open === i ? -1 : i;
+    LD.openN = LD.open >= 0 && LD.list ? LD.list[i] : '';
+    rigDraw();
+    b = root && root.activeElement === t && el.tRig ? el.tRig.querySelector('[data-a="rigrow"][data-v="' + i + '"]') : null;
+    if (b && b.focus) b.focus();
+  };
+  ACT.rigload = function (t) { var n = LD.list && LD.list[+t.getAttribute('data-v')]; if (typeof n === 'string') rigLoad(n); };
+  ACT.rignav = function () {
+    if (LDP.fired) { LDP.fired = false; return; }
+    ldSay('길게 눌러 불러오기');
+  };
+  ACT.ldsw = function () {
+    var t = el.sh ? el.sh.scrollTop : 0;
+    LD.on = !LD.on;
+    ldPut();
+    if (S.sheet === 'menu') { menu(); el.sh.scrollTop = t; }
+    tabDraw();
+    sync();
+  };
   // ---- [T6] end
   // ·
   // ·
@@ -3708,7 +4012,7 @@
     '.plnow{display:flex;align-items:center;gap:8px;margin:12px 0 8px}.plnow em,.pb em{flex:none;font-size:12px;font-weight:800;padding:1px 7px;border-radius:5px;background:var(--acc);color:var(--ink)}.plnow b{min-width:0;font-size:22px;line-height:1.2;font-weight:800;overflow-wrap:anywhere}.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pad.k2{grid-template-columns:repeat(2,minmax(0,1fr))}.pad.k1{grid-template-columns:minmax(0,1fr)}.pb{position:relative;min-height:96px;min-width:0;margin:0;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;background:var(--raise);color:var(--text);text-align:center;line-height:1.15}.pb b{font-size:28px;font-weight:800}.pb span{max-width:100%;font-size:15px;font-weight:700;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pb.now{box-shadow:inset 0 0 0 2px var(--acc)}.pb.now span{color:var(--text)}.pb.two{background:none;color:var(--label);box-shadow:inset 0 0 0 1px var(--line)}.pb.two span{font-size:13px;white-space:normal}.pb:disabled{opacity:.45}#frr-pl-sc .seg{margin-top:8px}@media (max-width:350px){.pb{min-height:88px}}' +
     // [T6] Rig: replace the next line (v260/rig)
     // .
-    '' +
+    '#frr-rq{display:block;width:100%;min-height:46px;margin:8px 0 6px;padding:9px 14px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:inherit;-webkit-appearance:none}#frr-rl{display:flex;flex-direction:column;gap:6px;margin-top:8px}.rr{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;min-width:0;padding:8px 12px;text-align:left;background:var(--surf)}.rr span{flex:1;min-width:0;overflow-wrap:anywhere}.rr em,.rr i{flex:none;font-size:12px;font-style:normal;font-weight:800;padding:1px 7px;border-radius:5px}.rr em{background:var(--acc);color:var(--ink)}.rr i{color:var(--sub);box-shadow:inset 0 0 0 1px var(--line)}.rr.now{box-shadow:inset 0 0 0 1.5px var(--acc)}.rr[aria-expanded=true]{background:var(--raise)}.ro2{padding:0 2px 6px}.ro2 .wide{margin-top:2px}.rnv{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-top:6px}.rnb{min-height:56px;min-width:0;display:flex;align-items:center;gap:6px;padding:0 10px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}.rnb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rnb:last-child{justify-content:flex-end}.rnp{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}' +
     // [T7] 기기: replace the next line (v260/dev)
     // .
     '#frr-t-dev{padding-bottom:16px}#frr-t-dev .rl span{margin-left:auto;min-width:0;text-align:right;color:var(--sub);overflow-wrap:anywhere}#frr-rep{display:block;width:100%;max-width:100%;margin-top:8px;padding:9px 12px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;overflow-wrap:normal;resize:vertical;-webkit-appearance:none}';
