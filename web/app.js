@@ -5549,12 +5549,13 @@
   var SIDX = null;
   // the app's own tools, so "Tone Lab" or "지판" opens the tool, not the changelog line that mentions it
   // v0.25.1 (GPT review v0.5.0 UX): 리모컨 is a task too ('리모컨 안됨', '404' and '리모컨 연결' found no way to the setup)
+  // v0.25.2 (GPT review v0.6.0 U1): '화면 404' (the page the device shows without the remote) is the remote's too
   var STOOLS = [['Tone Lab', '#learn--fx--lab', '톤랩 블록 조합 순서 직렬 병렬 DI 파일 음량 맞춤 주파수'], ['탭 연습', '#tab', '채보 tab 악보 음원 구간 반복 속도 연습'],
     ['지판·이론', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
     ['실기 체크', '#diag--checks', '실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
-    ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 안 열림 기기 Rig 편집 Wi-Fi 주소', '404 Userscripts'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
+    ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 화면 안 열림 기기 Rig 편집 Wi-Fi 주소', '404 Userscripts'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
     ['6번 현 저역', '#diag--string6', '6번 현 저역 붕붕 진단']];
   function buildIndex() {
     // a tool's key words (lw, the 4th item), each whole: such a word counts as much as its name, so '404' opens the remote
@@ -5586,15 +5587,20 @@
   }
   var TLABEL = { tool: '작업', tone: '레시피', doc: '문서', log: '변경 이력', model: '모델', check: '체크', trouble: '문제', tut: '튜토리얼', rig: 'Rig', param: '파라미터', midi: 'MIDI' };
   // the same thing said another way: Korean everyday words, Korean and English model names
-  var SSYN = [['무음', '출력 없', 'no sound'], ['와미', 'wham', 'whammy'], ['오토스웰', 'autoswell', 'auto swell', '볼륨 스웰', 'volume swell'], ['톤랩', 'tone lab', '톤 랩'],
+  // v0.25.2 (GPT review v0.6.0 U1): '씬 볼륨' found nothing; 무음 also finds P-01 '소리가 안 남'
+  var SSYN = [['무음', '출력 없', 'no sound', '소리가 안 남'], ['와미', 'wham', 'whammy'], ['오토스웰', 'autoswell', 'auto swell', '볼륨 스웰', 'volume swell'], ['톤랩', 'tone lab', '톤 랩'],
     ['튜너', 'tuner'], ['딜레이', 'delay'], ['리버브', 'reverb'], ['코러스', 'chorus'], ['컴프', 'compressor', '컴프레서'], ['노이즈 게이트', 'noise gate', '게이트'], ['드라이브', 'drive', 'overdrive'],
-    ['페달', 'expression'], ['캐비닛', 'cabinet'], ['잡음', '노이즈', 'noise'], ['끊김', '끊겨', '끊어'], ['뱅크', 'bank'], ['리모컨', '리모콘', 'remote']];
-  function sNorm(q) {
+    ['페달', 'expression'], ['캐비닛', 'cabinet'], ['잡음', '노이즈', 'noise'], ['끊김', '끊겨', '끊어'], ['뱅크', 'bank'], ['리모컨', '리모콘', 'remote'],
+    ['scene', '씬', '장면'], ['음량', '볼륨', 'volume']];
+  function sNorm(q, plain) {
     q = String(q || ''); if (q.normalize) q = q.normalize('NFC');
     q = q.toLowerCase().replace(/[‐-―]/g, '-');
+    if (plain) return q;
     // phrase first: "소리가 안 나요", "소리는 안 들려요", "소리 없음", "소리가 나지 않아요" = 무음
     // ("소리가 안 끊겨요" is not: 안 has to go with 나다·들리다, or end the query while typing)
     q = q.replace(/소리\s*(?:가|이|는|도|만)?\s*(?:(?:안|않)\s*(?:(?:나|남|들)\S*|$)|없\S*|나지\s*않\S*|들리지\s*않\S*)/g, '무음');
+    // v0.25.2 (GPT review v0.6.0 U1): "소리가 너무 커요", "소리가 작아요", "소리 크기" = 음량 ("리드 소리가 너무 커요" found nothing)
+    q = q.replace(/소리\s*(?:가|이|는|도)?\s*(?:(?:너무|좀|많이)\s*)?(?:커|크|작)\S*/g, '음량');
     return q;
   }
   // multi-word names ("auto swell", "볼륨 스웰", "no sound") are taken out whole before the query is split into words
@@ -5607,18 +5613,28 @@
   }
   function sAlts(t) { var g = SSYN.filter(function (x) { return x.indexOf(t) >= 0; })[0]; return g || [t]; }
   // Korean particles and filler words that a search box should not need
-  var SFILL = ['안', '안됨', '안돼', '안되', '좀', '왜', '나요', '돼요', '해요', '되요', '어떻게', '방법', '하는', '법', '때'];
+  // v0.25.2 (GPT review v0.6.0 U1): '안돼요', '안되요', '안되는', '너무' too ('리모컨이 안돼요' found only a changelog line)
+  var SFILL = ['안', '안됨', '안돼', '안되', '안돼요', '안되요', '안되는', '너무', '좀', '왜', '나요', '돼요', '해요', '되요', '어떻게', '방법', '하는', '법', '때'];
   function sStrip(t) { return t.length > 2 ? t.replace(/(이|가|은|는|을|를|에서|에|로|으로|와|과|도|만|요)$/, '') : t; }
   function search(q) {
     if (!SIDX) SIDX = buildIndex();
     var nq = sNorm(q), terms = sTerms(nq);
     if (!terms.length) return [];
+    // v0.25.2 (GPT review v0.6.0 U1): a symptom is being described (filler words dropped, or the query read another way):
+    // rows of the same score put 문제 first ('저장이 안돼요' → P-32, '소리 안남' → P-01)
+    var t0 = terms.filter(function (t) { return SFILL.indexOf(t) < 0; }), rw = nq !== sNorm(q, true), sym = rw || (t0.length > 0 && t0.length < terms.length);
     function run(ts) {
       var res = [];
+      // v0.25.2 (GPT review v0.6.0 U1): a word also matches without its particle ('리모컨이' finds 리모컨); the word as
+      // typed still wins a tie (by)
+      var als = ts.map(function (t) {
+        var a = sAlts(t), s = sStrip(t);
+        return s && s !== t ? a.concat(sAlts(s).filter(function (w) { return a.indexOf(w) < 0; })) : a;
+      });
       SIDX.forEach(function (x) {
         var score = 0, own = 0;
         for (var i = 0; i < ts.length; i++) {
-          var al = sAlts(ts[i]), hit = 0, by = 0;
+          var al = als[i], hit = 0, by = 0;
           for (var j = 0; j < al.length; j++) {
             if (x.lx.indexOf(al[j]) < 0) continue;
             var h = x.lt.indexOf(al[j]) >= 0 || (x.lw && x.lw.indexOf(' ' + al[j] + ' ') >= 0) ? 5 : 1;
@@ -5630,15 +5646,18 @@
         }
         res.push([score + (x.t === 'tool' ? 1 : 0), x, own]); // a tool's own name opens the tool before notes about it
       });
-      // the same score: the changelog last (v0.25.1), then the word as typed before a synonym ('리모컨' before THR Remote)
-      res.sort(function (a, b) { return b[0] - a[0] || (a[1].t === 'log') - (b[1].t === 'log') || b[2] - a[2]; });
+      // v0.25.2 (GPT review v0.6.0 U1): the changelog after every other row, whatever its score (history, not an answer:
+      // '화면 404' opened a changelog section first); then the score, a symptom's 문제 rows, the word as typed before a
+      // synonym ('리모컨' before THR Remote)
+      res.sort(function (a, b) {
+        return (a[1].t === 'log') - (b[1].t === 'log') || b[0] - a[0] || (sym ? (b[1].t === 'trouble') - (a[1].t === 'trouble') : 0) || b[2] - a[2];
+      });
       return res.slice(0, 60).map(function (r) { return r[1]; });
     }
     // v0.25.1 review: filler words (SFILL) need not match: with them the first pass found only notes quoting '… 안됨'
-    var t0 = terms.filter(function (t) { return SFILL.indexOf(t) < 0; });
     var out = run(t0.length ? t0 : terms);
     if (t0.length && t0.length < terms.length && out.length) out.loose = t0.join(' ');
-    if (/무음/.test(nq) && !/무음/.test(q)) out.norm = nq; // "소리가 안 나요" was read as 무음: said above the results
+    if (rw) out.norm = nq; // "소리가 안 나요" was read as 무음, "소리가 너무 커요" as 음량: said above the results
     if (!out.length) {
       // nothing with every word: drop filler words and particles, then try again
       var t2 = terms.filter(function (t) { return SFILL.indexOf(t) < 0; }).map(sStrip).filter(Boolean);
@@ -7794,6 +7813,8 @@
     return '<p><a href="#rig">‹ Rig 목록</a></p><h2>폰 리모컨 <span class="mut small">아이폰 · Wi-Fi</span></h2>' +
       '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
       '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 실기 H-16)') + '</p>' +
+      // v0.25.2 (GPT review v0.6.0 U1): the device link as on home, on every browser (the iPhone card below keeps its own row)
+      '<div class="remgo"><div class="row"><a class="btn pri" href="' + REMOTEURL + '">리모컨 열기</a>' + remSafari(false) + remCopyBtn() + '</div>' + remAddr() + '</div>' +
       // v0.24.1 (plan A2): the window with X is not Safari, so the remote does not run there; then a new remote version
       // (fixes reach the phone only when its script is fetched again)
       // v0.25.1 (GPT review v0.5.0 UX): the card only on iPhone/iPad (as home's compass line), and a 404 names no cause
