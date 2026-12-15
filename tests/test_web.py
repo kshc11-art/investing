@@ -1777,13 +1777,14 @@ def w19_gpt(browser, kw):
     import struct
     import zipfile
 
-    def pick(page, files):
+    def pick(page, files, timeout=None):
+        # v0.25.2 (GPT review v0.6.0 QA): handing a 20 MiB buffer over took more than the page's 8 s default under load
         if page.locator("#tpjson").count():
-            page.set_input_files("#tpjson", files=files)
+            page.set_input_files("#tpjson", files=files, timeout=timeout)
         else:
             page.click("[data-tp=sheet]")
-            page.wait_for_timeout(150)
-            page.set_input_files("#tpjson2", files=files)
+            page.wait_for_selector("#tpjson2", state="attached", timeout=5000)
+            page.set_input_files("#tpjson2", files=files, timeout=timeout)
 
     def jbuf(name, data):
         return [{"name": name, "mimeType": "application/json", "buffer": data if isinstance(data, bytes) else json.dumps(data).encode("utf-8")}]
@@ -1857,14 +1858,20 @@ def w19_gpt(browser, kw):
 
     def safe_pick(files):
         try:
-            pick(page, files)
+            pick(page, files, 60000 if sum(len(f["buffer"]) for f in files) > 1048576 else None)
         except Exception as x:
             errs.append("pick: %s" % str(x)[:80])
 
     def refused(label, files, want, wait=450, also=None):
         n0 = len(errs)
+        # v0.25.2 wait for this file's answer (the last one cleared first), at most the former fixed wait
+        page.evaluate("() => { const m = document.getElementById('tpmsg'); if (m) m.textContent = ''; }")
         safe_pick(files)
-        page.wait_for_timeout(wait)
+        try:
+            page.wait_for_function("w => { const t = (document.getElementById('tpmsg') || {}).textContent || ''; return t.indexOf(w) >= 0 && t.indexOf('이전 채보 그대로') >= 0; }",
+                                   arg=want, timeout=wait)
+        except Exception:
+            pass
         msg = page.inner_text("#tpmsg") if page.locator("#tpmsg").count() else ""
         kept = page.evaluate(KEPT)
         if also:
@@ -3504,12 +3511,14 @@ def w30_u01(browser, kw):
     global settings (ui.devg) stay with the virtual device; someone who had changed them is told once on the stage."""
     old = {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {"devg": "P|B|T|1|0"}, "perf": {}, "prac": {}, "ts": {}}
     ctx = browser.new_context(**kw)
-    # v0.25.0: seeded only while no record exists, so the reload below keeps what the page stored
-    ctx.add_init_script("try{if(!localStorage.getItem('flexrig.v3')){localStorage.setItem('flexrig.v3', %s)}}catch(e){}" % json.dumps(json.dumps(old)))
     page = ctx.new_page()
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(URL)
+    # v0.25.2 (GPT review v0.6.0 W40R): seeded once after the first boot (which stores nothing), then one reload, so the
+    # reload below keeps what the page stored (the init script seeding while no record was found could reseed on it)
+    page.evaluate("v => localStorage.setItem('flexrig.v3', v)", json.dumps(old))
+    page.reload()
     note = "스위치 설정: 설계값 기준 · 장비 상태에서 내 기기 설정 고르기"
 
     def stored():
@@ -5399,11 +5408,19 @@ def w34(browser, kw):
         pass
     page.wait_for_timeout(200)
     ok("저장하지 못함" in page.inner_text("#tpmsg"), "W34 refused storage: the page says the files were not kept (%r)" % page.inner_text("#tpmsg"))
-    if page.evaluate("() => !document.getElementById('tpaudio').paused"):
-        page.click("[data-tp=play]")  # the early tap started it: stop, then start again below
-        page.wait_for_timeout(200)
+    # v0.25.2 (GPT review v0.6.0 QA): the play button says whether the early tap started anything (playing, or counting in
+    # with the audio still paused: 준비 · 한 마디); one tap stops it, one tap starts
+    if page.get_attribute("[data-tp=play]", "aria-pressed") == "true":
+        page.click("[data-tp=play]")
+        try:
+            page.wait_for_function("() => document.querySelector('[data-tp=play]').getAttribute('aria-pressed') !== 'true'", timeout=3000)
+        except Exception:
+            pass
     page.click("[data-tp=play]")
-    page.wait_for_timeout(3600)
+    try:
+        page.wait_for_function("() => document.getElementById('tpaudio').currentTime > 0.5", timeout=8000)
+    except Exception:
+        pass
     ct = page.evaluate("document.getElementById('tpaudio').currentTime")
     ok(ct > 0.5, "W34 refused storage: the song file plays from memory (%.2f s)" % ct)
     # v0.21.6: starting playback no longer clears the warning (a tap right after it appeared used to wipe it)
@@ -12406,12 +12423,15 @@ def w40_review(browser, kw):
     rec = {"v": 3, "env": {}, "tut": {}, "steps": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {}, "perf": {}, "prac": {}, "ts": {},
            "chk": {"H-01": {"st": "pass", "t": T0}, "E04": {"st": "pass", "t": T0}, "S-05@LEMON": {"st": "pass", "t": T0}}}
     ctx = browser.new_context(**kw)
-    # seeded once: a reload keeps what the page stored (the reload below checks the virtual device's own memory)
-    ctx.add_init_script("try{if(!localStorage.getItem('flexrig.v3')){localStorage.setItem('flexrig.v3', %s)}}catch(e){}" % json.dumps(json.dumps(rec)))
     page = ctx.new_page()
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(URL)
+    # v0.25.2 (GPT review v0.6.0 W40R): seeded once after the first boot, then one reload, so the reload below keeps what the
+    # page stored (an init script seeding while no record was found read an empty store on that reload under load and
+    # wrote the seed again over the page's dvrig; the first boot stores nothing)
+    page.evaluate("v => localStorage.setItem('flexrig.v3', v)", json.dumps(rec))
+    page.reload()
     page.wait_for_timeout(200)
     # 1. one count: a hardware item, a diagnostic and a song check passed = 기기 확인 1/M on the header, 검증 표시 and 기록
     want = "기기 확인 1/%d" % M
@@ -12720,7 +12740,9 @@ def w42_find(browser, kw):
     # v0.25.1 review: filler words need not match, so a doc quoting '… 안됨' (this release's own notes) does not hide the rest
     for q in ("저장 안됨", "튜너 안됨", "페달 안됨", "딜레이 안됨"):
         x, y = rows(q), rows(q.split()[0])
-        ok(x and x == y, "W42F '%s' finds what '%s' finds (%d %r / %d %r)" % (q, q.split()[0], len(x), x[:2], len(y), y[:2]))
+        # v0.25.2 a symptom ('… 안됨') puts 문제 rows first among the same score: the other rows keep their order (w43_find)
+        xn, yn, xt, yt = [r for r in x if r[0] != "문제"], [r for r in y if r[0] != "문제"], [r for r in x if r[0] == "문제"], [r for r in y if r[0] == "문제"]
+        ok(x and len(x) == len(y) and xn == yn[:len(xn)] and xt[:len(yt)] == yt, "W42F '%s' finds what '%s' finds (%d %r / %d %r)" % (q, q.split()[0], len(x), x[:2], len(y), y[:2]))
     # v0.25.1 review: only a task's own key words lift it; a general word in its list does not put it above what the word names
     for q in ("음량", "설정", "파일", "블록", "앰프", "화면", "연결"):
         r = rows(q)
@@ -12731,7 +12753,8 @@ def w42_find(browser, kw):
             ok(r[:1] == [REM], "W42F '리모컨 연결' opens the 리모컨 task first (%r)" % r[:2])
         ch = [x for x in r if x[1].startswith("26_CHANGELOG")]
         ok(r and not r[0][1].startswith("26_CHANGELOG") and r[0][0] != "변경 이력", "W42F '%s': the first result is not the changelog (%r)" % (q, r[:2]))
-        ok(ch and all(x[0] == "변경 이력" for x in ch) and all(x[0] != "변경 이력" for x in r if not x[1].startswith("26_CHANGELOG")),
+        # v0.25.2 changelog rows come after every other row, so a full list (60, '볼륨' also says 음량) may show none (w43_find)
+        ok((ch or len(r) == 60) and all(x[0] == "변경 이력" for x in ch) and all(x[0] != "변경 이력" for x in r if not x[1].startswith("26_CHANGELOG")),
            "W42F '%s': changelog rows (%d) and only they carry 변경 이력 (%r)" % (q, len(ch), [x[0] for x in r[:6]]))
     ok(not BAN.search(" ".join(x[0] for x in rows("지판") + rows("리모컨"))), "W42F no banned word in the result labels")
     # 2. wording: the 톤 만들기 tile, the #tone heading, #remote off iPhone/iPad
@@ -12815,6 +12838,122 @@ def w42_find(browser, kw):
        "W42F every set-aside text is written back under bad (%r)" % sorted(bd))
     ok(not out, "W42F no request leaves the page (%r)" % out[:5])
     ctx.close()
+
+
+def w43_find(browser, kw):
+    """v0.25.2 (GPT review v0.6.0 U1): search answers the way people ask. A word matches without its particle
+    ('리모컨이'), '안돼요' and '너무' are filler words, '씬'·'장면' say Scene and '볼륨' says 음량, '소리가 너무 커요' is read
+    as 음량; a described symptom (filler words dropped, or the query read another way) puts 문제 rows first among the
+    same score, and changelog sections come after every other row. #remote offers the device link (리모컨 열기,
+    주소 복사 answering in its own box) above its cards on every platform, as home does. Nothing leaves the page."""
+    IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    out = []
+
+    def fresh(ua=None, perms=False):
+        k = dict(kw)
+        if ua:
+            k["user_agent"] = ua
+        if perms:
+            k["permissions"] = ["clipboard-read", "clipboard-write"]
+        c = browser.new_context(**k)
+        p = c.new_page()
+        p.on("request", lambda q: out.append(q.url) if not q.url.startswith(("file:", "data:", "blob:", "about:")) else None)
+        er = []
+        p.on("pageerror", lambda e: er.append(str(e)))
+        p.on("console", lambda m: er.append(m.text) if m.type == "error" else None)
+        p.goto(URL)
+        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+        return c, p, er
+
+    ctx, page, errs = fresh()
+    go(page, "#find")
+    page.wait_for_selector("#q", state="attached", timeout=5000)
+
+    def rows(q):
+        """[label, title, href] of every result row, in screen order (the list is drawn on the input event itself)"""
+        page.fill("#q", q)
+        return page.evaluate("""() => Array.from(document.querySelectorAll('#results li a')).map(a => [((a.querySelector('.badge') || {}).textContent || '').trim(),
+            ((a.querySelector('b') || {}).textContent || '').trim(), a.getAttribute('href')])""")
+
+    def top3(r):
+        return [x[2] for x in r[:3]]
+
+    REM = ["작업", "리모컨", "#remote"]
+    # 1. the way people ask (GPT review v0.6.0 U1: the first row, or the trouble among the first three)
+    first = {}
+    for q in ("리모컨이 안돼요", "화면 404"):
+        r = rows(q)
+        first[q] = r[:1]
+        ok(r[:1] == [REM], "W43F '%s' opens the 리모컨 task first (%d %r)" % (q, len(r), r[:2]))
+    r = rows("씬 볼륨")
+    first["씬 볼륨"] = r[:1]
+    ok(r and "#diag--trouble--P-05" in top3(r), "W43F '씬 볼륨' finds P-05 among the first three (%d %r)" % (len(r), r[:3]))
+    r = rows("리드 소리가 너무 커요")
+    first["리드 소리가 너무 커요"] = r[:1]
+    ok(r and r[0][0] == "문제" and "#diag--trouble--P-05" in top3(r), "W43F '리드 소리가 너무 커요': a 문제 row first, P-05 among the first three (%d %r)" % (len(r), r[:3]))
+    head = page.inner_text("#results p >> nth=0")
+    ok("‘리드 음량’으로 찾음" in head, "W43F the screen says '소리가 너무 커요' was read as 음량 (%r)" % head)
+    for q, p01 in (("소리 안남", "#diag--trouble--P-01"), ("소리가 안 나요", "#diag--trouble--P-01"), ("저장이 안돼요", "#diag--trouble--P-32")):
+        r = rows(q)
+        first[q] = r[:1]
+        ok(r and r[0][0] == "문제" and p01 in top3(r), "W43F '%s': a 문제 row first, %s among the first three (%d %r)" % (q, p01[-4:], len(r), r[:3]))
+    ok(all(f and f[0][0] != "변경 이력" for f in first.values()), "W43F none of these opens a changelog section first (%r)" % first)
+    r = rows("4047")
+    ok(r[:1] and r[0][:2] == ["모델", "4047 SV (LC)"] and not any(x[0] == "작업" for x in r), "W43F '4047' still opens 4047 SV (LC), no task (%r)" % r[:3])
+    for q in ("404", "리모컨", "리모컨 안됨", "리모콘"):
+        r = rows(q)
+        ok(r[:1] == [REM], "W43F '%s' still opens the 리모컨 task first (%r)" % (q, r[:2]))
+    # changelog sections after every other row, whatever their score (history, not an answer)
+    for q in ("화면 404", "리모컨", "Tone Lab", "볼륨 페달", "지판"):
+        r = rows(q)
+        lab = [x[0] for x in r]
+        i = lab.index("변경 이력") if "변경 이력" in lab else len(lab)
+        ok(r and all(x == "변경 이력" for x in lab[i:]), "W43F '%s': changelog rows after every other row (%r)" % (q, lab[:8]))
+    # 볼륨 and 음량 say the same; Scene 음량 keeps P-05 near the top
+    a, b = rows("볼륨"), rows("음량")
+    ok(a and b, "W43F '볼륨' and '음량' find rows (%d, %d)" % (len(a), len(b)))
+    r = rows("Scene 음량")
+    ok("#diag--trouble--P-05" in top3(r), "W43F 'Scene 음량' keeps P-05 among the first three (%r)" % r[:3])
+    p05 = [x[1] for x in r if x[2] == "#diag--trouble--P-05"]
+    ok(p05 == ["P-05 Scene을 바꾸면 음량이 튐 (리드·솔로가 너무 크거나 작음)"], "W43F P-05 names the lead and solo case (%r)" % p05)
+    ok(not errs, "W43F page errors: %s" % errs[:3])
+    ctx.close()
+    # 2. #remote: the device link above the cards, on desktop Chromium and on iPhone (the iPhone card keeps its own row)
+    SAF = "x-safari-" + REMOTE_URL
+    newtxt = list(p05)
+    for ua, name, want in ((None, "desktop", [["리모컨 열기", REMOTE_URL, True], ["주소 복사", "button", False]]),
+                           (IOS, "iPhone", [["리모컨 열기", REMOTE_URL, True], ["Safari로 열기", SAF, False], ["주소 복사", "button", False]])):
+        c, p, e = fresh(ua, perms=True)
+        go(p, "#remote")
+        p.wait_for_selector("#view .card", state="attached", timeout=5000)
+        got = p.evaluate("""u => { const v = document.getElementById('view'), card = v.querySelector('.card'),
+            links = Array.from(v.querySelectorAll('a.btn.pri[href="' + u + '"]')), box = links[0] && links[0].closest('.remgo');
+            return { links: links.map(a => [a.textContent.trim(), !!card && !!(a.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING), !!a.closest('.card')]),
+                     ctrls: box ? Array.from(box.querySelectorAll('.row .btn')).map(b => [b.textContent.trim(), b.tagName === 'A' ? b.getAttribute('href') : 'button', b.classList.contains('pri')]) : null,
+                     boxes: v.querySelectorAll('.remgo').length, own: Array.from(v.querySelectorAll('.remgo')).indexOf(box), text: box ? box.innerText : '' }; }""", REMOTE_URL)
+        ok(got["links"] == [["리모컨 열기", True, False]], "W43F %s #remote: one 리모컨 열기 link to the device, before the first card (%r)" % (name, got["links"]))
+        ok(got["ctrls"] == want, "W43F %s #remote: the row is %r (%r)" % (name, [x[0] for x in want], got["ctrls"]))
+        ok(got["boxes"] == (2 if ua else 1), "W43F %s #remote: %d remote box(es) (%r)" % (name, 2 if ua else 1, got["boxes"]))
+        # 주소 복사 in that row answers in its own box (with the iPhone card's box on the page too)
+        msgs, clip, i = [], "", got["own"]
+        b = p.locator("#view .remgo").nth(i).locator("[data-remaddr]") if i >= 0 else None
+        if b is not None and b.count() == 1:  # a missing control is a failed check, not a 30 s wait
+            p.evaluate("() => navigator.clipboard.writeText('x')")
+            b.click()
+            try:
+                p.wait_for_function("i => document.querySelectorAll('#view .remgo .remmsg')[i].textContent !== ''", arg=i, timeout=3000)
+            except Exception:
+                pass
+            msgs = p.evaluate("() => Array.from(document.querySelectorAll('#view .remgo .remmsg')).map(m => m.textContent)")
+            clip = p.evaluate("() => navigator.clipboard.readText()")
+        ok(i >= 0 and len(msgs) > i and "복사함" in msgs[i] and all(m == "" for j, m in enumerate(msgs) if j != i) and clip == REMOTE_URL,
+           "W43F %s #remote: 주소 복사 copies the address and answers in its own box (%r, %r)" % (name, msgs, clip))
+        newtxt += [got["text"]] + msgs
+        ok(not e, "W43F %s page errors: %s" % (name, e[:3]))
+        c.close()
+    ok(not [t for t in newtxt if BAN.search(t)], "W43F no banned word or em dash in the changed text (%r)" % [BAN.findall(t) for t in newtxt if BAN.search(t)])
+    ok(not out, "W43F no request leaves the page (%r)" % out[:5])
 
 
 def w40_gpt4(browser, kw):
