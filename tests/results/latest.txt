@@ -1,11 +1,11 @@
-# run_tests v0.25.1 log
-- time (UTC): 2026-12-14 12:16:22
-- python: 3.13.18 on Linux-6.18.44-fc-v1607-x86_64-with-glibc2.39
+# run_tests v0.25.2 log
+- time (UTC): 2026-12-15 10:18:07
+- python: 3.13.18 on Linux-6.18.44-fc-v1782-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 69 generated in a temporary folder
-- web/index.html sha256: 7d224739f1c5340d2a76fd9c69b4ef71c62f0123cd0b98d908fbf10965d6bbdd (2808493 bytes)
-- sources sha256: 8dc47cf0f5e4e034 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: 91cef48
+- web/index.html sha256: 0aa46ead18b49329f93e78b81704583c379ec70153393a25c45ca65b23c0dbf1 (2832163 bytes)
+- sources sha256: 4f8d1d753d83e45d (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
+- git HEAD: dd7ebc5
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -116,10 +116,10 @@ T5 R12 split path without path switch                         PASS  exit=1 expec
 T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
 
 ## T6 build --check (generated files and cross-references)
-   # build v0.25.1
+   # build v0.25.2
    - rigs 10, songs 10, checks 88, troubles 35, tutorials 24, models 380
    - generated regions 45, outputs 16, stale 0
-   - web/index.html 2808493 bytes
+   - web/index.html 2832163 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -153,12 +153,14 @@ T10 25 doc feature table: one row per feature                  PASS  doc 21 rows
    ## chromium 158.0.8127.36
      W1 checked 465 block states
      W9 checked 390 distinct link targets
-     chromium: 4420 assertions
+     chromium: 4609 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
    
    engines: chromium
    
-   4420 assertions, 0 failed
+   4609 assertions, 0 failed
+   Task was destroyed but it is pending!
+   task: <Task pending name='Task-44153' coro=<BrowserContext._on_route() running at /usr/local/lib/python3.13/site-packages/playwright/_impl/browser_context.py:406> wait_for=<Future pending cb=[shield.<locals>._outer_done_callback() at /usr/local/lib/python3.13/asyncio/tasks.py:984, Task.task_wakeup()]> cb=[EventEmitter._call_handler.<locals>.on_done() at /usr/local/lib/python3.13/site-packages/playwright/_impl/event_emitter.py:100]>
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
