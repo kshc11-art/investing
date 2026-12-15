@@ -492,21 +492,52 @@ def check_blocks(blocks, db, r):
 def check_settings(sts, tag, spec, pspecs, dbl, r, twice=True):
     # v0.25.1 (GPT review v0.5.0 V03), kept in step with the web writer (rigPlan): a block's settings giving the same key
     # for one side twice (side A when left out, an entry without a key by its label, kind default aside) wrote the last
-    # one there; io reports its own labels given twice (E-IO), so check_io turns this off
-    seen = {}
+    # one there; io reports its own labels given twice (E-IO), so check_io turns this off.
+    # v0.25.2 (GPT review v0.6.0 V1): grouped by the file key an entry writes, as the writer resolves it (side B Bass and
+    # side B Bass2 both write Bass2 on a Switch-Doubling block, a Gain label without a key GainA / GainA2), else by side and
+    # key or label; an entry the writer does not write (a key that is not text, a side other than A / B) is left out here
+    # and said below; a key that is not text no longer reaches the lookups that hash it (TypeError)
+    def text_key(st):
+        return st.get("key") if isinstance(st.get("key"), str) and st.get("key") else None
+
+    def file_key(st):
+        k = text_key(st) or ("GainA" if st.get("label") == "Gain" and "GainA" in pspecs else None)
+        if k and st.get("side") == "B":
+            if dbl != "switch":
+                k = None
+            elif k + "2" in pspecs:
+                k = k + "2"
+            elif not (k.endswith("2") and k in pspecs and k[:-1] in pspecs):
+                k = None
+        return k if k and k in pspecs else None
+    seen, first = {}, {}
     for i, st in enumerate(sts):
-        if twice and isinstance(st, dict) and st.get("kind") != "default":
-            k = st.get("key") if isinstance(st.get("key"), str) and st.get("key") else st.get("label")
-            if isinstance(k, str):
-                seen.setdefault(("B" if st.get("side") == "B" else "A", k), []).append(i)
-    for (side, k), at in seen.items():
+        if not twice or not isinstance(st, dict) or st.get("kind") == "default":
+            continue
+        if (st.get("key") is not None and not isinstance(st.get("key"), str)) or st.get("side", "A") not in ("A", "B"):
+            continue
+        name = text_key(st) or st.get("label")
+        fk = file_key(st)
+        if fk:
+            g = ("K", fk)
+        elif isinstance(name, str):
+            g = ("B" if st.get("side") == "B" else "A", name)
+        else:
+            continue
+        seen.setdefault(g, []).append(i)
+        first.setdefault(g, st)
+    for g, at in seen.items():
         if len(at) > 1:
-            r.add("E-SETTING", "%s: settings %r side %s given %d times (settings %s): keep one" % (tag, k, side, len(at), ", ".join(map(str, at))))
+            st = first[g]
+            r.add("E-SETTING", "%s: settings %r side %s given %d times (settings %s): keep one"
+                  % (tag, text_key(st) or st.get("label"), "B" if st.get("side") == "B" else "A", len(at), ", ".join(map(str, at))))
     for i, st in enumerate(sts):
         stag = "%s settings[%d]" % (tag, i)
         if not isinstance(st, dict) or not isinstance(st.get("label"), str):
             r.add("E-SETTING", "%s: needs an object with a text label" % stag)
             continue
+        if st.get("key") is not None and not isinstance(st.get("key"), str):
+            r.add("E-SETTING", "%s: key must be text" % stag)
         for k in st:
             if k not in SETTING_KEYS:
                 r.add("E-SETTING", "%s: unknown field %r" % (stag, k))
@@ -521,7 +552,7 @@ def check_settings(sts, tag, spec, pspecs, dbl, r, twice=True):
         v = st.get("value")
         if isinstance(v, (dict, list)) or (v is None and st.get("kind") != "default"):
             r.add("E-SETTING", "%s: value must be a number/text (null only for kind=default)" % stag)
-        if st.get("key") is not None and spec is not None and st["key"] not in pspecs:
+        if isinstance(st.get("key"), str) and spec is not None and st["key"] not in pspecs:
             r.add("W-SETTING-KEY", "%s: key %r not in the community catalog" % (stag, st["key"]))
 
 
