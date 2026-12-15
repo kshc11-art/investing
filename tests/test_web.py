@@ -12430,6 +12430,13 @@ def w41_t4(browser, kw):
     ok("위 줄:" not in daily and "둘째 줄:" not in daily, "W41 T4 no old top-row / second-row description")
     safe = page.locator("#view .card", has_text="안전").inner_text()
     ok("한 번에 하나" in safe and "확인 전 기능" in safe, "W41 T4 safety says batch writes go one key at a time and the move sits behind 확인 전 기능 (%r)" % safe[:200])
+    # v0.26.0: the remote opens on four tabs; the table sits on 편집; loading a rig and the API check are named; scene
+    # recall and rig loading work on song rigs too, the rest of the safety rules stay
+    for w in ("연주 · 편집 · Rig · 기기", "표는 편집 탭", "Rig 불러오기", "API 확인"):
+        ok(w in daily, "W41 T4 v0.26.0 the daily-use card names %s (%r)" % (w, daily[:200]))
+    ok("첫 화면 = 표" not in daily, "W41 T4 v0.26.0 the table is no longer the first screen")
+    ok("곡 Rig에서도" in safe and "Rig 불러오기·지우기" not in safe,
+       "W41 T4 v0.26.0 safety: scene recall and rig loading on song rigs, deleting and renaming still not done (%r)" % safe[-300:])
     BAN = re.compile("꼭|바로|따로|보통|—")
     ok(not BAN.search(daily + safe), "W41 T4 no banned word or em dash")
     src = open(os.path.join(ROOT, "web", "flexrig.user.js"), encoding="utf-8").read()
