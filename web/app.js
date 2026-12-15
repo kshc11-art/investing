@@ -539,9 +539,14 @@
   }
   // v0.24.1 (plan A2): Userscripts runs only in the Safari app. A link tapped in the manual opened from its home-screen
   // icon or inside another app opens a window with X at the top left (not Safari): the device's 404 shows, the remote
-  // does not. x-safari-http:// asks iOS to hand the address to Safari (no Apple document, H-16), so the ways that work
+  // does not. x-safari-… asks iOS to hand the address to Safari (no Apple document, H-16), so the ways that work
   // anywhere come in words first: the compass button of that window and the copied address.
-  var SAFARIURL = 'x-safari-' + REMOTEURL;
+  // v0.26.0 (H-16 2026-12-15): x-safari-http:// answered '주소가 유효하지 않기 때문에 Safari가 해당 페이지를 열 수 없습니다'
+  // from the home-screen app; reports say only x-safari-https works (iOS 15, 17, 18). So Safari opens the manual's own
+  // https address with ?go=remote and the head script of web/template.html sends that Safari page on to the device
+  // (the parameter carries no address: the device address is written there once)
+  var MANUALURL = 'https://kshc11-art.github.io/investing/web/index.html';
+  var SAFARIURL = 'x-safari-' + MANUALURL + '?go=remote';
   function isIOS() { var u = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); }
   function remSafari(pri) { return isIOS() ? '<a class="btn' + (pri ? ' pri' : '') + '" href="' + SAFARIURL + '">Safari로 열기</a>' : ''; }
   // 주소 복사 answer and the address field it falls back to (hidden until the Clipboard API is missing or refuses)
@@ -580,6 +585,38 @@
     }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(REMOTEURL).then(done, field);
     else field();
+  }
+  // v0.26.0: after a tap on Safari로 열기 Safari should come up and this page leave sight. No visibilitychange to hidden
+  // and no pagehide within 1.5 s: the tap's row says to copy the address, shows it and opens the fold it sits in (the
+  // tap's own default action is left alone)
+  function remWatch(a) {
+    var box = a && a.closest('.remgo'), gone = false;
+    if (!box) return;
+    function hid() { if (document.visibilityState === 'hidden') gone = true; }
+    function left() { gone = true; }
+    document.addEventListener('visibilitychange', hid);
+    window.addEventListener('pagehide', left);
+    setTimeout(function () {
+      document.removeEventListener('visibilitychange', hid);
+      window.removeEventListener('pagehide', left);
+      if (gone || document.visibilityState === 'hidden' || !document.body.contains(box)) return;
+      var m = $('.remmsg', box), f = $('.remaddr', box), d = f && f.closest('details');
+      if (m) m.textContent = 'Safari가 안 열렸으면 주소 복사 → Safari 주소창에 붙여넣기';
+      if (f) f.hidden = false;
+      if (d && box.contains(d)) d.open = true;
+    }, 1500);
+  }
+  // v0.26.0: this page opened by Safari로 열기 (?go=remote). The head script has asked for the device address already
+  // (in Chromium a navigation that starts stops this page's own load, so this runs when none started); a page still here takes
+  // the parameter off its address (a reload, or a tab iOS reopens later, stays on the manual) and home says where it
+  // is going. In a home-screen app (no Safari) the head script does not leave: home says so.
+  function goRemote() {
+    try {
+      if (!/[?&]go=remote(&|$)/.test(location.search)) return;
+      UI.remGo = navigator.standalone === true ? '이 창은 Safari가 아님 · 주소 복사 → Safari 주소창에 붙여넣기' : '기기 주소로 가는 중 · 안 열리면 아래 리모컨 열기';
+      var q = location.search.replace(/^\?/, '').split('&').filter(function (x) { return x && x !== 'go=remote'; }).join('&');
+      history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
+    } catch (e) { /* the address keeps it: a reload asks for the device again */ }
   }
   // moved from home in v0.24.0: the next first-use tutorial (top of 레슨) and the quick settings
   function nextCue() {
@@ -636,7 +673,9 @@
     // 장비 상태 entries carry their change time in REC.ts ('env.<field>'): the newest is the last time the person read the unit
     var seen = Object.keys(REC.ts).filter(function (k) { var f = k.slice(4), v = REC.env[f]; return k.indexOf('env.') === 0 && f !== 'conn' && v && v !== '미확인'; })
       .map(function (k) { return REC.ts[k]; }).sort().pop() || '';
-    var real = '<section class="card" aria-labelledby="real-t"><h3 id="real-t">실제 기기</h3><p>기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함</p>' + remoteRow() +
+    // v0.26.0: opened by Safari로 열기 (?go=remote, goRemote) and still here: the first line says where the page is going
+    var real = '<section class="card" aria-labelledby="real-t"><h3 id="real-t">실제 기기</h3>' + (UI.remGo ? '<p class="small remgoing" role="status">' + esc(UI.remGo) + '</p>' : '') +
+      '<p>기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함</p>' + remoteRow() +
       // one line for the record state, so the task tiles start on the first screen
       '<p class="small mut">마지막 내가 확인: ' + (seen ? esc(localDay(seen)) : '없음') +
       (pend.length ? ' · <a href="' + H('diag', 'checks') + '">먼저 확인할 것 ' + pend.length + '</a>' : '') + '</p></section>';
@@ -7885,7 +7924,8 @@
       (isIOS() ? '<div class="card"><h3>앱 안에서 열었을 때</h3>' +
       '<p class="small">홈 화면 아이콘으로 연 매뉴얼이나 다른 앱 안에서 링크를 누르면 왼쪽 위에 <b>X</b> 단추가 있는 창이 뜸 · 이 창은 Safari가 아니라서 리모컨(Userscripts)이 돌지 않음 · 기기의 404 글자만 보일 수 있음 (404만으로는 원인을 알 수 없음 · 아래 <b>연결이 안 돼요</b> 순서로)</p><ol class="snd-ol">' +
       '<li>그 창 오른쪽 아래 <b>나침반</b> 단추 → Safari에서 열림 → 리모컨이 뜸</li>' +
-      '<li>아래 <b>Safari로 열기</b> (아이폰·아이패드에서만 보임 · 안 열리면 3번)</li>' +
+      // v0.26.0: Safari로 열기 goes through the manual's https address (x-safari-http was refused), so it needs the internet
+      '<li>아래 <b>Safari로 열기</b>: 매뉴얼을 Safari에서 다시 연 뒤 기기 주소로 넘어감 (인터넷 필요 · 안 열리면 3번)</li>' +
       '<li>아래 <b>주소 복사</b> → Safari 주소창에 붙여넣기</li></ol>' +
       '<div class="remgo"><div class="row">' + remSafari(true) + remCopyBtn() + '</div>' + remAddr() + '</div></div>' : '') +
       // v0.25.0 (GPT review v0.4.0 UX): the same checks as home's '연결이 안 돼요', in the same order
@@ -7902,6 +7942,8 @@
       '<div class="card"><h3>매일 쓰기</h3><ol class="snd-ol">' +
       '<li>기기 Wi-Fi 연결 · HeadRush Remote 켜기 · 아이폰은 같은 Wi-Fi (VPN 끔)</li>' +
       '<li>Safari에서 <b>http://headrushflexprime.local/api/v1</b> → 리모컨이 뜸 · 이 주소를 Safari <b>즐겨찾기</b>에 두면 한 번에 · 안 뜨면 <b>headrushflexprime.local</b>(공식 편집기) 오른쪽 아래 <b>리모컨</b> 단추</li>' +
+      // v0.26.0 (H-45): Userscripts runs only in the Safari app, so the icon opens Safari (web app off) or a shortcut does
+      '<li>리모컨 아이콘: Safari에서 기기 주소를 연 채 공유 → <b>홈 화면에 추가</b> → <b>웹 앱으로 열기</b> 끄기 (항목이 없는 iOS는 그대로 추가) · 또는 단축어 앱의 <b>URL 열기</b> 단축어를 홈 화면에</li>' +
       '<li>첫 화면 = <b>표</b> (v0.25.0): 줄은 신호 순서대로 블록(<b>+</b> = 빈 칸), 칸은 Scene (위에 <b>지금</b> 표시) · 칸을 누르면 그 Scene의 <b>켬·끔</b> (그대로 → 켬), 앰프 줄은 <b>앰프 A/B</b> · <b>누르는 범위</b>를 <b>모든 Scene</b>으로 하면 한 번 눌러 그 블록을 모든 Scene에 같게</li>' +
       '<li>블록 이름 누름 → 블록 창: 값 (슬라이더, −/+ 한 단계, 값 숫자를 누르면 직접 입력), 켜짐, 빼기, 모든 Scene 켬·끔·그대로 · 블록 값은 모든 Scene에 같이 바뀜</li>' +
       '<li>Scene 이름 누름 → Scene 창: 보기만 하고, <b>기기에서 A3 부르기</b>를 눌러야 기기가 바뀜 · 블록마다 <b>켬·끔·그대로</b>, <b>앰프 A/B</b>, 불러올 프리셋 · 켬·끔 <b>복사</b> (다른 Scene이나 모든 Scene에), <b>자리 바꾸기</b> (예: A3 ↔ A1, 이름·색은 그대로) · TST 복사본에서 바꾸고 부르기로 듣기 → <b>저장</b>해야 기기에 남음</li>' +
@@ -8031,6 +8073,8 @@
   // ------------------------------------------------------------ events
   function curRig() { var m = location.hash.match(/^#rig--([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)/); return m ? RIG[m[1]] || null : null; }
   var view = $('#view');
+  // v0.26.0: a tap on Safari로 열기 (remSafari) watches whether Safari came up (remWatch, beside 주소 복사's remCopy)
+  view.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href^="x-safari-"]'); if (a) remWatch(a); });
   view.addEventListener('click', function (e) {
     var t = e.target.closest('button,[data-go]');
     if (!t) {
@@ -8208,6 +8252,7 @@
   loadRec();
   updateBadge();
   dvBind();
+  goRemote();
   route();
   initDb();
   initDownloads();

@@ -12580,7 +12580,7 @@ def w40_remote(browser, kw):
     IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
     PC = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15"
-    SAF = "x-safari-" + REMOTE_URL
+    SAF = "x-safari-https://kshc11-art.github.io/investing/web/index.html?go=remote"  # v0.26.0 Safari로 열기 goes through the manual (x-safari-https)
     BAN = re.compile("꼭|바로|따로|보통|—")
     out = []
 
@@ -12969,7 +12969,7 @@ def w43_find(browser, kw):
     ok(not errs, "W43F page errors: %s" % errs[:3])
     ctx.close()
     # 2. #remote: the device link above the cards, on desktop Chromium and on iPhone (the iPhone card keeps its own row)
-    SAF = "x-safari-" + REMOTE_URL
+    SAF = "x-safari-https://kshc11-art.github.io/investing/web/index.html?go=remote"  # v0.26.0 Safari로 열기 goes through the manual (x-safari-https)
     newtxt = list(p05)
     for ua, name, want in ((None, "desktop", [["리모컨 열기", REMOTE_URL, True], ["주소 복사", "button", False]]),
                            (IOS, "iPhone", [["리모컨 열기", REMOTE_URL, True], ["Safari로 열기", SAF, False], ["주소 복사", "button", False]])):
@@ -13016,6 +13016,196 @@ def w43_find(browser, kw):
     ok(not [t for t in newtxt if BAN.search(t)], "W43F no banned word or em dash in the changed text (%r)" % [BAN.findall(t) for t in newtxt if BAN.search(t)])
     ok(not out, "W43F no request leaves the page (%r)" % out[:5])
 
+
+def w44_app(browser, kw):
+    """v0.26.0 (plan A, H-16 2026-12-15): from the manual's home-screen icon x-safari-http:// answered '주소가 유효하지
+    않기 때문에 Safari가 해당 페이지를 열 수 없습니다', and reports say only x-safari-https works (iOS 15, 17, 18). Every
+    Safari로 열기 now opens the manual's https address in Safari with ?go=remote; the head script of that page sends
+    Safari on to the device address (location.replace, not in a home-screen app). Still in sight 1.5 s after the tap,
+    the row says to copy the address and shows it; home says where the page is going (or that the window is not
+    Safari); #remote says the way needs the internet and how to put a remote icon on the Home Screen. The manual sends
+    nothing to the device: the one navigation is the head script's."""
+    IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+    WANT = "x-safari-https://kshc11-art.github.io/investing/web/index.html?go=remote"
+    APP = "Object.defineProperty(navigator, 'standalone', {value: true, configurable: true})"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    HOME = "#view section[aria-labelledby=real-t]"
+    FALL = "Safari가 안 열렸으면 주소 복사 → Safari 주소창에 붙여넣기"
+    out, taps, newtxt = [], [], []
+
+    def fresh(init=None, st=None, vp=None):
+        k = dict(kw)
+        k["user_agent"] = IOS
+        if vp:
+            k["viewport"] = {"width": vp[0], "height": vp[1]}
+        c = browser.new_context(**k)
+        if init:
+            c.add_init_script(init)
+        if st is not None:
+            mock_dev(c, st)
+        p = c.new_page()
+        er = []
+        p.on("pageerror", lambda e: er.append(str(e)))
+        if st is None:
+            # a tap on Safari로 열기 keeps its default action: Chromium reports the link (an unknown scheme, no host) as a
+            # request and stays on the page; anything else would leave the manual
+            p.on("request", lambda q: (taps if q.url.startswith("x-safari-") else out).append(q.url) if not q.url.startswith(("file:", "data:", "blob:", "about:")) else None)
+        return c, p, er
+
+    def ready(p):
+        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+
+    def going(p):
+        """the line at the top of home's 실제 기기 card after ?go=remote ('' when there is none)"""
+        return p.evaluate("""() => { const c = document.querySelector('#view section[aria-labelledby=real-t]'), g = c && c.querySelector('.remgoing');
+            return g ? [g.textContent.trim(), g.previousElementSibling === c.querySelector('h3'), g.getAttribute('role')] : ''; }""")
+
+    def boxes(p):
+        """[.remmsg text, .remaddr shown, its value, its details open (null: none)] of every remote box on the screen"""
+        return p.evaluate("""() => Array.from(document.querySelectorAll('#view .remgo')).map(b => { const m = b.querySelector('.remmsg'), f = b.querySelector('.remaddr'),
+            d = f && f.closest('details'); return [m ? m.textContent : null, !!f && f.offsetParent !== null, f ? f.value : null, d && b.contains(d) ? d.open : null]; })""")
+
+    def tap_safari(p, scope):
+        """a tap on each Safari로 열기 in scope; the default action stays (an unknown scheme in Chromium leaves the page)"""
+        n = p.locator(scope + " a", has_text="Safari로 열기").count()
+        for i in range(n):
+            p.locator(scope + " a", has_text="Safari로 열기").nth(i).dispatch_event("click")
+        return n
+
+    # a) every Safari로 열기 on home, 톤 만들기 and #remote opens the manual's https address in Safari with ?go=remote
+    c, p, e = fresh()
+    p.goto(URL)
+    ready(p)
+    hist = p.evaluate("() => history.length")  # a page opened by goto alone, for b)
+    for r, n in (("#home", 1), ("#tone", 1), ("#remote", 2)):
+        go(p, r)
+        got = p.evaluate("""() => [Array.from(document.querySelectorAll('#view a')).filter(a => a.textContent.trim() === 'Safari로 열기').map(a => a.getAttribute('href')),
+            Array.from(document.querySelectorAll('[href]')).filter(x => /^x-safari-http:\\/\\//.test(x.getAttribute('href'))).length]""")
+        ok(len(got[0]) == n and all(h == WANT for h in got[0]) and got[1] == 0,
+           "W44A a) %s: %d Safari로 열기, each %s, no x-safari-http:// (%r)" % (r, n, WANT, got))
+    # e) #remote: step 2 of '앱 안에서 열었을 때' says the way goes through the manual (internet), '매일 쓰기' the icon
+    go(p, "#remote")
+    app = p.locator("#view > .card", has=p.locator("h3", has_text="앱 안에서 열었을 때"))
+    steps = app.locator("ol > li").all_inner_texts() if app.count() else []
+    daily = p.locator("#view .card", has_text="매일 쓰기").locator("li").all_inner_texts()
+    icon = [x for x in daily if "웹 앱으로 열기" in x]
+    ok(len(steps) == 3 and "Safari로 열기" in steps[1] and "매뉴얼을 Safari에서 다시 연 뒤 기기 주소로 넘어감" in steps[1] and "인터넷 필요" in steps[1] and "안 열리면 3번" in steps[1],
+       "W44A e) #remote step 2: Safari로 열기 reopens the manual in Safari, then the device address (internet) (%r)" % steps[1:2])
+    ok(len(icon) == 1 and all(x in icon[0] for x in ("홈 화면에 추가", "끄기", "단축어", "URL 열기")),
+       "W44A e) #remote 매일 쓰기: the remote icon (홈 화면에 추가 with 웹 앱으로 열기 off, or a Shortcuts URL 열기) (%r)" % icon)
+    vt = p.inner_text("#view")
+    ok(all(x in vt for x in ("웹 앱으로 열기", "URL 열기", "인터넷 필요")), "W44A e) #remote holds 웹 앱으로 열기, URL 열기 and 인터넷 필요")
+    newtxt += steps[1:2] + icon
+    ok(not e, "W44A a) page errors: %s" % e[:3])
+    c.close()
+
+    # b) ?go=remote in Safari: the head script goes on to the device address, one navigation, nothing else asked
+    st = dev_state("LEMON")
+    c, p, e = fresh(st=st)
+    try:
+        p.goto(URL + "?go=remote", wait_until="commit")
+        p.wait_for_url(REMOTE_URL, timeout=5000)
+    except Exception:
+        pass
+    p.wait_for_timeout(300)
+    ok(p.url == REMOTE_URL, "W44A b) ?go=remote in Safari ends at the device address (%r)" % p.url)
+    ok(st["log"] == [("GET", "/api/v1", None)] and not [x for x in st["log"] if x[1].startswith("/api/v1/object-")],
+       "W44A b) the mock's log holds that one navigation and no object- request (%r)" % st["log"][:5])
+    ok(p.evaluate("() => history.length") == hist, "W44A b) location.replace: the manual is not left in the back history (%r, %r)" % (p.evaluate("() => history.length"), hist))
+    c.close()
+    # b2) the head script did not leave (Chromium, as Safari, stops this page's own load once a navigation starts, so
+    # the manual draws only when none started; simulated: navigator.standalone reads true until the body's data is
+    # read): home says where it is going, the parameter comes off the address, nothing is asked
+    st = dev_state("LEMON")
+    c, p, e = fresh(init="Object.defineProperty(navigator, 'standalone', {get: function () { return !window.FLEX; }, configurable: true})", st=st)
+    p.goto(URL + "?go=remote")
+    ready(p)
+    p.wait_for_timeout(300)
+    g = going(p)
+    ok(g and g[0] == "기기 주소로 가는 중 · 안 열리면 아래 리모컨 열기" and g[1] and g[2] == "status",
+       "W44A b2) the manual still here: home's 실제 기기 card starts with '기기 주소로 가는 중 · 안 열리면 아래 리모컨 열기' (%r)" % (g,))
+    ok(p.evaluate("() => location.search") == "" and st["log"] == [], "W44A b2) the parameter is taken off, nothing asked (%r, %r)" % (p.evaluate("() => location.search"), st["log"][:3]))
+    newtxt.append(g[0] if g else "")
+    ok(not e, "W44A b2) page errors: %s" % e[:3])
+    c.close()
+
+    # c) the same address in a home-screen app: the page stays, says the window is not Safari, asks nothing
+    st = dev_state("LEMON")
+    c, p, e = fresh(init=APP, st=st)
+    p.goto(URL + "?go=remote")
+    ready(p)
+    p.wait_for_timeout(600)
+    g = going(p)
+    ok(p.url.startswith("file:") and g and g[0] == "이 창은 Safari가 아님 · 주소 복사 → Safari 주소창에 붙여넣기" and g[1] and g[2] == "status",
+       "W44A c) home-screen app: the manual stays and home says 이 창은 Safari가 아님 (%r, %r)" % (p.url, g))
+    ok(p.evaluate("() => location.search") == "", "W44A c) the parameter is taken off the address (%r)" % p.evaluate("() => location.search"))
+    ok(st["log"] == [], "W44A c) the mock's log is empty (%r)" % st["log"][:3])
+    newtxt.append(g[0] if g else "")
+    go(p, "#tone")
+    go(p, "#home")
+    ok(going(p) and going(p)[0] == g[0], "W44A c) the line stays on home after another screen (%r)" % (going(p),))
+    ok(not e, "W44A c) page errors: %s" % e[:3])
+    c.close()
+
+    # d) home-screen app, a tap on home's Safari로 열기 and the page still in sight: the fallback after 1.5 s
+    c, p, e = fresh(init=APP)
+    p.goto(URL)
+    ready(p)
+    go(p, "#home")
+    ok(going(p) == "", "W44A d) no going line without ?go=remote (%r)" % (going(p),))
+    n = tap_safari(p, HOME)
+    p.wait_for_timeout(800)
+    early = boxes(p)
+    try:
+        p.wait_for_function("t => ((document.querySelector('#view section[aria-labelledby=real-t] .remmsg') || {}).textContent || '').indexOf(t) >= 0", arg="Safari가 안 열렸으면 주소 복사", timeout=2500)
+    except Exception:
+        pass
+    got = boxes(p)
+    ok(n == 1 and early and early[0][0] == "" and not early[0][1], "W44A d) nothing shown in the first 0.8 s after the tap (%r)" % early)
+    ok(got and got[0][0] == FALL and got[0][1] and got[0][2] == REMOTE_URL and got[0][3] is True and p.url.startswith("file:"),
+       "W44A d) still in sight after 1.5 s: '%s', the device address shown, its details open (%r, %r)" % (FALL, got, p.url))
+    h = p.evaluate("() => Math.round(document.querySelector('#view section[aria-labelledby=real-t] .remaddr').getBoundingClientRect().height)")
+    ok(h >= 44, "W44A d) the address field at least 44 px (%r)" % h)
+    newtxt.append(got[0][0] if got else "")
+    # the manual left sight 200 ms after the tap (Safari came up): no fallback
+    p2 = c.new_page()
+    e2 = []
+    p2.on("pageerror", lambda x: e2.append(str(x)))
+    p2.goto(URL)
+    ready(p2)
+    go(p2, "#home")
+    tap_safari(p2, HOME)
+    p2.wait_for_timeout(200)
+    p2.evaluate("() => { Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true}); document.dispatchEvent(new Event('visibilitychange')); }")
+    p2.wait_for_timeout(2000)
+    got2 = boxes(p2)
+    ok(got2 and got2[0][0] == "" and not got2[0][1], "W44A d) hidden 200 ms after the tap: no fallback after 2 s (%r)" % got2)
+    ok(not e and not e2, "W44A d) page errors: %s %s" % (e[:3], e2[:3]))
+    c.close()
+
+    # f) 320, 375 and 390 px: home and #remote with the lines shown, nothing sideways
+    for w, hh in ((320, 568), (375, 667), (390, 844)):
+        c, p, e = fresh(init=APP, vp=(w, hh))
+        p.goto(URL + "?go=remote")
+        ready(p)
+        for r, sc in (("#home", HOME), ("#remote", "#view")):
+            go(p, r)
+            tap_safari(p, sc)
+            try:
+                p.wait_for_function("t => Array.from(document.querySelectorAll('#view .remmsg')).some(m => m.textContent.indexOf(t) >= 0)", arg="Safari가 안 열렸으면", timeout=2500)
+            except Exception:
+                pass
+            p.wait_for_timeout(100)
+            sw = p.evaluate("""() => [document.documentElement.scrollWidth, innerWidth, Array.from(document.querySelectorAll('#view .remmsg')).filter(m => m.textContent.indexOf('Safari가 안 열렸으면') >= 0).length,
+                Array.from(document.querySelectorAll('#view .remgoing, #view .remmsg, #view .remaddr')).filter(x => x.offsetParent !== null && x.getBoundingClientRect().right > innerWidth + 0.5).length]""")
+            want = 1 if r == "#home" else 2
+            ok(sw[0] <= sw[1] and sw[2] == want and sw[3] == 0, "W44A f) %d px %s: %d fallback line(s) shown, no horizontal scroll (%r)" % (w, r, want, sw))
+        ok(not e, "W44A f) %d px page errors: %s" % (w, e[:3]))
+        c.close()
+
+    ok(not [t for t in newtxt if BAN.search(t)], "W44A no banned word or em dash in the new text (%r)" % [BAN.findall(t) for t in newtxt if BAN.search(t)])
+    ok(taps and all(t == WANT for t in taps), "W44A the taps went to %s only (%d %r)" % (WANT, len(taps), sorted(set(taps))))
+    ok(not out, "W44A no request leaves the manual (%r)" % out[:5])
 
 def w40_gpt4(browser, kw):
     """v0.25.0, GPT review v0.4.0 (app side). T15: the tab's Scene line works out what to press from this bar's Scene to
