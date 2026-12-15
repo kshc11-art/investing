@@ -1521,7 +1521,7 @@
       dirty = r.dirty === true;
       noId = k.loadedID != null && k.loadedID !== '' && (r.loadedID == null || r.loadedID === '');
       // the device says it holds the rig as saved: what the remote waited on for it is done
-      if (r.dirty === false) { S.sdirty = null; ucDone(k); hdDone(k); if (GUARD.done) GUARD.done(k); }
+      if (r.dirty === false) { S.sdirty = null; ucDone(k); hdDone(k); swDone(k); if (GUARD.done) GUARD.done(k); }
       if (S.view) drawScene();
       saidSaved((r.dirty !== true && r.dirty !== false ? '저장 보냄 · 결과 확인 못 함 (응답에 dirty 없음)' : dirty || noId ? '저장 보냄' : '저장함') +
         (dirty ? ' · 기기는 아직 저장 안 한 변경' : '') + (noId ? ' · 이름으로만 확인 (응답에 Rig ID 없음)' : ''));
@@ -1840,8 +1840,35 @@
   // 읽기 keeps it; 이어서 and 처음대로 free it only when every key read back as sent; 지금대로 forgets it (no request).
   // While it holds, the first 저장 or 새 이름으로 저장 press stops (swStop) and the next asks with it (swHeld). SW.pend:
   // { rig, n: [n1, n2], words, ab / abs (the two labels / short names), items [{ key, v, from, slot, what }], seen, lost
-  // (not read back), fs (the FootSwitch read it was made from) }
+  // (not read back), fs (the FootSwitch read it was made from), chk }. v0.25.2 (GPT review v0.6.0 R1, R2): chk is what
+  // the swap started from, plain data { sl: the 14 slots (swSl), base: the slot numbering of the scene keys, pre: [the
+  // 14 preset recalls of n1, of n2] }; 이어서 and 처음대로 send nothing when the read they make differs (swChk). One
+  // stopped swap at a time: while it holds no other pair is swapped, and a save the device confirmed clears it (swDone)
   var SW = { pend: null };
+  // a slot as a stopped swap keeps it: the block's name, '' for an empty slot, '?' for one the remote cannot name
+  function swSl(s) { return !s || s.unknown ? '?' : s.empty ? '' : String(s.name); }
+  // why a stopped swap is not sent on from the read fs, c (the chain on screen is that read, S.slots): '' when the
+  // slots, the slot numbering and both scenes' preset recalls are as when it started; a pend without a whole chk (one
+  // kept from an older page, say) cannot be compared and is not sent either
+  function swChk(p, fs, c) {
+    var k = p.chk, t = ' · 안 보냄 · 지금대로 뒤에 새로', i, j, x;
+    function strs(a) {
+      var ok = Array.isArray(a) && a.length === 14;
+      for (var m = 0; ok && m < 14; m++) ok = typeof a[m] === 'string';
+      return ok;
+    }
+    if (!k || typeof k !== 'object' || !strs(k.sl) || !(k.base === 0 || k.base === 1) || !Array.isArray(k.pre) || k.pre.length !== 2 || !strs(k.pre[0]) || !strs(k.pre[1]))
+      return '멈춘 자리 바꾸기를 다시 대조할 수 없음' + t;
+    for (i = 0; i < 14; i++) if (k.sl[i] !== swSl(S.slots[i])) return (i + 1) + '번 칸의 블록이 바뀜' + t;
+    if (k.base !== c.base) return 'Scene 칸 번호 기준이 바뀜' + t;
+    for (j = 0; j < 2; j++) {
+      x = sceneBy(p.n[j], c);
+      for (i = 0; i < 14; i++) if (k.pre[j][i] !== presetOf(fs, p.n[j], i + 1)) return (x ? x.short : 'Scene ' + p.n[j]) + ' ' + (i + 1) + '번 칸의 프리셋 불러오기가 바뀜' + t;
+    }
+    return '';
+  }
+  // a save the device confirmed (core save, dirty false): the rig is kept as it is, so its stopped swap is done
+  function swDone(k) { if (SW.pend && sameRig(SW.pend.rig, k)) SW.pend = null; }
   // the stopped swap of the rig on screen; a FootSwitch read newer than the one it was made from that shows every key at
   // its swapped value, or every key at its value from before, frees it (not while a write runs)
   function swPend() {
@@ -1878,16 +1905,24 @@
   }
   function swLeft(l) { return ' · ' + swKeys(l) + ' · Scene 판의 자리 바꾸기 이어서 또는 처음대로'; }
   function sceneSwap(n1, n2) {
-    var a = sceneBy(n1), b = sceneBy(n2), p = swPend(), words;
+    var a = sceneBy(n1), b = sceneBy(n2), p = swPend(), words, chk = null;
     if (S.busy || !canWrite() || !a || !b || a.two || b.two || n1 === n2) return;
     words = a.label + ' ↔ ' + b.label + ' 자리 바꾸기';
-    if (p && p.n.indexOf(n1) >= 0 && p.n.indexOf(n2) >= 0) return status(words + ': 멈춘 자리 바꾸기부터 · 이어서 또는 처음대로, 또는 지금대로 뒤에 새로');
+    // v0.25.2 (R2): one stopped swap at a time: a swap of any pair waits (its values from before would be lost)
+    if (p) return status(words + ': 멈춘 자리 바꾸기 ' + p.abs + '부터 · 그 Scene 판의 이어서·처음대로·지금대로');
     if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 그대로라 기기에서 바꿈 · 저장해야 기기에 남음')) return;
     sceneBatch(words, function (fs, c) {
       var x = sceneBy(n1, c), y = sceneBy(n2, c), out = [], i, ka, kb, va, vb, why;
       if (!x || !y) return { no: 'Scene 스위치가 바뀌어 바꾸지 않음' };
       why = cpWhy(fs, x, y) || cpWhy(fs, y, x);
       if (why) return { no: why };
+      // v0.25.2 (R1): what the swap starts from (this read: S.slots is its chain), kept with a stop (hold)
+      chk = { sl: [], base: c.base, pre: [[], []] };
+      for (i = 1; i <= 14; i++) {
+        chk.sl.push(swSl(S.slots[i - 1]));
+        chk.pre[0].push(presetOf(fs, n1, i));
+        chk.pre[1].push(presetOf(fs, n2, i));
+      }
       for (i = 0; i <= 14; i++) {
         ka = i < 14 ? 'Scene' + n1 + '_' + (i + c.base) + '_Mode' : 'SceneDoubleSwitch' + n1;
         kb = i < 14 ? 'Scene' + n2 + '_' + (i + c.base) + '_Mode' : 'SceneDoubleSwitch' + n2;
@@ -1909,18 +1944,20 @@
       hold(r.rk, r.items, !r.read);
       return r.read ? swLeft(swNot(r.items)) : ' · Scene 판의 자리 바꾸기 이어서 또는 처음대로';
     } });
-    function hold(rk, items, lost) { SW.pend = { rig: rk, n: [n1, n2], words: words, ab: a.label + ' ↔ ' + b.label, abs: a.short + ' ↔ ' + b.short, items: items, seen: false, lost: lost, fs: S.fs }; }
+    function hold(rk, items, lost) { SW.pend = { rig: rk, n: [n1, n2], words: words, ab: a.label + ' ↔ ' + b.label, abs: a.short + ' ↔ ' + b.short, items: items, seen: false, lost: lost, fs: S.fs, chk: chk }; }
   }
   // the rest of a stopped swap (back false: every key to its swapped value) or the pair as it was (back true: every key
   // to its value from before), from the FootSwitch read now: a key holding neither value was changed on the unit, and
-  // nothing is sent; done and read back as sent, the pair is free again
+  // nothing is sent; done and read back as sent, the pair is free again. v0.25.2 (R1): first the read is compared with
+  // what the swap started from (swChk: slots, slot numbering, preset recalls); a difference sends nothing and says it
   function swRest(back) {
     var p = swPend();
     if (!p || S.busy || !canWrite()) return;
     sceneBatch(p.words + (back ? ' · 처음대로' : ' · 이어서'), function (fs, c) {
-      var out = [], i, it, v, x = sceneBy(p.n[0], c), y = sceneBy(p.n[1], c);
+      var out = [], i, it, v, x = sceneBy(p.n[0], c), y = sceneBy(p.n[1], c), why;
       if (SW.pend !== p) return { no: '멈춘 자리 바꾸기가 없음' };
       if (!x || !y || x.two || y.two) return { no: 'Scene 스위치가 바뀌어 안 보냄 · 지금대로 뒤에 새로' };
+      if ((why = swChk(p, fs, c))) return { no: why };
       for (i = 0; i < p.items.length; i++) {
         it = p.items[i];
         v = fs[it.key];
@@ -1943,10 +1980,13 @@
     } });
   }
   // the box of a stopped swap in the sheet of either scene: the keys not at their swapped value yet (or 되읽기 못 함),
-  // 이어서, 처음대로, 지금대로
+  // 이어서, 처음대로, 지금대로. v0.25.2 (R1): a chain on screen that is not the one the swap started from says that
+  // 이어서·처음대로 will not send (the press is what refuses: swChk)
   function swBox(p, d) {
+    var k = p.chk, moved = false, i;
+    for (i = 0; k && Array.isArray(k.sl) && i < 14; i++) if (k.sl[i] !== swSl(S.slots[i])) moved = true;
     return '<div class="sec" data-swp><h3>자리 바꾸기 멈춤 <span>' + esc(sceneBy(p.n[0]) ? sceneBy(p.n[0]).short : '') + ' ↔ ' + esc(sceneBy(p.n[1]) ? sceneBy(p.n[1]).short : '') + '</span></h3>' +
-      '<p class="hint">' + esc(swWhere(p)) + '</p><div class="slots">' +
+      '<p class="hint">' + esc(swWhere(p)) + '</p>' + (moved ? '<p class="hint">칸의 블록이 바뀜 · 이어서·처음대로는 안 보냄 · 지금대로</p>' : '') + '<div class="slots">' +
       '<button type="button" data-a="swgo" data-can="edit"' + d + '>자리 바꾸기 이어서</button><button type="button" data-a="swback" data-can="edit"' + d + '>처음대로</button>' +
       '<button type="button" data-a="swkeep" data-can="edit"' + d + '>지금대로</button></div>' +
       '<p class="hint">이어서: 남은 키를 보내 마침 · 처음대로: 보낸 키를 원래 값으로 · 지금대로: 기기 값을 두고 처음 값을 잊음</p></div>';
@@ -1984,7 +2024,8 @@
       seg('rowall', same ? m : -1, [[1, '켬'], [2, '끔'], [0, '그대로']], true) + '</div>' + (two.length ? '<p class="hint">두 상태 Scene은 건너뜀: ' + two.join(', ') + '</p>' : '');
   };
   // the scene sheet: 켬·끔 복사 (another scene, 모든 Scene) and 자리 바꾸기; a scene that cannot take them has no button
-  // and says why
+  // and says why. v0.25.2 (R2): while a swap is stopped no sheet offers a swap: the pair's sheets have its box, any
+  // other scene's sheet says where it is (복사 and the cells stay)
   VIEW.sceneCopy = function (x) {
     var c = S.scn, cp = '', sw = '', no = [], n = 0, i, y, why, d = S.busy ? ' disabled' : '', p = swPend(), mate = 0;
     if (!canDo('edit') || !c || !c.ok || !x || x.two || c.list.length < 2) return '';
@@ -1996,14 +2037,15 @@
       if (why) { no.push(why); continue; }
       n++;
       cp += '<button type="button" data-a="sccopy" data-v="' + y.n + '" data-can="edit"' + d + ' aria-label="' + esc(x.label + ' → ' + y.label + ' 복사') + '">' + esc(y.label) + '</button>';
-      if (y.n !== mate) sw += '<button type="button" data-a="scswap" data-v="' + y.n + '" data-can="edit"' + d + ' aria-label="' + esc(x.label + ' ↔ ' + y.label + ' 자리 바꾸기') + '">' + esc(y.label) + '</button>';
+      if (!p) sw += '<button type="button" data-a="scswap" data-v="' + y.n + '" data-can="edit"' + d + ' aria-label="' + esc(x.label + ' ↔ ' + y.label + ' 자리 바꾸기') + '">' + esc(y.label) + '</button>';
     }
     if (n > 1) cp += '<button type="button" data-a="sccopy" data-v="all" data-can="edit"' + d + ' aria-label="' + esc(x.label + ' → 모든 Scene 복사') + '">모든 Scene</button>';
     no = no.length ? '<p class="hint">' + esc(no.join(' · ')) + '</p>' : '';
     return (mate ? swBox(p, d) : '') + '<div class="sec" data-copy><h3>켬·끔 복사 <span>' + x.short + ' → 받을 Scene</span></h3>' + (cp ? '<div class="slots">' + cp + '</div>' +
       '<p class="hint">받을 Scene의 켬·끔·그대로와 앰프 A/B를 덮어씀 · 이름(스위치 글자)·색·프리셋 불러오기는 그대로</p>' : '') + no + '</div>' +
       (sw ? '<div class="sec" data-swap><h3>자리 바꾸기 <span>' + x.short + ' ↔</span></h3><div class="slots">' + sw + '</div>' +
-        '<p class="hint">두 Scene의 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 기기에서</p></div>' : '');
+        '<p class="hint">두 Scene의 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 기기에서</p></div>' : '') +
+      (p && !mate ? '<div class="sec"><p class="hint" data-swhold>멈춘 자리 바꾸기 ' + esc(p.abs) + '부터 · 그 Scene 판에서 이어서·처음대로·지금대로</p></div>' : '');
   };
   // ---- [T1] end
 
