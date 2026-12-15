@@ -5545,6 +5545,51 @@ def dev_fire(st, n):
     fs["props"]["LastScene"] = n - 1
 
 
+def dev_rigset(st, *others, more=()):
+    """v0.26.0: several rigs on one mock device. /Evil/API/Rigs in the device's own shape (H-16) for st's rig, each other
+    state's rig and the names in `more`: RigNames/AllRigNames sorted case-insensitively, RigIds/AllRigIds uuids in that
+    order, colours, loadedID of st's rig, product. st["rigset"][name] keeps the saved chain, blocks and FootSwitch of st
+    and of each other state (a name in `more` has none: it opens as 14 empty slots without FootSwitch; one already there
+    is listed twice). mock_dev then opens a rig on loadRigConfirm and stores the live one on saveRig/saveRigAs. Returns st."""
+    types = st.get("types") or DEV_TYPES
+    assert all((o.get("types") or DEV_TYPES) == types for o in others), "dev_rigset: every state needs the same block list (types)"
+    own = [st] + list(others)
+    rig = st["rigs"]["loadedName"]
+    names = sorted([s["rigs"]["loadedName"] for s in own] + list(more), key=lambda x: x.lower())
+    assert len(set(s["rigs"]["loadedName"] for s in own)) == len(own), "dev_rigset: two states with one rig name"
+    ids = ["00000000-0000-4000-8000-%012d" % (i + 1) for i in range(len(names))]
+    st["rigset"] = {s["rigs"]["loadedName"]: dev_snap(s) for s in own}
+    st["rigs"] = {"AllRigColors": [2] * len(names), "AllRigIds": list(ids), "AllRigNames": list(names), "RigColors": [2] * len(names),
+                  "RigIds": list(ids), "RigNames": list(names), "dirty": st["rigs"].get("dirty", False), "loadedID": ids[names.index(rig)],
+                  "loadedName": rig, "product": "HG12"}
+    return st
+
+
+def dev_load(st, name):
+    """v0.26.0: the mock device opens rig `name` as it was saved (st["rigset"]; what was not saved is gone): chain, blocks
+    and FootSwitch copied in, loadedName and loadedID (from the list) follow, dirty off. A name without a stored rig
+    opens as 14 empty slots without FootSwitch."""
+    s = dev_snap(st["rigset"].get(name) or {"chain": [0] * 14, "objs": {}, "fs": None})
+    st["chain"], st["objs"] = s["chain"], s["objs"]
+    if s["fs"]:
+        st["fs"] = s["fs"]
+    else:
+        st.pop("fs", None)
+    r = st["rigs"]
+    names, ids = r.get("RigNames") or [], r.get("RigIds") or []
+    r["loadedName"] = name
+    if name in names and len(ids) == len(names):
+        r["loadedID"] = ids[names.index(name)]
+    r["dirty"] = False
+    return st
+
+
+def dev_snap(s):
+    """v0.26.0: a copy of a rig's chain, blocks and FootSwitch (dev_rigset, dev_load, a save on a mock with a rigset)."""
+    fs = s.get("fs")
+    return {"chain": list(s["chain"]), "objs": json.loads(json.dumps(s["objs"])), "fs": dict(fs, props=dict(fs["props"])) if fs else None}
+
+
 def mock_dev(ctx, st):
     """A stand-in for the Flex Prime's Remote API (S166 docs/api.md, MIT; Flex Prime 5.2): object-properties GET/PUT,
     object-meta GET, object-method POST, no auth, no CORS. It keeps state, so a value written is read back."""
@@ -5583,6 +5628,16 @@ def mock_dev(ctx, st):
                         return None
                     if obj in st.get("blank", {}):
                         return route.fulfill(status=200, content_type="application/json", body=st["blank"][obj])
+                # v0.26.0: a meta answer of the test's own for any object (st["meta"]); objects the mock does not
+                # otherwise have (st["extra"][obj] = {"meta", "props"}), read only: a write there is 405
+                if req.method == "GET" and kind == "meta" and obj in st.get("meta", {}):
+                    return js(st["meta"][obj])
+                if obj in st.get("extra", {}):
+                    if req.method != "GET":
+                        return js({"desc": "bad method"}, 405)
+                    if kind not in st["extra"][obj]:
+                        return js({"desc": "no object " + obj}, 404)
+                    return js(st["extra"][obj][kind])
                 if obj == "/Evil/Gui":
                     target = {"props": st["gui"], "meta": {"type": "object", "properties": {}}}
                 elif obj == "/Evil/API/Rigs":
@@ -5651,31 +5706,59 @@ def mock_dev(ctx, st):
                 if not st.get("stay"):
                     st["rigs"]["loadedName"] = name
                 st["rigs"]["dirty"] = False
+                if "rigset" in st:
+                    st["rigset"][name] = dev_snap(st)  # v0.26.0: the live rig is now saved under the new name
                 if st.get("on_save"):
                     st["on_save"](st)
                 return js({"methodReturnValue": True})
             if obj == "/Evil/API/Rigs" and meth == "saveRig":
                 st["rigs"]["dirty"] = False
+                if "rigset" in st:
+                    st["rigset"][st["rigs"]["loadedName"]] = dev_snap(st)  # v0.26.0: the live rig is now the saved one
                 # v0.24.1: what the device does right after a save (load another rig, change the id, fail the next read)
                 if st.get("on_save"):
                     st["on_save"](st)
                 return js({"methodReturnValue": True})
+            if obj == "/Evil/API/Rigs" and meth == "loadRigConfirm" and "rigset" in st:
+                # v0.26.0: one argument, the rig's id (RigIds) or, with st["load_form"] = "name", its name (RigNames); the
+                # docs do not give the form (H-45), anything else is 504. st["on_load"](st, name) says what the device
+                # opens (None: it keeps its rig); what was not saved is gone (dev_load)
+                r = st["rigs"]
+                names = r.get("RigNames") or []
+                pick = {"id": r.get("RigIds") or [], "name": names}.get(st.get("load_form", "id"), [])
+                if not isinstance(args, list) or len(args) != 1 or args[0] not in pick or len(pick) != len(names):
+                    return js({"desc": "bad arguments"}, 504)
+                name = names[pick.index(args[0])]
+                if st.get("on_load"):
+                    name = st["on_load"](st, name)
+                if name is not None:
+                    dev_load(st, name)
+                return js({"methodReturnValue": True})
             return js({"desc": "no method"}, 404)
+        if path.startswith("/api/v1/subtree/") and req.method == "GET" and path[len("/api/v1/subtree"):] in st.get("tree", {}):
+            # v0.26.0: GET /subtree (Core docs [S12]) for the paths the test gives (st["tree"]); any other is 404 as before
+            return js(st["tree"][path[len("/api/v1/subtree"):]])
         return js({"desc": "not found"}, 404)
 
     st["_handle"] = handle
     ctx.route(re.compile(r"^http://headrushflexprime\.local/"), handle)
 
 
-def remote_open(ctx, path="/api/v1", wait=True):
-    """Open a device page and run the remote file in it, as the Userscripts extension does."""
+def remote_open(ctx, path="/api/v1", wait=True, tab="edit"):
+    """Open a device page and run the remote file in it, as the Userscripts extension does. v0.26.0: the remote opens
+    on the tab 연주; tab (default 편집, where the grid and its sheets are) is tapped right after the script runs, None
+    stays on 연주. wait: slot 14 shown (편집) or, on another tab, there (the screen was read)."""
     page = ctx.new_page()
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(DEV + path)
     page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
-    if wait:
+    if tab:
+        rtab(page, tab)
+    if wait and tab == "edit":
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+    elif wait:
+        page.wait_for_selector("#frr [data-slot='14']", state="attached", timeout=5000)
     return page, errs
 
 
@@ -5712,8 +5795,9 @@ def rscene(page, n):
     """v0.25.0: a tap on the header of scene switch n after closing an open sheet (with more than three scenes the
     header shows one bank: its A/B button first)."""
     rclose(page)
-    if not page.locator("#frr [data-scene='%d']" % n).count() and page.locator("#frr [data-a='bank']").count():
-        page.locator("#frr [data-a='bank'][data-v='%s']" % ("A" if n <= 3 else "B")).click()
+    # v0.26.0 the 연주 pad has Bank A / B too (bankBtn); this is the grid's in its header row (#frr-sc)
+    if not page.locator("#frr [data-scene='%d']" % n).count() and page.locator("#frr-sc [data-a='bank']").count():
+        page.locator("#frr-sc [data-a='bank'][data-v='%s']" % ("A" if n <= 3 else "B")).click()
     page.locator("#frr [data-scene='%d']" % n).click()
 
 
@@ -5722,6 +5806,14 @@ def rmenu(page, a=None):
     rclose(page, "[data-a='menu']")
     if a:
         page.locator("#frr-pn [data-a='%s']" % a).click()
+
+
+def rtab(page, key="edit"):
+    """v0.26.0: a tap on the remote's bottom tab key (play 연주, edit 편집, rig Rig, dev 기기); it works while the panel
+    is hidden (over the official editor, before 리모컨) and does nothing where there are no tabs."""
+    l = page.locator("#frr-tabs [data-a='tab'][data-v='%s']" % key)
+    if l.count():
+        l.dispatch_event("click")
 
 
 # v0.25.0: a YOU-shaped rig (rigs/YOU.rigdesign.json: 11 blocks, Para EQ twice, slots 12~14 empty) on the mock device
@@ -5753,6 +5845,168 @@ def dev_you(rig="TST-YOU", names=None, **fs):
     a = dict(scenes={1: "CLEAN", 2: "DRIVE", 3: "LEAD"}, last=2, modes=YOU_MODES, dbl={1: 1, 2: 2, 3: 2})
     a.update(fs)
     return dev_fs(st, **a)
+
+
+def w44_mock(browser, kw):
+    """v0.26.0: the mock device holds several rigs (dev_rigset) and loads one by loadRigConfirm (the id, or the name with
+    load_form "name"; 504 for a wrong argument; on_load decides what opens), drops what was not saved, keeps what
+    saveRig/saveRigAs saved, and answers extra objects, replaced metas and subtree reads. Requests by fetch from a
+    device page, without the remote."""
+    st = dev_rigset(dev_you("YOU"), dev_you("TST-YOU", last=0), dev_you("LEMON", scenes={1: "INTRO", 2: "SOLO"}, last=1), more=["CLEAN-01"])
+    ids = ["00000000-0000-4000-8000-%012d" % i for i in range(1, 6)]
+    ret = {"methodReturnValue": True}
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(DEV + "/api/v1")
+
+    def rq(method, path, body=None, pg=None):
+        """One same-origin request as the remote sends it: [status, parsed JSON or None]."""
+        return (pg or page).evaluate("""async (a) => {
+          const o = {method: a[0]};
+          if (a[2] !== null) { o.body = a[2]; o.headers = {'Content-Type': 'application/json'}; }
+          const r = await fetch(a[1], o), t = await r.text();
+          let j = null; try { j = JSON.parse(t); } catch (e) {}
+          return [r.status, j]; }""", [method, path, None if body is None else json.dumps(body)])
+
+    def get(obj, kind="properties", pg=None):
+        return rq("GET", "/api/v1/object-%s%s" % (kind, obj), pg=pg)
+
+    def put(obj, vals):
+        return rq("PUT", "/api/v1/object-properties" + obj, vals)
+
+    def call(meth, args, pg=None):
+        return rq("POST", "/api/v1/object-method/Evil/API/Rigs/" + meth, {"arguments": args}, pg)
+
+    def rig():
+        r = get("/Evil/API/Rigs")[1] or {}
+        return (r.get("loadedName"), r.get("loadedID"), r.get("dirty"))
+
+    def val(obj, k):
+        return (get(obj)[1] or {}).get(k)
+
+    # the list in the device's own shape (H-16), sorted case-insensitively, ids in that order; CLEAN-01 has no stored rig
+    r = get("/Evil/API/Rigs")[1] or {}
+    ok(r.get("RigNames") == ["CLEAN-01", "LEMON", "TST-YOU", "YOU"] and r.get("AllRigNames") == r.get("RigNames")
+       and r.get("RigIds") == ids[:4] and r.get("AllRigIds") == ids[:4] and len(r.get("RigColors") or []) == 4 and len(r.get("AllRigColors") or []) == 4
+       and r["RigIds"][3] == r.get("loadedID") == "00000000-0000-4000-8000-000000000004" and r.get("loadedName") == "YOU" and r.get("dirty") is False
+       and r.get("product") == "HG12" and "rigNames" not in r and sorted(st.get("rigset") or {}) == ["LEMON", "TST-YOU", "YOU"],
+       "W44 mock dev_rigset: RigNames/RigIds in the device's shape, YOU loaded as ...0004, stored rigs LEMON, TST-YOU, YOU: %s" % r)
+    try:
+        dev_rigset(dev_you("YOU"), dev_state("LEMON"))
+        mixed = "accepted"
+    except AssertionError:
+        mixed = "refused"
+    ok(mixed == "refused", "W44 mock dev_rigset refuses states whose block lists differ (%s)" % mixed)
+    two = dev_rigset(dev_you("YOU"), more=["LEMON", "YOU"])["rigs"]
+    ok(two["RigNames"] == ["LEMON", "YOU", "YOU"] and two["loadedID"] == ids[1], "W44 mock dev_rigset: a name in more that is there already is listed twice: %s" % two["RigNames"])
+
+    # the default form is the id: a name or an id not in the list is 504 and nothing changes
+    a1 = call("loadRigConfirm", ["LEMON"])
+    a2 = call("loadRigConfirm", ["00000000-0000-4000-8000-000000000009"])
+    ok(a1 == [504, {"desc": "bad arguments"}] and a2[0] == 504 and rig() == ("YOU", ids[3], False),
+       "W44 mock loadRigConfirm by name with the id form, or an unknown id: 504 and YOU stays: %s %s" % (a1, a2))
+    a = call("loadRigConfirm", [ids[1]])
+    fs = get("/Evil/Engine/FootSwitch")[1] or {}
+    ok(a == [200, ret] and rig() == ("LEMON", ids[1], False) and fs.get("UserFootSwitchText1") == "INTRO" and fs.get("UserFootSwitchText2") == "SOLO"
+       and fs.get("ModeNew3") == 0 and fs.get("LastScene") == 1,
+       "W44 mock loadRigConfirm [LEMON's id] opens LEMON with its scenes (INTRO, SOLO, LastScene 1): %s %s %s" % (a, rig(), [fs.get(k) for k in ("UserFootSwitchText1", "LastScene")]))
+    st["load_form"] = "name"
+    a1 = call("loadRigConfirm", [ids[2]])
+    a2 = call("loadRigConfirm", ["TST-YOU"])
+    fs = get("/Evil/Engine/FootSwitch")[1] or {}
+    ok(a1[0] == 504 and a2 == [200, ret] and rig() == ("TST-YOU", ids[2], False) and fs.get("UserFootSwitchText1") == "CLEAN" and fs.get("LastScene") == 0,
+       "W44 mock load_form 'name': an id is 504, the name opens TST-YOU (LastScene 0): %s %s %s" % (a1, a2, rig()))
+    del st["load_form"]
+    a1 = call("loadRigConfirm", [])
+    a2 = call("loadRigConfirm", [ids[3], ids[1]])
+    ok(a1[0] == 504 and a2[0] == 504 and rig()[0] == "TST-YOU", "W44 mock loadRigConfirm with no argument or two: 504, TST-YOU stays: %s %s" % (a1, a2))
+    ok(dev_methods(st)[-3:] == [("loadRigConfirm", ["TST-YOU"]), ("loadRigConfirm", []), ("loadRigConfirm", [ids[3], ids[1]])],
+       "W44 mock every load request is in the log with its arguments: %s" % dev_methods(st)[-3:])
+
+    # what was not saved is dropped by a load; saveRig and saveRigAs keep the live rig under its name
+    call("loadRigConfirm", [ids[3]])
+    put("/Evil/Engine/Patch/Gray_Comp", {"Sustain": 0.9})
+    put("/Evil/Engine/FootSwitch", {"SceneActive1": True})
+    d1, l1 = rig()[2], val("/Evil/Engine/FootSwitch", "LastScene")
+    call("loadRigConfirm", [ids[1]])
+    call("loadRigConfirm", [ids[3]])
+    s1, l2 = val("/Evil/Engine/Patch/Gray_Comp", "Sustain"), val("/Evil/Engine/FootSwitch", "LastScene")
+    ok(d1 is True and l1 == 0 and s1 == 0.4 and l2 == 2 and rig() == ("YOU", ids[3], False),
+       "W44 mock unsaved Sustain 0.9 and the scene recalled are gone after LEMON and back to YOU: %s %s %s %s %s" % (d1, l1, s1, l2, rig()))
+    put("/Evil/Engine/Patch/Gray_Comp", {"Sustain": 0.9})
+    sv = call("saveRig", [])
+    call("loadRigConfirm", [ids[1]])
+    s_lemon = val("/Evil/Engine/Patch/Gray_Comp", "Sustain")
+    call("loadRigConfirm", [ids[3]])
+    s1 = val("/Evil/Engine/Patch/Gray_Comp", "Sustain")
+    ok(sv == [200, ret] and s_lemon == 0.4 and s1 == 0.9, "W44 mock saveRig keeps Sustain 0.9 on YOU only (LEMON %s, YOU %s)" % (s_lemon, s1))
+    put("/Evil/Engine/Patch/Gray_Comp", {"Sustain": 0.7})
+    sv = call("saveRigAs", ["TST-NEW", -1])
+    r = get("/Evil/API/Rigs")[1] or {}
+    call("loadRigConfirm", [ids[3]])
+    s1 = val("/Evil/Engine/Patch/Gray_Comp", "Sustain")
+    call("loadRigConfirm", [ids[4]])
+    s2, r2 = val("/Evil/Engine/Patch/Gray_Comp", "Sustain"), rig()
+    ok(sv == [200, ret] and r.get("loadedName") == "TST-NEW" and r.get("loadedID") == ids[4] and r.get("RigNames") == ["CLEAN-01", "LEMON", "TST-NEW", "TST-YOU", "YOU"]
+       and s1 == 0.9 and s2 == 0.7 and r2 == ("TST-NEW", ids[4], False),
+       "W44 mock saveRigAs TST-NEW keeps 0.7 there and YOU keeps 0.9: %s %s %s %s" % (r.get("RigNames"), s1, s2, r2))
+
+    # on_load decides what the device opens: None keeps the rig (and its unsaved value), a name opens that rig
+    call("loadRigConfirm", [ids[3]])
+    put("/Evil/Engine/Patch/Gray_Comp", {"Sustain": 0.5})
+    seen = []
+    st["on_load"] = lambda s, n: seen.append(n)
+    a = call("loadRigConfirm", [ids[1]])
+    ok(a == [200, ret] and seen == ["LEMON"] and rig() == ("YOU", ids[3], True) and val("/Evil/Engine/Patch/Gray_Comp", "Sustain") == 0.5,
+       "W44 mock on_load None: 200, the device keeps YOU and its unsaved value: %s %s %s" % (a, seen, rig()))
+    st["on_load"] = lambda s, n: "CLEAN-01"
+    a = call("loadRigConfirm", [ids[1]])
+    ch = get("/Evil/Engine/Patch/Chain")[1] or {}
+    f404, g404 = get("/Evil/Engine/FootSwitch")[0], get("/Evil/Engine/Patch/Gray_Comp")[0]
+    ok(a == [200, ret] and rig() == ("CLEAN-01", ids[0], False) and [ch.get("ModuleType%d" % i) for i in range(1, 15)] == [0] * 14 and f404 == 404 and g404 == 404,
+       "W44 mock on_load 'CLEAN-01': a rig without a stored state opens as 14 empty slots without FootSwitch: %s %s %s" % (rig(), f404, g404))
+    del st["on_load"]
+    a = call("loadRigConfirm", [ids[3]])
+    ch = get("/Evil/Engine/Patch/Chain")[1] or {}
+    fs = get("/Evil/Engine/FootSwitch")[1] or {}
+    ok(a == [200, ret] and [ch.get("ModuleType%d" % i) for i in range(1, 15)] == YOU_CHAIN and fs.get("UserFootSwitchText1") == "CLEAN" and fs.get("LastScene") == 2
+       and val("/Evil/Engine/Patch/Gray_Comp", "Sustain") == 0.9, "W44 mock YOU opens again with its chain, scenes and saved value")
+
+    # extra objects, replaced metas, subtree
+    tm = {"type": "object", "properties": {"Active": {"type": "boolean"}, "Reference": {"type": "number", "minimum": 430, "maximum": 450}}}
+    tp = {"Active": False, "Reference": 440}
+    st["extra"] = {"/Evil/Engine/Tuner": {"meta": tm, "props": dict(tp)}}
+    rm = {"type": "object", "properties": {"loadedName": {"type": "string"}}, "methods": {"loadRigConfirm": {"arguments": [{"type": "string"}]}}}
+    st["meta"] = {"/Evil/API/Rigs": rm}
+    tree = {"Rigs": {"RigNames": ["x"], "loadedName": "YOU"}, "Count": 2}
+    st["tree"] = {"/Evil/API": tree}
+    m, p, w = get("/Evil/Engine/Tuner", "meta"), get("/Evil/Engine/Tuner"), put("/Evil/Engine/Tuner", {"Active": True})
+    ok(m == [200, tm] and p == [200, tp] and w[0] == 405 and get("/Evil/Engine/Tuner") == [200, tp] and rig()[2] is False,
+       "W44 mock an extra object answers its meta and values, a write is 405 and changes nothing: %s %s %s" % (m[0], p, w))
+    m, p, g = get("/Evil/API/Rigs", "meta"), get("/Evil/API/Rigs"), get("/Evil/Gui", "meta")
+    ok(m == [200, rm] and (p[1] or {}).get("loadedName") == "YOU" and g == [200, {"type": "object", "properties": {}}] and get("/Evil/Engine/Looper", "meta")[0] == 404,
+       "W44 mock st['meta'] replaces the Rigs meta only (values as before, Gui meta as before, Looper 404): %s %s" % (m, g))
+    n0 = len(st["log"])
+    t1, t2 = rq("GET", "/api/v1/subtree/Evil/API"), rq("GET", "/api/v1/subtree/Evil/Gui")
+    ok(t1 == [200, tree] and t2[0] == 404 and [x[:2] for x in st["log"][n0:]] == [("GET", "/api/v1/subtree/Evil/API"), ("GET", "/api/v1/subtree/Evil/Gui")],
+       "W44 mock subtree: /Evil/API answers st['tree'], /Evil/Gui 404: %s %s" % (t1[0], t2[0]))
+    ok(not errs, "W44 mock page errors: %s" % errs[:3])
+    ctx.close()
+
+    # a state without rigset, extra, meta or tree answers as before
+    st2 = dev_you("YOU")
+    ctx2 = browser.new_context(**kw)
+    mock_dev(ctx2, st2)
+    page2 = ctx2.new_page()
+    page2.goto(DEV + "/api/v1")
+    a = call("loadRigConfirm", [ids[3]], page2)
+    ok(a == [404, {"desc": "no method"}] and get("/Evil/Engine/Tuner", "meta", page2)[0] == 404 and get("/Evil/API/Rigs", "meta", page2) == [200, {"type": "object", "properties": {}}]
+       and rq("GET", "/api/v1/subtree/Evil/API", pg=page2) == [404, {"desc": "not found"}] and st2["rigs"]["loadedName"] == "YOU" and "rigset" not in st2,
+       "W44 mock without rigset: loadRigConfirm 404 'no method', no Tuner, the old Rigs meta, subtree 404: %s" % a)
+    ctx2.close()
 
 
 def w36_write(browser, kw):
@@ -6036,7 +6290,7 @@ def w36_web(browser, kw):
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(DEV + "/")
     page.evaluate(up.unquote(short[11:]))
-    page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+    page.wait_for_selector("#frr [data-slot='14']", state="attached", timeout=5000)  # v0.26.0 the first tab is 연주; the grid is read, on 편집
     ok(page.locator("#frr").is_visible() and not page.locator("#frr-open").is_visible(), "W36 the bookmark opens the panel over the editor")
     rmenu(page, "close")
     page.evaluate(up.unquote(short[11:]))
@@ -6698,6 +6952,7 @@ def w36_dev(browser, kw):
     ok(resp.status == 404 and '"Not found"' in page.inner_text("body"),
        "W36 the mock answers /api/v1 with the device's 404 JSON: %s" % resp.status)
     page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+    rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
     page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
     ok("Hot Fuzz Pie" in page.locator("#frr-st").inner_text(), "W36 the remote reads the rig on the 404 page")
     rslot(page, 2)
@@ -6899,7 +7154,8 @@ def w38_write(browser, kw):
     st = scene_state()
     ctx, page, errs = scene_open(browser, kw, st)
     r = page.evaluate("() => Promise.all([window.__flexrigRemote.api.fs({SceneActive1: true}), window.__flexrigRemote.api.fs({Scene1_2_Mode: 2})].map(p => p.then(() => 'sent', e => e.message)))")
-    ok(r == ["lock", "lock"] and not fs_puts(st), "W38 song rig: scene writes are locked (%r)" % r)
+    # v0.26.0 scene recall is a play action, allowed on a song rig (user decision C)
+    ok(r == ["sent", "lock"] and fs_puts(st) == [{"SceneActive1": True}], "W38 song rig: SceneActive1 goes out (Scene 부르기), a slot state is locked (%r, %r)" % (r, fs_puts(st)))
     ctx.close()
 
 
@@ -8436,6 +8692,7 @@ def w41_remote(browser, kw):
         page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         try:
             page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
             page.wait_for_timeout(150)
@@ -8632,10 +8889,11 @@ def w41_remote(browser, kw):
     ctx, page, errs, out = opened(st)
     hs = lambda: page.evaluate("() => Array.from(%s.querySelectorAll('#frr-sc [data-scene]')).map(b => +b.getAttribute('data-scene'))" % SH)
     h1 = hs()
-    banks = page.locator("#frr [data-a='bank']").count()
-    pressed = page.locator("#frr [data-a='bank'][aria-pressed='true']").first.inner_text() if banks else None
+    # v0.26.0 the 연주 pad has Bank A / B too (bankBtn); this is the grid's in its header row (#frr-sc)
+    banks = page.locator("#frr-sc [data-a='bank']").count()
+    pressed = page.locator("#frr-sc [data-a='bank'][aria-pressed='true']").first.inner_text() if banks else None
     if banks:
-        page.locator("#frr [data-a='bank'][data-v='A']").click()
+        page.locator("#frr-sc [data-a='bank'][data-v='A']").click()
         page.wait_for_timeout(150)
     h2 = hs()
     cols = page.evaluate("() => { const r = %s.querySelector('#frr-ch .r'); return r ? r.querySelectorAll('.c').length : null; }" % SH)
@@ -8686,6 +8944,185 @@ def w41_remote(browser, kw):
     ctx.close()
     bad = [BAN.findall(x) for x in seen if BAN.search(x)]
     ok(not bad, "W41 layout no banned word or em dash on the remote (%r)" % bad[:3])
+
+
+def w44_tabs(browser, kw):
+    """v0.26.0 tabs (plan v0.26.0 A, B.0 and tabs): the remote has four bottom tabs 연주 · 편집 · Rig · 기기 and opens on
+    연주; the grid and its sheets are on 편집 as before (블록 넣기, 저장, 복사본 만들기 and the lock box there only),
+    다시 읽기 and 메뉴 on every tab; a tab tap closes an open sheet, scrolls to the top and sends nothing; a read keeps
+    the tab; tabs 44 x 44, nothing sideways at 320, 375 and 390 px, the dock on 연주 within 170 px; the hooks of wave 2
+    stay shut without their owners (canDo play / load, loadRigConfirm), api.tree is one GET of subtree and takes only
+    /Evil/ paths; over the official editor the 리모컨 button opens 연주."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    KEYS = ["play", "edit", "rig", "dev"]
+
+    def until(page, fn, n=100):
+        for _ in range(n):
+            if fn():
+                return True
+            page.wait_for_timeout(50)
+        return bool(fn())
+
+    def quiet(page, st, ms=400):
+        # the request log stays the same for ms
+        for _ in range(60):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def opened(st, size=None, path="/api/v1"):
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx, path, tab=None)
+        quiet(page, st)
+        return ctx, page, errs
+
+    def tabs(page):
+        return page.evaluate("""() => { const r = %s; return r ? Array.from(r.querySelectorAll('#frr-tabs [data-a=tab]')).map(b =>
+          [b.textContent.trim(), b.getAttribute('aria-selected'), b.getAttribute('data-v'), b.getAttribute('aria-controls'), b.getAttribute('role')]) : []; }""" % SH)
+
+    def dtab(page):
+        return page.evaluate("() => { const f = %s.getElementById('frr'); return f && f.getAttribute('data-tab'); }" % SH)
+
+    def acts(page):
+        return page.evaluate("() => Array.from(%s.querySelectorAll('.acts button')).filter(b => b.getBoundingClientRect().height > 0).map(b => b.textContent.trim())" % SH)
+
+    def tap(page, key):
+        l = page.locator("#frr-tabs [data-a='tab'][data-v='%s']" % key)
+        if l.count():
+            l.click()
+            page.wait_for_timeout(100)
+        return l.count()
+
+    shown = lambda page, sel: page.locator("#frr " + sel).count() > 0 and page.locator("#frr " + sel).first.is_visible()
+
+    # a) the first tab is 연주: four tabs, only 연주 selected, the grid there but not shown, 다시 읽기 alone in the bar
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    t = tabs(page)
+    ok(dtab(page) == "play" and [x[0] for x in t] == ["연주", "편집", "Rig", "기기"] and [x[1] for x in t] == ["true", "false", "false", "false"],
+       "W44 tabs a) the remote opens on 연주: data-tab %r, tabs %r" % (dtab(page), t))
+    panes = page.evaluate("() => ['play', 'edit', 'rig', 'dev'].map(k => { const p = %s.getElementById('frr-t-' + k); return p ? [p.getAttribute('role'), p.hidden] : null; })" % SH)
+    ok([x[2] for x in t] == KEYS and [x[3] for x in t] == ["frr-t-" + k for k in KEYS] and all(x[4] == "tab" for x in t)
+       and panes == [["tabpanel", False], ["tabpanel", True], ["tabpanel", True], ["tabpanel", True]],
+       "W44 tabs a) each tab controls its pane; only the 연주 pane shows (%r, %r)" % (t, panes))
+    s14 = page.locator("#frr [data-slot='14']")
+    ok(s14.count() == 1 and not s14.is_visible() and acts(page) == ["다시 읽기"] and shown(page, "[data-a='menu']"),
+       "W44 tabs a) on 연주 the grid is there and not shown, the bar shows 다시 읽기 only, 메뉴 in the header (%r)" % acts(page))
+    ok(not errs, "W44 tabs a) no page errors: %s" % errs[:3])
+
+    # b) 편집: the grid as before, 블록 넣기 and 저장 in the bar
+    tap(page, "edit")
+    ok(dtab(page) == "edit" and s14.is_visible() and acts(page) == ["다시 읽기", "블록 넣기", "저장"] and [x[1] for x in tabs(page)] == ["false", "true", "false", "false"],
+       "W44 tabs b) 편집 on TST-YOU: the grid shows, 다시 읽기 · 블록 넣기 · 저장 (%r, %r)" % (dtab(page), acts(page)))
+
+    # c) a sheet open, a tab tap closes it first and scrolls to the top
+    rslot(page, 5)
+    try:
+        page.wait_for_selector("#frr-pn [data-k]", timeout=5000)
+    except Exception:
+        pass
+    sh1 = page.locator("#frr-sh").is_visible()
+    page.evaluate("() => { const s = %s.querySelector('.scr'); if (s) s.scrollTop = 120; }" % SH)
+    n0 = len(st["log"])
+    tap(page, "rig")
+    top = page.evaluate("() => { const s = %s.querySelector('.scr'); return s ? s.scrollTop : null; }" % SH)
+    ok(sh1 and not page.locator("#frr-sh").is_visible() and dtab(page) == "rig" and top == 0 and not s14.is_visible(),
+       "W44 tabs c) slot 5's sheet open, Rig: the sheet closes, data-tab %r, scrolled to the top (%r)" % (dtab(page), top))
+    tap(page, "edit")
+    ok(dtab(page) == "edit" and s14.is_visible() and not page.locator("#frr-sh").is_visible(),
+       "W44 tabs c) back on 편집: the grid shows, no sheet")
+
+    # d) 다시 읽기 on Rig keeps the tab
+    tap(page, "rig")
+    n1 = len(st["log"])
+    if shown(page, "[data-a='reload']"):
+        page.locator("#frr [data-a='reload']").click()
+    until(page, lambda: len(st["log"]) > n1 + 2)
+    quiet(page, st)
+    ok(len(st["log"]) > n1 + 2 and dtab(page) == "rig" and [x[1] for x in tabs(page)] == ["false", "false", "true", "false"] and not s14.is_visible(),
+       "W44 tabs d) 다시 읽기 on Rig reads the device (%d requests) and stays on Rig (%r)" % (len(st["log"]) - n1, dtab(page)))
+
+    # e) tab taps send nothing
+    n2 = len(st["log"])
+    for k in ("play", "edit", "rig", "dev"):
+        tap(page, k)
+    page.wait_for_timeout(400)
+    ok(len(st["log"]) == n2 and dtab(page) == "dev" and len(st["log"]) > n0, "W44 tabs e) four tab taps send no request (%r)" % st["log"][n2:][:3])
+    ok(not errs, "W44 tabs a~e) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # a) b) a song rig: no lock box on 연주; on 편집 복사본 만들기 and the lock box
+    st = dev_you(rig="YOU")
+    ctx, page, errs = opened(st)
+    ok(dtab(page) == "play" and not shown(page, "#frr-lk") and acts(page) == ["다시 읽기"],
+       "W44 tabs a) song rig on 연주: no lock box, 다시 읽기 only (%r)" % acts(page))
+    tap(page, "edit")
+    ok(shown(page, "#frr-lk") and acts(page) == ["다시 읽기", "블록 넣기", "복사본 만들기"] and page.locator("#frr [data-slot='14']").is_visible(),
+       "W44 tabs b) song rig on 편집: the lock box, 다시 읽기 · 블록 넣기 · 복사본 만들기 (%r)" % acts(page))
+    ok(not errs, "W44 tabs song rig: no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # f) sizes: tabs 44 x 44, nothing sideways on any tab, the tab bar on screen, the dock on 연주 within 170 px
+    MEASURE = """() => { const r = %s, f = r && r.getElementById('frr'), nav = r && r.getElementById('frr-tabs'), d = r && r.querySelector('.dock');
+      if (!f || !nav) return null;
+      const b = Array.from(nav.querySelectorAll('[data-a=tab]')).map(e => { const x = e.getBoundingClientRect(); return [Math.round(x.width), Math.round(x.height)]; });
+      const n = nav.getBoundingClientRect(), m = r.querySelector("[data-a='menu']").getBoundingClientRect(), q = r.querySelector("[data-a='reload']").getBoundingClientRect();
+      return { tabs: b, wide: [document.documentElement.scrollWidth, innerWidth, f.scrollWidth, f.clientWidth], bottom: Math.round(n.bottom), vh: innerHeight,
+        dock: Math.round(d.getBoundingClientRect().height), menu: m.height > 0, reload: q.height > 0 }; }""" % SH
+    for size in ((320, 568), (375, 667), (390, 844)):
+        w = "%dx%d" % size
+        st = dev_you()
+        ctx, page, errs = opened(st, size)
+        for k in KEYS:
+            tap(page, k)
+            o = page.evaluate(MEASURE)
+            ok(o is not None and dtab(page) == k and all(a >= 44 and b >= 44 for a, b in o["tabs"]) and len(o["tabs"]) == 4
+               and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3] and o["bottom"] <= o["vh"] and o["menu"] and o["reload"],
+               "W44 tabs f) %s %s: tabs %r, nothing sideways %r, tab bar bottom %r <= %r, 메뉴 and 다시 읽기 shown" % (w, k, o and o["tabs"], o and o["wide"], o and o["bottom"], o and o["vh"]))
+            if k == "play":
+                ok(o is not None and o["dock"] <= 170, "W44 tabs f) %s 연주: the dock %r px <= 170" % (w, o and o["dock"]))
+        ok(not errs, "W44 tabs f) %s no page errors: %s" % (w, errs[:3]))
+        ctx.close()
+
+    # g) the hooks of wave 2 are shut without their owners (TST-YOU); api.tree is one GET of subtree
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    # an action whose section is not in yet (no CAN.<a> in the file) is off; with it, its own test says when it is on
+    src = open(REMOTE_FILE, encoding="utf-8").read()
+    own = [bool(re.search(r"\bCAN\.%s\s*=" % a, src)) for a in ("play", "load")]
+    can = page.evaluate("() => [window.__flexrigRemote.canDo('play'), window.__flexrigRemote.canDo('load'), window.__flexrigRemote.canDo('edit')]")
+    n0 = len(st["log"])
+    call = page.evaluate("""() => window.__flexrigRemote.api.call('/Evil/API/Rigs', 'loadRigConfirm', ['x']).then(() => 'sent', e => 'no ' + e.message)""")
+    page.wait_for_timeout(300)
+    ok(all(o or c is False for o, c in zip(own, can)) and can[2] is True and call == "no lock" and len(st["log"]) == n0,
+       "W44 tabs g) canDo play / load false without their section (in: %r), loadRigConfirm with an argument no press prepared refused as lock, no request (%r, %r, %r)" % (own, can, call, st["log"][n0:]))
+    tree = page.evaluate("""() => { const a = window.__flexrigRemote.api; if (!a.tree) return ['none'];
+      const t = p => a.tree(p).then(() => 'got', e => 'no ' + (e.status === -1 ? e.message : e.status)); return Promise.all([t('/Evil/API'), t('/x'), t('/Evil/../x')]); }""")
+    page.wait_for_timeout(300)
+    got = st["log"][n0:]
+    ok(tree[1:] == ["no path", "no path"] and got == [("GET", "/api/v1/subtree/Evil/API", None)],
+       "W44 tabs g) api.tree('/Evil/API') is one GET /api/v1/subtree/Evil/API; '/x' and '/Evil/../x' refused with no request (%r, %r)" % (tree, got))
+    ok(not errs, "W44 tabs g) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # h) over the official editor the 리모컨 button opens the panel on 연주
+    st = dev_you()
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx, "/", wait=False, tab=None)
+    page.wait_for_selector("#frr-open", timeout=5000)
+    page.locator("#frr-open").click()
+    page.wait_for_selector("#frr [data-slot='14']", state="attached", timeout=5000)
+    ok(page.locator("#frr").is_visible() and dtab(page) == "play" and [x[1] for x in tabs(page)] == ["true", "false", "false", "false"]
+       and not page.locator("#frr [data-slot='14']").is_visible(),
+       "W44 tabs h) on the official editor 리모컨 opens the panel on 연주 (%r)" % dtab(page))
+    ok(not errs, "W44 tabs h) no page errors: %s" % errs[:3])
+    ctx.close()
 
 
 def w41_t1(browser, kw):
@@ -8920,8 +9357,9 @@ def w41_t1(browser, kw):
     last = done(page, st, ctx, "맞음")
     ok(fs_puts(st) == [{"Scene%d_6_Mode" % n: 1} for n in range(1, 6)] and "5개 가운데 5개 맞음" in last,
        "W41 unify five scenes, B1 7 Volume 그대로 -> 켬 from bank B: all five scenes, one key each (%r, %r)" % (fs_puts(st), last))
-    if page.locator("#frr [data-a='bank'][data-v='A']").count():
-        page.locator("#frr [data-a='bank'][data-v='A']").click()
+    # v0.26.0 the 연주 pad has Bank A / B too (bankBtn); this is the grid's in its header row (#frr-sc)
+    if page.locator("#frr-sc [data-a='bank'][data-v='A']").count():
+        page.locator("#frr-sc [data-a='bank'][data-v='A']").click()
         page.wait_for_timeout(100)
     ok([cell(page, "%d:7" % n) for n in (1, 2, 3)] == ["켬"] * 3, "W41 unify five scenes: bank A reads 켬 too (%r)" % [cell(page, "%d:7" % n) for n in (1, 2, 3)])
     ok(not errs, "W41 unify five scenes page errors: %s" % errs[:3])
@@ -9699,6 +10137,7 @@ def w41_t2(browser, kw):
         page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         try:
             page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         except Exception:
@@ -10004,6 +10443,7 @@ def w42_gain(browser, kw):
         page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         try:
             page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         except Exception:
@@ -10241,6 +10681,7 @@ def w43_gain(browser, kw):
         page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         try:
             page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         except Exception:
@@ -10336,6 +10777,293 @@ def w43_gain(browser, kw):
     ok(seen and not bad, "W43 gain no banned word or em dash in the knob lines (%r)" % bad[:3])
 
 
+def w44_play(browser, kw):
+    """v0.26.0 play (plan v0.26.0 A, B.0 and play): the 연주 tab shows the scene now and, at the bottom of the pane for
+    the thumb, one large button per scene of the bank shown (the scene now by its 지금 tag, aria-current and a border),
+    Bank A / B with more than three scenes (no request) and nothing that edits. A tap recalls the scene on any rig (user
+    decision C): Chain and FootSwitch read, then the rig, one PUT FootSwitch {SceneActive<n>: true}, the FootSwitch read
+    back (4 GET, 1 PUT, 0 POST); a song rig still refuses every other write. Nothing goes out for a two-state scene, after
+    the device changed rig, after a failed rig read, or on a second tap while the first is on the way. Buttons at least
+    88 x 44 px at 320, 375 and 390 px, nothing sideways, the pad within 40 px of the dock at 390 x 844."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    P = "/api/v1/object-properties"
+    RIGS, CH = P + "/Evil/API/Rigs", P + "/Evil/Engine/Patch/Chain"
+    PAD = "#frr-pl-sc [data-a='plfire']"
+    seen = []
+
+    def until(page, fn, n=100):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=400):
+        # the request log stays the same for ms
+        for _ in range(60):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def opened(st, size=None, hook=None):
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+        if hook:
+            # registered after the mock, so it sees every request first (Playwright runs the last route first)
+            ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        page, errs = remote_open(ctx, tab=None)
+        quiet(page, st)
+        return ctx, page, errs
+
+    def pad(page):
+        """the cells of the pad: [tag, short + ' ' + name + 지금 tag, data-v, aria-current, disabled, aria-label]"""
+        return page.evaluate("""() => { const r = %s, p = r && r.getElementById('frr-pl-sc'); if (!p) return [];
+          const t = (e, s) => { const x = e.querySelector(':scope > ' + s); return x ? x.textContent.trim() : ''; };
+          return Array.from(p.querySelectorAll('.pad > *')).map(e => [e.tagName, t(e, 'b') + ' ' + t(e, 'span') + t(e, 'em'), e.getAttribute('data-v'),
+            e.getAttribute('aria-current'), e.disabled === true, e.getAttribute('aria-label')]); }""" % SH)
+
+    def sc_text(page):
+        t = page.evaluate("() => { const p = %s.getElementById('frr-pl-sc'); return p ? p.textContent.replace(/\\s+/g, ' ').trim() : ''; }" % SH)
+        seen.append(t)
+        return t
+
+    def stx(page):
+        t = page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+        seen.append(t)
+        return t
+
+    def pnow(page):
+        # the line above the pad: '지금' and the scene now
+        return page.evaluate("() => { const p = %s.querySelector('#frr-pl-sc .plnow'); return p ? [p.querySelector('em').textContent, p.querySelector('b').textContent] : null; }" % SH)
+
+    def tap(page, n):
+        b = page.locator("%s[data-v='%d']" % (PAD, n))
+        if b.count():
+            try:
+                b.first.click(timeout=2000)
+            except Exception:
+                pass
+        return b.count()
+
+    def since(st, n0):
+        return st["log"][n0:]
+
+    def props(log):
+        return [x for x in log if x[1].startswith(P + "/")]
+
+    def fsput(log):
+        return [json.loads(x[2] or "{}") for x in log if x[0] == "PUT" and x[1] == FS_URL]
+
+    def count(log):
+        return [len([x for x in log if x[0] == m]) for m in ("GET", "PUT", "POST")]
+
+    def recalled(page, st, n0):
+        until(page, lambda: fsput(since(st, n0)) and " 부름" in stx(page) and "부르는 중" not in stx(page), 120)
+        quiet(page, st)
+
+    def shape(log):
+        """the recall as the plan has it: Chain and FootSwitch (either order), the rig, the PUT, the FootSwitch again"""
+        p = props(log)
+        return (len(p) == 5 and sorted(x[:2] for x in p[:2]) == sorted([("GET", CH), ("GET", FS_URL)]) and p[2][:2] == ("GET", RIGS)
+                and p[3][:2] == ("PUT", FS_URL) and p[4][:2] == ("GET", FS_URL))
+
+    def others(log):
+        # what else may go out after a recall: T2's Scene 음량 bar of the 편집 tab (drawn with the screen, hidden on 연주)
+        # reads the meta of the new scene's block once per read of the screen; nothing else
+        return [x for x in log if not x[1].startswith(P + "/") and not (x[0] == "GET" and x[1].startswith("/api/v1/object-meta/Evil/Engine/Patch/"))]
+
+    # ------------------------------------------------------------ a) a song rig on 연주: the scene now and three buttons
+    st = dev_you("YOU")
+    ctx, page, errs = opened(st)
+    cells = pad(page)
+    ok(page.locator(PAD).count() == 3 and [c[1] for c in cells] == ["A1 CLEAN", "A2 DRIVE", "A3 LEAD지금"] and [c[0] for c in cells] == ["BUTTON"] * 3
+       and [c[3] for c in cells] == [None, None, "true"] and [c[2] for c in cells] == ["1", "2", "3"] and not any(c[4] for c in cells),
+       "W44 play a) YOU on 연주: three scene buttons A1 CLEAN, A2 DRIVE, A3 LEAD 지금 (aria-current), all on (%r)" % cells)
+    t = sc_text(page)
+    ok(page.locator("#frr-chip").inner_text().strip() == "곡 Rig · 읽기만" and pnow(page) == ["지금", "A3 LEAD"] and "연주 탭: 부르기만 · 값과 블록은 편집 탭" in t
+       and [c[5] for c in cells] == ["Scene A1 CLEAN 부르기", "Scene A2 DRIVE 부르기", "Scene A3 LEAD 부르기 (지금 Scene)"],
+       "W44 play a) chip 곡 Rig · 읽기만, '지금 A3 LEAD' above the pad, the hint, the labels (%r, %r)" % (t, [c[5] for c in cells]))
+
+    # b) a tap on A1 recalls it on the song rig: 4 GET, 1 PUT, 0 POST
+    n0 = len(st["log"])
+    tap(page, 1)
+    recalled(page, st, n0)
+    log = since(st, n0)
+    cells = pad(page)
+    ok(shape(log) and fsput(log) == [{"SceneActive1": True}] and count(props(log)) == [4, 1, 0] and not others(log),
+       "W44 play b) A1 on a song rig: GET Chain + FootSwitch, GET Rigs, PUT FootSwitch {SceneActive1: true}, GET FootSwitch (%r; T2 meta reads %d)"
+       % ([(x[0], x[1].rsplit("/", 1)[-1], x[2]) for x in log], len(log) - len(props(log))))
+    ok(st["fs"]["props"]["LastScene"] == 0 and [c[3] for c in cells] == ["true", None, None] and cells and cells[0][1] == "A1 CLEAN지금"
+       and "A1 CLEAN 부름" in stx(page) and "A1 CLEAN 부름" in page.locator("#frr-last").inner_text() and pnow(page) == ["지금", "A1 CLEAN"],
+       "W44 play b) the device is on A1, A1 is 지금 on the pad, the line says A1 CLEAN 부름 (%r, %r)" % (cells, stx(page)))
+
+    # c) still a song rig: every other write is refused with no request
+    n0 = len(st["log"])
+    r = page.evaluate("""() => { const a = window.__flexrigRemote.api, t = p => p.then(() => 'sent', e => e.message);
+      return Promise.all([t(a.put('/Evil/Engine/Patch/Gray_Comp', {Sustain: 1})), t(a.fs({Scene1_0_Mode: 2})), t(a.fs({SceneDoubleSwitch1: 1})),
+        t(a.fs({SceneActive1: false})), t(a.call('/Evil/API/Rigs', 'saveRig', []))]); }""")
+    page.wait_for_timeout(300)
+    ok(r == ["lock", "lock", "lock", "path", "lock"] and not since(st, n0) and page.locator("#frr-chip").inner_text().strip() == "곡 Rig · 읽기만",
+       "W44 play c) after a recall the song rig still refuses a block value, a slot state, the amp side, SceneActive false and saveRig, no request (%r, %r)" % (r, since(st, n0)))
+    ok(not errs, "W44 play a~c) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # d) a two-state scene is not a button and is not recalled through the API either
+    st = dev_you("YOU", two=(2,))
+    ctx, page, errs = opened(st)
+    cells = pad(page)
+    n0 = len(st["log"])
+    r = page.evaluate("() => window.__flexrigRemote.api.fs({SceneActive2: true}).then(() => 'sent', e => e.message)")
+    page.wait_for_timeout(300)
+    ok(len(cells) == 3 and cells[1][0] == "SPAN" and cells[1][1] == "A2 두 상태 · 기기에서" and cells[1][2] is None and page.locator(PAD).count() == 2
+       and r == "path" and not since(st, n0),
+       "W44 play d) two-state A2: a cell that says 두 상태 · 기기에서, no button; api.fs SceneActive2 refused, no request (%r, %r)" % (cells, r))
+    ok(not errs, "W44 play d) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # e) six scenes: Bank A / B, the bank of the scene now first; a bank tap sends nothing
+    st = dev_you("YOU", scenes={1: "CLEAN", 2: "DRIVE", 3: "LEAD", 4: "SOLO", 5: "AMB", 6: "DRY"}, last=4)
+    ctx, page, errs = opened(st)
+    cells = pad(page)
+    bank = page.evaluate("() => Array.from(%s.querySelectorAll(\"#frr-pl-sc [data-a='bank']\")).map(b => [b.textContent.trim(), b.getAttribute('aria-pressed')])" % SH)
+    ok(bank == [["A", "false"], ["B", "true"]] and [c[1] for c in cells] == ["B1 SOLO", "B2 AMB지금", "B3 DRY"] and [c[2] for c in cells] == ["4", "5", "6"],
+       "W44 play e) six scenes: Bank A / B with B pressed, the pad shows B1~B3, B2 지금 (%r, %r)" % (bank, cells))
+    n0 = len(st["log"])
+    b = page.locator("#frr-pl-sc [data-a='bank'][data-v='A']")
+    if b.count():
+        b.click()
+    page.wait_for_timeout(400)
+    cells = pad(page)
+    ok([c[1] for c in cells] == ["A1 CLEAN", "A2 DRIVE", "A3 LEAD"] and [c[3] for c in cells] == [None, None, None] and not since(st, n0),
+       "W44 play e) Bank A: the pad shows A1~A3, no request (%r, %r)" % (cells, since(st, n0)))
+    ok(not errs, "W44 play e) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # f) the device changed rig before the tap: nothing sent, the screen is read again
+    st = dev_you("YOU")
+    ctx, page, errs = opened(st)
+    st["rigs"]["loadedName"] = "CLEAN-01"
+    n0 = len(st["log"])
+    tap(page, 1)
+    until(page, lambda: "기기의 Rig가 바뀜" in stx(page), 120)
+    quiet(page, st)
+    log = since(st, n0)
+    ok(not fsput(log) and count(log)[1:] == [0, 0] and "기기의 Rig가 바뀜" in stx(page) and props(log)[:3] and props(log)[2][:2] == ("GET", RIGS),
+       "W44 play f) another rig on the device: the reads, no PUT, '기기의 Rig가 바뀜' (%r, %r)" % ([(x[0], x[1].rsplit("/", 1)[-1]) for x in log], stx(page)))
+    ok(not errs, "W44 play f) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # g) the rig read before the PUT fails: nothing sent, every scene button off until the screen is read again
+    st = dev_you("YOU")
+    ctx, page, errs = opened(st)
+    st["fail_get"] = "/Evil/API/Rigs"
+    n0 = len(st["log"])
+    tap(page, 1)
+    until(page, lambda: "부르는 중" not in stx(page) and len(since(st, n0)) >= 3, 120)
+    quiet(page, st)
+    cells = pad(page)
+    ok(not fsput(since(st, n0)) and len(cells) == 3 and all(c[4] for c in cells) and page.locator("#frr-chip").inner_text().strip() == "멈춤 · 다시 읽기",
+       "W44 play g) the rig read fails: no PUT, all three buttons off, chip 멈춤 (%r, %r)" % (cells, stx(page)))
+    st["fail_get"] = None
+    page.locator("#frr [data-a='reload']").click()
+    until(page, lambda: not any(c[4] for c in pad(page)) and len(pad(page)) == 3, 120)
+    ok(len(pad(page)) == 3 and not any(c[4] for c in pad(page)), "W44 play g) after 다시 읽기 the buttons are on again (%r)" % pad(page))
+    ok(not errs, "W44 play g) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # h) no scene switch; no FootSwitch at all
+    st = dev_you("YOU", scenes={})
+    ctx, page, errs = opened(st)
+    t = sc_text(page)
+    ok("Scene 스위치 없음 · 기기 Hardware Assign에서" in t and page.locator(PAD).count() == 0, "W44 play h) no scene switch: one line says so (%r)" % t)
+    ctx.close()
+    st = dev_you("YOU")
+    del st["fs"]
+    ctx, page, errs = opened(st)
+    t = sc_text(page)
+    ok("Scene 정보를 못 읽음 · 다시 읽기" in t and page.locator(PAD).count() == 0, "W44 play h) no FootSwitch: one line says so (%r)" % t)
+    ok(not errs, "W44 play h) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # i) TST-YOU: the same recall; 연주 holds nothing that edits
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    n0 = len(st["log"])
+    tap(page, 2)
+    recalled(page, st, n0)
+    log = since(st, n0)
+    none = page.evaluate("() => { const p = %s.getElementById('frr-t-play'); return p ? [p.querySelectorAll('input, select, textarea').length, p.querySelectorAll('[data-k]').length, p.querySelectorAll(\"[data-can='edit']\").length] : null; }" % SH)
+    ok(shape(log) and fsput(log) == [{"SceneActive2": True}] and count(props(log)) == [4, 1, 0] and not others(log) and st["fs"]["props"]["LastScene"] == 1
+       and "A2 DRIVE 부름" in stx(page) and [c[3] for c in pad(page)] == [None, "true", None],
+       "W44 play i) TST-YOU: A2 recalled the same way (%r, %r)" % ([(x[0], x[1].rsplit("/", 1)[-1]) for x in log], stx(page)))
+    ok(none == [0, 0, 0], "W44 play i) 연주 has no input, no value row, nothing data-can edit (%r)" % none)
+    ok(not errs, "W44 play i) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # j) a second tap while the first recall is on the way (its PUT held): one PUT in all
+    hold = {"on": True, "r": []}
+
+    def hook(r):
+        q = r.request
+        if hold["on"] and q.method == "PUT" and q.url.split("?")[0].endswith("/Evil/Engine/FootSwitch"):
+            hold["r"].append(r)
+            return True
+        return None
+    st = dev_you("YOU")
+    ctx, page, errs = opened(st, hook=hook)
+    n0 = len(st["log"])
+    tap(page, 1)
+    until(page, lambda: hold["r"], 120)
+    off = [c[4] for c in pad(page)]
+    # the buttons are off while it is on the way; a tap that gets through anyway (the button turned on by hand) is not sent
+    page.evaluate("() => { const b = %s.querySelector(\"#frr-pl-sc [data-a='plfire'][data-v='2']\"); if (b) { b.disabled = false; b.click(); } }" % SH)
+    tap(page, 3)
+    page.wait_for_timeout(500)
+    mid = len(since(st, n0))
+    hold["on"] = False
+    for r in hold["r"]:
+        st["_handle"](r)
+    recalled(page, st, n0)
+    log = since(st, n0)
+    ok(len(hold["r"]) == 1 and off == [True, True, True] and fsput(log) == [{"SceneActive1": True}] and count(props(log)) == [4, 1, 0] and mid == 3
+       and st["fs"]["props"]["LastScene"] == 0,
+       "W44 play j) a second tap while the first is on the way: buttons off %r, one PUT in all (%r, %d requests while held)" % (off, fsput(log), mid))
+    ok(not errs, "W44 play j) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # k) sizes: buttons 88 x 44 or more, nothing sideways, the pad at the bottom near the dock
+    MEASURE = """() => { const r = %s, f = r && r.getElementById('frr'), s = r && r.querySelector('.scr'), d = r && r.querySelector('.dock'), p = r && r.querySelector('#frr-pl-sc .pad');
+      if (!f || !p) return null;
+      const b = Array.from(p.querySelectorAll('.pb')).map(e => { const x = e.getBoundingClientRect(); return [Math.round(x.width), Math.round(x.height)]; });
+      return { b: b, wide: [document.documentElement.scrollWidth, innerWidth, f.scrollWidth, f.clientWidth, s.scrollWidth, s.clientWidth],
+        gap: Math.round(d.getBoundingClientRect().top - p.getBoundingClientRect().bottom) }; }""" % SH
+    for size in ((320, 568), (375, 667), (390, 844)):
+        w = "%dx%d" % size
+        st = dev_you("YOU")
+        ctx, page, errs = opened(st, size)
+        o = page.evaluate(MEASURE)
+        ok(o is not None and len(o["b"]) == 3 and all(a >= 44 and h >= 88 for a, h in o["b"]) and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3]
+           and o["wide"][4] <= o["wide"][5] and o["gap"] >= 0 and (size != (390, 844) or o["gap"] <= 40),
+           "W44 play k) %s: pad buttons %r (>= 44 x 88), nothing sideways %r, pad to dock %r px" % (w, o and o["b"], o and o["wide"], o and o["gap"]))
+        ok(not errs, "W44 play k) %s no page errors: %s" % (w, errs[:3]))
+        ctx.close()
+
+    bad = [x for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W44 play no banned word or em dash on the 연주 pane and the status line (%r)" % bad[:3])
+
+
 def w41_t3(browser, kw):
     """v0.25.0 T3 (plan v0.25.0 A and D T3, w41_move): moving a block one slot behind the menu's switch '확인 전 기능:
     블록 옮기기' on the YOU-shaped mock rig. Off (the default, not stored): no ↑ ↓ in the block sheet. On: 8 Graphic EQ
@@ -10395,6 +11123,7 @@ def w41_t3(browser, kw):
         page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept()))
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         page.wait_for_timeout(150)
         return ctx, page, errs
@@ -10759,6 +11488,7 @@ def w42_move(browser, kw):
         page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept() if st.get("answer", True) else d.dismiss()))
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         page.wait_for_timeout(150)
         return ctx, page, errs
@@ -11070,6 +11800,7 @@ def w43_move(browser, kw):
         page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept() if st.get("answer", True) else d.dismiss()))
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         page.wait_for_timeout(150)
         return ctx, page, errs
@@ -11195,6 +11926,7 @@ def w43_move(browser, kw):
     page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept() if st.get("answer", True) else d.dismiss()))
     page.goto(DEV + "/api/v1")
     page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+    rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
     page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
     page.wait_for_timeout(300)
     n0 = len(dev_methods(st))
@@ -11207,6 +11939,478 @@ def w43_move(browser, kw):
     ctx.close()
     bad = [BAN.findall(x) for x in seen if BAN.search(x)]
     ok(not bad and seen, "W43 move no banned word or em dash in the sheet and the lines (%r)" % bad[:3])
+
+
+def w44_rig(browser, kw):
+    """v0.26.0 rig (plan v0.26.0 A, B.0 and rig) on the mock with four rigs (CLEAN-01, LEMON, TST-YOU, YOU; ids ...0001~
+    ...0004): the Rig tab lists the device's rigs in its order with 지금 and TST, a row opens to 불러오기; the switch
+    '확인 전 기능: Rig 불러오기' (off; kept on this phone once turned on) lets one POST loadRigConfirm [id] go per press,
+    after a fresh Rigs read, and the screen is read again 1.5 s later and compared ('불러옴', '기기는 그대로', '열린 Rig
+    X (요청과 다름)'); unsaved changes ask, unresolved values and writes on the way refuse with no request, a 504 offers the
+    name form on the next press; 연주 shows the previous and next rig, a long press (600 ms) loads; search keeps its text;
+    nothing sideways at 320, 375 and 390 px. Device check H-45 (the argument form)."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    RIGS = "/api/v1/object-properties/Evil/API/Rigs"
+    POST = "/api/v1/object-method/Evil/API/Rigs/loadRigConfirm"
+    KEY = "flexrig.remote.load.v1"
+    ID = lambda i: "00000000-0000-4000-8000-%012d" % i
+    READ = sorted(["/api/v1/object-properties/Evil/Gui", RIGS, "/api/v1/object-properties/Evil/Engine/Patch/Chain", FS_URL])
+    LONG = "LONGRIGNAMEWITHOUTANYSPACES-30"
+    # with [T5] in (v260/play), 연주 shows the scenes; before it, the grid's scene header says the same
+    play_in = bool(re.search(r"\bVIEW\.playScenes\s*=", open(REMOTE_FILE, encoding="utf-8").read()))
+    seen = []
+
+    def until(page, fn, n=160):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=400):
+        # the request log stays the same for ms
+        for _ in range(60):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def rigset(first="YOU", more=("CLEAN-01",)):
+        sts = {"YOU": dev_you("YOU"), "TST-YOU": dev_you("TST-YOU", last=0), "LEMON": dev_you("LEMON", scenes={1: "INTRO", 2: "SOLO"}, last=1)}
+        st = sts.pop(first)
+        return dev_rigset(st, *sts.values(), more=more)
+
+    def opened(st, size=None, init=None, ctx=None):
+        """the mock, wrapped: c['nodirty'] answers Rigs with dirty false (the unit does not flag a value write), c['mute']
+        answers a FootSwitch PUT and the device keeps its value. Dialogs land in st['asked'], answered from st['answers']
+        (yes once it runs out). The remote opens on the Rig tab."""
+        c = {"nodirty": False, "mute": False}
+        if ctx is None:
+            k = dict(kw)
+            if size:
+                k["viewport"] = {"width": size[0], "height": size[1]}
+            ctx = browser.new_context(**k)
+            if init:
+                ctx.add_init_script(init)
+            mock_dev(ctx, st)
+
+            def hook(r):
+                q = r.request
+                path = up.unquote(up.urlsplit(q.url).path)
+                if c["nodirty"] and q.method == "GET" and path == RIGS:
+                    st["log"].append(("GET", path, None))
+                    r.fulfill(status=200, content_type="application/json", body=json.dumps(dict(st["rigs"], dirty=False)))
+                    return True
+                if c["mute"] and q.method == "PUT" and path == FS_URL:
+                    b = json.loads(q.post_data or "{}")
+                    old = dict((x, st["fs"]["props"][x]) for x in b if x in st["fs"]["props"])
+                    st["_handle"](r)
+                    st["fs"]["props"].update(old)
+                    return True
+                return None
+            ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+            st["_c"] = c
+        page, errs = remote_open(ctx, tab="rig")
+        st["asked"], st["answers"] = [], []
+
+        def dlg(d):
+            st["asked"].append(d.message)
+            if st["answers"].pop(0) if st["answers"] else True:
+                d.accept()
+            else:
+                d.dismiss()
+        page.on("dialog", dlg)
+        quiet(page, st)
+        return st["_c"], ctx, page, errs
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def busy(page):
+        return page.evaluate("() => { const b = %s.querySelector(\"#frr [data-a='reload']\"); return !b || b.disabled; }" % SH)
+
+    def rows(page):
+        """the Rig tab's rows: [name, text, aria-expanded, data-v]"""
+        return page.evaluate("""() => Array.from(%s.querySelectorAll('#frr-t-rig [data-a=rigrow]')).map(b => {
+          const n = b.querySelector('span'); return [n ? n.textContent : '', b.textContent, b.getAttribute('aria-expanded'), b.getAttribute('data-v')]; })""" % SH)
+
+    def names(page):
+        return [x[0] for x in rows(page)]
+
+    def openrow(page, name):
+        r = [x for x in rows(page) if x[0] == name]
+        if r and r[0][2] != "true":
+            page.locator("#frr-t-rig [data-a='rigrow'][data-v='%s']" % r[0][3]).click()
+        return bool(r)
+
+    def opn(page):
+        """the open row's box: [its text, 불러오기 there, disabled]"""
+        return page.evaluate("""() => { const r = %s, o = r.querySelector('#frr-t-rig .ro2'), b = o && o.querySelector('[data-a=rigload]');
+          return o ? [o.textContent, !!b, b ? b.disabled : null] : null; }""" % SH)
+
+    def stored(page):
+        t = page.evaluate("(k) => { try { return localStorage.getItem(k); } catch (e) { return 'refused'; } }", KEY)
+        try:
+            return json.loads(t) if t else t
+        except Exception:
+            return t
+
+    def rn(page):
+        return page.locator("#frr-rn").inner_text().strip()
+
+    def posts(st, i=0):
+        return [json.loads(x[2] or "{}").get("arguments") for x in st["log"][i:] if x[0] == "POST" and x[1] == POST]
+
+    WORD = "불러옴|불러오기 보냄|504|응답 없음|막음|안 함|취소|바뀜|목록에 없는|못 읽음|꺼짐|받지 않음"
+
+    def press(page, st, name, word=WORD):
+        """on the Rig tab, the row of rig name open and 불러오기 tapped; waits for the line; (line, log since the tap)"""
+        rtab(page, "rig")
+        openrow(page, name)
+        n = len(st["log"])
+        b = page.locator("#frr-t-rig [data-a='rigload']")
+        if not b.count() or b.is_disabled():
+            return "", []
+        b.click()
+        until(page, lambda: not busy(page) and re.search(word, stx(page)), 240)
+        quiet(page, st)
+        seen.append(stx(page))
+        return stx(page), st["log"][n:]
+
+    def api_call(page, arg):
+        return page.evaluate("(a) => window.__flexrigRemote.api.call('/Evil/API/Rigs', 'loadRigConfirm', [a]).then(() => 'sent', e => 'no ' + e.message)", arg)
+
+    def nav(page):
+        return page.evaluate("""() => { const r = %s, n = r.getElementById('frr-pl-nav');
+          return n ? { text: n.textContent, b: Array.from(n.querySelectorAll('button')).map(x => [x.textContent.trim(), x.disabled, x.getAttribute('aria-label')]) } : null; }""" % SH)
+
+    def scenes(page):
+        rtab(page, "play")
+        o = page.evaluate("""() => { const r = %s, p = r.getElementById('frr-pl-sc');
+          return [p ? p.textContent : '', Array.from(r.querySelectorAll('#frr-sc [data-scene]')).map(b => b.getAttribute('aria-label')).join(' ')]; }""" % SH)
+        rtab(page, "rig")
+        return o[0] if play_in else o[1]
+
+    def edit_sustain(page, st, pos):
+        """편집, slot 1 Gray Comp, Sustain slider to pos and release; waits for the write and its read-back"""
+        rtab(page, "edit")
+        rslot(page, 1)
+        page.wait_for_selector("#frr-pn [data-k='Sustain']", timeout=5000)
+        n = len(st["log"])
+        dev_set(page, "Sustain", pos, True)
+        until(page, lambda: [x for x in st["log"][n:] if x[0] == "PUT"])
+        quiet(page, st)
+
+    # ================================================================ a) the switch off (YOU loaded)
+    st = rigset()
+    c, ctx, page, errs = opened(st)
+    r0 = rows(page)
+    ok(names(page) == ["CLEAN-01", "LEMON", "TST-YOU", "YOU"],
+       "W44 rig a) the Rig tab lists the device's rigs in its order: %r" % names(page))
+    tag = dict((x[0], x[1]) for x in r0)
+    ok("지금" in tag.get("YOU", "") and "TST" in tag.get("TST-YOU", "").replace("TST-YOU", "") and "지금" not in tag.get("LEMON", "x") and "TST" not in tag.get("LEMON", "TST"),
+       "W44 rig a) YOU has 지금 and TST-YOU has TST, in words: %r" % tag)
+    cnt = page.locator("#frr-rc").inner_text()
+    ok("4개" in cnt and "기기 순서" in cnt, "W44 rig a) the count line: %r" % cnt)
+    sw = page.locator("#frr-t-rig [data-a='ldsw']")
+    ok(sw.count() == 1 and sw.get_attribute("aria-pressed") == "false" and "꺼짐" in sw.inner_text() and stored(page) is None,
+       "W44 rig a) the switch '확인 전 기능: Rig 불러오기' is off and nothing stored (%r, %r)" % (sw.count() and sw.inner_text(), stored(page)))
+    n0 = len(st["log"])
+    openrow(page, "LEMON")
+    o = opn(page)
+    seen.append(o and o[0])
+    ok(o is not None and o[1] and o[2] is True and "Rig 불러오기 꺼짐 (확인 전 기능)" in o[0],
+       "W44 rig a) LEMON opened: 불러오기 there and off, with the reason (%r)" % (o,))
+    call = api_call(page, ID(2))
+    page.wait_for_timeout(300)
+    ok(call == "no lock" and len(st["log"]) == n0 and not posts(st),
+       "W44 rig a) api.call loadRigConfirm [LEMON's id] with the switch off is refused, no request (%r, %r)" % (call, st["log"][n0:]))
+    seen.append(page.locator("#frr-t-rig").inner_text())
+    rmenu(page)
+    m = page.locator("#frr-pn [data-a='ldsw']")
+    ok(m.count() == 1 and page.locator("#frr-pn [data-a='mvsw']").count() == 1 and "꺼짐" in m.inner_text(),
+       "W44 rig a) the menu has the same switch beside 블록 옮기기 (%r)" % (m.count(),))
+    rclose(page)
+    ok(not errs, "W44 rig a) page errors: %s" % errs[:3])
+
+    # ================================================================ b) the switch on: LEMON loads by its id
+    rtab(page, "rig")
+    page.locator("#frr-t-rig [data-a='ldsw']").click()
+    page.wait_for_timeout(100)
+    s = stored(page)
+    ok(isinstance(s, dict) and s.get("on") is True and s.get("v") == 1 and sw.get_attribute("aria-pressed") == "true" and "켜짐" in sw.inner_text(),
+       "W44 rig b) the switch on is kept on this phone: %r" % (s,))
+    o = opn(page)
+    ok(o is not None and o[1] and o[2] is False and "꺼짐" not in o[0], "W44 rig b) LEMON's 불러오기 is on (%r)" % (o,))
+    line, log = press(page, st, "LEMON")
+    ok(st["asked"] == [] and dev_methods(st) == [("loadRigConfirm", [ID(2)])],
+       "W44 rig b) 불러오기: no dialog, one POST loadRigConfirm [LEMON's id] (%r, %r)" % (st["asked"], dev_methods(st)))
+    lg = [(x[0], x[1]) for x in log]
+    ok(len(lg) == 6 and lg[0] == ("GET", RIGS) and lg[1] == ("POST", POST) and all(x[0] == "GET" for x in lg[2:]) and sorted(x[1] for x in lg[2:]) == READ,
+       "W44 rig b) from the press: 1 GET Rigs, 1 POST, then one read of the screen (Gui, Rigs, Chain, FootSwitch): %r" % lg)
+    s = stored(page)
+    ok(rn(page) == "LEMON" and "LEMON 불러옴" in line and isinstance(s, dict) and s.get("form") == "id" and s.get("on") is True,
+       "W44 rig b) the header says LEMON, the line 'LEMON 불러옴', the stored form id (%r, %r, %r)" % (rn(page), line[:80], s))
+    sc = scenes(page)
+    ok(all(w in sc for w in ("A1", "INTRO", "A2", "SOLO")), "W44 rig b) 연주 shows LEMON's scenes A1 INTRO, A2 SOLO (%r)" % sc[:120])
+
+    # ================================================================ c) nothing prepared by a press, and LEMON reads only
+    n1 = len(st["log"])
+    call = api_call(page, ID(4))
+    put = page.evaluate("() => window.__flexrigRemote.api.put('/Evil/Engine/Patch/Gray_Comp', {Sustain: 0.1}).then(() => 'sent', e => 'no ' + e.message)")
+    page.wait_for_timeout(300)
+    ok(call == "no lock" and put == "no lock" and len(st["log"]) == n1,
+       "W44 rig c) right after, loadRigConfirm [YOU's id] not prepared by a press is refused, and api.put on LEMON (song rig) too (%r, %r, %r)" % (call, put, st["log"][n1:]))
+
+    # ================================================================ k) search keeps its text over a read
+    page.locator("#frr-rq").fill("tst")
+    page.wait_for_timeout(100)
+    k1, c1 = names(page), page.locator("#frr-rc").inner_text()
+    rclose(page, "[data-a='reload']")
+    page.wait_for_timeout(200)
+    quiet(page, st)
+    k2, q2 = names(page), page.locator("#frr-rq").input_value()
+    ok(k1 == ["TST-YOU"] and "1/4개" in c1 and k2 == ["TST-YOU"] and q2 == "tst",
+       "W44 rig k) 'tst' leaves TST-YOU, count 1/4개; 다시 읽기 keeps the text and the row (%r, %r, %r, %r)" % (k1, c1, k2, q2))
+    page.locator("#frr-rq").fill("")
+    page.wait_for_timeout(100)
+    ok(names(page) == ["CLEAN-01", "LEMON", "TST-YOU", "YOU"], "W44 rig k) an empty search shows all four again")
+
+    # ================================================================ l) 연주: previous and next, a long press loads
+    line, _ = press(page, st, "YOU")
+    ok("YOU 불러옴" in line and rn(page) == "YOU", "W44 rig l) back on YOU (%r)" % line[:80])
+    rtab(page, "play")
+    v = nav(page)
+    seen.append(v and v["text"])
+    ok(v is not None and "4/4" in v["text"] and len(v["b"]) == 2 and "TST-YOU" in v["b"][0][0] and v["b"][0][1] is False and v["b"][1][1] is True
+       and "길게 눌러" in v["text"],
+       "W44 rig l) 연주 on YOU: 4/4, previous TST-YOU, next off, the hint (%r)" % (v,))
+    prev = page.locator("#frr-pl-nav [data-a='rignav']").first
+    n2 = len(st["log"])
+    prev.click()
+    page.wait_for_timeout(300)
+    ok(len(st["log"]) == n2 and "길게 눌러 불러오기" in stx(page), "W44 rig l) a tap on previous: no request, '길게 눌러 불러오기' (%r)" % stx(page)[:60])
+    prev.dispatch_event("pointerdown")
+    page.wait_for_timeout(200)
+    prev.dispatch_event("pointerup")
+    page.wait_for_timeout(900)
+    ok(not posts(st, n2) and len(st["log"]) == n2, "W44 rig l) pointerdown with pointerup after 200 ms: no request (%r)" % st["log"][n2:])
+    prev.dispatch_event("pointerdown")
+    page.wait_for_timeout(800)
+    p1 = posts(st, n2)
+    prev.dispatch_event("pointerup")
+    until(page, lambda: not busy(page) and re.search(WORD, stx(page)), 240)
+    quiet(page, st)
+    seen.append(stx(page))
+    ok(p1 == [[ID(3)]] and posts(st, n2) == [[ID(3)]] and "TST-YOU 불러옴" in stx(page) and rn(page) == "TST-YOU",
+       "W44 rig l) pointerdown held 800 ms: one POST [TST-YOU's id], 'TST-YOU 불러옴' (%r, %r)" % (posts(st, n2), stx(page)[:80]))
+    v = nav(page)
+    ok(v is not None and "3/4" in v["text"] and "LEMON" in v["b"][0][0] and "YOU" in v["b"][1][0], "W44 rig l) on TST-YOU: 3/4, LEMON and YOU (%r)" % (v,))
+
+    # ================================================================ d) unsaved changes ask
+    edit_sustain(page, st, 900)
+    np = len(posts(st))
+    st["answers"] = [False]
+    line, log = press(page, st, "YOU")
+    q = st["asked"][-1:] and st["asked"][-1]
+    ok(len(st["asked"]) == 1 and "TST-YOU" in q and "저장 안 한 변경" in q and "YOU 불러오기" in q and len(posts(st)) == np and "불러오기 취소" in line
+       and [x[0] for x in log] == ["GET"],
+       "W44 rig d) a value written on TST-YOU: 불러오기 asks; no sends nothing after its one Rigs read (%r, %r, %r)" % (st["asked"], line[:60], log))
+    line, log = press(page, st, "YOU")
+    ok(len(st["asked"]) == 2 and posts(st)[np:] == [[ID(4)]] and "YOU 불러옴" in line and rn(page) == "YOU",
+       "W44 rig d) yes loads YOU (%r, %r)" % (posts(st)[np:], line[:60]))
+    line, _ = press(page, st, "TST-YOU")
+    ok(len(st["asked"]) == 2 and "TST-YOU 불러옴" in line and st["objs"]["Gray_Comp"]["props"]["Sustain"] == 0.4,
+       "W44 rig d) TST-YOU again without a question, the value not saved is gone on the device (%r, %r)" % (line[:60], st["objs"]["Gray_Comp"]["props"]["Sustain"]))
+    edit_sustain(page, st, 800)
+    c["nodirty"] = True
+    np = len(posts(st))
+    line, _ = press(page, st, "YOU")
+    c["nodirty"] = False
+    ok(len(st["asked"]) == 3 and "저장 안 한 변경" in st["asked"][-1] and posts(st)[np:] == [[ID(4)]] and "YOU 불러옴" in line,
+       "W44 rig d) the unit answers dirty false after a value write: the remote still asks (%r, %r)" % (st["asked"][-1:], line[:60]))
+
+    # ================================================================ g) the device keeps its rig
+    st["on_load"] = lambda s, n: None
+    i0 = len(st["log"])
+    line, _ = press(page, st, "LEMON")
+    seen.append(line)
+    page.wait_for_timeout(2000)
+    ok("불러오기 보냄 · 기기는 그대로 YOU · 기기에서 확인" in line and posts(st, i0) == [[ID(2)]] and rn(page) == "YOU",
+       "W44 rig g) on_load None: '기기는 그대로 YOU', exactly 1 POST after 5 s (%r, %r)" % (line[:80], posts(st, i0)))
+    # the reads of the screen (on YOU the Scene 음량 knob of [T2] also reads its block after each, as before)
+    reads = [x[1] for x in st["log"][i0:] if x[0] == "GET" and x[1] in READ]
+    ok(reads.count(RIGS) == 3 and len(reads) == 9, "W44 rig g) 1 GET Rigs before, then two reads of the screen 1.5 s apart (%r)" % reads)
+
+    # ================================================================ h) another rig opens
+    st["on_load"] = lambda s, n: "CLEAN-01"
+    line, _ = press(page, st, "LEMON")
+    st["on_load"] = None
+    ok("열린 Rig CLEAN-01 (요청 LEMON와 다름)" in line and rn(page) == "CLEAN-01",
+       "W44 rig h) on_load CLEAN-01: '열린 Rig CLEAN-01 (요청 LEMON와 다름)', the header follows the read (%r, %r)" % (line[:80], rn(page)))
+
+    # ================================================================ i) a 504 for the id; the next press sends the name
+    st["load_form"] = "name"
+    i0 = len(st["log"])
+    line, log = press(page, st, "LEMON")
+    ok(posts(st, i0) == [[ID(2)]] and "504" in line and "ID 형식" in line and "한 번 더 누르면 이름 형식" in line and rn(page) == "CLEAN-01",
+       "W44 rig i) the device wants the name: the id press answers 504, the line offers the name form (%r, %r)" % (line[:100], posts(st, i0)))
+    ok([x[0] for x in log].count("GET") == 5 and [x[0] for x in log].count("POST") == 1, "W44 rig i) a 504: 1 GET + 1 POST + one read of the screen (%r)" % [x[:2] for x in log])
+    page.wait_for_timeout(3000)
+    ok(posts(st, i0) == [[ID(2)]], "W44 rig i) 3 s later still 1 POST (%r)" % posts(st, i0))
+    line, _ = press(page, st, "LEMON")
+    s = stored(page)
+    ok(posts(st, i0) == [[ID(2)], ["LEMON"]] and "LEMON 불러옴" in line and isinstance(s, dict) and s.get("form") == "name",
+       "W44 rig i) the second press sends ['LEMON']: 'LEMON 불러옴', the stored form name (%r, %r, %r)" % (posts(st, i0), line[:60], s))
+    i1 = len(st["log"])
+    line, _ = press(page, st, "YOU")
+    ok(posts(st, i1) == [["YOU"]] and "YOU 불러옴" in line, "W44 rig i) the next load sends the name first (%r, %r)" % (posts(st, i1), line[:60]))
+    st["load_form"] = "id"
+
+    # ================================================================ j) the device changed rig; the target off the list
+    st["rigs"]["loadedName"], st["rigs"]["loadedID"] = "TST-YOU", ID(3)
+    i0 = len(st["log"])
+    line, log = press(page, st, "LEMON")
+    ok(not posts(st, i0) and "기기의 Rig가 바뀜" in line and rn(page) == "TST-YOU" and log[:1] and log[0][:2] == ("GET", RIGS),
+       "W44 rig j) another rig on the device before the press: no POST, '기기의 Rig가 바뀜', the screen read again (%r, %r)" % (line[:80], [x[:2] for x in log]))
+    r = st["rigs"]
+    for k in ("RigNames", "AllRigNames", "RigIds", "AllRigIds", "RigColors", "AllRigColors"):
+        del r[k][1]
+    line, log = press(page, st, "LEMON")
+    ok(not posts(st, i0) and "목록에 없는 Rig: LEMON" in line and "LEMON" not in names(page),
+       "W44 rig j) LEMON taken off the list before the press: no POST, '목록에 없는 Rig: LEMON' (%r, %r)" % (line[:80], names(page)))
+    ok(not errs, "W44 rig b~l page errors: %s" % errs[:3])
+
+    # ================================================================ m) the switch is kept; storage refused still works
+    page.close()
+    c, ctx, page, errs = opened(st, ctx=ctx)
+    sw = page.locator("#frr-t-rig [data-a='ldsw']")
+    ok(sw.get_attribute("aria-pressed") == "true" and "켜짐" in sw.inner_text(), "W44 rig m) a new page: the switch shows 켜짐 without a tap")
+    ok(not errs, "W44 rig m) page errors: %s" % errs[:3])
+    ctx.close()
+    st = rigset()
+    c, ctx, page, errs = opened(st, init="Storage.prototype.setItem = function () { throw new Error('quota'); };")
+    sw = page.locator("#frr-t-rig [data-a='ldsw']")
+    sw.click()
+    page.wait_for_timeout(100)
+    line, _ = press(page, st, "LEMON")
+    ok(sw.get_attribute("aria-pressed") == "true" and stored(page) is None and "LEMON 불러옴" in line and dev_methods(st) == [("loadRigConfirm", [ID(2)])],
+       "W44 rig m) storage refused: the switch works for the page and LEMON loads (%r, %r)" % (line[:60], dev_methods(st)))
+    ok(not errs, "W44 rig m) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ e) an unresolved scene key on TST-YOU refuses, no request
+    st = rigset("TST-YOU")
+    c, ctx, page, errs = opened(st)
+    page.locator("#frr-t-rig [data-a='ldsw']").click()
+    rtab(page, "edit")
+    c["mute"] = True
+    page.locator("#frr [data-cell='1:8']").click()
+    until(page, lambda: not busy(page) and "Graphic EQ" in stx(page))
+    c["mute"] = False
+    seen.append(stx(page))
+    rtab(page, "rig")
+    openrow(page, "YOU")
+    n0 = len(st["log"])
+    b = page.locator("#frr-t-rig [data-a='rigload']")
+    if b.count() and b.is_enabled():
+        b.click()
+    page.wait_for_timeout(500)
+    seen.append(stx(page))
+    ok("요청과 다름" in seen[-2] and len(st["log"]) == n0 and "확인 안 된 값이 남아 불러오기 막음" in stx(page) and rn(page) == "TST-YOU",
+       "W44 rig e) a scene key read back different on TST-YOU: 불러오기 sends nothing, '확인 안 된 값이 남아 불러오기 막음' (%r, %r)" % (stx(page)[:100], st["log"][n0:]))
+
+    # ================================================================ f) a value write on the way refuses, no request
+    st["hold_put"] = True
+    rtab(page, "edit")
+    rslot(page, 1)
+    page.wait_for_selector("#frr-pn [data-k='Sustain']", timeout=5000)
+    dev_set(page, "Sustain", 700, True)
+    until(page, lambda: st.get("held"))
+    rtab(page, "rig")
+    openrow(page, "YOU")
+    n0 = len(st["log"])
+    b = page.locator("#frr-t-rig [data-a='rigload']")
+    if b.count() and b.is_enabled():
+        b.click()
+    page.wait_for_timeout(500)
+    seen.append(stx(page))
+    ok(st.get("held") and len(st["log"]) == n0 and "보내는 중이라 불러오기 안 함" in stx(page),
+       "W44 rig f) a value write the device has not answered: 불러오기 sends nothing, '보내는 중이라 불러오기 안 함' (%r, %r)" % (stx(page)[:80], st["log"][n0:]))
+    st["hold_put"] = False
+    for r in st.pop("held", []):
+        st["_handle"](r)
+    quiet(page, st)
+    ok(not errs, "W44 rig e) f) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ n) sizes: nothing sideways, targets 44 px, a 30-character name
+    MEASURE = """() => { const r = %s, f = r.getElementById('frr'), s = r.querySelector('.scr');
+      const h = sel => Array.from(r.querySelectorAll(sel)).filter(e => e.getBoundingClientRect().height > 0).map(e => Math.round(e.getBoundingClientRect().height));
+      return { wide: [document.documentElement.scrollWidth, innerWidth, f.scrollWidth, f.clientWidth, s.scrollWidth, s.clientWidth],
+        rows: h('#frr-t-rig [data-a=rigrow]'), load: h('#frr-t-rig [data-a=rigload]'), sw: h('#frr-t-rig [data-a=ldsw]'), q: h('#frr-rq'), nav: h('#frr-pl-nav button') }; }""" % SH
+    for size in ((320, 568), (375, 667), (390, 844)):
+        w = "%dx%d" % size
+        st = rigset("TST-YOU", more=("CLEAN-01", LONG))
+        c, ctx, page, errs = opened(st, size)
+        page.locator("#frr-t-rig [data-a='ldsw']").click()
+        openrow(page, LONG)
+        o = page.evaluate(MEASURE)
+        ok(LONG in names(page) and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3] and o["wide"][4] <= o["wide"][5]
+           and len(o["rows"]) == 5 and min(o["rows"] + o["load"] + o["sw"] + o["q"]) >= 44 and o["load"],
+           "W44 rig n) %s Rig: nothing sideways %r, rows %r, 불러오기 %r, switch %r, search %r >= 44" % (w, o["wide"], o["rows"], o["load"], o["sw"], o["q"]))
+        rtab(page, "play")
+        o = page.evaluate(MEASURE)
+        v = nav(page)
+        ok(o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3] and o["wide"][4] <= o["wide"][5] and len(o["nav"]) == 2 and min(o["nav"]) >= 44
+           and v and LONG in (v["b"][0][2] or ""),
+           "W44 rig n) %s 연주: nothing sideways %r, previous and next %r >= 44, the previous is the 30-character name (%r)" % (w, o["wide"], o["nav"], v and v["b"]))
+        ok(not errs, "W44 rig n) %s page errors: %s" % (w, errs[:3]))
+        ctx.close()
+
+    # ---------------------------------------------------------------- v0.26.0 merge: the joins of play, rig and dev
+    st = rigset("TST-YOU")
+    c, ctx, page, errs = opened(st, (320, 568))
+    page.locator("#frr-t-rig [data-a='ldsw']").click()
+    line, _ = press(page, st, "LEMON")
+    # play + rig: a song rig loaded on the Rig tab, then a scene tap on 연주: one FootSwitch PUT, the rig stays read-only
+    rtab(page, "play")
+    n0 = len(st["log"])
+    b = page.locator("#frr-pl-sc [data-a='plfire'][data-v='2']")
+    ok(b.count() == 1, "W44 rig join: 연주 offers LEMON's scene 2 (%r)" % page.locator("#frr-pl-sc").inner_text()[:120])
+    if b.count():
+        b.click()
+        until(page, lambda: [x for x in st["log"][n0:] if x[0] == "PUT"] and not busy(page), 160)
+        quiet(page, st)
+    puts = [json.loads(x[2] or "{}") for x in st["log"][n0:] if x[0] == "PUT"]
+    ro = page.evaluate("() => window.__flexrigRemote.canDo('edit')")
+    ok("불러옴" in line and rn(page) == "LEMON" and puts == [{"SceneActive2": True}] and ro is False,
+       "W44 rig join: LEMON loaded (%r), a scene tap on 연주 sends one key (%r), editing stays off on the song rig (%r)" % (line[:60], puts, ro))
+    # rig + play at 320 px: the previous and next buttons above the scene pad, not over it
+    geo = page.evaluate("""() => { const r = %s, n = Array.from(r.querySelectorAll('#frr-pl-nav button')).map(x => x.getBoundingClientRect()),
+        p = r.querySelector('#frr-pl-sc [data-a=plfire]'); const q = p && p.getBoundingClientRect();
+        return { nav: n.map(x => [x.top, x.bottom]), pad: q ? q.top : null }; }""" % SH)
+    ok(len(geo["nav"]) == 2 and geo["pad"] is not None and max(x[1] for x in geo["nav"]) <= geo["pad"],
+       "W44 rig join 320 px: previous and next end above the scene pad (%r)" % geo)
+    # rig + dev: after one load the API report's last line names the form that worked
+    rtab(page, "dev")
+    page.locator("#frr-t-dev [data-a='apichk']").click()
+    until(page, lambda: "sum |" in page.evaluate("() => { const e = %s.getElementById('frr-rep'); return e ? (e.value || e.textContent) : ''; }" % SH), 400)
+    rep = page.evaluate("() => { const e = %s.getElementById('frr-rep'); return e ? (e.value || e.textContent) : ''; }" % SH).strip().split("\n")
+    ok(rep and rep[-1] == "L form id | ok 1 | 504 id 0 name 0", "W44 rig join: the API report ends with the load that worked (%r)" % rep[-1:])
+    ok(not errs, "W44 rig join page errors: %s" % errs[:3])
+    ctx.close()
+    bad = [BAN.findall(x) for x in seen if x and BAN.search(x)]
+    ok(not bad and seen, "W44 rig no banned word or em dash in the lines and the open row (%r)" % bad[:3])
 
 
 def w41_t4(browser, kw):
@@ -11226,6 +12430,16 @@ def w41_t4(browser, kw):
     ok("위 줄:" not in daily and "둘째 줄:" not in daily, "W41 T4 no old top-row / second-row description")
     safe = page.locator("#view .card", has_text="안전").inner_text()
     ok("한 번에 하나" in safe and "확인 전 기능" in safe, "W41 T4 safety says batch writes go one key at a time and the move sits behind 확인 전 기능 (%r)" % safe[:200])
+    # v0.26.0: the remote opens on four tabs; the table sits on 편집; loading a rig and the API check are named; scene
+    # recall and rig loading work on song rigs too, the rest of the safety rules stay
+    for w in ("연주 · 편집 · Rig · 기기", "표는 편집 탭", "Rig 불러오기", "API 확인"):
+        ok(w in daily, "W41 T4 v0.26.0 the daily-use card names %s (%r)" % (w, daily[:200]))
+    ok("첫 화면 = 표" not in daily, "W41 T4 v0.26.0 the table is no longer the first screen")
+    ok("Rig 바꾸기·스위치를" not in page.inner_text("#view"), "W41 T4 v0.26.0 review: no line says rig changes happen only on the unit")
+    src4 = open(os.path.join(ROOT, "web", "flexrig.user.js"), encoding="utf-8").read().split("\n")[3]
+    ok("writes only on a TST- copy" not in src4 and "scene recall and rig loading" in src4, "W41 T4 v0.26.0 review: the userscript's description names play actions (%r)" % src4)
+    ok("곡 Rig에서도" in safe and "Rig 불러오기·지우기" not in safe,
+       "W41 T4 v0.26.0 safety: scene recall and rig loading on song rigs, deleting and renaming still not done (%r)" % safe[-300:])
     BAN = re.compile("꼭|바로|따로|보통|—")
     ok(not BAN.search(daily + safe), "W41 T4 no banned word or em dash")
     src = open(os.path.join(ROOT, "web", "flexrig.user.js"), encoding="utf-8").read()
@@ -11301,6 +12515,7 @@ def w41_fix(browser, kw):
         page.on("dialog", dlg)
         page.goto(DEV + "/api/v1")
         page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         page.wait_for_timeout(150)
         return ctx, page, errs
@@ -12221,6 +13436,440 @@ def w43_keep(browser, kw):
     ok(seen and not bad, "W43 keep no banned word or em dash in the lines, questions and menu (%r)" % bad[:3])
 
 
+def w44_dev(browser, kw):
+    """v0.26.0 dev (plan v0.26.0 A and dev): the 기기 tab shows the connection, the device and its firmware, the remote's
+    version and address, the manual and 리모컨 닫기. API 확인 (read only) asks, one request at a time, object-meta of
+    the 30 paths of A and subtree of 3 (33 GETs; never object-properties, never a write) and writes a report of names
+    and types only (no value), with the /api/v1 addresses this page called before and the load line; a summary line;
+    보고서 복사 (the Clipboard API, else the box selected and the old copy); 멈춤; a stop on 403 or three lost answers;
+    nothing while a write is on the way; the report stays through 다시 읽기 and a tab change; nothing sideways at 320,
+    375 and 390 px, buttons 44 px."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    CHK = ["/Evil/Gui", "/Evil/API", "/Evil/API/Rigs", "/Evil/API/Blocks", "/Evil/API/Setlists", "/Evil/API/Setlist", "/Evil/API/Tuner",
+           "/Evil/API/Looper", "/Evil/API/Settings", "/Evil/API/GlobalSettings", "/Evil/API/Presets", "/Evil/Engine", "/Evil/Engine/Patch",
+           "/Evil/Engine/Patch/Chain", "/Evil/Engine/Patch/Rig", "/Evil/Engine/Patch/Tempo", "/Evil/Engine/FootSwitch", "/Evil/Engine/Pedal1",
+           "/Evil/Engine/Pedal2", "/Evil/Engine/Tuner", "/Evil/Engine/Looper", "/Evil/Engine/Metronome", "/Evil/Engine/Tempo", "/Evil/Engine/Setlist",
+           "/Evil/Engine/Global", "/Evil/Engine/GlobalEQ", "/Evil/Engine/Settings", "/Evil/Engine/Input", "/Evil/Engine/Output", "/Evil/Gui/Tuner"]
+    CHT = ["/Evil/API", "/Evil/Gui", "/Evil/Engine"]
+    WANT = [("GET", "/api/v1/object-meta" + p, None) for p in CHK] + [("GET", "/api/v1/subtree" + p, None) for p in CHT]
+    RV = re.search(r"var RV = '([^']+)'", open(REMOTE_FILE, encoding="utf-8").read()).group(1)
+    TREE = {"Rigs": {"RigNames": ["secret-rig"], "loadedName": "YOU"}, "Setlists": {"Names": ["gig"], "Ids": ["1"]}, "Count": 2}
+    seen = []
+
+    def state(rig="YOU"):
+        st = dev_you(rig)
+        st["extra"] = {"/Evil/Engine/Tuner": {"meta": {"type": "object", "properties": {"Active": {"type": "boolean"}, "Reference": {"type": "number", "minimum": 430, "maximum": 450},
+                                                                                         "Note": {"type": "string", "readOnly": True}}},
+                                              "props": {"Active": False, "Reference": 440, "Note": "E"}}}
+        st["meta"] = {"/Evil/API/Rigs": {"type": "object", "properties": {"loadedName": {"type": "string"}, "RigNames": {"type": "array"}},
+                                         "methods": {"loadRigConfirm": {"arguments": [{"type": "string"}]}}}}
+        st["tree"] = {"/Evil/API": json.loads(json.dumps(TREE))}
+        return st
+
+    def until(page, fn, n=160):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=400):
+        """until no request came for ms (polled every 50 ms, at most 6 s)"""
+        n, t = len(st["log"]), 0
+        for _ in range(120):
+            page.wait_for_timeout(50)
+            if len(st["log"]) != n:
+                n, t = len(st["log"]), 0
+            else:
+                t += 50
+                if t >= ms:
+                    return
+
+    def is_chk(r):
+        p = up.unquote(up.urlsplit(r.request.url).path)
+        return p.startswith("/api/v1/object-meta/") or p.startswith("/api/v1/subtree/")
+
+    def opened(st, size=None, hook=None, tab="dev"):
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+        if hook:
+            ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        page, errs = remote_open(ctx, tab=tab)
+        quiet(page, st)
+        return ctx, page, errs
+
+    def pane(page):
+        return page.evaluate("""() => { const r = %s, p = r && r.getElementById('frr-t-dev'); if (!p) return null;
+          const t = e => e ? e.textContent : null, ta = r.getElementById('frr-rep');
+          return { rows: Array.from(p.querySelectorAll('.row')).map(x => [t(x.querySelector('b')), t(x.querySelector('span'))]),
+            acts: Array.from(p.querySelectorAll('[data-a]')).map(b => b.getAttribute('data-a') + ':' + b.textContent.trim()),
+            run: t(p.querySelector('#frr-ck p[role=status]')), cks: t(r.getElementById('frr-cks')), ckm: t(r.getElementById('frr-ckm')),
+            rep: ta ? ta.value : null, ro: ta ? ta.readOnly : null, hidden: p.hidden, hint: Array.from(p.querySelectorAll('.hint')).map(t),
+            link: Array.from(p.querySelectorAll('a')).map(a => [a.textContent, a.getAttribute('href'), a.getAttribute('target')]) }; }""" % SH)
+
+    def tap(page, a):
+        l = page.locator("#frr-t-dev [data-a='%s']" % a)
+        if l.count():
+            l.first.click()
+
+    def ended(page):
+        return until(page, lambda: page.locator("#frr-rep").count() == 1 and page.locator("#frr-t-dev [data-a='apistop']").count() == 0
+                     and page.locator("#frr-t-dev [data-a='apichk']").count() == 1, 240)
+
+    def check(page, st):
+        """API 확인 tapped once: the requests it made, the report and the pane after it ended"""
+        n0 = len(st["log"])
+        tap(page, "apichk")
+        ended(page)
+        page.wait_for_timeout(300)
+        p = pane(page)
+        seen.extend([p["cks"] or "", p["ckm"] or ""] + p["hint"])
+        return st["log"][n0:], (p["rep"] or "").split("\n"), p
+
+    def sel(page):
+        return page.evaluate("() => { const r = %s, t = r.getElementById('frr-rep'); return t ? [t.selectionStart, t.selectionEnd, t.value.length, r.activeElement === t] : null; }" % SH)
+
+    # a) the rows: connection, device and firmware, the remote's version and address; the check, the manual, 리모컨 닫기
+    st = state()
+    ctx, page, errs = opened(st)
+    p = pane(page)
+    ok(p is not None and page.locator("#frr-t-dev [data-a='apichk']").count() == 1,
+       "W44 dev a) the 기기 tab has API 확인 (%r)" % (p and p["acts"]))
+    rows = p["rows"] if p else []
+    ok(len(rows) == 3 and rows[0][0] == "연결" and re.match(r"^연결됨 \d+ms$", rows[0][1] or "") and rows[1] == ["기기", "FLEX PRIME · 펌웨어 5.2.0.2a405ee"]
+       and rows[2] == ["리모컨", "판 " + RV + " · 주소 /api/v1"],
+       "W44 dev a) rows 연결됨 <n>ms · FLEX PRIME · 펌웨어 5.2.0.2a405ee · 판 %s · 주소 /api/v1 (%r)" % (RV, rows))
+    ok(p and p["acts"] == ["apichk:API 확인", "close:리모컨 닫기"] and p["link"] == [["리모컨 매뉴얼", "https://kshc11-art.github.io/investing/#remote", "_blank"]]
+       and "기기에 무엇이 있는지 읽기만 함 · 값은 담지 않고 이름과 종류만 · 끝나면 보고서 복사 → 대화에 붙여넣기 · 공식 편집기 위에서 돌리면 편집기가 부른 주소도 담김" in p["hint"]
+       and p["rep"] is None and not p["cks"],
+       "W44 dev a) before a check: API 확인, the hint, the manual link, 리모컨 닫기, no report (%r)" % (p and [p["acts"], p["link"], p["hint"]]))
+
+    # b) API 확인: exactly 33 GETs, the 30 object-meta in A's order, then subtree of /Evil/API, /Evil/Gui, /Evil/Engine
+    # (the page itself called five addresses first, as the official editor would: the report names the two that are not
+    # the remote's own reads or blocks)
+    page.evaluate("() => Promise.all(['/api/v1/object-properties/Evil/Engine/Looper?x=1', '/api/v1/object-properties/Evil/Engine/Looper', '/api/v1/object-properties/Evil/Gui', '/api/v1/object-properties/Evil/Engine/Patch/Amp', '/api/v1/object-properties/Evil/Engine/Patch/Rig'].map(u => fetch(u).then(r => r.text())))")
+    quiet(page, st)
+    got, rep, p = check(page, st)
+    ok(got == WANT, "W44 dev b) 33 GETs in the plan's order, no PUT, no POST, no object-properties (%d: %r)" % (len(got), [g for g in got if g not in WANT][:3] or got[len(WANT):][:3]))
+    ok(not [g for g in got if g[0] != "GET" or "object-properties" in g[1]], "W44 dev b) nothing but GET object-meta and subtree (%r)" % got[:3])
+
+    # c) the report: the lines of the extra Tuner, a 404, the methods of the Rigs meta, the subtree names, the sum, the load line
+    n = len(json.dumps(TREE, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    want = ["M 200 /Evil/Engine/Tuner | top type,properties | props 3: Active:b, Reference:n, Note:sr",
+            "M 404 /Evil/Engine/Looper",
+            'M 200 /Evil/API/Rigs | top type,properties,methods | props 2: loadedName:s, RigNames:a | methods 1: loadRigConfirm({"arguments":[{"type":"string"}]})',
+            "T 200 /Evil/API | %dB | Rigs{2: RigNames,loadedName} Setlists{2: Names,Ids} | keys 1" % n,
+            "T 404 /Evil/Gui"]
+    ok(all(w in rep for w in want), "W44 dev c) report lines %r" % [w for w in want if w not in rep])
+    ok(len(rep) > 2 and re.match(r"^FLEXRIG-API 1 \| remote %s \| fw 5\.2\.0\.2a405ee \| page /api/v1 \| \d{4}-\d\d-\d\d$" % re.escape(RV), rep[0])
+       and rep[1] == "sum | req 33 | 200 7 | 404 26 | other 0" and rep[-1] == "L form - | ok 0 | 504 id 0 name 0",  # v0.26.0 merge: rig's VIEW.loadNote fills the L line (no load tried yet)
+       "W44 dev c) first lines and the last (%r, %r, %r)" % (rep[:1], rep[1:2], rep[-1:]))
+    ok([x.split(" ")[2] for x in rep if x.startswith("M ")] == CHK and [x.split(" ")[2] for x in rep if x.startswith("T ")] == CHT
+       and len(rep) == 2 + 33 + 2 and rep[-2].startswith("E 2: ")
+       and sorted(rep[-2][5:].split(", ")) == ["/api/v1/object-properties/Evil/Engine/Looper", "/api/v1/object-properties/Evil/Engine/Patch/Rig"],
+       "W44 dev c) one line per path in order; E: the addresses the page called that are not the remote's own (its reads, blocks), before the load line (%r)" % rep[-2:])
+    ok(p["cks"] == "33건 · 있음 7 · 없음 26 · 그 밖 0" and p["ro"] is True and "apicopy:보고서 복사" in p["acts"] and p["acts"][0] == "apichk:API 확인",
+       "W44 dev c) the summary %r, the box read only, 보고서 복사, API 확인 back (%r)" % (p["cks"], p["acts"]))
+    # d) names and types only: no rig name, setlist name, device name or value
+    txt = "\n".join(rep)
+    ok(not [w for w in ("secret-rig", "gig", "CLEAN-01", "TST-YOU", "FLEX PRIME", "440", "Sustain") if w in txt] and len(txt) <= 16000,
+       "W44 dev d) the report holds no value (%r)" % [w for w in ("secret-rig", "gig", "CLEAN-01", "TST-YOU", "FLEX PRIME", "440", "Sustain") if w in txt])
+
+    # i) the report stays through 다시 읽기 and a tab change (the same box, the same text)
+    page.evaluate("() => { %s.getElementById('frr-rep').__mark = 1; }" % SH)
+    n0 = len(st["log"])
+    page.locator("#frr [data-a='reload']").click()
+    until(page, lambda: len(st["log"]) >= n0 + 4)
+    quiet(page, st)
+    p1 = pane(page)
+    rtab(page, "edit")
+    page.wait_for_timeout(150)
+    rtab(page, "dev")
+    page.wait_for_timeout(150)
+    p2 = pane(page)
+    mark = page.evaluate("() => { const t = %s.getElementById('frr-rep'); return !!(t && t.__mark); }" % SH)
+    ok(len(st["log"]) > n0 + 3 and p1["rep"] == txt and p2["rep"] == txt and p2["cks"] == p["cks"] and mark and not p2["hidden"] and p1["rows"][0][1].startswith("연결됨"),
+       "W44 dev i) the report and its summary stay through 다시 읽기 and 편집 → 기기 (same box %r, %d requests)" % (mark, len(st["log"]) - n0))
+
+    # e) 보고서 복사: the Clipboard API; refused or missing: the box focused and selected, the old copy tried
+    page.evaluate("() => Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: t => { window.__clip = t; return Promise.resolve(); }}})")
+    n0 = len(st["log"])
+    tap(page, "apicopy")
+    until(page, lambda: pane(page)["ckm"] == "복사함 · 대화에 붙여넣기")
+    clip = page.evaluate("() => window.__clip")
+    ok(clip == txt and pane(page)["ckm"] == "복사함 · 대화에 붙여넣기" and len(st["log"]) == n0,
+       "W44 dev e) 보고서 복사: the clipboard holds the box's text, 복사함 · 대화에 붙여넣기, no request (%r)" % pane(page)["ckm"])
+    for name, js, ex in (("refused", "{configurable: true, value: {writeText: () => Promise.reject(new Error('no'))}}", "false"),
+                         ("no API", "{configurable: true, value: undefined}", "false"),
+                         ("no API, the old copy works", "{configurable: true, value: undefined}", "true")):
+        page.evaluate("""() => { const r = %s, t = r.getElementById('frr-rep'), m = r.getElementById('frr-ckm'); m.textContent = ''; t.setSelectionRange(0, 0); t.blur();
+          window.__ex = []; Object.defineProperty(navigator, 'clipboard', %s);
+          document.execCommand = c => { window.__ex.push([c, t.selectionStart, t.selectionEnd]); return %s; }; }""" % (SH, js, ex))
+        tap(page, "apicopy")
+        until(page, lambda: pane(page)["ckm"])
+        page.wait_for_timeout(100)
+        m, s, x = pane(page)["ckm"], sel(page), page.evaluate("() => window.__ex")
+        seen.append(m)
+        if ex == "false":
+            ok(m == "복사 못 함 · 글자를 길게 눌러 복사" and s == [0, len(txt), len(txt), True] and x == [["copy", 0, len(txt)]],
+               "W44 dev e) %s: 복사 못 함 · 글자를 길게 눌러 복사, the box focused and its text selected (%r, %r, %r)" % (name, m, s, x))
+        else:
+            ok(m == "복사함 · 대화에 붙여넣기" and x == [["copy", 0, len(txt)]], "W44 dev e) %s: 복사함 by the old copy of the selected text (%r, %r)" % (name, m, x))
+    ok(len(st["log"]) == n0, "W44 dev e) copying sends nothing (%r)" % st["log"][n0:][:3])
+    ok(not errs, "W44 dev a~e, i) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # f) 멈춤: the second request held (멈춤 is there), then the sixth (none goes out while it waits: one at a time, and
+    # 멈춤 is the same button), 멈춤, the sixth answered: no seventh
+    st = state()
+    c = {"n": 0, "hold": (), "held": [], "lost": False}
+
+    def hook(r):
+        if not is_chk(r):
+            return None
+        c["n"] += 1
+        if c["lost"]:
+            st["log"].append(("GET", up.unquote(up.urlsplit(r.request.url).path), None))
+            r.abort("failed")
+            return True
+        if c["n"] in c["hold"]:
+            c["held"].append(r)
+            return True
+        return None
+    ctx, page, errs = opened(st, hook=hook)
+    c["n"], c["hold"] = 0, (2, 6)
+    n0 = len(st["log"])
+    tap(page, "apichk")
+    until(page, lambda: c["held"])
+    stop = page.locator("#frr-t-dev [data-a='apistop']")
+    page.evaluate("() => { const b = %s.querySelector(\"#frr-t-dev [data-a='apistop']\"); if (b) b.__mark = 1; }" % SH)
+    r2 = pane(page)["run"]
+    st["_handle"](c["held"].pop())
+    until(page, lambda: c["held"])
+    page.wait_for_timeout(400)
+    mid = st["log"][n0:]
+    p = pane(page)
+    h = stop.bounding_box() if stop.count() else None
+    same = page.evaluate("() => { const b = %s.querySelector(\"#frr-t-dev [data-a='apistop']\"); return !!(b && b.__mark); }" % SH)
+    ok(r2 == "확인 중 2/33" and len(c["held"]) == 1 and mid == WANT[:5] and p["run"] == "확인 중 6/33" and stop.count() == 1 and stop.inner_text() == "멈춤" and h and h["height"] >= 44
+       and same and page.locator("#frr-t-dev [data-a='apichk']").count() == 0,
+       "W44 dev f) while the sixth waits: five answered, none after it, %r then %r, the same 멈춤 button (%r, %r, %r)" % (r2, p["run"], len(mid), same, h))
+    stop.click()
+    page.wait_for_timeout(200)
+    r3, off = pane(page)["run"], stop.is_disabled()
+    ok(r3 == "확인 중 6/33 · 멈추는 중" and off and len(st["log"]) == n0 + 5, "W44 dev f) 멈춤 pressed: %r, 멈춤 off, nothing more sent" % r3)
+    seen.append(r3 or "")
+    for r in c["held"]:
+        st["_handle"](r)
+    ended(page)
+    page.wait_for_timeout(1000)
+    got = st["log"][n0:]
+    p = pane(page)
+    rep = (p["rep"] or "").split("\n")
+    seen.extend([p["cks"] or "", p["run"] or ""])
+    ok(got == WANT[:6] and len(rep) > 1 and rep[1].endswith("| stopped 6/33 user") and rep[1].startswith("sum | req 6 |")
+       and (p["cks"] or "").startswith("6/33건에서 멈춤 · 있음 ") and len([x for x in rep if x.startswith("M ")]) == 6,
+       "W44 dev f) 멈춤: the sixth answered, no seventh after 1 s, %r, %r" % (rep[1:2], p["cks"]))
+
+    # g) three lost answers in a row: it stops, 기기에 연결 안 됨
+    c["n"], c["hold"], c["held"], c["lost"] = 0, (), [], True
+    n0 = len(st["log"])
+    tap(page, "apichk")
+    ended(page)
+    page.wait_for_timeout(400)
+    got, p = st["log"][n0:], pane(page)
+    rep = (p["rep"] or "").split("\n")
+    seen.append(p["ckm"] or "")
+    ok(got == WANT[:3] and len(rep) > 1 and rep[1] == "sum | req 3 | 200 0 | 404 0 | other 3 | stopped 3/33 0" and "기기에 연결 안 됨" in (p["ckm"] or "")
+       and "M 0 /Evil/Gui" in rep,
+       "W44 dev g) three lost answers: 3 requests, %r, %r" % (rep[1:2], p["ckm"]))
+    c["lost"] = False
+    ok(not errs, "W44 dev f, g) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # g) 403 (HeadRush Remote off): one request, the words of the remote's failure line, the status line as it was
+    st = state()
+    ctx, page, errs = opened(st)
+    stx = page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+    st["status"] = 403
+    n0 = len(st["log"])
+    tap(page, "apichk")
+    ended(page)
+    page.wait_for_timeout(400)
+    got, p = st["log"][n0:], pane(page)
+    rep = (p["rep"] or "").split("\n")
+    seen.append(p["ckm"] or "")
+    st["status"] = 200
+    ok(got == WANT[:1] and "HeadRush Remote가 꺼져 있음" in (p["ckm"] or "") and len(rep) > 1 and rep[1].endswith("| stopped 1/33 403")
+       and page.evaluate("() => %s.getElementById('frr-st').textContent" % SH) == stx,
+       "W44 dev g) 403: one request, %r, %r, the status line kept" % (p["ckm"], rep[1:2]))
+    ok(not errs, "W44 dev g) 403 no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # d) a device that answers values where names would go: a tree keyed by rig name, choices and a default in a method's
+    # schema, a rig name in an address the page called: rig and device names are '~', other values their type letter
+    st = state()
+    st["meta"]["/Evil/API/Rigs"]["methods"]["loadRigConfirm"] = {"arguments": [{"type": "string", "x-options": {"strings": ["CLEAN-01", "YOU", "TST-YOU"]}, "default": "YOU", "minimum": 0}]}
+    st["tree"]["/Evil/Engine"] = {"Rigs": {"CLEAN-01": {"Gain": 1}, "YOU": {}, "TST-YOU": {}}, "Patch": {"Amp": {"Gain": 0.5}}, "Name": "FLEX PRIME"}
+    ctx, page, errs = opened(st)
+    page.evaluate("() => fetch('/api/v1/object-properties/Evil/Rigs/TST-YOU').then(r => r.text())")
+    quiet(page, st)
+    got, rep, p = check(page, st)
+    txt = "\n".join(rep)
+    js = json.dumps({"arguments": [{"type": "string", "x-options": {"strings": ["s", "s", "s"]}, "default": "s", "minimum": "n"}]}, separators=(",", ":"))[:80]
+    n = len(json.dumps(st["tree"]["/Evil/Engine"], separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    want = ["M 200 /Evil/API/Rigs | top type,properties,methods | props 2: loadedName:s, RigNames:a | methods 1: loadRigConfirm(%s)" % js,
+            "T 200 /Evil/Engine | %dB | Rigs{3: ~,~,~} Patch{1: Amp} | keys 1" % n, "E 1: /api/v1/object-properties/Evil/Rigs/~"]
+    ok(got == WANT and all(w in rep for w in want) and rep[1] == "sum | req 33 | 200 8 | 404 25 | other 0",
+       "W44 dev d) values where names go are not written: %r" % [w for w in want if w not in rep])
+    ok(not [w for w in ("CLEAN-01", "TST-YOU", "YOU(", "{YOU", "FLEX PRIME", "PRIME", "0.5") if w in txt], "W44 dev d) no rig name, device name or value (%r)" % [w for w in ("CLEAN-01", "TST-YOU", "YOU(", "{YOU", "FLEX PRIME", "PRIME", "0.5") if w in txt])
+    ok(not errs, "W44 dev d) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # h) a write on the way (TST-YOU: a model change held, 저장 waiting for it): API 확인 sends nothing and says so
+    st = state("TST-YOU")
+    ctx, page, errs = opened(st, tab="edit")
+    rslot(page, 4)
+    page.wait_for_selector("#frr [data-k='Type'] select", timeout=5000)
+    st["hold_put"] = True
+    page.locator("#frr [data-k='Type'] select").select_option("2")
+    until(page, lambda: st.get("held"))
+    page.once("dialog", lambda d: d.accept())
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(300)
+    rtab(page, "dev")
+    page.wait_for_timeout(150)
+    n0 = len(st["log"])
+    tap(page, "apichk")
+    page.wait_for_timeout(500)
+    p = pane(page)
+    seen.append(p["ckm"] or "")
+    ok(st.get("held") and len(st["log"]) == n0 and p["ckm"] == "보내는 중 · 끝난 뒤 API 확인" and p["rep"] is None,
+       "W44 dev h) a write on the way: API 확인 sends nothing, %r (%r)" % (p["ckm"], st["log"][n0:][:3]))
+    held = st.pop("held", [])
+    st["hold_put"] = False
+    for r in held:
+        st["_handle"](r)
+    quiet(page, st)
+    ok(not errs, "W44 dev h) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # j) sizes: nothing sideways (the report scrolls inside its box), buttons and the link 44 px
+    MEASURE = """() => { const r = %s, f = r.getElementById('frr'), s = r.querySelector('.scr'), p = r.getElementById('frr-t-dev'), t = r.getElementById('frr-rep');
+      const b = Array.from(p.querySelectorAll('button, a')).filter(e => e.getBoundingClientRect().height > 0).map(e => { const x = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(x.width), Math.round(x.height)]; });
+      return { wide: [document.documentElement.scrollWidth, innerWidth, f.scrollWidth, f.clientWidth, s.scrollWidth, s.clientWidth, p.scrollWidth, p.clientWidth],
+        box: t ? [t.scrollWidth > t.clientWidth, Math.round(t.getBoundingClientRect().right) <= innerWidth, getComputedStyle(t).whiteSpace, parseFloat(getComputedStyle(t).fontSize)] : null, b: b }; }""" % SH
+    for size in ((320, 568), (375, 667), (390, 844)):
+        w = "%dx%d" % size
+        st = state()
+        ctx, page, errs = opened(st, size)
+        check(page, st)
+        o = page.evaluate(MEASURE)
+        ok(o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3] and o["wide"][4] <= o["wide"][5] and o["wide"][6] <= o["wide"][7],
+           "W44 dev j) %s nothing sideways %r" % (w, o["wide"]))
+        ok(o["box"] and o["box"][0] and o["box"][1] and o["box"][2] == "pre" and o["box"][3] == 12,
+           "W44 dev j) %s the report scrolls inside its box, 12 px, white-space pre (%r)" % (w, o["box"]))
+        ok(len(o["b"]) >= 4 and all(x[1] >= 44 and x[2] >= 44 for x in o["b"]), "W44 dev j) %s buttons and the link 44 px (%r)" % (w, o["b"]))
+        ok(not errs, "W44 dev j) %s no page errors: %s" % (w, errs[:3]))
+        ctx.close()
+
+    # k) v0.26.0 review: while API 확인 runs, a scene recall (연주) and a rig load (Rig) wait and say why (they would overlap
+    # its reads); a value write started meanwhile on 편집 stops the check before its next request
+    kc = {"n": 0, "held": []}
+
+    def khook(r):
+        if not is_chk(r) or not kc.get("on"):
+            return None
+        kc["n"] += 1
+        if kc["n"] == 6:
+            kc["held"].append(r)
+            return True
+        return None
+    st = state()
+    dev_rigset(st, dev_you("LEMON", scenes={1: "INTRO", 2: "SOLO"}, last=1))
+    ctx, page, errs = opened(st, hook=khook)
+    kc["on"] = True
+    tap(page, "apichk")
+    until(page, lambda: kc["held"])
+    n0 = len(st["log"])
+    rtab(page, "play")
+    b = page.locator("#frr-pl-sc [data-a='plfire'][data-v='2']")
+    if b.count():
+        b.click()
+    page.wait_for_timeout(500)
+    s1 = page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+    rtab(page, "rig")
+    sw = page.locator("#frr-t-rig [data-a='ldsw']")
+    if sw.count():
+        sw.click()
+    row = page.locator("#frr-t-rig [data-a='rigrow']", has_text="LEMON")
+    if row.count():
+        row.first.click()
+    ld = page.locator("#frr-t-rig [data-a='rigload']")
+    if ld.count() and not ld.is_disabled():
+        ld.click()
+    page.wait_for_timeout(500)
+    s2 = page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+    sent = [x for x in st["log"][n0:] if x[0] in ("PUT", "POST")]
+    seen.extend([s1[:120], s2[:120]])
+    ok(b.count() == 1 and not sent and "API 확인 중" in s1 and "API 확인 중" in s2,
+       "W44 dev k) while the check runs a scene tap and 불러오기 send nothing and say why (%r, %r, %r)" % (sent, s1[:80], s2[:80]))
+    rtab(page, "dev")
+    for r in kc["held"]:
+        st["_handle"](r)
+    ended(page)
+    page.wait_for_timeout(300)
+    rep = (pane(page)["rep"] or "").split("\n")
+    ok(len(rep) > 1 and rep[1].startswith("sum | req 33 |"), "W44 dev k) the check then runs to its end (%r)" % rep[1:2])
+    ok(not errs, "W44 dev k) no page errors: %s" % errs[:3])
+    ctx.close()
+    st = state("TST-YOU")
+    kc = {"n": 0, "held": []}
+    ctx, page, errs = opened(st, hook=khook)
+    kc["on"] = True
+    tap(page, "apichk")
+    until(page, lambda: kc["held"])
+    rtab(page, "edit")
+    rslot(page, 4)
+    page.wait_for_selector("#frr [data-k='Type'] select", timeout=5000)
+    st["hold_put"] = True
+    page.locator("#frr [data-k='Type'] select").select_option("2")
+    until(page, lambda: st.get("held"))
+    rclose(page)
+    rtab(page, "dev")
+    for r in kc["held"]:
+        st["_handle"](r)
+    until(page, lambda: page.locator("#frr-rep").count() == 1, 120)
+    page.wait_for_timeout(300)
+    p = pane(page)
+    rep = (p["rep"] or "").split("\n")
+    seen.append(p["ckm"] or "")
+    ok(len(rep) > 1 and rep[1].endswith("| stopped 6/33 write") and p["ckm"] == "쓰기와 겹쳐 멈춤 · 끝난 뒤 다시 API 확인",
+       "W44 dev k) a value write on the way stops the check before its next request (%r, %r)" % (rep[1:2], p["ckm"]))
+    held = st.pop("held", [])
+    st["hold_put"] = False
+    for r in held:
+        st["_handle"](r)
+    quiet(page, st)
+    ok(not errs, "W44 dev k) write case no page errors: %s" % errs[:3])
+    ctx.close()
+
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W44 dev no banned word or em dash in the lines (%r)" % bad[:3])
+
+
 def w39_num(browser, kw):
     """v0.23.1 (GPT review round 2): the tone card's number format keeps the minus sign between -1 and 0 and prints
     it as the app's minus sign (a correlation of -0.5 read as 0.50 before)."""
@@ -12557,7 +14206,8 @@ def w40_review(browser, kw):
     ok(not errs, "W40R page errors: %s" % errs[:3])
     ctx.close()
     # 6. docs and data no longer direct the user to the old tab names (history in 26 stays)
-    old = re.compile(r"진단 탭|학습 탭|(?<!가상 )기기 탭|연주 탭|웹 진단|진단 > |(?<!이펙터 )학습 > |웹 학습")
+    # v0.26.0: the remote's own tabs 연주 and 기기 are named with 리모컨 in front; the manual's old tab names stay banned
+    old = re.compile(r"진단 탭|학습 탭|(?<!가상 )(?<!리모컨 )기기 탭|(?<!리모컨 )연주 탭|웹 진단|진단 > |(?<!이펙터 )학습 > |웹 학습")
     hits = []
     for f in sorted(os.listdir(ROOT)):
         if f.endswith(".md") and f != "26_CHANGELOG.md":
@@ -12580,7 +14230,7 @@ def w40_remote(browser, kw):
     IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
     PC = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15"
-    SAF = "x-safari-" + REMOTE_URL
+    SAF = "x-safari-https://kshc11-art.github.io/investing/web/index.html?go=remote"  # v0.26.0 Safari로 열기 goes through the manual (x-safari-https)
     BAN = re.compile("꼭|바로|따로|보통|—")
     out = []
 
@@ -12969,7 +14619,7 @@ def w43_find(browser, kw):
     ok(not errs, "W43F page errors: %s" % errs[:3])
     ctx.close()
     # 2. #remote: the device link above the cards, on desktop Chromium and on iPhone (the iPhone card keeps its own row)
-    SAF = "x-safari-" + REMOTE_URL
+    SAF = "x-safari-https://kshc11-art.github.io/investing/web/index.html?go=remote"  # v0.26.0 Safari로 열기 goes through the manual (x-safari-https)
     newtxt = list(p05)
     for ua, name, want in ((None, "desktop", [["리모컨 열기", REMOTE_URL, True], ["주소 복사", "button", False]]),
                            (IOS, "iPhone", [["리모컨 열기", REMOTE_URL, True], ["Safari로 열기", SAF, False], ["주소 복사", "button", False]])):
@@ -13016,6 +14666,196 @@ def w43_find(browser, kw):
     ok(not [t for t in newtxt if BAN.search(t)], "W43F no banned word or em dash in the changed text (%r)" % [BAN.findall(t) for t in newtxt if BAN.search(t)])
     ok(not out, "W43F no request leaves the page (%r)" % out[:5])
 
+
+def w44_app(browser, kw):
+    """v0.26.0 (plan A, H-16 2026-12-15): from the manual's home-screen icon x-safari-http:// answered '주소가 유효하지
+    않기 때문에 Safari가 해당 페이지를 열 수 없습니다', and reports say only x-safari-https works (iOS 15, 17, 18). Every
+    Safari로 열기 now opens the manual's https address in Safari with ?go=remote; the head script of that page sends
+    Safari on to the device address (location.replace, not in a home-screen app). Still in sight 1.5 s after the tap,
+    the row says to copy the address and shows it; home says where the page is going (or that the window is not
+    Safari); #remote says the way needs the internet and how to put a remote icon on the Home Screen. The manual sends
+    nothing to the device: the one navigation is the head script's."""
+    IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+    WANT = "x-safari-https://kshc11-art.github.io/investing/web/index.html?go=remote"
+    APP = "Object.defineProperty(navigator, 'standalone', {value: true, configurable: true})"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    HOME = "#view section[aria-labelledby=real-t]"
+    FALL = "Safari가 안 열렸으면 주소 복사 → Safari 주소창에 붙여넣기"
+    out, taps, newtxt = [], [], []
+
+    def fresh(init=None, st=None, vp=None):
+        k = dict(kw)
+        k["user_agent"] = IOS
+        if vp:
+            k["viewport"] = {"width": vp[0], "height": vp[1]}
+        c = browser.new_context(**k)
+        if init:
+            c.add_init_script(init)
+        if st is not None:
+            mock_dev(c, st)
+        p = c.new_page()
+        er = []
+        p.on("pageerror", lambda e: er.append(str(e)))
+        if st is None:
+            # a tap on Safari로 열기 keeps its default action: Chromium reports the link (an unknown scheme, no host) as a
+            # request and stays on the page; anything else would leave the manual
+            p.on("request", lambda q: (taps if q.url.startswith("x-safari-") else out).append(q.url) if not q.url.startswith(("file:", "data:", "blob:", "about:")) else None)
+        return c, p, er
+
+    def ready(p):
+        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+
+    def going(p):
+        """the line at the top of home's 실제 기기 card after ?go=remote ('' when there is none)"""
+        return p.evaluate("""() => { const c = document.querySelector('#view section[aria-labelledby=real-t]'), g = c && c.querySelector('.remgoing');
+            return g ? [g.textContent.trim(), g.previousElementSibling === c.querySelector('h3'), g.getAttribute('role')] : ''; }""")
+
+    def boxes(p):
+        """[.remmsg text, .remaddr shown, its value, its details open (null: none)] of every remote box on the screen"""
+        return p.evaluate("""() => Array.from(document.querySelectorAll('#view .remgo')).map(b => { const m = b.querySelector('.remmsg'), f = b.querySelector('.remaddr'),
+            d = f && f.closest('details'); return [m ? m.textContent : null, !!f && f.offsetParent !== null, f ? f.value : null, d && b.contains(d) ? d.open : null]; })""")
+
+    def tap_safari(p, scope):
+        """a tap on each Safari로 열기 in scope; the default action stays (an unknown scheme in Chromium leaves the page)"""
+        n = p.locator(scope + " a", has_text="Safari로 열기").count()
+        for i in range(n):
+            p.locator(scope + " a", has_text="Safari로 열기").nth(i).dispatch_event("click")
+        return n
+
+    # a) every Safari로 열기 on home, 톤 만들기 and #remote opens the manual's https address in Safari with ?go=remote
+    c, p, e = fresh()
+    p.goto(URL)
+    ready(p)
+    hist = p.evaluate("() => history.length")  # a page opened by goto alone, for b)
+    for r, n in (("#home", 1), ("#tone", 1), ("#remote", 2)):
+        go(p, r)
+        got = p.evaluate("""() => [Array.from(document.querySelectorAll('#view a')).filter(a => a.textContent.trim() === 'Safari로 열기').map(a => a.getAttribute('href')),
+            Array.from(document.querySelectorAll('[href]')).filter(x => /^x-safari-http:\\/\\//.test(x.getAttribute('href'))).length]""")
+        ok(len(got[0]) == n and all(h == WANT for h in got[0]) and got[1] == 0,
+           "W44A a) %s: %d Safari로 열기, each %s, no x-safari-http:// (%r)" % (r, n, WANT, got))
+    # e) #remote: step 2 of '앱 안에서 열었을 때' says the way goes through the manual (internet), '매일 쓰기' the icon
+    go(p, "#remote")
+    app = p.locator("#view > .card", has=p.locator("h3", has_text="앱 안에서 열었을 때"))
+    steps = app.locator("ol > li").all_inner_texts() if app.count() else []
+    daily = p.locator("#view .card", has_text="매일 쓰기").locator("li").all_inner_texts()
+    icon = [x for x in daily if "웹 앱으로 열기" in x]
+    ok(len(steps) == 3 and "Safari로 열기" in steps[1] and "매뉴얼을 Safari에서 다시 연 뒤 기기 주소로 넘어감" in steps[1] and "인터넷 필요" in steps[1] and "안 열리면 3번" in steps[1],
+       "W44A e) #remote step 2: Safari로 열기 reopens the manual in Safari, then the device address (internet) (%r)" % steps[1:2])
+    ok(len(icon) == 1 and all(x in icon[0] for x in ("홈 화면에 추가", "끄기", "단축어", "URL 열기")),
+       "W44A e) #remote 매일 쓰기: the remote icon (홈 화면에 추가 with 웹 앱으로 열기 off, or a Shortcuts URL 열기) (%r)" % icon)
+    vt = p.inner_text("#view")
+    ok(all(x in vt for x in ("웹 앱으로 열기", "URL 열기", "인터넷 필요")), "W44A e) #remote holds 웹 앱으로 열기, URL 열기 and 인터넷 필요")
+    newtxt += steps[1:2] + icon
+    ok(not e, "W44A a) page errors: %s" % e[:3])
+    c.close()
+
+    # b) ?go=remote in Safari: the head script goes on to the device address, one navigation, nothing else asked
+    st = dev_state("LEMON")
+    c, p, e = fresh(st=st)
+    try:
+        p.goto(URL + "?go=remote", wait_until="commit")
+        p.wait_for_url(REMOTE_URL, timeout=5000)
+    except Exception:
+        pass
+    p.wait_for_timeout(300)
+    ok(p.url == REMOTE_URL, "W44A b) ?go=remote in Safari ends at the device address (%r)" % p.url)
+    ok(st["log"] == [("GET", "/api/v1", None)] and not [x for x in st["log"] if x[1].startswith("/api/v1/object-")],
+       "W44A b) the mock's log holds that one navigation and no object- request (%r)" % st["log"][:5])
+    ok(p.evaluate("() => history.length") == hist, "W44A b) location.replace: the manual is not left in the back history (%r, %r)" % (p.evaluate("() => history.length"), hist))
+    c.close()
+    # b2) the head script did not leave (Chromium, as Safari, stops this page's own load once a navigation starts, so
+    # the manual draws only when none started; simulated: navigator.standalone reads true until the body's data is
+    # read): home says where it is going, the parameter comes off the address, nothing is asked
+    st = dev_state("LEMON")
+    c, p, e = fresh(init="Object.defineProperty(navigator, 'standalone', {get: function () { return !window.FLEX; }, configurable: true})", st=st)
+    p.goto(URL + "?go=remote")
+    ready(p)
+    p.wait_for_timeout(300)
+    g = going(p)
+    ok(g and g[0] == "기기 주소로 가는 중 · 안 열리면 아래 리모컨 열기" and g[1] and g[2] == "status",
+       "W44A b2) the manual still here: home's 실제 기기 card starts with '기기 주소로 가는 중 · 안 열리면 아래 리모컨 열기' (%r)" % (g,))
+    ok(p.evaluate("() => location.search") == "" and st["log"] == [], "W44A b2) the parameter is taken off, nothing asked (%r, %r)" % (p.evaluate("() => location.search"), st["log"][:3]))
+    newtxt.append(g[0] if g else "")
+    ok(not e, "W44A b2) page errors: %s" % e[:3])
+    c.close()
+
+    # c) the same address in a home-screen app: the page stays, says the window is not Safari, asks nothing
+    st = dev_state("LEMON")
+    c, p, e = fresh(init=APP, st=st)
+    p.goto(URL + "?go=remote")
+    ready(p)
+    p.wait_for_timeout(600)
+    g = going(p)
+    ok(p.url.startswith("file:") and g and g[0] == "이 창은 Safari가 아님 · 주소 복사 → Safari 주소창에 붙여넣기" and g[1] and g[2] == "status",
+       "W44A c) home-screen app: the manual stays and home says 이 창은 Safari가 아님 (%r, %r)" % (p.url, g))
+    ok(p.evaluate("() => location.search") == "", "W44A c) the parameter is taken off the address (%r)" % p.evaluate("() => location.search"))
+    ok(st["log"] == [], "W44A c) the mock's log is empty (%r)" % st["log"][:3])
+    newtxt.append(g[0] if g else "")
+    go(p, "#tone")
+    go(p, "#home")
+    ok(going(p) and going(p)[0] == g[0], "W44A c) the line stays on home after another screen (%r)" % (going(p),))
+    ok(not e, "W44A c) page errors: %s" % e[:3])
+    c.close()
+
+    # d) home-screen app, a tap on home's Safari로 열기 and the page still in sight: the fallback after 1.5 s
+    c, p, e = fresh(init=APP)
+    p.goto(URL)
+    ready(p)
+    go(p, "#home")
+    ok(going(p) == "", "W44A d) no going line without ?go=remote (%r)" % (going(p),))
+    n = tap_safari(p, HOME)
+    p.wait_for_timeout(800)
+    early = boxes(p)
+    try:
+        p.wait_for_function("t => ((document.querySelector('#view section[aria-labelledby=real-t] .remmsg') || {}).textContent || '').indexOf(t) >= 0", arg="Safari가 안 열렸으면 주소 복사", timeout=2500)
+    except Exception:
+        pass
+    got = boxes(p)
+    ok(n == 1 and early and early[0][0] == "" and not early[0][1], "W44A d) nothing shown in the first 0.8 s after the tap (%r)" % early)
+    ok(got and got[0][0] == FALL and got[0][1] and got[0][2] == REMOTE_URL and got[0][3] is True and p.url.startswith("file:"),
+       "W44A d) still in sight after 1.5 s: '%s', the device address shown, its details open (%r, %r)" % (FALL, got, p.url))
+    h = p.evaluate("() => Math.round(document.querySelector('#view section[aria-labelledby=real-t] .remaddr').getBoundingClientRect().height)")
+    ok(h >= 44, "W44A d) the address field at least 44 px (%r)" % h)
+    newtxt.append(got[0][0] if got else "")
+    # the manual left sight 200 ms after the tap (Safari came up): no fallback
+    p2 = c.new_page()
+    e2 = []
+    p2.on("pageerror", lambda x: e2.append(str(x)))
+    p2.goto(URL)
+    ready(p2)
+    go(p2, "#home")
+    tap_safari(p2, HOME)
+    p2.wait_for_timeout(200)
+    p2.evaluate("() => { Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true}); document.dispatchEvent(new Event('visibilitychange')); }")
+    p2.wait_for_timeout(2000)
+    got2 = boxes(p2)
+    ok(got2 and got2[0][0] == "" and not got2[0][1], "W44A d) hidden 200 ms after the tap: no fallback after 2 s (%r)" % got2)
+    ok(not e and not e2, "W44A d) page errors: %s %s" % (e[:3], e2[:3]))
+    c.close()
+
+    # f) 320, 375 and 390 px: home and #remote with the lines shown, nothing sideways
+    for w, hh in ((320, 568), (375, 667), (390, 844)):
+        c, p, e = fresh(init=APP, vp=(w, hh))
+        p.goto(URL + "?go=remote")
+        ready(p)
+        for r, sc in (("#home", HOME), ("#remote", "#view")):
+            go(p, r)
+            tap_safari(p, sc)
+            try:
+                p.wait_for_function("t => Array.from(document.querySelectorAll('#view .remmsg')).some(m => m.textContent.indexOf(t) >= 0)", arg="Safari가 안 열렸으면", timeout=2500)
+            except Exception:
+                pass
+            p.wait_for_timeout(100)
+            sw = p.evaluate("""() => [document.documentElement.scrollWidth, innerWidth, Array.from(document.querySelectorAll('#view .remmsg')).filter(m => m.textContent.indexOf('Safari가 안 열렸으면') >= 0).length,
+                Array.from(document.querySelectorAll('#view .remgoing, #view .remmsg, #view .remaddr')).filter(x => x.offsetParent !== null && x.getBoundingClientRect().right > innerWidth + 0.5).length]""")
+            want = 1 if r == "#home" else 2
+            ok(sw[0] <= sw[1] and sw[2] == want and sw[3] == 0, "W44A f) %d px %s: %d fallback line(s) shown, no horizontal scroll (%r)" % (w, r, want, sw))
+        ok(not e, "W44A f) %d px page errors: %s" % (w, e[:3]))
+        c.close()
+
+    ok(not [t for t in newtxt if BAN.search(t)], "W44A no banned word or em dash in the new text (%r)" % [BAN.findall(t) for t in newtxt if BAN.search(t)])
+    ok(taps and all(t == WANT for t in taps), "W44A the taps went to %s only (%d %r)" % (WANT, len(taps), sorted(set(taps))))
+    ok(not out, "W44A no request leaves the manual (%r)" % out[:5])
 
 def w40_gpt4(browser, kw):
     """v0.25.0, GPT review v0.4.0 (app side). T15: the tab's Scene line works out what to press from this bar's Scene to
@@ -14642,6 +16482,7 @@ def main():
             w43_app(browser, kw)
             w43_score(browser, kw)
             w43_find(browser, kw)
+            w44_app(browser, kw)
             w38_gpt3(browser, kw)
             w38_save_review(browser, kw)
             w38_gpt4(browser, kw)
@@ -14658,6 +16499,11 @@ def main():
             w43_keep(browser, kw)
             w43_gain(browser, kw)
             w43_move(browser, kw)
+            w44_mock(browser, kw)
+            w44_tabs(browser, kw)
+            w44_play(browser, kw)
+            w44_rig(browser, kw)
+            w44_dev(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()

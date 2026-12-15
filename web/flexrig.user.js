@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
-// @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; writes only on a TST- copy)
-// @version     0.25.2
+// @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; edits only on a TST- copy; scene recall and rig loading on any rig)
+// @version     0.26.0
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
 // @run-at      document-end
@@ -19,7 +19,7 @@
    on the next open and never sent by itself (holdBack). */
 (function () {
   'use strict';
-  var RV = '0.25.2';
+  var RV = '0.26.0';
   var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","PostGain":"블록 출력 이득","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","PreGain":"블록 입력 이득","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","SltEQOn":"블록 EQ 켜기","SltMix":"Block Mix: 블록 안 원음·처리음 비율","SltPhase":"위상 뒤집기","SltPhaseR":"R쪽 위상 뒤집기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
   var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
   if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
@@ -32,7 +32,11 @@
   var LIGHT = '/api/v1';
   var HIDE = { On: 1, PresetName: 1, PresetName2: 1, Colour: 1 };
   var COMMON = /^(PreGain|PostGain|Slt.+)$/; // Advanced Block Edit keys; SltPhase/SltPhaseR seen first on the device (H-16)
-  var ALLOW = { saveRigAs: 1, saveRig: 1 };
+  // v0.26.0 loadRigConfirm (Rig 불러오기, plan v0.26.0 A): only with the one argument a press prepared (CAN.loadArg, [T6])
+  var ALLOW = { saveRigAs: 1, saveRig: 1, loadRigConfirm: 1 };
+  // v0.26.0 the play actions of any rig (plan v0.26.0 B.0): CAN.play (Scene 부르기, [T5]) and CAN.load (Rig 불러오기,
+  // [T6]) return '' or the reason they are off, read only; CAN.loadArg(v) is true for the argument a load press prepared
+  var CAN = {};
   var GATE_MS = 2000;
   var SETTLE_MS = 1500;
   var TIMEOUT_MS = 8000;
@@ -84,6 +88,8 @@
   var api = {
     get: function (p) { var u = pathOk(p); return u ? req('GET', BASE + '/object-properties' + u) : no('path'); },
     meta: function (p) { var u = pathOk(p); return u ? req('GET', BASE + '/object-meta' + u) : no('path'); },
+    // v0.26.0 GET subtree (Core doc [S12]) for the read-only API check of the 기기 tab: names, never a write
+    tree: function (p) { var u = pathOk(p); return u ? req('GET', BASE + '/subtree' + u) : no('path'); },
     // writes: block values and the chain under /Evil/Engine/Patch only, never the rig's name, and only on a TST rig
     put: function (p, o) {
       var u = pathOk(p);
@@ -93,10 +99,11 @@
       return req('PUT', BASE + '/object-properties' + u, o);
     },
     // scenes (22 doc 3.2 Scene 판, S166): one key per request on /Evil/Engine/FootSwitch, a TST rig, a one-state scene
-    // switch read last, slot keys the device listed; never the switch mode, texts, presets, two-state keys or methods
+    // switch read last, slot keys the device listed; never the switch mode, texts, presets, two-state keys or methods.
+    // v0.26.0 (plan A, 범위 C): SceneActive<n> (Scene 부르기) on any rig too, when canDo('play')
     fs: function (o) {
       if (!fsOk(o)) return no('path');
-      if (!canWrite()) return no('lock');
+      if (!canWrite() && !(/^SceneActive[1-6]$/.test(Object.keys(o)[0]) && canDo('play'))) return no('lock');
       return req('PUT', BASE + '/object-properties' + ckPath(FS), o);
     },
     // methods: saveRigAs to a new TST- name, saveRig on a TST rig; nothing else. The same canDo answer as the buttons (R16)
@@ -106,6 +113,7 @@
       if (m === 'saveRigAs' && !(args.length === 2 && typeof args[0] === 'string' && /^TST-[\x20-\x7e]{1,20}$/.test(args[0]) && args[1] === -1)) return no('method');
       if (m === 'saveRig' && (args.length || !canDo('save'))) return no('lock');
       if (m === 'saveRigAs' && !canDo('saveas') && !canDo('copy')) return no('lock');
+      if (m === 'loadRigConfirm' && !(args.length === 1 && CAN.loadArg && CAN.loadArg(args[0]) === true && canDo('load'))) return no('lock');
       return req('POST', BASE + '/object-method' + ckPath(p) + '/' + m, { arguments: args });
     }
   };
@@ -118,6 +126,10 @@
   //       'save'   saveRig: the open rig saved over itself
   //       'saveas' saveRigAs of the open TST rig to a new TST- name (새 이름으로 저장)
   //       'copy'   saveRigAs of a rig edit does not take (a song rig, a held name) to a new TST- name (복사본 만들기)
+  //       'play'   v0.26.0 Scene 부르기 on any rig (SceneActive<n> through api.fs; CAN.play, [T5])
+  //       'load'   v0.26.0 Rig 불러오기 (loadRigConfirm through api.call; CAN.load, [T6])
+  //       play and load need the last read to have worked and the rig's name read; then their section answers (CAN),
+  //       '이 판에 없는 기능' while it is not in
   // Every action needs the last read of the screen to have worked (not stale, the rig's name read) and, once it read the
   // slots, the block list (ModuleTypes): slots without the list are the screen that says 읽기만 (noList), and nothing
   // goes out, not even a copy. edit, save and saveas need a TST- rig that is not the held name; saveas and copy need the
@@ -125,6 +137,7 @@
   // button adds '|| S.busy' itself. whyNot(a) is the same answer as a reason line for the screen ('' when allowed).
   function whyNot(a) {
     var r = S.rigs || {}, n = r.loadedName, mine = typeof n === 'string' && /^TST-/.test(n) && n !== S.held;
+    if (a === 'play' || a === 'load') return S.stale ? '기기를 다시 읽기 전까지 멈춤' : typeof n !== 'string' ? 'Rig 이름을 못 읽음' : !CAN[a] ? '이 판에 없는 기능' : CAN[a]();
     if (a !== 'edit' && a !== 'save' && a !== 'saveas' && a !== 'copy') return '모르는 동작';
     if (S.stale) return '기기를 다시 읽기 전까지 쓰기 멈춤';
     if (typeof n !== 'string') return 'Rig 이름을 못 읽음';
@@ -658,6 +671,7 @@
       h += r + '</div>';
     }
     el.ch.innerHTML = h;
+    tabDraw();
   }
   function bankBtn(b) { return '<button type="button" data-a="bank" data-v="' + b + '" aria-pressed="' + (bankOf() === b) + '" aria-label="뱅크 ' + b + '">' + b + '</button>'; }
   function cellBtn(x, slot, cls, word, label, w) {
@@ -3195,6 +3209,738 @@
   }
   // ---- [T3] end
 
+  // ---- [T4] 탭 (v260/tabs only): tabGo tabDraw tabBar tabPut; S.tab, PANE, ACT.tab
+  // v0.26.0 (plan v0.26.0 A and B.0): four tabs at the bottom, 연주 · 편집 · Rig · 기기; the remote opens on 연주 (S.tab, not
+  // kept). 편집 holds the screen of v0.25.2 as it was (지금 Scene, 누르는 범위, the grid and its sheets). 다시 읽기 and
+  // 메뉴 stay on every tab; 블록 넣기, 저장, 복사본 만들기 and the lock box show on 편집 only (CSS [T4]; drawLock as
+  // before). A tab tap sends nothing: an open sheet closes first (shut), then the tab shows from the top. A read of the
+  // screen keeps the tab. What the other tabs show comes from their sections, drawn after every drawGrid while the tab
+  // shows (tabDraw is drawGrid's last line):
+  //   VIEW.rigNav()      연주, #frr-pl-nav: 이전·다음 Rig ([T6])
+  //   VIEW.playScenes()  연주, #frr-pl-sc: 지금 Scene, the scene buttons, Bank ([T5])
+  //   VIEW.playTools()   연주, #frr-pl-tools (v0.27.0)
+  //   PANE.rig(box)      the Rig pane ([T6]); PANE.dev(box) the 기기 pane ([T7]): each builds its frame once, then
+  //                      updates parts (typed text, an open row and a report shown survive a redraw)
+  // The 연주 parts are set only when their html changed, so a button held under the finger is not replaced.
+  S.tab = 'play';
+  var PANE = {}, TABS = [['play', '연주'], ['edit', '편집'], ['rig', 'Rig'], ['dev', '기기']], TABH = {};
+  function tabBar() {
+    var h = '', i, k;
+    for (i = 0; i < TABS.length; i++) {
+      k = TABS[i][0];
+      h += '<button type="button" role="tab" id="frr-tab-' + k + '" data-a="tab" data-v="' + k + '" aria-selected="' + (S.tab === k) + '" aria-controls="frr-t-' + k + '">' + TABS[i][1] + '</button>';
+    }
+    return h;
+  }
+  function tabGo(k) {
+    var i, known = false;
+    for (i = 0; i < TABS.length; i++) known = known || TABS[i][0] === k;
+    if (!known) return;
+    if (S.sheet) shut();
+    S.tab = k;
+    if (el.scr) el.scr.scrollTop = 0;
+    tabDraw();
+  }
+  function tabDraw() {
+    var k = S.tab, p = { play: el.tPlay, edit: el.tEdit, rig: el.tRig, dev: el.tDev }, b, i, x;
+    if (!el.tabs) return;
+    el.frr.setAttribute('data-tab', k);
+    b = el.tabs.querySelectorAll('[data-a="tab"]');
+    for (i = 0; i < b.length; i++) b[i].setAttribute('aria-selected', String(b[i].getAttribute('data-v') === k));
+    for (x in p) if (p.hasOwnProperty(x) && p[x]) p[x].hidden = x !== k;
+    if (k === 'play') {
+      tabPut('nav', el.plNav, VIEW.rigNav ? VIEW.rigNav() : '');
+      tabPut('sc', el.plSc, VIEW.playScenes ? VIEW.playScenes() : '');
+      tabPut('tools', el.plTools, VIEW.playTools ? VIEW.playTools() : '');
+    } else if (k === 'rig') {
+      if (PANE.rig) PANE.rig(el.tRig);
+    } else if (k === 'dev') {
+      if (PANE.dev) PANE.dev(el.tDev);
+    }
+  }
+  function tabPut(id, box, h) {
+    h = h == null ? '' : String(h);
+    if (!box || TABH[id] === h) return;
+    TABH[id] = h;
+    box.innerHTML = h;
+  }
+  ACT.tab = function (t) { tabGo(t.getAttribute('data-v')); };
+  // ---- [T4] end
+  // · two lines between the sections (plan v0.26.0 B.0), so that the inserts of wave 2 do not touch each other;
+  // · each section reaches the core through CAN, VIEW, PANE, ACT and wraps only functions of its own
+  // ---- [T5] 연주 (v260/play only)
+  // v0.26.0 (plan v0.26.0 A and play, user decision 범위 C): the 연주 tab plays, it does not edit. #frr-pl-sc shows the
+  // scene now and one large button per scene of the bank shown (cols, bankOf: as the grid), at the bottom of the pane
+  // for the thumb; the scene now is marked by its 지금 tag, aria-current and a border (not by colour alone); Bank A / B
+  // with more than three scenes (ACT.bank, no request); a two-state scene is a cell that says so, not a button. No value,
+  // block or scene-state control here (편집 holds them). A tap recalls the scene on any rig, a song rig too: a recall
+  // changes no saved file (the device keeps the rig as it was saved; H-45 ⑥ whether it turns dirty on). CAN.play: the
+  // FootSwitch read and the scene mapping confirmed (whyNot adds: the last read worked and named the rig). playFire:
+  // Chain and FootSwitch read again, then the rig (rigNow); the same rig and still a one-state scene switch, then one
+  // PUT FootSwitch {SceneActive<n>: true} through api.fs (its allow-list and fsOk as before) and the FootSwitch read
+  // back: 4 GET, 1 PUT. Another rig: nothing sent, the screen read again; a switch changed: nothing sent, read again.
+  // fire() (the 편집 tab's scene sheet, TST rigs) is unchanged.
+  CAN.play = function () { return !S.fs ? 'Scene 정보를 못 읽음' : !S.scn || !S.scn.ok ? ((S.scn && S.scn.why) || 'Scene 확인 못 함') : ''; };
+  VIEW.playScenes = function () {
+    var c = S.scn, k, h, i, x, now, cur, nm, on;
+    // nothing read yet (the first read on the way): the header says 기기 읽는 중
+    if (!S.rigs && !S.stale) return '';
+    if (!S.fs || !c) return '<p class="mu">Scene 정보를 못 읽음 · 다시 읽기</p>';
+    if (!c.list.length) return '<p class="mu">Scene 스위치 없음 · 기기 Hardware Assign에서</p>';
+    k = cols();
+    on = canDo('play') && !S.busy;
+    now = sceneBy(c.cur);
+    h = '<p class="plnow"><em>지금</em><b>' + (now ? esc(now.label) : 'Scene 확인 못 함') + '</b></p><div class="pad k' + k.length + '">';
+    for (i = 0; i < k.length; i++) {
+      x = k[i];
+      cur = c.cur === x.n;
+      nm = x.label.length > x.short.length ? x.label.slice(x.short.length + 1) : '';
+      h += x.two ? '<span class="pb two"><b>' + x.short + '</b><span>두 상태 · 기기에서</span></span>'
+        : '<button type="button" class="pb' + (cur ? ' now' : '') + '" data-a="plfire" data-v="' + x.n + '" data-can="play"' + (on ? '' : ' disabled') + (cur ? ' aria-current="true"' : '') +
+          ' aria-label="Scene ' + esc(x.label) + ' 부르기' + (cur ? ' (지금 Scene)' : '') + '"><b>' + x.short + '</b><span>' + esc(nm) + '</span>' + (cur ? '<em>지금</em>' : '') + '</button>';
+    }
+    h += '</div>';
+    if (c.list.length > 3) h += '<div class="seg" role="group" aria-label="뱅크">' + bankBtn('A') + bankBtn('B') + '</div>';
+    // why the buttons are off: the mapping not confirmed, or (a read failed, no rig name) whyNot's line
+    if (!c.ok) h += '<p class="hint">' + esc(c.why) + ' · 기기 화면에서</p>';
+    else if (!canDo('play')) h += '<p class="hint">' + esc(whyNot('play')) + '</p>';
+    return h + '<p class="hint">연주 탭: 부르기만 · 값과 블록은 편집 탭</p>';
+  };
+  ACT.plfire = function (t) { playFire(+t.getAttribute('data-v')); };
+  function playFire(n) {
+    var x = sceneBy(n), body = {}, my, k, got, moved = false;
+    if (S.busy || !canDo('play') || !x || x.two) return;
+    body['SceneActive' + n] = true;
+    S.busy = true;
+    status(x.label + ' 부르는 중');
+    my = S.ld;
+    k = rigKey(S.rigs);
+    Promise.all([api.get('/Evil/Engine/Patch/Chain'), api.get(FS)]).then(function (r) {
+      got = r;
+      // my was taken before the chain read: a read of the screen started since is newer, this one is not used
+      return rigNow(my);
+    }).then(function (rg) {
+      var c, sl, e;
+      S.rigs = rg || {};
+      if (!sameRig(S.rigs, k)) {
+        S.stale = true;
+        drop();
+        load(rigMsg(k));
+        e = lockErr();
+        e.changed = true;
+        throw e;
+      }
+      sl = slotsOf(got[0] || {});
+      c = scenesOf(got[1], sl);
+      if (!c || !c.ok || !sceneBy(n, c) || sceneBy(n, c).two) { e = new Error('scene'); e.status = -1; e.scene = true; throw e; }
+      S.fs = got[1];
+      S.scn = c;
+      moved = keep(sl);
+      return track(api.fs(body));
+    }).then(function () { return api.get(FS); }).then(function (fs) {
+      var now;
+      S.busy = false;
+      S.fs = fs || S.fs;
+      S.scn = scenesOf(S.fs, S.slots);
+      drawScenes();
+      status();
+      // the device took the write; what it did is what the read after it shows (the line as fire() writes it)
+      now = S.scn && S.scn.cur && sceneBy(S.scn.cur);
+      el.st.textContent = x.label + (fs && fs.LastScene === n - 1 ? ' 부름' : ' 부름 보냄 · 읽은 지금 Scene: ' + (!fs ? '확인 못 함' : (now ? now.label : '확인 못 함') + ' (요청과 다름)')) +
+        (moved ? ' · 칸 다시 읽음' : '') + ' · ' + el.st.textContent;
+    }, function (e) {
+      S.busy = false;
+      if (e && e.scene) { load().then(function (ok) { if (ok) status(x.label + ': Scene 스위치가 바뀌어 부르지 않음 · 다시 읽음'); }); return; }
+      // a newer read of the screen decides (wrote() would call a song rig '곡 Rig로 바뀜' here)
+      if (e && e.old && !S.stale) { S.wf++; status('다시 읽는 중이라 안 보냄 · 읽은 화면에서 다시'); return; }
+      wrote(e);
+    });
+  }
+  // ---- [T5] end
+  // ·
+  // ·
+  // ---- [T6] Rig (v260/rig only)
+  // v0.26.0 (plan v0.26.0 A, B.0 and rig, 범위 C): the Rig tab (the device's rig list in its order, a search, a row that
+  // opens to 불러오기; 복사본 만들기 / 새 이름으로 저장 of the rig now through the core's copy and saveAs) and Rig
+  // 불러오기, also from 연주 (VIEW.rigNav: the previous and next rig of the list, a 600 ms press loads). Loading is one
+  // POST /Evil/API/Rigs/loadRigConfirm with one argument per press (CAN.loadArg: only the argument the press just
+  // prepared passes api.call; LD.arg is set right before and cleared right after the call is made), behind the switch
+  // '확인 전 기능: Rig 불러오기' (off; once turned on kept on this phone with the form that worked, LD_KEY), after, in
+  // order: nothing on the way, nothing unresolved on the rig now (a refusal, no request), a fresh Rigs read (the rig now
+  // and the target in the list, the ids in the names' order), unsaved changes asked. The argument is the rig's id
+  // (RigIds beside RigNames), the name when the answer has no ids or the device answered 504 to the id (on the next
+  // press; never sent again by itself). 1.5 s later the screen is read again (once more when it still shows the rig
+  // before) and compared: '<name> 불러옴' / '기기는 그대로' / '열린 Rig X (요청 Y와 다름)'; the lock follows the name
+  // read, as always. Device check H-45 (the argument form, dirty after a load).
+  // LD: on (the switch), form ('id' | 'name' | '': the form that worked), ok (loads read back as asked), bad (504s per
+  // form, this page), arg (the argument of the press on its way), wrote (the rig this page wrote to that the device
+  // answered, until a save of it or a load: the unit may not flag a value write as dirty), q (the search typed), open /
+  // openN (the open row's index and name), list (the names as drawn, for the taps)
+  var LD = { on: false, form: '', ok: 0, bad: { id: 0, name: 0 }, arg: null, wrote: null, q: '', open: -1, list: null, openN: '' },
+    LD_KEY = 'flexrig.remote.load.v1', LDP = { h: {}, inp: false, on: false, hold: null, fired: false },
+    LD_HINT = '<p class="hint">불러온 뒤 기기를 다시 읽어 요청과 대조 · 저장 안 한 변경은 묻고, 확인 안 된 값이 있으면 막음 · 켠 상태는 이 폰에 남음</p>';
+  // the stored part, read once ({ v: 1, on, form }; no storage or another shape: off, as a new phone)
+  (function () {
+    var o = null;
+    try { o = typeof window !== 'undefined' && window.localStorage ? JSON.parse(window.localStorage.getItem(LD_KEY) || 'null') : null; } catch (e) { o = null; }
+    if (o && typeof o === 'object' && o.v === 1 && typeof o.on === 'boolean') {
+      LD.on = o.on;
+      LD.form = o.form === 'id' || o.form === 'name' ? o.form : '';
+    }
+  })();
+  function ldPut() {
+    try { window.localStorage.setItem(LD_KEY, JSON.stringify({ v: 1, on: LD.on, form: LD.form })); } catch (e) { /* no storage: kept for this page */ }
+  }
+  // the device's rig list as names and, beside it, the ids in the same order (null when there are none of that length)
+  function rigLists(r) {
+    var P = [['RigNames', 'RigIds'], ['rigNames', 'rigIds'], ['AllRigNames', 'AllRigIds']], i, a, b, l;
+    r = r || {};
+    for (i = 0; i < P.length; i++) {
+      a = r[P[i][0]];
+      if (!a || typeof a !== 'object' || typeof a.length !== 'number') continue;
+      b = r[P[i][1]];
+      return { names: names(a), ids: b && typeof b === 'object' && typeof b.length === 'number' && b.length === a.length ? b : null };
+    }
+    l = rigList(r);
+    return l ? { names: l, ids: null } : null;
+  }
+  function rigNames(r) { var l = rigLists(r); return l ? l.names : null; }
+  function rigIds(r) { var l = rigLists(r); return l ? l.ids : null; }
+  // the index of the rig now in the list (by its id when the list has ids, else by name; -1 not listed)
+  function rigCur(l, r) {
+    var i, f = -1;
+    r = r || {};
+    for (i = 0; l && i < l.names.length; i++) {
+      if (l.names[i] !== r.loadedName) continue;
+      if (f < 0) f = i;
+      if (l.ids && r.loadedID != null && String(l.ids[i]) === String(r.loadedID)) return i;
+    }
+    return f;
+  }
+  CAN.load = function () { return !LD.on ? 'Rig 불러오기 꺼짐 (확인 전 기능)' : !rigNames(S.rigs) ? 'Rig 목록을 못 읽음' : ''; };
+  CAN.loadArg = function (x) { return LD.arg !== null && x === LD.arg; };
+  // unsaved marks: a write the device answered (not a scene recall) marks the rig it went to; what api.put and api.fs
+  // return is unchanged (the same promise)
+  api.put = (function (f) {
+    return function (p, o) {
+      var k = rigKey(S.rigs), x = f(p, o);
+      x.then(function () { LD.wrote = k; }, function () {});
+      return x;
+    };
+  })(api.put);
+  api.fs = (function (f) {
+    return function (o) {
+      var k = rigKey(S.rigs), x = f(o), one = !!o && typeof o === 'object' && /^SceneActive[1-6]$/.test(Object.keys(o)[0] || '');
+      if (!one) x.then(function () { LD.wrote = k; }, function () {});
+      return x;
+    };
+  })(api.fs);
+  // a save the device confirmed (dirty false) holds that rig as it is (T3's GUARD.done kept)
+  GUARD.done = (function (f) {
+    return function (k) {
+      var r = f ? f(k) : undefined;
+      if (LD.wrote && sameRig(LD.wrote, k)) LD.wrote = null;
+      return r;
+    };
+  })(GUARD.done);
+  function ldSay(m) { status(); say(m); }
+  // a value waiting or on the way (S.q), or its read-back after the device took it
+  function ldQueued() {
+    var k, o;
+    for (k in S.q) if (S.q.hasOwnProperty(k)) { o = S.q[k]; if (o.busy || o.timer || o.gating || o.next !== null) return true; }
+    return ucWait();
+  }
+  // one path for the Rig tab and 연주: one press, at most one POST
+  function rigLoad(name) {
+    var w = whyNot('load'), k;
+    if (w) return ldSay(w);
+    if (S.busy || S.job || S.fly > 0 || ldQueued()) return ldSay('보내는 중이라 불러오기 안 함 · 끝난 뒤');
+    if (ucList().length || holdNow()) return ldSay('확인 안 된 값이 남아 불러오기 막음 · 저장하거나 편집 탭에서 확인');
+    S.busy = true;
+    status(name + ' 불러오는 중');
+    k = rigKey(S.rigs);
+    rigNow(S.ld).then(function (r) {
+      var l, ids, i, n = 0, at = -1, form, arg, tid, p, cur = [], hit = false;
+      S.rigs = r = r || {};
+      if (!sameRig(r, k)) {
+        S.busy = false;
+        S.stale = true;
+        S.cur = null;
+        drop();
+        load(rigMsg(k));
+        return;
+      }
+      l = rigLists(r);
+      for (i = 0; l && i < l.names.length; i++) {
+        if (l.names[i] === name) { n++; at = i; }
+        if (l.names[i] === r.loadedName) cur.push(i);
+      }
+      if (n !== 1 || name === r.loadedName) {
+        S.busy = false;
+        if (name === r.loadedName) return ldSay('지금 열린 Rig: ' + name);
+        load(!l ? 'Rig 목록을 못 읽음 · 다시 읽음' : n ? '같은 이름이 둘이라 불러오기 막음: ' + name + ' · 다시 읽음' : '목록에 없는 Rig: ' + name + ' · 다시 읽음');
+        return;
+      }
+      ids = l.ids;
+      for (i = 0; ids && i < cur.length; i++) hit = hit || (r.loadedID != null && String(ids[cur[i]]) === String(r.loadedID));
+      if (ids && cur.length && !hit) { S.busy = false; return ldSay('Rig 목록과 ID 순서가 맞지 않아 불러오기 막음'); }
+      form = LD.form === 'id' && ids && !LD.bad.id ? 'id' : LD.form === 'name' && !LD.bad.name ? 'name' : ids && !LD.bad.id ? 'id' : !LD.bad.name ? 'name' : '';
+      if (!form) { S.busy = false; return ldSay('기기가 두 형식 다 받지 않음 · 기기 탭 API 확인 보고서로'); }
+      if (r.dirty === true || (S.sdirty && S.sdirty === r.loadedName) || (LD.wrote && sameRig(LD.wrote, r))) {
+        if (!window.confirm(r.loadedName + '에 저장 안 한 변경이 있음 · 버리고 ' + name + ' 불러오기')) { S.busy = false; return ldSay('불러오기 취소'); }
+      }
+      tid = ids ? ids[at] : null;
+      arg = form === 'id' ? tid : name;
+      shut();
+      LD.arg = arg;
+      p = track(api.call('/Evil/API/Rigs', 'loadRigConfirm', [arg]));
+      LD.arg = null;
+      return p.then(function () {
+        return wait(SETTLE_MS).then(function () { return load(); }).then(function (ok) {
+          return ok && sameRig(S.rigs, k) ? wait(SETTLE_MS).then(function () { return load(); }) : ok;
+        }).then(function (ok) {
+          var g = S.rigs || {};
+          S.busy = false;
+          if (!ok) return say('불러오기 보냄 · 확인 읽기 실패');
+          if (!sameRig(g, k)) LD.wrote = null;
+          if (g.loadedName === name && (!ids || String(g.loadedID) === String(tid))) {
+            LD.ok++;
+            LD.form = form;
+            ldPut();
+            S.bank = '';
+            drawGrid();
+            return say(name + ' 불러옴');
+          }
+          if (sameRig(g, k)) return say('불러오기 보냄 · 기기는 그대로 ' + k.loadedName + ' · 기기에서 확인');
+          say('불러오기 보냄 · 열린 Rig ' + (g.loadedName || '(이름 없음)') + ' (요청 ' + name + '와 다름)');
+        });
+      }, function (e) {
+        var o, m;
+        if (e && e.status === -1) { S.busy = false; return ldSay('불러오기 안 보냄 · ' + (whyNot('load') || '다시 읽기')); }
+        if (e && e.status === 504) {
+          LD.bad[form]++;
+          o = form === 'id' ? (!LD.bad.name ? '이름' : '') : ids && !LD.bad.id ? 'ID' : '';
+          m = '기기가 불러오기 인자를 받지 않음 (504, ' + (form === 'id' ? 'ID' : '이름') + ' 형식)' + (o ? ' · 한 번 더 누르면 ' + o + ' 형식' : ' · 기기 탭 API 확인 보고서로');
+        } else m = '불러오기 응답 없음 · 다시 읽음';
+        return load(m).then(function (ok) { S.busy = false; if (!ok) say(m); });
+      });
+    }, function (e) {
+      // the Rigs read failed (writing stops until a good read, rigNow) or a read of the screen started since decides
+      S.busy = false;
+      if (e && e.old) return ldSay('다시 읽는 중이라 불러오기 안 함 · 읽은 화면에서 다시');
+      fail(e);
+    }).then(null, function (e) { S.busy = false; fail(e); });
+  }
+  // ---- the Rig tab: built once, its parts set only when their html changed (the search text and the open row stay)
+  function ldRow() {
+    return '<div class="row"><div class="rl"><b>Rig 불러오기</b><span class="gl">목록의 불러오기 · 연주 탭의 이전·다음</span></div>' +
+      '<button type="button" class="tg' + (LD.on ? ' on' : '') + '" data-a="ldsw" aria-pressed="' + LD.on + '" aria-label="확인 전 기능: Rig 불러오기">' + (LD.on ? '켜짐' : '꺼짐') + '</button></div>';
+  }
+  function rigPart(box, id, h) {
+    var e = box.querySelector('#frr-' + id);
+    if (!e || LDP.h[id] === h) return;
+    LDP.h[id] = h;
+    e.innerHTML = h;
+  }
+  // [count line, rows]
+  function rigRows() {
+    var l = rigLists(S.rigs), q = String(LD.q || '').toLowerCase().replace(/^\s+|\s+$/g, ''), h = '', i, n, m = 0, shown = 0, cnt = {}, cur, now, w = whyNot('load');
+    if (!l) { LD.list = null; return ['Rig 목록을 못 읽음 · 다시 읽기', '']; }
+    LD.list = l.names;
+    if (LD.open >= 0 && l.names[LD.open] !== LD.openN) LD.open = l.names.indexOf(LD.openN);
+    for (i = 0; i < l.names.length; i++) cnt['=' + l.names[i]] = (cnt['=' + l.names[i]] || 0) + 1;
+    cur = rigCur(l, S.rigs);
+    for (i = 0; i < l.names.length; i++) {
+      n = l.names[i];
+      if (q && n.toLowerCase().indexOf(q) < 0) continue;
+      m++;
+      if (shown >= 300) continue;
+      shown++;
+      now = i === cur;
+      h += '<button type="button" class="rr' + (now ? ' now' : '') + '" data-a="rigrow" data-v="' + i + '" aria-expanded="' + (LD.open === i) + '"' + (now ? ' aria-current="true"' : '') + '><span>' + esc(n) + '</span>' +
+        (now ? '<em>지금</em>' : '') + (/^TST-/.test(n) ? '<i>TST</i>' : '') + '</button>';
+      if (LD.open !== i) continue;
+      h += '<div class="ro2">' + (now ? '<p class="hint">지금 열린 Rig</p>' : cnt['=' + n] > 1 ? '<p class="hint">같은 이름이 둘이라 불러오기 막음</p>'
+        : '<button type="button" class="wide pri" data-a="rigload" data-v="' + i + '" data-can="load"' + (S.busy || w ? ' disabled' : '') + ' aria-label="' + esc(n) + ' 불러오기">불러오기</button>' +
+        (w ? '<p class="hint">' + esc(w) + '</p>' : '')) + '</div>';
+    }
+    if (m > shown) h += '<p class="hint">외 ' + (m - shown) + '개 · 찾기로 좁히기</p>';
+    return ['기기 목록 ' + (q ? m + '/' : '') + l.names.length + '개 · 기기 순서', h];
+  }
+  function rigNowHtml() {
+    var n = (S.rigs || {}).loadedName, c = canDo('copy'), s = canDo('saveas'), h = '<h3>지금 Rig</h3>';
+    if (c) h += '<button type="button" class="wide" data-a="copy" data-can="copy"' + (S.busy ? ' disabled' : '') + '>복사본 만들기</button>';
+    if (s) h += '<button type="button" class="wide" data-a="saveas" data-can="saveas"' + (S.busy ? ' disabled' : '') + '>새 이름으로 저장</button>';
+    if (!c && !s) h += '<p class="hint">' + esc(whyNot(typeof n === 'string' && /^TST-/.test(n) ? 'saveas' : 'copy')) + '</p>';
+    return h;
+  }
+  function rigDraw() { if (el.tRig && PANE.rig) PANE.rig(el.tRig); }
+  PANE.rig = function (box) {
+    var x;
+    if (!box || !box.querySelector) return;
+    ldHook();
+    if (!box.querySelector('#frr-rq')) {
+      box.innerHTML = '<input id="frr-rq" type="search" placeholder="Rig 찾기" aria-label="Rig 찾기" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+        '<p id="frr-rc" class="hint"></p><div id="frr-rl"></div><div id="frr-rn2" class="sec"></div><div id="frr-ld" class="sec"></div>';
+      LDP.h = {};
+      box.querySelector('#frr-rq').value = LD.q;
+    }
+    if (!LDP.inp) {
+      LDP.inp = true;
+      box.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'frr-rq') { LD.q = ev.target.value; rigDraw(); } });
+    }
+    x = rigRows();
+    rigPart(box, 'rc', esc(x[0]));
+    rigPart(box, 'rl', x[1]);
+    rigPart(box, 'rn2', rigNowHtml());
+    rigPart(box, 'ld', '<h3>확인 전 기능 <span>기기 확인(H-45) 전</span></h3>' + ldRow() + LD_HINT);
+  };
+  // the menu's 확인 전 기능 gets the same switch (T3's html kept, no second element with an id)
+  VIEW.menu = (function (f) { return function () { return (f ? f() : '') + '<div class="sec">' + ldRow() + LD_HINT + '</div>'; }; })(VIEW.menu);
+  // ---- 연주: the previous and next rig of the device's list (TST rigs too), a press of 600 ms loads
+  function rigNavBtn(i, w, a) {
+    var n = LD.list && LD.list[i];
+    if (typeof n !== 'string') return '<button type="button" class="rnb" disabled aria-label="' + w + ' Rig 없음">' + a + '</button>';
+    return '<button type="button" class="rnb" data-a="rignav" data-hold="1" data-v="' + i + '" data-can="load"' + (S.busy || !canDo('load') ? ' disabled' : '') +
+      ' aria-label="' + w + ' Rig ' + esc(n) + ' · 길게 눌러 불러오기">' + (a === '‹' ? '‹ <span>' + esc(n) + '</span>' : '<span>' + esc(n) + '</span> ›') + '</button>';
+  }
+  VIEW.rigNav = function () {
+    var l = rigLists(S.rigs), cur;
+    ldHook();
+    if (!l) return '';
+    LD.list = l.names;
+    cur = rigCur(l, S.rigs);
+    if (cur < 0) return '<p class="hint">지금 Rig가 기기 목록에 없음</p>';
+    return '<div class="rnv">' + rigNavBtn(cur - 1, '이전', '‹') + '<span class="rnp">' + (cur + 1) + '/' + l.names.length + '</span>' + rigNavBtn(cur + 1, '다음', '›') + '</div>' +
+      '<p class="hint">' + (LD.on ? '이전·다음 Rig: 길게 눌러 불러오기 · 기기 목록 순서' : '이전·다음 Rig 불러오기: 확인 전 기능 · Rig 탭에서 켜기') + '</p>';
+  };
+  // the hold (listeners on root, added once from the first PANE or VIEW call): 600 ms on a [data-hold] button loads its
+  // rig; pointerup, pointercancel, leaving the button or a move over 10 px ends it; the click after a hold that loaded
+  // is not a tap
+  function ldHoldEnd() { if (LDP.hold) { clearTimeout(LDP.hold.tm); LDP.hold = null; } }
+  function ldHook() {
+    if (LDP.on || !root || !root.addEventListener) return;
+    LDP.on = true;
+    root.addEventListener('pointerdown', function (ev) {
+      var t = ev.target && ev.target.closest ? ev.target.closest('[data-hold]') : null, n = t && LD.list ? LD.list[+t.getAttribute('data-v')] : null;
+      LDP.fired = false;
+      ldHoldEnd();
+      if (!t || t.disabled || typeof n !== 'string') return;
+      LDP.hold = { t: t, x: ev.clientX || 0, y: ev.clientY || 0, tm: setTimeout(function () { LDP.hold = null; LDP.fired = true; rigLoad(n); }, 600) };
+    });
+    function end(ev) { if (LDP.hold && (ev.type !== 'pointerleave' || ev.target === LDP.hold.t)) ldHoldEnd(); }
+    root.addEventListener('pointerup', end);
+    root.addEventListener('pointercancel', end);
+    root.addEventListener('pointerleave', end, true);
+    root.addEventListener('pointermove', function (ev) {
+      var h = LDP.hold, dx, dy;
+      if (!h) return;
+      dx = (ev.clientX || 0) - h.x;
+      dy = (ev.clientY || 0) - h.y;
+      if (dx * dx + dy * dy > 100) ldHoldEnd();
+    });
+    root.addEventListener('contextmenu', function (ev) { if (ev.target && ev.target.closest && ev.target.closest('[data-hold]')) ev.preventDefault(); });
+  }
+  // the report line of the 기기 tab's API check ([T7])
+  VIEW.loadNote = function () { return 'L form ' + (LD.form || '-') + ' | ok ' + LD.ok + ' | 504 id ' + LD.bad.id + ' name ' + LD.bad.name; };
+  ACT.rigrow = function (t) {
+    var i = +t.getAttribute('data-v'), b;
+    LD.open = LD.open === i ? -1 : i;
+    LD.openN = LD.open >= 0 && LD.list ? LD.list[i] : '';
+    rigDraw();
+    b = root && root.activeElement === t && el.tRig ? el.tRig.querySelector('[data-a="rigrow"][data-v="' + i + '"]') : null;
+    if (b && b.focus) b.focus();
+  };
+  ACT.rigload = function (t) { var n = LD.list && LD.list[+t.getAttribute('data-v')]; if (typeof n === 'string') rigLoad(n); };
+  ACT.rignav = function () {
+    if (LDP.fired) { LDP.fired = false; return; }
+    ldSay('길게 눌러 불러오기');
+  };
+  ACT.ldsw = function () {
+    var t = el.sh ? el.sh.scrollTop : 0;
+    LD.on = !LD.on;
+    ldPut();
+    if (S.sheet === 'menu') { menu(); el.sh.scrollTop = t; }
+    tabDraw();
+    sync();
+  };
+  // ---- [T6] end
+  // ·
+  // ·
+  // ---- [T7] 기기 (v260/dev only)
+  // v0.26.0 (plan v0.26.0 A and dev): the 기기 tab (PANE.dev): 연결, 기기 and its firmware, 리모컨 (version and address),
+  // the read-only 기기 API 확인 with its report, the manual and 리모컨 닫기. API 확인 asks, on a press and one request at
+  // a time, GET object-meta of the 30 paths of CHK, then GET subtree of the 3 of CHT (Core docs [S12]; a 404 is an
+  // answer too): never object-properties (a value could be a Wi-Fi name) and never a write. A failed answer is written
+  // down and the next path asked, except 401 or 403 (the device refuses every request) and three lost answers in a row:
+  // the check stops there. 멈춤, and closing the remote, stop it before the next request. It runs on any rig and on a
+  // stale screen, not while a write is on the way (S.busy, S.job), and changes nothing in S but what req sets (S.ms): no
+  // load, no status line. The report (FLEXRIG-API 1, at most 16000 characters, lines past that dropped) holds names and
+  // types only: per path its status, top-level keys, property names with a type letter (s n i b a o ?, r read only,
+  // e<n> a list of n choices) and the entries of a key that looks like methods with their schema (80 characters); per
+  // subtree its size and two levels of names; the /api/v1 addresses this page called that are not the remote's own (the
+  // official editor's, from the browser's resource timing: no request); the load line of [T6] (VIEW.loadNote). Each
+  // answer is reduced to its line when it comes, so no value is kept; a rig's or the device's name read on the screen is
+  // '~' even where a name goes (a tree keyed by rig name). 보고서 복사: the Clipboard API; without it (the
+  // device page is http, where Safari has none) or refused, the box selected and the old copy (execCommand, as the
+  // manual's 주소 복사); that failing too, the box stays selected to hold and copy.
+  var CHK = ['/Evil/Gui', '/Evil/API', '/Evil/API/Rigs', '/Evil/API/Blocks', '/Evil/API/Setlists', '/Evil/API/Setlist', '/Evil/API/Tuner',
+      '/Evil/API/Looper', '/Evil/API/Settings', '/Evil/API/GlobalSettings', '/Evil/API/Presets', '/Evil/Engine', '/Evil/Engine/Patch',
+      '/Evil/Engine/Patch/Chain', '/Evil/Engine/Patch/Rig', '/Evil/Engine/Patch/Tempo', '/Evil/Engine/FootSwitch', '/Evil/Engine/Pedal1',
+      '/Evil/Engine/Pedal2', '/Evil/Engine/Tuner', '/Evil/Engine/Looper', '/Evil/Engine/Metronome', '/Evil/Engine/Tempo', '/Evil/Engine/Setlist',
+      '/Evil/Engine/Global', '/Evil/Engine/GlobalEQ', '/Evil/Engine/Settings', '/Evil/Engine/Input', '/Evil/Engine/Output', '/Evil/Gui/Tuner'],
+    CHT = ['/Evil/API', '/Evil/Gui', '/Evil/Engine'], CKN = CHK.length + CHT.length, CKMAX = 16000;
+  // CK: the check (run, stop '' | 'user' | the status that stopped it, done, z: lost answers in a row, n: 200 / 404 /
+  // other, lines, why: the words of a stop, text: the report, sum: the summary line, mask: names not to write); CKV: the pane drawn (box, the html
+  // of the run part and of the report part, the message line); CKE: the /api/v1 addresses seen since the remote started
+  var CK = { run: false, stop: '', done: 0, z: 0, n: [0, 0, 0], lines: [], why: '', text: '', sum: '', off: 0, my: 0, mask: {} },
+    CKV = { box: null, run: null, res: null, msg: '' }, CKE = { l: [], h: {} };
+  // resource timing keeps 250 entries by default, which an editor that polls fills: the addresses called from now on are
+  // kept too (names only, at most 300; the harnesses have no PerformanceObserver)
+  function ckUrl(u) {
+    var o = location.protocol + '//' + location.host;
+    u = String(u || '');
+    if (u.indexOf(o + '/') !== 0) return '';
+    u = u.slice(o.length).replace(/[?#].*$/, '');
+    try { u = decodeURI(u); } catch (e) { u = String(u); }
+    return u.indexOf(BASE + '/') === 0 ? u.slice(0, 200) : '';
+  }
+  try {
+    if (typeof PerformanceObserver === 'function') {
+      new PerformanceObserver(function (l) {
+        var e = l.getEntries(), i, u;
+        for (i = 0; i < e.length && CKE.l.length < 300; i++) {
+          u = ckUrl(e[i] && e[i].name);
+          if (u && !CKE.h[u]) { CKE.h[u] = 1; CKE.l.push(u); }
+        }
+      }).observe({ entryTypes: ['resource'] });
+    }
+  } catch (e) { CKE.l = []; }
+  function ckObj(j) { return !!j && typeof j === 'object' && !Array.isArray(j); }
+  function ckCut(l, max, sep) { return l.slice(0, max).join(sep) + (l.length > max ? ' +' + (l.length - max) : ''); }
+  function ckFlat(v) { return String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').slice(0, 200); }
+  // a key's type letter: s n i b a o, ? (other or none), then r (read only), e<n> (n choices)
+  function ckTy(d) {
+    var c = { string: 's', number: 'n', integer: 'i', boolean: 'b', array: 'a', object: 'o' }, o = ckObj(d), t = o ? d.type : null, x = o ? d['x-options'] : null;
+    return (typeof t === 'string' && c.hasOwnProperty(t) ? c[t] : '?') + (o && d.readOnly === true ? 'r' : '') + (ckObj(x) && Array.isArray(x.strings) ? 'e' + x.strings.length : '');
+  }
+  function ckBody(j) { return ' | body ' + (Array.isArray(j) ? 'a' : j === null ? '?' : ckTy({ type: typeof j })); }
+  // a name the device holds as a value (a rig's name, the device's) does not go into the report as a key name either
+  // (a tree keyed by rig name): '~' (CK.mask, read from the screen when the check starts)
+  function ckNm(k) { return CK.mask.hasOwnProperty(k) ? '~' : k; }
+  function ckMask() {
+    var r = S.rigs || {}, g = S.gui || {}, l = [r.loadedName, g.DeviceName, String(g.DeviceName || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '')], h = {}, i, k = ['RigNames', 'AllRigNames', 'rigNames'];
+    for (i = 0; i < k.length; i++) if (Array.isArray(r[k[i]])) l = l.concat(r[k[i]]);
+    for (i = 0; i < l.length; i++) if (typeof l[i] === 'string' && l[i]) h[l[i]] = 1;
+    return h;
+  }
+  // a method's entry with its schema as JSON (80 characters): key names kept, of the texts only a type, a name, a title
+  // or a description, of the flags readOnly and required; any other value (a default, a list of choices) is its type letter
+  function ckFn(n, v) {
+    var s = '';
+    try {
+      s = v === undefined ? '' : JSON.stringify(v, function (k, x) {
+        return x === null || typeof x === 'object' ? x : typeof x === 'string' && /^(type|name|title|description)$/.test(k) ? ckNm(x)
+          : typeof x === 'boolean' && /^(readOnly|required)$/.test(k) ? x : ckTy({ type: typeof x });
+      });
+    } catch (e) { s = '?'; }
+    return ckNm(n) + '(' + String(s == null ? '' : s).slice(0, 80) + ')';
+  }
+  // M <status> <path> | top <keys> | props <n>: <name>:<type>, … | <methods key> <n>: <name>(<schema>), …
+  function ckMeta(p, s, j) {
+    var h = 'M ' + s + ' ' + p, k, t, l = [], i, v, m, x;
+    if (s !== 200) return h;
+    if (!ckObj(j)) return h + ckBody(j);
+    k = Object.keys(j);
+    t = ckObj(j.properties) ? j.properties : j;
+    for (x in t) if (t.hasOwnProperty(x)) l.push(ckNm(x) + ':' + ckTy(t[x]));
+    h += ' | top ' + ckCut(k.map(ckNm), 60, ',') + ' | props ' + l.length + (l.length ? ': ' + ckCut(l, 60, ', ') : '');
+    for (i = 0; i < k.length; i++) {
+      v = j[k[i]];
+      if (!/method|function|command|action/i.test(k[i]) || !v || typeof v !== 'object') continue;
+      m = [];
+      if (Array.isArray(v)) {
+        for (x = 0; x < v.length; x++) m.push(typeof v[x] === 'string' ? ckFn(v[x]) : ckFn(ckObj(v[x]) && typeof v[x].name === 'string' ? v[x].name : '#' + x, v[x]));
+      } else {
+        for (x in v) if (v.hasOwnProperty(x)) m.push(ckFn(x, v[x]));
+      }
+      h += ' | ' + ckNm(k[i]) + ' ' + m.length + (m.length ? ': ' + ckCut(m, 40, ', ') : '');
+    }
+    return h;
+  }
+  // the size of an answer as read (compact JSON, UTF-8 bytes: req hands over the parsed answer)
+  function ckSize(j) {
+    var s = '';
+    try { s = JSON.stringify(j) || ''; return unescape(encodeURIComponent(s)).length; } catch (e) { return s.length; }
+  }
+  // T <status> <path> | <size>B | <key>{<n>: <its first 12 key names>} … | keys <other top-level keys>
+  function ckTree(p, s, j) {
+    var h = 'T ' + s + ' ' + p, k, o = [], n = 0, i, v, w;
+    if (s !== 200) return h;
+    h += ' | ' + ckSize(j) + 'B';
+    if (Array.isArray(j)) return h + ' | array ' + j.length;
+    if (!ckObj(j)) return h + ckBody(j);
+    k = Object.keys(j);
+    for (i = 0; i < k.length; i++) {
+      v = j[k[i]];
+      if (!ckObj(v)) { n++; continue; }
+      w = Object.keys(v).map(ckNm);
+      o.push(ckNm(k[i]) + '{' + w.length + (w.length ? ': ' + ckCut(w, 12, ',') : '') + '}');
+    }
+    return h + (o.length ? ' | ' + ckCut(o, 80, ' ') : '') + (n ? ' | keys ' + n : '');
+  }
+  // E <n>: the /api/v1 addresses this page called that are not the remote's own (the official editor's), names only.
+  // The remote's own: the check's 33, the five objects a read of the screen asks, and the block objects in the chain
+  // (/Evil/Engine/Patch/<block>, values and metas: a block sheet and Scene 음량 read them; known from 22 doc 2.1)
+  function ckSeen() {
+    var own = {}, l = [], h = {}, x = [], i, u, c = ['/Evil/Gui', '/Evil/API/Rigs', '/Evil/API/Blocks', '/Evil/Engine/Patch/Chain', FS],
+      blk = /^\/api\/v1\/object-(properties|meta)\/Evil\/Engine\/Patch\/([^\/]+)$/, m;
+    for (i = 0; i < CHK.length; i++) own[BASE + '/object-meta' + CHK[i]] = 1;
+    for (i = 0; i < CHT.length; i++) own[BASE + '/subtree' + CHT[i]] = 1;
+    for (i = 0; i < c.length; i++) own[BASE + '/object-properties' + c[i]] = 1;
+    try { if (typeof performance !== 'undefined' && performance.getEntriesByType) x = performance.getEntriesByType('resource') || []; } catch (e) { x = []; }
+    for (i = 0; i < x.length + CKE.l.length; i++) {
+      u = i < x.length ? ckUrl(x[i] && x[i].name) : CKE.l[i - x.length];
+      m = u && blk.exec(u);
+      if (u && !own[u] && !h[u] && !(m && !/^(Chain|Rig|Tempo)$/.test(m[2]))) { h[u] = 1; l.push(u.split('/').map(ckNm).join('/')); }
+    }
+    return l.length ? 'E ' + l.length + ': ' + ckCut(l, 60, ', ') : '';
+  }
+  // the words of the remote's failure line (fail) for a status that stops the check; fail itself is not called, as it
+  // writes the status line
+  function ckWhy(s) {
+    return s === 403 ? '기기의 HeadRush Remote가 꺼져 있음 · 기기 설정에서 켜고 다시 열기'
+      : s === 401 ? '기기에서 PIN 인증(Authorize with PIN)이 켜져 있음 · 리모컨은 PIN 미지원 · PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만'
+      : '기기에 연결 안 됨 · 폰과 기기가 같은 Wi-Fi인지 확인';
+  }
+  function ckReport() {
+    var d = new Date(), g = S.gui || {}, c = CK.n, l, e, out = [], len = 0, i, two = function (x) { return ('0' + x).slice(-2); };
+    l = ['FLEXRIG-API 1 | remote ' + RV + ' | fw ' + (g.AppVersion != null && g.AppVersion !== '' ? ckFlat(g.AppVersion) : '?') + ' | page ' + ckFlat(location.pathname) +
+      ' | ' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()),
+      'sum | req ' + CK.done + ' | 200 ' + c[0] + ' | 404 ' + c[1] + ' | other ' + c[2] + (CK.stop ? ' | stopped ' + CK.done + '/' + CKN + ' ' + CK.stop : '')].concat(CK.lines);
+    e = ckSeen();
+    if (e) l.push(e);
+    try { l.push(VIEW.loadNote ? ckFlat(VIEW.loadNote()) : 'L -'); } catch (x) { l.push('L ?'); }
+    if (l.join('\n').length <= CKMAX) return l.join('\n');
+    for (i = 0; i < l.length && len + l[i].length + 1 <= CKMAX - 20; i++) { out.push(l[i]); len += l[i].length + 1; }
+    out.push('cut ' + (l.length - i) + ' lines');
+    return out.join('\n');
+  }
+  function ckSay(m) {
+    var x = CKV.box && CKV.box.querySelector('#frr-ckm');
+    CKV.msg = m || '';
+    if (x) x.textContent = CKV.msg;
+  }
+  // the run part (API 확인, or 확인 중 and 멈춤) and the report part, each set only when it changed: 멈춤 stays the same
+  // button while the count moves (a finger on it is not lost), a report shown keeps its box (and what is selected in it)
+  // through every redraw
+  function ckDraw() {
+    var b = CKV.box, r = b && b.querySelector('#frr-ckr'), d = b && b.querySelector('#frr-ckd'), h, t;
+    if (!b) return;
+    h = CK.run ? '<p class="hint" role="status"></p><button type="button" class="wide" data-a="apistop"' + (CK.stop ? ' disabled' : '') + '>멈춤</button>'
+      : '<button type="button" class="wide" data-a="apichk">API 확인</button>';
+    if (r && CKV.run !== h) { CKV.run = h; r.innerHTML = h; }
+    t = CK.run && r && r.querySelector('p');
+    if (t) t.textContent = '확인 중 ' + Math.min(CK.done + 1, CKN) + '/' + CKN + (CK.stop ? ' · 멈추는 중' : '');
+    h = CK.text ? CK.sum + '\n' + CK.text : '';
+    if (d && CKV.res !== h) {
+      CKV.res = h;
+      d.innerHTML = CK.text ? '<p id="frr-cks" class="hint">' + esc(CK.sum) + '</p><textarea id="frr-rep" readonly rows="8" aria-label="API 확인 보고서"></textarea>' +
+        '<button type="button" class="wide pri" data-a="apicopy">보고서 복사</button>' : '';
+      t = d.querySelector('#frr-rep');
+      if (t) t.value = CK.text;
+    }
+  }
+  function ckEnd() {
+    var c = CK.n;
+    CK.run = false;
+    CK.sum = (CK.stop ? CK.done + '/' + CKN + '건에서 멈춤' : CKN + '건') + ' · 있음 ' + c[0] + ' · 없음 ' + c[1] + ' · 그 밖 ' + c[2];
+    CK.text = ckReport();
+    ckDraw();
+    ckSay(CK.why);
+  }
+  function ckNext(my) {
+    var i = CK.done, m = i < CHK.length, p = m ? CHK[i] : CHT[i - CHK.length];
+    if (my !== CK.my) return;
+    if (!CK.stop && S.off !== CK.off) CK.stop = 'user';
+    if (CK.stop === 'user' && i >= CKN) CK.stop = '';
+    // v0.26.0 review: a write that started meanwhile (a value, a save, a multi-key job, a value still queued) stops the
+    // check before its next request, so its reads never overlap the write on the unit
+    if (!CK.stop && i < CKN && ckWriting()) { CK.stop = 'write'; CK.why = '쓰기와 겹쳐 멈춤 · 끝난 뒤 다시 API 확인'; }
+    if (CK.stop || i >= CKN) return ckEnd();
+    ckDraw();
+    (m ? api.meta(p) : api.tree(p)).then(function (j) { ckGot(my, m, p, 200, j); }, function (e) { ckGot(my, m, p, e && typeof e.status === 'number' ? e.status : 0, null); });
+  }
+  function ckGot(my, m, p, s, j) {
+    var line;
+    if (my !== CK.my) return;
+    try { line = m ? ckMeta(p, s, j) : ckTree(p, s, j); } catch (e) { line = (m ? 'M ' : 'T ') + s + ' ' + p + ' | ?'; }
+    CK.lines.push(line);
+    CK.done++;
+    CK.n[s === 200 ? 0 : s === 404 ? 1 : 2]++;
+    CK.z = s === 0 ? CK.z + 1 : 0;
+    if (s === 401 || s === 403) { CK.stop = String(s); CK.why = ckWhy(s); }
+    else if (CK.z >= 3) { CK.stop = '0'; CK.why = ckWhy(0); }
+    ckNext(my);
+  }
+  PANE.dev = function (box) {
+    var g = S.gui || {}, dn, set = function (id, v) { var x = box.querySelector('#' + id); if (x && x.textContent !== v) x.textContent = v; };
+    if (!box) return;
+    if (CKV.box !== box || !box.querySelector('#frr-ck')) {
+      CKV.box = box;
+      CKV.run = CKV.res = null;
+      box.innerHTML = '<div class="sec"><h3>기기</h3><div class="row"><div class="rl"><b>연결</b><span id="frr-di-cn"></span></div></div>' +
+        '<div class="row"><div class="rl"><b>기기</b><span id="frr-di-dev"></span></div></div><div class="row"><div class="rl"><b>리모컨</b><span id="frr-di-rv"></span></div></div></div>' +
+        '<div class="sec" id="frr-ck"><h3>API 확인 <span>읽기만 · ' + CKN + '건</span></h3><div id="frr-ckr"></div>' +
+        '<p class="hint">기기에 무엇이 있는지 읽기만 함 · 값은 담지 않고 이름과 종류만 · 끝나면 보고서 복사 → 대화에 붙여넣기 · 공식 편집기 위에서 돌리면 편집기가 부른 주소도 담김</p>' +
+        '<div id="frr-ckd"></div><p id="frr-ckm" class="hint" role="status"></p></div>' +
+        '<div class="sec"><h3>도움말</h3><a class="lnk" href="https://kshc11-art.github.io/investing/#remote" target="_blank" rel="noopener noreferrer">리모컨 매뉴얼</a></div>' +
+        '<div class="sec"><button type="button" class="wide" data-a="close">리모컨 닫기</button></div>';
+      ckSay(CKV.msg);
+    }
+    // the device's name as status() makes it (S.dev is set after the first drawGrid of a read)
+    dn = String(g.DeviceName || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '') || S.dev || 'Flex Prime';
+    set('frr-di-cn', linked() ? '연결됨 ' + S.ms + 'ms' : '연결 확인 안 됨');
+    set('frr-di-dev', dn + ' · ' + (g.AppVersion != null && g.AppVersion !== '' ? '펌웨어 ' + ckFlat(g.AppVersion) : '펌웨어 모름'));
+    set('frr-di-rv', '판 ' + RV + ' · 주소 ' + location.pathname);
+    ckDraw();
+  };
+  ACT.apichk = function () {
+    if (CK.run) return;
+    if (ckWriting()) return ckSay('보내는 중 · 끝난 뒤 API 확인');
+    CK = { run: true, stop: '', done: 0, z: 0, n: [0, 0, 0], lines: [], why: '', text: '', sum: '', off: S.off, my: CK.my + 1, mask: ckMask() };
+    ckSay('');
+    ckNext(CK.my);
+  };
+  ACT.apistop = function () {
+    if (!CK.run || CK.stop) return;
+    CK.stop = 'user';
+    ckDraw();
+  };
+  ACT.apicopy = function () {
+    var t = CKV.box && CKV.box.querySelector('#frr-rep'), x = CK.text, c = null;
+    if (!t || !x) return;
+    function done() { ckSay('복사함 · 대화에 붙여넣기'); }
+    function old() {
+      var ok = false;
+      try { t.focus(); t.select(); t.setSelectionRange(0, t.value.length); ok = !!document.execCommand('copy'); } catch (e) { ok = false; }
+      ckSay(ok ? '복사함 · 대화에 붙여넣기' : '복사 못 함 · 글자를 길게 눌러 복사');
+    }
+    try { c = typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function' ? navigator.clipboard : null; } catch (e) { c = null; }
+    if (!c) return old();
+    try { c.writeText(x).then(done, old); } catch (e) { old(); }
+  };
+  // v0.26.0 review: something going to the unit: a save or a load (S.busy), a multi-key job, a value on the way or queued
+  function ckWriting() { return !!(S.busy || S.job || S.fly > 0 || (typeof ldQueued === 'function' && ldQueued())); }
+  // v0.26.0 review: while the check runs, a scene recall (연주) and a rig load (Rig, or the long press on 연주) wait: they
+  // would overlap its reads on the unit. Nothing is sent; the line says why and where the check is
+  (function () {
+    var pf = ACT.plfire, rl = typeof rigLoad === 'function' ? rigLoad : null, wait = 'API 확인 중 · 끝나거나 멈춘 뒤 (기기 탭)';
+    if (pf) ACT.plfire = function () { if (CK.run) return status(wait + ' 부르기'); return pf.apply(this, arguments); };
+    if (rl) rigLoad = function () { if (CK.run) return ldSay(wait + ' 불러오기'); return rl.apply(this, arguments); };
+  })();
+  // ---- [T7] end
+
   // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)
   var CSS = ':host{all:initial}[hidden]{display:none!important}*{box-sizing:border-box}' +
     '#frr{--bg:#0e0d0c;--surf:#1a1917;--raise:#24221f;--text:#f4f1ea;--sub:#b5afa3;--label:#958f84;--acc:#d8c8a2;--ink:#1c170e;--line:#5a554d;--sheet:#191816;--pad:12px;--cw:72px;--gap:5px;' +
@@ -3269,6 +4015,20 @@
     '.ver{margin-top:14px;font-size:13px;color:var(--label)}' +
     '@media (max-width:350px){#frr{--cw:58px;--pad:8px}h1{font-size:20px}.nn b{font-size:18px}.nm{font-size:14px}.c{font-size:13px;gap:3px}.row3 button{font-size:14px}.acts button{font-size:15px}.acts .pri{flex:1.4}}' +
     '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#d8c8a2;color:#1c170e;box-shadow:0 6px 20px rgba(0,0,0,.45)}';
+  // ---- [CSS v0.26.0] structure rules of the tabs (the look above this line belongs to the design session)
+  CSS += '' +
+    // [T4] tabs: replace the next line
+    '.tabp[hidden]{display:none!important}#frr:not([data-tab=edit]) #frr-lk{display:none}#frr:not([data-tab=edit]) .acts>:not([data-a=reload]){display:none}.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:6px}.tabs button{min-height:48px;min-width:0;padding:0 2px;border-radius:10px;background:none;box-shadow:none;font-weight:500;color:var(--sub);overflow-wrap:anywhere}.tabs button[aria-selected=true]{font-weight:800;color:var(--text);box-shadow:inset 0 -3px 0 var(--acc)}#frr[data-tab=play] .scr{display:flex;flex-direction:column}#frr-t-play{display:flex;flex-direction:column;flex:1 0 auto}#frr-pl-sc{margin-top:auto}' +
+    // [T5] 연주: replace the next line (v260/play)
+    // .
+    '.plnow{display:flex;align-items:center;gap:8px;margin:12px 0 8px}.plnow em,.pb em{flex:none;font-size:12px;font-weight:800;padding:1px 7px;border-radius:5px;background:var(--acc);color:var(--ink)}.plnow b{min-width:0;font-size:22px;line-height:1.2;font-weight:800;overflow-wrap:anywhere}.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pad.k2{grid-template-columns:repeat(2,minmax(0,1fr))}.pad.k1{grid-template-columns:minmax(0,1fr)}.pb{position:relative;min-height:96px;min-width:0;margin:0;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;background:var(--raise);color:var(--text);text-align:center;line-height:1.15}.pb b{font-size:28px;font-weight:800}.pb span{max-width:100%;font-size:15px;font-weight:700;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pb.now{box-shadow:inset 0 0 0 2px var(--acc)}.pb.now span{color:var(--text)}.pb.two{background:none;color:var(--label);box-shadow:inset 0 0 0 1px var(--line)}.pb.two span{font-size:13px;white-space:normal}.pb:disabled{opacity:.45}#frr-pl-sc .seg{margin-top:8px}@media (max-width:350px){.pb{min-height:88px}}' +
+    // [T6] Rig: replace the next line (v260/rig)
+    // .
+    '#frr-rq{display:block;width:100%;min-height:46px;margin:8px 0 6px;padding:9px 14px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:inherit;-webkit-appearance:none}#frr-rl{display:flex;flex-direction:column;gap:6px;margin-top:8px}.rr{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;min-width:0;padding:8px 12px;text-align:left;background:var(--surf)}.rr span{flex:1;min-width:0;overflow-wrap:anywhere}.rr em,.rr i{flex:none;font-size:12px;font-style:normal;font-weight:800;padding:1px 7px;border-radius:5px}.rr em{background:var(--acc);color:var(--ink)}.rr i{color:var(--sub);box-shadow:inset 0 0 0 1px var(--line)}.rr.now{box-shadow:inset 0 0 0 1.5px var(--acc)}.rr[aria-expanded=true]{background:var(--raise)}.ro2{padding:0 2px 6px}.ro2 .wide{margin-top:2px}.rnv{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-top:6px}.rnb{min-height:56px;min-width:0;display:flex;align-items:center;gap:6px;padding:0 10px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}.rnb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rnb:last-child{justify-content:flex-end}.rnp{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}' +
+    // [T7] 기기: replace the next line (v260/dev)
+    // .
+    '#frr-t-dev{padding-bottom:16px}#frr-t-dev .rl span{margin-left:auto;min-width:0;text-align:right;color:var(--sub);overflow-wrap:anywhere}#frr-rep{display:block;width:100%;max-width:100%;margin-top:8px;padding:9px 12px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;overflow-wrap:normal;resize:vertical;-webkit-appearance:none}';
+  // ---- [CSS v0.26.0] end
 
   function mount() {
     if (host) return;
@@ -3277,16 +4037,20 @@
     host.style.cssText = 'all:initial';
     root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
     root.innerHTML = '<style>' + CSS + '</style><button type="button" id="frr-open" data-a="open" hidden>리모컨</button>' +
-      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" hidden><div class="mid"><div class="scr"><header class="top"><div class="rl1"><h1 id="frr-rn">Flex Rig 리모컨</h1>' +
+      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" data-tab="play" hidden><div class="mid"><div class="scr"><header class="top"><div class="rl1"><h1 id="frr-rn">Flex Rig 리모컨</h1>' +
       '<button type="button" class="ghost" data-a="menu" aria-haspopup="dialog">메뉴</button></div>' +
       '<p class="stl"><span id="frr-chip" class="chip" hidden></span><span id="frr-cn" aria-hidden="true"></span><span id="frr-st" class="vh" role="status"></span></p>' +
       (/^\/api\/v1\/?$/.test(location.pathname) ? '' : '<p class="nt">공식 편집기 위 · 가벼운 주소가 빠름: <a href="' + LIGHT + '">headrushflexprime.local/api/v1</a></p>') +
-      '<div id="frr-lk" hidden></div></header><section id="frr-now" class="now" aria-label="지금 Scene" hidden></section><div id="frr-mode" class="mode" hidden></div>' +
+      '<div id="frr-lk" hidden></div></header>' +
+      '<div id="frr-t-play" class="tabp" role="tabpanel" aria-labelledby="frr-tab-play"><div id="frr-pl-nav"></div><div id="frr-pl-sc"></div><div id="frr-pl-tools"></div></div>' +
+      '<div id="frr-t-edit" class="tabp" role="tabpanel" aria-labelledby="frr-tab-edit" hidden><section id="frr-now" class="now" aria-label="지금 Scene" hidden></section><div id="frr-mode" class="mode" hidden></div>' +
       '<div id="frr-grid" class="grid"><div id="frr-sc" class="hrow" hidden></div><div id="frr-ch"></div></div></div>' +
+      '<div id="frr-t-rig" class="tabp" role="tabpanel" aria-labelledby="frr-tab-rig" hidden></div><div id="frr-t-dev" class="tabp" role="tabpanel" aria-labelledby="frr-tab-dev" hidden></div></div>' +
       '<div id="frr-veil" class="veil" data-a="shut" hidden></div><section id="frr-sh" class="sheet" role="dialog" hidden><div class="grab"></div><div id="frr-pn"></div></section></div>' +
       '<footer class="dock"><p id="frr-last" class="last"><b>방금</b> 아직 없음</p><div class="acts"><button type="button" data-a="reload" data-busy>다시 읽기</button>' +
       '<button type="button" data-a="put" data-can="edit">블록 넣기</button><button type="button" class="pri" data-a="save" data-can="save" hidden>저장</button>' +
-      '<button type="button" class="pri" data-a="copy" data-can="copy" hidden>복사본 만들기</button></div></footer></div>';
+      '<button type="button" class="pri" data-a="copy" data-can="copy" hidden>복사본 만들기</button></div>' +
+      '<nav id="frr-tabs" class="tabs" role="tablist" aria-label="리모컨 탭">' + tabBar() + '</nav></footer></div>';
     el.open = root.querySelector('#frr-open');
     el.frr = root.querySelector('#frr');
     el.rn = root.querySelector('#frr-rn');
@@ -3307,6 +4071,15 @@
     el.save = root.querySelector('[data-a="save"]');
     el.put = root.querySelector('[data-a="put"]');
     el.copy = root.querySelector('[data-a="copy"]');
+    // v0.26.0 the tabs and their panes ([T4])
+    el.tabs = root.querySelector('#frr-tabs');
+    el.tPlay = root.querySelector('#frr-t-play');
+    el.tEdit = root.querySelector('#frr-t-edit');
+    el.tRig = root.querySelector('#frr-t-rig');
+    el.tDev = root.querySelector('#frr-t-dev');
+    el.plNav = root.querySelector('#frr-pl-nav');
+    el.plSc = root.querySelector('#frr-pl-sc');
+    el.plTools = root.querySelector('#frr-pl-tools');
     // results said on the status line (by any write or read) go to the result line and the log
     if (typeof MutationObserver === 'function') new MutationObserver(heard).observe(el.st, { childList: true, characterData: true, subtree: true });
     root.addEventListener('click', function (ev) {
@@ -3344,6 +4117,7 @@
   }
   function show() {
     mount();
+    tabDraw();
     if (!S.shown) setViewport();
     S.shown = true;
     el.open.hidden = true;
