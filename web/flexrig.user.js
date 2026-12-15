@@ -14,7 +14,9 @@
    (no CORS): GET/PUT /api/v1/object-properties<path>, GET /api/v1/object-meta<path>,
    POST /api/v1/object-method<path>/<method> (S166 docs/api.md, Flex Prime 5.2). Values travel as 0~1; the screen
    shows device units through the key's curve (x-options.normalizeAlgo 0/5/6/10), or the position only when the
-   curve is unknown. One global name: window.__flexrigRemote. No requests leave the device address. */
+   curve is unknown. One global name: window.__flexrigRemote. No requests leave the device address. One storage key on
+   that address (v0.25.2, flexrig.remote.hold.v1): what was unresolved when the page closed, compared with the device
+   on the next open and never sent by itself (holdBack). */
 (function () {
   'use strict';
   var RV = '0.25.1';
@@ -43,10 +45,11 @@
   // cnBase: the header's short line, dev: the device's name as text, top: the grid's scroll before a sheet opened;
   // job: the words of a write of many keys or steps on the way (a scene batch, a block move: 리모컨 닫기 asks first),
   // off: how many times the remote was closed (such a write stops after the key or step on the way when it moves on);
-  // v0.25.1 hd: the scene keys the device took and did not confirm (hdPut), sk: the rig the scope 모든 Scene was chosen on
+  // v0.25.1 hd: the scene keys the device took and did not confirm (hdPut), sk: the rig the scope 모든 Scene was chosen on;
+  // v0.25.2 left: the note of a page before that was not resolved ({ rig, note, seen }, holdBack)
   var S = { types: null, slots: [], sel: 0, seq: 0, meta: {}, ms: 0, shown: false, gateAt: 0, held: null, cur: null, q: {}, bad: {}, stale: false, chk: null,
     fs: null, scn: null, view: 0, sdirty: null, fly: 0, ld: 0, lp: null, wf: 0, uc: {}, sheet: '', bank: '', scope: 'one', log: [], stBase: '', stSeen: '', cnBase: '', dev: '', top: 0,
-    job: '', off: 0, hd: [], sk: null };
+    job: '', off: 0, hd: [], sk: null, left: null };
   var host, root, el = {}, vp = null, isBusy = false;
   // S.busy (a chain, scene or method write, or a save, on the way): every button drawn with data-can follows it at once,
   // whoever sets it (disabled = !canDo(a) || S.busy)
@@ -465,6 +468,7 @@
       S.stale = false;
       // a good read of the screen is the fresh read a value not confirmed before it waited for (R10~R15)
       ucOld(my);
+      m = holdBack(m);
       drawChain();
       drawScenes();
       drawLock();
@@ -490,21 +494,24 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   // the status line (#frr-st, a result put in front of it; v0.25.0 a live region the header and the bottom bar show in
   // parts, see heard) and the header: the rig's name as the title, the chip in three words, the device's name as plain
-  // text (the device answers markup in it)
+  // text (the device answers markup in it). v0.25.2 (U1): '연결됨 <n>ms' only once a read of this page worked and the
+  // screen shows it (linked); before that, while stale or with no rig name, '연결 확인 안 됨'
   function status(msg) {
-    var r = S.rigs || {}, g = S.gui || {}, i, num = false, dn = String(g.DeviceName || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    var r = S.rigs || {}, g = S.gui || {}, i, num = false, dn = String(g.DeviceName || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, ''), cn = linked() ? '연결됨 ' + S.ms + 'ms' : '연결 확인 안 됨';
     // the device does not mark scene edits as unsaved (S166): the remote remembers them until a save or another rig
     if (S.sdirty && r.loadedName !== S.sdirty) S.sdirty = null;
     for (i = 0; i < S.slots.length; i++) num = num || !!S.slots[i].unknown;
-    S.stBase = [r.loadedName || '(이름 없음)', dn || 'Flex Prime', '연결됨 ' + S.ms + 'ms'].join(' · ') + (r.dirty ? ' · 저장 안 한 변경' : '') +
+    S.stBase = [r.loadedName || '(이름 없음)', dn || 'Flex Prime', cn].join(' · ') + (r.dirty ? ' · 저장 안 한 변경' : '') +
       (S.sdirty ? ' · Scene 바꿈 · 기기에 남기려면 저장' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 ' + (num ? '칸은 번호로만, ' : '') + '읽기만');
     // the header's line, short enough for one line beside the chip at 390 px (the device's name is in the menu)
-    S.cnBase = '연결됨 ' + S.ms + 'ms' + (r.dirty || S.sdirty ? ' · 저장 안 한 변경' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 읽기만');
+    S.cnBase = cn + (r.dirty || S.sdirty ? ' · 저장 안 한 변경' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 읽기만');
     S.dev = dn || 'Flex Prime';
     el.st.textContent = msg || S.stBase;
     // GPT's audit harness (ce4) stubs only el.st: the header's nodes are skipped when they are not there
     if (el.cn) el.cn.textContent = msg || S.cnBase;
     head();
+    // v0.25.2 (R3): every action ends here, so what is unresolved is kept for the next page from here
+    holdPut();
   }
   // title and chip: TST · 고칠 수 있음 (canDo('edit')) / 멈춤 · 다시 읽기 (a failed read, no rig name, no block list, a held
   // name: writing stopped until something is read again or checked) / 곡 Rig · 읽기만 (any other rig)
@@ -698,8 +705,8 @@
     else if (S.sheet === 'menu') menu();
   }
   function shutBtn() { return '<button type="button" class="ghost" data-a="shut">닫기</button>'; }
-  // the menu: 새 이름으로 저장, the last 5 results, T3's 확인 전 기능 (VIEW.menu), the manual (a link: nothing is asked of
-  // the web before a tap), 리모컨 닫기, the remote's version
+  // the menu: 새 이름으로 저장, the last 5 results, T3's 확인 전 기능 (VIEW.menu), v0.25.2 the note of a page before
+  // (leftHtml: 표식 지우기), the manual (a link: nothing is asked of the web before a tap), 리모컨 닫기, the remote's version
   function menu() {
     var h, i, sv = canDo('save');
     S.sel = 0;
@@ -717,10 +724,10 @@
       for (i = 0; i < S.log.length; i++) h += '<li><span>' + S.log[i].t + '</span>' + esc(S.log[i].m) + '</li>';
       h += '</ol>';
     }
-    el.pn.innerHTML = h + '</div>' + (VIEW.menu ? VIEW.menu() : '') +
+    el.pn.innerHTML = h + '</div>' + (VIEW.menu ? VIEW.menu() : '') + leftHtml() +
       '<div class="sec"><h3>도움말</h3><a class="lnk" href="https://kshc11-art.github.io/investing/#remote" target="_blank" rel="noopener noreferrer">리모컨 매뉴얼</a></div>' +
       '<div class="sec"><button type="button" class="wide" data-a="close">리모컨 닫기</button><p class="hint">공식 편집기로 돌아감 · 아직 안 보낸 값은 보내지 않음</p></div>' +
-      '<p class="ver">리모컨 판 ' + RV + ' · 기기 ' + esc(S.dev || 'Flex Prime') + ' · 연결됨 ' + S.ms + 'ms</p>';
+      '<p class="ver">리모컨 판 ' + RV + ' · 기기 ' + esc(S.dev || 'Flex Prime') + ' · ' + (linked() ? '연결됨 ' + S.ms + 'ms' : '연결 확인 안 됨') + '</p>';
   }
   // the scene sheet: a preview of one scene (v0.25.0, GPT review UX: 지금 A2 / 보는 중 A3); only 기기에서 A3 부르기 sends.
   // T2 adds Scene 음량 (VIEW.sceneGain), T1 the copy and swap (VIEW.sceneCopy); the slot table keeps data-ss / data-ab
@@ -1147,7 +1154,11 @@
       if (!e.keys.length) S.hd.splice(i, 1);
     }
   }
-  function hdDone(rk) { for (var i = S.hd.length - 1; i >= 0; i--) if (sameRig(S.hd[i].rig, rk)) S.hd.splice(i, 1); }
+  function hdDone(rk) {
+    for (var i = S.hd.length - 1; i >= 0; i--) if (sameRig(S.hd[i].rig, rk)) S.hd.splice(i, 1);
+    // v0.25.2: the note of a page before goes with it (the rig is held as saved)
+    if (S.left && sameRig(S.left.rig, rk)) S.left = null;
+  }
   // the entries of the rig on screen, each key checked against the FootSwitch read now when it is newer than the entry's
   function hdList() {
     var out = [], i, j, e, k;
@@ -1181,6 +1192,189 @@
     return '저장 안 함 · Scene 값 확인 안 됨: ' + hdSay(l) + ' · 다시 읽기, 또는 기기 값으로 저장하려면 저장 한 번 더';
   }
   function hdKeep() { var l = hdList(); return l.length ? ' · 확인 안 된 Scene 값은 기기 값으로 저장: ' + hdSay(l) : ''; }
+
+  // ------------------------------------------------------------ what was unresolved survives closing the page (v0.25.2, GPT review v0.6.0 R3)
+  // The remote runs on the device's own address: one record in that address's localStorage (nothing leaves the phone),
+  // HOLD_KEY = { v: 1, at, rig: { loadedName, loadedID }, sw: the stopped swap of that rig (SW.pend without fs and
+  // seen), hd: its scene keys not confirmed (S.hd flattened: key, v sent, slot, what, st, got), note: words for what
+  // cannot be compared again (GUARD.note: a move not compared or stopped with blocks out; a note of a page before not
+  // resolved yet), job: a write of many keys or steps on the way (S.busy and S.job) }. Never a block value, the rig list
+  // or a request as it went out. Written at the end of status() (holdPut) once the first good read of this page was
+  // compared with it, on a screen that is not stale and has a rig name, when it changed; nothing unresolved on the rig on
+  // screen removes that rig's record, another rig's is left alone until something becomes unresolved here (one record,
+  // as SW.pend is one). Read in load right after a good read of the record's rig, once per page (holdBack): checked
+  // (anything else is removed), the swap and the keys go back into SW.pend and S.hd as not seen and are compared with the
+  // FootSwitch just read (swPend, hdList drop what is settled), the note goes to S.left. Nothing is sent on restore: a key
+  // goes out only on a press of 이어서 or 처음대로 (swRest, sceneBatch, api.fs and its checks). The note stops the first
+  // 저장 press (leftStop) and the next asks with it (leftKeep); a save the device confirmed (hdDone) or 표식 지우기 drops
+  // it. No storage (private mode, a page that refuses it): the remote works as before, nothing kept
+  var HOLD_KEY = 'flexrig.remote.hold.v1', HOLD = { rd: false, took: false, js: null };
+  // a read of this page worked and the screen shows it (U1: the screen says 연결됨 only then)
+  function linked() { return HOLD.rd && !S.stale && typeof (S.rigs || {}).loadedName === 'string'; }
+  // the note of a page before, for the rig on screen
+  function leftNow() { return S.left && sameRig(S.left.rig, S.rigs) ? S.left : null; }
+  function leftStop() {
+    var l = leftNow();
+    if (!l || l.seen) return '';
+    l.seen = true;
+    return '저장 안 함 · 이전 접속에서 남은 것: ' + l.note + ' · 기기에서 확인 · 이대로 저장하려면 저장 한 번 더';
+  }
+  function leftKeep() { var l = leftNow(); return l ? ' · 이전 접속에서 남은 것을 이대로 저장: ' + l.note : ''; }
+  function leftHtml() {
+    var l = leftNow();
+    return l ? '<div class="sec" id="frr-left"><h3>이전 접속 <span>끝나지 않은 것</span></h3><p class="hint">' + esc(l.note) + '</p>' +
+      '<button type="button" class="wide" data-a="leftrm">표식 지우기</button><p class="hint">글만 지움 · 기기 값은 그대로</p></div>' : '';
+  }
+  // the record of the rig on screen as it would be kept now, without at (null: nothing unresolved). Limits: 30 swap
+  // keys, 60 scene keys, 400 characters of note; a part over its limit is left out and the note names it
+  function holdNow() {
+    var p = swPend(), l = hdList(), lt = leftNow(), sw = null, hd = [], note = [], i, j, k, x, o, t = GUARD.note ? GUARD.note() : '';
+    if (lt) note.push(lt.note);
+    if (t) note.push(String(t));
+    if (p && p.items.length > 30) note.push('자리 바꾸기 멈춤 ' + p.abs);
+    else if (p) {
+      sw = {};
+      for (k in p) if (p.hasOwnProperty(k) && k !== 'fs' && k !== 'seen') sw[k] = p[k];
+    }
+    for (i = 0; i < l.length; i++) {
+      for (j = 0; j < l[i].keys.length; j++) {
+        x = l[i].keys[j];
+        o = { key: x.key, v: x.v, slot: x.slot, what: x.what, st: x.st };
+        if (x.got === 0 || x.got === 1 || x.got === 2) o.got = x.got;
+        hd.push(o);
+      }
+    }
+    if (hd.length > 60) { note.push('Scene 값 확인 안 됨 ' + hd.length + '개'); hd = []; }
+    note = note.join(' · ').slice(0, 400);
+    if (!sw && !hd.length && !note && !(S.busy && S.job)) return null;
+    o = { v: 1, rig: rigKey(S.rigs), sw: sw, hd: hd, note: note };
+    if (S.busy && S.job) o.job = String(S.job).slice(0, 200);
+    return o;
+  }
+  function holdPut() {
+    var r = S.rigs || {}, o, js, a, k, ls;
+    if (!HOLD.rd || S.stale || typeof r.loadedName !== 'string') return;
+    try {
+      o = /^TST-/.test(r.loadedName) ? holdNow() : null;
+      js = o ? JSON.stringify(o) : '';
+      if (js === HOLD.js) return;
+      HOLD.js = js;
+      ls = window.localStorage;
+      if (o) {
+        a = { v: 1, at: Date.now() };
+        for (k in o) if (o.hasOwnProperty(k) && k !== 'v') a[k] = o[k];
+        ls.setItem(HOLD_KEY, JSON.stringify(a));
+        HOLD.took = true;
+      } else if ((a = holdGet()) && sameRig(a.rig, r)) {
+        ls.removeItem(HOLD_KEY);
+        HOLD.took = true;
+      }
+    } catch (e) { /* no storage: nothing kept */ }
+  }
+  // the record as stored, checked (the storage is shared with whatever else runs on the device's address): null when
+  // there is none or no storage; a record of any other shape is removed
+  function holdGet() {
+    var t, o = null;
+    try { t = window.localStorage.getItem(HOLD_KEY); } catch (e) { return null; }
+    if (t == null) return null;
+    try { o = holdOk(JSON.parse(t)); } catch (e) { o = null; }
+    if (!o) { try { window.localStorage.removeItem(HOLD_KEY); } catch (e) { /* no storage */ } }
+    return o;
+  }
+  // a copy of a stored record when it has the shape holdNow gives: v 1, a TST- rig, scene keys only (Scene<n>_<i>_Mode,
+  // SceneDoubleSwitch<n>, the swap's of its two scenes), states 0/1/2, slots 0~14, strings cut to 200 characters (the
+  // note to 400); the other fields of the swap (T1's chk) as plain data. null for anything else
+  function holdOk(x) {
+    var KEY = /^(Scene[1-6]_\d{1,2}_Mode|SceneDoubleSwitch[1-6])$/, own = Object.prototype.hasOwnProperty, r, o, s, p, n, i, it, e, k, v;
+    function st3(v) { return v === 0 || v === 1 || v === 2; }
+    function slot(v) { return typeof v === 'number' && v % 1 === 0 && v >= 0 && v <= 14; }
+    function one(v) { return typeof v === 'number' && v % 1 === 0 && v >= 1 && v <= 6; }
+    function str(v) { return typeof v === 'string' ? v.slice(0, 200) : null; }
+    function plain(v, d) {
+      var out, i, k, w, c = 0;
+      if (v === null || typeof v === 'boolean' || (typeof v === 'number' && isFinite(v))) return v;
+      if (typeof v === 'string') return v.slice(0, 200);
+      if (d >= 5 || !v || typeof v !== 'object') return undefined;
+      if (Array.isArray(v)) {
+        if (v.length > 64) return undefined;
+        for (out = [], i = 0; i < v.length; i++) { if ((w = plain(v[i], d + 1)) === undefined) return undefined; out.push(w); }
+        return out;
+      }
+      out = {};
+      for (k in v) if (own.call(v, k)) { if (++c > 32 || (w = plain(v[k], d + 1)) === undefined) return undefined; out[k] = w; }
+      return out;
+    }
+    if (!x || typeof x !== 'object' || x.v !== 1 || !x.rig || typeof x.rig !== 'object') return null;
+    r = x.rig;
+    if (typeof r.loadedName !== 'string' || !/^TST-/.test(r.loadedName)) return null;
+    if (!(r.loadedID == null || typeof r.loadedID === 'string' || (typeof r.loadedID === 'number' && isFinite(r.loadedID)))) return null;
+    o = { rig: { loadedName: r.loadedName.slice(0, 200), loadedID: typeof r.loadedID === 'string' ? r.loadedID.slice(0, 200) : r.loadedID }, sw: null, hd: [], note: '', job: '' };
+    if (x.sw != null) {
+      s = x.sw;
+      n = s && s.n;
+      if (typeof s !== 'object' || !Array.isArray(n) || n.length !== 2 || !one(n[0]) || !one(n[1]) || n[0] === n[1]) return null;
+      if (!Array.isArray(s.items) || !s.items.length || s.items.length > 30 || (s.lost != null && typeof s.lost !== 'boolean')) return null;
+      p = { n: [n[0], n[1]], words: str(s.words), ab: str(s.ab), abs: str(s.abs), items: [], lost: !!s.lost };
+      if (p.words === null || p.ab === null || p.abs === null) return null;
+      for (i = 0; i < s.items.length; i++) {
+        it = s.items[i];
+        if (!it || typeof it.key !== 'string' || !KEY.test(it.key) || n.indexOf(+/^Scene(?:DoubleSwitch)?([1-6])/.exec(it.key)[1]) < 0) return null;
+        if (!st3(it.v) || !st3(it.from) || !slot(it.slot) || typeof it.what !== 'string') return null;
+        p.items.push({ key: it.key, v: it.v, from: it.from, slot: it.slot, what: it.what.slice(0, 200) });
+      }
+      for (k in s) {
+        if (!own.call(s, k) || own.call(p, k) || k === 'rig' || k === 'fs' || k === 'seen') continue;
+        if ((v = plain(s[k], 0)) === undefined) return null;
+        p[k] = v;
+      }
+      o.sw = p;
+    }
+    if (x.hd != null) {
+      if (!Array.isArray(x.hd) || x.hd.length > 60) return null;
+      for (i = 0; i < x.hd.length; i++) {
+        it = x.hd[i];
+        if (!it || typeof it.key !== 'string' || !KEY.test(it.key) || !st3(it.v) || !slot(it.slot) || typeof it.what !== 'string') return null;
+        if ((it.st !== 'diff' && it.st !== 'lost') || (it.got != null && !st3(it.got))) return null;
+        e = { key: it.key, v: it.v, slot: it.slot, what: it.what.slice(0, 200), st: it.st };
+        if (st3(it.got)) e.got = it.got;
+        o.hd.push(e);
+      }
+    }
+    if (x.note != null && typeof x.note !== 'string') return null;
+    if (x.job != null && typeof x.job !== 'string') return null;
+    o.note = (x.note || '').slice(0, 400);
+    o.job = (x.job || '').slice(0, 200);
+    return o;
+  }
+  // in load, right after a good read (msg: the words load puts in front of the line): the record of the rig read, once
+  // per page (a record of another rig waits for a later read of that rig, until this page keeps one of its own). What is
+  // left after the compare puts a line in front; nothing left: msg as it is, and the next status() removes the record
+  function holdBack(msg) {
+    var o, p, note;
+    HOLD.rd = true;
+    if (HOLD.took) return msg;
+    try {
+      o = holdGet();
+      if (!o || !sameRig(o.rig, S.rigs)) return msg;
+      HOLD.took = true;
+      note = o.note;
+      if (o.sw && !SW.pend) {
+        p = o.sw;
+        p.rig = o.rig;
+        p.seen = false;
+        p.fs = null;
+        SW.pend = p;
+      } else if (o.sw) note += (note ? ' · ' : '') + '자리 바꾸기 멈춤 ' + o.sw.abs;
+      if (o.hd.length) S.hd.push({ rig: o.rig, keys: o.hd, seen: false, fs: null });
+      if (o.job) note += (note ? ' · ' : '') + '보내던 중 닫힘: ' + o.job + ' · 기기 값 확인';
+      if (note) S.left = { rig: o.rig, note: note.slice(0, 400), seen: false };
+      p = swPend();
+      if (!p && !hdList().length && !leftNow()) return msg;
+    } catch (e) { return msg; }
+    return '이전 접속에서 끝나지 않은 것 있음 · 저장 전에 Scene 판과 메뉴에서 확인' + (msg ? ' · ' + msg : '');
+  }
+
+  // ------------------------------------------------------------ values: entered, shown and written
   function sayErr(m) { var x = new Error(m); x.status = -1; x.say = true; return x; }
   function metaOf(s, k) {
     var m = S.meta[s.path];
@@ -1558,10 +1752,12 @@
   // GUARD.stop() / GUARD.keep() (v0.25.0 review, T3): what else stops a 저장 or 새 이름으로 저장 press, as ucStop: stop()
   // names it and marks it seen ('' when nothing stops), keep() the words the question of the next press adds;
   // GUARD.done(rig) (v0.25.1, T3): the device confirmed a save of that rig (dirty false). v0.25.1 (S01~S10): the scene
-  // keys not confirmed (hdStop) and a stopped or mismatched swap (swStop, T1) stop the press first, one at a time
+  // keys not confirmed (hdStop) and a stopped or mismatched swap (swStop, T1) stop the press first, one at a time;
+  // v0.25.2 (R3) then the note of a page before (leftStop). GUARD.note() (T3): the words of a move on the rig on screen
+  // not resolved ('' none), kept for the next page (holdNow)
   var ACT = {}, VIEW = {}, GUARD = {};
-  function guardStop() { return hdStop() || swStop() || (GUARD.stop ? GUARD.stop() : ''); }
-  function guardKeep() { return hdKeep() + swHeld() + (GUARD.keep ? GUARD.keep() : ''); }
+  function guardStop() { return hdStop() || swStop() || leftStop() || (GUARD.stop ? GUARD.stop() : ''); }
+  function guardKeep() { return hdKeep() + swHeld() + leftKeep() + (GUARD.keep ? GUARD.keep() : ''); }
   ACT.slot = function (t) { openSlot(+t.getAttribute('data-slot')); };
   ACT.scene = function (t) { openScene(+t.getAttribute('data-scene')); };
   ACT.add = function (t) { addBlock(S.sel, +t.getAttribute('data-add')); };
@@ -1601,6 +1797,13 @@
     hide();
   };
   ACT.reload = function () { if (!S.busy) load(drop() ? '다시 읽음 · 기다리던 값 안 보냄' : '다시 읽음'); };
+  // v0.25.2 (R3) 표식 지우기 in the menu: the note of a page before is forgotten; the unit keeps what it holds (no request)
+  ACT.leftrm = function () {
+    if (!leftNow()) return;
+    S.left = null;
+    relock();
+    status('이전 접속 표식 지움');
+  };
   ACT.copy = function () { copy(); };
   ACT.save = function () { save(); };
   ACT.saveas = function () { shut(); saveAs(); };
