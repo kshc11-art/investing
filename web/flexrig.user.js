@@ -3269,6 +3269,93 @@
   // · two lines between the sections (plan v0.26.0 B.0), so that the inserts of wave 2 do not touch each other;
   // · each section reaches the core through CAN, VIEW, PANE, ACT and wraps only functions of its own
   // ---- [T5] 연주 (v260/play only)
+  // v0.26.0 (plan v0.26.0 A and play, user decision 범위 C): the 연주 tab plays, it does not edit. #frr-pl-sc shows the
+  // scene now and one large button per scene of the bank shown (cols, bankOf: as the grid), at the bottom of the pane
+  // for the thumb; the scene now is marked by its 지금 tag, aria-current and a border (not by colour alone); Bank A / B
+  // with more than three scenes (ACT.bank, no request); a two-state scene is a cell that says so, not a button. No value,
+  // block or scene-state control here (편집 holds them). A tap recalls the scene on any rig, a song rig too: a recall
+  // changes no saved file (the device keeps the rig as it was saved; H-45 ⑥ whether it turns dirty on). CAN.play: the
+  // FootSwitch read and the scene mapping confirmed (whyNot adds: the last read worked and named the rig). playFire:
+  // Chain and FootSwitch read again, then the rig (rigNow); the same rig and still a one-state scene switch, then one
+  // PUT FootSwitch {SceneActive<n>: true} through api.fs (its allow-list and fsOk as before) and the FootSwitch read
+  // back: 4 GET, 1 PUT. Another rig: nothing sent, the screen read again; a switch changed: nothing sent, read again.
+  // fire() (the 편집 tab's scene sheet, TST rigs) is unchanged.
+  CAN.play = function () { return !S.fs ? 'Scene 정보를 못 읽음' : !S.scn || !S.scn.ok ? ((S.scn && S.scn.why) || 'Scene 확인 못 함') : ''; };
+  VIEW.playScenes = function () {
+    var c = S.scn, k, h, i, x, now, cur, nm, on;
+    // nothing read yet (the first read on the way): the header says 기기 읽는 중
+    if (!S.rigs && !S.stale) return '';
+    if (!S.fs || !c) return '<p class="mu">Scene 정보를 못 읽음 · 다시 읽기</p>';
+    if (!c.list.length) return '<p class="mu">Scene 스위치 없음 · 기기 Hardware Assign에서</p>';
+    k = cols();
+    on = canDo('play') && !S.busy;
+    now = sceneBy(c.cur);
+    h = '<p class="plnow"><em>지금</em><b>' + (now ? esc(now.label) : 'Scene 확인 못 함') + '</b></p><div class="pad k' + k.length + '">';
+    for (i = 0; i < k.length; i++) {
+      x = k[i];
+      cur = c.cur === x.n;
+      nm = x.label.length > x.short.length ? x.label.slice(x.short.length + 1) : '';
+      h += x.two ? '<span class="pb two"><b>' + x.short + '</b><span>두 상태 · 기기에서</span></span>'
+        : '<button type="button" class="pb' + (cur ? ' now' : '') + '" data-a="plfire" data-v="' + x.n + '" data-can="play"' + (on ? '' : ' disabled') + (cur ? ' aria-current="true"' : '') +
+          ' aria-label="Scene ' + esc(x.label) + ' 부르기' + (cur ? ' (지금 Scene)' : '') + '"><b>' + x.short + '</b><span>' + esc(nm) + '</span>' + (cur ? '<em>지금</em>' : '') + '</button>';
+    }
+    h += '</div>';
+    if (c.list.length > 3) h += '<div class="seg" role="group" aria-label="뱅크">' + bankBtn('A') + bankBtn('B') + '</div>';
+    // why the buttons are off: the mapping not confirmed, or (a read failed, no rig name) whyNot's line
+    if (!c.ok) h += '<p class="hint">' + esc(c.why) + ' · 기기 화면에서</p>';
+    else if (!canDo('play')) h += '<p class="hint">' + esc(whyNot('play')) + '</p>';
+    return h + '<p class="hint">연주 탭: 부르기만 · 값과 블록은 편집 탭</p>';
+  };
+  ACT.plfire = function (t) { playFire(+t.getAttribute('data-v')); };
+  function playFire(n) {
+    var x = sceneBy(n), body = {}, my, k, got, moved = false;
+    if (S.busy || !canDo('play') || !x || x.two) return;
+    body['SceneActive' + n] = true;
+    S.busy = true;
+    status(x.label + ' 부르는 중');
+    my = S.ld;
+    k = rigKey(S.rigs);
+    Promise.all([api.get('/Evil/Engine/Patch/Chain'), api.get(FS)]).then(function (r) {
+      got = r;
+      // my was taken before the chain read: a read of the screen started since is newer, this one is not used
+      return rigNow(my);
+    }).then(function (rg) {
+      var c, sl, e;
+      S.rigs = rg || {};
+      if (!sameRig(S.rigs, k)) {
+        S.stale = true;
+        drop();
+        load(rigMsg(k));
+        e = lockErr();
+        e.changed = true;
+        throw e;
+      }
+      sl = slotsOf(got[0] || {});
+      c = scenesOf(got[1], sl);
+      if (!c || !c.ok || !sceneBy(n, c) || sceneBy(n, c).two) { e = new Error('scene'); e.status = -1; e.scene = true; throw e; }
+      S.fs = got[1];
+      S.scn = c;
+      moved = keep(sl);
+      return track(api.fs(body));
+    }).then(function () { return api.get(FS); }).then(function (fs) {
+      var now;
+      S.busy = false;
+      S.fs = fs || S.fs;
+      S.scn = scenesOf(S.fs, S.slots);
+      drawScenes();
+      status();
+      // the device took the write; what it did is what the read after it shows (the line as fire() writes it)
+      now = S.scn && S.scn.cur && sceneBy(S.scn.cur);
+      el.st.textContent = x.label + (fs && fs.LastScene === n - 1 ? ' 부름' : ' 부름 보냄 · 읽은 지금 Scene: ' + (!fs ? '확인 못 함' : (now ? now.label : '확인 못 함') + ' (요청과 다름)')) +
+        (moved ? ' · 칸 다시 읽음' : '') + ' · ' + el.st.textContent;
+    }, function (e) {
+      S.busy = false;
+      if (e && e.scene) { load().then(function (ok) { if (ok) status(x.label + ': Scene 스위치가 바뀌어 부르지 않음 · 다시 읽음'); }); return; }
+      // a newer read of the screen decides (wrote() would call a song rig '곡 Rig로 바뀜' here)
+      if (e && e.old && !S.stale) { S.wf++; status('다시 읽는 중이라 안 보냄 · 읽은 화면에서 다시'); return; }
+      wrote(e);
+    });
+  }
   // ---- [T5] end
   // ·
   // ·
@@ -3359,7 +3446,7 @@
     '.tabp[hidden]{display:none!important}#frr:not([data-tab=edit]) #frr-lk{display:none}#frr:not([data-tab=edit]) .acts>:not([data-a=reload]){display:none}.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:6px}.tabs button{min-height:48px;min-width:0;padding:0 2px;border-radius:10px;background:none;box-shadow:none;font-weight:500;color:var(--sub);overflow-wrap:anywhere}.tabs button[aria-selected=true]{font-weight:800;color:var(--text);box-shadow:inset 0 -3px 0 var(--acc)}#frr[data-tab=play] .scr{display:flex;flex-direction:column}#frr-t-play{display:flex;flex-direction:column;flex:1 0 auto}#frr-pl-sc{margin-top:auto}' +
     // [T5] 연주: replace the next line (v260/play)
     // .
-    '' +
+    '.plnow{display:flex;align-items:center;gap:8px;margin:12px 0 8px}.plnow em,.pb em{flex:none;font-size:12px;font-weight:800;padding:1px 7px;border-radius:5px;background:var(--acc);color:var(--ink)}.plnow b{min-width:0;font-size:22px;line-height:1.2;font-weight:800;overflow-wrap:anywhere}.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pad.k2{grid-template-columns:repeat(2,minmax(0,1fr))}.pad.k1{grid-template-columns:minmax(0,1fr)}.pb{position:relative;min-height:96px;min-width:0;margin:0;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;background:var(--raise);color:var(--text);text-align:center;line-height:1.15}.pb b{font-size:28px;font-weight:800}.pb span{max-width:100%;font-size:15px;font-weight:700;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pb.now{box-shadow:inset 0 0 0 2px var(--acc)}.pb.now span{color:var(--text)}.pb.two{background:none;color:var(--label);box-shadow:inset 0 0 0 1px var(--line)}.pb.two span{font-size:13px;white-space:normal}.pb:disabled{opacity:.45}#frr-pl-sc .seg{margin-top:8px}@media (max-width:350px){.pb{min-height:88px}}' +
     // [T6] Rig: replace the next line (v260/rig)
     // .
     '' +

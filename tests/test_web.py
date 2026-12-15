@@ -5795,8 +5795,9 @@ def rscene(page, n):
     """v0.25.0: a tap on the header of scene switch n after closing an open sheet (with more than three scenes the
     header shows one bank: its A/B button first)."""
     rclose(page)
-    if not page.locator("#frr [data-scene='%d']" % n).count() and page.locator("#frr [data-a='bank']").count():
-        page.locator("#frr [data-a='bank'][data-v='%s']" % ("A" if n <= 3 else "B")).click()
+    # v0.26.0 the 연주 pad has Bank A / B too (bankBtn); this is the grid's in its header row (#frr-sc)
+    if not page.locator("#frr [data-scene='%d']" % n).count() and page.locator("#frr-sc [data-a='bank']").count():
+        page.locator("#frr-sc [data-a='bank'][data-v='%s']" % ("A" if n <= 3 else "B")).click()
     page.locator("#frr [data-scene='%d']" % n).click()
 
 
@@ -7153,7 +7154,8 @@ def w38_write(browser, kw):
     st = scene_state()
     ctx, page, errs = scene_open(browser, kw, st)
     r = page.evaluate("() => Promise.all([window.__flexrigRemote.api.fs({SceneActive1: true}), window.__flexrigRemote.api.fs({Scene1_2_Mode: 2})].map(p => p.then(() => 'sent', e => e.message)))")
-    ok(r == ["lock", "lock"] and not fs_puts(st), "W38 song rig: scene writes are locked (%r)" % r)
+    # v0.26.0 scene recall is a play action, allowed on a song rig (user decision C)
+    ok(r == ["sent", "lock"] and fs_puts(st) == [{"SceneActive1": True}], "W38 song rig: SceneActive1 goes out (Scene 부르기), a slot state is locked (%r, %r)" % (r, fs_puts(st)))
     ctx.close()
 
 
@@ -8887,10 +8889,11 @@ def w41_remote(browser, kw):
     ctx, page, errs, out = opened(st)
     hs = lambda: page.evaluate("() => Array.from(%s.querySelectorAll('#frr-sc [data-scene]')).map(b => +b.getAttribute('data-scene'))" % SH)
     h1 = hs()
-    banks = page.locator("#frr [data-a='bank']").count()
-    pressed = page.locator("#frr [data-a='bank'][aria-pressed='true']").first.inner_text() if banks else None
+    # v0.26.0 the 연주 pad has Bank A / B too (bankBtn); this is the grid's in its header row (#frr-sc)
+    banks = page.locator("#frr-sc [data-a='bank']").count()
+    pressed = page.locator("#frr-sc [data-a='bank'][aria-pressed='true']").first.inner_text() if banks else None
     if banks:
-        page.locator("#frr [data-a='bank'][data-v='A']").click()
+        page.locator("#frr-sc [data-a='bank'][data-v='A']").click()
         page.wait_for_timeout(150)
     h2 = hs()
     cols = page.evaluate("() => { const r = %s.querySelector('#frr-ch .r'); return r ? r.querySelectorAll('.c').length : null; }" % SH)
@@ -9354,8 +9357,9 @@ def w41_t1(browser, kw):
     last = done(page, st, ctx, "맞음")
     ok(fs_puts(st) == [{"Scene%d_6_Mode" % n: 1} for n in range(1, 6)] and "5개 가운데 5개 맞음" in last,
        "W41 unify five scenes, B1 7 Volume 그대로 -> 켬 from bank B: all five scenes, one key each (%r, %r)" % (fs_puts(st), last))
-    if page.locator("#frr [data-a='bank'][data-v='A']").count():
-        page.locator("#frr [data-a='bank'][data-v='A']").click()
+    # v0.26.0 the 연주 pad has Bank A / B too (bankBtn); this is the grid's in its header row (#frr-sc)
+    if page.locator("#frr-sc [data-a='bank'][data-v='A']").count():
+        page.locator("#frr-sc [data-a='bank'][data-v='A']").click()
         page.wait_for_timeout(100)
     ok([cell(page, "%d:7" % n) for n in (1, 2, 3)] == ["켬"] * 3, "W41 unify five scenes: bank A reads 켬 too (%r)" % [cell(page, "%d:7" % n) for n in (1, 2, 3)])
     ok(not errs, "W41 unify five scenes page errors: %s" % errs[:3])
@@ -10771,6 +10775,293 @@ def w43_gain(browser, kw):
 
     bad = [x for x in seen if BAN.search(x)]
     ok(seen and not bad, "W43 gain no banned word or em dash in the knob lines (%r)" % bad[:3])
+
+
+def w44_play(browser, kw):
+    """v0.26.0 play (plan v0.26.0 A, B.0 and play): the 연주 tab shows the scene now and, at the bottom of the pane for
+    the thumb, one large button per scene of the bank shown (the scene now by its 지금 tag, aria-current and a border),
+    Bank A / B with more than three scenes (no request) and nothing that edits. A tap recalls the scene on any rig (user
+    decision C): Chain and FootSwitch read, then the rig, one PUT FootSwitch {SceneActive<n>: true}, the FootSwitch read
+    back (4 GET, 1 PUT, 0 POST); a song rig still refuses every other write. Nothing goes out for a two-state scene, after
+    the device changed rig, after a failed rig read, or on a second tap while the first is on the way. Buttons at least
+    88 x 44 px at 320, 375 and 390 px, nothing sideways, the pad within 40 px of the dock at 390 x 844."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    P = "/api/v1/object-properties"
+    RIGS, CH = P + "/Evil/API/Rigs", P + "/Evil/Engine/Patch/Chain"
+    PAD = "#frr-pl-sc [data-a='plfire']"
+    seen = []
+
+    def until(page, fn, n=100):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=400):
+        # the request log stays the same for ms
+        for _ in range(60):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def opened(st, size=None, hook=None):
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+        if hook:
+            # registered after the mock, so it sees every request first (Playwright runs the last route first)
+            ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        page, errs = remote_open(ctx, tab=None)
+        quiet(page, st)
+        return ctx, page, errs
+
+    def pad(page):
+        """the cells of the pad: [tag, short + ' ' + name + 지금 tag, data-v, aria-current, disabled, aria-label]"""
+        return page.evaluate("""() => { const r = %s, p = r && r.getElementById('frr-pl-sc'); if (!p) return [];
+          const t = (e, s) => { const x = e.querySelector(':scope > ' + s); return x ? x.textContent.trim() : ''; };
+          return Array.from(p.querySelectorAll('.pad > *')).map(e => [e.tagName, t(e, 'b') + ' ' + t(e, 'span') + t(e, 'em'), e.getAttribute('data-v'),
+            e.getAttribute('aria-current'), e.disabled === true, e.getAttribute('aria-label')]); }""" % SH)
+
+    def sc_text(page):
+        t = page.evaluate("() => { const p = %s.getElementById('frr-pl-sc'); return p ? p.textContent.replace(/\\s+/g, ' ').trim() : ''; }" % SH)
+        seen.append(t)
+        return t
+
+    def stx(page):
+        t = page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+        seen.append(t)
+        return t
+
+    def pnow(page):
+        # the line above the pad: '지금' and the scene now
+        return page.evaluate("() => { const p = %s.querySelector('#frr-pl-sc .plnow'); return p ? [p.querySelector('em').textContent, p.querySelector('b').textContent] : null; }" % SH)
+
+    def tap(page, n):
+        b = page.locator("%s[data-v='%d']" % (PAD, n))
+        if b.count():
+            try:
+                b.first.click(timeout=2000)
+            except Exception:
+                pass
+        return b.count()
+
+    def since(st, n0):
+        return st["log"][n0:]
+
+    def props(log):
+        return [x for x in log if x[1].startswith(P + "/")]
+
+    def fsput(log):
+        return [json.loads(x[2] or "{}") for x in log if x[0] == "PUT" and x[1] == FS_URL]
+
+    def count(log):
+        return [len([x for x in log if x[0] == m]) for m in ("GET", "PUT", "POST")]
+
+    def recalled(page, st, n0):
+        until(page, lambda: fsput(since(st, n0)) and " 부름" in stx(page) and "부르는 중" not in stx(page), 120)
+        quiet(page, st)
+
+    def shape(log):
+        """the recall as the plan has it: Chain and FootSwitch (either order), the rig, the PUT, the FootSwitch again"""
+        p = props(log)
+        return (len(p) == 5 and sorted(x[:2] for x in p[:2]) == sorted([("GET", CH), ("GET", FS_URL)]) and p[2][:2] == ("GET", RIGS)
+                and p[3][:2] == ("PUT", FS_URL) and p[4][:2] == ("GET", FS_URL))
+
+    def others(log):
+        # what else may go out after a recall: T2's Scene 음량 bar of the 편집 tab (drawn with the screen, hidden on 연주)
+        # reads the meta of the new scene's block once per read of the screen; nothing else
+        return [x for x in log if not x[1].startswith(P + "/") and not (x[0] == "GET" and x[1].startswith("/api/v1/object-meta/Evil/Engine/Patch/"))]
+
+    # ------------------------------------------------------------ a) a song rig on 연주: the scene now and three buttons
+    st = dev_you("YOU")
+    ctx, page, errs = opened(st)
+    cells = pad(page)
+    ok(page.locator(PAD).count() == 3 and [c[1] for c in cells] == ["A1 CLEAN", "A2 DRIVE", "A3 LEAD지금"] and [c[0] for c in cells] == ["BUTTON"] * 3
+       and [c[3] for c in cells] == [None, None, "true"] and [c[2] for c in cells] == ["1", "2", "3"] and not any(c[4] for c in cells),
+       "W44 play a) YOU on 연주: three scene buttons A1 CLEAN, A2 DRIVE, A3 LEAD 지금 (aria-current), all on (%r)" % cells)
+    t = sc_text(page)
+    ok(page.locator("#frr-chip").inner_text().strip() == "곡 Rig · 읽기만" and pnow(page) == ["지금", "A3 LEAD"] and "연주 탭: 부르기만 · 값과 블록은 편집 탭" in t
+       and [c[5] for c in cells] == ["Scene A1 CLEAN 부르기", "Scene A2 DRIVE 부르기", "Scene A3 LEAD 부르기 (지금 Scene)"],
+       "W44 play a) chip 곡 Rig · 읽기만, '지금 A3 LEAD' above the pad, the hint, the labels (%r, %r)" % (t, [c[5] for c in cells]))
+
+    # b) a tap on A1 recalls it on the song rig: 4 GET, 1 PUT, 0 POST
+    n0 = len(st["log"])
+    tap(page, 1)
+    recalled(page, st, n0)
+    log = since(st, n0)
+    cells = pad(page)
+    ok(shape(log) and fsput(log) == [{"SceneActive1": True}] and count(props(log)) == [4, 1, 0] and not others(log),
+       "W44 play b) A1 on a song rig: GET Chain + FootSwitch, GET Rigs, PUT FootSwitch {SceneActive1: true}, GET FootSwitch (%r; T2 meta reads %d)"
+       % ([(x[0], x[1].rsplit("/", 1)[-1], x[2]) for x in log], len(log) - len(props(log))))
+    ok(st["fs"]["props"]["LastScene"] == 0 and [c[3] for c in cells] == ["true", None, None] and cells and cells[0][1] == "A1 CLEAN지금"
+       and "A1 CLEAN 부름" in stx(page) and "A1 CLEAN 부름" in page.locator("#frr-last").inner_text() and pnow(page) == ["지금", "A1 CLEAN"],
+       "W44 play b) the device is on A1, A1 is 지금 on the pad, the line says A1 CLEAN 부름 (%r, %r)" % (cells, stx(page)))
+
+    # c) still a song rig: every other write is refused with no request
+    n0 = len(st["log"])
+    r = page.evaluate("""() => { const a = window.__flexrigRemote.api, t = p => p.then(() => 'sent', e => e.message);
+      return Promise.all([t(a.put('/Evil/Engine/Patch/Gray_Comp', {Sustain: 1})), t(a.fs({Scene1_0_Mode: 2})), t(a.fs({SceneDoubleSwitch1: 1})),
+        t(a.fs({SceneActive1: false})), t(a.call('/Evil/API/Rigs', 'saveRig', []))]); }""")
+    page.wait_for_timeout(300)
+    ok(r == ["lock", "lock", "lock", "path", "lock"] and not since(st, n0) and page.locator("#frr-chip").inner_text().strip() == "곡 Rig · 읽기만",
+       "W44 play c) after a recall the song rig still refuses a block value, a slot state, the amp side, SceneActive false and saveRig, no request (%r, %r)" % (r, since(st, n0)))
+    ok(not errs, "W44 play a~c) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # d) a two-state scene is not a button and is not recalled through the API either
+    st = dev_you("YOU", two=(2,))
+    ctx, page, errs = opened(st)
+    cells = pad(page)
+    n0 = len(st["log"])
+    r = page.evaluate("() => window.__flexrigRemote.api.fs({SceneActive2: true}).then(() => 'sent', e => e.message)")
+    page.wait_for_timeout(300)
+    ok(len(cells) == 3 and cells[1][0] == "SPAN" and cells[1][1] == "A2 두 상태 · 기기에서" and cells[1][2] is None and page.locator(PAD).count() == 2
+       and r == "path" and not since(st, n0),
+       "W44 play d) two-state A2: a cell that says 두 상태 · 기기에서, no button; api.fs SceneActive2 refused, no request (%r, %r)" % (cells, r))
+    ok(not errs, "W44 play d) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # e) six scenes: Bank A / B, the bank of the scene now first; a bank tap sends nothing
+    st = dev_you("YOU", scenes={1: "CLEAN", 2: "DRIVE", 3: "LEAD", 4: "SOLO", 5: "AMB", 6: "DRY"}, last=4)
+    ctx, page, errs = opened(st)
+    cells = pad(page)
+    bank = page.evaluate("() => Array.from(%s.querySelectorAll(\"#frr-pl-sc [data-a='bank']\")).map(b => [b.textContent.trim(), b.getAttribute('aria-pressed')])" % SH)
+    ok(bank == [["A", "false"], ["B", "true"]] and [c[1] for c in cells] == ["B1 SOLO", "B2 AMB지금", "B3 DRY"] and [c[2] for c in cells] == ["4", "5", "6"],
+       "W44 play e) six scenes: Bank A / B with B pressed, the pad shows B1~B3, B2 지금 (%r, %r)" % (bank, cells))
+    n0 = len(st["log"])
+    b = page.locator("#frr-pl-sc [data-a='bank'][data-v='A']")
+    if b.count():
+        b.click()
+    page.wait_for_timeout(400)
+    cells = pad(page)
+    ok([c[1] for c in cells] == ["A1 CLEAN", "A2 DRIVE", "A3 LEAD"] and [c[3] for c in cells] == [None, None, None] and not since(st, n0),
+       "W44 play e) Bank A: the pad shows A1~A3, no request (%r, %r)" % (cells, since(st, n0)))
+    ok(not errs, "W44 play e) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # f) the device changed rig before the tap: nothing sent, the screen is read again
+    st = dev_you("YOU")
+    ctx, page, errs = opened(st)
+    st["rigs"]["loadedName"] = "CLEAN-01"
+    n0 = len(st["log"])
+    tap(page, 1)
+    until(page, lambda: "기기의 Rig가 바뀜" in stx(page), 120)
+    quiet(page, st)
+    log = since(st, n0)
+    ok(not fsput(log) and count(log)[1:] == [0, 0] and "기기의 Rig가 바뀜" in stx(page) and props(log)[:3] and props(log)[2][:2] == ("GET", RIGS),
+       "W44 play f) another rig on the device: the reads, no PUT, '기기의 Rig가 바뀜' (%r, %r)" % ([(x[0], x[1].rsplit("/", 1)[-1]) for x in log], stx(page)))
+    ok(not errs, "W44 play f) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # g) the rig read before the PUT fails: nothing sent, every scene button off until the screen is read again
+    st = dev_you("YOU")
+    ctx, page, errs = opened(st)
+    st["fail_get"] = "/Evil/API/Rigs"
+    n0 = len(st["log"])
+    tap(page, 1)
+    until(page, lambda: "부르는 중" not in stx(page) and len(since(st, n0)) >= 3, 120)
+    quiet(page, st)
+    cells = pad(page)
+    ok(not fsput(since(st, n0)) and len(cells) == 3 and all(c[4] for c in cells) and page.locator("#frr-chip").inner_text().strip() == "멈춤 · 다시 읽기",
+       "W44 play g) the rig read fails: no PUT, all three buttons off, chip 멈춤 (%r, %r)" % (cells, stx(page)))
+    st["fail_get"] = None
+    page.locator("#frr [data-a='reload']").click()
+    until(page, lambda: not any(c[4] for c in pad(page)) and len(pad(page)) == 3, 120)
+    ok(len(pad(page)) == 3 and not any(c[4] for c in pad(page)), "W44 play g) after 다시 읽기 the buttons are on again (%r)" % pad(page))
+    ok(not errs, "W44 play g) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # h) no scene switch; no FootSwitch at all
+    st = dev_you("YOU", scenes={})
+    ctx, page, errs = opened(st)
+    t = sc_text(page)
+    ok("Scene 스위치 없음 · 기기 Hardware Assign에서" in t and page.locator(PAD).count() == 0, "W44 play h) no scene switch: one line says so (%r)" % t)
+    ctx.close()
+    st = dev_you("YOU")
+    del st["fs"]
+    ctx, page, errs = opened(st)
+    t = sc_text(page)
+    ok("Scene 정보를 못 읽음 · 다시 읽기" in t and page.locator(PAD).count() == 0, "W44 play h) no FootSwitch: one line says so (%r)" % t)
+    ok(not errs, "W44 play h) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # i) TST-YOU: the same recall; 연주 holds nothing that edits
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    n0 = len(st["log"])
+    tap(page, 2)
+    recalled(page, st, n0)
+    log = since(st, n0)
+    none = page.evaluate("() => { const p = %s.getElementById('frr-t-play'); return p ? [p.querySelectorAll('input, select, textarea').length, p.querySelectorAll('[data-k]').length, p.querySelectorAll(\"[data-can='edit']\").length] : null; }" % SH)
+    ok(shape(log) and fsput(log) == [{"SceneActive2": True}] and count(props(log)) == [4, 1, 0] and not others(log) and st["fs"]["props"]["LastScene"] == 1
+       and "A2 DRIVE 부름" in stx(page) and [c[3] for c in pad(page)] == [None, "true", None],
+       "W44 play i) TST-YOU: A2 recalled the same way (%r, %r)" % ([(x[0], x[1].rsplit("/", 1)[-1]) for x in log], stx(page)))
+    ok(none == [0, 0, 0], "W44 play i) 연주 has no input, no value row, nothing data-can edit (%r)" % none)
+    ok(not errs, "W44 play i) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # j) a second tap while the first recall is on the way (its PUT held): one PUT in all
+    hold = {"on": True, "r": []}
+
+    def hook(r):
+        q = r.request
+        if hold["on"] and q.method == "PUT" and q.url.split("?")[0].endswith("/Evil/Engine/FootSwitch"):
+            hold["r"].append(r)
+            return True
+        return None
+    st = dev_you("YOU")
+    ctx, page, errs = opened(st, hook=hook)
+    n0 = len(st["log"])
+    tap(page, 1)
+    until(page, lambda: hold["r"], 120)
+    off = [c[4] for c in pad(page)]
+    # the buttons are off while it is on the way; a tap that gets through anyway (the button turned on by hand) is not sent
+    page.evaluate("() => { const b = %s.querySelector(\"#frr-pl-sc [data-a='plfire'][data-v='2']\"); if (b) { b.disabled = false; b.click(); } }" % SH)
+    tap(page, 3)
+    page.wait_for_timeout(500)
+    mid = len(since(st, n0))
+    hold["on"] = False
+    for r in hold["r"]:
+        st["_handle"](r)
+    recalled(page, st, n0)
+    log = since(st, n0)
+    ok(len(hold["r"]) == 1 and off == [True, True, True] and fsput(log) == [{"SceneActive1": True}] and count(props(log)) == [4, 1, 0] and mid == 3
+       and st["fs"]["props"]["LastScene"] == 0,
+       "W44 play j) a second tap while the first is on the way: buttons off %r, one PUT in all (%r, %d requests while held)" % (off, fsput(log), mid))
+    ok(not errs, "W44 play j) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # k) sizes: buttons 88 x 44 or more, nothing sideways, the pad at the bottom near the dock
+    MEASURE = """() => { const r = %s, f = r && r.getElementById('frr'), s = r && r.querySelector('.scr'), d = r && r.querySelector('.dock'), p = r && r.querySelector('#frr-pl-sc .pad');
+      if (!f || !p) return null;
+      const b = Array.from(p.querySelectorAll('.pb')).map(e => { const x = e.getBoundingClientRect(); return [Math.round(x.width), Math.round(x.height)]; });
+      return { b: b, wide: [document.documentElement.scrollWidth, innerWidth, f.scrollWidth, f.clientWidth, s.scrollWidth, s.clientWidth],
+        gap: Math.round(d.getBoundingClientRect().top - p.getBoundingClientRect().bottom) }; }""" % SH
+    for size in ((320, 568), (375, 667), (390, 844)):
+        w = "%dx%d" % size
+        st = dev_you("YOU")
+        ctx, page, errs = opened(st, size)
+        o = page.evaluate(MEASURE)
+        ok(o is not None and len(o["b"]) == 3 and all(a >= 44 and h >= 88 for a, h in o["b"]) and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3]
+           and o["wide"][4] <= o["wide"][5] and o["gap"] >= 0 and (size != (390, 844) or o["gap"] <= 40),
+           "W44 play k) %s: pad buttons %r (>= 44 x 88), nothing sideways %r, pad to dock %r px" % (w, o and o["b"], o and o["wide"], o and o["gap"]))
+        ok(not errs, "W44 play k) %s no page errors: %s" % (w, errs[:3]))
+        ctx.close()
+
+    bad = [x for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W44 play no banned word or em dash on the 연주 pane and the status line (%r)" % bad[:3])
 
 
 def w41_t3(browser, kw):
