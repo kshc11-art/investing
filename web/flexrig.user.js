@@ -2,7 +2,7 @@
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
 // @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; edits only on a TST- copy; scene recall and rig loading on any rig)
-// @version     0.26.0
+// @version     0.27.0
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
 // @run-at      document-end
@@ -19,7 +19,7 @@
    on the next open and never sent by itself (holdBack). */
 (function () {
   'use strict';
-  var RV = '0.26.0';
+  var RV = '0.27.0';
   var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","PostGain":"블록 출력 이득","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","PreGain":"블록 입력 이득","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","SltEQOn":"블록 EQ 켜기","SltMix":"Block Mix: 블록 안 원음·처리음 비율","SltPhase":"위상 뒤집기","SltPhaseR":"R쪽 위상 뒤집기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
   var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
   if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
@@ -516,7 +516,7 @@
     for (i = 0; i < S.slots.length; i++) num = num || !!S.slots[i].unknown;
     S.stBase = [r.loadedName || '(이름 없음)', dn || 'Flex Prime', cn].join(' · ') + (r.dirty ? ' · 저장 안 한 변경' : '') +
       (S.sdirty ? ' · Scene 바꿈 · 기기에 남기려면 저장' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 ' + (num ? '칸은 번호로만, ' : '') + '읽기만');
-    // the header's line, short enough for one line beside the chip at 390 px (the device's name is in the menu)
+    // the header's line, short enough for one line beside the chip at 390 px (the device's name is on 기기)
     S.cnBase = cn + (r.dirty || S.sdirty ? ' · 저장 안 한 변경' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 읽기만');
     S.dev = dn || 'Flex Prime';
     el.st.textContent = msg || S.stBase;
@@ -933,7 +933,7 @@
       status(sl && sl.empty ? s.n + '번 칸 ' + s.name + ' 뺌' : '기기가 블록을 빼지 않음');
     });
   }
-  // the buttons follow canDo (R16): 저장 and 새 이름으로 저장 (menu) with 'save' and 'saveas', 복사본 만들기 with 'copy',
+  // the buttons follow canDo (R16): 저장 and 새 이름으로 저장 (Rig) with 'save' and 'saveas', 복사본 만들기 with 'copy',
   // 블록 넣기 with 'edit'; the lock box says whyNot. The main action sits at the right of the bottom bar, above any sheet
   // (GPT review UX): 저장 on a TST rig, 복사본 만들기 on any other rig (none while writing is stopped)
   function drawLock() {
@@ -2645,7 +2645,7 @@
   ACT.gain = function (t) { var b = t.closest('[data-gain]'); if (b) gainStep(+b.getAttribute('data-gain'), +t.getAttribute('data-v') > 0 ? 1 : -1); };
   // ---- [T2] end
 
-  // ---- [T3] 블록 옮기기, 확인 전 기능 (T3 only): moveOk moveBlock valuesOf valuesPut moveUndo; VIEW.blockMove, VIEW.menu and their ACT names
+  // ---- [T3] 블록 옮기기, 확인 전 기능 (T3 only): moveOk moveBlock valuesOf valuesPut moveUndo; VIEW.blockMove and their ACT names (the switch and 다시 넣기 draw in [T11])
   // plan v0.25.0 A and D T3: the device API has no move (S166), so a move takes the blocks out and puts them back with
   // the writes the remote already has. Both blocks' values and every scene's states for the two slots are read first;
   // the two slots are emptied and the blocks put in each other's slot (4 chain PUTs; 2 when the neighbour is empty: out,
@@ -2654,7 +2654,7 @@
   // (gate, the value path), the scene states one key per request after the chain, the FootSwitch and the rig are read
   // again (sceneSet's checks), then everything is read back and compared in one line. A step that fails stops the move:
   // nothing more is sent, the line names the step, and a block left out or not given its values back (kept here) can be
-  // put back from the menu (다시 넣기). It shows only behind the menu's switch '확인 전 기능: 블록 옮기기' (off; kept for
+  // put back from '확인할 것' on 편집 (다시 넣기). It shows only behind the switch '확인 전 기능: 블록 옮기기' at the bottom of 편집 (off; kept for
   // this page only, not stored) until device check H-43 (do switch and pedal assignments follow, does a block put in
   // clear its scene states, how a second block of a type is named). v0.25.0 review: every step stays on the rig the move
   // started on (name and id, m.rk: mvPin before each chain step, value and scene key and after each read of the screen;
@@ -3206,8 +3206,8 @@
 
   // ---- [T4] 탭 (v260/tabs only): tabGo tabDraw tabBar tabPut; S.tab, PANE, ACT.tab
   // v0.26.0 (plan v0.26.0 A and B.0): four tabs at the bottom, 연주 · 편집 · Rig · 기기; the remote opens on 연주 (S.tab, not
-  // kept). 편집 holds the screen of v0.25.2 as it was (지금 Scene, 누르는 범위, the grid and its sheets). 다시 읽기 and
-  // 메뉴 stay on every tab; 블록 넣기, 저장, 복사본 만들기 and the lock box show on 편집 only (CSS [T4]; drawLock as
+  // kept). 편집 holds the screen of v0.25.2 as it was (지금 Scene, 누르는 범위, the grid and its sheets). 다시 읽기
+  // stays on every tab (v0.27.0: the 메뉴 button is gone, [T11]); 블록 넣기, 저장, 복사본 만들기 and the lock box show on 편집 only (CSS [T4]; drawLock as
   // before). A tab tap sends nothing: an open sheet closes first (shut), then the tab shows from the top. A read of the
   // screen keeps the tab. What the other tabs show comes from their sections, drawn after every drawGrid while the tab
   // shows (tabDraw is drawGrid's last line):
@@ -4627,8 +4627,8 @@
     if (n >= 14) return '14번 칸 뒤에는 칸이 없음';
     if (!o || !o.empty) return '뒤 칸(' + (n + 1) + '번)이 비어 있어야 함 · 블록 넣기의 자리 고르기에서 자리만 비우기';
     if ((w = dpScene(S.scn, S.fs, n))) return w;
-    // moveOk's two lines (where 다시 넣기 is: the menu, or the 편집 tab once [T11] draws VIEW.editTop)
-    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · ' + (VIEW.editTop ? '편집 탭의' : '메뉴의') + ' 다시 넣기부터';
+    // moveOk's two lines (다시 넣기 is in '확인할 것' on 편집, [T11])
+    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 편집 탭의 다시 넣기부터';
     if (MV.diff && sameRig(MV.diff.rig, S.rigs)) return '옮긴 뒤 대조 안 된 블록이 있음 · 다시 읽기로 대조하거나 저장한 뒤에';
     if (S.cur && S.cur.s.path === s.path && (w = valuesWhy(s, S.cur.meta || {}, S.cur.v || {}))) return dpWord(w);
     if (MV.rtLd !== S.ld) return '?';

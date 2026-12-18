@@ -11951,11 +11951,8 @@ def w45_dup(browser, kw):
         return ctx, page, errs
 
     def sw_on(page):
-        # the switch '확인 전 기능' (plan B.0): in the menu at base2, in the 편집 pane once `menu` is in
-        b = page.locator("#frr [data-a='mvsw']")
-        if not b.count():
-            rmenu(page)
-        page.locator("#frr [data-a='mvsw']").first.dispatch_event("click")
+        # the switch '확인 전 기능' (plan B.0): at the bottom of 편집 since v0.27.0 (no menu to open)
+        page.locator("#frr-mv [data-a='mvsw']").first.dispatch_event("click")
         rclose(page)
 
     def pn(page):
@@ -12802,6 +12799,9 @@ def w45_ins(browser, kw):
     chain_puts = lambda st: [json.loads(x[2]) for x in st["log"] if x[0] == "PUT" and x[1] == CH]
     seen = []
 
+    def dtab(page):
+        return page.evaluate("() => { const f = %s.getElementById('frr'); return f && f.getAttribute('data-tab'); }" % SH)
+
     def until(page, fn, n=160):
         for _ in range(n):
             try:
@@ -12900,11 +12900,8 @@ def w45_ins(browser, kw):
         return page.evaluate("() => { const b = %s.querySelector('[data-a=put]'); return b ? b.getAttribute('aria-pressed') : null; }" % SH)
 
     def sw_on(page):
-        # the switch '확인 전 기능' (in the menu sheet at base2, in the 편집 pane once the menu's items are in the tabs)
-        b = page.locator("#frr [data-a='mvsw']")
-        if not b.count():
-            rmenu(page)
-        page.locator("#frr [data-a='mvsw']").first.dispatch_event("click")
+        # the switch '확인 전 기능' (plan B.0): at the bottom of 편집 since v0.27.0 (no menu to open)
+        page.locator("#frr-mv [data-a='mvsw']").first.dispatch_event("click")
         rclose(page)
 
     def pick(page):
@@ -13133,14 +13130,15 @@ def w45_ins(browser, kw):
     quiet(page, st)
     line = stx(page)
     cp = chain_puts(st)
-    if not page.locator("#frr [data-a='mvundo']").count():
-        rmenu(page)
-    und = page.locator("#frr [data-a='mvundo']").count()
+    # v0.27.0 join: a stopped 사이에 넣기 opens 편집 with 다시 넣기 in 확인할 것, and the line points there
+    ok(dtab(page) == "edit" and page.locator("#frr-todo [data-a='mvundo']").count() == 1 and "편집 탭의 다시 넣기" in line and "메뉴" not in line,
+       "W45 ins h) the stop opens 편집: 다시 넣기 in 확인할 것, the line says 편집 탭의 다시 넣기 (%r, %r)" % (dtab(page), line[-80:]))
+    und = page.locator("#frr-todo [data-a='mvundo']").count()
     ok("자리 만들기 멈춤: 3/4 9번 칸 비우기 (BBD Delay 빼기) · 기기가 칸을 비우지 않음" in line and "값을 못 되쓴 블록: AIR Reverb" in line
        and cp == [{"ModuleType10": 0}, {"ModuleType11": AIR}, {"ModuleType9": 0}] and und == 1,
        "W45 ins h) a chain step the device did not take: stop, no 4th or 5th chain PUT (%r), 다시 넣기 offered (%d): %r" % (cp, und, line[:200]))
     if und:
-        page.locator("#frr [data-a='mvundo']").first.click()
+        page.locator("#frr-todo [data-a='mvundo']").first.click()
     until(page, lambda: re.search("다시 넣음|다시 넣기 멈춤|다시 넣지 않음", stx(page)), 400)
     quiet(page, st)
     l2 = stx(page)
@@ -13998,7 +13996,7 @@ def w41_t4(browser, kw):
     page.goto(URL)
     go(page, "#remote")
     daily = " ".join(page.locator("#view .card", has_text="매일 쓰기").locator("li").all_inner_texts())
-    for w in ("표", "모든 Scene", "Scene 음량", "기기에서", "복사", "자리 바꾸기", "확인 전 기능", "블록 옮기기", "메뉴"):
+    for w in ("표", "모든 Scene", "Scene 음량", "기기에서", "복사", "자리 바꾸기", "확인 전 기능", "블록 옮기기"):
         ok(w in daily, "W41 T4 the daily-use card names %s (%r)" % (w, daily[:160]))
     ok("위 줄:" not in daily and "둘째 줄:" not in daily, "W41 T4 no old top-row / second-row description")
     safe = page.locator("#view .card", has_text="안전").inner_text()
@@ -14013,6 +14011,13 @@ def w41_t4(browser, kw):
     ok("writes only on a TST- copy" not in src4 and "scene recall and rig loading" in src4, "W41 T4 v0.26.0 review: the userscript's description names play actions (%r)" % src4)
     ok("곡 Rig에서도" in safe and "Rig 불러오기·지우기" not in safe,
        "W41 T4 v0.26.0 safety: scene recall and rig loading on song rigs, deleting and renaming still not done (%r)" % safe[-300:])
+    # v0.27.0: 편집 opens on the chain view (체인 | Scene 표), the block screen has knob pages, 사이에 넣기 and 같은 블록 하나 더
+    # sit behind the one switch at the bottom of 편집 with 블록 옮기기, a stop shows in 확인할 것; the 메뉴 button is gone
+    for w in ("체인 | Scene 표", "켜짐/꺼짐", "노브", "사이에 넣기", "같은 블록 하나 더", "편집 탭 아래", "확인할 것", "기록", "새 이름으로 저장"):
+        ok(w in daily, "W41 T4 v0.27.0 the daily-use card names %s (%r)" % (w, daily[:200]))
+    ok("메뉴" not in daily and "메뉴" not in safe, "W41 T4 v0.27.0 no line names the remote's 메뉴 (gone)")
+    ok("사이에 넣기" in safe and "하나 더" in safe and "편집 탭 아래" in safe and "한 칸씩" in safe,
+       "W41 T4 v0.27.0 safety: insert and dup behind the switch at the bottom of 편집, chain writes one slot at a time (%r)" % safe[-300:])
     BAN = re.compile("꼭|바로|따로|보통|—")
     ok(not BAN.search(daily + safe), "W41 T4 no banned word or em dash")
     src = open(os.path.join(ROOT, "web", "flexrig.user.js"), encoding="utf-8").read()
@@ -18710,6 +18715,12 @@ def main():
             w44_play(browser, kw)
             w44_rig(browser, kw)
             w44_dev(browser, kw)
+            w45_chain(browser, kw)
+            w45_knob(browser, kw)
+            w45_load(browser, kw)
+            w45_ins(browser, kw)
+            w45_dup(browser, kw)
+            w45_menu(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
