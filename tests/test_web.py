@@ -12413,6 +12413,331 @@ def w44_rig(browser, kw):
     ok(not bad and seen, "W44 rig no banned word or em dash in the lines and the open row (%r)" % bad[:3])
 
 
+def w45_load(browser, kw):
+    """v0.27.0 load (plan v0.27.0 A 'Rig 불러오기 다듬기' and load) on the mock with four rigs (CLEAN-01, LEMON, TST-YOU,
+    YOU; ids ...0001~...0004), the switch turned on in the Rig tab. a) only a note of a page before on the rig now: the
+    refusal names where it is cleared (편집 탭의 표식 지우기 또는 저장), a scene key not confirmed keeps the old line; no
+    request either way. b) ids in the Rigs answer but no loadedID: the name form, compared by name (no lasting block); a
+    504 to it points at the API report and a second press sends nothing. c) a hole in the ids: that rig goes by name,
+    never null; a 504 to that name form offers no ID form and the next press refuses; another rig still goes by its id.
+    d) an answer that fails (500, no answer) waits 1.5 s, reads the screen and says what is open, one POST. e) after the
+    unsaved-changes question the Rigs list is read once more: a target gone sends nothing; else one more Rigs read than
+    without the question. f) the 600 ms hold on 연주 does nothing when its button turned off meanwhile. Device check
+    H-45 (the argument form, the shape of loadedID)."""
+    import time
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    RIGS = "/api/v1/object-properties/Evil/API/Rigs"
+    POST = "/api/v1/object-method/Evil/API/Rigs/loadRigConfirm"
+    HOLD = "flexrig.remote.hold.v1"
+    ID = lambda i: "00000000-0000-4000-8000-%012d" % i
+    READ = sorted(["/api/v1/object-properties/Evil/Gui", RIGS, "/api/v1/object-properties/Evil/Engine/Patch/Chain", FS_URL])
+    WORD = "불러옴|불러오기 보냄|504|응답 없음|응답 오류|막음|안 함|취소|바뀜|목록에 없는|못 읽음|꺼짐|받지 않음"
+    seen = []
+
+    def until(page, fn, n=160):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=400):
+        """until no request came for ms (polled every 50 ms, at most 8 s)"""
+        n, t = len(st["log"]), 0
+        for _ in range(160):
+            page.wait_for_timeout(50)
+            if len(st["log"]) != n:
+                n, t = len(st["log"]), 0
+                continue
+            t += 50
+            if t >= ms:
+                return True
+        return False
+
+    def rigset(first="YOU", more=("CLEAN-01",)):
+        sts = {"YOU": dev_you("YOU"), "TST-YOU": dev_you("TST-YOU", last=0), "LEMON": dev_you("LEMON", scenes={1: "INTRO", 2: "SOLO"}, last=1)}
+        st = sts.pop(first)
+        return dev_rigset(st, *sts.values(), more=more)
+
+    def opened(st, seed=None):
+        """the mock, wrapped: c['hook'](route, method, path, body) sees each request first (True: it took it); every
+        request's time lands in c['t'] as (time, method, path). seed: a hold record put on the device origin first.
+        Dialogs land in st['asked'] and go to st['dlg'](d) when set, else yes. The remote opens on the Rig tab and the
+        switch is turned on."""
+        c = {"hook": None, "t": []}
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+
+        def wrap(r):
+            q = r.request
+            path = up.unquote(up.urlsplit(q.url).path)
+            c["t"].append((time.time(), q.method, path))
+            if c["hook"] and c["hook"](r, q.method, path, q.post_data):
+                return None
+            return st["_handle"](r)
+        ctx.route(ROUTE, wrap)
+        if seed is not None:
+            p = ctx.new_page()
+            p.goto(DEV + "/")
+            p.evaluate("(a) => localStorage.setItem(a[0], a[1])", [HOLD, json.dumps(seed, ensure_ascii=False)])
+            p.close()
+        page, errs = remote_open(ctx, tab="rig")
+        st["asked"], st["dlg"] = [], None
+
+        def dlg(d):
+            st["asked"].append(d.message)
+            if st["dlg"]:
+                st["dlg"](d)
+            else:
+                d.accept()
+        page.on("dialog", dlg)
+        quiet(page, st)
+        c["s0"] = stx(page)
+        sw = page.locator("#frr-t-rig [data-a='ldsw']")
+        if sw.get_attribute("aria-pressed") != "true":
+            sw.click()
+        page.wait_for_timeout(100)
+        return c, ctx, page, errs
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def busy(page):
+        return page.evaluate("() => { const b = %s.querySelector(\"#frr [data-a='reload']\"); return !b || b.disabled; }" % SH)
+
+    def rn(page):
+        return page.locator("#frr-rn").inner_text().strip()
+
+    def posts(st, i=0):
+        return [json.loads(x[2] or "{}").get("arguments") for x in st["log"][i:] if x[0] == "POST" and x[1] == POST]
+
+    def press(page, st, name):
+        """on the Rig tab, the row of rig name open and 불러오기 tapped; waits for the line; (line, log since the tap)"""
+        rtab(page, "rig")
+        r = page.evaluate("""(n) => Array.from(%s.querySelectorAll('#frr-t-rig [data-a=rigrow]')).filter(b => {
+          const s = b.querySelector('span'); return s && s.textContent === n; }).map(b => [b.getAttribute('data-v'), b.getAttribute('aria-expanded')])""" % SH, name)
+        if r and r[0][1] != "true":
+            page.locator("#frr-t-rig [data-a='rigrow'][data-v='%s']" % r[0][0]).click()
+        n = len(st["log"])
+        b = page.locator("#frr-t-rig [data-a='rigload']")
+        if not r or not b.count() or b.is_disabled():
+            return "(no 불러오기 for %s)" % name, []
+        b.click()
+        until(page, lambda: not busy(page) and re.search(WORD, stx(page)), 240)
+        quiet(page, st)
+        seen.append(stx(page))
+        return stx(page), st["log"][n:]
+
+    # ================================================================ a) a note of a page before only: where it is cleared
+    st = rigset("TST-YOU")
+    note = "옮긴 뒤 대조 안 됨: 값 1개 다름"
+    c, ctx, page, errs = opened(st, seed={"v": 1, "at": 0, "rig": {"loadedName": "TST-YOU", "loadedID": ID(3)}, "sw": None, "hd": [], "note": note})
+    left = c["s0"]
+    line, log = press(page, st, "LEMON")
+    page.wait_for_timeout(300)
+    ok("이전 접속에서 끝나지 않은 것 있음" in left and "이전 접속 표식이 남아 불러오기 막음 · 편집 탭의 표식 지우기 또는 저장" in line and not log and not posts(st) and rn(page) == "TST-YOU",
+       "W45 load a) only a note of the page before on TST-YOU: no request, the line names 표식 지우기 (%r, %r, %r)" % (left[:60], line[:100], log))
+    # a scene key read back different on top of the note: the old line, still no request
+    def mute(r, m, p, b):
+        # the device answers a FootSwitch PUT and keeps its value
+        if not (m == "PUT" and p == FS_URL):
+            return False
+        old = dict((k, st["fs"]["props"][k]) for k in json.loads(b or "{}") if k in st["fs"]["props"])
+        st["_handle"](r)
+        st["fs"]["props"].update(old)
+        return True
+    c["hook"] = mute
+    rtab(page, "edit")
+    page.locator("#frr [data-cell='1:8']").click()
+    until(page, lambda: not busy(page) and "Graphic EQ" in stx(page))
+    quiet(page, st)
+    c["hook"] = None
+    seen.append(stx(page))
+    line, log = press(page, st, "LEMON")
+    page.wait_for_timeout(300)
+    ok("확인 안 된 값이 남아 불러오기 막음 · 저장하거나 편집 탭에서 확인" in line and "이전 접속 표식이 남아" not in line and not log and not posts(st),
+       "W45 load a) a scene key not confirmed beside the note: the old line, no request (%r, %r)" % (line[:100], log))
+    ok(not errs, "W45 load a) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ b) ids there, no loadedID: the name form, by name
+    st = rigset()
+    del st["rigs"]["loadedID"]
+    st["load_form"] = "name"
+    c, ctx, page, errs = opened(st)
+    line, log = press(page, st, "LEMON")
+    ok(posts(st) == [["LEMON"]] and "LEMON 불러옴" in line and rn(page) == "LEMON",
+       "W45 load b) no loadedID in the Rigs answer: one POST ['LEMON'], 'LEMON 불러옴' (%r, %r)" % (posts(st), line[:100]))
+    ok(not errs, "W45 load b) page errors: %s" % errs[:3])
+    ctx.close()
+    st = rigset()
+    del st["rigs"]["loadedID"]
+    c, ctx, page, errs = opened(st)
+    line, log = press(page, st, "LEMON")
+    ok(posts(st) == [["LEMON"]] and "504, 이름 형식" in line and "기기 탭 API 확인 보고서로" in line and "ID 형식" not in line and rn(page) == "YOU",
+       "W45 load b) the device wants the id: the name press answers 504, the line points at the API report (%r, %r)" % (posts(st), line[:120]))
+    i0 = len(st["log"])
+    line, log = press(page, st, "LEMON")
+    ok(posts(st, i0) == [] and "받지 않음" in line and "기기 탭 API 확인 보고서로" in line,
+       "W45 load b) a second press sends nothing (%r, %r)" % (line[:120], [x[:2] for x in log]))
+    ok(not errs, "W45 load b) 504 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ c) a hole in the ids: that rig by name, never null
+    st = rigset()
+    st["rigs"]["RigIds"][1] = st["rigs"]["AllRigIds"][1] = None
+    st["load_form"] = "name"
+    c, ctx, page, errs = opened(st)
+    line, log = press(page, st, "LEMON")
+    ok(posts(st) == [["LEMON"]] and "LEMON 불러옴" in line and rn(page) == "LEMON",
+       "W45 load c) LEMON's id is null: one POST ['LEMON'] (never [null]), 'LEMON 불러옴' (%r, %r)" % (posts(st), line[:100]))
+    ok(not errs, "W45 load c) page errors: %s" % errs[:3])
+    ctx.close()
+    st = rigset()
+    st["rigs"]["RigIds"][1] = st["rigs"]["AllRigIds"][1] = None
+    c, ctx, page, errs = opened(st)
+    line, log = press(page, st, "LEMON")
+    ok(posts(st) == [["LEMON"]] and "504, 이름 형식" in line and "ID 형식" not in line and "기기 탭 API 확인 보고서로" in line,
+       "W45 load c) the device wants ids: the name press for the hole answers 504 and offers no ID form (%r, %r)" % (posts(st), line[:120]))
+    i0 = len(st["log"])
+    line, log = press(page, st, "LEMON")
+    ok(posts(st, i0) == [] and "ID 목록에 빈 자리가 있어 불러오기 막음 · 기기 탭 API 확인 보고서로" in line,
+       "W45 load c) the next press on LEMON sends nothing and names the hole (%r, %r)" % (line[:120], [x[:2] for x in log]))
+    line, log = press(page, st, "CLEAN-01")
+    ok(posts(st, i0) == [[ID(1)]] and "CLEAN-01 불러옴" in line and rn(page) == "CLEAN-01",
+       "W45 load c) CLEAN-01 (its id is there) still goes by its id (%r, %r)" % (posts(st, i0), line[:100]))
+    ok(not errs, "W45 load c) 504 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ d) an answer that fails: 1.5 s, a read, what is open
+    st = rigset()
+    c, ctx, page, errs = opened(st)
+    fake = {"open": None, "how": 500, "at": []}
+
+    def fail_post(r, m, p, b):
+        if not (m == "POST" and p == POST):
+            return False
+        st["log"].append(("POST", p, b))
+        if fake["open"]:
+            dev_load(st, fake["open"])
+        if fake["how"]:
+            r.fulfill(status=fake["how"], content_type="application/json", body=json.dumps({"desc": "error"}))
+        else:
+            r.abort("failed")
+        fake["at"].append(time.time())
+        return True
+    c["hook"] = fail_post
+
+    def after(i0, j0):
+        """(ms from the POST's answer to the next GET, the screen reads after the POST, every GET after the POST)"""
+        g = [x for x in c["t"][j0:] if x[1] == "GET" and x[0] >= fake["at"][-1]] if fake["at"] else []
+        lg = st["log"][i0:]
+        k = [i for i, x in enumerate(lg) if x[0] == "POST"]
+        rest = [x[1] for x in lg[k[0] + 1:]] if k else []
+        return (int((g[0][0] - fake["at"][-1]) * 1000) if g else None), sorted(x for x in rest if x in READ), rest
+    i0, j0 = len(st["log"]), len(c["t"])
+    line, log = press(page, st, "LEMON")
+    ms, rd, rest = after(i0, j0)
+    ok(posts(st, i0) == [[ID(2)]] and ms is not None and ms >= 1400 and rd == READ and "불러오기 응답 오류 500 · 기기는 그대로 YOU" in line and rn(page) == "YOU",
+       "W45 load d) a 500 and the device kept YOU: 1 POST, the read %r ms after the answer, '기기는 그대로 YOU' (%r, %r)" % (ms, line[:100], rest))
+    fake["open"] = "LEMON"
+    i0, j0 = len(st["log"]), len(c["t"])
+    line, log = press(page, st, "LEMON")
+    ms, rd, rest = after(i0, j0)
+    page.wait_for_timeout(1000)
+    ok(posts(st, i0) == [[ID(2)]] and ms is not None and ms >= 1400 and rd == READ and "불러오기 응답 오류 500 · 기기는 LEMON 열림" in line and rn(page) == "LEMON"
+       and len(posts(st, i0)) == 1,
+       "W45 load d) a 500 after the device opened LEMON: 1 POST, the read %r ms after the answer, '기기는 LEMON 열림', the title LEMON (%r, %r, %r)" % (ms, line[:100], rn(page), rest))
+    fake["open"], fake["how"] = "CLEAN-01", 0
+    i0, j0 = len(st["log"]), len(c["t"])
+    line, log = press(page, st, "YOU")
+    ms, rd, rest = after(i0, j0)
+    ok(posts(st, i0) == [[ID(4)]] and ms is not None and ms >= 1400 and "불러오기 응답 없음 · 열린 Rig CLEAN-01 (요청 YOU와 다름)" in line and rn(page) == "CLEAN-01",
+       "W45 load d) no answer and the device opened CLEAN-01: 1 POST, the read %r ms after, '열린 Rig CLEAN-01 (요청 YOU와 다름)' (%r)" % (ms, line[:100]))
+    c["hook"] = None
+    ok(not errs, "W45 load d) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ e) the question: the Rigs list read once more
+    st = rigset("TST-YOU")
+    st["rigs"]["dirty"] = True
+    c, ctx, page, errs = opened(st)
+
+    def gone(d):
+        r = st["rigs"]
+        for k in ("RigNames", "AllRigNames", "RigIds", "AllRigIds", "RigColors", "AllRigColors"):
+            del r[k][1]
+        d.accept()
+    st["dlg"] = gone
+    i0 = len(st["log"])
+    line, log = press(page, st, "LEMON")
+    ok(len(st["asked"]) == 1 and "저장 안 한 변경" in st["asked"][0] and posts(st, i0) == [] and "물음 사이에 기기가 바뀜 · 불러오기 안 보냄" in line,
+       "W45 load e) LEMON gone from the list while the question was open: no POST, '물음 사이에 기기가 바뀜' (%r, %r, %r)" % (st["asked"], line[:100], [x[:2] for x in log]))
+    st["dlg"] = None
+
+    def rigs_before_post(log):
+        k = [i for i, x in enumerate(log) if x[0] == "POST"]
+        return len([x for x in log[:k[0]] if x[0] == "GET" and x[1] == RIGS]) if k else None
+    i0 = len(st["log"])
+    line, log = press(page, st, "YOU")
+    q1 = rigs_before_post(log)
+    ok(len(st["asked"]) == 2 and posts(st, i0) == [[ID(4)]] and "YOU 불러옴" in line,
+       "W45 load e) yes to the question: one POST [YOU's id], 'YOU 불러옴' (%r, %r)" % (posts(st, i0), line[:100]))
+    i0 = len(st["log"])
+    line, log = press(page, st, "TST-YOU")
+    q0 = rigs_before_post(log)
+    ok(len(st["asked"]) == 2 and posts(st, i0) == [[ID(3)]] and q0 == 1 and q1 == 2,
+       "W45 load e) Rigs reads before the POST: %r with the question, %r without (one more)" % (q1, q0))
+    ok(not errs, "W45 load e) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ f) the 600 ms hold checks its button again
+    st = rigset("TST-YOU")
+    c, ctx, page, errs = opened(st)
+    rtab(page, "play")
+    nxt = page.locator("#frr-pl-nav [data-a='rignav']").last
+    ok(nxt.count() == 1 and "YOU" in (nxt.get_attribute("aria-label") or "") and nxt.is_enabled(),
+       "W45 load f) 연주 on TST-YOU: the next rig is YOU (%r)" % (nxt.count() and nxt.get_attribute("aria-label")))
+    quiet(page, st)
+    n0 = len(st["log"])
+    nxt.dispatch_event("pointerdown")
+    page.wait_for_timeout(200)
+    nxt.evaluate("(b) => { b.disabled = true; }")
+    shown = []
+    for _ in range(14):
+        page.wait_for_timeout(50)
+        shown.append(stx(page))
+    nxt.dispatch_event("pointerup")
+    page.wait_for_timeout(300)
+    ok(posts(st, n0) == [] and len(st["log"]) == n0 and not [x for x in shown if "불러오는 중" in x],
+       "W45 load f) the button turned off 200 ms into the hold: no request and no '불러오는 중' after 700 ms (%r, %r)" % (st["log"][n0:], shown[-1:]))
+    nxt.evaluate("(b) => { b.disabled = false; }")
+    n0 = len(st["log"])
+    nxt.dispatch_event("pointerdown")
+    page.wait_for_timeout(800)
+    nxt.dispatch_event("pointerup")
+    until(page, lambda: not busy(page) and re.search(WORD, stx(page)), 240)
+    quiet(page, st)
+    seen.append(stx(page))
+    ok(posts(st, n0) == [[ID(4)]] and "YOU 불러옴" in stx(page),
+       "W45 load f) held 800 ms with the button on: one POST [YOU's id], 'YOU 불러옴' (%r, %r)" % (posts(st, n0), stx(page)[:80]))
+    ok(not errs, "W45 load f) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ g) the words
+    bad = [BAN.findall(x) for x in seen if x and BAN.search(x)]
+    ok(not bad and seen, "W45 load g) no banned word or em dash in the lines (%r)" % bad[:3])
+
+
 def w41_t4(browser, kw):
     """v0.25.0 T4: the manual's remote page describes the new remote screen (the scene x block grid, 모든 Scene, the
     scene sheet with 기기에서 … 부르기, Scene 음량, copy and swap, the menu's 확인 전 기능 for 블록 옮기기), not the old

@@ -3450,17 +3450,78 @@
     for (k in S.q) if (S.q.hasOwnProperty(k)) { o = S.q[k]; if (o.busy || o.timer || o.gating || o.next !== null) return true; }
     return ucWait();
   }
-  // one path for the Rig tab and 연주: one press, at most one POST
+  // one path for the Rig tab and 연주: one press, at most one POST. v0.27.0 (plan v0.27.0 A 'Rig 불러오기 다듬기'): a note
+  // of a page before alone says where it is cleared; ids without a loadedID (their order cannot be checked) and a hole
+  // in the ids at the target (null, '') send the name for that press, compared by name, and leave the form kept as it
+  // was; an answer that fails (no answer, an error other than 504) waits 1.5 s, reads the screen and says what the
+  // device has open; after the unsaved-changes question the Rigs list is read once more and the POST goes only when the
+  // rig now and the target are as they were
   function rigLoad(name) {
-    var w = whyNot('load'), k;
+    var w = whyNot('load'), k, h, lt;
     if (w) return ldSay(w);
     if (S.busy || S.job || S.fly > 0 || ldQueued()) return ldSay('보내는 중이라 불러오기 안 함 · 끝난 뒤');
-    if (ucList().length || holdNow()) return ldSay('확인 안 된 값이 남아 불러오기 막음 · 저장하거나 편집 탭에서 확인');
+    if (ucList().length || (h = holdNow())) {
+      lt = leftNow();
+      return ldSay(lt && h && !h.sw && !h.hd.length && !h.job && h.note === lt.note ? '이전 접속 표식이 남아 불러오기 막음 · 편집 탭의 표식 지우기 또는 저장'
+        : '확인 안 된 값이 남아 불러오기 막음 · 저장하거나 편집 탭에서 확인');
+    }
     S.busy = true;
     status(name + ' 불러오는 중');
     k = rigKey(S.rigs);
     rigNow(S.ld).then(function (r) {
-      var l, ids, i, n = 0, at = -1, form, arg, tid, p, cur = [], hit = false;
+      var l, ids, i, n = 0, at = -1, form, arg, tid, p, cur = [], hit = false, fb;
+      // the POST and what follows it (after the checks, and after the question when one was asked)
+      function go() {
+        shut();
+        LD.arg = arg;
+        p = track(api.call('/Evil/API/Rigs', 'loadRigConfirm', [arg]));
+        LD.arg = null;
+        return p.then(function () {
+          return wait(SETTLE_MS).then(function () { return load(); }).then(function (ok) {
+            return ok && sameRig(S.rigs, k) ? wait(SETTLE_MS).then(function () { return load(); }) : ok;
+          }).then(function (ok) {
+            var g = S.rigs || {};
+            S.busy = false;
+            if (!ok) return say('불러오기 보냄 · 확인 읽기 실패');
+            if (!sameRig(g, k)) LD.wrote = null;
+            if (g.loadedName === name && (tid === null || String(g.loadedID) === String(tid))) {
+              LD.ok++;
+              if (!fb) LD.form = form;
+              ldPut();
+              S.bank = '';
+              drawGrid();
+              return say(name + ' 불러옴');
+            }
+            if (sameRig(g, k)) return say('불러오기 보냄 · 기기는 그대로 ' + k.loadedName + ' · 기기에서 확인');
+            say('불러오기 보냄 · 열린 Rig ' + (g.loadedName || '(이름 없음)') + ' (요청 ' + name + '와 다름)');
+          });
+        }, function (e) {
+          var o, m;
+          if (e && e.status === -1) { S.busy = false; return ldSay('불러오기 안 보냄 · ' + (whyNot('load') || '다시 읽기')); }
+          if (e && e.status === 504) {
+            LD.bad[form]++;
+            o = form === 'id' ? (!LD.bad.name ? '이름' : '') : tid !== null && !LD.bad.id ? 'ID' : '';
+            m = '기기가 불러오기 인자를 받지 않음 (504, ' + (form === 'id' ? 'ID' : '이름') + ' 형식)' + (o ? ' · 한 번 더 누르면 ' + o + ' 형식' : ' · 기기 탭 API 확인 보고서로');
+            return load(m).then(function (ok) { S.busy = false; if (!ok) say(m); });
+          }
+          // no answer or another error: the device may have opened the rig all the same; the screen says it 1.5 s later
+          // (as after an answer), nothing is sent again
+          m = e && e.status > 0 ? '불러오기 응답 오류 ' + e.status : '불러오기 응답 없음';
+          return wait(SETTLE_MS).then(function () { return load(); }).then(function (ok) {
+            var g = S.rigs || {};
+            S.busy = false;
+            if (!ok) return say(m + ' · 확인 읽기 실패');
+            if (!sameRig(g, k)) LD.wrote = null;
+            if (g.loadedName === name && (tid === null || String(g.loadedID) === String(tid))) {
+              S.bank = '';
+              drawGrid();
+              return say(m + ' · 기기는 ' + name + ' 열림');
+            }
+            if (sameRig(g, k)) return say(m + ' · 기기는 그대로 ' + k.loadedName);
+            say(m + ' · 열린 Rig ' + (g.loadedName || '(이름 없음)') + ' (요청 ' + name + '와 다름)');
+          });
+        });
+      }
       S.rigs = r = r || {};
       if (!sameRig(r, k)) {
         S.busy = false;
@@ -3482,48 +3543,42 @@
         return;
       }
       ids = l.ids;
+      // ids but no loadedID: the ids' order cannot be checked against the rig now, so this press does not use them
+      fb = !!ids && (r.loadedID == null || r.loadedID === '');
+      if (fb) ids = null;
       for (i = 0; ids && i < cur.length; i++) hit = hit || (r.loadedID != null && String(ids[cur[i]]) === String(r.loadedID));
       if (ids && cur.length && !hit) { S.busy = false; return ldSay('Rig 목록과 ID 순서가 맞지 않아 불러오기 막음'); }
       form = LD.form === 'id' && ids && !LD.bad.id ? 'id' : LD.form === 'name' && !LD.bad.name ? 'name' : ids && !LD.bad.id ? 'id' : !LD.bad.name ? 'name' : '';
-      if (!form) { S.busy = false; return ldSay('기기가 두 형식 다 받지 않음 · 기기 탭 API 확인 보고서로'); }
+      if (!form) { S.busy = false; return ldSay(LD.bad.id ? '기기가 두 형식 다 받지 않음 · 기기 탭 API 확인 보고서로' : '기기가 불러오기 인자를 받지 않음 (504, 이름 형식) · 기기 탭 API 확인 보고서로'); }
+      // the target's id: a non-empty string or a finite number, else (a hole in the list) the name for this press
+      tid = ids ? ids[at] : null;
+      if (!(typeof tid === 'string' ? tid !== '' : typeof tid === 'number' && isFinite(tid))) tid = null;
+      if (form === 'id' && tid === null) {
+        if (LD.bad.name) { S.busy = false; return ldSay('ID 목록에 빈 자리가 있어 불러오기 막음 · 기기 탭 API 확인 보고서로'); }
+        form = 'name';
+        fb = true;
+      }
+      arg = form === 'id' ? tid : name;
       if (r.dirty === true || (S.sdirty && S.sdirty === r.loadedName) || (LD.wrote && sameRig(LD.wrote, r))) {
         if (!window.confirm(r.loadedName + '에 저장 안 한 변경이 있음 · 버리고 ' + name + ' 불러오기')) { S.busy = false; return ldSay('불러오기 취소'); }
-      }
-      tid = ids ? ids[at] : null;
-      arg = form === 'id' ? tid : name;
-      shut();
-      LD.arg = arg;
-      p = track(api.call('/Evil/API/Rigs', 'loadRigConfirm', [arg]));
-      LD.arg = null;
-      return p.then(function () {
-        return wait(SETTLE_MS).then(function () { return load(); }).then(function (ok) {
-          return ok && sameRig(S.rigs, k) ? wait(SETTLE_MS).then(function () { return load(); }) : ok;
-        }).then(function (ok) {
-          var g = S.rigs || {};
+        // the question may have stayed open while the device changed: the list once more; the rig now the same, the
+        // target once in it (by id: at the same place with the same id)
+        return rigNow(S.ld).then(function (r2) {
+          var l2, j, n2 = 0, at2 = -1;
+          S.rigs = r2 = r2 || {};
+          l2 = rigLists(r2);
+          for (j = 0; l2 && j < l2.names.length; j++) if (l2.names[j] === name) { n2++; at2 = j; }
+          if (sameRig(r2, k) && sameRig(r2, r) && n2 === 1 && (form !== 'id' || at2 === at) && (tid === null || (l2.ids && String(l2.ids[at2]) === String(tid)))) return go();
           S.busy = false;
-          if (!ok) return say('불러오기 보냄 · 확인 읽기 실패');
-          if (!sameRig(g, k)) LD.wrote = null;
-          if (g.loadedName === name && (!ids || String(g.loadedID) === String(tid))) {
-            LD.ok++;
-            LD.form = form;
-            ldPut();
-            S.bank = '';
-            drawGrid();
-            return say(name + ' 불러옴');
-          }
-          if (sameRig(g, k)) return say('불러오기 보냄 · 기기는 그대로 ' + k.loadedName + ' · 기기에서 확인');
-          say('불러오기 보냄 · 열린 Rig ' + (g.loadedName || '(이름 없음)') + ' (요청 ' + name + '와 다름)');
+          if (!sameRig(r2, k)) { S.stale = true; S.cur = null; drop(); }
+          load('물음 사이에 기기가 바뀜 · 불러오기 안 보냄 · 다시 읽음');
+        }, function (e) {
+          S.busy = false;
+          if (e && e.old) return ldSay('다시 읽는 중이라 불러오기 안 함 · 읽은 화면에서 다시');
+          fail(e);
         });
-      }, function (e) {
-        var o, m;
-        if (e && e.status === -1) { S.busy = false; return ldSay('불러오기 안 보냄 · ' + (whyNot('load') || '다시 읽기')); }
-        if (e && e.status === 504) {
-          LD.bad[form]++;
-          o = form === 'id' ? (!LD.bad.name ? '이름' : '') : ids && !LD.bad.id ? 'ID' : '';
-          m = '기기가 불러오기 인자를 받지 않음 (504, ' + (form === 'id' ? 'ID' : '이름') + ' 형식)' + (o ? ' · 한 번 더 누르면 ' + o + ' 형식' : ' · 기기 탭 API 확인 보고서로');
-        } else m = '불러오기 응답 없음 · 다시 읽음';
-        return load(m).then(function (ok) { S.busy = false; if (!ok) say(m); });
-      });
+      }
+      return go();
     }, function (e) {
       // the Rigs read failed (writing stops until a good read, rigNow) or a read of the screen started since decides
       S.busy = false;
@@ -3626,7 +3681,13 @@
       LDP.fired = false;
       ldHoldEnd();
       if (!t || t.disabled || typeof n !== 'string') return;
-      LDP.hold = { t: t, x: ev.clientX || 0, y: ev.clientY || 0, tm: setTimeout(function () { LDP.hold = null; LDP.fired = true; rigLoad(n); }, 600) };
+      // v0.27.0: when the 600 ms are up the button must still be on the screen, on, and for the same rig
+      LDP.hold = { t: t, x: ev.clientX || 0, y: ev.clientY || 0, tm: setTimeout(function () {
+        LDP.hold = null;
+        if (t.isConnected === false || t.disabled || !LD.list || LD.list[+t.getAttribute('data-v')] !== n) return;
+        LDP.fired = true;
+        rigLoad(n);
+      }, 600) };
     });
     function end(ev) { if (LDP.hold && (ev.type !== 'pointerleave' || ev.target === LDP.hold.t)) ldHoldEnd(); }
     root.addEventListener('pointerup', end);
