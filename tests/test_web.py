@@ -12756,6 +12756,419 @@ def w43_move(browser, kw):
     ok(not bad and seen, "W43 move no banned word or em dash in the sheet and the lines (%r)" % bad[:3])
 
 
+def w45_ins(browser, kw):
+    """v0.27.0 ins (plan v0.27.0 A 블록 넣기와 사이에 넣기, B ins) on the YOU-shaped mock with slots 11~14 empty. In the
+    chain view's placement mode (블록 넣기) a row '+ 여기에 넣기' between two blocks (and before slot 1, after slot 14)
+    shows only behind the switch '확인 전 기능' (off: one line says so; +n of an empty slot works as before). Its sheet
+    names the blocks it moves one slot toward the nearest empty slot (nearest to that slot first), 뒤로 밀기 | 앞으로
+    당기기 when both sides have one (fewer blocks first), the reason when it cannot (no empty slot that side, more than 3
+    blocks, a second block of a type, a preset recall, a two-state scene, Routing not S; a song rig shows no row): no
+    write; then 자리만 비우기, a search (typed text survives a read of the screen) and the block list. A block picked:
+    the blocks move through the move of v0.25 (values and every scene's states read first; out and in, one slot per
+    chain PUT; values and states written back, one key per PUT; read back and compared), and only when all compare as
+    sent the new block goes into the slot made (one chain PUT) and its sheet opens; 자리만 비우기 stops after the
+    compare. A step the device does not take stops it (다시 넣기, no new block); a value read back different keeps the
+    move as not compared (no new block, the first 저장 stops); a key the meta has and the answer lacks starts nothing
+    (M01). Device check H-43 is what this cannot show."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    CH = "/api/v1/object-properties/Evil/Engine/Patch/Chain"
+    PATCH = "/api/v1/object-properties/Evil/Engine/Patch/"
+    TRI, BBD, AIR = YOU_TYPES.index("Tri Fuzz"), YOU_TYPES.index("BBD Delay"), YOU_TYPES.index("AIR Reverb")
+    MAIN = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 0, 0, 0]
+    PLAN8 = "자리 만들기: AIR Reverb 10→11, BBD Delay 9→10 · 뒤로 한 칸씩 · 체인 쓰기 4번 · 새 블록은 9번 칸"
+    END = "넣음 \\(사이에 넣기\\)|멈춤|넣지 않음|만들지 않음|자리 만듦"
+    chain_puts = lambda st: [json.loads(x[2]) for x in st["log"] if x[0] == "PUT" and x[1] == CH]
+    seen = []
+
+    def until(page, fn, n=160):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=400):
+        # the request log stays the same for ms
+        for _ in range(60):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def state(chain=MAIN, **fs):
+        st = dev_you(**fs)
+        st["chain"] = list(chain)
+        st["objs"] = {}
+        for s in range(1, 15):
+            dev_make(st, s)
+        if "BBD_Delay" in st["objs"]:
+            st["objs"]["BBD_Delay"]["props"]["Mix"] = 0.61
+        if "AIR_Reverb" in st["objs"]:
+            st["objs"]["AIR_Reverb"]["props"]["Time"] = 0.44
+        return st
+
+    def txt(page, sel):
+        return page.evaluate("(s) => Array.from(%s.querySelectorAll(s)).map(e => e.textContent.trim())" % SH, sel)
+
+    def opened(st):
+        """the mock, wrapped: st["silent"] (a test of a chain PUT body) answers that PUT {} without doing it; st["other"]
+        = (block, key, value) stores value for the first value PUT of that block and key; st["routing"] answers the
+        chain's Routing. 편집 on the chain view, its On words read, the log quiet"""
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+
+        def hook(r):
+            q = r.request
+            path = up.unquote(up.urlsplit(q.url).path)
+            body = json.loads(q.post_data or "{}") if q.method == "PUT" else None
+            js = lambda o: r.fulfill(status=200, content_type="application/json", body=json.dumps(o))
+            if q.method == "PUT" and path == CH and st.get("silent") and st["silent"](body):
+                st["log"].append(("PUT", path, q.post_data))
+                js({})
+                return True
+            o = st.get("other")
+            if q.method == "PUT" and o and path == PATCH + o[0] and list(body) == [o[1]]:
+                st["other"] = None
+                st["log"].append(("PUT", path, q.post_data))
+                st["objs"][o[0]]["props"][o[1]] = o[2]
+                js({})
+                return True
+            if q.method == "GET" and path == CH and "routing" in st:
+                st["log"].append(("GET", path, None))
+                p = {"ModuleType%d" % (i + 1): v for i, v in enumerate(st["chain"])}
+                p["Routing"] = st["routing"]
+                js(p)
+                return True
+            return None
+        ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        page, errs = remote_open(ctx, view="chain")
+        page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), seen.append(d.message), d.accept()))
+        until(page, lambda: txt(page, "#frr-cv .cvo") and all(t != "…" for t in txt(page, "#frr-cv .cvo")))
+        quiet(page, st)
+        return ctx, page, errs
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def last(page):
+        return page.evaluate("() => %s.getElementById('frr-last').textContent" % SH)
+
+    def pn(page):
+        return page.locator("#frr-pn").inner_text() if page.locator("#frr-sh").is_visible() else ""
+
+    def h2(page):
+        l = page.locator("#frr-sh h2")
+        return l.first.inner_text() if l.count() and page.locator("#frr-sh").is_visible() else ""
+
+    def gpl(page):
+        l = page.locator("#frr-gpl")
+        return l.first.inner_text().strip() if l.count() else ""
+
+    def gaps(page):
+        return page.evaluate("""() => Array.from(%s.querySelectorAll('#frr-cv .cvg')).map(b => { const r = b.getBoundingClientRect();
+          return [b.getAttribute('data-v'), b.textContent.trim(), b.getAttribute('aria-label'), Math.round(r.width), Math.round(r.height)]; })""" % SH)
+
+    def pressed(page):
+        return page.evaluate("() => { const b = %s.querySelector('[data-a=put]'); return b ? b.getAttribute('aria-pressed') : null; }" % SH)
+
+    def sw_on(page):
+        # the switch '확인 전 기능' (in the menu sheet at base2, in the 편집 pane once the menu's items are in the tabs)
+        b = page.locator("#frr [data-a='mvsw']")
+        if not b.count():
+            rmenu(page)
+        page.locator("#frr [data-a='mvsw']").first.dispatch_event("click")
+        rclose(page)
+
+    def pick(page):
+        # placement mode on: 블록 넣기 in the chain view
+        rclose(page)
+        if pressed(page) != "true":
+            page.locator("#frr [data-a='put']").click()
+        until(page, lambda: pressed(page) == "true", 40)
+
+    def gap(page, k):
+        # the sheet of gap k, the chain's Routing read
+        pick(page)
+        b = page.locator("#frr-cv .cvg[data-v='%d']" % k)
+        if not b.count():
+            return ""
+        b.click()
+        until(page, lambda: page.locator("#frr-gpl").count() and "확인 중" not in gpl(page))
+        seen.append(pn(page))
+        return pn(page)
+
+    def listed(page):
+        return page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-a=gapadd]')).filter(b => !b.hidden).map(b => b.textContent.trim())" % SH)
+
+    def run(page, sel, n=800):
+        """tap sel in the sheet and poll the status line and the bottom bar until the run ends; every line seen is kept"""
+        lines = []
+        b = page.locator("#frr-pn " + sel)
+        if not b.count():
+            return "", lines
+
+        def chk():
+            for t in (stx(page), last(page)):
+                if t and t not in lines:
+                    lines.append(t)
+            return re.search(END, stx(page)) and not re.search(" 중$", stx(page).split(" · ")[0])
+        b.first.click()
+        until(page, chk, n)
+        page.wait_for_timeout(150)
+        chk()
+        seen.extend(lines)
+        return stx(page), lines
+
+    def done(page, st, word, n=600):
+        # after run(): the line holds word (the new block goes in after the move's line), the log quiet
+        until(page, lambda: word in stx(page), n)
+        quiet(page, st)
+        return stx(page)
+
+    # ---------------------------------------------------------------- a) the switch off (the default): no gap row
+    st = state()
+    ctx, page, errs = opened(st)
+    pick(page)
+    cv = " ".join(txt(page, "#frr-cv > *"))
+    ok(pressed(page) == "true" and gaps(page) == [] and "블록 사이에 넣기는 확인 전 기능 · 아래 스위치" in cv,
+       "W45 ins a) switch off: placement mode shows no '+ 여기에 넣기' row and says why (%r, %r)" % (gaps(page), cv[:160]))
+    seen.append(cv)
+    if page.locator("#frr-cv .cve[data-slot='11']").count():
+        page.locator("#frr-cv .cve[data-slot='11']").click()
+    until(page, lambda: "11번 칸" in h2(page), 40)
+    ok("11번 칸: 빈 칸" in h2(page) and page.locator("#frr-pn [data-add]").count() > 0 and not dev_writes(st),
+       "W45 ins a) +11 opens the add sheet as before (%r), nothing written" % h2(page))
+    rclose(page)
+
+    # ---------------------------------------------------------------- b) the switch on: gaps 0~9, 44 px at 320
+    sw_on(page)
+    pick(page)
+    g = gaps(page)
+    cv = " ".join(txt(page, "#frr-cv > *"))
+    ok([x[0] for x in g] == [str(i) for i in range(10)] and all(x[1] == "+ 여기에 넣기" for x in g) and "아래 스위치" not in cv,
+       "W45 ins b) switch on: '+ 여기에 넣기' before slot 1 and between each pair of blocks 1~10, none at 10 (slot 11 empty): %r" % [x[0] for x in g])
+    lab = dict((x[0], x[2]) for x in g)
+    ok(lab.get("8") == "8번 Graphic EQ와 9번 BBD Delay 사이에 넣기" and lab.get("0") == "1번 Gray Comp 앞에 넣기",
+       "W45 ins b) each row's label names the two sides (%r, %r)" % (lab.get("8"), lab.get("0")))
+    seen.extend(x[2] or "" for x in g)
+    page.set_viewport_size({"width": 320, "height": 568})
+    page.wait_for_timeout(200)
+    g = gaps(page)
+    wide = page.evaluate("() => { const f = %s.getElementById('frr'); return [f.scrollWidth, f.clientWidth]; }" % SH)
+    ok(len(g) == 10 and all(x[4] >= 44 and x[3] >= 44 for x in g) and wide[0] <= wide[1],
+       "W45 ins b) 320 px: every row 44 px high or more (%r), nothing sideways (%r)" % ([x[4] for x in g], wide))
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.wait_for_timeout(150)
+
+    # ---------------------------------------------------------------- c) the sheet of gap 8
+    quiet(page, st)
+    n0 = len(st["log"])
+    p = gap(page, 8)
+    log = st["log"][n0:]
+    ok("사이에 넣기" in h2(page) and "8번 Graphic EQ와 9번 BBD Delay" in h2(page) and gpl(page) == PLAN8 and not page.locator("#frr-pn [data-a='gapdir']").count()
+       and page.locator("#frr-pn [data-a='gapgo']").count() == 1 and "Tri Fuzz" in listed(page),
+       "W45 ins c) the sheet of gap 8: %r, %r (farthest block first), no 뒤로 | 앞으로 (no empty slot before), 자리만 비우기 and the list" % (h2(page), gpl(page)))
+    ok(not [x for x in log if x[0] != "GET"] and len(log) <= 1 and all(x[1] == CH for x in log) and pressed(page) == "false",
+       "W45 ins c) opening it wrote nothing and read the chain once at most (%r); the placement mode ended" % log)
+    if page.locator("#frr-gq").count():
+        page.locator("#frr-gq").fill("tri")
+    l1 = listed(page)
+    n1 = len(st["log"])
+    page.locator("#frr [data-a='reload']").click()
+    until(page, lambda: len(st["log"]) > n1 + 4)
+    quiet(page, st)
+    l2 = listed(page)
+    v2 = page.locator("#frr-gq").input_value() if page.locator("#frr-gq").count() else None
+    ok(l1 == ["Tri Fuzz"] and l2 == ["Tri Fuzz"] and v2 == "tri" and gpl(page) == PLAN8 and not dev_writes(st),
+       "W45 ins c) 'tri' leaves Tri Fuzz alone in the list (%r); after 다시 읽기 the typed text and the list stay (%r, %r)" % (l1, l2, v2))
+
+    # ---------------------------------------------------------------- d) Tri Fuzz between 8 and 9
+    n0 = len(st["log"])
+    line, lines = run(page, "[data-a='gapadd'][data-v='%d']" % TRI)
+    line = done(page, st, "넣음 (사이에 넣기)")
+    log = st["log"][n0:]
+    cp = chain_puts(st)
+    ok(cp == [{"ModuleType10": 0}, {"ModuleType11": AIR}, {"ModuleType9": 0}, {"ModuleType10": BBD}, {"ModuleType9": TRI}]
+       and st["chain"] == [1, 2, 3, 4, 5, 6, 7, 8, TRI, BBD, AIR, 0, 0, 0],
+       "W45 ins d) 5 chain PUTs of one key: AIR Reverb out of 10 and into 11, BBD Delay out of 9 and into 10, Tri Fuzz into 9 (%r, %r)" % (cp, st["chain"]))
+    b, a = st["objs"]["BBD_Delay"]["props"], st["objs"]["AIR_Reverb"]["props"]
+    ok(abs(b["Mix"] - 0.61) < 1e-9 and b["On"] is False and abs(a["Time"] - 0.44) < 1e-9,
+       "W45 ins d) the blocks moved keep their values, written back (BBD Delay Mix %r On %r, AIR Reverb Time %r)" % (b["Mix"], b["On"], a["Time"]))
+    ok(fs_puts(st) == [{"Scene1_9_Mode": 2}, {"Scene2_9_Mode": 2}] and [st["fs"]["props"]["Scene%d_9_Mode" % n] for n in (1, 2, 3)] == [2, 2, 1]
+       and [st["fs"]["props"]["Scene%d_10_Mode" % n] for n in (1, 2, 3)] == [1, 1, 1],
+       "W45 ins d) FootSwitch: only the keys that differ (BBD Delay's 끔 끔 켬 into slot 10; AIR Reverb's 켬 켬 켬 already in 11) (%r)" % fs_puts(st))
+    want = "자리 만듦: AIR Reverb 10→11번 칸, BBD Delay 9→10번 칸 · 값 7개 맞음 · Scene 상태 6개 맞음"
+    ok(any(want in x for x in lines) and "9번 칸에 Tri Fuzz 넣음 (사이에 넣기)" in line and "기기에 남기려면 저장" in line,
+       "W45 ins d) the lines: the move's %r, then %r" % ([x for x in lines if "자리 만듦" in x][:1], line))
+    ok("9번 칸" in h2(page) and "Tri Fuzz" in h2(page), "W45 ins d) the sheet of slot 9 Tri Fuzz opens (%r)" % h2(page))
+    wi = [i for i, x in enumerate(log) if x[0] == "PUT"]
+    ci = [i for i in wi if log[i][1] == CH]
+    ok(all(len(json.loads(log[i][2])) == 1 for i in wi) and not [x for x in log if x[0] == "POST"] and len(ci) == 5 and max(wi) == ci[-1]
+       and any("8번 Graphic EQ와 9번 BBD Delay 사이에 Tri Fuzz 넣기 (확인 전 기능)" in q and "체인 쓰기 4번" in q for q in st.get("asked", [])),
+       "W45 ins d) one key per PUT, no POST, the new block's chain PUT after every value and scene write; the question (%r)" % st.get("asked", [])[-1:])
+    c5, gets = ci[-1] if ci else len(log), {}
+    for x in log[:c5]:
+        if x[0] == "GET":
+            k = x[1].split("/api/v1/")[1]
+            gets[k] = gets.get(k, 0) + 1
+    ok(ci and sum(gets.values()) > 0, "W45 ins d) GETs from the tap to the new block's chain PUT: %d %r; after it %d" % (sum(gets.values()), sorted(gets.items()), len([x for x in log[c5:] if x[0] == "GET"])))
+    ok(not errs, "W45 ins a~d) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- e) 자리만 비우기: the move alone, no new block
+    st = state()
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    gap(page, 8)
+    line, lines = run(page, "[data-a='gapgo']")
+    quiet(page, st)
+    line = stx(page)
+    ok(len(chain_puts(st)) == 4 and st["chain"][8:11] == [0, BBD, AIR] and line.startswith("자리 만듦: AIR Reverb 10→11번 칸, BBD Delay 9→10번 칸") and not page.locator("#frr-sh").is_visible()
+       and any("8번 Graphic EQ와 9번 BBD Delay 사이 자리 비우기 (확인 전 기능)" in q for q in st.get("asked", [])) and not dev_methods(st) and "+9" in txt(page, "#frr-cv .cve"),
+       "W45 ins e) 자리만 비우기: 4 chain PUTs, slot 9 left empty (+9 in the chain), the line %r, no sheet opens" % line[:120])
+    ok(not errs, "W45 ins e) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- f) both sides: 뒤로 밀기 | 앞으로 당기기
+    st = state([1, 2, 0, 4, 5, 6, 0, 0, 0, 0, 0, 0, 0, TRI])
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    pick(page)
+    g = gaps(page)
+    ok([x[0] for x in g] == ["0", "1", "4", "5", "14"] and dict((x[0], x[2]) for x in g).get("14") == "14번 Tri Fuzz 뒤에 넣기",
+       "W45 ins f) gaps where both sides are a block or the chain's end: %r, after 14: %r" % ([x[0] for x in g], [x[2] for x in g][-1:]))
+    gap(page, 14)
+    ok(gpl(page) == "자리 만들기: Tri Fuzz 14→13 · 앞으로 한 칸씩 · 체인 쓰기 2번 · 새 블록은 14번 칸" and not page.locator("#frr-pn [data-a='gapdir']").count(),
+       "W45 ins f) gap 14 (after the last slot): only 앞으로 (%r)" % gpl(page))
+    page.set_viewport_size({"width": 320, "height": 568})
+    gap(page, 5)
+    box = page.evaluate("""() => { const r = %s, f = r.getElementById('frr');
+      return [f.scrollWidth, f.clientWidth, Array.from(r.querySelectorAll('#frr-pn button')).filter(b => b.getBoundingClientRect().height > 0)
+        .map(b => { const x = b.getBoundingClientRect(); return [Math.round(x.width), Math.round(x.height), Math.round(x.right)]; })]; }""" % SH)
+    ok(box[0] <= box[1] and box[2] and all(w >= 44 and h >= 44 and right <= 320 for w, h, right in box[2]),
+       "W45 ins f) 320 px: the sheet of gap 5 fits (%r), every button 44 x 44 or more inside the view (%r)" % (box[:2], box[2][:4]))
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.wait_for_timeout(150)
+    seg_ = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-a=gapdir]')).map(b => [b.getAttribute('data-v'), b.textContent.trim(), b.getAttribute('aria-pressed')])" % SH)
+    p_dn = gpl(page)
+    if page.locator("#frr-pn [data-a='gapdir'][data-v='up']").count():
+        page.locator("#frr-pn [data-a='gapdir'][data-v='up']").click()
+    page.wait_for_timeout(100)
+    p_up = gpl(page)
+    seen.extend([p_dn, p_up, pn(page)])
+    ok(seg_ == [["dn", "뒤로 밀기", "true"], ["up", "앞으로 당기기", "false"]] and p_dn == "자리 만들기: C2 Chorus 6→7 · 뒤로 한 칸씩 · 체인 쓰기 2번 · 새 블록은 6번 칸"
+       and p_up == "자리 만들기: Amp 4→3, Cab 5→4 · 앞으로 한 칸씩 · 체인 쓰기 4번 · 새 블록은 5번 칸" and not dev_writes(st),
+       "W45 ins f) gap 5: both sides, fewer blocks first (%r, %r); 앞으로 당기기: %r; nothing written" % (seg_, p_dn, p_up))
+    line, lines = run(page, "[data-a='gapgo']")
+    quiet(page, st)
+    line = stx(page)
+    ok(chain_puts(st) == [{"ModuleType4": 0}, {"ModuleType3": 4}, {"ModuleType5": 0}, {"ModuleType4": 5}] and st["chain"][2:6] == [4, 5, 0, 6]
+       and fs_puts(st) == [{"Scene1_2_Mode": 1}, {"Scene2_2_Mode": 1}] and line.startswith("자리 만듦: Amp 4→3번 칸, Cab 5→4번 칸 · 값 8개 맞음 · Scene 상태 6개 맞음"),
+       "W45 ins f) 앞으로 당기기, 자리만 비우기: Amp then Cab one slot to the front, slot 5 empty (%r, %r, %r)" % (chain_puts(st), fs_puts(st), line[:120]))
+    ok(not errs, "W45 ins f) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- g) refusals: the reason in the sheet, no write
+    def refused(st, k, words, where):
+        ctx, page, errs = opened(st)
+        sw_on(page)
+        p = gap(page, k)
+        ok(p and all(w in p for w in words) and not page.locator("#frr-pn [data-a='gapadd']").count() and not page.locator("#frr-pn [data-a='gapgo']").count()
+           and not dev_writes(st) and not errs,
+           "W45 ins g) %s: the sheet of gap %d says %r and offers nothing to run, nothing written (%r, %r)" % (where, k, words, p[-260:], errs[:2]))
+        quiet(page, st, 200)
+        ctx.close()
+
+    refused(dev_you(), 9, ["뒤로: 같은 종류 블록이 둘 이상", "앞으로: 앞쪽에 빈 칸 없음"], "the default YOU chain (Para EQ twice among the blocks to move)")
+    refused(state(), 6, ["블록 4개를 밀어야 함 (3개까지)"], "4 blocks to move")
+    refused(state(presets={(1, 9): "Crunch"}), 8, ["A1 9번 칸에 프리셋 불러오기(Crunch)"], "a preset recall on a slot it touches")
+    refused(state(two=(2,)), 8, ["A2: 두 상태 Scene"], "a two-state scene")
+    st = state()
+    st["routing"] = "P"
+    refused(st, 8, ["경로(Routing)가 직렬 S로 읽히지 않음 (P)"], "Routing P")
+    st = state(rig="YOU")
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    dis = page.locator("#frr [data-a='put']").is_disabled()
+    page.locator("#frr [data-a='put']").dispatch_event("click")
+    page.wait_for_timeout(100)
+    ok(dis and gaps(page) == [] and not dev_writes(st) and not errs, "W45 ins g) a song rig: 블록 넣기 off, no gap row (%r)" % gaps(page))
+    ctx.close()
+
+    # ---------------------------------------------------------------- h) the device does not empty slot 9: stop, 다시 넣기
+    st = state()
+    st["silent"] = lambda body: body == {"ModuleType9": 0}
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    gap(page, 8)
+    line, lines = run(page, "[data-a='gapadd'][data-v='%d']" % TRI)
+    quiet(page, st)
+    line = stx(page)
+    cp = chain_puts(st)
+    if not page.locator("#frr [data-a='mvundo']").count():
+        rmenu(page)
+    und = page.locator("#frr [data-a='mvundo']").count()
+    ok("자리 만들기 멈춤: 3/4 9번 칸 비우기 (BBD Delay 빼기) · 기기가 칸을 비우지 않음" in line and "값을 못 되쓴 블록: AIR Reverb" in line
+       and cp == [{"ModuleType10": 0}, {"ModuleType11": AIR}, {"ModuleType9": 0}] and und == 1,
+       "W45 ins h) a chain step the device did not take: stop, no 4th or 5th chain PUT (%r), 다시 넣기 offered (%d): %r" % (cp, und, line[:200]))
+    if und:
+        page.locator("#frr [data-a='mvundo']").first.click()
+    until(page, lambda: re.search("다시 넣음|다시 넣기 멈춤|다시 넣지 않음", stx(page)), 400)
+    quiet(page, st)
+    l2 = stx(page)
+    seen.append(l2)
+    ok("다시 넣음: AIR Reverb 11번 칸" in l2 and abs(st["objs"]["AIR_Reverb"]["props"]["Time"] - 0.44) < 1e-9 and len(chain_puts(st)) == 3,
+       "W45 ins h) 다시 넣기 gives AIR Reverb its values back in slot 11, no chain PUT (%r)" % l2[:120])
+    ok(not errs, "W45 ins h) stop: no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # a value read back different after the moves: no new block, the first 저장 stops
+    st = state()
+    st["other"] = ("BBD_Delay", "Mix", 0.3)
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    gap(page, 8)
+    line, lines = run(page, "[data-a='gapadd'][data-v='%d']" % TRI)
+    quiet(page, st)
+    line = stx(page)
+    ok("대조가 맞지 않아 새 블록은 넣지 않음 · 9번 칸은 비어 있음" in line and "값 1개 다름: BBD Delay Mix" in line and len(chain_puts(st)) == 4 and st["chain"][8] == 0,
+       "W45 ins h) a value read back different: 4 chain PUTs only, slot 9 left empty (%r): %r" % (chain_puts(st)[4:], line[:200]))
+    rclose(page)
+    page.locator("#frr [data-a='save']").click()
+    until(page, lambda: "저장 안 함" in stx(page), 80)
+    seen.append(stx(page))
+    ok("옮긴 뒤 대조 안 됨" in stx(page) and not dev_methods(st), "W45 ins h) then the first 저장 sends no POST (%r)" % stx(page)[:120])
+    ok(not errs, "W45 ins h) different: no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- i) M01: a key the meta has, missing in the answer
+    st = state()
+    del st["objs"]["BBD_Delay"]["props"]["Feedback"]
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    gap(page, 8)
+    line, lines = run(page, "[data-a='gapadd'][data-v='%d']" % TRI)
+    quiet(page, st)
+    line = stx(page)
+    ok("자리 만들지 않음" in line and "Feedback" in line and not dev_writes(st),
+       "W45 ins i) M01: BBD Delay without Feedback: nothing starts, nothing written (%r)" % line[:160])
+    ok(not errs, "W45 ins i) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- j) the words
+    bad = [t for t in seen if t and BAN.search(t)]
+    ok(seen and not bad, "W45 ins j) %d texts of the sheet, the questions and the lines without 꼭 바로 따로 보통 or a dash (%r)" % (len(seen), bad[:3]))
+
+
 def w44_rig(browser, kw):
     """v0.26.0 rig (plan v0.26.0 A, B.0 and rig) on the mock with four rigs (CLEAN-01, LEMON, TST-YOU, YOU; ids ...0001~
     ...0004): the Rig tab lists the device's rigs in its order with 지금 and TST, a row opens to 불러오기; the switch
