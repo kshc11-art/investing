@@ -38,8 +38,8 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.26.0"
-DATE = "2026-12-15"
+VERSION = "0.27.0"
+DATE = "2026-12-18"
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
 
