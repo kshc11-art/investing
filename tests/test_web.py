@@ -5744,17 +5744,19 @@ def mock_dev(ctx, st):
     ctx.route(re.compile(r"^http://headrushflexprime\.local/"), handle)
 
 
-def remote_open(ctx, path="/api/v1", wait=True, tab="edit"):
+def remote_open(ctx, path="/api/v1", wait=True, tab="edit", view="table"):
     """Open a device page and run the remote file in it, as the Userscripts extension does. v0.26.0: the remote opens
     on the tab 연주; tab (default 편집, where the grid and its sheets are) is tapped right after the script runs, None
-    stays on 연주. wait: slot 14 shown (편집) or, on another tab, there (the screen was read)."""
+    stays on 연주. v0.27.0: 편집 opens on the chain view; view (default table, the Scene 표 with the grid) is tapped
+    right after the tab, None stays on the chain view. wait: slot 14 shown (편집) or, on another tab, there (the screen
+    was read)."""
     page = ctx.new_page()
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(DEV + path)
     page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
     if tab:
-        rtab(page, tab)
+        rtab(page, tab, view)
     if wait and tab == "edit":
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
     elif wait:
@@ -5808,10 +5810,22 @@ def rmenu(page, a=None):
         page.locator("#frr-pn [data-a='%s']" % a).click()
 
 
-def rtab(page, key="edit"):
+def rtab(page, key="edit", view="table"):
     """v0.26.0: a tap on the remote's bottom tab key (play 연주, edit 편집, rig Rig, dev 기기); it works while the panel
-    is hidden (over the official editor, before 리모컨) and does nothing where there are no tabs."""
+    is hidden (over the official editor, before 리모컨) and does nothing where there are no tabs. v0.27.0: on 편집 the
+    view is tapped after the tab (rview; default table, the Scene 표 the tests before v0.27.0 are about; None leaves
+    the view as it is)."""
     l = page.locator("#frr-tabs [data-a='tab'][data-v='%s']" % key)
+    if l.count():
+        l.dispatch_event("click")
+    if key == "edit" and view:
+        rview(page, view)
+
+
+def rview(page, view="table"):
+    """v0.27.0: a tap on the 편집 tab's view switch (chain 체인, table Scene 표); nothing where there is no switch. A view
+    tap sends nothing and the view holds for the page (a new page opens on the chain view)."""
+    l = page.locator("#frr-ev [data-a='ev'][data-v='%s']" % view)
     if l.count():
         l.dispatch_event("click")
 
@@ -8714,6 +8728,7 @@ def w41_remote(browser, kw):
       [['save', "[data-a='save']"], ['fire', "#frr-pn [data-a='fire']"]].forEach(p => { const e = fr.querySelector(p[1]), b = e && box(e); if (b) out.tall[p[0]] = Math.round(b.height); });
       fr.querySelectorAll('button').forEach(e => { const t = e.textContent.trim(), b = box(e); if (b && /^[−+-]1$/.test(t)) out.tall[t] = Math.round(b.height); });
       const g = r.getElementById('frr-sc'); if (g && box(g)) out.top = Math.round(g.getBoundingClientRect().top);
+      const v = r.getElementById('frr-ev'), vs = v && box(v) && getComputedStyle(v); out.ev = vs ? Math.round(v.getBoundingClientRect().height + parseFloat(vs.marginTop) + parseFloat(vs.marginBottom)) : 0;  // v0.27.0 the 체인 | Scene 표 switch above 지금 Scene
       out.text = fr.textContent + ' ' + Array.from(fr.querySelectorAll('[aria-label],[placeholder]')).map(e => (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('placeholder') || '')).join(' ');
       out.wide = [document.documentElement.scrollWidth, W, fr.scrollWidth, fr.clientWidth];
       return out; }""" % SH
@@ -8737,7 +8752,7 @@ def w41_remote(browser, kw):
         # plan B measured the concept at 246 px (TST, 390) and 271~277 px (song rig, 320); at 320 the concept's TST screen
         # (Scene 음량 and the tap scope in) starts near 298 px
         lim = 260 if size[0] == 390 else 300
-        ok(o["top"] is not None and o["top"] <= lim and chip == "TST · 고칠 수 있음", "W41 layout %s TST: grid starts at %r px (<= %d), chip %r" % (w, o["top"], lim, chip))
+        ok(o["top"] is not None and o["top"] - o["ev"] <= lim and chip == "TST · 고칠 수 있음", "W41 layout %s TST: grid starts at %r px (<= %d below the switch of %r px), chip %r" % (w, o["top"], lim, o["ev"], chip))  # v0.27.0 the view switch sits above the grid
         ok(o["tall"].get("save", 0) >= 52 and all(v >= 52 for k, v in o["tall"].items()), "W41 layout %s: 저장 (and -1/+1 when there) 52 tall (%r)" % (w, o["tall"]))
         heads = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-sc [data-scene]')).map(b => [b.getAttribute('data-scene'), /지금/.test(b.textContent)])" % SH)
         ok(heads == [["1", False], ["2", False], ["3", True]], "W41 layout %s: '지금' on the header of the scene now only (A3) (%r)" % (w, heads))
@@ -8784,9 +8799,9 @@ def w41_remote(browser, kw):
         o = look(page, w + " song rig", seen)
         chip = txt(page, "#frr-chip")
         cp = page.locator("#frr [data-a='copy']")
-        ok(o["top"] is not None and o["top"] <= 290 and chip == "곡 Rig · 읽기만" and cp.count() == 1 and cp.is_visible() and "pri" in (cp.get_attribute("class") or "")
-           and not page.locator("#frr [data-a='save']").is_visible(),
-           "W41 layout %s song rig: grid at %r px (<= 290), chip %r, 복사본 만들기 the main action, no 저장" % (w, o["top"], chip))
+        ok(o["top"] is not None and o["top"] - o["ev"] <= 290 and chip == "곡 Rig · 읽기만" and cp.count() == 1 and cp.is_visible() and "pri" in (cp.get_attribute("class") or "")
+           and not page.locator("#frr [data-a='save']").is_visible(),  # v0.27.0 the view switch sits above the grid
+           "W41 layout %s song rig: grid at %r px (<= 290 below the switch of %r px), chip %r, 복사본 만들기 the main action, no 저장" % (w, o["top"], o["ev"], chip))
         ctx.close()
 
     # read-only cells look different and take no tap; the stopped state
@@ -9017,6 +9032,7 @@ def w44_tabs(browser, kw):
 
     # b) 편집: the grid as before, 블록 넣기 and 저장 in the bar
     tap(page, "edit")
+    rview(page)  # v0.27.0 편집 opens on the chain view; this test is about the Scene 표
     ok(dtab(page) == "edit" and s14.is_visible() and acts(page) == ["다시 읽기", "블록 넣기", "저장"] and [x[1] for x in tabs(page)] == ["false", "true", "false", "false"],
        "W44 tabs b) 편집 on TST-YOU: the grid shows, 다시 읽기 · 블록 넣기 · 저장 (%r, %r)" % (dtab(page), acts(page)))
 
@@ -9034,6 +9050,7 @@ def w44_tabs(browser, kw):
     ok(sh1 and not page.locator("#frr-sh").is_visible() and dtab(page) == "rig" and top == 0 and not s14.is_visible(),
        "W44 tabs c) slot 5's sheet open, Rig: the sheet closes, data-tab %r, scrolled to the top (%r)" % (dtab(page), top))
     tap(page, "edit")
+    rview(page)  # v0.27.0 편집 opens on the chain view; this test is about the Scene 표
     ok(dtab(page) == "edit" and s14.is_visible() and not page.locator("#frr-sh").is_visible(),
        "W44 tabs c) back on 편집: the grid shows, no sheet")
 
@@ -9062,6 +9079,7 @@ def w44_tabs(browser, kw):
     ok(dtab(page) == "play" and not shown(page, "#frr-lk") and acts(page) == ["다시 읽기"],
        "W44 tabs a) song rig on 연주: no lock box, 다시 읽기 only (%r)" % acts(page))
     tap(page, "edit")
+    rview(page)  # v0.27.0 편집 opens on the chain view; this test is about the Scene 표
     ok(shown(page, "#frr-lk") and acts(page) == ["다시 읽기", "블록 넣기", "복사본 만들기"] and page.locator("#frr [data-slot='14']").is_visible(),
        "W44 tabs b) song rig on 편집: the lock box, 다시 읽기 · 블록 넣기 · 복사본 만들기 (%r)" % acts(page))
     ok(not errs, "W44 tabs song rig: no page errors: %s" % errs[:3])
@@ -9080,6 +9098,8 @@ def w44_tabs(browser, kw):
         ctx, page, errs = opened(st, size)
         for k in KEYS:
             tap(page, k)
+            if k == "edit":
+                rview(page)  # v0.27.0 편집 opens on the chain view; this test is about the Scene 표
             o = page.evaluate(MEASURE)
             ok(o is not None and dtab(page) == k and all(a >= 44 and b >= 44 for a, b in o["tabs"]) and len(o["tabs"]) == 4
                and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3] and o["bottom"] <= o["vh"] and o["menu"] and o["reload"],
@@ -9123,6 +9143,411 @@ def w44_tabs(browser, kw):
        "W44 tabs h) on the official editor 리모컨 opens the panel on 연주 (%r)" % dtab(page))
     ok(not errs, "W44 tabs h) no page errors: %s" % errs[:3])
     ctx.close()
+
+
+def w45_chain(browser, kw):
+    """v0.27.0 chain (plan v0.27.0 A 체인 보기 · Scene 표로 가기 · 블록 넣기, B.0) on the YOU-shaped mock: 편집 opens on the
+    chain view, the 14 slots top to bottom in signal order between IN and OUT, one row button per block (slot number,
+    name, the states of the scenes shown with the scene now in bold, 켜짐 / 꺼짐 read once per screen read: one GET per
+    block, one at a time, from 250 ms after the view shows; never in the Scene 표 view or on a stale screen; after a
+    block sheet closes that block once more), consecutive empty slots in one row of +n; the switch 체인 | Scene 표 to
+    the grid of v0.25 (no request, the view holds for the page); 블록 넣기 in the chain view is the placement mode (the
+    add sheet in the Scene 표 view as before); 320, 375 and 390 px; the helpers remote_open, rtab and rview. The Scene
+    음량 of v0.25 (T2, #frr-now in both views) reads its block on YOU (object-meta of Graphic EQ and BBD Delay, the values
+    of Graphic EQ) after every read of the screen and after that block's sheet closes, as before: those reads are
+    counted apart from the chain view's."""
+    import time
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    PROPS = "/api/v1/object-properties/Evil/Engine/Patch/"
+    SCREEN = ["/api/v1/object-properties" + x for x in ("/Evil/Gui", "/Evil/API/Rigs", "/Evil/API/Blocks", "/Evil/Engine/Patch/Chain", "/Evil/Engine/FootSwitch")]
+    T2 = "Graphic_EQ"  # the Scene 음량's block on YOU (A3), read by T2 as in v0.25
+    NAMES = ["Gray Comp", "Para EQ", "Palace OD", "Amp", "Cab", "C2 Chorus", "Volume", "Graphic EQ", "BBD Delay", "AIR Reverb", "Para EQ 2"]
+    texts = []
+
+    def until(page, fn, n=160):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=400):
+        # the request log stays the same for ms
+        for _ in range(60):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def blk(x):
+        # a GET of a block object's values (not the chain)
+        return x[0] == "GET" and x[1].startswith(PROPS) and x[1] != PROPS + "Chain"
+
+    def opened(st, view=None, size=None, hold=False):
+        """the mock, wrapped: every request's arrival time in c['t']; with c['hold'] a block GET that comes 120 ms or more
+        after the request before it that was not held (the chain view's reads start 250 ms after the screen is drawn;
+        the Scene 음량's read follows its meta reads at once) waits in c['held'] until the test answers it (release),
+        its path in c['seen']. view None: 편집 with no view tap (the chain view)"""
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+        c = {"hold": hold, "held": [], "max": 0, "t": [], "seen": [], "last": time.time()}
+
+        def hook(r):
+            q = r.request
+            u = up.unquote(up.urlsplit(q.url).path)
+            now = time.time()
+            c["t"].append((now, q.method, u))
+            if c["hold"] and blk((q.method, u)) and now - c["last"] >= 0.12:
+                c["held"].append(r)
+                c["seen"].append(u[len(PROPS):])
+                c["max"] = max(c["max"], len(c["held"]))
+                return True
+            c["last"] = now
+            return None
+        ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        page, errs = remote_open(ctx, view=view)
+        return c, ctx, page, errs
+
+    def release(page, c, st, done, n=400):
+        """answer the held block reads one at a time, each 80 ms after it came (a second one sent meanwhile shows in
+        c['max']), until done()"""
+        for _ in range(n):
+            if c["held"]:
+                page.wait_for_timeout(80)
+                c["max"] = max(c["max"], len(c["held"]))
+                st["_handle"](c["held"].pop(0))
+            elif done():
+                return True
+            else:
+                page.wait_for_timeout(50)
+        return bool(done())
+
+    def ev(page):
+        return page.evaluate("""() => { const r = %s, p = r.getElementById('frr-t-edit'); return [p && p.getAttribute('data-ev'),
+          Array.from(r.querySelectorAll('#frr-ev [data-a=ev]')).map(b => [b.textContent.trim(), b.getAttribute('data-v'), b.getAttribute('aria-pressed')])]; }""" % SH)
+
+    def rows(page):
+        # the chain view's block rows: [slot, name, scenes line or None, its bold part, On word or None, class, label]
+        return page.evaluate("""() => Array.from(%s.querySelectorAll('#frr-cv .cvr')).map(b => { const m = b.querySelector('.cvm > b'), s = b.querySelector('.cvs'),
+          o = b.querySelector('.cvo'), w = s && s.querySelector('b'); return [+b.getAttribute('data-slot'), m ? m.textContent : null, s ? s.textContent : null,
+          w ? w.textContent : null, o ? o.textContent : null, b.className, b.getAttribute('aria-label')]; })""" % SH)
+
+    def row(page, n):
+        for r in rows(page):
+            if r[0] == n:
+                return r
+        return [n, None, None, None, None, "", None]
+
+    def read(page):
+        r = rows(page)
+        return bool(r) and all(x[4] not in ("…", None) for x in r)
+
+    def txts(page, sel):
+        return page.evaluate("(s) => Array.from(%s.querySelectorAll(s)).map(e => e.textContent.trim())" % SH, sel)
+
+    def acts(page):
+        return page.evaluate("() => Array.from(%s.querySelectorAll('.acts button')).filter(b => b.getBoundingClientRect().height > 0).map(b => b.textContent.trim())" % SH)
+
+    def shown(page, sel):
+        l = page.locator("#frr " + sel)
+        return l.count() > 0 and l.first.is_visible()
+
+    def put(page):
+        return page.evaluate("() => { const b = %s.querySelector('[data-a=put]'); return b ? [b.getAttribute('aria-pressed'), b.disabled] : [null, null]; }" % SH)
+
+    def tap(page, sel):
+        l = page.locator("#frr " + sel)
+        if not l.count():
+            return False
+        try:
+            l.first.click(timeout=3000)
+        except Exception:
+            return False
+        page.wait_for_timeout(100)
+        return True
+
+    def h2(page):
+        l = page.locator("#frr-sh h2")
+        return l.first.inner_text() if l.count() and page.locator("#frr-sh").is_visible() else ""
+
+    def chip(page):
+        return page.evaluate("() => %s.getElementById('frr-chip').textContent" % SH)
+
+    def keep(page):
+        # the new texts of the 편집 pane for the BAN check: the switch, the chain view, their labels
+        texts.extend(page.evaluate("""() => { const r = %s, out = [];
+          r.querySelectorAll('#frr-ev, #frr-cv').forEach(e => out.push(e.textContent));
+          r.querySelectorAll('#frr-ev, #frr-ev [aria-label], #frr-cv [aria-label]').forEach(e => out.push(e.getAttribute('aria-label') || ''));
+          return out; }""" % SH))
+
+    # a) b) c) TST-YOU, tab 편집 with no view tap: the chain view; the block reads wait in the route (hold)
+    st = dev_you()
+    c, ctx, page, errs = opened(st, hold=True)
+    on0 = [x[4] for x in rows(page)]
+    e = ev(page)
+    ok(e[0] == "chain" and [x[0] for x in e[1]] == ["체인", "Scene 표"] and [x[1] for x in e[1]] == ["chain", "table"] and [x[2] for x in e[1]] == ["true", "false"],
+       "W45 chain a) 편집 opens on the chain view: data-ev %r, the switch %r" % (e[0], e[1]))
+    r = rows(page)
+    ok([x[1] for x in r] == NAMES and [x[0] for x in r] == list(range(1, 12)), "W45 chain a) 11 block rows in signal order, slots 1~11: %r" % [x[1] for x in r])
+    order = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-cv > *')).map(e => e.className.split(' ')[0])" % SH)
+    ok(txts(page, "#frr-cv .cve") == ["+12", "+13", "+14"] and txts(page, "#frr-cv .cvx > span") == ["빈 칸"] and txts(page, "#frr-cv .cvio") == ["IN", "OUT"]
+       and order == ["cvio"] + ["cvr"] * 11 + ["cvx", "cvio"],
+       "W45 chain a) IN, the 11 rows, the empty slots 12~14 in one row (%r), OUT: %r" % (txts(page, "#frr-cv .cve"), order))
+    ok(not shown(page, "#frr-grid") and not shown(page, "#frr-mode") and shown(page, "#frr-now") and shown(page, "#frr-cv [data-slot='14']")
+       and acts(page) == ["다시 읽기", "블록 넣기", "저장"] and put(page)[0] == "false",
+       "W45 chain a) the grid and the tap scope hidden, 지금 Scene and slot 14's + shown, the bar %r, 블록 넣기 not pressed (%r)" % (acts(page), put(page)))
+    r8, r7 = row(page, 8), row(page, 7)
+    ok(r8[2] == "A1 끔 · A2 끔 · A3 켬" and r8[3] == "A3 켬" and r7[2] == "A1 그대로 · A2 그대로 · A3 그대로" and r7[3] == "A3 그대로",
+       "W45 chain b) row 8's scenes 'A1 끔 · A2 끔 · A3 켬' with the scene now A3 in bold (%r), row 7 %r" % (r8[2:4], r7[2:4]))
+    ok(on0 == ["…"] * 11, "W45 chain c) right after the open every On word is … (%r)" % on0)
+    done = release(page, c, st, lambda: read(page))
+    c["hold"] = False
+    r1, r3 = row(page, 1), row(page, 3)
+    ok(done and r3[4] == "꺼짐" and "off" in r3[5].split() and r3[6] == "3번 칸 Palace OD 꺼짐" and r1[4] == "켜짐" and "off" not in r1[5].split() and r1[6] == "1번 칸 Gray Comp 켜짐",
+       "W45 chain c) the On words in: slot 3 Palace OD 꺼짐 (class off), slot 1 켜짐 (%r)" % [(x[0], x[4], x[5]) for x in rows(page)])
+    quiet(page, st, 600)
+    got = [x[1][len(PROPS):] for x in st["log"] if blk(x)]
+    ok(c["seen"] == [x.replace(" ", "_") for x in NAMES] and sorted(got) == sorted(c["seen"] + [T2]),
+       "W45 chain c) the chain view read 11 blocks, one GET each in signal order (%r); the only other block GET is the Scene 음량's of %s (%r)" % (c["seen"], T2, got))
+    first = [t[0] for t in c["t"] if blk((t[1], t[2])) and t[2][len(PROPS):] == (c["seen"] or ["?"])[0]]
+    pre = [t[0] for t in c["t"] if t[2] in SCREEN and first and t[0] <= first[0]]
+    gap = first[0] - max(pre) if first and pre else -1
+    ok(c["max"] == 1 and gap >= 0.2,
+       "W45 chain c) one block read at a time (at most %d unanswered together), the first %d ms after the screen read's last request (>= 200)" % (c["max"], gap * 1000))
+    ok(not dev_writes(st) and all(x[0] == "GET" for x in st["log"]),
+       "W45 chain c) no PUT or POST (%r)" % dev_writes(st))
+    n1 = len(st["log"])
+    page.wait_for_timeout(600)
+    ok(len(st["log"]) == n1, "W45 chain c) once in: nothing read again within 600 ms (%r)" % st["log"][n1:])
+    keep(page)
+
+    # c) a read of the screen while the On words are read (one held): the old reading stops, the new read's words all come
+    c["hold"], k0, m0 = True, len(c["seen"]), c["max"]
+    c["max"] = 0
+    tap(page, "[data-a='reload']")
+    until(page, lambda: len(c["seen"]) > k0)
+    tap(page, "[data-a='reload']")
+    page.wait_for_timeout(400)
+    done = release(page, c, st, lambda: read(page) and len(c["seen"]) >= k0 + 12)
+    c["hold"] = False
+    quiet(page, st)
+    ok(done and c["seen"][k0:] == ["Gray_Comp"] + [x.replace(" ", "_") for x in NAMES] and c["max"] == 1 and read(page),
+       "W45 chain c) 다시 읽기 twice, the second while slot 1 is read: the rest of the first not asked, the second read's 11 one at a time (%r, at most %d)" % (c["seen"][k0:], c["max"]))
+    c["max"] = max(m0, c["max"])
+
+    # d) a block's sheet from its row; the On toggle; after 닫기 that block is read once more
+    tap(page, "#frr-cv .cvr[data-slot='3']")
+    until(page, lambda: "Palace OD" in h2(page) and page.locator("#frr-sh [data-a='on']").count() > 0)
+    ok("Palace OD" in h2(page) and "sel" in row(page, 3)[5].split(), "W45 chain d) row 3 opens Palace OD's sheet, the row marked (%r, %r)" % (h2(page), row(page, 3)[5]))
+    w0 = len(dev_writes(st))
+    page.locator("#frr-sh [data-a='on']").first.click()
+    until(page, lambda: len(dev_writes(st)) > w0)
+    quiet(page, st)
+    wr = [(x[0], x[1], json.loads(x[2] or "null")) for x in dev_writes(st)[w0:]]
+    ok(wr == [("PUT", PROPS + "Palace_OD", {"On": True})], "W45 chain d) the On toggle: one PUT {On: true} (%r)" % wr)
+    n1 = len(st["log"])
+    tap(page, "#frr-sh [data-a='shut']")
+    until(page, lambda: row(page, 3)[4] == "켜짐")
+    quiet(page, st, 600)
+    r3 = row(page, 3)
+    ok(r3[4] == "켜짐" and "off" not in r3[5].split() and "sel" not in r3[5].split() and st["log"][n1:] == [("GET", PROPS + "Palace_OD", None)],
+       "W45 chain d) 닫기: exactly one more GET, of Palace OD, and row 3 says 켜짐 (%r, %r)" % (r3, st["log"][n1:]))
+    # the Scene 음량's block: its sheet closed, T2 reads it again at once (v0.25) and the chain view once after 250 ms
+    tap(page, "#frr-cv .cvr[data-slot='8']")
+    until(page, lambda: "Graphic EQ" in h2(page) and page.locator("#frr-sh [data-a='on']").count() > 0)
+    quiet(page, st)
+    n1 = len(st["log"])
+    tap(page, "#frr-sh [data-a='shut']")
+    quiet(page, st, 600)
+    ok("Graphic EQ" not in h2(page) and row(page, 8)[4] == "꺼짐" and st["log"][n1:] == [("GET", PROPS + T2, None)] * 2,
+       "W45 chain d) 닫기 on row 8: the Scene 음량's read and the chain view's, two GETs of Graphic EQ (%r, %r)" % (row(page, 8)[4], st["log"][n1:]))
+
+    # e) the Scene 표 view: the grid of v0.25; the view taps and a read in it read no block
+    n2 = len(st["log"])
+    rview(page, "table")
+    e = ev(page)
+    kids = page.evaluate("() => %s.getElementById('frr-cv').children.length" % SH)
+    s14 = page.locator("#frr [data-slot='14']")
+    ok(e[0] == "table" and [x[2] for x in e[1]] == ["false", "true"] and kids == 0 and shown(page, "#frr-grid") and s14.count() == 1 and s14.is_visible()
+       and shown(page, "[data-cell]") and put(page)[0] is None,
+       "W45 chain e) Scene 표: data-ev %r, the chain view empty (%r children), the grid with its cells and slot 14 shown, 블록 넣기 not a toggle (%r)" % (e[0], kids, put(page)))
+    rview(page, "chain")
+    page.wait_for_timeout(600)
+    ok(ev(page)[0] == "chain" and len(st["log"]) == n2 and row(page, 3)[4] == "켜짐",
+       "W45 chain e) two view taps send nothing and read no block again within 600 ms (%r)" % st["log"][n2:])
+    rview(page, "table")
+    n3 = len(st["log"])
+    tap(page, "[data-a='reload']")
+    until(page, lambda: len(st["log"]) >= n3 + 4)
+    quiet(page, st, 600)
+    got = st["log"][n3:]
+    ok(len([x for x in got if x[1] in SCREEN]) == 4 and all(x[0] == "GET" for x in got) and [x[1][len(PROPS):] for x in got if blk(x)] == [T2],
+       "W45 chain e) 다시 읽기 in the Scene 표: 4 GETs of the screen (the block list known), no block GET of the chain view (only the Scene 음량's %s) (%r)" % (T2, got))
+    n4 = len(st["log"])
+    rview(page, "chain")
+    until(page, lambda: read(page))
+    quiet(page, st)
+    got = st["log"][n4:]
+    ok(read(page) and [x[1][len(PROPS):] for x in got if blk(x)] == [x.replace(" ", "_") for x in NAMES] and len(got) == 11,
+       "W45 chain e) back on the chain view after that read: the On words read once for it, 11 GETs (%d: %r)" % (len(got), got[:3]))
+
+    # e) a scene recalled in the Scene 표 (A1 turns Palace OD off): back on the chain view the On words are read again
+    rview(page, "table")
+    rscene(page, 1)
+    tap(page, "#frr-pn [data-a='fire']")
+    until(page, lambda: any(x[0] == "PUT" and "SceneActive1" in (x[2] or "") for x in st["log"]))
+    quiet(page, st)
+    rclose(page)
+    n6 = len(st["log"])
+    rview(page, "chain")
+    until(page, lambda: read(page))
+    quiet(page, st)
+    got = [x[1][len(PROPS):] for x in st["log"][n6:] if blk(x)]
+    ok(read(page) and got == [x.replace(" ", "_") for x in NAMES] and row(page, 3)[4] == "꺼짐" and row(page, 3)[3] == "A1 끔",
+       "W45 chain e) A1 recalled: back on the chain view the 11 blocks read again (%r), Palace OD 꺼짐 as A1 sets it, A1 in bold (%r)" % (got, row(page, 3)))
+
+    # h) a stale screen does not read
+    st["fail_get"] = "Rigs"
+    n5 = len(st["log"])
+    tap(page, "[data-a='reload']")
+    until(page, lambda: "멈춤" in chip(page))
+    page.wait_for_timeout(800)
+    got = [x[1][len(PROPS):] for x in st["log"][n5:] if blk(x)]
+    ok("멈춤" in chip(page) and got in ([], [T2]), "W45 chain h) 다시 읽기 failing (Rigs): the chip %r, no block GET of the chain view after it (%r)" % (chip(page), got))
+    st["fail_get"] = None
+    ok(not errs, "W45 chain a~h) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # b) no scene switch: no scenes line
+    st = dev_you(scenes={})
+    c, ctx, page, errs = opened(st)
+    r = rows(page)
+    ok(len(r) == 11 and all(x[2] is None for x in r), "W45 chain b) no scene switch: 11 rows, none with a scenes line (%r)" % [x[2] for x in r][:3])
+    ok(not errs, "W45 chain b) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # f) k) the helpers: remote_open lands on the Scene 표 (the view tap within the 250 ms): no block GET at all
+    st = dev_you()
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx)
+    page.wait_for_timeout(800)
+    got = [x[1][len(PROPS):] for x in st["log"] if blk(x)]
+    ok(ev(page)[0] == "table" and got == [T2], "W45 chain f) k) remote_open lands on the Scene 표 (%r), no block GET of the chain view within 800 ms of the read (only the Scene 음량's: %r)" % (ev(page)[0], got))
+    rtab(page, "rig")
+    rtab(page)
+    a = ev(page)[0]
+    rview(page, "chain")
+    rtab(page, "rig")
+    rtab(page, "edit", None)
+    b = ev(page)[0]
+    ok(a == "table" and b == "chain", "W45 chain k) rtab(page) after Rig keeps the Scene 표 (%r); rtab(page, 'edit', None) keeps the chain view (%r)" % (a, b))
+    ok(not errs, "W45 chain k) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # g) placement mode: 블록 넣기 in the chain view; +13 opens the add sheet; a second tap, a view tap, a tab tap end it
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    until(page, lambda: read(page))
+    quiet(page, st)
+    n0 = len(st["log"])
+    tap(page, "[data-a='put']")
+    p = txts(page, "#frr-cv .cvp")
+    ok(not page.locator("#frr-sh").is_visible() and p and p[0].startswith("넣을 자리 고르기") and put(page)[0] == "true" and page.locator("#frr .cvg").count() == 0,
+       "W45 chain g) 블록 넣기 in the chain view: no sheet, the line %r, aria-pressed %r, no gap rows (no VIEW.gap in wave 1)" % (p, put(page)[0]))
+    keep(page)
+    tap(page, "#frr-cv .cve[data-slot='13']")
+    ok("13번 칸: 빈 칸" in h2(page) and not txts(page, "#frr-cv .cvp"), "W45 chain g) +13 opens the add sheet (%r) and ends the mode" % h2(page))
+    tap(page, "#frr-sh [data-a='shut']")
+    a = put(page)[0]
+    tap(page, "[data-a='put']")
+    b = put(page)[0]
+    tap(page, "[data-a='put']")
+    d = put(page)[0]
+    ok(a == "false" and b == "true" and d == "false" and not txts(page, "#frr-cv .cvp"), "W45 chain g) after 닫기 %r; 블록 넣기 twice: %r, %r" % (a, b, d))
+    tap(page, "[data-a='put']")
+    rview(page, "table")
+    rview(page, "chain")
+    a = put(page)[0]
+    tap(page, "[data-a='put']")
+    rtab(page, "rig")
+    rtab(page, "edit", None)
+    b = put(page)[0]
+    ok(a == "false" and b == "false" and not txts(page, "#frr-cv .cvp"), "W45 chain g) a view tap (%r) and a tab tap (%r) end the mode" % (a, b))
+    rview(page, "table")
+    tap(page, "[data-a='put']")
+    ok("12번 칸: 빈 칸" in h2(page) and put(page)[0] is None, "W45 chain g) in the Scene 표 블록 넣기 opens the add sheet on slot 12 as before (%r)" % h2(page))
+    tap(page, "#frr-sh [data-a='shut']")
+    ok(len(st["log"]) == n0, "W45 chain g) the mode, the add sheet, the view and tab taps send nothing (%r)" % st["log"][n0:])
+    ok(not errs, "W45 chain g) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # g) no empty slot: the line says so
+    st = dev_you()
+    st["chain"] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 2, 1, 3, 9]
+    st["objs"] = {}
+    for s in range(1, 15):
+        dev_make(st, s)
+    c, ctx, page, errs = opened(st)
+    tap(page, "[data-a='put']")
+    p = txts(page, "#frr-cv .cvp")
+    ok(p == ["넣을 자리 고르기 · 빈 칸 없음 · 블록을 빼면 넣을 수 있음"] and not page.locator("#frr-cv .cve").count() and len(rows(page)) == 14,
+       "W45 chain g) 14 blocks, no empty slot: %r" % p)
+    keep(page)
+    ok(not errs, "W45 chain g) full chain: no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # g) a song rig: 블록 넣기 off, the rows still open their sheet (read only), the On words read
+    st = dev_you("YOU")
+    c, ctx, page, errs = opened(st)
+    until(page, lambda: read(page))
+    ok(put(page)[1] is True and row(page, 8)[4] == "꺼짐", "W45 chain g) song rig: 블록 넣기 off (%r), row 8 read %r" % (put(page), row(page, 8)[4]))
+    tap(page, "#frr-cv .cvr[data-slot='8']")
+    until(page, lambda: "Graphic EQ" in h2(page) and "읽기만" in page.locator("#frr-pn").inner_text())
+    ok("Graphic EQ" in h2(page) and "읽기만" in page.locator("#frr-pn").inner_text() and not dev_writes(st),
+       "W45 chain g) song rig: row 8 opens Graphic EQ's sheet with its read-only line, nothing written (%r)" % h2(page))
+    ok(not errs, "W45 chain g) song rig: no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # i) sizes: rows as wide as the view, targets, nothing sideways, row 8's name whole at 320
+    MEASURE = """() => { const r = %s, f = r.getElementById('frr'), cv = r.getElementById('frr-cv'), n8 = r.querySelector("#frr-cv .cvr[data-slot='8'] .cvm > b");
+      const box = e => { const x = e.getBoundingClientRect(); return [Math.round(x.width), Math.round(x.height)]; };
+      return { cv: Math.round(cv.getBoundingClientRect().width), rows: Array.from(r.querySelectorAll('#frr-cv .cvr')).map(box), add: Array.from(r.querySelectorAll('#frr-cv .cve')).map(box),
+        ev: Array.from(r.querySelectorAll('#frr-ev [data-a=ev]')).map(box), wide: [f.scrollWidth, f.clientWidth, document.documentElement.scrollWidth, innerWidth],
+        cut: n8 ? [n8.scrollWidth, n8.clientWidth] : null }; }""" % SH
+    for size in ((320, 568), (375, 667), (390, 844)):
+        w = "%dx%d" % size
+        st = dev_you()
+        c, ctx, page, errs = opened(st, size=size)
+        until(page, lambda: read(page))
+        for mode in ("", " placement mode"):
+            if mode:
+                tap(page, "[data-a='put']")
+            o = page.evaluate(MEASURE)
+            ok(len(o["rows"]) == 11 and all(h >= 44 and abs(x - o["cv"]) <= 1 for x, h in o["rows"]) and len(o["add"]) == 3 and all(x >= 44 and h >= 44 for x, h in o["add"])
+               and len(o["ev"]) == 2 and all(h >= 44 for x, h in o["ev"]) and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3],
+               "W45 chain i) %s%s: rows %r as wide as the view %r, + %r, switch %r, nothing sideways %r" % (w, mode, o["rows"][:2], o["cv"], o["add"], o["ev"], o["wide"]))
+        if size[0] == 320:
+            ok(o["cut"] and o["cut"][0] <= o["cut"][1], "W45 chain i) 320: row 8's name Graphic EQ not cut (%r)" % o["cut"])
+        keep(page)
+        ok(not errs, "W45 chain i) %s no page errors: %s" % (w, errs[:3]))
+        ctx.close()
+
+    # j) every new text without the banned words
+    bad = [t for t in texts if t and BAN.search(t)]
+    ok(texts and not bad, "W45 chain j) %d texts of the chain view and the switch without 꼭 바로 따로 보통 or a dash (%r)" % (len(texts), bad[:3]))
 
 
 def w41_t1(browser, kw):

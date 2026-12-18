@@ -3267,6 +3267,8 @@
       tabPut('nav', el.plNav, VIEW.rigNav ? VIEW.rigNav() : '');
       tabPut('sc', el.plSc, VIEW.playScenes ? VIEW.playScenes() : '');
       tabPut('tools', el.plTools, VIEW.playTools ? VIEW.playTools() : '');
+    } else if (k === 'edit') {
+      if (PANE.edit) PANE.edit(el.tEdit);
     } else if (k === 'rig') {
       if (PANE.rig) PANE.rig(el.tRig);
     } else if (k === 'dev') {
@@ -4167,6 +4169,184 @@
   // ·
   // ·
   // ---- [T8] 체인 보기 (v270/chain only)
+  // v0.27.0 (plan v0.27.0 A 체인 보기, Scene 표로 가기, 블록 넣기; B.0): the 편집 tab opens on the chain view (CV.view
+  // 'chain'); 'table' is the scene x block grid of v0.25 with its sheets, which drawGrid keeps drawing under the chain view
+  // (CSS hides #frr-mode and #frr-grid there; #frr-now shows in both). The view chosen holds for this page and is never
+  // stored. PANE.edit (tabDraw, after every drawGrid while 편집 shows) sets each part only when its html changed (a
+  // button under the finger is not replaced): the switch 체인 | Scene 표 (#frr-ev), VIEW.editTop (#frr-ebox), the chain
+  // (#frr-cv, '' in the table view) and VIEW.editTools (#frr-etools). A view tap sends nothing.
+  // The chain: IN, the 14 slots top to bottom in signal order, OUT. A block is one row button (number, name, the states
+  // of the scenes cols() shows with the scene now in bold, 켜짐 / 꺼짐 now) that opens its sheet (ACT.slot, as the grid's
+  // name); consecutive empty slots share one row of +n (the add sheet); a block the list does not name shows #number.
+  // 블록 넣기 in the chain view is the placement mode (CV.pick): a line, then VIEW.gapNote, and VIEW.gap(k) between the
+  // rows at every gap k ([T9]); it ends on a second tap, a slot or gap tap, a view or tab tap, or when the rig cannot be
+  // edited. In the table view 블록 넣기 opens the add sheet as before.
+  // 켜짐 / 꺼짐: read, never written here (a row tap opens the sheet; 켜고 끄기 from the row is not in this release).
+  // 250 ms after the chain view was drawn (the timer starts again on every draw), once the read of the screen is in,
+  // cvRead asks for the blocks not read for this read of the screen and the scene now: one GET of object-properties at a
+  // time, in signal order (at most 14). Before each it stops while the read, the view or the tab moved, the remote is
+  // hidden, the screen is stale (linked), a write, a job or a value is on the way (S.busy, S.job, S.fly, ldQueued) or the
+  // API check runs (CK); the next draw goes on from where it stopped. A scene recalled since (S.scn.cur) reads them
+  // again. A block whose sheet was open (CV.dirty, one entry per block opened) is read once more after the sheet closed.
+  // CV: view, pick, on (path: { ld, sc, v: the boolean On or null }), onLd (the read of the screen whose blocks are all
+  // in), tm (the timer), dirty, h (the html set per part), tk (a draw's number), run (a read on the way), again (the
+  // read of the screen a timer asked for while one was on the way: it goes on once that one has stopped)
+  var CV = { view: 'chain', pick: false, on: {}, onLd: -1, tm: 0, dirty: {}, h: {}, tk: 0, run: false, again: -1 };
+  function cvSc() { return (S.scn && S.scn.cur) || 0; }
+  function cvBlk(s) { return !!s && !s.empty && !s.unknown && !!s.path; }
+  // read for this read of the screen and the scene now
+  function cvHas(p) { var o = CV.on[p]; return !!o && o.ld === S.ld && o.sc === cvSc(); }
+  function cvWord(s) { var o = CV.on[s.path]; return !cvHas(s.path) ? '…' : o.v === true ? '켜짐' : o.v === false ? '꺼짐' : '?'; }
+  function cvNext() {
+    for (var i = 0; i < S.slots.length; i++) if (cvBlk(S.slots[i]) && !cvHas(S.slots[i].path)) return S.slots[i];
+    return null;
+  }
+  function cvStop(ld) {
+    return ld !== S.ld || S.tab !== 'edit' || CV.view !== 'chain' || !S.shown || !linked() || S.busy || !!S.job || S.fly > 0 ||
+      (typeof CK !== 'undefined' && !!CK.run) || (typeof ldQueued === 'function' && !!ldQueued());
+  }
+  function cvLabel(s, w) { return s.n + '번 칸 ' + s.name + (w === '켜짐' || w === '꺼짐' ? ' ' + w : ''); }
+  function cvCls(s, w) { return 'cvr' + (w === '꺼짐' ? ' off' : '') + (S.sel === s.n ? ' sel' : ''); }
+  function cvRow(s) {
+    var c = S.scn, k = cols(), l = [], i, x, t, w;
+    if (s.unknown) return '<button type="button" class="cvr unk" data-slot="' + s.n + '" aria-label="' + esc(s.n + '번 칸 블록 ' + s.name) + '"><span class="cvn">' + s.n + '</span><span class="cvm"><b>' + esc(s.name) + '</b></span></button>';
+    w = cvWord(s);
+    for (i = 0; c && c.ok && i < k.length; i++) {
+      x = k[i];
+      t = x.short + ' ' + (x.two ? '두 상태' : modeName(modeAt(x.n, s.n)));
+      l.push(c.cur === x.n ? '<b>' + t + '</b>' : t);
+    }
+    return '<button type="button" class="' + cvCls(s, w) + '" data-slot="' + s.n + '" aria-label="' + esc(cvLabel(s, w)) + '"><span class="cvn">' + s.n + '</span><span class="cvm"><b>' + esc(s.name) + '</b>' +
+      (l.length ? '<span class="cvs">' + l.join(' · ') + '</span>' : '') + '</span><em class="cvo">' + w + '</em></button>';
+  }
+  // gap k (0~14): before slot k+1 and after slot k, where both sides are a block or the chain's end
+  function cvGap(k) {
+    var a = k > 0 ? S.slots[k - 1] : null, b = k < S.slots.length ? S.slots[k] : null;
+    return (k === 0 || (!!a && !a.empty)) && (k === S.slots.length || (!!b && !b.empty)) && !!(a || b);
+  }
+  function cvHtml() {
+    var h = '', i, run, em = 0, g = CV.pick && VIEW.gap;
+    if (!S.slots.length) return '';
+    for (i = 0; i < S.slots.length; i++) if (S.slots[i].empty) em++;
+    if (CV.pick) h += '<p class="cvp" role="status">' + (em ? '넣을 자리 고르기 · 빈 칸의 + 또는 블록 사이의 + · 그만두려면 블록 넣기 한 번 더' : '넣을 자리 고르기 · 빈 칸 없음 · 블록을 빼면 넣을 수 있음') + '</p>' +
+      (VIEW.gapNote ? VIEW.gapNote() : '');
+    h += '<p class="cvio">IN</p>';
+    for (i = 0; i < S.slots.length; i++) {
+      if (g && cvGap(i)) h += VIEW.gap(i);
+      if (!S.slots[i].empty) { h += cvRow(S.slots[i]); continue; }
+      for (run = ''; i < S.slots.length && S.slots[i].empty; i++) run += '<button type="button" class="cve" data-slot="' + S.slots[i].n + '" aria-label="' + S.slots[i].n + '번 칸 빈 칸">+' + S.slots[i].n + '</button>';
+      i--;
+      h += '<div class="cvx"><span>빈 칸</span>' + run + '</div>';
+    }
+    if (g && cvGap(S.slots.length)) h += VIEW.gap(S.slots.length);
+    return h + '<p class="cvio">OUT</p>';
+  }
+  function cvSwitch() {
+    return '<button type="button" data-a="ev" data-v="chain" aria-pressed="' + (CV.view === 'chain') + '">체인</button>' +
+      '<button type="button" data-a="ev" data-v="table" aria-pressed="' + (CV.view === 'table') + '">Scene 표</button>';
+  }
+  function cvPut(id, box, h) {
+    h = h == null ? '' : String(h);
+    if (!box || CV.h[id] === h) return;
+    CV.h[id] = h;
+    box.innerHTML = h;
+  }
+  // an answer in: the rows' words and classes as read (only what changed), and the html kept as it now is
+  function cvShow() {
+    var b, i, s, w, o, c;
+    if (!el.cv || CV.view !== 'chain' || !CV.h.cv) return;
+    b = el.cv.querySelectorAll('.cvr[data-slot]');
+    for (i = 0; i < b.length; i++) {
+      s = S.slots[+b[i].getAttribute('data-slot') - 1];
+      if (!cvBlk(s)) continue;
+      w = cvWord(s);
+      c = cvCls(s, w);
+      o = b[i].querySelector('.cvo');
+      if (o && o.textContent !== w) o.textContent = w;
+      if (b[i].className !== c) b[i].className = c;
+      if (b[i].getAttribute('aria-label') !== cvLabel(s, w)) b[i].setAttribute('aria-label', cvLabel(s, w));
+    }
+    CV.h.cv = cvHtml();
+  }
+  // the blocks not read yet, one GET at a time (an answer that is not an object or has no boolean On is ?; no answer at
+  // all, a lost connection, leaves the rest of this read as ? too: nothing more is asked until the next read)
+  function cvRead(ld) {
+    if (CV.run) { CV.again = ld; return; }
+    CV.run = true;
+    (function next() {
+      var s = cvStop(ld) ? null : cvNext(), sc = cvSc(), p, w = CV.again;
+      if (!s) {
+        CV.run = false;
+        CV.again = -1;
+        if (!cvStop(ld) && !cvNext()) CV.onLd = ld;
+        if (w === S.ld && w !== ld) cvRead(w);
+        return;
+      }
+      p = s.path;
+      api.get(p).then(function (r) { return { v: r && typeof r === 'object' && typeof r.On === 'boolean' ? r.On : null }; },
+        function (e) { return { v: null, lost: !!e && e.status === 0 }; }).then(function (a) {
+        var i, x;
+        if (ld === S.ld && sc === cvSc()) {
+          CV.on[p] = { ld: ld, sc: sc, v: a.v };
+          for (i = 0; a.lost && i < S.slots.length; i++) { x = S.slots[i]; if (cvBlk(x) && !cvHas(x.path)) CV.on[x.path] = { ld: ld, sc: sc, v: null }; }
+          cvShow();
+        }
+        next();
+      });
+    })();
+  }
+  // the timer of a draw: it reads only when no draw came after it and the read of the screen it waits for worked
+  function cvTime() {
+    var tk = ++CV.tk;
+    if (CV.tm) { clearTimeout(CV.tm); CV.tm = 0; }
+    if (CV.view !== 'chain' || S.tab !== 'edit' || !S.shown || !linked() || !S.lp || !cvNext()) return;
+    CV.tm = setTimeout(function () {
+      var ld = S.ld;
+      CV.tm = 0;
+      S.lp.then(function (ok) { if (ok === true && tk === CV.tk && ld === S.ld) cvRead(ld); });
+    }, 250);
+  }
+  PANE.edit = function (box) {
+    var ch = CV.view === 'chain', s = S.sheet === 'block' && S.sel ? S.slots[S.sel - 1] : null, p;
+    if (!box) return;
+    if (!ch || !canDo('edit')) CV.pick = false;
+    // a block's sheet open: its 켜짐 may change there; closed, the blocks opened are read again
+    if (cvBlk(s)) CV.dirty[s.path] = 1;
+    if (S.cur && cvBlk(S.cur.s)) CV.dirty[S.cur.s.path] = 1;
+    if (S.sheet !== 'block') {
+      for (p in CV.dirty) if (CV.dirty.hasOwnProperty(p) && CV.on[p]) CV.on[p].ld = -1;
+      CV.dirty = {};
+    }
+    box.setAttribute('data-ev', CV.view);
+    cvPut('ev', el.ev, cvSwitch());
+    cvPut('ebox', el.ebox, VIEW.editTop ? VIEW.editTop() : '');
+    cvPut('cv', el.cv, ch ? cvHtml() : '');
+    cvPut('etools', el.etools, VIEW.editTools ? VIEW.editTools() : '');
+    if (el.put) { if (ch) el.put.setAttribute('aria-pressed', String(CV.pick)); else el.put.removeAttribute('aria-pressed'); }
+    cvTime();
+  };
+  ACT.ev = function (t) {
+    CV.view = t.getAttribute('data-v') === 'table' ? 'table' : 'chain';
+    CV.pick = false;
+    tabDraw();
+  };
+  // 블록 넣기 in the chain view: the placement mode on and off (an open sheet closes first); anywhere else as before
+  ACT.put = (function (f) {
+    return function (t, ev) {
+      if (S.tab !== 'edit' || CV.view !== 'chain' || !canDo('edit') || S.busy) return f(t, ev);
+      if (S.sheet) shut();
+      CV.pick = !CV.pick;
+      tabDraw();
+    };
+  })(ACT.put);
+  ACT.slot = (function (f) { return function (t, ev) { CV.pick = false; return f(t, ev); }; })(ACT.slot);
+  ACT.tab = (function (f) {
+    return function (t, ev) {
+      CV.pick = false;
+      if (CV.tm) { clearTimeout(CV.tm); CV.tm = 0; }
+      return f(t, ev);
+    };
+  })(ACT.tab);
   // ---- [T8] end
   // ·
   // ·
@@ -4275,7 +4455,7 @@
     '.bnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:2px 0 4px}.bnav button{min-height:44px;min-width:0;display:flex;align-items:center;gap:6px;padding:0 10px}.bnav span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bnav [data-v="1"]{grid-column:2;justify-content:flex-end}.kph{display:flex;align-items:center;gap:8px;margin:0 0 6px}.kph span{flex:1;min-width:0;font-size:13px;font-weight:800;color:var(--sub)}.kph button{padding:0;font-size:20px}.kp{position:relative;display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.kp::-webkit-scrollbar{display:none}.kpg{position:relative;flex:0 0 100%;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start;scroll-snap-align:start;scroll-snap-stop:always}.kc{display:flex;flex-direction:column;gap:6px;min-width:0}.kc .rl{display:block;min-width:0}.kc .rl b,.kc .gl{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc .rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;align-items:center;margin:0}.kc .rc button{width:auto;padding:0}.kc .kd{min-width:0;min-height:56px;margin:0;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--surf);touch-action:pan-x;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.kdi{position:relative;flex:none;width:28px;height:28px;border-radius:50%;background:conic-gradient(from 225deg,var(--acc) calc(var(--a,0)*270deg),var(--line) 0 270deg,transparent 0)}.kdi::after{content:"";position:absolute;top:4px;right:4px;bottom:4px;left:4px;border-radius:50%;background:var(--surf)}.kd output{max-width:100%;font-size:14px;line-height:1.15;text-align:center;overflow-wrap:anywhere}.kc .rc input.vh{grid-column:2;grid-row:1;top:0;left:0;width:100%;height:100%;margin:0;clip:auto;opacity:0;pointer-events:none}.kc .rc input.vh:focus-visible+.kd{outline:2px solid var(--acc);outline-offset:2px}.kc select,.kc .tg{width:100%;margin-top:0}' +
     // .
     // [T8] 체인: replace the next line (v270/chain)
-    '' +
+    '.ev{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:8px 0 4px;padding:3px;border-radius:12px;background:var(--surf)}.ev button{min-height:48px;min-width:0;padding:0 6px;border-radius:9px;background:none;box-shadow:none;font-weight:500;color:var(--sub)}.ev button[aria-pressed=true]{font-weight:800;color:var(--text);background:var(--raise);box-shadow:inset 0 -3px 0 var(--acc)}#frr-t-edit[data-ev=chain] #frr-mode,#frr-t-edit[data-ev=chain] #frr-grid{display:none}.cv{padding-bottom:12px}.cvio{margin:8px 0 2px 4px;font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--label)}.cvp{position:sticky;top:0;z-index:2;margin:4px 0 8px;padding:8px 12px;border-radius:12px;background:var(--surf);box-shadow:inset 0 0 0 1px var(--acc);font-size:14px;line-height:1.35;color:var(--text)}.cvr{display:flex;align-items:center;gap:8px;width:100%;min-height:56px;min-width:0;margin-top:6px;padding:6px 12px 6px 4px;text-align:left;background:var(--surf);box-shadow:none}.cvn{flex:none;width:28px;font-size:12px;font-weight:400;color:var(--label);text-align:right;font-variant-numeric:tabular-nums}.cvm{flex:1 1 auto;display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0}.cvo{flex:none}.cvm>b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;line-height:1.2}.cvs{font-size:12.5px;font-weight:500;line-height:1.3;color:var(--sub);overflow-wrap:anywhere}.cvs b{font-weight:800;color:var(--text)}.cvo{font-size:14px;font-weight:800;padding:2px 8px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line);color:var(--text)}.cvr.off .cvo{color:var(--sub);box-shadow:none}.cvr.off .cvm>b{color:var(--sub)}.cvr.sel{box-shadow:inset 0 0 0 1.5px var(--acc)}.cvr.unk{color:var(--sub)}.cvx{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding:6px 4px 6px 40px;font-size:14px;color:var(--sub)}.cvx>span{margin-right:4px}.cve{min-width:64px;min-height:44px;padding:0 8px;background:none;box-shadow:none;border:1px dashed var(--line);color:var(--sub)}.cvg{display:block;width:100%;min-height:44px;margin-top:6px}.acts [data-a=put][aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--acc)}' +
     // .
     // [T9] 사이에 넣기: replace the next line (v270/ins)
     '' +
@@ -4300,8 +4480,9 @@
       (/^\/api\/v1\/?$/.test(location.pathname) ? '' : '<p class="nt">공식 편집기 위 · 가벼운 주소가 빠름: <a href="' + LIGHT + '">headrushflexprime.local/api/v1</a></p>') +
       '<div id="frr-lk" hidden></div></header>' +
       '<div id="frr-t-play" class="tabp" role="tabpanel" aria-labelledby="frr-tab-play"><div id="frr-pl-nav"></div><div id="frr-pl-sc"></div><div id="frr-pl-tools"></div></div>' +
-      '<div id="frr-t-edit" class="tabp" role="tabpanel" aria-labelledby="frr-tab-edit" hidden><section id="frr-now" class="now" aria-label="지금 Scene" hidden></section><div id="frr-mode" class="mode" hidden></div>' +
-      '<div id="frr-grid" class="grid"><div id="frr-sc" class="hrow" hidden></div><div id="frr-ch"></div></div></div>' +
+      '<div id="frr-t-edit" class="tabp" role="tabpanel" aria-labelledby="frr-tab-edit" hidden><div id="frr-ev" class="ev" role="group" aria-label="편집 보기"></div><div id="frr-ebox"></div>' +
+      '<section id="frr-now" class="now" aria-label="지금 Scene" hidden></section><div id="frr-cv" class="cv"></div><div id="frr-mode" class="mode" hidden></div>' +
+      '<div id="frr-grid" class="grid"><div id="frr-sc" class="hrow" hidden></div><div id="frr-ch"></div></div><div id="frr-etools"></div></div>' +
       '<div id="frr-t-rig" class="tabp" role="tabpanel" aria-labelledby="frr-tab-rig" hidden></div><div id="frr-t-dev" class="tabp" role="tabpanel" aria-labelledby="frr-tab-dev" hidden></div></div>' +
       '<div id="frr-veil" class="veil" data-a="shut" hidden></div><section id="frr-sh" class="sheet" role="dialog" hidden><div class="grab"></div><div id="frr-pn"></div></section></div>' +
       '<footer class="dock"><p id="frr-last" class="last"><b>방금</b> 아직 없음</p><div class="acts"><button type="button" data-a="reload" data-busy>다시 읽기</button>' +
@@ -4337,6 +4518,11 @@
     el.plNav = root.querySelector('#frr-pl-nav');
     el.plSc = root.querySelector('#frr-pl-sc');
     el.plTools = root.querySelector('#frr-pl-tools');
+    // v0.27.0 the parts of the 편집 tab ([T8] PANE.edit)
+    el.ev = root.querySelector('#frr-ev');
+    el.ebox = root.querySelector('#frr-ebox');
+    el.cv = root.querySelector('#frr-cv');
+    el.etools = root.querySelector('#frr-etools');
     // results said on the status line (by any write or read) go to the result line and the log
     if (typeof MutationObserver === 'function') new MutationObserver(heard).observe(el.st, { childList: true, characterData: true, subtree: true });
     root.addEventListener('click', function (ev) {
