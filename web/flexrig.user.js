@@ -826,35 +826,47 @@
       } else fail(e);
     });
   }
+  // v0.27.0 (plan v0.27.0 knob) a value as a knob cell (.row.kc[data-k]): the name and its meaning (.rl), then a choice's
+  // select, an on/off's button, a text's output, or a number's − / dial / + (.rc). The dial is the number entry button
+  // (data-a="num": a tap types a number, [KN] turns it by a vertical drag) with the value and a ring at --a (the 0~1
+  // value); v0.25's slider stays in the cell for screen readers (class vh: not shown, the same value and write path)
   function rowHtml(k, m, v) {
-    var t = kind(m), w = canDo('edit') ? '' : ' disabled', h = '<div class="row" data-k="' + esc(k) + '"><div class="rl"><b>' + esc(k) + '</b>' + (GL[k] ? '<span class="gl">' + esc(GL[k]) + '</span>' : ''), i, x;
+    var t = kind(m), w = canDo('edit') ? '' : ' disabled', e = esc(k), h = '<div class="row kc" data-k="' + e + '"><div class="rl"><b>' + e + '</b>' + (GL[k] ? '<span class="gl">' + esc(GL[k]) + '</span>' : '') + '</div>', i, x;
     if (t === 'enum') {
-      h += '</div><select' + w + ' aria-label="' + esc(k) + '">';
+      h += '<select' + w + ' aria-label="' + e + '">';
       x = xo(m).strings;
       for (i = 0; i < x.length; i++) h += '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + esc(x[i]) + '</option>';
       return h + '</select></div>';
     }
-    if (t === 'bool') return h + '</div><button type="button" class="tg' + (v ? ' on' : '') + '" data-a="tg"' + w + ' aria-pressed="' + !!v + '">' + fmt(m, v) + '</button></div>';
-    if (t !== 'num') return h + '<output>' + esc(fmt(m, v)) + '</output></div></div>';
-    h += '<button type="button" class="nb" data-a="num"' + w + ' aria-label="' + esc(k) + ' 숫자로 넣기"><output>' + esc(fmt(m, v)) + '</output></button></div>';
-    return h + '<div class="rc"><button type="button" data-a="dn"' + w + ' aria-label="' + esc(k) + ' 내리기">−</button><input type="range" min="0" max="1000" step="1" value="' + Math.round((num(v) || 0) * 1000) + '"' + w + ' aria-label="' + esc(k) + '"><button type="button" data-a="up"' + w + ' aria-label="' + esc(k) + ' 올리기">+</button></div></div>';
+    if (t === 'bool') return h + '<button type="button" class="tg' + (v ? ' on' : '') + '" data-a="tg"' + w + ' aria-pressed="' + !!v + '">' + fmt(m, v) + '</button></div>';
+    if (t !== 'num') return h + '<output>' + esc(fmt(m, v)) + '</output></div>';
+    return h + '<div class="rc"><button type="button" data-a="dn"' + w + ' aria-label="' + e + ' 내리기">−</button>' +
+      '<input type="range" class="vh" min="0" max="1000" step="1" value="' + Math.round((num(v) || 0) * 1000) + '"' + w + ' aria-label="' + e + '">' +
+      '<button type="button" class="nb kd" data-a="num"' + w + ' aria-label="' + e + ' 숫자로 넣기" style="--a:' + Math.round(Math.min(1, Math.max(0, num(v) || 0)) * 1e4) / 1e4 + '">' +
+      '<i class="kdi" aria-hidden="true"></i><output>' + esc(fmt(m, v)) + '</output></button><button type="button" data-a="up"' + w + ' aria-label="' + e + ' 올리기">+</button></div></div>';
   }
-  // the block sheet: 켜짐, 자리 (빼기; T3 adds the moves in VIEW.blockMove), Scene 상태 (T1 adds 모든 Scene in
-  // VIEW.blockAll), the value rows (data-k) and 블록 공통. Value rows follow canDo('edit'); a value moved while another
-  // write is on the way is not sent and says so (busyNow), so they do not wait on S.busy
+  // the block sheet (v0.27.0, plan v0.27.0 A 블록 화면): the head (켜짐, 닫기), the blocks before and after
+  // (VIEW.blockNav, [KN]), the reason a rig cannot be edited, the model (Type) under 모델, the values (VIEW.knobs, [KN]:
+  // knob pages of the block's own keys, then of 블록 공통, the Advanced Block Edit keys; without it one list), Scene 상태
+  // (T1 adds 모든 Scene in VIEW.blockAll), 자리 (T3's moves in VIEW.blockMove, the dup's 같은 블록 하나 더 in
+  // VIEW.blockDup, 빼기). Value cells follow canDo('edit'); a value moved while another write is on the way is not sent
+  // and says so (busyNow), so they do not wait on S.busy. Drawn again, the page of values shown stays (VIEW.knobsShown)
   function drawBlock(s, meta, v) {
-    var h = '', own = '', com = '', k, on = meta.On && kind(meta.On) === 'bool', sl = sceneLine(s);
+    var h = '', own = [], com = [], k, e = canDo('edit'), on = meta.On && kind(meta.On) === 'bool', sl = sceneLine(s);
+    function rows(l) { for (var i = 0, x = ''; i < l.length; i++) x += rowHtml(l[i], meta[l[i]], v[l[i]]); return x; }
     S.cur = { s: s, meta: meta, v: v };
-    h += '<div class="bh"><h2><small>' + s.n + '번 칸</small>' + esc(s.name) + '</h2>' + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (canDo('edit') ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + shutBtn() + '</div>' +
-      '<div class="sec"><h3>자리</h3><div class="row3">' + (VIEW.blockMove ? VIEW.blockMove(s) : '') + rmBtn() + '</div>' + (canDo('edit') ? '' : '<p class="hint">' + esc(whyNot('edit')) + '</p>') + '</div>' +
-      (sl ? '<div class="sec"><h3>Scene 상태</h3>' + sl + (VIEW.blockAll ? VIEW.blockAll(s) : '') + '</div>' : '');
-    if (meta.Type) own += rowHtml('Type', meta.Type, v.Type);
     for (k in meta) {
       if (!meta.hasOwnProperty(k) || HIDE[k] || k === 'Type' || !meta[k] || typeof meta[k] !== 'object' || meta[k].type === 'object' || meta[k].type === 'array') continue;
-      if (COMMON.test(k)) com += rowHtml(k, meta[k], v[k]);
-      else own += rowHtml(k, meta[k], v[k]);
+      (COMMON.test(k) ? com : own).push(k);
     }
-    el.pn.innerHTML = h + (own ? '<div class="sec"><h3>값</h3>' + own + '</div>' : '') + (com ? '<h3>블록 공통</h3>' + com : '');
+    h += '<div class="bh"><h2><small>' + s.n + '번 칸</small>' + esc(s.name) + '</h2>' + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (e ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + shutBtn() + '</div>' +
+      (VIEW.blockNav ? VIEW.blockNav(s) : '') + (e ? '' : '<p class="hint">' + esc(whyNot('edit')) + '</p>') +
+      (meta.Type ? '<div class="sec"><h3>모델</h3>' + rowHtml('Type', meta.Type, v.Type) + '</div>' : '') +
+      (VIEW.knobs ? VIEW.knobs(s, meta, v, own, com) : (own.length ? '<div class="sec"><h3>값</h3>' + rows(own) + '</div>' : '') + (com.length ? '<div class="sec"><h3>블록 공통</h3>' + rows(com) + '</div>' : '')) +
+      (sl ? '<div class="sec"><h3>Scene 상태</h3>' + sl + (VIEW.blockAll ? VIEW.blockAll(s) : '') + '</div>' : '') +
+      '<div class="sec"><h3>자리</h3><div class="row3">' + (VIEW.blockMove ? VIEW.blockMove(s) : '') + (VIEW.blockDup ? VIEW.blockDup(s) : '') + rmBtn() + '</div></div>';
+    el.pn.innerHTML = h;
+    if (VIEW.knobsShown) VIEW.knobsShown(s);
   }
   function rmBtn() { return '<button type="button" class="dg" data-a="rm" data-can="edit"' + (canDo('edit') && !S.busy ? '' : ' disabled') + '>빼기</button>'; }
   function addable() {
@@ -953,9 +965,10 @@
     el.lk.innerHTML = S.held && r.loadedName === S.held ? '복사본 이름이 다름 (기기: ' + esc(S.held) + ') · 잠금 유지 · 기기에서 Rig 확인'
       : esc(why) + (list ? '' : listed(r) ? ' · 지금 Rig가 기기 목록에 없음(저장 안 한 새 Rig) · 기기에서 저장한 뒤 복사' : ' · ' + esc(whyNot('copy')));
   }
-  // the row of a key shows a value (device value after a read-back, or the value just set)
+  // the row of a key shows a value (device value after a read-back, or the value just set); v0.27.0 the dial's ring too
+  // (--a, the 0~1 value; not a number: 0)
   function showVal(k, v) {
-    var c = S.cur, row, m, o, x, b;
+    var c = S.cur, row, m, o, x, b, d;
     if (!c || !c.meta[k] && k !== 'On') return;
     c.v[k] = v;
     if (k === 'On') {
@@ -969,8 +982,10 @@
     o = row.querySelector('output');
     x = row.querySelector('input[type=range]');
     b = row.querySelector('[data-a="tg"]');
+    d = row.querySelector('.kd');
     if (o) o.textContent = fmt(m, v);
     if (x && num(v) !== null) x.value = Math.round(v * 1000);
+    if (d && d.style && d.style.setProperty) d.style.setProperty('--a', String(Math.round(Math.min(1, Math.max(0, num(v) || 0)) * 1e4) / 1e4));
     if (b) { b.textContent = fmt(m, v); b.className = 'tg' + (v ? ' on' : ''); b.setAttribute('aria-pressed', !!v); }
     if (row.querySelector('select') && typeof v === 'number') row.querySelector('select').value = String(v);
   }
@@ -4004,6 +4019,150 @@
   // ·
   // ·
   // ---- [KN] 노브 화면 (v270/knob only)
+  // plan v0.27.0 A 블록 화면 and knob: the block sheet's values as knob pages of six (2 x 3) in a pager that scrolls
+  // sideways (a swipe, or ‹ › of its head), the block's own keys on '값' pages and the Advanced Block Edit keys (COMMON)
+  // from a new page on '블록 공통' pages; all pages are drawn at once and the page shown is kept per block path (KN.pg)
+  // and set again after every draw of the same block (a read of the screen draws the sheet again). The dial of a number
+  // cell (core rowHtml) turns by a vertical drag: 200 px for the whole range, snapped to the key's step, sent as the
+  // slider sends while it moves (send drag: the 2 s rig window, one PUT per 80 ms, the newest wins) and released once
+  // (the device value read back); a press that moves 6 px or less is a tap (number entry). The sheet's ‹ › open the
+  // nearest block before or after (a read, as a tap on it). Nothing here writes but through send. Device check: the
+  // drag on an iPhone (touch-action pan-x: a sideways swipe that starts on a dial still turns the page)
+  // KN: pg (block path → page index), on (the listeners on root are in), drag (the finger on a dial: id, t the dial, k,
+  // path, y0, v0, last sent, on: moved over 6 px, sent, stop: refused while another write was on the way), skip (the
+  // time a drag ended: the click its release makes is not a tap)
+  var KN = { pg: {}, on: false, drag: null, skip: 0 };
+  // the slot of the nearest block before (d -1) or after (d 1) slot n that opens (not empty, not known by number only)
+  function knNear(n, d) {
+    for (var i = n + d; i >= 1 && i <= S.slots.length; i += d) if (S.slots[i - 1] && !S.slots[i - 1].empty && !S.slots[i - 1].unknown) return i;
+    return 0;
+  }
+  VIEW.blockNav = function (s) {
+    var a = knNear(s.n, -1), b = knNear(s.n, 1), x = a && S.slots[a - 1], y = b && S.slots[b - 1];
+    if (!a && !b) return '';
+    return '<div class="bnav">' + (a ? '<button type="button" data-a="blk" data-v="-1" aria-label="앞 블록 ' + a + '번 ' + esc(x.name) + '">‹ <span>' + a + ' ' + esc(x.name) + '</span></button>' : '') +
+      (b ? '<button type="button" data-a="blk" data-v="1" aria-label="뒤 블록 ' + b + '번 ' + esc(y.name) + '"><span>' + b + ' ' + esc(y.name) + '</span> ›</button>' : '') + '</div>';
+  };
+  ACT.blk = function (t) {
+    var n = S.sel && knNear(S.sel, +t.getAttribute('data-v') < 0 ? -1 : 1);
+    if (n) openSlot(n);
+  };
+  // the pages: [label, keys], six keys to a page, the common keys from a new page
+  function knPages(own, com) {
+    var out = [], i;
+    for (i = 0; i < own.length; i += 6) out.push(['값', own.slice(i, i + 6)]);
+    for (i = 0; i < com.length; i += 6) out.push(['블록 공통', com.slice(i, i + 6)]);
+    return out;
+  }
+  // the head (label of the page shown, ‹ ›: off at either end) and the pager; no keys: nothing
+  VIEW.knobs = function (s, meta, v, own, com) {
+    var l = knPages(own, com), n = l.length, p, i, j, h = '';
+    knHook();
+    if (!n) return '';
+    p = Math.min(n - 1, KN.pg[s.path] || 0);
+    for (i = 0; i < n; i++) {
+      h += '<div class="kpg" data-pg="' + i + '"><h3 class="vh">' + l[i][0] + '</h3>';
+      for (j = 0; j < l[i][1].length; j++) h += rowHtml(l[i][1][j], meta[l[i][1][j]], v[l[i][1][j]]);
+      h += '</div>';
+    }
+    return '<div class="sec"><p id="frr-kph" class="kph"><span aria-live="polite">' + l[p][0] + ' ' + (p + 1) + '/' + n + '</span>' + (n < 2 ? '' :
+      '<button type="button" data-a="pg" data-v="-1" aria-label="앞 쪽"' + (p ? '' : ' disabled') + '>‹</button><button type="button" data-a="pg" data-v="1" aria-label="뒤 쪽"' + (p < n - 1 ? '' : ' disabled') + '>›</button>') +
+      '</p><div class="kp" id="frr-kp">' + h + '</div></div>';
+  };
+  function knBox() { return el.pn && el.pn.querySelector ? el.pn.querySelector('#frr-kp') : null; }
+  // the page shown: the one whose start is nearest the pager's scroll
+  function knAt(p) {
+    var c = p.children, i, b = 0, d, m = Infinity;
+    for (i = 0; i < c.length; i++) {
+      d = Math.abs(c[i].offsetLeft - c[0].offsetLeft - p.scrollLeft);
+      if (d < m) { m = d; b = i; }
+    }
+    return b;
+  }
+  function knHead(p, i) {
+    var c = p.children, hd = el.pn.querySelector('#frr-kph'), sp = hd && hd.querySelector('span'), b, t;
+    if (!c[i]) return;
+    if (S.cur) KN.pg[S.cur.s.path] = i;
+    if (!sp) return;
+    t = c[i].querySelector('h3').textContent + ' ' + (i + 1) + '/' + c.length;
+    if (sp.textContent !== t) sp.textContent = t;
+    b = hd.querySelectorAll('[data-a="pg"]');
+    if (b.length === 2) { b[0].disabled = !i; b[1].disabled = i >= c.length - 1; }
+  }
+  function knGo(p, i) {
+    var c = p.children;
+    if (!c[i]) return;
+    p.scrollLeft = c[i].offsetLeft - c[0].offsetLeft;
+    knHead(p, i);
+  }
+  ACT.pg = function (t) {
+    var p = knBox();
+    if (p) knGo(p, Math.max(0, Math.min(p.children.length - 1, knAt(p) + (+t.getAttribute('data-v') < 0 ? -1 : 1))));
+  };
+  // after a draw of the sheet: the page kept for this block; a finger still on a dial of it goes on with the dial drawn now
+  VIEW.knobsShown = function (s) {
+    var p = knBox(), d = KN.drag, t;
+    if (!p) return;
+    knGo(p, Math.min(p.children.length - 1, KN.pg[s.path] || 0));
+    t = d && d.on && d.path === s.path ? p.querySelector('.kc[data-k="' + d.k.replace(/["\\]/g, '\\$&') + '"] .kd') : null;
+    if (t) {
+      d.t = t;
+      try { t.setPointerCapture(d.id); } catch (e) { /* the pointer is gone */ }
+    }
+  };
+  // the drag: down on an enabled dial of a number key arms it; a move over 6 px up or down turns it; up or cancel ends it
+  function knDown(ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('.kd') : null, c = S.cur, k = t && keyOf(t), m = c && k && c.meta[k];
+    if (KN.drag) knUp({ type: 'pointercancel', pointerId: KN.drag.id });
+    KN.skip = 0;
+    if (!t || t.disabled || !m || kind(m) !== 'num' || !canDo('edit')) return;
+    KN.drag = { id: ev.pointerId, t: t, k: k, path: c.s.path, y0: ev.clientY || 0, v0: num(c.v[k]) || 0, last: null, on: false, sent: false, stop: false };
+  }
+  function knMove(ev) {
+    var d = KN.drag, c = S.cur, m = c && d && c.s.path === d.path ? c.meta[d.k] : null, y = ev.clientY || 0, v;
+    if (!d || ev.pointerId !== d.id) return;
+    if (!m) { KN.drag = null; return; }
+    // a mouse let go where its release was not seen
+    if (ev.pointerType === 'mouse' && ev.buttons === 0) return knUp({ type: 'pointercancel', pointerId: d.id });
+    if (!d.on) {
+      if (Math.abs(d.y0 - y) <= 6) return;
+      d.on = true;
+      try { d.t.setPointerCapture(d.id); } catch (e) { /* a pointer the page does not hold */ }
+    }
+    v = snap(m, Math.round(Math.min(1, Math.max(0, d.v0 + (d.y0 - y) / 200)) * 1000) / 1000);
+    if (d.stop || v === (d.last === null ? d.v0 : d.last)) return;
+    // another write on the way: send says so once (busyNow) and this drag sends nothing more
+    if (S.busy) d.stop = true;
+    else { d.last = v; d.sent = true; }
+    send(d.k, v, false, true);
+  }
+  function knUp(ev) {
+    var d = KN.drag;
+    if (!d || ev.pointerId !== d.id) return;
+    KN.drag = null;
+    if (!d.on) return;
+    if (ev.type === 'pointerup') KN.skip = Date.now();
+    if (d.sent && !d.stop && S.cur && S.cur.s.path === d.path) send(d.k, d.last, true);
+  }
+  // the listeners on root, added once from the first draw of the pages (as ldHook): the head follows the pager's scroll
+  function knHook() {
+    if (KN.on || !root || !root.addEventListener) return;
+    KN.on = true;
+    root.addEventListener('scroll', function (ev) { var p = ev.target; if (p && p.id === 'frr-kp' && p === knBox()) knHead(p, knAt(p)); }, true);
+    root.addEventListener('pointerdown', knDown);
+    root.addEventListener('pointermove', knMove);
+    root.addEventListener('pointerup', knUp);
+    root.addEventListener('pointercancel', knUp);
+  }
+  // a tap on a dial types a number (core ACT.num); the click a drag's release makes does not
+  ACT.num = (function (f) {
+    return function (t, ev) {
+      var s = KN.skip;
+      KN.skip = 0;
+      if (s && Date.now() - s < 1000) return;
+      return f(t, ev);
+    };
+  })(ACT.num);
   // ---- [KN] end
   // ·
   // ·
@@ -4113,7 +4272,7 @@
   // ---- [CSS v0.27.0] structure rules of the 편집 tab rebuild (the look above the v0.26.0 block belongs to the design session)
   CSS += '' +
     // [KN] 노브: replace the next line (v270/knob)
-    '' +
+    '.bnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:2px 0 4px}.bnav button{min-height:44px;min-width:0;display:flex;align-items:center;gap:6px;padding:0 10px}.bnav span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bnav [data-v="1"]{grid-column:2;justify-content:flex-end}.kph{display:flex;align-items:center;gap:8px;margin:0 0 6px}.kph span{flex:1;min-width:0;font-size:13px;font-weight:800;color:var(--sub)}.kph button{padding:0;font-size:20px}.kp{position:relative;display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.kp::-webkit-scrollbar{display:none}.kpg{position:relative;flex:0 0 100%;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start;scroll-snap-align:start;scroll-snap-stop:always}.kc{display:flex;flex-direction:column;gap:6px;min-width:0}.kc .rl{display:block;min-width:0}.kc .rl b,.kc .gl{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc .rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;align-items:center;margin:0}.kc .rc button{width:auto;padding:0}.kc .kd{min-width:0;min-height:56px;margin:0;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--surf);touch-action:pan-x;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.kdi{position:relative;flex:none;width:28px;height:28px;border-radius:50%;background:conic-gradient(from 225deg,var(--acc) calc(var(--a,0)*270deg),var(--line) 0 270deg,transparent 0)}.kdi::after{content:"";position:absolute;top:4px;right:4px;bottom:4px;left:4px;border-radius:50%;background:var(--surf)}.kd output{max-width:100%;font-size:14px;line-height:1.15;text-align:center;overflow-wrap:anywhere}.kc .rc input.vh{grid-column:2;grid-row:1;top:0;left:0;width:100%;height:100%;margin:0;clip:auto;opacity:0;pointer-events:none}.kc .rc input.vh:focus-visible+.kd{outline:2px solid var(--acc);outline-offset:2px}.kc select,.kc .tg{width:100%;margin-top:0}' +
     // .
     // [T8] 체인: replace the next line (v270/chain)
     '' +

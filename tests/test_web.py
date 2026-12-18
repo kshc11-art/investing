@@ -14223,6 +14223,325 @@ def w39_labels(browser, kw):
     ctx.close()
 
 
+def w45_knob(browser, kw):
+    """v0.27.0 knob (plan v0.27.0 A 블록 화면, B.0 and knob): the block sheet shows the model row on top, then the values
+    as knob pages of six (2 x 3), the block's own keys on '값' pages and PreGain / PostGain / Slt... on '블록 공통' pages
+    that start a new page, turned with ‹ › or a swipe; the page shown survives a read of the screen. A number cell has
+    − / + (one grid step), a dial turned by a vertical drag (200 px = the whole range, snapped, the slider's write path:
+    values while it moves, the device value read back after the release) that opens number entry on a tap; the old
+    slider stays in the cell (not shown) and answers as before, as do the choice and on/off cells. ‹ 앞 블록 / 뒤 블록 ›
+    open the next block. A read-only rig turns nothing, the pages still turn. 44 x 44 targets and nothing sideways at
+    320, 375 and 390 px."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    PATCH = "/api/v1/object-properties/Evil/Engine/Patch/"
+    AMP, GATE = PATCH + "Amp", PATCH + "Noise_Gate"
+    KS = ["K%d" % i for i in range(1, 9)]
+    seen = []
+
+    def big(st):
+        # the Amp of plan knob: a model, eight numbers, an on/off, a choice and three keys of the block's common settings
+        meta = {"On": DEV_BOOL, "Type": {"type": "integer", "minimum": 0, "maximum": 2, "x-options": {"strings": ["US Double Nrm", "Brit 800", "Jimmy OD"]}}}
+        for k in KS:
+            meta[k] = dev_num(0, 100, 1)
+        meta["B1"] = DEV_BOOL
+        meta["E1"] = {"type": "integer", "minimum": 0, "maximum": 1, "x-options": {"strings": ["Low", "High"]}}
+        meta["PreGain"] = dev_num(-12, 12, 0.1, 0, "dB")
+        meta["PostGain"] = dev_num(-12, 12, 0.1, 0, "dB")
+        meta["SltMix"] = dev_num(0, 100, 1)
+        props = {"On": True, "Type": 1, "B1": False, "E1": 0, "PreGain": 0.5, "PostGain": 0.5, "SltMix": 1.0, "PresetName": "Brit 800"}
+        for i, k in enumerate(KS):
+            props[k] = round((i + 1) / 10.0, 2)
+        st["objs"]["Amp"] = {"meta": {"type": "object", "properties": meta}, "props": props}
+        return st
+
+    def until(page, fn, n=80):
+        for _ in range(n):
+            if fn():
+                return True
+            page.wait_for_timeout(50)
+        return bool(fn())
+
+    def quiet(page, st, ms=300):
+        for _ in range(40):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def opened(st, size=None, slot=2, key="K1"):
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx)
+        st["asked"] = []
+        page.on("dialog", lambda d: (st["asked"].append((d.message, len([x for x in st["log"] if x[0] == "PUT"]))), d.dismiss()))
+        quiet(page, st)
+        rslot(page, slot)
+        try:
+            page.wait_for_selector("#frr-pn [data-k='%s']" % key, state="attached", timeout=5000)
+        except Exception:
+            pass
+        quiet(page, st)
+        return ctx, page, errs
+
+    def has(page, sel):
+        return page.locator("#frr " + sel).count() > 0
+
+    def tap(page, sel):
+        # a tap the remote answers through its click listener (data-a); a missing button is a failed check, not a 30 s wait
+        if not has(page, sel):
+            return False
+        page.locator("#frr " + sel).first.dispatch_event("click")
+        return True
+
+    def head(page):
+        return page.evaluate("() => { const e = %s.querySelector('#frr-kph span'); return e ? e.textContent.trim() : ''; }" % SH)
+
+    def inside(page, k):
+        # the cell of key k lies in the pager's box (the page that holds it is the one shown)
+        return page.evaluate("""k => { const r = %s, p = r.getElementById('frr-kp'), c = r.querySelector('#frr-pn .kc[data-k="' + k + '"]');
+          if (!p || !c) return false; const a = p.getBoundingClientRect(), b = c.getBoundingClientRect();
+          return b.left >= a.left - 1 && b.right <= a.right + 1 && b.width > 0; }""" % SH, k)
+
+    def text(page):
+        return page.evaluate("""() => { const p = %s.getElementById('frr-pn'); return p ? p.textContent + ' ' + Array.from(p.querySelectorAll('[aria-label]'))
+          .map(e => e.getAttribute('aria-label')).join(' ') : ''; }""" % SH)
+
+    def puts(st, n0, path=None):
+        return [json.loads(x[2]) for x in st["log"][n0:] if x[0] == "PUT" and (path is None or x[1] == path)]
+
+    def dial_a(page, k):
+        return page.evaluate("""k => { const d = %s.querySelector('#frr-pn [data-k="' + k + '"] .kd'); if (!d) return null;
+          const a = getComputedStyle(d).getPropertyValue('--a').trim(); return a === '' ? null : parseFloat(a); }""" % SH, k)
+
+    def drag(page, k, dy, wait_put=None, click=True, pid=7):
+        # a finger on the dial: down, one move dy px up, up (the click a release makes after it); wait_put: the PUT of the
+        # move lands before the release, as a finger that rests before it lifts
+        d = page.locator("#frr-pn [data-k='%s'] .kd" % k)
+        if not d.count():
+            return False
+        b = d.bounding_box() or {"x": 0, "y": 0, "width": 0, "height": 0}
+        x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+        e = {"pointerId": pid, "pointerType": "touch", "isPrimary": True, "button": 0, "buttons": 1, "clientX": x}
+        d.dispatch_event("pointerdown", dict(e, clientY=y))
+        if dy:
+            d.dispatch_event("pointermove", dict(e, clientY=y - dy))
+        if wait_put:
+            wait_put()
+        d.dispatch_event("pointerup", dict(e, clientY=y - dy, buttons=0))
+        if click:
+            d.dispatch_event("click")
+        return True
+
+    # ---------------------------------------------------------------- a) pages: the model row on top, 6 + 4 own keys, 3 common
+    st = big(dev_state("TST-LEMON", names=["LEMON", "TST-LEMON"]))
+    ctx, page, errs = opened(st)
+    a = page.evaluate("""() => { const r = %s, p = r.getElementById('frr-kp'), pn = r.getElementById('frr-pn'), t = pn && pn.querySelector('[data-k="Type"]');
+      return { pages: p ? Array.from(p.querySelectorAll('.kpg')).map(g => Array.from(g.querySelectorAll('[data-k]')).map(e => e.dataset.k)) : [],
+        typeOut: !!(t && p && !p.contains(t) && (t.compareDocumentPosition(p) & 4)), model: !!(t && t.closest('.sec') && /모델/.test(t.closest('.sec').querySelector('h3').textContent)),
+        order: pn ? Array.from(pn.querySelectorAll('[data-k], h3')).map(e => e.tagName === 'H3' ? '#' + e.textContent : e.dataset.k) : [],
+        nav: pn ? Array.from(pn.querySelectorAll('.bnav [data-a=blk]')).map(b => [b.getAttribute('data-v'), b.textContent.trim(), b.getAttribute('aria-label')]) : [] }; }""" % SH)
+    order = a["order"]
+    ok(len(a["pages"]) == 3 and a["pages"] == [KS[:6], KS[6:] + ["B1", "E1"], ["PreGain", "PostGain", "SltMix"]],
+       "W45 knob a) three pages of six: own keys in meta order, the common keys from a new page (%r)" % a["pages"])
+    ok(head(page) == "값 1/3", "W45 knob a) the head says 값 1/3 (%r)" % head(page))
+    ok(a["typeOut"] and a["model"], "W45 knob a) the model row (Type) sits under 모델, outside the pager and before it (%r)" % a)
+    ok("#값" in order and "#블록 공통" in order and order.index("#값") < order.index("K1") and order.index("#블록 공통") < order.index("PreGain") and order.index("Type") < order.index("#값"),
+       "W45 knob a) the h3 값 comes before K1, 블록 공통 before PreGain (%r)" % order)
+    ok(a["nav"] == [["-1", "‹ 1 Noise Gate", "앞 블록 1번 Noise Gate"], ["1", "3 Cab ›", "뒤 블록 3번 Cab"]],
+       "W45 knob a) the block's neighbours: ‹ 1 Noise Gate and 3 Cab › (%r)" % a["nav"])
+    seen.append(text(page))
+
+    # ---------------------------------------------------------------- b) ‹ ›: the head follows, a read keeps the page, block to block
+    n0 = len(st["log"])
+    tap(page, "#frr-kph [data-a='pg'][data-v='1']")
+    until(page, lambda: head(page) == "값 2/3", 40)
+    ok(head(page) == "값 2/3" and inside(page, "K7") and not inside(page, "K1"), "W45 knob b) › shows page 2 (%r, K7 in the pager %r)" % (head(page), inside(page, "K7")))
+    tap(page, "#frr-kph [data-a='pg'][data-v='1']")
+    until(page, lambda: head(page) == "블록 공통 3/3", 40)
+    nxt = page.locator("#frr-kph [data-a='pg'][data-v='1']")
+    ok(head(page) == "블록 공통 3/3" and inside(page, "PreGain") and nxt.count() == 1 and nxt.is_disabled(),
+       "W45 knob b) › again shows 블록 공통 3/3, › is off on the last page (%r)" % head(page))
+    tap(page, "#frr-kph [data-a='pg'][data-v='-1']")
+    until(page, lambda: head(page) == "값 2/3", 40)
+    ok(head(page) == "값 2/3", "W45 knob b) ‹ goes back a page (%r)" % head(page))
+    tap(page, "#frr-kph [data-a='pg'][data-v='1']")
+    until(page, lambda: head(page) == "블록 공통 3/3", 40)
+    page.wait_for_timeout(150)
+    ok(st["log"][n0:] == [], "W45 knob b) turning pages sends nothing (%r)" % st["log"][n0:])
+    # a read of the screen draws the sheet again (a new pager): the page shown stays
+    page.evaluate("() => { const p = %s.getElementById('frr-kp'); if (p) p.__old = 1; }" % SH)
+    tap(page, ".acts [data-a='reload']")
+    until(page, lambda: page.evaluate("() => { const p = %s.getElementById('frr-kp'); return !!p && !p.__old; }" % SH), 80)
+    quiet(page, st)
+    page.wait_for_timeout(150)
+    ok(head(page) == "블록 공통 3/3" and inside(page, "PreGain"), "W45 knob b) after 다시 읽기 the sheet still shows 블록 공통 3/3 (%r)" % head(page))
+    n0 = len(st["log"])
+    tap(page, ".bnav [data-a='blk'][data-v='1']")
+    try:
+        page.wait_for_selector("#frr-pn [data-k='LowCut']", state="attached", timeout=5000)
+    except Exception:
+        pass
+    quiet(page, st)
+    log = st["log"][n0:]
+    ok("Cab" in txt(page, "#frr-pn .bh h2") and head(page) == "값 1/1" and not has(page, "#frr-pn [data-a='pg']"),
+       "W45 knob b) 3 Cab › opens Cab: 값 1/1 and no ‹ › (%r, %r)" % (txt(page, "#frr-pn .bh h2"), head(page)))
+    ok(sorted(x[1] for x in log) == ["/api/v1/object-meta/Evil/Engine/Patch/Cab", "/api/v1/object-properties/Evil/Engine/Patch/Cab"] and all(x[0] == "GET" for x in log),
+       "W45 knob b) block to block reads the block as a tap on it does: meta and values, nothing written (%r)" % log)
+    nav = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn .bnav [data-a=blk]')).map(b => b.textContent.trim())" % SH)
+    ok(nav == ["‹ 2 Amp", "4 Multi Chorus ›"], "W45 knob b) Cab's neighbours (%r)" % nav)
+    seen.append(text(page))
+    tap(page, ".bnav [data-a='blk'][data-v='-1']")
+    try:
+        page.wait_for_selector("#frr-pn [data-k='K1']", state="attached", timeout=5000)
+    except Exception:
+        pass
+    quiet(page, st)
+    page.wait_for_timeout(100)
+    ok(head(page) == "블록 공통 3/3" and inside(page, "PreGain"), "W45 knob b) back on Amp: the page it showed (%r)" % head(page))
+
+    # ---------------------------------------------------------------- c) − / +: one grid step, the dial follows; a key on another page
+    n0 = len(st["log"])
+    if has(page, "[data-k='K1'] [data-a='up']"):
+        page.locator("#frr-pn [data-k='K1'] [data-a='up']").click()
+    until(page, lambda: any(x[0] == "GET" and x[1] == AMP for x in st["log"][n0:]) and len(puts(st, n0)) >= 1, 80)
+    quiet(page, st)
+    out = txt(page, "#frr-pn [data-k='K1'] output")
+    ok(puts(st, n0) == [{"K1": 0.11}] and puts(st, n0, AMP) == [{"K1": 0.11}] and out == "11" and dial_a(page, "K1") is not None and abs(dial_a(page, "K1") - 0.11) < 1e-6,
+       "W45 knob c) + on K1: one PUT {K1: 0.11}, output 11, dial at 0.11 (%r, %r, %r)" % (puts(st, n0), out, dial_a(page, "K1")))
+    ok(head(page) == "값 1/3" and inside(page, "K1"), "W45 knob c) the tap on K1 brought page 1 into view (%r)" % head(page))
+    gets = [x[1] for x in st["log"][n0:] if x[0] == "GET"]
+    ok(gets.count("/api/v1/object-properties/Evil/API/Rigs") == 1 and gets.count(AMP) == 1 and len(gets) == 2,
+       "W45 knob c) as v0.25: the rig read before the write, the value read back after (%r)" % gets)
+    n0 = len(st["log"])
+    if has(page, "[data-k='PreGain'] [data-a='up']"):
+        page.locator("#frr-pn [data-k='PreGain'] [data-a='up']").click()
+    until(page, lambda: any(x[0] == "GET" and x[1] == AMP for x in st["log"][n0:]) and len(puts(st, n0)) >= 1, 80)
+    quiet(page, st)
+    p = puts(st, n0)
+    ok(len(p) == 1 and list(p[0]) == ["PreGain"] and abs(p[0]["PreGain"] - (0.5 + 0.1 / 24)) < 1e-4 and head(page) == "블록 공통 3/3",
+       "W45 knob c) + on PreGain from page 1: the pager turns to it, one PUT 0.1 dB up (%r, %r)" % (p, head(page)))
+
+    # ---------------------------------------------------------------- d) the dial: a drag turns it, a tap types a number
+    rslot(page, 1)
+    try:
+        page.wait_for_selector("#frr-pn [data-k='Threshold'] .kd", state="attached", timeout=5000)
+    except Exception:
+        pass
+    quiet(page, st)
+    fmt75 = page.evaluate("() => window.__flexrigRemote.fmt({type: 'number', minimum: -80, maximum: 0, 'x-options': {grid: 0.5, normalizeAlgo: 0, unit: 'dB'}}, 0.75)")
+    n0 = len(st["log"])
+    st["asked"] = []
+    mark = {}
+    # the log as it is right before the release (the read-back may land while the test sends the click)
+    put_in = lambda: (until(page, lambda: len(puts(st, n0, GATE)) >= 1, 60), page.wait_for_timeout(150), mark.update(up=len(st["log"])))
+    did = drag(page, "Threshold", 50, wait_put=put_in)
+    up_at = mark.get("up", len(st["log"]))
+    until(page, lambda: any(x[0] == "GET" and x[1] == GATE for x in st["log"][up_at:]), 80)
+    quiet(page, st)
+    p = puts(st, n0, GATE)
+    back = [x for x in st["log"][up_at:] if x[0] == "GET" and x[1] == GATE]
+    ok(did and p == [{"Threshold": 0.75}] and len(back) == 1 and st["asked"] == [] and txt(page, "#frr-pn [data-k='Threshold'] output") == fmt75
+       and abs((dial_a(page, "Threshold") or 0) - 0.75) < 1e-6,
+       "W45 knob d) a drag of 50 px up on Threshold (-80~0 dB): PUT 0.75 (%r), %s shown (%r), one read-back after the release (%d), no number prompt (%r)"
+       % (p, fmt75, txt(page, "#frr-pn [data-k='Threshold'] output"), len(back), st["asked"]))
+    # the same drag without a rest before the release: the newest value wins, read back once
+    n0 = len(st["log"])
+    drag(page, "Threshold", -100, pid=8)
+    until(page, lambda: any(x[0] == "GET" and x[1] == GATE for x in st["log"][n0:]) and len(puts(st, n0, GATE)) >= 1, 80)
+    quiet(page, st)
+    p = puts(st, n0, GATE)
+    back = [x for x in st["log"][n0:] if x[0] == "GET" and x[1] == GATE]
+    ok(p and p[-1] == {"Threshold": 0.25} and len(p) <= 2 and len(back) == 1 and st["asked"] == [] and abs(st["objs"]["Noise_Gate"]["props"]["Threshold"] - 0.25) < 1e-9,
+       "W45 knob d) a drag of 100 px down at once: the last PUT 0.25 (%r), one read-back (%d), no prompt" % (p, len(back)))
+    # a small move (under 6 px) is a tap: the number prompt, nothing sent before it is answered
+    n0 = len(st["log"])
+    drag(page, "Threshold", 3, pid=9)
+    until(page, lambda: len(st["asked"]) >= 1, 40)
+    page.wait_for_timeout(200)
+    ok(len(st["asked"]) == 1 and "Threshold" in st["asked"][0][0] and st["asked"][0][1] == len([x for x in st["log"][:n0] if x[0] == "PUT"]) and not puts(st, n0),
+       "W45 knob d) down and up without a drag, then the click: one number prompt, no PUT before or after the dismissed prompt (%r, %r)" % (st["asked"], puts(st, n0)))
+    seen.append(text(page))
+
+    # ---------------------------------------------------------------- e) the slider, the choice and the on/off answer as before
+    rslot(page, 2)
+    try:
+        page.wait_for_selector("#frr-pn [data-k='K2'] input[type=range]", state="attached", timeout=5000)
+    except Exception:
+        pass
+    quiet(page, st)
+    n0 = len(st["log"])
+    if has(page, "[data-k='K2'] input[type=range]"):
+        dev_set(page, "K2", 500, True)
+    until(page, lambda: any(x[0] == "GET" and x[1] == AMP for x in st["log"][n0:]), 80)
+    quiet(page, st)
+    p = puts(st, n0, AMP)
+    ok(p and p[-1] == {"K2": 0.5} and all(x == {"K2": 0.5} for x in p) and txt(page, "#frr-pn [data-k='K2'] output") == "50" and abs((dial_a(page, "K2") or 0) - 0.5) < 1e-6,
+       "W45 knob e) the hidden slider of K2 writes as before, the dial follows (%r, %r)" % (p, txt(page, "#frr-pn [data-k='K2'] output")))
+    n0 = len(st["log"])
+    if has(page, "[data-k='E1'] select"):
+        page.locator("#frr-pn [data-k='E1'] select").select_option("1")
+    until(page, lambda: len(puts(st, n0)) >= 1, 60)
+    quiet(page, st)
+    ok(puts(st, n0) == [{"E1": 1}], "W45 knob e) the choice E1 writes {E1: 1} (%r)" % puts(st, n0))
+    n0 = len(st["log"])
+    if has(page, "[data-k='B1'] [data-a='tg']"):
+        page.locator("#frr-pn [data-k='B1'] [data-a='tg']").click()
+    until(page, lambda: len(puts(st, n0)) >= 1, 60)
+    quiet(page, st)
+    ok(puts(st, n0) == [{"B1": True}] and txt(page, "#frr-pn [data-k='B1'] [data-a='tg']") == "켜짐", "W45 knob e) the on/off B1 writes {B1: true} (%r)" % puts(st, n0))
+    seen.append(text(page))
+    ok(not errs, "W45 knob a)~e) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- f) a read-only rig: nothing turns, the pages do
+    st = big(dev_state("LEMON"))
+    ctx, page, errs = opened(st)
+    off = page.evaluate("""() => { const pn = %s.getElementById('frr-pn'); if (!pn) return null;
+      const l = Array.from(pn.querySelectorAll('.kp [data-a=up], .kp [data-a=dn], .kp .kd, .kp select, .kp [data-a=tg], .kp input[type=range], [data-k=Type] select'));
+      return [l.length, l.filter(e => !e.disabled).length]; }""" % SH)
+    n0 = len(st["log"])
+    drag(page, "K1", 60, click=False)
+    page.wait_for_timeout(400)
+    tap(page, "#frr-kph [data-a='pg'][data-v='1']")
+    until(page, lambda: head(page) == "값 2/3", 40)
+    ok(off is not None and off[0] >= 30 and off[1] == 0, "W45 knob f) read-only: every control in the pages is off (%r)" % off)
+    ok(not dev_writes(st) and head(page) == "값 2/3" and inside(page, "K7") and not [x for x in st["log"][n0:] if x[0] != "GET"],
+       "W45 knob f) read-only: a drag sends nothing, › turns the page (%r, %r)" % (head(page), dev_writes(st)))
+    ok(has(page, ".bnav [data-a='blk']:not([disabled])"), "W45 knob f) read-only: block to block stays on")
+    seen.append(text(page))
+    ok(not errs, "W45 knob f) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- g) sizes: 44 x 44, the cells in the pager, nothing sideways
+    MEASURE = """() => { const r = %s, f = r.getElementById('frr'), p = r.getElementById('frr-kp'), g = p && p.querySelector('.kpg');
+      if (!f || !p || !g) return null; const a = p.getBoundingClientRect(), sz = e => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
+      return { t: Array.from(g.querySelectorAll('[data-a=dn], [data-a=up], .kd')).map(sz), cells: Array.from(g.querySelectorAll('.kc')).map(c => { const b = c.getBoundingClientRect();
+          return [Math.round(b.width), b.left >= a.left - 0.5 && b.right <= a.right + 0.5]; }),
+        nav: Array.from(r.querySelectorAll('#frr-pn .bnav button, #frr-kph button')).map(sz), wide: [f.scrollWidth, f.clientWidth, document.documentElement.scrollWidth, innerWidth] }; }""" % SH
+    for size in ((320, 568), (375, 667), (390, 844)):
+        w = "%dx%d" % size
+        st = big(dev_state("TST-LEMON", names=["LEMON", "TST-LEMON"]))
+        ctx, page, errs = opened(st, size)
+        o = page.evaluate(MEASURE)
+        ok(o is not None and len(o["t"]) == 18 and all(x >= 44 and y >= 44 for x, y in o["t"]),
+           "W45 knob g) %s: − + and the dial 44 x 44 or more (%r)" % (w, o and o["t"]))
+        ok(o is not None and len(o["cells"]) == 6 and all(c[1] and c[0] >= 140 for c in o["cells"]),
+           "W45 knob g) %s: six cells of 140 px or more inside the pager (%r)" % (w, o and o["cells"]))
+        ok(o is not None and len(o["nav"]) == 4 and all(y >= 44 and x >= 44 for x, y in o["nav"]) and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3],
+           "W45 knob g) %s: ‹ › and the block buttons 44 high, nothing sideways (%r, %r)" % (w, o and o["nav"], o and o["wide"]))
+        ok(not errs, "W45 knob g) %s no page errors: %s" % (w, errs[:3]))
+        ctx.close()
+
+    # ---------------------------------------------------------------- h) the words
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(seen and all(seen) and not bad, "W45 knob h) no banned word or em dash on the block sheet (%r)" % bad[:3])
+
+
 REMOTE_URL = "http://headrushflexprime.local/api/v1"
 
 
