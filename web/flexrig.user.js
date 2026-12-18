@@ -43,7 +43,7 @@
   // S166: these module types have no object behind them; putting one in stopped the audio engine on a Core
   var DENY = /^(ReValver Amp 2|C-Verb 2)$/;
   var FS = '/Evil/Engine/FootSwitch';
-  // v0.25.0 screen state: sheet '' | 'block' | 'add' | 'scene' | 'menu' (one sheet over the grid), bank 'A' | 'B' (more
+  // v0.25.0 screen state: sheet '' | 'block' | 'add' | 'scene' (one sheet over the grid), bank 'A' | 'B' (more
   // than three scenes; '' = the bank of the scene now), scope 'one' | 'all' (what a cell tap changes; 'all' once T1 adds
   // ACT.cellAll), log: the last 5 results (newest first), stBase/stSeen: the status line without a result and as last seen,
   // cnBase: the header's short line, dev: the device's name as text, top: the grid's scroll before a sheet opened;
@@ -537,13 +537,14 @@
     el.chip.textContent = c[1];
     el.chip.hidden = !S.rigs && !S.stale;
   }
-  // a result: '방금 …' in the bottom bar (it stays when the screen is read again) and the menu's log of 5
+  // a result: '방금 …' in the bottom bar (it stays when the screen is read again) and the log of 5 (v0.27.0 on the 기기
+  // tab, [T7]: drawn again when a result comes while it shows)
   function logLine(m) {
     var d = new Date(), t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
     S.log.unshift({ m: String(m), t: t });
     if (S.log.length > 5) S.log.length = 5;
     if (el.last) el.last.innerHTML = '<b>방금</b> ' + esc(m) + ' · ' + t;
-    if (S.sheet === 'menu') menu();
+    if (S.tab === 'dev' && el.tDev && PANE.dev) PANE.dev(el.tDev);
   }
   // v0.25.0 review: a write of many keys or steps says how far it is in the bottom bar too ('보내는 중 3/14 · …'), which
   // stays above any sheet; the result that ends it takes the line
@@ -692,14 +693,14 @@
     b = root.querySelectorAll('[data-can],[data-busy]');
     for (i = 0; i < b.length; i++) b[i].disabled = S.busy || (b[i].hasAttribute('data-can') && !canDo(b[i].getAttribute('data-can')));
   }
-  // one sheet over the grid (block, add, scene, menu); the bottom bar stays above it. kind '' closes it. Opened, the grid
+  // one sheet over the grid (block, add, scene); the bottom bar stays above it. kind '' closes it. Opened, the grid
   // scrolls so that its header row shows above the sheet (plan B); closed, it goes back where it was
   function sheet(kind) {
     if (kind && !S.sheet) { S.top = el.scr.scrollTop; el.scr.scrollTop = Math.max(S.top, el.grid.offsetTop); }
     else if (!kind && S.sheet) el.scr.scrollTop = S.top || 0;
     S.sheet = kind || '';
     el.sh.hidden = el.veil.hidden = !kind;
-    if (kind) el.sh.setAttribute('aria-label', kind === 'menu' ? '메뉴' : kind === 'scene' ? 'Scene' : kind === 'add' ? '블록 넣기' : '블록');
+    if (kind) el.sh.setAttribute('aria-label', kind === 'scene' ? 'Scene' : kind === 'add' ? '블록 넣기' : '블록');
   }
   // close the open sheet: nothing is selected, a block read on the way is not drawn; values still waiting go out
   function shut() {
@@ -716,32 +717,18 @@
   function redraw() {
     if (S.sheet === 'add' && !S.sel) drawAdd(0);
     else if (S.sheet === 'add' && S.slots[S.sel - 1] && S.slots[S.sel - 1].empty) drawAdd(S.sel);
-    else if (S.sheet === 'menu') menu();
   }
   function shutBtn() { return '<button type="button" class="ghost" data-a="shut">닫기</button>'; }
-  // the menu: 새 이름으로 저장, the last 5 results, T3's 확인 전 기능 (VIEW.menu), v0.25.2 the note of a page before
-  // (leftHtml: 표식 지우기), the manual (a link: nothing is asked of the web before a tap), 리모컨 닫기, the remote's version
+  // v0.27.0 (plan v0.27.0 A 메뉴가 가던 곳): the menu sheet is gone and its items live in the tabs (새 이름으로 저장 on Rig,
+  // 기록 · 리모컨 매뉴얼 · 리모컨 닫기 on 기기, the 확인 전 기능 switch at the bottom of 편집, a stopped move and the note of
+  // a page before in '확인할 것' at the top of 편집: [T11]). menu() stays (mvStop calls it; GPT's harnesses assign it):
+  // it shows what needs attention, 편집 from the top with any sheet closed. No request
   function menu() {
-    var h, i, sv = canDo('save');
-    S.sel = 0;
-    S.view = 0;
-    S.cur = null;
-    S.seq++;
-    sheet('menu');
-    h = '<div class="bh"><h2><small>Flex Rig 리모컨</small>메뉴</h2>' + shutBtn() + '</div>' +
-      '<div class="sec" id="frr-sv"><h3>새 이름으로 저장</h3>' + (sv ? '<p class="hint">저장: 이 Rig에 덮어씀 · 새 이름으로 저장: 지금 값으로 새 TST Rig를 만들고 그 Rig를 고침</p>' : '') +
-      '<button type="button" class="wide" data-a="saveas" data-can="saveas"' + (S.busy || !canDo('saveas') ? ' disabled' : '') + '>새 이름으로 저장</button>' +
-      (canDo('saveas') ? '' : '<p class="hint">' + esc(whyNot('saveas')) + '</p>') + '</div><div class="sec"><h3>기록 <span>최근 5개</span></h3>';
-    if (!S.log.length) h += '<p class="hint">아직 없음</p>';
-    else {
-      h += '<ol class="log">';
-      for (i = 0; i < S.log.length; i++) h += '<li><span>' + S.log[i].t + '</span>' + esc(S.log[i].m) + '</li>';
-      h += '</ol>';
-    }
-    el.pn.innerHTML = h + '</div>' + (VIEW.menu ? VIEW.menu() : '') + leftHtml() +
-      '<div class="sec"><h3>도움말</h3><a class="lnk" href="https://kshc11-art.github.io/investing/#remote" target="_blank" rel="noopener noreferrer">리모컨 매뉴얼</a></div>' +
-      '<div class="sec"><button type="button" class="wide" data-a="close">리모컨 닫기</button><p class="hint">공식 편집기로 돌아감 · 아직 안 보낸 값은 보내지 않음</p></div>' +
-      '<p class="ver">리모컨 판 ' + RV + ' · 기기 ' + esc(S.dev || 'Flex Prime') + ' · ' + (linked() ? '연결됨 ' + S.ms + 'ms' : '연결 확인 안 됨') + '</p>';
+    if (!el.tabs) return;
+    if (S.sheet) shut();
+    if (S.tab !== 'edit') tabGo('edit');
+    else tabDraw();
+    if (el.scr) el.scr.scrollTop = 0;
   }
   // the scene sheet: a preview of one scene (v0.25.0, GPT review UX: 지금 A2 / 보는 중 A3); only 기기에서 A3 부르기 sends.
   // T2 adds Scene 음량 (VIEW.sceneGain), T1 the copy and swap (VIEW.sceneCopy); the slot table keeps data-ss / data-ab
@@ -1400,7 +1387,7 @@
       p = swPend();
       if (!p && !hdList().length && !leftNow()) return msg;
     } catch (e) { return msg; }
-    return '이전 접속에서 끝나지 않은 것 있음 · 저장 전에 Scene 판과 메뉴에서 확인' + (msg ? ' · ' + msg : '');
+    return '이전 접속에서 끝나지 않은 것 있음 · 저장 전에 Scene 판과 편집 탭에서 확인' + (msg ? ' · ' + msg : '');
   }
 
   // ------------------------------------------------------------ values: entered, shown and written
@@ -1775,7 +1762,8 @@
   //   VIEW.sceneCopy(x)  the scene sheet, under 앰프 A/B (T1: 켬·끔 복사, 자리 바꾸기)
   //   VIEW.blockAll(s)   the block sheet's Scene 상태 section (T1: 모든 Scene 켬 / 끔 / 그대로)
   //   VIEW.blockMove(s)  the block sheet's 자리 row, before 빼기 (T3: ↑ 앞 칸, ↓ 뒤 칸)
-  //   VIEW.menu()        the menu, after 기록 (T3: 확인 전 기능)
+  //   VIEW.editTop()     v0.27.0 편집, #frr-ebox at the top: '확인할 것' ([T11]: a stopped move, the note of a page before)
+  //   VIEW.editTools()   v0.27.0 편집, #frr-etools at the bottom ([T11]: the 확인 전 기능 switch)
   // ACT.cellAll(t, p) is the cell tap when the scope is 모든 Scene (T1; p = cellOf(t)); the scope switch shows once it is
   // registered. Writes go only through the existing paths (gate, fresh, sceneSet, chainSet, send, api).
   // GUARD.stop() / GUARD.keep() (v0.25.0 review, T3): what else stops a 저장 or 새 이름으로 저장 press, as ucStop: stop()
@@ -1805,7 +1793,6 @@
   }
   ACT.bank = function (t) { S.bank = t.getAttribute('data-v') === 'B' ? 'B' : 'A'; drawGrid(); };
   ACT.shut = function () { shut(); };
-  ACT.menu = function () { menu(); el.sh.scrollTop = 0; drawGrid(); };
   // 블록 넣기: the add sheet on the first empty slot (another one can be picked there)
   ACT.put = function () {
     for (var i = 0; i < S.slots.length; i++) if (S.slots[i].empty) return openSlot(S.slots[i].n);
@@ -1826,7 +1813,8 @@
     hide();
   };
   ACT.reload = function () { if (!S.busy) load(drop() ? '다시 읽음 · 기다리던 값 안 보냄' : '다시 읽음'); };
-  // v0.25.2 (R3) 표식 지우기 in the menu: the note of a page before is forgotten; the unit keeps what it holds (no request)
+  // v0.25.2 (R3) 표식 지우기 (v0.27.0 in '확인할 것' on 편집): the note of a page before is forgotten; the unit keeps what
+  // it holds (no request)
   ACT.leftrm = function () {
     if (!leftNow()) return;
     S.left = null;
@@ -2736,7 +2724,7 @@
     if ((w = blockWhy(s, S.slots)) || (!o.empty && (w = blockWhy(o, S.slots)))) return w;
     if (emptyIndex() < 0) return '블록 목록에 빈 칸 이름이 없어 옮기지 않음';
     if ((w = sceneWhy(S.scn, S.fs, [s.n, n]))) return w;
-    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 메뉴의 다시 넣기부터';
+    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 편집 탭의 다시 넣기부터';
     // v0.25.2 (GPT review v0.6.0 M1): a move of this rig not read back as sent (MV.diff) holds every new move, either way
     // the same words (the sheet says it once); it lets go on a 다시 읽기 that compares it as sent or a save the device
     // confirmed (GUARD.done)
@@ -2797,13 +2785,8 @@
     return '<button type="button" data-a="mv" data-v="' + d + '" data-mv data-can="edit"' + (S.busy ? ' disabled' : '') + ' style="grid-column:' + (d < 0 ? 1 : 2) + '" aria-label="' +
       esc((d < 0 ? '앞' : '뒤') + ' 칸으로 옮기기 (' + s.n + '번 ' + s.name + ', ' + (s.n + d) + '번 칸)') + '"><span aria-hidden="true">' + (d < 0 ? '↑' : '↓') + '</span> ' + (d < 0 ? '앞 칸' : '뒤 칸') + '</button>';
   }
-  // the menu's section: the switch, and a move that stopped with 다시 넣기
-  VIEW.menu = function () {
-    return '<div class="sec" id="frr-mv"><h3>확인 전 기능 <span>기기 확인(H-43) 전</span></h3>' + pendHtml() +
-      '<div class="row"><div class="rl"><b>블록 옮기기</b><span class="gl">블록 판의 ↑ 앞 칸 · ↓ 뒤 칸</span></div>' +
-      '<button type="button" class="tg' + (MV.on ? ' on' : '') + '" data-a="mvsw" aria-pressed="' + MV.on + '" aria-label="확인 전 기능: 블록 옮기기">' + (MV.on ? '켜짐' : '꺼짐') + '</button></div>' +
-      '<p class="hint">빼고 다시 넣어 옮긴 뒤 값과 Scene 상태를 되써서 대조 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 이 페이지를 다시 열면 꺼짐</p></div>';
-  };
+  // a move that stopped, with 다시 넣기 (v0.27.0 in '확인할 것' at the top of 편집, [T11] VIEW.editTop; the switch is at
+  // the bottom of 편집, VIEW.editTools)
   function pendHtml() {
     var p = MV.pend, l, h;
     if (!p) return '';
@@ -3046,8 +3029,9 @@
     return e.message || '알 수 없는 오류';
   }
   // a step failed: nothing more is sent; the screen is read again (reads only) and the blocks left out or not given their
-  // values back are kept for 다시 넣기 (the menu opens on it). Another rig on the unit now (whatever stopped the move): the
-  // line says so and names the blocks as the move left them on its rig, where alone 다시 넣기 goes
+  // values back are kept for 다시 넣기 (v0.27.0 menu() opens 편집 at the top, on '확인할 것'). Another rig on the unit now
+  // (whatever stopped the move): the line says so and names the blocks as the move left them on its rig, where alone
+  // 다시 넣기 goes
   function mvStop(m, e) {
     var why = mvWhy(e, m.op);
     S.busy = false;
@@ -3074,14 +3058,9 @@
       status();
       say((m.sent ? m.stopW : m.notW) + ': ' + m.step + ' · ' + why +
         (l ? (here ? '' : ' · ' + rn + '에서') + (l.outT.length ? ' · 빠진 블록: ' + l.outT.join(', ') : '') + (l.backT.length ? ' · 값을 못 되쓴 블록: ' + l.backT.join(', ') : '') +
-          (here ? ' · 메뉴의 다시 넣기' : ' · 다시 넣기는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
+          (here ? ' · 편집 탭의 다시 넣기' : ' · 다시 넣기는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
           : m.sent ? ' · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태' : ' · 바뀐 것 없음') + (all && here && !left.length ? ' · 다시 읽기로 대조' : '') + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
-      if (left.length) {
-        menu();
-        b = el.pn.querySelector('#frr-mv');
-        el.sh.scrollTop = b ? Math.max(0, b.offsetTop - 64) : 0;
-        drawGrid();
-      }
+      if (left.length) menu();
     });
   }
   // the blocks a stopped move left: out of the chain (with the slot it came from) and back in without their values
@@ -3193,7 +3172,7 @@
       });
     });
   }
-  ACT.mvsw = function () { var t = el.sh.scrollTop; MV.on = !MV.on; menu(); el.sh.scrollTop = t; };
+  ACT.mvsw = function () { MV.on = !MV.on; tabDraw(); if (S.cur && S.sheet === 'block') mvRedraw(); };
   ACT.mv = function (t) { if (S.cur) moveBlock(S.cur.s, +t.getAttribute('data-v') < 0 ? -1 : 1); };
   ACT.mvundo = function () { moveUndo(); };
   // v0.25.1 (M03, M04): 다시 읽기 while a move is kept compares it again once the read of the screen is in, on the same
@@ -3639,10 +3618,12 @@
     if (m > shown) h += '<p class="hint">외 ' + (m - shown) + '개 · 찾기로 좁히기</p>';
     return ['기기 목록 ' + (q ? m + '/' : '') + l.names.length + '개 · 기기 순서', h];
   }
+  // v0.27.0 새 이름으로 저장 lives here only (the menu is gone), with the line about 저장 the menu had
   function rigNowHtml() {
     var n = (S.rigs || {}).loadedName, c = canDo('copy'), s = canDo('saveas'), h = '<h3>지금 Rig</h3>';
     if (c) h += '<button type="button" class="wide" data-a="copy" data-can="copy"' + (S.busy ? ' disabled' : '') + '>복사본 만들기</button>';
-    if (s) h += '<button type="button" class="wide" data-a="saveas" data-can="saveas"' + (S.busy ? ' disabled' : '') + '>새 이름으로 저장</button>';
+    if (s) h += '<button type="button" class="wide" data-a="saveas" data-can="saveas"' + (S.busy ? ' disabled' : '') + '>새 이름으로 저장</button>' +
+      '<p class="hint" id="frr-sv">저장: 이 Rig에 덮어씀 · 새 이름으로 저장: 지금 값으로 새 TST Rig를 만들고 그 Rig를 고침</p>';
     if (!c && !s) h += '<p class="hint">' + esc(whyNot(typeof n === 'string' && /^TST-/.test(n) ? 'saveas' : 'copy')) + '</p>';
     return h;
   }
@@ -3667,8 +3648,6 @@
     rigPart(box, 'rn2', rigNowHtml());
     rigPart(box, 'ld', '<h3>확인 전 기능 <span>기기 확인(H-45) 전</span></h3>' + ldRow() + LD_HINT);
   };
-  // the menu's 확인 전 기능 gets the same switch (T3's html kept, no second element with an id)
-  VIEW.menu = (function (f) { return function () { return (f ? f() : '') + '<div class="sec">' + ldRow() + LD_HINT + '</div>'; }; })(VIEW.menu);
   // ---- 연주: the previous and next rig of the device's list (TST rigs too), a press of 600 ms loads
   function rigNavBtn(i, w, a) {
     var n = LD.list && LD.list[i];
@@ -3735,10 +3714,8 @@
     ldSay('길게 눌러 불러오기');
   };
   ACT.ldsw = function () {
-    var t = el.sh ? el.sh.scrollTop : 0;
     LD.on = !LD.on;
     ldPut();
-    if (S.sheet === 'menu') { menu(); el.sh.scrollTop = t; }
     tabDraw();
     sync();
   };
@@ -3962,16 +3939,17 @@
     ckNext(my);
   }
   PANE.dev = function (box) {
-    var g = S.gui || {}, dn, set = function (id, v) { var x = box.querySelector('#' + id); if (x && x.textContent !== v) x.textContent = v; };
+    var g = S.gui || {}, dn, lg, i, x, set = function (id, v) { var x = box.querySelector('#' + id); if (x && x.textContent !== v) x.textContent = v; };
     if (!box) return;
     if (CKV.box !== box || !box.querySelector('#frr-ck')) {
       CKV.box = box;
-      CKV.run = CKV.res = null;
+      CKV.run = CKV.res = CKV.lg = null;
       box.innerHTML = '<div class="sec"><h3>기기</h3><div class="row"><div class="rl"><b>연결</b><span id="frr-di-cn"></span></div></div>' +
         '<div class="row"><div class="rl"><b>기기</b><span id="frr-di-dev"></span></div></div><div class="row"><div class="rl"><b>리모컨</b><span id="frr-di-rv"></span></div></div></div>' +
         '<div class="sec" id="frr-ck"><h3>API 확인 <span>읽기만 · ' + CKN + '건</span></h3><div id="frr-ckr"></div>' +
         '<p class="hint">기기에 무엇이 있는지 읽기만 함 · 값은 담지 않고 이름과 종류만 · 끝나면 보고서 복사 → 대화에 붙여넣기 · 공식 편집기 위에서 돌리면 편집기가 부른 주소도 담김</p>' +
         '<div id="frr-ckd"></div><p id="frr-ckm" class="hint" role="status"></p></div>' +
+        '<div class="sec" id="frr-dlog"><h3>기록 <span>최근 5개</span></h3><div id="frr-dlg"></div></div>' +
         '<div class="sec"><h3>도움말</h3><a class="lnk" href="https://kshc11-art.github.io/investing/#remote" target="_blank" rel="noopener noreferrer">리모컨 매뉴얼</a></div>' +
         '<div class="sec"><button type="button" class="wide" data-a="close">리모컨 닫기</button></div>';
       ckSay(CKV.msg);
@@ -3981,6 +3959,14 @@
     set('frr-di-cn', linked() ? '연결됨 ' + S.ms + 'ms' : '연결 확인 안 됨');
     set('frr-di-dev', dn + ' · ' + (g.AppVersion != null && g.AppVersion !== '' ? '펌웨어 ' + ckFlat(g.AppVersion) : '펌웨어 모름'));
     set('frr-di-rv', '판 ' + RV + ' · 주소 ' + location.pathname);
+    // v0.27.0 기록 (the menu's log of 5, newest first), set only when it changed (logLine draws it when a result comes)
+    if (!S.log.length) lg = '<p class="hint">아직 없음</p>';
+    else {
+      for (lg = '<ol class="log">', i = 0; i < S.log.length; i++) lg += '<li><span>' + S.log[i].t + '</span>' + esc(S.log[i].m) + '</li>';
+      lg += '</ol>';
+    }
+    x = box.querySelector('#frr-dlg');
+    if (x && CKV.lg !== lg) { CKV.lg = lg; x.innerHTML = lg; }
     ckDraw();
   };
   ACT.apichk = function () {
@@ -4359,6 +4345,30 @@
   // ·
   // ·
   // ---- [T11] 메뉴를 탭으로 (v270/menu only)
+  // v0.27.0 (plan v0.27.0 A 메뉴가 가던 곳, B menu): the header's 메뉴 is gone (one less button on every tab) and what it
+  // held lives where it is used: 새 이름으로 저장 with the line about 저장 under 지금 Rig ([T6] rigNowHtml; the switch 'Rig
+  // 불러오기' is on Rig only), 기록 · 리모컨 매뉴얼 · 리모컨 닫기 and the version on 기기 ([T7]), and on 편집 (PANE.edit sets
+  // each part only when its html changed):
+  //   VIEW.editTop()    #frr-ebox at the top: '확인할 것', shown only while there is something to see: a move that stopped
+  //                     (pendHtml: 옮기기 멈춤, the blocks left, 다시 넣기) and the note of a page before (leftHtml:
+  //                     표식 지우기). A move that stops opens 편집 at the top on it (menu())
+  //   VIEW.editTools()  #frr-etools at the bottom: the one switch '확인 전 기능' for 블록 옮기기, 사이에 넣기 ([T9]) and
+  //                     같은 블록 하나 더 ([T10]): off, this page only, never stored, until device check H-43
+  // Nothing here sends a request: the switch and 표식 지우기 change what the remote offers, not the unit.
+  VIEW.editTop = function () {
+    var h = pendHtml() + leftHtml();
+    return h ? '<div class="sec" id="frr-todo"><h3>확인할 것</h3>' + h + '</div>' : '';
+  };
+  VIEW.editTools = function () {
+    return '<div class="sec" id="frr-mv"><h3>확인 전 기능 <span>기기 확인(H-43) 전</span></h3>' +
+      '<div class="row"><div class="rl"><b>블록 옮기기 · 사이에 넣기 · 하나 더</b><span class="gl">블록 화면의 자리 · 블록 넣기의 자리 고르기</span></div>' +
+      '<button type="button" class="tg' + (MV.on ? ' on' : '') + '" data-a="mvsw" aria-pressed="' + MV.on + '" aria-label="확인 전 기능: 블록 옮기기·사이에 넣기·하나 더">' + (MV.on ? '켜짐' : '꺼짐') + '</button></div>' +
+      '<p class="hint">블록을 빼고 다시 넣는 동작 · 값과 Scene 상태를 되써서 대조 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 이 페이지를 다시 열면 꺼짐</p></div>';
+  };
+  // every action ends in status() (it keeps what is unresolved for the next page, holdPut): '확인할 것' follows it on
+  // this page too (a 다시 넣기 that ended, a save that dropped the note), set only when its html changed ([T8] cvPut)
+  function todoDraw() { if (el.ebox && S.tab === 'edit') cvPut('ebox', el.ebox, VIEW.editTop()); }
+  status = (function (f) { return function (msg) { var r = f(msg); todoDraw(); return r; }; })(status);
   // ---- [T11] end
 
   // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)
@@ -4464,7 +4474,7 @@
     '' +
     // .
     // [T11] 메뉴를 탭으로: replace the next line (v270/menu)
-    '';
+    '#frr-etools{padding-bottom:16px}';
   // ---- [CSS v0.27.0] end
 
   function mount() {
@@ -4474,8 +4484,7 @@
     host.style.cssText = 'all:initial';
     root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
     root.innerHTML = '<style>' + CSS + '</style><button type="button" id="frr-open" data-a="open" hidden>리모컨</button>' +
-      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" data-tab="play" hidden><div class="mid"><div class="scr"><header class="top"><div class="rl1"><h1 id="frr-rn">Flex Rig 리모컨</h1>' +
-      '<button type="button" class="ghost" data-a="menu" aria-haspopup="dialog">메뉴</button></div>' +
+      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" data-tab="play" hidden><div class="mid"><div class="scr"><header class="top"><div class="rl1"><h1 id="frr-rn">Flex Rig 리모컨</h1></div>' +
       '<p class="stl"><span id="frr-chip" class="chip" hidden></span><span id="frr-cn" aria-hidden="true"></span><span id="frr-st" class="vh" role="status"></span></p>' +
       (/^\/api\/v1\/?$/.test(location.pathname) ? '' : '<p class="nt">공식 편집기 위 · 가벼운 주소가 빠름: <a href="' + LIGHT + '">headrushflexprime.local/api/v1</a></p>') +
       '<div id="frr-lk" hidden></div></header>' +

@@ -5804,10 +5804,20 @@ def rscene(page, n):
 
 
 def rmenu(page, a=None):
-    """v0.25.0: open the remote's menu (새 이름으로 저장, 기록, 매뉴얼, 리모컨 닫기), then tap [data-a=a] in it when given."""
-    rclose(page, "[data-a='menu']")
-    if a:
-        page.locator("#frr-pn [data-a='%s']" % a).click()
+    """v0.25.0: open the remote's menu (새 이름으로 저장, 기록, 매뉴얼, 리모컨 닫기), then tap [data-a=a] in it when given.
+    v0.27.0 the menu is gone and its items live in the tabs: an open sheet is closed; no a: 편집 (the switch at its bottom,
+    '확인할 것' at its top); a: tapped on its tab (saveas, ldsw: Rig; close: 기기; mvsw, mvundo, leftrm: 편집), then back on
+    the tab it left (not after close). The 편집 view stays as the page has it."""
+    where = {"saveas": "rig", "ldsw": "rig", "close": "dev", "mvsw": "edit", "mvundo": "edit", "leftrm": "edit"}
+    rclose(page)
+    if not a:
+        rtab(page, "edit", None)
+        return
+    back = page.locator("#frr").get_attribute("data-tab")
+    rtab(page, where[a], None)
+    page.locator("#frr-t-%s [data-a='%s']" % (where[a], a)).click()
+    if a != "close" and back != where[a]:
+        rtab(page, back, None)
 
 
 def rtab(page, key="edit", view="table"):
@@ -6803,9 +6813,10 @@ def w36_name(browser, kw):
     msg = named("copy", "  Surf Lead ")
     ok(dev_methods(st) == [("saveRigAs", ["TST-Surf Lead", -1])] and st["rigs"]["loadedName"] == "TST-Surf Lead" and "TST-Surf Lead" in st["rigs"]["RigNames"],
        "W36 a name without TST- gets it, spaces trimmed: %s" % dev_methods(st))
-    rmenu(page)  # v0.25.0 새 이름으로 저장 and the line about 저장 are in the menu
-    page.wait_for_selector("#frr [data-a='saveas']", timeout=5000)
+    rtab(page, "rig")  # v0.27.0 the menu's items live in the tabs: 새 이름으로 저장 and the line about 저장 under Rig's 지금 Rig
+    page.wait_for_selector("#frr-t-rig [data-a='saveas']", timeout=5000)
     sv = page.locator("#frr-sv").inner_text()
+    rtab(page)
     ok(page.locator("#frr [data-a='save']").is_visible() and "덮어" in sv and "새 이름으로 저장" in sv,
        "W36 on a TST rig the line says 저장 overwrites this rig, beside 새 이름으로 저장: %r" % sv)
     rslot(page, 5)
@@ -6817,7 +6828,7 @@ def w36_name(browser, kw):
     page.wait_for_timeout(300)
     ok(seen == ["TST-Surf Lead-2"] and [m for m, a in dev_methods(st)].count("saveRigAs") == 1,
        "W36 새 이름으로 저장 offers TST-<name>-2; cancel sends nothing: %s" % seen)
-    rslot(page, 5)  # v0.25.0 the menu took the place of the block sheet (one sheet at a time)
+    rslot(page, 5)  # v0.25.0 the menu took the place of the block sheet (one sheet at a time); v0.27.0 rmenu closes it
     page.wait_for_selector("#frr [data-k='Mix']", timeout=5000)
     dev_set(page, "Mix", 800, release=True)
     msg = named("saveas", "TST-Surf Lead B")
@@ -8786,11 +8797,13 @@ def w41_remote(browser, kw):
             rslot(page, 12)
             page.wait_for_timeout(150)
         look(page, w + " add sheet", seen)
-        if page.locator("#frr [data-a='menu']").count():
-            rmenu(page)
-            page.wait_for_timeout(150)
-        look(page, w + " menu", seen)
+        # v0.27.0 the menu's items live in the tabs: no 메뉴 in the header; 기기 (기록, the manual, 리모컨 닫기) is looked at
+        ok(page.locator("#frr [data-a='menu']").count() == 0, "W41 layout %s: no 메뉴 in the header (its items are on the tabs)" % w)
         rclose(page)
+        rtab(page, "dev")
+        page.wait_for_timeout(150)
+        look(page, w + " 기기", seen)
+        rtab(page)
         ok(not out and not errs, "W41 layout %s: no request off the device, no page error (%r, %r)" % (w, out[:3], errs[:3]))
         ctx.close()
         # a song rig: read-only grid, 복사본 만들기 the main action
@@ -8861,18 +8874,20 @@ def w41_remote(browser, kw):
     page.wait_for_timeout(700)
     ok(txt(page, "#frr-last") == last, "W41 layout the result line stays after 다시 읽기 (%r -> %r)" % (last, txt(page, "#frr-last")))
     tap("3:9")
-    if page.locator("#frr [data-a='menu']").count():
-        rmenu(page)
-        page.wait_for_timeout(150)
-    logs = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn .log li')).map(l => l.textContent)" % SH)
-    ok(len(logs) == 5 and "A3 LEAD" in logs[0] and "A2 DRIVE: 앰프" in logs[1], "W41 layout the menu keeps the last 5 results, newest first (%r)" % logs)
-    menu = page.locator("#frr-pn").inner_text() if page.locator("#frr-sh").is_visible() else ""
-    link = page.locator("#frr-pn a[href='https://kshc11-art.github.io/investing/#remote']")
+    rtab(page, "dev")  # v0.27.0 the menu's items live in the tabs: 기록, the version, the manual and 리모컨 닫기 on 기기
+    page.wait_for_timeout(150)
+    logs = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-dlog .log li')).map(l => l.textContent)" % SH)
+    ok(len(logs) == 5 and "A3 LEAD" in logs[0] and "A2 DRIVE: 앰프" in logs[1], "W41 layout 기기 keeps the last 5 results, newest first (%r)" % logs)
+    menu = page.locator("#frr-t-dev").inner_text()
+    link = page.locator("#frr-t-dev a[href='https://kshc11-art.github.io/investing/#remote']")
     ver = page.evaluate("window.__flexrigRemote.version")
-    ok(ver in menu and "FLEX PRIME" in menu and "<" not in menu and "새 이름으로 저장" in menu and link.count() == 1 and link.get_attribute("target") == "_blank" and "noreferrer" in (link.get_attribute("rel") or "")
-       and page.locator("#frr-pn [data-a='close']").count() == 1,
-       "W41 layout the menu: version %s, the device name as text, 새 이름으로 저장, the manual link, 리모컨 닫기 (%r)" % (ver, menu[:160]))
+    rtab(page, "rig")  # v0.27.0 새 이름으로 저장 on Rig
+    rig = page.locator("#frr-t-rig").inner_text()
+    ok(ver in menu and "FLEX PRIME" in menu and "<" not in menu and "새 이름으로 저장" in rig and link.count() == 1 and link.get_attribute("target") == "_blank" and "noreferrer" in (link.get_attribute("rel") or "")
+       and page.locator("#frr-t-dev [data-a='close']").count() == 1,
+       "W41 layout 기기: version %s, the device name as text, the manual link, 리모컨 닫기; Rig: 새 이름으로 저장 (%r)" % (ver, menu[:160]))
     ok(not out, "W41 layout no request off the device before a tap on the manual link (%r)" % out[:3])
+    rtab(page)
     rclose(page)
     # a scene header is a preview: 지금 A3 / 보는 중 A1; only 기기에서 A1 부르기 sends
     k = len(fs_puts(st))
@@ -8964,7 +8979,7 @@ def w41_remote(browser, kw):
 def w44_tabs(browser, kw):
     """v0.26.0 tabs (plan v0.26.0 A, B.0 and tabs): the remote has four bottom tabs 연주 · 편집 · Rig · 기기 and opens on
     연주; the grid and its sheets are on 편집 as before (블록 넣기, 저장, 복사본 만들기 and the lock box there only),
-    다시 읽기 and 메뉴 on every tab; a tab tap closes an open sheet, scrolls to the top and sends nothing; a read keeps
+    다시 읽기 (v0.27.0 and no 메뉴) on every tab; a tab tap closes an open sheet, scrolls to the top and sends nothing; a read keeps
     the tab; tabs 44 x 44, nothing sideways at 320, 375 and 390 px, the dock on 연주 within 170 px; the hooks of wave 2
     stay shut without their owners (canDo play / load, loadRigConfirm), api.tree is one GET of subtree and takes only
     /Evil/ paths; over the official editor the 리모컨 button opens 연주."""
@@ -9026,8 +9041,9 @@ def w44_tabs(browser, kw):
        and panes == [["tabpanel", False], ["tabpanel", True], ["tabpanel", True], ["tabpanel", True]],
        "W44 tabs a) each tab controls its pane; only the 연주 pane shows (%r, %r)" % (t, panes))
     s14 = page.locator("#frr [data-slot='14']")
-    ok(s14.count() == 1 and not s14.is_visible() and acts(page) == ["다시 읽기"] and shown(page, "[data-a='menu']"),
-       "W44 tabs a) on 연주 the grid is there and not shown, the bar shows 다시 읽기 only, 메뉴 in the header (%r)" % acts(page))
+    # v0.27.0 the menu's items live in the tabs: no 메뉴 in the header
+    ok(s14.count() == 1 and not s14.is_visible() and acts(page) == ["다시 읽기"] and page.locator("#frr [data-a='menu']").count() == 0,
+       "W44 tabs a) on 연주 the grid is there and not shown, the bar shows 다시 읽기 only, no 메뉴 in the header (%r)" % acts(page))
     ok(not errs, "W44 tabs a) no page errors: %s" % errs[:3])
 
     # b) 편집: the grid as before, 블록 넣기 and 저장 in the bar
@@ -9089,9 +9105,9 @@ def w44_tabs(browser, kw):
     MEASURE = """() => { const r = %s, f = r && r.getElementById('frr'), nav = r && r.getElementById('frr-tabs'), d = r && r.querySelector('.dock');
       if (!f || !nav) return null;
       const b = Array.from(nav.querySelectorAll('[data-a=tab]')).map(e => { const x = e.getBoundingClientRect(); return [Math.round(x.width), Math.round(x.height)]; });
-      const n = nav.getBoundingClientRect(), m = r.querySelector("[data-a='menu']").getBoundingClientRect(), q = r.querySelector("[data-a='reload']").getBoundingClientRect();
+      const n = nav.getBoundingClientRect(), q = r.querySelector("[data-a='reload']").getBoundingClientRect();
       return { tabs: b, wide: [document.documentElement.scrollWidth, innerWidth, f.scrollWidth, f.clientWidth], bottom: Math.round(n.bottom), vh: innerHeight,
-        dock: Math.round(d.getBoundingClientRect().height), menu: m.height > 0, reload: q.height > 0 }; }""" % SH
+        dock: Math.round(d.getBoundingClientRect().height), menu: !r.querySelector("[data-a='menu']"), reload: q.height > 0 }; }""" % SH  # v0.27.0 no 메뉴 (its items are on the tabs)
     for size in ((320, 568), (375, 667), (390, 844)):
         w = "%dx%d" % size
         st = dev_you()
@@ -9103,7 +9119,7 @@ def w44_tabs(browser, kw):
             o = page.evaluate(MEASURE)
             ok(o is not None and dtab(page) == k and all(a >= 44 and b >= 44 for a, b in o["tabs"]) and len(o["tabs"]) == 4
                and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3] and o["bottom"] <= o["vh"] and o["menu"] and o["reload"],
-               "W44 tabs f) %s %s: tabs %r, nothing sideways %r, tab bar bottom %r <= %r, 메뉴 and 다시 읽기 shown" % (w, k, o and o["tabs"], o and o["wide"], o and o["bottom"], o and o["vh"]))
+               "W44 tabs f) %s %s: tabs %r, nothing sideways %r, tab bar bottom %r <= %r, no 메뉴, 다시 읽기 shown" % (w, k, o and o["tabs"], o and o["wide"], o and o["bottom"], o and o["vh"]))
             if k == "play":
                 ok(o is not None and o["dock"] <= 170, "W44 tabs f) %s 연주: the dock %r px <= 170" % (w, o and o["dock"]))
         ok(not errs, "W44 tabs f) %s no page errors: %s" % (w, errs[:3]))
@@ -11564,12 +11580,12 @@ def w41_t3(browser, kw):
 
     def switch(page):
         rmenu(page)
-        b = page.locator("#frr-pn [data-a='mvsw']")
+        b = page.locator("#frr-mv [data-a='mvsw']")  # v0.27.0 the menu's items live in the tabs: the switch at the bottom of 편집
         if b.count():
             b.click()
             page.wait_for_timeout(100)
         state = (b.get_attribute("aria-pressed"), b.inner_text().strip()) if b.count() else None
-        seen.append(pn(page))
+        seen.append(page.locator("#frr-mv").inner_text() if page.locator("#frr-mv").count() else "")  # v0.27.0 the switch's section, not a sheet
         rclose(page)
         return state
 
@@ -11614,12 +11630,13 @@ def w41_t3(browser, kw):
     ctx, page, errs = opened(st)
     b0, p0 = sheet(page, 8)
     rmenu(page)
-    sw = page.locator("#frr-pn [data-a='mvsw']")
+    sw = page.locator("#frr-mv [data-a='mvsw']")  # v0.27.0 the menu's items live in the tabs: the switch at the bottom of 편집
     sw0 = (sw.get_attribute("aria-pressed"), sw.inner_text().strip(), sw.get_attribute("aria-label")) if sw.count() else None
-    menu0 = pn(page)
+    menu0 = page.locator("#frr-mv").inner_text() if page.locator("#frr-mv").count() else ""  # v0.27.0 the switch's section
     rclose(page)
-    ok(b0 == [] and "빼기" in p0 and sw0 == ("false", "꺼짐", "확인 전 기능: 블록 옮기기") and "확인 전 기능" in menu0,
-       "W41 move off by default: no ↑ ↓ in the block sheet, the menu's switch '확인 전 기능: 블록 옮기기' says 꺼짐 (%r, %r)" % (b0, sw0))
+    # v0.27.0 one switch for 블록 옮기기 · 사이에 넣기 · 하나 더: its aria-label names the three
+    ok(b0 == [] and "빼기" in p0 and sw0 == ("false", "꺼짐", "확인 전 기능: 블록 옮기기·사이에 넣기·하나 더") and "확인 전 기능" in menu0,
+       "W41 move off by default: no ↑ ↓ in the block sheet, 편집's switch '확인 전 기능: 블록 옮기기·사이에 넣기·하나 더' says 꺼짐 (%r, %r)" % (b0, sw0))
     sw1 = switch(page)
     b1, p1 = sheet(page, 8)
     store = page.evaluate("() => [localStorage.length, sessionStorage.length]")
@@ -11751,22 +11768,23 @@ def w41_t3(browser, kw):
     sheet(page, 8)
     line = move(page, -1)
     ri = max([i for i, x in enumerate(st["log"]) if x[0] == "PUT" and x[1] == CH] or [len(st["log"]) - 1])
-    menu = pn(page)
+    menu = page.locator("#frr-todo").inner_text() if page.locator("#frr-todo").count() else ""  # v0.27.0 the menu's items live in the tabs: '확인할 것' on 편집
     ok(chain_puts(st) == [{"ModuleType8": 0}, {"ModuleType7": 0}, {"ModuleType8": VOL}, {"ModuleType7": GEQ}] and st["refused"] == 1 and not writes_after(st, ri)
        and st["chain"][6:8] == [0, VOL],
        "W41 move refused at the 4th step: nothing sent after it (%r, %r)" % (chain_puts(st), writes_after(st, ri)[:3]))
-    ok("블록 옮기기 멈춤: 4/4 7번 칸에 Graphic EQ 넣기 · 기기 응답 오류 500" in line and "빠진 블록: Graphic EQ" in line and "값을 못 되쓴 블록: Volume" in line and "메뉴의 다시 넣기" in line,
+    # v0.27.0 the menu's items live in the tabs: 다시 넣기 is in '확인할 것' on 편집
+    ok("블록 옮기기 멈춤: 4/4 7번 칸에 Graphic EQ 넣기 · 기기 응답 오류 500" in line and "빠진 블록: Graphic EQ" in line and "값을 못 되쓴 블록: Volume" in line and "편집 탭의 다시 넣기" in line,
        "W41 move refused: the line names the step and the blocks left out (%r)" % line)
-    ok(page.locator("#frr-pn [data-a='mvundo']").count() == 1 and page.locator("#frr-pn [data-a='mvundo']").inner_text().strip() == "다시 넣기"
+    ok(page.locator("#frr-todo [data-a='mvundo']").count() == 1 and page.locator("#frr-todo [data-a='mvundo']").inner_text().strip() == "다시 넣기"
        and "옮기기 멈춤" in menu and "빠진 블록: Graphic EQ (8번 칸에서)" in menu and "값을 못 되쓴 블록: Volume (8번 칸)" in menu,
-       "W41 move refused: the menu opens on 다시 넣기 with what it puts back (%r)" % menu[menu.find("확인 전"):][:200])
+       "W41 move refused: 편집 opens on 확인할 것 with 다시 넣기 and what it puts back (%r)" % menu[:200])
     seen.append(menu)
     _, p6 = sheet(page, 6)
     ok("옮기다 멈춘 블록이 있음" in p6 and btns(page) == [], "W41 move refused: no other move before 다시 넣기 (%r)" % p6[:160])
     st["refuse"] = None
     rmenu(page)
-    if page.locator("#frr-pn [data-a='mvundo']").count():
-        page.locator("#frr-pn [data-a='mvundo']").click()
+    if page.locator("#frr-todo [data-a='mvundo']").count():  # v0.27.0 the menu's items live in the tabs: '확인할 것' on 편집
+        page.locator("#frr-todo [data-a='mvundo']").click()
     until(page, lambda: re.search("다시 넣음|다시 넣기 멈춤|다시 넣지 않음", stx(page)), 400)
     page.wait_for_timeout(100)
     line = stx(page)
@@ -11777,7 +11795,7 @@ def w41_t3(browser, kw):
        and "다시 넣음: Graphic EQ 7번 칸, Volume 8번 칸" in line and "값 6개 맞음" in line and "Scene 상태 6개 맞음" in line,
        "W41 move 다시 넣기: Graphic EQ into the empty slot 7, both blocks get their values and scene states back (%r, %r)" % (chain_puts(st)[4:], line))
     rmenu(page)
-    ok(page.locator("#frr-pn [data-a='mvundo']").count() == 0, "W41 move 다시 넣기 done: nothing left to put back")
+    ok(page.locator("#frr [data-a='mvundo']").count() == 0, "W41 move 다시 넣기 done: nothing left to put back")  # v0.27.0 the menu's items live in the tabs
     rclose(page)
     ok(not errs, "W41 move (refused) page errors: %s" % errs[:3])
     ctx.close()
@@ -11795,8 +11813,8 @@ def w41_t3(browser, kw):
        "W41 move a step the device did not take: stop there, nothing more sent (%r, %r)" % (chain_puts(st), line))
     st["refuse"] = None
     rmenu(page)
-    if page.locator("#frr-pn [data-a='mvundo']").count():
-        page.locator("#frr-pn [data-a='mvundo']").click()
+    if page.locator("#frr-todo [data-a='mvundo']").count():  # v0.27.0 the menu's items live in the tabs: '확인할 것' on 편집
+        page.locator("#frr-todo [data-a='mvundo']").click()
     until(page, lambda: re.search("다시 넣음|다시 넣기 멈춤|다시 넣지 않음", stx(page)), 400)
     page.wait_for_timeout(100)
     line = stx(page)
@@ -11941,7 +11959,7 @@ def w42_move(browser, kw):
         """the remote open, the switch on, the block sheet of slot 8"""
         ctx, page, errs = opened(st)
         rmenu(page)
-        page.locator("#frr-pn [data-a='mvsw']").click()
+        page.locator("#frr-mv [data-a='mvsw']").click()  # v0.27.0 the menu's items live in the tabs: the switch at the bottom of 편집
         page.wait_for_timeout(100)
         rclose(page)
         sheet(page, 8)
@@ -12143,11 +12161,12 @@ def w42_move(browser, kw):
     ctx, page, errs = start(st)
     st["refuse"] = lambda body: body == {"ModuleType7": GEQ}
     line = move(page, -1)
-    ok("블록 옮기기 멈춤" in line and "메뉴의 다시 넣기" in line, "W42 move refused at the 4th step: stopped (%r)" % line)
+    # v0.27.0 the menu's items live in the tabs: 다시 넣기 is in '확인할 것' on 편집
+    ok("블록 옮기기 멈춤" in line and "편집 탭의 다시 넣기" in line, "W42 move refused at the 4th step: stopped (%r)" % line)
     st["ignore"] = lambda obj, body: obj == "Volume" and "Volume" in body
     rmenu(page)
-    if page.locator("#frr-pn [data-a='mvundo']").count():
-        page.locator("#frr-pn [data-a='mvundo']").click()
+    if page.locator("#frr-todo [data-a='mvundo']").count():
+        page.locator("#frr-todo [data-a='mvundo']").click()
     until(page, lambda: re.search("다시 넣음|다시 넣기 멈춤|다시 넣지 않음", stx(page)), 400)
     page.wait_for_timeout(150)
     line = stx(page)
@@ -12253,7 +12272,7 @@ def w43_move(browser, kw):
         """the remote open, the switch on, the block sheet of slot 8"""
         ctx, page, errs = opened(st)
         rmenu(page)
-        page.locator("#frr-pn [data-a='mvsw']").click()
+        page.locator("#frr-mv [data-a='mvsw']").click()  # v0.27.0 the menu's items live in the tabs: the switch at the bottom of 편집
         page.wait_for_timeout(100)
         rclose(page)
         sheet(page, 8)
@@ -12560,10 +12579,11 @@ def w44_rig(browser, kw):
     ok(call == "no lock" and len(st["log"]) == n0 and not posts(st),
        "W44 rig a) api.call loadRigConfirm [LEMON's id] with the switch off is refused, no request (%r, %r)" % (call, st["log"][n0:]))
     seen.append(page.locator("#frr-t-rig").inner_text())
+    # v0.27.0 the menu's items live in the tabs: the load switch is on Rig only (no copy elsewhere), 블록 옮기기's at the bottom of 편집
     rmenu(page)
-    m = page.locator("#frr-pn [data-a='ldsw']")
-    ok(m.count() == 1 and page.locator("#frr-pn [data-a='mvsw']").count() == 1 and "꺼짐" in m.inner_text(),
-       "W44 rig a) the menu has the same switch beside 블록 옮기기 (%r)" % (m.count(),))
+    m = page.locator("#frr [data-a='ldsw']")
+    ok(m.count() == 1 and page.locator("#frr-t-rig [data-a='ldsw']").count() == 1 and page.locator("#frr-t-edit #frr-mv [data-a='mvsw']").count() == 1,
+       "W44 rig a) one load switch, on Rig; 블록 옮기기's switch on 편집 (%r)" % (m.count(),))
     rclose(page)
     ok(not errs, "W44 rig a) page errors: %s" % errs[:3])
 
@@ -13291,7 +13311,7 @@ def w41_fix(browser, kw):
 
     def mvon(page):
         rmenu(page)
-        page.locator("#frr-pn [data-a='mvsw']").click()
+        page.locator("#frr-mv [data-a='mvsw']").click()  # v0.27.0 the menu's items live in the tabs: the switch at the bottom of 편집
         page.wait_for_timeout(100)
         rclose(page)
 
@@ -13309,8 +13329,8 @@ def w41_fix(browser, kw):
 
     def undo(page):
         rmenu(page)
-        if has(page, "[data-a='mvundo']"):
-            page.locator("#frr-pn [data-a='mvundo']").click()
+        if page.locator("#frr-todo [data-a='mvundo']").count():  # v0.27.0 the menu's items live in the tabs: '확인할 것' on 편집
+            page.locator("#frr-todo [data-a='mvundo']").click()
         until(page, lambda: re.search("다시 넣음|다시 넣기 멈춤|다시 넣지 않음", stx(page)), 400)
         page.wait_for_timeout(200)
         seen.append(stx(page))
@@ -13351,15 +13371,15 @@ def w41_fix(browser, kw):
                "W41 fix move buttons are nouns: '↑ 앞 칸' / '↓ 뒤 칸', aria-label '앞 칸으로 옮기기 …' (%r)" % labels)
         line = move(page, -1)
         after = [x for x in st["log"][(sw["at"] or len(st["log"])):] if x[0] in ("PUT", "POST")]
-        menu = pn(page)
+        menu = page.locator("#frr-todo").inner_text() if page.locator("#frr-todo").count() else ""  # v0.27.0 the menu's items live in the tabs: '확인할 것' on 편집
         seen.append(menu)
         ok(len(chain_puts(st)) == 4 and sw["at"] is not None and after == [],
            "W41 fix move, %s after the chain steps: no value or scene write after the rig changed (%r)" % (tag, after[:4]))
         ok("블록 옮기기 멈춤" in line and "기기의 Rig가 바뀜" in line and "TST-YOU에서 · 값을 못 되쓴 블록: Graphic EQ, Volume" in line
            and "빠진 블록" not in line and ("ID 다름" in line) == (other[0] == "TST-YOU"),
            "W41 fix move, %s: the line says the rig changed and the blocks wait on TST-YOU with their values not written back (%r)" % (tag, line))
-        ok(not has(page, "[data-a='mvundo']") and "다시 넣기 못 함" in menu and "TST-YOU" in menu and "값을 못 되쓴 블록: Graphic EQ (7번 칸), Volume (8번 칸)" in menu,
-           "W41 fix move, %s: the menu has no 다시 넣기 on the other rig and says where the blocks are (%r)" % (tag, menu[menu.find("확인 전"):][:220]))
+        ok(not page.locator("#frr [data-a='mvundo']").count() and "다시 넣기 못 함" in menu and "TST-YOU" in menu and "값을 못 되쓴 블록: Graphic EQ (7번 칸), Volume (8번 칸)" in menu,
+           "W41 fix move, %s: 확인할 것 has no 다시 넣기 on the other rig and says where the blocks are (%r)" % (tag, menu[:220]))  # v0.27.0 '확인할 것' on 편집
         # the unit has TST-YOU (id 7) again: 다시 넣기 is offered and gives both blocks their values and states back
         st["rigs"]["loadedName"], st["rigs"]["loadedID"] = "TST-YOU", 7
         rclose(page, "[data-a='reload']")
@@ -13618,7 +13638,7 @@ def w41_fix(browser, kw):
     still = page.locator("#frr").is_visible()
     st["answers"] = [True]
     if still:
-        page.locator("#frr-pn [data-a='close']").click()
+        page.locator("#frr-t-dev [data-a='close']").click()  # v0.27.0 the menu's items live in the tabs: 리모컨 닫기 on 기기 (rmenu left it there)
     page.wait_for_timeout(200)
     gone = not page.locator("#frr").is_visible()
     st["hold"] = False
@@ -13720,6 +13740,318 @@ def w41_fix(browser, kw):
     ok(seen and not bad, "W41 fix no banned word or em dash in the lines, sheets and menu (%r)" % bad[:3])
 
 
+def w45_menu(browser, kw):
+    """v0.27.0 menu (plan v0.27.0 A 메뉴가 가던 곳, B menu) on the YOU-shaped mock: the header's 메뉴 is gone and its
+    items live in the tabs. a) no 메뉴 on any tab, the header holds the rig name and the chip, tab taps send nothing
+    b) the switch '확인 전 기능: 블록 옮기기·사이에 넣기·하나 더' at the bottom of 편집 in both views (off; a tap sends
+    nothing; on, the block sheet has ↑ 앞 칸), no '확인할 것' while nothing is held c) a move stopped while another tab
+    shows opens 편집 at the top with '확인할 것': 옮기기 멈춤 and 다시 넣기 (the lines say 편집 탭의 다시 넣기), which puts
+    the block back and the box goes d) the note of a page before in '확인할 것' with 표식 지우기 (no request, the record
+    removed) e) 새 이름으로 저장 and the line about 저장 on Rig ('지금 Rig'), none of it on a song rig; the helper rmenu
+    comes back to the tab it left f) 기록 (최근 5개) on 기기, newest first, and a result that comes while 기기 shows
+    appears without a tap g) 리모컨 닫기 from 기기 h) 320 x 568: 44 px targets, nothing sideways on every tab and view,
+    no banned word, no page error."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    CH = "/api/v1/object-properties/Evil/Engine/Patch/Chain"
+    KEY = "flexrig.remote.hold.v1"
+    LABEL = "확인 전 기능: 블록 옮기기·사이에 넣기·하나 더"
+    NOTE = "옮긴 뒤 대조 안 됨: 값 1개 다름"
+    SEED = {"v": 1, "at": 0, "rig": {"loadedName": "TST-YOU", "loadedID": 7}, "sw": None, "hd": [], "note": NOTE}
+    GEQ, VOL = YOU_TYPES.index("Graphic EQ"), YOU_TYPES.index("Volume")
+    texts = []
+
+    def until(page, fn, n=160):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=400):
+        """until no request came for ms (polled every 50 ms, at most 6 s)"""
+        n, t = len(st["log"]), 0
+        for _ in range(120):
+            page.wait_for_timeout(50)
+            if len(st["log"]) != n:
+                n, t = len(st["log"]), 0
+                continue
+            t += 50
+            if t >= ms:
+                return
+
+    def opened(st, tab="edit", view="table", size=None, seed=None):
+        """the mock, wrapped: c['hold'] = n keeps the n-th chain PUT unanswered, c['fs'] = True the next FootSwitch PUT
+        (both in c['held']); seed: a record in the key on the device origin before the remote opens. Dialogs land in
+        c['asked'] (a prompt is dismissed, a confirm accepted)"""
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+        c = {"chain": 0, "hold": None, "fs": False, "held": [], "asked": []}
+
+        def hook(r):
+            q = r.request
+            path = up.unquote(up.urlsplit(q.url).path)
+            if q.method == "PUT" and path == CH:
+                c["chain"] += 1
+                if c["chain"] == c["hold"]:
+                    st["log"].append(("PUT", path, q.post_data))
+                    c["held"].append(r)
+                    return True
+            if c["fs"] and q.method == "PUT" and path == FS_URL:
+                c["fs"] = False
+                c["held"].append(r)
+                return True
+            return None
+        ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        if seed is not None:
+            p = ctx.new_page()
+            p.goto(DEV + "/")
+            p.evaluate("(a) => localStorage.setItem(a[0], a[1])", [KEY, json.dumps(seed, ensure_ascii=False)])
+            p.close()
+        page, errs = remote_open(ctx, tab=tab, view=view)
+        page.on("dialog", lambda d: (c["asked"].append((d.type, d.default_value)), d.dismiss() if d.type == "prompt" else d.accept()))
+        quiet(page, st)
+        return c, ctx, page, errs
+
+    def txt(page, sel):
+        l = page.locator("#frr " + sel)
+        return l.first.inner_text().strip() if l.count() else ""
+
+    def attr(page, sel, a):
+        l = page.locator("#frr " + sel)
+        return l.first.get_attribute(a) if l.count() else None
+
+    def tap(page, sel):
+        l = page.locator("#frr " + sel)
+        if l.count():
+            l.first.click(timeout=3000)
+            return True
+        return False
+
+    def dtab(page):
+        return page.evaluate("() => { const f = %s.getElementById('frr'); return f && f.getAttribute('data-tab'); }" % SH)
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def pn(page):
+        return page.locator("#frr-pn").inner_text() if page.locator("#frr-sh").is_visible() else ""
+
+    def held(page):
+        t = page.evaluate("(k) => localStorage.getItem(k)", KEY)
+        return json.loads(t) if t else None
+
+    def writes(st, i=0):
+        return [x for x in st["log"][i:] if x[0] in ("PUT", "POST")]
+
+    # ================================================================ a) no 메뉴; the header holds the rig name and the chip
+    st = dev_you()
+    c, ctx, page, errs = opened(st, tab=None)
+    n0 = len(st["log"])
+    hd = []
+    for k in ("play", "rig", "dev", "edit"):
+        rtab(page, k)
+        page.wait_for_timeout(100)
+        hd.append(page.evaluate("""() => { const r = %s, h = r.querySelector('header.top'), ch = r.getElementById('frr-chip');
+          return [r.getElementById('frr').getAttribute('data-tab'), h.querySelectorAll('button, a, [data-a]').length, h.querySelector('.rl1').innerText.trim(),
+            ch.hidden ? '' : ch.innerText.trim()]; }""" % SH))
+    page.wait_for_timeout(400)
+    ok(page.locator("#frr [data-a='menu']").count() == 0 and [x[0] for x in hd] == ["play", "rig", "dev", "edit"]
+       and all(x[1:] == [0, "TST-YOU", "TST · 고칠 수 있음"] for x in hd),
+       "W45 menu a) no 메뉴 in the remote; on every tab the header holds the rig name and the chip only (%r)" % hd)
+    ok(len(st["log"]) == n0, "W45 menu a) four tab taps (편집 in the Scene 표 view) send nothing (%r)" % st["log"][n0:][:3])
+
+    # ================================================================ b) the switch at the bottom of 편집, both views
+    sw = "#frr-etools #frr-mv [data-a='mvsw']"
+    s0 = (page.locator("#frr " + sw).count(), attr(page, sw, "aria-pressed"), txt(page, sw), attr(page, sw, "aria-label"))
+    texts.append(txt(page, "#frr-mv"))
+    todo0 = page.locator("#frr #frr-todo").count()
+    n0 = len(st["log"])
+    tap(page, sw)
+    page.wait_for_timeout(300)
+    s1 = (attr(page, sw, "aria-pressed"), txt(page, sw))
+    n1 = len(st["log"])
+    ok(s0 == (1, "false", "꺼짐", LABEL) and s1 == ("true", "켜짐") and n1 == n0 and todo0 == 0,
+       "W45 menu b) the switch '%s' at the bottom of 편집 says 꺼짐, a tap 켜짐, no request; no 확인할 것 while nothing is held (%r, %r, %d, %d)" % (LABEL, s0, s1, n1 - n0, todo0))
+    hint = txt(page, "#frr-mv .hint")
+    ok("블록을 빼고 다시 넣는 동작" in hint and "이 페이지를 다시 열면 꺼짐" in hint and "블록 옮기기 · 사이에 넣기 · 하나 더" in txt(page, "#frr-mv"),
+       "W45 menu b) the switch row names the three and the hint says what they do (%r)" % txt(page, "#frr-mv"))
+    vis = []
+    for v in ("chain", "table"):
+        rview(page, v)
+        page.wait_for_timeout(150)
+        l = page.locator("#frr " + sw)
+        vis.append((v, l.count() == 1 and l.first.is_visible()))
+    ok(vis == [("chain", True), ("table", True)], "W45 menu b) the switch shows in both views (%r)" % vis)
+    quiet(page, st)
+    rslot(page, 8)
+    until(page, lambda: page.locator("#frr-pn [data-a='mv']").count() > 0)
+    mv = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-a=mv]')).map(b => b.textContent.trim())" % SH)
+    ok("↑ 앞 칸" in mv, "W45 menu b) with the switch on the block sheet of slot 8 has ↑ 앞 칸 (%r)" % mv)
+    rclose(page)
+    ok(not errs, "W45 menu a) b) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ c) a move stopped while 연주 shows: 편집 at the top, 확인할 것
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    tap(page, sw)
+    page.wait_for_timeout(100)
+    rslot(page, 8)
+    until(page, lambda: page.locator("#frr-pn [data-a='mv'][data-v='-1']").count() > 0)
+    c["hold"] = 4
+    tap(page, "#frr-pn [data-a='mv'][data-v='-1']")
+    until(page, lambda: c["held"], 200)
+    rtab(page, "play")
+    page.wait_for_timeout(100)
+    away = dtab(page)
+    for r in c["held"]:
+        r.fulfill(status=500, content_type="application/json", body='{"desc":"refused"}')
+    c["held"] = []
+    until(page, lambda: "블록 옮기기 멈춤" in stx(page) and page.locator("#frr #frr-todo").count() > 0, 300)
+    page.wait_for_timeout(200)
+    line = stx(page)
+    texts.append(line)
+    top = page.evaluate("() => { const s = %s.querySelector('.scr'); return s ? s.scrollTop : null; }" % SH)
+    todo = txt(page, "#frr-todo")
+    texts.append(todo)
+    ok(away == "play" and dtab(page) == "edit" and top == 0 and not page.locator("#frr-sh").is_visible(),
+       "W45 menu c) a move stopped while 연주 showed: 편집 opens at the top, no sheet (%r -> %r, top %r)" % (away, dtab(page), top))
+    ok(todo.startswith("확인할 것") and "옮기기 멈춤" in todo and "빠진 블록: Graphic EQ" in todo and txt(page, "#frr-todo [data-a='mvundo']") == "다시 넣기"
+       and "편집 탭의 다시 넣기" in line and "메뉴" not in line,
+       "W45 menu c) 확인할 것 at the top of 편집 holds 옮기기 멈춤 and 다시 넣기; the line says 편집 탭의 다시 넣기 (%r, %r)" % (todo[:160], line))
+    if dtab(page) != "edit":
+        rtab(page)
+    rslot(page, 6)
+    until(page, lambda: "옮기다 멈춘" in pn(page))
+    p6 = pn(page)
+    texts.append(p6)
+    ok("옮기다 멈춘 블록이 있음 · 편집 탭의 다시 넣기부터" in p6, "W45 menu c) another block's sheet points at 편집 탭의 다시 넣기 (%r)" % p6[-160:])
+    rclose(page)
+    tap(page, "#frr-todo [data-a='mvundo']")
+    until(page, lambda: re.search("다시 넣음|다시 넣기 멈춤|다시 넣지 않음", stx(page)), 400)
+    until(page, lambda: page.locator("#frr #frr-todo").count() == 0)
+    line = stx(page)
+    texts.append(line)
+    ok("다시 넣음" in line and st["chain"][6:8] == [GEQ, VOL] and page.locator("#frr #frr-todo").count() == 0,
+       "W45 menu c) 다시 넣기 puts Graphic EQ back (7번 칸) and 확인할 것 goes (%r, %r)" % (line, st["chain"][6:8]))
+    ok(not errs, "W45 menu c) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ d) the note of a page before: 확인할 것, 표식 지우기
+    st = dev_you()
+    c, ctx, page, errs = opened(st, seed=SEED)
+    todo = txt(page, "#frr-todo")
+    left = txt(page, "#frr-todo #frr-left")
+    texts.append(todo)
+    n0 = len(st["log"])
+    got = tap(page, "#frr-todo [data-a='leftrm']")
+    until(page, lambda: page.locator("#frr #frr-todo").count() == 0 and held(page) is None)
+    page.wait_for_timeout(200)
+    ok(todo.startswith("확인할 것") and NOTE in left and "표식 지우기" in left and "글만 지움 · 기기 값은 그대로" in left,
+       "W45 menu d) the note of a page before is in 확인할 것 at the top of 편집 with 표식 지우기 (%r)" % todo[:160])
+    ok(got and page.locator("#frr #frr-todo").count() == 0 and held(page) is None and len(st["log"]) == n0 and "이전 접속 표식 지움" in stx(page),
+       "W45 menu d) 표식 지우기: the box and the record gone, no request (%r, %r)" % (st["log"][n0:][:3], stx(page)[:60]))
+    ok(not errs, "W45 menu d) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ e) 새 이름으로 저장 on Rig; rmenu comes back
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    rtab(page, "rig")
+    sv = txt(page, "#frr-t-rig #frr-sv")
+    texts.append(sv)
+    b = page.locator("#frr-t-rig [data-a='saveas']")
+    ok(b.count() == 1 and b.is_visible() and sv.startswith("저장: 이 Rig에 덮어씀") and "새 이름으로 저장: 지금 값으로 새 TST Rig를 만들고 그 Rig를 고침" in sv,
+       "W45 menu e) Rig: 새 이름으로 저장 under 지금 Rig with the line about 저장 (%r)" % sv)
+    rtab(page)
+    n0 = len(st["log"])
+    rmenu(page, "saveas")
+    page.wait_for_timeout(400)
+    ok(c["asked"] and c["asked"][-1][0] == "prompt" and str(c["asked"][-1][1]).startswith("TST-YOU") and dtab(page) == "edit" and not writes(st, n0),
+       "W45 menu e) rmenu(saveas) from 편집: the name prompt, cancelled sends nothing, back on 편집 (%r, %r)" % (c["asked"], dtab(page)))
+    ok(not errs, "W45 menu e) page errors: %s" % errs[:3])
+    ctx.close()
+    st = dev_you(rig="YOU")
+    c, ctx, page, errs = opened(st, tab="rig")
+    ok(page.locator("#frr #frr-sv").count() == 0 and page.locator("#frr-t-rig [data-a='copy']").count() == 1 and page.locator("#frr-t-rig [data-a='saveas']").count() == 0,
+       "W45 menu e) a song rig: 복사본 만들기 on Rig, no 새 이름으로 저장 and no line about 저장")
+    ok(not errs, "W45 menu e) song rig page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ f) 기록 on 기기
+    st = dev_you()
+    c, ctx, page, errs = opened(st)
+    rtab(page, "dev")
+    l0 = txt(page, "#frr-dlog")
+    ok("기록" in l0 and "최근 5개" in l0 and "아직 없음" in l0 and page.locator("#frr #frr-dlog .log li").count() == 0,
+       "W45 menu f) 기기 before any result: 기록 · 최근 5개 · 아직 없음 (%r)" % l0)
+    rtab(page)
+    tap(page, "[data-cell='1:3']")
+    until(page, lambda: "A1" in txt(page, "#frr-last"))
+    quiet(page, st)
+    tap(page, "[data-a='save']")
+    until(page, lambda: "저장" in txt(page, "#frr-last") and not page.locator("#frr [data-a='save']").is_disabled())
+    quiet(page, st)
+    rtab(page, "dev")
+    li = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-dlog .log li')).map(l => l.textContent)" % SH)
+    ok(len(li) == 2 and "저장" in li[0] and "A1 CLEAN" in li[1] and re.match(r"^\d\d:\d\d", li[0] or ""),
+       "W45 menu f) after a cell tap and a save on 편집, 기기 shows both, newest first, with the time (%r)" % li)
+    rtab(page)
+    c["fs"] = True
+    tap(page, "[data-cell='2:3']")
+    until(page, lambda: c["held"])
+    rtab(page, "dev")
+    page.wait_for_timeout(100)
+    n2 = page.locator("#frr #frr-dlog .log li").count()
+    for r in c["held"]:
+        st["_handle"](r)
+    c["held"] = []
+    until(page, lambda: page.locator("#frr #frr-dlog .log li").count() == 3)
+    li = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-dlog .log li')).map(l => l.textContent)" % SH)
+    texts.extend(li)
+    ok(n2 == 2 and len(li) == 3 and "A2 DRIVE" in li[0] and dtab(page) == "dev",
+       "W45 menu f) a result that comes while 기기 shows is in 기록 without a tap (%d -> %r)" % (n2, li))
+
+    # ================================================================ g) 리모컨 닫기 from 기기
+    rmenu(page, "close")
+    page.wait_for_timeout(200)
+    ok(not page.locator("#frr").is_visible() and page.locator("#frr-open").is_visible(), "W45 menu g) 리모컨 닫기 on 기기 closes the remote, 리모컨 shows")
+    ok(not errs, "W45 menu f) g) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ h) 320 x 568
+    st = dev_you()
+    c, ctx, page, errs = opened(st, size=(320, 568), seed=SEED)
+    MEASURE = """(sel) => { const r = %s, f = r.getElementById('frr');
+      const b = Array.from(r.querySelectorAll(sel)).map(e => { const x = e.getBoundingClientRect(); return [e.textContent.trim().slice(0, 10), Math.round(x.width), Math.round(x.height)]; });
+      return { b: b, wide: [document.documentElement.scrollWidth, innerWidth, f.scrollWidth, f.clientWidth] }; }""" % SH
+    for k, v in (("edit", "table"), ("edit", "chain"), ("rig", None), ("dev", None)):
+        rtab(page, k, v)
+        page.wait_for_timeout(200)
+        o = page.evaluate(MEASURE, "#frr-mv button, #frr-todo button" if k == "edit" else "#frr-tabs button")
+        w = o["wide"]
+        ok(w[0] <= w[1] and w[2] <= w[3] and len(o["b"]) >= (2 if k == "edit" else 4) and all(x[1] >= 44 and x[2] >= 44 for x in o["b"]),
+           "W45 menu h) 320 %s %s: nothing sideways %r, buttons 44 x 44 (%r)" % (k, v, w, o["b"]))
+    texts.append(txt(page, "#frr-dlog"))
+    texts.append(LABEL)
+    bad = [BAN.findall(x) for x in texts if x and BAN.search(x)]
+    ok(texts and not bad, "W45 menu h) no banned word or em dash in the new texts (%r)" % bad[:3])
+    ok(not errs, "W45 menu h) page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w43_keep(browser, kw):
     """v0.25.2 (GPT review v0.6.0 R3, U1 연결 표시) on the YOU-shaped mock (A1 CLEAN / A2 DRIVE / A3 LEAD). What was
     unresolved survives closing and reopening the remote page, in one record of the device origin's localStorage
@@ -13735,7 +14067,7 @@ def w43_keep(browser, kw):
     KEY = "flexrig.remote.hold.v1"
     BAN = re.compile("꼭|바로|따로|보통|—")
     ROUTE = re.compile(r"^http://headrushflexprime\.local/")
-    LEFT = "이전 접속에서 끝나지 않은 것 있음 · 저장 전에 Scene 판과 메뉴에서 확인"
+    LEFT = "이전 접속에서 끝나지 않은 것 있음 · 저장 전에 Scene 판과 편집 탭에서 확인"  # v0.27.0 the menu is gone: the note is in '확인할 것' on 편집
     seen = []
 
     def until(page, fn, n=160):
@@ -14060,20 +14392,20 @@ def w43_keep(browser, kw):
     s0 = said(page)
     q1, p1, s1 = press(page, st)
     rmenu(page)
-    sec = page.locator("#frr-pn #frr-left")
+    sec = page.locator("#frr-todo #frr-left")  # v0.27.0 the menu's items live in the tabs: '확인할 것' on 편집
     t = sec.inner_text() if sec.count() else ""
     seen.append(t)
     n0 = len(st["log"])
-    got = tap(page, "#frr-pn [data-a='leftrm']")
-    until(page, lambda: page.locator("#frr-pn #frr-left").count() == 0 and held(page) is None)
+    got = tap(page, "#frr-todo [data-a='leftrm']")
+    until(page, lambda: page.locator("#frr #frr-left").count() == 0 and held(page) is None)
     page.wait_for_timeout(150)
-    gone, rec, n1, s9 = page.locator("#frr-pn #frr-left").count() == 0, held(page), len(st["log"]), said(page)
+    gone, rec, n1, s9 = page.locator("#frr #frr-left").count() == 0, held(page), len(st["log"]), said(page)
     st["answers"] = [False]
     q2, p2, s2 = press(page, st)
     ok(LEFT in s0 and not q1 and not p1 and st["reqs"] == 0 and "저장 안 함 · 이전 접속에서 남은 것: " + note + " · 기기에서 확인 · 이대로 저장하려면 저장 한 번 더" in s1,
        "W43 keep i) a note from the page before: the first 저장 asks nothing and names it (%r %r %r)" % (s0[:80], q1, s1[:140]))
     ok("이전 접속" in t and "끝나지 않은 것" in t and note in t and "표식 지우기" in t and "글만 지움 · 기기 값은 그대로" in t,
-       "W43 keep i) the menu has the section with the note and 표식 지우기 (%r)" % t)
+       "W43 keep i) 확인할 것 has the section with the note and 표식 지우기 (%r)" % t)
     ok(got and gone and rec is None and n1 == n0 and "이전 접속 표식 지움" in s9,
        "W43 keep i) 표식 지우기: the section and the record gone, no request (%r %r %r %r)" % (got, gone, st["log"][n0:n1], s9[:60]))
     ok(len(q2) == 1 and "이전 접속" not in q2[0] and not p2, "W43 keep i) then 저장 asks as usual (%r)" % q2)
@@ -14082,10 +14414,12 @@ def w43_keep(browser, kw):
 
     # ================================================================ j) 연결 표시
     def ver(page):
-        rmenu(page)
-        page.wait_for_selector("#frr-pn .ver", timeout=5000)
-        v = page.locator("#frr-pn .ver").inner_text()
+        # v0.27.0 the menu's items live in the tabs: the connection line and the version on 기기
         rclose(page)
+        rtab(page, "dev")
+        page.wait_for_selector("#frr-t-dev #frr-di-cn", timeout=5000)
+        v = page.locator("#frr-t-dev .sec").first.inner_text()
+        rtab(page)
         return v
     st = dev_you()
     st["status"] = 403
@@ -14111,7 +14445,7 @@ def w43_keep(browser, kw):
     quiet(page, st)
     v3 = ver(page)
     seen.extend([v0, v1, v2, v3])
-    ok("연결 확인 안 됨" in v0 and "연결됨" not in v0, "W43 keep j) 403 before any read worked: the menu's line says 연결 확인 안 됨 (%r)" % v0)
+    ok("연결 확인 안 됨" in v0 and "연결됨" not in v0, "W43 keep j) 403 before any read worked: 기기's line says 연결 확인 안 됨 (%r)" % v0)
     ok("연결됨" in v1 and "ms" in v1 and "연결 확인 안 됨" not in v1, "W43 keep j) after a read worked: 연결됨 <n>ms (%r)" % v1)
     ok("연결 확인 안 됨" in v2 and "연결됨" not in v2 and "연결 확인 안 됨" in v3 and "연결됨" not in v3,
        "W43 keep j) a failed read (stale) and a rig answer without a name: 연결 확인 안 됨 again (%r %r)" % (v2, v3))
@@ -14146,15 +14480,15 @@ def w43_keep(browser, kw):
     s0 = said(page)
     q1, p1, s1 = press(page, st)
     rmenu(page)
-    t = page.locator("#frr-pn #frr-left").inner_text() if page.locator("#frr-pn #frr-left").count() else ""
-    got = tap(page, "#frr-pn [data-a='leftrm']")
+    t = page.locator("#frr-todo #frr-left").inner_text() if page.locator("#frr-todo #frr-left").count() else ""  # v0.27.0 '확인할 것' on 편집
+    got = tap(page, "#frr-todo [data-a='leftrm']")
     until(page, lambda: held(page) is None)
     ok(bool(rec0) and rec0.get("job") == "A1 CLEAN ↔ A3 LEAD 자리 바꾸기" and shape(rec0),
        "W43 keep l) while the swap is on the way the record names it (%r)" % rec0)
     ok(LEFT in s0 and not q1 and not p1 and "저장 안 함 · 이전 접속에서 남은 것: 보내던 중 닫힘: A1 CLEAN ↔ A3 LEAD 자리 바꾸기 · 기기 값 확인" in s1 and len(dev_writes(st)) == w0,
        "W43 keep l) closed on the 3rd key, reopened: the first 저장 stops with the note, the reopen sent nothing (%r %r %r)" % (s0[:80], q1, s1[:140]))
-    ok("보내던 중 닫힘" in t and got and held(page) is None and page.locator("#frr-pn #frr-left").count() == 0,
-       "W43 keep l) the menu names it and 표식 지우기 clears it (%r %r)" % (t[:80], got))
+    ok("보내던 중 닫힘" in t and got and held(page) is None and page.locator("#frr #frr-left").count() == 0,
+       "W43 keep l) 확인할 것 names it and 표식 지우기 clears it (%r %r)" % (t[:80], got))
     ok(not errs, "W43 keep l) page errors: %s" % errs[:3])
     ctx.close()
 
