@@ -3940,6 +3940,26 @@
     if (rl) rigLoad = function () { if (CK.run) return ldSay(wait + ' 불러오기'); return rl.apply(this, arguments); };
   })();
   // ---- [T7] end
+  // ·
+  // ·
+  // ---- [KN] 노브 화면 (v270/knob only)
+  // ---- [KN] end
+  // ·
+  // ·
+  // ---- [T8] 체인 보기 (v270/chain only)
+  // ---- [T8] end
+  // ·
+  // ·
+  // ---- [T9] 사이에 넣기, 확인 전 기능 (v270/ins only)
+  // ---- [T9] end
+  // ·
+  // ·
+  // ---- [T10] 같은 블록 하나 더, 확인 전 기능 (v270/dup only)
+  // ---- [T10] end
+  // ·
+  // ·
+  // ---- [T11] 메뉴를 탭으로 (v270/menu only)
+  // ---- [T11] end
 
   // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)
   var CSS = ':host{all:initial}[hidden]{display:none!important}*{box-sizing:border-box}' +
@@ -4029,6 +4049,23 @@
     // .
     '#frr-t-dev{padding-bottom:16px}#frr-t-dev .rl span{margin-left:auto;min-width:0;text-align:right;color:var(--sub);overflow-wrap:anywhere}#frr-rep{display:block;width:100%;max-width:100%;margin-top:8px;padding:9px 12px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;overflow-wrap:normal;resize:vertical;-webkit-appearance:none}';
   // ---- [CSS v0.26.0] end
+  // ---- [CSS v0.27.0] structure rules of the 편집 tab rebuild (the look above the v0.26.0 block belongs to the design session)
+  CSS += '' +
+    // [KN] 노브: replace the next line (v270/knob)
+    '' +
+    // .
+    // [T8] 체인: replace the next line (v270/chain)
+    '' +
+    // .
+    // [T9] 사이에 넣기: replace the next line (v270/ins)
+    '' +
+    // .
+    // [T10] 하나 더: replace the next line (v270/dup)
+    '' +
+    // .
+    // [T11] 메뉴를 탭으로: replace the next line (v270/menu)
+    '';
+  // ---- [CSS v0.27.0] end
 
   function mount() {
     if (host) return;
