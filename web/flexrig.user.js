@@ -2914,7 +2914,7 @@
   // the chain steps, a read of the screen, each block's values and scene states, a read of everything and the line
   function mvGo(m, prep) {
     S.busy = true;
-    S.job = m.undo ? '다시 넣기' : '블록 옮기기';
+    S.job = m.job || (m.undo ? '다시 넣기' : '블록 옮기기');
     m.off = S.off;
     m.lost = drop();
     shut();
@@ -2982,6 +2982,7 @@
       MV.diff = c.ok ? null : { rig: m.rk, words: c.bad, seen: false, blks: m.blks };
       status();
       say(mvSum(m, c));
+      if (m.after) m.after(c);
     }, function (e) { mvStop(m, e); });
   }
   // the values of a block a move put back, read from its slot (null: the slot holds another block, or no answer)
@@ -3028,7 +3029,7 @@
   function mvSum(m, c) {
     var at = [], i, b;
     for (i = 0; i < m.blks.length; i++) { b = m.blks[i]; at.push(b.type + ' ' + (m.undo ? '' : b.from + '→') + b.at + '번 칸'); }
-    return (m.undo ? '다시 넣음: ' : '블록 옮김: ') + at.join(', ') + ' · ' + c.line + ' · 토글 스위치·페달 배정은 기기에서 확인' + (m.lost ? ' · 기다리던 값 안 보냄' : '');
+    return (m.sumW || (m.undo ? '다시 넣음: ' : '블록 옮김: ')) + at.join(', ') + ' · ' + c.line + ' · 토글 스위치·페달 배정은 기기에서 확인' + (m.lost ? ' · 기다리던 값 안 보냄' : '');
   }
   function mvWhy(e, p) {
     if (!e) return '알 수 없는 오류';
@@ -4351,6 +4352,228 @@
   // ·
   // ·
   // ---- [T9] 사이에 넣기, 확인 전 기능 (v270/ins only)
+  // v0.27.0 (plan v0.27.0 A 블록 넣기와 사이에 넣기, B ins): in the chain view's placement mode ([T8] CV.pick) a row
+  // '+ 여기에 넣기' at every gap between two blocks, before slot 1 and after slot 14 ([T8] cvGap), behind the switch
+  // '확인 전 기능' (MV.on, [T3]; off, VIEW.gapNote says so), on a rig that can be edited and has an empty slot. Its sheet
+  // (kind 'gap') shows how the slot is made: the blocks between the gap and the nearest empty slot on one side move one
+  // slot toward it (뒤로 밀기: the first empty slot after the gap, the farthest block first; 앞으로 당기기: the last one
+  // before it, the nearest block first), at most 3, each one a block a move of [T3] may take (blockWhy, then sceneWhy for
+  // every slot touched, then moveOk's own reasons with its words: the list's empty slot name, a stopped or not compared
+  // move of this rig, the Routing S). Both sides possible: the one with fewer blocks first (a tie: 뒤로). A block picked
+  // from the list (자리만 비우기: none) runs through mvGo as a move does: values and every scene's states of the blocks
+  // read first (M01, M02), out and in one slot per chain PUT after the chain and the rig are read again, values and
+  // states written back one key per PUT, read back and compared (M03, M04 keep MV.diff); a stop is mvStop's (MV.pend,
+  // 다시 넣기). Only when everything compares as sent the new block goes into the slot made (chainSet, one chain PUT, as
+  // 블록 넣기 into an empty slot: the device's defaults, the slot's scene states as they are) and its sheet opens.
+  // The sheet sends nothing (at most one chain read for the Routing, once per read of the screen); a read of the screen
+  // draws it again (redraw), the Routing's answer too (mvRedraw); its parts are set only when their html changed, so
+  // the typed search and the list survive. IN: k (the gap of the open sheet), dir ('' the default, 'dn', 'up'), q (the
+  // search text), h (the html set per part), li (the sheet's input listener is on)
+  var IN = { k: -1, dir: '', q: '', h: {}, li: false };
+  // gap k's words: both sides ('3번 Palace OD와 4번 Amp', mid) or an end of the chain ('1번 Gray Comp 앞', '14번 … 뒤');
+  // null when k is not a gap of the chain as read now
+  function gpAt(k) {
+    var a = k > 0 ? S.slots[k - 1] : null, b = k < S.slots.length ? S.slots[k] : null;
+    if (!(k >= 0 && k <= S.slots.length) || !cvGap(k)) return null;
+    if (!a) return { w: b.n + '번 ' + b.name + ' 앞', mid: false };
+    if (!b) return { w: a.n + '번 ' + a.name + ' 뒤', mid: false };
+    return { w: a.n + '번 ' + a.name + '와 ' + b.n + '번 ' + b.name, mid: true };
+  }
+  function gpEmpty() {
+    for (var i = 0; i < S.slots.length; i++) if (S.slots[i].empty) return true;
+    return false;
+  }
+  // the slot made on one side of gap k (d 'dn' toward the back, 'up' toward the front), from the screen as read:
+  // { d, e: the empty slot reached, l: the blocks in the order they move ({ s, to }), j: the slot the new block takes,
+  // why: '' it can go, '?' the chain's Routing not read for this read of the screen, else the reason }
+  function gpPlan(k, d) {
+    var sl = S.slots, up = d === 'up', p = { d: up ? 'up' : 'dn', e: 0, l: [], j: up ? k : k + 1, why: '' }, i, w, ns = [];
+    if (!MV.on) { p.why = '확인 전 기능이 꺼져 있음'; return p; }
+    if (!canDo('edit')) { p.why = whyNot('edit'); return p; }
+    for (i = up ? k : k + 1; i >= 1 && i <= sl.length; i += up ? -1 : 1) if (sl[i - 1].empty) { p.e = i; break; }
+    if (!p.e) { p.why = (up ? '앞쪽' : '뒤쪽') + '에 빈 칸 없음'; return p; }
+    if (up) for (i = p.e + 1; i <= k; i++) p.l.push({ s: sl[i - 1], to: i - 1 });
+    else for (i = p.e - 1; i > k; i--) p.l.push({ s: sl[i - 1], to: i + 1 });
+    if (!p.l.length) { p.why = '칸이 바뀌어 있음 · 닫고 다시 고르기'; return p; }
+    if (p.l.length > 3) { p.why = '블록 ' + p.l.length + '개를 밀어야 함 (3개까지) · 가까운 블록을 먼저 옮기거나 빼기'; return p; }
+    for (i = 0; i < p.l.length; i++) if ((w = blockWhy(p.l[i].s, sl))) { p.why = w; return p; }
+    for (i = 0; i < p.l.length; i++) ns.push(p.l[i].s.n, p.l[i].to);
+    if ((w = sceneWhy(S.scn, S.fs, ns))) { p.why = w; return p; }
+    // the rest as a move's, in moveOk's words: the first block's step into the empty slot
+    p.why = moveOk(p.l[0].s, up ? -1 : 1) || '';
+    return p;
+  }
+  // the side the sheet shows: both possible (or both waiting on the Routing) IN.dir, else the one with fewer blocks (a
+  // tie: 뒤로); one: that one; none: p null and why both reasons (one when they are the same)
+  function gpPick(k) {
+    var a = gpPlan(k, 'dn'), b = gpPlan(k, 'up'), ga = a.why === '' || a.why === '?', gb = b.why === '' || b.why === '?', d;
+    if (ga && gb) {
+      d = IN.dir || (b.l.length < a.l.length ? 'up' : 'dn');
+      return { p: d === 'up' ? b : a, two: true };
+    }
+    if (ga || gb) return { p: ga ? a : b, two: false };
+    return { p: null, two: false, why: a.why === b.why ? a.why : '뒤로: ' + a.why + ' · 앞으로: ' + b.why };
+  }
+  function gpMoves(p) {
+    for (var i = 0, l = []; i < p.l.length; i++) l.push(p.l[i].s.name + ' ' + p.l[i].s.n + '→' + p.l[i].to);
+    return l.join(', ');
+  }
+  function gpLine(g) {
+    var p = g.p;
+    if (!p) return g.why;
+    if (p.why === '?') return '앞뒤 자리 확인 중';
+    if (p.why) return p.why;
+    return '자리 만들기: ' + gpMoves(p) + ' · ' + (p.d === 'up' ? '앞으로' : '뒤로') + ' 한 칸씩 · 체인 쓰기 ' + p.l.length * 2 + '번 · 새 블록은 ' + p.j + '번 칸';
+  }
+  function gpPut(id, box, h) {
+    if (!box || IN.h[id] === h) return false;
+    IN.h[id] = h;
+    box.innerHTML = h;
+    return true;
+  }
+  function gpFilter() {
+    var b = el.pn ? el.pn.querySelectorAll('[data-a="gapadd"]') : [], q = String(IN.q || '').toLowerCase().replace(/^\s+|\s+$/g, ''), i;
+    for (i = 0; i < b.length; i++) b[i].hidden = !!q && b[i].textContent.toLowerCase().indexOf(q) < 0;
+  }
+  // the sheet: the gap's words, the plan line (or the reason), 뒤로 밀기 | 앞으로 당기기 when both sides can go,
+  // 자리만 비우기, the search and the block list (the list while it can go or the Routing is being read)
+  function gpDraw() {
+    var k = IN.k, at, g, p, go, d = S.busy ? ' disabled' : '', top, list = '', l, i, q;
+    if (S.sheet !== 'gap' || !el.pn) return;
+    at = gpAt(k);
+    g = at ? gpPick(k) : null;
+    p = g && g.p;
+    go = !!p && (p.why === '' || p.why === '?');
+    if (p && p.why === '?') rtRead();
+    top = '<p class="mu" id="frr-gpl">' + esc(at ? gpLine(g) : '칸이 바뀌어 있음 · 닫고 블록 넣기에서 다시 고르기') + '</p>' +
+      (go && g.two ? seg('gapdir', p.d, [['dn', '뒤로 밀기'], ['up', '앞으로 당기기']], true) : '') +
+      (go ? '<button type="button" class="wide" data-a="gapgo" data-can="edit"' + d + '>자리만 비우기</button>' +
+        '<p class="hint">블록을 고르면 자리를 만든 뒤 넣음 · 새 블록은 기본값, Scene 상태는 블록 화면에서 정함</p>' : '');
+    if (go) {
+      l = addable();
+      list = '<div class="sec"><h3>블록</h3><input type="search" id="frr-gq" placeholder="블록 이름 찾기" aria-label="블록 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="al">';
+      for (i = 0; i < l.length; i++) list += '<button type="button" data-a="gapadd" data-v="' + l[i] + '" data-can="edit"' + d + '>' + esc(S.types[l[i]]) + '</button>';
+      list += '</div></div>';
+    }
+    if (!el.pn.querySelector('#frr-gh')) {
+      el.pn.innerHTML = '<div class="bh"><h2 id="frr-gh"></h2>' + shutBtn() + '</div><div id="frr-gtop"></div><div id="frr-glist"></div>';
+      IN.h = {};
+    }
+    gpPut('h', el.pn.querySelector('#frr-gh'), '<small>사이에 넣기</small>' + esc(at ? at.w : k + '번 자리'));
+    gpPut('top', el.pn.querySelector('#frr-gtop'), top);
+    if (gpPut('list', el.pn.querySelector('#frr-glist'), list)) {
+      q = el.pn.querySelector('#frr-gq');
+      if (q) q.value = IN.q;
+      gpFilter();
+    }
+    if (!IN.li && el.pn.addEventListener) {
+      IN.li = true;
+      el.pn.addEventListener('input', function (ev) {
+        var t = ev.target;
+        if (t && t.id === 'frr-gq') { IN.q = t.value; gpFilter(); }
+      });
+    }
+  }
+  // the run: idx a block list number (사이에 넣기) or -1 (자리만 비우기); the reason checked again on the screen as it is
+  function gpRun(idx) {
+    var k = IN.k, at = gpAt(k), t = idx >= 0 && S.types ? S.types[idx] : '', name = S.rigs && S.rigs.loadedName, g, p, blks = [], i, m, mv;
+    if (S.busy || !canWrite() || !at) return gpDraw();
+    if (idx >= 0 && (!t || isEmpty(t) || DENY.test(t) || S.bad[t])) return;
+    g = gpPick(k);
+    p = g.p;
+    if (!p || p.why) return gpDraw();
+    mv = gpMoves(p);
+    if (!window.confirm((idx >= 0 ? at.w + (at.mid ? ' 사이에 ' : '에 ') + t + ' 넣기' : at.w + (at.mid ? ' 사이' : '') + ' 자리 비우기') + ' (확인 전 기능) · ' + mv +
+      ': 빼고 다시 넣기 체인 쓰기 ' + p.l.length * 2 + '번, 값과 Scene 상태는 되써서 대조' + (idx >= 0 ? ' · 새 블록은 ' + p.j + '번 칸에 기본값으로' : '') +
+      ' · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태')) return;
+    for (i = 0; i < p.l.length; i++) blks.push(mvBlk(p.l[i].s, p.l[i].to));
+    m = { name: name, rk: rigKey(S.rigs), blks: blks, ops: [], step: '읽기', sent: false, undo: false, job: '사이에 넣기', ing: '자리 만드는 중', stopW: '자리 만들기 멈춤',
+      notW: '자리 만들지 않음', sumW: '자리 만듦: ', after: after };
+    // after the move's line (mvGo): nothing more for 자리만 비우기; read back different or not read: no new block (MV.diff
+    // holds as mvGo kept it); else the new block into slot j. The move's line is said first: the status line's observer
+    // takes it as a result before the next line replaces it (a microtask, no tap in between)
+    function after(c) {
+      var j = p.j;
+      if (idx < 0) return;
+      if (!c.ok) return say('대조가 맞지 않아 새 블록은 넣지 않음 · ' + j + '번 칸은 비어 있음 · 다시 읽기로 대조');
+      Promise.resolve().then(function () {
+        if ((S.types || [])[idx] !== t) return status('블록 목록이 바뀌어 넣지 않음 · ' + j + '번 칸은 비어 있음 · 블록 넣기로');
+        status(j + '번 칸에 ' + t + ' 넣는 중');
+        chainSet(j, idx, function (sl) { return !!sl && sl.empty; }, function () {
+          var s = S.slots[j - 1];
+          if (s && !s.empty && s.type === t) {
+            status(j + '번 칸에 ' + t + ' 넣음 (사이에 넣기) · Scene 상태는 블록 화면에서 확인 · 기기에 남기려면 저장');
+            // its sheet, unless another tab or sheet was opened while the run went on
+            if (S.tab === 'edit' && !S.sheet) openSlot(j);
+          } else status('기기가 블록을 넣지 않음 · DSP 부족일 수 있음 · ' + j + '번 칸은 비어 있음');
+        });
+      });
+    }
+    // prep as moveBlock's: the values of every block and the chain's Routing, then the chain, the FootSwitch and the rig
+    // again; every block still in its slot and the empty slot still empty; the reasons again on what was read
+    mvGo(m, function () {
+      var l = [];
+      for (i = 0; i < p.l.length; i++) l.push(valuesOf(p.l[i].s));
+      l.push(api.get(CHAIN));
+      return Promise.all(l).then(function (r) {
+        var c = r[r.length - 1], rt = c && typeof c === 'object' ? c.Routing : undefined, n;
+        for (n = 0; n < blks.length; n++) { blks[n].v = r[n].v; blks[n].meta = r[n].meta; blks[n].keys = r[n].keys; }
+        if (rt !== 'S') throw sayErr('경로(Routing)가 직렬 S로 읽히지 않음 (' + (rt == null ? '값 없음' : rt) + ')');
+        return fresh(name, true);
+      }).then(function (f) {
+        var sl = f.sl, c = scenesOf(f.fs, sl), ns = [], w, n, x, b, y;
+        for (n = 0; n < blks.length; n++) if (!sameBlk(sl[blks[n].from - 1], p.l[n].s)) throw mvErr('slot');
+        if (!(sl[p.e - 1] && sl[p.e - 1].empty)) throw mvErr('slot');
+        for (n = 0; n < blks.length; n++) {
+          if ((w = blockWhy(sl[blks[n].from - 1], sl))) throw sayErr(w);
+          ns.push(blks[n].from, blks[n].to);
+        }
+        if ((w = sceneWhy(c, f.fs, ns))) throw sayErr(w);
+        keep(sl);
+        S.fs = f.fs;
+        S.scn = c;
+        for (n = 0; n < blks.length; n++) {
+          b = blks[n];
+          for (y = 0; y < c.list.length; y++) { x = c.list[y]; b.st[x.n] = f.fs['Scene' + x.n + '_' + (b.from - 1 + c.base) + '_Mode']; }
+          m.ops.push(outOp(b, b.from), inOp(b, b.to));
+        }
+      });
+    });
+  }
+  VIEW.gapNote = function () { return MV.on || !gpEmpty() ? '' : '<p class="hint">블록 사이에 넣기는 확인 전 기능 · 아래 스위치</p>'; };
+  VIEW.gap = function (k) {
+    var at;
+    if (!MV.on || !canDo('edit') || !gpEmpty() || !(at = gpAt(k))) return '';
+    return '<button type="button" class="cvg" data-a="gap" data-v="' + k + '" data-can="edit"' + (S.busy ? ' disabled' : '') + ' aria-label="' +
+      esc(at.w + (at.mid ? ' 사이에' : '에') + ' 넣기') + '">+ 여기에 넣기</button>';
+  };
+  // a gap tapped: the placement mode ends and the sheet opens (no request but the Routing's chain read, once per read of
+  // the screen, when the blocks may go)
+  ACT.gap = function (t) {
+    var k = +t.getAttribute('data-v');
+    CV.pick = false;
+    if (!VIEW.gap(k)) return tabDraw();
+    S.sel = 0;
+    S.view = 0;
+    S.cur = null;
+    S.chk = null;
+    S.seq++;
+    IN.k = k;
+    IN.dir = '';
+    IN.q = '';
+    IN.h = {};
+    sheet('gap');
+    el.sh.setAttribute('aria-label', '사이에 넣기');
+    el.sh.scrollTop = 0;
+    el.pn.innerHTML = '';
+    drawGrid();
+    gpDraw();
+  };
+  ACT.gapdir = function (t) { IN.dir = t.getAttribute('data-v') === 'up' ? 'up' : 'dn'; gpDraw(); };
+  ACT.gapgo = function () { gpRun(-1); };
+  ACT.gapadd = function (t) { gpRun(+t.getAttribute('data-v')); };
+  redraw = (function (f) { return function () { if (S.sheet === 'gap') return gpDraw(); return f(); }; })(redraw);
+  mvRedraw = (function (f) { return function () { if (S.sheet === 'gap') return gpDraw(); return f(); }; })(mvRedraw);
   // ---- [T9] end
   // ·
   // ·
@@ -4458,7 +4681,7 @@
     '.ev{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:8px 0 4px;padding:3px;border-radius:12px;background:var(--surf)}.ev button{min-height:48px;min-width:0;padding:0 6px;border-radius:9px;background:none;box-shadow:none;font-weight:500;color:var(--sub)}.ev button[aria-pressed=true]{font-weight:800;color:var(--text);background:var(--raise);box-shadow:inset 0 -3px 0 var(--acc)}#frr-t-edit[data-ev=chain] #frr-mode,#frr-t-edit[data-ev=chain] #frr-grid{display:none}.cv{padding-bottom:12px}.cvio{margin:8px 0 2px 4px;font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--label)}.cvp{position:sticky;top:0;z-index:2;margin:4px 0 8px;padding:8px 12px;border-radius:12px;background:var(--surf);box-shadow:inset 0 0 0 1px var(--acc);font-size:14px;line-height:1.35;color:var(--text)}.cvr{display:flex;align-items:center;gap:8px;width:100%;min-height:56px;min-width:0;margin-top:6px;padding:6px 12px 6px 4px;text-align:left;background:var(--surf);box-shadow:none}.cvn{flex:none;width:28px;font-size:12px;font-weight:400;color:var(--label);text-align:right;font-variant-numeric:tabular-nums}.cvm{flex:1 1 auto;display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0}.cvo{flex:none}.cvm>b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;line-height:1.2}.cvs{font-size:12.5px;font-weight:500;line-height:1.3;color:var(--sub);overflow-wrap:anywhere}.cvs b{font-weight:800;color:var(--text)}.cvo{font-size:14px;font-weight:800;padding:2px 8px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line);color:var(--text)}.cvr.off .cvo{color:var(--sub);box-shadow:none}.cvr.off .cvm>b{color:var(--sub)}.cvr.sel{box-shadow:inset 0 0 0 1.5px var(--acc)}.cvr.unk{color:var(--sub)}.cvx{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding:6px 4px 6px 40px;font-size:14px;color:var(--sub)}.cvx>span{margin-right:4px}.cve{min-width:64px;min-height:44px;padding:0 8px;background:none;box-shadow:none;border:1px dashed var(--line);color:var(--sub)}.cvg{display:block;width:100%;min-height:44px;margin-top:6px}.acts [data-a=put][aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--acc)}' +
     // .
     // [T9] 사이에 넣기: replace the next line (v270/ins)
-    '' +
+    '#frr-gq{display:block;width:100%;min-height:46px;margin:0 0 10px;padding:9px 14px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:inherit;-webkit-appearance:none}#frr-gpl{overflow-wrap:anywhere}' +
     // .
     // [T10] 하나 더: replace the next line (v270/dup)
     '' +
