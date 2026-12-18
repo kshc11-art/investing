@@ -4355,6 +4355,282 @@
   // ·
   // ·
   // ---- [T10] 같은 블록 하나 더, 확인 전 기능 (v270/dup only)
+  // v0.27.0 (plan v0.27.0 A 같은 블록 하나 더, B.0 and dup; 22 doc 3.2 Scene 판 '다음 (H-41 뒤)'): a block's values are not
+  // kept per scene (S01), so a scene of its own gets a second block of the type with the same values, and each scene
+  // plays one of the two. It shows behind the switch '확인 전 기능' ([T3] MV.on: off, this page only) until device check
+  // H-43 (the name of a second block of a type, what a block put in does to the slot's scene states, do switch and pedal
+  // assignments stay on the first). The block sheet's 자리 row (VIEW.blockDup, before 빼기) offers 같은 블록 하나 더 only
+  // when the right neighbour is empty (put before the first, the name '<type> 2' could point at the original), the
+  // chain's Routing reads S, the type is once in the chain, it is no file block and no block the remote does not put in,
+  // no scene is two-state or recalls a preset on the two slots, the block is 켬 or 끔 in every scene (a 그대로 there would
+  // change the other scenes) and no move of this rig stopped or was not read back as sent; else one line says why. Its
+  // sheet (kind 'dup', S.sel kept: a read of the screen opens the block sheet again) picks the scene the copy plays in
+  // (the one-state scenes; the scene now first) and shows what each scene gets. The run uses [T3]'s parts (valuesOf,
+  // mvChain, valuesPut, sceneKey, mvRead, mvCmp, mvPin; none edited), every step on the rig it started on: the values,
+  // the meta, the chain's Routing, then the chain, the FootSwitch and the rig read and the conditions checked again; the
+  // type into slot n+1 (1 chain PUT, chainOk, after the chain and the rig are read again, the chain checked 1.5 s
+  // later); the screen read again and the names checked ('<type>' in n, '<type> 2' in n+1); the copy off (On false: two
+  // blocks are not heard while the values are set); the values one key per PUT after a rig read (the model, the keys
+  // that change others, the rest: valuesOf's order, so a doubling block's B keys and Doubling go too; On and PresetName
+  // aside); the scene states (the copy 켬 in the scene picked and 끔 in the others, then the original 끔 in the scene
+  // picked; a key already right is not sent); then all read back and compared in one line that says switch and pedal
+  // assignments point at the original only. A copy not read back as sent, or a stop while the copy is in the chain, is
+  // kept as T3 keeps a move (MV.diff: the first 저장 stops, 다시 읽기 compares again). A stop sends nothing more and says
+  // the step and what is left. Without scenes the copy stays off and only the values go.
+  // DP: s (the block the sheet is for), pick (the scene the copy plays in, 0 without scenes)
+  var DP = { s: null, pick: 0 };
+  function dpCount(t, sl) {
+    var n = 0, i;
+    for (i = 0; i < sl.length; i++) if (!sl[i].empty && !sl[i].unknown && sl[i].type === t) n++;
+    return n;
+  }
+  // T3's words for a move, said for 하나 더
+  function dpWord(t) { return String(t).replace(/옮기지 않음/g, '하나 더 넣지 않음').replace(/옮기지 못함/g, '맞추지 못함'); }
+  // the scenes the copy may play in: the one-state scenes of the read c
+  function dpOne(c) {
+    var l = [], i;
+    for (i = 0; c && c.ok && i < c.list.length; i++) if (!c.list[i].two) l.push(c.list[i]);
+    return l;
+  }
+  // the scene states of slots n and n+1 in the read c, fs: '' when they let a copy in
+  function dpScene(c, fs, n) {
+    var w = sceneWhy(c, fs, [n, n + 1]), i, x, v;
+    if (w) return dpWord(w);
+    for (i = 0; i < c.list.length; i++) {
+      x = c.list[i];
+      v = fs['Scene' + x.n + '_' + (n - 1 + c.base) + '_Mode'];
+      if (v !== 1 && v !== 2) return x.short + '에서 그대로라 하나 더 넣지 않음 · Scene 표에서 켬이나 끔으로 정한 뒤';
+    }
+    return '';
+  }
+  // may the block in slot s get a copy in slot n+1? '' yes · '?' the chain's Routing not read for this read of the
+  // screen · anything else: the reason
+  function dupWhy(s) {
+    var n = s ? s.n : 0, o = n >= 1 && n < 14 ? S.slots[n] : null, w;
+    if (!MV.on) return '확인 전 기능이 꺼져 있음';
+    if (!canDo('edit')) return whyNot('edit');
+    if (!s || s.empty) return '빈 칸';
+    if (s.unknown) return n + '번 칸 블록을 몰라 하나 더 넣지 않음';
+    if (DENY.test(s.type)) return s.name + ': 리모컨이 넣지 않는 블록';
+    if (FILEB.test(s.type)) return s.name + ': 파일을 쓰는 블록(IR·클론·C-Verb·NAM)이라 하나 더 넣지 않음 · 기기에서';
+    if (dpCount(s.type, S.slots) > 1) return '같은 종류 블록이 이미 둘 이상 · 셋째 이름을 몰라 하나 더 넣지 않음';
+    if (!S.types || S.types.indexOf(s.type) < 0 || S.bad[s.type]) return s.name + ': 블록 목록 번호를 몰라 하나 더 넣지 않음';
+    if (n >= 14) return '14번 칸 뒤에는 칸이 없음';
+    if (!o || !o.empty) return '뒤 칸(' + (n + 1) + '번)이 비어 있어야 함 · 블록 넣기의 자리 고르기에서 자리만 비우기';
+    if ((w = dpScene(S.scn, S.fs, n))) return w;
+    // moveOk's two lines (where 다시 넣기 is: the menu, or the 편집 tab once [T11] draws VIEW.editTop)
+    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · ' + (VIEW.editTop ? '편집 탭의' : '메뉴의') + ' 다시 넣기부터';
+    if (MV.diff && sameRig(MV.diff.rig, S.rigs)) return '옮긴 뒤 대조 안 된 블록이 있음 · 다시 읽기로 대조하거나 저장한 뒤에';
+    if (S.cur && S.cur.s.path === s.path && (w = valuesWhy(s, S.cur.meta || {}, S.cur.v || {}))) return dpWord(w);
+    if (MV.rtLd !== S.ld) return '?';
+    if (MV.rt !== 'S') return MV.rt === undefined ? '경로(Routing)를 못 읽음 · 다시 읽기' : '경로(Routing)가 직렬 S로 읽히지 않음 (' + (MV.rt === null ? '값 없음' : MV.rt) + ') · 하나 더 넣지 않음';
+    return '';
+  }
+  // the block sheet's 자리 row: the button, or one line why (nothing while the Routing is read: T3's line says so)
+  VIEW.blockDup = function (s) {
+    var w;
+    if (!MV.on || !canDo('edit') || !s || s.empty || s.unknown) return '';
+    w = dupWhy(s);
+    if (w === '?') { rtRead(); return ''; }
+    if (w) return '<p class="hint" data-dup style="grid-column:1/-1;margin:0">' + esc('하나 더: ' + w) + '</p>';
+    return '<button type="button" data-a="dup" data-dup data-can="edit"' + (S.busy ? ' disabled' : '') + '>같은 블록 하나 더</button>';
+  };
+  // the Routing answered (rtRead calls mvRedraw): the [data-dup] nodes of the open block sheet, or the dup sheet, again
+  function dpRows() {
+    var c = S.cur, b, old, i;
+    if (S.sheet === 'dup') { if (DP.s) drawDup(); return; }
+    if (!c || S.sheet !== 'block' || !el.pn || !el.pn.querySelector) return;
+    b = el.pn.querySelector('.row3 [data-a="rm"]');
+    if (!b) return;
+    old = el.pn.querySelectorAll('[data-dup]');
+    for (i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+    b.insertAdjacentHTML('beforebegin', VIEW.blockDup(c.s));
+  }
+  mvRedraw = (function (f) { return function () { f(); dpRows(); }; })(mvRedraw);
+  // the dup sheet drawn again where the others are (relock, a failed read)
+  redraw = (function (f) { return function () { if (S.sheet === 'dup' && DP.s) return drawDup(); return f(); }; })(redraw);
+  // the scene the copy plays in at first: the scene now when it is one-state, else the first one-state scene
+  function dpFirst() {
+    var l = dpOne(S.scn), c = S.scn, i;
+    for (i = 0; c && i < l.length; i++) if (l[i].n === c.cur) return c.cur;
+    return l.length ? l[0].n : 0;
+  }
+  function dpPrev() {
+    var l = dpOne(S.scn), p = sceneBy(DP.pick), r = [], i;
+    for (i = 0; i < l.length; i++) if (l[i].n !== DP.pick) r.push(l[i].short);
+    return (p ? p.short + ': 새 블록 켬, 원래 블록 끔' : '') + (r.length ? (p ? ' · ' : '') + r.join('·') + ': 새 블록 끔, 원래 블록 그대로' : '');
+  }
+  function drawDup() {
+    var s = DP.s, n = s.n, l = dpOne(S.scn), w = dupWhy(s), o = [], h, i;
+    if (w === '?') rtRead();
+    h = '<div class="bh"><h2><small>같은 블록 하나 더</small>' + esc(n + '번 ' + s.name + ' → ' + (n + 1) + '번 칸에 같은 값으로') + '</h2>' + shutBtn() + '</div>';
+    for (i = 0; i < l.length; i++) o.push([l[i].n, l[i].short]);
+    if (l.length) h += '<div class="sec"><h3>새 블록을 쓸 Scene</h3>' + seg('duppick', DP.pick, o, true) + '<p class="mu" id="frr-dpv">' + esc(dpPrev()) + '</p></div>';
+    else h += '<p class="mu">Scene 스위치 없음 · 새 블록은 꺼 둔 채 값만 복사</p>';
+    h += '<p class="hint">토글 스위치·페달 배정은 원래 블록만 가리킴 · 새 블록은 값을 다 맞출 때까지 꺼 둠</p>';
+    // the conditions moved since the sheet opened: the reason instead of the button (sync would turn a disabled one on)
+    if (w) h += '<p class="mu">' + esc(w === '?' ? '경로(Routing) 확인 중' : '하나 더: ' + w) + '</p>';
+    else h += '<button type="button" class="pri wide" data-a="dupgo" data-can="edit"' + (S.busy ? ' disabled' : '') + '>하나 더 넣기</button>';
+    el.pn.innerHTML = h;
+  }
+  ACT.dup = function () {
+    var c = S.cur, s = c && c.s;
+    if (!s || S.busy || dupWhy(s) !== '') return;
+    DP.s = s;
+    DP.pick = dpFirst();
+    // a block read on the way is not drawn over it (as menu); S.sel stays: the grid keeps the row, 닫기 shuts
+    S.cur = null;
+    S.seq++;
+    sheet('dup');
+    el.sh.setAttribute('aria-label', '같은 블록 하나 더');
+    el.sh.scrollTop = 0;
+    drawDup();
+  };
+  // a scene picked: the buttons and the preview follow (nothing drawn again under the finger)
+  ACT.duppick = function (t) {
+    var v = +t.getAttribute('data-v'), x = sceneBy(v), b, i, p;
+    if (!x || x.two || S.sheet !== 'dup') return;
+    DP.pick = v;
+    b = el.pn.querySelectorAll('[data-a="duppick"]');
+    for (i = 0; i < b.length; i++) b[i].setAttribute('aria-pressed', String(+b[i].getAttribute('data-v') === v));
+    p = el.pn.querySelector('#frr-dpv');
+    if (p) p.textContent = dpPrev();
+  };
+  ACT.dupgo = function () { dupRun(); };
+  function dupRun() {
+    var s0 = DP.s, n = s0 ? s0.n : 0, s = n ? S.slots[n - 1] : null, pick = DP.pick, name = S.rigs && S.rigs.loadedName, typ, w, x, N, O, m, src, keys = [], cp;
+    if (!s0 || S.busy || !canWrite()) return;
+    w = !sameBlk(s, s0) ? n + '번 칸이 바뀌어 있음 · 블록 화면에서 다시' : dupWhy(s);
+    if (!w && dpOne(S.scn).length && !((x = sceneBy(pick)) && !x.two)) w = '고른 Scene을 못 찾음 · 다시 고르기';
+    if (w) return status('하나 더 넣지 않음: ' + (w === '?' ? '경로(Routing) 확인 중 · 잠시 뒤 다시' : w));
+    if (!dpOne(S.scn).length) pick = 0;
+    typ = s.type;
+    if (!window.confirm(n + '번 ' + s.name + ' 하나 더 넣기 (확인 전 기능) · ' + (n + 1) + '번 칸에 같은 블록을 넣고 값을 복사' + (pick ? ' · ' + sceneOf(pick) + '에서 새 블록 켬, 원래 블록 끔' : '') +
+      ' · 체인 쓰기 1번 · 토글 스위치·페달 배정은 원래 블록만 가리킴 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태')) return;
+    // the copy (N, compared at the end) and, with a scene picked, the original's state there (O, compared again by 다시 읽기)
+    N = mvBlk(s, n + 1);
+    N.name = typ + ' 2';
+    N.from = n;
+    N.at = n + 1;
+    O = pick ? { type: typ, name: s.name, at: n, keys: [], v: {}, meta: {}, st: {} } : null;
+    if (O) O.st[pick] = 2;
+    m = { name: name, rk: rigKey(S.rigs), off: S.off, lost: drop(), step: '읽기', sent: false, ing: '하나 더 넣는 중', op: null, n: n, typ: typ, N: N, O: O, off1: false, v0: false, v1: false, s1: false };
+    S.busy = true;
+    S.job = '하나 더';
+    shut();
+    mvSay(m);
+    settled(10000).then(function () {
+      mvPin(m);
+      return Promise.all([valuesOf(s), api.get(CHAIN)]);
+    }).then(function (r) {
+      var rt = r[1] && typeof r[1] === 'object' ? r[1].Routing : undefined;
+      src = r[0];
+      if (rt !== 'S') throw sayErr('경로(Routing)가 직렬 S로 읽히지 않음 (' + (rt == null ? '값 없음' : rt) + ')');
+      mvPin(m);
+      return fresh(name, true);
+    }).then(function (f) {
+      var sl = f.sl, c = scenesOf(f.fs, sl), l, i, y, op;
+      if (!sameBlk(sl[n - 1], s) || !(sl[n] && sl[n].empty)) throw mvErr('slot');
+      if (dpCount(typ, sl) !== 1) throw sayErr('같은 종류 블록이 이미 둘 이상 · 셋째 이름을 몰라 하나 더 넣지 않음');
+      if ((w = dpScene(c, f.fs, n))) throw sayErr(w);
+      l = dpOne(c);
+      if (pick && !((y = sceneBy(pick, c)) && !y.two)) throw sayErr('Scene 스위치가 바뀜 · 다시 고르기');
+      keep(sl);
+      S.fs = f.fs;
+      S.scn = c;
+      for (i = 0; pick && i < l.length; i++) N.st[l[i].n] = l[i].n === pick ? 1 : 2;
+      for (i = 0; i < src.keys.length; i++) if (src.keys[i] !== 'On') keys.push(src.keys[i]);
+      N.meta = src.meta;
+      N.v = {};
+      for (i = 0; i < keys.length; i++) N.v[keys[i]] = src.v[keys[i]];
+      N.keys = keys.slice();
+      if (dpOn(src.meta)) { N.keys.push('On'); N.v.On = false; }
+      op = inOp(N, n + 1);
+      op.pre = function (sl) { return !!(sl[n] && sl[n].empty) && sameBlk(sl[n - 1], s) && dpCount(typ, sl) === 1; };
+      m.op = op;
+      m.step = op.w;
+      mvSay(m);
+      return mvChain(m, op);
+    }).then(function () {
+      m.step = '다시 읽기';
+      mvSay(m);
+      return load().then(function (ok) { if (!ok) throw mvErr('read'); mvPin(m); });
+    }).then(function () {
+      var a = S.slots[n - 1], b = S.slots[n];
+      if (!(b && !b.empty && !b.unknown && b.type === typ && b.name === typ + ' 2' && a && !a.empty && a.type === typ && a.name === typ)) throw sayErr('둘째 블록 이름이 예상과 다름 (' + (b && !b.empty ? b.name : '빈 칸') + ')');
+      cp = b;
+      if (!dpOn(N.meta)) return;
+      m.step = '새 블록 끔';
+      mvSay(m);
+      mvPin(m);
+      return gate(false, m.rk).then(function () { return track(api.put(cp.path, { On: false })); }).then(function () { m.off1 = true; });
+    }).then(function () {
+      m.step = typ + ' 값 복사';
+      mvSay(m);
+      m.v0 = keys.length > 0;
+      return valuesPut(cp, { type: typ, keys: keys, v: N.v }, m);
+    }).then(function () {
+      var l = [], k;
+      m.v1 = true;
+      for (k in N.st) if (N.st.hasOwnProperty(k)) l.push(+k);
+      return mvEach(l, function (k) {
+        m.step = 'Scene 상태 (' + sceneOf(k) + ' ' + (n + 1) + '번 칸 새 블록 ' + modeName(N.st[k]) + ')';
+        mvSay(m);
+        return sceneKey(m, k, n + 1, typ, N.st[k]);
+      });
+    }).then(function () {
+      if (!pick) return;
+      m.step = 'Scene 상태 (' + sceneOf(pick) + ' ' + n + '번 칸 원래 블록 끔)';
+      mvSay(m);
+      return sceneKey(m, pick, n, typ, 2);
+    }).then(function () {
+      m.s1 = true;
+      m.step = '되읽어 대조';
+      mvSay(m);
+      return load().then(function (ok) { if (!ok) throw mvErr('read'); mvPin(m); return mvRead(N); });
+    }).then(function (got) {
+      var c = mvCmp([N], [got]), ok = c.ok, bad = c.bad, line = c.line, sc = S.scn, key, v, t;
+      if (pick) {
+        key = sc && sc.ok && S.fs ? 'Scene' + pick + '_' + (n - 1 + sc.base) + '_Mode' : '';
+        v = key && S.fs.hasOwnProperty(key) ? S.fs[key] : undefined;
+        if (v !== 2) {
+          t = '원래 블록 ' + sceneOf(pick) + ' 끔 · 읽음 ' + stateName(1, v);
+          ok = false;
+          bad = bad ? bad + ' · ' + t : t;
+          line += ' · ' + t;
+        }
+      }
+      S.busy = false;
+      S.job = '';
+      MV.diff = ok ? null : { rig: m.rk, words: bad, seen: false, blks: O ? [N, O] : [N] };
+      status();
+      say('하나 더 넣음: ' + typ + ' ' + n + '번 → ' + (n + 1) + '번 칸 (' + typ + ' 2) · ' + line + (pick ? ' · ' + sceneOf(pick) + '에서 새 블록 켬, 원래 블록 끔' : ' · 새 블록은 꺼 둠') +
+        ' · 토글 스위치·페달 배정은 원래 블록만 가리킴 · 기기에 남기려면 저장' + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
+    }, function (e) { dupStop(m, e); });
+  }
+  function dpOn(meta) { return !!(meta && meta.On && kind(meta.On) === 'bool'); }
+  // a step failed: nothing more is sent; the screen is read again unless the rig changed (as mvStop); the line says the
+  // step and what is left; a copy in the chain of this rig is kept (MV.diff: the first 저장 stops, 다시 읽기 compares it
+  // with all it was meant to get)
+  function dupStop(m, e) {
+    var why = mvWhy(e, m.op), step = String(m.step).replace(' 값 되쓰기 (', ' 값 복사 ('), n = m.n, N = m.N;
+    S.busy = false;
+    S.job = '';
+    (e && (e.changed || e.other) ? S.lp || Promise.resolve(false) : load()).then(function () {
+      var here = sameRig(S.rigs, m.rk), b = S.slots[n], now = S.rigs && S.rigs.loadedName, rn = m.rk.loadedName, t;
+      if (!here && typeof now === 'string') why = '기기의 Rig가 바뀜 (지금 ' + (now || '이름 없음') + (now === rn ? ', ID 다름' : '') + ')';
+      // a reason T3 words for a move: said once, the line starts with it
+      t = (m.sent ? '하나 더 멈춤' : '하나 더 넣지 않음') + ': ' + step + ' · ' + dpWord(why).replace(/ · 하나 더 넣지 않음(?= · |$)/g, '');
+      if (here && N.sent && b && !b.empty && !b.unknown && b.type === m.typ) {
+        t += ' · ' + (n + 1) + '번 칸의 새 블록: ' + (m.off1 ? '꺼짐' : '켜짐일 수 있음') + ', ' + (m.s1 ? '값 복사함' + (m.O ? ', Scene 상태 정함' : '') + ' · 다시 읽기로 대조'
+          : m.v1 ? '값 복사함, Scene 상태 일부만 · 빼거나 Scene 표에서 정한 뒤 저장' : (m.v0 ? '값 일부만 복사' : '값 복사 안 함') + ' · 빼거나 값을 맞춘 뒤 저장');
+        MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ')', seen: false, blks: m.O ? [N, m.O] : [N] };
+      } else if (!here && N.sent) t += ' · ' + rn + '의 ' + (n + 1) + '번 칸에 새 블록이 남았을 수 있음 · 저장 전이라 기기에서 ' + rn + ' Rig를 다시 부르면 처음 상태';
+      else t += ' · 바뀐 것 없음';
+      status();
+      say(t + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
+    });
+  }
   // ---- [T10] end
   // ·
   // ·
@@ -4461,7 +4737,7 @@
     '' +
     // .
     // [T10] 하나 더: replace the next line (v270/dup)
-    '' +
+    '.row3>[data-dup]{order:1;grid-column:1/-1}' +
     // .
     // [T11] 메뉴를 탭으로: replace the next line (v270/menu)
     '';

@@ -11849,6 +11849,396 @@ def w41_t3(browser, kw):
     ok(not bad and seen, "W41 move no banned word or em dash in the sheet, the menu and the lines (%r)" % bad[:3])
 
 
+def w45_dup(browser, kw):
+    """v0.27.0 dup (plan v0.27.0 A 같은 블록 하나 더, B.0 and dup): the block sheet's 자리 row offers 같은 블록 하나 더
+    behind the switch '확인 전 기능' (off by default) when the right neighbour is empty, Routing reads S, the type is
+    once in the chain, it is no file or DENY block, no scene is two-state or recalls a preset on the two slots and the
+    block is 켬 or 끔 in every scene; otherwise one line says why (a full right neighbour points to 자리만 비우기). Its
+    sheet picks the scene the copy plays in (the scene now first) and shows what each scene gets. The run (the YOU-shaped
+    rig with slot 9 empty) puts the type into the next slot (1 chain PUT), turns the copy off, copies the values one key
+    per PUT (no On, no PresetName), sets the scene states (copy 켬 in the scene picked, 끔 elsewhere; the original 끔 in
+    the scene picked), reads back and compares in one line that says switch and pedal assignments point at the original
+    only; a save goes through. Without scenes the copy stays off. A stop names the step and what is left, sends nothing
+    more and holds the first 저장 while the copy is in the chain; a value read back different holds it too; a key the
+    meta names that the read lacks (M01) starts nothing. Device check H-43 is what this cannot show."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    CH = "/api/v1/object-properties/Evil/Engine/Patch/Chain"
+    PATCH = "/api/v1/object-properties/Evil/Engine/Patch/"
+    RIGS = "/api/v1/object-properties/Evil/API/Rigs"
+    G1, G2 = PATCH + "Graphic_EQ", PATCH + "Graphic_EQ_2"
+    GEQ = YOU_TYPES.index("Graphic EQ")
+    WORDS = "하나 더 넣음|하나 더 멈춤|하나 더 넣지 않음"
+    seen = []
+
+    def until(page, fn, n=80):
+        for _ in range(n):
+            if fn():
+                return True
+            page.wait_for_timeout(50)
+        return bool(fn())
+
+    def quiet(page, st, ms=300):
+        for _ in range(40):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def state(edit=None, chain=None, rig="TST-YOU", **fs):
+        # plan dup: the YOU-shaped rig with slot 9 empty (BBD Delay and AIR Reverb one slot later, their scene states with
+        # them); 8 Graphic EQ off now, Gain 0.7, 끔 · 끔 · 켬 in A1 · A2 · A3 (A3 now)
+        M = {n: dict(YOU_MODES[n]) for n in (1, 2, 3)}
+        for n in (1, 2, 3):
+            M[n][10], M[n][11] = M[n][9], M[n][10]
+            M[n][9] = 0
+        if edit:
+            edit(M)
+        a = dict(modes=M)
+        a.update(fs)
+        st = dev_you(rig, **a)
+        st["chain"] = list(chain or [1, 2, 3, 4, 5, 6, 7, 8, 0, 9, 10, 0, 0, 0])
+        st["objs"] = {}
+        for s in range(1, 15):
+            dev_make(st, s)
+        if "Graphic_EQ" in st["objs"]:
+            st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.7
+        return st
+
+    def answer(st, route, method, path, body, code=200, js="{}"):
+        st["log"].append((method, path, body))
+        route.fulfill(status=code, content_type="application/json", body=js)
+        return True
+
+    def opened(st, size=None):
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+
+        # the mock device as it is, except st["hook"](route, method, path, body): True when it answered the request itself
+        def wrap(route):
+            q = route.request
+            h = st.get("hook")
+            if h and h(route, q.method, up.unquote(up.urlsplit(q.url).path), q.post_data):
+                return None
+            return st["_handle"](route)
+        ctx.route(re.compile(r"^http://headrushflexprime\.local/"), wrap)
+        page, errs = remote_open(ctx)
+        st["asked"] = []
+        page.on("dialog", lambda d: (st["asked"].append(d.message), d.accept()))
+        quiet(page, st)
+        return ctx, page, errs
+
+    def sw_on(page):
+        # the switch '확인 전 기능' (plan B.0): in the menu at base2, in the 편집 pane once `menu` is in
+        b = page.locator("#frr [data-a='mvsw']")
+        if not b.count():
+            rmenu(page)
+        page.locator("#frr [data-a='mvsw']").first.dispatch_event("click")
+        rclose(page)
+
+    def pn(page):
+        return page.locator("#frr-pn").inner_text() if page.locator("#frr-sh").is_visible() else ""
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def dup(page):
+        return page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-dup]')).map(e => [e.tagName, e.textContent.trim()])" % SH)
+
+    def sheet(page, st, n):
+        rslot(page, n)
+        try:
+            page.wait_for_selector("#frr-pn [data-a='rm']", state="attached", timeout=4000)
+        except Exception:
+            pass
+        quiet(page, st)
+        seen.append(pn(page))
+        return dup(page)
+
+    def open_dup(page, st):
+        b = page.locator("#frr-pn [data-a='dup']")
+        if not b.count():
+            return False
+        b.click()
+        try:
+            page.wait_for_selector("#frr-pn [data-a='dupgo']", timeout=3000)
+        except Exception:
+            return False
+        seen.append(pn(page))
+        return True
+
+    def go(page, st, n=400):
+        # 하나 더 넣기 in the dup sheet; the line the run ends with
+        b = page.locator("#frr-pn [data-a='dupgo']")
+        if not b.count():
+            return ""
+        b.click()
+        until(page, lambda: re.search(WORDS, stx(page)), n)
+        quiet(page, st)
+        seen.append(stx(page))
+        return stx(page)
+
+    def puts(st, n0, path=None):
+        return [json.loads(x[2]) for x in st["log"][n0:] if x[0] == "PUT" and (path is None or x[1] == path)]
+
+    def posts(st, n0=0):
+        return [x for x in st["log"][n0:] if x[0] == "POST"]
+
+    def save(page, st):
+        # one 저장 press: the confirm is accepted; returns the POSTs it made and the line
+        n0 = len(st["log"])
+        page.locator("#frr .acts [data-a='save']").click()
+        until(page, lambda: posts(st, n0) or "저장 안 함" in stx(page), 60)
+        quiet(page, st)
+        seen.append(stx(page))
+        return posts(st, n0), stx(page)
+
+    def fsm(st, n, slot):
+        return st["fs"]["props"]["Scene%d_%d_Mode" % (n, slot - 1)]
+
+    # ---------------------------------------------------------------- a) off by default; on: the button, 44 px at 320
+    st = state()
+    ctx, page, errs = opened(st, (320, 568))
+    d0 = sheet(page, st, 8)
+    rclose(page)
+    sw_on(page)
+    d1 = sheet(page, st, 8)
+    box = page.evaluate("""() => { const r = %s, b = r.querySelector('#frr-pn [data-a=dup]'), f = r.getElementById('frr'), p = r.getElementById('frr-pn'), w = r.querySelector('#frr-pn .row3');
+      const x = b ? b.getBoundingClientRect() : null; return x ? [Math.round(x.left), Math.round(x.right), Math.round(x.height), b.scrollWidth <= b.clientWidth + 1,
+      f.scrollWidth <= f.clientWidth, p.scrollWidth <= p.clientWidth, w.scrollWidth <= w.clientWidth] : null; }""" % SH)
+    rclose(page)
+    d2 = sheet(page, st, 7)
+    ok(d0 == [] and d1 == [["BUTTON", "같은 블록 하나 더"]] and not dev_writes(st),
+       "W45 dup a) off: no 하나 더 in the block sheet of slot 8 (%r); on: the button 같은 블록 하나 더 (%r), nothing written" % (d0, d1))
+    ok(box and box[0] >= 0 and box[1] <= 320 and box[2] >= 44 and all(box[3:]),
+       "W45 dup a) 320: the button 44 px high in the 자리 row, nothing cut, nothing sideways (%r)" % box)
+    ok(d2 == [["P", "하나 더: 뒤 칸(8번)이 비어 있어야 함 · 블록 넣기의 자리 고르기에서 자리만 비우기"]],
+       "W45 dup a) slot 7 (its right neighbour a block): the reason points to 자리만 비우기 (%r)" % d2)
+    rclose(page)
+    ok(not errs, "W45 dup a) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- b) the sheet, c) the run, d) after it
+    st = state()
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    sheet(page, st, 8)
+    n0 = len(st["log"])
+    o1 = open_dup(page, st)
+    title = page.locator("#frr-pn .bh h2").inner_text() if o1 else ""
+    picks = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-a=duppick]')).map(b => [b.textContent.trim(), b.getAttribute('aria-pressed')])" % SH)
+    pv0 = page.locator("#frr-dpv").inner_text().strip() if page.locator("#frr-dpv").count() else ""
+    hint = pn(page)
+    if page.locator("#frr-pn [data-a='duppick'][data-v='1']").count():
+        page.locator("#frr-pn [data-a='duppick'][data-v='1']").click()
+    pv1 = page.locator("#frr-dpv").inner_text().strip() if page.locator("#frr-dpv").count() else ""
+    p1 = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-a=duppick]')).map(b => b.getAttribute('aria-pressed'))" % SH)
+    if page.locator("#frr-pn [data-a='duppick'][data-v='3']").count():
+        page.locator("#frr-pn [data-a='duppick'][data-v='3']").click()
+    seen.append(pn(page))
+    opening = st["log"][n0:]
+    ok(o1 and "8번 Graphic EQ → 9번 칸에 같은 값으로" in title and picks == [["A1", "false"], ["A2", "false"], ["A3", "true"]]
+       and pv0 == "A3: 새 블록 켬, 원래 블록 끔 · A1·A2: 새 블록 끔, 원래 블록 그대로" and "토글 스위치·페달 배정은 원래 블록만 가리킴" in hint,
+       "W45 dup b) the sheet: the title, the scenes to pick (A3 now first), the preview, the note on assignments (%r, %r, %r)" % (title, picks, pv0))
+    ok(pv1 == "A1: 새 블록 켬, 원래 블록 끔 · A2·A3: 새 블록 끔, 원래 블록 그대로" and p1 == ["true", "false", "false"]
+       and not [x for x in opening if x[0] != "GET"] and len(opening) <= 1,
+       "W45 dup b) A1 picked: the preview follows (%r, %r); opening and picking sent no write, at most the Routing read (%r)" % (pv1, p1, opening))
+
+    n0 = len(st["log"])
+    line = go(page, st)
+    log = st["log"][n0:]
+    cp = puts(st, n0, CH)
+    g2 = puts(st, n0, G2)
+    fp = puts(st, n0, FS_URL)
+    allp = [x for x in log if x[0] in ("PUT", "POST")]
+    gets = [x for x in log if x[0] == "GET"]
+    print("  W45 dup measured c): %d GET, %d PUT, %d POST" % (len(gets), len([x for x in log if x[0] == "PUT"]), len(posts(st, n0))))
+    ask = st["asked"][-1] if st["asked"] else ""
+    ok(ask == "8번 Graphic EQ 하나 더 넣기 (확인 전 기능) · 9번 칸에 같은 블록을 넣고 값을 복사 · A3에서 새 블록 켬, 원래 블록 끔 · 체인 쓰기 1번 · "
+       "토글 스위치·페달 배정은 원래 블록만 가리킴 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태",
+       "W45 dup c) the confirm says what it does (%r)" % ask)
+    ok(cp == [{"ModuleType9": GEQ}] and st["chain"][8] == GEQ and not puts(st, n0, G1)
+       and g2 == [{"On": False}, {"Gain": 0.7}, {"MidGain": 0.5833}, {"HiMidGain": 0.5625}],
+       "W45 dup c) 1 chain PUT, then on Graphic_EQ_2 On false and one key per value, none on Graphic_EQ (%r, %r)" % (cp, g2))
+    ok(len(fp) == 4 and all(len(b) == 1 for b in fp) and {list(b)[0]: list(b.values())[0] for b in fp} == {"Scene1_8_Mode": 2, "Scene2_8_Mode": 2, "Scene3_8_Mode": 1, "Scene3_7_Mode": 2}
+       and all(list(b)[0].endswith("_8_Mode") for b in fp[:3]) and [fsm(st, n, 9) for n in (1, 2, 3)] == [2, 2, 1] and [fsm(st, n, 8) for n in (1, 2, 3)] == [2, 2, 2],
+       "W45 dup c) the scene states: the copy's three first, then the original off in A3 (%r)" % fp)
+    ok(all(len(json.loads(x[2] or "{}")) == 1 for x in log if x[0] == "PUT") and not posts(st, n0)
+       and not any("PresetName" in json.loads(x[2] or "{}") or json.loads(x[2] or "{}").get("On") is True for x in allp),
+       "W45 dup c) one key per PUT, no PresetName, no On true, no method (%r)" % allp[:3])
+    # a rig read between each write and the one before it (the Scene 음량 bar of T2 reads its block after a read of the
+    # screen, so another GET may come between the rig read and the write)
+    before, prev = True, -1
+    for i, x in enumerate(log):
+        if x[0] in ("PUT", "POST"):
+            before = before and RIGS in [y[1] for y in log[prev + 1:i] if y[0] == "GET"]
+            prev = i
+    ok(before, "W45 dup c) a rig read before every write")
+    c2, c1 = st["objs"].get("Graphic_EQ_2", {}).get("props", {}), st["objs"]["Graphic_EQ"]["props"]
+    ok(c2.get("On") is False and c2.get("Gain") == 0.7 and c2.get("MidGain") == 0.5833 and c2.get("HiMidGain") == 0.5625 and c1["On"] is False and c1["Gain"] == 0.7,
+       "W45 dup c) the copy holds the values, off; the original as it was (%r, %r)" % (c2, c1))
+    ok(all(w in line for w in ("하나 더 넣음: Graphic EQ 8번 → 9번 칸 (Graphic EQ 2)", "값 4개 맞음", "Scene 상태 3개 맞음", "A3에서 새 블록 켬, 원래 블록 끔", "원래 블록만 가리킴", "기기에 남기려면 저장"))
+       and "기다리던 값" not in line, "W45 dup c) the line compares what was read back (%r)" % line)
+    pp, sl = save(page, st)
+    ok(len(pp) == 1 and pp[0][1].endswith("/saveRig"), "W45 dup c) then 저장 goes through: nothing held (%r, %r)" % (pp, sl[:120]))
+
+    nm9 = page.locator("#frr-grid [data-slot='9']").inner_text().strip()
+    d8 = sheet(page, st, 8)
+    rclose(page)
+    rslot(page, 9)
+    try:
+        page.wait_for_selector("#frr-pn [data-k='Gain'] [data-a='up']", timeout=4000)
+    except Exception:
+        pass
+    quiet(page, st)
+    n1 = len(st["log"])
+    if page.locator("#frr-pn [data-k='Gain'] [data-a='up']").count():
+        page.locator("#frr-pn [data-k='Gain'] [data-a='up']").click()
+    until(page, lambda: [x for x in st["log"][n1:] if x[0] == "PUT"], 60)
+    quiet(page, st)
+    p9 = [(x[1], json.loads(x[2])) for x in st["log"][n1:] if x[0] == "PUT"]
+    ok(nm9 == "Graphic EQ 2" and d8 and d8[0][1].startswith("하나 더: 같은 종류 블록이 이미 둘 이상")
+       and len(p9) == 1 and p9[0][0] == G2 and list(p9[0][1]) == ["Gain"],
+       "W45 dup d) slot 9 shows Graphic EQ 2 (%r); slot 8 says why not again (%r); 9's value goes to Graphic_EQ_2 alone (%r)" % (nm9, d8, p9))
+    rclose(page)
+    rview(page, "chain")
+    until(page, lambda: page.evaluate("() => Array.from(%s.querySelectorAll('#frr-cv .cvo')).every(e => e.textContent.trim() !== '…')" % SH), 100)
+    rows = page.evaluate("""() => [8, 9].map(n => { const b = %s.querySelector("#frr-cv .cvr[data-slot='" + n + "']");
+      return b ? [b.querySelector('.cvm > b').textContent.trim(), (b.querySelector('.cvs') || {}).textContent, b.querySelector('.cvo').textContent.trim()] : null; })""" % SH)
+    ok(rows == [["Graphic EQ", "A1 끔 · A2 끔 · A3 끔", "꺼짐"], ["Graphic EQ 2", "A1 끔 · A2 끔 · A3 켬", "꺼짐"]],
+       "W45 dup d) the chain view shows both blocks with their scene states and 꺼짐 (%r)" % rows)
+    ok(not errs, "W45 dup b~d) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- e) refusals: the reason in the block sheet, no write
+    def refused(st, slot, want, where):
+        ctx, page, errs = opened(st)
+        sw_on(page)
+        d = sheet(page, st, slot)
+        p = pn(page)
+        ok((d == [] if want is None else d == [["P", "하나 더: " + want]]) and not dev_writes(st) and not errs,
+           "W45 dup e) %s: %r (want %r), no write" % (where, d, want))
+        ctx.close()
+        return p
+
+    refused(state(edit=lambda M: M[2].__setitem__(8, 0)), 8, "A2에서 그대로라 하나 더 넣지 않음 · Scene 표에서 켬이나 끔으로 정한 뒤", "그대로 in A2")
+    refused(state(two=(2,)), 8, "A2: 두 상태 Scene이 있어 하나 더 넣지 않음 · 둘째 상태는 기기에서", "a two-state scene")
+    refused(state(presets={(1, 9): "X"}), 8, "A1 9번 칸에 프리셋 불러오기(X)가 있어 하나 더 넣지 않음 · 프리셋은 기기에서", "a preset recall on slot 9")
+    st = state()
+    st["hook"] = lambda r, m, p, b: m == "GET" and p == CH and answer(st, r, m, p, b, 200, json.dumps(dict({"ModuleType%d" % (i + 1): v for i, v in enumerate(st["chain"])}, Routing="P")))
+    refused(st, 8, "경로(Routing)가 직렬 S로 읽히지 않음 (P) · 하나 더 넣지 않음", "Routing P")
+    refused(state(chain=[1, 2, 3, 4, 5, 6, 7, 0, 0, 9, 10, 0, 0, 8]), 14, "14번 칸 뒤에는 칸이 없음", "slot 14")
+    p = refused(state(rig="YOU"), 8, None, "a song rig")
+    ok("곡 Rig는 읽기만" in p, "W45 dup e) a song rig: the sheet's own line says why (%r)" % p[:120])
+    st = state()
+    st["types"] = YOU_TYPES + ["IR (2048)"]
+    st["chain"][7] = len(YOU_TYPES)
+    st["objs"] = {}
+    for s in range(1, 15):
+        dev_make(st, s)
+    st["objs"]["IR_(2048)"] = {"meta": {"type": "object", "properties": {"On": DEV_BOOL, "Level": dev_num(0, 100, 1), "IRName": {"type": "string"}}},
+                               "props": {"On": True, "Level": 0.5, "IRName": "Impulse Responses/User/A.wav"}}
+    refused(st, 8, "IR (2048): 파일을 쓰는 블록(IR·클론·C-Verb·NAM)이라 하나 더 넣지 않음 · 기기에서", "a file block")
+
+    # ---------------------------------------------------------------- f) no scenes: the copy stays off, values only
+    st = state(scenes={})
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    sheet(page, st, 8)
+    open_dup(page, st)
+    p = pn(page)
+    n0 = len(st["log"])
+    line = go(page, st)
+    ask = st["asked"][-1] if st["asked"] else ""
+    ok(not page.locator("#frr [data-a='duppick']").count() and "Scene 스위치 없음 · 새 블록은 꺼 둔 채 값만 복사" in p
+       and puts(st, n0, CH) == [{"ModuleType9": GEQ}] and len(puts(st, n0, G2)) == 4 and not puts(st, n0, FS_URL)
+       and "새 블록은 꺼 둠" in line and "값 4개 맞음" in line and "Scene 상태" not in line and "에서 새 블록 켬" not in ask,
+       "W45 dup f) no scenes: no pick, 1 chain PUT and 4 value PUTs, no FootSwitch PUT (%r, %r)" % (puts(st, n0), line))
+    ok(not errs, "W45 dup f) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- g) stops
+    # a value PUT answered 500: stop there, the copy is kept as not compared (the first 저장 stops, the second asks)
+    st = state()
+    st["hook"] = lambda r, m, p, b: m == "PUT" and p == G2 and "MidGain" in json.loads(b or "{}") and answer(st, r, m, p, b, 500, '{"desc":"refused"}')
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    sheet(page, st, 8)
+    open_dup(page, st)
+    n0 = len(st["log"])
+    line = go(page, st)
+    pl = [(x[1], json.loads(x[2])) for x in st["log"][n0:] if x[0] == "PUT"]
+    ok("하나 더 멈춤: Graphic EQ 값 복사 (MidGain) · 기기 응답 오류 500" in line and "9번 칸의 새 블록: 꺼짐, 값 일부만 복사 · 빼거나 값을 맞춘 뒤 저장" in line
+       and pl and pl[-1] == (G2, {"MidGain": 0.5833}) and not puts(st, n0, FS_URL),
+       "W45 dup g) a value PUT answered 500: the line names the step and what is left, nothing sent after it (%r, %r)" % (line, pl[-2:]))
+    pp1, s1 = save(page, st)
+    k = len(st["asked"])
+    pp2, s2 = save(page, st)
+    ok(not pp1 and "저장 안 함" in s1 and "하나 더 멈춤" in s1 and len(pp2) == 1 and len(st["asked"]) == k + 1 and "하나 더 멈춤" in st["asked"][-1],
+       "W45 dup g) the first 저장 sends nothing and names it (%r), the second asks with it and saves (%r)" % (s1[:140], pp2))
+    ok(not errs, "W45 dup g) 500 page errors: %s" % errs[:3])
+    ctx.close()
+
+    # the chain PUT answered without effect: the PUT went, nothing changed, nothing held
+    st = state()
+    st["hook"] = lambda r, m, p, b: m == "PUT" and p == CH and answer(st, r, m, p, b)
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    sheet(page, st, 8)
+    open_dup(page, st)
+    n0 = len(st["log"])
+    line = go(page, st)
+    ok("하나 더 멈춤: 9번 칸에 Graphic EQ 넣기 · 기기가 블록을 넣지 않음 · DSP 부족일 수 있음 · 바뀐 것 없음" in line
+       and len(puts(st, n0)) == 1 and st["chain"][8] == 0,
+       "W45 dup g) the chain step the device did not take: stop there, nothing changed (%r, %r)" % (line, puts(st, n0)))
+    pp, s1 = save(page, st)
+    ok(len(pp) == 1, "W45 dup g) nothing held: 저장 goes through (%r)" % s1[:140])
+    ok(not errs, "W45 dup g) silent page errors: %s" % errs[:3])
+    ctx.close()
+
+    # a value read back different at the end: said, and the first 저장 stops
+    st = state()
+
+    def other(r, m, p, b):
+        if m == "PUT" and p == G2 and "Gain" in json.loads(b or "{}"):
+            st["objs"]["Graphic_EQ_2"]["props"]["Gain"] = 0.6
+            return answer(st, r, m, p, b)
+        return False
+    st["hook"] = other
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    sheet(page, st, 8)
+    open_dup(page, st)
+    line = go(page, st)
+    pp, s1 = save(page, st)
+    ok("하나 더 넣음" in line and "값 1개 다름" in line and "Gain" in line and not pp and "저장 안 함" in s1,
+       "W45 dup g) a value read back different: the line says it (%r), the first 저장 stops (%r)" % (line, s1[:140]))
+    ok(not errs, "W45 dup g) read back page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- h) M01: a key the meta names, not in the read
+    st = state()
+    del st["objs"]["Graphic_EQ"]["props"]["MidGain"]
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    sheet(page, st, 8)
+    open_dup(page, st)
+    n0 = len(st["log"])
+    line = go(page, st)
+    ok("하나 더 넣지 않음" in line and "MidGain" in line and "바뀐 것 없음" in line and "옮기지" not in line and not [x for x in st["log"][n0:] if x[0] in ("PUT", "POST")],
+       "W45 dup h) M01: a value the meta names missing in the read: nothing starts (%r)" % line)
+    ok(not errs, "W45 dup h) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- i) words
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(not bad and seen, "W45 dup i) no banned word or em dash in the sheets and the lines (%r)" % bad[:3])
+
+
 def w42_move(browser, kw):
     """v0.25.1 move (GPT review v0.5.0 M01~M04, the T3 half of G03), behind the menu's switch as w41_t3, with its move
     (8 Graphic EQ ↑ swaps with 7 Volume, 4 chain PUTs). A value answer that lacks a key the meta describes as writable
