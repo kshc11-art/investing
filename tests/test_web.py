@@ -5496,7 +5496,12 @@ def dev_make(st, slot):
     t = types[st["chain"][slot - 1]]
     if t in DEV_BLOCKS:
         meta, props = DEV_BLOCKS[t]
-        st["objs"][dev_obj_name(st["chain"], slot, types).replace(" ", "_")] = {"meta": {"type": "object", "properties": json.loads(json.dumps(meta))}, "props": dict(props)}
+        name = dev_obj_name(st["chain"], slot, types).replace(" ", "_")
+        st["objs"][name] = {"meta": {"type": "object", "properties": json.loads(json.dumps(meta))}, "props": dict(props)}
+        # v0.27.0 review: a unit that names a second block of a type the other way round (H-43 unknown): the block put
+        # in takes the type's own object name, the one already there becomes '<type>_2'
+        if st.get("swap_names") and name.endswith("_2") and name[:-2] in st["objs"]:
+            st["objs"][name], st["objs"][name[:-2]] = st["objs"][name[:-2]], st["objs"][name]
 
 
 def dev_fs(st, scenes, last=0, base=0, modes=None, effects=True, two=(), dbl=None, presets=None):
@@ -12249,6 +12254,27 @@ def w45_dup(browser, kw):
     ok(not errs, "W45 dup h) page errors: %s" % errs[:3])
     ctx.close()
 
+    # ---------------------------------------------------------------- h2) v0.27.0 review: the unit names the copy the other way
+    # round (the new block takes Graphic_EQ, the original becomes Graphic_EQ_2): the original's object no longer holds the
+    # values read before, so nothing is written to either block after the chain PUT; the copy in the chain holds 저장
+    st = state()
+    st["swap_names"] = True
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    sheet(page, st, 8)
+    open_dup(page, st)
+    n0 = len(st["log"])
+    on0 = st["objs"]["Graphic_EQ"]["props"].get("On")
+    line = go(page, st)
+    cp = puts(st, n0, CH)
+    other = [x for x in st["log"][n0:] if x[0] in ("PUT", "POST") and x[1] != CH]
+    ok("하나 더 멈춤" in line and "원래 블록" in line and len(cp) == 1 and not other and st["objs"]["Graphic_EQ_2"]["props"].get("On") == on0,
+       "W45 dup h2) names the other way round: stop after the chain PUT (%r), no On, value or scene write (%r), the original's On as it was: %r" % (cp, other[:3], line[:220]))
+    p2, l2 = save(page, st)
+    ok(not p2, "W45 dup h2) the first 저장 sends nothing while the copy is in the chain (%r)" % l2[:160])
+    ok(not errs, "W45 dup h2) page errors: %s" % errs[:3])
+    ctx.close()
+
     # ---------------------------------------------------------------- i) words
     bad = [BAN.findall(x) for x in seen if BAN.search(x)]
     ok(not bad and seen, "W45 dup i) no banned word or em dash in the sheets and the lines (%r)" % bad[:3])
@@ -12861,6 +12887,10 @@ def w45_ins(browser, kw):
                 st["objs"][o[0]]["props"][o[1]] = o[2]
                 js({})
                 return True
+            # v0.27.0 review: hold the chain reads once the moves' 4 chain PUTs are in (the test releases them)
+            if q.method == "GET" and path == CH and st.get("hold_ch") and len(chain_puts(st)) >= 4:
+                st.setdefault("held_ch", []).append(r)
+                return True
             if q.method == "GET" and path == CH and "routing" in st:
                 st["log"].append(("GET", path, None))
                 p = {"ModuleType%d" % (i + 1): v for i, v in enumerate(st["chain"])}
@@ -13165,6 +13195,35 @@ def w45_ins(browser, kw):
     seen.append(stx(page))
     ok("옮긴 뒤 대조 안 됨" in stx(page) and not dev_methods(st), "W45 ins h) then the first 저장 sends no POST (%r)" % stx(page)[:120])
     ok(not errs, "W45 ins h) different: no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- h3) v0.27.0 review: 리모컨 닫기 while the new block is about
+    # to go in (the chain read right before its chain PUT): nothing more is written
+    st = state()
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    gap(page, 8)
+    st["hold_ch"] = True
+    page.locator("#frr-pn [data-a='gapadd'][data-v='%d']" % TRI).first.click()
+    hid = False
+    for _ in range(800):
+        h = st.get("held_ch") or []
+        if h:
+            r = h.pop(0)
+            if not hid and "Tri Fuzz 넣는 중" in stx(page):
+                page.evaluate("() => window.__flexrigRemote.hide()")
+                hid = True
+                st["hold_ch"] = False
+            st["_handle"](r)
+            if hid:
+                break
+        page.wait_for_timeout(25)
+    page.wait_for_timeout(2500)
+    quiet(page, st)
+    cp = chain_puts(st)
+    ok(hid and len(cp) == 4 and st["chain"][8] == 0,
+       "W45 ins h3) 리모컨 닫기 before the new block's chain PUT: the 4 moves only, slot 9 stays empty (%r, %r, closed %r)" % (cp, st["chain"], hid))
+    ok(not errs, "W45 ins h3) no page errors: %s" % errs[:3])
     ctx.close()
 
     # ---------------------------------------------------------------- i) M01: a key the meta has, missing in the answer
@@ -15885,9 +15944,10 @@ def w45_knob(browser, kw):
         return page.evaluate("""k => { const d = %s.querySelector('#frr-pn [data-k="' + k + '"] .kd'); if (!d) return null;
           const a = getComputedStyle(d).getPropertyValue('--a').trim(); return a === '' ? null : parseFloat(a); }""" % SH, k)
 
-    def drag(page, k, dy, wait_put=None, click=True, pid=7):
-        # a finger on the dial: down, one move dy px up, up (the click a release makes after it); wait_put: the PUT of the
-        # move lands before the release, as a finger that rests before it lifts
+    def drag(page, k, dy, wait_put=None, click=True, pid=7, hold=200, dx=0):
+        # a finger on the dial: down, a rest of `hold` ms (v0.27.0 review: a dial turns only after the finger rests 150 ms),
+        # one move dy px up (dx px sideways), up (the click a release makes after it); wait_put: the PUT of the move lands
+        # before the release, as a finger that rests before it lifts
         d = page.locator("#frr-pn [data-k='%s'] .kd" % k)
         if not d.count():
             return False
@@ -15895,11 +15955,13 @@ def w45_knob(browser, kw):
         x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
         e = {"pointerId": pid, "pointerType": "touch", "isPrimary": True, "button": 0, "buttons": 1, "clientX": x}
         d.dispatch_event("pointerdown", dict(e, clientY=y))
-        if dy:
-            d.dispatch_event("pointermove", dict(e, clientY=y - dy))
+        if dy or dx:
+            if hold:
+                page.wait_for_timeout(hold)
+            d.dispatch_event("pointermove", dict(e, clientY=y - dy, clientX=x + dx))
         if wait_put:
             wait_put()
-        d.dispatch_event("pointerup", dict(e, clientY=y - dy, buttons=0))
+        d.dispatch_event("pointerup", dict(e, clientY=y - dy, clientX=x + dx, buttons=0))
         if click:
             d.dispatch_event("click")
         return True
@@ -16033,6 +16095,15 @@ def w45_knob(browser, kw):
     ok(len(st["asked"]) == 1 and "Threshold" in st["asked"][0][0] and st["asked"][0][1] == len([x for x in st["log"][:n0] if x[0] == "PUT"]) and not puts(st, n0),
        "W45 knob d) down and up without a drag, then the click: one number prompt, no PUT before or after the dismissed prompt (%r, %r)" % (st["asked"], puts(st, n0)))
     seen.append(text(page))
+    # d2) v0.27.0 review: a swipe that starts on a dial (a scroll up the sheet, a page turn) turns nothing: a move before
+    # the finger rested 150 ms, or one more sideways than up or down, sends no PUT and opens no number prompt
+    n0, a0 = len(st["log"]), len(st["asked"])
+    drag(page, "Threshold", 150, hold=0, pid=10)
+    drag(page, "Threshold", 20, hold=250, dx=60, pid=11)
+    page.wait_for_timeout(300)
+    quiet(page, st)
+    ok(not puts(st, n0) and len(st["asked"]) == a0 and abs(st["objs"]["Noise_Gate"]["props"]["Threshold"] - 0.25) < 1e-9,
+       "W45 knob d2) a quick swipe of 150 px and a sideways move from a dial: no PUT (%r), no number prompt (%r)" % (puts(st, n0), st["asked"][a0:]))
 
     # ---------------------------------------------------------------- e) the slider, the choice and the on/off answer as before
     rslot(page, 2)

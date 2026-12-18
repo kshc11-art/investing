@@ -894,13 +894,15 @@
   // a chain change: one slot, after the chain and then the rig are read again, the device settles (new blocks start
   // from defaults), then the chain is read again
   function chainSet(n, idx, check, done) {
-    var body = {}, name = S.rigs && S.rigs.loadedName, lost;
+    var body = {}, name = S.rigs && S.rigs.loadedName, lost, off0 = S.off;
     body['ModuleType' + n] = idx;
     // values still waiting go first: a chain change can give a block another object name
     lost = drop();
     function said() { if (lost) el.st.textContent += ' · 기다리던 값 안 보냄'; }
     S.busy = true;
     return track(fresh(name, false).then(function (f) {
+      // v0.27.0 review: the remote closed while the chain was read (리모컨 닫기 stops what has not gone out)
+      if (S.off !== off0) throw new Error('closed');
       if (!check(f.sl[n - 1])) throw new Error('slot');
       return api.put('/Evil/Engine/Patch/Chain', body);
     })).then(function () { return wait(SETTLE_MS); }).then(function () {
@@ -908,6 +910,7 @@
       return load();
     }).then(function (ok) { if (ok) { done(); said(); } }, function (e) {
       S.busy = false;
+      if (e && e.message === 'closed') return;
       if (e && e.message === 'slot') { load().then(function (ok) { if (ok) { status(n + '번 칸이 ' + (idx === emptyIndex() ? '바뀌어 있음' : '비어 있지 않음') + ' · 다시 읽음'); said(); } }); return; }
       wrote(e);
       said();
@@ -4021,6 +4024,8 @@
   // path, y0, v0, last sent, on: moved over 6 px, sent, stop: refused while another write was on the way), skip (the
   // time a drag ended: the click its release makes is not a tap)
   var KN = { pg: {}, on: false, drag: null, skip: 0 };
+  // v0.27.0 review: how long a finger rests on a dial before a move turns it (a swipe that starts on a dial turns nothing)
+  var KN_REST = 150;
   // the slot of the nearest block before (d -1) or after (d 1) slot n that opens (not empty, not known by number only)
   function knNear(n, d) {
     for (var i = n + d; i >= 1 && i <= S.slots.length; i += d) if (S.slots[i - 1] && !S.slots[i - 1].empty && !S.slots[i - 1].unknown) return i;
@@ -4099,22 +4104,29 @@
       try { t.setPointerCapture(d.id); } catch (e) { /* the pointer is gone */ }
     }
   };
-  // the drag: down on an enabled dial of a number key arms it; a move over 6 px up or down turns it; up or cancel ends it
+  // the drag: down on an enabled dial of a number key arms it; after a rest of KN_REST ms a move over 6 px, more up or down
+  // than sideways, turns it; up or cancel ends it
   function knDown(ev) {
     var t = ev.target && ev.target.closest ? ev.target.closest('.kd') : null, c = S.cur, k = t && keyOf(t), m = c && k && c.meta[k];
     if (KN.drag) knUp({ type: 'pointercancel', pointerId: KN.drag.id });
     KN.skip = 0;
     if (!t || t.disabled || !m || kind(m) !== 'num' || !canDo('edit')) return;
-    KN.drag = { id: ev.pointerId, t: t, k: k, path: c.s.path, y0: ev.clientY || 0, v0: num(c.v[k]) || 0, last: null, on: false, sent: false, stop: false };
+    KN.drag = { id: ev.pointerId, t: t, k: k, path: c.s.path, y0: ev.clientY || 0, x0: ev.clientX || 0, t0: Date.now(), v0: num(c.v[k]) || 0, last: null, on: false, sent: false, stop: false };
   }
   function knMove(ev) {
-    var d = KN.drag, c = S.cur, m = c && d && c.s.path === d.path ? c.meta[d.k] : null, y = ev.clientY || 0, v;
+    var d = KN.drag, c = S.cur, m = c && d && c.s.path === d.path ? c.meta[d.k] : null, y = ev.clientY || 0, v, dx, dy;
     if (!d || ev.pointerId !== d.id) return;
     if (!m) { KN.drag = null; return; }
     // a mouse let go where its release was not seen
     if (ev.pointerType === 'mouse' && ev.buttons === 0) return knUp({ type: 'pointercancel', pointerId: d.id });
     if (!d.on) {
-      if (Math.abs(d.y0 - y) <= 6) return;
+      dy = Math.abs(d.y0 - y);
+      dx = Math.abs(d.x0 - (ev.clientX || 0));
+      if (dy <= 6 && dx <= 6) return;
+      // v0.27.0 review: a scroll of the sheet or a page turn that starts on a dial sends nothing (the dial's touch-action
+      // keeps vertical moves from the browser): a move before the finger rested KN_REST ms, or one more sideways than up
+      // or down, ends the drag; the click such a swipe may end with opens no number prompt
+      if (Date.now() - d.t0 < KN_REST || dx >= dy) { KN.drag = null; KN.skip = Date.now(); return; }
       d.on = true;
       try { d.t.setPointerCapture(d.id); } catch (e) { /* a pointer the page does not hold */ }
     }
@@ -4483,6 +4495,7 @@
       if (idx < 0) return;
       if (!c.ok) return say('대조가 맞지 않아 새 블록은 넣지 않음 · ' + j + '번 칸은 비어 있음 · 다시 읽기로 대조');
       Promise.resolve().then(function () {
+        if (S.off !== m.off) return;
         if ((S.types || [])[idx] !== t) return status('블록 목록이 바뀌어 넣지 않음 · ' + j + '번 칸은 비어 있음 · 블록 넣기로');
         status(j + '번 칸에 ' + t + ' 넣는 중');
         chainSet(j, idx, function (sl) { return !!sl && sl.empty; }, function () {
@@ -4768,6 +4781,22 @@
       var a = S.slots[n - 1], b = S.slots[n];
       if (!(b && !b.empty && !b.unknown && b.type === typ && b.name === typ + ' 2' && a && !a.empty && a.type === typ && a.name === typ)) throw sayErr('둘째 블록 이름이 예상과 다름 (' + (b && !b.empty ? b.name : '빈 칸') + ')');
       cp = b;
+      // v0.27.0 review: the names above follow the chain order (slotsOf), not the unit: the original's object must still
+      // hold the values read before the chain PUT, or the unit named the two blocks the other way round (H-43); nothing
+      // is written to either block then, and the copy in the chain holds the first 저장 (dupStop)
+      m.step = '원래 블록 확인';
+      mvSay(m);
+      mvPin(m);
+      return api.get(a.path).then(function (v) {
+        var bad = [], i, k;
+        mvPin(m);
+        for (i = 0; i < keys.length; i++) {
+          k = keys[i];
+          if (!v || typeof v !== 'object' || !v.hasOwnProperty(k) || !near(src.meta[k], src.v[k], v[k])) bad.push(k);
+        }
+        if (bad.length) throw sayErr('원래 블록 값이 넣기 전과 다름 (' + bad.slice(0, 3).join(', ') + (bad.length > 3 ? ' 외 ' + (bad.length - 3) + '개' : '') + ') · 기기가 두 블록 이름을 다르게 붙였을 수 있음 · 새 블록에 쓰지 않음');
+      });
+    }).then(function () {
       if (!dpOn(N.meta)) return;
       m.step = '새 블록 끔';
       mvSay(m);
