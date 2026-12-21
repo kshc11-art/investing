@@ -12235,7 +12235,8 @@ def w45_dup(browser, kw):
     open_dup(page, st)
     line = go(page, st)
     pp, s1 = save(page, st)
-    ok("하나 더 넣음" in line and "값 1개 다름" in line and "Gain" in line and not pp and "저장 안 함" in s1,
+    # v0.27.1 C3 a value read back different stops the run at 값 대조 (no scene write after it), not at the end
+    ok("하나 더 멈춤: 값 대조" in line and "값 1개 다름" in line and "Gain" in line and not pp and "저장 안 함" in s1,
        "W45 dup g) a value read back different: the line says it (%r), the first 저장 stops (%r)" % (line, s1[:140]))
     ok(not errs, "W45 dup g) read back page errors: %s" % errs[:3])
     ctx.close()
@@ -12278,6 +12279,417 @@ def w45_dup(browser, kw):
     # ---------------------------------------------------------------- i) words
     bad = [BAN.findall(x) for x in seen if BAN.search(x)]
     ok(not bad and seen, "W45 dup i) no banned word or em dash in the sheets and the lines (%r)" % bad[:3])
+
+
+def w46_dup(browser, kw):
+    """v0.27.1 dup (GPT review v0.7.0 C2 dup half, C3, C4; plan v0.27.1 B dup, ruling 1) on the YOU-shaped rig of w45_dup
+    (slot 9 empty, 8 Graphic EQ off, Gain 0.7, A3 now). C2: the chain PUT went out and the screen could not be read
+    (two chain reads 500): the line says 변경 여부 미확인, never 바뀐 것 없음, the copy is kept as not known (the first
+    저장, 새 이름으로 저장 and Rig 불러오기 stop); 다시 읽기 says whether the copy is there. C3: the run reads back
+    between its steps and stops at the first that is not as sent, with nothing more sent: the copy not off (새 블록 끔
+    확인), a value not taken (값 대조), a preset recall or a scene state that moved meanwhile (the copy's scene keys), the
+    copy's scene states not as sent before the original goes off. C4: the original must still hold its values and its On
+    after the chain PUT; a block without On starts nothing; a scene mapping that does not hold after the block went in
+    writes nothing to either block; two blocks the unit cannot tell apart by values or by its scene names go on with a
+    notice (ruling 1). Every write is counted on the mock; device checks H-43 (the second block's name, its On, the
+    FootSwitch slot names) are what this cannot show."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    CH = "/api/v1/object-properties/Evil/Engine/Patch/Chain"
+    PATCH = "/api/v1/object-properties/Evil/Engine/Patch/"
+    RIGS = "/api/v1/object-properties/Evil/API/Rigs"
+    G1, G2 = PATCH + "Graphic_EQ", PATCH + "Graphic_EQ_2"
+    GEQ = YOU_TYPES.index("Graphic EQ")
+    WORDS = "하나 더 넣음|하나 더 멈춤|하나 더 넣지 않음"
+    SAME = "두 블록 값이 같아 이름으로 구분 못 함 · 새 블록 값을 바꾼 뒤 소리로 확인"
+    seen = []
+
+    def until(page, fn, n=80):
+        for _ in range(n):
+            if fn():
+                return True
+            page.wait_for_timeout(50)
+        return bool(fn())
+
+    def quiet(page, st, ms=300):
+        for _ in range(40):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def state(edit=None, chain=None, rig="TST-YOU", **fs):
+        # w45_dup's rig: slot 9 empty (BBD Delay and AIR Reverb one slot later); 8 Graphic EQ off, Gain 0.7, 끔 · 끔 · 켬
+        M = {n: dict(YOU_MODES[n]) for n in (1, 2, 3)}
+        for n in (1, 2, 3):
+            M[n][10], M[n][11] = M[n][9], M[n][10]
+            M[n][9] = 0
+        if edit:
+            edit(M)
+        a = dict(modes=M)
+        a.update(fs)
+        st = dev_you(rig, **a)
+        st["chain"] = list(chain or [1, 2, 3, 4, 5, 6, 7, 8, 0, 9, 10, 0, 0, 0])
+        st["objs"] = {}
+        for s in range(1, 15):
+            dev_make(st, s)
+        if "Graphic_EQ" in st["objs"]:
+            st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.7
+        return st
+
+    def answer(st, route, method, path, body, code=200, js="{}"):
+        st["log"].append((method, path, body))
+        route.fulfill(status=code, content_type="application/json", body=js)
+        return True
+
+    def opened(st, tab="edit"):
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+
+        # the mock device as it is, except st["hook"](route, method, path, body): True when it answered the request itself
+        def wrap(route):
+            q = route.request
+            h = st.get("hook")
+            if h and h(route, q.method, up.unquote(up.urlsplit(q.url).path), q.post_data):
+                return None
+            return st["_handle"](route)
+        ctx.route(re.compile(r"^http://headrushflexprime\.local/"), wrap)
+        page, errs = remote_open(ctx)
+        st["asked"] = []
+        page.on("dialog", lambda d: (st["asked"].append(d.message), d.accept(d.default_value) if d.type == "prompt" else d.accept()))
+        quiet(page, st)
+        return ctx, page, errs
+
+    def sw_on(page):
+        page.locator("#frr-mv [data-a='mvsw']").first.dispatch_event("click")
+        rclose(page)
+
+    def pn(page):
+        return page.locator("#frr-pn").inner_text() if page.locator("#frr-sh").is_visible() else ""
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def sheet(page, st, n):
+        rslot(page, n)
+        try:
+            page.wait_for_selector("#frr-pn [data-a='rm']", state="attached", timeout=4000)
+        except Exception:
+            pass
+        quiet(page, st)
+        seen.append(pn(page))
+
+    def open_dup(page, st):
+        b = page.locator("#frr-pn [data-a='dup']")
+        if not b.count():
+            return False
+        b.click()
+        try:
+            page.wait_for_selector("#frr-pn [data-a='dupgo']", timeout=3000)
+        except Exception:
+            return False
+        seen.append(pn(page))
+        return True
+
+    def go(page, st, n=500):
+        b = page.locator("#frr-pn [data-a='dupgo']")
+        if not b.count():
+            return ""
+        b.click()
+        until(page, lambda: re.search(WORDS, stx(page)), n)
+        quiet(page, st)
+        seen.append(stx(page))
+        return stx(page)
+
+    def run(st, tab="edit"):
+        """the remote open, the switch on, 하나 더 넣기 of slot 8 (A3 picked); (ctx, page, errs, log index at the tap, line)"""
+        ctx, page, errs = opened(st)
+        sw_on(page)
+        sheet(page, st, 8)
+        open_dup(page, st)
+        n0 = len(st["log"])
+        line = go(page, st)
+        return ctx, page, errs, n0, line
+
+    def puts(st, n0, path=None):
+        return [json.loads(x[2]) for x in st["log"][n0:] if x[0] == "PUT" and (path is None or x[1] == path)]
+
+    def posts(st, n0=0):
+        return [x for x in st["log"][n0:] if x[0] == "POST"]
+
+    def save(page, st):
+        n0 = len(st["log"])
+        page.locator("#frr .acts [data-a='save']").click()
+        until(page, lambda: posts(st, n0) or "저장 안 함" in stx(page), 60)
+        quiet(page, st)
+        seen.append(stx(page))
+        return posts(st, n0), stx(page)
+
+    def saveas(page, st):
+        # 새 이름으로 저장 on the Rig tab (the prompt, if it comes, accepted with its default); POSTs, prompts asked, the line
+        n0, k = len(st["log"]), len(st["asked"])
+        rtab(page, "rig", None)
+        page.locator("#frr-t-rig [data-a='saveas']").click()
+        until(page, lambda: posts(st, n0) or "저장 안 함" in stx(page), 60)
+        quiet(page, st)
+        seen.append(stx(page))
+        line = stx(page)
+        rtab(page, "edit", None)
+        return posts(st, n0), st["asked"][k:], line
+
+    def reload(page, st, want="하나 더 다시 확인"):
+        page.locator("#frr [data-a='reload']").click()
+        until(page, lambda: want in stx(page), 100)
+        quiet(page, st)
+        seen.append(stx(page))
+        return stx(page)
+
+    def fsm(st, n, slot):
+        return st["fs"]["props"]["Scene%d_%d_Mode" % (n, slot - 1)]
+
+    def chain_500(st, put_self=False):
+        # after the chain PUT {"ModuleType9": GEQ} the next two chain reads answer 500 (put_self: that PUT answered {}
+        # without doing it)
+        c = {"armed": False, "left": 2}
+
+        def hook(route, method, path, body):
+            if method == "PUT" and path == CH and "ModuleType9" in (body or ""):
+                c["armed"] = True
+                return answer(st, route, method, path, body) if put_self else False
+            if c["armed"] and c["left"] > 0 and method == "GET" and path == CH:
+                c["left"] -= 1
+                return answer(st, route, method, path, None, 500, '{"desc":"x"}')
+            return False
+        st["hook"] = hook
+
+    # ---------------------------------------------------------------- a) C2: the chain PUT went out, the screen not read
+    st = state()
+    chain_500(st)
+    ctx, page, errs, n0, line = run(st)
+    ok("하나 더 멈춤: 9번 칸에 Graphic EQ 넣기" in line and "변경 여부 미확인" in line and "바뀐 것 없음" not in line and st["chain"][8] == GEQ
+       and puts(st, n0) == [{"ModuleType9": GEQ}],
+       "W46 dup a) C2: the chain PUT went out and two chain reads failed: the line says 변경 여부 미확인, not 바뀐 것 없음 (%r, chain 9 = %r, %r)"
+       % (line[:200], st["chain"][8], puts(st, n0)))
+    n1 = len(st["log"])
+    l2 = reload(page, st)
+    gets = [x[1][len(PATCH):] for x in st["log"][n1:] if x[0] == "GET" and x[1].startswith(PATCH) and x[1] != CH]
+    print("  W46 dup measured a) 다시 읽기: %d GET (block reads %r), %d PUT, %d POST" % (len([x for x in st["log"][n1:] if x[0] == "GET"]), gets,
+          len([x for x in st["log"][n1:] if x[0] == "PUT"]), len(posts(st, n1))))
+    ok("하나 더 다시 확인: 9번 칸에 새 블록 있음" in l2 and "빼거나 값을 맞춘 뒤 저장" in l2 and not [x for x in st["log"][n1:] if x[0] in ("PUT", "POST")],
+       "W46 dup a) 다시 읽기: the copy is there and said so (%r), reads only" % l2[:220])
+    pp1, s1 = save(page, st)
+    k = len(st["asked"])
+    pp2, s2 = save(page, st)
+    ok(not pp1 and "저장 안 함" in s1 and "9번 칸에 새 블록 있음" in s1 and len(pp2) == 1 and len(st["asked"]) == k + 1,
+       "W46 dup a) the first 저장 sends nothing and names the copy (%r); the second asks and saves (%r)" % (s1[:200], pp2))
+    ok(not errs, "W46 dup a) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # 새 이름으로 저장 as the first press (both presses share the one 'seen' of the mark: tested on a page of its own)
+    st = state()
+    chain_500(st)
+    ctx, page, errs, n0, line = run(st)
+    reload(page, st)
+    pa, asked, sa = saveas(page, st)
+    ok("변경 여부 미확인" in line and not pa and not asked and "저장 안 함" in sa and "9번 칸에 새 블록 있음" in sa,
+       "W46 dup a) 새 이름으로 저장 first: no prompt, no POST, the line names the copy (%r, %r, %r)" % (pa, asked, sa[:200]))
+    ok(not errs, "W46 dup a) saveas page errors: %s" % errs[:3])
+    ctx.close()
+
+    # Rig 불러오기 (a rigset, the switch on) after the same stop and 다시 읽기
+    st = dev_rigset(state(), dev_you("LEMON", scenes={1: "INTRO", 2: "SOLO"}, last=1))
+    chain_500(st)
+    ctx, page, errs, n0, line = run(st)
+    reload(page, st)
+    rtab(page, "rig", None)
+    sw = page.locator("#frr-t-rig [data-a='ldsw']")
+    if sw.count() and sw.get_attribute("aria-pressed") != "true":
+        sw.click()
+    rv = page.evaluate("""(n) => Array.from(%s.querySelectorAll('#frr-t-rig [data-a=rigrow]')).filter(b => b.querySelector('span').textContent === n)
+      .map(b => b.getAttribute('data-v'))""" % SH, "LEMON")
+    n1 = len(st["log"])
+    if rv:
+        page.locator("#frr-t-rig [data-a='rigrow'][data-v='%s']" % rv[0]).click()
+        page.locator("#frr-t-rig [data-a='rigload']").click()
+        until(page, lambda: re.search("불러옴|막음|안 보냄|안 함", stx(page)), 100)
+        quiet(page, st)
+    sl = stx(page)
+    seen.append(sl)
+    ok("변경 여부 미확인" in line and rv and not posts(st, n1) and "불러오기 막음" in sl and st["rigs"]["loadedName"] == "TST-YOU",
+       "W46 dup a) Rig 불러오기 of LEMON after the stop: no POST, the line says 불러오기 막음 (%r, %r)" % (posts(st, n1), sl[:160]))
+    ok(not errs, "W46 dup a) load page errors: %s" % errs[:3])
+    ctx.close()
+
+    # control: the chain PUT answered {} without doing it, two chain reads 500: after 다시 읽기 nothing changed, nothing held
+    st = state()
+    chain_500(st, put_self=True)
+    ctx, page, errs, n0, line = run(st)
+    l2 = reload(page, st, "하나 더 다시 확인: 새 블록 없음")
+    pp, s1 = save(page, st)
+    ok("변경 여부 미확인" in line and st["chain"][8] == 0 and "하나 더 다시 확인: 새 블록 없음 · 바뀐 것 없음" in l2 and len(pp) == 1,
+       "W46 dup a) control: the PUT not taken: 미확인 (%r), then 다시 읽기 says 새 블록 없음 (%r), 저장 POST 1 (%r)" % (line[:160], l2[:160], pp))
+    ok(not errs, "W46 dup a) control page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- b) C3: the copy not off after its On PUT
+    st = state()
+
+    def b_hook(route, method, path, body):
+        if method == "PUT" and path == CH and "ModuleType9" in (body or ""):
+            st["_handle"](route)
+            st["objs"]["Graphic_EQ_2"]["props"]["On"] = True
+            return True
+        if method == "PUT" and path == G2 and json.loads(body or "{}") == {"On": False}:
+            return answer(st, route, method, path, body)
+        return False
+    st["hook"] = b_hook
+    ctx, page, errs, n0, line = run(st)
+    pp, s1 = save(page, st)
+    ok(puts(st, n0) == [{"ModuleType9": GEQ}, {"On": False}] and all(w in line for w in ("하나 더 멈춤", "새 블록 끔 확인", "새 블록이 꺼지지 않음 (읽음 켜짐)"))
+       and fsm(st, 3, 8) == 1 and fsm(st, 3, 9) == 0 and not pp,
+       "W46 dup b) the copy still on after On false: stop there, nothing more (%r, %r, A3 8/9 = %r/%r), first 저장 POST 0 (%r)"
+       % (puts(st, n0), line[:220], fsm(st, 3, 8), fsm(st, 3, 9), s1[:120]))
+    ok(not errs, "W46 dup b) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- c) C3: a value not taken
+    st = state()
+    st["hook"] = lambda r, m, p, b: m == "PUT" and p == G2 and json.loads(b or "{}") == {"Gain": 0.7} and answer(st, r, m, p, b)
+    ctx, page, errs, n0, line = run(st)
+    pp, s1 = save(page, st)
+    g2 = puts(st, n0, G2)
+    ok(len(puts(st, n0, CH)) == 1 and g2 == [{"On": False}, {"Gain": 0.7}, {"MidGain": 0.5833}, {"HiMidGain": 0.5625}] and not puts(st, n0, FS_URL)
+       and all(w in line for w in ("하나 더 멈춤", "값 대조", "Gain 보냄 4.8 dB · 읽음 1.0 dB")) and fsm(st, 3, 8) == 1 and not pp,
+       "W46 dup c) Gain not taken: chain 1, G2 On 1 and values 3, FootSwitch 0 (%r), the line names it (%r), first 저장 POST 0 (%r)"
+       % (puts(st, n0), line[:240], s1[:120]))
+    ok(not errs, "W46 dup c) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- d) C3: a preset recall set on the unit meanwhile
+    st = state()
+
+    def d_hook(route, method, path, body):
+        if method == "PUT" and path == G2 and "On" not in json.loads(body or "{}") and st["fs"]["props"]["Scene3Slot9Preset"] == "No Preset":
+            st["fs"]["props"]["Scene3Slot9Preset"] = "LivePick"
+        return False
+    st["hook"] = d_hook
+    ctx, page, errs, n0, line = run(st)
+    pp, s1 = save(page, st)
+    ok(not puts(st, n0, FS_URL) and len(puts(st, n0, G2)) == 4 and "하나 더 멈춤" in line and "프리셋" in line and "LivePick" in line and not pp,
+       "W46 dup d) a preset recall on slot 9 set during the values: no FootSwitch PUT (%r), the line says it (%r), first 저장 POST 0 (%r)"
+       % (puts(st, n0), line[:240], s1[:120]))
+    ok(not errs, "W46 dup d) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- e) C3: the copy's scene state not taken
+    st = state()
+    st["hook"] = lambda r, m, p, b: m == "PUT" and p == FS_URL and json.loads(b or "{}") == {"Scene3_8_Mode": 1} and answer(st, r, m, p, b)
+    ctx, page, errs, n0, line = run(st)
+    pp, s1 = save(page, st)
+    fp = puts(st, n0, FS_URL)
+    ok({"Scene3_7_Mode": 2} not in fp and fp == [{"Scene1_8_Mode": 2}, {"Scene2_8_Mode": 2}, {"Scene3_8_Mode": 1}] and fsm(st, 3, 8) == 1
+       and "새 블록 Scene 상태가 보낸 것과 다름 (A3 읽음 그대로)" in line and "원래 블록은 그대로 둠" in line and not pp,
+       "W46 dup e) the copy's A3 state not taken: the original not turned off (%r, A3 8 = %r), the line (%r), first 저장 POST 0 (%r)"
+       % (fp, fsm(st, 3, 8), line[:240], s1[:120]))
+    ok(not errs, "W46 dup e) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- f) the normal run: what goes out, in which order
+    st = state()
+    ctx, page, errs, n0, line = run(st)
+    log = st["log"][n0:]
+    pl = [(x[1], json.loads(x[2])) for x in log if x[0] == "PUT"]
+    ng = len([x for x in log if x[0] == "GET"])
+    print("  W46 dup measured f): %d GET, %d PUT, %d POST" % (ng, len(pl), len(posts(st, n0))))
+    want = [(CH, {"ModuleType9": GEQ}), (G2, {"On": False}), (G2, {"Gain": 0.7}), (G2, {"MidGain": 0.5833}), (G2, {"HiMidGain": 0.5625}),
+            (FS_URL, {"Scene1_8_Mode": 2}), (FS_URL, {"Scene2_8_Mode": 2}), (FS_URL, {"Scene3_8_Mode": 1}), (FS_URL, {"Scene3_7_Mode": 2})]
+
+    def next_get(body):
+        # the first request after the PUT of body to G2
+        for i, x in enumerate(log):
+            if x[0] == "PUT" and x[1] == G2 and json.loads(x[2]) == body:
+                return log[i + 1][:2] if i + 1 < len(log) else None
+        return None
+    rb = [next_get({"On": False}), next_get({"HiMidGain": 0.5625})]
+    ok(pl == want and not posts(st, n0) and ng <= 46,
+       "W46 dup f) 9 PUTs in the order chain, On, 3 values, the copy's 3 scene states, the original's; no POST; %d GET (<= 46) (%r)" % (ng, pl))
+    ok(rb == [("GET", G2), ("GET", G2)], "W46 dup f) Graphic_EQ_2 read right after its On PUT and after its last value PUT (%r)" % rb)
+    before, prev = True, -1
+    for i, x in enumerate(log):
+        if x[0] in ("PUT", "POST"):
+            before = before and RIGS in [y[1] for y in log[prev + 1:i] if y[0] == "GET"]
+            prev = i
+    ok(before, "W46 dup f) a rig read before every write")
+    ok(all(w in line for w in ("하나 더 넣음: Graphic EQ 8번 → 9번 칸 (Graphic EQ 2)", "값 4개 맞음", "Scene 상태 3개 맞음", "A3에서 새 블록 켬, 원래 블록 끔", "기기에 남기려면 저장"))
+       and "구분 못 함" not in line, "W46 dup f) the line as before, without 구분 못 함 (values tell the blocks apart) (%r)" % line[:240])
+    pp, s1 = save(page, st)
+    ok(len(pp) == 1, "W46 dup f) 저장 goes through (%r)" % s1[:120])
+    ok(not errs, "W46 dup f) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- g) C4: the unit names the two the other way, only On tells
+    st = state()
+    st["swap_names"] = True
+    st["objs"]["Graphic_EQ"]["props"].update({"Gain": 0.5417, "On": True})
+    ctx, page, errs, n0, line = run(st)
+    pp, s1 = save(page, st)
+    ok("하나 더 멈춤" in line and "원래 블록 값이 넣기 전과 다름 (On)" in line and "기기에서 값을 바꿈" in line and puts(st, n0) == [{"ModuleType9": GEQ}] and not pp,
+       "W46 dup g) names the other way round, the original at its defaults but on: stop after the chain PUT (%r, %r), first 저장 POST 0 (%r)"
+       % (line[:240], puts(st, n0), s1[:120]))
+    ok(not errs, "W46 dup g) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- h) C4: a block without On starts nothing
+    st = state()
+    del st["objs"]["Graphic_EQ"]["props"]["On"]
+    del st["objs"]["Graphic_EQ"]["meta"]["properties"]["On"]
+    ctx, page, errs, n0, line = run(st)
+    ok("하나 더 넣지 않음" in line and "켜짐 키(On)가 없는 블록이라 하나 더 넣지 않음 · 새 블록을 꺼 둘 수 없음" in line and "바뀐 것 없음" in line
+       and not [x for x in st["log"][n0:] if x[0] in ("PUT", "POST")] and st["chain"][8] == 0,
+       "W46 dup h) no On in the original's meta and values: nothing sent (%r, %r)" % (line[:200], dev_writes(st)[:2]))
+    ok(not errs, "W46 dup h) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- i) C4 ruling 1: the same values, nothing tells them apart
+    st = state()
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.5417
+    ctx, page, errs, n0, line = run(st)
+    pp, s1 = save(page, st)
+    ok("하나 더 넣음" in line and SAME in line and line.index(SAME) < line.index("토글 스위치·페달 배정은") and len(puts(st, n0)) == 9 and len(pp) == 1,
+       "W46 dup i) the original at its defaults: the run goes on with the notice (%r), 9 PUTs (%d), 저장 POST 1 (%r)" % (line[:300], len(puts(st, n0)), pp))
+    ok(not errs, "W46 dup i) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- j) C4: the FootSwitch slot names
+    st = state()
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.5417
+    st["fs"]["effects"] = lambda s: dev_obj_name(st["chain"], s, YOU_TYPES)
+    ctx, page, errs, n0, line = run(st)
+    ok("하나 더 넣음" in line and "구분 못 함" not in line and len(puts(st, n0)) == 9,
+       "W46 dup j) the unit names slot 9 'Graphic EQ 2' in the scenes: told apart, no notice (%r)" % line[:240])
+    ok(not errs, "W46 dup j) page errors: %s" % errs[:3])
+    ctx.close()
+
+    st = state()
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.5417
+
+    def swapped(s):
+        if st["chain"][7] == GEQ and st["chain"][8] == GEQ and s in (8, 9):
+            return "Graphic EQ 2" if s == 8 else "Graphic EQ"
+        return dev_obj_name(st["chain"], s, YOU_TYPES)
+    st["fs"]["effects"] = swapped
+    ctx, page, errs, n0, line = run(st)
+    pp, s1 = save(page, st)
+    ok("하나 더 멈춤: 두 블록 확인" in line and "넣은 뒤 Scene 칸 대응 확인 못 함" in line and puts(st, n0) == [{"ModuleType9": GEQ}] and not pp,
+       "W46 dup j) the scenes name slot 8 'Graphic EQ 2' once both are in: stop, nothing on either block (%r, %r), first 저장 POST 0 (%r)"
+       % (line[:240], puts(st, n0), s1[:120]))
+    ok(not errs, "W46 dup j) swapped page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- k) words
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(not bad and seen, "W46 dup k) no banned word or em dash in the sheets and the lines (%r)" % bad[:3])
 
 
 def w42_move(browser, kw):

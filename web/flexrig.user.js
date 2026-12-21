@@ -4599,6 +4599,13 @@
   // assignments point at the original only. A copy not read back as sent, or a stop while the copy is in the chain, is
   // kept as T3 keeps a move (MV.diff: the first 저장 stops, 다시 읽기 compares again). A stop sends nothing more and says
   // the step and what is left. Without scenes the copy stays off and only the values go.
+  // v0.27.1 (GPT review v0.7.0 C2~C4, plan v0.27.1 dup and ruling 1): a block without its on/off key (On) starts nothing;
+  // after the chain PUT the scene table must still map every slot by its scene names and the original must still hold
+  // its values and its On (else nothing is written to either block); the two blocks are told apart by a scene name of
+  // slot n+1, by their values, or not at all (the run goes on and its line says so); each write is read back before the
+  // next (the copy off, its values, its scene states before the original goes off; one more read after 500 ms, never
+  // a write again), and the copy's scene keys stop on a preset recall, a two-state scene or a 그대로 set meanwhile; a
+  // read of the screen that fails after the chain PUT keeps the copy as not known (MV.diff.unk) until 다시 읽기 shows it
   // DP: s (the block the sheet is for), pick (the scene the copy plays in, 0 without scenes)
   var DP = { s: null, pick: 0 };
   function dpCount(t, sl) {
@@ -4728,7 +4735,7 @@
     if (!dpOne(S.scn).length) pick = 0;
     typ = s.type;
     if (!window.confirm(n + '번 ' + s.name + ' 하나 더 넣기 (확인 전 기능) · ' + (n + 1) + '번 칸에 같은 블록을 넣고 값을 복사' + (pick ? ' · ' + sceneOf(pick) + '에서 새 블록 켬, 원래 블록 끔' : '') +
-      ' · 체인 쓰기 1번 · 토글 스위치·페달 배정은 원래 블록만 가리킴 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태')) return;
+      ' · 체인 쓰기 1번 · 토글 스위치·페달 배정은 원래 블록만 가리킴 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태' + (typeof holdWarn === 'function' ? holdWarn() : ''))) return;
     // the copy (N, compared at the end) and, with a scene picked, the original's state there (O, compared again by 다시 읽기)
     N = mvBlk(s, n + 1);
     N.name = typ + ' 2';
@@ -4736,7 +4743,8 @@
     N.at = n + 1;
     O = pick ? { type: typ, name: s.name, at: n, keys: [], v: {}, meta: {}, st: {} } : null;
     if (O) O.st[pick] = 2;
-    m = { name: name, rk: rigKey(S.rigs), off: S.off, lost: drop(), step: '읽기', sent: false, ing: '하나 더 넣는 중', op: null, n: n, typ: typ, N: N, O: O, off1: false, v0: false, v1: false, s1: false };
+    // id: how the two blocks were told apart after the chain PUT ('fs' the unit's scene names, 'val' their values, 'same' not)
+    m = { name: name, rk: rigKey(S.rigs), off: S.off, lost: drop(), step: '읽기', sent: false, ing: '하나 더 넣는 중', op: null, n: n, typ: typ, N: N, O: O, off1: false, v0: false, v1: false, s1: false, id: '' };
     S.busy = true;
     S.job = '하나 더';
     shut();
@@ -4748,6 +4756,8 @@
       var rt = r[1] && typeof r[1] === 'object' ? r[1].Routing : undefined;
       src = r[0];
       if (rt !== 'S') throw sayErr('경로(Routing)가 직렬 S로 읽히지 않음 (' + (rt == null ? '값 없음' : rt) + ')');
+      // v0.27.1 (C4): the copy is kept off while its values go; a block without its on/off key cannot be (0 writes)
+      if (!dpOn(src.meta) || typeof src.v.On !== 'boolean') throw sayErr('켜짐 키(On)가 없는 블록이라 하나 더 넣지 않음 · 새 블록을 꺼 둘 수 없음');
       mvPin(m);
       return fresh(name, true);
     }).then(function (f) {
@@ -4766,7 +4776,8 @@
       N.v = {};
       for (i = 0; i < keys.length; i++) N.v[keys[i]] = src.v[keys[i]];
       N.keys = keys.slice();
-      if (dpOn(src.meta)) { N.keys.push('On'); N.v.On = false; }
+      N.keys.push('On');
+      N.v.On = false;
       op = inOp(N, n + 1);
       op.pre = function (sl) { return !!(sl[n] && sl[n].empty) && sameBlk(sl[n - 1], s) && dpCount(typ, sl) === 1; };
       m.op = op;
@@ -4781,32 +4792,43 @@
       var a = S.slots[n - 1], b = S.slots[n];
       if (!(b && !b.empty && !b.unknown && b.type === typ && b.name === typ + ' 2' && a && !a.empty && a.type === typ && a.name === typ)) throw sayErr('둘째 블록 이름이 예상과 다름 (' + (b && !b.empty ? b.name : '빈 칸') + ')');
       cp = b;
-      // v0.27.0 review: the names above follow the chain order (slotsOf), not the unit: the original's object must still
-      // hold the values read before the chain PUT, or the unit named the two blocks the other way round (H-43); nothing
-      // is written to either block then, and the copy in the chain holds the first 저장 (dupStop)
-      m.step = '원래 블록 확인';
+      // v0.27.1 (C4, plan v0.27.1 ruling 1): the names above follow the chain order (slotsOf), not the unit (H-43). The
+      // scene table must still map every slot by its scene names (a unit that names the two slots the other way round
+      // ends here), then both objects are read: the original must hold the values and the On read before the chain PUT
+      // (else the unit swapped the names or the block was changed on the unit meanwhile: either way nothing is written to
+      // either block, and the copy in the chain holds the first 저장, dupStop)
+      m.step = '두 블록 확인';
       mvSay(m);
+      if (pick && !(S.scn && S.scn.ok)) throw sayErr('넣은 뒤 Scene 칸 대응 확인 못 함 · 기기가 두 블록 이름을 다르게 붙였을 수 있음 · 새 블록에 쓰지 않음');
       mvPin(m);
-      return api.get(a.path).then(function (v) {
-        var bad = [], i, k;
+      return Promise.all([api.get(a.path), api.get(b.path)]).then(function (r) {
+        var ks = keys.concat(['On']), bad = dpDiff(src, ks, r[0]);
         mvPin(m);
-        for (i = 0; i < keys.length; i++) {
-          k = keys[i];
-          if (!v || typeof v !== 'object' || !v.hasOwnProperty(k) || !near(src.meta[k], src.v[k], v[k])) bad.push(k);
-        }
-        if (bad.length) throw sayErr('원래 블록 값이 넣기 전과 다름 (' + bad.slice(0, 3).join(', ') + (bad.length > 3 ? ' 외 ' + (bad.length - 3) + '개' : '') + ') · 기기가 두 블록 이름을 다르게 붙였을 수 있음 · 새 블록에 쓰지 않음');
+        if (bad.length) throw sayErr('원래 블록 값이 넣기 전과 다름 (' + bad.slice(0, 3).join(', ') + (bad.length > 3 ? ' 외 ' + (bad.length - 3) + '개' : '') + ') · 기기가 두 블록 이름을 다르게 붙였거나 기기에서 값을 바꿈 · 새 블록에 쓰지 않음');
+        if (!r[1] || typeof r[1] !== 'object') throw mvErr('read');
+        // both equal in every key and On, and no scene names the copy: the run goes on and says so (ruling 1)
+        m.id = dpName(typ, n) ? 'fs' : dpDiff(src, ks, r[1]).length ? 'val' : 'same';
       });
     }).then(function () {
-      if (!dpOn(N.meta)) return;
       m.step = '새 블록 끔';
       mvSay(m);
       mvPin(m);
-      return gate(false, m.rk).then(function () { return track(api.put(cp.path, { On: false })); }).then(function () { m.off1 = true; });
+      return gate(false, m.rk).then(function () { return track(api.put(cp.path, { On: false })); });
     }).then(function () {
+      // v0.27.1 (C3): each step is read back before the next write
+      m.step = '새 블록 끔 확인';
+      mvSay(m);
+      return dpChk(m, cp.path, function (v) { return v && typeof v === 'object' && v.On === false ? '' : '새 블록이 꺼지지 않음 (읽음 ' + (v && typeof v === 'object' && v.On === true ? '켜짐' : '값 없음') + ')'; });
+    }).then(function () {
+      m.off1 = true;
       m.step = typ + ' 값 복사';
       mvSay(m);
       m.v0 = keys.length > 0;
       return valuesPut(cp, { type: typ, keys: keys, v: N.v }, m);
+    }).then(function () {
+      m.step = '값 대조';
+      mvSay(m);
+      return dpChk(m, cp.path, function (v) { var c = mvCmp([{ type: typ, at: n + 1, keys: N.keys, v: N.v, meta: N.meta, st: {} }], [v]); return c.ok ? '' : c.bad; });
     }).then(function () {
       var l = [], k;
       m.v1 = true;
@@ -4814,13 +4836,23 @@
       return mvEach(l, function (k) {
         m.step = 'Scene 상태 (' + sceneOf(k) + ' ' + (n + 1) + '번 칸 새 블록 ' + modeName(N.st[k]) + ')';
         mvSay(m);
-        return sceneKey(m, k, n + 1, typ, N.st[k]);
+        // a preset recall, a two-state scene or a 그대로 on the original set on the unit meanwhile stops it
+        return dpKey(m, k, n + 1, typ, N.st[k], function (f, c) { return dpScene(c, f.fs, n); });
       });
     }).then(function () {
       if (!pick) return;
       m.step = 'Scene 상태 (' + sceneOf(pick) + ' ' + n + '번 칸 원래 블록 끔)';
       mvSay(m);
-      return sceneKey(m, pick, n, typ, 2);
+      // the original goes off in the scene picked only while the copy's scene states read as sent
+      return dpKey(m, pick, n, typ, 2, function (f, c) {
+        var w = dpScene(c, f.fs, n), k, v;
+        for (k in N.st) {
+          if (w || !N.st.hasOwnProperty(k)) continue;
+          v = f.fs['Scene' + k + '_' + (n + c.base) + '_Mode'];
+          if (v !== N.st[k]) w = '새 블록 Scene 상태가 보낸 것과 다름 (' + sceneOf(+k) + ' 읽음 ' + stateName(1, v) + ') · 원래 블록은 그대로 둠';
+        }
+        return w;
+      });
     }).then(function () {
       m.s1 = true;
       m.step = '되읽어 대조';
@@ -4843,23 +4875,81 @@
       MV.diff = ok ? null : { rig: m.rk, words: bad, seen: false, blks: O ? [N, O] : [N] };
       status();
       say('하나 더 넣음: ' + typ + ' ' + n + '번 → ' + (n + 1) + '번 칸 (' + typ + ' 2) · ' + line + (pick ? ' · ' + sceneOf(pick) + '에서 새 블록 켬, 원래 블록 끔' : ' · 새 블록은 꺼 둠') +
+        (m.id === 'same' ? ' · 두 블록 값이 같아 이름으로 구분 못 함 · 새 블록 값을 바꾼 뒤 소리로 확인' : '') +
         ' · 토글 스위치·페달 배정은 원래 블록만 가리킴 · 기기에 남기려면 저장' + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
     }, function (e) { dupStop(m, e); });
   }
-  function dpOn(meta) { return !!(meta && meta.On && kind(meta.On) === 'bool'); }
+  function dpOn(meta) { return !!(meta && meta.On && kind(meta.On) === 'bool' && meta.On.readOnly !== true); }
+  // the keys of ks where v (a block's values read now) differs from src (read before the chain PUT): On exactly, the
+  // others as near; v not an object: all of them
+  function dpDiff(src, ks, v) {
+    var l = [], i, k;
+    for (i = 0; i < ks.length; i++) {
+      k = ks[i];
+      if (!v || typeof v !== 'object' || !v.hasOwnProperty(k) || (k === 'On' ? v.On !== src.v.On : !near(src.meta[k], src.v[k], v[k]))) l.push(k);
+    }
+    return l;
+  }
+  // a scene of the read of the screen names slot n+1 '<typ> 2' (the unit's own name for the copy, H-43)
+  function dpName(typ, n) {
+    var c = S.scn, i, e;
+    for (i = 0; c && c.ok && S.fs && i < c.list.length; i++) {
+      e = S.fs['Scene' + c.list[i].n + '_' + (n + c.base) + '_Effect'];
+      if (typeof e === 'string' && e.toLowerCase() === (typ + ' 2').toLowerCase()) return true;
+    }
+    return false;
+  }
+  // v0.27.1 (C3): the block at path read back after a write: t(v) '' when it holds what was sent, else the words; not yet:
+  // read once more after 500 ms (a unit may answer the old value for a moment; a first read that fails counts as not yet),
+  // still not: the stop with t's words (a second read that fails stops as a failed read). Nothing is sent again
+  function dpChk(m, path, t) {
+    mvPin(m);
+    return api.get(path).then(null, function () { return null; }).then(function (v) {
+      mvPin(m);
+      if (!t(v)) return v;
+      return wait(500).then(function () { mvPin(m); return api.get(path); }).then(function (v) {
+        var w;
+        mvPin(m);
+        if ((w = t(v))) throw sayErr(w);
+        return v;
+      });
+    });
+  }
+  // v0.27.1 (C3): one scene key as [T3]'s sceneKey sends it (after the chain, the FootSwitch and the rig are read again,
+  // the scene one-state and the slot holding that block; a key already right is not sent), with one more check on that
+  // read: check(f, c) '' or the words that stop it
+  function dpKey(m, sc, slot, typ, v, check) {
+    var name = m.name;
+    return Promise.resolve().then(function () { mvPin(m); return fresh(name, true); }).then(function (f) {
+      var c = scenesOf(f.fs, f.sl), x = c && sceneBy(sc, c), s = f.sl[slot - 1], body = {}, k, w;
+      if (!c || !c.ok || !x || x.two || !s || s.empty || s.type !== typ) throw mvErr('slot');
+      if ((w = check(f, c))) throw sayErr(w);
+      keep(f.sl);
+      S.fs = f.fs;
+      S.scn = c;
+      k = 'Scene' + sc + '_' + (slot - 1 + c.base) + '_Mode';
+      if (f.fs[k] === v) return;
+      body[k] = v;
+      return track(api.fs(body)).then(function () { S.sdirty = name; });
+    });
+  }
   // a step failed: nothing more is sent; the screen is read again unless the rig changed (as mvStop); the line says the
   // step and what is left; a copy in the chain of this rig is kept (MV.diff: the first 저장 stops, 다시 읽기 compares it
-  // with all it was meant to get)
+  // with all it was meant to get). v0.27.1 (C2): the chain PUT went out and that read failed: the slots on the screen are
+  // from before it, so the copy is kept as not known (unk) and the line says so, never 바뀐 것 없음
   function dupStop(m, e) {
-    var why = mvWhy(e, m.op), step = String(m.step).replace(' 값 되쓰기 (', ' 값 복사 ('), n = m.n, N = m.N;
+    var why = mvWhy(e, m.op), step = String(m.step).replace(' 값 되쓰기 (', ' 값 복사 ('), n = m.n, N = m.N, moved = !!(e && (e.changed || e.other));
     S.busy = false;
     S.job = '';
-    (e && (e.changed || e.other) ? S.lp || Promise.resolve(false) : load()).then(function () {
-      var here = sameRig(S.rigs, m.rk), b = S.slots[n], now = S.rigs && S.rigs.loadedName, rn = m.rk.loadedName, t;
+    (moved ? S.lp || Promise.resolve(false) : load()).then(function (ok) {
+      var read = ok === true, here = sameRig(S.rigs, m.rk), b = S.slots[n], now = S.rigs && S.rigs.loadedName, rn = m.rk.loadedName, t;
       if (!here && typeof now === 'string') why = '기기의 Rig가 바뀜 (지금 ' + (now || '이름 없음') + (now === rn ? ', ID 다름' : '') + ')';
       // a reason T3 words for a move: said once, the line starts with it
       t = (m.sent ? '하나 더 멈춤' : '하나 더 넣지 않음') + ': ' + step + ' · ' + dpWord(why).replace(/ · 하나 더 넣지 않음(?= · |$)/g, '');
-      if (here && N.sent && b && !b.empty && !b.unknown && b.type === m.typ) {
+      if (!moved && N.sent && !read) {
+        t += ' · 기기를 못 읽어 변경 여부 미확인 · 다시 읽기로 확인';
+        MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ') · 변경 여부 미확인', seen: false, blks: m.O ? [N, m.O] : [N], unk: true, n: n, typ: m.typ };
+      } else if (here && N.sent && b && !b.empty && !b.unknown && b.type === m.typ) {
         t += ' · ' + (n + 1) + '번 칸의 새 블록: ' + (m.off1 ? '꺼짐' : '켜짐일 수 있음') + ', ' + (m.s1 ? '값 복사함' + (m.O ? ', Scene 상태 정함' : '') + ' · 다시 읽기로 대조'
           : m.v1 ? '값 복사함, Scene 상태 일부만 · 빼거나 Scene 표에서 정한 뒤 저장' : (m.v0 ? '값 일부만 복사' : '값 복사 안 함') + ' · 빼거나 값을 맞춘 뒤 저장');
         MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ')', seen: false, blks: m.O ? [N, m.O] : [N] };
@@ -4867,6 +4957,42 @@
       else t += ' · 바뀐 것 없음';
       status();
       say(t + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
+    });
+  }
+  // v0.27.1 (C2): 다시 읽기 while a 하나 더 is kept as not known (MV.diff.unk) looks at the chain once the read of the
+  // screen is in, on the same rig: slot n+1 empty and the original still in slot n: nothing changed, the mark goes; the
+  // type in slot n+1: the copy is there, kept under a new mark (so [T3]'s compare of the old one, started by the wrap
+  // before this one, says nothing) and compared here with all the run meant to send, as mvAgain does. Anything else:
+  // the mark stays not known and [T3]'s compare says what it read. Reads only
+  ACT.reload = (function (f) {
+    return function (t, ev) {
+      var d = MV.diff, my = S.ld, r = f(t, ev);
+      if (d && d.unk && S.ld !== my) dpAgain(d, S.ld, S.lp);
+      return r;
+    };
+  })(ACT.reload);
+  function dpAgain(d, my, lp) {
+    lp.then(function (ok) {
+      var n = d.n, a = S.slots[n - 1], b = S.slots[n], e, l = [], i;
+      if (!ok || my !== S.ld || MV.diff !== d || !sameRig(S.rigs, d.rig)) return;
+      if (b && b.empty && a && !a.empty && !a.unknown && a.type === d.typ && a.name === d.typ) {
+        MV.diff = null;
+        status();
+        say('하나 더 다시 확인: 새 블록 없음 · 바뀐 것 없음');
+        return;
+      }
+      if (!(b && !b.empty && !b.unknown && b.type === d.typ)) return;
+      e = { rig: d.rig, words: '하나 더 멈춤 · ' + (n + 1) + '번 칸에 새 블록 있음 · 빼거나 값을 맞춘 뒤 저장', seen: false, blks: d.blks };
+      MV.diff = e;
+      for (i = 0; i < e.blks.length; i++) l.push(mvRead(e.blks[i]));
+      return Promise.all(l).then(function (got) {
+        var c;
+        if (my !== S.ld || MV.diff !== e || !sameRig(S.rigs, e.rig)) return;
+        c = mvCmp(e.blks, got);
+        if (c.ok) MV.diff = null;
+        status();
+        say('하나 더 다시 확인: ' + (n + 1) + '번 칸에 새 블록 있음 · ' + (c.ok ? c.line : c.bad + ' · 빼거나 값을 맞춘 뒤 저장'));
+      });
     });
   }
   // ---- [T10] end
