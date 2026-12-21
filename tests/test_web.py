@@ -11510,6 +11510,159 @@ def w44_play(browser, kw):
     ok(seen and not bad, "W44 play no banned word or em dash on the 연주 pane and the status line (%r)" % bad[:3])
 
 
+def w46_wide(browser, kw):
+    """v0.27.1 U1 (GPT review v0.7.0 U1, plan v0.27.1 ux): a phone held sideways (landscape, under 500 px high) puts the
+    bottom bar in one row (다시 읽기 · 블록 넣기 · 저장 left, the four tabs right) and the 연주 tab in two columns (Rig left
+    36 %, Scene right 64 %), so every scene button shows whole above the bottom bar without scrolling and a tap at its
+    centre recalls it (one PUT). 44 x 44 targets, nothing under another element at its centre, nothing sideways; Bank A /
+    B and a long scene name fit; on 편집 the bar and a block sheet work; portrait stays as it was."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    FS = "/api/v1/object-properties/Evil/Engine/FootSwitch"
+    WIDE = ((844, 390), (812, 375), (667, 375), (844, 340))
+
+    def until(page, fn, n=100):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=400):
+        for _ in range(60):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def opened(st, size, tab=None, view=None):
+        k = dict(kw)
+        k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx, tab=tab, view=view)
+        until(page, lambda: page.locator("#frr-pl-sc .pb").count() if tab is None else True)
+        quiet(page, st)
+        return ctx, page, errs
+
+    # every scene button: [label, left, top, width, height, centre hit (the button or inside it), what is there];
+    # the dock's top, .scr client/scroll height, #frr and .scr scroll/client width; the Rig nav and the visible dock
+    # buttons: [text, width, height, centre hit]
+    MEASURE = """() => { const R = %s, f = R.getElementById('frr'), s = R.querySelector('.scr'), d = R.querySelector('.dock');
+      const hit = e => { const x = e.getBoundingClientRect(), h = R.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return [!!h && (h === e || e.contains(h)), h ? (h.id || h.className || h.tagName) : null]; };
+      const box = e => { const x = e.getBoundingClientRect(); return [Math.round(x.left), Math.round(x.top), Math.round(x.width), Math.round(x.height), Math.round(x.bottom)]; };
+      const pb = Array.from(R.querySelectorAll('#frr-t-play .pb')).map(e => [e.textContent.trim().slice(0, 14)].concat(box(e), hit(e)));
+      const btn = Array.from(R.querySelectorAll('#frr-pl-nav button, .dock button')).filter(e => e.getClientRects().length).map(e => { const b = box(e); return [e.textContent.trim().slice(0, 10), b[2], b[3]].concat(hit(e)); });
+      return { pb: pb, dock: Math.round(d.getBoundingClientRect().top), scr: [s.clientHeight, s.scrollHeight], wide: [f.scrollWidth, f.clientWidth, s.scrollWidth, s.clientWidth], btn: btn }; }""" % SH
+
+    def fsput(st, n0):
+        return [json.loads(x[2] or "{}") for x in st["log"][n0:] if x[0] == "PUT" and x[1] == FS]
+
+    # ---------------------------------------------------------------- a) b) four landscape sizes on 연주 (song rig YOU)
+    for size in WIDE:
+        w = "%dx%d" % size
+        st = dev_you("YOU")
+        ctx, page, errs = opened(st, size)
+        o = page.evaluate(MEASURE)
+        pb = o["pb"]
+        ok(len(pb) == 3 and all(p[6] for p in pb) and all(p[4] >= 64 for p in pb) and all(p[5] <= o["dock"] for p in pb) and o["scr"][1] <= o["scr"][0] + 1,
+           "W46 wide a) %s: the three scene buttons whole above the bottom bar (top of the bar %d), their centres on themselves, 64 px high or more, no scroll %r (%r)"
+           % (w, o["dock"], o["scr"], [(p[0], p[1:6], p[7]) for p in pb]))
+        ok(o["btn"] and all(b[1] >= 44 and b[2] >= 44 and b[3] for b in o["btn"]) and len([b for b in o["btn"] if b[0] in ("연주", "편집", "Rig", "기기")]) == 4
+           and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3],
+           "W46 wide b) %s: the Rig nav and the bottom bar's buttons 44 x 44 or more, each on its own centre, nothing sideways %r (%r)" % (w, o["wide"], o["btn"]))
+        n0 = len(st["log"])
+        if pb:
+            page.mouse.click(pb[0][1] + pb[0][3] / 2, pb[0][2] + pb[0][4] / 2)
+        until(page, lambda: fsput(st, n0) and " 부름" in page.locator("#frr-last").inner_text(), 120)
+        quiet(page, st)
+        ok(fsput(st, n0) == [{"SceneActive1": True}] and st["fs"]["props"]["LastScene"] == 0,
+           "W46 wide a) %s: a tap at the centre of A1 recalls it: one PUT SceneActive1 (%r)" % (w, fsput(st, n0)))
+        ok(not errs, "W46 wide a) b) %s no page errors: %s" % (w, errs[:3]))
+        ctx.close()
+
+    # ---------------------------------------------------------------- c) six scenes: Bank A / B; a long scene name
+    st = dev_you("YOU", scenes={1: "CLEAN", 2: "DRIVE", 3: "LEAD", 4: "SOLO", 5: "AMB", 6: "DRY"}, last=0)
+    ctx, page, errs = opened(st, (667, 375))
+    o = page.evaluate(MEASURE)
+    bank = page.evaluate("""() => { const R = %s; return Array.from(R.querySelectorAll("#frr-pl-sc [data-a='bank']")).map(e => { const x = e.getBoundingClientRect(),
+      h = R.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return [e.textContent.trim(), Math.round(x.width), Math.round(x.height), !!h && (h === e || e.contains(h))]; }); }""" % SH)
+    ok([p[0][:2] for p in o["pb"]] == ["A1", "A2", "A3"] and all(p[6] and p[5] <= o["dock"] for p in o["pb"]) and o["scr"][1] <= o["scr"][0] + 1
+       and [b[0] for b in bank] == ["A", "B"] and all(b[1] >= 44 and b[2] >= 44 and b[3] for b in bank),
+       "W46 wide c) 667x375 six scenes: A1~A3 whole above the bar, Bank A / B 44 x 44 on their own centres, no scroll (%r, %r, %r)" % (o["pb"], bank, o["scr"]))
+    n0 = len(st["log"])
+    page.locator("#frr-pl-sc [data-a='bank'][data-v='B']").click()
+    until(page, lambda: page.locator("#frr-pl-sc .pb[data-v='4']").count())
+    o = page.evaluate(MEASURE)
+    ok([p[0][:2] for p in o["pb"]] == ["B1", "B2", "B3"] and all(p[6] and p[5] <= o["dock"] for p in o["pb"]) and o["scr"][1] <= o["scr"][0] + 1
+       and not [x for x in st["log"][n0:] if x[0] != "GET"],
+       "W46 wide c) a tap on B: B1~B3 whole above the bar on their own centres, nothing written (%r, %r)" % (o["pb"], o["scr"]))
+    ok(not errs, "W46 wide c) six scenes no page errors: %s" % errs[:3])
+    ctx.close()
+    long = "VERYLONGSCENENAME-ABCDEFGH"
+    for size in ((667, 375), (844, 340)):
+        st = dev_you("YOU", scenes={1: long, 2: "DRIVE", 3: "LEAD"}, last=0)
+        ctx, page, errs = opened(st, size)
+        o = page.evaluate(MEASURE)
+        cut = page.evaluate("""() => { const R = %s, b = R.querySelector("#frr-pl-sc .pb[data-v='1']"), s = b && b.querySelector('span'), n = R.querySelector('#frr-pl-sc .plnow b');
+          return b ? [s.scrollWidth > s.clientWidth, s.textContent, Math.round(b.getBoundingClientRect().width), Math.round(R.querySelector("#frr-pl-sc .pb[data-v='2']").getBoundingClientRect().width), n.textContent] : null; }""" % SH)
+        ok(cut and cut[0] and cut[1] == long and abs(cut[2] - cut[3]) <= 1 and "VERYLONG" in cut[4] and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3]
+           and all(p[6] and p[5] <= o["dock"] for p in o["pb"]) and o["scr"][1] <= o["scr"][0] + 1,
+           "W46 wide c) %dx%d a long scene name: the button's text is cut, not its box (A1 as wide as A2), nothing sideways, the buttons whole (%r, %r, %r)"
+           % (size + (cut, o["wide"], o["pb"])))
+        ok(not errs, "W46 wide c) long name no page errors: %s" % errs[:3])
+        ctx.close()
+
+    # ---------------------------------------------------------------- d) 편집 at 844x390 (TST-YOU): the bar and a block sheet
+    st = dev_you()
+    ctx, page, errs = opened(st, (844, 390), tab="edit", view="table")
+    page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
+    o = page.evaluate(MEASURE)
+    names = [b[0] for b in o["btn"]]
+    ok(names[:3] == ["다시 읽기", "블록 넣기", "저장"] and names[3:] == ["연주", "편집", "Rig", "기기"] and all(b[1] >= 44 and b[2] >= 44 and b[3] for b in o["btn"])
+       and o["wide"][0] <= o["wide"][1],
+       "W46 wide d) 844x390 편집: 다시 읽기 · 블록 넣기 · 저장 and the four tabs 44 x 44 or more, each on its own centre (%r)" % o["btn"])
+    bars = page.evaluate("""() => { const R = %s, a = R.querySelector('.dock .acts').getBoundingClientRect(), t = R.querySelector('.dock .tabs').getBoundingClientRect();
+      return [Math.round(a.top), Math.round(a.bottom), Math.round(t.top), Math.round(t.bottom), Math.round(a.right), Math.round(t.left)]; }""" % SH)
+    ok(bars[4] <= bars[5] and bars[0] < bars[3] and bars[2] < bars[1],
+       "W46 wide d) the buttons and the tabs in one row: the buttons left, the tabs right (%r)" % bars)
+    rslot(page, 8)
+    page.wait_for_selector("#frr-pn [data-a='rm']", state="attached", timeout=5000)
+    quiet(page, st)
+    shut = page.evaluate("""() => { const R = %s, b = R.querySelector("#frr-sh [data-a='shut']"), x = b.getBoundingClientRect(), h = R.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
+      return [!!h && (h === b || b.contains(h)), Math.round(x.width), Math.round(x.height), Math.round(x.top)]; }""" % SH)
+    ok(shut[0] and shut[1] >= 44 and shut[2] >= 44 and shut[3] >= 0, "W46 wide d) a block sheet opens and its 닫기 is on its own centre (%r)" % shut)
+    page.locator("#frr-sh [data-a='shut']").click()
+    until(page, lambda: not page.locator("#frr-sh").is_visible())
+    # 기기: 리모컨 닫기 can be scrolled to and is not under the bar (plan D join check 6)
+    rtab(page, "dev")
+    b = page.locator("#frr-t-dev [data-a='close']")
+    if b.count():
+        b.scroll_into_view_if_needed()
+    page.wait_for_timeout(200)
+    cl = page.evaluate("""() => { const R = %s, b = R.querySelector("#frr-t-dev [data-a='close']"); if (!b) return null; const x = b.getBoundingClientRect(),
+      h = R.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2), d = R.querySelector('.dock').getBoundingClientRect(); return [!!h && (h === b || b.contains(h)), Math.round(x.bottom), Math.round(d.top)]; }""" % SH)
+    ok(cl and cl[0] and cl[1] <= cl[2], "W46 wide d) 기기: 리모컨 닫기 scrolled to sits above the bar, on its own centre (%r)" % cl)
+    ok(not errs, "W46 wide d) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- e) portrait as it was (measured at 9866954)
+    for size, want in (((390, 844), [[12, 576, 117, 96], [137, 576, 117, 96], [261, 576, 117, 96]]),
+                       ((320, 568), [[8, 308, 96, 88], [112, 308, 96, 88], [216, 308, 96, 88]])):
+        st = dev_you("YOU")
+        ctx, page, errs = opened(st, size)
+        o = page.evaluate(MEASURE)
+        ok([p[1:5] for p in o["pb"]] == want and all(p[6] for p in o["pb"]),
+           "W46 wide e) %dx%d portrait: the scene buttons where they were %r (%r)" % (size + (want, [p[1:5] for p in o["pb"]])))
+        ok(not errs, "W46 wide e) no page errors: %s" % errs[:3])
+        ctx.close()
+
+
 def w41_t3(browser, kw):
     """v0.25.0 T3 (plan v0.25.0 A and D T3, w41_move): moving a block one slot behind the menu's switch '확인 전 기능:
     블록 옮기기' on the YOU-shaped mock rig. Off (the default, not stored): no ↑ ↓ in the block sheet. On: 8 Graphic EQ
@@ -16178,6 +16331,299 @@ def w45_knob(browser, kw):
     # ---------------------------------------------------------------- h) the words
     bad = [BAN.findall(x) for x in seen if BAN.search(x)]
     ok(seen and all(seen) and not bad, "W45 knob h) no banned word or em dash on the block sheet (%r)" % bad[:3])
+
+
+def w46_sheet(browser, kw):
+    """v0.27.1 U2 (GPT review v0.7.0 U2, plan v0.27.1 ux and ruling 4) on the YOU-shaped rig with slot 9 empty (as
+    w45_dup): an open sheet (block, scene, add, 사이에 넣기, 하나 더) takes the focus, the screen behind it is inert and
+    hidden from screen readers (the status line stays a live region), Tab and Shift+Tab go round the sheet and the
+    bottom bar only, Escape closes it like 닫기 and the focus goes back to what opened it. Escape with no sheet does
+    nothing. The scene sheet runs 부르기 · Scene 음량 · 앰프 A/B · 칸마다 켬·끔·그대로 · 켬·끔 복사 · 자리 바꾸기 (a
+    stopped swap's box stays above the rows). The bottom bar's 저장 says it saves the whole rig (aria-label, and one
+    line at the end of the block and scene sheets on a rig that can be saved). No request by a focus move or Escape."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    seen = []
+
+    def until(page, fn, n=100):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=300):
+        for _ in range(40):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def state(rig="TST-YOU", **fs):
+        # w45_dup's rig: slot 9 empty (BBD Delay and AIR Reverb one slot later with their scene states); 8 Graphic EQ
+        # Gain 0.7, 끔 · 끔 · 켬 in A1 · A2 · A3 (A3 now)
+        M = {n: dict(YOU_MODES[n]) for n in (1, 2, 3)}
+        for n in (1, 2, 3):
+            M[n][10], M[n][11] = M[n][9], M[n][10]
+            M[n][9] = 0
+        a = dict(modes=M)
+        a.update(fs)
+        st = dev_you(rig, **a)
+        st["chain"] = [1, 2, 3, 4, 5, 6, 7, 8, 0, 9, 10, 0, 0, 0]
+        st["objs"] = {}
+        for s in range(1, 15):
+            dev_make(st, s)
+        st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.7
+        return st
+
+    def opened(st, mute=()):
+        """the mock; FootSwitch PUTs counted from 1 whose number is in mute answer {} and the device keeps its value
+        (w43_swap). Dialogs: st['dlg'] 'yes' accepts (a prompt with its default), 'no' dismisses"""
+        c = {"n": 0}
+
+        def hook(r):
+            q = r.request
+            if q.method == "PUT" and q.url.split("?")[0].endswith("/Evil/Engine/FootSwitch"):
+                c["n"] += 1
+                if c["n"] in mute:
+                    b = json.loads(q.post_data or "{}")
+                    old = dict((k, st["fs"]["props"][k]) for k in b)
+                    st["_handle"](r)
+                    st["fs"]["props"].update(old)
+                    return True
+            return None
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+        ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        page, errs = remote_open(ctx)
+        st["asked"], st["dlg"] = [], "yes"
+        page.on("dialog", lambda d: (st["asked"].append(d.message), d.accept(d.default_value) if st["dlg"] == "yes" and d.type == "prompt"
+                                     else d.accept() if st["dlg"] == "yes" else d.dismiss()))
+        quiet(page, st)
+        return ctx, page, errs
+
+    def sw_on(page):
+        page.locator("#frr-mv [data-a='mvsw']").first.dispatch_event("click")
+        rclose(page)
+
+    def shown(page):
+        return page.locator("#frr-sh").is_visible()
+
+    def where(page):
+        """where the focus is: 'sh' (the sheet or inside it), 'dock', 'scr', or what else holds it"""
+        return page.evaluate("""() => { const R = %s, a = R.activeElement; if (!a) return 'out:' + document.activeElement.tagName;
+          return a.closest('#frr-sh') ? 'sh' : a.closest('.dock') ? 'dock' : a.closest('.scr') ? 'scr' : 'other:' + (a.id || a.tagName); }""" % SH)
+
+    def focus_is(page, sel):
+        return page.evaluate("(s) => { const a = %s.activeElement; return !!a && a.matches(s); }" % SH, sel)
+
+    # what is behind a sheet: every part of .scr but the status line (#frr-st, the remote's one live region):
+    # [inert, aria-hidden] of each part, whether the status line is inside an inert or hidden part
+    BACK = """() => { const R = %s, s = R.querySelector('.scr'), out = [];
+      for (const c of s.children) { if (c.matches('header.top')) { for (const h of c.children) if (!h.matches('.stl')) out.push([h.id || h.className, h.inert, h.getAttribute('aria-hidden')]); }
+        else out.push([c.id || c.className, c.inert, c.getAttribute('aria-hidden')]); }
+      const st = R.getElementById('frr-st'); let x = st, live = true; while (x && x !== s.parentNode) { if (x.inert || x.getAttribute('aria-hidden') === 'true') live = false; x = x.parentElement; }
+      return { parts: out, live: live, sheet: [R.getElementById('frr-sh').getAttribute('aria-modal'), R.getElementById('frr-sh').getAttribute('role')] }; }""" % SH
+
+    # the stops of a sheet's trap as the plan has it: enabled, visible focusables of #frr-sh, then of .dock
+    TRAP = """(i) => { const R = %s, q = 'a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])';
+      const l = [R.getElementById('frr-sh'), R.querySelector('.dock')].reduce((a, b) => a.concat(Array.from(b.querySelectorAll(q))), []).filter(e => !e.disabled && e.getClientRects().length);
+      if (i !== null) { const e = l[i < 0 ? l.length + i : i]; if (e) e.focus(); }
+      const a = R.activeElement; return [l.length, a ? l.indexOf(a) : -2]; }""" % SH
+
+    def top(page, sel):
+        return page.evaluate("(s) => { const e = %s.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }" % SH, sel)
+
+    def h3top(page, words):
+        return page.evaluate("(w) => { const h = Array.from(%s.querySelectorAll('#frr-pn h3')).find(e => e.textContent.indexOf(w) === 0); return h ? Math.round(h.getBoundingClientRect().top) : null; }" % SH, words)
+
+    def esc_close(page, st):
+        """Escape: [the sheet hidden afterwards, the requests it made but [T2]'s read of the Scene 음量 block once its
+        block sheet closed (the same after 닫기, since v0.25.0: gainVal), what the background parts are]"""
+        quiet(page, st)
+        n0 = len(st["log"])
+        page.keyboard.press("Escape")
+        until(page, lambda: not shown(page), 40)
+        quiet(page, st)
+        log = [x for x in st["log"][n0:] if x[:2] != ("GET", "/api/v1/object-properties/Evil/Engine/Patch/Graphic_EQ")]
+        return [not shown(page), log, page.evaluate(BACK)]
+
+    # ---------------------------------------------------------------- a) a block sheet takes the focus; Tab goes round it
+    st = state()
+    ctx, page, errs = opened(st)
+    rslot(page, 8)
+    page.wait_for_selector("#frr-pn [data-a='rm']", state="attached", timeout=5000)
+    quiet(page, st)
+    w0, b0 = where(page), page.evaluate(BACK)
+    ok(w0 == "sh" and b0["sheet"] == ["true", "dialog"],
+       "W46 sheet a) a tap on slot 8: the focus is in the sheet, which is a modal dialog (focus %r, %r)" % (w0, b0["sheet"]))
+    ok(b0["parts"] and all(p[1] is True and p[2] == "true" for p in b0["parts"]) and b0["live"],
+       "W46 sheet a) behind the sheet every part is inert and aria-hidden, the status line stays live (%r, live %r)" % (b0["parts"], b0["live"]))
+    n0 = len(st["log"])
+    stops = []
+    for _ in range(40):
+        page.keyboard.press("Tab")
+        stops.append(where(page))
+    ok("sh" in stops and "dock" in stops and all(s in ("sh", "dock") for s in stops),
+       "W46 sheet a) 40 Tab presses stay in the sheet and the bottom bar, both reached (%r)" % sorted(set(stops)))
+    n, i = page.evaluate(TRAP, 0)
+    page.keyboard.press("Shift+Tab")
+    n1, i1 = page.evaluate(TRAP, None)
+    page.evaluate(TRAP, -1)
+    page.keyboard.press("Tab")
+    n2, i2 = page.evaluate(TRAP, None)
+    ok(n > 4 and i == 0 and i1 == n1 - 1 and i2 == 0,
+       "W46 sheet a) Shift+Tab from the first stop lands on the last, Tab from the last on the first (%d stops: %r %r %r)" % (n, i, i1, i2))
+    ok(len(st["log"]) == n0, "W46 sheet g) no request by a focus move (%r)" % st["log"][n0:])
+
+    # b) Escape closes it like 닫기; the focus back on slot 8; nothing behind it inert
+    gone, log, b1 = esc_close(page, st)
+    ok(gone and not log and all(p[1] is False and p[2] is None for p in b1["parts"]) and focus_is(page, "[data-slot='8']"),
+       "W46 sheet b) Escape: the sheet closes, no request, nothing inert, the focus on slot 8 (%r, %r, %r)" % (gone, log, where(page)))
+
+    # c) the scene sheet and the add sheet the same way
+    rscene(page, 3)
+    page.wait_for_selector("#frr-pn [data-a='fire']", timeout=5000)
+    quiet(page, st)
+    w1 = where(page)
+    gone, log, b1 = esc_close(page, st)
+    ok(w1 == "sh" and gone and not log and all(p[1] is False for p in b1["parts"]) and focus_is(page, "[data-scene='3']"),
+       "W46 sheet c) the A3 sheet: focus in it, Escape closes it, no request, the focus on A3's header (%r, %r, %r, %r)" % (w1, gone, log, where(page)))
+    rslot(page, 12)
+    page.wait_for_selector("#frr-pn [data-a='pick']", timeout=5000)
+    w1 = where(page)
+    gone, log, b1 = esc_close(page, st)
+    ok(w1 == "sh" and gone and not log and focus_is(page, "[data-slot='12']"),
+       "W46 sheet c) the add sheet (+12): focus in it, Escape closes it, no request, the focus on +12 (%r, %r, %r, %r)" % (w1, gone, log, where(page)))
+    sw_on(page)
+    rslot(page, 8)
+    page.wait_for_selector("#frr-pn [data-a='dup']", timeout=5000)
+    quiet(page, st)
+    page.locator("#frr-pn [data-a='dup']").click()
+    page.wait_for_selector("#frr-pn [data-a='dupgo']", timeout=5000)
+    w1 = where(page)
+    gone, log, b1 = esc_close(page, st)
+    ok(w1 == "sh" and gone and not log and all(p[1] is False for p in b1["parts"]) and focus_is(page, "[data-slot='8']"),
+       "W46 sheet c) the 하나 더 sheet: focus in it, Escape closes it, no request, the focus back on slot 8 (%r, %r, %r, %r)" % (w1, gone, log, where(page)))
+    rview(page, "chain")
+    until(page, lambda: page.locator("#frr-cv .cvr").count())
+    quiet(page, st)
+    page.locator("#frr [data-a='put']").click()
+    until(page, lambda: page.locator("#frr-cv .cvg").count())
+    g = page.locator("#frr-cv .cvg")
+    ng = g.count()
+    if ng:
+        g.first.click()
+    until(page, lambda: page.locator("#frr-gpl").count())
+    quiet(page, st)
+    w1 = where(page)
+    gone, log, b1 = esc_close(page, st)
+    ok(ng > 0 and w1 == "sh" and gone and not log and all(p[1] is False for p in b1["parts"]) and where(page) in ("scr", "dock"),
+       "W46 sheet c) the 사이에 넣기 sheet: focus in it, Escape closes it, no request, the focus back on the screen (%r, %r, %r, %r)" % (w1, gone, log, where(page)))
+    rview(page, "table")
+
+    # c) a tab tap closes a sheet (tabGo): nothing behind it stays inert (plan D join check 5)
+    rslot(page, 8)
+    page.wait_for_selector("#frr-pn [data-a='rm']", state="attached", timeout=5000)
+    quiet(page, st)
+    rtab(page, "rig")
+    until(page, lambda: not shown(page), 40)
+    b1 = page.evaluate(BACK)
+    ok(not shown(page) and all(p[1] is False and p[2] is None for p in b1["parts"]) and b1["sheet"][0] is None,
+       "W46 sheet c) a tap on the Rig tab with a block sheet open: the sheet closes and nothing stays inert (%r)" % b1["parts"])
+    rtab(page, "edit", "table")
+
+    # d) Escape with no sheet does nothing; a number prompt dismissed leaves the sheet as it was
+    rclose(page)
+    quiet(page, st)
+    n0 = len(st["log"])
+    tab0 = page.locator("#frr").get_attribute("data-tab")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+    ok(not shown(page) and len(st["log"]) == n0 and page.locator("#frr").get_attribute("data-tab") == tab0 and page.locator("#frr").is_visible(),
+       "W46 sheet d) Escape with no sheet: nothing happens, no request (%r)" % st["log"][n0:])
+    rslot(page, 8)
+    page.wait_for_selector("#frr-pn [data-k='Gain'] [data-a='num']", timeout=5000)
+    quiet(page, st)
+    st["dlg"] = "no"
+    a0, n0 = len(st["asked"]), len(st["log"])
+    page.locator("#frr-pn [data-k='Gain'] [data-a='num']").click()
+    until(page, lambda: len(st["asked"]) > a0, 40)
+    page.wait_for_timeout(400)
+    ok(len(st["asked"]) == a0 + 1 and shown(page) and not [x for x in st["log"][n0:] if x[0] != "GET"] and where(page) == "sh",
+       "W46 sheet d) the number prompt dismissed: the sheet stays open, the focus in it, nothing written (%r, %r)" % (st["asked"][a0:], st["log"][n0:]))
+    st["dlg"] = "yes"
+
+    # f) the bottom bar's 저장 and the line at the end of the block sheet
+    sv = page.evaluate("() => { const b = %s.querySelector(\".dock [data-a='save']\"); return [b.getAttribute('aria-label'), b.textContent]; }" % SH)
+    hb = page.locator("#frr-pn #frr-svh")
+    hbt = hb.inner_text() if hb.count() else ""
+    seen.extend([sv[0] or "", hbt])
+    ok(sv == ["Rig 전체 저장", "저장"], "W46 sheet f) the bottom bar's 저장: aria-label 'Rig 전체 저장', text 저장 (%r)" % sv)
+    ok(hbt == "아래 줄의 저장: 이 블록만이 아니라 Rig 전체를 기기에 저장" and page.evaluate("() => { const p = %s.getElementById('frr-pn'); return p.lastElementChild && p.lastElementChild.id; }" % SH) == "frr-svh",
+       "W46 sheet f) the block sheet ends with '아래 줄의 저장: 이 블록만이 아니라 Rig 전체를 기기에 저장' (%r)" % hbt)
+    rclose(page)
+
+    # e) the scene sheet's order at 390x844 (ruling 4) and its last line
+    rscene(page, 3)
+    page.wait_for_selector("#frr-pn [data-a='fire']", timeout=5000)
+    quiet(page, st)
+    seen.append(page.locator("#frr-pn").inner_text())
+    t = [top(page, "#frr-pn [data-a='fire']"), top(page, "#frr-pn [data-gain][data-gw='sheet']"), top(page, "#frr-pn [data-ab]"), h3top(page, "칸마다 켬·끔·그대로"),
+         top(page, "#frr-pn [data-copy]"), top(page, "#frr-pn [data-swap]")]
+    row = page.evaluate("() => { const R = %s, s = R.getElementById('frr-sh'), r = R.querySelector('#frr-pn [data-ss]'); return [s.scrollTop, Math.round(r.getBoundingClientRect().top), Math.round(s.getBoundingClientRect().bottom)]; }" % SH)
+    ok(None not in t and t == sorted(t) and len(set(t)) == 6,
+       "W46 sheet e) the A3 sheet from the top: 부르기 · Scene 음량 · 앰프 A/B · 칸마다 켬·끔·그대로 · 켬·끔 복사 · 자리 바꾸기 (tops %r)" % t)
+    ok(row[0] == 0 and row[1] < row[2], "W46 sheet e) the first slot row shows in the sheet without scrolling (%r)" % row)
+    hs = page.locator("#frr-pn #frr-svh")
+    hst = hs.inner_text() if hs.count() else ""
+    seen.append(hst)
+    ok(hst == "아래 줄의 저장: 이 Scene만이 아니라 Rig 전체를 기기에 저장" and page.evaluate("() => { const p = %s.getElementById('frr-pn'); return p.lastElementChild && p.lastElementChild.id; }" % SH) == "frr-svh",
+       "W46 sheet f) the scene sheet ends with '아래 줄의 저장: 이 Scene만이 아니라 Rig 전체를 기기에 저장' (%r)" % hst)
+    ok(not errs, "W46 sheet a~f) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # e) a stopped swap (A1 <-> A3, the second FootSwitch PUT not taken): its box stays above the rows
+    st = state()
+    ctx, page, errs = opened(st, mute=(2,))
+    rscene(page, 1)
+    page.wait_for_selector("#frr-pn [data-a='scswap'][data-v='3']", timeout=5000)
+    page.locator("#frr-pn [data-a='scswap'][data-v='3']").click()
+    until(page, lambda: re.search("맞음|멈춤|실패", page.locator("#frr-last").inner_text()), 200)
+    quiet(page, st)
+    rscene(page, 3)
+    page.wait_for_selector("#frr-pn [data-swp]", timeout=5000)
+    t = [top(page, "#frr-pn [data-swp]"), top(page, "#frr-pn [data-copy]"), h3top(page, "칸마다 켬·끔·그대로")]
+    ok(None not in t and t[0] < t[2] and t[1] < t[2], "W46 sheet e) a stopped swap: its box and 켬·끔 복사 above '칸마다 켬·끔·그대로' (tops %r)" % t)
+    ok(not errs, "W46 sheet e) stopped swap no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # f) a song rig: neither line
+    st = state("YOU")
+    ctx, page, errs = opened(st)
+    rslot(page, 8)
+    page.wait_for_selector("#frr-pn .bh", timeout=5000)
+    quiet(page, st)
+    h1 = page.locator("#frr-pn #frr-svh").count()
+    rscene(page, 3)
+    page.wait_for_selector("#frr-pn .bh", timeout=5000)
+    quiet(page, st)
+    h2 = page.locator("#frr-pn #frr-svh").count()
+    ok(h1 == 0 and h2 == 0 and shown(page), "W46 sheet f) a song rig: no 저장 line on the block or scene sheet (%r %r)" % (h1, h2))
+    ok(not errs, "W46 sheet f) song rig no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # g) the words
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W46 sheet g) no banned word or em dash in the new lines and the scene sheet (%r)" % bad[:3])
 
 
 REMOTE_URL = "http://headrushflexprime.local/api/v1"

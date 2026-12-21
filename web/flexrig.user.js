@@ -694,16 +694,69 @@
     for (i = 0; i < b.length; i++) b[i].disabled = S.busy || (b[i].hasAttribute('data-can') && !canDo(b[i].getAttribute('data-can')));
   }
   // one sheet over the grid (block, add, scene); the bottom bar stays above it. kind '' closes it. Opened, the grid
-  // scrolls so that its header row shows above the sheet (plan B); closed, it goes back where it was
+  // scrolls so that its header row shows above the sheet (plan B); closed, it goes back where it was.
+  // v0.27.1 (GPT review v0.7.0 U2): opened from closed, what opened it is kept (S.back, a selector: shut gives the
+  // focus back to it), the sheet is a modal dialog and takes the focus (the container: its content is drawn after and
+  // drawn again often), the screen behind it is inert and hidden from screen readers (behind); another sheet in its
+  // place (하나 더, 앞 블록 / 뒤 블록, a slot picked) keeps the focus in the sheet. Closed, the screen is open again
   function sheet(kind) {
+    var was = S.sheet, a = root && root.activeElement;
     if (kind && !S.sheet) { S.top = el.scr.scrollTop; el.scr.scrollTop = Math.max(S.top, el.grid.offsetTop); }
     else if (!kind && S.sheet) el.scr.scrollTop = S.top || 0;
+    if (kind && !was) S.back = backOf(a);
+    else if (kind && (S.sel || S.view)) S.back = backOf(null);
     S.sheet = kind || '';
     el.sh.hidden = el.veil.hidden = !kind;
     if (kind) el.sh.setAttribute('aria-label', kind === 'scene' ? 'Scene' : kind === 'add' ? '블록 넣기' : '블록');
+    if (!el.sh || !el.sh.setAttribute) return;
+    if (kind && (!was || !a || el.sh.contains(a))) {
+      el.sh.tabIndex = -1;
+      el.sh.setAttribute('aria-modal', 'true');
+      if (!was) behind(true);
+      fGo(el.sh);
+    } else if (!kind && was) {
+      el.sh.removeAttribute('aria-modal');
+      behind(false);
+    }
   }
-  // close the open sheet: nothing is selected, a block read on the way is not drawn; values still waiting go out
+  // v0.27.1 U2: what is behind an open sheet, inert and aria-hidden (on) or open again: every part of the scrolling
+  // screen (.scr) but the status line (#frr-st, the remote's one live region: results are still spoken)
+  function behind(on) {
+    var l = [], c = el.scr && el.scr.children, i, j, x;
+    for (i = 0; c && i < c.length; i++) {
+      if (el.st && c[i].contains(el.st)) { for (j = 0; j < c[i].children.length; j++) if (!c[i].children[j].contains(el.st)) l.push(c[i].children[j]); }
+      else l.push(c[i]);
+    }
+    for (i = 0; i < l.length; i++) {
+      x = l[i];
+      x.inert = !!on;
+      if (on) x.setAttribute('aria-hidden', 'true');
+      else x.removeAttribute('aria-hidden');
+    }
+  }
+  // v0.27.1 U2: the opener as a selector: the slot, scene or [data-a][data-v] button that has the focus; a tap that
+  // gave it no focus (iOS Safari does not focus a tapped button), or null: the slot or the scene the sheet is for; ''
+  function backOf(a) {
+    var k, v;
+    if (a && a.getAttribute && !(el.sh && el.sh.contains(a))) {
+      if (a.hasAttribute('data-slot')) return '[data-slot="' + (+a.getAttribute('data-slot')) + '"]';
+      if (a.hasAttribute('data-scene')) return '[data-scene="' + (+a.getAttribute('data-scene')) + '"]';
+      k = a.getAttribute('data-a');
+      v = a.getAttribute('data-v');
+      if (k && /^\w+$/.test(k)) return '[data-a="' + k + '"]' + (v !== null && /^[\w.:-]*$/.test(v) ? '[data-v="' + v + '"]' : '');
+    }
+    return S.sel ? '[data-slot="' + S.sel + '"]' : S.view ? '[data-scene="' + S.view + '"]' : '';
+  }
+  // the focus moved by the remote, the page not scrolled (Safari before 15 has no preventScroll)
+  function fGo(e) {
+    if (!e || !e.focus) return;
+    try { e.focus({ preventScroll: true }); } catch (x) { e.focus(); }
+  }
+  // close the open sheet: nothing is selected, a block read on the way is not drawn; values still waiting go out.
+  // v0.27.1 U2: when the focus was in the sheet (or nowhere), it goes back on what opened the sheet if that is on the
+  // screen, else on the tab shown; a close by a tab tap or a read leaves it where the tap put it
   function shut() {
+    var was = S.sheet, a = root && root.activeElement, back = !!was && (!a || !!(el.sh && el.sh.contains(a))), l, i, t = null;
     S.sel = 0;
     S.view = 0;
     S.cur = null;
@@ -712,6 +765,10 @@
     sheet('');
     el.pn.innerHTML = '';
     drawGrid();
+    if (!back || !root.querySelectorAll) return;
+    l = S.back ? root.querySelectorAll(S.back) : [];
+    for (i = 0; i < l.length && !t; i++) if (!l[i].disabled && l[i].getClientRects().length) t = l[i];
+    fGo(t || (el.tabs && el.tabs.querySelector('[aria-selected="true"]')));
   }
   // the sheets that are not a block or a scene drawn again after a read
   function redraw() {
@@ -733,7 +790,7 @@
   // the scene sheet: a preview of one scene (v0.25.0, GPT review UX: 지금 A2 / 보는 중 A3); only 기기에서 A3 부르기 sends.
   // T2 adds Scene 음량 (VIEW.sceneGain), T1 the copy and swap (VIEW.sceneCopy); the slot table keeps data-ss / data-ab
   function drawScene() {
-    var c = S.scn, x = sceneBy(S.view), now = c && sceneBy(c.cur), e = canDo('edit'), w, h, i, s, p, f;
+    var c = S.scn, x = sceneBy(S.view), now = c && sceneBy(c.cur), e = canDo('edit'), w, h, i, s, p, f, cp;
     if (!x) return;
     w = e && c.ok && !x.two;
     f = c.cur === x.n;
@@ -747,7 +804,10 @@
     if (S.fs.hasOwnProperty('SceneDoubleSwitch' + x.n)) {
       h += '<div class="row" data-ab><div class="rl"><b>앰프 A/B</b><span class="gl">더블링 블록의 A쪽·B쪽</span></div>' + seg('ab', S.fs['SceneDoubleSwitch' + x.n], [[0, '그대로'], [1, 'A'], [2, 'B']], w) + '</div>';
     }
-    h += VIEW.sceneCopy ? VIEW.sceneCopy(x) : '';
+    // v0.27.1 (GPT review v0.7.0 U2, plan ruling 4): the slot rows before 켬·끔 복사 · 자리 바꾸기 (the frequent ones in
+    // the sheet's first screen), except while a swap of this rig is stopped: its box (이어서 / 처음대로) stays above them
+    cp = VIEW.sceneCopy ? VIEW.sceneCopy(x) : '';
+    if (swPend()) { h += cp; cp = ''; }
     h += '<div class="sec"><h3>칸마다 켬·끔·그대로</h3>';
     for (i = 0; i < S.slots.length; i++) {
       s = S.slots[i];
@@ -757,9 +817,12 @@
         (typeof p === 'string' && p && !/^no preset$/i.test(p) ? '<span class="gl">불러올 프리셋: ' + esc(p) + '</span>' : '') + '</div>' +
         seg('sm', modeAt(x.n, s.n), [[1, '켬'], [2, '끔'], [0, '그대로']], w) + '</div>';
     }
-    el.pn.innerHTML = h + '</div><p class="hint">그대로: 앞 Scene의 켜짐을 이어받아 순서에 따라 소리가 달라짐 · 블록 값은 모든 Scene이 함께 씀: Scene마다 다른 값은 같은 블록을 빈 칸에 하나 더 넣고 Scene마다 하나만 켬 · ' +
-      'Scene 음량은 그 Scene에서만 켜진 앰프 뒤 블록의 dB 값 · 고친 Scene은 부르기로 듣고, 저장해야 기기에 남음</p>';
+    el.pn.innerHTML = h + '</div>' + cp + '<p class="hint">그대로: 앞 Scene의 켜짐을 이어받아 순서에 따라 소리가 달라짐 · 블록 값은 모든 Scene이 함께 씀: Scene마다 다른 값은 같은 블록을 빈 칸에 하나 더 넣고 Scene마다 하나만 켬 · ' +
+      'Scene 음량은 그 Scene에서만 켜진 앰프 뒤 블록의 dB 값 · 고친 Scene은 부르기로 듣고, 저장해야 기기에 남음</p>' + saveLine('Scene');
   }
+  // v0.27.1 U2: the bottom bar's 저장 saves the whole rig: said at the end of the block and scene sheets of a rig that
+  // can be saved
+  function saveLine(w) { return canDo('save') ? '<p class="hint" id="frr-svh">아래 줄의 저장: 이 ' + w + '만이 아니라 Rig 전체를 기기에 저장</p>' : ''; }
   function sceneLine(s) {
     var c = S.scn, out = [], i;
     if (!c || !c.ok || !c.list.length || s.unknown) return '';
@@ -851,7 +914,7 @@
       (meta.Type ? '<div class="sec"><h3>모델</h3>' + rowHtml('Type', meta.Type, v.Type) + '</div>' : '') +
       (VIEW.knobs ? VIEW.knobs(s, meta, v, own, com) : (own.length ? '<div class="sec"><h3>값</h3>' + rows(own) + '</div>' : '') + (com.length ? '<div class="sec"><h3>블록 공통</h3>' + rows(com) + '</div>' : '')) +
       (sl ? '<div class="sec"><h3>Scene 상태</h3>' + sl + (VIEW.blockAll ? VIEW.blockAll(s) : '') + '</div>' : '') +
-      '<div class="sec"><h3>자리</h3><div class="row3">' + (VIEW.blockMove ? VIEW.blockMove(s) : '') + (VIEW.blockDup ? VIEW.blockDup(s) : '') + rmBtn() + '</div></div>';
+      '<div class="sec"><h3>자리</h3><div class="row3">' + (VIEW.blockMove ? VIEW.blockMove(s) : '') + (VIEW.blockDup ? VIEW.blockDup(s) : '') + rmBtn() + '</div></div>' + saveLine('블록');
     el.pn.innerHTML = h;
     if (VIEW.knobsShown) VIEW.knobsShown(s);
   }
@@ -5004,6 +5067,20 @@
     // [T11] 메뉴를 탭으로: replace the next line (v270/menu)
     '#frr-etools{padding-bottom:16px}';
   // ---- [CSS v0.27.0] end
+  // ---- [CSS v0.27.1] landscape under 500 px height (GPT review v0.7.0 U1) and the sheet's focus (U2)
+  // (structure only: the look above the v0.26.0 block belongs to the design session; no new colour here)
+  CSS += '' +
+    // U1: the bottom bar in one row (다시 읽기 · 블록 넣기 · 저장 left, the four tabs right) and 연주 in two columns (Rig
+    // left 36 %, Scene right 64 %): every scene button whole above the bar, no scroll; portrait is not touched
+    '@media (orientation:landscape) and (max-height:500px){' +
+    '.dock{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);column-gap:8px;align-items:center;padding-top:4px}.last{grid-column:1/-1;-webkit-line-clamp:1;margin-bottom:4px}' +
+    '.acts button,.tabs button{min-height:44px}.tabs{margin-top:0}' +
+    '#frr[data-tab=play] .top{padding:6px 0 4px}#frr[data-tab=play] #frr-t-play{display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);column-gap:12px;align-content:start}' +
+    '#frr-pl-nav{grid-column:1;min-width:0}#frr-pl-tools{grid-column:1;min-width:0}#frr-pl-sc{grid-column:2;grid-row:1/span 2;min-width:0;margin-top:0}' +
+    '.plnow{margin:2px 0 6px}.plnow b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pb{min-height:72px}}' +
+    // U2: the sheet takes the focus as a whole (its buttons keep their ring)
+    '#frr-sh:focus{outline:none}';
+  // ---- [CSS v0.27.1] end
 
   function mount() {
     if (host) return;
@@ -5023,7 +5100,7 @@
       '<div id="frr-t-rig" class="tabp" role="tabpanel" aria-labelledby="frr-tab-rig" hidden></div><div id="frr-t-dev" class="tabp" role="tabpanel" aria-labelledby="frr-tab-dev" hidden></div></div>' +
       '<div id="frr-veil" class="veil" data-a="shut" hidden></div><section id="frr-sh" class="sheet" role="dialog" hidden><div class="grab"></div><div id="frr-pn"></div></section></div>' +
       '<footer class="dock"><p id="frr-last" class="last"><b>방금</b> 아직 없음</p><div class="acts"><button type="button" data-a="reload" data-busy>다시 읽기</button>' +
-      '<button type="button" data-a="put" data-can="edit">블록 넣기</button><button type="button" class="pri" data-a="save" data-can="save" hidden>저장</button>' +
+      '<button type="button" data-a="put" data-can="edit">블록 넣기</button><button type="button" class="pri" data-a="save" data-can="save" aria-label="Rig 전체 저장" hidden>저장</button>' +
       '<button type="button" class="pri" data-a="copy" data-can="copy" hidden>복사본 만들기</button></div>' +
       '<nav id="frr-tabs" class="tabs" role="tablist" aria-label="리모컨 탭">' + tabBar() + '</nav></footer></div>';
     el.open = root.querySelector('#frr-open');
@@ -5075,6 +5152,25 @@
       if (t.tagName === 'SELECT') { if (ev.type === 'change') enumSet(k, +t.value); return; }
       if (t.type === 'range') send(k, snap(c.meta[k], +t.value / 1000), ev.type === 'change', ev.type === 'input');
     }
+    // v0.27.1 (GPT review v0.7.0 U2): with a sheet open, Escape closes it as 닫기 does and Tab / Shift+Tab go round the
+    // enabled, visible controls of the sheet, then of the bottom bar; no other key is handled (the knob's slider keeps
+    // its keys). The same on the page when the focus left the panel (a redraw of the sheet took the focused button)
+    function keys(ev) {
+      var l = [], b = [el.sh, root.querySelector('.dock')], i, j, q, a;
+      if (!S.sheet || !S.shown || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      if (ev.key === 'Escape' || ev.key === 'Esc') { ev.preventDefault(); shut(); return; }
+      if (ev.key !== 'Tab') return;
+      for (i = 0; i < b.length; i++) {
+        q = b[i] ? b[i].querySelectorAll('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])') : [];
+        for (j = 0; j < q.length; j++) if (!q[j].disabled && q[j].getClientRects().length) l.push(q[j]);
+      }
+      if (!l.length) return;
+      ev.preventDefault();
+      a = l.indexOf(root.activeElement || document.activeElement);
+      l[ev.shiftKey ? (a <= 0 ? l.length - 1 : a - 1) : (a < 0 || a === l.length - 1 ? 0 : a + 1)].focus();
+    }
+    root.addEventListener('keydown', keys);
+    document.addEventListener('keydown', function (ev) { if (!root.activeElement) keys(ev); });
     // the official editor under the panel may have key shortcuts: keys typed here do not bubble out (a listener the
     // page puts on document or window in the capture phase still sees them first)
     ['keydown', 'keyup', 'keypress'].forEach(function (t) { root.addEventListener(t, function (ev) { ev.stopPropagation(); }); });
