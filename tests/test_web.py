@@ -11223,6 +11223,149 @@ def w43_gain(browser, kw):
     ok(seen and not bad, "W43 gain no banned word or em dash in the knob lines (%r)" % bad[:3])
 
 
+def w46_gain(browser, kw):
+    """v0.27.1 ins G2 (GPT review v0.7.0 G2) on the dup state (the YOU-shaped rig with slot 9 empty; 8 Graphic EQ on in
+    A3 only, Gain 0.7, the A3 knob): the chain read a +1 tap waits on is answered by the test. A chain answer that lacks
+    any of the 14 slot keys (ModuleType1~14 neither a number nor a string) holds the tap: a) without 9~14, b) without 3,
+    f) without 3, 5, 6 and 8 (runs said as 5~6): no PUT, the knob and the line say which slots are missing. c) without
+    Routing: sent as v0.25.1 decided (ruling 2; asserted so a change is seen). d) a Cab in 12: the v0.25.2 refusal as it
+    was. e) the answer as the device gives it: one PUT and the knob's line names the block and the key. Whether the
+    unit's Chain answer carries Routing and every slot key is device check H-42."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    P = "/api/v1/object-properties/Evil/"
+    GEQ, CH = P + "Engine/Patch/Graphic_EQ", P + "Engine/Patch/Chain"
+    CAB = YOU_TYPES.index("Cab")
+    seen = []
+
+    def until(page, fn, n=100):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=300):
+        for _ in range(40):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def state():
+        # the dup state (plan v0.27.0 dup): slot 9 empty, BBD Delay and AIR Reverb one slot later with their scene states
+        M = {n: dict(YOU_MODES[n]) for n in (1, 2, 3)}
+        for n in (1, 2, 3):
+            M[n][10], M[n][11] = M[n][9], M[n][10]
+            M[n][9] = 0
+        st = dev_you(modes=M)
+        st["chain"] = [1, 2, 3, 4, 5, 6, 7, 8, 0, 9, 10, 0, 0, 0]
+        st["objs"] = {}
+        for s in range(1, 15):
+            dev_make(st, s)
+        st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.7
+        return st
+
+    def opened(st, c):
+        """the mock, wrapped: while c['mod'] is set, a chain GET is answered with c['mod'](the chain as the mock has it)"""
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+
+        def hook(r):
+            q = r.request
+            path = up.unquote(up.urlsplit(q.url).path)
+            if c.get("mod") and q.method == "GET" and path == CH:
+                p = {"ModuleType%d" % (i + 1): v for i, v in enumerate(st["chain"])}
+                p["Routing"] = "S"
+                st["log"].append(("GET", path, None))
+                r.fulfill(status=200, content_type="application/json", body=json.dumps(c["mod"](p)))
+                return True
+            return None
+        ctx.route(re.compile(r"^http://headrushflexprime\.local/"), lambda r: hook(r) or st["_handle"](r))
+        page, errs = remote_open(ctx)
+        quiet(page, st)
+        return ctx, page, errs
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def line(page):
+        return page.evaluate("() => { const e = %s.querySelector(\"[data-gw='now'] [data-gi]\"); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; }" % SH)
+
+    def label(page):
+        return page.evaluate("() => { const b = %s.querySelector(\"[data-gw='now'] [data-a='gain'][data-v='1']\"); return b ? b.getAttribute('aria-label') : ''; }" % SH)
+
+    def gput(st, n=0):
+        # the Graphic EQ PUTs since log index n
+        return [json.loads(x[2]) for x in st["log"][n:] if x[0] == "PUT" and x[1] == GEQ]
+
+    def tap(st, mod):
+        """the knob's +1 with the chain answered by mod; (PUTs and POSTs since the tap, the GETs, the line, the knob's line)"""
+        c = {"mod": None}
+        ctx, page2, errs = opened(st, c)
+        k0 = line(page2)
+        lab = label(page2)
+        n0 = len(st["log"])
+        c["mod"] = mod
+        b = page2.locator("#frr [data-gw='now'] [data-a='gain'][data-v='1']")
+        if b.count():
+            b.first.click()
+        until(page2, lambda: "안 보냄" in stx(page2) or gput(st, n0), 120)
+        page2.wait_for_timeout(600)
+        quiet(page2, st)
+        c["mod"] = None
+        log = st["log"][n0:]
+        out = ([x for x in log if x[0] in ("PUT", "POST")], sorted(x[1].rsplit("/", 1)[-1] for x in log if x[0] == "GET"), stx(page2), line(page2), k0, lab)
+        seen.extend([out[2], out[3]])
+        ok(not errs, "W46 gain page errors: %s" % errs[:3])
+        ctx.close()
+        return out
+
+    drop = lambda keys: (lambda p: {k: v for k, v in p.items() if k not in keys})
+    slots = lambda *n: ["ModuleType%d" % i for i in n]
+
+    # ---------------------------------------------------------------- a) without ModuleType9~14: held
+    w, gets, s, k, k0, lab = tap(state(), drop(slots(9, 10, 11, 12, 13, 14)))
+    ok(not w and "Chain" in gets and "Scene 음량 안 보냄 · 체인 응답에 칸이 빠짐 (9~14번) · Scene 음량 보류 · 다시 읽기" in s and "체인 응답에 칸이 빠짐 (9~14번)" in k,
+       "W46 gain a) a chain answer without ModuleType9~14: no PUT (%r), the line and the knob say which slots (%r, %r)" % (w, s[:140], k[-80:]))
+
+    # ---------------------------------------------------------------- b) without ModuleType3 only: held
+    w, gets, s, k, k0, lab = tap(state(), drop(slots(3)))
+    ok(not w and "Scene 음량 안 보냄 · 체인 응답에 칸이 빠짐 (3번) · Scene 음량 보류" in s,
+       "W46 gain b) a chain answer without ModuleType3: no PUT (%r), '(3번)' (%r)" % (w, s[:140]))
+
+    # ---------------------------------------------------------------- f) without 3, 5, 6 and the knob's own 8: one line, runs
+    w, gets, s, k, k0, lab = tap(state(), drop(slots(3, 5, 6, 8)))
+    ok(not w and "체인 응답에 칸이 빠짐 (3, 5~6, 8번) · Scene 음량 보류" in s and "칸의 블록이 바뀜" not in s,
+       "W46 gain f) without ModuleType3, 5, 6, 8: no PUT (%r), the missing slots named, not '칸의 블록이 바뀜' (%r)" % (w, s[:140]))
+
+    # ---------------------------------------------------------------- c) without Routing: sent (ruling 2, v0.25.1 policy)
+    w, gets, s, k, k0, lab = tap(state(), drop(["Routing"]))
+    ok([x[1].rsplit("/", 1)[-1] for x in w] == ["Graphic_EQ"] and [round(json.loads(x[2])["Gain"], 6) for x in w] == [round(0.7 + 1 / 24.0, 6)] and "안 보냄" not in s,
+       "W46 gain c) a chain answer without Routing: one PUT of Gain +1 dB as v0.25.1 decided (%r, %r)" % (w, s[:120]))
+
+    # ---------------------------------------------------------------- d) a Cab in 12: the v0.25.2 refusal
+    w, gets, s, k, k0, lab = tap(state(), lambda p: dict(p, ModuleType12=CAB))
+    ok(not w and "Scene 음량 안 보냄 · 8 Graphic EQ 뒤 12번 칸에 앰프·Cab이 들어옴" in s and "칸이 빠짐" not in s,
+       "W46 gain d) a Cab in slot 12 of the answer: no PUT, the v0.25.2 line (%r)" % s[:140])
+
+    # ---------------------------------------------------------------- e) the answer as the mock gives it: sent, the knob names it
+    w, gets, s, k, k0, lab = tap(state(), lambda p: p)
+    ok([x[1].rsplit("/", 1)[-1] for x in w] == ["Graphic_EQ"] and {"Chain", "FootSwitch", "Graphic_EQ"} <= set(gets) and "안 보냄" not in s
+       and "8 Graphic EQ · Gain · A3에서만 켜짐" in k0 and lab.startswith("A3 8 Graphic EQ Gain 1 dB 올리기"),
+       "W46 gain e) the full answer: one PUT (%r); the knob's line %r and the +1's label %r name the block and the key" % (w, k0, lab))
+
+    bad = [x for x in seen if x and BAN.search(x)]
+    ok(seen and not bad, "W46 gain no banned word or em dash in the lines (%r)" % bad[:3])
+
+
 def w44_play(browser, kw):
     """v0.26.0 play (plan v0.26.0 A, B.0 and play): the 연주 tab shows the scene now and, at the bottom of the pane for
     the thumb, one large button per scene of the bank shown (the scene now by its 지금 tag, aria-current and a border),
@@ -13243,6 +13386,339 @@ def w45_ins(browser, kw):
     # ---------------------------------------------------------------- j) the words
     bad = [t for t in seen if t and BAN.search(t)]
     ok(seen and not bad, "W45 ins j) %d texts of the sheet, the questions and the lines without 꼭 바로 따로 보통 or a dash (%r)" % (len(seen), bad[:3]))
+
+
+def w46_ins(browser, kw):
+    """v0.27.1 ins I1 (GPT review v0.7.0 I1) on the YOU-shaped mock with slots 11~14 empty, the switch '확인 전 기능' on:
+    Tri Fuzz between 8 and 9 whose last chain PUT ({"ModuleType9": Tri Fuzz}) the device answers {} and does not do.
+    a) the two blocks moved and slot 9 empty: the line says 2 moved and the new block failed; '확인할 것' on 편집 keeps a
+    mark (사이에 넣기, 빈 칸에 다시 넣기, 이대로 두기); the record of the page holds it; the first 저장 stops once.
+    b) 빈 칸에 다시 넣기: one chain PUT, the block in, its sheet, the mark gone, 저장 goes. c) 이대로 두기: no request, the
+    mark gone, 저장 goes at the first press. d) the second 저장 press asks with the empty slot named and saves; the save
+    clears the mark. e) controls: 자리만 비우기 (the wish: no mark) and a normal insert (no mark, not even while the new
+    block's chain PUT settles). f) on a mock with several rigs Rig 불러오기 of another rig sends nothing while the mark
+    stands; another 사이에 넣기 waits on the mark. g) 44 px buttons at 320 px, nothing sideways, the words. Whether the
+    unit refuses a block for DSP this way is device check H-43."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    CH = "/api/v1/object-properties/Evil/Engine/Patch/Chain"
+    HOLD = "flexrig.remote.hold.v1"
+    TRI, BBD, AIR = YOU_TYPES.index("Tri Fuzz"), YOU_TYPES.index("BBD Delay"), YOU_TYPES.index("AIR Reverb")
+    MAIN = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 0, 0, 0]
+    GAP = [1, 2, 3, 4, 5, 6, 7, 8, 0, BBD, AIR, 0, 0, 0]
+    END = "넣음 \\(사이에 넣기\\)|멈춤|넣지 않음|만들지 않음|자리 만듦"
+    FIN = "새 블록 넣기 실패|기기가 블록을 넣지 않음|넣음 \\(사이에 넣기\\)|새 블록은 넣지 않음|블록 목록이 바뀌어|멈춤|만들지 않음"
+    LINE = "블록 2개 옮김 · 새 블록 넣기 실패: 9번 칸에 Tri Fuzz 안 들어감 (DSP 부족일 수 있음) · 9번 칸은 비어 있음 · 편집 탭 확인할 것에서 다시 넣기 또는 이대로 두기"
+    chain_puts = lambda st, n=0: [json.loads(x[2]) for x in st["log"][n:] if x[0] == "PUT" and x[1] == CH]
+    posts = lambda st, n=0: [x for x in st["log"][n:] if x[0] == "POST"]
+    seen = []
+
+    def dtab(page):
+        return page.evaluate("() => { const f = %s.getElementById('frr'); return f && f.getAttribute('data-tab'); }" % SH)
+
+    def until(page, fn, n=160):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=400):
+        # the request log stays the same for ms
+        for _ in range(60):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def state(rig="TST-YOU"):
+        st = dev_you(rig)
+        st["chain"] = list(MAIN)
+        st["objs"] = {}
+        for s in range(1, 15):
+            dev_make(st, s)
+        st["objs"]["BBD_Delay"]["props"]["Mix"] = 0.61
+        st["objs"]["AIR_Reverb"]["props"]["Time"] = 0.44
+        return st
+
+    def rigset():
+        # TST-YOU (MAIN) with YOU and LEMON saved on the same mock, and CLEAN-01 listed
+        return dev_rigset(state(), dev_you("YOU"), dev_you("LEMON", scenes={1: "INTRO", 2: "SOLO"}, last=1), more=("CLEAN-01",))
+
+    def txt(page, sel):
+        return page.evaluate("(s) => Array.from(%s.querySelectorAll(s)).map(e => e.textContent.trim())" % SH, sel)
+
+    def opened(st):
+        """the mock, wrapped: st["silent"](body) true answers that chain PUT {} without doing it. 편집 on the chain view,
+        its On words read, the log quiet"""
+        ctx = browser.new_context(**kw)
+        mock_dev(ctx, st)
+
+        def hook(r):
+            q = r.request
+            path = up.unquote(up.urlsplit(q.url).path)
+            body = json.loads(q.post_data or "{}") if q.method == "PUT" else None
+            if q.method == "PUT" and path == CH and st.get("silent") and st["silent"](body):
+                st["log"].append(("PUT", path, q.post_data))
+                r.fulfill(status=200, content_type="application/json", body="{}")
+                return True
+            return None
+        ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        page, errs = remote_open(ctx, view="chain")
+        page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), seen.append(d.message), d.accept()))
+        until(page, lambda: txt(page, "#frr-cv .cvo") and all(t != "…" for t in txt(page, "#frr-cv .cvo")))
+        quiet(page, st)
+        return ctx, page, errs
+
+    def stx(page):
+        return page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+
+    def last(page):
+        return page.evaluate("() => %s.getElementById('frr-last').textContent" % SH)
+
+    def h2(page):
+        l = page.locator("#frr-sh h2")
+        return l.first.inner_text() if l.count() and page.locator("#frr-sh").is_visible() else ""
+
+    def pn(page):
+        return page.locator("#frr-pn").inner_text() if page.locator("#frr-sh").is_visible() else ""
+
+    def gpl(page):
+        l = page.locator("#frr-gpl")
+        return l.first.inner_text().strip() if l.count() else ""
+
+    def todo(page):
+        return page.evaluate("() => { const e = %s.getElementById('frr-todo'); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''; }" % SH)
+
+    def gl(page):
+        return page.evaluate("() => %s.querySelectorAll('#frr-gl').length" % SH)
+
+    def rec(page):
+        return page.evaluate("(k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return 'no storage'; } }", HOLD)
+
+    def pressed(page):
+        return page.evaluate("() => { const b = %s.querySelector('[data-a=put]'); return b ? b.getAttribute('aria-pressed') : null; }" % SH)
+
+    def sw_on(page):
+        page.locator("#frr-mv [data-a='mvsw']").first.dispatch_event("click")
+        rclose(page)
+
+    def pick(page):
+        rclose(page)
+        if pressed(page) != "true":
+            page.locator("#frr [data-a='put']").click()
+        until(page, lambda: pressed(page) == "true", 40)
+
+    def gap(page, k):
+        pick(page)
+        b = page.locator("#frr-cv .cvg[data-v='%d']" % k)
+        if not b.count():
+            return ""
+        b.click()
+        until(page, lambda: page.locator("#frr-gpl").count() and "확인 중" not in gpl(page))
+        seen.append(pn(page))
+        return pn(page)
+
+    def run(page, st, sel, fin=FIN, watch=None):
+        """tap sel in the sheet; poll the line and the bottom bar until the run is over (fin: the new block's line, or a
+        stop); watch(page) is called at every poll (a sample of the screen while it runs); every line seen is kept"""
+        lines = []
+        b = page.locator("#frr-pn " + sel)
+        if not b.count():
+            return "", lines
+
+        def look():
+            if watch:
+                watch(page)
+            for t in (stx(page), last(page)):
+                if t and t not in lines:
+                    lines.append(t)
+            return stx(page)
+
+        def chk():
+            s = look()
+            return re.search(fin, s) and not re.search(" 중$", s.split(" · ")[0])
+        b.first.click()
+        until(page, lambda: re.search(END, look()), 800)
+        until(page, chk, 600)
+        quiet(page, st)
+        chk()
+        seen.extend(lines)
+        return stx(page), lines
+
+    def failed(st):
+        """a): a fresh page, Tri Fuzz between 8 and 9, its chain PUT answered {} and not done"""
+        st["silent"] = lambda body: body == {"ModuleType9": TRI}
+        ctx, page, errs = opened(st)
+        sw_on(page)
+        gap(page, 8)
+        line, lines = run(page, st, "[data-a='gapadd'][data-v='%d']" % TRI)
+        st["silent"] = None
+        seen.append(todo(page))
+        return ctx, page, errs, line
+
+    def save(page, st):
+        """저장 in the bottom bar: (the POSTs, the line, the questions asked)"""
+        rclose(page)
+        n0, a0, l0 = len(st["log"]), len(st.get("asked", [])), stx(page)
+        b = page.locator("#frr [data-a='save']").first
+        if not (b.count() and b.is_visible() and b.is_enabled()):
+            return [], "(no 저장 button) " + l0, []
+        b.click()
+        until(page, lambda: (posts(st, n0) and not re.search(" 중$", stx(page).split(" · ")[0])) or (stx(page) != l0 and stx(page).startswith("저장 안 함")), 120)
+        quiet(page, st)
+        seen.append(stx(page))
+        return posts(st, n0), stx(page), st.get("asked", [])[a0:]
+
+    # ---------------------------------------------------------------- a) the new block does not go in: a kept mark
+    st = state()
+    ctx, page, errs, line = failed(st)
+    t = todo(page)
+    ok(LINE in line and "기기가 블록을 넣지 않음" not in line,
+       "W46 ins a) the line says the 2 blocks moved and the new block did not go in (%r)" % line[:220])
+    ok(dtab(page) == "edit" and all(w in t for w in ("확인할 것", "사이에 넣기", "새 블록 안 들어감", "옮긴 블록 2개는 새 자리에 있음 · 9번 칸은 비어 있음 · Tri Fuzz 안 들어감",
+                                                   "빈 칸에 다시 넣기", "이대로 두기", "이대로 두기: 표식만 지움 · 옮긴 블록과 빈 칸은 그대로")) and gl(page) == 1,
+       "W46 ins a) 편집's '확인할 것' keeps the mark with 빈 칸에 다시 넣기 and 이대로 두기 (%r, %r)" % (dtab(page), t[:200]))
+    ok(st["chain"] == GAP and chain_puts(st) == [{"ModuleType10": 0}, {"ModuleType11": AIR}, {"ModuleType9": 0}, {"ModuleType10": BBD}, {"ModuleType9": TRI}],
+       "W46 ins a) the 4 moves went in, the 5th chain PUT answered and not done, slot 9 empty (%r, %r)" % (st["chain"], chain_puts(st)))
+    r = rec(page)
+    ok("사이에 넣기: 새 블록 안 들어감 (9번 칸)" in r and "TST-YOU" in r,
+       "W46 ins a) the record of the page holds the mark for the next page and Rig 불러오기 (%r)" % r[:200])
+    p, l, q = save(page, st)
+    ok(not p and l.startswith("저장 안 함 · 사이에 넣기에서 새 블록이 안 들어감: 9번 칸 비어 있음 (Tri Fuzz) · 편집 탭에서 다시 넣기 또는 이대로 두기 · 이대로 저장하려면 저장 한 번 더") and not q,
+       "W46 ins a) the first 저장 sends no POST and asks nothing (%r, %r)" % (p, l[:160]))
+
+    # ---------------------------------------------------------------- b) 빈 칸에 다시 넣기: one chain PUT, the block in
+    n0 = len(st["log"])
+    b = page.locator("#frr-todo [data-a='gapre']")
+    dis = b.first.is_disabled() if b.count() else None
+    if b.count():
+        b.first.click()
+        until(page, lambda: re.search(FIN, stx(page)) and not re.search(" 중$", stx(page).split(" · ")[0]), 300)
+        quiet(page, st)
+    log = st["log"][n0:]
+    w = [x for x in log if x[0] in ("PUT", "POST")]
+    ci = [i for i, x in enumerate(log) if x[0] == "PUT"]
+    l2 = stx(page)
+    seen.append(l2)
+    ok(dis is False and [(x[0], x[1], json.loads(x[2])) for x in w] == [("PUT", CH, {"ModuleType9": TRI})] and st["chain"][8] == TRI
+       and "9번 칸에 Tri Fuzz 넣음 (사이에 넣기)" in l2 and gl(page) == 0 and "9번 칸" in h2(page) and "Tri Fuzz" in h2(page),
+       "W46 ins b) 빈 칸에 다시 넣기: exactly one chain PUT (%r), Tri Fuzz in slot 9, the line %r, the mark gone (%d), its sheet (%r)" % (w, l2[:100], gl(page), h2(page)))
+    g_before = sorted(x[1].rsplit("/", 1)[-1] for x in log[:ci[0]] if x[0] == "GET") if ci else []
+    g_after = sorted(x[1].rsplit("/", 1)[-1] for x in log[ci[0] + 1:] if x[0] == "GET") if ci else []
+    ok(ci and "Chain" in g_before and "Rigs" in g_before, "W46 ins b) 다시 넣기's reads: before its PUT %r, after %r" % (g_before, g_after))
+    p, l, q = save(page, st)
+    ok(len(p) == 1 and not any("사이에 넣기" in x for x in q) and "사이에 넣기" not in rec(page),
+       "W46 ins b) then 저장 sends one POST at the first press, the question without the mark (%r, %r)" % (q[-1:], l[:80]))
+    ok(not errs, "W46 ins a b) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- c) 이대로 두기: no request, the mark gone
+    st = state()
+    ctx, page, errs, line = failed(st)
+    quiet(page, st)
+    n0 = len(st["log"])
+    b = page.locator("#frr-todo [data-a='gapkeep']")
+    nb = b.count()
+    if nb:
+        b.first.click()
+        until(page, lambda: "표식 지움" in stx(page), 60)
+        quiet(page, st)
+    l3 = stx(page)
+    seen.append(l3)
+    ok(nb == 1 and st["log"][n0:] == [] and "사이에 넣기 표식 지움 · 9번 칸은 빈 칸" in l3 and gl(page) == 0 and "사이에 넣기" not in rec(page) and st["chain"] == GAP,
+       "W46 ins c) 이대로 두기: no request (%r), the line %r, the mark and the record gone (%d, %r), the chain as it is (%r)" % (st["log"][n0:], l3[:80], gl(page), rec(page)[:120], st["chain"]))
+    p, l, q = save(page, st)
+    ok(len(p) == 1 and not any("사이에 넣기" in x for x in q),
+       "W46 ins c) then 저장 sends one POST at the first press (%r, %r)" % (p, l[:80]))
+    ok(not errs, "W46 ins c) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- f) d) several rigs: 불러오기 waits, another insert waits, 저장 twice
+    st = rigset()
+    ctx, page, errs, line = failed(st)
+    ok(LINE in line and gl(page) == 1, "W46 ins f) on a mock with several rigs the same mark (%r)" % line[:120])
+    # another 사이에 넣기 waits on the mark (gap 10: AIR Reverb 11→12 would make a slot)
+    p10 = gap(page, 10)
+    ok("사이에 넣기 표식이 남아 있음" in p10 and not page.locator("#frr-pn [data-a='gapadd']").count() and not page.locator("#frr-pn [data-a='gapgo']").count(),
+       "W46 ins f) another 사이에 넣기 offers nothing to run while the mark stands (%r)" % p10[-160:])
+    rclose(page)
+    rtab(page, "rig")
+    sw = page.locator("#frr-t-rig [data-a='ldsw']")
+    if sw.count() and sw.get_attribute("aria-pressed") != "true":
+        sw.click()
+    rr = page.evaluate("""() => Array.from(%s.querySelectorAll('#frr-t-rig [data-a=rigrow]')).filter(b => {
+      const s = b.querySelector('span'); return s && s.textContent === 'LEMON'; }).map(b => [b.getAttribute('data-v'), b.getAttribute('aria-expanded')])""" % SH)
+    if rr and rr[0][1] != "true":
+        page.locator("#frr-t-rig [data-a='rigrow'][data-v='%s']" % rr[0][0]).click()
+    n0 = len(st["log"])
+    lb = page.locator("#frr-t-rig [data-a='rigload']")
+    if lb.count() and not lb.is_disabled():
+        lb.click()
+        until(page, lambda: re.search("막음|불러옴|불러오기 보냄|안 함", stx(page)), 120)
+        quiet(page, st)
+    l4 = stx(page)
+    seen.append(l4)
+    ok(lb.count() == 1 and "불러오기 막음" in l4 and not posts(st, n0) and not [x for x in st["log"][n0:] if x[0] == "PUT"] and st["rigs"]["loadedName"] == "TST-YOU",
+       "W46 ins f) Rig 불러오기 of LEMON while the mark stands: no POST, the line %r" % l4[:120])
+    rtab(page, "edit", None)
+    p, l, q = save(page, st)
+    ok(not p and l.startswith("저장 안 함 · 사이에 넣기에서 새 블록이 안 들어감"), "W46 ins d) the first 저장 stops (%r)" % l[:100])
+    p, l, q = save(page, st)
+    ok(len(p) == 1 and q and "사이에 넣기의 새 블록 없이 저장 (9번 칸 빈 칸)" in q[-1] and gl(page) == 0 and "사이에 넣기" not in rec(page),
+       "W46 ins d) the second 저장 asks with the empty slot named (%r) and saves (%d POST); the save clears the mark (%d)" % (q[-1:], len(p), gl(page)))
+    ok(not errs, "W46 ins d f) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- e) controls: 자리만 비우기, a normal insert
+    st = state()
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    gap(page, 8)
+    line, lines = run(page, st, "[data-a='gapgo']", fin="자리 만듦|멈춤|만들지 않음")
+    quiet(page, st)
+    line = stx(page)
+    p, l, q = save(page, st)
+    ok(line.startswith("자리 만듦: AIR Reverb 10→11번 칸, BBD Delay 9→10번 칸") and st["chain"] == GAP and gl(page) == 0 and "사이에 넣기" not in rec(page)
+       and len(p) == 1 and not any("사이에 넣기" in x for x in q),
+       "W46 ins e) 자리만 비우기 (the wish): no mark, 저장 sends one POST at the first press (%r, %r)" % (line[:80], l[:60]))
+    ok(not errs, "W46 ins e) 자리만 비우기: no page errors: %s" % errs[:3])
+    ctx.close()
+    st = state()
+    ctx, page, errs = opened(st)
+    sw_on(page)
+    gap(page, 8)
+    flash = []
+    line, lines = run(page, st, "[data-a='gapadd'][data-v='%d']" % TRI, watch=lambda pg: flash.append(gl(pg)) if gl(pg) else None)
+    p, l, q = save(page, st)
+    ok("9번 칸에 Tri Fuzz 넣음 (사이에 넣기)" in line and st["chain"][8] == TRI and not flash and gl(page) == 0 and len(p) == 1 and not any("사이에 넣기" in x for x in q),
+       "W46 ins e) a normal insert: no mark, not even while its chain PUT settles (%r), 저장 one POST at the first press (%r)" % (flash[:3], line[:80]))
+    ok(not errs, "W46 ins e) normal: no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- g) 320 px: the mark's buttons 44 px, nothing sideways
+    st = state()
+    ctx, page, errs, line = failed(st)
+    page.set_viewport_size({"width": 320, "height": 568})
+    page.wait_for_timeout(200)
+    box = page.evaluate("""() => { const r = %s, f = r.getElementById('frr');
+      return [f.scrollWidth, f.clientWidth, Array.from(r.querySelectorAll('#frr-gl button')).map(b => { const x = b.getBoundingClientRect();
+        return [b.getAttribute('data-a'), Math.round(x.width), Math.round(x.height), Math.round(x.right)]; })]; }""" % SH)
+    ok(box[0] <= box[1] and [x[0] for x in box[2]] == ["gapre", "gapkeep"] and all(w >= 44 and h >= 44 and right <= 320 for a, w, h, right in box[2]),
+       "W46 ins g) 320 px: nothing sideways (%r), 빈 칸에 다시 넣기 and 이대로 두기 44 x 44 or more inside the view (%r)" % (box[:2], box[2]))
+    seen.append(todo(page))
+    ok(not errs, "W46 ins g) no page errors: %s" % errs[:3])
+    ctx.close()
+    bad = [x for x in seen if x and BAN.search(x)]
+    ok(seen and not bad, "W46 ins g) %d texts (lines, the mark, the questions) without 꼭 바로 따로 보통 or a dash (%r)" % (len(seen), bad[:3]))
 
 
 def w44_rig(browser, kw):
