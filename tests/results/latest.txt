@@ -1,11 +1,11 @@
 # run_tests v0.27.0 log
-- time (UTC): 2026-12-18 17:35:44
-- python: 3.13.18 on Linux-6.18.44-fc-v2836-x86_64-with-glibc2.39
+- time (UTC): 2026-12-21 11:49:39
+- python: 3.13.18 on Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 69 generated in a temporary folder
-- web/index.html sha256: 3e9dfa0c8178f934dafdbb03c46346a37f5cd2354e9f1754eb95fe13e2404956 (2905080 bytes)
+- web/index.html sha256: 9f4715ac32677967497280c6af905ec18c994e72c118ac54d44498498dba6cda (2913188 bytes)
 - sources sha256: f5cedde889482ba8 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: 166b89b
+- git HEAD: 589fdc0 + uncommitted changes
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -119,7 +119,7 @@ T5 R12 path typo                                              PASS  exit=1 expec
    # build v0.27.0
    - rigs 10, songs 10, checks 89, troubles 35, tutorials 24, models 380
    - generated regions 45, outputs 16, stale 0
-   - web/index.html 2905080 bytes
+   - web/index.html 2913188 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -152,16 +152,16 @@ T10 25 doc feature table: one row per feature                  PASS  doc 30 rows
 ## T7 web page in a headless browser
    ## chromium 158.0.8127.36
      W1 checked 465 block states
-     W9 checked 391 distinct link targets
+     W9 checked 392 distinct link targets
      W45 dup measured c): 42 GET, 9 PUT, 0 POST
-     chromium: 5095 assertions
+     chromium: 5097 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
    
    engines: chromium
    
-   5095 assertions, 0 failed
+   5097 assertions, 0 failed
    Task was destroyed but it is pending!
-   task: <Task pending name='Task-45547' coro=<BrowserContext._on_route() running at /usr/local/lib/python3.13/site-packages/playwright/_impl/browser_context.py:406> wait_for=<Future pending cb=[shield.<locals>._outer_done_callback() at /usr/local/lib/python3.13/asyncio/tasks.py:984, Task.task_wakeup()]> cb=[EventEmitter._call_handler.<locals>.on_done() at /usr/local/lib/python3.13/site-packages/playwright/_impl/event_emitter.py:100]>
+   task: <Task pending name='Task-45486' coro=<BrowserContext._on_route() running at /usr/local/lib/python3.13/site-packages/playwright/_impl/browser_context.py:406> wait_for=<Future pending cb=[shield.<locals>._outer_done_callback() at /usr/local/lib/python3.13/asyncio/tasks.py:984, Task.task_wakeup()]> cb=[EventEmitter._call_handler.<locals>.on_done() at /usr/local/lib/python3.13/site-packages/playwright/_impl/event_emitter.py:100]>
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
