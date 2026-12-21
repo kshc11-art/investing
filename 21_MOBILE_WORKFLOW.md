@@ -175,6 +175,7 @@
 - v0.27.0 리모컨 편집 탭 크기: 체인 줄 56 px 이상 (줄 전체가 누름 대상, 켜짐/꺼짐은 글자로) · 빈 칸 단추 64×44 px · 보기 전환 48 px · 노브 칸 320 px에서 폭 140 px 이상, −/+ 44 px · 사이 자리 줄 44 px · 머리 줄의 메뉴 단추 없앰 (모든 탭에서 단추 하나 적음)
 
 - 기준: 실제 Flex Prime 외관(07 문서 6.5 외관·화면 색, 리뷰 사진 S104, 매뉴얼 캡처 S01) + 설치한 디자인 규칙 2종 중 앱에 맞는 것만, design-taste-frontend(Leonxlnx/taste-skill, MIT)·Stageshow(benjitaylor/skills, MIT), 설치 위치는 각 PC (저장소에 넣지 않음, 아래 설치). 마케팅 사이트용 규칙(한 화면 한 구획·히어로·사진·스크롤 연출)은 적용하지 않음
+- impeccable (pbakaus/impeccable, 디자인 검토·다듬기 기술, 2026-12-21 설치): 클라우드 환경 'investing'의 설정 스크립트가 새 세션마다 저장소 `.claude/`에 설치 (git 제외, 4.13.16 고정, 받는 주소 impeccable.style 허용) · 기준 파일은 루트 `PRODUCT.md` (쓰는 사람·목적·제약, 화면 모양은 적지 않음) · 시작은 `/impeccable critique` 같은 명령
 - 디자인 스킬 설치 (v0.19.0부터 저장소에 넣지 않음, 파일 2,474개였음): 출처와 커밋은 `skills-lock.json`
   - `npx skills add Leonxlnx/taste-skill` (design-taste-frontend) · `npx skills add benjitaylor/skills` (stageshow)
   - `npx skills add vercel-labs/agent-skills` (Vercel 9종: React·배포용이라 이 앱에는 대부분 쓰지 않음)
