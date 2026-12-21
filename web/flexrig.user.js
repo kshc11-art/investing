@@ -206,14 +206,17 @@
   // (a rig read per value, up to 12 a second with the whole rig list in each answer, would crowd the device); if the
   // device loaded another rig, the screen is read again before anything more is sent. The device API (S166) has no
   // write that checks the rig itself, so a rig loaded between the read and the write is not caught. want: the rig the
-  // value was entered on (a value waiting to go out, rigKey); a read since that shows another rig keeps it from this one
+  // value was entered on (a value waiting to go out, rigKey); a read since that shows another rig keeps it from this one.
+  // v0.27.1 (GPT review v0.7.0 C1): 리모컨 닫기 while the rig read is on the way: nothing is sent, and the answer is not
+  // read into the screen (offErr)
   function gate(drag, want) {
-    var k = want || rigKey(S.rigs), t0 = Date.now(), x;
+    var k = want || rigKey(S.rigs), t0 = Date.now(), x, off0 = S.off;
     if (!canWrite()) return no('lock');
     if (!sameRig(S.rigs, k)) { x = lockErr(); x.other = true; return Promise.reject(x); }
     if (drag && t0 - S.gateAt < GATE_MS) return Promise.resolve();
     return rigNow(S.ld).then(function (r) {
       var x;
+      if (S.off !== off0) throw offErr();
       S.rigs = r || {};
       if (!sameRig(S.rigs, k)) {
         S.stale = true;
@@ -298,6 +301,9 @@
     return false;
   }
   function lockErr() { var x = new Error('lock'); x.status = -1; x.lock = true; return x; }
+  // v0.27.1 (C1) the remote was closed while a write waited on its read: the write is not sent (a lock that says nothing:
+  // the screen is read when the remote opens again; message 'closed' as chainSet and sceneBatch name it)
+  function offErr() { var x = new Error('closed'); x.status = -1; x.lock = true; x.closed = true; return x; }
   function relock() {
     drawLock();
     status();
@@ -1226,8 +1232,12 @@
   // FootSwitch just read (swPend, hdList drop what is settled), the note goes to S.left. Nothing is sent on restore: a key
   // goes out only on a press of 이어서 or 처음대로 (swRest, sceneBatch, api.fs and its checks). The note stops the first
   // 저장 press (leftStop) and the next asks with it (leftKeep); a save the device confirmed (hdDone) or 표식 지우기 drops
-  // it. No storage (private mode, a page that refuses it): the remote works as before, nothing kept
-  var HOLD_KEY = 'flexrig.remote.hold.v1', HOLD = { rd: false, took: false, js: null };
+  // it. No storage (private mode, a page that refuses it): the remote works as before, nothing kept. v0.27.1 (GPT review
+  // v0.7.0 C5, plan ruling 3): a record counts as kept only after its write worked (HOLD.js); HOLD.fail '' · 'none' (no
+  // storage, or access refused: the status line as before) · 'full' (a write failed: one line on the status line, and
+  // the write is tried again at every status()). While it fails and something is unresolved, '확인할 것' says so
+  // (leftHtml), and the confirm of a job of many steps adds it (holdWarn); nothing is blocked
+  var HOLD_KEY = 'flexrig.remote.hold.v1', HOLD = { rd: false, took: false, js: null, fail: '' };
   // a read of this page worked and the screen shows it (U1: the screen says 연결됨 only then)
   function linked() { return HOLD.rd && !S.stale && typeof (S.rigs || {}).loadedName === 'string'; }
   // the note of a page before, for the rig on screen
@@ -1241,8 +1251,22 @@
   function leftKeep() { var l = leftNow(); return l ? ' · 이전 접속에서 남은 것을 이대로 저장: ' + l.note : ''; }
   function leftHtml() {
     var l = leftNow();
-    return l ? '<div class="sec" id="frr-left"><h3>이전 접속 <span>끝나지 않은 것</span></h3><p class="hint">' + esc(l.note) + '</p>' +
-      '<button type="button" class="wide" data-a="leftrm">표식 지우기</button><p class="hint">글만 지움 · 기기 값은 그대로</p></div>' : '';
+    return (l ? '<div class="sec" id="frr-left"><h3>이전 접속 <span>끝나지 않은 것</span></h3><p class="hint">' + esc(l.note) + '</p>' +
+      '<button type="button" class="wide" data-a="leftrm">표식 지우기</button><p class="hint">글만 지움 · 기기 값은 그대로</p></div>' : '') +
+      (HOLD.fail && holdNow() ? '<p class="hint" id="frr-hf">이 폰에 표식을 못 남김 · 페이지를 닫으면 다음 접속에서 알리지 못함 · 닫기 전에 확인하거나 저장</p>' : '');
+  }
+  // v0.27.1 (C5) the words a job of many steps adds to its confirm ('' when this phone keeps the mark): a write of the
+  // record failed, or a probe of the storage (a key of its own, removed at once) fails or finds none
+  function holdWarn() {
+    var w = ' · 이 폰에 표식을 못 남김: 도중에 페이지를 닫으면 다음 접속에서 알리지 못함', ls;
+    if (HOLD.fail) return w;
+    try {
+      ls = typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
+      if (!ls) return w;
+      ls.setItem(HOLD_KEY + '.t', '1');
+      ls.removeItem(HOLD_KEY + '.t');
+      return '';
+    } catch (e) { return w; }
   }
   // the record of the rig on screen as it would be kept now, without at (null: nothing unresolved). Limits: 30 swap
   // keys, 60 scene keys, 400 characters of note; a part over its limit is left out and the note names it
@@ -1270,25 +1294,37 @@
     if (S.busy && S.job) o.job = String(S.job).slice(0, 200);
     return o;
   }
+  // v0.27.1 (C5): HOLD.js moves only after the write or the removal worked, so a write that failed is tried again at the
+  // next status(); the first failure while something is unresolved says so once on the status line
   function holdPut() {
-    var r = S.rigs || {}, o, js, a, k, ls;
+    var r = S.rigs || {}, o, js, a, k, ls = null, took = false, was;
     if (!HOLD.rd || S.stale || typeof r.loadedName !== 'string') return;
     try {
       o = /^TST-/.test(r.loadedName) ? holdNow() : null;
       js = o ? JSON.stringify(o) : '';
-      if (js === HOLD.js) return;
-      HOLD.js = js;
-      ls = window.localStorage;
+    } catch (e) { return; }
+    if (js === HOLD.js) return;
+    try { ls = typeof window !== 'undefined' && window.localStorage ? window.localStorage : null; } catch (e) { ls = null; }
+    // no storage, or access refused: nothing kept, the remote works as before
+    if (!ls) { HOLD.fail = 'none'; return; }
+    try {
       if (o) {
         a = { v: 1, at: Date.now() };
         for (k in o) if (o.hasOwnProperty(k) && k !== 'v') a[k] = o[k];
         ls.setItem(HOLD_KEY, JSON.stringify(a));
-        HOLD.took = true;
+        took = true;
       } else if ((a = holdGet()) && sameRig(a.rig, r)) {
         ls.removeItem(HOLD_KEY);
-        HOLD.took = true;
+        took = true;
       }
-    } catch (e) { /* no storage: nothing kept */ }
+      HOLD.js = js;
+      if (took) HOLD.took = true;
+      HOLD.fail = '';
+    } catch (e) {
+      was = HOLD.fail;
+      HOLD.fail = 'full';
+      if (o && was !== 'full') say('끝나지 않은 것 표식을 이 폰에 못 남김 · 닫기 전에 확인하거나 저장');
+    }
   }
   // the record as stored, checked (the storage is shared with whatever else runs on the device's address): null when
   // there is none or no storage; a record of any other shape is removed
@@ -1424,7 +1460,8 @@
   // a write that failed or was not sent (counted in S.wf: 저장 does not go after one while it waited) says why
   function wrote(e) {
     S.wf++;
-    if (e && (e.changed || e.gone)) return;
+    // v0.27.1 (C1) closed while it waited on its read: nothing sent, nothing to say (a 저장 waiting does not go either)
+    if (e && (e.changed || e.gone || e.closed)) return;
     // a value entered on the rig shown before: this rig does not get it
     if (e && e.other) { status(); el.st.textContent = '다른 Rig라 안 보냄 · ' + el.st.textContent; return; }
     // stopped after a failed read: the lock line and the failure message are already on screen
@@ -1464,17 +1501,20 @@
 
   // ------------------------------------------------------------ scene writes (TST rig): fire, a slot state, the amp side
   // right before a chain or scene write: the chain (and the FootSwitch) read again, then the rig last (a read can take
-  // seconds on Wi-Fi, and the device may load another rig meanwhile)
+  // seconds on Wi-Fi, and the device may load another rig meanwhile). v0.27.1 (C1): 리모컨 닫기 while either read is on
+  // the way stops the write (offErr), before the answer is read into the screen
   function fresh(name, fsToo) {
-    var got, t0, my = S.ld, k = rigKey(S.rigs);
+    var got, t0, my = S.ld, k = rigKey(S.rigs), off0 = S.off;
     if (!canWrite() || S.rigs.loadedName !== name) return no('lock');
     return Promise.all([api.get('/Evil/Engine/Patch/Chain'), fsToo ? api.get(FS) : null]).then(function (r) {
+      if (S.off !== off0) throw offErr();
       got = r;
       t0 = Date.now();
       // my was taken before the chain read: a read of the screen started since is newer than that chain read too
       return rigNow(my);
     }).then(function (rg) {
       var x, r = got;
+      if (S.off !== off0) throw offErr();
       S.rigs = rg || {};
       if (!sameRig(S.rigs, k) || !canWrite()) {
         // a stop after a failed read lasts until a read of the screen succeeds
@@ -1584,7 +1624,7 @@
 
   // ------------------------------------------------------------ copy and save (the only two methods)
   function copy() {
-    var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), name, t, v, sent = false;
+    var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), name, t, v, sent = false, off0 = S.off;
     if (S.busy || !canDo('copy')) return;
     t = window.prompt("'" + from + "' 복사본 이름 (TST- 뒤 영문·숫자 20자까지) · 복사본을 고치고 곡 Rig는 그대로", tstName(from, list) || '');
     if (t === null) return;
@@ -1596,6 +1636,8 @@
     status('복사 중');
     api.get('/Evil/API/Rigs').then(function (r2) {
       var l2 = rigList(r2 || {}), x;
+      // v0.27.1 (C1) closed while the list was read: no copy
+      if (S.off !== off0) throw offErr();
       // the copy is made of the rig on the screen (name and id)
       if (!l2 || !sameRig(r2, fk)) { S.rigs = r2 || {}; throw new Error('changed'); }
       if ((x = nameOf(name, l2)).bad) throw new Error(x.bad);
@@ -1604,6 +1646,7 @@
       afterSaveAs(r3, name, fk, '복사본 ' + name + ' · 이제 바꿀 수 있음', '복사본');
     }).catch(function (e) {
       S.busy = false;
+      if (e && e.closed) { relock(); return; }
       // the copy went out and the read after it failed: what the device opened is not known
       if (sent) return afterSaveAs(null, name, fk, '', '복사본');
       // another rig: the screen is read again before a copy (the copy takes the rig the device has loaded)
@@ -1809,9 +1852,10 @@
   };
   ACT.pick = function (t) { openSlot(+t.getAttribute('data-v')); };
   ACT.open = function () { show(); };
-  // a scene batch or a block move on the way (S.job): asked first; closed, it stops after the key or step on the way
+  // a scene batch or a block move on the way (S.job): asked first; closed, it stops after the key or step on the way.
+  // v0.27.1 (C1): a write waiting on its read is not sent either (gate, fresh): only what already went out has gone
   ACT.close = function () {
-    if (S.job && !window.confirm("'" + S.job + "' 보내는 중 · 닫으면 지금 보내는 것까지 보내고 멈춤 · 리모컨 닫기")) return;
+    if (S.job && !window.confirm("'" + S.job + "' 보내는 중 · 닫으면 이미 나간 요청까지만 가고 멈춤 · 리모컨 닫기")) return;
     shut();
     hide();
   };
@@ -2133,7 +2177,7 @@
     words = a.label + ' ↔ ' + b.label + ' 자리 바꾸기';
     // v0.25.2 (R2): one stopped swap at a time: a swap of any pair waits (its values from before would be lost)
     if (p) return status(words + ': 멈춘 자리 바꾸기 ' + p.abs + '부터 · 그 Scene 판의 이어서·처음대로·지금대로');
-    if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 그대로라 기기에서 바꿈 · 저장해야 기기에 남음')) return;
+    if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 그대로라 기기에서 바꿈 · 저장해야 기기에 남음' + holdWarn())) return;
     sceneBatch(words, function (fs, c) {
       var x = sceneBy(n1, c), y = sceneBy(n2, c), out = [], i, ka, kb, va, vb, why;
       if (!x || !y) return { no: 'Scene 스위치가 바뀌어 바꾸지 않음' };
@@ -3023,7 +3067,8 @@
     if (e.mv === 'slot') return '칸이 바뀌어 있음';
     if (e.mv === 'took') return p && !p.out ? '기기가 블록을 넣지 않음 · DSP 부족일 수 있음' : '기기가 칸을 비우지 않음';
     if (e.mv === 'read') return '다시 읽기 실패';
-    if (e.mv === 'closed') return '리모컨을 닫아 멈춤';
+    // v0.27.1 (C1): closed between steps (mvPin) or while a step's read was on the way (gate, fresh: offErr)
+    if (e.mv === 'closed' || e.closed) return '리모컨을 닫아 멈춤';
     if (e.changed || e.other) return '기기의 Rig가 바뀜';
     if (e.old) return '다시 읽는 중이라 멈춤';
     if (e.lock) return '쓰기 멈춤 · ' + (whyNot('edit') || '잠금');
@@ -3035,33 +3080,44 @@
   // a step failed: nothing more is sent; the screen is read again (reads only) and the blocks left out or not given their
   // values back are kept for 다시 넣기 (v0.27.0 menu() opens 편집 at the top, on '확인할 것'). Another rig on the unit now
   // (whatever stopped the move): the line says so and names the blocks as the move left them on its rig, where alone
-  // 다시 넣기 goes
+  // 다시 넣기 goes. v0.27.1 (GPT review v0.7.0 C2): the read after the stop failed while something had gone out: the
+  // slots on screen are from before the move, so they are not used; every block a write reached is kept as not known
+  // (MV.pend.unk: 저장 stops; 다시 읽기 looks again, mvKnown)
+  var UNK = ' · 변경 여부 미확인 (다시 읽기)';
   function mvStop(m, e) {
     var why = mvWhy(e, m.op);
     S.busy = false;
     S.job = '';
-    (e && (e.changed || e.other) ? S.lp || Promise.resolve(false) : load()).then(function () {
-      var here = sameRig(S.rigs, m.rk), left = [], i, b, n, l, rn = m.rk.loadedName, now = S.rigs && S.rigs.loadedName, all;
+    (e && (e.changed || e.other) ? S.lp || Promise.resolve(false) : load()).then(function (ok) {
+      var here = sameRig(S.rigs, m.rk), left = [], i, b, n, l, rn = m.rk.loadedName, now = S.rigs && S.rigs.loadedName, all,
+        unk = ok !== true && !(e && (e.changed || e.other)) && m.sent;
       if (!here && typeof now === 'string') why = '기기의 Rig가 바뀜 (지금 ' + (now || '이름 없음') + (now === rn ? ', ID 다름' : '') + ')';
       for (i = 0; i < m.blks.length; i++) {
         b = m.blks[i];
         if (b.done || !(b.sent || b.outOk)) continue;
-        n = here ? typeAt(b.type, S.slots) : 0;
-        // a step that did not take leaves its block where it was, values and all
-        if (here && n && !b.outOk) continue;
-        if (here) { b.out = !n; if (n) b.at = n; }
+        if (!unk) {
+          n = here ? typeAt(b.type, S.slots) : 0;
+          // a step that did not take leaves its block where it was, values and all
+          if (here && n && !b.outOk) continue;
+          if (here) { b.out = !n; if (n) b.at = n; }
+        }
         left.push(b);
       }
-      if (left.length) MV.pend = { rig: m.rk, blks: left, step: m.step, why: why, seen: false };
-      else if (m.undo) MV.pend = null;
+      unk = unk && left.length > 0;
+      if (left.length) {
+        MV.pend = { rig: m.rk, blks: left, step: m.step, why: why, seen: false };
+        // the box in '확인할 것' says it too (its lists come from the screen, read before the move); mvKnown takes it off
+        if (unk) { MV.pend.unk = true; MV.pend.why = why + UNK; }
+      } else if (m.undo) MV.pend = null;
       // v0.25.1: every block got its values and scene states back and only the read that compares them stopped: kept as
       // a move not compared (the first 저장 stops, 다시 읽기 compares)
       for (i = 0, all = m.blks.length > 0; i < m.blks.length; i++) all = all && m.blks[i].done;
       if (all && here && !left.length) MV.diff = { rig: m.rk, words: '되읽어 대조 못 함 (' + why + ')', seen: false, blks: m.blks };
-      l = left.length ? pendLists(MV.pend) : null;
+      l = left.length && !unk ? pendLists(MV.pend) : null;
       status();
       say((m.sent ? m.stopW : m.notW) + ': ' + m.step + ' · ' + why +
-        (l ? (here ? '' : ' · ' + rn + '에서') + (l.outT.length ? ' · 빠진 블록: ' + l.outT.join(', ') : '') + (l.backT.length ? ' · 값을 못 되쓴 블록: ' + l.backT.join(', ') : '') +
+        (unk ? ' · 기기를 못 읽어 변경 여부 미확인 · 다시 읽기 뒤 편집 탭의 확인할 것'
+          : l ? (here ? '' : ' · ' + rn + '에서') + (l.outT.length ? ' · 빠진 블록: ' + l.outT.join(', ') : '') + (l.backT.length ? ' · 값을 못 되쓴 블록: ' + l.backT.join(', ') : '') +
           (here ? ' · 편집 탭의 다시 넣기' : ' · 다시 넣기는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
           : m.sent ? ' · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태' : ' · 바뀐 것 없음') + (all && here && !left.length ? ' · 다시 읽기로 대조' : '') + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
       if (left.length) menu();
@@ -3084,6 +3140,8 @@
   function mvHeld() {
     var p = MV.pend, l;
     if (!p || !sameRig(S.rigs, p.rig)) return '';
+    // v0.27.1 (C2) not known yet (the read after the stop failed): words of their own, so 저장 stops and the record keeps it
+    if (p.unk) return UNK;
     l = pendLists(p);
     return (l.out.length ? ' · 빠진 블록: ' + l.out.join(', ') : '') + (l.back.length ? ' · 값을 못 되쓴 블록: ' + l.back.join(', ') : '');
   }
@@ -3120,7 +3178,7 @@
     A = mvBlk(s, t);
     B = o.empty ? null : mvBlk(o, s.n);
     if (!window.confirm(s.n + '번 ' + s.name + (B ? ' ↔ ' + t + '번 ' + o.name + ' 자리 바꾸기' : ' → ' + t + '번 빈 칸으로 옮기기') + ' (확인 전 기능) · 빼고 다시 넣기: 체인 쓰기 ' + (B ? 4 : 2) +
-      '번, 값과 Scene 상태는 되써서 대조 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태')) return;
+      '번, 값과 Scene 상태는 되써서 대조 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태' + holdWarn())) return;
     m = { name: name, rk: rigKey(S.rigs), blks: B ? [A, B] : [A], ops: [], step: '읽기', sent: false, undo: false, ing: '블록 옮기는 중', stopW: '블록 옮기기 멈춤', notW: '블록 옮기지 않음' };
     mvGo(m, function () {
       return Promise.all([valuesOf(s), B ? valuesOf(o) : null, api.get(CHAIN)]).then(function (r) {
@@ -3203,6 +3261,46 @@
         else d.words = c.bad;
         say('옮긴 블록 다시 대조: ' + (c.ok ? '맞음' : c.bad));
       });
+    });
+  }
+  // v0.27.1 (GPT review v0.7.0 C2): 다시 읽기 while a stopped move is not known (MV.pend.unk) looks at the read of the
+  // screen once it is in, on the move's rig: a block whose out step was not confirmed and that is still in the chain
+  // never left (dropped); the others are out of the chain or back in at the slot read. Nothing left: the move changed
+  // nothing. Another rig read: left as it is (as MV.pend). Reads only (the screen's read, nothing more)
+  ACT.reload = (function (f) {
+    return function (t, ev) {
+      var p = MV.pend, my = S.ld, r = f(t, ev);
+      if (p && p.unk && S.ld !== my) mvKnown(p, S.ld, S.lp);
+      return r;
+    };
+  })(ACT.reload);
+  function mvKnown(p, my, lp) {
+    lp.then(function (ok) {
+      var left = [], i, b, n, l, w;
+      if (!ok || my !== S.ld || MV.pend !== p || !p.unk || !sameRig(S.rigs, p.rig)) return;
+      for (i = 0; i < p.blks.length; i++) {
+        b = p.blks[i];
+        n = typeAt(b.type, S.slots);
+        if (n && !b.outOk) continue;
+        b.out = !n;
+        if (n) b.at = n;
+        left.push(b);
+      }
+      if (!left.length) {
+        MV.pend = null;
+        status();
+        return say('멈춘 옮기기 다시 확인: 블록이 제자리에 있음 · 바뀐 것 없음');
+      }
+      p.blks = left;
+      p.unk = false;
+      p.seen = false;
+      if (p.why.slice(-UNK.length) === UNK) p.why = p.why.slice(0, -UNK.length);
+      l = pendLists(p);
+      w = [];
+      if (l.out.length) w.push('빠진 블록: ' + l.out.join(', '));
+      if (l.back.length) w.push('값을 못 되쓴 블록: ' + l.back.join(', '));
+      status();
+      say('멈춘 옮기기 다시 확인: ' + w.join(' · ') + ' · 편집 탭의 다시 넣기');
     });
   }
   // ---- [T3] end
@@ -3308,7 +3406,7 @@
   };
   ACT.plfire = function (t) { playFire(+t.getAttribute('data-v')); };
   function playFire(n) {
-    var x = sceneBy(n), body = {}, my, k, got, moved = false;
+    var x = sceneBy(n), body = {}, my, k, got, moved = false, off0 = S.off;
     if (S.busy || !canDo('play') || !x || x.two) return;
     body['SceneActive' + n] = true;
     S.busy = true;
@@ -3321,6 +3419,8 @@
       return rigNow(my);
     }).then(function (rg) {
       var c, sl, e;
+      // v0.27.1 (C1) closed while the reads were on the way: no recall (wrote() says nothing)
+      if (S.off !== off0) throw offErr();
       S.rigs = rg || {};
       if (!sameRig(S.rigs, k)) {
         S.stale = true;
@@ -3455,9 +3555,11 @@
   // in the ids at the target (null, '') send the name for that press, compared by name, and leave the form kept as it
   // was; an answer that fails (no answer, an error other than 504) waits 1.5 s, reads the screen and says what the
   // device has open; after the unsaved-changes question the Rigs list is read once more and the POST goes only when the
-  // rig now and the target are as they were
+  // rig now and the target are as they were. v0.27.1 (GPT review v0.7.0 L1): the ids of the list read at the press are
+  // each there once, and the target's id is the one beside its name when it was picked (l0, id0); else no POST.
+  // 리모컨 닫기 while a read is on the way: nothing sent, nothing said (the screen is read when it opens again)
   function rigLoad(name) {
-    var w = whyNot('load'), k, h, lt;
+    var w = whyNot('load'), k, h, lt, l0, id0, j, c0 = 0, off0 = S.off;
     if (w) return ldSay(w);
     if (S.busy || S.job || S.fly > 0 || ldQueued()) return ldSay('보내는 중이라 불러오기 안 함 · 끝난 뒤');
     if (ucList().length || (h = holdNow())) {
@@ -3465,11 +3567,14 @@
       return ldSay(lt && h && !h.sw && !h.hd.length && !h.job && h.note === lt.note ? '이전 접속 표식이 남아 불러오기 막음 · 편집 탭의 표식 지우기 또는 저장'
         : '확인 안 된 값이 남아 불러오기 막음 · 저장하거나 편집 탭에서 확인');
     }
+    l0 = rigLists(S.rigs);
+    for (j = 0; l0 && l0.ids && j < l0.names.length; j++) if (l0.names[j] === name) { c0++; id0 = l0.ids[j]; }
+    if (c0 !== 1) id0 = undefined;
     S.busy = true;
     status(name + ' 불러오는 중');
     k = rigKey(S.rigs);
     rigNow(S.ld).then(function (r) {
-      var l, ids, i, n = 0, at = -1, form, arg, tid, p, cur = [], hit = false, fb;
+      var l, ids, i, n = 0, at = -1, form, arg, tid, p, cur = [], hit = false, fb, once = {}, v;
       // the POST and what follows it (after the checks, and after the question when one was asked)
       function go() {
         shut();
@@ -3522,6 +3627,7 @@
           });
         });
       }
+      if (S.off !== off0) { S.busy = false; return; }
       S.rigs = r = r || {};
       if (!sameRig(r, k)) {
         S.busy = false;
@@ -3546,6 +3652,13 @@
       // ids but no loadedID: the ids' order cannot be checked against the rig now, so this press does not use them
       fb = !!ids && (r.loadedID == null || r.loadedID === '');
       if (fb) ids = null;
+      // v0.27.1 (L1) every id (a non-empty string or a finite number) once in the list, compared as text
+      for (i = 0; ids && i < ids.length; i++) {
+        v = ids[i];
+        if (!(typeof v === 'string' ? v !== '' : typeof v === 'number' && isFinite(v))) continue;
+        if (once.hasOwnProperty('k' + String(v))) { S.busy = false; return ldSay('Rig 목록에 같은 ID가 둘이라 불러오기 막음 · 기기 탭 API 확인 보고서로'); }
+        once['k' + String(v)] = 1;
+      }
       for (i = 0; ids && i < cur.length; i++) hit = hit || (r.loadedID != null && String(ids[cur[i]]) === String(r.loadedID));
       if (ids && cur.length && !hit) { S.busy = false; return ldSay('Rig 목록과 ID 순서가 맞지 않아 불러오기 막음'); }
       form = LD.form === 'id' && ids && !LD.bad.id ? 'id' : LD.form === 'name' && !LD.bad.name ? 'name' : ids && !LD.bad.id ? 'id' : !LD.bad.name ? 'name' : '';
@@ -3553,6 +3666,12 @@
       // the target's id: a non-empty string or a finite number, else (a hole in the list) the name for this press
       tid = ids ? ids[at] : null;
       if (!(typeof tid === 'string' ? tid !== '' : typeof tid === 'number' && isFinite(tid))) tid = null;
+      // v0.27.1 (L1) the target's id moved since it was picked (the list changed between the pick and the press)
+      if (tid !== null && id0 !== undefined && id0 !== null && id0 !== '' && String(tid) !== String(id0)) {
+        S.busy = false;
+        load('Rig 목록이 바뀜 (' + name + '의 ID가 고를 때와 다름) · 불러오기 안 보냄 · 다시 읽음');
+        return;
+      }
       if (form === 'id' && tid === null) {
         if (LD.bad.name) { S.busy = false; return ldSay('ID 목록에 빈 자리가 있어 불러오기 막음 · 기기 탭 API 확인 보고서로'); }
         form = 'name';
@@ -3565,6 +3684,7 @@
         // target once in it (by id: at the same place with the same id)
         return rigNow(S.ld).then(function (r2) {
           var l2, j, n2 = 0, at2 = -1;
+          if (S.off !== off0) { S.busy = false; return; }
           S.rigs = r2 = r2 || {};
           l2 = rigLists(r2);
           for (j = 0; l2 && j < l2.names.length; j++) if (l2.names[j] === name) { n2++; at2 = j; }
