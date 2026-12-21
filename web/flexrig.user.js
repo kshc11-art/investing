@@ -2574,11 +2574,24 @@
   // last slot whose block is not empty and gainAmp; a slot the remote cannot name is not counted there either). An
   // ordinary effect put in behind the block takes the value as before; which chains the unit allows is device check H-42
   function gainPath(c, w) {
-    var t, sl, i, end = 0;
+    var t, sl, i, end = 0, miss = [], a, h = [];
     if (!c || typeof c !== 'object') return '경로를 못 읽음 · 다시 읽기';
     // v0.25.1 review: a chain answer without Routing (the unit's answer is not yet seen, H-42) is not taken as a parallel
-    // path; a Routing that is there and is not S is (G04)
+    // path; a Routing that is there and is not S is (G04). v0.27.1 (GPT review v0.7.0 G2, plan v0.27.1 ruling 2): kept
+    // as it is; no Routing key still sends
     if (c.Routing != null && c.Routing !== 'S') return '경로(Routing)가 직렬 S가 아님 (' + String(c.Routing) + ') · Scene 음량은 직렬 경로에서만';
+    // v0.27.1 (G2): a chain answer that lacks a slot key (ModuleType1~14 neither a number nor a string) holds the tap: a
+    // missing key is not an empty slot until H-42 shows the unit's answer. A number the block list does not have stays
+    // as it is (a block the remote cannot name is not a missing answer). The slots are named in runs ('3, 9~14번')
+    for (i = 1; i <= 14; i++) if (typeof c['ModuleType' + i] !== 'number' && typeof c['ModuleType' + i] !== 'string') miss.push(i);
+    if (miss.length) {
+      for (i = 0; i < miss.length; i = a + 1) {
+        a = i;
+        while (a + 1 < miss.length && miss[a + 1] === miss[a] + 1) a++;
+        h.push(a > i ? miss[i] + '~' + miss[a] : String(miss[i]));
+      }
+      return '체인 응답에 칸이 빠짐 (' + h.join(', ') + '번) · Scene 음량 보류 · 다시 읽기';
+    }
     sl = slotsOf(c);
     t = sl[w.s.n - 1];
     if (!t || t.path !== w.s.path) return '칸의 블록이 바뀜 · 다시 읽기';
@@ -4487,7 +4500,55 @@
   // draws it again (redraw), the Routing's answer too (mvRedraw); its parts are set only when their html changed, so
   // the typed search and the list survive. IN: k (the gap of the open sheet), dir ('' the default, 'dn', 'up'), q (the
   // search text), h (the html set per part), li (the sheet's input listener is on)
-  var IN = { k: -1, dir: '', q: '', h: {}, li: false };
+  // v0.27.1 (GPT review v0.7.0 I1, plan v0.27.1 ins): the blocks moved and compared, the new block's chain PUT answered
+  // and the new block not in the slot made (DSP, or not done): IN.left keeps it ({ rig, j the slot left empty, t the
+  // block's name, idx its block list number, n the blocks moved, seen the first 저장 stopped on it, go its chain PUT on
+  // the way }), set right before that chain PUT (and when the run stops before it: the remote closed, the block list
+  // changed). '확인할 것' on 편집 shows it (gapLeftHtml beside [T3]'s pendHtml) with 빈 칸에 다시 넣기 (one chain PUT
+  // through chainSet, as the run's last step) and 이대로 두기 (the mark alone goes, no request); the first 저장 or 새
+  // 이름으로 저장 stops once on it and the next asks with it (GUARD.stop, GUARD.keep); the record of the page holds it
+  // (GUARD.note: the next page, Rig 불러오기); a save the device confirmed of that rig, or slot j read not empty on that
+  // rig, clears it. 자리만 비우기 sets nothing (an empty slot is what it is for). Another 사이에 넣기 waits on it (gpPlan)
+  var IN = { k: -1, dir: '', q: '', h: {}, li: false, left: null };
+  // the mark of the rig on screen while its slot j is read empty (null: none); slot j read with a block on that rig, in
+  // a read that worked, clears it. Reads only
+  function gapLeft() {
+    var l = IN.left, s;
+    if (!l || !sameRig(S.rigs, l.rig)) return null;
+    s = S.slots[l.j - 1];
+    if (!S.stale && s && !s.empty && !s.unknown) { IN.left = null; return null; }
+    return l;
+  }
+  // '확인할 것': the mark, 빈 칸에 다시 넣기 and 이대로 두기 (not while its chain PUT is on the way)
+  function gapLeftHtml() {
+    var l = gapLeft();
+    if (!l || l.go) return '';
+    return '<div class="sec" id="frr-gl"><h3>사이에 넣기 <span>새 블록 안 들어감</span></h3><p class="hint">옮긴 블록 ' + l.n + '개는 새 자리에 있음 · ' + l.j + '번 칸은 비어 있음 · ' +
+      esc(l.t) + ' 안 들어감</p><button type="button" class="wide" data-a="gapre" data-can="edit"' + (S.busy || !canDo('edit') ? ' disabled' : '') + '>빈 칸에 다시 넣기</button>' +
+      '<button type="button" class="wide" data-a="gapkeep"' + (S.busy ? ' disabled' : '') + '>이대로 두기</button><p class="hint">이대로 두기: 표식만 지움 · 옮긴 블록과 빈 칸은 그대로</p></div>';
+  }
+  // the new block of mark l into its slot: one chain PUT through chainSet (the chain and the rig read again, slot j still
+  // empty, the device settles, the screen read again); moved: the run's last step (the line names the blocks moved)
+  function gpSet(l, moved) {
+    l.go = true;
+    status(l.j + '번 칸에 ' + l.t + ' 넣는 중');
+    return chainSet(l.j, l.idx, function (sl) { return !!sl && sl.empty; }, function () {
+      l.go = false;
+      gpIn(l, moved);
+    }).then(function () { if (l.go) { l.go = false; todoDraw(); } });
+  }
+  // after the read that follows the chain PUT: in, the mark goes and the block's sheet opens (unless another tab or
+  // sheet was opened meanwhile); not in, the mark stays and the line points at it
+  function gpIn(l, moved) {
+    var s = S.slots[l.j - 1];
+    if (s && !s.empty && s.type === l.t) {
+      if (IN.left === l) IN.left = null;
+      status(l.j + '번 칸에 ' + l.t + ' 넣음 (사이에 넣기) · Scene 상태는 블록 화면에서 확인 · 기기에 남기려면 저장');
+      if (S.tab === 'edit' && !S.sheet) openSlot(l.j);
+      return;
+    }
+    status((moved ? '블록 ' + l.n + '개 옮김 · ' : '') + '새 블록 넣기 실패: ' + l.j + '번 칸에 ' + l.t + ' 안 들어감 (DSP 부족일 수 있음) · ' + l.j + '번 칸은 비어 있음 · 편집 탭 확인할 것에서 다시 넣기 또는 이대로 두기');
+  }
   // gap k's words: both sides ('3번 Palace OD와 4번 Amp', mid) or an end of the chain ('1번 Gray Comp 앞', '14번 … 뒤');
   // null when k is not a gap of the chain as read now
   function gpAt(k) {
@@ -4508,6 +4569,8 @@
     var sl = S.slots, up = d === 'up', p = { d: up ? 'up' : 'dn', e: 0, l: [], j: up ? k : k + 1, why: '' }, i, w, ns = [];
     if (!MV.on) { p.why = '확인 전 기능이 꺼져 있음'; return p; }
     if (!canDo('edit')) { p.why = whyNot('edit'); return p; }
+    // v0.27.1 (I1): a new block that did not go in is seen to first (one mark at a time)
+    if (gapLeft()) { p.why = '사이에 넣기 표식이 남아 있음 · 편집 탭 확인할 것에서 다시 넣기 또는 이대로 두기'; return p; }
     for (i = up ? k : k + 1; i >= 1 && i <= sl.length; i += up ? -1 : 1) if (sl[i - 1].empty) { p.e = i; break; }
     if (!p.e) { p.why = (up ? '앞쪽' : '뒤쪽') + '에 빈 칸 없음'; return p; }
     if (up) for (i = p.e + 1; i <= k; i++) p.l.push({ s: sl[i - 1], to: i - 1 });
@@ -4603,29 +4666,24 @@
     mv = gpMoves(p);
     if (!window.confirm((idx >= 0 ? at.w + (at.mid ? ' 사이에 ' : '에 ') + t + ' 넣기' : at.w + (at.mid ? ' 사이' : '') + ' 자리 비우기') + ' (확인 전 기능) · ' + mv +
       ': 빼고 다시 넣기 체인 쓰기 ' + p.l.length * 2 + '번, 값과 Scene 상태는 되써서 대조' + (idx >= 0 ? ' · 새 블록은 ' + p.j + '번 칸에 기본값으로' : '') +
-      ' · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태')) return;
+      ' · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태' + (typeof holdWarn === 'function' ? holdWarn() : ''))) return;
     for (i = 0; i < p.l.length; i++) blks.push(mvBlk(p.l[i].s, p.l[i].to));
     m = { name: name, rk: rigKey(S.rigs), blks: blks, ops: [], step: '읽기', sent: false, undo: false, job: '사이에 넣기', ing: '자리 만드는 중', stopW: '자리 만들기 멈춤',
       notW: '자리 만들지 않음', sumW: '자리 만듦: ', after: after };
     // after the move's line (mvGo): nothing more for 자리만 비우기; read back different or not read: no new block (MV.diff
     // holds as mvGo kept it); else the new block into slot j. The move's line is said first: the status line's observer
-    // takes it as a result before the next line replaces it (a microtask, no tap in between)
+    // takes it as a result before the next line replaces it (a microtask, no tap in between). v0.27.1 (I1): from here
+    // until the new block reads in slot j, the slot made and left empty is kept (IN.left; a stop before the chain PUT
+    // too: the remote closed, the block list changed)
     function after(c) {
       var j = p.j;
       if (idx < 0) return;
       if (!c.ok) return say('대조가 맞지 않아 새 블록은 넣지 않음 · ' + j + '번 칸은 비어 있음 · 다시 읽기로 대조');
       Promise.resolve().then(function () {
+        var l = IN.left = { rig: m.rk, j: j, t: t, idx: idx, n: blks.length, seen: false, go: false };
         if (S.off !== m.off) return;
         if ((S.types || [])[idx] !== t) return status('블록 목록이 바뀌어 넣지 않음 · ' + j + '번 칸은 비어 있음 · 블록 넣기로');
-        status(j + '번 칸에 ' + t + ' 넣는 중');
-        chainSet(j, idx, function (sl) { return !!sl && sl.empty; }, function () {
-          var s = S.slots[j - 1];
-          if (s && !s.empty && s.type === t) {
-            status(j + '번 칸에 ' + t + ' 넣음 (사이에 넣기) · Scene 상태는 블록 화면에서 확인 · 기기에 남기려면 저장');
-            // its sheet, unless another tab or sheet was opened while the run went on
-            if (S.tab === 'edit' && !S.sheet) openSlot(j);
-          } else status('기기가 블록을 넣지 않음 · DSP 부족일 수 있음 · ' + j + '번 칸은 비어 있음');
-        });
+        gpSet(l, true);
       });
     }
     // prep as moveBlock's: the values of every block and the chain's Routing, then the chain, the FootSwitch and the rig
@@ -4693,6 +4751,55 @@
   ACT.gapadd = function (t) { gpRun(+t.getAttribute('data-v')); };
   redraw = (function (f) { return function () { if (S.sheet === 'gap') return gpDraw(); return f(); }; })(redraw);
   mvRedraw = (function (f) { return function () { if (S.sheet === 'gap') return gpDraw(); return f(); }; })(mvRedraw);
+  // v0.27.1 (I1): 빈 칸에 다시 넣기, the new block of the mark into its slot (the block list still names it at its number)
+  ACT.gapre = function () {
+    var l = gapLeft();
+    if (!l || S.busy || !canWrite()) return todoDraw();
+    if ((S.types || [])[l.idx] !== l.t) return status('블록 목록이 바뀌어 넣지 않음 · 블록 넣기로');
+    gpSet(l, false);
+  };
+  // 이대로 두기: the mark alone goes (no request); the blocks moved and the empty slot stay as they are
+  ACT.gapkeep = function () {
+    var l = gapLeft();
+    if (!l || S.busy) return todoDraw();
+    IN.left = null;
+    relock();
+    status('사이에 넣기 표식 지움 · ' + l.j + '번 칸은 빈 칸');
+  };
+  // '확인할 것' ([T11] VIEW.editTop calls pendHtml): the mark after a stopped move's
+  pendHtml = (function (f) { return function () { return f() + gapLeftHtml(); }; })(pendHtml);
+  // 저장 and 새 이름으로 저장 ([T3]'s and [T6]'s first): the first press stops once on the mark, the next asks with it
+  GUARD.stop = (function (f) {
+    return function () {
+      var r = f ? f() : '', l;
+      if (r) return r;
+      l = gapLeft();
+      if (!l || l.seen) return '';
+      l.seen = true;
+      return '저장 안 함 · 사이에 넣기에서 새 블록이 안 들어감: ' + l.j + '번 칸 비어 있음 (' + l.t + ') · 편집 탭에서 다시 넣기 또는 이대로 두기 · 이대로 저장하려면 저장 한 번 더';
+    };
+  })(GUARD.stop);
+  GUARD.keep = (function (f) {
+    return function () {
+      var l = gapLeft();
+      return (f ? f() : '') + (l ? ' · 사이에 넣기의 새 블록 없이 저장 (' + l.j + '번 칸 빈 칸)' : '');
+    };
+  })(GUARD.keep);
+  // the record of the page (holdNow): the next page and Rig 불러오기 (the Rig tab and 연주) see the mark
+  GUARD.note = (function (f) {
+    return function () {
+      var r = f ? f() : '', l = gapLeft(), w = l ? '사이에 넣기: 새 블록 안 들어감 (' + l.j + '번 칸)' : '';
+      return r && w ? r + ' · ' + w : r || w;
+    };
+  })(GUARD.note);
+  // a save the device confirmed of that rig holds it as it is
+  GUARD.done = (function (f) {
+    return function (k) {
+      var r = f ? f(k) : undefined;
+      if (IN.left && sameRig(IN.left.rig, k)) IN.left = null;
+      return r;
+    };
+  })(GUARD.done);
   // ---- [T9] end
   // ·
   // ·
