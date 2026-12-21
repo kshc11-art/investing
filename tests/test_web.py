@@ -15534,6 +15534,44 @@ def w46_shut(browser, kw):
     ok(not errs, "W46 shut g) control page errors: %s" % errs[:3])
     ctx.close()
 
+    # ================================================================ i) final review: 저장 / 새 이름으로 저장 pressed while a value PUT
+    # is still on the way, then 리모컨 닫기 before that PUT is answered: the save waits for the value (settled), and nothing
+    # is posted after the close
+    for what in ("save", "saveas"):
+        st = state()
+        c, ctx, page, errs = opened(st)
+        held = []
+
+        def hold_put(r, m, p, b, held=held):
+            if m == "PUT" and p.endswith("/Graphic_EQ"):
+                held.append(r)
+                return True
+            return False
+        sheet8(page, st)
+        c["hook"] = hold_put
+        page.evaluate("""() => { const r = %s.querySelector("#frr-pn input[type=range]"); r.value = String(Math.min(+r.max || 1000, (+r.value) + 50));
+          r.dispatchEvent(new Event('change', {bubbles: true})); }""" % SH)
+        until(page, lambda: len(held) > 0, 80)
+        if what == "save":
+            a_save(page, st)
+        else:
+            rclose(page)
+            rtab(page, "rig")
+            a_saveas(page, st)
+        page.wait_for_timeout(300)
+        close(page)
+        page.wait_for_timeout(300)
+        i1 = len(st["log"])
+        c["hook"] = None
+        for r in held:
+            st["_handle"](r)
+        page.wait_for_timeout(2500)
+        quiet(page, st)
+        after = [x for x in writes(st, i1) if x[0] == "POST"]
+        ok(held and not after, "W46 shut i) %s pressed while a value PUT is on the way, then 리모컨 닫기: no POST after the close (%r, held %d)" % (what, after, len(held)))
+        ok(not errs, "W46 shut i) %s: page errors: %s" % (what, errs[:3]))
+        ctx.close()
+
     # ================================================================ h) the close question while a job runs, the words
     q = [x for x in asked if "리모컨 닫기" in x and "보내는 중" in x]
     ok(q and all("닫으면 이미 나간 요청까지만 가고 멈춤" in x for x in q),
@@ -18323,6 +18361,13 @@ def w46_sheet(browser, kw):
        "W46 sheet c) the A3 sheet: focus in it, Escape closes it, no request, the focus on A3's header (%r, %r, %r, %r)" % (w1, gone, log, where(page)))
     rslot(page, 12)
     page.wait_for_selector("#frr-pn [data-a='pick']", timeout=5000)
+    # final review: Escape that cancels a Korean composition in the search field (a hardware keyboard on iPad or Mac)
+    # leaves the sheet open
+    page.evaluate("""() => { const q = %s.getElementById('frr-q'); if (!q) return; q.focus();
+      q.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', isComposing: true, keyCode: 229, bubbles: true, composed: true, cancelable: true})); }""" % SH)
+    page.wait_for_timeout(200)
+    ok(shown(page) and page.locator("#frr-pn [data-a='pick']").count() > 0,
+       "W46 sheet c) final review: Escape during a composition in the add sheet's search leaves the sheet open (%r)" % shown(page))
     w1 = where(page)
     gone, log, b1 = esc_close(page, st)
     ok(w1 == "sh" and gone and not log and focus_is(page, "[data-slot='12']"),
@@ -19339,6 +19384,12 @@ def w46_find(browser, kw):
     for q, want in (("페달 작동 안됨", "#doc--16"), ("드라이브 크런치", "#doc--10")):
         r = rows(q)
         ok(r[:1] and r[0][2] == want and "음량" not in head() and not need(r), "W46F '%s' is not read as 음량 (%r, %r)" % (q, head(), [x[:3] for x in r[:2]]))
+    # final review: a unit word plus a connection word about cables, USB, Bluetooth, the amp, MIDI or an FRFR is not the
+    # remote: neither the 리모컨 task nor P-19 opens the list
+    for q in ("기기 USB 연결", "기기 앰프 연결", "기기 블루투스 연결", "헤드러시 앰프 연결", "헤드러시 FRFR 연결", "기기 케이블 연결", "기기 MIDI 연결"):
+        r = rows(q)
+        ok(not (r[:1] and r[0][:3] == REM) and "#diag--trouble--P-19" not in [x[2] for x in r[:1]],
+           "W46F '%s' does not open with the 리모컨 task or P-19 (%r)" % (q, [x[:3] for x in r[:2]]))
     # g) wording of the new rows; no request leaves the page
     new = [x for x in new if x]
     ok(new and not [x for x in new if BAN.search(x[1] + " " + x[3])], "W46F no banned word or em dash in the new rows (%r)" % [x[1:4:2] for x in new if BAN.search(x[1] + " " + x[3])])

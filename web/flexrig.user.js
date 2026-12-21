@@ -1758,7 +1758,7 @@
   // on a TST rig: make a new TST rig from the values now (values first, then saveRigAs); the open rig is not written. A
   // value not confirmed stops it as it stops 저장 (R11), before the name is asked
   function saveAs() {
-    var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), t, v, sent = false, u;
+    var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), t, v, sent = false, u, off0;
     if (S.busy || !canDo('saveas')) return;
     if ((u = ucStop() || guardStop())) return status(u);
     t = window.prompt('새 이름 (TST- 뒤 영문·숫자 20자까지) · 지금 값으로 새 TST Rig를 만듦' + ucKeep() + guardKeep(), tstName(String(from).replace(/^(TST-.+?)-\d{1,2}$/, '$1'), list) || '');
@@ -1768,7 +1768,9 @@
     S.busy = true;
     drawLock();
     status('새 이름으로 저장 중 · 보내는 값부터');
-    settled(10000, S.wf).then(function () { return gate(); }).then(function () {
+    off0 = S.off;
+    // v0.27.1 final review: 리모컨 닫기 while the values still on the way are settling: gate takes S.off only after them
+    settled(10000, S.wf).then(function () { if (S.off !== off0) throw offErr(); return gate(); }).then(function () {
       var x;
       if (!sameRig(S.rigs, fk)) { x = new Error('other'); x.status = -1; throw x; }
       if (!(x = rigList(S.rigs))) { x = new Error('Rig 목록을 못 읽어 저장 막음'); x.status = -1; x.say = true; throw x; }
@@ -1814,13 +1816,15 @@
   // the press (ucStop) before it asks; the values the user saw are named in the confirm. v0.25.1 (S08): an answer whose
   // dirty is neither true nor false is the request sent, result not known: what waits on a save is left as it is
   function save() {
-    var k = rigKey(S.rigs), name = k.loadedName, sent = false, u;
+    var k = rigKey(S.rigs), name = k.loadedName, sent = false, u, off0;
     if (S.busy || !canDo('save')) return;
     if ((u = ucStop() || guardStop())) return status(u);
     if (!window.confirm("지금 Rig '" + name + "'를 기기에 저장" + ucKeep() + guardKeep())) return;
     S.busy = true;
     status('저장 중 · 보내는 값부터');
-    settled(10000, S.wf).then(function () { return gate(); }).then(function () {
+    off0 = S.off;
+    // v0.27.1 final review: 리모컨 닫기 while the values still on the way are settling: gate takes S.off only after them
+    settled(10000, S.wf).then(function () { if (S.off !== off0) throw offErr(); return gate(); }).then(function () {
       // a read during the wait may show another TST rig, or another rig of the same name: save only the one confirmed
       if (!sameRig(S.rigs, k)) { var x = new Error('other'); x.status = -1; throw x; }
       return api.call('/Evil/API/Rigs', 'saveRig', []);
@@ -5511,6 +5515,8 @@
     function keys(ev) {
       var l = [], b = [el.sh, root.querySelector('.dock')], i, j, q, a;
       if (!S.sheet || !S.shown || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      // v0.27.1 final review: an Escape that ends a composition (Korean on a hardware keyboard) belongs to the field
+      if (ev.isComposing || ev.keyCode === 229) return;
       if (ev.key === 'Escape' || ev.key === 'Esc') { ev.preventDefault(); shut(); return; }
       if (ev.key !== 'Tab') return;
       for (i = 0; i < b.length; i++) {

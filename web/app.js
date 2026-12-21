@@ -5702,11 +5702,13 @@
   var SINT = {
     w: { scn: ['scene', '씬', '신', '장면'], vol: ['음량', '볼륨', 'volume'], snd: ['드라이브', '리드', '솔로', '클린', '게인'], ped: ['페달'],
       jmp: ['급격', '갑자기', '튐', '튀'], dev: ['헤드러시', 'headrush', '기기', '리모컨', '리모콘', 'remote'],
-      con: ['연결', '열림', '열려', '열리', '와이파이', 'wi-fi', 'wifi', '접속'], swp: ['교환', '맞바꾸', '자리 바꾸기', 'swap'] },
+      con: ['연결', '열림', '열려', '열리', '와이파이', 'wi-fi', 'wifi', '접속'], swp: ['교환', '맞바꾸', '자리 바꾸기', 'swap'],
+      // v0.27.1 final review: a cable, USB, Bluetooth, amp, MIDI or speaker question is not the remote ('!hw' below)
+      hw: ['usb', '블루투스', 'bluetooth', '앰프', 'amp', '케이블', 'cable', 'midi', 'frfr', '스피커', '이어폰', '헤드폰', 'thr'] },
     rows: [
       [[['scn', 'vol'], ['ab', 'vol'], ['snd', 'vol']], ['음량 맞추기 · 최근 곡 ', 'Scene별 음량 목표와 실측 · 매뉴얼의 설계값', 'level'], '#diag--trouble--P-05'],
       [[['ped', 'vol'], ['ped', 'jmp']], ['페달·음량 · 최근 곡 ', '페달 배정과 범위 · 매뉴얼의 설계값', 'pedal']],
-      [[['dev', 'con']], '#remote', '#diag--trouble--P-19'],
+      [[['dev', 'con', '!hw']], '#remote', '#diag--trouble--P-19'],
       [[['ab2', 'swp'], ['scn', 'swp']], ['리모컨 · Scene 자리 바꾸기', 'TST 복사본의 Scene 창 · 자리 바꾸기', '#remote']]
     ]
   };
@@ -5724,7 +5726,8 @@
     if (n) has.ab = 1;
     if (n > 1) has.ab2 = 1;
     SINT.rows.forEach(function (x) {
-      if (!x[0].some(function (ks) { return ks.every(function (k) { return has[k]; }); })) return;
+      // a kind written '!k' must not be in the query
+      if (!x[0].some(function (ks) { return ks.every(function (k) { return k.charAt(0) === '!' ? !has[k.slice(1)] : has[k]; }); })) return;
       x.slice(1).forEach(function (y) {
         var row = typeof y === 'string' ? SIDX.filter(function (z) { return z.go === y; })[0]
           : (y[2].charAt(0) === '#' ? { t: 'tool', title: y[0], text: y[1], go: y[2] } : { t: 'tool', title: y[0] + r.title, text: y[1], go: H('rig', r.id, y[2]) });
