@@ -15717,6 +15717,49 @@ def w46_keep(browser, kw):
         seen.extend(q)
         return q[-1] if q else ""
 
+    def sw_on(page):
+        # the switch '확인 전 기능' at the bottom of 편집, on (move_ask toggles it)
+        b = page.locator("#frr-mv [data-a='mvsw']").first
+        if b.get_attribute("aria-pressed") != "true":
+            b.dispatch_event("click")
+
+    def dup_ask(page, st):
+        """v0.27.1 join: the confirm of 8 Graphic EQ 하나 더 (the switch on), answered no"""
+        sw_on(page)
+        rslot(page, 8)
+        page.wait_for_selector("#frr-pn [data-a='dup']", timeout=5000)
+        page.locator("#frr-pn [data-a='dup']").click()
+        page.wait_for_selector("#frr-pn [data-a='dupgo']", timeout=5000)
+        a0 = len(st["asked"])
+        st["no"] = True
+        page.locator("#frr-pn [data-a='dupgo']").click()
+        page.wait_for_timeout(200)
+        st["no"] = False
+        rclose(page)
+        q = st["asked"][a0:]
+        seen.extend(q)
+        return q[-1] if q else ""
+
+    def ins_ask(page, st):
+        """v0.27.1 join: the confirm of Tri Fuzz between 10 BBD Delay and 11 AIR Reverb (AIR Reverb pushed to 12), answered no"""
+        sw_on(page)
+        rclose(page)
+        rview(page, "chain")
+        if page.locator("#frr [data-a='put']").get_attribute("aria-pressed") != "true":
+            page.locator("#frr [data-a='put']").click()
+        page.wait_for_selector("#frr-cv .cvg[data-v='10']", timeout=5000)
+        page.locator("#frr-cv .cvg[data-v='10']").click()
+        until(page, lambda: page.locator("#frr-pn [data-a='gapadd'][data-v='%d']" % YOU_TYPES.index("Tri Fuzz")).count() > 0)
+        a0 = len(st["asked"])
+        st["no"] = True
+        page.locator("#frr-pn [data-a='gapadd'][data-v='%d']" % YOU_TYPES.index("Tri Fuzz")).first.click()
+        page.wait_for_timeout(200)
+        st["no"] = False
+        rclose(page)
+        q = st["asked"][a0:]
+        seen.extend(q)
+        return q[-1] if q else ""
+
     # ================================================================ a) control: storage fine
     st = state()
     ctx, page, errs = opened(st)
@@ -15769,6 +15812,9 @@ def w46_keep(browser, kw):
        "W46 keep c) no storage: the status line as before (no warning), '확인할 것' says the mark is not kept (%r, %r)" % (line[:120], t[:120]))
     ok(mv.endswith(WORDS) and sw.endswith(WORDS),
        "W46 keep c) no storage: the move's and the swap's confirm end '… %s' (%r, %r)" % (WORDS, mv[-80:], sw[-80:]))
+    dq, iq = dup_ask(page, st), ins_ask(page, st)
+    ok(dq.endswith(WORDS) and iq.endswith(WORDS),
+       "W46 keep c) v0.27.1 join: 하나 더's and 사이에 넣기's confirm end '… %s' too (%r, %r)" % (WORDS, dq[-80:], iq[-80:]))
     ok(not errs, "W46 keep c) page errors: %s" % errs[:3])
     ctx.close()
 
@@ -16004,6 +16050,10 @@ def w41_t4(browser, kw):
     ok("메뉴" not in daily and "메뉴" not in safe, "W41 T4 v0.27.0 no line names the remote's 메뉴 (gone)")
     ok("사이에 넣기" in safe and "하나 더" in safe and "편집 탭 아래" in safe and "한 칸씩" in safe,
        "W41 T4 v0.27.0 safety: insert and dup behind the switch at the bottom of 편집, chain writes one slot at a time (%r)" % safe[-300:])
+    # v0.27.1 (GPT review v0.7.0 U1, U2, C1): landscape 연주, the scene sheet's order, 저장 saves the whole rig, closing stops
+    for w in ("가로", "왼쪽 Rig", "Rig 전체"):
+        ok(w in daily, "W41 T4 v0.27.1 the daily-use card names %s (%r)" % (w, daily[:200]))
+    ok("닫으면 이미 나간 요청까지만" in safe, "W41 T4 v0.27.1 safety: closing the remote stops after the requests already out (%r)" % safe[-200:])
     BAN = re.compile("꼭|바로|따로|보통|—")
     ok(not BAN.search(daily + safe), "W41 T4 no banned word or em dash")
     src = open(os.path.join(ROOT, "web", "flexrig.user.js"), encoding="utf-8").read()
@@ -21112,6 +21162,7 @@ def main():
             w43_app(browser, kw)
             w43_score(browser, kw)
             w43_find(browser, kw)
+            w46_find(browser, kw)
             w44_app(browser, kw)
             w38_gpt3(browser, kw)
             w38_save_review(browser, kw)
@@ -21140,6 +21191,14 @@ def main():
             w45_ins(browser, kw)
             w45_dup(browser, kw)
             w45_menu(browser, kw)
+            w46_shut(browser, kw)
+            w46_keep(browser, kw)
+            w46_load(browser, kw)
+            w46_dup(browser, kw)
+            w46_ins(browser, kw)
+            w46_gain(browser, kw)
+            w46_wide(browser, kw)
+            w46_sheet(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             browser.close()
