@@ -7027,7 +7027,10 @@ window.FLEX = {"meta":{"version":"0.27.0","fwBase":"5.2.0","validator":"0.3.1","
   var SSYN = [['무음', '출력 없', 'no sound', '소리가 안 남'], ['와미', 'wham', 'whammy'], ['오토스웰', 'autoswell', 'auto swell', '볼륨 스웰', 'volume swell'], ['톤랩', 'tone lab', '톤 랩'],
     ['튜너', 'tuner'], ['딜레이', 'delay'], ['리버브', 'reverb'], ['코러스', 'chorus'], ['컴프', 'compressor', '컴프레서'], ['노이즈 게이트', 'noise gate', '게이트'], ['드라이브', 'drive', 'overdrive'],
     ['페달', 'expression'], ['캐비닛', 'cabinet'], ['잡음', '노이즈', 'noise'], ['끊김', '끊겨', '끊어'], ['뱅크', 'bank'], ['리모컨', '리모콘', 'remote'],
-    ['scene', '씬', '장면'], ['음량', '볼륨', 'volume']];
+    ['scene', '씬', '장면'], ['음량', '볼륨', 'volume'],
+    // v0.27.1 (GPT review v0.7.0 U4): '페달 볼륨 급격', 'A1 A3 교환', '헤드러시 연결', '리모컨이 안 열려요' found nothing or a
+    // changelog line (each word in one group only: sAlts takes the first group that holds it)
+    ['급격', '갑자기', '튐', '튀'], ['교환', '맞바꾸', '자리 바꾸기', 'swap'], ['헤드러시', 'headrush'], ['열림', '열려', '열리'], ['와이파이', 'wi-fi', 'wifi']];
   function sNorm(q, plain) {
     q = String(q || ''); if (q.normalize) q = q.normalize('NFC');
     q = q.toLowerCase().replace(/[‐-―]/g, '-');
@@ -7037,6 +7040,11 @@ window.FLEX = {"meta":{"version":"0.27.0","fwBase":"5.2.0","validator":"0.3.1","
     q = q.replace(/소리\s*(?:가|이|는|도|만)?\s*(?:(?:안|않)\s*(?:(?:나|남|들)\S*|$)|없\S*|나지\s*않\S*|들리지\s*않\S*)/g, '무음');
     // v0.25.2 (GPT review v0.6.0 U1): "소리가 너무 커요", "소리가 작아요", "소리 크기" = 음량 ("리드 소리가 너무 커요" found nothing)
     q = q.replace(/소리\s*(?:가|이|는|도)?\s*(?:(?:너무|좀|많이)\s*)?(?:커|크|작)\S*/g, '음량');
+    // v0.27.1 (GPT review v0.7.0 U4): a scene word glued to a volume word ('씬음량' = 씬 음량); a sound that is too loud or
+    // too quiet is its 음량 ('드라이브 너무 커요' = 드라이브 음량, '페달이 갑자기 커져요' = 페달 음량). Only forms of 크다·작다
+    // ('페달 작동', '드라이브 크런치' are not)
+    q = q.replace(/(씬|신|장면|scene)\s*(음량|볼륨|volume)/g, '$1 $2');
+    q = q.replace(/(드라이브|리드|솔로|클린|게인|페달)\s*(?:가|이|는|도)?\s*(?:(?:너무|좀|많이|갑자기)\s*)?(?:커(?=$|[\s요서짐져졌지?!.])|크(?=[다고게면네])|작(?=[아다고게음네]))\S*/g, '$1 음량');
     return q;
   }
   // multi-word names ("auto swell", "볼륨 스웰", "no sound") are taken out whole before the query is split into words
@@ -7050,8 +7058,47 @@ window.FLEX = {"meta":{"version":"0.27.0","fwBase":"5.2.0","validator":"0.3.1","
   function sAlts(t) { var g = SSYN.filter(function (x) { return x.indexOf(t) >= 0; })[0]; return g || [t]; }
   // Korean particles and filler words that a search box should not need
   // v0.25.2 (GPT review v0.6.0 U1): '안돼요', '안되요', '안되는', '너무' too ('리모컨이 안돼요' found only a changelog line)
-  var SFILL = ['안', '안됨', '안돼', '안되', '안돼요', '안되요', '안되는', '너무', '좀', '왜', '나요', '돼요', '해요', '되요', '어떻게', '방법', '하는', '법', '때'];
+  // v0.27.1 (GPT review v0.7.0 U4): '커요', '커져요', '작아요' too ('씬 음량이 너무 커요', '볼륨이 너무 커요' found only notes quoting them)
+  var SFILL = ['안', '안됨', '안돼', '안되', '안돼요', '안되요', '안되는', '너무', '좀', '왜', '나요', '돼요', '해요', '되요', '어떻게', '방법', '하는', '법', '때', '커요', '커져요', '작아요'];
   function sStrip(t) { return t.length > 2 ? t.replace(/(이|가|은|는|을|를|에서|에|로|으로|와|과|도|만|요)$/, '') : t; }
+  // v0.27.1 (GPT review v0.7.0 U4): a symptom opens what to do about it first (the review: 증상 → 최근 곡 페달 / 연결 /
+  // Scene 동작으로 직행). w: kinds of words; ab: a scene name A1~B3, ab2: two of them. A row holds when every kind of one
+  // of its lists is in the query (one word alone never is); it puts in front [title, text, page of the recent song],
+  // [title, text, go] or the go of a row already in the index (the 리모컨 task, a 문제), each once
+  var SINT = {
+    w: { scn: ['scene', '씬', '신', '장면'], vol: ['음량', '볼륨', 'volume'], snd: ['드라이브', '리드', '솔로', '클린', '게인'], ped: ['페달'],
+      jmp: ['급격', '갑자기', '튐', '튀'], dev: ['헤드러시', 'headrush', '기기', '리모컨', '리모콘', 'remote'],
+      con: ['연결', '열림', '열려', '열리', '와이파이', 'wi-fi', 'wifi', '접속'], swp: ['교환', '맞바꾸', '자리 바꾸기', 'swap'] },
+    rows: [
+      [[['scn', 'vol'], ['ab', 'vol'], ['snd', 'vol']], ['음량 맞추기 · 최근 곡 ', 'Scene별 음량 목표와 실측 · 매뉴얼의 설계값', 'level'], '#diag--trouble--P-05'],
+      [[['ped', 'vol'], ['ped', 'jmp']], ['페달·음량 · 최근 곡 ', '페달 배정과 범위 · 매뉴얼의 설계값', 'pedal']],
+      [[['dev', 'con']], '#remote', '#diag--trouble--P-19'],
+      [[['ab2', 'swp'], ['scn', 'swp']], ['리모컨 · Scene 자리 바꾸기', 'TST 복사본의 Scene 창 · 자리 바꾸기', '#remote']]
+    ]
+  };
+  function sNeed(terms) {
+    var has = {}, ab = {}, r = homeRig(), out = [];
+    terms.forEach(function (t) {
+      var s = sStrip(t);
+      if (/^[ab][1-3]$/.test(s)) ab[s] = 1;
+      // a scene word whole ('신호' is not 신); the others also as the start of a word ('열리지', '급격히', '맞바꾸기')
+      Object.keys(SINT.w).forEach(function (k) {
+        if (SINT.w[k].some(function (w) { return t === w || s === w || (k !== 'scn' && t.indexOf(' ') < 0 && t.indexOf(w) === 0); })) has[k] = 1;
+      });
+    });
+    var n = Object.keys(ab).length;
+    if (n) has.ab = 1;
+    if (n > 1) has.ab2 = 1;
+    SINT.rows.forEach(function (x) {
+      if (!x[0].some(function (ks) { return ks.every(function (k) { return has[k]; }); })) return;
+      x.slice(1).forEach(function (y) {
+        var row = typeof y === 'string' ? SIDX.filter(function (z) { return z.go === y; })[0]
+          : (y[2].charAt(0) === '#' ? { t: 'tool', title: y[0], text: y[1], go: y[2] } : { t: 'tool', title: y[0] + r.title, text: y[1], go: H('rig', r.id, y[2]) });
+        if (row && !out.some(function (z) { return z.go === row.go; })) out.push(row);
+      });
+    });
+    return out;
+  }
   function search(q) {
     if (!SIDX) SIDX = buildIndex();
     var nq = sNorm(q), terms = sTerms(nq);
@@ -7098,6 +7145,13 @@ window.FLEX = {"meta":{"version":"0.27.0","fwBase":"5.2.0","validator":"0.3.1","
       // nothing with every word: drop filler words and particles, then try again
       var t2 = terms.filter(function (t) { return SFILL.indexOf(t) < 0; }).map(sStrip).filter(Boolean);
       if (t2.length && t2.join(' ') !== terms.join(' ')) { out = run(t2); out.loose = t2.join(' '); }
+    }
+    // v0.27.1 (GPT review v0.7.0 U4): what a described need opens goes in front, a row listed once, 60 at most
+    var top = sNeed(terms);
+    if (top.length) {
+      var all = top.concat(out.filter(function (x) { return !top.some(function (y) { return y.go === x.go; }); })).slice(0, 60);
+      all.loose = out.loose; all.norm = out.norm;
+      out = all;
     }
     return out;
   }

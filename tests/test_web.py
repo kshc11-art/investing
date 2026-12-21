@@ -19092,7 +19092,9 @@ def w43_find(browser, kw):
     ok(r and "#diag--trouble--P-05" in top3(r), "W43F '씬 볼륨' finds P-05 among the first three (%d %r)" % (len(r), r[:3]))
     r = rows("리드 소리가 너무 커요")
     first["리드 소리가 너무 커요"] = r[:1]
-    ok(r and r[0][0] == "문제" and "#diag--trouble--P-05" in top3(r), "W43F '리드 소리가 너무 커요': a 문제 row first, P-05 among the first three (%d %r)" % (len(r), r[:3]))
+    # v0.27.1 U4 a sound word with 음량 puts the recent song's 음량 맞추기 (작업, w46_find) in front: a 문제 row first after it
+    rp = [x for x in r if not (x[0] == "작업" and x[2].endswith("--level"))]
+    ok(rp and rp[0][0] == "문제" and "#diag--trouble--P-05" in top3(r), "W43F '리드 소리가 너무 커요': a 문제 row first, P-05 among the first three (%d %r)" % (len(r), r[:3]))
     head = page.inner_text("#results p >> nth=0")
     ok("‘리드 음량’으로 찾음" in head, "W43F the screen says '소리가 너무 커요' was read as 음량 (%r)" % head)
     for q, p01 in (("소리 안남", "#diag--trouble--P-01"), ("소리가 안 나요", "#diag--trouble--P-01"), ("저장이 안돼요", "#diag--trouble--P-32")):
@@ -19167,6 +19169,132 @@ def w43_find(browser, kw):
     c.close()
     ok(not [t for t in newtxt if BAN.search(t)], "W43F no banned word or em dash in the changed text (%r)" % [BAN.findall(t) for t in newtxt if BAN.search(t)])
     ok(not out, "W43F no request leaves the page (%r)" % out[:5])
+
+
+def w46_find(browser, kw):
+    """v0.27.1 (GPT review v0.7.0 U4): search reads glued and spoken symptoms ('씬음량', '드라이브 너무 커요', '페달이 갑자기
+    커져요') and a few more synonyms (급격 · 교환 · 헤드러시 · 열림 · 와이파이). A described need puts the page for it in
+    front: the recent song's 음량 맞추기 (with P-05) or 페달·음량 (the song the home's 최근 곡 card names), the 리모컨 task
+    (with P-19), the remote's Scene 자리 바꾸기; a row is listed once. One word alone gives no such row, queries that
+    worked keep their first row, changelog rows stay last. Nothing leaves the page."""
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    out = []
+
+    def fresh():
+        c = browser.new_context(**kw)
+        p = c.new_page()
+        p.on("request", lambda q: out.append(q.url) if not q.url.startswith(("file:", "data:", "blob:", "about:")) else None)
+        er = []
+        p.on("pageerror", lambda e: er.append(str(e)))
+        p.on("console", lambda m: er.append(m.text) if m.type == "error" else None)
+        p.goto(URL)
+        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+        return c, p, er
+
+    ctx, page, errs = fresh()
+
+    def home_song():
+        """the home's 최근 곡 card: [title, rig id] (the id from its 연주 시작 link)"""
+        go(page, "#home")
+        page.wait_for_selector("#view .nowrig .hd .t b", state="attached", timeout=5000)
+        t = page.inner_text("#view .nowrig .hd .t b").strip()
+        h = page.get_attribute("#view .nowrig a.btn.pri", "href") or ""
+        return [t, h[len("#play--"):] if h.startswith("#play--") else ""]
+
+    song, rid = home_song()
+    go(page, "#find")
+    page.wait_for_selector("#q", state="attached", timeout=5000)
+
+    def rows(q):
+        """[label, title, href, text] of every result row, in screen order (the list is drawn on the input event itself)"""
+        page.fill("#q", q)
+        return page.evaluate("""() => Array.from(document.querySelectorAll('#results li a')).map(a => [((a.querySelector('.badge') || {}).textContent || '').trim(),
+            ((a.querySelector('b') || {}).textContent || '').trim(), a.getAttribute('href'), ((a.querySelector('.small') || {}).textContent || '').trim()])""")
+
+    def head():
+        return page.inner_text("#results p >> nth=0") if page.locator("#results p").count() else ""
+
+    def top3(r):
+        return [x[2] for x in r[:3]]
+
+    def need(r):
+        """the rows a described need put in front (작업 rows to a song's 음량 맞추기 or 페달·음량, the remote's Scene 자리 바꾸기)"""
+        return [x for x in r if x[0] == "작업" and (re.search(r"--(level|pedal)$", x[2]) or "자리 바꾸기" in x[1])]
+
+    REM = ["작업", "리모컨", "#remote"]
+    LV, PD = r"^#rig--[A-Za-z0-9-]+--level$", r"^#rig--[A-Za-z0-9-]+--pedal$"
+    new = []
+    ok(song and rid, "W46F the home's 최근 곡 card names a song (%r, %r)" % (song, rid))
+    # a) a scene and a volume word glued, a sound word that is too loud: the recent song's 음량 맞추기 first, P-05 near
+    for q, rd in (("씬음량", "씬 음량"), ("드라이브 너무 커요", "드라이브 음량")):
+        r = rows(q)
+        h = head()
+        ok(len(r) > 0 and r[0][0] == "작업" and bool(re.match(LV, r[0][2])) and "#diag--trouble--P-05" in top3(r),
+           "W46F '%s': the recent song's 음량 맞추기 first, P-05 among the first three (%d %r)" % (q, len(r), [x[:3] for x in r[:3]]))
+        ok("‘%s’으로 찾음" % rd in h, "W46F '%s' is read as '%s' (%r)" % (q, rd, h))
+        new += need(r)
+    # b) the pedal with a volume word or a sudden jump: the recent song's 페달·음량 first
+    for q in ("페달 볼륨 급격", "페달이 갑자기 커져요"):
+        r = rows(q)
+        ok(len(r) > 0 and r[0][0] == "작업" and bool(re.match(PD, r[0][2])), "W46F '%s': the recent song's 페달·음량 first (%d %r)" % (q, len(r), [x[:3] for x in r[:3]]))
+        new += need(r)
+    # c) two scene names and 교환: the remote's Scene 자리 바꾸기, the 리모컨 task not listed again
+    r = rows("A1 A3 교환")
+    ok(r and r[0][2] == "#remote" and "Scene 자리 바꾸기" in r[0][1] and [x[2] for x in r].count("#remote") == 1,
+       "W46F 'A1 A3 교환': the remote's Scene 자리 바꾸기 first, #remote once (%d %r)" % (len(r), [x[:3] for x in r[:3]]))
+    new += need(r)
+    # d) the unit or the remote with a connection word: the 리모컨 task first, P-19 among the first five, changelog last
+    for q in ("헤드러시 연결", "리모컨이 안 열려요"):
+        r = rows(q)
+        lab = [x[0] for x in r]
+        i = lab.index("변경 이력") if "변경 이력" in lab else len(lab)
+        ok(r and r[0][:3] == REM and "#diag--trouble--P-19" in [x[2] for x in r[:5]], "W46F '%s': the 리모컨 task first, P-19 among the first five (%d %r)" % (q, len(r), [x[:3] for x in r[:5]]))
+        ok(i > 1 and all(x == "변경 이력" for x in lab[i:]), "W46F '%s': no changelog row before the other rows (%r)" % (q, lab[:8]))
+    # e) the rows name the recent song as the home's 최근 곡 card does, and follow it when another song is opened
+    r = rows("씬음량")
+    ok(r and r[0][1] == "음량 맞추기 · 최근 곡 " + song and r[0][2] == "#rig--%s--level" % rid, "W46F the 음량 맞추기 row names %s (%r)" % (song, r[:1]))
+    r = rows("페달 볼륨 급격")
+    ok(r and r[0][1] == "페달·음량 · 최근 곡 " + song and r[0][2] == "#rig--%s--pedal" % rid, "W46F the 페달·음량 row names %s (%r)" % (song, r[:1]))
+    go(page, "#home")
+    other = page.evaluate("id => (Array.from(document.querySelectorAll('#view .setlist a[href^=\"#rig--\"]')).map(a => a.getAttribute('href').slice(6)).filter(x => x !== id) || [])[0] || ''", rid)
+    go(page, "#rig--" + other)
+    page.wait_for_timeout(100)
+    song2, rid2 = home_song()
+    go(page, "#find")
+    page.wait_for_selector("#q", state="attached", timeout=5000)
+    r = rows("드라이브 너무 커요")
+    ok(other and rid2 == other and song2 != song and r and r[0][1] == "음량 맞추기 · 최근 곡 " + song2 and r[0][2] == "#rig--%s--level" % rid2,
+       "W46F after opening %s the row names it as home does (%r %r / %r)" % (other, song2, rid2, r[:1]))
+    # f) controls: queries that worked keep their first row; one word alone gives no row in front
+    r = rows("4047")
+    ok(r[:1] and r[0][:2] == ["모델", "4047 SV (LC)"] and not any(x[0] == "작업" for x in r), "W46F '4047' still opens 4047 SV (LC), no task (%r)" % [x[:3] for x in r[:3]])
+    for q in ("404", "리모컨이 안돼요", "화면 404"):
+        r = rows(q)
+        ok(r[:1] and r[0][:3] == REM, "W46F '%s' still opens the 리모컨 task first (%r)" % (q, [x[:3] for x in r[:2]]))
+    r = rows("씬 볼륨")
+    ok("#diag--trouble--P-05" in top3(r), "W46F '씬 볼륨' keeps P-05 among the first three (%r)" % [x[:3] for x in r[:3]])
+    r = rows("소리가 안 나요")
+    pr = [x[2] for x in r if x[0] == "문제"]
+    ok(pr[:1] == ["#diag--trouble--P-01"] and not need(r), "W46F '소리가 안 나요': P-01 first among 문제 rows, no row in front (%r)" % [x[:3] for x in r[:3]])
+    r = rows("소리가 너무 커요")
+    ok("‘음량’으로 찾음" in head() and r and not need(r), "W46F '소리가 너무 커요' is still read as 음량, no row in front (%r, %r)" % (head(), [x[:3] for x in r[:2]]))
+    # the first row of each at 9866954 (v0.27.0)
+    BASE = {"페달": "#doc--16", "음량": "#doc--15", "Klon": "#doc--01", "끊김": "#doc--15", "Bank": "#doc--07", "scene": "#doc--07"}
+    for q, want in BASE.items():
+        r = rows(q)
+        ok(r and r[0][2] == want and not need(r), "W46F '%s': the first row as before (%s), no row in front (%r)" % (q, want, [x[:3] for x in r[:2]]))
+    # a model name with a scene-like token, and words that only start like 크다/작다
+    r = rows("B2 Drive")
+    ok(r[:1] and r[0][:2] == ["모델", "B2 Drive"] and not need(r), "W46F 'B2 Drive' opens the model, no row in front (%r)" % [x[:3] for x in r[:2]])
+    for q, want in (("페달 작동 안됨", "#doc--16"), ("드라이브 크런치", "#doc--10")):
+        r = rows(q)
+        ok(r[:1] and r[0][2] == want and "음량" not in head() and not need(r), "W46F '%s' is not read as 음량 (%r, %r)" % (q, head(), [x[:3] for x in r[:2]]))
+    # g) wording of the new rows; no request leaves the page
+    new = [x for x in new if x]
+    ok(new and not [x for x in new if BAN.search(x[1] + " " + x[3])], "W46F no banned word or em dash in the new rows (%r)" % [x[1:4:2] for x in new if BAN.search(x[1] + " " + x[3])])
+    ok(not errs, "W46F page errors: %s" % errs[:3])
+    ok(not out, "W46F no request leaves the page (%r)" % out[:5])
+    ctx.close()
 
 
 def w44_app(browser, kw):
