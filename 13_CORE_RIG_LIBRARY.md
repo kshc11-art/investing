@@ -75,7 +75,7 @@
 <!-- END GENERATED rig:CORE-ALT-LITE:scenes -->
 
 - 수동 블록 "−"는 Scene이 건드리지 않는다는 뜻 → 상태는 마지막으로 켜고 저장한 값 (Rig 저장 상태 = A1, R5)
-- 음량 목표는 목표값: 웹 매뉴얼 Rig 화면의 '내가 기록' 칸에 측정값을 기록
+- 음량 목표는 목표값: 웹 매뉴얼 Rig 화면의 '내 기록' 칸에 측정값을 기록
 
 ## 3. CORE-ALT-LITE-6: 6 Scene 확장 (On Release)
 
