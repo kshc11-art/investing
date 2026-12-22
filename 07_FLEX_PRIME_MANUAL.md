@@ -310,7 +310,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
   5. General > Date & Time > Show on Rig Edit Page = Off (5.1.0~ 항목 [공식 S03]) (펌웨어 5.1.0 이상) → 성공: 메인 화면 왼쪽 위에 CPU 미터가 보임 / 안 되면: On이면 Clock·Timer·Stopwatch가 CPU 미터와 블루투스·Wi-Fi 표시 자리에 뜸 [공식 S01 4.19.1]
   6. General > Confirm Unsaved = On 유지 → 성공: 저장 안 한 Rig를 떠날 때 확인 창 / 안 되면: Off일 때 편집이 버려지는지는 H-29
   7. Expression Pedal > Engage Tuner when Vol. is at 0% = Off (5.1.0~ 항목 [공식 S03] · 그보다 낮으면 메뉴에 없음) (펌웨어 5.1.0 이상) → 성공: 볼륨 페달을 힐로 내려도 튜너가 열리지 않음 / 안 되면: On이면 볼륨 스웰 중 튜너가 열려 FS 기능이 바뀜
-  8. Info에서 펌웨어 버전 확인 → 00 문서 장비 표에 기록 → 성공: 5.2.0이면 이 매뉴얼과 같은 기준 / 안 되면: 낮으면 08 문서에서 없는 기능 확인 (웹 홈에서 버전 선택)
+  8. Info에서 펌웨어 버전 확인 → 00 문서 장비 표에 기록 → 성공: 5.2.0이면 이 매뉴얼과 같은 기준 / 안 되면: 낮으면 08 문서에서 없는 기능 확인 (웹 기기 > 장비 상태에서 버전 선택)
 - 값의 의미
   - On Release / On Press: 발을 뗄 때 / 누르는 순간 동작. 기본값은 On Release [공식 S06·S05], On Press는 Hold 기능 사용 불가 [공식 S01 4.6.1]
   - Bank A/B: Rig당 3스위치 × 2뱅크 = 6개 할당 [공식 S01 4.6.1]
@@ -604,7 +604,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
   5. 장소 차이만 Global EQ(Level 0 근처), 마지막 음량은 Main 노브 → 안 되면: Rig 음색을 Global EQ로 만들지 않기 · 다른 장소에서 원래 소리를 잃음 [공식 S01 4.18]
   6. 새 NAM 캡처·SuperClone은 Main을 먼저 낮추고 불러온 뒤 NAM Output·Master Volume으로 레벨부터 → 안 되면: 캡처마다 레벨 차이가 큼 [리뷰 S77], SuperClone은 Master Volume부터 [공식 S05]
 - 값의 의미
-  - 목표 dB: 웹 표시 +3 dB 등은 목표값 · 실측이 아님, 실측 칸에 기록
+  - 목표 dB: 웹 표시 +3 dB 등은 목표값 · 실측이 아님, '내가 기록' 칸에 기록
   - 미터 3곳: In 화면 미터 = Input Gain 앞 · Advanced Block Edit Input 미터 = 그 블록 Input Gain 앞 · Out 화면 Output 미터 = 컨트롤 뒤 [공식 S01 4.4.1·4.4.2]
 - 예상 결과: Scene·Rig 간 음량 일관
 - 충돌·주의

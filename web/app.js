@@ -678,12 +678,16 @@
       sel('conn', '연결 방식', ['방식 A (PHONES → AUX)', '방식 B', '방식 C (1/4" → INPUT)', '미정']) +
       sel('hp', 'Britz ANC1000XL3 유선 입력 (H-25)', ['미확인', '됨', '안 됨 (마이크 전용)']) + '</details>';
   }
+  // v0.28.0 final review: the THR-II safety banner, on home and on the 기기 tab where 장비 상태 is picked
+  function safetyBanner() {
+    var e = REC.env, wl = (e.thr || '').indexOf('Wireless') >= 0;
+    if (wl && e.circle === '없음') return '<div class="banner red">THR-II 안전 공지 대상 (원형 표식 없는 Wireless). 본체 펌웨어 업데이트 1순위. ' + linkify('06 문서') + '</div>';
+    if (wl && (e.circle || '미확인') === '미확인') return '<div class="banner">THR-II Wireless 하부 원형 표식 확인 필요 (2020 안전 공지, H-26)</div>';
+    return '';
+  }
   V.home = function () {
     var e = REC.env;
-    var wl = (e.thr || '').indexOf('Wireless') >= 0;
-    var safety = '';
-    if (wl && e.circle === '없음') safety = '<div class="banner red">THR-II 안전 공지 대상 (원형 표식 없는 Wireless). 본체 펌웨어 업데이트 1순위. ' + linkify('06 문서') + '</div>';
-    else if (wl && (e.circle || '미확인') === '미확인') safety = '<div class="banner">THR-II Wireless 하부 원형 표식 확인 필요 (2020 안전 공지, H-26)</div>';
+    var safety = safetyBanner();
     var pend = ['H-01', 'H-22', 'H-26', 'H-25', 'H-20'].filter(function (id) { return CHECK[id] && !(REC.chk[id] && REC.chk[id].st === 'pass'); });
     var hr = homeRig(), hs = sceneByName(hr, hr.savedScene);
     var mini = [1, 2, 3].map(function (pos) {
@@ -833,7 +837,7 @@
     ['4.19.7', 'USB Audio', 'USB 오디오', [['07 10장', 'doc:10-무선usb파일']], 'doc', '쓰면 잔향 이어짐이 안 됨 (원리 TAIL)'],
     ['4.19.8', 'MIDI Settings', 'MIDI 채널 · Prog Change · Clock', [['원리 MIDI', '#dev--lab--midi'], ['17 문서', 'doc17:']], 'viz', ''],
     ['4.19.9', 'Expression Pedal Settings', '캘리브레이션 · 볼륨 0 %에서 튜너', [['실습 P09', '#dev--task--P09'], ['16 문서', 'doc16:']], 'part', '캘리브레이션은 문서만'],
-    ['4.19.10', 'Info', '펌웨어 확인', [['A03', '#learn--tut--A03'], ['홈 장비 상태', '#home']], 'doc', ''],
+    ['4.19.10', 'Info', '펌웨어 확인', [['A03', '#learn--tut--A03'], ['기기 > 장비 상태', '#diag']], 'doc', ''],
     ['4.20', 'Clock', '시계', [['07 5장', 'doc:5-입력출력전역-설정']], 'doc', ''],
     ['4.21', 'External MIDI Control', '받는 CC 85개 · 값의 뜻', [['원리 MIDI', '#dev--lab--midi'], ['17 문서', 'doc17:']], 'dev', 'Scene 번호 대응 H-11'],
     ['4.22', 'Remote Editor Web UI', '웹 리모트 편집기', [['A01', '#learn--tut--A01'], ['07 10장', 'doc:10-무선usb파일']], 'doc', ''],
@@ -5440,8 +5444,8 @@
     // remote's help, 장비 상태 (moved from home), then 문제 해결; its other three parts keep their screen
     var first = !body || sub === 'string6';
     var head = !first ? '<h2>문제 해결</h2>' : '<h2>기기<span class="mut">조작은 리모컨에서 · 여기는 연결 도움과 점검</span></h2><p class="small mut" data-src="1">이 폰 기록 · 매뉴얼은 기기를 읽지 못함</p>' +
-      '<h3 class="sech">기기 조작 열기</h3><p class="small mut" data-src="1">실제 기기 · 리모컨에서만</p>' + remoteRow() +
-      '<ul class="setlist">' + [['연결 도움', '연결 안 됨 · 처음 설정 · 새 판 받기', '#remote--help'], ['리모컨 안내', '매일 쓰기 · 안전', '#remote']].map(function (x) {
+      safetyBanner() + '<h3 class="sech">기기 조작 열기</h3><p class="small mut" data-src="1">실제 기기 · 리모컨에서만</p>' + remoteRow() +
+      '<ul class="setlist">' + [['연결 안 됨', '공식 편집기 · 허용 · 이름 주소', '#remote--help'], ['폰 리모컨', '처음 설정 · 매일 쓰기 · 새 판 받기 · 안전', '#remote']].map(function (x) {
         return '<li><a href="' + x[2] + '"><span class="grow"><span class="rn">' + esc(x[0]) + '</span><span class="who">' + esc(x[1]) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
       }).join('') + '</ul>' + envCard() + '<h3 class="sech">문제 해결</h3>';
     return head + seg + (body || diagString6)(p) + (first ? verifyCard() : '');
@@ -5743,7 +5747,9 @@
       // v0.27.2 final review: 복사본 is the remote's TST copy of a rig, and a rig or TST copy is not 같은 블록 하나 더 ('!cpy')
       cpy: ['복사본', 'rig', 'tst'],
       // v0.28.0 (GPT review v0.9.0 U9): a new remote version and the remote's safety rules have their own #remote screen
-      upd: ['새 판', '업데이트', 'update'], saf: ['안전', '보호'] },
+      upd: ['새 판', '업데이트', 'update'], saf: ['안전', '보호'],
+      // v0.28.0 final review: the blocks that left home are found by name (장비 상태 on 기기, the setlist on 연습)
+      eqp: ['장비'], sta: ['상태'], stl: ['세트리스트', '셋리스트', 'setlist'] },
     // v0.28.0 (GPT review v0.9.0 U9): each remote row opens its #remote screen (install, connection, swap, 하나 더 opened
     // the top of one long page); P-19 stays second on a connection
     rows: [
@@ -5755,7 +5761,9 @@
       [[['rem', 'ins', '!hw']], ['리모컨 · 처음 설정', 'Userscripts 설치 · 허용 · 설치 링크', '#remote--setup']],
       [[['blk', 'dup', '!cpy']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 확인 전 기능 스위치를 켠 뒤', '#remote--dup']],
       [[['rem', 'upd', '!hw']], ['리모컨 · 새 판 받기', 'Userscripts 업데이트 확인', '#remote--update']],
-      [[['rem', 'saf', '!hw']], ['리모컨 · 안전', 'TST 복사본 · 쓰는 것 · 한계', '#remote--safety']]
+      [[['rem', 'saf', '!hw']], ['리모컨 · 안전', 'TST 복사본 · 쓰는 것 · 한계', '#remote--safety']],
+      [[['eqp', 'sta']], ['기기 · 장비 상태', '펌웨어 · 스위치 설정 · THR-II · 연결 방식', '#diag']],
+      [[['stl']], ['연습 · 합주 세트리스트', '곡 순서 · 연주 시작', '#tab']]
     ]
   };
   function sNeed(terms, nq) {
@@ -6060,7 +6068,7 @@
       '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
       '<div class="pos">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(r.tuning) + ' · <span id="wake">화면 켜짐 확인 중</span></div><div class="pos" data-src="1">수동 연주 안내 · 기기에 안 보냄</div>' +
       '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금' + (x.sub ? ' · ' + esc(x.sub) : '') + '</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
-      (fsNoteDue(r) ? '<div class="meta fsn">스위치 설정: 설계값 기준 · 장비 상태에서 내 기기 설정 고르기</div>' : '') +
+      (fsNoteDue(r) ? '<div class="meta fsn">스위치 설정: 설계값 기준 · 기기 > 장비 상태에서 내 기기 설정 고르기</div>' : '') +
       (x.play ? '<div class="play">' + esc(x.play) + '</div>' : '') + (meta ? '<div class="meta">' + meta + '</div>' : '') +
 '</div>' +
       '<div class="ctl"><div class="nxt">' + next + '</div>' +
@@ -7398,7 +7406,7 @@
         '<h3 class="sech">연주 시작</h3><p class="small">' + esc(hr.title + ' · 수동 연주 안내') + '</p><div class="row"><a class="btn pri" href="' + H('play', hr.id) + '">' + ICON.play + '연주 시작</a></div>' +
         setlistCard() +
         '<h3 class="sech">합주 준비</h3><ul class="setlist"><li><a href="' + H('rig', hr.id, 'pedal') + '"><span class="grow"><span class="rn">음량 · 볼륨 페달</span><span class="who">' + esc(hr.title + ' · Scene별 음량 · 페달 범위') + '</span></span><span class="chev" aria-hidden="true"></span></a></li></ul>' +
-        '<h3 class="sech">TAB 연습</h3><p class="small mut">채보 파일 + 음원 → 탭이 소리에 맞춰 움직임</p><ul class="setlist" data-list="tab">' + rows + '</ul>' +
+        '<h3 class="sech">탭 연습</h3><p class="small mut">채보 파일 + 음원 → 탭이 소리에 맞춰 움직임</p><ul class="setlist" data-list="tab">' + rows + '</ul>' +
         '<ul class="list"><li><a href="#learn--sound"><span class="grow"><b>소리 · 파일</b><br><span class="small mut">기기 Practice Tool · NAM · Clone · IR · USB</span></span>›</a></li></ul>';
     }
     if (TP.rig !== r.id) tpLoad(r.id);
