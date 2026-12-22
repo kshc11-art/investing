@@ -19651,7 +19651,9 @@ def w46_find(browser, kw):
     커져요') and a few more synonyms (급격 · 교환 · 헤드러시 · 열림 · 와이파이). A described need puts the page for it in
     front: the recent song's 음량 맞추기 (with P-05) or 페달·음량 (the song the home's 최근 곡 card names), the 리모컨 task
     (with P-19), the remote's Scene 자리 바꾸기; a row is listed once. One word alone gives no such row, queries that
-    worked keep their first row, changelog rows stay last. Nothing leaves the page."""
+    worked keep their first row, changelog rows stay last. Nothing leaves the page. v0.27.1 (GPT review v0.8.0 S): a song
+    named in the query (id, title or Korean name, a particle dropped) gets the row instead of the recent song, one row per
+    song named, and '리모컨 설치', '이펙터 복제' and 'A1→A3 교환' open the 리모컨 task, its 같은 블록 하나 더 and Scene 자리 바꾸기."""
     BAN = re.compile("꼭|바로|따로|보통|—")
     out = []
 
@@ -19770,6 +19772,71 @@ def w46_find(browser, kw):
         r = rows(q)
         ok(not (r[:1] and r[0][:3] == REM) and "#diag--trouble--P-19" not in [x[2] for x in r[:1]],
            "W46F '%s' does not open with the 리모컨 task or P-19 (%r)" % (q, [x[:3] for x in r[:2]]))
+    # h) v0.27.1 (GPT review v0.8.0 S): a song named in the query (id, title, Korean name, with a particle) opens that song's
+    # page whatever the recent song is, one row per song named; the remote's install and 하나 더; an arrow between two scenes
+    def recent(rid):
+        """open the song's page so the home's 최근 곡 card names it, then back to #find: [title, rig id] as home shows them"""
+        go(page, "#rig--" + rid)
+        page.wait_for_timeout(100)
+        got = home_song()
+        go(page, "#find")
+        page.wait_for_selector("#q", state="attached", timeout=5000)
+        return got
+
+    NINE = [("LEMON A3 음량", "level"), ("LEMON 씬 음량", "level"), ("lemon 씬음량", "level"), ("LEMON 드라이브 너무 커요", "level"), ("LEMON 솔로 볼륨", "level"),
+            ("LEMON 페달 볼륨", "pedal"), ("LEMON 페달 급격", "pedal"), ("LEMON 페달이 갑자기 커져요", "pedal"), ("LEMON 페달 음량", "pedal")]
+    hits, miss, homes, t3 = 0, [], [], ""
+    for rec in ("YOU", "LEMON"):
+        homes.append(recent(rec))
+        for q, pg in NINE:
+            r = rows(q)
+            if r and r[0][2] == "#rig--LEMON--" + pg:
+                hits += 1
+            else:
+                miss.append((rec, q, r[:1]))
+            if rec == "YOU" and q == "LEMON A3 음량":
+                t3 = r[0][1] if r else ""
+            new += need(r)
+    ok(homes == [["YOU", "YOU"], ["Lemon", "LEMON"]], "W46F h) the home's 최근 곡 card names YOU, then Lemon (%r)" % homes)
+    ok(hits == 18, "W46F h) a query naming LEMON opens LEMON's page first under either recent song: %d of 18 (%r)" % (hits, miss[:3]))
+    ok(t3 == "음량 맞추기 · Lemon", "W46F h) under 최근 곡 YOU 'LEMON A3 음량' is titled with the song named (%r)" % t3)
+    recent("YOU")
+    for q, want in (("LEMON에서 A3 음량", "#rig--LEMON--level"), ("레몬 A3 음량", "#rig--LEMON--level"), ("히스테리아 씬 음량", "#rig--HYSTERIA--level")):
+        r = rows(q)
+        ok(r[:1] and r[0][2] == want, "W46F h) '%s' opens %s first (%r)" % (q, want, [x[:3] for x in r[:2]]))
+        new += need(r)
+    r = rows("LEMON YOU A3 음량")
+    ok({x[2] for x in r[:2]} == {"#rig--LEMON--level", "#rig--YOU--level"} and "#diag--trouble--P-05" in [x[2] for x in r[:4]],
+       "W46F h) 'LEMON YOU A3 음량': a row for each song first, P-05 among the first four (%r)" % [x[:3] for x in r[:4]])
+    new += need(r)
+    r = rows("lemon-dt 씬 음량")
+    ok(r[:1] and r[0][2] == "#rig--LEMON-DT--level" and "#rig--LEMON--level" not in [x[2] for x in r],
+       "W46F h) 'lemon-dt 씬 음량' opens LEMON-DT, not LEMON (%r)" % [x[:3] for x in r[:3]])
+    r = rows("레몬")
+    ok(r[:1] and r[0][0] not in ("변경 이력", "작업") and not need(r), "W46F h) '레몬' alone finds rows, not a changelog row first, no row in front (%d %r)" % (len(r), [x[:3] for x in r[:2]]))
+    for q in ("리모컨 설치", "리모콘 설치 방법"):
+        r = rows(q)
+        ok(r[:1] and r[0][:3] == REM, "W46F h) '%s' opens the 리모컨 task first (%r)" % (q, [x[:3] for x in r[:2]]))
+    DUP = ["작업", "리모컨 · 같은 블록 하나 더", "#remote"]
+    for q in ("이펙터 복제", "블록 복제", "블록 하나 더"):
+        r = rows(q)
+        ok(r[:1] and r[0][:3] == DUP and [x[2] for x in r].count("#remote") == 1, "W46F h) '%s': the remote's 같은 블록 하나 더 first, #remote once (%d %r)" % (q, len(r), [x[:3] for x in r[:2]]))
+        new += [x for x in r if x[:3] == DUP]
+    for q in ("A1→A3 교환", "A1->A3 교환", "A1 → A3 교환"):
+        r = rows(q)
+        h = head()
+        ok(r[:1] and r[0][2] == "#remote" and "Scene 자리 바꾸기" in r[0][1] and "‘a1 a3 교환’으로 찾음" in h,
+           "W46F h) '%s': the remote's Scene 자리 바꾸기 first, read as 'a1 a3 교환' (%r, %r)" % (q, h, [x[:3] for x in r[:2]]))
+    # controls: a song name alone gives no row in front; 복제 alone or Scene 복사 is not the block's 하나 더; no song named
+    # still names the recent song (section e)
+    for q in ("LEMON", "YOU"):
+        r = rows(q)
+        ok(r[:1] and r[0][2] == "#doc--19" and r[0][0] != "작업" and not need(r), "W46F h) '%s' alone: the first row as before (#doc--19), no row in front (%r)" % (q, [x[:3] for x in r[:2]]))
+    for q in ("복제", "Scene 복사"):
+        r = rows(q)
+        ok(not [x for x in r if "같은 블록 하나 더" in x[1]], "W46F h) '%s' gives no 같은 블록 하나 더 row (%r)" % (q, [x[:3] for x in r[:2]]))
+    r = rows("씬음량")
+    ok(r[:1] and r[0][1] == "음량 맞추기 · 최근 곡 YOU" and r[0][2] == "#rig--YOU--level", "W46F h) '씬음량' names the recent song YOU (%r)" % r[:1])
     # g) wording of the new rows; no request leaves the page
     new = [x for x in new if x]
     ok(new and not [x for x in new if BAN.search(x[1] + " " + x[3])], "W46F no banned word or em dash in the new rows (%r)" % [x[1:4:2] for x in new if BAN.search(x[1] + " " + x[3])])
