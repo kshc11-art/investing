@@ -377,7 +377,8 @@ def t6():
 def t7():
     log("\n## T7 web page in a headless browser")
     t = os.path.join(HERE, "test_web.py")
-    p = subprocess.run([sys.executable, t], capture_output=True, text=True)
+    # v0.29.0: in up to four processes (40 minutes in one)
+    p = subprocess.run([sys.executable, t, "--jobs=%d" % min(4, os.cpu_count() or 1)], capture_output=True, text=True)
     for line in (p.stdout + p.stderr).strip().splitlines():
         log("   " + line)
     record("T7", "test_web.py exit 0", p.returncode == 0, "exit=%d" % p.returncode)

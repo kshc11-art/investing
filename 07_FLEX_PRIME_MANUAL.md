@@ -604,7 +604,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
   5. 장소 차이만 Global EQ(Level 0 근처), 마지막 음량은 Main 노브 → 안 되면: Rig 음색을 Global EQ로 만들지 않기 · 다른 장소에서 원래 소리를 잃음 [공식 S01 4.18]
   6. 새 NAM 캡처·SuperClone은 Main을 먼저 낮추고 불러온 뒤 NAM Output·Master Volume으로 레벨부터 → 안 되면: 캡처마다 레벨 차이가 큼 [리뷰 S77], SuperClone은 Master Volume부터 [공식 S05]
 - 값의 의미
-  - 목표 dB: 웹 표시 +3 dB 등은 목표값 · 실측이 아님, '내가 기록' 칸에 기록
+  - 목표 dB: 웹 표시 +3 dB 등은 목표값 · 실측이 아님, '내 기록' 칸에 기록
   - 미터 3곳: In 화면 미터 = Input Gain 앞 · Advanced Block Edit Input 미터 = 그 블록 Input Gain 앞 · Out 화면 Output 미터 = 컨트롤 뒤 [공식 S01 4.4.1·4.4.2]
 - 예상 결과: Scene·Rig 간 음량 일관
 - 충돌·주의

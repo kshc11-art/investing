@@ -1,168 +1,153 @@
-# Flex Rig · GPT 검토 v0.9.0 | 2026-12-22 KST | v0.27.1 main #57 23c5577
-- 진행 | v0.27.2에 C9(2)·I9·R9·S9 완료 · v0.28.0에 U9 2줄과 U3 완료 (탭 홈·배우기·설계·연습·기기, 주소 그대로, 홈 두 카드, #remote 절 화면, 검색어 유지, Scene 창 상자는 보이는 것만·요청 그대로) · 'A3 배정 완료·지금 켜짐·기기 저장 확인' 구분과 기기 Gain·내 청감 구분은 다음 판 후보 · 종료 경고 보류 · 환경·페달 기록 보류 유지.
-- 사용자 요청 | 최신 병합본 기능별 오류 점검과 고도화. 한 앱처럼 이동, 실제·설계·가상·매뉴얼 구분, Scene 음량과 페달 개선.
-- 먼저 | 복제 두 칸 C9와 일반·새 이름 저장 I9 → 현재 Rig ID R9 → 검색 S9 → 안내 U9. TST 한정·실험 기본 끔 유지.
-- 근거 | 원본 빌드 일치·비브라우저 106·Chromium 분할 5,454 통과. 아래는 추가 모의 시험 35조건 및 검색. 실물·Safari 미확인.
-- 읽기 | 리모컨 10~15행 / 검색·UX 17~20행 / 시험·패치 22~26행. 부록의 코드는 읽지 않고 추출 가능.
-- 제안 | 먼저 tests/test_web.py에 반례 추가. 선택 패치 v0.2.1은 #57의 두 소스 기준. 새 커밋과 이미 해결된 항목 확인 후 필요한 부분만 반영.
-- 관리 | 진행 한 줄만 갱신. 이 파일 하나만 교체. 이전 근거 git show 23c5577:.claude/GPT_REVIEW.md. 검토용 새 파일·브랜치 불필요.
+# Flex Rig · GPT 검토 v0.10.0 | 2026-12-22 KST | v0.28.0 main #59 9f67070
+- 진행 | v0.29.0에 A10 · B10 · U10 완료 (A10: 첫 쓰기 전 기존 읽기와 대조, 읽기 0 추가, 멈추기만 · B10: 적힌 대로는 재현 안 됨 27/27, 복원 순서에 기댄 것이라 고침 · U10: 자리 바꾸기·하나 더 자기 화면, 검색, #diag--env, Scene 배정과 지금 구분) · 종료 경고 원인 찾아 없앰 · 환경·페달 기록 보류 유지.
+- 사용자 요청 | 기능 단위 오류 점검, 리모컨까지 한 앱처럼 이동, 실제 조작과 설명·가상·설계 구분, 합주 음량·페달 개선. 파일과 브랜치 누적 최소화.
+- A10 높음 | Scene 확인 중 A1 CLEAN이 SOLO로 바뀌어도 이전 이름으로 성공 표시. 모의 교환 PUT 10, 복사 5, 전체 8. 첫 쓰기 전 대상 재검사.
+- B10 중간 | #find 직접 진입 → 리모컨 설치 → 아래 문서 → 뒤로. 검색어만 남고 맨 위로. 자동 클릭의 18px 이동도 별도 정정.
+- U10 | 복제·교환 본문에 ‘사용법 · 기기에 안 보냄’ 유지. Scene 배정과 지금 상태·저장 구분. 종료 경고, 환경·페달 기록은 보류 유지.
+- 검증 | 빌드 일치, 비브라우저 106/106, 원본 Chromium 분할 5,997/5,998. 사본 A10·B10 적용 후 W47 325/325(신규 3 포함). 실물·Safari 미확인.
+- 읽기 | 해당 절만 읽고 필요 시 맨 아래 diff v0.3.1을 추출. 제품 미적용. 다음 검토도 이 경로만 교체.
 
-## 리모컨 | web/flexrig.user.js
-C9 · 5239~5259, 5324 dpKey. w45_dup TST-YOU 8번 Graphic EQ → 9번 A3. 세 번째 FS PUT 후 마지막 복제값 GET은 정상, 다음 Chain GET에서 9번만 빈 칸. 기존 9 PUT, Scene3_7_Mode=2로 8번을 끔. 수정 사본은 8 PUT에서 멈춤. 각 Scene 쓰기 전 원본·복제 두 칸과 개수·단일 Scene 구성 동시 검사.
-C9 · 삽입한 칸이 사라진 채 중단하면 dupStop이 ‘바뀐 것 없음’으로 빠질 수 있음. 이미 쓴 내용과 첫 저장 보류를 MV.diff에 유지. 별도 H-43은 현재 Scene과 함께 On=true 시 성공 문구와 최종 On 다름·첫 저장 보류가 함께 뜸. W46 dup p에 종료 문구·저장 검사 추가. 실기 전 On 검사 일괄 해제 금지 권고.
-I9 · 1765·1823. w46_ins rigset, 9번 Tri Fuzz 실패 → 첫 저장 멈춤 → 다음 확인창에서 9번을 2(Para EQ 2)로 바꿔 승인. ‘빈 칸’ 확인하고 EQ가 저장됨. 새 이름도 같음. 미결 삽입이 있을 때 확인 당시 배치와 최종 fresh 대조. 변경·키 누락·옆 칸 변경 POST 0, 유지 1, 취소 0.
-R9 · 3779. w45_load YOU dirty → LEMON. 묻는 동안 RigIds·AllRigIds의 현재 행과 다른 행 ID만 맞바꿈. 처음부터 어긋나면 0인데 나중이면 POST 1. ID 방식의 현재 행 대응 재검사. 함께 이동한 이름·ID 쌍은 정상. 이번에는 다른 곡이 열린 사례 아님.
-경계 · 쓰기 후 자동 역쓰기 없음. 새 기능 추가 전에 이미 보낸 명령, 보류한 명령, 실제로 다시 읽은 두 칸을 구분.
+## A10 · Scene 복사·교환의 승인 범위
 
-## 검색·UX | web/app.js
-S9 · 5727 sNeed. 최근 YOU → ‘레몬의 씬 음량’, ‘LEMON: A3 음량’, ‘Map of the Problematique에서 A3 음량’이 YOU로 감. ‘A3 볼륨페달’은 페달 절 우선 제안. 10표기×10문장×최근 2개에서 곡 일치 162→200, 곡과 절 일치 122→200. ‘블록 복사’도 연결. 검색은 이동만.
-U9 · 8000 V.remote. 설치·연결·교환·복제 첫 결과 모두 #remote 상단. 320×568에서 설정 y1123, 자리 바꾸기 y3000, 하나 더 y3275. 작업별 절로 이동. ‘사용법 읽기’와 ‘기기 조작 열기’ 분리. 320·390px에서 첫 동작 노출, 뒤로 가기 시 검색어 유지.
-U9 · 홈의 최근 설계와 실제 Rig 구분. 390×844에서 Scene 창 543px에 내용 1840px. 선택한 두 칸과 적용 범위부터. 기기 Gain·내 청감 구분. 홈·배우기·설계·연습·기기와 리모컨 네 탭 유지.
+- web/flexrig.user.js의 sceneCopy·sceneSwap → sceneBatch → fresh. TST-YOU A3 LEAD에서 A1 CLEAN 대상 확인창을 띄운 동안 모의 기기 UserFootSwitchText1을 SOLO로 교체하고 확인. 표시된 이름은 이전 값인데 새 대상 상태로 실행된다. 다른 예로 복사 직전 Scene1_2_Mode를 0으로 바꾸면 1로 덮인다. POST는 없었다. #59에서 새로 생긴 결함인지는 판단하지 않았다.
+- cpOn 때 대상 번호·이름·상태 수 구분·기준 칸·14칸 모드와 프리셋·앰프 A/B를 보관하고 첫 쓰기 전 기존 fresh와 대조. 다르면 보내지 않고 다시 읽은 후 사용자가 재선택. 전체 복사는 참여 구성이 달라지면 일괄 중단하는 제안이다. 원래부터 두 상태인 Scene 건너뛰기는 유지. 전송 도중 동시 변경까지 잠그지는 못한다.
+- 검수 22조건 중 변경 10조건에서 보낸 PUT 합계 68→0. 정상 교환·복사·전체의 쓰기 본문과 순서, 취소 0, 무관한 A2 이름 변경 시 A3↔A1 동작 유지. TST 한정·실험 기본 끔 유지.
 
-## 시험 및 선택 패치
-W46 ins 14255. 중간 문구 END를 기다릴 때 최종 실패가 이미 보이면 re.search(END, look()) or chk()로 종료하는 실험에서 45건 유지. 본문 25 첫 제목 버전, latest.txt 종료 경고, 사용자 스크립트 해시도 점검.
-아래 한 줄은 적용 여부만 검사. 반영 시 같은 파이프에서 --check를 빼고 실행 후 python tools/build.py 및 전체 시험. 앱·문서 버전은 별도 갱신.
+## B10 · 찾기 목록 복귀
+
+- web/app.js의 route 마지막 scrollTo(0,0). 새 페이지 #find에서 ‘리모컨 설치’ 입력 → 3500px 부근 #doc--25 → 뒤로. Chromium 자동 복원 12회 모두 0으로 끝남. 반면 앱 안에서 첫 결과를 열었다가 돌아온 뒤의 19회는 클릭 위치 유지. W47F h는 Playwright가 3500→3482로 이동한 뒤 클릭하는 경우도 있어 클릭 순간 기준 ±2px로 변경.
+- 검색어 자체를 history에 중복 저장하지 않고 항목에 위치와 표식만 기록. 입력 변경 시 표식 무효화. 수정 사본은 직접 진입 자동 12회와 수동 복원 설정 대조 4회 모두 성공. 다른 진입·탭·새 검색은 맨 위 유지 확인 필요.
+
+## U10 · 후속 UX와 시험
+
+- #remote--dup, #remote--swap의 대상 문구는 320×568에 보인다. ‘설명 · 기기에 안 보냄’은 각각 화면 상단보다 1,641px, 1,178px 위다. 작업 제목과 안내를 같은 위치에 두고 기기 이동 버튼만 ‘리모컨 열기’로 구분. ‘장비상태’ 0건, ‘장비 상태’는 #diag지만 작은 화면에서 제목이 하단 탭 아래에 걸린다. 전용 앵커와 붙여쓰기 지원. ‘리모컨 매일 쓰기’와 ‘Userscripts 설치’도 해당 절 우선.
+- 네이티브 확인창 직전 DOM에는 범위 상자가 있으나 22회 모두 상자가 있는 동안 프레임 콜백 0회. 실제 가시성 미확인. 확인문 자체에 양쪽 이름·제외 대상·저장 범위를 유지하고 Safari 확인 전에는 상자가 먼저 보인다고 단정하지 말 것.
+- 한 앱 경험은 같은 곡으로 복귀부터. 최신 설계·기기에서 읽은 Rig·가상 실습을 분리. A3 배정 / 현재 켜짐 / 저장 후 재확인 분리. 기기 Gain과 청감 기록 분리. 새 버전 적용 시 빌드 산출물·배포 버전 갱신, 전체 시험, 실기 확인은 별도.
+- tests/results/latest.txt와 재실행에서 종료 시 pending task 경고가 관측됨. mock route 처리가 끝난 뒤 context 종료 및 경고 0회 확인.
+
+## 수정 제안 v0.3.1 · 선택 적용
+
+저장소 루트에서 아래 명령으로 검증 후 같은 명령의 --check만 제거해 사본에 적용. python tools/build.py 실행 후 --check와 tests/run_tests.py 재검증. 제품 버전 변경과 배포는 포함하지 않았다.
 
     sed -n '/^```diff$/,/^```$/p' .claude/GPT_REVIEW.md | sed '1d;$d' | git apply --check -
-<!-- 선택 부록 v0.2.1. 검토 후 이 줄부터 끝만 제거 가능. -->
+
 ```diff
-diff --git a/web/app.js b/web/app.js
 --- a/web/app.js
 +++ b/web/app.js
-@@ -5714,5 +5714,5 @@
-       // ('이펙터 복제' found nothing, '블록 하나 더' a check item)
-       rem: ['리모컨', '리모콘', 'remote'], ins: ['설치', 'install', '깔기', '깔아'], blk: ['이펙터', '이펙트', '블록', 'effect', 'block'],
--      dup: ['복제', '하나 더', 'duplicate'] },
-+      dup: ['복제', '복사', '하나 더', 'duplicate'] },
-     rows: [
-       [[['scn', 'vol'], ['ab', 'vol'], ['snd', 'vol']], ['음량 맞추기 · 최근 곡 ', 'Scene별 음량 목표와 실측 · 매뉴얼의 설계값', 'level'], '#diag--trouble--P-05'],
-@@ -5727,4 +5727,7 @@
-   function sNeed(terms, nq) {
-     var has = {}, ab = {}, r = homeRig(), out = [], ws = [], songs = [];
-+    // Only the task shortcut uses this spelling. Keep the source terms for ordinary search.
-+    nq = nq.replace(/[：:·/／,，]/g, ' ').replace(/(볼륨|음량)페달/g, '$1 페달');
-+    terms = sTerms(nq);
-     terms.forEach(function (t) {
-       var s = sStrip(t), u = t.replace(/[.,!?()[\]]/g, '');
-@@ -5736,5 +5739,5 @@
-       // v0.27.1 (GPT review v0.8.0 S): what a word can name a song by: the word whole, without its particle or a stop
-       // ('LEMON에서', 'annie.'), and their synonyms ('레몬')
--      ws = ws.concat(sAlts(t), sAlts(s), sAlts(u), sAlts(sStrip(u)));
-+      ws = ws.concat(sAlts(t), sAlts(s), sAlts(u), sAlts(sStrip(u)), sAlts(u.replace(/(의|이랑|랑)$/, '')));
-     });
-     var n = Object.keys(ab).length;
-@@ -5744,7 +5747,16 @@
-     // title of several words ('Master Rig D') as whole words of the query
-     var line = ' ' + nq.replace(/[.,!?()[\]]/g, ' ').replace(/\s+/g, ' ') + ' ';
-+    function titleIn(ti) {
-+      var i = line.indexOf(' ' + ti), end;
-+      while (i >= 0) {
-+        end = i + ti.length + 1;
-+        if (/^(의|이랑|랑|에서|은|는|을|를|에|와|과|도|만)? /.test(line.slice(end))) return true;
-+        i = line.indexOf(' ' + ti, i + 1);
-+      }
-+      return false;
-+    }
-     D.rigs.forEach(function (x) {
-       var id = sNorm(x.id, true), ti = sNorm(x.title, true).replace(/[.,!?()[\]]/g, ' ').replace(/\s+/g, ' ').trim();
--      if (ws.indexOf(id) >= 0 || (ti && (ti.indexOf(' ') < 0 ? ws.indexOf(ti) >= 0 : line.indexOf(' ' + ti + ' ') >= 0))) songs.push(x);
-+      if (ws.indexOf(id) >= 0 || (ti && (ti.indexOf(' ') < 0 ? ws.indexOf(ti) >= 0 : titleIn(ti)))) songs.push(x);
-     });
-     SINT.rows.forEach(function (x) {
-@@ -5765,4 +5777,8 @@
-       });
-     });
-+    if (has.ped && has.vol) {
-+      var pedal = function (z) { return /--pedal$/.test(z.go); };
-+      out = out.filter(pedal).concat(out.filter(function (z) { return !pedal(z); }));
-+    }
-     return out;
+@@ -8235,5 +8235,7 @@
+       if (el) { el.scrollIntoView(); return; }
+     }
+-    window.scrollTo(0, 0);
++    // History may restore before hashchange. Keep only this query's marker and Y in the entry.
++    var pos = name === 'find' && history.state && history.state.flexFind;
++    window.scrollTo(0, pos && pos.tag === UI.findTag ? pos.y : 0);
    }
-diff --git a/web/flexrig.user.js b/web/flexrig.user.js
+   // Segmented bars wider than the screen get a soft edge on the side where more options continue (v0.5.0).
+@@ -8269,4 +8271,10 @@
+     if (!a || e.defaultPrevented) return;
+     e.preventDefault();
++    if (location.hash === '#find' && a.getAttribute('href') !== '#find') {
++      if (!UI.findTag) UI.findTag = Date.now();
++      try {
++        history.replaceState(Object.assign({}, history.state, { flexFind: { tag: UI.findTag, y: window.scrollY } }), '');
++      } catch (ignore) { /* navigation still works if history writes are unavailable */ }
++    }
+     UI.docAnchor = a.getAttribute('data-a') || '';
+     if (a.hasAttribute('data-q')) UI.mq = a.getAttribute('data-q');
+@@ -8375,4 +8383,5 @@
+     var t = e.target, r = curRig();
+     if (t.id === 'q') {
++      UI.findTag = 0;
+       UI.q = t.value;
+       try { sessionStorage.setItem('flexrig.find', t.value); } catch (x) { /* refused (a private tab): kept for this page only */ }
 --- a/web/flexrig.user.js
 +++ b/web/flexrig.user.js
-@@ -1763,8 +1763,29 @@
-   // on a TST rig: make a new TST rig from the values now (values first, then saveRigAs); the open rig is not written. A
-   // value not confirmed stops it as it stops 저장 (R11), before the name is asked
-+  // When an insertion is pending, the confirmation describes a specific chain.
-+  // Read the chain and then the active Rig again. An ordinary save keeps its original gate.
-+  function saveGate(k, slots, off) {
-+    if (S.off !== off) throw offErr();
-+    if (!slots) return gate();
-+    return fresh(k.loadedName, false).then(function (f) {
-+      var i, a, b;
-+      if (S.off !== off) throw offErr();
-+      for (i = 0; i < slots.length; i++) {
-+        a = slots[i];
-+        b = f.sl[i];
-+        if (a && b && ((a.empty && b.empty) || sameBlk(a, b))) continue;
-+        if (IN.left) IN.left.seen = false;
-+        S.stale = true;
-+        S.gateAt = 0;
-+        relock();
-+        throw sayErr('저장 안 함 · ' + (i + 1) + '번 칸이 확인한 배치와 다르거나 읽히지 않음 · 다시 읽기');
+@@ -2010,4 +2010,5 @@
+   // swap keeps its own hold, SW.pend); a key read back as sent is no longer the question (hdOk)
+   function sceneBatch(words, plan, opt) {
++    var confirmed = S.cpn;
+     var name = S.rigs && S.rigs.loadedName, k0 = rigKey(S.rigs), ld0 = S.ld, off0 = S.off, sl0 = null, items = [], todo = [], skip = [], sent = 0, out = false, nope = 0, put = false;
+     if (S.busy || !canWrite() || !S.scn || !S.scn.ok) return;
+@@ -2057,4 +2058,5 @@
+       if (!c || !c.ok) throw bad('scene');
+       if (keep(f.sl)) throw bad('slot');
++      if (confirmed && confirmed.stamp !== cpStamp(f.fs, c, confirmed)) throw bad('scope');
+       sl0 = f.sl;
+       S.fs = f.fs;
+@@ -2121,4 +2123,10 @@
+       if (!opt.own) hdPut(k0, l);
+       tail = opt.stop ? opt.stop({ sent: sent, todo: todo, items: items, put: put, e: e, rk: k0 }) || '' : '';
++      if (!sent && e && e.message === 'scope') {
++        load().then(function (ok) {
++          status('Scene 이름 또는 설정이 바뀌어 전송 안 함 · ' + (ok ? '다시 읽음 · 대상 확인 후 재시도' : '읽기 실패 · 다시 읽기'));
++        });
++        return;
 +      }
-+    });
+       if (!sent && e && (e.message === 'slot' || e.message === 'scene')) {
+         load().then(function (ok) { if (ok) status(words + ': ' + (e.message === 'slot' ? '칸이' : 'Scene 스위치가') + ' 바뀌어 쓰지 않음 · 다시 읽음'); });
+@@ -2412,7 +2420,22 @@
+   // stays in the sheet (the redraw takes the pressed button: the sheet holds it, and after 취소 the button again)
+   S.cpn = null;
++  // Only the two selected scenes (all for a bulk copy). Preserve the states as shown at confirmation.
++  function cpStamp(fs, c, op) {
++    var rows = [c.base], i, j, x, row;
++    for (i = 0; i < c.list.length; i++) {
++      x = c.list[i];
++      if (op.b !== 'all' && x.n !== op.a && x.n !== op.b) continue;
++      row = [x.n, x.label, x.two, fs['SceneDoubleSwitch' + x.n]];
++      for (j = 0; j < 14; j++) {
++        row.push(fs['Scene' + x.n + '_' + (j + c.base) + '_Mode'], presetOf(fs, x.n, j + 1));
++      }
++      rows.push(row);
++    }
++    return JSON.stringify(rows);
 +  }
-   function saveAs() {
-     var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), t, v, sent = false, u, off0;
-     if (S.busy || !canDo('saveas')) return;
-     if ((u = ucStop() || guardStop())) return status(u);
-+    var gapSnapshot = gapLeft() ? S.slots.slice() : null;
-     t = window.prompt('새 이름 (TST- 뒤 영문·숫자 20자까지) · 지금 값으로 새 TST Rig를 만듦' + ucKeep() + guardKeep(), tstName(String(from).replace(/^(TST-.+?)-\d{1,2}$/, '$1'), list) || '');
-     if (t === null) return;
-@@ -1776,5 +1797,6 @@
-     off0 = S.off;
-     // v0.27.1 final review: 리모컨 닫기 while the values still on the way are settling: gate takes S.off only after them
--    settled(10000, S.wf).then(function () { if (S.off !== off0) throw offErr(); return gate(); }).then(function () {
-+    settled(10000, S.wf).then(function () { return saveGate(fk, gapSnapshot, off0); }).then(function () {
-+      if (S.off !== off0) throw offErr();
-       var x;
-       if (!sameRig(S.rigs, fk)) { x = new Error('other'); x.status = -1; throw x; }
-@@ -1825,4 +1847,5 @@
-     if (S.busy || !canDo('save')) return;
-     if ((u = ucStop() || guardStop())) return status(u);
-+    var gapSnapshot = gapLeft() ? S.slots.slice() : null;
-     if (!window.confirm("지금 Rig '" + name + "'를 기기에 저장" + ucKeep() + guardKeep())) return;
-     S.busy = true;
-@@ -1830,5 +1853,6 @@
-     off0 = S.off;
-     // v0.27.1 final review: 리모컨 닫기 while the values still on the way are settling: gate takes S.off only after them
--    settled(10000, S.wf).then(function () { if (S.off !== off0) throw offErr(); return gate(); }).then(function () {
-+    settled(10000, S.wf).then(function () { return saveGate(k, gapSnapshot, off0); }).then(function () {
-+      if (S.off !== off0) throw offErr();
-       // a read during the wait may show another TST rig, or another rig of the same name: save only the one confirmed
-       if (!sameRig(S.rigs, k)) { var x = new Error('other'); x.status = -1; throw x; }
-@@ -3786,4 +3810,10 @@
-           if (sameRig(r2, k) && sameRig(r2, r) && n2 === 1 && (form !== 'id' || at2 === at) && (tid === null || (l2.ids && String(l2.ids[at2]) === String(tid)))) {
-             // v0.27.1b (R) a press that uses the ids: every id once in this list too
-+            if (form === 'id' && (r2.loadedID == null || r2.loadedID === '' || (cur.length &&
-+                !l2.names.some(function (nm, i) { return nm === r.loadedName && l2.ids && String(l2.ids[i]) === String(r.loadedID); })))) {
-+              S.busy = false;
-+              load('물음 사이에 현재 Rig와 ID 대응이 달라짐 · 불러오기 안 보냄 · 다시 읽음');
-+              return;
-+            }
-             if (!ids || !ldDouble(l2.ids)) return go();
-             S.busy = false;
-@@ -5327,4 +5357,10 @@
-       var c = scenesOf(f.fs, f.sl), x = c && sceneBy(sc, c), s = f.sl[slot - 1], body = {}, k, w;
-       if (!c || !c.ok || !x || x.two || !s || s.empty || s.type !== typ) throw mvErr('slot');
-+      // A valid scene map can skip an empty slot. Both EQs must still exist for a handover.
-+      var a = f.sl[m.n - 1], b = f.sl[m.n], one = dpOne(c);
-+      if (!a || !b || a.type !== typ || b.type !== typ || a.name !== typ || b.name !== typ + ' 2' ||
-+          dpCount(typ, f.sl) !== 2) throw mvErr('slot');
-+      if (one.length !== Object.keys(m.N.st).length ||
-+          one.some(function (y) { return !m.N.st.hasOwnProperty(y.n); })) throw sayErr('Scene 구성이 바뀜 · 하나 더 중단');
-       if ((w = check(f, c))) throw sayErr(w);
-       // v0.27.1b (C) the Routing of this read
-@@ -5362,4 +5398,9 @@
-         if (x) t += ' · ' + x;
-         MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ')' + (x ? ' · ' + x : ''), seen: false, blks: m.O ? [N, m.O] : [N], dp: m.pick ? { n: n, typ: m.typ, pick: m.pick } : null };
-+      } else if (here && N.sent && (m.off1 || m.v0 || m.v1)) {
-+        // The slot can disappear after successful writes. Retain the first-save guard in this case too.
-+        x = (n + 1) + '번 칸 배치 변경 · 일부 반영됨 · 체인과 Scene 표 확인';
-+        t += ' · ' + x;
-+        MV.diff = { rig: m.rk, words: '하나 더 멈춤 · ' + x, seen: false, blks: m.O ? [N, m.O] : [N] };
-       } else if (!here && N.sent) t += ' · ' + rn + '의 ' + (n + 1) + '번 칸에 새 블록이 남았을 수 있음 · 저장 전이라 기기에서 ' + rn + ' Rig를 다시 부르면 처음 상태';
-       else t += ' · 바뀐 것 없음';
+   function cpOn(kind, a, b) {
+     var t = root && root.activeElement, mine = !!(el.sh && el.sh.contains && (!t || el.sh.contains(t))), k = t && t.getAttribute && t.getAttribute('data-a'), v = t && t.getAttribute && t.getAttribute('data-v');
+     S.cpn = { kind: kind, a: a, b: b, top: el.sh ? el.sh.scrollTop : 0, f: k && v && /^\w+$/.test(k) && /^\w+$/.test(v) ? '[data-a="' + k + '"][data-v="' + v + '"]' : '' };
++    S.cpn.stamp = cpStamp(S.fs, S.scn, S.cpn);
+     drawScene();
+     if (!el.sh) return;
+--- a/tests/test_web.py
++++ b/tests/test_web.py
+@@ -19363,4 +19363,21 @@
+         return [(m, p.rsplit("/", 1)[1], b) for m, p, b in log]
+ 
++    # Change on the other controller after the sheet was drawn, before the batch's fresh read.
++    for case, field, value in (("swap", "UserFootSwitchText1", "SOLO"), ("copy", "Scene1_2_Mode", 0),
++                               ("all", "SceneDoubleSwitch3", 1)):
++        a, v = CASE[case][:2]
++        st = dev_you()
++        ctx, page, errs = opened(st)
++        sheet(page, st)
++        n0 = len(st["log"])
++        st["fs"]["props"][field] = value
++        page.locator("#frr-pn [data-a='%s'][data-v='%s']" % (a, v)).click()
++        stopped = until(page, lambda: "Scene 이름 또는 설정이 바뀌어 전송 안 함" in lastl(page), 75)
++        quiet(page, st)
++        ok(stopped and not errs and len(page.evaluate("window.__cf")) == 1
++           and not any(m in ("PUT", "POST") for m, _, _ in st["log"][n0:])
++           and not page.evaluate("window.__box().n"), "W47 scene stale %s: reload without writes" % case)
++        ctx.close()
++
+     # ================================================================ a) b) c) d) e) and the GUARD, one page per case
+     for key in ("swap", "copy", "all"):
+@@ -20937,5 +20954,7 @@
+     a = p.evaluate("""() => { const t = Math.max(0, document.querySelector('.hdr').getBoundingClientRect().bottom), b = document.querySelector('nav.tabs').getBoundingClientRect().top;
+         const l = Array.from(document.querySelectorAll('#view a[href^="#"]')).filter(x => { const q = x.getBoundingClientRect(); return q.top > t + 4 && q.bottom < b - 4; })[0];
+-        if (!l) return null; l.setAttribute('data-w47', '1'); return l.getAttribute('href'); }""")
++        if (!l) return null; l.setAttribute('data-w47', '1');
++        l.addEventListener('click', () => { window.__w47ClickY = scrollY; }, {capture: true, once: true});
++        return l.getAttribute('href'); }""")
+     if a:
+         p.locator("[data-w47]").first.click()
+@@ -20944,5 +20963,7 @@
+         p.wait_for_timeout(400)
+     y1 = p.evaluate("() => scrollY")
+-    ok(a and y0 >= 3000 and abs(y1 - y0) <= 2 and q_now(p) == "리모컨 설치", "W47F h) GUARD a row at scroll %d (%r) comes back at %d" % (y0, a, y1))
++    clicked = p.evaluate("window.__w47ClickY")
++    ok(a and y0 >= 3000 and clicked is not None and clicked >= 3000 and abs(y1 - clicked) <= 2 and q_now(p) == "리모컨 설치",
++       "W47F h) GUARD scrolled to %d, clicked at %r (%r), returned at %d" % (y0, clicked, a, y1))
+     # new: the manual left for another page and come back, or reloaded: the query and its rows again
+     p.locator("#results li a").first.click()
 ```
