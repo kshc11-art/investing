@@ -557,18 +557,20 @@
   // at 375 px, pushing the task tiles down), in the order that tells the causes apart (a 404 alone names none): does the
   // official editor open (Wi-Fi, the unit) → Userscripts allowed on this site and its version → an IP address (the
   // script runs on the name only). The X window and compass line only where it applies (iPhone/iPad)
+  // v0.28.0 (plan v0.28.0 rulings 6, 7): #remote is split into task screens; 설정 방법 opens 처음 설정 (#remote--setup),
+  // the bookmark way is at its bottom
   function remHelp() {
     return '<ol class="snd-ol">' +
       '<li>Safari 주소창에 <b>headrushflexprime.local</b> → 공식 편집기가 열리는지 · 안 열리면 기기 Wi-Fi·HeadRush Remote·같은 Wi-Fi(VPN 끔) 확인 (리모컨 문제 아님)</li>' +
       '<li>공식 편집기는 열리는데 리모컨이 안 뜨면 <b>≡</b> 단추 → <b>Userscripts</b> → 이 웹 사이트 <b>항상 허용</b> · 목록의 <b>Flex Rig Remote</b> 판은 ≡ → Userscripts → <b>업데이트 확인</b></li>' +
-      '<li>IP 주소(예: 192.168.…)로 열면 공식 편집기는 떠도 리모컨은 돌지 않음 (스크립트는 headrushflexprime.local에서만) → 이름 주소로 열기 · IP로만 열리면 책갈피 방법 (설정 방법 맨 아래)</li></ol>';
+      '<li>IP 주소(예: 192.168.…)로 열면 공식 편집기는 떠도 리모컨은 돌지 않음 (스크립트는 headrushflexprime.local에서만) → 이름 주소로 열기 · IP로만 열리면 책갈피 방법 (<a href="#remote--setup">처음 설정</a> 맨 아래)</li></ol>';
   }
   function remoteRow() {
     // from the home-screen icon (navigator.standalone) a plain link opens the X window, so Safari로 열기 leads there
     var ios = isIOS(), app = ios && navigator.standalone === true, open = '<a class="btn' + (app ? '' : ' pri') + '" href="' + REMOTEURL + '">리모컨 열기</a>';
     return '<div class="remgo"><div class="row">' + (app ? remSafari(true) + open : open + remSafari(false)) + '</div>' +
       (ios ? '<p class="small mut">X 단추가 있는 창에서는 리모컨이 안 뜸 · <span class="nowrap">오른쪽 아래 나침반 단추로</span> Safari에서 열기</p>' : '') +
-      '<details class="remhelp"><summary>연결이 안 돼요</summary>' + remHelp() + '<div class="row">' + remCopyBtn() + '<a class="btn" href="#remote">설정 방법</a></div>' + remAddr() + '</details></div>';
+      '<details class="remhelp"><summary>연결이 안 돼요</summary>' + remHelp() + '<div class="row">' + remCopyBtn() + '<a class="btn" href="#remote--setup">설정 방법</a></div>' + remAddr() + '</details></div>';
   }
   function remCopy(box) {
     var f = box && $('.remaddr', box), m = box && $('.remmsg', box);
@@ -5716,15 +5718,21 @@
       // v0.27.2 (GPT review v0.9.0 S9): '블록 복사' too (here only: the ordinary search does not read 복사 as 복제)
       dup: ['복제', '복사', '하나 더', 'duplicate'],
       // v0.27.2 final review: 복사본 is the remote's TST copy of a rig, and a rig or TST copy is not 같은 블록 하나 더 ('!cpy')
-      cpy: ['복사본', 'rig', 'tst'] },
+      cpy: ['복사본', 'rig', 'tst'],
+      // v0.28.0 (GPT review v0.9.0 U9): a new remote version and the remote's safety rules have their own #remote screen
+      upd: ['새 판', '업데이트', 'update'], saf: ['안전', '보호'] },
+    // v0.28.0 (GPT review v0.9.0 U9): each remote row opens its #remote screen (install, connection, swap, 하나 더 opened
+    // the top of one long page); P-19 stays second on a connection
     rows: [
-      [[['scn', 'vol'], ['ab', 'vol'], ['snd', 'vol']], ['음량 맞추기 · 최근 곡 ', 'Scene별 음량 목표와 실측 · 매뉴얼의 설계값', 'level'], '#diag--trouble--P-05'],
+      [[['scn', 'vol'], ['ab', 'vol'], ['snd', 'vol']], ['음량 맞추기 · 최근 곡 ', 'Scene별 음량 목표와 내가 기록 · 매뉴얼의 설계값', 'level'], '#diag--trouble--P-05'],
       [[['ped', 'vol'], ['ped', 'jmp']], ['페달·음량 · 최근 곡 ', '페달 배정과 범위 · 매뉴얼의 설계값', 'pedal']],
-      [[['dev', 'con', '!hw']], '#remote', '#diag--trouble--P-19'],
-      [[['ab2', 'swp'], ['scn', 'swp']], ['리모컨 · Scene 자리 바꾸기', 'TST 복사본의 Scene 창 · 자리 바꾸기', '#remote']],
+      [[['dev', 'con', '!hw']], ['리모컨 · 연결 안 됨', '공식 편집기 · Userscripts 허용 · 이름 주소', '#remote--help'], '#diag--trouble--P-19'],
+      [[['ab2', 'swp'], ['scn', 'swp']], ['리모컨 · Scene 자리 바꾸기', 'TST 복사본의 Scene 창 · 자리 바꾸기', '#remote--swap']],
       // final review: 'THR Remote 설치' is the amp's app ('thr' is a hardware word)
-      [[['rem', 'ins', '!hw']], '#remote'],
-      [[['blk', 'dup', '!cpy']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 확인 전 기능 스위치를 켠 뒤', '#remote']]
+      [[['rem', 'ins', '!hw']], ['리모컨 · 처음 설정', 'Userscripts 설치 · 허용 · 설치 링크', '#remote--setup']],
+      [[['blk', 'dup', '!cpy']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 확인 전 기능 스위치를 켠 뒤', '#remote--dup']],
+      [[['rem', 'upd', '!hw']], ['리모컨 · 새 판 받기', 'Userscripts 업데이트 확인', '#remote--update']],
+      [[['rem', 'saf', '!hw']], ['리모컨 · 안전', 'TST 복사본 · 쓰는 것 · 한계', '#remote--safety']]
     ]
   };
   function sNeed(terms, nq) {
@@ -5751,6 +5759,10 @@
     // songs named, in D.rigs order: an id or a one-word title among those words ('lemon-dt' names LEMON-DT, not LEMON), a
     // title of several words ('Master Rig D') as whole words of the query
     var line = ' ' + q2.replace(/[.,!?()[\]]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    // v0.28.0: a kind's word of two words the ordinary search splits ('새 판'), read in the query's line
+    Object.keys(SINT.w).forEach(function (k) {
+      if (SINT.w[k].some(function (w) { return w.indexOf(' ') > 0 && line.indexOf(' ' + w) >= 0; })) has[k] = 1;
+    });
     // v0.27.2 (S9): such a title may be followed by a particle ('Map of the Problematique에서', '…의'); a title is read with
     // the query's separators as spaces too, so a title that holds one still meets its own spelling
     function titleIn(ti) {
@@ -5853,6 +5865,12 @@
     return (a ? '…' : '') + esc(s.slice(a, i)) + '<mark class="hl">' + esc(s.slice(i, i + t.length)) + '</mark>' + esc(s.slice(i + t.length, i + 80)) + '…';
   }
   V.find = function (p, query) {
+    // v0.28.0 (plan v0.28.0 ruling 9): the query of this tab comes back after the manual was left and reloaded (search →
+    // #remote → 리모컨 열기 → back, back drew an empty #find); read once, refused storage (a private tab) is no query
+    if (!UI.q && !UI.qRead) {
+      UI.qRead = true;
+      try { UI.q = sessionStorage.getItem('flexrig.find') || ''; } catch (e) { UI.q = ''; }
+    }
     var q = UI.q || '';
     var res = q ? search(q) : [];
     var docs = D.docs.map(function (d) { var m = String(d.title).match(/^(\d+)_[A-Z0-9_]+: (.*)$/), t = m ? m[2].replace(/\s*\(v[\d.]+\)$/, '') : d.title; return '<li><a href="' + H('doc', d.k) + '"><span class="dno">' + esc(m ? m[1] : '') + '</span><span class="grow">' + esc(t) + '<br><span class="small mut">' + esc(d.file) + '</span></span><span class="chev"></span></a></li>'; }).join('');
@@ -7992,6 +8010,8 @@
     location.hash = H('ai', id);
   }
 
+  // v0.28.0 (plan v0.28.0 rulings 7, 10): '저장 Scene' reads 설계 시작 Scene (the design's, not the unit's); 폰 리모컨 설정
+  // opens the 처음 설정 screen
   V.send = function (p) {
     var r = RIG[p[0] || ''];
     if (!r) {
@@ -8005,7 +8025,7 @@
     var ex = r.expression, ped = ex ? Object.keys(ex.pedals || {}).map(function (k) { var pd = ex.pedals[k]; return '<li>EXP ' + esc(k) + ': ' + esc(pd.targets.map(function (t) { return '슬롯 ' + t.slot + ' ' + t.block + ' > ' + (t.param || '?') + ' ' + t.heel + '→' + t.toe; }).join(', ')) + (pd.offPos ? ' · Off Pos ' + esc(pd.offPos) + ' · Off Delay ' + esc(pd.offDelay) + ' ms' : '') + '</li>'; }).join('') : '';
     return '<p><a href="' + H('rig', r.id) + '">‹ ' + esc(r.title) + '</a></p><h2>기기 입력표 <span class="mut">' + esc(r.title + ' · ' + r.file) + '</span></h2>' +
       '<div class="card"><h3>한 화면 입력표</h3><p class="small mut">값은 시작값 [실험값] · 기기 화면에서 슬롯 순서대로 입력</p>' +
-      '<dl class="kv small"><dt>경로·스위치</dt><dd>' + esc(r.path + ' · ' + ((r.footswitch || {}).function || '—')) + ((r.footswitch || {}).fs2Hold ? ' · FS2 길게 ' + esc(r.footswitch.fs2Hold) : '') + '</dd><dt>Rig Tempo</dt><dd>' + esc(((r.tempo || {}).mode || '—') + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '')) + '</dd><dt>저장 Scene</dt><dd>' + esc(r.savedScene) + ' (블록 상태를 이 Scene과 같게 두고 저장)</dd></dl>' +
+      '<dl class="kv small"><dt>경로·스위치</dt><dd>' + esc(r.path + ' · ' + ((r.footswitch || {}).function || '—')) + ((r.footswitch || {}).fs2Hold ? ' · FS2 길게 ' + esc(r.footswitch.fs2Hold) : '') + '</dd><dt>Rig Tempo</dt><dd>' + esc(((r.tempo || {}).mode || '—') + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '')) + '</dd><dt>설계 시작 Scene</dt><dd>' + esc(r.savedScene) + ' (블록 상태를 이 Scene과 같게 두고 저장)</dd></dl>' +
       '<ol class="elist">' + eb.map(function (b) {
         return '<li><div class="el-h"><span class="blk-n">' + b.slot + '</span><span class="grow"><b>' + esc(b.name) + '</b><span class="small mut">' + esc(b.ctl) + '</span></span></div><p class="el-v">' + esc(b.val) + '</p></li>';
       }).join('') + '</ol><h4 style="margin-top:12px">Scene (O = On, X = Off, A = 페달 Auto-Engage, ' + MINUS + ' = 유지)</h4>' + scen +
@@ -8017,69 +8037,103 @@
       '<h4>넣은 뒤 한 번: 값·Scene 대조</h4><p class="small">설계 ' + esc(String((RF.designs[r.id] || {}).version || '')) + ' · 기기에 넣은 파일이 이보다 옛 판이면 다시 저장해 Load · v0.18.0 전에 저장한 파일은 앰프 Gain이 빠져 있어 다시 저장 · ' + linkify('기기 화면의 블록 값·Scene 켜짐·스위치 글자가 이 입력표와 같은지, 같은 이름 Rig가 덮어써지는지 대화에 한 줄 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
       '<h4>폰 리모컨 (Wi-Fi)</h4><p class="snd-one">' + linkify('이 페이지에서 기기로 바로는 못 보냄(https → http 차단) · 기기 주소에서 뜨는 리모컨으로 블록 켜기·값 조정·블록 넣기 (TST 복사본에서, 22 문서 3.2)') + '</p>' +
-      '<div class="row snd-go"><a class="btn" href="#remote">폰 리모컨 설정</a></div></div></details>';
+      '<div class="row snd-go"><a class="btn" href="#remote--setup">폰 리모컨 설정</a></div></div></details>';
   };
 
   // ------------------------------------------------------------ phone remote (22 doc 3.2): web/flexrig.user.js runs on the device address
-  V.remote = function () {
-    var R = D.remote || {};
-    return '<p><a href="#rig">‹ Rig 목록</a></p><h2>폰 리모컨 <span class="mut small">아이폰 · Wi-Fi</span></h2>' +
-      '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
+  // v0.28.0 (GPT review v0.9.0 U9, plan v0.28.0 ruling 6): #remote was one page of 5,905 px at 320 x 568 (setup at y 1168,
+  // 자리 바꾸기 at y 2993) and every search row opened its top. Now a hub in the shape of #tone: 기기 조작 열기 (the shared
+  // remoteRow) apart from 사용법 읽기, one row per task screen (#remote--setup … --safety) holding today's cards and steps;
+  // #remote--swap and #remote--dup open 매일 쓰기 at that step (as RIGALIAS does on a rig page); any other argument is the
+  // hub (an old link, the remote's own 리모컨 매뉴얼 link to …/#remote)
+  var REMSEC = [
+    ['setup', '처음 설정', 'Userscripts 설치 · 허용 · 책갈피'],
+    ['daily', '매일 쓰기', '열기 · 리모컨 네 탭 · Scene · 저장'],
+    ['help', '연결 안 됨', '공식 편집기 · 허용 · 이름 주소'],
+    ['update', '새 판 받기', 'Userscripts 업데이트 확인'],
+    ['safety', '안전', 'TST 복사본 · 쓰는 것 · 한계']
+  ];
+  var REMALIAS = { swap: ['daily', 'rm-swap'], dup: ['daily', 'rm-dup'] };
+  var REMBODY = {
+    // the steps of first use, then the bookmark way for a phone without the extension
+    setup: function (R) {
+      return '<div class="card"><h3>처음 설정 (Userscripts)</h3><ol class="snd-ol">' +
+        '<li>App Store에서 <b>Userscripts</b> 설치 → 앱을 한 번 열기 (스크립트 폴더는 저절로 정해짐, 옛 판은 Set Userscripts Directory로 지정)</li>' +
+        '<li>Safari 주소창 왼쪽 <b>≡</b> 단추 → <b>확장 프로그램 관리</b> → <b>Userscripts</b> 켜기 (또는 설정 → (앱 →) Safari → 확장 프로그램)</li>' +
+        '<li>Safari에서 <a href="' + esc(R.url || '') + '">설치 링크</a> 열기 → 주소창 왼쪽 <b>≡</b> 단추 (가가로 보이는 Safari도 있음) → <b>Userscripts</b> → 나온 설치 안내를 눌러 진행 · 권한을 물으면 허용 · 목록에 <b>Flex Rig Remote</b>가 보이면 설치됨</li>' +
+        '<li>Safari 주소창에 <b>http://headrushflexprime.local/api/v1</b> → <b>≡</b> 단추 → Userscripts → 이 웹 사이트 <b>항상 허용</b> · 404 글자 위에 리모컨이 뜨면 끝</li></ol></div>' +
+        '<details class="card rembm"><summary><b>Userscripts 없이: 책갈피</b></summary><ol class="snd-ol">' +
+        '<li>아래 <b>책갈피 코드 복사</b></li><li>Safari에서 이 페이지를 연 채 공유 → <b>책갈피 추가</b> → 이름 <b>Flex Rig 리모컨</b> → 저장</li>' +
+        '<li>책갈피 → 편집 → <b>Flex Rig 리모컨</b> → 주소 칸을 모두 지우고 붙여넣기 → 완료</li>' +
+        '<li>기기 주소를 연 채 주소창에 <b>Flex Rig</b> 입력 → 아래 책갈피 누르기</li></ol>' +
+        '<div class="row"><button type="button" class="btn pri" data-remcopy="short">책갈피 코드 복사</button><span id="remmsg-short" class="small" role="status"></span></div>' +
+        '<details style="margin-top:6px"><summary class="small">코드 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="remshort" class="entry mono" readonly aria-label="책갈피 코드">' + esc(R.short || '') + '</textarea></details>' +
+        '<p class="small mut">책갈피는 누를 때마다 GitHub Pages에서 스크립트를 받음 (인터넷 필요)</p></details>';
+    },
+    daily: function () {
+      return '<div class="card"><h3>매일 쓰기</h3><ol class="snd-ol">' +
+        '<li>기기 Wi-Fi 연결 · HeadRush Remote 켜기 · 아이폰은 같은 Wi-Fi (VPN 끔)</li>' +
+        '<li>Safari에서 <b>http://headrushflexprime.local/api/v1</b> → 리모컨이 뜸 · 이 주소를 Safari <b>즐겨찾기</b>에 두면 한 번에 · 안 뜨면 <b>headrushflexprime.local</b>(공식 편집기) 오른쪽 아래 <b>리모컨</b> 단추</li>' +
+        // v0.26.0 (H-45): Userscripts runs only in the Safari app, so the icon opens Safari (web app off) or a shortcut does
+        '<li>리모컨 아이콘: Safari에서 기기 주소를 연 채 공유 → <b>홈 화면에 추가</b> → <b>웹 앱으로 열기</b> 끄기 (항목이 없는 iOS는 그대로 추가) · 또는 단축어 앱의 <b>URL 열기</b> 단축어를 홈 화면에</li>' +
+        '<li>리모컨 아래 탭 <b>연주 · 편집 · Rig · 기기</b> (v0.26.0): 연주 = 지금 Scene과 큰 Scene 단추, 앞/뒤 Rig (길게 누름), 폰을 <b>가로</b>로 들면 왼쪽 Rig · 오른쪽 Scene (v0.27.1) · Rig = 목록·찾기·불러오기·복사본·<b>새 이름으로 저장</b> · 기기 = 연결·판 번호·<b>API 확인</b> (읽기만, 보고서 복사)·<b>기록</b> 5줄·리모컨 매뉴얼·닫기 · 체인과 표는 편집 탭</li>' +
+        // v0.27.0: 편집 opens on the chain view; the header's 메뉴 is gone (its items live in the tabs)
+        '<li>편집 탭은 <b>체인</b> 보기로 열림 (v0.27.0): 신호 순서대로 위에서 아래로 (IN → OUT), 줄마다 칸 번호·블록 이름·지금 <b>켜짐/꺼짐</b>·Scene별 켬·끔 · 줄을 누르면 블록 화면 · 잇단 빈 칸은 한 줄에 <b>+12 +13</b>처럼 (누르면 넣기 창) · 맨 위 <b>체인 | Scene 표</b>로 보기 바꾸기 · 멈춘 옮기기나 이전 접속 표식이 있으면 맨 위에 <b>확인할 것</b></li>' +
+        '<li><b>Scene 표</b> 보기 (v0.25.0): 줄은 신호 순서대로 블록(<b>+</b> = 빈 칸), 칸은 Scene (위에 <b>지금</b> 표시) · 칸을 누르면 그 Scene의 <b>켬·끔</b> (그대로 → 켬), 앰프 줄은 <b>앰프 A/B</b> · <b>누르는 범위</b>를 <b>모든 Scene</b>으로 하면 한 번 눌러 그 블록을 모든 Scene에 같게</li>' +
+        '<li>블록 이름 누름 → 블록 화면 (v0.27.0): 위에 <b>모델</b>, 값은 한 쪽에 <b>노브</b> 6개 (옆으로 밀거나 ‹ ›, PreGain 같은 블록 공통 값은 끝 쪽) · 노브는 −/+ 한 단계, 가운데를 잠깐 (0.15초) 누른 채 위아래로 끌기, 가운데를 누르기만 하면 숫자 입력 · 켜짐, 앞·뒤 블록, 빼기, 모든 Scene 켬·끔·그대로 · 블록 값은 모든 Scene에 같이 바뀜</li>' +
+        '<li id="rm-swap">Scene 이름 누름 → Scene 창: 보기만 하고, <b>기기에서 A3 부르기</b>를 눌러야 기기가 바뀜 · 그 아래 Scene 음량, <b>앰프 A/B</b>, 블록마다 <b>켬·끔·그대로</b>와 불러올 프리셋 (자주 쓰는 것부터) · 켬·끔 <b>복사</b> (다른 Scene이나 모든 Scene에), <b>자리 바꾸기</b> (예: A3 ↔ A1, 이름·색은 그대로) · TST 복사본에서 바꾸고 부르기로 듣기 → <b>저장</b>해야 기기에 남음 (아래 저장은 이 블록·이 Scene만이 아니라 <b>Rig 전체</b>를 저장)</li>' +
+        '<li><b>Scene 음량</b> −1 / +1 (첫 화면 위, Scene 창): 그 Scene에서만 켜진 앰프 뒤 블록의 dB 값 (예: YOU A3 = 8번 Graphic EQ Gain) · 그런 블록이 없으면 까닭과 넣는 법 · 숫자는 블록 값, 들리는 크기는 합주에서 확인 · Scene마다 다른 값은 같은 블록을 빈 칸에 <b>하나 더</b> 넣고 Scene마다 하나만 켬</li>' +
+        '<li id="rm-dup"><b>확인 전 기능</b> 스위치 (편집 탭 아래, 처음은 꺼짐, 이 페이지 동안만, 실기 확인 H-43 전): <b>블록 옮기기</b> (블록 화면의 ↑ 앞 칸 / ↓ 뒤 칸, 값·Scene 상태를 읽어 두었다가 다시 넣고 맞는지 확인) · <b>사이에 넣기</b> (아래 <b>블록 넣기</b> → 두 블록 사이 <b>+ 여기에 넣기</b>, 블록 3개까지 한 칸씩 밀고 대조가 다 맞을 때만 새 블록) · <b>같은 블록 하나 더</b> (블록 화면, 뒤 칸이 비었을 때 같은 값으로 넣고 고른 Scene만 새 블록 켬: Scene마다 다른 값) · 중간에 멈추면 편집 탭 위 <b>확인할 것</b>의 다시 넣기 · <b>Rig 불러오기</b> 스위치는 Rig 탭 (실기 확인 H-45 전, 한 번 켜면 이 폰에 남음)</li>' +
+        '<li>곡 Rig에서는 읽기만 → <b>복사본 만들기</b> → 이름 입력 (<b>TST-곡이름</b>이 채워져 있음, TST- 뒤 영문·숫자 20자까지) → 그 복사본이 열림 → 바꾸기 → <b>저장</b> (이 복사본에 덮어씀)</li>' +
+        '<li>판을 남기려면 <b>새 이름으로 저장</b> (TST-이름-2가 채워져 있음, 이름은 바꿀 수 있음) → 새 복사본이 열림 · 이전 복사본에는 쓰지 않음 (그대로 남는지는 기기 확인 전) · 다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기</li></ol>' +
+        '<p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → <a href="#remote--setup">처음 설정</a>의 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · Rig 불러오기는 Rig 탭 (확인 전 기능) · 스위치를 Scene으로 정하기(Hardware Assign)는 기기에서</p></div>';
+    },
+    // v0.25.0 (GPT review v0.4.0 UX): the same checks as home's '연결이 안 돼요', in the same order
+    // v0.24.1 (plan A2): the window with X is not Safari, so the remote does not run there
+    // v0.25.1 (GPT review v0.5.0 UX): that card only on iPhone/iPad (as home's compass line), and a 404 names no cause
+    help: function () {
+      return '<div class="card"><h3>연결 안 됨</h3>' + remHelp() + '</div>' +
+        (isIOS() ? '<div class="card"><h3>앱 안에서 열었을 때</h3>' +
+        '<p class="small">홈 화면 아이콘으로 연 매뉴얼이나 다른 앱 안에서 링크를 누르면 왼쪽 위에 <b>X</b> 단추가 있는 창이 뜸 · 이 창은 Safari가 아니라서 리모컨(Userscripts)이 돌지 않음 · 기기의 404 글자만 보일 수 있음 (404만으로는 원인을 알 수 없음 · 위 <b>연결 안 됨</b> 순서로)</p><ol class="snd-ol">' +
+        '<li>그 창 오른쪽 아래 <b>나침반</b> 단추 → Safari에서 열림 → 리모컨이 뜸</li>' +
+        // v0.26.0: Safari로 열기 goes through the manual's https address (x-safari-http was refused), so it needs the internet
+        '<li>아래 <b>Safari로 열기</b>: 매뉴얼을 Safari에서 다시 연 뒤 기기 주소로 넘어감 (인터넷 필요 · 안 열리면 3번)</li>' +
+        '<li>아래 <b>주소 복사</b> → Safari 주소창에 붙여넣기</li></ol>' +
+        '<div class="remgo"><div class="row">' + remSafari(true) + remCopyBtn() + '</div>' + remAddr() + '</div></div>' : '');
+    },
+    // a fix reaches the phone only when its script is fetched again
+    update: function () {
+      return '<div class="card"><h3>리모컨 새 판 받기</h3><ol class="snd-ol">' +
+        '<li>Safari에서 기기 주소를 연 채 주소창 왼쪽 <b>≡</b> 단추 → <b>Userscripts</b> → <b>업데이트 확인</b></li>' +
+        '<li>새 판이 안 보이면 <a href="#remote--setup">처음 설정</a> 3번의 설치 링크를 다시 열기</li></ol>' +
+        '<p class="small mut">리모컨 고침은 이 폰의 스크립트를 새로 받아야 들어감 (매뉴얼만 새로 열어서는 안 바뀜)</p></div>';
+    },
+    safety: function () {
+      return '<div class="card"><h3>안전</h3><ul class="small">' +
+        '<li>곡 Rig 보호: 값·블록·Scene·저장은 이름이 TST-로 시작하는 Rig에서만 · 쓰기 직전마다 지금 Rig를 다시 읽음 (슬라이더를 미는 동안만 2초마다) · 기기에서 Rig를 바꿨거나 읽기에 실패하면 쓰지 않고, 기기를 다시 읽기 전까지 멈춤</li>' +
+        '<li>한계: 기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음 · 리모컨으로 고치는 동안 기기·공식 편집기에서 Rig 바꾸지 않기</li>' +
+        '<li>새 Rig 이름은 TST-로 시작하고 기기에 없는 이름만 (이미 있는 이름이면 막음) · 저장은 지금 열린 TST Rig에만 덮어씀</li>' +
+        '<li>기기에 쓰는 것: 블록 값, 블록 넣기·빼기, Scene 켬/끔·앰프 A/B·부르기, 복사, 저장, 새 이름으로 저장 · Scene 부르기와 Rig 불러오기는 곡 Rig에서도 (저장된 Rig 파일은 바꾸지 않음, 저장 안 한 변경이 있으면 먼저 물음) · 지우기·이름 바꾸기·스위치 모드·블록 프리셋·기기 설정은 하지 않음 · 복사와 저장은 먼저 물음 · Scene 표는 쓰기 직전에 칸을 다시 읽어 블록이 바뀌었으면 쓰지 않음 · 모든 Scene·복사·자리 바꾸기는 키를 한 번에 하나씩 보내고 실패하거나 Rig가 바뀌면 멈춤 · 블록 옮기기·사이에 넣기·같은 블록 하나 더는 편집 탭 아래 확인 전 기능을 켤 때만, 체인 쓰기는 한 칸씩 · 리모컨을 닫으면 이미 나간 요청까지만 가고 멈춤 (v0.27.1)</li>' +
+        '<li>요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음) · PIN 인증(Authorize with PIN)이 켜진 기기는 읽지 못함 (리모컨은 PIN 미지원) · PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만</li>' +
+        '<li>곡선을 모르는 값은 기기 단위 대신 위치(%)만 · 기기에서 직접 바꾼 값은 <b>다시 읽기</b>, 리모컨을 다시 열기, 화면으로 돌아오기 때 다시 읽음 · 8초 동안 답이 없으면 연결 안 됨으로 알림</li></ul></div>';
+    }
+  };
+  V.remote = function (p) {
+    var R = D.remote || {}, k = p[0] || '', jump = REMALIAS[k];
+    if (jump) {
+      k = jump[0];
+      setTimeout(function () { var el = document.getElementById(jump[1]); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }, 0);
+    }
+    var sec = REMSEC.filter(function (x) { return x[0] === k; })[0];
+    if (sec) return '<p><a href="#remote">‹ 폰 리모컨</a></p><h2>' + esc(sec[1]) + '</h2><p class="small mut" data-src="1">설명 · 기기에 안 보냄</p>' + REMBODY[k](R);
+    // the hub sits under the manual's 기기 tab (#diag); the device link is the row of home and #tone, on every browser
+    return '<p><a href="#diag">‹ 기기</a></p><h2>폰 리모컨 <span class="mut small">아이폰 · Wi-Fi</span></h2>' +
+      '<h3 class="sech">기기 조작 열기</h3><p class="small mut" data-src="1">실제 기기 · 리모컨에서만</p>' + remoteRow() +
+      '<h3 class="sech">사용법 읽기</h3><p class="small mut" data-src="1">설명 · 기기에 안 보냄</p><ul class="setlist">' + REMSEC.map(function (x) {
+        return '<li><a href="' + H('remote', x[0]) + '"><span class="grow"><span class="rn">' + esc(x[1]) + '</span><span class="who">' + esc(x[2]) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('') + '</ul>' +
       '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 실기 H-16)') + '</p>' +
-      // v0.25.2 (GPT review v0.6.0 U1): the device link as on home, on every browser (the iPhone card below keeps its own row)
-      // v0.25.2 merge: from the home-screen icon Safari로 열기 leads, as on home (a plain link opens the X window there)
-      '<div class="remgo"><div class="row">' + (isIOS() && navigator.standalone === true ? remSafari(true) + '<a class="btn" href="' + REMOTEURL + '">리모컨 열기</a>' : '<a class="btn pri" href="' + REMOTEURL + '">리모컨 열기</a>' + remSafari(false)) + remCopyBtn() + '</div>' + remAddr() + '</div>' +
-      // v0.24.1 (plan A2): the window with X is not Safari, so the remote does not run there; then a new remote version
-      // (fixes reach the phone only when its script is fetched again)
-      // v0.25.1 (GPT review v0.5.0 UX): the card only on iPhone/iPad (as home's compass line), and a 404 names no cause
-      (isIOS() ? '<div class="card"><h3>앱 안에서 열었을 때</h3>' +
-      '<p class="small">홈 화면 아이콘으로 연 매뉴얼이나 다른 앱 안에서 링크를 누르면 왼쪽 위에 <b>X</b> 단추가 있는 창이 뜸 · 이 창은 Safari가 아니라서 리모컨(Userscripts)이 돌지 않음 · 기기의 404 글자만 보일 수 있음 (404만으로는 원인을 알 수 없음 · 아래 <b>연결이 안 돼요</b> 순서로)</p><ol class="snd-ol">' +
-      '<li>그 창 오른쪽 아래 <b>나침반</b> 단추 → Safari에서 열림 → 리모컨이 뜸</li>' +
-      // v0.26.0: Safari로 열기 goes through the manual's https address (x-safari-http was refused), so it needs the internet
-      '<li>아래 <b>Safari로 열기</b>: 매뉴얼을 Safari에서 다시 연 뒤 기기 주소로 넘어감 (인터넷 필요 · 안 열리면 3번)</li>' +
-      '<li>아래 <b>주소 복사</b> → Safari 주소창에 붙여넣기</li></ol>' +
-      '<div class="remgo"><div class="row">' + remSafari(true) + remCopyBtn() + '</div>' + remAddr() + '</div></div>' : '') +
-      // v0.25.0 (GPT review v0.4.0 UX): the same checks as home's '연결이 안 돼요', in the same order
-      '<div class="card"><h3>연결이 안 돼요</h3>' + remHelp() + '</div>' +
-      '<div class="card"><h3>리모컨 새 판 받기</h3><ol class="snd-ol">' +
-      '<li>Safari에서 기기 주소를 연 채 주소창 왼쪽 <b>≡</b> 단추 → <b>Userscripts</b> → <b>업데이트 확인</b></li>' +
-      '<li>새 판이 안 보이면 아래 설정 3번의 설치 링크를 다시 열기</li></ol>' +
-      '<p class="small mut">리모컨 고침은 이 폰의 스크립트를 새로 받아야 들어감 (매뉴얼만 새로 열어서는 안 바뀜)</p></div>' +
-      '<div class="card"><h3>한 번만: 설정 (Userscripts)</h3><ol class="snd-ol">' +
-      '<li>App Store에서 <b>Userscripts</b> 설치 → 앱을 한 번 열기 (스크립트 폴더는 저절로 정해짐, 옛 판은 Set Userscripts Directory로 지정)</li>' +
-      '<li>Safari 주소창 왼쪽 <b>≡</b> 단추 → <b>확장 프로그램 관리</b> → <b>Userscripts</b> 켜기 (또는 설정 → (앱 →) Safari → 확장 프로그램)</li>' +
-      '<li>Safari에서 <a href="' + esc(R.url || '') + '">설치 링크</a> 열기 → 주소창 왼쪽 <b>≡</b> 단추 (가가로 보이는 Safari도 있음) → <b>Userscripts</b> → 나온 설치 안내를 눌러 진행 · 권한을 물으면 허용 · 목록에 <b>Flex Rig Remote</b>가 보이면 설치됨</li>' +
-      '<li>Safari 주소창에 <b>http://headrushflexprime.local/api/v1</b> → <b>≡</b> 단추 → Userscripts → 이 웹 사이트 <b>항상 허용</b> · 404 글자 위에 리모컨이 뜨면 끝</li></ol></div>' +
-      '<div class="card"><h3>매일 쓰기</h3><ol class="snd-ol">' +
-      '<li>기기 Wi-Fi 연결 · HeadRush Remote 켜기 · 아이폰은 같은 Wi-Fi (VPN 끔)</li>' +
-      '<li>Safari에서 <b>http://headrushflexprime.local/api/v1</b> → 리모컨이 뜸 · 이 주소를 Safari <b>즐겨찾기</b>에 두면 한 번에 · 안 뜨면 <b>headrushflexprime.local</b>(공식 편집기) 오른쪽 아래 <b>리모컨</b> 단추</li>' +
-      // v0.26.0 (H-45): Userscripts runs only in the Safari app, so the icon opens Safari (web app off) or a shortcut does
-      '<li>리모컨 아이콘: Safari에서 기기 주소를 연 채 공유 → <b>홈 화면에 추가</b> → <b>웹 앱으로 열기</b> 끄기 (항목이 없는 iOS는 그대로 추가) · 또는 단축어 앱의 <b>URL 열기</b> 단축어를 홈 화면에</li>' +
-      '<li>리모컨 아래 탭 <b>연주 · 편집 · Rig · 기기</b> (v0.26.0): 연주 = 지금 Scene과 큰 Scene 단추, 앞/뒤 Rig (길게 누름), 폰을 <b>가로</b>로 들면 왼쪽 Rig · 오른쪽 Scene (v0.27.1) · Rig = 목록·찾기·불러오기·복사본·<b>새 이름으로 저장</b> · 기기 = 연결·판 번호·<b>API 확인</b> (읽기만, 보고서 복사)·<b>기록</b> 5줄·리모컨 매뉴얼·닫기 · 체인과 표는 편집 탭</li>' +
-      // v0.27.0: 편집 opens on the chain view; the header's 메뉴 is gone (its items live in the tabs)
-      '<li>편집 탭은 <b>체인</b> 보기로 열림 (v0.27.0): 신호 순서대로 위에서 아래로 (IN → OUT), 줄마다 칸 번호·블록 이름·지금 <b>켜짐/꺼짐</b>·Scene별 켬·끔 · 줄을 누르면 블록 화면 · 잇단 빈 칸은 한 줄에 <b>+12 +13</b>처럼 (누르면 넣기 창) · 맨 위 <b>체인 | Scene 표</b>로 보기 바꾸기 · 멈춘 옮기기나 이전 접속 표식이 있으면 맨 위에 <b>확인할 것</b></li>' +
-      '<li><b>Scene 표</b> 보기 (v0.25.0): 줄은 신호 순서대로 블록(<b>+</b> = 빈 칸), 칸은 Scene (위에 <b>지금</b> 표시) · 칸을 누르면 그 Scene의 <b>켬·끔</b> (그대로 → 켬), 앰프 줄은 <b>앰프 A/B</b> · <b>누르는 범위</b>를 <b>모든 Scene</b>으로 하면 한 번 눌러 그 블록을 모든 Scene에 같게</li>' +
-      '<li>블록 이름 누름 → 블록 화면 (v0.27.0): 위에 <b>모델</b>, 값은 한 쪽에 <b>노브</b> 6개 (옆으로 밀거나 ‹ ›, PreGain 같은 블록 공통 값은 끝 쪽) · 노브는 −/+ 한 단계, 가운데를 잠깐 (0.15초) 누른 채 위아래로 끌기, 가운데를 누르기만 하면 숫자 입력 · 켜짐, 앞·뒤 블록, 빼기, 모든 Scene 켬·끔·그대로 · 블록 값은 모든 Scene에 같이 바뀜</li>' +
-      '<li>Scene 이름 누름 → Scene 창: 보기만 하고, <b>기기에서 A3 부르기</b>를 눌러야 기기가 바뀜 · 그 아래 Scene 음량, <b>앰프 A/B</b>, 블록마다 <b>켬·끔·그대로</b>와 불러올 프리셋 (자주 쓰는 것부터) · 켬·끔 <b>복사</b> (다른 Scene이나 모든 Scene에), <b>자리 바꾸기</b> (예: A3 ↔ A1, 이름·색은 그대로) · TST 복사본에서 바꾸고 부르기로 듣기 → <b>저장</b>해야 기기에 남음 (아래 저장은 이 블록·이 Scene만이 아니라 <b>Rig 전체</b>를 저장)</li>' +
-      '<li><b>Scene 음량</b> −1 / +1 (첫 화면 위, Scene 창): 그 Scene에서만 켜진 앰프 뒤 블록의 dB 값 (예: YOU A3 = 8번 Graphic EQ Gain) · 그런 블록이 없으면 까닭과 넣는 법 · 숫자는 블록 값, 들리는 크기는 합주에서 확인 · Scene마다 다른 값은 같은 블록을 빈 칸에 <b>하나 더</b> 넣고 Scene마다 하나만 켬</li>' +
-      '<li><b>확인 전 기능</b> 스위치 (편집 탭 아래, 처음은 꺼짐, 이 페이지 동안만, 실기 확인 H-43 전): <b>블록 옮기기</b> (블록 화면의 ↑ 앞 칸 / ↓ 뒤 칸, 값·Scene 상태를 읽어 두었다가 다시 넣고 맞는지 확인) · <b>사이에 넣기</b> (아래 <b>블록 넣기</b> → 두 블록 사이 <b>+ 여기에 넣기</b>, 블록 3개까지 한 칸씩 밀고 대조가 다 맞을 때만 새 블록) · <b>같은 블록 하나 더</b> (블록 화면, 뒤 칸이 비었을 때 같은 값으로 넣고 고른 Scene만 새 블록 켬: Scene마다 다른 값) · 중간에 멈추면 편집 탭 위 <b>확인할 것</b>의 다시 넣기 · <b>Rig 불러오기</b> 스위치는 Rig 탭 (실기 확인 H-45 전, 한 번 켜면 이 폰에 남음)</li>' +
-      '<li>곡 Rig에서는 읽기만 → <b>복사본 만들기</b> → 이름 입력 (<b>TST-곡이름</b>이 채워져 있음, TST- 뒤 영문·숫자 20자까지) → 그 복사본이 열림 → 바꾸기 → <b>저장</b> (이 복사본에 덮어씀)</li>' +
-      '<li>판을 남기려면 <b>새 이름으로 저장</b> (TST-이름-2가 채워져 있음, 이름은 바꿀 수 있음) → 새 복사본이 열림 · 이전 복사본에는 쓰지 않음 (그대로 남는지는 기기 확인 전) · 다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기</li></ol>' +
-      '<p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → 아래 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · Rig 불러오기는 Rig 탭 (확인 전 기능) · 스위치를 Scene으로 정하기(Hardware Assign)는 기기에서</p></div>' +
-      '<div class="card"><h3>안전</h3><ul class="small">' +
-      '<li>곡 Rig 보호: 값·블록·Scene·저장은 이름이 TST-로 시작하는 Rig에서만 · 쓰기 직전마다 지금 Rig를 다시 읽음 (슬라이더를 미는 동안만 2초마다) · 기기에서 Rig를 바꿨거나 읽기에 실패하면 쓰지 않고, 기기를 다시 읽기 전까지 멈춤</li>' +
-      '<li>한계: 기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음 · 리모컨으로 고치는 동안 기기·공식 편집기에서 Rig 바꾸지 않기</li>' +
-      '<li>새 Rig 이름은 TST-로 시작하고 기기에 없는 이름만 (이미 있는 이름이면 막음) · 저장은 지금 열린 TST Rig에만 덮어씀</li>' +
-      '<li>기기에 쓰는 것: 블록 값, 블록 넣기·빼기, Scene 켬/끔·앰프 A/B·부르기, 복사, 저장, 새 이름으로 저장 · Scene 부르기와 Rig 불러오기는 곡 Rig에서도 (저장된 Rig 파일은 바꾸지 않음, 저장 안 한 변경이 있으면 먼저 물음) · 지우기·이름 바꾸기·스위치 모드·블록 프리셋·기기 설정은 하지 않음 · 복사와 저장은 먼저 물음 · Scene 표는 쓰기 직전에 칸을 다시 읽어 블록이 바뀌었으면 쓰지 않음 · 모든 Scene·복사·자리 바꾸기는 키를 한 번에 하나씩 보내고 실패하거나 Rig가 바뀌면 멈춤 · 블록 옮기기·사이에 넣기·같은 블록 하나 더는 편집 탭 아래 확인 전 기능을 켤 때만, 체인 쓰기는 한 칸씩 · 리모컨을 닫으면 이미 나간 요청까지만 가고 멈춤 (v0.27.1)</li>' +
-      '<li>요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음) · PIN 인증(Authorize with PIN)이 켜진 기기는 읽지 못함 (리모컨은 PIN 미지원) · PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만</li>' +
-      '<li>곡선을 모르는 값은 기기 단위 대신 위치(%)만 · 기기에서 직접 바꾼 값은 <b>다시 읽기</b>, 리모컨을 다시 열기, 화면으로 돌아오기 때 다시 읽음 · 8초 동안 답이 없으면 연결 안 됨으로 알림</li></ul></div>' +
-      '<details class="card rembm"><summary><b>Userscripts 없이: 책갈피</b></summary><ol class="snd-ol">' +
-      '<li>아래 <b>책갈피 코드 복사</b></li><li>Safari에서 이 페이지를 연 채 공유 → <b>책갈피 추가</b> → 이름 <b>Flex Rig 리모컨</b> → 저장</li>' +
-      '<li>책갈피 → 편집 → <b>Flex Rig 리모컨</b> → 주소 칸을 모두 지우고 붙여넣기 → 완료</li>' +
-      '<li>기기 주소를 연 채 주소창에 <b>Flex Rig</b> 입력 → 아래 책갈피 누르기</li></ol>' +
-      '<div class="row"><button type="button" class="btn pri" data-remcopy="short">책갈피 코드 복사</button><span id="remmsg-short" class="small" role="status"></span></div>' +
-      '<details style="margin-top:6px"><summary class="small">코드 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="remshort" class="entry mono" readonly aria-label="책갈피 코드">' + esc(R.short || '') + '</textarea></details>' +
-      '<p class="small mut">책갈피는 누를 때마다 GitHub Pages에서 스크립트를 받음 (인터넷 필요)</p></details>' +
+      '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
       '<div class="row" style="margin-top:12px"><a class="btn" href="' + H('diag', 'item', 'H-16') + '">H-16 첫 실기 기록</a><a class="btn" href="' + H('diag', 'item', 'H-41') + '">H-41 Scene 실기 확인</a></div>';
   };
 
@@ -8281,7 +8335,12 @@
   view.addEventListener('pointercancel', function () { clearTimeout(PLAY.hold); PLAY.sx = null; });
   view.addEventListener('input', function (e) {
     var t = e.target, r = curRig();
-    if (t.id === 'q') { UI.q = t.value; $('#results').innerHTML = resultsHtml(search(t.value), t.value); return; }
+    if (t.id === 'q') {
+      UI.q = t.value;
+      try { sessionStorage.setItem('flexrig.find', t.value); } catch (x) { /* refused (a private tab): kept for this page only */ }
+      $('#results').innerHTML = resultsHtml(search(t.value), t.value);
+      return;
+    }
     if (t.id === 'aiwish') { UI.aiWish = t.value; var arq = $('#aireq'); if (arq) arq.value = aiRequest(t.value.trim()); return; }
     if (t.id === 'aibox') { UI.aiBox = t.value; return; }
     if (t.id === 'mq') { UI.mq = t.value; clearTimeout(t._tm); t._tm = setTimeout(function () { route(); var x = $('#mq'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 350); return; }
