@@ -19205,6 +19205,283 @@ def w46_sheet(browser, kw):
     ok(seen and not bad, "W46 sheet g) no banned word or em dash in the new lines and the scene sheet (%r)" % bad[:3])
 
 
+def w47_scene(browser, kw):
+    """v0.28.0 (GPT review v0.9.0 U9 second line, plan v0.28.0 Task 3 and ruling 11) on TST-YOU (A3 now) at 390x844, the
+    A3 sheet of the Scene 표: from the press on a 켬·끔 복사 or 자리 바꾸기 target until its run ends, one box right under
+    the sheet's head names the two Scenes and the scope ([data-cpnow]: div.sec, h3 > span, p.hint; nothing in it takes
+    the focus) and the sheet is scrolled to it; after the run the box is gone and the sheet stays at the top; 취소 puts
+    the sheet back where it was. GUARD (display only): the requests from the press on, as [method, last path part, body],
+    equal the ones measured at e6a5c5c (written out in REQ), no POST, the same question; 취소 sends nothing. a) the order
+    before a press b) swap at the question c) while it sends and after d) copy to A1 and to 모든 Scene e) the box takes
+    no focus, the sheet keeps it f) 취소 g) a stopped swap h) the grid's presses i) a song rig, a two-state Scene j) words"""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    KW = dict(kw, viewport={"width": 390, "height": 844})
+    HS = "적용 범위: 두 Scene의 칸마다 켬·끔·그대로와 앰프 A/B · 이름(스위치 글자)·색·프리셋 불러오기는 그대로"
+    HC = "적용 범위: 받을 Scene의 칸마다 켬·끔·그대로와 앰프 A/B · 이름(스위치 글자)·색·프리셋 불러오기는 그대로"
+    seen = []
+
+    def G(p):
+        return ("GET", p, None)
+
+    def P(k, v):
+        return ("PUT", "FootSwitch", '{"%s":%d}' % (k, v))
+    # the requests from the press as e6a5c5c sends them (plan v0.28.0 A): the batch's read (Chain, FootSwitch, Rigs), per
+    # key a rig read and one PUT, the chain again every 3 keys and before the read-back (FootSwitch); after the swap
+    # [T2]'s Scene 음량 reads the meta of A3's block (C2 Chorus)
+    REQ = {
+        "swap": [G("Chain"), G("FootSwitch"), G("Rigs"), G("Rigs"), P("Scene3_2_Mode", 2), G("Rigs"), P("Scene1_2_Mode", 1),
+                 G("Rigs"), P("Scene3_5_Mode", 1), G("Chain"), G("Rigs"), P("Scene1_5_Mode", 2), G("Rigs"), P("Scene3_7_Mode", 2),
+                 G("Rigs"), P("Scene1_7_Mode", 1), G("Chain"), G("Rigs"), P("Scene3_8_Mode", 2), G("Rigs"), P("Scene1_8_Mode", 1),
+                 G("Rigs"), P("SceneDoubleSwitch3", 1), G("Chain"), G("Rigs"), P("SceneDoubleSwitch1", 2), G("Chain"),
+                 G("FootSwitch"), G("C2_Chorus")],
+        "copy": [G("Chain"), G("FootSwitch"), G("Rigs"), G("Rigs"), P("Scene1_2_Mode", 1), G("Rigs"), P("Scene1_5_Mode", 2),
+                 G("Rigs"), P("Scene1_7_Mode", 1), G("Chain"), G("Rigs"), P("Scene1_8_Mode", 1), G("Rigs"), P("SceneDoubleSwitch1", 2),
+                 G("Chain"), G("FootSwitch")],
+        "all": [G("Chain"), G("FootSwitch"), G("Rigs"), G("Rigs"), P("Scene1_2_Mode", 1), G("Rigs"), P("Scene1_5_Mode", 2),
+                G("Rigs"), P("Scene1_7_Mode", 1), G("Chain"), G("Rigs"), P("Scene1_8_Mode", 1), G("Rigs"), P("SceneDoubleSwitch1", 2),
+                G("Rigs"), P("Scene2_2_Mode", 1), G("Chain"), G("Rigs"), P("Scene2_7_Mode", 1), G("Rigs"), P("Scene2_8_Mode", 1),
+                G("Chain"), G("FootSwitch")],
+    }
+    ASK = {
+        "swap": "A3 LEAD ↔ A1 CLEAN 자리 바꾸기 · 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 그대로라 기기에서 바꿈 · 저장해야 기기에 남음",
+        "copy": "A3 LEAD → A1 CLEAN 복사 · 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀 · 이름(스위치 글자)·색·프리셋 불러오기는 그대로 · 저장해야 기기에 남음",
+        "all": "A3 LEAD → 모든 Scene 복사 · 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀 · 이름(스위치 글자)·색·프리셋 불러오기는 그대로 · 저장해야 기기에 남음",
+    }
+    # case: the button pressed in the A3 sheet, the box's kind, its h3 and hint (plan C.4), the end line
+    CASE = {"swap": ("scswap", "1", "swap", "자리 바꾸기 A3 ↔ A1", HS, "자리 바꾸기: 10개 보냄"),
+            "copy": ("sccopy", "1", "copy", "켬·끔 복사 A3 → A1", HC, "복사: 5개 보냄"),
+            "all": ("sccopy", "all", "copy", "켬·끔 복사 A3 → 모든 Scene", HC, "복사: 8개 보냄")}
+
+    # window.confirm in the page: what the sheet shows at the question is kept (window.__cf), the answer is window.__yes;
+    # window.__box() is the same look at any moment
+    ASKS = """() => { const R = %s; window.__yes = true; window.__cf = [];
+      window.__box = function () {
+        const s = R.getElementById('frr-sh'), l = s.querySelectorAll('[data-cpnow]'), b = l[0], f = s.querySelector("[data-a='fire']"), w = s.querySelector('[data-swp]'),
+          h = b && b.querySelector('h3'), p = b && b.querySelector('p.hint'), a = R.activeElement, t = s.getBoundingClientRect().top,
+          pre = (x, y) => !!(x && y && (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING));
+        return {n: l.length, kind: b ? b.getAttribute('data-cpnow') : null, tag: b ? b.tagName + '.' + b.className : null, h3: h ? h.textContent : null,
+          span: !!(h && h.querySelector('span')), hint: p ? p.textContent : null, prev: b && b.previousElementSibling ? b.previousElementSibling.className : null,
+          fire: f ? pre(b, f) : null, swp: w ? pre(b, w) && b.getBoundingClientRect().top < w.getBoundingClientRect().top : null,
+          bot: b ? Math.round(b.getBoundingClientRect().bottom - t) : null, top: Math.round(s.scrollTop),
+          tabs: b ? b.querySelectorAll('a,button,input,select,textarea,[tabindex]').length + (b.hasAttribute('tabindex') ? 1 : 0) : null,
+          focus: !!a && (a === s || s.contains(a)), open: !s.hidden};
+      };
+      window.confirm = function (m) { window.__cf.push(Object.assign({m: m}, window.__box())); return window.__yes; }; }""" % SH
+    # the status line while a batch sends ('보내는 중 · i/N · …'): how many boxes the sheet has at each of its lines
+    WATCH = """() => { const R = %s, st = R.getElementById('frr-st'); window.__mo = [];
+      new MutationObserver(() => { const t = st.textContent; if (t.indexOf('보내는 중') === 0) window.__mo.push([t.split(' · ')[1], R.querySelectorAll('#frr-sh [data-cpnow]').length]); })
+        .observe(st, {childList: true, characterData: true, subtree: true}); }""" % SH
+    # any box anywhere in the remote, at any change (h)
+    EVER = """() => { const R = %s; window.__ever = 0;
+      new MutationObserver(() => { if (R.querySelector('[data-cpnow]')) window.__ever++; }).observe(R, {childList: true, subtree: true, attributes: true}); }""" % SH
+    # the tops of 부르기, 앰프 A/B, the first slot row, 켬·끔 복사, 자리 바꾸기 in the sheet
+    TOPS = """() => { const R = %s, q = s => { const e = R.querySelector('#frr-pn ' + s); return e ? Math.round(e.getBoundingClientRect().top) : null; };
+      return [q("[data-a='fire']"), q('[data-ab]'), q('[data-ss]'), q('[data-copy]'), q('[data-swap]')]; }""" % SH
+
+    def until(page, fn, n=200):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def quiet(page, st, ms=300):
+        for _ in range(40):
+            n = len(st["log"])
+            page.wait_for_timeout(ms)
+            if len(st["log"]) == n:
+                return
+
+    def opened(st, mute=(), cut=()):
+        """the mock; FootSwitch PUTs counted from 1: in mute answered {} with the device keeping its value (w43_swap),
+        in cut not answered at all (the request fails)"""
+        c = {"n": 0}
+
+        def hook(r):
+            q = r.request
+            if q.method == "PUT" and q.url.split("?")[0].endswith("/Evil/Engine/FootSwitch"):
+                c["n"] += 1
+                if c["n"] in cut:
+                    st["log"].append((q.method, "/api/v1/object-properties/Evil/Engine/FootSwitch", q.post_data))
+                    r.abort("failed")
+                    return True
+                if c["n"] in mute:
+                    b = json.loads(q.post_data or "{}")
+                    old = dict((k, st["fs"]["props"][k]) for k in b)
+                    st["_handle"](r)
+                    st["fs"]["props"].update(old)
+                    return True
+            return None
+        ctx = browser.new_context(**KW)
+        mock_dev(ctx, st)
+        ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        page, errs = remote_open(ctx)
+        page.evaluate(ASKS)
+        quiet(page, st)
+        return ctx, page, errs
+
+    def lastl(page):
+        return page.locator("#frr-last").inner_text()
+
+    def sheet(page, st, n=3, sel="[data-a='fire']"):
+        rscene(page, n)
+        page.wait_for_selector("#frr-pn " + sel, timeout=5000)
+        quiet(page, st)
+
+    def ordered(t):
+        return None not in t and t == sorted(t) and len(set(t)) == len(t)
+
+    def short(log):
+        return [(m, p.rsplit("/", 1)[1], b) for m, p, b in log]
+
+    # ================================================================ a) b) c) d) e) and the GUARD, one page per case
+    for key in ("swap", "copy", "all"):
+        a, v, kind, h3, hint, word = CASE[key]
+        st = dev_you()
+        ctx, page, errs = opened(st)
+        sheet(page, st)
+        b0, t0 = page.evaluate("window.__box()"), page.evaluate(TOPS)
+        ok(b0["n"] == 0 and ordered(t0),
+           "W47 scene a) GUARD %s: before a press the A3 sheet has no box and runs 부르기 · 앰프 A/B · first slot row · 켬·끔 복사 · 자리 바꾸기 (%r %r)" % (key, b0["n"], t0))
+        n0 = len(st["log"])
+        page.evaluate(WATCH)
+        page.locator("#frr-pn [data-a='%s'][data-v='%s']" % (a, v)).click()
+        until(page, lambda: word in lastl(page), 300)
+        quiet(page, st)
+        page.wait_for_timeout(300)
+        quiet(page, st)
+        cf, mo, b1, t1, line = page.evaluate("window.__cf"), page.evaluate("window.__mo"), page.evaluate("window.__box()"), page.evaluate(TOPS), lastl(page)
+        got = short(st["log"][n0:])
+        ok(got == REQ[key],
+           "W47 scene GUARD %s: the requests from the press equal e6a5c5c's (%d, %d PUT; got %d, %d PUT; first difference %r)"
+           % (key, len(REQ[key]), len([x for x in REQ[key] if x[0] == "PUT"]), len(got), len([x for x in got if x[0] == "PUT"]),
+              next(([i, x, y] for i, (x, y) in enumerate(zip(got + [None] * 40, REQ[key] + [None] * 40)) if x != y), None)))
+        ok(not [x for x in got if x[0] == "POST"] and [c["m"] for c in cf] == [ASK[key]],
+           "W47 scene GUARD %s: no POST, one question with e6a5c5c's text (%r)" % (key, [c["m"] for c in cf]))
+        c = cf[0] if cf else {}
+        seen.extend([c.get("h3") or "", c.get("hint") or ""])
+        part = "b)" if key == "swap" else "d)"
+        ok(c.get("n") == 1 and c.get("kind") == kind and c.get("tag") == "DIV.sec" and c.get("prev") == "bh" and c.get("fire") is True and c.get("span"),
+           "W47 scene %s %s: at the question one box [data-cpnow=%s], a div.sec right after the head, before 부르기 (%r)" % (part, key, kind, dict((k, c.get(k)) for k in ("n", "kind", "tag", "prev", "fire", "span"))))
+        ok(c.get("h3") == h3 and c.get("hint") == hint,
+           "W47 scene %s %s: the box says %r and the scope as plan C.4 (%r, %r)" % (part, key, h3, c.get("h3"), c.get("hint")))
+        ok(c.get("top") == 0 and c.get("bot") is not None and 0 < c["bot"] <= 200,
+           "W47 scene %s %s: at the question the sheet is at its top and the box ends within 200 px of the sheet's top (scrollTop %r, bottom %r)" % (part, key, c.get("top"), c.get("bot")))
+        ok(c.get("tabs") == 0 and c.get("focus") is True,
+           "W47 scene e) %s: no button, link or tabindex in the box, the focus in the sheet at the question (%r, %r)" % (key, c.get("tabs"), c.get("focus")))
+        ok(len(mo) >= len([x for x in REQ[key] if x[0] == "PUT"]) and all(x[1] == 1 for x in mo),
+           "W47 scene c) %s: at every '보내는 중' line the box is there (%r)" % (key, mo))
+        ok(word in line and b1["n"] == 0 and b1["top"] == 0 and b1["open"] and ordered(t1),
+           "W47 scene c) %s: after the end line (%r) no box, the sheet at its top, the order as before (%r, %r, %r)" % (key, line[:60], b1["n"], b1["top"], t1))
+        ok(b1["focus"] is True, "W47 scene e) %s: after the run the focus is still in the sheet (%r)" % (key, b1["focus"]))
+        ok(not errs, "W47 scene %s no page errors: %s" % (key, errs[:3]))
+        ctx.close()
+
+    # ================================================================ f) 취소
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    sheet(page, st)
+    page.evaluate("() => { window.__yes = false; }")
+    b = page.locator("#frr-pn [data-a='scswap'][data-v='1']")
+    b.scroll_into_view_if_needed()
+    page.wait_for_timeout(150)
+    y0 = page.evaluate("() => Math.round(%s.getElementById('frr-sh').scrollTop)" % SH)
+    n0 = len(st["log"])
+    b.click()
+    until(page, lambda: page.evaluate("window.__cf.length"), 60)
+    quiet(page, st)
+    cf, b1 = page.evaluate("window.__cf"), page.evaluate("window.__box()")
+    c = cf[0] if cf else {}
+    ok(len(st["log"]) == n0 and [x["m"] for x in cf] == [ASK["swap"]],
+       "W47 scene GUARD 취소: the question as e6a5c5c asks it, no request (%r)" % short(st["log"][n0:]))
+    ok(c.get("n") == 1 and c.get("kind") == "swap" and c.get("top") == 0,
+       "W47 scene f) at the question of a press scrolled down to 자리 바꾸기 the box shows and the sheet is at its top (%r, scrollTop %r, before %r)" % (c.get("kind"), c.get("top"), y0))
+    ok(y0 > 0 and b1["n"] == 0 and b1["top"] == y0 and b1["focus"] is True,
+       "W47 scene f) 취소: no box, the sheet back where it was at the press, the focus in it (%r, %r, %r)" % (b1["n"], b1["top"], y0))
+    ok(not errs, "W47 scene f) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ g) a stopped swap
+    # g1) the second FootSwitch PUT not taken (read back different: kept as a stop is, SW.pend); g2) the third fails
+    for name, how, word in (("read back different", {"mute": (2,)}, "맞음"), ("a PUT failed", {"cut": (3,)}, "멈춤")):
+        st = dev_you()
+        ctx, page, errs = opened(st, **how)
+        sheet(page, st)
+        page.locator("#frr-pn [data-a='scswap'][data-v='1']").click()
+        until(page, lambda: "자리 바꾸기: " in lastl(page) and word in lastl(page), 300)
+        quiet(page, st)
+        page.wait_for_selector("#frr-pn [data-swp]", timeout=5000)
+        quiet(page, st)
+        b1 = page.evaluate("window.__box()")
+        t = page.evaluate("() => { const R = %s, q = s => { const e = R.querySelector('#frr-pn ' + s); return e ? Math.round(e.getBoundingClientRect().top) : null; }; return [q('[data-swp]'), q('[data-ss]')]; }" % SH)
+        ok(b1["n"] == 0 and None not in t and t[0] < t[1],
+           "W47 scene g) a stopped swap (%s, %r): after the stop no box, the stopped swap's box above the slot rows (%r, tops %r)" % (name, lastl(page)[:70], b1["n"], t))
+        if name == "read back different":
+            page.evaluate("() => { window.__yes = false; window.__cf = []; }")
+            n0 = len(st["log"])
+            page.locator("#frr-pn [data-a='sccopy'][data-v='1']").click()
+            until(page, lambda: page.evaluate("window.__cf.length"), 60)
+            quiet(page, st)
+            cf, b2 = page.evaluate("window.__cf"), page.evaluate("window.__box()")
+            c = cf[0] if cf else {}
+            ok(c.get("kind") == "copy" and c.get("h3") == "켬·끔 복사 A3 → A1" and c.get("swp") is True and c.get("top") == 0,
+               "W47 scene g) a copy pressed then: its box above the stopped swap's box, the sheet at its top (%r)" % dict((k, c.get(k)) for k in ("kind", "h3", "swp", "top")))
+            ok(len(st["log"]) == n0 and b2["n"] == 0 and page.locator("#frr-pn [data-swp]").count() == 1,
+               "W47 scene g) that copy answered 취소: no request, no box, the stopped swap's box stays (%r)" % short(st["log"][n0:]))
+        ok(not errs, "W47 scene g) %s no page errors: %s" % (name, errs[:3]))
+        ctx.close()
+
+    # ================================================================ h) the grid: 모든 Scene on a row, then one cell
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    page.evaluate(EVER)
+    sc = page.locator("#frr [data-a='scope'][data-v='all']")
+    if sc.count():
+        sc.click()
+        page.wait_for_timeout(80)
+    n0 = len(st["log"])
+    page.locator("#frr [data-cell='1:8']").click()
+    until(page, lambda: "맞음" in lastl(page), 300)
+    quiet(page, st)
+    p1 = [x for x in st["log"][n0:] if x[0] == "PUT"]
+    sc = page.locator("#frr [data-a='scope'][data-v='one']")
+    if sc.count():
+        sc.click()
+        page.wait_for_timeout(80)
+    n0 = len(st["log"])
+    page.locator("#frr [data-cell='2:4']").click()
+    until(page, lambda: [x for x in st["log"][n0:] if x[0] == "PUT"], 100)
+    quiet(page, st)
+    p2 = [x for x in st["log"][n0:] if x[0] == "PUT"]
+    ever = page.evaluate("window.__ever")
+    ok(len(p1) == 2 and len(p2) == 1 and ever == 0,
+       "W47 scene h) 모든 Scene on the grid's row (%d PUT) and one cell (%d PUT): never a box (%r)" % (len(p1), len(p2), ever))
+    ok(not errs, "W47 scene h) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ i) a song rig (읽기만) and a two-state Scene
+    for name, st, n in (("the song rig YOU", dev_you("YOU"), 3), ("two-state A2", dev_you(two=(2,)), 2)):
+        ctx, page, errs = opened(st)
+        sheet(page, st, n, ".bh")
+        k = page.evaluate("() => %s.querySelectorAll(\"#frr-pn [data-a='sccopy'], #frr-pn [data-a='scswap']\").length" % SH)
+        b1 = page.evaluate("window.__box()")
+        ok(k == 0 and b1["n"] == 0 and b1["open"], "W47 scene i) %s: no copy or swap button, no box (%r, %r)" % (name, k, b1["n"]))
+        ok(not errs, "W47 scene i) %s no page errors: %s" % (name, errs[:3]))
+        ctx.close()
+
+    # ================================================================ j) the words
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(len([x for x in seen if x]) == 6 and not bad, "W47 scene j) the box texts: no banned word or em dash (%r)" % bad[:3])
+
+
 REMOTE_URL = "http://headrushflexprime.local/api/v1"
 
 
@@ -22476,6 +22753,7 @@ def main():
             w46_gain(browser, kw)
             w46_wide(browser, kw)
             w46_sheet(browser, kw)
+            w47_scene(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             # v0.27.2 (GPT review v0.9.0): a context a test left open stops routing before the browser closes, so no
