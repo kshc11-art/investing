@@ -13194,6 +13194,30 @@ def w46_dup(browser, kw):
     ok(not errs, "W46 dup r) page errors: %s" % errs[:3])
     ctx.close()
 
+    # r2) final review: the copy's On PUT went out, its read-back failed and slot 9 then reads empty: not '바뀐 것 없음', the
+    # first 저장 stops
+    def on_then_gone(st):
+        c = {"on": False}
+
+        def hook(route, method, path, body):
+            if method == "PUT" and path == G2 and json.loads(body or "{}") == {"On": False}:
+                c["on"] = True
+                return False
+            if c["on"] and method == "GET" and path == G2:
+                st["chain"][8] = 0
+                return answer(st, route, method, path, body, 500, '{"desc":"x"}')
+            return False
+        return hook
+    st = state()
+    ctx, page, errs, n0, line = run_h(st, on_then_gone)
+    p = puts(st, n0)
+    pp1, s1 = save(page, st)
+    ok(p == [{"ModuleType9": GEQ}, {"On": False}] and line.startswith("하나 더 멈춤") and "바뀐 것 없음" not in line and "새 블록 끔" in line and not pp1,
+       "W46 dup r2) final review: On sent, its read-back failed, slot 9 empty: the line says what went out (%r, %r), first 저장 POST 0 (%r)"
+       % (p, line[:300], s1[:160]))
+    ok(not errs, "W46 dup r2) page errors: %s" % errs[:3])
+    ctx.close()
+
     # s) a fourth one-state scene set on the unit at the first Scene PUT (the original 그대로 there): stop before the next key
     def scene4(s):
         f = s["fs"]["props"]
@@ -14663,9 +14687,13 @@ def w46_ins(browser, kw):
     b2 = btns(page)
     ok("확인 필요" in t and "9번 칸을 못 읽음 · 다시 읽기" in t and b2 == [0, 0] and not [x for x in st["log"][n0:] if x[0] in ("PUT", "POST")],
        "W46 ins h2) slot 9 not in the chain answer: the mark says 9번 칸을 못 읽음 · 다시 읽기, no button (%r, %r), no write" % (t[:200], b2))
+    # v0.27.2 final review: a mark that cannot be read promises no second press (layGate could never let it go)
     p, l, q = save(page, st)
-    ok(not p and l.startswith("저장 안 함 · 사이에 넣기의 9번 칸을 못 읽음 · 다시 읽기 · 이대로 저장하려면 저장 한 번 더"),
-       "W46 ins h2) the first 저장 stops on it (%r, %r)" % (p, l[:160]))
+    ok(not p and l.startswith("저장 안 함 · 사이에 넣기의 9번 칸을 못 읽음 · 다시 읽기") and "저장 한 번 더" not in l,
+       "W46 ins h2) the first 저장 stops on it, no second-press promise (%r, %r)" % (p, l[:160]))
+    p, l, q = save(page, st)
+    ok(not p and not q and l.startswith("저장 안 함 · 사이에 넣기의 9번 칸을 못 읽음 · 다시 읽기"),
+       "W46 ins h2) final review: the second 저장 stops the same way and asks nothing (%r, %r, %r)" % (p, q, l[:160]))
     st["hook"] = None
     rclose(page, "[data-a='reload']")
     until(page, lambda: btns(page) == [1, 1], 120)
@@ -20073,6 +20101,10 @@ def w46_find(browser, kw):
         ok(r[:1] and r[0][2] == want and "음량" not in head() and not need(r), "W46F '%s' is not read as 음량 (%r, %r)" % (q, head(), [x[:3] for x in r[:2]]))
     # final review: a unit word plus a connection word about cables, USB, Bluetooth, the amp, MIDI or an FRFR is not the
     # remote: neither the 리모컨 task nor P-19 opens the list
+    # v0.27.2 final review: 복사본 is the remote's word for the TST copy; a rig copy is not 같은 블록 하나 더
+    for q in ("tst 복사본 블록 편집", "복사본에서 블록 바꾸기", "블록 복사본 저장", "rig 복사 후 블록 추가"):
+        r = rows(q)
+        ok(not any("같은 블록 하나 더" in x[1] for x in r[:1]), "W46F '%s' does not open with 같은 블록 하나 더 (%r)" % (q, [x[:3] for x in r[:2]]))
     for q in ("기기 USB 연결", "기기 앰프 연결", "기기 블루투스 연결", "헤드러시 앰프 연결", "헤드러시 FRFR 연결", "기기 케이블 연결", "기기 MIDI 연결",
               "THR Remote 설치", "thr 리모컨 설치"):
         r = rows(q)

@@ -5714,7 +5714,9 @@
       // ('이펙터 복제' found nothing, '블록 하나 더' a check item)
       rem: ['리모컨', '리모콘', 'remote'], ins: ['설치', 'install', '깔기', '깔아'], blk: ['이펙터', '이펙트', '블록', 'effect', 'block'],
       // v0.27.2 (GPT review v0.9.0 S9): '블록 복사' too (here only: the ordinary search does not read 복사 as 복제)
-      dup: ['복제', '복사', '하나 더', 'duplicate'] },
+      dup: ['복제', '복사', '하나 더', 'duplicate'],
+      // v0.27.2 final review: 복사본 is the remote's TST copy of a rig, and a rig or TST copy is not 같은 블록 하나 더 ('!cpy')
+      cpy: ['복사본', 'rig', 'tst'] },
     rows: [
       [[['scn', 'vol'], ['ab', 'vol'], ['snd', 'vol']], ['음량 맞추기 · 최근 곡 ', 'Scene별 음량 목표와 실측 · 매뉴얼의 설계값', 'level'], '#diag--trouble--P-05'],
       [[['ped', 'vol'], ['ped', 'jmp']], ['페달·음량 · 최근 곡 ', '페달 배정과 범위 · 매뉴얼의 설계값', 'pedal']],
@@ -5722,7 +5724,7 @@
       [[['ab2', 'swp'], ['scn', 'swp']], ['리모컨 · Scene 자리 바꾸기', 'TST 복사본의 Scene 창 · 자리 바꾸기', '#remote']],
       // final review: 'THR Remote 설치' is the amp's app ('thr' is a hardware word)
       [[['rem', 'ins', '!hw']], '#remote'],
-      [[['blk', 'dup']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 확인 전 기능 스위치를 켠 뒤', '#remote']]
+      [[['blk', 'dup', '!cpy']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 확인 전 기능 스위치를 켠 뒤', '#remote']]
     ]
   };
   function sNeed(terms, nq) {
