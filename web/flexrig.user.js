@@ -2,7 +2,7 @@
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
 // @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; edits only on a TST- copy; scene recall and rig loading on any rig)
-// @version     0.27.1
+// @version     0.27.2
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
 // @run-at      document-end
@@ -19,7 +19,7 @@
    on the next open and never sent by itself (holdBack). */
 (function () {
   'use strict';
-  var RV = '0.27.1';
+  var RV = '0.27.2';
   var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","PostGain":"블록 출력 이득","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","PreGain":"블록 입력 이득","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","SltEQOn":"블록 EQ 켜기","SltMix":"Block Mix: 블록 안 원음·처리음 비율","SltPhase":"위상 뒤집기","SltPhaseR":"R쪽 위상 뒤집기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
   var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
   if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
@@ -1760,12 +1760,38 @@
     relock();
     load(what + ' 저장 보냄 · 기기의 Rig가 바뀜 · 확인 못 함');
   }
+  // v0.27.2 (GPT review v0.9.0 I9, plan v0.27.2 ruling 4): the rig read 저장 and 새 이름으로 저장 wait on after the
+  // values settle. lay: the slots on the screen when the question was asked while a 사이에 넣기 mark stands (GUARD.lay,
+  // [T9]; null without one): the chain and the rig are read again and every slot must be as then (both empty, the same
+  // block, or the same block the remote cannot name); else nothing is sent, the screen counts as not read (다시 읽기)
+  // and the mark stops the next press once more (lay.bad). Without a mark: gate, as before. Reads only
+  function layGate(k, lay, off0) {
+    if (S.off !== off0) throw offErr();
+    if (!lay) return gate();
+    return fresh(k.loadedName, false).then(function (f) {
+      var i, a, b;
+      for (i = 0; i < lay.sl.length; i++) {
+        a = lay.sl[i];
+        b = f.sl[i];
+        if ((a.empty && b && b.empty) || sameBlk(a, b) || (a.unknown && b && b.unknown && a.name !== '?' && a.name === b.name)) continue;
+        lay.bad();
+        cut();
+        S.stale = true;
+        S.gateAt = 0;
+        relock();
+        throw sayErr('저장 안 함 · ' + (i + 1) + '번 칸' + (!b || (b.unknown && b.name === '?') ? '을 못 읽음 · 물음 때 배치를 확인 못 함'
+          : '이 물음 때와 다름 (지금 ' + (b.empty ? '빈 칸' : b.unknown ? '블록 ' + b.name : b.name) + ')') + ' · 다시 읽기');
+      }
+    });
+  }
   // on a TST rig: make a new TST rig from the values now (values first, then saveRigAs); the open rig is not written. A
   // value not confirmed stops it as it stops 저장 (R11), before the name is asked
   function saveAs() {
-    var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), t, v, sent = false, u, off0;
+    var r = S.rigs || {}, fk = rigKey(r), from = r.loadedName, list = rigList(r), t, v, sent = false, u, off0, lay;
     if (S.busy || !canDo('saveas')) return;
     if ((u = ucStop() || guardStop())) return status(u);
+    // v0.27.2 (I9) the layout the question is about (a 사이에 넣기 mark; null without one)
+    lay = GUARD.lay ? GUARD.lay() : null;
     t = window.prompt('새 이름 (TST- 뒤 영문·숫자 20자까지) · 지금 값으로 새 TST Rig를 만듦' + ucKeep() + guardKeep(), tstName(String(from).replace(/^(TST-.+?)-\d{1,2}$/, '$1'), list) || '');
     if (t === null) return;
     v = nameOf(t, list);
@@ -1775,7 +1801,7 @@
     status('새 이름으로 저장 중 · 보내는 값부터');
     off0 = S.off;
     // v0.27.1 final review: 리모컨 닫기 while the values still on the way are settling: gate takes S.off only after them
-    settled(10000, S.wf).then(function () { if (S.off !== off0) throw offErr(); return gate(); }).then(function () {
+    settled(10000, S.wf).then(function () { return layGate(fk, lay, off0); }).then(function () {
       var x;
       if (!sameRig(S.rigs, fk)) { x = new Error('other'); x.status = -1; throw x; }
       if (!(x = rigList(S.rigs))) { x = new Error('Rig 목록을 못 읽어 저장 막음'); x.status = -1; x.say = true; throw x; }
@@ -1821,15 +1847,17 @@
   // the press (ucStop) before it asks; the values the user saw are named in the confirm. v0.25.1 (S08): an answer whose
   // dirty is neither true nor false is the request sent, result not known: what waits on a save is left as it is
   function save() {
-    var k = rigKey(S.rigs), name = k.loadedName, sent = false, u, off0;
+    var k = rigKey(S.rigs), name = k.loadedName, sent = false, u, off0, lay;
     if (S.busy || !canDo('save')) return;
     if ((u = ucStop() || guardStop())) return status(u);
+    // v0.27.2 (I9) the layout the question is about (a 사이에 넣기 mark; null without one)
+    lay = GUARD.lay ? GUARD.lay() : null;
     if (!window.confirm("지금 Rig '" + name + "'를 기기에 저장" + ucKeep() + guardKeep())) return;
     S.busy = true;
     status('저장 중 · 보내는 값부터');
     off0 = S.off;
     // v0.27.1 final review: 리모컨 닫기 while the values still on the way are settling: gate takes S.off only after them
-    settled(10000, S.wf).then(function () { if (S.off !== off0) throw offErr(); return gate(); }).then(function () {
+    settled(10000, S.wf).then(function () { return layGate(k, lay, off0); }).then(function () {
       // a read during the wait may show another TST rig, or another rig of the same name: save only the one confirmed
       if (!sameRig(S.rigs, k)) { var x = new Error('other'); x.status = -1; throw x; }
       return api.call('/Evil/API/Rigs', 'saveRig', []);
@@ -3778,12 +3806,20 @@
         // the question may have stayed open while the device changed: the list once more; the rig now the same, the
         // target once in it (by id: at the same place with the same id)
         return rigNow(S.ld).then(function (r2) {
-          var l2, j, n2 = 0, at2 = -1;
+          var l2, j, n2 = 0, at2 = -1, own = false;
           if (S.off !== off0) { S.busy = false; return; }
           S.rigs = r2 = r2 || {};
           l2 = rigLists(r2);
           for (j = 0; l2 && j < l2.names.length; j++) if (l2.names[j] === name) { n2++; at2 = j; }
           if (sameRig(r2, k) && sameRig(r2, r) && n2 === 1 && (form !== 'id' || at2 === at) && (tid === null || (l2.ids && String(l2.ids[at2]) === String(tid)))) {
+            // v0.27.2 (GPT review v0.9.0 R9, plan v0.27.2 ruling 5) a press that uses the ids: the rig now still has a
+            // loadedID and, where its name is in the list, a row with its name and that id (as the first read's check)
+            for (j = 0; ids && l2.ids && j < l2.names.length; j++) own = own || (l2.names[j] === r.loadedName && String(l2.ids[j]) === String(r.loadedID));
+            if (ids && (r2.loadedID == null || r2.loadedID === '' || (cur.length && !own))) {
+              S.busy = false;
+              load('물음 사이에 Rig 목록이 바뀜 (지금 Rig의 ID가 목록과 다름) · 불러오기 안 보냄 · 다시 읽음');
+              return;
+            }
             // v0.27.1b (R) a press that uses the ids: every id once in this list too
             if (!ids || !ldDouble(l2.ids)) return go();
             S.busy = false;
@@ -4601,7 +4637,9 @@
   // reads (gpSlot): empty (as before), another block (확인 필요: 이대로 두기 only; 저장 stops once and the next asks
   // naming the block read) and not read (확인 필요, 다시 읽기); ref keeps the screen as compared after the move, and 빈 칸에
   // 다시 넣기 waits (no chain PUT) while the switch is off or a slot is not as then, on the screen (the reason instead of the
-  // button) and in the read right before the PUT (with the Routing and slot j empty)
+  // button) and in the read right before the PUT (with the Routing and slot j empty). v0.27.2 (GPT review v0.9.0 I9, plan
+  // v0.27.2 ruling 4): while the mark stands 저장 and 새 이름으로 저장 keep the slots their question was about (GUARD.lay)
+  // and send nothing unless a chain read after it shows every slot as then (core layGate)
   var IN = { k: -1, dir: '', q: '', h: {}, li: false, left: null };
   // the mark of the rig on screen until slot j reads the block asked for (null: none); slot j read with that block on
   // that rig, in a read that worked, clears it, nothing else does on a read. Reads only
@@ -4916,8 +4954,10 @@
       if (!l) return '';
       g = gpSlot(l);
       w = g.st === 'other' ? '저장 안 함 · 사이에 넣기에서 ' + l.j + '번 칸에 ' + l.t + ' 대신 ' + g.x + ' 읽음 · 편집 탭에서 지금 배치 확인 뒤 이대로 두기 · 이대로 저장하려면 저장 한 번 더'
-        : g.st === 'unread' ? '저장 안 함 · 사이에 넣기의 ' + l.j + '번 칸을 못 읽음 · 다시 읽기 · 이대로 저장하려면 저장 한 번 더'
+        : g.st === 'unread' ? '저장 안 함 · 사이에 넣기의 ' + l.j + '번 칸을 못 읽음 · 다시 읽기'
           : '저장 안 함 · 사이에 넣기에서 새 블록이 안 들어감: ' + l.j + '번 칸 비어 있음 (' + l.t + ') · 편집 탭에서 다시 넣기 또는 이대로 두기 · 이대로 저장하려면 저장 한 번 더';
+      // v0.27.2 final review: a slot not read stops every press (layGate cannot let it go), so no second press is offered
+      if (g.st === 'unread') return w;
       if (l.seen === w) return '';
       l.seen = w;
       return w;
@@ -4927,7 +4967,7 @@
     return function () {
       var l = gapLeft(), g = l ? gpSlot(l) : null;
       return (f ? f() : '') + (!l ? '' : g.st === 'other' ? ' · 사이에 넣기의 ' + l.j + '번 칸을 읽은 대로 저장 (' + l.t + ' 대신 ' + g.x + ')'
-        : g.st === 'unread' ? ' · 사이에 넣기의 ' + l.j + '번 칸을 못 읽은 채 저장' : ' · 사이에 넣기의 새 블록 없이 저장 (' + l.j + '번 칸 빈 칸)');
+        : g.st === 'unread' ? '' : ' · 사이에 넣기의 새 블록 없이 저장 (' + l.j + '번 칸 빈 칸)');
     };
   })(GUARD.keep);
   // the record of the page (holdNow): the next page and Rig 불러오기 (the Rig tab and 연주) see the mark (a fixed note per
@@ -4946,6 +4986,13 @@
       return r;
     };
   })(GUARD.done);
+  // v0.27.2 (I9): 저장 and 새 이름으로 저장, right before their question while the mark stands: the slots on the screen
+  // (layGate compares a chain read after the question with them) and bad(), called when they differ: the mark stops the
+  // next press once more, in the words of slot j as read then. null: no mark. Reads only
+  GUARD.lay = function () {
+    var l = gapLeft();
+    return l ? { sl: S.slots.slice(), bad: function () { l.seen = ''; } } : null;
+  };
   // ---- [T9] end
   // ·
   // ·
@@ -5123,7 +5170,8 @@
     O = pick ? { type: typ, name: s.name, at: n, keys: [], v: {}, meta: {}, st: {} } : null;
     if (O) O.st[pick] = 2;
     // id: how the two blocks were told apart after the chain PUT ('fs' the unit's scene names, 'val' their values, 'same' not)
-    m = { name: name, rk: rigKey(S.rigs), off: S.off, lost: drop(), step: '읽기', sent: false, ing: '하나 더 넣는 중', op: null, n: n, typ: typ, N: N, O: O, off1: false, v0: false, v1: false, s1: false, id: '', pick: pick, chg: false };
+    // v0.27.2 (GPT review v0.9.0 C9): sk, the scene keys the unit took (dpKey; a key already right is not counted)
+    m = { name: name, rk: rigKey(S.rigs), off: S.off, lost: drop(), step: '읽기', sent: false, ing: '하나 더 넣는 중', op: null, n: n, typ: typ, N: N, O: O, off1: false, v0: false, v1: false, s1: false, id: '', pick: pick, chg: false, sk: 0 };
     // the copy read back as 값 대조 compares it ('' as sent); a difference read is kept as changed on the unit (m.chg)
     // final review: after the copy went 켬 in the scene picked (the scene now by default) a unit may show that state in
     // its On (H-43), so the recheck before the original goes 끔 leaves On out (noOn)
@@ -5210,7 +5258,8 @@
       m.step = '새 블록 끔';
       mvSay(m);
       mvPin(m);
-      return gate(false, m.rk).then(function () { return track(api.put(cp.path, { On: false })); });
+      // v0.27.2 final review: from here the On PUT counts as sent (m.on0), confirmed or not
+      return gate(false, m.rk).then(function () { m.on0 = true; return track(api.put(cp.path, { On: false })); });
     }).then(function () {
       // v0.27.1 (C3): each step is read back before the next write
       m.step = '새 블록 끔 확인';
@@ -5277,9 +5326,10 @@
       S.job = '';
       MV.diff = ok ? null : { rig: m.rk, words: bad, seen: false, blks: O ? [N, O] : [N] };
       status();
+      // v0.27.2 (C9, plan v0.27.2 ruling 3): a last compare that differs holds the first 저장 (MV.diff), and the line says so
       say('하나 더 넣음: ' + typ + ' ' + n + '번 → ' + (n + 1) + '번 칸 (' + typ + ' 2) · ' + line + (pick ? ' · ' + sceneOf(pick) + '에서 새 블록 켬, 원래 블록 끔' : ' · 새 블록은 꺼 둠') +
         (m.id === 'same' ? ' · 두 블록 값이 같아 이름으로 구분 못 함 · 새 블록 값을 바꾼 뒤 소리로 확인' : '') +
-        ' · 토글 스위치·페달 배정은 원래 블록만 가리킴 · 기기에 남기려면 저장' + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
+        ' · 토글 스위치·페달 배정은 원래 블록만 가리킴' + (ok ? ' · 기기에 남기려면 저장' : ' · 대조 안 된 것이 있어 첫 저장은 멈춤 · 다시 읽기로 대조') + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
     }, function (e) { dupStop(m, e); });
   }
   function dpOn(meta) { return !!(meta && meta.On && kind(meta.On) === 'bool' && meta.On.readOnly !== true); }
@@ -5320,13 +5370,21 @@
   }
   // v0.27.1 (C3): one scene key as [T3]'s sceneKey sends it (after the chain, the FootSwitch and the rig are read again,
   // the scene one-state and the slot holding that block; a key already right is not sent), with one more check on that
-  // read: check(f, c) '' or the words that stop it
+  // read: check(f, c) '' or the words that stop it. v0.27.2 (GPT review v0.9.0 C9, plan v0.27.2 ruling 1): on that read
+  // both slots hold the two blocks (slot n the original by its name, n+1 '<type> 2', two of the type in the chain) and
+  // the one-state scenes are the ones the run started with (the keys of m.N.st); the checks before are all kept
   function dpKey(m, sc, slot, typ, v, check) {
     var name = m.name;
     return Promise.resolve().then(function () { mvPin(m); return fresh(name, true); }).then(function (f) {
-      var c = scenesOf(f.fs, f.sl), x = c && sceneBy(sc, c), s = f.sl[slot - 1], body = {}, k, w;
+      var c = scenesOf(f.fs, f.sl), x = c && sceneBy(sc, c), s = f.sl[slot - 1], a = f.sl[m.n - 1], b = f.sl[m.n], one, same, body = {}, i, k, w;
       if (!c || !c.ok || !x || x.two || !s || s.empty || s.type !== typ) throw mvErr('slot');
+      if (!a || a.empty || a.unknown || a.type !== typ || a.name !== typ || !b || b.empty || b.unknown || b.type !== typ || b.name !== typ + ' 2' ||
+          dpCount(typ, f.sl) !== 2) throw mvErr('slot');
       if ((w = check(f, c))) throw sayErr(w);
+      one = dpOne(c);
+      same = one.length === Object.keys(m.N.st).length;
+      for (i = 0; same && i < one.length; i++) same = m.N.st.hasOwnProperty(one[i].n);
+      if (!same) throw sayErr('Scene 구성이 시작할 때와 다름');
       // v0.27.1b (C) the Routing of this read
       if (f.routing !== 'S') throw sayErr(dpRt(f.routing));
       keep(f.sl);
@@ -5335,7 +5393,7 @@
       k = 'Scene' + sc + '_' + (slot - 1 + c.base) + '_Mode';
       if (f.fs[k] === v) return;
       body[k] = v;
-      return track(api.fs(body)).then(function () { S.sdirty = name; });
+      return track(api.fs(body)).then(function () { S.sdirty = name; m.sk++; });
     });
   }
   // a step failed: nothing more is sent; the screen is read again unless the rig changed (as mvStop); the line says the
@@ -5347,7 +5405,7 @@
     S.busy = false;
     S.job = '';
     (moved ? S.lp || Promise.resolve(false) : load()).then(function (ok) {
-      var read = ok === true, here = sameRig(S.rigs, m.rk), b = S.slots[n], now = S.rigs && S.rigs.loadedName, rn = m.rk.loadedName, t, x;
+      var read = ok === true, here = sameRig(S.rigs, m.rk), b = S.slots[n], now = S.rigs && S.rigs.loadedName, rn = m.rk.loadedName, t, x, l;
       if (!here && typeof now === 'string') why = '기기의 Rig가 바뀜 (지금 ' + (now || '이름 없음') + (now === rn ? ', ID 다름' : '') + ')';
       // a reason T3 words for a move: said once, the line starts with it
       t = (m.sent ? '하나 더 멈춤' : '하나 더 넣지 않음') + ': ' + step + ' · ' + dpWord(why).replace(/ · 하나 더 넣지 않음(?= · |$)/g, '');
@@ -5361,6 +5419,21 @@
         x = read && m.pick ? dpBoth({ n: n, typ: m.typ, pick: m.pick }) : '';
         if (x) t += ' · ' + x;
         MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ')' + (x ? ' · ' + x : ''), seen: false, blks: m.O ? [N, m.O] : [N], dp: m.pick ? { n: n, typ: m.typ, pick: m.pick } : null };
+      } else if (here && N.sent && !(b && b.empty)) {
+        // v0.27.2 (GPT review v0.9.0 C9, plan v0.27.2 ruling 2): another block in slot n+1, or the slot not read: named as
+        // read, and the first 저장 stops on it
+        x = !b || (b.unknown && b.name === '?') ? (n + 1) + '번 칸을 못 읽음' : (n + 1) + '번 칸에 ' + m.typ + ' 대신 ' + (b.unknown ? '블록 ' + b.name : b.name) + ' 읽음';
+        t += ' · ' + x + ' · 체인 보기에서 지금 배치 확인 뒤 저장';
+        MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ') · ' + x, seen: false, blks: [N] };
+      } else if (here && N.sent && (m.off1 || m.on0)) {
+        // v0.27.2 (C9): slot n+1 empty after writes went out past the chain PUT: what was sent, what was not, the slot as
+        // read; never 바뀐 것 없음, and the first 저장 stops on it
+        l = ['체인 쓰기', m.off1 ? '새 블록 끔' : '새 블록 끔 (확인 못 함)'];
+        if (m.v1 || m.v0) l.push(m.v1 ? '값 복사' : '값 일부');
+        if (m.sk > 0) l.push('Scene 상태 ' + m.sk + '개');
+        x = (n + 1) + '번 칸의 새 블록이 지금 안 읽힘 (빈 칸) · 보낸 것: ' + l.join(', ') + (m.pick && !m.s1 ? ' · 안 보낸 것: ' + sceneOf(m.pick) + ' 원래 블록 끔' : '');
+        t += ' · ' + x + ' · 체인 보기와 Scene 표 확인 뒤 저장';
+        MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ') · ' + x, seen: false, blks: m.O ? [N, m.O] : [N] };
       } else if (!here && N.sent) t += ' · ' + rn + '의 ' + (n + 1) + '번 칸에 새 블록이 남았을 수 있음 · 저장 전이라 기기에서 ' + rn + ' Rig를 다시 부르면 처음 상태';
       else t += ' · 바뀐 것 없음';
       status();

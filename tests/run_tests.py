@@ -541,6 +541,9 @@ def main():
     import hashlib
     page = os.path.join(ROOT, "web", "index.html")
     log("- web/index.html sha256: %s (%d bytes)" % (hashlib.sha256(open(page, "rb").read()).hexdigest(), os.path.getsize(page)))
+    # v0.27.2 (GPT review v0.9.0): the remote is not in index.html, so its file gets a hash line of its own
+    us = os.path.join(ROOT, "web", "flexrig.user.js")
+    log("- web/flexrig.user.js sha256: %s (%d bytes)" % (hashlib.sha256(open(us, "rb").read()).hexdigest(), os.path.getsize(us)))
     log("- sources sha256: %s (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)" % source_hash())
     try:
         head = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
