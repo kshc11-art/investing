@@ -21722,6 +21722,14 @@ def main():
             w46_sheet(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
+            # v0.27.2 (GPT review v0.9.0): a context a test left open stops routing before the browser closes, so no
+            # route handler is left pending ('Task was destroyed but it is pending' at the end of the run)
+            for c in list(browser.contexts):
+                try:
+                    c.unroute_all(behavior="ignoreErrors")
+                    c.close()
+                except Exception:
+                    pass
             browser.close()
     # a run where no browser started, or nothing was checked, is not a pass
     if not ran:
