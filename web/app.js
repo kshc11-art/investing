@@ -5661,7 +5661,13 @@
   var SSYN = [['무음', '출력 없', 'no sound', '소리가 안 남'], ['와미', 'wham', 'whammy'], ['오토스웰', 'autoswell', 'auto swell', '볼륨 스웰', 'volume swell'], ['톤랩', 'tone lab', '톤 랩'],
     ['튜너', 'tuner'], ['딜레이', 'delay'], ['리버브', 'reverb'], ['코러스', 'chorus'], ['컴프', 'compressor', '컴프레서'], ['노이즈 게이트', 'noise gate', '게이트'], ['드라이브', 'drive', 'overdrive'],
     ['페달', 'expression'], ['캐비닛', 'cabinet'], ['잡음', '노이즈', 'noise'], ['끊김', '끊겨', '끊어'], ['뱅크', 'bank'], ['리모컨', '리모콘', 'remote'],
-    ['scene', '씬', '장면'], ['음량', '볼륨', 'volume']];
+    ['scene', '씬', '장면'], ['음량', '볼륨', 'volume'],
+    // v0.27.1 (GPT review v0.7.0 U4): '페달 볼륨 급격', 'A1 A3 교환', '헤드러시 연결', '리모컨이 안 열려요' found nothing or a
+    // changelog line (each word in one group only: sAlts takes the first group that holds it)
+    ['급격', '갑자기', '튐', '튀'], ['교환', '맞바꾸', '자리 바꾸기', 'swap'], ['헤드러시', 'headrush'], ['열림', '열려', '열리'], ['와이파이', 'wi-fi', 'wifi'],
+    // v0.27.1 (GPT review v0.8.0 S): a song by its Korean name ('레몬' found two changelog rows), a block copied ('이펙터 복제'
+    // found nothing)
+    ['lemon', '레몬'], ['hysteria', '히스테리아'], ['assassin', '어쌔신'], ['annie', '애니'], ['복제', '하나 더', 'duplicate']];
   function sNorm(q, plain) {
     q = String(q || ''); if (q.normalize) q = q.normalize('NFC');
     q = q.toLowerCase().replace(/[‐-―]/g, '-');
@@ -5671,6 +5677,13 @@
     q = q.replace(/소리\s*(?:가|이|는|도|만)?\s*(?:(?:안|않)\s*(?:(?:나|남|들)\S*|$)|없\S*|나지\s*않\S*|들리지\s*않\S*)/g, '무음');
     // v0.25.2 (GPT review v0.6.0 U1): "소리가 너무 커요", "소리가 작아요", "소리 크기" = 음량 ("리드 소리가 너무 커요" found nothing)
     q = q.replace(/소리\s*(?:가|이|는|도)?\s*(?:(?:너무|좀|많이)\s*)?(?:커|크|작)\S*/g, '음량');
+    // v0.27.1 (GPT review v0.7.0 U4): a scene word glued to a volume word ('씬음량' = 씬 음량); a sound that is too loud or
+    // too quiet is its 음량 ('드라이브 너무 커요' = 드라이브 음량, '페달이 갑자기 커져요' = 페달 음량). Only forms of 크다·작다
+    // ('페달 작동', '드라이브 크런치' are not)
+    q = q.replace(/(씬|신|장면|scene)\s*(음량|볼륨|volume)/g, '$1 $2');
+    // v0.27.1 (GPT review v0.8.0 S): an arrow between two scene names is a space ('A1→A3 교환', 'A1->A3 교환' found nothing)
+    q = q.replace(/([ab][1-3])\s*(?:→|↔|->|<->|=>)\s*([ab][1-3])/g, '$1 $2');
+    q = q.replace(/(드라이브|리드|솔로|클린|게인|페달)\s*(?:가|이|는|도)?\s*(?:(?:너무|좀|많이|갑자기)\s*)?(?:커(?=$|[\s요서짐져졌지?!.])|크(?=[다고게면네])|작(?=[아다고게음네]))\S*/g, '$1 음량');
     return q;
   }
   // multi-word names ("auto swell", "볼륨 스웰", "no sound") are taken out whole before the query is split into words
@@ -5684,8 +5697,75 @@
   function sAlts(t) { var g = SSYN.filter(function (x) { return x.indexOf(t) >= 0; })[0]; return g || [t]; }
   // Korean particles and filler words that a search box should not need
   // v0.25.2 (GPT review v0.6.0 U1): '안돼요', '안되요', '안되는', '너무' too ('리모컨이 안돼요' found only a changelog line)
-  var SFILL = ['안', '안됨', '안돼', '안되', '안돼요', '안되요', '안되는', '너무', '좀', '왜', '나요', '돼요', '해요', '되요', '어떻게', '방법', '하는', '법', '때'];
+  // v0.27.1 (GPT review v0.7.0 U4): '커요', '커져요', '작아요' too ('씬 음량이 너무 커요', '볼륨이 너무 커요' found only notes quoting them)
+  var SFILL = ['안', '안됨', '안돼', '안되', '안돼요', '안되요', '안되는', '너무', '좀', '왜', '나요', '돼요', '해요', '되요', '어떻게', '방법', '하는', '법', '때', '커요', '커져요', '작아요'];
   function sStrip(t) { return t.length > 2 ? t.replace(/(이|가|은|는|을|를|에서|에|로|으로|와|과|도|만|요)$/, '') : t; }
+  // v0.27.1 (GPT review v0.7.0 U4): a symptom opens what to do about it first (the review: 증상 → 최근 곡 페달 / 연결 /
+  // Scene 동작으로 직행). w: kinds of words; ab: a scene name A1~B3, ab2: two of them. A row holds when every kind of one
+  // of its lists is in the query (one word alone never is); it puts in front [title, text, page of the recent song],
+  // [title, text, go] or the go of a row already in the index (the 리모컨 task, a 문제), each once
+  var SINT = {
+    w: { scn: ['scene', '씬', '신', '장면'], vol: ['음량', '볼륨', 'volume'], snd: ['드라이브', '리드', '솔로', '클린', '게인'], ped: ['페달'],
+      jmp: ['급격', '갑자기', '튐', '튀'], dev: ['헤드러시', 'headrush', '기기', '리모컨', '리모콘', 'remote'],
+      con: ['연결', '열림', '열려', '열리', '와이파이', 'wi-fi', 'wifi', '접속'], swp: ['교환', '맞바꾸', '자리 바꾸기', 'swap'],
+      // v0.27.1 final review: a cable, USB, Bluetooth, amp, MIDI or speaker question is not the remote ('!hw' below)
+      hw: ['usb', '블루투스', 'bluetooth', '앰프', 'amp', '케이블', 'cable', 'midi', 'frfr', '스피커', '이어폰', '헤드폰', 'thr'],
+      // v0.27.1 (GPT review v0.8.0 S): installing the remote ('리모컨 설치' opened a section of 22 first), a block copied
+      // ('이펙터 복제' found nothing, '블록 하나 더' a check item)
+      rem: ['리모컨', '리모콘', 'remote'], ins: ['설치', 'install', '깔기', '깔아'], blk: ['이펙터', '이펙트', '블록', 'effect', 'block'],
+      dup: ['복제', '하나 더', 'duplicate'] },
+    rows: [
+      [[['scn', 'vol'], ['ab', 'vol'], ['snd', 'vol']], ['음량 맞추기 · 최근 곡 ', 'Scene별 음량 목표와 실측 · 매뉴얼의 설계값', 'level'], '#diag--trouble--P-05'],
+      [[['ped', 'vol'], ['ped', 'jmp']], ['페달·음량 · 최근 곡 ', '페달 배정과 범위 · 매뉴얼의 설계값', 'pedal']],
+      [[['dev', 'con', '!hw']], '#remote', '#diag--trouble--P-19'],
+      [[['ab2', 'swp'], ['scn', 'swp']], ['리모컨 · Scene 자리 바꾸기', 'TST 복사본의 Scene 창 · 자리 바꾸기', '#remote']],
+      // final review: 'THR Remote 설치' is the amp's app ('thr' is a hardware word)
+      [[['rem', 'ins', '!hw']], '#remote'],
+      [[['blk', 'dup']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 확인 전 기능 스위치를 켠 뒤', '#remote']]
+    ]
+  };
+  function sNeed(terms, nq) {
+    var has = {}, ab = {}, r = homeRig(), out = [], ws = [], songs = [];
+    terms.forEach(function (t) {
+      var s = sStrip(t), u = t.replace(/[.,!?()[\]]/g, '');
+      if (/^[ab][1-3]$/.test(s)) ab[s] = 1;
+      // a scene word whole ('신호' is not 신); the others also as the start of a word ('열리지', '급격히', '맞바꾸기')
+      Object.keys(SINT.w).forEach(function (k) {
+        if (SINT.w[k].some(function (w) { return t === w || s === w || (k !== 'scn' && t.indexOf(' ') < 0 && t.indexOf(w) === 0); })) has[k] = 1;
+      });
+      // v0.27.1 (GPT review v0.8.0 S): what a word can name a song by: the word whole, without its particle or a stop
+      // ('LEMON에서', 'annie.'), and their synonyms ('레몬')
+      ws = ws.concat(sAlts(t), sAlts(s), sAlts(u), sAlts(sStrip(u)));
+    });
+    var n = Object.keys(ab).length;
+    if (n) has.ab = 1;
+    if (n > 1) has.ab2 = 1;
+    // songs named, in D.rigs order: an id or a one-word title among those words ('lemon-dt' names LEMON-DT, not LEMON), a
+    // title of several words ('Master Rig D') as whole words of the query
+    var line = ' ' + nq.replace(/[.,!?()[\]]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    D.rigs.forEach(function (x) {
+      var id = sNorm(x.id, true), ti = sNorm(x.title, true).replace(/[.,!?()[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (ws.indexOf(id) >= 0 || (ti && (ti.indexOf(' ') < 0 ? ws.indexOf(ti) >= 0 : line.indexOf(' ' + ti + ' ') >= 0))) songs.push(x);
+    });
+    SINT.rows.forEach(function (x) {
+      // a kind written '!k' must not be in the query
+      if (!x[0].some(function (ks) { return ks.every(function (k) { return k.charAt(0) === '!' ? !has[k.slice(1)] : has[k]; }); })) return;
+      x.slice(1).forEach(function (y) {
+        // a row to a song's page opens each song named instead of the recent song, one row each ('음량 맞추기 · Lemon')
+        if (songs.length && typeof y !== 'string' && y[2].charAt(0) !== '#') {
+          songs.forEach(function (g) {
+            var go = H('rig', g.id, y[2]);
+            if (!out.some(function (z) { return z.go === go; })) out.push({ t: 'tool', title: y[0].replace('최근 곡 ', '') + g.title, text: y[1], go: go });
+          });
+          return;
+        }
+        var row = typeof y === 'string' ? SIDX.filter(function (z) { return z.go === y; })[0]
+          : (y[2].charAt(0) === '#' ? { t: 'tool', title: y[0], text: y[1], go: y[2] } : { t: 'tool', title: y[0] + r.title, text: y[1], go: H('rig', r.id, y[2]) });
+        if (row && !out.some(function (z) { return z.go === row.go; })) out.push(row);
+      });
+    });
+    return out;
+  }
   function search(q) {
     if (!SIDX) SIDX = buildIndex();
     var nq = sNorm(q), terms = sTerms(nq);
@@ -5732,6 +5812,13 @@
       // nothing with every word: drop filler words and particles, then try again
       var t2 = terms.filter(function (t) { return SFILL.indexOf(t) < 0; }).map(sStrip).filter(Boolean);
       if (t2.length && t2.join(' ') !== terms.join(' ')) { out = run(t2); out.loose = t2.join(' '); }
+    }
+    // v0.27.1 (GPT review v0.7.0 U4): what a described need opens goes in front, a row listed once, 60 at most
+    var top = sNeed(terms, nq);
+    if (top.length) {
+      var all = top.concat(out.filter(function (x) { return !top.some(function (y) { return y.go === x.go; }); })).slice(0, 60);
+      all.loose = out.loose; all.norm = out.norm;
+      out = all;
     }
     return out;
   }
@@ -7944,12 +8031,12 @@
       '<li>Safari에서 <b>http://headrushflexprime.local/api/v1</b> → 리모컨이 뜸 · 이 주소를 Safari <b>즐겨찾기</b>에 두면 한 번에 · 안 뜨면 <b>headrushflexprime.local</b>(공식 편집기) 오른쪽 아래 <b>리모컨</b> 단추</li>' +
       // v0.26.0 (H-45): Userscripts runs only in the Safari app, so the icon opens Safari (web app off) or a shortcut does
       '<li>리모컨 아이콘: Safari에서 기기 주소를 연 채 공유 → <b>홈 화면에 추가</b> → <b>웹 앱으로 열기</b> 끄기 (항목이 없는 iOS는 그대로 추가) · 또는 단축어 앱의 <b>URL 열기</b> 단축어를 홈 화면에</li>' +
-      '<li>리모컨 아래 탭 <b>연주 · 편집 · Rig · 기기</b> (v0.26.0): 연주 = 지금 Scene과 큰 Scene 단추, 앞/뒤 Rig (길게 누름) · Rig = 목록·찾기·불러오기·복사본·<b>새 이름으로 저장</b> · 기기 = 연결·판 번호·<b>API 확인</b> (읽기만, 보고서 복사)·<b>기록</b> 5줄·리모컨 매뉴얼·닫기 · 체인과 표는 편집 탭</li>' +
+      '<li>리모컨 아래 탭 <b>연주 · 편집 · Rig · 기기</b> (v0.26.0): 연주 = 지금 Scene과 큰 Scene 단추, 앞/뒤 Rig (길게 누름), 폰을 <b>가로</b>로 들면 왼쪽 Rig · 오른쪽 Scene (v0.27.1) · Rig = 목록·찾기·불러오기·복사본·<b>새 이름으로 저장</b> · 기기 = 연결·판 번호·<b>API 확인</b> (읽기만, 보고서 복사)·<b>기록</b> 5줄·리모컨 매뉴얼·닫기 · 체인과 표는 편집 탭</li>' +
       // v0.27.0: 편집 opens on the chain view; the header's 메뉴 is gone (its items live in the tabs)
       '<li>편집 탭은 <b>체인</b> 보기로 열림 (v0.27.0): 신호 순서대로 위에서 아래로 (IN → OUT), 줄마다 칸 번호·블록 이름·지금 <b>켜짐/꺼짐</b>·Scene별 켬·끔 · 줄을 누르면 블록 화면 · 잇단 빈 칸은 한 줄에 <b>+12 +13</b>처럼 (누르면 넣기 창) · 맨 위 <b>체인 | Scene 표</b>로 보기 바꾸기 · 멈춘 옮기기나 이전 접속 표식이 있으면 맨 위에 <b>확인할 것</b></li>' +
       '<li><b>Scene 표</b> 보기 (v0.25.0): 줄은 신호 순서대로 블록(<b>+</b> = 빈 칸), 칸은 Scene (위에 <b>지금</b> 표시) · 칸을 누르면 그 Scene의 <b>켬·끔</b> (그대로 → 켬), 앰프 줄은 <b>앰프 A/B</b> · <b>누르는 범위</b>를 <b>모든 Scene</b>으로 하면 한 번 눌러 그 블록을 모든 Scene에 같게</li>' +
       '<li>블록 이름 누름 → 블록 화면 (v0.27.0): 위에 <b>모델</b>, 값은 한 쪽에 <b>노브</b> 6개 (옆으로 밀거나 ‹ ›, PreGain 같은 블록 공통 값은 끝 쪽) · 노브는 −/+ 한 단계, 가운데를 잠깐 (0.15초) 누른 채 위아래로 끌기, 가운데를 누르기만 하면 숫자 입력 · 켜짐, 앞·뒤 블록, 빼기, 모든 Scene 켬·끔·그대로 · 블록 값은 모든 Scene에 같이 바뀜</li>' +
-      '<li>Scene 이름 누름 → Scene 창: 보기만 하고, <b>기기에서 A3 부르기</b>를 눌러야 기기가 바뀜 · 블록마다 <b>켬·끔·그대로</b>, <b>앰프 A/B</b>, 불러올 프리셋 · 켬·끔 <b>복사</b> (다른 Scene이나 모든 Scene에), <b>자리 바꾸기</b> (예: A3 ↔ A1, 이름·색은 그대로) · TST 복사본에서 바꾸고 부르기로 듣기 → <b>저장</b>해야 기기에 남음</li>' +
+      '<li>Scene 이름 누름 → Scene 창: 보기만 하고, <b>기기에서 A3 부르기</b>를 눌러야 기기가 바뀜 · 그 아래 Scene 음량, <b>앰프 A/B</b>, 블록마다 <b>켬·끔·그대로</b>와 불러올 프리셋 (자주 쓰는 것부터) · 켬·끔 <b>복사</b> (다른 Scene이나 모든 Scene에), <b>자리 바꾸기</b> (예: A3 ↔ A1, 이름·색은 그대로) · TST 복사본에서 바꾸고 부르기로 듣기 → <b>저장</b>해야 기기에 남음 (아래 저장은 이 블록·이 Scene만이 아니라 <b>Rig 전체</b>를 저장)</li>' +
       '<li><b>Scene 음량</b> −1 / +1 (첫 화면 위, Scene 창): 그 Scene에서만 켜진 앰프 뒤 블록의 dB 값 (예: YOU A3 = 8번 Graphic EQ Gain) · 그런 블록이 없으면 까닭과 넣는 법 · 숫자는 블록 값, 들리는 크기는 합주에서 확인 · Scene마다 다른 값은 같은 블록을 빈 칸에 <b>하나 더</b> 넣고 Scene마다 하나만 켬</li>' +
       '<li><b>확인 전 기능</b> 스위치 (편집 탭 아래, 처음은 꺼짐, 이 페이지 동안만, 실기 확인 H-43 전): <b>블록 옮기기</b> (블록 화면의 ↑ 앞 칸 / ↓ 뒤 칸, 값·Scene 상태를 읽어 두었다가 다시 넣고 맞는지 확인) · <b>사이에 넣기</b> (아래 <b>블록 넣기</b> → 두 블록 사이 <b>+ 여기에 넣기</b>, 블록 3개까지 한 칸씩 밀고 대조가 다 맞을 때만 새 블록) · <b>같은 블록 하나 더</b> (블록 화면, 뒤 칸이 비었을 때 같은 값으로 넣고 고른 Scene만 새 블록 켬: Scene마다 다른 값) · 중간에 멈추면 편집 탭 위 <b>확인할 것</b>의 다시 넣기 · <b>Rig 불러오기</b> 스위치는 Rig 탭 (실기 확인 H-45 전, 한 번 켜면 이 폰에 남음)</li>' +
       '<li>곡 Rig에서는 읽기만 → <b>복사본 만들기</b> → 이름 입력 (<b>TST-곡이름</b>이 채워져 있음, TST- 뒤 영문·숫자 20자까지) → 그 복사본이 열림 → 바꾸기 → <b>저장</b> (이 복사본에 덮어씀)</li>' +
@@ -7959,7 +8046,7 @@
       '<li>곡 Rig 보호: 값·블록·Scene·저장은 이름이 TST-로 시작하는 Rig에서만 · 쓰기 직전마다 지금 Rig를 다시 읽음 (슬라이더를 미는 동안만 2초마다) · 기기에서 Rig를 바꿨거나 읽기에 실패하면 쓰지 않고, 기기를 다시 읽기 전까지 멈춤</li>' +
       '<li>한계: 기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음 · 리모컨으로 고치는 동안 기기·공식 편집기에서 Rig 바꾸지 않기</li>' +
       '<li>새 Rig 이름은 TST-로 시작하고 기기에 없는 이름만 (이미 있는 이름이면 막음) · 저장은 지금 열린 TST Rig에만 덮어씀</li>' +
-      '<li>기기에 쓰는 것: 블록 값, 블록 넣기·빼기, Scene 켬/끔·앰프 A/B·부르기, 복사, 저장, 새 이름으로 저장 · Scene 부르기와 Rig 불러오기는 곡 Rig에서도 (저장된 Rig 파일은 바꾸지 않음, 저장 안 한 변경이 있으면 먼저 물음) · 지우기·이름 바꾸기·스위치 모드·블록 프리셋·기기 설정은 하지 않음 · 복사와 저장은 먼저 물음 · Scene 표는 쓰기 직전에 칸을 다시 읽어 블록이 바뀌었으면 쓰지 않음 · 모든 Scene·복사·자리 바꾸기는 키를 한 번에 하나씩 보내고 실패하거나 Rig가 바뀌면 멈춤 · 블록 옮기기·사이에 넣기·같은 블록 하나 더는 편집 탭 아래 확인 전 기능을 켤 때만, 체인 쓰기는 한 칸씩</li>' +
+      '<li>기기에 쓰는 것: 블록 값, 블록 넣기·빼기, Scene 켬/끔·앰프 A/B·부르기, 복사, 저장, 새 이름으로 저장 · Scene 부르기와 Rig 불러오기는 곡 Rig에서도 (저장된 Rig 파일은 바꾸지 않음, 저장 안 한 변경이 있으면 먼저 물음) · 지우기·이름 바꾸기·스위치 모드·블록 프리셋·기기 설정은 하지 않음 · 복사와 저장은 먼저 물음 · Scene 표는 쓰기 직전에 칸을 다시 읽어 블록이 바뀌었으면 쓰지 않음 · 모든 Scene·복사·자리 바꾸기는 키를 한 번에 하나씩 보내고 실패하거나 Rig가 바뀌면 멈춤 · 블록 옮기기·사이에 넣기·같은 블록 하나 더는 편집 탭 아래 확인 전 기능을 켤 때만, 체인 쓰기는 한 칸씩 · 리모컨을 닫으면 이미 나간 요청까지만 가고 멈춤 (v0.27.1)</li>' +
       '<li>요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음) · PIN 인증(Authorize with PIN)이 켜진 기기는 읽지 못함 (리모컨은 PIN 미지원) · PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만</li>' +
       '<li>곡선을 모르는 값은 기기 단위 대신 위치(%)만 · 기기에서 직접 바꾼 값은 <b>다시 읽기</b>, 리모컨을 다시 열기, 화면으로 돌아오기 때 다시 읽음 · 8초 동안 답이 없으면 연결 안 됨으로 알림</li></ul></div>' +
       '<details class="card rembm"><summary><b>Userscripts 없이: 책갈피</b></summary><ol class="snd-ol">' +
