@@ -4660,7 +4660,7 @@
         : !(sl && sl.empty) ? l.j + '번 칸이 비어 있지 않음' : gpRe(l, f.sl), x;
       if (!w) return true;
       x = new Error('hold');
-      x.hold = moved ? '블록 ' + l.n + '개 옮김 · 새 블록 보류 · ' + w + ' · 편집 탭 확인할 것에서' : '다시 넣기 보류 · ' + w + ' · 지금 배치 확인';
+      x.hold = moved ? '블록 ' + l.n + '개 옮김 · 새 블록 보류 · ' + w + ' · 편집 탭 확인할 것에서 확인' : '다시 넣기 보류 · ' + w + ' · 지금 배치 확인';
       throw x;
     }, function () {
       l.go = false;
@@ -4700,11 +4700,12 @@
   // { d, e: the empty slot reached, l: the blocks in the order they move ({ s, to }), j: the slot the new block takes,
   // why: '' it can go, '?' the chain's Routing not read for this read of the screen, else the reason }
   function gpPlan(k, d) {
-    var sl = S.slots, up = d === 'up', p = { d: up ? 'up' : 'dn', e: 0, l: [], j: up ? k : k + 1, why: '' }, i, w, ns = [];
+    var sl = S.slots, up = d === 'up', p = { d: up ? 'up' : 'dn', e: 0, l: [], j: up ? k : k + 1, why: '' }, i, w, ns = [], l, st;
     if (!MV.on) { p.why = '확인 전 기능이 꺼져 있음'; return p; }
     if (!canDo('edit')) { p.why = whyNot('edit'); return p; }
     // v0.27.1 (I1): a new block that did not go in is seen to first (one mark at a time)
-    if (gapLeft()) { p.why = '사이에 넣기 표식이 남아 있음 · 편집 탭 확인할 것에서 다시 넣기 또는 이대로 두기'; return p; }
+    // final review: name what the mark offers in its state (확인 필요: 이대로 두기 only; 못 읽음: 다시 읽기 first)
+    if ((l = gapLeft())) { st = gpSlot(l).st; p.why = '사이에 넣기 표식이 남아 있음 · 편집 탭 확인할 것에서 ' + (st === 'other' ? '지금 배치 확인 뒤 이대로 두기' : st === 'unread' ? '다시 읽기로 칸 확인' : '다시 넣기 또는 이대로 두기'); return p; }
     for (i = up ? k : k + 1; i >= 1 && i <= sl.length; i += up ? -1 : 1) if (sl[i - 1].empty) { p.e = i; break; }
     if (!p.e) { p.why = (up ? '앞쪽' : '뒤쪽') + '에 빈 칸 없음'; return p; }
     if (up) for (i = p.e + 1; i <= k; i++) p.l.push({ s: sl[i - 1], to: i - 1 });
@@ -5124,15 +5125,18 @@
     // id: how the two blocks were told apart after the chain PUT ('fs' the unit's scene names, 'val' their values, 'same' not)
     m = { name: name, rk: rigKey(S.rigs), off: S.off, lost: drop(), step: '읽기', sent: false, ing: '하나 더 넣는 중', op: null, n: n, typ: typ, N: N, O: O, off1: false, v0: false, v1: false, s1: false, id: '', pick: pick, chg: false };
     // the copy read back as 값 대조 compares it ('' as sent); a difference read is kept as changed on the unit (m.chg)
-    function again(v) {
-      var c = mvCmp([{ type: typ, at: n + 1, keys: N.keys, v: N.v, meta: N.meta, st: {} }], [v]);
+    // final review: after the copy went 켬 in the scene picked (the scene now by default) a unit may show that state in
+    // its On (H-43), so the recheck before the original goes 끔 leaves On out (noOn)
+    function again(v, noOn) {
+      var k = noOn ? N.keys.filter(function (x) { return x !== 'On'; }) : N.keys;
+      var c = mvCmp([{ type: typ, at: n + 1, keys: k, v: N.v, meta: N.meta, st: {} }], [v]);
       m.chg = !c.ok && c.bad.indexOf('다름') >= 0;
       return c.ok ? '' : c.bad + ' · 원래 블록은 그대로 둠';
     }
-    function recheck(w) {
+    function recheck(w, noOn) {
       m.step = '값 다시 대조 (' + sceneOf(pick) + w + ')';
       mvSay(m);
-      return dpChk(m, cp.path, again);
+      return dpChk(m, cp.path, function (v) { return again(v, noOn); });
     }
     S.busy = true;
     S.job = '하나 더';
@@ -5237,7 +5241,7 @@
       });
     }).then(function () {
       // v0.27.1b (C) and before the original goes 끔 there
-      return pick ? recheck('에서 원래 블록 끄기 전') : null;
+      return pick ? recheck('에서 원래 블록 끄기 전', true) : null;
     }).then(function () {
       if (!pick) return;
       m.step = 'Scene 상태 (' + sceneOf(pick) + ' ' + n + '번 칸 원래 블록 끔)';

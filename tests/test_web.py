@@ -13105,6 +13105,23 @@ def w46_dup(browser, kw):
     ok(not errs, "W46 dup o) page errors: %s" % errs[:3])
     ctx.close()
 
+    # ---------------------------------------------------------------- p) final review: a unit that shows the scene now's state in a
+    # block's On (H-43): writing the copy 켬 in A3 (the scene now) turns the copy's On true; the recheck before the original
+    # goes 끔 does not take that for a change on the unit, the original goes 끔 in A3
+    st = state()
+
+    def p_hook(route, method, path, body):
+        if method == "PUT" and path == FS_URL and json.loads(body or "{}") == {"Scene3_8_Mode": 1}:
+            st["objs"]["Graphic_EQ_2"]["props"]["On"] = True
+        return False
+    st["hook"] = p_hook
+    ctx, page, errs, n0, line = run(st)
+    fp = puts(st, n0, FS_URL)
+    ok(line.startswith("하나 더 넣음") and "보낸 뒤 기기에서 바뀜" not in line and {"Scene3_7_Mode": 2} in fp and fsm(st, 3, 8) == 2,
+       "W46 dup p) final review: the copy's On follows A3 on the unit: the run goes on, the original 끔 in A3 (%r, A3 8 = %r): %r" % (fp, fsm(st, 3, 8), line[:200]))
+    ok(not errs, "W46 dup p) page errors: %s" % errs[:3])
+    ctx.close()
+
     # ---------------------------------------------------------------- k) words
     bad = [BAN.findall(x) for x in seen if BAN.search(x)]
     ok(not bad and seen, "W46 dup k) no banned word or em dash in the sheets and the lines (%r)" % bad[:3])
@@ -14483,6 +14500,11 @@ def w46_ins(browser, kw):
        and "사이에 넣기: 새 블록 확인 필요 (9번 칸)" in rec(page),
        "W46 ins h) Para EQ 2 read in slot 9 instead of Tri Fuzz: the line names both (%r), the mark 확인 필요 with 이대로 두기 only (%d, %r, %r), the record (%r)"
        % (line[:200], gl(page), btns(page), t[:200], rec(page)[:160]))
+    # final review: another 사이에 넣기 names what the 확인 필요 mark offers (이대로 두기 only, no 다시 넣기)
+    p10 = gap(page, 10)
+    ok("사이에 넣기 표식이 남아 있음" in p10 and "이대로 두기" in p10 and "다시 넣기" not in p10,
+       "W46 ins h) final review: another 사이에 넣기 while the mark is 확인 필요 points to 이대로 두기 only (%r)" % p10[-160:])
+    rclose(page)
     p, l, q = save(page, st)
     ok(not p and l.startswith(STOP_O) and not q, "W46 ins h) the first 저장 sends no POST, the line names the block read (%r, %r)" % (p, l[:200]))
     p, l, q = save(page, st)
@@ -19768,7 +19790,8 @@ def w46_find(browser, kw):
         ok(r[:1] and r[0][2] == want and "음량" not in head() and not need(r), "W46F '%s' is not read as 음량 (%r, %r)" % (q, head(), [x[:3] for x in r[:2]]))
     # final review: a unit word plus a connection word about cables, USB, Bluetooth, the amp, MIDI or an FRFR is not the
     # remote: neither the 리모컨 task nor P-19 opens the list
-    for q in ("기기 USB 연결", "기기 앰프 연결", "기기 블루투스 연결", "헤드러시 앰프 연결", "헤드러시 FRFR 연결", "기기 케이블 연결", "기기 MIDI 연결"):
+    for q in ("기기 USB 연결", "기기 앰프 연결", "기기 블루투스 연결", "헤드러시 앰프 연결", "헤드러시 FRFR 연결", "기기 케이블 연결", "기기 MIDI 연결",
+              "THR Remote 설치", "thr 리모컨 설치"):
         r = rows(q)
         ok(not (r[:1] and r[0][:3] == REM) and "#diag--trouble--P-19" not in [x[2] for x in r[:1]],
            "W46F '%s' does not open with the 리모컨 task or P-19 (%r)" % (q, [x[:3] for x in r[:2]]))

@@ -5719,7 +5719,8 @@
       [[['ped', 'vol'], ['ped', 'jmp']], ['페달·음량 · 최근 곡 ', '페달 배정과 범위 · 매뉴얼의 설계값', 'pedal']],
       [[['dev', 'con', '!hw']], '#remote', '#diag--trouble--P-19'],
       [[['ab2', 'swp'], ['scn', 'swp']], ['리모컨 · Scene 자리 바꾸기', 'TST 복사본의 Scene 창 · 자리 바꾸기', '#remote']],
-      [[['rem', 'ins']], '#remote'],
+      // final review: 'THR Remote 설치' is the amp's app ('thr' is a hardware word)
+      [[['rem', 'ins', '!hw']], '#remote'],
       [[['blk', 'dup']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 확인 전 기능 스위치를 켠 뒤', '#remote']]
     ]
   };
