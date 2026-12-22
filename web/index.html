@@ -7030,7 +7030,10 @@ window.FLEX = {"meta":{"version":"0.27.1","fwBase":"5.2.0","validator":"0.3.1","
     ['scene', '씬', '장면'], ['음량', '볼륨', 'volume'],
     // v0.27.1 (GPT review v0.7.0 U4): '페달 볼륨 급격', 'A1 A3 교환', '헤드러시 연결', '리모컨이 안 열려요' found nothing or a
     // changelog line (each word in one group only: sAlts takes the first group that holds it)
-    ['급격', '갑자기', '튐', '튀'], ['교환', '맞바꾸', '자리 바꾸기', 'swap'], ['헤드러시', 'headrush'], ['열림', '열려', '열리'], ['와이파이', 'wi-fi', 'wifi']];
+    ['급격', '갑자기', '튐', '튀'], ['교환', '맞바꾸', '자리 바꾸기', 'swap'], ['헤드러시', 'headrush'], ['열림', '열려', '열리'], ['와이파이', 'wi-fi', 'wifi'],
+    // v0.27.1 (GPT review v0.8.0 S): a song by its Korean name ('레몬' found two changelog rows), a block copied ('이펙터 복제'
+    // found nothing)
+    ['lemon', '레몬'], ['hysteria', '히스테리아'], ['assassin', '어쌔신'], ['annie', '애니'], ['복제', '하나 더', 'duplicate']];
   function sNorm(q, plain) {
     q = String(q || ''); if (q.normalize) q = q.normalize('NFC');
     q = q.toLowerCase().replace(/[‐-―]/g, '-');
@@ -7044,6 +7047,8 @@ window.FLEX = {"meta":{"version":"0.27.1","fwBase":"5.2.0","validator":"0.3.1","
     // too quiet is its 음량 ('드라이브 너무 커요' = 드라이브 음량, '페달이 갑자기 커져요' = 페달 음량). Only forms of 크다·작다
     // ('페달 작동', '드라이브 크런치' are not)
     q = q.replace(/(씬|신|장면|scene)\s*(음량|볼륨|volume)/g, '$1 $2');
+    // v0.27.1 (GPT review v0.8.0 S): an arrow between two scene names is a space ('A1→A3 교환', 'A1->A3 교환' found nothing)
+    q = q.replace(/([ab][1-3])\s*(?:→|↔|->|<->|=>)\s*([ab][1-3])/g, '$1 $2');
     q = q.replace(/(드라이브|리드|솔로|클린|게인|페달)\s*(?:가|이|는|도)?\s*(?:(?:너무|좀|많이|갑자기)\s*)?(?:커(?=$|[\s요서짐져졌지?!.])|크(?=[다고게면네])|작(?=[아다고게음네]))\S*/g, '$1 음량');
     return q;
   }
@@ -7070,31 +7075,55 @@ window.FLEX = {"meta":{"version":"0.27.1","fwBase":"5.2.0","validator":"0.3.1","
       jmp: ['급격', '갑자기', '튐', '튀'], dev: ['헤드러시', 'headrush', '기기', '리모컨', '리모콘', 'remote'],
       con: ['연결', '열림', '열려', '열리', '와이파이', 'wi-fi', 'wifi', '접속'], swp: ['교환', '맞바꾸', '자리 바꾸기', 'swap'],
       // v0.27.1 final review: a cable, USB, Bluetooth, amp, MIDI or speaker question is not the remote ('!hw' below)
-      hw: ['usb', '블루투스', 'bluetooth', '앰프', 'amp', '케이블', 'cable', 'midi', 'frfr', '스피커', '이어폰', '헤드폰', 'thr'] },
+      hw: ['usb', '블루투스', 'bluetooth', '앰프', 'amp', '케이블', 'cable', 'midi', 'frfr', '스피커', '이어폰', '헤드폰', 'thr'],
+      // v0.27.1 (GPT review v0.8.0 S): installing the remote ('리모컨 설치' opened a section of 22 first), a block copied
+      // ('이펙터 복제' found nothing, '블록 하나 더' a check item)
+      rem: ['리모컨', '리모콘', 'remote'], ins: ['설치', 'install', '깔기', '깔아'], blk: ['이펙터', '이펙트', '블록', 'effect', 'block'],
+      dup: ['복제', '하나 더', 'duplicate'] },
     rows: [
       [[['scn', 'vol'], ['ab', 'vol'], ['snd', 'vol']], ['음량 맞추기 · 최근 곡 ', 'Scene별 음량 목표와 실측 · 매뉴얼의 설계값', 'level'], '#diag--trouble--P-05'],
       [[['ped', 'vol'], ['ped', 'jmp']], ['페달·음량 · 최근 곡 ', '페달 배정과 범위 · 매뉴얼의 설계값', 'pedal']],
       [[['dev', 'con', '!hw']], '#remote', '#diag--trouble--P-19'],
-      [[['ab2', 'swp'], ['scn', 'swp']], ['리모컨 · Scene 자리 바꾸기', 'TST 복사본의 Scene 창 · 자리 바꾸기', '#remote']]
+      [[['ab2', 'swp'], ['scn', 'swp']], ['리모컨 · Scene 자리 바꾸기', 'TST 복사본의 Scene 창 · 자리 바꾸기', '#remote']],
+      [[['rem', 'ins']], '#remote'],
+      [[['blk', 'dup']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 확인 전 기능 스위치를 켠 뒤', '#remote']]
     ]
   };
-  function sNeed(terms) {
-    var has = {}, ab = {}, r = homeRig(), out = [];
+  function sNeed(terms, nq) {
+    var has = {}, ab = {}, r = homeRig(), out = [], ws = [], songs = [];
     terms.forEach(function (t) {
-      var s = sStrip(t);
+      var s = sStrip(t), u = t.replace(/[.,!?()[\]]/g, '');
       if (/^[ab][1-3]$/.test(s)) ab[s] = 1;
       // a scene word whole ('신호' is not 신); the others also as the start of a word ('열리지', '급격히', '맞바꾸기')
       Object.keys(SINT.w).forEach(function (k) {
         if (SINT.w[k].some(function (w) { return t === w || s === w || (k !== 'scn' && t.indexOf(' ') < 0 && t.indexOf(w) === 0); })) has[k] = 1;
       });
+      // v0.27.1 (GPT review v0.8.0 S): what a word can name a song by: the word whole, without its particle or a stop
+      // ('LEMON에서', 'annie.'), and their synonyms ('레몬')
+      ws = ws.concat(sAlts(t), sAlts(s), sAlts(u), sAlts(sStrip(u)));
     });
     var n = Object.keys(ab).length;
     if (n) has.ab = 1;
     if (n > 1) has.ab2 = 1;
+    // songs named, in D.rigs order: an id or a one-word title among those words ('lemon-dt' names LEMON-DT, not LEMON), a
+    // title of several words ('Master Rig D') as whole words of the query
+    var line = ' ' + nq.replace(/[.,!?()[\]]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    D.rigs.forEach(function (x) {
+      var id = sNorm(x.id, true), ti = sNorm(x.title, true).replace(/[.,!?()[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (ws.indexOf(id) >= 0 || (ti && (ti.indexOf(' ') < 0 ? ws.indexOf(ti) >= 0 : line.indexOf(' ' + ti + ' ') >= 0))) songs.push(x);
+    });
     SINT.rows.forEach(function (x) {
       // a kind written '!k' must not be in the query
       if (!x[0].some(function (ks) { return ks.every(function (k) { return k.charAt(0) === '!' ? !has[k.slice(1)] : has[k]; }); })) return;
       x.slice(1).forEach(function (y) {
+        // a row to a song's page opens each song named instead of the recent song, one row each ('음량 맞추기 · Lemon')
+        if (songs.length && typeof y !== 'string' && y[2].charAt(0) !== '#') {
+          songs.forEach(function (g) {
+            var go = H('rig', g.id, y[2]);
+            if (!out.some(function (z) { return z.go === go; })) out.push({ t: 'tool', title: y[0].replace('최근 곡 ', '') + g.title, text: y[1], go: go });
+          });
+          return;
+        }
         var row = typeof y === 'string' ? SIDX.filter(function (z) { return z.go === y; })[0]
           : (y[2].charAt(0) === '#' ? { t: 'tool', title: y[0], text: y[1], go: y[2] } : { t: 'tool', title: y[0] + r.title, text: y[1], go: H('rig', r.id, y[2]) });
         if (row && !out.some(function (z) { return z.go === row.go; })) out.push(row);
@@ -7150,7 +7179,7 @@ window.FLEX = {"meta":{"version":"0.27.1","fwBase":"5.2.0","validator":"0.3.1","
       if (t2.length && t2.join(' ') !== terms.join(' ')) { out = run(t2); out.loose = t2.join(' '); }
     }
     // v0.27.1 (GPT review v0.7.0 U4): what a described need opens goes in front, a row listed once, 60 at most
-    var top = sNeed(terms);
+    var top = sNeed(terms, nq);
     if (top.length) {
       var all = top.concat(out.filter(function (x) { return !top.some(function (y) { return y.go === x.go; }); })).slice(0, 60);
       all.loose = out.loose; all.norm = out.norm;
