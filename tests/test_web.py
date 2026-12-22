@@ -100,6 +100,7 @@ import os
 import sys
 import glob
 import shutil
+import subprocess
 import tempfile
 from playwright.sync_api import sync_playwright
 
@@ -18762,8 +18763,8 @@ def w45_knob(browser, kw):
         pass
     quiet(page, st)
     log = st["log"][n0:]
-    ok("Cab" in txt(page, "#frr-pn .bh h2") and head(page) == "값 1/1" and not has(page, "#frr-pn [data-a='pg']"),
-       "W45 knob b) 3 Cab › opens Cab: 값 1/1 and no ‹ › (%r, %r)" % (txt(page, "#frr-pn .bh h2"), head(page)))
+    ok("Cab" in txt(page, "#frr-pn .bh h2") and head(page) == "값" and not has(page, "#frr-pn [data-a='pg']"),  # v0.29.0 no count where there is one page
+       "W45 knob b) 3 Cab › opens Cab: 값 and no ‹ › (%r, %r)" % (txt(page, "#frr-pn .bh h2"), head(page)))
     ok(sorted(x[1] for x in log) == ["/api/v1/object-meta/Evil/Engine/Patch/Cab", "/api/v1/object-properties/Evil/Engine/Patch/Cab"] and all(x[0] == "GET" for x in log),
        "W45 knob b) block to block reads the block as a tap on it does: meta and values, nothing written (%r)" % log)
     nav = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn .bnav [data-a=blk]')).map(b => b.textContent.trim())" % SH)
@@ -23120,7 +23121,72 @@ def w38(browser, kw):
     w38_gpt(browser, kw)
 
 
+PAGE_TESTS = ("w1", "w2", "w3", "w4", "w6", "w7", "w9", "w11", "w12")  # one page after another: one worker runs them all
+
+
+def share(claims):
+    """v0.29.0: this process is one of --jobs workers. Every test main() calls is taken by the worker that first makes its
+    file in the folder claims; the others step over it. A test called inside another test runs as it is."""
+    held, depth = {}, [0]
+
+    def wrap(name, fn):
+        key = "page" if name in PAGE_TESTS else name
+
+        def run(*a, **k):
+            if not depth[0] and key not in held:
+                try:
+                    os.close(os.open(os.path.join(claims, key), os.O_CREAT | os.O_EXCL))
+                    held[key] = True
+                except FileExistsError:
+                    held[key] = False
+            if not depth[0] and not held[key]:
+                return None
+            depth[0] += 1
+            try:
+                return fn(*a, **k)
+            finally:
+                depth[0] -= 1
+        return run
+    for n, f in list(globals().items()):
+        if re.match(r"w\d+(_|$)", n) and callable(f):
+            globals()[n] = wrap(n, f)
+
+
+def main_jobs(jobs):
+    """v0.29.0: the whole file in `jobs` processes (the serial run took 40 minutes); prints one summary as a serial run does."""
+    with tempfile.TemporaryDirectory(prefix="flexrig-jobs-") as d:
+        args = [a for a in sys.argv[1:] if not a.startswith("--jobs=")]
+        ps = [subprocess.Popen([sys.executable, os.path.abspath(__file__), "--claims=" + d] + args, stdout=open(os.path.join(d, "out%d" % i), "w"), stderr=subprocess.STDOUT) for i in range(jobs)]
+        rc = [p.wait() for p in ps]
+        outs = [open(os.path.join(d, "out%d" % i), encoding="utf-8").read() for i in range(jobs)]
+    n = m = 0
+    fails, heads, eng = [], [], "none"
+    for i, o in enumerate(outs):
+        t = re.search(r"\n(\d+) assertions, (\d+) failed\n?((?:- .*\n?)*)", o)
+        if not t:
+            fails.append("worker %d stopped (exit %d): %s" % (i + 1, rc[i], " / ".join(o.strip().split("\n")[-3:])[:400]))
+            continue
+        n, m = n + int(t.group(1)), m + int(t.group(2))
+        fails += [x[2:] for x in t.group(3).split("\n") if x.startswith("- ")]
+        heads += [x for x in o.split("\n") if x.startswith("## ") and x not in heads]
+        e = re.search(r"^engines: (.*)$", o, re.M)
+        eng = e.group(1) if e else eng
+        warn = [x for x in o.split("\n") if "Task was destroyed" in x]
+        heads += ["worker %d: %s" % (i + 1, x) for x in warn]
+    print("\n".join(heads))
+    print("\nengines: %s" % eng)
+    print("\n%d assertions, %d failed" % (n, max(m, len(fails))))
+    for f in fails[:40]:
+        print("- " + f)
+    sys.exit(1 if fails or not n else 0)
+
+
 def main():
+    for a in sys.argv[1:]:
+        if a.startswith("--jobs=") and int(a[7:]) > 1:
+            return main_jobs(int(a[7:]))
+        if a.startswith("--claims="):
+            share(a.split("=", 1)[1])
     names = "chromium,webkit"
     for a in sys.argv[1:]:
         if a.startswith("--browsers="):
@@ -23264,7 +23330,7 @@ def main():
     # a run where no browser started, or nothing was checked, is not a pass
     if not ran:
         FAILS.append("no browser engine ran (%s)" % names)
-    elif COUNT[0] == 0:
+    elif COUNT[0] == 0 and not any(a.startswith("--claims=") for a in sys.argv):
         FAILS.append("no assertions ran")
     print("\nengines: %s" % (", ".join(ran) or "none"))
     print("\n%d assertions, %d failed" % (COUNT[0], len(FAILS)))
