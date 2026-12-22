@@ -12591,7 +12591,10 @@ def w46_dup(browser, kw):
     FootSwitch slot names) are what this cannot show. v0.27.1b (GPT review v0.8.0 C): the copy's values are compared
     again before it goes 켬 in the scene picked (l) and before the original goes 끔 there (m: both on is said, in 확인할
     것 too, nothing written back), the Routing is read again at the chain write and at each scene key (n), and the
-    normal run makes 46 GETs (o)."""
+    normal run makes 46 GETs (o). v0.27.2 (GPT review v0.9.0 C9): before each scene key both slots read as the two blocks
+    and the one-state scenes as at the start (q, s), a stop with the copy gone from its slot says what was sent and what
+    was not (q, r), another block read there is named (t), and a run whose last compare differs ends with the first 저장
+    held (p); in each the first 저장 stops."""
     import urllib.parse as up
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     BAN = re.compile("꼭|바로|따로|보통|—")
@@ -13119,7 +13122,115 @@ def w46_dup(browser, kw):
     fp = puts(st, n0, FS_URL)
     ok(line.startswith("하나 더 넣음") and "보낸 뒤 기기에서 바뀜" not in line and {"Scene3_7_Mode": 2} in fp and fsm(st, 3, 8) == 2,
        "W46 dup p) final review: the copy's On follows A3 on the unit: the run goes on, the original 끔 in A3 (%r, A3 8 = %r): %r" % (fp, fsm(st, 3, 8), line[:200]))
+    # v0.27.2 C9 (plan v0.27.2 ruling 3): the end line of that run keeps 하나 더 넣음 and says the first 저장 stops; the two saves
+    head = line.split(" · TST-YOU")[0]
+    pp1, s1 = save(page, st)
+    k = len(st["asked"])
+    pp2, s2 = save(page, st)
+    ok(len(puts(st, n0)) == 9 and line.startswith("하나 더 넣음: Graphic EQ 8번 → 9번 칸 (Graphic EQ 2)") and "값 1개 다름: Graphic EQ On 보냄 꺼짐 · 읽음 켜짐" in line
+       and "대조 안 된 것이 있어 첫 저장은 멈춤 · 다시 읽기로 대조" in head and "기기에 남기려면 저장" not in head,
+       "W46 dup p) v0.27.2 C9: 9 PUTs (%d), the end line says the first 저장 stops, not 기기에 남기려면 저장 (%r)" % (len(puts(st, n0)), line[:400]))
+    ok(not pp1 and "옮긴 뒤 대조 안 됨: 값 1개 다름: Graphic EQ On" in s1 and len(st["asked"]) == k + 1 and "옮긴 뒤 대조 안 된 것을 기기 값으로 저장" in st["asked"][-1]
+       and len(pp2) == 1,
+       "W46 dup p) v0.27.2 C9: the first 저장 POST 0 (%r, %r), the second asks with it (%r) and POST 1 (%r)" % (pp1, s1[:200], st["asked"][-1:], pp2))
     ok(not errs, "W46 dup p) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- q) r) s) t) v0.27.2 C9 (GPT review v0.9.0 C9; plan v0.27.2 rem C9)
+    def gets(st, n0):
+        return len([x for x in st["log"][n0:] if x[0] == "GET"])
+
+    def saves(page, st):
+        """저장 twice: (first POSTs, its line, second POSTs, the questions the second asked)"""
+        pp1, s1 = save(page, st)
+        k = len(st["asked"])
+        pp2, s2 = save(page, st)
+        return pp1, s1, pp2, st["asked"][k:]
+
+    def gone_after_g2(st):
+        # the review's case: after the third FootSwitch _Mode PUT the next read of the copy passes (the recheck before the
+        # original goes 끔) and arms; at the next chain GET slot 9 reads empty (the mock answers it)
+        c = {"n": 0, "armed": False, "drop": False}
+
+        def hook(route, method, path, body):
+            if method == "PUT" and path == FS_URL and "_Mode" in (body or ""):
+                c["n"] += 1
+                c["armed"] = c["armed"] or c["n"] == 3
+            elif c["armed"] and method == "GET" and path == G2:
+                c["armed"], c["drop"] = False, True
+            elif c["drop"] and method == "GET" and path == CH:
+                c["drop"] = False
+                st["chain"][8] = 0
+            return False
+        return hook
+
+    # q) the copy gone from slot 9 before the original goes 끔 in A3: that key not sent, what was sent said, the first 저장 stops
+    st = state()
+    ctx, page, errs, n0, line = run_h(st, gone_after_g2)
+    p = puts(st, n0)
+    print("  W46 dup measured q) slot 9 empty before the original's A3 key: %d GET, %d PUT" % (gets(st, n0), len(p)))
+    pp1, s1, pp2, q2 = saves(page, st)
+    ok(len(p) == 8 and p[-1] == {"Scene3_8_Mode": 1} and {"Scene3_7_Mode": 2} not in p and fsm(st, 3, 8) == 1
+       and line.startswith("하나 더 멈춤: Scene 상태 (A3 8번 칸 원래 블록 끔) · 칸이 바뀌어 있음")
+       and "9번 칸의 새 블록이 지금 안 읽힘 (빈 칸) · 보낸 것: 체인 쓰기, 새 블록 끔, 값 복사, Scene 상태 3개 · 안 보낸 것: A3 원래 블록 끔 · 체인 보기와 Scene 표 확인 뒤 저장" in line
+       and "바뀐 것 없음" not in line and "하나 더 넣음" not in line,
+       "W46 dup q) slot 9 empty at the read before the original's A3 key: 8 PUTs, the last Scene3_8_Mode 1 (%r), A3 8 = %r (1), the line says what was sent (%r)"
+       % (p, fsm(st, 3, 8), line[:400]))
+    ok(not pp1 and "옮긴 뒤 대조 안 됨: 하나 더 멈춤" in s1 and len(q2) == 1 and len(pp2) == 1,
+       "W46 dup q) the first 저장 POST 0 (%r, %r), the second asks (%r) and POST 1 (%r)" % (pp1, s1[:200], q2, pp2))
+    ok(not errs, "W46 dup q) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # r) slot 9 empty from the first Scene PUT on: 6 PUTs, the copy's first key said as sent, never 바뀐 것 없음
+    st = state()
+    ctx, page, errs, n0, line = run_h(st, at_scene_put(1, lambda s: s["chain"].__setitem__(8, 0)))
+    p = puts(st, n0)
+    print("  W46 dup measured r) slot 9 empty at the first Scene PUT: %d GET, %d PUT" % (gets(st, n0), len(p)))
+    pp1, s1 = save(page, st)
+    ok(p == [{"ModuleType9": GEQ}, {"On": False}, {"Gain": 0.7}, {"MidGain": 0.5833}, {"HiMidGain": 0.5625}, {"Scene1_8_Mode": 2}]
+       and line.startswith("하나 더 멈춤: Scene 상태 (A2 9번 칸 새 블록 끔) · 칸이 바뀌어 있음")
+       and "보낸 것: 체인 쓰기, 새 블록 끔, 값 복사, Scene 상태 1개 · 안 보낸 것: A3 원래 블록 끔" in line and "바뀐 것 없음" not in line and not pp1,
+       "W46 dup r) slot 9 empty at the first Scene PUT: 6 PUTs (%r), the line (%r), first 저장 POST 0 (%r)" % (p, line[:400], s1[:160]))
+    ok(not errs, "W46 dup r) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # s) a fourth one-state scene set on the unit at the first Scene PUT (the original 그대로 there): stop before the next key
+    def scene4(s):
+        f = s["fs"]["props"]
+        f["ModeNew4"] = 2
+        f["UserFootSwitchText4"] = "X"
+        for i in range(14):
+            f["Scene4_%d_Mode" % i] = f["Scene1_%d_Mode" % i] or 2
+        f["Scene4_8_Mode"] = 0
+    st = state()
+    ctx, page, errs, n0, line = run_h(st, at_scene_put(1, scene4))
+    p = puts(st, n0)
+    print("  W46 dup measured s) a fourth scene at the first Scene PUT: %d GET, %d PUT" % (gets(st, n0), len(p)))
+    pp1, s1 = save(page, st)
+    ok(len(p) == 6 and line.startswith("하나 더 멈춤: Scene 상태 (A2 9번 칸 새 블록 끔) · Scene 구성이 시작할 때와 다름") and fsm(st, 3, 8) == 1 and not pp1,
+       "W46 dup s) the scene set changed during the run: 6 PUTs (%r), the line (%r), A3 8 = %r (1), first 저장 POST 0 (%r)" % (p, line[:300], fsm(st, 3, 8), s1[:160]))
+    ok(not errs, "W46 dup s) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # t) the chain PUT answered and another block (a second Para EQ) read in slot 9: named, the first 저장 stops
+    def other_blk(st):
+        def hook(route, method, path, body):
+            if method == "PUT" and path == CH and "ModuleType9" in (body or ""):
+                st["chain"][8] = YOU_TYPES.index("Para EQ")
+                dev_make(st, 9)
+                return answer(st, route, method, path, body)
+            return False
+        return hook
+    st = state()
+    ctx, page, errs, n0, line = run_h(st, other_blk)
+    p = puts(st, n0)
+    print("  W46 dup measured t) another block in slot 9 after the chain PUT: %d GET, %d PUT" % (gets(st, n0), len(p)))
+    pp1, s1, pp2, q2 = saves(page, st)
+    ok(p == [{"ModuleType9": GEQ}] and "9번 칸에 Graphic EQ 대신 Para EQ 2 읽음 · 체인 보기에서 지금 배치 확인 뒤 저장" in line and "바뀐 것 없음" not in line,
+       "W46 dup t) Para EQ 2 read in slot 9 after the chain PUT: 1 PUT (%r), the line names it (%r)" % (p, line[:300]))
+    ok(not pp1 and "옮긴 뒤 대조 안 됨: 하나 더 멈춤" in s1 and len(q2) == 1 and len(pp2) == 1,
+       "W46 dup t) the first 저장 POST 0 (%r, %r), the second asks (%r) and POST 1 (%r)" % (pp1, s1[:200], q2, pp2))
+    ok(not errs, "W46 dup t) page errors: %s" % errs[:3])
     ctx.close()
 
     # ---------------------------------------------------------------- k) words
@@ -14105,7 +14216,9 @@ def w46_ins(browser, kw):
     unit refuses a block for DSP this way is device check H-43. v0.27.1b (GPT review v0.8.0 I): h) another block read in
     slot 9 keeps the mark as 확인 필요 (저장 stops once, then asks naming it; 이대로 두기), h2) slot 9 not read shows
     못 읽음 without a button, i) 빈 칸에 다시 넣기 sends no chain PUT when a slot differs from right after the move, the
-    Routing does not read S or the switch is off (control: one PUT)."""
+    Routing does not read S or the switch is off (control: one PUT). v0.27.2 (GPT review v0.9.0 I9): j) with the mark,
+    저장 and 새 이름으로 저장 read the chain once more after their question and send nothing when a slot is not as then
+    (slot 9, its key, slot 10), one POST when it is, nothing when cancelled; without the mark the rig read alone (j11)."""
     import urllib.parse as up
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     BAN = re.compile("꼭|바로|따로|보통|—")
@@ -14254,7 +14367,7 @@ def w46_ins(browser, kw):
             s = look()
             return re.search(fin, s) and not re.search(" 중$", s.split(" · ")[0])
         b.first.click()
-        until(page, lambda: re.search(END, look()), 800)
+        until(page, lambda: re.search(END, look()) or chk(), 800)
         until(page, chk, 600)
         quiet(page, st)
         chk()
@@ -14431,7 +14544,15 @@ def w46_ins(browser, kw):
             return st["_handle"](r)
         ctx.route(ROUTE, wrap)
         page, errs = remote_open(ctx, view="chain")
-        page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), seen.append(d.message), d.accept()))
+
+        # v0.27.2 j): st["ask"](dialog) runs first when set (False: dismissed); a prompt is accepted with its default
+        def dlg(d):
+            st.setdefault("asked", []).append(d.message)
+            seen.append(d.message)
+            if st.get("ask") and st["ask"](d) is False:
+                return d.dismiss()
+            return d.accept(d.default_value) if d.type == "prompt" else d.accept()
+        page.on("dialog", dlg)
         until(page, lambda: txt(page, "#frr-cv .cvo") and all(t != "…" for t in txt(page, "#frr-cv .cvo")))
         quiet(page, st)
         return ctx, page, errs
@@ -14596,6 +14717,121 @@ def w46_ins(browser, kw):
     ok(cp == [{"ModuleType9": TRI}] and "9번 칸에 Tri Fuzz 넣음 (사이에 넣기)" in l5 and gl(page) == 0,
        "W46 ins i) control, nothing changed: one chain PUT (%r), 'Tri Fuzz 넣음 (사이에 넣기)' (%r), the mark gone (%d)" % (cp, l5[:100], gl(page)))
     ok(not errs, "W46 ins i) control: no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ---------------------------------------------------------------- j) v0.27.2 I9 (GPT review v0.9.0 I9): with the mark, 저장 and 새 이름으로
+    # 저장 read the chain once more after their question; a slot not as then sends nothing
+    def saveas(page, st, n=120):
+        """새 이름으로 저장 on the Rig tab (the prompt answered by st["ask"], else accepted with its default): (the POSTs,
+        the line, the questions asked)"""
+        rclose(page)
+        n0, a0, l0 = len(st["log"]), len(st.get("asked", [])), stx(page)
+        rtab(page, "rig", None)
+        b = page.locator("#frr-t-rig [data-a='saveas']")
+        if not (b.count() and b.is_enabled()):
+            rtab(page, "edit", None)
+            return [], "(no 새 이름으로 저장 button) " + l0, []
+        b.click()
+        until(page, lambda: (posts(st, n0) and not re.search(" 중$", stx(page).split(" · ")[0])) or (stx(page) != l0 and stx(page).startswith("저장 안 함")), n)
+        quiet(page, st)
+        line = stx(page)
+        seen.append(line)
+        rtab(page, "edit", None)
+        return posts(st, n0), line, st.get("asked", [])[a0:]
+
+    def gets_to_post(st, n0):
+        # the GETs from the press to the first POST (their last path part), sorted
+        log = st["log"][n0:]
+        ip = [i for i, x in enumerate(log) if x[0] == "POST"]
+        return sorted(x[1].rsplit("/", 1)[-1] for x in log[:ip[0] if ip else len(log)] if x[0] == "GET")
+
+    def j_case(label, act, ask):
+        """failed_h's mark; the first press of act (save or saveas) stops on it; ask(st) is the answer to the second
+        press's question (it may change the mock first; False: cancelled). n0 at the second press"""
+        st = state()
+        ctx, page, errs, line = failed_h(st)
+        p1, l1, q1 = act(page, st)
+        st["ask"] = ask(st)
+        n0 = len(st["log"])
+        p2, l2, q2 = act(page, st)
+        st["ask"] = None
+        ng = [x[1].rsplit("/", 1)[-1] for x in st["log"][n0:] if x[0] == "GET"]
+        print("  W46 ins measured j) %s: %d GET %r, %d POST" % (label, len(ng), ng, len(p2)))
+        return st, ctx, page, errs, p1, l1, p2, l2, q2, n0, ng
+
+    def j_slot9(st):
+        def a(d):
+            st["chain"][8] = PEQ
+            dev_make(st, 9)
+        return a
+
+    def j_nokey(st):
+        def a(d):
+            st["hook"] = chain_as(st, drop=9)
+        return a
+
+    def j_next10(st):
+        def a(d):
+            st["chain"][9] = PEQ
+            dev_make(st, 10)
+        return a
+    J_KEEP = " · 사이에 넣기의 새 블록 없이 저장 (9번 칸 빈 칸)"
+    J_LINES = {"slot9": "저장 안 함 · 9번 칸이 물음 때와 다름 (지금 Para EQ 2) · 다시 읽기",
+               "nokey": "저장 안 함 · 9번 칸을 못 읽음 · 물음 때 배치를 확인 못 함 · 다시 읽기",
+               "next10": "저장 안 함 · 10번 칸이 물음 때와 다름 (지금 Para EQ 2) · 다시 읽기"}
+    J_ASK = {"slot9": j_slot9, "nokey": j_nokey, "next10": j_next10, "kept": lambda st: None, "cancel": lambda st: (lambda d: False)}
+    for jn, kind, act in (("j1~j5", "저장", save), ("j6~j10", "새 이름으로 저장", saveas)):
+        for mode in ("slot9", "nokey", "next10", "kept", "cancel"):
+            st, ctx, page, errs, p1, l1, p2, l2, q2, n0, ng = j_case("%s %s" % (kind, mode), act, J_ASK[mode])
+            ok(not p1 and l1.startswith("저장 안 함 · 사이에 넣기에서 새 블록이 안 들어감") and len(q2) == 1 and J_KEEP in q2[0],
+               "W46 ins %s %s %s: the first press stops on the mark (%r, %r), the second asks with it (%r)" % (jn, kind, mode, p1, l1[:120], q2))
+            if mode in J_LINES:
+                # the save's reads: one chain and one rig read (fresh); a redrawn part may read its block after the stop
+                # (the Scene 음량 bar reads once per read of the screen, and the stop starts a new one: cut)
+                ok(p2 == [] and l2 == J_LINES[mode] and ng.count("Chain") == 1 and ng.count("Rigs") == 1 and not [x for x in st["log"][n0:] if x[0] == "PUT"],
+                   "W46 ins %s %s %s: changed during the question: no POST (%r), the line %r, one chain and one rig read, no PUT (%r)" % (jn, kind, mode, p2, l2[:160], ng))
+            elif mode == "kept":
+                want = "saveRigAs" if act is saveas else "saveRig"
+                ok(len(p2) == 1 and p2[0][1].endswith("/" + want) and l2.startswith("새 이름으로 저장: TST-YOU-2" if act is saveas else "저장함")
+                   and gets_to_post(st, n0) == ["Chain", "Rigs"] and gl(page) == 0,
+                   "W46 ins %s %s kept: one POST %s (%r), the line %r, a chain and a rig read before it (%r), the mark gone (%d)"
+                   % (jn, kind, want, p2, l2[:100], gets_to_post(st, n0), gl(page)))
+            else:
+                ok(p2 == [] and ng == [], "W46 ins %s %s cancelled: no POST (%r), no GET (%r)" % (jn, kind, p2, ng))
+            if act is save and mode == "slot9":
+                # the screen counts as not read: the mark says so and 저장 waits for 다시 읽기; then once more on the mark as
+                # read, and the next press asks naming the block read and saves the layout kept
+                t = todo(page)
+                seen.append(t)
+                sb = page.locator("#frr [data-a='save']").first
+                dis = sb.count() and sb.is_disabled()
+                ok("9번 칸을 못 읽음 · 다시 읽기" in t and dis,
+                   "W46 j1 after the stop: 확인할 것 says 9번 칸을 못 읽음 · 다시 읽기 (%r), 저장 disabled (%r)" % (t[:200], dis))
+                rclose(page, "[data-a='reload']")
+                until(page, lambda: "Para EQ 2 읽음" in todo(page), 120)
+                quiet(page, st)
+                p3, l3, q3 = save(page, st)
+                p4, l4, q4 = save(page, st)
+                ok(not p3 and l3.startswith("저장 안 함 · 사이에 넣기에서 9번 칸에 Tri Fuzz 대신 Para EQ 2 읽음") and len(p4) == 1 and q4
+                   and "읽은 대로 저장 (Tri Fuzz 대신 Para EQ 2)" in q4[-1],
+                   "W46 j1 after 다시 읽기: 저장 POST 0 on the mark as read (%r, %r), the next asks naming it (%r) and POST 1 (%r)" % (p3, l3[:160], q4[-1:], p4))
+            ok(not errs, "W46 ins %s %s %s: no page errors: %s" % (jn, kind, mode, errs[:3]))
+            ctx.close()
+    # j11) control: the mark gone (이대로 두기): 저장 at the first press, the plain rig read only (no chain GET)
+    st = state()
+    ctx, page, errs, line = failed_h(st)
+    b = page.locator("#frr-todo [data-a='gapkeep']")
+    nb = b.count()
+    if nb:
+        b.first.click()
+        until(page, lambda: "표식 지움" in stx(page), 60)
+        quiet(page, st)
+    n0 = len(st["log"])
+    p, l, q = save(page, st)
+    print("  W46 ins measured j11) no mark: %d GET, %d POST" % (len([x for x in st["log"][n0:] if x[0] == "GET"]), len(p)))
+    ok(nb == 1 and gl(page) == 0 and len(p) == 1 and gets_to_post(st, n0) == ["Rigs"],
+       "W46 ins j11) control, no mark (이대로 두기): 저장 POST 1 at the first press (%r), only the rig read before it (%r)" % (p, gets_to_post(st, n0)))
+    ok(not errs, "W46 ins j11) no page errors: %s" % errs[:3])
     ctx.close()
 
     # ---------------------------------------------------------------- g) 320 px: the mark's buttons 44 px, nothing sideways
@@ -16197,7 +16433,10 @@ def w46_load(browser, kw):
     POST b) the press's read gives the other rigs' ids rotated (the rig now keeps its own): no POST, the screen read
     again; the next press goes with LEMON's id c) 연주's 이전·다음 with a) d) controls: a normal press, the name form
     without ids, a hole at the target's id. v0.27.1b (GPT review v0.8.0 R) e) the list read again after the unsaved-changes
-    question gives two rigs one id (CLEAN-01 takes LEMON's): no POST; controls yes, no, and a press by name (no loadedID)."""
+    question gives two rigs one id (CLEAN-01 takes LEMON's): no POST; controls yes, no, and a press by name (no loadedID).
+    v0.27.2 (GPT review v0.9.0 R9) f) in that list the rig now must be beside its own id when the press uses the ids (ids
+    swapped with another row, loadedID gone: no POST); controls the name and id moved together, a press by name, the
+    same mismatch from the first read."""
     import urllib.parse as up
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     BAN = re.compile("꼭|바로|따로|보통|—")
@@ -16450,6 +16689,47 @@ def w46_load(browser, kw):
        "W46 load e4) control: no loadedID (the press goes by name), the ids doubled during the question: one POST ['LEMON'], 'LEMON 불러옴' (%r, %r, %r)"
        % (st["asked"], pp, line[:100]))
     ok(not errs, "W46 load e4) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ f) v0.27.2 R9 (GPT review v0.9.0 R9): after the question the rig now
+    # is still beside its own id in the list (a press that uses the ids)
+    ci = rigset()["rigs"]["RigNames"].index("YOU")
+    NOW = "물음 사이에 Rig 목록이 바뀜 (지금 Rig의 ID가 목록과 다름) · 불러오기 안 보냄 · 다시 읽음"
+
+    def swap(st, keys):
+        # rows ci (YOU, the rig now) and 0 (CLEAN-01) change places in the lists named
+        r = st["rigs"]
+        for k in keys:
+            r[k][ci], r[k][0] = r[k][0], r[k][ci]
+
+    def f_ids(st, d):
+        swap(st, ("RigIds", "AllRigIds"))
+        d.accept()
+
+    def f_pair(st, d):
+        swap(st, ("RigIds", "AllRigIds", "RigNames", "AllRigNames"))
+        d.accept()
+
+    def f_noid(st, d):
+        st["rigs"].pop("loadedID", None)
+        d.accept()
+    for fn, ask, prep, want in (("f1", f_ids, None, None), ("f2", f_pair, None, [ID(2)]), ("f3", f_noid, None, None), ("f4", f_ids, by_name, ["LEMON"])):
+        st, ctx, page, errs, line, ng, pp = e_case(ask, prep)
+        print("  W46 load measured %s): %d GET, %d POST" % (fn, ng, len(pp)))
+        if want is None:
+            ok(len(st["asked"]) == 1 and pp == [] and NOW in line and rn(page) == "YOU" and st["rigs"]["loadedName"] == "YOU",
+               "W46 load %s) the rig now's id moved or gone during the question: no POST (%r), the line %r, YOU still open (%r)" % (fn, pp, line[:160], st["rigs"]["loadedName"]))
+        else:
+            ok(len(st["asked"]) == 1 and pp == [want] and "LEMON 불러옴" in line,
+               "W46 load %s) control (%s): one POST %r (%r), 'LEMON 불러옴' (%r)" % (fn, "the name and id moved together" if fn == "f2" else "a press by name", want, pp, line[:100]))
+        ok(not errs, "W46 load %s) page errors: %s" % (fn, errs[:3]))
+        ctx.close()
+    # f5) control: the same mismatch from the first read: no question, no POST (the first read's own check)
+    st, ctx, page, errs, line, ng, pp = e_case(lambda st, d: d.accept(), lambda st: swap(st, ("RigIds", "AllRigIds")))
+    print("  W46 load measured f5): %d GET, %d POST" % (ng, len(pp)))
+    ok(st["asked"] == [] and pp == [] and "Rig 목록과 ID 순서가 맞지 않아 불러오기 막음" in line,
+       "W46 load f5) control: YOU's id moved before the press: no question (%r), no POST (%r), the line %r" % (st["asked"], pp, line[:120]))
+    ok(not errs, "W46 load f5) page errors: %s" % errs[:3])
     ctx.close()
 
     bad = [BAN.findall(x) for x in seen if x and BAN.search(x)]
