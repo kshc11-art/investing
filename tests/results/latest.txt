@@ -1,12 +1,12 @@
-# run_tests v0.28.0 log
-- time (UTC): 2026-12-22 12:05:30
+# run_tests v0.29.0 log
+- time (UTC): 2026-12-22 16:35:47
 - python: 3.13.18 on Linux-6.18.44-fc-v4990-x86_64-with-glibc2.39
 - scope: static/document/browser checks only; HARDWARE TEST REQUIRED items are not covered
 - fixtures: 69 generated in a temporary folder
-- web/index.html sha256: dd85057c82f973975101f6f3263adb4947f8295be5374c426778389b010b5154 (2994759 bytes)
-- web/flexrig.user.js sha256: 82308565b6bd8c0db190ea74e0c7d2ad80c36a9e8f296fb3c9e77ac1a1f6d199 (389470 bytes)
-- sources sha256: 65aee721fe4545a2 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
-- git HEAD: c07776e
+- web/index.html sha256: faf54bc831c51f57b7ba6ce39bdcb22ea7023f4ed921c78251976d3e9bfa56cd (3011506 bytes)
+- web/flexrig.user.js sha256: b524c68d12321a17375a3a32304b6cbb2802145927995afb5ff73ba2b7c8bcbd (396498 bytes)
+- sources sha256: cee169f715b9f420 (web/template.html, web/app.js, data/*.json, rigs/*.json: recompute with python3 tests/run_tests.py --hash)
+- git HEAD: 7b4993d
 
 ## T1 validator on project rigs
    ANNIE            STATIC PASS                E0 W0  SCHEMA PASS | CATALOG PASS | RULES PASS | minFw 5.0.0
@@ -117,10 +117,10 @@ T5 R12 split path without path switch                         PASS  exit=1 expec
 T5 R12 path typo                                              PASS  exit=1 expect=E-PATH
 
 ## T6 build --check (generated files and cross-references)
-   # build v0.28.0
+   # build v0.29.0
    - rigs 10, songs 10, checks 89, troubles 35, tutorials 24, models 380
    - generated regions 45, outputs 16, stale 0
-   - web/index.html 2994759 bytes
+   - web/index.html 3011506 bytes
 T6 build.py --check exit 0                                    PASS  exit=0
 
 ## T8 build cross-checks (v0.3.0 review counterexamples)
@@ -152,54 +152,11 @@ T10 25 doc feature table: one row per feature                  PASS  doc 34 rows
 
 ## T7 web page in a headless browser
    ## chromium 158.0.8127.36
-     W1 checked 465 block states
-     W9 checked 397 distinct link targets
-     W46 find measured i) matrix: the song 200 of 200, the song and the section 200 of 200
-     W45 dup measured c): 46 GET, 9 PUT, 0 POST
-     W46 load measured e1) ids doubled during the question: 9 GET, 0 POST
-     W46 load measured e2) the question yes: 6 GET, 1 POST
-     W46 load measured e3) the question no: 1 GET, 0 POST
-     W46 load measured e4) name press, ids doubled during the question: 6 GET, 1 POST
-     W46 load measured f1): 9 GET, 0 POST
-     W46 load measured f2): 6 GET, 1 POST
-     W46 load measured f3): 9 GET, 0 POST
-     W46 load measured f4): 6 GET, 1 POST
-     W46 load measured f5): 1 GET, 0 POST
-     W46 dup measured a) 다시 읽기: 11 GET (block reads ['Graphic_EQ_2', 'Graphic_EQ', 'Graphic_EQ_2', 'Graphic_EQ', 'Graphic_EQ']), 0 PUT, 0 POST
-     W46 dup measured f): 46 GET, 9 PUT, 0 POST
-     W46 dup measured l) Gain changed at the first Scene PUT: 39 GET, 7 PUT
-     W46 dup measured l) On changed at the first Scene PUT: 39 GET, 7 PUT
-     W46 dup measured m) Gain changed at the third Scene PUT: 44 GET, 8 PUT
-     W46 dup measured n1) Routing AB at the chain write: 15 GET, 0 PUT
-     W46 dup measured n2) Routing AB from the chain PUT on: 34 GET, 5 PUT
-     W46 dup measured o): 46 GET, 9 PUT, 0 POST
-     W46 dup measured q) slot 9 empty before the original's A3 key: 45 GET, 8 PUT
-     W46 dup measured r) slot 9 empty at the first Scene PUT: 37 GET, 6 PUT
-     W46 dup measured s) a fourth scene at the first Scene PUT: 37 GET, 6 PUT
-     W46 dup measured t) another block in slot 9 after the chain PUT: 16 GET, 1 PUT
-     W46 ins measured i) cab10: 16 GET, 0 chain PUT
-     W46 ins measured i) Routing AB: 19 GET, 0 chain PUT
-     W46 ins measured i) switch off: 0 GET, 0 chain PUT
-     W46 ins measured i) control: 24 GET, 1 chain PUT
-     W46 ins measured j) 저장 slot9: 3 GET ['Chain', 'Rigs', 'Graphic_EQ'], 0 POST
-     W46 ins measured j) 저장 nokey: 3 GET ['Chain', 'Rigs', 'Graphic_EQ'], 0 POST
-     W46 ins measured j) 저장 next10: 3 GET ['Chain', 'Rigs', 'Graphic_EQ'], 0 POST
-     W46 ins measured j) 저장 kept: 3 GET ['Chain', 'Rigs', 'Rigs'], 1 POST
-     W46 ins measured j) 저장 cancel: 0 GET [], 0 POST
-     W46 ins measured j) 새 이름으로 저장 slot9: 3 GET ['Chain', 'Rigs', 'Graphic_EQ'], 0 POST
-     W46 ins measured j) 새 이름으로 저장 nokey: 3 GET ['Chain', 'Rigs', 'Graphic_EQ'], 0 POST
-     W46 ins measured j) 새 이름으로 저장 next10: 3 GET ['Chain', 'Rigs', 'Graphic_EQ'], 0 POST
-     W46 ins measured j) 새 이름으로 저장 kept: 3 GET ['Chain', 'Rigs', 'Rigs'], 1 POST
-     W46 ins measured j) 새 이름으로 저장 cancel: 0 GET [], 0 POST
-     W46 ins measured j11) no mark: 2 GET, 1 POST
-     chromium: 5998 assertions
    ## webkit: SKIP (BrowserType.launch: Executable doesn't exist at /opt/pw-browsers/webkit-2388/pw_)
    
    engines: chromium
    
-   5998 assertions, 0 failed
-   Task was destroyed but it is pending!
-   task: <Task pending name='Task-47457' coro=<BrowserContext._on_route() running at /usr/local/lib/python3.13/site-packages/playwright/_impl/browser_context.py:406> wait_for=<Future pending cb=[shield.<locals>._outer_done_callback() at /usr/local/lib/python3.13/asyncio/tasks.py:984, Task.task_wakeup()]> cb=[EventEmitter._call_handler.<locals>.on_done() at /usr/local/lib/python3.13/site-packages/playwright/_impl/event_emitter.py:100]>
+   6167 assertions, 0 failed
 T7 test_web.py exit 0                                         PASS  exit=0
 
 ## Summary
