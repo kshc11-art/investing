@@ -2,7 +2,7 @@
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
 // @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; edits only on a TST- copy; scene recall and rig loading on any rig)
-// @version     0.28.0
+// @version     0.29.0
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
 // @run-at      document-end
@@ -19,7 +19,7 @@
    on the next open and never sent by itself (holdBack). */
 (function () {
   'use strict';
-  var RV = '0.28.0';
+  var RV = '0.29.0';
   var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","PostGain":"블록 출력 이득","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","PreGain":"블록 입력 이득","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","SltEQOn":"블록 EQ 켜기","SltMix":"Block Mix: 블록 안 원음·처리음 비율","SltPhase":"위상 뒤집기","SltPhaseR":"R쪽 위상 뒤집기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
   var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
   if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
@@ -5138,7 +5138,7 @@
   // fresh (one read less) and is checked again in the read right before the chain PUT (the step's pre) and before each
   // scene key (dpKey); the copy's values are compared again (값 다시 대조) before it goes 켬 in the scene picked and before
   // the original goes 끔 there; a stop says what the scene picked now plays in slots n and n+1 as read after it, and
-  // '둘 다 켜짐' when both read 켬 (also in '확인할 것' while it holds). Nothing is written back
+  // '둘 다 켬' when both read 켬 (also in '확인할 것' while it holds). Nothing is written back
   // DP: s (the block the sheet is for), pick (the scene the copy plays in, 0 without scenes)
   var DP = { s: null, pick: 0 };
   function dpRt(v) { return '경로(Routing)가 직렬 S로 읽히지 않음 (' + (v == null ? '값 없음' : v) + ')'; }
@@ -5549,7 +5549,7 @@
     });
   }
   // v0.27.1b (C line 2, plan ruling 5): slots d.n (the original) and d.n+1 (the copy) in scene d.pick as the screen
-  // reads them now: '<A3> 지금: n번 원래 블록 켬 · (n+1)번 새 블록 켬' and, both 켬, ' · 둘 다 켜짐: <A3> 부르기 전에 Scene
+  // reads them now: '<A3> 지금: n번 원래 블록 켬 · (n+1)번 새 블록 켬' and, both 켬, ' · 둘 다 켬: <A3> 부르기 전에 Scene
   // 표에서 한쪽 끔'; '' when the two are not there or not read. Reads only
   function dpBoth(d) {
     var c = S.scn, a = S.slots[d.n - 1], b = S.slots[d.n], k0, k1, v0, v1, w;
@@ -5560,13 +5560,13 @@
     v0 = S.fs[k0];
     v1 = S.fs[k1];
     w = sceneOf(d.pick);
-    return w + ' 지금: ' + d.n + '번 원래 블록 ' + stateName(1, v0) + ' · ' + (d.n + 1) + '번 새 블록 ' + stateName(1, v1) + (v0 === 1 && v1 === 1 ? ' · 둘 다 켜짐: ' + w + ' 부르기 전에 Scene 표에서 한쪽 끔' : '');
+    return w + ' 지금: ' + d.n + '번 원래 블록 ' + stateName(1, v0) + ' · ' + (d.n + 1) + '번 새 블록 ' + stateName(1, v1) + (v0 === 1 && v1 === 1 ? ' · 둘 다 켬: ' + w + ' 부르기 전에 Scene 표에서 한쪽 끔' : '');
   }
   // '확인할 것' ([T11] VIEW.editTop calls pendHtml): a 하나 더 kept (MV.diff) of the rig on screen while both blocks read
   // 켬 in the scene picked
   function dpHtml() {
     var d = MV.diff, w;
-    if (!d || !d.dp || !sameRig(S.rigs, d.rig) || (w = dpBoth(d.dp)).indexOf('둘 다 켜짐') < 0) return '';
+    if (!d || !d.dp || !sameRig(S.rigs, d.rig) || (w = dpBoth(d.dp)).indexOf('둘 다 켬') < 0) return '';
     return '<div class="sec" id="frr-dpb"><h3>하나 더 <span>확인 필요</span></h3><p class="hint">' + esc(w) + '</p></div>';
   }
   pendHtml = (function (f) { return function () { return f() + dpHtml(); }; })(pendHtml);

@@ -13110,7 +13110,7 @@ def w46_dup(browser, kw):
            and fsm(st, 3, 8) == 1 and fsm(st, 3, 9) == 0
            and line.startswith("하나 더 멈춤: 값 다시 대조 (A3에서 새 블록 켜기 전) · 값 1개 다름: " + word)
            and all(w in line for w in ("원래 블록은 그대로 둠", "9번 칸의 새 블록: 보낸 뒤 기기에서 바뀜", "A3 지금: 8번 원래 블록 켬 · 9번 새 블록 그대로"))
-           and "둘 다 켜짐" not in line and "새 블록: 꺼짐" not in line and not pp and "둘 다 켜짐" not in s1,
+           and "둘 다 켬" not in line and "새 블록: 꺼짐" not in line and not pp and "둘 다 켬" not in s1,
            "W46 dup l) %s set on the copy at the first Scene PUT: 7 PUTs (%r), A3 8/9 = %r/%r, the line (%r), first 저장 POST 0 (%r)"
            % (key, puts(st, n0), fsm(st, 3, 8), fsm(st, 3, 9), line[:300], s1[:160]))
         ok(not errs, "W46 dup l) %s page errors: %s" % (key, errs[:3]))
@@ -13121,20 +13121,20 @@ def w46_dup(browser, kw):
     ctx, page, errs, n0, line = run_h(st, at_scene_put(3, lambda s: s["objs"]["Graphic_EQ_2"]["props"].__setitem__("Gain", 0.31)))
     ng = len([x for x in st["log"][n0:] if x[0] == "GET"])
     print("  W46 dup measured m) Gain changed at the third Scene PUT: %d GET, %d PUT" % (ng, len(puts(st, n0))))
-    BOTH = "A3 지금: 8번 원래 블록 켬 · 9번 새 블록 켬 · 둘 다 켜짐: A3 부르기 전에 Scene 표에서 한쪽 끔"
+    BOTH = "A3 지금: 8번 원래 블록 켬 · 9번 새 블록 켬 · 둘 다 켬: A3 부르기 전에 Scene 표에서 한쪽 끔"
     t = todo(page)
     seen.append(t)
     pp, s1 = save(page, st)
     ok(len(puts(st, n0)) == 8 and puts(st, n0)[-1] == {"Scene3_8_Mode": 1} and fsm(st, 3, 8) == 1 and fsm(st, 3, 9) == 1
        and all(w in line for w in ("하나 더 멈춤: 값 다시 대조 (A3에서 원래 블록 끄기 전)", "원래 블록은 그대로 둠", BOTH)),
        "W46 dup m) Gain set at the third Scene PUT: 8 PUTs (%r), A3 8/9 = %r/%r (both on), the line says so (%r)" % (puts(st, n0), fsm(st, 3, 8), fsm(st, 3, 9), line[:400]))
-    ok("둘 다 켜짐" in t and not pp and "둘 다 켜짐" in s1,
-       "W46 dup m) 확인할 것 carries 둘 다 켜짐 (%r); the first 저장 POST 0 with it (%r)" % (t[:200], s1[:240]))
+    ok("둘 다 켬" in t and not pp and "둘 다 켬" in s1,
+       "W46 dup m) 확인할 것 carries 둘 다 켬 (%r); the first 저장 POST 0 with it (%r)" % (t[:200], s1[:240]))
     l2 = reload(page, st, "옮긴 블록 다시 대조")
     t2 = todo(page)
     seen.append(t2)
-    ok(len(puts(st, n0)) == 8 and "둘 다 켜짐" in t2 and fsm(st, 3, 8) == 1 and fsm(st, 3, 9) == 1,
-       "W46 dup m) 다시 읽기: nothing written back (%d PUT), 확인할 것 still says 둘 다 켜짐 (%r, %r)" % (len(puts(st, n0)), t2[:200], l2[:160]))
+    ok(len(puts(st, n0)) == 8 and "둘 다 켬" in t2 and fsm(st, 3, 8) == 1 and fsm(st, 3, 9) == 1,
+       "W46 dup m) 다시 읽기: nothing written back (%d PUT), 확인할 것 still says 둘 다 켬 (%r, %r)" % (len(puts(st, n0)), t2[:200], l2[:160]))
     ok(not errs, "W46 dup m) page errors: %s" % errs[:3])
     ctx.close()
 
