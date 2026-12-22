@@ -7079,7 +7079,8 @@ window.FLEX = {"meta":{"version":"0.27.1","fwBase":"5.2.0","validator":"0.3.1","
       // v0.27.1 (GPT review v0.8.0 S): installing the remote ('리모컨 설치' opened a section of 22 first), a block copied
       // ('이펙터 복제' found nothing, '블록 하나 더' a check item)
       rem: ['리모컨', '리모콘', 'remote'], ins: ['설치', 'install', '깔기', '깔아'], blk: ['이펙터', '이펙트', '블록', 'effect', 'block'],
-      dup: ['복제', '하나 더', 'duplicate'] },
+      // v0.27.2 (GPT review v0.9.0 S9): '블록 복사' too (here only: the ordinary search does not read 복사 as 복제)
+      dup: ['복제', '복사', '하나 더', 'duplicate'] },
     rows: [
       [[['scn', 'vol'], ['ab', 'vol'], ['snd', 'vol']], ['음량 맞추기 · 최근 곡 ', 'Scene별 음량 목표와 실측 · 매뉴얼의 설계값', 'level'], '#diag--trouble--P-05'],
       [[['ped', 'vol'], ['ped', 'jmp']], ['페달·음량 · 최근 곡 ', '페달 배정과 범위 · 매뉴얼의 설계값', 'pedal']],
@@ -7092,7 +7093,12 @@ window.FLEX = {"meta":{"version":"0.27.1","fwBase":"5.2.0","validator":"0.3.1","
   };
   function sNeed(terms, nq) {
     var has = {}, ab = {}, r = homeRig(), out = [], ws = [], songs = [];
-    terms.forEach(function (t) {
+    // v0.27.2 (GPT review v0.9.0 S9): these rows read the query once more: a colon, slash, middle dot or comma is a space
+    // ('LEMON: A3 음량', 'LEMON/A3 음량', 'A1:A3 교환'), a pedal word glued to a volume word is two words ('볼륨페달',
+    // '페달볼륨'). The ordinary rows and the '…으로 찾음' line keep the words as typed (terms, nq)
+    var q2 = nq.replace(/[：:·\/／,，]/g, ' ').replace(/(볼륨|음량)페달/g, '$1 페달').replace(/페달(볼륨|음량)/g, '페달 $1');
+    var ts = q2 === nq ? terms : sTerms(q2);
+    ts.forEach(function (t) {
       var s = sStrip(t), u = t.replace(/[.,!?()[\]]/g, '');
       if (/^[ab][1-3]$/.test(s)) ab[s] = 1;
       // a scene word whole ('신호' is not 신); the others also as the start of a word ('열리지', '급격히', '맞바꾸기')
@@ -7100,18 +7106,29 @@ window.FLEX = {"meta":{"version":"0.27.1","fwBase":"5.2.0","validator":"0.3.1","
         if (SINT.w[k].some(function (w) { return t === w || s === w || (k !== 'scn' && t.indexOf(' ') < 0 && t.indexOf(w) === 0); })) has[k] = 1;
       });
       // v0.27.1 (GPT review v0.8.0 S): what a word can name a song by: the word whole, without its particle or a stop
-      // ('LEMON에서', 'annie.'), and their synonyms ('레몬')
-      ws = ws.concat(sAlts(t), sAlts(s), sAlts(u), sAlts(sStrip(u)));
+      // ('LEMON에서', 'annie.'), and their synonyms ('레몬'); v0.27.2 (S9): also without 의 · 이랑 · 랑 ('레몬의', '레몬이랑')
+      ws = ws.concat(sAlts(t), sAlts(s), sAlts(u), sAlts(sStrip(u)), sAlts(u.replace(/(의|이랑|랑)$/, '')));
     });
     var n = Object.keys(ab).length;
     if (n) has.ab = 1;
     if (n > 1) has.ab2 = 1;
     // songs named, in D.rigs order: an id or a one-word title among those words ('lemon-dt' names LEMON-DT, not LEMON), a
     // title of several words ('Master Rig D') as whole words of the query
-    var line = ' ' + nq.replace(/[.,!?()[\]]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    var line = ' ' + q2.replace(/[.,!?()[\]]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    // v0.27.2 (S9): such a title may be followed by a particle ('Map of the Problematique에서', '…의'); a title is read with
+    // the query's separators as spaces too, so a title that holds one still meets its own spelling
+    function titleIn(ti) {
+      var i = line.indexOf(' ' + ti), end;
+      while (i >= 0) {
+        end = i + ti.length + 1;
+        if (/^(의|이랑|랑|에서|은|는|을|를|에|와|과|도|만)? /.test(line.slice(end))) return true;
+        i = line.indexOf(' ' + ti, i + 1);
+      }
+      return false;
+    }
     D.rigs.forEach(function (x) {
-      var id = sNorm(x.id, true), ti = sNorm(x.title, true).replace(/[.,!?()[\]]/g, ' ').replace(/\s+/g, ' ').trim();
-      if (ws.indexOf(id) >= 0 || (ti && (ti.indexOf(' ') < 0 ? ws.indexOf(ti) >= 0 : line.indexOf(' ' + ti + ' ') >= 0))) songs.push(x);
+      var id = sNorm(x.id, true), ti = sNorm(x.title, true).replace(/[.,!?()[\]：:·\/／，]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (ws.indexOf(id) >= 0 || (ti && (ti.indexOf(' ') < 0 ? ws.indexOf(ti) >= 0 : titleIn(ti)))) songs.push(x);
     });
     SINT.rows.forEach(function (x) {
       // a kind written '!k' must not be in the query
@@ -7130,6 +7147,11 @@ window.FLEX = {"meta":{"version":"0.27.1","fwBase":"5.2.0","validator":"0.3.1","
         if (row && !out.some(function (z) { return z.go === row.go; })) out.push(row);
       });
     });
+    // v0.27.2 (S9): a pedal word and a volume word ('A3 볼륨페달') put the 페달·음량 rows first, the others in their order
+    if (has.ped && has.vol) {
+      var pedal = function (z) { return /--pedal$/.test(z.go); };
+      out = out.filter(pedal).concat(out.filter(function (z) { return !pedal(z); }));
+    }
     return out;
   }
   function search(q) {

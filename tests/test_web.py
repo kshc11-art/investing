@@ -19675,7 +19675,10 @@ def w46_find(browser, kw):
     (with P-19), the remote's Scene 자리 바꾸기; a row is listed once. One word alone gives no such row, queries that
     worked keep their first row, changelog rows stay last. Nothing leaves the page. v0.27.1 (GPT review v0.8.0 S): a song
     named in the query (id, title or Korean name, a particle dropped) gets the row instead of the recent song, one row per
-    song named, and '리모컨 설치', '이펙터 복제' and 'A1→A3 교환' open the 리모컨 task, its 같은 블록 하나 더 and Scene 자리 바꾸기."""
+    song named, and '리모컨 설치', '이펙터 복제' and 'A1→A3 교환' open the 리모컨 task, its 같은 블록 하나 더 and Scene 자리 바꾸기.
+    v0.27.2 (GPT review v0.9.0 S9): the rows in front also read a song named with 의 · 이랑 · a colon · a slash · a middle dot
+    or a title of several words before a particle, a pedal word glued to a volume word ('볼륨페달' puts 페달·음량 first),
+    '블록 복사' and 'A1:A3 교환'; the ordinary rows stay as they were."""
     BAN = re.compile("꼭|바로|따로|보통|—")
     out = []
 
@@ -19860,6 +19863,76 @@ def w46_find(browser, kw):
         ok(not [x for x in r if "같은 블록 하나 더" in x[1]], "W46F h) '%s' gives no 같은 블록 하나 더 row (%r)" % (q, [x[:3] for x in r[:2]]))
     r = rows("씬음량")
     ok(r[:1] and r[0][1] == "음량 맞추기 · 최근 곡 YOU" and r[0][2] == "#rig--YOU--level", "W46F h) '씬음량' names the recent song YOU (%r)" % r[:1])
+    # i) v0.27.2 (GPT review v0.9.0 S9): under 최근 곡 YOU a song named with 의 · 이랑 · ':' · '/' · '·', or a title of
+    # several words before a particle, still gets the row; a pedal word glued to a volume word is the pedal, and with a
+    # pedal and a volume word the 페달·음량 row comes first; 복사 is 하나 더's word; a colon between two scenes
+    recent("YOU")
+    for q in ("레몬의 씬 음량", "LEMON: A3 음량", "LEMON의 A3 음량", "LEMON/A3 음량", "LEMON·A3 음량"):
+        r = rows(q)
+        ok(r[:1] and r[0][1:3] == ["음량 맞추기 · Lemon", "#rig--LEMON--level"], "W46F i) '%s' under 최근 곡 YOU opens LEMON's 음량 맞추기 first (%d %r)" % (q, len(r), [x[:3] for x in r[:2]]))
+        new += need(r)
+    for q, want in (("Map of the Problematique에서 A3 음량", ["음량 맞추기 · Map of the Problematique", "#rig--MOTP--level"]),
+                    ("map of the problematique의 페달 볼륨", ["페달·음량 · Map of the Problematique", "#rig--MOTP--pedal"])):
+        r = rows(q)
+        ok(r[:1] and r[0][1:3] == want, "W46F i) '%s': a title of several words before a particle opens %s first (%d %r)" % (q, want[1], len(r), [x[:3] for x in r[:2]]))
+        new += need(r)
+    r = rows("레몬이랑 YOU A3 음량")
+    ok({x[2] for x in r[:2]} == {"#rig--LEMON--level", "#rig--YOU--level"}, "W46F i) '레몬이랑 YOU A3 음량': a row for each song first (%r)" % [x[:3] for x in r[:3]])
+    new += need(r)
+    for q in ("A3 볼륨페달", "A3 볼륨 페달"):
+        r = rows(q)
+        ok(len(r) > 1 and r[0][1:3] == ["페달·음량 · 최근 곡 YOU", "#rig--YOU--pedal"] and r[1][2] == "#rig--YOU--level" and "#diag--trouble--P-05" in [x[2] for x in r[:4]],
+           "W46F i) '%s': 페달·음량 first, then 음량 맞추기, P-05 among the first four (%d %r)" % (q, len(r), [x[:3] for x in r[:4]]))
+        new += need(r)
+    for q in ("볼륨페달", "음량페달", "페달볼륨"):
+        r = rows(q)
+        ok(r[:1] and r[0][2] == "#rig--YOU--pedal", "W46F i) '%s': the recent song's 페달·음량 first (%d %r)" % (q, len(r), [x[:3] for x in r[:2]]))
+        new += need(r)
+    for q in ("블록 복사", "이펙터 복사"):
+        r = rows(q)
+        ok(r[:1] and r[0][:3] == DUP and [x[2] for x in r].count("#remote") == 1, "W46F i) '%s': the remote's 같은 블록 하나 더 first, #remote once (%d %r)" % (q, len(r), [x[:3] for x in r[:2]]))
+        new += [x for x in r if x[:3] == DUP]
+    r = rows("A1:A3 교환")
+    ok(r[:1] and r[0][2] == "#remote" and "Scene 자리 바꾸기" in r[0][1], "W46F i) 'A1:A3 교환': the remote's Scene 자리 바꾸기 first (%d %r)" % (len(r), [x[:3] for x in r[:2]]))
+    new += need(r)
+    # the matrix: 10 spellings of LEMON x 10 sentences x 최근 곡 YOU and LEMON. The review's own 200 queries are not in its
+    # file (it gives 162 → 200 for the song, 122 → 200 for the song and the section); this set gave 144 and 144 at c7c71e3
+    SP10 = ["LEMON", "lemon", "Lemon", "레몬", "LEMON에서", "레몬에서", "LEMON의", "레몬의", "LEMON:", "레몬:"]
+    SE10 = [("A3 음량", "level"), ("씬 음량", "level"), ("씬음량", "level"), ("드라이브 너무 커요", "level"), ("솔로 볼륨", "level"), ("A3 볼륨", "level"),
+            ("페달 볼륨", "pedal"), ("페달 급격", "pedal"), ("페달이 갑자기 커져요", "pedal"), ("볼륨페달", "pedal")]
+    hs, hp, mx = 0, 0, []
+    for rec in ("YOU", "LEMON"):
+        recent(rec)
+        for sp in SP10:
+            for s, pg in SE10:
+                r = rows(sp + " " + s)
+                a = bool(r) and r[0][2].startswith("#rig--LEMON--")
+                c = bool(r) and r[0][2] == "#rig--LEMON--" + pg
+                hs += a
+                hp += c
+                if not c:
+                    mx.append((rec, sp + " " + s, r[0][2] if r else None))
+                new += need(r)[:1]
+    print("  W46 find measured i) matrix: the song %d of 200, the song and the section %d of 200" % (hs, hp))
+    ok(hs == 200, "W46F i) matrix (own set; the review's is not in its file): the first row is LEMON's page %d of 200 (c7c71e3: 144) (%r)" % (hs, mx[:4]))
+    ok(hp == 200, "W46F i) matrix (own set; the review's is not in its file): the first row is LEMON's page for that need %d of 200 (c7c71e3: 144) (%r)" % (hp, mx[:4]))
+    # controls: 복사 with Scene, Rig or alone is not the block's 하나 더; a word ending like a particle ('주의', '노랑') names no
+    # song; a slash in a size ('1/4 케이블') opens no task; a song named plainly and the ordinary rows of 'LEMON: A3 음량'
+    recent("YOU")
+    for q in ("Scene 복사", "Rig 복사", "복사"):
+        r = rows(q)
+        ok(not [x for x in r if "같은 블록 하나 더" in x[1]], "W46F i) '%s' gives no 같은 블록 하나 더 row (%r)" % (q, [x[:3] for x in r[:2]]))
+    r = rows("페달")
+    ok(r and not need(r), "W46F i) '페달' alone gives no row in front (%r)" % [x[:3] for x in r[:2]])
+    for q in ("주의 씬 음량", "노랑 씬 음량"):
+        r = rows(q)
+        ok(r[:1] and r[0][1] == "음량 맞추기 · 최근 곡 YOU", "W46F i) '%s' names no song: the recent song YOU (%r)" % (q, [x[:3] for x in r[:2]]))
+    r = rows("1/4 케이블")
+    ok(r[:1] and r[0][2] == "#doc--05" and not any(x[0] == "작업" for x in r), "W46F i) '1/4 케이블' opens #doc--05 first, no task (%r)" % [x[:3] for x in r[:2]])
+    r = rows("LEMON 페달 볼륨")
+    ok(r[:1] and r[0][2] == "#rig--LEMON--pedal", "W46F i) 'LEMON 페달 볼륨' opens LEMON's 페달·음량 first (%r)" % [x[:3] for x in r[:2]])
+    r = rows("LEMON: A3 음량")
+    ok(["Rig", "LEMON: Lemon", "#rig--LEMON"] in [x[:3] for x in r], "W46F i) 'LEMON: A3 음량' still lists the Rig row LEMON: Lemon (%r)" % [x[:3] for x in r[:6]])
     # g) wording of the new rows; no request leaves the page
     new = [x for x in new if x]
     ok(new and not [x for x in new if BAN.search(x[1] + " " + x[3])], "W46F no banned word or em dash in the new rows (%r)" % [x[1:4:2] for x in new if BAN.search(x[1] + " " + x[3])])
