@@ -2,7 +2,7 @@
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
 // @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; edits only on a TST- copy; scene recall and rig loading on any rig)
-// @version     0.27.2
+// @version     0.28.0
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
 // @run-at      document-end
@@ -19,7 +19,7 @@
    on the next open and never sent by itself (holdBack). */
 (function () {
   'use strict';
-  var RV = '0.27.2';
+  var RV = '0.28.0';
   var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","PostGain":"블록 출력 이득","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","PreGain":"블록 입력 이득","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","SltEQOn":"블록 EQ 켜기","SltMix":"Block Mix: 블록 안 원음·처리음 비율","SltPhase":"위상 뒤집기","SltPhaseR":"R쪽 위상 뒤집기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
   var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
   if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
@@ -801,6 +801,9 @@
     w = e && c.ok && !x.two;
     f = c.cur === x.n;
     h = '<div class="bh"><h2><small>' + (f ? 'Scene ' + x.short + ' · 지금' : (now ? '지금 ' + esc(now.label) : '지금 Scene 확인 못 함') + ' · 보는 중 ' + x.short) + '</small>' + esc(x.label) + '</h2>' + shutBtn() + '</div>';
+    // v0.28.0 (GPT review v0.9.0 U9, plan v0.28.0 ruling 11): from the press on a 켬·끔 복사 or 자리 바꾸기 target until
+    // its run ends, the box naming the two Scenes and the scope comes first ([T1] VIEW.sceneNow); the order below stays
+    h += VIEW.sceneNow ? VIEW.sceneNow(x) : '';
     if (w) h += '<button type="button" class="pri wide" data-a="fire" data-can="edit"' + (S.busy ? ' disabled' : '') + '>기기에서 ' + x.short + (f ? ' 다시' : '') + ' 부르기</button>' +
       (f ? '' : '<p class="hint">보는 것만으로는 기기 소리가 바뀌지 않음 · 부르기를 눌러야 ' + x.short + '로 바뀜</p>');
     if (!e) h += '<p class="mu">' + esc(whyNot('edit')) + '</p>';
@@ -1906,6 +1909,7 @@
   //   VIEW.now(x)        the bar of the scene now, beside '지금 <scene>' (T2: Scene 음량 −1 / +1); x may be null
   //   VIEW.sceneGain(x)  the scene sheet, under 부르기 (T2: that scene's Scene 음량)
   //   VIEW.sceneCopy(x)  the scene sheet, under 앰프 A/B (T1: 켬·끔 복사, 자리 바꾸기)
+  //   VIEW.sceneNow(x)   v0.28.0 the scene sheet, first under its head (T1: the box of a 복사 or 자리 바꾸기 on the way)
   //   VIEW.blockAll(s)   the block sheet's Scene 상태 section (T1: 모든 Scene 켬 / 끔 / 그대로)
   //   VIEW.blockMove(s)  the block sheet's 자리 row, before 빼기 (T3: ↑ 앞 칸, ↓ 뒤 칸)
   //   VIEW.editTop()     v0.27.0 편집, #frr-ebox at the top: '확인할 것' ([T11]: a stopped move, the note of a page before)
@@ -1987,7 +1991,7 @@
   function keyOf(t) { var r = t.closest('[data-k]'); return r && r.getAttribute('data-k'); }
   function stepKey(t, dir) { var c = S.cur, k = keyOf(t), m = c && k && c.meta[k]; if (m) send(k, step(m, c.v[k], dir), true); }
 
-  // ---- [T1] Scene 맞추기·복사·자리 바꾸기 (T1 only): sceneBatch rowAll sceneCopy sceneSwap abAll; ACT.cellAll, VIEW.sceneCopy, VIEW.blockAll
+  // ---- [T1] Scene 맞추기·복사·자리 바꾸기 (T1 only): sceneBatch rowAll sceneCopy sceneSwap abAll; ACT.cellAll, VIEW.sceneCopy, VIEW.sceneNow, VIEW.blockAll
   // v0.25.0 T1 (plan v0.25.0 A 묶음 쓰기, D T1): many scene keys as one action through the scene write path there is
   // (fresh, gate, api.fs and its allow-list fsOk), no new kind of write. Only Scene<n>_<i>_Mode and SceneDoubleSwitch<n>
   // of one-state scenes; never UserFootSwitchText (names), ModeNew, colours or Scene<n>Slot<k>Preset (preset recall).
@@ -2074,6 +2078,8 @@
       var i, got, m = 0, diff = [], held = [], tail;
       S.busy = false;
       S.job = '';
+      // v0.28.0 (ruling 11): the run ended: the box of a 복사 or 자리 바꾸기 goes before the sheet is drawn again
+      S.cpn = null;
       if (!fs || typeof fs !== 'object') return unread();
       S.fs = fs;
       S.scn = scenesOf(S.fs, S.slots);
@@ -2092,6 +2098,8 @@
     }, function (e) {
       S.busy = false;
       S.job = '';
+      // v0.28.0: stopped, refused or closed: the box goes too
+      S.cpn = null;
       if (out) return unread();
       stop(e);
     });
@@ -2183,7 +2191,8 @@
     var a = sceneBy(src), b = to === 'all' ? null : sceneBy(to), words;
     if (S.busy || !canWrite() || !a || a.two || (to !== 'all' && (!b || b.n === src))) return;
     words = a.label + ' → ' + (b ? b.label : '모든 Scene') + ' 복사';
-    if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀 · 이름(스위치 글자)·색·프리셋 불러오기는 그대로 · 저장해야 기기에 남음')) return;
+    cpOn('copy', src, to);
+    if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀 · 이름(스위치 글자)·색·프리셋 불러오기는 그대로 · 저장해야 기기에 남음')) return cpOff();
     sceneBatch(words, function (fs, c) {
       var x = sceneBy(src, c), out = [], skip = [], i, y, why, n = 0;
       if (!x || x.two) return { no: x ? '두 상태 Scene이 되어 복사 안 함' : 'Scene 스위치가 바뀌어 복사 안 함' };
@@ -2198,6 +2207,8 @@
       if (!n) return { no: skip.join(' · ') || '받을 Scene 없음' };
       return { items: out, skip: skip };
     });
+    // v0.28.0: a batch that did not start (its own checks) leaves no box
+    if (!S.busy) cpOff();
   }
   // two scenes trade their slot states and amp sides (both sides' keys, slot by slot); the switch names stay. v0.25.0
   // review: a swap that stops after a key went out keeps every pair with its value from before (SW.pend, for this rig):
@@ -2277,7 +2288,8 @@
     words = a.label + ' ↔ ' + b.label + ' 자리 바꾸기';
     // v0.25.2 (R2): one stopped swap at a time: a swap of any pair waits (its values from before would be lost)
     if (p) return status(words + ': 멈춘 자리 바꾸기 ' + p.abs + '부터 · 그 Scene 판의 이어서·처음대로·지금대로');
-    if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 그대로라 기기에서 바꿈 · 저장해야 기기에 남음' + holdWarn())) return;
+    cpOn('swap', n1, n2);
+    if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 그대로라 기기에서 바꿈 · 저장해야 기기에 남음' + holdWarn())) return cpOff();
     sceneBatch(words, function (fs, c) {
       var x = sceneBy(n1, c), y = sceneBy(n2, c), out = [], i, ka, kb, va, vb, why;
       if (!x || !y) return { no: 'Scene 스위치가 바뀌어 바꾸지 않음' };
@@ -2311,6 +2323,7 @@
       hold(r.rk, r.items, !r.read);
       return r.read ? swLeft(swNot(r.items)) : ' · Scene 판의 자리 바꾸기 이어서 또는 처음대로';
     } });
+    if (!S.busy) cpOff();
     function hold(rk, items, lost) { SW.pend = { rig: rk, n: [n1, n2], words: words, ab: a.label + ' ↔ ' + b.label, abs: a.short + ' ↔ ' + b.short, items: items, seen: false, lost: lost, fs: S.fs, chk: chk }; }
   }
   // the rest of a stopped swap (back false: every key to its swapped value) or the pair as it was (back true: every key
@@ -2389,6 +2402,42 @@
     if (!one) return '<p class="hint">한 상태 Scene이 없어 모든 Scene 맞추기 없음 · 기기에서</p>';
     return '<div class="row" data-all><div class="rl"><b>모든 Scene</b><span class="gl">' + one + '개 Scene 한 번에</span></div>' +
       seg('rowall', same ? m : -1, [[1, '켬'], [2, '끔'], [0, '그대로']], true) + '</div>' + (two.length ? '<p class="hint">두 상태 Scene은 건너뜀: ' + two.join(', ') + '</p>' : '');
+  };
+  // v0.28.0 (GPT review v0.9.0 U9 second line, plan v0.28.0 ruling 11): at 390x844 the scene sheet is 543 px for 1840 px
+  // of content and 켬·끔 복사 · 자리 바꾸기 sit at its end, so from the press on a target until the run ends a box at
+  // the top of the sheet names the two Scenes and what is written (VIEW.sceneNow) and the sheet is scrolled to it; the
+  // run's end takes it away (sceneBatch) and the sheet stays at the top; 취소 puts the sheet back where it was. Display
+  // only: the question and every request stay as they were. S.cpn: null or { kind: 'copy' | 'swap', a: the scene n,
+  // b: the scene n or 'all', top: the sheet's scrollTop at the press, f: the pressed button as a selector }; the focus
+  // stays in the sheet (the redraw takes the pressed button: the sheet holds it, and after 취소 the button again)
+  S.cpn = null;
+  function cpOn(kind, a, b) {
+    var t = root && root.activeElement, mine = !!(el.sh && el.sh.contains && (!t || el.sh.contains(t))), k = t && t.getAttribute && t.getAttribute('data-a'), v = t && t.getAttribute && t.getAttribute('data-v');
+    S.cpn = { kind: kind, a: a, b: b, top: el.sh ? el.sh.scrollTop : 0, f: k && v && /^\w+$/.test(k) && /^\w+$/.test(v) ? '[data-a="' + k + '"][data-v="' + v + '"]' : '' };
+    drawScene();
+    if (!el.sh) return;
+    el.sh.scrollTop = 0;
+    t = root && root.activeElement;
+    if (mine && !(t && el.sh.contains(t))) fGo(el.sh);
+  }
+  function cpOff() {
+    var p = S.cpn, t;
+    S.cpn = null;
+    if (!p) return;
+    drawScene();
+    if (!el.sh) return;
+    el.sh.scrollTop = p.top;
+    t = p.f && el.pn && el.pn.querySelector ? el.pn.querySelector(p.f) : null;
+    if (t && root && root.activeElement === el.sh) fGo(t);
+  }
+  // the box: div.sec as the copy and swap sections are; no button, nothing to focus
+  VIEW.sceneNow = function () {
+    var p = S.cpn, sw = !!p && p.kind === 'swap';
+    function nm(n) { var x = sceneBy(n); return x ? x.short : 'Scene ' + n; }
+    if (!p) return '';
+    return '<div class="sec" data-cpnow="' + (sw ? 'swap' : 'copy') + '"><h3>' + (sw ? '자리 바꾸기' : '켬·끔 복사') + ' <span>' + esc(nm(p.a)) + (sw ? ' ↔ ' : ' → ') +
+      (p.b === 'all' ? '모든 Scene' : esc(nm(p.b))) + '</span></h3><p class="hint">적용 범위: ' + (sw ? '두 Scene의' : '받을 Scene의') +
+      ' 칸마다 켬·끔·그대로와 앰프 A/B · 이름(스위치 글자)·색·프리셋 불러오기는 그대로</p></div>';
   };
   // the scene sheet: 켬·끔 복사 (another scene, 모든 Scene) and 자리 바꾸기; a scene that cannot take them has no button
   // and says why. v0.25.2 (R2): while a swap is stopped no sheet offers a swap: the pair's sheets have its box, any
