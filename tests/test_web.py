@@ -10540,7 +10540,7 @@ def w43_swap(browser, kw):
     seen.extend([p2] + h2)
     ok(acts(b1) == ["swgo", "swback", "swkeep"] and w1 == [] and acts(b3) == ["swgo", "swback", "swkeep"] and w3 == [],
        "W43 swap e) A1 <-> A3 stopped: both sheets have the box and no plain swap (%r %r %r %r)" % (b1, w1, b3, w3))
-    ok(b2 == [] and w2 == [] and len(h2) == 1 and "멈춘 자리 바꾸기 A1 ↔ A3부터 · 그 Scene 판에서 이어서·처음대로·지금대로" in h2[0],
+    ok(b2 == [] and w2 == [] and len(h2) == 1 and "멈춘 자리 바꾸기 A1 ↔ A3부터 · 그 Scene 창에서 이어서·처음대로·지금대로" in h2[0],
        "W43 swap e) the A2 sheet offers no swap and says which one is stopped (%r %r %r)" % (b2, w2, h2))
     ok(len(fs_puts(st)) == k0 and len(st["asked"]) == a0, "W43 swap e) opening the three sheets asks nothing and sends nothing (%r)" % st["asked"][a0:])
     # a swap button the A2 sheet drew before (as one left on screen) is refused when pressed: no question, no request
@@ -10552,7 +10552,7 @@ def w43_swap(browser, kw):
     page.wait_for_timeout(300)
     s = stx(page)
     seen.append(s)
-    ok(len(st["asked"]) == a0 and len(st["log"]) == n1 and "A2 DRIVE ↔ A1 CLEAN 자리 바꾸기: 멈춘 자리 바꾸기 A1 ↔ A3부터 · 그 Scene 판의 이어서·처음대로·지금대로" in s,
+    ok(len(st["asked"]) == a0 and len(st["log"]) == n1 and "A2 DRIVE ↔ A1 CLEAN 자리 바꾸기: 멈춘 자리 바꾸기 A1 ↔ A3부터 · 그 Scene 창의 이어서·처음대로·지금대로" in s,
        "W43 swap e) a second swap (A2 <-> A1) while A1 <-> A3 is stopped: no question, no request, the line says which comes first (%r %r %r)" % (st["asked"][a0:], st["log"][n1:][:3], s[:160]))
     # the 11th PUT was there for a second swap; none went out, so 처음대로 goes as sent
     c["mute"] = ()
@@ -17744,7 +17744,7 @@ def w43_keep(browser, kw):
     KEY = "flexrig.remote.hold.v1"
     BAN = re.compile("꼭|바로|따로|보통|—")
     ROUTE = re.compile(r"^http://headrushflexprime\.local/")
-    LEFT = "이전 접속에서 끝나지 않은 것 있음 · 저장 전에 Scene 판과 편집 탭에서 확인"  # v0.27.0 the menu is gone: the note is in '확인할 것' on 편집
+    LEFT = "이전 접속에서 끝나지 않은 것 있음 · 저장 전에 Scene 창과 편집 탭에서 확인"  # v0.27.0 the menu is gone: the note is in '확인할 것' on 편집
     seen = []
 
     def until(page, fn, n=160):
@@ -21538,6 +21538,16 @@ def w48_guide(browser, kw):
     go(p, "#remote--daily")
     ls = p.evaluate("() => Array.from(document.querySelectorAll('#view .card a[href^=\"#remote--\"]')).map(a => a.getAttribute('href'))")
     ok("#remote--swap" in ls and "#remote--dup" in ls, "W48 a) 매일 쓰기 links both screens (%r)" % ls)
+    # final review of v0.29.0: facts the rewrite had dropped; and nothing the unit has not shown
+    dt = p.inner_text("#view")
+    lost = [x for x in ("모든 Scene에 한 번에", "리모컨 매뉴얼", "자주 쓰는 것부터", "+12", "이름·색은 그대로") if x not in dt]
+    ok(not lost, "W48 a) 매일 쓰기 keeps the facts (missing %r)" % lost)
+    go(p, "#remote--swap")
+    st = p.inner_text("#view")
+    ok("모든 Scene" in st and "처음 상태" not in st, "W48 a) the swap screen names 모든 Scene and claims nothing about a reload (%r)" % st[:300])
+    go(p, "#remote--safety")
+    sf = p.inner_text("#view")
+    ok("요청은 기기 주소 안에서만" in sf and "PIN 미지원" in sf, "W48 a) 안전 keeps where requests go and the PIN line (%r)" % sf[-400:])
     go(p, "#remote--nope")
     ok(p.locator("#view ul.setlist a[href^='#remote--']").count() == 7, "W48 a) an unknown argument is the hub (%d rows)" % p.locator("#view ul.setlist a[href^='#remote--']").count())
 
@@ -21611,7 +21621,13 @@ def w48_find(browser, kw):
         y = leave()
         g = back()
         ok(y >= 3000 and g[0] == "#find" and abs(g[1] - y) <= 2 and g[2] == "리모컨 설치", "W48 find a) %d: back to the row at %r (%r)" % (i + 1, y, g))
-    # b) the header's 찾기 and a new query open the top
+    # b) the header's 찾기 and a new query open the top; the header's 찾기 tapped on 찾기 itself, after a back, too (final
+    # review of v0.29.0: the kept place was used again and the page jumped to the old row)
+    p.evaluate("() => window.scrollTo(0, 2500)")
+    p.wait_for_timeout(100)
+    p.locator(".hdr .srch").click()
+    p.wait_for_timeout(300)
+    ok(p.evaluate("[location.hash, scrollY]") == ["#find", 0], "W48 find b) 찾기 on 찾기 after a back opens the top (%r)" % p.evaluate("[location.hash, scrollY]"))
     leave()
     p.locator(".hdr .srch").click()
     p.wait_for_timeout(300)
@@ -23851,8 +23867,9 @@ def main():
             w9(page)
             w11(page, R)
             w12(page, R)
-            ok(not external, "%s network requests: %s" % (name, external[:3]))
-            ok(not errs, "%s page errors: %s" % (name, errs[:3]))
+            if COUNT[0] > before:  # --jobs: only the worker that ran the page tests
+                ok(not external, "%s network requests: %s" % (name, external[:3]))
+                ok(not errs, "%s page errors: %s" % (name, errs[:3]))
             ctx.close()
             w5(browser, kw)
             w10(browser, kw)

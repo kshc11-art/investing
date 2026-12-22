@@ -8122,7 +8122,7 @@
           '홈 화면 아이콘: 기기 주소를 연 채 공유 → <b>홈 화면에 추가</b> → <b>웹 앱으로 열기</b> 끄기 (항목이 없는 iOS는 그대로 추가) · 또는 단축어 앱의 <b>URL 열기</b>']) +
         remCard('아래 탭: 연주 · 편집 · Rig · 기기', 'ul', ['<b>연주</b>: 지금 Scene과 큰 Scene 단추 · 앞/뒤 Rig (길게 누름) · 폰을 <b>가로</b>로 들면 왼쪽 Rig, 오른쪽 Scene',
           '<b>편집</b>: 체인 · Scene 표 · 블록 넣기 · 저장', '<b>Rig</b>: 목록 · 찾기 · Rig 불러오기 · 복사본 · <b>새 이름으로 저장</b>',
-          '<b>기기</b>: 연결 · 버전 · <b>API 확인</b> (읽기만, 보고서 복사) · <b>기록</b> 5줄 · 리모컨 닫기']) +
+          '<b>기기</b>: 연결 · 버전 · <b>API 확인</b> (읽기만, 보고서 복사) · <b>기록</b> 5줄 · 리모컨 매뉴얼 · 리모컨 닫기']) +
         // v0.27.0: 편집 opens on the chain view; the header's 메뉴 is gone (its items live in the tabs)
         remCard('편집 탭: 체인', 'ul', ['신호 순서대로 위에서 아래로 (IN → OUT) · 줄 가운데는 Scene 배정(켬·끔), 오른쪽은 지금 <b>켜짐/꺼짐</b>', '줄 누름 → 블록 화면',
           '빈 칸은 <b>+12</b>처럼 보임 · 누르면 블록 넣기', '멈춘 옮기기나 이전 접속 표식이 있으면 맨 위에 <b>확인할 것</b>']) +
@@ -8130,8 +8130,8 @@
           '<b>누르는 범위</b>를 <b>모든 Scene</b>으로 하면 한 번 눌러 모든 Scene을 같게']) +
         remCard('블록 화면', 'ul', ['위에 <b>모델</b> · 값은 한 쪽에 <b>노브</b> 6개 (옆으로 밀거나 ‹ ›) · PreGain 같은 블록 공통 값은 끝 쪽',
           '노브: −/+ 한 단계 · 가운데를 0.15초 누른 채 위아래로 끌기 · 가운데를 누르기만 하면 숫자 입력', '블록 값은 모든 Scene에 같이 바뀜', '켜짐, 앞·뒤 블록, 빼기, 모든 Scene 켬·끔·그대로']) +
-        remCard('Scene 창', 'ul', ['Scene 이름 누름 → Scene 창 (보기만) · <b>기기에서 A3 부르기</b>를 눌러야 기기가 바뀜', 'Scene 음량 · <b>앰프 A/B</b> · 블록마다 <b>켬·끔·그대로</b>와 불러올 프리셋',
-          'Scene 켬·끔 <b>복사</b>와 <b>자리 바꾸기</b>: <a href="#remote--swap">순서 보기</a>']) +
+        remCard('Scene 창', 'ul', ['Scene 이름 누름 → Scene 창 (보기만) · <b>기기에서 A3 부르기</b>를 눌러야 기기가 바뀜', 'Scene 음량 · <b>앰프 A/B</b> · 블록마다 <b>켬·끔·그대로</b>와 불러올 프리셋 (자주 쓰는 것부터)',
+          'Scene 켬·끔 <b>복사</b> (다른 Scene 하나나 모든 Scene에 한 번에)와 <b>자리 바꾸기</b> (이름·색은 그대로): <a href="#remote--swap">순서 보기</a>']) +
         remCard('Scene 음량', 'ul', ['<b>−1 / +1</b> (편집 탭 위, Scene 창): 그 Scene에서만 켬인 앰프 뒤 블록의 dB 값 (예: YOU A3 = 8번 Graphic EQ Gain)', '그런 블록이 없으면 까닭과 넣는 법이 나옴',
           '숫자는 블록 값 · 들리는 크기는 합주에서 확인', 'Scene마다 다른 값은 같은 블록을 빈 칸에 <b>하나 더</b>: <a href="#remote--dup">순서 보기</a>']) +
         remCard('복사본과 저장', 'ol', ['곡 Rig는 읽기만 → <b>복사본 만들기</b> → 이름 입력 (<b>TST-곡이름</b>이 채워져 있음, TST- 뒤 영문·숫자 20자까지) → 복사본이 열림',
@@ -8145,10 +8145,10 @@
     },
     swap: function () {
       return remCard('순서', 'ol', ['<b>리모컨 편집 탭</b> → Scene 이름 누름 → Scene 창 · 곡 Rig면 Rig 탭의 <b>복사본 만들기</b>부터 (TST 복사본에서만 바뀜)',
-        '부르기 아래 <b>켬·끔 복사</b> 또는 <b>자리 바꾸기</b> → 받을 Scene 누름 (예: A3 ↔ A1)',
+        '부르기 아래 <b>켬·끔 복사</b> 또는 <b>자리 바꾸기</b> → 받을 Scene 누름 (예: A3 ↔ A1, 복사는 <b>모든 Scene</b>에도)',
         '확인 창에서 두 Scene 이름 확인 → 확인 · 그 사이 기기에서 이름이나 켬·끔이 바뀌었으면 보내지 않고 멈춤 → 다시 고르기',
         '바뀌는 것: 칸마다 켬·끔·그대로와 앰프 A/B · 그대로인 것: 스위치 글자(이름)·색·프리셋 불러오기 (이름·색은 기기에서)',
-        '<b>부르기</b>로 듣기 → 아래 줄 <b>저장</b> (Rig 전체) · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태']);
+        '<b>부르기</b>로 듣기 → 아래 줄 <b>저장</b> (Rig 전체) · 저장해야 기기에 남음']);
     },
     dup: function () {
       return remCard('순서', 'ol', ['<b>리모컨 편집 탭</b> 맨 아래 <b>확인 전 기능</b> 켜기 (처음은 꺼짐 · 이 페이지 동안만 · 실기 확인 H-43 전)',
@@ -8183,9 +8183,9 @@
           'Scene 부르기와 Rig 불러오기는 곡 Rig에서도 (저장된 Rig 파일은 바꾸지 않음, 저장 안 한 변경이 있으면 먼저 물음)', 'Scene 표는 쓰기 직전에 칸을 다시 읽어 블록이 바뀌었으면 쓰지 않음',
           '모든 Scene·복사·자리 바꾸기는 키를 한 번에 하나씩 보내고, 실패하거나 Rig가 바뀌면 멈춤', '블록 옮기기·사이에 넣기·같은 블록 하나 더는 편집 탭 아래 확인 전 기능을 켤 때만, 체인 쓰기는 한 칸씩',
           '리모컨을 닫으면 이미 나간 요청까지만 가고 멈춤']) +
-        remCard('하지 않는 것', 'ul', ['지우기 · 이름 바꾸기 · 스위치 모드 · 블록 프리셋 · 기기 설정', '바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음)']) +
+        remCard('하지 않는 것', 'ul', ['지우기 · 이름 바꾸기 · 스위치 모드 · 블록 프리셋 · 기기 설정', '요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음)']) +
         remCard('한계', 'ul', ['기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음 → 고치는 동안 기기·공식 편집기에서 Rig 바꾸지 않기',
-          'PIN 인증(Authorize with PIN)이 켜진 기기는 읽지 못함 · PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만', '곡선을 모르는 값은 기기 단위 대신 위치(%)만',
+          'PIN 인증(Authorize with PIN)이 켜진 기기는 읽지 못함 (리모컨은 PIN 미지원) · PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만', '곡선을 모르는 값은 기기 단위 대신 위치(%)만',
           '기기에서 직접 바꾼 값은 <b>다시 읽기</b>, 리모컨을 다시 열기, 화면으로 돌아오기 때 다시 읽음', '8초 동안 답이 없으면 연결 안 됨으로 알림']);
     }
   };
@@ -8313,8 +8313,9 @@
     var hrid = a.getAttribute('data-hrig');
     if (hrid && RIG[hrid] && sceneByName(RIG[hrid], a.getAttribute('data-hscene'))) { UI.scene[hrid] = a.getAttribute('data-hscene'); UI.bank[hrid] = a.getAttribute('data-hbank') || 'A'; }
     // v0.29.0 (B10): leaving 찾기 by a row: this entry keeps the query and the place for findY()
-    if (location.hash === '#find' && a.getAttribute('href') !== '#find') {
-      try { history.replaceState({ flexFind: { q: UI.q || '', y: window.scrollY || 0 } }, ''); } catch (x) { /* refused: back opens the top */ }
+    // (찾기 tapped on 찾기 itself drops that place: it opens the top, as a tap on it from any other screen does)
+    if (location.hash === '#find') {
+      try { history.replaceState(a.getAttribute('href') === '#find' ? null : { flexFind: { q: UI.q || '', y: window.scrollY || 0 } }, ''); } catch (x) { /* refused: back opens the top */ }
     }
     nav(a.getAttribute('href'));
   });

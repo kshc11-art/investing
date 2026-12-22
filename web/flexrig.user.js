@@ -1498,7 +1498,7 @@
       p = swPend();
       if (!p && !hdList().length && !leftNow()) return msg;
     } catch (e) { return msg; }
-    return '이전 접속에서 끝나지 않은 것 있음 · 저장 전에 Scene 판과 편집 탭에서 확인' + (msg ? ' · ' + msg : '');
+    return '이전 접속에서 끝나지 않은 것 있음 · 저장 전에 Scene 창과 편집 탭에서 확인' + (msg ? ' · ' + msg : '');
   }
 
   // ------------------------------------------------------------ values: entered, shown and written
@@ -2317,7 +2317,7 @@
     var p = swPend();
     if (!p || p.seen) return '';
     p.seen = true;
-    return '저장 안 함 · 멈춘 자리 바꾸기 ' + p.ab + ' · ' + swWhere(p) + ' · Scene 판의 이어서·처음대로·지금대로 · 이대로 저장하려면 저장 한 번 더';
+    return '저장 안 함 · 멈춘 자리 바꾸기 ' + p.ab + ' · ' + swWhere(p) + ' · Scene 창의 이어서·처음대로·지금대로 · 이대로 저장하려면 저장 한 번 더';
   }
   function swHeld() { var p = swPend(); return p ? ' · 멈춘 자리 바꾸기를 이대로 저장: ' + p.abs : ''; }
   // '남은 키 <n>개: A2 앰프 A, …' (the first three with the value each still waits for)
@@ -2326,13 +2326,13 @@
     for (i = 0; i < l.length && i < 3; i++) out.push(l[i].what + ' ' + stateName(l[i].slot, l[i].v));
     return l.length ? '남은 키 ' + l.length + '개: ' + out.join(', ') + (l.length > 3 ? ' 외 ' + (l.length - 3) + '개' : '') : '남은 키 없음 · 이어서로 확인';
   }
-  function swLeft(l) { return ' · ' + swKeys(l) + ' · Scene 판의 자리 바꾸기 이어서 또는 처음대로'; }
+  function swLeft(l) { return ' · ' + swKeys(l) + ' · Scene 창의 자리 바꾸기 이어서 또는 처음대로'; }
   function sceneSwap(n1, n2) {
     var a = sceneBy(n1), b = sceneBy(n2), p = swPend(), words, chk = null, was;
     if (S.busy || !canWrite() || !a || !b || a.two || b.two || n1 === n2) return;
     words = a.label + ' ↔ ' + b.label + ' 자리 바꾸기';
     // v0.25.2 (R2): one stopped swap at a time: a swap of any pair waits (its values from before would be lost)
-    if (p) return status(words + ': 멈춘 자리 바꾸기 ' + p.abs + '부터 · 그 Scene 판의 이어서·처음대로·지금대로');
+    if (p) return status(words + ': 멈춘 자리 바꾸기 ' + p.abs + '부터 · 그 Scene 창의 이어서·처음대로·지금대로');
     was = cpSnap(n1, n2);
     cpOn('swap', n1, n2);
     if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 그대로라 기기에서 바꿈 · 저장해야 기기에 남음' + holdWarn())) return cpOff();
@@ -2368,7 +2368,7 @@
       // ran to the end, read back different or not read back: kept as a stop is
       if (r.ok) return '';
       hold(r.rk, r.items, !r.read);
-      return r.read ? swLeft(swNot(r.items)) : ' · Scene 판의 자리 바꾸기 이어서 또는 처음대로';
+      return r.read ? swLeft(swNot(r.items)) : ' · Scene 창의 자리 바꾸기 이어서 또는 처음대로';
     } });
     if (!S.busy) cpOff();
     function hold(rk, items, lost) { SW.pend = { rig: rk, n: [n1, n2], words: words, ab: a.label + ' ↔ ' + b.label, abs: a.short + ' ↔ ' + b.short, items: items, seen: false, lost: lost, fs: S.fs, chk: chk }; }
@@ -2403,7 +2403,7 @@
       p.seen = false;
       p.lost = !r.read;
       p.fs = S.fs;
-      return r.read ? swLeft(swNot(p.items)) : ' · Scene 판의 자리 바꾸기 이어서 또는 처음대로';
+      return r.read ? swLeft(swNot(p.items)) : ' · Scene 창의 자리 바꾸기 이어서 또는 처음대로';
     } });
   }
   // the box of a stopped swap in the sheet of either scene: the keys not at their swapped value yet (or 되읽기 못 함),
@@ -2516,7 +2516,7 @@
       '<p class="hint">받을 Scene의 켬·끔·그대로와 앰프 A/B를 덮어씀 · 이름(스위치 글자)·색·프리셋 불러오기는 그대로</p>' : '') + no + '</div>' +
       (sw ? '<div class="sec" data-swap><h3>자리 바꾸기 <span>' + x.short + ' ↔</span></h3><div class="slots">' + sw + '</div>' +
         '<p class="hint">두 Scene의 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 기기에서</p></div>' : '') +
-      (p && !mate ? '<div class="sec"><p class="hint" data-swhold>멈춘 자리 바꾸기 ' + esc(p.abs) + '부터 · 그 Scene 판에서 이어서·처음대로·지금대로</p></div>' : '');
+      (p && !mate ? '<div class="sec"><p class="hint" data-swhold>멈춘 자리 바꾸기 ' + esc(p.abs) + '부터 · 그 Scene 창에서 이어서·처음대로·지금대로</p></div>' : '');
   };
   // ---- [T1] end
 
