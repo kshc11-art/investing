@@ -4844,7 +4844,7 @@
   // ---- [T9] 사이에 넣기, 확인 전 기능 (v270/ins only)
   // v0.27.0 (plan v0.27.0 A 블록 넣기와 사이에 넣기, B ins): in the chain view's placement mode ([T8] CV.pick) a row
   // '+ 여기에 넣기' at every gap between two blocks, before slot 1 and after slot 14 ([T8] cvGap), behind the switch
-  // '확인 전 기능' (MV.on, [T3]; off, VIEW.gapNote says so), on a rig that can be edited and has an empty slot. Its sheet
+  // '확인 전 기능' (MV.on, [T3]; off, there is no placement mode: [T8] ACT.put), on a rig that can be edited and has an empty slot. Its sheet
   // (kind 'gap') shows how the slot is made: the blocks between the gap and the nearest empty slot on one side move one
   // slot toward it (뒤로 밀기: the first empty slot after the gap, the farthest block first; 앞으로 당기기: the last one
   // before it, the nearest block first), at most 3, each one a block a move of [T3] may take (blockWhy, then sceneWhy for
@@ -5125,7 +5125,6 @@
       });
     });
   }
-  VIEW.gapNote = function () { return MV.on || !gpEmpty() ? '' : '<p class="hint">블록 사이에 넣기는 확인 전 기능 · 아래 스위치</p>'; };
   VIEW.gap = function (k) {
     var at;
     if (!MV.on || !canDo('edit') || !gpEmpty() || !(at = gpAt(k))) return '';
@@ -5832,7 +5831,8 @@
     '.srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,204px);align-items:center;gap:10px;padding:4px 0}.srow .rl{display:block;line-height:1.25}.srow .rl b{overflow-wrap:anywhere}' +
     '.srow .gl{display:block;margin-top:1px;line-height:1.3}.srow .seg{margin:0;padding:2px}.srow .seg button{padding:0 2px;font-size:14px}' +
     '.srow em{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:5px;background:var(--acc);color:var(--ink)}.bsx{margin-top:10px}.bsx button{flex:1 1 auto;width:auto;margin:0;padding:0 10px;min-height:48px;font-size:16px;white-space:nowrap}.bsx:empty{display:none}' +
-    '.agb{position:sticky;bottom:0;z-index:2;margin-top:var(--gap);padding:6px 0;background:var(--bg)}.agb .wide{margin:0;min-height:48px;font-size:16px}' +
+    // 1 px under the bottom bar: its top is not on a whole pixel at every size, and the row behind showed as a line there
+    '.agb{position:sticky;bottom:-1px;z-index:2;margin-top:var(--gap);padding:6px 0 7px;background:var(--bg)}.agb .wide{margin:0;min-height:48px;font-size:16px}' +
     '.row[data-ab]{margin-top:8px}.swr{display:flex;align-items:center;gap:12px}.swr .rl{flex:1;min-width:0;display:block}.swr .gl{display:block;margin-top:2px}.swr .tg{flex:none}' +
     '.row select{width:100%;margin-top:6px}.tg{display:inline-flex;align-items:center;gap:8px;padding:0 12px}.tg::before{content:"";flex:none;width:36px;height:20px;border-radius:10px;background:radial-gradient(circle at 10px 50%,var(--text) 7px,transparent 7.6px) #57524a}.tg.on{color:var(--text)}.tg.on::before{background:radial-gradient(circle at 26px 50%,var(--ink) 7px,transparent 7.6px) var(--acc)}' +
     '#frr-q{display:block;width:100%;min-height:46px;margin:0 0 10px;padding:9px 14px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:inherit;-webkit-appearance:none}' +

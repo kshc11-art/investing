@@ -9537,10 +9537,12 @@ def w45_chain(browser, kw):
     until(page, lambda: read(page))
     quiet(page, st)
     n0 = len(st["log"])
+    # v0.30.0 (plan v0.30.0 P3 4) the mode is with the switch 확인 전 기능 on (off: W49 edit f)
+    tap(page, "[data-a='mvsw']")
     tap(page, "[data-a='put']")
     p = txts(page, "#frr-cv .cvp")
-    ok(not page.locator("#frr-sh").is_visible() and p and p[0].startswith("넣을 자리 고르기") and put(page)[0] == "true" and page.locator("#frr .cvg").count() == 0,
-       "W45 chain g) 블록 넣기 in the chain view: no sheet, the line %r, aria-pressed %r, no gap rows (no VIEW.gap in wave 1)" % (p, put(page)[0]))
+    ok(not page.locator("#frr-sh").is_visible() and p and p[0].startswith("넣을 자리 고르기") and put(page)[0] == "true" and page.locator("#frr .cvg").count() > 0,
+       "W45 chain g) 블록 넣기 in the chain view, the switch on: no sheet, the line %r, aria-pressed %r, the places between the blocks" % (p, put(page)[0]))
     keep(page)
     tap(page, "#frr-cv .cve[data-slot='13']")
     ok("13번 칸: 빈 칸" in h2(page) and not txts(page, "#frr-cv .cvp"), "W45 chain g) +13 opens the add sheet (%r) and ends the mode" % h2(page))
@@ -9577,7 +9579,7 @@ def w45_chain(browser, kw):
     c, ctx, page, errs = opened(st)
     tap(page, "[data-a='put']")
     p = txts(page, "#frr-cv .cvp")
-    ok(p == ["넣을 자리 고르기 · 빈 칸 없음 · 블록을 빼면 넣을 수 있음"] and not page.locator("#frr-cv .cve").count() and len(rows(page)) == 14,
+    ok(p == ["빈 칸 없음 · 블록을 빼면 넣을 수 있음"] and not page.locator("#frr-cv .cve").count() and len(rows(page)) == 14,
        "W45 chain g) 14 blocks, no empty slot: %r" % p)
     keep(page)
     ok(not errs, "W45 chain g) full chain: no page errors: %s" % errs[:3])
@@ -9608,6 +9610,7 @@ def w45_chain(browser, kw):
         until(page, lambda: read(page))
         for mode in ("", " placement mode"):
             if mode:
+                tap(page, "[data-a='mvsw']")
                 tap(page, "[data-a='put']")
             o = page.evaluate(MEASURE)
             ok(len(o["rows"]) == 11 and all(h >= 44 and abs(x - o["cv"]) <= 1 for x, h in o["rows"]) and len(o["add"]) == 3 and all(x >= 44 and h >= 44 for x, h in o["add"])
@@ -14040,10 +14043,13 @@ def w45_ins(browser, kw):
     # ---------------------------------------------------------------- a) the switch off (the default): no gap row
     st = state()
     ctx, page, errs = opened(st)
-    pick(page)
+    page.locator("#frr [data-a='put']").click()
+    until(page, lambda: "11번 칸" in h2(page), 40)
     cv = " ".join(txt(page, "#frr-cv > *"))
-    ok(pressed(page) == "true" and gaps(page) == [] and "블록 사이에 넣기는 확인 전 기능 · 아래 스위치" in cv,
-       "W45 ins a) switch off: placement mode shows no '+ 여기에 넣기' row and says why (%r, %r)" % (gaps(page), cv[:160]))
+    # v0.30.0 (plan v0.30.0 P3 4): off, there is no place between blocks to pick: the add sheet on the first empty slot
+    ok(pressed(page) == "false" and gaps(page) == [] and "11번 칸: 빈 칸" in h2(page),
+       "W45 ins a) switch off: 블록 넣기 shows no '+ 여기에 넣기' row and opens the add sheet on slot 11 (%r, %r)" % (gaps(page), h2(page)))
+    rclose(page)
     seen.append(cv)
     if page.locator("#frr-cv .cve[data-slot='11']").count():
         page.locator("#frr-cv .cve[data-slot='11']").click()
