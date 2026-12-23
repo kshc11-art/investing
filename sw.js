@@ -1,4 +1,4 @@
-/* Flex Rig: the manual opens without the network (v0.32.0). Written by tools/build.py, do not edit by hand.
+/* Flex Rig: the manual opens without the network. Written by tools/build.py, do not edit by hand.
    No page logic and no version in here: this file changes when an alphaTab file does (VENDOR), not with a release of the page. */
 var VENDOR = '31ab3568dd3b', CACHE = 'flexrig-1', LIMIT = 4000;
 var KEEP = ['./', 'web/index.html', 'web/vendor/alphatab/alphaTab.min.js', 'web/vendor/alphatab/Bravura.woff2'];

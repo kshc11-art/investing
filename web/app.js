@@ -6051,9 +6051,9 @@
       // v0.30.0 (master plan P5): 합주 with 음량 or 준비 is the song's level page, Scene with 복사 the remote's copy screen, the text
       // size and page zoom are controls at the end of home
       reh: ['합주'], pre: ['준비'], cop: ['복사'], siz: ['글자 크기', '글자크기', '글자 크게', '글자 작게', '글씨 크기', '글씨 크게', '큰 글자', '큰 글씨', '확대'],
-      // v0.30.0 final review: words of the remote's own screen open its guide (매일 쓰기 explains them)
       // v0.32.0: the manual without the network ('web', set in sNeed: only where sw.js serves this page)
       ofl: ['오프라인', '인터넷 없이'],
+      // v0.30.0 final review: words of the remote's own screen open its guide (매일 쓰기 explains them)
       scr: ['시험 기능', '확인 전 기능', 'scene 배정', '씬 배정', '다시 부르기', '지금 scene에서만', '지금 씬에서만'] },
     // v0.30.0: a kind written '=k' is the whole query, filler words aside: '업데이트' alone, not '펌웨어 업데이트'
     // (or the line as typed: '연결 안 됨' is the name of a screen, its filler words with it)

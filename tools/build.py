@@ -1240,7 +1240,7 @@ def build_web(D, md_texts, errors):
 BUILD_TAG = '<meta name="flexrig-build" content="%s">'
 KEEP = ("./", "web/index.html", "web/vendor/alphatab/alphaTab.min.js", "web/vendor/alphatab/Bravura.woff2")  # seen from sw.js
 
-SW_ON = r"""/* Flex Rig: the manual opens without the network (v0.32.0). Written by tools/build.py, do not edit by hand.
+SW_ON = r"""/* Flex Rig: the manual opens without the network. Written by tools/build.py, do not edit by hand.
    No page logic and no version in here: this file changes when an alphaTab file does (VENDOR), not with a release of the page. */
 var VENDOR = '@VENDOR@', CACHE = 'flexrig-1', LIMIT = 4000;
 var KEEP = [@KEEP@];
