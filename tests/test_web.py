@@ -25142,6 +25142,90 @@ def w48_guide(browser, kw):
     c.close()
 
 
+def w50_guide(browser, kw):
+    """v0.31.0: every button the guide of the remote (#remote--daily, --swap, --dup) names in bold is on the remote, in one of
+    the states its cards describe; the 연주 line says what the tab shows while 시험 기능 is off."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    c = browser.new_context(**kw)
+    p = c.new_page()
+    p.goto(URL)
+    p.wait_for_function("() => !!window.FLEXAPP", timeout=8000)
+    named, text = [], {}
+    for h in ("daily", "swap", "dup"):
+        go(p, "#remote--" + h)
+        p.wait_for_timeout(100)
+        named += p.evaluate("() => Array.from(document.querySelectorAll('#view .card li b')).map(e => e.textContent.trim())")
+        text[h] = p.inner_text("#view")
+    c.close()
+    st = dev_you("TST-YOU")
+    dev_rigset(st, dev_you("LEMON"), dev_you("YOU"))
+    c = browser.new_context(**kw)
+    c.set_default_timeout(6000)
+    mock_dev(c, st)
+    g, errs = remote_open(c, tab=None)
+    g.on("dialog", lambda d: d.accept())
+    see = []
+
+    def look():
+        see.append(g.evaluate("() => { const t = Array.from(%s.querySelectorAll('button, a, h2, h3, label, select, [role=switch], .hint, summary')).filter(e => e.getClientRects().length); return t.map(e => e.textContent + ' ' + (e.getAttribute('aria-label') || '')).join(' | '); }" % SH))
+    g.wait_for_timeout(400)
+    look()
+    play = see[0]
+    rtab(g, "rig")
+    look()
+    rtab(g, "dev")
+    look()
+    rtab(g, "edit", "table")
+    look()
+    g.locator("#frr [data-a='scope']").click()
+    look()
+    for n in (3, 1):
+        rscene(g, n)
+        g.wait_for_timeout(200)
+        look()
+        rclose(g)
+    rtab(g, "edit", "chain")
+    g.locator("#frr [data-a='mvsw']").click()
+    g.wait_for_timeout(150)
+    look()
+    g.locator("#frr [data-a='put']").first.click()
+    g.wait_for_timeout(250)
+    look()
+    g.locator("#frr [data-a='put']").first.click()
+    rslot(g, 11)
+    g.wait_for_timeout(500)
+    g.locator("#frr-pn [data-a='rm']").click()
+    g.wait_for_timeout(900)
+    rclose(g)
+    rslot(g, 4)
+    g.wait_for_timeout(500)
+    look()
+    rclose(g)
+    rslot(g, 6)
+    g.wait_for_timeout(500)
+    look()
+    g.locator("#frr-pn button", has_text="에서만 켬").first.click()
+    g.wait_for_timeout(1200)
+    rclose(g)
+    look()
+    rslot(g, 10)
+    g.wait_for_function("() => /같은 블록 하나 더/.test(%s.querySelector('#frr-pn').textContent)" % SH)
+    look()
+    dev_load(st, "YOU")
+    rclose(g, "[data-a='reload']")
+    g.wait_for_timeout(700)
+    rtab(g, "rig")
+    look()
+    see = re.sub(r"A[1-3](?= (?:다시 )?부르기)", "A3", " ".join(" | ".join(see).split()))
+    # words in bold that are no control ('확인할 것' is drawn only while something is left: w46_ins, w49_stale): addresses, places, things typed, Safari's and iOS's own words
+    SKIP = re.compile(r"headrushflexprime|즐겨찾기|홈 화면에 추가|웹 앱으로 열기|URL 열기|^가로$|^리모컨$|^연주$|^편집$|^기록$|TST-|Rig 전체|노브|리모컨 편집 탭|^지금$|켜짐/꺼짐|^확인할 것$")
+    miss = [w for w in dict.fromkeys(named) if not SKIP.search(w) and " ".join(w.split()) not in see and not all(x.strip() in see for x in re.split(r"[·|/]", w))]
+    ok(not miss, "W50 guide: every control the guide names is on the remote (missing %r)" % miss)
+    ok("Rig 목록" in text["daily"] and "앞/뒤 Rig (길게 누름)" not in text["daily"] and "Rig 목록" in play, "W50 guide: the 연주 line is what the tab shows (%r)" % [x for x in text["daily"].split("\n") if x.startswith("연주:")])
+    ok(not errs, "W50 guide page errors: %s" % errs[:3])
+    c.close()
+
+
 def w48_find(browser, kw):
     """v0.29.0 (GPT review v0.10.0 B10, plan v0.29.0 2): back to 찾기 returns to the row that was tapped, whatever the
     browser's own scroll restore does: a listener that reads scrollY before route() (as another browser's order would)
@@ -27943,6 +28027,55 @@ def w50_first(browser, kw):
     ok(not errs, "W50 first: page errors: %s" % errs[:3])
 
 
+def w50_store(browser, kw):
+    """v0.31.0 (found in the review of v0.31.0, on v0.30.0 too): two open phones of one account whose only difference is in
+    `ui` (the last song) answered each other's writes without an end (20 writes in 12 s). A record the other lacks is still
+    sent back once; the last song alone is not a reason to write to a phone that only listened."""
+    DOC = "data/users/u1/flexrig"
+    pages, ctxs, seen = [], [], [0, 0]
+    for song in ("LEMON", "YOU"):
+        c = browser.new_context(**kw)
+        c.add_init_script(MOCK % "null")
+        g = c.new_page()
+        g.goto(URL)
+        g.wait_for_timeout(300)
+        go(g, "#rig--" + song)
+        g.wait_for_timeout(1000)
+        pages.append(g)
+        ctxs.append(c)
+    for i in (0, 1):
+        seen[i] = pages[i].evaluate("() => window.__dbsets.length")
+        pages[i].evaluate("(s) => { window.FLEXAPP.REC().ui.song = s; }", ("LEMON", "YOU")[i])
+
+    def relay(ms):
+        """each phone's new writes arrive at the other, as the store's onSnapshot brings them"""
+        n = 0
+        for _ in range(ms // 100):
+            for i in (0, 1):
+                new = pages[i].evaluate("(n) => window.__dbsets.slice(n).map(x => x[1])", seen[i])
+                seen[i] += len(new)
+                n += len(new)
+                for d in new:
+                    pages[1 - i].evaluate("(a) => window.__push(a[0], a[1])", [DOC, d])
+            pages[0].wait_for_timeout(100)
+        return n
+    # a check result on the first phone: written once, the other listens and has nothing to add but its last song
+    go(pages[0], "#diag--item--H-25")
+    pages[0].select_option('select[data-f="st"]', "pass")
+    n = relay(5000)
+    got = pages[1].evaluate("() => (window.FLEXAPP.REC().chk['H-25'] || {}).st")
+    ok(got == "pass" and 1 <= n <= 2, "W50 store a) a result on one phone reaches the other, then both are quiet (%r, %d writes in 5 s)" % (got, n))
+    ok(pages[0].evaluate("() => window.FLEXAPP.REC().ui.song") in ("LEMON", "YOU") and relay(1500) == 0, "W50 store a) nothing more is written")
+    # what the other phone lacks is still sent back
+    pages[1].evaluate("""(p) => { const r = JSON.parse(window.__dbdocs[p].json); r.chk = { 'H-27': { st: 'pass', t: '2099-02-01 00:00:00' } }; r.ui = { song: 'ANNIE' };
+        window.__push(p, { v: 3, app: 'flexrig', rev: 500, json: JSON.stringify(r) }); }""", DOC)
+    pages[1].wait_for_timeout(1500)
+    last = json.loads(pages[1].evaluate("() => window.__dbsets[window.__dbsets.length - 1][1].json"))
+    ok("H-25" in last["chk"] and "H-27" in last["chk"], "W50 store b) a record the other phone lacked is written back (%r)" % sorted(last["chk"]))
+    for c in ctxs:
+        c.close()
+
+
 def w50_mark(browser, kw):
     """v0.31.0 (plan v0.31.0 section 3): one word at the end of a heading says what a part is: 가상 (the model in the manual),
     설계 (values the app holds), 실제 기기 (the remote, the only part that reads and writes the unit). The lines that said it
@@ -28385,6 +28518,7 @@ def main():
             w49_first(browser, kw)
             w50_first(browser, kw)
             w50_mark(browser, kw)
+            w50_store(browser, kw)
             w42_find(browser, kw)
             w42_app(browser, kw)
             w43_app(browser, kw)
@@ -28394,6 +28528,7 @@ def main():
             w47_remote(browser, kw)
             w47_find(browser, kw)
             w48_guide(browser, kw)
+            w50_guide(browser, kw)
             w48_find(browser, kw)
             w44_app(browser, kw)
             w38_gpt3(browser, kw)

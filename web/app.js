@@ -335,6 +335,19 @@
   function dbErr(code) {
     return { quota_exceeded: '계정 저장소 용량 초과', resource_exhausted: '계정 저장소 요청 과다 · 잠시 뒤 자동 저장', revoked: '계정 저장소 권한이 바뀜', invalid_argument: '계정 저장소에 쓸 권한이 없음' }[code] || ('계정 저장소 오류 ' + (code || ''));
   }
+  // the records of this phone and of a stored text are the same, whatever their order; ui (last song, layout) is each phone's own
+  function sameRecs(txt) {
+    function canon(v) {
+      if (!v || typeof v !== 'object') return JSON.stringify(v);
+      if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+      return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}';
+    }
+    try {
+      var o = cleanRec(JSON.parse(txt)).rec, m = JSON.parse(JSON.stringify(REC));
+      delete o.ui; delete m.ui;
+      return canon(o) === canon(m);
+    } catch (e) { return false; }
+  }
   function flushDb() {
     if (!STORE.ref) return;
     if (STORE.busy) { STORE.again = true; return; }
@@ -405,7 +418,9 @@
                   var ae2 = document.activeElement;
                   if (!(ae2 && /^(INPUT|TEXTAREA|SELECT)$/.test(ae2.tagName)) && !$('#dvfp')) route();
                 }
-                if (JSON.stringify(REC) !== d2.json) { clearTimeout(STORE.timer); STORE.timer = setTimeout(flushDb, 600); }
+                // v0.31.0: only a record the other lacks is sent back. Two open phones whose last song differs (ui) answered each
+                // other without an end; ui goes out with this phone's own next change
+                if (!sameRecs(d2.json)) { clearTimeout(STORE.timer); STORE.timer = setTimeout(flushDb, 600); }
               });
             } catch (er) { /* this view gives no live updates */ }
           }
@@ -8460,7 +8475,7 @@
           '이 주소를 Safari <b>즐겨찾기</b>에 두면 다음부터 한 번에',
           // v0.26.0 (H-45): Userscripts runs only in the Safari app, so the icon opens Safari (web app off) or a shortcut does
           '홈 화면 아이콘: 기기 주소를 연 채 공유 → <b>홈 화면에 추가</b> → <b>웹 앱으로 열기</b> 끄기 (항목이 없는 iOS는 그대로 추가) · 또는 단축어 앱의 <b>URL 열기</b>']) +
-        remCard('아래 탭: 연주 · 편집 · Rig · 기기', 'ul', ['<b>연주</b>: 지금 Scene과 큰 Scene 단추 · 앞/뒤 Rig (길게 누름) · 폰을 <b>가로</b>로 들면 왼쪽 Rig, 오른쪽 Scene',
+        remCard('아래 탭: 연주 · 편집 · Rig · 기기', 'ul', ['<b>연주</b>: 지금 Scene과 큰 Scene 단추 · <b>Rig 목록</b> (Rig 불러오기를 켜면 앞/뒤 Rig, 길게 누름) · 폰을 <b>가로</b>로 들면 왼쪽 Rig, 오른쪽 Scene',
           '<b>편집</b>: 체인 · Scene 표 · 블록 넣기 · 저장', '<b>Rig</b>: 목록 · 찾기 · Rig 불러오기 · 복사본 · <b>새 이름으로 저장</b>',
           '<b>기기</b>: 연결 · 버전 · <b>API 확인</b> (읽기만, 보고서 복사) · <b>기록</b> 5줄 · 리모컨 매뉴얼 · 리모컨 닫기']) +
         // v0.27.0: 편집 opens on the chain view; the header's 메뉴 is gone (its items live in the tabs)

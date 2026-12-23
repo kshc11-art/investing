@@ -65,7 +65,7 @@ web
   - 메서드는 saveRig·saveRigAs·loadRigConfirm만
   - 지우기·이름 바꾸기·클라우드·초기화·Setlist 쓰기는 하지 않음
   - 쓰기 직전에 Rig를 다시 읽고, 키마다 요청 하나, 체인 쓰기는 한 칸씩
-  - 실기 확인 전 기능은 스위치 뒤 (처음은 꺼짐)
+  - 실기 시험 기능은 스위치 뒤 (처음은 꺼짐)
 - 구조
   - 매뉴얼은 `data/`·`rigs/`에서 `tools/build.py`가 `web/index.html` 한 파일로 만듦
   - 리모컨은 ES5 유저스크립트 한 파일 (`web/flexrig.user.js`, shadow DOM)
