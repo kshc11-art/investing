@@ -581,9 +581,11 @@
   // v0.30.0 (master plan P5): a song opened on this phone; without one homeRig() is the setlist's first, an example
   function songSeen() { return !!(RIG[REC.ui.song] || (isSong(REC.ui.rig) && RIG[REC.ui.rig])); }
   // v0.31.0: what belongs to one person's gear and songs, one closed row at the end of a first screen of a phone without records;
-  // line: what is inside; open: a link that leads inside opened it
-  function mineFold(line, body, open) {
-    return '<details class="card mine"' + (open ? ' open' : '') + '><summary><span class="grow"><b>내 장비 · 예시</b><span class="small mut">' + esc(line) + '</span></span></summary>' + body + '</details>';
+  // id: the screen's (a fold opened stays open when the person comes back from one of its rows, as the check list's do); line:
+  // what is inside; open: a link that leads inside opened it
+  function mineFold(id, line, body, open) {
+    id = 'mine-' + id;
+    return '<details class="card mine" data-chkg="' + id + '"' + (open || UI.chkOpen[id] ? ' open' : '') + '><summary><span class="grow"><b>내 장비 · 예시</b><span class="small mut">' + esc(line) + '</span></span></summary>' + body + '</details>';
   }
   // the first visit is a phone with nothing recorded: no song opened, no 장비 상태 (미확인 is none), no result, no note
   function noRecord() {
@@ -701,11 +703,12 @@
   // the page of the connections was seen (V.dev draws it)
   function connSeen() { if (general() && REC.ui.conn !== '1') { REC.ui.conn = '1'; saveRec(); } }
   function quickItem(q, name) { return '<details><summary><b>' + esc(name || q.t) + '</b></summary><ul>' + q.s.map(function (x) { return '<li>' + linkify(x) + '</li>'; }).join('') + '</ul></details>'; }
-  // v0.31.0: one row on a phone without records, the two THR-II items in the fold (V.learn)
+  // v0.31.0: one row on a phone without records, the two THR-II items in the fold (V.learn); its line names the four in short
+  // (their full names took three lines at 320 px and stand right under it once it is opened)
   function quickCard() {
     if (!general()) return '<div class="card"><h3>빠른 설정</h3>' + D.tutorials.quick.map(function (q) { return quickItem(q); }).join('') + '</div>';
     var qs = D.tutorials.quick.filter(function (q) { return !quickThr(q); });
-    return '<details class="card quick"><summary><span class="grow"><b>빠른 설정</b><span class="small mut">' + esc(qs.map(function (q) { return q.t; }).join(' · ')) + '</span></span></summary>' + qs.map(function (q) { return quickItem(q); }).join('') + '</details>';
+    return '<details class="card quick"><summary><span class="grow"><b>빠른 설정</b><span class="small mut">Global Settings · 풋스위치 · MIDI CC · 공연 전</span></span></summary>' + qs.map(function (q) { return quickItem(q); }).join('') + '</details>';
   }
   function quickThr(q) { return q.t === 'THR-II' ? 'THR-II 빠른 설정' : (q.t === '방식 A 레벨 맞추기' ? q.t : ''); }
   // moved from home in v0.24.0 to the end of the first 문제 해결 screen
@@ -816,7 +819,7 @@
     // v0.28.0 (plan ruling 3): the cards on top, the tiles under them (on wide screens in the second column)
     return '<h2>Flex Prime 운용 매뉴얼<span class="mut">공식 매뉴얼 v5.2.0 기준</span></h2>' +
       '<div class="hgrid"><div class="hc">' + ho(1, safety) + ho(2, real) + (gen ? '' : ho(3, nowrig)) + '</div>' +
-      '<div class="hc">' + ho(4, goals) + (gen ? ho(5, mineFold('예시 Rig ' + cr.title, nowrig)) : '') + '</div></div>' +
+      '<div class="hc">' + ho(4, goals) + (gen ? ho(5, mineFold('home', '예시 Rig ' + cr.title, nowrig)) : '') + '</div></div>' +
       '<div class="seg zsel" role="group" aria-label="글자 크기">' + UIZ.map(function (z) { return '<button type="button" data-uiz="' + z[0] + '" aria-pressed="' + (uizNow() === z[0]) + '">글자 ' + z[1] + '</button>'; }).join('') + '</div>' +
       '<p class="row"><button type="button" class="btn sm" data-zoom="1" aria-pressed="' + zoomOk() + '">두 손가락 확대 허용</button><span class="small mut" data-zoomnote="1" role="status">끄면 앱처럼 고정 · 켜면 브라우저 확대</span></p>' +
       '<p class="small mut">매뉴얼 v' + esc(D.meta.version) + ' · 기준 펌웨어 ' + D.meta.fwBase + '</p>';
@@ -885,7 +888,7 @@
   // the fold of 배우기: the THR-II and 6번 현 steps; quick: with their two 빠른 설정 items
   function learnMine(quick) {
     var qs = quick ? D.tutorials.quick.filter(quickThr) : [];
-    return mineFold('THR-II 연결 · 6번 현 진단 기록', '<ul class="list">' + [['F01', 'THR-II 연결'], ['F09', '6번 현 진단 기록']].map(function (x) {
+    return mineFold('learn', 'THR-II 연결 · 6번 현 진단 기록', '<ul class="list">' + [['F01', 'THR-II 연결'], ['F09', '6번 현 진단 기록']].map(function (x) {
       return '<li><a href="' + H('learn', 'tut', x[0]) + '"><span class="grow">' + x[1] + '</span><span class="chev" aria-hidden="true"></span></a></li>';
     }).join('') + '</ul>' + qs.map(function (q) { return quickItem(q, quickThr(q)); }).join(''));
   }
@@ -2596,7 +2599,7 @@
       return '<h2>Rig</h2>' + (gen ? '<h3>' : '<h3>곡별 Rig</h3><ul class="setlist">' + songs.join('') + '</ul><h3 style="margin-top:18px">') + '범용 Rig</h3><ul class="setlist">' +
         D.rigs.filter(function (r) { return r.kind !== 'song'; }).map(card).join('') + '</ul>' +
         '<h3 style="margin-top:18px">AI 톤</h3><ul class="setlist"><li><a href="#ai"><span class="grow"><span class="rn">새 AI 톤 만들기</span><span class="who">AI에게 설계 부탁 → 검사 → 기기용 .rig 저장</span></span><span class="chev" aria-hidden="true"></span></a></li>' +
-        aiTones().map(aiCard).join('') + '</ul>' + (gen ? mineFold('곡 Rig ' + songs.length, '<ul class="setlist">' + songs.join('') + '</ul>') : '');
+        aiTones().map(aiCard).join('') + '</ul>' + (gen ? mineFold('rig', '곡 Rig ' + songs.length, '<ul class="setlist">' + songs.join('') + '</ul>') : '');
     }
     var r = RIG[p[0]];
     if (!r) return '<p>Rig를 찾지 못했습니다.</p>';
@@ -5638,7 +5641,7 @@
       // v0.31.0: a phone without records: three rows; the question about one guitar's 6번 현 and its 16 cards are in the fold
       (general() ? '<ul class="setlist">' + [['기기 확인', pend ? '먼저 확인할 것 ' + pend : h.n + '/' + h.m, H('diag', 'checks')],
         ['증상별', D.troubles.reduce(function (n, g) { return n + g.items.length; }, 0) + '가지', H('diag', 'troubles')], ['기록', '내보내기 · 가져오기', H('diag', 'records')]].map(row).join('') + '</ul>' +
-        mineFold('6번 현 진단', '<ul class="list"><li><a href="' + H('diag', 'string6') + '"><span class="grow">6번 현 진단</span><span class="chev" aria-hidden="true"></span></a></li></ul>')
+        mineFold('diag', '6번 현 진단', '<ul class="list"><li><a href="' + H('diag', 'string6') + '"><span class="grow">6번 현 진단</span><span class="chev" aria-hidden="true"></span></a></li></ul>')
         : seg + diagString6()) + verifyCard();
   };
   var TREE = [
@@ -7730,7 +7733,7 @@
         '<h3 class="sech">합주 준비</h3><ul class="setlist"><li><a href="' + H('rig', hr.id, 'pedal') + '"><span class="grow"><span class="rn">음량 · 볼륨 페달</span><span class="who">' + esc(name + ' · Scene별 음량 · 페달 범위') + '</span></span><span class="chev" aria-hidden="true"></span></a></li></ul>' +
         (gen ? '<h3 class="sech">탭 연습</h3>' : tabs) +
         '<ul class="list"><li><a href="#learn--sound"><span class="grow"><b>소리 · 파일</b><br><span class="small mut">기기 Practice Tool · NAM · Clone · IR · USB</span></span><span class="chev" aria-hidden="true"></span></a></li></ul>' +
-        (gen ? mineFold('합주 세트리스트 ' + D.setlist.length + '곡 · 탭 연습 ' + rows.length + '곡', setlistCard() + tabs, set) : '');
+        (gen ? mineFold('tab', '합주 세트리스트 ' + D.setlist.length + '곡 · 탭 연습 ' + rows.length + '곡', setlistCard() + tabs, set) : '');
     }
     if (TP.rig !== r.id) tpLoad(r.id);
     var info = TP.data ? tpInfo() : null;

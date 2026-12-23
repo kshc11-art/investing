@@ -27072,7 +27072,7 @@ def w50_first(browser, kw):
         "#home": ["h Flex Prime 운용 매뉴얼 공식 매뉴얼 v5.2.0 기준", "h 기기 조작 열기 실제 기기", "a 처음 설정 -> #remote--setup"] + REMOTE + ["a 먼저 확인할 것 6 -> #diag--checks", "h 작업",
                   "a 합주 준비 음량 · 볼륨 페달 -> #rig--MASTER-D--pedal", "a 가상 기기 조작 실습 -> #dev", "+ %s 예시 Rig Lemon" % MINE] + ZOOM,
         "#learn": ["h 배우기", "h 가상 기기 가상", "a 가상 기기 화면 · 풋스위치 · 노브 눌러 보기 -> #dev", "h 연결: 단자와 케이블", "a 연결 보기 -> #dev--conn", "h 레슨", "a 처음 사용 0/7 -> #learn--first"] +
-                  ["a %s -> %s" % x for x in LEARN[1:]] + ["+ 빠른 설정 Global Settings 필수 · 풋스위치 바로가기 · 자주 쓰는 MIDI CC · 공연 전 점검", "+ %s THR-II 연결 · 6번 현 진단 기록" % MINE],
+                  ["a %s -> %s" % x for x in LEARN[1:]] + ["+ 빠른 설정 Global Settings · 풋스위치 · MIDI CC · 공연 전", "+ %s THR-II 연결 · 6번 현 진단 기록" % MINE],
         "#tone": tone("MASTER-D", "범용 합주"),
         "#tab": ["h 연습 곡 연주 · 탭 · 합주", "h 연주 시작", "a 연주 시작 -> #play--MASTER-D", "h 합주 준비", "a 음량 · 볼륨 페달 범용 합주 · Scene별 음량 · 페달 범위 -> #rig--MASTER-D--pedal", "h 탭 연습",
                  "a 소리 · 파일 기기 Practice Tool · NAM · Clone · IR · USB -> #learn--sound", "+ %s 합주 세트리스트 %d곡 · 탭 연습 %d곡" % (MINE, nset, len(song))],
@@ -27089,9 +27089,9 @@ def w50_first(browser, kw):
         "#diag": GEN["#diag"][:5] + ["+ 장비 상태 FW 5.2.0 · 방식 A · 미확인 4", "h 문제 해결", "b 6번 현", "b 기기 확인", "b 증상별", "b 기록", "b 예", "b 아니오", "b 처음부터", "h 진단 카드 E01~E16"] +
                  ["a %s -> #diag--item--%s" % (it["id"], it["id"]) for it in E] + ["+ 검증 표시"],
     }
-    # the page heights of plan section 0 (390 x 844, 320 x 568); a page shorter than the screen counts as the screen. Two of the plan's
-    # were not what is left when its own parts go (배우기 1150, 기기 800): those are the heights measured here
-    TALL = {"gen": {"#home": (1030, 1110), "#learn": (1285, 1330), "#tone": (815, 830), "#tab": (640, 680), "#diag": (995, 1000), "#rig": (1050, 1090)},
+    # the page heights of plan section 0 (390 x 844, 320 x 568); a page shorter than the screen counts as the screen. The plan's
+    # 800 and 850 for 기기 are less than what is left when its own parts go: those two are the heights measured here
+    TALL = {"gen": {"#home": (1030, 1110), "#learn": (1150, 1230), "#tone": (815, 830), "#tab": (640, 680), "#diag": (995, 1000), "#rig": (1050, 1090)},
             "own": {"#home": (1465, 1660), "#learn": (1760, 1870), "#tone": (815, 830), "#tab": (1640, 1660), "#diag": (2145, 2175)}}
 
     def norm(o):  # the row of a check: its id is enough here (w3 reads its words)
@@ -27199,6 +27199,8 @@ def w50_first(browser, kw):
             q = p.locator("#view " + s).first
             if not q.count() or not q.is_visible():
                 return "missing " + s
+            if s == F and q.evaluate("e => e.parentNode.open"):
+                continue  # opened on this screen before
             q.click()
             p.wait_for_timeout(100)
         return p.evaluate("location.hash")
@@ -27210,8 +27212,18 @@ def w50_first(browser, kw):
                              ("#home", ['.goals a[href="#dev"]'], "#dev"), ("#home", [F, '.nowrig a[href="#play--LEMON"]'], "#play--LEMON")):
         got = press(start, *path)
         ok(got == end, "W50 first d) gen %s: %s in %d taps (%s)" % (start, end, len(path), got))
+    # the fold is open when the person comes back from one of its rows, on that screen only; a new visit starts closed
+    press("#tab", F, 'a[href="#tab--YOU"]')
+    p.go_back()
+    p.wait_for_timeout(150)
+    o = [p.locator("#view " + F).evaluate("e => e.parentNode.open")]
+    p.reload()
+    p.wait_for_timeout(250)
+    ok(o + [p.locator("#view " + F).evaluate("e => e.parentNode.open")] == [True, False], "W50 first d) gen #tab: back from a song the fold is open, closed again on a new visit (%r)" % o)
     press("#learn", "details.quick > summary", "details.quick details >> nth=0 >> summary")
     ok(p.locator("#view details.quick details").first.locator("li").first.is_visible() and p.locator("#view details.quick details").count() == 4, "W50 first d) gen #learn: a 빠른 설정 item in 2 taps, four of them")
+    q = p.evaluate("() => [document.querySelector('#view details.quick > summary .small').textContent.split(' · '), Array.from(document.querySelectorAll('#view details.quick details b')).map(b => b.textContent)]")
+    ok(len(q[0]) == len(q[1]) and all(a in b for a, b in zip(*q)), "W50 first d) the row's line names its four items in their order (%r)" % q)
     c.close()
     c, p = w50_phone(browser, kw, rec=W50_REC, errs=errs)
     for start, path, end in (("#learn", ['[data-go="#learn--map"]'], "#learn--map"), ("#learn", ['ul.list a[href="#learn--tut--F01"]'], "#learn--tut--F01"), ("#diag", ['a[href="#diag--item--E01"]'], "#diag--item--E01"),
