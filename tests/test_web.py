@@ -20412,6 +20412,14 @@ def w49_checks(browser, kw):
     ok(res() == [] and page.evaluate(DIFF)[2] == "+1.0 dB", "W49 level: within 허용 ±1 dB no result line (%r)" % res())
     put("YOU", "A3 LEAD", "")
     ok(res() == [] and page.evaluate(DIFF)[2] == "—", "W49 level: an emptied box has no 차이 and no line (%r)" % page.evaluate(DIFF))
+    # a Scene quieter than the reference is a number with a minus: inputmode decimal opens the iPhone's pad without a minus key
+    page.locator('#view [data-lvl="YOU|A2 DRIVE"]').tap()
+    page.keyboard.press("Control+a")
+    page.keyboard.type("-3")
+    page.locator('#view [data-lvl="YOU|A2 DRIVE"]').blur()
+    page.wait_for_timeout(60)
+    im = page.evaluate("() => Array.from(new Set(Array.from(document.querySelectorAll('#view [data-lvl]')).map(i => i.getAttribute('inputmode') || '')))")
+    ok(im == [""] and page.evaluate(DIFF)[1] == "−5.0 dB" and [x.split(" · ")[0] for x in res()] == ["A2 DRIVE 5 dB 작음"], "W49 level: a number below the reference can be typed (%r, %r)" % (im, page.evaluate(DIFF)))
     put("YOU", "A2 DRIVE", 5.5)
     ok([x.split(" / ")[0] for x in res()] == ["A2 DRIVE 3.5 dB 큼 · 이 Scene에서만 켜진 음량 블록 없음 · Scene 음량용 블록 넣기"], "W49 level: a Scene without such a block (%r)" % res())
     put("YOU", "A1 CLEAN", 2)
@@ -20520,6 +20528,21 @@ def w49_checks(browser, kw):
         page.wait_for_timeout(60)
         sw = page.evaluate("() => [document.documentElement.scrollWidth, innerWidth, Array.from(document.querySelectorAll('#view .tblwrap')).filter(e => e.scrollWidth > e.clientWidth + 1).length]")
         ok(sw[0] <= sw[1] and sw[2] == 0, "W49 320 px %s: nothing runs out of the screen (%r)" % (h, sw))
+    # a number and its dB stay on one line (H-42 broke '1 / dB'): the result lines of a rig with long Scene names, the steps
+    TWO = """() => { const o = [], w = document.createTreeWalker(document.getElementById('view'), 4); let n, m; const re = /\\d\\sdB/g;
+        while ((n = w.nextNode())) { if (!n.parentElement.closest('#lvlres, ol.snd-ol') || !n.parentElement.offsetParent) continue; re.lastIndex = 0;
+            while ((m = re.exec(n.data))) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); o.push(new Set(Array.from(r.getClientRects()).map(x => Math.round(x.top))).size); } }
+        return o; }"""
+    for vp in (320, 360, 390):
+        page.set_viewport_size({"width": vp, "height": 844})
+        go(page, "#rig--HYSTERIA--level")
+        for s in ("A2 CHORUS", "A3 SOLO", "B1 BASS RIFF"):
+            put("HYSTERIA", s, 16)
+        n1 = page.evaluate(TWO)
+        go(page, "#diag--item--H-42")
+        page.wait_for_timeout(60)
+        n2 = page.evaluate(TWO)
+        ok(len(n1) >= 2 and len(n2) >= 1 and set(n1 + n2) == {1}, "W49 %d px: a number and its dB on one line (%r, %r)" % (vp, n1, n2))
     ok(not errs, "W49 page errors: %s" % errs[:3])
     ctx.close()
 

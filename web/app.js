@@ -4797,7 +4797,7 @@
     if (s.name === r.levelRef) return '<p><b>' + esc(s.name) + ' 기준 Scene</b> · 0으로 적고 나머지를 비교</p>';
     p = lvlPick(r, s, d > 0); f = p.first;
     go = f && f.pre ? '리모컨 › 편집 › ' + f.slot + ' ' + f.block : '리모컨 › Scene 음량';
-    return '<p><b>' + esc(s.name) + ' ' + String(Math.abs(d)) + ' dB ' + (d > 0 ? '큼' : '작음') + '</b> · ' +
+    return '<p><b>' + esc(s.name) + ' <span class="nowrap">' + String(Math.abs(d)) + ' dB ' + (d > 0 ? '큼' : '작음') + '</span></b> · ' +
       esc(f ? f.slot + ' ' + f.block + ' ' + f.key + '부터 ' + (d > 0 ? '내림' : '올림') + ' · 시작값' : '이 Scene에서만 켜진 음량 블록 없음 · Scene 음량용 블록 넣기') + '</p>' +
       '<p class="small mut">' + esc(go) + ' · TST 복사본에서</p>' +
       (f && f.pre && p.after ? '<p class="small mut">' + esc('차이가 남으면 리모컨 › Scene 음량 · ' + p.after.slot + ' ' + p.after.block + ' ' + p.after.key) + '</p>' : '');
@@ -4810,13 +4810,14 @@
     h = lvlRes(r, s); li.innerHTML = h; li.hidden = !h;
     box.firstElementChild.hidden = !$('[data-lvlres]:not([hidden])', box);
   }
+  // no inputmode on the boxes: a Scene quieter than the reference needs a minus, which the iPhone's decimal pad does not have
   function rigLevel(r) {
     if (!r.scenes.some(function (s) { return s.target !== null && s.target !== undefined; })) return '<p class="mut">음량 목표 없음</p>';
     var res = r.scenes.map(function (s) { return [s.name, lvlRes(r, s)]; });
     return '<p class="small">' + esc(r.levelRef) + ' 대비 목표값 (측정값 아님) · 허용 ±1 dB · 측정: Out 화면 출력 미터 최대값 (' + linkify('10 문서') + ')</p>' +
       '<div class="tblwrap"><table class="tbl lvlt"><thead><tr><th>Scene</th><th>목표</th><th>내 기록 (dB, 기준 대비)</th><th>차이</th></tr></thead><tbody>' + r.scenes.map(function (s) {
         var k = r.id + '|' + s.name, m = REC.lvl[k];
-        return '<tr><td>' + esc(s.name) + '</td><td>' + sdb(s.target) + '</td><td><input type="number" step="0.5" inputmode="decimal" aria-label="' + esc(s.name + ' 내 기록') + '" data-lvl="' + esc(k) + '" value="' + (m ? esc(m.m) : '') + '" style="width:90px;min-height:44px"></td><td>' + lvlCell(lvlDiff(r, s)) + '</td></tr>';
+        return '<tr><td>' + esc(s.name) + '</td><td>' + sdb(s.target) + '</td><td><input type="number" step="0.5" aria-label="' + esc(s.name + ' 내 기록') + '" data-lvl="' + esc(k) + '" value="' + (m ? esc(m.m) : '') + '" style="width:90px;min-height:44px"></td><td>' + lvlCell(lvlDiff(r, s)) + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<div id="lvlres" role="status"><div class="card lvlres"' + (res.some(function (x) { return x[1]; }) ? '' : ' hidden') + '>' + res.map(function (x) {
         return '<div data-lvlres="' + esc(x[0]) + '"' + (x[1] ? '' : ' hidden') + '>' + x[1] + '</div>';
@@ -5551,9 +5552,10 @@
   // v0.30.0: a check with steps (data/checks.json, one action a line with what to see or write down) is a numbered card, the
   // form right under it; the text the steps were written from is folded. The others stay a table
   function stepCard(steps) {
+    function nb(x) { return esc(x).replace(/\+ /g, '+&nbsp;').replace(/(\d) dB/g, '$1&nbsp;dB'); } // '+ 여기에 넣기' and '1 dB' stay on one line
     return '<div class="card"><h3>순서</h3><ol class="snd-ol">' + steps.map(function (x) {
       var m = x.match(/^(.*) · ((?:통과|적을 것): .*)$/) || [x, x, ''];
-      return '<li>' + esc(m[1]).replace(/\+ /g, '+&nbsp;') + '<span class="stp">' + esc(m[2]) + '</span></li>';
+      return '<li>' + nb(m[1]) + '<span class="stp">' + nb(m[2]) + '</span></li>';
     }).join('') + '</ol></div>';
   }
   function itemView(id, rigId) {
