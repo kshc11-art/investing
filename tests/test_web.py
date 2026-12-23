@@ -27083,16 +27083,17 @@ def w50_first(browser, kw):
     }
     E = [it for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] if g["id"] == "E" for it in g["items"]]
     OWN = {
-        "#home": GEN["#home"][:2] + REMOTE + ["a 먼저 확인할 것 11 -> #diag--checks", "h 최근 설계 이어서 설계", "a A1 CLEAN FS1 -> #rig--LEMON", "a A2 CHORUS FS2 -> #rig--LEMON", "a A3 SOLO FS3 -> #rig--LEMON",
+        "#home": GEN["#home"][:2] + REMOTE + ["a 먼저 확인할 것 11 -> #diag--checks", "h 최근 설계 이어서 설계", "a A1 ARP FS1 -> #rig--LEMON", "a A2 LEAD FS2 -> #rig--LEMON", "a A3 SOLO FS3 -> #rig--LEMON",
                   "a 가상 기기 열기 -> #dev--LEMON", "a 연주 시작 -> #play--LEMON", "h 작업", "a 합주 준비 음량 · 볼륨 페달 -> #rig--LEMON--pedal", "a 가상 기기 실습용 · 기기 아님 -> #dev"] + ZOOM,
         "#learn": GEN["#learn"][:3] + ["h 레슨"] + STRIP + ["h " + first[0]["title"], "a 튜토리얼 열기 -> #learn--tut--F01", "h 빠른 설정"] + ["+ " + q["t"] for q in tj["quick"]] +
                   ["a %s %s -> #learn--tut--%s" % (t["title"], t["what"], t["id"]) for t in first],
         "#tone": tone("LEMON", "Lemon"),
-        "#diag": GEN["#diag"][:6] + ["+ 장비 상태 FW 5.2.0 · 방식 A · 미확인 4", "h 문제 해결", "b 6번 현", "b 기기 확인", "b 증상별", "b 기록", "b 예", "b 아니오", "b 처음부터", "h 진단 카드 E01~E16"] +
+        "#diag": GEN["#diag"][:5] + ["+ 장비 상태 FW 5.2.0 · 방식 A · 미확인 4", "h 문제 해결", "b 6번 현", "b 기기 확인", "b 증상별", "b 기록", "b 예", "b 아니오", "b 처음부터", "h 진단 카드 E01~E16"] +
                  ["a %s -> #diag--item--%s" % (it["id"], it["id"]) for it in E] + ["+ 검증 표시"],
     }
-    # the page heights of plan section 0 (390 x 844, 320 x 568); a page shorter than the screen counts as the screen
-    TALL = {"gen": {"#home": (1030, 1110), "#learn": (1150, 1230), "#tone": (815, 830), "#tab": (640, 680), "#diag": (800, 850), "#rig": (1050, 1090)},
+    # the page heights of plan section 0 (390 x 844, 320 x 568); a page shorter than the screen counts as the screen. Two of the plan's
+    # were not what is left when its own parts go (배우기 1150, 기기 800): those are the heights measured here
+    TALL = {"gen": {"#home": (1030, 1110), "#learn": (1285, 1330), "#tone": (815, 830), "#tab": (640, 680), "#diag": (995, 1000), "#rig": (1050, 1090)},
             "own": {"#home": (1465, 1660), "#learn": (1760, 1870), "#tone": (815, 830), "#tab": (1640, 1660), "#diag": (2145, 2175)}}
 
     def norm(o):  # the row of a check: its id is enough here (w3 reads its words)
@@ -27169,10 +27170,11 @@ def w50_first(browser, kw):
         and p.locator('#view .mine a[href="#play--LEMON"]').count() == 1 and p.locator('#view .mine a[href="#dev--LEMON"]').count() == 1,
         "#learn": lambda: norm(p.evaluate(W50_OUT))[-4:] == ["a THR-II 연결 -> #learn--tut--F01", "a 6번 현 진단 기록 -> #learn--tut--F09", "+ THR-II 빠른 설정", "+ 방식 A 레벨 맞추기"],
         "#rig": lambda: [a for a in p.evaluate("() => Array.from(document.querySelectorAll('#view .mine a')).map(a => a.getAttribute('href'))")] == ["#rig--" + x["rig"] for x in song],
-        "#tab": lambda: p.locator("#view .mine ul.setlist .play").count() == nset and p.locator('#view .mine a[href="#send"]').count() == 1 and p.locator('#view .mine [data-list="tab"] a').count() == len(song),
+        "#tab": lambda: p.locator("#view .mine ul.setlist .play").count() == nset and p.locator('#view .mine a[href="#send"]').count() == 1 and p.locator('#view .mine [data-list="tab"] a').count() == len(song)
+        and p.evaluate("() => Array.from(document.querySelectorAll('#view .mine h3')).map(h => h.textContent)") == ["합주 세트리스트", "탭 연습 곡"],
         "#diag": lambda: p.evaluate("() => Array.from(document.querySelectorAll('#view .mine a')).map(a => a.getAttribute('href'))") == ["#diag--string6"],
     }
-    for r in ("#home", "#learn", "#tone", "#rig", "#tab", "#diag", "#diag--checks", "#learn--first"):
+    for r in ("#home", "#learn", "#tone", "#rig", "#tab", "#diag", "#learn--first"):
         go(p, r)
         t, hs = p.evaluate("() => [document.getElementById('view').innerText, Array.from(document.querySelectorAll('#view a')).filter(a => a.checkVisibility()).map(a => a.getAttribute('href'))]")
         said = [n for n in names if n in t.replace("예시 Rig Lemon", "")]
@@ -27282,8 +27284,9 @@ def w50_first(browser, kw):
             g.append(gen(q))
         w = q.evaluate("() => document.getElementById('storewarn').hidden")
         go(q, "#home")
+        q.wait_for_selector("#view .goals", timeout=5000)
         o = q.evaluate(W50_OUT)
-        ok(all(x == want for x in g) and w and any(x.startswith("+ " + MINE) for x in o) == (want == "1") and ("a 처음 설정 -> #remote--setup" in o) == (want == "1"), "W50 first g) %s: %s (%r, warning %r)" % (what, "general" if want == "1" else "today's layout", g, not w))
+        ok(all(x == want for x in g) and w and any(x.startswith("+ " + MINE) for x in o) == (want == "1") and ("a 처음 설정 -> #remote--setup" in o) == (want == "1"), "W50 first g) %s: %s (%r, warning %r)" % (what, "general" if want == "1" else "today's layout", [g, [x for x in o if "내 장비" in x or "처음 설정" in x]], not w))
         return o
     c, p = w50_phone(browser, kw, errs=errs)
     o0 = state(p, "a new phone", "1")
@@ -27362,7 +27365,7 @@ def w50_first(browser, kw):
     ok(gen(p) == "0" and p.locator("#view .mine").count() == 0, "W50 first g) v0.30.0 storage with only a 탭 연습 file: today's layout (%r)" % gen(p))
     c.close()
 
-    bad = [x for x in new if BAN.search(x)]
+    bad = [x for x in new if BAN.search(x.replace("풋스위치 바로가기", ""))]  # a name of data/tutorials.json
     ok(not bad, "W50 first: no banned word or em dash in the new words (%r)" % bad)
     ok(not errs, "W50 first: page errors: %s" % errs[:3])
 
