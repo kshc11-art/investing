@@ -8841,7 +8841,9 @@ def w41_remote(browser, kw):
         # (Scene 음량 and the tap scope in) starts near 298 px
         lim = 260 if size[0] == 390 else 300
         ok(o["top"] is not None and o["top"] - o["ev"] <= lim and chip == "TST · 고칠 수 있음", "W41 layout %s TST: grid starts at %r px (<= %d below the switch of %r px), chip %r" % (w, o["top"], lim, o["ev"], chip))  # v0.27.0 the view switch sits above the grid
-        ok(o["tall"].get("save", 0) >= 52 and all(v >= 52 for k, v in o["tall"].items()), "W41 layout %s: 저장 (and -1/+1 when there) 52 tall (%r)" % (w, o["tall"]))
+        # v0.31.0 (plan v0.31.0 R2): under 600 px high the 지금 box is one line of 52 px, its −1 / +1 44
+        low = 52 if size[1] > 600 else 44
+        ok(o["tall"].get("save", 0) >= 52 and all(v >= low for k, v in o["tall"].items()), "W41 layout %s: 저장 52 tall, -1/+1 when there %d (%r)" % (w, low, o["tall"]))
         heads = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-sc [data-scene]')).map(b => [b.getAttribute('data-scene'), /지금/.test(b.textContent)])" % SH)
         ok(heads == [["1", False], ["2", False], ["3", True]], "W41 layout %s: '지금' on the header of the scene now only (A3) (%r)" % (w, heads))
         st_line = txt(page, "#frr-st") or ""
@@ -11582,7 +11584,7 @@ def w50_small(browser, kw):
             page.locator("#frr-pl-nav [data-a='tab']").click()
         page.wait_for_timeout(300)
         d = page.evaluate("() => { const R = %s; return [R.getElementById('frr').getAttribute('data-tab'), R.querySelectorAll('#frr-t-rig [data-a=rigrow]').length, R.activeElement ? R.activeElement.id : '']; }" % SH)
-        ok(d[:2] == ["rig", 3] and len(st["log"]) == n0, "W50 small g) %s Rig 목록 opens the Rig tab with its list, no request (%r, %d)" % (w, d, len(st["log"]) - n0))
+        ok(d == ["rig", 3, "frr-tab-rig"] and len(st["log"]) == n0, "W50 small g) %s Rig 목록 opens the Rig tab with its list, the focus on the tab, no request (%r, %d)" % (w, d, len(st["log"]) - n0))
         rtab(page, "rig", None)
         page.locator("#frr-t-rig [data-a='ldsw']").click()
         rtab(page, "play", None)
