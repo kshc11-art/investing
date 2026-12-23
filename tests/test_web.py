@@ -23823,6 +23823,19 @@ def w49_first(browser, kw):
     for q, want in (("H-16", "#diag--item--H-16"), ("P-19", "#diag--trouble--P-19"), ("F06", "#learn--tut--F06"), ("Klon", "#learn--model--k-drive"), ("LEMON", "#rig--LEMON"),
                     ("Tone Lab", "#learn--fx--lab"), ("Palace OD", "#learn--model--palace-od")):
         ok(tops(q) and tops(q)[0][2] == want, "W49 3c) '%s' opens what it names (%s) first (%r)" % (q, want, tops(q)))
+    # a loudness word with nothing else is the 음량; an effect by its own name before an amp whose original has it; a screen that
+    # lists the word (연결: 리모컨, 음량: 톤 만들기) before the documents, after 문제 and 튜토리얼
+    for q in ("너무 큼", "큼", "너무 커요", "너무 작음"):
+        r = rows(q)
+        ok(r and r[0][2] == "#diag--trouble--P-05" and "‘음량’으로 찾음" in txt(p, "#results > p"), "W49 3c) '%s' is read as 음량 (%r, %r)" % (q, txt(p, "#results > p"), [x[:3] for x in r[:2]]))
+    for q, en in (("코러스", "chorus"), ("드라이브", "drive")):
+        m = [x[1] for x in rows(q) if x[0] == "모델"]
+        ok(m and en in m[0].lower(), "W49 3c) '%s': a model named %s first of the models (%r)" % (q, en, m[:3]))
+    for q, want in (("연결", "#remote"), ("음량", "#tone")):
+        r = rows(q)
+        i = [x[2] for x in r].index(want) if want in [x[2] for x in r] else 999
+        ok(max([k for k, x in enumerate(r) if x[0] in ("문제", "튜토리얼")]) < i < min([k for k, x in enumerate(r) if x[0] in ("모델", "문서")]),
+           "W49 3c) '%s': the screen %s after 문제 and 튜토리얼, before 모델 and the documents (%d of %d)" % (q, want, i, len(r)))
     r = rows("저장이 안돼요")
     ok(r and r[0][0] == "문제", "W49 3c) a symptom still puts 문제 first (%r)" % [x[:3] for x in r[:2]])
     r = rows("오프라인")

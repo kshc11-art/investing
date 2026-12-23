@@ -5734,6 +5734,8 @@
     // v0.25.2 (GPT review v0.6.0 U1): "소리가 너무 커요", "소리가 작아요", "소리 크기" = 음량 ("리드 소리가 너무 커요" found nothing)
     // v0.30.0: '큼', '큰' too ('리드가 너무 큼' found only notes)
     q = q.replace(/소리\s*(?:가|이|는|도)?\s*(?:(?:너무|좀|많이)\s*)?(?:커|크|큼|큰|작)\S*/g, '음량');
+    // v0.30.0: such a word with nothing else too ('너무 큼', '너무 커요' found only notes quoting them)
+    q = q.replace(/^\s*(?:(?:너무|좀|많이|갑자기)\s*)*(?:커요|커져요|커짐|커졌\S*|크다|크네요|큼|작음|작아요|작아졌\S*|작다|작네요)[\s.?!]*$/, '음량');
     // v0.27.1 (GPT review v0.7.0 U4): a scene word glued to a volume word ('씬음량' = 씬 음량); a sound that is too loud or
     // too quiet is its 음량 ('드라이브 너무 커요' = 드라이브 음량, '페달이 갑자기 커져요' = 페달 음량). Only forms of 크다·작다
     // ('페달 작동', '드라이브 크런치' are not)
@@ -5875,8 +5877,9 @@
     return out;
   }
   // v0.30.0 (master plan P5): the place of a result, by what it is before how often it holds the words: what the query names in
-  // full (an id, a model), a screen named, a song, 문제, 튜토리얼, a model named, the other named rows, a document with the word in a
-  // heading; then the rows that only mention it (380 models list 'Mix'), then documents that do; the project's records last.
+  // full (an id, a model), a screen named, a song, 문제, 튜토리얼, a screen that lists the word, a model named, the other named rows, a
+  // document with the word in a heading; then the rows that only mention it (380 models list 'Mix'), then documents that do; the
+  // project's records last.
   // named: a word of the query is in the title (or the row's own key words). sym: a symptom puts 문제 before a song
   var SRANK = { tool: 1, rig: 3, trouble: 4, tut: 5, model: 6, param: 7, tone: 8, midi: 9, check: 10, doc: 11 };
   function sRank(x, named, q, sym) {
@@ -5884,6 +5887,7 @@
     var w = x.lt.split(' ')[0].replace(/:$/, '');
     if (x.lt === q || (w === q && /\d/.test(w))) return 0;
     if (x.t === 'trouble' && sym) return 2;
+    if (x.t === 'tool' && !named) return 5.5;
     return SRANK[x.t] + (named || x.t === 'trouble' || x.t === 'tut' ? 0 : 11);
   }
   function search(q) {
@@ -5907,7 +5911,8 @@
           var al = als[i], hit = 0, by = 0;
           for (var j = 0; j < al.length; j++) {
             if (x.lx.indexOf(al[j]) < 0) continue;
-            var h = x.lt.indexOf(al[j]) >= 0 || (x.lw && x.lw.indexOf(' ' + al[j] + ' ') >= 0) ? 5 : 1;
+            // v0.30.0: a model by the gear it is based on (lw) comes after one of that name ('코러스': C2 Chorus before J-120H)
+            var h = x.lt.indexOf(al[j]) >= 0 ? 5 : (x.lw && x.lw.indexOf(' ' + al[j] + ' ') >= 0 ? (x.t === 'model' ? 4 : 5) : 1);
             if (h > hit) { hit = h; by = 0; }
             if (h === hit && al[j] === ts[i]) by = 1;
           }
