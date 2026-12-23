@@ -11870,7 +11870,9 @@ def w49_truth(browser, kw):
     rem_until(page, lambda: "범위 끝까지" in last(page), 100)
     rem_quiet(page, st)
     ok(last(page) == "방금 A3 LEAD 음량 +11.5 → +12.0 dB · 범위 끝까지 +0.5 dB", "W49 g) the end of the range (%r)" % last(page))
-    # the unit's own switch: A1
+    # the unit's own switch: A1. In the Scene 표: the chain view reads 켜짐 · 꺼짐 of every block for a new Scene (cvRead)
+    rview(page, "table")
+    rem_quiet(page, st)
     g0 = gq(st)
     dev_fire(st, 1)
     n0 = len(st["log"])
@@ -11930,6 +11932,7 @@ def w49_truth(browser, kw):
     st = rigset()
     c, ctx, page, errs = opened(st)
     sheet(page, st, 1)
+    page.wait_for_timeout(2000)  # the 2 s of the opening read are over: this value reads the rig itself, so it is not counted
     dev_set(page, "Sustain", 500)
     rem_until(page, lambda: dev_writes(st), 60)
     page.wait_for_timeout(120)
@@ -11977,7 +11980,8 @@ def w49_truth(browser, kw):
     ok("길게 눌러 불러오기" in head(page) and "길게 눌러 불러오기" in line(page) and len(st["log"]) == n0, "W49 h) the tap says 길게 눌러 불러오기 in the header, no request (%r)" % head(page))
     ok(last(page) == "방금 보낸 것 없음" and logs(page) == [], "W49 h) not a result: not under 방금, not in 기록 (%r, %r)" % (last(page), logs(page)))
     rem_until(page, lambda: "연결됨" in head(page), 120)
-    ok(head(page) == b, "W49 h) the header's own line comes back (%r, %r)" % (b, head(page)))
+    ms = lambda x: re.sub(r"\d+ms", "ms", x)  # the time of the last request
+    ok(ms(head(page)) == ms(b), "W49 h) the header's own line comes back (%r, %r)" % (b, head(page)))
     ok(not errs, "W49 h) page errors: %s" % errs[:3])
     ctx.close()
 
@@ -20421,7 +20425,7 @@ def w48_words(browser, kw):
     켜짐 · 꺼짐 is what the unit reads now, and each group has its name once. a) the chain view: the line of IN carries
     the column names Scene 배정 and 지금, a row's badge stays 켜짐 / 꺼짐 and its label says 지금 b) the block sheet: the On
     switch's label says 지금, its h3 is Scene 배정 c) the Scene sheet: h3 'A3 배정' and the hint d) Scene 음량 e) 저장함 only
-    with '다시 읽어 확인' f) no 'Scene 상태' left in any text of the remote. RED at e61e4eb: every new string missing.
+    when the unit was read as saved (v0.30.0: the word alone) f) no 'Scene 상태' left in any text of the remote. RED at e61e4eb: every new string missing.
     GUARD: the requests of a cell press, the On switch and 저장, and '저장 보냄' where the unit was not read as saved."""
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     BAN = re.compile("꼭|바로|따로|보통|—")
@@ -20498,7 +20502,7 @@ def w48_words(browser, kw):
     s1, last = page.evaluate("() => %s.getElementById('frr-st').textContent" % SH), page.locator("#frr-last").inner_text()
     texts.append(last)
     ok(rem_short(st["log"][n0:]) == [("GET", "Rigs", None), ("POST", "saveRig", '{"arguments":[]}'), ("GET", "Rigs", None)], "W48 words e) GUARD 저장: the requests as before (%r)" % rem_short(st["log"][n0:]))
-    ok(s1.startswith("저장함 · 다시 읽어 확인 · TST-YOU") and "저장함 · 다시 읽어 확인" in last, "W48 words e) 저장: '저장함 · 다시 읽어 확인' (%r, %r)" % (s1, last))
+    ok(s1.startswith("저장함 · TST-YOU") and re.match(r"방금 저장함 · \d\d:\d\d$", last), "W48 words e) 저장: '저장함' (%r, %r)" % (s1, last))
     rem_scene(page, st)
     l, t = h3(), pn(page)
     ok("A3 배정 칸마다 켬·끔·그대로" in l and page.locator("#frr-pn h3 span", has_text="칸마다 켬·끔·그대로").count() == 1, "W48 words c) the A3 sheet's h3 'A3 배정 칸마다 켬·끔·그대로' (%r)" % l)
