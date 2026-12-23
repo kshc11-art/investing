@@ -722,7 +722,7 @@
     var first = noRecord() && !UI.remGo;
     var real = '<section class="card" aria-labelledby="real-t"><h3 id="real-t">기기 조작 열기</h3>' + (UI.remGo ? '<p class="small remgoing" role="status">' + esc(UI.remGo) + '</p>' : '') +
       '<p>기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함</p>' +
-      (first ? '<p class="small mut">매뉴얼: 배우기 · 설계 · 연습 / <span class="nowrap">리모컨: 실제 기기</span></p><div class="row remset"><a class="btn pri" href="#remote--setup">처음 설정</a></div>' : '') + remoteRow(first) +
+      (first ? '<p class="small mut remmap">매뉴얼: 배우기 · 설계 · 연습 / <span class="nowrap">리모컨: 실제 기기</span></p><div class="row remset"><a class="btn pri" href="#remote--setup">처음 설정</a></div>' : '') + remoteRow(first) +
       // one line for the record state, so the task tiles start on the first screen
       '<p class="small mut">내 마지막 확인: ' + (seen ? esc(localDay(seen)) : '없음') +
       (pend ? ' · <a href="' + H('diag', 'checks') + '">먼저 확인할 것 ' + pend + '</a>' : '') + '</p></section>';
@@ -5969,7 +5969,7 @@
     var q = UI.q || '';
     var res = q ? search(q) : [];
     var docs = D.docs.map(function (d) { var m = String(d.title).match(/^(\d+)_[A-Z0-9_]+: (.*)$/), t = m ? m[2].replace(/\s*\(v[\d.]+\)$/, '') : d.title; return '<li><a href="' + H('doc', d.k) + '"><span class="dno">' + esc(m ? m[1] : '') + '</span><span class="grow">' + esc(t) + '<br><span class="small mut">' + esc(d.file) + '</span></span><span class="chev"></span></a></li>'; }).join('');
-    return '<h2>찾기</h2><input type="search" id="q" aria-label="통합 검색" placeholder="모델·장비·증상·메뉴·곡 (Klon, 끊김, Bank)" value="' + esc(q) + '" autocomplete="off">' +
+    return '<h2>찾기</h2><input type="search" id="q" aria-label="통합 검색" placeholder="모델 · 장비 · 증상 · 메뉴 · 곡" value="' + esc(q) + '" autocomplete="off">' +
       '<div id="results" tabindex="-1">' + resultsHtml(res, q) + '</div>' + findFold('fdocs', '문서', D.docs.length, '', docs, UI.fo.docs);
   };
   // v0.30.0: a closed list with its count (the documents, the project's records), one row until it is opened
