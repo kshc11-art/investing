@@ -10695,8 +10695,8 @@ def w49_stale(browser, kw):
     line = ended(page)
     r = reqs(st, n0)
     w = [json.loads(x[2]) for x in r if x[0] == "PUT"]
-    ok([x[1] for x in r[:3]] == ["Chain", "FootSwitch", "Rigs"] and len(w) == 3 and all(len(x) == 1 for x in w) and fsm(st, 1) == fsm(st, 3) and "5개 가운데 5개 맞음" in line and "이어서" in line,
-       "W49 stale c) 이어서: the chain, the FootSwitch and the rig read, 3 PUTs of one key, A1 as A3, 5 of 5 (%r, %r)" % (w, line))
+    ok([x[1] for x in r[:3]] == ["Chain", "FootSwitch", "Rigs"] and len(w) == 3 and all(len(x) == 1 for x in w) and fsm(st, 1) == fsm(st, 3) and "15개 가운데 15개 맞음" in line and "이어서" in line,
+       "W49 stale c) 이어서: the chain, the FootSwitch and the rig read, 3 PUTs of one key, A1 as A3, all 15 compared (%r, %r)" % (w, line))
     ok(acts(page) == [] and acts(page, "#frr-todo") == [] and page.evaluate("(k) => localStorage.getItem(k)", KEY) is None, "W49 stale c) the box and the record are gone (%r)" % acts(page))
     rclose(page)
     q, p, s, _ = press(page, st)
@@ -10883,7 +10883,8 @@ def w49_stale(browser, kw):
     # the first read of the page fails: tried again too; a value waiting when the network went is not sent afterwards
     st = dev_you()
     st["fail_get"] = "/Evil/API/Rigs"
-    ctx, page, errs = opened(st, tab="play", wait=False, retry=True)
+    # (no tab tapped: a press ends the tries)
+    ctx, page, errs = opened(st, tab=None, wait=False, retry=True)
     until(page, lambda: "연결 안 됨" in stx(page))
     st["fail_get"] = None
     got = until(page, lambda: "연결됨 " in cn(page), 100)
