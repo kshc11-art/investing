@@ -1809,7 +1809,7 @@
       p = swPend() || cpPend();
       if (!p && !hdList().length && !leftNow()) return msg;
     } catch (e) { return msg; }
-    return '이전 접속에서 끝나지 않은 것 있음 · 저장 전에 Scene 창과 편집 탭에서 확인' + (msg ? ' · ' + msg : '');
+    return '이전 접속에서 끝나지 않은 작업 있음 · 저장 전에 Scene 창과 편집 탭에서 확인' + (msg ? ' · ' + msg : '');
   }
 
   // ------------------------------------------------------------ values: entered, shown and written

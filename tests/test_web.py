@@ -10762,7 +10762,7 @@ def w49_stale(browser, kw):
     b1 = acts(page)
     rclose(page)
     q1, p1, s1, r1 = press(page, st)
-    ok("이전 접속에서 끝나지 않은 것 있음" in s0 and b1 == ["cpgo:이어서", "cpkeep:지금대로"] and not q1 and not p1 and "남은 키 3개" in s1,
+    ok("이전 접속에서 끝나지 않은 작업 있음" in s0 and b1 == ["cpgo:이어서", "cpkeep:지금대로"] and not q1 and not p1 and "남은 키 3개" in s1,
        "W49 stale c) the page opened again keeps it: the box and the first 저장 stops (%r %r %r %r)" % (s0[:60], b1, q1, s1[:120]))
     # 이어서: reads first, then the three keys left, one a request
     rscene(page, 1)
@@ -17177,7 +17177,7 @@ def w45_load(browser, kw):
     left = c["s0"]
     line, log = press(page, st, "LEMON")
     page.wait_for_timeout(300)
-    ok("이전 접속에서 끝나지 않은 것 있음" in left and "이전 접속의 끝나지 않은 작업이 남아 불러오기 막음 · 편집 탭에서 지우기 또는 저장" in line and not log and not posts(st) and rn(page) == "TST-YOU",
+    ok("이전 접속에서 끝나지 않은 작업 있음" in left and "이전 접속의 끝나지 않은 작업이 남아 불러오기 막음 · 편집 탭에서 지우기 또는 저장" in line and not log and not posts(st) and rn(page) == "TST-YOU",
        "W45 load a) only a note of the page before on TST-YOU: no request, the line names 끝나지 않은 작업 지우기 (%r, %r, %r)" % (left[:60], line[:100], log))
     # a scene key read back different on top of the note: the old line, still no request
     def mute(r, m, p, b):
@@ -17889,7 +17889,7 @@ def w46_keep(browser, kw):
     WARN = "끝나지 않은 작업을 이 폰에 못 적음 · 닫기 전에 확인하거나 저장"
     HINT = "이 폰에 끝나지 않은 작업을 못 적음 · 페이지를 닫으면 다음 접속에서 알리지 못함 · 닫기 전에 확인하거나 저장"
     WORDS = "이 폰에 끝나지 않은 작업을 못 적음: 도중에 페이지를 닫으면 다음 접속에서 알리지 못함"
-    LEFT = "이전 접속에서 끝나지 않은 것 있음"
+    LEFT = "이전 접속에서 끝나지 않은 작업 있음"
     seen = []
 
     def until(page, fn, n=160):
@@ -19362,7 +19362,7 @@ def w43_keep(browser, kw):
     KEY = "flexrig.remote.hold.v1"
     BAN = re.compile("꼭|바로|따로|보통|—")
     ROUTE = re.compile(r"^http://headrushflexprime\.local/")
-    LEFT = "이전 접속에서 끝나지 않은 것 있음 · 저장 전에 Scene 창과 편집 탭에서 확인"  # v0.27.0 the menu is gone: the note is in '확인할 것' on 편집
+    LEFT = "이전 접속에서 끝나지 않은 작업 있음 · 저장 전에 Scene 창과 편집 탭에서 확인"  # v0.27.0 the menu is gone: the note is in '확인할 것' on 편집
     seen = []
 
     def until(page, fn, n=160):
@@ -22898,7 +22898,7 @@ def w50_words(browser, kw):
     (#ai, a real chat) and the old name in H-43's switch step for this release. RED at 26a8e39 (v0.30.0): every old word."""
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     KW = dict(kw, viewport={"width": 390, "height": 844})
-    OLD = ["확인 전 기능", "표식", "대조", "대화에 붙여", "가상 Flex Prime", "기기 입력표", "한 화면 입력표", "폰 리모컨"]
+    OLD = ["확인 전 기능", "표식", "끝나지 않은 것", "대조", "대화에 붙여", "가상 Flex Prime", "기기 입력표", "한 화면 입력표", "폰 리모컨"]
     KEEP = "(v0.30.0까지 이름: 확인 전 기능)"
     BAN = re.compile("꼭|바로|따로|보통|—")
     has = lambda t: [w for w in OLD if w in t.replace("원형 표식", "").replace("AI 대화에 붙여넣기", "").replace(KEEP, "")]
