@@ -4230,7 +4230,10 @@
     S.tip = '길게 눌러 불러오기';
     status(S.tip);
     clearTimeout(LDP.tip);
-    LDP.tip = setTimeout(function () { if (el.st.textContent === S.tip) status(); }, 4000);
+    LDP.tip = setTimeout(function () {
+      if (el.st.textContent === S.tip) status();
+      else if (el.cn && el.cn.textContent === S.tip) el.cn.textContent = S.cnBase;
+    }, 4000);
   };
   ACT.ldsw = function () {
     LD.on = !LD.on;
