@@ -11203,22 +11203,21 @@ def w49_stale(browser, kw):
 # v0.32.0 (plan v0.32.0 items 2 and 3): what w51_halt and w51_todo share. The six long runs of the remote on TST-YOU:
 # copy (A3 LEAD's states to A1), all (모든 Scene: slot 8 그대로), swap (A3 and A1), move (8 Graphic EQ one slot to the front),
 # ins (Tri Fuzz between 8 and 9, slots 11~14 empty), dup (8 Graphic EQ once more into the empty slot 9, A3 picked).
-# in the page: each PUT is answered 150 ms late, the 1500 ms a chain write settles (SETTLE_MS) take 200, every request is kept in __h.all as '<name>' (GET, '<name>?' its meta) or '<name>=<body>'.
+# in the page: each PUT is answered 150 ms late, each GET 15, the 1500 ms a chain write settles (SETTLE_MS) take 200, every request is kept in __h.all as '<name>' (GET, '<name>?' its meta) or '<name>=<body>'.
 # when: a condition on (m method, n name, b body, p the PUTs so far, e 'go' as a request leaves or 'ans' 10 ms after its
-# answer, a the list): the first time it holds the first dock button is noted (__h.got) and, when it is 멈춤, pressed
+# answer, a the list up to it): the first time it holds the first dock button is noted (__h.got) and, when it is 멈춤, pressed
 W51_NET = """(o) => { const T = window.setTimeout; window.setTimeout = function (g, ms) { return T(g, ms === 1500 ? 200 : ms); };
   const f = window.fetch.bind(window), Q = (s) => document.getElementById('__flexrig_remote').shadowRoot.querySelector(s);
   const H = window.__h = { all: [], put: 0, hit: 0, got: null, when: o.when ? new Function('m', 'n', 'b', 'p', 'e', 'a', 'return ' + o.when) : null };
-  const see = (m, n, b, p, e) => { if (!H.when || H.hit || !H.when(m, n, b, p, e, H.all)) return; H.hit = 1;
+  const see = (m, n, b, p, e, i) => { if (!H.when || H.hit || !H.when(m, n, b, p, e, H.all.slice(0, i))) return; H.hit = 1;
     const t = Q('.acts button'), r = t.getBoundingClientRect();
     H.got = { t: t.textContent, a: t.getAttribute('data-a'), l: t.getAttribute('aria-label'), dis: t.disabled, box: [Math.round(r.width), Math.round(r.height)], at: H.all.length, job: Q('#frr-last').textContent };
     if (t.getAttribute('data-a') === 'halt') { t.click(); H.got.dis2 = t.disabled; H.got.line = Q('#frr-last').textContent; } };
   window.fetch = (u, q) => { const m = (q && q.method) || 'GET', n = String(u).split('/').pop() + (/\\/object-meta\\//.test(u) ? '?' : ''), b = (q && q.body) || '';
     if (m === 'PUT') H.put++;
-    const p = H.put;
-    H.all.push(m === 'GET' ? n : n + '=' + b);
-    setTimeout(() => see(m, n, b, p, 'go'), 5);
-    return f(u, q).then(r => new Promise(d => setTimeout(() => { d(r); setTimeout(() => see(m, n, b, p, 'ans'), 10); }, m === 'PUT' ? 150 : 0))); }; }"""
+    const p = H.put, i = H.all.push(m === 'GET' ? n : n + '=' + b);
+    setTimeout(() => see(m, n, b, p, 'go', i), 0);
+    return f(u, q).then(r => new Promise(d => setTimeout(() => { d(r); setTimeout(() => see(m, n, b, p, 'ans', i), 10); }, m === 'PUT' ? 150 : 15))); }; }"""
 # the requests of the six runs in order, as v0.31.0 sent them (captured there before v0.32.0 changed anything)
 W51_LISTS = {
     "copy":
@@ -11295,10 +11294,10 @@ def w51_ready(page, st, run):
 
 
 def w51_done(page, st):
-    """the run and what follows it have ended: no long run's line on the bottom bar and no request for 600 ms"""
+    """the run and what follows it have ended: no long run's line on the bottom bar and no request for 450 ms"""
     line = lambda: page.evaluate("() => document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-last').textContent")
     rem_until(page, lambda: re.search(r" · \d\d:\d\d$", line()), 1200)
-    rem_quiet(page, st, 600)
+    rem_quiet(page, st, 450)
     return line()
 
 
@@ -11325,14 +11324,221 @@ def w51_key(l):
 
 def w51_halt(browser, kw):
     """v0.32.0 (plan v0.32.0 item 2) 멈춤 on the six long runs (copy, all, swap, move, ins, dup) of TST-YOU, each PUT
-    answered 150 ms late. a) GUARD the requests of a run left alone are those of v0.31.0, one by one."""
+    answered 150 ms late. a) GUARD the requests of a run left alone are those of v0.31.0, one by one b) while something is
+    left to send the first dock button is 멈춤 on every tab; pressed, no write goes out any more and the run ends as a
+    stopped one does, with 멈춤 누름: 이어서 sends the keys left, 처음대로 and 다시 넣기 give what was there before c) once
+    the last write is out the button is off: the line and the requests of a run left alone; pressed right before it, that
+    one is left d) 사이에 넣기 is one run until the new block is in: stopped before it, the slot made is kept with 빈 칸에
+    다시 넣기 e) 하나 더: the new block on and the original off in one Scene are one step f) pressed before the first write
+    nothing went out and nothing is kept; a single write has no 멈춤; after a run 다시 읽기 waits 400 ms g) a stopped 복사 is
+    there after the page is opened again."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    SAVE = "#frr .acts [data-a='save']"
+    seen = []
+    cut = lambda l: re.sub(r" · \d\d:\d\d$", "", l)[3:]
+    puts = lambda l: [x for x in l if "=" in x]
+    every = lambda page: page.evaluate("() => window.__h.all")
+    fsv = lambda st: dict(st["fs"]["props"])
+    txt = lambda page, s: page.evaluate("(s) => { const e = %s.querySelector(s); return e && e.getClientRects().length ? e.textContent : ''; }" % SH, s)
+    btn = lambda page: page.evaluate("() => { const b = %s.querySelector('.acts button'); return [b.textContent, b.getAttribute('data-a'), b.disabled]; }" % SH)
+    P2 = "m === 'PUT' && e === 'ans' && p === 2"
+
+    def then(page, st, sel):
+        """a tap on sel; the requests it led to, and the line it ended with ([] and '' where there is no such button)"""
+        n0 = len(every(page))
+        if not page.locator("#frr " + sel).count():
+            return [], ""
+        page.locator("#frr " + sel).first.click(timeout=3000)
+        page.wait_for_timeout(50)
+        line = w51_done(page, st)
+        seen.append(line)
+        return every(page)[n0:], cut(line)
+
+    def save(page, st):
+        """저장 pressed once: the methods it sent, and the line"""
+        n0 = len(st["log"])
+        page.locator(SAVE).click(timeout=3000)
+        page.wait_for_timeout(50)
+        line = w51_done(page, st)
+        return [x[1].rsplit("/", 1)[1] for x in st["log"][n0:] if x[0] == "POST"], cut(line)
+
     # ================================================================ a) a run left alone
+    full = {}
     for run in W51_LISTS:
         ctx, page, errs, st, got, al, line = w51_run(browser, kw, run)
         want = W51_LISTS[run].split()
         ok(w51_key(al) == w51_key(want), "W51 halt a) GUARD %s: the %d requests of v0.31.0 in order (%d here; writes %r)" % (run, len(want), len(al), [x for x in al if "=" in x][:20]))
         ok(not errs, "W51 halt a) %s page errors: %s" % (run, errs[:3]))
+        full[run] = {"n": len(puts(al)), "line": cut(line), "fs": fsv(st), "chain": list(st["chain"]), "objs": json.loads(json.dumps(st["objs"]))}
         ctx.close()
+
+    # ================================================================ b) pressed after the 2nd write
+    WORDS = {"copy": "A3 LEAD → A1 CLEAN 복사", "all": "모든 Scene 8 Graphic EQ 그대로", "swap": "A3 LEAD ↔ A1 CLEAN 자리 바꾸기", "move": "블록 옮기기", "ins": "사이에 넣기", "dup": "하나 더"}
+    for run in W51_LISTS:
+        st = w51_state(run)
+        was = fsv(st), list(st["chain"]), json.loads(json.dumps(st["objs"]))
+        ctx, page, errs, st, got, al, line = w51_run(browser, kw, run, P2, st)
+        seen.append(line)
+        g = got or {}
+        ok([g.get("t"), g.get("a"), g.get("l"), g.get("dis"), g.get("dis2")] == ["멈춤", "halt", "긴 작업 멈춤", False, True] and g.get("box", [0, 0])[1] == 52,
+           "W51 halt b) %s: the first dock button is 멈춤 while it runs, off once pressed (%r)" % (run, g))
+        ok(g.get("line") == "멈추는 중 " + WORDS[run], "W51 halt b) %s: 방금 says 멈추는 중 and the run (%r)" % (run, g.get("line")))
+        w = puts(al)
+        ok(len(w) == 2 and w == puts(W51_LISTS[run].split())[:2] and "멈춤 누름" in line, "W51 halt b) %s: no write goes out after the press, the line says 멈춤 누름 (%d writes, %r)" % (run, len(w), line[:200]))
+        left = puts(W51_LISTS[run].split())[len(w):]
+        pn = txt(page, "#frr-pn")
+        if run == "copy":
+            ok("2개 보낸 뒤 멈춤 · 멈춤 누름 · 다시 읽음 · 남은 키 3개: " in line and "복사 멈춤 A3 → A1" in pn, "W51 halt b) copy: the keys left on the line, the box in the Scene 창 (%r, %r)" % (line[:200], pn[:80]))
+            r, line = then(page, st, "#frr-pn [data-a='cpgo']")
+            ok(puts(r) == left and fsv(st) == full[run]["fs"] and not page.locator("#frr [data-a='cpgo']").count(), "W51 halt b) copy: 이어서 sends the %d keys left, then every key as after a whole run (%r, %r)" % (len(left), puts(r), line[:120]))
+            ok(save(page, st)[0] == ["saveRig"], "W51 halt b) copy: finished, 저장 goes out")
+        elif run == "all":
+            ok("2개 보낸 뒤 멈춤 · 이어서·지금대로: 편집 탭 확인할 것 · 멈춤 누름 · 다시 읽음" in line, "W51 halt b) all, from a block sheet: where 이어서 is (%r)" % line[:200])
+        elif run == "swap":
+            ok("자리 바꾸기 멈춤 A3 ↔ A1" in pn, "W51 halt b) swap: the box in the Scene 창 (%r)" % pn[:80])
+            r, line = then(page, st, "#frr-pn [data-a='swgo']")
+            ok(puts(r) == left and fsv(st) == full[run]["fs"] and not page.locator("#frr [data-a='swgo']").count(), "W51 halt b) swap: 이어서 sends the %d keys left (%r, %r)" % (len(left), puts(r), line[:120]))
+            ctx.close()
+            ctx, page, errs, st, got, al, line = w51_run(browser, kw, run, P2)
+            r, line = then(page, st, "#frr-pn [data-a='swback']")
+            ok(len(puts(r)) == len(puts(al)) and fsv(st) == was[0], "W51 halt b) swap: 처음대로 sends back what went out, the FootSwitch as before (%r, %r)" % (puts(r), line[:120]))
+        elif run == "move":
+            box = txt(page, "#frr-todo")
+            ok(txt(page, "#frr-t-edit") and "옮기기 멈춤" in box and "멈춤 누름" in box and st["chain"][6:8] == [0, 0], "W51 halt b) move: stopped with both blocks out, 편집 on 옮기기 멈춤 (%r, %r)" % (st["chain"], box[:120]))
+            r, line = then(page, st, "#frr-todo [data-a='mvundo']")
+            ok(st["chain"] == was[1] and st["objs"] == was[2] and fsv(st) == was[0] and "다시 넣음" in line and not txt(page, "#frr-todo"),
+               "W51 halt b) move: 다시 넣기 gives the chain, the values and the Scene states from before (%r, %r)" % (st["chain"], line[:120]))
+        elif run == "ins":
+            ok("자리 만들기 멈춤" in line and "옮기기 멈춤" in txt(page, "#frr-todo") and page.locator("#frr-todo [data-a='mvundo']").count() == 1, "W51 halt b) ins: a stopped move with 다시 넣기 (%r)" % line[:160])
+        else:
+            ok("하나 더 멈춤: 새 블록 끔 확인 · 멈춤 누름" in line and "9번 칸의 새 블록: 켜짐일 수 있음, 값 복사 안 함" in line, "W51 halt b) dup: the step and what is left (%r)" % line[:200])
+            s, l2 = save(page, st)
+            ok(not s and "저장 안 함" in l2, "W51 halt b) dup: the first 저장 stops (%r, %r)" % (s, l2[:120]))
+        ok(not errs, "W51 halt b) %s page errors: %s" % (run, errs[:3]))
+        ctx.close()
+
+    # on every tab, at the three sizes: where 다시 읽기 was, the same box
+    for size in ((390, 844), (320, 568), (844, 390)):
+        st = w51_state("swap")
+        ctx, page, errs = rem_page(browser, dict(kw, viewport={"width": size[0], "height": size[1]}), st)
+        T = "() => ['play', 'rig', 'dev', 'edit'].map(k => { %s.querySelector(\"#frr-tabs [data-v='\" + k + \"']\").click(); const b = %s.querySelector('.acts button'), r = b.getBoundingClientRect(); return [b.textContent, b.disabled, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })" % (SH, SH)
+        t0 = page.evaluate(T)
+        b = w51_ready(page, st, "swap")
+        page.evaluate(W51_NET, {"when": ""})
+        page.locator(b).first.click()
+        page.wait_for_function("() => window.__h.put >= 2", timeout=5000)
+        t1 = page.evaluate(T)
+        w51_done(page, st)
+        ok([x[0] for x in t0] == ["다시 읽기"] * 4 and [x[:2] for x in t1] == [["멈춤", False]] * 4 and [x[2:] for x in t1] == [x[2:] for x in t0] and all(x[5] >= 44 and x[4] >= 44 for x in t1),
+           "W51 halt b) %dx%d: 멈춤 on 연주, Rig, 기기 and 편집 in the box of 다시 읽기 (%r)" % (size[0], size[1], t1))
+        ok(puts(every(page)) == puts(W51_LISTS["swap"].split()), "W51 halt b) %dx%d: the tab taps leave the run as it was" % size)
+        ctx.close()
+
+    # ================================================================ c) the last write is out
+    for run in ("copy", "swap", "move"):
+        n = full[run]["n"]
+        ctx, page, errs, st, got, al, line = w51_run(browser, kw, run, "m === 'PUT' && e === 'go' && p === %d" % n)
+        g = got or {}
+        ok([g.get("t"), g.get("a"), g.get("dis")] == ["멈춤", "halt", True], "W51 halt c) %s: 멈춤 is off once the last write is out (%r)" % (run, g))
+        ok(cut(line) == full[run]["line"] and w51_key(al) == w51_key(W51_LISTS[run].split()), "W51 halt c) %s: the line and the requests of a run left alone (%r)" % (run, line[:160]))
+        ok(fsv(st) == full[run]["fs"] and not txt(page, "#frr-todo") and not page.locator("#frr [data-a='cpgo'], #frr [data-a='swgo'], #frr [data-a='mvundo']").count() and save(page, st)[0] == ["saveRig"],
+           "W51 halt c) %s: nothing is left over, 저장 goes out" % run)
+        ok(not errs, "W51 halt c) %s page errors: %s" % (run, errs[:3]))
+        ctx.close()
+        # in the reads right before the last write: it is not sent, one is left
+        when = "n === 'Rigs' && e === 'go' && p === %d" % (n - 1) + (" && a[a.length - 2] === 'FootSwitch'" if run == "move" else "")
+        ctx, page, errs, st, got, al, line = w51_run(browser, kw, run, when)
+        g = got or {}
+        box = txt(page, "#frr-todo") or txt(page, "#frr-pn")
+        ok([g.get("t"), g.get("dis")] == ["멈춤", False] and len(puts(al)) == n - 1 and "멈춤 누름" in line and ("옮기기 멈춤" in box and "값을 못 되쓴 블록" in box if run == "move" else "남은 키 1개: " in line),
+           "W51 halt c) %s: pressed right before the last write: that one is left (%r, %d writes, %r)" % (run, g, len(puts(al)), line[:160]))
+        ctx.close()
+
+    # ================================================================ d) 사이에 넣기 until the new block is in
+    ctx, page, errs, st, got, al, line = w51_run(browser, kw, "ins", "n === 'AIR_Reverb' && e === 'ans' && p === 13")
+    seen.append(line)
+    g = got or {}
+    ok([g.get("t"), g.get("dis"), g.get("line")] == ["멈춤", False, "멈추는 중 사이에 넣기"] and not puts(al[g.get("at", 0):]) and st["chain"] == [1, 2, 3, 4, 5, 6, 7, 8, 0, 9, 10, 0, 0, 0],
+       "W51 halt d) pressed during the last compare read: no write after it, slot 9 stays empty (%r, %r)" % (g, st["chain"]))
+    ok(cut(line).startswith("블록 2개 옮김 · 새 블록 넣기 전에 멈춤 · 멈춤 누름 · 9번 칸은 비어 있음 · 편집 탭 확인할 것에서 다시 넣기 또는 이대로 두기"), "W51 halt d) the line (%r)" % line)
+    box = txt(page, "#frr-todo")
+    ok("새 블록 안 들어감" in box and "빈 칸에 다시 넣기" in box and "이대로 두기" in box and btn(page) == ["다시 읽기", "reload", False], "W51 halt d) '확인할 것' has 빈 칸에 다시 넣기, the dock 다시 읽기 (%r, %r)" % (box[:120], btn(page)))
+    if page.locator("#frr-todo [data-a='gapre']").count():
+        r, line = then(page, st, "#frr-todo [data-a='gapre']")
+        ok(puts(r) == ['Chain={"ModuleType9":11}'] and st["chain"] == full["ins"]["chain"] and not txt(page, "#frr-todo"), "W51 halt d) 빈 칸에 다시 넣기 puts the block in (%r, %r)" % (puts(r), st["chain"]))
+    ok(not errs, "W51 halt d) page errors: %s" % errs[:3])
+    ctx.close()
+    for when, dis in (("n === 'Rigs' && e === 'go' && p === 13 && a[a.length - 2] === 'Chain' && a.lastIndexOf('AIR_Reverb') > a.lastIndexOf('Gui')", False), ("m === 'PUT' && e === 'go' && p === 14", True), ("m === 'PUT' && e === 'ans' && p === 14", True)):
+        ctx, page, errs, st, got, al, line = w51_run(browser, kw, "ins", when)
+        g = got or {}
+        ok([g.get("t"), g.get("dis")] == ["멈춤", dis] and (("새 블록 넣기 전에 멈춤" in line and len(puts(al)) == 13) if not dis else (cut(line) == full["ins"]["line"] and len(puts(al)) == 14)),
+           "W51 halt d) %s (%r, %d writes, %r)" % ("the new block's write on its way or settling: off, the run ends as always" if dis else "pressed in the read before the new block's write: that write is not sent", g, len(puts(al)), line[:100]))
+        ctx.close()
+
+    # ================================================================ e) 하나 더: two keys of one Scene are one step
+    st = w51_state("dup")
+    ctx, page, errs = rem_page(browser, kw, st)
+    b = w51_ready(page, st, "dup")
+    page.evaluate("() => { const e = %s.getElementById('frr-last'); window.__ln = []; new MutationObserver(() => window.__ln.push(e.textContent)).observe(e, { childList: true, characterData: true, subtree: true }); }" % SH)
+    page.evaluate(W51_NET, {"when": "m === 'PUT' && e === 'ans' && b === '{\"Scene3_8_Mode\":1}'"})
+    page.locator(b).first.click()
+    page.wait_for_timeout(50)
+    line = w51_done(page, st)
+    h = page.evaluate("() => ({ got: window.__h.got, all: window.__h.all, ln: window.__ln })")
+    g = h["got"] or {}
+    k = [i for i, x in enumerate(h["ln"]) if x.startswith("멈추는 중")]
+    ok([g.get("t"), g.get("dis"), g.get("dis2")] == ["멈춤", False, True] and puts(h["all"]) == puts(W51_LISTS["dup"].split()) and not [x for x in h["ln"] if "둘 다 켬" in x],
+       "W51 halt e) pressed between new block 켬 and original 끔: both go out, never 둘 다 켬 (%r, %r)" % (g, puts(h["all"])[-2:]))
+    ok(k and all(x.startswith("멈추는 중") for x in h["ln"][k[0]:k[-1] + 1]) and st["fs"]["props"]["Scene3_7_Mode"] == 2, "W51 halt e) 방금 stays on 멈추는 중 until then (%r)" % h["ln"][-6:])
+    ok(cut(line) == full["dup"]["line"] and save(page, st)[0] == ["saveRig"], "W51 halt e) nothing was left to stop: the line of a whole run, 저장 goes out (%r)" % line[:160])
+    ok(not errs, "W51 halt e) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ f) before the first write, a single write, after a run
+    for run, at, want in (("copy", "FootSwitch", "보내기 전에 멈춤 · 멈춤 누름 · 다시 읽음"), ("swap", "Chain", "보내기 전에 멈춤 · 멈춤 누름 · 다시 읽음"), ("move", "Volume", "멈춤 누름 · 바뀐 것 없음"), ("dup", "Graphic_EQ", "멈춤 누름 · 바뀐 것 없음")):
+        ctx, page, errs, st, got, al, line = w51_run(browser, kw, run, "n === '%s' && p === 0 && e === 'go'" % at)
+        seen.append(line)
+        ok((got or {}).get("a") == "halt" and not puts(al) and want in line, "W51 halt f) %s pressed before the first write: none goes out (%r, %r)" % (run, puts(al), line[:160]))
+        ok(not txt(page, "#frr-todo") and not page.locator("#frr [data-a='cpgo'], #frr [data-a='swgo'], #frr [data-a='mvundo']").count() and save(page, st)[0] == ["saveRig"], "W51 halt f) %s: nothing is kept, 저장 goes out" % run)
+        ctx.close()
+    st = dev_you()
+    ctx, page, errs = rem_page(browser, kw, st)
+    page.evaluate(W51_NET, {"when": "m === 'PUT' && e === 'go'"})
+    page.locator("#frr [data-cell='1:8']").click()
+    w51_done(page, st)
+    g = page.evaluate("() => window.__h.got") or {}
+    ok([g.get("t"), g.get("a"), g.get("dis"), g.get("l")] == ["다시 읽기", "reload", True, None], "W51 halt f) GUARD a single write: 다시 읽기, off (%r)" % g)
+    # after a run: the moment 멈춤 is 다시 읽기 again
+    b = w51_ready(page, st, "copy")
+    page.evaluate("""() => { const b = %s.querySelector('.acts button'), L = window.__lt = []; let t = 0, was = false;
+      (function f() { const a = b.getAttribute('data-a'); if (a === 'halt') was = true;
+        if (was && a === 'reload' && !t) { t = performance.now(); const n = window.__h.all.length; b.click(); L.push([0, b.disabled, window.__h.all.length - n]); }
+        const d = t ? performance.now() - t : 0;
+        if (t && L.length === 1 && d >= 250) { const n = window.__h.all.length; b.click(); L.push([Math.round(d), b.disabled, window.__h.all.length - n]); }
+        if (t && L.length === 2 && d >= 600) { const n = window.__h.all.length; b.click(); L.push([Math.round(d), b.disabled, window.__h.all.length - n]); }
+        if (L.length < 3) setTimeout(f, 8); })(); }""" % SH)
+    page.locator(b).first.click()
+    rem_until(page, lambda: page.evaluate("() => window.__lt.length") == 3, 160)
+    l = page.evaluate("() => window.__lt")
+    ok(len(l) == 3 and l[0][1:] == [True, 0] and l[1][1:] == [True, 0] and l[2][1] is False and l[2][2] > 0, "W51 halt f) after a run 다시 읽기 is off for 400 ms: a late press sends nothing, then it reads (%r)" % l)
+    ok(not errs, "W51 halt f) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ g) the page opened again
+    ctx, page, errs, st, got, al, line = w51_run(browser, kw, "copy", P2)
+    rec = page.evaluate("() => JSON.parse(localStorage.getItem('flexrig.remote.hold.v1') || 'null')")
+    page.close()
+    page, errs = remote_open(ctx)
+    rem_quiet(page, st)
+    box = txt(page, "#frr-todo")
+    left = puts(W51_LISTS["copy"].split())[len(puts(al)):]
+    ok(rec and rec["v"] == 1 and sorted(rec) == ["at", "cp", "hd", "note", "rig", "sw", "v"] and sorted(rec["cp"]) == ["abs", "copy", "items", "sl", "was", "words"], "W51 halt g) the record has the shape of v0.31.0 (%r)" % (rec and sorted(rec)))
+    ok("이전 접속" in cut("방금 " + txt(page, "#frr-last")) + txt(page, "#frr-st") and "복사 멈춤 A3 → A1" in box and "남은 키 %d개" % len(left) in box, "W51 halt g) opened again: said, and the box is there (%r, %r)" % (txt(page, "#frr-last"), box[:120]))
+    ctx.close()
+
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W51 halt no banned word or em dash in the lines (%r)" % bad[:3])
 
 
 def w50_ask(browser, kw):
