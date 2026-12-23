@@ -28222,7 +28222,8 @@ class W51Site:
                 if rel in site.swap:
                     body = site.swap[rel](body)
                 self.send_response(200)
-                for k, v in (("Content-Type", KIND.get(os.path.splitext(rel)[1], "application/octet-stream")), ("Content-Length", str(len(body))),
+                kind = KIND.get(".html" if body.startswith(b"<!doctype") else os.path.splitext(rel)[1], "application/octet-stream")
+                for k, v in (("Content-Type", kind), ("Content-Length", str(len(body))),
                              ("ETag", '"%s-%s"' % (site.ver or site.now, site.etag)), ("Cache-Control", site.keep)):
                     self.send_header(k, v)
                 self.end_headers()
@@ -28254,6 +28255,10 @@ class W51Site:
         self.port = self.srv.server_port
         self._thread(self.srv)
         self.base = "http://127.0.0.1:%d/investing/" % self.port
+
+    def up(self):
+        self.srv = self._up(self.port)
+        self._thread(self.srv)
 
     def down(self):
         if self.srv:
@@ -28321,9 +28326,9 @@ def w51_offline(browser, kw):
     def line(p):
         return ev(p, "() => { const e = [...document.querySelectorAll('#view > p')].filter(x => /^매뉴얼 v/.test(x.textContent))[0]; return e ? e.textContent : null; }")
 
-    def keys(p):
+    def keys(p):  # the kept files; the worker's own note of which alphaTab they are (flexrig-vendor) is left out
         r = ev(p, "async () => { let o = []; for (const k of await caches.keys()) o = o.concat((await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname.replace('/investing/', ''))); return o; }")
-        return [r] if isinstance(r, str) else sorted(r)
+        return [r] if isinstance(r, str) else sorted(k for k in r if k != "flexrig-vendor")
 
     def regs(p):
         return ev(p, "async () => (await navigator.serviceWorker.getRegistrations()).length")
@@ -28494,6 +28499,81 @@ def w51_offline(browser, kw):
     ok(line(p) == base(V0), "W51 offline 15 nothing said of it (%r)" % line(p))
     p.close()
     quiet(s)
+    # a new alphaTab whose download breaks while the new worker is installed: made up for at the next opening, past the
+    # browser's own copy (10 minutes), and then left alone
+    s.swap = {ALPHA: lambda b: b"/* a third alphaTab */" + b, "sw.js": lambda b: re.sub(rb"(VENDOR = ')[0-9a-f]{12}'", rb"\g<1>fedcba987654'", b)}
+    s.answer = {ALPHA: "drop"}
+    third = "async (u) => (await (await caches.match(new URL('../' + u, location.href).href)).text()).startsWith('/* a third alphaTab */')"
+    s.log.clear()
+    p = opened(c, s)[0]
+    till(lambda: ALPHA in s.log)
+    quiet(s, 800)
+    r = [ALPHA in s.log, ev(p, third, ALPHA)]
+    ok(r == [True, False], "W51 offline 16 a new alphaTab that did not come: the old one is still the kept one (%r)" % r)
+    p.close()
+    s.answer = {}
+    p = opened(c, s)[0]
+    r = till(lambda: ev(p, third, ALPHA) is True)
+    ok(r is True, "W51 offline 16 the next opening makes up for it (%r)" % r)
+    p.close()
+    quiet(s, 800)
+    s.log.clear()
+    p = opened(c, s)[0]
+    p.wait_for_timeout(500)
+    quiet(s)
+    ok(ALPHA not in s.log and KEEP[3] not in s.log, "W51 offline 16 after that no alphaTab file is asked for again (%r)" % s.log)
+    p.close()
+
+    # ---- 17: an answer that is not ours (the login page of a Wi-Fi) is shown and not kept
+    s = site()
+    c = phone(s)
+    first(c, s).close()
+    login = lambda b: "<!doctype html><title>Wi-Fi login</title><p>Sign in".encode()
+    s.swap = {"index.html": login, "web/index.html": login, ALPHA: login}
+    p, d, st = opened(c, s, "")
+    ok(p.title() == "Wi-Fi login", "W51 offline 17 a login page at the root address is shown (%r)" % p.title())
+    p.close()
+    p, d, st = opened(c, s)
+    r = ev(p, "async (u) => (await (await fetch('../' + u)).text()).length", ALPHA)
+    ok(p.title() == "Wi-Fi login" and isinstance(r, int) and r < 100, "W51 offline 17 a login page for the manual is shown, and for alphaTab handed over (%r, %r)" % (p.title(), r))
+    p.wait_for_timeout(500)
+    p.close()
+    s.swap = {}
+    s.down()
+    p, d, st = opened(c, s, "", "commit")
+    r = till(lambda: line(p) == base(V0) + KEPT, 3000)
+    ok(r is True, "W51 offline 17 no server after it: the root address and the manual are the kept ones (%r, %r)" % (ev(p, "() => document.title"), line(p)))
+    r = ev(p, "async (u) => (await (await fetch(new URL('../' + u, location.href.replace(/investing[/]$/, 'investing/web/')).href)).arrayBuffer()).byteLength", ALPHA)
+    ok(r == os.path.getsize(os.path.join(ROOT, *ALPHA.split("/"))), "W51 offline 17 the kept alphaTab is whole (%r)" % r)
+    p.close()
+    # a release taken back to a page from before the stamp is still the manual
+    s.up()
+    s.ver, s.swap = "9.9.0", {"web/index.html": lambda b: re.sub(rb'<meta name="flexrig-build"[^>]*>\n', b"", b, count=1)}
+    opened(c, s)[0].close()
+    quiet(s)
+    s.down()
+    p, d, st = opened(c, s)
+    ok(st == 200 and line(p) == base("9.9.0") + KEPT, "W51 offline 17 a page without the stamp but with our title is kept (%r)" % line(p))
+    p.close()
+
+    # ---- 18: a line that stays stalled: 4 s once, not at every step
+    s = site()
+    c = phone(s)
+    first(c, s).close()
+    s.stall = 7
+    t = time.time()
+    p, d, st = opened(c, s, "", "commit")
+    r = till(lambda: line(p) == base(V0) + KEPT, 12000)
+    d = time.time() - t
+    ok(r is True and 3.8 <= d <= 7, "W51 offline 18 the root address: the redirect page and the manual wait 4 s together, not each (%.1f s)" % d)
+    t = time.time()
+    p.reload()
+    d = time.time() - t
+    ok(d <= 3 and line(p) == base(V0) + KEPT, "W51 offline 18 opened again a moment later: the kept page after %.1f s (%r)" % (d, line(p)))
+    s.stall = 0
+    p.reload()
+    ok(line(p) == base(V0), "W51 offline 18 the line is back a moment later: the server's page (%r)" % line(p))
+    p.close()
 
     # ---- 11: turned off
     s = site()

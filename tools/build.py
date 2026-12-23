@@ -1245,23 +1245,31 @@ SW_ON = r"""/* Flex Rig: the manual opens without the network. Written by tools/
 var VENDOR = '@VENDOR@', CACHE = 'flexrig-1', LIMIT = 4000;
 var KEEP = [@KEEP@];
 var URLS = KEEP.map(function (k) { return new URL(k, self.location.href).href; });
+var MARK = new URL('flexrig-vendor', self.location.href).href; // only in the cache: the VENDOR of the two alphaTab files in it
 var FROM = {}; // pages shown from the kept copy, by client id: 1, then 2 when a newer copy is kept since
 var mending = null;
 
 function kept(u) { return caches.open(CACHE).then(function (c) { return c.match(u); }).catch(function () {}); }
 // true once the whole answer is stored; one that breaks on the way, or a refused write, leaves the old copy as it is
 function keep(u, r) { return caches.open(CACHE).then(function (c) { return c.put(u, r); }).then(function () { return true; }, function () { return false; }); }
-// 'reload' at the install: past the browser's own cache, which may hold an old file for 10 minutes
+// past the browser's own cache, which may hold an old file for 10 minutes: 'reload' whole, 'no-cache' only when it has changed
 function load(u, how) { return fetch(u, { cache: how }).then(function (r) { return r.ok && !r.redirected && keep(u, r); }).catch(function () {}); }
 // the page's stamp (<meta name="flexrig-build">), not the ETag: a release that leaves the page as it is says nothing
 function build(r) { return r ? r.text().then(function (t) { return (/<meta name="flexrig-build" content="([^"]*)"/.exec(t) || [])[1] || ''; }) : Promise.resolve(''); }
-// what the first visit could not keep
+// the install loads all four; later a missing one, and both alphaTab files as long as they are not known to be those of VENDOR
+function fill(all) {
+  return kept(MARK).then(function (r) { return r && r.text(); }).then(function (v) {
+    return Promise.all(URLS.map(function (u) {
+      return kept(u).then(function (o) { return !all && o && (v === VENDOR || !/\/vendor\//.test(u)) || load(u, all ? 'reload' : 'no-cache'); });
+    })).then(function (L) { return v !== VENDOR && L.every(Boolean) && keep(MARK, new Response(VENDOR)); });
+  });
+}
 function mend() {
-  if (!mending) mending = Promise.all(URLS.map(function (u) { return kept(u).then(function (o) { return o || load(u, 'default'); }); })).then(function () { mending = null; });
+  if (!mending) mending = fill().then(function () { mending = null; });
   return mending;
 }
 
-self.addEventListener('install', function (e) { self.skipWaiting(); e.waitUntil(Promise.all(URLS.map(function (u) { return load(u, 'reload'); }))); });
+self.addEventListener('install', function (e) { self.skipWaiting(); e.waitUntil(fill(true)); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (L) {
     return Promise.all(L.filter(function (k) { return /^flexrig-/.test(k) && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
