@@ -842,7 +842,13 @@
   function scopeBtn(sc) {
     return '<button type="button" class="scp" data-a="scope" data-v="all" aria-pressed="' + (sc === 'all') + '"><small>누르는 범위</small> <b>' + (sc === 'all' ? '모든 Scene' : '이 Scene만') + '</b></button>';
   }
-  function bankBtn(b) { return '<button type="button" data-a="bank" data-v="' + b + '" aria-pressed="' + (bankOf() === b) + '" aria-label="뱅크 ' + b + '">' + b + '</button>'; }
+  // v0.32.0: with the other bank shown, the Bank button of the Scene now carries 지금 (as the table's header row marks it; the
+  // height stays: the buttons do not move when the mark comes)
+  function bankBtn(b) {
+    var c = S.scn, now = !!(c && c.cur) && (c.cur <= 3 ? 'A' : 'B') === b && bankOf() !== b;
+    return '<button type="button"' + (now ? ' class="sh now" style="min-height:44px" aria-current="true"' : '') + ' data-a="bank" data-v="' + b + '" aria-pressed="' + (bankOf() === b) + '" aria-label="뱅크 ' + b +
+      (now ? ' (지금 Scene)' : '') + '">' + b + (now ? '<em>지금</em>' : '') + '</button>';
+  }
   function cellBtn(x, slot, cls, word, label, w) {
     return '<button type="button" class="c ' + cls + '" data-a="cell" data-cell="' + x.n + ':' + slot + '"' + (w ? ' data-can="edit"' : '') + (!w || S.busy ? ' disabled' : '') +
       ' aria-label="' + esc(label) + '">' + word + '</button>';
@@ -6381,6 +6387,163 @@
   function todoDraw() { if (el.ebox && S.tab === 'edit') cvPut('ebox', el.ebox, VIEW.editTop()); }
   status = (function (f) { return function (msg) { var r = f(msg); todoDraw(); return r; }; })(status);
   // ---- [T11] end
+  // ·
+  // ·
+  // ---- [T12] 기기 따라가기, 시험 기능 (v320/watch only): wtOk wtBeat wtAsk wtGot; ACT.wtsw
+  // v0.32.0 (plan v0.32.0 section 5): a Scene or a Rig changed by foot shows on 연주 by itself. A switch on 기기, off at every
+  // opening of the page and never stored until device check H-45 says what the reads cost the unit. While it is on, a tick
+  // is GET Rigs and GET FootSwitch side by side, on 연주 only, WT_MS after both answers of the tick before; an answer over
+  // 1 s or a tick lost makes the gap twice as long (12 s at most), a quick one sets it back. Never a PUT or a POST, no
+  // other path, and one call of load: for another Rig. A tick that fails changes nothing on the screen (the next press
+  // finds a dead line itself); a FootSwitch the unit does not have (404) is no Scenes, as load reads it.
+  // It rests (wtRest) while the remote is closed or the page hidden, off 연주, with a sheet open or a field in use, while
+  // something is on its way (S.busy, S.job, S.fly, ldQueued), API 확인 runs, the screen is stale or being tried again, and
+  // with a finger down; the first tick after a rest comes a whole gap later. An answer or a failure is thrown away when a
+  // write went out or the screen was read since the tick began (WT.w counts what req sent that is no GET).
+  // What an answer may change (wtGot): the unsaved mark, the Scene now and what the pads and 편집 draw of the FootSwitch
+  // (wtKey). The pads keep their bank and boxes, a finger down holds the answer back until 400 ms after it lifted (its
+  // click first). Blocks put in, taken out or turned on the unit are not followed. 편집 is not either: its grid is drawn
+  // again when it opens (tabGo), and the blocks read for the Scene before are read again, as after a call from here
+  // WT: on, run (which time it was turned on), tm the beat, at when the next tick is due, gap, ask (a tick on its way), w,
+  // w0 and ld0 (as the last beat saw them), dn the pointers down, up when the last lifted, got the answer held back, old
+  // (편집 not drawn since), n, top, lost: ticks answered, the slowest, ticks lost since it was turned on
+  var WT_MS = 3000, WT_MAX = 12000, WT = { on: false, run: 0, tm: 0, at: 0, gap: WT_MS, ask: false, w: 0, w0: 0, ld0: 0, dn: {}, up: 0, got: null, old: false, hook: false, n: 0, top: 0, lost: 0 };
+  function wtRest() {
+    var a = root && root.activeElement;
+    return !WT.on || !S.shown || document.visibilityState !== 'visible' || S.tab !== 'play' || !!S.sheet || S.busy || !!S.job || S.fly > 0 || ldQueued() || CK.run ||
+      !linked() || !!RT.t || RT.n > 0 || !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName));
+  }
+  function wtDown() { for (var k in WT.dn) if (WT.dn.hasOwnProperty(k)) return true; return false; }
+  function wtOk() { return !wtRest() && !wtDown(); }
+  function wtMine(k) { return k.run === WT.run && k.w === WT.w && k.ld === S.ld && !wtRest(); }
+  function wtBeat() {
+    WT.tm = 0;
+    if (!WT.on) return;
+    WT.tm = setTimeout(wtBeat, 200);
+    if (document.visibilityState !== 'visible') WT.dn = {};
+    wtPut();
+    if (WT.ask) return;
+    if (!wtOk() || WT.w !== WT.w0 || S.ld !== WT.ld0) {
+      WT.w0 = WT.w;
+      WT.ld0 = S.ld;
+      WT.at = Date.now() + WT.gap;
+    } else if (Date.now() >= WT.at) wtAsk();
+  }
+  function wtAsk() {
+    var k = { run: WT.run, w: WT.w, ld: S.ld };
+    function two(p) { return api.get(p).then(function (r) { return { r: r }; }, function (e) { return { e: e }; }); }
+    WT.ask = true;
+    // a read of the screen still on its way answers first
+    S.lp.then(function () {
+      var t0 = Date.now();
+      if (!wtMine(k) || wtDown()) return null;
+      return Promise.all([two('/Evil/API/Rigs'), two(FS)]).then(function (a) {
+        var r = a[0].r, ms = Date.now() - t0, bad = !!a[0].e || !r || typeof r.loadedName !== 'string' || !!(a[1].e && a[1].e.status !== 404);
+        if (k.run !== WT.run || (bad && !wtMine(k))) return;
+        if (bad) WT.lost++;
+        else {
+          WT.n++;
+          WT.top = Math.max(WT.top, ms);
+          WT.got = { k: k, r: r, fs: a[1].r || null };
+        }
+        WT.gap = bad || ms > 1000 ? Math.min(WT_MAX, WT.gap * 2) : WT_MS;
+        wtPut();
+      });
+    }).then(function () {
+      if (k.run !== WT.run) return;
+      WT.ask = false;
+      WT.at = Date.now() + WT.gap;
+    });
+  }
+  function wtPut() {
+    var g = WT.got;
+    if (!g) return;
+    if (!wtMine(g.k)) { WT.got = null; return; }
+    if (wtDown() || Date.now() - WT.up < 400) return;
+    WT.got = null;
+    wtGot(g.r, g.fs);
+  }
+  // the keys scenesOf, modeAt and the Scene 창 read (not the block names: another block in a slot is not followed)
+  function wtKey(fs) {
+    var k, o = [];
+    for (k in fs || {}) if (fs.hasOwnProperty(k) && /^(LastScene|(ModeNew|UserFootSwitchText|SceneNumberOfStates|SceneDoubleSwitch)[1-6]|Scene[1-6]_\d{1,2}_Mode|Scene[1-6]Slot\d{1,2}Preset)$/.test(k)) o.push(k + '=' + JSON.stringify(fs[k]));
+    return fs ? o.sort().join() : '';
+  }
+  function wtGot(r, fs) {
+    var c, p, a = root.activeElement, v = a && el.plSc.contains(a) ? '[data-a="' + a.getAttribute('data-a') + '"][data-v="' + a.getAttribute('data-v') + '"]' : '';
+    // the bank of the Scene the new Rig is on comes first, as after a Rig loaded from here ([T6]); the line once it is read
+    if (!sameRig(r, S.rigs)) {
+      S.bank = '';
+      load().then(function (ok) { if (ok) say('기기에서 Rig 바뀜 · 다시 읽음'); });
+      return;
+    }
+    if (!!r.dirty !== !!S.rigs.dirty) { S.rigs = r; status(); }
+    if (wtKey(fs) === wtKey(S.fs)) return;
+    c = scenesOf(fs, S.slots);
+    if (c && c.list.length && c.base === null && S.scn && S.scn.ok) {
+      // a block changed on the unit, so the answer does not fit the slots read here: only the Scene now is taken from it.
+      // The pads stay on (a press reads the chain itself), the blocks wait for 다시 읽기
+      if (fs.LastScene === S.fs.LastScene) return;
+      S.fs.LastScene = fs.LastScene;
+      fs = S.fs;
+      c = scenesOf(fs, S.slots);
+    }
+    // the bank shown stays, as if chosen
+    if (S.scn && S.scn.list.length > 3) S.bank = bankOf();
+    // a Scene called on the unit, as one called from here ([T8] api.fs): 다시 부르기 and the 켜짐 / 꺼짐 read start again
+    if (cvSc() !== ((c && c.cur) || 0)) { AG.n = 0; for (p in CV.on) if (CV.on.hasOwnProperty(p)) CV.on[p].ld = -1; }
+    S.fs = fs;
+    S.scn = c;
+    WT.old = true;
+    tabDraw();
+    if (v && !root.activeElement) fGo(el.plSc.querySelector(v));
+  }
+  // 편집 opened after it: the 지금 box, its knob and the table are drawn too (tabDraw draws the chain alone)
+  tabGo = (function (f) { return function (k) { if (k === 'edit' && WT.old) { WT.old = false; drawGrid(); } return f(k); }; })(tabGo);
+  function wtHook() {
+    if (WT.hook) return;
+    WT.hook = true;
+    req = (function (f) { return function (m, u, b) { if (m !== 'GET') WT.w++; return f(m, u, b); }; })(req);
+    function up(ev) { delete WT.dn[ev.pointerId]; WT.up = Date.now(); }
+    window.addEventListener('pointerdown', function (ev) { if (ev.isPrimary) WT.dn = {}; WT.dn[ev.pointerId] = 1; }, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+  }
+  ACT.wtsw = function () {
+    WT.on = !WT.on;
+    if (WT.tm) clearTimeout(WT.tm);
+    WT.tm = 0;
+    WT.got = null;
+    WT.ask = false;
+    WT.run++;
+    if (WT.on) {
+      wtHook();
+      WT.n = WT.top = WT.lost = 0;
+      WT.gap = WT_MS;
+      WT.at = Date.now() + WT.gap;
+      wtBeat();
+    }
+    wtRow(el.tDev);
+  };
+  // the row on 기기, after 기록: built once, then only what changed (<small>: the pane sets a span of a row at its right end)
+  function wtRow(box) {
+    var s = box && box.querySelector('#frr-wt'), x = box && box.querySelector('#frr-dlog'), b, g, t;
+    if (!s && x && x.insertAdjacentHTML) {
+      x.insertAdjacentHTML('afterend', '<div class="sec" id="frr-wt"><h3>시험 기능 <span>기기에서 확인 전</span></h3><div class="row swr"><div class="rl"><b>기기 따라가기</b><small class="gl"></small></div>' +
+        '<button type="button" class="tg" data-a="wtsw" aria-label="시험 기능: 기기 따라가기"></button></div><p class="hint">누르거나 보내는 동안 쉼 · 이 페이지를 다시 열면 꺼짐</p></div>');
+      s = box.querySelector('#frr-wt');
+    }
+    if (!s) return;
+    b = s.querySelector('button');
+    g = s.querySelector('.gl');
+    b.className = 'tg' + (WT.on ? ' on' : '');
+    b.setAttribute('aria-pressed', String(WT.on));
+    if (b.textContent !== (WT.on ? '켜짐' : '꺼짐')) b.textContent = WT.on ? '켜짐' : '꺼짐';
+    t = !WT.on || !(WT.n || WT.lost) ? '연주 탭에서 Scene · Rig를 3초마다 읽음 · 읽기만' : WT.n + '번 읽음 · ' + (WT.n ? '가장 느림 ' + WT.top + ' ms · ' : '') + '못 읽음 ' + WT.lost + '번';
+    if (g.textContent !== t) g.textContent = t;
+  }
+  PANE.dev = (function (f) { return function (box) { f(box); wtRow(box); }; })(PANE.dev);
+  // ---- [T12] end
 
   // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)
   var CSS = ':host{all:initial}[hidden]{display:none!important}*{box-sizing:border-box}' +

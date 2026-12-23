@@ -11983,6 +11983,7 @@ def w51_watch(browser, kw):
         page.wait_for_selector("#frr-pn [data-k='Sustain']")
         dev_set(page, "Sustain", 700, True)
         rem_until(page, lambda: [x for x in net(page) if x[0] == "PUT"], 60)
+        page.evaluate("() => { window.__lag = []; }")
         rtab(page, "play", None)
 
     def copying():
@@ -12153,7 +12154,29 @@ def w51_watch(browser, kw):
         yield (lambda: cur(page) == ["A3"], 4500)
         ok(cur(page) == ["A3"] and js(page, "const e = R.activeElement; return e ? e.getAttribute('data-v') : null;") == "2", "W51 watch l) the focus stays on its pad (%r)" % js(page, "const e = R.activeElement; return e ? e.outerHTML.slice(0, 80) : null;"))
 
-    together(net15, nofs, blink, slow, block, unsaved, under, focus)
+    def called():
+        # a Scene changed on 편집, then played by foot away and back: heard, so no 'A3 다시 부르기', and the chain reads its 켜짐 / 꺼짐 again
+        st = dev_you()
+        page = opened(st, tab="edit", view="table")
+        page.locator("#frr [data-cell='3:3']").click()
+        yield (lambda: "A3 다시 부르기" in tx(page, "#frr-ch"), 3000)
+        rtab(page, "edit", "chain")
+        rem_quiet(page, st)
+        a = tx(page, "#frr-cv") or ""
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        dev_fire(st, 1)
+        yield (lambda: cur(page) == ["A1"], 4500)
+        dev_fire(st, 3)
+        yield (lambda: cur(page) == ["A3"], 4500)
+        n = count(page)
+        rtab(page, "edit", "chain")
+        yield 1500
+        b, l = tx(page, "#frr-cv") or "", [x[1].rsplit("/", 1)[-1] for x in net(page, n)]
+        ok("A3 다시 부르기" in a and cur(page) == ["A3"] and "다시 부르기" not in b, "W51 watch l) a Scene changed here, then A1 and A3 by foot: A3 다시 부르기 is gone (%r, %r)" % (a[-20:], b[-20:]))
+        ok(len(l) >= 11 and "Palace_OD" in l and FULL not in l, "W51 watch l) the chain reads each block again for the call by foot (%d: %r)" % (len(l), l[:4]))
+
+    together(net15, nofs, blink, slow, block, unsaved, under, focus, called)
 
 
 def w43_swap(browser, kw):
