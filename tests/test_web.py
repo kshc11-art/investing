@@ -22963,6 +22963,8 @@ def w50_words(browser, kw):
     look(page)
     dv = seen[-1]
     ok("끝나면 보고서 복사해 전달" in dv, "W50 words b) 기기: 보고서 복사해 전달 (%r)" % re.findall(".{0,20}보고서.{0,20}", dv)[:2])
+    said = [x for x in ss if x.startswith("복사함")]
+    ok(said == ["복사함 · 붙여넣어 전달"] * 2, "W50 words a) 보고서 복사 says what is left to do: nothing was sent (%r)" % said)
     dev_load(st, "YOU")  # a song's Rig: 복사본 만들기
     page.locator("#frr [data-a='reload']").click()
     page.wait_for_timeout(700)
@@ -23197,6 +23199,38 @@ def w50_rig(browser, kw):
     go(page, "#diag")
     t = page.locator("#view details", has_text="검증 표시").first.text_content()
     ok("validate_rigdesign" not in t and t.count("정적 검사") == 2 and "(소리·CPU·메뉴 판정 불가)" in t, "W50 rig T8 검증 표시: 정적 검사 is the label and the badge, the rest its limit (%r)" % t[:260])
+    # the names are longer than the ids: the 실습 목록 rows do without a source (v0.30.0: 1497 px at 320 px, with 매뉴얼 1578);
+    # it is on the line that ends a task, with its link
+    page.set_viewport_size({"width": 320, "height": 568})
+    go(page, "#dev--tasks")
+    a = page.evaluate("() => [document.documentElement.scrollHeight, Array.from(document.querySelectorAll('#view ul.tasks li .small')).map(e => e.textContent)]")
+    ok(a[0] <= 1497 and len(a[1]) > 10 and not [x for x in a[1] if not re.match(r"\d+단계( · [^·]+)?$", x)], "W50 rig T8 320: a row of 실습 목록 is its steps and Rig (%d px, %r)" % (a[0], a[1][:3]))
+    page.set_viewport_size({"width": 390, "height": 844})
+    go(page, "#dev--task--P01")
+    for x in ("hwmenu", "hw", "back"):
+        dvc(page, x)
+    d = page.locator(".coach.done")
+    ok(d.count() == 1 and "공식 매뉴얼 4.6" in d.inner_text() and d.locator("a.ev").count() == 1, "W50 rig T8 a finished task names its source (%r)" % (d.inner_text() if d.count() else None))
+    # what a tap opens on a Rig: each block's sheet with both sides, the folds of 블록 and 점검; and the same words on a model's page
+    READ = """(s) => { const v = document.querySelector(s); v.querySelectorAll('details').forEach(d => { d.open = true; }); v.querySelectorAll('[data-sidepane]').forEach(e => { e.hidden = false; });
+        return (v.innerText.match(/.{0,40}(?<![A-Za-z0-9-])[SR]\\d{1,2}(?![0-9A-Za-z])(?! Drive).{0,20}/g) || []); }"""
+    sr, n = [], 0
+    for x in ids:
+        go(page, "#rig--%s--check" % x)
+        sr += [(x, "check", m) for m in page.evaluate(READ, "#view")]
+        go(page, "#rig--%s--blocks" % x)
+        sr += [(x, "blocks", m) for m in page.evaluate(READ, "#view")]
+        for b in page.evaluate("() => Array.from(document.querySelectorAll('#view .blk [data-block]')).map(e => e.getAttribute('data-block'))"):
+            page.locator("#view .blk [data-block='%s']" % b).dispatch_event("click")
+            sr += [(x, "slot " + b, m) for m in page.evaluate(READ, "#sheet")]
+            n += 1
+    ok(n > 60 and not sr, "W50 rig T8 no source id in a block's sheet or a fold of 블록 and 점검 (%d sheets, %d: %r)" % (n, len(sr), sr[:4]))
+    page.keyboard.press("Escape")
+    sr = []
+    for x in ("again-delay", "tape-echo", "multi-delay", "spring-guru"):
+        go(page, "#learn--model--" + x)
+        sr += [(x, m) for m in page.evaluate(READ, "#view")]
+    ok(not sr and "추가 펌웨어" in page.inner_text("#view") and "[공식 펌웨어 4.0.0]" in page.inner_text("#view"), "W50 rig T8 nor on a model's page (%d: %r)" % (len(sr), sr[:3]))
 
     # ---------------------------------------------------------------- T5 the summary line and its fold
     bad = []
@@ -23210,6 +23244,14 @@ def w50_rig(browser, kw):
         if "Rig 파일" in f or "rigdesign" in f or "(R5)" in f or not ("기기 확인 필요" in b and "기기 지원 미확인" in b and any(w in b for w in ("정적 검사 통과", "정적 검사 경고"))):
             bad.append((x, f[:120], b))
     ok(not bad, "W50 rig T5 the closed line: tempo and start Scene; the marks in the fold, no file, no (R5) (%d: %r)" % (len(bad), bad[:2]))
+    # what a Rig is for left the list with its row: it is the first line of the fold (three general Rigs differ by it)
+    ROLE = """() => { const d = document.querySelector('#view details.riginfo dl'), a = d.querySelector('dt'), s = document.querySelector('#view details.riginfo > summary').innerText; return [a.textContent, a.nextElementSibling.textContent, s.includes(a.nextElementSibling.textContent)]; }"""
+    role = {}
+    for x in ids:
+        go(page, "#rig--" + x)
+        role[x] = page.evaluate(ROLE)
+    ok(all(v[0] == "역할" and v[1] and not v[2] for v in role.values()) and role["MASTER-D"][1] == "처음 맞추는 곡·잼" and role["CORE-ALT-LITE"][1] == "3 Scene 직접 전환 (On Press)"
+       and role["CORE-ALT-LITE-6"][1] == "6 Scene 확장 (On Release, Bank B)" and role["LEMON"][1] == "리드 (두 기타 탭: 고음 아르페지오·현악 선율·브리지 솔로)", "W50 rig T6 what the Rig is for is in its fold (%r)" % list(role.items())[:4])
     go(page, "#rig--LEMON")
     f = page.locator("#view details.riginfo").text_content()
     ok("Eb 반음 내림 (탭 기준) · 줄을 못 내리면 LEMON-DT (소리가 신스처럼 변함)" in f, "W50 rig T6 the rest of the setlist's tuning is on the Rig's fold (%r)" % re.findall("튜닝.{0,80}", f)[:1])
@@ -23315,6 +23357,50 @@ def w50_rig(browser, kw):
             go(page, "#rig")
             go(page, "#rig--%s--cue" % x)
             ok(page.evaluate("() => window.scrollY") == 0, "W50 rig T4 %d %s: opened from elsewhere it starts at the top" % (size["width"], x))
+    # a press below the strip keeps the page where it is: the Scene, the Bank, the two Scenes to compare, 처음 순서로 (each
+    # went to the top; at 320 x 568 A2 DRIVE went from y 225 to 577, behind the tab bar). 820 x 1180: a part shorter than the screen
+    AT = "(q) => { const e = document.querySelector('#view ' + q).getBoundingClientRect(), t = document.querySelector('[data-tab=\"home\"]').parentElement.getBoundingClientRect().top; return [Math.round(e.top), Math.round(scrollY), e.top >= 0 && e.bottom <= t]; }"
+    for size in ({"width": 390, "height": 844}, {"width": 320, "height": 568}, {"width": 820, "height": 1180}):
+        page.set_viewport_size(size)
+        bad = []
+        for x, press in (("YOU", ("[data-scene='A2 DRIVE']",)), ("CORE-ALT-LITE-6", ("[data-bank='B']", "[data-bank='A']"))):
+            go(page, "#rig--%s--blocks" % x)
+            page.locator("#view .rigseg button", has_text="Scene").dispatch_event("click")
+            page.wait_for_timeout(120)
+            for q in press:
+                if not page.locator("#view " + q).count():
+                    bad.append((x, q, "none"))
+                    continue
+                a = page.evaluate(AT, q)
+                page.locator("#view " + q).dispatch_event("click")
+                page.wait_for_timeout(120)
+                b = page.evaluate(AT, q)
+                if not (a[1] > 0 and abs(b[0] - a[0]) <= 1 and b[2] and page.locator("#view " + q).get_attribute("aria-pressed") == "true"):
+                    bad.append((x, q, a, b))
+        page.evaluate("() => document.querySelector('#view #dB').scrollIntoView({ block: 'center' })")
+        a = page.evaluate(AT, "#dB")
+        page.select_option("#view #dB", index=2)
+        page.wait_for_timeout(120)
+        b = page.evaluate(AT, "#dB")
+        if abs(b[0] - a[0]) > 1:
+            bad.append(("#dB", a, b))
+        go(page, "#rig--YOU--cue")
+        sec_edit(page, 0)
+        page.fill("#se-name", "고친 벌스")
+        page.locator("[data-secsave]").click()
+        page.wait_for_timeout(100)
+        page.evaluate("() => document.querySelector('#view [data-secreset]').scrollIntoView({ block: 'center' })")
+        a = page.evaluate(AT, "[data-secreset]")
+        page.locator("#view [data-secreset]").dispatch_event("click")
+        page.wait_for_timeout(120)
+        b = page.evaluate(AT, "[data-secreset]")
+        if abs(b[0] - a[0]) > 1 or not b[2] or "한 번 더" not in page.locator("#view [data-secreset]").inner_text():
+            bad.append(("secreset", a, b))
+        page.locator("#view [data-secreset]").dispatch_event("click")
+        page.wait_for_timeout(120)
+        if page.locator("#view [data-secreset]").count() or page.evaluate("() => scrollY") < a[1] - 200:
+            bad.append(("secreset 2", page.evaluate("() => scrollY")))
+        ok(not bad, "W50 rig T4 %d x %d: a press below the strip leaves the page where it is (%d: %r)" % (size["width"], size["height"], len(bad), bad[:4]))
     page.set_viewport_size({"width": 390, "height": 844})
     go(page, "#rig--LEMON--compare")
     page.wait_for_timeout(200)
@@ -23333,6 +23419,10 @@ def w50_rig(browser, kw):
         h = page.evaluate("() => { const i = document.querySelector('#view [data-lvl]'); return [Math.round(i.getBoundingClientRect().height), Math.round(i.closest('tr').getBoundingClientRect().height), document.documentElement.scrollWidth <= innerWidth]; }")
         ok(b[:2] == f[:2] and b[2] == f[2] and b[3] == f[3], "W50 rig T9 %d: a number box looks like every other field (%r, %r)" % (w, b, f))
         ok(h[0] >= 44 and h[1] <= 63 and h[2], "W50 rig T9 %d: 44 px or more, the row no taller than it was (%r)" % (w, h))
+        go(page, "#rig--LEMON--cue")
+        b = page.evaluate(FIELD, "#bpm")
+        h = page.evaluate("() => { const i = document.querySelector('#bpm'); return [Math.round(i.getBoundingClientRect().height), i.getAttribute('style'), document.documentElement.scrollWidth <= innerWidth]; }")
+        ok(b[:4] == f[:4] and h == [44, None, True], "W50 rig T9 %d: 딜레이 계산's BPM box too (%r, %r)" % (w, b, h))
     ok(not errs, "W50 rig page errors: %s" % errs[:3])
     ctx.close()
 
