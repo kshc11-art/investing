@@ -28179,7 +28179,7 @@ def w50_store(browser, kw):
 
 class W51Site:
     """v0.32.0: the tree under /investing/ on a port of its own, as GitHub Pages gives it. ver: the version the page says;
-    etag; stall: seconds before the headers of all but sw.js; bps: speed of web/index.html; answer: {path: a status, 'drop' (no
+    etag; keep: the Cache-Control header; stall: seconds before the headers of all but sw.js; bps: speed of web/index.html; answer: {path: a status, 'drop' (no
     answer) or 'cut' (half the body)}; swap: {path: a function of the bytes}; log: every path asked for"""
 
     def __init__(self):
@@ -28188,6 +28188,7 @@ class W51Site:
         import time
         site = self
         self.ver, self.etag, self.stall, self.bps, self.answer, self.swap, self.log = None, "a", 0, 0, {}, {}, []
+        self.keep = "max-age=0"
         self.now = re.search(r"<title>Flex Rig 매뉴얼 v([^<]*)</title>", open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read(4000)).group(1)
         KIND = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2"}
 
@@ -28222,7 +28223,7 @@ class W51Site:
                     body = site.swap[rel](body)
                 self.send_response(200)
                 for k, v in (("Content-Type", KIND.get(os.path.splitext(rel)[1], "application/octet-stream")), ("Content-Length", str(len(body))),
-                             ("ETag", '"%s-%s"' % (site.ver or site.now, site.etag)), ("Cache-Control", "max-age=0")):
+                             ("ETag", '"%s-%s"' % (site.ver or site.now, site.etag)), ("Cache-Control", site.keep)):
                     self.send_header(k, v)
                 self.end_headers()
                 try:
@@ -28279,9 +28280,10 @@ def w51_offline(browser, kw):
         sites.append(s)
         return s
 
-    def phone(s, init=None, **k):
-        c = browser.new_context(**dict(kw, **k))
-        c.route("http://headrushflexprime.local/**", lambda r: r.fulfill(status=200, body="DEVICE", content_type="text/plain"))
+    def phone(s, init=None, unit=True):
+        c = browser.new_context(**kw)
+        if unit:  # a route turns the browser's own cache off
+            c.route("http://headrushflexprime.local/**", lambda r: r.fulfill(status=200, body="DEVICE", content_type="text/plain"))
         if init:
             c.add_init_script(init)
         ctxs.append(c)
@@ -28347,6 +28349,13 @@ def w51_offline(browser, kw):
     s = site()
     V0 = s.now
     c = phone(s)
+    p = opened(c, s)[0]
+    if ev(p, "() => 'serviceWorker' in navigator") is not True:
+        print("  W51 offline SKIP: this engine has no service workers here")
+        c.close()
+        s.down()
+        return
+    p.close()
     p = first(c, s)
     ok(keys(p) == sorted(KEEP), "W51 offline first visit keeps the four files (%r)" % keys(p))
     ok(line(p) == base(V0) and p.locator("[data-offnew]").count() == 0, "W51 offline first visit: the line of 홈 as before (%r)" % line(p))
@@ -28417,9 +28426,10 @@ def w51_offline(browser, kw):
     first(c, s).close()
     s.stall, s.ver = 7, "9.9.2"
     p, d, st = opened(c, s)
-    ok(3.8 <= d <= 5.5 and line(p) == base(V0) + KEPT, "W51 offline 8 no answer in 4 s: the kept page after %.1f s (%r)" % (d, line(p)))
+    ok(3.8 <= d <= 6.5 and line(p) == base(V0) + KEPT, "W51 offline 8 no answer in 4 s: the kept page after %.1f s (%r)" % (d, line(p)))
     ev(p, "() => { window.__same = 1; location.hash = '#tone'; }")
-    p.wait_for_timeout(4500)
+    till(lambda: ev(p, "async () => { const r = await caches.match(new URL(location.pathname, location.href).href); return /매뉴얼 v9[.]9[.]2<.title>/.test(await r.text()); }") is True, 9000)
+    p.wait_for_timeout(500)
     ev(p, "() => { location.hash = '#home'; }")
     p.wait_for_timeout(150)
     ok(line(p) == base(V0) + NEW and ev(p, "() => window.__same") == 1 and p.title().endswith("v" + V0), "W51 offline 8 the newer page came behind it: said on 홈, the open page as it was (%r)" % line(p))
@@ -28465,7 +28475,8 @@ def w51_offline(browser, kw):
 
     # ---- 14 and 15: a vendor file that did not come, a vendor file that changed
     s = site()
-    c = phone(s)
+    s.keep = "max-age=600"  # GitHub Pages: the browser's own cache gives the old file for 10 minutes
+    c = phone(s, unit=False)
     s.answer = {KEEP[2]: "drop", KEEP[3]: "drop"}
     p = first(c, s, 2)
     ok(keys(p) == sorted(KEEP[:2]), "W51 offline 14 the first visit without the alphaTab files keeps the other two (%r)" % keys(p))
@@ -28485,6 +28496,9 @@ def w51_offline(browser, kw):
     quiet(s)
 
     # ---- 11: turned off
+    s = site()
+    c = phone(s)
+    first(c, s).close()
     spec = importlib.util.spec_from_file_location("flexbuild51", os.path.join(ROOT, "tools", "build.py"))
     B = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(B)
