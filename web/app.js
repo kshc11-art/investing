@@ -2489,14 +2489,14 @@
     var rows = m.p.map(function (p) {
       var g = glossFor(p[0]) || {};
       var rng = p[4] && p[4].length ? p[4].slice(0, 8).join(' · ') + (p[4].length > 8 ? ' …(' + p[4].length + ')' : '') : (p[2] !== null && p[2] !== undefined ? Math.min(p[2], p[3]) + ' ~ ' + Math.max(p[2], p[3]) : (p[1] === 'boolean' ? 'On/Off' : '—'));
-      return '<li><div class="pl-h"><b>' + esc(sl[p[0]] || p[0]) + '</b><span class="pl-v">' + esc(rng) + '</span></div>' + (g.meaning && g.meaning !== '—' ? '<p class="pl-m">' + esc(g.meaning) + '</p>' : '') +
-        (g.response && g.response !== '—' ? '<p class="pl-r">' + esc(g.response) + '</p>' : '') + '<p class="pl-r">' + esc((sl[p[0]] ? '키 ' + p[0] + ' · ' : '') + (g.unit || '단위 미확인')) + '</p></li>';
+      return '<li><div class="pl-h"><b>' + esc(sl[p[0]] || p[0]) + '</b><span class="pl-v">' + esc(rng) + '</span></div>' + (g.meaning && g.meaning !== '—' ? '<p class="pl-m">' + esc(said(g.meaning)) + '</p>' : '') +
+        (g.response && g.response !== '—' ? '<p class="pl-r">' + esc(said(g.response)) + '</p>' : '') + '<p class="pl-r">' + esc((sl[p[0]] ? '키 ' + p[0] + ' · ' : '') + said(g.unit || '단위 미확인')) + '</p></li>';
     }).join('');
     var inCmp = cmpSel.indexOf(m.n) >= 0;
     return '<p><a href="' + H('learn', 'effects', mcat(m)) + '">‹ 이펙터 사전</a></p><h2>' + esc(m.n) + '</h2>' +
       '<div class="card"><dl class="kv"><dt>Inspired by</dt><dd>' + esc(m.i || '—') + '</dd><dt>분류</dt><dd>' + esc(m.s) + ' (' + esc(m.c) + ')</dd>' +
       '<dt>Prime 목록</dt><dd>있음 ' + badge('공식', 'b-doc') + '</dd><dt>Flex Prime 지원</dt><dd>' + (m.vocal ? '없음 (FAQ: 보컬 FX 없음)' : badge('미확인', 'b-unk') + ' 기기 목록에서 확인') + '</dd>' +
-      (m.fw ? '<dt>추가 펌웨어</dt><dd>' + esc(m.fw) + ' ' + fwBadge(m.fw) + (m.fwSrc ? ' <span class="small mut">[공식 ' + esc(m.fwSrc) + ']</span>' : '') + '</dd>' : '') +
+      (m.fw ? '<dt>추가 펌웨어</dt><dd>' + esc(m.fw) + ' ' + fwBadge(m.fw) + (m.fwSrc ? ' <span class="small mut">' + esc(said('[공식 ' + m.fwSrc + ']')) + '</span>' : '') + '</dd>' : '') +
       '<dt>쓰는 Rig</dt><dd>' + (m.u.length ? m.u.map(function (r) { return '<a href="' + H('rig', r) + '">' + esc(r) + '</a>'; }).join(', ') : '—') + '</dd>' +
       (m.note ? '<dt>메모</dt><dd>' + linkify(m.note) + ' [추론]</dd>' : '') + '</dl>' +
       '<div class="row"><button type="button" class="btn sm" data-cmp="' + esc(m.n) + '">' + (inCmp ? '비교에서 빼기' : '비교에 추가 (2개까지)') + '</button>' + (FXCAT[m.n] ? '<a class="btn sm" href="' + H('learn', 'fx', FXCAT[m.n]) + '">' + esc(LES.cats[FXCAT[m.n]].t) + ' 배우기 ›</a>' : '') + '</div></div>' + origCard(m.n) +
@@ -2635,7 +2635,7 @@
       var extra = full ? [p.key && p.key !== name ? '키 ' + p.key : '', kind, p.range ? '범위 ' + p.range[0] + '~' + p.range[1] : '', p.nopt ? '옵션 ' + p.nopt + '개' : ''].filter(Boolean).join(' · ') : '';
       var ver = p.ver && p.ver !== 'UNVERIFIED' ? ' ' + verBadge(p) : (full ? ' ' + verBadge(p) : '');
       return '<li><div class="pl-h"><b>' + esc(name) + '</b><span class="pl-v">' + esc(val) + '</span></div>' +
-        (g.meaning && g.meaning !== '—' ? '<p class="pl-m">' + esc(g.meaning) + '</p>' : '') + (g.response && g.response !== '—' ? '<p class="pl-r">' + esc(g.response) + '</p>' : '') +
+        (g.meaning && g.meaning !== '—' ? '<p class="pl-m">' + esc(said(g.meaning)) + '</p>' : '') + (g.response && g.response !== '—' ? '<p class="pl-r">' + esc(said(g.response)) + '</p>' : '') +
         (extra || ver ? '<p class="pl-r">' + esc(extra) + ver + '</p>' : '') + (full && p.note ? '<p class="pl-r">메모: ' + linkify(p.note, true) + '</p>' : '') + '</li>';
     }).join('');
     return (head ? '<dl class="kv">' + head + '</dl>' : '') + unset +
@@ -2660,7 +2660,7 @@
       (b.doubling ? '<div class="seg">' + sides.map(function (s) { return '<button type="button" data-sheetside="' + s + '" aria-pressed="' + (s === side) + '">' + s + (s === side ? ' (이 Scene)' : '') + '</button>'; }).join('') + '</div>' : '') +
       sides.map(function (s) { return '<div data-sidepane="' + s + '"' + (s !== side ? ' hidden' : '') + '>' + paramTable(b.sides[s], b, true) + '</div>'; }).join('') +
       (b.advanced.length ? '<p class="small">Advanced Block Edit: ' + b.advanced.map(function (a) { return esc(a.key === 'OutputGain_dB' ? 'Output Gain ' + sdb(a.value) : a.key + ' ' + fv(a.value)); }).join(', ') + '</p>' : '') +
-      (items.length ? '<h4>검사 결과</h4><ul class="small">' + items.map(function (i) { return '<li>' + esc(i.level + ' ' + i.code + ': ' + i.msg) + '</li>'; }).join('') + '</ul>' : '') +
+      (items.length ? '<h4>검사 결과</h4><ul class="small">' + items.map(function (i) { return '<li>' + esc(i.level + ' ' + i.code + ': ' + said(i.msg)) + '</li>'; }).join('') + '</ul>' : '') +
       '<p class="small mut">키: 커뮤니티 카탈로그 내부 이름 (화면 라벨과 다를 수 있음) · 의미 [추론]</p>';
     openSheet('슬롯 ' + slot + ' · ' + b.block, html);
   }
@@ -4902,7 +4902,7 @@
   function rigCheck(r) {
     var s = r.validation.summary || {};
     var stat = '<details class="card"><summary><span class="grow"><b>정적 검사</b> ' + badge(s.verdict || '—', s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn') + '</span></summary><dl class="kv"><dt>SCHEMA</dt><dd>' + esc(s.SCHEMA) + '</dd><dt>CATALOG</dt><dd>' + esc(s.CATALOG) + '</dd><dt>RULES</dt><dd>' + esc(s.RULES) + '</dd><dt>DEVICE SUPPORT</dt><dd>UNKNOWN</dd><dt>HARDWARE</dt><dd>TEST REQUIRED</dd></dl>' +
-      '<ul class="small">' + r.validation.items.map(function (i) { return '<li><b>' + esc(i.level + ' ' + i.code) + '</b> ' + esc(i.msg) + '</li>'; }).join('') + r.validation.info.map(function (i) { return '<li class="mut">' + esc('INFO ' + i.code + ' ' + i.msg) + '</li>'; }).join('') + '</ul>' +
+      '<ul class="small">' + r.validation.items.map(function (i) { return '<li><b>' + esc(i.level + ' ' + i.code) + '</b> ' + esc(said(i.msg)) + '</li>'; }).join('') + r.validation.info.map(function (i) { return '<li class="mut">' + esc('INFO ' + i.code + ' ' + said(i.msg)) + '</li>'; }).join('') + '</ul>' +
       '<p class="small mut">대상: 이름·자료형·범위·Scene 규칙 · 소리·CPU·메뉴 판정 불가</p></details>';
     return '<div class="card"><h3>기기에서 확인할 것</h3><ul class="list">' + D.checks.reduce(function (a, g) { return a.concat(g.items.filter(function (it) { return it.perRig === 'all' || (Array.isArray(it.perRig) && it.perRig.indexOf(r.id) >= 0); })); }, []).map(function (it) {
         var rec = REC.chk[it.id + '@' + r.id];
