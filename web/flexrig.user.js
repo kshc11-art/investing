@@ -6418,7 +6418,8 @@
   // type in slot n+1: the copy is there, kept under a new mark (so [T3]'s compare of the old one, started by the wrap
   // before this one, says nothing) and compared here with all the run meant to send, as mvAgain does. Anything else:
   // the mark stays not known and [T3]'s compare says what it read. v0.32.0: any other mark of a 하나 더 (typ) goes too once
-  // the copy is taken out and the original plays in the scene picked as before the run (o0). Reads only
+  // the copy is taken out and the original plays in the scene picked as before the run (o0); taken out while the original
+  // is not as before there, the mark says that alone. Reads only
   ACT.reload = (function (f) {
     return function (t, ev) {
       var d = MV.diff, my = S.ld, r = f(t, ev);
@@ -6434,6 +6435,15 @@
         MV.diff = null;
         status();
         say('하나 더 다시 확인: 새 블록 없음' + (d.unk ? ' · 바뀐 것 없음' : ''));
+        return;
+      }
+      if (b && b.empty && a && a.type === d.typ && a.name === d.typ && d.pick && S.fs && S.scn && S.scn.ok) {
+        i = '새 블록 없음 · ' + sceneOf(d.pick) + ' 지금: ' + n + '번 원래 블록 ' + stateName(1, modeAt(d.pick, n)) + ' · 넣기 전: ' + stateName(1, d.o0);
+        e = { type: d.typ, name: a.name, at: n, keys: [], v: {}, meta: {}, st: {} };
+        e.st[d.pick] = d.o0;
+        MV.diff = { rig: d.rig, words: i, seen: false, blks: [e], n: n, typ: d.typ, pick: d.pick, o0: d.o0 };
+        status();
+        say('하나 더 다시 확인: ' + i);
         return;
       }
       if (!d.unk || !(b && !b.empty && !b.unknown && b.type === d.typ)) return;
