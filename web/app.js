@@ -43,9 +43,9 @@
     return '#' + a.join('--');
   }
   // Status names stay in English in the docs and the validator; on screen they read in Korean (English in the tooltip).
-  var KO = { 'HARDWARE TEST REQUIRED': '실기 확인 필요', 'DEVICE SUPPORT UNKNOWN': '기기 지원 미확인', 'DOCUMENT': '문서 대조', 'STATIC': '정적 검사',
+  var KO = { 'HARDWARE TEST REQUIRED': '기기 확인 필요', 'DEVICE SUPPORT UNKNOWN': '기기 지원 미확인', 'DOCUMENT': '문서 대조', 'STATIC': '정적 검사',
     'STATIC PASS': '정적 검사 통과', 'STATIC WARN': '정적 검사 경고', 'PASS': '검사 통과', 'WARN': '검사 경고', 'FAIL': '검사 실패', 'UNKNOWN': '미확인',
-    'UNVERIFIED': '미검증', 'HARDWARE VERIFIED': '실기 확인됨' };
+    'UNVERIFIED': '미검증', 'HARDWARE VERIFIED': '기기 확인됨' };
   function badge(text, cls, title) {
     var ko = KO[text];
     if (ko) title = (title ? title + ' · ' : '') + text;
@@ -65,7 +65,7 @@
   var CHECK = {};
   D.checks.forEach(function (g) { g.items.forEach(function (it) { CHECK[it.id] = { g: g, it: it }; }); });
   function chkT(it) { return it.t || it.cells[0]; } // short title for lists (E items: their first cell)
-  function grpT(g) { return g.title.replace(/\s*\(HARDWARE TEST REQUIRED\)/, ''); }
+  function grpT(g) { return g.title.replace(/\s*\(HARDWARE TEST REQUIRED\)/, '').replace(/ 검증 항목$/, ''); }
   var TROUBLE = {};
   D.troubles.forEach(function (g) { g.items.forEach(function (it) { TROUBLE[it.id] = { g: g, it: it }; }); });
   var TUT = {}; D.tutorials.tutorials.forEach(function (t) { TUT[t.id] = t; });
@@ -271,7 +271,6 @@
     if (STORE.local && !lsSet(KEY, txt)) { STORE.local = false; if (STORE.state === 'local') STORE.state = 'memory'; STORE.err = STORE.ref ? '' : '브라우저 저장 실패 · 문제 해결 > 기록에서 복사 보관'; }
     if (STORE.ref) { clearTimeout(STORE.timer); STORE.timer = setTimeout(flushDb, 800); }
     showStore();
-    updateBadge();
   }
   function dbErr(code) {
     return { quota_exceeded: '계정 저장소 용량 초과', resource_exhausted: '계정 저장소 요청 과다 · 잠시 뒤 자동 저장', revoked: '계정 저장소 권한이 바뀜', invalid_argument: '계정 저장소에 쓸 권한이 없음' }[code] || ('계정 저장소 오류 ' + (code || ''));
@@ -296,7 +295,7 @@
       return ref.set({ v: 3, app: 'flexrig', saved: new Date().toISOString(), rev: rev, json: txt }).then(function () { STORE.last = txt; STORE.rev = rev; });
     }).then(function () {
       STORE.err = ''; STORE.retried = false; STORE.state = 'db';
-      if (merged) { STORE.note = '다른 폰·PC에서 바뀐 기록 ' + merged + '건을 합쳐 저장함'; lsSet(KEY, JSON.stringify(REC)); updateBadge(); }
+      if (merged) { STORE.note = '다른 폰·PC에서 바뀐 기록 ' + merged + '건을 합쳐 저장함'; lsSet(KEY, JSON.stringify(REC)); }
     }, function (e) {
       var code = e && e.code;
       if (code === 'unreadable') STORE.err = '계정 저장소 기록 형식 불일치 · 덮어쓰지 않음 · 이 기기 저장으로 계속';
@@ -342,7 +341,7 @@
                 var m2 = mergeRec(c2.rec);
                 STORE.last = d2.json;
                 if (m2) {
-                  lsSet(KEY, JSON.stringify(REC)); updateBadge(); STORE.note = '다른 폰·PC에서 바뀐 기록 ' + m2 + '건을 합침'; showStore();
+                  lsSet(KEY, JSON.stringify(REC)); STORE.note = '다른 폰·PC에서 바뀐 기록 ' + m2 + '건을 합침'; showStore();
                   var ae2 = document.activeElement;
                   if (!(ae2 && /^(INPUT|TEXTAREA|SELECT)$/.test(ae2.tagName)) && !$('#dvfp')) route();
                 }
@@ -369,8 +368,9 @@
     Object.keys(REC.chk).forEach(function (k) { var r = REC.chk[k]; if (r && r.st === 'pass') { n++; if (r.ev) ev++; } });
     return { n: n, ev: ev };
   }
-  // v0.24.0: the header badge "기기 확인 N/M": M = the hardware check items (kind 'hardware' groups), N = those the person
-  // passed on the unit; an item checked per rig counts once every rig it lists has a pass
+  // "기기 확인 N/M" (검증 표시, the check list, 기록): M = the hardware check items (kind 'hardware' groups), N = those the
+  // person passed on the unit; an item checked per rig counts once every rig it lists has a pass. v0.30.0: the header chip
+  // that said it on every screen is gone (it could not be tapped)
   function hwItems() {
     var n = 0, m = 0, ev = 0;
     D.checks.forEach(function (g) {
@@ -383,13 +383,6 @@
       });
     });
     return { n: n, m: m, ev: ev };
-  }
-  function updateBadge() {
-    var c = hwItems();
-    var b = $('#hwbadge');
-    b.textContent = '기기 확인 ' + c.n + '/' + c.m;
-    b.className = 'badge ' + (c.n ? 'b-ok' : 'b-unk');
-    b.title = '사용자가 통과로 기록한 실기 항목 ' + c.n + '건 (전체 ' + c.m + '건, 증거 기록 ' + c.ev + '건). 문서·정적·브라우저 검증은 포함하지 않음';
   }
 
   // ------------------------------------------------------------ sheet
@@ -528,6 +521,13 @@
   // opened on a design page (REC.ui.song); a 범용 rig page or the virtual device (REC.ui.dvrig) does not move them
   function isSong(id) { return (D.setlist || []).some(function (x) { return x.rig === id || x.alt === id; }); }
   function homeRig() { return RIG[REC.ui.song] || (isSong(REC.ui.rig) && RIG[REC.ui.rig]) || RIG[((D.setlist || [])[0] || {}).rig] || D.rigs[0]; }
+  // v0.30.0 (master plan P5): a song opened on this phone; without one homeRig() is the setlist's first, an example
+  function songSeen() { return !!(RIG[REC.ui.song] || (isSong(REC.ui.rig) && RIG[REC.ui.rig])); }
+  // the first visit is a phone with nothing recorded: no song opened, no 장비 상태 (미확인 is none), no result, no note
+  function noRecord() {
+    return !songSeen() && !Object.keys(REC.env).some(function (k) { return REC.env[k] && REC.env[k] !== '미확인'; }) &&
+      !['chk', 'tut', 'steps', 'lvl', 'diag', 'bpm', 'perf', 'prac'].some(function (k) { return Object.keys(REC[k]).length; });
+  }
   function seenRig(r) { var c = false; if (REC.ui.rig !== r.id) { REC.ui.rig = r.id; c = true; } if (isSong(r.id) && REC.ui.song !== r.id) { REC.ui.song = r.id; c = true; } if (c) saveRec(); }
   // the phone remote (Safari userscript on the device address, #remote) is the only part that talks to the unit
   var REMOTEURL = 'http://headrushflexprime.local/api/v1';
@@ -565,10 +565,11 @@
       '<li>공식 편집기는 열리는데 리모컨이 안 뜨면 <b>≡</b> 단추 → <b>Userscripts</b> → 이 웹 사이트 <b>항상 허용</b> · 목록의 <b>Flex Rig Remote</b> 버전은 ≡ → Userscripts → <b>업데이트 확인</b></li>' +
       '<li>IP 주소(예: 192.168.…)로 열면 공식 편집기는 떠도 리모컨은 돌지 않음 (스크립트는 headrushflexprime.local에서만) → 이름 주소로 열기 · IP로만 열리면 책갈피 방법 (<a href="#remote--setup">처음 설정</a> 맨 아래)</li></ol>';
   }
-  function remoteRow() {
+  // plain (v0.30.0): the row without its accent, under home's 처음 설정 on the first visit
+  function remoteRow(plain) {
     // from the home-screen icon (navigator.standalone) a plain link opens the X window, so Safari로 열기 leads there
-    var ios = isIOS(), app = ios && navigator.standalone === true, open = '<a class="btn' + (app ? '' : ' pri') + '" href="' + REMOTEURL + '">리모컨 열기</a>';
-    return '<div class="remgo"><div class="row">' + (app ? remSafari(true) + open : open + remSafari(false)) + '</div>' +
+    var ios = isIOS(), app = ios && navigator.standalone === true, open = '<a class="btn' + (app || plain ? '' : ' pri') + '" href="' + REMOTEURL + '">리모컨 열기</a>';
+    return '<div class="remgo"><div class="row">' + (app ? remSafari(!plain) + open : open + remSafari(false)) + '</div>' +
       (ios ? '<p class="small mut">X 단추가 있는 창에서는 리모컨이 안 뜸 · <span class="nowrap">오른쪽 아래 나침반 단추로</span> Safari에서 열기</p>' : '') +
       '<details class="remhelp"><summary>연결 안 됨</summary>' + remHelp() + '<div class="row">' + remCopyBtn() + '<a class="btn" href="#remote--setup">설정 방법</a></div>' + remAddr() + '</details></div>';
   }
@@ -621,11 +622,12 @@
     } catch (e) { /* the address keeps it: a reload asks for the device again */ }
   }
   // moved from home in v0.24.0: the next first-use tutorial (top of 레슨) and the quick settings
+  // v0.30.0: a step marked 해당 없음 (record state 'skip': another amp, no pedal) is passed like a done one; 안 됨 stays the next step
   function nextCue() {
-    var next = D.tutorials.tutorials.filter(function (t) { return t.cat === 'first' && !(REC.tut[t.id] && REC.tut[t.id].st === 'done'); })[0];
+    var next = D.tutorials.tutorials.filter(function (t) { return t.cat === 'first' && !(REC.tut[t.id] && (REC.tut[t.id].st === 'done' || REC.tut[t.id].st === 'skip')); })[0];
     return next
       ? '<section class="cue" aria-labelledby="cue-t"><span class="tape">다음 단계 ' + esc(next.id) + '</span><h2 id="cue-t">' + esc(next.title) + '</h2><p>' + linkify(next.what) + '</p><a class="btn pri" href="' + H('learn', 'tut', next.id) + '">튜토리얼 열기</a></section>'
-      : '<section class="cue" aria-labelledby="cue-t"><span class="tape">처음 사용 완료</span><h2 id="cue-t">실기 확인</h2><p>기기에서 확인한 결과를 실기 체크에 기록</p><a class="btn pri" href="' + H('diag', 'checks') + '">실기 체크</a></section>';
+      : '<section class="cue" aria-labelledby="cue-t"><span class="tape">처음 사용 완료</span><h2 id="cue-t">기기 확인</h2><p>기기에서 해 본 결과를 기기 확인에 기록</p><a class="btn pri" href="' + H('diag', 'checks') + '">기기 확인</a></section>';
   }
   function quickCard() {
     return '<div class="card"><h3>빠른 설정</h3>' + D.tutorials.quick.map(function (q) {
@@ -634,13 +636,13 @@
   }
   // moved from home in v0.24.0 to the end of the first 문제 해결 screen
   function verifyCard() {
-    // the same count as the header chip; all passes (diagnostics, song checks, per rig) are a second number
+    // the same count as the check list; all passes (diagnostics, song checks, per rig) are a second number
     var c = hwCount(), h = hwItems();
-    return '<details class="card"><summary><b>검증 표시</b></summary><dl class="kv"><dt>실기 통과 기록</dt><dd><b>기기 확인 ' + h.n + '/' + h.m + '</b> · 증거 ' + h.ev + '건 (사용자 기록만) · 진단·곡 확인까지 모든 통과 ' + c.n + '건</dd>' +
+    return '<details class="card"><summary><b>검증 표시</b></summary><dl class="kv"><dt>통과 기록</dt><dd><b>기기 확인 ' + h.n + '/' + h.m + '</b> · 증거 ' + h.ev + '건 (사용자 기록만) · 진단·곡 확인까지 모든 통과 ' + c.n + '건</dd>' +
       '<dt>문서 대조</dt><dd>' + badge('DOCUMENT', 'b-doc') + ' 매뉴얼 원문 대조 (기기 시험 아님)</dd>' +
       '<dt>정적 검사</dt><dd>' + badge('STATIC', 'b-doc') + ' validate_rigdesign v' + esc(D.meta.validator) + ' (소리·CPU·메뉴 판정 불가)</dd>' +
       '<dt>기기 지원</dt><dd>' + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + ' 모델 목록은 Prime 기준</dd>' +
-      '<dt>실기</dt><dd>' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' 모든 Rig·메뉴·값</dd></dl></details>';
+      '<dt>기기 확인</dt><dd>' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' 모든 Rig·메뉴·값</dd></dl></details>';
   }
 
   // v0.28.0 (plan ruling 4): 합주 세트리스트 moved from home to the first 연습 screen, 장비 상태 to the first 기기 screen,
@@ -685,10 +687,20 @@
     if (wl && (e.circle || '미확인') === '미확인') return '<div class="banner">THR-II Wireless 하부 원형 표식 확인 필요 (2020 안전 공지, H-26)</div>';
     return '';
   }
+  // v0.30.0: the checks to do first, not passed yet, in two groups: those the remote waits for and the person's own gear.
+  // The check list opens on them; home counts them. [{t: the group's name, items: ids}]
+  function chkFirst() {
+    return [['리모컨', ['H-16', 'H-41', 'H-42', 'H-43', 'H-44', 'H-45']], ['내 장비', ['H-01', 'H-22', 'H-26', 'H-25', 'H-20']]].map(function (g) {
+      return { t: g[0], items: g[1].filter(function (id) { return CHECK[id] && !(REC.chk[id] && REC.chk[id].st === 'pass'); }) };
+    });
+  }
   V.home = function () {
     var e = REC.env;
     var safety = safetyBanner();
-    var pend = ['H-01', 'H-22', 'H-26', 'H-25', 'H-20'].filter(function (id) { return CHECK[id] && !(REC.chk[id] && REC.chk[id].st === 'pass'); });
+    // the checks to do first: the two groups #diag--checks opens on (v0.30.0 chkFirst), the owner's gear alone before that
+    var pend = typeof chkFirst === 'function' ? chkFirst().reduce(function (n, g) { return n + g.items.length; }, 0)
+      : ['H-01', 'H-22', 'H-26', 'H-25', 'H-20'].filter(function (id) { return CHECK[id] && !(REC.chk[id] && REC.chk[id].st === 'pass'); }).length;
+    if (location.hash === '#home--text') setTimeout(homeText, 0);
     var hr = homeRig(), hs = sceneByName(hr, hr.savedScene);
     var mini = [1, 2, 3].map(function (pos) {
       var sc = hr.scenes.filter(function (x) { return x.bank === 'A' && x.pos === pos; })[0], col = sc ? (LEDCOL[sc.led] || RIGCOL[(pos + 3) % 8]) : '#3a3d42';
@@ -701,11 +713,15 @@
       .map(function (k) { return REC.ts[k]; }).sort().pop() || '';
     // v0.26.0: opened by Safari로 열기 (?go=remote, goRemote) and still here: the first line says where the page is going
     // v0.28.0 (design-v0280 3): the card's title names the action, '기기 조작 열기' (was '실제 기기')
+    // v0.30.0 (master plan P5): on the first visit (noRecord) the remote is not installed yet, so 처음 설정 is the card's accent
+    // and one line says what each half is for; a page Safari로 열기 brought here (UI.remGo) keeps the remote first
+    var first = noRecord() && !UI.remGo;
     var real = '<section class="card" aria-labelledby="real-t"><h3 id="real-t">기기 조작 열기</h3>' + (UI.remGo ? '<p class="small remgoing" role="status">' + esc(UI.remGo) + '</p>' : '') +
-      '<p>기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함</p>' + remoteRow() +
+      '<p>기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함</p>' +
+      (first ? '<p class="small mut remmap">매뉴얼: 배우기 · 설계 · 연습 / <span class="nowrap">리모컨: 실제 기기</span></p><div class="row remset"><a class="btn pri" href="#remote--setup">처음 설정</a></div>' : '') + remoteRow(first) +
       // one line for the record state, so the task tiles start on the first screen
       '<p class="small mut">내 마지막 확인: ' + (seen ? esc(localDay(seen)) : '없음') +
-      (pend.length ? ' · <a href="' + H('diag', 'checks') + '">먼저 확인할 것 ' + pend.length + '</a>' : '') + '</p></section>';
+      (pend ? ' · <a href="' + H('diag', 'checks') + '">먼저 확인할 것 ' + pend + '</a>' : '') + '</p></section>';
     var G = [
       // one short line each (390 px): a longer one wrapped with a lone '·' at the line end
       // v0.25.0 (GPT review v0.4.0 UX): the app cannot read or send to the unit; '설계 → 리모컨 반영' read as if designs went over
@@ -719,7 +735,8 @@
     ];
     var goals = '<h3 class="sech">작업</h3><nav class="goals" aria-label="작업">' + G.map(function (g) { return '<a href="' + g[2] + '">' + GICON[g[3]] + '<span class="gt"><b>' + esc(g[0]) + '</b><span>' + esc(g[1]) + '</span></span></a>'; }).join('') + '</nav>';
     // v0.28.0 (design-v0280 3, 7): the recent song's design, said to stay in the app; its Scene buttons pick in the design only
-    var nowrig = '<h3 class="sech" id="nowrig-t">최근 설계 이어서</h3><p class="small mut" data-src="1">설계값 · 기기에 안 보냄</p>' +
+    // v0.30.0: until a song was opened the card shows the setlist's first song as an example
+    var nowrig = '<h3 class="sech" id="nowrig-t">' + (songSeen() ? '최근 설계 이어서' : '예시 Rig') + '</h3><p class="small mut" data-src="1">설계값 · 기기에 안 보냄</p>' +
       '<section class="hero nowrig" aria-labelledby="nowrig-t"><div class="hd"><div class="t"><small>' + esc(hr.artist || '범용 Rig') + '</small><b>' + esc(hr.title) + '</b></div><em>설계 시작 Scene ' + esc(hr.savedScene || '—') + '</em></div>' +
       chainPic(hr, hs) + '<div class="scb">' + mini + '</div><p class="small mut" data-scnote="1">Scene 단추: 설계에서 고름 · 기기 Scene은 그대로</p>' +
       '<div class="row"><a class="btn" href="' + H('dev', hr.id) + '">가상 기기 열기</a><a class="btn pri" href="' + H('play', hr.id) + '">' + ICON.play + '연주 시작</a></div></section>';
@@ -732,6 +749,11 @@
       '<p class="row"><button type="button" class="btn sm" data-zoom="1" aria-pressed="' + zoomOk() + '">두 손가락 확대 허용</button><span class="small mut" data-zoomnote="1" role="status">끄면 앱처럼 고정 · 켜면 브라우저 확대</span></p>' +
       '<p class="small mut">매뉴얼 v' + esc(D.meta.version) + ' · 데이터: Rig ' + D.meta.counts.rigs + ', 체크 ' + D.meta.counts.checks + ', 문제 해결 ' + D.meta.counts.troubles + ', 튜토리얼 ' + D.meta.counts.tutorials + ', 모델 ' + D.meta.counts.models + ', 기준 펌웨어 ' + D.meta.fwBase + '</p>';
   };
+  // v0.30.0: #home--text (a search for 글자 크기 or 확대) opens home at 글자 크기 and 두 손가락 확대; after route()'s own scroll
+  function homeText() {
+    var z = $('#view .zsel');
+    if (z && location.hash === '#home--text') z.scrollIntoView({ block: 'center' });
+  }
 
   // ------------------------------------------------------------ tone (v0.24.0): 톤 만들기 hub
   // two sources kept apart in words: what the app designs (files, never sent to the unit) and what the remote applies
@@ -772,7 +794,7 @@
     var items = D.tutorials.tutorials.filter(function (t) { return t.cat === cat; }).map(function (t) {
       var r = REC.tut[t.id];
       return '<li><a href="' + H('learn', 'tut', t.id) + '"><span class="grow"><b>' + esc(t.id) + '</b> ' + esc(t.title) + '<br><span class="small mut">' + esc(t.what) + '</span></span>' +
-        (r ? badge({ done: '완료', skip: '건너뜀', fail: '실패' }[r.st] || r.st, r.st === 'done' ? 'b-ok' : 'b-warn') : '') + '</a></li>';
+        (r ? badge({ done: '완료', skip: '해당 없음', fail: '실패' }[r.st] || r.st, { done: 'b-ok', skip: 'b-doc' }[r.st] || 'b-warn') : '') + '</a></li>';
     }).join('');
     var extra = cat === 'tone' ? '<li><a href="#learn--tones"><span class="grow"><b>음색 레시피 ' + D.tones.tones.length + '종</b><br><span class="small mut">클린 · 드라이브 · 리드/특수</span></span><span class="chev" aria-hidden="true"></span></a></li>' : '';
     if (cat === 'advanced') extra = '<li><a href="#learn--sound"><span class="grow"><b>소리 · 파일</b><br><span class="small mut">Practice Tool · NAM · Clone · IR · USB</span></span><span class="chev" aria-hidden="true"></span></a></li>';
@@ -935,9 +957,10 @@
       (filled(t.expect) ? '<h3 class="sech">끝나면</h3><p>' + linkify(t.expect) + '</p>' : '') +
       (t.values && t.values.length ? '<h3 class="sech">설정값 뜻</h3><div class="card"><dl class="kv">' + t.values.map(function (v) { return '<dt>' + esc(v.name) + '</dt><dd>' + linkify(v.meaning) + (v.minFw ? ' ' + fwBadge(v.minFw) : '') + '</dd>'; }).join('') + '</dl></div>' : '') +
       (t.conflicts && t.conflicts.length ? '<h3 class="sech">주의</h3><ul class="tut-warn">' + t.conflicts.map(function (c) { return '<li>' + linkify(c) + '</li>'; }).join('') + '</ul>' : '') +
-      '<details class="tut-src"><summary>출처 · 실기 확인 항목</summary><p class="small">' + esc(t.sources.join(' · ')) + '<br>실기 항목: ' + (t.hw.length ? t.hw.map(function (h) { return linkify(h); }).join(', ') : '—') + '</p></details>' +
+      '<details class="tut-src"><summary>출처 · 기기 확인 항목</summary><p class="small">' + esc(t.sources.join(' · ')) + '<br>기기 확인: ' + (t.hw.length ? t.hw.map(function (h) { return linkify(h); }).join(', ') : '—') + '</p></details>' +
       '<div class="card tut-end"><div class="row"><button type="button" class="btn' + (r.st === 'done' ? '' : ' pri') + '" data-tut="' + id + '" data-v="done" aria-pressed="' + (r.st === 'done') + '">' + (r.st === 'done' ? '완료됨 ✓' : '이 튜토리얼 완료') + '</button>' +
-      '<button type="button" class="btn sm tut-fail" data-tut="' + id + '" data-v="fail" aria-pressed="' + (r.st === 'fail') + '">' + (r.st === 'fail' ? '안 됨으로 기록됨' : '안 됨') + '</button></div><div class="field"><label for="tutnote">메모 (기기 화면이 달랐던 점)</label><textarea id="tutnote" data-tutnote="' + id + '">' + esc(r.note || '') + '</textarea></div></div>';
+      '<button type="button" class="btn sm tut-na" data-tut="' + id + '" data-v="skip" aria-pressed="' + (r.st === 'skip') + '">해당 없음</button>' +
+      '<button type="button" class="btn sm tut-fail" data-tut="' + id + '" data-v="fail" aria-pressed="' + (r.st === 'fail') + '">안 됨</button></div><div class="field"><label for="tutnote">메모 (기기 화면이 달랐던 점)</label><textarea id="tutnote" data-tutnote="' + id + '">' + esc(r.note || '') + '</textarea></div></div>';
   }
 
   // ------------------------------------------------------- sound and files (#learn--sound)
@@ -2457,7 +2480,7 @@
   // ------------------------------------------------------------ rig
   var RIGTABS = [['scene', 'Scene'], ['blocks', '블록'], ['cue', '구간'], ['pedal', '페달·음량'], ['check', '점검']];
   var RIGALIAS = { diff: ['scene', 'rg-diff'], train: ['check', 'rg-train'], level: ['pedal', 'rg-level'], compare: ['check', 'tc'] }; // v0.7 routes still open; compare: v0.24.0 #tone
-  var UI = { scene: {}, bank: {}, diffA: {}, diffB: {}, mq: '', q: '', tq: '', docAnchor: '', exp: 'json', mlim: 40, mcat: '' };
+  var UI = { scene: {}, bank: {}, diffA: {}, diffB: {}, mq: '', q: '', tq: '', docAnchor: '', exp: 'json', mlim: 40, mcat: '', chkOpen: {} };
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-mmore]');
     if (!b) return;
@@ -2497,7 +2520,7 @@
     var body = {
       scene: function (x) { return rigScene(x) + '<h3 class="sech" id="rg-diff">Scene 바꾸면 달라지는 것</h3>' + rigDiff(x); },
       blocks: rigBlocks, cue: rigCue,
-      pedal: function (x) { return '<h3 class="sech">페달</h3>' + rigPedal(x) + '<h3 class="sech" id="rg-level">Scene별 음량</h3>' + rigLevel(x); },
+      pedal: function (x) { return '<h3 class="sech">페달</h3>' + rigPedal(x) + '<h3 class="sech" id="rg-level">Scene별 음량</h3>' + rigLevel(x) + rigLevelMore(); },
       check: function (x) { return '<div id="rg-train">' + rigTrain(x) + '</div>' + tcCard(x) + rigCheck(x); }
     }[tab] || rigScene;
     return head + body(r);
@@ -4756,15 +4779,78 @@
     });
     return html;
   }
+  // v0.30.0 음량 맞추기: a number typed draws only its own row's 차이 and that Scene's result line (lvlDraw); a redraw of the
+  // screen took the focus from the box tapped next, and its number was lost
+  function lvlDiff(r, s) {
+    var m = REC.lvl[r.id + '|' + s.name];
+    return !m || m.m === '' || m.m === null || m.m === undefined || s.target === null || s.target === undefined ? null : Math.round((Number(m.m) - s.target) * 10) / 10;
+  }
+  function lvlCell(d) {
+    return d === null ? '—' : '<span style="color:' + (Math.abs(d) <= 1 ? 'var(--ok)' : 'var(--red)') + '">' + (d > 0 ? '+' : (d < 0 ? MINUS : '')) + Math.abs(d).toFixed(1) + ' dB</span>';
+  }
+  // the level of a block in the design: an EQ's Gain, else Level, Volume, OutGain or PostGain; null for the Volume block (the
+  // pedal moves it), an amp or a cab (every Scene plays through them)
+  function lvlAmp(b) { return /(^|\s)(amp|cab)(\s|\d|$)|^ir\b|clone|\bnam\b|^neural/i.test(b.block); }
+  function lvlKey(b) {
+    if (lvlAmp(b) || /^volume(\s|$)/i.test(b.block)) return null;
+    var ps = b.sides.A.params, ks = /EQ$/.test(b.block) ? ['Gain'] : ['Level', 'Volume', 'OutGain', 'PostGain'], i, k;
+    for (i = 0; i < ks.length; i++) { k = ps.filter(function (x) { return x.key === ks[i]; })[0]; if (k) return k; }
+    return null;
+  }
+  // the block to turn for Scene s: on in s and off in every other Scene (유지 may leave it on), so no other Scene moves.
+  // after: the first behind the last amp or cab, the one the remote's Scene 음량 steps (flexrig.user.js gainPick; a level
+  // before the amp changes the drive too). first: the block the design's own note takes down first ('크면 이 Volume부터',
+  // YOU 3 Palace OD) when the Scene is too loud, else after, else one before the amp
+  function lvlPick(r, s, loud) {
+    var end = 0, after = null, before = null, note = null;
+    r.blocks.forEach(function (b) { if (lvlAmp(b)) end = Math.max(end, b.slot); });
+    r.blocks.forEach(function (b) {
+      var k = lvlKey(b), c;
+      if (!k || s.states[b.slot] !== 'O' || r.scenes.some(function (x) { return x !== s && x.states[b.slot] !== 'X'; })) return;
+      c = { slot: b.slot, block: b.block, key: k.key, pre: b.slot < end };
+      if (/크면 이 \S+부터/.test(k.note || '')) note = note || c;
+      if (c.pre) before = before || c; else after = after || c;
+    });
+    return { first: (loud && note) || after || before, after: after };
+  }
+  // the result line of a Scene more than 허용 ±1 dB off: how far, what to turn, where in the remote ('' within it)
+  function lvlRes(r, s) {
+    var d = lvlDiff(r, s), p, f, go;
+    if (d === null || Math.abs(d) <= 1) return '';
+    if (s.name === r.levelRef) return '<p><b>' + esc(s.name) + ' 기준 Scene</b> · 0으로 적고 나머지를 비교</p>';
+    p = lvlPick(r, s, d > 0); f = p.first;
+    go = f && f.pre ? '리모컨 › 편집 › ' + f.slot + ' ' + f.block : '리모컨 › Scene 음량';
+    return '<p><b>' + esc(s.name) + ' <span class="nowrap">' + String(Math.abs(d)) + ' dB ' + (d > 0 ? '큼' : '작음') + '</span></b> · ' +
+      esc(f ? f.slot + ' ' + f.block + ' ' + f.key + '부터 ' + (d > 0 ? '내림' : '올림') + ' · 시작값' : '이 Scene에서만 켜진 음량 블록 없음 · Scene 음량용 블록 넣기') + '</p>' +
+      '<p class="small mut">' + esc(go) + ' · TST 복사본에서</p>' +
+      (f && f.pre && p.after ? '<p class="small mut">' + esc('차이가 남으면 리모컨 › Scene 음량 · ' + p.after.slot + ' ' + p.after.block + ' ' + p.after.key) + '</p>' : '');
+  }
+  function lvlDraw(t) {
+    var k = t.getAttribute('data-lvl').split('|'), r = RIG[k[0]], s = r && sceneByName(r, k.slice(1).join('|')), box = $('#lvlres'), li, h;
+    if (!s || !box) return;
+    t.closest('tr').lastElementChild.innerHTML = lvlCell(lvlDiff(r, s));
+    li = $$('[data-lvlres]', box).filter(function (x) { return x.getAttribute('data-lvlres') === s.name; })[0];
+    h = lvlRes(r, s); li.innerHTML = h; li.hidden = !h;
+    box.firstElementChild.hidden = !$('[data-lvlres]:not([hidden])', box);
+  }
+  // no inputmode on the boxes: a Scene quieter than the reference needs a minus, which the iPhone's decimal pad does not have
   function rigLevel(r) {
     if (!r.scenes.some(function (s) { return s.target !== null && s.target !== undefined; })) return '<p class="mut">음량 목표 없음</p>';
+    var res = r.scenes.map(function (s) { return [s.name, lvlRes(r, s)]; });
     return '<p class="small">' + esc(r.levelRef) + ' 대비 목표값 (측정값 아님) · 허용 ±1 dB · 측정: Out 화면 출력 미터 최대값 (' + linkify('10 문서') + ')</p>' +
-      '<div class="tblwrap"><table class="tbl"><thead><tr><th>Scene</th><th>목표</th><th>내 기록 (dB, 기준 대비)</th><th>차이</th></tr></thead><tbody>' + r.scenes.map(function (s) {
+      '<div class="tblwrap"><table class="tbl lvlt"><thead><tr><th>Scene</th><th>목표</th><th>내 기록 (dB, 기준 대비)</th><th>차이</th></tr></thead><tbody>' + r.scenes.map(function (s) {
         var k = r.id + '|' + s.name, m = REC.lvl[k];
-        var d = m && m.m !== '' && m.m !== null && m.m !== undefined && s.target !== null && s.target !== undefined ? (Number(m.m) - s.target) : null;
-        return '<tr><td>' + esc(s.name) + '</td><td>' + sdb(s.target) + '</td><td><input type="number" step="0.5" inputmode="decimal" aria-label="' + esc(s.name + ' 내 기록') + '" data-lvl="' + esc(k) + '" value="' + (m ? esc(m.m) : '') + '" style="width:90px;min-height:44px"></td><td>' +
-          (d === null ? '—' : '<span style="color:' + (Math.abs(d) <= 1 ? 'var(--ok)' : 'var(--red)') + '">' + (d > 0 ? '+' : (d < 0 ? MINUS : '')) + Math.abs(d).toFixed(1) + ' dB</span>') + '</td></tr>';
-      }).join('') + '</tbody></table></div>';
+        return '<tr><td>' + esc(s.name) + '</td><td>' + sdb(s.target) + '</td><td><input type="number" step="0.5" aria-label="' + esc(s.name + ' 내 기록') + '" data-lvl="' + esc(k) + '" value="' + (m ? esc(m.m) : '') + '"></td><td>' + lvlCell(lvlDiff(r, s)) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div id="lvlres" role="status"><div class="card lvlres"' + (res.some(function (x) { return x[1]; }) ? '' : ' hidden') + '>' + res.map(function (x) {
+        return '<div data-lvlres="' + esc(x[0]) + '"' + (x[1] ? '' : ' hidden') + '>' + x[1] + '</div>';
+      }).join('') + '</div></div>';
+  }
+  // v0.30.0: what goes with the volume page: the two troubles, the check of these numbers, and the way to the remote (opens only)
+  function rigLevelMore() {
+    return '<div class="card"><h3>함께 볼 것</h3><ul class="list">' + [[H('diag', 'trouble', 'P-05'), TROUBLE['P-05'], 0], [H('diag', 'trouble', 'P-06'), TROUBLE['P-06'], 0], [H('diag', 'item', 'H-42'), CHECK['H-42'], 1]].map(function (x) {
+        return !x[1] ? '' : '<li><a href="' + x[0] + '"><span class="grow">' + esc(x[2] ? '기기 확인: ' + chkT(x[1].it) : x[1].it.cells[0]) + '</span><span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('') + '</ul></div><h3 class="sech">기기 조작 열기</h3><p class="small mut" data-src="1">실제 기기 · 리모컨에서만</p>' + remoteRow();
   }
   function rigCue(r) {
     var bpm = REC.bpm[r.id] || (r.tempo && r.tempo.bpm) || 120;
@@ -5435,7 +5521,7 @@
     if (p[0] === 'item') return itemView(p[1] || '', p[2] || null);
     if (p[0] === 'trouble') return troubleView(p[1] || '');
     var sub = !p[0] || p[0] === 'env' ? 'string6' : p[0];
-    var seg = '<div class="seg" role="group" aria-label="문제 해결 화면">' + [['string6', '6번 현'], ['checks', '실기 체크'], ['troubles', '증상별'], ['records', '기록']].map(function (x) {
+    var seg = '<div class="seg" role="group" aria-label="문제 해결 화면">' + [['string6', '6번 현'], ['checks', '기기 확인'], ['troubles', '증상별'], ['records', '기록']].map(function (x) {
       return '<button type="button" data-go="' + H('diag', x[0]) + '" aria-pressed="' + (x[0] === sub) + '">' + x[1] + '</button>';
     }).join('') + '</div>';
     var body = { string6: diagString6, checks: diagChecks, troubles: diagTroubles, records: diagRecords }[sub];
@@ -5482,9 +5568,18 @@
     var envSel = isE ? '' : '';
     return '<div class="card"><h3>결과 기록</h3><div class="field"><label for="st-' + esc(key) + '">상태</label><select id="st-' + esc(key) + '" data-rec="' + esc(key) + '" data-f="st">' +
       Object.keys(ST).filter(function (k) { return k !== 'done1' || r.st === 'done1'; }).map(function (k) { return '<option value="' + k + '"' + ((r.st || 'todo') === k ? ' selected' : '') + '>' + ST[k] + '</option>'; }).join('') + '</select></div>' +
-      [['meas', '측정값·관찰'], ['env', '실기 환경 (펌웨어·연결·위치)'], ['ev', '증거 (사진·영상 파일명)'], ['note', '메모']].map(function (f) {
+      [['meas', '측정값·관찰'], ['env', '환경 (펌웨어·연결·위치)'], ['ev', '증거 (사진·영상 파일명)'], ['note', '메모']].map(function (f) {
         return '<div class="field"><label for="' + f[0] + '-' + esc(key) + '">' + f[1] + '</label><textarea id="' + f[0] + '-' + esc(key) + '" data-rec="' + esc(key) + '" data-f="' + f[0] + '">' + esc(r[f[0]] || '') + '</textarea></div>';
       }).join('') + envSel + '<p class="small mut">' + (r.t ? '마지막 저장 ' + esc(r.t) : '기록 없음') + ' · 통과 = 기기에서 직접 확인한 경우만</p></div>';
+  }
+  // v0.30.0: a check with steps (data/checks.json, one action a line with what to see or write down) is a numbered card, the
+  // form right under it; the text the steps were written from is folded. The others stay a table
+  function stepCard(steps) {
+    function nb(x) { return esc(x).replace(/\+ /g, '+&nbsp;').replace(/(\d) dB/g, '$1&nbsp;dB'); } // '+ 여기에 넣기' and '1 dB' stay on one line
+    return '<div class="card"><h3>순서</h3><ol class="snd-ol">' + steps.map(function (x) {
+      var m = x.match(/^(.*) · ((?:통과|적을 것): .*)$/) || [x, x, ''];
+      return '<li>' + nb(m[1]) + '<span class="stp">' + nb(m[2]) + '</span></li>';
+    }).join('') + '</ol></div>';
   }
   function itemView(id, rigId) {
     var c = CHECK[id];
@@ -5492,6 +5587,7 @@
     var g = c.g, it = c.it;
     var key = rigId ? id + '@' + rigId : id;
     var cols = '<dl class="kv">' + g.columns.map(function (col, i) { return '<dt>' + esc(col) + '</dt><dd>' + linkify(it.cells[i]) + '</dd>'; }).join('') + '</dl>';
+    var src = '<p class="small mut">원문 <a ' + docHref(g.doc) + '>' + esc(g.doc) + ' ' + esc(g.section) + '</a></p>';
     var per = '';
     if (it.perRig) {
       var rigs = it.perRig === 'all' ? D.rigs.map(function (r) { return r.id; }) : it.perRig;
@@ -5500,8 +5596,9 @@
         return '<button type="button" data-go="' + H('diag', 'item', id, rid) + '" aria-pressed="' + (rid === rigId) + '">' + esc(rid) + (rr ? ' · ' + ST[rr.st] : '') + '</button>';
       }).join('') + '</div></div>';
     }
-    var html = '<p><a href="' + H('diag', g.id === 'E' ? 'string6' : 'checks') + '">‹ ' + esc(grpT(g)) + '</a></p><h2><span class="eyebrow">' + esc(id) + (rigId ? ' · ' + esc(rigId) : '') + '</span>' + esc(chkT(it)) + '</h2>' +
-      '<p class="small mut">원문 <a ' + docHref(g.doc) + '>' + esc(g.doc) + ' ' + esc(g.section) + '</a></p>' + (it.status === 'BLOCKED' ? '<div class="banner">보류 항목 · 사유: 아래 조작 칸</div>' : '') +
+    var html = '<p><a href="' + (g.id === 'E' ? H('diag', 'string6') + '">‹ ' + esc(grpT(g)) : H('diag', 'checks') + '">‹ 기기 확인') + '</a></p><h2><span class="eyebrow">' + esc(id) + (rigId ? ' · ' + esc(rigId) : '') + '</span>' + esc(chkT(it)) + '</h2>';
+    if (it.steps) return html + stepCard(it.steps) + recFields(key, false) + '<details class="card"><summary><b>자세한 기록</b></summary>' + src + cols + '</details>';
+    html += src + (it.status === 'BLOCKED' ? '<div class="banner">보류 항목 · 사유: 아래 조작 칸</div>' : '') +
       '<div class="card">' + cols + '</div>' + per + ((it.perRig && !rigId) ? '' : recFields(key, g.id === 'E'));
     if (g.id === 'E') html += diagMeasure(id);
     return html;
@@ -5538,17 +5635,28 @@
       return n + '현 ' + (isNaN(x) || isNaN(y) ? '—' : ((y - x) > 0 ? '+' : (y - x < 0 ? MINUS : '')) + Math.abs(y - x).toFixed(1));
     }).join(' · ') + ' (나중 − 먼저 · 상대 피크, 측정기 dB 아님)</p>';
   }
+  // v0.30.0: the list was one wall of 73 rows, each with its id, its documents and 미실시. It opens on the checks to do first
+  // (chkFirst); the rest is folded by group; a row is the title and, once something is recorded, its state
   function diagChecks() {
-    return D.checks.filter(function (g) { return g.id !== 'E'; }).map(function (g) {
-      return '<div class="card"><h3>' + esc(grpT(g)) + '<span class="mut small"> · ' + g.items.length + '개</span></h3><ul class="list">' + g.items.map(function (it) {
-        var rec = REC.chk[it.id];
-        var perN = it.perRig ? Object.keys(REC.chk).filter(function (k) { return k.indexOf(it.id + '@') === 0; }).length : 0;
-        var rel = g.columns.slice(1).map(function (c, i) { var v = it.cells[i + 1]; return v && v !== 'HARDWARE TEST REQUIRED' ? (c === '관련' ? '문서 ' + v : v) : ''; }).filter(Boolean);
-        return '<li><a href="' + H('diag', 'item', it.id) + '"><span class="grow"><b>' + esc(chkT(it)) + '</b><br><span class="small mut">' + esc(it.id) + (rel.length ? ' · ' + esc(rel.join(' · ')) : '') + '</span></span>' +
-          (it.perRig ? badge('Rig별 ' + perN, 'b-doc') : (rec ? badge(ST[rec.st], rec.st === 'pass' ? 'b-ok' : 'b-warn') : badge('미실시'))) + '</a></li>';
-      }).join('') + '</ul></div>';
+    var h = hwItems(), first = chkFirst().filter(function (g) { return g.items.length; }), top = [];
+    function rows(items) {
+      return '<ul class="list">' + items.map(function (it) {
+        var rec = REC.chk[it.id], perN = it.perRig ? Object.keys(REC.chk).filter(function (k) { return k.indexOf(it.id + '@') === 0; }).length : 0;
+        return '<li><a href="' + H('diag', 'item', it.id) + '"><span class="grow">' + esc(chkT(it)) + '</span>' +
+          (perN ? badge('Rig별 ' + perN, 'b-doc') : (rec && rec.st && rec.st !== 'todo' ? badge(ST[rec.st], rec.st === 'pass' ? 'b-ok' : 'b-warn') : '')) + '<span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('') + '</ul>';
+    }
+    function cnt(n) { return '<span class="small mut">' + n + '</span>'; }
+    first.forEach(function (g) { top = top.concat(g.items); });
+    return '<p class="small mut">기기 확인 ' + h.n + '/' + h.m + ' · 통과 = 기기에서 직접 확인한 경우만</p><h3 class="sech">먼저 확인할 것' + (first.length ? '' : ' 없음') + '</h3>' + first.map(function (g) {
+      return '<div class="card"><h3>' + esc(g.t) + ' ' + cnt(g.items.length) + '</h3>' + rows(g.items.map(function (id) { return CHECK[id].it; })) + '</div>';
+    }).join('') + '<h3 class="sech">나머지</h3>' + D.checks.filter(function (g) { return g.id !== 'E'; }).map(function (g) {
+      var l = g.items.filter(function (it) { return top.indexOf(it.id) < 0; });
+      return '<details class="card" data-chkg="' + esc(g.id) + '"' + (UI.chkOpen[g.id] ? ' open' : '') + '><summary><b>' + esc(grpT(g)) + '</b>' + cnt(l.length) + '</summary>' + rows(l) + '</details>';
     }).join('');
   }
+  // a fold opened stays open when the person comes back from one of its checks
+  document.addEventListener('toggle', function (e) { var g = e.target && e.target.getAttribute && e.target.getAttribute('data-chkg'); if (g) UI.chkOpen[g] = e.target.open; }, true);
   function diagTroubles() {
     var q = (UI.tq || '').toLowerCase();
     return '<input type="search" id="tq" aria-label="증상 검색" placeholder="증상 검색 (끊김, 무음, CPU)" value="' + esc(UI.tq || '') + '">' + D.troubles.map(function (g) {
@@ -5653,9 +5761,11 @@
     ['지판·이론', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
-    ['실기 체크', '#diag--checks', '실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
+    ['기기 확인', '#diag--checks', '기기 확인 실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
     ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 화면 안 열림 기기 Rig 편집 Wi-Fi 주소', '404 Userscripts'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
     ['6번 현 저역', '#diag--string6', '6번 현 저역 붕붕 진단']];
+  // v0.30.0 (master plan P5): how this project was made (sources, screen and file design, checks, history), not how to use the unit
+  var SDEV = /^(?:00|01|21|22|25|26)_|^(?:README|PRODUCT)\.md$/;
   function buildIndex() {
     // a tool's key words (lw, the 4th item), each whole: such a word counts as much as its name, so '404' opens the remote
     // task, not 4047 SV. v0.25.1 review: only these, not every word in its list ('음량' put Tone Lab above the doc on 음량)
@@ -5666,14 +5776,17 @@
       tmp.innerHTML = d.html;
       var cur = { id: '', title: d.title, text: '' };
       // v0.25.1 the changelog is history (변경 이력), listed after other results of the same score
-      var push = function () { if (cur.text || cur.id) idx.push({ t: d.file === '26_CHANGELOG.md' ? 'log' : 'doc', title: d.file.replace(/\.md$/, '') + ' › ' + cur.title, text: cur.text, go: H('doc', d.k), a: cur.id }); };
+      // v0.30.0: dev, the project's own records (SDEV), folded under every other result
+      var push = function () { if (cur.text || cur.id) idx.push({ t: d.file === '26_CHANGELOG.md' ? 'log' : 'doc', dev: SDEV.test(d.file), title: d.file.replace(/\.md$/, '') + ' › ' + cur.title, text: cur.text, go: H('doc', d.k), a: cur.id }); };
       Array.prototype.forEach.call(tmp.children, function (el) {
         if (/^H[1-4]$/.test(el.tagName)) { push(); cur = { id: el.id, title: el.textContent, text: '' }; }
         else cur.text += ' ' + el.textContent;
       });
       push();
     });
-    D.models.forEach(function (m) { idx.push({ t: 'model', title: m.n, text: m.i + ' ' + m.s + ' ' + (m.fw ? 'fw ' + m.fw + ' ' : '') + m.p.map(function (p) { return p[0]; }).join(' '), go: H('learn', 'model', m.k) }); });
+    // v0.30.0: the gear a model is based on is its name too (lw): 'Klon' is K Drive
+    D.models.forEach(function (m) { idx.push({ t: 'model', title: m.n, text: m.i + ' ' + m.s + ' ' + (m.fw ? 'fw ' + m.fw + ' ' : '') + m.p.map(function (p) { return p[0]; }).join(' '), go: H('learn', 'model', m.k),
+      lw: ' ' + String(m.i || '').toLowerCase().replace(/[^a-z0-9가-힣]+/g, ' ') + ' ' }); });
     D.checks.forEach(function (g) { g.items.forEach(function (it) { idx.push({ t: 'check', title: it.id + ' ' + chkT(it), text: (it.t || '') + ' ' + it.cells.join(' '), go: H('diag', 'item', it.id) }); }); });
     D.troubles.forEach(function (g) { g.items.forEach(function (it) { idx.push({ t: 'trouble', title: it.id + ' ' + it.cells[0], text: it.cells.join(' '), go: H('diag', 'trouble', it.id) }); }); });
     D.tutorials.tutorials.forEach(function (t) { idx.push({ t: 'tut', title: t.id + ' ' + t.title, text: [t.what, t.why, t.menu].concat(t.steps.map(function (s) { return s.do + ' ' + s.ok + ' ' + s.fail; })).join(' '), go: H('learn', 'tut', t.id) }); });
@@ -5705,14 +5818,17 @@
     // ("소리가 안 끊겨요" is not: 안 has to go with 나다·들리다, or end the query while typing)
     q = q.replace(/소리\s*(?:가|이|는|도|만)?\s*(?:(?:안|않)\s*(?:(?:나|남|들)\S*|$)|없\S*|나지\s*않\S*|들리지\s*않\S*)/g, '무음');
     // v0.25.2 (GPT review v0.6.0 U1): "소리가 너무 커요", "소리가 작아요", "소리 크기" = 음량 ("리드 소리가 너무 커요" found nothing)
-    q = q.replace(/소리\s*(?:가|이|는|도)?\s*(?:(?:너무|좀|많이)\s*)?(?:커|크|작)\S*/g, '음량');
+    // v0.30.0: '큼', '큰' too ('리드가 너무 큼' found only notes)
+    q = q.replace(/소리\s*(?:가|이|는|도)?\s*(?:(?:너무|좀|많이)\s*)?(?:커|크|큼|큰|작)\S*/g, '음량');
+    // v0.30.0: such a word with nothing else too ('너무 큼', '너무 커요' found only notes quoting them)
+    q = q.replace(/^\s*(?:(?:너무|좀|많이|갑자기)\s*)*(?:커요|커져요|커짐|커졌\S*|크다|크네요|큼|작음|작아요|작아졌\S*|작다|작네요)[\s.?!]*$/, '음량');
     // v0.27.1 (GPT review v0.7.0 U4): a scene word glued to a volume word ('씬음량' = 씬 음량); a sound that is too loud or
     // too quiet is its 음량 ('드라이브 너무 커요' = 드라이브 음량, '페달이 갑자기 커져요' = 페달 음량). Only forms of 크다·작다
     // ('페달 작동', '드라이브 크런치' are not)
     q = q.replace(/(씬|신|장면|scene)\s*(음량|볼륨|volume)/g, '$1 $2');
     // v0.27.1 (GPT review v0.8.0 S): an arrow between two scene names is a space ('A1→A3 교환', 'A1->A3 교환' found nothing)
     q = q.replace(/([ab][1-3])\s*(?:→|↔|->|<->|=>)\s*([ab][1-3])/g, '$1 $2');
-    q = q.replace(/(드라이브|리드|솔로|클린|게인|페달)\s*(?:가|이|는|도)?\s*(?:(?:너무|좀|많이|갑자기)\s*)?(?:커(?=$|[\s요서짐져졌지?!.])|크(?=[다고게면네])|작(?=[아다고게음네]))\S*/g, '$1 음량');
+    q = q.replace(/(드라이브|리드|솔로|클린|게인|페달)\s*(?:가|이|는|도)?\s*(?:(?:너무|좀|많이|갑자기)\s*)?(?:커(?=$|[\s요서짐져졌지?!.])|크(?=[다고게면네])|큼|큰(?=$|[\s데])|작(?=[아다고게음네]))\S*/g, '$1 음량');
     return q;
   }
   // multi-word names ("auto swell", "볼륨 스웰", "no sound") are taken out whole before the query is split into words
@@ -5727,7 +5843,7 @@
   // Korean particles and filler words that a search box should not need
   // v0.25.2 (GPT review v0.6.0 U1): '안돼요', '안되요', '안되는', '너무' too ('리모컨이 안돼요' found only a changelog line)
   // v0.27.1 (GPT review v0.7.0 U4): '커요', '커져요', '작아요' too ('씬 음량이 너무 커요', '볼륨이 너무 커요' found only notes quoting them)
-  var SFILL = ['안', '안됨', '안돼', '안되', '안돼요', '안되요', '안되는', '너무', '좀', '왜', '나요', '돼요', '해요', '되요', '어떻게', '방법', '하는', '법', '때', '커요', '커져요', '작아요'];
+  var SFILL = ['안', '안됨', '안돼', '안되', '안돼요', '안되요', '안되는', '너무', '좀', '왜', '나요', '돼요', '해요', '되요', '어떻게', '방법', '하는', '법', '때', '커요', '커져요', '작아요', '큼'];
   function sStrip(t) { return t.length > 2 ? t.replace(/(이|가|은|는|을|를|에서|에|로|으로|와|과|도|만|요)$/, '') : t; }
   // v0.27.1 (GPT review v0.7.0 U4): a symptom opens what to do about it first (the review: 증상 → 최근 곡 페달 / 연결 /
   // Scene 동작으로 직행). w: kinds of words; ab: a scene name A1~B3, ab2: two of them. A row holds when every kind of one
@@ -5749,22 +5865,32 @@
       // v0.28.0 (GPT review v0.9.0 U9): a new remote version and the remote's safety rules have their own #remote screen
       upd: ['새 판', '새 버전', '업데이트', 'update'], saf: ['안전', '보호'],
       // v0.28.0 final review: the blocks that left home are found by name (장비 상태 on 기기, the setlist on 연습)
-      eqp: ['장비'], sta: ['상태'], eqs: ['장비상태'], day: ['매일'], usr: ['userscripts', '유저스크립트'], stl: ['세트리스트', '셋리스트', 'setlist'] },
+      eqp: ['장비'], sta: ['상태'], eqs: ['장비상태'], day: ['매일'], usr: ['userscripts', '유저스크립트'], stl: ['세트리스트', '셋리스트', 'setlist'],
+      // v0.30.0 (master plan P5): 합주 with 음량 or 준비 is the song's level page, Scene with 복사 the remote's copy screen, the text
+      // size and page zoom are controls at the end of home
+      reh: ['합주'], pre: ['준비'], cop: ['복사'], siz: ['글자 크기', '글자크기', '글자 크게', '글자 작게', '글씨 크기', '글씨 크게', '큰 글자', '큰 글씨', '확대'],
+      // v0.30.0 final review: words of the remote's own screen open its guide (매일 쓰기 explains them)
+      scr: ['확인 전 기능', 'scene 배정', '씬 배정', '다시 부르기', '지금 scene에서만', '지금 씬에서만'] },
+    // v0.30.0: a kind written '=k' is the whole query, filler words aside: '업데이트' alone, not '펌웨어 업데이트'
+    // (or the line as typed: '연결 안 됨' is the name of a screen, its filler words with it)
+    one: { ini: ['처음 설정', '처음설정', '초기 설정'], noc: ['연결 안 됨', '연결 안됨', '연결이 안 됨', '연결이 안 돼요'], upd: ['새 버전', '새버전', '버전 업데이트', '업데이트', 'update'], reh: ['합주'] },
     // v0.28.0 (GPT review v0.9.0 U9): each remote row opens its #remote screen (install, connection, swap, 하나 더 opened
     // the top of one long page); P-19 stays second on a connection
     rows: [
-      [[['scn', 'vol'], ['ab', 'vol'], ['snd', 'vol']], ['음량 맞추기 · 최근 곡 ', 'Scene별 음량 목표 · 내 기록 · 매뉴얼의 설계값', 'level'], '#diag--trouble--P-05'],
-      [[['ped', 'vol'], ['ped', 'jmp']], ['페달·음량 · 최근 곡 ', '페달 배정과 범위 · 매뉴얼의 설계값', 'pedal']],
-      [[['dev', 'con', '!hw']], ['리모컨 · 연결 안 됨', '공식 편집기 · Userscripts 허용 · 이름 주소', '#remote--help'], '#diag--trouble--P-19'],
+      [[['scn', 'vol'], ['ab', 'vol'], ['snd', 'vol'], ['reh', 'vol'], ['reh', 'pre'], ['=reh']], ['음량 맞추기 · 최근 곡 ', 'Scene별 음량 목표 · 내 기록 · 매뉴얼의 설계값', 'level'], '#diag--trouble--P-05'],
+      [[['ped', 'vol'], ['ped', 'jmp'], ['reh', 'pre'], ['=reh']], ['페달·음량 · 최근 곡 ', '페달 배정과 범위 · 매뉴얼의 설계값', 'pedal']],
+      [[['dev', 'con', '!hw'], ['=noc']], ['리모컨 · 연결 안 됨', '공식 편집기 · Userscripts 허용 · 이름 주소', '#remote--help'], '#diag--trouble--P-19'],
       [[['ab2', 'swp'], ['scn', 'swp']], ['리모컨 · Scene 자리 바꾸기', 'TST 복사본의 Scene 창 · 자리 바꾸기', '#remote--swap']],
+      [[['ab', 'cop', '!cpy'], ['scn', 'cop', '!cpy']], ['리모컨 · Scene 켬·끔 복사', 'TST 복사본의 Scene 창 · 다른 Scene 하나나 모든 Scene에', '#remote--swap']],
       // final review: 'THR Remote 설치' is the amp's app ('thr' is a hardware word)
-      [[['rem', 'ins', '!hw'], ['usr', 'ins']], ['리모컨 · 처음 설정', 'Userscripts 설치 · 허용 · 설치 링크', '#remote--setup']],
+      [[['rem', 'ins', '!hw'], ['usr', 'ins'], ['=ini']], ['리모컨 · 처음 설정', 'Userscripts 설치 · 허용 · 설치 링크', '#remote--setup']],
       [[['blk', 'dup', '!cpy']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 확인 전 기능 스위치를 켠 뒤', '#remote--dup']],
-      [[['rem', 'day', '!hw']], ['리모컨 · 매일 쓰기', '열기 · 리모컨 네 탭 · Scene · 저장', '#remote--daily']],
-      [[['rem', 'upd', '!hw']], ['리모컨 · 새 버전 받기', 'Userscripts 업데이트 확인', '#remote--update']],
+      [[['rem', 'day', '!hw'], ['scr']], ['리모컨 · 매일 쓰기', '열기 · 리모컨 네 탭 · Scene · 저장', '#remote--daily']],
+      [[['rem', 'upd', '!hw'], ['=upd']], ['리모컨 · 새 버전 받기', 'Userscripts 업데이트 확인', '#remote--update']],
       [[['rem', 'saf', '!hw']], ['리모컨 · 안전', 'TST 복사본 · 쓰는 것 · 한계', '#remote--safety']],
       [[['eqp', 'sta'], ['eqs']], ['기기 · 장비 상태', '펌웨어 · 스위치 설정 · THR-II · 연결 방식', '#diag--env']],
-      [[['stl']], ['연습 · 합주 세트리스트', '곡 순서 · 연주 시작', '#tab']]
+      [[['stl'], ['=reh']], ['연습 · 합주 세트리스트', '곡 순서 · 연주 시작', '#tab']],
+      [[['siz']], ['홈 · 글자 크기', '글자 기본 ~ 최대 · 두 손가락 확대 허용', '#home--text']]
     ]
   };
   function sNeed(terms, nq) {
@@ -5795,6 +5921,9 @@
     Object.keys(SINT.w).forEach(function (k) {
       if (SINT.w[k].some(function (w) { return w.indexOf(' ') > 0 && line.indexOf(' ' + w) >= 0; })) has[k] = 1;
     });
+    // v0.30.0: a query that is one of these words and nothing else
+    var bare = line.trim().split(' ').filter(function (w) { return w && SFILL.indexOf(w) < 0 && !/^받[는기]$/.test(w); }).map(sStrip).join(' ');
+    Object.keys(SINT.one).forEach(function (k) { if (SINT.one[k].indexOf(bare) >= 0 || SINT.one[k].indexOf(line.trim()) >= 0) has['=' + k] = 1; });
     // v0.27.2 (S9): such a title may be followed by a particle ('Map of the Problematique에서', '…의'); a title is read with
     // the query's separators as spaces too, so a title that holds one still meets its own spelling
     function titleIn(ti) {
@@ -5823,7 +5952,9 @@
           return;
         }
         var row = typeof y === 'string' ? SIDX.filter(function (z) { return z.go === y; })[0]
-          : (y[2].charAt(0) === '#' ? { t: 'tool', title: y[0], text: y[1], go: y[2] } : { t: 'tool', title: y[0] + r.title, text: y[1], go: H('rig', r.id, y[2]) });
+          : (y[2].charAt(0) === '#' ? { t: 'tool', title: y[0], text: y[1], go: y[2] }
+          // v0.30.0: without a song opened it is home's 예시 Rig, not a recent song
+          : { t: 'tool', title: (songSeen() ? y[0] : y[0].replace('최근 곡 ', '예시 ')) + r.title, text: y[1], go: H('rig', r.id, y[2]) });
         if (row && !out.some(function (z) { return z.go === row.go; })) out.push(row);
       });
     });
@@ -5833,6 +5964,21 @@
       out = out.filter(pedal).concat(out.filter(function (z) { return !pedal(z); }));
     }
     return out;
+  }
+  // v0.30.0 (master plan P5): the place of a result, by what it is before how often it holds the words: what the query names in
+  // full (an id, a model), a screen named, a song, 문제 and 튜토리얼 named, a screen that lists the word, a model named, the other named
+  // rows, a 문제 or 튜토리얼 that only mentions it ('복원' opened P-31 before 기록 내보내기, '리버브' P-15 before the reverbs), a document
+  // with the word in a heading; then the other rows that only mention it (380 models list 'Mix'), then documents that do; the
+  // project's records last.
+  // named: a word of the query is in the title (or the row's own key words). sym: a symptom puts 문제 before a song
+  var SRANK = { tool: 1, rig: 3, trouble: 4, tut: 5, model: 6, param: 7, tone: 8, midi: 9, check: 10, doc: 11 };
+  function sRank(x, named, q, sym) {
+    if (x.dev) return x.t === 'log' ? 31 : 30;
+    var w = x.lt.split(' ')[0].replace(/:$/, '');
+    if (x.lt === q || (w === q && /\d/.test(w))) return 0;
+    if (x.t === 'trouble' && sym) return 2;
+    if (named) return SRANK[x.t];
+    return x.t === 'tool' ? 5.5 : (x.t === 'trouble' ? 10.5 : (x.t === 'tut' ? 10.6 : SRANK[x.t] + 11));
   }
   function search(q) {
     if (!SIDX) SIDX = buildIndex();
@@ -5855,22 +6001,27 @@
           var al = als[i], hit = 0, by = 0;
           for (var j = 0; j < al.length; j++) {
             if (x.lx.indexOf(al[j]) < 0) continue;
-            var h = x.lt.indexOf(al[j]) >= 0 || (x.lw && x.lw.indexOf(' ' + al[j] + ' ') >= 0) ? 5 : 1;
+            // v0.30.0: a model by the gear it is based on (lw) comes after one of that name ('코러스': C2 Chorus before J-120H)
+            var h = x.lt.indexOf(al[j]) >= 0 ? 5 : (x.lw && x.lw.indexOf(' ' + al[j] + ' ') >= 0 ? (x.t === 'model' ? 4 : 5) : 1);
             if (h > hit) { hit = h; by = 0; }
             if (h === hit && al[j] === ts[i]) by = 1;
           }
           if (!hit) return;
           score += hit; own += by;
         }
-        res.push([score + (x.t === 'tool' ? 1 : 0), x, own]); // a tool's own name opens the tool before notes about it
+        res.push([score, x, own, sRank(x, score > ts.length, ts.join(' '), sym)]);
       });
       // v0.25.2 (GPT review v0.6.0 U1): the changelog after every other row, whatever its score (history, not an answer:
-      // '화면 404' opened a changelog section first); then the score, a symptom's 문제 rows, the word as typed before a
-      // synonym ('리모컨' before THR Remote)
-      res.sort(function (a, b) {
-        return (a[1].t === 'log') - (b[1].t === 'log') || b[0] - a[0] || (sym ? (b[1].t === 'trouble') - (a[1].t === 'trouble') : 0) || b[2] - a[2];
-      });
-      return res.slice(0, 60).map(function (r) { return r[1]; });
+      // '화면 404' opened a changelog section first); then the score, the word as typed before a synonym ('리모컨' before
+      // THR Remote). v0.30.0: the kind of row first (sRank)
+      res.sort(function (a, b) { return a[3] - b[3] || b[0] - a[0] || b[2] - a[2]; });
+      return cap(res.map(function (r) { return r[1]; }));
+    }
+    // v0.30.0: 60 rows, and 60 of the project's records after them (more: [the rows, the records] were cut)
+    function cap(rows) {
+      var a = rows.filter(function (x) { return !x.dev; }), b = rows.filter(function (x) { return x.dev; }), c = a.slice(0, 60).concat(b.slice(0, 60));
+      c.more = [a.length >= 60, b.length > 60];
+      return c;
     }
     // v0.25.1 review: filler words (SFILL) need not match: with them the first pass found only notes quoting '… 안됨'
     var out = run(t0.length ? t0 : terms);
@@ -5884,7 +6035,8 @@
     // v0.27.1 (GPT review v0.7.0 U4): what a described need opens goes in front, a row listed once, 60 at most
     var top = sNeed(terms, nq);
     if (top.length) {
-      var all = top.concat(out.filter(function (x) { return !top.some(function (y) { return y.go === x.go; }); })).slice(0, 60);
+      var all = cap(top.concat(out.filter(function (x) { return !top.some(function (y) { return y.go === x.go; }); })));
+      all.more[1] = all.more[1] || !!(out.more && out.more[1]);
       all.loose = out.loose; all.norm = out.norm;
       out = all;
     }
@@ -5892,9 +6044,9 @@
   }
   function snippet(x, q) {
     var t = q.toLowerCase().split(/\s+/)[0], s = x.text, i = s.toLowerCase().indexOf(t);
-    if (i < 0) return esc(s.slice(0, 90));
+    if (i < 0) return esc(s.slice(0, 90)) + (s.length > 90 ? '…' : '');
     var a = Math.max(0, i - 40);
-    return (a ? '…' : '') + esc(s.slice(a, i)) + '<mark class="hl">' + esc(s.slice(i, i + t.length)) + '</mark>' + esc(s.slice(i + t.length, i + 80)) + '…';
+    return (a ? '…' : '') + esc(s.slice(a, i)) + '<mark class="hl">' + esc(s.slice(i, i + t.length)) + '</mark>' + esc(s.slice(i + t.length, i + 80)) + (s.length > i + 80 ? '…' : '');
   }
   V.find = function (p, query) {
     // v0.28.0 (plan v0.28.0 ruling 9): the query of this tab comes back after the manual was left and reloaded (search →
@@ -5903,18 +6055,48 @@
       UI.qRead = true;
       try { UI.q = sessionStorage.getItem('flexrig.find') || ''; } catch (e) { UI.q = ''; }
     }
+    // v0.30.0: the two groups 개발 기록 and 문서 stay open for a person who comes back from one of their rows (also after a
+    // reload, as the query does)
+    if (!UI.fo) {
+      try { UI.fo = JSON.parse(sessionStorage.getItem('flexrig.find.open')); } catch (e) { /* refused: closed */ }
+      if (!isObj(UI.fo)) UI.fo = {};
+    }
     var q = UI.q || '';
     var res = q ? search(q) : [];
     var docs = D.docs.map(function (d) { var m = String(d.title).match(/^(\d+)_[A-Z0-9_]+: (.*)$/), t = m ? m[2].replace(/\s*\(v[\d.]+\)$/, '') : d.title; return '<li><a href="' + H('doc', d.k) + '"><span class="dno">' + esc(m ? m[1] : '') + '</span><span class="grow">' + esc(t) + '<br><span class="small mut">' + esc(d.file) + '</span></span><span class="chev"></span></a></li>'; }).join('');
-    return '<h2>찾기</h2><input type="search" id="q" aria-label="통합 검색" placeholder="모델·장비·증상·메뉴·곡 (Klon, 끊김, Bank)" value="' + esc(q) + '" autocomplete="off">' +
-      '<div id="results">' + resultsHtml(res, q) + '</div><h3 style="margin-top:16px">문서</h3><ul class="list">' + docs + '</ul>';
+    return '<h2>찾기</h2><input type="search" id="q" aria-label="통합 검색" placeholder="모델 · 장비 · 증상 · 메뉴 · 곡" value="' + esc(q) + '" autocomplete="off">' +
+      '<div id="results" tabindex="-1">' + resultsHtml(res, q) + '</div>' + findFold('fdocs', '문서', D.docs.length, '', docs, UI.fo.docs);
   };
+  // v0.30.0: a closed list with its count (the documents, the project's records), one row until it is opened
+  function findFold(cls, name, n, more, rows, open) {
+    return '<details class="ffold ' + cls + '"' + (open ? ' open' : '') + '><summary>' + name + ' <span class="mut">' + n + more + '</span></summary><ul class="list">' + rows + '</ul></details>';
+  }
+  document.addEventListener('toggle', function (e) {
+    var t = e.target, k = t && t.classList && t.classList.contains('ffold') ? (t.classList.contains('fdocs') ? 'docs' : 'dev') : '';
+    if (!k || !UI.fo) return;
+    UI.fo[k] = t.open ? (k === 'dev' ? UI.q || '' : 1) : 0;
+    try { sessionStorage.setItem('flexrig.find.open', JSON.stringify(UI.fo)); } catch (x) { /* refused: kept for this page only */ }
+  }, true);
+  // v0.30.0: what a person can ask, in their words, one of each kind (symptom, remote, Scene, pedal, gear); a tap searches it
+  var SEX = ['리드가 너무 큼', '소리가 안 나요', '리모컨 연결', 'Scene 복사', '볼륨 페달', 'Klon'];
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-fq]'), q = $('#q');
+    if (!b || !q) return;
+    q.value = b.getAttribute('data-fq');
+    q.dispatchEvent(new Event('input', { bubbles: true }));
+    $('#results').focus({ preventScroll: true });
+  });
   function resultsHtml(res, q) {
-    if (!q) return '<p class="small mut">검색 범위: 문서 · 모델 380개 · 체크 · 문제 해결 · 튜토리얼 · Rig · MIDI</p>';
+    if (UI.fo && UI.fo.dev !== q) UI.fo.dev = 0; // another search starts with 개발 기록 closed
+    if (!q) return '<p class="small mut">검색 예</p><p class="chips">' + SEX.map(function (x) { return '<button type="button" class="chip" data-fq="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</p>';
     if (!res.length) return '<p>결과 없음</p><p class="small mut">증상은 짧게 (예: 무음, 끊김, 잡음) · 모델은 영문 이름도 (예: Wham, Klon) · <a href="#diag--troubles">문제 해결 목록</a></p>';
-    return '<p class="small mut">' + res.length + '건' + (res.length === 60 ? ' 이상' : '') + (res.loose ? ' · ‘' + esc(res.loose) + '’로 찾음' : (res.norm ? ' · ‘' + esc(res.norm) + '’으로 찾음' : '')) + '</p><ul class="list">' + res.map(function (x) {
+    function li(x) {
       return '<li><a href="' + x.go + '"' + (x.a ? ' data-a="' + esc(x.a) + '"' : '') + (x.q ? ' data-q="' + esc(x.q) + '"' : '') + '><span class="grow">' + badge(TLABEL[x.t]) + ' <b>' + esc(x.title) + '</b><br><span class="small mut">' + snippet(x, q) + '</span></span></a></li>';
-    }).join('') + '</ul>';
+    }
+    var main = res.filter(function (x) { return !x.dev; }), dev = res.filter(function (x) { return x.dev; }), more = res.more || [];
+    return '<p class="small mut">' + (main.length ? main.length + '건' + (more[0] ? ' 이상' : '') : '개발 기록에만 있음') + (res.loose ? ' · ‘' + esc(res.loose) + '’로 찾음' : (res.norm ? ' · ‘' + esc(res.norm) + '’으로 찾음' : '')) + '</p>' +
+      (main.length ? '<ul class="list">' + main.map(li).join('') + '</ul>' : '') +
+      (dev.length ? findFold('fdev', '개발 기록', dev.length, more[1] ? ' 이상' : '', dev.map(li).join(''), !main.length || (UI.fo && UI.fo.dev === q)) : '');
   }
   V.doc = function (p) {
     var d = DOCK[p[0] || ''];
@@ -8127,9 +8309,9 @@
         remCard('편집 탭: 체인', 'ul', ['신호 순서대로 위에서 아래로 (IN → OUT) · 줄 가운데는 Scene 배정(켬·끔), 오른쪽은 지금 <b>켜짐/꺼짐</b>', '줄 누름 → 블록 화면',
           '빈 칸은 <b>+12</b>처럼 보임 · 누르면 블록 넣기', '멈춘 옮기기나 이전 접속 표식이 있으면 맨 위에 <b>확인할 것</b>']) +
         remCard('편집 탭: Scene 표', 'ul', ['편집 탭 맨 위 <b>체인 | Scene 표</b>로 보기 바꾸기', '줄은 블록, 칸은 Scene · 지금 Scene 위에 <b>지금</b>', '칸 누름 → 그 Scene의 <b>켬·끔</b> (그대로 → 켬) · 앰프 줄은 <b>앰프 A/B</b>',
-          '<b>누르는 범위</b>를 <b>모든 Scene</b>으로 하면 한 번 눌러 모든 Scene을 같게']) +
+          '표 왼쪽 위 <b>누르는 범위</b>를 <b>모든 Scene</b>으로 하면 한 번 눌러 모든 Scene을 같게 · 표를 떠나면 이 Scene만']) +
         remCard('블록 화면', 'ul', ['위에 <b>모델</b> · 값은 한 쪽에 <b>노브</b> 6개 (옆으로 밀거나 ‹ ›) · PreGain 같은 블록 공통 값은 끝 쪽',
-          '노브: −/+ 한 단계 · 가운데를 0.15초 누른 채 위아래로 끌기 · 가운데를 누르기만 하면 숫자 입력', '블록 값은 모든 Scene에 같이 바뀜', '켜짐, 앞·뒤 블록, 빼기, 모든 Scene 켬·끔·그대로']) +
+          '노브: −/+ 한 단계 · 가운데를 0.15초 누른 채 위아래로 끌기 · 가운데를 누르기만 하면 숫자 입력', '블록 값은 모든 Scene에 같이 바뀜', '<b>Scene 배정</b>: Scene마다 켬·끔·그대로 · <b>지금 Scene에서만 켬</b> (예: 솔로에만 딜레이) · 모든 Scene 한 번에', '지금 Scene을 고치면 <b>다시 부르기</b>를 눌러야 들림', '켜짐, 앞·뒤 블록, 빼기']) +
         remCard('Scene 창', 'ul', ['Scene 이름 누름 → Scene 창 (보기만) · <b>기기에서 A3 부르기</b>를 눌러야 기기가 바뀜', 'Scene 음량 · <b>앰프 A/B</b> · 블록마다 <b>켬·끔·그대로</b>와 불러올 프리셋 (자주 쓰는 것부터)',
           'Scene 켬·끔 <b>복사</b> (다른 Scene 하나나 모든 Scene에 한 번에)와 <b>자리 바꾸기</b> (이름·색은 그대로): <a href="#remote--swap">순서 보기</a>']) +
         remCard('Scene 음량', 'ul', ['<b>−1 / +1</b> (편집 탭 위, Scene 창): 그 Scene에서만 켬인 앰프 뒤 블록의 dB 값 (예: YOU A3 = 8번 Graphic EQ Gain)', '그런 블록이 없으면 까닭과 넣는 법이 나옴',
@@ -8138,9 +8320,9 @@
           '바꾸기 → 부르기로 듣기 → <b>저장</b> (이 블록·이 Scene만이 아니라 복사본의 <b>Rig 전체</b>를 덮어씀)',
           '이전 것도 남기려면 <b>새 이름으로 저장</b> (TST-이름-2가 채워져 있음, 이름은 바꿀 수 있음) → 새 복사본이 열림 · 이전 복사본에는 쓰지 않음 (그대로 남는지는 기기 확인 전)',
           '다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기']) +
-        remCard('확인 전 기능', 'ul', ['편집 탭 아래 스위치 (처음은 꺼짐 · 이 페이지 동안만 · 실기 확인 H-43 전)', '<b>블록 옮기기</b>: 블록 화면의 ↑ 앞 칸 / ↓ 뒤 칸 · 값·Scene 배정을 읽어 두었다가 다시 넣고 맞는지 확인',
+        remCard('확인 전 기능', 'ul', ['편집 탭 아래 스위치 (처음은 꺼짐 · 이 페이지 동안만 · 기기 확인 H-43 전)', '<b>블록 옮기기</b>: 블록 화면의 ↑ 앞 칸 / ↓ 뒤 칸 · 값·Scene 배정을 읽어 두었다가 다시 넣고 맞는지 확인',
           '<b>사이에 넣기</b>: 블록 넣기 → 두 블록 사이 <b>+ 여기에 넣기</b> · 블록 3개까지 한 칸씩 밀고, 확인이 다 맞을 때만 새 블록', '<b>같은 블록 하나 더</b>: <a href="#remote--dup">순서 보기</a>',
-          '중간에 멈추면 편집 탭 위 <b>확인할 것</b>의 다시 넣기', '<b>Rig 불러오기</b> 스위치는 Rig 탭 (실기 확인 H-45 전, 한 번 켜면 이 폰에 남음)']) +
+          '중간에 멈추면 편집 탭 위 <b>확인할 것</b>의 다시 넣기', '<b>Rig 불러오기</b> 스위치는 Rig 탭 (기기 확인 H-45 전, 한 번 켜면 이 폰에 남음)']) +
         '<div class="card"><h3>알아 둘 것</h3><p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → <a href="#remote--setup">처음 설정</a>의 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · 스위치를 Scene으로 정하기(Hardware Assign)는 기기에서</p></div>';
     },
     swap: function () {
@@ -8151,7 +8333,7 @@
         '<b>부르기</b>로 듣기 → 아래 줄 <b>저장</b> (Rig 전체) · 저장해야 기기에 남음']);
     },
     dup: function () {
-      return remCard('순서', 'ol', ['<b>리모컨 편집 탭</b> 맨 아래 <b>확인 전 기능</b> 켜기 (처음은 꺼짐 · 이 페이지 동안만 · 실기 확인 H-43 전)',
+      return remCard('순서', 'ol', ['<b>리모컨 편집 탭</b> 맨 아래 <b>확인 전 기능</b> 켜기 (처음은 꺼짐 · 이 페이지 동안만 · 기기 확인 H-43 전)',
         '블록 이름 누름 → 블록 화면 · 뒤 칸이 비어 있을 때만', '<b>같은 블록 하나 더</b> → 새 블록을 켤 Scene 고르기 → 같은 값으로 뒤 칸에 들어감', '중간에 멈추면 편집 탭 위 <b>확인할 것</b>부터',
         'Scene마다 하나만 켜고 값을 다르게 → 부르기로 듣기 → <b>저장</b>']);
     },
@@ -8200,9 +8382,9 @@
       '<h3 class="sech">사용법 읽기</h3><p class="small mut" data-src="1">설명 · 기기에 안 보냄</p><ul class="setlist">' + REMSEC.map(function (x) {
         return '<li><a href="' + H('remote', x[0]) + '"><span class="grow"><span class="rn">' + esc(x[1]) + '</span><span class="who">' + esc(x[2]) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
       }).join('') + '</ul>' +
-      '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 실기 H-16)') + '</p>' +
+      '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 확인 H-16)') + '</p>' +
       '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
-      '<div class="row" style="margin-top:12px"><a class="btn" href="' + H('diag', 'item', 'H-16') + '">H-16 첫 실기 기록</a><a class="btn" href="' + H('diag', 'item', 'H-41') + '">H-41 Scene 실기 확인</a></div>';
+      '<div class="row" style="margin-top:12px"><a class="btn" href="' + H('diag', 'item', 'H-16') + '">H-16 첫 확인</a><a class="btn" href="' + H('diag', 'item', 'H-41') + '">H-41 Scene 확인</a></div>';
   };
 
   // ------------------------------------------------------------ chrome: header title, accessory, scroll
@@ -8400,7 +8582,7 @@
       } catch (er) { var im2 = $('#importmsg'); if (im2) im2.textContent = 'v0.2 기록을 읽지 못했습니다: ' + er.message; }
       return;
     }
-    if (t.hasAttribute('data-unreset')) { var rs = stamp(); REC.restoreAt = rs > (REC.resetAt || '') ? rs : REC.resetAt + '.1'; saveRec(); importMsg(UI.lastImport || ''); updateBadge(); return; }
+    if (t.hasAttribute('data-unreset')) { var rs = stamp(); REC.restoreAt = rs > (REC.resetAt || '') ? rs : REC.resetAt + '.1'; saveRec(); importMsg(UI.lastImport || ''); return; }
     if (t.hasAttribute('data-importtxt')) { var box = $('#importbox'); importMsg(box ? box.value : ''); return; }
     if (t.hasAttribute('data-reset')) { if (UI.resetArm) { var keepUi = REC.ui; REC = blank(); REC.ui = keepUi; REC.resetAt = stamp(); saveRec(); UI.resetArm = false; } else UI.resetArm = true; route(); return; }
   });
@@ -8454,7 +8636,7 @@
       saveRec(); return;
     }
     if (t.hasAttribute('data-tutnote')) { var id = t.getAttribute('data-tutnote'); REC.tut[id] = Object.assign(REC.tut[id] || {}, { note: t.value, t: stamp() }); saveRec(); return; }
-    if (t.hasAttribute('data-lvl')) { REC.lvl[t.getAttribute('data-lvl')] = { m: t.value === '' ? '' : Number(t.value), t: stamp() }; saveRec(); route(); return; }
+    if (t.hasAttribute('data-lvl')) { REC.lvl[t.getAttribute('data-lvl')] = { m: t.value === '' ? '' : Number(t.value), t: stamp() }; saveRec(); lvlDraw(t); return; }
     if (t.hasAttribute('data-diff') && r) { if (t.id === 'dA') UI.diffA[r.id] = t.value; else UI.diffB[r.id] = t.value; route(); return; }
     if (t.id === 'importfile' && t.files && t.files[0]) {
       var fr = new FileReader();
@@ -8505,7 +8687,6 @@
   // ------------------------------------------------------------ start
   // No theme switch: the Claude viewer sets data-theme on the root; prefers-color-scheme covers the rest.
   loadRec();
-  updateBadge();
   dvBind();
   goRemote();
   route();
