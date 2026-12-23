@@ -1226,6 +1226,19 @@ def build_web(D, md_texts, errors):
 
 # ---------------------------------------------------------- cross-checks ----
 
+STEP_RE = re.compile(r"^\S.*? · (?:통과|적을 것): \S.*$")
+
+
+def step_errors(cid, steps):
+    """v0.30.0: the optional steps of a check (data/checks.json): one action a line, then what to see (통과) or what to write
+    down (적을 것), short enough to read on the phone. The item page draws them numbered; the docs keep cells."""
+    if not isinstance(steps, list) or not steps:
+        return ["checks.json %s: steps must be a list of lines" % cid]
+    return ["checks.json %s: step %d %r is not '<action> · 통과: <what to see>' (or 적을 것) in 90 characters" % (cid, i, x)
+            for i, x in enumerate(steps, 1)
+            if not isinstance(x, str) or len(x) > 90 or not STEP_RE.match(x) or len(re.findall(r" · (?:통과|적을 것): ", x)) != 1]
+
+
 def cross_check(D, errors):
     for x in D["validation"]:
         if x["summary"]["errors"]:
@@ -1282,6 +1295,11 @@ def cross_check(D, errors):
             ids.append(it["id"])
             if len(it["cells"]) != len(g["columns"]):
                 errors.append("checks.json %s: %d cells for %d columns" % (it["id"], len(it["cells"]), len(g["columns"])))
+            if "steps" in it:
+                errors.extend(step_errors(it["id"], it["steps"]))
+                # web/app.js itemView returns at the steps: before the Rig chooser, the 보류 banner and the string 6 meter (group E)
+                if g["id"] == "E" or it.get("perRig") or it.get("status") == "BLOCKED":
+                    errors.append("checks.json %s: no steps on a check per Rig, BLOCKED or in group E (itemView leaves that part out)" % it["id"])
             pr = it.get("perRig")
             if isinstance(pr, list):
                 for r in pr:

@@ -65,7 +65,7 @@
   var CHECK = {};
   D.checks.forEach(function (g) { g.items.forEach(function (it) { CHECK[it.id] = { g: g, it: it }; }); });
   function chkT(it) { return it.t || it.cells[0]; } // short title for lists (E items: their first cell)
-  function grpT(g) { return g.title.replace(/\s*\(HARDWARE TEST REQUIRED\)/, ''); }
+  function grpT(g) { return g.title.replace(/\s*\(HARDWARE TEST REQUIRED\)/, '').replace(/ 검증 항목$/, ''); }
   var TROUBLE = {};
   D.troubles.forEach(function (g) { g.items.forEach(function (it) { TROUBLE[it.id] = { g: g, it: it }; }); });
   var TUT = {}; D.tutorials.tutorials.forEach(function (t) { TUT[t.id] = t; });
@@ -271,7 +271,6 @@
     if (STORE.local && !lsSet(KEY, txt)) { STORE.local = false; if (STORE.state === 'local') STORE.state = 'memory'; STORE.err = STORE.ref ? '' : '브라우저 저장 실패 · 문제 해결 > 기록에서 복사 보관'; }
     if (STORE.ref) { clearTimeout(STORE.timer); STORE.timer = setTimeout(flushDb, 800); }
     showStore();
-    updateBadge();
   }
   function dbErr(code) {
     return { quota_exceeded: '계정 저장소 용량 초과', resource_exhausted: '계정 저장소 요청 과다 · 잠시 뒤 자동 저장', revoked: '계정 저장소 권한이 바뀜', invalid_argument: '계정 저장소에 쓸 권한이 없음' }[code] || ('계정 저장소 오류 ' + (code || ''));
@@ -296,7 +295,7 @@
       return ref.set({ v: 3, app: 'flexrig', saved: new Date().toISOString(), rev: rev, json: txt }).then(function () { STORE.last = txt; STORE.rev = rev; });
     }).then(function () {
       STORE.err = ''; STORE.retried = false; STORE.state = 'db';
-      if (merged) { STORE.note = '다른 폰·PC에서 바뀐 기록 ' + merged + '건을 합쳐 저장함'; lsSet(KEY, JSON.stringify(REC)); updateBadge(); }
+      if (merged) { STORE.note = '다른 폰·PC에서 바뀐 기록 ' + merged + '건을 합쳐 저장함'; lsSet(KEY, JSON.stringify(REC)); }
     }, function (e) {
       var code = e && e.code;
       if (code === 'unreadable') STORE.err = '계정 저장소 기록 형식 불일치 · 덮어쓰지 않음 · 이 기기 저장으로 계속';
@@ -342,7 +341,7 @@
                 var m2 = mergeRec(c2.rec);
                 STORE.last = d2.json;
                 if (m2) {
-                  lsSet(KEY, JSON.stringify(REC)); updateBadge(); STORE.note = '다른 폰·PC에서 바뀐 기록 ' + m2 + '건을 합침'; showStore();
+                  lsSet(KEY, JSON.stringify(REC)); STORE.note = '다른 폰·PC에서 바뀐 기록 ' + m2 + '건을 합침'; showStore();
                   var ae2 = document.activeElement;
                   if (!(ae2 && /^(INPUT|TEXTAREA|SELECT)$/.test(ae2.tagName)) && !$('#dvfp')) route();
                 }
@@ -369,8 +368,9 @@
     Object.keys(REC.chk).forEach(function (k) { var r = REC.chk[k]; if (r && r.st === 'pass') { n++; if (r.ev) ev++; } });
     return { n: n, ev: ev };
   }
-  // v0.24.0: the header badge "기기 확인 N/M": M = the hardware check items (kind 'hardware' groups), N = those the person
-  // passed on the unit; an item checked per rig counts once every rig it lists has a pass
+  // "기기 확인 N/M" (검증 표시, the check list, 기록): M = the hardware check items (kind 'hardware' groups), N = those the
+  // person passed on the unit; an item checked per rig counts once every rig it lists has a pass. v0.30.0: the header chip
+  // that said it on every screen is gone (it could not be tapped)
   function hwItems() {
     var n = 0, m = 0, ev = 0;
     D.checks.forEach(function (g) {
@@ -383,13 +383,6 @@
       });
     });
     return { n: n, m: m, ev: ev };
-  }
-  function updateBadge() {
-    var c = hwItems();
-    var b = $('#hwbadge');
-    b.textContent = '기기 확인 ' + c.n + '/' + c.m;
-    b.className = 'badge ' + (c.n ? 'b-ok' : 'b-unk');
-    b.title = '사용자가 통과로 기록한 실기 항목 ' + c.n + '건 (전체 ' + c.m + '건, 증거 기록 ' + c.ev + '건). 문서·정적·브라우저 검증은 포함하지 않음';
   }
 
   // ------------------------------------------------------------ sheet
@@ -634,13 +627,13 @@
   }
   // moved from home in v0.24.0 to the end of the first 문제 해결 screen
   function verifyCard() {
-    // the same count as the header chip; all passes (diagnostics, song checks, per rig) are a second number
+    // the same count as the check list; all passes (diagnostics, song checks, per rig) are a second number
     var c = hwCount(), h = hwItems();
-    return '<details class="card"><summary><b>검증 표시</b></summary><dl class="kv"><dt>실기 통과 기록</dt><dd><b>기기 확인 ' + h.n + '/' + h.m + '</b> · 증거 ' + h.ev + '건 (사용자 기록만) · 진단·곡 확인까지 모든 통과 ' + c.n + '건</dd>' +
+    return '<details class="card"><summary><b>검증 표시</b></summary><dl class="kv"><dt>통과 기록</dt><dd><b>기기 확인 ' + h.n + '/' + h.m + '</b> · 증거 ' + h.ev + '건 (사용자 기록만) · 진단·곡 확인까지 모든 통과 ' + c.n + '건</dd>' +
       '<dt>문서 대조</dt><dd>' + badge('DOCUMENT', 'b-doc') + ' 매뉴얼 원문 대조 (기기 시험 아님)</dd>' +
       '<dt>정적 검사</dt><dd>' + badge('STATIC', 'b-doc') + ' validate_rigdesign v' + esc(D.meta.validator) + ' (소리·CPU·메뉴 판정 불가)</dd>' +
       '<dt>기기 지원</dt><dd>' + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + ' 모델 목록은 Prime 기준</dd>' +
-      '<dt>실기</dt><dd>' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' 모든 Rig·메뉴·값</dd></dl></details>';
+      '<dt>기기 확인</dt><dd>' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' 모든 Rig·메뉴·값</dd></dl></details>';
   }
 
   // v0.28.0 (plan ruling 4): 합주 세트리스트 moved from home to the first 연습 screen, 장비 상태 to the first 기기 screen,
@@ -684,6 +677,13 @@
     if (wl && e.circle === '없음') return '<div class="banner red">THR-II 안전 공지 대상 (원형 표식 없는 Wireless). 본체 펌웨어 업데이트 1순위. ' + linkify('06 문서') + '</div>';
     if (wl && (e.circle || '미확인') === '미확인') return '<div class="banner">THR-II Wireless 하부 원형 표식 확인 필요 (2020 안전 공지, H-26)</div>';
     return '';
+  }
+  // v0.30.0: the checks to do first, not passed yet, in two groups: those the remote waits for and the person's own gear.
+  // The check list opens on them; home counts them. [{t: the group's name, items: ids}]
+  function chkFirst() {
+    return [['리모컨', ['H-16', 'H-41', 'H-42', 'H-43', 'H-44', 'H-45']], ['내 장비', ['H-01', 'H-22', 'H-26', 'H-25', 'H-20']]].map(function (g) {
+      return { t: g[0], items: g[1].filter(function (id) { return CHECK[id] && !(REC.chk[id] && REC.chk[id].st === 'pass'); }) };
+    });
   }
   V.home = function () {
     var e = REC.env;
@@ -2457,7 +2457,7 @@
   // ------------------------------------------------------------ rig
   var RIGTABS = [['scene', 'Scene'], ['blocks', '블록'], ['cue', '구간'], ['pedal', '페달·음량'], ['check', '점검']];
   var RIGALIAS = { diff: ['scene', 'rg-diff'], train: ['check', 'rg-train'], level: ['pedal', 'rg-level'], compare: ['check', 'tc'] }; // v0.7 routes still open; compare: v0.24.0 #tone
-  var UI = { scene: {}, bank: {}, diffA: {}, diffB: {}, mq: '', q: '', tq: '', docAnchor: '', exp: 'json', mlim: 40, mcat: '' };
+  var UI = { scene: {}, bank: {}, diffA: {}, diffB: {}, mq: '', q: '', tq: '', docAnchor: '', exp: 'json', mlim: 40, mcat: '', chkOpen: {} };
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-mmore]');
     if (!b) return;
@@ -2497,7 +2497,7 @@
     var body = {
       scene: function (x) { return rigScene(x) + '<h3 class="sech" id="rg-diff">Scene 바꾸면 달라지는 것</h3>' + rigDiff(x); },
       blocks: rigBlocks, cue: rigCue,
-      pedal: function (x) { return '<h3 class="sech">페달</h3>' + rigPedal(x) + '<h3 class="sech" id="rg-level">Scene별 음량</h3>' + rigLevel(x); },
+      pedal: function (x) { return '<h3 class="sech">페달</h3>' + rigPedal(x) + '<h3 class="sech" id="rg-level">Scene별 음량</h3>' + rigLevel(x) + rigLevelMore(); },
       check: function (x) { return '<div id="rg-train">' + rigTrain(x) + '</div>' + tcCard(x) + rigCheck(x); }
     }[tab] || rigScene;
     return head + body(r);
@@ -4756,15 +4756,78 @@
     });
     return html;
   }
+  // v0.30.0 음량 맞추기: a number typed draws only its own row's 차이 and that Scene's result line (lvlDraw); a redraw of the
+  // screen took the focus from the box tapped next, and its number was lost
+  function lvlDiff(r, s) {
+    var m = REC.lvl[r.id + '|' + s.name];
+    return !m || m.m === '' || m.m === null || m.m === undefined || s.target === null || s.target === undefined ? null : Math.round((Number(m.m) - s.target) * 10) / 10;
+  }
+  function lvlCell(d) {
+    return d === null ? '—' : '<span style="color:' + (Math.abs(d) <= 1 ? 'var(--ok)' : 'var(--red)') + '">' + (d > 0 ? '+' : (d < 0 ? MINUS : '')) + Math.abs(d).toFixed(1) + ' dB</span>';
+  }
+  // the level of a block in the design: an EQ's Gain, else Level, Volume, OutGain or PostGain; null for the Volume block (the
+  // pedal moves it), an amp or a cab (every Scene plays through them)
+  function lvlAmp(b) { return /(^|\s)(amp|cab)(\s|\d|$)|^ir\b|clone|\bnam\b|^neural/i.test(b.block); }
+  function lvlKey(b) {
+    if (lvlAmp(b) || /^volume(\s|$)/i.test(b.block)) return null;
+    var ps = b.sides.A.params, ks = /EQ$/.test(b.block) ? ['Gain'] : ['Level', 'Volume', 'OutGain', 'PostGain'], i, k;
+    for (i = 0; i < ks.length; i++) { k = ps.filter(function (x) { return x.key === ks[i]; })[0]; if (k) return k; }
+    return null;
+  }
+  // the block to turn for Scene s: on in s and off in every other Scene (유지 may leave it on), so no other Scene moves.
+  // after: the first behind the last amp or cab, the one the remote's Scene 음량 steps (flexrig.user.js gainPick; a level
+  // before the amp changes the drive too). first: the block the design's own note takes down first ('크면 이 Volume부터',
+  // YOU 3 Palace OD) when the Scene is too loud, else after, else one before the amp
+  function lvlPick(r, s, loud) {
+    var end = 0, after = null, before = null, note = null;
+    r.blocks.forEach(function (b) { if (lvlAmp(b)) end = Math.max(end, b.slot); });
+    r.blocks.forEach(function (b) {
+      var k = lvlKey(b), c;
+      if (!k || s.states[b.slot] !== 'O' || r.scenes.some(function (x) { return x !== s && x.states[b.slot] !== 'X'; })) return;
+      c = { slot: b.slot, block: b.block, key: k.key, pre: b.slot < end };
+      if (/크면 이 \S+부터/.test(k.note || '')) note = note || c;
+      if (c.pre) before = before || c; else after = after || c;
+    });
+    return { first: (loud && note) || after || before, after: after };
+  }
+  // the result line of a Scene more than 허용 ±1 dB off: how far, what to turn, where in the remote ('' within it)
+  function lvlRes(r, s) {
+    var d = lvlDiff(r, s), p, f, go;
+    if (d === null || Math.abs(d) <= 1) return '';
+    if (s.name === r.levelRef) return '<p><b>' + esc(s.name) + ' 기준 Scene</b> · 0으로 적고 나머지를 비교</p>';
+    p = lvlPick(r, s, d > 0); f = p.first;
+    go = f && f.pre ? '리모컨 › 편집 › ' + f.slot + ' ' + f.block : '리모컨 › Scene 음량';
+    return '<p><b>' + esc(s.name) + ' <span class="nowrap">' + String(Math.abs(d)) + ' dB ' + (d > 0 ? '큼' : '작음') + '</span></b> · ' +
+      esc(f ? f.slot + ' ' + f.block + ' ' + f.key + '부터 ' + (d > 0 ? '내림' : '올림') + ' · 시작값' : '이 Scene에서만 켜진 음량 블록 없음 · Scene 음량용 블록 넣기') + '</p>' +
+      '<p class="small mut">' + esc(go) + ' · TST 복사본에서</p>' +
+      (f && f.pre && p.after ? '<p class="small mut">' + esc('차이가 남으면 리모컨 › Scene 음량 · ' + p.after.slot + ' ' + p.after.block + ' ' + p.after.key) + '</p>' : '');
+  }
+  function lvlDraw(t) {
+    var k = t.getAttribute('data-lvl').split('|'), r = RIG[k[0]], s = r && sceneByName(r, k.slice(1).join('|')), box = $('#lvlres'), li, h;
+    if (!s || !box) return;
+    t.closest('tr').lastElementChild.innerHTML = lvlCell(lvlDiff(r, s));
+    li = $$('[data-lvlres]', box).filter(function (x) { return x.getAttribute('data-lvlres') === s.name; })[0];
+    h = lvlRes(r, s); li.innerHTML = h; li.hidden = !h;
+    box.firstElementChild.hidden = !$('[data-lvlres]:not([hidden])', box);
+  }
+  // no inputmode on the boxes: a Scene quieter than the reference needs a minus, which the iPhone's decimal pad does not have
   function rigLevel(r) {
     if (!r.scenes.some(function (s) { return s.target !== null && s.target !== undefined; })) return '<p class="mut">음량 목표 없음</p>';
+    var res = r.scenes.map(function (s) { return [s.name, lvlRes(r, s)]; });
     return '<p class="small">' + esc(r.levelRef) + ' 대비 목표값 (측정값 아님) · 허용 ±1 dB · 측정: Out 화면 출력 미터 최대값 (' + linkify('10 문서') + ')</p>' +
-      '<div class="tblwrap"><table class="tbl"><thead><tr><th>Scene</th><th>목표</th><th>내 기록 (dB, 기준 대비)</th><th>차이</th></tr></thead><tbody>' + r.scenes.map(function (s) {
+      '<div class="tblwrap"><table class="tbl lvlt"><thead><tr><th>Scene</th><th>목표</th><th>내 기록 (dB, 기준 대비)</th><th>차이</th></tr></thead><tbody>' + r.scenes.map(function (s) {
         var k = r.id + '|' + s.name, m = REC.lvl[k];
-        var d = m && m.m !== '' && m.m !== null && m.m !== undefined && s.target !== null && s.target !== undefined ? (Number(m.m) - s.target) : null;
-        return '<tr><td>' + esc(s.name) + '</td><td>' + sdb(s.target) + '</td><td><input type="number" step="0.5" inputmode="decimal" aria-label="' + esc(s.name + ' 내 기록') + '" data-lvl="' + esc(k) + '" value="' + (m ? esc(m.m) : '') + '" style="width:90px;min-height:44px"></td><td>' +
-          (d === null ? '—' : '<span style="color:' + (Math.abs(d) <= 1 ? 'var(--ok)' : 'var(--red)') + '">' + (d > 0 ? '+' : (d < 0 ? MINUS : '')) + Math.abs(d).toFixed(1) + ' dB</span>') + '</td></tr>';
-      }).join('') + '</tbody></table></div>';
+        return '<tr><td>' + esc(s.name) + '</td><td>' + sdb(s.target) + '</td><td><input type="number" step="0.5" aria-label="' + esc(s.name + ' 내 기록') + '" data-lvl="' + esc(k) + '" value="' + (m ? esc(m.m) : '') + '"></td><td>' + lvlCell(lvlDiff(r, s)) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div id="lvlres" role="status"><div class="card lvlres"' + (res.some(function (x) { return x[1]; }) ? '' : ' hidden') + '>' + res.map(function (x) {
+        return '<div data-lvlres="' + esc(x[0]) + '"' + (x[1] ? '' : ' hidden') + '>' + x[1] + '</div>';
+      }).join('') + '</div></div>';
+  }
+  // v0.30.0: what goes with the volume page: the two troubles, the check of these numbers, and the way to the remote (opens only)
+  function rigLevelMore() {
+    return '<div class="card"><h3>함께 볼 것</h3><ul class="list">' + [[H('diag', 'trouble', 'P-05'), TROUBLE['P-05'], 0], [H('diag', 'trouble', 'P-06'), TROUBLE['P-06'], 0], [H('diag', 'item', 'H-42'), CHECK['H-42'], 1]].map(function (x) {
+        return !x[1] ? '' : '<li><a href="' + x[0] + '"><span class="grow">' + esc(x[2] ? '기기 확인: ' + chkT(x[1].it) : x[1].it.cells[0]) + '</span><span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('') + '</ul></div><h3 class="sech">기기 조작 열기</h3><p class="small mut" data-src="1">실제 기기 · 리모컨에서만</p>' + remoteRow();
   }
   function rigCue(r) {
     var bpm = REC.bpm[r.id] || (r.tempo && r.tempo.bpm) || 120;
@@ -5435,7 +5498,7 @@
     if (p[0] === 'item') return itemView(p[1] || '', p[2] || null);
     if (p[0] === 'trouble') return troubleView(p[1] || '');
     var sub = !p[0] || p[0] === 'env' ? 'string6' : p[0];
-    var seg = '<div class="seg" role="group" aria-label="문제 해결 화면">' + [['string6', '6번 현'], ['checks', '실기 체크'], ['troubles', '증상별'], ['records', '기록']].map(function (x) {
+    var seg = '<div class="seg" role="group" aria-label="문제 해결 화면">' + [['string6', '6번 현'], ['checks', '기기 확인'], ['troubles', '증상별'], ['records', '기록']].map(function (x) {
       return '<button type="button" data-go="' + H('diag', x[0]) + '" aria-pressed="' + (x[0] === sub) + '">' + x[1] + '</button>';
     }).join('') + '</div>';
     var body = { string6: diagString6, checks: diagChecks, troubles: diagTroubles, records: diagRecords }[sub];
@@ -5482,9 +5545,18 @@
     var envSel = isE ? '' : '';
     return '<div class="card"><h3>결과 기록</h3><div class="field"><label for="st-' + esc(key) + '">상태</label><select id="st-' + esc(key) + '" data-rec="' + esc(key) + '" data-f="st">' +
       Object.keys(ST).filter(function (k) { return k !== 'done1' || r.st === 'done1'; }).map(function (k) { return '<option value="' + k + '"' + ((r.st || 'todo') === k ? ' selected' : '') + '>' + ST[k] + '</option>'; }).join('') + '</select></div>' +
-      [['meas', '측정값·관찰'], ['env', '실기 환경 (펌웨어·연결·위치)'], ['ev', '증거 (사진·영상 파일명)'], ['note', '메모']].map(function (f) {
+      [['meas', '측정값·관찰'], ['env', '환경 (펌웨어·연결·위치)'], ['ev', '증거 (사진·영상 파일명)'], ['note', '메모']].map(function (f) {
         return '<div class="field"><label for="' + f[0] + '-' + esc(key) + '">' + f[1] + '</label><textarea id="' + f[0] + '-' + esc(key) + '" data-rec="' + esc(key) + '" data-f="' + f[0] + '">' + esc(r[f[0]] || '') + '</textarea></div>';
       }).join('') + envSel + '<p class="small mut">' + (r.t ? '마지막 저장 ' + esc(r.t) : '기록 없음') + ' · 통과 = 기기에서 직접 확인한 경우만</p></div>';
+  }
+  // v0.30.0: a check with steps (data/checks.json, one action a line with what to see or write down) is a numbered card, the
+  // form right under it; the text the steps were written from is folded. The others stay a table
+  function stepCard(steps) {
+    function nb(x) { return esc(x).replace(/\+ /g, '+&nbsp;').replace(/(\d) dB/g, '$1&nbsp;dB'); } // '+ 여기에 넣기' and '1 dB' stay on one line
+    return '<div class="card"><h3>순서</h3><ol class="snd-ol">' + steps.map(function (x) {
+      var m = x.match(/^(.*) · ((?:통과|적을 것): .*)$/) || [x, x, ''];
+      return '<li>' + nb(m[1]) + '<span class="stp">' + nb(m[2]) + '</span></li>';
+    }).join('') + '</ol></div>';
   }
   function itemView(id, rigId) {
     var c = CHECK[id];
@@ -5492,6 +5564,7 @@
     var g = c.g, it = c.it;
     var key = rigId ? id + '@' + rigId : id;
     var cols = '<dl class="kv">' + g.columns.map(function (col, i) { return '<dt>' + esc(col) + '</dt><dd>' + linkify(it.cells[i]) + '</dd>'; }).join('') + '</dl>';
+    var src = '<p class="small mut">원문 <a ' + docHref(g.doc) + '>' + esc(g.doc) + ' ' + esc(g.section) + '</a></p>';
     var per = '';
     if (it.perRig) {
       var rigs = it.perRig === 'all' ? D.rigs.map(function (r) { return r.id; }) : it.perRig;
@@ -5500,8 +5573,9 @@
         return '<button type="button" data-go="' + H('diag', 'item', id, rid) + '" aria-pressed="' + (rid === rigId) + '">' + esc(rid) + (rr ? ' · ' + ST[rr.st] : '') + '</button>';
       }).join('') + '</div></div>';
     }
-    var html = '<p><a href="' + H('diag', g.id === 'E' ? 'string6' : 'checks') + '">‹ ' + esc(grpT(g)) + '</a></p><h2><span class="eyebrow">' + esc(id) + (rigId ? ' · ' + esc(rigId) : '') + '</span>' + esc(chkT(it)) + '</h2>' +
-      '<p class="small mut">원문 <a ' + docHref(g.doc) + '>' + esc(g.doc) + ' ' + esc(g.section) + '</a></p>' + (it.status === 'BLOCKED' ? '<div class="banner">보류 항목 · 사유: 아래 조작 칸</div>' : '') +
+    var html = '<p><a href="' + (g.id === 'E' ? H('diag', 'string6') + '">‹ ' + esc(grpT(g)) : H('diag', 'checks') + '">‹ 기기 확인') + '</a></p><h2><span class="eyebrow">' + esc(id) + (rigId ? ' · ' + esc(rigId) : '') + '</span>' + esc(chkT(it)) + '</h2>';
+    if (it.steps) return html + stepCard(it.steps) + recFields(key, false) + '<details class="card"><summary><b>자세한 기록</b></summary>' + src + cols + '</details>';
+    html += src + (it.status === 'BLOCKED' ? '<div class="banner">보류 항목 · 사유: 아래 조작 칸</div>' : '') +
       '<div class="card">' + cols + '</div>' + per + ((it.perRig && !rigId) ? '' : recFields(key, g.id === 'E'));
     if (g.id === 'E') html += diagMeasure(id);
     return html;
@@ -5538,17 +5612,28 @@
       return n + '현 ' + (isNaN(x) || isNaN(y) ? '—' : ((y - x) > 0 ? '+' : (y - x < 0 ? MINUS : '')) + Math.abs(y - x).toFixed(1));
     }).join(' · ') + ' (나중 − 먼저 · 상대 피크, 측정기 dB 아님)</p>';
   }
+  // v0.30.0: the list was one wall of 73 rows, each with its id, its documents and 미실시. It opens on the checks to do first
+  // (chkFirst); the rest is folded by group; a row is the title and, once something is recorded, its state
   function diagChecks() {
-    return D.checks.filter(function (g) { return g.id !== 'E'; }).map(function (g) {
-      return '<div class="card"><h3>' + esc(grpT(g)) + '<span class="mut small"> · ' + g.items.length + '개</span></h3><ul class="list">' + g.items.map(function (it) {
-        var rec = REC.chk[it.id];
-        var perN = it.perRig ? Object.keys(REC.chk).filter(function (k) { return k.indexOf(it.id + '@') === 0; }).length : 0;
-        var rel = g.columns.slice(1).map(function (c, i) { var v = it.cells[i + 1]; return v && v !== 'HARDWARE TEST REQUIRED' ? (c === '관련' ? '문서 ' + v : v) : ''; }).filter(Boolean);
-        return '<li><a href="' + H('diag', 'item', it.id) + '"><span class="grow"><b>' + esc(chkT(it)) + '</b><br><span class="small mut">' + esc(it.id) + (rel.length ? ' · ' + esc(rel.join(' · ')) : '') + '</span></span>' +
-          (it.perRig ? badge('Rig별 ' + perN, 'b-doc') : (rec ? badge(ST[rec.st], rec.st === 'pass' ? 'b-ok' : 'b-warn') : badge('미실시'))) + '</a></li>';
-      }).join('') + '</ul></div>';
+    var h = hwItems(), first = chkFirst().filter(function (g) { return g.items.length; }), top = [];
+    function rows(items) {
+      return '<ul class="list">' + items.map(function (it) {
+        var rec = REC.chk[it.id], perN = it.perRig ? Object.keys(REC.chk).filter(function (k) { return k.indexOf(it.id + '@') === 0; }).length : 0;
+        return '<li><a href="' + H('diag', 'item', it.id) + '"><span class="grow">' + esc(chkT(it)) + '</span>' +
+          (perN ? badge('Rig별 ' + perN, 'b-doc') : (rec && rec.st && rec.st !== 'todo' ? badge(ST[rec.st], rec.st === 'pass' ? 'b-ok' : 'b-warn') : '')) + '<span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('') + '</ul>';
+    }
+    function cnt(n) { return '<span class="small mut">' + n + '</span>'; }
+    first.forEach(function (g) { top = top.concat(g.items); });
+    return '<p class="small mut">기기 확인 ' + h.n + '/' + h.m + ' · 통과 = 기기에서 직접 확인한 경우만</p><h3 class="sech">먼저 확인할 것' + (first.length ? '' : ' 없음') + '</h3>' + first.map(function (g) {
+      return '<div class="card"><h3>' + esc(g.t) + ' ' + cnt(g.items.length) + '</h3>' + rows(g.items.map(function (id) { return CHECK[id].it; })) + '</div>';
+    }).join('') + '<h3 class="sech">나머지</h3>' + D.checks.filter(function (g) { return g.id !== 'E'; }).map(function (g) {
+      var l = g.items.filter(function (it) { return top.indexOf(it.id) < 0; });
+      return '<details class="card" data-chkg="' + esc(g.id) + '"' + (UI.chkOpen[g.id] ? ' open' : '') + '><summary><b>' + esc(grpT(g)) + '</b>' + cnt(l.length) + '</summary>' + rows(l) + '</details>';
     }).join('');
   }
+  // a fold opened stays open when the person comes back from one of its checks
+  document.addEventListener('toggle', function (e) { var g = e.target && e.target.getAttribute && e.target.getAttribute('data-chkg'); if (g) UI.chkOpen[g] = e.target.open; }, true);
   function diagTroubles() {
     var q = (UI.tq || '').toLowerCase();
     return '<input type="search" id="tq" aria-label="증상 검색" placeholder="증상 검색 (끊김, 무음, CPU)" value="' + esc(UI.tq || '') + '">' + D.troubles.map(function (g) {
@@ -8400,7 +8485,7 @@
       } catch (er) { var im2 = $('#importmsg'); if (im2) im2.textContent = 'v0.2 기록을 읽지 못했습니다: ' + er.message; }
       return;
     }
-    if (t.hasAttribute('data-unreset')) { var rs = stamp(); REC.restoreAt = rs > (REC.resetAt || '') ? rs : REC.resetAt + '.1'; saveRec(); importMsg(UI.lastImport || ''); updateBadge(); return; }
+    if (t.hasAttribute('data-unreset')) { var rs = stamp(); REC.restoreAt = rs > (REC.resetAt || '') ? rs : REC.resetAt + '.1'; saveRec(); importMsg(UI.lastImport || ''); return; }
     if (t.hasAttribute('data-importtxt')) { var box = $('#importbox'); importMsg(box ? box.value : ''); return; }
     if (t.hasAttribute('data-reset')) { if (UI.resetArm) { var keepUi = REC.ui; REC = blank(); REC.ui = keepUi; REC.resetAt = stamp(); saveRec(); UI.resetArm = false; } else UI.resetArm = true; route(); return; }
   });
@@ -8454,7 +8539,7 @@
       saveRec(); return;
     }
     if (t.hasAttribute('data-tutnote')) { var id = t.getAttribute('data-tutnote'); REC.tut[id] = Object.assign(REC.tut[id] || {}, { note: t.value, t: stamp() }); saveRec(); return; }
-    if (t.hasAttribute('data-lvl')) { REC.lvl[t.getAttribute('data-lvl')] = { m: t.value === '' ? '' : Number(t.value), t: stamp() }; saveRec(); route(); return; }
+    if (t.hasAttribute('data-lvl')) { REC.lvl[t.getAttribute('data-lvl')] = { m: t.value === '' ? '' : Number(t.value), t: stamp() }; saveRec(); lvlDraw(t); return; }
     if (t.hasAttribute('data-diff') && r) { if (t.id === 'dA') UI.diffA[r.id] = t.value; else UI.diffB[r.id] = t.value; route(); return; }
     if (t.id === 'importfile' && t.files && t.files[0]) {
       var fr = new FileReader();
@@ -8505,7 +8590,6 @@
   // ------------------------------------------------------------ start
   // No theme switch: the Claude viewer sets data-theme on the root; prefers-color-scheme covers the rest.
   loadRec();
-  updateBadge();
   dvBind();
   goRemote();
   route();
