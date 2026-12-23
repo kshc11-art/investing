@@ -6111,10 +6111,11 @@ def w36_write(browser, kw):
     # a song rig: everything that writes is shut, even when forced
     st = dev_state(names=["CLEAN-01", "LEMON", "TST-LEMON"])
     ctx, page, errs = opened(st)
-    lk = page.locator("#frr-lk").inner_text()
-    ok("곡 Rig" in lk and page.locator("#frr [data-a='copy']").is_enabled() and not page.locator("#frr [data-a='save']").is_visible()
+    # v0.31.0 (plan v0.31.0 R2): the chip and 복사본 만들기 say it, the lock line is for the other reasons
+    lk = page.locator("#frr-chip").inner_text()
+    ok("곡 Rig · 읽기만" in lk and not page.locator("#frr-lk").is_visible() and page.locator("#frr [data-a='copy']").is_enabled() and not page.locator("#frr [data-a='save']").is_visible()
        and page.locator("#frr [data-k='Delay'] input[type=range]").is_disabled(),
-       "W36 a song rig is read only: the lock line offers 복사본 만들기, no 저장, the sliders are off: %r" % lk)
+       "W36 a song rig is read only: the chip says so, 복사본 만들기 is there, no 저장, the sliders are off: %r" % lk)
     dev_set(page, "Delay", 700, True)
     page.locator("#frr [data-a='on']").evaluate("e => e.dispatchEvent(new MouseEvent('click', {bubbles: true}))")
     forced = page.evaluate("""() => { var a = window.__flexrigRemote.api, out = [];
@@ -6221,7 +6222,7 @@ def w36_write(browser, kw):
     n0 = len(dev_writes(st))
     page.locator("#frr [data-k='GainA'] [data-a='up']").click()
     page.wait_for_timeout(500)
-    ok(len(dev_writes(st)) == n0 and "곡 Rig" in page.locator("#frr-lk").inner_text(), "W36 after the device loaded a song rig, the next write stops at the check")
+    ok(len(dev_writes(st)) == n0 and "곡 Rig" in page.locator("#frr-chip").inner_text(), "W36 after the device loaded a song rig, the next write stops at the check")
     ok(all(m in ("saveRigAs", "saveRig") for m, a in dev_methods(st)), "W36 only saveRigAs and saveRig are ever called")
     ok(not errs, "W36 no page errors (TST rig): %s" % errs[:3])
     ctx.close()
@@ -6424,7 +6425,7 @@ def w36_fix(browser, kw):
             st["rigs"]["loadedName"] = "LEMON"
             n_sw = len(puts(st))
     after = len(puts(st)) - n_sw
-    ok(after <= 6 and "곡 Rig" in page.locator("#frr-lk").inner_text(),
+    ok(after <= 6 and "곡 Rig" in page.locator("#frr-chip").inner_text(),
        "W36 writes do not renew the rig check: after the device loads a song rig, %d of 10 taps still write (≤6)" % after)
     ctx.close()
 
@@ -6437,7 +6438,7 @@ def w36_fix(browser, kw):
     page.once("dialog", lambda d: d.accept())
     page.locator("#frr [data-a='save']").click()
     page.wait_for_timeout(500)
-    ok(not [m for m, a in dev_methods(st) if m == "saveRig"] and "곡 Rig" in page.locator("#frr-lk").inner_text(),
+    ok(not [m for m, a in dev_methods(st) if m == "saveRig"] and "곡 Rig" in page.locator("#frr-chip").inner_text(),
        "W36 저장 right after a write reads the rig first and sends no saveRig to a song rig: %s" % dev_methods(st))
     ctx.close()
 
@@ -7380,7 +7381,8 @@ def w38_gpt(browser, kw):
       if (!s) return f(u, o);
       const p = s[1] ? null : f(u, o);
       return new Promise((res, rej) => setTimeout(() => { window.__late++; if (s[1]) rej(new TypeError('down')); else p.then(res, rej); }, s[0])); }; }"""
-    song_lock = "() => { const l = %s.querySelector('#frr-lk'); return !l.hidden && /곡 Rig/.test(l.textContent); }" % SH
+    song_lock = "() => { const l = %s.querySelector('#frr-chip'); return !l.hidden && /곡 Rig/.test(l.textContent); }" % SH
+    chip_txt = lambda page: page.locator("#frr-chip").inner_text()
     lock_txt = lambda page: page.locator("#frr-lk").inner_text() if page.locator("#frr-lk").is_visible() else ""
 
     def opened(st, slot=2):
@@ -7416,7 +7418,7 @@ def w38_gpt(browser, kw):
     n0 = len(st["log"])
     page.locator("#frr [data-k='GainA'] [data-a='up']").click()
     page.wait_for_timeout(600)
-    ok(not puts(st, n0) and any(x[0] == "GET" and x[1] == RIGS for x in st["log"][n0:]) and "곡 Rig" in page.locator("#frr-lk").inner_text()
+    ok(not puts(st, n0) and any(x[0] == "GET" and x[1] == RIGS for x in st["log"][n0:]) and "곡 Rig" in page.locator("#frr-chip").inner_text()
        and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6,
        "W38 review R01 a tap right after the device loaded a song rig reads the rig and sends nothing (%r)" % puts(st, n0))
     # the model list, the same way
@@ -7509,7 +7511,7 @@ def w38_gpt(browser, kw):
     page.wait_for_function(song_lock, timeout=5000)
     page.wait_for_function("() => window.__late >= 1", timeout=5000)
     page.wait_for_timeout(150)
-    shown, lk = page.locator("#frr [data-a='save']").is_visible(), lock_txt(page)
+    shown, lk = page.locator("#frr [data-a='save']").is_visible(), chip_txt(page)
     n0 = len(st["log"])
     dev_set(page, "GainA", 800)
     page.wait_for_timeout(400)
@@ -7674,9 +7676,9 @@ def w38_gpt(browser, kw):
     page.wait_for_function(song_lock, timeout=5000)
     page.wait_for_function("() => window.__late >= 1", timeout=5000)
     page.wait_for_timeout(300)
-    ok(not puts(st, n0) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6 and "곡 Rig" in lock_txt(page) and not page.locator("#frr [data-a='save']").is_visible()
+    ok(not puts(st, n0) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6 and "곡 Rig" in chip_txt(page) and not page.locator("#frr [data-a='save']").is_visible()
        and "쓰기 멈춤" in stx(page),
-       "W38 review2 1 a tap whose rig read answers after a newer read showed the song rig sends nothing (%r, lock %r, %r)" % (puts(st, n0), lock_txt(page), stx(page)))
+       "W38 review2 1 a tap whose rig read answers after a newer read showed the song rig sends nothing (%r, chip %r, %r)" % (puts(st, n0), chip_txt(page), stx(page)))
     ctx.close()
 
     # round 2, 1: that older answer does not open the 2 s drag window while the newer read is still on the way
@@ -7693,8 +7695,8 @@ def w38_gpt(browser, kw):
     dev_set(page, "GainA", 800)
     page.wait_for_function("() => window.__late >= 2", timeout=6000)
     page.wait_for_timeout(400)
-    ok(not puts(st, n0) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6 and "곡 Rig" in lock_txt(page),
-       "W38 review2 1 a late rig read does not open the drag window while 다시 읽기 is still reading (%r, lock %r)" % (puts(st, n0), lock_txt(page)))
+    ok(not puts(st, n0) and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.3) < 1e-6 and "곡 Rig" in chip_txt(page),
+       "W38 review2 1 a late rig read does not open the drag window while 다시 읽기 is still reading (%r, chip %r)" % (puts(st, n0), chip_txt(page)))
     ctx.close()
 
     # round 2, 1: a newer read that shows the same TST rig: the tap that waited on the older read is not sent (the screen
@@ -7728,8 +7730,8 @@ def w38_gpt(browser, kw):
     page.wait_for_function(song_lock, timeout=5000)
     page.wait_for_function("() => window.__late >= 1", timeout=5000)
     page.wait_for_timeout(400)
-    ok(not puts(st, n0) and st["chain"][7] == 0 and "곡 Rig" in lock_txt(page),
-       "W38 review2 1 a block put in whose rig read answers after a newer read showed the song rig is not sent (%r, lock %r)" % (puts(st, n0), lock_txt(page)))
+    ok(not puts(st, n0) and st["chain"][7] == 0 and "곡 Rig" in chip_txt(page),
+       "W38 review2 1 a block put in whose rig read answers after a newer read showed the song rig is not sent (%r, chip %r)" % (puts(st, n0), chip_txt(page)))
     ok(not errs, "W38 review2 1 page errors: %s" % errs[:3])
     ctx.close()
 
@@ -9164,15 +9166,15 @@ def w44_tabs(browser, kw):
     ok(not errs, "W44 tabs a~e) no page errors: %s" % errs[:3])
     ctx.close()
 
-    # a) b) a song rig: no lock box on 연주; on 편집 복사본 만들기 and the lock box
+    # a) b) a song rig: no lock box on 연주; on 편집 복사본 만들기 (v0.31.0: and no lock box, the chip says 읽기만)
     st = dev_you(rig="YOU")
     ctx, page, errs = opened(st)
     ok(dtab(page) == "play" and not shown(page, "#frr-lk") and acts(page) == ["다시 읽기"],
        "W44 tabs a) song rig on 연주: no lock box, 다시 읽기 only (%r)" % acts(page))
     tap(page, "edit")
     rview(page)  # v0.27.0 편집 opens on the chain view; this test is about the Scene 표
-    ok(shown(page, "#frr-lk") and acts(page) == ["다시 읽기", "블록 넣기", "복사본 만들기"] and page.locator("#frr [data-slot='14']").is_visible(),
-       "W44 tabs b) song rig on 편집: the lock box, 다시 읽기 · 블록 넣기 · 복사본 만들기 (%r)" % acts(page))
+    ok(not shown(page, "#frr-lk") and page.locator("#frr-chip").inner_text() == "곡 Rig · 읽기만" and acts(page) == ["다시 읽기", "블록 넣기", "복사본 만들기"] and page.locator("#frr [data-slot='14']").is_visible(),
+       "W44 tabs b) song rig on 편집: the chip, 다시 읽기 · 블록 넣기 · 복사본 만들기 (%r)" % acts(page))
     ok(not errs, "W44 tabs song rig: no page errors: %s" % errs[:3])
     ctx.close()
 
@@ -11529,6 +11531,7 @@ def w50_small(browser, kw):
         rem_until(page, lambda: kept)
         p = look(page)
         ok(kept and "+2.0 dB" in p["nowt"] and p["row0"] == o["row0"] and p["now"] == o["now"], "W50 small e) %s a value on its way: the rows below do not move (%r → %r, %r)" % (w, o["row0"], p["row0"], p["nowt"]))
+        ok(("보내는 중" in p["nowt"]) == (size[0] > size[1]), "W50 small e) %s sideways 보내는 중 stands beside the name; upright it has no room and the number is dimmed (%r)" % (w, p["nowt"]))
         for r in kept:
             r.fulfill(status=200, content_type="application/json", body="{}")
         rem_until(page, lambda: "읽은 값 다름" in look(page)["nowt"])
@@ -12141,8 +12144,8 @@ def w41_t2(browser, kw):
     why = page.evaluate("() => Array.from(%s.querySelectorAll(\"[data-gw='now'] [data-a='gain']\")).map(e => e.getAttribute('aria-label') + ' | ' + e.getAttribute('title'))" % SH)
     lk = page.locator("#frr-lk").inner_text() if page.locator("#frr-lk").is_visible() else ""
     ok(k.get("slot") == 8 and k.get("val") == "+1.0 dB" and [b[1] for b in k.get("btn", [])] == [True, True] and len(why) == 2 and all(w.count("곡 Rig는 읽기만") == 2 for w in why)
-       and "곡 Rig는 읽기만" in lk and "곡 Rig" not in k.get("text", "") and not dev_writes(st),
-       "W41 T2 song rig: the value shown, −1 / +1 off and carrying why (said once on screen, in the lock box); a tap writes nothing (%r, %r, %r)" % (k, why, lk))
+       and lk == "" and page.locator("#frr-chip").inner_text() == "곡 Rig · 읽기만" and "곡 Rig" not in k.get("text", "") and not dev_writes(st),
+       "W41 T2 song rig: the value shown, −1 / +1 off and carrying why (said once on screen, by the chip); a tap writes nothing (%r, %r, %r)" % (k, why, lk))
     ctx.close()
 
     # ---------------------------------------------------------------- the ten repository designs (GPT review EQ)

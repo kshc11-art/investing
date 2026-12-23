@@ -6510,11 +6510,11 @@
   // (structure only: the look above the v0.26.0 block belongs to the design session; no new colour here)
   CSS += '' +
     // v0.31.0 (plan v0.31.0 R2) under 600 px high, any direction: the 지금 box is one line (지금 · its name · −1 · dB · +1);
-    // of the line under it only what a value came to, and why there is no knob, are drawn. Held sideways these stand
-    // between the name and the knob, so the box stays one line
+    // of the line under it only what a value came to, and why there is no knob, are drawn (보내는 중 would move the rows
+    // under the finger twice a tap). Held sideways these and 보내는 중 stand between the name and the knob: one line still
     '@media (max-height:600px){.top{padding:6px 0 4px}.ev{margin:2px 0 4px;padding:2px}.ev button{min-height:44px}.cvio{margin-top:4px}section.now{gap:0 10px;margin:0 0 6px;padding:4px 12px}.nn{flex-flow:row wrap;align-items:center;gap:1px 8px}.now [data-gs] button{min-height:44px}' +
     '.gp [data-gd],.gp [data-gf],.gp[data-wait]{display:none}.now output[data-on]{color:var(--sub)}}' +
-    '@media (orientation:landscape) and (max-height:600px){section.now{grid-template-columns:fit-content(60%) minmax(0,1fr) auto}.gp{grid-column:2;grid-row:1;text-align:right;text-wrap:balance}.now [data-gs]{grid-column:3;grid-row:1}}' +
+    '@media (orientation:landscape) and (max-height:600px){section.now{grid-template-columns:fit-content(60%) minmax(0,1fr) auto}.gp{grid-column:2;grid-row:1;text-align:right;text-wrap:balance}.gp [data-gf]{display:inline}.now [data-gs]{grid-column:3;grid-row:1}}' +
     // and under 300 px wide a Scene name takes a line of its own (연주)
     '@media (max-width:299px){.pb span{overflow:visible;white-space:normal;overflow-wrap:anywhere}.plnow{flex-wrap:wrap}}' +
     // U1: the bottom bar in one row (다시 읽기 · 블록 넣기 · 저장 left, the four tabs right) and 연주 in two columns (Rig
