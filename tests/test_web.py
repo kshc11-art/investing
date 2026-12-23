@@ -5788,6 +5788,15 @@ def mock_dev(ctx, st):
     ctx.route(re.compile(r"^http://headrushflexprime\.local/"), handle)
 
 
+def remote_inject(page, retry=True):
+    """v0.31.0: run the remote file in the page, as the Userscripts extension does: the one place of the test groups that
+    puts it in (remote_open and the groups that open the page themselves). retry False: a read that got no answer is not
+    tried again by the remote (window.__flexrigRemote.retry, v0.30.0)."""
+    page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+    if not retry:
+        page.evaluate("() => { if (window.__flexrigRemote) window.__flexrigRemote.retry = false; }")
+
+
 def remote_open(ctx, path="/api/v1", wait=True, tab="edit", view="table", retry=False):
     """Open a device page and run the remote file in it, as the Userscripts extension does. v0.26.0: the remote opens
     on the tab 연주; tab (default 편집, where the grid and its sheets are) is tapped right after the script runs, None
@@ -5799,9 +5808,7 @@ def remote_open(ctx, path="/api/v1", wait=True, tab="edit", view="table", retry=
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(DEV + path)
-    page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
-    if not retry:
-        page.evaluate("() => { if (window.__flexrigRemote) window.__flexrigRemote.retry = false; }")
+    remote_inject(page, retry=retry)
     if tab:
         rtab(page, tab, view)
     if wait and tab == "edit":
@@ -7031,7 +7038,7 @@ def w36_dev(browser, kw):
     resp = page.goto(DEV + "/api/v1")
     ok(resp.status == 404 and '"Not found"' in page.inner_text("body"),
        "W36 the mock answers /api/v1 with the device's 404 JSON: %s" % resp.status)
-    page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+    remote_inject(page)
     rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
     page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
     ok("Hot Fuzz Pie" in page.locator("#frr-st").inner_text(), "W36 the remote reads the rig on the 404 page")
@@ -8775,7 +8782,7 @@ def w41_remote(browser, kw):
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
         page.goto(DEV + "/api/v1")
-        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        remote_inject(page)
         rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         try:
             page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
@@ -11487,7 +11494,7 @@ def w41_t2(browser, kw):
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
         page.goto(DEV + "/api/v1")
-        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        remote_inject(page)
         rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         try:
             page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
@@ -11795,7 +11802,7 @@ def w42_gain(browser, kw):
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
         page.goto(DEV + "/api/v1")
-        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        remote_inject(page)
         rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         try:
             page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
@@ -12033,7 +12040,7 @@ def w43_gain(browser, kw):
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.on("request", lambda q: out.append(q.url) if not q.url.startswith(DEV + "/") else None)
         page.goto(DEV + "/api/v1")
-        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        remote_inject(page)
         rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         try:
             page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
@@ -13519,7 +13526,7 @@ def w41_t3(browser, kw):
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept()))
         page.goto(DEV + "/api/v1")
-        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        remote_inject(page)
         rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         page.wait_for_timeout(150)
@@ -14994,7 +15001,7 @@ def w42_move(browser, kw):
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept() if st.get("answer", True) else d.dismiss()))
         page.goto(DEV + "/api/v1")
-        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        remote_inject(page)
         rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         page.wait_for_timeout(150)
@@ -15311,7 +15318,7 @@ def w43_move(browser, kw):
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept() if st.get("answer", True) else d.dismiss()))
         page.goto(DEV + "/api/v1")
-        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        remote_inject(page)
         rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         page.wait_for_timeout(150)
@@ -15437,7 +15444,7 @@ def w43_move(browser, kw):
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.on("dialog", lambda d: (st.setdefault("asked", []).append(d.message), d.accept() if st.get("answer", True) else d.dismiss()))
     page.goto(DEV + "/api/v1")
-    page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+    remote_inject(page)
     rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
     page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
     page.wait_for_timeout(300)
@@ -18561,7 +18568,7 @@ def w41_fix(browser, kw):
                 d.dismiss()
         page.on("dialog", dlg)
         page.goto(DEV + "/api/v1")
-        page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+        remote_inject(page)
         rtab(page)  # v0.26.0 the first tab is 연주; this test is about 편집
         page.wait_for_selector("#frr [data-slot='14']", timeout=5000)
         page.wait_for_timeout(150)
