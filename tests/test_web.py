@@ -11342,7 +11342,7 @@ def w50_ask(browser, kw):
         stops.append(lastl(page))
     q = st["asked"][-1].split("\n") if st["asked"] else []
     HELD = [r"확인 안 된 값은 기기 값으로 저장: MidGain 보냄 .+ dB · 읽음 .+ dB", r"확인 안 된 Scene 값은 기기 값으로 저장: A2 10 AIR Reverb 끔 보냄, 읽음 켬",
-            r"멈춘 복사를 이대로 저장: A3 → A2 \(남은 키 \d개\)", r"멈춘 자리 바꾸기를 이대로 저장: A3 ↔ A1", r"이전 접속에서 남은 것을 이대로 저장: 다른 페이지에서 남긴 일"]
+            r"멈춘 복사를 이대로 저장: A3 → A2 \(남은 키 \d개\)", r"멈춘 자리 바꾸기를 이대로 저장: A3 ↔ A1", r"이전 접속의 끝나지 않은 작업을 이대로 저장: 다른 페이지에서 남긴 일"]
     ok(len(stops) == 4, "W50 ask b) GUARD each of them stops a 저장 of its own first, as before (%r)" % [x[:60] for x in stops])
     ok(q[:3] == SAVE and len(q) == 3 + len(HELD) and all(re.fullmatch(p, x) for p, x in zip(HELD, q[3:])),
        "W50 ask b) then 저장 asks: the three lines and one line for each of the five it keeps (%r)" % q)
@@ -11428,6 +11428,8 @@ def w50_small(browser, kw):
         ok(o["now"] and o["now"][3] - o["now"][1] <= 54 and o["nowt"].replace("  ", " ") == "지금 A3 LEAD −1 +1.0 dB +1",
            "W50 small a) %s the 지금 box is one line: 지금 A3 LEAD · −1 · +1.0 dB · +1 (%r, %r)" % (w, o["now"] and o["now"][3] - o["now"][1], o["nowt"]))
         ok(o["title"] == "8 Graphic EQ · Gain · A3에서만 켬", "W50 small a) %s the block it turns is the title of the box (%r)" % (w, o["title"]))
+        b4 = page.evaluate("() => getComputedStyle(document.getElementById('__flexrig_remote').shadowRoot.querySelector('.now [data-gs] output'), '::before').content")
+        ok("Scene 음량" in b4, "W50 small a) %s the number says what it is (%r)" % (w, b4))
         ok(o["rows"] >= want, "W50 small a) %s rows of the chain above the bottom bar: %d px of at least %d" % (w, o["rows"], want))
         if high:
             ok(o["top"][3] - o["top"][1] <= high and abs(mid(o["h1"]) - mid(o["chip"])) <= 3 and abs(mid(o["cn"]) - mid(o["chip"])) <= 3 and o["h1"][2] <= o["chip"][0] and o["chip"][2] <= o["cn"][0],
@@ -15903,7 +15905,7 @@ def w43_move(browser, kw):
     page.wait_for_timeout(300)
     n0 = len(dev_methods(st))
     asked, s5 = press(page, "save", True, "저장 안 함|저장함|저장 보냄")
-    ok("값 1개 다름" in line and asked == [] and len(dev_methods(st)) == n0 and "이전 접속에서 남은 것" in s5 and "옮긴 뒤 비교 안 됨" in s5,
+    ok("값 1개 다름" in line and asked == [] and len(dev_methods(st)) == n0 and "이전 접속의 끝나지 않은 작업" in s5 and "옮긴 뒤 비교 안 됨" in s5,
        "W43 move e) a move not compared survives closing the page: after the reopen the first 저장 stops with the note (%r, %r, %r)" % (line[:60], asked, s5[:160]))
     asked, s6 = press(page, "save", False, "저장 안 함|저장함|저장 보냄")
     ok(len(asked) == 1 and len(dev_methods(st)) == n0, "W43 move e) the next 저장 asks; no sends nothing (%r)" % asked)
@@ -20141,7 +20143,7 @@ def w43_keep(browser, kw):
     gone, rec, n1, s9 = page.locator("#frr #frr-left").count() == 0, held(page), len(st["log"]), said(page)
     st["answers"] = [False]
     q2, p2, s2 = press(page, st)
-    ok(LEFT in s0 and not q1 and not p1 and st["reqs"] == 0 and "저장 안 함 · 이전 접속에서 남은 것: " + note + " · 기기에서 확인 · 이대로 저장하려면 저장 한 번 더" in s1,
+    ok(LEFT in s0 and not q1 and not p1 and st["reqs"] == 0 and "저장 안 함 · 이전 접속의 끝나지 않은 작업: " + note + " · 기기에서 확인 · 이대로 저장하려면 저장 한 번 더" in s1,
        "W43 keep i) a note from the page before: the first 저장 asks nothing and names it (%r %r %r)" % (s0[:80], q1, s1[:140]))
     ok("끝나지 않은 작업 이전 접속" in t.replace("\n", " ") and note in t and "끝나지 않은 작업 지우기" in t and "글만 지움 · 기기 값은 그대로" in t,
        "W43 keep i) 확인할 것 has the section with the note and 끝나지 않은 작업 지우기 (%r)" % t)
@@ -20224,7 +20226,7 @@ def w43_keep(browser, kw):
     until(page, lambda: held(page) is None)
     ok(bool(rec0) and rec0.get("job") == "A1 CLEAN ↔ A3 LEAD 자리 바꾸기" and shape(rec0),
        "W43 keep l) while the swap is on the way the record names it (%r)" % rec0)
-    ok(LEFT in s0 and not q1 and not p1 and "저장 안 함 · 이전 접속에서 남은 것: 보내던 중 닫힘: A1 CLEAN ↔ A3 LEAD 자리 바꾸기 · 기기 값 확인" in s1 and len(dev_writes(st)) == w0,
+    ok(LEFT in s0 and not q1 and not p1 and "저장 안 함 · 이전 접속의 끝나지 않은 작업: 보내던 중 닫힘: A1 CLEAN ↔ A3 LEAD 자리 바꾸기 · 기기 값 확인" in s1 and len(dev_writes(st)) == w0,
        "W43 keep l) closed on the 3rd key, reopened: the first 저장 stops with the note, the reopen sent nothing (%r %r %r)" % (s0[:80], q1, s1[:140]))
     ok("보내던 중 닫힘" in t and got and held(page) is None and page.locator("#frr #frr-left").count() == 0,
        "W43 keep l) 확인할 것 names it and 끝나지 않은 작업 지우기 clears it (%r %r)" % (t[:80], got))
@@ -25170,10 +25172,10 @@ def w50_guide(browser, kw):
     see = []
 
     def look():
-        see.append(g.evaluate("() => { const t = Array.from(%s.querySelectorAll('button, a, h2, h3, label, select, [role=switch], .hint, summary')).filter(e => e.getClientRects().length); return t.map(e => e.textContent + ' ' + (e.getAttribute('aria-label') || '')).join(' | '); }" % SH))
+        see.append(g.evaluate("() => { const t = Array.from(%s.querySelectorAll('button, a, select, [role=switch], input, summary, h2, h3, label')).filter(e => e.getClientRects().length); return t.map(e => /^(H2|H3|LABEL)$/.test(e.tagName) ? ['= ' + (e.firstChild ? e.firstChild.textContent : ''), ''] : [e.textContent, e.getAttribute('aria-label') || '']); }" % SH))
     g.wait_for_timeout(400)
     look()
-    play = see[0]
+    play = " | ".join(x for y in see[0] for x in y)
     rtab(g, "rig")
     look()
     rtab(g, "dev")
@@ -25219,10 +25221,12 @@ def w50_guide(browser, kw):
     g.wait_for_timeout(700)
     rtab(g, "rig")
     look()
-    see = re.sub(r"A[1-3](?= (?:다시 )?부르기)", "A3", " ".join(" | ".join(see).split()))
+    norm = lambda x: re.sub(r"A[1-3](?= (?:다시 )?부르기)", "A3", " ".join(x.split()))
+    ctl = [norm(x) for l in see for y in l for x in y if x.strip()]
+    hit = lambda w: any((w in ("모델", "Scene 배정") and c0 == "= " + w) if c0.startswith("= ") else re.search(r"(?<![\w])" + re.escape(w) + r"(?![\w])", c0) for c0 in ctl)
     # words in bold that are no control ('확인할 것' is drawn only while something is left: w46_ins, w49_stale): addresses, places, things typed, Safari's and iOS's own words
     SKIP = re.compile(r"headrushflexprime|즐겨찾기|홈 화면에 추가|웹 앱으로 열기|URL 열기|^가로$|^리모컨$|^연주$|^편집$|^기록$|TST-|Rig 전체|노브|리모컨 편집 탭|^지금$|켜짐/꺼짐|^확인할 것$")
-    miss = [w for w in dict.fromkeys(named) if not SKIP.search(w) and " ".join(w.split()) not in see and not all(x.strip() in see for x in re.split(r"[·|/]", w))]
+    miss = [w for w in dict.fromkeys(named) if not SKIP.search(w) and not hit(norm(w)) and not all(hit(norm(x)) for x in re.split(r"[·|/]", w))]
     ok(not miss, "W50 guide: every control the guide names is on the remote (missing %r)" % miss)
     ok("Rig 목록" in text["daily"] and "앞/뒤 Rig (길게 누름)" not in text["daily"] and "Rig 목록" in play, "W50 guide: the 연주 line is what the tab shows (%r)" % [x for x in text["daily"].split("\n") if x.startswith("연주:")])
     ok(not errs, "W50 guide page errors: %s" % errs[:3])
@@ -28030,6 +28034,86 @@ def w50_first(browser, kw):
     ok(not errs, "W50 first: page errors: %s" % errs[:3])
 
 
+def w50_turn(browser, kw):
+    """v0.31.0 final review: what the join of the general layout made. a) an account document or an import that holds only
+    check results and tutorial ticks (no `gen`, or gen '0') brings the owner's screens, also after a reload; a stranger's own
+    tick stays general after a reload b) a song only looked at in 내 장비 · 예시 does not take the shortcuts over from 범용
+    합주, where the first record is; one that holds the first record keeps them c) the virtual unit opens with 범용 합주 on a
+    phone without records, and no 'null' stands in its pedal line d) words of the first screens find their place."""
+    CHK = {"v": 3, "env": {}, "tut": {"F01": {"st": "done", "t": "2026-12-01 10:00:00"}}, "steps": {"F01.1": "done"},
+           "chk": {"H-16": {"st": "pass", "t": "2026-12-20 10:00:00"}}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {}, "perf": {}, "prac": {}, "ts": {"steps.F01.1": "2026-12-01 10:00:00"}}
+    ui = lambda p: p.evaluate("() => window.FLEXAPP.REC().ui")
+    pri = lambda p: p.evaluate("() => (document.querySelector('#view .btn.pri') || {}).textContent")
+    KEY = "flexrig.v3"
+    # a) the account document of the owner's other phone (v0.30.0 stores no gen)
+    for u in ({"song": "YOU", "rig": "YOU"}, {"song": "YOU", "gen": "0"}):
+        c, p = w50_phone(browser, kw, init=(MOCK % "null").replace("JSON.stringify({v: 3, env: {fw: '5.2.0'}, tut: {}, steps: {}, chk: {'H-01': {st: 'pass', ev: 'IMG_1', t: '2026-12-01 10:00'}}, diag: {}, lvl: {}, bpm: {}, ui: {}})", json.dumps(json.dumps(dict(CHK, ui=u)))))
+        p.wait_for_timeout(700)
+        go(p, "#home")
+        ok(ui(p).get("gen") == "0" and "리모컨 열기" in (pri(p) or ""), "W50 turn a) a document with check results only (%r): the owner's home (%r, %r)" % (u, ui(p), pri(p)))
+        c.close()
+    c, p = w50_phone(browser, kw, h="#diag--records")
+    p.evaluate("(t) => { document.getElementById('importbox').value = t; }", json.dumps({"app": "flexrig", "schema": "flexrig-records/3", "data": dict(CHK, ui={"song": "YOU"}, resetAt="", restoreAt="")}))
+    p.locator("[data-importtxt]").first.evaluate("e => e.click()")
+    p.wait_for_timeout(400)
+    m = p.evaluate("() => document.getElementById('importmsg').textContent")
+    p.reload()
+    p.wait_for_timeout(500)
+    ok("가져옴" in m and ui(p).get("gen") == "0", "W50 turn a) an import of check results only turns the layout, also after a reload (%r, %r)" % (m[:40], ui(p)))
+    c.close()
+    c, p = w50_phone(browser, kw, init=MOCK.replace("chk: {'H-01': {st: 'pass', ev: 'IMG_1', t: '2026-12-01 10:00'}}", "chk: {}").replace("env: {fw: '5.2.0'}", "env: {}") % "null")
+    p.wait_for_timeout(500)
+    go(p, "#learn--tut--F02")
+    p.locator("#view [data-tut='F02'][data-v='done']").click()
+    p.wait_for_timeout(1200)
+    doc = p.evaluate("() => window.__dbdocs['data/users/u1/flexrig'].json")
+    c.close()
+    c, p = w50_phone(browser, kw, rec=json.loads(doc), init=(MOCK % "null").replace("JSON.stringify({v: 3, env: {fw: '5.2.0'}, tut: {}, steps: {}, chk: {'H-01': {st: 'pass', ev: 'IMG_1', t: '2026-12-01 10:00'}}, diag: {}, lvl: {}, bpm: {}, ui: {}})", json.dumps(doc)))
+    p.wait_for_timeout(700)
+    ok(ui(p).get("gen") == "1", "W50 turn a) a stranger's own tutorial tick stays general after a reload with the account store (%r)" % ui(p))
+    c.close()
+    # b) look at Lemon, then the first record
+    LEVEL = "() => { const i = document.querySelector('#view [data-lvl]'); i.value = '-18'; i.dispatchEvent(new Event('change', { bubbles: true })); }"
+    for first, want in (("#rig--MASTER-D--level", "MASTER-D"), ("#rig--LEMON--level", "LEMON"), ("env", "MASTER-D")):
+        c, p = w50_phone(browser, kw)
+        go(p, "#rig--LEMON")
+        go(p, "#home")
+        if first == "env":
+            go(p, "#diag--env")
+            p.evaluate("() => { const e = document.getElementById('env-thr') || Array.from(document.querySelectorAll('#view select[id^=env-]')).find(x => /THR/.test(x.textContent)); const o = Array.from(e.options).find(x => /THR/.test(x.textContent)); e.value = o.value; e.dispatchEvent(new Event('change', { bubbles: true })); }")
+        else:
+            go(p, first)
+            p.evaluate(LEVEL)
+        p.wait_for_timeout(150)
+        go(p, "#tone")
+        a = p.evaluate("() => (Array.from(document.querySelectorAll('#view a[href*=\"--level\"]'))[0] || { getAttribute: () => null }).getAttribute('href')")
+        go(p, "#tab")
+        b = p.evaluate("() => (Array.from(document.querySelectorAll('#view a[href^=\"#play--\"]'))[0] || { getAttribute: () => null }).getAttribute('href')")
+        ok(ui(p).get("gen") == "0" and a == "#rig--%s--level" % want and b == "#play--" + want, "W50 turn b) Lemon looked at, first record on %s: the shortcuts are %s (%r, %r, %r)" % (first, want, a, b, ui(p)))
+        c.close()
+    # c) the virtual unit
+    c, p = w50_phone(browser, kw)
+    go(p, "#dev")
+    p.wait_for_timeout(300)
+    ok(ui(p).get("dvrig") in (None, "MASTER-D") and "Lemon" not in p.inner_text("#view"), "W50 turn c) a phone without records: the virtual unit opens with 범용 합주 (%r)" % ui(p))
+    go(p, "#dev--MASTER-D")
+    p.wait_for_timeout(300)
+    t = p.evaluate("() => document.getElementById('view').textContent")
+    ok("null" not in t and "페달 위치" in t, "W50 turn c) no 'null' in the pedal line (%r)" % re.findall(".{24}null.{12}", t)[:2])
+    # d) 찾기
+    for rec in (None, {"v": 3, "ui": {"song": "YOU"}, "bpm": {"YOU": 110}}):
+        if rec:
+            c.close()
+            c, p = w50_phone(browser, kw, rec=rec)
+        for q, want in (("레슨", "#learn"), ("빠른 설정", "#learn"), ("내 장비", "#diag--env"), ("예시", "#diag--env"), ("내 장비 · 예시", "#diag--env")):
+            go(p, "#find")
+            p.fill("#q", q)
+            p.wait_for_timeout(120)
+            h = p.evaluate("() => Array.from(document.querySelectorAll('#results li a')).slice(0, 2).map(a => a.getAttribute('href'))")
+            ok(h[:1] == [want] and (want == "#learn" or h[1:2] == ["#tab--set"]), "W50 turn d) 찾기 %s (%s) opens %s (%r)" % (q, "records" if rec else "no records", want, h))
+    c.close()
+
+
 def w50_store(browser, kw):
     """v0.31.0 (found in the review of v0.31.0, on v0.30.0 too): two open phones of one account whose only difference is in
     `ui` (the last song) answered each other's writes without an end (20 writes in 12 s). A record the other lacks is still
@@ -28076,6 +28160,20 @@ def w50_store(browser, kw):
     last = json.loads(pages[1].evaluate("() => window.__dbsets[window.__dbsets.length - 1][1].json"))
     ok("H-25" in last["chk"] and "H-27" in last["chk"], "W50 store b) a record the other phone lacked is written back (%r)" % sorted(last["chk"]))
     for c in ctxs:
+        c.close()
+    # c) final review: a measurement added beside an old one stands first on one phone and last on the other; the same entry
+    # twice on one phone: the lists hold the same measurements, so nobody answers
+    old = {"id": "m1aaaaaa", "t": "2026-12-01 10:00:00", "stage": "E01", "val": "-12", "note": "old"}
+    new = {"id": "m2bbbbbb", "t": "2026-12-22 10:00:00", "stage": "E01", "val": "-9", "note": "new"}
+    for what, own, other in (("another order", [new, old], [old, new]), ("the same entry twice", [new, new, old], [old, new])):
+        c, g = w50_phone(browser, kw, init=MOCK % "null")
+        g.wait_for_timeout(1500)
+        r = g.evaluate("(a) => { const r = window.FLEXAPP.REC(); r.diag.E01 = a; window.__n0 = window.__dbsets.length; return JSON.parse(JSON.stringify(r)); }", own)
+        r["diag"]["E01"] = other
+        g.evaluate("(a) => window.__push(a[0], { v: 3, app: 'flexrig', rev: 900, json: JSON.stringify(a[1]) })", [DOC, r])
+        g.wait_for_timeout(1500)
+        n = g.evaluate("() => window.__dbsets.length - window.__n0")
+        ok(n == 0, "W50 store c) %s: no answer (%d writes)" % (what, n))
         c.close()
 
 
@@ -28521,6 +28619,7 @@ def main():
             w49_first(browser, kw)
             w50_first(browser, kw)
             w50_mark(browser, kw)
+            w50_turn(browser, kw)
             w50_store(browser, kw)
             w42_find(browser, kw)
             w42_app(browser, kw)

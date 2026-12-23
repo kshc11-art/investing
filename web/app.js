@@ -248,6 +248,8 @@
     });
     if (cut) ['steps', 'env', 'bpm'].forEach(function (sec) { Object.keys(REC[sec]).forEach(function (k) { var t0 = REC.ts[sec + '.' + k]; if (t0 && t0 <= cut) delete REC[sec][k]; }); });
     if (JSON.stringify(REC) !== before) n = Math.max(1, countDiff(before));
+    // records of a phone that is not a general one (its own gen '0', or v0.30.0, which stores none): the rule of loadRec
+    if (general() && b.ui.gen !== '1' && ['chk', 'tut', 'steps'].some(function (k) { return Object.keys(b[k]).length && Object.keys(REC[k]).length; })) REC.ui.gen = '0';
     genRule();
     return n;
   }
@@ -286,7 +288,12 @@
   function genRule(here) {
     if (!general() || !ownRec()) return;
     REC.ui.gen = '0';
-    if (here) REC.ui.core = '1';
+    if (!here) return;
+    REC.ui.core = '1';
+    // a song only looked at (내 장비 · 예시) does not take the shortcuts over; one that holds this first record does
+    if (TABKEPT || ['lvl', 'bpm', 'perf'].some(function (k) { return Object.keys(REC[k]).some(function (x) { return isSong(x.split('|')[0]); }); })) return;
+    delete REC.ui.song;
+    if (isSong(REC.ui.rig)) delete REC.ui.rig;
   }
   function genSet() {
     if (REC.ui.gen === '1' || REC.ui.gen === '0') return;
@@ -345,6 +352,8 @@
     try {
       var o = cleanRec(JSON.parse(txt)).rec, m = JSON.parse(JSON.stringify(REC));
       delete o.ui; delete m.ui;
+      // a diag list: which measurements it holds (id), not their order: 기록 추가 puts one first, a merge puts it last
+      [o, m].forEach(function (r) { Object.keys(r.diag).forEach(function (k) { var h = {}; r.diag[k].forEach(function (x) { h[x.id || hid(x)] = 1; }); r.diag[k] = Object.keys(h).sort(); }); });
       return canon(o) === canon(m);
     } catch (e) { return false; }
   }
@@ -2995,7 +3004,7 @@
     DV.sets = [{ name: '합주 세트리스트', rigs: sl }, { name: '빈 칸 연습 (가상)', rigs: ['HYSTERIA', null, 'MASTER-D'].filter(function (id) { return id === null || DV.saved[id]; }) }];
     dvRestore();
     var last = [REC.ui.dvrig, REC.ui.rig].filter(function (id) { return id && DV.saved[id] && DV.rigs.indexOf(id) >= 0; })[0];
-    dvLoad(last || DV.rigs[0], true);
+    dvLoad(last || (coreOn() && DV.saved['MASTER-D'] ? 'MASTER-D' : DV.rigs[0]), true);
     var nmod = DV.rigs.filter(function (id) { return DV.saved[id] !== DV.orig[id]; }).length;
     if (nmod) tr('이 브라우저에 저장해 둔 가상 Rig ' + nmod + '개를 불러옴 (Rig 목록 > 내보내기·되돌리기)', 'c');
     // v0.25.1 (DV01): one line for each stored rig set aside, while no good stored copy of that id is in use
@@ -3970,7 +3979,7 @@
   function expReadout() {
     var ts = expT(), out = ts.map(function (t) {
       var b = byU(t.u), v = tval(t, DV.expPos), u = unitOf(t.unit), scale = !u && /0~100|눈금/.test(t.unit || '');
-      return (b ? b.name : '대상 미확인') + ' · ' + t.param + ' ' + fmtv(v.v, u) + (scale ? ' (0~100 눈금)' : '') + (tparam(t) ? '' : ' (페달 위치 파라미터)');
+      return (b ? b.name : '대상 미확인') + ' · ' + (t.param || '페달 위치') + ' ' + fmtv(v.v, u) + (scale ? ' (0~100 눈금)' : '') + (tparam(t) || !t.param ? '' : ' (페달 위치 파라미터)');
     });
     (DV.held || []).forEach(function (h) { out.push(h.name + ' · ' + h.param + ' ' + fmtv(h.v, unitOf(h.unit)) + ' · 페달 ' + h.side + ' 최대값 유지'); });
     return out.length ? out.join(' / ') : '할당 없음';
@@ -6015,7 +6024,7 @@
     // (or the line as typed: '연결 안 됨' is the name of a screen, its filler words with it)
     one: { ini: ['처음 설정', '처음설정', '초기 설정'], noc: ['연결 안 됨', '연결 안됨', '연결이 안 됨', '연결이 안 돼요'], upd: ['새 버전', '새버전', '버전 업데이트', '업데이트', 'update'], reh: ['합주'],
       // v0.31.0: the names of v0.30.0 (폰 리모컨, 표식, 기기 입력표) open what they name now
-      gde: ['리모컨 안내', '폰 리모컨', '리모컨 매뉴얼'], lft: ['끝나지 않은 작업', '끝나지 않은 작업 지우기', '표식', '표식 지우기', '이전 접속 표식'], ent: ['입력표', '기기 입력표', '한 화면 입력표'] },
+      gde: ['리모컨 안내', '폰 리모컨', '리모컨 매뉴얼'], lft: ['끝나지 않은 작업', '끝나지 않은 작업 지우기', '표식', '표식 지우기', '이전 접속 표식'], ent: ['입력표', '기기 입력표', '한 화면 입력표'], les: ['레슨', '빠른 설정'], mns: ['내 장비', '예시', '내 장비 예시'] },
     // v0.28.0 (GPT review v0.9.0 U9): each remote row opens its #remote screen (install, connection, swap, 하나 더 opened
     // the top of one long page); P-19 stays second on a connection
     rows: [
@@ -6029,11 +6038,12 @@
       [[['blk', 'dup', '!cpy']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 시험 기능 스위치를 켠 뒤', '#remote--dup']],
       [[['=gde']], ['리모컨 안내', '처음 설정 · 매일 쓰기 · 연결 안 됨 · 새 버전 받기 · 안전', '#remote']],
       [[['=ent']], ['입력표', '블록 · Scene · 값', '#send']],
+      [[['=les']], ['배우기', '레슨 · 빠른 설정', '#learn']],
       [[['rem', 'day', '!hw'], ['scr'], ['=lft']], ['리모컨 · 매일 쓰기', '열기 · 리모컨 네 탭 · Scene · 저장', '#remote--daily']],
       [[['rem', 'upd', '!hw'], ['=upd']], ['리모컨 · 새 버전 받기', 'Userscripts 업데이트 확인', '#remote--update']],
       [[['rem', 'saf', '!hw']], ['리모컨 · 안전', 'TST 복사본 · 쓰는 것 · 한계', '#remote--safety']],
-      [[['eqp', 'sta'], ['eqs']], ['기기 · 장비 상태', '펌웨어 · 스위치 설정 · THR-II · 연결 방식', '#diag--env']],
-      [[['stl'], ['=reh']], ['연습 · 합주 세트리스트', '곡 순서 · 연주 시작', '#tab--set']],
+      [[['eqp', 'sta'], ['eqs'], ['=mns']], ['기기 · 장비 상태', '펌웨어 · 스위치 설정 · THR-II · 연결 방식', '#diag--env']],
+      [[['stl'], ['=reh'], ['=mns']], ['연습 · 합주 세트리스트', '곡 순서 · 연주 시작', '#tab--set']],
       [[['siz']], ['홈 · 글자 크기', '글자 기본 ~ 최대 · 두 손가락 확대 허용', '#home--text']]
     ]
   };

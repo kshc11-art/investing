@@ -1591,9 +1591,9 @@
     var l = leftNow();
     if (!l || l.seen) return '';
     l.seen = true;
-    return '저장 안 함 · 이전 접속에서 남은 것: ' + l.note + ' · 기기에서 확인 · 이대로 저장하려면 저장 한 번 더';
+    return '저장 안 함 · 이전 접속의 끝나지 않은 작업: ' + l.note + ' · 기기에서 확인 · 이대로 저장하려면 저장 한 번 더';
   }
-  function leftKeep() { var l = leftNow(); return l ? ' · 이전 접속에서 남은 것을 이대로 저장: ' + l.note : ''; }
+  function leftKeep() { var l = leftNow(); return l ? ' · 이전 접속의 끝나지 않은 작업을 이대로 저장: ' + l.note : ''; }
   function leftHtml() {
     var l = leftNow();
     return (l ? '<div class="sec" id="frr-left"><h3>끝나지 않은 작업 <span>이전 접속</span></h3><p class="hint">' + esc(l.note) + '</p>' +
@@ -6513,7 +6513,7 @@
     // of the line under it only what a value came to, and why there is no knob, are drawn (보내는 중 would move the rows
     // under the finger twice a tap). Held sideways these and 보내는 중 stand between the name and the knob: one line still
     '@media (max-height:600px){.top{padding:6px 0 4px}.ev{margin:2px 0 4px;padding:2px}.ev button{min-height:44px}.cvio{margin-top:4px}section.now{gap:0 10px;margin:0 0 6px;padding:4px 12px}.nn{flex-flow:row wrap;align-items:center;gap:1px 8px}.now [data-gs] button{min-height:44px}' +
-    '.gp [data-gd],.gp [data-gf],.gp[data-wait]{display:none}.now output[data-on]{color:var(--sub)}}' +
+    '.gp [data-gd],.gp [data-gf],.gp[data-wait]{display:none}.now output[data-on]{color:var(--sub)}.now [data-gs] output{line-height:1.15}.now [data-gs] output::before{content:"Scene 음량";display:block;font-size:13px;font-weight:400;color:var(--sub)}}' +
     '@media (orientation:landscape) and (max-height:600px){section.now{grid-template-columns:fit-content(60%) minmax(0,1fr) auto}.gp{grid-column:2;grid-row:1;text-align:right;text-wrap:balance}.gp [data-gf]{display:inline}.now [data-gs]{grid-column:3;grid-row:1}}' +
     // and under 300 px wide a Scene name takes a line of its own (연주)
     '@media (max-width:299px){.pb span{overflow:visible;white-space:normal;overflow-wrap:anywhere}.plnow{flex-wrap:wrap}}' +
