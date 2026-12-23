@@ -23278,6 +23278,20 @@ def w50_rig(browser, kw):
         ok(s["ed"] == 0 and s["sw"] and s["sw"][1] == "false", "W50 rig T7 %d: off again after leaving (%r)" % (size["width"], s["sw"]))
         ok(page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), "W50 rig T7 %d: no sideways scroll" % size["width"])
         print("  W50 rig LEMON 구간 at %d: %d px, 고치기 off" % (size["width"], h0))
+        # an order edited on this phone adds its mark to the head row: the switch stays on the right of the title
+        go(page, "#rig--YOU--cue")
+        sec_edit(page, 0)
+        page.fill("#se-name", "고친 벌스")
+        page.locator("[data-secsave]").click()
+        page.wait_for_timeout(100)
+        b = page.evaluate("""() => { const h = document.querySelector('#view .sec-h'), t = h.querySelector('h3').getBoundingClientRect(), s = h.querySelector('[data-seced]').getBoundingClientRect(), m = h.querySelector('.badge');
+            return [m ? m.textContent : '', Math.round(s.right - h.getBoundingClientRect().right), s.top < t.bottom && s.bottom > t.top]; }""")
+        ok(b == ["이 휴대폰에서 고침", 0, True] and "고친 순서 저장: " in page.inner_text("#view"), "W50 rig T7 %d: an edited order, the switch beside the title (%r)" % (size["width"], b))
+        page.locator("[data-secreset]").click()
+        page.locator("[data-secreset]").click()
+        page.wait_for_timeout(80)
+        go(page, "#rig--LEMON--cue")
+        ok("고친 순서" not in page.inner_text("#view"), "W50 rig T7 %d: nothing about a stored order while nothing is edited" % size["width"])
 
     # ---------------------------------------------------------------- T4 a sub tab keeps its strip in sight
     TAB = """() => { const s = document.querySelector('#view .seg[aria-label="Rig 화면"]'), b = s.querySelector('[aria-pressed=true]'), h = document.querySelector('.hdr').getBoundingClientRect(), r = s.getBoundingClientRect(), q = b.getBoundingClientRect();
