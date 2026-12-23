@@ -28272,6 +28272,7 @@ def w51_offline(browser, kw):
     redirect page, web/index.html and the two alphaTab files; the network answers first and paints as it loads, the kept copy
     stands in when there is no answer in 4 s, no network, a 5xx or a 429. The last line of 홈 says ' · 저장된 화면' while the
     kept copy is shown and ' · 새 버전 받음' with 새로 고침 once a newer one is kept. A server of its own, never the web.
+    With OFFLINE = False in tools/build.py only the off form is checked (11).
     RED at 488f497: no worker, nothing opens without the server."""
     import importlib.util
     import time
@@ -28350,7 +28351,6 @@ def w51_offline(browser, kw):
     def base(v):
         return "매뉴얼 v%s · 기준 펌웨어 5.2.0" % v
 
-    # ---- 1 to 5: a first visit, then no server
     s = site()
     V0 = s.now
     c = phone(s)
@@ -28360,7 +28360,66 @@ def w51_offline(browser, kw):
         c.close()
         s.down()
         return
+    c.close()
+    ctxs.remove(c)
+
+    # ---- 11: turned off after it was on, in whatever form this tree is built (OFFLINE in tools/build.py)
+    spec = importlib.util.spec_from_file_location("flexbuild51", os.path.join(ROOT, "tools", "build.py"))
+    B = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(B)
+    built = getattr(B, "OFFLINE", True)
+
+    def form(s, on):
+        """the server gives sw.js and the page in this form"""
+        B.OFFLINE = on
+        t = B.sw_text([]) if hasattr(B, "sw_text") else ""
+        s.swap = {"sw.js": lambda b: t.encode("utf-8"), "web/index.html": lambda b: re.sub(rb'"offline":(true|false)', b'"offline":true' if on else b'"offline":false', b, count=1)}
+        return t
+
+    s = site()
+    c = phone(s)
+    form(s, True)
+    p = first(c, s)
+    r = [regs(p), keys(p)]
+    ok(r == [1, sorted(KEEP)], "W51 offline 11 turned on: one registration, the four files (%r)" % r)
     p.close()
+    off = form(s, False)
+    p = opened(c, s)[0]
+    till(lambda: regs(p) == 0 and not ev(p, "() => caches.keys()"))
+    p.wait_for_timeout(1500)
+    r = [regs(p), ev(p, "() => caches.keys()")]
+    ok("flexrig-" in off and r == [0, []], "W51 offline 11 OFFLINE = False: one opening later no registration, no cache (%r)" % r)
+    ok(line(p) == base(V0), "W51 offline 11 the line of 홈 as before (%r)" % line(p))
+    p.close()
+    s.log.clear()
+    p = opened(c, s)[0]
+    p.wait_for_timeout(500)
+    ok("sw.js" not in s.log and regs(p) == 0, "W51 offline 11 the next opening asks for no worker (%r)" % s.log)
+    p.close()
+    s.down()
+    p, d, st = opened(c, s)
+    ok(st is None, "W51 offline 11 no server: nothing opens, as in v0.31.0 (%r)" % st)
+    p.close()
+
+    if not built:
+        s = site()
+        c = phone(s)
+        p = opened(c, s)[0]
+        p.wait_for_timeout(800)
+        r = [regs(p), keys(p), "sw.js" in s.log, line(p) == base(V0), ev(p, "() => window.FLEXAPP.search('오프라인').filter(x => x.title === '오프라인').length")]
+        ok(r == [0, [], False, True, 0], "W51 offline OFFLINE = False: no worker, no cache, sw.js not asked for, 홈 and 찾기 as in v0.31.0 (%r)" % r)
+        ok(open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read() == off, "W51 offline OFFLINE = False: sw.js is there, in its off form")
+        ok(not errs, "W51 offline page errors: %s" % errs[:3])
+        print("  W51 offline SKIP: OFFLINE = False in tools/build.py, the checks of the on form are not run")
+        for c in ctxs:
+            c.close()
+        for s in sites:
+            s.down()
+        return
+
+    # ---- 1 to 5: a first visit, then no server
+    s = site()
+    c = phone(s)
     p = first(c, s)
     ok(keys(p) == sorted(KEEP), "W51 offline first visit keeps the four files (%r)" % keys(p))
     ok(line(p) == base(V0) and p.locator("[data-offnew]").count() == 0, "W51 offline first visit: the line of 홈 as before (%r)" % line(p))
@@ -28585,33 +28644,6 @@ def w51_offline(browser, kw):
     s.stall = 0
     p.reload()
     ok(line(p) == base(V0), "W51 offline 18 the line is back a moment later: the server's page (%r)" % line(p))
-    p.close()
-
-    # ---- 11: turned off
-    s = site()
-    c = phone(s)
-    first(c, s).close()
-    spec = importlib.util.spec_from_file_location("flexbuild51", os.path.join(ROOT, "tools", "build.py"))
-    B = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(B)
-    B.OFFLINE = False
-    off = B.sw_text([]) if hasattr(B, "sw_text") else ""
-    s.swap = {"sw.js": lambda b: off.encode("utf-8"), "web/index.html": lambda b: b.replace(b'"offline":true', b'"offline":false', 1)}
-    p = opened(c, s)[0]
-    till(lambda: regs(p) == 0 and not ev(p, "() => caches.keys()"))
-    p.wait_for_timeout(1500)
-    r = [regs(p), ev(p, "() => caches.keys()")]
-    ok("flexrig-" in off and r == [0, []], "W51 offline 11 OFFLINE = False: one opening later no registration, no cache (%r)" % r)
-    ok(line(p) == base(V0), "W51 offline 11 the line of 홈 as before (%r)" % line(p))
-    p.close()
-    s.log.clear()
-    p = opened(c, s)[0]
-    p.wait_for_timeout(500)
-    ok("sw.js" not in s.log and regs(p) == 0, "W51 offline 11 the next opening asks for no worker (%r)" % s.log)
-    p.close()
-    s.down()
-    p, d, st = opened(c, s)
-    ok(st is None, "W51 offline 11 no server: nothing opens, as in v0.31.0 (%r)" % st)
     p.close()
 
     # ---- 12: the Claude app and a frame
