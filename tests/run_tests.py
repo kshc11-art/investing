@@ -441,7 +441,7 @@ def t9():
     # v0.31.0: the marks a release is written with (counts and results filled in after the test run)
     left = []
     for p in sorted(glob.glob(os.path.join(ROOT, "*.md")) + glob.glob(os.path.join(ROOT, "data", "*.json")) + [os.path.join(ROOT, "web", "index.html")]):
-        left += ["%s %s" % (os.path.basename(p), m) for m in re.findall(r"@@[A-Z0-9]+@@", open(p, encoding="utf-8").read())]
+        left += ["%s %s" % (os.path.basename(p), m) for m in re.findall(r"@@\w+", open(p, encoding="utf-8").read())]
     record("T9", "no fill-in mark left in the documents or the page", not left, ", ".join(left[:5]) or "0")
 
 
