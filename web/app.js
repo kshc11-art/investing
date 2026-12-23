@@ -8543,7 +8543,8 @@
     var dx = name === 'tab' || name === 'play' || name !== pn ? 0 : (d > pd ? 18 : (d < pd ? -18 : 0));
     moRun($('#view'), dx ? { opacity: [0, 1], transform: ['translateX(' + dx + 'px)', 'translateX(0)'] } : { opacity: [0, 1] }, { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] });
   }
-  function redraw() { var y = window.scrollY || 0; route(); window.scrollTo(0, y); }
+  // v0.31.0: with the room segY() put below a short part, without it the page would move up by it
+  function redraw() { var y = window.scrollY || 0, m = view.style.minHeight; route(); view.style.minHeight = m; window.scrollTo(0, y); }
   function nav(h) {
     closeSheet();
     if (location.hash === h || (!location.hash && h === '#home')) route(); else location.hash = h;
@@ -8592,9 +8593,9 @@
     if (t.hasAttribute('data-secedit') && r) { secSheet(r, Number(t.getAttribute('data-secedit'))); return; }
     if (t.hasAttribute('data-seced')) { UI.secEd = !UI.secEd; redraw(); return; }
     if (t.hasAttribute('data-secadd') && r) { secSheet(r, -1); return; }
-    if (t.hasAttribute('data-secreset') && r) { if (UI.secResetArm) { delete REC.perf[r.id]; REC.ts['perf.' + r.id] = stamp(); UI.secResetArm = false; saveRec(); } else UI.secResetArm = true; route(); return; }
-    if (t.hasAttribute('data-scene') && r) { UI.scene[r.id] = t.getAttribute('data-scene'); route(); return; }
-    if (t.hasAttribute('data-bank') && r) { UI.bank[r.id] = t.getAttribute('data-bank'); route(); return; }
+    if (t.hasAttribute('data-secreset') && r) { if (UI.secResetArm) { delete REC.perf[r.id]; REC.ts['perf.' + r.id] = stamp(); UI.secResetArm = false; saveRec(); } else UI.secResetArm = true; redraw(); return; }
+    if (t.hasAttribute('data-scene') && r) { UI.scene[r.id] = t.getAttribute('data-scene'); redraw(); return; }
+    if (t.hasAttribute('data-bank') && r) { UI.bank[r.id] = t.getAttribute('data-bank'); redraw(); return; }
     if (t.hasAttribute('data-block') && r) { blockSheet(r, Number(t.getAttribute('data-block')), t.getAttribute('data-side')); return; }
     if (t.hasAttribute('data-step')) { var k = t.getAttribute('data-step'), v = t.getAttribute('data-v'); REC.steps[k] = REC.steps[k] === v ? undefined : v; if (!REC.steps[k]) delete REC.steps[k]; REC.ts['steps.' + k] = stamp(); saveRec(); redraw(); return; }
     if (t.hasAttribute('data-tut')) { var id = t.getAttribute('data-tut'), tv = t.getAttribute('data-v'); REC.tut[id] = Object.assign(REC.tut[id] || {}, { st: (REC.tut[id] || {}).st === tv ? undefined : tv, t: stamp() }); saveRec(); redraw(); return; }
@@ -8703,7 +8704,7 @@
     }
     if (t.hasAttribute('data-tutnote')) { var id = t.getAttribute('data-tutnote'); REC.tut[id] = Object.assign(REC.tut[id] || {}, { note: t.value, t: stamp() }); saveRec(); return; }
     if (t.hasAttribute('data-lvl')) { REC.lvl[t.getAttribute('data-lvl')] = { m: t.value === '' ? '' : Number(t.value), t: stamp() }; saveRec(); lvlDraw(t); return; }
-    if (t.hasAttribute('data-diff') && r) { if (t.id === 'dA') UI.diffA[r.id] = t.value; else UI.diffB[r.id] = t.value; route(); return; }
+    if (t.hasAttribute('data-diff') && r) { if (t.id === 'dA') UI.diffA[r.id] = t.value; else UI.diffB[r.id] = t.value; redraw(); return; }
     if (t.id === 'importfile' && t.files && t.files[0]) {
       var fr = new FileReader();
       fr.onload = function () { importMsg(fr.result); };
