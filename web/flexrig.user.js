@@ -3831,8 +3831,8 @@
   // (v0.32.0: after a press of 멈춤 the line stays on 멈추는 중 until the run stops, or its last write is out)
   function mvSay(m) { if (S.halt && !S.jobEnd) return; status(m.ing + ' · ' + m.step); going(m.ing, m.step); }
   // the rig on the screen is still the move's (name and id) and the remote was not closed since the move started.
-  // v0.32.0: and 멈춤 was not pressed while the move has a write left (m.over: none; m.pair: the first of two Scene keys
-  // that belong together is out, dupRun). Asked again right before each write
+  // v0.32.0: and 멈춤 was not pressed while the move has a write left (m.over: none; m.pair: the first of two writes that
+  // belong together is out, dupRun). Asked again right before each write
   function mvPin(m) {
     var x;
     if (S.off !== m.off) throw mvErr('closed');
@@ -6155,6 +6155,8 @@
       mvSay(m);
       return mvChain(m, op);
     }).then(function () {
+      // v0.32.0: the copy is in, and it may sound until it is off: 멈춤 waits for that too
+      m.pair = true;
       m.step = '다시 읽기';
       mvSay(m);
       return load().then(function (ok) { if (!ok) throw mvErr('read'); mvPin(m); });
@@ -6192,6 +6194,7 @@
       return dpChk(m, cp.path, function (v) { return v && typeof v === 'object' && v.On === false ? '' : '새 블록이 꺼지지 않음 (읽음 ' + (v && typeof v === 'object' && v.On === true ? '켜짐' : '값 없음') + ')'; });
     }).then(function () {
       m.off1 = true;
+      m.pair = false;
       m.step = typ + ' 값 복사';
       mvSay(m);
       m.v0 = keys.length > 0;
@@ -6629,7 +6632,7 @@
   // of the title row, as high as its line, with 44 px to tap (::after: 6 px over it, the rest under it, where no button is)
   CSS += '#frr:not([data-tab=edit]) .acts>[data-a=halt]{display:block}' +
     '.td{position:relative;flex:none;align-self:flex-start;height:26px;min-height:0;padding:0 8px;line-height:26px;box-shadow:none}.td::after{content:"";position:absolute;top:-6px;right:0;left:0;height:44px}' +
-    '#frr[data-tab=edit] .td{display:none}#frr-todo h3:focus{outline:none}' +
+    '#frr[data-tab=edit] .td{display:none}#frr-todo{margin-bottom:10px}#frr-todo h3:focus{outline:none}' +
     '@media (max-width:350px){.td{height:24px;line-height:24px}}' +
     '@media (orientation:landscape) and (max-height:500px){.td{order:1;margin-left:auto}.nt{order:2}}';
   // ---- [CSS v0.32.0] end

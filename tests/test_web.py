@@ -11331,7 +11331,7 @@ def w51_halt(browser, kw):
     stopped one does, with 멈춤 누름: 이어서 sends the keys left, 처음대로 and 다시 넣기 give what was there before c) once
     the last write is out the button is off: the line and the requests of a run left alone; pressed right before it, that
     one is left d) 사이에 넣기 is one run until the new block is in: stopped before it, the slot made is kept with 빈 칸에
-    다시 넣기 e) 하나 더: the new block on and the original off in one Scene are one step f) pressed before the first write
+    다시 넣기 e) 하나 더: the new block in and off, and the new block on and the original off in one Scene, are one step each f) pressed before the first write
     nothing went out and nothing is kept; a single write has no 멈춤; after a run 다시 읽기 waits 400 ms g) a stopped 복사 is
     there after the page is opened again."""
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
@@ -11414,7 +11414,7 @@ def w51_halt(browser, kw):
         elif run == "ins":
             ok("자리 만들기 멈춤" in line and "옮기기 멈춤" in txt(page, "#frr-todo") and page.locator("#frr-todo [data-a='mvundo']").count() == 1, "W51 halt b) ins: a stopped move with 다시 넣기 (%r)" % line[:160])
         else:
-            ok("하나 더 멈춤: 새 블록 끔 확인 · 멈춤 누름" in line and "9번 칸의 새 블록: 켜짐일 수 있음, 값 복사 안 함" in line, "W51 halt b) dup: the step and what is left (%r)" % line[:200])
+            ok("하나 더 멈춤: Graphic EQ 값 복사" in line and "멈춤 누름" in line and "9번 칸의 새 블록: 꺼짐, 값" in line, "W51 halt b) dup: the step and what is left (%r)" % line[:200])
             s, l2 = save(page, st)
             ok(not s and "저장 안 함" in l2, "W51 halt b) dup: the first 저장 stops (%r, %r)" % (s, l2[:120]))
         ok(not errs, "W51 halt b) %s page errors: %s" % (run, errs[:3]))
@@ -11495,6 +11495,13 @@ def w51_halt(browser, kw):
     ok(k and all(x.startswith("멈추는 중") for x in h["ln"][k[0]:k[-1] + 1]) and st["fs"]["props"]["Scene3_7_Mode"] == 2, "W51 halt e) 방금 stays on 멈추는 중 until then (%r)" % h["ln"][-6:])
     ok(cut(line) == full["dup"]["line"] and save(page, st)[0] == ["saveRig"], "W51 halt e) nothing was left to stop: the line of a whole run, 저장 goes out (%r)" % line[:160])
     ok(not errs, "W51 halt e) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # the same for the block put in and its On turned off: the copy never stays on by a press of 멈춤
+    ctx, page, errs, st, got, al, line = w51_run(browser, kw, "dup", "m === 'PUT' && e === 'ans' && p === 1")
+    seen.append(line)
+    ok(puts(al) == ['Chain={"ModuleType9":8}', 'Graphic_EQ_2={"On":false}'] and st["objs"]["Graphic_EQ_2"]["props"]["On"] is False and "멈춤 누름 · 9번 칸의 새 블록: 꺼짐, 값" in line,
+       "W51 halt e) pressed as the new block goes in: it is turned off first (%r, %r)" % (puts(al), line[:160]))
     ctx.close()
 
     # ================================================================ f) before the first write, a single write, after a run
@@ -19973,9 +19980,10 @@ def w41_fix(browser, kw):
     until(page, lambda: hold)
     page.wait_for_timeout(100)
     prog = lastl(page)
-    dis = page.locator("#frr [data-a='reload']").is_disabled()
+    # v0.32.0 (plan v0.32.0 item 2): 멈춤 stands where 다시 읽기 was while a long run is on the way
+    dis = page.locator("#frr [data-a='reload']").count() == 0 and page.locator("#frr .acts [data-a='halt']").inner_text() == "멈춤"
     ok(page.locator("#frr-sh").is_visible() and "보내는 중 2/5" in prog and dis,
-       "W41 fix while a copy sends from the scene sheet: the bottom bar says '보내는 중 2/5', 다시 읽기 is off (%r, %r)" % (prog, dis))
+       "W41 fix while a copy sends from the scene sheet: the bottom bar says '보내는 중 2/5', no 다시 읽기, 멈춤 in its place (%r, %r)" % (prog, dis))
     st["asked"] = []
     st["answers"] = [False]
     rmenu(page, "close")
@@ -20209,7 +20217,8 @@ def w45_menu(browser, kw):
         rtab(page, k)
         page.wait_for_timeout(100)
         hd.append(page.evaluate("""() => { const r = %s, h = r.querySelector('header.top'), ch = r.getElementById('frr-chip');
-          return [r.getElementById('frr').getAttribute('data-tab'), h.querySelectorAll('button, a, [data-a]').length, h.querySelector('.rl1').innerText.trim(),
+          // (v0.32.0: the chip 확인할 것 n is there only while something is left)
+          return [r.getElementById('frr').getAttribute('data-tab'), Array.from(h.querySelectorAll('button, a, [data-a]')).filter(b => b.getClientRects().length).length, h.querySelector('.rl1').innerText.trim(),
             ch.hidden ? '' : ch.innerText.trim()]; }""" % SH))
     page.wait_for_timeout(400)
     ok(page.locator("#frr [data-a='menu']").count() == 0 and [x[0] for x in hd] == ["play", "rig", "dev", "edit"]
