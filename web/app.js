@@ -4408,9 +4408,9 @@
     if (tab === 'labs') return head + labsPage(sub || 'eq');
     if (tab === 'conn') {
       connSeen();
-      var unit = '<div class="devwrap mini">' + viewSwitch() + hwPanel() + '</div>', C = connPage();
       // v0.31.0: 배우기 of a phone without records leads here for the connectors (nextCue), so the port map comes before the unit
-      return head + (general() ? C[0] + unit + C[1] : unit + C[0] + C[1]);
+      var gen = general(), unit = '<div class="devwrap mini"' + (gen ? ' style="margin-top:10px"' : '') + '>' + viewSwitch() + hwPanel() + '</div>', C = connPage();
+      return head + (gen ? C[0] + unit + C[1] : unit + C[0] + C[1]);
     }
     return head + '<div id="dvcoach">' + coachHtml() + '</div><div class="devwrap"><div class="dvmain">' + viewSwitch() + hwPanel() + '</div><div class="dvside"><div id="dvstate">' + stateStrip() + '</div>' +
       '<div class="card" id="dvctx">' + ctxHtml() + '</div>' +
