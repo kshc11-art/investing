@@ -17966,7 +17966,8 @@ def w41_fix(browser, kw):
        "W41 fix batch: a chain changed by the last key is caught before the read-back (%r)" % line)
     ctx.close()
 
-    # a newer read of the screen (the page shown again) while key 2 is on the way: no key after it
+    # a newer read of the screen while key 2 is on the way: no key after it. v0.30.0: by the remote shown again (the page
+    # shown again waits for the end of such a run, W49 stale b)
     st = dev_you(**five)
     hold = []
 
@@ -17981,7 +17982,7 @@ def w41_fix(browser, kw):
     st["hold"] = True
     page.locator("#frr [data-cell='4:7']").click()
     until(page, lambda: hold)
-    page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+    page.evaluate("() => { window.__flexrigRemote.show(); }")
     page.wait_for_timeout(400)
     st["hold"] = False
     for r in hold:
