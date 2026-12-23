@@ -27242,6 +27242,7 @@ def w50_first(browser, kw):
     new += cue()
     p.locator("#view .cue a").click()
     p.wait_for_timeout(120)
+    ok(p.evaluate("() => location.hash") == "#dev--conn", "W50 first e) the step opens 연결")
     F2 = [t for t in first if t["id"] == "F02"][0]
     ok(cue()[1:2] + cue()[3:] == [F2["title"], "#learn--tut--F02"], "W50 first e) 연결 seen: the next is F02 (%r)" % cue())
     p.reload()
@@ -27255,6 +27256,33 @@ def w50_first(browser, kw):
     go(p, "#learn--first")
     o = p.evaluate(W50_OUT)
     ok(o[0] == "h 레슨" and o[1:10] == STRIP and [x.split(" -> ")[1] for x in o if " -> " in x] == ["#learn--tut--" + t["id"] for t in first[1:8]] and o[-1].startswith("+ " + MINE), "W50 first e) gen #learn--first: the strip, the seven, the fold (%r)" % o)
+    c.close()
+
+    # what that step shows first is the connectors it names: the ports stand before the virtual unit, and the page names no
+    # connection of one person's gear. A phone with records keeps its page (the unit, the ports, the eight parts of the chain)
+    PORT = """() => { const q = s => document.querySelector('#view ' + s), bar = document.querySelector('nav.tabs').getBoundingClientRect().top || innerHeight, top = document.querySelector('.hdr').getBoundingClientRect().bottom,
+        h = Array.from(document.querySelectorAll('#view h3')).filter(x => /^포트 지도/.test(x.textContent.trim()))[0], u = q('.devwrap'),
+        seen = e => { const r = e.getBoundingClientRect(); return r.top >= top - 1 && r.bottom <= bar + 1; };
+        return { y: scrollY, h: seen(h), ports: Array.from(document.querySelectorAll('#view .port')).filter(seen).map(b => b.textContent.trim()), on: q('.port.on').textContent.trim(), first: !!(h.compareDocumentPosition(u) & 4),
+          note: Array.from(document.querySelectorAll('#view .ports + dl dd')).pop().textContent.trim(), chain: document.querySelectorAll('#view .chainx li').length, wide: document.documentElement.scrollWidth <= innerWidth }; }"""
+    for vp in ((390, 844), (320, 568), (844, 390)):
+        c, p = w50_phone(browser, kw, vp, h="#learn", errs=errs)
+        p.locator("#view .cue a").click()
+        p.wait_for_timeout(400)
+        o = p.evaluate(PORT)
+        ok(o["y"] == 0 and o["h"] and o["first"] and o["wide"] and {"Outputs L/Mono · R", "Phones"} <= set(o["ports"]) and len(o["ports"]) == (11 if vp[1] == 844 else len(o["ports"])), "W50 first e) %d x %d: 연결 opens on the ports (%r)" % (vp + (o,)))
+        ps = []
+        for i in range(p.locator("#view .port").count()):
+            p.locator("#view .port").nth(i).click()
+            p.wait_for_timeout(30)
+            ps.append(p.evaluate(PORT)["note"])
+        t = p.inner_text("#view")
+        ok(o["on"] == "Phones" and len(ps) == 11 and not [x for x in ps + [t] if re.search(r"방식 [ABC]|THR|이 프로젝트|F01", x)], "W50 first e) %d x %d: no connection of one person's gear on the page (%r, %r)" % (vp + (o["note"], re.findall(r".*(?:방식 [ABC]|THR).*", t))))
+        new += [o["note"], txt(p, "#view .chainx + p") or ""]
+        c.close()
+    c, p = w50_phone(browser, kw, rec=W50_REC, h="#dev--conn", errs=errs)
+    o = p.evaluate(PORT)
+    ok(not o["first"] and o["note"] == "이 프로젝트 방식 A: Phones → THR-II AUX (F01). MAIN 노브가 음량" and o["chain"] == 8, "W50 first e) own #dev--conn: as before (%r)" % o)
     c.close()
 
     # ---- f) #tab--set, the 6번 현 screen, the empty 탭 연습

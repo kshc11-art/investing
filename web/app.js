@@ -4234,8 +4234,10 @@
     ['usb', 'USB-B', '뒤', '입출력', 'USB-B 케이블 (컴퓨터·아이폰 USB-C)', '오디오 인터페이스 + Rig·프리셋·셋리스트·루프 가져오기/내보내기. USB Audio를 쓰면 잔향 이어짐이 안 됨'],
     ['pw', 'Power', '뒤', '입력', '전용 어댑터', '뒤 통풍구를 막지 말 것']
   ];
+  // [the port map, the signal trace]. v0.31.0: a phone without records reads neither this project's connection (방식 A) nor the
+  // two THR-II parts of the trace
   function connPage() {
-    var p = DV.ui.port || 'ph', P = PORTS.filter(function (x) { return x[0] === p; })[0], c = DV.conn;
+    var gen = general(), p = DV.ui.port || 'ph', P = PORTS.filter(function (x) { return x[0] === p; })[0], c = DV.conn;
     var cur = DV.cur, ol = outLevel();
     var nodes = [
       ['기타 볼륨', c.gv > 0, '기타 볼륨 노브 0', 'gv'],
@@ -4247,16 +4249,17 @@
       ['Phones → THR AUX 케이블', c.aux, '3.5 mm 케이블 확인 (한쪽만 들리면 TRS인지)', 'aux'],
       ['THR-II AUDIO 노브', c.thr > 0, 'THR AUDIO 노브 0 (AUX 음량 = AUDIO 노브)', 'thr']
     ];
+    if (gen) nodes = nodes.slice(0, 6);
     var stop = -1;
     nodes.forEach(function (n, i) { if (stop < 0 && !n[1]) stop = i; });
-    return '<div class="card"><h3>포트 지도 ' + evTag('o', 'S01 3.2') + '</h3><div class="ports">' + PORTS.map(function (x) { return '<button type="button" class="port' + (x[0] === p ? ' on' : '') + '" data-dv="port" data-a="' + x[0] + '"><i class="' + (x[3] === '출력' ? 'o' : x[3] === '입력' ? 'i' : 'io') + '"></i>' + esc(x[1]) + '</button>'; }).join('') + '</div>' +
-      '<dl class="kv"><dt>방향</dt><dd>' + esc(P[3]) + ' (' + esc(P[2]) + '판)</dd><dt>케이블</dt><dd>' + esc(P[4]) + '</dd><dt>주의</dt><dd>' + esc(P[5]) + '</dd></dl></div>' +
+    return ['<div class="card"><h3>포트 지도 ' + evTag('o', 'S01 3.2') + '</h3><div class="ports">' + PORTS.map(function (x) { return '<button type="button" class="port' + (x[0] === p ? ' on' : '') + '" data-dv="port" data-a="' + x[0] + '"><i class="' + (x[3] === '출력' ? 'o' : x[3] === '입력' ? 'i' : 'io') + '"></i>' + esc(x[1]) + '</button>'; }).join('') + '</div>' +
+      '<dl class="kv"><dt>방향</dt><dd>' + esc(P[3]) + ' (' + esc(P[2]) + '판)</dd><dt>케이블</dt><dd>' + esc(P[4]) + '</dd><dt>주의</dt><dd>' + esc(gen && p === 'ph' ? 'MAIN 노브가 음량' : P[5]) + '</dd></dl></div>',
       '<div class="card"><h3>신호 끊김 추적 ' + evTag('c') + '</h3><p class="small mut">기타 → 스피커 순서 · 첫 빨간 칸 = 점검 지점 · Rig 값은 위 가상 기기 상태 사용</p>' +
       '<ol class="chainx">' + nodes.map(function (n, i) {
         var st = stop < 0 || i < stop ? 'ok' : (i === stop ? 'stop' : 'after');
         var ctl = n[3] === 'gv' ? '<input type="range" min="0" max="10" step="0.5" value="' + c.gv + '" data-conn="gv" aria-label="기타 볼륨">' : (n[3] === 'thr' ? '<input type="range" min="0" max="10" step="0.5" value="' + c.thr + '" data-conn="thr" aria-label="THR AUDIO">' : (n[3] ? sb('conntog', c[n[3]] ? '연결됨' : '빠짐', { a: n[3], on: c[n[3]] }) : ''));
         return '<li class="' + st + '"><b>' + esc(n[0]) + '</b>' + ctl + (i === stop ? '<span class="why">' + esc(n[2]) + '</span>' : '') + '</li>';
-      }).join('') + '</ol>' + (stop < 0 ? '<p class="small">신호 정상 · 그래도 무음이면 THR 전원·AUX 모드 → 04 문서 E01~</p>' : '') + '</div>';
+      }).join('') + '</ol>' + (stop < 0 ? '<p class="small">신호 정상 · 그래도 무음이면 ' + (gen ? '<a href="' + H('diag', 'troubles') + '">증상별</a>' : 'THR 전원·AUX 모드 → 04 문서 E01~') + '</p>' : '') + '</div>'];
   }
 
   // ------------------------------------------------ guided practice (실습): each step checks the device state
@@ -4403,8 +4406,12 @@
       '<div class="seg" role="group" aria-label="가상 기기 화면"><a class="btn devexit" href="#home">홈</a>' + DEVTABS.map(function (t) { return '<button type="button" data-go="' + (t[0] ? H('dev', t[0]) : '#dev') + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     if (tab === 'tasks') return head + tasksPage();
     if (tab === 'labs') return head + labsPage(sub || 'eq');
-    if (tab === 'conn') connSeen();
-    if (tab === 'conn') return head + '<div class="devwrap mini">' + viewSwitch() + hwPanel() + '</div>' + connPage();
+    if (tab === 'conn') {
+      connSeen();
+      var unit = '<div class="devwrap mini">' + viewSwitch() + hwPanel() + '</div>', C = connPage();
+      // v0.31.0: 배우기 of a phone without records leads here for the connectors (nextCue), so the port map comes before the unit
+      return head + (general() ? C[0] + unit + C[1] : unit + C[0] + C[1]);
+    }
     return head + '<div id="dvcoach">' + coachHtml() + '</div><div class="devwrap"><div class="dvmain">' + viewSwitch() + hwPanel() + '</div><div class="dvside"><div id="dvstate">' + stateStrip() + '</div>' +
       '<div class="card" id="dvctx">' + ctxHtml() + '</div>' +
       '<div class="card"><h3>풋스위치 기록</h3><div id="dvfstl">' + fsTimeline() + '</div></div>' +
