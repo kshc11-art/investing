@@ -1405,7 +1405,7 @@
     var p = cpPend();
     if (!p || p.seen) return '';
     p.seen = true;
-    return '저장 안 함 · 멈춘 ' + p.words + ' · ' + swKeys(cpLeft(p)) + ' · 편집 탭 확인할 것의 이어서·지금대로 · 이대로 저장하려면 저장 한 번 더';
+    return '저장 안 함 · 멈춘 ' + p.words + ' · 남은 키 ' + cpLeft(p).length + '개 · 이대로 저장하려면 저장 한 번 더 · 이어서·지금대로: 편집 탭 확인할 것';
   }
   function cpHeld() {
     var p = cpPend();
@@ -1425,7 +1425,7 @@
     return '<div class="sec" data-cpp><h3>' + (p.copy ? '복사 멈춤' : '멈춤') + ' <span>' + esc(p.abs) + '</span></h3><p class="hint">' + esc(swKeys(cpLeft(p))) + '</p>' +
       (moved ? '<p class="hint">칸의 블록이 바뀜 · 이어서는 안 보냄 · 지금대로</p>' : '') + '<div class="slots">' +
       '<button type="button" data-a="cpgo" data-can="edit"' + d + '>이어서</button><button type="button" data-a="cpkeep" data-can="edit"' + d + '>지금대로</button></div>' +
-      '<p class="hint">이어서: 남은 키를 보내 마침 · 지금대로: 기기 값을 두고 이 표시를 지움</p></div>';
+      '<p class="hint">이어서: 남은 키를 보냄 · 지금대로: 이 표시만 지움</p></div>';
   }
 
   // ------------------------------------------------------------ what was unresolved survives closing the page (v0.25.2, GPT review v0.6.0 R3)
@@ -2183,11 +2183,12 @@
   // v0.30.0 (plan v0.30.0 P2 1) −/+, an on/off button and a dial's turn count from the value on the screen, and the unit's
   // own knob, a footswitch or a Scene may have changed it since. preRead(k), called right before such a value is sent:
   // when the block was read more than GATE_MS ago the block is read first (one GET for all keys pressed meanwhile), the
-  // value waits in its queue entry (o.timer -1, as Scene 음량 holds one: pump does not send it, 저장 and 닫기 see it). The
-  // key read as the screen had it (near): the value goes out; read different: it does not, the rows take what was read,
-  // the line says the unit's value and the next press counts from there. No answer: nothing is sent and writing stops, as
-  // after a rig read that failed (gate). A typed number, a choice and the slider carry the whole value: not read first;
-  // nor a key whose own value waits, is on the way or went out less than GATE_MS ago.
+  // value waits in its queue entry (o.timer -2: pump does not send it, 저장 and 닫기 see it; -1 is Scene 음량's own hold, and
+  // a tap there on the same key takes the value over with its own reads). The key read as the screen had it (near): the
+  // value goes out; read different: it does not, the rows take what was read, the line says the unit's value and the next
+  // press counts from there. No answer: nothing is sent and writing stops, as after a rig read that failed (gate). A
+  // typed number, a choice and the slider carry the whole value: not read first; nor a key whose own value waits, is on
+  // the way or went out less than GATE_MS ago.
   // PRE: the read on the way { s, ld, was: { key: the value on the screen before the press }, typ: the block's model then }
   // or null; an entry waits for the read it names (o.pre)
   var PRE = null;
@@ -2205,7 +2206,7 @@
     if (o && !o.busy && !o.timer && o.next === null && o.sent !== c.v[k]) o.sent = null;
     if (!preOld(c, k)) return;
     if (!S.q[id]) S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0, drag: false, rig: null, ld: 0, gating: false, gone: false, n: 0, path: c.s.path };
-    S.q[id].timer = -1;
+    S.q[id].timer = -2;
     if (PRE && PRE.s.path === c.s.path && PRE.ld === S.ld) { PRE.was[k] = c.v[k]; S.q[id].pre = PRE; return; }
     p = PRE = { s: c.s, ld: S.ld, was: {}, typ: c.v.Type };
     p.was[k] = c.v[k];
@@ -2224,7 +2225,7 @@
   // the value of key k held for the read p is not sent; its row shows v, a finger still on its dial sends nothing more
   function preDrop(p, k, v) {
     var o = S.q[p.s.path + '|' + k], d = KN.drag;
-    if (!o || o.timer !== -1 || o.pre !== p) return false;
+    if (!o || o.timer !== -2 || o.pre !== p) return false;
     o.timer = 0;
     o.next = null;
     o.sent = null;
@@ -2242,7 +2243,7 @@
     for (k in p.was) {
       if (!own.call(p.was, k)) continue;
       o = S.q[p.s.path + '|' + k];
-      if (!o || o.timer !== -1 || o.pre !== p) continue;
+      if (!o || o.timer !== -2 || o.pre !== p) continue;
       m = metaOf(p.s, k);
       if (ok && !typ && own.call(r, k) && near(m, p.was[k], r[k])) { o.timer = 0; pump(p.s, k, o); }
       else if (preDrop(p, k, ok && own.call(r, k) ? r[k] : p.was[k])) l.push(typ ? '' : (k === 'On' ? '' : k + ' ') + (ok && own.call(r, k) ? '기기 값이 ' + toWord(shown(m, r[k])) + ' 바뀌어 있음' : '값을 못 읽음'));
