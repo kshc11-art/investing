@@ -10973,9 +10973,9 @@ def w49_stale(browser, kw):
     ok("남은 키 2개" in line and "이어서 또는 지금대로" in line and "확인할 것" not in line and acts(page) == ["cpgo:이어서", "cpkeep:지금대로"], "W49 stale c) stopped from a Scene 창 that shows the box: the line names the two buttons (%r)" % line)
     ok(not errs, "W49 stale c) where page errors: %s" % errs[:3])
     ctx.close()
-    # the FootSwitch not read (the other reads worked): how many keys are left is not known and no number is said; 이어서
-    # waits for a read, 지금대로 works; on the page opened again too
-    offs = lambda page: page.evaluate("() => Array.from(%s.querySelectorAll('#frr-todo [data-cpp] button')).map(b => b.disabled)" % SH)
+    # the FootSwitch not read (the other reads worked): how many keys are left is not known and no number is said; no
+    # 이어서 before a read, 지금대로 works; on the page opened again too
+    both = ["cpgo:이어서", "cpkeep:지금대로"]
     st = dev_you()
     ctx, page, errs = opened(st)
     copy31(page, st, 3)
@@ -10988,26 +10988,26 @@ def w49_stale(browser, kw):
             ctx, page, errs2 = opened(st, ctx)
         page.wait_for_timeout(500)
         until(page, lambda: not busy(page))
-        t, d = boxt(page, "#frr-todo"), offs(page)
+        t, d = boxt(page, "#frr-todo"), acts(page, "#frr-todo")
         q1, p1, s1, r1 = press(page, st)
         st["answers"] = [False]
         q2, p2, s2, r2 = press(page, st)
         seen += [t] + q2
-        ok("남은 키 확인 못 함 · 다시 읽기" in t and "남은 키 15개" not in t and d == [True, False], "W49 stale c) the FootSwitch not read, %s: no number in the box, 이어서 off, 지금대로 on (%r, %r)" % (what, t, d))
+        ok("남은 키 확인 못 함 · 다시 읽기" in t and "남은 키 15개" not in t and d == both[1:], "W49 stale c) the FootSwitch not read, %s: no number in the box, 지금대로 and no 이어서 (%r, %r)" % (what, t, d))
         ok(not q1 and not p1 and r1 == 0 and "멈춘 A3 LEAD → A1 CLEAN 복사 · 남은 키 확인 못 함 · 다시 읽기, 또는 이대로 저장하려면 저장 한 번 더" in s1 and len(q2) == 1 and "멈춘 복사를 이대로 저장: A3 → A1 (남은 키 확인 못 함)" in q2[0] and not p2,
            "W49 stale c) the FootSwitch not read, %s: 저장 says the same, no number (%r, %r, %r)" % (what, s1[:200], q2, p2))
     st["fail_get"] = None
     v, st["fs"]["props"]["Scene2_5_Mode"] = st["fs"]["props"]["Scene2_5_Mode"], 7
     page.locator("#frr [data-a='reload']").first.click()
     page.wait_for_timeout(500)
-    t, d = boxt(page, "#frr-todo"), offs(page)
+    t, d = boxt(page, "#frr-todo"), acts(page, "#frr-todo")
     seen.append(t)
-    ok("남은 키 3개" in t and "이어서는 안 보냄 · 상태 값 형식이 다름" in t and d == [True, False], "W49 stale c) a state value of another shape on the unit (the Scenes read only): 이어서 off and why (%r, %r)" % (t, d))
+    ok("남은 키 3개" in t and "이어서 없음 · 상태 값 형식이 다름" in t and d == both[1:], "W49 stale c) a state value of another shape on the unit (the Scenes read only): no 이어서 and why (%r, %r)" % (t, d))
     st["fs"]["props"]["Scene2_5_Mode"] = v
     page.locator("#frr [data-a='reload']").first.click()
     page.wait_for_timeout(500)
-    t, d = boxt(page, "#frr-todo"), offs(page)
-    ok("남은 키 3개" in t and "이어서는 안 보냄" not in t and d == [False, False], "W49 stale c) the FootSwitch read again: three left, 이어서 on (%r, %r)" % (t[:80], d))
+    t, d = boxt(page, "#frr-todo"), acts(page, "#frr-todo")
+    ok("남은 키 3개" in t and "이어서 없음" not in t and d == both, "W49 stale c) the FootSwitch read again: three left, 이어서 on (%r, %r)" % (t[:80], d))
     ok(not errs and not errs2, "W49 stale c) FootSwitch not read page errors: %s" % (errs + errs2)[:3])
     ctx.close()
 

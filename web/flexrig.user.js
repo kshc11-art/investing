@@ -1425,16 +1425,17 @@
     return true;
   }
   function cpBox() {
-    var p = cpPend(), moved = false, d = S.busy ? ' disabled' : '', why = '', i;
+    var p = cpPend(), moved = false, d = S.busy ? ' disabled' : '', why = '', go, i;
     if (!p) return '';
     for (i = 0; i < 14; i++) if (p.sl[i] !== swSl(S.slots[i])) moved = true;
-    // 이어서 is off (no data-can: sync leaves it) until a read when the FootSwitch was not read or its Scenes only read
+    // no 이어서 (sceneBatch would not start) while the FootSwitch is not read or its Scenes can only be read: it says why
     if (S.fs && !(S.scn && S.scn.ok)) why = (S.scn && S.scn.why) || 'Scene 스위치 없음';
+    go = S.fs && !why;
     // the state of a key stays on the line of its name (a no-break space before it)
     return '<div class="sec" data-cpp><h3>' + (p.copy ? '복사 멈춤' : '멈춤') + ' <span>' + esc(p.abs) + '</span></h3><p class="hint">' + (S.fs ? esc(swKeys(cpLeft(p)).replace(/ ([^ ,]+)(?=,|$)/g, '\u00a0$1')) : '남은 키 확인 못 함 · 다시 읽기') + '</p>' +
-      (moved || why ? '<p class="hint">' + (moved ? '칸의 블록이 바뀜 · 이어서는 안 보냄 · 지금대로' : '이어서는 안 보냄 · ' + esc(why)) + '</p>' : '') + '<div class="slots">' +
-      '<button type="button" data-a="cpgo"' + (S.fs && !why ? ' data-can="edit"' + d : ' disabled') + '>이어서</button><button type="button" data-a="cpkeep" data-can="edit"' + d + '>지금대로</button></div>' +
-      '<p class="hint">이어서: 남은 키를 보냄 · 지금대로: 이 표시만 지움</p></div>';
+      (moved || why ? '<p class="hint">' + (moved ? '칸의 블록이 바뀜 · 이어서는 안 보냄 · 지금대로' : '이어서 없음 · ' + esc(why)) + '</p>' : '') + '<div class="slots">' +
+      (go ? '<button type="button" data-a="cpgo" data-can="edit"' + d + '>이어서</button>' : '') + '<button type="button" data-a="cpkeep" data-can="edit"' + d + '>지금대로</button></div>' +
+      '<p class="hint">' + (go ? '이어서: 남은 키를 보냄 · ' : '') + '지금대로: 이 표시만 지움</p></div>';
   }
 
   // ------------------------------------------------------------ what was unresolved survives closing the page (v0.25.2, GPT review v0.6.0 R3)
