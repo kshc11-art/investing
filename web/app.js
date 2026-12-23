@@ -43,7 +43,7 @@
     return '#' + a.join('--');
   }
   // Status names stay in English in the docs and the validator; on screen they read in Korean (English in the tooltip).
-  var KO = { 'HARDWARE TEST REQUIRED': '기기 확인 필요', 'DEVICE SUPPORT UNKNOWN': '기기 지원 미확인', 'DOCUMENT': '문서 대조', 'STATIC': '정적 검사',
+  var KO = { 'HARDWARE TEST REQUIRED': '기기 확인 필요', 'DEVICE SUPPORT UNKNOWN': '기기 지원 미확인', 'DOCUMENT': '문서 비교', 'STATIC': '정적 검사',
     'STATIC PASS': '정적 검사 통과', 'STATIC WARN': '정적 검사 경고', 'PASS': '검사 통과', 'WARN': '검사 경고', 'FAIL': '검사 실패', 'UNKNOWN': '미확인',
     'UNVERIFIED': '미검증', 'HARDWARE VERIFIED': '기기 확인됨' };
   function badge(text, cls, title) {
@@ -639,7 +639,7 @@
     // the same count as the check list; all passes (diagnostics, song checks, per rig) are a second number
     var c = hwCount(), h = hwItems();
     return '<details class="card"><summary><b>검증 표시</b></summary><dl class="kv"><dt>통과 기록</dt><dd><b>기기 확인 ' + h.n + '/' + h.m + '</b> · 증거 ' + h.ev + '건 (사용자 기록만) · 진단·곡 확인까지 모든 통과 ' + c.n + '건</dd>' +
-      '<dt>문서 대조</dt><dd>' + badge('DOCUMENT', 'b-doc') + ' 매뉴얼 원문 대조 (기기 시험 아님)</dd>' +
+      '<dt>문서 비교</dt><dd>' + badge('DOCUMENT', 'b-doc') + ' 매뉴얼 원문과 비교 (기기 시험 아님)</dd>' +
       '<dt>정적 검사</dt><dd>' + badge('STATIC', 'b-doc') + ' validate_rigdesign v' + esc(D.meta.validator) + ' (소리·CPU·메뉴 판정 불가)</dd>' +
       '<dt>기기 지원</dt><dd>' + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + ' 모델 목록은 Prime 기준</dd>' +
       '<dt>기기 확인</dt><dd>' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' 모든 Rig·메뉴·값</dd></dl></details>';
@@ -655,7 +655,7 @@
         (x.alt && RIG[x.alt] ? ' · 또는 ' + esc(x.alt) : '') + '</span><span class="tuning' + (/^표준/.test(x.tuning || r.tuning) ? ' std' : '') + '">' + linkify(x.tuning || r.tuning) + '</span></span></a>' +
         '<a class="play" href="' + H('play', r.id) + '" aria-label="' + esc(r.title + ' 연주 화면') + '">' + ICON.play + '</a></li>';
     }).join('');
-    return '<h3 class="sech">합주 세트리스트</h3><div class="card"><ul class="setlist">' + setlist + '</ul><div class="row" style="margin-top:10px"><a class="btn" href="#send">' + ICON.send + '기기 입력표</a></div></div>';
+    return '<h3 class="sech">합주 세트리스트</h3><div class="card"><ul class="setlist">' + setlist + '</ul><div class="row" style="margin-top:10px"><a class="btn" href="#send">' + ICON.send + '입력표</a></div></div>';
   }
   function envCard(open) {
     var e = REC.env;
@@ -727,7 +727,7 @@
       // v0.25.0 (GPT review v0.4.0 UX): the app cannot read or send to the unit; '설계 → 리모컨 반영' read as if designs went over
       // v0.25.1 (GPT review v0.5.0 UX): the tile names what #tone holds first (the app's design); 리모컨 열기 is on the card above
       ['톤 만들기', '곡 설계 · 비교 · 파일', '#tone', 'cab'],
-      ['연습', 'TAB · 곡 구간', '#tab', 'song'],
+      ['연습', '탭 · 곡 구간', '#tab', 'song'],
       ['레슨', '이펙터 · 기타 이론', '#learn', 'book'],
       ['합주 준비', '음량 · 볼륨 페달', H('rig', hr.id, 'pedal'), 'pedal'],
       ['가상 기기', '실습용 · 기기 아님', '#dev', 'fs'],
@@ -764,7 +764,7 @@
       ['AI 톤', 'AI에게 설계 부탁 → 검사 → 기기용 .rig 저장', '#ai'],
       ['원곡과 비교', r.title + ' · 원곡 기타 파일과 내 녹음', H('rig', r.id, 'compare')],
       ['음량 맞추기', r.title + ' · Scene별 음량 목표 · 내 기록', H('rig', r.id, 'level')],
-      ['기기 입력표 · .rig', '블록 · Scene · 값', '#send']
+      ['입력표 · .rig', '블록 · Scene · 값', '#send']
     ];
     // v0.28.0 (plan ruling 2): the 설계 tab's first screen carries the tab's name
     return '<h2>설계<span class="mut">설계는 앱에서 · 기기 편집은 리모컨에서</span></h2>' +
@@ -801,7 +801,7 @@
     // v0.24.0: the first 레슨 screen starts with the next first-use step and the quick settings (were on home)
     // v0.28.0 (design-v0280 4): the first screen is the 배우기 tab: the virtual device (practice, not the unit), then 레슨
     var head = cat !== 'first' ? '<h2>레슨</h2>' : '<h2>배우기</h2><p class="small mut" data-src="1">설명 · 기기에 안 보냄</p>' +
-      '<h3 class="sech">가상 기기</h3><p class="small mut" data-src="1">가상 실습 · 기기에 안 보냄</p><ul class="setlist"><li><a href="#dev"><span class="grow"><span class="rn">가상 Flex Prime</span><span class="who">화면 · 풋스위치 · 노브 눌러 보기</span></span><span class="chev" aria-hidden="true"></span></a></li></ul>' +
+      '<h3 class="sech">가상 기기</h3><p class="small mut" data-src="1">가상 실습 · 기기에 안 보냄</p><ul class="setlist"><li><a href="#dev"><span class="grow"><span class="rn">가상 기기</span><span class="who">화면 · 풋스위치 · 노브 눌러 보기</span></span><span class="chev" aria-hidden="true"></span></a></li></ul>' +
       '<h3 class="sech">레슨</h3>';
     return head + seg + (cat === 'first' ? nextCue() + quickCard() : '') + '<ul class="list">' + extra + items + '</ul>';
   };
@@ -865,7 +865,7 @@
     ['4.22', 'Remote Editor Web UI', '웹 리모트 편집기', [['A01', '#learn--tut--A01'], ['07 10장', 'doc:10-무선usb파일']], 'doc', ''],
     ['5.1', 'Technical Specifications', '사양', [['07 10장', 'doc:10-무선usb파일']], 'doc', 'USB-A 표기 차이는 07 11.1']
   ];
-  var MSTAT = { dev: ['기기 모형', 'b-ok', '가상 Flex Prime에서 매뉴얼 절차대로 눌러 볼 수 있음'], part: ['일부 모형', 'b-warn', '주요 동작만 · 비고에 빠진 것'], viz: ['그림·실험', 'b-doc', '원리 그림·표로 설명 (기기 동작 아님)'], doc: ['문서', 'b-unk', '07 문서 표·튜토리얼로'], none: ['미반영', 'b-hw', '이 앱에 없음 · 매뉴얼 원문'] };
+  var MSTAT = { dev: ['기기 모형', 'b-ok', '가상 기기에서 매뉴얼 절차대로 눌러 볼 수 있음'], part: ['일부 모형', 'b-warn', '주요 동작만 · 비고에 빠진 것'], viz: ['그림·실험', 'b-doc', '원리 그림·표로 설명 (기기 동작 아님)'], doc: ['문서', 'b-unk', '07 문서 표·튜토리얼로'], none: ['미반영', 'b-hw', '이 앱에 없음 · 매뉴얼 원문'] };
   function manLink(l) {
     var m = /^doc(\d{2})?:(.*)$/.exec(l[1]);
     if (!m) return '<a href="' + l[1] + '">' + esc(l[0]) + '</a>';
@@ -2387,7 +2387,7 @@
       var n = T.tones.filter(function (t) { return t.group === g; }).length;
       return '<button type="button" data-go="' + H('learn', 'tones', g) + '" aria-pressed="' + (g === sel) + '">' + esc(T.groups[g].replace(/\s*계열$/, '')) + ' ' + n + '</button>';
     }).join('') + '</div>';
-    return '<p><a href="#learn--tone">‹ 음색 설계</a></p><h2>음색 레시피 ' + T.tones.length + '종</h2>' + seg + '<p class="small mut">값은 시작값 [실험값] · 블록 이름은 공식 목록 대조 · 소리 ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</p>' +
+    return '<p><a href="#learn--tone">‹ 음색 설계</a></p><h2>음색 레시피 ' + T.tones.length + '종</h2>' + seg + '<p class="small mut">값은 시작값 [실험값] · 블록 이름은 공식 목록과 비교 · 소리 ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</p>' +
       gs.filter(function (g) { return !sel || g === sel; }).map(function (g) {
         return '<h3 style="margin-top:12px">' + esc(T.groups[g]) + '</h3><ul class="list">' + T.tones.filter(function (t) { return t.group === g; }).map(function (t) {
           return '<li><a href="' + H('learn', 'tone', t.id) + '"><span class="grow"><b>' + esc(t.id + ' ' + t.name) + '</b><br><span class="small mut">' + esc(t.purpose) + ' · ' + esc(t.amp[0]) + '</span></span>' + (/^높음|중간~높음/.test(t.dsp) ? badge('DSP ' + t.dsp, 'b-warn') : '') + '</a></li>';
@@ -3832,7 +3832,7 @@
   function leds() { return [1, 2, 3].map(function (n) { var f = fsInfo(n) || {}; return '<i class="led' + (f.lit ? ' lit' : '') + '" style="--fc:' + (f.col || '#3a3f47') + '"></i>'; }).join(''); }
   function hwPanel() {
     var vw = dvView();
-    return '<section class="fp v-' + vw + '" id="dvfp" aria-label="가상 Flex Prime · ' + { dev: '기기 전체', scr: '화면 확대', sig: '신호 흐름' }[vw] + '">' +
+    return '<section class="fp v-' + vw + '" id="dvfp" aria-label="가상 기기 · ' + { dev: '기기 전체', scr: '화면 확대', sig: '신호 흐름' }[vw] + '">' +
       '<div class="fp-ctl"><div class="fp-knob"><span class="kc" id="dvknob" style="--a:' + (DV.main * 27 - 135) + 'deg" aria-hidden="true"></span><input type="range" id="dvmain" data-dvmain="1" min="0" max="10" step="1" value="' + DV.main + '" aria-label="MAIN 노브 · Main·Phones 출력 음량"><b>MAIN <output id="dvmainv">' + DV.main + '</output></b></div>' +
       '<div class="fp-enc">' + sb('enc', '‹', { a: -1, cls: 'ek', lab: '엔코더 왼쪽으로 돌리기' }) + sb('encp', 'Enter', { cls: 'ep', lab: '엔코더 누르기 (Enter)' }) + sb('enc', '›', { a: 1, cls: 'ek', lab: '엔코더 오른쪽으로 돌리기' }) + '<b>ENCODER</b></div></div>' +
       '<div class="fp-scr"><div class="scr' + (sigShown() ? ' is-sig' : '') + '" id="dvscr">' + scrOrSig() + '</div></div>' +
@@ -4107,7 +4107,7 @@
       '<p class="small mut">MIDI Clock 수신만 · MIDI Out 설정 화면 생략 (흐름 그림) ' + evTag('c') + ' · 17 문서</p></div>';
     return '<div class="card lab" data-labk="midi"><h3>MIDI 외부 제어 <span class="badge">V42</span></h3>' +
       '<p class="small">외부 기기 → 3.5 mm MIDI In (Type A) 또는 USB-MIDI → Flex Prime · 대부분 값 무관 실행 · CC#1·2 값 = 위치 · CC#49~51 127·0 짝 · CC#64 반복 탭 ' + evTag('o', 'S01 4.21') + '</p>' +
-      '<div class="mlane"><span>외부 MIDI 기기</span><i aria-hidden="true"></i><span>MIDI In</span><i aria-hidden="true"></i><span>가상 Flex Prime</span></div>' + flow +
+      '<div class="mlane"><span>외부 MIDI 기기</span><i aria-hidden="true"></i><span>MIDI In</span><i aria-hidden="true"></i><span>가상 기기</span></div>' + flow +
       fs + groups + pedal + pc + blocks +
       '<p class="small mut">생략: Drum Machine·Looper 세부·Practice Tool·External Expression (전체 표 17 문서) · 반응 이상 시 컨트롤러 CC Toggle/Momentary 전환 (매뉴얼 권고)</p></div>' + out;
   }
@@ -4290,7 +4290,7 @@
     else if (a === 'lab') { sub = LABDEF[p[1]] ? p[1] : 'eq'; a = 'labs'; }
     else if (DV.saved[a] && RIG[a]) { if (fresh && DV.cur.id !== a) dvReqLoad(a, 'Rig 화면에서'); a = ''; }
     var tab = a === 'tasks' || a === 'labs' || a === 'conn' ? a : '';
-    var head = '<h2>가상 Flex Prime<span class="mut">공식 매뉴얼 v5.2.0 동작 모형</span></h2><p class="small mut" data-src="1">가상 실습 · 기기에 안 보냄</p>' +
+    var head = '<h2>가상 기기<span class="mut">공식 매뉴얼 v5.2.0 동작 모형</span></h2><p class="small mut" data-src="1">가상 실습 · 기기에 안 보냄</p>' +
       '<div class="seg" role="group" aria-label="가상 기기 화면"><a class="btn devexit" href="#home">홈</a>' + DEVTABS.map(function (t) { return '<button type="button" data-go="' + (t[0] ? H('dev', t[0]) : '#dev') + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     if (tab === 'tasks') return head + tasksPage();
     if (tab === 'labs') return head + labsPage(sub || 'eq');
@@ -5531,7 +5531,7 @@
     var first = !body || sub === 'string6';
     var head = !first ? '<h2>문제 해결</h2>' : '<h2>기기<span class="mut">조작은 리모컨에서 · 여기는 연결 도움과 점검</span></h2><p class="small mut" data-src="1">이 폰 기록 · 매뉴얼은 기기를 읽지 못함</p>' +
       safetyBanner() + '<h3 class="sech">기기 조작 열기</h3><p class="small mut" data-src="1">실제 기기 · 리모컨에서만</p>' + remoteRow() +
-      '<ul class="setlist">' + [['폰 리모컨', '처음 설정 · 매일 쓰기 · 연결 안 됨 · 새 버전 받기 · 안전', '#remote']].map(function (x) {
+      '<ul class="setlist">' + [['리모컨 안내', '처음 설정 · 매일 쓰기 · 연결 안 됨 · 새 버전 받기 · 안전', '#remote']].map(function (x) {
         return '<li><a href="' + x[2] + '"><span class="grow"><span class="rn">' + esc(x[0]) + '</span><span class="who">' + esc(x[1]) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
       }).join('') + '</ul>' + envCard(p[0] === 'env') + '<h3 class="sech">문제 해결</h3>';
     return head + seg + (body || diagString6)(p) + (first ? verifyCard() : '');
@@ -5870,10 +5870,12 @@
       // size and page zoom are controls at the end of home
       reh: ['합주'], pre: ['준비'], cop: ['복사'], siz: ['글자 크기', '글자크기', '글자 크게', '글자 작게', '글씨 크기', '글씨 크게', '큰 글자', '큰 글씨', '확대'],
       // v0.30.0 final review: words of the remote's own screen open its guide (매일 쓰기 explains them)
-      scr: ['확인 전 기능', 'scene 배정', '씬 배정', '다시 부르기', '지금 scene에서만', '지금 씬에서만'] },
+      scr: ['시험 기능', '확인 전 기능', 'scene 배정', '씬 배정', '다시 부르기', '지금 scene에서만', '지금 씬에서만'] },
     // v0.30.0: a kind written '=k' is the whole query, filler words aside: '업데이트' alone, not '펌웨어 업데이트'
     // (or the line as typed: '연결 안 됨' is the name of a screen, its filler words with it)
-    one: { ini: ['처음 설정', '처음설정', '초기 설정'], noc: ['연결 안 됨', '연결 안됨', '연결이 안 됨', '연결이 안 돼요'], upd: ['새 버전', '새버전', '버전 업데이트', '업데이트', 'update'], reh: ['합주'] },
+    one: { ini: ['처음 설정', '처음설정', '초기 설정'], noc: ['연결 안 됨', '연결 안됨', '연결이 안 됨', '연결이 안 돼요'], upd: ['새 버전', '새버전', '버전 업데이트', '업데이트', 'update'], reh: ['합주'],
+      // v0.31.0: the names of v0.30.0 (폰 리모컨, 표식, 기기 입력표) open what they name now
+      gde: ['리모컨 안내', '폰 리모컨', '리모컨 매뉴얼'], lft: ['끝나지 않은 작업', '끝나지 않은 작업 지우기', '표식', '표식 지우기', '이전 접속 표식'], ent: ['입력표', '기기 입력표', '한 화면 입력표'] },
     // v0.28.0 (GPT review v0.9.0 U9): each remote row opens its #remote screen (install, connection, swap, 하나 더 opened
     // the top of one long page); P-19 stays second on a connection
     rows: [
@@ -5884,8 +5886,10 @@
       [[['ab', 'cop', '!cpy'], ['scn', 'cop', '!cpy']], ['리모컨 · Scene 켬·끔 복사', 'TST 복사본의 Scene 창 · 다른 Scene 하나나 모든 Scene에', '#remote--swap']],
       // final review: 'THR Remote 설치' is the amp's app ('thr' is a hardware word)
       [[['rem', 'ins', '!hw'], ['usr', 'ins'], ['=ini']], ['리모컨 · 처음 설정', 'Userscripts 설치 · 허용 · 설치 링크', '#remote--setup']],
-      [[['blk', 'dup', '!cpy']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 확인 전 기능 스위치를 켠 뒤', '#remote--dup']],
-      [[['rem', 'day', '!hw'], ['scr']], ['리모컨 · 매일 쓰기', '열기 · 리모컨 네 탭 · Scene · 저장', '#remote--daily']],
+      [[['blk', 'dup', '!cpy']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 시험 기능 스위치를 켠 뒤', '#remote--dup']],
+      [[['=gde']], ['리모컨 안내', '처음 설정 · 매일 쓰기 · 연결 안 됨 · 새 버전 받기 · 안전', '#remote']],
+      [[['=ent']], ['입력표', '블록 · Scene · 값', '#send']],
+      [[['rem', 'day', '!hw'], ['scr'], ['=lft']], ['리모컨 · 매일 쓰기', '열기 · 리모컨 네 탭 · Scene · 저장', '#remote--daily']],
       [[['rem', 'upd', '!hw'], ['=upd']], ['리모컨 · 새 버전 받기', 'Userscripts 업데이트 확인', '#remote--update']],
       [[['rem', 'saf', '!hw']], ['리모컨 · 안전', 'TST 복사본 · 쓰는 것 · 한계', '#remote--safety']],
       [[['eqp', 'sta'], ['eqs']], ['기기 · 장비 상태', '펌웨어 · 스위치 설정 · THR-II · 연결 방식', '#diag--env']],
@@ -7545,7 +7549,7 @@
           (alts.length ? ' → <b class="rv-alt">' + mname(r.alt) + '</b> <span class="small mut">(' + alts.map(function (p) { return p[0] + '현 ' + p[1]; }).join(' · ') + ')</span>' : '') + '<br><span class="small mut">' + why + '</span></span></div>' +
           '<div class="rv-b">' + ['keep', 'fix', 'hold'].map(function (k) { return '<button type="button" class="btn sm" data-tp="rvset" data-a="' + esc(r.key + '#' + k) + '" aria-pressed="' + !!(d && d.d === k) + '">' + RVD[k][0] + '</button>'; }).join('') + '</div></li>';
       }).join('') + '</ol>' + (show.length > 300 ? '<p class="small mut">앞 300개만 표시</p>' : '') + (show.length ? '' : '<p class="small mut">표시할 음 없음</p>') +
-      '<p class="small mut">자동 대조 결과(소리로 음 높이만 봄): 고칠지는 원곡을 들어 보고 정함 · 점수 차는 다른 음이 앞선 정도 · 제안 음 운지는 가까운 자리 3개 (26 문서 StemSplitter v0.4.0)</p></div>';
+      '<p class="small mut">자동 비교 결과(소리로 음 높이만 봄): 고칠지는 원곡을 들어 보고 정함 · 점수 차는 다른 음이 앞선 정도 · 제안 음 운지는 가까운 자리 3개 (26 문서 StemSplitter v0.4.0)</p></div>';
   }
   function tpSheet() {
     var off = (TP.off >= 0 ? '+' : '') + TP.off.toFixed(2), Tn = TP.data ? TP.data.tracks[TP.track].length : 1, cb = Math.max(0, TP.bar);
@@ -7585,7 +7589,7 @@
       }).join('');
       // v0.28.0 (design-v0280 4): the 연습 tab: the recent song's stage, 합주 세트리스트 (moved from home), 합주 준비, then TAB 연습
       var hr = homeRig();
-      return '<h2>연습<span class="mut">곡 연주 · TAB · 합주</span></h2><p class="small mut" data-src="1">설계값 · 이 폰 기록 · 기기에 안 보냄</p>' +
+      return '<h2>연습<span class="mut">곡 연주 · 탭 · 합주</span></h2><p class="small mut" data-src="1">설계값 · 이 폰 기록 · 기기에 안 보냄</p>' +
         '<h3 class="sech">연주 시작</h3><div class="card nowplay"><p><b>' + esc(hr.title) + '</b><span class="small mut">수동 연주 안내</span></p><a class="btn pri" href="' + H('play', hr.id) + '">' + ICON.play + '연주 시작</a></div>' +
         setlistCard() +
         '<h3 class="sech">합주 준비</h3><ul class="setlist"><li><a href="' + H('rig', hr.id, 'pedal') + '"><span class="grow"><span class="rn">음량 · 볼륨 페달</span><span class="who">' + esc(hr.title + ' · Scene별 음량 · 페달 범위') + '</span></span><span class="chev" aria-hidden="true"></span></a></li></ul>' +
@@ -8192,7 +8196,7 @@
         '<div class="row"><button type="button" class="btn" data-copy="1">복사</button><span id="copymsg" class="small" role="status"></span></div></details>' +
         '<div class="card"><button type="button" class="btn warn" data-aidel="' + esc(t.id) + '">' + (UI.aiDel === t.id ? '한 번 더 누르면 지움' : '이 AI 톤 지우기') + '</button></div>';
     }
-    return '<p><a href="#rig">‹ Rig 목록</a></p><h2>AI 톤 만들기</h2>' +
+    return '<p><a href="#tone">‹ 설계</a></p><h2>AI 톤 만들기</h2>' +
       '<div class="card"><h3>1. AI에게 부탁하기</h3><div class="field"><label for="aiwish">원하는 소리</label><textarea id="aiwish" placeholder="예: 따뜻한 재즈 클린, 솔로 때 살짝 드라이브">' + esc(UI.aiWish || '') + '</textarea></div>' +
       '<div class="row"><button type="button" class="btn pri" data-aicopy="1">요청문 복사</button><span id="aicopymsg" class="small" role="status"></span></div>' +
       '<p class="small mut">Claude 같은 AI 대화에 붙여넣기 · 기기 블록·값 범위 목록이 함께 들어감</p>' +
@@ -8235,7 +8239,7 @@
   V.send = function (p) {
     var r = RIG[p[0] || ''];
     if (!r) {
-      return '<p><a href="#home">‹ 홈</a></p><h2>기기 입력표</h2><p class="small mut">Rig 선택</p><div class="card"><ul class="list">' + D.rigs.map(function (x) {
+      return '<p><a href="#home">‹ 홈</a></p><h2>입력표</h2><p class="small mut">Rig 선택</p><div class="card"><ul class="list">' + D.rigs.map(function (x) {
         return '<li><a href="' + H('send', x.id) + '"><span class="grow"><b>' + esc(x.title) + '</b> <span class="small mut">' + esc(x.id) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
       }).join('') + '</ul></div>';
     }
@@ -8243,8 +8247,8 @@
     var scen = '<div class="tblwrap"><table class="tbl small"><thead><tr><th>Scene</th>' + r.blocks.map(function (b) { return '<th>' + b.slot + '</th>'; }).join('') + (dbl ? '<th>A/B</th>' : '') + '</tr></thead><tbody>' +
       r.scenes.map(function (sc) { return '<tr><td><b>' + esc(sc.name) + '</b></td>' + r.blocks.map(function (b) { var st = sc.states[String(b.slot)]; return '<td>' + (b.control === 'auto-engage' ? 'A' : esc(st === '-' ? MINUS : (st || '?'))) + '</td>'; }).join('') + (dbl ? '<td>' + esc(sc.doubling || '') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>';
     var ex = r.expression, ped = ex ? Object.keys(ex.pedals || {}).map(function (k) { var pd = ex.pedals[k]; return '<li>EXP ' + esc(k) + ': ' + esc(pd.targets.map(function (t) { return '슬롯 ' + t.slot + ' ' + t.block + ' > ' + (t.param || '?') + ' ' + t.heel + '→' + t.toe; }).join(', ')) + (pd.offPos ? ' · Off Pos ' + esc(pd.offPos) + ' · Off Delay ' + esc(pd.offDelay) + ' ms' : '') + '</li>'; }).join('') : '';
-    return '<p><a href="' + H('rig', r.id) + '">‹ ' + esc(r.title) + '</a></p><h2>기기 입력표 <span class="mut">' + esc(r.title + ' · ' + r.file) + '</span></h2>' +
-      '<div class="card"><h3>한 화면 입력표</h3><p class="small mut">값은 시작값 [실험값] · 기기 화면에서 슬롯 순서대로 입력</p>' +
+    return '<p><a href="' + H('rig', r.id) + '">‹ ' + esc(r.title) + '</a></p><h2>입력표 <span class="mut">' + esc(r.title + ' · ' + r.file) + '</span></h2>' +
+      '<div class="card"><h3>한 화면</h3><p class="small mut">값은 시작값 [실험값] · 기기 화면에서 슬롯 순서대로 입력</p>' +
       '<dl class="kv small"><dt>경로·스위치</dt><dd>' + esc(r.path + ' · ' + ((r.footswitch || {}).function || '—')) + ((r.footswitch || {}).fs2Hold ? ' · FS2 길게 ' + esc(r.footswitch.fs2Hold) : '') + '</dd><dt>Rig Tempo</dt><dd>' + esc(((r.tempo || {}).mode || '—') + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '')) + '</dd><dt>설계 시작 Scene</dt><dd>' + esc(r.savedScene) + ' (블록 상태를 이 Scene과 같게 두고 저장)</dd></dl>' +
       '<ol class="elist">' + eb.map(function (b) {
         return '<li><div class="el-h"><span class="blk-n">' + b.slot + '</span><span class="grow"><b>' + esc(b.name) + '</b><span class="small mut">' + esc(b.ctl) + '</span></span></div><p class="el-v">' + esc(b.val) + '</p></li>';
@@ -8254,10 +8258,10 @@
       '<div class="row"><button type="button" class="btn" data-copy="1">복사</button></div><p id="copymsg" class="small" role="status"></p></details></div>' +
       '<details class="card snd"><summary><span class="snd-ic" aria-hidden="true">' + GICON.xfer + '</span><span class="grow"><b>파일로 보내기</b><span class="small mut">기기용 .rig 저장 · Dropbox로 넣기 (기기에서 열림 확인)</span></span></summary><div class="snd-b">' +
       rigFileCard('rig:' + r.id, rigPlan(RF.designs[r.id], true)) +
-      '<h4>넣은 뒤 한 번: 값·Scene 대조</h4><p class="small">설계 ' + esc(String((RF.designs[r.id] || {}).version || '')) + ' · 기기에 넣은 파일이 이보다 옛 판이면 다시 저장해 Load · v0.18.0 전에 저장한 파일은 앰프 Gain이 빠져 있어 다시 저장 · ' + linkify('기기 화면의 블록 값·Scene 켜짐·스위치 글자가 이 입력표와 같은지, 같은 이름 Rig가 덮어써지는지 대화에 한 줄 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
+      '<h4>넣은 뒤 한 번: 값·Scene 비교</h4><p class="small">설계 ' + esc(String((RF.designs[r.id] || {}).version || '')) + ' · 기기에 넣은 파일이 이보다 옛 판이면 다시 저장해 Load · v0.18.0 전에 저장한 파일은 앰프 Gain이 빠져 있어 다시 저장 · ' + linkify('기기 화면의 블록 값·Scene 켜짐·스위치 글자가 이 입력표와 같은지, 같은 이름 Rig가 덮어써지는지 대화에 한 줄 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
       '<div class="row snd-go"><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
-      '<h4>폰 리모컨 (Wi-Fi)</h4><p class="snd-one">' + linkify('이 페이지에서 기기로는 못 보냄(https → http 차단) · 기기 주소에서 뜨는 리모컨으로 블록 켜기·값 조정·블록 넣기 (TST 복사본에서, 22 문서 3.2)') + '</p>' +
-      '<div class="row snd-go"><a class="btn" href="#remote--setup">폰 리모컨 설정</a></div></div></details>';
+      '<h4>리모컨 (Wi-Fi)</h4><p class="snd-one">' + linkify('이 페이지에서 기기로는 못 보냄(https → http 차단) · 기기 주소에서 뜨는 리모컨으로 블록 켜기·값 조정·블록 넣기 (TST 복사본에서, 22 문서 3.2)') + '</p>' +
+      '<div class="row snd-go"><a class="btn" href="#remote--setup">리모컨 설정</a></div></div></details>';
   };
 
   // ------------------------------------------------------------ phone remote (22 doc 3.2): web/flexrig.user.js runs on the device address
@@ -8271,7 +8275,7 @@
     ['setup', '처음 설정', 'Userscripts 설치 · 허용 · 책갈피'],
     ['daily', '매일 쓰기', '열기 · 리모컨 네 탭 · Scene · 저장'],
     ['swap', 'Scene 복사와 자리 바꾸기', 'TST 복사본 · Scene 창 · 두 Scene 이름 확인'],
-    ['dup', '같은 블록 하나 더', '확인 전 기능 · 블록 화면 · Scene마다 다른 값'],
+    ['dup', '같은 블록 하나 더', '시험 기능 · 블록 화면 · Scene마다 다른 값'],
     ['help', '연결 안 됨', '공식 편집기 · 허용 · 이름 주소'],
     ['update', '새 버전 받기', 'Userscripts 업데이트 확인'],
     ['safety', '안전', 'TST 복사본 · 쓰는 것 · 한계']
@@ -8307,7 +8311,7 @@
           '<b>기기</b>: 연결 · 버전 · <b>API 확인</b> (읽기만, 보고서 복사) · <b>기록</b> 5줄 · 리모컨 매뉴얼 · 리모컨 닫기']) +
         // v0.27.0: 편집 opens on the chain view; the header's 메뉴 is gone (its items live in the tabs)
         remCard('편집 탭: 체인', 'ul', ['신호 순서대로 위에서 아래로 (IN → OUT) · 줄 가운데는 Scene 배정(켬·끔), 오른쪽은 지금 <b>켜짐/꺼짐</b>', '줄 누름 → 블록 화면',
-          '빈 칸은 <b>+12</b>처럼 보임 · 누르면 블록 넣기', '멈춘 옮기기나 이전 접속 표식이 있으면 맨 위에 <b>확인할 것</b>']) +
+          '빈 칸은 <b>+12</b>처럼 보임 · 누르면 블록 넣기', '멈춘 옮기기나 끝나지 않은 작업이 있으면 맨 위에 <b>확인할 것</b>']) +
         remCard('편집 탭: Scene 표', 'ul', ['편집 탭 맨 위 <b>체인 | Scene 표</b>로 보기 바꾸기', '줄은 블록, 칸은 Scene · 지금 Scene 위에 <b>지금</b>', '칸 누름 → 그 Scene의 <b>켬·끔</b> (그대로 → 켬) · 앰프 줄은 <b>앰프 A/B</b>',
           '표 왼쪽 위 <b>누르는 범위</b>를 <b>모든 Scene</b>으로 하면 한 번 눌러 모든 Scene을 같게 · 표를 떠나면 이 Scene만']) +
         remCard('블록 화면', 'ul', ['위에 <b>모델</b> · 값은 한 쪽에 <b>노브</b> 6개 (옆으로 밀거나 ‹ ›) · PreGain 같은 블록 공통 값은 끝 쪽',
@@ -8320,9 +8324,9 @@
           '바꾸기 → 부르기로 듣기 → <b>저장</b> (이 블록·이 Scene만이 아니라 복사본의 <b>Rig 전체</b>를 덮어씀)',
           '이전 것도 남기려면 <b>새 이름으로 저장</b> (TST-이름-2가 채워져 있음, 이름은 바꿀 수 있음) → 새 복사본이 열림 · 이전 복사본에는 쓰지 않음 (그대로 남는지는 기기 확인 전)',
           '다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기']) +
-        remCard('확인 전 기능', 'ul', ['편집 탭 아래 스위치 (처음은 꺼짐 · 이 페이지 동안만 · 기기 확인 H-43 전)', '<b>블록 옮기기</b>: 블록 화면의 ↑ 앞 칸 / ↓ 뒤 칸 · 값·Scene 배정을 읽어 두었다가 다시 넣고 맞는지 확인',
+        remCard('시험 기능', 'ul', ['편집 탭 아래 스위치 (처음은 꺼짐 · 이 페이지 동안만 · 기기에서 확인 전)', '<b>블록 옮기기</b>: 블록 화면의 ↑ 앞 칸 / ↓ 뒤 칸 · 값·Scene 배정을 읽어 두었다가 다시 넣고 맞는지 확인',
           '<b>사이에 넣기</b>: 블록 넣기 → 두 블록 사이 <b>+ 여기에 넣기</b> · 블록 3개까지 한 칸씩 밀고, 확인이 다 맞을 때만 새 블록', '<b>같은 블록 하나 더</b>: <a href="#remote--dup">순서 보기</a>',
-          '중간에 멈추면 편집 탭 위 <b>확인할 것</b>의 다시 넣기', '<b>Rig 불러오기</b> 스위치는 Rig 탭 (기기 확인 H-45 전, 한 번 켜면 이 폰에 남음)']) +
+          '중간에 멈추면 편집 탭 위 <b>확인할 것</b>의 다시 넣기', '<b>Rig 불러오기</b> 스위치는 Rig 탭 (기기에서 확인 전 · 한 번 켜면 이 폰에 남음)']) +
         '<div class="card"><h3>알아 둘 것</h3><p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → <a href="#remote--setup">처음 설정</a>의 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · 스위치를 Scene으로 정하기(Hardware Assign)는 기기에서</p></div>';
     },
     swap: function () {
@@ -8333,7 +8337,7 @@
         '<b>부르기</b>로 듣기 → 아래 줄 <b>저장</b> (Rig 전체) · 저장해야 기기에 남음']);
     },
     dup: function () {
-      return remCard('순서', 'ol', ['<b>리모컨 편집 탭</b> 맨 아래 <b>확인 전 기능</b> 켜기 (처음은 꺼짐 · 이 페이지 동안만 · 기기 확인 H-43 전)',
+      return remCard('순서', 'ol', ['<b>리모컨 편집 탭</b> 맨 아래 <b>시험 기능</b> 켜기 (처음은 꺼짐 · 이 페이지 동안만 · 기기에서 확인 전)',
         '블록 이름 누름 → 블록 화면 · 뒤 칸이 비어 있을 때만', '<b>같은 블록 하나 더</b> → 새 블록을 켤 Scene 고르기 → 같은 값으로 뒤 칸에 들어감', '중간에 멈추면 편집 탭 위 <b>확인할 것</b>부터',
         'Scene마다 하나만 켜고 값을 다르게 → 부르기로 듣기 → <b>저장</b>']);
     },
@@ -8363,7 +8367,7 @@
           'Scene 복사·자리 바꾸기는 묻는 사이 기기에서 이름이나 켬·끔이 바뀌었으면 보내지 않음']) +
         remCard('기기에 쓰는 것', 'ul', ['블록 값 · 블록 넣기·빼기 · Scene 켬/끔·앰프 A/B · Scene 부르기 · 복사 · 저장 · 새 이름으로 저장', '복사와 저장은 먼저 물음',
           'Scene 부르기와 Rig 불러오기는 곡 Rig에서도 (저장된 Rig 파일은 바꾸지 않음, 저장 안 한 변경이 있으면 먼저 물음)', 'Scene 표는 쓰기 직전에 칸을 다시 읽어 블록이 바뀌었으면 쓰지 않음',
-          '모든 Scene·복사·자리 바꾸기는 키를 한 번에 하나씩 보내고, 실패하거나 Rig가 바뀌면 멈춤', '블록 옮기기·사이에 넣기·같은 블록 하나 더는 편집 탭 아래 확인 전 기능을 켤 때만, 체인 쓰기는 한 칸씩',
+          '모든 Scene·복사·자리 바꾸기는 키를 한 번에 하나씩 보내고, 실패하거나 Rig가 바뀌면 멈춤', '블록 옮기기·사이에 넣기·같은 블록 하나 더는 편집 탭 아래 시험 기능을 켤 때만, 체인 쓰기는 한 칸씩',
           '리모컨을 닫으면 이미 나간 요청까지만 가고 멈춤']) +
         remCard('하지 않는 것', 'ul', ['지우기 · 이름 바꾸기 · 스위치 모드 · 블록 프리셋 · 기기 설정', '요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음)']) +
         remCard('한계', 'ul', ['기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음 → 고치는 동안 기기·공식 편집기에서 Rig 바꾸지 않기',
@@ -8374,10 +8378,10 @@
   V.remote = function (p) {
     var R = D.remote || {}, k = p[0] || '';
     var sec = REMSEC.filter(function (x) { return x[0] === k; })[0];
-    if (sec) return '<p><a href="#remote">‹ 폰 리모컨</a></p><h2>' + esc(sec[1]) + '</h2><p class="small mut" data-src="1">설명 · 기기에 안 보냄</p>' + REMBODY[k](R) +
+    if (sec) return '<p><a href="#remote">‹ 리모컨 안내</a></p><h2>' + esc(sec[1]) + '</h2><p class="small mut" data-src="1">설명 · 기기에 안 보냄</p>' + REMBODY[k](R) +
       (k === 'swap' || k === 'dup' ? '<h3 class="sech">기기 조작 열기</h3><p class="small mut" data-src="1">실제 기기 · 리모컨에서만</p>' + remoteRow() : '');
     // the hub sits under the manual's 기기 tab (#diag); the device link is the row of home and #tone, on every browser
-    return '<p><a href="#diag">‹ 기기</a></p><h2>폰 리모컨 <span class="mut small">아이폰 · Wi-Fi</span></h2>' +
+    return '<p><a href="#diag">‹ 기기</a></p><h2>리모컨 안내 <span class="mut small">아이폰 · Wi-Fi</span></h2>' +
       '<h3 class="sech">기기 조작 열기</h3><p class="small mut" data-src="1">실제 기기 · 리모컨에서만</p>' + remoteRow() +
       '<h3 class="sech">사용법 읽기</h3><p class="small mut" data-src="1">설명 · 기기에 안 보냄</p><ul class="setlist">' + REMSEC.map(function (x) {
         return '<li><a href="' + H('remote', x[0]) + '"><span class="grow"><span class="rn">' + esc(x[1]) + '</span><span class="who">' + esc(x[2]) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
