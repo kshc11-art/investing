@@ -23407,10 +23407,12 @@ def w50_rig(browser, kw):
     page.locator("#view .rigseg button", has_text="구간").dispatch_event("click")
     page.wait_for_timeout(120)
     a = page.evaluate(AT, "[data-seced]") + [page.evaluate("() => document.getElementById('view').style.minHeight !== ''")]
-    page.locator("#view [data-seced]").dispatch_event("click")
-    page.wait_for_timeout(120)
-    b = page.evaluate(AT, "[data-seced]")
-    ok(a[1] > 0 and a[3] and b[:2] == a[:2], "W50 rig T4 1024 x 1366: a press in a part shorter than the screen (%r, %r)" % (a, b))
+    b = []
+    for _ in (1, 2):  # on: the rows grow by their buttons, off: short again
+        page.locator("#view [data-seced]").dispatch_event("click")
+        page.wait_for_timeout(120)
+        b.append(page.evaluate(AT, "[data-seced]"))
+    ok(a[1] > 0 and a[3] and [x[:2] for x in b] == [a[:2]] * 2, "W50 rig T4 1024 x 1366: two presses in a part shorter than the screen (%r, %r)" % (a, b))
     page.set_viewport_size({"width": 390, "height": 844})
     go(page, "#rig--LEMON--compare")
     page.wait_for_timeout(200)
