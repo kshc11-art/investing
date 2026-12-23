@@ -27360,6 +27360,14 @@ def w50_first(browser, kw):
         p.wait_for_timeout(500)
         ok(gen(p) == want and (p.locator("#view .mine").count() == 1) == (want == "1"), "W50 first g) the account's records %r on a phone with %r: gen %s, drawn so (%r)" % (js, rec, want, gen(p)))
         c.close()
+    # records written on the other phone while this one is open (the store's onSnapshot): drawn at once
+    c, p = w50_phone(browser, kw, init="window.claude = null; %s window.__dbdocs = {};" % (MOCK % "null"), errs=errs)
+    p.wait_for_timeout(300)
+    g = [gen(p), p.locator("#view .mine").count()]
+    p.evaluate("j => window.__push('data/users/u1/flexrig', {v: 3, app: 'flexrig', rev: 9, json: j})", json.dumps({"v": 3, "bpm": {"YOU": 100}, "ui": {"gen": "1"}}))
+    p.wait_for_timeout(150)
+    ok(g == ["1", 1] and [gen(p), p.locator("#view .mine").count()] == ["0", 0], "W50 first g) the other phone's tempo arrives: today's layout (%r, %r)" % (g, gen(p)))
+    c.close()
     # a stored 탭 연습 file is a record too, also one stored by v0.30.0
     c, p = w50_phone(browser, kw, h="#tab--YOU", errs=errs)
     p.wait_for_selector("#tpjson", state="attached", timeout=5000)
