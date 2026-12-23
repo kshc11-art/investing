@@ -4309,7 +4309,7 @@
   }
   function tasksPage() {
     return '<div class="card"><h3>실습 목록</h3><p class="small mut">단계별 가상 기기 상태 확인 · 완료 시 기록 저장</p><ul class="list tasks">' +
-      TASKS.map(function (t) { var dn = REC.prac[t.id] && REC.prac[t.id].st === 'done'; return '<li><button type="button" data-dv="task" data-a="' + t.id + '"><span class="tno' + (dn ? ' dn' : '') + '">' + (dn ? '✓' : t.id.slice(1)) + '</span><span class="grow"><b>' + esc(t.t) + '</b><span class="small mut">' + t.s.length + '단계' + (t.rig ? ' · ' + esc(rigName(t.rig)) : '') + ' · ' + esc(said(t.ref)) + '</span></span><span class="chev"></span></button></li>'; }).join('') + '</ul></div>';
+      TASKS.map(function (t) { var dn = REC.prac[t.id] && REC.prac[t.id].st === 'done'; return '<li><button type="button" data-dv="task" data-a="' + t.id + '"><span class="tno' + (dn ? ' dn' : '') + '">' + (dn ? '✓' : t.id.slice(1)) + '</span><span class="grow"><b>' + esc(t.t) + '</b><span class="small mut">' + t.s.length + '단계' + (t.rig ? ' · ' + esc(rigName(t.rig)) : '') + '</span></span><span class="chev"></span></button></li>'; }).join('') + '</ul></div>';
   }
   function labsPage(k) {
     var seg = '<div class="seg" role="group" aria-label="원리 실험">' + LABORDER.map(function (x) { return '<button type="button" data-go="' + H('dev', 'lab', x) + '" aria-pressed="' + (x === k) + '">' + esc(LABDEF[x].t.split(': ')[0]) + '</button>'; }).join('') + '</div>';
