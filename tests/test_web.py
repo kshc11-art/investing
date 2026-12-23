@@ -20528,6 +20528,17 @@ def w49_checks(browser, kw):
         page.wait_for_timeout(60)
         sw = page.evaluate("() => [document.documentElement.scrollWidth, innerWidth, Array.from(document.querySelectorAll('#view .tblwrap')).filter(e => e.scrollWidth > e.clientWidth + 1).length]")
         ok(sw[0] <= sw[1] and sw[2] == 0, "W49 320 px %s: nothing runs out of the screen (%r)" % (h, sw))
+    # the target and the 차이 stay whole beside long Scene names ('+4. / 5 / dB' at 320 px), and the table still fits
+    cut = []
+    for rid in sorted(rigs()):
+        go(page, "#rig--%s--level" % rid)
+        for s in page.evaluate("() => Array.from(document.querySelectorAll('#view [data-lvl]')).map(i => i.getAttribute('data-lvl').split('|')[1])"):
+            put(rid, s, -12.5)
+        g = page.evaluate("""() => { const t = document.querySelector('#view .lvlt') || document.querySelector('#view [data-lvl]').closest('table'), w = t.parentElement;
+            return [w.scrollWidth - w.clientWidth, Array.from(t.querySelectorAll('tbody tr')).map(r => [1, 3].map(i => { const n = document.createRange(); n.selectNodeContents(r.children[i]); return new Set(Array.from(n.getClientRects()).map(x => Math.round(x.top))).size; })), Math.min(...Array.from(t.querySelectorAll('input')).map(i => i.getBoundingClientRect().width))]; }""")
+        if g[0] > 1 or any(x != [1, 1] for x in g[1]) or g[2] < 60:
+            cut.append((rid, g))
+    ok(not cut, "W49 320 px 음량 맞추기: every target and 차이 on one line (%r)" % cut[:3])
     # a number and its dB stay on one line (H-42 broke '1 / dB'): the result lines of a rig with long Scene names, the steps
     TWO = """() => { const o = [], w = document.createTreeWalker(document.getElementById('view'), 4); let n, m; const re = /\\d\\sdB/g;
         while ((n = w.nextNode())) { if (!n.parentElement.closest('#lvlres, ol.snd-ol') || !n.parentElement.offsetParent) continue; re.lastIndex = 0;
