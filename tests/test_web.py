@@ -11552,6 +11552,12 @@ def w49_truth(browser, kw):
         rem_quiet(page, st)
         return last(page), head(page), rem_short(st["log"][n:])
 
+    def order(log, name):
+        """the requests of a value as letters: r the rig read, p its PUT, b its block read (another request: ?). A step or
+        a dial more than 2 s after the block was read may read it once more first (P2 of v0.30.0): 'b?' in the patterns"""
+        k = {("GET", "Rigs"): "r", ("PUT", name): "p", ("GET", name): "b"}
+        return "".join(k.get(x[:2], "?") for x in rem_short(log))
+
     SAVE = [("GET", "Rigs", None), ("POST", "saveRig", '{"arguments":[]}'), ("GET", "Rigs", None)]
 
     # ================================================================ a) the Scene pads after a rig change on the unit
@@ -11620,7 +11626,7 @@ def w49_truth(browser, kw):
     puts = [json.loads(x[2]) for x in st["log"][n0:n1] if x[0] == "PUT"]
     ok(len(puts) == 4 and [abs(p.get("Delay", 0) - (0.3 + d * g)) < 1e-3 for p, d in zip(puts, (1, 2, 3))] == [True] * 3 and puts[3] == {"On": True},
        "W49 b) GUARD the four PUTs as before (%r)" % puts)
-    ok([(m, p) for m, p, b in rem_short(st["log"][n0:n1])] == [("GET", "Rigs"), ("PUT", "BBD_Delay"), ("GET", "BBD_Delay")] * 4,
+    ok(re.fullmatch("(b?rpb){4}", order(st["log"][n0:n1], "BBD_Delay")),
        "W49 b) GUARD the requests as before (%r)" % [(m, p) for m, p, b in rem_short(st["log"][n0:n1])])
     # a run on one key: a turned dial and rapid taps are one line; another key in between keeps its own
     dev_set(page, "Mix", 400)
@@ -12033,9 +12039,9 @@ def w49_truth(browser, kw):
         n0 = len(st["log"])
         drag(page, "Sustain", [6, 6, 6, 6])
         rem_until(page, lambda: "Sustain" in last(page) and "보내는 중" not in last(page), 60)
-        q = [(m, p) for m, p, b in rem_short(st["log"][n0:])]
-        n = q.count(("PUT", "Gray_Comp")) - 1
-        ok(n >= 1 and q == [("GET", "Rigs")] + [("PUT", "Gray_Comp")] * (n + 1) + [("GET", "Gray_Comp")], "W49 f) GUARD a dial turned: one rig read, the values, the read-back (%r)" % q)
+        q = order(st["log"][n0:], "Gray_Comp")
+        n = q.count("p") - 1
+        ok(re.fullmatch("b?rpp+b", q), "W49 f) GUARD a dial turned: one rig read, the values, the read-back (%r)" % q)
         rclose(page)
         rtab(page, tab, None)
         if load:
