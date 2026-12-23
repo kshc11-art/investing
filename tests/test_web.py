@@ -28424,6 +28424,18 @@ def w51_offline(browser, kw):
             break
     ok(min(gone) <= 0.5, "W51 offline 3 the same line: ?go=remote is at the unit after %r s (0.5)" % gone)
     s.bps = 0
+    # a newer page that has just been kept behind another opening: no 4 s wait for it (새로 고침 right after 새 버전 받음)
+    p = opened(c, s)[0]
+    s.ver = "9.9.15"
+    opened(c, s, "web/index.html?go=remote", "commit")[0].close()
+    till(lambda: ev(p, "async () => { const r = await caches.match(new URL(location.pathname, location.href).href); return /매뉴얼 v9[.]9[.]15<.title>/.test(await r.text()); }") is True)
+    p.wait_for_timeout(300)
+    s.stall = 7
+    t = time.time()
+    p.reload()
+    d = time.time() - t
+    ok(d <= 3 and line(p) == base("9.9.15") + KEPT, "W51 offline 3 a newer page just kept, no answer: shown after %.1f s, not 4 (%r)" % (d, line(p)))
+    p.close()
 
     # ---- 8 and 9: a server that answers after 7 s
     s = site()

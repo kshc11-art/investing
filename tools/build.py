@@ -1242,11 +1242,12 @@ KEEP = ("./", "web/index.html", "web/vendor/alphatab/alphaTab.min.js", "web/vend
 
 SW_ON = r"""/* Flex Rig: the manual opens without the network. Written by tools/build.py, do not edit by hand.
    No page logic and no version in here: this file changes when an alphaTab file does (VENDOR), not with a release of the page. */
-var VENDOR = '@VENDOR@', CACHE = 'flexrig-1', LIMIT = 4000;
+var VENDOR = '@VENDOR@', CACHE = 'flexrig-1', LIMIT = 4000, SHORT = 1000, AFTER = 10000;
 var KEEP = [@KEEP@];
 var URLS = KEEP.map(function (k) { return new URL(k, self.location.href).href; });
 var MARK = new URL('flexrig-vendor', self.location.href).href; // only in the cache: the VENDOR of the two alphaTab files in it
 var FROM = {}; // pages shown from the kept copy, by client id: 1, then 2 when a newer copy is kept since
+var slow = 0; // when an answer last ran into LIMIT, or a newer page was kept: for AFTER from then the wait is SHORT
 var mending = null;
 
 function kept(u) { return caches.open(CACHE).then(function (c) { return c.match(u); }).catch(function () {}); }
@@ -1280,10 +1281,11 @@ self.addEventListener('activate', function (e) {
   }).catch(function () {}).then(function () { return self.clients.claim(); }));
 });
 
-// The network first, handed over as soon as its headers are in; the kept copy when there is no answer in LIMIT, no network, a
-// 5xx or a 429. Any other answer (404: the manual has moved) is the server's own. The download is stored in both cases.
+// The network first, handed over as soon as its headers are in; the kept copy when there is no answer in LIMIT (SHORT on a line
+// that was just slow: the redirect page and the manual, or 새로 고침, would each wait again), no network, a 5xx or a 429. Any other answer (404: the manual has moved) is the server's own. The download is stored in both cases.
 self.addEventListener('fetch', function (e) {
-  var q = e.request, u = q.url.split(/[?#]/)[0], page = q.mode === 'navigate', id = page && e.resultingClientId, given = false, old, was, net, copy, timer;
+  var q = e.request, u = q.url.split(/[?#]/)[0], page = q.mode === 'navigate', id = page && e.resultingClientId, given = false, old, was, net, copy, timer,
+    wait = Date.now() - slow < AFTER ? SHORT : LIMIT;
   if (q.method !== 'GET' || URLS.indexOf(u) < 0) return;
   old = kept(u);
   net = fetch(q);
@@ -1298,7 +1300,7 @@ self.addEventListener('fetch', function (e) {
       });
     }
     // Safari로 열기 only sends the browser on to the unit: no waiting
-    if (/[?&]go=remote(&|$)/.test(q.url)) useKept(); else timer = setTimeout(function () { useKept(); }, LIMIT);
+    if (/[?&]go=remote(&|$)/.test(q.url)) useKept(); else timer = setTimeout(function () { if (wait === LIMIT) slow = Date.now(); useKept(); }, wait);
     net.then(function (r) {
       clearTimeout(timer);
       if (r.ok) copy = given ? r : r.clone();
@@ -1310,6 +1312,7 @@ self.addEventListener('fetch', function (e) {
     return Promise.all([was, was && kept(u).then(build)]).then(function (b) {
       if (b[0] === b[1]) return;
       FROM[id] = 2;
+      slow = Date.now();
       return self.clients.get(id).then(function (c) { if (c) c.postMessage({ flexrig: 'new' }); });
     }).then(mend);
   }).catch(function () {}));
