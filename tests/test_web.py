@@ -12832,7 +12832,7 @@ def w49_truth(browser, kw):
     rem_quiet(page, st)
     log = [x for x in rem_short(st["log"][n0:]) if x[0] != "GET"]
     ok(log == [("PUT", "Gray_Comp", '{"Sustain":%s}' % v) for v in ("0.52", "0.55", "0.58")], "W49 f) GUARD three values within 2 s of the rig read went out, the release did not (%r)" % log)
-    ok(last(page) == "방금 YOU에 Sustain 값 3개가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 부르기 · 기기의 Rig가 바뀜: YOU · 다시 읽음", "W49 f) the line says it (%r)" % last(page))
+    ok(last(page) == "방금 YOU에 Sustain 값 3개가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 불러오기 · 기기의 Rig가 바뀜: YOU · 다시 읽음", "W49 f) the line says it (%r)" % last(page))
     d = page.evaluate("() => { const e = %s.getElementById('frr-last'), g = document.createRange(); g.setStart(e.firstChild, 0); const i = e.lastChild.data.indexOf('부르기') + 3; g.setEnd(e.lastChild, i); return [g.getBoundingClientRect().bottom, e.getBoundingClientRect().bottom]; }" % SH) if "부르기" in last(page) else [1, 0]
     ok(d[0] <= d[1] + 1, "W49 f) what happened and what to do are on the two lines shown (%r)" % d)
     ok(not errs, "W49 f) page errors: %s" % errs[:3])
@@ -12853,7 +12853,7 @@ def w49_truth(browser, kw):
 
     # a dial turned with a finger that lifts on the value already sent: no rig read at the release, so the values after the
     # first stay in question. How long that lasts, and which read finds the other rig
-    WENT = "YOU에 Sustain 값 %d개가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 부르기 · 기기의 Rig가 바뀜: YOU · 다시 읽음"
+    WENT = "YOU에 Sustain 값 %d개가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 불러오기 · 기기의 Rig가 바뀜: YOU · 다시 읽음"
 
     def drag(page, k, moves):
         d = page.locator("#frr-pn [data-k='%s'] .kd" % k)
@@ -19240,7 +19240,7 @@ def w45_menu(browser, kw):
     page.wait_for_timeout(200)
     ok(todo.startswith("확인할 것") and NOTE in left and "표식 지우기" in left and "글만 지움 · 기기 값은 그대로" in left,
        "W45 menu d) the note of a page before is in 확인할 것 at the top of 편집 with 표식 지우기 (%r)" % todo[:160])
-    ok(got and page.locator("#frr #frr-todo").count() == 0 and held(page) is None and len(st["log"]) == n0 and "이전 접속 표식 지움" in stx(page),
+    ok(got and page.locator("#frr #frr-todo").count() == 0 and held(page) is None and len(st["log"]) == n0 and "끝나지 않은 것 표식 지움" in stx(page),
        "W45 menu d) 표식 지우기: the box and the record gone, no request (%r, %r)" % (st["log"][n0:][:3], stx(page)[:60]))
     ok(not errs, "W45 menu d) page errors: %s" % errs[:3])
     ctx.close()
@@ -19685,7 +19685,7 @@ def w43_keep(browser, kw):
        "W43 keep i) a note from the page before: the first 저장 asks nothing and names it (%r %r %r)" % (s0[:80], q1, s1[:140]))
     ok("이전 접속" in t and "끝나지 않은 것" in t and note in t and "표식 지우기" in t and "글만 지움 · 기기 값은 그대로" in t,
        "W43 keep i) 확인할 것 has the section with the note and 표식 지우기 (%r)" % t)
-    ok(got and gone and rec is None and n1 == n0 and "이전 접속 표식 지움" in s9,
+    ok(got and gone and rec is None and n1 == n0 and "끝나지 않은 것 표식 지움" in s9,
        "W43 keep i) 표식 지우기: the section and the record gone, no request (%r %r %r %r)" % (got, gone, st["log"][n0:n1], s9[:60]))
     ok(len(q2) == 1 and "이전 접속" not in q2[0] and not p2, "W43 keep i) then 저장 asks as usual (%r)" % q2)
     ok(not errs, "W43 keep i) page errors: %s" % errs[:3])
@@ -22456,6 +22456,108 @@ def w49_join(browser, kw):
        "W49 join b) a note beside a stopped 복사: the refusal names 편집 탭, not 표식 지우기 (%r, %r)" % (rec, t))
     ok(not errs, "W49 join b) page errors: %s" % errs[:3])
     ctx.close()
+    # c) final review: values dragged into another rig, then a run of many keys in the same sheet: nothing more goes out and
+    # 방금 keeps the whole warning (the run's own 'stopped' line had taken its place, behind an open sheet)
+    VIS = "() => document.dispatchEvent(new Event('visibilitychange'))"
+
+    def dragged(**ro):
+        st = dev_rigset(dev_you("TST-YOU"), dev_you("YOU"))
+        ctx = browser.new_context(**kw)
+        ctx.set_default_timeout(6000)
+        mock_dev(ctx, st)
+        ctx.route(ROUTE, lambda r: r.abort() if st.get("cut") else st["_handle"](r))
+        page, errs = remote_open(ctx, **ro)
+        page.on("dialog", lambda d: d.accept())
+        rslot(page, 1)
+        page.wait_for_selector("#frr-pn [data-k='Sustain']")
+        page.wait_for_timeout(200)
+        return st, ctx, page, errs
+
+    def drag3(page):
+        for pos in (500, 560, 620):
+            dev_set(page, "Sustain", pos)
+            page.wait_for_timeout(130)
+        page.wait_for_timeout(200)
+    WARN = "가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 불러오기"
+    for what, sel in (("모든 Scene", "#frr-bsc [data-all] button"), ("지금 Scene에서만 켬", "#frr-pn button:has-text('에서만 켬')")):
+        st, ctx, page, errs = dragged()
+        rclose(page, "[data-a='reload']")
+        page.wait_for_timeout(400)
+        rslot(page, 1)
+        page.wait_for_selector("#frr-pn [data-k='Sustain']")
+        dev_load(st, "YOU")
+        drag3(page)
+        n0 = len(st["log"])
+        b = page.locator(sel)
+        b.nth(1 if what == "모든 Scene" else 0).click()
+        page.wait_for_timeout(1200)
+        l = last(page)
+        w = [x[1] for x in st["log"][n0:] if x[0] != "GET"]
+        ok(not w and "YOU에 Sustain 값" in l and WARN in l and "기기의 Rig가 바뀜: YOU" in l, "W49 join c) %s after values went into YOU: 0 writes and the whole warning under 방금 (%r, %r)" % (what, w, l))
+        ok(not errs, "W49 join c) page errors: %s" % errs[:3])
+        ctx.close()
+    # the rig changed after the first key: the reason is said
+    st = dev_rigset(dev_you("TST-YOU"), dev_you("YOU"))
+    ctx = browser.new_context(**kw)
+    ctx.set_default_timeout(6000)
+    mock_dev(ctx, st)
+    went = []
+
+    def change(r):
+        q = r.request
+        x = st["_handle"](r)
+        if q.method == "PUT" and q.url.endswith("/Evil/Engine/FootSwitch"):
+            went.append(q.post_data)
+            if len(went) == 1:
+                dev_load(st, "YOU")
+        return x
+    ctx.route(ROUTE, change)
+    page, errs = remote_open(ctx)
+    page.on("dialog", lambda d: d.accept())
+    page.wait_for_timeout(200)
+    rscene(page, 3)
+    page.locator("#frr-pn [data-a='sccopy'][data-v='1']").click()
+    page.wait_for_function("() => /멈춤/.test(%s.getElementById('frr-last').textContent)" % SH)
+    page.wait_for_timeout(600)
+    ok(len(went) == 1 and "1개 보낸 뒤 멈춤" in last(page) and "기기의 Rig가 바뀜: YOU" in last(page), "W49 join c) another rig after the first key: 1 PUT, the line says why it stopped (%d, %r)" % (len(went), last(page)))
+    ctx.close()
+    # d) the read that finds the other rig answered only on its third try (5.5 s without Wi-Fi): the warning is still said
+    st, ctx, page, errs = dragged(retry=True)
+    dev_load(st, "YOU")
+    drag3(page)
+    st["cut"] = True
+    page.evaluate(VIS)
+    page.wait_for_timeout(5500)
+    st["cut"] = False
+    page.wait_for_function("() => /다시 연결됨/.test(%s.getElementById('frr-last').textContent)" % SH, timeout=9000)
+    page.wait_for_timeout(300)
+    ok("YOU에 Sustain 값" in last(page) and WARN in last(page), "W49 join d) the third try finds YOU: the warning is said (%r)" % last(page))
+    ctx.close()
+    # e) values still waiting when the connection went: dropped before the tries, and said with 다시 연결됨 (or with 다시 읽기)
+    for how in ("a try", "다시 읽기"):
+        st, ctx, page, errs = dragged(retry=True)
+        kept = []
+        ctx.route(re.compile("/Gray_Comp$"), lambda r: kept.append(r) if r.request.method == "PUT" and not kept else r.fallback())
+        for _ in range(3):
+            page.locator("#frr-pn [data-k='Sustain'] [data-a='up']").click()
+            page.wait_for_timeout(60)
+        n0 = len([x for x in st["log"] if x[0] == "PUT"])
+        st["cut"] = True
+        page.evaluate(VIS)
+        page.wait_for_timeout(1500 if how == "a try" else 1300)
+        st["cut"] = False
+        if how == "다시 읽기":
+            rclose(page, "[data-a='reload']")
+        page.wait_for_function("() => /연결됨|다시 읽음/.test(%s.getElementById('frr-st').textContent) && !/다시 연결 중/.test(%s.getElementById('frr-st').textContent)" % (SH, SH), timeout=9000)
+        page.wait_for_timeout(300)
+        t = page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+        ok(kept and "기다리던 값 안 보냄" in t and len([x for x in st["log"] if x[0] == "PUT"]) == n0, "W49 join e) %s: values dropped before the tries are said, none is sent (%r)" % (how, t[:160]))
+        for r in kept:
+            try:
+                r.abort()
+            except Exception:
+                pass
+        ctx.close()
 
 
 def w49_checks(browser, kw):
@@ -22606,15 +22708,55 @@ def w49_checks(browser, kw):
         page.wait_for_timeout(60)
         v = page.locator(sel).first.text_content() if page.locator(sel).count() else ""
         ok(v and not re.search("실기 (체크|기록|확인|항목)", v), "W49 one name on %s (%r)" % (h, re.findall(".{0,12}실기 (?:체크|기록|확인|항목).{0,12}", v)[:3] if v else "none"))
-    # final review: the words a step quotes are on the remote; H-43 can be done on a design with a block kind twice (nine of
-    # ten have Para EQ twice): the second one goes out first, and the header's mark is explained where the check asks
-    src = open(os.path.join(ROOT, "web", "flexrig.user.js"), encoding="utf-8").read()
+    # final review: H-43 can be done on a design with a block kind twice (nine of ten have Para EQ twice): the second one goes
+    # out first, a kind that is not there yet goes in; the remote reads the other rig, so its own mark goes too
     every = [x for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for i in g["items"] for x in i.get("steps", [])]
-    for w in ("확인 전 기능", "복사본 만들기", "새 이름으로 저장", "API 확인", "보고서 복사", "+ 여기에 넣기", "↓ 뒤 칸", "같은 블록 하나 더", "Rig 불러오기", "다시 읽기", "블록 넣기"):
-        ok(any(w in x for x in every) and w in src, "W49 a step says '%s' and the remote has it (%r, %r)" % (w, any(w in x for x in every), w in src))
     h43 = next(i for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for i in g["items"] if i["id"] == "H-43")["steps"]
-    k = [i for i, x in enumerate(h43) if "같은 종류 블록이 둘" in x and "빼기" in x]
-    ok(len(k) == 1 and k[0] < min(i for i, x in enumerate(h43) if "+ 여기에 넣기" in x) and any("Discard" in x and "저장 안 한 변경" in x for x in h43), "W49 H-43 names what to prepare and the mark that stays (%r)" % h43[5:8])
+    k = [i for i, x in enumerate(h43) if "같은 종류가 둘" in x and "빼기" in x]
+    ok(len(k) == 1 and "없던 종류" in h43[k[0] + 1] and "+ 여기에 넣기" in h43[k[0] + 1] and "Discard" in h43[k[0] - 1] and h43[k[0] - 1].count("다시 읽기") == 2, "W49 H-43 names what to prepare (%r)" % h43[5:8])
+    # the buttons a step quotes, as the remote draws them (its comments quote old names, so its source is no proof)
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    st = dev_rigset(dev_you("TST-YOU"), dev_you("YOU"))
+    rc = browser.new_context(**kw)
+    mock_dev(rc, st)
+    rp, re_ = remote_open(rc)
+    see = []
+    look = lambda: see.append(rp.evaluate("() => Array.from(%s.querySelectorAll('button, a, h3, [role=switch]')).filter(e => e.getClientRects().length).map(e => e.textContent + ' ' + (e.getAttribute('aria-label') || '')).join(' | ')" % SH))
+    rtab(rp, "edit", "chain")
+    rp.locator("#frr [data-a='mvsw']").click()
+    rp.wait_for_timeout(200)
+    look()
+    rp.on("dialog", lambda d: d.accept())
+    rslot(rp, 8)
+    rp.wait_for_timeout(600)
+    look()
+    rclose(rp)
+    rslot(rp, 11)
+    rp.wait_for_timeout(500)
+    rp.locator("#frr-pn [data-a='rm']").click()
+    rp.wait_for_timeout(900)
+    rclose(rp)
+    rslot(rp, 10)
+    rp.wait_for_function("() => /같은 블록 하나 더/.test(%s.querySelector('#frr-pn').textContent)" % SH, timeout=5000)
+    look()
+    rclose(rp)
+    rp.locator("#frr [data-a='put']").first.click()
+    rp.wait_for_timeout(300)
+    look()
+    rslot(rp, 11) if False else None
+    rtab(rp, "rig")
+    look()
+    rtab(rp, "dev")
+    look()
+    dev_load(st, "YOU")
+    rp.locator("#frr [data-a='reload']").click()
+    rp.wait_for_timeout(700)
+    rtab(rp, "rig")
+    look()
+    see = " | ".join(see)
+    miss = [w for w in ("확인 전 기능", "복사본 만들기", "새 이름으로 저장", "API 확인", "+ 여기에 넣기", "↓ 뒤 칸", "같은 블록 하나 더", "Rig 불러오기", "다시 읽기", "블록 넣기") if w not in see or not any(w in x for x in every)]
+    ok(not miss, "W49 every button a step names is on the remote (missing %r)" % miss)
+    rc.close()
     # the build refuses steps it cannot draw (tools/build.py cross_check)
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import build as B

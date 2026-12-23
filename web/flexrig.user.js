@@ -205,8 +205,8 @@
   // v0.30.0 S.went: the values the device answered that a slider being dragged sent within 2 s of the last rig read
   // ([{ k, at, rig }], pump). A rig read sent after them that shows their rig takes them off (wentOff: rigNow, status);
   // one that shows another rig says them once: '<rig>에 Sustain 값 3개가 …' in front of the line that says the rig
-  // changed. That is when the newest was at most WENT_MS old as that read went out (S.askAt: rigNow; S.gateAt: a read
-  // of the screen). After that the turn of the dial is over and the rig was changed since, as far as the remote can
+  // changed. That is when the newest was at most WENT_MS old as that read went out (S.askAt: rigNow; S.rdAt: a read
+  // of the screen, the first of its tries). After that the turn of the dial is over and the rig was changed since, as far as the remote can
   // tell (a finger that lifts on the value already sent makes no rig read): the line says only that it changed
   var WENT_MS = 5000;
   S.went = [];
@@ -219,13 +219,13 @@
   function wentSay() {
     var l = S.went, n = {}, ks = [], i;
     S.went = [];
-    if (!l.length || Math.max(S.askAt, S.gateAt) - l[l.length - 1].at > WENT_MS) return '';
+    if (!l.length || Math.max(S.askAt, S.rdAt || 0) - l[l.length - 1].at > WENT_MS) return '';
     for (i = 0; i < l.length; i++) {
       if (!n.hasOwnProperty(l[i].k)) { n[l[i].k] = 0; ks.push(l[i].k); }
       n[l[i].k]++;
     }
     for (i = 0; i < ks.length; i++) ks[i] += ' 값 ' + n[ks[i]] + '개';
-    return ((S.rigs || {}).loadedName || '(이름 없음)') + '에 ' + ks.join(', ') + '가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 부르기 · ';
+    return ((S.rigs || {}).loadedName || '(이름 없음)') + '에 ' + ks.join(', ') + '가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 불러오기 · ';
   }
   // a read of the screen (다시 읽기, the phone awake again) that found the other rig itself: no write waited on it, so no
   // rigMsg said it. Called by status; the line is put in front once that read has drawn the screen
@@ -497,7 +497,8 @@
   // v0.30.0 again: true for a try rtGo starts (the line says 다시 연결 중); any other read ends the tries before it
   function load(msg, again) {
     var t0 = Date.now(), my = ++S.ld;
-    if (!again) rtEnd();
+    // S.rdAt: when this read began, the first of its tries when it is one of them (wentSay)
+    if (!again) { rtEnd(); S.rdAt = t0; }
     S.gateAt = 0;
     if (again) status(rtLine());
     else if (!S.slots.length) status('기기 읽는 중');
@@ -537,6 +538,10 @@
       if (moved) m = '칸의 블록이 바뀌어 기다리던 값 안 보냄' + (m ? ' · ' + m : '');
       if (lost) m = '다른 Rig라 안 보냄' + (m ? ' · ' + m : '');
       if (back) m = back + (m && m !== '다시 읽음' ? ' · ' + m : '');
+      // v0.30.0 final review: what waited was dropped before the tries (rtGo): said by the good read that ends them, whoever
+      // started it
+      if (RT.d) m = '기다리던 값 안 보냄' + (m ? ' · ' + m : '');
+      RT.d = 0;
       if (m) el.st.textContent = m + ' · ' + el.st.textContent;
       if (S.sel) openSlot(S.sel, true);
       else if (S.view && sceneBy(S.view)) drawScene();
@@ -559,7 +564,7 @@
   // good read after it says 다시 연결됨 unless another result came since (that one stays). The read before a value from an
   // old screen that got no answer (preNo) starts the same tries. RT: n the try on the way or
   // done (0 none), t the timer, lost (a read failed since the last good one). window.__flexrigRemote.retry = false: off
-  var RT = { n: 0, t: 0, lost: false }, RT_MS = [1000, 2000, 4000];
+  var RT = { n: 0, t: 0, lost: false, d: 0 }, RT_MS = [1000, 2000, 4000];
   function rtLine() { return '다시 연결 중 · ' + RT.n + '/' + RT_MS.length; }
   function rtEnd() { if (RT.t) clearTimeout(RT.t); RT.t = 0; RT.n = 0; }
   // after a failed read: true when the line of the tries is on the screen (fail says nothing then)
@@ -577,7 +582,7 @@
     RT.t = 0;
     if (!S.shown || document.visibilityState !== 'visible' || !S.stale || S.busy || S.job) return rtQuit();
     RT.n++;
-    drop();
+    RT.d += drop();
     load('', true);
   }
   // the tries end here: a line that still says 다시 연결 중 says why there is no connection
@@ -1544,7 +1549,7 @@
     return '<div class="sec" data-cpp><h3>' + (p.copy ? '복사 멈춤' : '멈춤') + ' <span>' + esc(p.abs) + '</span></h3><p class="hint">' + (S.fs ? esc(swKeys(cpLeft(p)).replace(/ ([^ ,]+)(?=,|$)/g, '\u00a0$1')) : '남은 키 확인 못 함 · 다시 읽기') + '</p>' +
       (moved || why ? '<p class="hint">' + (moved ? '칸의 블록이 바뀜 · 이어서는 안 보냄 · 지금대로' : '이어서 없음 · ' + esc(why)) + '</p>' : '') + '<div class="slots">' +
       (go ? '<button type="button" data-a="cpgo" data-can="edit"' + d + '>이어서</button>' : '') + '<button type="button" data-a="cpkeep" data-can="edit"' + d + '>지금대로</button></div>' +
-      '<p class="hint">' + (go ? '이어서: 남은 키를 보냄 · ' : '') + '지금대로: 이 표시만 지움</p></div>';
+      '<p class="hint">' + (go ? '이어서: 남은 키를 보냄 · ' : '') + '지금대로: 이 표식만 지움</p></div>';
   }
 
   // ------------------------------------------------------------ what was unresolved survives closing the page (v0.25.2, GPT review v0.6.0 R3)
@@ -2302,7 +2307,7 @@
     if (!leftNow()) return;
     S.left = null;
     relock();
-    status('이전 접속 표식 지움');
+    status('끝나지 않은 것 표식 지움');
   };
   ACT.copy = function () { copy(); };
   ACT.save = function () { save(); };
@@ -2607,7 +2612,10 @@
       // closed: nothing more goes out; the screen is read when it opens again
       if (e && e.message === 'closed') { relock(); say(pre + at() + ' · 리모컨을 닫아 멈춤' + tail + rest()); return; }
       // another rig (name or id), or a read of the screen started meanwhile: that read is on the way and says so
-      if (e && (e.changed || e.old)) { S.lp.then(function () { say(pre + (e.old ? ' · 새로 읽은 화면이 있어 멈춤' : '') + at() + tail + rest()); }); return; }
+      // (v0.30.0 final review: nothing went out and nothing is kept: that read's line stays under 방금, as after one cell: it
+      // says which rig, and the values that may have gone into it; after the first key the stop line names the rig)
+      if (e && e.changed && !sent && !tail) return;
+      if (e && (e.changed || e.old)) { S.lp.then(function () { say(pre + (e.old ? ' · 새로 읽은 화면이 있어 멈춤' : ' · 기기의 Rig가 바뀜: ' + ((S.rigs || {}).loadedName || '(이름 없음)')) + at() + tail + rest()); }); return; }
       load().then(function (ok) {
         say(pre + at() + ' · ' + (!e ? '' : e.message === 'moved' ? '칸이 바뀜' : e.status === 0 ? '기기 응답 없음' : e.status > 0 ? '기기 응답 오류 ' + e.status : e.lock ? '쓰기 멈춤' : '허용 안 된 키') + (ok ? ' · 다시 읽음' : ' · 다시 읽기 실패') + tail + rest());
       });
