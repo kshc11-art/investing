@@ -1349,11 +1349,13 @@
     return out.join(' · ') + (n > 3 ? ' 외 ' + (n - 3) + '개' : '');
   }
   function hdStop() {
-    var l = hdList(), i, fresh = false;
+    var l = hdList(), i, fresh = false, p;
     for (i = 0; i < l.length; i++) if (!l[i].seen) fresh = true;
     if (!fresh) return cpStop();
     for (i = 0; i < l.length; i++) l[i].seen = true;
-    return '저장 안 함 · Scene 값 확인 안 됨: ' + hdSay(l) + ' · 다시 읽기, 또는 기기 값으로 저장하려면 저장 한 번 더';
+    // v0.30.0: the run those keys are of, stopped half way, is said in the same press
+    if ((p = cpPend())) p.seen = true;
+    return '저장 안 함 · Scene 값 확인 안 됨: ' + hdSay(l) + (p ? ' · 멈춘 ' + p.words + ' · ' + swKeys(cpLeft(p)) : '') + ' · 다시 읽기, 또는 기기 값으로 저장하려면 저장 한 번 더';
   }
   function hdKeep() { var l = hdList(); return (l.length ? ' · 확인 안 된 Scene 값은 기기 값으로 저장: ' + hdSay(l) : '') + cpHeld(); }
 

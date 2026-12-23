@@ -10558,6 +10558,45 @@ def w49_stale(browser, kw):
        "W49 stale a) the block's model changed on the unit: nothing sent, the sheet read again (%r, %r)" % (writes(st, n0), stx(page)[:80]))
     ok(not errs, "W49 stale a) tg page errors: %s" % errs[:3])
     ctx.close()
+    # the value sent last, set back on the unit: the same value entered again goes out (send leaves out a release at the
+    # value sent last), after the refusal and after 다시 읽기
+    st = dev_you()
+    ctx, page, errs = sheet3(st)
+    tap(page, st, KN["up"])
+    od(st)["Drive"] = 0.6
+    page.wait_for_timeout(2100)
+    w1, _ = tap(page, st, KN["up"])
+    d1 = drive(page)
+    w2, _ = tap(page, st, KN["up"])
+    ok(not w1 and d1 == "60" and w2 == [("PUT", "Palace_OD", '{"Drive":0.61}')] and drive(page) == "61", "W49 stale a) 61 sent, 60 again on the unit: + refused once, then 61 goes out (%r %r %r %r)" % (w1, d1, w2, drive(page)))
+    w1, _ = tap(page, st, KN["on"])
+    od(st)["On"] = False
+    page.wait_for_timeout(2100)
+    w2, _ = tap(page, st, KN["on"])
+    w3, _ = tap(page, st, KN["on"])
+    ok(len(w1) == 1 and not w2 and w3 == [("PUT", "Palace_OD", '{"On":true}')] and page.locator(KN["on"]).inner_text().strip() == "켜짐", "W49 stale a) 켜짐 sent, off again on the unit: the tap after the refusal turns it on (%r %r %r)" % (w1, w2, w3))
+    od(st)["Drive"] = 0.6
+    rclose(page, "[data-a='reload']")
+    page.wait_for_timeout(500)
+    rslot(page, 3)
+    page.wait_for_selector("#frr-pn [data-k='Drive']", timeout=5000)
+    page.wait_for_timeout(100)
+    w, _ = tap(page, st, KN["up"])
+    ok(w == [("PUT", "Palace_OD", '{"Drive":0.61}')], "W49 stale a) 61 sent, 60 again on the unit, 다시 읽기: + sends 61 (%r)" % w)
+    # the sheet closed and the block's model changed before the read answers: the value of the model before is not sent
+    rslot(page, 4)
+    page.wait_for_selector("#frr-pn [data-k='GainA']", timeout=5000)
+    page.wait_for_timeout(2200)
+    page.evaluate("() => { const f = window.fetch; window.fetch = (u, o) => /Patch.Amp$/.test(u) && (!o || o.method === 'GET') ? new Promise(r => setTimeout(r, 400)).then(() => f(u, o)) : f(u, o); }")
+    n0 = len(st["log"])
+    page.locator("#frr-pn [data-k='GainA'] [data-a='up']").click()
+    st["objs"]["Amp"]["props"]["Type"] = 2
+    rclose(page)
+    page.wait_for_timeout(1200)
+    seen.append(stx(page))
+    ok(not writes(st, n0) and "모델이 기기에서 바뀌어 있음 · 안 보냄" in stx(page), "W49 stale a) +, 닫기, another model on the unit: nothing sent (%r, %r)" % (writes(st, n0), stx(page)[:80]))
+    ok(not errs, "W49 stale a) sent last page errors: %s" % errs[:3])
+    ctx.close()
 
     # ================================================================ b) the page shown again while a write of many keys runs
     def swap13(page):
@@ -10706,6 +10745,7 @@ def w49_stale(browser, kw):
 
     # 이어서 refuses when what it finishes changed on the unit: a key of the target, the source, the block in a slot
     for what, change, word in (("a key of A1", lambda s: s["fs"]["props"].__setitem__("Scene1_8_Mode", 0), "A1 9 BBD Delay"),
+                               ("a key of A1 that was as A3's", lambda s: s["fs"]["props"].__setitem__("Scene1_2_Mode", 0 if s["fs"]["props"]["Scene1_2_Mode"] else 1), "A1 3 Palace OD"),
                                ("the source A3", lambda s: s["fs"]["props"].__setitem__("Scene3_8_Mode", 0), "A3 켬·끔이 기기에서 바뀜 (9 BBD Delay)"),
                                ("the name of A1", lambda s: s["fs"]["props"].__setitem__("UserFootSwitchText1", "SOLO"), "이름이 기기에서 바뀜 (CLEAN → SOLO)"),
                                ("the block in slot 8", lambda s: (s["chain"].__setitem__(7, 11), dev_make(s, 8)), "8번 칸의 블록이 바뀜")):
@@ -10775,6 +10815,73 @@ def w49_stale(browser, kw):
     ok(had and acts(page, "#frr-todo") == [] and len(q) == 1 and "멈춘" not in q[0], "W49 stale c) the key left set by its own cell: nothing is left (%r, %r)" % (had, q))
     ok(not errs, "W49 stale c) cell page errors: %s" % errs[:3])
     ctx.close()
+
+    # all Scenes: the box on every sheet; another run waits, no question; the same one again runs to the end and frees it
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    rscene(page, 3)
+    st["n"], st["refuse"] = 0, 2
+    page.locator("#frr-pn [data-a='sccopy'][data-v='all']").click()
+    ended(page)
+    st["refuse"] = None
+    b = []
+    for n in (1, 2, 3):
+        rscene(page, n)
+        page.wait_for_timeout(120)
+        b.append(len(acts(page)))
+    t = boxt(page)
+    seen.append(t)
+    ok(b == [2, 2, 2] and "A3 → 모든 Scene" in t, "W49 stale c) 모든 Scene 복사 stopped: the box on the three sheets (%r, %r)" % (b, t[:90]))
+    rscene(page, 1)
+    n0, a0 = len(st["log"]), len(st["asked"])
+    page.locator("#frr-pn [data-a='sccopy'][data-v='2']").click()
+    page.wait_for_timeout(300)
+    seen.append(stx(page))
+    ok(len(st["log"]) == n0 and len(st["asked"]) == a0 and "안 보냄 · 멈춘 것부터: A3 LEAD → 모든 Scene 복사" in stx(page), "W49 stale c) another 복사 waits: no question, no request (%r)" % stx(page)[:120])
+    rscene(page, 3)
+    page.locator("#frr-pn [data-a='sccopy'][data-v='all']").click()
+    line = ended(page)
+    ok("30개 가운데 30개 맞음" in line and fsm(st, 1) == fsm(st, 3) == fsm(st, 2) and acts(page) == [] and page.evaluate("(k) => localStorage.getItem(k)", KEY) is None, "W49 stale c) the same 복사 again: to the end, nothing left (%r, %r)" % (line, acts(page)))
+    ok(not errs, "W49 stale c) all page errors: %s" % errs[:3])
+    ctx.close()
+    # stopped by 리모컨 닫기 and by a newer read: kept too; the unit back as before the run: nothing half done; saved as it is: done
+    for what, js in (("closed", "() => { window.__flexrigRemote.hide(); }"), ("newer read", "() => { window.__flexrigRemote.show(); }")):
+        st = dev_you()
+        a1 = fsm(st, 1)
+        ctx, page, errs = opened(st)
+        rscene(page, 3)
+        st["n"], st["hold"] = 0, 2
+        page.locator("#frr-pn [data-a='sccopy'][data-v='1']").click()
+        until(page, lambda: st["kept"])
+        page.evaluate(js)
+        page.wait_for_timeout(200)
+        let(st)
+        page.wait_for_timeout(300)
+        n0 = len(st["log"])
+        if what == "closed":
+            page.evaluate("() => { window.__flexrigRemote.show(); }")
+        until(page, lambda: not busy(page))
+        page.wait_for_timeout(400)
+        rclose(page)
+        t = boxt(page, "#frr-todo")
+        ok("남은 키 3개" in t and not writes(st, n0) and len(fs_puts(st)) == 2, "W49 stale c) %s after 2 of 5 keys: kept, three left, nothing more sent (%r, %d)" % (what, t[:120], len(fs_puts(st))))
+        if what == "closed":
+            for i, v in enumerate(a1[:14]):
+                st["fs"]["props"]["Scene1_%d_Mode" % i] = v
+            st["fs"]["props"]["SceneDoubleSwitch1"] = a1[14]
+            page.locator("#frr [data-a='reload']").first.click()
+            page.wait_for_timeout(500)
+            st["answers"] = [False]
+            q, p, s, _ = press(page, st)
+            ok(acts(page, "#frr-todo") == [] and len(q) == 1 and "멈춘" not in q[0], "W49 stale c) every key back on the unit as before the run: nothing is left (%r, %r)" % (acts(page, "#frr-todo"), q))
+        else:
+            q0, _, s0, _ = press(page, st)
+            q, p, s, _ = press(page, st)
+            ok(not q0 and "저장 안 함" in s0 and "멈춘 A3 LEAD → A1 CLEAN 복사 · 남은 키 3개" in s0, "W49 stale c) keys not read back and the run they are of: one 저장 press says both (%r, %r)" % (q0, s0[:200]))
+            ok(len(q) == 1 and "멈춘 복사를 이대로 저장: A3 → A1 (남은 키 3개)" in q[0] and len(p) == 1 and acts(page, "#frr-todo") == [] and page.evaluate("(k) => localStorage.getItem(k)", KEY) is None,
+               "W49 stale c) saved as it is: the box and the record go (%r, %r, %r)" % (q, p, acts(page, "#frr-todo")))
+        ok(not errs, "W49 stale c) %s page errors: %s" % (what, errs[:3]))
+        ctx.close()
 
     # a stored copy of another shape is not used
     for what, cut in (("a key that is no Scene key", lambda c: c["items"][0].__setitem__("key", "SceneActive1")), ("a value 3", lambda c: c["items"][0].__setitem__("v", 3)),
