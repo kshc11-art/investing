@@ -11792,6 +11792,15 @@ def w51_todo(browser, kw):
     r = same(page, 1, "c) the copy gone, the original still off in A3")
     ok(r and "새 블록 없음 · A3 지금: 8번 원래 블록 끔 · 넣기 전: 켬" in r[0], "W51 todo c) the row says what is not as before (%r, %r)" % (r, last(page)[:160]))
     seen.append(last(page))
+    # 저장 stops once with it; read again and still the same, the next 저장 asks (answered 취소 here)
+    page.evaluate("() => { window.__cf = window.confirm; window.__ask = []; window.confirm = (m) => { window.__ask.push(m); return false; }; }")
+    n0, held = len(st["log"]), []
+    for tapped in ("save", "reload", "save"):
+        page.locator("#frr .acts [data-a='%s']" % tapped).click()
+        rem_quiet(page, st, 600)
+        held.append([last(page), len(page.evaluate("() => window.__ask"))])
+    q = page.evaluate("() => { window.confirm = window.__cf; return window.__ask; }")
+    ok("저장 안 함" in held[0][0] and [x[1] for x in held] == [0, 0, 1] and "새 블록 없음" in q[0] and not [x for x in st["log"][n0:] if x[0] == "POST"], "W51 todo c) 저장 stops once with that row, then asks with it (%r, %r)" % (held, q))
     st["fs"]["props"]["Scene3_7_Mode"] = 1
     page.locator("#frr .acts [data-a='reload']").click()
     rem_quiet(page, st, 600)
