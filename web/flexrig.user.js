@@ -1369,7 +1369,7 @@
   // and 지금대로 at the top of the sheets of its Scenes and in '확인할 것', the first 저장 press stops (hdStop) and the next
   // asks with it (hdKeep). 이어서 (cpRest) reads the chain, the FootSwitch and the rig and sends the keys left, one a
   // request; a block, a Scene, the source or a key that is as neither before nor after the run: nothing is sent. No
-  // 처음대로: the person can copy or set the Scenes again. One at a time: another 복사 or 모든 Scene run waits (cpFirst)
+  // 처음대로: the person can copy or set the Scenes again. One at a time: another 복사, 모든 Scene run or 자리 바꾸기 waits (cpFirst)
   var CP = { pend: null };
   function cpFrom(it, v) { return v === it.from || (it.from === null && !(v === 0 || v === 1 || v === 2)); }
   // the run of the rig on screen; a newer FootSwitch read that shows every key as after or every key as before the run
@@ -2677,6 +2677,8 @@
     words = a.label + ' ↔ ' + b.label + ' 자리 바꾸기';
     // v0.25.2 (R2): one stopped swap at a time: a swap of any pair waits (its values from before would be lost)
     if (p) return status(words + ': 멈춘 자리 바꾸기 ' + p.abs + '부터 · 그 Scene 창의 이어서·처음대로·지금대로');
+    // v0.30.0: a pair with a half-copied Scene in it would trade the half state away from its box
+    if (cpFirst(words)) return;
     was = cpSnap(n1, n2);
     cpOn('swap', n1, n2);
     if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 그대로라 기기에서 바꿈 · 저장해야 기기에 남음' + holdWarn())) return cpOff();
