@@ -20,6 +20,10 @@ T10 feature inventory (v0.23.2, data/features.json): a row naming a test that te
     table has one row per feature. v0.24.1: a helper (ok, go, main) or a test named twice in a row stops it too,
     and a file whose top level is not an object gives an error line, not a traceback. v0.25.0: a top-level function of
     tests/test_web.py (a test or a helper) defined twice stops it
+T11 the offline worker (v0.32.0, sw.js written by tools/build.py): one of the outputs of --check, the four kept files are
+    there, the remote's file is not among them, its hash is that of the alphaTab files (a release of the page alone leaves
+    sw.js as it is), OFFLINE = False writes the off form (in a scratch copy). A tree built with OFFLINE = False: its sw.js is
+    the off form, the rest runs in the scratch copy
 
 None of these touch the hardware: passing them is not HARDWARE VERIFIED.
 Usage: python3 tests/run_tests.py [--skip-web]
@@ -518,6 +522,90 @@ def t10():
     record("T10", "25 doc feature table: one row per feature", bool(want) and sorted(ids) == want, "doc %d rows, data %d" % (len(ids), len(want)))
 
 
+def t11_on(sw, page, want):
+    m = re.search(r"KEEP = \[([^\]]*)\]", sw)
+    keep = re.findall(r"'([^']*)'", m.group(1)) if m else []
+    gone = [k for k in keep if not os.path.isfile(os.path.join(ROOT, *(k + "index.html" if k.endswith("/") else k).split("/")))]
+    record("T11", "keeps the redirect page, the manual and the two alphaTab files, all in the tree", keep == want and not gone, "%s, not there: %s" % (keep, gone or 0))
+    record("T11", "the remote's file is not in it", bool(sw) and not re.search(r"flexrig[.](?:user|meta)", sw), "%d bytes" % len(sw))
+    h = hashlib.sha256()
+    for k in want[2:]:
+        h.update(open(os.path.join(ROOT, *k.split("/")), "rb").read())
+    m = re.search(r"VENDOR = '([0-9a-f]{12})'", sw)
+    record("T11", "its hash is that of the two alphaTab files", bool(m) and m.group(1) == h.hexdigest()[:12], "%s, files %s" % (m and m.group(1), h.hexdigest()[:12]))
+    m = re.search(r"/(<title>[^/]+)/[.]test", sw)
+    record("T11", "both kept pages have the title it asks for before it keeps a page", bool(m) and m.group(1) in page and m.group(1) in open(os.path.join(ROOT, "index.html"), encoding="utf-8").read(), m.group(1) if m else "no title in sw.js")
+
+
+def t11():
+    log("\n## T11 offline worker (v0.32.0): sw.js")
+    f = os.path.join(ROOT, "sw.js")
+    sw = open(f, encoding="utf-8").read() if os.path.exists(f) else ""
+    want = ["./", "web/index.html", "web/vendor/alphatab/alphaTab.min.js", "web/vendor/alphatab/Bravura.woff2"]
+    page = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    on = bool(re.search(r"^OFFLINE = True$", open(os.path.join(ROOT, "tools", "build.py"), encoding="utf-8").read(), re.M))
+    off = lambda sw, page: "caches.delete" in sw and "registration.unregister" in sw and "'fetch'" not in sw and '"offline":false' in page
+    if on:
+        t11_on(sw, page, want)
+    else:
+        record("T11", "OFFLINE = False: sw.js is there in its off form, the page knows", off(sw, page), "%d bytes" % len(sw))
+        log("- SKIP: OFFLINE = False in tools/build.py, the checks of the on form's sw.js are not run")
+    m = re.search(r'<meta name="flexrig-build" content="([^"+]+)[+]([0-9a-f]{12})">', page[:6000])
+    record("T11", "the page's head says its build (version + 12 hex)", bool(m), m.group(0) if m else "no stamp")
+    tmp = tempfile.mkdtemp(prefix="flexrig-offline-")
+    try:
+        d = os.path.join(tmp, "t")
+        shutil.copytree(ROOT, d, ignore=shutil.ignore_patterns(".git", ".claude", "__pycache__", "raw", "node_modules"))
+
+        def build(*a):
+            p = subprocess.run([sys.executable, os.path.join(d, "tools", "build.py")] + list(a), capture_output=True, text=True)
+            return p.returncode, p.stdout + p.stderr
+
+        def read(*p):
+            q = os.path.join(d, *p)
+            return open(q, encoding="utf-8").read() if os.path.exists(q) else ""
+
+        def edit(fn, *p):
+            s = read(*p)
+            n = fn(s)
+            open(os.path.join(d, *p), "w", encoding="utf-8", newline="\n").write(n)
+            return n != s
+        # the copy starts in the on form, whatever the tree has
+        edit(lambda s: re.sub(r"^OFFLINE = False$", "OFFLINE = True", s, flags=re.M), "tools", "build.py")
+        build()
+        # a copy without sw.js, or with an edited one, is out of date
+        if os.path.exists(os.path.join(d, "sw.js")):
+            os.remove(os.path.join(d, "sw.js"))
+        rc, out = build("--check")
+        record("T11", "--check names a missing sw.js", rc == 1 and "STALE sw.js" in out, "exit=%d %s" % (rc, [x.strip() for x in out.splitlines() if "STALE" in x][:3]))
+        build()
+        a = read("sw.js"), read("web", "index.html")
+        rc, out = build("--check")
+        record("T11", "built again: the same bytes", rc == 0 and bool(a[0]) and "STALE" not in out, "exit=%d" % rc)
+        # another page, the same sw.js and another stamp
+        def stamp(s):
+            m = re.search(r'name="flexrig-build" content="([^"]*)"', s[:6000])
+            return m.group(1) if m else ""
+        edit(lambda s: s + "\n// another page\n", "web", "app.js")
+        build()
+        b = read("sw.js"), read("web", "index.html")
+        record("T11", "a release of the page alone: sw.js byte for byte, the page's stamp new", bool(a[0]) and a[0] == b[0] and stamp(a[1]) != stamp(b[1]), "%s, %s" % (stamp(a[1]) or "-", stamp(b[1]) or "-"))
+        # OFFLINE = False
+        ch = edit(lambda s: re.sub(r"^OFFLINE = True$", "OFFLINE = False", s, flags=re.M), "tools", "build.py")
+        rc, out = build()
+        s = read("sw.js")
+        record("T11", "OFFLINE = False: sw.js still written, it deletes and unregisters and answers nothing",
+               ch and rc == 0 and off(s, read("web", "index.html")), "exit=%d, %d bytes" % (rc, len(s)))
+        record("T11", "OFFLINE = False: the page knows", '"offline":false' in read("web", "index.html") and '"offline":true' in a[1], "")
+        # a kept file that is not there
+        edit(lambda s: re.sub(r"^OFFLINE = False$", "OFFLINE = True", s, flags=re.M), "tools", "build.py")
+        os.remove(os.path.join(d, "web", "vendor", "alphatab", "Bravura.woff2"))
+        rc, out = build()
+        record("T11", "a kept file missing from the tree: the build stops, sw.js not written", rc == 1 and "Bravura.woff2" in out and read("sw.js") == s, "exit=%d %s" % (rc, [x for x in out.splitlines() if "ERROR" in x][:2]))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def source_hash():
     """One hash over the files the web page is built from, so a test log can be matched to any commit."""
     h = hashlib.sha256()
@@ -566,6 +654,7 @@ def main():
     t8()
     t9()
     t10()
+    t11()
     if "--skip-web" not in sys.argv:
         t7()
     fails = [r for r in RESULTS if not r[2]]

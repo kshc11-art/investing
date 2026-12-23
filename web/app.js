@@ -389,6 +389,39 @@
       }
     }).then(function () { STORE.busy = false; showStore(); if (STORE.again) { STORE.again = false; flushDb(); } });
   }
+  // v0.32.0 (plan v0.32.0 section 2): the manual opens without the network. sw.js, written by tools/build.py, keeps the page and
+  // the two alphaTab files; the page registers it and asks once where it came from. The last line of 홈 says a kept page (st 1),
+  // and that a newer one is kept since (st 2) with 새로 고침; an open page is never reloaded by itself. Not in the Claude app or a
+  // frame, and not from a file. D.meta.offline false (OFFLINE in build.py): the worker and its copies are taken off
+  var OFF = { st: 0 };
+  function offWeb() {
+    try { return (location.protocol === 'https:' || /^(127\.0\.0\.1|localhost)$/.test(location.hostname)) && window.top === window && !window.claude && !!navigator.serviceWorker; }
+    catch (e) { return false; }
+  }
+  function offLine() {
+    return '<p class="small mut" data-off="' + OFF.st + '">매뉴얼 v' + esc(D.meta.version) + ' · 기준 펌웨어 ' + D.meta.fwBase + ['', ' · 저장된 화면', ' · 새 버전 받음'][OFF.st] + '</p>' +
+      (OFF.st === 2 ? '<p class="row"><button type="button" class="btn sm" data-offnew="1">새로 고침</button></p>' : '');
+  }
+  function offInit() {
+    if (!offWeb()) return;
+    var sw = navigator.serviceWorker, at = new URL('../', location.href).href;
+    if (!D.meta.offline) {
+      sw.getRegistrations().then(function (L) { return Promise.all(L.map(function (r) { return r.scope === at && r.unregister(); })); })
+        .then(function () { return caches.keys(); })
+        .then(function (L) { return Promise.all(L.map(function (k) { return /^flexrig-/.test(k) && caches.delete(k); })); }).catch(function () {});
+      return;
+    }
+    sw.addEventListener('message', function (e) {
+      var d = e.data || {}, st = d.flexrig === 'new' ? 2 : d.flexrig === 'src' && d.cache ? 1 : 0;
+      if (st <= OFF.st) return;
+      OFF.st = st;
+      var p = $('#view [data-off]'); // 홈 is open: its last line only, nothing else is drawn again
+      if (p) p.outerHTML = offLine();
+    });
+    view.addEventListener('click', function (e) { if (e.target.closest('[data-offnew]')) location.reload(); });
+    if (sw.controller) sw.controller.postMessage('flexrig-src');
+    sw.register('../sw.js', { scope: '../' }).catch(function () {});
+  }
   // Claude artifact: per-person document data/users/<id>/flexrig in the account store.
   function initDb() {
     var C = window.claude;
@@ -854,7 +887,7 @@
       '<div class="hc">' + ho(4, goals) + (gen ? ho(5, mineFold('home', '예시 Rig ' + cr.title, nowrig)) : '') + '</div></div>' +
       '<div class="seg zsel" role="group" aria-label="글자 크기">' + UIZ.map(function (z) { return '<button type="button" data-uiz="' + z[0] + '" aria-pressed="' + (uizNow() === z[0]) + '">글자 ' + z[1] + '</button>'; }).join('') + '</div>' +
       '<p class="row"><button type="button" class="btn sm" data-zoom="1" aria-pressed="' + zoomOk() + '">두 손가락 확대 허용</button><span class="small mut" data-zoomnote="1" role="status">끄면 앱처럼 고정 · 켜면 브라우저 확대</span></p>' +
-      '<p class="small mut">매뉴얼 v' + esc(D.meta.version) + ' · 기준 펌웨어 ' + D.meta.fwBase + '</p>';
+      offLine();
   };
   // v0.30.0: #home--text (a search for 글자 크기 or 확대) opens home at 글자 크기 and 두 손가락 확대; after route()'s own scroll
   function homeText() {
@@ -6018,6 +6051,8 @@
       // v0.30.0 (master plan P5): 합주 with 음량 or 준비 is the song's level page, Scene with 복사 the remote's copy screen, the text
       // size and page zoom are controls at the end of home
       reh: ['합주'], pre: ['준비'], cop: ['복사'], siz: ['글자 크기', '글자크기', '글자 크게', '글자 작게', '글씨 크기', '글씨 크게', '큰 글자', '큰 글씨', '확대'],
+      // v0.32.0: the manual without the network ('web', set in sNeed: only where sw.js serves this page)
+      ofl: ['오프라인', '인터넷 없이'],
       // v0.30.0 final review: words of the remote's own screen open its guide (매일 쓰기 explains them)
       scr: ['시험 기능', '확인 전 기능', 'scene 배정', '씬 배정', '다시 부르기', '지금 scene에서만', '지금 씬에서만'] },
     // v0.30.0: a kind written '=k' is the whole query, filler words aside: '업데이트' alone, not '펌웨어 업데이트'
@@ -6044,7 +6079,8 @@
       [[['rem', 'saf', '!hw']], ['리모컨 · 안전', 'TST 복사본 · 쓰는 것 · 한계', '#remote--safety']],
       [[['eqp', 'sta'], ['eqs'], ['=mns']], ['기기 · 장비 상태', '펌웨어 · 스위치 설정 · THR-II · 연결 방식', '#diag--env']],
       [[['stl'], ['=reh'], ['=mns']], ['연습 · 합주 세트리스트', '곡 순서 · 연주 시작', '#tab--set']],
-      [[['siz']], ['홈 · 글자 크기', '글자 기본 ~ 최대 · 두 손가락 확대 허용', '#home--text']]
+      [[['siz']], ['홈 · 글자 크기', '글자 기본 ~ 최대 · 두 손가락 확대 허용', '#home--text']],
+      [[['ofl', 'web']], ['오프라인', '한 번 연 뒤 인터넷 없이 열림', '#home']]
     ]
   };
   function sNeed(terms, nq) {
@@ -6068,6 +6104,7 @@
     var n = Object.keys(ab).length;
     if (n) has.ab = 1;
     if (n > 1) has.ab2 = 1;
+    if (D.meta.offline && offWeb()) has.web = 1;
     // songs named, in D.rigs order: an id or a one-word title among those words ('lemon-dt' names LEMON-DT, not LEMON), a
     // title of several words ('Master Rig D') as whole words of the query
     var line = ' ' + q2.replace(/[.,!?()[\]]/g, ' ').replace(/\s+/g, ' ') + ' ';
@@ -8890,6 +8927,7 @@
   goRemote();
   route();
   initDb();
+  offInit();
   initDownloads();
   window.FLEXAPP = { search: search, resolve: resolve, said: said, stateOf: stateOf, sideOf: sideOf, RIG: RIG, REC: function () { return REC; }, STORE: function () { return STORE; }, H: H,
     // tone analyzer (v0.21.0): the same measures the Rig › 점검 card shows, for tests and for measuring song targets
