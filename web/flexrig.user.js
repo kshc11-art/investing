@@ -946,7 +946,7 @@
   }
   function shutBtn() { return '<button type="button" class="ghost" data-a="shut">닫기</button>'; }
   // v0.27.0 (plan v0.27.0 A 메뉴가 가던 곳): the menu sheet is gone and its items live in the tabs (새 이름으로 저장 on Rig,
-  // 기록 · 리모컨 매뉴얼 · 리모컨 닫기 on 기기, the 확인 전 기능 switch at the bottom of 편집, a stopped move and the note of
+  // 기록 · 리모컨 매뉴얼 · 리모컨 닫기 on 기기, the 시험 기능 switch at the bottom of 편집, a stopped move and the note of
   // a page before in '확인할 것' at the top of 편집: [T11]). menu() stays (mvStop calls it; GPT's harnesses assign it):
   // it shows what needs attention, 편집 from the top with any sheet closed. No request
   function menu() {
@@ -1549,7 +1549,7 @@
     return '<div class="sec" data-cpp><h3>' + (p.copy ? '복사 멈춤' : '멈춤') + ' <span>' + esc(p.abs) + '</span></h3><p class="hint">' + (S.fs ? esc(swKeys(cpLeft(p)).replace(/ ([^ ,]+)(?=,|$)/g, '\u00a0$1')) : '남은 키 확인 못 함 · 다시 읽기') + '</p>' +
       (moved || why ? '<p class="hint">' + (moved ? '칸의 블록이 바뀜 · 이어서는 안 보냄 · 지금대로' : '이어서 없음 · ' + esc(why)) + '</p>' : '') + '<div class="slots">' +
       (go ? '<button type="button" data-a="cpgo" data-can="edit"' + d + '>이어서</button>' : '') + '<button type="button" data-a="cpkeep" data-can="edit"' + d + '>지금대로</button></div>' +
-      '<p class="hint">' + (go ? '이어서: 남은 키를 보냄 · ' : '') + '지금대로: 이 표식만 지움</p></div>';
+      '<p class="hint">' + (go ? '이어서: 남은 키를 보냄 · ' : '') + '지금대로: 이 글만 지움</p></div>';
   }
 
   // ------------------------------------------------------------ what was unresolved survives closing the page (v0.25.2, GPT review v0.6.0 R3)
@@ -1566,7 +1566,7 @@
   // (anything else is removed), the swap, the run (CP.pend) and the keys go back into SW.pend and S.hd as not seen and are compared with the
   // FootSwitch just read (swPend, hdList drop what is settled), the note goes to S.left. Nothing is sent on restore: a key
   // goes out only on a press of 이어서 or 처음대로 (swRest, sceneBatch, api.fs and its checks). The note stops the first
-  // 저장 press (leftStop) and the next asks with it (leftKeep); a save the device confirmed (hdDone) or 표식 지우기 drops
+  // 저장 press (leftStop) and the next asks with it (leftKeep); a save the device confirmed (hdDone) or 끝나지 않은 작업 지우기 drops
   // it. No storage (private mode, a page that refuses it): the remote works as before, nothing kept. v0.27.1 (GPT review
   // v0.7.0 C5, plan ruling 3): a record counts as kept only after its write worked (HOLD.js); HOLD.fail '' · 'none' (no
   // storage, or access refused: the status line as before) · 'full' (a write failed: one line on the status line, and
@@ -1586,14 +1586,14 @@
   function leftKeep() { var l = leftNow(); return l ? ' · 이전 접속에서 남은 것을 이대로 저장: ' + l.note : ''; }
   function leftHtml() {
     var l = leftNow();
-    return (l ? '<div class="sec" id="frr-left"><h3>이전 접속 <span>끝나지 않은 것</span></h3><p class="hint">' + esc(l.note) + '</p>' +
-      '<button type="button" class="wide" data-a="leftrm">표식 지우기</button><p class="hint">글만 지움 · 기기 값은 그대로</p></div>' : '') +
-      cpBox() + (HOLD.fail && holdNow() ? '<p class="hint" id="frr-hf">이 폰에 표식을 못 남김 · 페이지를 닫으면 다음 접속에서 알리지 못함 · 닫기 전에 확인하거나 저장</p>' : '');
+    return (l ? '<div class="sec" id="frr-left"><h3>끝나지 않은 작업 <span>이전 접속</span></h3><p class="hint">' + esc(l.note) + '</p>' +
+      '<button type="button" class="wide" data-a="leftrm">끝나지 않은 작업 지우기</button><p class="hint">글만 지움 · 기기 값은 그대로</p></div>' : '') +
+      cpBox() + (HOLD.fail && holdNow() ? '<p class="hint" id="frr-hf">이 폰에 끝나지 않은 작업을 못 적음 · 페이지를 닫으면 다음 접속에서 알리지 못함 · 닫기 전에 확인하거나 저장</p>' : '');
   }
   // v0.27.1 (C5) the words a job of many steps adds to its confirm ('' when this phone keeps the mark): a write of the
   // record failed, or a probe of the storage (a key of its own, removed at once) fails or finds none
   function holdWarn() {
-    var w = ' · 이 폰에 표식을 못 남김: 도중에 페이지를 닫으면 다음 접속에서 알리지 못함', ls;
+    var w = ' · 이 폰에 끝나지 않은 작업을 못 적음: 도중에 페이지를 닫으면 다음 접속에서 알리지 못함', ls;
     if (HOLD.fail) return w;
     try {
       ls = typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
@@ -1661,7 +1661,7 @@
     } catch (e) {
       was = HOLD.fail;
       HOLD.fail = 'full';
-      if (o && was !== 'full') say('끝나지 않은 것 표식을 이 폰에 못 남김 · 닫기 전에 확인하거나 저장');
+      if (o && was !== 'full') say('끝나지 않은 작업을 이 폰에 못 적음 · 닫기 전에 확인하거나 저장');
     }
   }
   // the record as stored, checked (the storage is shared with whatever else runs on the device's address): null when
@@ -1809,7 +1809,7 @@
       p = swPend() || cpPend();
       if (!p && !hdList().length && !leftNow()) return msg;
     } catch (e) { return msg; }
-    return '이전 접속에서 끝나지 않은 것 있음 · 저장 전에 Scene 창과 편집 탭에서 확인' + (msg ? ' · ' + msg : '');
+    return '이전 접속에서 끝나지 않은 작업 있음 · 저장 전에 Scene 창과 편집 탭에서 확인' + (msg ? ' · ' + msg : '');
   }
 
   // ------------------------------------------------------------ values: entered, shown and written
@@ -2242,7 +2242,7 @@
   //   VIEW.blockAll(s)   the block sheet's Scene 배정 section (T1: a row per Scene, 모든 Scene, 지금 Scene에서만 켬)
   //   VIEW.blockMove(s)  the block sheet's 자리 row, before 빼기 (T3: ↑ 앞 칸, ↓ 뒤 칸)
   //   VIEW.editTop()     v0.27.0 편집, #frr-ebox at the top: '확인할 것' ([T11]: a stopped move, the note of a page before)
-  //   VIEW.editTools()   v0.27.0 편집, #frr-etools at the bottom ([T11]: the 확인 전 기능 switch)
+  //   VIEW.editTools()   v0.27.0 편집, #frr-etools at the bottom ([T11]: the 시험 기능 switch)
   // ACT.cellAll(t, p) is the cell tap when the scope is 모든 Scene (T1; p = cellOf(t)); the scope switch shows once it is
   // registered. Writes go only through the existing paths (gate, fresh, sceneSet, chainSet, send, api).
   // GUARD.stop() / GUARD.keep() (v0.25.0 review, T3): what else stops a 저장 or 새 이름으로 저장 press, as ucStop: stop()
@@ -2301,13 +2301,13 @@
     hide();
   };
   ACT.reload = function () { if (!S.busy) load(drop() ? '다시 읽음 · 기다리던 값 안 보냄' : '다시 읽음'); };
-  // v0.25.2 (R3) 표식 지우기 (v0.27.0 in '확인할 것' on 편집): the note of a page before is forgotten; the unit keeps what
+  // v0.25.2 (R3) 끝나지 않은 작업 지우기 (v0.27.0 in '확인할 것' on 편집): the note of a page before is forgotten; the unit keeps what
   // it holds (no request)
   ACT.leftrm = function () {
     if (!leftNow()) return;
     S.left = null;
     relock();
-    status('끝나지 않은 것 표식 지움');
+    status('끝나지 않은 작업 지움');
   };
   ACT.copy = function () { copy(); };
   ACT.save = function () { save(); };
@@ -2809,7 +2809,7 @@
       return ok;
     }
     if (!k || typeof k !== 'object' || !strs(k.sl) || !(k.base === 0 || k.base === 1) || !Array.isArray(k.pre) || k.pre.length !== 2 || !strs(k.pre[0]) || !strs(k.pre[1]))
-      return '멈춘 자리 바꾸기를 다시 대조할 수 없음' + t;
+      return '멈춘 자리 바꾸기를 다시 비교할 수 없음' + t;
     for (i = 0; i < 14; i++) if (k.sl[i] !== swSl(S.slots[i])) return (i + 1) + '번 칸의 블록이 바뀜' + t;
     if (k.base !== c.base) return 'Scene 칸 번호 기준이 바뀜' + t;
     for (j = 0; j < 2; j++) {
@@ -3506,7 +3506,7 @@
   ACT.gain = function (t) { var b = t.closest('[data-gain]'); if (b) gainStep(+b.getAttribute('data-gain'), +t.getAttribute('data-v') > 0 ? 1 : -1, b.getAttribute('data-gw') === 'now'); };
   // ---- [T2] end
 
-  // ---- [T3] 블록 옮기기, 확인 전 기능 (T3 only): moveOk moveBlock valuesOf valuesPut moveUndo; VIEW.blockMove and their ACT names (the switch and 다시 넣기 draw in [T11])
+  // ---- [T3] 블록 옮기기, 시험 기능 (T3 only): moveOk moveBlock valuesOf valuesPut moveUndo; VIEW.blockMove and their ACT names (the switch and 다시 넣기 draw in [T11])
   // plan v0.25.0 A and D T3: the device API has no move (S166), so a move takes the blocks out and puts them back with
   // the writes the remote already has. Both blocks' values and every scene's states for the two slots are read first;
   // the two slots are emptied and the blocks put in each other's slot (4 chain PUTs; 2 when the neighbour is empty: out,
@@ -3515,7 +3515,7 @@
   // (gate, the value path), the scene states one key per request after the chain, the FootSwitch and the rig are read
   // again (sceneSet's checks), then everything is read back and compared in one line. A step that fails stops the move:
   // nothing more is sent, the line names the step, and a block left out or not given its values back (kept here) can be
-  // put back from '확인할 것' on 편집 (다시 넣기). It shows only behind the switch '확인 전 기능: 블록 옮기기' at the bottom of 편집 (off; kept for
+  // put back from '확인할 것' on 편집 (다시 넣기). It shows only behind the switch '시험 기능: 블록 옮기기' at the bottom of 편집 (off; kept for
   // this page only, not stored) until device check H-43 (do switch and pedal assignments follow, does a block put in
   // clear its scene states, how a second block of a type is named). v0.25.0 review: every step stays on the rig the move
   // started on (name and id, m.rk: mvPin before each chain step, value and scene key and after each read of the screen;
@@ -3577,7 +3577,7 @@
   // Routing not read yet for this screen read · anything else: the reason
   function moveOk(s, d) {
     var n = s ? s.n + d : 0, o = n >= 1 && n <= 14 ? S.slots[n - 1] : null, w;
-    if (!MV.on) return '확인 전 기능이 꺼져 있음';
+    if (!MV.on) return '시험 기능 꺼짐';
     if (!canDo('edit')) return whyNot('edit');
     if (!s || s.empty) return '빈 칸';
     if (!o) return null;
@@ -3589,7 +3589,7 @@
     // v0.25.2 (GPT review v0.6.0 M1): a move of this rig not read back as sent (MV.diff) holds every new move, either way
     // the same words (the sheet says it once); it lets go on a 다시 읽기 that compares it as sent or a save the device
     // confirmed (GUARD.done)
-    if (MV.diff && sameRig(MV.diff.rig, S.rigs)) return '옮긴 뒤 대조 안 된 블록이 있음 · 다시 읽기로 대조하거나 저장한 뒤에';
+    if (MV.diff && sameRig(MV.diff.rig, S.rigs)) return '옮긴 뒤 비교 안 된 블록이 있음 · 다시 읽기로 비교하거나 저장한 뒤에';
     if (S.cur && S.cur.s.path === s.path && (w = valuesWhy(s, S.cur.meta || {}, S.cur.v || {}))) return w;
     if (MV.rtLd !== S.ld) return '?';
     if (MV.rt !== 'S') return MV.rt === undefined ? '경로(Routing)를 못 읽음 · 다시 읽기' : '경로(Routing)가 직렬 S로 읽히지 않음 (' + (MV.rt === null ? '값 없음' : MV.rt) + ') · 옮기지 않음';
@@ -3629,7 +3629,7 @@
     var u, d, h = '', l = [], line = function (t) { return '<p class="hint" data-mv style="grid-column:1/-1;grid-row:2;margin:0">' + esc(t) + '</p>'; };
     if (!canDo('edit') || !s || s.empty || s.unknown) return '';
     // v0.30.0 (plan v0.30.0 P3 5): off, where the moves are
-    if (!MV.on) return line('옮기기: 편집 탭 맨 아래 확인 전 기능 켜기');
+    if (!MV.on) return line('옮기기: 편집 탭 맨 아래 시험 기능 켜기');
     u = moveOk(s, -1);
     d = moveOk(s, 1);
     if (u === '?' || d === '?') { rtRead(); return line('앞뒤 자리 확인 중'); }
@@ -3809,7 +3809,7 @@
         }).then(function () { b.done = true; });
       });
     }).then(function () {
-      m.step = '되읽어 대조';
+      m.step = '다시 읽어 비교';
       mvSay(m);
       return load().then(function (ok) {
         var l = [], i;
@@ -3929,14 +3929,14 @@
       // v0.25.1: every block got its values and scene states back and only the read that compares them stopped: kept as
       // a move not compared (the first 저장 stops, 다시 읽기 compares)
       for (i = 0, all = m.blks.length > 0; i < m.blks.length; i++) all = all && m.blks[i].done;
-      if (all && here && !left.length) MV.diff = { rig: m.rk, words: '되읽어 대조 못 함 (' + why + ')', seen: false, blks: m.blks };
+      if (all && here && !left.length) MV.diff = { rig: m.rk, words: '다시 읽어 비교 못 함 (' + why + ')', seen: false, blks: m.blks };
       l = left.length && !unk ? pendLists(MV.pend) : null;
       status();
       say((m.sent ? m.stopW : m.notW) + ': ' + m.step + ' · ' + why +
         (unk ? ' · 기기를 못 읽어 변경 여부 미확인 · 다시 읽기 뒤 편집 탭의 확인할 것'
           : l ? (here ? '' : ' · ' + rn + '에서') + (l.outT.length ? ' · 빠진 블록: ' + l.outT.join(', ') : '') + (l.backT.length ? ' · 값을 못 되쓴 블록: ' + l.backT.join(', ') : '') +
           (here ? ' · 편집 탭의 다시 넣기' : ' · 다시 넣기는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
-          : m.sent ? ' · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태' : ' · 바뀐 것 없음') + (all && here && !left.length ? ' · 다시 읽기로 대조' : '') + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
+          : m.sent ? ' · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태' : ' · 바뀐 것 없음') + (all && here && !left.length ? ' · 다시 읽기로 비교' : '') + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
       if (left.length) menu();
     });
   }
@@ -3973,11 +3973,11 @@
     }
     if (!d || d.seen || !sameRig(S.rigs, d.rig)) return '';
     d.seen = true;
-    return '저장 안 함 · 옮긴 뒤 대조 안 됨: ' + d.words + ' · 다시 읽기로 대조, 또는 기기 값으로 저장하려면 저장 한 번 더';
+    return '저장 안 함 · 옮긴 뒤 비교 안 됨: ' + d.words + ' · 다시 읽기로 비교, 또는 기기 값으로 저장하려면 저장 한 번 더';
   };
   GUARD.keep = function () {
     var h = mvHeld(), d = MV.diff;
-    return (h ? ' · 옮기다 멈춘 블록을 이대로 저장' + h : '') + (d && sameRig(S.rigs, d.rig) ? ' · 옮긴 뒤 대조 안 된 것을 기기 값으로 저장: ' + d.words : '');
+    return (h ? ' · 옮기다 멈춘 블록을 이대로 저장' + h : '') + (d && sameRig(S.rigs, d.rig) ? ' · 옮긴 뒤 비교 안 된 것을 기기 값으로 저장: ' + d.words : '');
   };
   GUARD.done = function (k) { if (MV.diff && sameRig(MV.diff.rig, k)) MV.diff = null; };
   // v0.25.2 (plan v0.25.2 B rmt, for keep): the words of what a move left unresolved on the rig on the screen ('' none):
@@ -3985,7 +3985,7 @@
   GUARD.note = function () {
     var h = mvHeld(), d = MV.diff, l = [];
     if (h) l.push('옮기다 멈춘 블록' + h);
-    if (d && sameRig(S.rigs, d.rig)) l.push('옮긴 뒤 대조 안 됨: ' + d.words);
+    if (d && sameRig(S.rigs, d.rig)) l.push('옮긴 뒤 비교 안 됨: ' + d.words);
     return l.join(' · ');
   };
   // the block in slot s one slot to the front (d -1) or back (d 1), the neighbour into its slot
@@ -3994,7 +3994,7 @@
     if (S.busy || !canWrite() || moveOk(s, d) !== '') return;
     A = mvBlk(s, t);
     B = o.empty ? null : mvBlk(o, s.n);
-    if (!window.confirm(s.n + '번 ' + s.name + (B ? ' ↔ ' + t + '번 ' + o.name + ' 자리 바꾸기' : ' → ' + t + '번 빈 칸으로 옮기기') + ' (확인 전 기능) · 빼고 다시 넣기: 체인 쓰기 ' + (B ? 4 : 2) +
+    if (!window.confirm(s.n + '번 ' + s.name + (B ? ' ↔ ' + t + '번 ' + o.name + ' 자리 바꾸기' : ' → ' + t + '번 빈 칸으로 옮기기') + ' (시험 기능) · 빼고 다시 넣기: 체인 쓰기 ' + (B ? 4 : 2) +
       '번, 값과 Scene 배정은 다시 써서 확인 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태' + holdWarn())) return;
     m = { name: name, rk: rigKey(S.rigs), blks: B ? [A, B] : [A], ops: [], step: '읽기', sent: false, undo: false, ing: '블록 옮기는 중', stopW: '블록 옮기기 멈춤', notW: '블록 옮기지 않음',
       // v0.30.0: moved, its sheet opens again on the new slot (one more ↑ / ↓ from there), unless another tab or sheet was
@@ -4079,7 +4079,7 @@
         c = mvCmp(d.blks, got);
         if (c.ok) MV.diff = null;
         else d.words = c.bad;
-        say('옮긴 블록 다시 대조: ' + (c.ok ? '맞음' : c.bad));
+        say('옮긴 블록 다시 비교: ' + (c.ok ? '맞음' : c.bad));
       });
     });
   }
@@ -4287,7 +4287,7 @@
   // 불러오기, also from 연주 (VIEW.rigNav: the previous and next rig of the list, a 600 ms press loads). Loading is one
   // POST /Evil/API/Rigs/loadRigConfirm with one argument per press (CAN.loadArg: only the argument the press just
   // prepared passes api.call; LD.arg is set right before and cleared right after the call is made), behind the switch
-  // '확인 전 기능: Rig 불러오기' (off; once turned on kept on this phone with the form that worked, LD_KEY), after, in
+  // '시험 기능: Rig 불러오기' (off; once turned on kept on this phone with the form that worked, LD_KEY), after, in
   // order: nothing on the way, nothing unresolved on the rig now (a refusal, no request), a fresh Rigs read (the rig now
   // and the target in the list, the ids in the names' order), unsaved changes asked. The argument is the rig's id
   // (RigIds beside RigNames), the name when the answer has no ids or the device answered 504 to the id (on the next
@@ -4302,7 +4302,7 @@
   // came from there), kept (the marks as stored)
   var LD = { on: false, form: '', ok: 0, bad: { id: 0, name: 0 }, arg: null, wrote: null, was: null, prev: false, kept: '[null,null]', q: '', open: -1, list: null, openN: '' },
     LD_KEY = 'flexrig.remote.load.v1', LDP = { h: {}, inp: false, on: false, hold: null, fired: false, tip: 0 },
-    LD_HINT = '<p class="hint">불러온 뒤 기기를 다시 읽어 요청과 대조 · 저장 안 한 변경은 묻고, 확인 안 된 값이 있으면 막음 · 켠 상태는 이 폰에 남음</p>';
+    LD_HINT = '<p class="hint">불러온 뒤 기기를 다시 읽어 요청과 비교 · 저장 안 한 변경은 묻고, 확인 안 된 값이 있으면 막음 · 켠 상태는 이 폰에 남음</p>';
   // the stored part, read once ({ v: 1, on, form }; no storage or another shape: off, as a new phone). v0.30.0 wrote and
   // sdirty: the rig (name and id) of LD.wrote and of S.sdirty, each only while it stands
   (function () {
@@ -4382,7 +4382,7 @@
     }
     return f;
   }
-  CAN.load = function () { return !LD.on ? 'Rig 불러오기 꺼짐 (확인 전 기능)' : !rigNames(S.rigs) ? 'Rig 목록을 못 읽음' : ''; };
+  CAN.load = function () { return !LD.on ? 'Rig 불러오기 꺼짐 (시험 기능)' : !rigNames(S.rigs) ? 'Rig 목록을 못 읽음' : ''; };
   CAN.loadArg = function (x) { return LD.arg !== null && x === LD.arg; };
   // unsaved marks: a write the device answered (not a scene recall) marks the rig it went to; what api.put and api.fs
   // return is unchanged (the same promise)
@@ -4443,7 +4443,7 @@
     if (S.busy || S.job || S.fly > 0 || ldQueued()) return ldSay('보내는 중이라 불러오기 안 함 · 끝난 뒤');
     if (ucList().length || (h = holdNow())) {
       lt = leftNow();
-      return ldSay(lt && h && !h.sw && !h.cp && !h.hd.length && !h.job && h.note === lt.note ? '이전 접속 표식이 남아 불러오기 막음 · 편집 탭의 표식 지우기 또는 저장'
+      return ldSay(lt && h && !h.sw && !h.cp && !h.hd.length && !h.job && h.note === lt.note ? '이전 접속의 끝나지 않은 작업이 남아 불러오기 막음 · 편집 탭에서 지우기 또는 저장'
         : '확인 안 된 값이 남아 불러오기 막음 · 저장하거나 편집 탭에서 확인');
     }
     l0 = rigLists(S.rigs);
@@ -4597,7 +4597,7 @@
   // ---- the Rig tab: built once, its parts set only when their html changed (the search text and the open row stay)
   function ldRow() {
     return '<div class="row swr"><div class="rl"><b>Rig 불러오기</b><span class="gl">목록의 불러오기 · 연주 탭의 이전·다음</span></div>' +
-      '<button type="button" class="tg' + (LD.on ? ' on' : '') + '" data-a="ldsw" aria-pressed="' + LD.on + '" aria-label="확인 전 기능: Rig 불러오기">' + (LD.on ? '켜짐' : '꺼짐') + '</button></div>';
+      '<button type="button" class="tg' + (LD.on ? ' on' : '') + '" data-a="ldsw" aria-pressed="' + LD.on + '" aria-label="시험 기능: Rig 불러오기">' + (LD.on ? '켜짐' : '꺼짐') + '</button></div>';
   }
   function rigPart(box, id, h) {
     var e = box.querySelector('#frr-' + id);
@@ -4658,7 +4658,7 @@
     rigPart(box, 'rc', esc(x[0]));
     rigPart(box, 'rl', x[1]);
     rigPart(box, 'rn2', rigNowHtml());
-    rigPart(box, 'ld', '<h3>확인 전 기능 <span>기기 확인(H-45) 전</span></h3>' + ldRow() + LD_HINT);
+    rigPart(box, 'ld', '<h3>시험 기능 <span>기기에서 확인 전</span></h3>' + ldRow() + LD_HINT);
   };
   // ---- 연주: the previous and next rig of the device's list (TST rigs too), a press of 600 ms loads
   function rigNavBtn(i, w, a) {
@@ -4675,7 +4675,7 @@
     cur = rigCur(l, S.rigs);
     if (cur < 0) return '<p class="hint">지금 Rig가 기기 목록에 없음</p>';
     return '<div class="rnv">' + rigNavBtn(cur - 1, '이전', '‹') + '<span class="rnp">' + (cur + 1) + '/' + l.names.length + '</span>' + rigNavBtn(cur + 1, '다음', '›') + '</div>' +
-      '<p class="hint">' + (LD.on ? '이전·다음 Rig: 길게 눌러 불러오기 · 기기 목록 순서' : '이전·다음 Rig 불러오기: 확인 전 기능 · Rig 탭에서 켜기') + '</p>';
+      '<p class="hint">' + (LD.on ? '이전·다음 Rig: 길게 눌러 불러오기 · 기기 목록 순서' : '이전·다음 Rig 불러오기: 시험 기능 · Rig 탭에서 켜기') + '</p>';
   };
   // the hold (listeners on root, added once from the first PANE or VIEW call): 600 ms on a [data-hold] button loads its
   // rig; pointerup, pointercancel, leaving the button or a move over 10 px ends it; the click after a hold that loaded
@@ -4966,7 +4966,7 @@
       box.innerHTML = '<div class="sec"><h3>기기</h3><div class="row"><div class="rl"><b>연결</b><span id="frr-di-cn"></span></div></div>' +
         '<div class="row"><div class="rl"><b>기기</b><span id="frr-di-dev"></span></div></div><div class="row"><div class="rl"><b>리모컨</b><span id="frr-di-rv"></span></div></div></div>' +
         '<div class="sec" id="frr-ck"><h3>API 확인 <span>읽기만 · ' + CKN + '건</span></h3><div id="frr-ckr"></div>' +
-        '<p class="hint">기기에 무엇이 있는지 읽기만 함 · 값은 담지 않고 이름과 종류만 · 끝나면 보고서 복사 → 대화에 붙여넣기 · 공식 편집기 위에서 돌리면 편집기가 부른 주소도 담김</p>' +
+        '<p class="hint">기기에 무엇이 있는지 읽기만 함 · 값은 담지 않고 이름과 종류만 · 끝나면 보고서 복사해 전달 · 공식 편집기 위에서 돌리면 편집기가 부른 주소도 담김</p>' +
         '<div id="frr-ckd"></div><p id="frr-ckm" class="hint" role="status"></p></div>' +
         '<div class="sec" id="frr-dlog"><h3>기록 <span>최근 5개</span></h3><div id="frr-dlg"></div></div>' +
         '<div class="sec"><h3>도움말</h3><a class="lnk" href="https://kshc11-art.github.io/investing/#remote" target="_blank" rel="noopener noreferrer">리모컨 매뉴얼</a></div>' +
@@ -5004,11 +5004,11 @@
   ACT.apicopy = function () {
     var t = CKV.box && CKV.box.querySelector('#frr-rep'), x = CK.text, c = null;
     if (!t || !x) return;
-    function done() { ckSay('복사함 · 대화에 붙여넣기'); }
+    function done() { ckSay('복사함 · 붙여넣어 전달'); }
     function old() {
       var ok = false;
       try { t.focus(); t.select(); t.setSelectionRange(0, t.value.length); ok = !!document.execCommand('copy'); } catch (e) { ok = false; }
-      ckSay(ok ? '복사함 · 대화에 붙여넣기' : '복사 못 함 · 글자를 길게 눌러 복사');
+      ckSay(ok ? '복사함 · 붙여넣어 전달' : '복사 못 함 · 글자를 길게 눌러 복사');
     }
     try { c = typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function' ? navigator.clipboard : null; } catch (e) { c = null; }
     if (!c) return old();
@@ -5197,7 +5197,7 @@
   // name); consecutive empty slots share one row of +n (the add sheet); a block the list does not name shows #number.
   // 블록 넣기 in the chain view is the placement mode (CV.pick): a line and VIEW.gap(k) between the rows at every gap k
   // ([T9]); it ends on a second tap, a slot or gap tap, a view or tab tap, or when the rig cannot be edited. v0.30.0 (plan
-  // v0.30.0 P3 4) only with the switch 확인 전 기능 on: off there is no gap to pick, so 블록 넣기 opens the add sheet on the
+  // v0.30.0 P3 4) only with the switch 시험 기능 on: off there is no gap to pick, so 블록 넣기 opens the add sheet on the
   // first empty slot, as it does in the table view; no empty slot: the line says so, either way.
   // 켜짐 / 꺼짐: read, never written here (a row tap opens the sheet; 켜고 끄기 from the row is not in this release).
   // 250 ms after the chain view was drawn (the timer starts again on every draw), once the read of the screen is in,
@@ -5437,10 +5437,10 @@
   // ---- [T8] end
   // ·
   // ·
-  // ---- [T9] 사이에 넣기, 확인 전 기능 (v270/ins only)
+  // ---- [T9] 사이에 넣기, 시험 기능 (v270/ins only)
   // v0.27.0 (plan v0.27.0 A 블록 넣기와 사이에 넣기, B ins): in the chain view's placement mode ([T8] CV.pick) a row
   // '+ 여기에 넣기' at every gap between two blocks, before slot 1 and after slot 14 ([T8] cvGap), behind the switch
-  // '확인 전 기능' (MV.on, [T3]; off, 블록 넣기 is the add sheet: [T8] ACT.put), on a rig that can be edited and has an empty slot. Its sheet
+  // '시험 기능' (MV.on, [T3]; off, 블록 넣기 is the add sheet: [T8] ACT.put), on a rig that can be edited and has an empty slot. Its sheet
   // (kind 'gap') shows how the slot is made: the blocks between the gap and the nearest empty slot on one side move one
   // slot toward it (뒤로 밀기: the first empty slot after the gap, the farthest block first; 앞으로 당기기: the last one
   // before it, the nearest block first), at most 3, each one a block a move of [T3] may take (blockWhy, then sceneWhy for
@@ -5492,7 +5492,7 @@
   // why 빈 칸에 다시 넣기 waits ('' it may go): the switch off, or a slot of sl not as right after the move (l.ref)
   function gpRe(l, sl) {
     var i, a, b;
-    if (!MV.on) return '확인 전 기능이 꺼져 있음';
+    if (!MV.on) return '시험 기능 꺼짐';
     for (i = 0; l.ref && i < l.ref.length; i++) {
       a = l.ref[i];
       b = sl[i];
@@ -5509,13 +5509,13 @@
     keep = '<button type="button" class="wide" data-a="gapkeep"' + (S.busy ? ' disabled' : '') + '>이대로 두기</button>';
     if (g.st === 'other') return '<div class="sec" id="frr-gl"><h3>사이에 넣기 <span>확인 필요</span></h3><p class="hint">' +
       esc(l.j + '번 칸에 ' + l.t + ' 대신 ' + g.x + ' 읽음 · 옮긴 블록 ' + l.n + '개는 새 자리에 있음 · 체인 보기에서 지금 배치 확인') + '</p>' + keep +
-      '<p class="hint">이대로 두기: 표식만 지움 · 지금 배치 그대로</p></div>';
+      '<p class="hint">이대로 두기: 이 글만 지움 · 지금 배치 그대로</p></div>';
     if (g.st === 'unread') return '<div class="sec" id="frr-gl"><h3>사이에 넣기 <span>확인 필요</span></h3><p class="hint">' + esc(l.j + '번 칸을 못 읽음 · 다시 읽기') + '</p></div>';
     w = gpRe(l, S.slots);
     return '<div class="sec" id="frr-gl"><h3>사이에 넣기 <span>새 블록 안 들어감</span></h3><p class="hint">옮긴 블록 ' + l.n + '개는 새 자리에 있음 · ' + l.j + '번 칸은 비어 있음 · ' +
       esc(l.t) + ' 안 들어감</p>' + (w ? '<p class="mu" id="frr-glw">' + esc('다시 넣기 보류: ' + w + ' · 이대로 두기 뒤 블록 넣기로') + '</p>'
         : '<button type="button" class="wide" data-a="gapre" data-can="edit"' + (S.busy || !canDo('edit') ? ' disabled' : '') + '>빈 칸에 다시 넣기</button>') +
-      keep + '<p class="hint">이대로 두기: 표식만 지움 · 옮긴 블록과 빈 칸은 그대로</p></div>';
+      keep + '<p class="hint">이대로 두기: 이 글만 지움 · 옮긴 블록과 빈 칸은 그대로</p></div>';
   }
   // the new block of mark l into its slot: one chain PUT through chainSet (the chain and the rig read again, slot j still
   // empty, the device settles, the screen read again); moved: the run's last step (the line names the blocks moved).
@@ -5525,7 +5525,7 @@
     l.go = true;
     status(l.j + '번 칸에 ' + l.t + ' 넣는 중');
     return chainSet(l.j, l.idx, function (sl, f) {
-      var w = !MV.on ? '확인 전 기능이 꺼져 있음' : f.routing !== 'S' ? '경로(Routing)가 직렬 S로 읽히지 않음 (' + (f.routing == null ? '값 없음' : f.routing) + ')'
+      var w = !MV.on ? '시험 기능 꺼짐' : f.routing !== 'S' ? '경로(Routing)가 직렬 S로 읽히지 않음 (' + (f.routing == null ? '값 없음' : f.routing) + ')'
         : !(sl && sl.empty) ? l.j + '번 칸이 비어 있지 않음' : gpRe(l, f.sl), x;
       if (!w) return true;
       x = new Error('hold');
@@ -5570,11 +5570,11 @@
   // why: '' it can go, '?' the chain's Routing not read for this read of the screen, else the reason }
   function gpPlan(k, d) {
     var sl = S.slots, up = d === 'up', p = { d: up ? 'up' : 'dn', e: 0, l: [], j: up ? k : k + 1, why: '' }, i, w, ns = [], l, st;
-    if (!MV.on) { p.why = '확인 전 기능이 꺼져 있음'; return p; }
+    if (!MV.on) { p.why = '시험 기능 꺼짐'; return p; }
     if (!canDo('edit')) { p.why = whyNot('edit'); return p; }
     // v0.27.1 (I1): a new block that did not go in is seen to first (one mark at a time)
     // final review: name what the mark offers in its state (확인 필요: 이대로 두기 only; 못 읽음: 다시 읽기 first)
-    if ((l = gapLeft())) { st = gpSlot(l).st; p.why = '사이에 넣기 표식이 남아 있음 · 편집 탭 확인할 것에서 ' + (st === 'other' ? '지금 배치 확인 뒤 이대로 두기' : st === 'unread' ? '다시 읽기로 칸 확인' : '다시 넣기 또는 이대로 두기'); return p; }
+    if ((l = gapLeft())) { st = gpSlot(l).st; p.why = '끝나지 않은 사이에 넣기가 남아 있음 · 편집 탭 확인할 것에서 ' + (st === 'other' ? '지금 배치 확인 뒤 이대로 두기' : st === 'unread' ? '다시 읽기로 칸 확인' : '다시 넣기 또는 이대로 두기'); return p; }
     for (i = up ? k : k + 1; i >= 1 && i <= sl.length; i += up ? -1 : 1) if (sl[i - 1].empty) { p.e = i; break; }
     if (!p.e) { p.why = (up ? '앞쪽' : '뒤쪽') + '에 빈 칸 없음'; return p; }
     if (up) for (i = p.e + 1; i <= k; i++) p.l.push({ s: sl[i - 1], to: i - 1 });
@@ -5668,7 +5668,7 @@
     p = g.p;
     if (!p || p.why) return gpDraw();
     mv = gpMoves(p);
-    if (!window.confirm((idx >= 0 ? at.w + (at.mid ? ' 사이에 ' : '에 ') + t + ' 넣기' : at.w + (at.mid ? ' 사이' : '') + ' 자리 비우기') + ' (확인 전 기능) · ' + mv +
+    if (!window.confirm((idx >= 0 ? at.w + (at.mid ? ' 사이에 ' : '에 ') + t + ' 넣기' : at.w + (at.mid ? ' 사이' : '') + ' 자리 비우기') + ' (시험 기능) · ' + mv +
       ': 빼고 다시 넣기 체인 쓰기 ' + p.l.length * 2 + '번, 값과 Scene 배정은 다시 써서 확인' + (idx >= 0 ? ' · 새 블록은 ' + p.j + '번 칸에 기본값으로' : '') +
       ' · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태' + (typeof holdWarn === 'function' ? holdWarn() : ''))) return;
     for (i = 0; i < p.l.length; i++) blks.push(mvBlk(p.l[i].s, p.l[i].to));
@@ -5682,7 +5682,7 @@
     function after(c) {
       var j = p.j;
       if (idx < 0) return;
-      if (!c.ok) return say('대조가 맞지 않아 새 블록은 넣지 않음 · ' + j + '번 칸은 비어 있음 · 다시 읽기로 대조');
+      if (!c.ok) return say('비교 결과가 맞지 않아 새 블록은 넣지 않음 · ' + j + '번 칸은 비어 있음 · 다시 읽기로 비교');
       Promise.resolve().then(function () {
         var l = IN.left = { rig: m.rk, j: j, t: t, idx: idx, n: blks.length, seen: false, go: false, ref: S.slots.slice() };
         if (S.off !== m.off) return;
@@ -5770,7 +5770,7 @@
     if (!l || S.busy || (g = gpSlot(l).st) === 'unread') return todoDraw();
     IN.left = null;
     relock();
-    status(g === 'other' ? '사이에 넣기 표식 지움 · 지금 배치 그대로 둠' : '사이에 넣기 표식 지움 · ' + l.j + '번 칸은 빈 칸');
+    status(g === 'other' ? '끝나지 않은 사이에 넣기 지움 · 지금 배치 그대로 둠' : '끝나지 않은 사이에 넣기 지움 · ' + l.j + '번 칸은 빈 칸');
   };
   // '확인할 것' ([T11] VIEW.editTop calls pendHtml): the mark after a stopped move's
   pendHtml = (function (f) { return function () { return f() + gapLeftHtml(); }; })(pendHtml);
@@ -5826,10 +5826,10 @@
   // ---- [T9] end
   // ·
   // ·
-  // ---- [T10] 같은 블록 하나 더, 확인 전 기능 (v270/dup only)
+  // ---- [T10] 같은 블록 하나 더, 시험 기능 (v270/dup only)
   // v0.27.0 (plan v0.27.0 A 같은 블록 하나 더, B.0 and dup; 22 doc 3.2 Scene 판 '다음 (H-41 뒤)'): a block's values are not
   // kept per scene (S01), so a scene of its own gets a second block of the type with the same values, and each scene
-  // plays one of the two. It shows behind the switch '확인 전 기능' ([T3] MV.on: off, this page only) until device check
+  // plays one of the two. It shows behind the switch '시험 기능' ([T3] MV.on: off, this page only) until device check
   // H-43 (the name of a second block of a type, what a block put in does to the slot's scene states, do switch and pedal
   // assignments stay on the first). The block sheet's 자리 row (VIEW.blockDup, before 빼기) offers 같은 블록 하나 더 only
   // when the right neighbour is empty (put before the first, the name '<type> 2' could point at the original), the
@@ -5858,7 +5858,7 @@
   // read of the screen that fails after the chain PUT keeps the copy as not known (MV.diff.unk) until 다시 읽기 shows it
   // v0.27.1b (GPT review v0.8.0 C, plan v0.27.1b rulings 4, 5): the Routing comes from the chain read of the prep's
   // fresh (one read less) and is checked again in the read right before the chain PUT (the step's pre) and before each
-  // scene key (dpKey); the copy's values are compared again (값 다시 대조) before it goes 켬 in the scene picked and before
+  // scene key (dpKey); the copy's values are compared again (값 다시 비교) before it goes 켬 in the scene picked and before
   // the original goes 끔 there; a stop says what the scene picked now plays in slots n and n+1 as read after it, and
   // '둘 다 켬' when both read 켬 (also in '확인할 것' while it holds). Nothing is written back
   // DP: s (the block the sheet is for), pick (the scene the copy plays in, 0 without scenes)
@@ -5892,7 +5892,7 @@
   // screen · anything else: the reason
   function dupWhy(s) {
     var n = s ? s.n : 0, o = n >= 1 && n < 14 ? S.slots[n] : null, w;
-    if (!MV.on) return '확인 전 기능이 꺼져 있음';
+    if (!MV.on) return '시험 기능 꺼짐';
     if (!canDo('edit')) return whyNot('edit');
     if (!s || s.empty) return '빈 칸';
     if (s.unknown) return n + '번 칸 블록을 몰라 하나 더 넣지 않음';
@@ -5905,7 +5905,7 @@
     if ((w = dpScene(S.scn, S.fs, n))) return w;
     // moveOk's two lines (다시 넣기 is in '확인할 것' on 편집, [T11])
     if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 편집 탭의 다시 넣기부터';
-    if (MV.diff && sameRig(MV.diff.rig, S.rigs)) return '옮긴 뒤 대조 안 된 블록이 있음 · 다시 읽기로 대조하거나 저장한 뒤에';
+    if (MV.diff && sameRig(MV.diff.rig, S.rigs)) return '옮긴 뒤 비교 안 된 블록이 있음 · 다시 읽기로 비교하거나 저장한 뒤에';
     if (S.cur && S.cur.s.path === s.path && (w = valuesWhy(s, S.cur.meta || {}, S.cur.v || {}))) return dpWord(w);
     if (MV.rtLd !== S.ld) return '?';
     if (MV.rt !== 'S') return MV.rt === undefined ? '경로(Routing)를 못 읽음 · 다시 읽기' : '경로(Routing)가 직렬 S로 읽히지 않음 (' + (MV.rt === null ? '값 없음' : MV.rt) + ') · 하나 더 넣지 않음';
@@ -5990,7 +5990,7 @@
     if (w) return status('하나 더 넣지 않음: ' + (w === '?' ? '경로(Routing) 확인 중 · 잠시 뒤 다시' : w));
     if (!dpOne(S.scn).length) pick = 0;
     typ = s.type;
-    if (!window.confirm(n + '번 ' + s.name + ' 하나 더 넣기 (확인 전 기능) · ' + (n + 1) + '번 칸에 같은 블록을 넣고 값을 복사' + (pick ? ' · ' + sceneOf(pick) + '에서 새 블록 켬, 원래 블록 끔' : '') +
+    if (!window.confirm(n + '번 ' + s.name + ' 하나 더 넣기 (시험 기능) · ' + (n + 1) + '번 칸에 같은 블록을 넣고 값을 복사' + (pick ? ' · ' + sceneOf(pick) + '에서 새 블록 켬, 원래 블록 끔' : '') +
       ' · 체인 쓰기 1번 · 토글 스위치·페달 배정은 원래 블록만 가리킴 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태' + (typeof holdWarn === 'function' ? holdWarn() : ''))) return;
     // the copy (N, compared at the end) and, with a scene picked, the original's state there (O, compared again by 다시 읽기)
     N = mvBlk(s, n + 1);
@@ -6002,7 +6002,7 @@
     // id: how the two blocks were told apart after the chain PUT ('fs' the unit's scene names, 'val' their values, 'same' not)
     // v0.27.2 (GPT review v0.9.0 C9): sk, the scene keys the unit took (dpKey; a key already right is not counted)
     m = { name: name, rk: rigKey(S.rigs), off: S.off, lost: drop(), step: '읽기', sent: false, ing: '하나 더 넣는 중', op: null, n: n, typ: typ, N: N, O: O, off1: false, v0: false, v1: false, s1: false, id: '', pick: pick, chg: false, sk: 0 };
-    // the copy read back as 값 대조 compares it ('' as sent); a difference read is kept as changed on the unit (m.chg)
+    // the copy read back as 값 비교 compares it ('' as sent); a difference read is kept as changed on the unit (m.chg)
     // final review: after the copy went 켬 in the scene picked (the scene now by default) a unit may show that state in
     // its On (H-43), so the recheck before the original goes 끔 leaves On out (noOn)
     function again(v, noOn) {
@@ -6012,7 +6012,7 @@
       return c.ok ? '' : c.bad + ' · 원래 블록은 그대로 둠';
     }
     function recheck(w, noOn) {
-      m.step = '값 다시 대조 (' + sceneOf(pick) + w + ')';
+      m.step = '값 다시 비교 (' + sceneOf(pick) + w + ')';
       mvSay(m);
       return dpChk(m, cp.path, function (v) { return again(v, noOn); });
     }
@@ -6102,7 +6102,7 @@
       m.v0 = keys.length > 0;
       return valuesPut(cp, { type: typ, keys: keys, v: N.v }, m);
     }).then(function () {
-      m.step = '값 대조';
+      m.step = '값 비교';
       mvSay(m);
       return dpChk(m, cp.path, function (v) { var c = mvCmp([{ type: typ, at: n + 1, keys: N.keys, v: N.v, meta: N.meta, st: {} }], [v]); return c.ok ? '' : c.bad; });
     }).then(function () {
@@ -6137,7 +6137,7 @@
       });
     }).then(function () {
       m.s1 = true;
-      m.step = '되읽어 대조';
+      m.step = '다시 읽어 비교';
       mvSay(m);
       return load().then(function (ok) { if (!ok) throw mvErr('read'); mvPin(m); return mvRead(N); });
     }).then(function (got) {
@@ -6159,7 +6159,7 @@
       // v0.27.2 (C9, plan v0.27.2 ruling 3): a last compare that differs holds the first 저장 (MV.diff), and the line says so
       say('하나 더 넣음: ' + typ + ' ' + n + '번 → ' + (n + 1) + '번 칸 (' + typ + ' 2) · ' + line + (pick ? ' · ' + sceneOf(pick) + '에서 새 블록 켬, 원래 블록 끔' : ' · 새 블록은 꺼 둠') +
         (m.id === 'same' ? ' · 두 블록 값이 같아 이름으로 구분 못 함 · 새 블록 값을 바꾼 뒤 소리로 확인' : '') +
-        ' · 토글 스위치·페달 배정은 원래 블록만 가리킴' + (ok ? ' · 기기에 남기려면 저장' : ' · 대조 안 된 것이 있어 첫 저장은 멈춤 · 다시 읽기로 대조') + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
+        ' · 토글 스위치·페달 배정은 원래 블록만 가리킴' + (ok ? ' · 기기에 남기려면 저장' : ' · 비교 안 된 것이 있어 첫 저장은 멈춤 · 다시 읽기로 비교') + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
     }, function (e) { dupStop(m, e); });
   }
   function dpOn(meta) { return !!(meta && meta.On && kind(meta.On) === 'bool' && meta.On.readOnly !== true); }
@@ -6244,7 +6244,7 @@
         MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ') · 변경 여부 미확인', seen: false, blks: m.O ? [N, m.O] : [N], unk: true, n: n, typ: m.typ };
       } else if (here && N.sent && b && !b.empty && !b.unknown && b.type === m.typ) {
         // v0.27.1b (C): a copy changed on the unit is not said as 꺼짐 with its values; the scene picked as read now
-        t += ' · ' + (n + 1) + '번 칸의 새 블록: ' + (m.chg ? '보낸 뒤 기기에서 바뀜 · 빼거나 값을 맞춘 뒤 저장' : (m.off1 ? '꺼짐' : '켜짐일 수 있음') + ', ' + (m.s1 ? '값 복사함' + (m.O ? ', Scene 배정 정함' : '') + ' · 다시 읽기로 대조'
+        t += ' · ' + (n + 1) + '번 칸의 새 블록: ' + (m.chg ? '보낸 뒤 기기에서 바뀜 · 빼거나 값을 맞춘 뒤 저장' : (m.off1 ? '꺼짐' : '켜짐일 수 있음') + ', ' + (m.s1 ? '값 복사함' + (m.O ? ', Scene 배정 정함' : '') + ' · 다시 읽기로 비교'
           : m.v1 ? '값 복사함, Scene 배정 일부만 · 빼거나 Scene 표에서 정한 뒤 저장' : (m.v0 ? '값 일부만 복사' : '값 복사 안 함') + ' · 빼거나 값을 맞춘 뒤 저장'));
         x = read && m.pick ? dpBoth({ n: n, typ: m.typ, pick: m.pick }) : '';
         if (x) t += ' · ' + x;
@@ -6338,18 +6338,18 @@
   // each part only when its html changed):
   //   VIEW.editTop()    #frr-ebox at the top: '확인할 것', shown only while there is something to see: a move that stopped
   //                     (pendHtml: 옮기기 멈춤, the blocks left, 다시 넣기) and the note of a page before (leftHtml:
-  //                     표식 지우기). A move that stops opens 편집 at the top on it (menu())
-  //   VIEW.editTools()  #frr-etools at the bottom: the one switch '확인 전 기능' for 블록 옮기기, 사이에 넣기 ([T9]) and
+  //                     끝나지 않은 작업 지우기). A move that stops opens 편집 at the top on it (menu())
+  //   VIEW.editTools()  #frr-etools at the bottom: the one switch '시험 기능' for 블록 옮기기, 사이에 넣기 ([T9]) and
   //                     같은 블록 하나 더 ([T10]): off, this page only, never stored, until device check H-43
-  // Nothing here sends a request: the switch and 표식 지우기 change what the remote offers, not the unit.
+  // Nothing here sends a request: the switch and 끝나지 않은 작업 지우기 change what the remote offers, not the unit.
   VIEW.editTop = function () {
     var h = pendHtml() + leftHtml();
     return h ? '<div class="sec" id="frr-todo"><h3>확인할 것</h3>' + h + '</div>' : '';
   };
   VIEW.editTools = function () {
-    return '<div class="sec" id="frr-mv"><h3>확인 전 기능 <span>기기 확인(H-43) 전</span></h3>' +
+    return '<div class="sec" id="frr-mv"><h3>시험 기능 <span>기기에서 확인 전</span></h3>' +
       '<div class="row swr"><div class="rl"><b>블록 옮기기 · 사이에 넣기 · 하나 더</b><span class="gl">블록 화면의 자리 · 블록 넣기의 자리 고르기</span></div>' +
-      '<button type="button" class="tg' + (MV.on ? ' on' : '') + '" data-a="mvsw" aria-pressed="' + MV.on + '" aria-label="확인 전 기능: 블록 옮기기·사이에 넣기·하나 더">' + (MV.on ? '켜짐' : '꺼짐') + '</button></div>' +
+      '<button type="button" class="tg' + (MV.on ? ' on' : '') + '" data-a="mvsw" aria-pressed="' + MV.on + '" aria-label="시험 기능: 블록 옮기기·사이에 넣기·하나 더">' + (MV.on ? '켜짐' : '꺼짐') + '</button></div>' +
       '<p class="hint">블록을 빼고 다시 넣는 동작 · 값과 Scene 배정을 다시 써서 확인 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 이 페이지를 다시 열면 꺼짐</p></div>';
   };
   // every action ends in status() (it keeps what is unresolved for the next page, holdPut): '확인할 것' follows it on
