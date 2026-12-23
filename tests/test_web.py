@@ -26736,7 +26736,7 @@ def w49_first(browser, kw):
             ok(g["btns"][:1] == [SETUP] and [x[0] for x in g["btns"][1:]] == want and not any(x[2] for x in g["btns"][1:]) and g["pri"][0] <= g["bar"],
                "W49 1) iPhone %d px%s, no record: 처음 설정, then %s, plain (%r)" % (vp[0], " home-screen icon" if init else "", " and ".join(want), g["btns"]))
             c.close()
-    # any record: the home of v0.29.0 (one accent on 리모컨 열기); 예시 Rig until a song was opened
+    # any record: the home of v0.29.0 (one accent on 리모컨 열기); 예시 Rig until a song was opened (범용 Rig on a phone that started with v0.31.0)
     def known(p, what, song):
         g = p.evaluate(HOME, REMOTE_URL)
         ok(g["btns"] == [["리모컨 열기", REMOTE_URL, True]] and g["song"] == song + " 설계", "W49 1) %s: today's card, %s (%r)" % (what, song, g))
@@ -26747,7 +26747,7 @@ def w49_first(browser, kw):
     p.select_option("#env-fw", index=1)
     p.wait_for_timeout(100)
     go(p, "#home")
-    known(p, "장비 상태 picked", "예시 Rig")
+    known(p, "장비 상태 picked", "범용 Rig")  # v0.31.0: a record made on a new phone leaves 범용 합주 in front until a song is opened
     go(p, "#diag--env")
     p.select_option("#env-fw", "미확인")
     p.wait_for_timeout(100)
@@ -26757,7 +26757,7 @@ def w49_first(browser, kw):
     p.select_option('select[data-f="st"]', "fail")
     p.wait_for_timeout(100)
     go(p, "#home")
-    known(p, "a check result", "예시 Rig")
+    known(p, "a check result", "범용 Rig")
     c.close()
     for k, rec in (("a tutorial", {"tut": {"F01": {"st": "done", "t": "2026-12-22 00:00:00"}}}), ("a level", {"lvl": {"YOU|A1 CLEAN": {"m": 0, "t": "2026-12-22 00:00:00"}}})):
         c, p = fresh(rec=dict({"v": 3}, **rec))
@@ -27381,6 +27381,98 @@ def w50_first(browser, kw):
     p.goto(URL)
     p.wait_for_timeout(600)
     ok(gen(p) == "0" and p.locator("#view .mine").count() == 0, "W50 first g) v0.30.0 storage with only a 탭 연습 file: today's layout (%r)" % gen(p))
+    c.close()
+
+    # ---- h) the first record of a phone made on it does not change the Rig its screens lead to: 범용 합주 until a song is opened
+    def lead(q):
+        """where the shortcuts go: 합주 준비 and the design card on 홈, 연주 시작 and 합주 준비 on 연습, 설계, 찾기"""
+        q.wait_for_timeout(60)
+        go(q, "#home")
+        o = q.evaluate("() => [(document.querySelector('#view > .hgrid .hc:first-child #nowrig-t') || { textContent: '' }).textContent.trim(), document.querySelector('#view .goals a').getAttribute('href')].concat(Array.from(document.querySelectorAll('#view .hc:first-child .nowrig a')).map(a => a.getAttribute('href')))")
+        go(q, "#tab")
+        o += q.evaluate("() => [document.querySelector('#view .nowplay b').textContent, document.querySelector('#view .nowplay a').getAttribute('href'), document.querySelector('#view a[href$=\"--pedal\"]').getAttribute('href')]")
+        go(q, "#tone")
+        o.append([x for x in q.evaluate(W50_OUT) if "--compare" in x or "--level" in x])
+        go(q, "#find")
+        q.fill("#q", "합주 준비")
+        q.wait_for_timeout(120)
+        o.append(q.evaluate("() => (a => [a.querySelector('b').textContent.trim(), a.getAttribute('href')])(document.querySelector('#results a[href$=\"--level\"]'))"))
+        return o
+
+    def leads(head, rig, name, find, ns=3):
+        return [head, "#rig--%s--pedal" % rig] + ["#rig--" + rig] * ns + ["#dev--" + rig, "#play--" + rig] + [name, "#play--" + rig, "#rig--%s--pedal" % rig, tone(rig, name)[4:6], [find, "#rig--%s--level" % rig]]
+    CORE, EX = leads("범용 Rig 설계", "MASTER-D", "범용 합주", "음량 맞추기 · 범용 합주"), leads("예시 Rig 설계", "LEMON", "Lemon", "음량 맞추기 · 예시 Lemon")
+
+    def level(q):
+        go(q, "#tone")
+        q.click('#view a[href="#rig--MASTER-D--level"]')
+        q.wait_for_timeout(120)
+        q.locator("#view input[data-lvl]").first.fill("-18")
+        q.locator("#view input[data-lvl]").first.dispatch_event("change")
+
+    def beat(q):
+        go(q, "#rig--MASTER-D--cue")
+        q.fill("#view input[data-bpm]", "100")
+        q.wait_for_timeout(800)
+
+    def amp(q):
+        go(q, "#diag--env")
+        q.select_option("#env-thr", "THR10II")
+    for what, do in (("a level on 범용 합주", level), ("a tempo on 범용 합주", beat), ("THR-II in 장비 상태", amp)):
+        for vp in ((390, 844), (320, 568)):
+            c, p = w50_phone(browser, kw, vp, errs=errs)
+            do(p)
+            p.wait_for_timeout(120)
+            o = lead(p)
+            ok(gen(p) == "0" and o == CORE, "W50 first h) %s, %d px: the screens still lead to 범용 합주 (gen %r, %r)" % (what, vp[0], gen(p), diff(CORE, o)))
+            p.reload()
+            p.wait_for_timeout(300)
+            o = lead(p)
+            ok(gen(p) == "0" and o == CORE and p.evaluate("() => document.getElementById('storewarn').hidden"), "W50 first h) %s, %d px: the same after a reload (%r)" % (what, vp[0], diff(CORE, o)))
+            go(p, "#home")
+            o = p.evaluate(W50_OUT)
+            ok("a 리모컨 열기 -> " + REMOTE_URL in o and not any("예시" in x or "Lemon" in x or MINE in x for x in o) and p.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), "W50 first h) %s, %d px: 홈 names no example (%r)" % (what, vp[0], o))
+            new += [x for x in o if x[0] == "h"]
+            if vp[0] == 390 and do == level:
+                go(p, "#rig--YOU")
+                o = lead(p)
+                ok(o == leads("최근 설계 이어서 설계", "YOU", "YOU", "음량 맞추기 · 최근 곡 YOU"), "W50 first h) then a song opened: the screens follow it (%r)" % o)
+            elif do == level:  # wiped before any song was opened: a phone without records again, and its next record keeps 범용 합주 too
+                go(p, "#diag--records")
+                p.locator("[data-reset]").click()
+                p.locator("[data-reset]").click()
+                p.wait_for_timeout(120)
+                g = gen(p)
+                beat(p)
+                o = lead(p)
+                ok([g, gen(p)] == ["1", "0"] and o == CORE, "W50 first h) wiped and a new record: 범용 합주 (%r, %r)" % ([g, gen(p)], diff(CORE, o)))
+            c.close()
+    # a phone of v0.30.0 with records and no song opened keeps the example, also when it is given more records; so does a phone the
+    # records of another phone came to (an import, the account's), and one that holds a 탭 연습 file of v0.30.0
+    for what, rec in (("v0.30.0 storage with 장비 상태", {"v": 3, "env": {"fw": "5.2.0"}}), ("a phone that went over earlier", {"v": 3, "ui": {"gen": "0"}})):
+        c, p = w50_phone(browser, kw, rec=rec, errs=errs)
+        o = [lead(p) == EX]
+        beat(p)
+        o.append(lead(p) == EX)
+        ok(o == [True, True], "W50 first h) %s: 예시 Rig Lemon as before (%r)" % (what, diff(EX, lead(p))))
+        c.close()
+    c, p = w50_phone(browser, kw, h="#diag--records", errs=errs)
+    p.fill("#importbox", FILE)
+    p.click("[data-importtxt]")
+    p.wait_for_timeout(150)
+    o = [gen(p), lead(p) == EX]
+    beat(p)
+    ok(o == ["0", True] and lead(p) == EX, "W50 first h) records taken in from a file: 예시 Rig Lemon as in v0.30.0 (%r, %r)" % (o, diff(EX, lead(p))))
+    c.close()
+    c, p = w50_phone(browser, kw, h="#tab--YOU", errs=errs)
+    p.wait_for_selector("#tpjson", state="attached", timeout=5000)
+    p.set_input_files("#tpjson", files=[{"name": "sample.json", "mimeType": "application/json", "buffer": json.dumps(tab_sample()).encode("utf-8")}])
+    p.wait_for_selector(".tp-m", timeout=5000)
+    p.evaluate("() => localStorage.removeItem('flexrig.v3')")
+    p.goto("about:blank")
+    p.goto(URL)
+    p.wait_for_timeout(600)
+    ok(gen(p) == "0" and lead(p) == EX, "W50 first h) v0.30.0 storage with only a 탭 연습 file: 예시 Rig Lemon as in v0.30.0 (%r, %r)" % (gen(p), diff(EX, lead(p))))
     c.close()
 
     bad = [x for x in new if BAN.search(x.replace("풋스위치 바로가기", ""))]  # a name of data/tutorials.json

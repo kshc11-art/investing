@@ -281,7 +281,13 @@
     return TABKEPT || Object.keys(REC.env).some(function (k) { return REC.env[k] && REC.env[k] !== '미확인'; }) ||
       ['lvl', 'diag', 'bpm', 'perf', 'prac'].some(function (k) { return Object.keys(REC[k]).length; });
   }
-  function genRule() { if (general() && ownRec()) REC.ui.gen = '0'; }
+  // here: a record made on this phone, not one that came from another. The screens then go on leading to 범용 합주, where it may
+  // just have been made (REC.ui.core, read by homeRig()), until a song is opened
+  function genRule(here) {
+    if (!general() || !ownRec()) return;
+    REC.ui.gen = '0';
+    if (here) REC.ui.core = '1';
+  }
   function genSet() {
     if (REC.ui.gen === '1' || REC.ui.gen === '0') return;
     REC.ui.gen = noRecord() ? '1' : '0';
@@ -320,7 +326,7 @@
     showStore();
   }
   function saveRec() {
-    genRule();
+    genRule(true);
     var txt = JSON.stringify(REC);
     if (STORE.local && !lsSet(KEY, txt)) { STORE.local = false; if (STORE.state === 'local') STORE.state = 'memory'; STORE.err = STORE.ref ? '' : '브라우저 저장 실패 · 문제 해결 > 기록에서 복사 보관'; }
     if (STORE.ref) { clearTimeout(STORE.timer); STORE.timer = setTimeout(flushDb, 800); }
@@ -574,8 +580,10 @@
   // v0.24.0 review: the home's 최근 곡, 합주 준비 and 톤 만들기 follow the last song rig (setlist rig or its alternative)
   // opened on a design page (REC.ui.song); a 범용 rig page or the virtual device (REC.ui.dvrig) does not move them
   function isSong(id) { return (D.setlist || []).some(function (x) { return x.rig === id || x.alt === id; }); }
-  // v0.31.0: a phone without records has no song of its own: 범용 합주 (MASTER-D)
-  function homeRig() { return (general() && RIG['MASTER-D']) || RIG[REC.ui.song] || (isSong(REC.ui.rig) && RIG[REC.ui.rig]) || RIG[((D.setlist || [])[0] || {}).rig] || D.rigs[0]; }
+  // v0.31.0: a phone without records has no song of its own: 범용 합주 (MASTER-D), also after its first record (genRule) until a
+  // song is opened: the setlist's first song took over every shortcut while the person was at 음량 맞추기 of 범용 합주
+  function coreOn() { return !!RIG['MASTER-D'] && (general() || (REC.ui.core === '1' && !songSeen())); }
+  function homeRig() { return (coreOn() && RIG['MASTER-D']) || RIG[REC.ui.song] || (isSong(REC.ui.rig) && RIG[REC.ui.rig]) || RIG[((D.setlist || [])[0] || {}).rig] || D.rigs[0]; }
   function homeName(r) { return r.kind === 'song' ? r.title : r.artist; }
   function exRig() { return RIG[((D.setlist || [])[0] || {}).rig] || D.rigs[0]; } // 예시 Rig
   // v0.30.0 (master plan P5): a song opened on this phone; without one homeRig() is the setlist's first, an example
@@ -811,7 +819,7 @@
     var goals = '<h3 class="sech">작업</h3><nav class="goals" aria-label="작업">' + G.map(function (g) { return '<a href="' + g[2] + '">' + GICON[g[3]] + '<span class="gt"><b>' + esc(g[0]) + '</b><span>' + esc(g[1]) + '</span></span></a>'; }).join('') + '</nav>';
     // v0.28.0 (design-v0280 3, 7): the recent song's design; its Scene buttons pick in the design only
     // v0.30.0: until a song was opened the card shows the setlist's first song as an example
-    var nowrig = '<h3 class="sech" id="nowrig-t">' + (songSeen() && !gen ? '최근 설계 이어서' : '예시 Rig') + mark('설계') + '</h3>' +
+    var nowrig = '<h3 class="sech" id="nowrig-t">' + (gen ? '예시 Rig' : songSeen() ? '최근 설계 이어서' : coreOn() ? '범용 Rig' : '예시 Rig') + mark('설계') + '</h3>' +
       '<section class="hero nowrig" aria-labelledby="nowrig-t"><div class="hd"><div class="t"><small>' + esc(cr.artist || '범용 Rig') + '</small><b>' + esc(cr.title) + '</b></div><em>설계 시작 Scene ' + esc(cr.savedScene || '—') + '</em></div>' +
       chainPic(cr, hs) + '<div class="scb">' + mini + '</div><p class="small mut" data-scnote="1">Scene 단추: 설계에서 고름 · 기기 Scene은 그대로</p>' +
       '<div class="row"><a class="btn" href="' + H('dev', cr.id) + '">가상 기기 열기</a><a class="btn pri" href="' + H('play', cr.id) + '">' + ICON.play + '연주 시작</a></div></section>';
@@ -6067,8 +6075,8 @@
         }
         var row = typeof y === 'string' ? SIDX.filter(function (z) { return z.go === y; })[0]
           : (y[2].charAt(0) === '#' ? { t: 'tool', title: y[0], text: y[1], go: y[2] }
-          // v0.30.0: without a song opened it is home's 예시 Rig, not a recent song; v0.31.0: 범용 합주 without records
-          : { t: 'tool', title: (general() ? y[0].replace('최근 곡 ', '') : songSeen() ? y[0] : y[0].replace('최근 곡 ', '예시 ')) + homeName(r), text: y[1], go: H('rig', r.id, y[2]) });
+          // v0.30.0: without a song opened it is home's 예시 Rig, not a recent song; v0.31.0: 범용 합주 (coreOn)
+          : { t: 'tool', title: (coreOn() ? y[0].replace('최근 곡 ', '') : songSeen() ? y[0] : y[0].replace('최근 곡 ', '예시 ')) + homeName(r), text: y[1], go: H('rig', r.id, y[2]) });
         if (row && !out.some(function (z) { return z.go === row.go; })) out.push(row);
       });
     });
@@ -6506,7 +6514,7 @@
         var q = db.transaction('f').objectStore('f').getAllKeys();
         q.onsuccess = function () {
           if (!q.result.some(function (k) { return tabFile(String(k)); }) || !general()) return;
-          ownTab(); redraw();
+          TABKEPT = true; REC.ui.gen = '0'; saveRec(); redraw(); // '0' before it saves: made by v0.30.0, whose example song stays (genRule)
         };
       } catch (e) { /* no list of keys: a first record tells later */ }
     });
