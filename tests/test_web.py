@@ -11255,7 +11255,8 @@ W51_LISTS = {
 }
 
 
-def w51_state(run):
+def w51_state(run, a1=False):
+    """TST-YOU as a run finds it; a1 (dup): A1 is the Scene now, so the one picked, and the original plays there"""
     st = dev_you()
     if run == "ins":
         st["chain"] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 0, 0, 0]
@@ -11263,7 +11264,9 @@ def w51_state(run):
         m = {n: dict(YOU_MODES[n]) for n in (1, 2, 3)}
         for n in (1, 2, 3):
             m[n][10], m[n][11], m[n][9] = m[n][9], m[n][10], 0
-        st = dev_you(modes=m)
+        if a1:
+            m[1][8] = 1
+        st = dev_you(modes=m, last=0 if a1 else 2)
         st["chain"] = [1, 2, 3, 4, 5, 6, 7, 8, 0, 9, 10, 0, 0, 0]
     st["objs"] = {}
     for s in range(1, 15):
@@ -11331,9 +11334,10 @@ def w51_halt(browser, kw):
     stopped one does, with 멈춤 누름: 이어서 sends the keys left, 처음대로 and 다시 넣기 give what was there before c) once
     the last write is out the button is off: the line and the requests of a run left alone; pressed right before it, that
     one is left d) 사이에 넣기 is one run until the new block is in: stopped before it, the slot made is kept with 빈 칸에
-    다시 넣기 e) 하나 더: the new block in and off, and the new block on and the original off in one Scene, are one step each f) pressed before the first write
-    nothing went out and nothing is kept; a single write has no 멈춤; after a run 다시 읽기 waits 400 ms g) a stopped 복사 is
-    there after the page is opened again."""
+    다시 넣기 e) 하나 더: the new block in and off, and the new block on and the original off in one Scene, are one step each:
+    pressed with other Scenes still to come after the one picked, only the original's 끔 there still goes out f) pressed
+    before the first write nothing went out and nothing is kept; a single write has no 멈춤; after a run 다시 읽기 waits
+    400 ms g) a stopped 복사 is there after the page is opened again."""
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     BAN = re.compile("꼭|바로|따로|보통|—")
     SAVE = "#frr .acts [data-a='save']"
@@ -11494,10 +11498,11 @@ def w51_halt(browser, kw):
         ctx.close()
 
     # ================================================================ e) 하나 더: two keys of one Scene are one step
+    WATCH = "() => { const e = %s.getElementById('frr-last'); window.__ln = []; new MutationObserver(() => window.__ln.push(e.textContent)).observe(e, { childList: true, characterData: true, subtree: true }); }" % SH
     st = w51_state("dup")
     ctx, page, errs = rem_page(browser, kw, st)
     b = w51_ready(page, st, "dup")
-    page.evaluate("() => { const e = %s.getElementById('frr-last'); window.__ln = []; new MutationObserver(() => window.__ln.push(e.textContent)).observe(e, { childList: true, characterData: true, subtree: true }); }" % SH)
+    page.evaluate(WATCH)
     page.evaluate(W51_NET, {"when": "m === 'PUT' && e === 'ans' && b === '{\"Scene3_8_Mode\":1}'"})
     page.locator(b).first.click()
     page.wait_for_timeout(50)
@@ -11518,6 +11523,47 @@ def w51_halt(browser, kw):
     ok(puts(al) == ['Chain={"ModuleType9":8}', 'Graphic_EQ_2={"On":false}'] and st["objs"]["Graphic_EQ_2"]["props"]["On"] is False and "멈춤 누름 · 9번 칸의 새 블록: 꺼짐, 값" in line,
        "W51 halt e) pressed as the new block goes in: it is turned off first (%r, %r)" % (puts(al), line[:160]))
     ctx.close()
+
+    # A1 picked, two Scenes after it. Pressed once the new block's 켬 in A1 is out: of what is left only the original's 끔 in A1
+    # goes out, and the run stops at the first Scene left out. With none left out it ends as a run left alone
+    A1 = ['Chain={"ModuleType9":8}', 'Graphic_EQ_2={"On":false}', 'Graphic_EQ_2={"Gain":0.7}', 'Graphic_EQ_2={"MidGain":0.5833}', 'Graphic_EQ_2={"HiMidGain":0.5625}',
+          'FootSwitch={"Scene1_8_Mode":1}', 'FootSwitch={"Scene2_8_Mode":2}', 'FootSwitch={"Scene3_8_Mode":2}', 'FootSwitch={"Scene1_7_Mode":2}']
+    ctx, page, errs, st, got, al, line = w51_run(browser, kw, "dup", st=w51_state("dup", a1=True))
+    whole = cut(line)
+    ok(puts(al) == A1 and whole.startswith("하나 더 넣음: ") and "A1에서 새 블록 켬, 원래 블록 끔" in whole, "W51 halt e) GUARD A1 picked, a run left alone: the 9 writes of v0.31.0 in order (%r, %r)" % (puts(al), whole[:160]))
+    ctx.close()
+    for tag, when, n, at in (("as the new block's 켬 in A1 goes out", "m === 'PUT' && e === 'go' && p === 6", 6, "A2"),
+                             ("in the reads before the key of A2", "n === 'Rigs' && e === 'go' && p === 6", 6, "A2"),
+                             ("as the key of A2 goes out", "m === 'PUT' && e === 'go' && p === 7", 7, "A3"),
+                             ("as the key of A3 goes out", "m === 'PUT' && e === 'go' && p === 8", 8, "")):
+        st = w51_state("dup", a1=True)
+        ctx, page, errs = rem_page(browser, kw, st)
+        b = w51_ready(page, st, "dup")
+        page.evaluate(WATCH)
+        page.evaluate(W51_NET, {"when": when})
+        page.locator(b).first.click()
+        page.wait_for_timeout(50)
+        line = w51_done(page, st)
+        seen.append(line)
+        h = page.evaluate("() => ({ got: window.__h.got, all: window.__h.all, ln: window.__ln })")
+        g, w = h["got"] or {}, puts(h["all"])
+        ok([g.get("t"), g.get("dis"), g.get("dis2")] == ["멈춤", False, True] and w == A1[:n] + A1[-1:] and not [x for x in h["ln"] if "둘 다 켬" in x],
+           "W51 halt e) A1 picked, pressed %s: only the original's 끔 in A1 goes out, never 둘 다 켬 (%r)" % (tag, w[5:]))
+        if not at:
+            ok(cut(line) == whole and save(page, st)[0] == ["saveRig"], "W51 halt e) %s: no Scene was left out, the line of a whole run, 저장 goes out (%r)" % (tag, line[:160]))
+        else:
+            ok(cut(line).startswith("하나 더 멈춤: Scene 배정 (%s 9번 칸 새 블록 끔) · 멈춤 누름 · 9번 칸의 새 블록: 값 복사함, Scene 배정 일부만 · 빼거나 Scene 표에서 정한 뒤 저장 · A1 지금: 8번 원래 블록 끔 · 9번 새 블록 켬" % at),
+               "W51 halt e) %s: the Scene left out, 멈춤 누름, and how A1 is now (%r)" % (tag, line[:260]))
+            ok(all(x.startswith("멈추는 중") for x in h["ln"][[i for i, x in enumerate(h["ln"]) if x.startswith("멈추는 중")][0]:-1]), "W51 halt e) %s: 방금 stays on 멈추는 중 until the stop (%r)" % (tag, h["ln"][-4:]))
+            s, l2 = save(page, st)
+            ok(not s and "저장 안 함" in l2, "W51 halt e) %s: the first 저장 stops (%r, %r)" % (tag, s, l2[:120]))
+            # the Scenes left out set on the unit: 다시 읽기 finds the whole run there
+            for x in A1[n:8]:
+                st["fs"]["props"].update(json.loads(x.split("=", 1)[1]))
+            r, l2 = then(page, st, ".acts [data-a='reload']")
+            ok(not puts(r) and not txt(page, "#frr-td") and save(page, st)[0] == ["saveRig"], "W51 halt e) %s: those Scenes set, 다시 읽기: nothing left, 저장 goes out (%r)" % (tag, l2[:160]))
+        ok(not errs, "W51 halt e) %s page errors: %s" % (tag, errs[:3]))
+        ctx.close()
 
     # ================================================================ f) before the first write, a single write, after a run
     for run, at, want in (("copy", "FootSwitch", "보내기 전에 멈춤 · 멈춤 누름 · 다시 읽음"), ("swap", "Chain", "보내기 전에 멈춤 · 멈춤 누름 · 다시 읽음"), ("move", "Volume", "멈춤 누름 · 바뀐 것 없음"), ("dup", "Graphic_EQ", "멈춤 누름 · 바뀐 것 없음")):

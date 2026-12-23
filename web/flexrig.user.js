@@ -6094,7 +6094,9 @@
     // id: how the two blocks were told apart after the chain PUT ('fs' the unit's scene names, 'val' their values, 'same' not)
     // v0.27.2 (GPT review v0.9.0 C9): sk, the scene keys the unit took (dpKey; a key already right is not counted)
     m = { name: name, rk: rigKey(S.rigs), off: S.off, lost: drop(), step: '읽기', sent: false, ing: '하나 더 넣는 중', op: null, n: n, typ: typ, N: N, O: O, off1: false, v0: false, v1: false, s1: false, id: '', pick: pick, chg: false, sk: 0,
-      // v0.32.0 without a Scene picked the last value is the last write
+      // v0.32.0 skip, cut: the Scenes left out after a press of 멈춤 (dpSkip), the first of them the unit does not hold;
+      // last: without a Scene picked the last value is the last write
+      skip: [], cut: 0,
       last: function (b, k) { return !pick && k === keys[keys.length - 1]; } };
     // the copy read back as 값 비교 compares it ('' as sent); a difference read is kept as changed on the unit (m.chg)
     // final review: after the copy went 켬 in the scene picked (the scene now by default) a unit may show that state in
@@ -6110,6 +6112,7 @@
       mvSay(m);
       return dpChk(m, cp.path, function (v) { return again(v, noOn); });
     }
+    function dpStep(k) { return 'Scene 배정 (' + sceneOf(k) + ' ' + (n + 1) + '번 칸 새 블록 ' + modeName(N.st[k]) + ')'; }
     S.busy = true;
     S.job = '하나 더';
     shut();
@@ -6210,10 +6213,11 @@
       return mvEach(l, function (k) {
         // v0.27.1b (C) the copy's values once more before it goes 켬 in the scene picked
         return (k === pick ? recheck('에서 새 블록 켜기 전') : Promise.resolve()).then(function () {
-          m.step = 'Scene 배정 (' + sceneOf(k) + ' ' + (n + 1) + '번 칸 새 블록 ' + modeName(N.st[k]) + ')';
+          m.step = dpStep(k);
           mvSay(m);
           // a preset recall, a two-state scene or a 그대로 on the original set on the unit meanwhile stops it
-          // v0.32.0: the copy 켬 in the scene picked and the original 끔 there are one step: from here 멈춤 waits for both
+          // v0.32.0: the copy 켬 in the scene picked and the original 끔 there are one step: from here 멈춤 waits for both,
+          // and a press leaves out the scenes still to come (dpSkip)
           return dpKey(m, k, n + 1, typ, N.st[k], function (f, c) { var w = dpScene(c, f.fs, n); if (!w && k === pick) m.pair = true; return w; });
         });
       });
@@ -6230,12 +6234,19 @@
         for (k in N.st) {
           if (w || !N.st.hasOwnProperty(k)) continue;
           v = f.fs['Scene' + k + '_' + (n + c.base) + '_Mode'];
-          if (v !== N.st[k]) w = '새 블록 Scene 배정이 보낸 것과 다름 (' + sceneOf(+k) + ' 읽음 ' + stateName(1, v) + ') · 원래 블록은 그대로 둠';
+          if (v !== N.st[k] && m.skip.indexOf(+k) >= 0) m.cut = m.cut || +k;
+          else if (v !== N.st[k]) w = '새 블록 Scene 배정이 보낸 것과 다름 (' + sceneOf(+k) + ' 읽음 ' + stateName(1, v) + ') · 원래 블록은 그대로 둠';
         }
-        if (!w) mvOver(m);
+        if (!w && !m.cut) mvOver(m);
         return w;
       });
     }).then(function () {
+      // v0.32.0 the two are out: the press stops the run at the first scene left out (mvPin)
+      if (m.cut) {
+        m.pair = false;
+        m.step = dpStep(m.cut);
+        mvPin(m);
+      }
       m.s1 = true;
       mvOver(m);
       m.step = '다시 읽어 비교';
@@ -6306,6 +6317,7 @@
   // the one-state scenes are the ones the run started with (the keys of m.N.st); the checks before are all kept
   function dpKey(m, sc, slot, typ, v, check) {
     var name = m.name;
+    if (dpSkip(m, sc)) return Promise.resolve();
     return Promise.resolve().then(function () { mvPin(m); return fresh(name, true); }).then(function (f) {
       var c = scenesOf(f.fs, f.sl), x = c && sceneBy(sc, c), s = f.sl[slot - 1], a = f.sl[m.n - 1], b = f.sl[m.n], one, same, body = {}, i, k, w;
       if (!c || !c.ok || !x || x.two || !s || s.empty || s.type !== typ) throw mvErr('slot');
@@ -6323,10 +6335,17 @@
       S.fs = f.fs;
       S.scn = c;
       k = 'Scene' + sc + '_' + (slot - 1 + c.base) + '_Mode';
-      if (f.fs[k] === v) return;
+      if (f.fs[k] === v || dpSkip(m, sc)) return;
       body[k] = v;
       return track(api.fs(body)).then(function () { S.sdirty = name; m.sk++; });
     });
+  }
+  // v0.32.0 멈춤 pressed once the copy is 켬 in the scene picked (m.pair): the copy's key for another scene is not sent any
+  // more (and not read for), only the original's 끔 in the scene picked is; true: left out, noted in m.skip
+  function dpSkip(m, sc) {
+    if (!S.halt || !m.pair || sc === m.pick) return false;
+    m.skip.push(sc);
+    return true;
   }
   // a step failed: nothing more is sent; the screen is read again unless the rig changed (as mvStop); the line says the
   // step and what is left; a copy in the chain of this rig is kept (MV.diff: the first 저장 stops, 다시 읽기 compares it
@@ -6346,7 +6365,8 @@
         MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ') · 변경 여부 미확인', seen: false, blks: m.O ? [N, m.O] : [N], unk: true, n: n, typ: m.typ };
       } else if (here && N.sent && b && !b.empty && !b.unknown && b.type === m.typ) {
         // v0.27.1b (C): a copy changed on the unit is not said as 꺼짐 with its values; the scene picked as read now
-        t += ' · ' + (n + 1) + '번 칸의 새 블록: ' + (m.chg ? '보낸 뒤 기기에서 바뀜 · 빼거나 값을 맞춘 뒤 저장' : (m.off1 ? '꺼짐' : '켜짐일 수 있음') + ', ' + (m.s1 ? '값 복사함' + (m.O ? ', Scene 배정 정함' : '') + ' · 다시 읽기로 비교'
+        // v0.32.0: nor one that plays in the scene picked (m.cut)
+        t += ' · ' + (n + 1) + '번 칸의 새 블록: ' + (m.chg ? '보낸 뒤 기기에서 바뀜 · 빼거나 값을 맞춘 뒤 저장' : (m.cut ? '' : (m.off1 ? '꺼짐' : '켜짐일 수 있음') + ', ') + (m.s1 ? '값 복사함' + (m.O ? ', Scene 배정 정함' : '') + ' · 다시 읽기로 비교'
           : m.v1 ? '값 복사함, Scene 배정 일부만 · 빼거나 Scene 표에서 정한 뒤 저장' : (m.v0 ? '값 일부만 복사' : '값 복사 안 함') + ' · 빼거나 값을 맞춘 뒤 저장'));
         x = read && m.pick ? dpBoth({ n: n, typ: m.typ, pick: m.pick }) : '';
         if (x) t += ' · ' + x;
