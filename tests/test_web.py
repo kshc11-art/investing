@@ -11422,6 +11422,584 @@ def w46_gain(browser, kw):
     ok(seen and not bad, "W46 gain no banned word or em dash in the lines (%r)" % bad[:3])
 
 
+def w49_truth(browser, kw):
+    """v0.30.0 P1 (plan v0.30.0 3 P1): the remote says what it sent and what is not saved. a) the Scene pads live again
+    after the unit loaded another rig of the same Scenes b) a value read back is a line under 방금 and in 기록, one per key
+    with its last value (보내는 중 while it is not answered; a value that failed or was dropped leaves no 보내는 중), and the
+    header says 저장 안 한 변경 on a unit that never says dirty c) that mark outlives the page (이전 접속) until a save the
+    unit confirmed, another rig or a load d) 저장함 only when the unit went from dirty to saved; dirty false before and after
+    with this page's changes: 저장 보냄 · 기기 응답 정상; every other result as before e) a Scene 음량 tap on the 지금 bar
+    after the unit moved to another Scene sends nothing f) a rig loaded while a slider moves: the line says how many
+    values may have gone into it g) the Scene 음량 result h) a tap on 이전 · 다음 Rig says what to do, not under 방금.
+    GUARD: the requests of every action as at 773a371 (e only drops the PUT)."""
+    import urllib.parse as up
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    RIGS = "/api/v1/object-properties/Evil/API/Rigs"
+    KEY = "flexrig.remote.load.v1"
+    UN = "저장 안 한 변경"
+    OLD = "저장 안 한 변경 · 이전 접속"
+    seen = []
+
+    def rigset(first="TST-YOU", **f):
+        two = {"TST-YOU": "YOU", "YOU": "TST-YOU"}[first]
+        return dev_rigset(dev_you(first, **f), dev_you(two, **f), dev_you("LEMON", scenes={1: "INTRO", 2: "SOLO"}, last=1))
+
+    def opened(st, tab="edit", view=None, size=None):
+        """the mock, wrapped. c['nodirty']: Rigs always says dirty false (a unit that flags no write). c['rigs']: Rigs
+        answers without this key. c['fs'](props): the FootSwitch answer. c['hold']: value PUTs wait in c['held'].
+        c['bad']: value PUTs fail. c['cut']: value PUTs reach the unit and the answer is lost."""
+        c = {"nodirty": False, "rigs": None, "fs": None, "hold": False, "held": [], "bad": False, "cut": False}
+        k = dict(kw)
+        if size:
+            k["viewport"] = {"width": size[0], "height": size[1]}
+        ctx = browser.new_context(**k)
+        mock_dev(ctx, st)
+
+        def hook(r):
+            q = r.request
+            path = up.unquote(up.urlsplit(q.url).path)
+            val = q.method == "PUT" and path not in (FS_URL,) and not path.endswith("/Chain")
+            if q.method == "GET" and path == RIGS and (c["nodirty"] or c["rigs"]):
+                st["log"].append(("GET", path, None))
+                a = dict(st["rigs"], dirty=False if c["nodirty"] else st["rigs"]["dirty"])
+                a.pop(c["rigs"], None)
+                r.fulfill(status=200, content_type="application/json", body=json.dumps(a))
+                return True
+            if q.method == "GET" and path == FS_URL and c["fs"]:
+                st["log"].append(("GET", path, None))
+                r.fulfill(status=200, content_type="application/json", body=json.dumps(c["fs"](dev_fs_props(st))))
+                return True
+            if val and c["hold"]:
+                c["held"].append(r)
+                return True
+            if val and (c["bad"] or c["cut"]):
+                st["log"].append((q.method, path, q.post_data))
+                if c["cut"]:
+                    st["objs"][path.rsplit("/", 1)[1]]["props"].update(json.loads(q.post_data))
+                r.abort("failed")
+                return True
+            return None
+        ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
+        page, errs = remote_open(ctx, tab=tab, view=view)
+        ask(page, st)
+        rem_quiet(page, st)
+        return c, ctx, page, errs
+
+    def ask(page, st):
+        st.setdefault("asked", [])
+
+        def dlg(d):
+            st["asked"].append(d.message)
+            d.dismiss() if st.get("no") else d.accept()
+        page.on("dialog", dlg)
+
+    def again(ctx, page, st, tab="edit"):
+        """the page closed (Safari drops the tab), the remote opened again on the same address"""
+        page.close()
+        p2, e2 = remote_open(ctx, tab=tab, view=None)
+        ask(p2, st)
+        rem_quiet(p2, st)
+        return p2, e2
+
+    def text(page, i):
+        t = page.evaluate("(i) => { const e = %s.getElementById(i); return e ? e.textContent : ''; }" % SH, i)
+        seen.append(t)
+        return t
+
+    last = lambda page: re.sub(r" · \d\d:\d\d$", "", text(page, "frr-last"))
+    head = lambda page: text(page, "frr-cn")
+    line = lambda page: text(page, "frr-st")
+
+    def logs(page, n=0):
+        """기록 on 기기, newest first, without the times; then back on the tab it left (a tab tap closes a sheet: n opens
+        the sheet of that slot again)"""
+        k = page.locator("#frr").get_attribute("data-tab")
+        rtab(page, "dev", None)
+        page.wait_for_timeout(60)
+        l = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-dlg li')).map(e => e.textContent.replace(/^\\d\\d:\\d\\d/, ''))" % SH)
+        if k != "dev":
+            rtab(page, k, None)
+        if n:
+            sheet(page, st, n)
+        seen.extend(l)
+        return l
+
+    def stored(page):
+        return page.evaluate("(k) => JSON.parse(localStorage.getItem(k) || 'null')", KEY)
+
+    def tap(page, sel):
+        page.locator("#frr " + sel).first.click()
+
+    def sheet(page, st, n):
+        rslot(page, n)
+        page.wait_for_selector("#frr-pn [data-k]", timeout=5000)
+        rem_quiet(page, st)
+
+    def pads(page):
+        return page.evaluate("() => Array.from(%s.querySelectorAll('[data-a=plfire]')).map(b => !b.disabled)" % SH)
+
+    def save(page, st):
+        """저장 on 편집 (the question answered yes): the line under 방금, what the header says after, the requests"""
+        rem_quiet(page, st)
+        if not page.locator("#frr [data-a='save']").is_visible():
+            return "", head(page), ["no 저장"]
+        n = len(st["log"])
+        tap(page, "[data-a='save']")
+        rem_until(page, lambda: "저장 " in last(page) or "저장함" in last(page), 100)
+        rem_quiet(page, st)
+        return last(page), head(page), rem_short(st["log"][n:])
+
+    SAVE = [("GET", "Rigs", None), ("POST", "saveRig", '{"arguments":[]}'), ("GET", "Rigs", None)]
+
+    # ================================================================ a) the Scene pads after a rig change on the unit
+    st = rigset()
+    c, ctx, page, errs = opened(st, tab=None)
+    ok(pads(page) == [True, True, True], "W49 a) GUARD 연주 on TST-YOU: three pads on (%r)" % pads(page))
+    dev_load(st, "YOU")
+    n0 = len(st["log"])
+    tap(page, "[data-a='plfire'][data-v='1']")
+    rem_quiet(page, st)
+    p1 = pads(page)
+    ok(not [x for x in st["log"][n0:] if x[0] != "GET"] and page.locator("#frr-rn").inner_text() == "YOU" and "Rig가 바뀜" in last(page),
+       "W49 a) GUARD the unit is on YOU: the tap sends nothing, the screen is read again (%r, %r)" % (rem_short(st["log"][n0:]), last(page)))
+    ok(p1 == [True, True, True], "W49 a) the pads are on again once YOU is read (%r)" % p1)
+    tap(page, "[data-a='reload']")
+    rem_quiet(page, st)
+    ok(pads(page) == [True, True, True], "W49 a) the pads after 다시 읽기 (%r)" % pads(page))
+    n0 = len(st["log"])
+    if pads(page)[0]:
+        tap(page, "[data-a='plfire'][data-v='1']")
+        rem_quiet(page, st)
+    ok([x for x in rem_short(st["log"][n0:]) if x[0] != "GET"] == [("PUT", "FootSwitch", '{"SceneActive1":true}')] and st["fs"]["props"]["LastScene"] == 0,
+       "W49 a) the next tap recalls A1: one PUT (%r)" % rem_short(st["log"][n0:]))
+    # a read that fails still turns them off
+    st["fail_get"] = "Rigs$"
+    tap(page, "[data-a='reload']")
+    rem_quiet(page, st)
+    p2 = pads(page)
+    st["fail_get"] = None
+    ok(p2 == [False, False, False], "W49 a) GUARD a read that failed: the pads are off (%r)" % p2)
+    ok(not errs, "W49 a) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ b) values: the result line, 기록 and the header (a unit that never says dirty)
+    st = rigset()
+    c, ctx, page, errs = opened(st)
+    c["nodirty"] = True
+    ok("보낸 것 없음" in last(page) and UN not in head(page) and stored(page) is None, "W49 b) GUARD before a press: 방금 보낸 것 없음, no mark, nothing stored (%r, %r, %r)" % (last(page), head(page), stored(page)))
+    sheet(page, st, 9)
+    UP, ON = "#frr-pn [data-k='Delay'] [data-a='up']", "#frr-pn [data-a='on']"
+    v0 = page.locator("#frr-pn [data-k='Delay'] output").inner_text()
+    ok(v0 == "374 ms", "W49 b) GUARD 9 BBD Delay starts at 374 ms (%r)" % v0)
+    n0 = len(st["log"])
+    c["hold"] = True
+    tap(page, UP)
+    rem_until(page, lambda: c["held"], 60)
+    w1 = last(page)
+    ok(w1 == "보내는 중 9 BBD Delay Delay 375 ms", "W49 b) while the unit has not answered: 보내는 중 and the value (%r)" % w1)
+    ok(UN not in head(page), "W49 b) not answered yet: no 저장 안 한 변경 (%r)" % head(page))
+    c["hold"] = False
+    for r in c["held"]:
+        st["_handle"](r)
+    c["held"] = []
+    rem_quiet(page, st)
+    ok(last(page) == "방금 9 BBD Delay Delay 375 ms", "W49 b) read back: 방금 and the value (%r)" % last(page))
+    ok(head(page).endswith("ms · " + UN) and line(page).endswith(" · " + UN), "W49 b) the header says 저장 안 한 변경 though the unit says dirty false (%r, %r)" % (head(page), line(page)))
+    for i in range(2):
+        tap(page, UP)
+        rem_quiet(page, st)
+    tap(page, ON)
+    rem_quiet(page, st)
+    n1 = len(st["log"])
+    l = logs(page, 9)
+    ok(last(page) == "방금 9 BBD Delay 켜짐" and l == ["9 BBD Delay 켜짐", "9 BBD Delay Delay 377 ms"], "W49 b) three + taps and 켜짐: one line a key, the last value (%r, %r)" % (last(page), l))
+    g = 1 / 1180.0
+    puts = [json.loads(x[2]) for x in st["log"][n0:n1] if x[0] == "PUT"]
+    ok(len(puts) == 4 and [abs(p.get("Delay", 0) - (0.3 + d * g)) < 1e-3 for p, d in zip(puts, (1, 2, 3))] == [True] * 3 and puts[3] == {"On": True},
+       "W49 b) GUARD the four PUTs as before (%r)" % puts)
+    ok([(m, p) for m, p, b in rem_short(st["log"][n0:n1])] == [("GET", "Rigs"), ("PUT", "BBD_Delay"), ("GET", "BBD_Delay")] * 4,
+       "W49 b) GUARD the requests as before (%r)" % [(m, p) for m, p, b in rem_short(st["log"][n0:n1])])
+    # a run on one key: a turned dial and rapid taps are one line; another key in between keeps its own
+    dev_set(page, "Mix", 400)
+    page.wait_for_timeout(120)
+    dev_set(page, "Mix", 500)
+    page.wait_for_timeout(120)
+    dev_set(page, "Mix", 500, True)
+    rem_quiet(page, st)
+    for i in range(3):
+        page.locator("#frr " + UP).dispatch_event("click")
+    rem_quiet(page, st)
+    l = logs(page)
+    ok(l == ["9 BBD Delay Delay 380 ms", "9 BBD Delay Mix 50", "9 BBD Delay 켜짐"], "W49 b) a dial turned and three rapid taps: one line a key, the newest on top (%r)" % l)
+    # a save ends the run: what was changed after it is a line of its own
+    rclose(page)
+    r, h, q = save(page, st)
+    ok(q == SAVE, "W49 b) GUARD 저장: the requests as before (%r)" % q)
+    sheet(page, st, 9)
+    tap(page, UP)
+    rem_quiet(page, st)
+    l = logs(page, 9)
+    ok(len(l) == 5 and l[0] == "9 BBD Delay Delay 381 ms" and l[1].startswith("저장") and l[2] == "9 BBD Delay Delay 380 ms", "W49 b) after a save the same key is a new line (%r)" % l)
+    # read back another value: as before, no plain value line
+    st["objs"]["BBD_Delay"]["props"]["Mix"] = 0.5
+    h9 = st["_handle"]
+
+    def stay(r):
+        q = r.request
+        if q.method == "PUT" and q.url.endswith("/BBD_Delay"):
+            st["log"].append(("PUT", up.unquote(up.urlsplit(q.url).path), q.post_data))
+            return r.fulfill(status=200, content_type="application/json", body="{}")
+        return h9(r)
+    st["_handle"] = stay
+    tap(page, "#frr-pn [data-k='Mix'] [data-a='up']")
+    rem_quiet(page, st)
+    st["_handle"] = h9
+    ok("기기 값 다름 · Mix 보냄 51 · 읽음 50" in last(page) and "보내는 중" not in last(page), "W49 b) GUARD the unit kept another value: said as before (%r)" % last(page))
+    # not taken: the failure, and nothing left on its way
+    c["bad"] = True
+    n0 = len(st["log"])
+    tap(page, UP)
+    rem_quiet(page, st)
+    c["bad"] = False
+    ok("방금" in last(page) and "보내는 중" not in last(page) and "BBD Delay Delay 38" not in last(page) and page.locator("#frr-pn [data-k='Delay'] output").inner_text() == "381 ms",
+       "W49 b) a PUT that failed: the failure under 방금, the unit's value on the knob (%r)" % last(page))
+    ok(not errs, "W49 b) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # the answer of a PUT is lost and the unit has the value: it is a change, said and marked
+    st = rigset()
+    c, ctx, page, errs = opened(st)
+    c["nodirty"] = c["cut"] = True
+    sheet(page, st, 9)
+    tap(page, UP)
+    rem_quiet(page, st)
+    c["cut"] = False
+    ok(last(page) == "방금 9 BBD Delay Delay 375 ms", "W49 b) no answer to the PUT and the value read back: the value (%r)" % last(page))
+    tap(page, "[data-a='reload']")
+    rem_quiet(page, st)
+    ok(UN in head(page), "W49 b) ... and 저장 안 한 변경 (%r)" % head(page))
+    # a value dropped before it went out (리모컨 닫기): no 보내는 중 when the remote opens again
+    c["hold"] = True
+    tap(page, UP)
+    rem_until(page, lambda: c["held"], 60)
+    tap(page, UP)
+    page.wait_for_timeout(60)
+    ok("보내는 중 9 BBD Delay Delay 377 ms" == last(page), "W49 b) a second tap while the first waits: the newest value (%r)" % last(page))
+    page.evaluate("() => window.__flexrigRemote.hide()")
+    c["hold"] = False
+    for r in c["held"]:
+        st["_handle"](r)
+    c["held"] = []
+    page.wait_for_timeout(300)
+    page.evaluate("() => window.__flexrigRemote.show()")
+    rem_quiet(page, st)
+    ok("보내는 중" not in last(page), "W49 b) closed while a value waited: nothing says 보내는 중 after it opens again (%r)" % last(page))
+    ok(not errs, "W49 b) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ c) the mark outlives the page
+    st = rigset()
+    c, ctx, page, errs = opened(st, view="table")
+    c["nodirty"] = True
+    n0 = len(st["log"])
+    tap(page, "[data-cell='1:3']")
+    rem_quiet(page, st)
+    ok(rem_short(st["log"][n0:]) == [("GET", "Chain", None), ("GET", "FootSwitch", None), ("GET", "Rigs", None), ("PUT", "FootSwitch", '{"Scene1_2_Mode":1}'), ("GET", "FootSwitch", None)],
+       "W49 c) GUARD a cell: the requests as before (%r)" % rem_short(st["log"][n0:]))
+    ok(head(page).endswith("ms · " + UN), "W49 c) GUARD a cell changed: 저장 안 한 변경 in the header (%r)" % head(page))
+    rec = stored(page) or {}
+    me = {"loadedName": "TST-YOU", "loadedID": st["rigs"]["loadedID"]}
+    ok(rec.get("v") == 1 and rec.get("on") is False and rec.get("wrote") == me and rec.get("sdirty") == me and "Scene1_2_Mode" not in json.dumps(rec),
+       "W49 c) the record keeps the rig (name and id), v 1, no value (%r)" % rec)
+    page, e2 = again(ctx, page, st)
+    ok(head(page).endswith("ms · " + OLD) and OLD in line(page), "W49 c) the page closed and opened again: 저장 안 한 변경 · 이전 접속 (%r)" % head(page))
+    # Rig 불러오기 asks as it does for a change of this page
+    rtab(page, "rig", None)
+    tap(page, "#frr-t-rig [data-a='ldsw']")
+    st["no"] = True
+    k = page.evaluate("() => Array.from(%s.querySelectorAll('[data-a=rigrow]')).findIndex(b => b.querySelector('span').textContent === 'LEMON')" % SH)
+    tap(page, "[data-a='rigrow'][data-v='%d']" % k)
+    n0 = len(st["log"])
+    tap(page, "[data-a='rigload']")
+    rem_quiet(page, st)
+    rem_until(page, lambda: not page.locator("#frr .acts [data-a='reload']").is_disabled())
+    rem_quiet(page, st)
+    st["no"] = False
+    ok(st["asked"][-1:] == ["TST-YOU에 저장 안 한 변경이 있음 · 버리고 LEMON 불러오기"] and rem_short(st["log"][n0:]) == [("GET", "Rigs", None)],
+       "W49 c) Rig 불러오기 asks about the change of the page before (%r, %r)" % (st["asked"][-1:], rem_short(st["log"][n0:])))
+    if page.locator("#frr-rn").inner_text() != "TST-YOU":  # 773a371: no question, the change is gone
+        dev_load(st, "TST-YOU")
+        tap(page, "[data-a='reload']")
+        rem_quiet(page, st)
+    rec = stored(page) or {}
+    ok(rec.get("on") is True and rec.get("wrote") == me, "W49 c) the switch turned on keeps the mark (%r)" % rec)
+    # a new change of this page: the mark is this page's
+    rtab(page, "edit", None)
+    sheet(page, st, 9)
+    tap(page, UP)
+    rem_quiet(page, st)
+    ok(head(page).endswith("ms · " + UN), "W49 c) a change of this page: 이전 접속 goes (%r)" % head(page))
+    rclose(page)
+    page, e2 = again(ctx, page, st)
+    r, h, q = save(page, st)
+    rec = stored(page) or {}
+    ok(q == SAVE and UN not in h and rec.get("on") is True and "wrote" not in rec and "sdirty" not in rec,
+       "W49 c) a save the unit confirmed takes the mark away, the switch stays (%r, %r)" % (h, rec))
+    page, e2 = again(ctx, page, st)
+    ok(UN not in head(page), "W49 c) after that save the next page has no mark (%r)" % head(page))
+    # another rig between two pages: the change is gone with it
+    sheet(page, st, 9)
+    tap(page, UP)
+    rem_quiet(page, st)
+    dev_load(st, "YOU")
+    page, e2 = again(ctx, page, st)
+    h1, rec = head(page), stored(page) or {}
+    dev_load(st, "TST-YOU")
+    page, e2 = again(ctx, page, st)
+    ok(UN not in h1 and "wrote" not in rec and UN not in head(page), "W49 c) the unit loaded another rig: no mark there, none on the way back (%r, %r, %r)" % (h1, rec, head(page)))
+    # the same name with another id is another rig
+    sheet(page, st, 9)
+    tap(page, UP)
+    rem_quiet(page, st)
+    i0 = st["rigs"]["loadedID"]
+    st["rigs"]["loadedID"] = "00000000-0000-4000-8000-000000000099"
+    page, e2 = again(ctx, page, st)
+    st["rigs"]["loadedID"] = i0
+    ok(UN not in head(page), "W49 c) the same name with another id: no mark (%r)" % head(page))
+    # another rig while the page stays: gone too, and it does not come back with the rig
+    tap(page, "[data-a='reload']")
+    rem_quiet(page, st)
+    sheet(page, st, 9)
+    tap(page, UP)
+    rem_quiet(page, st)
+    h0 = head(page)
+    rclose(page)
+    for n in ("YOU", "TST-YOU"):
+        dev_load(st, n)
+        tap(page, "[data-a='reload']")
+        rem_quiet(page, st)
+    ok(UN in h0 and UN not in head(page), "W49 c) another rig and back on this page: the change is gone, the mark too (%r, %r)" % (h0, head(page)))
+    # a record of another shape
+    for bad in ('{"v":1,"on":true,"form":"id","wrote":"TST-YOU","sdirty":[1]}', '{"v":1,"on":true,"form":"id","wrote":{"loadedName":"YOU","loadedID":1}}', '{"v":1'):
+        page.evaluate("(a) => localStorage.setItem(a[0], a[1])", [KEY, bad])
+        page, e2 = again(ctx, page, st)
+        ok(UN not in head(page) and "연결됨" in head(page) and not e2, "W49 c) a record of another shape is not taken (%s: %r, %r)" % (bad[:40], head(page), e2[:2]))
+    ok(not errs and not e2, "W49 c) page errors: %s" % (errs + e2)[:3])
+    ctx.close()
+
+    # ================================================================ d) the words after a save
+    def saved(name, f, want, un=False):
+        """one save after f(st, c, page); want: the whole line under 방금"""
+        st = rigset()
+        c, ctx, page, errs = opened(st)
+        f(st, c, page)
+        rclose(page)
+        r, h, q = save(page, st)
+        ok(r == "방금 " + want and q == SAVE and (UN in h) == un, "W49 d) %s: '%s'%s (%r, %r, %r)" % (name, want, " and still " + UN if un else "", r, h, q))
+        ok(not errs, "W49 d) %s page errors: %s" % (name, errs[:3]))
+        ctx.close()
+
+    def knob(st, page):
+        sheet(page, st, 9)
+        tap(page, UP)
+        rem_quiet(page, st)
+
+    def nd(st, c, page):
+        c["nodirty"] = True
+        knob(st, page)
+    saved("the unit said dirty, then not", lambda st, c, page: knob(st, page), "저장함")
+    saved("nothing was changed", lambda st, c, page: None, "저장함")
+    saved("the unit says dirty false before and after a change", nd, "저장 보냄 · 기기 응답 정상")
+
+    def cell(st, c, page):
+        rview(page, "table")
+        tap(page, "[data-cell='1:3']")
+        rem_quiet(page, st)
+    saved("a Scene cell, which the unit does not flag", cell, "저장 보냄 · 기기 응답 정상")
+
+    def still(st, c, page):
+        knob(st, page)
+        st["on_save"] = lambda s: s["rigs"].update(dirty=True)
+    saved("GUARD the unit still says dirty", still, "저장 보냄 · 기기는 아직 저장 안 한 변경", True)
+
+    def nokey(k):
+        def f(st, c, page):
+            knob(st, page)
+            st["on_save"] = lambda s: c.update(rigs=k)
+        return f
+    saved("GUARD no dirty in the answer", nokey("dirty"), "저장 보냄 · 결과 확인 못 함 (응답에 dirty 없음)", True)
+    saved("GUARD no id in the answer", nokey("loadedID"), "저장 보냄 · 이름으로만 확인 (응답에 Rig ID 없음)")
+
+    # ================================================================ e) a Scene 음량 tap after the unit moved to another Scene, g) its result
+    GN = "[data-gw='now'] [data-a='gain'][data-v='1']"
+    bar = lambda page: re.sub(r"\s+", " ", text(page, "frr-now"))
+    gq = lambda st: st["objs"]["Graphic_EQ"]["props"]["Gain"]
+
+    def knobset(**f):
+        # Scene A1 has a dB block of its own too: 11 Para EQ 2 has none, so 6 becomes a second Graphic EQ on in A1 only
+        st = dev_you(**f)
+        st["chain"][5] = YOU_TYPES.index("Graphic EQ")
+        st["objs"] = {}
+        for s in range(1, 15):
+            dev_make(st, s)
+        return dev_rigset(st, dev_you("YOU"))
+    st = rigset()
+    c, ctx, page, errs = opened(st)
+    n0 = len(st["log"])
+    ok("A3 LEAD" in bar(page) and "+1.0 dB" in bar(page), "W49 e) GUARD the 지금 bar: A3 LEAD, +1.0 dB (%r)" % bar(page))
+    tap(page, "[data-gw='now'] [data-a='gain'][data-v='-1']")
+    rem_until(page, lambda: "음량" in last(page) and "보내는 중" not in bar(page), 100)
+    rem_quiet(page, st)
+    req = [(m, p) for m, p, b in rem_short(st["log"][n0:])]
+    ok(req == [("GET", "FootSwitch"), ("GET", "Graphic_EQ"), ("GET", "Chain"), ("GET", "Rigs"), ("PUT", "Graphic_EQ"), ("GET", "Graphic_EQ"), ("GET", "Graphic_EQ")],
+       "W49 g) GUARD −1: the requests as before (%r)" % req)
+    l = logs(page)
+    ok(last(page) == "방금 A3 LEAD 음량 +1.0 → 0.0 dB" and l == ["A3 LEAD 음량 +1.0 → 0.0 dB"], "W49 g) the result: from and to, one line (%r, %r)" % (last(page), l))
+    ok(UN in head(page), "W49 g) ... and 저장 안 한 변경 (%r)" % head(page))
+    for i in range(2):
+        page.locator("#frr [data-gw='now'] [data-a='gain'][data-v='-1']").dispatch_event("click")
+    rem_until(page, lambda: "→ -2.0" in last(page), 100)
+    rem_quiet(page, st)
+    ok(last(page) == "방금 A3 LEAD 음량 0.0 → -2.0 dB", "W49 g) two rapid taps: one result from the value before them (%r)" % last(page))
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = 23.5 / 24
+    tap(page, "[data-a='reload']")
+    rem_quiet(page, st)
+    tap(page, GN)
+    rem_until(page, lambda: "범위 끝까지" in last(page), 100)
+    rem_quiet(page, st)
+    ok(last(page) == "방금 A3 LEAD 음량 +11.5 → +12.0 dB · 범위 끝까지 +0.5 dB", "W49 g) the end of the range (%r)" % last(page))
+    # the unit's own switch: A1
+    g0 = gq(st)
+    dev_fire(st, 1)
+    n0 = len(st["log"])
+    tap(page, "[data-gw='now'] [data-a='gain'][data-v='-1']")
+    rem_until(page, lambda: "안 보냄" in last(page) or "→" in last(page) and [x for x in st["log"][n0:] if x[0] == "PUT"], 100)
+    rem_quiet(page, st)
+    log = rem_short(st["log"][n0:])
+    ok(not [x for x in log if x[0] != "GET"] and gq(st) == g0, "W49 e) the unit is on A1: a −1 on the 지금 bar (A3) sends nothing (%r)" % log)
+    ok(sorted(set(p for m, p, b in log)) == ["C2_Chorus", "Chain", "FootSwitch", "Graphic_EQ"] and [p for m, p, b in log].count("FootSwitch") == 1,
+       "W49 e) the three reads of a tap and the block of A1's knob, no more (%r)" % log)
+    ok(last(page).startswith("방금 Scene이 A1로 바뀜 · 안 보냄") and "A1 CLEAN" in bar(page) and "A3" not in bar(page), "W49 e) the line says so and the bar shows A1 (%r, %r)" % (last(page), bar(page)[:80]))
+    ctx.close()
+    ok(not errs, "W49 e) page errors: %s" % errs[:3])
+    # A1 has a knob of its own: the next tap turns A1's
+    M = {n: dict(YOU_MODES[n]) for n in (1, 2, 3)}
+    M[1][6], M[2][6], M[3][6] = 1, 2, 2
+    st = knobset(modes=M)
+    c, ctx, page, errs = opened(st)
+    dev_fire(st, 1)
+    n0 = len(st["log"])
+    tap(page, GN)
+    rem_until(page, lambda: "안 보냄" in last(page), 100)
+    rem_quiet(page, st)
+    ok(last(page) == "방금 Scene이 A1로 바뀜 · 안 보냄 · 다시 누르기" and not [x for x in st["log"][n0:] if x[0] != "GET"], "W49 e) A1 with a knob: 다시 누르기 (%r)" % last(page))
+    ok("A1 CLEAN" in bar(page) and "6 Graphic EQ · Gain" in bar(page), "W49 e) ... and A1's knob is there (%r)" % bar(page))
+    tap(page, GN)
+    rem_until(page, lambda: "A1 CLEAN 음량" in last(page), 100)
+    rem_quiet(page, st)
+    ok([p for m, p, b in rem_short(st["log"][n0:]) if m == "PUT"] == ["Graphic_EQ"] and last(page) == "방금 A1 CLEAN 음량 +1.0 → +2.0 dB", "W49 e) the next tap turns A1's (%r)" % last(page))
+    # the Scene sheet of A3 while the unit is on A1: that Scene's knob, as before
+    rview(page, "table")
+    rscene(page, 3)
+    page.wait_for_selector("#frr-pn [data-gw='sheet'] [data-a='gain']", timeout=5000)
+    rem_quiet(page, st)
+    n0 = len(st["log"])
+    tap(page, "#frr-pn [data-gw='sheet'] [data-a='gain'][data-v='1']")
+    rem_until(page, lambda: "A3 LEAD" in last(page), 100)
+    rem_quiet(page, st)
+    ok([p for m, p, b in rem_short(st["log"][n0:]) if m == "PUT"] == ["Graphic_EQ_2"] and "안 보냄" not in last(page), "W49 e) GUARD the A3 sheet's knob with A1 now: sent as before (%r)" % last(page))
+    rclose(page)
+    ok(not errs, "W49 e) page errors: %s" % errs[:3])
+    ctx.close()
+    # no LastScene, and a LastScene of a switch that is no Scene: as before
+    for name, f in (("no LastScene", lambda p: dict((k, v) for k, v in p.items() if k != "LastScene")), ("LastScene of a switch that is no Scene", lambda p: dict(p, LastScene=4))):
+        st = rigset()
+        c, ctx, page, errs = opened(st)
+        c["fs"] = f
+        n0 = len(st["log"])
+        tap(page, GN)
+        rem_until(page, lambda: [x for x in st["log"][n0:] if x[0] == "PUT"], 60)
+        rem_quiet(page, st)
+        ok([p for m, p, b in rem_short(st["log"][n0:]) if m == "PUT"] == ["Graphic_EQ"] and "안 보냄" not in last(page), "W49 e) GUARD %s: sent as before (%r)" % (name, last(page)))
+        ok(not errs, "W49 e) %s page errors: %s" % (name, errs[:3]))
+        ctx.close()
+
+    # ================================================================ f) a rig loaded on the unit while a slider moves
+    st = rigset()
+    c, ctx, page, errs = opened(st)
+    sheet(page, st, 1)
+    dev_set(page, "Sustain", 500)
+    rem_until(page, lambda: dev_writes(st), 60)
+    page.wait_for_timeout(120)
+    dev_load(st, "YOU")
+    n0 = len(st["log"])
+    for v in (520, 550, 580):
+        k = len(dev_writes(st))
+        dev_set(page, "Sustain", v)
+        rem_until(page, lambda: len(dev_writes(st)) > k, 60)
+        page.wait_for_timeout(100)
+    page.wait_for_timeout(2000)  # the 2 s of the rig read are over: the next value reads the rig first
+    dev_set(page, "Sustain", 900, True)
+    rem_until(page, lambda: "Rig가 바뀜" in last(page), 100)
+    rem_quiet(page, st)
+    log = [x for x in rem_short(st["log"][n0:]) if x[0] != "GET"]
+    ok(log == [("PUT", "Gray_Comp", '{"Sustain":%s}' % v) for v in ("0.52", "0.55", "0.58")], "W49 f) GUARD three values within 2 s of the rig read went out, the release did not (%r)" % log)
+    ok(last(page) == "방금 YOU에 Sustain 값 3개가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 부르기 · 기기의 Rig가 바뀜: YOU · 다시 읽음", "W49 f) the line says it (%r)" % last(page))
+    d = page.evaluate("() => { const e = %s.getElementById('frr-last'), g = document.createRange(); g.setStart(e.firstChild, 0); const i = e.lastChild.data.indexOf('부르기') + 3; g.setEnd(e.lastChild, i); return [g.getBoundingClientRect().bottom, e.getBoundingClientRect().bottom]; }" % SH) if "부르기" in last(page) else [1, 0]
+    ok(d[0] <= d[1] + 1, "W49 f) what happened and what to do are on the two lines shown (%r)" % d)
+    ok(not errs, "W49 f) page errors: %s" % errs[:3])
+    ctx.close()
+    # a rig loaded long after a tap, whose value went out right after a rig read: no such words
+    st = rigset()
+    c, ctx, page, errs = opened(st)
+    sheet(page, st, 1)
+    tap(page, "#frr-pn [data-k='Sustain'] [data-a='up']")
+    rem_quiet(page, st)
+    dev_load(st, "YOU")
+    tap(page, "#frr-pn [data-k='Sustain'] [data-a='up']")
+    rem_until(page, lambda: "Rig가 바뀜" in last(page), 100)
+    rem_quiet(page, st)
+    ok(last(page) == "방금 기기의 Rig가 바뀜: YOU · 다시 읽음", "W49 f) GUARD a tap checked the rig first: only that the rig changed (%r)" % last(page))
+    ok(not errs, "W49 f) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ h) a tap on 이전 · 다음 Rig
+    st = rigset()
+    c, ctx, page, errs = opened(st, tab="rig")
+    tap(page, "#frr-t-rig [data-a='ldsw']")
+    rtab(page, "play")
+    n0 = len(st["log"])
+    b = head(page)
+    tap(page, "#frr-pl-nav [data-a='rignav']:not([disabled])")
+    page.wait_for_timeout(150)
+    ok("길게 눌러 불러오기" in head(page) and "길게 눌러 불러오기" in line(page) and len(st["log"]) == n0, "W49 h) the tap says 길게 눌러 불러오기 in the header, no request (%r)" % head(page))
+    ok(last(page) == "방금 보낸 것 없음" and logs(page) == [], "W49 h) not a result: not under 방금, not in 기록 (%r, %r)" % (last(page), logs(page)))
+    rem_until(page, lambda: "연결됨" in head(page), 120)
+    ok(head(page) == b, "W49 h) the header's own line comes back (%r, %r)" % (b, head(page)))
+    ok(not errs, "W49 h) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ sizes and words
+    for size in ((390, 844), (320, 568), (844, 390)):
+        st = rigset()
+        c, ctx, page, errs = opened(st, size=size)
+        c["nodirty"] = True
+        sheet(page, st, 9)
+        tap(page, UP)
+        rem_quiet(page, st)
+        rclose(page)
+        page, e2 = again(ctx, page, st, tab=None)
+        o = page.evaluate("""() => { const R = %s, e = R.getElementById('frr-cn'), t = R.querySelector('.top'), f = R.getElementById('frr'), a = e.getBoundingClientRect(), b = t.getBoundingClientRect();
+          return [e.textContent.slice(-17), a.bottom <= b.bottom + 1 && a.right <= innerWidth, f.scrollWidth <= f.clientWidth, R.querySelector('.scr').scrollWidth <= R.querySelector('.scr').clientWidth]; }""" % SH)
+        ok(o == [OLD, True, True, True], "W49 %dx%d: the mark is whole in the header, nothing sideways (%r)" % (size[0], size[1], o))
+        ok(not errs and not e2, "W49 %dx%d page errors: %s" % (size[0], size[1], (errs + e2)[:3]))
+        ctx.close()
+    bad = [x for x in seen if x and BAN.search(x)]
+    ok(seen and not bad, "W49 no banned word or em dash in the lines (%r)" % bad[:3])
+
+
 def w44_play(browser, kw):
     """v0.26.0 play (plan v0.26.0 A, B.0 and play): the 연주 tab shows the scene now and, at the bottom of the pane for
     the thumb, one large button per scene of the bank shown (the scene now by its 지금 tag, aria-current and a border),
@@ -23933,6 +24511,7 @@ def main():
             w41_remote(browser, kw)
             w41_t1(browser, kw)
             w41_t2(browser, kw)
+            w49_truth(browser, kw)
             w41_t3(browser, kw)
             w41_t4(browser, kw)
             w41_fix(browser, kw)

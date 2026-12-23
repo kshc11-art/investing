@@ -196,10 +196,27 @@
     if (typeof a.loadedName !== 'string' || a.loadedName !== b.loadedName) return false;
     return a.loadedID == null || a.loadedID === '' || b.loadedID == null || b.loadedID === '' || String(a.loadedID) === String(b.loadedID);
   }
-  // the line for a rig read that shows another rig than k (the same name with another id says so)
+  // the line for a rig read that shows another rig than k (the same name with another id says so). v0.30.0: values that
+  // went out without a rig read of their own (S.went, below) may have gone into that rig: said first, with what to do
   function rigMsg(k) {
     var n = S.rigs && S.rigs.loadedName;
-    return '기기의 Rig가 바뀜: ' + (n || '(이름 없음)') + (n && n === k.loadedName ? ' (이름 같고 ID 다름)' : '') + ' · 다시 읽음';
+    return wentSay(n || '(이름 없음)') + '기기의 Rig가 바뀜: ' + (n || '(이름 없음)') + (n && n === k.loadedName ? ' (이름 같고 ID 다름)' : '') + ' · 다시 읽음';
+  }
+  // v0.30.0 S.went: the values the device answered that a slider being dragged sent within 2 s of the last rig read
+  // ([{ k, at }], pump), only those from after it; '<rig>에 Sustain 값 3개가 …' for the line that says the rig changed
+  S.went = [];
+  function wentNow() {
+    for (var i = 0, l = []; i < S.went.length; i++) if (S.went[i].at >= S.gateAt) l.push(S.went[i]);
+    return l;
+  }
+  function wentSay(rig) {
+    var l = wentNow(), n = {}, ks = [], i;
+    for (i = 0; i < l.length; i++) {
+      if (!n.hasOwnProperty(l[i].k)) { n[l[i].k] = 0; ks.push(l[i].k); }
+      n[l[i].k]++;
+    }
+    for (i = 0; i < ks.length; i++) ks[i] += ' 값 ' + n[ks[i]] + '개';
+    return ks.length ? rig + '에 ' + ks.join(', ') + '가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 부르기 · ' : '';
   }
   // a write goes out right after a read that shows this rig still loaded: a tap, a model, a chain or scene write and
   // a save read the rig each time; only the values of a slider being dragged go out within 2 s of the last read sent
@@ -208,12 +225,12 @@
   // write that checks the rig itself, so a rig loaded between the read and the write is not caught. want: the rig the
   // value was entered on (a value waiting to go out, rigKey); a read since that shows another rig keeps it from this one.
   // v0.27.1 (GPT review v0.7.0 C1): 리모컨 닫기 while the rig read is on the way: nothing is sent, and the answer is not
-  // read into the screen (offErr)
+  // read into the screen (offErr). v0.30.0: true = let through on the last rig read (a dragged value: pump counts it)
   function gate(drag, want) {
     var k = want || rigKey(S.rigs), t0 = Date.now(), x, off0 = S.off;
     if (!canWrite()) return no('lock');
     if (!sameRig(S.rigs, k)) { x = lockErr(); x.other = true; return Promise.reject(x); }
-    if (drag && t0 - S.gateAt < GATE_MS) return Promise.resolve();
+    if (drag && t0 - S.gateAt < GATE_MS) return Promise.resolve(true);
     return rigNow(S.ld).then(function (r) {
       var x;
       if (S.off !== off0) throw offErr();
@@ -516,21 +533,43 @@
   // text (the device answers markup in it). v0.25.2 (U1): '연결됨 <n>ms' only once a read of this page worked and the
   // screen shows it (linked); before that, while stale or with no rig name, '연결 확인 안 됨'
   function status(msg) {
-    var r = S.rigs || {}, g = S.gui || {}, i, num = false, dn = String(g.DeviceName || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, ''), cn = linked() ? '연결됨 ' + S.ms + 'ms' : '연결 확인 안 됨';
     // the device does not mark scene edits as unsaved (S166): the remote remembers them until a save or another rig
-    if (S.sdirty && r.loadedName !== S.sdirty) S.sdirty = null;
-    for (i = 0; i < S.slots.length; i++) num = num || !!S.slots[i].unknown;
-    S.stBase = [r.loadedName || '(이름 없음)', dn || 'Flex Prime', cn].join(' · ') + (r.dirty ? ' · 저장 안 한 변경' : '') +
-      (S.sdirty ? ' · Scene 바꿈 · 기기에 남기려면 저장' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 ' + (num ? '칸은 번호로만, ' : '') + '읽기만');
-    // the header's line, short enough for one line beside the chip at 390 px (the device's name is on 기기)
-    S.cnBase = cn + (r.dirty || S.sdirty ? ' · 저장 안 한 변경' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 읽기만');
-    S.dev = dn || 'Flex Prime';
+    if (S.sdirty && (S.rigs || {}).loadedName !== S.sdirty) S.sdirty = null;
+    ldKeep();
+    based();
     el.st.textContent = msg || S.stBase;
     // GPT's audit harness (ce4) stubs only el.st: the header's nodes are skipped when they are not there
     if (el.cn) el.cn.textContent = msg || S.cnBase;
     head();
+    // v0.30.0: and a value no longer on its way (dropped, refused) leaves the result line
+    goneBy();
     // v0.25.2 (R3): every action ends here, so what is unresolved is kept for the next page from here
     holdPut();
+  }
+  // the status line without a result (S.stBase) and the header's line (S.cnBase). v0.30.0 (plan v0.30.0 P1 2): 저장 안 한
+  // 변경 when the unit says dirty or this page wrote to the rig on screen and no save of it was confirmed (S.sdirty, a
+  // Scene key; LD.wrote, any value, block or Scene key: a unit may not flag those writes); 이전 접속: from a page before
+  function based() {
+    var r = S.rigs || {}, i, num = false, dn = String((S.gui || {}).DeviceName || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, ''), cn = linked() ? '연결됨 ' + S.ms + 'ms' : '연결 확인 안 됨',
+      un = r.dirty || ldMine() ? ' · 저장 안 한 변경' + (LD.prev && ldMine() ? ' · 이전 접속' : '') : '';
+    for (i = 0; i < S.slots.length; i++) num = num || !!S.slots[i].unknown;
+    S.stBase = [r.loadedName || '(이름 없음)', dn || 'Flex Prime', cn].join(' · ') + un +
+      (S.sdirty ? ' · Scene 바꿈 · 기기에 남기려면 저장' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 ' + (num ? '칸은 번호로만, ' : '') + '읽기만');
+    // the header's line, short enough for one line beside the chip at 390 px (the device's name is on 기기)
+    S.cnBase = cn + un + (S.types ? '' : ' · 블록 목록을 못 읽어 읽기만');
+    S.dev = dn || 'Flex Prime';
+  }
+  // v0.30.0 the first write the device answered on this rig (ldMark): the lines without a result say 저장 안 한 변경 from
+  // now on; a result in front of the status line stays and is not said again (S.stSeen), a line of its own is left alone
+  function rebase() {
+    var b = S.stBase, t;
+    if (!el.st || !el.cn) return based();
+    heard();
+    t = el.st.textContent;
+    based();
+    if (t !== b && t.slice(-(b.length + 3)) !== ' · ' + b) return;
+    el.st.textContent = S.stSeen = t.slice(0, t.length - b.length) + S.stBase;
+    el.cn.textContent = S.cnBase;
   }
   // title and chip: TST · 고칠 수 있음 (canDo('edit')) / 멈춤 · 다시 읽기 (a failed read, no rig name, no block list, a held
   // name: writing stopped until something is read again or checked) / 곡 Rig · 읽기만 (any other rig)
@@ -544,13 +583,37 @@
     el.chip.hidden = !S.rigs && !S.stale;
   }
   // a result: '방금 …' in the bottom bar (it stays when the screen is read again) and the log of 5 (v0.27.0 on the 기기
-  // tab, [T7]: drawn again when a result comes while it shows)
-  function logLine(m) {
-    var d = new Date(), t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-    S.log.unshift({ m: String(m), t: t });
+  // tab, [T7]: drawn again when a result comes while it shows). v0.30.0 k: the key of a value read back (path|key, valDone):
+  // of the values said one after another each key keeps one line, its last value; any other result ends such a run
+  function logLine(m, k) {
+    var d = new Date(), t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2), i;
+    for (i = 0; k && i < S.log.length && S.log[i].k; i++) if (S.log[i].k === k) { S.log.splice(i, 1); break; }
+    S.log.unshift({ m: String(m), t: t, k: k || '' });
     if (S.log.length > 5) S.log.length = 5;
-    if (el.last) el.last.innerHTML = '<b>방금</b> ' + esc(m) + ' · ' + t;
+    lastLine();
     if (S.tab === 'dev' && el.tDev && PANE.dev) PANE.dev(el.tDev);
+  }
+  // the bottom bar's line: the newest result
+  function lastLine() {
+    var l = S.log[0];
+    if (el.last) el.last.innerHTML = '<b>방금</b> ' + (l ? esc(l.m) + ' · ' + l.t : '보낸 것 없음');
+  }
+  // v0.30.0 (plan v0.30.0 P1 2) S.go: the value entered last and not answered yet ({ k, m }, send), '보내는 중 9 BBD Delay
+  // Delay 375 ms' in the bottom bar. valDone: a key read back as sent is its line ('9 BBD Delay Delay 375 ms', '9 BBD
+  // Delay 켜짐'); while another value is still on its way that one shows again. goneBy: nothing on its way any more
+  // without a line of its own (dropped, refused, closed): the newest result again
+  S.go = null;
+  function valWord(s, k, v) { return s.n + ' ' + s.name + ' ' + (k === 'On' ? (v ? '켜짐' : '꺼짐') : k + ' ' + shown(metaOf(s, k), v)); }
+  function valDone(s, k, v) {
+    var id = s.path + '|' + k, g = S.go && S.go.k !== id && ldQueued() ? S.go : null;
+    S.go = g;
+    logLine(valWord(s, k, v), id);
+    if (g) going('보내는 중', g.m);
+  }
+  function goneBy() {
+    if (!S.go || ldQueued()) return;
+    S.go = null;
+    lastLine();
   }
   // v0.25.0 review: a write of many keys or steps says how far it is in the bottom bar too ('보내는 중 3/14 · …'), which
   // stays above any sheet; the result that ends it takes the line
@@ -558,7 +621,7 @@
   // the status line (#frr-st, a live region for screen readers and the hook the tests read) changed: what was put in
   // front of it is a result for the bottom bar, and the header keeps the line without it (the grid does not move when a
   // result comes); a line of its own (a read or a write on the way, a failure, a result said alone) shows in the header
-  // too. A result is not '… 중' (on the way) and not a plain '다시 읽음'
+  // too. A result is not '… 중' (on the way), not a plain '다시 읽음' and not what a press asks for (S.tip, ACT.rignav)
   function heard() {
     var t = el.st.textContent, p = S.stSeen, b = S.stBase, m = t, end = function (x) { return x && t.length > x.length + 3 && t.slice(-(x.length + 3)) === ' · ' + x; };
     S.stSeen = t;
@@ -567,16 +630,17 @@
     if (end(p)) m = t.slice(0, t.length - p.length - 3);
     else if (end(b)) { m = t.slice(0, t.length - b.length - 3); el.cn.textContent = S.cnBase; }
     else el.cn.textContent = t;
-    if (!m || m === '다시 읽음' || /중$/.test(m.split(' · ')[0])) return;
+    if (!m || m === '다시 읽음' || m === S.tip || /중$/.test(m.split(' · ')[0])) return;
     logLine(m);
   }
   // a result put in front of the line on screen
   function say(m) { el.st.textContent = m + ' · ' + el.st.textContent; }
   // the line after a save the device answered: pre in front; when pre already says the rig is not saved, the line does
-  // not say it twice (R13)
+  // not say it twice (R13; v0.30.0: S.stBase follows, so that the bottom bar gets pre alone)
   function saidSaved(pre) {
     status();
-    el.st.textContent = pre + ' · ' + (/저장 안 한 변경/.test(pre) ? el.st.textContent.replace(' · 저장 안 한 변경', '') : el.st.textContent);
+    if (/저장 안 한 변경/.test(pre)) S.stBase = S.stBase.replace(/ · 저장 안 한 변경( · 이전 접속)?/, '');
+    el.st.textContent = pre + ' · ' + S.stBase;
   }
   function fail(e) {
     var s = e && e.status;
@@ -1091,10 +1155,14 @@
     // to the block in its slot (a read that shows another block there drops it)
     if (!(release && v === o.sent && o.next === null)) { o.next = v; o.drag = !!drag; o.rig = rigKey(S.rigs); o.ld = S.ld; o.n = c.s.n; }
     showVal(k, v);
+    // v0.30.0 on the result line until it is read back (say: a Scene 음량 tap on the same key has a line of its own, gainWatch)
+    o.say = true;
+    S.go = { k: id, m: valWord(c.s, k, v) };
+    going('보내는 중', S.go.m);
     pump(c.s, k, o);
   }
   function pump(s, k, o) {
-    var v, body, wait, want, ld;
+    var v, body, wait, want, ld, at = 0;
     if (o.busy || o.timer || o.gone) return;
     if (o.next === null) { if (o.rel) { o.rel = false; readBack(s, k, o); } return; }
     wait = 80 - (Date.now() - o.at);
@@ -1108,16 +1176,19 @@
     o.at = Date.now();
     body = {};
     body[k] = v;
-    gate(o.drag, want).then(function () {
+    gate(o.drag, want).then(function (last) {
       var x;
       // dropped while its rig read was on the way (닫기, a block put in or taken out)
       if (o.gone) { x = new Error('gone'); x.status = -1; x.gone = true; throw x; }
       o.gating = false;
+      if (last === true) at = Date.now();
       // tracked: 저장 waits for this answer even if 닫기 drops the entry from the queue meanwhile
       return track(api.put(s.path, body));
     }).then(function () {
       o.busy = false;
       o.sent = v;
+      // v0.30.0 it went out on the last rig read (rigMsg says it when the next one shows another rig)
+      if (at) { S.went = wentNow(); S.went.push({ k: k, at: at }); }
       // the device took it: a value of this key it did not confirm before is no longer the question
       ucDel(want, s, k);
       // the screen was read again after this value was entered: its row shows that read, so the key is read back once
@@ -1130,6 +1201,7 @@
       o.next = null;
       o.rel = false;
       wrote(e);
+      goneBy();
       if (e && !e.lock && !e.gone && e.status !== 404) readBack(s, k, o, true, v);
     });
   }
@@ -1147,18 +1219,25 @@
       if (my !== o.seq || ld !== S.ld || !sameRig(S.rigs, rk)) return older();
       if (!r || typeof r !== 'object' || !(k in r)) return after ? lost('되읽기에 ' + k + ' 값 없음') : unread('값 없음');
       if (e) {
-        if (e.sent == null || near(e.m, e.sent, r[k])) delete S.uc[e.id];
-        else { e.st = 'diff'; e.got = r[k]; say((after ? '값 안 들어감' : '기기 값 다름') + ' · ' + ucVals(e)); }
+        if (e.sent == null || near(e.m, e.sent, r[k])) {
+          delete S.uc[e.id];
+          // v0.30.0 the value sent is the unit's now. A write without an answer too: the rig is changed, and the failure
+          // said before (it stays in 기록) leaves the header
+          if (after) { ldMark(rk); status(); }
+          if (e.sent != null && o.say) valDone(s, k, r[k]);
+        } else { e.st = 'diff'; e.got = r[k]; say((after ? '값 안 들어감' : '기기 값 다름') + ' · ' + ucVals(e)); }
       }
       if (S.cur && S.cur.s.path === s.path) showVal(k, r[k]);
+      goneBy();
     }, function () {
       if (S.uc[e.id] !== e) e = null;
       if (my !== o.seq || ld !== S.ld || !sameRig(S.rigs, rk)) return older();
       return after ? lost() : unread('실패');
     });
     // a newer value of the key, a read of the screen or another rig decides: 저장 does not wait for this answer
-    function older() { if (e && e.st === 'rb') delete S.uc[e.id]; }
+    function older() { if (e && e.st === 'rb') delete S.uc[e.id]; goneBy(); }
     function unread(why) {
+      goneBy();
       if (!e) return;
       e.st = 'lost';
       say(k + ' 보냄 ' + shown(e.m, e.sent) + ' · 되읽기 ' + why + ' · 저장 전에 다시 읽기');
@@ -1851,9 +1930,12 @@
   // apart by its name only (policy; what saveRig does to the id is device check H-16) and says so (R14); another rig
   // stops writing and reads the screen again; a failed read stops writing until a good read. A value not confirmed stops
   // the press (ucStop) before it asks; the values the user saw are named in the confirm. v0.25.1 (S08): an answer whose
-  // dirty is neither true nor false is the request sent, result not known: what waits on a save is left as it is
+  // dirty is neither true nor false is the request sent, result not known: what waits on a save is left as it is.
+  // v0.30.0 (plan v0.30.0 P1 4): 저장함 is the unit going from dirty to saved (or nothing changed here). When the rig read
+  // right before the save already said dirty false although this page changed the rig (mute), the same answer after it
+  // proves nothing: 저장 보냄 · 기기 응답 정상. The marks are cleared either way
   function save() {
-    var k = rigKey(S.rigs), name = k.loadedName, sent = false, u, off0, lay;
+    var k = rigKey(S.rigs), name = k.loadedName, sent = false, mute = false, u, off0, lay;
     if (S.busy || !canDo('save')) return;
     if ((u = ucStop() || guardStop())) return status(u);
     // v0.27.2 (I9) the layout the question is about (a 사이에 넣기 mark; null without one)
@@ -1866,6 +1948,7 @@
     settled(10000, S.wf).then(function () { return layGate(k, lay, off0); }).then(function () {
       // a read during the wait may show another TST rig, or another rig of the same name: save only the one confirmed
       if (!sameRig(S.rigs, k)) { var x = new Error('other'); x.status = -1; throw x; }
+      mute = S.rigs.dirty === false && ldMine();
       return api.call('/Evil/API/Rigs', 'saveRig', []);
     }).then(function () { sent = true; return api.get('/Evil/API/Rigs'); }).then(function (r) {
       var dirty, noId;
@@ -1885,7 +1968,7 @@
       // the device says it holds the rig as saved: what the remote waited on for it is done
       if (r.dirty === false) { S.sdirty = null; ucDone(k); hdDone(k); swDone(k); if (GUARD.done) GUARD.done(k); }
       if (S.view) drawScene();
-      saidSaved((r.dirty !== true && r.dirty !== false ? '저장 보냄 · 결과 확인 못 함 (응답에 dirty 없음)' : dirty || noId ? '저장 보냄' : '저장함 · 다시 읽어 확인') +
+      saidSaved((r.dirty !== true && r.dirty !== false ? '저장 보냄 · 결과 확인 못 함 (응답에 dirty 없음)' : dirty || noId ? '저장 보냄' : mute ? '저장 보냄 · 기기 응답 정상' : '저장함') +
         (dirty ? ' · 기기는 아직 저장 안 한 변경' : '') + (noId ? ' · 이름으로만 확인 (응답에 Rig ID 없음)' : ''));
     }, function (e) {
       S.busy = false;
@@ -2670,8 +2753,9 @@
   // last one), the FootSwitch, the block and the chain are read again (gainGo: the block still on in that scene only and
   // in its slot, a serial path, the value not moved on the unit), then it goes out as
   // a block value does: the key's S.q entry, pump (one request per key in flight, the newest wins), gate (a rig read, a
-  // TST rig), and the read-back that 저장 waits for; the knob reads the block once more and shows that
-  function gainStep(n, dir) {
+  // TST rig), and the read-back that 저장 waits for; the knob reads the block once more and shows that. v0.30.0 now: the
+  // tap came from the 지금 bar, so it is for the Scene the unit plays (gainMoved)
+  function gainStep(n, dir, now) {
     var p = gainPick(n), s, k, m, id, w, g, L, H, d0, d, v, o, want, end, run;
     if (!p || !p.ok || !canWrite() || S.busy) return;
     s = p.s;
@@ -2697,13 +2781,14 @@
     o = S.q[id] || (S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0, drag: false, rig: null, ld: 0, gating: false, gone: false, n: 0, path: s.path });
     o.seq++;
     o.rel = true;
+    o.say = false;
     o.next = v;
     o.drag = false;
     o.rig = rigKey(S.rigs);
     o.ld = S.ld;
     o.n = s.n;
     // a watch still waiting for this key's value goes on with the new one; one already reading the block does not
-    G.want[id] = { id: id, n: n, x: p.x, s: s, k: k, m: m, v: v, o: o, rig: o.rig, end: end, watch: w && w.watch === 'poll' ? 'poll' : '',
+    G.want[id] = { id: id, n: n, x: p.x, s: s, k: k, m: m, v: v, o: o, rig: o.rig, end: end, now: !!now, watch: w && w.watch === 'poll' ? 'poll' : '',
       base: run ? w.base : p.v, own: run ? w.own : [] };
     delete G.msg[n];
     if (S.cur && S.cur.s.path === s.path) showVal(k, v);
@@ -2728,11 +2813,12 @@
     if (o.busy || o.gating) { o.timer = setTimeout(function () { gainGo(id); }, 50); return; }
     o.timer = -1;
     Promise.all([rd(FS), rd(w.s.path), rd('/Evil/Engine/Patch/Chain')]).then(function (a) {
-      var fs = a[0], r = a[1], why;
+      var fs = a[0], r = a[1], why, to, p;
       o.timer = 0;
       if (o.gone || S.q[id] !== o) return;
       w = G.want[id] || w;
-      if (!(why = gainPath(a[2], w) || gainStill(fs, w) || gainSame(r, w))) {
+      to = gainMoved(fs, w);
+      if (!to && !(why = gainPath(a[2], w) || gainStill(fs, w) || gainSame(r, w))) {
         if (o.next !== null && w.own) w.own.push(o.next);
         return pump(w.s, w.k, o);
       }
@@ -2752,10 +2838,23 @@
         drawGrid();
         if (S.view && S.sheet === 'scene') drawScene();
       }
+      if (to) {
+        // the bar shows that Scene now: a tap again is for its knob (left out when the read says it has none)
+        p = gainPick(to.n);
+        say('Scene이 ' + to.short + '로 바뀜 · 안 보냄' + (p && !p.ok && !p.wait ? '' : ' · 다시 누르기'));
+        return gainPaint();
+      }
       G.msg[w.n] = { t: '안 보냄 · ' + why, ld: S.ld };
       say(w.x.label + ' Scene 음량 안 보냄 · ' + why);
       gainPaint();
     });
+  }
+  // v0.30.0 (plan v0.30.0 P1 5) a tap from the 지금 bar: the Scene this FootSwitch read says the unit plays when it is
+  // another than the bar showed (a press on the unit since), else null. A tap in a Scene sheet is for that Scene
+  // whichever plays; no LastScene, or a switch that is no Scene, tells nothing (scenesOf: cur null)
+  function gainMoved(fs, w) {
+    var c = w.now && fs && typeof fs === 'object' ? scenesOf(fs, S.slots) : null;
+    return c && c.cur && c.cur !== w.n ? sceneBy(c.cur, c) : null;
   }
   // why the block of a tapped value is no longer the knob of scene w.n in this FootSwitch read ('' it still is)
   function gainStill(fs, w) {
@@ -2840,7 +2939,8 @@
         else {
           if (rd && rd.ld === ld) rd.r[w.k] = got;
           if (near(w.m, w.v, got)) {
-            say(w.x.label + ' Scene 음량: ' + w.s.n + ' ' + w.s.name + ' ' + w.k + ' ' + gainText(w.m, got) + ' 읽음' + (w.end ? ' · ' + w.end : ''));
+            // v0.30.0 (P1 7) from the value the run of taps started on to the value read: 'A3 LEAD 음량 +1.0 → 0.0 dB'
+            say(w.x.label + ' 음량 ' + gainText(w.m, w.base).replace(/ dB$/i, '') + ' → ' + gainText(w.m, got) + (w.end ? ' · ' + w.end : ''));
             if (w.end) G.msg[w.n] = { t: w.end, ld: ld };
           } else G.msg[w.n] = { t: '읽은 값 다름 · 보냄 ' + gainText(w.m, w.v), ld: ld };
         }
@@ -2906,7 +3006,7 @@
   }
   VIEW.now = function (x) { gainSeen(); return x ? drawGain(x.n, 'now') : ''; };
   VIEW.sceneGain = function (x) { gainSeen(); return x ? drawGain(x.n, 'sheet') : ''; };
-  ACT.gain = function (t) { var b = t.closest('[data-gain]'); if (b) gainStep(+b.getAttribute('data-gain'), +t.getAttribute('data-v') > 0 ? 1 : -1); };
+  ACT.gain = function (t) { var b = t.closest('[data-gain]'); if (b) gainStep(+b.getAttribute('data-gain'), +t.getAttribute('data-v') > 0 ? 1 : -1, b.getAttribute('data-gw') === 'now'); };
   // ---- [T2] end
 
   // ---- [T3] 블록 옮기기, 확인 전 기능 (T3 only): moveOk moveBlock valuesOf valuesPut moveUndo; VIEW.blockMove and their ACT names (the switch and 다시 넣기 draw in [T11])
@@ -3535,7 +3635,8 @@
   //   VIEW.playTools()   연주, #frr-pl-tools (v0.27.0)
   //   PANE.rig(box)      the Rig pane ([T6]); PANE.dev(box) the 기기 pane ([T7]): each builds its frame once, then
   //                      updates parts (typed text, an open row and a report shown survive a redraw)
-  // The 연주 parts are set only when their html changed, so a button held under the finger is not replaced.
+  // The 연주 parts are set only when their html changed, so a button held under the finger is not replaced. v0.30.0 (P1 1):
+  // the same html can sit on buttons turned off meanwhile (a tap that found another rig, S.stale until it is read): sync
   S.tab = 'play';
   var PANE = {}, TABS = [['play', '연주'], ['edit', '편집'], ['rig', 'Rig'], ['dev', '기기']], TABH = {};
   function tabBar() {
@@ -3576,7 +3677,8 @@
   }
   function tabPut(id, box, h) {
     h = h == null ? '' : String(h);
-    if (!box || TABH[id] === h) return;
+    if (!box) return;
+    if (TABH[id] === h) return sync();
     TABH[id] = h;
     box.innerHTML = h;
   }
@@ -3692,22 +3794,65 @@
   // read, as always. Device check H-45 (the argument form, dirty after a load).
   // LD: on (the switch), form ('id' | 'name' | '': the form that worked), ok (loads read back as asked), bad (504s per
   // form, this page), arg (the argument of the press on its way), wrote (the rig this page wrote to that the device
-  // answered, until a save of it or a load: the unit may not flag a value write as dirty), q (the search typed), open /
-  // openN (the open row's index and name), list (the names as drawn, for the taps)
-  var LD = { on: false, form: '', ok: 0, bad: { id: 0, name: 0 }, arg: null, wrote: null, q: '', open: -1, list: null, openN: '' },
-    LD_KEY = 'flexrig.remote.load.v1', LDP = { h: {}, inp: false, on: false, hold: null, fired: false },
+  // answered, until a save of it, another rig or a load: the unit may not flag a value write as dirty), q (the search
+  // typed), open / openN (the open row's index and name), list (the names as drawn, for the taps). v0.30.0 (plan v0.30.0
+  // P1 3): was (the marks a page before left in the record, until the first good read of this page), prev (the marks now
+  // came from there), kept (the marks as stored)
+  var LD = { on: false, form: '', ok: 0, bad: { id: 0, name: 0 }, arg: null, wrote: null, was: null, prev: false, kept: '[null,null]', q: '', open: -1, list: null, openN: '' },
+    LD_KEY = 'flexrig.remote.load.v1', LDP = { h: {}, inp: false, on: false, hold: null, fired: false, tip: 0 },
     LD_HINT = '<p class="hint">불러온 뒤 기기를 다시 읽어 요청과 대조 · 저장 안 한 변경은 묻고, 확인 안 된 값이 있으면 막음 · 켠 상태는 이 폰에 남음</p>';
-  // the stored part, read once ({ v: 1, on, form }; no storage or another shape: off, as a new phone)
+  // the stored part, read once ({ v: 1, on, form }; no storage or another shape: off, as a new phone). v0.30.0 wrote and
+  // sdirty: the rig (name and id) of LD.wrote and of S.sdirty, each only while it stands
   (function () {
-    var o = null;
+    var o = null, w, s;
+    function rig(k) { return k && typeof k === 'object' && typeof k.loadedName === 'string' && /^TST-/.test(k.loadedName) ? rigKey(k) : null; }
     try { o = typeof window !== 'undefined' && window.localStorage ? JSON.parse(window.localStorage.getItem(LD_KEY) || 'null') : null; } catch (e) { o = null; }
     if (o && typeof o === 'object' && o.v === 1 && typeof o.on === 'boolean') {
       LD.on = o.on;
       LD.form = o.form === 'id' || o.form === 'name' ? o.form : '';
+      w = rig(o.wrote);
+      s = rig(o.sdirty);
+      if (w || s) { LD.was = [w, s]; LD.kept = JSON.stringify(LD.was); }
     }
   })();
   function ldPut() {
-    try { window.localStorage.setItem(LD_KEY, JSON.stringify({ v: 1, on: LD.on, form: LD.form })); } catch (e) { /* no storage: kept for this page */ }
+    var o = { v: 1, on: LD.on, form: LD.form }, m = JSON.parse(LD.kept);
+    if (m[0]) o.wrote = m[0];
+    if (m[1]) o.sdirty = m[1];
+    try { window.localStorage.setItem(LD_KEY, JSON.stringify(o)); } catch (e) { /* no storage: kept for this page */ }
+  }
+  // v0.30.0 the marks 'this rig has changes no save was confirmed for' (S.sdirty, LD.wrote). ldMine: the rig on screen has
+  // one. ldMark: a write to rig k is in. ldKeep (every status()): on a screen that was read, the marks a page before left
+  // come back when the rig is the same (name and id), LD.wrote goes with its rig, and the record follows the marks when
+  // they changed. A save the device confirmed takes them away (GUARD.done, save); nothing is sent here
+  function ldMine() { return !!((S.sdirty && S.sdirty === (S.rigs || {}).loadedName) || (LD.wrote && sameRig(LD.wrote, S.rigs))); }
+  function ldMark(k) {
+    var was = !LD.prev && !!LD.wrote && sameRig(LD.wrote, k);
+    LD.wrote = k;
+    LD.prev = false;
+    if (was) return;
+    ldStore();
+    rebase();
+  }
+  function ldKeep() {
+    var w = LD.was, r = S.rigs;
+    if (!linked()) return;
+    if (w) {
+      LD.was = null;
+      if (w[0] && !LD.wrote && sameRig(w[0], r)) { LD.wrote = rigKey(r); LD.prev = true; }
+      if (w[1] && !S.sdirty && sameRig(w[1], r)) { S.sdirty = r.loadedName; LD.prev = true; }
+    }
+    if (LD.wrote && !sameRig(LD.wrote, r)) LD.wrote = null;
+    if (!ldMine()) LD.prev = false;
+    ldStore();
+  }
+  function ldStore() {
+    var r = S.rigs || {}, t;
+    if (LD.was) return;
+    t = JSON.stringify([LD.wrote, S.sdirty && S.sdirty === r.loadedName ? rigKey(r) : null]);
+    if (t === LD.kept) return;
+    LD.kept = t;
+    ldPut();
   }
   // the device's rig list as names and, beside it, the ids in the same order (null when there are none of that length)
   function rigLists(r) {
@@ -3742,14 +3887,14 @@
   api.put = (function (f) {
     return function (p, o) {
       var k = rigKey(S.rigs), x = f(p, o);
-      x.then(function () { LD.wrote = k; }, function () {});
+      x.then(function () { ldMark(k); }, function () {});
       return x;
     };
   })(api.put);
   api.fs = (function (f) {
     return function (o) {
       var k = rigKey(S.rigs), x = f(o), one = !!o && typeof o === 'object' && /^SceneActive[1-6]$/.test(Object.keys(o)[0] || '');
-      if (!one) x.then(function () { LD.wrote = k; }, function () {});
+      if (!one) x.then(function () { ldMark(k); }, function () {});
       return x;
     };
   })(api.fs);
@@ -4074,9 +4219,13 @@
     if (b && b.focus) b.focus();
   };
   ACT.rigload = function (t) { var n = LD.list && LD.list[+t.getAttribute('data-v')]; if (typeof n === 'string') rigLoad(n); };
+  // a short tap: what to do instead, in the header for 4 s (v0.30.0, P1 7: not a result, so not under 방금 nor in 기록)
   ACT.rignav = function () {
     if (LDP.fired) { LDP.fired = false; return; }
-    ldSay('길게 눌러 불러오기');
+    S.tip = '길게 눌러 불러오기';
+    status(S.tip);
+    clearTimeout(LDP.tip);
+    LDP.tip = setTimeout(function () { if (el.st.textContent === S.tip) status(); }, 4000);
   };
   ACT.ldsw = function () {
     LD.on = !LD.on;
