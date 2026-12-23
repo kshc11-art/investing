@@ -12208,9 +12208,10 @@ def w51_watch(browser, kw):
     together(net15, nofs, blink, slow, block, unsaved, under, focus, called)
 
     # ================================================================ m) values that went into the Rig loaded on the unit meanwhile
-    def strays(ms, press=False):
+    def strays(ms, act=""):
         """three values of a slider within 2 s of the last rig read, YOU loaded on the unit before them; 연주 with the switch on ms
-        after the last one: the tick that sees YOU is within 5 s of them, the read of the screen after it is not (ms = 700)"""
+        after the last one: the tick that sees YOU is within 5 s of them, the read of the screen after it is not (ms = 700).
+        act: a finger that is down when that read is due, or a pad pressed before it"""
         def case():
             st = dev_rigset(dev_you(), dev_you("YOU"))
             page = opened(st)
@@ -12230,27 +12231,46 @@ def w51_watch(browser, kw):
             yield ms
             n, w = count(page), len(st["log"])
             rtab(page, "play", None)
-            if press:
-                # a pad pressed after the tick saw YOU and before the screen is read: its own rig read finds YOU first
+            if act:
                 yield (lambda: ticks(net(page, n))[0][0][1] > 0, 4500)
                 yield 300
-                page.locator("#frr-pl-sc .pb").nth(0).click()
+            if act == "a pad":
+                page.locator("#frr-pl-sc .pb").nth(0).click()  # its own rig read finds YOU first
+            elif act:
+                finger(page)
+                yield 2500
+                ok(tx(page, "#frr-rn") == "TST-YOU" and not [x for x in net(page, n) if x[1] == FULL], "W51 watch m) a finger down when the read is due: no read under it (%r)" % tx(page, "#frr-rn"))
+                page.mouse.up()
             yield (lambda: tx(page, "#frr-rn") == "YOU", 7000)
             yield 3700
-            l, name = net(page, n), "%s, 연주 %d ms after the last value" % ("a pad pressed first" if press else "the watcher reads", ms)
+            l, name = net(page, n), "연주 %d ms after the last value%s" % (ms, act and ", then " + act)
             tick, full = ticks(l)[0][0][0], [x[2] for x in l if x[1] == FULL]
             WENT = "YOU에 Sustain 값 3개가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 불러오기 · 기기의 Rig가 바뀜: YOU · 다시 읽음"
             ok(len(full) == 1 and not writes(st, w), "W51 watch m) %s: one full read, nothing written (%r, %r)" % (name, [round(x - tick) for x in full], writes(st, w)))
             ok(re.sub(r" · \d\d:\d\d$", "", tx(page, "#frr-last")) == "방금 " + WENT, "W51 watch m) %s: 방금 says what went into YOU and what to do (%r)" % (name, tx(page, "#frr-last")))
             rtab(page, "dev", None)
             d = js(page, "return Array.from(R.querySelectorAll('#frr-dlg li')).map(e => e.textContent.slice(5));")
-            if press:
+            if act == "a pad":
                 d = d[:1] + [x for x in d[1:] if x != WENT]  # a read started with its line (load(msg)) writes it twice, the switch off too
             ok(d[:1] == [WENT] and len([x for x in d if "들어갔을 수 있음" in x or "Rig 바뀜" in x or "Rig가 바뀜" in x]) == 1, "W51 watch m) %s: 기록 says it once, and no second line for the same change (%r)" % (name, d))
-        case.__name__ = "values, then 연주 after %d ms%s" % (ms, ", a pad" if press else "")
+        case.__name__ = "values, then 연주 after %d ms %s" % (ms, act)
         return case
 
-    together(strays(100), strays(700), strays(100, True))
+    def kept():
+        # the other Rig has work left by a page before: what the read says of it is not covered by the watcher's own line either
+        st = dev_rigset(dev_you("YOU"), dev_you())
+        r = st["rigs"]
+        page = opened(st)
+        page.evaluate("(r) => localStorage.setItem('flexrig.remote.hold.v1', JSON.stringify({ v: 1, at: Date.now(), rig: r, sw: null, hd: [], note: '블록 옮기기 멈춤', job: '' }))",
+                      {"loadedName": "TST-YOU", "loadedID": r["RigIds"][r["RigNames"].index("TST-YOU")]})
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        dev_load(st, "TST-YOU")
+        yield (lambda: tx(page, "#frr-rn") == "TST-YOU", 6500)
+        yield 300
+        ok(re.sub(r" · \d\d:\d\d$", "", tx(page, "#frr-last")) == "방금 이전 접속에서 끝나지 않은 작업 있음 · 저장 전에 Scene 창과 편집 탭에서 확인", "W51 watch m) a Rig with work left before: 방금 says that (%r)" % tx(page, "#frr-last"))
+
+    together(strays(100), strays(700), strays(100, "a finger down"), strays(100, "a pad"), kept)
 
     # ================================================================ n) the unit check that goes with it (H-45)
     step = [x for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for it in g["items"] if it["id"] == "H-45" for x in it["steps"] if "기기 따라가기" in x]

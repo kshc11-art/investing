@@ -6437,7 +6437,7 @@
     WT.ask = true;
     // a read of the screen still on its way answers first
     S.lp.then(function () {
-      var t0 = Date.now();
+      var t0 = k.t = Date.now();
       if (!wtMine(k) || wtDown()) return null;
       return Promise.all([two('/Evil/API/Rigs'), two(FS)]).then(function (a) {
         var r = a[0].r, ms = Date.now() - t0, bad = !!a[0].e || !r || typeof r.loadedName !== 'string' || !!(a[1].e && a[1].e.status !== 404);
@@ -6473,14 +6473,20 @@
   }
   function wtGot(r, fs, g) {
     var c, p, a = root.activeElement, v = a && el.plSc.contains(a) ? '[data-a="' + a.getAttribute('data-a') + '"][data-v="' + a.getAttribute('data-v') + '"]' : '';
-    // another Rig, as after one loaded from here ([T6]): read SETTLE_MS later, when it is in (a press meanwhile finds it
-    // itself), the bank of its Scene now first; the line once it is read. Not read then (a finger down): the next tick
+    // another Rig, as after one loaded from here ([T6]): read SETTLE_MS later, when it is in and no finger is down (a press
+    // meanwhile finds it itself), the bank of its Scene now first. S.rdAt: this tick saw it first, so values of a slider that
+    // went out within 5 s before the tick are said (wentSay). The line once it is read, unless the read said one of its own
+    // (what went into that Rig, 이전 접속): that one stays under 방금
     if (!sameRig(r, S.rigs)) {
-      wait(SETTLE_MS).then(function () {
-        if (!wtMine(g) || !wtFree()) return;
-        S.bank = '';
-        load().then(function (ok) { if (ok) say('기기에서 Rig 바뀜 · 다시 읽음'); });
-      });
+      (function go() {
+        wait(SETTLE_MS).then(function () {
+          if (!wtMine(g)) return;
+          if (!wtFree()) { go(); return; }
+          S.bank = '';
+          load().then(function (ok) { if (ok && el.st.textContent === S.stBase) say('기기에서 Rig 바뀜 · 다시 읽음'); });
+          S.rdAt = g.t;
+        });
+      })();
       return;
     }
     if (!!r.dirty !== !!S.rigs.dirty) { S.rigs = r; status(); }
