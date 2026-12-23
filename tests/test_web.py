@@ -11200,6 +11200,141 @@ def w49_stale(browser, kw):
     ok(seen and not bad, "W49 stale no banned word or em dash in the lines and questions (%r)" % bad[:3])
 
 
+# v0.32.0 (plan v0.32.0 items 2 and 3): what w51_halt and w51_todo share. The six long runs of the remote on TST-YOU:
+# copy (A3 LEAD's states to A1), all (모든 Scene: slot 8 그대로), swap (A3 and A1), move (8 Graphic EQ one slot to the front),
+# ins (Tri Fuzz between 8 and 9, slots 11~14 empty), dup (8 Graphic EQ once more into the empty slot 9, A3 picked).
+# in the page: each PUT is answered 150 ms late, the 1500 ms a chain write settles (SETTLE_MS) take 200, every request is kept in __h.all as '<name>' (GET, '<name>?' its meta) or '<name>=<body>'.
+# when: a condition on (m method, n name, b body, p the PUTs so far, e 'go' as a request leaves or 'ans' 10 ms after its
+# answer, a the list): the first time it holds the first dock button is noted (__h.got) and, when it is 멈춤, pressed
+W51_NET = """(o) => { const T = window.setTimeout; window.setTimeout = function (g, ms) { return T(g, ms === 1500 ? 200 : ms); };
+  const f = window.fetch.bind(window), Q = (s) => document.getElementById('__flexrig_remote').shadowRoot.querySelector(s);
+  const H = window.__h = { all: [], put: 0, hit: 0, got: null, when: o.when ? new Function('m', 'n', 'b', 'p', 'e', 'a', 'return ' + o.when) : null };
+  const see = (m, n, b, p, e) => { if (!H.when || H.hit || !H.when(m, n, b, p, e, H.all)) return; H.hit = 1;
+    const t = Q('.acts button'), r = t.getBoundingClientRect();
+    H.got = { t: t.textContent, a: t.getAttribute('data-a'), l: t.getAttribute('aria-label'), dis: t.disabled, box: [Math.round(r.width), Math.round(r.height)], at: H.all.length, job: Q('#frr-last').textContent };
+    if (t.getAttribute('data-a') === 'halt') { t.click(); H.got.dis2 = t.disabled; H.got.line = Q('#frr-last').textContent; } };
+  window.fetch = (u, q) => { const m = (q && q.method) || 'GET', n = String(u).split('/').pop() + (/\\/object-meta\\//.test(u) ? '?' : ''), b = (q && q.body) || '';
+    if (m === 'PUT') H.put++;
+    const p = H.put;
+    H.all.push(m === 'GET' ? n : n + '=' + b);
+    setTimeout(() => see(m, n, b, p, 'go'), 5);
+    return f(u, q).then(r => new Promise(d => setTimeout(() => { d(r); setTimeout(() => see(m, n, b, p, 'ans'), 10); }, m === 'PUT' ? 150 : 0))); }; }"""
+# the requests of the six runs in order, as v0.31.0 sent them (captured there before v0.32.0 changed anything)
+W51_LISTS = {
+    "copy":
+        'Chain FootSwitch Rigs Rigs FootSwitch={"Scene1_2_Mode":1} Rigs FootSwitch={"Scene1_5_Mode":2} Rigs FootSwitch={"Scene1_7_Mode":1} Chain Rigs '
+        'FootSwitch={"Scene1_8_Mode":1} Rigs FootSwitch={"SceneDoubleSwitch1":2} Chain FootSwitch',
+    "all":
+        'Chain FootSwitch Rigs Rigs FootSwitch={"Scene1_7_Mode":0} Rigs FootSwitch={"Scene2_7_Mode":0} Rigs FootSwitch={"Scene3_7_Mode":0} Chain FootSwitch',
+    "swap":
+        'Chain FootSwitch Rigs Rigs FootSwitch={"Scene3_2_Mode":2} Rigs FootSwitch={"Scene1_2_Mode":1} Rigs FootSwitch={"Scene3_5_Mode":1} Chain Rigs '
+        'FootSwitch={"Scene1_5_Mode":2} Rigs FootSwitch={"Scene3_7_Mode":2} Rigs FootSwitch={"Scene1_7_Mode":1} Chain Rigs FootSwitch={"Scene3_8_Mode":2} Rigs '
+        'FootSwitch={"Scene1_8_Mode":1} Rigs FootSwitch={"SceneDoubleSwitch3":1} Chain Rigs FootSwitch={"SceneDoubleSwitch1":2} Chain FootSwitch C2_Chorus?',
+    "move":
+        'Graphic_EQ Graphic_EQ? Graphic_EQ Volume? Volume Chain Chain FootSwitch Rigs Chain Rigs Chain={"ModuleType8":0} Chain Chain Rigs Chain={"ModuleType7":0} Chain Chain Rigs '
+        'Chain={"ModuleType8":7} Chain Chain Rigs Chain={"ModuleType7":8} Chain Gui Rigs Chain FootSwitch BBD_Delay? Rigs Graphic_EQ={"Gain":0.5417} Rigs '
+        'Graphic_EQ={"MidGain":0.5833} Rigs Graphic_EQ={"HiMidGain":0.5625} Rigs Graphic_EQ={"On":false} Rigs Volume={"Volume":1} Rigs Volume={"On":true} Chain FootSwitch Rigs '
+        'FootSwitch={"Scene1_6_Mode":2} Chain FootSwitch Rigs FootSwitch={"Scene2_6_Mode":2} Chain FootSwitch Rigs FootSwitch={"Scene3_6_Mode":1} Chain FootSwitch Rigs '
+        'FootSwitch={"Scene1_7_Mode":0} Chain FootSwitch Rigs FootSwitch={"Scene2_7_Mode":0} Chain FootSwitch Rigs FootSwitch={"Scene3_7_Mode":0} Gui Rigs Chain FootSwitch '
+        'Graphic_EQ? BBD_Delay? Graphic_EQ Volume Graphic_EQ Graphic_EQ Chain',
+    "ins":
+        'AIR_Reverb? AIR_Reverb BBD_Delay? BBD_Delay Chain Chain FootSwitch Rigs Chain Rigs Chain={"ModuleType10":0} Chain Chain Rigs Chain={"ModuleType11":10} Chain Chain Rigs '
+        'Chain={"ModuleType9":0} Chain Chain Rigs Chain={"ModuleType10":9} Chain Gui Rigs Chain FootSwitch Graphic_EQ? Rigs Graphic_EQ AIR_Reverb={"Time":0.3} Rigs '
+        'AIR_Reverb={"Mix":0.2} Rigs AIR_Reverb={"On":true} Rigs BBD_Delay={"Delay":0.3} Rigs BBD_Delay={"Feedback":0.3} Rigs BBD_Delay={"Mix":0.25} Rigs BBD_Delay={"On":false} '
+        'Chain FootSwitch Rigs Chain FootSwitch Rigs Chain FootSwitch Rigs Chain FootSwitch Rigs FootSwitch={"Scene1_9_Mode":2} Chain FootSwitch Rigs '
+        'FootSwitch={"Scene2_9_Mode":2} Chain FootSwitch Rigs Gui Rigs Chain FootSwitch Graphic_EQ? BBD_Delay? AIR_Reverb BBD_Delay Graphic_EQ Chain Rigs Chain={"ModuleType9":11} '
+        'Gui Rigs Chain FootSwitch Graphic_EQ? Tri_Fuzz? BBD_Delay? Tri_Fuzz? Tri_Fuzz Graphic_EQ Chain Gray_Comp Para_EQ Palace_OD Amp Cab C2_Chorus Volume Graphic_EQ Tri_Fuzz '
+        'BBD_Delay AIR_Reverb',
+    "dup":
+        'Graphic_EQ Graphic_EQ? Graphic_EQ Chain FootSwitch Rigs Chain Rigs Chain={"ModuleType9":8} Chain Gui Rigs Chain FootSwitch Graphic_EQ? BBD_Delay? Graphic_EQ Graphic_EQ_2 '
+        'Graphic_EQ Rigs Graphic_EQ_2={"On":false} Graphic_EQ_2 Rigs Graphic_EQ_2={"Gain":0.7} Rigs Graphic_EQ_2={"MidGain":0.5833} Rigs Graphic_EQ_2={"HiMidGain":0.5625} '
+        'Graphic_EQ_2 Chain FootSwitch Rigs FootSwitch={"Scene1_8_Mode":2} Chain FootSwitch Rigs FootSwitch={"Scene2_8_Mode":2} Graphic_EQ_2 Chain FootSwitch Rigs '
+        'FootSwitch={"Scene3_8_Mode":1} Graphic_EQ_2 Chain FootSwitch Rigs FootSwitch={"Scene3_7_Mode":2} Gui Rigs Chain FootSwitch Graphic_EQ_2? BBD_Delay? Graphic_EQ_2 '
+        'Graphic_EQ_2',
+}
+
+
+def w51_state(run):
+    st = dev_you()
+    if run == "ins":
+        st["chain"] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 0, 0, 0]
+    elif run == "dup":
+        m = {n: dict(YOU_MODES[n]) for n in (1, 2, 3)}
+        for n in (1, 2, 3):
+            m[n][10], m[n][11], m[n][9] = m[n][9], m[n][10], 0
+        st = dev_you(modes=m)
+        st["chain"] = [1, 2, 3, 4, 5, 6, 7, 8, 0, 9, 10, 0, 0, 0]
+    st["objs"] = {}
+    for s in range(1, 15):
+        dev_make(st, s)
+    if run == "dup":
+        st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.7
+    return st
+
+
+def w51_ready(page, st, run):
+    """everything before the tap that starts the run; returns that button's selector"""
+    if run in ("move", "ins", "dup"):
+        page.locator("#frr-mv [data-a='mvsw']").first.dispatch_event("click")
+    if run in ("copy", "swap"):
+        rem_scene(page, st, 3)
+        return "#frr-pn [data-a='%s'][data-v='1']" % ("sccopy" if run == "copy" else "scswap")
+    if run == "ins":
+        page.locator("#frr .acts [data-a='put']").click()
+        page.locator("#frr [data-a='gap'][data-v='8']").click()
+        rem_quiet(page, st)
+        return "#frr-pn [data-a='gapadd'][data-v='%d']" % YOU_TYPES.index("Tri Fuzz")
+    rslot(page, 8)
+    page.wait_for_selector("#frr-pn [data-a='rm']", timeout=5000)
+    rem_quiet(page, st)
+    if run == "dup":
+        page.locator("#frr-pn [data-a='dup']").click()
+        page.wait_for_selector("#frr-pn [data-a='dupgo']", timeout=5000)
+        return "#frr-pn [data-a='dupgo']"
+    return "#frr-pn [data-a='rowall'][data-v='0']" if run == "all" else "#frr-pn [data-a='mv'][data-v='-1']"
+
+
+def w51_done(page, st):
+    """the run and what follows it have ended: no long run's line on the bottom bar and no request for 600 ms"""
+    line = lambda: page.evaluate("() => document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-last').textContent")
+    rem_until(page, lambda: re.search(r" · \d\d:\d\d$", line()), 1200)
+    rem_quiet(page, st, 600)
+    return line()
+
+
+def w51_run(browser, kw, run, when="", st=None, size=None):
+    """one of the six runs to its end, the first dock button pressed where `when` says; (ctx, page, errs, st, got, all, line)"""
+    st = st or w51_state(run)
+    k = dict(kw, viewport={"width": size[0], "height": size[1]}) if size else kw
+    ctx, page, errs = rem_page(browser, k, st, view="chain" if run == "ins" else "table")
+    b = w51_ready(page, st, run)
+    page.evaluate(W51_NET, {"when": when})
+    page.locator(b).first.click()
+    page.wait_for_timeout(50)
+    line = w51_done(page, st)
+    h = page.evaluate("() => ({ all: window.__h.all, got: window.__h.got })")
+    return ctx, page, errs, st, h["got"], h["all"], line
+
+
+def w51_key(l):
+    """a run's list to compare: the chain, FootSwitch, rig and Gui reads and every write in order, and the block reads
+    counted (the ones a drawing of the screen makes go side by side with the run's)"""
+    core = [x for x in l if "=" in x or x in ("Chain", "FootSwitch", "Rigs", "Gui")]
+    return core, sorted(x for x in l if x not in core)
+
+
+def w51_halt(browser, kw):
+    """v0.32.0 (plan v0.32.0 item 2) 멈춤 on the six long runs (copy, all, swap, move, ins, dup) of TST-YOU, each PUT
+    answered 150 ms late. a) GUARD the requests of a run left alone are those of v0.31.0, one by one."""
+    # ================================================================ a) a run left alone
+    for run in W51_LISTS:
+        ctx, page, errs, st, got, al, line = w51_run(browser, kw, run)
+        want = W51_LISTS[run].split()
+        ok(w51_key(al) == w51_key(want), "W51 halt a) GUARD %s: the %d requests of v0.31.0 in order (%d here; writes %r)" % (run, len(want), len(al), [x for x in al if "=" in x][:20]))
+        ok(not errs, "W51 halt a) %s page errors: %s" % (run, errs[:3]))
+        ctx.close()
+
+
 def w50_ask(browser, kw):
     """v0.31.0 (plan v0.31.0 R1b) on TST-YOU (A3 now): the five questions before 저장, 빼기, 복사, 자리 바꾸기 and 지금대로 are
     the browser's own as before, now one fact a line: the Rig first, then what is done, what is overwritten and what
@@ -28640,6 +28775,8 @@ def main():
             w41_t1(browser, kw)
             # v0.30.0 (plan v0.30.0 P2)
             w49_stale(browser, kw)
+            # v0.32.0 (plan v0.32.0 items 2, 3)
+            w51_halt(browser, kw)
             w41_t2(browser, kw)
             w49_truth(browser, kw)
             w41_t3(browser, kw)
