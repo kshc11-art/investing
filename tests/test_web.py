@@ -20104,7 +20104,7 @@ def w40_home(browser, kw):
     page.wait_for_timeout(60)
     ok(b.inner_text().strip() == "기기 확인 1/%d" % M, "W40 a song check (S-05) is not a hardware item (%r)" % b.inner_text())
     go(page, "#home")
-    ok(txt(page, '#view a[href="#diag--checks"]') == "먼저 확인할 것 4", "W40 the checks-to-do count follows the records")
+    ok(txt(page, '#view a[href="#diag--checks"]') == "먼저 확인할 것 %d" % (first_checks() - 1), "W40 the checks-to-do count follows the records")
     # 장비 상태: the THR-II safety banner stays first, 내 마지막 확인 takes the newest entry time
     # v0.25.0 the real-device card's '연결 안 됨' is the first details on home now: open 장비 상태 by its class
     go(page, "#diag")  # v0.28.0 장비 상태 is on the first 기기 screen; the banner stays on home
