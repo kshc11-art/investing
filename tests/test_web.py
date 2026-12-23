@@ -11634,8 +11634,9 @@ def w51_watch(browser, kw):
     Scenes: the bank under the thumb stays, the other Bank button carries 지금 e) a pad held is the same pad f) another Rig:
     one full read g) every pause, each a full gap to the next tick h) an answer or a failure older than a press is thrown
     away i) no network for 15 s: the pads stay on, gaps 6 and 12 s j) no FootSwitch, a field that counts, slow answers
-    k) what the row on 기기 counted l) 편집 opened after it, blocks changed on the unit, the unsaved mark, a finger down when
-    the answer comes, an answer without a name, the focus. RED at 488f497: there is no switch; b) holds there."""
+    k) what the row on 기기 counted, kept after it is switched off l) 편집 opened after it, blocks changed on the unit, the
+    unsaved mark, a finger down when the answer comes, an answer without a name, the focus m) values of a slider that went
+    into the Rig loaded meanwhile: 방금 says so, once n) the step of H-45. RED at 488f497: there is no switch; b) holds there."""
     import time
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     SIX = dict(scenes={1: "CLEAN", 2: "DRIVE", 3: "LEAD", 4: "INTRO", 5: "SOLO", 6: "END"}, modes={i: dict(YOU_MODES[1]) for i in range(1, 7)}, dbl={i: 1 for i in range(1, 7)})
@@ -12104,9 +12105,15 @@ def w51_watch(browser, kw):
         s = said(page)
         top = max([x[1] - x[0] for x in t] or [0])
         ok(s and s[0] == 2 and s[2] == 0 and s[1] >= 1200 and abs(s[1] - top) <= 60, "W51 watch k) 기기: 2번 읽음 · 가장 느림 as the mock was · 못 읽음 0번 (%r, %r)" % (s, top))
+        line = js(page, "return R.querySelector('#frr-wt .gl').textContent;")
         page.locator(SW).click()
+        rtab(page, "play", None)
+        yield 300
+        rtab(page, "dev", None)
+        o = js(page, ROW, 1)
+        ok(o["b"][:2] == ["꺼짐", "false"] and o["g"] == line, "W51 watch k) switched off: its last line stays to be written down (%r)" % [o["b"][:2], o["g"]])
         page.locator(SW).click()
-        ok(js(page, "return R.querySelector('#frr-wt .gl').textContent;") == WORDS, "W51 watch k) off and on again counts from nothing")
+        ok(js(page, "return R.querySelector('#frr-wt .gl').textContent;") == WORDS, "W51 watch k) on again counts from nothing")
 
     # ================================================================ l) what else the unit may do meanwhile
     def block():
@@ -12199,6 +12206,58 @@ def w51_watch(browser, kw):
         ok(len(l) >= 11 and "Palace_OD" in l and FULL not in l, "W51 watch l) the chain reads each block again for the call by foot (%d: %r)" % (len(l), l[:4]))
 
     together(net15, nofs, blink, slow, block, unsaved, under, focus, called)
+
+    # ================================================================ m) values that went into the Rig loaded on the unit meanwhile
+    def strays(ms, press=False):
+        """three values of a slider within 2 s of the last rig read, YOU loaded on the unit before them; 연주 with the switch on ms
+        after the last one: the tick that sees YOU is within 5 s of them, the read of the screen after it is not (ms = 700)"""
+        def case():
+            st = dev_rigset(dev_you(), dev_you("YOU"))
+            page = opened(st)
+            on(page)
+            rtab(page, "edit", None)
+            rslot(page, 1)
+            yield (lambda: page.locator("#frr-pn [data-k='Sustain']").count() == 1, 3000)
+            yield 2300
+            dev_set(page, "Sustain", 500)
+            yield (lambda: len(dev_writes(st)) == 1, 2000)
+            yield 100
+            dev_load(st, "YOU")
+            for i, v in enumerate((520, 550, 580)):
+                dev_set(page, "Sustain", v)
+                yield (lambda: len(dev_writes(st)) == 2 + i, 2000)
+                yield 60
+            yield ms
+            n, w = count(page), len(st["log"])
+            rtab(page, "play", None)
+            if press:
+                # a pad pressed after the tick saw YOU and before the screen is read: its own rig read finds YOU first
+                yield (lambda: ticks(net(page, n))[0][0][1] > 0, 4500)
+                yield 300
+                page.locator("#frr-pl-sc .pb").nth(0).click()
+            yield (lambda: tx(page, "#frr-rn") == "YOU", 7000)
+            yield 3700
+            l, name = net(page, n), "%s, 연주 %d ms after the last value" % ("a pad pressed first" if press else "the watcher reads", ms)
+            tick, full = ticks(l)[0][0][0], [x[2] for x in l if x[1] == FULL]
+            WENT = "YOU에 Sustain 값 3개가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 불러오기 · 기기의 Rig가 바뀜: YOU · 다시 읽음"
+            ok(len(full) == 1 and not writes(st, w), "W51 watch m) %s: one full read, nothing written (%r, %r)" % (name, [round(x - tick) for x in full], writes(st, w)))
+            ok(re.sub(r" · \d\d:\d\d$", "", tx(page, "#frr-last")) == "방금 " + WENT, "W51 watch m) %s: 방금 says what went into YOU and what to do (%r)" % (name, tx(page, "#frr-last")))
+            rtab(page, "dev", None)
+            d = js(page, "return Array.from(R.querySelectorAll('#frr-dlg li')).map(e => e.textContent.slice(5));")
+            if press:
+                d = d[:1] + [x for x in d[1:] if x != WENT]  # a read started with its line (load(msg)) writes it twice, the switch off too
+            ok(d[:1] == [WENT] and len([x for x in d if "들어갔을 수 있음" in x or "Rig 바뀜" in x or "Rig가 바뀜" in x]) == 1, "W51 watch m) %s: 기록 says it once, and no second line for the same change (%r)" % (name, d))
+        case.__name__ = "values, then 연주 after %d ms%s" % (ms, ", a pad" if press else "")
+        return case
+
+    together(strays(100), strays(700), strays(100, True))
+
+    # ================================================================ n) the unit check that goes with it (H-45)
+    step = [x for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for it in g["items"] if it["id"] == "H-45" for x in it["steps"] if "기기 따라가기" in x]
+    m = re.search(r"(\d+)분 .*읽음 (\d+)번 넘어야 함", step[0]) if len(step) == 1 else None
+    # it rests while the page is hidden, so a phone that locked itself counts few reads: the step asks for the screen on and names
+    # a number that every unit answering within 1 s reaches (3 s, a beat of 0.2 s, 1 s) and one locked after 2 minutes does not
+    ok(bool(m) and "화면 켠 채" in step[0] and 120 / 3.0 < int(m.group(2)) <= int(m.group(1)) * 60 / 4.2, "W51 watch n) H-45: the screen stays on, and how many reads show it (%r)" % step)
 
 
 def w43_swap(browser, kw):
