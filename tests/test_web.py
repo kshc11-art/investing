@@ -11186,6 +11186,178 @@ def w49_stale(browser, kw):
     ok(seen and not bad, "W49 stale no banned word or em dash in the lines and questions (%r)" % bad[:3])
 
 
+def w50_ask(browser, kw):
+    """v0.31.0 (plan v0.31.0 R1b) on TST-YOU (A3 now): the five questions before 저장, 빼기, 복사, 자리 바꾸기 and 지금대로 are
+    the browser's own as before, now one fact a line: the Rig first, then what is done, what is overwritten and what
+    stays; every thing a 저장 keeps as it is (ucKeep, guardKeep) and the words that this phone keeps no mark (holdWarn)
+    have a line of their own and none is left out. RED at 5304d10: one line joined by ' · ', no Rig in four of them, 저장
+    did not say it overwrites. GUARD: when it is asked and what is sent are v0.30.0's: 취소 sends nothing, 확인 sends the
+    lists written out here (measured at 5304d10; the Scene runs: SCENE_REQ). The questions that stay as they were: the
+    name prompt of 새 이름으로 저장 (one line, the same clauses)."""
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    KEY = "flexrig.remote.hold.v1"
+    QUOTA = ("(function () { var f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {"
+             " if (String(k).indexOf('flexrig.remote.hold.v1') === 0) throw new DOMException('quota', 'QuotaExceededError');"
+             " return f.call(this, k, v); }; })();")
+    WARN = "이 폰에 끝나지 않은 작업을 못 적음: 도중에 페이지를 닫으면 다음 접속에서 알리지 못함"
+    SAVE = ["TST-YOU", "지금 Rig 'TST-YOU'를 기기에 저장", "기기에 저장된 TST-YOU를 지금 값으로 덮어씀"]
+    KEEPS = ["이름(스위치 글자)·색·프리셋 불러오기는 그대로", "저장해야 기기에 남음"]
+    LINES = {
+        "save": SAVE,
+        "rm": ["TST-YOU", "8번 칸 Graphic EQ 빼기", "이 블록의 값도 사라짐"],
+        "copy": ["TST-YOU", "A3 LEAD → A1 CLEAN 복사", "A1 CLEAN의 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀"] + KEEPS,
+        "all": ["TST-YOU", "A3 LEAD → 모든 Scene 복사", "모든 Scene의 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀"] + KEEPS,
+        "swap": ["TST-YOU", "A3 LEAD ↔ A1 CLEAN 자리 바꾸기", "두 Scene의 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈",
+                 "스위치 글자(이름)·색은 그대로라 기기에서 바꿈", "저장해야 기기에 남음"],
+        "keep": ["TST-YOU", "A3 LEAD ↔ A1 CLEAN 자리 바꾸기", "지금 기기 값대로 둠", "처음 값을 잊어 처음대로를 못 함"],
+    }
+    # the button, the word of the line that ends the run, the requests of 확인 (v0.30.0's, measured at 5304d10)
+    PRESS = {
+        "save": ("#frr [data-a='save']", "저장함", [("GET", "Rigs", None), ("POST", "saveRig", '{"arguments":[]}'), ("GET", "Rigs", None)]),
+        "rm": ("#frr-pn [data-a='rm']", "뺌", [("GET", "Chain", None), ("GET", "Rigs", None), ("PUT", "Chain", '{"ModuleType8":0}'), ("GET", "Gui", None),
+                                                    ("GET", "Rigs", None), ("GET", "Chain", None), ("GET", "FootSwitch", None), ("GET", "BBD_Delay", None)]),
+        "copy": ("#frr-pn [data-a='sccopy'][data-v='1']", "복사: 5개 보냄", SCENE_REQ["copy"]),
+        "all": ("#frr-pn [data-a='sccopy'][data-v='all']", "복사: 8개 보냄", SCENE_REQ["all"]),
+        "swap": ("#frr-pn [data-a='scswap'][data-v='1']", "자리 바꾸기: 10개 보냄", SCENE_REQ["swap"]),
+        "keep": ("#frr-pn [data-a='swkeep']", "지금대로 둠", []),
+    }
+    seen = []
+
+    def opened(st, init=None, refuse=0, deaf=None):
+        """the mock; refuse n: the n-th FootSwitch PUT answers 500; deaf: a value PUT with this key is answered {} and not
+        kept; every question lands in st["asked"], answered with st["yes"]"""
+        c = {"n": 0}
+
+        def hook(r):
+            q = r.request
+            if q.method == "PUT" and q.url.split("?")[0].endswith("/Evil/Engine/FootSwitch"):
+                c["n"] += 1
+                if c["n"] == refuse:
+                    st["log"].append(("PUT", FS_URL, q.post_data))
+                    return r.fulfill(status=500, content_type="application/json", body="{}")
+            elif deaf and q.method == "PUT" and deaf in (q.post_data or ""):
+                st["log"].append(("PUT", q.url.split(".local", 1)[1], q.post_data))
+                return r.fulfill(status=200, content_type="application/json", body="{}")
+            return st["_handle"](r)
+        ctx = browser.new_context(**dict(kw, viewport={"width": 390, "height": 844}))
+        ctx.set_default_timeout(5000)
+        if init:
+            ctx.add_init_script(init)
+        mock_dev(ctx, st)
+        ctx.route(ROUTE, hook)
+        page, errs = remote_open(ctx)
+        st["asked"], st["yes"] = [], True
+        page.on("dialog", lambda d: (st["asked"].append(d.message), d.accept() if st["yes"] else d.dismiss()))
+        rem_quiet(page, st)
+        return ctx, page, errs
+
+    def lastl(page):
+        return page.locator("#frr-last").inner_text()
+
+    def sheet(page, st, key):
+        """the sheet the button is in"""
+        if key == "rm":
+            rslot(page, 8)
+            page.wait_for_selector("#frr-pn [data-a='rm']", state="attached", timeout=5000)
+        elif key != "save":
+            rem_scene(page, st)
+        rem_quiet(page, st)
+
+    # ================================================================ a) the five questions, 취소 and 확인
+    for key in ("save", "rm", "copy", "all", "swap", "keep"):
+        sel, word, req = PRESS[key]
+        st = dev_you()
+        ctx, page, errs = opened(st, refuse=3 if key == "keep" else 0)
+        sheet(page, st, key)
+        if key == "keep":
+            page.locator(PRESS["swap"][0]).click()
+            rem_until(page, lambda: page.locator(sel).count())
+            rem_quiet(page, st)
+        old = lastl(page)
+        st["asked"], st["yes"] = [], False
+        n0 = len(st["log"])
+        page.locator(sel).click()
+        rem_quiet(page, st)
+        no, sent, line = list(st["asked"]), rem_short(st["log"][n0:]), lastl(page)
+        ok([x.split("\n") for x in no] == [LINES[key]], "W50 ask a) %s: one question, a fact a line, the Rig first (%r)" % (key, no))
+        ok(sent == [] and line == old, "W50 ask a) GUARD %s: 취소 sends nothing and says nothing (%r %r)" % (key, sent, line))
+        st["asked"], st["yes"] = [], True
+        n0 = len(st["log"])
+        page.locator(sel).click()
+        rem_until(page, lambda: word in lastl(page))
+        rem_quiet(page, st)
+        sent = rem_short(st["log"][n0:])
+        ok(sent == req and st["asked"] == no and word in lastl(page),
+           "W50 ask a) GUARD %s: 확인 asks the same once and sends v0.30.0's %d requests (%d: %r, %r)" % (key, len(req), len(sent), [x for x in sent if x[0] != "GET"][:3], lastl(page)))
+        ok(not errs, "W50 ask a) %s: no page errors: %s" % (key, errs[:3]))
+        seen.extend(no)
+        ctx.close()
+
+    # ================================================================ b) everything a 저장 can keep, a line each
+    def stopped(st, sel):
+        """a run stopped at its third key: the record this phone keeps"""
+        ctx, page, errs = opened(st, refuse=3)
+        rem_scene(page, st)
+        page.locator("#frr-pn " + sel).click()
+        rem_until(page, lambda: "멈춤" in lastl(page))
+        rem_quiet(page, st)
+        rec = json.loads(page.evaluate("(k) => localStorage.getItem(k)", KEY) or "null") or {}
+        ctx.close()
+        return rec
+    st = dev_you()
+    a = stopped(st, "[data-a='sccopy'][data-v='2']")
+    b = stopped(st, "[data-a='scswap'][data-v='1']")
+    ok(bool(a.get("cp")) and bool(b.get("sw")) and not b.get("cp"), "W50 ask b) (setup) a stopped copy and a stopped swap are kept (%r %r)" % (sorted(a), sorted(b)))
+    rec = dict(b, cp=a.get("cp"), note="다른 페이지에서 남긴 일",
+               hd=[{"key": "Scene2_9_Mode", "v": 2, "slot": 10, "what": "A2 10 AIR Reverb", "st": "diff", "got": 1}])
+    ctx, page, errs = opened(st, deaf='"MidGain"', init="if (!sessionStorage.getItem('w50')) { sessionStorage.setItem('w50', '1'); localStorage.setItem(%s, %s); }" % (json.dumps(KEY), json.dumps(json.dumps(rec))))
+    rslot(page, 8)
+    page.wait_for_selector("#frr-pn .row[data-k='MidGain'] [data-a='step'][data-v='1'], #frr-pn .row[data-k='MidGain'] button", timeout=5000)
+    rem_quiet(page, st)
+    page.locator("#frr-pn .row[data-k='MidGain'] button").last.click()
+    rem_until(page, lambda: "읽음" in lastl(page) or "다름" in lastl(page))
+    rem_quiet(page, st)
+    rclose(page)
+    stops, st["yes"] = [], False
+    for _ in range(8):
+        page.locator("#frr [data-a='save']").click()
+        rem_quiet(page, st)
+        if st["asked"]:
+            break
+        stops.append(lastl(page))
+    q = st["asked"][-1].split("\n") if st["asked"] else []
+    HELD = [r"확인 안 된 값은 기기 값으로 저장: MidGain 보냄 .+ dB · 읽음 .+ dB", r"확인 안 된 Scene 값은 기기 값으로 저장: A2 10 AIR Reverb 끔 보냄, 읽음 켬",
+            r"멈춘 복사를 이대로 저장: A3 → A2 \(남은 키 \d개\)", r"멈춘 자리 바꾸기를 이대로 저장: A3 ↔ A1", r"이전 접속에서 남은 것을 이대로 저장: 다른 페이지에서 남긴 일"]
+    ok(len(stops) == 4, "W50 ask b) GUARD each of them stops a 저장 of its own first, as before (%r)" % [x[:60] for x in stops])
+    ok(q[:3] == SAVE and len(q) == 3 + len(HELD) and all(re.fullmatch(p, x) for p, x in zip(HELD, q[3:])),
+       "W50 ask b) then 저장 asks: the three lines and one line for each of the five it keeps (%r)" % q)
+    seen.extend(st["asked"])
+    st["asked"] = []
+    rmenu(page, "saveas")
+    rem_quiet(page, st)
+    p = st["asked"][-1] if st["asked"] else ""
+    ok("\n" not in p and re.fullmatch(" · ".join([re.escape("새 이름 (TST- 뒤 영문·숫자 20자까지) · 지금 값으로 새 TST Rig를 만듦")] + HELD), p),
+       "W50 ask b) GUARD the name prompt of 새 이름으로 저장 stays one line with the same five (%r)" % p)
+    ok(not errs, "W50 ask b) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ c) this phone keeps no mark: a line of its own
+    for key in ("copy", "swap"):
+        st = dev_you()
+        ctx, page, errs = opened(st, init=QUOTA)
+        sheet(page, st, key)
+        st["yes"] = False
+        page.locator(PRESS[key][0]).click()
+        rem_quiet(page, st)
+        ok([x.split("\n") for x in st["asked"]] == [LINES[key] + [WARN]], "W50 ask c) %s, storage full: the words are the last line (%r)" % (key, st["asked"]))
+        seen.extend(st["asked"])
+        ctx.close()
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(len(seen) == 9 and not bad and not [x for x in seen if [y for y in x.split("\n") if y != y.strip() or not y]],
+       "W50 ask the words: no banned word or em dash, no empty line (%d questions, %r)" % (len(seen), bad[:3]))
+
+
 def w43_swap(browser, kw):
     """v0.25.2 (GPT review v0.6.0 R1, R2) on the YOU-shaped mock (A1 CLEAN / A2 DRIVE / A3 LEAD). A stopped swap keeps
     what it started from (the 14 slots' blocks, the slot numbering of the scene keys, both scenes' preset recalls);
@@ -15142,7 +15314,7 @@ def w42_move(browser, kw):
     ok(asked == [] and not dev_methods(st) and "저장 안 함 · 옮긴 뒤 비교 안 됨: 값 1개 다름: Graphic EQ Gain" in s1 and "다시 읽기로 비교, 또는 기기 값으로 저장하려면 저장 한 번 더" in s1,
        "W42 move M03: the first 저장 stops: no dialog, no POST, it names what differs (%r, %r)" % (asked, s1))
     asked, s2 = press(page, "save", False)
-    ok(len(asked) == 1 and "옮긴 뒤 비교 안 된 것을 기기 값으로 저장: 값 1개 다름: Graphic EQ Gain" in asked[0] and not dev_methods(st),
+    ok(len(asked) == 1 and [x for x in asked[0].split("\n")[3:] if x.startswith("옮긴 뒤 비교 안 된 것을 기기 값으로 저장: 값 1개 다름: Graphic EQ Gain")] and not dev_methods(st),
        "W42 move M03: the next 저장 asks with it; dismissed, no POST (%r)" % asked)
     quiet(page, st)
     i0 = len(st["log"])
@@ -16347,7 +16519,7 @@ def w46_ins(browser, kw):
     p, l, q = save(page, st)
     ok(not p and l.startswith(STOP_O) and not q, "W46 ins h) the first 저장 sends no POST, the line names the block read (%r, %r)" % (p, l[:200]))
     p, l, q = save(page, st)
-    ok(len(p) == 1 and q and " · 사이에 넣기의 9번 칸을 읽은 대로 저장 (Tri Fuzz 대신 Para EQ 2)" in q[-1] and gl(page) == 0 and "사이에 넣기" not in rec(page),
+    ok(len(p) == 1 and q and "사이에 넣기의 9번 칸을 읽은 대로 저장 (Tri Fuzz 대신 Para EQ 2)" in q[-1].split("\n") and gl(page) == 0 and "사이에 넣기" not in rec(page),
        "W46 ins h) the second 저장 asks naming the block read (%r) and saves (%d POST); the mark goes (%d)" % (q[-1:], len(p), gl(page)))
     ok(not errs, "W46 ins h) no page errors: %s" % errs[:3])
     ctx.close()
@@ -16497,7 +16669,7 @@ def w46_ins(browser, kw):
             st["chain"][9] = PEQ
             dev_make(st, 10)
         return a
-    J_KEEP = " · 사이에 넣기의 새 블록 없이 저장 (9번 칸 빈 칸)"
+    J_KEEP = "사이에 넣기의 새 블록 없이 저장 (9번 칸 빈 칸)"
     J_LINES = {"slot9": "저장 안 함 · 9번 칸이 물음 때와 다름 (지금 Para EQ 2) · 다시 읽기",
                "nokey": "저장 안 함 · 9번 칸을 못 읽음 · 물음 때 배치를 확인 못 함 · 다시 읽기",
                "next10": "저장 안 함 · 10번 칸이 물음 때와 다름 (지금 Para EQ 2) · 다시 읽기"}
@@ -20959,9 +21131,10 @@ def w47_scene(browser, kw):
 
     REQ = SCENE_REQ
     ASK = {
-        "swap": "A3 LEAD ↔ A1 CLEAN 자리 바꾸기 · 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 그대로라 기기에서 바꿈 · 저장해야 기기에 남음",
-        "copy": "A3 LEAD → A1 CLEAN 복사 · 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀 · 이름(스위치 글자)·색·프리셋 불러오기는 그대로 · 저장해야 기기에 남음",
-        "all": "A3 LEAD → 모든 Scene 복사 · 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀 · 이름(스위치 글자)·색·프리셋 불러오기는 그대로 · 저장해야 기기에 남음",
+        # v0.31.0 (plan v0.31.0 R1b): a fact a line, the Rig first
+        "swap": "TST-YOU\nA3 LEAD ↔ A1 CLEAN 자리 바꾸기\n두 Scene의 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈\n스위치 글자(이름)·색은 그대로라 기기에서 바꿈\n저장해야 기기에 남음",
+        "copy": "TST-YOU\nA3 LEAD → A1 CLEAN 복사\nA1 CLEAN의 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀\n이름(스위치 글자)·색·프리셋 불러오기는 그대로\n저장해야 기기에 남음",
+        "all": "TST-YOU\nA3 LEAD → 모든 Scene 복사\n모든 Scene의 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀\n이름(스위치 글자)·색·프리셋 불러오기는 그대로\n저장해야 기기에 남음",
     }
     # case: the button pressed in the A3 sheet, the box's kind, its h3 and hint (plan C.4), the end line
     CASE = {"swap": ("scswap", "1", "swap", "자리 바꾸기 A3 ↔ A1", HS, "자리 바꾸기: 10개 보냄"),
@@ -21730,7 +21903,7 @@ def w48_scene(browser, kw):
             rem_until(page, lambda: "10개 보냄" in page.locator("#frr-last").inner_text())
             rem_quiet(page, st)
             q = page.evaluate("window.__cf")
-            ok(len(q) == 2 and q[1].startswith("A3 LEAD ↔ A1 SOLO 자리 바꾸기") and rem_short(st["log"][n0:]) == SCENE_REQ["swap"],
+            ok(len(q) == 2 and q[1].startswith("TST-YOU\nA3 LEAD ↔ A1 SOLO 자리 바꾸기\n") and rem_short(st["log"][n0:]) == SCENE_REQ["swap"],
                "W48 scene pressed again: the question names A1 SOLO and the swap goes out as ever (%r, %d requests)" % (q[-1][:40], len(st["log"]) - n0))
         if name.startswith("swap, A3 LEAD without"):
             ok(r["h2"].endswith("A3"), "W48 scene the sheet's head shows A3 without its name (%r)" % r["h2"])
@@ -27435,6 +27608,8 @@ def main():
             w48_sheet(browser, kw)
             w48_words(browser, kw)
             w48_tasks(browser, kw)
+            # v0.31.0 (plan v0.31.0 P3)
+            w50_ask(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             # v0.27.2 (GPT review v0.9.0): a context a test left open stops routing before the browser closes, so no

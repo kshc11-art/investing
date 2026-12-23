@@ -1172,7 +1172,7 @@
     var c = S.cur, e = emptyIndex(), s = c && c.s;
     if (!s || S.busy || !canWrite()) return;
     if (e < 0) return status('블록 목록에 빈 칸 이름이 없어 빼기 못 함 · 기기에서 빼기');
-    if (!window.confirm(s.n + '번 칸 ' + s.name + ' 빼기 · 이 블록의 값도 사라짐')) return;
+    if (!asks([s.n + '번 칸 ' + s.name + ' 빼기', '이 블록의 값도 사라짐'])) return;
     status(s.n + '번 칸 빼는 중');
     chainSet(s.n, e, function (sl) { return sl && !sl.empty && sl.name === s.name; }, function () {
       var sl = S.slots[s.n - 1];
@@ -1401,6 +1401,14 @@
     v = ucSay();
     return w ? '값 확인 중이라 저장 안 함' + v + ' · 되읽은 뒤 다시 저장' : '저장 안 함' + v + ' · 다시 읽기, 또는 기기 값으로 저장하려면 저장 한 번 더';
   }
+  // v0.31.0 (plan v0.31.0 R1b) the five questions of a write that start with the Rig (저장, 빼기, 복사, 자리 바꾸기,
+  // 지금대로): l its lines, one fact each, the Rig's name put before them; a clause that comes as ' · <words>' (ucKeep,
+  // guardKeep, holdWarn) loses that lead, '' is no line. The browser's own box, as before
+  function asks(l) {
+    var out = [S.rigs.loadedName], i, x;
+    for (i = 0; i < l.length; i++) if ((x = String(l[i]).replace(/^ · /, ''))) out.push(x);
+    return window.confirm(out.join('\n'));
+  }
   // the values a save keeps as the device holds them, for its confirm (the user saw them in a stopped press)
   function ucKeep() {
     var l = ucList(), out = [], i;
@@ -1472,7 +1480,7 @@
     if ((p = cpPend())) p.seen = true;
     return '저장 안 함 · Scene 값 확인 안 됨: ' + hdSay(l) + (p ? ' · 멈춘 ' + p.words + ' · ' + cpSay(p) : '') + ' · 다시 읽기, 또는 기기 값으로 저장하려면 저장 한 번 더';
   }
-  function hdKeep() { var l = hdList(); return (l.length ? ' · 확인 안 된 Scene 값은 기기 값으로 저장: ' + hdSay(l) : '') + cpHeld(); }
+  function hdKeep() { var l = hdList(); return l.length ? ' · 확인 안 된 Scene 값은 기기 값으로 저장: ' + hdSay(l) : ''; }
 
   // ---- v0.30.0 (plan v0.30.0 P2 3) a run of scene keys that stopped half way
   // CP.pend: a 켬·끔 복사, a 모든 Scene run (any sceneBatch but a swap, which keeps SW.pend) that stopped after a key went
@@ -2120,7 +2128,7 @@
     if ((u = ucStop() || guardStop())) return status(u);
     // v0.27.2 (I9) the layout the question is about (a 사이에 넣기 mark; null without one)
     lay = GUARD.lay ? GUARD.lay() : null;
-    t = window.prompt('새 이름 (TST- 뒤 영문·숫자 20자까지) · 지금 값으로 새 TST Rig를 만듦' + ucKeep() + guardKeep(), tstName(String(from).replace(/^(TST-.+?)-\d{1,2}$/, '$1'), list) || '');
+    t = window.prompt('새 이름 (TST- 뒤 영문·숫자 20자까지) · 지금 값으로 새 TST Rig를 만듦' + ucKeep() + guardKeep().join(''), tstName(String(from).replace(/^(TST-.+?)-\d{1,2}$/, '$1'), list) || '');
     if (t === null) return;
     v = nameOf(t, list);
     if (v.bad) return status(v.bad);
@@ -2183,7 +2191,7 @@
     if ((u = ucStop() || guardStop())) return status(u);
     // v0.27.2 (I9) the layout the question is about (a 사이에 넣기 mark; null without one)
     lay = GUARD.lay ? GUARD.lay() : null;
-    if (!window.confirm("지금 Rig '" + name + "'를 기기에 저장" + ucKeep() + guardKeep())) return;
+    if (!asks(["지금 Rig '" + name + "'를 기기에 저장", '기기에 저장된 ' + name + '를 지금 값으로 덮어씀', ucKeep()].concat(guardKeep()))) return;
     S.busy = true;
     status('저장 중 · 보내는 값부터');
     off0 = S.off;
@@ -2246,14 +2254,15 @@
   // ACT.cellAll(t, p) is the cell tap when the scope is 모든 Scene (T1; p = cellOf(t)); the scope switch shows once it is
   // registered. Writes go only through the existing paths (gate, fresh, sceneSet, chainSet, send, api).
   // GUARD.stop() / GUARD.keep() (v0.25.0 review, T3): what else stops a 저장 or 새 이름으로 저장 press, as ucStop: stop()
-  // names it and marks it seen ('' when nothing stops), keep() the words the question of the next press adds;
+  // names it and marks it seen ('' when nothing stops), keep() the clauses the question of the next press adds, a list;
   // GUARD.done(rig) (v0.25.1, T3): the device confirmed a save of that rig (dirty false). v0.25.1 (S01~S10): the scene
   // keys not confirmed (hdStop) and a stopped or mismatched swap (swStop, T1) stop the press first, one at a time;
   // v0.25.2 (R3) then the note of a page before (leftStop). GUARD.note() (T3): the words of a move on the rig on screen
   // not resolved ('' none), kept for the next page (holdNow)
   var ACT = {}, VIEW = {}, GUARD = {};
   function guardStop() { return hdStop() || swStop() || leftStop() || (GUARD.stop ? GUARD.stop() : ''); }
-  function guardKeep() { return hdKeep() + swHeld() + leftKeep() + (GUARD.keep ? GUARD.keep() : ''); }
+  // v0.31.0 the clauses one by one (each ' · <words>', '' when it does not stand): asks() gives each a line
+  function guardKeep() { return [hdKeep(), cpHeld(), swHeld(), leftKeep()].concat(GUARD.keep ? GUARD.keep() : []); }
   ACT.slot = function (t) { openSlot(+t.getAttribute('data-slot')); };
   ACT.scene = function (t) { openScene(+t.getAttribute('data-scene')); };
   ACT.add = function (t) { addBlock(S.sel, +t.getAttribute('data-add')); };
@@ -2723,7 +2732,7 @@
     if (cpFirst(words)) return;
     was = cpSnap(src, to);
     cpOn('copy', src, to);
-    if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀 · 이름(스위치 글자)·색·프리셋 불러오기는 그대로 · 저장해야 기기에 남음' + holdWarn())) return cpOff();
+    if (!asks([words, (b ? b.label : '모든 Scene') + '의 칸마다 켬·끔·그대로와 앰프 A/B를 덮어씀', '이름(스위치 글자)·색·프리셋 불러오기는 그대로', '저장해야 기기에 남음', holdWarn()])) return cpOff();
     sceneBatch(words, function (fs, c) {
       var x = sceneBy(src, c), out = [], skip = [], i, y, why, n = 0;
       // v0.29.0 (A10): what the question was about changed on the unit since: nothing is sent
@@ -2865,7 +2874,7 @@
     if (cpFirst(words)) return;
     was = cpSnap(n1, n2);
     cpOn('swap', n1, n2);
-    if (!window.confirm(words + ' · 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈 · 스위치 글자(이름)·색은 그대로라 기기에서 바꿈 · 저장해야 기기에 남음' + holdWarn())) return cpOff();
+    if (!asks([words, '두 Scene의 칸마다 켬·끔·그대로와 앰프 A/B를 맞바꿈', '스위치 글자(이름)·색은 그대로라 기기에서 바꿈', '저장해야 기기에 남음', holdWarn()])) return cpOff();
     sceneBatch(words, function (fs, c) {
       var x = sceneBy(n1, c), y = sceneBy(n2, c), out = [], i, ka, kb, va, vb, why;
       if ((why = cpDiff(was, fs, c))) return { no: why };
@@ -2968,7 +2977,7 @@
   ACT.swkeep = function () {
     var p = swPend();
     if (!p || S.busy) return;
-    if (!window.confirm(p.words + ' · 지금 기기 값대로 둠 · 처음 값을 잊어 처음대로를 못 함')) return;
+    if (!asks([p.words, '지금 기기 값대로 둠', '처음 값을 잊어 처음대로를 못 함'])) return;
     if (SW.pend === p) SW.pend = null;
     relock();
     say(p.words + ': 지금대로 둠');
@@ -3977,7 +3986,7 @@
   };
   GUARD.keep = function () {
     var h = mvHeld(), d = MV.diff;
-    return (h ? ' · 옮기다 멈춘 블록을 이대로 저장' + h : '') + (d && sameRig(S.rigs, d.rig) ? ' · 옮긴 뒤 비교 안 된 것을 기기 값으로 저장: ' + d.words : '');
+    return [h ? ' · 옮기다 멈춘 블록을 이대로 저장' + h : '', d && sameRig(S.rigs, d.rig) ? ' · 옮긴 뒤 비교 안 된 것을 기기 값으로 저장: ' + d.words : ''];
   };
   GUARD.done = function (k) { if (MV.diff && sameRig(MV.diff.rig, k)) MV.diff = null; };
   // v0.25.2 (plan v0.25.2 B rmt, for keep): the words of what a move left unresolved on the rig on the screen ('' none):
@@ -5796,7 +5805,7 @@
   GUARD.keep = (function (f) {
     return function () {
       var l = gapLeft(), g = l ? gpSlot(l) : null;
-      return (f ? f() : '') + (!l ? '' : g.st === 'other' ? ' · 사이에 넣기의 ' + l.j + '번 칸을 읽은 대로 저장 (' + l.t + ' 대신 ' + g.x + ')'
+      return (f ? f() : []).concat(!l ? '' : g.st === 'other' ? ' · 사이에 넣기의 ' + l.j + '번 칸을 읽은 대로 저장 (' + l.t + ' 대신 ' + g.x + ')'
         : g.st === 'unread' ? '' : ' · 사이에 넣기의 새 블록 없이 저장 (' + l.j + '번 칸 빈 칸)');
     };
   })(GUARD.keep);
