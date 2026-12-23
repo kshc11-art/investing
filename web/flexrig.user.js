@@ -2813,7 +2813,7 @@
     if (o.busy || o.gating) { o.timer = setTimeout(function () { gainGo(id); }, 50); return; }
     o.timer = -1;
     Promise.all([rd(FS), rd(w.s.path), rd('/Evil/Engine/Patch/Chain')]).then(function (a) {
-      var fs = a[0], r = a[1], why, to, p;
+      var fs = a[0], r = a[1], why, to, p, t0;
       o.timer = 0;
       if (o.gone || S.q[id] !== o) return;
       w = G.want[id] || w;
@@ -2839,10 +2839,15 @@
         if (S.view && S.sheet === 'scene') drawScene();
       }
       if (to) {
-        // the bar shows that Scene now: a tap again is for its knob (left out when the read says it has none)
-        p = gainPick(to.n);
-        say('Scene이 ' + to.short + '로 바뀜 · 안 보냄' + (p && !p.ok && !p.wait ? '' : ' · 다시 누르기'));
-        return gainPaint();
+        // the bar shows that Scene now: a tap again is for its knob, once its block is read (2 s at most); no 다시
+        // 누르기 when that Scene has none
+        t0 = Date.now();
+        return (function told() {
+          p = ld === S.ld ? gainPick(to.n) : null;
+          if (p && p.wait && Date.now() - t0 < 2000) { setTimeout(told, 50); return; }
+          say('Scene이 ' + to.short + '로 바뀜 · 안 보냄' + (p && p.ok ? ' · 다시 누르기' : ''));
+          gainPaint();
+        })();
       }
       G.msg[w.n] = { t: '안 보냄 · ' + why, ld: S.ld };
       say(w.x.label + ' Scene 음량 안 보냄 · ' + why);

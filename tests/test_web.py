@@ -11822,14 +11822,14 @@ def w49_truth(browser, kw):
     def still(st, c, page):
         knob(st, page)
         st["on_save"] = lambda s: s["rigs"].update(dirty=True)
-    saved("GUARD the unit still says dirty", still, "저장 보냄 · 기기는 아직 저장 안 한 변경", True)
+    saved("the unit still says dirty", still, "저장 보냄 · 기기는 아직 저장 안 한 변경", True)
 
     def nokey(k):
         def f(st, c, page):
             knob(st, page)
             st["on_save"] = lambda s: c.update(rigs=k)
         return f
-    saved("GUARD no dirty in the answer", nokey("dirty"), "저장 보냄 · 결과 확인 못 함 (응답에 dirty 없음)", True)
+    saved("no dirty in the answer", nokey("dirty"), "저장 보냄 · 결과 확인 못 함 (응답에 dirty 없음)", True)
     saved("GUARD no id in the answer", nokey("loadedID"), "저장 보냄 · 이름으로만 확인 (응답에 Rig ID 없음)")
 
     # ================================================================ e) a Scene 음량 tap after the unit moved to another Scene, g) its result
@@ -11883,7 +11883,7 @@ def w49_truth(browser, kw):
     ok(not [x for x in log if x[0] != "GET"] and gq(st) == g0, "W49 e) the unit is on A1: a −1 on the 지금 bar (A3) sends nothing (%r)" % log)
     ok(sorted(set(p for m, p, b in log)) == ["C2_Chorus", "Chain", "FootSwitch", "Graphic_EQ"] and [p for m, p, b in log].count("FootSwitch") == 1,
        "W49 e) the three reads of a tap and the block of A1's knob, no more (%r)" % log)
-    ok(last(page).startswith("방금 Scene이 A1로 바뀜 · 안 보냄") and "A1 CLEAN" in bar(page) and "A3" not in bar(page), "W49 e) the line says so and the bar shows A1 (%r, %r)" % (last(page), bar(page)[:80]))
+    ok(last(page) == "방금 Scene이 A1로 바뀜 · 안 보냄" and "A1 CLEAN" in bar(page) and "Scene 음량 없음" in bar(page), "W49 e) the line says so (A1 has no knob: no 다시 누르기) and the bar shows A1 (%r, %r)" % (last(page), bar(page)[:80]))
     ctx.close()
     ok(not errs, "W49 e) page errors: %s" % errs[:3])
     # A1 has a knob of its own: the next tap turns A1's
