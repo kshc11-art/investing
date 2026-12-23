@@ -81,14 +81,14 @@
 
   // v0.31.0: what a source reads as on screen (cites, linkify's lines, a Rig's own facts). The data keeps its ids (01 문서);
   // a person reads the source by its name: S01 with a section is the User Guide (매뉴얼 4.6.3), S02~S05 with a number the
-  // release notes of that firmware (펌웨어 4.1.0). Any other id goes with its separator, a pair of brackets left with
+  // release notes of that firmware (펌웨어 4.1.0). Any other S or R number goes with its separator, a pair of brackets left with
   // nothing goes whole. 대조 reads 비교. ver: this project's own versions (v0.x) go too: a Rig's and a song's texts
   function said(text, ver) {
-    var ID = /(?:^|\s)(?:규칙 )?(?:H-S\d+|S\d{2,3}(?: p\.\d+)?|L\d{2}|R[1-7](?:~R[1-7])?)(?=$|[\s:])/g, VER = /(?:^|\s)(?:GPT [A-Z]+ )?v0\.\d+(?:\.\d+)?(?:~v0\.\d+(?:\.\d+)?)?(?=$|\s)/g;
+    var ID = /(?:^|\s)(?:규칙 )?(?:H-S\d+|S\d{2,3}(?: p\.\d+)?|R[1-7](?:~R[1-7])?)(?=$|[\s:])/g, VER = /(?:^|\s)(?:GPT [A-Z]+ )?v0\.\d+(?:\.\d+)?(?:~v0\.\d+(?:\.\d+)?)?(?=$|\s)/g;
     function names(s) { return s.replace(/\bS01 (?=\d)/g, '매뉴얼 ').replace(/\bS0[2-5] (?=\d+\.\d)/g, '펌웨어 '); }
     // the parts of a pair of brackets: one that held nothing but an id goes with the separator before it
     function parts(s, v) {
-      var a = names(s).split(/(·|, )/), out = '', cut = false, i, t;
+      var a = names(s).split(/(\s*·\s*|, )/), out = '', cut = false, i, t;
       for (i = 0; i < a.length; i += 2) {
         t = a[i].replace(ID, ''); if (v) t = t.replace(VER, '');
         t = t.trim();
@@ -100,7 +100,7 @@
     }
     var s = String(text === null || text === undefined ? '' : text).replace(/( ?)(\[|\()([^\[\]()\n]*)(\]|\))/g, function (all, sp, a, x, b) {
       var cite = a === '[';
-      if (!/\bS\d{2,3}\b|\bR[1-7]\b|\bL\d{2}\b/.test(x) && !((ver || cite) && /\bv0\.\d/.test(x))) return all;
+      if (!/\bS\d{2,3}\b|\bR[1-7]\b/.test(x) && !((ver || cite) && /\bv0\.\d/.test(x))) return all;
       var y = parts(x, ver || cite);
       return y ? sp + a + y + b : '';
     });
@@ -2566,7 +2566,7 @@
   function sceneByName(r, n) { return r.scenes.filter(function (s) { return s.name === n; })[0]; }
   function curScene(r) { return sceneByName(r, UI.scene[r.id]) || sceneByName(r, r.savedScene) || r.scenes[0]; }
   function stateOf(b, sc) {
-    if (b.control === 'auto-engage') return { cls: 'auto', label: 'AUTO', tip: 'Scene에서 Off · Off Pos에서 Off Delay 뒤 바이패스 [공식 4.6.3] · 페달 이동 시 켜짐 [추론]' };
+    if (b.control === 'auto-engage') return { cls: 'auto', label: 'AUTO', tip: 'Scene에서 Off · Off Pos에서 Off Delay 뒤 바이패스 [공식 매뉴얼 4.6.3] · 페달 이동 시 켜짐 [추론]' };
     var st = sc ? sc.states[String(b.slot)] : null;
     if (st === 'O') return { cls: 'on', label: 'ON' };
     if (st === 'X') return { cls: 'off', label: 'OFF' };
@@ -4802,7 +4802,7 @@
     if (!e) return '<p class="mut">익스프레션 할당 없음</p>';
     var pos = UI.pedalPos || 50;
     var mode = { Classic: '페달당 1개 · 페달 전환 시 블록 바이패스 · 할당 파라미터 잠김', Advanced: '페달당 최대 4개 · 페달 전환 시 이전 값 최대 유지', 'Auto-Engage': '페달당 최대 2개 · Off Pos에서 Off Delay 뒤 바이패스' }[e.mode] || '';
-    var html = '<div class="card"><h3>' + esc(e.mode) + '</h3><p class="small">' + esc(mode) + ' [공식 4.6.3] · 저장 페달 ' + esc(e.savedPedal) + '</p>' + (e.note ? '<p class="small">' + linkify(e.note, true) + '</p>' : '') +
+    var html = '<div class="card"><h3>' + esc(e.mode) + '</h3><p class="small">' + esc(mode) + ' [공식 매뉴얼 4.6.3] · 저장 페달 ' + esc(e.savedPedal) + '</p>' + (e.note ? '<p class="small">' + linkify(e.note, true) + '</p>' : '') +
       '<div class="row"><label for="pedpos" class="small">페달 위치</label><input id="pedpos" type="range" min="0" max="100" value="' + pos + '" data-pedpos="1" style="flex:1"><b id="pedval">' + pos + '%</b></div>' +
       '<p class="small mut">Heel·Toe = 전체 범위의 % [공식] · 중간값 직선 가정 (X-01, H-10)</p></div>';
     Object.keys(e.pedals).forEach(function (p) {
