@@ -20036,7 +20036,7 @@ def w40_home(browser, kw):
     # v0.25.0 the line shows on iPhone/iPad only (GPT review v0.4.0 UX, w40_gpt4); this run is a desktop browser
     ok("나침반" not in ct, "W40 no X window note off iPhone/iPad")
     pend = card.locator('a[href="#diag--checks"]')
-    ok(pend.count() == 1 and pend.inner_text().strip() == "먼저 확인할 것 5", "W40 먼저 확인할 것 5 opens the checks (%r)" % pend.all_inner_texts())
+    ok(pend.count() == 1 and pend.inner_text().strip() == "먼저 확인할 것 %d" % first_checks(), "W40 먼저 확인할 것 %d opens the checks (%r)" % (first_checks(), pend.all_inner_texts()))  # v0.30.0 chkFirst()
     # six task tiles, two columns
     # v0.25.0 '설계 → 리모컨 반영' became '기기에서 현재 Rig 편집' (GPT review v0.4.0 UX)
     # v0.25.1 the tile names #tone's design part first: '곡 설계 · 비교 · 파일' (GPT review v0.5.0 UX, w42_find)
@@ -20055,10 +20055,11 @@ def w40_home(browser, kw):
     ok(lines and all(n == 1 for n in lines), "W40 tile lines are one line each at 390 px (%r)" % lines)
     page.evaluate("() => window.scrollTo(0, 0)")
     # v0.28.0 plan ruling 3: the two cards lead home, the tiles follow them: 리모컨 열기 and the 최근 설계 이어서 title on the first screen
+    # v0.30.0: this phone has no record, so 리모컨 열기 is not the accent (처음 설정 is) and the second card is 예시 Rig (w49_first)
     fold = page.evaluate("""() => { const t = document.querySelector('[data-tab="home"]').parentElement.getBoundingClientRect().top, n = document.querySelector('#view .nowrig');
-        return [t, [document.querySelector('#view section[aria-labelledby=real-t] .remgo a.btn.pri'), document.getElementById('nowrig-t')].map(e => e ? Math.round(e.getBoundingClientRect().bottom) : 1e9),
+        return [t, [document.querySelector('#view section[aria-labelledby=real-t] .remgo a[href^="http://headrushflexprime"]'), document.getElementById('nowrig-t')].map(e => e ? Math.round(e.getBoundingClientRect().bottom) : 1e9),
           Array.from(document.querySelectorAll('#view .goals a')).every(a => n && a.getBoundingClientRect().top >= n.getBoundingClientRect().bottom)]; }""")
-    ok(max(fold[1]) <= fold[0] and fold[2], "W40 리모컨 열기 and 최근 설계 이어서 on the first screen above the tab bar, the tiles after both cards (tab bar %r, %r, %r)" % (fold[0], fold[1], fold[2]))
+    ok(max(fold[1]) <= fold[0] and fold[2], "W40 리모컨 열기 and 예시 Rig on the first screen above the tab bar, the tiles after both cards (tab bar %r, %r, %r)" % (fold[0], fold[1], fold[2]))
     # the old home blocks are gone
     old = ["#learn--tut--F01", "#dev--task--P01", "#dev--task--P08", "#dev--task--P06", "#dev--conn", "#send"]
     ok(not [h for h in old if page.locator('#view .goals a[href="%s"]' % h).count()], "W40 the 8 old tiles are gone")
@@ -20067,8 +20068,9 @@ def w40_home(browser, kw):
     ok("빠른 설정" not in vh and "검증 표시" not in vh and "불러온 Rig" not in vh, "W40 no 빠른 설정, 검증 표시 or 불러온 Rig on home")
     # 최근 곡 (설계): the old hero with its picture, scenes, stage and virtual device buttons
     # v0.28.0 '최근 곡 (설계)' is '최근 설계 이어서' (design-v0280 3)
-    ok("최근 설계 이어서" in page.inner_text("#view") and page.locator("#view .nowrig .chainv").count() == 1 and page.locator("#view .nowrig .scb a").count() >= 1,
-       "W40 최근 설계 이어서 keeps the chain picture and the scene buttons")
+    # v0.30.0 예시 Rig until a song was opened (w49_first holds both titles)
+    ok("예시 Rig" in page.inner_text("#view") and page.locator("#view .nowrig .chainv").count() == 1 and page.locator("#view .nowrig .scb a").count() >= 1,
+       "W40 the design card (예시 Rig) keeps the chain picture and the scene buttons")
     ok(page.locator('#view .nowrig a[href="#play--LEMON"]', has_text="연주 시작").count() == 1 and page.locator('#view .nowrig a[href="#dev--LEMON"]', has_text="가상 기기 열기").count() == 1,
        "W40 최근 곡 keeps 연주 시작 and 가상 기기 열기")
     # v0.28.0 plan ruling 4: 장비 상태 moved whole to the first 기기 screen (#diag)
@@ -20105,7 +20107,7 @@ def w40_home(browser, kw):
     ttl = hwn()
     ok(ttl.startswith("기기 확인 1/%d ·" % M), "W40 a song check (S-05) is not a hardware item (%r)" % ttl)
     go(page, "#home")
-    ok(txt(page, '#view a[href="#diag--checks"]') == "먼저 확인할 것 4", "W40 the checks-to-do count follows the records")
+    ok(txt(page, '#view a[href="#diag--checks"]') == "먼저 확인할 것 %d" % (first_checks() - 1), "W40 the checks-to-do count follows the records")
     # 장비 상태: the THR-II safety banner stays first, 내 마지막 확인 takes the newest entry time
     # v0.25.0 the real-device card's '연결 안 됨' is the first details on home now: open 장비 상태 by its class
     go(page, "#diag")  # v0.28.0 장비 상태 is on the first 기기 screen; the banner stays on home
@@ -20620,6 +20622,9 @@ def w40_remote(browser, kw):
     # followed it there, after 주소 복사 (the row wrapped at 375 px, w40_fix)
     # v0.28.0 설정 방법 opens the 처음 설정 screen of the #remote hub (plan v0.28.0 ruling 7)
     FOUR = [["리모컨 열기", REMOTE_URL, True], ["Safari로 열기", SAF, False], ["주소 복사", "button", False], ["설정 방법", "#remote--setup", False]]
+    # v0.30.0: home on a phone with no record leads with 처음 설정, so this row has no accent there (w49_first: with a record it has)
+    def plain(row):
+        return [[x[0], x[1], False] for x in row]
 
     def unfold(page):
         """v0.25.0: open '연결 안 됨' (주소 복사 and the address field are inside it)"""
@@ -20628,7 +20633,7 @@ def w40_remote(browser, kw):
     # 1. iPhone Safari: four controls on home and 톤 만들기, 리모컨 열기 the main one
     ctx, page, errs = open_ctx(IOS)
     go(page, "#home")
-    ok(ctrls(page, HOME) == FOUR, "W40M iPhone home: 리모컨 열기, Safari로 열기, 주소 복사, 설정 방법 (%r)" % ctrls(page, HOME))
+    ok(ctrls(page, HOME) == plain(FOUR), "W40M iPhone home: 리모컨 열기, Safari로 열기, 주소 복사, 설정 방법 (%r)" % ctrls(page, HOME))
     card = page.inner_text(HOME)
     hint = page.evaluate("""() => { const c = document.querySelector('#view section[aria-labelledby=real-t]');
         return c ? Array.from(c.querySelectorAll('p')).map(p => p.textContent.trim()).filter(t => /나침반/.test(t)) : []; }""")
@@ -20705,7 +20710,7 @@ def w40_remote(browser, kw):
         r = ctrls(page, "#view > .card")
         three = [FOUR[0], FOUR[2], FOUR[3]]
         # v0.25.1 '앱 안에서 열었을 때' (and its 주소 복사) only on iPhone/iPad (GPT review v0.5.0 UX, w42_find)
-        ok(h == three and t == three and r == [] and xs + page.locator('#view a[href^="x-safari"]').count() == 0,
+        ok(h == plain(three) and t == three and r == [] and xs + page.locator('#view a[href^="x-safari"]').count() == 0,
            "W40M %s: no Safari로 열기 (home %r, tone %r, remote %r)" % (name, h, t, r))
         ok(not errs, "W40M %s page errors: %s" % (name, errs[:3]))
         ctx.close()
@@ -20717,7 +20722,7 @@ def w40_remote(browser, kw):
     go(page, "#tone")
     t = ctrls(page, TONE)
     want = [["Safari로 열기", SAF, True], ["리모컨 열기", REMOTE_URL, False], FOUR[2], FOUR[3]]
-    ok(h == want and t == want, "W40M home-screen app: Safari로 열기 first and primary (home %r, tone %r)" % (h, t))
+    ok(h == plain(want) and t == want, "W40M home-screen app: Safari로 열기 first, and primary on 톤 만들기 (home %r, tone %r)" % (h, t))
     ok(not errs, "W40M standalone page errors: %s" % errs[:3])
     ctx.close()
 
@@ -21125,10 +21130,11 @@ def w46_find(browser, kw):
         ok(r and r[0][:3] == CON and "#diag--trouble--P-19" in [x[2] for x in r[:5]], "W46F '%s': the 리모컨 task first, P-19 among the first five (%d %r)" % (q, len(r), [x[:3] for x in r[:5]]))
         ok(i > 1 and all(x == "변경 이력" for x in lab[i:]), "W46F '%s': no changelog row before the other rows (%r)" % (q, lab[:8]))
     # e) the rows name the recent song as the home's 최근 곡 card does, and follow it when another song is opened
+    # v0.30.0 no song opened yet: 예시, as the home's card says
     r = rows("씬음량")
-    ok(r and r[0][1] == "음량 맞추기 · 최근 곡 " + song and r[0][2] == "#rig--%s--level" % rid, "W46F the 음량 맞추기 row names %s (%r)" % (song, r[:1]))
+    ok(r and r[0][1] == "음량 맞추기 · 예시 " + song and r[0][2] == "#rig--%s--level" % rid, "W46F the 음량 맞추기 row names %s (%r)" % (song, r[:1]))
     r = rows("페달 볼륨 급격")
-    ok(r and r[0][1] == "페달·음량 · 최근 곡 " + song and r[0][2] == "#rig--%s--pedal" % rid, "W46F the 페달·음량 row names %s (%r)" % (song, r[:1]))
+    ok(r and r[0][1] == "페달·음량 · 예시 " + song and r[0][2] == "#rig--%s--pedal" % rid, "W46F the 페달·음량 row names %s (%r)" % (song, r[:1]))
     go(page, "#tab")  # v0.28.0 합주 세트리스트 moved from home to the first 연습 screen
     other = page.evaluate("id => (Array.from(document.querySelectorAll('#view .setlist a[href^=\"#rig--\"]')).map(a => a.getAttribute('href').slice(6)).filter(x => x !== id) || [])[0] || ''", rid)
     go(page, "#rig--" + other)
@@ -21152,11 +21158,13 @@ def w46_find(browser, kw):
     ok(pr[:1] == ["#diag--trouble--P-01"] and not need(r), "W46F '소리가 안 나요': P-01 first among 문제 rows, no row in front (%r)" % [x[:3] for x in r[:3]])
     r = rows("소리가 너무 커요")
     ok("‘음량’으로 찾음" in head() and r and not need(r), "W46F '소리가 너무 커요' is still read as 음량, no row in front (%r, %r)" % (head(), [x[:3] for x in r[:2]]))
-    # the first row of each at 9866954 (v0.27.0)
-    BASE = {"페달": "#doc--16", "음량": "#doc--15", "Klon": "#doc--01", "끊김": "#doc--15", "Bank": "#doc--07", "scene": "#doc--07"}
+    # the first row of each. v0.30.0 (master plan P5): 문제 before the documents, a model by the gear it is based on
+    # (at 9866954 they opened documents 16, 15, 01, 15, 07 and 07)
+    BASE = {"페달": "#diag--trouble--P-06", "음량": "#diag--trouble--P-05", "Klon": "#learn--model--k-drive", "끊김": "#diag--trouble--P-16", "Bank": "#diag--trouble--P-10",
+            "scene": "#diag--trouble--P-05"}
     for q, want in BASE.items():
         r = rows(q)
-        ok(r and r[0][2] == want and not need(r), "W46F '%s': the first row as before (%s), no row in front (%r)" % (q, want, [x[:3] for x in r[:2]]))
+        ok(r and r[0][2] == want and not need(r), "W46F '%s': the first row is what the word names (%s), no row in front (%r)" % (q, want, [x[:3] for x in r[:2]]))
     # a model name with a scene-like token, and words that only start like 크다/작다
     r = rows("B2 Drive")
     ok(r[:1] and r[0][:2] == ["모델", "B2 Drive"] and not need(r), "W46F 'B2 Drive' opens the model, no row in front (%r)" % [x[:3] for x in r[:2]])
@@ -21235,7 +21243,8 @@ def w46_find(browser, kw):
     # still names the recent song (section e)
     for q in ("LEMON", "YOU"):
         r = rows(q)
-        ok(r[:1] and r[0][2] == "#doc--19" and r[0][0] != "작업" and not need(r), "W46F h) '%s' alone: the first row as before (#doc--19), no row in front (%r)" % (q, [x[:3] for x in r[:2]]))
+        # v0.30.0 the song itself (it was document 19, which has the song in a heading)
+        ok(r[:1] and r[0][2] == "#rig--" + q and r[0][0] != "작업" and not need(r), "W46F h) '%s' alone: the song first, no row in front (%r)" % (q, [x[:3] for x in r[:2]]))
     for q in ("복제", "Scene 복사"):
         r = rows(q)
         ok(not [x for x in r if "같은 블록 하나 더" in x[1]], "W46F h) '%s' gives no 같은 블록 하나 더 row (%r)" % (q, [x[:3] for x in r[:2]]))
@@ -21306,7 +21315,8 @@ def w46_find(browser, kw):
         r = rows(q)
         ok(r[:1] and r[0][1] == "음량 맞추기 · 최근 곡 YOU", "W46F i) '%s' names no song: the recent song YOU (%r)" % (q, [x[:3] for x in r[:2]]))
     r = rows("1/4 케이블")
-    ok(r[:1] and r[0][2] == "#doc--05" and not any(x[0] == "작업" for x in r), "W46F i) '1/4 케이블' opens #doc--05 first, no task (%r)" % [x[:3] for x in r[:2]])
+    # v0.30.0 the tutorial on that cable (F01), then document 05
+    ok([x[2] for x in r[:2]] == ["#learn--tut--F01", "#doc--05"] and not any(x[0] == "작업" for x in r), "W46F i) '1/4 케이블' opens the cable's tutorial, then #doc--05, no task (%r)" % [x[:3] for x in r[:2]])
     r = rows("LEMON 페달 볼륨")
     ok(r[:1] and r[0][2] == "#rig--LEMON--pedal", "W46F i) 'LEMON 페달 볼륨' opens LEMON's 페달·음량 first (%r)" % [x[:3] for x in r[:2]])
     r = rows("LEMON: A3 음량")
@@ -21633,16 +21643,18 @@ def w47_find(browser, kw):
     c.close()
 
     # h) back to the search. GUARD (passes at e6a5c5c): in the page the query, the rows and the scroll come back
+    # v0.30.0: the documents and the project's records are folded, so '리모컨 설치' is a short page; '저장' lists 60 rows
+    LONG = "저장"
     c, p, e = fresh()
     to_find(p)
-    r0 = rows(p, "리모컨 설치")
+    r0 = rows(p, LONG)
     p.locator("#results li a").first.click()
     p.wait_for_timeout(300)
     went = p.evaluate("location.hash")
     p.go_back()
     p.wait_for_timeout(300)
     r1 = listed(p)
-    ok(went != "#find" and p.evaluate("location.hash") == "#find" and q_now(p) == "리모컨 설치" and len(r1) == len(r0) and r1[:1] == r0[:1],
+    ok(went != "#find" and p.evaluate("location.hash") == "#find" and q_now(p) == LONG and len(r1) == len(r0) and r1[:1] == r0[:1],
        "W47F h) GUARD back from %s: the query, %d rows and the first row again (%r, %d, %r)" % (went, len(r0), q_now(p), len(r1), [x[2] for x in r1[:1]]))
     p.evaluate("() => window.scrollTo(0, 3500)")
     p.wait_for_timeout(100)
@@ -21657,7 +21669,7 @@ def w47_find(browser, kw):
         p.go_back()
         p.wait_for_timeout(400)
     y1, yc = p.evaluate("() => scrollY"), p.evaluate("window.__w47y")  # v0.29.0 (B10): the place at the click (a click may scroll first)
-    ok(a and y0 >= 3000 and yc is not None and yc >= 3000 and abs(y1 - yc) <= 2 and q_now(p) == "리모컨 설치", "W47F h) GUARD a row at scroll %r (%r) comes back at %d" % (yc, a, y1))
+    ok(a and y0 >= 3000 and yc is not None and yc >= 3000 and abs(y1 - yc) <= 2 and q_now(p) == LONG, "W47F h) GUARD a row at scroll %r (%r) comes back at %d" % (yc, a, y1))
     # new: the manual left for another page and come back, or reloaded: the query and its rows again
     p.locator("#results li a").first.click()
     p.wait_for_timeout(300)
@@ -21668,19 +21680,19 @@ def w47_find(browser, kw):
     p.go_back()
     p.wait_for_timeout(400)
     r2 = listed(p)
-    ok(p.evaluate("location.hash") == "#find" and q_now(p) == "리모컨 설치" and len(r2) == len(r0) and r2[:1] == r0[:1],
+    ok(p.evaluate("location.hash") == "#find" and q_now(p) == LONG and len(r2) == len(r0) and r2[:1] == r0[:1],
        "W47F h) after leaving the manual and two steps back: #find with the query and its %d rows (%r, %r, %d)" % (len(r0), p.evaluate("location.hash"), q_now(p), len(r2)))
     p.reload()
     ready(p)
     p.wait_for_timeout(200)
     r3 = listed(p)
-    ok(q_now(p) == "리모컨 설치" and len(r3) == len(r0), "W47F h) #find reloaded: the query and its rows (%r, %d)" % (q_now(p), len(r3)))
+    ok(q_now(p) == LONG and len(r3) == len(r0), "W47F h) #find reloaded: the query and its rows (%r, %d)" % (q_now(p), len(r3)))
     p.fill("#q", "")
     p.reload()
     ready(p)
     p.wait_for_timeout(200)
     ok(q_now(p) == "" and listed(p) == [], "W47F h) the box emptied, then reloaded: empty (%r)" % q_now(p))
-    p.fill("#q", "리모컨 설치")
+    p.fill("#q", LONG)
     ok(not e, "W47F h) page errors: %s" % e[:3])
     c.close()
     c, p, e = fresh()
@@ -21827,7 +21839,8 @@ def w48_find(browser, kw):
     p.on("pageerror", lambda e: er.append(str(e)))
     p.goto(URL + "#find")
     p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('q')", timeout=8000)
-    p.fill("#q", "리모컨 설치")
+    LONG = "저장"  # v0.30.0: 60 rows; '리모컨 설치' is a short page now that the documents are folded
+    p.fill("#q", LONG)
     p.wait_for_timeout(200)
 
     def leave():
@@ -21844,7 +21857,7 @@ def w48_find(browser, kw):
     for i in range(3):
         y = leave()
         g = back()
-        ok(y >= 3000 and g[0] == "#find" and abs(g[1] - y) <= 2 and g[2] == "리모컨 설치", "W48 find a) %d: back to the row at %r (%r)" % (i + 1, y, g))
+        ok(y >= 3000 and g[0] == "#find" and abs(g[1] - y) <= 2 and g[2] == LONG, "W48 find a) %d: back to the row at %r (%r)" % (i + 1, y, g))
     # b) the header's 찾기 and a new query open the top; the header's 찾기 tapped on 찾기 itself, after a back, too (final
     # review of v0.29.0: the kept place was used again and the page jumped to the old row)
     p.evaluate("() => window.scrollTo(0, 2500)")
@@ -21868,13 +21881,13 @@ def w48_find(browser, kw):
     g = back()
     ok(g[1] == 0 and g[2] == "페달", "W48 find b) another query since: the top (%r)" % g)
     # c) the page the row opened was reloaded: back still finds the row
-    p.fill("#q", "리모컨 설치")
+    p.fill("#q", LONG)
     p.wait_for_timeout(150)
     y = leave()
     p.reload()
     p.wait_for_timeout(500)
     g = back()
-    ok(abs(g[1] - y) <= 2 and g[2] == "리모컨 설치", "W48 find c) after a reload of the page opened: back to the row at %r (%r)" % (y, g))
+    ok(abs(g[1] - y) <= 2 and g[2] == LONG, "W48 find c) after a reload of the page opened: back to the row at %r (%r)" % (y, g))
     ok(not er, "W48 find page errors: %s" % er[:3])
     c.close()
 
@@ -23506,7 +23519,7 @@ def w47_home(browser, kw):
     ct = card.inner_text() if card.count() else ""
     ok(txt(page, "#view h3#real-t") == "기기 조작 열기", "W47 home c) the first card is 기기 조작 열기 (%r)" % txt(page, "#view h3#real-t"))
     ok("기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함" in ct and card.locator('a[href="%s"]' % REMOTE_URL, has_text="리모컨 열기").count() == 1
-       and "내 마지막 확인: 없음" in ct and "먼저 확인할 것 5" in ct, "W47 home c) the card keeps its line, 리모컨 열기 and the record state (%r)" % ct[:200])
+       and "내 마지막 확인: 없음" in ct and "먼저 확인할 것 %d" % first_checks() in ct, "W47 home c) the card keeps its line, 리모컨 열기 and the record state (%r)" % ct[:200])
     new.append(txt(page, "#view h3#real-t"))
     # d) the first screen: 리모컨 열기 and the second card's title above the tab bar (390 x 844), 리모컨 열기 at 320 x 568
     page.evaluate("() => window.scrollTo(0, 0)")
@@ -23527,7 +23540,8 @@ def w47_home(browser, kw):
             page.wait_for_timeout(100)
     # (later below: the THR-II banner, set in 장비 상태 on #diag)
     # e) 최근 설계 이어서: title, source line, saved Scene in the design's words, the Scene buttons' note, the card's parts
-    ok(txt(page, "#view h3#nowrig-t") == "최근 설계 이어서", "W47 home e) the second card is 최근 설계 이어서 (%r)" % txt(page, "#view h3#nowrig-t"))
+    # v0.30.0 예시 Rig until a song was opened (w49_first holds both titles)
+    ok(txt(page, "#view h3#nowrig-t") == "예시 Rig", "W47 home e) the second card is the design's, 예시 Rig on a phone with no record (%r)" % txt(page, "#view h3#nowrig-t"))
     between = page.evaluate("""() => { const h = document.getElementById('nowrig-t'), s = document.querySelector('#view .nowrig .scb'); if (!h || !s) return null;
         return Array.from(document.querySelectorAll('#view [data-src]')).filter(e => (h.compareDocumentPosition(e) & 4) && (e.compareDocumentPosition(s) & 4)).map(e => e.textContent.trim()); }""")
     ok(between == ["설계값 · 기기에 안 보냄"], "W47 home e) the source line between the title and the Scene buttons (%r)" % between)
@@ -23786,6 +23800,354 @@ def w47_first(browser, kw):
     # e) the new words of the five first screens
     bad = [x for x in new if BAN.search(x)]
     ok(not bad, "W47 first e) no banned word or em dash in the new lines (%r)" % bad)
+
+
+def first_checks():
+    """v0.30.0: how many checks home asks for before any is recorded: the two groups of chkFirst() (리모컨 6, 내 장비 5) once the
+    app has it, the five of the owner's gear before that"""
+    return 11 if re.search(r"function chkFirst\(", open(os.path.join(ROOT, "web", "app.js"), encoding="utf-8").read()) else 5
+
+
+def w49_first(browser, kw):
+    """v0.30.0 (master plan P5): a phone with no record opens home on 처음 설정 and an 예시 Rig, any record brings the known
+    home back; 다음 단계 can be passed with 해당 없음; search opens a screen for the everyday words (합주, 큼, Scene 복사, 글자
+    크기, 새 버전), lists screens, 문제, 튜토리얼 and 모델 before the documents, folds the project's own records under 개발 기록,
+    shows the matched word in the text's own colour, and starts from six examples instead of the list of files."""
+    IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+    APP = "Object.defineProperty(navigator, 'standalone', {value: true, configurable: true})"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    new, errs = [], []
+
+    def fresh(vp=(390, 844), ua=None, init=None, h="", rec=None):
+        k = dict(kw)
+        k["viewport"] = {"width": vp[0], "height": vp[1]}
+        if ua:
+            k["user_agent"] = ua
+        c = browser.new_context(**k)
+        if init:
+            c.add_init_script(init)
+        if rec is not None:
+            c.add_init_script("if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(rec)))
+        p = c.new_page()
+        p.on("pageerror", lambda e: errs.append(str(e)))
+        p.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+        p.goto(URL + h)
+        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+        p.wait_for_timeout(150)
+        return c, p
+
+    # ---- 1. home
+    HOME = """u => { const c = document.querySelector('#view section[aria-labelledby=real-t]'), bar = document.querySelector('nav.tabs').getBoundingClientRect().top;
+        const b = Array.from(c.querySelectorAll('.btn')).filter(e => !e.closest('details')).map(e => [e.textContent.trim(), e.getAttribute('href'), e.classList.contains('pri')]);
+        const pr = c.querySelector('.btn.pri'), q = pr && pr.getBoundingClientRect(), dev = Array.from(c.querySelectorAll('a')).filter(a => a.getAttribute('href') === u)[0];
+        return { btns: b, pri: q ? [Math.round(q.bottom), Math.round(q.height)] : null, dev: dev ? Math.round(dev.getBoundingClientRect().bottom) : null, bar: Math.round(bar),
+          lines: Array.from(c.querySelectorAll('p')).map(e => e.textContent.trim()), song: (document.getElementById('nowrig-t') || {}).textContent,
+          name: (document.querySelector('#view .nowrig .hd .t b') || {}).textContent, wide: document.documentElement.scrollWidth - innerWidth }; }"""
+    MAP = "매뉴얼: 배우기 · 설계 · 연습 / 리모컨: 실제 기기"
+    SETUP, OPEN = ["처음 설정", "#remote--setup", True], ["리모컨 열기", REMOTE_URL, False]
+    for vp in ((390, 844), (320, 568)):
+        c, p = fresh(vp)
+        g = p.evaluate(HOME, REMOTE_URL)
+        ok(g["btns"] == [SETUP, OPEN], "W49 1) %d px, no record: 처음 설정 is the accent button, 리모컨 열기 the plain one (%r)" % (vp[0], g["btns"]))
+        ok(MAP in g["lines"], "W49 1) %d px, no record: one line on what each half is for (%r)" % (vp[0], g["lines"]))
+        ok(g["song"] == "예시 Rig" and g["name"] == "Lemon", "W49 1) %d px, no song opened: the song card is 예시 Rig (%r, %r)" % (vp[0], g["song"], g["name"]))
+        ok(g["pri"] and g["pri"][0] <= g["bar"] and g["pri"][1] >= 44 and g["dev"] <= g["bar"] and g["wide"] <= 0,
+           "W49 1) %d px, no record: both buttons above the tab bar, 44 px, no sideways scroll (%r)" % (vp[0], g))
+        new += g["lines"] + [g["song"] or ""]
+        if vp[0] == 390 and p.locator('#view section[aria-labelledby=real-t] a.btn.pri[href="#remote--setup"]').count():
+            p.locator('#view section[aria-labelledby=real-t] a.btn.pri').first.click()
+            p.wait_for_timeout(150)
+            ok(p.evaluate("location.hash") == "#remote--setup" and txt(p, "#view > h2") == "처음 설정", "W49 1) 처음 설정 opens the set-up screen (%r)" % txt(p, "#view > h2"))
+        # the order (가) and the six tiles stay
+        go(p, "#home")
+        tops = p.evaluate("""() => ['section[aria-labelledby=real-t]', '#nowrig-t', '.nowrig', '.goals', '.zsel'].map(q => { const e = document.querySelector('#view ' + q); return e ? Math.round(e.getBoundingClientRect().top) : null; })""")
+        ok(None not in tops and tops == sorted(tops) and p.locator("#view .goals a").count() == 6, "W49 1) %d px, no record: the order and the six tiles stay (%r)" % (vp[0], tops))
+        c.close()
+    # iPhone: Safari로 열기 beside 리모컨 열기, neither the accent; from the home-screen icon it comes first as before
+    for init, want in ((None, ["리모컨 열기", "Safari로 열기"]), (APP, ["Safari로 열기", "리모컨 열기"])):
+        for vp in ((390, 844), (320, 568)):
+            c, p = fresh(vp, IOS, init)
+            g = p.evaluate(HOME, REMOTE_URL)
+            ok(g["btns"][:1] == [SETUP] and [x[0] for x in g["btns"][1:]] == want and not any(x[2] for x in g["btns"][1:]) and g["pri"][0] <= g["bar"],
+               "W49 1) iPhone %d px%s, no record: 처음 설정, then %s, plain (%r)" % (vp[0], " home-screen icon" if init else "", " and ".join(want), g["btns"]))
+            c.close()
+    # any record: the home of v0.29.0 (one accent on 리모컨 열기, no map line); 예시 Rig until a song was opened
+    def known(p, what, song):
+        g = p.evaluate(HOME, REMOTE_URL)
+        ok(g["btns"] == [["리모컨 열기", REMOTE_URL, True]] and MAP not in g["lines"] and g["song"] == song, "W49 1) %s: today's card, %s (%r)" % (what, song, g))
+    c, p = fresh()
+    go(p, "#rig--YOU")
+    go(p, "#home")
+    known(p, "a song opened", "최근 설계 이어서")
+    c.close()
+    c, p = fresh(h="#diag--env")
+    p.select_option("#env-fw", index=1)
+    p.wait_for_timeout(100)
+    go(p, "#home")
+    known(p, "장비 상태 picked", "예시 Rig")
+    go(p, "#diag--env")
+    p.select_option("#env-fw", "미확인")
+    p.wait_for_timeout(100)
+    go(p, "#home")
+    ok(p.evaluate(HOME, REMOTE_URL)["btns"] == [SETUP, OPEN], "W49 1) 장비 상태 back to 미확인 is no record")
+    go(p, "#diag--item--H-01")
+    p.select_option('select[data-f="st"]', "fail")
+    p.wait_for_timeout(100)
+    go(p, "#home")
+    known(p, "a check result", "예시 Rig")
+    c.close()
+    for k, rec in (("a tutorial", {"tut": {"F01": {"st": "done", "t": "2026-12-22 00:00:00"}}}), ("a level", {"lvl": {"YOU|A1 CLEAN": {"m": 0, "t": "2026-12-22 00:00:00"}}})):
+        c, p = fresh(rec=dict({"v": 3}, **rec))
+        known(p, k + " recorded", "예시 Rig")
+        c.close()
+    # iPhone with a song opened: 리모컨 열기 the accent; from the home-screen icon Safari로 열기 is, first (as in v0.29.0)
+    for init, want in ((None, [["리모컨 열기", True], ["Safari로 열기", False]]), (APP, [["Safari로 열기", True], ["리모컨 열기", False]])):
+        c, p = fresh((390, 844), IOS, init, rec={"v": 3, "ui": {"song": "YOU"}})
+        g = p.evaluate(HOME, REMOTE_URL)
+        ok([[x[0], x[2]] for x in g["btns"]] == want and MAP not in g["lines"] and g["song"] == "최근 설계 이어서", "W49 1) iPhone%s, a song opened: today's card (%r)" % (" home-screen icon" if init else "", g))
+        c.close()
+    # sent here by Safari로 열기 (?go=remote): the card answers that, 리모컨 열기 first
+    c, p = fresh(init="history.replaceState(null, '', location.pathname + '?go=remote'); Object.defineProperty(navigator, 'standalone', {value: true, configurable: true})")
+    g = p.evaluate(HOME, REMOTE_URL)
+    ok(p.locator("#view .remgoing").count() == 1 and ["리모컨 열기", REMOTE_URL, True] in g["btns"] and not [x for x in g["btns"] if x[0] == "처음 설정"], "W49 1) ?go=remote: the remote leads (%r)" % g["btns"])
+    c.close()
+    # how many checks home asks for
+    c, p = fresh()
+    ok(txt(p, '#view section[aria-labelledby=real-t] a[href="#diag--checks"]') == "먼저 확인할 것 %d" % first_checks(), "W49 1) 먼저 확인할 것 counts chkFirst()'s groups (%r)" % txt(p, '#view section[aria-labelledby=real-t] a[href="#diag--checks"]'))
+
+    # ---- 2. 다음 단계
+    def cue():
+        go(p, "#learn")
+        return txt(p, "#view .cue .tape")
+
+    def mark(tid, v):
+        go(p, "#learn--tut--" + tid)
+        b = p.locator('#view .tut-end [data-tut="%s"][data-v="%s"]' % (tid, v))
+        if b.count():
+            b.click()
+            p.wait_for_timeout(60)
+        return b.count()
+    ok(cue() == "다음 단계 F01", "W49 2) the first step (%r)" % cue())
+    # the three on one row before a press and after each of them (375 px: 안 됨 fell to a second line before any press; pressed,
+    # 해당 없음 ✓ and 안 됨으로 기록됨 pushed it down at every width); the one pressed is filled, as a step's own 완료 · 안 됨 is
+    BG = "e => getComputedStyle(e).backgroundColor"
+    for w in (320, 375, 390):
+        p.set_viewport_size({"width": w, "height": 844})
+        for v in ("", "done", "skip", "fail"):
+            go(p, "#learn--tut--F01")
+            if v:
+                p.locator('#view .tut-end [data-v="%s"]' % v).click()
+                p.wait_for_timeout(60)
+            b = p.evaluate("""() => { const t = document.querySelector('#view .tut-end .row').getBoundingClientRect().right; return Array.from(document.querySelectorAll('#view .tut-end [data-tut]')).map(e => {
+                const q = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(q.top), Math.round(q.height), q.right <= t, e.getAttribute('data-v'), e.getAttribute('aria-pressed')]; }); }""")
+            ok([x[0] for x in b] == ["완료됨 ✓" if v == "done" else "이 튜토리얼 완료", "해당 없음", "안 됨"] and len({x[1] for x in b}) == 1 and all(x[2] >= 44 and x[3] for x in b)
+               and [x[4] for x in b if x[5] == "true"] == ([v] if v else []), "W49 2) %d px, %s pressed: 완료, 해당 없음 and 안 됨 on one row, 44 px (%r)" % (w, v or "nothing", b))
+            if v in ("skip", "fail"):
+                o = p.locator('#view .tut-end [data-v="%s"]' % ("fail" if v == "skip" else "skip")).evaluate(BG)
+                ok(p.locator('#view .tut-end [data-v="%s"]' % v).evaluate(BG) != o, "W49 2) %d px: %s pressed is filled, the other is not (%r)" % (w, v, o))
+            new += [x[0] for x in b]
+        mark("F01", "fail")  # pressed again: taken back
+    mark("F01", "fail")
+    ok(cue() == "다음 단계 F01" and p.evaluate("() => window.FLEXAPP.REC().tut.F01.st") == "fail", "W49 2) 안 됨 keeps the step (%r)" % cue())
+    mark("F01", "skip")
+    b = p.evaluate("() => { const e = document.querySelector('#view .tut-end [data-v=skip]'); return e ? [e.getAttribute('aria-pressed'), e.textContent.trim(), window.FLEXAPP.REC().tut.F01.st] : null; }")
+    ok(b == ["true", "해당 없음", "skip"], "W49 2) 해당 없음 is kept in the record and shown pressed (%r)" % b)
+    c1 = cue()
+    row = p.evaluate("() => { const a = document.querySelector('#view ul.list a[href=\"#learn--tut--F01\"] .badge'); return a ? [a.textContent.trim(), a.classList.contains('b-warn')] : null; }")
+    ok(c1 == "다음 단계 F02" and row == ["해당 없음", False], "W49 2) 다음 단계 goes on to F02, the list says 해당 없음, not as a warning (%r, %r)" % (c1, row))
+    p.reload()
+    p.wait_for_timeout(300)
+    ok(cue() == "다음 단계 F02", "W49 2) the same after a reload (%r)" % cue())
+    mark("F02", "done")
+    ok(cue() == "다음 단계 F03", "W49 2) 완료 goes on as before (%r)" % cue())
+    mark("F01", "skip")
+    ok(cue() == "다음 단계 F01", "W49 2) 해당 없음 pressed again is taken back (%r)" % cue())
+    firsts = [t["id"] for t in json.load(open(os.path.join(ROOT, "data", "tutorials.json"), encoding="utf-8"))["tutorials"] if t["cat"] == "first"]
+    for t in firsts:
+        if t != "F02":
+            mark(t, "skip")
+    ok(cue() == "처음 사용 완료", "W49 2) every step done or 해당 없음: 처음 사용 완료 (%r)" % cue())
+    c.close()
+
+    # ---- 3. search
+    c, p = fresh()
+    LIST = """() => Array.from(document.querySelectorAll('#results li a')).map(a => [((a.querySelector('.badge') || {}).textContent || '').trim(), ((a.querySelector('b') || {}).textContent || '').trim(),
+        a.getAttribute('href'), ((a.querySelector('.small') || {}).textContent || '').trim(), !!a.closest('details')])"""
+
+    def rows(q):
+        if p.evaluate("location.hash") != "#find":
+            go(p, "#find")
+        p.fill("#q", q)
+        return p.evaluate(LIST)
+    # a) the empty state: six examples, the documents one closed row, 8 px under the box
+    go(p, "#find")
+    e0 = p.evaluate("""() => { const v = document.getElementById('view'), q = document.getElementById('q').getBoundingClientRect(), r = document.getElementById('results'), f = r.firstElementChild,
+        b = Array.from(v.querySelectorAll('button[data-fq]')), d = v.querySelector('details.fdocs');
+        return { ex: b.map(x => [x.textContent.trim(), Math.round(x.getBoundingClientRect().height)]), gap: f ? Math.round(f.getBoundingClientRect().top - q.bottom) : null,
+          seen: Array.from(v.querySelectorAll('a[href^="#doc--"]')).filter(a => a.checkVisibility()).length, all: v.querySelectorAll('a[href^="#doc--"]').length,
+          sum: d ? [d.open, d.querySelector('summary').textContent.trim(), Math.round(d.querySelector('summary').getBoundingClientRect().height)] : null,
+          tall: document.documentElement.scrollHeight - innerHeight }; }""")
+    ndoc = p.evaluate("() => { const d = document.querySelector('#view details.fdocs'); return d ? d.querySelectorAll('li').length : 0; }")
+    ok(len(e0["ex"]) == 6 and all(x[1] >= 44 for x in e0["ex"]), "W49 3a) the empty 찾기 offers six example searches, 44 px (%r)" % e0["ex"])
+    ok(e0["seen"] == 0 and e0["all"] >= 25 and e0["sum"] and e0["sum"][0] is False and e0["sum"][1] == "문서 %d" % ndoc and e0["sum"][2] >= 44 and e0["tall"] <= 0,
+       "W49 3a) the documents are one closed row 문서 %d, the screen needs no scroll (%r)" % (ndoc, e0))
+    gaps = []
+    for q in ("", "저장", "zzqq"):
+        p.fill("#q", q)
+        gaps.append(p.evaluate("() => Math.round(document.getElementById('results').firstElementChild.getBoundingClientRect().top - document.getElementById('q').getBoundingClientRect().bottom)"))
+    p.fill("#q", "")
+    ok(min(gaps) >= 8, "W49 3a) 8 px under the search box: empty, results, nothing found (%r)" % gaps)
+    new += [x[0] for x in e0["ex"]] + [e0["sum"][1] if e0["sum"] else ""]
+    for i, x in enumerate(e0["ex"]):
+        p.fill("#q", "")
+        p.locator("#view button[data-fq]").nth(i).click()
+        p.wait_for_timeout(60)
+        r = p.evaluate(LIST)
+        ok(p.input_value("#q") == x[0] and p.evaluate("() => sessionStorage.getItem('flexrig.find')") == x[0] and r and r[0][0] not in ("문서", "변경 이력"),
+           "W49 3a) the example '%s' fills the box and opens with a screen, not a document (%r)" % (x[0], r[:1]))
+    # b) the everyday words
+    def tops(q, n=1):
+        return [x[:3] for x in rows(q)[:n]]
+    LEVEL, SWAP, TEXT, UPD = "#rig--LEMON--level", "#remote--swap", "#home--text", "#remote--update"
+    for q in ("합주 준비", "합주 음량", "합주", "합주 볼륨", "리드가 너무 큼", "리드 소리가 너무 큼", "드라이브가 큰 것 같아요", "Scene 음량이 너무 큼"):
+        t = tops(q)
+        ok(t and t[0][0] == "작업" and t[0][2] == LEVEL, "W49 3b) '%s' opens 음량 맞추기 first (%r)" % (q, t))
+    ok("음량 맞추기 · 예시 Lemon" in [x[1] for x in rows("합주 음량")], "W49 3b) no song opened: the row says 예시, as home does (%r)" % tops("합주 음량"))
+    ok("#rig--LEMON--pedal" in [x[2] for x in rows("합주 준비")[:4]] and "#tab" in [x[2] for x in rows("합주")[:5]], "W49 3b) 합주 준비 lists 페달·음량 too, 합주 the setlist (%r)" % [x[1:3] for x in rows("합주")[:5]])
+    for q in ("Scene 복사", "씬 복사", "A3를 A1로 복사", "A1 A3 복사"):
+        r = rows(q)
+        ok(r and r[0][2] == SWAP and "Scene" in r[0][1] and "복사" in r[0][1] and [x[2] for x in r].count(SWAP) == 1, "W49 3b) '%s' opens the remote's Scene 복사 (%r)" % (q, tops(q)))
+    for q in ("글자 크기", "글자 크게", "글씨 크기", "확대", "화면 확대"):
+        ok(tops(q) and tops(q)[0][2] == TEXT, "W49 3b) '%s' opens the control on 홈 (%r)" % (q, tops(q)))
+    for q in ("새 버전", "업데이트", "리모컨 업데이트", "새 버전 받는 방법"):
+        ok(tops(q) and tops(q)[0][1:] == ["리모컨 · 새 버전 받기", UPD], "W49 3b) '%s' opens 새 버전 받기 (%r)" % (q, tops(q)))
+    for q, no in (("펌웨어 업데이트", UPD), ("THR 업데이트", UPD), ("Rig 복사", SWAP), ("복사", SWAP), ("복사본", SWAP), ("Scene", LEVEL), ("페달 작동", LEVEL), ("클린 크런치", LEVEL)):
+        ok(no not in [x[2] for x in rows(q)], "W49 3b) '%s' gives no %s row (%r)" % (q, no, tops(q)))
+    new += [x[1] + " " + x[3] for q in ("합주", "Scene 복사", "글자 크기", "업데이트") for x in rows(q)[:1]]
+    # the control on 홈: in sight between the header and the tab bar, 홈 lit; the 홈 tab opens the top again
+    for vp in ((390, 844), (320, 568)):
+        p.set_viewport_size({"width": vp[0], "height": vp[1]})
+        r = rows("글자 크기")
+        if not (r and r[0][2] == TEXT):
+            ok(False, "W49 3b) %d px: no row to the text size" % vp[0])
+            continue
+        p.locator("#results li a").first.click()
+        p.wait_for_timeout(400)
+        g = p.evaluate("""() => { const t = document.querySelector('.hdr').getBoundingClientRect().bottom, b = document.querySelector('nav.tabs').getBoundingClientRect().top,
+            z = document.querySelector('#view .zsel'), y = document.querySelector('#view [data-zoom]'); return z && y ? [z.getBoundingClientRect().top >= t, y.getBoundingClientRect().bottom <= b,
+            (document.querySelector('.tabs a[aria-current=page]') || {}).textContent.trim(), scrollY > 0] : null; }""")
+        ok(g == [True, True, "홈", True], "W49 3b) %d px: the row shows 글자 크기 and 확대 on 홈 (%r)" % (vp[0], g))
+        p.locator('.tabs a[data-tab="home"]').click()
+        p.wait_for_timeout(300)
+        ok(p.evaluate("[location.hash, scrollY]") == ["#home", 0], "W49 3b) %d px: the 홈 tab goes to the top (%r)" % (vp[0], p.evaluate("[location.hash, scrollY]")))
+        go(p, "#find")
+    p.set_viewport_size({"width": 390, "height": 844})
+    # c) the order: 문제, 튜토리얼, 모델 before the documents; the project's own records last, in one closed group. A 문제 or a
+    # 튜토리얼 that has the word only in its text comes after every row named by it and after the screen that lists it
+    ALT = {"끊김": ["끊겨", "끊어"], "Bank": ["뱅크"], "튜너": ["tuner"], "페달": ["expression"], "음량": ["볼륨", "volume"], "리버브": ["reverb"], "scene": ["씬", "장면"], "딜레이": ["delay"]}
+
+    def isnamed(q, x):
+        return any(w.lower() in x[1].lower() for w in [q] + ALT.get(q, []))
+    DEV = re.compile(r"^(00|01|21|22|25|26)_|^(README|PRODUCT)( |$)")
+    for q in ("저장", "끊김", "Bank", "튜너", "페달", "음량", "리버브", "업데이트", "scene"):
+        r = rows(q)
+        lab = [x[0] for x in r]
+        at = {k: [i for i, x in enumerate(lab) if x == k] for k in ("문제", "튜토리얼", "문서")}
+        kind = [(not isnamed(q, x), x[0] == "튜토리얼") for x in r if x[0] in ("문제", "튜토리얼")]
+        ok(at["문제"] and at["문서"] and kind == sorted(kind) and max(at["문제"] + at["튜토리얼"]) < min(at["문서"]),
+           "W49 3c) '%s': 문제, then 튜토리얼, those named by it first, then the documents (%r)" % (q, lab[:14]))
+        named = [i for i, x in enumerate(r) if x[0] == "모델" and isnamed(q, x)]
+        ok(not named or max(named) < min(at["문서"]), "W49 3c) '%s': a model of that name before the documents (%r)" % (q, named[:3]))
+        said = [i for i, x in enumerate(r) if x[0] in ("문제", "튜토리얼") and not isnamed(q, x)]
+        ahead = named + [i for i, x in enumerate(r) if x[0] == "작업"]
+        ok(not said or not ahead or max(ahead) < min(said), "W49 3c) '%s': a 문제 or 튜토리얼 that only mentions it after the screens and the models of that name (%r)" % (q, [x[:2] for x in r[:6]]))
+        dev = [bool(DEV.match(x[1])) for x in r]
+        ok(any(dev) and dev == [x[4] for x in r] and dev == sorted(dev), "W49 3c) '%s': 00, 01, 21, 22, 25, 26, README and PRODUCT only in the group at the end (%r)" % (q, [x[1][:24] for x, y in zip(r, dev) if y != x[4]][:3]))
+        d = p.evaluate("() => { const d = Array.from(document.querySelectorAll('#results details')); return d.map(x => [x.open, x.querySelector('summary').textContent.trim(), x.querySelectorAll('li').length, Math.round(x.querySelector('summary').getBoundingClientRect().height)]); }")
+        ok(len(d) == 1 and d[0][0] is False and re.match(r"개발 기록 \d+( 이상)?$", d[0][1]) and int(re.findall(r"\d+", d[0][1])[0]) == d[0][2] and d[0][3] >= 44, "W49 3c) '%s': one closed group 개발 기록 with its count (%r)" % (q, d))
+        ok(len([x for x in r if not x[4]]) <= 60, "W49 3c) '%s': at most 60 rows above the group (%d)" % (q, len([x for x in r if not x[4]])))
+    # the screen first where it was first in v0.29.0 (a 문제 with the word somewhere in its text stood before it), and more of them
+    for q, want in (("복원", "기록 내보내기"), ("가져오기", "기록 내보내기"), ("고장", "증상별 문제 해결"), ("노브", "가상 기기"), ("메뉴", "매뉴얼 지도"), ("점검", "실기 체크"), ("병렬", "Tone Lab"), ("목록", "이펙터 사전")):
+        ok(tops(q) and tops(q)[0][:2] == ["작업", want], "W49 3c) '%s' opens the screen %s first (%r)" % (q, want, tops(q, 3)))
+    t = tops("백업", 2)
+    ok([x[2] for x in t[:1]] == ["#diag--trouble--P-35"] and [x[1] for x in t[1:]] == ["기록 내보내기"], "W49 3c) '백업': the 문제 named by it, then 기록 내보내기 (%r)" % t)
+    for q, w in (("리버브", "reverb"), ("EQ", "eq"), ("딜레이", "딜레이"), ("복사", "복사"), ("입력", "입력"), ("캘리브레이션", "캘리브레이션")):
+        t = tops(q)
+        ok(t and w in t[0][1].lower(), "W49 3c) '%s': the first row has it in its name (%r)" % (q, t))
+    for q, want in (("H-16", "#diag--item--H-16"), ("P-19", "#diag--trouble--P-19"), ("F06", "#learn--tut--F06"), ("Klon", "#learn--model--k-drive"), ("LEMON", "#rig--LEMON"),
+                    ("Tone Lab", "#learn--fx--lab"), ("Palace OD", "#learn--model--palace-od")):
+        ok(tops(q) and tops(q)[0][2] == want, "W49 3c) '%s' opens what it names (%s) first (%r)" % (q, want, tops(q)))
+    # a loudness word with nothing else is the 음량; an effect by its own name before an amp whose original has it; a screen that
+    # lists the word (연결: 리모컨, 음량: 톤 만들기) after the 문제 and 튜토리얼 named by it, before those that only mention it
+    for q in ("너무 큼", "큼", "너무 커요", "너무 작음"):
+        r = rows(q)
+        ok(r and r[0][2] == "#diag--trouble--P-05" and "‘음량’으로 찾음" in txt(p, "#results > p"), "W49 3c) '%s' is read as 음량 (%r, %r)" % (q, txt(p, "#results > p"), [x[:3] for x in r[:2]]))
+    for q, en in (("코러스", "chorus"), ("드라이브", "drive")):
+        m = [x[1] for x in rows(q) if x[0] == "모델"]
+        ok(m and en in m[0].lower(), "W49 3c) '%s': a model named %s first of the models (%r)" % (q, en, m[:3]))
+    for q, want in (("연결", "#remote"), ("음량", "#tone")):
+        r = rows(q)
+        i = [x[2] for x in r].index(want) if want in [x[2] for x in r] else 999
+        ok(max([k for k, x in enumerate(r) if x[0] in ("문제", "튜토리얼") and isnamed(q, x)]) < i < min([k for k, x in enumerate(r) if x[0] in ("모델", "문서") or (x[0] in ("문제", "튜토리얼") and not isnamed(q, x))]),
+           "W49 3c) '%s': the screen %s after the 문제 and 튜토리얼 named by it, before the rest (%d of %d)" % (q, want, i, len(r)))
+    r = rows("저장이 안돼요")
+    ok(r and r[0][0] == "문제", "W49 3c) a symptom still puts 문제 first (%r)" % [x[:3] for x in r[:2]])
+    r = rows("오프라인")
+    d = p.evaluate("() => { const d = document.querySelector('#results details'); return d ? [d.open, (document.querySelector('#results p') || {}).textContent] : null; }")
+    ok(r and all(x[4] for x in r) and d == [True, "개발 기록에만 있음"], "W49 3c) '오프라인' is only in the project's records: the group opens and says so (%r)" % d)
+    new += ["개발 기록에만 있음"]
+    # back to a row inside either group: it is open and the row is where it was
+    def there_and_back(group):
+        p.locator("#view " + group + " > summary").click()
+        p.wait_for_timeout(120)
+        p.evaluate("s => { const l = document.querySelectorAll(s + ' li a'); l[Math.min(8, l.length - 1)].scrollIntoView({block: 'center'}); }", "#view " + group)
+        p.wait_for_timeout(120)
+        y = p.evaluate("""s => { const l = document.querySelectorAll(s + ' li a'), a = l[Math.min(8, l.length - 1)]; window.__y49 = scrollY; a.click(); return window.__y49; }""", "#view " + group)
+        p.wait_for_timeout(250)
+        away = p.evaluate("location.hash")
+        p.go_back()
+        p.wait_for_timeout(400)
+        return y, away, p.evaluate("s => [location.hash, scrollY, (document.querySelector(s) || {}).open]", "#view " + group)
+    for q, group in (("저장", "#results details"), ("", "details.fdocs")):
+        go(p, "#home")
+        go(p, "#find")
+        p.fill("#q", "튜너")
+        p.fill("#q", q)
+        if p.locator("#view " + group).count() == 0:
+            ok(False, "W49 3c) no group %s" % group)
+            continue
+        y, away, g = there_and_back(group)
+        ok(away.startswith("#doc--") and g[0] == "#find" and g[2] is True and abs(g[1] - y) <= 2, "W49 3c) back from %s: %s is open again at the row (%r, %r)" % (away, group, y, g))
+    p.fill("#q", "저장")
+    ok(p.evaluate("() => { const d = document.querySelector('#results details'); return d ? d.open : null; }") is False, "W49 3c) another search starts with the group closed")
+    # d) the matched word reads: the text's own colour, 4.5:1 on its mark
+    p.fill("#q", "저장")
+    m = p.evaluate("""() => { const x = document.querySelector('#results mark.hl'); if (!x) return null; const n = s => s.match(/[\\d.]+/g).map(Number), f = v => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); },
+        L = c => .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]), g = n(getComputedStyle(document.body).backgroundColor), b = n(getComputedStyle(x).backgroundColor), a = b.length > 3 ? b[3] : 1,
+        bg = [0, 1, 2].map(i => b[i] * a + g[i] * (1 - a)), t = n(getComputedStyle(x).color), l = [L(t), L(bg)].sort((p, q) => q - p);
+        return [getComputedStyle(x).color === getComputedStyle(x.parentNode).color, Math.round((l[0] + .05) / (l[1] + .05) * 10) / 10]; }""")
+    ok(m is not None and m[0] and m[1] >= 4.5, "W49 3d) the matched word has the text's colour and 4.5:1 or more on its mark (%r)" % m)
+    p.fill("#q", "zzqq")
+    ok("결과 없음" in txt(p, "#results") and "증상은 짧게" in txt(p, "#results"), "W49 3d) nothing found says so as before")
+    # e) 320 px: nothing runs off the side
+    p.set_viewport_size({"width": 320, "height": 568})
+    for q in ("", "합주 음량", "저장", "오프라인"):
+        p.fill("#q", q)
+        w = p.evaluate("() => [document.documentElement.scrollWidth - innerWidth, Array.from(document.querySelectorAll('#view button[data-fq]')).filter(b => b.scrollWidth > b.clientWidth).length]")
+        ok(w[0] <= 0 and w[1] == 0, "W49 3e) 320 px '%s': no sideways scroll, no cut example (%r)" % (q, w))
+    p.fill("#q", "")
+    w = p.evaluate("""() => { const q = document.getElementById('q'), s = getComputedStyle(q), x = document.createElement('canvas').getContext('2d'); x.font = s.fontWeight + ' ' + s.fontSize + ' ' + s.fontFamily;
+        return [Math.round(x.measureText(q.placeholder).width), Math.round(q.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight))]; }""")
+    ok(0 < w[0] <= w[1], "W49 3e) 320 px: the words in the empty box are not cut (%r)" % w)
+    new.append(p.get_attribute("#q", "placeholder"))
+    c.close()
+
+    # ---- 4. PRODUCT.md says what the page does today (it keeps an open screen, it does not open offline)
+    prod = open(os.path.join(ROOT, "PRODUCT.md"), encoding="utf-8").read()
+    ok("매뉴얼: GitHub Pages (https), 열어 둔 화면은 오프라인에서도 동작" in prod and "오프라인에서도 열림" not in prod, "W49 4) PRODUCT.md: an open screen works offline, no claim that it opens offline")
+    bad = [x for x in new if BAN.search(x)]
+    ok(not bad, "W49 no banned word or em dash in the new words (%r)" % bad)
+    ok(not errs, "W49 page errors: %s" % errs[:3])
 
 
 def w43_score(browser, kw):
@@ -24142,6 +24504,7 @@ def main():
             w47_bar(browser, kw)
             w47_home(browser, kw)
             w47_first(browser, kw)
+            w49_first(browser, kw)
             w42_find(browser, kw)
             w42_app(browser, kw)
             w43_app(browser, kw)
