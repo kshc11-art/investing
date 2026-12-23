@@ -10780,7 +10780,7 @@ def w49_stale(browser, kw):
         n0 = len(st["log"])
         tapif(page, "#frr-pn [data-a='cpgo']")
         line = ended(page)
-        ok(not writes(st, n0) and len(st["log"]) - n0 >= 3 and word in line and "안 보냄" in line and acts(page) == ["cpgo:이어서", "cpkeep:지금대로"],
+        ok(not writes(st, n0) and len(st["log"]) - n0 >= 3 and word in line and "안 보냄 · 지금대로 누른 뒤 다시 복사" in line and acts(page) == ["cpgo:이어서", "cpkeep:지금대로"],
            "W49 stale c) %s changed since: 이어서 reads and sends nothing, and says it (%r, %r)" % (what, writes(st, n0), line))
         n0, a0 = len(st["log"]), len(st["asked"])
         tapif(page, "#frr-pn [data-a='cpkeep']")
@@ -10925,6 +10925,63 @@ def w49_stale(browser, kw):
            "W49 stale c) a record with %s is removed, no box, no write (%r, %r, %r)" % (what, good, acts(page), errs[:2]))
         ctx.close()
 
+    # (review of v0.30.0) where the buttons are: a run started from a block sheet has no box there, the line says 편집 탭
+    # 확인할 것; a Scene 창 that shows the box needs no place. A refused 이어서 of it says what to press and what then
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    rslot(page, 3)
+    page.wait_for_selector("#frr-pn [data-a='rowall'][data-v='1']", state="attached", timeout=5000)
+    st["n"], st["refuse"] = 0, 2
+    page.locator("#frr-pn [data-a='rowall'][data-v='1']").click()
+    line = ended(page)
+    st["refuse"] = None
+    b0 = acts(page)
+    rclose(page)
+    b1 = acts(page, "#frr-todo")
+    ok("1개 보낸 뒤 멈춤" in line and "남은 키 1개: A2 3 Palace OD 켬 · 이어서·지금대로: 편집 탭 확인할 것" in line and b0 == [] and b1 == ["cpgo:이어서", "cpkeep:지금대로"],
+       "W49 stale c) 모든 Scene stopped from a block sheet: the line says where 이어서 and 지금대로 are (%r, %r, %r)" % (line, b0, b1))
+    st["fs"]["props"]["Scene2_2_Mode"] = 0
+    n0 = len(st["log"])
+    tapif(page, "#frr-todo [data-a='cpgo']")
+    line = ended(page)
+    ok(not writes(st, n0) and "A2 3 Palace OD 값이 기기에서 바뀜 (그대로) · 안 보냄 · 지금대로 누른 뒤 다시 맞추기" in line, "W49 stale c) 모든 Scene 이어서 refused: what to press, then what (%r, %r)" % (writes(st, n0), line))
+    tapif(page, "#frr-todo [data-a='cpkeep']")
+    page.wait_for_timeout(200)
+    line = copy31(page, st, 3)
+    ok("남은 키 2개" in line and "이어서 또는 지금대로" in line and "확인할 것" not in line and acts(page) == ["cpgo:이어서", "cpkeep:지금대로"], "W49 stale c) stopped from a Scene 창 that shows the box: the line names the two buttons (%r)" % line)
+    ok(not errs, "W49 stale c) where page errors: %s" % errs[:3])
+    ctx.close()
+    # the FootSwitch not read (the other reads worked): how many keys are left is not known and no number is said; 이어서
+    # waits for a read, 지금대로 works; on the page opened again too
+    offs = lambda page: page.evaluate("() => Array.from(%s.querySelectorAll('#frr-todo [data-cpp] button')).map(b => b.disabled)" % SH)
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    copy31(page, st, 3)
+    st["fail_get"] = r"/FootSwitch$"
+    for what in ("다시 읽기", "the page opened again"):
+        if what == "다시 읽기":
+            rclose(page, "[data-a='reload']")
+        else:
+            page.close()
+            ctx, page, errs2 = opened(st, ctx)
+        page.wait_for_timeout(500)
+        until(page, lambda: not busy(page))
+        t, d = boxt(page, "#frr-todo"), offs(page)
+        q1, p1, s1, r1 = press(page, st)
+        st["answers"] = [False]
+        q2, p2, s2, r2 = press(page, st)
+        seen += [t] + q2
+        ok("남은 키 확인 못 함 · 다시 읽기" in t and "남은 키 15개" not in t and d == [True, False], "W49 stale c) the FootSwitch not read, %s: no number in the box, 이어서 off, 지금대로 on (%r, %r)" % (what, t, d))
+        ok(not q1 and not p1 and r1 == 0 and "멈춘 A3 LEAD → A1 CLEAN 복사 · 남은 키 확인 못 함 · 다시 읽기, 또는 이대로 저장하려면 저장 한 번 더" in s1 and len(q2) == 1 and "멈춘 복사를 이대로 저장: A3 → A1 (남은 키 확인 못 함)" in q2[0] and not p2,
+           "W49 stale c) the FootSwitch not read, %s: 저장 says the same, no number (%r, %r, %r)" % (what, s1[:200], q2, p2))
+    st["fail_get"] = None
+    page.locator("#frr [data-a='reload']").first.click()
+    page.wait_for_timeout(500)
+    t, d = boxt(page, "#frr-todo"), offs(page)
+    ok("남은 키 3개" in t and d == [False, False], "W49 stale c) the FootSwitch read again: three left, 이어서 on (%r, %r)" % (t[:80], d))
+    ok(not errs and not errs2, "W49 stale c) FootSwitch not read page errors: %s" % (errs + errs2)[:3])
+    ctx.close()
+
     # the box on small screens: whole buttons of 44 px above the bottom bar, no sideways scroll
     for size in ((390, 844), (320, 568), (844, 390)):
         st = dev_you()
@@ -10998,6 +11055,44 @@ def w49_stale(browser, kw):
         page.evaluate("() => { delete document.visibilityState; }")
     ok(not errs, "W49 stale d) page errors: %s" % errs[:3])
     ctx.close()
+    # (review of v0.30.0) the network gone on the third key of a 복사: the read after the stop failed, and the line says so
+    # (not 다시 읽음); back, the screen is read by itself and the box counts what is left on the unit
+    st = dev_you()
+    ctx, page, errs = opened(st, retry=True)
+    page.evaluate("""() => { const f = window.fetch.bind(window); let n = 0; window.__net = true; window.fetch = (u, o) => {
+      if (o && o.method === 'PUT' && /FootSwitch$/.test(u) && ++n === 3) window.__net = false;
+      return window.__net ? f(u, o) : Promise.reject(new TypeError('net')); }; }""")
+    line = copy31(page, st, None)
+    h = cn(page)
+    ok("2개 보낸 뒤 멈춤 · 기기 응답 없음 · 다시 읽기 실패 · 남은 키 3개" in line and "다시 읽음" not in line and "이어서·지금대로: 편집 탭 확인할 것" in line and ("연결 안 됨" in h or "다시 연결 중" in h),
+       "W49 stale d) a 복사 cut by the network: the line says the read after it failed (%r, %r)" % (line, h))
+    n0 = len(st["log"])
+    page.evaluate("() => { window.__net = true; }")
+    got = until(page, lambda: "연결됨 " in cn(page), 160)
+    page.wait_for_timeout(200)
+    ok(got and not writes(st, n0) and acts(page) == ["cpgo:이어서", "cpkeep:지금대로"] and "남은 키 3개" in boxt(page), "W49 stale d) back: read by itself, the box is there, nothing written (%r, %r)" % (writes(st, n0), boxt(page)[:80]))
+    ok(not errs, "W49 stale d) 복사 cut page errors: %s" % errs[:3])
+    ctx.close()
+    # the loss noticed by a press first (the read before a value from an old screen got no answer): the same three tries
+    for what in ("+", "a turn"):
+        st = dev_you()
+        ctx, page, errs = opened(st, retry=True)
+        rslot(page, 3)
+        page.wait_for_selector("#frr-pn [data-k='Drive']", timeout=5000)
+        page.evaluate(NET)
+        page.wait_for_timeout(2200)
+        page.evaluate("() => { window.__net = false; }")
+        w, r = tap(page, st, KN["up"], 300) if what == "+" else turn(page, st, 20, 300)
+        h = cn(page)
+        page.wait_for_timeout(1100)
+        k, h2 = len(at(page)), cn(page)
+        page.evaluate("() => { window.__net = true; }")
+        got = until(page, lambda: "연결됨 " in cn(page), 100)
+        page.wait_for_timeout(700)
+        ok(not w and "연결 안 됨" in h and k == 1 and "다시 연결 중 · 1/3" in h2 and got and not writes(st) and od(st)["Drive"] == 0.6 and drive(page) == "60" and not page.locator(KN["up"]).is_disabled(),
+           "W49 stale d) no network at %s on an old sheet: nothing sent, the screen read again by itself, the sheet open and 60 (%r, %r, %d, %r, %r)" % (what, w, h, k, h2, drive(page)))
+        ok(not errs, "W49 stale d) no network at %s page errors: %s" % (what, errs[:3]))
+        ctx.close()
     # 401 and 403 are an answer: never tried again
     for code in (401, 403):
         st = dev_you()

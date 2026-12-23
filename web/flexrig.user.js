@@ -518,7 +518,8 @@
   // stale: reads only, and what waited to go out is dropped before each try (nothing is sent by itself). Never after an
   // answer (401, 403, any other). A press, 리모컨 닫기, a hidden page or any other read ends the tries. The first failure
   // says why (fail), a try keeps '다시 연결 중 · 2/3' (no result: heard does not log it), the last one says why again; the
-  // good read after it says 다시 연결됨 unless another result came since (that one stays). RT: n the try on the way or
+  // good read after it says 다시 연결됨 unless another result came since (that one stays). The read before a value from an
+  // old screen that got no answer (preNo) starts the same tries. RT: n the try on the way or
   // done (0 none), t the timer, lost (a read failed since the last good one). window.__flexrigRemote.retry = false: off
   var RT = { n: 0, t: 0, lost: false }, RT_MS = [1000, 2000, 4000];
   function rtLine() { return '다시 연결 중 · ' + RT.n + '/' + RT_MS.length; }
@@ -1355,7 +1356,7 @@
     for (i = 0; i < l.length; i++) l[i].seen = true;
     // v0.30.0: the run those keys are of, stopped half way, is said in the same press
     if ((p = cpPend())) p.seen = true;
-    return '저장 안 함 · Scene 값 확인 안 됨: ' + hdSay(l) + (p ? ' · 멈춘 ' + p.words + ' · ' + swKeys(cpLeft(p)) : '') + ' · 다시 읽기, 또는 기기 값으로 저장하려면 저장 한 번 더';
+    return '저장 안 함 · Scene 값 확인 안 됨: ' + hdSay(l) + (p ? ' · 멈춘 ' + p.words + ' · ' + cpSay(p) : '') + ' · 다시 읽기, 또는 기기 값으로 저장하려면 저장 한 번 더';
   }
   function hdKeep() { var l = hdList(); return (l.length ? ' · 확인 안 된 Scene 값은 기기 값으로 저장: ' + hdSay(l) : '') + cpHeld(); }
 
@@ -1393,6 +1394,11 @@
     for (i = 0; i < l.length; i++) if (!(S.fs === p.fs && p.out[l[i].key])) out.push(l[i]);
     return out;
   }
+  // the keys left with their names, and only how many; the FootSwitch not read (S.fs null): not known, no number is said
+  function cpSay(p) { return S.fs ? swKeys(cpLeft(p)) : '남은 키 확인 못 함'; }
+  function cpNo(p) { return S.fs ? '남은 키 ' + cpLeft(p).length + '개' : '남은 키 확인 못 함'; }
+  // where its two buttons are, for the end of a line: named alone when the open Scene 창 shows the box
+  function cpAt(p) { return S.view && canDo('edit') && cpOf(p, S.view) ? '이어서 또는 지금대로' : '이어서·지금대로: 편집 탭 확인할 것'; }
   // it is about Scene n: a key of it is in the run, or it is the source of the copy
   function cpOf(p, n) {
     var i;
@@ -1405,11 +1411,11 @@
     var p = cpPend();
     if (!p || p.seen) return '';
     p.seen = true;
-    return '저장 안 함 · 멈춘 ' + p.words + ' · 남은 키 ' + cpLeft(p).length + '개 · 이대로 저장하려면 저장 한 번 더 · 이어서·지금대로: 편집 탭 확인할 것';
+    return '저장 안 함 · 멈춘 ' + p.words + ' · ' + cpNo(p) + (S.fs ? ' · ' : ' · 다시 읽기, 또는 ') + '이대로 저장하려면 저장 한 번 더 · 이어서·지금대로: 편집 탭 확인할 것';
   }
   function cpHeld() {
     var p = cpPend();
-    return p ? ' · 멈춘 ' + (p.copy ? '복사를' : '켬·끔 맞추기를') + ' 이대로 저장: ' + p.abs + ' (남은 키 ' + cpLeft(p).length + '개)' : '';
+    return p ? ' · 멈춘 ' + (p.copy ? '복사를' : '켬·끔 맞추기를') + ' 이대로 저장: ' + p.abs + ' (' + cpNo(p) + ')' : '';
   }
   // another run waits while one is half done (the same one again may start: it reads and compares every key itself)
   function cpFirst(words) {
@@ -1422,10 +1428,11 @@
     var p = cpPend(), moved = false, d = S.busy ? ' disabled' : '', i;
     if (!p) return '';
     for (i = 0; i < 14; i++) if (p.sl[i] !== swSl(S.slots[i])) moved = true;
-    // the state of a key stays on the line of its name (a no-break space before it)
-    return '<div class="sec" data-cpp><h3>' + (p.copy ? '복사 멈춤' : '멈춤') + ' <span>' + esc(p.abs) + '</span></h3><p class="hint">' + esc(swKeys(cpLeft(p)).replace(/ ([^ ,]+)(?=,|$)/g, '\u00a0$1')) + '</p>' +
+    // the state of a key stays on the line of its name (a no-break space before it); without a FootSwitch read 이어서 is
+    // off (no data-can: sync leaves it) until one works
+    return '<div class="sec" data-cpp><h3>' + (p.copy ? '복사 멈춤' : '멈춤') + ' <span>' + esc(p.abs) + '</span></h3><p class="hint">' + (S.fs ? esc(swKeys(cpLeft(p)).replace(/ ([^ ,]+)(?=,|$)/g, '\u00a0$1')) : '남은 키 확인 못 함 · 다시 읽기') + '</p>' +
       (moved ? '<p class="hint">칸의 블록이 바뀜 · 이어서는 안 보냄 · 지금대로</p>' : '') + '<div class="slots">' +
-      '<button type="button" data-a="cpgo" data-can="edit"' + d + '>이어서</button><button type="button" data-a="cpkeep" data-can="edit"' + d + '>지금대로</button></div>' +
+      '<button type="button" data-a="cpgo"' + (S.fs ? ' data-can="edit"' + d : ' disabled') + '>이어서</button><button type="button" data-a="cpkeep" data-can="edit"' + d + '>지금대로</button></div>' +
       '<p class="hint">이어서: 남은 키를 보냄 · 지금대로: 이 표시만 지움</p></div>';
   }
 
@@ -2188,9 +2195,10 @@
   // a tap there on the same key takes the value over with its own reads). The key read as the screen had it (near): the
   // value goes out; read different: it does not, and the rig is read (gate): another rig on the unit (its own values, its
   // own model in the slot) is said and read as after any rig change; the same rig: the rows take what was read, the line
-  // says the unit's value and the next press counts from there. No answer: nothing is sent and writing stops, as after a rig read that failed (gate). A
-  // typed number, a choice and the slider carry the whole value: not read first; nor a key whose own value waits, is on
-  // the way or went out less than GATE_MS ago.
+  // says the unit's value and the next press counts from there. No answer: nothing is sent, writing stops as after a
+  // rig read that failed (gate), and the screen is read again by itself (rtNext). A typed number, a choice and the slider
+  // carry the whole value: not read first; nor a key whose own value waits, is on the way or went out less than GATE_MS
+  // ago.
   // PRE: the read on the way { s, ld, rig, was: { key: the value on the screen before the press }, typ: the block's model
   // then, v: the values the sheet showed (S.cur.v) } or null; an entry waits for the read it names (o.pre)
   var PRE = null;
@@ -2246,7 +2254,11 @@
       preDrop(p, k, S.cur && S.cur.v === p.v ? p.was[k] : undefined);
     }
     if (PRE === p) PRE = null;
-    if (S.shown && e) wrote(e);
+    if (!S.shown || !e) return;
+    wrote(e);
+    // no answer: the screen is read again by itself, as after a read of it that got none (rtNext); once, when the reads
+    // of two blocks got none
+    if (e.status === 0 && S.stale && !RT.t && !RT.n) rtNext(e);
   }
   // the value of key k held for the read p is not sent; its row shows v (undefined: left as it is), a finger still on its
   // dial sends nothing more
@@ -2436,8 +2448,8 @@
       CP.pend = p;
     }
     // the words for the end of a stop's line, when it is said: the keys left as the screen has them then ('' when a read
-    // since shows nothing half done, or another rig)
-    function rest() { var p = opt.own ? null : cpPend(); return p && (p === opt.go || p.words === words) ? ' · ' + swKeys(cpLeft(p)) + ' · 이어서 또는 지금대로' : ''; }
+    // since shows nothing half done, or another rig) and where 이어서 and 지금대로 are
+    function rest() { var p = opt.own ? null : cpPend(); return p && (p === opt.go || p.words === words) ? ' · ' + cpSay(p) + ' · ' + cpAt(p) : ''; }
     function stop(e) {
       var pre = words + ': ' + (sent ? sent + '개 보낸 뒤 멈춤' : '보내기 전에 멈춤'), tail, l = [], i, n = sent + (put && e && e.status === 0 ? 1 : 0);
       S.wf++;
@@ -2457,8 +2469,8 @@
       if (e && e.message === 'closed') { relock(); say(pre + ' · 리모컨을 닫아 멈춤' + tail + rest()); return; }
       // another rig (name or id), or a read of the screen started meanwhile: that read is on the way and says so
       if (e && (e.changed || e.old)) { S.lp.then(function () { say(pre + (e.old ? ' · 새로 읽은 화면이 있어 멈춤' : '') + tail + rest()); }); return; }
-      load().then(function () {
-        say(pre + ' · ' + (!e ? '' : e.message === 'moved' ? '칸이 바뀜' : e.status === 0 ? '기기 응답 없음' : e.status > 0 ? '기기 응답 오류 ' + e.status : e.lock ? '쓰기 멈춤' : '허용 안 된 키') + ' · 다시 읽음' + tail + rest());
+      load().then(function (ok) {
+        say(pre + ' · ' + (!e ? '' : e.message === 'moved' ? '칸이 바뀜' : e.status === 0 ? '기기 응답 없음' : e.status > 0 ? '기기 응답 오류 ' + e.status : e.lock ? '쓰기 멈춤' : '허용 안 된 키') + (ok ? ' · 다시 읽음' : ' · 다시 읽기 실패') + tail + rest());
       });
     }
   }
@@ -2596,8 +2608,9 @@
   // v0.30.0 이어서 on a stopped 복사 or 모든 Scene run: the keys left, from the read sceneBatch makes; what the run was
   // about changed since: nothing is sent and the run stays kept
   function cpRest() {
-    var p = cpPend(), t = ' · 안 보냄 · 지금대로 뒤에 새로';
+    var p = cpPend(), t;
     if (!p || S.busy || !canWrite()) return;
+    t = ' · 안 보냄 · 지금대로 누른 뒤 ' + (p.copy ? '다시 복사' : '다시 맞추기');
     sceneBatch(p.words + ' · 이어서', function (fs, c) {
       var out = [], i, it, x, why;
       if (CP.pend !== p) return { no: '멈춘 것이 없음' };
