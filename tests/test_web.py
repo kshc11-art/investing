@@ -7199,7 +7199,7 @@ def w38_write(browser, kw):
     ok("기기에 남기려면 저장" in page.inner_text("#frr-st"), "W38 the unsaved scene change is remembered across a reload")
     page.once("dialog", lambda d: d.accept())
     page.click("#frr [data-a='save']")
-    page.wait_for_function("() => /저장함/.test(document.getElementById('__flexrig_remote').shadowRoot.querySelector('#frr-st').textContent)", timeout=8000)
+    page.wait_for_function("() => /저장 보냄 · 기기 응답 정상/.test(document.getElementById('__flexrig_remote').shadowRoot.querySelector('#frr-st').textContent)", timeout=8000)
     ok("기기에 남기려면 저장" not in page.inner_text("#frr-st"), "W38 a save clears it")
 
     # the slot changed on the device since the table was drawn: nothing is written, the table is read again
@@ -10213,7 +10213,7 @@ def w42_hold(browser, kw):
        "W42 hold d) 이어서 again: the key left goes out, 30 of 30, the box gone, A1 and A3 swapped (%r %r)" % (line, b3))
     st["answers"] = [True]
     q, p, s = press(page, st)
-    ok(len(q) == 1 and "멈춘" not in q[0] and p == ["saveRig"] and "저장함" in s,
+    ok(len(q) == 1 and "멈춘" not in q[0] and p == ["saveRig"] and "저장 보냄 · 기기 응답 정상" in s,
        "W42 hold d) 저장 then asks as usual and saves once (%r %r %r)" % (q, p, s[:60]))
     ok(not errs, "W42 hold d) page errors: %s" % errs[:3])
     ctx.close()
@@ -10275,7 +10275,7 @@ def w42_hold(browser, kw):
     q2, p2, s2 = press(page, st)
     ok("3개 가운데 2개 맞음" in line and not q1 and not p1 and r1 == 0 and "저장 안 함 · Scene 값 확인 안 됨: A1 8 Graphic EQ 켬 보냄, 읽음 끔" in s1,
        "W42 hold g) 모든 Scene 8 Graphic EQ 켬, A1 not taken: 2 of 3, the first 저장 stops (%r %r %r)" % (line, q1, s1))
-    ok(len(q2) == 1 and "확인 안 된 Scene 값은 기기 값으로 저장: A1 8 Graphic EQ 켬 보냄, 읽음 끔" in q2[0] and p2 == ["saveRig"] and "저장함" in s2,
+    ok(len(q2) == 1 and "확인 안 된 Scene 값은 기기 값으로 저장: A1 8 Graphic EQ 켬 보냄, 읽음 끔" in q2[0] and p2 == ["saveRig"] and "저장 보냄 · 기기 응답 정상" in s2,
        "W42 hold g) the next 저장 asks with the key named and saves once on yes (%r %r %r)" % (q2, p2, s2[:40]))
     ok(not errs, "W42 hold g) page errors: %s" % errs[:3])
     ctx.close()
@@ -10578,7 +10578,7 @@ def w43_swap(browser, kw):
     rscene(page, 1)
     page.wait_for_timeout(250)
     b, w = boxed(page), swaps(page)
-    ok(not q1 and not p1 and "멈춘 자리 바꾸기" in s1 and len(q2) == 1 and "멈춘 자리 바꾸기를 이대로 저장" in q2[0] and p2 == ["saveRig"] and "저장함" in s2,
+    ok(not q1 and not p1 and "멈춘 자리 바꾸기" in s1 and len(q2) == 1 and "멈춘 자리 바꾸기를 이대로 저장" in q2[0] and p2 == ["saveRig"] and "저장 보냄 · 기기 응답 정상" in s2,
        "W43 swap f) the first 저장 stops, the next asks with the swap named and saves once (%r %r %r %r)" % (q1, p1, q2, s2[:60]))
     ok(b == [] and sorted(w) == ["2", "3"] and not dev_writes(st)[n0:] and not errs,
        "W43 swap f) after the save the device confirmed: no box, no 처음대로, both plain swaps offered, nothing sent (%r %r %r)" % (b, w, dev_writes(st)[n0:]))
@@ -11982,6 +11982,14 @@ def w49_truth(browser, kw):
     rem_until(page, lambda: "연결됨" in head(page), 120)
     ms = lambda x: re.sub(r"\d+ms", "ms", x)  # the time of the last request
     ok(ms(head(page)) == ms(b), "W49 h) the header's own line comes back (%r, %r)" % (b, head(page)))
+    # a result that comes in front of those words (say): under 방금 alone, and the header's own line comes back all the same
+    tap(page, "#frr-pl-nav [data-a='rignav']:not([disabled])")
+    page.wait_for_timeout(150)
+    page.evaluate("() => { const e = %s.getElementById('frr-st'); e.textContent = '기기 값 다름 · ' + e.textContent; }" % SH)
+    page.wait_for_timeout(150)
+    r = last(page)
+    rem_until(page, lambda: "연결됨" in head(page), 120)
+    ok(r == "방금 기기 값 다름" and ms(head(page)) == ms(b), "W49 h) a result meanwhile: under 방금, and the header's own line comes back (%r, %r)" % (r, head(page)))
     ok(not errs, "W49 h) page errors: %s" % errs[:3])
     ctx.close()
 
@@ -18546,7 +18554,7 @@ def w43_keep(browser, kw):
        "W43 keep c) 이어서 after the reopen: the key left goes out (1 PUT), 30 of 30, the box and the record gone (%r %r %r)" % (line[:80], fs_puts(st)[k:], rec and rec.get("note")))
     st["answers"] = [True]
     q, p, s = press(page, st)
-    ok(len(q) == 1 and "멈춘" not in q[0] and "이전 접속" not in q[0] and p == ["saveRig"] and "저장함" in s,
+    ok(len(q) == 1 and "멈춘" not in q[0] and "이전 접속" not in q[0] and p == ["saveRig"] and "저장 보냄 · 기기 응답 정상" in s,
        "W43 keep c) 저장 then asks as usual and saves once (%r %r %r)" % (q, p, s[:60]))
     ok(not errs, "W43 keep c) page errors: %s" % errs[:3])
     ctx.close()
@@ -18580,7 +18588,7 @@ def w43_keep(browser, kw):
     b, rec = boxed(page), held(page)
     st["answers"] = [False]
     q, p, s = press(page, st)
-    ok(b == [] and "이전 접속" not in s0 and rec is None and len(q) == 1 and "멈춘" not in q[0] and "이전 접속" not in q[0] and not p,
+    ok(b == [] and "이전 접속에서" not in s0 and rec is None and len(q) == 1 and "멈춘" not in q[0] and "이전 접속" not in q[0] and not p,
        "W43 keep e) every key back at its value from before: no box, no words, the record gone, 저장 asks as usual (%r %r %r %r)" % (b, s0[:80], rec and rec.get("rig"), q))
     ok(not errs, "W43 keep e) page errors: %s" % errs[:3])
     ctx.close()
@@ -18617,7 +18625,7 @@ def w43_keep(browser, kw):
     s0 = said(page)
     sheet1(page)
     b, rec = boxed(page), held(page)
-    ok(bent and b == [] and "이전 접속" not in s0 and rec is None and len(dev_writes(st)) == w0,
+    ok(bent and b == [] and "이전 접속에서" not in s0 and rec is None and len(dev_writes(st)) == w0,
        "W43 keep g) a record with a key outside the scene keys: not taken, removed, nothing sent (%r %r %r)" % (bent, b, rec and rec.get("rig")))
     ok(not errs, "W43 keep g) page errors: %s" % errs[:3])
     ctx.close()
