@@ -270,13 +270,15 @@ main>h3{margin:28px 0 12px}
 
 .rigact{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 14px}.rigact .pri{grid-column:1/-1;min-height:48px}
 .secs{list-style:none;margin:0;padding:0}
-.secs li{position:relative;display:grid;grid-template-columns:30px 1fr auto;gap:2px 10px;align-items:start;padding:12px 0}
+.sec-h h3{flex:1 1 auto}.sec-h .btn[aria-pressed=true]{background:var(--sel);color:var(--sel-ink)}
+.secs li{position:relative;display:grid;grid-template-columns:30px 1fr;gap:2px 10px;align-items:start;padding:12px 0}
 .secs li+li::before{content:"";position:absolute;left:40px;right:0;top:0;height:1px;background:var(--line)}
 .secs .i{font:700 18px/1.2 var(--cond);color:var(--mut2)}
 .secs .nm{font-weight:700}
 .secs .act{display:block;font-size:14px;color:var(--ink2);font-weight:700}
 .secs .ch{font:700 17px/1.3 var(--cond);letter-spacing:.02em;color:var(--amber-ink)}
 .secs .pl{font-size:14px;color:var(--mut)}
+.secs.on li{grid-template-columns:30px 1fr auto}
 .secs .ed{grid-row:1 / span 3;grid-column:3;padding:4px 8px;background:none;color:var(--sel)}
 details.src{margin:-2px 0 6px}
 .eyebrow{display:block;margin-bottom:4px;font:700 14px/1 var(--cond);letter-spacing:.08em;color:var(--sel)}
@@ -987,7 +989,7 @@ details.snd>summary::after{margin-left:4px}
 .snd-ol li::before{content:counter(s);position:absolute;left:0;top:6px;width:24px;height:24px;border-radius:50%;background:var(--panel2);display:grid;place-items:center;font:700 13px/1 var(--cond);color:var(--sel)}
 .snd-ol .stp{display:block;margin-top:2px;font-size:14px;color:var(--mut)}/* v0.30.0 a check's step: what to see or write down */
 .lvlres:not([hidden]){display:grid;gap:12px}.lvlres p{margin:0}.lvlres p+p{margin-top:2px}
-.lvlt td:nth-child(2),.lvlt td:last-child{white-space:nowrap}.lvlt input{width:90px;min-height:44px}
+.lvlt td:nth-child(2),.lvlt td:last-child{white-space:nowrap}.lvlt input{width:90px;min-height:44px;padding:6px 8px;border:0;border-radius:var(--r);background:var(--panel2)}
 @media(max-width:359px){.lvlt th+th,.lvlt td+td{padding-left:4px;padding-right:4px}.lvlt input{width:72px}}
 .snd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0}
 .snd-chips span{padding:6px 10px;border-radius:999px;background:var(--panel2);font-size:14px;line-height:1.3}

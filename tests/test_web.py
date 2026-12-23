@@ -23107,6 +23107,213 @@ def w50_words(browser, kw):
     ctx.close()
 
 
+def w50_rig(browser, kw):
+    """v0.31.0 (plan v0.31.0 section 4, T4~T9) the Rig pages with less to read. T4 a sub tab leaves its strip at the top of
+    what is seen (under the header where that stays: today it scrolls away) T5 the closed summary line without the red 기기 확인 필요 of all ten Rigs, the fold without the file and the rule
+    number T6 the list: artist and tempo, a mark only where the static check warns, no Wi-Fi row; the setlist's tuning in one
+    line T7 고치기 behind one switch, a source all rows share said once in 출처 T8 no source id, rule number, file path or
+    version of this project's files on a closed screen T9 the volume table's boxes like every other field, one bracket level.
+    RED at 26a8e39: 43 ids, 1 path and 31 versions on the closed screens, 13 고치기 and 13 times one source on LEMON 구간, the
+    strip at y 330 after a sub tab, 10 marks in the list, square grey boxes and '(0~100 눈금 (단위 미확인))'."""
+    KW = dict(kw, viewport={"width": 390, "height": 844})
+    ctx = browser.new_context(**KW)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    ids = sorted(rigs())
+
+    # ---------------------------------------------------------------- T8 the display function, every cite of data/ and rigs/
+    CITE = re.compile(r"\[(?:공식|추론|실험값|커뮤니티|사용자|리뷰|언론|제3자|판매처|백과|출판 악보|음원 서비스|확인불가|실기확인|검색 요약|응용|미확인|개념|측정|분리|원곡)[^\]<\n]{0,90}\]")
+    found = set()
+
+    def walk(o):
+        if isinstance(o, str):
+            found.update(CITE.findall(o))
+        elif isinstance(o, (list, dict)):
+            for x in (o.values() if isinstance(o, dict) else o):
+                walk(x)
+    for f in sorted(glob.glob(os.path.join(ROOT, "data", "*.json")) + glob.glob(os.path.join(ROOT, "rigs", "*.json"))):
+        walk(json.load(open(f, encoding="utf-8")))
+    # what each reads as; a cite of the data that is not in this list reads as it is written
+    WANT = {}
+    for n in ("4.1.2", "4.1.3", "4.1.4", "4.13", "4.15.1", "4.18", "4.19.1", "4.19.5", "4.19.9", "4.21", "4.22", "4.3.1", "4.3.2", "4.3.2 권장 배치", "4.3.3", "4.3.4", "4.4.1", "4.4.1·4.4.2",
+              "4.4.2", "4.4.2, 판단 추론", "4.4.3", "4.5.1", "4.5.1~4.5.4", "4.5.3", "4.6.1", "4.6.2", "4.6.3", "4.6.3·4.13"):
+        WANT["[공식 S01 %s]" % n] = "[공식 매뉴얼 %s]" % n
+    for x in ("S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S20", "S20 p.5", "S24", "S26", "S67", "S68", "S70", "S71", "S72", "S74", "S01·S02", "S01·S02·S68", "S01·S04", "S01·S05", "S01·S20",
+              "S01·S70", "S01·S71", "S01·S72", "S01·S74", "S06·S05", "S71·S06"):
+        WANT["[공식 %s]" % x] = "[공식]"
+    WANT.update({
+        "[공식 S01 4.19.4·S02]": "[공식 매뉴얼 4.19.4]", "[공식 S01 4.21·S05]": "[공식 매뉴얼 4.21]", "[공식 S01 4.4.2·S03]": "[공식 매뉴얼 4.4.2]", "[공식 S05·S01 4.21]": "[공식 매뉴얼 4.21]",
+        "[공식 S01, S04 4.1.0]": "[공식 펌웨어 4.1.0]", "[공식 S03, 10 문서 3.3]": "[공식, 10 문서 3.3]", "[공식 S03, 키 대응 추론]": "[공식, 키 대응 추론]", "[공식 S03·커뮤니티 S12]": "[공식·커뮤니티]",
+        "[공식 S07·추론]": "[공식·추론]", "[공식, 구형 기종 문서 S74]": "[공식, 구형 기종 문서]", "[공식, 타 기종 S74]": "[공식, 타 기종]", "[리뷰 S77]": "[리뷰]", "[리뷰 S77·공식 S03]": "[리뷰·공식]",
+        "[분리 음원 측정, v0.21.1]": "[분리 음원 측정]", "[분리 음원 측정, v0.21.6]": "[분리 음원 측정]", "[사용자 S79]": "[사용자]", "[사용자 S79·S80]": "[사용자]", "[사용자 S79·리뷰 S77]": "[사용자·리뷰]",
+        "[사용자 S80]": "[사용자]", "[사용자 S80·리뷰 S77]": "[사용자·리뷰]", "[사용자 채보 v0.1.9]": "[사용자 채보]", "[사용자·판매처 S65]": "[사용자·판매처]",
+        "[사용자 Songsterr 화면 6트랙 + 원곡 음원 대조, 두 기타 탭 v0.3.6]": "[사용자 Songsterr 화면 6트랙 + 원곡 음원 비교, 두 기타 탭]",
+        "[언론 H-S15]": "[언론]", "[언론 H-S15·H-S28]": "[언론]", "[언론 H-S16]": "[언론]", "[언론 S54]": "[언론]", "[원곡 음원, v0.21.0]": "[원곡 음원]", "[원곡 음원, v0.21.1]": "[원곡 음원]",
+        "[추론, L15]": "[추론]", "[추론, S01 4.3.3]": "[추론, 매뉴얼 4.3.3]", "[추론, 커뮤니티 S12]": "[추론, 커뮤니티]", "[커뮤니티 S12]": "[커뮤니티]", "[커뮤니티 S166]": "[커뮤니티]", "[커뮤니티 S24]": "[커뮤니티]"})
+    # round them, texts outside a cite; with a Rig's own texts (True) the versions of this project go too
+    LINES = [("Scene에 On/Off 명시 (R2)", False, "Scene에 On/Off 명시"), ("공연에서 연속 입력 금지 (R7, H-06)", False, "공연에서 연속 입력 금지 (H-06)"), ("명시 (15 문서 R2)", False, "명시 (15 문서)"),
+             ("O/X 명시 (규칙 R2), 수동 블록만", False, "O/X 명시, 수동 블록만"), ("기본값 (S05 4.0.0)", False, "기본값 (펌웨어 4.0.0)"), ("공식 S01 4.6.3", False, "공식 매뉴얼 4.6.3"),
+             ("펌웨어 v5.2.0 · S1 Drive · R121 · FS2 · E01 · H-05", True, "펌웨어 v5.2.0 · S1 Drive · R121 · FS2 · E01 · H-05"), ("v0.25.2: 멈춘 자리", False, "v0.25.2: 멈춘 자리"),
+             ("Eb 반음 내림 (탭 v0.3.6 기준)", True, "Eb 반음 내림 (탭 기준)"), ("리드 (두 기타 탭 v0.3.6: 고음)", True, "리드 (두 기타 탭: 고음)"), ("곡 전체 (v0.21.6): 간주", True, "곡 전체: 간주"),
+             ("v0.21.5: 원곡 배음", True, "원곡 배음"), ("탭 v0.3.6의 프렛", True, "탭의 프렛")]
+    got = page.evaluate("(a) => window.FLEXAPP.said ? a.map(x => window.FLEXAPP.said(x[0], x[1])) : null", [[c, False] for c in sorted(found)] + [[a, v] for a, v, _ in LINES])
+    ok(got is not None, "W50 rig T8 the app has one display function for sources")
+    got = got or [""] * (len(found) + len(LINES))
+    bad = [(c, g, WANT.get(c, c)) for c, g in zip(sorted(found), got) if g != WANT.get(c, c)]
+    ok(len(found) > 100 and not bad, "W50 rig T8 every cite of the data reads as listed (%d of %d: %r)" % (len(bad), len(found), bad[:4]))
+    ok(not [w for w in WANT if w not in found], "W50 rig T8 the list holds only cites of the data (%r)" % [w for w in WANT if w not in found][:4])
+    bad = [(a, g, w) for (a, _, w), g in zip(LINES, got[len(found):]) if g != w]
+    ok(not bad, "W50 rig T8 lines around a cite (%r)" % bad[:3])
+
+    # ---------------------------------------------------------------- T8 the closed screens ($SP/v310/m/ids.cjs as assertions)
+    CLOSED = ("home learn learn--feature learn--tone learn--advanced learn--tut--F01 learn--tut--T03 tone rig rig--LEMON rig--LEMON--blocks rig--LEMON--cue rig--LEMON--pedal rig--LEMON--check rig--YOU--cue send--LEMON "
+              "tab play--LEMON diag diag--checks diag--troubles diag--trouble--P-05 diag--item--H-43 remote remote--daily remote--dup dev dev--tasks ai").split()
+    sr, path, ver, paren = [], [], [], []
+    for r in CLOSED + ["rig--%s--%s" % (x, t) for x in ids for t in ("scene", "blocks", "cue", "pedal", "check")] + ["send--" + x for x in ids] + ["play--" + x for x in ids]:
+        go(page, "#" + r)
+        t = page.locator("#view").inner_text().replace("v0.31.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "")  # the two versions H-43's steps name
+        # S-12 in a cue is a check of this project and a link to it, not a source; the 29 screens of the plan have none either
+        sr += [(r, m) for m in re.findall(r"(?<![A-Za-z0-9-])[SR]%s\d{1,3}(?![0-9A-Za-z])(?! Drive)" % ("-?" if r in CLOSED else ""), t)]
+        path += [(r, m) for m in re.findall(r"[\w/.-]+\.(?:json|md|py)\b", t)]
+        ver += [(r, m) for m in re.findall(r"(?<![\w.])v0\.\d+(?:\.\d+)?", t) if r != "home"]  # home ends with the version of the app itself
+        paren += [(r, re.sub(r"\s+", " ", m)) for m in re.findall(r".{0,24}\)\)", t)]
+    ok(not sr, "W50 rig T8 no source id or rule number on a closed screen (%d: %r)" % (len(sr), sr[:5]))
+    ok(not path, "W50 rig T8 no file path (%d: %r)" % (len(path), path[:3]))
+    ok(not ver, "W50 rig T8 no version of a project file (%d: %r)" % (len(ver), ver[:3]))
+    ok(not paren, "W50 rig T9 one level of brackets (%d: %r)" % (len(paren), paren[:3]))
+    go(page, "#dev")
+    ok("공식 매뉴얼 4." in page.locator("#view").inner_text(), "W50 rig T8 the virtual unit's lines name the manual's section")
+    go(page, "#diag")
+    t = page.locator("#view details", has_text="검증 표시").first.text_content()
+    ok("validate_rigdesign" not in t and t.count("정적 검사") == 2 and "(소리·CPU·메뉴 판정 불가)" in t, "W50 rig T8 검증 표시: 정적 검사 is the label and the badge, the rest its limit (%r)" % t[:260])
+
+    # ---------------------------------------------------------------- T5 the summary line and its fold
+    bad = []
+    for x in ids:
+        go(page, "#rig--" + x)
+        s = page.locator("#view details.riginfo > summary")
+        f = page.locator("#view details.riginfo").text_content()
+        b = page.evaluate("() => Array.from(document.querySelectorAll('#view details.riginfo > .row .badge')).map(e => e.textContent)")
+        if "기기 확인 필요" in s.inner_text() or s.locator(".badge").count() or "BPM" not in s.inner_text() + "BPM" * ("탭 템포" in s.inner_text()) or "시작 " not in s.inner_text():
+            bad.append((x, s.inner_text()))
+        if "Rig 파일" in f or "rigdesign" in f or "(R5)" in f or not ("기기 확인 필요" in b and "기기 지원 미확인" in b and any(w in b for w in ("정적 검사 통과", "정적 검사 경고"))):
+            bad.append((x, f[:120], b))
+    ok(not bad, "W50 rig T5 the closed line: tempo and start Scene; the marks in the fold, no file, no (R5) (%d: %r)" % (len(bad), bad[:2]))
+    go(page, "#rig--LEMON")
+    f = page.locator("#view details.riginfo").text_content()
+    ok("Eb 반음 내림 (탭 기준) · 줄을 못 내리면 LEMON-DT (소리가 신스처럼 변함)" in f, "W50 rig T6 the rest of the setlist's tuning is on the Rig's fold (%r)" % re.findall("튜닝.{0,80}", f)[:1])
+
+    # ---------------------------------------------------------------- T6 the list and the setlist
+    ROWS = """() => Array.from(document.querySelectorAll('#view ul.setlist > li')).filter(l => /^#rig--/.test(l.querySelector('a').getAttribute('href'))).map(l => ({ id: l.querySelector('a').getAttribute('href').slice(6),
+        who: Array.from(l.querySelectorAll('.who')).map(e => e.innerText), mark: Array.from(l.querySelectorAll('.badge')).map(e => e.textContent), h: Math.round(l.getBoundingClientRect().height) }))"""
+    go(page, "#rig")
+    a = page.evaluate(ROWS)
+    ok(len(a) == 10 and [r["id"] for r in a if r["mark"]] == ["YOU", "MASTER-D", "CORE-ALT-LITE", "CORE-ALT-LITE-6"] and all(r["mark"] == ["검사 경고"] for r in a if r["mark"]),
+       "W50 rig T6 a mark only on the four Rigs with a warning (%r)" % [(r["id"], r["mark"]) for r in a if r["mark"]])
+    w = {r["id"]: r["who"] for r in a}
+    ok(w.get("LEMON") == ["米津玄師 · 87 BPM 고정"] and w.get("YOU") == ["Lacuna · 110 BPM 고정"] and w.get("CORE-ALT-LITE") == ["범용 경량 (Alternative Rock) · 탭 템포"], "W50 rig T6 one line under the title: artist and tempo (%r)" % list(w.items())[:3])
+    ok(max(r["h"] for r in a) <= 84, "W50 rig T6 a row is 84 px at most (%r)" % [r["h"] for r in a])
+    ok(page.locator("#view a[href='#remote']").count() == 0 and page.locator("#view a[href='#ai']").count() == 1, "W50 rig T6 no Wi-Fi row (기기 tab has it)")
+    warn = page.evaluate("() => FLEX.rigs.filter(r => r.validation.summary.verdict !== 'STATIC PASS').map(r => r.id)")
+    ok(warn == [r["id"] for r in a if r["mark"]], "W50 rig T6 no warning of the check is hidden (%r)" % warn)
+    go(page, "#tab")
+    a = page.evaluate("""() => Array.from(document.querySelectorAll('#view .setlist .tuning')).map(e => [e.textContent, e.classList.contains('std'), Math.round(e.getBoundingClientRect().height), Math.round(e.closest('li').getBoundingClientRect().height)])""")
+    ok([x[:2] for x in a] == [["Eb 반음 내림", False], ["표준", True], ["표준", True], ["표준", True], ["Drop D", False]], "W50 rig T6 the setlist's tuning (%r)" % a)
+    ok(all(x[2] <= 22 and x[3] <= 90 for x in a), "W50 rig T6 the setlist's tuning is one line (%r)" % a)
+    full = page.evaluate("() => FLEX.setlist.map(x => x.tuning.replace(/\\*\\*/g, ''))")
+    ok(len(full) == len(a) and all(f.startswith(x[0]) for f, x in zip(full, a)), "W50 rig T6 the short tuning is the start of the setlist's own (%r)" % full)
+
+    # ---------------------------------------------------------------- T7 구간: one switch, a shared source once
+    COUNT = {"LEMON": 0, "LEMON-DT": 0, "YOU": 2, "ANNIE": 0, "ASSASSIN": 3, "HYSTERIA": 0, "MOTP": 6, "MASTER-D": 0, "CORE-ALT-LITE": 0, "CORE-ALT-LITE-6": 0}
+    SEC = """() => { const v = document.getElementById('view'), c = v.querySelector('.secs').closest('.card'), f = c.querySelector('details.src'), sw = c.querySelector('[data-seced]');
+        return { ed: Array.from(c.querySelectorAll('[data-secedit]')).filter(e => e.getClientRects().length).length, n: c.querySelectorAll('.secs > li').length, cite: Array.from(c.querySelectorAll('.secs .cite')).map(e => e.textContent),
+          fold: f ? (f.querySelector('p') || {}).textContent : null, open: f ? f.open : null, top: Math.round(c.getBoundingClientRect().top + scrollY), sw: sw ? [sw.textContent.trim(), sw.getAttribute('aria-pressed'), Math.round(sw.getBoundingClientRect().bottom + scrollY), Math.round(sw.getBoundingClientRect().height)] : null }; }"""
+    seen = {}
+    for x in ids:
+        go(page, "#rig--%s--cue" % x)
+        seen[x] = page.evaluate(SEC)
+    ok({x: len(seen[x]["cite"]) for x in ids} == COUNT, "W50 rig T7 the rows that still say their source (%r)" % {x: len(seen[x]["cite"]) for x in ids})
+    ok(seen["LEMON"]["fold"] == "구간별 [사용자 Songsterr 화면 6트랙 + 원곡 음원 비교, 두 기타 탭]" and seen["YOU"]["fold"] == "구간별 [사용자 채보]" and seen["ANNIE"]["fold"] == "구간별 [분리 음원 측정]",
+       "W50 rig T7 the shared source is the first line of 출처 (%r, %r)" % (seen["LEMON"]["fold"], seen["YOU"]["fold"]))
+    ok(set(seen["YOU"]["cite"]) == {"[사용자 채보] + [분리 음원 측정]"} and set(seen["MOTP"]["cite"]) == {"[추론]"} and not any((seen[x]["fold"] or "").startswith("구간별 [") for x in ("MOTP", "ASSASSIN", "HYSTERIA")),
+       "W50 rig T7 a row whose source differs keeps it, a one-word grade stays on the row (%r)" % seen["YOU"]["cite"])
+    ok(all(v["ed"] == 0 and v["sw"] and v["sw"][:2] == ["고치기", "false"] for v in seen.values()), "W50 rig T7 no 고치기 on a row until the switch is on (%r)" % {x: (v["ed"], v["sw"]) for x, v in seen.items() if v["ed"] or not v["sw"]})
+    for size in ({"width": 390, "height": 844}, {"width": 320, "height": 568}):
+        page.set_viewport_size(size)
+        go(page, "#rig--LEMON--cue")
+        s = page.evaluate(SEC)
+        ok(s["sw"] and s["sw"][2] - s["top"] <= 70 and s["sw"][3] >= 44, "W50 rig T7 %d: the switch is in the head row of its card (%r, card at %d)" % (size["width"], s["sw"], s["top"]))
+        h0 = page.evaluate("() => document.documentElement.scrollHeight")
+        if s["sw"]:
+            page.locator("#view [data-seced]").tap()
+            page.wait_for_timeout(80)
+        s2 = page.evaluate(SEC)
+        ok(s2["ed"] == s2["n"] == 13 and s2["sw"] and s2["sw"][1] == "true", "W50 rig T7 %d: on, each of the 13 rows has its 고치기 (%r)" % (size["width"], s2))
+        ok(page.evaluate("() => document.activeElement.hasAttribute('data-seced')"), "W50 rig T7 %d: the switch keeps the focus" % size["width"])
+        opened = 0
+        for i in range(13):
+            b = page.locator("#view [data-secedit='%d']" % i)
+            if not b.count():
+                break
+            b.tap()
+            page.wait_for_timeout(40)
+            opened += page.locator("#sheet h2, #sheet h3, .sheet h2, .sheet h3").filter(has_text="%d번 구간 고치기" % (i + 1)).count() and 1
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(40)
+        ok(opened == 13, "W50 rig T7 %d: each opens its own sheet (%d)" % (size["width"], opened))
+        go(page, "#rig--LEMON--pedal")
+        go(page, "#rig--LEMON--cue")
+        s = page.evaluate(SEC)
+        ok(s["ed"] == 0 and s["sw"] and s["sw"][1] == "false", "W50 rig T7 %d: off again after leaving (%r)" % (size["width"], s["sw"]))
+        ok(page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), "W50 rig T7 %d: no sideways scroll" % size["width"])
+        print("  W50 rig LEMON 구간 at %d: %d px, 고치기 off" % (size["width"], h0))
+
+    # ---------------------------------------------------------------- T4 a sub tab keeps its strip in sight
+    TAB = """() => { const s = document.querySelector('#view .seg[aria-label="Rig 화면"]'), b = s.querySelector('[aria-pressed=true]'), h = document.querySelector('.hdr').getBoundingClientRect(), r = s.getBoundingClientRect(), q = b.getBoundingClientRect();
+        return { top: Math.round(r.top), hdr: Math.round(h.bottom), on: b.textContent, seen: q.top >= h.bottom - 1 && q.bottom <= innerHeight && q.left >= -1 && q.right <= innerWidth + 1, y: Math.round(scrollY) }; }"""
+    for size in ({"width": 390, "height": 844}, {"width": 320, "height": 568}):
+        page.set_viewport_size(size)
+        for x in ("LEMON", "MASTER-D"):
+            go(page, "#rig--" + x)
+            bad = []
+            for name in ("블록", "구간", "페달·음량", "점검", "Scene"):
+                page.evaluate("() => window.scrollTo(0, 700)")
+                page.wait_for_timeout(60)
+                page.locator("#view .seg[aria-label='Rig 화면'] button", has_text=name).dispatch_event("click")
+                page.wait_for_timeout(120)
+                t = page.evaluate(TAB)
+                if not 0 <= t["top"] - max(0, t["hdr"]) <= 10 or not t["seen"] or t["on"] != name:
+                    bad.append(t)
+            ok(not bad, "W50 rig T4 %d %s: the strip is at the top of the screen after a sub tab (%r)" % (size["width"], x, bad[:2]))
+            page.locator("#view .seg[aria-label='Rig 화면'] button", has_text="블록").dispatch_event("click")
+            page.wait_for_timeout(100)
+            go(page, "#rig")
+            go(page, "#rig--%s--cue" % x)
+            ok(page.evaluate("() => window.scrollY") == 0, "W50 rig T4 %d %s: opened from elsewhere it starts at the top" % (size["width"], x))
+    page.set_viewport_size({"width": 390, "height": 844})
+    go(page, "#rig--LEMON--compare")
+    page.wait_for_timeout(200)
+    ok(page.evaluate("() => { const e = document.getElementById('tc'); return !e || Math.abs(e.getBoundingClientRect().top - document.querySelector('.hdr').getBoundingClientRect().bottom) < 40 || scrollY > 0; }"), "W50 rig T4 the routes that jump into a tab still do")
+
+    # ---------------------------------------------------------------- T9 the boxes of 음량 맞추기
+    FIELD = """(q) => { const c = getComputedStyle(document.querySelector(q)); return [c.borderTopLeftRadius, c.backgroundColor, c.borderTopWidth, c.color, c.borderTopStyle]; }"""
+    go(page, "#send--LEMON")
+    go(page, "#diag--env")
+    f = page.evaluate(FIELD, "#view .field select")
+    for w in (390, 320):
+        page.set_viewport_size({"width": w, "height": 844})
+        go(page, "#rig--LEMON--level")
+        page.wait_for_timeout(100)
+        b = page.evaluate(FIELD, "#view [data-lvl]")
+        h = page.evaluate("() => { const i = document.querySelector('#view [data-lvl]'); return [Math.round(i.getBoundingClientRect().height), Math.round(i.closest('tr').getBoundingClientRect().height), document.documentElement.scrollWidth <= innerWidth]; }")
+        ok(b[:2] == f[:2] and b[2] == f[2] and b[3] == f[3], "W50 rig T9 %d: a number box looks like every other field (%r, %r)" % (w, b, f))
+        ok(h[0] >= 44 and h[1] <= 63 and h[2], "W50 rig T9 %d: 44 px or more, the row no taller than it was (%r)" % (w, h))
+    ok(not errs, "W50 rig page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w40_remote(browser, kw):
     """v0.24.1 (plan A2): the manual's way into the remote. Userscripts runs only in the Safari app, so a tap on
     리모컨 열기 from a home-screen icon or another app's window (X at the top left) shows the device's 404 without the
@@ -27040,6 +27247,7 @@ def main():
             # v0.30.0 P4 (음량 맞추기, 기기 확인)
             w49_checks(browser, kw)
             w50_words(browser, kw)
+            w50_rig(browser, kw)
             # v0.28.0 (manual tabs)
             w47_bar(browser, kw)
             w47_home(browser, kw)
