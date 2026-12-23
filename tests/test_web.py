@@ -20710,12 +20710,15 @@ def w39_num(browser, kw):
 def w39_labels(browser, kw):
     """v0.23.1 (GPT review P1-07): buttons that open the virtual Flex Prime say so, so they are not read as the real
     device (the phone remote is the real one)."""
-    ctx = browser.new_context(**kw)
-    page = ctx.new_page()
-    page.goto(URL)
-    page.wait_for_timeout(200)
-    b = page.locator("#view a.btn[href^='#dev']", has_text="기기 열기")
-    ok(b.count() >= 1 and all(t.startswith("가상 기기") for t in b.all_inner_texts()), "W39 home: the virtual device button says 가상 기기 (%r)" % b.all_inner_texts())
+    # v0.31.0: the song card stands on 홈 of a phone with records; without any it is inside the fold 내 장비 · 예시
+    for rec in ({"v": 3, "ui": {"song": "LEMON"}}, None):
+        ctx, page = w50_phone(browser, kw, rec=rec)
+        if rec is None:
+            page.evaluate("() => document.querySelectorAll('#view details').forEach(d => { d.open = true; })")
+        b = page.locator("#view a.btn[href^='#dev']", has_text="기기 열기")
+        ok(b.count() >= 1 and all(t.startswith("가상 기기") for t in b.all_inner_texts()), "W39 home (%s): the virtual device button says 가상 기기 (%r)" % ("records" if rec else "no records", b.all_inner_texts()))
+        if rec is not None:
+            ctx.close()
     src = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
     ok(not re.search(r"[^상] 기기에서 열기|'>기기에서 열기|\+ ' 기기에서 열기", src), "W39 no plain '기기에서 열기' button text is left in the page")
     ctx.close()
