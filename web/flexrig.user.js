@@ -6402,7 +6402,7 @@
   // write went out or the screen was read since the tick began (WT.w counts what req sent that is no GET).
   // What an answer may change (wtGot): the unsaved mark, the Scene now and what the pads and 편집 draw of the FootSwitch
   // (wtKey). The pads keep their bank and boxes, a finger down holds the answer back until 400 ms after it lifted (its
-  // click first). Blocks put in, taken out or turned on the unit are not followed. 편집 is not either: its grid is drawn
+  // click first). Blocks put in, taken out or turned on the unit are not followed (다시 읽기 shows them). 편집 is not either: its grid is drawn
   // again when it opens (tabGo), and the blocks read for the Scene before are read again, as after a call from here
   // WT: on, run (which time it was turned on), tm the beat, at when the next tick is due, gap, ask (a tick on its way), w,
   // w0 and ld0 (as the last beat saw them), dn the pointers down, up when the last lifted, got the answer held back, old
@@ -6414,6 +6414,8 @@
       !linked() || !!RT.t || RT.n > 0 || !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName));
   }
   function wtDown() { for (var k in WT.dn) if (WT.dn.hasOwnProperty(k)) return true; return false; }
+  // no finger down, and the click of the last one is through
+  function wtFree() { return !wtDown() && Date.now() - WT.up >= 400; }
   function wtOk() { return !wtRest() && !wtDown(); }
   function wtMine(k) { return k.run === WT.run && k.w === WT.w && k.ld === S.ld && !wtRest(); }
   function wtBeat() {
@@ -6459,9 +6461,9 @@
     var g = WT.got;
     if (!g) return;
     if (!wtMine(g.k)) { WT.got = null; return; }
-    if (wtDown() || Date.now() - WT.up < 400) return;
+    if (!wtFree()) return;
     WT.got = null;
-    wtGot(g.r, g.fs);
+    wtGot(g.r, g.fs, g.k);
   }
   // the keys scenesOf, modeAt and the Scene 창 read (not the block names: another block in a slot is not followed)
   function wtKey(fs) {
@@ -6469,12 +6471,16 @@
     for (k in fs || {}) if (fs.hasOwnProperty(k) && /^(LastScene|(ModeNew|UserFootSwitchText|SceneNumberOfStates|SceneDoubleSwitch)[1-6]|Scene[1-6]_\d{1,2}_Mode|Scene[1-6]Slot\d{1,2}Preset)$/.test(k)) o.push(k + '=' + JSON.stringify(fs[k]));
     return fs ? o.sort().join() : '';
   }
-  function wtGot(r, fs) {
+  function wtGot(r, fs, g) {
     var c, p, a = root.activeElement, v = a && el.plSc.contains(a) ? '[data-a="' + a.getAttribute('data-a') + '"][data-v="' + a.getAttribute('data-v') + '"]' : '';
-    // the bank of the Scene the new Rig is on comes first, as after a Rig loaded from here ([T6]); the line once it is read
+    // another Rig, as after one loaded from here ([T6]): read SETTLE_MS later, when it is in (a press meanwhile finds it
+    // itself), the bank of its Scene now first; the line once it is read. Not read then (a finger down): the next tick
     if (!sameRig(r, S.rigs)) {
-      S.bank = '';
-      load().then(function (ok) { if (ok) say('기기에서 Rig 바뀜 · 다시 읽음'); });
+      wait(SETTLE_MS).then(function () {
+        if (!wtMine(g) || !wtFree()) return;
+        S.bank = '';
+        load().then(function (ok) { if (ok) say('기기에서 Rig 바뀜 · 다시 읽음'); });
+      });
       return;
     }
     if (!!r.dirty !== !!S.rigs.dirty) { S.rigs = r; status(); }

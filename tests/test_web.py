@@ -11864,15 +11864,37 @@ def w51_watch(browser, kw):
         yield (lambda: cur(page) == ["A3"], 4500)
         n = count(page)
         dev_load(st, "YOU")
-        yield (lambda: "곡 Rig" in tx(page, "#frr-chip"), 4500)
+        got = yield (lambda: "곡 Rig" in tx(page, "#frr-chip"), 6500)
         yield 4000
         l = net(page, n)
-        ok(len([x for x in l if x[1] == FULL]) == 1 and not writes(st), "W51 watch f) another Rig on the unit: one full read, nothing written (%r)" % [x[1].rsplit("/", 1)[-1] for x in l])
+        ok(got and len([x for x in l if x[1] == FULL]) == 1 and not writes(st), "W51 watch f) another Rig on the unit: one full read, nothing written (%r)" % [x[1].rsplit("/", 1)[-1] for x in l])
         ok(tx(page, "#frr-chip") == "곡 Rig · 읽기만" and tx(page, "#frr-rn") == "YOU" and "기기에서 Rig 바뀜 · 다시 읽음" in (tx(page, "#frr-last") or ""),
            "W51 watch f) its name, the chip and the line (%r %r)" % (tx(page, "#frr-chip"), tx(page, "#frr-last")))
         ok(cur(page) == ["B2"], "W51 watch f) the bank of the Scene the new Rig is on, as after a Rig loaded from here (%r)" % [p[0] for p in pads(page)])
         rtab(page, "dev", None)
         ok(js(page, "return Array.from(R.querySelectorAll('#frr-dlg li')).map(e => e.textContent.slice(5));") == ["기기에서 Rig 바뀜 · 다시 읽음"], "W51 watch f) 기록 says it once (%r)" % tx(page, "#frr-dlg"))
+
+    def coming():
+        # the unit names the new Rig 0.6 s before its blocks and Scenes are in: read once it is in, not half of each
+        o = dev_you("LEMON", scenes={1: "INTRO", 2: "SOLO"}, last=1)
+        o["chain"] = [1, 4, 5, 8, 10] + [0] * 9
+        o["objs"] = {}
+        for i in range(1, 15):
+            dev_make(o, i)
+        st = dev_rigset(dev_you(last=0), o)
+        page = opened(st)
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        n, r = count(page), st["rigs"]
+        r["loadedName"], r["loadedID"] = "LEMON", r["RigIds"][r["RigNames"].index("LEMON")]
+        yield (lambda: count(page) >= n + 2, 4500)
+        yield 600
+        dev_load(st, "LEMON")
+        yield (lambda: "LEMON" == tx(page, "#frr-rn"), 4000)
+        yield 3600
+        l = [x[1] for x in net(page, n)]
+        ok([p[:3] for p in pads(page)] == [["A1INTRO", None, False], ["A2SOLO지금", "true", False]] and l.count(FULL) == 1,
+           "W51 watch f) a Rig still on its way in: one full read, its own Scenes, the pads on (%r, %d)" % ([p[:3] for p in pads(page)], l.count(FULL)))
 
     def late():
         # a FootSwitch answer 1 s old when a pad is pressed: what the press read back stays
@@ -11909,7 +11931,7 @@ def w51_watch(browser, kw):
         ok(writes(st, m) == [{"SceneActive2": True}] and "A2 DRIVE 부름" in tx(page, "#frr-last") and "안 보냄" not in tx(page, "#frr-last"),
            "W51 watch h) a tick lost while a press waits: the press goes out (%r %r)" % (writes(st, m), tx(page, "#frr-last")))
 
-    together(idle, follow, six, held, rig, late, lost)
+    together(idle, follow, six, held, rig, coming, late, lost)
 
     # ================================================================ g) the pauses
     def pause(name, go, back, st=None, ms=7000, quiet=None, tab=None, view=None):
