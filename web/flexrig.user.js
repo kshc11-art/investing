@@ -198,25 +198,44 @@
   }
   // the line for a rig read that shows another rig than k (the same name with another id says so). v0.30.0: values that
   // went out without a rig read of their own (S.went, below) may have gone into that rig: said first, with what to do
-  function rigMsg(k) {
+  function rigMsg(k, went) {
     var n = S.rigs && S.rigs.loadedName;
-    return wentSay(n || '(이름 없음)') + '기기의 Rig가 바뀜: ' + (n || '(이름 없음)') + (n && n === k.loadedName ? ' (이름 같고 ID 다름)' : '') + ' · 다시 읽음';
+    return (went || wentSay()) + '기기의 Rig가 바뀜: ' + (n || '(이름 없음)') + (n && n === k.loadedName ? ' (이름 같고 ID 다름)' : '') + ' · 다시 읽음';
   }
   // v0.30.0 S.went: the values the device answered that a slider being dragged sent within 2 s of the last rig read
-  // ([{ k, at }], pump), only those from after it; '<rig>에 Sustain 값 3개가 …' for the line that says the rig changed
+  // ([{ k, at, rig }], pump). A rig read sent after them that shows their rig takes them off (wentOff: rigNow, status);
+  // one that shows another rig says them once: '<rig>에 Sustain 값 3개가 …' in front of the line that says the rig
+  // changed. That is when the newest was at most WENT_MS old as that read went out (S.askAt: rigNow; S.gateAt: a read
+  // of the screen). After that the turn of the dial is over and the rig was changed since, as far as the remote can
+  // tell (a finger that lifts on the value already sent makes no rig read): the line says only that it changed
+  var WENT_MS = 5000;
   S.went = [];
-  function wentNow() {
-    for (var i = 0, l = []; i < S.went.length; i++) if (S.went[i].at >= S.gateAt) l.push(S.went[i]);
-    return l;
+  S.askAt = 0;
+  function wentOff(r, t) {
+    var l = S.went, i;
+    if (!l.length || !sameRig(r, l[0].rig)) return;
+    for (S.went = [], i = 0; i < l.length; i++) if (l[i].at >= t) S.went.push(l[i]);
   }
-  function wentSay(rig) {
-    var l = wentNow(), n = {}, ks = [], i;
+  function wentSay() {
+    var l = S.went, n = {}, ks = [], i;
+    S.went = [];
+    if (!l.length || Math.max(S.askAt, S.gateAt) - l[l.length - 1].at > WENT_MS) return '';
     for (i = 0; i < l.length; i++) {
       if (!n.hasOwnProperty(l[i].k)) { n[l[i].k] = 0; ks.push(l[i].k); }
       n[l[i].k]++;
     }
     for (i = 0; i < ks.length; i++) ks[i] += ' 값 ' + n[ks[i]] + '개';
-    return ks.length ? rig + '에 ' + ks.join(', ') + '가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 부르기 · ' : '';
+    return ((S.rigs || {}).loadedName || '(이름 없음)') + '에 ' + ks.join(', ') + '가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 부르기 · ';
+  }
+  // a read of the screen (다시 읽기, the phone awake again) that found the other rig itself: no write waited on it, so no
+  // rigMsg said it. Called by status; the line is put in front once that read has drawn the screen
+  function wentLate() {
+    var k = S.went.length ? S.went[0].rig : null, m;
+    if (!k) return;
+    if (sameRig(S.rigs, k)) return wentOff(S.rigs, S.gateAt);
+    if (!(m = wentSay())) return;
+    m = rigMsg(k, m);
+    Promise.resolve().then(function () { el.st.textContent = m + ' · ' + el.st.textContent.replace(/^다시 읽음 · /, ''); });
   }
   // a write goes out right after a read that shows this rig still loaded: a tap, a model, a chain or scene write and
   // a save read the rig each time; only the values of a slider being dragged go out within 2 s of the last read sent
@@ -253,8 +272,10 @@
   // of the screen started after it was sent (my: the read number then) is newer: this answer or failure is not used,
   // and the write waits for that read and is not sent
   function rigNow(my) {
+    var t0 = S.askAt = Date.now();
     return api.get('/Evil/API/Rigs').then(function (r) {
       if (my !== S.ld) return older();
+      wentOff(r, t0);
       return r;
     }, function (e) {
       if (my !== S.ld) return older();
@@ -536,6 +557,7 @@
     // the device does not mark scene edits as unsaved (S166): the remote remembers them until a save or another rig
     if (S.sdirty && (S.rigs || {}).loadedName !== S.sdirty) S.sdirty = null;
     ldKeep();
+    wentLate();
     based();
     el.st.textContent = msg || S.stBase;
     // GPT's audit harness (ce4) stubs only el.st: the header's nodes are skipped when they are not there
@@ -1188,7 +1210,7 @@
       o.busy = false;
       o.sent = v;
       // v0.30.0 it went out on the last rig read (rigMsg says it when the next one shows another rig)
-      if (at) { S.went = wentNow(); S.went.push({ k: k, at: at }); }
+      if (at && at >= S.gateAt) S.went.push({ k: k, at: at, rig: want });
       // the device took it: a value of this key it did not confirm before is no longer the question
       ucDel(want, s, k);
       // the screen was read again after this value was entered: its row shows that read, so the key is read back once
@@ -2622,7 +2644,7 @@
   // it is read back (path|key: {n, s, k, m, v, o, rig, base, own}: base the value the first tap of this run of taps
   // stepped from, own the values this run sent; a run starts when no entry of the key is waiting), G.msg: a word for
   // scene n's knob ({t, ld}: 범위 끝, 읽은 값 다름, 안 보냄)
-  var G = { rd: {}, fly: {}, bad: {}, want: {}, msg: {} };
+  var G = { rd: {}, fly: {}, bad: {}, want: {}, msg: {}, rest: 0 };
   // a key in dB on a linear curve with a step and a range
   function gainLin(m) {
     var g = +xo(m).grid || 0, L = m && lo(m), H = m && hi(m);
@@ -2754,9 +2776,12 @@
   // in its slot, a serial path, the value not moved on the unit), then it goes out as
   // a block value does: the key's S.q entry, pump (one request per key in flight, the newest wins), gate (a rig read, a
   // TST rig), and the read-back that 저장 waits for; the knob reads the block once more and shows that. v0.30.0 now: the
-  // tap came from the 지금 bar, so it is for the Scene the unit plays (gainMoved)
+  // tap came from the 지금 bar, so it is for the Scene the unit plays (gainMoved). After such a tap was refused and the bar
+  // shows the other Scene, the taps that follow at a tapping pace were meant for the Scene before: dropped, the line
+  // stays, until 1 s after it was said and 0.6 s without a tap (G.rest)
   function gainStep(n, dir, now) {
     var p = gainPick(n), s, k, m, id, w, g, L, H, d0, d, v, o, want, end, run;
+    if (now && Date.now() < G.rest) { G.rest = Math.max(G.rest, Date.now() + 600); return; }
     if (!p || !p.ok || !canWrite() || S.busy) return;
     s = p.s;
     k = p.k;
@@ -2842,9 +2867,11 @@
         // the bar shows that Scene now: a tap again is for its knob, once its block is read (2 s at most); no 다시
         // 누르기 when that Scene has none
         t0 = Date.now();
+        G.rest = t0 + 1000;
         return (function told() {
           p = ld === S.ld ? gainPick(to.n) : null;
           if (p && p.wait && Date.now() - t0 < 2000) { setTimeout(told, 50); return; }
+          G.rest = Date.now() + 1000;
           say('Scene이 ' + to.short + '로 바뀜 · 안 보냄' + (p && p.ok ? ' · 다시 누르기' : ''));
           gainPaint();
         })();

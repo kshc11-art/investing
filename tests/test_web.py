@@ -11429,8 +11429,9 @@ def w49_truth(browser, kw):
     header says 저장 안 한 변경 on a unit that never says dirty c) that mark outlives the page (이전 접속) until a save the
     unit confirmed, another rig or a load d) 저장함 only when the unit went from dirty to saved; dirty false before and after
     with this page's changes: 저장 보냄 · 기기 응답 정상; every other result as before e) a Scene 음량 tap on the 지금 bar
-    after the unit moved to another Scene sends nothing f) a rig loaded while a slider moves: the line says how many
-    values may have gone into it g) the Scene 음량 result h) a tap on 이전 · 다음 Rig says what to do, not under 방금.
+    after the unit moved to another Scene sends nothing, nor do the taps that follow it at a tapping pace f) a rig loaded
+    while a slider moves: the line says how many values may have gone into it, whichever read finds it, and nothing once
+    the dial was turned more than 5 s before g) the Scene 음량 result h) a tap on 이전 · 다음 Rig says what to do, not under 방금.
     GUARD: the requests of every action as at 773a371 (e only drops the PUT)."""
     import urllib.parse as up
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
@@ -11898,6 +11899,7 @@ def w49_truth(browser, kw):
     rem_quiet(page, st)
     ok(last(page) == "방금 Scene이 A1로 바뀜 · 안 보냄 · 다시 누르기" and not [x for x in st["log"][n0:] if x[0] != "GET"], "W49 e) A1 with a knob: 다시 누르기 (%r)" % last(page))
     ok("A1 CLEAN" in bar(page) and "6 Graphic EQ · Gain" in bar(page), "W49 e) ... and A1's knob is there (%r)" % bar(page))
+    page.wait_for_timeout(1100)  # a tap within 1 s of the refusal belongs to the taps before it (below)
     tap(page, GN)
     rem_until(page, lambda: "A1 CLEAN 음량" in last(page), 100)
     rem_quiet(page, st)
@@ -11913,6 +11915,29 @@ def w49_truth(browser, kw):
     rem_quiet(page, st)
     ok([p for m, p, b in rem_short(st["log"][n0:]) if m == "PUT"] == ["Graphic_EQ_2"] and "안 보냄" not in last(page), "W49 e) GUARD the A3 sheet's knob with A1 now: sent as before (%r)" % last(page))
     rclose(page)
+    ok(not errs, "W49 e) page errors: %s" % errs[:3])
+    ctx.close()
+    # taps that follow the refused one at a tapping pace were meant for A3: none of them turns A1's knob
+    n, pace = 5, 400
+    st = knobset(modes=M)
+    c, ctx, page, errs = opened(st)
+    two = lambda: (st["objs"]["Graphic_EQ"]["props"]["Gain"], st["objs"]["Graphic_EQ_2"]["props"]["Gain"])
+    g0 = two()
+    dev_fire(st, 1)
+    n0 = len(st["log"])
+    for i in range(n):
+        page.locator("#frr " + GN).first.dispatch_event("click")
+        page.wait_for_timeout(pace)
+    rem_quiet(page, st, 500)
+    log = rem_short(st["log"][n0:])
+    ok("A1 CLEAN" in bar(page) and not [x for x in log if x[0] != "GET"] and two() == g0 and [p for m, p, b in log].count("FootSwitch") == 1,
+       "W49 e) %d taps %d ms apart after the unit moved to A1: nothing sent, one check (%r, %r, %r)" % (n, pace, log, g0, two()))
+    ok(last(page) == "방금 Scene이 A1로 바뀜 · 안 보냄 · 다시 누르기", "W49 e) ... and the line stays (%r)" % last(page))
+    page.wait_for_timeout(600)
+    tap(page, GN)
+    rem_until(page, lambda: "A1 CLEAN 음량" in last(page), 100)
+    rem_quiet(page, st)
+    ok([p for m, p, b in rem_short(st["log"][n0:]) if m == "PUT"] == ["Graphic_EQ"] and last(page) == "방금 A1 CLEAN 음량 +1.0 → +2.0 dB", "W49 e) ... a tap after a rest turns A1's, once (%r)" % last(page))
     ok(not errs, "W49 e) page errors: %s" % errs[:3])
     ctx.close()
     # no LastScene, and a LastScene of a switch that is no Scene: as before
@@ -11965,6 +11990,131 @@ def w49_truth(browser, kw):
     rem_until(page, lambda: "Rig가 바뀜" in last(page), 100)
     rem_quiet(page, st)
     ok(last(page) == "방금 기기의 Rig가 바뀜: YOU · 다시 읽음", "W49 f) GUARD a tap checked the rig first: only that the rig changed (%r)" % last(page))
+    ok(not errs, "W49 f) page errors: %s" % errs[:3])
+    ctx.close()
+
+    # a dial turned with a finger that lifts on the value already sent: no rig read at the release, so the values after the
+    # first stay in question. How long that lasts, and which read finds the other rig
+    WENT = "YOU에 Sustain 값 %d개가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 부르기 · 기기의 Rig가 바뀜: YOU · 다시 읽음"
+
+    def drag(page, k, moves):
+        d = page.locator("#frr-pn [data-k='%s'] .kd" % k)
+        b = d.bounding_box()
+        x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+        e = {"pointerId": 7, "pointerType": "touch", "isPrimary": True, "button": 0, "buttons": 1, "clientX": x}
+        d.dispatch_event("pointerdown", dict(e, clientY=y))
+        page.wait_for_timeout(200)
+        for m in moves:
+            y -= m
+            d.dispatch_event("pointermove", dict(e, clientY=y))
+            page.wait_for_timeout(120)
+        page.wait_for_timeout(250)
+        d.dispatch_event("pointerup", dict(e, clientY=y, buttons=0))
+        d.dispatch_event("click")
+
+    def later(page, ms):
+        """the page's clock ms on (a pause of the person, without the wait)"""
+        page.evaluate("(ms) => { const n = Date.now; Date.now = () => n.call(Date) + ms; }", ms)
+
+    def wake(page, st):
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        rem_quiet(page, st)
+
+    def turned(tab="play", load=True, ld=False):
+        """Sustain turned on TST-YOU: more than one value, the first with a rig read; then the sheet closed"""
+        st = rigset()
+        c, ctx, page, errs = opened(st)
+        if ld:
+            rtab(page, "rig", None)
+            tap(page, "#frr-t-rig [data-a='ldsw']")
+            rtab(page, "edit", None)
+        sheet(page, st, 1)
+        later(page, 2100)
+        n0 = len(st["log"])
+        drag(page, "Sustain", [6, 6, 6, 6])
+        rem_until(page, lambda: "Sustain" in last(page) and "보내는 중" not in last(page), 60)
+        q = [(m, p) for m, p, b in rem_short(st["log"][n0:])]
+        n = q.count(("PUT", "Gray_Comp")) - 1
+        ok(n >= 1 and q == [("GET", "Rigs")] + [("PUT", "Gray_Comp")] * (n + 1) + [("GET", "Gray_Comp")], "W49 f) GUARD a dial turned: one rig read, the values, the read-back (%r)" % q)
+        rclose(page)
+        rtab(page, tab, None)
+        if load:
+            dev_load(st, "YOU")
+        return st, c, ctx, page, errs, n
+    PAD = "[data-a='plfire'][data-v='1']"
+    st, c, ctx, page, errs, n = turned()
+    later(page, 6000)
+    n0 = len(st["log"])
+    tap(page, PAD)
+    rem_until(page, lambda: "Rig가 바뀜" in last(page), 100)
+    rem_quiet(page, st)
+    ok(last(page) == "방금 기기의 Rig가 바뀜: YOU · 다시 읽음" and not [x for x in st["log"][n0:] if x[0] != "GET"],
+       "W49 f) GUARD a dial turned 6 s before the unit's other rig is found: nothing about its values (%r)" % last(page))
+    ok(not errs, "W49 f) page errors: %s" % errs[:3])
+    ctx.close()
+    st, c, ctx, page, errs, n = turned()
+    tap(page, PAD)
+    rem_until(page, lambda: "Rig가 바뀜" in last(page), 100)
+    rem_quiet(page, st)
+    ok(last(page) == "방금 " + WENT % n, "W49 f) ... found within 5 s: said (%d, %r)" % (n, last(page)))
+    ctx.close()
+    # the read of the screen itself finds the other rig (the phone woke up, 다시 읽기)
+    for name in ("visibilitychange", "다시 읽기"):
+        st = rigset()
+        c, ctx, page, errs = opened(st)
+        sheet(page, st, 1)
+        later(page, 2100)
+        dev_set(page, "Sustain", 500)
+        rem_until(page, lambda: dev_writes(st), 60)
+        page.wait_for_timeout(120)
+        dev_load(st, "YOU")
+        for v in (520, 550, 580):
+            k = len(dev_writes(st))
+            dev_set(page, "Sustain", v)
+            rem_until(page, lambda: len(dev_writes(st)) > k, 60)
+            page.wait_for_timeout(100)
+        n0 = len(st["log"])
+        if name == "visibilitychange":
+            wake(page, st)
+        else:
+            rclose(page)
+            tap(page, "[data-a='reload']")
+            rem_quiet(page, st)
+        w, h, l = last(page), head(page), logs(page)
+        ok(w == "방금 " + WENT % 3 and l[0] == WENT % 3 and "\n".join(l).count("들어갔을 수 있음") == 1, "W49 f) %s finds YOU after three values: said, once (%r, %r)" % (name, w, l))
+        ok(h.startswith("연결됨") and "들어갔을" not in h and not [x for x in st["log"][n0:] if x[0] != "GET"] and [p for m, p, b in rem_short(st["log"][n0:])].count("Rigs") == 1,
+           "W49 f) GUARD ... the header as after any read, one rig read, nothing sent (%r, %r)" % (h, rem_short(st["log"][n0:])))
+        wake(page, st)
+        ok("\n".join(logs(page)).count("들어갔을 수 있음") == 1, "W49 f) ... the next read does not say it again (%r)" % logs(page))
+        ok(not errs, "W49 f) page errors: %s" % errs[:3])
+        ctx.close()
+    st, c, ctx, page, errs, n = turned()
+    later(page, 20000)
+    wake(page, st)
+    ok(page.locator("#frr-rn").inner_text() == "YOU" and "들어갔을" not in last(page), "W49 f) GUARD the phone woke 20 s after the dial: nothing about its values (%r)" % last(page))
+    ctx.close()
+    # a rig read since that showed the same rig settles it, however short ago
+    for name in ("다시 읽기", "+ tap"):
+        st, c, ctx, page, errs, n = turned("edit", False)
+        if name == "+ tap":
+            sheet(page, st, 9)
+            tap(page, "#frr-pn [data-k='Delay'] [data-a='up']")
+            rem_quiet(page, st, 100)
+        else:
+            tap(page, "[data-a='reload']")
+            rem_quiet(page, st, 100)
+        dev_load(st, "YOU")
+        wake(page, st)
+        ok(page.locator("#frr-rn").inner_text() == "YOU" and "들어갔을" not in "\n".join(logs(page)), "W49 f) GUARD a dial, %s on the same rig, then YOU: nothing about values (%r)" % (name, logs(page)))
+        ctx.close()
+    # another rig on purpose, right after the dial: Rig 불러오기 reads the rig first
+    st, c, ctx, page, errs, n = turned("rig", False, True)
+    k = page.evaluate("() => Array.from(%s.querySelectorAll('[data-a=rigrow]')).findIndex(b => b.querySelector('span').textContent === 'LEMON')" % SH)
+    tap(page, "[data-a='rigrow'][data-v='%d']" % k)
+    tap(page, "[data-a='rigload']")
+    rem_until(page, lambda: "불러옴" in last(page), 120)
+    rem_quiet(page, st)
+    ok(last(page) == "방금 LEMON 불러옴" and "들어갔을" not in "\n".join(logs(page)), "W49 f) GUARD a dial, then Rig 불러오기: only 불러옴 (%r)" % logs(page))
     ok(not errs, "W49 f) page errors: %s" % errs[:3])
     ctx.close()
 
