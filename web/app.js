@@ -957,7 +957,7 @@
       (filled(t.expect) ? '<h3 class="sech">끝나면</h3><p>' + linkify(t.expect) + '</p>' : '') +
       (t.values && t.values.length ? '<h3 class="sech">설정값 뜻</h3><div class="card"><dl class="kv">' + t.values.map(function (v) { return '<dt>' + esc(v.name) + '</dt><dd>' + linkify(v.meaning) + (v.minFw ? ' ' + fwBadge(v.minFw) : '') + '</dd>'; }).join('') + '</dl></div>' : '') +
       (t.conflicts && t.conflicts.length ? '<h3 class="sech">주의</h3><ul class="tut-warn">' + t.conflicts.map(function (c) { return '<li>' + linkify(c) + '</li>'; }).join('') + '</ul>' : '') +
-      '<details class="tut-src"><summary>출처 · 실기 확인 항목</summary><p class="small">' + esc(t.sources.join(' · ')) + '<br>실기 항목: ' + (t.hw.length ? t.hw.map(function (h) { return linkify(h); }).join(', ') : '—') + '</p></details>' +
+      '<details class="tut-src"><summary>출처 · 기기 확인 항목</summary><p class="small">' + esc(t.sources.join(' · ')) + '<br>기기 확인: ' + (t.hw.length ? t.hw.map(function (h) { return linkify(h); }).join(', ') : '—') + '</p></details>' +
       '<div class="card tut-end"><div class="row"><button type="button" class="btn' + (r.st === 'done' ? '' : ' pri') + '" data-tut="' + id + '" data-v="done" aria-pressed="' + (r.st === 'done') + '">' + (r.st === 'done' ? '완료됨 ✓' : '이 튜토리얼 완료') + '</button>' +
       '<button type="button" class="btn sm tut-na" data-tut="' + id + '" data-v="skip" aria-pressed="' + (r.st === 'skip') + '">해당 없음</button>' +
       '<button type="button" class="btn sm tut-fail" data-tut="' + id + '" data-v="fail" aria-pressed="' + (r.st === 'fail') + '">안 됨</button></div><div class="field"><label for="tutnote">메모 (기기 화면이 달랐던 점)</label><textarea id="tutnote" data-tutnote="' + id + '">' + esc(r.note || '') + '</textarea></div></div>';
@@ -5868,21 +5868,24 @@
       eqp: ['장비'], sta: ['상태'], eqs: ['장비상태'], day: ['매일'], usr: ['userscripts', '유저스크립트'], stl: ['세트리스트', '셋리스트', 'setlist'],
       // v0.30.0 (master plan P5): 합주 with 음량 or 준비 is the song's level page, Scene with 복사 the remote's copy screen, the text
       // size and page zoom are controls at the end of home
-      reh: ['합주'], pre: ['준비'], cop: ['복사'], siz: ['글자 크기', '글자크기', '글자 크게', '글자 작게', '글씨 크기', '글씨 크게', '큰 글자', '큰 글씨', '확대'] },
+      reh: ['합주'], pre: ['준비'], cop: ['복사'], siz: ['글자 크기', '글자크기', '글자 크게', '글자 작게', '글씨 크기', '글씨 크게', '큰 글자', '큰 글씨', '확대'],
+      // v0.30.0 final review: words of the remote's own screen open its guide (매일 쓰기 explains them)
+      scr: ['확인 전 기능', 'scene 배정', '씬 배정', '다시 부르기', '지금 scene에서만', '지금 씬에서만'] },
     // v0.30.0: a kind written '=k' is the whole query, filler words aside: '업데이트' alone, not '펌웨어 업데이트'
-    one: { upd: ['새 버전', '새버전', '버전 업데이트', '업데이트', 'update'], reh: ['합주'] },
+    // (or the line as typed: '연결 안 됨' is the name of a screen, its filler words with it)
+    one: { ini: ['처음 설정', '처음설정', '초기 설정'], noc: ['연결 안 됨', '연결 안됨', '연결이 안 됨', '연결이 안 돼요'], upd: ['새 버전', '새버전', '버전 업데이트', '업데이트', 'update'], reh: ['합주'] },
     // v0.28.0 (GPT review v0.9.0 U9): each remote row opens its #remote screen (install, connection, swap, 하나 더 opened
     // the top of one long page); P-19 stays second on a connection
     rows: [
       [[['scn', 'vol'], ['ab', 'vol'], ['snd', 'vol'], ['reh', 'vol'], ['reh', 'pre'], ['=reh']], ['음량 맞추기 · 최근 곡 ', 'Scene별 음량 목표 · 내 기록 · 매뉴얼의 설계값', 'level'], '#diag--trouble--P-05'],
       [[['ped', 'vol'], ['ped', 'jmp'], ['reh', 'pre'], ['=reh']], ['페달·음량 · 최근 곡 ', '페달 배정과 범위 · 매뉴얼의 설계값', 'pedal']],
-      [[['dev', 'con', '!hw']], ['리모컨 · 연결 안 됨', '공식 편집기 · Userscripts 허용 · 이름 주소', '#remote--help'], '#diag--trouble--P-19'],
+      [[['dev', 'con', '!hw'], ['=noc']], ['리모컨 · 연결 안 됨', '공식 편집기 · Userscripts 허용 · 이름 주소', '#remote--help'], '#diag--trouble--P-19'],
       [[['ab2', 'swp'], ['scn', 'swp']], ['리모컨 · Scene 자리 바꾸기', 'TST 복사본의 Scene 창 · 자리 바꾸기', '#remote--swap']],
       [[['ab', 'cop', '!cpy'], ['scn', 'cop', '!cpy']], ['리모컨 · Scene 켬·끔 복사', 'TST 복사본의 Scene 창 · 다른 Scene 하나나 모든 Scene에', '#remote--swap']],
       // final review: 'THR Remote 설치' is the amp's app ('thr' is a hardware word)
-      [[['rem', 'ins', '!hw'], ['usr', 'ins']], ['리모컨 · 처음 설정', 'Userscripts 설치 · 허용 · 설치 링크', '#remote--setup']],
+      [[['rem', 'ins', '!hw'], ['usr', 'ins'], ['=ini']], ['리모컨 · 처음 설정', 'Userscripts 설치 · 허용 · 설치 링크', '#remote--setup']],
       [[['blk', 'dup', '!cpy']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 확인 전 기능 스위치를 켠 뒤', '#remote--dup']],
-      [[['rem', 'day', '!hw']], ['리모컨 · 매일 쓰기', '열기 · 리모컨 네 탭 · Scene · 저장', '#remote--daily']],
+      [[['rem', 'day', '!hw'], ['scr']], ['리모컨 · 매일 쓰기', '열기 · 리모컨 네 탭 · Scene · 저장', '#remote--daily']],
       [[['rem', 'upd', '!hw'], ['=upd']], ['리모컨 · 새 버전 받기', 'Userscripts 업데이트 확인', '#remote--update']],
       [[['rem', 'saf', '!hw']], ['리모컨 · 안전', 'TST 복사본 · 쓰는 것 · 한계', '#remote--safety']],
       [[['eqp', 'sta'], ['eqs']], ['기기 · 장비 상태', '펌웨어 · 스위치 설정 · THR-II · 연결 방식', '#diag--env']],
@@ -5920,7 +5923,7 @@
     });
     // v0.30.0: a query that is one of these words and nothing else
     var bare = line.trim().split(' ').filter(function (w) { return w && SFILL.indexOf(w) < 0 && !/^받[는기]$/.test(w); }).map(sStrip).join(' ');
-    Object.keys(SINT.one).forEach(function (k) { if (SINT.one[k].indexOf(bare) >= 0) has['=' + k] = 1; });
+    Object.keys(SINT.one).forEach(function (k) { if (SINT.one[k].indexOf(bare) >= 0 || SINT.one[k].indexOf(line.trim()) >= 0) has['=' + k] = 1; });
     // v0.27.2 (S9): such a title may be followed by a particle ('Map of the Problematique에서', '…의'); a title is read with
     // the query's separators as spaces too, so a title that holds one still meets its own spelling
     function titleIn(ti) {

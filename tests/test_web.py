@@ -22601,11 +22601,20 @@ def w49_checks(browser, kw):
     page.evaluate("() => { const r = JSON.parse(localStorage.getItem('flexrig.v3')); r.tut = {}; DATA_FIRST.forEach(i => { r.tut[i] = { st: 'done', t: '2026-12-22 00:00:00' }; }); localStorage.setItem('flexrig.v3', JSON.stringify(r)); }".replace("DATA_FIRST", json.dumps([t["id"] for t in json.load(open(os.path.join(ROOT, "data", "tutorials.json"), encoding="utf-8"))["tutorials"] if t["cat"] == "first"])))
     page.reload()
     page.wait_for_timeout(200)
-    for h, sel in (("#learn", "#view .cue"), ("#diag--string6", "#view details.card >> text=검증 표시 >> xpath=ancestor::details"), ("#remote", "#view"), ("#remote--daily", "#view"), ("#remote--dup", "#view")):
+    for h, sel in (("#learn", "#view .cue"), ("#diag--string6", "#view details.card >> text=검증 표시 >> xpath=ancestor::details"), ("#remote", "#view"), ("#remote--daily", "#view"), ("#remote--dup", "#view"), ("#learn--tut--F01", "#view")):
         go(page, h)
         page.wait_for_timeout(60)
         v = page.locator(sel).first.text_content() if page.locator(sel).count() else ""
-        ok(v and not re.search("실기 (체크|기록|확인)", v), "W49 one name on %s (%r)" % (h, re.findall(".{0,12}실기 (?:체크|기록|확인).{0,12}", v)[:3] if v else "none"))
+        ok(v and not re.search("실기 (체크|기록|확인|항목)", v), "W49 one name on %s (%r)" % (h, re.findall(".{0,12}실기 (?:체크|기록|확인|항목).{0,12}", v)[:3] if v else "none"))
+    # final review: the words a step quotes are on the remote; H-43 can be done on a design with a block kind twice (nine of
+    # ten have Para EQ twice): the second one goes out first, and the header's mark is explained where the check asks
+    src = open(os.path.join(ROOT, "web", "flexrig.user.js"), encoding="utf-8").read()
+    every = [x for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for i in g["items"] for x in i.get("steps", [])]
+    for w in ("확인 전 기능", "복사본 만들기", "새 이름으로 저장", "API 확인", "보고서 복사", "+ 여기에 넣기", "↓ 뒤 칸", "같은 블록 하나 더", "Rig 불러오기", "다시 읽기", "블록 넣기"):
+        ok(any(w in x for x in every) and w in src, "W49 a step says '%s' and the remote has it (%r, %r)" % (w, any(w in x for x in every), w in src))
+    h43 = next(i for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for i in g["items"] if i["id"] == "H-43")["steps"]
+    k = [i for i, x in enumerate(h43) if "같은 종류 블록이 둘" in x and "빼기" in x]
+    ok(len(k) == 1 and k[0] < min(i for i, x in enumerate(h43) if "+ 여기에 넣기" in x) and any("Discard" in x and "저장 안 한 변경" in x for x in h43), "W49 H-43 names what to prepare and the mark that stays (%r)" % h43[5:8])
     # the build refuses steps it cannot draw (tools/build.py cross_check)
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import build as B
@@ -26191,7 +26200,7 @@ def w49_first(browser, kw):
         ok(len(d) == 1 and d[0][0] is False and re.match(r"개발 기록 \d+( 이상)?$", d[0][1]) and int(re.findall(r"\d+", d[0][1])[0]) == d[0][2] and d[0][3] >= 44, "W49 3c) '%s': one closed group 개발 기록 with its count (%r)" % (q, d))
         ok(len([x for x in r if not x[4]]) <= 60, "W49 3c) '%s': at most 60 rows above the group (%d)" % (q, len([x for x in r if not x[4]])))
     # the screen first where it was first in v0.29.0 (a 문제 with the word somewhere in its text stood before it), and more of them
-    for q, want in (("복원", "기록 내보내기"), ("가져오기", "기록 내보내기"), ("고장", "증상별 문제 해결"), ("노브", "가상 기기"), ("메뉴", "매뉴얼 지도"), ("점검", "기기 확인"), ("병렬", "Tone Lab"), ("목록", "이펙터 사전")):
+    for q, want in (("복원", "기록 내보내기"), ("가져오기", "기록 내보내기"), ("고장", "증상별 문제 해결"), ("노브", "가상 기기"), ("메뉴", "매뉴얼 지도"), ("점검", "기기 확인"), ("처음 설정", "리모컨 · 처음 설정"), ("연결 안 됨", "리모컨 · 연결 안 됨"), ("확인 전 기능", "리모컨 · 매일 쓰기"), ("Scene 배정", "리모컨 · 매일 쓰기"), ("다시 부르기", "리모컨 · 매일 쓰기"), ("지금 Scene에서만 켬", "리모컨 · 매일 쓰기"), ("병렬", "Tone Lab"), ("목록", "이펙터 사전")):
         ok(tops(q) and tops(q)[0][:2] == ["작업", want], "W49 3c) '%s' opens the screen %s first (%r)" % (q, want, tops(q, 3)))
     t = tops("백업", 2)
     ok([x[2] for x in t[:1]] == ["#diag--trouble--P-35"] and [x[1] for x in t[1:]] == ["기록 내보내기"], "W49 3c) '백업': the 문제 named by it, then 기록 내보내기 (%r)" % t)
