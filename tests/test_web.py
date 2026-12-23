@@ -6367,7 +6367,7 @@ def w36_web(browser, kw):
     page.wait_for_timeout(200)
     ok(page.inner_text("#remmsg-short").strip() != "", "W36 the bookmark copy button answers (%r)" % page.inner_text("#remmsg-short"))
     go(page, "#rig")
-    ok(page.locator("#view a[href='#remote']").count() == 1 and "리모컨 안내" in page.inner_text("#view"), "W36 the rig list links to 리모컨 안내")
+    ok(page.locator("#view a[href='#remote']").count() == 0, "W36 the rig list has no way to #remote (v0.31.0: it is on the manual's 기기 tab, one tap)")
     ok(not errs, "W36 no page errors on #remote: %s" % errs[:3])
     ctx.close()
     ok(not os.path.exists(os.path.join(ROOT, "web", "flexrig-probe.js")) and not hasattr(B, "probe_text"), "W36 the probe file and its build step are gone")
@@ -23094,7 +23094,7 @@ def w50_words(browser, kw):
     H = ["H-16", "H-41", "H-42", "H-43", "H-44", "H-45"]
     bad = [(i, w) for i in H for x in [item[i]["t"]] + item[i]["steps"] + item[i]["cells"] for w in has(x)]
     ok(not bad, "W50 words d) no old word in the checks of the remote (%r)" % bad[:5])
-    ok(item["H-16"]["t"] == "리모컨 첫 확인 (TST 복사본에서)" and "기기 탭 › 리모컨 안내대로 Userscripts 설정" in item["H-16"]["cells"][0], "W50 words d) H-16: its title and the way to the set-up")
+    ok(item["H-16"]["t"] == "리모컨 첫 확인 (TST 복사본에서)" and "매뉴얼 기기 탭 › 리모컨 안내대로 Userscripts 설정" in item["H-16"]["cells"][0], "W50 words d) H-16: its title and the way to the set-up")
     up = [item[i]["steps"][0] for i in ("H-43", "H-44", "H-45")]
     ok(len(set(up)) == 1 and up[0].startswith("Userscripts → 업데이트 확인 · 통과: 리모컨 기기 탭") and "v0.31.0" in up[0], "W50 words d) H-43~H-45 start with the update (%r)" % up)
     ok(any(KEEP in x and "시험 기능 켜기" in x for x in item["H-43"]["steps"]), "W50 words d) H-43 names the switch by both words")
