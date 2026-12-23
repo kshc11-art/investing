@@ -134,6 +134,9 @@ details.trow>summary{gap:12px;padding:8px 0;align-items:flex-start;line-height:1
 .badge::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--mut)}
 .b-doc::before{background:var(--doc)} .b-hw::before{background:var(--risk)} .b-ok::before{background:var(--ok)} .b-warn::before{background:var(--amber)}
 .b-unk::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--mut)}
+/* v0.31.0 the mark that ends a heading (app.js mark): 실제 기기 has the accent's dot */
+.b-real::before{background:var(--sel)}
+.badge[data-mark]{margin-left:4px;letter-spacing:0}
 .kv{display:grid;grid-template-columns:minmax(76px,28%) 1fr;gap:8px 14px;margin:6px 0}
 .kv dt{color:var(--mut);font-size:14px} .kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .tbl{width:100%;border-collapse:collapse;font-size:15px}
@@ -192,10 +195,7 @@ p .badge{margin:0 2px}
 .goals .gt b{font-size:16px;line-height:1.3}
 .goals .gt span{font-size:13px;color:var(--mut);line-height:1.4}
 .sech{font-size:18px;font-weight:700;margin:32px 0 12px}
-.sech+[data-src]{margin-top:-8px}
-main>h2:first-of-type:has(.mut)+[data-src]{margin-top:-8px}
 .goals i{position:absolute;top:14px;right:14px;font-style:normal;font-size:12px;font-weight:700;color:var(--sel)}
-@media(min-width:620px){.goals{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .links{display:flex;flex-wrap:wrap;gap:0 18px;margin:4px 0 12px}
 .links a{display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:700;color:var(--sel)}
 .links a::after{content:"\203A";margin-left:4px;font-weight:400}
@@ -270,13 +270,16 @@ main>h3{margin:28px 0 12px}
 
 .rigact{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 14px}.rigact .pri{grid-column:1/-1;min-height:48px}
 .secs{list-style:none;margin:0;padding:0}
-.secs li{position:relative;display:grid;grid-template-columns:30px 1fr auto;gap:2px 10px;align-items:start;padding:12px 0}
+.sec-h h3{flex:1 1 auto}.sec-h .btn[aria-pressed=true]{background:var(--sel);color:var(--sel-ink)}
+@media(max-width:359px){.sec-h .badge{order:1;flex:1 1 100%}}
+.secs li{position:relative;display:grid;grid-template-columns:30px 1fr;gap:2px 10px;align-items:start;padding:12px 0}
 .secs li+li::before{content:"";position:absolute;left:40px;right:0;top:0;height:1px;background:var(--line)}
 .secs .i{font:700 18px/1.2 var(--cond);color:var(--mut2)}
 .secs .nm{font-weight:700}
 .secs .act{display:block;font-size:14px;color:var(--ink2);font-weight:700}
 .secs .ch{font:700 17px/1.3 var(--cond);letter-spacing:.02em;color:var(--amber-ink)}
 .secs .pl{font-size:14px;color:var(--mut)}
+.secs.on li{grid-template-columns:30px 1fr auto}
 .secs .ed{grid-row:1 / span 3;grid-column:3;padding:4px 8px;background:none;color:var(--sel)}
 details.src{margin:-2px 0 6px}
 .eyebrow{display:block;margin-bottom:4px;font:700 14px/1 var(--cond);letter-spacing:.08em;color:var(--sel)}
@@ -321,7 +324,7 @@ details.tut-src{margin:18px 0 6px}details.tut-src>summary{font-size:14px;font-we
 .prog{display:flex;gap:3px;margin:8px 0 2px}
 .prog i{flex:1;height:4px;border-radius:2px;background:#292724}
 .prog i.done{background:#5b5048} .prog i.cur{background:var(--amber)}
-.stage .pos{font-size:13px;color:#a1a1a8;font-weight:600;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage .pos{display:flex;gap:8px;font-size:13px;color:#a1a1a8;font-weight:600;margin-top:6px;white-space:nowrap}.stage .pos .ptx{min-width:0;overflow:hidden;text-overflow:ellipsis}.stage .pos .badge{flex:none}
 .stage .stbody{flex:1;min-height:0;display:flex;flex-direction:column}
 .stage .now{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;gap:clamp(8px,1.6vh,16px);padding-top:clamp(8px,2.6vh,28px);overflow-y:auto;touch-action:pan-y;cursor:pointer;-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 20px),transparent)}
 .stage .ctl{flex:none}
@@ -358,7 +361,7 @@ details.tut-src{margin:18px 0 6px}details.tut-src>summary{font-size:14px;font-we
 .beat.on{background:var(--amber);box-shadow:0 0 10px var(--amber-glow)}
 .stage.locked .now{cursor:default}
 .stage .lockmsg{font-size:12px;color:#8f897f;text-align:center;margin-top:8px;min-height:16px}
-/* send (기기 입력표) */
+/* send (입력표) */
 .steps{margin:6px 0;padding-left:22px}
 .steps li{margin:7px 0}
 .state{display:flex;gap:12px;align-items:flex-start}
@@ -987,7 +990,7 @@ details.snd>summary::after{margin-left:4px}
 .snd-ol li::before{content:counter(s);position:absolute;left:0;top:6px;width:24px;height:24px;border-radius:50%;background:var(--panel2);display:grid;place-items:center;font:700 13px/1 var(--cond);color:var(--sel)}
 .snd-ol .stp{display:block;margin-top:2px;font-size:14px;color:var(--mut)}/* v0.30.0 a check's step: what to see or write down */
 .lvlres:not([hidden]){display:grid;gap:12px}.lvlres p{margin:0}.lvlres p+p{margin-top:2px}
-.lvlt td:nth-child(2),.lvlt td:last-child{white-space:nowrap}.lvlt input{width:90px;min-height:44px}
+.lvlt td:nth-child(2),.lvlt td:last-child{white-space:nowrap}.lvlt input,#bpm{width:90px;min-height:44px;padding:6px 8px;border:0;border-radius:var(--r);background:var(--panel2)}#bpm{width:110px}
 @media(max-width:359px){.lvlt th+th,.lvlt td+td{padding-left:4px;padding-right:4px}.lvlt input{width:72px}}
 .snd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0}
 .snd-chips span{padding:6px 10px;border-radius:999px;background:var(--panel2);font-size:14px;line-height:1.3}
@@ -1008,9 +1011,8 @@ details.snd>summary::after{margin-left:4px}
 .remgo .remaddr[hidden]{display:none}
 .remgo>p.mut{margin:8px 0 0}
 .snd-ol+.remgo{margin:10px 0 0}
-/* v0.30.0 the first visit: the line on what each half is for goes with the line above it; 처음 설정 alone on its line, as
-   wide as the row under it */
-.card>.remmap{margin-top:-6px}.remset{margin:0 0 8px}.remset .btn{flex:1}
+/* v0.30.0 the first visit: 처음 설정 alone on its line, as wide as the row under it */
+.remset{margin:0 0 8px}.remset .btn{flex:1}
 .pts{margin:0;padding:0;list-style:none}.pts li{position:relative;padding:5px 0 5px 16px;font-size:15px;line-height:1.5}.pts li::before{content:"";position:absolute;left:2px;top:15px;width:5px;height:5px;border-radius:50%;background:var(--mut2)}
 .tp-dev{display:flex;align-items:center;gap:12px;margin:18px 0 0;padding:12px 14px;border-radius:var(--r);background:var(--panel2);color:var(--ink);text-decoration:none;min-height:56px}
 .tp-dev svg{flex:none;width:22px;height:22px;color:var(--sel)}
@@ -1027,8 +1029,10 @@ details.snd>summary::after{margin-left:4px}
 .blk-h h3{margin:0;display:flex;align-items:center;gap:10px}
 .blk-n{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--panel2);font:700 15px/1 var(--cond);color:var(--sel)}
 .blk-role{margin:8px 0 0;font-size:14px;color:var(--ink2)}
-details.envc>summary .small{display:block;margin-top:2px;font-weight:400}
-details.envc>summary .grow{min-width:0}
+.card:is(.envc,.mine,.quick)>summary .small{display:block;margin-top:2px;font-weight:400}
+.card:is(.envc,.mine,.quick)>summary .grow{min-width:0}
+/* v0.31.0 내 장비 · 예시: what it holds sits on the fold's own surface */
+.mine .sech{margin-top:16px}.mine .card,.mine .hero{margin:0;padding:0;background:none;box-shadow:none}
 .elist{list-style:none;margin:10px 0 0;padding:0}
 .elist li{padding:10px 0;border-top:1px solid rgba(255,244,222,.08)}
 .el-h{display:flex;align-items:flex-start;gap:10px}
@@ -1048,7 +1052,6 @@ body:not(.wide) main{max-width:1120px}
 .hc .ho:first-child>*:first-child{margin-top:0}
 #view .list,#view ul.setlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
 #view .hc .list,#view .hc ul.setlist{display:block}
-.hc .goals{grid-template-columns:repeat(2,minmax(0,1fr))}
 .cardcols{columns:2;column-gap:16px}
 .cardcols>.card{break-inside:avoid;display:inline-block;width:100%}
 .tabs{padding-left:calc(50vw - 320px);padding-right:calc(50vw - 320px)}
