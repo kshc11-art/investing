@@ -72,7 +72,6 @@ body.scrolled .hdr{box-shadow:0 1px 0 var(--line)}
 .hdr .ttl{flex:1;min-width:0;font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .2s}
 body.scrolled .hdr .ttl{opacity:1}
 body.scrolled .brand .bt,body.scrolled .brand .ver{display:none}
-.hdr .badge{flex:none;margin-left:auto}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,1fr);padding:4px var(--sar) var(--safe) var(--sal);background:#12110f;box-shadow:0 -1px 0 var(--line)}
 .tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;min-width:44px;color:var(--mut2);font-size:12px;font-weight:600;letter-spacing:-.01em;transition:color var(--m-out)}
 .tabs a svg{box-sizing:content-box;width:24px;height:24px;padding:4px 16px;border-radius:999px;stroke-width:1.8;transition:background-color var(--m-out) var(--ease),transform var(--m-press) var(--ease)}
@@ -135,7 +134,6 @@ details.trow>summary{gap:12px;padding:8px 0;align-items:flex-start;line-height:1
 .badge::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--mut)}
 .b-doc::before{background:var(--doc)} .b-hw::before{background:var(--risk)} .b-ok::before{background:var(--ok)} .b-warn::before{background:var(--amber)}
 .b-unk::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--mut)}
-.hdr .badge{min-height:28px;padding:0 10px;border-radius:999px;background:var(--panel);font-size:13px;color:var(--ink2)}
 .kv{display:grid;grid-template-columns:minmax(76px,28%) 1fr;gap:8px 14px;margin:6px 0}
 .kv dt{color:var(--mut);font-size:14px} .kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .tbl{width:100%;border-collapse:collapse;font-size:15px}
@@ -981,6 +979,9 @@ details.snd>summary::after{margin-left:4px}
 .snd-ol{margin:0;padding:0;list-style:none;counter-reset:s}
 .snd-ol li{position:relative;counter-increment:s;padding:7px 0 7px 34px;font-size:15px;line-height:1.45}
 .snd-ol li::before{content:counter(s);position:absolute;left:0;top:6px;width:24px;height:24px;border-radius:50%;background:var(--panel2);display:grid;place-items:center;font:700 13px/1 var(--cond);color:var(--sel)}
+.snd-ol .stp{display:block;margin-top:2px;font-size:14px;color:var(--mut)}/* v0.30.0 a check's step: what to see or write down */
+.lvlres:not([hidden]){display:grid;gap:12px}.lvlres p{margin:0}.lvlres p+p{margin-top:2px}
+@media(min-width:360px){.lvlt td:nth-child(2),.lvlt td:last-child{white-space:nowrap}}
 .snd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0}
 .snd-chips span{padding:6px 10px;border-radius:999px;background:var(--panel2);font-size:14px;line-height:1.3}
 .snd-fs{width:100%;border-collapse:collapse;font-size:15px;margin:2px 0 6px}
@@ -1355,7 +1356,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <header class="hdr">
  <a href="#home" class="brand" aria-label="Flex Rig 매뉴얼 v{{VERSION}} 홈"><span class="bt">Flex Rig</span></a>
  <span class="ttl" id="hdrttl" aria-hidden="true"></span>
- <span id="hwbadge" class="badge b-unk" title="기기에서 확인해 통과로 기록한 실기 항목 수">기기 확인 0</span>
  <a href="#find" class="srch" aria-label="찾기 (모델·증상·문서)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg></a>
 </header>
 <div id="storewarn" class="banner red" role="alert" hidden></div>
