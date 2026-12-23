@@ -15675,6 +15675,12 @@ def w42_move(browser, kw):
     line = move(page, -1)
     # v0.27.0 the menu's items live in the tabs: 다시 넣기 is in '확인할 것' on 편집
     ok("블록 옮기기 멈춤" in line and "편집 탭의 다시 넣기" in line, "W42 move refused at the 4th step: stopped (%r)" % line)
+    # v0.31.0 (R1b) before 다시 넣기: the first 저장 stops on the blocks it left, the next asks with them on one line of their own
+    asked, s1 = press(page, "save")
+    ok(asked == [] and not dev_methods(st) and "저장 안 함 · 옮기다 멈춘 블록 · 빠진 블록: Graphic EQ" in s1, "W42 move refused: the first 저장 stops: no dialog, no POST (%r, %r)" % (asked, s1))
+    asked, _ = press(page, "save", False)
+    ok(len(asked) == 1 and asked[0].split("\n")[3:] == ["옮기다 멈춘 블록을 이대로 저장 · 빠진 블록: Graphic EQ (8번 칸에서) · 값을 못 되쓴 블록: Volume (8번 칸)"] and not dev_methods(st),
+       "W42 move refused: the next 저장 asks with the stopped move on a line of its own, the fourth and last; dismissed, no POST (%r)" % asked)
     st["ignore"] = lambda obj, body: obj == "Volume" and "Volume" in body
     rmenu(page)
     if page.locator("#frr-todo [data-a='mvundo']").count():
