@@ -11420,6 +11420,21 @@ def w51_halt(browser, kw):
         ok(not errs, "W51 halt b) %s page errors: %s" % (run, errs[:3]))
         ctx.close()
 
+    # the rest of a stopped run is a run too: stopped again, it is kept, and the next press ends it
+    for run, sel, name in (("copy", "#frr-pn [data-a='cpgo']", "복사 멈춤"), ("swap", "#frr-pn [data-a='swback']", "자리 바꾸기 멈춤"), ("move", "#frr-todo [data-a='mvundo']", "옮기기 멈춤")):
+        st = w51_state(run)
+        was = fsv(st), list(st["chain"]), json.loads(json.dumps(st["objs"]))
+        ctx, page, errs, st, got, al, line = w51_run(browser, kw, run, P2, st)
+        page.evaluate("(w) => { const H = window.__h; H.hit = 0; H.got = null; H.when = new Function('m', 'n', 'b', 'p', 'e', 'a', 'return ' + w); }", "m === 'PUT' && e === 'ans' && p === 3")
+        r, line = then(page, st, sel)
+        g = page.evaluate("() => window.__h.got") or {}
+        ok([g.get("t"), g.get("dis")] == ["멈춤", False] and len(puts(r)) == 1 and "멈춤 누름" in line and name in txt(page, sel.split(" ")[0]), "W51 halt b) %s: the rest of it pressed too, one more write and still kept (%r, %r)" % (run, puts(r), line[:160]))
+        r, line = then(page, st, sel)
+        done = fsv(st) == full["copy"]["fs"] if run == "copy" else (fsv(st), st["chain"], st["objs"]) == was
+        ok(done and name not in txt(page, sel.split(" ")[0]) and save(page, st)[0] == ["saveRig"], "W51 halt b) %s: then to its end, 저장 goes out (%r, %r)" % (run, puts(r), line[:120]))
+        ok(not errs, "W51 halt b) %s again page errors: %s" % (run, errs[:3]))
+        ctx.close()
+
     # on every tab, at the three sizes: where 다시 읽기 was, the same box
     for size in ((390, 844), (320, 568), (844, 390)):
         st = w51_state("swap")
