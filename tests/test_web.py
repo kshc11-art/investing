@@ -12020,7 +12020,7 @@ def w51_watch(browser, kw):
     # ================================================================ i) no network, j) no FootSwitch, a counting field, slow, k) the numbers
     def said(page):
         rtab(page, "dev", None)
-        m = re.match(r"^(\d+)번 읽음 · 가장 느림 (\d+) ms · 못 읽음 (\d+)번$", js(page, "const g = R.querySelector('#frr-wt .gl'); return g ? g.textContent : '';"))
+        m = re.match(r"^(\d+)번 읽음 · 가장 느림 (\d+) ms · 못 읽음 (\d+)번$", js(page, "const g = R.querySelector('#frr-wt .gl'); return g ? g.textContent.replace(/\u00a0/g, ' ') : '';"))
         return [int(x) for x in m.groups()] if m else None
 
     def net15():
@@ -20919,20 +20919,21 @@ def w44_dev(browser, kw):
     def sel(page):
         return page.evaluate("() => { const r = %s, t = r.getElementById('frr-rep'); return t ? [t.selectionStart, t.selectionEnd, t.value.length, r.activeElement === t] : null; }" % SH)
 
-    # a) the rows: connection, device and firmware, the remote's version and address; the check, the manual, 리모컨 닫기
+    # a) the rows: connection, device and firmware, the remote's version and address; the check, the manual, 리모컨 닫기.
+    # v0.32.0: after them the switch 기기 따라가기, off (w51_watch)
     st = state()
     ctx, page, errs = opened(st)
     p = pane(page)
     ok(p is not None and page.locator("#frr-t-dev [data-a='apichk']").count() == 1,
        "W44 dev a) the 기기 tab has API 확인 (%r)" % (p and p["acts"]))
     rows = p["rows"] if p else []
-    ok(len(rows) == 3 and rows[0][0] == "연결" and re.match(r"^연결됨 \d+ms$", rows[0][1] or "") and rows[1] == ["기기", "FLEX PRIME · 펌웨어 5.2.0.2a405ee"]
+    ok(len(rows) == 4 and rows[3][0] == "기기 따라가기" and rows[0][0] == "연결" and re.match(r"^연결됨 \d+ms$", rows[0][1] or "") and rows[1] == ["기기", "FLEX PRIME · 펌웨어 5.2.0.2a405ee"]
        and rows[2] == ["리모컨", "버전 " + RV + " · 주소 /api/v1"],  # v0.29.0 the copy pass says 버전 (was 판)
        "W44 dev a) rows 연결됨 <n>ms · FLEX PRIME · 펌웨어 5.2.0.2a405ee · 버전 %s · 주소 /api/v1 (%r)" % (RV, rows))
-    ok(p and p["acts"] == ["apichk:API 확인", "close:리모컨 닫기"] and p["link"] == [["리모컨 매뉴얼", "https://kshc11-art.github.io/investing/#remote", "_blank"]]
+    ok(p and p["acts"] == ["apichk:API 확인", "wtsw:꺼짐", "close:리모컨 닫기"] and p["link"] == [["리모컨 매뉴얼", "https://kshc11-art.github.io/investing/#remote", "_blank"]]
        and "기기에 무엇이 있는지 읽기만 함 · 값은 담지 않고 이름과 종류만 · 끝나면 보고서 복사해 전달 · 공식 편집기 위에서 돌리면 편집기가 부른 주소도 담김" in p["hint"]
        and p["rep"] is None and not p["cks"],
-       "W44 dev a) before a check: API 확인, the hint, the manual link, 리모컨 닫기, no report (%r)" % (p and [p["acts"], p["link"], p["hint"]]))
+       "W44 dev a) before a check: API 확인, the hint, 기기 따라가기 off, the manual link, 리모컨 닫기, no report (%r)" % (p and [p["acts"], p["link"], p["hint"]]))
 
     # b) API 확인: exactly 33 GETs, the 30 object-meta in A's order, then subtree of /Evil/API, /Evil/Gui, /Evil/Engine
     # (the page itself called five addresses first, as the official editor would: the report names the two that are not
@@ -23703,7 +23704,7 @@ def w49_checks(browser, kw):
         ok(4 <= len(steps) <= 12 and [x[0].replace("\xa0", " ") for x in g["li"]] == steps, "W49 %s: its steps in order (%d of %d)" % (cid, len(g["li"]), len(steps)))
         ok(g["li"] and all(x[1] >= 300 and x[2] == 1 for x in g["li"]), "W49 %s: each step at full width with its own pass line (%r)" % (cid, [x[1:] for x in g["li"]][:3]))
         # v0.31.0: the update step names the version it needs, the switch step its name up to v0.30.0; no other version in a step
-        plain = [s.replace("v0.31.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "") for s in steps]
+        plain = [s.replace("v0.31.0 이상", "").replace("v0.32.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "") for s in steps]
         ok(all(re.search(r" · (통과|적을 것): \S", s) and len(s) <= 90 and not BAN.search(s) for s in steps) and not any(re.search(r"v0\.\d|\[|H-\d", s) for s in plain), "W49 %s: one short action and its condition a step (%r)" % (cid, [s for s in steps if len(s) > 90 or BAN.search(s)][:2]))
         ok(g["form"] and g["fy"] <= 1450, "W49 %s: the result form right after the steps (%r)" % (cid, g["fy"]))
         ok(g["fold"] is False and re.sub(r"\s+", "", g["old"])[:60] == re.sub(r"\s+|\*\*", "", item[cid]["cells"][0])[:60], "W49 %s: the old text in a closed fold (%r)" % (cid, g["old"][:60]))
@@ -24100,7 +24101,8 @@ def w50_words(browser, kw):
     ok(not bad, "W50 words d) no old word in the checks of the remote (%r)" % bad[:5])
     ok(item["H-16"]["t"] == "리모컨 첫 확인 (TST 복사본에서)" and "매뉴얼 기기 탭 › 리모컨 안내대로 Userscripts 설정" in item["H-16"]["cells"][0], "W50 words d) H-16: its title and the way to the set-up")
     up = [item[i]["steps"][0] for i in ("H-43", "H-44", "H-45")]
-    ok(len(set(up)) == 1 and up[0].startswith("Userscripts → 업데이트 확인 · 통과: 리모컨 기기 탭") and "v0.31.0" in up[0], "W50 words d) H-43~H-45 start with the update (%r)" % up)
+    # v0.32.0: H-45 needs the version that has 기기 따라가기
+    ok([x.replace(v, "") for x, v in zip(up, ("v0.31.0", "v0.31.0", "v0.32.0"))] == ["Userscripts → 업데이트 확인 · 통과: 리모컨 기기 탭 버전이  이상"] * 3, "W50 words d) H-43~H-45 start with the update (%r)" % up)
     ok(any(KEEP in x and "시험 기능 켜기" in x for x in item["H-43"]["steps"]), "W50 words d) H-43 names the switch by both words")
     # what a step quotes, letter for letter on the remote: a label of the steps that the remote does not draw is a mistake
     every = " ".join(x for i in H for x in item[i]["steps"])
@@ -24186,7 +24188,7 @@ def w50_rig(browser, kw):
     sr, path, ver, paren = [], [], [], []
     for r in CLOSED + ["rig--%s--%s" % (x, t) for x in ids for t in ("scene", "blocks", "cue", "pedal", "check")] + ["send--" + x for x in ids] + ["play--" + x for x in ids]:
         go(page, "#" + r)
-        t = page.locator("#view").inner_text().replace("v0.31.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "")  # the two versions H-43's steps name
+        t = page.locator("#view").inner_text().replace("v0.31.0 이상", "").replace("v0.32.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "")  # the two versions H-43's steps name
         # S-12 in a cue is a check of this project and a link to it, not a source; the 29 screens of the plan have none either
         sr += [(r, m) for m in re.findall(r"(?<![A-Za-z0-9-])[SR]%s\d{1,3}(?![0-9A-Za-z])(?! Drive)" % ("-?" if r in CLOSED else ""), t)]
         path += [(r, m) for m in re.findall(r"[\w/.-]+\.(?:json|md|py)\b", t)]
