@@ -6551,7 +6551,8 @@
     b.className = 'tg' + (WT.on ? ' on' : '');
     b.setAttribute('aria-pressed', String(WT.on));
     if (b.textContent !== (WT.on ? '켜짐' : '꺼짐')) b.textContent = WT.on ? '켜짐' : '꺼짐';
-    t = !WT.on || !(WT.n || WT.lost) ? '연주 탭에서 Scene · Rig를 3초마다 읽음 · 읽기만' : WT.n + '번 읽음 · ' + (WT.n ? '가장 느림 ' + WT.top + ' ms · ' : '') + '못\u00a0읽음 ' + WT.lost + '번';
+    // the last count stays after the switch goes off, to be written down (H-45), until it is turned on again
+    t = !(WT.n || WT.lost) ? '연주 탭에서 Scene · Rig를 3초마다 읽음 · 읽기만' : WT.n + '번 읽음 · ' + (WT.n ? '가장 느림 ' + WT.top + ' ms · ' : '') + '못\u00a0읽음 ' + WT.lost + '번';
     if (g.textContent !== t) g.textContent = t;
   }
   PANE.dev = (function (f) { return function (box) { f(box); wtRow(box); }; })(PANE.dev);
