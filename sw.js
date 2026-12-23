@@ -8,8 +8,12 @@ var FROM = {}; // pages shown from the kept copy, by client id: 1, then 2 when a
 var mending = null;
 
 function kept(u) { return caches.open(CACHE).then(function (c) { return c.match(u); }).catch(function () {}); }
+// an answer that is a page must have our title: the login page of a Wi-Fi is shown but never takes the place of one of the four
+function ours(r) { return /html/.test(r.headers.get('content-type')) ? r.clone().text().then(function (t) { return /<title>Flex Rig/.test(t); }) : Promise.resolve(true); }
 // true once the whole answer is stored; one that breaks on the way, or a refused write, leaves the old copy as it is
-function keep(u, r) { return caches.open(CACHE).then(function (c) { return c.put(u, r); }).then(function () { return true; }, function () { return false; }); }
+function keep(u, r) {
+  return ours(r).then(function (y) { return y && caches.open(CACHE).then(function (c) { return c.put(u, r); }).then(function () { return true; }); }).catch(function () { return false; });
+}
 // past the browser's own cache, which may hold an old file for 10 minutes: 'reload' whole, 'no-cache' only when it has changed
 function load(u, how) { return fetch(u, { cache: how }).then(function (r) { return r.ok && !r.redirected && keep(u, r); }).catch(function () {}); }
 // the page's stamp (<meta name="flexrig-build">), not the ETag: a release that leaves the page as it is says nothing

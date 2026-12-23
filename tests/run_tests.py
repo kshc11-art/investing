@@ -537,6 +537,8 @@ def t11():
     m = re.search(r"VENDOR = '([0-9a-f]{12})'", sw)
     record("T11", "its hash is that of the two alphaTab files", bool(m) and m.group(1) == h.hexdigest()[:12], "%s, files %s" % (m and m.group(1), h.hexdigest()[:12]))
     page = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read(6000)
+    m = re.search(r"/(<title>[^/]+)/[.]test", sw)
+    record("T11", "both kept pages have the title it asks for before it keeps a page", bool(m) and m.group(1) in page and m.group(1) in open(os.path.join(ROOT, "index.html"), encoding="utf-8").read(), m.group(1) if m else "no title in sw.js")
     m = re.search(r'<meta name="flexrig-build" content="([^"+]+)[+]([0-9a-f]{12})">', page)
     record("T11", "the page's head says its build (version + 12 hex)", bool(m), m.group(0) if m else "no stamp")
     tmp = tempfile.mkdtemp(prefix="flexrig-offline-")
