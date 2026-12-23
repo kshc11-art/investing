@@ -6429,7 +6429,7 @@
   })(ACT.reload);
   function dpAgain(d, my, lp) {
     lp.then(function (ok) {
-      var n = d.n, a = S.slots[n - 1], b = S.slots[n], e, l = [], i;
+      var n = d.n, a = S.slots[n - 1], b = S.slots[n], e, l = [], i, w;
       if (!ok || my !== S.ld || MV.diff !== d || !sameRig(S.rigs, d.rig)) return;
       if (b && b.empty && a && !a.empty && !a.unknown && a.type === d.typ && a.name === d.typ && (d.unk || !d.pick || (S.fs && S.scn && S.scn.ok && modeAt(d.pick, n) === d.o0))) {
         MV.diff = null;
@@ -6438,12 +6438,12 @@
         return;
       }
       if (b && b.empty && a && a.type === d.typ && a.name === d.typ && d.pick && S.fs && S.scn && S.scn.ok) {
-        i = '새 블록 없음 · ' + sceneOf(d.pick) + ' 지금: ' + n + '번 원래 블록 ' + stateName(1, modeAt(d.pick, n)) + ' · 넣기 전: ' + stateName(1, d.o0);
+        w = '새 블록 없음 · ' + sceneOf(d.pick) + ' 지금: ' + n + '번 원래 블록 ' + stateName(1, modeAt(d.pick, n)) + ' · 넣기 전: ' + stateName(1, d.o0);
         e = { type: d.typ, name: a.name, at: n, keys: [], v: {}, meta: {}, st: {} };
         e.st[d.pick] = d.o0;
-        MV.diff = { rig: d.rig, words: i, seen: false, blks: [e], n: n, typ: d.typ, pick: d.pick, o0: d.o0 };
+        MV.diff = { rig: d.rig, words: w, seen: d.seen && d.words === w, blks: [e], n: n, typ: d.typ, pick: d.pick, o0: d.o0 };
         status();
-        say('하나 더 다시 확인: ' + i);
+        say('하나 더 다시 확인: ' + w);
         return;
       }
       if (!d.unk || !(b && !b.empty && !b.unknown && b.type === d.typ)) return;
