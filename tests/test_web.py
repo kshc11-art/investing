@@ -28177,6 +28177,380 @@ def w50_store(browser, kw):
         c.close()
 
 
+class W51Site:
+    """v0.32.0: the tree under /investing/ on a port of its own, as GitHub Pages gives it. ver: the version the page says;
+    etag; stall: seconds before the headers of all but sw.js; bps: speed of web/index.html; answer: {path: a status, 'drop' (no
+    answer) or 'cut' (half the body)}; swap: {path: a function of the bytes}; log: every path asked for"""
+
+    def __init__(self):
+        import http.server
+        import threading
+        import time
+        site = self
+        self.ver, self.etag, self.stall, self.bps, self.answer, self.swap, self.log = None, "a", 0, 0, {}, {}, []
+        self.now = re.search(r"<title>Flex Rig 매뉴얼 v([^<]*)</title>", open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read(4000)).group(1)
+        KIND = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2"}
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                p = self.path.split("?")[0]
+                rel = p[len("/investing/"):] or "index.html"
+                site.log.append(rel)
+                if site.stall and rel != "sw.js":
+                    time.sleep(site.stall)
+                do = site.answer.get(rel)
+                if do == "drop":
+                    self.close_connection = True
+                    return
+                f = os.path.join(ROOT, *rel.split("/"))
+                if rel == "frame.html":
+                    body = b"<!doctype html><title>frame</title><iframe src='web/index.html#home' style='width:390px;height:700px'></iframe>"
+                elif isinstance(do, int) or not p.startswith("/investing/") or not os.path.isfile(f):
+                    self.send_error(do if isinstance(do, int) else 404)
+                    return
+                else:
+                    body = open(f, "rb").read()
+                if rel == "web/index.html" and site.ver:
+                    t = body.decode("utf-8")
+                    for a in ("매뉴얼 v%s</title>", '"version":"%s"', 'name="flexrig-build" content="%s+'):
+                        t = t.replace(a % site.now, a % site.ver, 1)
+                    body = t.encode("utf-8")
+                if rel in site.swap:
+                    body = site.swap[rel](body)
+                self.send_response(200)
+                for k, v in (("Content-Type", KIND.get(os.path.splitext(rel)[1], "application/octet-stream")), ("Content-Length", str(len(body))),
+                             ("ETag", '"%s-%s"' % (site.ver or site.now, site.etag)), ("Cache-Control", "max-age=0")):
+                    self.send_header(k, v)
+                self.end_headers()
+                try:
+                    if do == "cut":
+                        self.wfile.write(body[:len(body) // 2])
+                        self.wfile.flush()
+                        self.close_connection = True
+                        self.connection.close()
+                    elif site.bps and rel == "web/index.html":
+                        n = site.bps // 20
+                        for i in range(0, len(body), n):
+                            self.wfile.write(body[i:i + n])
+                            self.wfile.flush()
+                            time.sleep(0.05)
+                    else:
+                        self.wfile.write(body)
+                except OSError:
+                    pass  # the page was closed
+
+        class S(http.server.ThreadingHTTPServer):
+            daemon_threads = True
+
+            def handle_error(self, *a):
+                pass
+        self._up = lambda port: S(("127.0.0.1", port), H)
+        self._thread = lambda s: threading.Thread(target=s.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+        self.srv = self._up(0)
+        self.port = self.srv.server_port
+        self._thread(self.srv)
+        self.base = "http://127.0.0.1:%d/investing/" % self.port
+
+    def down(self):
+        if self.srv:
+            self.srv.shutdown()
+            self.srv.server_close()
+            self.srv = None
+
+
+def w51_offline(browser, kw):
+    """v0.32.0 (plan v0.32.0 section 2): the manual opens without the network. sw.js (written by tools/build.py) keeps the
+    redirect page, web/index.html and the two alphaTab files; the network answers first and paints as it loads, the kept copy
+    stands in when there is no answer in 4 s, no network, a 5xx or a 429. The last line of 홈 says ' · 저장된 화면' while the
+    kept copy is shown and ' · 새 버전 받음' with 새로 고침 once a newer one is kept. A server of its own, never the web.
+    RED at 488f497: no worker, nothing opens without the server."""
+    import importlib.util
+    import time
+    KEEP = ["", "web/index.html", "web/vendor/alphatab/alphaTab.min.js", "web/vendor/alphatab/Bravura.woff2"]
+    KEPT, NEW = " · 저장된 화면", " · 새 버전 받음"
+    ALPHA = KEEP[2]
+    sites, ctxs, errs = [], [], []
+
+    def site():
+        s = W51Site()
+        sites.append(s)
+        return s
+
+    def phone(s, init=None, **k):
+        c = browser.new_context(**dict(kw, **k))
+        c.route("http://headrushflexprime.local/**", lambda r: r.fulfill(status=200, body="DEVICE", content_type="text/plain"))
+        if init:
+            c.add_init_script(init)
+        ctxs.append(c)
+        c.new_page()  # an empty tab to wait in
+        return c
+
+    def opened(c, s, path="web/index.html#home", until="load"):
+        """[page, seconds, the status of the answer or None when nothing opened]"""
+        p = c.new_page()
+        p.on("pageerror", lambda e: errs.append(str(e)))
+        t = time.time()
+        try:
+            r = p.goto(s.base + path, wait_until=until, timeout=20000)
+            st = r.status if r else 0
+        except Exception:
+            st = None
+        return p, time.time() - t, st
+
+    def till(fn, ms=6000):
+        """fn's value as soon as it is true, else its last one"""
+        end = time.time() + ms / 1000
+        while True:
+            v = fn()
+            if v or time.time() > end:
+                return v
+            ctxs[-1].pages[0].wait_for_timeout(50)
+
+    def ev(p, js, *a):
+        """the page's answer, or the first line of what went wrong (no page, no worker): a failed check, not a stop"""
+        try:
+            return p.evaluate(js, *a)
+        except Exception as e:
+            return "error: " + str(e).split("\n")[0]
+
+    def line(p):
+        return ev(p, "() => { const e = [...document.querySelectorAll('#view > p')].filter(x => /^매뉴얼 v/.test(x.textContent))[0]; return e ? e.textContent : null; }")
+
+    def keys(p):
+        r = ev(p, "async () => { let o = []; for (const k of await caches.keys()) o = o.concat((await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname.replace('/investing/', ''))); return o; }")
+        return [r] if isinstance(r, str) else sorted(r)
+
+    def regs(p):
+        return ev(p, "async () => (await navigator.serviceWorker.getRegistrations()).length")
+
+    def quiet(s, ms=400):
+        """no path asked for within ms"""
+        n = -1
+        while n != len(s.log):
+            n = len(s.log)
+            ctxs[-1].pages[0].wait_for_timeout(ms)
+
+    def first(c, s, want=4):
+        """the first visit, with the network: the page, once its worker has kept the files"""
+        p = opened(c, s)[0]
+        till(lambda: len(keys(p)) >= want, 8000 if till(lambda: regs(p) == 1, 1500) else 0)
+        quiet(s)
+        return p
+
+    def base(v):
+        return "매뉴얼 v%s · 기준 펌웨어 5.2.0" % v
+
+    # ---- 1 to 5: a first visit, then no server
+    s = site()
+    V0 = s.now
+    c = phone(s)
+    p = first(c, s)
+    ok(keys(p) == sorted(KEEP), "W51 offline first visit keeps the four files (%r)" % keys(p))
+    ok(line(p) == base(V0) and p.locator("[data-offnew]").count() == 0, "W51 offline first visit: the line of 홈 as before (%r)" % line(p))
+    n = ev(p, "async () => (await fetch('flexrig.user.js')).text().then(t => t.length)")
+    s.swap["web/flexrig.user.js"] = lambda b: b"// changed on the server"
+    ok(isinstance(n, int) and n > 100000 and ev(p, "async () => (await fetch('flexrig.user.js')).text()") == "// changed on the server", "W51 offline 5 the remote's file is the server's own, changed or not (%r)" % n)
+    s.swap.clear()
+    p.close()
+    s.down()
+    p, d, st = opened(c, s)
+    ok(st == 200 and p.title() == "Flex Rig 매뉴얼 v" + V0 and line(p) == base(V0) + KEPT, "W51 offline 1 no server: the page opens and says so (%r, %r)" % (st, line(p)))
+    ok(p.locator("[data-offnew]").count() == 0, "W51 offline 1 no 새로 고침 without a newer page")
+    r = ev(p, "async (L) => { const o = []; for (const u of L) { try { const r = await fetch('../' + u); o.push([r.status, (await r.arrayBuffer()).byteLength]); } catch (e) { o.push(String(e)); } } return o; }", KEEP[2:])
+    ok(r == [[200, os.path.getsize(os.path.join(ROOT, *u.split("/")))] for u in KEEP[2:]], "W51 offline 4 both alphaTab files, whole (%r)" % r)
+    r = ev(p, "async () => { try { return (await fetch('flexrig.user.js')).status; } catch (e) { return 'failed'; } }")
+    ok(r == "failed", "W51 offline 5 the remote's file is never answered from a copy (%r)" % r)
+    # the line in one piece on the three screens, and what 찾기 says of it
+    for w, h in ((390, 844), (320, 568), (844, 390)):
+        p.set_viewport_size({"width": w, "height": h})
+        n = ev(p, "() => { const e = [...document.querySelectorAll('#view > p')].pop(), r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; }")
+        ok(n == 1, "W51 offline line %d px: one line (%r)" % (w, n))
+    p.set_viewport_size({"width": 390, "height": 844})
+    for q in ("오프라인", "인터넷 없이"):
+        r = ev(p, "(q) => window.FLEXAPP.search(q).slice(0, 1).map(x => [x.title, x.text, x.go])[0]", q)
+        ok(r == ["오프라인", "한 번 연 뒤 인터넷 없이 열림", "#home"], "W51 offline 찾기 %s: first row (%r)" % (q, r))
+    p.close()
+    p, d, st = opened(c, s, "", "commit")
+    ok(till(lambda: line(p)) == base(V0) + KEPT and p.url == s.base + "web/index.html", "W51 offline 2 no server: the root address ends on the page (%r)" % p.url)
+    p.close()
+    p, d, st = opened(c, s, "web/index.html?go=remote", "commit")
+    ok(till(lambda: p.url.startswith("http://headrushflexprime.local/")), "W51 offline 3 no server: ?go=remote goes on to the unit (%r)" % p.url)
+    p.close()
+
+    # ---- 6, 3 and 7: a newer page, a slow line
+    s = site()
+    c = phone(s)
+    first(c, s).close()
+    s.ver = "9.9.1"
+    p, d, st = opened(c, s)
+    p.wait_for_timeout(300)
+    ok(p.title().endswith("v9.9.1") and line(p) == base("9.9.1"), "W51 offline 6 a newer page on the server: the first opening shows it, nothing added (%r)" % line(p))
+    p.close()
+    quiet(s)
+    s.bps = 1000000  # about 3 s for the page
+    paint, gone = [], []
+    for _ in range(3):  # the best of three: a busy core is not the worker holding the page back
+        p, d, st = opened(c, s)
+        n = ev(p, "() => { const e = performance.getEntriesByName('first-contentful-paint')[0]; return e ? Math.round(e.startTime) : 99999; }")
+        paint.append(n if isinstance(n, int) else 99999)
+        p.close()
+        if paint[-1] <= 500:
+            break
+    ok(min(paint) <= 500 and d > 2, "W51 offline 7 a line that needs %.1f s for the page: first paint after %r ms (500)" % (d, paint))
+    for _ in range(3):
+        p, d, st = opened(c, s, "web/index.html?go=remote", "commit")
+        t = time.time()
+        till(lambda: p.url.startswith("http://headrushflexprime.local/"))
+        gone.append(round(d + time.time() - t, 2))
+        p.close()
+        if gone[-1] <= 0.5:
+            break
+    ok(min(gone) <= 0.5, "W51 offline 3 the same line: ?go=remote is at the unit after %r s (0.5)" % gone)
+    s.bps = 0
+
+    # ---- 8 and 9: a server that answers after 7 s
+    s = site()
+    c = phone(s)
+    first(c, s).close()
+    s.stall, s.ver = 7, "9.9.2"
+    p, d, st = opened(c, s)
+    ok(3.8 <= d <= 5.5 and line(p) == base(V0) + KEPT, "W51 offline 8 no answer in 4 s: the kept page after %.1f s (%r)" % (d, line(p)))
+    ev(p, "() => { window.__same = 1; location.hash = '#tone'; }")
+    p.wait_for_timeout(4500)
+    ev(p, "() => { location.hash = '#home'; }")
+    p.wait_for_timeout(150)
+    ok(line(p) == base(V0) + NEW and ev(p, "() => window.__same") == 1 and p.title().endswith("v" + V0), "W51 offline 8 the newer page came behind it: said on 홈, the open page as it was (%r)" % line(p))
+    b = p.locator('#view > p.row > button.btn.sm[data-offnew="1"]')
+    ok(b.count() == 1 and b.inner_text() == "새로 고침", "W51 offline 8 one button 새로 고침 under it (%d)" % b.count())
+    if b.count():
+        for w, h in ((390, 844), (320, 568), (844, 390)):
+            p.set_viewport_size({"width": w, "height": h})
+            ev(p, "() => window.scrollTo(0, document.documentElement.scrollHeight)")
+            p.wait_for_timeout(120)
+            r = ev(p, """() => { const b = document.querySelector('[data-offnew]'), q = b.getBoundingClientRect(), t = document.querySelector('.tabs').getBoundingClientRect(), e = b.parentElement.previousElementSibling, g = document.createRange(); g.selectNodeContents(e);
+                return [Math.round(q.height), q.bottom <= t.top, new Set([...g.getClientRects()].map(x => Math.round(x.top))).size, document.documentElement.scrollWidth <= innerWidth]; }""")
+            ok(isinstance(r, list) and r[0] >= 44 and r[1:] == [True, 1, True], "W51 offline 8 %d px: 44 px, above the tab bar, the line in one piece (%r)" % (w, r))
+        s.stall = 0
+        b.click()
+        till(lambda: p.title().endswith("v9.9.2"))
+        ok(p.title().endswith("v9.9.2") and line(p) == base("9.9.2"), "W51 offline 8 새로 고침 shows the newer page (%r)" % line(p))
+    p.close()
+    quiet(s)
+    s.stall, s.etag = 7, "b"
+    p, d, st = opened(c, s)
+    p.wait_for_timeout(4500)
+    ok(line(p) == base("9.9.2") + KEPT and p.locator("[data-offnew]").count() == 0, "W51 offline 9 the same page with another ETag: no newer page said (%r)" % line(p))
+    p.close()
+    s.stall = 0
+
+    # ---- 10: the server's own answers; a body that breaks
+    for code in (503, 429):
+        s.answer["web/index.html"] = code
+        p, d, st = opened(c, s)
+        ok(st == 200 and line(p) == base("9.9.2") + KEPT, "W51 offline 10 %d: the kept page (%r, %r)" % (code, st, line(p)))
+        p.close()
+    s.answer["web/index.html"] = 404
+    p, d, st = opened(c, s)
+    ok(st == 404 and line(p) is None, "W51 offline 10 404: the server's own page (%r)" % st)
+    p.close()
+    s.answer["web/index.html"], s.ver = "cut", "9.9.3"
+    opened(c, s)[0].close()
+    s.down()
+    p, d, st = opened(c, s)
+    ok(st == 200 and line(p) == base("9.9.2") + KEPT, "W51 offline 10 a download that broke half way leaves the kept page whole (%r, %r)" % (st, line(p)))
+    p.close()
+
+    # ---- 14 and 15: a vendor file that did not come, a vendor file that changed
+    s = site()
+    c = phone(s)
+    s.answer = {KEEP[2]: "drop", KEEP[3]: "drop"}
+    p = first(c, s, 2)
+    ok(keys(p) == sorted(KEEP[:2]), "W51 offline 14 the first visit without the alphaTab files keeps the other two (%r)" % keys(p))
+    p.close()
+    s.answer = {}
+    p = opened(c, s)[0]
+    till(lambda: len(keys(p)) == 4)
+    ok(keys(p) == sorted(KEEP), "W51 offline 14 the next visit adds them (%r)" % keys(p))
+    p.close()
+    quiet(s)
+    s.swap = {ALPHA: lambda b: b"/* a newer alphaTab */" + b, "sw.js": lambda b: re.sub(rb"(VENDOR = ')[0-9a-f]{12}'", rb"\g<1>0123456789ab'", b)}
+    p = opened(c, s)[0]
+    r = till(lambda: ev(p, "async (u) => { const r = await caches.match(new URL('../' + u, location.href).href); return !!r && (await r.text()).startsWith('/* a newer alphaTab */'); }", ALPHA))
+    ok(r is True, "W51 offline 15 a new alphaTab and its sw.js: kept after one opening (%r)" % r)
+    ok(line(p) == base(V0), "W51 offline 15 nothing said of it (%r)" % line(p))
+    p.close()
+    quiet(s)
+
+    # ---- 11: turned off
+    spec = importlib.util.spec_from_file_location("flexbuild51", os.path.join(ROOT, "tools", "build.py"))
+    B = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(B)
+    B.OFFLINE = False
+    off = B.sw_text([]) if hasattr(B, "sw_text") else ""
+    s.swap = {"sw.js": lambda b: off.encode("utf-8"), "web/index.html": lambda b: b.replace(b'"offline":true', b'"offline":false', 1)}
+    p = opened(c, s)[0]
+    till(lambda: regs(p) == 0 and not ev(p, "() => caches.keys()"))
+    p.wait_for_timeout(1500)
+    r = [regs(p), ev(p, "() => caches.keys()")]
+    ok("flexrig-" in off and r == [0, []], "W51 offline 11 OFFLINE = False: one opening later no registration, no cache (%r)" % r)
+    ok(line(p) == base(V0), "W51 offline 11 the line of 홈 as before (%r)" % line(p))
+    p.close()
+    s.log.clear()
+    p = opened(c, s)[0]
+    p.wait_for_timeout(500)
+    ok("sw.js" not in s.log and regs(p) == 0, "W51 offline 11 the next opening asks for no worker (%r)" % s.log)
+    p.close()
+    s.down()
+    p, d, st = opened(c, s)
+    ok(st is None, "W51 offline 11 no server: nothing opens, as in v0.31.0 (%r)" % st)
+    p.close()
+
+    # ---- 12: the Claude app and a frame
+    s = site()
+    c = phone(s, init="window.claude = {};")
+    p = opened(c, s)[0]
+    p.wait_for_timeout(800)
+    a = [regs(p), "sw.js" in s.log, line(p) == base(V0)]
+    c = phone(s)
+    p = opened(c, s, "frame.html")[0]
+    p.wait_for_timeout(800)
+    b = [regs(p), "sw.js" in s.log, len(p.frames) == 2 and line(p.frames[1]) == base(V0)]
+    ok(a == b == [0, False, True], "W51 offline 12 with window.claude, and in a frame: no registration, sw.js not asked for (%r, %r)" % (a, b))
+    r = ev(p.frames[1], "() => window.FLEXAPP.search('오프라인').filter(x => x.title === '오프라인').length")
+    ok(r == 0, "W51 offline 12 찾기 does not say it opens without the network there (%r)" % r)
+
+    # ---- 13: a browser that refuses to store
+    s = site()
+    s.swap["sw.js"] = lambda b: b"caches.open = function () { return Promise.reject(new Error('refused')); };\n" + b
+    c = phone(s)
+    p = opened(c, s)[0]
+    r = [till(lambda: regs(p) == 1, 3000)]
+    p.wait_for_timeout(500)
+    p.close()
+    p, d, st = opened(c, s)
+    p.wait_for_timeout(300)
+    r += [ev(p, "() => !!navigator.serviceWorker.controller"), st, line(p) == base(V0)]
+    ok(r == [True, True, 200, True], "W51 offline 13 storing refused: the page opens through the worker, nothing added (%r)" % r)
+
+    # ---- the file on the phone (file://): no worker, no request
+    c = phone(s)
+    p = c.new_page()
+    out, said = [], []
+    p.on("request", lambda q: out.append(q.url) if not q.url.startswith(("file:", "data:", "blob:")) else None)
+    p.on("console", lambda m: said.append(m.text) if m.type == "error" else None)
+    p.goto(URL + "#home")
+    p.wait_for_timeout(500)
+    ok(not out and not said and line(p) == base(V0), "W51 offline file://: no request, no error, the line as before (%r, %r, %r)" % (out[:3], said[:3], line(p)))
+    ok(not errs, "W51 offline page errors: %s" % errs[:3])
+    for c in ctxs:
+        c.close()
+    for s in sites:
+        s.down()
+
+
 def w50_mark(browser, kw):
     """v0.31.0 (plan v0.31.0 section 3): one word at the end of a heading says what a part is: 가상 (the model in the manual),
     설계 (values the app holds), 실제 기기 (the remote, the only part that reads and writes the unit). The lines that said it
@@ -28621,6 +28995,8 @@ def main():
             w50_mark(browser, kw)
             w50_turn(browser, kw)
             w50_store(browser, kw)
+            # v0.32.0 (plan v0.32.0 section 2)
+            w51_offline(browser, kw)
             w42_find(browser, kw)
             w42_app(browser, kw)
             w43_app(browser, kw)
