@@ -5789,17 +5789,20 @@ def mock_dev(ctx, st):
     ctx.route(re.compile(r"^http://headrushflexprime\.local/"), handle)
 
 
-def remote_open(ctx, path="/api/v1", wait=True, tab="edit", view="table"):
+def remote_open(ctx, path="/api/v1", wait=True, tab="edit", view="table", retry=False):
     """Open a device page and run the remote file in it, as the Userscripts extension does. v0.26.0: the remote opens
     on the tab 연주; tab (default 편집, where the grid and its sheets are) is tapped right after the script runs, None
     stays on 연주. v0.27.0: 편집 opens on the chain view; view (default table, the Scene 표 with the grid) is tapped
     right after the tab, None stays on the chain view. wait: slot 14 shown (편집) or, on another tab, there (the screen
-    was read)."""
+    was read). v0.30.0: retry: a read that got no answer is tried again by the remote; off here (the counts of requests in
+    the groups before it), on in w49_stale."""
     page = ctx.new_page()
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(DEV + path)
     page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+    if not retry:
+        page.evaluate("() => { if (window.__flexrigRemote) window.__flexrigRemote.retry = false; }")
     if tab:
         rtab(page, tab, view)
     if wait and tab == "edit":
@@ -10316,6 +10319,598 @@ def w42_hold(browser, kw):
 
     bad = [BAN.findall(x) for x in seen if BAN.search(x)]
     ok(seen and not bad, "W42 hold no banned word or em dash in the lines and questions (%r)" % bad[:3])
+
+
+def w49_stale(browser, kw):
+    """v0.30.0 (plan v0.30.0 P2) on the YOU-shaped mock (A1 CLEAN / A2 DRIVE / A3 LEAD). a) −/+, 켜짐 and a dial's turn
+    start from the value on the screen: when the block was read more than 2 s ago it is read first, and a key the unit
+    holds another value of is drawn again and nothing is sent; within 2 s, after an own write and for a typed number the
+    requests are as before b) the page shown again while a write of many keys or a move runs does not stop it: the screen
+    is read once it ended, its result stays; a read started otherwise still stops it c) a 켬·끔 복사 or 모든 Scene run that
+    stopped after a key went out keeps the keys left: the box with 이어서 and 지금대로, the first 저장 stops, the record for
+    the next page; 이어서 reads first and refuses on a change d) a read of the screen that got no answer is tried again
+    after 1, 2 and 4 s, reads only; not for 401 or 403, not after a press, hidden or closed."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    KEY = "flexrig.remote.hold.v1"
+    OD = "/api/v1/object-properties/Evil/Engine/Patch/Palace_OD"
+    VIS = "() => document.dispatchEvent(new Event('visibilitychange'))"
+    seen = []
+
+    def until(page, fn, n=160):
+        for _ in range(n):
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            page.wait_for_timeout(50)
+        try:
+            return bool(fn())
+        except Exception:
+            return False
+
+    def opened(st, ctx=None, size=None, **ro):
+        """the mock (st["hold"] = n: the n-th FootSwitch PUT is kept in st["kept"] until let(st); st["refuse"] = n: that one
+        answers 500); dialogs land in st["asked"], answered from st["answers"] (yes once it runs out)"""
+        st.setdefault("n", 0)
+        st.setdefault("kept", [])
+
+        def hook(r):
+            q = r.request
+            if q.method == "PUT" and q.url.split("?")[0].endswith("/Evil/Engine/FootSwitch"):
+                st["n"] += 1
+                if st.get("refuse") == st["n"]:
+                    st["log"].append(("PUT", FS_URL, q.post_data))
+                    return r.fulfill(status=500, content_type="application/json", body="{}")
+                if st.get("hold") == st["n"]:
+                    st["kept"].append(r)
+                    return None
+            return st["_handle"](r)
+        if not ctx:
+            ctx = browser.new_context(**(dict(kw, viewport={"width": size[0], "height": size[1]}) if size else kw))
+            ctx.set_default_timeout(5000)
+            mock_dev(ctx, st)
+            ctx.route(ROUTE, hook)
+        page, errs = remote_open(ctx, **ro)
+        st["asked"], st["answers"] = [], []
+
+        def dlg(d):
+            st["asked"].append(d.message)
+            a = st["answers"].pop(0) if st["answers"] else True
+            d.dismiss() if a is False else d.accept() if a is True else d.accept(a)
+        page.on("dialog", dlg)
+        page.wait_for_timeout(200)
+        return ctx, page, errs
+
+    def tapif(page, sel):
+        """a tap where the button is there (a button this version adds is missing before it)"""
+        if page.locator("#frr " + sel).count():
+            page.locator("#frr " + sel).first.click(timeout=3000)
+            return True
+        return False
+
+    def let(st):
+        for r in st["kept"]:
+            st["_handle"](r)
+        st["kept"], st["hold"] = [], None
+
+    stx = lambda page: page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+    lastl = lambda page: page.locator("#frr-last").inner_text()
+    busy = lambda page: page.evaluate("() => { const b = %s.querySelector(\"#frr [data-a='save']\"); return !b || b.disabled; }" % SH)
+    fsm = lambda st, n: [st["fs"]["props"]["Scene%d_%d_Mode" % (n, i)] for i in range(14)] + [st["fs"]["props"]["SceneDoubleSwitch%d" % n]]
+
+    def reqs(st, n0=0):
+        """the requests since n0, short: ('GET', 'Rigs'), ('PUT', 'Palace_OD', '{"Drive":0.61}')"""
+        return [(m, p.rsplit("/", 1)[1]) if b is None else (m, p.rsplit("/", 1)[1], b) for m, p, b in st["log"][n0:]]
+
+    def writes(st, n0=0):
+        return [x for x in reqs(st, n0) if x[0] != "GET"]
+
+    # ================================================================ a) values the unit changed since the read
+    KN = {"up": "#frr-pn [data-k='Drive'] [data-a='up']", "dn": "#frr-pn [data-k='Drive'] [data-a='dn']", "on": "#frr-pn .bh [data-a='on']"}
+
+    def sheet3(st):
+        ctx, page, errs = opened(st)
+        rslot(page, 3)
+        page.wait_for_selector("#frr-pn [data-k='Drive']", timeout=5000)
+        page.wait_for_timeout(100)
+        return ctx, page, errs
+
+    drive = lambda page: page.locator("#frr-pn [data-k='Drive'] output").inner_text().strip()
+    od = lambda st: st["objs"]["Palace_OD"]["props"]
+
+    def tap(page, st, sel, ms=700):
+        n0 = len(st["log"])
+        page.locator(sel).first.click(timeout=3000)
+        page.wait_for_timeout(ms)
+        until(page, lambda: not busy(page))
+        return writes(st, n0), reqs(st, n0)
+
+    def turn(page, st, dy, ms=700, rest=200):
+        """a finger on the Drive dial: rests, moves dy px up in steps, lets go"""
+        n0 = len(st["log"])
+        page.locator("#frr-pn [data-k='Drive'] .kd").scroll_into_view_if_needed()
+        b = page.locator("#frr-pn [data-k='Drive'] .kd").bounding_box()
+        x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.wait_for_timeout(rest)
+        page.mouse.move(x, y - 7)
+        page.mouse.move(x, y - dy)
+        page.wait_for_timeout(30)
+        page.mouse.up()
+        page.wait_for_timeout(ms)
+        until(page, lambda: not busy(page))
+        return writes(st, n0), reqs(st, n0)
+
+    st = dev_you()
+    ctx, page, errs = sheet3(st)
+    w, r0 = tap(page, st, KN["up"])
+    ok(w == [("PUT", "Palace_OD", '{"Drive":0.61}')] and r0 == [("GET", "Rigs"), ("PUT", "Palace_OD", '{"Drive":0.61}'), ("GET", "Palace_OD")],
+       "W49 stale a) + within 2 s of the sheet's read: rig, value, read-back, as before (%r)" % r0)
+    page.wait_for_timeout(2100)
+    w, r = tap(page, st, KN["up"])
+    ok(r == [("GET", "Palace_OD"), ("GET", "Rigs"), ("PUT", "Palace_OD", '{"Drive":0.62}'), ("GET", "Palace_OD")],
+       "W49 stale a) + after a pause: the block read first, unchanged, then as before (%r)" % r)
+    page.wait_for_timeout(2100)
+    n0 = len(st["log"])
+    for _ in range(3):
+        page.locator(KN["up"]).click()
+    page.wait_for_timeout(900)
+    r = reqs(st, n0)
+    ok(abs(od(st)["Drive"] - 0.65) < 1e-6 and drive(page) == "65" and r[0] == ("GET", "Palace_OD") and ("GET", "Palace_OD") not in r[1:2],
+       "W49 stale a) three quick + after a pause: one read first, no tap lost, Drive 65 (%r, %r, %r)" % (od(st)["Drive"], drive(page), r))
+    page.wait_for_timeout(2100)
+    # the unit's own knob: Drive 90
+    od(st)["Drive"] = 0.9
+    w, r = tap(page, st, KN["up"])
+    s = stx(page)
+    seen.append(s)
+    ok(not w and drive(page) == "90" and "기기 값이 90으로 바뀌어 있음 · 안 보냄 · 다시 누르면 이 값에서" in s and "Drive" in s and "바뀌어 있음" in lastl(page),
+       "W49 stale a) Drive set to 90 on the unit, + on a sheet that shows 65: nothing sent, the row shows 90 and the line says it (%r, %r, %r)" % (w, drive(page), s[:90]))
+    w, r = tap(page, st, KN["up"])
+    ok(w == [("PUT", "Palace_OD", '{"Drive":0.91}')] and len(r) == 3 and drive(page) == "91",
+       "W49 stale a) + again: from 90, no second read first (%r)" % r)
+    page.wait_for_timeout(2100)
+    od(st)["Drive"] = 0.3
+    w, r = tap(page, st, KN["dn"])
+    ok(not w and drive(page) == "30", "W49 stale a) − on an old value: nothing sent, 30 (%r, %r)" % (w, drive(page)))
+    # 켜짐: the unit's switch turned it on while the sheet shows 꺼짐
+    page.wait_for_timeout(2100)
+    od(st)["On"] = True
+    b0 = page.locator(KN["on"]).inner_text().strip()
+    w, r = tap(page, st, KN["on"])
+    s = stx(page)
+    seen.append(s)
+    ok(b0 == "꺼짐" and not w and page.locator(KN["on"]).inner_text().strip() == "켜짐" and "기기 값이 켜짐으로 바뀌어 있음 · 안 보냄" in s,
+       "W49 stale a) 꺼짐 on the sheet, on on the unit: the tap sends nothing and shows 켜짐 (%r, %r)" % (w, s[:90]))
+    w, r = tap(page, st, KN["on"])
+    ok(w == [("PUT", "Palace_OD", '{"On":false}')] and page.locator(KN["on"]).inner_text().strip() == "꺼짐", "W49 stale a) the next tap turns it off (%r)" % w)
+    # the dial
+    page.wait_for_timeout(2100)
+    od(st)["Drive"] = 0.8
+    w, r = turn(page, st, 14)
+    s = stx(page)
+    seen.append(s)
+    ok(not w and drive(page) == "80" and "기기 값이 80으로 바뀌어 있음 · 안 보냄" in s,
+       "W49 stale a) a small turn of a dial that shows 30, 80 on the unit: nothing sent, 80 (%r, %r, %r)" % (w, drive(page), s[:90]))
+    w, r = turn(page, st, 20)
+    ok(w and json.loads(w[-1][2])["Drive"] == 0.9 and drive(page) == "90" and r[0] == ("GET", "Rigs"), "W49 stale a) turned again within 2 s: from 80, 10 %% of the way, no read first (%r, %r)" % (w, r[:2]))
+    page.wait_for_timeout(2100)
+    w, r = turn(page, st, 20)
+    ok(w and json.loads(w[-1][2])["Drive"] == 1 and r[0] == ("GET", "Palace_OD") and drive(page) == "100", "W49 stale a) after a pause, unchanged on the unit: read first, then the turn goes out (%r)" % r)
+    # a turn let go before the read answers still goes out; a turn on a dial of a page left alone sends nothing
+    page.wait_for_timeout(2100)
+    page.evaluate("() => { const f = window.fetch; window.__slow = 1; window.fetch = (u, o) => window.__slow && /Palace_OD$/.test(u) && (!o || o.method === 'GET') ? new Promise(r => setTimeout(r, 500)).then(() => f(u, o)) : f(u, o); }")
+    w, r = turn(page, st, -40, 1800)
+    ok(w == [("PUT", "Palace_OD", '{"Drive":0.8}')] and drive(page) == "80", "W49 stale a) let go before the slow read answered: the last value goes out once (%r, %r)" % (w, drive(page)))
+    # a tap, the sheet closed before the read answers: the value goes out all the same (as a value waiting when a sheet closes)
+    page.wait_for_timeout(2100)
+    n0 = len(st["log"])
+    page.locator(KN["dn"]).click()
+    rclose(page)
+    page.wait_for_timeout(1400)
+    ok(writes(st, n0) == [("PUT", "Palace_OD", '{"Drive":0.79}')], "W49 stale a) −, then 닫기 before the read answered: sent (%r)" % writes(st, n0))
+    page.evaluate("() => { window.__slow = 0; }")
+    # a typed number goes out as typed, no read first
+    rslot(page, 3)
+    page.wait_for_selector("#frr-pn [data-k='Drive']", timeout=5000)
+    page.wait_for_timeout(2200)
+    od(st)["Drive"] = 0.5
+    st["answers"] = ["25"]
+    w, r = tap(page, st, "#frr-pn [data-k='Drive'] .kd")
+    ok(r == [("GET", "Rigs"), ("PUT", "Palace_OD", '{"Drive":0.25}'), ("GET", "Palace_OD")] and drive(page) == "25",
+       "W49 stale a) a typed number after a pause: the same three requests as before (%r)" % r)
+    # the block read first gets no answer: nothing sent, writing stops as after a rig read that failed
+    page.wait_for_timeout(2100)
+    st["fail_get"] = r"/Palace_OD$"
+    w, r = tap(page, st, KN["up"])
+    s = stx(page)
+    ok(not w and "연결 안 됨" in s and page.locator(KN["up"]).is_disabled(), "W49 stale a) the read before the write failed: nothing sent, writing stopped (%r, %r)" % (w, s[:60]))
+    st["fail_get"] = None
+    ok(not errs, "W49 stale a) page errors: %s" % errs[:3])
+    ctx.close()
+    # an on/off key of the block, and another block's model changed on the unit
+    st = dev_you()
+    st["chain"][11] = 11
+    dev_make(st, 12)
+    ctx, page, errs = opened(st)
+    rslot(page, 12)
+    page.wait_for_selector("#frr-pn [data-k='SltPhase'] [data-a='tg']", state="attached", timeout=5000)
+    page.wait_for_timeout(2200)
+    st["objs"]["Tri_Fuzz"]["props"]["SltPhase"] = True
+    n0 = len(st["log"])
+    page.locator("#frr-pn [data-k='SltPhase'] [data-a='tg']").dispatch_event("click")
+    page.wait_for_timeout(700)
+    ok(not writes(st, n0) and page.locator("#frr-pn [data-k='SltPhase'] [data-a='tg']").inner_text().strip() == "켜짐" and "SltPhase" in stx(page) and "안 보냄" in stx(page),
+       "W49 stale a) an on/off key the unit changed: nothing sent, shown as read (%r, %r)" % (writes(st, n0), stx(page)[:80]))
+    rslot(page, 4)
+    page.wait_for_selector("#frr-pn [data-k='GainA']", timeout=5000)
+    page.wait_for_timeout(2200)
+    st["objs"]["Amp"]["props"]["Type"] = 2
+    n0 = len(st["log"])
+    page.locator("#frr-pn [data-k='GainA'] [data-a='up']").click()
+    page.wait_for_timeout(700)
+    seen.append(stx(page))
+    ok(not writes(st, n0) and "모델이 기기에서 바뀌어 있음 · 안 보냄" in stx(page) and page.locator("#frr-pn select").first.input_value() == "2",
+       "W49 stale a) the block's model changed on the unit: nothing sent, the sheet read again (%r, %r)" % (writes(st, n0), stx(page)[:80]))
+    ok(not errs, "W49 stale a) tg page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ b) the page shown again while a write of many keys runs
+    def swap13(page):
+        rscene(page, 1)
+        page.locator("#frr-pn [data-a='scswap'][data-v='3']").click()
+
+    st = dev_you()
+    before = {n: fsm(st, n) for n in (1, 2, 3)}
+    ctx, page, errs = opened(st)
+    st["hold"] = 3
+    swap13(page)
+    until(page, lambda: st["kept"])
+    guis = lambda st, n0=0: sum(1 for x in reqs(st, n0) if x[:2] == ("GET", "Gui"))
+    g0 = guis(st)
+    page.evaluate(VIS)
+    page.wait_for_timeout(250)
+    g1 = guis(st)
+    let(st)
+    until(page, lambda: not busy(page) and re.search("맞음|멈춤", lastl(page)), 200)
+    page.wait_for_timeout(600)
+    line = lastl(page)
+    seen.append(line)
+    ok(len(fs_puts(st)) == 10 and "30개 가운데 30개 맞음" in line and fsm(st, 1) == before[3] and fsm(st, 3) == before[1] and fsm(st, 2) == before[2],
+       "W49 stale b) the page shown again after 3 of 10 keys of 자리 바꾸기: all 10 go out, 30 of 30 (%d, %r)" % (len(fs_puts(st)), line))
+    i = max(k for k, x in enumerate(st["log"]) if x[0] == "PUT")
+    ok(g1 == g0 and guis(st) == g0 + 1 and guis(st, i) == 1 and "30개 맞음" in line and "연결됨" in page.locator("#frr-cn").inner_text(),
+       "W49 stale b) the screen is read once, after the run, and its result stays in 방금 (%d %d %d, %r)" % (g0, g1, guis(st), line))
+    ok(not errs, "W49 stale b) page errors: %s" % errs[:3])
+    ctx.close()
+    # a read of the screen started otherwise (the remote opened again from the extension) still stops a run
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    st["hold"] = 3
+    k = len(fs_puts(st))
+    swap13(page)
+    until(page, lambda: st["kept"])
+    page.evaluate("() => { window.__flexrigRemote.show(); }")
+    page.wait_for_timeout(300)
+    let(st)
+    until(page, lambda: not busy(page) and "멈춤" in lastl(page), 200)
+    page.wait_for_timeout(400)
+    ok(len(fs_puts(st)) - k == 3 and "3개 보낸 뒤 멈춤 · 새로 읽은 화면이 있어 멈춤" in lastl(page), "W49 stale b) a newer read of the screen still stops it (%d, %r)" % (len(fs_puts(st)) - k, lastl(page)))
+    ok(not errs, "W49 stale b) newer read page errors: %s" % errs[:3])
+    ctx.close()
+    # a block move: the page shown again while a rig read of it is on the way, the block out of its slot
+    st = dev_you()
+    st["chain"][10] = 0
+    ctx, page, errs = opened(st)
+    rmenu(page, "mvsw")
+    rslot(page, 10)
+    until(page, lambda: page.locator("#frr-pn [data-a='mv'][data-v='1']").count())
+    page.evaluate("""() => { const f = window.fetch.bind(window); let out = false; window.fetch = (u, o) => {
+      const p = f(u, o);
+      if (o && o.method === 'PUT') out = true;
+      else if (out && /API\\/Rigs$/.test(u)) { out = false; window.__woke = 1; setTimeout(() => document.dispatchEvent(new Event('visibilitychange')), 0); }
+      return p; }; }""")
+    page.locator("#frr-pn [data-a='mv'][data-v='1']").click()
+    until(page, lambda: re.search("블록 옮김|멈춤|옮기지 않음", lastl(page)), 300)
+    page.wait_for_timeout(300)
+    ok(page.evaluate("() => window.__woke") == 1 and "블록 옮김" in lastl(page) and st["chain"][9:11] == [0, 10],
+       "W49 stale b) a block move goes on when the page is shown again, no block left out (%r, %r)" % (lastl(page), st["chain"][9:13]))
+    ok(not errs, "W49 stale b) move page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ c) a stopped 켬·끔 복사 and 모든 Scene
+    acts = lambda page, at="#frr-pn": page.evaluate("(at) => Array.from(%s.querySelectorAll(at + ' [data-cpp] button')).map(b => b.getAttribute('data-a') + ':' + b.textContent.trim())" % SH, at)
+    boxt = lambda page, at="#frr-pn": page.evaluate("(at) => { const b = %s.querySelector(at + ' [data-cpp]'); return b ? b.textContent.replace(/\\s+/g, ' ').trim() : ''; }" % SH, at)
+
+    def ended(page):
+        until(page, lambda: not busy(page) and re.search("맞음|멈춤|실패|안 보냄", lastl(page)), 200)
+        page.wait_for_timeout(300)
+        seen.append(lastl(page))
+        return lastl(page)
+
+    def copy31(page, st, n):
+        """A3 → A1 (5 keys differ), the n-th PUT refused by the device"""
+        rscene(page, 3)
+        page.wait_for_selector("#frr-pn [data-a='sccopy'][data-v='1']", timeout=5000)
+        st["n"], st["refuse"] = 0, n
+        page.locator("#frr-pn [data-a='sccopy'][data-v='1']").click()
+        r = ended(page)
+        st["refuse"] = None
+        return r
+
+    def press(page, st):
+        """저장 once: the dialogs, the POSTs, the status line, the requests it made"""
+        a, n = len(st["asked"]), len(st["log"])
+        page.locator("#frr [data-a='save']").click(timeout=3000)
+        page.wait_for_timeout(300)
+        until(page, lambda: not busy(page))
+        page.wait_for_timeout(200)
+        seen.append(stx(page))
+        return st["asked"][a:], [x for x in writes(st, n) if x[0] == "POST"], stx(page), len(st["log"]) - n
+
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    line = copy31(page, st, 3)
+    ok("2개 보낸 뒤 멈춤" in line and "남은 키 3개" in line and "이어서" in line, "W49 stale c) A3 → A1 stopped after 2 of 5 keys: the line counts what is left (%r)" % line)
+    b3, t3 = acts(page), boxt(page)
+    rscene(page, 1)
+    page.wait_for_timeout(150)
+    b1, t1 = acts(page), boxt(page)
+    rscene(page, 2)
+    page.wait_for_timeout(150)
+    b2 = acts(page)
+    seen += [t1, t3]
+    ok(b1 == b3 == ["cpgo:이어서", "cpkeep:지금대로"] and "멈춤" in t1 and "A3 → A1" in t1 and "남은 키 3개" in t1 and b2 == [],
+       "W49 stale c) the Scene 창 of both Scenes shows 멈춤 · 남은 키 3개 with 이어서 and 지금대로, A2's does not (%r, %r, %r)" % (b1, b2, t1[:120]))
+    rclose(page)
+    e1 = acts(page, "#frr-todo")
+    ok(e1 == ["cpgo:이어서", "cpkeep:지금대로"], "W49 stale c) 확인할 것 on 편집 shows it too (%r)" % e1)
+    q1, p1, s1, r1 = press(page, st)
+    ok(not q1 and not p1 and r1 == 0 and "저장 안 함 · 멈춘 A3 LEAD → A1 CLEAN 복사 · 남은 키 3개" in s1 and "저장 한 번 더" in s1 and "Scene 값 확인 안 됨" not in s1,
+       "W49 stale c) the first 저장 stops: no question, no request, the stopped copy named once (%r %r %r %r)" % (q1, p1, r1, s1[:160]))
+    st["answers"] = [False]
+    q2, p2, s2, r2 = press(page, st)
+    seen += q2
+    ok(len(q2) == 1 and "멈춘 복사를 이대로 저장: A3 → A1 (남은 키 3개)" in q2[0] and not p2, "W49 stale c) the next 저장 asks with it; no sends nothing (%r %r)" % (q2, p2))
+    # kept for the next page: opened again in the same browser
+    page.close()
+    ctx, page, errs2 = opened(st, ctx)
+    s0 = stx(page)
+    rscene(page, 1)
+    page.wait_for_timeout(200)
+    b1 = acts(page)
+    rclose(page)
+    q1, p1, s1, r1 = press(page, st)
+    ok("이전 접속에서 끝나지 않은 것 있음" in s0 and b1 == ["cpgo:이어서", "cpkeep:지금대로"] and not q1 and not p1 and "남은 키 3개" in s1,
+       "W49 stale c) the page opened again keeps it: the box and the first 저장 stops (%r %r %r %r)" % (s0[:60], b1, q1, s1[:120]))
+    # 이어서: reads first, then the three keys left, one a request
+    rscene(page, 1)
+    page.wait_for_timeout(150)
+    n0 = len(st["log"])
+    tapif(page, "#frr-pn [data-a='cpgo']")
+    line = ended(page)
+    r = reqs(st, n0)
+    w = [json.loads(x[2]) for x in r if x[0] == "PUT"]
+    ok([x[1] for x in r[:3]] == ["Chain", "FootSwitch", "Rigs"] and len(w) == 3 and all(len(x) == 1 for x in w) and fsm(st, 1) == fsm(st, 3) and "5개 가운데 5개 맞음" in line and "이어서" in line,
+       "W49 stale c) 이어서: the chain, the FootSwitch and the rig read, 3 PUTs of one key, A1 as A3, 5 of 5 (%r, %r)" % (w, line))
+    ok(acts(page) == [] and acts(page, "#frr-todo") == [] and page.evaluate("(k) => localStorage.getItem(k)", KEY) is None, "W49 stale c) the box and the record are gone (%r)" % acts(page))
+    rclose(page)
+    q, p, s, _ = press(page, st)
+    ok(len(q) == 1 and "멈춘" not in q[0] and len(p) == 1, "W49 stale c) 저장 then asks as usual and saves once (%r %r)" % (q, p))
+    ok(not errs and not errs2, "W49 stale c) page errors: %s" % (errs + errs2)[:3])
+    ctx.close()
+
+    # 이어서 refuses when what it finishes changed on the unit: a key of the target, the source, the block in a slot
+    for what, change, word in (("a key of A1", lambda s: s["fs"]["props"].__setitem__("Scene1_8_Mode", 0), "A1 9 BBD Delay"),
+                               ("the source A3", lambda s: s["fs"]["props"].__setitem__("Scene3_8_Mode", 0), "A3 켬·끔이 기기에서 바뀜 (9 BBD Delay)"),
+                               ("the name of A1", lambda s: s["fs"]["props"].__setitem__("UserFootSwitchText1", "SOLO"), "이름이 기기에서 바뀜 (CLEAN → SOLO)"),
+                               ("the block in slot 8", lambda s: (s["chain"].__setitem__(7, 11), dev_make(s, 8)), "8번 칸의 블록이 바뀜")):
+        st = dev_you()
+        ctx, page, errs = opened(st)
+        copy31(page, st, 3)
+        change(st)
+        rclose(page, "[data-a='reload']")
+        page.wait_for_timeout(500)
+        until(page, lambda: not busy(page))
+        rscene(page, 1)
+        page.wait_for_timeout(200)
+        n0 = len(st["log"])
+        tapif(page, "#frr-pn [data-a='cpgo']")
+        line = ended(page)
+        ok(not writes(st, n0) and len(st["log"]) - n0 >= 3 and word in line and "안 보냄" in line and acts(page) == ["cpgo:이어서", "cpkeep:지금대로"],
+           "W49 stale c) %s changed since: 이어서 reads and sends nothing, and says it (%r, %r)" % (what, writes(st, n0), line))
+        n0, a0 = len(st["log"]), len(st["asked"])
+        tapif(page, "#frr-pn [data-a='cpkeep']")
+        page.wait_for_timeout(200)
+        ok(len(st["log"]) == n0 and acts(page) == [] and "지금대로 둠" in lastl(page), "W49 stale c) %s: 지금대로 forgets it, no request (%r, %r)" % (what, reqs(st, n0), lastl(page)))
+        st["answers"] = [False]
+        rclose(page)
+        q, p, s, _ = press(page, st)
+        ok(len(q) == 1 and "멈춘" not in q[0], "W49 stale c) %s: then 저장 asks as usual (%r)" % (what, q))
+        ok(not errs, "W49 stale c) %s page errors: %s" % (what, errs[:3]))
+        ctx.close()
+
+    # 모든 Scene: 8 Graphic EQ 켬 sets A1 and A2 (A3 is on): stopped after one
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    page.locator("#frr [data-a='scope'][data-v='all']").click()
+    page.wait_for_timeout(80)
+    st["n"], st["refuse"] = 0, 2
+    page.locator("#frr [data-cell='1:8']").click()
+    line = ended(page)
+    st["refuse"] = None
+    t = boxt(page, "#frr-todo")
+    seen.append(t)
+    ok("1개 보낸 뒤 멈춤" in line and "남은 키 1개: A2 8 Graphic EQ 켬" in line and "모든 Scene 8 Graphic EQ 켬" in t and "남은 키 1개" in t,
+       "W49 stale c) 모든 Scene stopped after 1 of 2: the line and 확인할 것 name the key left (%r, %r)" % (line, t[:120]))
+    q1, p1, s1, r1 = press(page, st)
+    ok(not q1 and not p1 and r1 == 0 and "저장 안 함 · 멈춘 모든 Scene 8 Graphic EQ 켬 · 남은 키 1개" in s1, "W49 stale c) 모든 Scene: the first 저장 stops (%r %r)" % (q1, s1[:120]))
+    k = len(fs_puts(st))
+    tapif(page, "#frr-todo [data-a='cpgo']")
+    line = ended(page)
+    ok(fs_puts(st)[k:] == [{"Scene2_7_Mode": 1}] and acts(page, "#frr-todo") == [], "W49 stale c) 모든 Scene 이어서 from 확인할 것: the one key left (%r, %r)" % (fs_puts(st)[k:], line))
+    ok(not errs, "W49 stale c) 모든 Scene page errors: %s" % errs[:3])
+    ctx.close()
+    # the person sets the key left by its own cell (이 Scene만): nothing is left, nothing to ask
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    page.locator("#frr [data-a='scope'][data-v='all']").click()
+    page.wait_for_timeout(80)
+    st["n"], st["refuse"] = 0, 2
+    page.locator("#frr [data-cell='1:8']").click()
+    ended(page)
+    st["refuse"] = None
+    page.locator("#frr [data-a='scope'][data-v='one']").click()
+    page.wait_for_timeout(80)
+    had = acts(page, "#frr-todo")
+    page.locator("#frr [data-cell='2:8']").click()
+    until(page, lambda: not busy(page) and "Graphic EQ 켬" in lastl(page))
+    page.wait_for_timeout(200)
+    st["answers"] = [False]
+    q, p, s, _ = press(page, st)
+    ok(had and acts(page, "#frr-todo") == [] and len(q) == 1 and "멈춘" not in q[0], "W49 stale c) the key left set by its own cell: nothing is left (%r, %r)" % (had, q))
+    ok(not errs, "W49 stale c) cell page errors: %s" % errs[:3])
+    ctx.close()
+
+    # a stored copy of another shape is not used
+    for what, cut in (("a key that is no Scene key", lambda c: c["items"][0].__setitem__("key", "SceneActive1")), ("a value 3", lambda c: c["items"][0].__setitem__("v", 3)),
+                      ("13 slots", lambda c: c["sl"].pop()), ("no items", lambda c: c.__setitem__("items", []))):
+        st = dev_you()
+        ctx, page, errs = opened(st)
+        copy31(page, st, 3)
+        rec = json.loads(page.evaluate("(k) => localStorage.getItem(k)", KEY) or "{}")
+        good = bool(rec.get("cp")) and rec.get("v") == 1
+        if good:
+            cut(rec["cp"])
+        page.evaluate("(a) => localStorage.setItem(a[0], a[1])", [KEY, json.dumps(rec)])
+        page.close()
+        k = len(writes(st))
+        ctx, page, errs = opened(st, ctx)
+        rscene(page, 1)
+        page.wait_for_timeout(200)
+        ok(good and acts(page) == [] and len(writes(st)) == k and not errs and page.locator("#frr-pn [data-a='sccopy']").count() > 0,
+           "W49 stale c) a record with %s is removed, no box, no write (%r, %r, %r)" % (what, good, acts(page), errs[:2]))
+        ctx.close()
+
+    # the box on small screens: whole buttons of 44 px above the bottom bar, no sideways scroll
+    for size in ((390, 844), (320, 568), (844, 390)):
+        st = dev_you()
+        ctx, page, errs = opened(st, size=size)
+        copy31(page, st, 3)
+        rscene(page, 1)
+        page.wait_for_timeout(200)
+        g = page.evaluate("""() => { const R = %s, sh = R.getElementById('frr-sh'), d = R.querySelector('.dock').getBoundingClientRect(), b = [...R.querySelectorAll('#frr-pn [data-cpp] button')];
+          if (!b.length) return null;
+          b[b.length - 1].scrollIntoView({block: 'nearest'});
+          return { b: b.map(x => { const r = x.getBoundingClientRect(); return [r.width >= 44 && r.height >= 44, r.bottom <= d.top + 1, r.right <= innerWidth]; }), over: sh.scrollWidth - sh.clientWidth }; }""" % SH)
+        ok(g and all(all(x) for x in g["b"]) and g["over"] <= 0, "W49 stale c) %dx%d: 이어서 and 지금대로 whole, 44 px, above the bar (%r)" % (size[0], size[1], g))
+        ctx.close()
+
+    # ================================================================ d) a read that got no answer is tried again
+    NET = """() => { const f = window.fetch.bind(window); window.__net = true; window.__at = []; window.fetch = (u, o) => {
+      if (/\\/Evil\\/Gui$/.test(u)) window.__at.push(Date.now());
+      return window.__net ? f(u, o) : Promise.reject(new TypeError('net')); }; }"""
+    at = lambda page: page.evaluate("() => window.__at")
+    cn = lambda page: page.locator("#frr-cn").inner_text()
+
+    def off(page, st):
+        """the network gone, the page shown again; how many reads went before"""
+        page.evaluate("() => { window.__net = false; }")
+        page.evaluate(VIS)
+        until(page, lambda: "연결 안 됨" in stx(page), 40)
+
+    st = dev_you()
+    ctx, page, errs = opened(st, tab="play", retry=True)
+    page.evaluate(NET)
+    off(page, st)
+    page.wait_for_timeout(300)
+    n0 = len(st["log"])
+    page.evaluate("() => { window.__net = true; }")
+    got = until(page, lambda: "연결됨 " in cn(page) and len(st["log"]) > n0, 120)
+    page.wait_for_timeout(300)
+    line = lastl(page)
+    seen.append(line)
+    ok(got and "다시 연결됨" in line and not writes(st, n0) and page.locator("#frr [data-a='plfire']:not([disabled])").count() == 3,
+       "W49 stale d) the page shown again before Wi-Fi was back: read again by itself, 다시 연결됨, the pads on, nothing written (%r, %r, %r)" % (got, line, cn(page)))
+    # no network at all: three more reads, 1, 2 and 4 s after each failure, then none
+    off(page, st)
+    said = []
+    for _ in range(100):
+        t = cn(page)
+        if not said or said[-1] != t:
+            said.append(t)
+        page.wait_for_timeout(100)
+    t = at(page)[-4:]
+    gaps = [round((b - a) / 1000.0, 1) for a, b in zip(t, t[1:])]
+    seen += said
+    ok(len(at(page)) == 6 and len(gaps) == 3 and abs(gaps[0] - 1) < 0.35 and abs(gaps[1] - 2) < 0.35 and abs(gaps[2] - 4) < 0.35,
+       "W49 stale d) no answer: three more reads after 1, 2 and 4 s, then none (%r, %d)" % (gaps, len(at(page))))
+    ok(any("다시 연결 중" in x and "2/3" in x for x in said) and "연결 안 됨" in said[-1] and sum("연결 안 됨" in x or "연결 중" in x for x in page.evaluate("() => Array.from(%s.querySelectorAll('.log li')).map(e => e.textContent)" % SH)) <= 4,
+       "W49 stale d) the header says 다시 연결 중 · 2/3 and at the end why there is no connection (%r)" % said)
+    # a press takes over: no more reads by themselves; the line says there is no connection
+    page.evaluate("() => { window.__at = []; }")
+    off(page, st)
+    page.wait_for_timeout(1300)
+    k = len(at(page))
+    rtab(page, "rig", None)
+    page.wait_for_timeout(3500)
+    ok(k == 2 and len(at(page)) == 2 and "연결 안 됨" in cn(page) and "다시 연결 중" not in cn(page), "W49 stale d) a press stops it (%d, %d, %r)" % (k, len(at(page)), cn(page)))
+    # hidden, and closed
+    for what, js in (("hidden", "() => { Object.defineProperty(document, 'visibilityState', {value: 'hidden', configurable: true}); }"), ("closed", "() => { window.__flexrigRemote.hide(); }")):
+        page.evaluate("() => { window.__at = []; }")
+        off(page, st)
+        page.evaluate(js)
+        page.wait_for_timeout(3300)
+        ok(len(at(page)) == 1, "W49 stale d) %s: no read by itself (%d)" % (what, len(at(page))))
+        page.evaluate("() => { delete document.visibilityState; }")
+    ok(not errs, "W49 stale d) page errors: %s" % errs[:3])
+    ctx.close()
+    # 401 and 403 are an answer: never tried again
+    for code in (401, 403):
+        st = dev_you()
+        ctx, page, errs = opened(st, tab="play", retry=True)
+        st["status"] = code
+        page.evaluate(VIS)
+        until(page, lambda: "PIN" in stx(page) or "HeadRush Remote" in stx(page))
+        n0 = len(st["log"])
+        page.wait_for_timeout(2500)
+        ok(len(st["log"]) == n0, "W49 stale d) a %d answer is not tried again (%r)" % (code, reqs(st, n0)))
+        ctx.close()
+    # the first read of the page fails: tried again too; a value waiting when the network went is not sent afterwards
+    st = dev_you()
+    st["fail_get"] = "/Evil/API/Rigs"
+    ctx, page, errs = opened(st, tab="play", wait=False, retry=True)
+    until(page, lambda: "연결 안 됨" in stx(page))
+    st["fail_get"] = None
+    got = until(page, lambda: "연결됨 " in cn(page), 100)
+    page.wait_for_timeout(200)
+    ok(got and "연결됨" in lastl(page) and page.locator("#frr [data-a='plfire']").count() == 3, "W49 stale d) the first read failed: read by itself 1 s later (%r, %r)" % (cn(page), lastl(page)))
+    ok(not errs, "W49 stale d) first read page errors: %s" % errs[:3])
+    ctx.close()
+    st = dev_you()
+    ctx, page, errs = opened(st, retry=True)
+    rslot(page, 3)
+    page.wait_for_selector("#frr-pn [data-k='Drive']", timeout=5000)
+    page.evaluate(NET)
+    n0 = len(st["log"])
+    page.evaluate("() => { window.__net = false; }")
+    dev_set(page, "Drive", 700)
+    dev_set(page, "Drive", 720)
+    page.evaluate(VIS)
+    page.wait_for_timeout(500)
+    page.evaluate("() => { window.__net = true; }")
+    until(page, lambda: "연결됨 " in cn(page), 100)
+    page.wait_for_timeout(800)
+    ok(not writes(st, n0) and od(st)["Drive"] == 0.6 and drive(page) == "60", "W49 stale d) a value entered while there was no network is not sent once it is back (%r, %r)" % (writes(st, n0), drive(page)))
+    ok(not errs, "W49 stale d) waiting value page errors: %s" % errs[:3])
+    ctx.close()
+
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W49 stale no banned word or em dash in the lines and questions (%r)" % bad[:3])
 
 
 def w43_swap(browser, kw):
@@ -23932,6 +24527,8 @@ def main():
             w38_gpt4(browser, kw)
             w41_remote(browser, kw)
             w41_t1(browser, kw)
+            # v0.30.0 (plan v0.30.0 P2)
+            w49_stale(browser, kw)
             w41_t2(browser, kw)
             w41_t3(browser, kw)
             w41_t4(browser, kw)
