@@ -1397,8 +1397,8 @@
   // the keys left with their names, and only how many; the FootSwitch not read (S.fs null): not known, no number is said
   function cpSay(p) { return S.fs ? swKeys(cpLeft(p)) : '남은 키 확인 못 함'; }
   function cpNo(p) { return S.fs ? '남은 키 ' + cpLeft(p).length + '개' : '남은 키 확인 못 함'; }
-  // where its two buttons are, for the end of a line: named alone when the open Scene 창 shows the box
-  function cpAt(p) { return S.view && canDo('edit') && cpOf(p, S.view) ? '이어서 또는 지금대로' : '이어서·지금대로: 편집 탭 확인할 것'; }
+  // the open Scene 창 is one of its Scenes: the box is there (sceneNow)
+  function cpHere(p) { return !!S.view && cpOf(p, S.view); }
   // it is about Scene n: a key of it is in the run, or it is the source of the copy
   function cpOf(p, n) {
     var i;
@@ -1425,14 +1425,15 @@
     return true;
   }
   function cpBox() {
-    var p = cpPend(), moved = false, d = S.busy ? ' disabled' : '', i;
+    var p = cpPend(), moved = false, d = S.busy ? ' disabled' : '', why = '', i;
     if (!p) return '';
     for (i = 0; i < 14; i++) if (p.sl[i] !== swSl(S.slots[i])) moved = true;
-    // the state of a key stays on the line of its name (a no-break space before it); without a FootSwitch read 이어서 is
-    // off (no data-can: sync leaves it) until one works
+    // 이어서 is off (no data-can: sync leaves it) until a read when the FootSwitch was not read or its Scenes only read
+    if (S.fs && !(S.scn && S.scn.ok)) why = (S.scn && S.scn.why) || 'Scene 스위치 없음';
+    // the state of a key stays on the line of its name (a no-break space before it)
     return '<div class="sec" data-cpp><h3>' + (p.copy ? '복사 멈춤' : '멈춤') + ' <span>' + esc(p.abs) + '</span></h3><p class="hint">' + (S.fs ? esc(swKeys(cpLeft(p)).replace(/ ([^ ,]+)(?=,|$)/g, '\u00a0$1')) : '남은 키 확인 못 함 · 다시 읽기') + '</p>' +
-      (moved ? '<p class="hint">칸의 블록이 바뀜 · 이어서는 안 보냄 · 지금대로</p>' : '') + '<div class="slots">' +
-      '<button type="button" data-a="cpgo"' + (S.fs ? ' data-can="edit"' + d : ' disabled') + '>이어서</button><button type="button" data-a="cpkeep" data-can="edit"' + d + '>지금대로</button></div>' +
+      (moved || why ? '<p class="hint">' + (moved ? '칸의 블록이 바뀜 · 이어서는 안 보냄 · 지금대로' : '이어서는 안 보냄 · ' + esc(why)) + '</p>' : '') + '<div class="slots">' +
+      '<button type="button" data-a="cpgo"' + (S.fs && !why ? ' data-can="edit"' + d : ' disabled') + '>이어서</button><button type="button" data-a="cpkeep" data-can="edit"' + d + '>지금대로</button></div>' +
       '<p class="hint">이어서: 남은 키를 보냄 · 지금대로: 이 표시만 지움</p></div>';
   }
 
@@ -2448,8 +2449,11 @@
       CP.pend = p;
     }
     // the words for the end of a stop's line, when it is said: the keys left as the screen has them then ('' when a read
-    // since shows nothing half done, or another rig) and where 이어서 and 지금대로 are
-    function rest() { var p = opt.own ? null : cpPend(); return p && (p === opt.go || p.words === words) ? ' · ' + cpSay(p) + ' · ' + cpAt(p) : ''; }
+    // since shows nothing half done, or another rig); at(): where 이어서 and 지금대로 are, for a sheet without the box
+    // (a block's). It comes before the reason: 방금 shows two lines and the end of a longer one is cut off
+    function kept() { var p = opt.own ? null : cpPend(); return p && (p === opt.go || p.words === words) ? p : null; }
+    function at() { var p = kept(); return p && !cpHere(p) ? ' · 이어서·지금대로: 편집 탭 확인할 것' : ''; }
+    function rest() { var p = kept(); return p ? ' · ' + cpSay(p) + (cpHere(p) ? ' · 이어서 또는 지금대로' : '') : ''; }
     function stop(e) {
       var pre = words + ': ' + (sent ? sent + '개 보낸 뒤 멈춤' : '보내기 전에 멈춤'), tail, l = [], i, n = sent + (put && e && e.status === 0 ? 1 : 0);
       S.wf++;
@@ -2466,11 +2470,11 @@
       // v0.29.0: the Scene of the open sheet is no Scene any more: the sheet closes, as after a read of the screen (load)
       if (!sent && e && e.say) { if (S.view && !sceneBy(S.view)) shut(); relock(); status(words + ': ' + e.message); return; }
       // closed: nothing more goes out; the screen is read when it opens again
-      if (e && e.message === 'closed') { relock(); say(pre + ' · 리모컨을 닫아 멈춤' + tail + rest()); return; }
+      if (e && e.message === 'closed') { relock(); say(pre + at() + ' · 리모컨을 닫아 멈춤' + tail + rest()); return; }
       // another rig (name or id), or a read of the screen started meanwhile: that read is on the way and says so
-      if (e && (e.changed || e.old)) { S.lp.then(function () { say(pre + (e.old ? ' · 새로 읽은 화면이 있어 멈춤' : '') + tail + rest()); }); return; }
+      if (e && (e.changed || e.old)) { S.lp.then(function () { say(pre + (e.old ? ' · 새로 읽은 화면이 있어 멈춤' : '') + at() + tail + rest()); }); return; }
       load().then(function (ok) {
-        say(pre + ' · ' + (!e ? '' : e.message === 'moved' ? '칸이 바뀜' : e.status === 0 ? '기기 응답 없음' : e.status > 0 ? '기기 응답 오류 ' + e.status : e.lock ? '쓰기 멈춤' : '허용 안 된 키') + (ok ? ' · 다시 읽음' : ' · 다시 읽기 실패') + tail + rest());
+        say(pre + at() + ' · ' + (!e ? '' : e.message === 'moved' ? '칸이 바뀜' : e.status === 0 ? '기기 응답 없음' : e.status > 0 ? '기기 응답 오류 ' + e.status : e.lock ? '쓰기 멈춤' : '허용 안 된 키') + (ok ? ' · 다시 읽음' : ' · 다시 읽기 실패') + tail + rest());
       });
     }
   }
@@ -2511,7 +2515,7 @@
   function cpName(x) { return x.label.slice(x.short.length + 1); }
   // what of it differs in the batch's own read fs, c (made before the first key): '' or the words. Nothing is sent then.
   // v0.30.0: a Scene without its states (m null, the targets of a stopped copy) is compared without them; end: the words
-  // for what to do next
+  // for what to do next ('' none: cpRest says them first)
   function cpDiff(o, fs, c, end) {
     var gone = o.ns !== null && o.ns !== cpNs(c), i, k, x, y, w = ['', '', '', ''];
     // the first of each kind, in the order of the Scenes; the kinds are said in this order: name, states, keys, presets
@@ -2530,7 +2534,7 @@
       }
     }
     k = gone ? 'Scene 스위치 구성이 기기에서 바뀜' : w[0] || w[1] || (o.base !== c.base ? 'Scene 칸 번호 기준이 바뀜' : '') || w[2] || w[3];
-    return k ? k + (end || ' · 안 보냄 · 다시 고르기') : '';
+    return k ? k + (end == null ? ' · 안 보냄 · 다시 고르기' : end) : '';
   }
   // scene y's keys set to scene n's states: the 14 slot keys (empty slots too: a block put in later follows them) and
   // the amp side, where n holds a state and y has the key
@@ -2608,19 +2612,20 @@
   // v0.30.0 이어서 on a stopped 복사 or 모든 Scene run: the keys left, from the read sceneBatch makes; what the run was
   // about changed since: nothing is sent and the run stays kept
   function cpRest() {
-    var p = cpPend(), t;
+    var p = cpPend();
     if (!p || S.busy || !canWrite()) return;
-    t = ' · 안 보냄 · 지금대로 누른 뒤 ' + (p.copy ? '다시 복사' : '다시 맞추기');
+    // what to press before the reason: the end of a long line is cut off in 방금
+    function no(w) { return { no: '안 보냄 · 지금대로 누른 뒤 ' + (p.copy ? '다시 복사' : '다시 맞추기') + ' · ' + w }; }
     sceneBatch(p.words + ' · 이어서', function (fs, c) {
       var out = [], i, it, x, why;
       if (CP.pend !== p) return { no: '멈춘 것이 없음' };
-      for (i = 0; i < 14; i++) if (p.sl[i] !== swSl(S.slots[i])) return { no: (i + 1) + '번 칸의 블록이 바뀜' + t };
-      if ((why = cpDiff(p.was, fs, c, t))) return { no: why };
+      for (i = 0; i < 14; i++) if (p.sl[i] !== swSl(S.slots[i])) return no((i + 1) + '번 칸의 블록이 바뀜');
+      if ((why = cpDiff(p.was, fs, c, ''))) return no(why);
       for (i = 0; i < p.items.length; i++) {
         it = p.items[i];
         x = sceneBy(cpNum(it.key), c);
-        if (!x || x.two) return { no: 'Scene 스위치 구성이 기기에서 바뀜' + t };
-        if (fs[it.key] !== it.v && !cpFrom(it, fs[it.key])) return { no: it.what + ' 값이 기기에서 바뀜 (' + stateName(it.slot, fs[it.key]) + ')' + t };
+        if (!x || x.two) return no('Scene 스위치 구성이 기기에서 바뀜');
+        if (fs[it.key] !== it.v && !cpFrom(it, fs[it.key])) return no(it.what + ' 값이 기기에서 바뀜 (' + stateName(it.slot, fs[it.key]) + ')');
         out.push({ key: it.key, v: it.v, slot: it.slot, what: it.what });
       }
       return { items: out };

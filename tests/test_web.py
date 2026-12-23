@@ -10926,7 +10926,29 @@ def w49_stale(browser, kw):
         ctx.close()
 
     # (review of v0.30.0) where the buttons are: a run started from a block sheet has no box there, the line says 편집 탭
-    # 확인할 것; a Scene 창 that shows the box needs no place. A refused 이어서 of it says what to press and what then
+    # 확인할 것, early enough for the two lines 방금 shows (one at 844x390); a Scene 창 that shows the box needs no place.
+    # A refused 이어서 says what to press and what then, inside the two lines too
+    cutoff = lambda page, w: page.evaluate("""(w) => { const e = %s.getElementById('frr-last'), t = document.createTreeWalker(e, 4); let n;
+      while ((n = t.nextNode())) { const i = n.data.indexOf(w); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + w.length); return Math.round(r.getBoundingClientRect().bottom - e.getBoundingClientRect().bottom); } }
+      return 'missing'; }""" % SH, w)
+    for size in ((390, 844), (320, 568), (844, 390)):
+        st = dev_you()
+        ctx, page, errs = opened(st, size=size)
+        rslot(page, 3)
+        page.wait_for_selector("#frr-pn [data-a='rowall'][data-v='1']", state="attached", timeout=5000)
+        st["n"], st["refuse"] = 0, 2
+        page.locator("#frr-pn [data-a='rowall'][data-v='1']").click()
+        ended(page)
+        g1 = cutoff(page, "편집 탭 확인할 것")
+        rclose(page)
+        st["fs"]["props"]["Scene2_2_Mode"] = 0
+        rscene(page, 2)
+        page.wait_for_timeout(150)
+        tapif(page, "#frr-pn [data-a='cpgo']")
+        ended(page)
+        g2 = cutoff(page, "지금대로 누른 뒤 다시 맞추기")
+        ok(g1 != "missing" and g1 <= 1 and (g2 != "missing" and g2 <= 1), "W49 stale c) %dx%d: 편집 탭 확인할 것 and 지금대로 누른 뒤 are not cut off in 방금 (%r, %r)" % (size[0], size[1], g1, g2))
+        ctx.close()
     st = dev_you()
     ctx, page, errs = opened(st)
     rslot(page, 3)
@@ -10938,13 +10960,13 @@ def w49_stale(browser, kw):
     b0 = acts(page)
     rclose(page)
     b1 = acts(page, "#frr-todo")
-    ok("1개 보낸 뒤 멈춤" in line and "남은 키 1개: A2 3 Palace OD 켬 · 이어서·지금대로: 편집 탭 확인할 것" in line and b0 == [] and b1 == ["cpgo:이어서", "cpkeep:지금대로"],
+    ok("1개 보낸 뒤 멈춤" in line and "멈춤 · 이어서·지금대로: 편집 탭 확인할 것 · 기기 응답 오류 500 · 다시 읽음 · 남은 키 1개: A2 3 Palace OD 켬" in line and b0 == [] and b1 == ["cpgo:이어서", "cpkeep:지금대로"],
        "W49 stale c) 모든 Scene stopped from a block sheet: the line says where 이어서 and 지금대로 are (%r, %r, %r)" % (line, b0, b1))
     st["fs"]["props"]["Scene2_2_Mode"] = 0
     n0 = len(st["log"])
     tapif(page, "#frr-todo [data-a='cpgo']")
     line = ended(page)
-    ok(not writes(st, n0) and "A2 3 Palace OD 값이 기기에서 바뀜 (그대로) · 안 보냄 · 지금대로 누른 뒤 다시 맞추기" in line, "W49 stale c) 모든 Scene 이어서 refused: what to press, then what (%r, %r)" % (writes(st, n0), line))
+    ok(not writes(st, n0) and "안 보냄 · 지금대로 누른 뒤 다시 맞추기 · A2 3 Palace OD 값이 기기에서 바뀜 (그대로)" in line, "W49 stale c) 모든 Scene 이어서 refused: what to press, then what (%r, %r)" % (writes(st, n0), line))
     tapif(page, "#frr-todo [data-a='cpkeep']")
     page.wait_for_timeout(200)
     line = copy31(page, st, 3)
@@ -10975,10 +10997,17 @@ def w49_stale(browser, kw):
         ok(not q1 and not p1 and r1 == 0 and "멈춘 A3 LEAD → A1 CLEAN 복사 · 남은 키 확인 못 함 · 다시 읽기, 또는 이대로 저장하려면 저장 한 번 더" in s1 and len(q2) == 1 and "멈춘 복사를 이대로 저장: A3 → A1 (남은 키 확인 못 함)" in q2[0] and not p2,
            "W49 stale c) the FootSwitch not read, %s: 저장 says the same, no number (%r, %r, %r)" % (what, s1[:200], q2, p2))
     st["fail_get"] = None
+    v, st["fs"]["props"]["Scene2_5_Mode"] = st["fs"]["props"]["Scene2_5_Mode"], 7
     page.locator("#frr [data-a='reload']").first.click()
     page.wait_for_timeout(500)
     t, d = boxt(page, "#frr-todo"), offs(page)
-    ok("남은 키 3개" in t and d == [False, False], "W49 stale c) the FootSwitch read again: three left, 이어서 on (%r, %r)" % (t[:80], d))
+    seen.append(t)
+    ok("남은 키 3개" in t and "이어서는 안 보냄 · 상태 값 형식이 다름" in t and d == [True, False], "W49 stale c) a state value of another shape on the unit (the Scenes read only): 이어서 off and why (%r, %r)" % (t, d))
+    st["fs"]["props"]["Scene2_5_Mode"] = v
+    page.locator("#frr [data-a='reload']").first.click()
+    page.wait_for_timeout(500)
+    t, d = boxt(page, "#frr-todo"), offs(page)
+    ok("남은 키 3개" in t and "이어서는 안 보냄" not in t and d == [False, False], "W49 stale c) the FootSwitch read again: three left, 이어서 on (%r, %r)" % (t[:80], d))
     ok(not errs and not errs2, "W49 stale c) FootSwitch not read page errors: %s" % (errs + errs2)[:3])
     ctx.close()
 
@@ -11064,7 +11093,7 @@ def w49_stale(browser, kw):
       return window.__net ? f(u, o) : Promise.reject(new TypeError('net')); }; }""")
     line = copy31(page, st, None)
     h = cn(page)
-    ok("2개 보낸 뒤 멈춤 · 기기 응답 없음 · 다시 읽기 실패 · 남은 키 3개" in line and "다시 읽음" not in line and "이어서·지금대로: 편집 탭 확인할 것" in line and ("연결 안 됨" in h or "다시 연결 중" in h),
+    ok("2개 보낸 뒤 멈춤 · 기기 응답 없음 · 다시 읽기 실패 · 남은 키 3개" in line and "다시 읽음" not in line and "확인할 것" not in line and ("연결 안 됨" in h or "다시 연결 중" in h),
        "W49 stale d) a 복사 cut by the network: the line says the read after it failed (%r, %r)" % (line, h))
     n0 = len(st["log"])
     page.evaluate("() => { window.__net = true; }")
