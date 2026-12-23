@@ -23401,6 +23401,16 @@ def w50_rig(browser, kw):
         if page.locator("#view [data-secreset]").count() or page.evaluate("() => scrollY") < a[1] - 200:
             bad.append(("secreset 2", page.evaluate("() => scrollY")))
         ok(not bad, "W50 rig T4 %d x %d: a press below the strip leaves the page where it is (%d: %r)" % (size["width"], size["height"], len(bad), bad[:4]))
+    # 1024 x 1366: the part is shorter than the screen, so a sub tab leaves room below it; 고치기 keeps that room
+    page.set_viewport_size({"width": 1024, "height": 1366})
+    go(page, "#rig--MASTER-D--blocks")
+    page.locator("#view .rigseg button", has_text="구간").dispatch_event("click")
+    page.wait_for_timeout(120)
+    a = page.evaluate(AT, "[data-seced]") + [page.evaluate("() => document.getElementById('view').style.minHeight !== ''")]
+    page.locator("#view [data-seced]").dispatch_event("click")
+    page.wait_for_timeout(120)
+    b = page.evaluate(AT, "[data-seced]")
+    ok(a[1] > 0 and a[3] and b[:2] == a[:2], "W50 rig T4 1024 x 1366: a press in a part shorter than the screen (%r, %r)" % (a, b))
     page.set_viewport_size({"width": 390, "height": 844})
     go(page, "#rig--LEMON--compare")
     page.wait_for_timeout(200)
