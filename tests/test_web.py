@@ -14098,10 +14098,11 @@ def w51_log(browser, kw):
 def w51_join(browser, kw):
     """v0.32.0 (join) 기기 따라가기 with a long run and with '확인할 것 n': silent from the first request of a 복사 to its stop
     (멈춤 pressed on 연주) and the reads that end it, then a whole gap later it reads again; neither its ticks nor a Scene
-    changed by foot takes the chip or the row away, and nothing is written after the stop. Another Rig on the unit: no chip,
-    what was left belongs to the first one."""
+    changed by foot takes the chip or the row away, and nothing is written after the stop. The keys on the unit as before the
+    복사 again: the row goes, and the chip with it. Another Rig on the unit: no chip, what was left belongs to the first one."""
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     st = dev_rigset(w51_state("copy"), dev_you("YOU"))
+    was0 = json.loads(json.dumps(st["fs"]))
     ctx, page, errs = rem_page(browser, kw, st)
     txt = lambda q: page.evaluate("(q) => { const e = %s.querySelector(q); return e && e.getClientRects().length ? e.textContent : ''; }" % SH, q)
     allq = lambda: page.evaluate("() => window.__h.all")
@@ -14135,9 +14136,13 @@ def w51_join(browser, kw):
     page.wait_for_timeout(200)
     ok("복사 멈춤" in txt("#frr-todo") and page.locator("#frr-todo [data-a='cpgo'], #frr-todo [data-a='cpkeep']").count() >= 1, "W51 join c) the row and its buttons are in the box (%r)" % txt("#frr-todo")[:120])
     rtab(page, "play", None)
+    half = json.loads(json.dumps(st["fs"]))
+    st["fs"] = dict(was0, props=dict(was0["props"], LastScene=half["props"]["LastScene"]))
+    ok(rem_until(page, lambda: txt("#frr-td") == "", 160), "W51 join d) the Scene keys on the unit as before the 복사 again: the chip goes with the row (%r)" % txt("#frr-td"))
+    st["fs"] = half
     dev_load(st, "YOU")
-    ok(rem_until(page, lambda: txt("#frr-rn") == "YOU", 160) and txt("#frr-td") == "", "W51 join d) another Rig on the unit: read, no chip there (%r, %r)" % (txt("#frr-rn"), txt("#frr-td")))
-    ok(not [x for x in allq()[n1:] if "=" in x] and not errs, "W51 join e) nothing written after the stop, no page errors (%r)" % errs)
+    ok(rem_until(page, lambda: txt("#frr-rn") == "YOU", 160) and txt("#frr-td") == "", "W51 join e) another Rig on the unit: read, no chip there (%r, %r)" % (txt("#frr-rn"), txt("#frr-td")))
+    ok(not [x for x in allq()[n1:] if "=" in x] and not errs, "W51 join f) nothing written after the stop, no page errors (%r)" % errs)
     ctx.close()
 
 
@@ -30059,6 +30064,21 @@ def w51_offline(browser, kw):
     s.stall = 0
     p.reload()
     ok(line(p) == base(V0), "W51 offline 18 the line is back a moment later: the server's page (%r)" % line(p))
+    p.close()
+
+    # ---- 19 (final review): GitHub Pages lets the browser keep a page for 10 minutes; its copy must not pass for the server
+    s = site()
+    s.keep = "max-age=600"
+    c = phone(s, unit=False)
+    first(c, s).close()
+    s.ver = "9.9.1"
+    p = opened(c, s)[0]
+    ok(line(p) == base("9.9.1"), "W51 offline 19 a release within the 10 minutes is there at the next opening (%r)" % line(p))
+    till(lambda: "9.9.1" in str(ev(p, "async () => { const r = await caches.match('/investing/web/index.html'); return r ? (await r.text()).slice(0, 4000) : ''; }")))
+    p.close()
+    s.down()
+    p, d, st = opened(c, s, "")
+    ok(st == 200 and line(p) == base("9.9.1") + KEPT, "W51 offline 19 no network within the 10 minutes: the kept page, and 홈 says so (%r, %r)" % (st, line(p)))
     p.close()
 
     # ---- 12: the Claude app and a frame

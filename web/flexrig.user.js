@@ -6543,7 +6543,7 @@
   // ---- [T11] end
   // ·
   // ·
-  // ---- [T12] 기기 따라가기, 시험 기능 (v320/watch only): wtOk wtBeat wtAsk wtGot; ACT.wtsw
+  // ---- [T12] 기기 따라가기, 시험 기능: wtOk wtBeat wtAsk wtGot; ACT.wtsw
   // v0.32.0 (plan v0.32.0 section 5): a Scene or a Rig changed by foot shows on 연주 by itself. A switch on 기기, off at every
   // opening of the page and never stored until device check H-45 says what the reads cost the unit. While it is on, a tick
   // is GET Rigs and GET FootSwitch side by side, on 연주 only, WT_MS after both answers of the tick before; an answer over
@@ -6662,6 +6662,7 @@
     S.scn = c;
     WT.old = true;
     tabDraw();
+    todoDraw(); // a stopped 복사 or 자리 바꾸기 whose keys the unit has as before: its row is gone, the chip too
     if (v && !root.activeElement) fGo(el.plSc.querySelector(v));
   }
   // 편집 opened after it: the 지금 box, its knob and the table are drawn too (tabDraw draws the chain alone)

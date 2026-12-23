@@ -47,7 +47,8 @@ self.addEventListener('fetch', function (e) {
     wait = Date.now() - slow < AFTER ? SHORT : LIMIT;
   if (q.method !== 'GET' || URLS.indexOf(u) < 0) return;
   old = kept(u);
-  net = fetch(q);
+  // a page is asked for past the browser's own copy too: that one may be 10 minutes old, and opens without the network
+  net = page && q.cache === 'default' ? fetch(q.url, { cache: 'no-cache', redirect: 'manual', credentials: 'same-origin' }) : fetch(q);
   e.respondWith(new Promise(function (done, fail) {
     function give(r) { if (!given) { given = true; done(r); } }
     function useKept(none) {
