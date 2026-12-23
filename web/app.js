@@ -43,9 +43,9 @@
     return '#' + a.join('--');
   }
   // Status names stay in English in the docs and the validator; on screen they read in Korean (English in the tooltip).
-  var KO = { 'HARDWARE TEST REQUIRED': '실기 확인 필요', 'DEVICE SUPPORT UNKNOWN': '기기 지원 미확인', 'DOCUMENT': '문서 대조', 'STATIC': '정적 검사',
+  var KO = { 'HARDWARE TEST REQUIRED': '기기 확인 필요', 'DEVICE SUPPORT UNKNOWN': '기기 지원 미확인', 'DOCUMENT': '문서 대조', 'STATIC': '정적 검사',
     'STATIC PASS': '정적 검사 통과', 'STATIC WARN': '정적 검사 경고', 'PASS': '검사 통과', 'WARN': '검사 경고', 'FAIL': '검사 실패', 'UNKNOWN': '미확인',
-    'UNVERIFIED': '미검증', 'HARDWARE VERIFIED': '실기 확인됨' };
+    'UNVERIFIED': '미검증', 'HARDWARE VERIFIED': '기기 확인됨' };
   function badge(text, cls, title) {
     var ko = KO[text];
     if (ko) title = (title ? title + ' · ' : '') + text;
@@ -627,7 +627,7 @@
     var next = D.tutorials.tutorials.filter(function (t) { return t.cat === 'first' && !(REC.tut[t.id] && (REC.tut[t.id].st === 'done' || REC.tut[t.id].st === 'skip')); })[0];
     return next
       ? '<section class="cue" aria-labelledby="cue-t"><span class="tape">다음 단계 ' + esc(next.id) + '</span><h2 id="cue-t">' + esc(next.title) + '</h2><p>' + linkify(next.what) + '</p><a class="btn pri" href="' + H('learn', 'tut', next.id) + '">튜토리얼 열기</a></section>'
-      : '<section class="cue" aria-labelledby="cue-t"><span class="tape">처음 사용 완료</span><h2 id="cue-t">실기 확인</h2><p>기기에서 확인한 결과를 실기 체크에 기록</p><a class="btn pri" href="' + H('diag', 'checks') + '">실기 체크</a></section>';
+      : '<section class="cue" aria-labelledby="cue-t"><span class="tape">처음 사용 완료</span><h2 id="cue-t">기기 확인</h2><p>기기에서 해 본 결과를 기기 확인에 기록</p><a class="btn pri" href="' + H('diag', 'checks') + '">기기 확인</a></section>';
   }
   function quickCard() {
     return '<div class="card"><h3>빠른 설정</h3>' + D.tutorials.quick.map(function (q) {
@@ -5761,7 +5761,7 @@
     ['지판·이론', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
-    ['실기 체크', '#diag--checks', '실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
+    ['기기 확인', '#diag--checks', '기기 확인 실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
     ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 화면 안 열림 기기 Rig 편집 Wi-Fi 주소', '404 Userscripts'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
     ['6번 현 저역', '#diag--string6', '6번 현 저역 붕붕 진단']];
   // v0.30.0 (master plan P5): how this project was made (sources, screen and file design, checks, history), not how to use the unit
@@ -8306,9 +8306,9 @@
         remCard('편집 탭: 체인', 'ul', ['신호 순서대로 위에서 아래로 (IN → OUT) · 줄 가운데는 Scene 배정(켬·끔), 오른쪽은 지금 <b>켜짐/꺼짐</b>', '줄 누름 → 블록 화면',
           '빈 칸은 <b>+12</b>처럼 보임 · 누르면 블록 넣기', '멈춘 옮기기나 이전 접속 표식이 있으면 맨 위에 <b>확인할 것</b>']) +
         remCard('편집 탭: Scene 표', 'ul', ['편집 탭 맨 위 <b>체인 | Scene 표</b>로 보기 바꾸기', '줄은 블록, 칸은 Scene · 지금 Scene 위에 <b>지금</b>', '칸 누름 → 그 Scene의 <b>켬·끔</b> (그대로 → 켬) · 앰프 줄은 <b>앰프 A/B</b>',
-          '<b>누르는 범위</b>를 <b>모든 Scene</b>으로 하면 한 번 눌러 모든 Scene을 같게']) +
+          '표 왼쪽 위 <b>누르는 범위</b>를 <b>모든 Scene</b>으로 하면 한 번 눌러 모든 Scene을 같게 · 표를 떠나면 이 Scene만']) +
         remCard('블록 화면', 'ul', ['위에 <b>모델</b> · 값은 한 쪽에 <b>노브</b> 6개 (옆으로 밀거나 ‹ ›) · PreGain 같은 블록 공통 값은 끝 쪽',
-          '노브: −/+ 한 단계 · 가운데를 0.15초 누른 채 위아래로 끌기 · 가운데를 누르기만 하면 숫자 입력', '블록 값은 모든 Scene에 같이 바뀜', '켜짐, 앞·뒤 블록, 빼기, 모든 Scene 켬·끔·그대로']) +
+          '노브: −/+ 한 단계 · 가운데를 0.15초 누른 채 위아래로 끌기 · 가운데를 누르기만 하면 숫자 입력', '블록 값은 모든 Scene에 같이 바뀜', '<b>Scene 배정</b>: Scene마다 켬·끔·그대로 · <b>지금 Scene에서만 켬</b> (예: 솔로에만 딜레이) · 모든 Scene 한 번에', '지금 Scene을 고치면 <b>다시 부르기</b>를 눌러야 들림', '켜짐, 앞·뒤 블록, 빼기']) +
         remCard('Scene 창', 'ul', ['Scene 이름 누름 → Scene 창 (보기만) · <b>기기에서 A3 부르기</b>를 눌러야 기기가 바뀜', 'Scene 음량 · <b>앰프 A/B</b> · 블록마다 <b>켬·끔·그대로</b>와 불러올 프리셋 (자주 쓰는 것부터)',
           'Scene 켬·끔 <b>복사</b> (다른 Scene 하나나 모든 Scene에 한 번에)와 <b>자리 바꾸기</b> (이름·색은 그대로): <a href="#remote--swap">순서 보기</a>']) +
         remCard('Scene 음량', 'ul', ['<b>−1 / +1</b> (편집 탭 위, Scene 창): 그 Scene에서만 켬인 앰프 뒤 블록의 dB 값 (예: YOU A3 = 8번 Graphic EQ Gain)', '그런 블록이 없으면 까닭과 넣는 법이 나옴',
@@ -8317,9 +8317,9 @@
           '바꾸기 → 부르기로 듣기 → <b>저장</b> (이 블록·이 Scene만이 아니라 복사본의 <b>Rig 전체</b>를 덮어씀)',
           '이전 것도 남기려면 <b>새 이름으로 저장</b> (TST-이름-2가 채워져 있음, 이름은 바꿀 수 있음) → 새 복사본이 열림 · 이전 복사본에는 쓰지 않음 (그대로 남는지는 기기 확인 전)',
           '다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기']) +
-        remCard('확인 전 기능', 'ul', ['편집 탭 아래 스위치 (처음은 꺼짐 · 이 페이지 동안만 · 실기 확인 H-43 전)', '<b>블록 옮기기</b>: 블록 화면의 ↑ 앞 칸 / ↓ 뒤 칸 · 값·Scene 배정을 읽어 두었다가 다시 넣고 맞는지 확인',
+        remCard('확인 전 기능', 'ul', ['편집 탭 아래 스위치 (처음은 꺼짐 · 이 페이지 동안만 · 기기 확인 H-43 전)', '<b>블록 옮기기</b>: 블록 화면의 ↑ 앞 칸 / ↓ 뒤 칸 · 값·Scene 배정을 읽어 두었다가 다시 넣고 맞는지 확인',
           '<b>사이에 넣기</b>: 블록 넣기 → 두 블록 사이 <b>+ 여기에 넣기</b> · 블록 3개까지 한 칸씩 밀고, 확인이 다 맞을 때만 새 블록', '<b>같은 블록 하나 더</b>: <a href="#remote--dup">순서 보기</a>',
-          '중간에 멈추면 편집 탭 위 <b>확인할 것</b>의 다시 넣기', '<b>Rig 불러오기</b> 스위치는 Rig 탭 (실기 확인 H-45 전, 한 번 켜면 이 폰에 남음)']) +
+          '중간에 멈추면 편집 탭 위 <b>확인할 것</b>의 다시 넣기', '<b>Rig 불러오기</b> 스위치는 Rig 탭 (기기 확인 H-45 전, 한 번 켜면 이 폰에 남음)']) +
         '<div class="card"><h3>알아 둘 것</h3><p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → <a href="#remote--setup">처음 설정</a>의 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · 스위치를 Scene으로 정하기(Hardware Assign)는 기기에서</p></div>';
     },
     swap: function () {
@@ -8330,7 +8330,7 @@
         '<b>부르기</b>로 듣기 → 아래 줄 <b>저장</b> (Rig 전체) · 저장해야 기기에 남음']);
     },
     dup: function () {
-      return remCard('순서', 'ol', ['<b>리모컨 편집 탭</b> 맨 아래 <b>확인 전 기능</b> 켜기 (처음은 꺼짐 · 이 페이지 동안만 · 실기 확인 H-43 전)',
+      return remCard('순서', 'ol', ['<b>리모컨 편집 탭</b> 맨 아래 <b>확인 전 기능</b> 켜기 (처음은 꺼짐 · 이 페이지 동안만 · 기기 확인 H-43 전)',
         '블록 이름 누름 → 블록 화면 · 뒤 칸이 비어 있을 때만', '<b>같은 블록 하나 더</b> → 새 블록을 켤 Scene 고르기 → 같은 값으로 뒤 칸에 들어감', '중간에 멈추면 편집 탭 위 <b>확인할 것</b>부터',
         'Scene마다 하나만 켜고 값을 다르게 → 부르기로 듣기 → <b>저장</b>']);
     },
@@ -8379,9 +8379,9 @@
       '<h3 class="sech">사용법 읽기</h3><p class="small mut" data-src="1">설명 · 기기에 안 보냄</p><ul class="setlist">' + REMSEC.map(function (x) {
         return '<li><a href="' + H('remote', x[0]) + '"><span class="grow"><span class="rn">' + esc(x[1]) + '</span><span class="who">' + esc(x[2]) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
       }).join('') + '</ul>' +
-      '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 실기 H-16)') + '</p>' +
+      '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 확인 H-16)') + '</p>' +
       '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
-      '<div class="row" style="margin-top:12px"><a class="btn" href="' + H('diag', 'item', 'H-16') + '">H-16 첫 실기 기록</a><a class="btn" href="' + H('diag', 'item', 'H-41') + '">H-41 Scene 실기 확인</a></div>';
+      '<div class="row" style="margin-top:12px"><a class="btn" href="' + H('diag', 'item', 'H-16') + '">H-16 첫 확인</a><a class="btn" href="' + H('diag', 'item', 'H-41') + '">H-41 Scene 확인</a></div>';
   };
 
   // ------------------------------------------------------------ chrome: header title, accessory, scroll

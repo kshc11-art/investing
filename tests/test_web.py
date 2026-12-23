@@ -795,7 +795,7 @@ def w12(page, R):
     ok("8X10 BLUE LINE" in v and "638" in v, "entry sheet shows the B cab and the 638 ms delay")
     # Korean status names; the last rig opened is on the home screen (the accessory bar is gone in v0.4.1)
     go(page, "#rig--ASSASSIN")
-    ok("실기 확인 필요" in page.inner_text("#view") and "HARDWARE TEST REQUIRED" not in page.inner_text("#view"), "status names read in Korean")
+    ok("기기 확인 필요" in page.inner_text("#view") and "HARDWARE TEST REQUIRED" not in page.inner_text("#view"), "status names read in Korean")
     go(page, "#home")
     ok("Assassin" in page.inner_text(".nowrig") and page.locator('.nowrig a[href="#play--ASSASSIN"]').count() == 1, "home shows the last rig and its stage view")
     ok(page.locator("#acc").count() == 0, "no accessory bar")
@@ -10826,7 +10826,7 @@ def w49_stale(browser, kw):
     page.locator("#frr [data-cell='1:8']").click()
     ended(page)
     st["refuse"] = None
-    page.locator("#frr [data-a='scope'][data-v='one']").click()
+    page.locator("#frr [data-a='scope']").click()  # v0.30.0 one toggle in the table's corner
     page.wait_for_timeout(80)
     had = acts(page, "#frr-todo")
     page.locator("#frr [data-cell='2:8']").click()
@@ -22378,6 +22378,86 @@ def w40_review(browser, kw):
     ok(not hits, "W40R no old tab names as directions in docs and data (%r)" % hits[:12])
 
 
+def w49_join(browser, kw):
+    """v0.30.0, where two packages meet: a) a model picked (Type) is said under 방금 once the block is read again, or what
+    the unit kept instead; the requests stay GET Rigs, PUT, GET meta, GET block b) an old note beside a stopped 복사: the
+    refusal of Rig 불러오기 does not send the person to 표식 지우기 alone, which would only bring the next refusal."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    ROUTE = re.compile(r"^http://headrushflexprime\.local/")
+    last = lambda page: page.locator("#frr-last").inner_text()
+    idle = lambda page: page.wait_for_function("() => { const b = %s.querySelector(\"#frr [data-a='reload']\"); return b && !b.disabled; }" % SH, timeout=8000)
+    for keep in (False, True):
+        st = dev_you()
+        ctx = browser.new_context(**kw)
+        ctx.set_default_timeout(6000)
+        mock_dev(ctx, st)
+
+        def hook(r):
+            q = r.request
+            if keep and q.method == "PUT" and q.url.endswith("/Amp"):
+                st["log"].append(("PUT", "/Amp", q.post_data))
+                return r.fulfill(status=200, content_type="application/json", body="{}")
+            return st["_handle"](r)
+        ctx.route(ROUTE, hook)
+        page, errs = remote_open(ctx)
+        n = next(i for i in range(1, 15) if st["chain"][i - 1] == YOU_TYPES.index("Amp"))
+        rslot(page, n)
+        page.wait_for_selector("#frr [data-k='Type'] select:not([disabled])")
+        n0 = len(st["log"])
+        page.locator("#frr [data-k='Type'] select").select_option("2")
+        page.wait_for_timeout(700)
+        idle(page)
+        w, l = [x[0] for x in st["log"][n0:]], last(page)
+        ok(w == ["GET", "PUT", "GET", "GET"], "W49 join a) %s: a model picked is one PUT between the reads (%r)" % ("kept" if keep else "taken", w))
+        ok(("기기 값 다름 · Type 보냄 Jimmy OD" in l) if keep else ("Amp Type Jimmy OD" in l and "다름" not in l), "W49 join a) %s: 방금 says it (%r)" % ("kept" if keep else "taken", l))
+        ok(not errs, "W49 join a) page errors: %s" % errs[:3])
+        ctx.close()
+    # b) the note of a page before, then a 복사 stopped on its third key
+    st = dev_you("TST-YOU")
+    dev_rigset(st, dev_you("LEMON"), dev_you("YOU"))
+    ctx = browser.new_context(**kw)
+    ctx.set_default_timeout(6000)
+    mock_dev(ctx, st)
+    st["n"] = 0
+
+    def third(r):
+        q = r.request
+        if q.method == "PUT" and q.url.endswith("/Evil/Engine/FootSwitch"):
+            st["n"] += 1
+            if st["n"] == 3:
+                st["log"].append(("PUT", FS_URL, q.post_data))
+                return r.fulfill(status=500, content_type="application/json", body="{}")
+        return st["_handle"](r)
+    ctx.route(ROUTE, third)
+    p = ctx.new_page()
+    p.goto("http://headrushflexprime.local/")
+    p.evaluate("(a) => localStorage.setItem('flexrig.remote.hold.v1', a)", json.dumps({"v": 1, "at": 0, "rig": {"loadedName": "TST-YOU", "loadedID": st["rigs"]["loadedID"]}, "sw": None, "hd": [], "note": "옮긴 뒤 대조 안 됨"}))
+    p.close()
+    page, errs = remote_open(ctx)
+    page.on("dialog", lambda d: d.accept())
+    page.wait_for_timeout(200)
+    rscene(page, 3)
+    page.locator("#frr-pn [data-a='sccopy'][data-v='1']").click()
+    page.wait_for_function("() => /멈춤/.test(%s.getElementById('frr-last').textContent)" % SH)
+    idle(page)
+    rec = page.evaluate("() => { const r = JSON.parse(localStorage.getItem('flexrig.remote.hold.v1')); return [!!r.note, !!r.cp, r.hd.length]; }")
+    rclose(page)
+    rtab(page, "rig")
+    sw = page.locator("#frr-t-rig [data-a='ldsw']")
+    if sw.get_attribute("aria-pressed") != "true":
+        sw.click()
+    page.evaluate("() => Array.from(%s.querySelectorAll(\"#frr-t-rig [data-a='rigrow']\")).find(b => /LEMON/.test(b.textContent)).click()" % SH)
+    page.wait_for_timeout(150)
+    n0 = len(st["log"])
+    page.locator("#frr-t-rig [data-a='rigload']").first.click()
+    page.wait_for_timeout(400)
+    t = page.evaluate("() => %s.getElementById('frr-st').textContent" % SH)
+    ok(rec == [True, True, 0] and "불러오기 막음" in t and "표식 지우기" not in t and "편집 탭에서 확인" in t and not [x for x in st["log"][n0:] if x[0] != "GET"],
+       "W49 join b) a note beside a stopped 복사: the refusal names 편집 탭, not 표식 지우기 (%r, %r)" % (rec, t))
+    ok(not errs, "W49 join b) page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def w49_checks(browser, kw):
     """v0.30.0 P4 (manual-volume-checks). 음량 맞추기 keeps the box the person tapped next (a redraw on every change lost the
     focus and the number typed) and says, per Scene that is off its target, which block to turn and where in the remote; the
@@ -22511,6 +22591,21 @@ def w49_checks(browser, kw):
     # an item without steps keeps its table
     go(page, "#diag--item--H-13")
     ok(page.locator("#view ol.snd-ol").count() == 0 and page.locator("#view .card > dl.kv").count() == 1 and page.locator("#view details").count() == 0, "W49 H-13 (no steps) keeps its table")
+    # the list by its own name and by the old one in 찾기; the label of an unconfirmed value and the two cards that lead here
+    for q in ("기기 확인", "실기 체크"):
+        go(page, "#find")
+        page.fill("#view input[type=search]", q)
+        page.wait_for_timeout(400)
+        a = page.evaluate("() => { const e = Array.from(document.querySelectorAll('#view a[href]')).filter(x => x.offsetParent)[0]; return e ? [e.getAttribute('href'), e.textContent.trim()] : []; }")
+        ok(a[:1] == ["#diag--checks"] and "기기 확인" in a[1], "W49 찾기 %s: the list comes first under its name (%r)" % (q, a))
+    page.evaluate("() => { const r = JSON.parse(localStorage.getItem('flexrig.v3')); r.tut = {}; DATA_FIRST.forEach(i => { r.tut[i] = { st: 'done', t: '2026-12-22 00:00:00' }; }); localStorage.setItem('flexrig.v3', JSON.stringify(r)); }".replace("DATA_FIRST", json.dumps([t["id"] for t in json.load(open(os.path.join(ROOT, "data", "tutorials.json"), encoding="utf-8"))["tutorials"] if t["cat"] == "first"])))
+    page.reload()
+    page.wait_for_timeout(200)
+    for h, sel in (("#learn", "#view .cue"), ("#diag--string6", "#view details.card >> text=검증 표시 >> xpath=ancestor::details"), ("#remote", "#view"), ("#remote--daily", "#view"), ("#remote--dup", "#view")):
+        go(page, h)
+        page.wait_for_timeout(60)
+        v = page.locator(sel).first.text_content() if page.locator(sel).count() else ""
+        ok(v and not re.search("실기 (체크|기록|확인)", v), "W49 one name on %s (%r)" % (h, re.findall(".{0,12}실기 (?:체크|기록|확인).{0,12}", v)[:3] if v else "none"))
     # the build refuses steps it cannot draw (tools/build.py cross_check)
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import build as B
@@ -26096,7 +26191,7 @@ def w49_first(browser, kw):
         ok(len(d) == 1 and d[0][0] is False and re.match(r"개발 기록 \d+( 이상)?$", d[0][1]) and int(re.findall(r"\d+", d[0][1])[0]) == d[0][2] and d[0][3] >= 44, "W49 3c) '%s': one closed group 개발 기록 with its count (%r)" % (q, d))
         ok(len([x for x in r if not x[4]]) <= 60, "W49 3c) '%s': at most 60 rows above the group (%d)" % (q, len([x for x in r if not x[4]])))
     # the screen first where it was first in v0.29.0 (a 문제 with the word somewhere in its text stood before it), and more of them
-    for q, want in (("복원", "기록 내보내기"), ("가져오기", "기록 내보내기"), ("고장", "증상별 문제 해결"), ("노브", "가상 기기"), ("메뉴", "매뉴얼 지도"), ("점검", "실기 체크"), ("병렬", "Tone Lab"), ("목록", "이펙터 사전")):
+    for q, want in (("복원", "기록 내보내기"), ("가져오기", "기록 내보내기"), ("고장", "증상별 문제 해결"), ("노브", "가상 기기"), ("메뉴", "매뉴얼 지도"), ("점검", "기기 확인"), ("병렬", "Tone Lab"), ("목록", "이펙터 사전")):
         ok(tops(q) and tops(q)[0][:2] == ["작업", want], "W49 3c) '%s' opens the screen %s first (%r)" % (q, want, tops(q, 3)))
     t = tops("백업", 2)
     ok([x[2] for x in t[:1]] == ["#diag--trouble--P-35"] and [x[1] for x in t[1:]] == ["기록 내보내기"], "W49 3c) '백업': the 문제 named by it, then 기록 내보내기 (%r)" % t)
@@ -26556,6 +26651,7 @@ def main():
             w49_truth(browser, kw)
             w41_t3(browser, kw)
             w49_edit(browser, kw)
+            w49_join(browser, kw)
             w41_t4(browser, kw)
             w41_fix(browser, kw)
             w42_hold(browser, kw)
