@@ -23704,17 +23704,30 @@ def w49_first(browser, kw):
             p.wait_for_timeout(60)
         return b.count()
     ok(cue() == "다음 단계 F01", "W49 2) the first step (%r)" % cue())
-    for w in (320, 390):
+    # the three on one row before a press and after each of them (375 px: 안 됨 fell to a second line before any press; pressed,
+    # 해당 없음 ✓ and 안 됨으로 기록됨 pushed it down at every width); the one pressed is filled, as a step's own 완료 · 안 됨 is
+    BG = "e => getComputedStyle(e).backgroundColor"
+    for w in (320, 375, 390):
         p.set_viewport_size({"width": w, "height": 844})
-        go(p, "#learn--tut--F01")
-        b = p.evaluate("""() => Array.from(document.querySelectorAll('#view .tut-end [data-tut]')).map(e => { const q = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(q.top), Math.round(q.height), q.right <= innerWidth]; })""")
-        ok([x[0] for x in b] == ["이 튜토리얼 완료", "해당 없음", "안 됨"] and len({x[1] for x in b}) == 1 and all(x[2] >= 44 and x[3] for x in b), "W49 2) %d px: 완료, 해당 없음 and 안 됨 on one row, 44 px (%r)" % (w, b))
-        new += [x[0] for x in b]
+        for v in ("", "done", "skip", "fail"):
+            go(p, "#learn--tut--F01")
+            if v:
+                p.locator('#view .tut-end [data-v="%s"]' % v).click()
+                p.wait_for_timeout(60)
+            b = p.evaluate("""() => { const t = document.querySelector('#view .tut-end .row').getBoundingClientRect().right; return Array.from(document.querySelectorAll('#view .tut-end [data-tut]')).map(e => {
+                const q = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(q.top), Math.round(q.height), q.right <= t, e.getAttribute('data-v'), e.getAttribute('aria-pressed')]; }); }""")
+            ok([x[0] for x in b] == ["완료됨 ✓" if v == "done" else "이 튜토리얼 완료", "해당 없음", "안 됨"] and len({x[1] for x in b}) == 1 and all(x[2] >= 44 and x[3] for x in b)
+               and [x[4] for x in b if x[5] == "true"] == ([v] if v else []), "W49 2) %d px, %s pressed: 완료, 해당 없음 and 안 됨 on one row, 44 px (%r)" % (w, v or "nothing", b))
+            if v in ("skip", "fail"):
+                o = p.locator('#view .tut-end [data-v="%s"]' % ("fail" if v == "skip" else "skip")).evaluate(BG)
+                ok(p.locator('#view .tut-end [data-v="%s"]' % v).evaluate(BG) != o, "W49 2) %d px: %s pressed is filled, the other is not (%r)" % (w, v, o))
+            new += [x[0] for x in b]
+        mark("F01", "fail")  # pressed again: taken back
     mark("F01", "fail")
-    ok(cue() == "다음 단계 F01", "W49 2) 안 됨 keeps the step (%r)" % cue())
+    ok(cue() == "다음 단계 F01" and p.evaluate("() => window.FLEXAPP.REC().tut.F01.st") == "fail", "W49 2) 안 됨 keeps the step (%r)" % cue())
     mark("F01", "skip")
     b = p.evaluate("() => { const e = document.querySelector('#view .tut-end [data-v=skip]'); return e ? [e.getAttribute('aria-pressed'), e.textContent.trim(), window.FLEXAPP.REC().tut.F01.st] : null; }")
-    ok(b == ["true", "해당 없음 ✓", "skip"], "W49 2) 해당 없음 is kept in the record and shown pressed (%r)" % b)
+    ok(b == ["true", "해당 없음", "skip"], "W49 2) 해당 없음 is kept in the record and shown pressed (%r)" % b)
     c1 = cue()
     row = p.evaluate("() => { const a = document.querySelector('#view ul.list a[href=\"#learn--tut--F01\"] .badge'); return a ? [a.textContent.trim(), a.classList.contains('b-warn')] : null; }")
     ok(c1 == "다음 단계 F02" and row == ["해당 없음", False], "W49 2) 다음 단계 goes on to F02, the list says 해당 없음, not as a warning (%r, %r)" % (c1, row))
@@ -23805,26 +23818,43 @@ def w49_first(browser, kw):
         ok(p.evaluate("[location.hash, scrollY]") == ["#home", 0], "W49 3b) %d px: the 홈 tab goes to the top (%r)" % (vp[0], p.evaluate("[location.hash, scrollY]")))
         go(p, "#find")
     p.set_viewport_size({"width": 390, "height": 844})
-    # c) the order: 문제, 튜토리얼, 모델 before the documents; the project's own records last, in one closed group
+    # c) the order: 문제, 튜토리얼, 모델 before the documents; the project's own records last, in one closed group. A 문제 or a
+    # 튜토리얼 that has the word only in its text comes after every row named by it and after the screen that lists it
+    ALT = {"끊김": ["끊겨", "끊어"], "Bank": ["뱅크"], "튜너": ["tuner"], "페달": ["expression"], "음량": ["볼륨", "volume"], "리버브": ["reverb"], "scene": ["씬", "장면"], "딜레이": ["delay"]}
+
+    def isnamed(q, x):
+        return any(w.lower() in x[1].lower() for w in [q] + ALT.get(q, []))
     DEV = re.compile(r"^(00|01|21|22|25|26)_|^(README|PRODUCT)( |$)")
     for q in ("저장", "끊김", "Bank", "튜너", "페달", "음량", "리버브", "업데이트", "scene"):
         r = rows(q)
         lab = [x[0] for x in r]
         at = {k: [i for i, x in enumerate(lab) if x == k] for k in ("문제", "튜토리얼", "문서")}
-        ok(at["문제"] and at["문서"] and max(at["문제"]) < min(at["튜토리얼"] or [999]) and max(at["문제"] + at["튜토리얼"]) < min(at["문서"]),
-           "W49 3c) '%s': 문제, then 튜토리얼, then the documents (%r)" % (q, lab[:14]))
-        named = [i for i, x in enumerate(r) if x[0] == "모델" and q.lower() in x[1].lower()]
+        kind = [(not isnamed(q, x), x[0] == "튜토리얼") for x in r if x[0] in ("문제", "튜토리얼")]
+        ok(at["문제"] and at["문서"] and kind == sorted(kind) and max(at["문제"] + at["튜토리얼"]) < min(at["문서"]),
+           "W49 3c) '%s': 문제, then 튜토리얼, those named by it first, then the documents (%r)" % (q, lab[:14]))
+        named = [i for i, x in enumerate(r) if x[0] == "모델" and isnamed(q, x)]
         ok(not named or max(named) < min(at["문서"]), "W49 3c) '%s': a model of that name before the documents (%r)" % (q, named[:3]))
+        said = [i for i, x in enumerate(r) if x[0] in ("문제", "튜토리얼") and not isnamed(q, x)]
+        ahead = named + [i for i, x in enumerate(r) if x[0] == "작업"]
+        ok(not said or not ahead or max(ahead) < min(said), "W49 3c) '%s': a 문제 or 튜토리얼 that only mentions it after the screens and the models of that name (%r)" % (q, [x[:2] for x in r[:6]]))
         dev = [bool(DEV.match(x[1])) for x in r]
         ok(any(dev) and dev == [x[4] for x in r] and dev == sorted(dev), "W49 3c) '%s': 00, 01, 21, 22, 25, 26, README and PRODUCT only in the group at the end (%r)" % (q, [x[1][:24] for x, y in zip(r, dev) if y != x[4]][:3]))
         d = p.evaluate("() => { const d = Array.from(document.querySelectorAll('#results details')); return d.map(x => [x.open, x.querySelector('summary').textContent.trim(), x.querySelectorAll('li').length, Math.round(x.querySelector('summary').getBoundingClientRect().height)]); }")
         ok(len(d) == 1 and d[0][0] is False and re.match(r"개발 기록 \d+( 이상)?$", d[0][1]) and int(re.findall(r"\d+", d[0][1])[0]) == d[0][2] and d[0][3] >= 44, "W49 3c) '%s': one closed group 개발 기록 with its count (%r)" % (q, d))
         ok(len([x for x in r if not x[4]]) <= 60, "W49 3c) '%s': at most 60 rows above the group (%d)" % (q, len([x for x in r if not x[4]])))
+    # the screen first where it was first in v0.29.0 (a 문제 with the word somewhere in its text stood before it), and more of them
+    for q, want in (("복원", "기록 내보내기"), ("가져오기", "기록 내보내기"), ("고장", "증상별 문제 해결"), ("노브", "가상 기기"), ("메뉴", "매뉴얼 지도"), ("점검", "실기 체크"), ("병렬", "Tone Lab"), ("목록", "이펙터 사전")):
+        ok(tops(q) and tops(q)[0][:2] == ["작업", want], "W49 3c) '%s' opens the screen %s first (%r)" % (q, want, tops(q, 3)))
+    t = tops("백업", 2)
+    ok([x[2] for x in t[:1]] == ["#diag--trouble--P-35"] and [x[1] for x in t[1:]] == ["기록 내보내기"], "W49 3c) '백업': the 문제 named by it, then 기록 내보내기 (%r)" % t)
+    for q, w in (("리버브", "reverb"), ("EQ", "eq"), ("딜레이", "딜레이"), ("복사", "복사"), ("입력", "입력"), ("캘리브레이션", "캘리브레이션")):
+        t = tops(q)
+        ok(t and w in t[0][1].lower(), "W49 3c) '%s': the first row has it in its name (%r)" % (q, t))
     for q, want in (("H-16", "#diag--item--H-16"), ("P-19", "#diag--trouble--P-19"), ("F06", "#learn--tut--F06"), ("Klon", "#learn--model--k-drive"), ("LEMON", "#rig--LEMON"),
                     ("Tone Lab", "#learn--fx--lab"), ("Palace OD", "#learn--model--palace-od")):
         ok(tops(q) and tops(q)[0][2] == want, "W49 3c) '%s' opens what it names (%s) first (%r)" % (q, want, tops(q)))
     # a loudness word with nothing else is the 음량; an effect by its own name before an amp whose original has it; a screen that
-    # lists the word (연결: 리모컨, 음량: 톤 만들기) before the documents, after 문제 and 튜토리얼
+    # lists the word (연결: 리모컨, 음량: 톤 만들기) after the 문제 and 튜토리얼 named by it, before those that only mention it
     for q in ("너무 큼", "큼", "너무 커요", "너무 작음"):
         r = rows(q)
         ok(r and r[0][2] == "#diag--trouble--P-05" and "‘음량’으로 찾음" in txt(p, "#results > p"), "W49 3c) '%s' is read as 음량 (%r, %r)" % (q, txt(p, "#results > p"), [x[:3] for x in r[:2]]))
@@ -23834,8 +23864,8 @@ def w49_first(browser, kw):
     for q, want in (("연결", "#remote"), ("음량", "#tone")):
         r = rows(q)
         i = [x[2] for x in r].index(want) if want in [x[2] for x in r] else 999
-        ok(max([k for k, x in enumerate(r) if x[0] in ("문제", "튜토리얼")]) < i < min([k for k, x in enumerate(r) if x[0] in ("모델", "문서")]),
-           "W49 3c) '%s': the screen %s after 문제 and 튜토리얼, before 모델 and the documents (%d of %d)" % (q, want, i, len(r)))
+        ok(max([k for k, x in enumerate(r) if x[0] in ("문제", "튜토리얼") and isnamed(q, x)]) < i < min([k for k, x in enumerate(r) if x[0] in ("모델", "문서") or (x[0] in ("문제", "튜토리얼") and not isnamed(q, x))]),
+           "W49 3c) '%s': the screen %s after the 문제 and 튜토리얼 named by it, before the rest (%d of %d)" % (q, want, i, len(r)))
     r = rows("저장이 안돼요")
     ok(r and r[0][0] == "문제", "W49 3c) a symptom still puts 문제 first (%r)" % [x[:3] for x in r[:2]])
     r = rows("오프라인")

@@ -959,8 +959,8 @@
       (t.conflicts && t.conflicts.length ? '<h3 class="sech">주의</h3><ul class="tut-warn">' + t.conflicts.map(function (c) { return '<li>' + linkify(c) + '</li>'; }).join('') + '</ul>' : '') +
       '<details class="tut-src"><summary>출처 · 실기 확인 항목</summary><p class="small">' + esc(t.sources.join(' · ')) + '<br>실기 항목: ' + (t.hw.length ? t.hw.map(function (h) { return linkify(h); }).join(', ') : '—') + '</p></details>' +
       '<div class="card tut-end"><div class="row"><button type="button" class="btn' + (r.st === 'done' ? '' : ' pri') + '" data-tut="' + id + '" data-v="done" aria-pressed="' + (r.st === 'done') + '">' + (r.st === 'done' ? '완료됨 ✓' : '이 튜토리얼 완료') + '</button>' +
-      '<button type="button" class="btn sm tut-na" data-tut="' + id + '" data-v="skip" aria-pressed="' + (r.st === 'skip') + '">' + (r.st === 'skip' ? '해당 없음 ✓' : '해당 없음') + '</button>' +
-      '<button type="button" class="btn sm tut-fail" data-tut="' + id + '" data-v="fail" aria-pressed="' + (r.st === 'fail') + '">' + (r.st === 'fail' ? '안 됨으로 기록됨' : '안 됨') + '</button></div><div class="field"><label for="tutnote">메모 (기기 화면이 달랐던 점)</label><textarea id="tutnote" data-tutnote="' + id + '">' + esc(r.note || '') + '</textarea></div></div>';
+      '<button type="button" class="btn sm tut-na" data-tut="' + id + '" data-v="skip" aria-pressed="' + (r.st === 'skip') + '">해당 없음</button>' +
+      '<button type="button" class="btn sm tut-fail" data-tut="' + id + '" data-v="fail" aria-pressed="' + (r.st === 'fail') + '">안 됨</button></div><div class="field"><label for="tutnote">메모 (기기 화면이 달랐던 점)</label><textarea id="tutnote" data-tutnote="' + id + '">' + esc(r.note || '') + '</textarea></div></div>';
   }
 
   // ------------------------------------------------------- sound and files (#learn--sound)
@@ -5878,8 +5878,9 @@
     return out;
   }
   // v0.30.0 (master plan P5): the place of a result, by what it is before how often it holds the words: what the query names in
-  // full (an id, a model), a screen named, a song, 문제, 튜토리얼, a screen that lists the word, a model named, the other named rows, a
-  // document with the word in a heading; then the rows that only mention it (380 models list 'Mix'), then documents that do; the
+  // full (an id, a model), a screen named, a song, 문제 and 튜토리얼 named, a screen that lists the word, a model named, the other named
+  // rows, a 문제 or 튜토리얼 that only mentions it ('복원' opened P-31 before 기록 내보내기, '리버브' P-15 before the reverbs), a document
+  // with the word in a heading; then the other rows that only mention it (380 models list 'Mix'), then documents that do; the
   // project's records last.
   // named: a word of the query is in the title (or the row's own key words). sym: a symptom puts 문제 before a song
   var SRANK = { tool: 1, rig: 3, trouble: 4, tut: 5, model: 6, param: 7, tone: 8, midi: 9, check: 10, doc: 11 };
@@ -5888,8 +5889,8 @@
     var w = x.lt.split(' ')[0].replace(/:$/, '');
     if (x.lt === q || (w === q && /\d/.test(w))) return 0;
     if (x.t === 'trouble' && sym) return 2;
-    if (x.t === 'tool' && !named) return 5.5;
-    return SRANK[x.t] + (named || x.t === 'trouble' || x.t === 'tut' ? 0 : 11);
+    if (named) return SRANK[x.t];
+    return x.t === 'tool' ? 5.5 : (x.t === 'trouble' ? 10.5 : (x.t === 'tut' ? 10.6 : SRANK[x.t] + 11));
   }
   function search(q) {
     if (!SIDX) SIDX = buildIndex();

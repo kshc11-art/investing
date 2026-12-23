@@ -303,10 +303,12 @@ details.sfail{margin:0 0 8px}details.sfail>summary{min-height:44px;font-size:14p
 .sres button{min-height:44px;min-width:64px;padding:0 12px;border:0;border-radius:9px;background:none;color:var(--mut);font-weight:700;font-size:14px}
 .sres button[aria-pressed=true]{background:var(--panel3);color:var(--ink)}.sres button[data-v=done][aria-pressed=true]{background:var(--sel);color:var(--sel-ink)}
 .tut-warn{padding-left:18px}.tut-warn li{margin:6px 0}
-.tut-end .row{gap:12px}.tut-na{background:none;color:var(--mut)}.tut-na[aria-pressed=true]{color:var(--ink)}
-@media(max-width:360px){.tut-end .row{gap:0}.tut-end .row .btn{padding-inline:9px}}
+/* v0.30.0: the three stay on one row, pressed or not (one label each); the pressed one is filled like a step's own 완료 · 안 됨 */
+.tut-end .row{gap:8px}.tut-na{background:none;color:var(--mut)}.tut-na[aria-pressed=true]{background:var(--panel3);color:var(--ink)}
+@media(max-width:380px){.tut-end .row .btn{padding-inline:9px}}
+@media(max-width:360px){.tut-end .row{gap:2px}.tut-end .row .btn{padding-inline:8px}}
 .cite{font-size:.86em;font-weight:500;color:var(--mut2)}
-details.riginfo{margin:0 0 12px}details.riginfo>summary{min-height:44px;font-size:15px;font-weight:600;color:var(--ink2)}.tut-fail{background:none;color:var(--mut)}.tut-fail[aria-pressed=true]{color:#ffb3ab}
+details.riginfo{margin:0 0 12px}details.riginfo>summary{min-height:44px;font-size:15px;font-weight:600;color:var(--ink2)}.tut-fail{background:none;color:var(--mut)}.tut-fail[aria-pressed=true]{background:var(--panel3);color:#ffb3ab}
 details.tut-src{margin:18px 0 6px}details.tut-src>summary{font-size:14px;font-weight:700;color:var(--mut)}details.src>summary{min-height:44px;font-size:14px;font-weight:700;color:var(--mut)}
 
 /* ---------------------------------------------------------------- stage view (연주) */
