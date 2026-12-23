@@ -28880,9 +28880,9 @@ def w49_first(browser, kw):
     new.append(p.get_attribute("#q", "placeholder"))
     c.close()
 
-    # ---- 4. PRODUCT.md says what the page does today (it keeps an open screen, it does not open offline)
+    # ---- 4. PRODUCT.md says what the page does today (v0.32.0: it opens without the network after the first time)
     prod = open(os.path.join(ROOT, "PRODUCT.md"), encoding="utf-8").read()
-    ok("매뉴얼: GitHub Pages (https), 열어 둔 화면은 오프라인에서도 동작" in prod and "오프라인에서도 열림" not in prod, "W49 4) PRODUCT.md: an open screen works offline, no claim that it opens offline")
+    ok("한 번 연 뒤에는 인터넷 없이도 열림 (Safari가 저장본을 지우면 다시 한 번 연결)" in prod and "열어 둔 화면은 오프라인에서도 동작" not in prod, "W49 4) PRODUCT.md: opens without the network after the first time (v0.32.0, sw.js)")
     bad = [x for x in new if BAN.search(x)]
     ok(not bad, "W49 no banned word or em dash in the new words (%r)" % bad)
     ok(not errs, "W49 page errors: %s" % errs[:3])
