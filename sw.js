@@ -21,7 +21,7 @@ function load(u, how) { return fetch(u, { cache: how }).then(function (r) { retu
 function build(r) { return r ? r.text().then(function (t) { return (/<meta name="flexrig-build" content="([^"]*)"/.exec(t) || [])[1] || ''; }) : Promise.resolve(''); }
 // the install loads all four; later a missing one, and both alphaTab files as long as they are not known to be those of VENDOR
 function fill(all) {
-  return kept(MARK).then(function (r) { return r && r.text(); }).then(function (v) {
+  return kept(MARK).then(function (r) { return r && r.text(); }).catch(function () {}).then(function (v) {
     return Promise.all(URLS.map(function (u) {
       return kept(u).then(function (o) { return !all && o && (v === VENDOR || !/\/vendor\//.test(u)) || load(u, all ? 'reload' : 'no-cache'); });
     })).then(function (L) { return v !== VENDOR && L.every(Boolean) && keep(MARK, new Response(VENDOR)); });
@@ -39,8 +39,9 @@ self.addEventListener('activate', function (e) {
   }).catch(function () {}).then(function () { return self.clients.claim(); }));
 });
 
-// The network first, handed over as soon as its headers are in; the kept copy when there is no answer in LIMIT (SHORT on a line
-// that was just slow: the redirect page and the manual, or 새로 고침, would each wait again), no network, a 5xx or a 429. Any other answer (404: the manual has moved) is the server's own. The download is stored in both cases.
+// The network first, handed over as soon as its headers are in; the kept copy when there is no answer in LIMIT, no network, a
+// 5xx or a 429. Any other answer (404: the manual has moved) is the server's own. The download is stored in both cases. On a line
+// that was just slow the wait is SHORT: the redirect page and then the manual, or 새로 고침, would each wait LIMIT again.
 self.addEventListener('fetch', function (e) {
   var q = e.request, u = q.url.split(/[?#]/)[0], page = q.mode === 'navigate', id = page && e.resultingClientId, given = false, old, was, net, copy, timer,
     wait = Date.now() - slow < AFTER ? SHORT : LIMIT;
