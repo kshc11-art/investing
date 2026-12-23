@@ -9379,7 +9379,7 @@ def w45_chain(browser, kw):
     ok(txts(page, "#frr-cv .cve") == ["+12", "+13", "+14"] and txts(page, "#frr-cv .cvx > span") == ["빈 칸"] and txts(page, "#frr-cv .cvio > span:first-child, #frr-cv .cvio:last-child") == ["IN", "OUT"]
        and order == ["cvio"] + ["cvr"] * 11 + ["cvx", "cvio"],
        "W45 chain a) IN, the 11 rows, the empty slots 12~14 in one row (%r), OUT: %r" % (txts(page, "#frr-cv .cve"), order))
-    ok(not shown(page, "#frr-grid") and not shown(page, "#frr-mode") and shown(page, "#frr-now") and shown(page, "#frr-cv [data-slot='14']")
+    ok(not shown(page, "#frr-grid") and not shown(page, "[data-a='scope']") and shown(page, "#frr-now") and shown(page, "#frr-cv [data-slot='14']")
        and acts(page) == ["다시 읽기", "블록 넣기", "저장"] and put(page)[0] == "false",
        "W45 chain a) the grid and the tap scope hidden, 지금 Scene and slot 14's + shown, the bar %r, 블록 넣기 not pressed (%r)" % (acts(page), put(page)))
     r8, r7 = row(page, 8), row(page, 7)
@@ -19847,7 +19847,7 @@ def w49_edit(browser, kw):
     # ================================================================ e) the tap scope in the header's corner
     HEAD = """() => { const R = %s, hd = R.getElementById('frr-sc'), sc = R.querySelector('.scr').getBoundingClientRect(), l = Array.from(R.querySelectorAll("#frr [data-a='scope']")).filter(b => b.getClientRects().length), r = b => b.getBoundingClientRect();
       return {n: l.length, corner: l.map(b => !!b.closest('#frr-sc .corner')), t: l.map(b => b.textContent.trim()), p: l.map(b => b.getAttribute('aria-pressed')), box: l.map(b => [Math.round(r(b).width), Math.round(r(b).height)]),
-        cut: Array.from(hd.querySelectorAll('.corner, .corner *')).filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').length, up: l.map(b => Math.round(r(b).top - sc.top)), row: (R.getElementById('frr-mode') || {hidden: true}).getClientRects ? R.getElementById('frr-mode').getClientRects().length : 0,
+        cut: Array.from(hd.querySelectorAll('.corner, .corner *')).filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').length, up: l.map(b => Math.round(r(b).top - sc.top)), row: R.getElementById('frr-mode') ? R.getElementById('frr-mode').getClientRects().length : 0,
         hit: l.map(b => { const x = r(b), e = R.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return !!e && (e === b || b.contains(e)); }), top: R.querySelector('.scr').scrollTop, over: hd.scrollWidth - hd.clientWidth}; }""" % SH
     head = lambda page: page.evaluate(HEAD)
     scroll = lambda page, y: (page.evaluate("(y) => { %s.querySelector('.scr').scrollTop = y; }" % SH, y), page.wait_for_timeout(120))
@@ -19960,7 +19960,6 @@ def w49_edit(browser, kw):
     rem_until(page, lambda: "블록 옮김" in last(page), 600)
     rem_quiet(page, st, 600)
     lg = rem_short(st["log"][n0:])
-    print([x for x in lg[70:]])
     t = page.evaluate("() => { const R = %s, h = R.querySelector('#frr-pn h2'); return [!R.getElementById('frr-sh').hidden, h ? h.textContent : null, R.querySelectorAll('#frr-pn [data-k]').length, R.querySelectorAll(\"#frr-pn [data-a='mv']\").length]; }" % SH)
     ok(len([x for x in lg[:75] if x[0] == "PUT"]) == 16 and [x for x in lg[75:] if x[0] != "GET"] == [], "W49 edit g) GUARD the move itself: the 75 requests of v0.29.0, then only what a block sheet reads (%r)" % lg[75:])
     ok(t[0] and t[1] == "7번 칸Graphic EQ" and t[2] >= 3 and t[3] >= 1 and "블록 옮김: Graphic EQ 8→7번 칸" in last(page), "W49 edit g) after the move the sheet opens on Graphic EQ in slot 7, the line stays (%r, %r)" % (t, last(page)[:60]))

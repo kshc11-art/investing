@@ -4593,7 +4593,7 @@
   // ---- [T8] 체인 보기 (v270/chain only)
   // v0.27.0 (plan v0.27.0 A 체인 보기, Scene 표로 가기, 블록 넣기; B.0): the 편집 tab opens on the chain view (CV.view
   // 'chain'); 'table' is the scene x block grid of v0.25 with its sheets, which drawGrid keeps drawing under the chain view
-  // (CSS hides #frr-mode and #frr-grid there; #frr-now shows in both). The view chosen holds for this page and is never
+  // (CSS hides #frr-grid there; #frr-now shows in both). The view chosen holds for this page and is never
   // stored. PANE.edit (tabDraw, after every drawGrid while 편집 shows) sets each part only when its html changed (a
   // button under the finger is not replaced): the switch 체인 | Scene 표 (#frr-ev), VIEW.editTop (#frr-ebox), the chain
   // (#frr-cv, '' in the table view) and VIEW.editTools (#frr-etools). A view tap sends nothing.
@@ -5908,7 +5908,7 @@
       '<div id="frr-lk" hidden></div></header>' +
       '<div id="frr-t-play" class="tabp" role="tabpanel" aria-labelledby="frr-tab-play"><div id="frr-pl-nav"></div><div id="frr-pl-sc"></div><div id="frr-pl-tools"></div></div>' +
       '<div id="frr-t-edit" class="tabp" role="tabpanel" aria-labelledby="frr-tab-edit" hidden><div id="frr-ev" class="ev" role="group" aria-label="편집 보기"></div><div id="frr-ebox"></div>' +
-      '<section id="frr-now" class="now" aria-label="지금 Scene" hidden></section><div id="frr-cv" class="cv"></div><div id="frr-mode" class="mode" hidden></div>' +
+      '<section id="frr-now" class="now" aria-label="지금 Scene" hidden></section><div id="frr-cv" class="cv"></div>' +
       '<div id="frr-grid" class="grid"><div id="frr-sc" class="hrow" hidden></div><div id="frr-ch"></div></div><div id="frr-etools"></div></div>' +
       '<div id="frr-t-rig" class="tabp" role="tabpanel" aria-labelledby="frr-tab-rig" hidden></div><div id="frr-t-dev" class="tabp" role="tabpanel" aria-labelledby="frr-tab-dev" hidden></div></div>' +
       '<div id="frr-veil" class="veil" data-a="shut" hidden></div><section id="frr-sh" class="sheet" role="dialog" hidden><div class="grab"></div><div id="frr-pn"></div></section></div>' +
@@ -5923,7 +5923,6 @@
     el.st = root.querySelector('#frr-st');
     el.cn = root.querySelector('#frr-cn');
     el.now = root.querySelector('#frr-now');
-    el.mode = root.querySelector('#frr-mode');
     el.grid = root.querySelector('#frr-grid');
     el.scr = root.querySelector('.scr');
     el.ch = root.querySelector('#frr-ch');
