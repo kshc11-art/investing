@@ -2464,7 +2464,7 @@
   // ACT.sm, the write of a table cell), 모든 Scene 켬 / 끔 / 그대로 (the state every one-state scene shares is pressed) and
   // 지금 Scene에서만 켬 (blkOnly); a two-state Scene has its reason instead of buttons. A rig edit does not take keeps the
   // one line of states (sl, sceneLine)
-  function bsHtml(s, sl) { return '<h3>Scene 배정</h3>' + (canDo('edit') ? VIEW.blockAll(s) : sl); }
+  function bsHtml(s, sl) { return sl ? '<h3>Scene 배정</h3>' + (canDo('edit') ? VIEW.blockAll(s) : sl) : ''; }
   VIEW.blockAll = function (s) {
     var c = S.scn, one = 0, two = [], m = null, same = true, i, x, v, h = '', now = c && sceneBy(c.cur), on = [[1, '켬'], [2, '끔'], [0, '그대로']];
     if (!canDo('edit') || !c || !c.ok || !s || s.empty || s.unknown) return '';
@@ -3457,8 +3457,8 @@
       '번, 값과 Scene 배정은 다시 써서 확인 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태' + holdWarn())) return;
     m = { name: name, rk: rigKey(S.rigs), blks: B ? [A, B] : [A], ops: [], step: '읽기', sent: false, undo: false, ing: '블록 옮기는 중', stopW: '블록 옮기기 멈춤', notW: '블록 옮기지 않음',
       // v0.30.0: moved, its sheet opens again on the new slot (one more ↑ / ↓ from there), unless another tab or sheet was
-      // opened meanwhile; its reads are those of any block sheet
-      after: function () { if (S.tab === 'edit' && !S.sheet && S.slots[t - 1] && S.slots[t - 1].type === s.type) openSlot(t); } };
+      // opened meanwhile or the remote was closed; its reads are those of any block sheet
+      after: function () { if (S.off === m.off && S.tab === 'edit' && !S.sheet && S.slots[t - 1] && S.slots[t - 1].type === s.type) openSlot(t); } };
     mvGo(m, function () {
       return Promise.all([valuesOf(s), B ? valuesOf(o) : null, api.get(CHAIN)]).then(function (r) {
         var rt = r[2] && typeof r[2] === 'object' ? r[2].Routing : undefined;
@@ -4828,12 +4828,13 @@
   }
   function agBar() { var b = agBtn(); return b ? '<div class="agb">' + b + '</div>' : ''; }
   ACT.again = function () {
-    var x = agNow();
+    var x = agNow(), off0 = S.off;
     if (!x || S.busy) return;
     playFire(x.n);
     if (S.sheet !== 'block') return;
-    // the block's 켜짐 follows the Scene: its sheet is read again once the call has ended
+    // the block's 켜짐 follows the Scene: its sheet is read again once the call has ended (closed meanwhile: not read)
     (function chk() {
+      if (S.off !== off0) return;
       if (S.busy) setTimeout(chk, 50);
       else if (S.sheet === 'block' && S.sel) openSlot(S.sel, true);
     })();

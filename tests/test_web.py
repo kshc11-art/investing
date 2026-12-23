@@ -19698,6 +19698,15 @@ def w49_edit(browser, kw):
     s = look(page)
     ok(puts(st, n0) == [] and "Scene이 A1로 바뀜 · 안 보냄 · 다시 누르기" in last(page) and [r["now"] for r in s["rows"]] == [True, False, False],
        "W49 edit a) the unit is on A1 by now: nothing sent, the line says so, the rows show A1 now (%r, %r)" % (last(page), [r["now"] for r in s["rows"]]))
+    # closed (리모컨 닫기) while the call is on the way: no call, and the sheet behind is not read again
+    press(page, "[data-bs='1'] [data-v='1']")
+    rem_quiet(page, st)
+    a, n0 = look(page)["again"], len(st["log"])
+    page.evaluate("() => { const b = %s.querySelector(\"#frr-pn [data-a='again']\"); if (b) b.click(); window.__flexrigRemote.hide(); }" % SH)
+    page.wait_for_timeout(500)
+    rem_quiet(page, st, 600)
+    ok(a == [["A1 다시 부르기", False, True]] and [x for x in rem_short(st["log"][n0:]) if x not in G("Chain", "FootSwitch", "Rigs")] == [],
+       "W49 edit a) closed right after A1 다시 부르기: nothing sent, the block not read again (%r, %r)" % (a, rem_short(st["log"][n0:])))
     ok(not errs, "W49 edit a) no page errors: %s" % errs[:3])
     ctx.close()
 
