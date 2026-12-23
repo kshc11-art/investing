@@ -4,7 +4,7 @@
 One source, many outputs. The data under data/ and rigs/ is the only place a
 value is written; this script copies it into the Markdown documents (between
 <!-- BEGIN GENERATED name --> / <!-- END GENERATED name --> markers), writes
-the fully generated documents (11, 12) and builds web/index.html.
+the fully generated documents (11, 12) and builds web/index.html and sw.js.
 
 Sources
   rigs/*.rigdesign.json           rig designs (checked by tools/validate_rigdesign.py)
@@ -30,6 +30,7 @@ Usage: python3 tools/build.py            write every output
 """
 import argparse
 import glob
+import hashlib
 import importlib.util
 import json
 import os
@@ -40,6 +41,10 @@ from markdown_it import MarkdownIt
 
 VERSION = "0.31.0"
 DATE = "2026-12-23"
+# v0.32.0: the manual opens without the network (sw.js). To turn it off: OFFLINE = False, build, one commit; sw.js is then
+# written in its off form (it deletes its copies and unregisters) and the page does the same. sw.js is never deleted from the
+# repository, also when a release is taken back: a missing sw.js leaves the old worker and its copy on the phones.
+OFFLINE = True
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
 
@@ -1169,7 +1174,7 @@ def remote_data():
 def web_data(D, md_texts, errors):
     T = D["tut"]
     data = {
-        "meta": {"version": VERSION, "fwBase": "5.2.0", "validator": V.VERSION,
+        "meta": {"version": VERSION, "fwBase": "5.2.0", "validator": V.VERSION, "offline": OFFLINE,
                  "counts": {"rigs": len(D["rigs"]), "checks": sum(len(g["items"]) for g in D["checks"]),
                             "troubles": sum(len(g["items"]) for g in D["troubles"]), "tutorials": len(T["tutorials"]),
                             "tones": len(D["tones"]["tones"]),
@@ -1221,7 +1226,116 @@ def build_web(D, md_texts, errors):
     mo = rel("web", "vendor", "motion", "motion-mini.min.js")
     motion = readf(mo) if os.path.exists(mo) else ""  # Motion (MIT): animations only, the app works without it
     html = tpl.replace("{{VERSION}}", VERSION).replace("/*__MOTION__*/", motion.replace("</script", "<\\/script")).replace("/*__DATA__*/", "window.FLEX = " + blob + ";").replace("/*__APP__*/", app.replace("</script", "<\\/script"))
-    return html
+    if BUILD_TAG % "{{BUILD}}" not in html:
+        errors.append("web/template.html: %s required" % (BUILD_TAG % "{{BUILD}}"))
+        return None
+    # v0.32.0: the page's stamp, its version and a hash of its own content (taken with the stamp empty): sw.js tells by it
+    # whether the page it kept is another one than the page it shows
+    bare = html.replace(BUILD_TAG % "{{BUILD}}", BUILD_TAG % "", 1)
+    return html.replace(BUILD_TAG % "{{BUILD}}", BUILD_TAG % ("%s+%s" % (VERSION, hashlib.sha256(bare.encode("utf-8")).hexdigest()[:12])), 1)
+
+
+# ------------------------------------------------- the manual without the network ----
+
+BUILD_TAG = '<meta name="flexrig-build" content="%s">'
+KEEP = ("./", "web/index.html", "web/vendor/alphatab/alphaTab.min.js", "web/vendor/alphatab/Bravura.woff2")  # seen from sw.js
+
+SW_ON = r"""/* Flex Rig: the manual opens without the network (v0.32.0). Written by tools/build.py, do not edit by hand.
+   No page logic and no version in here: this file changes when an alphaTab file does (VENDOR), not with a release of the page. */
+var VENDOR = '@VENDOR@', CACHE = 'flexrig-1', LIMIT = 4000;
+var KEEP = [@KEEP@];
+var URLS = KEEP.map(function (k) { return new URL(k, self.location.href).href; });
+var FROM = {}; // pages shown from the kept copy, by client id: 1, then 2 when a newer copy is kept since
+var mending = null;
+
+function kept(u) { return caches.open(CACHE).then(function (c) { return c.match(u); }).catch(function () {}); }
+// true once the whole answer is stored; one that breaks on the way, or a refused write, leaves the old copy as it is
+function keep(u, r) { return caches.open(CACHE).then(function (c) { return c.put(u, r); }).then(function () { return true; }, function () { return false; }); }
+// 'reload' at the install: past the browser's own cache, which may hold an old file for 10 minutes
+function load(u, how) { return fetch(u, { cache: how }).then(function (r) { return r.ok && !r.redirected && keep(u, r); }).catch(function () {}); }
+// the page's stamp (<meta name="flexrig-build">), not the ETag: a release that leaves the page as it is says nothing
+function build(r) { return r ? r.text().then(function (t) { return (/<meta name="flexrig-build" content="([^"]*)"/.exec(t) || [])[1] || ''; }) : Promise.resolve(''); }
+// what the first visit could not keep
+function mend() {
+  if (!mending) mending = Promise.all(URLS.map(function (u) { return kept(u).then(function (o) { return o || load(u, 'default'); }); })).then(function () { mending = null; });
+  return mending;
+}
+
+self.addEventListener('install', function (e) { self.skipWaiting(); e.waitUntil(Promise.all(URLS.map(function (u) { return load(u, 'reload'); }))); });
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (L) {
+    return Promise.all(L.filter(function (k) { return /^flexrig-/.test(k) && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+  }).catch(function () {}).then(function () { return self.clients.claim(); }));
+});
+
+// The network first, handed over as soon as its headers are in; the kept copy when there is no answer in LIMIT, no network, a
+// 5xx or a 429. Any other answer (404: the manual has moved) is the server's own. The download is stored in both cases.
+self.addEventListener('fetch', function (e) {
+  var q = e.request, u = q.url.split(/[?#]/)[0], page = q.mode === 'navigate', id = page && e.resultingClientId, given = false, old, was, net, copy, timer;
+  if (q.method !== 'GET' || URLS.indexOf(u) < 0) return;
+  old = kept(u);
+  net = fetch(q);
+  e.respondWith(new Promise(function (done, fail) {
+    function give(r) { if (!given) { given = true; done(r); } }
+    function useKept(none) {
+      old.then(function (o) {
+        if (given) return;
+        if (!o) { if (none) none(); return; }
+        if (id) { FROM[id] = 1; was = build(o.clone()); }
+        give(o);
+      });
+    }
+    // Safari로 열기 only sends the browser on to the unit: no waiting
+    if (/[?&]go=remote(&|$)/.test(q.url)) useKept(); else timer = setTimeout(function () { useKept(); }, LIMIT);
+    net.then(function (r) {
+      clearTimeout(timer);
+      if (r.ok) copy = given ? r : r.clone();
+      if (r.status === 429 || r.status >= 500) useKept(function () { give(r); }); else give(r);
+    }, function (x) { clearTimeout(timer); useKept(function () { fail(x); }); });
+  }));
+  e.waitUntil(net.then(function () { return copy && keep(u, copy); }).then(function (ok) {
+    if (!ok || !page) return;
+    return Promise.all([was, was && kept(u).then(build)]).then(function (b) {
+      if (b[0] === b[1]) return;
+      FROM[id] = 2;
+      return self.clients.get(id).then(function (c) { if (c) c.postMessage({ flexrig: 'new' }); });
+    }).then(mend);
+  }).catch(function () {}));
+});
+
+// a page asks once where it came from
+self.addEventListener('message', function (e) {
+  if (e.data !== 'flexrig-src' || !e.source) return;
+  e.source.postMessage({ flexrig: 'src', cache: !!FROM[e.source.id] });
+  if (FROM[e.source.id] === 2) e.source.postMessage({ flexrig: 'new' });
+});
+"""
+
+SW_OFF = r"""/* Flex Rig: opening without the network is turned off (OFFLINE = False in tools/build.py, which writes this file). It deletes
+   the kept copies and the worker on the phones; never delete the file itself, a missing one leaves both there. */
+self.addEventListener('install', function () { self.skipWaiting(); });
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (L) {
+    return Promise.all(L.filter(function (k) { return /^flexrig-/.test(k); }).map(function (k) { return caches.delete(k); }));
+  }).catch(function () {}).then(function () { return self.registration.unregister(); }));
+});
+"""
+
+
+def sw_text(errors):
+    """v0.32.0: sw.js in the repository root (a worker cannot reach above its own folder), or None when a kept file is missing."""
+    if not OFFLINE:
+        return SW_OFF
+    gone = [k for k in KEEP if not os.path.isfile(rel(*(k + "index.html" if k.endswith("/") else k).split("/")))]
+    if gone:
+        errors.append("sw.js: kept file not in the tree: %s" % ", ".join(gone))
+        return None
+    h = hashlib.sha256()
+    for k in KEEP:
+        if "/vendor/" in k:
+            with open(rel(*k.split("/")), "rb") as f:
+                h.update(f.read())
+    return SW_ON.replace("@VENDOR@", h.hexdigest()[:12]).replace("@KEEP@", ", ".join("'%s'" % k for k in KEEP))
 
 
 # ---------------------------------------------------------- cross-checks ----
@@ -1515,6 +1629,9 @@ def main():
     html = build_web(D, md_texts, errors)
     if html is not None:
         outputs["web/index.html"] = html
+    sw = sw_text(errors)
+    if sw is not None:
+        outputs["sw.js"] = sw
     stale = []
     for f, text in outputs.items():
         p = rel(f)

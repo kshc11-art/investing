@@ -1,0 +1,69 @@
+/* Flex Rig: the manual opens without the network (v0.32.0). Written by tools/build.py, do not edit by hand.
+   No page logic and no version in here: this file changes when an alphaTab file does (VENDOR), not with a release of the page. */
+var VENDOR = '31ab3568dd3b', CACHE = 'flexrig-1', LIMIT = 4000;
+var KEEP = ['./', 'web/index.html', 'web/vendor/alphatab/alphaTab.min.js', 'web/vendor/alphatab/Bravura.woff2'];
+var URLS = KEEP.map(function (k) { return new URL(k, self.location.href).href; });
+var FROM = {}; // pages shown from the kept copy, by client id: 1, then 2 when a newer copy is kept since
+var mending = null;
+
+function kept(u) { return caches.open(CACHE).then(function (c) { return c.match(u); }).catch(function () {}); }
+// true once the whole answer is stored; one that breaks on the way, or a refused write, leaves the old copy as it is
+function keep(u, r) { return caches.open(CACHE).then(function (c) { return c.put(u, r); }).then(function () { return true; }, function () { return false; }); }
+// 'reload' at the install: past the browser's own cache, which may hold an old file for 10 minutes
+function load(u, how) { return fetch(u, { cache: how }).then(function (r) { return r.ok && !r.redirected && keep(u, r); }).catch(function () {}); }
+// the page's stamp (<meta name="flexrig-build">), not the ETag: a release that leaves the page as it is says nothing
+function build(r) { return r ? r.text().then(function (t) { return (/<meta name="flexrig-build" content="([^"]*)"/.exec(t) || [])[1] || ''; }) : Promise.resolve(''); }
+// what the first visit could not keep
+function mend() {
+  if (!mending) mending = Promise.all(URLS.map(function (u) { return kept(u).then(function (o) { return o || load(u, 'default'); }); })).then(function () { mending = null; });
+  return mending;
+}
+
+self.addEventListener('install', function (e) { self.skipWaiting(); e.waitUntil(Promise.all(URLS.map(function (u) { return load(u, 'reload'); }))); });
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (L) {
+    return Promise.all(L.filter(function (k) { return /^flexrig-/.test(k) && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+  }).catch(function () {}).then(function () { return self.clients.claim(); }));
+});
+
+// The network first, handed over as soon as its headers are in; the kept copy when there is no answer in LIMIT, no network, a
+// 5xx or a 429. Any other answer (404: the manual has moved) is the server's own. The download is stored in both cases.
+self.addEventListener('fetch', function (e) {
+  var q = e.request, u = q.url.split(/[?#]/)[0], page = q.mode === 'navigate', id = page && e.resultingClientId, given = false, old, was, net, copy, timer;
+  if (q.method !== 'GET' || URLS.indexOf(u) < 0) return;
+  old = kept(u);
+  net = fetch(q);
+  e.respondWith(new Promise(function (done, fail) {
+    function give(r) { if (!given) { given = true; done(r); } }
+    function useKept(none) {
+      old.then(function (o) {
+        if (given) return;
+        if (!o) { if (none) none(); return; }
+        if (id) { FROM[id] = 1; was = build(o.clone()); }
+        give(o);
+      });
+    }
+    // Safari로 열기 only sends the browser on to the unit: no waiting
+    if (/[?&]go=remote(&|$)/.test(q.url)) useKept(); else timer = setTimeout(function () { useKept(); }, LIMIT);
+    net.then(function (r) {
+      clearTimeout(timer);
+      if (r.ok) copy = given ? r : r.clone();
+      if (r.status === 429 || r.status >= 500) useKept(function () { give(r); }); else give(r);
+    }, function (x) { clearTimeout(timer); useKept(function () { fail(x); }); });
+  }));
+  e.waitUntil(net.then(function () { return copy && keep(u, copy); }).then(function (ok) {
+    if (!ok || !page) return;
+    return Promise.all([was, was && kept(u).then(build)]).then(function (b) {
+      if (b[0] === b[1]) return;
+      FROM[id] = 2;
+      return self.clients.get(id).then(function (c) { if (c) c.postMessage({ flexrig: 'new' }); });
+    }).then(mend);
+  }).catch(function () {}));
+});
+
+// a page asks once where it came from
+self.addEventListener('message', function (e) {
+  if (e.data !== 'flexrig-src' || !e.source) return;
+  e.source.postMessage({ flexrig: 'src', cache: !!FROM[e.source.id] });
+  if (FROM[e.source.id] === 2) e.source.postMessage({ flexrig: 'new' });
+});

@@ -28374,7 +28374,7 @@ def w51_offline(browser, kw):
         ok(r == ["오프라인", "한 번 연 뒤 인터넷 없이 열림", "#home"], "W51 offline 찾기 %s: first row (%r)" % (q, r))
     p.close()
     p, d, st = opened(c, s, "", "commit")
-    ok(till(lambda: line(p)) == base(V0) + KEPT and p.url == s.base + "web/index.html", "W51 offline 2 no server: the root address ends on the page (%r)" % p.url)
+    ok(till(lambda: line(p) == base(V0) + KEPT) and p.url == s.base + "web/index.html", "W51 offline 2 no server: the root address ends on the page (%r)" % p.url)
     p.close()
     p, d, st = opened(c, s, "web/index.html?go=remote", "commit")
     ok(till(lambda: p.url.startswith("http://headrushflexprime.local/")), "W51 offline 3 no server: ?go=remote goes on to the unit (%r)" % p.url)
@@ -28435,7 +28435,7 @@ def w51_offline(browser, kw):
             ok(isinstance(r, list) and r[0] >= 44 and r[1:] == [True, 1, True], "W51 offline 8 %d px: 44 px, above the tab bar, the line in one piece (%r)" % (w, r))
         s.stall = 0
         b.click()
-        till(lambda: p.title().endswith("v9.9.2"))
+        till(lambda: line(p) == base("9.9.2"))
         ok(p.title().endswith("v9.9.2") and line(p) == base("9.9.2"), "W51 offline 8 새로 고침 shows the newer page (%r)" % line(p))
     p.close()
     quiet(s)
