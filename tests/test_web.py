@@ -19986,10 +19986,10 @@ def w44_dev(browser, kw):
     page.evaluate("() => Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: t => { window.__clip = t; return Promise.resolve(); }}})")
     n0 = len(st["log"])
     tap(page, "apicopy")
-    until(page, lambda: pane(page)["ckm"] == "복사함 · 전달")
+    until(page, lambda: pane(page)["ckm"] == "복사함 · 붙여넣어 전달")
     clip = page.evaluate("() => window.__clip")
-    ok(clip == txt and pane(page)["ckm"] == "복사함 · 전달" and len(st["log"]) == n0,
-       "W44 dev e) 보고서 복사: the clipboard holds the box's text, 복사함 · 전달, no request (%r)" % pane(page)["ckm"])
+    ok(clip == txt and pane(page)["ckm"] == "복사함 · 붙여넣어 전달" and len(st["log"]) == n0,
+       "W44 dev e) 보고서 복사: the clipboard holds the box's text, 복사함 · 붙여넣어 전달, no request (%r)" % pane(page)["ckm"])
     for name, js, ex in (("refused", "{configurable: true, value: {writeText: () => Promise.reject(new Error('no'))}}", "false"),
                          ("no API", "{configurable: true, value: undefined}", "false"),
                          ("no API, the old copy works", "{configurable: true, value: undefined}", "true")):
@@ -20005,7 +20005,7 @@ def w44_dev(browser, kw):
             ok(m == "복사 못 함 · 글자를 길게 눌러 복사" and s == [0, len(txt), len(txt), True] and x == [["copy", 0, len(txt)]],
                "W44 dev e) %s: 복사 못 함 · 글자를 길게 눌러 복사, the box focused and its text selected (%r, %r, %r)" % (name, m, s, x))
         else:
-            ok(m == "복사함 · 전달" and x == [["copy", 0, len(txt)]], "W44 dev e) %s: 복사함 by the old copy of the selected text (%r, %r)" % (name, m, x))
+            ok(m == "복사함 · 붙여넣어 전달" and x == [["copy", 0, len(txt)]], "W44 dev e) %s: 복사함 by the old copy of the selected text (%r, %r)" % (name, m, x))
     ok(len(st["log"]) == n0, "W44 dev e) copying sends nothing (%r)" % st["log"][n0:][:3])
     ok(not errs, "W44 dev a~e, i) no page errors: %s" % errs[:3])
     ctx.close()

@@ -5004,11 +5004,11 @@
   ACT.apicopy = function () {
     var t = CKV.box && CKV.box.querySelector('#frr-rep'), x = CK.text, c = null;
     if (!t || !x) return;
-    function done() { ckSay('복사함 · 전달'); }
+    function done() { ckSay('복사함 · 붙여넣어 전달'); }
     function old() {
       var ok = false;
       try { t.focus(); t.select(); t.setSelectionRange(0, t.value.length); ok = !!document.execCommand('copy'); } catch (e) { ok = false; }
-      ckSay(ok ? '복사함 · 전달' : '복사 못 함 · 글자를 길게 눌러 복사');
+      ckSay(ok ? '복사함 · 붙여넣어 전달' : '복사 못 함 · 글자를 길게 눌러 복사');
     }
     try { c = typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function' ? navigator.clipboard : null; } catch (e) { c = null; }
     if (!c) return old();
