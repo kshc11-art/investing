@@ -20486,6 +20486,14 @@ def w49_checks(browser, kw):
     SE = getattr(B, "step_errors", lambda cid, s: [])
     bad = [SE("H-16", x) for x in ("a", [], ["켜기"], ["켜기 · 통과: "], ["켜기 · 통과: 됨 · 통과: 또"], [3], ["가" * 91 + " · 통과: 됨"])]
     ok(all(bad) and not SE("H-16", ["켜기 · 통과: 켜짐", "누르기 · 적을 것: 뜬 글"]), "W49 build.py refuses steps without one condition each (%r)" % bad[:2])
+    # the page of a check with steps has no Rig chooser, no 보류 banner and no string 6 meter: the build says so, not the user later
+    D0, said = B.load_all(), []
+    for cid in ("H-12", "E11", "E01", "H-16"):
+        D, er = dict(D0, checks=json.loads(json.dumps(D0["checks"]))), []
+        [it for g in D["checks"] for it in g["items"] if it["id"] == cid][0]["steps"] = ["켜기 · 통과: 켜짐"]
+        B.cross_check(D, er)
+        said.append([e for e in er if cid in e and "steps" in e])
+    ok([len(x) for x in said] == [1, 1, 1, 0], "W49 build.py refuses steps on a check per Rig, on hold or in group E (%r)" % said)
     # 4. one name, and the checks to do first: two groups in sight, the rest folded, titles only; no chip in the header
     go(page, "#diag--checks")
     ok(page.locator("#hwbadge").count() == 0 and page.locator(".hdr .badge").count() == 0, "W49 no check chip in the header")

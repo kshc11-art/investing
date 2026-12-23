@@ -1297,6 +1297,9 @@ def cross_check(D, errors):
                 errors.append("checks.json %s: %d cells for %d columns" % (it["id"], len(it["cells"]), len(g["columns"])))
             if "steps" in it:
                 errors.extend(step_errors(it["id"], it["steps"]))
+                # web/app.js itemView returns at the steps: before the Rig chooser, the 보류 banner and the string 6 meter (group E)
+                if g["id"] == "E" or it.get("perRig") or it.get("status") == "BLOCKED":
+                    errors.append("checks.json %s: no steps on a check per Rig, BLOCKED or in group E (itemView leaves that part out)" % it["id"])
             pr = it.get("perRig")
             if isinstance(pr, list):
                 for r in pr:
