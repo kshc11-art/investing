@@ -11358,6 +11358,257 @@ def w50_ask(browser, kw):
        "W50 ask the words: no banned word or em dash, no empty line (%d questions, %r)" % (len(seen), bad[:3]))
 
 
+def w50_small(browser, kw):
+    """v0.31.0 (plan v0.31.0 R2 to R4) what the remote draws on a small phone and what it no longer draws. a) 편집 held
+    sideways and at 320x568: the header one line when the good state fits, the 지금 box one line of 52 px, more rows of the
+    chain, 44 px targets; the block Scene 음량 turns is in the box's title and in the Scene 창 b) sideways with the longest
+    TST- name every state line of the header is whole (연결됨, 저장 안 한 변경 · 이전 접속, HeadRush Remote off, PIN) c) a song
+    rig has no banner 곡 Rig는 읽기만 (the chip and 복사본 만들기 say it), every other reason stays d) under 300 px the Scene
+    name of a pad and of the 지금 line is whole e) a value read back different shows in the box at both sizes, and a value on
+    its way moves nothing below it f) A3 다시 부르기 goes when the Scene is set back as it was g) 연주 with Rig 불러오기 off: one
+    line, Rig 2/3 and Rig 목록 (opens the Rig tab, no request); on: ‹ › as before h) a copy of a rig whose name has letters
+    the unit does not take says so and names both rigs afterwards; the request is as before. RED at 5304d10: see each."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    LONG = "TST-ABCDEFGHIJKLMNOPQRST"
+    LOADK = "flexrig.remote.load.v1"
+    seen = []
+    LOOK = """() => { const R = %s, q = s => R.querySelector(s), f = R.getElementById('frr'), vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+      const box = e => { if (!vis(e)) return null; const x = e.getBoundingClientRect(); return [Math.round(x.left), Math.round(x.top), Math.round(x.right), Math.round(x.bottom)]; };
+      const cut = e => { if (!vis(e)) return null; const c = getComputedStyle(e), x = e.getBoundingClientRect(), fr = f.getBoundingClientRect();
+        return e.scrollWidth > e.clientWidth || c.textOverflow === 'ellipsis' || x.right > fr.right + 0.5 || x.left < fr.left - 0.5; };
+      const now = q('#frr-now'), dock = q('.dock').getBoundingClientRect().top, rows = Array.from(R.querySelectorAll('#frr-cv .cvr')).filter(vis), r0 = rows[0] && rows[0].getBoundingClientRect().top;
+      const words = e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), l = []; let n; while ((n = w.nextNode())) if (n.nodeValue.trim() && vis(n.parentElement)) l.push(n.nodeValue.trim()); return l.join(' '); };
+      const small = Array.from(R.querySelectorAll('#frr button, #frr select')).filter(vis).map(e => [e.textContent.trim().slice(0, 12), Math.round(e.getBoundingClientRect().width * 10) / 10, Math.round(e.getBoundingClientRect().height * 10) / 10]).filter(x => x[1] < 44 || x[2] < 44);
+      const t = now && now.querySelector('[title]'), lk = q('#frr-lk');
+      return { h1: box(q('#frr-rn')), chip: box(q('#frr-chip')), chipt: q('#frr-chip').textContent, cn: box(q('#frr-cn')), cnt: q('#frr-cn').textContent, cut: [cut(q('#frr-rn')), cut(q('#frr-chip')), cut(q('#frr-cn'))],
+        top: box(q('.top')), ev: box(q('#frr-ev')), now: box(now), nowt: vis(now) ? words(now) : '', nown: box(now && now.querySelector('.nn b')), knob: box(now && now.querySelector('[data-gs]')), title: t ? t.getAttribute('title') : null,
+        row0: r0 == null ? null : Math.round(r0), rows: r0 == null ? 0 : Math.round(dock - r0), small: small, lk: vis(lk) ? lk.textContent : '', copy: vis(q("#frr .acts [data-a='copy']")),
+        wide: [f.scrollWidth, f.clientWidth, q('.scr').scrollWidth, q('.scr').clientWidth] }; }""" % SH
+
+    def opened(st, size, init=None, tab="edit", view=None, ro=None):
+        ctx = browser.new_context(**dict(kw, viewport={"width": size[0], "height": size[1]}))
+        ctx.set_default_timeout(5000)
+        if init:
+            ctx.add_init_script(init)
+        mock_dev(ctx, st)
+        if ro:
+            ctx.route(re.compile(r"^http://headrushflexprime\.local/"), lambda r: ro(r) or st["_handle"](r))
+        page, errs = remote_open(ctx, tab=tab, view=view)
+        st["asked"], st["yes"] = [], False
+        page.on("dialog", lambda d: (st["asked"].append((d.message, d.default_value)), d.accept(d.default_value) if st["yes"] else d.dismiss()))
+        rem_quiet(page, st)
+        return ctx, page, errs
+
+    look = lambda page: page.evaluate(LOOK)
+    lastl = lambda page: page.locator("#frr-last").inner_text()
+    mid = lambda b: (b[1] + b[3]) / 2.0
+
+    # ================================================================ a) the good state of 편집 · 체인
+    # RED at 5304d10: header 74 px in two lines sideways, box 92 px, rows 47, 31 and 159 px (now 139, 123 and 224)
+    for size, want, high in (((844, 390), 125, 40), ((667, 375), 110, 40), ((320, 568), 210, None)):
+        w = "%dx%d" % size
+        st = dev_you()
+        ctx, page, errs = opened(st, size)
+        o = look(page)
+        ok(o["now"] and o["now"][3] - o["now"][1] <= 54 and o["nowt"].replace("  ", " ") == "지금 A3 LEAD −1 +1.0 dB +1",
+           "W50 small a) %s the 지금 box is one line: 지금 A3 LEAD · −1 · +1.0 dB · +1 (%r, %r)" % (w, o["now"] and o["now"][3] - o["now"][1], o["nowt"]))
+        ok(o["title"] == "8 Graphic EQ · Gain · A3에서만 켬", "W50 small a) %s the block it turns is the title of the box (%r)" % (w, o["title"]))
+        ok(o["rows"] >= want, "W50 small a) %s rows of the chain above the bottom bar: %d px of at least %d" % (w, o["rows"], want))
+        if high:
+            ok(o["top"][3] - o["top"][1] <= high and abs(mid(o["h1"]) - mid(o["chip"])) <= 3 and abs(mid(o["cn"]) - mid(o["chip"])) <= 3 and o["h1"][2] <= o["chip"][0] and o["chip"][2] <= o["cn"][0],
+               "W50 small a) %s the header is one line: name, chip, state (%r)" % (w, [o[k] for k in ("top", "h1", "chip", "cn")]))
+        ok(o["small"] == [] and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3], "W50 small a) %s 44 px targets, nothing sideways (%r %r)" % (w, o["small"], o["wide"]))
+        rview(page, "table")
+        page.wait_for_timeout(100)
+        t = look(page)
+        ok(t["now"] == o["now"] and t["small"] == [], "W50 small a) %s the Scene 표 has the same box, 44 px targets (%r %r)" % (w, t["now"], t["small"]))
+        rem_scene(page, st)
+        s = page.locator("#frr-pn [data-gain]").inner_text()
+        ok("8 Graphic EQ · Gain · A3에서만 켬" in s, "W50 small a) %s the Scene 창 still says which block (%r)" % (w, s[:90]))
+        ok(not errs, "W50 small a) %s no page errors: %s" % (w, errs[:3]))
+        ctx.close()
+    # GUARD 390x844: the box as it was, its line there
+    st = dev_you()
+    ctx, page, errs = opened(st, (390, 844))
+    o = look(page)
+    ok("Scene 음량 8 Graphic EQ · Gain · A3에서만 켬" in o["nowt"] and o["cn"][1] >= o["h1"][3] and o["small"] == [], "W50 small a) GUARD 390x844: the line under the knob and the header in two lines stay (%r)" % o["nowt"])
+    ctx.close()
+
+    # ================================================================ b) every state line whole, sideways, the longest name
+    # GUARD (two lines at 5304d10 too): what one line must not cost
+    for size in ((844, 390), (667, 375)):
+        for key, words in (("good", "연결됨 "), ("prev", "저장 안 한 변경 · 이전 접속"), ("403", "HeadRush Remote가 꺼져 있음 · 기기 설정에서 켜고 다시 열기"), ("401", "PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만")):
+            st = dev_you(LONG)
+            init = None
+            if key == "prev":
+                init = "localStorage.setItem(%s, %s);" % (json.dumps(LOADK), json.dumps(json.dumps({"v": 1, "on": False, "form": "", "wrote": {"loadedName": LONG, "loadedID": 7}})))
+            ctx, page, errs = opened(st, size, init)
+            if key in ("403", "401"):
+                st["status"] = int(key)
+                page.locator("#frr .acts [data-a='reload']").click()
+                rem_until(page, lambda: words in look(page)["cnt"], 80)
+            o = look(page)
+            ok(words in o["cnt"] and o["cut"] == [False, False, False] and o["cn"][3] <= o["ev"][1] and o["h1"][1] <= o["chip"][1] + 6 and abs(mid(o["h1"]) - mid(o["chip"])) <= 3,
+               "W50 small b) %dx%d %s: name and chip first, the whole line '%s' above the views, no ellipsis (%r)" % (size + (key, o["cnt"][:60], [o[k] for k in ("cut", "h1", "chip", "cn", "ev")])))
+            if key == "good":
+                ok(size[0] < 700 or o["top"][3] - o["top"][1] <= 40, "W50 small b) 844x390 the 24-character name, chip and state share a line (%r)" % o["top"])
+            ctx.close()
+
+    # ================================================================ c) the banner over 편집
+    for size in ((390, 844), (320, 568), (844, 390)):
+        st = dev_you("YOU")
+        ctx, page, errs = opened(st, size)
+        o = look(page)
+        ok(o["lk"] == "" and o["chipt"] == "곡 Rig · 읽기만" and o["copy"], "W50 small c) %dx%d a song rig: no banner, the chip and 복사본 만들기 (%r %r %r)" % (size + (o["lk"], o["chipt"], o["copy"])))
+        if size[0] == 390:
+            page.locator("#frr [data-slot='8']").first.click()
+            page.wait_for_selector("#frr-pn .bh", timeout=5000)
+            ok("곡 Rig는 읽기만 · 바꾸려면 복사본에서" in page.locator("#frr-pn").inner_text(), "W50 small c) GUARD the block sheet over the header still says why its values are off")
+        ctx.close()
+
+    def why(name, rig, change, words, act=None):
+        st = dev_you(rig)
+        change(st)
+        ctx, page, errs = opened(st, (390, 844))
+        if act:
+            act(st, page)
+        lk = look(page)["lk"]
+        seen.append(lk)
+        ok(lk == words, "W50 small c) the reason stays: %s (%r)" % (name, lk))
+        ctx.close()
+
+    def fails(st, page):
+        st["fail_get"] = r"/Chain$"
+        page.locator("#frr .acts [data-a='reload']").click()
+        rem_quiet(page, st)
+        page.wait_for_timeout(300)
+
+    def renamed(st, page):
+        st["yes"], st["rename"] = True, "TST-X"
+        page.locator("#frr .acts [data-a='copy']").click()
+        rem_quiet(page, st)
+        page.wait_for_timeout(300)
+    why("a read failed", "YOU", lambda st: None, "기기를 다시 읽기 전까지 쓰기 멈춤 (읽기 실패 또는 Rig 바뀜)", fails)
+    why("no block list", "YOU", lambda st: st.update(noblocks=True), "블록 목록을 못 읽어 읽기만 · 쓰기·저장·복사 멈춤 · 다시 읽기")
+    why("no block list on a TST rig", "TST-YOU", lambda st: st.update(noblocks=True), "블록 목록을 못 읽어 읽기만 · 쓰기·저장·복사 멈춤 · 다시 읽기")
+    why("no rig list", "YOU", lambda st: st["rigs"].pop("rigNames"), "Rig 목록을 못 읽어 복사 막음")
+    why("the rig is not in the list", "NEW ONE", lambda st: st["rigs"].update(rigNames=["CLEAN-01", "YOU"]), "지금 Rig가 기기 목록에 없음(저장 안 한 새 Rig) · 기기에서 저장한 뒤 복사")
+    why("a copy under another name", "YOU", lambda st: None, "복사본 이름이 다름 (기기: TST-X) · 잠금 유지 · 기기에서 Rig 확인", renamed)
+
+    # ================================================================ d) under 300 px
+    PAD = """() => { const R = %s, one = e => { const c = getComputedStyle(e), r = document.createRange(); r.selectNodeContents(e); const x = r.getBoundingClientRect(), b = e.getBoundingClientRect();
+        return [e.textContent, e.scrollWidth > e.clientWidth || (c.textOverflow === 'ellipsis' && x.width > b.width + 0.5), Math.round(b.top), Math.round(b.bottom)]; };
+      return { pad: Array.from(R.querySelectorAll('#frr-pl-sc .pb > span')).map(one), now: one(R.querySelector('#frr-pl-sc .plnow b')), em: Math.round(R.querySelector('#frr-pl-sc .plnow em').getBoundingClientRect().bottom),
+        lines: Math.round(R.querySelector('#frr-pl-sc .plnow b').getBoundingClientRect().height / parseFloat(getComputedStyle(R.querySelector('#frr-pl-sc .plnow b')).lineHeight)),
+        box: Array.from(R.querySelectorAll('#frr-pl-sc .pb')).map(e => { const x = e.getBoundingClientRect(); return [Math.round(x.width), Math.round(x.height)]; }) }; }""" % SH
+    st = dev_you("TST-YOU", scenes={1: "CLEAN CHORUS", 2: "DRIVE", 3: "LEAD SOLO BOOST"})
+    ctx, page, errs = opened(st, (280, 568), tab=None)
+    o = page.evaluate(PAD)
+    ok(not [x for x in o["pad"] if x[1]] and not o["now"][1], "W50 small d) 280 px: the Scene names of the pads and of the 지금 line are whole (RED: CLEAN CHORUS and LEAD SOLO BOOST cut) (%r %r)" % (o["pad"], o["now"]))
+    ok(o["now"][2] >= o["em"] and o["lines"] == 1, "W50 small d) 280 px: the name of the 지금 line is on a line of its own (%r, %r, %d)" % (o["now"], o["em"], o["lines"]))
+    ok(all(x[0] >= 44 and x[1] >= 88 for x in o["box"]) and not errs, "W50 small d) 280 px: the pads stay pads (%r %r)" % (o["box"], errs[:3]))
+    ctx.close()
+
+    # ================================================================ e) what the box says about a value
+    for size in ((320, 568), (844, 390)):
+        w = "%dx%d" % size
+        st = dev_you()
+        kept, deaf = [], {"on": True}
+
+        def hold(r):
+            q = r.request
+            if q.method == "PUT" and '"Gain"' in (q.post_data or "") and deaf["on"]:
+                st["log"].append(("PUT", "Graphic_EQ", q.post_data))
+                kept.append(r)
+                return True
+            return None
+        ctx, page, errs = opened(st, size, ro=hold)
+        o = look(page)
+        page.locator("#frr-now [data-a='gain'][data-v='1']").click()
+        rem_until(page, lambda: kept)
+        p = look(page)
+        ok(kept and "+2.0 dB" in p["nowt"] and p["row0"] == o["row0"] and p["now"] == o["now"], "W50 small e) %s a value on its way: the rows below do not move (%r → %r, %r)" % (w, o["row0"], p["row0"], p["nowt"]))
+        for r in kept:
+            r.fulfill(status=200, content_type="application/json", body="{}")
+        rem_until(page, lambda: "읽은 값 다름" in look(page)["nowt"])
+        p = look(page)
+        ok("읽은 값 다름 · 보냄 +2.0 dB" in p["nowt"] and "+1.0 dB" in p["nowt"], "W50 small e) %s read back different: the box says it (%r)" % (w, p["nowt"]))
+        seen.append(p["nowt"])
+        ok(not errs, "W50 small e) %s no page errors: %s" % (w, errs[:3]))
+        ctx.close()
+    # GUARD no block for the volume of the Scene: the reason stays at the small sizes
+    for size in ((320, 568), (844, 390)):
+        st = dev_you(modes={n: dict(YOU_MODES[n], **{}) if n != 3 else {k: (2 if k in (8, 9) else v) for k, v in YOU_MODES[3].items()} for n in (1, 2, 3)})
+        ctx, page, errs = opened(st, size)
+        o = look(page)
+        ok("Scene 음량 없음" in o["nowt"] and len(o["nowt"]) > 25, "W50 small e) GUARD %dx%d no block for it: the reason shows (%r)" % (size + (o["nowt"],)))
+        ctx.close()
+
+    # ================================================================ f) A3 다시 부르기 goes when the Scene is as it was read
+    st = dev_you()
+    ctx, page, errs = opened(st, (390, 844), view="table")
+    again = lambda: page.locator("#frr [data-a='again']").count()
+    a0 = again()
+    page.locator("#frr [data-cell='3:3']").click()
+    rem_until(page, lambda: again() > 0)
+    rem_quiet(page, st)
+    a1 = again()
+    page.locator("#frr [data-cell='3:3']").click()
+    rem_until(page, lambda: again() == 0)
+    rem_quiet(page, st)
+    puts = [x[2] for x in st["log"] if x[0] == "PUT"]
+    ok((a0, a1, again()) == (0, 1, 0) and puts == ['{"Scene3_2_Mode":2}', '{"Scene3_2_Mode":1}'] and "저장 안 한 변경" in look(page)["cnt"],
+       "W50 small f) GUARD A3 3 끔: A3 다시 부르기; 켬 again: gone, 저장 안 한 변경 stays (%r %r)" % ((a0, a1, again()), puts))
+    ctx.close()
+
+    # ================================================================ g) 연주: ‹ › with Rig 불러오기 off and on
+    NAV = """() => { const R = %s, n = R.getElementById('frr-pl-nav'), b = Array.from(n.querySelectorAll('button')), y = Array.from(n.querySelectorAll('button, .rnp')).map(e => { const x = e.getBoundingClientRect(); return (x.top + x.bottom) / 2; });
+      return { text: n.innerText.replace(/\\s+/g, ' ').trim(), h: Math.round(n.getBoundingClientRect().height), b: b.map(e => [e.textContent.trim(), e.getAttribute('data-a'), e.disabled, Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)]),
+        one: Math.max.apply(null, y) - Math.min.apply(null, y) <= 2, wide: [R.getElementById('frr').scrollWidth, R.getElementById('frr').clientWidth] }; }""" % SH
+    for size in ((390, 844), (320, 568), (844, 390)):
+        w = "%dx%d" % size
+        st = dev_rigset(dev_you("TST-YOU"), dev_you("LEMON"), dev_you("YOU"))
+        ctx, page, errs = opened(st, size, tab=None)
+        o = page.evaluate(NAV)
+        ok(o["text"] == "Rig 2/3 Rig 목록" and [x[:3] for x in o["b"]] == [["Rig 목록", "tab", False]] and o["one"] and min(o["b"][0][3:]) >= 44 and o["wide"][0] <= o["wide"][1],
+           "W50 small g) %s off: one line, Rig 2/3 and the button Rig 목록 (RED: two buttons that send nothing and a hint) (%r)" % (w, o))
+        seen.append(o["text"])
+        n0 = len(st["log"])
+        if page.locator("#frr-pl-nav [data-a='tab']").count():
+            page.locator("#frr-pl-nav [data-a='tab']").click()
+        page.wait_for_timeout(300)
+        d = page.evaluate("() => { const R = %s; return [R.getElementById('frr').getAttribute('data-tab'), R.querySelectorAll('#frr-t-rig [data-a=rigrow]').length, R.activeElement ? R.activeElement.id : '']; }" % SH)
+        ok(d[:2] == ["rig", 3] and len(st["log"]) == n0, "W50 small g) %s Rig 목록 opens the Rig tab with its list, no request (%r, %d)" % (w, d, len(st["log"]) - n0))
+        rtab(page, "rig", None)
+        page.locator("#frr-t-rig [data-a='ldsw']").click()
+        rtab(page, "play", None)
+        page.wait_for_timeout(100)
+        v = page.evaluate(NAV)
+        ok([x[1:3] for x in v["b"]] == [["rignav", False], ["rignav", False]] and "2/3" in v["text"] and "길게 눌러 불러오기" in v["text"], "W50 small g) %s GUARD on: ‹ LEMON · 2/3 · YOU › and the hint as before (%r)" % (w, v["text"]))
+        ok(not errs, "W50 small g) %s no page errors: %s" % (w, errs[:3]))
+        ctx.close()
+
+    # ================================================================ h) the name of a copy
+    ASK = "'%s' 복사본 이름 (TST- 뒤 영문·숫자 20자까지) · %s복사본을 고치고 곡 Rig는 그대로"
+    for rig, names, want, drop in (("레몬", ["레몬", "YOU"], "TST-RIG", "한글은 못 씀: 영문 이름으로 고쳐 적기 · "), ("유 LEAD", ["유 LEAD", "TST-LEAD"], "TST-LEAD-2", "한글은 못 씀: 영문 이름으로 고쳐 적기 · "),
+                                   ("YOU", ["YOU"], "TST-YOU", "")):
+        st = dev_you(rig, names=list(names))
+        ctx, page, errs = opened(st, (390, 844))
+        st["yes"] = True
+        page.locator("#frr .acts [data-a='copy']").click()
+        rem_until(page, lambda: "→" in lastl(page) or "바꿀 수 있음" in lastl(page), 100)
+        rem_quiet(page, st)
+        ok(st["asked"] == [(ASK % (rig, drop), want)], "W50 small h) %s: the prompt names what it leaves out, %s filled in (%r)" % (rig, want, st["asked"]))
+        ok(dev_methods(st) == [("saveRigAs", [want, -1])], "W50 small h) GUARD %s: one saveRigAs with that name (%r)" % (rig, dev_methods(st)))
+        ok("'%s' → %s 복사함" % (rig, want) in lastl(page), "W50 small h) %s: the line names both rigs (%r)" % (rig, lastl(page)))
+        seen.extend([st["asked"][0][0] if st["asked"] else "", lastl(page)])
+        ok(not errs, "W50 small h) %s no page errors: %s" % (rig, errs[:3]))
+        ctx.close()
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(len(seen) == 17 and not bad, "W50 small the words: no banned word or em dash (%r)" % bad[:3])
+
+
 def w43_swap(browser, kw):
     """v0.25.2 (GPT review v0.6.0 R1, R2) on the YOU-shaped mock (A1 CLEAN / A2 DRIVE / A3 LEAD). A stopped swap keeps
     what it started from (the 14 slots' blocks, the slot numbering of the scene keys, both scenes' preset recalls);
@@ -27610,6 +27861,7 @@ def main():
             w48_tasks(browser, kw)
             # v0.31.0 (plan v0.31.0 P3)
             w50_ask(browser, kw)
+            w50_small(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             # v0.27.2 (GPT review v0.9.0): a context a test left open stops routing before the browser closes, so no
