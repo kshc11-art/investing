@@ -1422,7 +1422,8 @@
     var p = cpPend(), moved = false, d = S.busy ? ' disabled' : '', i;
     if (!p) return '';
     for (i = 0; i < 14; i++) if (p.sl[i] !== swSl(S.slots[i])) moved = true;
-    return '<div class="sec" data-cpp><h3>' + (p.copy ? '복사 멈춤' : '멈춤') + ' <span>' + esc(p.abs) + '</span></h3><p class="hint">' + esc(swKeys(cpLeft(p))) + '</p>' +
+    // the state of a key stays on the line of its name (a no-break space before it)
+    return '<div class="sec" data-cpp><h3>' + (p.copy ? '복사 멈춤' : '멈춤') + ' <span>' + esc(p.abs) + '</span></h3><p class="hint">' + esc(swKeys(cpLeft(p)).replace(/ ([^ ,]+)(?=,|$)/g, '\u00a0$1')) + '</p>' +
       (moved ? '<p class="hint">칸의 블록이 바뀜 · 이어서는 안 보냄 · 지금대로</p>' : '') + '<div class="slots">' +
       '<button type="button" data-a="cpgo" data-can="edit"' + d + '>이어서</button><button type="button" data-a="cpkeep" data-can="edit"' + d + '>지금대로</button></div>' +
       '<p class="hint">이어서: 남은 키를 보냄 · 지금대로: 이 표시만 지움</p></div>';
@@ -2185,12 +2186,13 @@
   // when the block was read more than GATE_MS ago the block is read first (one GET for all keys pressed meanwhile), the
   // value waits in its queue entry (o.timer -2: pump does not send it, 저장 and 닫기 see it; -1 is Scene 음량's own hold, and
   // a tap there on the same key takes the value over with its own reads). The key read as the screen had it (near): the
-  // value goes out; read different: it does not, the rows take what was read, the line says the unit's value and the next
-  // press counts from there. No answer: nothing is sent and writing stops, as after a rig read that failed (gate). A
+  // value goes out; read different: it does not, and the rig is read (gate): another rig on the unit (its own values, its
+  // own model in the slot) is said and read as after any rig change; the same rig: the rows take what was read, the line
+  // says the unit's value and the next press counts from there. No answer: nothing is sent and writing stops, as after a rig read that failed (gate). A
   // typed number, a choice and the slider carry the whole value: not read first; nor a key whose own value waits, is on
   // the way or went out less than GATE_MS ago.
-  // PRE: the read on the way { s, ld, was: { key: the value on the screen before the press }, typ: the block's model then }
-  // or null; an entry waits for the read it names (o.pre)
+  // PRE: the read on the way { s, ld, rig, was: { key: the value on the screen before the press }, typ: the block's model
+  // then, v: the values the sheet showed (S.cur.v) } or null; an entry waits for the read it names (o.pre)
   var PRE = null;
   function preOld(c, k) {
     var o = S.q[c.s.path + '|' + k];
@@ -2208,45 +2210,66 @@
     if (!S.q[id]) S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0, drag: false, rig: null, ld: 0, gating: false, gone: false, n: 0, path: c.s.path };
     S.q[id].timer = -2;
     if (PRE && PRE.s.path === c.s.path && PRE.ld === S.ld) { PRE.was[k] = c.v[k]; S.q[id].pre = PRE; return; }
-    p = PRE = { s: c.s, ld: S.ld, was: {}, typ: c.v.Type };
+    p = PRE = { s: c.s, ld: S.ld, rig: rigKey(S.rigs), was: {}, typ: c.v.Type, v: c.v };
     p.was[k] = c.v[k];
     S.q[id].pre = p;
-    api.get(c.s.path).then(function (r) { preGot(p, r); }, function (e) {
-      var k;
-      for (k in p.was) if (p.was.hasOwnProperty(k)) preDrop(p, k, p.was[k]);
-      if (PRE === p) PRE = null;
+    function no(e) { preNo(p, e); }
+    api.get(c.s.path).then(function (r) {
+      if (!preMoved(p, r)) return preGot(p, r);
+      return gate(false, p.rig).then(function () { preGot(p, r); }, no);
+    }, function (e) {
       // closed meanwhile, or a read of the screen started since: that one decides
-      if (!S.shown) return;
-      if (p.ld !== S.ld) return older().then(null, wrote);
-      if (e && e.status !== 404) { S.gateAt = 0; S.stale = true; relock(); }
-      wrote(e);
+      if (S.shown && p.ld !== S.ld) { preNo(p, null); return older().then(null, wrote); }
+      if (S.shown && e && e.status === 404) return gate(false, p.rig).then(function () { no(e); }, no);
+      if (S.shown) { S.gateAt = 0; S.stale = true; relock(); }
+      no(e);
     });
   }
-  // the value of key k held for the read p is not sent; its row shows v, a finger still on its dial sends nothing more
+  // the queue entry of key k while it waits for the read p (null: sent, dropped, or waiting for another read)
+  function preEnt(p, k) { var o = S.q[p.s.path + '|' + k]; return o && o.timer === -2 && o.pre === p ? o : null; }
+  // another model in the slot: other keys, other curves; no value entered on the one before goes to it
+  function preTyp(p, r) { return p.typ != null && Object.prototype.hasOwnProperty.call(r, 'Type') && r.Type !== p.typ; }
+  function preSame(p, k, r) { return Object.prototype.hasOwnProperty.call(r, k) && near(metaOf(p.s, k), p.was[k], r[k]); }
+  // a value waiting for the read p does not go out as it is: another model, or its key read different or not at all
+  function preMoved(p, r) {
+    var k, ok = !!r && typeof r === 'object';
+    for (k in p.was) if (p.was.hasOwnProperty(k) && preEnt(p, k) && (!ok || preTyp(p, r) || !preSame(p, k, r))) return true;
+    return false;
+  }
+  // nothing that waited for the read p goes out: the rows show what they did (a sheet drawn from a newer read keeps its
+  // own), a finger still on a dial of it sends nothing more, and the line says why (e null: said elsewhere)
+  function preNo(p, e) {
+    var k, d = KN.drag;
+    for (k in p.was) {
+      if (!p.was.hasOwnProperty(k)) continue;
+      if (d && d.path === p.s.path && d.k === k) d.stop = true;
+      preDrop(p, k, S.cur && S.cur.v === p.v ? p.was[k] : undefined);
+    }
+    if (PRE === p) PRE = null;
+    if (S.shown && e) wrote(e);
+  }
+  // the value of key k held for the read p is not sent; its row shows v (undefined: left as it is), a finger still on its
+  // dial sends nothing more
   function preDrop(p, k, v) {
-    var o = S.q[p.s.path + '|' + k], d = KN.drag;
-    if (!o || o.timer !== -2 || o.pre !== p) return false;
+    var o = preEnt(p, k), d = KN.drag;
+    if (!o) return false;
     o.timer = 0;
     o.next = null;
     o.sent = null;
     o.rel = false;
     S.wf++;
     if (d && d.path === p.s.path && d.k === k) d.stop = true;
-    if (S.cur && S.cur.s.path === p.s.path) showVal(k, v);
+    if (v !== undefined && S.cur && S.cur.s.path === p.s.path) showVal(k, v);
     return true;
   }
+  // the block read before the press goes out (r), of the rig the press was made on: each value waiting for it goes or not
   function preGot(p, r) {
-    var c = S.cur && S.cur.s.path === p.s.path ? S.cur : null, own = Object.prototype.hasOwnProperty, ok = !!r && typeof r === 'object', l = [], k, o, m, typ;
+    var c = S.cur && S.cur.s.path === p.s.path ? S.cur : null, own = Object.prototype.hasOwnProperty, ok = !!r && typeof r === 'object', l = [], k, o, typ = ok && preTyp(p, r);
     if (PRE === p) PRE = null;
-    // another model in the slot: other keys, other curves; no value entered on the one before goes to it
-    typ = ok && p.typ != null && own.call(r, 'Type') && r.Type !== p.typ;
     for (k in p.was) {
-      if (!own.call(p.was, k)) continue;
-      o = S.q[p.s.path + '|' + k];
-      if (!o || o.timer !== -2 || o.pre !== p) continue;
-      m = metaOf(p.s, k);
-      if (ok && !typ && own.call(r, k) && near(m, p.was[k], r[k])) { o.timer = 0; pump(p.s, k, o); }
-      else if (preDrop(p, k, ok && own.call(r, k) ? r[k] : p.was[k])) l.push(typ ? '' : (k === 'On' ? '' : k + ' ') + (ok && own.call(r, k) ? '기기 값이 ' + toWord(shown(m, r[k])) + ' 바뀌어 있음' : '값을 못 읽음'));
+      if (!own.call(p.was, k) || !(o = preEnt(p, k))) continue;
+      if (ok && !typ && preSame(p, k, r)) { o.timer = 0; pump(p.s, k, o); }
+      else if (preDrop(p, k, ok && own.call(r, k) ? r[k] : p.was[k])) l.push(typ ? '' : (k === 'On' ? '' : k + ' ') + (ok && own.call(r, k) ? '기기 값이 ' + toWord(shown(metaOf(p.s, k), r[k])) + ' 바뀌어 있음' : '값을 못 읽음'));
     }
     // the whole block was read: every row but one with a value of its own on the way takes it, and it counts as the read
     if (c && ok && !typ) {

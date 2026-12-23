@@ -10476,7 +10476,7 @@ def w49_stale(browser, kw):
     page.wait_for_timeout(2100)
     od(st)["Drive"] = 0.3
     w, r = tap(page, st, KN["dn"])
-    ok(not w and drive(page) == "30", "W49 stale a) − on an old value: nothing sent, 30 (%r, %r)" % (w, drive(page)))
+    ok(not w and drive(page) == "30" and r == [("GET", "Palace_OD"), ("GET", "Rigs")], "W49 stale a) − on an old value: the block and the rig read, nothing sent, 30 (%r, %r)" % (r, drive(page)))
     # 켜짐: the unit's switch turned it on while the sheet shows 꺼짐
     page.wait_for_timeout(2100)
     od(st)["On"] = True
@@ -10497,7 +10497,7 @@ def w49_stale(browser, kw):
     ok(not w and drive(page) == "80" and "기기 값이 80으로 바뀌어 있음 · 안 보냄" in s,
        "W49 stale a) a small turn of a dial that shows 30, 80 on the unit: nothing sent, 80 (%r, %r, %r)" % (w, drive(page), s[:90]))
     w, r = turn(page, st, 20)
-    ok(w and json.loads(w[-1][2])["Drive"] == 0.9 and drive(page) == "90" and r[0] == ("GET", "Rigs"), "W49 stale a) turned again within 2 s: from 80, 10 %% of the way, no read first (%r, %r)" % (w, r[:2]))
+    ok(w and json.loads(w[-1][2])["Drive"] == 0.9 and drive(page) == "90" and r[0] != ("GET", "Palace_OD"), "W49 stale a) turned again within 2 s: from 80, 10 %% of the way, the block not read first (%r, %r)" % (w, r[:2]))
     page.wait_for_timeout(2100)
     w, r = turn(page, st, 20)
     ok(w and json.loads(w[-1][2])["Drive"] == 1 and r[0] == ("GET", "Palace_OD") and drive(page) == "100", "W49 stale a) after a pause, unchanged on the unit: read first, then the turn goes out (%r)" % r)
@@ -10597,6 +10597,25 @@ def w49_stale(browser, kw):
     ok(not writes(st, n0) and "모델이 기기에서 바뀌어 있음 · 안 보냄" in stx(page), "W49 stale a) +, 닫기, another model on the unit: nothing sent (%r, %r)" % (writes(st, n0), stx(page)[:80]))
     ok(not errs, "W49 stale a) sent last page errors: %s" % errs[:3])
     ctx.close()
+
+    # another Rig on the unit has other values too: the first press says the Rig, not the value, and the screen is its own
+    # (a tap, a dial's turn, another model in the slot); nothing is sent
+    for what in ("+", "a turn", "another model"):
+        st = dev_you()
+        ctx, page, errs = sheet3(st)
+        if what == "another model":
+            rslot(page, 4)
+            page.wait_for_selector("#frr-pn [data-k='GainA']", timeout=5000)
+        page.wait_for_timeout(2200)
+        st["rigs"]["loadedName"], st["rigs"]["loadedID"] = "TST-B", "b"
+        od(st)["Drive"], st["objs"]["Amp"]["props"]["Type"] = 0.9, 2
+        w, r = turn(page, st, 40) if what == "a turn" else tap(page, st, KN["up"] if what == "+" else "#frr-pn [data-k='GainA'] [data-a='up']")
+        s, h = stx(page), page.locator("#frr-rn").inner_text()
+        seen.append(s)
+        ok(not w and "기기의 Rig가 바뀜: TST-B" in s and "바뀌어 있음" not in s and h == "TST-B" and (page.locator("#frr-pn select").first.input_value() == "2" if what == "another model" else drive(page) == "90"),
+           "W49 stale a) another Rig on the unit, %s: nothing sent, the line says the Rig and the sheet shows its values (%r, %r, %r, %r)" % (what, w, h, s[:90], r[:3]))
+        ok(not errs, "W49 stale a) another Rig, %s page errors: %s" % (what, errs[:3]))
+        ctx.close()
 
     # ================================================================ b) the page shown again while a write of many keys runs
     def swap13(page):
