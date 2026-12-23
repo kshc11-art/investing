@@ -1920,7 +1920,7 @@
   //   VIEW.sceneGain(x)  the scene sheet, under 부르기 (T2: that scene's Scene 음량)
   //   VIEW.sceneCopy(x)  the scene sheet, under 앰프 A/B (T1: 켬·끔 복사, 자리 바꾸기)
   //   VIEW.sceneNow(x)   v0.28.0 the scene sheet, first under its head (T1: the box of a 복사 or 자리 바꾸기 on the way)
-  //   VIEW.blockAll(s)   the block sheet's Scene 배정 section (T1: 모든 Scene 켬 / 끔 / 그대로)
+  //   VIEW.blockAll(s)   the block sheet's Scene 배정 section (T1: a row per Scene, 모든 Scene, 지금 Scene에서만 켬)
   //   VIEW.blockMove(s)  the block sheet's 자리 row, before 빼기 (T3: ↑ 앞 칸, ↓ 뒤 칸)
   //   VIEW.editTop()     v0.27.0 편집, #frr-ebox at the top: '확인할 것' ([T11]: a stopped move, the note of a page before)
   //   VIEW.editTools()   v0.27.0 편집, #frr-etools at the bottom ([T11]: the 확인 전 기능 switch)
@@ -4844,7 +4844,7 @@
   // ---- [T9] 사이에 넣기, 확인 전 기능 (v270/ins only)
   // v0.27.0 (plan v0.27.0 A 블록 넣기와 사이에 넣기, B ins): in the chain view's placement mode ([T8] CV.pick) a row
   // '+ 여기에 넣기' at every gap between two blocks, before slot 1 and after slot 14 ([T8] cvGap), behind the switch
-  // '확인 전 기능' (MV.on, [T3]; off, there is no placement mode: [T8] ACT.put), on a rig that can be edited and has an empty slot. Its sheet
+  // '확인 전 기능' (MV.on, [T3]; off, 블록 넣기 is the add sheet: [T8] ACT.put), on a rig that can be edited and has an empty slot. Its sheet
   // (kind 'gap') shows how the slot is made: the blocks between the gap and the nearest empty slot on one side move one
   // slot toward it (뒤로 밀기: the first empty slot after the gap, the farthest block first; 앞으로 당기기: the last one
   // before it, the nearest block first), at most 3, each one a block a move of [T3] may take (blockWhy, then sceneWhy for

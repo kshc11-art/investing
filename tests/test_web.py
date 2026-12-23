@@ -10293,7 +10293,8 @@ def w42_hold(browser, kw):
     rclose(page, "[data-a='reload']")
     until(page, lambda: "TST-NEXT" in page.locator("#frr-rn").inner_text())
     page.wait_for_timeout(200)
-    one = page.locator("#frr [data-a='scope'][data-v='one']").get_attribute("aria-pressed")
+    # v0.30.0 the scope is one toggle: its word, and not pressed
+    one = page.evaluate("() => { const b = document.getElementById('__flexrig_remote').shadowRoot.querySelector(\"#frr [data-a='scope']\"); return b ? [b.querySelector('b').textContent, b.getAttribute('aria-pressed')] : null; }")
     lab2 = page.locator("#frr [data-cell='1:7']").get_attribute("aria-label") or ""
     k = len(fs_puts(st))
     page.locator("#frr [data-cell='1:7']").click()
@@ -10301,7 +10302,7 @@ def w42_hold(browser, kw):
     page.wait_for_timeout(300)
     ok(lab.startswith("모든 Scene 3개 · ") and not lab2.startswith("모든 Scene"),
        "W42 hold h) under 모든 Scene a cell's label starts with how many scenes, not on 이 Scene만 (%r %r)" % (lab, lab2))
-    ok(one == "true" and fs_puts(st)[k:] == [{"Scene1_6_Mode": 1}],
+    ok(one == ["이 Scene만", "false"] and fs_puts(st)[k:] == [{"Scene1_6_Mode": 1}],
        "W42 hold h) another TST rig read: the scope is 이 Scene만 again, one cell tap sends one key (%r %r)" % (one, fs_puts(st)[k:]))
     ok(not errs, "W42 hold h) page errors: %s" % errs[:3])
     ctx.close()
@@ -19554,7 +19555,8 @@ def w47_scene(browser, kw):
     until(page, lambda: "맞음" in lastl(page), 300)
     quiet(page, st)
     p1 = [x for x in st["log"][n0:] if x[0] == "PUT"]
-    sc = page.locator("#frr [data-a='scope'][data-v='one']")
+    # v0.30.0 one toggle: pressed again, 이 Scene만
+    sc = page.locator("#frr [data-a='scope'][aria-pressed='true']")
     if sc.count():
         sc.click()
         page.wait_for_timeout(80)
