@@ -12937,8 +12937,6 @@ def w51_watch(browser, kw):
             ok(re.sub(r" · \d\d:\d\d$", "", tx(page, "#frr-last")) == "방금 " + WENT, "W51 watch m) %s: 방금 says what went into YOU and what to do (%r)" % (name, tx(page, "#frr-last")))
             rtab(page, "dev", None)
             d = js(page, "return Array.from(R.querySelectorAll('#frr-dlg li')).map(e => e.textContent.slice(5));")
-            if act == "a pad":
-                d = d[:1] + [x for x in d[1:] if x != WENT]  # a read started with its line (load(msg)) writes it twice, the switch off too
             ok(d[:1] == [WENT] and len([x for x in d if "들어갔을 수 있음" in x or "Rig 바뀜" in x or "Rig가 바뀜" in x]) == 1, "W51 watch m) %s: 기록 says it once, and no second line for the same change (%r)" % (name, d))
         case.__name__ = "values, then 연주 after %d ms %s" % (ms, act)
         return case
@@ -14069,6 +14067,78 @@ def w46_gain(browser, kw):
 
     bad = [x for x in seen if x and BAN.search(x)]
     ok(seen and not bad, "W46 gain no banned word or em dash in the lines (%r)" % bad[:3])
+
+
+def w51_log(browser, kw):
+    """v0.32.0 (join) a read of the screen that starts with its own line (load(msg)) puts it in 기록 once, not when it starts
+    and again when it ends; the same thing twice is still two lines. RED at 488f497: every such line stood twice, so two of
+    the five lines of 기록 said the same."""
+    WENT = "기기의 Rig가 바뀜: %s · 다시 읽음"
+    ctx = browser.new_context(**kw)
+    ctx.set_default_timeout(5000)
+    st = dev_rigset(dev_you(), dev_you("YOU"))
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx, tab="play")
+    rem_quiet(page, st)
+    log = """() => Array.from(document.getElementById('__flexrig_remote').shadowRoot.querySelectorAll('#frr-dlog li')).map(e => e.textContent.slice(5))"""
+    name = "document.getElementById('__flexrig_remote').shadowRoot.querySelector('#frr-rn').textContent"
+    for i, rig in enumerate(("YOU", "TST-YOU", "YOU")):
+        dev_load(st, rig)
+        rtab(page, "play", None)
+        page.locator("#frr-pl-sc .pb").nth(0).click()
+        rem_until(page, lambda: page.evaluate(name) == rig)
+        rem_quiet(page, st)
+        rtab(page, "dev", None)
+        l = page.evaluate(log)
+        ok(l[:i + 1] == [WENT % r for r in ("YOU", "TST-YOU", "YOU")[:i + 1]][::-1] and len(l) == i + 1, "W51 log %d) the unit's Rig changed: one line in 기록 each time (%r)" % (i + 1, l))
+    ok(not errs, "W51 log) no page errors (%r)" % errs)
+    ctx.close()
+
+
+def w51_join(browser, kw):
+    """v0.32.0 (join) 기기 따라가기 with a long run and with '확인할 것 n': silent from the first request of a 복사 to its stop
+    (멈춤 pressed on 연주) and the reads that end it, then a whole gap later it reads again; neither its ticks nor a Scene
+    changed by foot takes the chip or the row away, and nothing is written after the stop. Another Rig on the unit: no chip,
+    what was left belongs to the first one."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    st = dev_rigset(w51_state("copy"), dev_you("YOU"))
+    ctx, page, errs = rem_page(browser, kw, st)
+    txt = lambda q: page.evaluate("(q) => { const e = %s.querySelector(q); return e && e.getClientRects().length ? e.textContent : ''; }" % SH, q)
+    allq = lambda: page.evaluate("() => window.__h.all")
+    pairs = lambda l: sum(1 for a, b in zip(l, l[1:]) if (a, b) == ("Rigs", "FootSwitch"))
+    cur = lambda: page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pl-sc .pb[aria-current=true]')).map(e => e.textContent.slice(0, 2)).join()" % SH)
+    rtab(page, "dev", None)
+    page.locator("#frr-t-dev [data-a='wtsw']").click()
+    rtab(page, "edit")
+    b = w51_ready(page, st, "copy")
+    page.evaluate(W51_NET, {"when": "", "bad": 0})
+    page.locator(b).first.click()
+    rem_until(page, lambda: any("=" in x for x in allq()))
+    rtab(page, "play", None)
+    page.wait_for_timeout(60)
+    n0 = len(allq())
+    there = page.locator("#frr .acts [data-a='halt']").count() == 1
+    if there:
+        page.locator("#frr .acts [data-a='halt']").click()
+    line = w51_done(page, st)
+    l = allq()
+    ok(there and "멈춤 누름" in line and pairs(l) == 0 and not [x for x in l[n0:] if "=" in x], "W51 join a) 멈춤 on 연주 ends the 복사, no tick from its first request to its last, no write after the press (%r, %r)" % (line[:120], l))
+    ok(txt("#frr-td") == "확인할 것 1" and txt("#frr .acts button") == "다시 읽기", "W51 join a) the chip is on 연주, 다시 읽기 is back (%r, %r)" % (txt("#frr-td"), txt("#frr .acts button")))
+    n1 = len(l)
+    page.wait_for_timeout(1500)  # w51_done has waited 0.5 to 1 s already
+    ok(pairs(allq()[n1:]) == 0, "W51 join b) no tick in the 2 s after it (%r)" % allq()[n1:])
+    ok(rem_until(page, lambda: pairs(allq()[n1:]) >= 1, 100) and txt("#frr-td") == "확인할 것 1", "W51 join b) then it reads again and the chip stays (%r)" % txt("#frr-td"))
+    was = cur()
+    st["fs"]["props"]["LastScene"] = 0 if st["fs"]["props"]["LastScene"] else 1
+    ok(rem_until(page, lambda: cur() not in ("", was), 100) and txt("#frr-td") == "확인할 것 1", "W51 join c) a Scene changed by foot shows on the pads, the chip stays (%r → %r, %r)" % (was, cur(), txt("#frr-td")))
+    page.locator("#frr-td").click()
+    page.wait_for_timeout(200)
+    ok("복사 멈춤" in txt("#frr-todo") and page.locator("#frr-todo [data-a='cpgo'], #frr-todo [data-a='cpkeep']").count() >= 1, "W51 join c) the row and its buttons are in the box (%r)" % txt("#frr-todo")[:120])
+    rtab(page, "play", None)
+    dev_load(st, "YOU")
+    ok(rem_until(page, lambda: txt("#frr-rn") == "YOU", 160) and txt("#frr-td") == "", "W51 join d) another Rig on the unit: read, no chip there (%r, %r)" % (txt("#frr-rn"), txt("#frr-td")))
+    ok(not [x for x in allq()[n1:] if "=" in x] and not errs, "W51 join e) nothing written after the stop, no page errors (%r)" % errs)
+    ctx.close()
 
 
 def w49_truth(browser, kw):
@@ -30546,6 +30616,8 @@ def main():
             w50_small(browser, kw)
             # v0.32.0 (plan v0.32.0 section 5)
             w51_watch(browser, kw)
+            w51_log(browser, kw)
+            w51_join(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             # v0.27.2 (GPT review v0.9.0): a context a test left open stops routing before the browser closes, so no

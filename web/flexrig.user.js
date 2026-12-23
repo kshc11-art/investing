@@ -513,13 +513,13 @@
   // the device name, the block list and the FootSwitch may be missing (the screen then reads only).
   // v0.30.0 again: true for a try rtGo starts (the line says 다시 연결 중); any other read ends the tries before it
   function load(msg, again) {
-    var t0 = Date.now(), my = ++S.ld;
+    var t0 = Date.now(), my = ++S.ld, said = false;
     // S.rdAt: when this read began, the first of its tries when it is one of them (wentSay)
     if (!again) { rtEnd(); S.rdAt = t0; }
     S.gateAt = 0;
     if (again) status(rtLine());
     else if (!S.slots.length) status('기기 읽는 중');
-    else if (msg) status(msg);
+    else if (msg) { status(msg); said = true; }
     function stop() { S.stale = true; S.gateAt = 0; relock(); return false; }
     S.lp = Promise.all([api.get('/Evil/Gui'), api.get('/Evil/API/Rigs'), S.types ? null : api.get('/Evil/API/Blocks').then(null, function () { return null; }), api.get('/Evil/Engine/Patch/Chain'),
       api.get(FS).then(null, function () { return null; })]).then(function (r) {
@@ -559,6 +559,8 @@
       // started it
       if (RT.d) m = '기다리던 값 안 보냄' + (m ? ' · ' + m : '');
       RT.d = 0;
+      // v0.32.0: the line this read started with is in the log already (heard); the one it ends with takes its place
+      if (said && m && m.slice(-msg.length) === msg && S.log && S.log[0] && S.log[0].m === msg) S.log.shift();
       if (m) el.st.textContent = m + ' · ' + el.st.textContent;
       if (S.sel) openSlot(S.sel, true);
       else if (S.view && sceneBy(S.view)) drawScene();
