@@ -19788,13 +19788,15 @@ def w49_edit(browser, kw):
     texts += [last(page)] + [x[0] for x in s["again"]]
     # it comes at the foot of the table, over the bottom bar, wherever the table is scrolled, and moves no row
     FOOT = """() => { const R = %s, b = Array.from(R.querySelectorAll("[data-a='again']")).find(x => x.getClientRects().length), r = b && b.getBoundingClientRect(), d = R.querySelector('.dock').getBoundingClientRect(), y = R.querySelector("#frr [data-cell='3:6']").getBoundingClientRect().top;
-      return [b ? Math.round(d.top - r.bottom) : null, b ? Math.round(r.height) : null, !!b && R.elementFromPoint(r.left + r.width / 2, r.top + 10) === b, Math.round(y)]; }""" % SH
+      return [b ? Math.round(d.top - r.bottom) : null, b ? Math.round(r.height) : null, !!b && R.elementFromPoint(r.left + r.width / 2, r.top + 10) === b, Math.round(y), b ? b.parentNode.getBoundingClientRect().bottom - d.top : null]; }""" % SH
     f0 = page.evaluate(FOOT)
     page.evaluate("() => { %s.querySelector('.scr').scrollTop = 120; }" % SH)
     page.wait_for_timeout(100)
     f1 = page.evaluate(FOOT)
     page.evaluate("() => { %s.querySelector('.scr').scrollTop = 0; }" % SH)
     ok(f0[:3] == f1[:3] and f0[0] is not None and 0 <= f0[0] <= 8 and f0[1] >= 44 and f0[2] and f0[3] == y36, "W49 edit d) it sits over the bottom bar at any scroll and moved no row (%r, %r, the cell was at %r)" % (f0, f1, y36))
+    # the bottom bar's top is on a part of a pixel at some sizes (320x568, two lines): the row behind showed as a line there
+    ok(f0[4] is not None and f0[4] >= 0.9 and f1[4] >= 0.9, "W49 edit d) it goes 1 px under the bottom bar: no line of the row behind it (%r, %r)" % (f0[4], f1[4]))
     rview(page, "chain")
     rem_quiet(page, st, 600)
     w6 = lambda: page.locator("#frr-cv .cvr[data-slot='6'] .cvo").inner_text()
