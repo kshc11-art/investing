@@ -12313,6 +12313,660 @@ def w50_small(browser, kw):
     ok(len(seen) == 17 and not bad, "W50 small the words: no banned word or em dash (%r)" % bad[:3])
 
 
+def w51_watch(browser, kw):
+    """v0.32.0 (plan v0.32.0 section 5) the remote follows the unit on 연주, behind a switch of 기기 (시험 기능 · 기기 따라가기: off
+    at every opening, not stored). While it is on: GET Rigs and GET FootSwitch together 3 s after the two answers before, on
+    연주 only; nothing written, nothing stored, no read of the whole screen but for another Rig. a) the switch, its words, off
+    in a new page, no request from it b) off: 0 requests c) the Scene changed by foot is on the pads within a tick d) six
+    Scenes: the bank under the thumb stays, the other Bank button carries 지금 e) a pad held is the same pad f) another Rig:
+    one full read g) every pause, each a full gap to the next tick h) an answer or a failure older than a press is thrown
+    away i) no network for 15 s: the pads stay on, gaps 6 and 12 s j) no FootSwitch, a field that counts, slow answers
+    k) what the row on 기기 counted, kept after it is switched off l) 편집 opened after it, blocks changed on the unit, the
+    unsaved mark, a finger down when the answer comes, an answer without a name, the focus m) values of a slider that went
+    into the Rig loaded meanwhile: 방금 says so, once n) the step of H-45. RED at 488f497: there is no switch; b) holds there."""
+    import time
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    SIX = dict(scenes={1: "CLEAN", 2: "DRIVE", 3: "LEAD", 4: "INTRO", 5: "SOLO", 6: "END"}, modes={i: dict(YOU_MODES[1]) for i in range(1, 7)}, dbl={i: 1 for i in range(1, 7)})
+    SW = "#frr-t-dev [data-a='wtsw']"
+    # every request of the page with its time and the time of its answer (ms); __lag: answers held back [pattern, ms], __bad:
+    # answers lost [pattern, ms], __cut: no network, __blink: a field of the FootSwitch that counts by itself
+    NET = """(() => { const F = window.fetch.bind(window), L = window.__f = []; window.__lag = []; window.__bad = []; window.__cut = false; window.__blink = 0;
+      const wait = ms => new Promise(d => setTimeout(d, ms));
+      window.fetch = (u, o) => { const m = (o && o.method) || 'GET', p = decodeURI(new URL(u, location.href).pathname).replace('/api/v1/', ''), e = { t: performance.now(), m: m, p: p, end: 0, ok: false }, k = m + ' ' + p;
+        L.push(e);
+        const hit = l => l.find(x => new RegExp(x[0]).test(k)), g = hit(window.__lag), b = hit(window.__bad), done = ok => { e.end = performance.now(); e.ok = ok; };
+        if (window.__cut) { done(false); return Promise.reject(new TypeError('net')); }
+        if (b) return wait(b[1]).then(() => { done(false); throw new TypeError('net'); });
+        return F(u, o).then(r => wait(g ? g[1] : 0).then(() => window.__blink && /GET .*FootSwitch$/.test(k) ? r.json().then(j => { j.BlinkCount = ++window.__blink; return new Response(JSON.stringify(j), { status: 200 }); }) : r)).then(r => { done(r.status < 500); return r; }, x => { done(false); throw x; }); }; })();"""
+    FULL = "object-properties/Evil/Gui"
+    TICK = ["object-properties/Evil/API/Rigs", "object-properties/Evil/Engine/FootSwitch"]
+    opens = []
+
+    def opened(st, size=None, tab=None, retry=False, view=None):
+        ctx = browser.new_context(**(dict(kw, viewport={"width": size[0], "height": size[1]}) if size else kw))
+        ctx.set_default_timeout(5000)
+        ctx.add_init_script(NET)
+        mock_dev(ctx, st)
+        page, errs = remote_open(ctx, tab=tab, view=view, retry=retry)
+        page.on("dialog", lambda d: d.accept())
+        rem_quiet(page, st)
+        opens.append((ctx, page, errs))
+        return page
+
+    js = lambda page, code, *a: page.evaluate("(a) => { const R = %s; %s }" % (SH, code), *(a or (None,)))
+    tx = lambda page, s: js(page, "const e = R.querySelector(a); return e ? e.textContent : null;", s)
+    net = lambda page, n=0: page.evaluate("(n) => window.__f.slice(n).map(e => [e.m, e.p, Math.round(e.t), Math.round(e.end), e.ok])", n)
+
+    def on(page):
+        """기기 따라가기 on, then back to 연주; False where there is no such switch"""
+        rtab(page, "dev", None)
+        b = page.locator(SW)
+        there = b.count() == 1
+        if there:
+            b.click()
+        rtab(page, "play", None)
+        return there
+
+    def ticks(l):
+        """the watcher's pairs in a request list: [start, both answered, ok], and what is not one of them"""
+        out, rest, i = [], [], 0
+        while i < len(l):
+            if i + 1 < len(l) and [l[i][1], l[i + 1][1]] == TICK and l[i][0] == l[i + 1][0] == "GET":
+                out.append([l[i][2], max(l[i][3], l[i + 1][3]), l[i][4] and l[i + 1][4]])
+                i += 2
+            else:
+                rest.append("%s %s" % (l[i][0], l[i][1].rsplit("/", 1)[-1]))
+                i += 1
+        return out, rest
+
+    def gaps(t):
+        return [b[0] - a[1] for a, b in zip(t, t[1:])]
+
+    PADS = """return Array.from(R.querySelectorAll('#frr-pl-sc .pb')).map(e => { const b = e.getBoundingClientRect(); return [e.textContent, e.getAttribute('aria-current'), !!e.disabled, [b.left, b.top, b.width, b.height].map(Math.round), !!e.__was]; });"""
+    pads = lambda page: js(page, PADS)
+    BANKS = """return Array.from(R.querySelectorAll("#frr-pl-sc [data-a='bank']")).map(e => { const b = e.getBoundingClientRect(), t = e.querySelector('em'), x = t && t.getBoundingClientRect();
+      return [e.textContent, e.getAttribute('aria-pressed'), e.getAttribute('aria-current'), [b.left, b.top, b.width, b.height].map(Math.round), t ? getComputedStyle(t).backgroundColor : '', x ? Math.round(x.width) : 0]; });"""
+    cur = lambda page: [p[0][:2] for p in pads(page) if p[1] == "true"]
+    mark = lambda page: js(page, "R.querySelectorAll('#frr-pl-sc .pb').forEach(e => { e.__was = 1; });")
+    writes = lambda st, n=0: [json.loads(x[2] or "{}") for x in st["log"][n:] if x[0] != "GET"]
+    count = lambda page: page.evaluate("() => window.__f.length")
+    store = lambda page: page.evaluate("() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)])")
+
+    def together(*cases):
+        """The cases side by side, each in a page of its own: a case is a generator that yields ms to wait, or (fn, ms) to wait
+        until fn() holds (it gets back whether it did). What a case could not do (no such button) is a failure of its own."""
+        runs = []
+
+        def step(r, got):
+            try:
+                y = r["g"].send(got)
+            except StopIteration:
+                return False
+            except Exception as e:
+                ok(False, "W51 watch %s could not go on: %s" % (r["n"], str(e).split("\n")[0][:160]))
+                return False
+            r["fn"], ms = y if isinstance(y, tuple) else (None, y)
+            r["at"] = time.monotonic() + ms / 1000.0
+            return True
+        for c in cases:
+            r = {"g": c(), "n": c.__name__, "fn": None, "at": 0}
+            if step(r, None):
+                runs.append(r)
+        while runs:
+            opens[-1][1].wait_for_timeout(20)
+            for r in list(runs):
+                hit = False
+                if r["fn"]:
+                    try:
+                        hit = bool(r["fn"]())
+                    except Exception:
+                        hit = False
+                if (hit or time.monotonic() >= r["at"]) and not step(r, hit):
+                    runs.remove(r)
+        for ctx, page, errs in opens:
+            ok(not errs, "W51 watch no page errors: %s" % errs[:3])
+            ctx.close()
+        del opens[:]
+
+    # ================================================================ a) the switch
+    ROW = """const s = R.getElementById('frr-wt'); if (!s) return null; const l = Array.from(R.querySelectorAll('#frr-t-dev .sec')), b = s.querySelector('button'), g = s.querySelector('.gl'), t = s.querySelector('.rl b'), f = R.getElementById('frr'),
+      x = e => { const c = e.getBoundingClientRect(); return [c.left, c.top, c.right, c.bottom].map(Math.round); }, w = document.createRange();
+      w.selectNodeContents(g); b.__was = b.__was || a;
+      return { h: s.querySelector('h3').textContent, after: (l[l.indexOf(s) - 1] || {}).id, t: t.textContent, g: g.textContent, b: [b.textContent, b.getAttribute('aria-pressed'), b.getAttribute('aria-label'), b.className, b.__was],
+        hint: s.querySelector('.hint').textContent, box: x(b), tx: x(t), gx: x(w), cut: g.scrollWidth > g.clientWidth, wide: [f.scrollWidth, f.clientWidth] };"""
+    WORDS = "연주 탭에서 Scene · Rig를 3초마다 읽음 · 읽기만"
+    for size in ((390, 844), (320, 568), (844, 390)):
+        w = "%dx%d" % size
+        st = dev_you()
+        page = opened(st, size, tab="dev")
+        o = js(page, ROW, 1) or {}
+        ok(o.get("h") == "시험 기능 기기에서 확인 전" and o.get("after") == "frr-dlog" and o.get("t") == "기기 따라가기" and o.get("g") == WORDS and o.get("b", [])[:4] == ["꺼짐", "false", "시험 기능: 기기 따라가기", "tg"]
+           and o.get("hint") == "누르거나 보내는 동안 쉼 · 이 페이지를 다시 열면 꺼짐", "W51 watch a) %s 기기: 시험 기능 · 기기 따라가기 after 기록, off (%r)" % (w, o))
+        if o:
+            page.locator(SW).scroll_into_view_if_needed()
+            o = js(page, ROW, 1)
+            dock = js(page, "return Math.round(R.querySelector('.dock').getBoundingClientRect().top);")
+            ok(o["box"][3] - o["box"][1] >= 44 and o["box"][2] - o["box"][0] >= 44 and o["box"][3] <= dock and o["gx"][0] == o["tx"][0] and o["gx"][2] <= o["box"][0] and not o["cut"] and o["wide"][0] <= o["wide"][1],
+               "W51 watch a) %s the button 44 px and above the bar, the line under the name at its left edge, nothing cut (%r)" % (w, [o[k] for k in ("box", "tx", "gx", "cut", "wide")]))
+            n, s0 = len(st["log"]), store(page)
+            page.locator(SW).click()
+            page.wait_for_timeout(300)
+            o = js(page, ROW, 2)
+            ok(o["b"] == ["켜짐", "true", "시험 기능: 기기 따라가기", "tg on", 1] and o["g"] == WORDS and st["log"][n:] == [] and store(page) == s0,
+               "W51 watch a) %s a tap: 켜짐, the same button, its line as before the first tick, no request, nothing stored (%r %r)" % (w, o["b"], st["log"][n:]))
+            if size[0] == 390:
+                page.locator(SW).click()
+                o = js(page, ROW, 2)
+                rtab(page, "play", None)
+                page.wait_for_timeout(3700)
+                ok(o["b"][:2] == ["꺼짐", "false"] and st["log"][n:] == [], "W51 watch a) a second tap: 꺼짐, and 연주 reads nothing (%r %r)" % (o["b"], st["log"][n:]))
+                on(page)
+                p2, _ = remote_open(opens[-1][0], tab="dev", view=None, wait=False)
+                o = js(p2, ROW, 1)
+                ok(o["b"][:2] == ["꺼짐", "false"], "W51 watch a) the page opened again: off (%r)" % o["b"])
+        together()
+
+    # ================================================================ b) c) d) e) f)
+    def idle():
+        # GUARD at 488f497 too: the switch off, 연주 shown, 10 s: not one request
+        st = dev_you()
+        page = opened(st)
+        n = count(page)
+        yield 10000
+        ok(net(page, n) == [], "W51 watch b) GUARD the switch off, 연주 for 10 s: 0 requests (%r)" % net(page, n)[:4])
+
+    def follow():
+        st = dev_you(last=0)
+        page = opened(st)
+        ok(on(page), "W51 watch c) the switch is on 기기")
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        n, last, cn, s0, was = count(page), tx(page, "#frr-last"), tx(page, "#frr-cn"), store(page), pads(page)
+        dev_fire(st, 3)
+        t0 = time.monotonic()
+        got = yield (lambda: cur(page) == ["A3"], 4500)
+        dt = time.monotonic() - t0
+        l = net(page, n)
+        ok(got and dt < 4.3 and "A3 LEAD" in (tx(page, ".plnow") or ""), "W51 watch c) A1 to A3 by foot: 지금 on the pad A3 and in the line within a tick (%.1f s, %r, %r)" % (dt, cur(page), tx(page, ".plnow")))
+        yield 3500
+        t, rest = ticks(net(page, n))
+        ok(len(t) >= 2 and rest == [], "W51 watch c) since then only GET Rigs and GET FootSwitch in pairs: no block, no chain, no write (%r %r)" % (len(t), rest))
+        ok(all(2950 <= g <= 4000 for g in gaps(t)) and len(gaps(t)) >= 1, "W51 watch c) the next pair 3 s after both answers (%r)" % gaps(t))
+        ok(tx(page, "#frr-last") == last and tx(page, "#frr-cn") == cn and store(page) == s0, "W51 watch c) no line under 방금, the header as it was, nothing stored (%r %r)" % (tx(page, "#frr-last"), tx(page, "#frr-cn")))
+        ok([p[3] for p in pads(page)] == [p[3] for p in was], "W51 watch c) the pads keep their boxes (%r)" % [p[3] for p in pads(page)])
+        # l) 편집 opened afterwards: the 지금 box, the knob and the table are the Scene the unit plays (not only the chain)
+        n = count(page)
+        rtab(page, "edit", "table")
+        yield 500
+        ok("A3 LEAD" in (tx(page, "#frr-now") or "") and "A3에서만" in (tx(page, "#frr-now") or "") and tx(page, "#frr-sc .sh.now b") == "A3",
+           "W51 watch l) 편집 after it: the 지금 box, its knob and the Scene 표 say A3 (%r, %r)" % ((tx(page, "#frr-now") or "")[:60], tx(page, "#frr-sc .sh.now b")))
+        ok(not [x for x in net(page, n) if x[1] == FULL] and not writes(st), "W51 watch l) no full read, nothing written")
+
+    def six():
+        st = dev_you(last=1, **SIX)
+        page = opened(st)
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        was, b0 = pads(page), js(page, BANKS)
+        x, y = was[1][3][0] + was[1][3][2] / 2.0, was[1][3][1] + was[1][3][3] / 2.0
+        ok([p[0][:2] for p in was] == ["A1", "A2", "A3"] and [b[2] for b in b0] == [None, None], "W51 watch d) six Scenes, A2 now: bank A, no Bank button marked (%r)" % b0)
+        dev_fire(st, 4)
+        yield (lambda: "B1" in tx(page, ".plnow"), 4500)
+        now, b1 = pads(page), js(page, BANKS)
+        ok("B1 INTRO" in (tx(page, ".plnow") or "") and [p[0] for p in now] == ["A1CLEAN", "A2DRIVE", "A3LEAD"] and [p[3] for p in now] == [p[3] for p in was],
+           "W51 watch d) A2 to B1 by foot: the line names B1, the pads still A1 A2 A3 in their boxes (%r %r)" % (tx(page, ".plnow"), [p[0] for p in now]))
+        ok(b1[1][0] == "B지금" and b1[1][2] == "true" and b1[1][5] >= 20 and b1[0][2] is None and b1[0][1] == "true" and [b[3] for b in b1] == [b[3] for b in b0],
+           "W51 watch d) Bank B carries 지금, A stays pressed, both in their boxes (%r)" % b1)
+        n = len(st["log"])
+        page.mouse.click(x, y)
+        yield (lambda: cur(page) == ["A2"], 3000)
+        ok(writes(st, n) == [{"SceneActive2": True}] and cur(page) == ["A2"] and [b[2] for b in js(page, BANKS)] == [None, None],
+           "W51 watch d) a tap where A2 was recalls A2, the mark leaves the Bank button (%r %r)" % (writes(st, n), cur(page)))
+        dev_fire(st, 6)
+        yield (lambda: "B3" in tx(page, ".plnow"), 4500)
+        page.locator("#frr-pl-sc [data-a='bank'][data-v='B']").click()
+        ok(cur(page) == ["B3"] and [b[2] for b in js(page, BANKS)] == [None, None], "W51 watch d) Bank B tapped: its pads, B3 지금 on the pad, no mark on a Bank button (%r)" % cur(page))
+
+    def held():
+        st = dev_you(last=0)
+        page = opened(st)
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        mark(page)
+        p = pads(page)[1][3]
+        page.mouse.move(p[0] + 20, p[1] + 20)
+        page.mouse.down()
+        n, m = count(page), len(st["log"])
+        dev_fire(st, 3)
+        yield 3700
+        ok(net(page, n) == [] and pads(page)[1][4] and cur(page) == ["A1"], "W51 watch e) a pad held for more than a gap: nothing asked, the same pad under the finger (%r)" % net(page, n))
+        page.mouse.up()
+        yield (lambda: cur(page) == ["A2"], 3000)
+        ok(writes(st, m) == [{"SceneActive2": True}], "W51 watch e) released: 1 PUT SceneActive2 (%r)" % writes(st, m))
+
+    def rig():
+        st = dev_rigset(dev_you(**SIX, last=0), dev_you("YOU", **SIX, last=4))
+        page = opened(st)
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        dev_fire(st, 3)
+        yield (lambda: cur(page) == ["A3"], 4500)
+        n = count(page)
+        dev_load(st, "YOU")
+        got = yield (lambda: "곡 Rig" in tx(page, "#frr-chip"), 6500)
+        yield 4000
+        l = net(page, n)
+        ok(got and len([x for x in l if x[1] == FULL]) == 1 and not writes(st), "W51 watch f) another Rig on the unit: one full read, nothing written (%r)" % [x[1].rsplit("/", 1)[-1] for x in l])
+        ok(tx(page, "#frr-chip") == "곡 Rig · 읽기만" and tx(page, "#frr-rn") == "YOU" and "기기에서 Rig 바뀜 · 다시 읽음" in (tx(page, "#frr-last") or ""),
+           "W51 watch f) its name, the chip and the line (%r %r)" % (tx(page, "#frr-chip"), tx(page, "#frr-last")))
+        ok(cur(page) == ["B2"], "W51 watch f) the bank of the Scene the new Rig is on, as after a Rig loaded from here (%r)" % [p[0] for p in pads(page)])
+        rtab(page, "dev", None)
+        ok(js(page, "return Array.from(R.querySelectorAll('#frr-dlg li')).map(e => e.textContent.slice(5));") == ["기기에서 Rig 바뀜 · 다시 읽음"], "W51 watch f) 기록 says it once (%r)" % tx(page, "#frr-dlg"))
+
+    def coming():
+        # the unit names the new Rig 0.6 s before its blocks and Scenes are in: read once it is in, not half of each
+        o = dev_you("LEMON", scenes={1: "INTRO", 2: "SOLO"}, last=1)
+        o["chain"] = [1, 4, 5, 8, 10] + [0] * 9
+        o["objs"] = {}
+        for i in range(1, 15):
+            dev_make(o, i)
+        st = dev_rigset(dev_you(last=0), o)
+        page = opened(st)
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        n, r = count(page), st["rigs"]
+        r["loadedName"], r["loadedID"] = "LEMON", r["RigIds"][r["RigNames"].index("LEMON")]
+        yield (lambda: count(page) >= n + 2, 4500)
+        yield 600
+        dev_load(st, "LEMON")
+        yield (lambda: "LEMON" == tx(page, "#frr-rn"), 4000)
+        yield 3600
+        l = [x[1] for x in net(page, n)]
+        ok([p[:3] for p in pads(page)] == [["A1INTRO", None, False], ["A2SOLO지금", "true", False]] and l.count(FULL) == 1,
+           "W51 watch f) a Rig still on its way in: one full read, its own Scenes, the pads on (%r, %d)" % ([p[:3] for p in pads(page)], l.count(FULL)))
+
+    def late():
+        # a FootSwitch answer 1 s old when a pad is pressed: what the press read back stays
+        st = dev_you(last=2)
+        page = opened(st)
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        n = count(page)
+        page.evaluate("() => { window.__lag = [['GET .*FootSwitch$', 1000]]; }")
+        yield (lambda: count(page) >= n + 2, 4500)
+        page.evaluate("() => { window.__lag = []; }")
+        m = len(st["log"])
+        page.locator("#frr-pl-sc .pb").nth(0).click()
+        yield (lambda: cur(page) == ["A1"], 900)
+        a = cur(page)
+        yield 1300
+        ok(a == ["A1"] and cur(page) == ["A1"] and writes(st, m) == [{"SceneActive1": True}] and "A1 CLEAN 부름" in tx(page, "#frr-last"),
+           "W51 watch h) an answer asked before a press: thrown away, A1 stays (%r %r %r)" % (a, cur(page), tx(page, "#frr-last")))
+        ok(not [x for x in net(page, n) if x[1] == FULL], "W51 watch h) no full read of it")
+
+    def lost():
+        # a tick fails while a press waits for its own read
+        st = dev_you(last=2)
+        page = opened(st)
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        n = count(page)
+        page.evaluate("() => { window.__bad = [['GET .*FootSwitch$', 500]]; }")
+        yield (lambda: count(page) >= n + 2, 4500)
+        page.evaluate("() => { window.__bad = []; window.__lag = [['GET .*Chain$', 900]]; }")
+        m = len(st["log"])
+        page.locator("#frr-pl-sc .pb").nth(1).click()
+        yield (lambda: cur(page) == ["A2"], 3000)
+        ok(writes(st, m) == [{"SceneActive2": True}] and "A2 DRIVE 부름" in tx(page, "#frr-last") and "안 보냄" not in tx(page, "#frr-last"),
+           "W51 watch h) a tick lost while a press waits: the press goes out (%r %r)" % (writes(st, m), tx(page, "#frr-last")))
+
+    together(idle, follow, six, held, rig, coming, late, lost)
+
+    # ================================================================ g) the pauses
+    def pause(name, go, back, st=None, ms=7000, quiet=None, tab=None, view=None):
+        """on, one tick seen, go(page), nothing of the watcher for ms, back(page), then the next tick a full gap later"""
+        s = st or dev_you()
+
+        def case():
+            page = opened(s, tab=tab, view=view)
+            on(page)
+            seen = yield (lambda: ticks(net(page))[0][-1][1] > 0, 5000)
+            ok(seen, "W51 watch g) %s: on 연주 it reads before" % name)
+            go(page)
+            yield 60
+            n = count(page)
+            yield ms
+            l = net(page, n)
+            t, rest = ticks(l)
+            ok(seen and t == [], "W51 watch g) %s: nothing of its own for %.0f s (%r)" % (name, ms / 1000.0, [x[1].rsplit("/", 1)[-1] for x in l][:8]))
+            t0 = page.evaluate("() => performance.now()")
+            back(page)
+            n = count(page)
+            yield (lambda: ticks(net(page, n))[0][-1][1] > 0, 6500)
+            t, _ = ticks(net(page, n))
+            ok(bool(t) and 2700 <= t[0][0] - t0 <= 5500, "W51 watch g) %s: afterwards again, a full gap later (%r)" % (name, [round(x[0] - t0) for x in t]))
+        case.__name__ = name
+        return case
+
+    vis = lambda v: (lambda page: page.evaluate("(v) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }", v))
+    tab = lambda k: (lambda page: rtab(page, k, None))
+
+    def sheet(page):
+        rtab(page, "edit", "table")
+        page.locator("#frr [data-slot='1']").first.click()
+
+    def finger(page):
+        b = page.locator("#frr-pl-sc .plnow").bounding_box()
+        page.mouse.move(b["x"] + 5, b["y"] + 5)
+        page.mouse.down()
+
+    def api(page):
+        page.evaluate("() => { window.__lag = [['GET object-meta|GET subtree', 300]]; }")
+        rtab(page, "dev", None)
+        page.locator("#frr-t-dev [data-a='apichk']").click()
+        rtab(page, "play", None)
+
+    def apiend(page):
+        page.evaluate("() => { window.__lag = []; }")
+        rtab(page, "dev", None)
+        page.locator("#frr-t-dev [data-a='apistop']").click()
+        rem_until(page, lambda: page.locator("#frr-t-dev [data-a='apichk']").count() == 1)
+        rtab(page, "play", None)
+
+    def shut(page):
+        rtab(page, "dev", None)
+        page.locator("#frr-t-dev [data-a='close']").click()
+
+    def again(page):
+        page.locator("#frr-open").click()
+        rtab(page, "play", None)
+
+    def stale(page):
+        page.evaluate("() => { window.__cut = true; }")
+        page.locator("#frr .acts [data-a='reload']").click()
+        page.wait_for_timeout(60)
+        page.evaluate("() => { window.__cut = false; }")
+
+    def value(page):
+        # a value on its way (its answer 6.5 s late), 연주 shown meanwhile
+        page.evaluate("() => { window.__lag = [['PUT ', 6500]]; }")
+        sheet(page)
+        page.wait_for_selector("#frr-pn [data-k='Sustain']")
+        dev_set(page, "Sustain", 700, True)
+        rem_until(page, lambda: [x for x in net(page) if x[0] == "PUT"], 60)
+        page.evaluate("() => { window.__lag = []; }")
+        rtab(page, "play", None)
+
+    def copying():
+        """a 켬·끔 복사 of 5 keys that goes on while 연주 is shown: its requests are those of the same copy with the switch off"""
+        both = []
+        for sw in (False, True):
+            st = dev_you()
+            page = opened(st)
+            if sw:
+                ok(on(page), "W51 watch g) a run: the switch is on 기기")
+            page.evaluate("() => { window.__lag = [['PUT ', 1400]]; }")
+            rtab(page, "edit", "table")
+            rscene(page, 3)
+            rem_quiet(page, st)
+            n = count(page)
+            page.locator("#frr-pn [data-a='sccopy'][data-v='1']").click()
+            rtab(page, "play", None)
+            both.append((st, page, n))
+        done = lambda page: "맞음" in tx(page, "#frr-last")
+        yield (lambda: done(both[0][1]) and done(both[1][1]), 20000)
+        l = [[x[:2] for x in net(page, n)] for _, page, n in both]
+        ok(len(l[0]) >= 15 and l[1][:len(l[0])] == l[0] and dev_writes(both[0][0]) == dev_writes(both[1][0]) and len(dev_writes(both[1][0])) == 5,
+           "W51 watch g) a run on its way: the requests of the same run with the switch off, 5 writes (%d of %d)" % (len(l[1]), len(l[0])))
+        t0 = net(both[1][1], both[1][2])[len(l[0]) - 1][3]
+        yield (lambda: ticks(net(both[1][1], both[1][2] + len(l[0])))[0][-1][1] > 0, 5000)
+        t, rest = ticks(net(both[1][1], both[1][2] + len(l[0])))
+        ok(bool(t) and t[0][0] - t0 >= 2700 and rest == [], "W51 watch g) after the run the next pair a full gap later (%r %r)" % ([x[0] - t0 for x in t], rest))
+
+    together(pause("a sheet open", sheet, tab("play")), pause("the page hidden", vis("hidden"), vis("visible")), pause("a finger down", finger, lambda page: page.mouse.up()),
+             pause("Rig shown", tab("rig"), tab("play")), pause("편집 shown", tab("edit"), tab("play")), pause("기기 shown", tab("dev"), tab("play")))
+    together(pause("API 확인 running", api, apiend), pause("리모컨 닫기", shut, again), pause("a failed read on the screen", stale, lambda page: page.locator("#frr .acts [data-a='reload']").click()),
+             pause("a value on its way", value, lambda page: page.wait_for_timeout(1500), ms=5000), copying)
+
+    # ================================================================ i) no network, j) no FootSwitch, a counting field, slow, k) the numbers
+    def said(page):
+        rtab(page, "dev", None)
+        m = re.match(r"^(\d+)번 읽음 · 가장 느림 (\d+) ms · 못 읽음 (\d+)번$", js(page, "const g = R.querySelector('#frr-wt .gl'); return g ? g.textContent.replace(/\u00a0/g, ' ') : '';"))
+        return [int(x) for x in m.groups()] if m else None
+
+    def net15():
+        st = dev_you()
+        page = opened(st, retry=True)
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        js(page, """window.__off = 0; window.__chip = {}; window.__iv = setInterval(() => { if (Array.from(R.querySelectorAll('#frr-pl-sc .pb')).some(e => e.disabled)) window.__off++;
+            window.__chip[R.getElementById('frr-chip').textContent] = 1; window.__chip[R.getElementById('frr-cn').textContent] = 1; }, 50);""")
+        n, last = count(page), tx(page, "#frr-last")
+        page.evaluate("() => { window.__cut = true; }")
+        yield 15000
+        page.evaluate("() => { window.__cut = false; }")
+        yield (lambda: [x for x in ticks(net(page, n))[0] if x[2]][1][1] > 0, 14000)
+        t, rest = ticks(net(page, n))
+        g = gaps(t)
+        ok([x[2] for x in t] == [False, False, True, True] and rest == [], "W51 watch i) 15 s without a network: two pairs lost, then two answered, no read of its own besides (%r %r)" % ([x[2] for x in t], rest))
+        ok(len(g) == 3 and 5950 <= g[0] <= 7000 and 11950 <= g[1] <= 13000 and 2950 <= g[2] <= 4000, "W51 watch i) the gaps 6 s, 12 s, and 3 s again after a good pair (%r)" % g)
+        o = page.evaluate("() => { clearInterval(window.__iv); return [window.__off, Object.keys(window.__chip)]; }")
+        ok(o[0] == 0 and len(o[1]) == 2 and "TST · 고칠 수 있음" in o[1] and tx(page, "#frr-last") == last, "W51 watch i) the pads never off, the chip and the header as they were, no line (%r)" % o)
+        m = len(st["log"])
+        page.locator("#frr-pl-sc .pb").nth(0).click()
+        yield (lambda: cur(page) == ["A1"], 3000)
+        ok(writes(st, m) == [{"SceneActive1": True}], "W51 watch i) a tap after it: 1 PUT (%r)" % writes(st, m))
+        s = said(page)
+        ok(s and s[2] == 2 and s[0] == len([x for x in ticks(net(page))[0] if x[2]]), "W51 watch k) 기기 after it: 못 읽음 2번 (%r)" % s)
+
+    def nofs():
+        st = dev_you()
+        st.pop("fs")
+        page = opened(st)
+        on(page)
+        n = count(page)
+        yield 13000
+        t, rest = ticks(net(page, n))
+        ok(len(t) >= 3 and rest == [] and all(g <= 4000 for g in gaps(t)), "W51 watch j) a FootSwitch the unit answers 404: no full read, no longer gap (%r %r)" % (gaps(t), rest))
+        s = said(page)
+        ok(s and s[0] == len(t) and s[2] == 0, "W51 watch k) it is not a read that failed: 못 읽음 0번 (%r)" % s)
+
+    def blink():
+        st = dev_you()
+        page = opened(st)
+        page.evaluate("() => { window.__blink = 1; }")
+        on(page)
+        mark(page)
+        yield (lambda: len(ticks(net(page))[0]) >= 3, 11000)
+        yield 300
+        ok(len(ticks(net(page))[0]) >= 3 and [p[4] for p in pads(page)] == [True] * 3, "W51 watch j) a field that counts in every answer: the pads are never replaced (%r)" % [p[4] for p in pads(page)])
+
+    def slow():
+        st = dev_you()
+        page = opened(st)
+        page.evaluate("() => { window.__lag = [['GET ', 1200]]; }")
+        on(page)
+        n = count(page)
+        yield (lambda: ticks(net(page, n))[0][1][1] > 0, 12500)
+        t, rest = ticks(net(page, n))
+        ok(len(t) == 2 and 5950 <= gaps(t)[0] <= 7000, "W51 watch j) answers after 1.2 s: 6 s to the next pair (%r)" % gaps(t))
+        s = said(page)
+        top = max([x[1] - x[0] for x in t] or [0])
+        ok(s and s[0] == 2 and s[2] == 0 and s[1] >= 1200 and abs(s[1] - top) <= 60, "W51 watch k) 기기: 2번 읽음 · 가장 느림 as the mock was · 못 읽음 0번 (%r, %r)" % (s, top))
+        line = js(page, "return R.querySelector('#frr-wt .gl').textContent;")
+        page.locator(SW).click()
+        rtab(page, "play", None)
+        yield 300
+        rtab(page, "dev", None)
+        o = js(page, ROW, 1)
+        ok(o["b"][:2] == ["꺼짐", "false"] and o["g"] == line, "W51 watch k) switched off: its last line stays to be written down (%r)" % [o["b"][:2], o["g"]])
+        page.locator(SW).click()
+        ok(js(page, "return R.querySelector('#frr-wt .gl').textContent;") == WORDS, "W51 watch k) on again counts from nothing")
+
+    # ================================================================ l) what else the unit may do meanwhile
+    def block():
+        # a block taken out on the unit: not followed (다시 읽기 shows it), and the pads stay on and go on following
+        st = dev_you(last=0)
+        page = opened(st)
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        n = count(page)
+        st["chain"][3] = 0
+        dev_make(st, 4)
+        dev_fire(st, 3)
+        yield (lambda: cur(page) == ["A3"], 4500)
+        yield 3500
+        p = pads(page)
+        ok([x[0][:2] for x in p] == ["A1", "A2", "A3"] and not any(x[2] for x in p) and cur(page) == ["A3"], "W51 watch l) a block out on the unit, then A3 by foot: the pads stay on, A3 지금 (%r)" % p)
+        ok(ticks(net(page, n))[1] == [], "W51 watch l) no read of its own for that (%r)" % ticks(net(page, n))[1])
+        m = len(st["log"])
+        page.locator("#frr-pl-sc .pb").nth(1).click()
+        yield (lambda: cur(page) == ["A2"], 3000)
+        ok(writes(st, m) == [{"SceneActive2": True}], "W51 watch l) a pad after it: 1 PUT (%r)" % writes(st, m))
+
+    def unsaved():
+        st = dev_you()
+        page = opened(st)
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        s0, last = store(page), tx(page, "#frr-last")
+        st["rigs"]["dirty"] = True
+        got = yield (lambda: "저장 안 한 변경" in tx(page, "#frr-cn"), 4500)
+        ok(got and tx(page, "#frr-last") == last and store(page) == s0, "W51 watch l) a value changed on the unit: 저장 안 한 변경 in the header, no line, nothing stored (%r)" % tx(page, "#frr-cn"))
+        # an answer without a rig's name is a pair lost, not another rig
+        n = count(page)
+        st["blank"] = {"/Evil/API/Rigs": "{}"}
+        yield (lambda: ticks(net(page, n))[0][0][1] > 0, 4500)
+        st["blank"] = {}
+        yield 1500
+        s = ticks(net(page, n))[1]
+        ok(s == [] and not any(x[2] for x in pads(page)) and tx(page, "#frr-rn") == "TST-YOU" and (said(page) or [0, 0, 0])[2] == 1,
+           "W51 watch l) a Rigs answer without a name: nothing changed, counted as 못 읽음 (%r %r)" % (s, tx(page, "#frr-rn")))
+
+    def under():
+        # the answer comes with a finger down (no button under it): shown after the release, no second read for it
+        st = dev_you(last=0)
+        page = opened(st)
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        dev_fire(st, 3)
+        n = count(page)
+        page.evaluate("() => { window.__lag = [['GET .*FootSwitch$', 500]]; }")
+        yield (lambda: count(page) >= n + 2, 4500)
+        finger(page)
+        mark(page)
+        yield 1500
+        ok(cur(page) == ["A1"] and all(p[4] for p in pads(page)), "W51 watch l) the answer comes with a finger down: nothing moves (%r)" % cur(page))
+        page.mouse.up()
+        got = yield (lambda: cur(page) == ["A3"], 1500)
+        ok(got and count(page) == n + 2, "W51 watch l) released: that answer is shown, no other read (%r, %d)" % (cur(page), count(page) - n))
+
+    def focus():
+        st = dev_you(last=0)
+        page = opened(st)
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        js(page, "R.querySelectorAll('#frr-pl-sc .pb')[1].focus();")
+        dev_fire(st, 3)
+        yield (lambda: cur(page) == ["A3"], 4500)
+        ok(cur(page) == ["A3"] and js(page, "const e = R.activeElement; return e ? e.getAttribute('data-v') : null;") == "2", "W51 watch l) the focus stays on its pad (%r)" % js(page, "const e = R.activeElement; return e ? e.outerHTML.slice(0, 80) : null;"))
+
+    def called():
+        # a Scene changed on 편집, then played by foot away and back: heard, so no 'A3 다시 부르기', and the chain reads its 켜짐 / 꺼짐 again
+        st = dev_you()
+        page = opened(st, tab="edit", view="table")
+        page.locator("#frr [data-cell='3:3']").click()
+        yield (lambda: "A3 다시 부르기" in tx(page, "#frr-ch"), 3000)
+        rtab(page, "edit", "chain")
+        rem_quiet(page, st)
+        a = tx(page, "#frr-cv") or ""
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        dev_fire(st, 1)
+        yield (lambda: cur(page) == ["A1"], 4500)
+        dev_fire(st, 3)
+        yield (lambda: cur(page) == ["A3"], 4500)
+        n = count(page)
+        rtab(page, "edit", "chain")
+        yield 1500
+        b, l = tx(page, "#frr-cv") or "", [x[1].rsplit("/", 1)[-1] for x in net(page, n)]
+        ok("A3 다시 부르기" in a and cur(page) == ["A3"] and "다시 부르기" not in b, "W51 watch l) a Scene changed here, then A1 and A3 by foot: A3 다시 부르기 is gone (%r, %r)" % (a[-20:], b[-20:]))
+        ok(len(l) >= 11 and "Palace_OD" in l and FULL not in l, "W51 watch l) the chain reads each block again for the call by foot (%d: %r)" % (len(l), l[:4]))
+
+    together(net15, nofs, blink, slow, block, unsaved, under, focus, called)
+
+    # ================================================================ m) values that went into the Rig loaded on the unit meanwhile
+    def strays(ms, act=""):
+        """three values of a slider within 2 s of the last rig read, YOU loaded on the unit before them; 연주 with the switch on ms
+        after the last one: the tick that sees YOU is within 5 s of them, the read of the screen after it is not (ms = 700).
+        act: a finger that is down when that read is due, or a pad pressed before it"""
+        def case():
+            st = dev_rigset(dev_you(), dev_you("YOU"))
+            page = opened(st)
+            on(page)
+            rtab(page, "edit", None)
+            rslot(page, 1)
+            yield (lambda: page.locator("#frr-pn [data-k='Sustain']").count() == 1, 3000)
+            yield 2300
+            dev_set(page, "Sustain", 500)
+            yield (lambda: len(dev_writes(st)) == 1, 2000)
+            yield 100
+            dev_load(st, "YOU")
+            for i, v in enumerate((520, 550, 580)):
+                dev_set(page, "Sustain", v)
+                yield (lambda: len(dev_writes(st)) == 2 + i, 2000)
+                yield 60
+            yield ms
+            n, w = count(page), len(st["log"])
+            rtab(page, "play", None)
+            if act:
+                yield (lambda: ticks(net(page, n))[0][0][1] > 0, 4500)
+                yield 300
+            if act == "a pad":
+                page.locator("#frr-pl-sc .pb").nth(0).click()  # its own rig read finds YOU first
+            elif act:
+                finger(page)
+                yield 2500
+                ok(tx(page, "#frr-rn") == "TST-YOU" and not [x for x in net(page, n) if x[1] == FULL], "W51 watch m) a finger down when the read is due: no read under it (%r)" % tx(page, "#frr-rn"))
+                page.mouse.up()
+            yield (lambda: tx(page, "#frr-rn") == "YOU", 7000)
+            yield 3700
+            l, name = net(page, n), "연주 %d ms after the last value%s" % (ms, act and ", then " + act)
+            tick, full = ticks(l)[0][0][0], [x[2] for x in l if x[1] == FULL]
+            WENT = "YOU에 Sustain 값 3개가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 불러오기 · 기기의 Rig가 바뀜: YOU · 다시 읽음"
+            ok(len(full) == 1 and not writes(st, w), "W51 watch m) %s: one full read, nothing written (%r, %r)" % (name, [round(x - tick) for x in full], writes(st, w)))
+            ok(re.sub(r" · \d\d:\d\d$", "", tx(page, "#frr-last")) == "방금 " + WENT, "W51 watch m) %s: 방금 says what went into YOU and what to do (%r)" % (name, tx(page, "#frr-last")))
+            rtab(page, "dev", None)
+            d = js(page, "return Array.from(R.querySelectorAll('#frr-dlg li')).map(e => e.textContent.slice(5));")
+            if act == "a pad":
+                d = d[:1] + [x for x in d[1:] if x != WENT]  # a read started with its line (load(msg)) writes it twice, the switch off too
+            ok(d[:1] == [WENT] and len([x for x in d if "들어갔을 수 있음" in x or "Rig 바뀜" in x or "Rig가 바뀜" in x]) == 1, "W51 watch m) %s: 기록 says it once, and no second line for the same change (%r)" % (name, d))
+        case.__name__ = "values, then 연주 after %d ms %s" % (ms, act)
+        return case
+
+    def kept():
+        # the other Rig has work left by a page before: what the read says of it is not covered by the watcher's own line either
+        st = dev_rigset(dev_you("YOU"), dev_you())
+        r = st["rigs"]
+        page = opened(st)
+        page.evaluate("(r) => localStorage.setItem('flexrig.remote.hold.v1', JSON.stringify({ v: 1, at: Date.now(), rig: r, sw: null, hd: [], note: '블록 옮기기 멈춤', job: '' }))",
+                      {"loadedName": "TST-YOU", "loadedID": r["RigIds"][r["RigNames"].index("TST-YOU")]})
+        on(page)
+        yield (lambda: ticks(net(page))[0][-1][1] > 0, 4500)
+        dev_load(st, "TST-YOU")
+        yield (lambda: tx(page, "#frr-rn") == "TST-YOU", 6500)
+        yield 300
+        ok(re.sub(r" · \d\d:\d\d$", "", tx(page, "#frr-last")) == "방금 이전 접속에서 끝나지 않은 작업 있음 · 저장 전에 Scene 창과 편집 탭에서 확인", "W51 watch m) a Rig with work left before: 방금 says that (%r)" % tx(page, "#frr-last"))
+
+    together(strays(100), strays(700), strays(100, "a finger down"), strays(100, "a pad"), kept)
+
+    # ================================================================ n) the unit check that goes with it (H-45)
+    step = [x for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for it in g["items"] if it["id"] == "H-45" for x in it["steps"] if "기기 따라가기" in x]
+    m = re.search(r"(\d+)분 .*읽음 (\d+)번 넘어야 함", step[0]) if len(step) == 1 else None
+    # it rests while the page is hidden, so a phone that locked itself counts few reads: the step asks for the screen on and names
+    # a number that every unit answering within 1 s reaches (3 s, a beat of 0.2 s, 1 s) and one locked after 2 minutes does not
+    ok(bool(m) and "화면 켠 채" in step[0] and 120 / 3.0 < int(m.group(2)) <= int(m.group(1)) * 60 / 4.2, "W51 watch n) H-45: the screen stays on, and how many reads show it (%r)" % step)
+
+
 def w43_swap(browser, kw):
     """v0.25.2 (GPT review v0.6.0 R1, R2) on the YOU-shaped mock (A1 CLEAN / A2 DRIVE / A3 LEAD). A stopped swap keeps
     what it started from (the 14 slots' blocks, the slot numbering of the scene keys, both scenes' preset recalls);
@@ -21055,20 +21709,21 @@ def w44_dev(browser, kw):
     def sel(page):
         return page.evaluate("() => { const r = %s, t = r.getElementById('frr-rep'); return t ? [t.selectionStart, t.selectionEnd, t.value.length, r.activeElement === t] : null; }" % SH)
 
-    # a) the rows: connection, device and firmware, the remote's version and address; the check, the manual, 리모컨 닫기
+    # a) the rows: connection, device and firmware, the remote's version and address; the check, the manual, 리모컨 닫기.
+    # v0.32.0: after them the switch 기기 따라가기, off (w51_watch)
     st = state()
     ctx, page, errs = opened(st)
     p = pane(page)
     ok(p is not None and page.locator("#frr-t-dev [data-a='apichk']").count() == 1,
        "W44 dev a) the 기기 tab has API 확인 (%r)" % (p and p["acts"]))
     rows = p["rows"] if p else []
-    ok(len(rows) == 3 and rows[0][0] == "연결" and re.match(r"^연결됨 \d+ms$", rows[0][1] or "") and rows[1] == ["기기", "FLEX PRIME · 펌웨어 5.2.0.2a405ee"]
+    ok(len(rows) == 4 and rows[3][0] == "기기 따라가기" and rows[0][0] == "연결" and re.match(r"^연결됨 \d+ms$", rows[0][1] or "") and rows[1] == ["기기", "FLEX PRIME · 펌웨어 5.2.0.2a405ee"]
        and rows[2] == ["리모컨", "버전 " + RV + " · 주소 /api/v1"],  # v0.29.0 the copy pass says 버전 (was 판)
        "W44 dev a) rows 연결됨 <n>ms · FLEX PRIME · 펌웨어 5.2.0.2a405ee · 버전 %s · 주소 /api/v1 (%r)" % (RV, rows))
-    ok(p and p["acts"] == ["apichk:API 확인", "close:리모컨 닫기"] and p["link"] == [["리모컨 매뉴얼", "https://kshc11-art.github.io/investing/#remote", "_blank"]]
+    ok(p and p["acts"] == ["apichk:API 확인", "wtsw:꺼짐", "close:리모컨 닫기"] and p["link"] == [["리모컨 매뉴얼", "https://kshc11-art.github.io/investing/#remote", "_blank"]]
        and "기기에 무엇이 있는지 읽기만 함 · 값은 담지 않고 이름과 종류만 · 끝나면 보고서 복사해 전달 · 공식 편집기 위에서 돌리면 편집기가 부른 주소도 담김" in p["hint"]
        and p["rep"] is None and not p["cks"],
-       "W44 dev a) before a check: API 확인, the hint, the manual link, 리모컨 닫기, no report (%r)" % (p and [p["acts"], p["link"], p["hint"]]))
+       "W44 dev a) before a check: API 확인, the hint, 기기 따라가기 off, the manual link, 리모컨 닫기, no report (%r)" % (p and [p["acts"], p["link"], p["hint"]]))
 
     # b) API 확인: exactly 33 GETs, the 30 object-meta in A's order, then subtree of /Evil/API, /Evil/Gui, /Evil/Engine
     # (the page itself called five addresses first, as the official editor would: the report names the two that are not
@@ -23839,7 +24494,7 @@ def w49_checks(browser, kw):
         ok(4 <= len(steps) <= 12 and [x[0].replace("\xa0", " ") for x in g["li"]] == steps, "W49 %s: its steps in order (%d of %d)" % (cid, len(g["li"]), len(steps)))
         ok(g["li"] and all(x[1] >= 300 and x[2] == 1 for x in g["li"]), "W49 %s: each step at full width with its own pass line (%r)" % (cid, [x[1:] for x in g["li"]][:3]))
         # v0.31.0: the update step names the version it needs, the switch step its name up to v0.30.0; no other version in a step
-        plain = [s.replace("v0.31.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "") for s in steps]
+        plain = [s.replace("v0.31.0 이상", "").replace("v0.32.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "") for s in steps]
         ok(all(re.search(r" · (통과|적을 것): \S", s) and len(s) <= 90 and not BAN.search(s) for s in steps) and not any(re.search(r"v0\.\d|\[|H-\d", s) for s in plain), "W49 %s: one short action and its condition a step (%r)" % (cid, [s for s in steps if len(s) > 90 or BAN.search(s)][:2]))
         ok(g["form"] and g["fy"] <= 1450, "W49 %s: the result form right after the steps (%r)" % (cid, g["fy"]))
         ok(g["fold"] is False and re.sub(r"\s+", "", g["old"])[:60] == re.sub(r"\s+|\*\*", "", item[cid]["cells"][0])[:60], "W49 %s: the old text in a closed fold (%r)" % (cid, g["old"][:60]))
@@ -24236,7 +24891,8 @@ def w50_words(browser, kw):
     ok(not bad, "W50 words d) no old word in the checks of the remote (%r)" % bad[:5])
     ok(item["H-16"]["t"] == "리모컨 첫 확인 (TST 복사본에서)" and "매뉴얼 기기 탭 › 리모컨 안내대로 Userscripts 설정" in item["H-16"]["cells"][0], "W50 words d) H-16: its title and the way to the set-up")
     up = [item[i]["steps"][0] for i in ("H-43", "H-44", "H-45")]
-    ok(len(set(up)) == 1 and up[0].startswith("Userscripts → 업데이트 확인 · 통과: 리모컨 기기 탭") and "v0.31.0" in up[0], "W50 words d) H-43~H-45 start with the update (%r)" % up)
+    # v0.32.0: H-45 needs the version that has 기기 따라가기
+    ok([x.replace(v, "") for x, v in zip(up, ("v0.31.0", "v0.31.0", "v0.32.0"))] == ["Userscripts → 업데이트 확인 · 통과: 리모컨 기기 탭 버전이  이상"] * 3, "W50 words d) H-43~H-45 start with the update (%r)" % up)
     ok(any(KEEP in x and "시험 기능 켜기" in x for x in item["H-43"]["steps"]), "W50 words d) H-43 names the switch by both words")
     # what a step quotes, letter for letter on the remote: a label of the steps that the remote does not draw is a mistake
     every = " ".join(x for i in H for x in item[i]["steps"])
@@ -24322,7 +24978,7 @@ def w50_rig(browser, kw):
     sr, path, ver, paren = [], [], [], []
     for r in CLOSED + ["rig--%s--%s" % (x, t) for x in ids for t in ("scene", "blocks", "cue", "pedal", "check")] + ["send--" + x for x in ids] + ["play--" + x for x in ids]:
         go(page, "#" + r)
-        t = page.locator("#view").inner_text().replace("v0.31.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "")  # the two versions H-43's steps name
+        t = page.locator("#view").inner_text().replace("v0.31.0 이상", "").replace("v0.32.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "")  # the two versions H-43's steps name
         # S-12 in a cue is a check of this project and a link to it, not a source; the 29 screens of the plan have none either
         sr += [(r, m) for m in re.findall(r"(?<![A-Za-z0-9-])[SR]%s\d{1,3}(?![0-9A-Za-z])(?! Drive)" % ("-?" if r in CLOSED else ""), t)]
         path += [(r, m) for m in re.findall(r"[\w/.-]+\.(?:json|md|py)\b", t)]
@@ -29888,6 +30544,8 @@ def main():
             # v0.31.0 (plan v0.31.0 P3)
             w50_ask(browser, kw)
             w50_small(browser, kw)
+            # v0.32.0 (plan v0.32.0 section 5)
+            w51_watch(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             # v0.27.2 (GPT review v0.9.0): a context a test left open stops routing before the browser closes, so no
