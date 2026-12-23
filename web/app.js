@@ -2550,9 +2550,9 @@
       '<div class="row" style="margin:6px 0 8px">' + badge(s.verdict || '—', s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn') + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + badge('HARDWARE TEST REQUIRED', 'b-hw') + (r.minFw ? fwBadge(r.minFw) : '') + '</div><dl class="kv small"><dt>템포</dt><dd>' + esc(r.tempoText) + ' · Rig Tempo ' + esc((r.tempo || {}).mode) + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '') + '</dd>' +
       '<dt>튜닝</dt><dd>' + esc(tuneLong(r)) + '</dd><dt>스위치</dt><dd>' + esc((r.footswitch || {}).function || '—') + ((r.footswitch || {}).fs2Hold ? ' · FS2 길게 ' + esc(r.footswitch.fs2Hold) : '') + ((r.footswitch || {}).fs3Hold ? ' · FS3 길게 ' + esc(r.footswitch.fs3Hold) : '') + '</dd>' +
       '<dt>저장 상태</dt><dd>' + esc(r.savedScene) + '</dd>' +
-      '<dt>최소 펌웨어</dt><dd>' + (r.minFw ? esc(r.minFw) + ' 이상 (릴리스 노트 기준)<ul class="small">' + r.fwWhy.map(function (w) { return '<li>' + esc(w.replace(/^firmware [\d.]+ or later: /, '')) + '</li>'; }).join('') + '</ul>' : '—') + '</dd>' +
+      '<dt>최소 펌웨어</dt><dd>' + (r.minFw ? esc(r.minFw) + ' 이상 (릴리스 노트 기준)<ul class="small">' + r.fwWhy.map(function (w) { return '<li>' + esc(said(w.replace(/^firmware [\d.]+ or later: /, ''))) + '</li>'; }).join('') + '</ul>' : '—') + '</dd>' +
       (r.variant ? '<dt>변형</dt><dd>' + esc(r.variant.of) + ' 기반 · ' + esc(r.variant.note || '') + '</dd>' : '') +
-      '<dt>문서</dt><dd>' + r.docs.map(function (d) { return '<a ' + docHref(d.file) + '>' + esc(d.file) + ' ' + esc(d.section) + '</a>'; }).join(', ') + '</dd></dl></details>' +
+      '<dt>문서</dt><dd>' + r.docs.map(function (d) { return '<a ' + docHref(d.file) + '>' + esc((DOCF[d.file] ? DOCF[d.file].k + ' 문서 ' : d.file + ' ') + String(d.section || '').replace(/^(\d+)\.$/, '$1장')) + '</a>'; }).join(', ') + '</dd></dl></details>' +
       '<div class="seg rigseg" role="group" aria-label="Rig 화면">' + RIGTABS.map(function (t) { return '<button type="button" data-go="' + H('rig', r.id, t[0]) + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     var body = {
       scene: function (x) { return rigScene(x) + '<h3 class="sech" id="rg-diff">Scene 바꾸면 달라지는 것</h3>' + rigDiff(x); },

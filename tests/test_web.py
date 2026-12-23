@@ -671,6 +671,14 @@ def songs():
     return json.load(open(os.path.join(ROOT, "data", "songs.json"), encoding="utf-8"))
 
 
+def sec_edit(page, i):
+    """v0.31.0: open the sheet of section i on Rig > 구간: the 고치기 of the rows show behind the switch of the card's head row."""
+    sw = page.locator("#view [data-seced]")
+    if sw.get_attribute("aria-pressed") == "false":
+        sw.click()
+    page.locator('[data-secedit="%d"]' % i).click()
+
+
 def w12(page, R):
     S = {s["rig"]: s for s in songs()["songs"]}
     font = page.evaluate("() => getComputedStyle(document.body).fontFamily")
@@ -708,7 +716,7 @@ def w12(page, R):
     ok(page.inner_text("#stage h2.sec") == list(R["MASTER-D"]["scenes"])[0], "core rig: stage walks the scenes")
     # section editor: save, persist, reset
     go(page, "#rig--HYSTERIA--cue")
-    page.locator('[data-secedit="0"]').click()
+    sec_edit(page, 0)
     page.fill("#se-name", "테스트 인트로")
     page.select_option("#se-scene", "A3 SOLO")
     page.locator("[data-secsave]").click()
@@ -795,7 +803,8 @@ def w12(page, R):
     ok("8X10 BLUE LINE" in v and "638" in v, "entry sheet shows the B cab and the 638 ms delay")
     # Korean status names; the last rig opened is on the home screen (the accessory bar is gone in v0.4.1)
     go(page, "#rig--ASSASSIN")
-    ok("기기 확인 필요" in page.inner_text("#view") and "HARDWARE TEST REQUIRED" not in page.inner_text("#view"), "status names read in Korean")
+    st = page.locator("#view details.riginfo").text_content()  # v0.31.0: in the fold only, the closed line says tempo and Scene
+    ok("기기 확인 필요" in st and "HARDWARE TEST REQUIRED" not in st + page.inner_text("#view"), "status names read in Korean")
     go(page, "#home")
     ok("Assassin" in page.inner_text(".nowrig") and page.locator('.nowrig a[href="#play--ASSASSIN"]').count() == 1, "home shows the last rig and its stage view")
     ok(page.locator("#acc").count() == 0, "no accessory bar")
@@ -2337,7 +2346,7 @@ def w19_gpt(browser, kw):
     s0 = page.inner_text("#tpscene") if page.locator("#tpscene").count() else ""
     ok("A1 CLEAN" in s0 and "벌스 1" in s0, "W19 GPT T04 Scene line from the song's bar ranges (%r)" % s0)
     go(page, "#rig--YOU--cue")
-    page.locator('[data-secedit="0"]').click()
+    sec_edit(page, 0)
     page.fill("#se-name", "고친 벌스")
     page.select_option("#se-scene", "A3 LEAD")
     page.locator("[data-secsave]").click()
@@ -2523,7 +2532,7 @@ def w19_gpt3(browser, kw):
        "W19 GPT3 sub YOU's '1–8마디 · 0:01' bar ranges place the Scene line (bar 55 %r, bar 63 %r)" % (s55, s63))
     song = page.evaluate("() => window.FLEXAPP.RIG.YOU.perform.sections.map(x => [x.sub || null, x.roman || null])")
     go(page, "#rig--YOU--cue")
-    page.locator('[data-secedit="0"]').click()
+    sec_edit(page, 0)
     page.fill("#se-name", "벌스 하나")
     page.locator("[data-secsave]").click()
     page.wait_for_timeout(150)
@@ -24941,7 +24950,7 @@ def w40_gpt4(browser, kw):
 
     def move(page, rid, i, d):
         go(page, "#rig--%s--cue" % rid)
-        page.locator('[data-secedit="%d"]' % i).click()
+        sec_edit(page, i)
         page.locator('[data-secmove="%d:%d"]' % (i, d)).click()
         page.wait_for_timeout(150)
 
@@ -24971,7 +24980,7 @@ def w40_gpt4(browser, kw):
     ok("1마디 뒤 후렴 1 · 유지" in a16 and "FS2" not in a16, "W40G T15 bar 16→17 after the swap: 유지 (A2 DRIVE stays) (%r)" % a16)
     # a rename keeps the bars and the presses; 처음 순서로 brings the song's order back, the tab is the same
     go(page, "#rig--YOU--cue")
-    page.locator('[data-secedit="2"]').click()
+    sec_edit(page, 2)
     page.fill("#se-name", "프리 고침")
     page.locator("[data-secsave]").click()
     page.wait_for_timeout(150)
@@ -25970,7 +25979,7 @@ def w40_fix(browser, kw):
 
     def move(page, rid, i, d):
         go(page, "#rig--%s--cue" % rid)
-        page.locator('[data-secedit="%d"]' % i).click()
+        sec_edit(page, i)
         page.locator('[data-secmove="%d:%d"]' % (i, d)).click()
         page.wait_for_timeout(150)
 
