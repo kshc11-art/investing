@@ -1,0 +1,31 @@
+# v0.32.1: the tests in Safari's engine (WebKit), which no other place of this project runs. Same files as on any machine:
+# tools/build.py --check, tests/run_tests.py, tests/test_web.py. Only GitHub's own standard runner, no secrets, nothing written.
+name: Safari 엔진 시험
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Playwright, WebKit
+        run: |
+          python3 -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install -q playwright==1.65.2
+          "$RUNNER_TEMP/v/bin/playwright" install --with-deps webkit > "$RUNNER_TEMP/deps.txt" 2>&1 || { tail -n 40 "$RUNNER_TEMP/deps.txt"; exit 1; }
+      - name: 빌드 · 문서 · 자료
+        run: '"$RUNNER_TEMP/v/bin/python" tests/run_tests.py --skip-web'
+      - name: 화면 (WebKit)
+        run: '"$RUNNER_TEMP/v/bin/python" tests/test_web.py --browsers=webkit --jobs=4'

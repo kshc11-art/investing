@@ -171,7 +171,9 @@ def rigs():
 
 
 def go(page, h):
-    page.evaluate("h => { location.hash = h; }", h)
+    # v0.32.1: until the page has heard of it (a busy WebKit took more than 60 ms, and the next go was all it saw)
+    page.evaluate("""h => new Promise(d => { const was = location.href; addEventListener('hashchange', () => setTimeout(d), { once: true }); setTimeout(d, 1000);
+        location.hash = h; if (location.href === was) d(); })""", h)
     page.wait_for_timeout(60)
 
 
@@ -4656,9 +4658,15 @@ class SafariLike:
     on an iPhone; the refused-storage case is checked on purpose in W34."""
     def __init__(self, p, browser, root):
         self.p, self.b, self.root, self.version = p, browser, root, browser.version
+        self.contexts = []  # as a browser's own list (main closes what a test left open)
 
     def new_context(self, **k):
-        return self.p.webkit.launch_persistent_context(tempfile.mkdtemp(dir=self.root), **k)
+        if k.get("permissions"):  # WebKit has no permission of that name and needs none to write
+            k["permissions"] = [x for x in k["permissions"] if x != "clipboard-write"]
+        c = self.p.webkit.launch_persistent_context(tempfile.mkdtemp(dir=self.root), **k)
+        self.contexts.append(c)
+        c.on("close", lambda *a: self.contexts.remove(c) if c in self.contexts else None)
+        return c
 
     def close(self):
         self.b.close()
@@ -6783,8 +6791,10 @@ def w36(browser, kw):
     open_slot(6)
     ok("1.1 s" in row("Time"), "W36 AIR Reverb Time (reverb curve, 0.3) reads 1.1 s: %r" % row("Time"))
     open_slot(2)
-    ok(page.locator("#frr [data-k='Type'] select").input_value() == "1" and "Brit 800" in row("Type") and "Jimmy OD" in row("Type"),
-       "W36 Amp Type is a list of model names with the device's choice selected")
+    # the options themselves: WebKit leaves them out of innerText
+    opts = page.locator("#frr [data-k='Type'] select option").all_text_contents()
+    ok(page.locator("#frr [data-k='Type'] select").input_value() == "1" and "Brit 800" in " ".join(opts) and "Jimmy OD" in " ".join(opts),
+       "W36 Amp Type is a list of model names with the device's choice selected (%r)" % opts[:3])
     ok("꺼짐" in row("Bright") and "30" in row("GainA"), "W36 Amp Bright reads as off, GainA as 30: %r %r" % (row("Bright"), row("GainA")))
     ok(page.locator("#frr [data-k='PresetName']").count() == 0, "W36 the block's preset name is not a value row")
     open_slot(1)
@@ -14117,10 +14127,9 @@ def w51_join(browser, kw):
     rem_until(page, lambda: any("=" in x for x in allq()))
     rtab(page, "play", None)
     page.wait_for_timeout(60)
-    n0 = len(allq())
-    there = page.locator("#frr .acts [data-a='halt']").count() == 1
-    if there:
-        page.locator("#frr .acts [data-a='halt']").click()
+    # the requests counted and the press in one step: a key could go out between two
+    n0 = page.evaluate("() => { const b = %s.querySelector(\"#frr .acts [data-a='halt']\"), n = window.__h.all.length; if (b) b.click(); return b ? n : -1; }" % SH)
+    there = n0 >= 0
     line = w51_done(page, st)
     l = allq()
     ok(there and "멈춤 누름" in line and pairs(l) == 0 and not [x for x in l[n0:] if "=" in x], "W51 join a) 멈춤 on 연주 ends the 복사, no tick from its first request to its last, no write after the press (%r, %r)" % (line[:120], l))
@@ -29600,7 +29609,7 @@ def w50_store(browser, kw):
 class W51Site:
     """v0.32.0: the tree under /investing/ on a port of its own, as GitHub Pages gives it. ver: the version the page says;
     etag; keep: the Cache-Control header; stall: seconds before the headers of all but sw.js; bps: speed of web/index.html; answer: {path: a status, 'drop' (no
-    answer) or 'cut' (half the body)}; swap: {path: a function of the bytes}; log: every path asked for"""
+    answer), 'cut' (half the body, then the line is gone) or 'half' (the half as if it were all)}; swap: {path: a function of the bytes}; log: every path asked for"""
 
     def __init__(self):
         import http.server
@@ -29641,6 +29650,8 @@ class W51Site:
                     body = t.encode("utf-8")
                 if rel in site.swap:
                     body = site.swap[rel](body)
+                if do == "half":
+                    body = body[:len(body) // 2]
                 self.send_response(200)
                 kind = KIND.get(".html" if body.startswith(b"<!doctype") else os.path.splitext(rel)[1], "application/octet-stream")
                 for k, v in (("Content-Type", kind), ("Content-Length", str(len(body))),
@@ -29747,6 +29758,10 @@ def w51_offline(browser, kw):
     def line(p):
         return ev(p, "() => { const e = [...document.querySelectorAll('#view > p')].filter(x => /^매뉴얼 v/.test(x.textContent))[0]; return e ? e.textContent : null; }")
 
+    def said(p, want):
+        """the last line of 홈 is want: the words behind the version come a moment after the page (a message to the worker and back)"""
+        return till(lambda: line(p) == want, 1500)
+
     def keys(p):  # the kept files; the worker's own note of which alphaTab they are (flexrig-vendor) is left out
         r = ev(p, "async () => { let o = []; for (const k of await caches.keys()) o = o.concat((await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname.replace('/investing/', ''))); return o; }")
         return [r] if isinstance(r, str) else sorted(k for k in r if k != "flexrig-vendor")
@@ -29850,7 +29865,7 @@ def w51_offline(browser, kw):
     p.close()
     s.down()
     p, d, st = opened(c, s)
-    ok(st == 200 and p.title() == "Flex Rig 매뉴얼 v" + V0 and line(p) == base(V0) + KEPT, "W51 offline 1 no server: the page opens and says so (%r, %r)" % (st, line(p)))
+    ok(st == 200 and p.title() == "Flex Rig 매뉴얼 v" + V0 and said(p, base(V0) + KEPT), "W51 offline 1 no server: the page opens and says so (%r, %r)" % (st, line(p)))
     ok(p.locator("[data-offnew]").count() == 0, "W51 offline 1 no 새로 고침 without a newer page")
     r = ev(p, "async (L) => { const o = []; for (const u of L) { try { const r = await fetch('../' + u); o.push([r.status, (await r.arrayBuffer()).byteLength]); } catch (e) { o.push(String(e)); } } return o; }", KEEP[2:])
     ok(r == [[200, os.path.getsize(os.path.join(ROOT, *u.split("/")))] for u in KEEP[2:]], "W51 offline 4 both alphaTab files, whole (%r)" % r)
@@ -29905,7 +29920,7 @@ def w51_offline(browser, kw):
     s.bps = 0
     # a newer page that has just been kept behind another opening: no 4 s wait for it (새로 고침 right after 새 버전 받음)
     p = opened(c, s)[0]
-    s.ver = "9.9.15"
+    s.ver, s.stall = "9.9.15", 0.6  # the kept page is shown first (WebKit asks a server this near before it has looked)
     opened(c, s, "web/index.html?go=remote", "commit")[0].close()
     till(lambda: ev(p, "async () => { const r = await caches.match(new URL(location.pathname, location.href).href); return /매뉴얼 v9[.]9[.]15<.title>/.test(await r.text()); }") is True)
     p.wait_for_timeout(300)
@@ -29913,7 +29928,7 @@ def w51_offline(browser, kw):
     t = time.time()
     p.reload()
     d = time.time() - t
-    ok(d <= 3 and line(p) == base("9.9.15") + KEPT, "W51 offline 3 a newer page just kept, no answer: shown after %.1f s, not 4 (%r)" % (d, line(p)))
+    ok(d <= 3 and said(p, base("9.9.15") + KEPT), "W51 offline 3 a newer page just kept, no answer: shown after %.1f s, not 4 (%r)" % (d, line(p)))
     p.close()
 
     # ---- 8 and 9: a server that answers after 7 s
@@ -29922,7 +29937,7 @@ def w51_offline(browser, kw):
     first(c, s).close()
     s.stall, s.ver = 7, "9.9.2"
     p, d, st = opened(c, s)
-    ok(3.8 <= d <= 6.5 and line(p) == base(V0) + KEPT, "W51 offline 8 no answer in 4 s: the kept page after %.1f s (%r)" % (d, line(p)))
+    ok(3.8 <= d <= 6.5 and said(p, base(V0) + KEPT), "W51 offline 8 no answer in 4 s: the kept page after %.1f s (%r)" % (d, line(p)))
     ev(p, "() => { window.__same = 1; location.hash = '#tone'; }")
     till(lambda: ev(p, "async () => { const r = await caches.match(new URL(location.pathname, location.href).href); return /매뉴얼 v9[.]9[.]2<.title>/.test(await r.text()); }") is True, 9000)
     p.wait_for_timeout(500)
@@ -29948,7 +29963,7 @@ def w51_offline(browser, kw):
     s.stall, s.etag = 7, "b"
     p, d, st = opened(c, s)
     p.wait_for_timeout(4500)
-    ok(line(p) == base("9.9.2") + KEPT and p.locator("[data-offnew]").count() == 0, "W51 offline 9 the same page with another ETag: no newer page said (%r)" % line(p))
+    ok(said(p, base("9.9.2") + KEPT) and p.locator("[data-offnew]").count() == 0, "W51 offline 9 the same page with another ETag: no newer page said (%r)" % line(p))
     p.close()
     s.stall = 0
 
@@ -29956,18 +29971,33 @@ def w51_offline(browser, kw):
     for code in (503, 429):
         s.answer["web/index.html"] = code
         p, d, st = opened(c, s)
-        ok(st == 200 and line(p) == base("9.9.2") + KEPT, "W51 offline 10 %d: the kept page (%r, %r)" % (code, st, line(p)))
+        ok(st == 200 and said(p, base("9.9.2") + KEPT), "W51 offline 10 %d: the kept page (%r, %r)" % (code, st, line(p)))
         p.close()
     s.answer["web/index.html"] = 404
     p, d, st = opened(c, s)
     ok(st == 404 and line(p) is None, "W51 offline 10 404: the server's own page (%r)" % st)
     p.close()
-    s.answer["web/index.html"], s.ver = "cut", "9.9.3"
-    opened(c, s)[0].close()
+    # v0.32.1: Safari's engine takes a body that ends too soon for the whole one ("cut"), any engine a short one that says it
+    # is whole ("half"): neither takes the place of the kept page
+    for how in ("cut", "half"):
+        s.answer["web/index.html"], s.ver = how, "9.9.3"
+        opened(c, s)[0].close()
+        quiet(s)
+    s.answer, s.ver = {ALPHA: "half"}, "9.9.2"
+    p = opened(c, s, "web/vendor/alphatab/alphaTab.min.js")[0]
+    quiet(s)
+    p.close()
     s.down()
     p, d, st = opened(c, s)
-    ok(st == 200 and line(p) == base("9.9.2") + KEPT, "W51 offline 10 a download that broke half way leaves the kept page whole (%r, %r)" % (st, line(p)))
+    n = ev(p, "async (u) => (await (await caches.match(new URL('../' + u, location.href).href)).blob()).size", ALPHA)
+    ok(st == 200 and said(p, base("9.9.2") + KEPT), "W51 offline 10 a download that broke half way leaves the kept page whole (%r, %r)" % (st, line(p)))
+    ok(n == os.path.getsize(os.path.join(ROOT, *ALPHA.split("/"))), "W51 offline 10 and the kept alphaTab (%r bytes)" % n)
     p.close()
+
+    def newer(b, h, x):
+        """sw.js as built with another alphaTab file: its hash and its length"""
+        n = os.path.getsize(os.path.join(ROOT, *ALPHA.split("/")))
+        return re.sub(rb"(VENDOR = ')[0-9a-f]{12}'", rb"\g<1>" + h + b"'", b).replace(b"%d" % n, b"%d" % (n + len(x)))
 
     # ---- 14 and 15: a vendor file that did not come, a vendor file that changed
     s = site()
@@ -29983,7 +30013,7 @@ def w51_offline(browser, kw):
     ok(keys(p) == sorted(KEEP), "W51 offline 14 the next visit adds them (%r)" % keys(p))
     p.close()
     quiet(s)
-    s.swap = {ALPHA: lambda b: b"/* a newer alphaTab */" + b, "sw.js": lambda b: re.sub(rb"(VENDOR = ')[0-9a-f]{12}'", rb"\g<1>0123456789ab'", b)}
+    s.swap = {ALPHA: lambda b: b"/* a newer alphaTab */" + b, "sw.js": lambda b: newer(b, b"0123456789ab", b"/* a newer alphaTab */")}
     p = opened(c, s)[0]
     r = till(lambda: ev(p, "async (u) => { const r = await caches.match(new URL('../' + u, location.href).href); return !!r && (await r.text()).startsWith('/* a newer alphaTab */'); }", ALPHA))
     ok(r is True, "W51 offline 15 a new alphaTab and its sw.js: kept after one opening (%r)" % r)
@@ -29992,7 +30022,7 @@ def w51_offline(browser, kw):
     quiet(s)
     # a new alphaTab whose download breaks while the new worker is installed: made up for at the next opening, past the
     # browser's own copy (10 minutes), and then left alone
-    s.swap = {ALPHA: lambda b: b"/* a third alphaTab */" + b, "sw.js": lambda b: re.sub(rb"(VENDOR = ')[0-9a-f]{12}'", rb"\g<1>fedcba987654'", b)}
+    s.swap = {ALPHA: lambda b: b"/* a third alphaTab */" + b, "sw.js": lambda b: newer(b, b"fedcba987654", b"/* a third alphaTab */")}
     s.answer = {ALPHA: "drop"}
     third = "async (u) => (await (await caches.match(new URL('../' + u, location.href).href)).text()).startsWith('/* a third alphaTab */')"
     s.log.clear()
@@ -30044,7 +30074,7 @@ def w51_offline(browser, kw):
     quiet(s)
     s.down()
     p, d, st = opened(c, s)
-    ok(st == 200 and line(p) == base("9.9.0") + KEPT, "W51 offline 17 a page without the stamp but with our title is kept (%r)" % line(p))
+    ok(st == 200 and said(p, base("9.9.0") + KEPT), "W51 offline 17 a page without the stamp but with our title is kept (%r)" % line(p))
     p.close()
 
     # ---- 18: a line that stays stalled: 4 s once, not at every step
@@ -30060,7 +30090,7 @@ def w51_offline(browser, kw):
     t = time.time()
     p.reload()
     d = time.time() - t
-    ok(d <= 3 and line(p) == base(V0) + KEPT, "W51 offline 18 opened again a moment later: the kept page after %.1f s (%r)" % (d, line(p)))
+    ok(d <= 3 and said(p, base(V0) + KEPT), "W51 offline 18 opened again a moment later: the kept page after %.1f s (%r)" % (d, line(p)))
     s.stall = 0
     p.reload()
     ok(line(p) == base(V0), "W51 offline 18 the line is back a moment later: the server's page (%r)" % line(p))
@@ -30078,7 +30108,7 @@ def w51_offline(browser, kw):
     p.close()
     s.down()
     p, d, st = opened(c, s, "")
-    ok(st == 200 and line(p) == base("9.9.1") + KEPT, "W51 offline 19 no network within the 10 minutes: the kept page, and 홈 says so (%r, %r)" % (st, line(p)))
+    ok(st == 200 and said(p, base("9.9.1") + KEPT), "W51 offline 19 no network within the 10 minutes: the kept page, and 홈 says so (%r, %r)" % (st, line(p)))
     p.close()
 
     # ---- 12: the Claude app and a frame
@@ -30460,6 +30490,9 @@ def main_jobs(jobs):
         eng = e.group(1) if e else eng
         warn = [x for x in o.split("\n") if "Task was destroyed" in x]
         heads += ["worker %d: %s" % (i + 1, x) for x in warn]
+    for e in eng.split(", "):  # each engine's own count
+        c = [int(x) for o in outs for x in re.findall(r"^  %s: (\d+) assertions" % re.escape(e), o, re.M)]
+        heads.append("  %s: %d assertions" % (e, sum(c)))
     print("\n".join(heads))
     print("\nengines: %s" % eng)
     print("\n%d assertions, %d failed" % (n, max(m, len(fails))))

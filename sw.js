@@ -2,6 +2,7 @@
    No page logic and no version in here: this file changes when an alphaTab file does (VENDOR), not with a release of the page. */
 var VENDOR = '31ab3568dd3b', CACHE = 'flexrig-1', LIMIT = 4000, SHORT = 1000, AFTER = 10000;
 var KEEP = ['./', 'web/index.html', 'web/vendor/alphatab/alphaTab.min.js', 'web/vendor/alphatab/Bravura.woff2'];
+var BYTES = [0, 0, 1208042, 313348]; // how long each of them is, 0: a page (its end tag says it is whole)
 var URLS = KEEP.map(function (k) { return new URL(k, self.location.href).href; });
 var MARK = new URL('flexrig-vendor', self.location.href).href; // only in the cache: the VENDOR of the two alphaTab files in it
 var FROM = {}; // pages shown from the kept copy, by client id: 1, then 2 when a newer copy is kept since
@@ -9,11 +10,17 @@ var slow = 0; // when an answer last ran into LIMIT, or a newer page was kept: f
 var mending = null;
 
 function kept(u) { return caches.open(CACHE).then(function (c) { return c.match(u); }).catch(function () {}); }
-// an answer that is a page must have our title: the login page of a Wi-Fi is shown but never takes the place of one of the four
-function ours(r) { return /html/.test(r.headers.get('content-type')) ? r.clone().text().then(function (t) { return /<title>Flex Rig/.test(t); }) : Promise.resolve(true); }
+// only ours and only whole: a page has our title (not the login page of a Wi-Fi) and its last tag, an alphaTab file its length.
+// Safari takes a download that broke off for a finished one, so half a page would take the place of the kept one
+function ours(u, r) {
+  var n = BYTES[URLS.indexOf(u)];
+  if (n === undefined) return Promise.resolve(true);
+  return n ? r.clone().blob().then(function (b) { return b.size === n; })
+    : r.clone().text().then(function (t) { return /<title>Flex Rig/.test(t) && /<\/html>\s*$/.test(t); });
+}
 // true once the whole answer is stored; one that breaks on the way, or a refused write, leaves the old copy as it is
 function keep(u, r) {
-  return ours(r).then(function (y) { return y && caches.open(CACHE).then(function (c) { return c.put(u, r); }).then(function () { return true; }); }).catch(function () { return false; });
+  return ours(u, r).then(function (y) { return y && caches.open(CACHE).then(function (c) { return c.put(u, r); }).then(function () { return true; }); }).catch(function () { return false; });
 }
 // past the browser's own cache, which may hold an old file for 10 minutes: 'reload' whole, 'no-cache' only when it has changed
 function load(u, how) { return fetch(u, { cache: how }).then(function (r) { return r.ok && !r.redirected && keep(u, r); }).catch(function () {}); }
