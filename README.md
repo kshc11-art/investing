@@ -5,7 +5,7 @@ Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig �
 - 상태: **v0.32.1** (완성본 아님, 사용자 실기 확인: 웹이 만든 .rig를 Dropbox로 기기에서 불러옴, 리모컨이 아이폰에서 뜨고 기기를 읽음, 쓰기는 사용자 "잘된다"로 항목별 확인 전) · 변경 내역 26 문서
 - **휴대폰 매뉴얼 바로 열기: https://kshc11-art.github.io/investing/** (GitHub Pages, main 브랜치 기준 · 21 문서 1장)
 - 도구 StemSplitter v0.4.0 (앱 버전은 그대로): 기타가 `06_other`로 빠지는 곡 보완(OTHER_AS_GUITAR), 셀 ⑤ 채보 검사: 채보를 원곡과 음 하나씩 대조해 의심 음·코드·운지 제안 (26 문서)
-- v0.32.1: Safari 엔진 시험을 GitHub이 PR마다 자동으로 돌림 (`.github/workflows/test.yml`), 받다가 끊긴 반쪽 화면은 저장하지 않음
+- v0.32.1: Safari 엔진 시험을 GitHub이 PR마다 자동으로 돌림 (`.github/workflows/test.yml`), Safari 엔진에서 저장된 화면이 사라지던 것 고침
 - v0.32.0: 매뉴얼은 한 번 연 뒤 인터넷 없이도 열림 (홈 끝줄에 '저장된 화면'), 리모컨은 긴 작업 동안 '멈춤' 단추와 '확인할 것 n' 표시, 발로 바꾼 Scene을 읽어 오는 기기 따라가기 스위치 (시험 기능, 처음은 꺼짐) · 폰에서 Userscripts 업데이트 확인 필요
 - 이전 판: [26_CHANGELOG.md](26_CHANGELOG.md) · 1.0.0까지의 계획: [21 문서](21_MOBILE_WORKFLOW.md) 6.4장
 - v0.5.0 (병행): 음원 분리 도구 `tools/StemSplitter.ipynb` · Colab 무료 GPU · 기타 뺀 반주·현악·피아노 등 트랙 → Practice Tool 연습 곡 (23 문서 1.1)

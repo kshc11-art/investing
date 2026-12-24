@@ -4669,6 +4669,11 @@ class SafariLike:
         return c
 
     def close(self):
+        for c in list(self.contexts):  # each has a browser of its own
+            try:
+                c.close()
+            except Exception:
+                pass
         self.b.close()
         shutil.rmtree(self.root, ignore_errors=True)
 
@@ -29758,6 +29763,17 @@ def w51_offline(browser, kw):
     def line(p):
         return ev(p, "() => { const e = [...document.querySelectorAll('#view > p')].filter(x => /^매뉴얼 v/.test(x.textContent))[0]; return e ? e.textContent : null; }")
 
+    def holds(p, js, *a):
+        """js (a read of a kept file) is true: read once the answers are in and stored, since WebKit loses a file, or stops, when
+        the page reads what the worker is writing"""
+        for _ in range(4):
+            quiet(s, 500)
+            p.wait_for_timeout(1200)
+            v = ev(p, js, *a)
+            if v is True:
+                break
+        return v
+
     def said(p, want):
         """the last line of 홈 is want: the words behind the version come a moment after the page (a message to the worker and back)"""
         return till(lambda: line(p) == want, 1500)
@@ -29919,11 +29935,9 @@ def w51_offline(browser, kw):
     ok(min(gone) <= 0.5, "W51 offline 3 the same line: ?go=remote is at the unit after %r s (0.5)" % gone)
     s.bps = 0
     # a newer page that has just been kept behind another opening: no 4 s wait for it (새로 고침 right after 새 버전 받음)
+    s.ver, s.stall = "9.9.15", 4.4
     p = opened(c, s)[0]
-    s.ver, s.stall = "9.9.15", 0.6  # the kept page is shown first (WebKit asks a server this near before it has looked)
-    opened(c, s, "web/index.html?go=remote", "commit")[0].close()
-    till(lambda: ev(p, "async () => { const r = await caches.match(new URL(location.pathname, location.href).href); return /매뉴얼 v9[.]9[.]15<.title>/.test(await r.text()); }") is True)
-    p.wait_for_timeout(300)
+    till(lambda: line(p) == base(V0) + NEW, 4000)
     s.stall = 7
     t = time.time()
     p.reload()
@@ -29939,7 +29953,7 @@ def w51_offline(browser, kw):
     p, d, st = opened(c, s)
     ok(3.8 <= d <= 6.5 and said(p, base(V0) + KEPT), "W51 offline 8 no answer in 4 s: the kept page after %.1f s (%r)" % (d, line(p)))
     ev(p, "() => { window.__same = 1; location.hash = '#tone'; }")
-    till(lambda: ev(p, "async () => { const r = await caches.match(new URL(location.pathname, location.href).href); return /매뉴얼 v9[.]9[.]2<.title>/.test(await r.text()); }") is True, 9000)
+    till(lambda: line(p) == base(V0) + NEW, 9000)
     p.wait_for_timeout(500)
     ev(p, "() => { location.hash = '#home'; }")
     p.wait_for_timeout(150)
@@ -30015,7 +30029,7 @@ def w51_offline(browser, kw):
     quiet(s)
     s.swap = {ALPHA: lambda b: b"/* a newer alphaTab */" + b, "sw.js": lambda b: newer(b, b"0123456789ab", b"/* a newer alphaTab */")}
     p = opened(c, s)[0]
-    r = till(lambda: ev(p, "async (u) => { const r = await caches.match(new URL('../' + u, location.href).href); return !!r && (await r.text()).startsWith('/* a newer alphaTab */'); }", ALPHA))
+    r = holds(p, "async (u) => { const r = await caches.match(new URL('../' + u, location.href).href); return !!r && (await r.text()).startsWith('/* a newer alphaTab */'); }", ALPHA)
     ok(r is True, "W51 offline 15 a new alphaTab and its sw.js: kept after one opening (%r)" % r)
     ok(line(p) == base(V0), "W51 offline 15 nothing said of it (%r)" % line(p))
     p.close()
@@ -30104,12 +30118,54 @@ def w51_offline(browser, kw):
     s.ver = "9.9.1"
     p = opened(c, s)[0]
     ok(line(p) == base("9.9.1"), "W51 offline 19 a release within the 10 minutes is there at the next opening (%r)" % line(p))
-    till(lambda: "9.9.1" in str(ev(p, "async () => { const r = await caches.match('/investing/web/index.html'); return r ? (await r.text()).slice(0, 4000) : ''; }")))
+    holds(p, "async () => { const r = await caches.match('/investing/web/index.html'); return r ? (await r.text()).slice(0, 4000).includes('9.9.1') : false; }")
     p.close()
     s.down()
     p, d, st = opened(c, s, "")
     ok(st == 200 and said(p, base("9.9.1") + KEPT), "W51 offline 19 no network within the 10 minutes: the kept page, and 홈 says so (%r, %r)" % (st, line(p)))
     p.close()
+
+    # ---- 20 (v0.32.1): a worker stopped while it stores, the old copy gone and the new one not yet in: the page is kept whole all
+    # the same, also when it happens twice in a row
+    s = site()
+    s.swap["sw.js"] = lambda b: (b"var STOP = false, PUT = Cache.prototype.put; self.addEventListener('message', function (e) { if (e.data === 'stop') STOP = true; });\n"
+        b"Cache.prototype.put = function (k, r) { var c = this, u = k.url || k; return STOP && /index[.]html$/.test(u) ? c.delete(u).then(function () { throw new Error('stopped'); }) : PUT.call(c, k, r); };\n") + b
+    c = phone(s)
+    first(c, s).close()
+    p = opened(c, s)[0]
+    ev(p, "() => navigator.serviceWorker.controller.postMessage('stop')")
+    for v in ("9.9.4", "9.9.5"):
+        s.ver = v
+        opened(c, s)[0].close()
+        quiet(s, 700)
+    s.down()
+    q, d, st = opened(c, s)
+    ok(st == 200 and said(q, base("9.9.4") + KEPT), "W51 offline 20 the worker stopped while it stored, twice: a whole page opens without the network (%r, %r)" % (st, line(q)))
+    q.close()
+    p.close()
+    # tabs opened in quick succession while a new version is stored: Safari's engine loses a file that is read or written while it
+    # is being written (v0.32.0: in half of the tries nothing opened without the network afterwards)
+    s = site()
+    c = phone(s)
+    first(c, s).close()
+    g, got = opened(c, s)[0], []
+    for i in range(6):
+        s.ver = "9.9.%d" % (30 + i)
+        L = [c.new_page() for _ in range(3)]
+        for q in L:
+            try:
+                got.append(q.goto(s.base + "web/index.html#home", wait_until="commit", timeout=8000).status)
+            except Exception as e:
+                got.append(str(e).split("\n")[0][:60])
+        g.wait_for_timeout(400)
+        for q in L:
+            q.close()
+    g.wait_for_timeout(800)
+    s.down()
+    p, d, st = opened(c, s)
+    ok(got == [200] * 18 and st == 200 and said(p, base("9.9.35") + KEPT), "W51 offline 20 three tabs in quick succession, six versions: every tab opens, and the last version without the network (%r, %r, %r)" % ([x for x in got if x != 200], st, line(p)))
+    p.close()
+    g.close()
 
     # ---- 12: the Claude app and a frame
     s = site()

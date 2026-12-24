@@ -12,9 +12,9 @@
 
 | 대상 | 상태 | 내용 |
 |---|---|---|
-| Safari 엔진 (WebKit 27.2) | 화면 자동 시험 (묶음 125개 모두) 0 failed · 아이폰 실기 아님 | v0.19.0 뒤로 처음 돌림 · 작업 공간과 GitHub에서 같은 결과 · 홈 화면 아이콘, 7일 뒤 저장본, Userscripts는 미확인 (H-16 · H-20) |
-| 인터넷 없이 열기 | 화면 자동 시험 (W51 offline 58, Chromium · WebKit) · HARDWARE TEST REQUIRED (H-20) | 받다가 끊긴 화면과 짧은 악보 파일은 저장하지 않음 |
-| 자동 시험 | 119/119 PASS | Chromium 8320개 확인 0 failed · WebKit 같은 묶음 0 failed (수는 tests/results/latest.txt) |
+| Safari 엔진 (WebKit 27.2) | 화면 자동 시험 (묶음 125개 모두) 0 failed · 아이폰 실기 아님 | v0.19.0 뒤로 처음 돌림 · GitHub은 PR마다 돌림 (결과는 그 PR에) · 홈 화면 아이콘, 7일 뒤 저장본, Userscripts는 미확인 (H-16 · H-20) |
+| 인터넷 없이 열기 | 화면 자동 시험 (W51 offline 60, Chromium · WebKit) · HARDWARE TEST REQUIRED (H-20) | 받다가 끊긴 화면은 저장하지 않음 · 탭 셋을 연달아 여섯 번 열어도, 저장하다 멈춰도 저장된 화면이 남음 |
+| 자동 시험 | 119/119 PASS | Chromium 8322개 확인 0 failed · WebKit 같은 묶음 0 failed (수는 tests/results/latest.txt) |
 
 ### v0.32.0 검증 상태 요약 (이전)
 
