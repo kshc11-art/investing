@@ -20,10 +20,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - name: Playwright, WebKit
+      - name: 도구 (Playwright WebKit · markdown-it-py)
         run: |
           python3 -m venv "$RUNNER_TEMP/v"
-          "$RUNNER_TEMP/v/bin/pip" install -q playwright==1.65.2
+          "$RUNNER_TEMP/v/bin/pip" install -q playwright==1.65.2 markdown-it-py==4.3.0
           "$RUNNER_TEMP/v/bin/playwright" install --with-deps webkit > "$RUNNER_TEMP/deps.txt" 2>&1 || { tail -n 40 "$RUNNER_TEMP/deps.txt"; exit 1; }
       - name: 빌드 · 문서 · 자료
         run: '"$RUNNER_TEMP/v/bin/python" tests/run_tests.py --skip-web'
