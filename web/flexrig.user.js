@@ -2,7 +2,7 @@
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
 // @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; edits only on a TST- copy; scene recall and rig loading on any rig)
-// @version     0.32.0
+// @version     0.32.1
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
 // @run-at      document-end
@@ -19,7 +19,7 @@
    on the next open and never sent by itself (holdBack). */
 (function () {
   'use strict';
-  var RV = '0.32.0';
+  var RV = '0.32.1';
   var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","PostGain":"블록 출력 이득","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","PreGain":"블록 입력 이득","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","SltEQOn":"블록 EQ 켜기","SltMix":"Block Mix: 블록 안 원음·처리음 비율","SltPhase":"위상 뒤집기","SltPhaseR":"R쪽 위상 뒤집기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
   var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
   if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
@@ -2377,7 +2377,7 @@
   // (data-bs: a Scene's number): that Scene, the block of the sheet; the same write as a cell of the table
   ACT.sm = function (t) {
     var r = t.closest('[data-ss]'), b = t.closest('[data-bs]'), s = r ? S.slots[+r.getAttribute('data-ss') - 1] : b ? bsBlk() : null;
-    bsF = b && root.activeElement === t ? '[data-bs="' + b.getAttribute('data-bs') + '"] [data-v="' + t.getAttribute('data-v') + '"]' : '';
+    bsF = b && root.activeElement === t ? bsSel(t) : '';
     if (s) sceneSet(r ? S.view : +b.getAttribute('data-bs'), s.n, +t.getAttribute('data-v'), s.n + ' ' + s.name + ' ' + t.textContent);
   };
   ACT.ab = function (t) { sceneSet(S.view, 0, +t.getAttribute('data-v'), '앰프 ' + t.textContent); };
@@ -3063,9 +3063,15 @@
   // the rows of the open block sheet as the FootSwitch was read last (the end of every drawGrid). bsF: the choice that had
   // the focus when it was pressed (a write turns it off, and an off button loses the focus): it gets it back once drawn
   var bsF = '';
+  function bsSel(t) {
+    var r = t.closest('[data-bs]'), v = t.getAttribute('data-v');
+    return r ? '[data-bs="' + r.getAttribute('data-bs') + '"] [data-v="' + v + '"]' : '[data-a="' + t.getAttribute('data-a') + '"]' + (v ? '[data-v="' + v + '"]' : '');
+  }
   function bsDraw() {
     var b = S.sheet === 'block' && el.pn && el.pn.querySelector ? el.pn.querySelector('#frr-bsc') : null, s = b && bsBlk(), a = root && root.activeElement;
     if (!s) return;
+    // v0.32.1: a read of the screen draws the rows again with the focus still on one of them (a slow machine: right after the write)
+    if (a && b.contains(a)) { bsF = bsSel(a); a = null; }
     b.innerHTML = bsHtml(s, sceneLine(s));
     if (S.busy || !bsF) return;
     if (!a || a === el.sh) fGo(b.querySelector(bsF));

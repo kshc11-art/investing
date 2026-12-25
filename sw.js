@@ -2,18 +2,43 @@
    No page logic and no version in here: this file changes when an alphaTab file does (VENDOR), not with a release of the page. */
 var VENDOR = '31ab3568dd3b', CACHE = 'flexrig-1', LIMIT = 4000, SHORT = 1000, AFTER = 10000;
 var KEEP = ['./', 'web/index.html', 'web/vendor/alphatab/alphaTab.min.js', 'web/vendor/alphatab/Bravura.woff2'];
+var BYTES = [0, 0, 1208042, 313348]; // how long each of them is, 0: a page (its end tag says it is whole)
 var URLS = KEEP.map(function (k) { return new URL(k, self.location.href).href; });
 var MARK = new URL('flexrig-vendor', self.location.href).href; // only in the cache: the VENDOR of the two alphaTab files in it
+var NEXT = '?next'; // a new copy waits here while it takes the place of the old one
 var FROM = {}; // pages shown from the kept copy, by client id: 1, then 2 when a newer copy is kept since
 var slow = 0; // when an answer last ran into LIMIT, or a newer page was kept: for AFTER from then the wait is SHORT
-var mending = null;
+var mending = null, line = Promise.resolve();
 
-function kept(u) { return caches.open(CACHE).then(function (c) { return c.match(u); }).catch(function () {}); }
-// an answer that is a page must have our title: the login page of a Wi-Fi is shown but never takes the place of one of the four
-function ours(r) { return /html/.test(r.headers.get('content-type')) ? r.clone().text().then(function (t) { return /<title>Flex Rig/.test(t); }) : Promise.resolve(true); }
-// true once the whole answer is stored; one that breaks on the way, or a refused write, leaves the old copy as it is
+// one thing at a time with the kept files: Safari loses one that is read or written while it is being written
+function turn(f) { var p = line.then(function () { return caches.open(CACHE); }).then(f); line = p.catch(function () {}); return p; }
+function kept(u) { return turn(function (c) { return c.match(u).then(function (o) { return o || c.match(u + NEXT); }); }).catch(function () {}); }
+// only ours and only whole: a page has our title (not the login page of a Wi-Fi) and its last tag, an alphaTab file its length.
+// Safari takes a download that broke off for a finished one, so half a page would take the place of the kept one
+function ours(u, r) {
+  var n = BYTES[URLS.indexOf(u)];
+  if (n === undefined) return Promise.resolve(true);
+  return n ? r.clone().blob().then(function (b) { return b.size === n; })
+    : r.clone().text().then(function (t) { return /<title>Flex Rig/.test(t) && /<\/html>\s*$/.test(t); });
+}
+function same(a, b) { return Promise.all([a.text(), b.text()]).then(function (t) { return t[0] === t[1]; }); }
+// true once the whole answer is stored and read back; one that breaks on the way, or a refused write, leaves the old copy as it is. A
+// worker can be stopped at any moment, with the old copy gone and the new one not yet in: so the new one is stored next to it first,
+// and written over it after that. The same file again is not written at all
 function keep(u, r) {
-  return ours(r).then(function (y) { return y && caches.open(CACHE).then(function (c) { return c.put(u, r); }).then(function () { return true; }); }).catch(function () { return false; });
+  return ours(u, r).then(function (y) {
+    return y && turn(function (c) {
+      return c.match(u).then(function (o) {
+        // Safari says yes to a put over a file it has lost, and stores nothing until that file is deleted
+        if (!o) return c.delete(u);
+        return same(o, r.clone()).then(function (z) { return z ? 'same' : c.put(u + NEXT, r.clone()); });
+      }).then(function (z) {
+        return z === 'same' || c.put(u, r).then(function () { return c.match(u); }).then(function (o) {
+          return !!o && c.delete(u + NEXT).then(function () { return true; });
+        });
+      });
+    });
+  }).catch(function () { return false; });
 }
 // past the browser's own cache, which may hold an old file for 10 minutes: 'reload' whole, 'no-cache' only when it has changed
 function load(u, how) { return fetch(u, { cache: how }).then(function (r) { return r.ok && !r.redirected && keep(u, r); }).catch(function () {}); }

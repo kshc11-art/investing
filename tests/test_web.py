@@ -171,7 +171,9 @@ def rigs():
 
 
 def go(page, h):
-    page.evaluate("h => { location.hash = h; }", h)
+    # v0.32.1: until the page has heard of it (a busy WebKit took more than 60 ms, and the next go was all it saw)
+    page.evaluate("""h => new Promise(d => { const was = location.href; addEventListener('hashchange', () => setTimeout(d), { once: true }); setTimeout(d, 1000);
+        location.hash = h; if (location.href === was) d(); })""", h)
     page.wait_for_timeout(60)
 
 
@@ -1410,6 +1412,7 @@ def w15(browser, kw, R):
     ok("준비" in page.inner_text("[data-tp=play]") and page.inner_text("#tppos").startswith(("♩", "1/")),
        "W15 one bar of count-in before the tab moves: %r" % page.inner_text("[data-tp=play]"))
     page.wait_for_timeout(3700)
+    rem_until(page, lambda: page.inner_text("#tppos").startswith("2/8마디"), 60)  # the sound's own clock starts late on a busy machine
     pos = page.inner_text("#tppos")
     ok(pos.startswith("2/8마디"), "W15 playing moves to bar 2 after the 2 s count-in + 2.5 s at 120 BPM: %r" % pos)
     ok("멈춤" in page.inner_text("[data-tp=play]"), "W15 play button turns into pause")
@@ -3030,6 +3033,7 @@ def w24(browser, kw):
     page.reload()
     go(page, "#learn--fx--lab")
     page.wait_for_timeout(1200)
+    rem_until(page, lambda: "읽는 중" not in page.inner_text("#tlmsg"), 100)
     ok(page.get_attribute("[data-tl=src][data-a=riff]", "aria-pressed") == "true" and "broken.wav" in page.inner_text("#tlmsg"), "W24 broken saved file: back to a phrase, said why (%r)" % page.inner_text("#tlmsg"))
     ok(not errs, "W24 page errors: %s" % errs[:3])
     ctx.close()
@@ -4656,11 +4660,22 @@ class SafariLike:
     on an iPhone; the refused-storage case is checked on purpose in W34."""
     def __init__(self, p, browser, root):
         self.p, self.b, self.root, self.version = p, browser, root, browser.version
+        self.contexts = []  # as a browser's own list (main closes what a test left open)
 
     def new_context(self, **k):
-        return self.p.webkit.launch_persistent_context(tempfile.mkdtemp(dir=self.root), **k)
+        if k.get("permissions"):  # WebKit has no permission of that name and needs none to write
+            k["permissions"] = [x for x in k["permissions"] if x != "clipboard-write"]
+        c = self.p.webkit.launch_persistent_context(tempfile.mkdtemp(dir=self.root), **k)
+        self.contexts.append(c)
+        c.on("close", lambda *a: self.contexts.remove(c) if c in self.contexts else None)
+        return c
 
     def close(self):
+        for c in list(self.contexts):  # each has a browser of its own
+            try:
+                c.close()
+            except Exception:
+                pass
         self.b.close()
         shutil.rmtree(self.root, ignore_errors=True)
 
@@ -6783,8 +6798,10 @@ def w36(browser, kw):
     open_slot(6)
     ok("1.1 s" in row("Time"), "W36 AIR Reverb Time (reverb curve, 0.3) reads 1.1 s: %r" % row("Time"))
     open_slot(2)
-    ok(page.locator("#frr [data-k='Type'] select").input_value() == "1" and "Brit 800" in row("Type") and "Jimmy OD" in row("Type"),
-       "W36 Amp Type is a list of model names with the device's choice selected")
+    # the options themselves: WebKit leaves them out of innerText
+    opts = page.locator("#frr [data-k='Type'] select option").all_text_contents()
+    ok(page.locator("#frr [data-k='Type'] select").input_value() == "1" and "Brit 800" in " ".join(opts) and "Jimmy OD" in " ".join(opts),
+       "W36 Amp Type is a list of model names with the device's choice selected (%r)" % opts[:3])
     ok("꺼짐" in row("Bright") and "30" in row("GainA"), "W36 Amp Bright reads as off, GainA as 30: %r %r" % (row("Bright"), row("GainA")))
     ok(page.locator("#frr [data-k='PresetName']").count() == 0, "W36 the block's preset name is not a value row")
     open_slot(1)
@@ -12167,7 +12184,7 @@ def w50_small(browser, kw):
         if size[0] == 390:
             page.locator("#frr [data-slot='8']").first.click()
             page.wait_for_selector("#frr-pn .bh", timeout=5000)
-            ok("곡 Rig는 읽기만 · 바꾸려면 복사본에서" in page.locator("#frr-pn").inner_text(), "W50 small c) GUARD the block sheet over the header still says why its values are off")
+            ok(rem_until(page, lambda: "곡 Rig는 읽기만 · 바꾸려면 복사본에서" in page.locator("#frr-pn").inner_text(), 60), "W50 small c) GUARD the block sheet over the header still says why its values are off")
         ctx.close()
 
     def why(name, rig, change, words, act=None):
@@ -14117,10 +14134,9 @@ def w51_join(browser, kw):
     rem_until(page, lambda: any("=" in x for x in allq()))
     rtab(page, "play", None)
     page.wait_for_timeout(60)
-    n0 = len(allq())
-    there = page.locator("#frr .acts [data-a='halt']").count() == 1
-    if there:
-        page.locator("#frr .acts [data-a='halt']").click()
+    # the requests counted and the press in one step: a key could go out between two
+    n0 = page.evaluate("() => { const b = %s.querySelector(\"#frr .acts [data-a='halt']\"), n = window.__h.all.length; if (b) b.click(); return b ? n : -1; }" % SH)
+    there = n0 >= 0
     line = w51_done(page, st)
     l = allq()
     ok(there and "멈춤 누름" in line and pairs(l) == 0 and not [x for x in l[n0:] if "=" in x], "W51 join a) 멈춤 on 연주 ends the 복사, no tick from its first request to its last, no write after the press (%r, %r)" % (line[:120], l))
@@ -23143,6 +23159,15 @@ def w49_edit(browser, kw):
     s = look(page)
     ok(done and rem_short(st["log"][n0:]) == CELL("Scene2_10_Mode", 1), "W49 edit a) A2 켬 on the block: the requests of a table cell, one key (%r)" % rem_short(st["log"][n0:]))
     ok(seg_of(s, 2) == "켬" and seg_of(s, 1) == "그대로" and s["focus"] == ["sm", "1"], "W49 edit a) the row shows 켬 as read back, the focus stays on it (%r, %r)" % (seg_of(s, 2), s["focus"]))
+    # v0.32.1: the browser takes the focus from a button turned off only when it draws next; an answer before that (a slow machine)
+    # drew the rows with the focus still on the old one, and it was gone. Here the button is never turned off, so it keeps it
+    page.evaluate("""() => { const P = HTMLButtonElement.prototype, d = window.__dis = Object.getOwnPropertyDescriptor(P, 'disabled');
+      Object.defineProperty(P, 'disabled', { configurable: true, get: d.get, set: function (v) { if (!v) d.set.call(this, v); } }); }""")
+    press(page, "[data-bs='2'] [data-v='1']")
+    rem_quiet(page, st)
+    f = look(page)["focus"]
+    page.evaluate("() => Object.defineProperty(HTMLButtonElement.prototype, 'disabled', window.__dis)")
+    ok(f == ["sm", "1"], "W49 edit a) an answer before the browser took the focus away: it stays on the choice (%r)" % (f,))
     ok(last(page).startswith("방금 A2 DRIVE: 11 BBD Delay 켬 · ") and "들림" not in last(page) and s["again"] == [],
        "W49 edit a) another Scene than the one now: the plain line, no button to call it (%r, %r)" % (last(page), s["again"]))
     texts.append(page.locator("#frr-pn").inner_text())
@@ -28768,6 +28793,7 @@ def w49_first(browser, kw):
     c1 = cue()
     row = p.evaluate("() => { const a = document.querySelector('#view ul.list a[href=\"#learn--tut--F01\"] .badge'); return a ? [a.textContent.trim(), a.classList.contains('b-warn')] : null; }")
     ok(c1 == "다음 단계 F02" and row == ["해당 없음", False], "W49 2) 다음 단계 goes on to F02, the list says 해당 없음, not as a warning (%r, %r)" % (c1, row))
+    p.wait_for_timeout(500)  # Chromium hands a file page's storage to the next one a moment after the write (a busy machine lost it)
     p.reload()
     p.wait_for_timeout(300)
     ok(cue() == "다음 단계 F02", "W49 2) the same after a reload (%r)" % cue())
@@ -29600,7 +29626,7 @@ def w50_store(browser, kw):
 class W51Site:
     """v0.32.0: the tree under /investing/ on a port of its own, as GitHub Pages gives it. ver: the version the page says;
     etag; keep: the Cache-Control header; stall: seconds before the headers of all but sw.js; bps: speed of web/index.html; answer: {path: a status, 'drop' (no
-    answer) or 'cut' (half the body)}; swap: {path: a function of the bytes}; log: every path asked for"""
+    answer), 'cut' (half the body, then the line is gone) or 'half' (the half as if it were all)}; swap: {path: a function of the bytes}; log: every path asked for"""
 
     def __init__(self):
         import http.server
@@ -29641,6 +29667,8 @@ class W51Site:
                     body = t.encode("utf-8")
                 if rel in site.swap:
                     body = site.swap[rel](body)
+                if do == "half":
+                    body = body[:len(body) // 2]
                 self.send_response(200)
                 kind = KIND.get(".html" if body.startswith(b"<!doctype") else os.path.splitext(rel)[1], "application/octet-stream")
                 for k, v in (("Content-Type", kind), ("Content-Length", str(len(body))),
@@ -29747,6 +29775,21 @@ def w51_offline(browser, kw):
     def line(p):
         return ev(p, "() => { const e = [...document.querySelectorAll('#view > p')].filter(x => /^매뉴얼 v/.test(x.textContent))[0]; return e ? e.textContent : null; }")
 
+    def holds(p, js, *a):
+        """js (a read of a kept file) is true: read once the answers are in and stored, since WebKit loses a file, or stops, when
+        the page reads what the worker is writing"""
+        for _ in range(4):
+            quiet(s, 500)
+            p.wait_for_timeout(1200)
+            v = ev(p, js, *a)
+            if v is True:
+                break
+        return v
+
+    def said(p, want):
+        """the last line of 홈 is want: the words behind the version come a moment after the page (a message to the worker and back)"""
+        return till(lambda: line(p) == want, 1500)
+
     def keys(p):  # the kept files; the worker's own note of which alphaTab they are (flexrig-vendor) is left out
         r = ev(p, "async () => { let o = []; for (const k of await caches.keys()) o = o.concat((await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname.replace('/investing/', ''))); return o; }")
         return [r] if isinstance(r, str) else sorted(k for k in r if k != "flexrig-vendor")
@@ -29850,7 +29893,7 @@ def w51_offline(browser, kw):
     p.close()
     s.down()
     p, d, st = opened(c, s)
-    ok(st == 200 and p.title() == "Flex Rig 매뉴얼 v" + V0 and line(p) == base(V0) + KEPT, "W51 offline 1 no server: the page opens and says so (%r, %r)" % (st, line(p)))
+    ok(st == 200 and p.title() == "Flex Rig 매뉴얼 v" + V0 and said(p, base(V0) + KEPT), "W51 offline 1 no server: the page opens and says so (%r, %r)" % (st, line(p)))
     ok(p.locator("[data-offnew]").count() == 0, "W51 offline 1 no 새로 고침 without a newer page")
     r = ev(p, "async (L) => { const o = []; for (const u of L) { try { const r = await fetch('../' + u); o.push([r.status, (await r.arrayBuffer()).byteLength]); } catch (e) { o.push(String(e)); } } return o; }", KEEP[2:])
     ok(r == [[200, os.path.getsize(os.path.join(ROOT, *u.split("/")))] for u in KEEP[2:]], "W51 offline 4 both alphaTab files, whole (%r)" % r)
@@ -29904,16 +29947,14 @@ def w51_offline(browser, kw):
     ok(min(gone) <= 0.5, "W51 offline 3 the same line: ?go=remote is at the unit after %r s (0.5)" % gone)
     s.bps = 0
     # a newer page that has just been kept behind another opening: no 4 s wait for it (새로 고침 right after 새 버전 받음)
+    s.ver, s.stall = "9.9.15", 4.4
     p = opened(c, s)[0]
-    s.ver = "9.9.15"
-    opened(c, s, "web/index.html?go=remote", "commit")[0].close()
-    till(lambda: ev(p, "async () => { const r = await caches.match(new URL(location.pathname, location.href).href); return /매뉴얼 v9[.]9[.]15<.title>/.test(await r.text()); }") is True)
-    p.wait_for_timeout(300)
+    till(lambda: line(p) == base(V0) + NEW, 4000)
     s.stall = 7
     t = time.time()
     p.reload()
     d = time.time() - t
-    ok(d <= 3 and line(p) == base("9.9.15") + KEPT, "W51 offline 3 a newer page just kept, no answer: shown after %.1f s, not 4 (%r)" % (d, line(p)))
+    ok(d <= 3 and said(p, base("9.9.15") + KEPT), "W51 offline 3 a newer page just kept, no answer: shown after %.1f s, not 4 (%r)" % (d, line(p)))
     p.close()
 
     # ---- 8 and 9: a server that answers after 7 s
@@ -29922,9 +29963,9 @@ def w51_offline(browser, kw):
     first(c, s).close()
     s.stall, s.ver = 7, "9.9.2"
     p, d, st = opened(c, s)
-    ok(3.8 <= d <= 6.5 and line(p) == base(V0) + KEPT, "W51 offline 8 no answer in 4 s: the kept page after %.1f s (%r)" % (d, line(p)))
+    ok(3.8 <= d <= 6.5 and said(p, base(V0) + KEPT), "W51 offline 8 no answer in 4 s: the kept page after %.1f s (%r)" % (d, line(p)))
     ev(p, "() => { window.__same = 1; location.hash = '#tone'; }")
-    till(lambda: ev(p, "async () => { const r = await caches.match(new URL(location.pathname, location.href).href); return /매뉴얼 v9[.]9[.]2<.title>/.test(await r.text()); }") is True, 9000)
+    till(lambda: line(p) == base(V0) + NEW, 9000)
     p.wait_for_timeout(500)
     ev(p, "() => { location.hash = '#home'; }")
     p.wait_for_timeout(150)
@@ -29948,7 +29989,7 @@ def w51_offline(browser, kw):
     s.stall, s.etag = 7, "b"
     p, d, st = opened(c, s)
     p.wait_for_timeout(4500)
-    ok(line(p) == base("9.9.2") + KEPT and p.locator("[data-offnew]").count() == 0, "W51 offline 9 the same page with another ETag: no newer page said (%r)" % line(p))
+    ok(said(p, base("9.9.2") + KEPT) and p.locator("[data-offnew]").count() == 0, "W51 offline 9 the same page with another ETag: no newer page said (%r)" % line(p))
     p.close()
     s.stall = 0
 
@@ -29956,18 +29997,33 @@ def w51_offline(browser, kw):
     for code in (503, 429):
         s.answer["web/index.html"] = code
         p, d, st = opened(c, s)
-        ok(st == 200 and line(p) == base("9.9.2") + KEPT, "W51 offline 10 %d: the kept page (%r, %r)" % (code, st, line(p)))
+        ok(st == 200 and said(p, base("9.9.2") + KEPT), "W51 offline 10 %d: the kept page (%r, %r)" % (code, st, line(p)))
         p.close()
     s.answer["web/index.html"] = 404
     p, d, st = opened(c, s)
     ok(st == 404 and line(p) is None, "W51 offline 10 404: the server's own page (%r)" % st)
     p.close()
-    s.answer["web/index.html"], s.ver = "cut", "9.9.3"
-    opened(c, s)[0].close()
+    # v0.32.1: Safari's engine takes a body that ends too soon for the whole one ("cut"), any engine a short one that says it
+    # is whole ("half"): neither takes the place of the kept page
+    for how in ("cut", "half"):
+        s.answer["web/index.html"], s.ver = how, "9.9.3"
+        opened(c, s)[0].close()
+        quiet(s)
+    s.answer, s.ver = {ALPHA: "half"}, "9.9.2"
+    p = opened(c, s, "web/vendor/alphatab/alphaTab.min.js")[0]
+    quiet(s)
+    p.close()
     s.down()
     p, d, st = opened(c, s)
-    ok(st == 200 and line(p) == base("9.9.2") + KEPT, "W51 offline 10 a download that broke half way leaves the kept page whole (%r, %r)" % (st, line(p)))
+    n = ev(p, "async (u) => (await (await caches.match(new URL('../' + u, location.href).href)).blob()).size", ALPHA)
+    ok(st == 200 and said(p, base("9.9.2") + KEPT), "W51 offline 10 a download that broke half way leaves the kept page whole (%r, %r)" % (st, line(p)))
+    ok(n == os.path.getsize(os.path.join(ROOT, *ALPHA.split("/"))), "W51 offline 10 and the kept alphaTab (%r bytes)" % n)
     p.close()
+
+    def newer(b, h, x):
+        """sw.js as built with another alphaTab file: its hash and its length"""
+        n = os.path.getsize(os.path.join(ROOT, *ALPHA.split("/")))
+        return re.sub(rb"(VENDOR = ')[0-9a-f]{12}'", rb"\g<1>" + h + b"'", b).replace(b"%d" % n, b"%d" % (n + len(x)))
 
     # ---- 14 and 15: a vendor file that did not come, a vendor file that changed
     s = site()
@@ -29983,16 +30039,16 @@ def w51_offline(browser, kw):
     ok(keys(p) == sorted(KEEP), "W51 offline 14 the next visit adds them (%r)" % keys(p))
     p.close()
     quiet(s)
-    s.swap = {ALPHA: lambda b: b"/* a newer alphaTab */" + b, "sw.js": lambda b: re.sub(rb"(VENDOR = ')[0-9a-f]{12}'", rb"\g<1>0123456789ab'", b)}
+    s.swap = {ALPHA: lambda b: b"/* a newer alphaTab */" + b, "sw.js": lambda b: newer(b, b"0123456789ab", b"/* a newer alphaTab */")}
     p = opened(c, s)[0]
-    r = till(lambda: ev(p, "async (u) => { const r = await caches.match(new URL('../' + u, location.href).href); return !!r && (await r.text()).startsWith('/* a newer alphaTab */'); }", ALPHA))
+    r = holds(p, "async (u) => { const r = await caches.match(new URL('../' + u, location.href).href); return !!r && (await r.text()).startsWith('/* a newer alphaTab */'); }", ALPHA)
     ok(r is True, "W51 offline 15 a new alphaTab and its sw.js: kept after one opening (%r)" % r)
     ok(line(p) == base(V0), "W51 offline 15 nothing said of it (%r)" % line(p))
     p.close()
     quiet(s)
     # a new alphaTab whose download breaks while the new worker is installed: made up for at the next opening, past the
     # browser's own copy (10 minutes), and then left alone
-    s.swap = {ALPHA: lambda b: b"/* a third alphaTab */" + b, "sw.js": lambda b: re.sub(rb"(VENDOR = ')[0-9a-f]{12}'", rb"\g<1>fedcba987654'", b)}
+    s.swap = {ALPHA: lambda b: b"/* a third alphaTab */" + b, "sw.js": lambda b: newer(b, b"fedcba987654", b"/* a third alphaTab */")}
     s.answer = {ALPHA: "drop"}
     third = "async (u) => (await (await caches.match(new URL('../' + u, location.href).href)).text()).startsWith('/* a third alphaTab */')"
     s.log.clear()
@@ -30044,7 +30100,7 @@ def w51_offline(browser, kw):
     quiet(s)
     s.down()
     p, d, st = opened(c, s)
-    ok(st == 200 and line(p) == base("9.9.0") + KEPT, "W51 offline 17 a page without the stamp but with our title is kept (%r)" % line(p))
+    ok(st == 200 and said(p, base("9.9.0") + KEPT), "W51 offline 17 a page without the stamp but with our title is kept (%r)" % line(p))
     p.close()
 
     # ---- 18: a line that stays stalled: 4 s once, not at every step
@@ -30060,7 +30116,7 @@ def w51_offline(browser, kw):
     t = time.time()
     p.reload()
     d = time.time() - t
-    ok(d <= 3 and line(p) == base(V0) + KEPT, "W51 offline 18 opened again a moment later: the kept page after %.1f s (%r)" % (d, line(p)))
+    ok(d <= 3 and said(p, base(V0) + KEPT), "W51 offline 18 opened again a moment later: the kept page after %.1f s (%r)" % (d, line(p)))
     s.stall = 0
     p.reload()
     ok(line(p) == base(V0), "W51 offline 18 the line is back a moment later: the server's page (%r)" % line(p))
@@ -30074,12 +30130,74 @@ def w51_offline(browser, kw):
     s.ver = "9.9.1"
     p = opened(c, s)[0]
     ok(line(p) == base("9.9.1"), "W51 offline 19 a release within the 10 minutes is there at the next opening (%r)" % line(p))
-    till(lambda: "9.9.1" in str(ev(p, "async () => { const r = await caches.match('/investing/web/index.html'); return r ? (await r.text()).slice(0, 4000) : ''; }")))
+    holds(p, "async () => { const r = await caches.match('/investing/web/index.html'); return r ? (await r.text()).slice(0, 4000).includes('9.9.1') : false; }")
     p.close()
     s.down()
     p, d, st = opened(c, s, "")
-    ok(st == 200 and line(p) == base("9.9.1") + KEPT, "W51 offline 19 no network within the 10 minutes: the kept page, and 홈 says so (%r, %r)" % (st, line(p)))
+    ok(st == 200 and said(p, base("9.9.1") + KEPT), "W51 offline 19 no network within the 10 minutes: the kept page, and 홈 says so (%r, %r)" % (st, line(p)))
     p.close()
+
+    # ---- 20 (v0.32.1): a worker stopped while it stores, the old copy gone and the new one not yet in: the page is kept whole all
+    # the same, also when it happens twice in a row
+    s = site()
+    s.swap["sw.js"] = lambda b: (b"var STOP = false, PUT = Cache.prototype.put; self.addEventListener('message', function (e) { if (e.data === 'stop') STOP = true; });\n"
+        b"Cache.prototype.put = function (k, r) { var c = this, u = k.url || k; return STOP && /index[.]html$/.test(u) ? c.delete(u).then(function () { throw new Error('stopped'); }) : PUT.call(c, k, r); };\n") + b
+    c = phone(s)
+    first(c, s).close()
+    p = opened(c, s)[0]
+    ev(p, "() => navigator.serviceWorker.controller.postMessage('stop')")
+    for v in ("9.9.4", "9.9.5"):
+        s.ver = v
+        opened(c, s)[0].close()
+        quiet(s, 700)
+    s.down()
+    q, d, st = opened(c, s)
+    ok(st == 200 and said(q, base("9.9.4") + KEPT), "W51 offline 20 the worker stopped while it stored, twice: a whole page opens without the network (%r, %r)" % (st, line(q)))
+    q.close()
+    p.close()
+    # a phone that has lost the page already (v0.32.0): Safari's engine then answers a put with yes and stores nothing until the
+    # entry is deleted. The next opening with the network makes up for it
+    s = site()
+    s.swap["sw.js"] = lambda b: (b"var LOST = false, PUT = Cache.prototype.put, DEL = Cache.prototype.delete, U = /web[/]index[.]html$/;\n"
+        b"self.addEventListener('message', function (e) { if (e.data === 'lose') caches.open('flexrig-1').then(function (c) { return DEL.call(c, new URL('web/index.html', self.location.href).href); }).then(function () { LOST = true; }); });\n"
+        b"Cache.prototype.put = function (k, r) { return LOST && U.test(k.url || k) ? Promise.resolve() : PUT.call(this, k, r); };\n"
+        b"Cache.prototype.delete = function (k) { if (LOST && U.test(k.url || k)) { LOST = false; return Promise.resolve(true); } return DEL.call(this, k); };\n") + b
+    c = phone(s)
+    first(c, s).close()
+    p = opened(c, s)[0]
+    ev(p, "() => navigator.serviceWorker.controller.postMessage('lose')")
+    p.wait_for_timeout(500)
+    s.ver = "9.9.6"
+    opened(c, s)[0].close()
+    quiet(s, 700)
+    s.down()
+    q, d, st = opened(c, s)
+    ok(st == 200 and said(q, base("9.9.6") + KEPT), "W51 offline 20 a page lost before is kept again after one opening with the network (%r, %r)" % (st, line(q)))
+    q.close()
+    p.close()
+    # tabs opened in quick succession while a new version is stored: Safari's engine loses a file that is read or written while it
+    # is being written (v0.32.0: in half of the tries nothing opened without the network afterwards)
+    s = site()
+    c = phone(s)
+    first(c, s).close()
+    g, got = opened(c, s)[0], []
+    for i in range(6):
+        s.ver = "9.9.%d" % (30 + i)
+        L = [c.new_page() for _ in range(3)]
+        for q in L:
+            try:
+                got.append(q.goto(s.base + "web/index.html#home", wait_until="commit", timeout=8000).status)
+            except Exception as e:
+                got.append(str(e).split("\n")[0][:60])
+        g.wait_for_timeout(400)
+        for q in L:
+            q.close()
+    g.wait_for_timeout(800)
+    s.down()
+    p, d, st = opened(c, s)
+    ok(got == [200] * 18 and st == 200 and said(p, base("9.9.35") + KEPT), "W51 offline 20 three tabs in quick succession, six versions: every tab opens, and the last version without the network (%r, %r, %r)" % ([x for x in got if x != 200], st, line(p)))
+    p.close()
+    g.close()
 
     # ---- 12: the Claude app and a frame
     s = site()
@@ -30460,6 +30578,9 @@ def main_jobs(jobs):
         eng = e.group(1) if e else eng
         warn = [x for x in o.split("\n") if "Task was destroyed" in x]
         heads += ["worker %d: %s" % (i + 1, x) for x in warn]
+    for e in eng.split(", "):  # each engine's own count
+        c = [int(x) for o in outs for x in re.findall(r"^  %s: (\d+) assertions" % re.escape(e), o, re.M)]
+        heads.append("  %s: %d assertions" % (e, sum(c)))
     print("\n".join(heads))
     print("\nengines: %s" % eng)
     print("\n%d assertions, %d failed" % (n, max(m, len(fails))))
