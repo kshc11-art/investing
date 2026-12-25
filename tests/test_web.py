@@ -12182,7 +12182,7 @@ def w50_small(browser, kw):
         if size[0] == 390:
             page.locator("#frr [data-slot='8']").first.click()
             page.wait_for_selector("#frr-pn .bh", timeout=5000)
-            ok("곡 Rig는 읽기만 · 바꾸려면 복사본에서" in page.locator("#frr-pn").inner_text(), "W50 small c) GUARD the block sheet over the header still says why its values are off")
+            ok(rem_until(page, lambda: "곡 Rig는 읽기만 · 바꾸려면 복사본에서" in page.locator("#frr-pn").inner_text(), 60), "W50 small c) GUARD the block sheet over the header still says why its values are off")
         ctx.close()
 
     def why(name, rig, change, words, act=None):
@@ -23157,6 +23157,15 @@ def w49_edit(browser, kw):
     s = look(page)
     ok(done and rem_short(st["log"][n0:]) == CELL("Scene2_10_Mode", 1), "W49 edit a) A2 켬 on the block: the requests of a table cell, one key (%r)" % rem_short(st["log"][n0:]))
     ok(seg_of(s, 2) == "켬" and seg_of(s, 1) == "그대로" and s["focus"] == ["sm", "1"], "W49 edit a) the row shows 켬 as read back, the focus stays on it (%r, %r)" % (seg_of(s, 2), s["focus"]))
+    # v0.32.1: the browser takes the focus from a button turned off only when it draws next; an answer before that (a slow machine)
+    # drew the rows with the focus still on the old one, and it was gone. Here the button is never turned off, so it keeps it
+    page.evaluate("""() => { const P = HTMLButtonElement.prototype, d = window.__dis = Object.getOwnPropertyDescriptor(P, 'disabled');
+      Object.defineProperty(P, 'disabled', { configurable: true, get: d.get, set: function (v) { if (!v) d.set.call(this, v); } }); }""")
+    press(page, "[data-bs='2'] [data-v='1']")
+    rem_quiet(page, st)
+    f = look(page)["focus"]
+    page.evaluate("() => Object.defineProperty(HTMLButtonElement.prototype, 'disabled', window.__dis)")
+    ok(f == ["sm", "1"], "W49 edit a) an answer before the browser took the focus away: it stays on the choice (%r)" % (f,))
     ok(last(page).startswith("방금 A2 DRIVE: 11 BBD Delay 켬 · ") and "들림" not in last(page) and s["again"] == [],
        "W49 edit a) another Scene than the one now: the plain line, no button to call it (%r, %r)" % (last(page), s["again"]))
     texts.append(page.locator("#frr-pn").inner_text())
@@ -28782,6 +28791,7 @@ def w49_first(browser, kw):
     c1 = cue()
     row = p.evaluate("() => { const a = document.querySelector('#view ul.list a[href=\"#learn--tut--F01\"] .badge'); return a ? [a.textContent.trim(), a.classList.contains('b-warn')] : null; }")
     ok(c1 == "다음 단계 F02" and row == ["해당 없음", False], "W49 2) 다음 단계 goes on to F02, the list says 해당 없음, not as a warning (%r, %r)" % (c1, row))
+    p.wait_for_timeout(500)  # Chromium hands a file page's storage to the next one a moment after the write (a busy machine lost it)
     p.reload()
     p.wait_for_timeout(300)
     ok(cue() == "다음 단계 F02", "W49 2) the same after a reload (%r)" % cue())
@@ -30141,6 +30151,26 @@ def w51_offline(browser, kw):
     s.down()
     q, d, st = opened(c, s)
     ok(st == 200 and said(q, base("9.9.4") + KEPT), "W51 offline 20 the worker stopped while it stored, twice: a whole page opens without the network (%r, %r)" % (st, line(q)))
+    q.close()
+    p.close()
+    # a phone that has lost the page already (v0.32.0): Safari's engine then answers a put with yes and stores nothing until the
+    # entry is deleted. The next opening with the network makes up for it
+    s = site()
+    s.swap["sw.js"] = lambda b: (b"var LOST = false, PUT = Cache.prototype.put, DEL = Cache.prototype.delete, U = /web[/]index[.]html$/;\n"
+        b"self.addEventListener('message', function (e) { if (e.data === 'lose') caches.open('flexrig-1').then(function (c) { return DEL.call(c, new URL('web/index.html', self.location.href).href); }).then(function () { LOST = true; }); });\n"
+        b"Cache.prototype.put = function (k, r) { return LOST && U.test(k.url || k) ? Promise.resolve() : PUT.call(this, k, r); };\n"
+        b"Cache.prototype.delete = function (k) { if (LOST && U.test(k.url || k)) { LOST = false; return Promise.resolve(true); } return DEL.call(this, k); };\n") + b
+    c = phone(s)
+    first(c, s).close()
+    p = opened(c, s)[0]
+    ev(p, "() => navigator.serviceWorker.controller.postMessage('lose')")
+    p.wait_for_timeout(500)
+    s.ver = "9.9.6"
+    opened(c, s)[0].close()
+    quiet(s, 700)
+    s.down()
+    q, d, st = opened(c, s)
+    ok(st == 200 and said(q, base("9.9.6") + KEPT), "W51 offline 20 a page lost before is kept again after one opening with the network (%r, %r)" % (st, line(q)))
     q.close()
     p.close()
     # tabs opened in quick succession while a new version is stored: Safari's engine loses a file that is read or written while it

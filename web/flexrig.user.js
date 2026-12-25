@@ -2377,7 +2377,7 @@
   // (data-bs: a Scene's number): that Scene, the block of the sheet; the same write as a cell of the table
   ACT.sm = function (t) {
     var r = t.closest('[data-ss]'), b = t.closest('[data-bs]'), s = r ? S.slots[+r.getAttribute('data-ss') - 1] : b ? bsBlk() : null;
-    bsF = b && root.activeElement === t ? '[data-bs="' + b.getAttribute('data-bs') + '"] [data-v="' + t.getAttribute('data-v') + '"]' : '';
+    bsF = b && root.activeElement === t ? bsSel(t) : '';
     if (s) sceneSet(r ? S.view : +b.getAttribute('data-bs'), s.n, +t.getAttribute('data-v'), s.n + ' ' + s.name + ' ' + t.textContent);
   };
   ACT.ab = function (t) { sceneSet(S.view, 0, +t.getAttribute('data-v'), '앰프 ' + t.textContent); };
@@ -3063,9 +3063,15 @@
   // the rows of the open block sheet as the FootSwitch was read last (the end of every drawGrid). bsF: the choice that had
   // the focus when it was pressed (a write turns it off, and an off button loses the focus): it gets it back once drawn
   var bsF = '';
+  function bsSel(t) {
+    var r = t.closest('[data-bs]'), v = t.getAttribute('data-v');
+    return r ? '[data-bs="' + r.getAttribute('data-bs') + '"] [data-v="' + v + '"]' : '[data-a="' + t.getAttribute('data-a') + '"]' + (v ? '[data-v="' + v + '"]' : '');
+  }
   function bsDraw() {
     var b = S.sheet === 'block' && el.pn && el.pn.querySelector ? el.pn.querySelector('#frr-bsc') : null, s = b && bsBlk(), a = root && root.activeElement;
     if (!s) return;
+    // v0.32.1: a read of the screen draws the rows again with the focus still on one of them (a slow machine: right after the write)
+    if (a && b.contains(a)) { bsF = bsSel(a); a = null; }
     b.innerHTML = bsHtml(s, sceneLine(s));
     if (S.busy || !bsF) return;
     if (!a || a === el.sh) fGo(b.querySelector(bsF));

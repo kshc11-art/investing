@@ -22,18 +22,22 @@ function ours(u, r) {
     : r.clone().text().then(function (t) { return /<title>Flex Rig/.test(t) && /<\/html>\s*$/.test(t); });
 }
 function same(a, b) { return Promise.all([a.text(), b.text()]).then(function (t) { return t[0] === t[1]; }); }
-// true once the whole answer is stored; one that breaks on the way, or a refused write, leaves the old copy as it is. A worker can be
-// stopped at any moment, with the old copy gone and the new one not yet in: so the new one is stored next to it first, and written
-// over it after that. The same file again is not written at all
+// true once the whole answer is stored and read back; one that breaks on the way, or a refused write, leaves the old copy as it is. A
+// worker can be stopped at any moment, with the old copy gone and the new one not yet in: so the new one is stored next to it first,
+// and written over it after that. The same file again is not written at all
 function keep(u, r) {
   return ours(u, r).then(function (y) {
     return y && turn(function (c) {
       return c.match(u).then(function (o) {
-        return o ? same(o, r.clone()).then(function (z) { return z || c.put(u + NEXT, r.clone()); }) : false;
+        // Safari says yes to a put over a file it has lost, and stores nothing until that file is deleted
+        if (!o) return c.delete(u);
+        return same(o, r.clone()).then(function (z) { return z ? 'same' : c.put(u + NEXT, r.clone()); });
       }).then(function (z) {
-        return z === true || c.put(u, r).then(function () { return c.delete(u + NEXT); });
+        return z === 'same' || c.put(u, r).then(function () { return c.match(u); }).then(function (o) {
+          return !!o && c.delete(u + NEXT).then(function () { return true; });
+        });
       });
-    }).then(function () { return true; });
+    });
   }).catch(function () { return false; });
 }
 // past the browser's own cache, which may hold an old file for 10 minutes: 'reload' whole, 'no-cache' only when it has changed
