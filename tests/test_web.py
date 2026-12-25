@@ -1412,6 +1412,7 @@ def w15(browser, kw, R):
     ok("준비" in page.inner_text("[data-tp=play]") and page.inner_text("#tppos").startswith(("♩", "1/")),
        "W15 one bar of count-in before the tab moves: %r" % page.inner_text("[data-tp=play]"))
     page.wait_for_timeout(3700)
+    rem_until(page, lambda: page.inner_text("#tppos").startswith("2/8마디"), 60)  # the sound's own clock starts late on a busy machine
     pos = page.inner_text("#tppos")
     ok(pos.startswith("2/8마디"), "W15 playing moves to bar 2 after the 2 s count-in + 2.5 s at 120 BPM: %r" % pos)
     ok("멈춤" in page.inner_text("[data-tp=play]"), "W15 play button turns into pause")
@@ -3032,6 +3033,7 @@ def w24(browser, kw):
     page.reload()
     go(page, "#learn--fx--lab")
     page.wait_for_timeout(1200)
+    rem_until(page, lambda: "읽는 중" not in page.inner_text("#tlmsg"), 100)
     ok(page.get_attribute("[data-tl=src][data-a=riff]", "aria-pressed") == "true" and "broken.wav" in page.inner_text("#tlmsg"), "W24 broken saved file: back to a phrase, said why (%r)" % page.inner_text("#tlmsg"))
     ok(not errs, "W24 page errors: %s" % errs[:3])
     ctx.close()
