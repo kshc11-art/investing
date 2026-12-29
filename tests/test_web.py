@@ -28981,9 +28981,9 @@ def w49_first(browser, kw):
     new.append(p.get_attribute("#q", "placeholder"))
     c.close()
 
-    # ---- 4. PRODUCT.md says what the page does today (v0.32.0: it opens without the network after the first time)
+    # ---- 4. PRODUCT.md says what the page does today (v0.32.2: it needs the network to open, OFFLINE = False)
     prod = open(os.path.join(ROOT, "PRODUCT.md"), encoding="utf-8").read()
-    ok("한 번 연 뒤에는 인터넷 없이도 열림 (Safari가 저장본을 지우면 다시 한 번 연결)" in prod and "열어 둔 화면은 오프라인에서도 동작" not in prod, "W49 4) PRODUCT.md: opens without the network after the first time (v0.32.0, sw.js)")
+    ok("여는 데 인터넷 필요 (인터넷 없이 열기는 v0.32.2에서 끔)" in prod and "열어 둔 화면은 오프라인에서도 동작" not in prod, "W49 4) PRODUCT.md: the network is needed to open it (v0.32.2, OFFLINE = False)")
     bad = [x for x in new if BAN.search(x)]
     ok(not bad, "W49 no banned word or em dash in the new words (%r)" % bad)
     ok(not errs, "W49 page errors: %s" % errs[:3])
@@ -29646,6 +29646,8 @@ class W51Site:
                 p = self.path.split("?")[0]
                 rel = p[len("/investing/"):] or "index.html"
                 site.log.append(rel)
+                if rel == "web/":  # as GitHub Pages answers a folder; sw.js leaves this address alone
+                    rel = "web/index.html"
                 if site.stall and rel != "sw.js":
                     time.sleep(site.stall)
                 do = site.answer.get(rel)
@@ -29863,6 +29865,41 @@ def w51_offline(browser, kw):
     p, d, st = opened(c, s)
     ok(st is None, "W51 offline 11 no server: nothing opens, as in v0.31.0 (%r)" % st)
     p.close()
+
+    # v0.32.2 (the user's iPhone, 2026-12-30): a kept worker that never answers holds every page it handles white. The off form
+    # gets it off that phone: web/ (an address the worker leaves alone) opens, takes worker and copies off, then the other two
+    # addresses open; the records stay. RED with the on form in place of the off form: the root stays white
+    s = site()
+    c = phone(s)
+    stuck = form(s, True).replace("self.addEventListener('fetch', function (e) {", "self.addEventListener('fetch', function (e) { if (URLS.indexOf(e.request.url.split(/[?#]/)[0]) >= 0) { e.respondWith(new Promise(function () {})); return; }", 1)
+    s.swap["sw.js"] = lambda b: stuck.encode("utf-8")
+    p = opened(c, s, "web/")[0]
+    till(lambda: ev(p, "() => !!navigator.serviceWorker.controller") is True, 15000)
+    ev(p, "() => localStorage.setItem('flexrig.probe', '1')")
+    p.close()
+
+    def white(path):
+        q = c.new_page()
+        try:
+            q.goto(s.base + path, wait_until="commit", timeout=5000)
+            return False
+        except Exception:
+            return True
+        finally:
+            q.close()
+
+    ok("respondWith(new Promise(function () {}))" in stuck and white(""), "W51 offline 12 a worker that never answers: the manual stays white for 5 s and more")
+    form(s, False)
+    p, d, st = opened(c, s, "web/")
+    till(lambda: regs(p) == 0 and not ev(p, "() => caches.keys()"))
+    r = [st, regs(p), ev(p, "() => caches.keys()")]
+    ok(r == [200, 0, []], "W51 offline 12 web/ opens and takes the worker and its copies off (%r)" % r)
+    p.close()
+    for path in ("", "web/index.html"):
+        p, d, st = opened(c, s, path)
+        r = [st == 200, d < 5, ev(p, "() => localStorage.getItem('flexrig.probe')"), regs(p)]
+        ok(r == [True, True, "1", 0], "W51 offline 12 then '%s' opens at once, the records are there (%r, %.1f s)" % (path, r, d))
+        p.close()
 
     if not built:
         s = site()

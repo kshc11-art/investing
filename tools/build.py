@@ -39,12 +39,14 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.32.1"
-DATE = "2026-12-25"
+VERSION = "0.32.2"
+DATE = "2026-12-30"
 # v0.32.0: the manual opens without the network (sw.js). To turn it off: OFFLINE = False, build, one commit; sw.js is then
 # written in its off form (it deletes its copies and unregisters) and the page does the same. sw.js is never deleted from the
 # repository, also when a release is taken back: a missing sw.js leaves the old worker and its copy on the phones.
-OFFLINE = True
+# v0.32.2: off. On the user's iPhone (2026-12-30) the manual stayed white in Safari's normal tab and opened in a private one: the worker
+# did not answer there. It stays off until a worker that can never hold a page is proven on that phone (21 doc section 2)
+OFFLINE = False
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MINUS = "−"
 

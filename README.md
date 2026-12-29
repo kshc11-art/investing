@@ -1,12 +1,12 @@
-# flexprime-rig-system v0.32.1
+# flexprime-rig-system v0.32.2
 
 Cort MBC-1 + HeadRush Flex Prime + Yamaha THR-II 조합을 위한 음색·Rig 운용 체계
 
-- 상태: **v0.32.1** (완성본 아님, 사용자 실기 확인: 웹이 만든 .rig를 Dropbox로 기기에서 불러옴, 리모컨이 아이폰에서 뜨고 기기를 읽음, 쓰기는 사용자 "잘된다"로 항목별 확인 전) · 변경 내역 26 문서
+- 상태: **v0.32.2** (완성본 아님, 사용자 실기 확인: 웹이 만든 .rig를 Dropbox로 기기에서 불러옴, 리모컨이 아이폰에서 뜨고 기기를 읽음, 쓰기는 사용자 "잘된다"로 항목별 확인 전) · 변경 내역 26 문서
 - **휴대폰 매뉴얼 바로 열기: https://kshc11-art.github.io/investing/** (GitHub Pages, main 브랜치 기준 · 21 문서 1장)
 - 도구 StemSplitter v0.4.0 (앱 버전은 그대로): 기타가 `06_other`로 빠지는 곡 보완(OTHER_AS_GUITAR), 셀 ⑤ 채보 검사: 채보를 원곡과 음 하나씩 대조해 의심 음·코드·운지 제안 (26 문서)
-- v0.32.1: Safari 엔진 시험을 GitHub이 PR마다 자동으로 돌림 (`.github/workflows/test.yml`), Safari 엔진에서 저장된 화면이 사라지던 것 고침
-- v0.32.0: 매뉴얼은 한 번 연 뒤 인터넷 없이도 열림 (홈 끝줄에 '저장된 화면'), 리모컨은 긴 작업 동안 '멈춤' 단추와 '확인할 것 n' 표시, 발로 바꾼 Scene을 읽어 오는 기기 따라가기 스위치 (시험 기능, 처음은 꺼짐) · 폰에서 Userscripts 업데이트 확인 필요
+- v0.32.2: 아이폰 Safari에서 매뉴얼이 흰 화면으로 멈추던 것 고침: 인터넷 없이 열기(v0.32.0)를 끔, 폰에 남은 저장본은 매뉴얼을 한 번 열면 지워짐 · 흰 화면이면 https://kshc11-art.github.io/investing/web/ 로 한 번 열기
+- v0.32.1: Safari 엔진 시험을 GitHub이 PR마다 자동으로 돌림 (`.github/workflows/test.yml`)
 - 이전 판: [26_CHANGELOG.md](26_CHANGELOG.md) · 1.0.0까지의 계획: [21 문서](21_MOBILE_WORKFLOW.md) 6.4장
 - v0.5.0 (병행): 음원 분리 도구 `tools/StemSplitter.ipynb` · Colab 무료 GPU · 기타 뺀 반주·현악·피아노 등 트랙 → Practice Tool 연습 곡 (23 문서 1.1)
 - 휴대폰 매뉴얼: `web/index.html`, **연주 화면**(구간마다 누를 스위치·코드·연주법, 블루투스 페이지 페달), **입력표**(옛 이름 "기기로 보내기": Dropbox 전송 준비·입력표), 처음 사용 마법사·기능 튜토리얼·이펙터 사전·Scene 미리보기·연습(시뮬레이션)·6번 현 진단 기록·통합 검색 (21 문서)

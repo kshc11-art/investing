@@ -47,7 +47,7 @@ web
 ## Operating Context
 
 - 아이폰 Safari
-  - 매뉴얼: GitHub Pages (https), 한 번 연 뒤에는 인터넷 없이도 열림 (Safari가 저장본을 지우면 다시 한 번 연결)
+  - 매뉴얼: GitHub Pages (https), 여는 데 인터넷 필요 (인터넷 없이 열기는 v0.32.2에서 끔), 열어 둔 화면은 그대로 쓸 수 있음
   - 리모컨: 기기 주소를 Safari 앱에서 열 때만 뜸 (홈 화면 웹 앱·다른 앱 창에서는 안 됨)
   - 폰과 기기가 같은 Wi-Fi
 - 화면 폭 320~390 px 기준, 아이패드 배치 있음
