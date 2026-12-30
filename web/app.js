@@ -672,7 +672,7 @@
   // anywhere come in words first: the compass button of that window and the copied address.
   // v0.26.0 (H-16 2026-12-15): x-safari-http:// answered '주소가 유효하지 않기 때문에 Safari가 해당 페이지를 열 수 없습니다'
   // from the home-screen app; reports say only x-safari-https works (iOS 15, 17, 18). So Safari opens the manual's own
-  // https address with ?go=remote and the head script of web/template.html sends that Safari page on to the device
+  // https address with ?go=remote and that Safari page goes on to the device (goRemote)
   // (the parameter carries no address: the device address is written there once)
   var MANUALURL = 'https://kshc11-art.github.io/investing/web/index.html';
   var SAFARIURL = 'x-safari-' + MANUALURL + '?go=remote';
@@ -690,8 +690,8 @@
   // the bookmark way is at its bottom
   function remHelp() {
     return '<ol class="snd-ol">' +
-      '<li>Safari 주소창에 <b>headrushflexprime.local</b> → 공식 편집기가 열리는지 · 안 열리면 기기 Wi-Fi·HeadRush Remote·같은 Wi-Fi(VPN 끔) 확인 (리모컨 문제 아님)</li>' +
-      '<li>공식 편집기는 열리는데 리모컨이 안 뜨면 <b>≡</b> 단추 → <b>Userscripts</b> → 이 웹 사이트 <b>항상 허용</b> · 목록의 <b>Flex Rig Remote</b> 버전은 ≡ → Userscripts → <b>업데이트 확인</b></li>' +
+      '<li>Safari 주소창에 <b>headrushflexprime.local</b> → 공식 편집기가 열리는지 · 안 열리면 폰이 LTE·5G가 아닌 기기와 같은 Wi-Fi인지(VPN 끔), 기기 Wi-Fi·HeadRush Remote 확인 (리모컨 문제 아님)</li>' +
+      '<li>공식 편집기는 열리는데 리모컨이 안 뜨면 새로 고침 → <b>≡</b> 단추 → <b>Userscripts</b> → 이 웹 사이트 <b>항상 허용</b> · 목록의 <b>Flex Rig Remote</b>가 흐리면 꺼진 것, 눌러서 켜기 · 버전은 ≡ → Userscripts → <b>업데이트 확인</b></li>' +
       '<li>IP 주소(예: 192.168.…)로 열면 공식 편집기는 떠도 리모컨은 돌지 않음 (스크립트는 headrushflexprime.local에서만) → 이름 주소로 열기 · IP로만 열리면 책갈피 방법 (<a href="#remote--setup">처음 설정</a> 맨 아래)</li></ol>';
   }
   // plain (v0.30.0): the row without its accent, under home's 처음 설정 on the first visit
@@ -738,17 +738,21 @@
       if (d && box.contains(d)) d.open = true;
     }, 1500);
   }
-  // v0.26.0: this page opened by Safari로 열기 (?go=remote). The head script has asked for the device address already
-  // (in Chromium a navigation that starts stops this page's own load, so this runs when none started); a page still here takes
-  // the parameter off its address (a reload, or a tab iOS reopens later, stays on the manual) and home says where it
-  // is going. In a home-screen app (no Safari) the head script does not leave: home says so.
+  // v0.26.0: this page opened by Safari로 열기 (?go=remote). v0.32.3 (the user's iPhone on LTE, 2026-12-30): it goes on to the
+  // device only once it is drawn. A script in the head used to leave while the page was still being read; Safari then dropped the
+  // page, so a unit that did not answer left the tab white, and a reload asked for the unit again. The parameters come off the
+  // address first (a reload, or a tab iOS reopens later, stays on the manual) and home says where it is going. The link carries
+  // the time of the tap (&t=): an address kept from an earlier day is the manual. In a home-screen app (no Safari) it stays
   function goRemote() {
     try {
-      if (!/[?&]go=remote(&|$)/.test(location.search)) return;
-      UI.remGo = navigator.standalone === true ? '이 창은 Safari가 아님 · 주소 복사 → Safari 주소창에 붙여넣기' : '기기 주소로 가는 중 · 안 열리면 아래 리모컨 열기';
-      var q = location.search.replace(/^\?/, '').split('&').filter(function (x) { return x && x !== 'go=remote'; }).join('&');
-      history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
-    } catch (e) { /* the address keeps it: a reload asks for the device again */ }
+      var m = /[?&]go=remote(?:&t=(\d+))?(?:&|$)/.exec(location.search), app = navigator.standalone === true, go;
+      if (!m) return;
+      go = !app && Math.abs(Date.now() - Number(m[1] || 0)) < 60000;
+      UI.remGo = app ? '이 창은 Safari가 아님 · 주소 복사 → Safari 주소창에 붙여넣기' : go ? '기기 주소로 가는 중 · 안 열리면 아래 리모컨 열기' : '리모컨 열기를 누르면 기기 주소로 이동';
+      history.replaceState(history.state, '', location.pathname + location.search.replace(m[0], m[0].charAt(0)).replace(/[?&]$/, '') + location.hash);
+      // after load: Safari then keeps the manual one step back
+      if (go) window.addEventListener('load', function () { setTimeout(function () { location.href = REMOTEURL; }, 50); });
+    } catch (e) { /* the address keeps it: a reload is the manual once the minute is over */ }
   }
   // moved from home in v0.24.0: the next first-use tutorial (top of 레슨) and the quick settings
   // v0.30.0: a step marked 해당 없음 (record state 'skip': another amp, no pedal) is passed like a done one; 안 됨 stays the next step
@@ -8741,7 +8745,7 @@
   function curRig() { var m = location.hash.match(/^#rig--([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)/); return m ? RIG[m[1]] || null : null; }
   var view = $('#view');
   // v0.26.0: a tap on Safari로 열기 (remSafari) watches whether Safari came up (remWatch, beside 주소 복사's remCopy)
-  view.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href^="x-safari-"]'); if (a) remWatch(a); });
+  view.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href^="x-safari-"]'); if (a) { a.href = SAFARIURL + '&t=' + Date.now(); remWatch(a); } });
   view.addEventListener('click', function (e) {
     var t = e.target.closest('button,[data-go]');
     if (!t) {
