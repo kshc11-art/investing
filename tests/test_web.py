@@ -26116,7 +26116,7 @@ def w47_remote(browser, kw):
                   ("Safari 주소창에 ht", " 리모컨이 뜨면 끝", 108),
                   ("아래 책갈피 코드 복사", " 책갈피 코드 복사", 12), ("Safari에서 이 페이지", "g 리모컨 → 저장", 54), ("책갈피 → 편집 → Fle", " 붙여넣기 → 완료", 48),
                   ("기기 주소를 연 채 주소창", "아래 책갈피 누르기", 40), ("책갈피는 누를 때마다 Gi", "음 (인터넷 필요)", 44)],
-        "help": [("Safari 주소창에 he", "리모컨 문제 아님)", 114), ("공식 편집기는 열리는데 리", " → 업데이트 확인", 109),
+        "help": [("Safari 주소창에 he", "리모컨 문제 아님)", 135), ("공식 편집기는 열리는데 리", " → 업데이트 확인", 137),  # v0.32.3: LTE, a script tapped off
                  ("IP 주소(예: 192.1", " 책갈피 방법 (처음 설정 맨 아래)", 123)],  # was '(설정 방법 맨 아래)'
         "update": [("Safari에서 기기 주소", " → 업데이트 확인", 55), ("새 버전이 안 보이면 처음 설정 3번의 설치 링크를 다시 열기", "", 34),  # was '아래 설정 3번의'
                    ("리모컨은 이 폰의 스크립트", "것만으로는 안 바뀜)", 49)],
@@ -26744,18 +26744,18 @@ def w48_find(browser, kw):
 def w44_app(browser, kw):
     """v0.26.0 (plan A, H-16 2026-12-15): from the manual's home-screen icon x-safari-http:// answered '주소가 유효하지
     않기 때문에 Safari가 해당 페이지를 열 수 없습니다', and reports say only x-safari-https works (iOS 15, 17, 18). Every
-    Safari로 열기 now opens the manual's https address in Safari with ?go=remote; the head script of that page sends
-    Safari on to the device address (location.replace, not in a home-screen app). Still in sight 1.5 s after the tap,
+    Safari로 열기 now opens the manual's https address in Safari with ?go=remote; that page goes on to the device
+    address (not in a home-screen app; v0.32.3 once it is drawn, so a unit that does not answer leaves the manual there). Still in sight 1.5 s after the tap,
     the row says to copy the address and shows it; home says where the page is going (or that the window is not
     Safari); #remote says the way needs the internet and how to put a remote icon on the Home Screen. The manual sends
-    nothing to the device: the one navigation is the head script's."""
+    nothing to the device but that one navigation."""
     IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
     WANT = "x-safari-https://kshc11-art.github.io/investing/web/index.html?go=remote"
     APP = "Object.defineProperty(navigator, 'standalone', {value: true, configurable: true})"
     BAN = re.compile("꼭|바로|따로|보통|—")
     HOME = "#view section[aria-labelledby=real-t]"
     FALL = "Safari가 안 열렸으면 주소 복사 → Safari 주소창에 붙여넣기"
-    out, taps, newtxt = [], [], []
+    out, taps, newtxt, hrefs = [], [], [], []
 
     def fresh(init=None, st=None, vp=None):
         k = dict(kw)
@@ -26773,7 +26773,7 @@ def w44_app(browser, kw):
         if st is None:
             # a tap on Safari로 열기 keeps its default action: Chromium reports the link (an unknown scheme, no host) as a
             # request and stays on the page; anything else would leave the manual
-            p.on("request", lambda q: (taps if q.url.startswith("x-safari-") else out).append(q.url) if not q.url.startswith(("file:", "data:", "blob:", "about:")) else None)
+            p.on("request", lambda q: (taps if q.url.startswith("x-safari-") else out).append(q.url) if not q.url.startswith(("file:", "data:", "blob:", "about:", REMOTE_URL)) else None)
         return c, p, er
 
     def ready(p):
@@ -26793,7 +26793,9 @@ def w44_app(browser, kw):
         """a tap on each Safari로 열기 in scope; the default action stays (an unknown scheme in Chromium leaves the page)"""
         n = p.locator(scope + " a", has_text="Safari로 열기").count()
         for i in range(n):
-            p.locator(scope + " a", has_text="Safari로 열기").nth(i).dispatch_event("click")
+            a = p.locator(scope + " a", has_text="Safari로 열기").nth(i)
+            a.dispatch_event("click")
+            hrefs.append([a.get_attribute("href"), p.evaluate("() => Date.now()")])  # v0.32.3: with the time of the tap
         return n
 
     # a) every Safari로 열기 on home, 톤 만들기 and #remote opens the manual's https address in Safari with ?go=remote
@@ -26826,35 +26828,83 @@ def w44_app(browser, kw):
     ok(not e, "W44A a) page errors: %s" % e[:3])
     c.close()
 
-    # b) ?go=remote in Safari: the head script goes on to the device address, one navigation, nothing else asked
+    # b) v0.32.3 (the user's iPhone on LTE, 2026-12-30): the link carries the time of the tap (&t=). The manual is drawn first and
+    # goes on to the device from there, so a unit that does not answer leaves the manual on the screen. Before, the head
+    # script left while the page was still being read: WebKit then dropped the page and the tab stayed white, at every reload too.
+    # The manual stays one step back in the history
+    def stamp(ago=0):
+        import time
+        return URL + "?go=remote&t=%d" % ((time.time() - ago) * 1000)
+
+    GOING, HERE = "기기 주소로 가는 중 · 안 열리면 아래 리모컨 열기", "리모컨 열기를 누르면 기기 주소로 이동"
     st = dev_state("LEMON")
     c, p, e = fresh(st=st)
     try:
-        p.goto(URL + "?go=remote", wait_until="commit")
-        p.wait_for_url(REMOTE_URL, timeout=5000)
+        p.goto(stamp(), wait_until="commit")
+        p.wait_for_url(REMOTE_URL, timeout=15000)
     except Exception:
         pass
     p.wait_for_timeout(300)
-    ok(p.url == REMOTE_URL, "W44A b) ?go=remote in Safari ends at the device address (%r)" % p.url)
+    ok(p.url == REMOTE_URL, "W44A b) ?go=remote&t=now in Safari ends at the device address (%r)" % p.url)
     ok(st["log"] == [("GET", "/api/v1", None)] and not [x for x in st["log"] if x[1].startswith("/api/v1/object-")],
        "W44A b) the mock's log holds that one navigation and no object- request (%r)" % st["log"][:5])
-    ok(p.evaluate("() => history.length") == hist, "W44A b) location.replace: the manual is not left in the back history (%r, %r)" % (p.evaluate("() => history.length"), hist))
-    c.close()
-    # b2) the head script did not leave (Chromium, as Safari, stops this page's own load once a navigation starts, so
-    # the manual draws only when none started; simulated: navigator.standalone reads true until the body's data is
-    # read): home says where it is going, the parameter comes off the address, nothing is asked
-    st = dev_state("LEMON")
-    c, p, e = fresh(init="Object.defineProperty(navigator, 'standalone', {get: function () { return !window.FLEX; }, configurable: true})", st=st)
-    p.goto(URL + "?go=remote")
+    ok(p.evaluate("() => history.length") == hist + 1, "W44A b) the manual is one step back (%r, %r)" % (p.evaluate("() => history.length"), hist))
+    p.go_back(wait_until="commit")
     ready(p)
-    p.wait_for_timeout(300)
-    g = going(p)
-    ok(g and g[0] == "기기 주소로 가는 중 · 안 열리면 아래 리모컨 열기" and g[1] and g[2] == "status",
-       "W44A b2) the manual still here: home's 실제 기기 card starts with '기기 주소로 가는 중 · 안 열리면 아래 리모컨 열기' (%r)" % (g,))
-    ok(p.evaluate("() => location.search") == "" and st["log"] == [], "W44A b2) the parameter is taken off, nothing asked (%r, %r)" % (p.evaluate("() => location.search"), st["log"][:3]))
+    p.wait_for_timeout(600)
+    ok(p.url.split("#")[0] == URL and len(st["log"]) == 1, "W44A b) back: the manual at its plain address, the device not asked again (%r, %r)" % (p.url, st["log"]))
+    c.close()
+    # b2) the unit does not answer (not on its Wi-Fi): the manual is there, says where it is going, its address is plain; a
+    # reload is the manual alone
+    c, p, e = fresh()
+    asked, held = [], []
+
+    def silent(r):  # nothing for 1.5 s, then the connection ends without a page (204): Chromium's driver cannot look at a page
+        asked.append(r.request.url)  # whose next address is still asked for
+        held.append(r)
+    c.route("http://headrushflexprime.local/**", silent)
+    p.goto(stamp(), wait_until="commit")
+    try:
+        ready(p)
+    except Exception:
+        pass
+    p.wait_for_timeout(1500)
+    for r in held:
+        r.fulfill(status=204, body="")
+    p.wait_for_timeout(200)
+    try:
+        g, q = going(p), p.evaluate("() => location.search")
+    except Exception as x:
+        g, q = "", str(x)[:80]
+    ok(asked == [REMOTE_URL], "W44A b2) the unit is asked once (%r)" % asked)
+    ok(g and g[0] == GOING and g[1] and g[2] == "status", "W44A b2) no answer from the unit: the manual is on the screen, home's 실제 기기 card starts with '%s' (%r)" % (GOING, g))
+    ok(q == "", "W44A b2) the parameters are off the address (%r)" % q)
     newtxt.append(g[0] if g else "")
+    p.goto(URL, wait_until="commit")
+    ready(p)
+    p.wait_for_timeout(600)
+    ok(going(p) == "" and len(asked) == 1, "W44A b2) the plain address after it: the manual, the unit not asked again (%r, %r)" % (going(p), asked))
     ok(not e, "W44A b2) page errors: %s" % e[:3])
     c.close()
+    # b3) an address kept from an earlier tap (history, a favourite, a tab Safari opens again), or from the page before v0.32.3
+    # (no time): the manual, the unit is not asked
+    for u in (stamp(120), URL + "?go=remote", stamp(-600)):
+        st = dev_state("LEMON")
+        c, p, e = fresh(st=st)
+        p.goto(u, wait_until="commit")
+        try:
+            ready(p)
+        except Exception:
+            pass
+        p.wait_for_timeout(700)
+        try:
+            g, q = going(p), p.evaluate("() => location.search")
+        except Exception as x:
+            g, q = "", str(x)[:80]
+        ok(g and g[0] == HERE and q == "" and st["log"] == [] and p.url.startswith("file:"), "W44A b3) %s: the manual with '%s', nothing asked (%r, %r, %r)" % (u.split("?")[1][:14], HERE, g, q, st["log"][:2]))
+        newtxt.append(g[0] if g else "")
+        ok(not e, "W44A b3) page errors: %s" % e[:3])
+        c.close()
 
     # c) the same address in a home-screen app: the page stays, says the window is not Safari, asks nothing
     st = dev_state("LEMON")
@@ -26931,7 +26981,8 @@ def w44_app(browser, kw):
         c.close()
 
     ok(not [t for t in newtxt if BAN.search(t)], "W44A no banned word or em dash in the new text (%r)" % [BAN.findall(t) for t in newtxt if BAN.search(t)])
-    ok(taps and all(t == WANT for t in taps), "W44A the taps went to %s only (%d %r)" % (WANT, len(taps), sorted(set(taps))))
+    ok(taps and all(re.match(re.escape(WANT) + r"&t=\d{13}$", t) for t in taps), "W44A the taps went to %s&t=<time> only (%d %r)" % (WANT, len(taps), sorted(set(taps))[:3]))
+    ok(hrefs and all(re.match(re.escape(WANT) + r"&t=\d{13}$", h) and 0 <= n - int(h[-13:]) < 5000 for h, n in hrefs), "W44A each tap puts its own time into the link (%r)" % hrefs[:3])
     ok(not out, "W44A no request leaves the manual (%r)" % out[:5])
 
 def w40_gpt4(browser, kw):
@@ -29949,7 +30000,7 @@ def w51_offline(browser, kw):
     p, d, st = opened(c, s, "", "commit")
     ok(till(lambda: line(p) == base(V0) + KEPT) and p.url == s.base + "web/index.html", "W51 offline 2 no server: the root address ends on the page (%r)" % p.url)
     p.close()
-    p, d, st = opened(c, s, "web/index.html?go=remote", "commit")
+    p, d, st = opened(c, s, "web/index.html?go=remote&t=%d" % (time.time() * 1000), "commit")
     ok(till(lambda: p.url.startswith("http://headrushflexprime.local/")), "W51 offline 3 no server: ?go=remote goes on to the unit (%r)" % p.url)
     p.close()
 
@@ -29974,14 +30025,14 @@ def w51_offline(browser, kw):
             break
     ok(min(paint) <= 500 and d > 2, "W51 offline 7 a line that needs %.1f s for the page: first paint after %r ms (500)" % (d, paint))
     for _ in range(3):
-        p, d, st = opened(c, s, "web/index.html?go=remote", "commit")
+        p, d, st = opened(c, s, "web/index.html?go=remote&t=%d" % (time.time() * 1000), "commit")
         t = time.time()
         till(lambda: p.url.startswith("http://headrushflexprime.local/"))
         gone.append(round(d + time.time() - t, 2))
         p.close()
-        if gone[-1] <= 0.5:
+        if gone[-1] <= 5:
             break
-    ok(min(gone) <= 0.5, "W51 offline 3 the same line: ?go=remote is at the unit after %r s (0.5)" % gone)
+    ok(min(gone) <= 5, "W51 offline 3 the same line: ?go=remote is at the unit after %r s (5; v0.32.3 draws the page first, the head script needed 0.5)" % gone)
     s.bps = 0
     # a newer page that has just been kept behind another opening: no 4 s wait for it (새로 고침 right after 새 버전 받음)
     s.ver, s.stall = "9.9.15", 4.4
