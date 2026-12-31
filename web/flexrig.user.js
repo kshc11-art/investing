@@ -41,8 +41,8 @@
   // the longest wait for a chain write to show in a chain read, and the quiet time after the last block put in
   var SETTLE_MS = 1500;
   // v0.33.0 빠른 옮기기 ([T3]): POLL between two looks at a chain step, STAB between the two equal reads before a value is
-  // written, WATCH between two looks of the quiet time, CAP a run ends this long after its own last write whatever still
-  // changes, PAR writes at a time, LATE the look owed after a good end, AGE of the rig read a write stands on
+  // written, WATCH between two looks of the quiet time, CAP a run ends after so long of looks without a write of its own, whatever
+  // still changes, PAR writes at a time, LATE the look owed after a good end, AGE of the rig read a write stands on
   var MV_POLL_MS = 60, MV_STAB_MS = 150, MV_WATCH_MS = 250, MV_CAP_MS = 6000, MV_PAR = 4, MV_LATE_MS = 3000, MV_AGE_MS = 1000;
   var TIMEOUT_MS = 8000;
   // S166: these module types have no object behind them; putting one in stopped the audio engine on a Core
@@ -1212,6 +1212,8 @@
       return api.put('/Evil/Engine/Patch/Chain', body);
     })).then(function () {
       HOT.n = 0;
+      // what a move put into this slot before is not there any more: its look owed goes
+      if (MV.owe) MV.owe.blks = MV.owe.blks.filter(function (b) { return b.at !== n; });
       if (!isEmpty(S.types[idx])) { HOT.n = n; HOT.at = MV.at = Date.now(); }
       return mvShows(n, idx);
     }).then(function (in1) {
@@ -4019,14 +4021,15 @@
   // first write (the unit put the block back), 켜짐 only together with another key of the block; never a third time. Any
   // other difference is left as it is: the compare says it
   function mvSift(m, k) {
-    var r = { jobs: [], left: false, unread: false, ms: 0 }, c = S.scn, i, j, b, v, n, l, q, ph, back, x, t;
+    var r = { jobs: [], left: false, unread: false, ms: 0 }, c = S.scn, i, j, b, v, n, l, q, ph, back, x, t, un;
     for (i = 0; i < m.blks.length; i++) {
       b = m.blks[i];
       v = k.vals[i];
       l = [];
+      un = false;
       if (v && typeof v === 'object') for (j = 0; j < b.keys.length; j++) { q = b.keys[j]; l.push({ b: b, k: q, p: /^Type\d?$/.test(q) ? 0 : /^(Doubling|DoubleMode|Mode|Sync)$/.test(q) ? 1 : q === 'On' ? 3 : 2, want: b.v[q], has: v.hasOwnProperty(q), x: v[q], m: b.meta[q] }); }
       // not read once it is written: the compare says so if it stays that way
-      else if (b.keys.length && !b.done) r.unread = r.left = true;
+      else if (b.keys.length && !b.done) un = r.unread = r.left = true;
       for (n in b.st) if (b.st.hasOwnProperty(n)) { q = 'Scene' + n + '_' + (b.at - 1 + c.base) + '_Mode'; l.push({ b: b, n: +n, k: q, p: 4, want: b.st[n], has: S.fs.hasOwnProperty(q), x: S.fs[q] }); }
       ph = 9;
       back = false;
@@ -4060,7 +4063,7 @@
         if (!t) { r.jobs.push(x); x.go = true; }
       }
       // more: something of the block is left to write after the jobs of this look
-      b.more = r.unread && !v;
+      b.more = un;
       for (j = 0; j < l.length; j++) b.more = b.more || (l[j].left && !l[j].go);
     }
     return r;
@@ -4079,9 +4082,10 @@
     return track(x.n ? api.fs(body) : api.put(mvPath(b), body)).then(function () { m.wAt = Date.now(); if (x.n) S.sdirty = m.name; });
   }
   function mvWord(x) { return x.n ? 'Scene 배정 되쓰기 (' + sceneOf(x.n) + ' ' + x.b.at + '번 칸 ' + x.b.type + ')' : x.b.type + ' 값 되쓰기 (' + x.k + ')'; }
-  // the writes l in lots of MV_PAR: the values, 켜짐 after its block's others, the Scene keys after all values; look: the one they stand on. The look the next lot
-  // stands on goes out beside a lot; a lot goes only once the lot before and that look are answered and show the Rig, the
-  // chain and the Scenes as expected (else back to mvConv's look), on a rig read at most MV_AGE_MS old. true: all of l went
+  // the writes l in lots of MV_PAR: the values, 켜짐 after its block's others, the Scene keys after all values; look: the
+  // one they stand on. The look the next lot stands on goes out beside a lot; a lot goes only once the lot before and that
+  // look are answered and show the Rig, the chain and the Scenes as expected (else back to mvConv's look), on a rig read
+  // at most MV_AGE_MS old. true: all of l went
   function mvLots(m, l, look) {
     var go = [], rest = [], i, j, x, nx, bad = null, fs = false;
     mvPin(m);
@@ -4119,12 +4123,15 @@
   }
   // after the chain steps: looks at everything the run put back, and writes, until nothing is left to write and 1.5 s went
   // by since the last block went in or the unit last changed something itself (MV.at). 멈춤 before nothing is left: a stop;
-  // after it (the quiet time): no further write, the compare at once. Not as sent MV_CAP_MS after the last write: the
-  // compare says it
+  // after it (the quiet time): no further write, the compare at once. Nothing to write and still not still after MV_CAP_MS
+  // of looks: the compare says it
   function mvConv(m) {
     var quiet = false;
     m.tr = {};
-    m.wAt = m.wAt || Date.now();
+    // m.idle: how long the looks have gone on without a write of the run, a gap between two of them (the phone asleep)
+    // counted as one second at most
+    m.idle = 0;
+    m.kt = 0;
     function look(ms) {
       return wait(ms).then(function () { return S.halt && quiet ? null : mvLook(m, m.scn, true).then(round); });
     }
@@ -4137,7 +4144,9 @@
       }
       keep(k.sl);
       ms = MV.at + SETTLE_MS - Date.now();
-      late = Date.now() - m.wAt > MV_CAP_MS;
+      m.idle = m.kt && m.wAt < m.kt ? m.idle + Math.min(k.t0 - m.kt, 1000) : 0;
+      m.kt = k.t0;
+      late = m.idle > MV_CAP_MS;
       if (m.scn && !k.fs) {
         // no FootSwitch: nothing is written without it; once all is written the compare says it
         for (q = 0; q < m.blks.length; q++) if (!m.blks[q].done) throw k.bad || mvErr('read');
@@ -4149,8 +4158,7 @@
       quiet = !q.left;
       if (S.halt) { if (quiet) return null; throw mvErr('user'); }
       ms = MV.at + SETTLE_MS - Date.now();
-      if (late || (quiet && ms <= 0)) return null;
-      if (q.unread && ms <= 0) throw mvErr('read');
+      if (quiet && (late || ms <= 0)) return null;
       q.jobs.sort(function (a, b) { return a.p - b.p; });
       if (q.jobs.length) return mvLots(m, q.jobs, k).then(function (all) {
         // all went: a stop from here on leaves nothing to put back of these blocks, only the compare is missing
@@ -4159,6 +4167,8 @@
         mvSay(m);
         return look(0);
       });
+      if (q.unread && ms <= 0) throw mvErr('read');
+      if (late) return null;
       return look(quiet ? Math.min(ms, MV_WATCH_MS) : q.unread ? MV_POLL_MS : q.ms);
     }
     return m.seen && m.seen.vals ? round(m.seen) : look(0);
@@ -4192,7 +4202,7 @@
     clearTimeout(MV.oweT);
     MV.oweT = 0;
     if (!o) return Promise.resolve('');
-    if (!sameRig(S.rigs, o.rig)) { MV.owe = null; return Promise.resolve(''); }
+    if (!o.blks.length || !sameRig(S.rigs, o.rig)) { MV.owe = null; return Promise.resolve(''); }
     l = [api.get('/Evil/API/Rigs')];
     for (i = 0; i < o.blks.length; i++) {
       b = o.blks[i];
@@ -4301,6 +4311,8 @@
       return Promise.all([load()].concat(l)).then(function (r) {
         if (!r[0]) throw mvErr('read');
         mvPin(m);
+        // a Scene called since the last look: the compare expects its 켜짐
+        if (m.scn && S.scn && S.scn.ok) mvScene(m, S.scn);
         return r.slice(1);
       });
     }).then(function (got) {

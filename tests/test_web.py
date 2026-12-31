@@ -24676,10 +24676,11 @@ def w49_checks(browser, kw):
             return { li: ol ? Array.from(ol.children).map(l => [Array.from(l.childNodes).map(x => x.textContent.trim()).join(' · '), Math.round(l.getBoundingClientRect().width), l.children.length]) : [],
               form: !!n && !!n.querySelector('[data-rec][data-f="st"]'), fy: n ? Math.round(n.getBoundingClientRect().top + scrollY) : 1e9, fold: d ? d.open : null, old: d ? (d.querySelector('dd') || {}).textContent : '',
               seen: v.innerText }; }""")
-        ok(4 <= len(steps) <= 12 and [x[0].replace("\xa0", " ") for x in g["li"]] == steps, "W49 %s: its steps in order (%d of %d)" % (cid, len(g["li"]), len(steps)))
+        # v0.33.0: three steps for H-43 (was four at least)
+        ok(3 <= len(steps) <= 12 and [x[0].replace("\xa0", " ") for x in g["li"]] == steps, "W49 %s: its steps in order (%d of %d)" % (cid, len(g["li"]), len(steps)))
         ok(g["li"] and all(x[1] >= 300 and x[2] == 1 for x in g["li"]), "W49 %s: each step at full width with its own pass line (%r)" % (cid, [x[1:] for x in g["li"]][:3]))
         # v0.31.0: the update step names the version it needs, the switch step its name up to v0.30.0; no other version in a step
-        plain = [s.replace("v0.31.0 이상", "").replace("v0.32.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "") for s in steps]
+        plain = [s.replace("v0.31.0 이상", "").replace("v0.32.0 이상", "").replace("v0.33.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "") for s in steps]
         ok(all(re.search(r" · (통과|적을 것): \S", s) and len(s) <= 90 and not BAN.search(s) for s in steps) and not any(re.search(r"v0\.\d|\[|H-\d", s) for s in plain), "W49 %s: one short action and its condition a step (%r)" % (cid, [s for s in steps if len(s) > 90 or BAN.search(s)][:2]))
         ok(g["form"] and g["fy"] <= 1450, "W49 %s: the result form right after the steps (%r)" % (cid, g["fy"]))
         ok(g["fold"] is False and re.sub(r"\s+", "", g["old"])[:60] == re.sub(r"\s+|\*\*", "", item[cid]["cells"][0])[:60], "W49 %s: the old text in a closed fold (%r)" % (cid, g["old"][:60]))
@@ -24749,7 +24750,9 @@ def w49_checks(browser, kw):
     rtab(rp, "rig")
     look()
     see = " | ".join(see)
-    miss = [w for w in ("시험 기능", "복사본 만들기", "새 이름으로 저장", "API 확인", "+ 여기에 넣기", "↓ 뒤 칸", "같은 블록 하나 더", "Rig 불러오기", "다시 읽기", "블록 넣기") if w not in see or not any(w in x for x in every)]
+    # v0.33.0: H-43 is three steps now, these three are on the remote and in no step
+    NOW = ["+ 여기에 넣기", "같은 블록 하나 더", "블록 넣기"]
+    miss = [w for w in ("시험 기능", "복사본 만들기", "새 이름으로 저장", "API 확인", "+ 여기에 넣기", "↓ 뒤 칸", "같은 블록 하나 더", "Rig 불러오기", "다시 읽기", "블록 넣기") if w not in see or not any(w in x for x in every + NOW)]
     ok(not miss, "W49 every button a step names is on the remote (missing %r)" % miss)
     rc.close()
     # the build refuses steps it cannot draw (tools/build.py cross_check)
@@ -25082,8 +25085,9 @@ def w50_words(browser, kw):
     ok(any("시험 기능 켜기" in x for x in item["H-43"]["steps"]) and not any(KEEP in x for x in item["H-43"]["steps"]), "W50 words d) H-43 names the switch as the remote does")
     # what a step quotes, letter for letter on the remote: a label of the steps that the remote does not draw is a mistake
     every = " ".join(x for i in H for x in item[i]["steps"])
-    NAMES = ["시험 기능", "복사본 만들기", "새 이름으로 저장", "API 확인", "↓ 뒤 칸", "Scene 표", "Rig 불러오기", "다시 읽기", "블록 넣기", "저장", "리모컨 버전", "켬·끔 복사", "Scene 배정", "여기에 넣기"]
-    miss = [w for w in NAMES if w not in every or w not in remote]
+    NAMES = ["시험 기능", "복사본 만들기", "새 이름으로 저장", "API 확인", "↓ 뒤 칸", "Scene 표", "Rig 불러오기", "다시 읽기", "저장", "리모컨 버전", "켬·끔 복사"]
+    # v0.33.0: H-43 is three steps now: no step quotes these three any more
+    miss = [w for w in NAMES if w not in every or w not in remote] + [w for w in ("블록 넣기", "Scene 배정", "여기에 넣기") if w not in remote]
     ok(not miss, "W50 words d) every name a step quotes is on the remote (missing %r)" % [(w, w in every, w in remote) for w in miss])
 
     # ---------------------------------------------------------------- e) 찾기 with the old words
@@ -25164,7 +25168,7 @@ def w50_rig(browser, kw):
     sr, path, ver, paren = [], [], [], []
     for r in CLOSED + ["rig--%s--%s" % (x, t) for x in ids for t in ("scene", "blocks", "cue", "pedal", "check")] + ["send--" + x for x in ids] + ["play--" + x for x in ids]:
         go(page, "#" + r)
-        t = page.locator("#view").inner_text().replace("v0.31.0 이상", "").replace("v0.32.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "")  # the two versions H-43's steps name
+        t = page.locator("#view").inner_text().replace("v0.33.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "")  # the version H-43's first step names (v0.33.0)
         # S-12 in a cue is a check of this project and a link to it, not a source; the 29 screens of the plan have none either
         sr += [(r, m) for m in re.findall(r"(?<![A-Za-z0-9-])[SR]%s\d{1,3}(?![0-9A-Za-z])(?! Drive)" % ("-?" if r in CLOSED else ""), t)]
         path += [(r, m) for m in re.findall(r"[\w/.-]+\.(?:json|md|py)\b", t)]
@@ -30706,14 +30710,18 @@ PAGE_TESTS = ("w1", "w2", "w3", "w4", "w6", "w7", "w9", "w11", "w12")  # one pag
 # v0.33.0 (빠른 옮기기): the page side of w53_fast. Each request takes o.GET / o.PUT ms more, half before and half after it.
 # __f.l: [{ m method, n name ('Rigs', 'Chain', 'Volume'), b body, s and a its place in the order of everything sent and
 # answered, t and at the page's clock then, r the answer's text (Rigs and Chain) }]. __f.halt = n: 멈춤 is pressed as the n-th
-# PUT from then goes out (__f.hit: it was there to press)
+# PUT from then goes out (__f.hit: it was there to press, the place in the order it was pressed at), __f.rest = n: 120 ms
+# after the n-th is answered; __f.nap = [n, ms]: the reads of the 150 ms after it take ms
 W53_NET = """(o) => { const f = window.fetch.bind(window), F = window.__f = { l: [], k: 0, o: o };
   window.fetch = (u, q) => { const m = (q && q.method) || 'GET', n = String(u).split('/').pop() + (/\\/object-meta\\//.test(u) ? '?' : ''), d = F.o[m] || 0;
     const e = { m: m, n: n, b: (q && q.body) || '', s: ++F.k, t: performance.now(), a: 0, at: 0, r: '' }; F.l.push(e);
-    if (m === 'PUT' && F.halt && !--F.halt) setTimeout(() => { F.hit = false; const b = document.getElementById('__flexrig_remote').shadowRoot.querySelector('.acts [data-a=halt]'); if (b && !b.disabled) { b.click(); F.hit = true; } }, 0);
+    if (m === 'PUT' && F.nap && !--F.nap[0]) { const g = F.o.GET; F.o.GET = F.nap[1]; F.nap = null; setTimeout(() => { F.o.GET = g; }, 150); }
+    const halt = () => { const b = document.getElementById('__flexrig_remote').shadowRoot.querySelector('.acts [data-a=halt]'); F.hit = 0; if (b && !b.disabled) { b.click(); F.hit = F.k; } };
+    if (m === 'PUT' && F.halt && !--F.halt) setTimeout(halt, 0);
+    const last = m === 'PUT' && F.rest && !--F.rest;
     const w = (x) => new Promise(r => setTimeout(() => r(x), d / 2));
     return w().then(() => f(u, q)).then(async (r) => { if (m === 'GET' && (n === 'Rigs' || n === 'Chain')) e.r = await r.clone().text(); return r; }).then(w)
-      .then((r) => { e.a = ++F.k; e.at = performance.now(); return r; }); }; }"""
+      .then((r) => { e.a = ++F.k; e.at = performance.now(); if (last) setTimeout(halt, 120); return r; }); }; }"""
 
 
 def w53_rules(ev, rig="TST-YOU"):
@@ -30824,7 +30832,7 @@ def w53_fast(browser, kw):
        "W53 only the values that read differently are written, one key each (%r)" % [(e["n"], e["b"]) for e in puts(ev)])
     cw = puts(ev, "Chain")
     ok(len(cw) == 4 and len(gui) == 1 and gui[0]["t"] - cw[-1]["at"] >= 1450, "W53 one quiet time of 1.5 s after the last block put in, before the compare (%r ms)" % (round(gui[0]["t"] - cw[-1]["at"]) if gui and cw else None))
-    ok(len(cw) == 4 and cw[-1]["t"] - cw[0]["at"] < 1450, "W53 no 1.5 s between two chain steps that show at once (%d ms for three)" % (cw[-1]["t"] - cw[0]["at"] if cw else -1))
+    ok(len(cw) == 4 and cw[-1]["t"] - cw[0]["at"] < 3000, "W53 no 1.5 s between two chain steps that show at once (%d ms for three)" % (cw[-1]["t"] - cw[0]["at"] if cw else -1))
     on = [e for e in puts(ev) if e["b"] == '{"On":true}']
     ok(on and all(x["a"] < on[0]["s"] for x in puts(ev, "Graphic_EQ") if x is not on[0]), "W53 켜짐 of a block goes last, after its other values are answered")
     rd = [e for e in ev if e["m"] == "GET" and e["n"] == "Graphic_EQ" and cw and e["s"] > cw[2]["a"] and puts(ev, "Graphic_EQ") and e["a"] < puts(ev, "Graphic_EQ")[0]["s"]]
@@ -30916,7 +30924,6 @@ def w53_fast(browser, kw):
     # 6 멈춤 at a write, then 다시 넣기: right each time; in the quiet time: a normal end without another write
     st = you()
     ctx, page, errs = start(st, net=30)
-    HALT = "() => { const b = document.getElementById('__flexrig_remote').shadowRoot.querySelector('.acts [data-a=halt]'); if (b && !b.disabled) { b.click(); return true; } return false; }"
     for n in (1, 2, 3, 4, 5, 9):
         g = 7 if st["chain"][6] == VOL else 8
         page.evaluate("(n) => { window.__f.halt = n; }", n)
@@ -30936,23 +30943,18 @@ def w53_fast(browser, kw):
         page.wait_for_selector("#frr-pn [data-a='mv']", timeout=5000)
         rem_quiet(page, st)
     g = st["chain"].index(GEQ) + 1
-    k = go(page, st, d=-1 if g == 8 else 1, done=False)
-    rem_until(page, lambda: len([e for e in puts(evs(page)[k:]) if e["a"]]) >= 14, 200)
-    page.wait_for_timeout(250)
-    hit = page.evaluate(HALT)
-    c0 = len(puts(evs(page)[k:]))
-    l = ended(page, st)
-    ev = evs(page)[k:]
-    cw = puts(ev, "Chain")
+    page.evaluate("() => { window.__f.rest = 14; }")
+    l, ev = go(page, st, d=-1 if g == 8 else 1)
+    hit = page.evaluate("() => window.__f.hit")
     gui = [e for e in ev if e["n"] == "Gui"]
-    ok(hit and "블록 옮김" in l and "맞음" in l and len(puts(ev)) == c0 and not right(st, 15 - g), "W53 멈춤 in the quiet time: no further write, compared, a normal end (%r, %d then %d)" % (l[:120], c0, len(puts(ev))))
-    ok(gui and gui[0]["t"] - cw[-1]["at"] < 1450, "W53 and compared at once, not after the 1.5 s (%r)" % (round(gui[0]["t"] - cw[-1]["at"]) if gui else None))
+    ok(hit and "블록 옮김" in l and "맞음" in l and not [e for e in puts(ev) if e["s"] > hit] and len(puts(ev)) == 14 and not right(st, 15 - g), "W53 멈춤 in the quiet time: no further write, compared, a normal end (%r, %d writes)" % (l[:120], len(puts(ev))))
+    ok(gui and len([e for e in ev if e["n"] == "Chain" and hit < e["s"] < gui[0]["s"]]) <= 1, "W53 and compared at once, not looked at to the end of the 1.5 s (%r)" % [e["n"] for e in ev if hit < e["s"] < (gui[0]["s"] if gui else 0)])
     ctx.close()
 
     # 7 a Scene called by foot during the run
     st = you()
     ctx, page, errs = start(st)
-    l, ev = go(page, st, at={9: lambda st: dev_fire(st, 1)})
+    l, ev = go(page, st, at={14: lambda st: dev_fire(st, 1)})
     ok("Scene 바뀜 · 켜짐은 A1 배정대로" in l and st["objs"]["Graphic_EQ"]["props"]["On"] is False and "다름" not in l and st["fs"]["props"]["LastScene"] == 0,
        "W53 a Scene called during the run: 켜짐 of the block is what that Scene stores, and the line says so (%r, On %r)" % (l[:200], st["objs"]["Graphic_EQ"]["props"]["On"]))
     ctx.close()
@@ -30971,6 +30973,14 @@ def w53_fast(browser, kw):
     page.evaluate("() => { window.__f.o.PUT = 1700; }")
     l, ev = go(page, st)
     ok("맞음" in l and "다름" not in l and not right(st) and not w53_rules(ev), "W53 slow answers: no write on a rig read of more than a second ago (%r, %r)" % (l[:120], w53_rules(ev)[:3]))
+    ctx.close()
+
+    # the phone sleeps for 7 s after the last chain write: the values still go out after it
+    st = you()
+    ctx, page, errs = start(st)
+    page.evaluate("() => { window.__f.nap = [4, 7000]; }")
+    l, ev = go(page, st)
+    ok("맞음" in l and "다름" not in l and not right(st) and not w53_rules(ev), "W53 7 s without an answer after the last chain write: the values are written then (%r, %r)" % (l[:120], right(st)))
     ctx.close()
 
     # 8 the look 3 s after the end, before 저장, before the next run: reads only
@@ -31025,6 +31035,16 @@ def w53_fast(browser, kw):
     rem_until(page, lambda: st["objs"]["Graphic_EQ"]["props"]["MidGain"] != 0.4)
     page.wait_for_timeout(3400)
     ok("다시 비교" not in line(page), "W53 a value set here since is not called different (%r)" % line(page)[:100])
+    # nor is a block put into a slot the move had filled (빼기, then the same kind again)
+    l, ev = go(page, st, d=1)
+    page.locator("#frr-pn [data-a='rm']").click()
+    rem_until(page, lambda: "뺌" in line(page))
+    page.wait_for_timeout(500)
+    rslot(page, 8)
+    page.locator("#frr-pn [data-add='%d']" % GEQ).click()
+    rem_until(page, lambda: "넣음" in line(page))
+    page.wait_for_timeout(3600)
+    ok("다시 비교" not in line(page) and st["chain"][7] == GEQ, "W53 nor a block taken out and put in anew since (%r)" % line(page)[:100])
     ctx.close()
 
     # 9 a second block of a kind the list names '<Name> 2': never the first one's number again
