@@ -83,6 +83,7 @@
   //   SIGN.pickup(p)            the pickup in use: 'neck' | 'mid' | 'bridge'
   //   SIGN.path(p)              menu path 'Menu > Global Settings > Wi-Fi' or a list, with the unit's icons
   //   SIGN.proof(k, o)          'book' 매뉴얼, 'ok' 기기에서 확인, 'todo' 기기 확인 전, 'own' 설계값; o.n another name
+  //   SIGN.get('guess' | 'user', o)   추론, 사용자·리뷰 보고: the other sources of a sentence (배우기 lx puts them for the brackets)
   //   SIGN.unit(k, o)           'real' the unit, 'pretend' the model of it
   //   SIGN.res(k, o)            a record: pass fail part hold skip todo
   //   SIGN.gauge(v, lo, hi, text, o)   the number and its place on the scale (0 inside: from the middle)
@@ -1088,14 +1089,14 @@
   function connSeen() { if (general() && REC.ui.conn !== '1') { REC.ui.conn = '1'; saveRec(); } }
   // v0.34.1: a setting stands as on the unit's screen, under the name of its page; footswitches and MIDI numbers as a sheet of two columns
   function quickItem(q, name) {
-    var tab = '', h = '', set = /^Global/.test(q.t), two = q.t === '풋스위치 바로가기' || q.t === '자주 쓰는 MIDI CC';
-    if (set) h = q.s.map(function (x) {
-      var m = /^(General|Expression Pedal) > (.+?) = (.+?)(?: \((.+)\))?$/.exec(x), o;
-      if (!m) return '<p class="small qi">' + lx(x) + '</p>';
-      o = (m[1] !== tab ? '<p class="stab">' + esc(m[1]) + '</p>' : '') + setRows('|' + m[2].replace(' > ', ' › ') + '=' + m[3]) + (m[4] ? '<p class="small mut qn">' + footText(m[4]) + '</p>' : '');
-      tab = m[1];
-      return o;
-    }).join('');
+    var h = '', G = {}, set = /^Global/.test(q.t), two = q.t === '풋스위치 바로가기' || q.t === '자주 쓰는 MIDI CC';
+    if (set) {
+      q.s.forEach(function (x) { // the settings of a page of the unit together, in the order of the first
+        var m = /^(General|Expression Pedal) > (.+?) = (.+?)(?: \((.+)\))?$/.exec(x), k = m ? m[1] : '';
+        (G[k] = G[k] || []).push(m ? '<span class="ur"><span>' + esc(m[2].replace(' > ', ' › ')) + (m[4] ? ' <span class="small mut">' + footText(m[4]) + '</span>' : '') + '</span> <b>' + esc(m[3]) + '</b></span>' : '<p class="small qi">' + lx(x) + '</p>');
+      });
+      h = Object.keys(G).map(function (k) { return k ? '<p class="stab">' + esc(k) + '</p><span class="uset">' + G[k].join(' ') + '</span>' : G[k].join(''); }).join('');
+    }
     else if (two) h = '<dl class="kv qkv">' + q.s.map(function (x) { var m = /^(CC#[\d~]+) (.+)$/.exec(x) || /^([^:]+): (.+)$/.exec(x) || [0, '', x]; return '<dt>' + esc(m[1]) + '</dt><dd>' + footText(m[2]) + '</dd>'; }).join('') + '</dl>';
     else h = '<ul class="fx-ul">' + q.s.map(function (x) { return '<li>' + footText(x) + '</li>'; }).join('') + '</ul>';
     return '<details><summary><b>' + esc(name || q.t) + '</b></summary>' + h + '</details>';
@@ -2140,7 +2141,7 @@
         (recipes ? '<h3 class="sech">쓰는 음색 레시피</h3><p class="chips">' + recipes + '</p>' : '') + ((L.src || []).length ? '<p class="small mut" style="margin-top:18px">근거: ' + esc(L.src.join(' · ')) + '</p>' : '')]
     ].filter(function (p) { return p[2]; });
     var cur = panes.some(function (p) { return p[0] === FXT.tab; }) ? FXT.tab : panes[0][0], dm = L.demo || [], dk = Math.min(FXT.dm[c] || 0, Math.max(0, dm.length - 1));
-    return '<p><a href="#learn--fx">‹ 이펙터 학습</a></p><h2 class="wpl">' + SIGN.plate(FXK[c] || c, 'on', { size: 'big', mute: true }) + '<span>' + esc(L.t) + '</span><span class="n" role="img" aria-label="' + esc(String(i + 1).padStart(2, '0') + ' / ' + LES.order.length) + '">' + (i + 1) + '/' + LES.order.length + '</span></h2>' +
+    return '<p><a href="#learn--fx">‹ 이펙터 학습</a></p><h2 class="wpl">' + SIGN.plate(FXK[c] || c, 'on', { size: 'big', mute: true }) + '<span>' + esc(L.t).replace(/ (\(.*\))$/, ' <span class="small mut">$1</span>') + '</span><span class="n" role="img" aria-label="' + esc(String(i + 1).padStart(2, '0') + ' / ' + LES.order.length) + '">' + (i + 1) + '/' + LES.order.length + '</span></h2>' +
       '<p class="fx-one">' + esc(L.one) + '</p>' +
       (dm.length > 1 ? '<div class="seg fx-dsel" role="group" aria-label="시연">' + dm.map(function (d, k) { return '<button type="button" data-fxd="' + k + '" data-c="' + esc(c) + '" aria-pressed="' + (k === dk) + '" aria-label="' + esc('시연 ' + (k + 1) + ' · ' + (FXSRCN[d.src || 'arp'] || '')) + '">' + (k + 1) + ' ' + esc(FXSRCN[d.src || 'arp'] || '') + '</button>'; }).join('') + '</div>' : '') +
       dm.map(function (d, k) { return '<div class="fx-dw" data-dk="' + k + '"' + (k === dk ? '' : ' hidden') + '>' + fxReg(c + ':' + k, d) + '</div>'; }).join('') +
@@ -3197,8 +3198,8 @@
     if (!m) return '<p>모델을 찾지 못했습니다.</p>';
     sl = D.screenLabels[m.n] || {}; k = mkind(m); back = mkinds().filter(function (x) { return x[0] === k; })[0]; F = FXCAT[m.n];
     rows = m.p.map(function (p) {
-      var g = glossFor(p[0]) || {}, opt = p[4] && p[4].length, num = p[2] !== null && p[2] !== undefined, nm = sl[p[0]] || p[0];
-      var rng = opt ? '<span class="op">' + esc(p[4].slice(0, 8).join(' · ') + (p[4].length > 8 ? ' …(' + p[4].length + ')' : '')) + '</span>' : num ? scaleOf(Math.min(p[2], p[3]), Math.max(p[2], p[3]), '', '', nm + ' 범위 ' + Math.min(p[2], p[3]) + ' ~ ' + Math.max(p[2], p[3])) : p[1] === 'boolean' ? '<span class="op">On/Off</span>' : '—';
+      var g = glossFor(p[0]) || {}, opt = p[4] && p[4].length, num = p[2] !== null && p[2] !== undefined, nm = sl[p[0]] || p[0], lo = num ? Number(Math.min(p[2], p[3]).toFixed(2)) : 0, hi = num ? Number(Math.max(p[2], p[3]).toFixed(2)) : 0;
+      var rng = opt ? '<span class="op">' + esc(p[4].slice(0, 8).join(' · ') + (p[4].length > 8 ? ' …(' + p[4].length + ')' : '')) + '</span>' : num ? scaleOf(lo, hi, '', '', nm + ' 범위 ' + lo + ' ~ ' + hi) : p[1] === 'boolean' ? '<span class="op">On/Off</span>' : '—';
       return '<li><details><summary><span class="pl-h"><b>' + esc(nm) + '</b><span class="pl-v">' + rng + '</span></span>' + (g.meaning && g.meaning !== '—' ? '<span class="pl-m">' + esc(said(g.meaning)) + '</span>' : '') + '</summary>' +
         (g.response && g.response !== '—' ? '<p class="pl-r">' + esc(said(g.response)) + '</p>' : '') + '<p class="pl-r">' + esc((sl[p[0]] ? '키 ' + p[0] + ' · ' : '') + said(g.unit || '단위 미확인')) + '</p></details></li>';
     }).join('');
@@ -3215,7 +3216,7 @@
   }
   function compareView() {
     var a, b, keys = [], dif = [], same = [];
-    if (cmpSel.length < 2) return '<p><a href="#learn--effects">‹ 이펙터 사전</a></p><h2>모델 비교</h2><p>모델 두 개를 비교에 추가: 모델 화면의 비교에 추가 · 지금 ' + cmpSel.length + '/2</p>';
+    if (cmpSel.length < 2) return '<p><a href="#learn--effects">‹ 이펙터 사전</a></p><h2>모델 비교</h2><p>모델 두 개를 비교에 추가 · 지금 ' + cmpSel.length + '/2</p>';
     a = MODEL[cmpSel[0]]; b = MODEL[cmpSel[1]];
     [a, b].forEach(function (m) { m.p.forEach(function (p) { if (keys.indexOf(p[0]) < 0) keys.push(p[0]); }); });
     function has(m, k) { var p = m.p.filter(function (x) { return x[0] === k; })[0]; return p ? (p[4] && p[4].length ? '옵션 ' + p[4].length : (p[2] !== null && p[2] !== undefined ? Math.min(p[2], p[3]) + '~' + Math.max(p[2], p[3]) : p[1])) : '—'; }

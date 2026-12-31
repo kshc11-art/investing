@@ -1602,7 +1602,7 @@ def w17(browser, kw):
         go(page, "#learn--fx--" + c)
         n = page.locator(".fx-demo").count()
         ok(n == len(L["cats"][c].get("demo", [])) and n >= 1, "W17 %s: %d demo cards" % (c, n))
-        ok(L["cats"][c]["t"] in page.inner_text("#view h2"), "W17 %s title" % c)
+        ok(L["cats"][c]["t"] in " ".join(page.inner_text("#view h2").split()), "W17 %s title" % c)  # v0.34.1: the bracket of 신스 is a second line
     go(page, "#learn--fx--delay")
     page.click("[data-fx=play] >> nth=0")
     page.wait_for_timeout(400)
@@ -28966,7 +28966,7 @@ def w49_first(browser, kw):
                 p.wait_for_timeout(60)
             b = p.evaluate("""() => { const t = document.querySelector('#view .tut-end .row').getBoundingClientRect().right; return Array.from(document.querySelectorAll('#view .tut-end [data-tut]')).map(e => {
                 const q = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(q.top), Math.round(q.height), q.right <= t, e.getAttribute('data-v'), e.getAttribute('aria-pressed')]; }); }""")
-            ok([x[0] for x in b] == ["완료됨 ✓" if v == "done" else "이 튜토리얼 완료", "해당 없음", "안 됨"] and len({x[1] for x in b}) == 1 and all(x[2] >= 44 and x[3] for x in b)
+            ok([x[0] for x in b] == ["완료됨 ✓" if v == "done" else "완료", "해당 없음", "안 됨"] and len({x[1] for x in b}) == 1 and all(x[2] >= 44 and x[3] for x in b)
                and [x[4] for x in b if x[5] == "true"] == ([v] if v else []), "W49 2) %d px, %s pressed: 완료, 해당 없음 and 안 됨 on one row, 44 px (%r)" % (w, v or "nothing", b))
             if v in ("skip", "fail"):
                 o = p.locator('#view .tut-end [data-v="%s"]' % ("fail" if v == "skip" else "skip")).evaluate(BG)
@@ -29272,7 +29272,7 @@ def w50_first(browser, kw):
                   "a 먼저 확인할 것 11 · 내 마지막 확인: 2026-12-10 -> #diag--checks", "h 작업", "a 합주 준비 음량 볼륨 페달 -> #rig--LEMON--pedal", "a 가상 기기 실습용 · 기기 아님 -> #dev"] + ZOOM,
         "#learn": ["h 배우기", DOOR, "h 가상 기기 가상", "h 다음 단계", "a %s -> #learn--tut--F01" % first[0]["title"], "h " + first[0]["title"], "h 레슨", "a 처음 사용 0/%d -> #learn--first" % len(first)] +
                   ["a %s -> %s" % x for x in LEARN[1:]] + ["h 빠른 설정"] + ["+ " + q["t"] for q in tj["quick"]] + ["h 처음 사용"] +
-                  ["a %s %s -> #learn--tut--%s" % (t["title"], t["what"], t["id"]) for t in first],
+                  ["a %s · %s -> #learn--tut--%s" % (t["title"], t["what"], t["id"]) for t in first],  # v0.34.1: what it is, in the row's name
         "#tone": tone("LEMON", "Lemon", "米津玄師"),
         "#diag": GEN["#diag"][:6] + ["+ 장비 상태 FW 5.2.0 · 방식 A · 미확인 4", "h 문제 해결", "b 6번 현", "b 기기 확인", "b 증상별", "b 기록", "b 예", "b 아니오", "h 진단 카드 E01~E16"] +
                  ["a %s -> #diag--item--%s" % (i, i) for i in "E01 E02 E03 E04 E05 E14 E15 E16 E06 E09 E10 E07 E08 E11 E13 E12".split()] + ["+ 검증 표시"],
@@ -29340,7 +29340,7 @@ def w50_first(browser, kw):
             t = p.inner_text("#view")
             ok(not re.search(r"(?<![A-Za-z0-9])[FTGA]\d\d(?!\d)", t), "W50 first b) %s %s: no tutorial number (%r)" % (kind, r, re.findall(r"(?<![A-Za-z0-9])[FTGA]\d\d(?!\d)", t)[:4]))
         go(p, "#learn--feature")
-        rows = p.evaluate("() => Array.from(document.querySelectorAll('#view ul.list a')).map(a => [(a.querySelector('b') || {}).textContent, (a.querySelector('.small') || {}).textContent, a.getAttribute('href')])")
+        rows = p.evaluate("() => Array.from(document.querySelectorAll('#view ul.list a')).map(a => [(a.querySelector('b') || {}).textContent, a.getAttribute('aria-label').split(' · ').slice(1).join(' · '), a.getAttribute('href')])")
         ok(rows == [[t["title"], t["what"], "#learn--tut--" + t["id"]] for t in tj["tutorials"] if t["cat"] == "feature"], "W50 first b) %s #learn--feature: title, then what it is (%r)" % (kind, rows[:2]))
         go(p, "#learn--tut--F03")
         ok("F03" in p.inner_text("#view"), "W50 first b) the tutorial's own screen keeps its number")
@@ -29411,8 +29411,8 @@ def w50_first(browser, kw):
     p.wait_for_timeout(250)
     ok(o + [p.locator("#view " + F).evaluate("e => e.parentNode.open")] == [True, False], "W50 first d) gen #tab: back from a song the fold is open, closed again on a new visit (%r)" % o)
     press("#learn", "details.quick > summary", "details.quick details >> nth=0 >> summary")
-    ok(p.locator("#view details.quick details").first.locator("li").first.is_visible() and p.locator("#view details.quick details").count() == 4, "W50 first d) gen #learn: a 빠른 설정 item in 2 taps, four of them")
-    q = p.evaluate("() => [document.querySelector('#view details.quick > summary .small').textContent.split(' · '), Array.from(document.querySelectorAll('#view details.quick details b')).map(b => b.textContent)]")
+    ok(p.locator("#view details.quick details").first.locator(".uset").first.is_visible() and p.locator("#view details.quick details").count() == 4, "W50 first d) gen #learn: a 빠른 설정 item in 2 taps, four of them")
+    q = p.evaluate("() => [document.querySelector('#view details.quick > summary .small').textContent.split(' · '), Array.from(document.querySelectorAll('#view details.quick details > summary b')).map(b => b.textContent)]")
     ok(len(q[0]) == len(q[1]) and all(a in b for a, b in zip(*q)), "W50 first d) the row's line names its four items in their order (%r)" % q)
     c.close()
     c, p = w50_phone(browser, kw, rec=W50_REC, errs=errs)
