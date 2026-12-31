@@ -74,7 +74,7 @@
   // the thing's own name stands beside. No sign says a fact alone that is nowhere in words: its name is that word.
   //   SIGN.plate(name, st, o)   block kind: st 'on' filled, 'off' outline, 'same' 그대로; o.size 'xs' | 'sm' | 'big'
   //   SIGN.to(name, a, b, o)    the plate before → the plate after
-  //   SIGN.chain(list, o)       plates on their cable: [{n: name, st: 'on'}]; o.name what it is
+  //   SIGN.chain(list, o)       plates on their cable: [{n: block, st: 'on', t: its model}]; o.name what it is
   //   SIGN.state(st, word)      ● 켬  ○ 끔  – 그대로; word true: with the word
   //   SIGN.fs(g, n, o)          footswitch: 'tap' | 'hold' | 'two' (n '1+2') ; o.s seconds of a hold
   //   SIGN.touch(at, g, o)      a place on the small drawing of the unit, lit: at a key of SIGN.at; g 'tap' | 'dbl' | 'hold'
@@ -131,8 +131,8 @@
     S.get = function (id, o) {
       var d = S.def[id];
       o = o || {};
-      return '<span class="sgn s-' + id + (o.cls ? ' ' + o.cls : '') + '" data-sg="' + id + '"' + (o.mute ? ' aria-hidden="true"' : ' role="img" aria-label="' + esc(o.n || d[1]) + '"') +
-        (o.t ? ' title="' + esc(o.t) + '"' : '') + (o.at || '') + '>' + svg(o.d || d[4]) + (o.v ? '<b class="v">' + esc(o.v) + '</b>' : '') + (d[2] && !o.bare && !o.mute ? '<span class="w">' + esc(o.w || d[2]) + '</span>' : '') + '</span>';
+      return '<span class="sgn si-' + id + (o.cls ? ' ' + o.cls : '') + '" data-sg="' + id + '"' + (o.mute ? ' aria-hidden="true"' : ' role="img" aria-label="' + esc(o.n || d[1]) + '"') +
+        (o.t ? ' title="' + esc(o.t) + '"' : '') + (o.at || '') + '>' + svg(o.d || d[4]) + (d[2] && !o.bare && !o.mute ? '<span class="w">' + esc(o.w || d[2]) + '</span>' : '') + (o.v ? '<b class="v">' + esc(o.v) + '</b>' : '') + '</span>';
     };
     // ---- block kinds, by the remote's own rule (kindOf there) and, for a model name, by the section of the model list
     function key(t) { var k = String(t === null || t === undefined ? '' : t).toLowerCase().replace(/[^a-z0-9]/g, ''); return KD.al.hasOwnProperty(k) ? KD.al[k] : k; }
@@ -172,7 +172,7 @@
     };
     S.chain = function (list, o) {
       o = o || {};
-      return '<span class="chn' + (o.size ? ' ' + o.size : '') + '"' + (o.mute ? ' aria-hidden="true"' : ' role="img" aria-label="' + esc((o.name ? o.name + ' ' : '') + '블록 ' + list.length + '개: ' + list.map(function (b, i) { return (i + 1) + ' ' + b.n + (b.w || b.st ? ' ' + (b.w || STN[b.st]) : ''); }).join(', ')) + '"') + '>' +
+      return '<span class="chn' + (o.size ? ' ' + o.size : '') + '"' + (o.mute ? ' aria-hidden="true"' : ' role="img" aria-label="' + esc((o.name ? o.name + ' ' : '') + '블록 ' + list.length + '개: ' + list.map(function (b, i) { return (i + 1) + ' ' + (b.t || b.n) + (b.w || b.st ? ' ' + (b.w || STN[b.st]) : ''); }).join(', ')) + '"') + '>' +
         list.map(function (b) { return S.plate(b.n, b.st || 'on', { mute: true }); }).join('') + '</span>';
     };
     S.state = function (st, word) { return '<span class="stm ' + st + '" data-sg="' + st + '"' + (word ? '' : ' role="img" aria-label="' + STN[st] + '"') + '><i aria-hidden="true"></i>' + (word ? STN[st] : '') + '</span>'; };
@@ -215,7 +215,7 @@
     S.touch = function (at, g, o) {
       var l = {}, id = g === 'dbl' ? 'dbl' : g === 'hold' ? 'press' : 'touch';
       l[at] = g || 'tap';
-      return '<span class="sgn s-touch dv" data-sg="' + id + '">' + S.device(l, o) + '</span>';
+      return '<span class="sgn si-touch dv" data-sg="' + id + '">' + S.device(l, o) + '</span>';
     };
     S.knob = function (d) { return S.get('knob', { n: '노브 ' + (d === 'left' ? '왼쪽으로 돌리기' : d === 'right' ? '오른쪽으로 돌리기' : '돌리기'), cls: d === 'left' ? 'flip' : '' }); };
     S.drag = function (d) { return S.get('drag', { n: { up: '위로', down: '아래로', left: '왼쪽으로', right: '오른쪽으로' }[d] ? { up: '위로', down: '아래로', left: '왼쪽으로', right: '오른쪽으로' }[d] + ' 끌기' : '끌기', cls: 'to-' + (d || 'right') }); };
@@ -850,8 +850,8 @@
   // v0.34.1: a Rig as a picture: its blocks in a Scene as plates on their cable
   function rigPlates(r, sc) {
     return (r.blocks || []).map(function (b) {
-      var st = stateOf(b, sc).cls;
-      return { n: b.block, st: { on: 'on', keep: 'same' }[st] || 'off', w: st === 'auto' ? 'AUTO' : '' };
+      var st = stateOf(b, sc).cls, v = (b.sides && b.sides.A) || {}, m = v.model || v.cab || '';
+      return { n: b.block, t: b.block + (m && m !== b.block ? ' ' + m : ''), st: { on: 'on', keep: 'same' }[st] || 'off', w: st === 'auto' ? 'AUTO' : '' };
     });
   }
   function rigChain(r, sc, o) { return SIGN.chain(rigPlates(r, sc), o || { name: r.title + (sc ? ' ' + sc.name : '') }); }
@@ -1158,7 +1158,7 @@
   }
   // the drawing of the unit as the door of 가상 기기
   function devDoor(tag) {
-    return '<a class="devdoor" href="#dev">' + SIGN.device({}, { big: true, name: '화면 · 풋스위치 · 노브 눌러 보기' }) + '<span class="cap"><' + (tag || 'b') + '>가상 기기</' + (tag || 'b') + '>' + mark('가상') + '<span class="chev" aria-hidden="true"></span></span></a>';
+    return '<a class="devdoor" href="#dev">' + SIGN.device({}, { big: true, name: '조작 실습 · 화면 · 풋스위치 · 노브 눌러 보기' }) + '<span class="cap"><' + (tag || 'b') + '>가상 기기</' + (tag || 'b') + '>' + mark('가상') + '<span class="chev" aria-hidden="true"></span></span></a>';
   }
   V.home = function () {
     var safety = safetyBanner(), pend = chkPend(), gen = general();
@@ -8118,7 +8118,7 @@
         '<section class="hero nowplay"><a class="obj" href="' + H('rig', hr.id) + '"><b>' + esc(name) + '</b><span>' + esc(hr.kind === 'song' ? hr.artist : hr.title) + '</span><span class="chev" aria-hidden="true"></span></a>' + rigChain(hr, sceneByName(hr, hr.savedScene)) +
         '<div class="row"><a class="btn pri big" href="' + H('play', hr.id) + '" aria-label="연주 시작 · 수동 연주 안내">' + ICON.play + '연주 시작</a></div></section>' +
         '<h3 class="sech">합주 준비</h3><ul class="setlist">' + row('음량 · 볼륨 페달', H('rig', hr.id, 'pedal'), GICON.pedal, '', name + ' · Scene별 음량 · 페달 범위') +
-        row('소리 · 파일', '#learn--sound', GICON.cloud, 'Practice Tool · NAM · Clone · IR · USB') + '</ul>' +
+        row('소리 · 파일', '#learn--sound', GICON.cloud, 'Practice Tool · NAM · Clone · IR · USB', '기기 Practice Tool · NAM · Clone · IR · USB') + '</ul>' +
         (gen ? mineFold('tab', '합주 세트리스트 ' + D.setlist.length + '곡 · 탭 연습 ' + nt + '곡', songList(), set) : songList());
     }
     if (TP.rig !== r.id) tpLoad(r.id);
