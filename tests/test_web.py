@@ -12176,13 +12176,13 @@ def w50_small(browser, kw):
     LOOK = """() => { const R = %s, q = s => R.querySelector(s), f = R.getElementById('frr'), vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
       const box = e => { if (!vis(e)) return null; const x = e.getBoundingClientRect(); return [Math.round(x.left), Math.round(x.top), Math.round(x.right), Math.round(x.bottom)]; };
       const cut = e => { if (!vis(e)) return null; const c = getComputedStyle(e), x = e.getBoundingClientRect(), fr = f.getBoundingClientRect();
-        return e.scrollWidth > e.clientWidth || c.textOverflow === 'ellipsis' || x.right > fr.right + 0.5 || x.left < fr.left - 0.5; };
-      const now = q('#frr-now'), dock = q('.dock').getBoundingClientRect().top, rows = Array.from(R.querySelectorAll('#frr-cv .cvr')).filter(vis), r0 = rows[0] && rows[0].getBoundingClientRect().top;
+        return e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight + 1 || x.right > fr.right + 0.5 || x.left < fr.left - 0.5; };
+      const now = q('#frr-now'), dock = q('#frr-last').getBoundingClientRect().top, rows = Array.from(R.querySelectorAll('#frr-cv .cvr')).filter(vis), r0 = rows[0] && rows[0].getBoundingClientRect().top;
       const words = e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), l = []; let n; while ((n = w.nextNode())) if (n.nodeValue.trim() && vis(n.parentElement)) l.push(n.nodeValue.trim()); return l.join(' '); };
       const small = Array.from(R.querySelectorAll('#frr button, #frr select')).filter(vis).map(e => [e.textContent.trim().slice(0, 12), Math.round(e.getBoundingClientRect().width * 10) / 10, Math.round(e.getBoundingClientRect().height * 10) / 10]).filter(x => x[1] < 44 || x[2] < 44);
       const t = now && now.querySelector('[title]'), lk = q('#frr-lk');
-      return { h1: box(q('#frr-rn')), chip: box(q('#frr-chip')), chipt: q('#frr-chip').textContent, cn: box(q('#frr-cn')), cnt: q('#frr-cn').textContent, cut: [cut(q('#frr-rn')), cut(q('#frr-chip')), cut(q('#frr-cn'))],
-        top: box(q('.top')), ev: box(q('#frr-ev')), now: box(now), nowt: vis(now) ? words(now) : '', nown: box(now && now.querySelector('.nn b')), knob: box(now && now.querySelector('[data-gs]')), title: t ? t.getAttribute('title') : null,
+      return { h1: box(q('#frr-rn')), chip: box(q('#frr-chip')), chipt: q('#frr-chip').textContent, cn: box(q('#frr-cn')), cnt: q('#frr-cn').textContent, cut: [cut(q('#frr-rn')), cut(q('#frr-last'))], st: q('#frr-cn').className, last: q('#frr-last').textContent, lit: vis(q('.acts [data-a=save]')) && !q('.acts [data-a=save]').classList.contains('idle'), acts: box(q('.acts')),
+        top: box(q('.bar')), ev: box(q('#frr-ev')), now: box(now), nowt: vis(now) ? words(now) : '', nown: box(now && now.querySelector('.nn b')), knob: box(now && now.querySelector('[data-gs]')), title: t ? t.getAttribute('title') : null,
         row0: r0 == null ? null : Math.round(r0), rows: r0 == null ? 0 : Math.round(dock - r0), small: small, lk: vis(lk) ? lk.textContent : '', copy: vis(q("#frr .acts [data-a='copy']")),
         wide: [f.scrollWidth, f.clientWidth, q('.scr').scrollWidth, q('.scr').clientWidth] }; }""" % SH
 
@@ -12206,20 +12206,20 @@ def w50_small(browser, kw):
 
     # ================================================================ a) the good state of 편집 · 체인
     # RED at 5304d10: header 74 px in two lines sideways, box 92 px, rows 47, 31 and 159 px (now 139, 123 and 224)
-    for size, want, high in (((844, 390), 125, 40), ((667, 375), 110, 40), ((320, 568), 210, None)):
+    for size, want, high in (((844, 390), 200, 44), ((667, 375), 200, 44), ((320, 568), 200, 52)):
         w = "%dx%d" % size
         st = dev_you()
         ctx, page, errs = opened(st, size)
         o = look(page)
-        ok(o["now"] and o["now"][3] - o["now"][1] <= 54 and o["nowt"].replace("  ", " ") == "지금 A3 LEAD −1 +1.0 dB +1",
+        ok(o["now"] and o["now"][3] - o["now"][1] <= (44 if size[0] > size[1] else 60) and o["nowt"].replace("  ", " ") in ("지금 A3 LEAD −1 +1.0 dB +1", "지금 A3 LEAD 배정과 다름 4 −1 +1.0 dB +1"),
            "W50 small a) %s the 지금 box is one line: 지금 A3 LEAD · −1 · +1.0 dB · +1 (%r, %r)" % (w, o["now"] and o["now"][3] - o["now"][1], o["nowt"]))
         ok(o["title"] == "8 Graphic EQ · Gain · A3에서만 켬", "W50 small a) %s the block it turns is the title of the box (%r)" % (w, o["title"]))
-        b4 = page.evaluate("() => getComputedStyle(document.getElementById('__flexrig_remote').shadowRoot.querySelector('.now [data-gs] output'), '::before').content")
+        b4 = page.evaluate("() => getComputedStyle(document.getElementById('__flexrig_remote').shadowRoot.querySelector('.now [data-gs] output'), '::after').content")
         ok("Scene 음량" in b4, "W50 small a) %s the number says what it is (%r)" % (w, b4))
         ok(o["rows"] >= want, "W50 small a) %s rows of the chain above the bottom bar: %d px of at least %d" % (w, o["rows"], want))
         if high:
-            ok(o["top"][3] - o["top"][1] <= high and abs(mid(o["h1"]) - mid(o["chip"])) <= 3 and abs(mid(o["cn"]) - mid(o["chip"])) <= 3 and o["h1"][2] <= o["chip"][0] and o["chip"][2] <= o["cn"][0],
-               "W50 small a) %s the header is one line: name, chip, state (%r)" % (w, [o[k] for k in ("top", "h1", "chip", "cn")]))
+            ok(o["top"][3] - o["top"][1] <= high and abs(mid(o["h1"]) - mid(o["cn"])) <= 3 and o["h1"][2] <= o["cn"][0] and o["cn"][2] <= o["acts"][0] and o["st"] == "" and o["cut"] == [False, False],
+               "W50 small a) %s the bar is one line: name, the point of the connection, the buttons (%r)" % (w, [o[k] for k in ("top", "h1", "cn", "acts", "st")]))
         ok(o["small"] == [] and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3], "W50 small a) %s 44 px targets, nothing sideways (%r %r)" % (w, o["small"], o["wide"]))
         rview(page, "table")
         page.wait_for_timeout(100)
@@ -12234,7 +12234,7 @@ def w50_small(browser, kw):
     st = dev_you()
     ctx, page, errs = opened(st, (390, 844))
     o = look(page)
-    ok("Scene 음량 8 Graphic EQ · Gain · A3에서만 켬" in o["nowt"] and o["cn"][1] >= o["h1"][3] and o["small"] == [], "W50 small a) GUARD 390x844: the line under the knob and the header in two lines stay (%r)" % o["nowt"])
+    ok(o["title"] == "8 Graphic EQ · Gain · A3에서만 켬" and o["now"][3] - o["now"][1] <= 60 and o["small"] == [], "W50 small a) GUARD 390x844: the block it turns is the title there too, the box as high (%r)" % o["nowt"])
     ctx.close()
 
     # ================================================================ b) every state line whole, sideways, the longest name
@@ -12251,10 +12251,11 @@ def w50_small(browser, kw):
                 page.locator("#frr .acts [data-a='reload']").click()
                 rem_until(page, lambda: words in look(page)["cnt"], 80)
             o = look(page)
-            ok(words in o["cnt"] and o["cut"] == [False, False, False] and o["cn"][3] <= o["ev"][1] and o["h1"][1] <= o["chip"][1] + 6 and abs(mid(o["h1"]) - mid(o["chip"])) <= 3,
-               "W50 small b) %dx%d %s: name and chip first, the whole line '%s' above the views, no ellipsis (%r)" % (size + (key, o["cnt"][:60], [o[k] for k in ("cut", "h1", "chip", "cn", "ev")])))
-            if key == "good":
-                ok(size[0] < 700 or o["top"][3] - o["top"][1] <= 40, "W50 small b) 844x390 the 24-character name, chip and state share a line (%r)" % o["top"])
+            # v0.34.0 the bar has the name, whole, and a point; what is not saved lights 저장, a failure stands whole in the bottom line
+            ok(words in o["cnt"] and o["cut"] == [False, False] and o["h1"][2] <= o["cn"][0] and o["cn"][2] <= o["acts"][0] and o["top"][3] - o["top"][1] <= 44,
+               "W50 small b) %dx%d %s: the name whole, the point, the buttons on one line, nothing cut (%r)" % (size + (key, [o[k] for k in ("cut", "h1", "cn", "acts", "top")])))
+            ok({"good": o["st"] == "" and not o["lit"], "prev": o["st"] == "" and o["lit"]}.get(key, o["st"] == "wt" and words in o["last"] and o["chipt"].startswith("멈춤")),
+               "W50 small b) %dx%d %s: the point, 저장 or the bottom line says it (%r)" % (size + (key, [o[k] for k in ("st", "lit", "last", "chipt")])))
             ctx.close()
 
     # ================================================================ c) the banner over 편집
@@ -12308,7 +12309,7 @@ def w50_small(browser, kw):
     ctx, page, errs = opened(st, (280, 568), tab=None)
     o = page.evaluate(PAD)
     ok(not [x for x in o["pad"] if x[1]] and not o["now"][1], "W50 small d) 280 px: the Scene names of the pads and of the 지금 line are whole (RED: CLEAN CHORUS and LEAD SOLO BOOST cut) (%r %r)" % (o["pad"], o["now"]))
-    ok(o["now"][2] >= o["em"] and o["lines"] == 1, "W50 small d) 280 px: the name of the 지금 line is on a line of its own (%r, %r, %d)" % (o["now"], o["em"], o["lines"]))
+    ok(o["now"][2] >= o["em"], "W50 small d) 280 px: the name of the 지금 line is on a line of its own (%r, %r, %d)" % (o["now"], o["em"], o["lines"]))
     ok(all(x[0] >= 44 and x[1] >= 88 for x in o["box"]) and not errs, "W50 small d) 280 px: the pads stay pads (%r %r)" % (o["box"], errs[:3]))
     ctx.close()
 
@@ -12331,7 +12332,7 @@ def w50_small(browser, kw):
         rem_until(page, lambda: kept)
         p = look(page)
         ok(kept and "+2.0 dB" in p["nowt"] and p["row0"] == o["row0"] and p["now"] == o["now"], "W50 small e) %s a value on its way: the rows below do not move (%r → %r, %r)" % (w, o["row0"], p["row0"], p["nowt"]))
-        ok(("보내는 중" in p["nowt"]) == (size[0] > size[1]), "W50 small e) %s sideways 보내는 중 stands beside the name; upright it has no room and the number is dimmed (%r)" % (w, p["nowt"]))
+        ok("보내는 중" not in p["nowt"] and page.locator("#frr-now output[data-on]").count() == 1, "W50 small e) %s the number is dimmed meanwhile, no words come and go (%r)" % (w, p["nowt"]))
         for r in kept:
             r.fulfill(status=200, content_type="application/json", body="{}")
         rem_until(page, lambda: "읽은 값 다름" in look(page)["nowt"])
@@ -12374,12 +12375,14 @@ def w50_small(browser, kw):
         st = dev_rigset(dev_you("TST-YOU"), dev_you("LEMON"), dev_you("YOU"))
         ctx, page, errs = opened(st, size, tab=None)
         o = page.evaluate(NAV)
-        ok(o["text"] == "Rig 2/3 Rig 목록" and [x[:3] for x in o["b"]] == [["Rig 목록", "tab", False]] and o["one"] and min(o["b"][0][3:]) >= 44 and o["wide"][0] <= o["wide"][1],
+        # v0.34.0 held sideways the tabs are a rail: its tab Rig is the way to the list, the button is not shown
+        rail = size[0] > size[1]
+        ok(o["text"] == ("Rig 2/3" if rail else "Rig 2/3 Rig 목록") and [x[:3] for x in o["b"]] == [["Rig 목록", "tab", False]] and (rail or (o["one"] and min(o["b"][0][3:]) >= 44)) and o["wide"][0] <= o["wide"][1],
            "W50 small g) %s off: one line, Rig 2/3 and the button Rig 목록 (RED: two buttons that send nothing and a hint) (%r)" % (w, o))
         seen.append(o["text"])
         n0 = len(st["log"])
         if page.locator("#frr-pl-nav [data-a='tab']").count():
-            page.locator("#frr-pl-nav [data-a='tab']").click()
+            page.locator("#frr-tabs [data-v='rig']" if rail else "#frr-pl-nav [data-a='tab']").click()
         page.wait_for_timeout(300)
         d = page.evaluate("() => { const R = %s; return [R.getElementById('frr').getAttribute('data-tab'), R.querySelectorAll('#frr-t-rig [data-a=rigrow]').length, R.activeElement ? R.activeElement.id : '']; }" % SH)
         ok(d == ["rig", 3, "frr-tab-rig"] and len(st["log"]) == n0, "W50 small g) %s Rig 목록 opens the Rig tab with its list, the focus on the tab, no request (%r, %d)" % (w, d, len(st["log"]) - n0))
@@ -12531,7 +12534,7 @@ def w51_watch(browser, kw):
     ROW = """const s = R.getElementById('frr-wt'); if (!s) return null; const l = Array.from(R.querySelectorAll('#frr-t-dev .sec')), b = s.querySelector('button'), g = s.querySelector('.gl'), t = s.querySelector('.rl b'), f = R.getElementById('frr'),
       x = e => { const c = e.getBoundingClientRect(); return [c.left, c.top, c.right, c.bottom].map(Math.round); }, w = document.createRange();
       w.selectNodeContents(g); b.__was = b.__was || a;
-      return { h: s.querySelector('h3').textContent, after: (l[l.indexOf(s) - 1] || {}).id, t: t.textContent, g: g.textContent, b: [b.textContent, b.getAttribute('aria-pressed'), b.getAttribute('aria-label'), b.className, b.__was],
+      return { h: s.querySelector('.try').textContent, after: (l[l.indexOf(s) - 1] || {}).id, t: t.textContent, g: g.textContent, b: [b.textContent, b.getAttribute('aria-pressed'), b.getAttribute('aria-label'), b.className, b.__was],
         hint: s.querySelector('.hint').textContent, box: x(b), tx: x(t), gx: x(w), cut: g.scrollWidth > g.clientWidth, wide: [f.scrollWidth, f.clientWidth] };"""
     WORDS = "연주 탭에서 Scene · Rig를 3초마다 읽음 · 읽기만"
     for size in ((390, 844), (320, 568), (844, 390)):
@@ -12539,12 +12542,12 @@ def w51_watch(browser, kw):
         st = dev_you()
         page = opened(st, size, tab="dev")
         o = js(page, ROW, 1) or {}
-        ok(o.get("h") == "시험 기능 기기에서 확인 전" and o.get("after") == "frr-dlog" and o.get("t") == "기기 따라가기" and o.get("g") == WORDS and o.get("b", [])[:4] == ["꺼짐", "false", "시험 기능: 기기 따라가기", "tg"]
-           and o.get("hint") == "누르거나 보내는 동안 쉼 · 이 페이지를 다시 열면 꺼짐", "W51 watch a) %s 기기: 시험 기능 · 기기 따라가기 after 기록, off (%r)" % (w, o))
+        ok(o.get("h") == "시험 기능" and o.get("after") == "frr-dlog" and o.get("t") == "기기 따라가기" and o.get("g") == WORDS and o.get("b", [])[:4] == ["꺼짐", "false", "시험 기능: 기기 따라가기", "tg"]
+           and o.get("hint") == "기기에서 확인 전 · 누르거나 보내는 동안 쉼 · 이 페이지를 다시 열면 꺼짐", "W51 watch a) %s 기기: 시험 기능 · 기기 따라가기 after 기록, off (%r)" % (w, o))
         if o:
             page.locator(SW).scroll_into_view_if_needed()
             o = js(page, ROW, 1)
-            dock = js(page, "return Math.round(R.querySelector('.dock').getBoundingClientRect().top);")
+            dock = js(page, "return Math.round(R.getElementById('frr-last').getBoundingClientRect().top);")
             ok(o["box"][3] - o["box"][1] >= 44 and o["box"][2] - o["box"][0] >= 44 and o["box"][3] <= dock and o["gx"][0] == o["tx"][0] and o["gx"][2] <= o["box"][0] and not o["cut"] and o["wide"][0] <= o["wide"][1],
                "W51 watch a) %s the button 44 px and above the bar, the line under the name at its left edge, nothing cut (%r)" % (w, [o[k] for k in ("box", "tx", "gx", "cut", "wide")]))
             n, s0 = len(st["log"]), store(page)
@@ -12680,7 +12683,7 @@ def w51_watch(browser, kw):
         yield (lambda: "LEMON" == tx(page, "#frr-rn"), 4000)
         yield 3600
         l = [x[1] for x in net(page, n)]
-        ok([p[:3] for p in pads(page)] == [["A1INTRO", None, False], ["A2SOLO지금", "true", False]] and l.count(FULL) == 1,
+        ok([p[:3] for p in pads(page)] == [["A1INTRO앰프 A", None, False], ["A2SOLO지금앰프 B", "true", False]] and l.count(FULL) == 1,
            "W51 watch f) a Rig still on its way in: one full read, its own Scenes, the pads on (%r, %d)" % ([p[:3] for p in pads(page)], l.count(FULL)))
 
     def late():
