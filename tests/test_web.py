@@ -103,6 +103,7 @@ import glob
 import shutil
 import subprocess
 import tempfile
+import time
 from playwright.sync_api import BrowserContext, sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -5668,6 +5669,53 @@ def dev_snap(s):
     return {"chain": list(s["chain"]), "objs": json.loads(json.dumps(s["objs"])), "fs": dict(fs, props=dict(fs["props"])) if fs else None}
 
 
+def dev_at(st, ms, fn):
+    """v0.33.0: fn(st) on the mock unit once ms have passed: the first request after that does it (dev_tick, no thread)."""
+    st.setdefault("due", []).append((time.monotonic() + ms / 1000.0, fn))
+
+
+def dev_tick(st):
+    now = time.monotonic()
+    while st.get("due") and min(d[0] for d in st["due"]) <= now:
+        x = min(st["due"], key=lambda d: d[0])
+        st["due"].remove(x)
+        x[1](st)
+
+
+def dev_chain(st, slot, v):
+    """v0.33.0: one chain write on the mock: at once, or as st["lag"] says, each time looked at by the requests after it.
+    chain: ms until it takes effect (a chain read shows the slot as before until then). hide: a chain read shows it at once,
+    the block's object follows after so many ms (values written before that are lost, the old ones are read). reset: the
+    block's old values are read, and values written are kept, until it falls back to its defaults after so many ms. again:
+    [ms] more such falls. lose: the numbers of the chain writes answered and never done. clear: an emptied slot loses its
+    Scene states. Without st["lag"]: as before (at once, defaults at once)."""
+    g = st.get("lag") or {}
+    g["n"] = g.get("n", 0) + 1
+    if g["n"] in g.get("lose", ()):
+        return
+
+    def make(st):
+        if st["chain"][slot - 1] == v:
+            dev_make(st, slot)
+
+    def put(st):
+        st["chain"][slot - 1] = v
+        name = dev_obj_name(st["chain"], slot, st.get("types")).replace(" ", "_")
+        if not v and g.get("clear") and st.get("fs"):
+            for n in range(1, 7):
+                st["fs"]["props"]["Scene%d_%d_Mode" % (n, slot - 1 + st["fs"]["base"])] = 0
+        if not v or name not in st["objs"] or not (g.get("hide") or g.get("reset")):
+            make(st)
+        elif g.get("hide"):
+            st.setdefault("blind", set()).add(name)
+            dev_at(st, g["hide"], lambda st: (st["blind"].discard(name), make(st)))
+        else:
+            dev_at(st, g["reset"], make)
+        for ms in g.get("again", ()) if v else ():
+            dev_at(st, ms, make)
+    dev_at(st, g["chain"], put) if g.get("chain") else put(st)
+
+
 def mock_dev(ctx, st):
     """A stand-in for the Flex Prime's Remote API (S166 docs/api.md, MIT; Flex Prime 5.2): object-properties GET/PUT,
     object-meta GET, object-method POST, no auth, no CORS. It keeps state, so a value written is read back."""
@@ -5679,7 +5727,13 @@ def mock_dev(ctx, st):
         u = up.urlsplit(req.url)
         path = up.unquote(u.path)
         body = req.post_data if req.method in ("PUT", "POST") else None
+        dev_tick(st)
         st["log"].append((req.method, path, body))
+        if req.method == "PUT":
+            # v0.33.0 at_put: {number of a PUT: fn(st)}, something done on the unit right after that write is answered
+            st["puts"] = st.get("puts", 0) + 1
+            if st["puts"] in st.get("at_put", {}):
+                dev_at(st, 0, st["at_put"][st["puts"]])
         js = lambda o, code=200: route.fulfill(status=code, content_type="application/json", body=json.dumps(o))
         if path in ("/api/v1", "/api/v1/"):
             # the device answers its API root itself with 404 JSON (H-16); the remote runs on it
@@ -5752,10 +5806,13 @@ def mock_dev(ctx, st):
                     if obj == "/Evil/Engine/Patch/Chain":
                         for k, v in vals.items():
                             if k.startswith("ModuleType"):
-                                st["chain"][int(k[10:]) - 1] = int(v)
-                                dev_make(st, int(k[10:]))
+                                dev_chain(st, int(k[10:]), int(v))
                     else:
-                        target["props"].update(vals)
+                        # v0.33.0 skip: the numbers of the value writes answered and not kept (st["lag"]); blind: dev_chain
+                        g = st.get("lag") or {}
+                        g["v"] = g.get("v", 0) + 1
+                        if g["v"] not in g.get("skip", ()) and obj.rsplit("/", 1)[1] not in st.get("blind", ()):
+                            target["props"].update(vals)
                         st["rigs"]["dirty"] = True
                     return js({})
                 return js({"desc": "bad method"}, 405)
@@ -5822,11 +5879,14 @@ def mock_dev(ctx, st):
     ctx.route(re.compile(r"^http://headrushflexprime\.local/"), handle)
 
 
-def remote_inject(page, retry=True):
+def remote_inject(page, retry=True, late=False):
     """v0.31.0: run the remote file in the page, as the Userscripts extension does: the one place of the test groups that
     puts it in (remote_open and the groups that open the page themselves). retry False: a read that got no answer is not
-    tried again by the remote (window.__flexrigRemote.retry, v0.30.0)."""
+    tried again by the remote (window.__flexrigRemote.retry, v0.30.0). late False: the look at the moved blocks' values 3 s
+    after a run (window.__flexrigRemote.late, v0.33.0) is off: the counts of requests in the groups before it; w53_fast has it on."""
     page.add_script_tag(content=open(REMOTE_FILE, encoding="utf-8").read())
+    if not late:
+        page.evaluate("() => { if (window.__flexrigRemote) window.__flexrigRemote.late = false; }")
     if not retry:
         page.evaluate("() => { if (window.__flexrigRemote) window.__flexrigRemote.retry = false; }")
 
@@ -11237,7 +11297,9 @@ W51_NET = """(o) => { const T = window.setTimeout; window.setTimeout = function 
     setTimeout(() => see(m, n, b, p, 'go', i), 0);
     const g = m === 'PUT' && p === o.bad ? Promise.resolve(new Response('{}', { status: 500 })) : m === 'PUT' && H.mute && H.mute.test(n) ? Promise.resolve(new Response('{}')) : f(u, q);
     return g.then(r => new Promise(d => setTimeout(() => { d(r); setTimeout(() => see(m, n, b, p, 'ans', i), 10); }, m === 'PUT' ? 150 : 15))); }; }"""
-# the requests of the six runs in order, as v0.31.0 sent them (captured there before v0.32.0 changed anything)
+# the requests of the six runs in order, as v0.31.0 sent them (captured there before v0.32.0 changed anything). v0.33.0:
+# move and ins look as often as the unit takes and write only what reads differently (every value of these two is a default):
+# of them the writes are compared, and the names of what is read (w51_same); dup reads the Rig with the chain after its write
 W51_LISTS = {
     "copy":
         'Chain FootSwitch Rigs Rigs FootSwitch={"Scene1_2_Mode":1} Rigs FootSwitch={"Scene1_5_Mode":2} Rigs FootSwitch={"Scene1_7_Mode":1} Chain Rigs '
@@ -11249,22 +11311,13 @@ W51_LISTS = {
         'FootSwitch={"Scene1_5_Mode":2} Rigs FootSwitch={"Scene3_7_Mode":2} Rigs FootSwitch={"Scene1_7_Mode":1} Chain Rigs FootSwitch={"Scene3_8_Mode":2} Rigs '
         'FootSwitch={"Scene1_8_Mode":1} Rigs FootSwitch={"SceneDoubleSwitch3":1} Chain Rigs FootSwitch={"SceneDoubleSwitch1":2} Chain FootSwitch C2_Chorus?',
     "move":
-        'Graphic_EQ Graphic_EQ? Graphic_EQ Volume? Volume Chain Chain FootSwitch Rigs Chain Rigs Chain={"ModuleType8":0} Chain Chain Rigs Chain={"ModuleType7":0} Chain Chain Rigs '
-        'Chain={"ModuleType8":7} Chain Chain Rigs Chain={"ModuleType7":8} Chain Gui Rigs Chain FootSwitch BBD_Delay? Rigs Graphic_EQ={"Gain":0.5417} Rigs '
-        'Graphic_EQ={"MidGain":0.5833} Rigs Graphic_EQ={"HiMidGain":0.5625} Rigs Graphic_EQ={"On":false} Rigs Volume={"Volume":1} Rigs Volume={"On":true} Chain FootSwitch Rigs '
-        'FootSwitch={"Scene1_6_Mode":2} Chain FootSwitch Rigs FootSwitch={"Scene2_6_Mode":2} Chain FootSwitch Rigs FootSwitch={"Scene3_6_Mode":1} Chain FootSwitch Rigs '
-        'FootSwitch={"Scene1_7_Mode":0} Chain FootSwitch Rigs FootSwitch={"Scene2_7_Mode":0} Chain FootSwitch Rigs FootSwitch={"Scene3_7_Mode":0} Gui Rigs Chain FootSwitch '
-        'Graphic_EQ? BBD_Delay? Graphic_EQ Volume Graphic_EQ Graphic_EQ Chain',
+        'Graphic_EQ Graphic_EQ? Volume? Volume BBD_Delay? Gui Rigs Chain FootSwitch Chain={"ModuleType8":0} Chain={"ModuleType7":0} Chain={"ModuleType8":7} Chain={"ModuleType7":8} '
+        'FootSwitch={"Scene1_6_Mode":2} FootSwitch={"Scene2_6_Mode":2} FootSwitch={"Scene3_6_Mode":1} FootSwitch={"Scene1_7_Mode":0} FootSwitch={"Scene2_7_Mode":0} FootSwitch={"Scene3_7_Mode":0}',
     "ins":
-        'AIR_Reverb? AIR_Reverb BBD_Delay? BBD_Delay Chain Chain FootSwitch Rigs Chain Rigs Chain={"ModuleType10":0} Chain Chain Rigs Chain={"ModuleType11":10} Chain Chain Rigs '
-        'Chain={"ModuleType9":0} Chain Chain Rigs Chain={"ModuleType10":9} Chain Gui Rigs Chain FootSwitch Graphic_EQ? Rigs Graphic_EQ AIR_Reverb={"Time":0.3} Rigs '
-        'AIR_Reverb={"Mix":0.2} Rigs AIR_Reverb={"On":true} Rigs BBD_Delay={"Delay":0.3} Rigs BBD_Delay={"Feedback":0.3} Rigs BBD_Delay={"Mix":0.25} Rigs BBD_Delay={"On":false} '
-        'Chain FootSwitch Rigs Chain FootSwitch Rigs Chain FootSwitch Rigs Chain FootSwitch Rigs FootSwitch={"Scene1_9_Mode":2} Chain FootSwitch Rigs '
-        'FootSwitch={"Scene2_9_Mode":2} Chain FootSwitch Rigs Gui Rigs Chain FootSwitch Graphic_EQ? BBD_Delay? AIR_Reverb BBD_Delay Graphic_EQ Chain Rigs Chain={"ModuleType9":11} '
-        'Gui Rigs Chain FootSwitch Graphic_EQ? Tri_Fuzz? BBD_Delay? Tri_Fuzz? Tri_Fuzz Graphic_EQ Chain Gray_Comp Para_EQ Palace_OD Amp Cab C2_Chorus Volume Graphic_EQ Tri_Fuzz '
-        'BBD_Delay AIR_Reverb',
+        'AIR_Reverb? AIR_Reverb BBD_Delay? BBD_Delay Gui Rigs Chain FootSwitch Graphic_EQ? Tri_Fuzz? Tri_Fuzz Graphic_EQ Gray_Comp Para_EQ Palace_OD Amp Cab C2_Chorus Volume '
+        'Chain={"ModuleType10":0} Chain={"ModuleType11":10} Chain={"ModuleType9":0} Chain={"ModuleType10":9} FootSwitch={"Scene1_9_Mode":2} FootSwitch={"Scene2_9_Mode":2} Chain={"ModuleType9":11}',
     "dup":
-        'Graphic_EQ Graphic_EQ? Graphic_EQ Chain FootSwitch Rigs Chain Rigs Chain={"ModuleType9":8} Chain Gui Rigs Chain FootSwitch Graphic_EQ? BBD_Delay? Graphic_EQ Graphic_EQ_2 '
+        'Graphic_EQ Graphic_EQ? Graphic_EQ Chain FootSwitch Rigs Chain Rigs Chain={"ModuleType9":8} Chain Rigs Gui Rigs Chain FootSwitch Graphic_EQ? BBD_Delay? Graphic_EQ Graphic_EQ_2 '
         'Graphic_EQ Rigs Graphic_EQ_2={"On":false} Graphic_EQ_2 Rigs Graphic_EQ_2={"Gain":0.7} Rigs Graphic_EQ_2={"MidGain":0.5833} Rigs Graphic_EQ_2={"HiMidGain":0.5625} '
         'Graphic_EQ_2 Chain FootSwitch Rigs FootSwitch={"Scene1_8_Mode":2} Chain FootSwitch Rigs FootSwitch={"Scene2_8_Mode":2} Graphic_EQ_2 Chain FootSwitch Rigs '
         'FootSwitch={"Scene3_8_Mode":1} Graphic_EQ_2 Chain FootSwitch Rigs FootSwitch={"Scene3_7_Mode":2} Gui Rigs Chain FootSwitch Graphic_EQ_2? BBD_Delay? Graphic_EQ_2 '
@@ -11344,9 +11397,17 @@ def w51_key(l):
     return core, sorted(x for x in l if x not in core)
 
 
+def w51_same(run, l):
+    """the requests l of a run left alone are those of W51_LISTS"""
+    want = W51_LISTS[run].split()
+    if run not in ("move", "ins"):
+        return w51_key(l) == w51_key(want)
+    return [x for x in l if "=" in x] == [x for x in want if "=" in x] and {x for x in l if "=" not in x} <= {x for x in want if "=" not in x}
+
+
 def w51_halt(browser, kw):
     """v0.32.0 (plan v0.32.0 item 2) 멈춤 on the six long runs (copy, all, swap, move, ins, dup) of TST-YOU, each PUT
-    answered 150 ms late. a) GUARD the requests of a run left alone are those of v0.31.0, one by one b) while something is
+    answered 150 ms late. a) GUARD the requests of a run left alone are those of W51_LISTS b) while something is
     left to send the first dock button is 멈춤 on every tab; pressed, no write goes out any more and the run ends as a
     stopped one does, with 멈춤 누름: 이어서 sends the keys left, 처음대로 and 다시 넣기 give what was there before c) once
     the last write is out the button is off: the line and the requests of a run left alone; pressed right before it, that
@@ -11391,7 +11452,7 @@ def w51_halt(browser, kw):
     for run in W51_LISTS:
         ctx, page, errs, st, got, al, line = w51_run(browser, kw, run)
         want = W51_LISTS[run].split()
-        ok(w51_key(al) == w51_key(want), "W51 halt a) GUARD %s: the %d requests of v0.31.0 in order (%d here; writes %r)" % (run, len(want), len(al), [x for x in al if "=" in x][:20]))
+        ok(w51_same(run, al), "W51 halt a) GUARD %s: the %d requests of the list, in order (%d here; writes %r)" % (run, len(want), len(al), [x for x in al if "=" in x][:20]))
         ok(not errs, "W51 halt a) %s page errors: %s" % (run, errs[:3]))
         full[run] = {"n": len(puts(al)), "line": cut(line), "fs": fsv(st), "chain": list(st["chain"]), "objs": json.loads(json.dumps(st["objs"]))}
         ctx.close()
@@ -11478,23 +11539,27 @@ def w51_halt(browser, kw):
         n = full[run]["n"]
         ctx, page, errs, st, got, al, line = w51_run(browser, kw, run, "m === 'PUT' && e === 'go' && p === %d" % n)
         g = got or {}
-        ok([g.get("t"), g.get("a"), g.get("dis")] == ["멈춤", "halt", True], "W51 halt c) %s: 멈춤 is off once the last write is out (%r)" % (run, g))
-        ok(cut(line) == full[run]["line"] and w51_key(al) == w51_key(W51_LISTS[run].split()), "W51 halt c) %s: the line and the requests of a run left alone (%r)" % (run, line[:160]))
+        # v0.33.0: a move may write a value once more until its quiet time is over: 멈춤 stays on, pressed then nothing more is
+        # written and the run ends as one left alone
+        ok([g.get("t"), g.get("a"), g.get("dis")] == ["멈춤", "halt", run != "move"], "W51 halt c) %s: 멈춤 is off once the last write is out, of a move on through its quiet time (%r)" % (run, g))
+        ok(cut(line) == full[run]["line"] and w51_same(run, al), "W51 halt c) %s: the line and the requests of a run left alone (%r)" % (run, line[:160]))
         ok(fsv(st) == full[run]["fs"] and not txt(page, "#frr-todo") and not page.locator("#frr [data-a='cpgo'], #frr [data-a='swgo'], #frr [data-a='mvundo']").count() and save(page, st)[0] == ["saveRig"],
            "W51 halt c) %s: nothing is left over, 저장 goes out" % run)
         ok(not errs, "W51 halt c) %s page errors: %s" % (run, errs[:3]))
         ctx.close()
         # in the reads right before the last write: it is not sent, one is left
-        when = "n === 'Rigs' && e === 'go' && p === %d" % (n - 1) + (" && a[a.length - 2] === 'FootSwitch'" if run == "move" else "")
+        # v0.33.0: a move sends its last six keys in lots of four: pressed in the read between them, two are left
+        lot = 2 if run == "move" else 1
+        when = "n === 'Rigs' && e === 'go' && p === %d" % (n - lot)
         ctx, page, errs, st, got, al, line = w51_run(browser, kw, run, when)
         g = got or {}
         box = txt(page, "#frr-todo") or txt(page, "#frr-pn")
-        ok([g.get("t"), g.get("dis")] == ["멈춤", False] and len(puts(al)) == n - 1 and "멈춤 누름" in line and ("옮기기 멈춤" in box and "값을 못 되쓴 블록" in box if run == "move" else "남은 키 1개: " in line),
-           "W51 halt c) %s: pressed right before the last write: that one is left (%r, %d writes, %r)" % (run, g, len(puts(al)), line[:160]))
+        ok([g.get("t"), g.get("dis")] == ["멈춤", False] and len(puts(al)) == n - lot and "멈춤 누름" in line and ("옮기기 멈춤" in box and "값을 못 되쓴 블록" in box if run == "move" else "남은 키 1개: " in line),
+           "W51 halt c) %s: pressed right before the last write: that one (of a move the last lot) is left (%r, %d writes, %r)" % (run, g, len(puts(al)), line[:160]))
         ctx.close()
 
     # ================================================================ d) 사이에 넣기 until the new block is in
-    ctx, page, errs, st, got, al, line = w51_run(browser, kw, "ins", "n === 'AIR_Reverb' && e === 'ans' && p === 13")
+    ctx, page, errs, st, got, al, line = w51_run(browser, kw, "ins", "n === 'Gui' && e === 'go' && p === 6")
     seen.append(line)
     g = got or {}
     ok([g.get("t"), g.get("dis"), g.get("line")] == ["멈춤", False, "멈추는 중 사이에 넣기"] and not puts(al[g.get("at", 0):]) and st["chain"] == [1, 2, 3, 4, 5, 6, 7, 8, 0, 9, 10, 0, 0, 0],
@@ -11507,10 +11572,10 @@ def w51_halt(browser, kw):
         ok(puts(r) == ['Chain={"ModuleType9":11}'] and st["chain"] == full["ins"]["chain"] and not txt(page, "#frr-todo"), "W51 halt d) 빈 칸에 다시 넣기 puts the block in (%r, %r)" % (puts(r), st["chain"]))
     ok(not errs, "W51 halt d) page errors: %s" % errs[:3])
     ctx.close()
-    for when, dis in (("n === 'Rigs' && e === 'go' && p === 13 && a[a.length - 2] === 'Chain' && a.lastIndexOf('AIR_Reverb') > a.lastIndexOf('Gui')", False), ("m === 'PUT' && e === 'go' && p === 14", True), ("m === 'PUT' && e === 'ans' && p === 14", True)):
+    for when, dis in (("n === 'Rigs' && e === 'go' && p === 6 && a.indexOf('Gui') >= 0 && a.slice(a.indexOf('Gui')).filter(x => x === 'Rigs').length === 2", False), ("m === 'PUT' && e === 'go' && p === 7", True), ("m === 'PUT' && e === 'ans' && p === 7", True)):
         ctx, page, errs, st, got, al, line = w51_run(browser, kw, "ins", when)
         g = got or {}
-        ok([g.get("t"), g.get("dis")] == ["멈춤", dis] and (("새 블록 넣기 전에 멈춤" in line and len(puts(al)) == 13) if not dis else (cut(line) == full["ins"]["line"] and len(puts(al)) == 14)),
+        ok([g.get("t"), g.get("dis")] == ["멈춤", dis] and (("새 블록 넣기 전에 멈춤" in line and len(puts(al)) == 6) if not dis else (cut(line) == full["ins"]["line"] and len(puts(al)) == 7)),
            "W51 halt d) %s (%r, %d writes, %r)" % ("the new block's write on its way or settling: off, the run ends as always" if dis else "pressed in the read before the new block's write: that write is not sent", g, len(puts(al)), line[:100]))
         ctx.close()
 
@@ -11933,7 +11998,7 @@ def w50_ask(browser, kw):
     # the button, the word of the line that ends the run, the requests of 확인 (v0.30.0's, measured at 5304d10)
     PRESS = {
         "save": ("#frr [data-a='save']", "저장함", [("GET", "Rigs", None), ("POST", "saveRig", '{"arguments":[]}'), ("GET", "Rigs", None)]),
-        "rm": ("#frr-pn [data-a='rm']", "뺌", [("GET", "Chain", None), ("GET", "Rigs", None), ("PUT", "Chain", '{"ModuleType8":0}'), ("GET", "Gui", None),
+        "rm": ("#frr-pn [data-a='rm']", "뺌", [("GET", "Chain", None), ("GET", "Rigs", None), ("PUT", "Chain", '{"ModuleType8":0}'), ("GET", "Chain", None), ("GET", "Rigs", None), ("GET", "Gui", None),
                                                     ("GET", "Rigs", None), ("GET", "Chain", None), ("GET", "FootSwitch", None), ("GET", "BBD_Delay", None)]),
         "copy": ("#frr-pn [data-a='sccopy'][data-v='1']", "복사: 5개 보냄", SCENE_REQ["copy"]),
         "all": ("#frr-pn [data-a='sccopy'][data-v='all']", "복사: 8개 보냄", SCENE_REQ["all"]),
@@ -16463,8 +16528,9 @@ def w46_dup(browser, kw):
                 return log[i + 1][:2] if i + 1 < len(log) else None
         return None
     rb = [next_get({"On": False}), next_get({"HiMidGain": 0.5625})]
-    ok(pl == want and not posts(st, n0) and ng <= 46,
-       "W46 dup f) 9 PUTs in the order chain, On, 3 values, the copy's 3 scene states, the original's; no POST; %d GET (<= 46) (%r)" % (ng, pl))
+    # v0.33.0: one more, the Rig is read with the chain after the chain write
+    ok(pl == want and not posts(st, n0) and ng <= 47,
+       "W46 dup f) 9 PUTs in the order chain, On, 3 values, the copy's 3 scene states, the original's; no POST; %d GET (<= 47) (%r)" % (ng, pl))
     ok(rb == [("GET", G2), ("GET", G2)], "W46 dup f) Graphic_EQ_2 read right after its On PUT and after its last value PUT (%r)" % rb)
     before, prev = True, -1
     for i, x in enumerate(log):
@@ -16653,10 +16719,10 @@ def w46_dup(browser, kw):
     log = st["log"][n0:]
     ng = len([x for x in log if x[0] == "GET"])
     print("  W46 dup measured o): %d GET, %d PUT, %d POST" % (ng, len(puts(st, n0)), len(posts(st, n0))))
-    ok(ng == 46 and len(puts(st, n0)) == 9 and not posts(st, n0) and fsm(st, 3, 8) == 2 and fsm(st, 3, 9) == 1
+    ok(ng == 47 and len(puts(st, n0)) == 9 and not posts(st, n0) and fsm(st, 3, 8) == 2 and fsm(st, 3, 9) == 1
        # v0.29.0 what a Scene stores is Scene 배정 everywhere (was Scene 상태)
        and line.startswith("하나 더 넣음: Graphic EQ 8번 → 9번 칸 (Graphic EQ 2) · 값 4개 맞음 · Scene 배정 3개 맞음 · A3에서 새 블록 켬, 원래 블록 끔"),
-       "W46 dup o) normal: %d GET (46), %d PUT (9), no POST, A3 8/9 = %r/%r (2/1), the line as before (%r)" % (ng, len(puts(st, n0)), fsm(st, 3, 8), fsm(st, 3, 9), line[:200]))
+       "W46 dup o) normal: %d GET (47), %d PUT (9), no POST, A3 8/9 = %r/%r (2/1), the line as before (%r)" % (ng, len(puts(st, n0)), fsm(st, 3, 8), fsm(st, 3, 9), line[:200]))
     ok(not errs, "W46 dup o) page errors: %s" % errs[:3])
     ctx.close()
 
@@ -16853,15 +16919,18 @@ def w42_move(browser, kw):
         mock_dev(ctx, st)
 
         # the mock as it is, except: st["ignore"] (a test of a block's name and a value PUT body) answers that PUT {}
-        # once without applying it; st["fail_after"] = (n, path) fails, once, the read of path after the n-th
-        # FootSwitch PUT; st["refuse"] (a chain PUT body) answers that chain write 500 once
+        # twice without applying it; st["fail_after"] = (n, path) fails, once, the read of path after the n-th
+        # FootSwitch PUT (v0.33.0: with a third entry every one until the test takes it off); st["refuse"] (a chain PUT body) answers that chain write 500 once
         def hook(route):
             q = route.request
             path = up.unquote(up.urlsplit(q.url).path)
             body = json.loads(q.post_data or "{}") if q.method == "PUT" else None
             ig, rf, fa = st.get("ignore"), st.get("refuse"), st.get("fail_after")
             if q.method == "PUT" and ig and path.startswith(PATCH) and path != CH and ig(path[len(PATCH):], body):
-                st["ignore"] = None
+                # v0.33.0: a move writes such a value once more, so the write after it is not taken either
+                st["ignored"] = st.get("ignored", 0) + 1
+                if st["ignored"] == 2:
+                    st["ignore"], st["ignored"] = None, 0
                 st["log"].append(("PUT", path, q.post_data))
                 route.fulfill(status=200, content_type="application/json", body="{}")
                 return True
@@ -16871,7 +16940,8 @@ def w42_move(browser, kw):
                 route.fulfill(status=500, content_type="application/json", body='{"desc":"refused"}')
                 return True
             if q.method == "GET" and fa and path == fa[1] and len(fs_puts(st)) >= fa[0]:
-                st["fail_after"] = None
+                if len(fa) == 2:
+                    st["fail_after"] = None
                 st["log"].append(("GET", path, None))
                 route.abort("failed")
                 return True
@@ -17053,9 +17123,11 @@ def w42_move(browser, kw):
     # ---------------------------------------------------------------- M04: the last FootSwitch read fails: 확인 못 함, not 다름
     st = you()
     ctx, page, errs = start(st)
-    st["fail_after"] = (len(fs_puts(st)) + 6, FS_URL)
+    # v0.33.0: the run reads the FootSwitch through its quiet time too: every read of it after the last key fails
+    st["fail_after"] = (len(fs_puts(st)) + 6, FS_URL, "all")
     line = move(page, -1)
-    ok(st["chain"][6:8] == [GEQ, VOL] and len(fs_puts(st)) == 6 and st.get("fail_after") is None and "블록 옮김" in line and "값 6개 맞음" in line
+    st["fail_after"] = None
+    ok(st["chain"][6:8] == [GEQ, VOL] and len(fs_puts(st)) == 6 and "블록 옮김" in line and "값 6개 맞음" in line
        # v0.29.0 what a Scene stores is Scene 배정 everywhere (was Scene 상태)
        and "Scene 배정 6개 확인 못 함 (FootSwitch 못 읽음)" in line and "다름" not in line,
        "W42 move M04: the scene states not read back are 확인 못 함, apart from 다름 (%r)" % line)
@@ -17077,11 +17149,11 @@ def w42_move(browser, kw):
     ctx, page, errs = start(st)
     st["fail_after"] = (len(fs_puts(st)) + 6, CH)
     line = move(page, -1)
-    ok(st["chain"][6:8] == [GEQ, VOL] and len(fs_puts(st)) == 6 and st.get("fail_after") is None and "블록 옮기기 멈춤: 다시 읽어 비교 · 다시 읽기 실패" in line
+    ok(st["chain"][6:8] == [GEQ, VOL] and len(fs_puts(st)) == 6 and st.get("fail_after") is None and "블록 옮기기 멈춤: 값 확인 · 기기에 연결 안 됨" in line
        and "다시 읽기로 비교" in line and "다시 넣기" not in line,
        "W42 move: the read that compares fails after every write: stopped there, nothing to put back, 다시 읽기로 비교 (%r)" % line)
     asked, s1 = press(page, "save")
-    ok(asked == [] and not dev_methods(st) and "저장 안 함 · 옮긴 뒤 비교 안 됨: 다시 읽어 비교 못 함 (다시 읽기 실패)" in s1,
+    ok(asked == [] and not dev_methods(st) and "저장 안 함 · 옮긴 뒤 비교 안 됨: 다시 읽어 비교 못 함 (기기에 연결 안 됨)" in s1,
        "W42 move: then the first 저장 stops (%r, %r)" % (asked, s1))
     s2, g2, w2 = again(page, st)
     asked, s3 = press(page, "save", True, "저장함|저장 보냄|저장 안 함")
@@ -17187,14 +17259,17 @@ def w43_move(browser, kw):
         mock_dev(ctx, st)
 
         # the mock as it is, except: st["ignore"] (a test of a block's name and a value PUT body) answers that PUT {}
-        # once without applying it
+        # twice without applying it
         def hook(route):
             q = route.request
             path = up.unquote(up.urlsplit(q.url).path)
             body = json.loads(q.post_data or "{}") if q.method == "PUT" else None
             ig = st.get("ignore")
             if q.method == "PUT" and ig and path.startswith(PATCH) and path != CH and ig(path[len(PATCH):], body):
-                st["ignore"] = None
+                # v0.33.0: a move writes such a value once more, so the write after it is not taken either
+                st["ignored"] = st.get("ignored", 0) + 1
+                if st["ignored"] == 2:
+                    st["ignore"], st["ignored"] = None, 0
                 st["log"].append(("PUT", path, q.post_data))
                 route.fulfill(status=200, content_type="application/json", body="{}")
                 return True
@@ -17516,10 +17591,13 @@ def w45_ins(browser, kw):
                 if t and t not in lines:
                     lines.append(t)
             return re.search(END, stx(page)) and not re.search(" 중$", stx(page).split(" · ")[0])
+        # v0.33.0: the new block follows a move within 0.2 s: the lines in between are kept in the page
+        page.evaluate("() => { const e = %s.getElementById('frr-st'), L = window.__ln = []; new MutationObserver(() => L.push(e.textContent)).observe(e, { childList: true, characterData: true, subtree: true }); }" % SH)
         b.first.click()
         until(page, chk, n)
         page.wait_for_timeout(150)
         chk()
+        lines += [t for t in page.evaluate("() => window.__ln") if t not in lines]
         seen.extend(lines)
         return stx(page), lines
 
@@ -20525,13 +20603,16 @@ def w41_fix(browser, kw):
         st = you(names=["CLEAN-01", "YOU", "TST-YOU", "TST-YOU-2"])
         sw = {"puts": 0, "at": None}
 
-        # the unit loads the other rig once the 4th chain step is read back (the same blocks: the mock has one state)
+        # the unit loads the other rig once the 4th chain step is read back (the same blocks: the mock has one state). v0.33.0:
+        # at the read after the one that shows it (chain and rig are read together)
         def flip(route, m, path, body, st=st, sw=sw, other=other):
             if m == "PUT" and path == CH:
                 sw["puts"] += 1
             elif m == "GET" and path == CH and sw["puts"] == 4 and sw["at"] is None:
-                sw["at"] = len(st["log"])
-                st["rigs"]["loadedName"], st["rigs"]["loadedID"] = other
+                sw["seen"] = sw.get("seen", 0) + 1
+                if sw["seen"] == 2:
+                    sw["at"] = len(st["log"])
+                    st["rigs"]["loadedName"], st["rigs"]["loadedID"] = other
             return False
         ctx, page, errs = opened(st, flip)
         mvon(page)
@@ -21837,7 +21918,7 @@ def w44_dev(browser, kw):
        and rep[1] == "sum | req 33 | 200 7 | 404 26 | other 0" and rep[-1] == "L form - | ok 0 | 504 id 0 name 0",  # v0.26.0 merge: rig's VIEW.loadNote fills the L line (no load tried yet)
        "W44 dev c) first lines and the last (%r, %r, %r)" % (rep[:1], rep[1:2], rep[-1:]))
     ok([x.split(" ")[2] for x in rep if x.startswith("M ")] == CHK and [x.split(" ")[2] for x in rep if x.startswith("T ")] == CHT
-       and len(rep) == 2 + 33 + 2 and rep[-2].startswith("E 2: ")
+       and len(rep) == 2 + 2 + 33 + 2 and rep[2].startswith("mv | runs 0 ") and rep[3].startswith("twin | list2 ") and rep[-2].startswith("E 2: ")
        and sorted(rep[-2][5:].split(", ")) == ["/api/v1/object-properties/Evil/Engine/Looper", "/api/v1/object-properties/Evil/Engine/Patch/Rig"],
        "W44 dev c) one line per path in order; E: the addresses the page called that are not the remote's own (its reads, blocks), before the load line (%r)" % rep[-2:])
     ok(p["cks"] == "33건 · 있음 7 · 없음 26 · 그 밖 0" and p["ro"] is True and "apicopy:보고서 복사" in p["acts"] and p["acts"][0] == "apichk:API 확인",
@@ -23144,9 +23225,10 @@ def w49_edit(browser, kw):
     n0 = len(st["log"])
     page.locator("#frr-pn [data-add]", has_text="BBD Delay").click()
     rem_until(page, lambda: "BBD Delay 넣음" in last(page))
-    rem_quiet(page, st, 600)
-    ok(rem_short(st["log"][n0:])[:7] == G("Chain", "Rigs") + [("PUT", "Chain", '{"ModuleType11":9}')] + G("Gui", "Rigs", "Chain", "FootSwitch") and len(st["log"]) - n0 == 22,
-       "W49 edit a) GUARD a block put into an empty slot: the requests of v0.29.0 (22: %d)" % (len(st["log"]) - n0))
+    rem_quiet(page, st, 1700)
+    # v0.33.0: the chain and the rig are read until the block shows (once here), and the chain once more 1.5 s after it went in
+    ok(rem_short(st["log"][n0:])[:9] == G("Chain", "Rigs") + [("PUT", "Chain", '{"ModuleType11":9}')] + G("Chain", "Rigs", "Gui", "Rigs", "Chain", "FootSwitch") and len(st["log"]) - n0 == 25 and rem_short(st["log"])[-1] == G("Chain")[0],
+       "W49 edit a) GUARD a block put into an empty slot: the requests of v0.29.0 and three reads (25: %d)" % (len(st["log"]) - n0))
     s = look(page)
     ok([(r["n"], r["name"], r["now"]) for r in s["rows"]] == [("1", "A1 CLEAN", False), ("2", "A2 DRIVE", False), ("3", "A3 LEAD", True)],
        "W49 edit a) BBD Delay's sheet: one row per Scene, the Scene now marked (%r)" % [(r["n"], r["name"], r["now"]) for r in s["rows"]])
@@ -23485,7 +23567,10 @@ def w49_edit(browser, kw):
     rem_quiet(page, st, 600)
     lg = rem_short(st["log"][n0:])
     t = page.evaluate("() => { const R = %s, h = R.querySelector('#frr-pn h2'); return [!R.getElementById('frr-sh').hidden, h ? h.textContent : null, R.querySelectorAll('#frr-pn [data-k]').length, R.querySelectorAll(\"#frr-pn [data-a='mv']\").length]; }" % SH)
-    ok(len([x for x in lg[:75] if x[0] == "PUT"]) == 16 and [x for x in lg[75:] if x[0] != "GET"] == [], "W49 edit g) GUARD the move itself: the 75 requests of v0.29.0, then only what a block sheet reads (%r)" % lg[75:])
+    # v0.33.0: the four chain writes and the six Scene keys (every value reads as wanted: none is written), then only reads
+    pt = [i for i, x in enumerate(lg) if x[0] == "PUT"]
+    ok([lg[i][1] for i in pt] == ["Chain"] * 4 + ["FootSwitch"] * 6 and [x for x in lg if x[0] not in ("GET", "PUT")] == [] and {x[1] for x in lg[pt[-1] + 1:]} <= {"Gui", "Rigs", "Chain", "FootSwitch", "Graphic_EQ", "Volume", "BBD_Delay"},
+       "W49 edit g) GUARD the move itself: 10 writes, then only the reads of the compare and of a block sheet (%r)" % lg[pt[-1] + 1:])
     ok(t[0] and t[1] == "7번 칸Graphic EQ" and t[2] >= 3 and t[3] >= 1 and "블록 옮김: Graphic EQ 8→7번 칸" in last(page), "W49 edit g) after the move the sheet opens on Graphic EQ in slot 7, the line stays (%r, %r)" % (t, last(page)[:60]))
     ok(look(page)["again"] == [], "W49 edit g) a move changes no Scene: no A3 다시 부르기 (%r)" % look(page)["again"])
     ok(not errs, "W49 edit g) no page errors: %s" % errs[:3])
@@ -30617,6 +30702,451 @@ def w38(browser, kw):
 PAGE_TESTS = ("w1", "w2", "w3", "w4", "w6", "w7", "w9", "w11", "w12")  # one page after another: one worker runs them all
 
 
+# v0.33.0 (빠른 옮기기): the page side of w53_fast. Each request takes o.GET / o.PUT ms more, half before and half after it.
+# __f.l: [{ m method, n name ('Rigs', 'Chain', 'Volume'), b body, s and a its place in the order of everything sent and
+# answered, t and at the page's clock then, r the answer's text (Rigs and Chain) }]. __f.halt = n: 멈춤 is pressed as the n-th
+# PUT from then goes out (__f.hit: it was there to press)
+W53_NET = """(o) => { const f = window.fetch.bind(window), F = window.__f = { l: [], k: 0, o: o };
+  window.fetch = (u, q) => { const m = (q && q.method) || 'GET', n = String(u).split('/').pop() + (/\\/object-meta\\//.test(u) ? '?' : ''), d = F.o[m] || 0;
+    const e = { m: m, n: n, b: (q && q.body) || '', s: ++F.k, t: performance.now(), a: 0, at: 0, r: '' }; F.l.push(e);
+    if (m === 'PUT' && F.halt && !--F.halt) setTimeout(() => { F.hit = false; const b = document.getElementById('__flexrig_remote').shadowRoot.querySelector('.acts [data-a=halt]'); if (b && !b.disabled) { b.click(); F.hit = true; } }, 0);
+    const w = (x) => new Promise(r => setTimeout(() => r(x), d / 2));
+    return w().then(() => f(u, q)).then(async (r) => { if (m === 'GET' && (n === 'Rigs' || n === 'Chain')) e.r = await r.clone().text(); return r; }).then(w)
+      .then((r) => { e.a = ++F.k; e.at = performance.now(); return r; }); }; }"""
+
+
+def w53_rules(ev, rig="TST-YOU"):
+    """what a run never does, whatever the unit does: [the breaches found] in the requests ev of w53's page.
+    1 a chain write without a chain and a rig read sent after the chain write before it was answered, and answered since
+    2 more than 4 writes between two rig reads sent, or a write without a rig read of this rig answered before it and sent
+    at most 1.5 s before (1 s, and a slow machine) 3 a write after a rig read that showed another rig 4 a key written a
+    third time 5 more than one key in a write 6 a chain write beside another write"""
+    bad, puts = [], [e for e in ev if e["m"] == "PUT"]
+    rigs = [e for e in ev if e["m"] == "GET" and e["n"] == "Rigs" and e["a"]]
+    chains = [e for e in ev if e["m"] == "GET" and e["n"] == "Chain" and e["a"]]
+    cw = [e for e in puts if e["n"] == "Chain"]
+    for i, e in enumerate(cw):
+        lo = cw[i - 1]["a"] if i else 0
+        if not all(any(lo < g["s"] and g["a"] < e["s"] for g in l) for l in (rigs, chains)):
+            bad.append("1 chain write %d" % (i + 1))
+        if any(x is not e and x["s"] < (e["a"] or 1e9) and (x["a"] or 1e9) > e["s"] for x in puts):
+            bad.append("6 chain write %d" % (i + 1))
+    n = 0
+    for e in sorted(rigs + puts, key=lambda x: x["s"]):
+        n = 0 if e["m"] == "GET" else n + 1
+        if n > 4:
+            bad.append("2 %d writes on one rig read" % n)
+        if e["m"] == "PUT" and not any(g["a"] < e["s"] and e["t"] - g["t"] < 1500 for g in rigs):
+            bad.append("2 %s without a rig read" % e["n"])
+        if e["m"] == "PUT" and any(g["a"] < e["s"] and json.loads(g["r"] or "{}").get("loadedName") != rig for g in rigs):
+            bad.append("3 %s %s" % (e["n"], e["b"]))
+    keys = [(e["n"], k) for e in puts if e["n"] != "Chain" for k in json.loads(e["b"])]
+    bad += ["4 %s %s" % k for k in sorted(set(keys)) if keys.count(k) > 2]
+    bad += ["5 %s" % e["b"] for e in puts if len(json.loads(e["b"])) != 1]
+    return bad
+
+
+def w53_fast(browser, kw):
+    """v0.33.0 빠른 옮기기 (sources/remote_v0330/plan.md part 4): the move engine on a mock unit that may be slow, lose a
+    write or put a block back to its defaults after a while (dev_chain). A chain step is polled until it shows; the values
+    are read and only what differs is written, up to four at a time, once more only when a key reads as before the first
+    write of it; one quiet time of 1.5 s after the last block put in. The rules of w53_rules hold in every run."""
+    GEQ, VOL, FUZZ = YOU_TYPES.index("Graphic EQ"), YOU_TYPES.index("Volume"), YOU_TYPES.index("Tri Fuzz")
+    WANT = {"Graphic_EQ": {"On": True, "Gain": 0.7, "MidGain": 0.4, "HiMidGain": 0.5625}, "Volume": {"On": True, "Volume": 0.8}}
+    MODE = {"Graphic EQ": (2, 2, 1), "Volume": (0, 0, 0)}
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    seen = []
+
+    def you(**k):
+        st = dev_you(**k)
+        for n, v in WANT.items():
+            st["objs"][n]["props"].update(v)
+        return st
+
+    def start(st, net=10, late=False, slot=8, view="table"):
+        ctx, page, errs = rem_page(browser, kw, st, view=view)
+        page.evaluate(W53_NET, {"GET": net, "PUT": net})
+        if late:
+            page.evaluate("() => { window.__flexrigRemote.late = true; }")
+        page.locator("#frr-mv [data-a='mvsw']").first.dispatch_event("click")
+        if slot:
+            rslot(page, slot)
+            page.wait_for_selector("#frr-pn [data-a='mv']", timeout=5000)
+            rem_quiet(page, st)
+        return ctx, page, errs
+
+    line = lambda page: page.evaluate("() => document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-last').textContent")
+    evs = lambda page: page.evaluate("() => window.__f.l")
+
+    def ended(page, st, n=800):
+        page.wait_for_timeout(60)
+        rem_until(page, lambda: re.search(r" · \d\d:\d\d$", line(page)), n)
+        rem_quiet(page, st, 250)
+        seen.append(line(page))
+        return line(page)
+
+    def go(page, st, lag=None, d=-1, at=None, done=True):
+        """one tap on 앞 칸 (-1) or 뒤 칸 (1) of the open sheet; (line, the requests since the tap)"""
+        st["lag"], st["puts"], st["due"] = dict(lag or {}), 0, []
+        st["at_put"] = at or {}
+        page.wait_for_selector("#frr-pn [data-a='mv'][data-v='%d']:not([disabled])" % d, timeout=5000)
+        k = len(evs(page))
+        page.locator("#frr-pn [data-a='mv'][data-v='%d']" % d).click()
+        if not done:
+            return k
+        l = ended(page, st)
+        return l, evs(page)[k:]
+
+    def right(st, g=7):
+        """the two blocks stand in 7 and 8 (Graphic EQ in g) with their values and their states in every Scene"""
+        bad = []
+        for t, i, s in (("Graphic EQ", GEQ, g), ("Volume", VOL, 15 - g)):
+            if st["chain"][s - 1] != i:
+                bad.append("%s not in %d" % (t, s))
+            p = st["objs"][t.replace(" ", "_")]["props"]
+            bad += ["%s %s %r" % (t, k, p[k]) for k, v in WANT[t.replace(" ", "_")].items() if p[k] != v]
+            bad += ["%s A%d" % (t, n) for n in (1, 2, 3) if st["fs"]["props"]["Scene%d_%d_Mode" % (n, s - 1)] != MODE[t][n - 1]]
+        return bad
+
+    span = lambda ev, f: (max(e["at"] for e in ev if f(e)) - ev[0]["t"]) / 1000.0
+    puts = lambda ev, n=None: [e for e in ev if e["m"] == "PUT" and (n is None or e["n"] == n)]
+
+    # 1 one step on a quick unit
+    st = you()
+    ctx, page, errs = start(st)
+    l, ev = go(page, st)
+    gui = [e for e in ev if e["n"] == "Gui"]
+    ok("블록 옮김: Graphic EQ 8→7번 칸, Volume 7→8번 칸 · 값 6개 맞음 · Scene 배정 6개 맞음" in l and not right(st), "W53 one step: the line and the unit as wanted (%r, %r)" % (l[:120], right(st)))
+    ok(gui and (gui[-1]["at"] - ev[0]["t"]) / 1000 < 4, "W53 one step ends in under 4 s on the plain mock (%.1f s)" % ((gui[-1]["at"] - ev[0]["t"]) / 1000 if gui else -1))
+    ok(not w53_rules(ev), "W53 one step keeps the rules of a run (%r)" % w53_rules(ev)[:4])
+    ok(sorted((e["n"], e["b"]) for e in puts(ev) if e["n"] not in ("Chain", "FootSwitch")) == [("Graphic_EQ", '{"Gain":0.7}'), ("Graphic_EQ", '{"MidGain":0.4}'), ("Graphic_EQ", '{"On":true}'), ("Volume", '{"Volume":0.8}')],
+       "W53 only the values that read differently are written, one key each (%r)" % [(e["n"], e["b"]) for e in puts(ev)])
+    cw = puts(ev, "Chain")
+    ok(len(cw) == 4 and len(gui) == 1 and gui[0]["t"] - cw[-1]["at"] >= 1450, "W53 one quiet time of 1.5 s after the last block put in, before the compare (%r ms)" % (round(gui[0]["t"] - cw[-1]["at"]) if gui and cw else None))
+    ok(len(cw) == 4 and cw[-1]["t"] - cw[0]["at"] < 1450, "W53 no 1.5 s between two chain steps that show at once (%d ms for three)" % (cw[-1]["t"] - cw[0]["at"] if cw else -1))
+    on = [e for e in puts(ev) if e["b"] == '{"On":true}']
+    ok(on and all(x["a"] < on[0]["s"] for x in puts(ev, "Graphic_EQ") if x is not on[0]), "W53 켜짐 of a block goes last, after its other values are answered")
+    rd = [e for e in ev if e["m"] == "GET" and e["n"] == "Graphic_EQ" and cw and e["s"] > cw[2]["a"] and puts(ev, "Graphic_EQ") and e["a"] < puts(ev, "Graphic_EQ")[0]["s"]]
+    ok(len(rd) >= 2 and rd[-1]["t"] - rd[0]["t"] >= 145, "W53 a value is written only after two equal reads of the block at least 150 ms apart (%r)" % [round(e["t"]) for e in rd])
+
+    # 2 the honest mock: the same page, the block one way and back
+    def case(what, lag, at=None, want="맞음"):
+        nonlocal st, ctx, page, errs
+        g = case.g
+        l, ev = go(page, st, lag, -1 if g == 8 else 1, at)
+        case.g = 15 - g
+        w, r = right(st, case.g), w53_rules(ev)
+        if w:  # a run that did not end right holds the next one: a new page
+            ctx.close()
+            st = you()
+            ctx, page, errs = start(st)
+            case.g = 8
+        ok("블록 옮김" in l and want in l and "다름" not in l and not w and not r, "W53 a unit where %s: ends right, by the rules (%r, %r, %r)" % (what, l[:150], w[:3], r[:3]))
+        return l, ev
+    case.g = 7
+    l, ev = case("a chain write shows after 300 ms", {"chain": 300})
+    l, ev = case("a chain write shows after 900 ms", {"chain": 900})
+    l, ev = case("the chain shows a block at once and the block follows 300 ms later", {"hide": 300})
+    l, ev = case("the block follows 900 ms later", {"hide": 900})
+    l, ev = case("the old values are read, the defaults come after 100 ms", {"reset": 100})
+    l, ev = case("the defaults come after 900 ms", {"reset": 900})
+    ok(any(puts(ev, n) for n in WANT), "W53 values gone back 900 ms after the block was put in are written then (%r)" % [(e["n"], e["b"]) for e in puts(ev)][4:])
+    l, ev = case("the defaults come after 1400 ms", {"reset": 1400})
+    l, ev = case("a second fall to the defaults comes 600 ms after the block, after our writes", {"again": [600]})
+    keys = [(e["n"], e["b"]) for e in puts(ev) if e["n"] in WANT]
+    ok(any(keys.count(k) == 2 for k in keys), "W53 a value that reads as before our first write of it is written once more in the run (%r)" % keys)
+    l, ev = case("the second fall comes after 1400 ms", {"again": [1400]})
+    l, ev = case("the block follows after 900 ms and falls back 900 ms after that", {"hide": 900, "again": [1700]})
+    l, ev = case("one value write is not kept", {"skip": [2]})
+    l, ev = case("an emptied slot loses its Scene states", {"clear": True})
+    ok(not errs, "W53 no page error (%r)" % errs[:2])
+    ctx.close()
+
+    # 3 never a third time; a value somebody turns is left alone
+    st = you()
+    ctx, page, errs = start(st)
+    l, ev = go(page, st, {"again": [500, 1100, 1700, 2300]})
+    ok("값" in l and "다름: " in l and not w53_rules(ev), "W53 a unit that falls back again and again: twice written at most, then said as 다름 (%r, %r)" % (l[:140], w53_rules(ev)[:3]))
+    page.locator("#frr .acts [data-a='save']").click()
+    ended(page, st)
+    ok("저장 안 함 · 옮긴 뒤 비교 안 됨" in line(page) and not dev_methods(st), "W53 and the first 저장 stops on it (%r)" % line(page)[:120])
+    ctx.close()
+    st = you()
+    ctx, page, errs = start(st)
+    hand = lambda st: dev_at(st, 500, lambda st: st["objs"]["Graphic_EQ"]["props"].update({"Gain": 0.33}))
+    l, ev = go(page, st, at={8: hand})
+    ok(st["objs"]["Graphic_EQ"]["props"]["Gain"] == 0.33 and "Graphic EQ Gain 보냄" in l and "값 1개 다름" in l, "W53 a value turned on the unit during the run is not written over: said as 다름 (%r, %r)" % (st["objs"]["Graphic_EQ"]["props"]["Gain"], l[:160]))
+    ok([e["b"] for e in puts(ev, "Graphic_EQ")].count('{"Gain":0.7}') == 1 and not w53_rules(ev), "W53 its key was written once (%r)" % w53_rules(ev)[:3])
+    ctx.close()
+
+    # 4 the Rig changed by foot between the values: nothing more is sent, the line says what may have gone into it
+    def other(rig):
+        def f(st):
+            st["rigs"]["loadedName"], st["rigs"]["loadedID"] = rig, 9
+        return f
+    for what, n, w in (("a value", 5, "값"), ("a chain step", 2, "체인 7번 칸 쓰기")):
+        st = you(names=["YOU", "TST-YOU", "TST-OTHER"])
+        ctx, page, errs = start(st)
+        l, ev = go(page, st, at={n: other("TST-OTHER")})
+        ok("블록 옮기기 멈춤" in l and "기기의 Rig가 바뀜 (지금 TST-OTHER)" in l and not w53_rules(ev) and len(puts(ev)) <= n + 8,
+           "W53 the Rig changed at %s: the run stops, no write after the read that shows it (%r, %r)" % (what, l[:200], w53_rules(ev)[:3]))
+        ok(re.search(r"TST-OTHER에 .*%s.*들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 불러오기" % w, l), "W53 and its line says first what may have gone into that Rig (%r)" % l[:160])
+        page.locator("#frr .acts [data-a='save']").click()
+        ended(page, st)
+        ok("저장 안 함" in line(page) and "들어갔을 수 있음" in line(page) and not dev_methods(st), "W53 the first 저장 there stops on it (%r)" % line(page)[:120])
+        ctx.close()
+
+    # 5 a chain write the unit loses: the run stops, names the blocks, and the next steps wait 1.5 s each
+    st = you()
+    ctx, page, errs = start(st)
+    l, ev = go(page, st, {"lose": [3]})
+    ok("블록 옮기기 멈춤" in l and "8번 칸에 Volume 넣기" in l and "빠진 블록: Graphic EQ, Volume" in l and "1.5초" in l and len(puts(ev)) == 3,
+       "W53 a chain write lost: the run stops there, names the blocks and says the slow pace (%r, %d writes)" % (l[:230], len(puts(ev))))
+    k = len(evs(page))
+    st["lag"] = {}
+    page.locator("#frr [data-a='mvundo']").first.click()
+    l = ended(page, st)
+    ev = evs(page)[k:]
+    cw = puts(ev, "Chain")
+    ok("다시 넣음" in l and "맞음" in l and "다름" not in l and not w53_rules(ev) and right(st, 8) == [], "W53 다시 넣기 then puts both back (%r, %r)" % (l[:140], right(st, 8)))
+    ok(len(cw) == 2 and cw[1]["t"] - cw[0]["at"] >= 1450, "W53 at the slow pace: 1.5 s after a chain write before the next (%r)" % ([round(b["t"] - a["at"]) for a, b in zip(cw, cw[1:])]))
+    ctx.close()
+
+    # 6 멈춤 at a write, then 다시 넣기: right each time; in the quiet time: a normal end without another write
+    st = you()
+    ctx, page, errs = start(st, net=30)
+    HALT = "() => { const b = document.getElementById('__flexrig_remote').shadowRoot.querySelector('.acts [data-a=halt]'); if (b && !b.disabled) { b.click(); return true; } return false; }"
+    for n in (1, 2, 3, 4, 5, 9):
+        g = 7 if st["chain"][6] == VOL else 8
+        page.evaluate("(n) => { window.__f.halt = n; }", n)
+        k = go(page, st, d=-1 if g == 7 else 1, done=False)
+        l = ended(page, st)
+        hit, c0 = page.evaluate("() => window.__f.hit"), n
+        c1 = len(puts(evs(page)[k:]))
+        if page.locator("#frr [data-a='mvundo']").count():
+            page.locator("#frr [data-a='mvundo']").first.click()
+            l2 = ended(page, st)
+        else:
+            l2 = l
+        g2 = st["chain"].index(GEQ) + 1
+        ok(hit and c1 <= c0 + 3 and "멈춤 누름" in l and "다름" not in l2 and not right(st, g2) and not w53_rules(evs(page)[k:]),
+           "W53 멈춤 at write %d, then 다시 넣기: at most the lot on its way goes, all right after (%d then %d, %r, %r, %r)" % (n, c0, c1, l[:90], l2[:90], right(st, g2)))
+        rslot(page, g2)
+        page.wait_for_selector("#frr-pn [data-a='mv']", timeout=5000)
+        rem_quiet(page, st)
+    g = st["chain"].index(GEQ) + 1
+    k = go(page, st, d=-1 if g == 8 else 1, done=False)
+    rem_until(page, lambda: len([e for e in puts(evs(page)[k:]) if e["a"]]) >= 14, 200)
+    page.wait_for_timeout(250)
+    hit = page.evaluate(HALT)
+    c0 = len(puts(evs(page)[k:]))
+    l = ended(page, st)
+    ev = evs(page)[k:]
+    cw = puts(ev, "Chain")
+    gui = [e for e in ev if e["n"] == "Gui"]
+    ok(hit and "블록 옮김" in l and "맞음" in l and len(puts(ev)) == c0 and not right(st, 15 - g), "W53 멈춤 in the quiet time: no further write, compared, a normal end (%r, %d then %d)" % (l[:120], c0, len(puts(ev))))
+    ok(gui and gui[0]["t"] - cw[-1]["at"] < 1450, "W53 and compared at once, not after the 1.5 s (%r)" % (round(gui[0]["t"] - cw[-1]["at"]) if gui else None))
+    ctx.close()
+
+    # 7 a Scene called by foot during the run
+    st = you()
+    ctx, page, errs = start(st)
+    l, ev = go(page, st, at={9: lambda st: dev_fire(st, 1)})
+    ok("Scene 바뀜 · 켜짐은 A1 배정대로" in l and st["objs"]["Graphic_EQ"]["props"]["On"] is False and "다름" not in l and st["fs"]["props"]["LastScene"] == 0,
+       "W53 a Scene called during the run: 켜짐 of the block is what that Scene stores, and the line says so (%r, On %r)" % (l[:200], st["objs"]["Graphic_EQ"]["props"]["On"]))
+    ctx.close()
+
+    # 8 the look 3 s after the end, before 저장, before the next run: reads only
+    st = you()
+    ctx, page, errs = start(st, late=True)
+    l, ev = go(page, st, {"again": [3000]})
+    ok("맞음" in l and "다름" not in l, "W53 a fall to the defaults after the end: the run said 맞음 (%r)" % l[:100])
+    k = len(evs(page))
+    rem_until(page, lambda: "다시 비교" in line(page), 120)
+    ev = evs(page)[k:]
+    ok("옮긴 블록 다시 비교: 값 " in line(page) and "다름" in line(page) and not puts(ev) and {e["n"] for e in ev} <= {"Graphic_EQ", "Volume", "Rigs"},
+       "W53 the look 3 s later finds it, with reads only (%r, %r)" % (line(page)[:120], sorted({e["n"] for e in ev})))
+    page.locator("#frr .acts [data-a='save']").click()
+    ended(page, st)
+    ok("저장 안 함 · 옮긴 뒤 비교 안 됨" in line(page) and not dev_methods(st), "W53 and it holds the first 저장 (%r)" % line(page)[:100])
+    ctx.close()
+    st = you()
+    ctx, page, errs = start(st, late=True)
+    l, ev = go(page, st)
+    k = len(evs(page))
+    page.locator("#frr .acts [data-a='save']").click()
+    ended(page, st)
+    ev = evs(page)[k:]
+    po = [e for e in ev if e["m"] == "POST"]
+    ok(len(po) == 1 and {"Graphic_EQ", "Volume"} <= {e["n"] for e in ev if e["m"] == "GET" and e["a"] < po[0]["s"]} and "저장함" in line(page), "W53 저장 before the 3 s are over: the values are read again first (%r, %r)" % ([e["n"] for e in ev][:8], line(page)[:80]))
+    k = len(evs(page))
+    page.wait_for_timeout(3200)
+    ok(not [e for e in evs(page)[k:] if e["n"] == "Graphic_EQ"], "W53 and not a second time")
+    ctx.close()
+    st = you()
+    ctx, page, errs = start(st, late=True)
+    l, ev = go(page, st)
+    st["objs"]["Graphic_EQ"]["props"]["MidGain"] = 0.9
+    n0 = len(dev_writes(st))
+    l, ev = go(page, st, d=1)
+    ok("블록 옮기지 않음" in l and "비교" in l and len(dev_writes(st)) == n0, "W53 the next run looks first: a difference and nothing is written (%r)" % l[:160])
+    ctx.close()
+    st = you()
+    ctx, page, errs = start(st, late=True)
+    l, ev = go(page, st)
+    page.locator("#frr-pn .row[data-k='MidGain'] input[type=range]").evaluate("(e) => { e.value = 300; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); }")
+    rem_until(page, lambda: st["objs"]["Graphic_EQ"]["props"]["MidGain"] != 0.4)
+    page.wait_for_timeout(3400)
+    ok("다시 비교" not in line(page), "W53 a value set here since is not called different (%r)" % line(page)[:100])
+    ctx.close()
+
+    # 9 a second block of a kind the list names '<Name> 2': never the first one's number again
+    TW = YOU_TYPES + ["Para EQ 2"]
+    DEV_BLOCKS["Para EQ 2"] = DEV_BLOCKS["Para EQ"]
+
+    def twin(second=True, free=12):
+        st = dev_you()
+        st["types"] = TW
+        st["chain"] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, TW.index("Para EQ 2") if second else 0, 0, 0, 0]
+        st["objs"] = {}
+        for s in range(1, 15):
+            dev_make(st, s)
+        return st
+    st = twin(False)
+    ctx, page, errs = start(st, slot=0)
+    n0 = len(dev_writes(st))
+    add = lambda t: (rslot(page, 12), page.locator("#frr-pn [data-add='%d']" % TW.index(t)).click(), page.wait_for_timeout(200), rem_quiet(page, st))
+    add("Para EQ")
+    ok("Para EQ: 2번 칸에 있음 · 둘째는 Para EQ 2 고르기" in line(page) and len(dev_writes(st)) == n0, "W53 블록 넣기 of a kind that stands: the list's own second entry is named, 0 writes (%r)" % line(page)[:120])
+    add("Para EQ 2")
+    ok(st["chain"][11] == TW.index("Para EQ 2") and "12번 칸에 Para EQ 2 넣음" in line(page), "W53 that entry goes in (%r)" % line(page)[:100])
+    n0 = len(dev_writes(st))
+    rem_quiet(page, st, 1700)
+    page.locator("#frr-tabs [data-a='tab'][data-v='edit']").dispatch_event("click")
+    rclose(page)
+    rslot(page, 13)
+    page.locator("#frr-pn [data-add='%d']" % TW.index("Para EQ 2")).click()
+    page.wait_for_timeout(300)
+    ok("Para EQ 2: 12번 칸에 있음 · 넣지 않음" in line(page) and len(dev_writes(st)) == n0, "W53 a third one: 0 writes (%r)" % line(page)[:100])
+    ctx.close()
+    st = twin(False)
+    st["chain"] = [1, 2, 0, 4, 5, 6, 7, 8, 9, 10, 3, 0, 0, 0]
+    st["objs"] = {}
+    for s in range(1, 15):
+        dev_make(st, s)
+    for n in (1, 2, 3):
+        st["fs"]["props"]["Scene%d_2_Mode" % n] = 0
+    ctx, page, errs = start(st, slot=0)
+    n0 = len(dev_writes(st))
+    rslot(page, 2)
+    page.wait_for_selector("#frr-pn [data-dup]", timeout=5000)
+    rem_quiet(page, st)
+    ok("하나 더: Para EQ: 2번 칸에 있음 · 둘째는 Para EQ 2 고르기" in page.locator("#frr-pn [data-dup]").inner_text() and not page.locator("#frr-pn [data-a='dup']").count(),
+       "W53 하나 더 is not offered on such a unit (%r)" % page.locator("#frr-pn [data-dup]").inner_text())
+    rclose(page)
+    rview(page, "chain")
+    page.locator("#frr .acts [data-a='put']").click()
+    page.locator("#frr [data-a='gap'][data-v='8']").click()
+    rem_quiet(page, st)
+    page.locator("#frr-pn [data-a='gapadd'][data-v='%d']" % TW.index("Para EQ")).click()
+    page.wait_for_timeout(200)
+    ok("Para EQ: 2번 칸에 있음 · 둘째는 Para EQ 2 고르기" in line(page) and len(dev_writes(st)) == n0, "W53 the new block of 사이에 넣기 the same, before anything is moved (%r)" % line(page)[:120])
+    ctx.close()
+    # the unit gives the second one the first one's number while that is out: the run stops, and nothing is put on it
+    st = twin(True)
+
+    def rename(st):
+        st["chain"][10] = 2
+        st["objs"]["Para_EQ"] = st["objs"].pop("Para_EQ_2")
+    ctx, page, errs = start(st, slot=2)
+    l, ev = go(page, st, d=1, at={1: rename})
+    ok("블록 옮기기 멈춤" in l and "어느 블록인지 모름 · 기기에서 Rig 다시 불러오기" in l and len(puts(ev)) == 1 and not page.locator("#frr [data-a='mvundo']").count(),
+       "W53 the twin renamed on the unit: the run stops, no 다시 넣기 (%r, %d writes)" % (l[:220], len(puts(ev))))
+    ctx.close()
+
+    # 10 블록 넣기 and 빼기: polled; what is set on the new block waits until 1.5 s after it went in
+    st = you()
+    ctx, page, errs = start(st, slot=0)
+    st["lag"] = {"reset": 900}
+    k = len(evs(page))
+    rslot(page, 12)
+    page.locator("#frr-pn [data-add='%d']" % FUZZ).click()
+    page.wait_for_selector("#frr-pn .row[data-k='Sustain'] input[type=range]", timeout=5000)
+    ev = evs(page)[k:]
+    cw = puts(ev, "Chain")
+    gui = [e for e in ev if e["n"] == "Gui"]
+    ok(cw and gui and gui[0]["t"] - cw[0]["at"] < 1400, "W53 블록 넣기: the screen is read as soon as the chain shows the block (%r ms)" % (round(gui[0]["t"] - cw[0]["at"]) if gui else None))
+    page.locator("#frr-pn .row[data-k='Sustain'] input[type=range]").evaluate("(e) => { e.value = 900; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); }")
+    rem_until(page, lambda: puts(evs(page)[k:], "Tri_Fuzz"), 120)
+    page.wait_for_timeout(300)
+    ev = evs(page)[k:]
+    vw = puts(ev, "Tri_Fuzz")
+    ok(len(vw) == 1 and vw[0]["t"] - cw[0]["at"] >= 1450 and abs(st["objs"]["Tri_Fuzz"]["props"]["Sustain"] - 0.9) < 0.01, "W53 a value set at once waits until 1.5 s after the block went in, and holds (%r ms, %r)" % ([round(e["t"] - cw[0]["at"]) for e in vw], st["objs"]["Tri_Fuzz"]["props"]["Sustain"]))
+    late = [e for e in ev if e["m"] == "GET" and e["n"] == "Chain" and e["t"] - cw[0]["at"] >= 1450]
+    ok(len(late) == 1, "W53 and the chain is read once more then (%d)" % len(late))
+    rem_quiet(page, st)
+    st["lag"] = {}
+    k = len(evs(page))
+    page.locator("#frr-pn [data-a='rm']").click()
+    ended(page, st)
+    ev = evs(page)[k:]
+    cw = puts(ev, "Chain")
+    gui = [e for e in ev if e["n"] == "Gui"]
+    ok("12번 칸 Tri Fuzz 뺌" in line(page) and gui and gui[0]["t"] - cw[0]["at"] < 1400, "W53 빼기: read as soon as the slot shows empty (%r, %r ms)" % (line(page)[:60], round(gui[0]["t"] - cw[0]["at"]) if gui else None))
+    # a unit that takes it out again
+    st["puts"], st["at_put"] = 0, {1: lambda st: dev_at(st, 700, lambda st: st["chain"].__setitem__(11, 0))}
+    rclose(page)
+    rslot(page, 12)
+    page.locator("#frr-pn [data-add='%d']" % FUZZ).click()
+    rem_until(page, lambda: "넣지 않음" in line(page), 100)
+    ok("기기가 블록을 넣지 않음 · DSP 부족일 수 있음" in line(page), "W53 a block the unit takes out again within the 1.5 s: said (%r)" % line(page)[:100])
+    ctx.close()
+
+    # 11 하나 더 keeps its 1.5 s before 두 블록 확인
+    st = w51_state("dup")
+    ctx, page, errs = rem_page(browser, kw, st)
+    b = w51_ready(page, st, "dup")
+    page.evaluate(W53_NET, {"GET": 10, "PUT": 10})
+    page.locator(b).click()
+    l = ended(page, st)
+    ev = evs(page)
+    cw = puts(ev, "Chain")
+    gui = [e for e in ev if e["n"] == "Gui"]
+    ok("하나 더 넣음" in l and "다름" not in l and gui[0]["t"] - cw[0]["at"] >= 1450, "W53 하나 더: 1.5 s after its block went in before the two blocks are looked at (%r, %r ms)" % (l[:100], round(gui[0]["t"] - cw[0]["at"])))
+    ctx.close()
+
+    # 12 the two lines of 기기 탭 › API 확인, no request of their own
+    st = twin(True)
+    st["objs"]["Para_EQ"]["props"]["Gain1"] = 0.7
+    ctx, page, errs = start(st, slot=2)
+    l, ev = go(page, st, d=1)
+    ok("맞음" in l and "다름" not in l and st["chain"][1] == 3 and st["chain"][2] == 2 and st["chain"][10] == TW.index("Para EQ 2"), "W53 a block whose second stands under a number of its own moves (%r)" % l[:120])
+    rclose(page)
+    rtab(page, "dev")
+    k = len(evs(page))
+    page.locator("#frr [data-a='apichk']").click()
+    page.wait_for_selector("#frr-rep", timeout=60000)
+    rep = page.locator("#frr-rep").input_value().split("\n")
+    mv, tw = [x for x in rep if x.startswith("mv |")], [x for x in rep if x.startswith("twin |")]
+    ok(len(mv) == 1 and re.match(r"^mv \| runs 1 \| pace fast \| step ms \d+/\d+/\d+ \(4\) \| self \d+ \| again 0 \| lost 0 \| late 0$", mv[0]), "W53 the report says how the moves went (%r)" % mv)
+    ok(tw == ["twin | list2 1 | chain Para EQ 2@11 own"], "W53 and how a second block is named (%r)" % tw)
+    ok(not puts(evs(page)[k:]) and not [e for e in evs(page)[k:] if e["m"] == "POST"], "W53 the check writes nothing")
+    ctx.close()
+
+    # 13 리모컨 닫기 during a run: no write after it
+    st = you()
+    ctx, page, errs = start(st, net=30)
+    k = go(page, st, done=False)
+    rem_until(page, lambda: len(puts(evs(page)[k:])) >= 2, 200)
+    page.evaluate("() => window.__flexrigRemote.hide()")
+    c0 = len(puts(evs(page)[k:]))
+    page.wait_for_timeout(1800)
+    ok(len(puts(evs(page)[k:])) == c0 and c0 < 14, "W53 리모컨 닫기 during a run: no write after it (%d then %d)" % (c0, len(puts(evs(page)[k:]))))
+    ctx.close()
+    bad = [BAN.findall(x) for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W53 no banned word or em dash in the lines (%r)" % bad[:3])
+
+
 def share(claims):
     """v0.29.0: this process is one of --jobs workers. Every test main() calls is taken by the worker that first makes its
     file in the folder claims; the others step over it. A test called inside another test runs as it is."""
@@ -30847,6 +31377,8 @@ def main():
             w51_watch(browser, kw)
             w51_log(browser, kw)
             w51_join(browser, kw)
+            # v0.33.0 (sources/remote_v0330/plan.md part 4)
+            w53_fast(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             # v0.27.2 (GPT review v0.9.0): a context a test left open stops routing before the browser closes, so no
