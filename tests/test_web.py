@@ -20454,15 +20454,15 @@ def w41_t4(browser, kw):
     # v0.28.0 매일 쓰기 and 안전 are screens of the #remote hub (plan v0.28.0 ruling 6)
     go(page, "#remote--daily")
     daily = " ".join(page.locator("#view .card").all_inner_texts())  # v0.29.0 one card per place
-    for w in ("표", "모든 Scene", "Scene 음량", "기기에서", "복사", "자리 바꾸기", "시험 기능", "블록 옮기기"):
+    for w in ("Scene 칸", "모든 Scene", "Scene 음량", "기기에서", "복사", "자리 바꾸기", "시험 기능", "블록 옮기기"):
         ok(w in daily, "W41 T4 the daily-use card names %s (%r)" % (w, daily[:160]))
     ok("위 줄:" not in daily and "둘째 줄:" not in daily, "W41 T4 no old top-row / second-row description")
     go(page, "#remote--safety")
     safe = page.inner_text("#view")  # v0.29.0 one card per subject
-    ok("한 번에 하나" in safe and "시험 기능" in safe, "W41 T4 safety says batch writes go one key at a time and the move sits behind 시험 기능 (%r)" % safe[:200])
+    ok("한 번에 하나" in safe and "시험 기능" in safe and "처음 한 번 묻고" in safe, "W41 T4 safety says batch writes go one key at a time and the move, a 시험 기능, asks first (%r)" % safe[:200])
     # v0.26.0: the remote opens on four tabs; the table sits on 편집; loading a rig and the API check are named; scene
     # recall and rig loading work on song rigs too, the rest of the safety rules stay
-    for w in ("연주 · 편집 · Rig · 기기", "편집 탭: Scene 표", "Rig 불러오기", "API 확인"):
+    for w in ("연주 · 편집 · Rig · 기기", "편집 탭: Scene 칸", "Rig 불러오기", "API 확인"):
         ok(w in daily, "W41 T4 v0.26.0 the daily-use card names %s (%r)" % (w, daily[:200]))
     ok("첫 화면 = 표" not in daily, "W41 T4 v0.26.0 the table is no longer the first screen")
     # v0.28.0 the guide is the #remote hub and its five screens: none of them says it
@@ -20475,13 +20475,14 @@ def w41_t4(browser, kw):
     ok("writes only on a TST- copy" not in src4 and "scene recall and rig loading" in src4, "W41 T4 v0.26.0 review: the userscript's description names play actions (%r)" % src4)
     ok("곡 Rig에서도" in safe and "Rig 불러오기·지우기" not in safe,
        "W41 T4 v0.26.0 safety: scene recall and rig loading on song rigs, deleting and renaming still not done (%r)" % safe[-300:])
-    # v0.27.0: 편집 opens on the chain view (체인 | Scene 표), the block screen has knob pages, 사이에 넣기 and 같은 블록 하나 더
-    # sit behind the one switch at the bottom of 편집 with 블록 옮기기, a stop shows in 확인할 것; the 메뉴 button is gone
-    for w in ("체인 | Scene 표", "켜짐/꺼짐", "노브", "사이에 넣기", "같은 블록 하나 더", "편집 탭 아래", "확인할 것", "기록", "새 이름으로 저장"):
+    # v0.27.0: the block screen has pages of values, 사이에 넣기 and 같은 블록 하나 더 go with 블록 옮기기, a stop shows in 확인할 것; the 메뉴
+    # button is gone. v0.34.0: 편집 is one view (no 체인 | Scene 표), the three ask once a page, the switch at the bottom of 편집 stays
+    ok("Scene 표" not in daily + safe, "W41 T4 v0.34.0 no Scene 표 any more")
+    for w in ("블록 줄과 Scene 칸", "켜짐/꺼짐", "값은 한 쪽에 6개", "사이에 넣기", "같은 블록 하나 더", "처음 누를 때 한 번 물음", "편집 탭 맨 아래 스위치", "확인할 것", "기록", "새 이름으로 저장"):
         ok(w in daily, "W41 T4 v0.27.0 the daily-use card names %s (%r)" % (w, daily[:200]))
     ok("메뉴" not in daily and "메뉴" not in safe, "W41 T4 v0.27.0 no line names the remote's 메뉴 (gone)")
-    ok("사이에 넣기" in safe and "하나 더" in safe and "편집 탭 아래" in safe and "한 칸씩" in safe,
-       "W41 T4 v0.27.0 safety: insert and dup behind the switch at the bottom of 편집, chain writes one slot at a time (%r)" % safe[-300:])
+    ok("사이에 넣기" in safe and "하나 더" in safe and "페이지마다 처음 한 번 묻고" in safe and "한 칸씩" in safe,
+       "W41 T4 v0.27.0 safety: insert and dup ask once a page (v0.34.0, was the switch at the bottom of 편집), chain writes one slot at a time (%r)" % safe[-300:])
     # v0.27.1 (GPT review v0.7.0 U1, U2, C1): landscape 연주, the scene sheet's order, 저장 saves the whole rig, closing stops
     for w in ("가로", "왼쪽 Rig", "Rig 전체"):
         ok(w in daily, "W41 T4 v0.27.1 the daily-use card names %s (%r)" % (w, daily[:200]))
@@ -26244,7 +26245,7 @@ def w47_remote(browser, kw):
     CARDS = {
         "daily": (["열기", "아래 탭: 연주 · 편집 · Rig · 기기", "편집 탭: 체인", "편집 탭: Scene 칸", "고르기: 여러 블록 · 여러 Scene", "끌어 놓기: 블록 순서", "종류로 고르기: 블록 · 모델", "블록 화면", "Scene 창", "Scene 음량", "복사본과 저장", "시험 기능", "알아 둘 것"],
                   ["VPN", "http://headrushflexprime.local/api/v1", "공식 편집기", "즐겨찾기", "홈 화면에 추가", "웹 앱으로 열기", "URL 열기", "가로", "새 이름으로 저장", "API 확인", "IN → OUT", "켜짐/꺼짐", "+12", "확인할 것",
-                   "앰프 A/B", "● 켬 ○ 끔 – 그대로", "모든 Scene", "고른 Scene에서만 켬", "1.5초 뒤 옮김", "8초 동안 되돌리기", "두 번 있는 종류", "종류 12개", "제조사별", "한 쪽에 6개", "0.15초", "숫자 입력", "PreGain", "기기에서 A3 부르기", "불러올 프리셋", "Graphic EQ Gain", "합주에서 확인", "하나 더", "복사본 만들기", "TST-곡이름", "20자까지", "Rig 전체",
+                   "앰프 A/B", "● 켬 ○ 끔 – 그대로", "모든 Scene", "고른 Scene에서만 켬", "1.5초 뒤 옮김", "8초 동안 되돌리기", "같은 종류가 둘", "종류 12개", "제조사별", "한 쪽에 6개", "0.15초", "숫자 입력", "PreGain", "기기에서 A3 부르기", "불러올 프리셋", "Graphic EQ Gain", "합주에서 확인", "하나 더", "복사본 만들기", "TST-곡이름", "20자까지", "Rig 전체",
                    "TST-이름-2", "기기에서 이름 바꾸기", "기기에서 확인 전", "↑ 앞 칸 / ↓ 뒤 칸", "+ 여기에 넣기", "3개까지", "iOS 18.2", "192.168", "Hardware Assign"]),
         "safety": (["곡 Rig 보호", "기기에 쓰는 것", "하지 않는 것", "한계"],
                    ["TST-", "2초마다", "읽기에 실패하면", "이미 있는 이름", "묻는 사이", "Scene 켬/끔", "먼저 물음", "한 번에 하나씩", "체인 쓰기는 한 칸씩", "이미 나간 요청까지만", "지우기 · 이름 바꾸기 · 스위치 모드 · 블록 프리셋 · 기기 설정",
