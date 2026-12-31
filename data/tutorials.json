@@ -1,6 +1,6 @@
 {
  "schema": "tutorials/0.3",
- "note": "Single source of the step-by-step procedures shown in the web manual (학습 tab) and in 07 문서 12장. Menu paths come from the Flex Prime User Guide v5.2.0 [S01] and the THR-II manual [S20], except where a step carries its own tag (for example A03 step 3: the THR firmware-version check is the first-generation THR method [S63] and is not in the THR-II manual); none of the steps has been run on the user's hardware (verify = DOCUMENT means 'matches the manual text', not HARDWARE VERIFIED).",
+ "note": "Single source of the step-by-step procedures shown in the web manual (학습 tab) and in 07 문서 12장. Menu paths come from the Flex Prime User Guide v5.2.0 [S01] and the THR-II manual [S20], except where a step carries its own tag (for example A03 step 3: the THR firmware-version check is the first-generation THR method [S63] and is not in the THR-II manual); none of the steps has been run on the user's hardware (verify = DOCUMENT means 'matches the manual text', not HARDWARE VERIFIED). ui of a tutorial (v0.34.1): how the web shows it in signs, the same length as steps, values and conflicts: w the way there (one line per |), s [picture, what the hand does, the wanted result, a warning that stays in sight], v [scale lo,hi,unit,mark; short meaning], c short warnings; the full sentences stay one tap behind them (app.js tutView).",
  "order": [
   "first",
   "feature",
@@ -72,7 +72,50 @@
    "hw": [
     "H-02",
     "H-03"
-   ]
+   ],
+   "ui": {
+    "w": "",
+    "s": [
+     [
+      "knob:AUDIO=0,GUITAR=0,Main=.2",
+      "THR 노브 최소 · Flex Main 9시",
+      "큰 소리 없음"
+     ],
+     [
+      "wire:PHONES>AUX",
+      "Flex PHONES → THR AUX",
+      "양쪽 끝까지 꽂힘"
+     ],
+     [
+      "knob:AUDIO=.5",
+      "치면서 THR AUDIO 12시까지",
+      "찌그러짐 없음"
+     ],
+     [
+      "d:main=turn",
+      "이후 음량은 Flex Main",
+      "고르게 변함"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "Main · Phones 출력을 함께"
+     ],
+     [
+      "",
+      "AUX · USB · Bluetooth 음량"
+     ],
+     [
+      "",
+      "표기값 비교 · 남은 헤드룸 아님"
+     ]
+    ],
+    "c": [
+     "THR PHONES에 헤드폰 = THR 스피커 꺼짐",
+     "Global EQ가 헤드폰에 먹는지 미확인 → Rig 안 EQ로"
+    ]
+   }
   },
   {
    "id": "F02",
@@ -150,7 +193,65 @@
     "H-01",
     "H-15",
     "H-27"
-   ]
+   ],
+   "ui": {
+    "w": "Menu > Global Settings",
+    "s": [
+     [
+      "set:General|Footswitch Function=On Release",
+      "",
+      "Hold 기능 사용"
+     ],
+     [
+      "set:General|Assign Looper Footswitch=Bank A/B",
+      "",
+      "{fs2:hold} Bank 전환"
+     ],
+     [
+      "set:General|Assign Tuner Footswitch=Tuner",
+      "",
+      "{fs3:hold} 튜너"
+     ],
+     [
+      "set:General|Auto Assign Footswitches=Off;Add Cab with Amp=Off",
+      "",
+      "블록 추가 때 자동 변경 없음"
+     ],
+     [
+      "set:General|Date & Time › Show on Rig Edit Page=Off",
+      "",
+      "CPU 미터 보임"
+     ],
+     [
+      "set:General|Confirm Unsaved=On",
+      "",
+      "저장 안 한 Rig 떠날 때 확인 창"
+     ],
+     [
+      "set:Expression Pedal|Engage Tuner when Vol. is at 0%=Off",
+      "",
+      "볼륨 0%에도 튜너 안 열림"
+     ],
+     [
+      "set:Info|펌웨어 버전=5.2.0",
+      "",
+      "이 매뉴얼과 같은 기준"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "발 뗄 때 (기본값) / 누르는 순간 · Hold 없음"
+     ],
+     [
+      "",
+      "스위치 3 × 뱅크 2 = 6개"
+     ]
+    ],
+    "c": [
+     "Momnt 스위치 = 기본 Hold 없음"
+    ]
+   }
   },
   {
    "id": "F03",
@@ -202,7 +303,45 @@
    "verify": "DOCUMENT",
    "hw": [
     "H-19"
-   ]
+   ],
+   "ui": {
+    "w": "{fs3:hold}|Menu > Tuner",
+    "s": [
+     [
+      "d:fs3=hold",
+      "FS3 길게 1초",
+      "튜너 화면"
+     ],
+     [
+      "set:|Tuner Reference=440 Hz;Range=GUITAR",
+      "",
+      ""
+     ],
+     [
+      "tuner",
+      "한 줄씩 조율",
+      "양쪽 초록"
+     ],
+     [
+      "d:fs3=tap",
+      "FS3 눌러 나감",
+      "메인 화면"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "박자에 맞춰 누름 = 탭 템포"
+     ],
+     [
+      "",
+      "원음 뮤트 켬/끔"
+     ]
+    ],
+    "c": [
+     "FS1 · Mute = 원음 뮤트 · 처음 상태 H-19"
+    ]
+   }
   },
   {
    "id": "F04",
@@ -258,7 +397,51 @@
     "S01 4.1.2 Basic Operations"
    ],
    "verify": "DOCUMENT",
-   "hw": []
+   "hw": [],
+   "ui": {
+    "w": "+ > New Rig|빈 슬롯 > 블록 종류 > 블록 > 프리셋",
+    "s": [
+     [
+      "d:plus=tap",
+      "+ → New Rig",
+      "빈 14슬롯"
+     ],
+     [
+      "chain:Amp",
+      "빈 슬롯 → Amp → 모델 → 프리셋",
+      "슬롯에 앰프"
+     ],
+     [
+      "chain:Amp,Cab",
+      "다음 슬롯 → Cab",
+      "Amp 뒤에 Cab"
+     ],
+     [
+      "d:block=dbl",
+      "블록 두 번 탭 → 뒤로",
+      "파라미터 화면"
+     ],
+     [
+      "bar:CPU=.22",
+      "왼쪽 위 CPU 미터",
+      "낮음"
+     ]
+    ],
+    "v": [
+     [
+      "0,100,%,85",
+      "85 %까지 · 100 % 근처 팝·클릭"
+     ],
+     [
+      "",
+      "제한 없음 · 예외 CPU, C-Verb 1개, NAM"
+     ]
+    ],
+    "c": [
+     "블록 순서 ≠ 풋스위치 배치"
+    ],
+    "e": "{k:Amp}{k:Cab} 진단 Rig"
+   }
   },
   {
    "id": "F05",
@@ -318,7 +501,52 @@
    "verify": "DOCUMENT",
    "hw": [
     "H-04"
-   ]
+   ],
+   "ui": {
+    "w": "{d:in=dbl} In|{d:out=dbl} Out",
+    "s": [
+     [
+      "d:in=dbl",
+      "In 두 번 탭 · Input Gain 0.0 dB",
+      "미터가 끝까지 안 참"
+     ],
+     [
+      "meter",
+      "Gate Thrsh 흰 선 = 눈금자",
+      "현별 피크 기록"
+     ],
+     [
+      "d:out=dbl",
+      "Out 두 번 탭 · Rig Vol 0.0 dB",
+      ""
+     ]
+    ],
+    "v": [
+     [
+      "-60,12,dB,0",
+      ""
+     ],
+     [
+      "-120,0,dB",
+      "미터 위 흰 선"
+     ],
+     [
+      "1,3000,ms",
+      ""
+     ],
+     [
+      "-60,36,dB,0",
+      "Rig 사이 음량"
+     ],
+     [
+      "0,100,%",
+      ""
+     ]
+    ],
+    "c": [
+     "입력 잠금(빨강) = 전역 고정"
+    ]
+   }
   },
   {
    "id": "F06",
@@ -364,7 +592,40 @@
     "S01 4.4.3 Saving a Block Preset"
    ],
    "verify": "DOCUMENT",
-   "hw": []
+   "hw": [],
+   "ui": {
+    "w": "Save > Save|Save > Save New Rig",
+    "s": [
+     [
+      "d:s1=tap",
+      "A1 Scene 켬",
+      "블록 상태 = A1"
+     ],
+     [
+      "d:toe=tap",
+      "토 스위치로 페달 A/B 고름",
+      "A/B도 함께 저장"
+     ],
+     [
+      "d:save=tap",
+      "Save → Save 또는 Save New Rig",
+      "이름 옆 * 사라짐"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "저장 안 된 변경 · On/Off·노브·페달은 표시 없음"
+     ],
+     [
+      "",
+      "블록 1개 설정 · 여러 Rig에서"
+     ]
+    ],
+    "c": [
+     "Rig가 Block Preset을 참조? 복사? 미확인"
+    ]
+   }
   },
   {
    "id": "F07",
@@ -431,7 +692,56 @@
     "H-07",
     "H-08",
     "H-40"
-   ]
+   ],
+   "ui": {
+    "w": "Hardware Assign > Latch/Momnt/Scene > Scene > Edit",
+    "s": [
+     [
+      "d:hw=tap",
+      "FS1 칸 → Scene",
+      "Edit 버튼",
+      "이미 Scene이면 Edit만"
+     ],
+     [
+      "states",
+      "Edit → 블록마다 On / Off",
+      "모든 블록에 값"
+     ],
+     [
+      "ab",
+      "더블링 · 분기 있으면 A 또는 B",
+      ""
+     ],
+     [
+      "name",
+      "색 → 뒤로 → 이름 칸",
+      "스위치에 이름"
+     ],
+     [
+      "d:fs2=tap,fs3=tap",
+      "FS2 · FS3도 → 저장",
+      "셋 다 Scene"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "{on}{off}{same}"
+     ],
+     [
+      "",
+      "Scene이 블록 프리셋을 불러옴"
+     ],
+     [
+      "",
+      "State 1 옆 + = 한 스위치에 두 상태"
+     ]
+    ],
+    "c": [
+     "켜진 Scene 다시 누르기: 동작 미기재 · 공연에서 연속 입력 금지",
+     "Scene 단추 다시 누름 = 내용 지워짐 → Edit만"
+    ]
+   }
   },
   {
    "id": "F08",
@@ -479,7 +789,41 @@
    "verify": "DOCUMENT",
    "hw": [
     "H-17"
-   ]
+   ],
+   "ui": {
+    "w": "Setlists > + > Rig > Save New Setlist",
+    "s": [
+     [
+      "d:plus=tap",
+      "Setlist 화면 +",
+      "왼쪽 전체 Rig · 오른쪽 Setlist"
+     ],
+     [
+      "lists",
+      "왼쪽 Rig 탭 = 추가 · 끌기 = 자리",
+      "같은 Rig 여러 번 가능"
+     ],
+     [
+      "empty",
+      "[Empty] + = 빈 칸 (필요할 때)",
+      "그 스위치 비활성"
+     ],
+     [
+      "d:save=tap",
+      "Save New Setlist → 이름 → Save",
+      "Setlist 생성"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "{fs1+2} 이전 · {fs2+3} 다음 Rig"
+     ]
+    ],
+    "c": [
+     "NAM 있는 Rig = 전환 때 잔향 끊김"
+    ]
+   }
   },
   {
    "id": "F09",
@@ -526,7 +870,39 @@
    "hw": [
     "H-04",
     "H-25"
-   ]
+   ],
+   "ui": {
+    "w": "",
+    "s": [
+     [
+      "chain:Amp,Cab",
+      "진단 Rig · 픽업 위치 기록",
+      "기록 카드에 환경"
+     ],
+     [
+      "meter",
+      "E04: 6현 개방음 3회 평균",
+      "현별 값"
+     ],
+     [
+      "",
+      "검사 순서대로 · 조정 전후 비교",
+      "결과 · 후속 조치"
+     ],
+     [
+      "",
+      "기록 → 내보내기 (JSON/Markdown)",
+      "파일 저장"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "입력 미터 눈금 비교 · dB 아님"
+     ]
+    ],
+    "c": []
+   }
   },
   {
    "id": "T01",
@@ -577,7 +953,41 @@
    "verify": "DOCUMENT",
    "hw": [
     "H-15"
-   ]
+   ],
+   "ui": {
+    "w": "Global Settings > General > Assign Looper/Tuner Footswitch > Bank A/B|Hardware Assign > FS3 Hold > Bank A/B",
+    "s": [
+     [
+      "set:|Footswitch Function=On Release",
+      "",
+      ""
+     ],
+     [
+      "set:|FS2 Hold=Bank A/B",
+      "",
+      "{fs2:hold} 뱅크 전환"
+     ],
+     [
+      "d:fs1=tap,fs2=tap,fs3=tap",
+      "Bank B 세 칸에 Scene",
+      "편집 중에도 Hold로 뱅크 전환"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "Bank A/B 전환"
+     ],
+     [
+      "",
+      "Scene 4~6 직접"
+     ]
+    ],
+    "c": [
+     "On Press에는 Bank B 없음 → CC#20 · CC#24~26",
+     "B3에 A1 복사 = 기본 톤 복귀"
+    ]
+   }
   },
   {
    "id": "T02",
@@ -636,7 +1046,50 @@
    "hw": [
     "H-07",
     "H-12"
-   ]
+   ],
+   "ui": {
+    "w": "블록 > X2 > Switch-Doubling|Hardware Assign > Signal Chain > Doubling: A <Switch> B",
+    "s": [
+     [
+      "stack",
+      "앰프 → X2 → Switch-Doubling",
+      "위·아래 두 모델"
+     ],
+     [
+      "stack2",
+      "A · B 모델 고르기 (캐비닛도)",
+      ""
+     ],
+     [
+      "ab",
+      "Scene이 A/B 전환",
+      "Scene 따라 A/B"
+     ],
+     [
+      "set:Scene마다|Doubling Switch=A 또는 B",
+      "",
+      "도착 Scene만으로 결정"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "둘 다 켜짐 · 좌우 스테레오"
+     ],
+     [
+      "",
+      "위/아래 중 하나만"
+     ],
+     [
+      "",
+      "분기 위·아래 더블링의 네 조합 순환"
+     ]
+    ],
+    "c": [
+     "CPU: 두 모델 동시 처리 가능성",
+     "X2를 쓰면 스테레오"
+    ]
+   }
   },
   {
    "id": "T03",
@@ -708,7 +1161,61 @@
     "H-09",
     "H-10",
     "X-06"
-   ]
+   ],
+   "ui": {
+    "w": "Hardware Assign > Range 위 버튼 > Assign > 칸 > 블록 > 파라미터 > Range",
+    "s": [
+     [
+      "seg:Classic|Advanced|Auto-Engage",
+      "Range 위 버튼 = 모드",
+      "모드 표시"
+     ],
+     [
+      "d:hw=tap",
+      "Assign 켬 → 빈 칸 → 블록 → 파라미터",
+      "칸에 파라미터"
+     ],
+     [
+      "range",
+      "Range → 값 → 엔코더로 %",
+      "Heel · Toe 값"
+     ],
+     [
+      "set:Auto-Engage|Off Pos=Toe Up / Toe Down / Stop;Off Delay=0~5000 ms",
+      "",
+      "그 위치에서 잠시 뒤 바이패스"
+     ],
+     [
+      "d:toe=tap",
+      "토 스위치 = A/B → Rig 저장",
+      ""
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "페달당 1개 · 토 스위치로 다른 페달 = 지금 블록 바이패스"
+     ],
+     [
+      "",
+      "페달당 최대 4개 · 토 전환 뒤 최대값으로 남음"
+     ],
+     [
+      "",
+      "페달당 최대 2개 · Off Pos에서 Off Delay 뒤 꺼짐"
+     ],
+     [
+      "",
+      "파라미터 전체 대비 · dB·Hz 아님"
+     ]
+    ],
+    "c": [
+     "Classic 토 스위치 ↔ Scene이 켠 블록: 충돌 가능",
+     "외장 페달 On = 외장이 B",
+     "덜 움직이면 캘리브레이션 (인코더 + FS2 누른 채 전원) · FS2+FS3은 공장 초기화"
+    ],
+    "e": "Classic · Advanced = 연속 제어 / Auto-Engage = Off Pos에서 꺼짐"
+   }
   },
   {
    "id": "T04",
@@ -756,7 +1263,39 @@
    "hw": [
     "H-13",
     "H-19"
-   ]
+   ],
+   "ui": {
+    "w": "Hardware Assign > Tempo > Current / Fixed",
+    "s": [
+     [
+      "set:|Tempo=Fixed",
+      "엔코더로 BPM",
+      "Sync 블록이 그 BPM"
+     ],
+     [
+      "set:|Tempo=Current",
+      "박자에 3~8회 탭",
+      "LED가 박자에 깜박"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "마지막 템포 · Tempo 스위치"
+     ],
+     [
+      "",
+      "Rig에 저장한 BPM"
+     ],
+     [
+      "",
+      "60000 ÷ BPM = 4분음표"
+     ]
+    ],
+    "c": [
+     "BPM 범위는 매뉴얼에 없음"
+    ]
+   }
   },
   {
    "id": "T05",
@@ -802,7 +1341,41 @@
     "S01 4.3.2 Signal Path"
    ],
    "verify": "DOCUMENT",
-   "hw": []
+   "hw": [],
+   "ui": {
+    "w": "신호 경로 아이콘 > Straight · Middle Split · Immediate Split|Hardware Assign > Signal Chain > Path Mix: A <Switch> B",
+    "s": [
+     [
+      "split",
+      "경로 종류 고르기",
+      "분기 구간"
+     ],
+     [
+      "set:풋스위치|Path Mix=A <Switch> B",
+      "",
+      "위 ↔ 아래 경로"
+     ],
+     [
+      "set:Scene|Path Switch=A / B",
+      "",
+      ""
+     ],
+     [
+      "set:익스프레션|Mix=A <Crossfade> B",
+      "",
+      "두 경로 블렌드"
+     ]
+    ],
+    "v": [
+     [
+      "-60,12,dB,0",
+      "Crossfade A/B · Level A/B · Pan ±100 % · Delay ±30000 μs"
+     ]
+    ],
+    "c": [
+     "분기 뒤 합쳐도 스테레오"
+    ]
+   }
   },
   {
    "id": "T06",
@@ -845,7 +1418,37 @@
     "08 문서"
    ],
    "verify": "DOCUMENT",
-   "hw": []
+   "hw": [],
+   "ui": {
+    "w": "{d:block=dbl} 블록 > 슬라이더 아이콘",
+    "s": [
+     [
+      "d:block=dbl",
+      "블록 두 번 탭 → 슬라이더 아이콘",
+      "Advanced 화면"
+     ],
+     [
+      "bar:Output Gain=.5",
+      "Output Gain으로 커진 만큼 보정",
+      "켜고 끈 음량 비슷"
+     ]
+    ],
+    "v": [
+     [
+      "-12,12,dB,0",
+      ""
+     ],
+     [
+      "",
+      ""
+     ],
+     [
+      "",
+      ""
+     ]
+    ],
+    "c": []
+   }
   },
   {
    "id": "T07",
@@ -883,7 +1486,32 @@
    "verify": "DOCUMENT",
    "hw": [
     "H-23"
-   ]
+   ],
+   "ui": {
+    "w": "{fs1:hold} {fs1} Stomp|{fs1:hold} {fs2} Rig|{fs1:hold} {fs2:hold} Setlist|{fs1:hold} {fs3} {fs1} Hybrid",
+    "s": [
+     [
+      "d:fs1=hold",
+      "FS1 길게",
+      "모드 선택 화면"
+     ],
+     [
+      "d:fs1=tap,fs2=tap,fs3=tap",
+      "합주는 Stomp",
+      "{fs1+2} 이전 {fs2+3} 다음 Rig",
+      "옆 스위치 동시 입력 주의"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "{fs1} 블록/Scene · {fs2} 이전 Rig · {fs3} 다음 Rig"
+     ]
+    ],
+    "c": [
+     "{fs1:hold}{fs3}{fs2} 드럼머신 · {fs1:hold}{fs3}{fs2:hold} Practice Tool"
+    ]
+   }
   },
   {
    "id": "T08",
@@ -920,7 +1548,32 @@
     "S01 4.1.3"
    ],
    "verify": "DOCUMENT",
-   "hw": []
+   "hw": [],
+   "ui": {
+    "w": "{d:tail=tap} Tail|{d:block=dbl} 블록 > Tails",
+    "s": [
+     [
+      "d:tail=tap",
+      "메인 화면 Tail On",
+      ""
+     ],
+     [
+      "set:딜레이 · 리버브|Tails=On",
+      "",
+      "Scene에서 꺼져도 꼬리"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "Rig 전체 설정과 별개"
+     ]
+    ],
+    "c": [
+     "FX Loop · USB Audio 때 없음",
+     "NAM 있는 Rig = 전환 때 없음"
+    ]
+   }
   },
   {
    "id": "G01",
@@ -984,7 +1637,55 @@
    "verify": "DOCUMENT",
    "hw": [
     "H-12"
-   ]
+   ],
+   "ui": {
+    "w": "",
+    "s": [
+     [
+      "flow:0",
+      "6번 현 세게 · In 미터",
+      "끝까지 안 참"
+     ],
+     [
+      "flow:1",
+      "블록마다 Output Gain",
+      "Scene 전환 때 안 튐"
+     ],
+     [
+      "flow:2",
+      "앰프끼리 Out Level",
+      ""
+     ],
+     [
+      "flow:3",
+      "Rig 사이 Rig Vol",
+      "곡 간 ±1 dB"
+     ],
+     [
+      "flow:4",
+      "장소만 Global EQ → Main",
+      ""
+     ],
+     [
+      "flow:2",
+      "새 NAM · SuperClone: Main 낮추고 레벨부터",
+      ""
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "웹 표시값 = 목표 · 실측 아님"
+     ],
+     [
+      "",
+      "In: Gain 앞 · Advanced: 블록 Gain 앞 · Out: 컨트롤 뒤"
+     ]
+    ],
+    "c": [
+     "Graphic EQ +3 dB ≠ 체감 +3 dB"
+    ]
+   }
   },
   {
    "id": "G02",
@@ -1032,7 +1733,40 @@
    "verify": "DOCUMENT",
    "hw": [
     "H-05"
-   ]
+   ],
+   "ui": {
+    "w": "{k:Para EQ} Para EQ > Type1 12dB > Freq1 > Band2",
+    "s": [
+     [
+      "chain:Para EQ,Amp",
+      "앰프 앞 = PRE-LOW (-70 / -68 / -60)",
+      ""
+     ],
+     [
+      "chain:Reverb,Para EQ",
+      "마지막 칸 = ROOM-THR",
+      ""
+     ],
+     [
+      "swap:ROOM-THR>ROOM-FLAT",
+      "합주실 · PA에서 교체",
+      ""
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "하이패스 여부 · 기울기 미확인"
+     ],
+     [
+      "",
+      "값 · 단위 미확인"
+     ]
+    ],
+    "c": [
+     "병렬 EQ+컴프 대역 분리 = 근사"
+    ]
+   }
   },
   {
    "id": "G03",
@@ -1069,7 +1803,31 @@
     "09 문서"
    ],
    "verify": "DOCUMENT",
-   "hw": []
+   "hw": [],
+   "ui": {
+    "w": "",
+    "s": [
+     [
+      "chain:Pitch,Gray Comp,Para EQ,Drive,Amp,Cab,Chorus,Delay,Reverb,Para EQ",
+      "이 순서로",
+      ""
+     ],
+     [
+      "chain:Volume,Delay,Reverb",
+      "볼륨 페달은 딜레이 · 리버브 앞",
+      "스웰 때 잔향 유지"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "스테레오 블록 · 분기 · X2 중 하나"
+     ]
+    ],
+    "c": [
+     "NAM 2개 앞 스테레오 이펙트 = NAM Lite"
+    ]
+   }
   },
   {
    "id": "A01",
@@ -1119,7 +1877,38 @@
    "hw": [
     "H-18",
     "H-16"
-   ]
+   ],
+   "ui": {
+    "w": "Global Settings > Wi-Fi > HeadRush Remote On",
+    "s": [
+     [
+      "set:|HeadRush Remote=On",
+      "Wi-Fi 연결 뒤",
+      ""
+     ],
+     [
+      "url:headrushflexprime.local",
+      "iPhone Safari",
+      "편집 화면"
+     ],
+     [
+      "set:|Authorize with PIN=On",
+      "기기 화면에서 연결 승인 (On일 때만)",
+      "편집 화면"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "7\" 이상 권장 · iPhone은 미달"
+     ]
+    ],
+    "c": [
+     "Remote 편집 ≠ 파일 내보내기",
+     "공식 권장 = 7\" 이상 컴퓨터·태블릿",
+     "공용 Wi-Fi: PIN On · DENY · 끝나면 끔"
+    ]
+   }
   },
   {
    "id": "A02",
@@ -1170,7 +1959,42 @@
    "verify": "DOCUMENT",
    "hw": [
     "H-33"
-   ]
+   ],
+   "ui": {
+    "w": "USB Transfer|Menu > Browse > Dropbox|Menu > HeadRush Cloud",
+    "s": [
+     [
+      "dir:컴퓨터<>기기",
+      "USB: 파일 복사 → 꺼내기 → Sync",
+      ""
+     ],
+     [
+      "dir:Dropbox>기기",
+      "PC 없으면: File Browser에서 하나씩",
+      ""
+     ],
+     [
+      "dir:Cloud>기기",
+      "QR 로그인 → 다운로드",
+      "",
+      "업로드 = 즉시 공개 · 백업 아님"
+     ],
+     [
+      "dir:기기>컴퓨터",
+      "백업: USB Transfer + NAM 파일",
+      "기기와 같은 폴더 구조"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "Cloud · USB · Dropbox"
+     ]
+    ],
+    "c": [
+     "임의로 만든 .rig 생성 금지 · 원본 분석 전"
+    ]
+   }
   },
   {
    "id": "A03",
@@ -1224,7 +2048,44 @@
     "H-01",
     "H-22",
     "H-26"
-   ]
+   ],
+   "ui": {
+    "w": "Global Settings > Info|Menu > Firmware Update",
+    "s": [
+     [
+      "set:Flex · Info|펌웨어 버전=확인",
+      "",
+      ""
+     ],
+     [
+      "",
+      "Flex: Firmware Update (Wi-Fi)",
+      "",
+      "먼저 백업 · NAM 포함"
+     ],
+     [
+      "",
+      "THR: TAP 누른 채 전원 ON (미확인)",
+      "버전 숫자",
+      "금지 조합: TAP+USER MEMORY 1 = 업데이트 모드 · USER MEMORY 1+3+5 = 메모리 초기화 · Wireless TAP/TUNER + 전원 OFF = ECO 전환"
+     ],
+     [
+      "",
+      "THR Wireless: 밑면 원형 표식",
+      "없으면 PC로 업데이트 1순위"
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "음색 편집만 · 펌웨어 불가"
+     ]
+    ],
+    "c": [
+     "전원 켤 때 FS2+FS3 = 공장 초기화 (Rig·설정 삭제) ≠ 캘리브레이션 (인코더 + FS2)",
+     "4.1.1 이후 업데이트 = 블루투스 다시 페어링"
+    ]
+   }
   },
   {
    "id": "A04",
@@ -1277,7 +2138,42 @@
    "verify": "DOCUMENT",
    "hw": [
     "N-01"
-   ]
+   ],
+   "ui": {
+    "w": "빈 슬롯 > NAM > Model",
+    "s": [
+     [
+      "dir:Cloud>기기",
+      "파일 가져오기 (A02)",
+      ""
+     ],
+     [
+      "set:보정 메타데이터 있음|Output Mode=Calibrated;없으면=Normalize",
+      "Main 먼저 낮춤 → Model",
+      ""
+     ],
+     [
+      "chain:NAM,Cab",
+      "캐비닛 포함 캡처면 Cab 생략",
+      ""
+     ]
+    ],
+    "v": [
+     [
+      "",
+      "Rig당 A2 Full 2 · Lite 4 · A1 1"
+     ],
+     [
+      "",
+      "캡처 3개 이상, 또는 NAM 2개 앞 스테레오"
+     ]
+    ],
+    "c": [
+     "NAM 있는 Rig = 전환 때 잔향 없음",
+     "실기 확인 전 곡 Rig에 넣지 않음",
+     "페달 캡처도 개수에 포함 → 앞 드라이브는 내장"
+    ]
+   }
   }
  ],
  "quick": [

@@ -528,42 +528,50 @@
      [
       "Sustain",
       "Gray Comp 압축 정도: 올리면 길게 유지, 셈여림 감소",
-      "40 (COMP-ROSS)"
+      "40 (COMP-ROSS)",
+      "Gray Comp|짧게|길게|.4"
      ],
      [
       "Level",
       "Gray Comp 출력: 켜고 끈 음량이 같게",
-      "50에서 시작"
+      "50에서 시작",
+      "Gray Comp|작게|크게|.5"
      ],
      [
       "Threshold",
       "DynIII Comp 압축이 시작되는 레벨 (-60~0)",
-      "-24 [실험값]"
+      "-24 [실험값]",
+      "DynIII Comp|−60|0 dB|.6"
      ],
      [
       "Ratio",
       "DynIII Comp 압축 비율 (1~100)",
-      "3 [실험값]"
+      "3 [실험값]",
+      "DynIII Comp|1|100|.02"
      ],
      [
       "Attack",
       "DynIII Comp 걸리는 시간: 짧으면 어택이 눌림",
-      "5 ms [실험값]"
+      "5 ms [실험값]",
+      "DynIII Comp|빠름|느림|.02"
      ],
      [
       "Release",
       "DynIII Comp 풀리는 시간: 짧으면 펌핑",
-      "120 ms [실험값]"
+      "120 ms [실험값]",
+      "DynIII Comp|펌핑|느림|.3"
      ],
      [
       "Gain",
       "DynIII Comp 보충 이득 (0~40)",
-      "켜고 끈 음량이 같게"
+      "켜고 끈 음량이 같게",
+      "DynIII Comp|0|40|"
      ],
      [
       "Block Mix",
       "Advanced Block Edit 원음 혼합 (병렬 압축) [공식 S03]",
-      "60 % [실험값]"
+      "60 % [실험값]",
+      "Advanced Block Edit|원음|압축음|.6"
      ]
     ],
     "where": "체인 앞쪽, 드라이브 앞: 고른 신호가 뒤 블록 전체에 들어감",
@@ -645,37 +653,44 @@
      [
       "Boost",
       "Treble Booster 부스트 양",
-      "50 [추론]"
+      "50 [추론]",
+      "Treble Booster|약하게|세게|.5"
      ],
      [
       "Gain",
       "White Boost 증폭량",
-      "20 [추론]"
+      "20 [추론]",
+      "White Boost|약하게|세게|.2"
      ],
      [
       "Volume",
       "White Boost 출력: 앰프 입력을 키움",
-      "65 [추론]"
+      "65 [추론]",
+      "White Boost|작게|크게|.65"
      ],
      [
       "Bass",
       "White Boost 저역: 하이게인 앞이면 낮게",
-      "40 [추론]"
+      "40 [추론]",
+      "White Boost|얇게|두껍게|.4"
      ],
      [
       "Treble",
       "White Boost 고역",
-      "50 [추론]"
+      "50 [추론]",
+      "White Boost|어둡게|밝게|.5"
      ],
      [
       "Type",
       "Palace OD 형식 OD·Boost·Dist",
-      "Boost (ANNIE)"
+      "Boost (ANNIE)",
+      "Palace OD|=OD|*Boost|Dist"
      ],
      [
       "Level",
       "Green JRC-OD 출력: Drive 0이면 타이트 부스트",
-      "80 (D08)"
+      "80 (D08)",
+      "Green JRC-OD|작게|크게|.8"
      ]
     ],
     "where": "앰프 바로 앞 또는 드라이브 뒤: 앞단 소리를 앰프에 세게 전달",
@@ -749,32 +764,38 @@
      [
       "Drive",
       "찌그러짐 양 (K Drive·Green JRC-OD·Palace OD)",
-      "30~40"
+      "30~40",
+      "K Drive · Green JRC-OD · Palace OD|맑게|거칠게|.35"
      ],
      [
       "Gain",
       "찌그러짐 양 (B2 Drive·Jimmy OD)",
-      "35"
+      "35",
+      "B2 Drive · Jimmy OD|맑게|거칠게|.35"
      ],
      [
       "Tone",
       "고역 밝기",
-      "50~55"
+      "50~55",
+      "K Drive · Green JRC-OD · Palace OD|어둡게|밝게|.52"
      ],
      [
       "Level",
       "출력 음량: 켜고 끈 음량이 같게",
-      "60"
+      "60",
+      "K Drive · Green JRC-OD · Palace OD|작게|크게|.6"
      ],
      [
       "Volume",
       "출력 음량 (Palace OD·Jimmy OD)",
-      "55~60"
+      "55~60",
+      "Palace OD · Jimmy OD|작게|크게|.57"
      ],
      [
       "Type",
       "Palace OD 형식 OD·Boost·Dist",
-      "OD"
+      "OD",
+      "Palace OD|=*OD|Boost|Dist"
      ]
     ],
     "where": "컴프·앞 EQ 뒤, 앰프 앞: 앰프에 들어가기 전 게인 단계",
@@ -870,37 +891,44 @@
      [
       "Distortion",
       "Black Death·BLACK OP 찌그러짐 양",
-      "60 [추론]"
+      "60 [추론]",
+      "Black Death · BLACK OP|맑게|거칠게|.6"
      ],
      [
       "Filter",
       "Black Death 톤 필터: 올리면 어두워짐 [추론]",
-      "40 [추론]"
+      "40 [추론]",
+      "Black Death|밝게|어둡게|.4"
      ],
      [
       "Cutoff",
       "BLACK OP 톤 필터 [추론]",
-      "50 [추론]"
+      "50 [추론]",
+      "BLACK OP|어둡게|밝게|.5"
      ],
      [
       "Dist",
       "D1 Distortion·MX Dist 찌그러짐 양",
-      "50 [추론]"
+      "50 [추론]",
+      "D1 Distortion · MX Dist|맑게|거칠게|.5"
      ],
      [
       "Volume",
       "Black Death·BLACK OP 출력 음량",
-      "켜고 끈 음량이 같게"
+      "켜고 끈 음량이 같게",
+      "Black Death · BLACK OP|작게|크게|"
      ],
      [
       "Mix",
       "8-BIT CRUSH 원음 혼합",
-      "50 [추론]"
+      "50 [추론]",
+      "8-BIT CRUSH|원음|효과음|.5"
      ],
      [
       "Blend",
       "B DIST 7000 원음 혼합 [추론]",
-      "50 [추론]"
+      "50 [추론]",
+      "B DIST 7000|원음|효과음|.5"
      ]
     ],
     "where": "앰프 앞: 클린·크런치 앰프에 넣어 게인을 페달이 담당",
@@ -977,27 +1005,32 @@
      [
       "Sustain",
       "TRI FUZZ 퍼즈 양 (게인)",
-      "60~65"
+      "60~65",
+      "TRI FUZZ|약하게|세게|.62"
      ],
      [
       "Tone",
       "TRI FUZZ 톤: 낮추면 어둡고 두꺼움",
-      "40~45"
+      "40~45",
+      "TRI FUZZ|두껍게|밝게|.42"
      ],
      [
       "Volume",
       "출력 음량",
-      "45~50"
+      "45~50",
+      "TRI FUZZ|작게|크게|.47"
      ],
      [
       "Fuzz",
       "Round Fuzz 퍼즈 양",
-      "60~70"
+      "60~70",
+      "Round Fuzz|약하게|세게|.65"
      ],
      [
       "Drive",
       "OCT FUZZ 퍼즈 양",
-      "높게 (D12)"
+      "높게 (D12)",
+      "OCT FUZZ|약하게|세게|.8"
      ]
     ],
     "where": "체인 앞쪽(고전 배치는 맨 앞), 받는 앰프는 낮은 게인",
@@ -1075,42 +1108,50 @@
      [
       "Type1",
       "PARA EQ Band1 형식: 12dB는 하이패스로 추정 [실험값]",
-      "12dB"
+      "12dB",
+      "PARA EQ|=*12dB|Shelf"
      ],
      [
       "Freq1",
       "PARA EQ Band1 주파수 (20~2000)",
-      "75 (PRE-LOW)"
+      "75 (PRE-LOW)",
+      "PARA EQ|20|2000|.03"
      ],
      [
       "Freq2",
       "PARA EQ Band2 중심 주파수 (Peak 고정)",
-      "140"
+      "140",
+      "PARA EQ|낮게|높게|.3"
      ],
      [
       "Gain2",
       "PARA EQ Band2 이득 (-18~+18)",
-      "-3"
+      "-3",
+      "PARA EQ|−18|+18|.42"
      ],
      [
       "Q2",
       "PARA EQ Band2 폭: 값·방향 미확인 [실험값]",
-      "1.0"
+      "1.0",
+      "PARA EQ|방향 미확인||"
      ],
      [
       "MidGain",
       "GRAPHIC EQ 중역 밴드",
-      "+2.0 (LEAD+3)"
+      "+2.0 (LEAD+3)",
+      "GRAPHIC EQ|깎음|올림|.6"
      ],
      [
       "HiMidGain",
       "GRAPHIC EQ 중고역 밴드",
-      "+1.5 (LEAD+3)"
+      "+1.5 (LEAD+3)",
+      "GRAPHIC EQ|깎음|올림|.57"
      ],
      [
       "Gain",
       "GRAPHIC EQ 전체 출력",
-      "+3.0 (LEAD+3)"
+      "+3.0 (LEAD+3)",
+      "GRAPHIC EQ|작게|크게|.65"
      ]
     ],
     "where": "앰프 앞(PRE-LOW)과 체인 끝(ROOM-THR) 두 곳에 나눠 둠",
@@ -1199,32 +1240,38 @@
      [
       "Pedal",
       "Budda BudWah 페달 위치 (EXP 대상)",
-      "EXP로 조작"
+      "EXP로 조작",
+      "Budda BudWah|힐 · 어둡게|토 · 밝게|.5"
      ],
      [
       "Level",
       "Black Wah 출력 음량",
-      "50 [추론]"
+      "50 [추론]",
+      "Black Wah|작게|크게|.5"
      ],
      [
       "MakeUp",
       "Black Wah 켤 때 음량 보충으로 추정 [추론]",
-      "0"
+      "0",
+      "Black Wah|−3|+6|.33"
      ],
      [
       "Sensitivity",
       "Env Filter 반응 민감도",
-      "중간 (C05)"
+      "중간 (C05)",
+      "Env Filter|둔하게|민감|.5"
      ],
      [
       "Range",
       "Env Filter 필터가 움직이는 폭",
-      "50 [추론]"
+      "50 [추론]",
+      "Env Filter|좁게|넓게|.5"
      ],
      [
       "Reso",
       "AIR Filter·Tron Filter 공진",
-      "30 [추론]"
+      "30 [추론]",
+      "AIR Filter · Tron Filter|둥글게|뾰족|.3"
      ]
     ],
     "where": "체인 맨 앞쪽, 드라이브 앞: 깨끗한 신호에서 반응이 안정",
@@ -1304,42 +1351,50 @@
      [
       "Mode",
       "Wham·Drop Tune·Up Tune 음정 (예: + 1 Oct, Down 1)",
-      "+ 1 Oct / Down 1"
+      "+ 1 Oct / Down 1",
+      "Wham · Drop Tune · Up Tune|=*+ 1 Oct|Down 1"
      ],
      [
       "Pitch",
       "Wham 페달 위치, 0 = 원음 추정 [미검증]",
-      "EXP 0→100"
+      "EXP 0→100",
+      "Wham|원음|끝 음정|0"
      ],
      [
       "Mix",
       "원음·변조음 비율",
-      "Drop Tune 100 / Octaves 40~50"
+      "Drop Tune 100 / Octaves 40~50",
+      "Octaves · Drop Tune|원음|변조음|.45"
      ],
      [
       "Legacy",
       "Drop Tune 알고리즘 Refined/Legacy (5.0.1~)",
-      "Refined"
+      "Refined",
+      "Drop Tune|=*Refined|Legacy"
      ],
      [
       "OctaveA",
       "Octaves 첫째 옥타브 음량 [실기확인 S-06]",
-      "60~70"
+      "60~70",
+      "Octaves|작게|크게|.65"
      ],
      [
       "OctaveB",
       "Octaves 둘째 옥타브 음량",
-      "0"
+      "0",
+      "Octaves|작게|크게|0"
      ],
      [
       "Key",
       "Smart Harm 곡의 키",
-      "곡에 맞춤"
+      "곡에 맞춤",
+      "Smart Harm|=곡의 키"
      ],
      [
       "Scale",
       "Smart Harm 스케일",
-      "곡에 맞춤"
+      "곡에 맞춤",
+      "Smart Harm|=곡의 스케일"
      ]
     ],
     "where": "체인 맨 앞: 깨끗한 신호에서 음정 추적이 안정",
@@ -1427,32 +1482,38 @@
      [
       "Rate",
       "LFO 속도 (Hz 추정)",
-      "0.8 (C2 Chorus)"
+      "0.8 (C2 Chorus)",
+      "C2 Chorus|느리게|빠르게|.08"
      ],
      [
       "Depth",
       "흔들림 깊이: 합주에서는 얕게",
-      "30"
+      "30",
+      "C2 Chorus|얕게|깊게|.3"
      ],
      [
       "Mix",
       "Chorus·Multi Chorus 원음·효과음 비율",
-      "50"
+      "50",
+      "Chorus · Multi Chorus|원음|효과음|.5"
      ],
      [
       "Width",
       "Multi Chorus 스테레오 폭",
-      "80 (C06)"
+      "80 (C06)",
+      "Multi Chorus|좁게|넓게|.8"
      ],
      [
       "Sync",
       "Rig Tempo에 속도를 맞출지",
-      "Off"
+      "Off",
+      "C2 Chorus|=On|*Off"
      ],
      [
       "Detune1",
       "Detune 첫 보이스 디튠 (센트 추정) [추론]",
-      "-8 [추론]"
+      "-8 [추론]",
+      "Detune|낮게|높게|.45"
      ]
     ],
     "where": "앰프·캐비닛 뒤, 딜레이 앞: 매뉴얼 권장 모듈레이션 자리",
@@ -1532,32 +1593,38 @@
      [
       "Rate",
       "스윕 속도",
-      "0.3 (MOTP)"
+      "0.3 (MOTP)",
+      "Flanger|느리게|빠르게|.03"
      ],
      [
       "Depth",
       "스윕 깊이",
-      "60 (MOTP)"
+      "60 (MOTP)",
+      "Flanger|얕게|깊게|.6"
      ],
      [
       "Feedback",
       "공진 (Flanger는 -100~100)",
-      "40 (MOTP)"
+      "40 (MOTP)",
+      "Flanger|−100|+100|.7"
      ],
      [
       "Stereo",
       "Flanger 좌우 위상 차 (0~180) [추론]",
-      "90 [추론]"
+      "90 [추론]",
+      "Flanger|0°|180°|.5"
      ],
      [
       "Mix",
       "AIR Flanger 원음·효과음 비율",
-      "50 [추론]"
+      "50 [추론]",
+      "AIR Flanger|원음|효과음|.5"
      ],
      [
       "Wet",
       "Analog·Digital Flanger 효과음 양",
-      "50 [추론]"
+      "50 [추론]",
+      "Analog · Digital Flanger|작게|크게|.5"
      ]
     ],
     "where": "앰프·캐비닛 뒤, 딜레이 앞이 기본 (앰프 앞은 더 거친 스윕)",
@@ -1628,32 +1695,38 @@
      [
       "Rate",
       "스윕 속도",
-      "0.5 [추론]"
+      "0.5 [추론]",
+      "Stone · Tron · Vibe Phaser|느리게|빠르게|.15"
      ],
      [
       "Depth",
       "Stone·Tron·Vibe Phaser 깊이",
-      "50 [추론]"
+      "50 [추론]",
+      "Stone · Tron · Vibe Phaser|얕게|깊게|.5"
      ],
      [
       "Feedback",
       "Stone·Tron Phaser 공진: 올리면 뾰족",
-      "30 [추론]"
+      "30 [추론]",
+      "Stone · Tron Phaser|둥글게|뾰족|.3"
      ],
      [
       "Mix",
       "Stone·Tron Phaser 원음·효과음 비율",
-      "50 [추론]"
+      "50 [추론]",
+      "Stone · Tron Phaser|원음|효과음|.5"
      ],
      [
       "Speed",
       "Square-Phase 속도",
-      "느리게 [추론]"
+      "느리게 [추론]",
+      "Square-Phase|느리게|빠르게|.2"
      ],
      [
       "Mode",
       "Vibe Phaser Chorus/Vibrato",
-      "Chorus"
+      "Chorus",
+      "Vibe Phaser|=*Chorus|Vibrato"
      ]
     ],
     "where": "드라이브 앞(거친 스윕) 또는 앰프·캐비닛 뒤(깔끔한 스윕)",
@@ -1721,37 +1794,44 @@
      [
       "Rate",
       "흔들림 속도 (Hz 추정)",
-      "4 (ANNIE Vibrato)"
+      "4 (ANNIE Vibrato)",
+      "Tremolo · Vibrato|느리게|빠르게|.1"
      ],
      [
       "Depth",
       "흔들림 깊이",
-      "25 (ANNIE)"
+      "25 (ANNIE)",
+      "Tremolo · Vibrato|얕게|깊게|.25"
      ],
      [
       "Sync",
       "Rig Tempo 박자에 맞출지",
-      "Tremolo는 On [추론]"
+      "Tremolo는 On [추론]",
+      "Tremolo · Vibrato|=*On|Off"
      ],
      [
       "Rate_Synced",
       "Sync On일 때 박자 단위",
-      "1/8 [추론]"
+      "1/8 [추론]",
+      "Tremolo · Vibrato|=1/4|*1/8|1/16"
      ],
      [
       "Width",
       "Vibrato 스테레오 폭",
-      "50 (ANNIE)"
+      "50 (ANNIE)",
+      "Vibrato|좁게|넓게|.5"
      ],
      [
       "Speed",
       "Rotary Slow/Fast",
-      "Slow"
+      "Slow",
+      "Rotary|=*Slow|Fast"
      ],
      [
       "Saturation",
       "Tube Tremolo 진공관 포화",
-      "20 [추론]"
+      "20 [추론]",
+      "Tube Tremolo|맑게|포화|.2"
      ]
     ],
     "where": "앰프·캐비닛 뒤, 딜레이·리버브 앞: 잔향까지는 흔들지 않음",
@@ -1832,42 +1912,50 @@
      [
       "Delay",
       "딜레이 시간 ms (Sync Off)",
-      "60000 ÷ BPM = 4분"
+      "60000 ÷ BPM = 4분",
+      "딜레이 공통|짧게|길게|.35"
      ],
      [
       "Delay_Synced",
       "Sync On 박자 (3/16 = 점8분)",
-      "3/16 또는 1/8"
+      "3/16 또는 1/8",
+      "딜레이 공통|=*3/16|1/8|1/4"
      ],
      [
       "Feedback",
       "반복 횟수: 과하면 발진",
-      "20~30"
+      "20~30",
+      "딜레이 공통|한 번|발진|.25"
      ],
      [
       "Mix",
       "반복음 양",
-      "12~18"
+      "12~18",
+      "딜레이 공통|원음|반복음|.15"
      ],
      [
       "Tails",
       "꺼져도 반복음 유지",
-      "On"
+      "On",
+      "딜레이 공통|=*On|Off"
      ],
      [
       "Wow",
       "TAPE ECHO 속도 흔들림 (로파이)",
-      "10~30"
+      "10~30",
+      "TAPE ECHO|고르게|흔들림|.2"
      ],
      [
       "RecordLevel",
       "TAPE ECHO 반복음 포화 (화면 Rec Lev)",
-      "50"
+      "50",
+      "TAPE ECHO|맑게|포화|.5"
      ],
      [
       "Mode",
       "BBD DELAY CLASSIC/MOD (덤프에 없음) [공식 S03]",
-      "MOD (YOU)"
+      "MOD (YOU)",
+      "BBD DELAY|=CLASSIC|*MOD"
      ]
     ],
     "where": "체인 끝 근처, 리버브 앞: 반복음이 앰프 포화를 거치지 않음",
@@ -1967,42 +2055,50 @@
      [
       "Mode",
       "AIR REVERB 공간 종류 (Room·Hall 등 8개)",
-      "Room"
+      "Room",
+      "AIR REVERB|=*Room|Hall|외 6"
      ],
      [
       "Mix",
       "잔향 양",
-      "10~25"
+      "10~25",
+      "AIR REVERB|원음|잔향|.17"
      ],
      [
       "Decay",
       "ELEVEN REVERB 잔향 길이",
-      "35~55"
+      "35~55",
+      "ELEVEN REVERB|짧게|길게|.45"
      ],
      [
       "Pre-Delay",
       "ELEVEN REVERB 원음과 잔향 사이 간격",
-      "20~30"
+      "20~30",
+      "ELEVEN REVERB|붙음|떨어짐|.25"
      ],
      [
       "Tone",
       "ELEVEN REVERB 잔향 밝기",
-      "45~60"
+      "45~60",
+      "ELEVEN REVERB|어둡게|밝게|.52"
      ],
      [
       "Tails",
       "꺼지거나 Rig가 바뀌어도 꼬리 유지",
-      "On"
+      "On",
+      "리버브 공통|=*On|Off"
      ],
      [
       "Interval",
       "SHIMMER 잔향 음정",
-      "+ 1 Oct (C09)"
+      "+ 1 Oct (C09)",
+      "SHIMMER|=*+ 1 Oct"
      ],
      [
       "ReverbTime",
       "SHIMMER 잔향 길이",
-      "70 (C09)"
+      "70 (C09)",
+      "SHIMMER|짧게|길게|.7"
      ]
     ],
     "where": "체인 맨 끝(보정 EQ 바로 앞): 모든 소리를 같은 공간에 둠",
@@ -2090,37 +2186,44 @@
      [
       "Volume",
       "Volume 블록 페달 위치",
-      "EXP A 0→100 (LEMON)"
+      "EXP A 0→100 (LEMON)",
+      "Volume|힐 · 작게|토 · 크게|0"
      ],
      [
       "MinVolume",
       "Volume 블록 힐 위치 최소 음량",
-      "0"
+      "0",
+      "Volume|0|크게|0"
      ],
      [
       "Threshold",
       "Autoswell 동작 기준: 높이면 약하게 쳐도 동작",
-      "30 (STR-BOW)"
+      "30 (STR-BOW)",
+      "Autoswell|둔하게|민감|.3"
      ],
      [
       "Attack",
       "Autoswell 부풀어 오르는 시간 (ms 추정)",
-      "350 (STR-BOW)"
+      "350 (STR-BOW)",
+      "Autoswell|빠르게|느리게|.17"
      ],
      [
       "Mode",
       "Autoswell Fast/Slow, Feedback Unity·4th·5th·Octave",
-      "Slow / Octave"
+      "Slow / Octave",
+      "Autoswell · Feedback|=Fast|*Slow|Octave"
      ],
      [
       "Release",
       "Gate 닫히는 시간 (1~3000)",
-      "짧게 시작 [추론]"
+      "짧게 시작 [추론]",
+      "Gate|1|3000 ms|.05"
      ],
      [
       "Mix",
       "Hold·Feedback 효과음 비율",
-      "Auto-Engage 0→100"
+      "Auto-Engage 0→100",
+      "Hold · Feedback|원음|효과음|0"
      ]
     ],
     "where": "볼륨은 딜레이 앞, 게이트는 앰프 앞, 스웰은 체인 앞단",
@@ -2203,37 +2306,44 @@
      [
       "GainA",
       "게인 노브 (화면 Gain·Volume·Drive, 대응 미확인)",
-      "클린 25~35 / 크런치 45~55"
+      "클린 25~35 / 크런치 45~55",
+      "앰프|클린|하이게인|.3"
      ],
      [
       "Bass",
       "저역: 6번 현 부풂이면 먼저 낮춤",
-      "40~45"
+      "40~45",
+      "앰프|얇게|두껍게|.42"
      ],
      [
       "Mid",
       "중역: 밴드 안에서 들리게",
-      "50~60"
+      "50~60",
+      "앰프|파임|앞으로|.55"
      ],
      [
       "Treble",
       "고역",
-      "55"
+      "55",
+      "앰프|어둡게|밝게|.55"
      ],
      [
       "Presence",
       "파워앰프 고역 윤곽 (모델마다 노출 다름)",
-      "45~50"
+      "45~50",
+      "앰프|부드럽게|또렷|.47"
      ],
      [
       "Master",
       "파워앰프 음량·포화",
-      "50"
+      "50",
+      "앰프|작게|크게|.5"
      ],
      [
       "Out Level",
       "톤 변화 없는 출력 음량 [공식 S01·S04]",
-      "기본값, 맞출 때만"
+      "기본값, 맞출 때만",
+      "앰프|작게|크게|"
      ]
     ],
     "where": "드라이브 뒤, 캐비닛 바로 앞: 끝 근처 배치 권장 [공식 S01 4.3.2]",
@@ -2333,42 +2443,50 @@
      [
       "CabType",
       "캐비닛 모델 (화면 Cab Type)",
-      "앰프와 같은 계열"
+      "앰프와 같은 계열",
+      "Cab|=앰프와 같은 계열"
      ],
      [
       "MicType",
       "마이크 모델 (화면 Mic Type)",
-      "DYN 57"
+      "DYN 57",
+      "Cab|=*DYN 57|Ribbon|Cond"
      ],
      [
       "OnAxis",
       "콘 중심 조준 (화면 On-Axis)",
-      "클린 Off / 드라이브 On"
+      "클린 Off / 드라이브 On",
+      "Cab|=*Off 부드럽게|On 밝게"
      ],
      [
       "Breakup",
       "스피커 포화 (화면 Break Up)",
-      "0 (HYSTERIA)"
+      "0 (HYSTERIA)",
+      "Cab|맑게|포화|0"
      ],
      [
       "OutGain",
       "캐비닛 출력 이득 (화면 Out Gain)",
-      "0"
+      "0",
+      "Cab|작게|크게|.5"
      ],
      [
       "HiCut",
       "IR 블록 고역 차단",
-      "8000 [추론]"
+      "8000 [추론]",
+      "IR|어둡게|밝게|.7"
      ],
      [
       "LoCut",
       "IR 블록 저역 차단",
-      "80 [추론]"
+      "80 [추론]",
+      "IR|저음 남김|저음 깎음|.1"
      ],
      [
       "Mix",
       "IR 블록 원음 혼합",
-      "100 [추론]"
+      "100 [추론]",
+      "IR|원음|IR|1"
      ]
     ],
     "where": "앰프 바로 뒤: 모듈레이션·공간계는 그 뒤에",
@@ -2459,47 +2577,56 @@
      [
       "DryVol",
       "기타 원음 음량: 0이면 신스만",
-      "0 (STR-PAD)"
+      "0 (STR-PAD)",
+      "Hybrid Synth|신스만|기타도|0"
      ],
      [
       "SynthVol",
       "신스 음량",
-      "80"
+      "80",
+      "Hybrid Synth|작게|크게|.8"
      ],
      [
       "Shape",
       "파형: Saw 밝음, Super Saw 두꺼움",
-      "Super Saw 1"
+      "Super Saw 1",
+      "Hybrid Synth|=Saw|*Super Saw"
      ],
      [
       "Attack",
       "신스 엔벨로프 시작: 길면 패드",
-      "55 (STR-PAD)"
+      "55 (STR-PAD)",
+      "Hybrid Synth|빠르게|패드|.55"
      ],
      [
       "Cutoff",
       "필터 차단: 낮추면 어두움",
-      "45"
+      "45",
+      "Hybrid Synth|어둡게|밝게|.45"
      ],
      [
       "PPTMono",
       "추적 Poly/Mono: Poly는 화음 추적",
-      "Poly"
+      "Poly",
+      "Hybrid Synth|=*Poly|Mono"
      ],
      [
       "ArpOn",
       "아르페지에이터 (4.0.0~)",
-      "Off / MOTP-ARP On"
+      "Off / MOTP-ARP On",
+      "Hybrid Synth|=On|*Off"
      ],
      [
       "ModPreset",
       "Kill Seq 피치 변조 (예: Toggle +12)",
-      "Toggle +12"
+      "Toggle +12",
+      "Kill Seq|=*Toggle +12"
      ],
      [
       "Sync",
       "Kill Seq·Splicer Off·BPM·Beat",
-      "BPM"
+      "BPM",
+      "Kill Seq · Splicer|=Off|*BPM|Beat"
      ]
     ],
     "where": "체인 맨 앞: 깨끗한 원음에서 음정 추적, 뒤에 앰프·공간계",
