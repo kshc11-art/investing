@@ -34059,7 +34059,7 @@ def w55_learn(browser, kw):
     go(p, "#learn--tut--A03")
     ok(all(x in p.locator("#view .swn").nth(1).inner_text() for x in ("금지 조합", "USER MEMORY 1+3+5", "메모리 초기화", "업데이트 모드")), "W55 learn A03: what must not be pressed stays in sight")
     go(p, "#learn--tut--F05")
-    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .vals .scl')).map(e => [e.getAttribute('aria-label'), e.innerText.replace(/\\s+/g, ' ')])")
+    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .vset .rng')).map(e => [e.getAttribute('aria-label'), e.innerText.replace(/\\s+/g, ' ')])")
     ok(["Input Gain -60 ~ 12 dB", "−60 12 dB"] in r and len(r) == 5, "W55 learn F05: a range is a scale with its two ends (%r)" % r)
     go(p, "#learn--feature")
     r = p.evaluate("() => Array.from(document.querySelectorAll('#view ul.list a')).map(a => [a.querySelector('b').textContent, a.getAttribute('aria-label'), !!a.querySelector('.gly svg')])")
@@ -34067,7 +34067,7 @@ def w55_learn(browser, kw):
 
     # ---- 2. the effects
     go(p, "#learn--fx")
-    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .fx-cats a')).map(a => [a.getAttribute('aria-label'), (a.querySelector('.mini') || { innerHTML: '' }).innerHTML, !!a.querySelector('.plt'), a.innerText.trim()])")
+    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .fx-cats a')).map(a => [a.getAttribute('aria-label'), (a.querySelector('.fxmini') || { innerHTML: '' }).innerHTML, !!a.querySelector('.plt'), a.innerText.trim()])")
     ok(len(r) == len(LJ["order"]) and len(set(x[1] for x in r)) == len(r) and all(len(x[1]) > 60 and "class=\"w" in x[1] and x[2] for x in r), "W55 learn effects: %d kinds, each with a drawing of its own of the sound before and after" % len(r))
     ok(all(LJ["cats"][k]["one"] in x[0] and LJ["cats"][k]["one"] not in x[3] for k, x in zip(LJ["order"], r)), "W55 learn effects: the sentence is the row's name, not on the row")
     ends = 0
@@ -34075,7 +34075,7 @@ def w55_learn(browser, kw):
         L = LJ["cats"][k]
         go(p, "#learn--fx--" + k)
         p.click("[data-fxtab=knob]")
-        r = p.evaluate("() => { " + JT + " return Array.from(document.querySelectorAll('#view .ped')).map(d => [d.querySelector('.pn').textContent, Array.from(d.querySelectorAll('.pk')).map(k => [k.querySelector('b').textContent, Array.from(k.querySelectorAll('.pke span, .pkc span')).map(e => e.textContent).filter(Boolean), !!k.querySelector('.knb, .pkc')]), jt(d.querySelector('dl'))]); }")
+        r = p.evaluate("() => { " + JT + " return Array.from(document.querySelectorAll('#view .kped')).map(d => [d.querySelector('.pn').textContent, Array.from(d.querySelectorAll('.kpk')).map(k => [k.querySelector('b').textContent, Array.from(k.querySelectorAll('.pke span, .pkc span')).map(e => e.textContent).filter(Boolean), !!k.querySelector('.knb, .pkc')]), jt(d.querySelector('dl'))]); }")
         kn = [x for d in r for x in d[1]]
         ok(sorted(x[0] for x in kn) == sorted(x[0] for x in L["knobs"]) and all(x[2] and x[1] for x in kn), "W55 learn %s: %d knobs on %d pedals, their ends or choices named (%r)" % (k, len(kn), len(r), [x for x in kn if not x[1]][:3]))
         ends += len(kn)
@@ -34109,7 +34109,7 @@ def w55_learn(browser, kw):
     p.fill("#mq", "")
     p.wait_for_selector("#view .mk", timeout=4000)
     go(p, "#learn--model--k-drive")
-    r = p.evaluate("() => [Array.from(document.querySelectorAll('#view .orig .pk')).map(e => e.innerText.replace(/\\s+/g, ' ')), document.querySelectorAll('#view .prm li').length, document.querySelectorAll('#view .prm .scl').length]")
+    r = p.evaluate("() => [Array.from(document.querySelectorAll('#view .orig .kpk')).map(e => e.innerText.replace(/\\s+/g, ' ')), document.querySelectorAll('#view .prm li').length, document.querySelectorAll('#view .prm .rng').length]")
     ok(r[0] == ["Gain → Drive", "Treble → Tone", "Output → Level"] and r[1] == 3 and r[2] == 3, "W55 learn model: the original's knobs with the unit's name under each, the ranges as scales (%r)" % r)
     go(p, "#learn--tones")
     r = p.evaluate("() => Array.from(document.querySelectorAll('#view .tnl a')).map(a => [a.getAttribute('aria-label'), a.querySelectorAll('.chn .plt').length])")

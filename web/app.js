@@ -1501,7 +1501,7 @@
     if (k === 'empty') return V(120, '<rect class="tr" x="38" y="6" width="44" height="12" rx="3"/><rect class="ds" x="38" y="22" width="44" height="12" rx="3"/><rect class="tr" x="38" y="38" width="44" height="12" rx="3"/>');
     if (k === 'split') return V(120, '<path class="ln" d="M6 28h20l12-14h44l12 14h20M26 28l12 14h44l12-14"/>' + [[16, 28], [50, 14], [70, 14], [50, 42], [70, 42], [104, 28]].map(function (c) { return '<circle class="fl" cx="' + c[0] + '" cy="' + c[1] + '" r="5"/>'; }).join(''));
     if (k === 'seg') return '<span class="sgs">' + a.split('|').map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</span>';
-    if (k === 'swap') { l = a.split('>'); return '<span class="swp">' + SIGN.plate('Para EQ', 'off', { size: 'sm', mute: true }) + SIGN.svg(SIGN.def.to[4]) + SIGN.plate('Para EQ', 'on', { size: 'sm', mute: true }) + '</span><span class="cp">' + esc(l[0]) + ' → <b>' + esc(l[1]) + '</b></span>'; }
+    if (k === 'swap') { l = a.split('>'); return '<span class="swp">' + SIGN.plate('Para EQ', 'off', { size: 'sm', mute: true }) + SIGN.svg(SIGN.def.to[4]) + SIGN.plate('Para EQ', 'on', { size: 'sm', mute: true }) + '</span><span class="swt">' + esc(l[0]) + ' → <b>' + esc(l[1]) + '</b></span>'; }
     if (k === 'url') return '<span class="url">' + SIGN.svg('M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17M3.5 12h17M12 3.5c2.5 2.300 3.600 5.200 3.600 8.5s-1.1 6.200-3.600 8.5c-2.5-2.300-3.600-5.200-3.600-8.5s1.1-6.200 3.600-8.5') + esc(a) + '</span>';
     if (k === 'dir') { A = /^(.+?)(<?>)(.+)$/.exec(a); h = A[2] === '<>'; return '<span class="dir"><span>' + esc(A[1]) + '</span>' + SIGN.svg(h ? 'M4 8.5h15l-3.5-3.5M20 15.5H5l3.5 3.5' : 'M4 12h15M14 7l5 5-5 5') + '<span>' + esc(A[3]) + '</span></span>'; }
     if (k === 'flow') { l = [['Input', '입력'], ['Drive', '블록'], ['Amp', '앰프'], ['Rig', 'Rig'], ['Room', '장소']]; A = Number(a); return V(120, '<path class="ln" d="M8 22h104"/>' + l.map(function (x, i) { return '<circle class="' + (i === A ? 'fl' : 'tr') + '" cx="' + (14 + i * 23) + '" cy="22" r="' + (i === A ? 9 : 5.5) + '"/>' + (i === A ? T(14 + i * 23 + (i ? 0 : 4), 50, x[1], 'bg2') : ''); }).join('')); }
@@ -1510,7 +1510,7 @@
   // a scale with its ends and what stands on it (o.at a value, o.lab its words)
   function scaleOf(lo, hi, unit, at, name) {
     var f = function (v) { return String(v).replace('-', '−'); }, p = at === undefined || at === '' ? null : Math.max(0, Math.min(1, (at - lo) / (hi - lo)));
-    return '<span class="scl"' + (name ? ' role="img" aria-label="' + esc(name) + '"' : '') + '><b>' + f(lo) + '</b><i aria-hidden="true"' + (p === null ? '' : ' class="at" style="--p:' + (p * 100).toFixed(1) + '%"') + '></i><b>' + f(hi) + (unit ? ' ' + esc(unit) : '') + '</b></span>';
+    return '<span class="rng"' + (name ? ' role="img" aria-label="' + esc(name) + '"' : '') + '><b>' + f(lo) + '</b><i aria-hidden="true"' + (p === null ? '' : ' class="at" style="--p:' + (p * 100).toFixed(1) + '%"') + '></i><b>' + f(hi) + (unit ? ' ' + esc(unit) : '') + '</b></span>';
   }
   // the words of a text that stand nowhere in what is shown already
   function moreThan(text, shown) {
@@ -1559,7 +1559,7 @@
       '<h3 class="sech">순서<span class="tut-prog" aria-label="' + done + ' / ' + t.steps.length + ' 완료">' + done + '/' + t.steps.length + '</span></h3>' + SIGN.note('번호를 눌러 체크 · 완료') +
       '<ol class="steps">' + steps + '</ol>' +
       (filled(t.expect) ? '<div class="tut-goal"><span class="gly">' + SIGN.svg(KD.s.sel) + '</span><div><b>끝나면</b> ' + (u.e && moreThan(t.expect, sx(u.e)) ? '<details><summary><span>' + sx(u.e) + '</span></summary><p class="small mut">' + lx(t.expect) + '</p></details>' : '<span>' + (u.e ? sx(u.e) : lx(t.expect)) + '</span>') + '</div></div>' : '') +
-      ((t.values || []).length ? '<h3 class="sech">설정값 뜻</h3><ul class="vals">' + t.values.map(function (v, i) { return valRow(v, u.v[i]); }).join('') + '</ul>' : '') +
+      ((t.values || []).length ? '<h3 class="sech">설정값 뜻</h3><ul class="vset">' + t.values.map(function (v, i) { return valRow(v, u.v[i]); }).join('') + '</ul>' : '') +
       ((t.conflicts || []).length ? '<h3 class="sech">주의</h3><ul class="wrns">' + t.conflicts.map(function (c, i) { return warnRow(u.c[i], c); }).join('') + '</ul>' : '') +
       '<details class="tut-src"><summary>출처 · 기기 확인' + (t.hw.length ? ' ' + t.hw.length : '') + '</summary><p class="small">' + esc(t.sources.join(' · ')) + '<br>기기 확인: ' + (t.hw.length ? t.hw.map(function (h) { return linkify(h); }).join(', ') : '—') + '</p></details>' +
       '<div class="tut-end"><div class="row"><button type="button" class="btn' + (r.st === 'done' ? '' : ' pri') + '" data-tut="' + id + '" data-v="done" aria-pressed="' + (r.st === 'done') + '" aria-label="이 튜토리얼 ' + (r.st === 'done' ? '완료됨' : '완료') + '">' + (r.st === 'done' ? '완료됨 ✓' : '완료') + '</button>' +
@@ -1592,7 +1592,7 @@
     function chips(a) { return '<p class="snd-chips">' + a.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</p>'; }
     function warn(a) { return '<ul class="wrns">' + a.map(function (x) { return '<li><span class="wr">' + WRN + '<span>' + x + '</span></span></li>'; }).join('') + '</ul>'; }
     function way(a) { return '<div class="tut-path" role="group" aria-label="여는 법">' + wayRow(a) + '</div>'; }
-    function sg(d, n) { return '<span class="bk" role="img" aria-label="' + n + '" title="' + n + '">' + SIGN.svg(d) + '</span>'; }
+    function sg(d, n) { return '<span class="bki" role="img" aria-label="' + n + '" title="' + n + '">' + SIGN.svg(d) + '</span>'; }
     // the six banks of Practice Tool on FS1 and FS2, as on a player
     var banks = [[['<path class="f" d="M5 6v12l8-6z"/><path d="M17 6v12M20.5 6v12"/>', '재생 · 멈춤'], ['<rect class="f" x="7" y="7" width="10" height="10" rx="1"/>', '정지']],
       [['M10 5H7v14h3M13 12h7M16 9l-3 3 3 3', '구간 시작'], ['M14 5h3v14h-3M4 12h7M8 9l3 3-3 3', '구간 끝']],
@@ -2053,7 +2053,7 @@
     if (c === 'synth') return two(L(sin(3, 0.8)), 'M0 18' + [0, 1, 2, 3, 4, 5].map(function (k) { return 'V5L' + (k + 1) * 20 + ' 31'; }).join(''));
     return h;
   }
-  function fxMiniSvg(c) { return '<svg class="mini" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">' + fxMini(c) + '</svg>'; }
+  function fxMiniSvg(c) { return '<svg class="fxmini" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">' + fxMini(c) + '</svg>'; }
   function fxList() {
     var cats = LES.order || [], CH = LES.chain || {};
     function door(go, ic, t, s) { return '<li><a class="fx-chainlink" href="' + go + '" aria-label="' + esc(t + ' · ' + s) + '"><span class="gly">' + ic + '</span><span>' + esc(t) + '</span></a></li>'; }
@@ -2117,9 +2117,9 @@
     (L.knobs || []).forEach(function (k) { var d = String(k[3] || '').split('|'), n = d[0]; if (!by[n]) { by[n] = { n: n, l: [] }; G.push(by[n]); } by[n].l.push([k, d.slice(1)]); });
     return '<div class="peds">' + G.map(function (g) {
       var name = g.n || '노브', kd = SIGN.kind(name.split('·')[0].trim());
-      return '<details class="ped"><summary><b class="pn">' + SIGN.plate(kd === 'etc' ? (FXAT[FXT.cat] || ['etc'])[0] : kd, 'on', { size: 'xs', mute: true }) + '<span>' + esc(name) + '</span></b><span class="pks">' + g.l.map(function (x) {
+      return '<details class="kped"><summary><b class="pn">' + SIGN.plate(kd === 'etc' ? (FXAT[FXT.cat] || ['etc'])[0] : kd, 'on', { size: 'xs', mute: true }) + '<span>' + esc(name) + '</span></b><span class="pks">' + g.l.map(function (x) {
         var k = x[0], d = x[1], pick = /^=/.test(d[0] || ''), v = d[2] === undefined || d[2] === '' ? null : Number(d[2]);
-        return '<span class="pk"><b>' + esc(k[0]) + '</b>' + (pick ? '<span class="pkc">' + d.map(function (o, i) { o = i ? o : o.slice(1); return '<span' + (/^\*/.test(o) ? ' class="on"' : '') + '>' + esc(o.replace(/^\*/, '')) + '</span>'; }).join('') + '</span>'
+        return '<span class="kpk"><b>' + esc(k[0]) + '</b>' + (pick ? '<span class="pkc">' + d.map(function (o, i) { o = i ? o : o.slice(1); return '<span' + (/^\*/.test(o) ? ' class="on"' : '') + '>' + esc(o.replace(/^\*/, '')) + '</span>'; }).join('') + '</span>'
           : knobSvg(v) + '<span class="pke"><span>' + esc(d[0] || '') + '</span><span>' + esc(d[1] || '') + '</span></span>') + '</span>';
       }).join('') + '</span></summary><dl class="kv">' + g.l.map(function (x) { var k = x[0]; return '<dt>' + esc(k[0]) + '</dt><dd>' + lx(k[1]) + (k[2] ? ' <span class="ks">' + lx(k[2]) + '</span>' : '') + '</dd>'; }).join('') + '</dl></details>';
     }).join('') + '</div>';
@@ -3084,7 +3084,7 @@
     if (!o) return '';
     chk = { page: ['출처 확인', 'b-ok'], snippet: ['검색 요약', 'b-warn'], none: ['일반 지식', 'b-unk'] }[o.check] || ['', 'b-unk']; kn = o.knobs || [];
     return '<section class="orig"><h3 class="sech">원본 장비</h3><p class="orig-g"><b>' + esc(o.gear || '') + '</b></p>' + (o.what ? '<p>' + lx(o.what) + '</p>' : '') +
-      (kn.length ? '<details class="ped"><summary><span class="pks">' + kn.map(function (k) { var u = k[1] === '?' ? '키 미확인' : k[1]; return '<span class="pk"><b>' + esc(k[0]) + '</b>' + knobSvg(0.5, '', true) + '<span class="pkn" aria-label="' + esc('Flex Prime 이름 ' + u) + '" role="img">' + (u === k[0] ? '=' : '→ ' + esc(u)) + '</span></span>'; }).join('') + '</span></summary><dl class="kv">' + kn.map(function (k) { return '<dt>' + esc(k[0]) + '</dt><dd>' + lx(k[2] || '') + (k[1] && k[1] !== '?' && k[1] !== k[0] ? ' <span class="ks">' + esc(k[1]) + '</span>' : '') + '</dd>'; }).join('') + '</dl></details>' : '') +
+      (kn.length ? '<details class="kped"><summary><span class="pks">' + kn.map(function (k) { var u = k[1] === '?' ? '키 미확인' : k[1]; return '<span class="kpk"><b>' + esc(k[0]) + '</b>' + knobSvg(0.5, '', true) + '<span class="pkn" aria-label="' + esc('Flex Prime 이름 ' + u) + '" role="img">' + (u === k[0] ? '=' : '→ ' + esc(u)) + '</span></span>'; }).join('') + '</span></summary><dl class="kv">' + kn.map(function (k) { return '<dt>' + esc(k[0]) + '</dt><dd>' + lx(k[2] || '') + (k[1] && k[1] !== '?' && k[1] !== k[0] ? ' <span class="ks">' + esc(k[1]) + '</span>' : '') + '</dd>'; }).join('') + '</dl></details>' : '') +
       '<dl class="kv">' + (o.start ? '<dt>시작값</dt><dd>' + lx(o.start) + '</dd>' : '') + (o.use ? '<dt>Flex Prime에서</dt><dd>' + lx(o.use) + '</dd>' : '') + '</dl>' +
       (o.note ? '<ul class="wrns"><li><span class="wr">' + WRN + '<span>' + lx(o.note) + '</span></span></li></ul>' : '') +
       '<details class="tut-src"><summary>' + (o.how ? '회로 · ' : '') + '출처</summary>' + (o.how ? '<p class="small">' + lx(o.how) + '</p>' : '') + '<p class="small mut">' + badge(chk[0], chk[1]) + ' ' + esc((o.refs || []).join(' · ')) + ' · 원본 설명은 우리 말 요약, 소리는 기기 확인</p></details></section>';
