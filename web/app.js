@@ -993,8 +993,8 @@
     function pth(l) { return '<span class="pth">' + l.map(function (x) { return '<span class="ps">' + x + '</span>'; }).join('<i class="pa" role="img" aria-label="→"></i>') + '</span>'; }
     var ME = '<b class="mn" role="img" aria-label="≡ 단추">≡</b>', US = '<b>Userscripts</b>';
     return '<ol class="tri">' +
-      '<li><p class="adr">' + SIGN.svg('M4 7h16M4 12h16M4 17h10') + '<b>headrushflexprime.local</b><span class="vh">Safari 주소창에</span></p><p class="see">' + s('n', '공식 편집기', '안 열리면') + '<span>안 열림</span></p>' +
-        '<p class="ck"><span>폰</span>' + s('n', 'LTE·5G', '가 아닌지') + s('y', '기기와 같은 Wi-Fi', '인지') + s('n', 'VPN', '끔') + '</p><p class="ck"><span>기기</span>' + s('y', 'Wi-Fi', '확인') + s('y', 'HeadRush Remote', '확인') + '</p><p class="small mut">리모컨 문제 아님</p></li>' +
+      '<li><p class="adr">' + SIGN.svg('M4 7h16M4 12h16M4 17h10') + '<b>headrushflexprime.local</b><span class="vh">Safari 주소창에</span></p><p class="see">' + s('n', '공식 편집기', '가 열리는지') + '<span>안 열림</span></p>' +
+        '<p class="ck"><span>폰<span class="vh">이</span></span>' + s('n', 'LTE·5G', '가 아닌지') + s('y', '기기와 같은 Wi-Fi', '인지') + s('n', 'VPN', '끔') + '</p><p class="ck"><span>기기</span>' + s('y', 'Wi-Fi', '확인') + s('y', 'HeadRush Remote', '확인') + '</p><p class="small mut">리모컨 문제 아님</p></li>' +
       '<li><p class="see">' + s('y', '공식 편집기', '는 열리는데') + s('n', '리모컨', '이 안 뜨면') + '</p>' + pth(['새로 고침', ME, US, '이 웹 사이트 <b>항상 허용</b>']) +
         '<p class="ck"><span class="hz">Flex Rig Remote</span>목록에서 흐리면 꺼진 것, 눌러서 켜기</p><p class="ck"><span>버전</span>' + pth([ME, 'Userscripts', '<b>업데이트 확인</b>']) + '</p></li>' +
       '<li><p class="see"><b>IP 주소</b><span>192.168.…</span><span class="vh">로 열면</span>' + s('y', '공식 편집기', '는 떠도') + s('n', '리모컨', '은 돌지 않음') + '</p>' + pth(['이름 주소로 열기']) +
@@ -3491,7 +3491,7 @@
   function evTag(k, ref) {
     var href = ref && CHECK[ref] ? 'href="' + H('diag', 'item', ref) + '"' : (ref && /^S01/.test(ref) && DOCK['07'] ? docHref(DOCK['07'].file, s01Anchor(ref)) : '');
     // v0.34.1: a sign, its name says the source and the place in it ('공식 매뉴얼 4.6.2'); the legend and the first of a kind keep the word
-    var n = EVK[k] + (ref ? said(' ' + ref).replace(/\s*\bR[1-7]$/, '') : ''), g = SIGN.get({ o: 'book', d: 'own', c: 'viz', h: 'todo', u: 'unk' }[k], { n: n, w: EVK[k], t: n, cls: 'ev ev-' + k });
+    var n = EVK[k] + (ref ? said(' ' + ref).replace(/\s*\bR[1-7]$/, '') : ''), g = SIGN.get({ o: 'book', d: 'own', c: 'viz', h: 'todo', u: 'unk' }[k], { n: n, w: EVK[k], t: n, v: ref && CHECK[ref] ? ref : '', cls: 'ev ev-' + k });
     return href ? '<a class="ev ev-' + k + '" ' + href + '>' + g.replace(' ev ev-' + k, '') + '</a>' : g;
   }
   var PATHS = [
@@ -6592,7 +6592,7 @@
     function cnt(n) { return '<span class="small mut">' + n + '</span>'; }
     first.forEach(function (g) { top = top.concat(g.items); });
     function foldRows(id, name, items) { return '<details class="fold" data-chkg="' + esc(id) + '"' + (UI.chkOpen[id] ? ' open' : '') + '><summary><span class="gly">' + SIGN.svg(gic({ mine: PART.gtr[1], H: 'dev', S: 'play', X: SIGN.def.pedal[4], N: 'amp', M: 'edit' }[id] || 'sel')) + '</span><b>' + esc(name) + '</b>' + cnt(items.length) + '</summary>' + rows(items) + '</details>'; }
-    return '<p class="chkc"><span>기기 확인</span>' + SIGN.gauge(h.n, 0, h.m, h.n + '/' + h.m) + '</p>' + SIGN.note('통과 = 기기에서 직접 확인한 경우만') + '<h3 class="sech">먼저 확인할 것' + (chkPend() ? '' : ' 없음') + '</h3>' + first.map(function (g) {
+    return '<p class="chkc"><span>기기 확인 ' + h.n + '/' + h.m + '</span>' + SIGN.gauge(h.n, 0, h.m, '') + '</p>' + SIGN.note('통과 = 기기에서 직접 확인한 경우만') + '<h3 class="sech">먼저 확인할 것' + (chkPend() ? '' : ' 없음') + '</h3>' + first.map(function (g) {
       if (g.fold) return foldRows('mine', '내 장비 · 예시', g.items.map(function (id) { return CHECK[id].it; }));
       return '<section class="chkp"><h3><span class="gly">' + SIGN.svg(gic(g.t === '리모컨' ? 'dev' : PART.gtr[1])) + '</span>' + esc(g.t) + ' ' + cnt(g.items.length) + '</h3>' + rows(g.items.map(function (id) { return CHECK[id].it; })) + '</section>';
     }).join('') + '<h3 class="sech">나머지</h3>' + D.checks.filter(function (g) { return g.id !== 'E'; }).map(function (g) {
@@ -6622,7 +6622,7 @@
     var nchk = Object.keys(REC.chk).length, nd = Object.keys(REC.diag).reduce(function (a, k) { return a + (REC.diag[k] || []).length; }, 0);
     var kinds = [['json', 'JSON (복원용)'], ['csv', 'CSV (표)'], ['md', 'Markdown (보고서)']];
     function num(n, t, more) { return '<div><dd><b>' + n + '</b>건' + (more || '') + '</dd><dt>' + t + '</dt></div>'; }
-    return '<section class="rcs"><h3>기록 요약</h3><p class="chkc"><span>기기 확인 ' + h.n + '/' + h.m + '</span>' + SIGN.gauge(h.n, 0, h.m, Math.round(h.n / h.m * 100) + '%') + '</p>' +
+    return '<section class="rcs"><h3>기록 요약</h3><p class="chkc"><span>기기 확인 ' + h.n + '/' + h.m + '</span>' + SIGN.gauge(h.n, 0, h.m, '') + '</p>' +
       '<dl class="nums">' + num(nchk, '체크 기록') + num(nd, '측정 기록') + num(Object.keys(REC.tut).length, '튜토리얼') + num(Object.keys(REC.lvl).length, '음량 실측') + '</dl>' +
       '<p class="small mut">모든 통과 ' + c.n + ' · 증거 ' + c.ev + '</p><p class="small">' + ico('M4 7c0-1.700 3.600-3 8-3s8 1.300 8 3v10c0 1.700-3.600 3-8 3s-8-1.300-8-3zM4 7c0 1.700 3.600 3 8 3s8-1.300 8-3', '저장 위치') + ' ' + (STORE.state === 'memory' ? '<b style="color:var(--red)">' + esc(storeWhere()) + '</b>' : esc(storeWhere())) + '</p>' +
       SIGN.note('Claude 앱: 계정 저장소 (폰·PC 사이 공유) · 파일·브라우저: 그 브라우저에만 저장') + '</section>' +
@@ -9540,9 +9540,9 @@
           ['3', '즐겨찾기', '이 주소를 Safari <b>즐겨찾기</b>에 두면 다음부터 한 번에'],
           // v0.26.0 (H-45): Userscripts runs only in the Safari app, so the icon opens Safari (web app off) or a shortcut does
           ['4', '홈 화면 아이콘', '기기 주소를 연 채 공유 → <b>홈 화면에 추가</b> → <b>웹 앱으로 열기</b> 끄기 (항목이 없는 iOS는 그대로 추가) · 또는 단축어 앱의 <b>URL 열기</b>']], { id: 'open' }) +
-        P('연주', GD.play(), [['1', '지금 Scene'], ['2', '큰 Scene 단추'], ['3', 'Rig 목록', '<b>Rig 목록</b> · Rig 불러오기를 켜면 앞/뒤 Rig, 길게 누름'], ['4', '가로', '폰을 <b>가로</b>로 들면 왼쪽 지금 Scene, 오른쪽 Scene 단추']], { id: 'play', ic: 'play' }) +
+        P('연주', GD.play(), [['1', '지금 Scene'], ['2', '큰 Scene 단추'], ['3', 'Rig 목록', '<b>Rig 목록</b> · Rig 불러오기를 켜면 앞/뒤 Rig, 길게 누름'], ['4', '가로', '폰을 <b>가로</b>로 들면 왼쪽 Rig와 지금 Scene, 오른쪽 Scene 단추']], { id: 'play', ic: 'play' }) +
         // v0.34.0: 편집 is one view (the blocks down, their Scene cells beside them); 저장 stands in the bar at the top
-        P('편집', GD.edit(), [['1', '고르기', '', 'pick'], ['2', '다시 읽기'], ['3', '저장', '위 줄: Rig 이름 · <b>고르기</b> · <b>다시 읽기</b> · <b>저장</b> (곡 Rig면 <b>복사본 만들기</b>)'],
+        P('편집', GD.edit(), [['1', '고르기', '', 'pick'], ['2', '다시 읽기'], ['3', '저장', '맨 위 줄에 Rig 이름 · <b>고르기</b> · <b>다시 읽기</b> · <b>저장</b> (곡 Rig면 <b>복사본 만들기</b>)'],
           ['4', '배정과 다름', '지금 켜짐이 Scene 배정과 다른 블록 수'],
           ['5', 'Scene 음량', '<b>−1 / +1</b> (편집 탭 위, Scene 창): 그 Scene에서만 켬인 앰프 뒤 블록의 dB 값 (예: YOU A3 = 8번 Graphic EQ Gain) · 그런 블록이 없으면 까닭과 넣는 법이 나옴 · 숫자는 블록 값, 들리는 크기는 합주에서 확인 · Scene마다 다른 값은 같은 블록을 빈 칸에 <b>하나 더</b>: <a href="#remote--dup">순서 보기</a>'],
           ['6', '모든 Scene', '왼쪽 위 <b>모든 Scene</b>에 표시하면 한 번 눌러 모든 Scene을 같게 · 탭을 떠나면 이 Scene만'], ['7', 'Scene 이름', '', 'scene'], ['8', '앰프 A/B', '앰프 줄은 칸을 누르면 <b>앰프 A/B</b>'],
@@ -9554,7 +9554,7 @@
           ['6', '<b>끝</b>', '나가기 · 보내는 동안 위 줄에 멈춤']], { fold: 'pick', ic: 'sel' }) +
         P('끌어 놓기 · 블록 순서', GD.drag(), [['1', '손잡이', '블록 줄 오른쪽 손잡이를 끌어 놓기 → 새 순서가 보이고 1.5초 뒤 옮김 · 짧게 누르면 <b>위로</b>와 <b>아래로</b> · 이렇게 바꾼 순서와 8초 넘게 걸리는 순서는 <b>옮기기</b>를 눌러 시작'],
           ['2', '1.5초', '그 안에 하나 더 끌면 한 순서로 · 그만두려면 <b>취소</b>'], ['3', '옮기는 동안', '소리가 바뀜 · 한 번에 자리 바뀌는 블록 6개, 약 90초까지 · 처음 한 번은 물음 (페이지마다)'], ['4', '옮긴 뒤 8초', '<b>되돌리기</b>'],
-          ['none', '안 옮기는 것', '두 번 있는 종류 · 파일을 쓰는 블록 (IR · 클론) · 갈라지는 경로'], ['warn', '중간에 멈추면', '확인할 것에서 이어서 (새 순서까지) 또는 처음대로']], { fold: 'drag', ic: 'grip' }) +
+          ['none', '안 옮기는 것', '같은 종류가 둘 (기기 목록에 둘째 이름이 없을 때) · 파일을 쓰는 블록 (IR · 클론) · 갈라지는 경로'], ['warn', '중간에 멈추면', '확인할 것에서 이어서 (새 순서까지) 또는 처음대로']], { fold: 'drag', ic: 'grip' }) +
         P('블록 넣기 · 모델', GD.add(), [['1', '종류로 고르기', '종류 12개 가운데 하나 → 그 종류만 · 체인에 있는 블록은 이름 옆에 칸 번호 · 빈 칸은 <b>+12</b>처럼 보임'], ['2', '찾기', '모든 종류에서'], ['3', '<b>전체</b>', '종류를 고르기 전으로 되돌아감'],
           ['amp', '앰프 · 캐비닛 · 마이크', '블록 화면의 <b>모델</b> 누름 → 제조사별 목록, 이름 아래 원본 장비 · 원본 이름으로도 찾음 (예: JCM800)']], { fold: 'add', ic: 'plus' }) +
         P('블록 화면', GD.block(), [['1', '<b>모델</b>', '맨 위'], ['2', '값', '−/+ 한 단계 · 가운데를 0.15초 누른 채 위아래로 끌기 · 가운데를 누르기만 하면 숫자 입력 · 블록 값은 모든 Scene에 같이 바뀜'],
@@ -9614,7 +9614,7 @@
         '<section class="card gd"><div class="gd2">' + col('기기에 쓰는 것', SIGN.def.own[4], ['블록 값', '블록 넣기·빼기', 'Scene 켬/끔·앰프 A/B', 'Scene 부르기', '복사', '저장 · 새 이름으로 저장']) +
           col('하지 않는 것', SIGN.def.none[4], ['지우기', '이름 바꾸기', '스위치 모드', '블록 프리셋', '기기 설정', '바깥으로 나가는 요청']) + '</div>' +
           gdCaps([['warn', '먼저 묻는 것', '복사와 저장은 먼저 물음'], ['play', '곡 Rig에서도', 'Scene 부르기와 Rig 불러오기는 곡 Rig에서도 (저장된 Rig 파일은 바꾸지 않음, 저장 안 한 변경이 있으면 먼저 물음)'], ['rd', 'Scene 칸', 'Scene 칸은 쓰기 직전에 다시 읽어 블록이 바뀌었으면 쓰지 않음'],
-            ['rig', '한 번에 하나씩', '모든 Scene·복사·자리 바꾸기·고르기는 키를 한 번에 하나씩 보내고, 실패하거나 Rig가 바뀌면 멈춤'], ['todo', '시험 기능', '블록 옮기기·사이에 넣기·같은 블록 하나 더는 처음 한 번 묻고, 체인 쓰기는 한 칸씩'], ['off', '리모컨 닫기', '리모컨을 닫으면 이미 나간 요청까지만 가고 멈춤'],
+            ['rig', '한 번에 하나씩', '모든 Scene·복사·자리 바꾸기·고르기는 키를 한 번에 하나씩 보내고, 실패하거나 Rig가 바뀌면 멈춤'], ['todo', '시험 기능', '시험 기능 셋 (블록 옮기기·사이에 넣기·같은 블록 하나 더)은 페이지마다 처음 한 번 묻고, 체인 쓰기는 한 칸씩'], ['off', '리모컨 닫기', '리모컨을 닫으면 이미 나간 요청까지만 가고 멈춤'],
             ['link', '바깥 요청 없음', '요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음)']]) + '</section>' +
         '<section class="card gd"><h3>한계</h3>' + gdCaps([['warn', '고치는 동안 Rig 그대로', '기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음 → 고치는 동안 기기·공식 편집기에서 Rig 바꾸지 않기'],
             ['lock', 'PIN 미지원', 'PIN 인증(Authorize with PIN)이 켜진 기기는 읽지 못함 (리모컨은 PIN 미지원) · PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만'], ['eq', '%만 보이는 값', '곡선을 모르는 값은 기기 단위 대신 위치(%)만'],
