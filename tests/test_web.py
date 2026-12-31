@@ -11651,7 +11651,7 @@ def w51_halt(browser, kw):
         if not at:
             ok(cut(line) == whole and save(page, st)[0] == ["saveRig"], "W51 halt e) %s: no Scene was left out, the line of a whole run, 저장 goes out (%r)" % (tag, line[:160]))
         else:
-            ok(cut(line).startswith("하나 더 멈춤: Scene 배정 (%s 9번 칸 새 블록 끔) · 멈춤 누름 · 9번 칸의 새 블록: 값 복사함, Scene 배정 일부만 · 빼거나 Scene 표에서 정한 뒤 저장 · A1 지금: 8번 원래 블록 끔 · 9번 새 블록 켬" % at),
+            ok(cut(line).startswith("하나 더 멈춤: Scene 배정 (%s 9번 칸 새 블록 끔) · 멈춤 누름 · 9번 칸의 새 블록: 값 복사함, Scene 배정 일부만 · 빼거나 편집 탭에서 정한 뒤 저장 · A1 지금: 8번 원래 블록 끔 · 9번 새 블록 켬" % at),
                "W51 halt e) %s: the Scene left out, 멈춤 누름, and how A1 is now (%r)" % (tag, line[:260]))
             ok(all(x.startswith("멈추는 중") for x in h["ln"][[i for i, x in enumerate(h["ln"]) if x.startswith("멈추는 중")][0]:-1]), "W51 halt e) %s: 방금 stays on 멈추는 중 until the stop (%r)" % (tag, h["ln"][-4:]))
             s, l2 = save(page, st)
@@ -16078,7 +16078,7 @@ def w45_dup(browser, kw):
         ctx.close()
         return p
 
-    refused(state(edit=lambda M: M[2].__setitem__(8, 0)), 8, "A2에서 그대로라 하나 더 넣지 않음 · Scene 표에서 켬이나 끔으로 정한 뒤", "그대로 in A2")
+    refused(state(edit=lambda M: M[2].__setitem__(8, 0)), 8, "A2에서 그대로라 하나 더 넣지 않음 · 편집 탭에서 켬이나 끔으로 정한 뒤", "그대로 in A2")
     refused(state(two=(2,)), 8, "A2: 두 상태 Scene이 있어 하나 더 넣지 않음 · 둘째 상태는 기기에서", "a two-state scene")
     refused(state(presets={(1, 9): "X"}), 8, "A1 9번 칸에 프리셋 불러오기(X)가 있어 하나 더 넣지 않음 · 프리셋은 기기에서", "a preset recall on slot 9")
     st = state()
@@ -16698,7 +16698,7 @@ def w46_dup(browser, kw):
     ctx, page, errs, n0, line = run_h(st, at_scene_put(3, lambda s: s["objs"]["Graphic_EQ_2"]["props"].__setitem__("Gain", 0.31)))
     ng = len([x for x in st["log"][n0:] if x[0] == "GET"])
     print("  W46 dup measured m) Gain changed at the third Scene PUT: %d GET, %d PUT" % (ng, len(puts(st, n0))))
-    BOTH = "A3 지금: 8번 원래 블록 켬 · 9번 새 블록 켬 · 둘 다 켬: A3 부르기 전에 Scene 표에서 한쪽 끔"
+    BOTH = "A3 지금: 8번 원래 블록 켬 · 9번 새 블록 켬 · 둘 다 켬: A3 부르기 전에 편집 탭에서 한쪽 끔"
     t = todo(page)
     seen.append(t)
     pp, s1 = save(page, st)
@@ -16817,7 +16817,7 @@ def w46_dup(browser, kw):
        # v0.29.0 what a Scene stores is Scene 배정 everywhere (was Scene 상태)
        and line.startswith("하나 더 멈춤: Scene 배정 (A3 8번 칸 원래 블록 끔) · 칸이 바뀌어 있음")
        # v0.29.0 what a Scene stores is Scene 배정 everywhere (was Scene 상태)
-       and "9번 칸의 새 블록이 지금 안 읽힘 (빈 칸) · 보낸 것: 체인 쓰기, 새 블록 끔, 값 복사, Scene 배정 3개 · 안 보낸 것: A3 원래 블록 끔 · 체인 보기와 Scene 표 확인 뒤 저장" in line
+       and "9번 칸의 새 블록이 지금 안 읽힘 (빈 칸) · 보낸 것: 체인 쓰기, 새 블록 끔, 값 복사, Scene 배정 3개 · 안 보낸 것: A3 원래 블록 끔 · 편집 탭 확인 뒤 저장" in line
        and "바뀐 것 없음" not in line and "하나 더 넣음" not in line,
        "W46 dup q) slot 9 empty at the read before the original's A3 key: 8 PUTs, the last Scene3_8_Mode 1 (%r), A3 8 = %r (1), the line says what was sent (%r)"
        % (p, fsm(st, 3, 8), line[:400]))
@@ -16898,7 +16898,7 @@ def w46_dup(browser, kw):
     p = puts(st, n0)
     print("  W46 dup measured t) another block in slot 9 after the chain PUT: %d GET, %d PUT" % (gets(st, n0), len(p)))
     pp1, s1, pp2, q2 = saves(page, st)
-    ok(p == [{"ModuleType9": GEQ}] and "9번 칸에 Graphic EQ 대신 Para EQ 2 읽음 · 체인 보기에서 지금 배치 확인 뒤 저장" in line and "바뀐 것 없음" not in line,
+    ok(p == [{"ModuleType9": GEQ}] and "9번 칸에 Graphic EQ 대신 Para EQ 2 읽음 · 편집 탭에서 지금 배치 확인 뒤 저장" in line and "바뀐 것 없음" not in line,
        "W46 dup t) Para EQ 2 read in slot 9 after the chain PUT: 1 PUT (%r), the line names it (%r)" % (p, line[:300]))
     ok(not pp1 and "옮긴 뒤 비교 안 됨: 하나 더 멈춤" in s1 and len(q2) == 1 and len(pp2) == 1,
        "W46 dup t) the first 저장 POST 0 (%r, %r), the second asks (%r) and POST 1 (%r)" % (pp1, s1[:200], q2, pp2))
@@ -30966,7 +30966,7 @@ def w53_shell(browser, kw):
     st["chain"][6] = 0
     ctx, page, errs = opened(st, tab="edit")
     o = js(page, "return all('#frr-cv > .r').map(e => [e.className.split(' ')[1], Array.from(e.querySelectorAll('[data-slot]')).map(x => +x.getAttribute('data-slot'))]);")
-    ok([x[0] for x in o] == ["amp", "io"] + ["b"] * 6 + ["gap"] + ["b"] * 4 + ["emp", "io"] and o[8][1] == [7] and o[13][1] == [12, 13, 14], "W53 shell b) a free slot inside the chain stands in its place, the ones after it beside 블록 넣기 (%r)" % o)
+    ok([x[0] for x in o if x[0] != "gapgo"] == ["amp", "io"] + ["b"] * 6 + ["gap"] + ["b"] * 4 + ["emp", "io"] and o[8][1] == [7] and o[13][1] == [12, 13, 14], "W53 shell b) a free slot inside the chain stands in its place, the ones after it beside 블록 넣기 (%r)" % o)
     page.locator("#frr-cv .r.gap .cve").click()
     ok("7번 칸" in page.locator("#frr-pn .bh h2").inner_text(), "W53 shell b) pressed: the add sheet for slot 7")
     ctx.close()

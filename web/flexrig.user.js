@@ -3411,7 +3411,7 @@
     g = (e ? (end ? '앰프 뒤 빈 칸 ' : '빈 칸 ') + e + '에' : end ? 'Cab 뒤 빈 칸 없음 · 기기에서 Cab 뒤에' : '빈 칸 없음 · 기기에서') + ' Graphic EQ를 넣고 ' + x.short + '만 켬';
     for (i = 0; i < near.length; i++) {
       b = near[i];
-      if (b.k && b.kp.length) return gainNo('keep', x, b.s.n + ' ' + b.s.name + ' · ' + b.kp.join('·') + '에서 그대로', '표에서 ' + b.kp.join('·') + ' 칸을 끔으로 바꾸면 나옴');
+      if (b.k && b.kp.length) return gainNo('keep', x, b.s.n + ' ' + b.s.name + ' · ' + b.kp.join('·') + '에서 그대로', '편집 탭에서 ' + b.kp.join('·') + ' 칸을 끔으로 바꾸면 나옴');
       if (b.k && b.pr.length) return gainNo('preset', x, b.s.n + ' ' + b.s.name + ' · ' + b.pr.join('·') + '에서 프리셋을 불러와 값이 덮임', '기기에서 그 프리셋 불러오기를 끄면 나옴');
     }
     for (i = 0; i < near.length; i++) if (near[i].m === false) return gainNo('read', x, near[i].s.n + ' ' + near[i].s.name + ' 값을 못 읽음', '다시 읽기');
@@ -6339,7 +6339,7 @@
     g = gpSlot(l);
     keep = '<button type="button" class="wide" data-a="gapkeep"' + (S.busy ? ' disabled' : '') + '>이대로 두기</button>';
     if (g.st === 'other') return '<div class="sec" id="frr-gl"><h3>사이에 넣기 <span>확인 필요</span></h3><p class="hint">' +
-      esc(l.j + '번 칸에 ' + l.t + ' 대신 ' + g.x + ' 읽음 · 옮긴 블록 ' + l.n + '개는 새 자리에 있음 · 체인 보기에서 지금 배치 확인') + '</p>' + keep +
+      esc(l.j + '번 칸에 ' + l.t + ' 대신 ' + g.x + ' 읽음 · 옮긴 블록 ' + l.n + '개는 새 자리에 있음 · 편집 탭에서 지금 배치 확인') + '</p>' + keep +
       '<p class="hint">이대로 두기: 이 글만 지움 · 지금 배치 그대로</p></div>';
     if (g.st === 'unread') return '<div class="sec" id="frr-gl"><h3>사이에 넣기 <span>확인 필요</span></h3><p class="hint">' + esc(l.j + '번 칸을 못 읽음 · 다시 읽기') + '</p></div>';
     w = gpRe(l, S.slots);
@@ -6994,7 +6994,7 @@
     for (i = 0; i < c.list.length; i++) {
       x = c.list[i];
       v = fs['Scene' + x.n + '_' + (n - 1 + c.base) + '_Mode'];
-      if (v !== 1 && v !== 2) return x.short + '에서 그대로라 하나 더 넣지 않음 · Scene 표에서 켬이나 끔으로 정한 뒤';
+      if (v !== 1 && v !== 2) return x.short + '에서 그대로라 하나 더 넣지 않음 · 편집 탭에서 켬이나 끔으로 정한 뒤';
     }
     return '';
   }
@@ -7391,7 +7391,7 @@
         // v0.27.1b (C): a copy changed on the unit is not said as 꺼짐 with its values; the scene picked as read now
         // v0.32.0: nor one that plays in the scene picked (m.cut)
         t += ' · ' + (n + 1) + '번 칸의 새 블록: ' + (m.chg ? '보낸 뒤 기기에서 바뀜 · 빼거나 값을 맞춘 뒤 저장' : (m.cut ? '' : (m.off1 ? '꺼짐' : '켜짐일 수 있음') + ', ') + (m.s1 ? '값 복사함' + (m.O ? ', Scene 배정 정함' : '') + ' · 다시 읽기로 비교'
-          : m.v1 ? '값 복사함, Scene 배정 일부만 · 빼거나 Scene 표에서 정한 뒤 저장' : (m.v0 ? '값 일부만 복사' : '값 복사 안 함') + ' · 빼거나 값을 맞춘 뒤 저장'));
+          : m.v1 ? '값 복사함, Scene 배정 일부만 · 빼거나 편집 탭에서 정한 뒤 저장' : (m.v0 ? '값 일부만 복사' : '값 복사 안 함') + ' · 빼거나 값을 맞춘 뒤 저장'));
         x = read && m.pick ? dpBoth({ n: n, typ: m.typ, pick: m.pick }) : '';
         if (x) t += ' · ' + x;
         MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ')' + (x ? ' · ' + x : ''), seen: false, blks: m.O ? [N, m.O] : [N], dp: m.pick ? { n: n, typ: m.typ, pick: m.pick } : null, n: n, typ: m.typ, pick: m.pick, o0: m.o0 };
@@ -7399,7 +7399,7 @@
         // v0.27.2 (GPT review v0.9.0 C9, plan v0.27.2 ruling 2): another block in slot n+1, or the slot not read: named as
         // read, and the first 저장 stops on it
         x = !b || (b.unknown && b.name === '?') ? (n + 1) + '번 칸을 못 읽음' : (n + 1) + '번 칸에 ' + m.typ + ' 대신 ' + (b.unknown ? '블록 ' + b.name : b.name) + ' 읽음';
-        t += ' · ' + x + ' · 체인 보기에서 지금 배치 확인 뒤 저장';
+        t += ' · ' + x + ' · 편집 탭에서 지금 배치 확인 뒤 저장';
         MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ') · ' + x, seen: false, blks: [N] };
       } else if (here && N.sent && (m.off1 || m.on0)) {
         // v0.27.2 (C9): slot n+1 empty after writes went out past the chain PUT: what was sent, what was not, the slot as
@@ -7408,7 +7408,7 @@
         if (m.v1 || m.v0) l.push(m.v1 ? '값 복사' : '값 일부');
         if (m.sk > 0) l.push('Scene 배정 ' + m.sk + '개');
         x = (n + 1) + '번 칸의 새 블록이 지금 안 읽힘 (빈 칸) · 보낸 것: ' + l.join(', ') + (m.pick && !m.s1 ? ' · 안 보낸 것: ' + sceneOf(m.pick) + ' 원래 블록 끔' : '');
-        t += ' · ' + x + ' · 체인 보기와 Scene 표 확인 뒤 저장';
+        t += ' · ' + x + ' · 편집 탭 확인 뒤 저장';
         MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ') · ' + x, seen: false, blks: m.O ? [N, m.O] : [N] };
       } else if (!here && N.sent) t += ' · ' + rn + '의 ' + (n + 1) + '번 칸에 새 블록이 남았을 수 있음 · 저장 전이라 기기에서 ' + rn + ' Rig를 다시 부르면 처음 상태';
       else t += ' · 바뀐 것 없음';
@@ -7428,7 +7428,7 @@
     v0 = S.fs[k0];
     v1 = S.fs[k1];
     w = sceneOf(d.pick);
-    return w + ' 지금: ' + d.n + '번 원래 블록 ' + stateName(1, v0) + ' · ' + (d.n + 1) + '번 새 블록 ' + stateName(1, v1) + (v0 === 1 && v1 === 1 ? ' · 둘 다 켬: ' + w + ' 부르기 전에 Scene 표에서 한쪽 끔' : '');
+    return w + ' 지금: ' + d.n + '번 원래 블록 ' + stateName(1, v0) + ' · ' + (d.n + 1) + '번 새 블록 ' + stateName(1, v1) + (v0 === 1 && v1 === 1 ? ' · 둘 다 켬: ' + w + ' 부르기 전에 편집 탭에서 한쪽 끔' : '');
   }
   // '확인할 것' ([T11] todoRows): a 하나 더 kept (MV.diff) of the rig on screen while both blocks read
   // 켬 in the scene picked
