@@ -24,6 +24,9 @@ T11 the offline worker (v0.32.0, sw.js written by tools/build.py): one of the ou
     there, the remote's file is not among them, its hash is that of the alphaTab files (a release of the page alone leaves
     sw.js as it is), OFFLINE = False writes the off form (in a scratch copy). A tree built with OFFLINE = False: its sw.js is
     the off form, the rest runs in the scratch copy
+T12 the model table of the phone remote (remote_models in tools/build.py, var MD in web/flexrig.user.js): a row for every
+    model the unit's own lists name, the maker and the original of each; an edit by hand, a missing line and a count that
+    does not fit stop --check
 
 None of these touch the hardware: passing them is not HARDWARE VERIFIED.
 Usage: python3 tests/run_tests.py [--skip-web]
@@ -606,6 +609,53 @@ def t11():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def t12():
+    log("\n## T12 the remote's model table (remote_models, var MD)")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("flexbuild12", os.path.join(ROOT, "tools", "build.py"))
+    B = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(B)
+    D = B.load_all()
+    M = B.remote_models(D)
+    js = open(os.path.join(ROOT, "web", "flexrig.user.js"), encoding="utf-8").read()
+    line = re.findall(r"^  var MD = (\{.*\});$", js, re.M)
+    record("T12", "the remote has the table once, as the build writes it", len(line) == 1 and json.loads(line[0]) == M, "%d" % len(line))
+    n = {k: len(v) for k, v in M.items()}
+    record("T12", "six lists, the unit's 53 amps, 47 of ReValver, 15 and 67 cabs, 8 and 31 mics all in them",
+           n == {"amp": 55, "ramp": 47, "cab": 15, "rcab": 67, "mic": 10, "rmic": 33}, json.dumps(n))
+    lists = {("Amp", "Type"): "amp", ("ReValver Amp", "Type"): "ramp", ("Cab", "CabType"): "cab", ("ReValver Cab", "CabType"): "rcab",
+             ("Cab", "MicType"): "mic", ("ReValver Cab", "MicType"): "rmic"}
+    miss, order = [], []
+    for (blk_, key), k in lists.items():
+        o = [q for q in D["cat"][B.norm(blk_)]["params"] if q["key"] == key][0]["options"]
+        have = [r[0] for r in M[k]]
+        miss += [x for x in o if have.count(x) != 1]
+        order += [k] if have[:len(o)] != o else []
+    record("T12", "every name of the unit's lists has one row, spelled and ordered as there", not miss and not order, ", ".join(miss + order) or "0")
+    rows = [r for v in M.values() for r in v]
+    record("T12", "each row: name, maker, original; no mark, no line break", all(len(r) == 3 and all(r) and not re.search(r"[®™\s]{2}|[®™\n\t]", " ".join(r)) for r in rows))
+    mk = sorted(set(r[1] for r in rows))
+    record("T12", "one spelling a maker", len(mk) == len(set(re.sub("[^a-z0-9]", "", m.lower()) for m in mk)) and "Mesa/Boogie" in mk and "Engl" in mk, ", ".join(mk))
+    by = {k: {r[0]: r for r in v} for k, v in M.items()}
+    record("T12", "05 Peavey 6505 Clean and 05 Peavey 6505+ Clean are two originals",
+           by["ramp"]["05 Peavey 6505 Clean"][2] == "Peavey 6505 (Clean Channel)" and by["ramp"]["05 Peavey 6505+ Clean"][2] == "Peavey 6505+ (Clean Channel)")
+    record("T12", "both spellings of the four names the unit writes another way",
+           all(x in by[k] and y in by[k] and by[k][x][1:] == by[k][y][1:] for k, x, y in (("amp", "05 Tangerine 30 Ch1", "05 Tangerine 30 Channel 1"),
+               ("amp", "05 Tangerine 30 Ch2", "05 Tangerine 30 Channel 2"), ("rmic", "4047 SV", "4047 SC"), ("rmic", "Rezlo", "Rezio"))))
+
+    def errs(text=None, models=None):
+        D2 = dict(D)
+        if models is not None:
+            D2["models"] = models
+        e = []
+        B.check_models(D2, js if text is None else text, e)
+        return e
+    record("T12", "the check is silent on this tree", errs() == [], "; ".join(errs()))
+    record("T12", "no line for the table in the remote: an error", any("var MD" in e for e in errs(js.replace("var MD = ", "var MDX = "))))
+    record("T12", "a model of the unit's list without a row: an error", any("59 Deluxe Gain Mod" in e for e in errs(models=[m for m in D["models"] if m["name"] != "59 DELUXE GAIN MOD"])))
+    record("T12", "an edit of the line by hand: the build writes another text", bool(line) and B.remote_text(D) == js and js.replace('["59 Deluxe Gain Mod","Fender"', '["59 Deluxe Gain Mod","Fendr"') != js)
+
+
 def source_hash():
     """One hash over the files the web page is built from, so a test log can be matched to any commit."""
     h = hashlib.sha256()
@@ -655,6 +705,7 @@ def main():
     t9()
     t10()
     t11()
+    t12()
     if "--skip-web" not in sys.argv:
         t7()
     fails = [r for r in RESULTS if not r[2]]

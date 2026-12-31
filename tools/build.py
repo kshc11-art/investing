@@ -1131,14 +1131,79 @@ def remote_gloss(D):
     return out
 
 
+# The model chooser of the phone remote: list, section of data/flexprime_models.json, block and key whose option list is the
+# unit's own (names and order); names the unit was read with in another spelling than the official list
+MD_LISTS = (("amp", "HEADRUSH AMP MODELS", "Amp", "Type"), ("ramp", "REVALVER AMP MODELS", "ReValver Amp", "Type"),
+            ("cab", "HEADRUSH CAB MODELS", "Cab", "CabType"), ("rcab", "REVALVER CABS", "ReValver Cab", "CabType"),
+            ("mic", "HEADRUSH CAB MICS", "Cab", "MicType"), ("rmic", "REVALVER CAB MICS", "ReValver Cab", "MicType"))
+MD_ALT = {"05 Tangerine 30 Channel 1": "05 Tangerine 30 Ch1", "05 Tangerine 30 Channel 2": "05 Tangerine 30 Ch2", "4047 SC": "4047 SV", "Rezio": "Rezlo"}
+MD_MAKER = {"mesaboogie": "Mesa/Boogie", "engl": "Engl", "revalver": "ReValver"}
+
+
+def md_key(s):
+    return re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+def model_lists(D):
+    """List -> (rows of its section with an original, the unit's names in the unit's order)."""
+    out = {}
+    for k, sec, block, key in MD_LISTS:
+        opts = [p["options"] for p in D["cat"][norm(block)]["params"] if p["key"] == key][0]
+        out[k] = ([m for m in D["models"] if m["section"].startswith(sec) and m.get("inspiredBy")], opts)
+    return out
+
+
+def remote_models(D):
+    """List -> rows [name on the unit, maker, original], in the unit's order (var MD of the remote, plan v0.33.0 4.3):
+    the original without the marks and line breaks, a maker in one spelling; what the unit's list does not name last."""
+    out = {}
+    for k, (models, opts) in model_lists(D).items():
+        rows = {}
+        for m in models:
+            text = re.sub(r"\s+", " ", re.sub(r"[®™]", lambda _: " ", m["inspiredBy"])).strip().replace(" )", ")").replace("- M)", "-M)")
+            text = re.sub(r"Omnidire\w*\)?$", "Omnidirectional)", re.sub(r"Omnidire\w*,", "Omnidirectional,", text))
+            raw = re.sub(r"^\d{4} ", "", re.split(r"[®™]", m["inspiredBy"])[0].strip())
+            maker = MD_MAKER.get(md_key(raw), raw)
+            for name in (m["name"], MD_ALT.get(m["name"])):
+                if name:
+                    rows[name] = [name, maker, text.replace(raw, maker, 1)]
+        by, keys = {n.lower(): n for n in rows}, [md_key(n) for n in rows]
+        loose = {md_key(n): n for n in rows if keys.count(md_key(n)) == 1}  # 93 MS-30 and 93 MS30, never 6505 and 6505+
+        done = []
+        for o in opts:
+            n = by.get(o.lower()) or loose.get(md_key(o))
+            if n and n not in done:
+                done.append(n)
+                rows[n][0] = o
+        out[k] = [rows[n] for n in done] + [rows[n] for n in rows if n not in done]
+    return out
+
+
+def check_models(D, text, errors):
+    """The table has a row for every name of the unit's lists, no name twice and none lost; the remote has its line."""
+    M = remote_models(D)
+    if len(re.findall(r"^  var MD = \{.*\};$", text, re.M)) != 1:
+        errors.append("web/flexrig.user.js: one line 'var MD = {…};' required (remote_models)")
+    for k, (models, opts) in model_lists(D).items():
+        names = [r[0] for r in M[k]]
+        for o in opts:
+            if names.count(o) != 1:
+                errors.append("remote_models %s: %d rows for %r of the unit's list" % (k, names.count(o), o))
+        want = len(models) + sum(1 for m in models if m["name"] in MD_ALT)
+        if len(names) != want or len(set(names)) != want:
+            errors.append("remote_models %s: %d rows, %d expected" % (k, len(names), want))
+
+
 def remote_text(D):
     """web/flexrig.user.js (22 doc 3.2) with this build's version in its userscript header and code, and the
-    Korean key meanings; Userscripts installs and updates it from GitHub Pages as it is."""
+    Korean key meanings and the model table; Userscripts installs and updates it from GitHub Pages as it is."""
     t = readf(rel("web", "flexrig.user.js"))
     t = re.sub(r"^// @version .*$", "// @version     %s" % VERSION, t, count=1, flags=re.M)
     t = re.sub(r"var RV = '[^']*';", "var RV = '%s';" % VERSION, t, count=1)
     gl = json.dumps(remote_gloss(D), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-    return re.sub(r"var GL = \{[^\n]*\};", lambda m: "var GL = %s;" % gl, t, count=1)
+    t = re.sub(r"var GL = \{[^\n]*\};", lambda m: "var GL = %s;" % gl, t, count=1)
+    md = json.dumps(remote_models(D), ensure_ascii=False, separators=(",", ":"))
+    return re.sub(r"var MD = \{[^\n]*\};", lambda m: "var MD = %s;" % md, t, count=1)
 
 
 def remote_meta(text):
@@ -1670,6 +1735,7 @@ def main():
         r = os.path.relpath(f, ROOT).replace(os.sep, "/")
         md_texts[r] = outputs.get(r, readf(f))
     outputs["web/flexrig.user.js"] = remote_text(D)
+    check_models(D, outputs["web/flexrig.user.js"], errors)
     outputs["web/flexrig.meta.js"] = remote_meta(outputs["web/flexrig.user.js"])
     html = build_web(D, md_texts, errors)
     if html is not None:
