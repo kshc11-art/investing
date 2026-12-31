@@ -3750,6 +3750,8 @@
     return !n || n === b.from || n === b.to || n === b.at || (l.indexOf(b.type + ' 2') < 0 && !(/ 2$/.test(b.type) && l.indexOf(b.type.slice(0, -2)) >= 0)) ? n : -1;
   }
   var WHO = ' 어느 블록인지 모름 · 기기에서 Rig 다시 불러오기';
+  // the way out of a stopped run as '확인할 것' has it: 다시 넣기, of a new order ([DG]) its two ways
+  function wayOut(p) { return p && p.ord ? '이어서 · 처음대로' : '다시 넣기'; }
   function sameBlk(a, b) { return !!(a && b && !a.empty && !a.unknown && a.type === b.type && a.name === b.name); }
   function sceneOf(n) { var x = sceneBy(n); return x ? x.short : 'Scene ' + n; }
   // why the block in slot s cannot be taken out and put back ('' when it can): sl is the chain it was read in
@@ -3804,7 +3806,7 @@
     if ((w = blockWhy(s, S.slots)) || (!o.empty && (w = blockWhy(o, S.slots)))) return w;
     if (emptyIndex() < 0) return '블록 목록에 빈 칸 이름이 없어 옮기지 않음';
     if ((w = sceneWhy(S.scn, S.fs, [s.n, n]))) return w;
-    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 편집 탭의 다시 넣기부터';
+    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 편집 탭의 ' + wayOut(MV.pend) + '부터';
     // v0.25.2 (GPT review v0.6.0 M1): a move of this rig not read back as sent (MV.diff) holds every new move, either way
     // the same words (the sheet says it once); it lets go on a 다시 읽기 that compares it as sent or a save the device
     // confirmed (GUARD.done)
@@ -3877,8 +3879,8 @@
       (l.out.length ? '<p class="hint">빠진 블록: ' + esc(l.out.join(', ')) + '</p>' : '') + (l.back.length ? '<p class="hint">값을 못 되쓴 블록: ' + esc(l.back.join(', ')) + '</p>' : '') +
       (l.who.length ? '<p class="hint">' + esc(l.who.join(', ') + WHO) + '</p>' : '');
     if (l.who.length) return h + '</div>';
-    if (!sameRig(S.rigs, p.rig)) return h + '<p class="hint">' + esc(p.rig.loadedName) + ' Rig의 블록 · Rig가 바뀌어 다시 넣기 못 함 · 기기에서 ' + esc(p.rig.loadedName) + ' Rig를 다시 부르면 다시 넣기, 저장 전이라 처음 상태일 수 있음</p></div>';
-    return h + '<button type="button" class="wide" data-a="mvundo" data-can="edit"' + (S.busy || !canDo('edit') ? ' disabled' : '') + '>다시 넣기</button>' +
+    if (!sameRig(S.rigs, p.rig)) return h + '<p class="hint">' + esc(p.rig.loadedName) + ' Rig의 블록 · Rig가 바뀌어 ' + wayOut(p) + ' 못 함 · 기기에서 ' + esc(p.rig.loadedName) + ' Rig를 다시 부르면 ' + wayOut(p) + ', 저장 전이라 처음 상태일 수 있음</p></div>';
+    return h + (p.ord ? ordWays() : '<button type="button" class="wide" data-a="mvundo" data-can="edit"' + (S.busy || !canDo('edit') ? ' disabled' : '') + '>다시 넣기</button>') +
       (canDo('edit') ? '' : '<p class="hint">' + esc(whyNot('edit')) + '</p>') + '<p class="hint">기억한 값과 Scene 배정을 되씀 · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태</p></div>';
   }
   // a block's values as the device answers them now, with its keys described (meta read again): {meta, v, keys}. The
@@ -4543,7 +4545,7 @@
       unk = unk && left.length > 0;
       if (left.length) {
         // cur: the Scene the 켜짐 kept belongs to (mvScene)
-        MV.pend = { rig: m.rk, blks: left, step: m.step, why: why, seen: false, cur: m.cur };
+        MV.pend = { rig: m.rk, blks: left, step: m.step, why: why, seen: false, cur: m.cur, ord: m.ord };
         // the box in '확인할 것' says it too (its lists come from the screen, read before the move); mvKnown takes it off
         if (unk) { MV.pend.unk = true; MV.pend.why = why + UNK; }
       } else if (m.undo) MV.pend = null;
@@ -4556,9 +4558,10 @@
       say(went + (m.sent ? m.stopW : m.notW) + ': ' + m.step + ' · ' + why +
         (unk ? ' · 기기를 못 읽어 변경 여부 미확인 · 다시 읽기 뒤 편집 탭의 확인할 것'
           : l ? (here ? '' : ' · ' + rn + '에서') + (l.outT.length ? ' · 빠진 블록: ' + l.outT.join(', ') : '') + (l.backT.length ? ' · 값을 못 되쓴 블록: ' + l.backT.join(', ') : '') +
-          (l.who.length ? ' · ' + l.who.join(', ') + WHO : here ? ' · 편집 탭의 다시 넣기' : ' · 다시 넣기는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
+          (l.who.length ? ' · ' + l.who.join(', ') + WHO : here ? ' · 편집 탭의 ' + wayOut(m) : ' · ' + wayOut(m) + '는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
           : m.sent ? ' · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태' : ' · 바뀐 것 없음') + (all && here && !left.length ? ' · 다시 읽기로 비교' : '') + slow + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
       if (left.length) menu();
+      if (m.fell) m.fell(left.length > 0);
     });
   }
   // the blocks a stopped move left: out of the chain (with the slot it came from) and back in without their values
@@ -4596,7 +4599,7 @@
     }
     if (h && !MV.pend.seen) {
       MV.pend.seen = true;
-      return '저장 안 함 · 옮기다 멈춘 블록' + h + (pendLists(MV.pend).who.length ? '' : ' · 다시 넣기 먼저') + ' · 이대로 저장하려면 저장 한 번 더';
+      return '저장 안 함 · 옮기다 멈춘 블록' + h + (pendLists(MV.pend).who.length ? '' : ' · ' + wayOut(MV.pend) + ' 먼저') + ' · 이대로 저장하려면 저장 한 번 더';
     }
     if (!d || d.seen || !sameRig(S.rigs, d.rig)) return '';
     d.seen = true;
@@ -4752,7 +4755,7 @@
       if (l.back.length) w.push('값을 못 되쓴 블록: ' + l.back.join(', '));
       if (l.who.length) w.push(l.who.join(', ') + WHO);
       status();
-      say('멈춘 옮기기 다시 확인: ' + w.join(' · ') + (l.who.length ? '' : ' · 편집 탭의 다시 넣기'));
+      say('멈춘 옮기기 다시 확인: ' + w.join(' · ') + (l.who.length ? '' : ' · 편집 탭의 ' + wayOut(p)));
     });
   }
   // ---- [T3] end
@@ -6725,7 +6728,7 @@
     if (!o || !o.empty) return '뒤 칸(' + (n + 1) + '번)이 비어 있어야 함 · 블록 넣기의 자리 고르기에서 자리만 비우기';
     if ((w = dpScene(S.scn, S.fs, n))) return w;
     // moveOk's two lines (다시 넣기 is in '확인할 것' on 편집, [T11])
-    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 편집 탭의 다시 넣기부터';
+    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 편집 탭의 ' + wayOut(MV.pend) + '부터';
     if (MV.diff && sameRig(MV.diff.rig, S.rigs)) return '옮긴 뒤 비교 안 된 블록이 있음 · 다시 읽기로 비교하거나 저장한 뒤에';
     if (S.cur && S.cur.s.path === s.path && (w = valuesWhy(s, S.cur.meta || {}, S.cur.v || {}))) return dpWord(w);
     if (MV.rtLd !== S.ld) return '?';
@@ -7435,6 +7438,189 @@
   }
   PANE.dev = (function (f) { return function (box) { f(box); wtRow(box); }; })(PANE.dev);
   // ---- [T12] end
+
+  // ---- [DG] 끌어 놓기: 블록 순서를 한 번에, 시험 기능
+  // sources/remote_v0330/plan.md part 1 section 6 as amended by parts 2 and 3. An order is o: { rk the Rig it was made on, sl
+  // the 14 slots as they stood then, l the blocks that change slot: [{ type, name, from, to }] }. The planner (no request):
+  // ordSlots the slots of a wanted order with the fewest blocks changing slot, ordPlan that order or the reason it is refused,
+  // ordTime the seconds, ordSteps the chain steps. The run (ordGo) gives [T3]'s engine the blocks and the steps: a block
+  // changes slot by an emptied slot and a filled one, 2 chain PUTs each, at most two blocks out at a time. Stopped, it is
+  // kept in MV.pend with its order (ord): 이어서 (the new order) and 처음대로 (the slots it began from) in '확인할 것'
+  // ORD_V: about how many values a block has before they are read (the others: 20)
+  var ORD_MAX = 6, ORD_CAP_S = 90, ORD_V = { Amp: 52, 'ReValver Amp': 52, Cab: 28, 'ReValver Cab': 28, 'Multi Delay': 45, 'DB-33': 45, Hybrid: 45, Electric: 45, 'Vocal Harmony': 70 };
+  function ordV(t) { return ORD_V.hasOwnProperty(t) ? ORD_V[t] : 20; }
+  // base: the slots as read. want: the blocks in the wanted order, each by its slot in base. fix: { slot: why } of the blocks
+  // that keep theirs. The slot of each block of want, or null. Fewest blocks changing slot, then the fewest values, then the
+  // shortest way: best[i][n] is the cost of the blocks up to i with block i in slot n, by[i][n] the slot of the one before
+  function ordSlots(base, want, fix) {
+    var best = [], by = [], out = [], i, n, p, b, s, c;
+    for (i = 0; i < want.length; i++) {
+      s = base[want[i] - 1];
+      best[i] = {};
+      by[i] = {};
+      for (n = 1; n <= 14; n++) {
+        if (n !== s.n && fix[s.n]) continue;
+        for (b = 0, p = 1; i && p < n; p++) if (best[i - 1].hasOwnProperty(p) && (!b || best[i - 1][p] < best[i - 1][b])) b = p;
+        if (i && !b) continue;
+        c = n === s.n ? 0 : 1e7 + ordV(s.type) * 1000 + Math.abs(n - s.n);
+        best[i][n] = c + (b ? best[i - 1][b] : 0);
+        by[i][n] = b;
+      }
+    }
+    i = want.length - 1;
+    for (b = 0, n = 1; i >= 0 && n <= 14; n++) if (best[i].hasOwnProperty(n) && (!b || best[i][n] < best[i][b])) b = n;
+    if (!b) return null;
+    for (; i >= 0; i--) { out[i] = b; b = by[i][b]; }
+    return out;
+  }
+  // the chain steps of the blocks l ([{ at: the slot it stands in, 0 out, to }]): [{ i, n, out }]. A block that is out goes in as
+  // soon as its slot is free, the one taken out last first; else one whose slot is free goes out; else (a ring) the first one
+  // goes out and waits. null: a third would have to be out
+  function ordSteps(l) {
+    var at = l.map(function (x) { return x.at; }), r = [], out = [], i, j;
+    function find(ok) { for (var i = 0; i < l.length; i++) if (at[i] !== l[i].to && ok(i)) return i; return -1; }
+    function free(i) { return at.indexOf(l[i].to) < 0; }
+    for (i = 0; i < l.length; i++) if (!at[i]) out.push(i);
+    for (;;) {
+      for (j = out.length - 1; j >= 0 && !free(out[j]); j--);
+      if (j >= 0) {
+        i = out.splice(j, 1)[0];
+        r.push({ i: i, n: l[i].to, out: false });
+        at[i] = l[i].to;
+        continue;
+      }
+      if ((i = find(free)) < 0 && (i = find(function () { return true; })) < 0) return r;
+      if (!at[i] || out.length > 1) return null;
+      r.push({ i: i, n: at[i], out: true });
+      out.push(i);
+      at[i] = 0;
+    }
+  }
+  // the seconds of a run from its start: n blocks that change slot, with v values. From what this page measured: a request (rt),
+  // a chain write until a look shows it (st; none yet: two requests and a look later)
+  function ordTime(n, v) {
+    var rt = rtMs() || 150, a = MV.fig.ms.slice().sort(function (x, y) { return x - y; }), st = MV.slow ? SETTLE_MS : a.length ? a[a.length >> 1] : 2 * rt + MV_POLL_MS;
+    return Math.ceil((1800 + n * (2 * st + 4 * rt) + v * rt / 8) / 1000);
+  }
+  function ordLong(t) { return t > ORD_CAP_S ? '약 ' + t + '초 · ' + ORD_CAP_S + '초까지 · 나누어 옮기기' : ''; }
+  // why the block in slot s stays in its slot, in short ('' it may change it)
+  function ordLock(s, sl) {
+    if (!blockWhy(s, sl)) return '';
+    return (s.unknown ? s.n + '번 칸 ' : '') + s.name + ': ' + (s.unknown ? '모르는 블록' : DENY.test(s.type) ? '리모컨이 넣지 않는 블록' : FILEB.test(s.type) ? '파일을 쓰는 블록' :
+      sl.filter(function (x) { return x.type === s.type; }).length > 1 ? '같은 종류 블록이 둘' : '기기 목록에 없는 블록');
+  }
+  // sceneWhy's reason in short
+  function ordScene(ns) {
+    var w = sceneWhy(S.scn, S.fs, ns), l = w && S.fs && S.scn && S.scn.ok ? S.scn.list : [], i, j;
+    for (i = 0; i < l.length; i++) {
+      if (l[i].two) return l[i].short + ': 두 상태 Scene · 옮기지 않음';
+      for (j = 0; j < ns.length; j++) if (presetOf(S.fs, l[i].n, ns[j])) return l[i].short + ' ' + ns[j] + '번 칸 프리셋 · 옮기지 않음';
+    }
+    return w;
+  }
+  // the wanted order as a run, from what the screen has read (no request): { why: '' or the refusal, l: the blocks that change slot,
+  // the one in the hand (its slot in base) first, sec }
+  function ordPlan(base, want, hand) {
+    var fix = {}, r = { why: '', l: [], sec: 0 }, to, i, s, w, v = 0, ns = [];
+    function no(t) { r.why = t; return r; }
+    for (i = 0; i < want.length; i++) if ((w = ordLock(base[want[i] - 1], base))) fix[want[i]] = w;
+    if (hand && fix[hand]) return no(fix[hand] + ' · 옮기지 않음');
+    if (!(to = ordSlots(base, want, fix))) {
+      to = ordSlots(base, want, {});
+      for (i = 0; to[i] === want[i] || !fix[want[i]]; i++);
+      return no(fix[want[i]] + ' · 자리를 못 내줌');
+    }
+    for (i = 0; i < want.length; i++) if (to[i] !== want[i]) {
+      s = base[want[i] - 1];
+      r.l[s.n === hand ? 'unshift' : 'push']({ type: s.type, name: s.name, from: s.n, to: to[i] });
+      ns.push(s.n, to[i]);
+      v += ordV(s.type);
+    }
+    if (!r.l.length) return r;
+    r.sec = ordTime(r.l.length, v);
+    if (MV.pend && sameRig(MV.pend.rig, S.rigs) || MV.diff && sameRig(MV.diff.rig, S.rigs)) return no('확인할 것 먼저');
+    if (S.rt0 && S.rt0.ld === S.ld && S.rt0.v !== 'S') return no('갈라지는 경로 · 순서는 기기에서');
+    if ((w = ordScene(ns))) return no(w);
+    if (r.l.length > ORD_MAX) return no('블록 ' + r.l.length + '개 자리 바뀜 · ' + ORD_MAX + '개까지 · 나누어 옮기기');
+    return no(ordLong(r.sec));
+  }
+  // the run of the order o; way 'rest' / 'back': the run of o that stopped (MV.pend) goes on to the new order, or back to
+  // the slots it began from. Blocks it kept go with the values and Scene states kept, the others are read now. The first look
+  // refuses another Rig than the one the order was made on. after(c) at its end (c.ok: read back as sent), fell(left) at a stop
+  function ordGo(o, way, after, fell) {
+    var p = way ? MV.pend : null, kept = p ? p.blks : [], name = S.rigs && S.rigs.loadedName, m;
+    if (S.busy || !o.l.length || !canWrite() || !sameRig(S.rigs, o.rk) || (way && (!p || p.ord !== o))) return false;
+    m = { name: name, rk: o.rk, blks: kept.slice(), ops: [], step: '읽기', sent: false, undo: !!p, job: '블록 옮기기', ord: o, after: after, fell: fell, stopW: '블록 옮기기 멈춤', notW: '블록 옮기지 않음',
+      ing: way === 'back' ? '처음대로 옮기는 중' : way ? '이어서 옮기는 중' : '블록 옮기는 중', sumW: way === 'back' ? '처음대로 옮김: ' : way ? '이어서 옮김: ' : '' };
+    mvGo(m, function () {
+      var l = [], add = [], v = 0;
+      o.l.forEach(function (x) {
+        var i, n, b;
+        for (i = 0; i < kept.length; i++) if (kept[i].type === x.type) return;
+        n = typeAt(x.type, S.slots);
+        if (!n || (n !== x.from && n !== x.to)) throw mvErr('slot');
+        if (n === (way === 'back' ? x.from : x.to)) return;
+        b = mvBlk(S.slots[n - 1], x.to);
+        b.from = x.from;
+        add.push(b);
+        l.push(valuesOf(S.slots[n - 1]).then(function (r) { b.v = r.v; b.meta = r.meta; b.keys = r.keys; v += r.keys.length; }));
+      });
+      return Promise.all(l).then(function () {
+        var w;
+        mvPin(m);
+        if (!way && (w = ordLong(ordTime(add.length, v)))) throw sayErr(w);
+        return fresh(name, true);
+      }).then(function (f) {
+        var sl = f.sl, c = scenesOf(f.fs, sl), ns = [], to = [], i, b, n, w, st;
+        mvPin(m);
+        if (!way && !ordSame(sl, o.sl)) throw sayErr('기기 순서 바뀜 · 새 순서 취소');
+        for (i = 0; i < kept.length; i++) {
+          b = kept[i];
+          if ((n = slotOf(b, sl)) < 0) throw sayErr(b.type + ':' + WHO);
+          b.done = false;
+          b.outOk = true;
+          b.out = !n;
+          b.at = n || b.at;
+        }
+        for (i = 0; i < add.length; i++) {
+          b = add[i];
+          if (!sameBlk(sl[b.at - 1], b)) throw mvErr('slot');
+          if ((w = blockWhy(sl[b.at - 1], sl))) throw sayErr(w);
+        }
+        // the 켜짐 kept belongs to the Scene of the run that stopped
+        mvFrom(m, f, c);
+        if (p) { m.cur = p.cur; if (m.scn) mvScene(m, c); }
+        m.blks = m.blks.concat(add);
+        for (i = 0; i < m.blks.length; i++) {
+          b = m.blks[i];
+          to.push({ at: b.out ? 0 : b.at, to: way === 'back' ? b.from : b.to });
+          ns.push(b.at, to[i].to);
+        }
+        // a slot to go to holds a block of the run, or none
+        for (i = 0; i < to.length; i++) if (!sl[to[i].to - 1].empty && !to.some(function (x) { return x.at === to[i].to; })) throw mvErr('slot');
+        if (f.routing !== 'S') throw sayErr('경로(Routing)가 직렬 S로 읽히지 않음 (' + (f.routing == null ? '값 없음' : f.routing) + ')');
+        if ((w = sceneWhy(c, f.fs, ns))) throw sayErr(w);
+        for (i = 0; i < add.length; i++) for (n = 0; n < c.list.length; n++) add[i].st[c.list[n].n] = f.fs['Scene' + c.list[n].n + '_' + (add[i].at - 1 + c.base) + '_Mode'];
+        if (!(st = ordSteps(to))) throw mvErr('slot');
+        m.ops = st.map(function (x) { return x.out ? outOp(m.blks[x.i], x.n) : inOp(m.blks[x.i], x.n); });
+      });
+    });
+    return true;
+  }
+  function ordSame(a, b) {
+    for (var i = 0; i < 14; i++) if (!a[i] || !b[i] || !a[i].empty !== !b[i].empty || !a[i].unknown !== !b[i].unknown || a[i].name !== b[i].name) return false;
+    return true;
+  }
+  // the two ways of a stopped order in '확인할 것' (pendHtml)
+  function ordWays() {
+    var d = ' data-can="edit"' + (S.busy || !canDo('edit') ? ' disabled' : '') + '>';
+    return '<div class="duo"><button type="button" class="ghost wide" data-a="ordback"' + d + '처음대로</button><button type="button" class="wide" data-a="ordrest"' + d + '이어서</button></div>' +
+      '<p class="hint">이어서: 새 순서까지 · 처음대로: 옮기기 전 순서</p>';
+  }
+  function ordWay(way) { if (MV.pend && MV.pend.ord) ordGo(MV.pend.ord, way); }
+  ACT.ordrest = function () { ordWay('rest'); };
+  ACT.ordback = function () { ordWay('back'); };
+  // ---- [DG] end
 
   // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)
   // ---- [CSS] v0.34.0 the look (plan v0.33.0 part 1, section 2 and the pictures sources/remote_v0330): one sheet of rules for

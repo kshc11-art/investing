@@ -95,6 +95,7 @@ A browser engine is not an iPhone: real Safari stays H-20.
 Usage: python3 tests/test_web.py [--browsers chromium,webkit] [--shots]
 """
 import json
+import random
 import re
 import os
 import sys
@@ -31445,6 +31446,273 @@ def main_jobs(jobs):
     sys.exit(1 if fails or not n else 0)
 
 
+DG_HOOK = """window.__dg = { S: S, MV: MV, CV: CV, ordSlots: ordSlots, ordSteps: ordSteps, ordPlan: ordPlan, ordTime: ordTime, rigKey: rigKey,
+  of: function () { return S.slots.filter(function (s) { return !s.empty; }).map(function (s) { return s.n; }); },
+  plan: function (want, hand) { return ordPlan(S.slots, want, hand); },
+  go: function (want, hand) { var p = ordPlan(S.slots, want, hand); return p.why || ordGo({ rk: rigKey(S.rigs), sl: S.slots.slice(), l: p.l }); } };
+"""
+
+
+def dg_open(browser, kw, st, settle=None, view=None, net=None):
+    """the remote on the mock st with window.__dg (the section [DG]'s planner and run by name: the planner is checked by
+    itself, the run on orders no hand could make in the time of a group). settle: the quiet time of the engine in ms in place
+    of 1500, where the group is not about time. Returns (ctx, page, errs) on 편집, the questions answered with yes."""
+    src = open(REMOTE_FILE, encoding="utf-8").read()
+    end = "  // ---- [DG] end"
+    if src.count(end) != 1 or src.count("SETTLE_MS = 1500") != 1:
+        raise RuntimeError("w53: [DG] end or SETTLE_MS = 1500 not found once")
+    src = src.replace(end, DG_HOOK + end)
+    if settle:
+        src = src.replace("SETTLE_MS = 1500", "SETTLE_MS = %d" % settle)
+    ctx = browser.new_context(**kw)
+    mock_dev(ctx, st)
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(DEV + "/api/v1")
+    page.add_script_tag(content=src)
+    page.evaluate("() => { window.__flexrigRemote.late = false; window.__flexrigRemote.retry = false; window.__cf = []; window.confirm = (m) => { window.__cf.push(m); return true; }; }")
+    rtab(page, "edit", view)
+    page.wait_for_selector("#frr [data-slot='14']", state="attached", timeout=5000)
+    rem_quiet(page, st)
+    page.evaluate(W53_NET, net or {"GET": 0, "PUT": 0})
+    return ctx, page, errs
+
+
+def dg_unit(chain=None, **k):
+    """a TST-YOU whose blocks hold values of their own, so a block put in again reads differently until it is given them"""
+    st = dev_you(**k)
+    if chain:
+        st["chain"], st["objs"] = list(chain), {}
+        for s in range(1, 15):
+            dev_make(st, s)
+        for n in (1, 2, 3):
+            for s in range(1, 15):
+                st["fs"]["props"]["Scene%d_%d_Mode" % (n, s - 1)] = (n + s) % 3 if st["chain"][s - 1] else 0
+    i = 0
+    for name in sorted(st["objs"]):
+        for k in sorted(st["objs"][name]["props"]):
+            i += 1
+            v = st["objs"][name]["props"][k]
+            if isinstance(v, float):
+                st["objs"][name]["props"][k] = round(0.05 + (i * 37 % 90) / 100.0, 2)
+    return st
+
+
+def dg_truth(st):
+    """what the unit holds: {block: (its values, its state in each Scene)} and the blocks in order with their slots"""
+    types, r = st.get("types") or DEV_TYPES, {}
+    for s in range(1, 15):
+        if st["chain"][s - 1]:
+            n = dev_obj_name(st["chain"], s, types)
+            r[n] = (dict(st["objs"][n.replace(" ", "_")]["props"]), [st["fs"]["props"]["Scene%d_%d_Mode" % (k, s - 1)] for k in (1, 2, 3)])
+    return r, [types[v] for v in st["chain"]]
+
+
+def dg_line(page):
+    return page.evaluate("() => document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-last').textContent")
+
+
+def dg_done(page, st):
+    """a run is over: nothing on the way, its line is said"""
+    return rem_until(page, lambda: page.evaluate("() => !__dg.S.busy && !__dg.S.job && !__dg.S.fly") and re.search(r" · \d\d:\d\d$", dg_line(page)), 700)
+
+
+def w53_order(browser, kw):
+    """v0.33.0's plan, 6.2 to 6.5: a new order of blocks. The planner by itself on many chains (the fewest blocks change slot,
+    at most two out at a time, no block written while it stands elsewhere, blocks that keep their slot do), then runs of
+    random orders against what the mock unit holds, and a run stopped at every PUT, gone on and gone back."""
+    rnd = random.Random(20261231)
+    st = dg_unit()
+    ctx, page, errs = dg_open(browser, kw, st, settle=150)
+
+    # 1 the planner by itself: 400 chains against a search over every layout
+    bad = page.evaluate("""() => { const bad = []; let seed = 7; const R = (n) => (seed = seed * 48271 % 2147483647) % n;
+      const T = ['Amp', 'Cab', 'Volume', 'EQ', 'OD', 'Delay', 'Hybrid'];
+      function all(k, lo, f, a) { if (a.length === k) return f(a); for (let n = lo; n <= 14; n++) all(k, n + 1, f, a.concat(n)); }
+      for (let c = 0; c < 400; c++) {
+        const k = 2 + R(5), sl = [], at = [], fix = {}; while (at.length < k) { const n = 1 + R(c % 2 ? 14 : 8); if (at.indexOf(n) < 0) at.push(n); }
+        for (let n = 1; n <= 14; n++) sl.push(at.indexOf(n) < 0 ? { n: n, empty: true } : { n: n, type: T[at.indexOf(n)], name: T[at.indexOf(n)] });
+        const want = at.slice(); if (c % 3 === 0) at.forEach((n) => { if (!R(3)) fix[n] = 'x'; });
+        const got = __dg.ordSlots(sl, want, fix); let min = 99;
+        all(k, 1, (a) => { let m = 0; for (let i = 0; i < k; i++) if (a[i] !== want[i]) { m++; if (fix[want[i]]) return; } min = Math.min(min, m); }, []);
+        if (!got) { if (min < 99) bad.push('no order found ' + want); continue; }
+        const m = got.filter((n, i) => n !== want[i]).length;
+        if (m !== min || got.some((n, i) => (i && n <= got[i - 1]) || (n !== want[i] && fix[want[i]]))) bad.push('slots ' + want + ' -> ' + got + ' min ' + min);
+        const l = want.map((n, i) => ({ at: n, to: got[i] })).filter((x) => x.at !== x.to), s = __dg.ordSteps(l), ch = {}; let out = 0, most = 0;
+        want.forEach((n, i) => { ch[n] = i; });
+        const id = want.map((n, i) => i).filter((i) => want[i] !== got[i]);
+        if (!s || s.length !== 2 * l.length) { bad.push('steps ' + want + ' -> ' + got); continue; }
+        s.forEach((x) => { if (x.out) { if (ch[x.n] !== id[x.i]) bad.push('takes out another block'); delete ch[x.n]; out++; } else { if (ch[x.n] !== undefined || Object.values(ch).indexOf(id[x.i]) >= 0) bad.push('puts in over a block, or a block that stands'); ch[x.n] = id[x.i]; out--; } most = Math.max(most, out); });
+        if (most > 2 || got.some((n, i) => ch[n] !== i)) bad.push('end ' + want + ' -> ' + JSON.stringify(ch) + ' out ' + most);
+      } return bad; }""")
+    ok(not bad, "W53 the planner on 400 chains: fewest blocks change slot, two chain writes each, two out at most, no block in twice (%r)" % bad[:3])
+    n = page.evaluate("""() => { const a = __dg.of(), bad = []; for (let i = 0; i < a.length; i++) for (let j = 0; j < a.length; j++) { const w = a.slice(); w.splice(j, 0, w.splice(i, 1)[0]); const b = w.slice(); b.splice(i, 0, b.splice(j, 1)[0]);
+      if (__dg.plan(b, a[i]).l.length) bad.push([i, j]); } return bad; }""")
+    ok(n == [], "W53 a block taken anywhere and back is no new order (%r)" % n[:4])
+
+    # 2 one neighbour: the four chain writes of 앞 칸, in its order
+    of = lambda: page.evaluate("() => __dg.of()")
+    go = lambda want, hand=0: page.evaluate("(a) => __dg.go(a[0], a[1])", [want, hand])
+    evs = lambda: page.evaluate("() => window.__f.l")
+    chain = lambda k: [json.loads(e["b"]) for e in evs()[k:] if e["m"] == "PUT" and e["n"] == "Chain"]
+    page.locator("#frr-mv [data-a='mvsw']").first.dispatch_event("click")
+    t0, _ = dg_truth(st)
+    k = len(evs())
+    rslot(page, 8)
+    page.wait_for_selector("#frr-pn [data-a='mv'][data-v='-1']:not([disabled])", timeout=5000)
+    page.locator("#frr-pn [data-a='mv'][data-v='-1']").click()
+    dg_done(page, st)
+    one = chain(k)
+    a = of()
+    a[6], a[7] = a[7], a[6]
+    rclose(page)
+    rem_quiet(page, st, 150)
+    k = len(evs())
+    page.evaluate("() => { __f.l = []; }")
+    r = go(a, 8)
+    dg_done(page, st)
+    ok(r is True and len(one) == 4 and chain(0) == [{"ModuleType8": 0}, {"ModuleType7": 0}, {"ModuleType8": 8}, {"ModuleType7": 7}] and one == [{"ModuleType8": 0}, {"ModuleType7": 0}, {"ModuleType8": 7}, {"ModuleType7": 8}],
+       "W53 one neighbour: the chain writes of 앞 칸 in its order (%r, %r, %r)" % (r, one, chain(0)))
+    ok(dg_truth(st)[0] == t0 and st["chain"] == YOU_CHAIN and "블록 옮김: Volume 8→7번 칸, Graphic EQ 7→8번 칸 · 값 " in dg_line(page) and "맞음 · Scene 배정 6개 맞음" in dg_line(page), "W53 back again: the unit as it was, the line says it (%r)" % dg_line(page)[:160])
+
+    # 3 the refusals of a drop, from what the screen has read: nothing is sent
+    def why(want, hand):
+        n = len(st["log"])
+        r = page.evaluate("(a) => __dg.plan(a[0], a[1]).why", [want, hand])
+        return r if len(st["log"]) == n else "sent"
+    base = list(range(1, 12))
+    mv = lambda i, j: (lambda w: (w.insert(j, w.pop(i)), w)[1])(list(base))
+    ok(why(mv(1, 4), 2) == "Para EQ: 같은 종류 블록이 둘 · 옮기지 않음", "W53 a block that stands twice stays (%r)" % why(mv(1, 4), 2))
+    ok(why(mv(9, 0), 10).startswith("Para EQ: 같은 종류 블록이 둘 · 자리를 못 내줌"), "W53 a block in the way that has to stay is named (%r)" % why(mv(9, 0), 10))
+    ok(why(mv(2, 9), 3) == "블록 8개 자리 바뀜 · 6개까지 · 나누어 옮기기", "W53 a drop over more than six blocks (%r)" % why(mv(2, 9), 3))
+    page.evaluate("() => { __dg.MV.fig.ms = [9000]; }")
+    w = why(mv(2, 6), 3)
+    ok(re.search(r"^약 \d+초 · 90초까지 · 나누어 옮기기$", w), "W53 over 90 seconds by the figures of the page (%r)" % w)
+    page.evaluate("() => { __dg.MV.fig.ms = []; __dg.S.fs.SceneNumberOfStates2 = 2; __dg.S.scn.list[1].two = true; }")
+    ok(why(mv(2, 3), 3) == "A2: 두 상태 Scene · 옮기지 않음", "W53 a two-state Scene, in short (%r)" % why(mv(2, 3), 3))
+    page.evaluate("() => { __dg.S.fs.SceneNumberOfStates2 = 1; __dg.S.scn.list[1].two = false; __dg.S.fs.Scene1Slot3Preset = 'X'; }")
+    ok(why(mv(2, 3), 3) == "A1 3번 칸 프리셋 · 옮기지 않음", "W53 a preset on a slot of the move (%r)" % why(mv(2, 3), 3))
+    page.evaluate("() => { __dg.S.fs.Scene1Slot3Preset = ''; __dg.MV.diff = { rig: __dg.rigKey(__dg.S.rigs), words: 'x', seen: false, blks: [] }; }")
+    ok(why(mv(2, 3), 3) == "확인할 것 먼저", "W53 after a move not compared: 확인할 것 first (%r)" % why(mv(2, 3), 3))
+    page.evaluate("() => { __dg.MV.diff = null; }")
+
+    # 4 random orders of a chain without doubled blocks, some slots free, each against what the unit holds
+    st2 = dg_unit([1, 2, 0, 3, 4, 5, 6, 7, 0, 8, 9, 10, 0, 0])
+    ctx2, page2, errs2 = dg_open(browser, kw, st2, settle=150)
+    bad, most, did = [], 0, 0
+    for i in range(14):
+        a = page2.evaluate("() => __dg.of()")
+        for _ in range(rnd.choice((1, 1, 2, 2, 3))):
+            a.insert(rnd.randrange(len(a)), a.pop(rnd.randrange(len(a))))
+        want, hand = [YOU_TYPES[st2["chain"][n - 1]] for n in a], 0
+        t0, was = dg_truth(st2)
+        page2.evaluate("() => { __f.l = []; document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-last').textContent = ''; }")
+        p = page2.evaluate("(a) => __dg.plan(a, 0)", a)
+        if p["why"] or not p["l"]:
+            continue
+        r = page2.evaluate("(a) => __dg.go(a, 0)", a)
+        did += 1
+        dg_done(page2, st2)
+        ev = page2.evaluate("() => window.__f.l")
+        cw = [json.loads(e["b"]) for e in ev if e["m"] == "PUT" and e["n"] == "Chain"]
+        out = 0
+        for x in cw:
+            out += 1 if list(x.values())[0] == 0 else -1
+            most = max(most, out)
+        t1, now = dg_truth(st2)
+        if t1 != t0 or [t for t in now if t != "Empty Slot"] != want or len(cw) != 2 * len(p["l"]) or "맞음" not in dg_line(page2) or "다름" in dg_line(page2) or w53_rules(ev):
+            bad.append((r, dg_line(page2)[:200], [t for t in now if t != "Empty Slot"] == want, [b for b in t0 if t0[b] != t1.get(b)], w53_rules(ev)[:2]))
+    ok(did >= 8 and not bad and most <= 2, "W53 %d random orders end as asked with every value and Scene state, 2 chain writes a block, two out at most (%r, most %d)" % (did, bad[:2], most))
+    ok(not errs and not errs2, "W53 order: no page errors (%r)" % (errs + errs2)[:3])
+    ctx.close()
+    ctx2.close()
+
+
+def w53_stop(browser, kw):
+    """a new order stopped by 멈춤 and by a PUT that fails, at every write of it: '확인할 것' names what is out and what has not its
+    values, 저장 stops, 이어서 ends in the order asked and 처음대로 in the first one, everything as sent."""
+    chain = [1, 3, 4, 5, 6, 8, 7, 9, 10, 0, 0, 0, 0, 0]
+    # two drags: Palace OD behind the Amp and the Cab (a ring of three) and BBD Delay behind AIR Reverb (one, to a free slot)
+    want = [1, 3, 4, 2, 5, 6, 7, 9, 8]
+    st = dg_unit(chain)
+    ctx, page, errs = dg_open(browser, kw, st, settle=150)
+    t0, first = dg_truth(st)
+    evs = lambda: page.evaluate("() => window.__f.l")
+    box = lambda: page.evaluate("() => { const b = document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-ebox'); return b ? b.textContent : ''; }")
+
+    def reset():
+        st["chain"] = list(chain)
+        st["objs"] = {}
+        for s in range(1, 15):
+            dev_make(st, s)
+        for n, (v, m) in t0.items():
+            s = chain.index(YOU_TYPES.index(n))
+            st["objs"][n.replace(" ", "_")]["props"].update(v)
+            for i in (1, 2, 3):
+                st["fs"]["props"]["Scene%d_%d_Mode" % (i, s)] = m[i - 1]
+        for s in range(9, 14):
+            for i in (1, 2, 3):
+                st["fs"]["props"]["Scene%d_%d_Mode" % (i, s)] = 0
+        page.evaluate("() => { __dg.MV.pend = __dg.MV.diff = null; __dg.S.wentAt = null; __f.l = []; }")
+        # 다시 읽기 is off for 400 ms after a run
+        page.locator("#frr .acts [data-a='reload']").click()
+        rem_quiet(page, st, 100)
+        page.evaluate("() => { document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-last').textContent = ''; }")
+
+    page.evaluate("() => { __f.l = []; }")
+    page.evaluate("(a) => __dg.go(a, 2)", want)
+    dg_done(page, st)
+    t1, last = dg_truth(st)
+    puts = [e for e in evs() if e["m"] == "PUT"]
+    ok(t1 == t0 and [YOU_TYPES.index(t) for t in last] == [1, 4, 5, 3, 6, 8, 7, 0, 10, 9, 0, 0, 0, 0] and len([e for e in puts if e["n"] == "Chain"]) == 8,
+       "W53 a ring of three and one block to a free slot: 8 chain writes, as asked (%r, %d PUT)" % (last[:9], len(puts)))
+    bad, some, n = [], set(), len(puts)
+    # both ways after every chain write, one of the two after the values' writes (the last four go out together: a 멈춤 then
+    # leaves nothing to stop)
+    for i, way in [(i, w) for i in range(1, n + 1) for w in ("rest", "back") if i <= 8 or (i % 2 > 0) == (w == "rest")]:
+        reset()
+        # half of the stops are a PUT the unit answers with an error in place of 멈춤
+        if i // 2 % 2:
+            page.evaluate("(i) => { __f.halt = i; }", i)
+        else:
+            page.evaluate("(i) => { const f = window.fetch; let k = 0; window.fetch = (u, q) => { if (q && q.method === 'PUT' && ++k === i) { window.fetch = f; return Promise.resolve(new Response('{}', { status: 500 })); } return f(u, q); }; }", i)
+        if page.evaluate("(a) => __dg.go(a, 2)", want) is not True:
+            bad.append((i, way, "not started"))
+            continue
+        dg_done(page, st)
+        page.evaluate("() => { __f.halt = 0; }")
+        w = dg_line(page)
+        if not page.evaluate("() => !!__dg.MV.pend"):
+            # nothing to put back: the first write did not land, or the last ones were out already
+            t, now = dg_truth(st)
+            if t != t0 or (now != first if i == 1 else i <= n - 4 or now != last):
+                bad.append((i, way, "no box, not whole", w[:160]))
+            continue
+        b = box()
+        some.add("out" if "빠진 블록" in b else "back")
+        if "처음대로" not in b or "이어서" not in b or "다시 넣기" in b + w or "지금대로" in b or "편집 탭의 이어서 · 처음대로" not in w:
+            bad.append((i, way, "box", b[:160], w[:200]))
+        s = page.evaluate("() => __dg.S.shown && document.getElementById('__flexrig_remote').shadowRoot.querySelector('.acts [data-a=save]') ? 1 : 0")
+        if i in (3, 9, 10) and s:
+            k = len(dev_methods(st))
+            page.locator("#frr .acts [data-a='save']").dispatch_event("click")
+            page.wait_for_timeout(100)
+            if len(dev_methods(st)) != k or "저장 안 함" not in dg_line(page) or "이어서 · 처음대로 먼저" not in dg_line(page):
+                bad.append((i, way, "save", dg_line(page)[:200]))
+        if i in (4, 11, 12):
+            page.evaluate("() => { __dg.MV.on = false; }")
+        page.evaluate("() => { __f.l = []; document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-last').textContent = ''; }")
+        page.locator("#frr-ebox [data-a='ord%s']" % way).dispatch_event("click")
+        dg_done(page, st)
+        t, now = dg_truth(st)
+        if t != t0 or now != (last if way == "rest" else first) or "맞음" not in dg_line(page) or "다름" in dg_line(page) or page.evaluate("() => !!(__dg.MV.pend || __dg.MV.diff)") or w53_rules(evs()):
+            bad.append((i, way, dg_line(page)[:220], now[:9], [x for x in t0 if t0[x] != t.get(x)], w53_rules(evs())[:2]))
+    ok(not bad and some >= {"out", "back"}, "W53 stopped at each of %d writes, then 이어서 or 처음대로: the order asked or the first one, all as sent (%d bad: %r; %r)" % (n, len(bad), bad[:3], some))
+    ok(not errs, "W53 stop: no page errors (%r)" % errs[:3])
+    ctx.close()
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -31617,6 +31885,8 @@ def main():
             w51_join(browser, kw)
             # v0.33.0 (sources/remote_v0330/plan.md part 4)
             w53_fast(browser, kw)
+            w53_order(browser, kw)
+            w53_stop(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             # v0.27.2 (GPT review v0.9.0): a context a test left open stops routing before the browser closes, so no
