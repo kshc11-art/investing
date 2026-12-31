@@ -1285,7 +1285,7 @@
   // false stops it; v0.27.1b (GPT review v0.8.0 I) an error with a line of its own (e.hold) stops it, the screen is read
   // again and the line said (빈 칸에 다시 넣기 held)
   function chainSet(n, idx, check, done) {
-    var body = {}, name = S.rigs && S.rigs.loadedName, lost, off0 = S.off, h = null;
+    var body = {}, name = S.rigs && S.rigs.loadedName, k0 = rigKey(S.rigs), lost, off0 = S.off, h = null;
     body['ModuleType' + n] = idx;
     hotW++;
     // values still waiting go first: a chain change can give a block another object name
@@ -1297,6 +1297,8 @@
       if (S.off !== off0) throw new Error('closed');
       if (!check(f.sl[n - 1], f)) throw new Error('slot');
       hotOff(n);
+      // v0.34.1: as a move's (mvWent): it may land in a Rig opened between that read and this write
+      S.went.push({ k: '체인 ' + n + '번 칸 쓰기', at: Date.now(), rig: k0, run: true, u: 'c' });
       return api.put('/Evil/Engine/Patch/Chain', body);
     })).then(function () {
       // what a move put into this slot before is not there any more: its look owed goes
@@ -1310,6 +1312,8 @@
       return load();
     }).then(function (ok) {
       if (!ok) return;
+      // another Rig is open: what its slot n holds says nothing of this write; the read has named it (wentSay)
+      if (!sameRig(S.rigs, k0)) { hotOff(n); return said(); }
       done();
       said();
       if (h && S.slots[n - 1].type !== S.types[idx]) hotOff(n);
@@ -4045,9 +4049,10 @@
       m.exp[p.n - 1] = p.idx;
       hotOff(p.n);
       hotW++;
-      t = Date.now();
+      // open: a chain write not seen in the chain yet, since when (mvStop); one the unit refused is none
+      t = m.open = Date.now();
       mvWent(m, '체인 ' + p.n + '번 칸 쓰기', 'c');
-      return track(api.put(CHAIN, body));
+      return track(api.put(CHAIN, body)).then(null, function (e) { if (e && e.status > 0) m.open = 0; throw e; });
     }).then(function () {
       m.chAt = m.wAt = Date.now();
       if (!p.out) MV.at = m.chAt;
@@ -4055,6 +4060,7 @@
     }).then(function (k) {
       // the block is in from the look that shows it: the quiet time counts from there
       if (!p.out && !MV.slow) MV.at = Math.max(MV.at, k.t0);
+      m.open = 0;
       m.seen = k;
       // the grid shows the chain as the step left it
       keep(k.sl);
@@ -4542,14 +4548,19 @@
   }
   // what of a run may have gone into the Rig on the screen ('' or the sentence with its ' · ')
   function mvInto() { return S.wentAt && sameRig(S.rigs, S.wentAt.rig) ? S.wentAt.w : ''; }
+  // v0.34.1: with a chain write not seen yet (its answer lost, or closed right after it) the unit may still do it: the chain is read
+  // once that write has had its 1.5 s, else a block on its way out would be taken for one that never left
   var UNK = ' · 변경 여부 미확인 (다시 읽기)';
   function mvStop(m, e) {
-    var why = mvWhy(e, m.op), slow = mvPace(m, e);
-    S.busy = false;
-    S.job = '';
-    (e && (e.changed || e.other) ? S.lp || Promise.resolve(false) : load()).then(function (ok) {
+    var why = mvWhy(e, m.op), slow = mvPace(m, e), other = !!e && !!(e.changed || e.other), t = m.open && !other ? m.open + SETTLE_MS - Date.now() : 0;
+    function read() {
+      S.busy = false;
+      S.job = '';
+      return other ? S.lp || Promise.resolve(false) : load();
+    }
+    (t > 0 ? wait(t).then(read) : read()).then(function (ok) {
       var here = sameRig(S.rigs, m.rk), left = [], i, b, n, l, rn = m.rk.loadedName, now = S.rigs && S.rigs.loadedName, all,
-        unk = ok !== true && !(e && (e.changed || e.other)) && m.sent, went = here ? '' : mvInto(), part = false;
+        unk = ok !== true && !other && m.sent, went = here ? '' : mvInto(), part = false;
       if (!here && typeof now === 'string') why = '기기의 Rig가 바뀜 (지금 ' + (now || '이름 없음') + (now === rn ? ', ID 다름' : '') + ')';
       // v0.33.0: with one block not done the others stay too: one that read as sent may still fall back to its defaults
       for (i = 0; i < m.blks.length; i++) part = part || (!m.blks[i].done && (m.blks[i].sent || m.blks[i].outOk));
@@ -4582,8 +4593,11 @@
           : l ? (here ? '' : ' · ' + rn + '에서') + (l.outT.length ? ' · 빠진 블록: ' + l.outT.join(', ') : '') + (l.backT.length ? ' · 값을 못 되쓴 블록: ' + l.backT.join(', ') : '') +
           (l.who.length ? ' · ' + l.who.join(', ') + WHO : here ? ' · 편집 탭의 ' + wayOut(m) : ' · ' + wayOut(m) + '는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
           : m.sent ? ' · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태' : ' · 바뀐 것 없음') + (all && here && !left.length ? ' · 다시 읽기로 비교' : '') + slow + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
-      if (left.length) menu();
-      if (m.fell) m.fell(left.length > 0);
+      if (left.length) {
+        menu();
+        if (!root.activeElement) todoSee();
+      }
+      if (m.fell) m.fell(left.length > 0 || m.sent);
     });
   }
   // the blocks a stopped move left: out of the chain (with the slot it came from) and back in without their values
@@ -4647,8 +4661,10 @@
   // the block in slot s one slot to the front (d -1) or back (d 1), the neighbour into its slot
   // yes: said to the question of the page's first one ([DG] gateAsk), in place of the confirm
   function moveBlock(s, d, yes) {
-    var name = S.rigs && S.rigs.loadedName, t = s.n + d, o = S.slots[t - 1], A, B, m;
-    if (S.busy || !canWrite() || !MV.on || moveOk(s, d) !== '') return;
+    var name = S.rigs && S.rigs.loadedName, t = s.n + d, o = S.slots[t - 1], A, B, m, w;
+    if (S.busy || !canWrite() || !MV.on) return;
+    // the screen read again under the question: the run reads the Routing itself
+    if ((w = moveOk(s, d)) !== '' && !(yes && w === '?')) return yes ? dgSay('방금', (w || '옮길 칸 없음') + ' · 보낸 것 없음') : undefined;
     A = mvBlk(s, t);
     B = o.empty ? null : mvBlk(o, s.n);
     if (!yes && !window.confirm(s.n + '번 ' + s.name + (B ? ' ↔ ' + t + '번 ' + o.name + ' 자리 바꾸기' : ' → ' + t + '번 빈 칸으로 옮기기') + ' (시험 기능) · 빼고 다시 넣기: 체인 쓰기 ' + (B ? 4 : 2) +
@@ -6126,6 +6142,8 @@
         CV.again = -1;
         if (!cvStop(ld) && !cvNext()) CV.onLd = ld;
         if (w === S.ld && w !== ld) cvRead(w);
+        // v0.34.1: held up by a write or a save that draws nothing at its end: looked at again until it is over
+        else if (ld === S.ld && cvStop(ld)) cvTime();
         return;
       }
       p = s.path;
@@ -6254,8 +6272,9 @@
   // so it is seen wherever the table is scrolled and the rows do not move under the finger when it comes) and in the
   // block sheet over them; pressed, the recall of 연주 ([T5] playFire: the same requests), never sent by itself
   function agBtn() {
-    var x = canDo('edit') ? agNow() : null;
-    return x ? '<button type="button" class="wide" data-a="again" data-can="play"' + (S.busy || !canDo('play') ? ' disabled' : '') + '>' + x.short + ' 다시 부르기</button>' : '';
+    var x = canDo('edit') ? agNow() : null, p = MV.pend && MV.pend.ord && sameRig(MV.pend.rig, S.rigs);
+    // after a stopped order 이어서 is the strong button
+    return x ? '<button type="button" class="wide' + (p ? ' ghost' : '') + '" data-a="again" data-can="play"' + (S.busy || !canDo('play') ? ' disabled' : '') + '>' + x.short + ' 다시 부르기</button>' : '';
   }
   function agBar() { var b = agBtn(); return b ? '<div class="agb">' + b + '</div>' : ''; }
   // .wt on the cell tapped, on the whole row under 모든 Scene, while the write is on the way (sync takes it off)
@@ -6598,9 +6617,10 @@
   // 사이에 넣기 under 블록 넣기: the placement mode on and off; the page's first time the question first
   ACT.gapon = function () {
     if (S.busy || !canDo('edit') || !cvFree()) return;
-    if (!MV.on) return gateAsk({ t: '사이에 넣기', at: '고른 자리 뒤의 블록 1~3개 밀림', note: '넣는 동안 소리가 바뀜', w: '자리 고르기', go: function () { CV.pick = true; tabDraw(); } });
+    if (!MV.on) return gateAsk({ t: '사이에 넣기', at: '고른 자리 뒤의 블록 1~3개 밀림', note: '넣는 동안 소리가 바뀜', w: '자리 고르기', go: function () { CV.pick = false; ACT.gapon(); } });
     CV.pick = !CV.pick;
     tabDraw();
+    fGo(el.cv.querySelector('[data-a="gapon"]'));
   };
   ACT.gapdir = function (t) { IN.dir = t.getAttribute('data-v') === 'up' ? 'up' : 'dn'; gpDraw(); };
   ACT.gapgo = function () { gpRun(-1); };
@@ -7026,7 +7046,7 @@
     // v0.33.0: a unit that lists a second block of the kind as an entry of its own: that one is put in with 블록 넣기
     if ((w = twinWhy(s.type, S.slots))) return w;
     if (n >= 14) return '14번 칸 뒤에는 칸이 없음';
-    if (!o || !o.empty) return '뒤 칸(' + (n + 1) + '번)이 비어 있어야 함 · 블록 넣기의 자리 고르기에서 자리만 비우기';
+    if (!o || !o.empty) return '뒤 칸(' + (n + 1) + '번)이 비어 있어야 함 · 사이에 넣기에서 자리만 비우기';
     if ((w = dpScene(S.scn, S.fs, n))) return w;
     // moveOk's two lines (다시 넣기 is in '확인할 것' on 편집, [T11])
     if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 편집 탭의 ' + wayOut(MV.pend) + '부터';
@@ -7086,9 +7106,15 @@
     el.pn.innerHTML = h;
   }
   ACT.dup = function () { dpOpen(S.cur && S.cur.s); };
-  function dpOpen(s) {
-    if (!s || S.busy || dupWhy(s) !== '') return;
-    if (!MV.on) return gateAsk({ t: '같은 블록 하나 더', at: s.name + ' 하나 더 · ' + (s.n + 1) + '번 칸', note: '넣는 동안 소리가 바뀜', w: '하나 더', go: function () { S.sel = s.n; dpOpen(s); } });
+  function dpOpen(s, yes) {
+    var w = s && dupWhy(s);
+    if (!s || S.busy) return;
+    if (w !== '' && !(yes && w === '?')) return yes ? dgSay('방금', '하나 더: ' + w + ' · 보낸 것 없음') : undefined;
+    if (!MV.on) return gateAsk({ t: '같은 블록 하나 더', at: s.name + ' 하나 더 · ' + (s.n + 1) + '번 칸', note: '넣는 동안 소리가 바뀜', w: '하나 더', go: function () {
+      if (!sameBlk(S.slots[s.n - 1], s)) return dgSay('방금', s.n + '번 칸이 바뀌어 있음 · 보낸 것 없음');
+      S.sel = s.n;
+      dpOpen(S.slots[s.n - 1], true);
+    } });
     DP.s = s;
     DP.pick = dpFirst();
     // a block read on the way is not drawn over it (as menu); S.sel stays: the grid keeps the row, 닫기 shuts
@@ -7541,16 +7567,15 @@
     return l;
   }
   // the chip: 편집 from the top (menu; no request of its own), the focus on the heading of the box
-  ACT.todo = function () {
-    var h;
-    menu();
-    h = el.ebox && el.ebox.querySelector('#frr-todo h3');
+  ACT.todo = function () { menu(); todoSee(); };
+  function todoSee() {
+    var h = el.ebox && el.ebox.querySelector('#frr-todo h3');
     if (h) { h.tabIndex = -1; fGo(h); }
-  };
+  }
   ACT.todosc = function (t) { openScene(+t.getAttribute('data-v')); };
   VIEW.editTools = function () {
     return '<div class="sec" id="frr-mv">' +
-      '<div class="row swr"><div class="rl"><b>블록 옮기기 · 사이에 넣기 · 하나 더</b> <i class="try">시험 기능</i><span class="gl">블록 화면의 자리 · 블록 넣기의 자리 고르기</span></div>' +
+      '<div class="row swr"><div class="rl"><b>블록 옮기기 · 사이에 넣기 · 하나 더</b> <i class="try">시험 기능</i><span class="gl">블록 화면의 자리 · 사이에 넣기</span></div>' +
       '<button type="button" class="tg' + (MV.on ? ' on' : '') + '" data-a="mvsw" aria-pressed="' + MV.on + '" aria-label="시험 기능: 블록 옮기기·사이에 넣기·하나 더">' + (MV.on ? '켜짐' : '꺼짐') + '</button></div>' +
       '<p class="hint">기기에서 확인 전 · 블록을 빼고 다시 넣는 동작 · 값과 Scene 배정을 다시 써서 확인 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 이 페이지를 다시 열면 꺼짐</p></div>';
   };
@@ -7858,13 +7883,15 @@
     if (S.busy || !o.l.length || !canWrite() || !sameRig(S.rigs, o.rk) || (way && (!p || p.ord !== o))) return false;
     m = { name: name, rk: o.rk, blks: kept.slice(), ops: [], step: '읽기', sent: false, undo: !!p, job: '블록 옮기기', ord: o, back: way === 'back', after: after, fell: fell, stopW: '블록 옮기기 멈춤', notW: '블록 옮기지 않음',
       ing: way === 'back' ? '처음대로 옮기는 중' : way ? '이어서 옮기는 중' : '블록 옮기는 중', sumW: way === 'back' ? '처음대로 옮김: ' : way ? '이어서 옮김: ' : o.w || '' };
+    function gone(x) { return sayErr(x.name + ' 빠져 있음 · 기기에서 Rig 다시 불러오기'); }
     mvGo(m, function () {
       var l = [], add = [], v = 0;
       o.l.forEach(function (x) {
         var i, n, b;
         for (i = 0; i < kept.length; i++) if (kept[i].type === x.type) return;
         n = typeAt(x.type, S.slots);
-        if (!n || (n !== x.from && n !== x.to)) throw mvErr('slot');
+        if (!n) throw gone(x);
+        if (n !== x.from && n !== x.to) throw mvErr('slot');
         if (n === (way === 'back' ? x.from : x.to)) return;
         b = mvBlk(S.slots[n - 1], x.to);
         b.from = x.from;
@@ -7880,6 +7907,8 @@
         var sl = f.sl, c = scenesOf(f.fs, sl), ns = [], to = [], i, b, n, w, st;
         mvPin(m);
         if (!way && !ordSame(sl, o.sl)) throw sayErr('기기 순서 바뀜 · 새 순서 취소');
+        // a block of the order the run did not keep has to stand somewhere: there is nothing to put it back from
+        o.l.forEach(function (x) { if (!kept.some(function (b) { return b.type === x.type; }) && !typeAt(x.type, sl)) throw gone(x); });
         for (i = 0; i < kept.length; i++) {
           b = kept[i];
           if ((n = slotOf(b, sl)) < 0) throw sayErr(b.type + ':' + WHO);
@@ -7920,10 +7949,14 @@
   // the two ways of a stopped order in '확인할 것' (pendHtml)
   function ordWays() {
     var d = ' data-can="edit"' + (S.busy || !canDo('edit') ? ' disabled' : '') + '>';
-    return '<div class="duo"><button type="button" class="ghost wide" data-a="ordback"' + d + '처음대로</button><button type="button" class="wide" data-a="ordrest"' + d + '이어서</button></div>' +
+    return '<div class="duo"><button type="button" class="ghost wide" data-a="ordback"' + d + '처음대로</button><button type="button" class="pri wide" data-a="ordrest"' + d + '이어서</button></div>' +
       '<p class="hint">이어서: 새 순서까지 · 처음대로: 옮기기 전 순서</p>';
   }
-  function ordWay(way) { if (MV.pend && MV.pend.ord) ordGo(MV.pend.ord, way); }
+  function ordWay(way) {
+    var o = MV.pend && MV.pend.ord;
+    // the end draws the rows once more: the Scene to call again is strong again once nothing is left (agBtn)
+    if (o) ordGo(o, way, function () { drawGrid(); if (!root.activeElement) dgFocus(o.l[0][way === 'back' ? 'from' : 'to']); }, function () { drawGrid(); });
+  }
   ACT.ordrest = function () { ordWay('rest'); };
   ACT.ordback = function () { ordWay('back'); };
   // ---- the hand on it. A drag starts on the grip of a row alone (.hd, touch-action none; the rest of the row scrolls the list)
@@ -8014,8 +8047,11 @@
   }
   // read back as sent: the way back is on offer. Not as sent: '확인할 것' has it
   function dgAfter(c) {
-    var o = { rk: DG.rk, sl: S.slots.slice(), l: DG.plan.l.map(function (x) { return { type: x.type, name: x.name, from: x.to, to: x.from }; }) }, key = DG.hold && root.activeElement === null, n = dgTo(DG.hand);
-    if (!c.ok || DG.undo) return dgOff();
+    var o = { rk: DG.rk, sl: S.slots.slice(), l: DG.plan.l.map(function (x) { return { type: x.type, name: x.name, from: x.to, to: x.from }; }) }, key = (DG.hold || DG.undo) && root.activeElement === null, n = dgTo(DG.hand);
+    if (!c.ok || DG.undo) {
+      dgOff();
+      return key ? dgFocus(n) : undefined;
+    }
     DG.want = DG.plan = DG.base = DG.fs = null;
     DG.hold = DG.auto = DG.cut = false;
     DG.back = o;
@@ -8282,11 +8318,14 @@
     if (b && !b.disabled) fGo(b);
   };
   ACT.ordno = function () {
+    var n;
     // the run started under the finger
     if (DG.st === 'run') { DG.cut = true; return ACT.halt(); }
     if (!dgOn()) return;
+    n = DG.hand;
     dgOff();
     dgSay('방금', '새 순서 취소 · 보낸 것 없음');
+    dgFocus(n);
   };
   ACT.ordgo = function () {
     if (DG.st !== 'btn') return;
@@ -8304,18 +8343,20 @@
     DG.plan = { l: o.l, sec: 0 };
     DG.want = ordOf(o.sl).sort(function (a, b) { return dgTo(a) - dgTo(b); });
     DG.undo = true;
+    DG.hand = o.l[0].from;
     dgRun();
   };
   // the question before the first run of the page, at the drop or at 옮기기: closed, the order stands and waits for a press
   function dgGate() {
     var l = DG.plan.l;
-    gateAsk({ t: '블록 옮기기', at: dgWord(l[0]) + ' · 블록 ' + l.length + '개 자리 바뀜', sec: DG.plan.sec, note: dgNoise(l), w: '옮기기', go: dgRun, off: dgPress });
+    gateAsk({ t: '블록 옮기기', at: dgWord(l[0]) + ' · 블록 ' + l.length + '개 자리 바뀜', sec: DG.plan.sec, note: dgNoise(l), w: '옮기기', go: dgRun, off: function () { dgPress(); fGo(el.dk.querySelector('[data-a="ordgo"]')); } });
   }
   // o: { t the title, at the line under it, sec and note over the button, w its word, go what it does, off what 닫기 does }. The yes turns
-  // MV.on on for this page, never stored
+  // MV.on on for this page, never stored. rk: the Rig it was asked on; another one read under it ends it
   var GATE = null;
   function gateAsk(o) {
     GATE = o;
+    o.rk = rigKey(S.rigs);
     S.sel = S.view = 0;
     S.cur = S.chk = null;
     S.seq++;
@@ -8343,7 +8384,15 @@
       return r;
     };
   })(shut);
-  redraw = (function (f) { return function () { if (S.sheet !== 'gate') return f(); if (!canDo('edit')) shut(); }; })(redraw);
+  redraw = (function (f) {
+    return function () {
+      if (S.sheet !== 'gate') return f();
+      if (GATE && sameRig(S.rigs, GATE.rk)) return canDo('edit') ? undefined : shut();
+      GATE = null;
+      shut();
+      dgSay('방금', '기기의 Rig가 바뀜 · 보낸 것 없음');
+    };
+  })(redraw);
   // the dock: the order that waits, the way back after it. The run's first moments keep the bar of the clock, so that a finger
   // on 취소 meets 취소 (it stops the run)
   VIEW.dock = function () {
@@ -8600,21 +8649,33 @@
       }, function () {
         ok = !!S.slots[x.n - 1].empty && same();
         if (!ok) why = '기기가 블록을 빼지 않음';
-      }).then(function () { return held && same() ? load() : S.lp; }).then(function () {
+      }).then(function () {
+        if (ok || !same()) return S.lp;
+        // no answer, or the slot not empty yet: it is read once the write has had its 1.5 s
+        return held ? load() : wait(SETTLE_MS).then(function () { return same() ? load() : S.lp; });
+      }).then(function (rd) {
+        if (!ok && !held && same()) {
+          if (rd !== true) return end(i + 1, x);
+          ok = !!S.slots[x.n - 1].empty;
+          why = ok ? '' : why || '기기 응답 없음';
+        }
         if (!ok) return end(i);
         done.push(x);
         delete SL.b[x.n];
         next(i + 1);
       });
     }
-    function end(i) {
+    // un: the block whose slot could not be read after its write
+    function end(i, un) {
       var left = l.slice(i), h = S.halt;
       S.job = '';
       SL.b = {};
       slFree();
       if (S.off !== off0) return;
-      if (!left.length) return say(words.replace('빼기', '뺌') + ': ' + names(done));
-      say((done.length ? names(done) + ' 뺌 · ' : '') + names(left) + ' 남음 · ' + (!sameRig(S.rigs, k0) ? 'Rig 바뀜' : why || (h ? '멈춤 누름' : S.stale ? '기기를 못 읽음' : '빼기 멈춤')));
+      if (!left.length && !un) return say(words.replace('빼기', '뺌') + ': ' + names(done));
+      // first what may have gone into the Rig that is open now
+      say((sameRig(S.rigs, k0) ? '' : mvInto()) + (done.length ? names(done) + ' 뺌 · ' : '') + (un ? un.name + ' 확인 못 함 · 다시 읽기' : '') + (left.length ? (un ? ' · ' : '') + names(left) + ' 남음' : '') +
+        (un ? '' : ' · ' + (!sameRig(S.rigs, k0) ? 'Rig 바뀜' : why || (h ? '멈춤 누름' : S.stale ? '기기를 못 읽음' : '빼기 멈춤'))));
     }
     next(0);
   };
@@ -8680,7 +8741,7 @@
     '.bh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 0;position:sticky;top:0;z-index:2;background:var(--sheet)}.bh h2{flex:1 1 7em;min-width:0;display:flex;flex-direction:column;font-size:var(--f5);line-height:1.2;font-weight:700;overflow-wrap:break-word}' +
     '.bh h2 small{order:1;margin-top:2px;font-size:var(--f2);font-weight:400;color:var(--label)}.bh>[data-a=shut]{margin-left:auto;background:none;box-shadow:none;padding:0;text-align:right;font-size:var(--f3);font-weight:400;color:var(--sub)}.bh>.bk{display:flex;align-items:center;gap:6px;font-size:var(--f3)}' +
     '.dock{flex:none;position:relative;z-index:6;padding:0 var(--pad) env(safe-area-inset-bottom);background:var(--bg);border-top:1px solid var(--line)}' +
-    '.last{padding:7px 0 5px;font-size:var(--f2);line-height:1.35;color:var(--label);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}.last b{margin-right:6px;color:var(--sub)}' +
+    '.last{margin:0 0 5px;padding:7px 0 0;font-size:var(--f2);line-height:1.35;color:var(--label);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}.last b{margin-right:6px;color:var(--sub)}' +
     '.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));min-height:56px}.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:56px;padding:0 2px;border-radius:12px;background:none;font-size:var(--f1);font-weight:600;color:var(--label)}.tabs button[aria-selected=true]{font-weight:700;color:var(--text)}.dock.has>.tabs{display:none}' +
     // sections, rows, hints, inputs
     '.sec{margin-top:20px}h3{margin:0 0 8px;font-size:var(--f2);font-weight:600;color:var(--sub)}h3 span{font-weight:400;color:var(--label);margin-left:6px}h3 .try{margin-left:6px}.hint{margin-top:8px;font-size:var(--f2);line-height:1.4;color:var(--label)}.mu{margin:8px 0;font-size:var(--f3);line-height:1.45;color:var(--sub)}' +
@@ -8692,7 +8753,7 @@
     '.seg{display:flex;padding:2px;border-radius:12px;background:var(--bg)}.seg button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;border-radius:10px;background:none;color:var(--sub);font-size:var(--f2);white-space:nowrap}.seg button:active:not(:disabled){background:var(--raise)}.seg button[aria-pressed=true]{background:var(--up);color:var(--text)}.row .seg{margin-top:6px}' +
     '.srow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 0;min-height:58px}.srow .rl{flex:1 1 calc(104px*var(--z));min-width:0;display:flex;flex-wrap:wrap;align-items:center;line-height:1.25}.srow .rl b{min-width:0;overflow-wrap:anywhere}.srow .gl{flex-basis:100%}.srow .seg{flex:1 0 calc(180px*var(--z));max-width:calc(204px*var(--z));margin:0}.srow .c.two{flex:none}' +
     '.srow em,.tag{display:inline-block;font-size:var(--f1);font-weight:700;line-height:1.5;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
-    '.slots{display:flex;flex-wrap:wrap;gap:8px}.slots button{min-width:56px;font-size:var(--f3);background:none;box-shadow:inset 0 0 0 1.5px var(--up)}.slots button[aria-pressed=true]{background:var(--up);box-shadow:none}.bsx{margin-top:12px}.bsx button{flex:1 1 auto;width:auto;margin:0;padding:0 10px;min-height:48px;font-size:var(--f3);border-radius:12px;white-space:nowrap}.bsx .wide{background:var(--text);color:var(--bg);box-shadow:none}.bsx:empty{display:none}' +
+    '.slots{display:flex;flex-wrap:wrap;gap:8px}.slots button{min-width:56px;font-size:var(--f3);background:none;box-shadow:inset 0 0 0 1.5px var(--up)}.slots button[aria-pressed=true]{background:var(--up);box-shadow:none}.bsx{margin-top:12px}.bsx button{flex:1 1 auto;width:auto;margin:0;padding:0 10px;min-height:48px;font-size:var(--f3);border-radius:12px;white-space:nowrap}.bsx .wide:not(.ghost){background:var(--text);color:var(--bg);box-shadow:none}.bsx:empty{display:none}' +
     '.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.row3 button{padding:0 4px;font-size:var(--f3)}.row3 .dg{grid-column:3}.row3>[data-dup]{order:1;grid-column:1/-1}' +
     // 편집: the Scene now, the head row, a row per block down the cable
     'section.now{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;min-height:60px;padding:4px 0}.nn{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}.nn em,.plnow em{flex:none;font-size:var(--f1);font-weight:700;line-height:1.5;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
@@ -8718,7 +8779,7 @@
     '.r.gap{min-height:44px}.cve{min-height:44px;background:none;color:var(--label);font-size:var(--f2);font-weight:600;padding:0}.r.gap .cve{position:relative;padding-left:calc(var(--pl) + 12px);text-align:left;font-weight:400}.r.gap .cve::before{content:"";position:absolute;top:50%;left:calc(var(--pl)/2 - 5px);width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--label)}' +
     '.r.emp{min-height:52px}.r.emp .cvx{position:relative;display:flex;align-items:center;gap:12px;min-width:0;padding:0;background:none;text-align:left}.r.emp button.cvx:active b{opacity:.6}.cvf{grid-column:2/-1;display:flex;flex-wrap:wrap;align-content:center}.cvf .cve{flex:0 0 var(--cw);width:var(--cw)}.k0 .cvf,.k1 .cvf,.k2 .cvf{grid-column:1/-1;padding-left:calc(var(--pl) + 12px)}' +
     '.cvp{margin:4px 0;padding:8px 0;font-size:var(--f2);color:var(--text)}.cvg{position:relative;display:block;width:100%;padding:0 0 0 calc(var(--pl) + 12px);background:none;color:var(--sub);font-size:var(--f2);text-align:left}' +
-    '.agb{position:sticky;bottom:-1px;z-index:3;padding:8px 0 9px;background:var(--bg)}.agb .wide{margin:0;min-height:48px;font-size:var(--f3);background:var(--text);color:var(--bg)}#frr-etools{padding-bottom:20px}' +
+    '.agb{position:sticky;bottom:-1px;z-index:3;padding:8px 0 9px;background:var(--bg)}.agb .wide{margin:0;min-height:48px;font-size:var(--f3)}.agb .wide:not(.ghost){background:var(--text);color:var(--bg)}#frr-etools{padding-bottom:20px}' +
     // the right end of a row: the grip or the lock (.no) of the drag, the tick of 고르기 (.tk); a row lifted, moved, picked
     '.hd{padding:0;display:flex;align-items:center;justify-content:center;background:none;color:var(--sub);touch-action:none}.hd:active:not(:disabled){background:none;color:var(--text)}.hd.no{color:var(--label)}.tk{touch-action:auto}.tk::before{content:"";width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--label)}' +
     '.tk[aria-pressed=true]::before{box-shadow:none;background:var(--text) url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 22 22\' fill=\'none\' stroke=\'%230b0b0d\' stroke-width=\'2.2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'M6.5 11.3l3 3 6-6.4\'/%3E%3C/svg%3E")}' +
@@ -8775,7 +8836,7 @@
     '@media (max-height:700px) and (orientation:portrait){#frr{--f7:84px}.plh{padding:0 0 16px}.sec{margin-top:12px}.srow{min-height:50px;padding:2px 0}.sheet .hint{margin-top:4px}.sheet .wide{margin-top:4px}}@media (max-height:600px) and (orientation:portrait){#frr{--f7:64px}.plh{padding:0 0 12px}.plm{margin-top:6px}.strip{margin-top:12px}.pdl{margin:10px 0}}' +
     // held sideways: a rail of tabs, the bar, the panes, 방금 at the foot; 편집 as columns, 연주 in two halves
     '@media (orientation:landscape) and (max-height:500px){#frr{display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;--f7:64px}.bar{grid-column:2;grid-row:1;min-height:44px}.nt{grid-column:2;grid-row:2}.mid{grid-column:2;grid-row:4;min-width:0}.dock{display:contents}#frr-dk{grid-column:2;grid-row:3;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 var(--pad);background:var(--surf);border:0}' +
-    '.last{grid-column:2;grid-row:5;margin:0;padding:5px var(--pad) calc(5px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}.tabs,.dock.has>.tabs{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;border-right:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}.tabs button{flex:1}' +
+    '.last{grid-column:2;grid-row:5;margin:0 0 calc(5px + env(safe-area-inset-bottom));padding:5px var(--pad) 0;border-top:1px solid var(--line)}.tabs,.dock.has>.tabs{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;border-right:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}.tabs button{flex:1}' +
     '#frr-dk .dkh{flex:1;min-width:0;display:flex;align-items:baseline;gap:12px;margin:0;white-space:nowrap;overflow:hidden}#frr-dk .dkh small{overflow:hidden;text-overflow:ellipsis}#frr-dk .duo,#frr-dk .seg.tray{flex:none;display:flex;margin:0}#frr-dk .seg.tray{gap:4px}#frr-dk .seg.tray button{flex:none;padding:0 10px}#frr-dk .duo.pk button{padding:0 14px;min-width:0}#frr-dk button{min-height:44px;font-size:var(--f3)}#frr-dk .dkp{display:none}#frr-dk .run{flex:1;min-width:0;display:flex;align-items:center;gap:12px}#frr-dk .run h3{margin:0;white-space:nowrap}#frr-dk .run .pg{flex:1;margin:0}#frr-dk .run .ln:not(.g),#frr-dk .run .hint{display:none}' +
     '.sheet{max-height:calc(100% - 12px)}section.now{min-height:44px;padding:0}.nn{flex-wrap:nowrap}.nn>b{font-size:var(--f4);white-space:nowrap}.nd{flex-basis:auto;white-space:nowrap}.now [data-gs] button{min-height:44px}.now [data-gs]+.gp{left:50%}' +
     '#frr-t-edit:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr)}#frr-t-edit>*{grid-column:1/-1;min-width:0}#frr-t-edit>#frr-grid,#frr-ch{display:contents}#frr-sc{grid-column:1;position:static;z-index:auto;display:grid;grid-template-columns:auto;grid-template-rows:80px repeat(var(--n),44px) 44px;align-content:start;min-width:84px;padding-right:6px}#frr-sc.none{grid-column:1/-1;display:block}' +

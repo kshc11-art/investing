@@ -15969,7 +15969,7 @@ def w45_dup(browser, kw):
        "W45 dup a) the button 같은 블록 하나 더 in the block sheet of slot 8, the switch off (%r) and on (%r), nothing written" % (d0, d1))
     ok(box and box[0] >= 0 and box[1] <= 320 and box[2] >= 44 and all(box[3:]),
        "W45 dup a) 320: the button 44 px high in the 자리 row, nothing cut, nothing sideways (%r)" % box)
-    ok(d2 == [["P", "하나 더: 뒤 칸(8번)이 비어 있어야 함 · 블록 넣기의 자리 고르기에서 자리만 비우기"]],
+    ok(d2 == [["P", "하나 더: 뒤 칸(8번)이 비어 있어야 함 · 사이에 넣기에서 자리만 비우기"]],
        "W45 dup a) slot 7 (its right neighbour a block): the reason points to 자리만 비우기 (%r)" % d2)
     rclose(page)
     ok(not errs, "W45 dup a) page errors: %s" % errs[:3])
@@ -32204,17 +32204,18 @@ def main_jobs(jobs):
     sys.exit(1 if fails or not n else 0)
 
 
-DG_HOOK = """window.__dg = { S: S, MV: MV, CV: CV, DG: DG, SL: SL, load: function () { return load(); }, draw: function () { drawGrid(); }, ordSlots: ordSlots, ordSteps: ordSteps, ordPlan: ordPlan, ordTime: ordTime, rigKey: rigKey,
+DG_HOOK = """window.__dg = { S: S, MV: MV, CV: CV, DG: DG, SL: SL, load: function () { return load(); }, due: function () { dgDue(); }, wait: function (ms) { DG_WAIT_MS = ms; }, draw: function () { drawGrid(); }, ordSlots: ordSlots, ordSteps: ordSteps, ordPlan: ordPlan, ordTime: ordTime, rigKey: rigKey,
   of: function () { return S.slots.filter(function (s) { return !s.empty; }).map(function (s) { return s.n; }); },
   plan: function (want, hand) { return ordPlan(S.slots, want, hand); },
   go: function (want, hand) { var p = ordPlan(S.slots, want, hand); return p.why || ordGo({ rk: rigKey(S.rigs), sl: S.slots.slice(), l: p.l }); } };
 """
 
 
-def dg_open(browser, kw, st, settle=None, view=None, net=None, wait=None):
+def dg_open(browser, kw, st, settle=None, view=None, net=None, wait=None, run=None):
     """the remote on the mock st with window.__dg (the section [DG]'s planner and run by name: the planner is checked by
     itself, the run on orders no hand could make in the time of a group). settle: the quiet time of the engine in ms in place
-    of 1500, where the group is not about time. wait: the clock of a drop in ms in place of 1500. Returns (ctx, page, errs) on 편집, the questions answered with yes."""
+    of 1500, where the group is not about time. wait: the clock of a drop in ms in place of 1500 (__dg.wait(ms) sets it later,
+    __dg.due() is its timer). run: the ms before the panel of a run in place of 700. Returns (ctx, page, errs) on 편집, the questions answered with yes."""
     src = open(REMOTE_FILE, encoding="utf-8").read()
     end = "  // ---- [SL] end"
     if src.count(end) != 1 or src.count("SETTLE_MS = 1500") != 1:
@@ -32226,6 +32227,10 @@ def dg_open(browser, kw, st, settle=None, view=None, net=None, wait=None):
         if src.count("DG_WAIT_MS = 1500") != 1:
             raise RuntimeError("w53: DG_WAIT_MS = 1500 not found once")
         src = src.replace("DG_WAIT_MS = 1500", "DG_WAIT_MS = %d" % wait)
+    if run:
+        if src.count("RUN_MS = 700") != 1:
+            raise RuntimeError("w53: RUN_MS = 700 not found once")
+        src = src.replace("RUN_MS = 700", "RUN_MS = %d" % run)
     ctx = browser.new_context(**kw)
     mock_dev(ctx, st)
     page = ctx.new_page()
@@ -32277,7 +32282,18 @@ def dg_line(page):
 
 def dg_done(page, st):
     """a run is over: nothing on the way, its line is said"""
-    return rem_until(page, lambda: page.evaluate("() => !__dg.S.busy && !__dg.S.job && !__dg.S.fly") and re.search(r" · \d\d:\d\d$", dg_line(page)), 700)
+    return rem_until(page, lambda: page.evaluate("() => !__dg.S.busy && !__dg.S.job && !__dg.S.fly && __dg.DG.st !== 'run'") and re.search(r" · \d\d:\d\d$", dg_line(page)), 700)
+
+
+def dg_at(page):
+    """what has the focus in the panel: its data-a and data-v, its text for a heading, None for nothing"""
+    return page.evaluate("() => { const e = document.getElementById('__flexrig_remote').shadowRoot.activeElement; return e && [e.getAttribute('data-a') || e.tagName, e.getAttribute('data-v') || (e.getAttribute('data-a') ? '' : e.textContent)]; }")
+
+
+def dg_key(page, sel, key="Enter"):
+    """a key on the element sel, as a keyboard or a switch does it"""
+    page.evaluate("(s) => { document.getElementById('__flexrig_remote').shadowRoot.querySelector(s).focus(); }", sel)
+    page.keyboard.press(key)
 
 
 def w53_order(browser, kw):
@@ -32490,6 +32506,60 @@ def w53_stop(browser, kw):
             bad.append((i, way, dg_line(page)[:220], now[:9], [x for x in t0 if t0[x] != t.get(x)], w53_rules(evs())[:2]))
     ok(not bad and some >= {"out", "back"}, "W53 stopped at each of %d writes, then 이어서 or 처음대로: the order asked or the first one, all as sent (%d bad: %r; %r)" % (n, len(bad), bad[:3], some))
     ok(not errs, "W53 stop: no page errors (%r)" % errs[:3])
+    ctx.close()
+
+    # an emptying write whose answer is lost, or 닫기 right after it, on a unit that takes 250 ms to do it: the stop reads the
+    # chain once that is over and names the block; nothing is gone without a word
+    LOSE = """(n) => { const f = window.fetch; let k = 0; window.fetch = (u, q) => { const p = f(u, q); if (!q || q.method !== 'PUT' || ++k !== n) return p; window.fetch = f;
+      if (window.__shut) { window.__flexrigRemote.hide(); return p; } return p.then(() => { throw new TypeError('lost'); }); }; }"""
+    st = dg_unit(chain)
+    ctx, page, e2 = dg_open(browser, kw, st, settle=1500)
+    errs += e2
+    dg = lambda js: page.evaluate("() => { const D = __dg.DG, S = __dg.S, MV = __dg.MV, R = document.getElementById('__flexrig_remote').shadowRoot; return %s; }" % js)
+    t0, first = dg_truth(st)
+    for how, n, name in (("lost", 1, "BBD Delay"), ("lost", 3, "Palace OD"), ("closed", 1, "BBD Delay")):
+        st["lag"] = {"chain": 250}
+        page.evaluate("(s) => { window.__shut = s; __f.l = []; }", how == "closed")
+        page.evaluate(LOSE, n)
+        page.evaluate("(a) => __dg.go(a, 2)", want)
+        if how == "closed":
+            rem_until(page, lambda: dg("!S.busy && !S.job"), 200)
+            page.wait_for_timeout(300)
+            page.evaluate("() => window.__flexrigRemote.show()")
+            rem_quiet(page, st, 200)
+        else:
+            dg_done(page, st)
+        b, now = box(), dg_truth(st)[1]
+        ok(name not in now and "빠진 블록: " + name in b and dg("!!MV.pend") and (how == "closed" or "빠진 블록: " + name in dg_line(page)),
+           "W53 the emptying write %d %s: the block that went out after it is named (%r, %r)" % (n, how, dg_line(page)[:140], b[:120]))
+        if not dg("!!MV.pend"):
+            break
+        page.locator("#frr-ebox [data-a='ordback']").dispatch_event("click")
+        rem_until(page, lambda: dg("S.busy"), 40)
+        dg_done(page, st)
+        ok(dg_truth(st) == (t0, first), "W53 %s %d: 처음대로 gives everything back (%r)" % (how, n, dg_line(page)[:90]))
+    # a block of the order that the run never touched is gone meanwhile: neither way out starts, and it is named
+    page.evaluate("() => { __f.halt = 1; }")
+    page.evaluate("(a) => __dg.go(a, 2)", want)
+    dg_done(page, st)
+    st["lag"] = {}
+    st["chain"][2] = 0
+    page.locator("#frr .acts [data-a='reload']").click()
+    rem_quiet(page, st, 200)
+    for way in ("rest", "back"):
+        n = len(dev_writes(st))
+        page.evaluate("() => { document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-last').textContent = ''; }")
+        page.locator("#frr-ebox [data-a='ord%s']" % way).dispatch_event("click")
+        dg_done(page, st)
+        ok(len(dev_writes(st)) == n and "Amp 빠져 있음" in dg_line(page) and dg("!!MV.pend"), "W53 %s: a block of the order that is gone is named, nothing is written (%r)" % (way, dg_line(page)[:120]))
+
+    # 9 이어서 is the one strong button of the screen; the Scene to call again is quiet as long as it stands
+    white = lambda: dg("[...R.querySelectorAll('#frr button')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden' && getComputedStyle(b).backgroundColor === 'rgb(243, 243, 245)').map(b => b.textContent)")
+    page.evaluate("() => { __dg.S.fs.Scene3_0_Mode = 2; __dg.draw(); }")
+    ok(dg("!!R.querySelector('.agb [data-a=again]')") and white() == ["이어서"], "W53 after a stopped order 이어서 is the one strong button (%r)" % white())
+    page.evaluate("() => { __dg.MV.pend = null; __dg.draw(); }")
+    ok("다시 부르기" in " ".join(white()), "W53 without it the Scene to call again is strong as before (%r)" % white())
+    ok(not errs, "W53 stop: no page errors at all (%r)" % errs[:3])
     ctx.close()
 
 
@@ -32763,14 +32833,52 @@ def w54_demo(browser, kw):
         x.down()
 
 
+# the finger of an engine without CDP: what a touch gives the page, as PointerEvents (and a click for a tap). __finger(kind, pts):
+# every point down keeps the element it went down on, as a touch does
+DG_FINGER = """() => { if (window.__finger) return; const T = {}; let next = 100;
+  const R = () => document.getElementById('__flexrig_remote').shadowRoot;
+  const ev = (k, t, x, y) => (t.e.isConnected ? t.e : document.documentElement).dispatchEvent(new PointerEvent(k, { bubbles: true, composed: true, cancelable: true, pointerId: t.id, pointerType: 'touch', isPrimary: t.first, clientX: x, clientY: y,
+    button: k === 'pointermove' ? -1 : 0, buttons: k === 'pointerup' || k === 'pointercancel' ? 0 : 1 }));
+  window.__finger = (kind, pts) => {
+    if (kind === 'touchStart') pts.forEach((p, i) => { if (T[i]) return; const e = R().elementFromPoint(p[0], p[1]) || document.documentElement;
+      T[i] = { id: ++next, e: e, first: !Object.keys(T).length, x: p[0], y: p[1], lx: p[0], ly: p[1], far: false }; ev('pointerdown', T[i], p[0], p[1]); });
+    else if (kind === 'touchMove') pts.forEach((p, i) => { const t = T[i]; if (!t) return; t.lx = p[0]; t.ly = p[1]; t.far = t.far || Math.hypot(p[0] - t.x, p[1] - t.y) > 10; ev('pointermove', t, p[0], p[1]); });
+    else Object.keys(T).forEach((i) => { const t = T[i]; delete T[i]; ev(kind === 'touchCancel' ? 'pointercancel' : 'pointerup', t, t.lx, t.ly);
+      if (kind === 'touchEnd' && t.first && !t.far && t.e.isConnected) t.e.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, cancelable: true, clientX: t.lx, clientY: t.ly })); });
+  }; }"""
+
+
+def dg_cdp(page):
+    """a CDP session where the engine has one (Chromium), else None. FLEXRIG_FINGER=page: None there too, which runs the way
+    of the other engines in Chromium"""
+    if os.environ.get("FLEXRIG_FINGER") == "page":
+        return None
+    try:
+        return page.context.new_cdp_session(page)
+    except Exception:
+        return None
+
+
 class Finger:
-    """real touches in Chromium: Input.dispatchTouchEvent, so the browser itself decides what scrolls, taps or drags"""
+    """touches on the page: in Chromium real ones (Input.dispatchTouchEvent, so the browser itself decides what scrolls, taps or
+    drags), in WebKit the PointerEvents a touch gives (DG_FINGER). The same assertions run in both; .real where one is about
+    what the browser itself does with a touch"""
 
     def __init__(self, page):
-        self.page, self.cdp = page, page.context.new_cdp_session(page)
+        self.page, self.cdp = page, dg_cdp(page)
+        self.real = self.cdp is not None
+        if not self.real:
+            page.evaluate(DG_FINGER)
 
     def send(self, kind, *pts):
-        self.cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i} for i, (x, y) in enumerate(pts)]})
+        if self.real:
+            self.cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i} for i, (x, y) in enumerate(pts)]})
+        else:
+            self.page.evaluate("(a) => window.__finger(a[0], a[1])", [kind, [list(p) for p in pts]])
+
+    def tap(self, loc, force=False):
+        """a finger's tap on the locator: the engine's own in Chromium; elsewhere the click a tap ends in"""
+        loc.tap(force=force) if self.real else loc.click(force=force)
 
     def grip(self, n):
         self.page.locator("#frr-cv .hd[data-v='%d']" % n).scroll_into_view_if_needed()
@@ -32824,7 +32932,7 @@ def w53_drag(browser, kw):
     ok(dg("!!R.querySelector('.r.lift')") is False, "W53 6 px on the grip is no drag yet")
     f.lift()
     ok(rem_until(page, lambda: dg("R.querySelectorAll('.ordstep button').length") == 2) and page.locator("#frr .ordstep").inner_text().split() == ["위로", "아래로"], "W53 a tap on the grip opens 위로 · 아래로 under the row (%r)" % dg("R.querySelectorAll('.ordstep button').length"))
-    page.locator("#frr-cv .hd[data-v='5']").tap()
+    f.tap(page.locator("#frr-cv .hd[data-v='5']"))
     rem_until(page, lambda: dg("D.step") == 0)
     top = dg("R.querySelector('.scr').scrollTop")
     f.drag(3, 6, up=False)
@@ -32841,7 +32949,7 @@ def w53_drag(browser, kw):
     for sel in ("[data-slot='4']", "[data-cell='1:4']", "[data-scene='2']", ".now [data-gs]", ".acts [data-a='save']", "[data-a='put']"):
         if page.locator("#frr " + sel).count():
             page.evaluate("() => { document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-last').textContent = ''; }")
-            page.locator("#frr-t-edit " + sel + (" button" if "gs" in sel else "") if "acts" not in sel else "#frr " + sel).first.tap(force=True)
+            f.tap(page.locator("#frr-t-edit " + sel + (" button" if "gs" in sel else "") if "acts" not in sel else "#frr " + sel).first, force=True)
             rem_until(page, lambda: dg_line(page), 20)
             said.append(dg_line(page))
     ok(len(said) >= 5 and all("새 순서 먼저" in s for s in said) and len(st["log"]) == n and dg("[S.sheet, D.st]") == ["", "wait"], "W53 a row, a cell, a Scene, the level, 저장: nothing but '새 순서 먼저' (%r)" % said)
@@ -32855,7 +32963,7 @@ def w53_drag(browser, kw):
     f.drag(2, 5)
     ok(dg_line(page) == "방금 Para EQ: 같은 종류 블록이 둘 · 옮기지 않음" and rows() == first and page.locator("#frr-cv .hd.no").count() == 2, "W53 a block that stands twice has a lock and does not move (%r)" % dg_line(page))
     page.evaluate("() => { document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-last').textContent = ''; }")
-    page.locator("#frr-cv .hd[data-v='11']").tap()
+    f.tap(page.locator("#frr-cv .hd[data-v='11']"))
     rem_until(page, lambda: dg_line(page), 20)
     ok(dg_line(page) == "방금 Para EQ 2: 같은 종류 블록이 둘 · 옮기지 않음", "W53 a tap on the lock says why (%r)" % dg_line(page))
     f.drag(3, 1, up=False)
@@ -32873,21 +32981,21 @@ def w53_drag(browser, kw):
         if how == "cancel":
             f.send("touchCancel")
         elif how == "second":
-            f.cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y - 100, "id": 0}, {"x": 60, "y": 300, "id": 1}]})
+            f.send("touchStart", (x, y - 100), (60, 300))
         elif how == "escape":
             page.keyboard.press("Escape")
         elif how == "draw":
             page.evaluate("() => { __dg.S.fs.UserFootSwitchText1 = 'X'; __dg.S.slots[0].name = 'Gray'; __dg.draw(); __dg.S.slots[0].name = 'Gray Comp'; __dg.S.fs.UserFootSwitchText1 = 'CLEAN'; }")
         else:
             page.evaluate("() => window.dispatchEvent(new Event('blur'))")
-        if dg("!!R.querySelector('.r.lift') || !!D.d"):
+        if not rem_until(page, lambda: not dg("!!R.querySelector('.r.lift') || !!D.d"), 40):
             bad.append(how + " still on")
         if how != "cancel":
             f.lift()
         page.evaluate("() => __dg.draw()")
         if rows() != first or dg("D.st") or dg("[...R.querySelectorAll('#frr-cv .r')].some(e => e.style.transform)"):
             bad.append("%s %r %r" % (how, rows()[:4], dg("D.st")))
-        page.locator("#frr-last").tap()
+        f.tap(page.locator("#frr-last"))
     ok(not bad and len(st["log"]) == n, "W53 a cancel, a second finger, Escape, a draw, a blur end a drag with nothing changed (%r)" % bad)
 
     # 5 the keys: one place, the focus stays, 옮기기 to press and no clock
@@ -32898,9 +33006,9 @@ def w53_drag(browser, kw):
     page.keyboard.press("ArrowDown")
     ok(dg("D.st") == "" and rows() == first, "W53 back by the other arrow")
     page.keyboard.press("Enter")
-    page.locator("#frr .ordstep [data-v='-1']").tap()
+    f.tap(page.locator("#frr .ordstep [data-v='-1']"))
     ok(rem_until(page, lambda: rows()[5:7] == ["Volume", "C2 Chorus"]) and dg("[D.st, R.activeElement && R.activeElement.getAttribute('data-a')]") == ["btn", "ordstep"], "W53 위로 moves one place and keeps the focus (%r)" % dg("[D.st]"))
-    page.locator("#frr-dk [data-a='ordno']").tap()
+    f.tap(page.locator("#frr-dk [data-a='ordno']"))
     rem_until(page, lambda: dg("D.st") == "")
     ok(rows() == first and dg("D.st") == "" and dg_line(page) == "방금 새 순서 취소 · 보낸 것 없음" and len(st["log"]) == n, "W53 취소: the unit's order, nothing sent (%r)" % dg_line(page))
 
@@ -32908,21 +33016,21 @@ def w53_drag(browser, kw):
     page.evaluate("() => { __dg.MV.fig.ms = [2000]; }")
     f.drag(3, 6)
     ok(dg("D.st") == "btn" and re.search(r"약 (9|1\d|2\d)초", dock()), "W53 an order over 8 s waits for 옮기기 (%r)" % dock()[:40])
-    page.locator("#frr-dk [data-a='ordno']").tap()
+    f.tap(page.locator("#frr-dk [data-a='ordno']"))
     rem_until(page, lambda: dg("D.st") == "")
     page.evaluate("() => { __dg.MV.fig.ms = []; }")
     f.drag(3, 6)
     page.evaluate("() => window.dispatchEvent(new Event('blur'))")
     ok(dg("[D.st, D.tm]") == ["btn", 0], "W53 the page left while it waits: 옮기기 to press (%r)" % dg("[D.st, D.tm]"))
-    page.locator("#frr .acts [data-a='reload']").tap()
+    f.tap(page.locator("#frr .acts [data-a='reload']"))
     rem_quiet(page, st, 150)
     ok(dg("D.st") == "btn" and rows() == want, "W53 다시 읽기 keeps the order while the chain is the same (%r)" % dg("D.st"))
     st["chain"][8], st["chain"][9] = st["chain"][9], st["chain"][8]
-    page.locator("#frr .acts [data-a='reload']").tap()
+    f.tap(page.locator("#frr .acts [data-a='reload']"))
     rem_quiet(page, st, 150)
     ok(dg("D.st") == "" and dg_line(page) == "방금 기기 순서 바뀜 · 새 순서 취소 · 보낸 것 없음", "W53 another chain read ends it (%r)" % dg_line(page))
     st["chain"][8], st["chain"][9] = st["chain"][9], st["chain"][8]
-    page.locator("#frr .acts [data-a='reload']").tap()
+    f.tap(page.locator("#frr .acts [data-a='reload']"))
     rem_quiet(page, st, 150)
     page.keyboard.press("Escape")
     f.drag(3, 6)
@@ -32932,7 +33040,7 @@ def w53_drag(browser, kw):
 
     # 7 the clock: the wait, a finger that stops it, the run by itself, 되돌리기
     st = dg_unit()
-    ctx, page, e2 = dg_open(browser, kw, st, settle=300, wait=1200)
+    ctx, page, e2 = dg_open(browser, kw, st, settle=300, wait=60000, run=60000)
     errs += e2
     f = Finger(page)
     page.evaluate("() => { __dg.MV.on = true; }")
@@ -32940,9 +33048,13 @@ def w53_drag(browser, kw):
     page.evaluate("() => { __f.l = []; }")
     f.drag(8, 7)
     b = page.locator("#frr-dk .dkh").bounding_box()
+    # the drop left the clock running for a minute; under the finger there is none; at the lift it starts anew with the 1.2 s set
+    # meanwhile (no step of this waits for a machine to be quick enough)
+    a = dg("D.tm !== 0")
     f.send("touchStart", (b["x"] + 20, b["y"] + 10))
-    page.wait_for_timeout(2600)
-    ok(dg("D.st") == "wait" and not dev_writes(st), "W53 a finger on the bar stops the clock (%r)" % dg("D.st"))
+    page.evaluate("() => { const D = __dg.DG; window.__k = [D.tm, D.down !== null]; __dg.wait(1200); }")
+    page.wait_for_timeout(300)
+    ok(a and page.evaluate("() => __k[1]") and dg("D.st") == "wait" and dg("D.tm") == page.evaluate("() => __k[0]") and not dev_writes(st), "W53 a finger on the bar stops the clock (%r)" % dg("[D.st, D.tm]"))
     page.evaluate("() => { window.__t = performance.now(); }")
     f.send("touchEnd")
     dg_done(page, st)
@@ -32952,7 +33064,7 @@ def w53_drag(browser, kw):
     t1, now = dg_truth(st)
     ok(t1 == t0 and now[6:8] == ["Graphic EQ", "Volume"] and "블록 옮김: Graphic EQ 8→7번 칸, Volume 7→8번 칸" in dg_line(page) and not w53_rules(ev), "W53 moved, everything as sent, by the rules of a run (%r, %r)" % (now[6:8], dg_line(page)[:80]))
     ok(dg("D.st") == "done" and "되돌리기" in dock() and page.locator("#frr-tabs").is_visible(), "W53 되돌리기 is on offer, the tabs stay (%r)" % dock())
-    page.locator("#frr-dk [data-a='ordundo']").tap()
+    f.tap(page.locator("#frr-dk [data-a='ordundo']"))
     rem_until(page, lambda: dg("S.busy"))
     dg_done(page, st)
     t1, now = dg_truth(st)
@@ -32960,30 +33072,31 @@ def w53_drag(browser, kw):
     ok("되돌림: Graphic EQ 7→8번 칸" in dg_line(page), "W53 되돌리기 says so (%r)" % dg_line(page)[:60])
     # 취소 under the finger just as the run starts: it stops the run before a write, the order is gone
     n = len(dev_writes(st))
-    page.evaluate("() => { __f.o.GET = 400; }")
+    page.evaluate("() => { __f.o.GET = 3000; }")
     f.drag(8, 7)
     rem_until(page, lambda: dg("D.st") == "run", 200)
     ok(dock().endswith("취소") and page.locator("#frr-dk [data-a='ordno']").is_enabled(), "W53 취소 stays under the finger when the run starts (%r)" % dock()[-30:])
-    page.locator("#frr-dk [data-a='ordno']").tap()
+    f.tap(page.locator("#frr-dk [data-a='ordno']"))
     page.evaluate("() => { __f.o.GET = 0; }")
     dg_done(page, st)
     ok(rem_until(page, lambda: dg("D.st") == "") and len(dev_writes(st)) == n and dg_truth(st)[1] == was and "멈춤 누름" in dg_line(page), "W53 it stops there: nothing written, no order (%r)" % dg_line(page)[:90])
     # a move not compared as sent since: the order waits, 확인할 것 first
+    page.evaluate("() => { __dg.wait(60000); }")
     f.drag(8, 7)
-    page.evaluate("() => { __dg.MV.diff = { rig: __dg.rigKey(__dg.S.rigs), words: 'x', seen: false, blks: [] }; }")
+    page.evaluate("() => { __dg.MV.diff = { rig: __dg.rigKey(__dg.S.rigs), words: 'x', seen: false, blks: [] }; __dg.DG.due = Date.now(); __dg.due(); }")
     ok(rem_until(page, lambda: dg("D.st") == "btn") and dg_line(page) == "방금 확인할 것 먼저" and len(dev_writes(st)) == n, "W53 확인할 것 stands: the clock starts nothing (%r)" % dg_line(page))
     page.evaluate("() => { __dg.MV.diff = null; }")
-    page.locator("#frr-dk [data-a='ordno']").tap()
+    f.tap(page.locator("#frr-dk [data-a='ordno']"))
     rem_until(page, lambda: dg("D.st") == "")
     # a timer that comes late (a phone that slept)
     f.drag(8, 7)
-    page.evaluate("() => { __dg.DG.due -= 5000; }")
+    page.evaluate("() => { __dg.DG.due = Date.now() - 5000; __dg.due(); }")
     ok(rem_until(page, lambda: dg("D.st") == "btn") and len(dev_writes(st)) == len(p1) * 2, "W53 a late timer starts nothing: 옮기기 to press (%r)" % dg("D.st"))
     # the Rig changed on the unit: the first look refuses, no write
     n = len(dev_writes(st))
     st["rigs"]["loadedName"] = "TST-OTHER"
     st["rigs"]["loadedID"] = 99
-    page.locator("#frr-dk [data-a='ordgo']").tap()
+    f.tap(page.locator("#frr-dk [data-a='ordgo']"))
     dg_done(page, st)
     ok(len(dev_writes(st)) == n and "기기의 Rig가 바뀜" in dg_line(page) and dg("D.st") == "", "W53 another Rig on the unit: nothing is written (%r)" % dg_line(page)[:120])
     # closed while it waits
@@ -32991,10 +33104,11 @@ def w53_drag(browser, kw):
     page.locator("#frr .acts [data-a='reload']").click()
     rem_quiet(page, st, 150)
     f.drag(8, 7)
+    a = dg("[D.st, D.tm !== 0]")
     page.evaluate("() => window.__flexrigRemote.hide()")
     n = len(st["log"])
-    page.wait_for_timeout(2000)
-    ok(len(st["log"]) == n, "W53 리모컨 닫기 while it waits: nothing after it (%d)" % (len(st["log"]) - n))
+    page.wait_for_timeout(300)
+    ok(a == ["wait", True] and dg("[D.st, D.tm]") == ["", 0] and len(st["log"]) == n, "W53 리모컨 닫기 while it waits: no order, no clock, nothing after it (%r, %d)" % (dg("[D.st, D.tm]"), len(st["log"]) - n))
     ctx.close()
 
     # 8 a small phone: the list scrolls under the finger at its edge; a Rig that is read only has no grip
@@ -33006,13 +33120,8 @@ def w53_drag(browser, kw):
     x, y = f.grip(2)
     v = page.locator("#frr .scr").bounding_box()
     f.go((x, y), (x, v["y"] + v["height"] - 12))
-    top = -1
-    for _ in range(100):
-        page.wait_for_timeout(60)
-        now = dg("R.querySelector('.scr').scrollTop")
-        if now == top:
-            break
-        top = now
+    rem_until(page, lambda: dg("D.d.max > 0 && Math.abs(R.querySelector('.scr').scrollTop - D.d.max) < 2"), 400)
+    top = dg("R.querySelector('.scr').scrollTop")
     low = dg("(() => { const r = R.querySelector('.r.lift').getBoundingClientRect(), p = R.querySelector('.scr').getBoundingClientRect(); return [r.top >= p.top - 1, r.bottom <= p.bottom + 1]; })()")
     f.lift()
     ok(top > 20 and low == [True, True] and rows()[-1] == "Palace OD" and dg("D.plan.l.length") == 1, "W53 at 320x568 the list scrolls at its edge, the row stays in the pane (%r, %r, %r)" % (top, low, rows()[-2:]))
@@ -33032,7 +33141,7 @@ def w53_drag(browser, kw):
     f.drag(3, 6)
     hit = dg("(() => { const d = R.getElementById('frr-dk').getBoundingClientRect(); return [...R.querySelectorAll('#frr-cv .c, #frr-cv .hd')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.top < d.bottom - 1 && r.bottom > d.top + 1; }).length; })()")
     ok(rows() == want and dg("D.st") == "wait" and hit == 0, "W53 held sideways the drag goes along the row, the bar covers no cell (%r, %d)" % (rows()[2:6], hit))
-    page.locator("#frr-dk [data-a='ordno']").tap()
+    f.tap(page.locator("#frr-dk [data-a='ordno']"))
     rem_until(page, lambda: dg("D.st") == "")
     page.locator("#frr-cv .hd[data-v='4']").focus()
     page.keyboard.press("ArrowRight")
@@ -33044,7 +33153,7 @@ def w53_drag(browser, kw):
 def w53_gate(browser, kw):
     """the question before the first unproven write of a page (H-43): at the first drop, once, never stored."""
     st = dg_unit()
-    ctx, page, errs = dg_open(browser, kw, st, settle=300, wait=700)
+    ctx, page, errs = dg_open(browser, kw, st, settle=300, wait=60000)
     f = Finger(page)
     dg = lambda js: page.evaluate("() => { const D = __dg.DG, S = __dg.S, MV = __dg.MV, R = document.getElementById('__flexrig_remote').shadowRoot; return %s; }" % js)
     text = lambda: page.locator("#frr-pn").inner_text()
@@ -33054,21 +33163,21 @@ def w53_gate(browser, kw):
     t = text()
     ok(all(w in t for w in ("블록 옮기기", "Palace OD 3 → 6번 칸 · 블록 4개 자리 바뀜", "시험 기능", "기기에서 확인 전", "TST Rig에서만", "토글 스위치 · 페달 배정은 옮긴 뒤 기기에서 확인", "사이에 넣기 · 하나 더 열림", "앰프 포함")) and not re.search("꼭|바로|따로|보통|—", t), "W53 what the question says (%r)" % t[:120])
     ok(page.locator("#frr-dk").is_hidden() and dg("R.querySelectorAll('[data-a=ordgo],[data-a=gatego]').length") == 1 and dg("R.getElementById('frr-sh').getAttribute('aria-label')") == "블록 옮기기 확인", "W53 one 옮기기 on the screen")
-    page.locator("#frr-sh [data-a='shut']").tap()
+    f.tap(page.locator("#frr-sh [data-a='shut']"))
     rem_until(page, lambda: dg("S.sheet") == "")
-    page.wait_for_timeout(900)
-    ok(dg("[D.st, S.sheet, MV.on]") == ["btn", "", False] and len(st["log"]) == n and "블록 4개" in page.locator("#frr-dk").inner_text(), "W53 닫기: the order stands, 옮기기 to press, no clock (%r)" % dg("[D.st, S.sheet]"))
-    page.locator("#frr-dk [data-a='ordgo']").tap()
+    ok(dg("[D.st, S.sheet, MV.on, D.tm]") == ["btn", "", False, 0] and len(st["log"]) == n and "블록 4개" in page.locator("#frr-dk").inner_text(), "W53 닫기: the order stands, 옮기기 to press, no clock (%r)" % dg("[D.st, S.sheet]"))
+    f.tap(page.locator("#frr-dk [data-a='ordgo']"))
     rem_until(page, lambda: dg("S.sheet"))
     ok(dg("S.sheet") == "gate" and len(st["log"]) == n, "W53 옮기기 asks again, it was not agreed to")
-    page.locator("#frr-pn [data-a='gatego']").tap()
+    f.tap(page.locator("#frr-pn [data-a='gatego']"))
     rem_until(page, lambda: dg("S.busy"))
     dg_done(page, st)
     t1, now = dg_truth(st)
     ok(t1 == t0 and now[2:6] == ["Amp", "Cab", "C2 Chorus", "Palace OD"] and dg("MV.on") is True, "W53 옮기기 there runs it (%r)" % now[2:6])
     n = len(dev_writes(st))
     f.drag(6, 3)
-    ok(dg("[D.st, S.sheet]") == ["wait", ""], "W53 the next drop of the page waits and goes, no question (%r)" % dg("[D.st, S.sheet]"))
+    ok(dg("[D.st, S.sheet, D.tm !== 0]") == ["wait", "", True], "W53 the next drop of the page waits and goes, no question (%r)" % dg("[D.st, S.sheet]"))
+    page.evaluate("() => { __dg.DG.due = Date.now(); __dg.due(); }")
     ok(rem_until(page, lambda: len(dev_writes(st)) > n) and dg_done(page, st) and dg_truth(st)[0] == t0 and dg_truth(st)[1][2] == "Palace OD", "W53 it went by itself")
     ok(page.evaluate("() => !Object.keys(localStorage).some(k => /gate|mvon|order/i.test(k + localStorage[k]))"), "W53 the yes is stored nowhere")
     ctx.close()
@@ -33078,7 +33187,7 @@ def w53_gate(browser, kw):
     page.locator("#frr-cv .hd[data-v='7']").focus()
     page.keyboard.press("ArrowUp")
     ok(dg("[D.st, S.sheet, MV.on]") == ["btn", "", False], "W53 by the keys no question before 옮기기 (%r)" % dg("[D.st, S.sheet, MV.on]"))
-    page.locator("#frr-dk [data-a='ordgo']").tap()
+    f.tap(page.locator("#frr-dk [data-a='ordgo']"))
     rem_until(page, lambda: dg("S.sheet"))
     ok(dg("S.sheet") == "gate", "W53 a page opened anew asks again")
     page.keyboard.press("Escape")
@@ -33087,16 +33196,16 @@ def w53_gate(browser, kw):
     ctx.close()
 
     # the other three that are not proven ask the same question at their first press, each with its own title
-    yes = lambda: (page.locator("#frr-pn [data-a='gatego']").tap(), rem_until(page, lambda: dg("S.sheet") != "gate"))
+    yes = lambda: (page.locator("#frr-pn [data-a='gatego']").click(), rem_until(page, lambda: dg("S.sheet") != "gate"))
     st = dg_unit()
     ctx, page, e2 = dg_open(browser, kw, st, settle=300)
     errs += e2
     n = len(st["log"])
-    page.locator("#frr-cv [data-slot='8']").tap()
+    f.tap(page.locator("#frr-cv [data-slot='8']"))
     rem_quiet(page, st, 150)
     ok(page.locator("#frr-pn [data-a='mv']").count() == 2 and "시험 기능 켜기" not in text() and not [x for x in st["log"][n:] if x[1].endswith("/Chain")], "W53 a block's sheet has 앞 칸 and 뒤 칸 with the switch off, no request for them")
     n = len(st["log"])
-    page.locator("#frr-pn [data-a='mv'][data-v='-1']").tap()
+    f.tap(page.locator("#frr-pn [data-a='mv'][data-v='-1']"))
     rem_until(page, lambda: dg("S.sheet") == "gate")
     t = text()
     ok("블록 옮기기" in t and "Graphic EQ 8 → 7번 칸 · 블록 2개 자리 바뀜" in t and len(st["log"]) == n, "W53 앞 칸 asks first (%r)" % t[:60])
@@ -33105,7 +33214,7 @@ def w53_gate(browser, kw):
     dg_done(page, st)
     ok(dg_truth(st)[1][6] == "Graphic EQ" and page.evaluate("() => __cf") == [], "W53 the yes runs it, no second question (%r)" % dg_line(page)[:80])
     rem_quiet(page, st, 150)
-    page.locator("#frr-pn [data-a='mv'][data-v='1']").tap()
+    f.tap(page.locator("#frr-pn [data-a='mv'][data-v='1']"))
     rem_until(page, lambda: dg("S.busy"))
     dg_done(page, st)
     ok(dg_truth(st)[1][7] == "Graphic EQ" and len(page.evaluate("() => __cf")) == 1, "W53 the next one asks as it does with the switch on")
@@ -33115,14 +33224,14 @@ def w53_gate(browser, kw):
     ctx, page, e2 = dg_open(browser, kw, st, settle=300)
     errs += e2
     n = len(st["log"])
-    page.locator("#frr-cv [data-a='gapon']").tap()
+    f.tap(page.locator("#frr-cv [data-a='gapon']"))
     rem_until(page, lambda: dg("S.sheet") == "gate")
     ok("사이에 넣기" in text() and page.locator("#frr-cv .cvg").count() == 0 and len(st["log"]) == n, "W53 사이에 넣기 asks first (%r)" % text()[:60])
     yes()
     ok(page.locator("#frr-cv .cvg").count() > 3 and dg("[MV.on, MV.sw]") == [True, False], "W53 then the places between the blocks (%d)" % page.locator("#frr-cv .cvg").count())
-    page.locator("#frr-cv [data-a='gapon']").tap()
+    f.tap(page.locator("#frr-cv [data-a='gapon']"))
     rem_until(page, lambda: page.locator("#frr-cv .cvg").count() == 0)
-    page.locator("#frr-cv [data-a='put']").tap()
+    f.tap(page.locator("#frr-cv [data-a='put']"))
     rem_until(page, lambda: dg("S.sheet"))
     ok(dg("S.sheet") == "add", "W53 after a yes 블록 넣기 still opens its sheet (%r)" % dg("S.sheet"))
     ctx.close()
@@ -33131,9 +33240,9 @@ def w53_gate(browser, kw):
         st["fs"]["props"]["Scene%d_8_Mode" % i] = 1
     ctx, page, e2 = dg_open(browser, kw, st, settle=300)
     errs += e2
-    page.locator("#frr-cv [data-slot='9']").tap()
+    f.tap(page.locator("#frr-cv [data-slot='9']"))
     rem_quiet(page, st, 150)
-    page.locator("#frr-pn [data-a='dup']").tap()
+    f.tap(page.locator("#frr-pn [data-a='dup']"))
     rem_until(page, lambda: dg("S.sheet") == "gate")
     ok("같은 블록 하나 더" in text() and "AIR Reverb 하나 더 · 10번 칸" in text(), "W53 하나 더 asks first (%r)" % text()[:60])
     yes()
@@ -33147,11 +33256,79 @@ def w53_gate(browser, kw):
     page.locator("#frr-mv [data-a='mvsw']").first.dispatch_event("click")
     f.drag(4, 3)
     ok(dg("[D.st, S.sheet]") == ["wait", ""], "W53 the switch on by hand: no question (%r)" % dg("[D.st, S.sheet]"))
-    page.locator("#frr-dk [data-a='ordno']").tap()
+    f.tap(page.locator("#frr-dk [data-a='ordno']"))
     rem_until(page, lambda: dg("D.st") == "")
-    page.locator("#frr-cv [data-a='put']").tap()
+    f.tap(page.locator("#frr-cv [data-a='put']"))
     ok(rem_until(page, lambda: page.locator("#frr-cv .cvg").count() > 3) and dg("S.sheet") == "", "W53 the switch on by hand: 블록 넣기 is the placement mode")
     ok(not errs, "W53 gate: no page errors (%r)" % errs[:3])
+    ctx.close()
+
+    # the question stands while the screen is read again: on the same Rig its 옮기기 still runs, on another one it ends with a line
+    for other in (False, True):
+        st = dg_unit()
+        ctx, page, e2 = dg_open(browser, kw, st, settle=300)
+        errs += e2
+        page.locator("#frr-cv [data-slot='8']").click()
+        page.wait_for_selector("#frr-pn [data-a='mv'][data-v='-1']:not([disabled])", timeout=5000)
+        rem_quiet(page, st, 150)
+        page.locator("#frr-pn [data-a='mv'][data-v='-1']").click()
+        rem_until(page, lambda: dg("S.sheet") == "gate")
+        if other:
+            st["rigs"].update(loadedName="TST-OTHER", loadedID=99)
+        page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+        rem_quiet(page, st, 200)
+        n = len(dev_writes(st))
+        if other:
+            ok(dg("[S.sheet, MV.on]") == ["", False] and dg_line(page) == "방금 기기의 Rig가 바뀜 · 보낸 것 없음", "W53 the question ends when another Rig is read, with a line (%r, %r)" % (dg("S.sheet"), dg_line(page)))
+        else:
+            page.locator("#frr-pn [data-a='gatego']").click()
+            rem_until(page, lambda: dg("S.busy"), 20)
+            dg_done(page, st)
+            ok(len(dev_writes(st)) > n and "블록 옮김: Graphic EQ 8→7번 칸" in dg_line(page), "W53 the screen was read under the question: 옮기기 there still runs (%r)" % dg_line(page)[:90])
+        ctx.close()
+
+    # by the keys the focus is never lost (고르기 has its own): after 취소, 닫기 of the question, 되돌리기, a stop, 이어서, 사이에 넣기
+    st = dg_unit([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 0, 0, 0])
+    ctx, page, e2 = dg_open(browser, kw, st, settle=300)
+    errs += e2
+    page.evaluate("() => { __f.o.GET = __f.o.PUT = 0; }")
+    see = []
+
+    def end():
+        rem_until(page, lambda: dg("S.busy"), 20)
+        dg_done(page, st)
+        page.wait_for_timeout(80)
+        return dg_at(page)
+    dg_key(page, ".hd[data-v='3']", "ArrowDown")
+    dg_key(page, "[data-a=ordno]")
+    see.append(("취소", dg_at(page), ["grip", "3"]))
+    dg_key(page, ".hd[data-v='3']", "ArrowDown")
+    dg_key(page, "[data-a=ordgo]")
+    dg_key(page, "#frr-pn [data-a=shut]")
+    see.append(("닫기 of the question", dg_at(page), ["ordgo", ""]))
+    dg_key(page, "[data-a=ordgo]")
+    dg_key(page, "[data-a=gatego]")
+    end()
+    dg_key(page, "[data-a=ordundo]")
+    see.append(("되돌리기", end(), ["grip", "3"]))
+    page.evaluate("() => { __f.halt = 2; }")
+    dg_key(page, ".hd[data-v='3']", "ArrowDown")
+    dg_key(page, "[data-a=ordgo]")
+    a = end()
+    see.append(("a stop", a and a[0], "H3"))
+    dg_key(page, "[data-a=ordrest]")
+    see.append(("이어서", end(), ["grip", "4"]))
+    dg_key(page, "[data-a=gapon]")
+    see.append(("사이에 넣기", dg_at(page), ["gapon", ""]))
+    ok(all(b == c for a, b, c in see) and len(see) == 6, "W53 the focus goes on after each press (%r)" % [x for x in see if x[1] != x[2]])
+
+    # the lines that say where a place is name the row 사이에 넣기
+    page.locator("#frr-cv [data-a='gapon']").click()
+    page.locator("#frr-cv [data-slot='7']").click()
+    page.wait_for_selector("#frr-pn [data-dup]", timeout=5000)
+    ok("뒤 칸(8번)이 비어 있어야 함 · 사이에 넣기에서 자리만 비우기" in text() and "블록 화면의 자리 · 사이에 넣기" in page.locator("#frr-mv").inner_text() and "넣기의 자리 고르기" not in text() + page.locator("#frr-mv").inner_text(),
+       "W53 하나 더 and the switch name the row 사이에 넣기 (%r)" % text()[-120:])
+    ok(not errs, "W53 gate: no page errors to the end (%r)" % errs[:3])
     ctx.close()
 
 
@@ -33194,7 +33371,7 @@ def w53_run(browser, kw):
     dg_done(page, st)
     ok(len(dev_writes(st)) == n and "블록 옮기지 않음" in dg_line(page) and "File" in dg_line(page) and dg("D.st") == "btn" and rows()[5:7] != want[5:7], "W53 a value that cannot go back: 0 writes, the bar is still there (%r)" % dg_line(page)[:120])
     del st["objs"]["Volume"]["props"]["File"]
-    page.locator("#frr-dk [data-a='ordno']").tap()
+    f.tap(page.locator("#frr-dk [data-a='ordno']"))
     rem_until(page, lambda: dg("D.st") == "")
 
     # 3 멈춤 half way: the unit's own rows, 확인할 것 with the two ways, then 처음대로 by the button
@@ -33207,25 +33384,39 @@ def w53_run(browser, kw):
        "W53 멈춤: the order is in 확인할 것 with 이어서 and 처음대로 (%r)" % dg_line(page)[:120])
     f.drag(1, 2)
     ok(dg_line(page) == "방금 확인할 것 먼저" and dg("D.st") == "", "W53 no new order before it (%r)" % dg_line(page))
-    page.locator("#frr-ebox [data-a='ordback']").tap()
+    f.tap(page.locator("#frr-ebox [data-a='ordback']"))
     rem_until(page, lambda: dg("S.busy"))
     dg_done(page, st)
     ok(dg_truth(st) == (t1, was) and "처음대로 옮김: " in dg_line(page) and dg("!MV.pend && !MV.diff"), "W53 처음대로 (%r)" % dg_line(page)[:100])
 
     # 4 a stopped 앞 칸 keeps 다시 넣기
-    page.locator("#frr-cv [data-slot='8']").tap()
+    f.tap(page.locator("#frr-cv [data-slot='8']"))
     rem_quiet(page, st, 200)
     page.evaluate("() => { __f.halt = 1; }")
-    page.locator("#frr-pn [data-a='mv'][data-v='-1']").tap()
+    f.tap(page.locator("#frr-pn [data-a='mv'][data-v='-1']"))
     rem_until(page, lambda: dg("S.busy"))
     dg_done(page, st)
     ok("편집 탭의 다시 넣기" in dg_line(page) and page.locator("#frr-ebox [data-a='mvundo']").count() == 1 and page.locator("#frr-ebox [data-a='ordrest']").count() == 0, "W53 a stopped 앞 칸 still has 다시 넣기 (%r)" % dg_line(page)[-60:])
-    page.locator("#frr-ebox [data-a='mvundo']").tap()
+    f.tap(page.locator("#frr-ebox [data-a='mvundo']"))
     rem_until(page, lambda: dg("S.busy"))
     dg_done(page, st)
     ok(dg_truth(st)[0] == t1, "W53 다시 넣기 as before")
 
-    # 5 리모컨 닫기 while it runs: what is out is the last
+    # 5 a line of more than two lines under 방금 shows two, whole; 저장 pressed right after a run leaves no block unread
+    cut = page.evaluate("""() => { const e = document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-last'), t = e.innerHTML; e.textContent = '블록 옮김 '.repeat(60); const c = getComputedStyle(e), r = document.createRange(); r.selectNodeContents(e);
+      const b = e.getBoundingClientRect(), l = [...new Set([...r.getClientRects()].map(x => Math.round(x.top)))].filter(y => y < b.bottom - 1), h = parseFloat(c.lineHeight); e.innerHTML = t; return [l.length, b.height, parseFloat(c.paddingTop) + 2 * h]; }""")
+    ok(cut[0] == 2 and cut[1] <= cut[2] + 1, "W53 방금 at 390x844: two lines and nothing of a third (%r)" % cut)
+    f.drag(3, 4)
+    rem_until(page, lambda: dg("S.busy"))
+    dg_done(page, st)
+    page.evaluate("() => { __f.o.GET = __f.o.PUT = 250; }")
+    page.locator("#frr .acts [data-a='save']").dispatch_event("click")
+    rem_until(page, lambda: dg("!S.busy") and dev_methods(st) == [("saveRig", [])], 200)
+    page.evaluate("() => { __f.o.GET = __f.o.PUT = 0; }")
+    ok(dev_methods(st) == [("saveRig", [])] and rem_until(page, lambda: dg("[...R.querySelectorAll('.cvo')].filter(e => e.textContent === '…').length") == 0, 60), "W53 저장 right after a run: every block is read all the same (%r of them not)" % dg("[...R.querySelectorAll('.cvo')].filter(e => e.textContent === '…').length"))
+    t0, first = dg_truth(st)
+
+    # 6 리모컨 닫기 while it runs: what is out is the last
     page.evaluate("() => { const f = window.fetch; let k = 0; window.fetch = (u, q) => { const p = f(u, q); if (q && q.method === 'PUT' && ++k === 2) { window.__n = 0; window.__flexrigRemote.hide(); } else if (k > 2 && q && q.method === 'PUT') window.__n++; return p; }; }")
     f.drag(3, 6)
     ok(rem_until(page, lambda: page.evaluate("() => window.__n === 0")), "W53 closed at the second write")
@@ -33555,6 +33746,64 @@ def w53_pick(browser, kw):
         ok(not a and not b, "W53 고르기 at %dx%d, text %s: 44 px, nothing over another, two rows in sight (%r, %r)" % (w, h, z, a, b))
         ctx.close()
     ok(not errs and not dev_writes(st), "W53 pick: no page errors to the end (%r)" % errs[:3])
+
+    # an answer that is lost: what the slot holds is read once the write has had its time, and never guessed
+    LOSE = """(o) => { const f = window.fetch; let k = 0, off = false; window.fetch = (u, q) => { if (off) return Promise.reject(new TypeError('dead')); const p = f(u, q); if (!q || q.method !== 'PUT' || ++k !== o.n) return p;
+      if (o.dead) { off = true; setTimeout(() => { off = false; window.fetch = f; }, o.dead); } else window.fetch = f; return p.then(() => { throw new TypeError('lost'); }); }; }"""
+    OTHER = lambda st: lambda st, m, name: (st.__setitem__("pre", None), st["rigs"].update(loadedName="TST-OTHER", loadedID=99)) if m == "PUT" and name == "Chain" else None
+    names = lambda: page.evaluate("() => [...document.getElementById('__flexrig_remote').shadowRoot.querySelectorAll('#frr-cv .cvr b')].map(e => e.textContent)")
+    for dead, want in ((0, "블록 3개 뺌: BBD Delay · Graphic EQ · Palace OD"), (15000, "BBD Delay 뺌 · Graphic EQ 확인 못 함 · 다시 읽기 · Palace OD 남음")):
+        st = dg_unit()
+        st["lag"] = {"chain": 200}
+        ctx, page, e2 = dg_open(browser, kw, st, settle=1500)
+        errs += e2
+        page.locator("#frr .bar [data-a='sel']").click()
+        for i in (3, 8, 9):
+            page.locator("#frr .tk[data-v='%d']" % i).click()
+        page.evaluate(LOSE, {"n": 2, "dead": dead})
+        page.evaluate("() => { document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-last').textContent = ''; }")
+        page.locator("#frr [data-a='selrm']").click()
+        rem_until(page, lambda: page.evaluate("() => !__dg.SL.run && !__dg.S.busy && !__dg.S.job") and re.search(r" · \d\d:\d\d$", dg_line(page)), 300)
+        dev_tick(st)
+        ok(want in dg_line(page) and "Graphic EQ" not in dg_truth(st)[1], "W53 빼기 with an answer lost%s: the line is what the unit holds (%r)" % (" and no answer after it" if dead else "", dg_line(page)))
+        ok(dead or names() == [b for b in ("Gray Comp", "Para EQ", "Amp", "Cab", "C2 Chorus", "Volume", "AIR Reverb", "Para EQ 2")], "W53 and so are the rows (%r)" % names())
+        ctx.close()
+
+    # a 빼기 or 넣기 that lands in another Rig: the line names what may have gone in, first, and the first 저장 there stops
+    for how in ("several", "one", "put"):
+        st = dg_unit()
+        ctx, page, e2 = dg_open(browser, kw, st, settle=300)
+        errs += e2
+        n = len(dev_writes(st))
+        if how == "several":
+            page.locator("#frr .bar [data-a='sel']").click()
+            page.locator("#frr .tk[data-v='9']").click()
+            page.locator("#frr .tk[data-v='6']").click()
+            go = "[data-a='selrm']"
+        elif how == "one":
+            page.locator("#frr-cv [data-slot='9']").click()
+            page.wait_for_selector("#frr-pn [data-a='rm']:not([disabled])", timeout=5000)
+            rem_quiet(page, st, 150)
+            go = "#frr-pn [data-a='rm']"
+        else:
+            page.locator("#frr-cv [data-slot='12']").click()
+            page.wait_for_selector("#frr-pn [data-add]", state="attached", timeout=5000)
+            go = "#frr-pn [data-add='%d']" % YOU_TYPES.index("Tri Fuzz")
+        st["pre"] = OTHER(st)
+        page.evaluate("() => { document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr-last').textContent = ''; }")
+        page.locator("#frr " + go).first.dispatch_event("click")
+        rem_until(page, lambda: page.evaluate("() => !__dg.SL.run && !__dg.S.busy && !__dg.S.job") and re.search(r" · \d\d:\d\d$", dg_line(page)), 200)
+        rem_quiet(page, st, 200)
+        c = "체인 %d번 칸 쓰기" % (12 if how == "put" else 9)
+        ok(len(dev_writes(st)) == n + 1 and dg_line(page).startswith("방금 TST-OTHER에 %s가 들어갔을 수 있음 · 저장하지 말고" % c) and "넣지 않음" not in dg_line(page), "W53 %s lands in another Rig: the line names it first (%r)" % (how, dg_line(page)[:170]))
+        if page.evaluate("() => __dg.SL.on"):
+            page.locator("#frr [data-a='seldone']").click()
+        page.evaluate("() => { window.__cf = []; }")
+        page.locator("#frr .acts [data-a='save']").dispatch_event("click")
+        page.wait_for_timeout(150)
+        ok(dev_methods(st) == [] and dg_line(page).startswith("방금 저장 안 함 · TST-OTHER에 " + c), "W53 %s: the first 저장 there stops with it (%r)" % (how, dg_line(page)[:120]))
+        ctx.close()
+    ok(not errs, "W53 pick: no page errors at all (%r)" % errs[:3])
 
 
 def main():
