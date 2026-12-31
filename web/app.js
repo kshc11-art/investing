@@ -8530,7 +8530,7 @@
           '이 주소를 Safari <b>즐겨찾기</b>에 두면 다음부터 한 번에',
           // v0.26.0 (H-45): Userscripts runs only in the Safari app, so the icon opens Safari (web app off) or a shortcut does
           '홈 화면 아이콘: 기기 주소를 연 채 공유 → <b>홈 화면에 추가</b> → <b>웹 앱으로 열기</b> 끄기 (항목이 없는 iOS는 그대로 추가) · 또는 단축어 앱의 <b>URL 열기</b>']) +
-        remCard('아래 탭: 연주 · 편집 · Rig · 기기', 'ul', ['<b>연주</b>: 지금 Scene과 큰 Scene 단추 · <b>Rig 목록</b> (Rig 불러오기를 켜면 앞/뒤 Rig, 길게 누름) · 폰을 <b>가로</b>로 들면 왼쪽 Rig, 오른쪽 Scene',
+        remCard('아래 탭: 연주 · 편집 · Rig · 기기', 'ul', ['<b>연주</b>: 지금 Scene과 큰 Scene 단추 · <b>Rig 목록</b> (Rig 불러오기를 켜면 앞/뒤 Rig, 길게 누름) · 폰을 <b>가로</b>로 들면 왼쪽 지금 Scene, 오른쪽 Scene 단추',
           '<b>편집</b>: 블록 줄과 Scene 칸 · 고르기 · 끌어 놓기 · 블록 넣기 · 저장', '<b>Rig</b>: 목록 · 찾기 · Rig 불러오기 · 복사본 · <b>새 이름으로 저장</b>',
           '<b>기기</b>: 연결 · 버전 · <b>API 확인</b> (읽기만, 보고서 복사) · <b>기기 따라가기</b> · <b>기록</b> 5줄 · 리모컨 매뉴얼 · 리모컨 닫기']) +
         // v0.34.0: 편집 is one view (the blocks down, their Scene cells beside them); 저장 stands in the bar at the top

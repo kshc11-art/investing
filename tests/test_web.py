@@ -24704,7 +24704,7 @@ def w49_checks(browser, kw):
         ok(3 <= len(steps) <= 12 and [x[0].replace("\xa0", " ") for x in g["li"]] == steps, "W49 %s: its steps in order (%d of %d)" % (cid, len(g["li"]), len(steps)))
         ok(g["li"] and all(x[1] >= 300 and x[2] == 1 for x in g["li"]), "W49 %s: each step at full width with its own pass line (%r)" % (cid, [x[1:] for x in g["li"]][:3]))
         # v0.31.0: the update step names the version it needs, the switch step its name up to v0.30.0; no other version in a step
-        plain = [s.replace("v0.31.0 이상", "").replace("v0.32.0 이상", "").replace("v0.33.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "") for s in steps]
+        plain = [s.replace("v0.31.0 이상", "").replace("v0.32.0 이상", "").replace("v0.34.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "") for s in steps]
         ok(all(re.search(r" · (통과|적을 것): \S", s) and len(s) <= 90 and not BAN.search(s) for s in steps) and not any(re.search(r"v0\.\d|\[|H-\d", s) for s in plain), "W49 %s: one short action and its condition a step (%r)" % (cid, [s for s in steps if len(s) > 90 or BAN.search(s)][:2]))
         ok(g["form"] and g["fy"] <= 1450, "W49 %s: the result form right after the steps (%r)" % (cid, g["fy"]))
         ok(g["fold"] is False and re.sub(r"\s+", "", g["old"])[:60] == re.sub(r"\s+|\*\*", "", item[cid]["cells"][0])[:60], "W49 %s: the old text in a closed fold (%r)" % (cid, g["old"][:60]))
@@ -24732,8 +24732,8 @@ def w49_checks(browser, kw):
     # final review: H-43 can be done on a design with a block kind twice (nine of ten have Para EQ twice)
     every = [x for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for i in g["items"] for x in i.get("steps", [])]
     h43 = next(i for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for i in g["items"] if i["id"] == "H-43")["steps"]
-    # v0.33.0: three short steps: a move with two Para EQ in the Rig, the report of the same page, the unit's screen
-    ok(len(h43) == 3 and "Para EQ가 둘" in h43[0] and "↓ 뒤 칸" in h43[0] and "API 확인" in h43[1] and "mv와 twin" in h43[1] and "기기 화면" in h43[2] and all("사진" in x for x in h43), "W49 H-43 names what to prepare and the three pictures (%r)" % h43)
+    # v0.33.0: three short steps: a move (v0.34.0 by the handle) with two Para EQ in the Rig, the report of the same page, the unit's screen
+    ok(len(h43) == 3 and "Para EQ가 둘" in h43[0] and "손잡이를 끌어 한 칸 아래로" in h43[0] and "API 확인" in h43[1] and "mv와 twin" in h43[1] and "기기 화면" in h43[2] and all("사진" in x for x in h43), "W49 H-43 names what to prepare and the three pictures (%r)" % h43)
     # the buttons a step quotes, as the remote draws them (its comments quote old names, so its source is no proof)
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     st = dev_rigset(dev_you("TST-YOU"), dev_you("YOU"))
@@ -24775,8 +24775,9 @@ def w49_checks(browser, kw):
     look()
     see = " | ".join(see)
     # v0.33.0: H-43 is three steps now, these three are on the remote and in no step
-    NOW = ["+ 여기에 넣기", "같은 블록 하나 더", "블록 넣기"]
-    miss = [w for w in ("시험 기능", "복사본 만들기", "새 이름으로 저장", "API 확인", "+ 여기에 넣기", "↓ 뒤 칸", "같은 블록 하나 더", "Rig 불러오기", "다시 읽기", "블록 넣기") if w not in see or not any(w in x for x in every + NOW)]
+    # v0.34.0: nor 시험 기능 and ↓ 뒤 칸: its move is a drag with 옮기기 in the question
+    NOW = ["+ 여기에 넣기", "같은 블록 하나 더", "블록 넣기", "시험 기능", "↓ 뒤 칸"]
+    miss = [w for w in ("시험 기능", "옮기기", "복사본 만들기", "새 이름으로 저장", "API 확인", "+ 여기에 넣기", "↓ 뒤 칸", "같은 블록 하나 더", "Rig 불러오기", "다시 읽기", "블록 넣기") if w not in see or not any(w in x for x in every + NOW)]
     ok(not miss, "W49 every button a step names is on the remote (missing %r)" % miss)
     rc.close()
     # the build refuses steps it cannot draw (tools/build.py cross_check)
@@ -25195,7 +25196,7 @@ def w50_rig(browser, kw):
     sr, path, ver, paren = [], [], [], []
     for r in CLOSED + ["rig--%s--%s" % (x, t) for x in ids for t in ("scene", "blocks", "cue", "pedal", "check")] + ["send--" + x for x in ids] + ["play--" + x for x in ids]:
         go(page, "#" + r)
-        t = page.locator("#view").inner_text().replace("v0.33.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "")  # the version H-43's first step names (v0.33.0)
+        t = page.locator("#view").inner_text().replace("v0.34.0 이상", "").replace("(v0.30.0까지 이름: 확인 전 기능)", "")  # the version H-43's first step names (v0.33.0)
         # S-12 in a cue is a check of this project and a link to it, not a source; the 29 screens of the plan have none either
         sr += [(r, m) for m in re.findall(r"(?<![A-Za-z0-9-])[SR]%s\d{1,3}(?![0-9A-Za-z])(?! Drive)" % ("-?" if r in CLOSED else ""), t)]
         path += [(r, m) for m in re.findall(r"[\w/.-]+\.(?:json|md|py)\b", t)]
