@@ -253,7 +253,7 @@ def w2(page):
     page.select_option("#dB", "A2 LEAD")
     page.wait_for_timeout(30)
     txt = page.inner_text("#view")
-    ok("K Drive" in txt and page.locator('#view .chg [aria-label="6 K Drive 끔 → 켬"]').count() == 1, "LEMON diff A1→A2 shows the lead drive 끔 → 켬 (v0.21.0; v0.34.1 as plate → plate)")
+    ok("K Drive" in txt and page.locator('#view .rg-chg [aria-label="6 K Drive 끔 → 켬"]').count() == 1, "LEMON diff A1→A2 shows the lead drive 끔 → 켬 (v0.21.0; v0.34.1 as plate → plate)")
     # LEMON-DT amp now carries the LEMON start values (review finding 3); block notes are shown
     go(page, "#rig--LEMON-DT--blocks")
     page.evaluate("document.querySelectorAll('#view details.blk-p').forEach(d => d.open = true)")  # values folded under each block (v0.15.2)
@@ -34250,7 +34250,7 @@ def w55_rig(browser, kw):
     ok(n > 180 and not bad, "W55 rig Scene: plates, dots, sides and levels are the design's (%d rows, %d wrong: %r)" % (n, len(bad), bad[:3]))
 
     # ---- 3. what another Scene changes: only that, the rest one line
-    DIFF = """() => { const v = document.getElementById('view'), s = v.querySelector('.stay'); return { ch: Array.from(v.querySelectorAll('.chg li')).map(l => { const t = l.querySelector('.plto, .plt'); return [t ? t.getAttribute('aria-label') : '목표 음량', l.innerText.replace(/\\s+/g, ' ').trim()]; }),
+    DIFF = """() => { const v = document.getElementById('view'), s = v.querySelector('.stay'); return { ch: Array.from(v.querySelectorAll('.rg-chg li')).map(l => { const t = l.querySelector('.plto, .plt'); return [t ? t.getAttribute('aria-label') : '목표 음량', l.innerText.replace(/\\s+/g, ' ').trim()]; }),
         stay: s ? [parseInt(s.textContent.match(/\\d+/)[0], 10), s.querySelectorAll('.plt').length] : [0, 0] }; }"""
     bad, KO = [], {"on": "켬", "off": "끔", "same": "그대로"}
     for rid, d in R.items():
@@ -34293,7 +34293,7 @@ def w55_rig(browser, kw):
 
     # ---- 5. the pedal and the levels move with the hand
     go(p, "#rig--YOU--pedal")
-    SET = "([v]) => { const e = document.getElementById('pedpos'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); return [document.getElementById('pedval').textContent, document.getElementById('pedarm').getAttribute('transform'), Array.from(document.querySelectorAll('#view .rng')).map(r => [r.querySelector('i').style.getPropertyValue('--p'), r.getAttribute('aria-label'), r.parentElement.querySelector('.pv').textContent])]; }"
+    SET = "([v]) => { const e = document.getElementById('pedpos'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); return [document.getElementById('pedval').textContent, document.getElementById('pedarm').getAttribute('transform'), Array.from(document.querySelectorAll('#view .rg-rng')).map(r => [r.querySelector('i').style.getPropertyValue('--p'), r.getAttribute('aria-label'), r.parentElement.querySelector('.pv').textContent])]; }"
     a, z = p.evaluate(SET, [0]), p.evaluate(SET, [100])
     ok([x[0] for x in a[2]] == ["40.0%", "15.0%", "18.0%"] and [x[2] for x in z[2]] == ["100%", "40%", "30%"] and a[0] == "0%" and a[1] != z[1] and "지금 40.0% ≈ 40.00" in a[2][0][1], "W55 rig pedal: heel and toe of every target, the drawing follows (%r, %r)" % (a, z))
     p.fill('#view [data-lvl="YOU|A3 LEAD"]', "7")
