@@ -704,7 +704,7 @@
   }
   // v0.34.0 리모컨 미리보기 (web/remote-demo.html, tools/build.py): the remote on a page beside this one, against a pretend unit
   function remDemo() {
-    return '<div class="remdemo"><div class="row"><a class="btn" href="remote-demo.html">리모컨 미리보기</a></div><p class="small mut">기기 없이 눌러 보기 · 보내는 것 없음' + mark('가상') + '</p></div>';
+    return '<div class="remdemo"><h3><a class="btn" href="remote-demo.html">리모컨 미리보기</a>' + mark('가상') + '</h3><p class="small mut">기기 없이 눌러 보기 · 보내는 것 없음</p></div>';
   }
   function remCopy(box) {
     var f = box && $('.remaddr', box), m = box && $('.remmsg', box);
@@ -8569,14 +8569,14 @@
     // v0.24.1 (plan A2): the window with X is not Safari, so the remote does not run there
     // v0.25.1 (GPT review v0.5.0 UX): that card only on iPhone/iPad (as home's compass line), and a 404 names no cause
     help: function () {
-      return '<div class="card"><h3>확인 순서</h3>' + remHelp() + '</div>' + remDemo() +
+      return '<div class="card"><h3>확인 순서</h3>' + remHelp() + '</div>' +
         (isIOS() ? '<div class="card"><h3>앱 안에서 열었을 때</h3>' +
         '<p class="small">홈 화면 아이콘으로 연 매뉴얼이나 다른 앱 안에서 링크를 누르면 왼쪽 위에 <b>X</b> 단추가 있는 창이 뜸 · 이 창은 Safari가 아니라서 리모컨(Userscripts)이 돌지 않음 · 기기의 404 글자만 보일 수 있음 (404만으로는 원인을 알 수 없음 · 위 <b>연결 안 됨</b> 순서로)</p><ol class="snd-ol">' +
         '<li>그 창 오른쪽 아래 <b>나침반</b> 단추 → Safari에서 열림 → 리모컨이 뜸</li>' +
         // v0.26.0: Safari로 열기 goes through the manual's https address (x-safari-http was refused), so it needs the internet
         '<li>아래 <b>Safari로 열기</b>: 매뉴얼을 Safari에서 다시 연 뒤 기기 주소로 넘어감 (인터넷 필요 · 안 열리면 3번)</li>' +
         '<li>아래 <b>주소 복사</b> → Safari 주소창에 붙여넣기</li></ol>' +
-        '<div class="remgo"><div class="row">' + remSafari(true) + remCopyBtn() + '</div>' + remAddr() + '</div></div>' : '');
+        '<div class="remgo"><div class="row">' + remSafari(true) + remCopyBtn() + '</div>' + remAddr() + '</div></div>' : '') + remDemo();
     },
     // a fix reaches the phone only when its script is fetched again
     update: function () {

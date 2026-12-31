@@ -30477,7 +30477,7 @@ def w50_mark(browser, kw):
     REAL = "실제 기기"
     # route: the marks of the whole screen, each [the heading or line it ends, the word]
     MARK = {"#tone": [["기기에서 열린 Rig 편집", REAL]], "#learn": [["가상 기기", "가상"]], "#dev": [["가상 기기", "가상"]], "#dev--tasks": [["가상 기기", "가상"]], "#dev--conn": [["가상 기기", "가상"]], "#diag": [["기기 조작 열기", REAL]],
-            "#diag--env": [["기기 조작 열기", REAL]], "#remote": [["기기 조작 열기", REAL]], "#remote--swap": [["기기 조작 열기", REAL]], "#remote--dup": [["기기 조작 열기", REAL]], "#rig--LEMON--level": [["기기 조작 열기", REAL]]}
+            "#diag--env": [["기기 조작 열기", REAL]], "#remote": [["기기 조작 열기", REAL], ["리모컨 미리보기", "가상"]], "#remote--help": [["리모컨 미리보기", "가상"]], "#remote--swap": [["기기 조작 열기", REAL]], "#remote--dup": [["기기 조작 열기", REAL]], "#rig--LEMON--level": [["기기 조작 열기", REAL]]}
     # every mark drawn: where it is, whether it is whole (one line box, inside the screen and its own line, not cut), its contrast
     MARKS = """() => { const n = s => s.match(/[\\d.]+/g).map(Number), f = v => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }, L = c => .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]);
         const bg = e => { for (let x = e; x; x = x.parentElement) { const b = n(getComputedStyle(x).backgroundColor); if (b.length < 4 || b[3] > .99) return b; } return [0, 0, 0]; };
@@ -32635,8 +32635,8 @@ def w54_demo(browser, kw):
         page.evaluate("""() => { localStorage.setItem('flexrig.w54', 'mine'); localStorage.setItem('flexrig.remote.hold.v1', '{"v":1}');
           localStorage.setItem('flexrig.remote.load.v1', '{"v":1,"on":true}'); }""")
         d = page.evaluate("""() => { const b = document.querySelector('#view .remdemo'), a = b.querySelector('a'), q = a.getBoundingClientRect(), t = document.querySelector('.tabs');
-          return [a.textContent, b.querySelector('p').textContent, b.querySelectorAll('[data-mark]').length, q.height >= 44, q.bottom <= (t ? t.getBoundingClientRect().top : innerHeight)]; }""")
-        ok(d == ["리모컨 미리보기", "기기 없이 눌러 보기 · 보내는 것 없음 가상", 1, True, True], "W54 #remote: 리모컨 미리보기 on its first screen (%r)" % d)
+          return [a.textContent, b.querySelector('p').textContent, b.querySelector('h3').textContent, q.height >= 44, q.bottom <= (t ? t.getBoundingClientRect().top : innerHeight)]; }""")
+        ok(d == ["리모컨 미리보기", "기기 없이 눌러 보기 · 보내는 것 없음", "리모컨 미리보기 가상", True, True], "W54 #remote: 리모컨 미리보기 on its first screen (%r)" % d)
         go(page, "#remote--help")
         ok(page.locator("#view .remdemo a[href='remote-demo.html']").count() == 1, "W54 연결 안 됨 has it too")
         go(page, "#find")
