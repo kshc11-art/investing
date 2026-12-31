@@ -301,15 +301,6 @@ main>h3{margin:28px 0 8px}
 .log{font-size:var(--t2);max-height:220px;overflow:auto;margin-top:12px;padding-top:6px;box-shadow:0 -1px 0 var(--line)}
 .log div{padding:4px 0;box-shadow:0 1px 0 var(--line)}
 .diffon{color:var(--amber-ink);font-weight:700} .dim{opacity:.5}
-.ctlfig{margin:10px 0 12px;max-width:440px}
-.ctlfig figcaption{margin-top:6px;font-size:var(--t2);color:var(--mut)}.ctlfig figcaption b{color:var(--ink)}
-.ctlmap{display:block;width:100%;height:auto;border-radius:12px}
-.ctlmap .scr{fill:var(--panel);stroke:#3d3d46;stroke-width:1.5}.ctlmap .band{fill:#5a5a64}
-.ctlmap .lb{font:600 11px var(--font);fill:var(--mut2)}.ctlmap .lb.on{font-weight:700;fill:var(--ink)}
-.ctlmap .body{fill:#1d1d22}
-.ctlmap .part{fill:#2b2b32;stroke:#55555f;stroke-width:1.5}
-.ctlmap .part.lit{fill:var(--sel);stroke:#f3f3f5}
-.ctlmap .ring{fill:none;stroke:var(--sel);stroke-width:2;stroke-dasharray:4 3}
 
 
 .rigact{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 14px}.rigact .pri{grid-column:1/-1;min-height:48px}
@@ -329,7 +320,6 @@ details.src{margin:-2px 0 6px}
 .eyebrow{display:block;margin-bottom:4px;font:700 var(--t2)/1 var(--font);color:var(--sel)}
 .tut-tags{margin:2px 0 14px}
 .tut-lead{font-size:var(--t4);line-height:1.55;font-weight:600;color:var(--ink);margin:0 0 8px}
-.tut-why{font-size:var(--t3);color:var(--mut);margin:0 0 14px}
 .tut-path{display:flex;gap:10px;align-items:baseline;padding:12px 14px;border-radius:var(--r);background:var(--panel);font-size:var(--t3);line-height:1.5}
 .tut-path .k{flex:none;font-size:var(--t2);font-weight:700;color:var(--mut2)}.sep{color:var(--mut2);margin:0 2px}
 .tut-prog{font-size:var(--t2);font-weight:700;color:var(--mut)}
@@ -347,7 +337,6 @@ details.sfail{margin:0 0 8px}details.sfail>summary{min-height:44px;font-size:var
 .sres.wide{display:grid;width:100%}
 .sres button{min-height:44px;min-width:64px;padding:0 12px;border:0;border-radius:9px;background:none;color:var(--mut);font-weight:700;font-size:var(--t2)}
 .sres button[aria-pressed=true]{background:var(--panel3);color:var(--ink)}.sres button[data-v=done][aria-pressed=true]{background:var(--pick);color:var(--ink)}
-.tut-warn{padding-left:18px}.tut-warn li{margin:6px 0}
 /* v0.30.0: the three stay on one row, pressed or not (one label each); the pressed one is filled like a step's own 완료 · 안 됨 */
 .tut-end .row{gap:8px}.tut-na{background:none;color:var(--mut)}.tut-na[aria-pressed=true]{background:var(--panel3);color:var(--ink)}
 @media(max-width:380px){.tut-end .row .btn{padding-inline:9px}}
@@ -1042,7 +1031,6 @@ details.snd>summary::after{margin-left:4px}
 .snd-fs th{text-align:left;font-size:var(--t2);font-weight:700;color:var(--mut2);padding:6px 8px 6px 0}
 .snd-fs td{padding:8px 8px 8px 0;border-top:1px solid rgba(255,255,255,.08);vertical-align:top}
 .snd-fs td:first-child{width:3.2em;font:700 var(--t3)/1.2 var(--font);color:var(--sel)}
-.snd-b .tut-warn{margin:8px 0 0}
 .snd-go{margin:14px 0 6px}
 /* v0.24.1 the way into the remote, the copy answer and the address field under the buttons; v0.25.0 buttons as wide as
    their words, 주소 복사, 설정 방법 and the checks folded in '연결이 안 돼요' (.remhelp): the row in sight holds 리모컨 열기
@@ -1315,7 +1303,7 @@ details.tut-lead p,.st-m p,.vals p,.wrns p{margin:0 0 8px;font-size:var(--t2);li
 .scl{max-width:100%;display:inline-flex;align-items:center;gap:8px;font-size:var(--t2);font-variant-numeric:tabular-nums}.scl>b{font-weight:600;white-space:nowrap}.scl>i{position:relative;flex:0 1 72px;min-width:20px;height:4px;border-radius:2px;background:var(--panel3)}.scl>i.at::after{content:"";position:absolute;top:-4px;left:var(--p);width:4px;height:12px;margin-left:-2px;border-radius:2px;background:var(--ink)}
 .wrns .wr{flex:1;min-width:0}.wrns p{padding-left:25px}
 .tut-end{margin:28px 0 0;padding:16px 0 0;border-top:1px solid var(--line)}.tut-end .row{flex-wrap:nowrap}.tut-end .btn.pri,.tut-end .btn[data-v=done]{flex:1}details.tut-memo{margin-top:8px}details.tut-memo>summary{font-size:var(--t2);font-weight:600;color:var(--mut)}details.tut-src>summary{font-weight:600}
-.quick .stab{margin-top:12px}.quick .uset,.folds .uset{margin-bottom:6px}.qn{margin:0 0 8px 12px}.qkv{grid-template-columns:minmax(86px,34%) 1fr;align-items:center}.qkv dd{line-height:1.9}
+.quick .stab{margin-top:12px}.quick .uset,.folds .uset{margin-bottom:6px}.qi{margin:12px 0 8px}.qn{margin:0 0 8px 12px}.qkv{grid-template-columns:minmax(86px,34%) 1fr;align-items:center}.qkv dd{line-height:1.9}
 /* 이펙터 학습: what a kind does to a sound, drawn */
 .fx-cats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,132px),1fr));gap:4px 20px}.fx-cats a{display:block;padding:12px 0 10px;color:var(--ink)}.fx-cats .nm{display:flex;align-items:center;gap:8px;min-height:24px;margin-top:8px;line-height:1.3}.fx-cats .nm b{min-width:0;font-weight:600}.fx-cats .n{margin-left:auto;color:var(--mut2);font-size:var(--t2)}
 .mini{display:block;width:100%;height:44px;padding:0}.mini path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}.mini .g{stroke:#70707c;stroke-width:1.5;stroke-dasharray:3 3.5}.mini .w{stroke:var(--ink);stroke-width:2}.mini .b{stroke-width:4;stroke-dasharray:none}.mini .g.s{stroke-dasharray:none}.mini .fat .b{stroke-width:8;stroke-linecap:butt;stroke:#3f3f49}.mini .thin .b{stroke-width:2}

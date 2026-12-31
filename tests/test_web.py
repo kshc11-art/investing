@@ -3162,7 +3162,7 @@ def w26(browser, kw):
     ok(page.locator(".fx-ladder li").count() == 9 and page.locator(".fx-posl .chainstrip li.on").count() == 8, "W26 order ladder and position strips")
     page.click("[data-fxcv='1']")
     ok(page.locator(".fx-pane[data-cvp='1'] .fx-path svg").count() == 5 and "Middle Split 3-4-3: 앞 3" not in page.inner_text(".fx-pane[data-cvp='1']"), "W26 five signal paths drawn (text not repeated)")
-    go(page, "#learn--effects")
+    go(page, "#learn--effects--all")  # v0.34.1: the dictionary opens with its kinds; all of them by name is a list
     n0 = page.locator("#view ul.list > li").count()
     page.click("[data-mmore]")
     page.wait_for_timeout(100)
@@ -3250,7 +3250,7 @@ def w27(browser, kw):
     # smallest notes 14px, a reading measure on wide screens
     go(page, "#rig--YOU--cue")
     ok(page.locator(".secs .ch .flat").count() > 0 and page.locator(".secs .ch .rom").count() > 0, "W27 chord line: flats in the text face, numerals below")
-    go(page, "#learn--tones")
+    go(page, "#learn--advanced")  # v0.34.1: a recipe's row is its name and its blocks
     ok(page.evaluate("getComputedStyle(document.querySelector('.list .grow .small.mut')).color") == "rgb(210, 210, 216)", "W27 list notes in the secondary ink (--ink2), not grey")
     go(page, "#learn--model--k-drive")
     ok(page.evaluate("Math.min(...[...document.querySelectorAll('#view .pl-r')].map(e => parseFloat(getComputedStyle(e).fontSize)))") >= 14, "W27 parameter notes at least 14px")
@@ -3369,7 +3369,8 @@ def w29(browser, kw):
     page.click("#tlchain .tl-b >> text=앰프")
     page.click("[data-tl=mv][data-a='-1']")
     page.wait_for_timeout(20)
-    ok(page.evaluate("[...document.querySelectorAll('#tlchain .tl-b')].filter(b => b.getAnimations().length).length") == 2, "W29 moved blocks travel (FLIP)")
+    trav = page.evaluate("[...document.querySelectorAll('#tlchain .tl-b')].filter(b => b.getAnimations().length).map(b => b.textContent)")
+    ok("앰프" in trav and "오버드라이브" in trav, "W29 moved blocks travel (FLIP) (%r)" % trav)  # v0.34.1: with their plates the blocks behind them may change line too
     page.emulate_media(reduced_motion="reduce")
     go(page, "#learn--fx")
     ok(page.evaluate("document.getElementById('view').getAnimations().length") == 0, "W29 nothing moves under reduced motion")
@@ -34164,7 +34165,7 @@ def w55_learn(browser, kw):
 
     # ---- 5. nothing is lost, in fewer letters
     DRAW = ["MAIN", "엔코더", "페달", "EXP", "FS1", "FS2", "FS3", "누를"]  # the names on the old drawing of the unit under every step; the new one lights the place, the words are beside it
-    DROP = {"#learn--first": ["열기", "FS2", "FS3", "탭에서", "FS1+FS2", "FS2+FS3"],  # 튜토리얼 열기: the row opens it; Info 탭에서 is the head Info; a footswitch is its sign, 풋스위치 2
+    DROP = {"#learn--first": ["열기"],  # 튜토리얼 열기: the row opens it
             "#learn--compare": ["추가하세요"], "#learn--fx--lab": ["듣습니다"], "#learn--sound": ["메뉴"], "#learn--tones": ["값은"]}
     MOST = {"tut": .72, "#learn--fx": .3, "#learn--fx--chain": .6, "#learn--fx--lab": .6, "#learn--tones": .5, "#learn--model--k-drive": .67, "#learn--effects": .2, "#learn--sound": .75, "#learn--feature": .67, "#learn--advanced": .67, "#learn--rhythm": .7}
     c, p = phone("rec")

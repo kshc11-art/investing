@@ -1075,7 +1075,7 @@
     var tab = '', h = '', set = /^Global/.test(q.t), two = q.t === '풋스위치 바로가기' || q.t === '자주 쓰는 MIDI CC';
     if (set) h = q.s.map(function (x) {
       var m = /^(General|Expression Pedal) > (.+?) = (.+?)(?: \((.+)\))?$/.exec(x), o;
-      if (!m) return '<p class="stab">Info</p><p class="small">' + lx(x.replace(/^Info 탭에서 /, '')) + '</p>';
+      if (!m) return '<p class="small qi">' + lx(x) + '</p>';
       o = (m[1] !== tab ? '<p class="stab">' + esc(m[1]) + '</p>' : '') + setRows('|' + m[2].replace(' > ', ' › ') + '=' + m[3]) + (m[4] ? '<p class="small mut qn">' + footText(m[4]) + '</p>' : '');
       tab = m[1];
       return o;
@@ -1437,7 +1437,7 @@
   function sx(text) {
     return lx(text).replace(/\{([^}]+)\}/g, function (all, x) {
       var m = /^fs(\d)(?:\+(\d))?(?::hold)?$/.exec(x);
-      if (m) return m[2] ? SIGN.fs('two', m[1] + '+' + m[2]) : SIGN.fs(/hold/.test(x) ? 'hold' : 'tap', m[1]);
+      if (m) return (m[2] ? SIGN.fs('two', m[1] + '+' + m[2]) : SIGN.fs(/hold/.test(x) ? 'hold' : 'tap', m[1])).replace(/풋스위치 (\d)와 (\d)/, 'FS$1+FS$2').replace(/풋스위치 (\d)/, 'FS$1'); // the name as the texts and the unit say it
       if (/^(on|off|same)$/.test(x)) return SIGN.state(x, true) + ' ';
       if (x === 'hw') return '<span class="ps">' + SVGI.fs + '</span>';
       m = /^k:(.+)$/.exec(x);
