@@ -17652,6 +17652,9 @@ def w45_ins(browser, kw):
     cv = " ".join(txt(page, "#frr-cv > *"))
     ok([x[0] for x in g] == [str(i) for i in range(10)] and all(x[1] == "+ 여기에 넣기" for x in g) and "아래 스위치" not in cv,
        "W45 ins b) switch on: '+ 여기에 넣기' before slot 1 and between each pair of blocks 1~10, none at 10 (slot 11 empty): %r" % [x[0] for x in g])
+    # v0.34.0 the accent is for 저장 with a change and the mark 지금 alone (plan v0.33.0 part 3)
+    c = page.evaluate("() => { const r = %s, e = r.querySelector('.cvg'), i = document.createElement('i'); i.style.color = 'var(--acc)'; r.getElementById('frr').appendChild(i); const v = [getComputedStyle(e).color, getComputedStyle(i).color]; i.remove(); return v; }" % SH)
+    ok(c[0] != c[1], "W45 ins b) the gap rows do not take the accent (%r)" % c)
     lab = dict((x[0], x[2]) for x in g)
     ok(lab.get("8") == "8번 Graphic EQ와 9번 BBD Delay 사이에 넣기" and lab.get("0") == "1번 Gray Comp 앞에 넣기",
        "W45 ins b) each row's label names the two sides (%r, %r)" % (lab.get("8"), lab.get("0")))
