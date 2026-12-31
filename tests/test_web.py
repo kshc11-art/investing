@@ -24356,7 +24356,7 @@ def w40_review(browser, kw):
         page.wait_for_timeout(100)
     def seen():
         go(page, "#home")
-        c = page.inner_text("#view section[aria-labelledby=real-t]")
+        c = page.get_attribute('#view section[aria-labelledby=real-t] a[href="#diag--checks"]', "aria-label") or ""  # v0.34.1 the name of the row
         return c[c.find("내 마지막 확인"):].split("·")[0].strip()
     pick("conn", "방식 B")
     ok(seen() == "내 마지막 확인: 없음", "W40R picking 연결 방식 (a plan) gives no date (%r)" % seen())
@@ -25705,7 +25705,7 @@ def w42_find(browser, kw):
     # 2. wording: the #tone heading, #remote off iPhone/iPad (v0.31.0: the 톤 만들기 tile is gone, the 설계 tab opens #tone)
     go(page, "#tone")
     secs = page.evaluate("() => Array.from(document.querySelectorAll('#view h3.sech')).map(h => h.textContent.trim())")
-    ok(secs == ["앱에서 설계", "기기에서 열린 Rig 편집 실제 기기"], "W42F #tone headings (%r)" % secs)
+    ok(secs == ["앱에서 설계", "Rig", "기기에서 열린 Rig 편집 실제 기기"], "W42F #tone headings (%r)" % secs)
     # v0.28.0 the card's place is the 연결 안 됨 screen of the #remote hub, after the checks (plan v0.28.0 C.3)
     # v0.28.0 final review: the hub and every section, not only 연결 안 됨
     for rr in ("#remote", "#remote--setup", "#remote--daily", "#remote--help", "#remote--update", "#remote--safety"):
@@ -25872,8 +25872,9 @@ def w43_find(browser, kw):
     SAF = "x-safari-https://kshc11-art.github.io/investing/web/index.html?go=remote"  # v0.26.0 Safari로 열기 goes through the manual (x-safari-https)
     newtxt = list(p05)
     SET = ["설정 방법", "#remote--setup", False]
-    for ua, name, want in ((None, "desktop", [["리모컨 열기", REMOTE_URL, True], ["주소 복사", "button", False], SET]),
-                           (IOS, "iPhone", [["리모컨 열기", REMOTE_URL, True], ["Safari로 열기", SAF, False], ["주소 복사", "button", False], SET])):
+    DEMO = ["미리보기", "remote-demo.html", False]  # v0.34.1 beside the remote on #remote, as on home
+    for ua, name, want in ((None, "desktop", [["리모컨 열기", REMOTE_URL, True], DEMO, ["주소 복사", "button", False], SET]),
+                           (IOS, "iPhone", [["리모컨 열기", REMOTE_URL, True], DEMO, ["Safari로 열기", SAF, False], ["주소 복사", "button", False], SET])):
         c, p, e = fresh(ua, perms=True)
         for h in ("#remote", "#remote--help") if ua else ("#remote",):
             go(p, h)
@@ -25882,7 +25883,7 @@ def w43_find(browser, kw):
             got = p.evaluate("""u => { const v = document.getElementById('view'), card = v.querySelector('.card, ul.setlist'),
                 links = Array.from(v.querySelectorAll('a.btn.pri[href="' + u + '"]')), box = links[0] ? links[0].closest('.remgo') : v.querySelector('.remgo');
                 return { links: links.map(a => [a.textContent.trim(), !!card && !!(a.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING), !!a.closest('.card')]),
-                         ctrls: box ? Array.from(box.querySelectorAll('.row .btn')).map(b => [b.textContent.trim(), b.tagName === 'A' ? b.getAttribute('href') : 'button', b.classList.contains('pri')]) : null,
+                         ctrls: box ? Array.from(box.querySelectorAll('.row .btn, .remx .btn')).map(b => [b.textContent.trim(), b.tagName === 'A' ? b.getAttribute('href') : 'button', b.classList.contains('pri')]) : null,
                          boxes: v.querySelectorAll('.remgo').length, own: Array.from(v.querySelectorAll('.remgo')).indexOf(box), text: box ? box.innerText : '' }; }""", REMOTE_URL)
             if h == "#remote":
                 ok(got["links"] == [["리모컨 열기", True, False]], "W43F %s #remote: one 리모컨 열기 link to the device, before the task rows (%r)" % (name, got["links"]))
@@ -25916,8 +25917,8 @@ def w43_find(browser, kw):
     # v0.28.0 the hub's one box, above the task rows
     top = p.evaluate("""() => { const v = document.getElementById('view'), card = v.querySelector('.card, ul.setlist'),
         box = Array.from(v.querySelectorAll('.remgo')).filter(b => card && (b.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING))[0];
-        return box ? Array.from(box.querySelectorAll('.row .btn')).map(b => [b.textContent.trim(), b.tagName === 'A' ? b.getAttribute('href') : 'button', b.classList.contains('pri')]) : null; }""")
-    ok(top == [["Safari로 열기", SAF, True], ["리모컨 열기", REMOTE_URL, False], ["주소 복사", "button", False], SET],
+        return box ? Array.from(box.querySelectorAll('.row .btn, .remx .btn')).map(b => [b.textContent.trim(), b.tagName === 'A' ? b.getAttribute('href') : 'button', b.classList.contains('pri')]) : null; }""")
+    ok(top == [["Safari로 열기", SAF, True], DEMO, ["리모컨 열기", REMOTE_URL, False], ["주소 복사", "button", False], SET],
        "W43F iPhone home-screen icon #remote: the top row leads with Safari로 열기, as home does (%r)" % top)
     ok(not e, "W43F standalone page errors: %s" % e[:3])
     c.close()
@@ -25956,9 +25957,9 @@ def w46_find(browser, kw):
     def home_song():
         """the home's 최근 곡 card: [title, rig id] (the id from its 연주 시작 link)"""
         go(page, "#home")
-        page.wait_for_selector("#view .nowrig .hd .t b", state="attached", timeout=5000)
-        t = page.inner_text("#view .nowrig .hd .t b").strip()
-        h = page.get_attribute("#view .nowrig a.btn.pri", "href") or ""
+        page.wait_for_selector("#view .nowrig .obj b", state="attached", timeout=5000)
+        t = page.inner_text("#view .nowrig .obj b").strip()
+        h = page.get_attribute("#view .nowrig .row a.btn", "href") or ""
         return [t, h[len("#play--"):] if h.startswith("#play--") else ""]
 
     song, rid = home_song()
@@ -26286,11 +26287,11 @@ def w47_remote(browser, kw):
               read: Array.from(v.querySelectorAll('h3.sech')).filter(h => h.textContent.trim() === '사용법 읽기').map(h => Math.round(h.getBoundingClientRect().bottom)),
               tops: Array.from(v.querySelectorAll('ul.setlist a')).map(a => Math.round(a.getBoundingClientRect().top)),
               dev: dl.map(a => Math.round(a.getBoundingClientRect().bottom)), boxes: box.length,
-              ctrls: box.length ? Array.from(box[0].querySelectorAll('.row .btn')).map(b => [b.textContent.trim(), b.tagName === 'A' ? b.getAttribute('href') : 'button', b.classList.contains('pri')]) : null,
+              ctrls: box.length ? Array.from(box[0].querySelectorAll('.row .btn, .remx .btn')).map(b => [b.textContent.trim(), b.tagName === 'A' ? b.getAttribute('href') : 'button', b.classList.contains('pri')]) : null,
               rows: Array.from(v.querySelectorAll('ul.setlist a')).map(a => [((a.querySelector('.rn') || {}).textContent || '').trim(), ((a.querySelector('.who') || {}).textContent || '').trim(),
                 a.getAttribute('href'), Math.round(a.getBoundingClientRect().bottom)]),
               tabTop: Math.round(document.querySelector('nav.tabs').getBoundingClientRect().top), docH: document.documentElement.scrollHeight,
-              hw: v.querySelectorAll('.badge.b-hw[title*="HARDWARE TEST REQUIRED"]').length,
+              hw: v.querySelectorAll('.badge[data-sg="todo"][title*="HARDWARE TEST REQUIRED"]').length,
               h16: v.querySelectorAll('a.btn[href="#diag--item--H-16"]').length, h41: v.querySelectorAll('a.btn[href="#diag--item--H-41"]').length }; }""", REMOTE_URL)
 
     def section(p):
@@ -26306,9 +26307,10 @@ def w47_remote(browser, kw):
         return t.startswith(spec[0]) and t.endswith(spec[1]) and len(t) == spec[2]
 
     # a) the hub on desktop and iPhone, 390 x 844 and 320 x 568; the home-screen icon leads with Safari로 열기
-    THREE = [["리모컨 열기", REMOTE_URL, True], ["주소 복사", "button", False], ["설정 방법", "#remote--setup", False]]
-    FOUR = [["리모컨 열기", REMOTE_URL, True], ["Safari로 열기", SAF, False], ["주소 복사", "button", False], ["설정 방법", "#remote--setup", False]]
-    APPROW = [["Safari로 열기", SAF, True], ["리모컨 열기", REMOTE_URL, False], ["주소 복사", "button", False], ["설정 방법", "#remote--setup", False]]
+    DEMO = ["미리보기", "remote-demo.html", False]  # v0.34.1 the pair
+    THREE = [["리모컨 열기", REMOTE_URL, True], DEMO, ["주소 복사", "button", False], ["설정 방법", "#remote--setup", False]]
+    FOUR = [["리모컨 열기", REMOTE_URL, True], DEMO, ["Safari로 열기", SAF, False], ["주소 복사", "button", False], ["설정 방법", "#remote--setup", False]]
+    APPROW = [["Safari로 열기", SAF, True], DEMO, ["리모컨 열기", REMOTE_URL, False], ["주소 복사", "button", False], ["설정 방법", "#remote--setup", False]]
     for ua, init, name, want in ((None, None, "desktop", THREE), (IOS, None, "iPhone", FOUR), (IOS, APP, "home-screen icon", APPROW)):
         for vp in ((390, 844), (320, 568)):
             c, p, e = fresh(ua, init, vp)
@@ -26317,7 +26319,7 @@ def w47_remote(browser, kw):
             g = hub(p)
             tag = "%s %d x %d" % (name, vp[0], vp[1])
             ok(g["first"] == ["#diag", "‹ 기기"] and g["h2"].startswith("리모컨 안내"), "W47R a) %s hub: back link ‹ 기기 to #diag first, h2 리모컨 안내 (%r, %r)" % (tag, g["first"], g["h2"]))
-            ok(g["secs"] == [["기기 조작 열기 실제 기기", None], ["사용법 읽기", None]], "W47R a) %s hub: two parts, the remote's marked 실제 기기 (%r)" % (tag, g["secs"]))
+            ok(g["secs"] == [["기기 조작 실제 기기", None], ["사용법 읽기", None]], "W47R a) %s hub: two parts, the remote's marked 실제 기기 (%r)" % (tag, g["secs"]))
             ok(len(g["dev"]) == 1 and g["dev"][0] <= g["tabTop"] and g["boxes"] == 1 and g["ctrls"] == want,
                "W47R a) %s hub: one device link above the tab bar (%r, tab bar %r), one remote box, the row of remoteRow() %r (%r)" % (tag, g["dev"], g["tabTop"], [x[0] for x in want], g["ctrls"]))
             ok([r[:3] for r in g["rows"]] == ROWS, "W47R a) %s hub: the seven task rows (%r)" % (tag, [r[:3] for r in g["rows"]]))
@@ -28926,7 +28928,7 @@ def w49_first(browser, kw):
     p.select_option("#env-fw", "미확인")
     p.wait_for_timeout(100)
     go(p, "#home")
-    ok(p.evaluate(HOME, REMOTE_URL)["btns"] == [SETUP, OPEN, DEMO], "W49 1) 장비 상태 back to 미확인 is no record")
+    ok(p.evaluate(HOME, REMOTE_URL)["btns"] == [["리모컨 열기", REMOTE_URL, True], DEMO], "W49 1) 장비 상태 back to 미확인: 처음 설정 does not lead again")  # v0.34.1
     go(p, "#diag--item--H-01")
     p.select_option('select[data-f="st"]', "fail")
     p.wait_for_timeout(100)

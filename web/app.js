@@ -54,6 +54,7 @@
   function badge(text, cls, title, at) {
     var ko = KO[text], m = /^(.*?)(?: (\d+))?$/.exec(ko || text), id = BSIGN[m[1]];
     if (ko) title = (title ? title + ' · ' : '') + text;
+    if (m[1] === '문서' && !title) id = ''; // the kind of a row of 찾기 is a word like the other kinds there
     if (id) return SIGN.get(id, { n: m[1] + (m[2] ? ' ' + m[2] : ''), w: m[1], v: m[2] || '', t: title, cls: 'badge', at: at });
     return '<span class="badge tag ' + (cls || '') + '"' + (title ? ' title="' + esc(title) + '"' : '') + (at || '') + '>' + esc(ko || text) + '</span>';
   }
@@ -522,6 +523,8 @@
     if (REC.ui.was !== '1') { REC.ui.was = '1'; uiKeep(); }
   }
   function openDone() { OPEN.first = false; }
+  // back from the unit's page (kept whole by Safari): 홈 is drawn again, without 처음 설정 in front
+  window.addEventListener('pageshow', function (e) { if (e.persisted && $('#view .remset') && !openFirst()) route(); });
   function openFirst() { return OPEN.first && general() && noRecord(); } // a first record or song ends it as well
   // what is this phone's own (ui) is kept here at once; the account store gets it with this phone's next record
   function uiKeep() { if (STORE.local) lsSet(KEY, JSON.stringify(REC)); }
@@ -1784,7 +1787,7 @@
     for (i = 0; i <= 80; i++) { var s = Math.sin(i / 80 * Math.PI * 2) * 0.9, c2 = curve[Math.round((s + 1) / 2 * (n - 1))]; wav.push([170 + i / 80 * 140, 60 - s * 45]); }
     var out = []; for (i = 0; i <= 80; i++) { var s2 = Math.sin(i / 80 * Math.PI * 2) * 0.9, c3 = curve[Math.round((s2 + 1) / 2 * (n - 1))]; out.push([170 + i / 80 * 140, 60 - c3 * 45]); }
     return vzSvg('<line class="g0" x1="20" x2="130" y1="60" y2="60"/><line class="g0" x1="75" x2="75" y1="12" y2="108"/><path class="c1" d="M20 105L130 15"/><path class="c0" d="' + vzPath(pts) + '"/>' +
-      '<text class="t" x="75" y="118" text-anchor="middle">입력 → 출력</text><line class="g0" x1="170" x2="310" y1="60" y2="60"/><path class="c1" d="' + vzPath(wav) + '"/><path class="c0" d="' + vzPath(out) + '"/><text class="t" x="240" y="118" text-anchor="middle">사인파: 회색 원래 · 금색 뒤</text>', cap);
+      '<text class="t" x="75" y="118" text-anchor="middle">입력 → 출력</text><line class="g0" x1="170" x2="310" y1="60" y2="60"/><path class="c1" d="' + vzPath(wav) + '"/><path class="c0" d="' + vzPath(out) + '"/><text class="t" x="240" y="118" text-anchor="middle">사인파: 회색 원래 · 흰색 뒤</text>', cap);
   }
   function vzTime(series, cap, xlab) {
     var all = []; series.forEach(function (s) { all = all.concat(s); });
@@ -1807,16 +1810,16 @@
     if (id === 'wah') {
       var fw = 400 * Math.pow(5, S('pedal', 60) / 100);
       return vzFreq([vzResp([['bandpass', fw, 5]]).map(function (d) { return d + 10; }), vzResp([['bandpass', 400, 5]]).map(function (d) { return d + 10; }), vzResp([['bandpass', 2000, 5]]).map(function (d) { return d + 10; })],
-        '금색 = 지금 페달 위치 <b>' + Math.round(fw) + ' Hz</b> 봉우리 · 회색 = 발뒤꿈치(400 Hz)와 발끝(2 kHz)');
+        '흰색 = 지금 페달 위치 <b>' + Math.round(fw) + ' Hz</b> 봉우리 · 회색 = 발뒤꿈치(400 Hz)와 발끝(2 kHz)');
     }
     if (id === 'autowah') {
       var top = 500 + S('sens', 70) * 22;
-      return vzFreq([vzResp([['bandpass', top, 5]]).map(function (d) { return d + 10; }), vzResp([['bandpass', 450, 5]]).map(function (d) { return d + 10; })], '피킹 순간 봉우리가 ' + Math.round(top) + ' Hz까지 올라갔다(금색) 450 Hz로 돌아옴(회색): 감도가 높을수록 높이');
+      return vzFreq([vzResp([['bandpass', top, 5]]).map(function (d) { return d + 10; }), vzResp([['bandpass', 450, 5]]).map(function (d) { return d + 10; })], '피킹 순간 봉우리가 ' + Math.round(top) + ' Hz까지 올라갔다(흰색) 450 Hz로 돌아옴(회색): 감도가 높을수록 높이');
     }
     if (id === 'cab') {
       var near = (spec.set && spec.set.mic || 'near') === 'near';
       return vzFreq([vzResp([['highpass', 90, 0.7], ['peaking', 3000, 1, near ? 5 : -4], ['lowpass', near ? 6500 : 3200, 0.7]]), vzResp([['highpass', 90, 0.7], ['peaking', 3000, 1, near ? -4 : 5], ['lowpass', near ? 3200 : 6500, 0.7]])],
-        '금색 = 지금(' + (near ? '가까운 마이크: 3 kHz 밝음, 6.5 kHz까지' : '먼 마이크: 고역이 일찍 떨어짐') + ') · 회색 = 반대 위치 · 스피커가 저역 90 Hz 아래와 고역을 자름');
+        '흰색 = 지금(' + (near ? '가까운 마이크: 3 kHz 밝음, 6.5 kHz까지' : '먼 마이크: 고역이 일찍 떨어짐') + ') · 회색 = 반대 위치 · 스피커가 저역 90 Hz 아래와 고역을 자름');
     }
     if (id === 'od' || id === 'dist' || id === 'fuzz' || id === 'boost') {
       var v = id === 'boost' ? S('level', 60) : S(id === 'fuzz' ? 'fuzz' : 'drive', 60), k = id === 'boost' ? 1.2 + v / 40 : (id === 'od' ? 1.5 + v / 12 : (id === 'dist' ? 3 + v / 5 : 6 + v / 3));
@@ -1839,7 +1842,7 @@
       var pr = 0.08 + S('rate', 25) / 100 * 4, pd = 100 + S('depth', 70) * 9, oc = vzOC();
       if (!oc) return '';
       var notch = function (fc) { var tot = new Float32Array(VZF.length), out = new Float32Array(VZF.length), j; for (j = 0; j < 4; j++) { var b = oc.createBiquadFilter(), m = new Float32Array(VZF.length), ph = new Float32Array(VZF.length); b.type = 'allpass'; b.frequency.value = fc; b.Q.value = 0.6; b.getFrequencyResponse(VZF, m, ph); for (i = 0; i < VZF.length; i++) tot[i] += ph[i]; } for (i = 0; i < VZF.length; i++) out[i] = 20 * Math.log10(Math.max(1e-3, Math.abs(Math.cos(tot[i] / 2)))); return out; };
-      return vzFreq([notch(Math.max(80, 700)), notch(Math.max(80, 700 - pd * 0.6)), notch(700 + pd)], '파인 대역(노치)이 ' + Math.round(Math.max(80, 700 - pd)) + '~' + Math.round(700 + pd) + ' Hz 사이를 초당 ' + pr.toFixed(2) + '번 오감 · 금색 = 가운데, 회색 = 양 끝');
+      return vzFreq([notch(Math.max(80, 700)), notch(Math.max(80, 700 - pd * 0.6)), notch(700 + pd)], '파인 대역(노치)이 ' + Math.round(Math.max(80, 700 - pd)) + '~' + Math.round(700 + pd) + ' Hz 사이를 초당 ' + pr.toFixed(2) + '번 오감 · 흰색 = 가운데, 회색 = 양 끝');
     }
     if (id === 'tremolo') {
       var tr = 1 + S('rate', 45) / 100 * 10, td = S('depth', 70) / 100;
@@ -1855,13 +1858,13 @@
       var at = 0.05 + S('attack', 50) / 100 * 0.9;
       pts = []; for (i = 0; i <= 120; i++) { var t4 = i / 120 * 2, env = t4 < at ? t4 / at : Math.exp(-(t4 - at) * 1.2); pts.push([20 + i / 120 * 290, 100 - env * 85]); }
       var pick = []; for (i = 0; i <= 120; i++) { var t5 = i / 120 * 2; pick.push([20 + i / 120 * 290, 100 - Math.exp(-t5 * 1.2) * 85]); }
-      return vzTime([pts, pick], '금색 = 스웰: ' + Math.round(at * 1000) + ' ms 동안 서서히 커짐 · 회색 = 원래 피킹 (어택이 즉시 나옴)', '시간 (2초)');
+      return vzTime([pts, pick], '흰색 = 스웰: ' + Math.round(at * 1000) + ' ms 동안 서서히 커짐 · 회색 = 원래 피킹 (어택이 즉시 나옴)', '시간 (2초)');
     }
     if (id === 'gate') {
       var thrg = S('threshold', 50), hold = 0.25 + (100 - thrg) / 100 * 0.6;
       pts = []; for (i = 0; i <= 120; i++) { var t6 = i / 120 * 1.5, sig = Math.exp(-t6 * 3); pts.push([20 + i / 120 * 290, 100 - (t6 < hold ? sig : 0.02) * 85]); }
       var raw = []; for (i = 0; i <= 120; i++) { var t7 = i / 120 * 1.5; raw.push([20 + i / 120 * 290, 100 - Math.max(Math.exp(-t7 * 3), 0.12) * 85]); }
-      return vzTime([pts, raw], '금색 = 게이트 뒤: ' + Math.round(hold * 1000) + ' ms 뒤 닫혀 잡음이 사라짐 · 회색 = 원래 (음이 줄어든 뒤 잡음이 남음)', '시간 (1.5초)');
+      return vzTime([pts, raw], '흰색 = 게이트 뒤: ' + Math.round(hold * 1000) + ' ms 뒤 닫혀 잡음이 사라짐 · 회색 = 원래 (음이 줄어든 뒤 잡음이 남음)', '시간 (1.5초)');
     }
     if (id === 'octave') {
       var up = (spec.set && spec.set.mode || 'up') === 'up', mx = S('mix', 60) / 70;
@@ -2204,7 +2207,7 @@
     [-40, -70, -100].forEach(function (d) { var y = tlY(d).toFixed(1); g += '<line class="g" x1="22" x2="314" y1="' + y + '" y2="' + y + '"/><text class="t" x="0" y="' + (Number(y) + 3) + '">' + d + '</text>'; });
     return '<svg class="vz" viewBox="0 0 320 120" aria-hidden="true">' + g + '<path id="tlsd" class="c1" d=""/><path id="tlsw" class="c0" d=""/></svg>' +
       '<svg class="vz tl-sc" viewBox="0 0 320 48" aria-hidden="true"><line class="g0" x1="0" x2="320" y1="24" y2="24"/><path id="tlsc" class="c0" d=""/></svg>' +
-      '<p class="vz-cap">주파수 분석 (Hz, dB): 회색 점선 원래 소리 · <b>금색 체인</b>, 음량 맞춤 반영 · 아래 줄은 체인 파형</p>';
+      '<p class="vz-cap">주파수 분석 (Hz, dB): 회색 점선 원래 소리 · <b>흰색 체인</b>, 음량 맞춤 반영 · 아래 줄은 체인 파형</p>';
   }
   // the user's own guitar file (best: a DI recording, no effects): first 30 s, mono, normalised; note starts found by level
   function tlOnsets(d, sr) {
