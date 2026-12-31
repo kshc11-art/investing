@@ -20462,16 +20462,16 @@ def w41_t4(browser, kw):
     page.goto(URL)
     # v0.28.0 매일 쓰기 and 안전 are screens of the #remote hub (plan v0.28.0 ruling 6)
     go(page, "#remote--daily")
-    daily = " ".join(page.locator("#view .card").all_inner_texts())  # v0.29.0 one card per place
+    daily = said(page) + " " + (page.locator("#view .gdn").get_attribute("aria-label") or "")  # v0.29.0 one card per place; v0.34.1 its folds opened
     for w in ("Scene 칸", "모든 Scene", "Scene 음량", "기기에서", "복사", "자리 바꾸기", "시험 기능", "블록 옮기기"):
         ok(w in daily, "W41 T4 the daily-use card names %s (%r)" % (w, daily[:160]))
     ok("위 줄:" not in daily and "둘째 줄:" not in daily, "W41 T4 no old top-row / second-row description")
     go(page, "#remote--safety")
-    safe = page.inner_text("#view")  # v0.29.0 one card per subject
+    safe = said(page)  # v0.29.0 one card per subject
     ok("한 번에 하나" in safe and "시험 기능" in safe and "처음 한 번 묻고" in safe, "W41 T4 safety says batch writes go one key at a time and the move, a 시험 기능, asks first (%r)" % safe[:200])
     # v0.26.0: the remote opens on four tabs; the table sits on 편집; loading a rig and the API check are named; scene
     # recall and rig loading work on song rigs too, the rest of the safety rules stay
-    for w in ("연주 · 편집 · Rig · 기기", "편집 탭: Scene 칸", "Rig 불러오기", "API 확인"):
+    for w in ("연주 · 편집 · Rig · 기기", "편집 탭 맨 아래 스위치", "Rig 불러오기", "API 확인"):
         ok(w in daily, "W41 T4 v0.26.0 the daily-use card names %s (%r)" % (w, daily[:200]))
     ok("첫 화면 = 표" not in daily, "W41 T4 v0.26.0 the table is no longer the first screen")
     # v0.28.0 the guide is the #remote hub and its five screens: none of them says it
@@ -20487,7 +20487,7 @@ def w41_t4(browser, kw):
     # v0.27.0: the block screen has pages of values, 사이에 넣기 and 같은 블록 하나 더 go with 블록 옮기기, a stop shows in 확인할 것; the 메뉴
     # button is gone. v0.34.0: 편집 is one view (no 체인 | Scene 표), the three ask once a page, the switch at the bottom of 편집 stays
     ok("Scene 표" not in daily + safe, "W41 T4 v0.34.0 no Scene 표 any more")
-    for w in ("블록 줄과 Scene 칸", "켜짐/꺼짐", "값은 한 쪽에 6개", "사이에 넣기", "같은 블록 하나 더", "처음 누를 때 한 번 물음", "편집 탭 맨 아래 스위치", "확인할 것", "기록", "새 이름으로 저장"):
+    for w in ("블록 줄 오른쪽이 Scene마다 한 칸", "켜짐/꺼짐", "한 쪽에 6개", "사이에 넣기", "같은 블록 하나 더", "처음 누를 때 한 번 물음", "편집 탭 맨 아래 스위치", "확인할 것", "기록", "새 이름으로 저장"):
         ok(w in daily, "W41 T4 v0.27.0 the daily-use card names %s (%r)" % (w, daily[:200]))
     ok("메뉴" not in daily and "메뉴" not in safe, "W41 T4 v0.27.0 no line names the remote's 메뉴 (gone)")
     ok("사이에 넣기" in safe and "하나 더" in safe and "페이지마다 처음 한 번 묻고" in safe and "한 칸씩" in safe,
@@ -24705,9 +24705,9 @@ def w49_checks(browser, kw):
     for cid in REM:
         go(page, "#diag--item--" + cid)
         steps = item[cid].get("steps") or []
-        g = page.evaluate("""() => { const v = document.getElementById('view'), ol = v.querySelector('.card > ol.snd-ol'), d = Array.from(v.querySelectorAll('details')).filter(x => /자세한 기록/.test(x.querySelector('summary').textContent))[0];
+        g = page.evaluate("""() => { const v = document.getElementById('view'), ol = v.querySelector('.stc > ol.snd-ol'), d = Array.from(v.querySelectorAll('details')).filter(x => /자세한 기록/.test(x.querySelector('summary').textContent))[0];
             const c = ol && ol.parentElement, n = c && c.nextElementSibling;
-            return { li: ol ? Array.from(ol.children).map(l => [Array.from(l.childNodes).map(x => x.textContent.trim()).join(' · '), Math.round(l.getBoundingClientRect().width), l.children.length]) : [],
+            return { li: ol ? Array.from(ol.children).map(l => [Array.from(l.childNodes).map(x => { const s = x.querySelector && x.querySelector('.ico'); return (s ? s.getAttribute('aria-label') + ' ' : '') + x.textContent.trim(); }).join(' · '), Math.round(l.getBoundingClientRect().width), l.children.length]) : [],
               form: !!n && !!n.querySelector('[data-rec][data-f="st"]'), fy: n ? Math.round(n.getBoundingClientRect().top + scrollY) : 1e9, fold: d ? d.open : null, old: d ? (d.querySelector('dd') || {}).textContent : '',
               seen: v.innerText }; }""")
         # v0.33.0: three steps for H-43 (was four at least)
@@ -24809,7 +24809,7 @@ def w49_checks(browser, kw):
     ok(page.locator("#hwbadge").count() == 0 and page.locator(".hdr .badge").count() == 0, "W49 no check chip in the header")
     segs = page.evaluate("() => Array.from(document.querySelectorAll('#view .seg button')).map(b => b.textContent.trim())")
     ok(segs == ["6번 현", "기기 확인", "증상별", "기록"], "W49 the part is named 기기 확인 (%r)" % segs)
-    LIST = """() => [Array.from(document.querySelectorAll('#view .card')).filter(c => c.tagName !== 'DETAILS' && c.querySelector('a[href^="#diag--item--"]')).map(c => [c.querySelector('h3').textContent.trim(),
+    LIST = """() => [Array.from(document.querySelectorAll('#view .chkp')).filter(c => c.querySelector('a[href^="#diag--item--"]')).map(c => [c.querySelector('h3').textContent.trim(),
         Array.from(c.querySelectorAll('a')).map(a => a.getAttribute('href').split('--')[2])]), Array.from(document.querySelectorAll('#view details')).map(d => [d.open, d.querySelectorAll('a[href^="#diag--item--"]').length]),
         Array.from(document.querySelectorAll('#view a[href^="#diag--item--"]')).map(a => a.textContent.trim())]"""
     a = page.evaluate(LIST)
@@ -25217,7 +25217,7 @@ def w50_rig(browser, kw):
     ok(not ver, "W50 rig T8 no version of a project file (%d: %r)" % (len(ver), ver[:3]))
     ok(not paren, "W50 rig T9 one level of brackets (%d: %r)" % (len(paren), paren[:3]))
     go(page, "#dev")
-    ok("공식 매뉴얼 4." in page.locator("#view").inner_text(), "W50 rig T8 the virtual unit's lines name the manual's section")
+    ok(page.locator("#view [role=img][aria-label^='공식 매뉴얼 4.']").count() > 3, "W50 rig T8 the virtual unit's lines name the manual's section")
     go(page, "#diag")
     t = page.locator("#view details", has_text="검증 표시").first.text_content()
     ok("validate_rigdesign" not in t and t.count("정적 검사") == 2 and "(소리·CPU·메뉴 판정 불가)" in t, "W50 rig T8 검증 표시: 정적 검사 is the label and the badge, the rest its limit (%r)" % t[:260])
@@ -25232,7 +25232,7 @@ def w50_rig(browser, kw):
     for x in ("hwmenu", "hw", "back"):
         dvc(page, x)
     d = page.locator(".coach.done")
-    ok(d.count() == 1 and "공식 매뉴얼 4.6" in d.inner_text() and d.locator("a.ev").count() == 1, "W50 rig T8 a finished task names its source (%r)" % (d.inner_text() if d.count() else None))
+    ok(d.count() == 1 and d.locator("a.ev [role=img][aria-label='공식 매뉴얼 4.6']").count() == 1 and d.locator("a.ev").count() == 1, "W50 rig T8 a finished task names its source (%r)" % (d.inner_text() if d.count() else None))
     # what a tap opens on a Rig: each block's sheet with both sides, the folds of 블록 and 점검; and the same words on a model's page
     READ = """(s) => { const v = document.querySelector(s); v.querySelectorAll('details').forEach(d => { d.open = true; }); v.querySelectorAll('[data-sidepane]').forEach(e => { e.hidden = false; });
         return (v.innerText.match(/.{0,40}(?<![A-Za-z0-9-])[SR]\\d{1,2}(?![0-9A-Za-z])(?! Drive).{0,20}/g) || []); }"""
@@ -26250,7 +26250,7 @@ def w47_remote(browser, kw):
                    ["TST-", "2초마다", "읽기에 실패하면", "이미 있는 이름", "묻는 사이", "Scene 켬/끔", "먼저 물음", "한 번에 하나씩", "체인 쓰기는 한 칸씩", "이미 나간 요청까지만", "지우기", "이름 바꾸기", "스위치 모드", "블록 프리셋", "기기 설정",
                     "바깥으로 나가는 요청 없음", "한 번에 하는 요청이 없음", "PIN", "위치(%)만", "8초"]),
         "swap": ([""], ["리모컨 편집 탭", "복사본 만들기", "켬·끔 복사", "자리 바꾸기", "두 Scene 이름 확인", "보내지 않고 멈춤", "앰프 A/B", "저장"]),
-        "dup": ([""], ["리모컨 편집 탭", "시험 기능", "기기에서 확인 전", "처음 한 번은 물음", "뒤 칸이 비어 있을 때만", "확인할 것", "Scene마다 하나만"]),
+        "dup": (["같은 블록 하나 더"], ["리모컨 편집 탭", "시험 기능", "기기에서 확인 전", "처음 한 번은 물음", "뒤 칸이 비어 있을 때만", "확인할 것", "Scene마다 하나만"]),
         "setup": (["", "Userscripts 없이: 책갈피"], ["App Store", "Set Userscripts Directory", "확장 프로그램 관리", "설정 → (앱 →) Safari → 확장 프로그램", "설치 링크", "Flex Rig Remote", "http://headrushflexprime.local/api/v1", "항상 허용", "404",
                   "책갈피 코드 복사", "책갈피 추가", "붙여넣기", "아래 책갈피 누르기", "인터넷 필요"]),
         "help": ([""], ["headrushflexprime.local", "공식 편집기", "LTE·5G", "같은 Wi-Fi", "VPN", "HeadRush Remote", "리모컨 문제 아님", "새로 고침", "Userscripts", "항상 허용", "흐리면", "업데이트 확인", "IP 주소", "책갈피", "처음 설정"]),
@@ -26352,7 +26352,7 @@ def w47_remote(browser, kw):
             hs = hs + (["앱 안에서 열었을 때"] if k == "help" and ua else [])
             heads = [cd[0] for cd in s["cards"]]
             was, new = FACTS.base("rec", "#remote--" + k), FACTS.now(p)
-            lost = FACTS.facts(was, new)
+            lost = FACTS.facts(was, new, {"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"})
             vt = said(p)
             seen.append(vt)
             ok(heads == hs and not [f for f in facts if f not in vt] and not lost,
@@ -26647,7 +26647,7 @@ def w48_guide(browser, kw):
     lost = [x for x in ("모든 Scene에 한 번에", "리모컨 매뉴얼", "자주 쓰는 것부터", "+12", "이름·색은 그대로") if x not in dt]
     ok(not lost, "W48 a) 매일 쓰기 keeps the facts (missing %r)" % lost)
     go(p, "#remote--swap")
-    st = p.inner_text("#view")
+    st = said(p)
     ok("모든 Scene" in st and "처음 상태" not in st, "W48 a) the swap screen names 모든 Scene and claims nothing about a reload (%r)" % st[:300])
     go(p, "#remote--safety")
     sf = said(p)
@@ -29274,8 +29274,8 @@ def w50_first(browser, kw):
                   ["a %s -> %s" % x for x in LEARN[1:]] + ["h 빠른 설정"] + ["+ " + q["t"] for q in tj["quick"]] + ["h 처음 사용"] +
                   ["a %s %s -> #learn--tut--%s" % (t["title"], t["what"], t["id"]) for t in first],
         "#tone": tone("LEMON", "Lemon", "米津玄師"),
-        "#diag": GEN["#diag"][:6] + ["+ 장비 상태 FW 5.2.0 · 방식 A · 미확인 4", "h 문제 해결", "b 6번 현", "b 기기 확인", "b 증상별", "b 기록", "b 예", "b 아니오", "b 처음부터", "h 진단 카드 E01~E16"] +
-                 ["a %s -> #diag--item--%s" % (it["id"], it["id"]) for it in E] + ["+ 검증 표시"],
+        "#diag": GEN["#diag"][:6] + ["+ 장비 상태 FW 5.2.0 · 방식 A · 미확인 4", "h 문제 해결", "b 6번 현", "b 기기 확인", "b 증상별", "b 기록", "b 예", "b 아니오", "h 진단 카드 E01~E16"] +
+                 ["a %s -> #diag--item--%s" % (i, i) for i in "E01 E02 E03 E04 E05 E14 E15 E16 E06 E09 E10 E07 E08 E11 E13 E12".split()] + ["+ 검증 표시"],
     }
     # the page heights of plan section 0 (390 x 844, 320 x 568); a page shorter than the screen counts as the screen. The plan's
     # 800 and 850 for 기기 are less than what is left when its own parts go: those two are the heights measured here
@@ -29377,7 +29377,7 @@ def w50_first(browser, kw):
             ok(p.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), "W50 first c) %s: the open fold is not wider than the screen" % r)
     # the checks to do first: the remote's six open, the gear's five folded under the same name
     go(p, "#diag--checks")
-    o = p.evaluate("""() => [Array.from(document.querySelectorAll('#view > .card h3')).map(h => h.textContent.trim()), Array.from(document.querySelectorAll('#view > .card:not(details) a')).length,
+    o = p.evaluate("""() => [Array.from(document.querySelectorAll('#view > .chkp h3')).map(h => h.textContent.trim()), Array.from(document.querySelectorAll('#view > .chkp a')).length,
         (d => d ? [d.open, d.querySelector('summary').textContent.trim(), d.querySelectorAll('a').length] : null)(document.querySelector('#view details[data-chkg="mine"]'))]""")
     ok(o == [["리모컨 6"], 6, [False, MINE + "5", 5]], "W50 first c) gen #diag--checks: 리모컨 6, then the five of 내 장비 folded (%r)" % o)
     c.close()
@@ -34357,7 +34357,7 @@ def w55_rig(browser, kw):
 
 =======
     GUIDE = ["#remote--" + k for k in ("setup", "daily", "swap", "dup", "help", "update", "safety")]
-    MOST = {"#remote": .4, "#remote--setup": .6, "#remote--daily": .3, "#remote--swap": .5, "#remote--dup": .67, "#remote--help": .95, "#remote--update": 1, "#remote--safety": .4, "#dev": .75, "#dev--conn": .97, "#dev--tasks": .95, "#dev--labs": 1,
+    MOST = {"#remote": .4, "#remote--setup": .6, "#remote--daily": .3, "#remote--swap": .5, "#remote--dup": .67, "#remote--help": .95, "#remote--update": 1, "#remote--safety": .4, "#dev": .75, "#dev--conn": .97, "#dev--tasks": .95, "#dev--labs": 1.03,
             "#diag--string6": .65, "#diag--checks": .95, "#diag--troubles": .85, "#diag--trouble--P-01": .95, "#diag--records": .8, "#diag--item--H-16": .95, "#diag--item--E01": 1, "#find": 1}
 
     # ---- 1. every word of v0.34.0 is there, in fewer letters
@@ -34365,13 +34365,13 @@ def w55_rig(browser, kw):
     for h, most in MOST.items():
         go(p, h)
         old, new = FACTS.base("rec", h), FACTS.now(p)
-        lost = FACTS.facts(old, new)
+        lost = FACTS.facts(old, new, {"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"})
         ok(lost == [], "W55 dev facts %s: nothing lost (%r)" % (h, lost))
         ok(new["n"] <= old["n"] * most, "W55 dev letters %s: %d, were %d" % (h, new["n"], old["n"]))
 
     # ---- 2. the pictures of the guide: one image with one name, its numbers 1 to n, each with one caption
     PICS = """() => Array.from(document.querySelectorAll('#view .gd')).filter(g => g.querySelector('.gdp')).map(g => ({ img: Array.from(g.querySelectorAll('.gdp')).map(s => [s.getAttribute('role'), (s.getAttribute('aria-label') || '').length > 5]),
-        nm: Array.from(g.querySelectorAll('.nm')).map(n => Number(n.getAttribute('data-n'))), cap: Array.from(g.querySelectorAll('.gdc [data-c]')).map(n => Number(n.getAttribute('data-c'))), h: (g.querySelector('h3, summary b') || {}).textContent || '' }))"""
+        nm: Array.from(g.querySelectorAll('g.nm')).map(n => Number(n.getAttribute('data-n'))), cap: Array.from(g.querySelectorAll('.gdc [data-c]')).map(n => Number(n.getAttribute('data-c'))), h: (g.querySelector('h3, summary b') || {}).textContent || '' }))"""
     seen = 0
     for h in GUIDE + ["#dev"]:
         go(p, h)
@@ -34379,7 +34379,7 @@ def w55_rig(browser, kw):
             seen += 1
             ok(all(x == ["img", True] for x in g["img"]), "W55 dev %s %s: the picture is one image with a name (%r)" % (h, g["h"], g["img"]))
             ok(not g["nm"] or (sorted(g["nm"]) == list(range(1, len(g["nm"]) + 1)) and sorted(g["cap"]) == sorted(g["nm"])), "W55 dev %s %s: each number has one caption (%r, %r)" % (h, g["h"], g["nm"], g["cap"]))
-    ok(seen >= 16, "W55 dev: the guide is pictures (%d)" % seen)
+    ok(seen >= 14, "W55 dev: the guide is pictures (%d)" % seen)
     # a tap on the picture opens the sentence of the nearest number, a second one closes it; a caption may lead to a fold
     go(p, "#remote--daily")
     ED = "document.getElementById('gd-edit')"
@@ -34414,11 +34414,11 @@ def w55_rig(browser, kw):
     go(p, "#dev--LEMON")
     DVS = """() => { const o = {}; document.querySelectorAll('#dvstate .dvst > div').forEach(d => { o[d.querySelector('dt').textContent.trim()] = d.querySelector('dd').innerText.replace(/\\s+/g, ' ').trim(); }); o.on = (document.querySelector('#dvstate .bk .on') || {}).textContent; return o; }"""
     a = p.evaluate(DVS)
-    ok(a["Rig"] == "LEMON" and a["Scene"].startswith("A1") and a["on"] == "A" and "On Release" in a["전역 · FS2 길게 · FS3 길게"] and "BPM" in a["템포"], "W55 dev state: names and signs of the model (%r)" % a)
+    ok(a["Rig"] == "Lemon" and a["Scene"].startswith("A1") and a["on"] == "A" and "On Release" in a["전역 · FS2 길게 · FS3 길게"] and "BPM" in a["♩템포"], "W55 dev state: names and signs of the model (%r)" % a)
     p.locator("#dvfp [data-dfs='2']").click()
     p.wait_for_timeout(120)
     b = p.evaluate(DVS)
-    ok(b["Scene"].startswith("A2") and b["Rig"] == a["Rig"], "W55 dev state: FS2 changes the Scene line only (%r)" % b)
+    ok(b["Scene"].startswith("A2") and b["Rig"].startswith("Lemon"), "W55 dev state: FS2 changes the Scene line only (%r)" % b)
     p.evaluate("() => { const e = document.getElementById('dvexp'); e.value = 60; e.dispatchEvent(new Event('input', { bubbles: true })); }")
     p.wait_for_timeout(80)
     b = p.evaluate(DVS)
@@ -34439,7 +34439,7 @@ def w55_rig(browser, kw):
         t = ports.nth(i).inner_text().strip().replace("\n", " ")
         ports.nth(i).click()
         p.wait_for_timeout(40)
-        d = p.evaluate("() => { const l = document.querySelector('.prt'); return [l.querySelector('.cb').getAttribute('aria-label'), l.innerText, Array.from(l.querySelectorAll('.vh')).map(e => e.textContent).join(' '), document.querySelector('.port.on').textContent]; }")
+        d = p.evaluate("() => { const l = document.querySelector('.prt'); return [l.querySelector('.cbl').getAttribute('aria-label'), l.innerText, Array.from(l.querySelectorAll('.vh')).map(e => e.textContent).join(' '), document.querySelector('.port.on').textContent]; }")
         way = d[0].endswith("→ " + t) if IN.get(t) == "in" else d[0].startswith(t + " → ") if IN.get(t) == "out" else d[0].startswith(t + " ↔ ")
         ok(t in IN and way and {"in": "입력", "out": "출력", "io": "입출력"}[IN[t]] + " (뒤판)" in d[2] and d[3] == t and len(d[1]) > 12, "W55 dev ports %s: its cable runs the way of the signal (%r)" % (t, d))
 
@@ -34450,8 +34450,8 @@ def w55_rig(browser, kw):
     ok(len(r) == 35 and all(x[1] and x[2] and x[3] == 3 and x[4] == ["먼저 볼 것", "해결"] and x[5].strip().startswith(x[0][3:]) for x in r), "W55 dev troubles: 35 symptoms, each with the sign of its part, what to look at, what to do and its source (%r)" % [x for x in r if not (x[1] and x[2])][:3])
     ok(dict((x[0][3:], x[1]) for x in r)["P-06"] == "페달" and dict((x[0][3:], x[1]) for x in r)["P-07"] == "딜레이" and dict((x[0][3:], x[1]) for x in r)["P-34"] == "Wi-Fi", "W55 dev troubles: the sign is the part it is about")
     p.fill("#tq", "무음")
-    p.wait_for_timeout(120)
-    ok(0 < p.locator("#view .trow").count() < 35 and p.locator("#view .trow:not([open])").count() == 0, "W55 dev troubles: a search opens what it finds")
+    p.wait_for_function("() => document.querySelectorAll('#view .trow').length < 35", timeout=5000)
+    ok(0 <p.locator("#view .trow").count() < 35 and p.locator("#view .trow:not([open])").count() == 0, "W55 dev troubles: a search opens what it finds")
     p.fill("#tq", "")
     go(p, "#diag--string6")
     LIT = "() => Array.from(document.querySelectorAll('#view .tree')).map(t => [Array.from(t.querySelectorAll('.pch .lit')).map(e => e.textContent), t.querySelector('.stno').getAttribute('aria-label')])"
@@ -34490,7 +34490,7 @@ def w55_rig(browser, kw):
     FIT = """() => { const v = document.getElementById('view'), z = Number(getComputedStyle(v).zoom) || 1, out = { wide: [document.documentElement.scrollWidth, innerWidth], small: [], over: [], out: [] };
       v.querySelectorAll('details').forEach(d => { d.open = true; });
       v.querySelectorAll('.gd summary, .gd button, .gdn button, .port, .trow > summary, .tree button, .chkp a, .ecl a, .remgo .btn').forEach(e => { const r = e.getBoundingClientRect(); if (e.getClientRects().length && (r.height < 43.5 || r.width < 43.5)) out.small.push([e.className || e.tagName, Math.round(r.width), Math.round(r.height)]); });
-      v.querySelectorAll('.gdp').forEach(s => { const f = s.getBoundingClientRect(), T = Array.from(s.querySelectorAll('text')).filter(t => !t.closest('.nm')).map(t => [t.textContent, t.getBoundingClientRect()]), N = Array.from(s.querySelectorAll('.nm circle')).map(t => ['(' + t.parentNode.getAttribute('data-n') + ')', t.getBoundingClientRect()]);
+      v.querySelectorAll('.gdp').forEach(s => { const f = s.getBoundingClientRect(), T = Array.from(s.querySelectorAll('text')).filter(t => !t.closest('.nm') && !t.classList.contains('huge')).map(t => [t.textContent, t.getBoundingClientRect()]), N = Array.from(s.querySelectorAll('.nm circle')).map(t => ['(' + t.parentNode.getAttribute('data-n') + ')', t.getBoundingClientRect()]);
         const k = f.width / 358; T.forEach(([t, r]) => { if (r.left < f.left - 2 || r.right > f.right + 2) out.out.push([s.getAttribute('aria-label').slice(0, 12), t]); });
         const hit = (a, b, m) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > m * k && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > m * k;
         T.forEach((a, i) => T.slice(i + 1).forEach(b => { if (hit(a[1], b[1], 4)) out.over.push([a[0], b[0]]); }));

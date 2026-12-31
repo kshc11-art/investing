@@ -4980,7 +4980,7 @@
   function cableSvg(P, to) {
     var trs = !/TS 기타/.test(P[4]), d = P[3], plug = P[0] === 'usb' ? '<rect class="pg" x="0" y="17" width="34" height="22" rx="4"/><rect class="pm" x="34" y="20" width="0" height="0"/>' :
       '<path class="pm" d="M0 28l6-5h30v10H6z"/>' + (trs ? '<path class="rn" d="M14 23v10"/>' : '') + '<path class="rn" d="M9 23v10"/><rect class="pg" x="36" y="19" width="30" height="18" rx="5"/>';
-    return '<svg class="cb" viewBox="0 0 358 56" role="img" aria-label="' + esc((d === '입력' ? to + ' → ' + P[1] : d === '출력' ? P[1] + ' → ' + to : P[1] + ' ↔ ' + to)) + '">' + plug + '<path class="cl" d="M' + (P[0] === 'usb' ? 34 : 66) + ' 28c40 0 40 14 80 14s40-14 78-14"/><path class="ar" d="' + (d === '입력' ? 'M152 35l-8 7 8 7' : d === '출력' ? 'M140 35l8 7-8 7' : 'M148 35l8 7-8 7M140 35l-8 7 8 7') + '"/><rect class="tb" x="224.5" y="8.5" width="133" height="39" rx="12"/><text x="291" y="32">' + esc(to) + '</text></svg>';
+    return '<svg class="cbl" viewBox="0 0 358 56" role="img" aria-label="' + esc((d === '입력' ? to + ' → ' + P[1] : d === '출력' ? P[1] + ' → ' + to : P[1] + ' ↔ ' + to)) + '">' + plug + '<path class="cl" d="M' + (P[0] === 'usb' ? 34 : 66) + ' 28c40 0 40 14 80 14s40-14 78-14"/><path class="ar" d="' + (d === '입력' ? 'M152 35l-8 7 8 7' : d === '출력' ? 'M140 35l8 7-8 7' : 'M148 35l8 7-8 7M140 35l-8 7 8 7') + '"/><rect class="tb" x="224.5" y="8.5" width="133" height="39" rx="12"/><text x="291" y="32">' + esc(to) + '</text></svg>';
   }
   // [the port map, the signal trace]. v0.31.0: a phone without records reads neither this project's connection (방식 A) nor the
   // two THR-II parts of the trace
@@ -6605,7 +6605,7 @@
   function diagTroubles() {
     var q = (UI.tq || '').toLowerCase();
     return '<input type="search" id="tq" aria-label="증상 검색" placeholder="증상 검색 (끊김, 무음, CPU)" value="' + esc(UI.tq || '') + '">' + D.troubles.map(function (g) {
-      var items = g.items.filter(function (it) { return !q || it.cells.join(' ').toLowerCase().indexOf(q) >= 0; });
+      var items = g.items.filter(function (it) { return !q || (it.cells.join(' ') + ' ' + (TPART[it.id] || [''])[0]).toLowerCase().indexOf(q) >= 0; }); // the word of its sign too: 무음, Wi-Fi
       if (!items.length) return '';
       return '<section class="trg"><h3 class="sech">' + esc(g.title) + '</h3>' + items.map(function (it) {
         return '<details' + (q ? ' open' : '') + ' id="tr-' + it.id + '" class="trow"><summary>' + tSign(it.id) + '<span class="grow">' + esc(it.cells[0]) + '</span></summary>' + tBody(g, it) + '</details>';
@@ -9496,7 +9496,7 @@
       return;
     }
     if (!f || !f.closest('.gd') || t.closest('a,button,summary')) return;
-    $$('.nm', f).forEach(function (n) { var r = n.getBoundingClientRect(), q = Math.pow(r.left + r.width / 2 - e.clientX, 2) + Math.pow(r.top + r.height / 2 - e.clientY, 2); if (q < d) { d = q; b = n; } });
+    $$('g.nm', f).forEach(function (n) { var r = n.getBoundingClientRect(), q = Math.pow(r.left + r.width / 2 - e.clientX, 2) + Math.pow(r.top + r.height / 2 - e.clientY, 2); if (q < d) { d = q; b = n; } });
     if (!b) return;
     x = $('.gdc [data-c="' + b.getAttribute('data-n') + '"]', f.closest('.gd'));
     if (!x) return;
@@ -9506,7 +9506,7 @@
     else gdLit(x.closest('.gd'), b.getAttribute('data-n'), true);
   });
   // the number on the picture is filled while its sentence is open
-  function gdLit(g, n, on) { var m = g && $('.nm[data-n="' + n + '"]', g); if (m) m.classList.toggle('lit', on); }
+  function gdLit(g, n, on) { var m = g && $('g.nm[data-n="' + n + '"]', g); if (m) m.classList.toggle('lit', on); }
   document.addEventListener('toggle', function (e) { var l = e.target.closest && e.target.closest('.gdc [data-c]'); if (l) gdLit(l.closest('.gd'), l.getAttribute('data-c'), e.target.open); }, true);
   // one part of the guide without a picture: a heading and its lines, each a sign or number, its words and its sentence
   var REMBODY = {
