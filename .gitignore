@@ -12,3 +12,6 @@ __pycache__/
 # design skills: installed per machine, pinned in skills-lock.json (v0.19.0: out of the repo, 2,474 files)
 .agents/
 .claude/skills/
+# written on each machine by the same install (agents of the design skill, hooks): never in the repository
+.claude/agents/
+.claude/settings.local.json
