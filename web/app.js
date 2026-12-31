@@ -3096,7 +3096,7 @@
       var m = /^([A-Z][A-Za-z -]*?) (\d{1,3}(?:\.\d+)?)$/.exec(x.trim());
       if (m && Number(m[2]) <= 100 && !/^(Down|Freq|Mode|Type)/.test(m[1])) kn.push('<span class="sk">' + knobSvg(Number(m[2]) / 100, 'sm') + '<span>' + esc(m[1]) + ' <b>' + esc(m[2]) + '</b></span></span>'); else w.push(x);
     });
-    return (kn.length ? '<span class="sks">' + kn.join('') + '</span>' : '') + (w.length ? '<span class="sw">' + lx(w.join(', ')) + '</span>' : '');
+    return (kn.length ? '<span class="sks">' + kn.join('') + '</span>' : '') + (w.length ? '<span class="skw">' + lx(w.join(', ')) + '</span>' : '');
   }
   function toneChain(t) { return t.pre.map(function (x) { return x[0]; }).concat([t.amp[0], t.cab[0]], t.post.map(function (x) { return x[0]; })); }
   // ------------------------------------------------------- tones
@@ -6470,11 +6470,11 @@
     return x[1] ? '<span class="gly" role="img" aria-label="' + esc(x[0]) + '">' + (x[1] === 'fs' ? SVGI.fs : SIGN.svg(gic(x[1]))) + '</span>' : SIGN.plate(x[0], 'on', { plain: true });
   }
   // ① ② ③ in a text are a list; [공식 …] at the end the book, any other source its words
-  function steps3(t) { var l = String(t).split(/\s*[①②③④⑤]\s*/).filter(Boolean); return /①/.test(t) ? '<ol>' + l.map(function (x) { return '<li>' + linkify(x) + '</li>'; }).join('') + '</ol>' : '<span>' + linkify(t) + '</span>'; }
+  function steps3(t) { var l = String(t).split(/\s*[①②③④⑤]\s*/).filter(Boolean); return /①/.test(t) ? '<ol>' + l.map(function (x) { return '<li>' + lx(x) + '</li>'; }).join('') + '</ol>' : '<span>' + lx(t) + '</span>'; }
   function tBody(g, it) {
-    var c = it.cells, src = said(c[3]).replace(/^\[공식\]$/, '');
+    var c = it.cells;
     return '<dl class="tb"><dt>' + ico('mag', g.columns[1]) + '</dt><dd>' + steps3(c[1]) + '</dd><dt>' + ico('M14.500 6.500a4 4 0 0 1 5-3.800l-2.500 2.500.500 2 2 .500 2.300-2.300a4 4 0 0 1-5.300 4.600L8.500 18a2 2 0 1 1-2.800-2.800l8-8z', g.columns[2]) + '</dt><dd>' + steps3(c[2]) + '</dd>' +
-      '<dt class="vh">' + esc(g.columns[3]) + '</dt><dd class="src"><span class="no">' + esc(it.id) + '</span>' + (/공식/.test(c[3]) ? SIGN.proof('book', { n: '공식' }) : '') + (src ? linkify(c[3]) : '') + '</dd></dl>';
+      '<dt class="vh">' + esc(g.columns[3]) + '</dt><dd class="src"><span class="no">' + esc(it.id) + '</span>' + lx(c[3]) + '</dd></dl>';
   }
   var TREE = [
     { q: '① 앰프 없는 생음에서도 6번 현만 튐·울렁임', yes: ['기타 자체 → E01·E14·E15', ['E01', 'E14', 'E15']], no: 2 },

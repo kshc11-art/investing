@@ -34446,6 +34446,9 @@ def w55_dev(browser, kw):
         way = d[0].endswith("→ " + t) if IN.get(t) == "in" else d[0].startswith(t + " → ") if IN.get(t) == "out" else d[0].startswith(t + " ↔ ")
         ok(t in IN and way and {"in": "입력", "out": "출력", "io": "입출력"}[IN[t]] + " (뒤판)" in d[2] and d[3] == t and len(d[1]) > 12, "W55 dev ports %s: its cable runs the way of the signal (%r)" % (t, d))
 
+    y = p.evaluate("() => { const r = q => document.querySelector(q).getBoundingClientRect(), a = Array.from(document.querySelectorAll('#dvfp .sl b.ab')).map(e => e.scrollWidth - e.clientWidth); return [r('.trc').top - r('.pmap').bottom, r('.pmap').top - r('#dvfp').bottom, r('#dvfp').height, Math.max(0, ...a), document.querySelector('#dvleds .led').offsetWidth]; }")
+    ok(y[0] >= 0 and y[1] >= 0 and y[2] > 500 and y[3] <= 1 and y[4] >= 40, "W55 dev conn: the unit, its back and the trace stand one under the other, the pedals and the LEDs keep their size (%r)" % y)
+
     # ---- 4. 문제 해결: a sign for the part of the chain, everything once
     go(p, "#diag--troubles")
     r = p.evaluate("""() => Array.from(document.querySelectorAll('#view .trow')).map(d => { d.open = true; const g = d.querySelector('summary [role=img]');
