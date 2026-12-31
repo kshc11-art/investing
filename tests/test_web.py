@@ -31496,7 +31496,7 @@ def w53_kind(browser, kw):
     ok(sorted(reach) == sorted(types[1:]) and len(st["log"]) == n0, "W53 every block is reached through one kind, nothing sent (%d)" % (len(st["log"]) - n0))
     kind("drive")
     at = page.evaluate(W53_AT)
-    ok(page.locator("#frr-pn .kg.on").count() == 1 and (at is None or at[3] == "drive"), "W53 a kind chosen: the kinds are a rail, the focus stays on the one pressed (%r)" % at)
+    ok(page.locator("#frr-pn .kg.on").count() == 1 and page.locator("#frr-pn .kg .pl.off").count() == 11 and page.locator("#frr-pn .kg [data-v='drive'] .pl:not(.off)").count() == 1 and (at is None or at[3] == "drive"), "W53 a kind chosen: the kinds are a rail, it alone is lit, the focus stays on the one pressed (%r)" % at)
     a = page.evaluate("""() => { const g = document.getElementById('__flexrig_remote').shadowRoot.querySelector('.kg'), b = g.querySelector('[data-v=drive]').getBoundingClientRect(), r = g.getBoundingClientRect();
       return b.left >= r.left - 1 && b.right <= r.right + 1; }""")
     ok(a, "W53 the chosen kind stands inside the rail")

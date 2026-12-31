@@ -6711,7 +6711,11 @@
     l = g.children;
     for (i = 0; i < l.length; i++) if (l[i].getAttribute('data-v') === KL.cur) cur = l[i];
     if (!cur) { KL.cur = ''; cur = l[0]; }
-    for (i = 0; i < l.length; i++) l[i].setAttribute('aria-pressed', String(l[i] === cur));
+    for (i = 0; i < l.length; i++) {
+      l[i].setAttribute('aria-pressed', String(l[i] === cur));
+      // in the rail only the kind chosen is lit
+      if ((x = l[i].querySelector('.pl'))) x.className = 'pl k-' + l[i].getAttribute('data-v') + ' sm' + (KL.cur && l[i] !== cur ? ' off' : '');
+    }
     g.className = 'kg' + (KL.cur ? ' on' : '');
     l = box.children;
     for (i = l.length; i--;) {
