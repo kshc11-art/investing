@@ -8071,6 +8071,8 @@
       d.px = ev.clientX;
       d.py = ev.clientY;
       if (!up) dgMove(d);
+      // a mouse's click comes in the same task as its lift, before dgEnd below
+      else if (d.on) DG.eat = Date.now() + 500;
     }
     // the rows are drawn anew by a drop: once the touch has ended on the one it began on
     if (up) setTimeout(function () {

@@ -32585,6 +32585,21 @@ def w54_demo(browser, kw):
        "W54 Palace OD and Amp changed places with every value (%r)" % line(page)[:160])
     shut(page)
 
+    # the way back with the handle: a mouse that lifts the block over the one before it and lets go
+    a, b = [page.locator("#frr-cv [data-a='grip'][data-v='%d']" % n).bounding_box() for n in (4, 3)]
+    x, y, to = a["x"] + a["width"] / 2, a["y"] + a["height"] / 2, b["y"] + b["height"] / 2 - 6
+    page.mouse.move(x, y)
+    page.mouse.down()
+    for i in range(1, 9):
+        page.mouse.move(x, y + (to - y) * i / 8)
+        page.wait_for_timeout(30)
+    page.mouse.up()
+    page.wait_for_timeout(400)
+    if page.locator("#frr-pn [data-a='gatego']").count():
+        page.locator("#frr-pn [data-a='gatego']").click()
+    until(page, lambda: chain(page) == CH and (get(page, P + "Palace_OD"), get(page, P + "Amp")) == vals and "맞음" in line(page),
+          "W54 a drag by the handle brings Palace OD back to slot 3 with its values", 300)
+
     # 7 저장, 새 이름으로 저장
     ok(get(page, "/Evil/API/Rigs")["dirty"] is True, "W54 the unit has changes that are not saved")
     page.locator("#frr .acts [data-a='save']").click()
