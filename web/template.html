@@ -149,7 +149,7 @@ details.trow>summary{gap:12px;padding:8px 0;align-items:flex-start;line-height:1
 .gl{display:block;flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .gl .f{fill:currentColor}.gl .n{stroke:var(--ground)}.gl text{fill:var(--ground);stroke:none;font:700 11px var(--font);text-anchor:middle}
 .sgn{display:inline-flex;align-items:center;gap:5px;color:var(--mut);vertical-align:middle}
-.sgn>.w{display:none}.sgn.say>.w{display:inline;font-size:var(--t2);font-weight:400;letter-spacing:0;line-height:1.3}.sgn>.v{font-size:var(--t2);font-weight:600;font-variant-numeric:tabular-nums}
+.sgn>.w{display:none}.sgn.say>.w{display:inline;white-space:nowrap;font-size:var(--t2);font-weight:400;letter-spacing:0;line-height:1.3}.sgn>.v{font-size:var(--t2);font-weight:600;font-variant-numeric:tabular-nums}
 .sgn.fsg{color:var(--ink)}.sgn.fsg .gl{width:26px;height:26px}
 .si-real,.si-ok,.si-pass{color:var(--ink)}.btn .sgn{color:inherit}.si-pass .gl{color:var(--ok)}.si-fail .gl{color:var(--risk)}.si-warn .gl{color:var(--warn)}
 .sgn.flip .gl{transform:scaleX(-1)}.sgn.to-up .gl{transform:rotate(-90deg)}.sgn.to-down .gl{transform:rotate(90deg)}.sgn.to-left .gl{transform:scaleX(-1)}
@@ -235,14 +235,14 @@ p .badge{margin:0 2px}
 .scb .d{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.scb .none{align-items:center;justify-content:center;color:var(--mut2)}
 .scb .lit{background:var(--panel3);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}.scb .lit::before{opacity:1}.scb .lit .plt.off{background:var(--panel3)}.scb a:not(.lit) .plt.off{background:var(--panel)}
 /* the head of a part: small and quiet, the names under it are what is read */
-.sech,main>h3.sech{display:flex;align-items:center;gap:8px;font-size:var(--t2);font-weight:600;color:var(--mut);letter-spacing:0;line-height:1.4;margin:28px 0 6px}
+.sech,main>h3.sech{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-size:var(--t2);font-weight:600;color:var(--mut);letter-spacing:0;line-height:1.4;margin:28px 0 6px}
 .hc:first-child>.ho:first-child .sech:first-of-type,.hero.top>.sech{margin-top:8px}
 @media(max-height:600px){.scb .d{display:none}.scb>*{min-height:0}.hero .chn{margin:4px 0 12px}}
 /* the tasks that are no tab's name: a sign, the name, what it is about in signs */
 .goals a{display:flex;align-items:center;gap:12px;min-height:52px;color:var(--ink)}.goals a+a{border-top:1px solid var(--line)}
 .goals .gt{flex:1;min-width:0}.goals .gt b{font-weight:600}.goals .ends{display:flex;gap:8px}
 /* the drawing of the unit as the door of 가상 기기 */
-.devdoor{display:block;color:var(--ink)}.devdoor .cap{display:flex;align-items:center;gap:8px;min-height:44px}.devdoor .cap b{font-size:var(--t4)}.devdoor .chev{margin-left:auto}
+.devdoor{display:block;color:var(--ink)}.ho+.ho>.devdoor{margin-top:20px}.devdoor .cap{display:flex;align-items:center;gap:8px;min-height:44px}.devdoor .cap h3{display:flex;align-items:center;gap:8px;font-size:var(--t4)}.devdoor .chev{margin-left:auto}
 .setlist .n,.list .n{flex:none;color:var(--mut2);font-size:var(--t2)}.rempart .who{display:flex;align-items:center;gap:5px;font-size:var(--t2);color:var(--mut)}.rempart .who .gl{width:15px;height:15px}
 /* a fold that is a row of the ground */
 .fold{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.fold+.fold{border-top:0}.fold>summary{min-height:56px;padding:6px 0;list-style:none}.fold>summary::-webkit-details-marker{display:none}
@@ -274,7 +274,7 @@ p .badge{margin:0 2px}
 main>h3{margin:28px 0 8px}
 .tuning{font-size:var(--t2);color:var(--amber-ink);font-weight:700}
 .setlist .tuning{display:block;margin-top:3px;line-height:1.45}.tuning.std{color:var(--mut);font-weight:600}
-.songs li{gap:0}.songs .tuning{display:inline;margin:0}.songs .tabgo svg{padding:0;width:18px;height:18px;background:none;color:var(--mut)}
+.songs li{gap:0}.songs .tuning{display:inline;margin:0;white-space:nowrap}.songs .tabgo svg{padding:0;width:18px;height:18px;background:none;color:var(--mut)}
 /* ---------------------------------------------------------------- the rig board (scene preview) */
 .tape{display:inline-flex;align-items:center;gap:6px;color:var(--mut);font-weight:700;font-size:var(--t2);line-height:1.2}
 .dev{background:var(--panel);color:var(--ink);border-radius:20px;padding:14px;box-shadow:inset 0 0 0 1px var(--line)}

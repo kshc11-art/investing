@@ -522,7 +522,7 @@
     if (REC.ui.was !== '1') { REC.ui.was = '1'; uiKeep(); }
   }
   function openDone() { OPEN.first = false; }
-  function openFirst() { return OPEN.first && noRecord(); } // a first record or song ends it as well
+  function openFirst() { return OPEN.first && general() && noRecord(); } // a first record or song ends it as well
   // what is this phone's own (ui) is kept here at once; the account store gets it with this phone's next record
   function uiKeep() { if (STORE.local) lsSet(KEY, JSON.stringify(REC)); }
   function loadRec() {
@@ -1108,7 +1108,7 @@
     var more = D.rigs.filter(function (r) { return r.kind === 'song' && !inSet[r.id]; });
     return '<h3 class="sech" id="setl-t">합주 세트리스트</h3><ul class="setlist songs">' + rows + '</ul>' +
       (more.length ? '<h3 class="sech">탭 연습</h3><ul class="setlist songs" data-list="tab">' + more.map(function (r) {
-        return '<li><a href="' + H('tab', r.id) + '"><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist) + '</span></span></a>' + tabGo(r).replace('aria-label', 'tabindex="-1" aria-hidden="true" title') + '</li>';
+        return '<li><a href="' + H('tab', r.id) + '"><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist) + '</span></span></a>' + '<span class="play tabgo" aria-hidden="true">' + ICON.tab + '</span></li>';
       }).join('') + '</ul>' : '') + SIGN.note('표준이 아닌 튜닝만 표시') + SIGN.note('탭 연습: 채보 파일 + 음원 → 탭이 소리에 맞춰 움직임') +
       '<ul class="setlist"><li><a href="#send"><span class="gly">' + TIC.send + '</span><span class="grow"><span class="rn">입력표</span></span><span class="chev" aria-hidden="true"></span></a></li></ul>';
   }
@@ -1160,8 +1160,8 @@
       SIGN.note('Scene 단추: 설계에서 고름 · 기기 Scene은 그대로') + '</section>';
   }
   // the drawing of the unit as the door of 가상 기기
-  function devDoor(tag) {
-    return '<a class="devdoor" href="#dev">' + SIGN.device({}, { big: true, name: '조작 실습 · 화면 · 풋스위치 · 노브 눌러 보기' }) + '<span class="cap"><' + (tag || 'b') + '>가상 기기</' + (tag || 'b') + '>' + mark('가상') + '<span class="chev" aria-hidden="true"></span></span></a>';
+  function devDoor() {
+    return '<a class="devdoor" href="#dev">' + SIGN.device({}, { big: true, name: '조작 실습 · 화면 · 풋스위치 · 노브 눌러 보기' }) + '<span class="cap"><h3>가상 기기' + mark('가상') + '</h3><span class="chev" aria-hidden="true"></span></span></a>';
   }
   V.home = function () {
     var safety = safetyBanner(), pend = chkPend(), gen = general();
@@ -1184,7 +1184,7 @@
     // the unit itself opens 홈 while there is nothing to go on with; it is then the door of 가상 기기
     var pic = !cont && gen ? devDoor() : '';
     // an example Rig is nothing to go on with: it stands under the remote
-    var rig = rigObj(cr, gen || !own ? '예시 Rig' : !songSeen() ? '범용 Rig' : cont ? '최근 곡' : '이어서', false);
+    var rig = rigObj(cr, same ? '이어서' : gen || !own ? '예시 Rig' : !songSeen() ? '범용 Rig' : cont ? '최근 곡' : '이어서', false);
     // v0.31.0: the two tasks that are no tab's name. v0.34.1: rows; what each is about is its signs
     var G = [['합주 준비', H('rig', hr.id, 'pedal'), GICON.scene, SIGN.get('lvl') + SIGN.get('pedal', { n: '볼륨 페달' })]].concat(pic ? [] : [['가상 기기', '#dev', GICON.fs, SIGN.unit('pretend', { n: gen ? '조작 실습' : '실습용 · 기기 아님', bare: true })]]);
     var goals = '<nav class="goals" aria-label="작업"><h3 class="sech">작업</h3>' + G.map(function (g) { return '<a href="' + g[1] + '"><span class="gly">' + g[2] + '</span><span class="gt"><b>' + esc(g[0]) + '</b></span><span class="ends">' + g[3] + '</span><span class="chev" aria-hidden="true"></span></a>'; }).join('') + '</nav>';
@@ -1256,7 +1256,7 @@
     // v0.24.0: the first 레슨 screen starts with the next first-use step and the quick settings (were on home)
     // v0.28.0 (design-v0280 4): the first screen is the 배우기 tab: the virtual device (practice, not the unit), then 레슨
     // v0.34.1: its nine parts stand as names with their sign (learnGrid) instead of a strip with five of them off the screen
-    return (full ? '<h2>배우기</h2>' + devDoor('b') + nextCue() + learnGrid() + quickCard() + '<h3 class="sech">처음 사용</h3>' : '<h2>레슨</h2>' + seg) +
+    return (full ? '<h2>배우기</h2>' + devDoor() + nextCue() + learnGrid() + quickCard() + '<h3 class="sech">처음 사용</h3>' : '<h2>레슨</h2>' + seg) +
       '<ul class="list">' + extra + items + '</ul>' + (cat === 'first' && !full ? learnMine(false) : '');
   };
   // the fold of 배우기: the THR-II and 6번 현 steps; quick: with their two 빠른 설정 items
@@ -1269,7 +1269,7 @@
   // v0.31.0: 배우기 of a phone without records: the next step, then every part of 레슨 as a row (5 of the strip's 9 were off the
   // screen's side), 빠른 설정 one row
   // v0.34.1: the drawing of the unit is the door of 가상 기기, the parts are names with their sign in two columns
-  function learnHub() { return '<h2>배우기</h2>' + devDoor('b') + nextCue() + learnGrid() + quickCard() + learnMine(true); }
+  function learnHub() { return '<h2>배우기</h2>' + devDoor() + nextCue() + learnGrid() + quickCard() + learnMine(true); }
   function learnGrid() {
     var f = firstTuts();
     return '<h3 class="sech">레슨</h3><ul class="picks parts">' + learnParts().map(function (x) {
