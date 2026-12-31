@@ -245,12 +245,13 @@
   function wentSay() {
     var l = S.went, n = {}, u = {}, ks = [], i, run = false, w;
     S.went = [];
-    if (!l.length || Math.max(S.askAt, S.rdAt || 0) - l[l.length - 1].at > WENT_MS) return '';
+    // a run waits for each answer (8 s at most) before its next read, so its writes have no such limit
+    for (i = 0; i < l.length; i++) run = run || !!l[i].run;
+    if (!l.length || (!run && Math.max(S.askAt, S.rdAt || 0) - l[l.length - 1].at > WENT_MS)) return '';
     for (i = 0; i < l.length; i++) {
       if (!n.hasOwnProperty(l[i].k)) { n[l[i].k] = 0; ks.push(l[i].k); }
       n[l[i].k]++;
       u[l[i].k] = l[i].u;
-      run = run || !!l[i].run;
     }
     for (i = 0; i < ks.length; i++) ks[i] += u[ks[i]] === 'c' ? '' : (u[ks[i]] === 's' ? ' ' : ' 값 ') + n[ks[i]] + '개';
     w = ((S.rigs || {}).loadedName || '(이름 없음)') + '에 ' + ks.join(', ') + '가 들어갔을 수 있음 · 저장하지 말고 기기에서 Rig 다시 불러오기 · ';
@@ -1175,32 +1176,72 @@
     for (var i = 0; S.types && i < S.types.length; i++) if (isEmpty(S.types[i])) return i;
     return -1;
   }
-  // v0.33.0 the slot a block was put in and when: until SETTLE_MS later a value (pump) and a model (enumSet) for it wait, as
-  // the device may still put the block back to its defaults; then the chain is read once more (hotLook)
-  var HOT = { n: 0, at: 0 };
-  function hotFor(n) { return HOT.n === n ? HOT.at + SETTLE_MS - Date.now() : 0; }
-  function cool(n) {
-    var t = hotFor(n), off0 = S.off, at = HOT.at;
-    if (t <= 0) return Promise.resolve();
-    return wait(t).then(function () { var x; if (S.busy || S.off !== off0 || HOT.at !== at) { x = new Error('gone'); x.status = -1; x.gone = true; throw x; } });
+  // v0.33.0 the blocks put in with 블록 넣기 (and the new one of 사이에 넣기) not looked at since: [{ n the slot, idx, rig, at
+  // when, done says what the slot holds }]. The unit may put such a block back to its defaults or take it out again: until
+  // SETTLE_MS after it went in a value (pump) and a model (enumSet) for it wait, then the chain is read once (hotLook; while
+  // another write is on the way, after it), or by a 저장 that comes first (hotHeld). A chain write to the slot ends it.
+  // hotW counts the chain writes: a model that waited does not go out after one (the block's name may be another's now)
+  var HOT = [], hotW = 0;
+  // ms left for slot n (0: any)
+  function hotFor(n) {
+    var i, t = 0;
+    for (i = 0; i < HOT.length; i++) if (!n || HOT[i].n === n) t = Math.max(t, HOT[i].at + SETTLE_MS - Date.now());
+    return t;
   }
-  function hotLook(n, idx, done) {
-    var at = HOT.at, off0 = S.off;
-    wait(Math.max(0, hotFor(n))).then(function () {
-      if (HOT.at !== at || S.off !== off0 || S.busy || S.job) return;
+  function hotOff(n) { HOT = HOT.filter(function (h) { return h.n !== n; }); }
+  function cool(n) {
+    var t = hotFor(n), off0 = S.off, w = hotW;
+    if (t <= 0) return Promise.resolve();
+    return wait(t).then(function () {
+      var x;
+      if (S.off !== off0) throw offErr();
+      if (hotW !== w) { x = new Error('gone'); x.status = -1; x.gone = true; throw x; }
+    });
+  }
+  function hotLook(h) {
+    var off0 = S.off;
+    function go() {
+      if (HOT.indexOf(h) < 0 || S.off !== off0) return null;
+      if (S.busy || S.job) return wait(300).then(go);
       return api.get('/Evil/Engine/Patch/Chain').then(function (c) {
-        if (HOT.at !== at || S.off !== off0 || S.busy || S.job || !chainRead(c) || modSame(c['ModuleType' + n], idx)) return;
-        return load().then(function (ok) { if (ok) done(); });
+        if (HOT.indexOf(h) < 0 || S.off !== off0 || !chainRead(c)) return null;
+        if (S.busy || S.job) return wait(300).then(go);
+        hotOff(h.n);
+        return modSame(c['ModuleType' + h.n], h.idx) ? null : hotOut([h]);
       });
-    }).then(null, function () {});
+    }
+    wait(Math.max(0, h.at + SETTLE_MS - Date.now())).then(go).then(null, function () {});
+  }
+  // the blocks l are not in their slots: the screen is read, and on their Rig each says so. Gives those of that Rig
+  function hotOut(l) {
+    return load().then(function (ok) {
+      l = l.filter(function (h) { return sameRig(S.rigs, h.rig); });
+      if (ok) l.forEach(function (h) { h.done(); });
+      return l;
+    });
+  }
+  // 저장 and 새 이름으로 저장 ([T3] layGate): the rest of the 1.5 s, then one chain read; '' or the line that stops the press
+  function hotHeld() {
+    if (!HOT.length) return Promise.resolve('');
+    return wait(hotFor(0)).then(function () { return api.get('/Evil/Engine/Patch/Chain'); }).then(function (c) {
+      var l;
+      if (!chainRead(c)) return '저장 안 함 · 넣은 블록 확인 못 함 · 저장 다시';
+      l = HOT.filter(function (h) { return !modSame(c['ModuleType' + h.n], h.idx); });
+      HOT = [];
+      if (!l.length) return '';
+      return hotOut(l).then(function (l) {
+        return !l.length ? '' : '저장 안 함 · ' + l.map(function (h) { return h.n + '번 칸에 ' + S.types[h.idx]; }).join(', ') + ' 안 들어감 · DSP 부족일 수 있음';
+      });
+    });
   }
   // a chain change: one slot, after the chain and then the rig are read again; the chain is read until it shows the slot
   // so, SETTLE_MS at most (mvShows, [T3]; v0.33.0), then the screen is read (new blocks start from defaults). check(slot, f) on that read (f: fresh's answer, its Routing too):
   // false stops it; v0.27.1b (GPT review v0.8.0 I) an error with a line of its own (e.hold) stops it, the screen is read
   // again and the line said (빈 칸에 다시 넣기 held)
   function chainSet(n, idx, check, done) {
-    var body = {}, name = S.rigs && S.rigs.loadedName, lost, off0 = S.off;
+    var body = {}, name = S.rigs && S.rigs.loadedName, lost, off0 = S.off, h = null;
     body['ModuleType' + n] = idx;
+    hotW++;
     // values still waiting go first: a chain change can give a block another object name
     lost = drop();
     function said() { if (lost) el.st.textContent += ' · 기다리던 값 안 보냄'; }
@@ -1209,17 +1250,25 @@
       // v0.27.0 review: the remote closed while the chain was read (리모컨 닫기 stops what has not gone out)
       if (S.off !== off0) throw new Error('closed');
       if (!check(f.sl[n - 1], f)) throw new Error('slot');
+      hotOff(n);
       return api.put('/Evil/Engine/Patch/Chain', body);
     })).then(function () {
-      HOT.n = 0;
       // what a move put into this slot before is not there any more: its look owed goes
       if (MV.owe) MV.owe.blks = MV.owe.blks.filter(function (b) { return b.at !== n; });
-      if (!isEmpty(S.types[idx])) { HOT.n = n; HOT.at = MV.at = Date.now(); }
+      if (!isEmpty(S.types[idx])) { MV.at = Date.now(); HOT.push(h = { n: n, idx: idx, rig: rigKey(S.rigs), at: MV.at, done: done }); }
       return mvShows(n, idx);
     }).then(function (in1) {
+      // it never showed in the 1.5 s: the read of the screen says what the slot holds
+      if (!in1) hotOff(n);
       S.busy = false;
-      return load().then(function (ok) { return { ok: ok, in1: in1 }; });
-    }).then(function (r) { if (r.ok) { done(); said(); if (r.in1 && HOT.n === n) hotLook(n, idx, done); } }, function (e) {
+      return load();
+    }).then(function (ok) {
+      if (!ok) return;
+      done();
+      said();
+      if (h && S.slots[n - 1].type !== S.types[idx]) hotOff(n);
+      else if (h) hotLook(h);
+    }, function (e) {
       S.busy = false;
       if (e && e.message === 'closed') return;
       if (e && e.hold) return load().then(function (ok) { if (ok) { status(e.hold); said(); } });
@@ -1946,6 +1995,8 @@
       if (S.cur && S.cur.s.path === c.s.path) openSlot(c.s.n, true);
     }, function (e) {
       wrote(e);
+      // it waited behind a block put in (cool) and the chain was written meanwhile
+      if (e && e.gone) say(k + ' 안 보냄 · 다시 고르기');
       if (e && !e.lock && e.status !== 404 && S.cur && S.cur.s.path === c.s.path) openSlot(c.s.n, true);
     });
   }
@@ -3910,12 +3961,15 @@
     m.rt0 = f.routing;
     m.scn = !!(c && c.list.length);
     m.cur = c ? c.cur : null;
+    // read after mvReady's wait: a block put in before and there now needs no look of its own
+    HOT = HOT.filter(function (h) { return !modSame(f.raw[h.n - 1], h.idx); });
   }
   // before a run reads anything: a block put in less than 1.5 s ago settles, and the look owed of the run before is made
   function mvReady(m) {
-    return wait(Math.max(0, HOT.n ? HOT.at + SETTLE_MS - Date.now() : 0)).then(function () { mvPin(m); return mvOwed(); }).then(function (w) {
+    return wait(hotFor(0)).then(function () { mvPin(m); return mvOwed(); }).then(function (w) {
       mvPin(m);
       if (w) throw sayErr('옮긴 뒤 비교 안 된 블록이 있음 (' + w + ') · 다시 읽기로 비교하거나 저장한 뒤에');
+      if ((w = mvNoAns())) throw sayErr(w + ' · 한 번 더');
     });
   }
   // a write of the run goes out: it may land in another Rig until a rig read after it shows this one (S.went)
@@ -3933,6 +3987,8 @@
       mvPin(m);
       p.b.sent = true;
       m.exp[p.n - 1] = p.idx;
+      hotOff(p.n);
+      hotW++;
       t = Date.now();
       mvWent(m, '체인 ' + p.n + '번 칸 쓰기', 'c');
       return track(api.put(CHAIN, body));
@@ -4177,11 +4233,14 @@
   // the moved blocks' values (켜짐 aside, and the keys written from here since), made MV_LATE_MS after the end, or before the
   // next run reads anything, or before 저장 and 새 이름으로 저장 send. Reads only; a difference is kept as MV.diff: the first
   // 저장 stops. window.__flexrigRemote.late = false: off
-  function mvOwe(m) {
+  // got: the values read at the end; a block that differs already is in MV.diff, the others may still fall (멈춤 in the
+  // quiet time)
+  function mvOwe(m, got) {
     var R = window.__flexrigRemote, l = [], i, j, b, x;
     if (!R || R.late === false) return;
     for (i = 0; i < m.blks.length; i++) {
       b = m.blks[i];
+      if (!mvCmp([{ type: b.type, at: b.at, keys: b.keys, v: b.v, meta: b.meta, st: {} }], [got[i]]).ok) continue;
       x = { type: b.type, name: b.name, at: b.at, keys: [], v: {}, meta: b.meta, st: {} };
       for (j = 0; j < b.keys.length; j++) if (b.keys[j] !== 'On') { x.keys.push(b.keys[j]); x.v[b.keys[j]] = b.v[b.keys[j]]; }
       if (x.keys.length) l.push(x);
@@ -4196,9 +4255,17 @@
     if (S.busy || S.job || S.stale) { MV.oweT = setTimeout(mvOweT, 500); return; }
     mvOwed().then(function (w) { if (w) say('옮긴 블록 다시 비교: ' + w); });
   }
-  // what differs ('' nothing, nothing owed, or no answer: it stays owed)
+  // the look owed got no answer: it stays owed, and what waited on it stops once (held) with these words
+  function mvNoAns() {
+    if (!MV.owe || MV.owe.held) return '';
+    MV.owe.held = true;
+    return '옮긴 블록 다시 읽기 실패';
+  }
+  // what differs ('' nothing, nothing owed, or no answer: a block that gave none stays owed); not before the 1.5 s of the
+  // last block put in are over (멈춤 in the quiet time)
   function mvOwed() {
-    var o = MV.owe, l, i, b, s;
+    var o = MV.owe, l, i, b, s, t = MV.at + SETTLE_MS - Date.now();
+    if (o && t > 0) return wait(t).then(mvOwed);
     clearTimeout(MV.oweT);
     MV.oweT = 0;
     if (!o) return Promise.resolve('');
@@ -4210,15 +4277,21 @@
       l.push(s && !s.empty && s.type === b.type && s.path ? api.get(s.path).then(null, function () { return null; }) : null);
     }
     return Promise.all(l).then(function (r) {
-      var bs = [], got = [], i, c;
+      var bs = [], got = [], no1 = [], i, c, d = MV.diff;
       if (MV.owe !== o) return '';
       MV.owe = null;
       if (!sameRig(r[0], o.rig)) return '';
-      for (i = 0; i < o.blks.length; i++) if (r[i + 1] && typeof r[i + 1] === 'object') { bs.push(o.blks[i]); got.push(r[i + 1]); }
+      for (i = 0; i < o.blks.length; i++) {
+        if (r[i + 1] && typeof r[i + 1] === 'object') { bs.push(o.blks[i]); got.push(r[i + 1]); }
+        else if (l[i + 1]) no1.push(o.blks[i]);
+      }
+      if (no1.length) MV.owe = { rig: o.rig, blks: no1, held: o.held };
       c = mvCmp(bs, got);
       if (c.ok) return '';
       MV.fig.late++;
-      MV.diff = { rig: o.rig, words: c.bad, seen: false, blks: bs };
+      // beside what the same run's compare named (its blocks, all of them, are what 다시 읽기 compares)
+      if (d && sameRig(d.rig, o.rig)) { d.words += ' · ' + c.bad; d.seen = false; }
+      else MV.diff = { rig: o.rig, words: c.bad, seen: false, blks: bs };
       return c.bad;
     }, function () { return ''; });
   }
@@ -4233,12 +4306,17 @@
       return f(p, o);
     };
   })(api.put);
-  // 저장 and 새 이름으로 저장, right before they send (layGate): the look owed first
+  // 저장 and 새 이름으로 저장, right before they send (layGate): a block put in within the 1.5 s, then the look owed first
   layGate = (function (f) {
     return function (k, lay, off0) {
-      return mvOwed().then(function (w) {
+      return hotHeld().then(function (w) {
+        if (S.off !== off0) throw offErr();
+        if (w) throw sayErr(w);
+        return mvOwed();
+      }).then(function (w) {
         if (S.off !== off0) throw offErr();
         if (w) throw sayErr(GUARD.stop());
+        if ((w = mvNoAns())) throw sayErr('저장 안 함 · ' + w + ' · 저장 한 번 더');
         return f(k, lay, off0);
       });
     };
@@ -4324,7 +4402,7 @@
       if (!m.more || !c.ok) S.job = '';
       if (m.undo) MV.pend = null;
       MV.diff = c.ok ? null : { rig: m.rk, words: c.bad, seen: false, blks: m.blks };
-      if (c.ok) mvOwe(m);
+      mvOwe(m, got);
       status();
       say(mvSum(m, c));
       if (m.after) m.after(c);
@@ -4415,11 +4493,13 @@
     S.job = '';
     (e && (e.changed || e.other) ? S.lp || Promise.resolve(false) : load()).then(function (ok) {
       var here = sameRig(S.rigs, m.rk), left = [], i, b, n, l, rn = m.rk.loadedName, now = S.rigs && S.rigs.loadedName, all,
-        unk = ok !== true && !(e && (e.changed || e.other)) && m.sent, went = here ? '' : mvInto();
+        unk = ok !== true && !(e && (e.changed || e.other)) && m.sent, went = here ? '' : mvInto(), part = false;
       if (!here && typeof now === 'string') why = '기기의 Rig가 바뀜 (지금 ' + (now || '이름 없음') + (now === rn ? ', ID 다름' : '') + ')';
+      // v0.33.0: with one block not done the others stay too: one that read as sent may still fall back to its defaults
+      for (i = 0; i < m.blks.length; i++) part = part || (!m.blks[i].done && (m.blks[i].sent || m.blks[i].outOk));
       for (i = 0; i < m.blks.length; i++) {
         b = m.blks[i];
-        if (b.done || !(b.sent || b.outOk)) continue;
+        if ((b.done && !part) || !(b.sent || b.outOk)) continue;
         if (!unk) {
           n = here ? slotOf(b, S.slots) : 0;
           // a step that did not take leaves its block where it was, values and all

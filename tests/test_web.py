@@ -430,6 +430,16 @@ def dvc(page, cmd, a=None, b=None):
     page.wait_for_timeout(40)
 
 
+def tap2(page, sel):
+    """A double tap on the virtual device. The page takes two taps on the same thing within 400 ms (dtap in web/app.js, by
+    its clock) as one; two clicks from here are as far apart as the machine is slow (a GitHub runner went past 400 ms), so
+    both go out in one script with that clock held. The first click is tried before, so the target is one a finger can hit."""
+    page.locator(sel).first.click(trial=True)
+    page.evaluate("""(s) => { const now = Date.now, t = now(); Date.now = () => t;
+      try { document.querySelector(s).click(); document.querySelector(s).click(); } finally { Date.now = now; } }""", sel)
+    page.wait_for_timeout(40)
+
+
 def fs_press(page, n, hold_ms=60):
     b = page.locator('[data-dfs="%d"]' % n)
     b.evaluate("el => el.scrollIntoView({block: 'center'})")
@@ -834,8 +844,9 @@ def w13(browser, kw, R):
     page.locator('[data-dslot="1"]').click()
     ok(dv(page)["ui"]["sel"] == 1 and page.evaluate("() => document.querySelector('[data-dslot=\"1\"]').__mark === 1"), "UI-03 first tap selects in place")
     ok(page.locator('#dvselbar [data-dv="onoff"]').count() == 1, "UI-03 On/Off appears after one tap")
-    page.locator('[data-dslot="1"]').click()
-    ok(dv(page)["ui"]["scr"] == "block", "UI-03 second tap opens block settings")
+    page.wait_for_timeout(450)
+    tap2(page, '[data-dslot="1"]')
+    ok(dv(page)["ui"]["scr"] == "block", "UI-03 a double tap opens block settings")
     dvc(page, "back")
     # UI-13 scene keeps the rig, On/Off has no asterisk, deleting a block does; another rig asks; discard restores
     fs_press(page, 2)
@@ -845,8 +856,7 @@ def w13(browser, kw, R):
     dvc(page, "onoff")
     ok(not dv(page)["star"] and dv(page)["changed"], "UI-13 On/Off: changed but no *")
     page.wait_for_timeout(450)
-    page.locator('[data-dslot="7"]').click()
-    page.locator('[data-dslot="7"]').click()
+    tap2(page, '[data-dslot="7"]')
     ok(dv(page)["ui"]["scr"] == "block", "block settings for slot 8")
     dvc(page, "bdel")
     d = dv(page)
@@ -1171,8 +1181,7 @@ def w14(browser, kw, R):
     fs_press(page, 3, 1150)
     ok("길게" in page.inner_text("#dvfstl li >> nth=0"), "footswitch timeline: hold drawn")
     fs_press(page, 3)
-    dvc(page, "signode", "6")
-    dvc(page, "signode", "6")
+    tap2(page, '[data-dv="signode"][data-a="6"]')
     ok(dv(page)["ui"]["scr"] == "block" and page.locator("#dvscr .s-hd").count() == 1, "signal view: double tap opens the block screen on the touchscreen")
     dvc(page, "back")
     ok(page.locator(".sg").count() == 1, "back to the main screen shows the graph again")
@@ -1201,8 +1210,7 @@ def w14(browser, kw, R):
     ok(d["cur"]["id"] == "LEMON" and d["scene"] == sc2 and d["expSide"] == side2 == "B", "C08 saved scene %s and pedal %s come back on load" % (sc2, side2))
     # C17: replacing a block drops pedal targets whose parameter is gone
     dv_reset(page, "HYSTERIA")
-    page.locator('[data-dslot="0"]').click()
-    page.locator('[data-dslot="0"]').click()
+    tap2(page, '[data-dslot="0"]')
     dvc(page, "modelpick")
     dvc(page, "addmodel", "Octaves")
     ok(not dv(page)["cur"]["exp"]["A"]["t"] and traced(page, "Pitch"), "C17 Chord Wham -> Octaves drops the pedal A Pitch target")
@@ -1217,8 +1225,7 @@ def w14(browser, kw, R):
     dvc(page, "addmodel", "STEREO DOUBLER")
     ok(dv(page)["stereo"]["st"] is True, "C10 Stereo Doubler on: STEREO")
     page.wait_for_timeout(450)
-    page.locator('[data-dslot="0"]').click()
-    page.locator('[data-dslot="0"]').click()
+    tap2(page, '[data-dslot="0"]')
     ok(dv(page)["ui"]["scr"] == "block" and "개념값" in page.inner_text("#dvscr"), "C15 a block added from the list marks values whose device default is unknown")
     dvc(page, "back")
     page.wait_for_timeout(450)
@@ -1314,8 +1321,7 @@ def w14(browser, kw, R):
     ok(page.locator("#acc").count() == 0 and page.locator(".devhero").count() == 0, "no accessory bar, no hero card")
     # C13: a saved virtual rig survives a reload; export -> wipe -> import
     dv_reset(page, "MOTP")
-    page.locator('[data-dslot="0"]').click()
-    page.locator('[data-dslot="0"]').click()
+    tap2(page, '[data-dslot="0"]')
     dvc(page, "bdel")
     dvc(page, "savemenu")
     dvc(page, "save")
@@ -5728,6 +5734,9 @@ def mock_dev(ctx, st):
         path = up.unquote(u.path)
         body = req.post_data if req.method in ("PUT", "POST") else None
         dev_tick(st)
+        # v0.33.0 pre: fn(st, method, name) before a request is looked at (what happens on the unit right before it lands)
+        if st.get("pre"):
+            st["pre"](st, req.method, path.rsplit("/", 1)[1])
         st["log"].append((req.method, path, body))
         if req.method == "PUT":
             # v0.33.0 at_put: {number of a PUT: fn(st)}, something done on the unit right after that write is answered
@@ -25701,8 +25710,7 @@ def w42_find(browser, kw):
         if not page.locator('[data-dv="savemenu"]').count():
             return
         if cut:
-            page.locator('[data-dslot="0"]').click()
-            page.locator('[data-dslot="0"]').click()
+            tap2(page, '[data-dslot="0"]')
             dvc(page, "bdel")
         dvc(page, "savemenu")
         dvc(page, "save")
@@ -27880,8 +27888,7 @@ def w43_app(browser, kw):
         if not page.locator('[data-dv="savemenu"]').count():
             return
         if cut:
-            page.locator('[data-dslot="0"]').click()
-            page.locator('[data-dslot="0"]').click()
+            tap2(page, '[data-dslot="0"]')
             dvc(page, "bdel")
         dvc(page, "savemenu")
         dvc(page, cmd)
@@ -30711,7 +30718,8 @@ PAGE_TESTS = ("w1", "w2", "w3", "w4", "w6", "w7", "w9", "w11", "w12")  # one pag
 # __f.l: [{ m method, n name ('Rigs', 'Chain', 'Volume'), b body, s and a its place in the order of everything sent and
 # answered, t and at the page's clock then, r the answer's text (Rigs and Chain) }]. __f.halt = n: 멈춤 is pressed as the n-th
 # PUT from then goes out (__f.hit: it was there to press, the place in the order it was pressed at), __f.rest = n: 120 ms
-# after the n-th is answered; __f.nap = [n, ms]: the reads of the 150 ms after it take ms
+# after the n-th is answered; __f.nap = [n, ms]: the reads of the 150 ms after it take ms;
+# __f.late = [n, ms]: the answer of the n-th PUT comes ms later
 W53_NET = """(o) => { const f = window.fetch.bind(window), F = window.__f = { l: [], k: 0, o: o };
   window.fetch = (u, q) => { const m = (q && q.method) || 'GET', n = String(u).split('/').pop() + (/\\/object-meta\\//.test(u) ? '?' : ''), d = F.o[m] || 0;
     const e = { m: m, n: n, b: (q && q.body) || '', s: ++F.k, t: performance.now(), a: 0, at: 0, r: '' }; F.l.push(e);
@@ -30719,8 +30727,9 @@ W53_NET = """(o) => { const f = window.fetch.bind(window), F = window.__f = { l:
     const halt = () => { const b = document.getElementById('__flexrig_remote').shadowRoot.querySelector('.acts [data-a=halt]'); F.hit = 0; if (b && !b.disabled) { b.click(); F.hit = F.k; } };
     if (m === 'PUT' && F.halt && !--F.halt) setTimeout(halt, 0);
     const last = m === 'PUT' && F.rest && !--F.rest;
+    if (m === 'PUT' && F.late && !--F.late[0]) { e.late = F.late[1]; F.late = null; }
     const w = (x) => new Promise(r => setTimeout(() => r(x), d / 2));
-    return w().then(() => f(u, q)).then(async (r) => { if (m === 'GET' && (n === 'Rigs' || n === 'Chain')) e.r = await r.clone().text(); return r; }).then(w)
+    return w().then(() => f(u, q)).then(async (r) => { if (m === 'GET' && (n === 'Rigs' || n === 'Chain')) e.r = await r.clone().text(); if (e.late) await new Promise(g => setTimeout(g, e.late)); return r; }).then(w)
       .then((r) => { e.a = ++F.k; e.at = performance.now(); if (last) setTimeout(halt, 120); return r; }); }; }"""
 
 
@@ -31189,6 +31198,188 @@ def w53_fast(browser, kw):
     c0 = len(puts(evs(page)[k:]))
     page.wait_for_timeout(1800)
     ok(len(puts(evs(page)[k:])) == c0 and c0 < 14, "W53 리모컨 닫기 during a run: no write after it (%d then %d)" % (c0, len(puts(evs(page)[k:]))))
+    ctx.close()
+    # 14 (review of v0.33.0) a stop with one block all right and the other not: 다시 넣기 looks at both, since the first one may
+    # still fall back
+    st = you()
+    for n in (1, 2, 3):
+        st["fs"]["props"]["Scene%d_6_Mode" % n] = st["fs"]["props"]["Scene%d_7_Mode" % n] = 1
+    ctx, page, errs = start(st)
+    page.evaluate("() => { window.__f.halt = 4; }")
+    l, ev = go(page, st, {"reset": 1000}, at={4: lambda st: dev_make(st, 7)})
+    ok("멈춤 누름" in l and "값을 못 되쓴 블록: Graphic EQ, Volume" in l and len(puts(ev)) == 4, "W53 멈춤 while one block reads as wanted and the other does not: both are kept (%r)" % l[:160])
+    page.wait_for_timeout(1100)
+    dev_tick(st)
+    v0 = st["objs"]["Volume"]["props"]["Volume"]
+    page.locator("#frr [data-a='mvundo']").first.click()
+    l = ended(page, st)
+    p = {n: dict(st["objs"][n]["props"]) for n in WANT}
+    ok(v0 == 1.0 and p == WANT and "다시 넣음" in l and "맞음" in l and "다름" not in l, "W53 the block that was all right fell back after the stop: 다시 넣기 gives it its values too (%r, %r)" % (l[:120], p))
+    ctx.close()
+
+    # 15 a chain write answered 6 s late, the Rig changed right before it landed: named, and the first 저장 there stops
+    st = you(names=["YOU", "TST-YOU", "TST-OTHER"])
+    ctx, page, errs = start(st)
+    page.evaluate("() => { window.__f.late = [3, 6000]; }")
+    st["pre"] = lambda st, m, n: st["rigs"].update(loadedName="TST-OTHER", loadedID=9) if m == "PUT" and st.get("puts", 0) == 2 else None
+    l, ev = go(page, st)
+    st["pre"] = None
+    ok("TST-OTHER에 체인 8번 칸 쓰기가 들어갔을 수 있음" in l and "블록 옮기기 멈춤" in l and len(puts(ev)) == 3, "W53 a write answered after more than 5 s: what may have gone into the other Rig is still named (%r)" % l[:160])
+    page.locator("#frr .acts [data-a='save']").click()
+    ended(page, st)
+    ok("저장 안 함" in line(page) and not dev_methods(st), "W53 and the first 저장 there stops (%r)" % line(page)[:120])
+    ctx.close()
+
+    # 16 저장 right after a 블록 넣기 waits for the rest of the 1.5 s and looks at the slot
+    fuzz = "#frr-pn [data-add='%d']" % FUZZ
+    out = lambda ms: {1: lambda st: dev_at(st, ms, lambda st: st["chain"].__setitem__(11, 0))}
+
+    def add(page, st, at=None, n=12, net=None):
+        st["puts"], st["at_put"] = 0, at or {}
+        rslot(page, n)
+        k = len(evs(page))
+        page.locator(fuzz).click()
+        rem_until(page, lambda: "%d번 칸에 Tri Fuzz 넣음" % n in line(page), 100)
+        return k
+    st = you()
+    ctx, page, errs = start(st, slot=0)
+    k = add(page, st, out(900))
+    page.locator("#frr .acts [data-a='save']").click()
+    page.wait_for_timeout(1700)
+    l = ended(page, st)
+    ok("저장 안 함 · 12번 칸에 Tri Fuzz 안 들어감" in l and not dev_methods(st), "W53 저장 right after a 블록 넣기 the unit takes back: it stops and says the slot (%r, %r)" % (l[:120], dev_methods(st)))
+    ok(not page.locator("#frr [data-slot='12']").inner_text().count("Tri Fuzz"), "W53 and the screen shows the slot as read")
+    k = add(page, st)
+    page.locator("#frr .acts [data-a='save']").click()
+    page.wait_for_timeout(1700)
+    l = ended(page, st)
+    ev = evs(page)[k:]
+    cw, po = puts(ev, "Chain"), [e for e in ev if e["m"] == "POST"]
+    ok(len(po) == 1 and po[0]["t"] - cw[0]["at"] >= 1450 and [e for e in ev if e["m"] == "GET" and e["n"] == "Chain" and e["t"] - cw[0]["at"] >= 1450 and e["a"] < po[0]["s"]] and "저장" in l and st["chain"][11] == FUZZ,
+       "W53 a block that stays: 저장 goes out after the 1.5 s and a chain read (%r, %r ms)" % (l[:80], [round(e["t"] - cw[0]["at"]) for e in po]))
+    page.locator("#frr-pn [data-a='rm']").click()
+    rem_until(page, lambda: "뺌" in line(page))
+    # a Scene state on its way as the 1.5 s end: the look at the slot is made after it
+    add(page, st, out(900))
+    rclose(page)
+    page.evaluate("() => { window.__f.o.PUT = 1600; }")
+    page.wait_for_timeout(300)
+    page.locator("#frr [data-cell='1:8']").click()
+    page.evaluate("() => { setTimeout(() => { window.__f.o.PUT = 10; }, 700); }")
+    rem_until(page, lambda: "넣지 않음" in line(page), 120)
+    ok("기기가 블록을 넣지 않음" in line(page), "W53 another write on its way as the 1.5 s end: the slot is still looked at after it (%r)" % line(page)[:100])
+    # 17 a block put in and taken out at once: nothing is said about it afterwards
+    add(page, st)
+    page.locator("#frr-pn [data-a='rm']").click()
+    rem_until(page, lambda: "뺌" in line(page))
+    page.wait_for_timeout(2000)
+    ok("12번 칸 Tri Fuzz 뺌" in line(page), "W53 블록 넣기 and 빼기 within the 1.5 s: the line stays 뺌 (%r)" % line(page)[:100])
+    ok(not errs, "W53 put-ins: no page error (%r)" % errs[:2])
+    ctx.close()
+
+    # 18 the look owed before 저장 gets no answer for one block: 저장 stops once, the look stays owed
+    st = you()
+    ctx, page, errs = start(st, late=True)
+    l, ev = go(page, st)
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.1
+    st["fail_get"] = "Graphic_EQ$"
+    page.locator("#frr .acts [data-a='save']").click()
+    ended(page, st)
+    st["fail_get"] = None
+    ok("저장 안 함 · 옮긴 블록 다시 읽기 실패" in line(page) and not dev_methods(st), "W53 the look owed fails for one block: 저장 stops (%r, %r)" % (line(page)[:100], dev_methods(st)))
+    page.locator("#frr .acts [data-a='save']").click()
+    ended(page, st)
+    ok("저장 안 함 · 옮긴 뒤 비교 안 됨: 값 1개 다름: Graphic EQ Gain" in line(page) and not dev_methods(st), "W53 the next press makes it (%r)" % line(page)[:140])
+    ctx.close()
+    st = you()
+    ctx, page, errs = start(st, late=True)
+    l, ev = go(page, st)
+    st["fail_get"] = "Graphic_EQ$"
+    for _ in range(2):
+        page.locator("#frr .acts [data-a='save']").click()
+        ended(page, st)
+    st["fail_get"] = None
+    ok(len(dev_methods(st)) == 1, "W53 a block that never answers holds 저장 once, not for good (%r)" % dev_methods(st))
+    ctx.close()
+
+    # 19 a model chosen within the 1.5 s: sent before a 저장, said when another 블록 넣기 comes first
+    AMP = YOU_TYPES.index("Amp")
+    for what in ("save", "add"):
+        st = you()
+        st["chain"][3] = 0
+        ctx, page, errs = start(st, slot=0)
+        st["puts"], k = 0, len(evs(page))
+        rslot(page, 12)
+        page.locator("#frr-pn [data-add='%d']" % AMP).click()
+        page.wait_for_selector("#frr-pn select", timeout=5000)
+        # the next tap in the same script: a slow machine does not get between them
+        page.evaluate("""(sel) => { const R = document.getElementById('__flexrig_remote').shadowRoot, e = R.querySelector('#frr-pn select');
+            e.value = '2'; e.dispatchEvent(new Event('change', {bubbles: true})); sel.forEach(x => R.querySelector(x).click()); }""",
+                      ["#frr .acts [data-a='save']"] if what == "save" else ["#frr-sh [data-a='shut']", "#frr [data-slot='13']", fuzz])
+        if what == "save":
+            page.wait_for_timeout(1700)
+            ended(page, st)
+            ev = evs(page)[k:]
+            ty, po = puts(ev, "Amp"), [e for e in ev if e["m"] == "POST"]
+            ok([e["b"] for e in ty] == ['{"Type":2}'] and len(po) == 1 and ty[0]["a"] < po[0]["s"], "W53 a model chosen at once, then 저장: the model goes first, then 저장 (%r, %r)" % ([e["b"] for e in ty], line(page)[:80]))
+        else:
+            rem_until(page, lambda: "Type 안 보냄" in line(page), 60)
+            ok("Type 안 보냄" in line(page) and not puts(evs(page)[k:], "Amp"), "W53 a model chosen at once, then another 블록 넣기: it is not sent, and said (%r)" % line(page)[:100])
+        ctx.close()
+
+    # 20 멈춤 in the quiet time, one block fallen at the compare and the other after it: the second is looked at too
+    st = you()
+    ctx, page, errs = start(st, late=True)
+    cnt = {"n": 0}
+
+    def fall(st, m, n):
+        if m == "GET" and n == "Graphic_EQ" and st.get("puts", 0) >= 14:
+            cnt["n"] += 1
+            if cnt["n"] == 2:
+                st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.5417
+                dev_at(st, 400, lambda st: st["objs"]["Volume"]["props"].update({"Volume": 1.0}))
+    st["pre"] = fall
+    page.evaluate("() => { window.__f.rest = 14; }")
+    l, ev = go(page, st)
+    ok("값 1개 다름: Graphic EQ Gain" in l and "Volume Volume" not in l, "W53 멈춤 in the quiet time with one block fallen: the compare names it (%r)" % l[:160])
+    rem_until(page, lambda: "다시 비교" in line(page), 120)
+    ok("옮긴 블록 다시 비교: 값 1개 다름: Volume Volume" in line(page), "W53 and the look 3 s later names the other one that fell since (%r)" % line(page)[:120])
+    asked = []
+    page.evaluate("() => { window.__cf = []; }")
+    for _ in range(2):
+        page.locator("#frr .acts [data-a='save']").click()
+        asked.append(ended(page, st))
+    q = page.evaluate("() => window.__cf")
+    ok("저장 안 함" in asked[0] and len(q) == 1 and "Graphic EQ Gain" in q[0] and "Volume Volume" in q[0], "W53 the first 저장 stops, the next one's question names both (%r, %r)" % (asked[0][:100], q))
+    ctx.close()
+
+    # 21 사이에 넣기 by the same rules; its new block taken out at once leaves nothing behind in 확인할 것
+    st = w51_state("ins")
+    st["objs"]["BBD_Delay"]["props"].update({"Delay": 0.5, "Mix": 0.6})
+    ctx, page, errs = rem_page(browser, kw, st, view="chain")
+    b = w51_ready(page, st, "ins")
+    page.evaluate(W53_NET, {"GET": 10, "PUT": 10})
+    page.locator(b).click()
+    rem_until(page, lambda: "9번 칸에 Tri Fuzz 넣음" in line(page), 200)
+    ev = evs(page)
+    page.wait_for_selector("#frr-pn [data-a='rm']:not([disabled])", timeout=5000)
+    page.locator("#frr-pn [data-a='rm']").click()
+    ok(len(puts(ev, "Chain")) == 5 and {"Delay", "Mix"} <= {k for e in puts(ev, "BBD_Delay") for k in json.loads(e["b"])} and not w53_rules(ev), "W53 사이에 넣기 keeps the rules of a run (%r)" % w53_rules(ev)[:4])
+    rem_until(page, lambda: "뺌" in line(page))
+    page.wait_for_timeout(2000)
+    ok("9번 칸 Tri Fuzz 뺌" in line(page) and not page.locator("#frr-gl").count(), "W53 its new block taken out within the 1.5 s: no 새 블록 안 들어감 (%r)" % line(page)[:100])
+    ctx.close()
+
+    # 22 the read of the screen that ends a move fails: kept to be compared, 다시 읽기 compares it
+    st = you()
+    ctx, page, errs = start(st)
+    st["fail_get"] = "Gui$"
+    l, ev = go(page, st)
+    st["fail_get"] = None
+    ok("블록 옮기기 멈춤: 다시 읽어 비교" in l and "다시 읽기로 비교" in l and not page.locator("#frr [data-a='mvundo']").count(), "W53 the last read of the screen fails: nothing to put back, 다시 읽기로 비교 (%r)" % l[:200])
+    page.locator("#frr .acts [data-a='reload']").click()
+    rem_until(page, lambda: "다시 비교" in line(page), 100)
+    ok("옮긴 블록 다시 비교: 맞음" in line(page) and not right(st), "W53 다시 읽기 compares it: 맞음 (%r)" % line(page)[:100])
     ctx.close()
     bad = [BAN.findall(x) for x in seen if BAN.search(x)]
     ok(seen and not bad, "W53 no banned word or em dash in the lines (%r)" % bad[:3])
