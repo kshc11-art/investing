@@ -11145,7 +11145,7 @@ def w49_stale(browser, kw):
         copy31(page, st, 3)
         rscene(page, 1)
         page.wait_for_timeout(200)
-        g = page.evaluate("""() => { const R = %s, sh = R.getElementById('frr-sh'), d = R.querySelector('.dock').getBoundingClientRect(), b = [...R.querySelectorAll('#frr-pn [data-cpp] button')];
+        g = page.evaluate("""() => { const R = %s, sh = R.getElementById('frr-sh'), d = R.getElementById('frr-last').getBoundingClientRect(), b = [...R.querySelectorAll('#frr-pn [data-cpp] button')];
           if (!b.length) return null;
           b[b.length - 1].scrollIntoView({block: 'nearest'});
           return { b: b.map(x => { const r = x.getBoundingClientRect(); return [r.width >= 44 && r.height >= 44, r.bottom <= d.top + 1, r.right <= innerWidth]; }), over: sh.scrollWidth - sh.clientWidth }; }""" % SH)
@@ -14984,6 +14984,8 @@ def w49_truth(browser, kw):
         rem_quiet(page, st)
         rclose(page)
         page, e2 = again(ctx, page, st, tab=None)
+        rtab(page, "edit", None)
+        page.wait_for_timeout(100)
         o = page.evaluate("""() => { const R = %s, e = R.getElementById('frr-cn'), t = R.querySelector('.bar'), f = R.getElementById('frr'), s = R.querySelector('.acts [data-a=save]'), a = s.getBoundingClientRect(), b = t.getBoundingClientRect();
           return [e.textContent.slice(-17), !s.classList.contains('idle') && a.width >= 44 && a.bottom <= b.bottom + 1 && a.right <= innerWidth, f.scrollWidth <= f.clientWidth, R.querySelector('.scr').scrollWidth <= R.querySelector('.scr').clientWidth]; }""" % SH)
         ok(o == [OLD, True, True, True], "W49 %dx%d: the mark: 저장 is lit, whole in the bar, the words in its line, nothing sideways (%r)" % (size[0], size[1], o))
@@ -15616,7 +15618,7 @@ def w41_t3(browser, kw):
        and "토글 스위치·페달 배정은 기기에서 확인" in line and "기다리던 값" not in line,
        "W41 move: the line compares what was read back (%r)" % line)
     cells = [page.locator("#frr [data-cell='%d:7']" % n).inner_text().strip() for n in (1, 2, 3)]
-    names = [page.locator("#frr [data-slot='%d']" % n).inner_text().strip() for n in (7, 8)]
+    names = [slot_txt(page, n) for n in (7, 8)]
     ok(names == ["Graphic EQ", "Volume"] and cells == ["끔", "끔", "켬"] and any("체인 쓰기 4번" in a for a in st.get("asked", [])),
        "W41 move: the grid shows the new order with the states (%r, %r); the confirm says 4 chain writes" % (names, cells))
     ok(not errs, "W41 move page errors: %s" % errs[:3])
@@ -29157,14 +29159,36 @@ W50_AS = "if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig
 W50_REC = {"v": 3, "env": {"fw": "5.2.0"}, "ui": {"song": "LEMON", "rig": "LEMON"}, "ts": {"env.fw": "2026-12-10 03:00:00"}}
 
 
+def w50_plain():
+    """a file of the page's origin that runs nothing"""
+    return "file://" + os.path.join(ROOT, "web", "flexrig.meta.js")
+
+
+def w50_stored(c, p):
+    """v0.34.0: until a second page of the same context reads the records as page p has them (at most 5 s). Chromium may give a
+    page that is reloaded right after a write the text of before it: the write was on its way to the store."""
+    q = c.new_page()
+    q.goto(w50_plain())
+    get = "() => localStorage.getItem('flexrig.v3')"
+    for _ in range(50):
+        if q.evaluate(get) == p.evaluate(get):
+            break
+        p.wait_for_timeout(100)
+    q.close()
+
+
 def w50_phone(browser, kw, vp=(390, 844), rec=None, h="", init=None, errs=None):
     """a phone of its own: with nothing stored (rec None) or with these records stored before the first load"""
     c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}))
     if init:
         c.add_init_script(init)
-    if rec is not None:
-        c.add_init_script("if (!sessionStorage.getItem('w50')) { sessionStorage.setItem('w50', '1'); localStorage.setItem('flexrig.v3', %s); }" % json.dumps(json.dumps(rec)))
     p = c.new_page()
+    if rec is not None:
+        # v0.34.0 written once from a file of the same origin, not by a script of every load: Chromium may give a page reloaded
+        # soon the sessionStorage of before the script's own mark, and it wrote the first text over what the test had stored
+        p.goto(w50_plain())
+        p.evaluate("t => localStorage.setItem('flexrig.v3', t)", json.dumps(rec))
+        w50_stored(c, p)
     if errs is not None:
         p.on("pageerror", lambda e: errs.append(str(e)))
     p.goto(URL + h)
@@ -29509,6 +29533,7 @@ def w50_first(browser, kw):
         p.fill("#importbox", FILE if rec is None else json.dumps({"app": "flexrig", "data": {"v": 3, "chk": {"H-16": {"st": "fail", "t": "2026-12-22 00:00:00"}}, "ui": {"gen": "1"}}}))
         p.click("[data-importtxt]")
         p.wait_for_timeout(100)
+        w50_stored(c, p)
         state(p, "a records file that carries gen '1' taken in on a phone with gen '%s'" % start, "0")
         c.close()
     # the account store: records of another phone arrive here; its own gen does not
