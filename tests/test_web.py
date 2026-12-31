@@ -30771,6 +30771,289 @@ def w53_rules(ev, rig="TST-YOU"):
     return bad
 
 
+def w53_shell(browser, kw):
+    """v0.34.0 the new screens (sources/remote_v0330: plan.md part 1, the pictures): a) the frame: the bar with the Rig's name,
+    the point of the connection and its buttons, the dock with 방금 and four tabs; at four sizes and at text 1.4 nothing past the
+    right edge, no target under 44 px, text 4.5 : 1 and signs 3 : 1 on what they stand on b) 편집 is one view: 앰프 A/B, IN, a row per
+    block with a plate in the colour of its kind and a cell per Scene, 블록 넣기 with the free slots, OUT; the band of the Scene now
+    unbroken; a song Rig, a free slot inside, a new Rig, two-state Scenes c) a cell: its requests are the ones of v0.33.0, it is dim
+    until read back d) the plates keep their colour while the unit is read again or a Scene is called; 배정과 다름 only once every block
+    was read for this Scene e) opening a tab asks for what v0.33.0 asked f) the kinds: the table is the catalog, the lookup g) 연주:
+    the path and the pads say what the Scenes store h) 연결 끊김, a long run, a sheet over the screen i) no banned word."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    BAN = re.compile("꼭|바로|따로|보통|—")
+    KD = json.loads(re.search(r"^  var KD = (\{.*\});$", open(REMOTE_FILE, encoding="utf-8").read(), re.M).group(1))
+    KINDS = {n.lower(): k for k, v in KD["b"].items() for part in v.split(";") for n in part.split(":")[-1].split("|")}
+    NAME = dict(x.split("|") for x in KD["k"])
+    seen = []
+    js = lambda page, code, *a: page.evaluate("(a) => { const R = %s, q = s => R.querySelector(s), all = s => Array.from(R.querySelectorAll(s)), vis = e => !!e && e.getClientRects().length > 0; %s }" % (SH, code), *(a or (None,)))
+    read = lambda page: rem_until(page, lambda: page.locator("#frr-cv .cvo").count() and "…" not in "".join(page.locator("#frr-cv .cvo").all_text_contents()))
+
+    def opened(st, size=(390, 844), z=None, tab=None, ro=None):
+        ctx, page, errs = rem_page(browser, dict(kw, viewport={"width": size[0], "height": size[1]}), st, view=None)
+        if ro:
+            ctx.route(re.compile(r"^http://headrushflexprime\.local/"), lambda r: ro(r) or st["_handle"](r))
+        if z:
+            js(page, "R.getElementById('frr').style.setProperty('--z', a);", z)
+        if tab:
+            rtab(page, tab, None)
+        return ctx, page, errs
+
+    # what stands past the frame (a part that scrolls sideways by itself aside), targets under 44 px, text under 11 px, text under
+    # 4.5 : 1 and signs under 3 : 1 on the nearest solid ground
+    LOOK = """const f = R.getElementById('frr'), F = f.getBoundingClientRect(), nm = e => (e.id || (e.className.baseVal === undefined ? e.className : '') || e.tagName) + ' ' + (e.textContent || '').trim().slice(0, 16), out = { over: [], small: [], tiny: [], low: [], wide: [f.scrollWidth, f.clientWidth, q('.scr').scrollWidth, q('.scr').clientWidth] };
+      const rgb = c => { const m = /rgba?\\(([^)]+)\\)/.exec(c); return m ? m[1].split(/[ ,\\/]+/).map(Number) : null; }, lum = c => { const l = c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
+      const ground = e => { for (let x = e; x && x !== R; x = x.parentElement) { const s = getComputedStyle(x), c = rgb(s.backgroundColor); if (c && (c.length < 4 || c[3] === 1)) return c; if (x.matches('.acts .pri, .acts [data-a=halt]')) return rgb(getComputedStyle(x, '::before').backgroundColor); } return [11, 11, 13]; };
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const dim = e => { for (let x = e; x && x !== R; x = x.parentElement) if (+getComputedStyle(x).opacity < 1 || x.disabled) return true; return false; }, off = e => { const s = getComputedStyle(e); return s.visibility === 'hidden' || e.closest('.vh') || (q('#frr-sh').getClientRects().length && e.closest('.scr')); };
+      all('#frr *').forEach(e => { if (!vis(e) || off(e)) return; const b = e.getBoundingClientRect(), s = getComputedStyle(e);
+        if (!b.width || (b.right <= F.right + 0.5 && b.left >= F.left - 0.5) || e.closest('.kp, .kg, .mdj, #frr-cv')) return; if (e.closest('svg')) return; out.over.push(nm(e) + ' ' + Math.round(b.left) + '~' + Math.round(b.right)); });
+      all('#frr button, #frr select, #frr a, #frr input').forEach(e => { if (!vis(e) || off(e)) return; const b = e.getBoundingClientRect(); if (b.width < 43.5 || b.height < 43.5) out.small.push(nm(e) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height)); });
+      const w = document.createTreeWalker(f, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const e = n.parentElement, s = getComputedStyle(e), z = parseFloat(s.fontSize); if (!n.nodeValue.trim() || !vis(e) || off(e) || !z || s.clip !== 'auto') continue;
+        if (z < 10.9) out.tiny.push(nm(e) + ' ' + z); const c = rgb(s.color); if (!dim(e) && c && ratio(c, ground(e)) < 4.45) out.low.push(nm(e) + ' ' + ratio(c, ground(e)).toFixed(1)); }
+      all('.pl').forEach(e => { if (!vis(e) || off(e) || e.matches('.nr')) return; const s = getComputedStyle(e), c = rgb(s.backgroundColor), g = c && (c.length < 4 || c[3] === 1) ? c : ground(e.parentElement); if (ratio(rgb(s.color), g) < 3) out.low.push(e.className + ' ' + ratio(rgb(s.color), g).toFixed(1)); });
+      return out;"""
+
+    def look(page, tag):
+        o = js(page, LOOK)
+        ok(not o["over"] and o["wide"][0] <= o["wide"][1] and o["wide"][2] <= o["wide"][3], "W53 shell a) %s: nothing past the edge (%r %r)" % (tag, o["over"][:4], o["wide"]))
+        ok(not o["small"], "W53 shell a) %s: every target 44 x 44 (%r)" % (tag, o["small"][:6]))
+        ok(not o["tiny"] and not o["low"], "W53 shell a) %s: no text under 11 px, text 4.5 : 1, signs 3 : 1 (%r %r)" % (tag, o["tiny"][:4], sorted(set(o["low"]))[:6]))
+        seen.append(page.locator("#frr").inner_text())
+
+    # ================================================================ a) the frame, four sizes and large text
+    FRAME = """const b = e => { const x = e.getBoundingClientRect(); return [x.left, x.top, x.right, x.bottom].map(Math.round); }, h = q('#frr-rn'), s = q(".acts [data-a='save']");
+      return { h1: h.textContent, cut: h.scrollWidth > h.clientWidth, bar: b(q('.bar')), acts: all('.bar .acts button').filter(vis).map(e => [e.getAttribute('data-a'), b(e)]), save: vis(s) ? b(s) : null, last: vis(q('#frr-last')) && b(q('#frr-last')),
+        tabs: all('#frr-tabs [role=tab]').map(e => [e.textContent, vis(e.querySelector('svg')), b(e)]), chip: getComputedStyle(q('#frr-chip')).position, sel: !!q("[data-a='sel']") && vis(q("[data-a='sel']")), W: innerWidth, H: innerHeight };"""
+    for size, z in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4")):
+        tag, wide = "%dx%d%s" % (size + (" at 1.4" if z else "",)), size[0] > size[1]
+        st = dev_you()
+        ctx, page, errs = opened(st, size, z)
+        for tab in ("play", "edit", "rig", "dev"):
+            rtab(page, tab, None)
+            if tab == "edit":
+                read(page)
+            page.wait_for_timeout(60)
+            o = js(page, FRAME)
+            ok(o["h1"] == "TST-YOU" and not o["cut"] and o["bar"][1] == 0 and o["bar"][3] <= (44 if wide else 56) and [x[0] for x in o["acts"]] == ["reload"] + (["save"] if tab in ("edit", "rig") else [])
+               and all(x[1][2] <= o["W"] and x[1][3] <= o["bar"][3] + 1 for x in o["acts"]) and o["last"] and o["last"][3] <= o["H"],
+               "W53 shell a) %s %s: the bar holds the whole name, 다시 읽기 and 저장 where there is something to save; 방금 on screen (%r)" % (tag, tab, {k: o[k] for k in ("h1", "cut", "bar", "acts", "last")}))
+            ok([x[0] for x in o["tabs"]] == ["연주", "편집", "Rig", "기기"] and all(x[1] for x in o["tabs"]) and (all(x[2][2] <= 65 for x in o["tabs"]) if wide else len({x[2][1] for x in o["tabs"]}) == 1 and o["tabs"][0][2][1] >= o["last"][3] - 1),
+               "W53 shell a) %s %s: four tabs with signs, %s (%r)" % (tag, tab, "a rail at the left" if wide else "in a row under 방금", o["tabs"]))
+            look(page, tag + " " + tab)
+        rtab(page, "edit", None)
+        for what, go in (("block", lambda: rslot(page, 8)), ("scene", lambda: rscene(page, 3)), ("add", lambda: rslot(page, 12))):
+            go()
+            page.wait_for_selector("#frr-pn .bh", timeout=5000)
+            rem_quiet(page, st)
+            look(page, tag + " the sheet " + what)
+            r = js(page, "const s = q('#frr-sh').getBoundingClientRect(), l = q('#frr-last').getBoundingClientRect(), b = q('.bar').getBoundingClientRect(); return [s.top >= b.bottom, s.bottom <= l.top + 1, q('.acts').inert === true, all('.bar>*:not(.acts):not(#frr-cn)').every(e => e.inert)];")
+            ok(r == [True, True, False, True], "W53 shell h) %s the sheet %s stands between the bar and 방금; the name and the chip are closed off, the buttons not (%r)" % (tag, what, r))
+        ok(not errs, "W53 shell a) %s no page errors: %s" % (tag, errs[:3]))
+        ctx.close()
+    # a long name is cut last: the buttons stay whole
+    st = dev_you("TST-HYSTERIA")
+    ctx, page, errs = opened(st, tab="edit")
+    o = js(page, FRAME)
+    ok(o["h1"] == "TST-HYSTERIA" and not o["cut"], "W53 shell a) 390: TST-HYSTERIA whole (%r)" % o["bar"])
+    ctx.close()
+
+    # ================================================================ b) 편집, one view
+    ROWS = """return all('#frr-cv .r.b').map(r => { const p = r.querySelector('.pl'), v = r.querySelector('.cvr'), o = r.querySelector('.cvo'); return { n: +v.getAttribute('data-slot'), name: r.querySelector('.cvm > b').textContent, kind: r.getAttribute('data-kind'), pl: p.className.split(' '),
+        word: o ? o.textContent : null, k: (r.querySelector('.cvk') || {}).textContent, label: v.getAttribute('aria-label'), cells: Array.from(r.querySelectorAll('.c')).map(c => [c.getAttribute('data-cell'), c.className.split(' ')[1], c.textContent, c.disabled === true]) }; });"""
+    st = dev_you()
+    ctx, page, errs = opened(st, tab="edit")
+    read(page)
+    rem_quiet(page, st)
+    r = js(page, ROWS)
+    ok(len(r) == 11 and all(x["kind"] == KINDS[re.sub(r" 2$", "", x["name"]).lower()] and "k-" + x["kind"] in x["pl"] and x["k"].startswith("%d %s" % (x["n"], NAME[x["kind"]])) and NAME[x["kind"]] in x["label"] for x in r),
+       "W53 shell b) every block has the plate, the word and the label of its kind, Para EQ 2 the ones of Para EQ (%r)" % [(x["name"], x["kind"]) for x in r])
+    ok(all(("off" in x["pl"]) == (x["word"] == "꺼짐") and "nr" not in x["pl"] and "unk" not in x["pl"] for x in r) and [x["n"] for x in r if x["word"] == "꺼짐"] == [3, 8, 9],
+       "W53 shell b) a plate is an outline where the block reads 꺼짐 and nowhere else (%r)" % [(x["n"], x["pl"], x["word"]) for x in r])
+    ok(all([c[0] for c in x["cells"]] == ["%d:%d" % (n, x["n"]) for n in (1, 2, 3)] and [c[1] for c in x["cells"]] == [{1: "on", 2: "off", 0: "keep"}[YOU_MODES[n][x["n"]]] for n in (1, 2, 3)] for x in r),
+       "W53 shell b) a cell per Scene, its mark what the Scene stores (%r)" % [[c[1] for c in x["cells"]] for x in r][:4])
+    BAND = """const cs = [q('.sh.now')].concat(all('#frr-cv .cur')).filter(vis).map(e => e.getBoundingClientRect()), s = getComputedStyle(q('#frr-cv .cur')).backgroundColor; let gap = 0, x = 0; for (let i = 1; i < cs.length; i++) { gap = Math.max(gap, Math.abs(a ? cs[i].left - cs[i - 1].right : cs[i].top - cs[i - 1].bottom)); x = Math.max(x, Math.abs(a ? cs[i].top - cs[0].top : cs[i].left - cs[0].left)); }
+      return [cs.length, Math.round(gap * 10) / 10, Math.round(x), s, getComputedStyle(q('.sh.now')).backgroundColor, all('#frr-cv .lg').filter(e => vis(e) && e.getBoundingClientRect().right > q('.sh').getBoundingClientRect().left).length];"""
+    b = js(page, BAND, False)
+    ok(b[0] == 14 and b[1] <= 0.5 and b[2] == 0 and b[3] == b[4] == "rgb(20, 20, 23)" and b[5] == 0, "W53 shell b) the band of the Scene now runs unbroken from its name to the last block, the legend beside it (%r)" % b)
+    ok(js(page, "return [vis(q('#frr-cv .lg')), q('.scr').scrollTop, vis(q('#frr-ev')), q('#frr').className];") == [True, 0, False, ""], "W53 shell b) the legend is in view at the top, no switch of views")
+    nd = lambda page: js(page, "const e = q('.nd'); return vis(e) ? e.textContent : '';")
+    ok(nd(page) == "배정과 다름 4", "W53 shell d) 배정과 다름 4 with A3 now (%r)" % nd(page))
+    rview(page, "table")
+    ok(nd(page) == "", "W53 shell d) without the reads of the blocks no count (%r)" % nd(page))
+    rview(page, "chain")
+
+    # ================================================================ c) a cell
+    js(page, "window.__wt = []; new MutationObserver(() => window.__wt.push(all('#frr-cv .c.wt').map(e => e.getAttribute('data-cell')).join(','))).observe(q('#frr-cv'), { subtree: true, childList: true, attributes: true });")
+    rem_quiet(page, st)
+    n0 = len(st["log"])
+    page.locator("#frr [data-cell='2:8']").click()
+    rem_quiet(page, st)
+    wt = page.evaluate("() => window.__wt")
+    # the block reads after it: 편집's own, as after every write (v0.27.0)
+    lg = [x for x in rem_short(st["log"][n0:])]
+    ok(lg[:5] == [("GET", "Chain", None), ("GET", "FootSwitch", None), ("GET", "Rigs", None), ("PUT", "FootSwitch", '{"Scene2_7_Mode":1}'), ("GET", "FootSwitch", None)] and not [x for x in lg[5:] if x[0] != "GET"],
+       "W53 shell c) a cell tapped: the requests of v0.33.0 (%r)" % lg)
+    ok("2:8" in wt and wt[-1] == "" and page.locator("#frr [data-cell='2:8']").inner_text() == "켬", "W53 shell c) the cell is dim until its value is read back, then as read (%r)" % wt[:6])
+    page.locator("#frr [data-a='scope']").click()
+    js(page, "window.__wt.length = 0;")
+    page.locator("#frr [data-cell='1:8']").click()
+    rem_quiet(page, st)
+    wt = page.evaluate("() => window.__wt")
+    ok("1:8,2:8,3:8" in wt and wt[-1] == "", "W53 shell c) under 모든 Scene the whole row is dim (%r)" % wt[:4])
+
+    # ================================================================ d) the colours stay
+    js(page, "window.__pl = []; new MutationObserver(() => { const l = all('#frr-cv .pl.nr, #frr-cv .pl.unk').length; if (l) window.__pl.push(l); const e = q('.nd'); window.__nd.push([vis(e) ? e.textContent : '', all('#frr-cv .cvo').filter(x => x.textContent === '…').length]); }).observe(q('#frr-t-edit'), { subtree: true, childList: true, attributes: true, characterData: true }); window.__nd = [];")
+    page.locator("#frr [data-a='reload']").click()
+    rem_quiet(page, st)
+    read(page)
+    rscene(page, 1)
+    page.locator("#frr-pn [data-a='fire']").click()
+    rem_quiet(page, st)
+    rclose(page)
+    read(page)
+    rem_quiet(page, st)
+    p, n = page.evaluate("() => [window.__pl, window.__nd]")
+    ok(p == [] and n, "W53 shell d) 다시 읽기 and a Scene called: no plate loses its colour meanwhile (%r)" % p[:3])
+    bad = [x for x in n if x[0] and x[1]]
+    ok(not bad and nd(page) == "", "W53 shell d) 배정과 다름 stands only while every block is read for this Scene; A1 called: none (%r, %r)" % (bad[:3], nd(page)))
+    ok(not errs, "W53 shell b~d) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # b) the other states of 편집
+    st = dev_you("YOU")
+    ctx, page, errs = opened(st, tab="edit")
+    read(page)
+    o = js(page, "return { cls: q('#frr').className, chip: getComputedStyle(q('#frr-chip'), '::before').content, copy: vis(q(\".acts [data-a='copy']\")), save: vis(q(\".acts [data-a='save']\")), put: all(\"[data-a='put']\").length, off: all('#frr-cv button.c').every(e => e.disabled), scope: all(\"[data-a='scope']\").length, free: all('#frr-cv .cve').length };")
+    ok(o == {"cls": "ro", "chip": '"읽기만"', "copy": True, "save": False, "put": 0, "off": True, "scope": 0, "free": 3}, "W53 shell b) a song Rig: 읽기만, 복사본 만들기, no 저장, no 블록 넣기, cells off (%r)" % o)
+    look(page, "song Rig 편집")
+    ctx.close()
+    st = dev_you()
+    st["chain"][6] = 0
+    ctx, page, errs = opened(st, tab="edit")
+    o = js(page, "return all('#frr-cv > .r').map(e => [e.className.split(' ')[1], Array.from(e.querySelectorAll('[data-slot]')).map(x => +x.getAttribute('data-slot'))]);")
+    ok([x[0] for x in o] == ["amp", "io"] + ["b"] * 6 + ["gap"] + ["b"] * 4 + ["emp", "io"] and o[8][1] == [7] and o[13][1] == [12, 13, 14], "W53 shell b) a free slot inside the chain stands in its place, the ones after it beside 블록 넣기 (%r)" % o)
+    page.locator("#frr-cv .r.gap .cve").click()
+    ok("7번 칸" in page.locator("#frr-pn .bh h2").inner_text(), "W53 shell b) pressed: the add sheet for slot 7")
+    ctx.close()
+    st = dict(dev_you(), chain=[0] * 14)
+    ctx, page, errs = opened(st, tab="edit")
+    ok(page.locator("#frr-cv .cve").count() == 14 and page.locator("#frr-cv .cvk").inner_text() == "빈 칸 14" and page.locator("#frr-cv .r.b").count() == 0, "W53 shell b) a new Rig: 블록 넣기 and +1 to +14")
+    look(page, "a new Rig")
+    ctx.close()
+    st = dev_you(two=(2,))
+    ctx, page, errs = opened(st, tab="edit")
+    ok(page.locator("#frr-cv .c.two").count() == 12 and page.locator("#frr-cv [data-cell^='2:']").count() == 0, "W53 shell b) a two-state Scene: 두 상태 in its column, no button")
+    ctx.close()
+    st = dev_you(scenes={1: "CLEAN", 2: "DRIVE", 3: "LEAD", 4: "SOLO", 5: "EDGE", 6: "SWELL"})
+    for size in ((390, 844), (844, 390)):
+        ctx, page, errs = opened(st, size, tab="edit")
+        o = js(page, "return [all('#frr-sc [data-a=bank]').map(e => [e.textContent, e.getAttribute('aria-pressed')]), all('.sh[data-scene]').map(e => Math.round(e.getBoundingClientRect()[a])), new Set(all('.sh[data-scene]').map(e => Math.round(e.getBoundingClientRect()[a === 'top' ? 'left' : 'top']))).size];", "top" if size[0] > size[1] else "left")
+        ok(o[0] == [["A", "true"], ["B", "false"]] and o[1] == sorted(set(o[1])) and len(o[1]) == 3 and o[2] == 1, "W53 shell b) %dx%d six Scenes: Bank A / B, three Scenes in a line (%r)" % (size + (o,)))
+        look(page, "%dx%d six Scenes" % size)
+        ctx.close()
+    # held sideways: the blocks as columns in slot order, the Scenes as rows, the band along
+    st = dev_you()
+    ctx, page, errs = opened(st, (844, 390), tab="edit")
+    read(page)
+    o = js(page, "return all('#frr-cv .r.b').map(e => { const b = e.getBoundingClientRect(); return [+e.querySelector('[data-slot]').getAttribute('data-slot'), Math.round(b.left), Math.round(b.top)]; });")
+    b = js(page, BAND, True)
+    ok([x[0] for x in o] == list(range(1, 12)) and [x[1] for x in o] == sorted(x[1] for x in o) and len({x[2] for x in o}) == 1 and b[1] <= 0.5 and b[2] == 0,
+       "W53 shell b) 844x390: a column per block in slot order, the band of the Scene now a row (%r, %r)" % (o[:3], b))
+    ctx.close()
+
+    # ================================================================ e) what opening a tab asks for (v0.33.0, measured there)
+    st = dev_you()
+    ctx = browser.new_context(**dict(kw, viewport={"width": 390, "height": 844}))
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx, tab=None)
+    rem_quiet(page, st)
+    lg = [(p.rsplit("/", 1)[1] + ("?" if "object-meta" in p else "")) for m, p, b in st["log"] if m == "GET"]
+    ok(sorted(lg) == sorted(["v1", "Gui", "Rigs", "Blocks", "Chain", "FootSwitch", "Graphic_EQ?", "BBD_Delay?", "Graphic_EQ"]) and not dev_writes(st), "W53 shell e) 연주 opened: the 5 of the screen and the Scene 음량's, no block for the path or the pads (%r)" % lg)
+    n0 = len(st["log"])
+    rtab(page, "edit", None)
+    read(page)
+    rem_quiet(page, st)
+    ok(rem_short(st["log"][n0:]) == [("GET", x.replace(" ", "_"), None) for x in ("Gray Comp", "Para EQ", "Palace OD", "Amp", "Cab", "C2 Chorus", "Volume", "Graphic EQ", "BBD Delay", "AIR Reverb", "Para EQ 2")], "W53 shell e) 편집 opened: one GET per block, nothing else (%r)" % rem_short(st["log"][n0:]))
+    n0 = len(st["log"])
+    rtab(page, "rig", None)
+    rtab(page, "dev", None)
+    page.wait_for_timeout(300)
+    ok(st["log"][n0:] == [], "W53 shell e) Rig and 기기: no request")
+    t = page.locator("#frr-di-cn").inner_text()
+    ok(re.match(r"^연결됨 · 한 번 읽기 \d+ ms$", t), "W53 shell e) 기기 says how long one read takes, from the reads of 편집 (%r)" % t)
+
+    # ================================================================ g) 연주
+    rtab(page, "play", None)
+    o = js(page, "return { now: q('.plnow').innerText.replace(/\\s+/g, ' '), amp: (q('.plm') || {}).textContent, strip: all('#frr-pl-sc .strip > *').map(e => e.tagName === 'U' ? '+' : /k-(\\w+)/.exec(e.className)[1] + (e.className.match(/ (off|kep)/) || ['', ''])[1]), pads: all('.pb').map(e => [e.getAttribute('data-v'), Array.from(e.querySelectorAll('.pdl > i')).map(x => x.textContent + ':' + (x.querySelector('.pl').className.includes(' off') ? 'off' : x.className)), (e.querySelector('small') || {}).textContent]), tag: all('#frr-t-play em').filter(e => vis(e) && getComputedStyle(e).position !== 'absolute').length };")
+    D = ["Palace OD", "C2 Chorus", "Graphic EQ", "BBD Delay"]
+    ok(o["now"] == "지금 A3 LEAD" and o["amp"] == "앰프 B" and o["tag"] == 1, "W53 shell g) the Scene now once, its amp side (%r, %r, %r)" % (o["now"], o["amp"], o["tag"]))
+    ok(o["strip"] == ["comp", "eq", "drive", "amp", "cab", "modoff", "volkep", "eq", "delay", "reverb", "eq", "+", "+", "+"], "W53 shell g) the path as A3 stores it: 켬 lit, 끔 an outline, 그대로 grey, a ring per free slot (%r)" % o["strip"])
+    ok(o["pads"] == [["1", [D[0] + ":off", D[1] + ":on", D[2] + ":off", D[3] + ":off"], "앰프 A"], ["2", [x + ":off" for x in D], "앰프 B"], ["3", [D[0] + ":on", D[1] + ":off", D[2] + ":on", D[3] + ":on"], "앰프 B"]],
+       "W53 shell g) a pad shows the blocks the Scenes do not store alike, and the amp side (%r)" % o["pads"])
+    ok(not errs, "W53 shell e~g) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ f) the kinds
+    names = [n for v in KD["b"].values() for part in v.split(";") for n in part.split(":")[-1].split("|")]
+    cat = [b["block"] for b in json.load(open(os.path.join(os.path.dirname(os.path.dirname(REMOTE_FILE)), "data", "block_params_community.json"), encoding="utf-8"))["blocks"]]
+    ok(len(names) == len(set(names)) == len(cat) and set(names) == set(cat) and len(KD["k"]) == 12, "W53 shell f) the table holds every block of the catalog once, 12 kinds (%d, %d)" % (len(names), len(cat)))
+    odd = [("Graphic Bass EQ", "eq"), ("NAM", "amp"), ("Zzz", "etc"), ("DB33 Organ", "voc"), ("IR 2048 Samples", "cab"), ("Mod Delay X", "delay"), ("Hot Boost", "drive"), ("FET Compressor", "comp")]
+    st = dev_state("TST-YOU", names=["YOU", "TST-YOU"])
+    st["types"] = ["Empty Slot"] + [x[0] for x in odd]
+    st["chain"] = list(range(1, len(odd) + 1)) + [0] * (14 - len(odd))
+    st["objs"] = {}
+    ctx, page, errs = opened(st, tab="edit")
+    r = js(page, ROWS)
+    ok([(x["name"], x["kind"]) for x in r] == odd, "W53 shell f) names the table does not have: by their words, else 그 밖 (%r)" % [(x["name"], x["kind"]) for x in r])
+    ctx.close()
+
+    # ================================================================ h) no answer; a long run
+    st, lost = dev_you(), {"on": False}
+    ctx, page, errs = opened(st, tab="edit", ro=lambda r: (r.abort(), True)[1] if lost["on"] else None)
+    lost["on"] = True
+    page.locator("#frr [data-a='reload']").click()
+    rem_until(page, lambda: "연결 안 됨" in page.locator("#frr-last").inner_text())
+    o = js(page, "const c = q('#frr-cn'); return [c.className, getComputedStyle(c, '::after').content, vis(q('#frr-chip')), vis(q(\".acts [data-a='save']\"))];")
+    ok(o == ["bad", '"연결 끊김"', False, False], "W53 shell h) no answer: 연결 끊김 beside the name, no 저장, why in the bottom line (%r, %r)" % (o, page.locator("#frr-last").inner_text()))
+    look(page, "no answer")
+    lost["on"] = False
+    page.locator("#frr [data-a='reload']").click()
+    rem_until(page, lambda: js(page, "return q('#frr-cn').className;") == "")
+    ok(js(page, "return q('#frr-cn').className;") == "", "W53 shell h) read again: the point is green")
+    ctx.close()
+    st, slow = dev_you(), {"hold": []}
+
+    def hold(r):
+        if r.request.method == "PUT" and "FootSwitch" in r.request.url and slow["hold"] is not None:
+            slow["hold"].append(r)
+            return True
+        return None
+    ctx, page, errs = opened(st, tab="edit", ro=hold)
+    page.locator("#frr [data-a='scope']").click()
+    page.locator("#frr [data-cell='1:4']").click()
+    rem_until(page, lambda: page.locator("#frr-dk .run").count(), 60)
+    o = js(page, "const b = all('.acts button').filter(e => vis(e) && getComputedStyle(e).visibility !== 'hidden'); return { b: b.map(e => e.textContent), n: all(\"[data-a='halt']\").length, last: vis(q('#frr-last')), run: (q('.run h3') || {}).textContent, tabs: vis(q('#frr-tabs')), cls: q('#frr').className };")
+    ok(o["b"] == ["멈춤"] and o["n"] == 1 and o["last"] and o["tabs"] and re.search(r"모든 Scene 4 Amp 끔\s*1 / 3", o["run"] or "") and o["cls"] == "busy", "W53 shell h) a run that takes long: its panel over the tabs, 멈춤 alone in the bar, 방금 on screen (%r)" % o)
+    look(page, "a long run")
+    page.locator("#frr [data-a='halt']").click()
+    held, slow["hold"] = slow["hold"], None
+    for x in held:
+        st["_handle"](x)
+    rem_quiet(page, st)
+    o = js(page, "return [vis(q('#frr-dk')), q('#frr').className, q('.acts button').textContent, vis(q('#frr-todo'))];")
+    ok(o == [False, "", "다시 읽기", True], "W53 shell h) stopped: the panel is gone, 확인할 것 stands in 편집 (%r)" % o)
+    look(page, "확인할 것")
+    rtab(page, "play", None)
+    ok(js(page, "return [vis(q('#frr-td')), q('#frr-td').textContent];") == [True, "확인할 것 1"], "W53 shell h) and the chip in the bar on 연주")
+    ok(not errs, "W53 shell h) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ i) words
+    bad = [x for x in seen if BAN.search(x)]
+    ok(seen and not bad, "W53 shell i) no banned word or em dash on any of the screens (%r)" % [BAN.search(x).group(0) for x in bad][:3])
+
+
 def w53_fast(browser, kw):
     """v0.33.0 빠른 옮기기 (sources/remote_v0330/plan.md part 4): the move engine on a mock unit that may be slow, lose a
     write or put a block back to its defaults after a while (dev_chain). A chain step is polled until it shows; the values
@@ -32269,6 +32552,7 @@ def main():
             w51_log(browser, kw)
             w51_join(browser, kw)
             # v0.33.0 (sources/remote_v0330/plan.md part 4)
+            w53_shell(browser, kw)
             w53_fast(browser, kw)
             w53_order(browser, kw)
             w53_stop(browser, kw)
