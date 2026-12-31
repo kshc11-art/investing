@@ -122,6 +122,7 @@
       user: ['근거', '사용자·리뷰 보고', '사용자', '커뮤니티 · 리뷰 · 언론 · 공식 아님', '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c.9-4 3.8-6 7.5-6s6.6 2 7.5 6"/>'],
       warn: ['근거', '주의', '', '', '<path d="' + P.warn + '"/>'],
       viz: ['근거', '그림·실험', '그림·실험', '원리 그림·표로 설명 · 기기 동작 아님', '<path d="M4 4.5v15.5h16M7.5 15c2.5 0 3-7 5.5-7s2.5 5 6 5"/>'],
+      unk: ['근거', '미확인', '미확인', '매뉴얼에 적혀 있지 않음', '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2.9-1.2 1.8M12 16.4h.01"/>'],
       none: ['근거', '미반영', '미반영', '이 앱에 없음 · 매뉴얼 원문', '<circle cx="12" cy="12" r="8.5"/><path d="M6.2 17.8 17.8 6.2"/>'],
       real: ['기기', '실제 기기', '실제 기기', '리모컨에서만 조작 · 이 앱은 기기 상태를 읽지 못함', '<path class="f" d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path class="n" d="M15.5 5v14M5.8 9.3h6.4M6 14.8h.01M9 14.8h.01M12 14.8h.01"/>'],
       pretend: ['기기', '가상', '가상', '기기 없이 눌러 보기 · 보내는 것 없음', '<path d="' + P.dev + '"/>'],
@@ -1113,11 +1114,11 @@
   function verifyCard() {
     // the same count as the check list; all passes (diagnostics, song checks, per rig) are a second number
     var c = hwCount(), h = hwItems();
-    return '<details class="fold"><summary><b>검증 표시</b></summary><dl class="kv"><dt>통과 기록</dt><dd><b>기기 확인 ' + h.n + '/' + h.m + '</b> · 증거 ' + h.ev + '건 (사용자 기록만) · 진단·곡 확인까지 모든 통과 ' + c.n + '건</dd>' +
-      '<dt>문서 비교</dt><dd>' + badge('DOCUMENT', 'b-doc') + ' 매뉴얼 원문과 비교 (기기 시험 아님)</dd>' +
-      '<dt>정적 검사</dt><dd>' + badge('STATIC', 'b-doc') + ' (소리·CPU·메뉴 판정 불가)</dd>' +
-      '<dt>기기 지원</dt><dd>' + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + ' 모델 목록은 Prime 기준</dd>' +
-      '<dt>기기 확인</dt><dd>' + badge('HARDWARE TEST REQUIRED', 'b-hw') + ' 모든 Rig·메뉴·값</dd></dl></details>';
+    function ln(b, t) { return '<li>' + b + '<span>' + t + '</span></li>'; }
+    return '<details class="fold"><summary><b>검증 표시</b></summary><ul class="vfy">' +
+      ln(SIGN.get('ok', { n: '통과 기록', bare: true }), '<b>기기 확인 ' + h.n + '/' + h.m + '</b> · 증거 ' + h.ev + '건 (사용자 기록만) · 진단·곡 확인까지 모든 통과 ' + c.n + '건') +
+      ln(badge('DOCUMENT', 'b-doc'), '매뉴얼 원문과 비교 (기기 시험 아님)') + ln(badge('STATIC', 'b-doc'), '정적 검사 (소리·CPU·메뉴 판정 불가)') +
+      ln(badge('DEVICE SUPPORT UNKNOWN', 'b-unk'), '모델 목록은 Prime 기준') + ln(badge('HARDWARE TEST REQUIRED', 'b-hw'), '모든 Rig·메뉴·값') + '</ul></details>';
   }
 
   // v0.28.0 (plan ruling 4): 합주 세트리스트 moved from home to the first 연습 screen, 장비 상태 to the first 기기 screen,
@@ -3489,8 +3490,9 @@
   var EVK = { o: '공식', d: '설계', c: '개념', h: '실기 확인', u: '미확인' };
   function evTag(k, ref) {
     var href = ref && CHECK[ref] ? 'href="' + H('diag', 'item', ref) + '"' : (ref && /^S01/.test(ref) && DOCK['07'] ? docHref(DOCK['07'].file, s01Anchor(ref)) : '');
-    var txt = esc(EVK[k] + (ref ? said(' ' + ref).replace(/\s*\bR[1-7]$/, '') : ''));
-    return href ? '<a class="ev ev-' + k + '" ' + href + '>' + txt + '</a>' : '<span class="ev ev-' + k + '">' + txt + '</span>';
+    // v0.34.1: a sign, its name says the source and the place in it ('공식 매뉴얼 4.6.2'); the legend and the first of a kind keep the word
+    var n = EVK[k] + (ref ? said(' ' + ref).replace(/\s*\bR[1-7]$/, '') : ''), g = SIGN.get({ o: 'book', d: 'own', c: 'viz', h: 'todo', u: 'unk' }[k], { n: n, w: EVK[k], t: n, cls: 'ev ev-' + k });
+    return href ? '<a class="ev ev-' + k + '" ' + href + '>' + g.replace(' ev ev-' + k, '') + '</a>' : g;
   }
   var PATHS = [
     { id: 'S', name: 'Straight', pre: 14, split: 0, post: 0 },
@@ -4640,12 +4642,12 @@
   }
   function fsTimeline() {
     var ev = (DV.fsev || []).slice(0, 4), S = 1.6;
-    if (!ev.length) return '<p class="small mut">누른 시간과 결과 표시 · 1초 이상 = 길게(Hold) · On Press는 누르는 순간 실행 ' + evTag('o', 'S01 4.19.1') + '</p>';
+    if (!ev.length) return '<ol class="fstl"><li><span class="k">FS</span><span class="tr" aria-hidden="true"><i class="hm" style="left:62.5%"></i></span><span class="r">1초 이상 = 길게(Hold) ' + evTag('o', 'S01 4.19.1') + '</span></li></ol>' + SIGN.note('풋스위치 기록: 누른 시간과 결과 표시 · On Press는 누르는 순간 실행');
     return '<ol class="fstl">' + ev.map(function (e) {
       var dur = ((e.u || Date.now()) - e.d) / 1000, w = Math.min(100, dur / S * 100), live = !e.u && !e.done;
       return '<li class="' + (live ? 'live' : '') + (e.hold ? ' hold' : '') + '"><span class="k">FS' + e.n + '</span><span class="tr" aria-hidden="true"><i class="hm" style="left:' + (HOLD_MS / 1000 / S * 100).toFixed(1) + '%"></i><b style="width:' + w.toFixed(1) + '%;--rem:' + Math.max(0.05, S - dur).toFixed(2) + '"></b></span>' +
         '<span class="r">' + (live ? '누르는 중…' : esc(e.res || '')) + '</span></li>';
-    }).join('') + '</ol><p class="small mut">세로선 1초(길게 기준) · 막대 누른 시간 ' + evTag('o', 'S01 4.11') + '</p>';
+    }).join('') + '</ol>' + SIGN.note('풋스위치 기록: 세로선 1초(길게 기준) · 막대 누른 시간 · On Press는 누르는 순간 실행');
   }
   function fsEvent(n) {
     var e = { n: n, d: Date.now(), u: null, t0: DV.trn || 0, res: '', hold: false, done: false };
@@ -4676,23 +4678,38 @@
     (DV.held || []).forEach(function (h) { out.push(h.name + ' · ' + h.param + ' ' + fmtv(h.v, unitOf(h.unit)) + ' · 페달 ' + h.side + ' 최대값 유지'); });
     return out.length ? out.join(' / ') : '할당 없음';
   }
+  // v0.34.1: the state as the unit shows it: the Rig and the Scene as names, what is a place on a scale (pedal, output) as a gauge,
+  // what is on or off as ● ○, the rest beside its sign; the word of each line is its name for a screen reader (.vh)
   function stateStrip() {
-    var x = DV.cur, ol = outLevel(), st = isStereo(), MN = { stomp: 'Stomp', rig: 'Rig', hybrid: 'Hybrid', setlist: 'Setlist' };
-    var c = [['Rig', esc(x.name) + (DV.star ? ' <em>*</em>' : '') + (DV.changed && !DV.star ? ' <span class="mut">(변경)</span>' : '')], ['Scene', DV.scene ? esc(DV.scene) + (DV.sst === 2 ? ' · 상태 2' : '') : '—'], ['Bank', DV.bank],
-      ['풋스위치 모드', MN[DV.mode] + (DV.list >= 0 ? ' · ' + esc(DV.sets[DV.list].name) : ' · All Rigs')], ['전역', esc(DV.g.fn + ' · FS2 길게 ' + DV.g.fs2 + ' · FS3 길게 ' + DV.g.fs3)],
-      ['페달', esc(x.exp.mode + ' · 쓰는 쪽 ' + DV.expSide + ' · ' + DV.expPos + '% → ' + expReadout())], ['TAIL', x.tail ? 'On' : 'Off'], ['템포', DV.tempo + ' BPM · ♩ = ' + fmtv(60000 / DV.tempo, 'ms')],
-      ['경로', esc(pathOf().name) + (DV.pathSw ? ' · Path ' + DV.pathSide : '')], ['출력', esc(stLabel(st)) + ' · Rig 출력(MAIN 앞) ' + ol.v + '%' + (ol.why ? ': <b>' + esc(ol.why) + '</b>' : '') + ' · 듣는 소리 ' + (ol.ear > 0 ? ol.ear + '%' : '<b>무음</b>') + (ol.earWhy && !ol.why ? ': <b>' + esc(ol.earWhy) + '</b>' : '') + ' [개념]']];
-    return '<dl class="dvst">' + c.map(function (r) { return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl>';
+    var x = DV.cur, ol = outLevel(), st = isStereo(), MN = { stomp: 'Stomp', rig: 'Rig', hybrid: 'Hybrid', setlist: 'Setlist' }, sc = DV.scene ? sceneOf(DV.scene) : null;
+    function ln(w, sg, body, cls) { return '<div' + (cls ? ' class="' + cls + '"' : '') + '><dt>' + (sg || '') + '<span class="' + (sg ? 'vh' : 'w') + '">' + w + '</span></dt><dd>' + body + '</dd></div>'; }
+    function hold(n, t) { return '<span class="hd">' + SIGN.fs('hold', n).replace(/<b class="v">[^<]*<\/b>/, '') + '<b>' + esc(t) + '</b></span>'; }
+    function ico(d) { return SIGN.svg(d); }
+    return '<dl class="dvst">' +
+      ln('Rig', ico(KD.s.rig), '<b class="big">' + esc(x.name) + '</b>' + (DV.star ? ' <em>*</em>' : '') + (DV.changed && !DV.star ? ' <span class="mut">(변경)</span>' : ''), 'rg') +
+      ln('Bank', '', ['A', 'B'].map(function (b) { return b === DV.bank ? '<b class="on">' + b + '</b>' : '<span class="no" aria-hidden="true">' + b + '</span>'; }).join(''), 'bk') +
+      ln('Scene', '<i class="scl" style="--fc:' + esc((sc && sc.col) || 'var(--line2)') + '"></i>', DV.scene ? '<b>' + esc(DV.scene) + '</b>' + (DV.sst === 2 ? ' · 상태 2' : '') : '—', 'sc') +
+      ln('풋스위치 모드', ico(SVGI.fs), '<b>' + MN[DV.mode] + '</b>' + (DV.list >= 0 ? ' · ' + esc(DV.sets[DV.list].name) : ' · All Rigs')) +
+      ln('전역 · FS2 길게 · FS3 길게', ico(ICGEAR), '<span>' + esc(DV.g.fn) + '</span>' + hold(2, DV.g.fs2) + hold(3, DV.g.fs3), 'all') +
+      ln('페달 · 쓰는 쪽', ico(SIGN.def.pedal[4]), SIGN.gauge(DV.expPos, 0, 100, DV.expPos + '%') + '<b class="on">' + DV.expSide + '</b><span class="mut">' + esc(x.exp.mode) + '</span><span class="rd">' + esc(expReadout()) + '</span>', 'all') +
+      ln('템포', '<span class="nt" aria-hidden="true">♩</span>', '<b>' + DV.tempo + '</b> BPM <span class="mut">= ' + fmtv(60000 / DV.tempo, 'ms') + '</span>') +
+      ln('TAIL', '', SIGN.state(x.tail ? 'on' : 'off'), 'tl') +
+      ln('경로', ico(SVGI.path), esc(pathOf().name) + (DV.pathSw ? ' · Path ' + DV.pathSide : '')) +
+      ln('출력', ico(SVGI.rings), '<b>' + esc(stLabel(st)) + '</b>') +
+      ln('Rig 출력(MAIN 앞)', ico(SIGN.def.lvl[4]), SIGN.gauge(ol.v, 0, 100, ol.v + '%') + (ol.why ? '<b class="why">' + esc(ol.why) + '</b>' : '')) +
+      ln('듣는 소리 [개념]', ico('M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10'), SIGN.gauge(ol.ear, 0, 100, ol.ear > 0 ? ol.ear + '%' : '무음') + (ol.earWhy && !ol.why ? '<b class="why">' + esc(ol.earWhy) + '</b>' : '')) + '</dl>';
   }
+  var ICGEAR = 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 1 0 0-4.4M9 14.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 1 0 0-4.4';
   function traceHtml() {
     return DV.trace.slice(0, 14).map(function (l, i) { return '<li' + (i === 0 ? ' class="new"' : '') + '><time>' + l.t + '</time><span>' + esc(l.m) + '</span>' + evTag(l.k, l.ref) + '</li>'; }).join('') || '<li><span>조작 기록 없음</span></li>';
   }
+  // [the thing, what a hand does there and what follows, source, its sign (main: a number on GD.main)]
   var HELP = {
-    main: [['블록 탭', '선택 → 오른쪽 위 ON·X2', 'S01 4.1.2'], ['블록 두 번 탭', '블록 설정 화면', 'S01 4.1.2'], ['블록 끌기', '순서 변경 (가상 기기: 선택 → 이동 → 칸 탭)', 'S01 4.1.2'], ['Rig 이름', '탭 → ◀▶·엔코더로 Rig 변경 · 두 번 탭 이름 변경 · 아래로 끌기 Rig 목록', 'S01 4.1.2'],
+    main: [['블록', '탭 → 선택, 오른쪽 위 ON·X2 · 두 번 탭 → 블록 설정 화면 · 끌기 → 순서 변경 (가상 기기: 선택 → 이동 → 칸 탭)', 'S01 4.1.2'], ['Rig 이름', '탭 → ◀▶·엔코더로 Rig 변경 · 두 번 탭 이름 변경 · 아래로 끌기 Rig 목록', 'S01 4.1.2'],
       ['IN · OUT · MIX', '두 번 탭 → Input · Output · Mix 설정', 'S01 4.4.2'], ['TAIL', 'Rig 잔향 이어짐 On/Off', 'S01 4.1.3'], ['경로 아이콘', '5가지 신호 경로', 'S01 4.3.2'], ['풋스위치 아이콘', '→ Hardware Assign', 'S01 4.6'], ['저장 아이콘', 'Save · Save New Rig · Cancel', 'S01 4.3.4']],
-    hw: [['FS 칸', '탭 → 블록·기능 → 파라미터(주로 On)', 'S01 4.6.1'], ['Latch/Momnt/Scene', '누를 때마다 바꿈 · Momnt는 그 스위치 Hold 기능 없앰', 'S01 4.6.1'], ['Scene Edit', 'On/Off/No Change, Doubling·Path Switch, 색, 상태 2', 'S01 4.6.2'], ['EXP', 'MODE Classic 1 · Advanced 4 · Auto-Engage 2, ASSIGN · RANGE', 'S01 4.6.3'], ['Rig 색 · Tempo · MIDI PROG', 'Rig마다 저장 (바꾸면 *)', 'S01 4.6']],
-    sig: [['블록 탭', '선택 → 아래에 On/Off · 블록 설정', 'S01 4.1.2'], ['블록 두 번 탭', '블록 설정 화면 (기기와 같음)', 'S01 4.1.2'], ['점선 블록', 'No Change (직전 상태 유지)', 'S01 4.6.2'], ['STEREO 표시', '스테레오 시작 지점 (자리는 개념 그림)', 'S01 4.3.3'], ['FS · 페달 표시', '그 블록을 움직이는 풋스위치·페달', 'S01 4.6']],
-    block: [['노브', '변경해도 * 없음', 'S01 4.3.4'], ['↺', '이 화면을 연 뒤 바꾼 값 되돌리기', 'S01 4.4.1'], ['프리셋', 'Save · Save New Preset (Rig 저장과 별개)', 'S01 4.4.3'], ['슬라이더 아이콘', 'Advanced Block Edit', 'S01 4.4.1'], ['모델 이름', '탭 → 같은 종류의 다른 모델', 'S01 4.4.1']]
+    hw: [['FS 칸', '탭 → 블록·기능 → 파라미터(주로 On)', 'S01 4.6.1', 'tap'], ['Latch/Momnt/Scene', '누를 때마다 바꿈 · Momnt는 그 스위치 Hold 기능 없앰', 'S01 4.6.1', 'hold'], ['Scene Edit', 'On/Off/No Change, Doubling·Path Switch, 색, 상태 2', 'S01 4.6.2', 'M4 5h16v14H4zM9.3 5v14M14.7 5v14'], ['EXP', 'MODE Classic 1 · Advanced 4 · Auto-Engage 2, ASSIGN · RANGE', 'S01 4.6.3', 'pedal'], ['Rig 색 · Tempo · MIDI PROG', 'Rig마다 저장 (바꾸면 *)', 'S01 4.6', 'rig']],
+    sig: [['블록 탭', '선택 → 아래에 On/Off · 블록 설정', 'S01 4.1.2', 'touch'], ['블록 두 번 탭', '블록 설정 화면 (기기와 같음)', 'S01 4.1.2', 'dbl'], ['점선 블록', 'No Change (직전 상태 유지)', 'S01 4.6.2', 'todo'], ['STEREO 표시', '스테레오 시작 지점 (자리는 개념 그림)', 'S01 4.3.3', 'M12 7.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 1 1 0-9M8.5 7.5a4.5 4.5 0 1 0 0 9M15.5 7.5a4.5 4.5 0 1 1 0 9'], ['FS · 페달 표시', '그 블록을 움직이는 풋스위치·페달', 'S01 4.6', 'pedal']],
+    block: [['노브', '변경해도 * 없음', 'S01 4.3.4', 'knob'], ['↺', '이 화면을 연 뒤 바꾼 값 되돌리기', 'S01 4.4.1', 'undo'], ['프리셋', 'Save · Save New Preset (Rig 저장과 별개)', 'S01 4.4.3', 'M5 4.5h11l3.5 3.5v11.5h-14.5zM8.5 4.5v5h7v-5M8.5 19.5v-6h7v6'], ['슬라이더 아이콘', 'Advanced Block Edit', 'S01 4.4.1', 'eq'], ['모델 이름', '탭 → 같은 종류의 다른 모델', 'S01 4.4.1', 'amp']]
   };
   function ctxHtml() {
     var s = overlay() || DV.ui.scr, b = DV.ui.sel !== null && s === 'main' ? slotAt(DV.ui.sel) : (s === 'block' || s === 'adv' ? slotAt(DV.ui.blk) : null);
@@ -4705,7 +4722,8 @@
         (lk ? '<div class="lab" data-labk="' + lk + '"><div class="labviz" id="dvlabviz">' + labViz(lk, labFromBlock(lk, b)) + '</div></div>' : '<p class="small mut">원리 그림 없음</p>');
     }
     var h = HELP[sigShown() ? 'sig' : s] || HELP.main;
-    return '<h3>화면 조작</h3><ul class="helpl">' + h.map(function (x) { return '<li><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span>' + evTag('o', x[2]) + '</li>'; }).join('') + '</ul>';
+    var pic = h === HELP.main ? GD.main('화면에서 누를 곳: ' + h.map(function (x) { return x[0]; }).join(', ')) : '';
+    return '<h3>화면 조작</h3><div class="card gd">' + pic + gdCaps(h.map(function (x, i) { return [pic ? String(i + 1) : x[3], esc(x[0]), esc(x[1]) + ' ' + evTag('o', x[2])]; })) + '</div>';
   }
 
   // ------------------------------------------------ principle labs (개념: pictures of the idea, not the device's DSP)
@@ -4930,7 +4948,7 @@
       '<ol class="mout"><li><b>Rig 로드</b><span>Hardware Assign의 MIDI SEND</span></li><li><b>Scene 켜짐</b><span>Scene Edit의 MIDI OUT</span></li><li><b>풋스위치</b><span>할당 칸 → MIDI OUT → New/Edit…</span></li></ol>' +
       '<p class="small">최대 5개: PC · CC · Note On/Off → 3.5 mm MIDI Out (Type A) · TEST로 즉시 송신 · 프리셋 저장 · PC 송신은 Global Settings > MIDI > Prog Change ' + evTag('o', 'S01 4.19.8') + '</p>' +
       '<p class="small mut">MIDI Clock 수신만 · MIDI Out 설정 화면 생략 (흐름 그림) ' + evTag('c') + ' · 17 문서</p></div>';
-    return '<div class="card lab" data-labk="midi"><h3>MIDI 외부 제어 <span class="badge">V42</span></h3>' +
+    return '<div class="card lab" data-labk="midi"><h3>MIDI 외부 제어</h3>' +
       '<p class="small">외부 기기 → 3.5 mm MIDI In (Type A) 또는 USB-MIDI → Flex Prime · 대부분 값 무관 실행 · CC#1·2 값 = 위치 · CC#49~51 127·0 짝 · CC#64 반복 탭 ' + evTag('o', 'S01 4.21') + '</p>' +
       '<div class="mlane"><span>외부 MIDI 기기</span><i aria-hidden="true"></i><span>MIDI In</span><i aria-hidden="true"></i><span>가상 기기</span></div>' + flow +
       fs + groups + pedal + pc + blocks +
@@ -4950,6 +4968,20 @@
     ['usb', 'USB-B', '뒤', '입출력', 'USB-B 케이블 (컴퓨터·아이폰 USB-C)', '오디오 인터페이스 + Rig·프리셋·셋리스트·루프 가져오기/내보내기. USB Audio를 쓰면 잔향 이어짐이 안 됨'],
     ['pw', 'Power', '뒤', '입력', '전용 어댑터', '뒤 통풍구를 막지 말 것']
   ];
+  // v0.34.1: the back of the unit, its sockets by the size of their plug (this is also the cable); an arrow into or out of the
+  // hole is the direction. The one picked has its cable drawn: plug, way of the signal, what stands at the other end
+  var PORTG = [['1/4"', ['in', 'exp', 'send', 'ret', 'out']], ['3.5 mm', ['ph', 'aux', 'mi', 'mo']], ['', ['usb', 'pw']]];
+  var PORTTO = { 'in': '기타', exp: '보조 페달', send: '외부 이펙터', ret: '외부 이펙터', out: '앰프 · 라인', ph: 'THR-II AUX', aux: '휴대폰', mi: 'MIDI DIN', mo: 'MIDI DIN', usb: '컴퓨터 · 아이폰', pw: '전용 어댑터' };
+  function jackSvg(id, dir, big) {
+    var r = big ? 13 : 9, h = id === 'usb' ? '<rect class="nu" x="9" y="9" width="26" height="26" rx="4"/><rect class="ho" x="15" y="14" width="14" height="16" rx="2"/>' : id === 'pw' ? '<circle class="nu" cx="22" cy="22" r="13"/><circle class="ho" cx="22" cy="22" r="8.5"/><circle class="pi" cx="22" cy="22" r="2.5"/>' :
+      '<path class="nu" d="' + (big ? 'M14 7h16l8 15-8 15H14L6 22z' : 'M22 9a13 13 0 1 0 0 26 13 13 0 1 0 0-26') + '"/><circle class="ho" cx="22" cy="22" r="' + (big ? 9 : 5.5) + '"/>';
+    return '<svg class="jk" viewBox="0 0 60 44" aria-hidden="true">' + h + '<path class="ar" d="' + (dir === '출력' ? 'M42 22h13M50.5 17.5 55 22l-4.5 4.5' : dir === '입력' ? 'M55 22H42M46.5 17.5 42 22l4.5 4.5' : 'M42 22h14M52.5 18l3.5 4-3.5 4M45.5 18 42 22l3.5 4') + '"/></svg>';
+  }
+  function cableSvg(P, to) {
+    var trs = !/TS 기타/.test(P[4]), d = P[3], plug = P[0] === 'usb' ? '<rect class="pg" x="0" y="17" width="34" height="22" rx="4"/><rect class="pm" x="34" y="20" width="0" height="0"/>' :
+      '<path class="pm" d="M0 28l6-5h30v10H6z"/>' + (trs ? '<path class="rn" d="M14 23v10"/>' : '') + '<path class="rn" d="M9 23v10"/><rect class="pg" x="36" y="19" width="30" height="18" rx="5"/>';
+    return '<svg class="cb" viewBox="0 0 358 56" role="img" aria-label="' + esc((d === '입력' ? to + ' → ' + P[1] : d === '출력' ? P[1] + ' → ' + to : P[1] + ' ↔ ' + to)) + '">' + plug + '<path class="cl" d="M' + (P[0] === 'usb' ? 34 : 66) + ' 28c40 0 40 14 80 14s40-14 78-14"/><path class="ar" d="' + (d === '입력' ? 'M152 35l-8 7 8 7' : d === '출력' ? 'M140 35l8 7-8 7' : 'M148 35l8 7-8 7M140 35l-8 7 8 7') + '"/><rect class="tb" x="224.5" y="8.5" width="133" height="39" rx="12"/><text x="291" y="32">' + esc(to) + '</text></svg>';
+  }
   // [the port map, the signal trace]. v0.31.0: a phone without records reads neither this project's connection (방식 A) nor the
   // two THR-II parts of the trace
   function connPage() {
@@ -4968,14 +5000,20 @@
     if (gen) nodes = nodes.slice(0, 6);
     var stop = -1;
     nodes.forEach(function (n, i) { if (stop < 0 && !n[1]) stop = i; });
-    return ['<div class="card"><h3>포트 지도 ' + evTag('o', 'S01 3.2') + '</h3><div class="ports">' + PORTS.map(function (x) { return '<button type="button" class="port' + (x[0] === p ? ' on' : '') + '" data-dv="port" data-a="' + x[0] + '"><i class="' + (x[3] === '출력' ? 'o' : x[3] === '입력' ? 'i' : 'io') + '"></i>' + esc(x[1]) + '</button>'; }).join('') + '</div>' +
-      '<dl class="kv"><dt>방향</dt><dd>' + esc(P[3]) + ' (' + esc(P[2]) + '판)</dd><dt>케이블</dt><dd>' + esc(P[4]) + '</dd><dt>주의</dt><dd>' + esc(gen && p === 'ph' ? 'MAIN 노브가 음량' : P[5]) + '</dd></dl></div>',
-      '<div class="card"><h3>신호 끊김 추적 ' + evTag('c') + '</h3><p class="small mut">기타 → 스피커 순서 · 첫 빨간 칸 = 점검 지점 · Rig 값은 위 가상 기기 상태 사용</p>' +
+    var to = gen && p === 'ph' ? '헤드폰' : PORTTO[p];
+    return ['<section class="pmap"><h3>포트 지도 ' + evTag('o', 'S01 3.2') + '</h3><div class="ports">' + PORTG.map(function (g) {
+      return '<div class="pr" role="group" aria-label="' + esc(g[0] || 'USB · 전원') + '">' + (g[0] ? '<span class="sz" aria-hidden="true">' + esc(g[0]) + '</span>' : '') + g[1].map(function (id) {
+        var x = PORTS.filter(function (y) { return y[0] === id; })[0];
+        return '<button type="button" class="port' + (id === p ? ' on' : '') + '" data-dv="port" data-a="' + id + '" aria-pressed="' + (id === p) + '" title="' + esc(x[3]) + '">' + jackSvg(id, x[3], g[0] === '1/4"') + '<span>' + esc(x[1]) + '</span></button>';
+      }).join('') + '</div>';
+    }).join('') + '</div>' +
+      '<dl class="kv prt"><dt class="vh">방향</dt><dd class="wd">' + cableSvg(P, to) + '<span class="vh">' + esc(P[3]) + ' (' + esc(P[2]) + '판)</span></dd><dt class="vh">케이블</dt><dd class="wd"><b>' + esc(P[4]) + '</b></dd><dt>' + SIGN.get('warn', { n: '주의' }) + '</dt><dd>' + esc(gen && p === 'ph' ? 'MAIN 노브가 음량' : P[5]) + '</dd></dl></section>',
+      '<section class="trc"><h3>신호 끊김 추적 ' + evTag('c') + '</h3>' + SIGN.note('기타 → 스피커 순서 · 첫 빨간 칸 = 점검 지점 · Rig 값은 위 가상 기기 상태 사용') +
       '<ol class="chainx">' + nodes.map(function (n, i) {
         var st = stop < 0 || i < stop ? 'ok' : (i === stop ? 'stop' : 'after');
         var ctl = n[3] === 'gv' ? '<input type="range" min="0" max="10" step="0.5" value="' + c.gv + '" data-conn="gv" aria-label="기타 볼륨">' : (n[3] === 'thr' ? '<input type="range" min="0" max="10" step="0.5" value="' + c.thr + '" data-conn="thr" aria-label="THR AUDIO">' : (n[3] ? sb('conntog', c[n[3]] ? '연결됨' : '빠짐', { a: n[3], on: c[n[3]] }) : ''));
         return '<li class="' + st + '"><b>' + esc(n[0]) + '</b>' + ctl + (i === stop ? '<span class="why">' + esc(n[2]) + '</span>' : '') + '</li>';
-      }).join('') + '</ol>' + (stop < 0 ? '<p class="small">신호 정상 · 그래도 무음이면 ' + (gen ? '<a href="' + H('diag', 'troubles') + '">증상별</a>' : 'THR 전원·AUX 모드 → 04 문서 E01~') + '</p>' : '') + '</div>'];
+      }).join('') + '</ol>' + (stop < 0 ? '<p class="small">신호 정상 · 그래도 무음이면 ' + (gen ? '<a href="' + H('diag', 'troubles') + '">증상별</a>' : 'THR 전원·AUX 모드 → 04 문서 E01~') + '</p>' : '') + '</section>'];
   }
 
   // ------------------------------------------------ guided practice (실습): each step checks the device state
@@ -5099,8 +5137,8 @@
       '<ol>' + t.s.map(function (s, i) { return '<li class="' + (i < DV.tstep ? 'ok' : (i === DV.tstep ? 'cur' : '')) + '">' + esc(s[0]) + '</li>'; }).join('') + '</ol></div>';
   }
   function tasksPage() {
-    return '<div class="card"><h3>실습 목록</h3><p class="small mut">단계별 가상 기기 상태 확인 · 완료 시 기록 저장</p><ul class="list tasks">' +
-      TASKS.map(function (t) { var dn = REC.prac[t.id] && REC.prac[t.id].st === 'done'; return '<li><button type="button" data-dv="task" data-a="' + t.id + '"><span class="tno' + (dn ? ' dn' : '') + '">' + (dn ? '✓' : t.id.slice(1)) + '</span><span class="grow"><b>' + esc(t.t) + '</b><span class="small mut">' + t.s.length + '단계' + (t.rig ? ' · ' + esc(rigName(t.rig)) : '') + '</span></span><span class="chev"></span></button></li>'; }).join('') + '</ul></div>';
+    return '<h3 class="sech">실습 목록</h3>' + SIGN.note('단계별 가상 기기 상태 확인 · 완료 시 기록 저장') + '<ul class="list tasks">' +
+      TASKS.map(function (t) { var dn = REC.prac[t.id] && REC.prac[t.id].st === 'done'; return '<li><button type="button" data-dv="task" data-a="' + t.id + '"><span class="tno' + (dn ? ' dn' : '') + '">' + (dn ? '✓' : t.id.slice(1)) + '</span><span class="grow"><b>' + esc(t.t) + '</b><span class="small mut">' + t.s.length + '단계' + (t.rig ? ' · ' + esc(rigName(t.rig)) : '') + '</span></span><span class="chev"></span></button></li>'; }).join('') + '</ul>';
   }
   function labsPage(k) {
     var seg = '<div class="seg" role="group" aria-label="원리 실험">' + LABORDER.map(function (x) { return '<button type="button" data-go="' + H('dev', 'lab', x) + '" aria-pressed="' + (x === k) + '">' + esc(LABDEF[x].t.split(': ')[0]) + '</button>'; }).join('') + '</div>';
@@ -5130,8 +5168,8 @@
     }
     return head + '<div id="dvcoach">' + coachHtml() + '</div><div class="devwrap"><div class="dvmain">' + viewSwitch() + hwPanel() + '</div><div class="dvside"><div id="dvstate">' + stateStrip() + '</div>' +
       '<div class="card" id="dvctx">' + ctxHtml() + '</div>' +
-      '<div class="card"><h3>풋스위치 기록</h3><div id="dvfstl">' + fsTimeline() + '</div></div>' +
-      '<details class="card dvtr"><summary><span class="grow">동작 기록 <span class="small mut" id="dvtrn">' + esc(DV.trace.length ? DV.trace[0].m.slice(0, 48) : '') + '</span></span></summary><ol class="trace" id="dvtrace" aria-live="polite">' + traceHtml() + '</ol><p class="small mut legend">' + ['o', 'd', 'c', 'h', 'u'].map(function (k) { return evTag(k); }).join(' ') + '</p></details>' +
+      '<section><h3>풋스위치 기록</h3><div id="dvfstl">' + fsTimeline() + '</div></section>' +
+      '<details class="fold dvtr"><summary><span class="grow">동작 기록 <span class="small mut" id="dvtrn">' + esc(DV.trace.length ? DV.trace[0].m.slice(0, 48) : '') + '</span></span></summary><ol class="trace" id="dvtrace" aria-live="polite">' + traceHtml() + '</ol><p class="small mut legend">' + ['o', 'd', 'c', 'h', 'u'].map(function (k) { return evTag(k); }).join(' ') + '</p></details>' +
       '<div class="row">' + sb('reset', '처음 상태로', { cls: 'btn sm' }) + '<a class="btn sm" href="' + H('rig', DV.cur.id) + '"' + (RIG[DV.cur.id] ? '' : ' hidden') + '>이 Rig 설계 보기</a></div></div></div>';
   };
   // ------------------------------------------------ editing: path, blocks, assignments
@@ -5404,7 +5442,7 @@
     if ((el = $('#dvleds'))) el.innerHTML = leds();
     if ((el = $('#dvstate'))) el.innerHTML = stateStrip();
     if ((el = $('#dvtrace'))) el.innerHTML = traceHtml();
-    if ((el = $('#dvctx'))) el.innerHTML = ctxHtml();
+    if ((el = $('#dvctx'))) { var cx = ctxHtml(); if (el.dvh !== cx) { el.innerHTML = cx; el.dvh = cx; } } // the same help stays as it is: a caption opened stays open
     if ((el = $('#dvcoach'))) el.innerHTML = coachHtml();
     if ((el = $('#dvfstl'))) el.innerHTML = fsTimeline();
     if ((el = $('#dvbrief'))) el.innerHTML = dvBrief();
@@ -6410,37 +6448,67 @@
         mineFold('diag', '6번 현 진단', '<ul class="list"><li><a href="' + H('diag', 'string6') + '"><span class="grow">6번 현 진단</span><span class="chev" aria-hidden="true"></span></a></li></ul>')
         : seg + diagString6()) + verifyCard();
   };
+  // ---- v0.34.1: which part of the chain a check or a symptom is about, as a sign: the chain guitar → Flex → THR → room with the
+  // parts in it lit, or the one part before a row
+  var PART = { gtr: ['기타', 'M14.500 9.500 20 4M18 3.500l2.500 2.500M13 8.500c-1.500-.800-3.300-.500-4 .900-.500 1.100-1.300 1.400-2.500 1.700-2.700.700-4 3.400-2.900 6.100s4.400 4.200 7 2.900c2-1 2-2.700 2.700-3.900.500-.900 1.300-1.200 1.900-2 .900-1.200.900-2.900 0-4.200M9 15h.01'],
+    flex: ['Flex', 'dev'], thr: ['THR', 'amp'], room: ['방', 'M3.500 20V9L12 4l8.500 5v11zM9.500 20v-6h5v6'] };
+  // a sign of this screen only (its name is its word; not one of the set behind '?')
+  function ico(k, n) { return '<span class="ico" role="img" aria-label="' + esc(n) + '">' + SIGN.svg(gic(k)) + '</span>'; }
+  function partChain(on) {
+    return '<span class="pch" role="img" aria-label="' + esc('소리 길: ' + on.map(function (k) { return PART[k][0]; }).join(' → ')) + '">' + Object.keys(PART).map(function (k) { return '<span class="' + (on.indexOf(k) < 0 ? 'no' : 'lit') + '">' + SIGN.svg(gic(PART[k][1])) + '<i>' + PART[k][0] + '</i></span>'; }).join('') + '</span>';
+  }
+  // the sign before a symptom: a plate where a kind of block is at fault, else the part of the unit or of its surroundings
+  var TPART = (function () {
+    var o = {}, W = 'M3 9.500a13 13 0 0 1 18 0M6.300 13a8.300 8.300 0 0 1 11.400 0M9.600 16.500a3.500 3.500 0 0 1 4.800 0M12 19.500h.01', U = 'M12 3v13M8.500 6.500 12 3l3.500 3.500M8 11v2.500l4 2.500 4-4V9.500M12 16v2M12 18a1.500 1.500 0 1 0 0 3 1.500 1.500 0 1 0 0-3', SC = 'M4 5h16v14H4zM9.300 5v14M14.700 5v14', FL = 'M6 3.500h8l4 4v13H6zM14 3.500v4h4';
+    [['풋스위치', 'fs', 'P-10 P-27'], ['페달', SIGN.def.pedal[4], 'P-06 P-11 P-12 P-13 P-28 P-29'], ['Scene', SC, 'P-08 P-09'], ['음량', SIGN.def.lvl[4], 'P-05'], ['무음', 'M4 9.500v5h3.500L12 18V6L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5', 'P-01'], ['기타', PART.gtr[1], 'P-03'], ['THR', 'amp', 'P-02 P-04 P-24'],
+      ['템포', 'M9 17.500a2.500 2 0 1 0 0 .01M11.500 17.500V5l6 2.500', 'P-14'], ['기기', 'dev', 'P-15 P-31'], ['저장', 'M5 4.500h11l3.500 3.500v11.500h-14.500zM8.500 4.500v5h7v-5', 'P-32'], ['Wi-Fi', W, 'P-19 P-33 P-34'], ['아이폰', 'phone', 'P-20'], ['USB', U, 'P-21 P-23 P-35'], ['파일', FL, 'P-22'], ['MIDI', 'M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16M8 12h.01M9.200 9.200h.01M12 8h.01M14.800 9.200h.01M16 12h.01', 'P-25'], ['Bluetooth', 'M7 8l10 8-5 4V4l5 4L7 16', 'P-26'],
+      ['delay', '', 'P-07'], ['reverb', '', 'P-16'], ['voc', '', 'P-17'], ['amp', '', 'P-18 P-30']].forEach(function (x) { x[2].split(' ').forEach(function (id) { o[id] = x; }); });
+    return o;
+  })();
+  function tSign(id) {
+    var x = TPART[id] || ['기기', 'dev'];
+    return x[1] ? '<span class="gly" role="img" aria-label="' + esc(x[0]) + '">' + (x[1] === 'fs' ? SVGI.fs : SIGN.svg(gic(x[1]))) + '</span>' : SIGN.plate(x[0], 'on', { plain: true });
+  }
+  // ① ② ③ in a text are a list; [공식 …] at the end the book, any other source its words
+  function steps3(t) { var l = String(t).split(/\s*[①②③④⑤]\s*/).filter(Boolean); return /①/.test(t) ? '<ol>' + l.map(function (x) { return '<li>' + linkify(x) + '</li>'; }).join('') + '</ol>' : '<span>' + linkify(t) + '</span>'; }
+  function tBody(g, it) {
+    var c = it.cells, src = said(c[3]).replace(/^\[공식\]$/, '');
+    return '<dl class="tb"><dt>' + ico('mag', g.columns[1]) + '</dt><dd>' + steps3(c[1]) + '</dd><dt>' + ico('M14.500 6.500a4 4 0 0 1 5-3.800l-2.500 2.500.500 2 2 .500 2.300-2.300a4 4 0 0 1-5.300 4.600L8.500 18a2 2 0 1 1-2.800-2.800l8-8z', g.columns[2]) + '</dt><dd>' + steps3(c[2]) + '</dd>' +
+      '<dt class="vh">' + esc(g.columns[3]) + '</dt><dd class="src"><span class="no">' + esc(it.id) + '</span>' + (/공식/.test(c[3]) ? SIGN.proof('book', { n: '공식' }) : '') + (src ? linkify(c[3]) : '') + '</dd></dl>';
+  }
   var TREE = [
     { q: '① 앰프 없는 생음에서도 6번 현만 튐·울렁임', yes: ['기타 자체 → E01·E14·E15', ['E01', 'E14', 'E15']], no: 2 },
     { q: '② THR INPUT 직결(AMP FLAT·CLEAN, EQ 12시)에서도 과다', yes: 3, no: ['Flex 설정 → E06·E09·E10', ['E06', 'E09', 'E10']] },
     { q: '③ Flex AUX 음악 재생에서도 저역 붕붕거림', yes: ['THR 위치·방 → E12·E13 (헤드폰 E11 다음)', ['E12', 'E13', 'E11']], no: ['기타·픽업 → E02·E04·E05·E03', ['E02', 'E04', 'E05', 'E03']] }
   ];
+  var TREEON = [['gtr'], ['gtr', 'thr', 'room'], ['flex', 'thr', 'room']], EPART = [['gtr', ['E01', 'E02', 'E03', 'E04', 'E05', 'E14', 'E15', 'E16']], ['flex', ['E06', 'E09', 'E10']], ['thr', ['E07', 'E08', 'E11', 'E13']], ['room', ['E12']]];
   function diagString6() {
-    var path = UI.tree || [];
-    var html = '<div class="card"><p class="small mut" style="margin:0 0 4px">검사하기 쉬운 순서 (원인 확률 순 아님)</p>';
+    var path = UI.tree || [], E = D.checks.filter(function (g) { return g.id === 'E'; })[0];
+    var html = SIGN.note('6번 현: 검사하기 쉬운 순서 (원인 확률 순 아님)');
     var node = 1, i = 0, result = null;
     while (node && typeof node === 'number' && i < 5) {
       var t = TREE[node - 1], ans = path[i];
-      html += '<div class="tree"><p>' + esc(t.q) + '</p><div class="row"><button type="button" class="btn sm" data-tree="' + i + '" data-v="yes" aria-pressed="' + (ans === 'yes') + '">예</button><button type="button" class="btn sm" data-tree="' + i + '" data-v="no" aria-pressed="' + (ans === 'no') + '">아니오</button></div></div>';
+      html += '<div class="tree">' + partChain(TREEON[node - 1]) + '<p>' + SIGN.step(node, ans ? 'done' : '') + '<span>' + esc(t.q.replace(/^[①②③] /, '')) + '</span></p><div class="row"><button type="button" class="btn sm" data-tree="' + i + '" data-v="yes" aria-pressed="' + (ans === 'yes') + '">예</button><button type="button" class="btn sm" data-tree="' + i + '" data-v="no" aria-pressed="' + (ans === 'no') + '">아니오</button></div></div>';
       if (!ans) { node = null; break; }
       var nx = t[ans];
       if (typeof nx === 'number') node = nx; else { result = nx; node = null; }
       i++;
     }
-    if (result) html += '<p><b>' + esc(result[0]) + '</b></p><div class="row">' + result[1].map(function (id) { return '<a class="btn sm" href="' + H('diag', 'item', id) + '">' + id + '</a>'; }).join('') + '</div><p class="small mut">E04 현별 출력 · E16 피킹: 항상 기록 권장</p>';
-    html += '<button type="button" class="btn sm" data-treereset="1">처음부터</button></div><h3>진단 카드 E01~E16</h3><ul class="list">';
-    var E = D.checks.filter(function (g) { return g.id === 'E'; })[0];
-    html += E.items.map(function (it) {
-      var rec = REC.chk[it.id], n = (REC.diag[it.id] || []).length;
-      return '<li><a href="' + H('diag', 'item', it.id) + '"><span class="grow"><b>' + it.id + '</b> ' + esc(it.cells[0]) + '<br><span class="small mut">' + esc(it.cells[1]) + '</span></span>' +
-        (it.status === 'BLOCKED' ? badge('보류', 'b-warn') : '') + (n ? badge('기록 ' + n, 'b-doc') : '') + (rec ? badge(ST[rec.st], rec.st === 'pass' ? 'b-ok' : 'b-warn') : '') + '</a></li>';
-    }).join('') + '</ul>';
-    return html;
+    if (result) html += '<p class="tres"><b>' + esc(result[0]) + '</b></p><div class="row">' + result[1].map(function (id) { return '<a class="btn sm" href="' + H('diag', 'item', id) + '" aria-label="' + esc(id + ' ' + CHECK[id].it.cells[0]) + '">' + id + '</a>'; }).join('') + '</div><p class="small mut">E04 현별 출력 · E16 피킹: 항상 기록 권장</p>';
+    html += '<button type="button" class="btn sm ghost" data-treereset="1"' + (path.length ? '' : ' hidden') + '>처음부터</button><h3>진단 카드 E01~E16</h3>';
+    // by the part of the chain they test; what a card is for is its name here and the first line of its screen
+    return html + EPART.map(function (g) {
+      return '<h4 class="sech">' + SIGN.svg(gic(PART[g[0]][1])) + PART[g[0]][0] + '</h4><ul class="list ecl">' + E.items.filter(function (it) { return g[1].indexOf(it.id) >= 0; }).map(function (it) {
+        var rec = REC.chk[it.id], n = (REC.diag[it.id] || []).length;
+        return '<li><a href="' + H('diag', 'item', it.id) + '" aria-label="' + esc(it.id + ' ' + it.cells[0] + ' · ' + it.cells[1]) + '"><b>' + it.id + '</b><span class="grow">' + esc(it.cells[0]) + '</span>' +
+          (it.status === 'BLOCKED' ? badge('보류', 'b-warn') : '') + (n ? badge('기록 ' + n, 'b-doc') : '') + (rec ? badge(ST[rec.st], rec.st === 'pass' ? 'b-ok' : 'b-warn') : '') + '<span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('') + '</ul>';
+    }).join('');
   }
   function recFields(key, isE) {
     var r = REC.chk[key] || {};
     var envSel = isE ? '' : '';
-    return '<div class="card"><h3>결과 기록</h3><div class="field"><label for="st-' + esc(key) + '">상태</label><select id="st-' + esc(key) + '" data-rec="' + esc(key) + '" data-f="st">' +
+    return '<div class="card recf"><h3>결과 기록</h3><div class="field"><label for="st-' + esc(key) + '">상태</label><select id="st-' + esc(key) + '" data-rec="' + esc(key) + '" data-f="st">' +
       Object.keys(ST).filter(function (k) { return k !== 'done1' || r.st === 'done1'; }).map(function (k) { return '<option value="' + k + '"' + ((r.st || 'todo') === k ? ' selected' : '') + '>' + ST[k] + '</option>'; }).join('') + '</select></div>' +
       [['meas', '측정값·관찰'], ['env', '환경 (펌웨어·연결·위치)'], ['ev', '증거 (사진·영상 파일명)'], ['note', '메모']].map(function (f) {
         return '<div class="field"><label for="' + f[0] + '-' + esc(key) + '">' + f[1] + '</label><textarea id="' + f[0] + '-' + esc(key) + '" data-rec="' + esc(key) + '" data-f="' + f[0] + '">' + esc(r[f[0]] || '') + '</textarea></div>';
@@ -6450,10 +6518,11 @@
   // form right under it; the text the steps were written from is folded. The others stay a table
   function stepCard(steps) {
     function nb(x) { return esc(x).replace(/\+ /g, '+&nbsp;').replace(/(\d) dB/g, '$1&nbsp;dB'); } // '+ 여기에 넣기' and '1 dB' stay on one line
-    return '<div class="card"><h3>순서</h3><ol class="snd-ol">' + steps.map(function (x) {
+    return '<section class="stc" aria-label="순서"><ol class="snd-ol">' + steps.map(function (x) {
       var m = x.match(/^(.*) · ((?:통과|적을 것): .*)$/) || [x, x, ''];
-      return '<li>' + nb(m[1]) + '<span class="stp">' + nb(m[2]) + '</span></li>';
-    }).join('') + '</ol></div>';
+      var w = /^(통과|적을 것): /.exec(m[2]);
+      return '<li>' + nb(m[1]) + '<span class="stp">' + (w ? ico(w[1] === '통과' ? SIGN.def.chk[4] : SIGN.def.own[4], w[1] + ':') : '') + '<span>' + nb(w ? m[2].slice(w[0].length) : m[2]) + '</span></span></li>';
+    }).join('') + '</ol></section>';
   }
   function itemView(id, rigId) {
     var c = CHECK[id];
@@ -6461,7 +6530,7 @@
     var g = c.g, it = c.it;
     var key = rigId ? id + '@' + rigId : id;
     var cols = '<dl class="kv">' + g.columns.map(function (col, i) { return '<dt>' + esc(col) + '</dt><dd>' + linkify(it.cells[i]) + '</dd>'; }).join('') + '</dl>';
-    var src = '<p class="small mut">원문 <a ' + docHref(g.doc) + '>' + esc(g.doc) + ' ' + esc(g.section) + '</a></p>';
+    var src = '<p class="small mut srcl">' + SIGN.get('book', { n: '원문', bare: true }) + ' <a ' + docHref(g.doc) + '>' + esc(g.doc) + ' ' + esc(g.section) + '</a></p>';
     var per = '';
     if (it.perRig) {
       var rigs = it.perRig === 'all' ? D.rigs.map(function (r) { return r.id; }) : it.perRig;
@@ -6516,16 +6585,16 @@
     function rows(items) {
       return '<ul class="list">' + items.map(function (it) {
         var rec = REC.chk[it.id], perN = it.perRig ? Object.keys(REC.chk).filter(function (k) { return k.indexOf(it.id + '@') === 0; }).length : 0;
-        return '<li><a href="' + H('diag', 'item', it.id) + '"><span class="grow">' + esc(chkT(it)) + '</span>' +
+        return '<li><a href="' + H('diag', 'item', it.id) + '">' + (perN || (rec && rec.st && rec.st !== 'todo') ? '' : SIGN.proof('todo', { bare: true })) + '<span class="grow">' + esc(chkT(it)) + '</span>' +
           (perN ? badge('Rig별 ' + perN, 'b-doc') : (rec && rec.st && rec.st !== 'todo' ? badge(ST[rec.st], rec.st === 'pass' ? 'b-ok' : 'b-warn') : '')) + '<span class="chev" aria-hidden="true"></span></a></li>';
       }).join('') + '</ul>';
     }
     function cnt(n) { return '<span class="small mut">' + n + '</span>'; }
     first.forEach(function (g) { top = top.concat(g.items); });
-    function foldRows(id, name, items) { return '<details class="card" data-chkg="' + esc(id) + '"' + (UI.chkOpen[id] ? ' open' : '') + '><summary><b>' + esc(name) + '</b>' + cnt(items.length) + '</summary>' + rows(items) + '</details>'; }
-    return '<p class="small mut">기기 확인 ' + h.n + '/' + h.m + ' · 통과 = 기기에서 직접 확인한 경우만</p><h3 class="sech">먼저 확인할 것' + (chkPend() ? '' : ' 없음') + '</h3>' + first.map(function (g) {
+    function foldRows(id, name, items) { return '<details class="fold" data-chkg="' + esc(id) + '"' + (UI.chkOpen[id] ? ' open' : '') + '><summary><span class="gly">' + SIGN.svg(gic({ mine: PART.gtr[1], H: 'dev', S: 'play', X: SIGN.def.pedal[4], N: 'amp', M: 'edit' }[id] || 'sel')) + '</span><b>' + esc(name) + '</b>' + cnt(items.length) + '</summary>' + rows(items) + '</details>'; }
+    return '<p class="chkc"><span>기기 확인</span>' + SIGN.gauge(h.n, 0, h.m, h.n + '/' + h.m) + '</p>' + SIGN.note('통과 = 기기에서 직접 확인한 경우만') + '<h3 class="sech">먼저 확인할 것' + (chkPend() ? '' : ' 없음') + '</h3>' + first.map(function (g) {
       if (g.fold) return foldRows('mine', '내 장비 · 예시', g.items.map(function (id) { return CHECK[id].it; }));
-      return '<div class="card"><h3>' + esc(g.t) + ' ' + cnt(g.items.length) + '</h3>' + rows(g.items.map(function (id) { return CHECK[id].it; })) + '</div>';
+      return '<section class="chkp"><h3><span class="gly">' + SIGN.svg(gic(g.t === '리모컨' ? 'dev' : PART.gtr[1])) + '</span>' + esc(g.t) + ' ' + cnt(g.items.length) + '</h3>' + rows(g.items.map(function (id) { return CHECK[id].it; })) + '</section>';
     }).join('') + '<h3 class="sech">나머지</h3>' + D.checks.filter(function (g) { return g.id !== 'E'; }).map(function (g) {
       var l = g.items.filter(function (it) { return top.indexOf(it.id) < 0; });
       return foldRows(g.id, grpT(g), l);
@@ -6538,25 +6607,28 @@
     return '<input type="search" id="tq" aria-label="증상 검색" placeholder="증상 검색 (끊김, 무음, CPU)" value="' + esc(UI.tq || '') + '">' + D.troubles.map(function (g) {
       var items = g.items.filter(function (it) { return !q || it.cells.join(' ').toLowerCase().indexOf(q) >= 0; });
       if (!items.length) return '';
-      return '<div class="card"><h3>' + esc(g.title) + '</h3>' + items.map(function (it) {
-        return '<details' + (q ? ' open' : '') + ' id="tr-' + it.id + '" class="trow"><summary><b>' + esc(it.id) + '</b><span>' + esc(it.cells[0]) + '</span></summary><dl class="kv">' + g.columns.slice(1).map(function (c, i) { return '<dt>' + esc(c) + '</dt><dd>' + linkify(it.cells[i + 1]) + '</dd>'; }).join('') + '</dl></details>';
-      }).join('') + '</div>';
+      return '<section class="trg"><h3 class="sech">' + esc(g.title) + '</h3>' + items.map(function (it) {
+        return '<details' + (q ? ' open' : '') + ' id="tr-' + it.id + '" class="trow"><summary>' + tSign(it.id) + '<span class="grow">' + esc(it.cells[0]) + '</span></summary>' + tBody(g, it) + '</details>';
+      }).join('') + '</section>';
     }).join('');
   }
   function troubleView(id) {
     var t = TROUBLE[id];
     if (!t) return '<p>항목을 찾지 못했습니다.</p>';
-    return '<p><a href="#diag--troubles">‹ 문제 해결</a></p><h2>' + esc(id) + ' ' + esc(t.it.cells[0]) + '</h2><div class="card"><dl class="kv">' + t.g.columns.slice(1).map(function (c, i) { return '<dt>' + esc(c) + '</dt><dd>' + linkify(t.it.cells[i + 1]) + '</dd>'; }).join('') + '</dl></div>';
+    return '<p><a href="#diag--troubles">‹ 문제 해결</a></p><h2>' + esc(id) + ' ' + esc(t.it.cells[0]) + '</h2><div class="trow1">' + tSign(id) + tBody(t.g, t.it) + '</div>';
   }
   function diagRecords() {
     var c = hwCount(), h = hwItems();
     var nchk = Object.keys(REC.chk).length, nd = Object.keys(REC.diag).reduce(function (a, k) { return a + (REC.diag[k] || []).length; }, 0);
     var kinds = [['json', 'JSON (복원용)'], ['csv', 'CSV (표)'], ['md', 'Markdown (보고서)']];
-    return '<div class="card"><h3>기록 요약</h3><dl class="kv"><dt>저장 위치</dt><dd>' + (STORE.state === 'memory' ? '<b style="color:var(--red)">' + esc(storeWhere()) + '</b>' : esc(storeWhere())) + '</dd><dt>체크 기록</dt><dd>' + nchk + '건 (기기 확인 ' + h.n + '/' + h.m + ', 모든 통과 ' + c.n + ', 증거 ' + c.ev + ')</dd><dt>측정 기록</dt><dd>' + nd + '건</dd>' +
-      '<dt>튜토리얼</dt><dd>' + Object.keys(REC.tut).length + '건</dd><dt>음량 실측</dt><dd>' + Object.keys(REC.lvl).length + '건</dd></dl>' +
-      '<p class="small mut">Claude 앱: 계정 저장소 (폰·PC 사이 공유) · 파일·브라우저: 그 브라우저에만 저장</p></div>' +
+    function num(n, t, more) { return '<div><dd><b>' + n + '</b>건' + (more || '') + '</dd><dt>' + t + '</dt></div>'; }
+    return '<section class="rcs"><h3>기록 요약</h3><p class="chkc"><span>기기 확인 ' + h.n + '/' + h.m + '</span>' + SIGN.gauge(h.n, 0, h.m, Math.round(h.n / h.m * 100) + '%') + '</p>' +
+      '<dl class="nums">' + num(nchk, '체크 기록') + num(nd, '측정 기록') + num(Object.keys(REC.tut).length, '튜토리얼') + num(Object.keys(REC.lvl).length, '음량 실측') + '</dl>' +
+      '<p class="small mut">모든 통과 ' + c.n + ' · 증거 ' + c.ev + '</p><p class="small">' + ico('M4 7c0-1.700 3.600-3 8-3s8 1.300 8 3v10c0 1.700-3.600 3-8 3s-8-1.300-8-3zM4 7c0 1.700 3.600 3 8 3s8-1.300 8-3', '저장 위치') + ' ' + (STORE.state === 'memory' ? '<b style="color:var(--red)">' + esc(storeWhere()) + '</b>' : esc(storeWhere())) + '</p>' +
+      SIGN.note('Claude 앱: 계정 저장소 (폰·PC 사이 공유) · 파일·브라우저: 그 브라우저에만 저장') + '</section>' +
       '<div class="card"><h3>내보내기</h3><div class="seg" role="group" aria-label="형식">' + kinds.map(function (k) { return '<button type="button" data-export="' + k[0] + '" aria-pressed="' + (UI.exp === k[0]) + '">' + k[1] + '</button>'; }).join('') + '</div>' +
-      '<p class="small mut" id="expscope">' + EXPSCOPE[UI.exp in EXPSCOPE ? UI.exp : 'json'] + ' · 모든 형식에서 빠짐: 가상 기기 Rig(가상 기기 > Rig 목록에서 하나씩 내보내기), 탭 연습 채보·음원·검토 결정, Tone Lab 체인·DI 파일 · 다른 폰·PC에서는 그 파일을 다시 넣기</p>' +
+      expScope(UI.exp in EXPSCOPE ? UI.exp : 'json') +
+      '<details class="expx"><summary class="small">모든 형식에서 빠짐</summary><p class="small mut">가상 기기 Rig(가상 기기 > Rig 목록에서 하나씩 내보내기), 탭 연습 채보·음원·검토 결정, Tone Lab 체인·DI 파일 · 다른 폰·PC에서는 그 파일을 다시 넣기</p></details>' +
       '<div class="row"><button type="button" class="btn pri" data-copy="1">복사</button><button type="button" class="btn" id="savefile" data-savefile="1"' + (canSaveFile() ? '' : ' hidden') + '>파일로 저장</button><span id="copymsg" class="small" role="status"></span></div>' +
       '<details style="margin-top:8px"><summary class="small">내용 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="exportbox" aria-label="내보내기 내용" style="width:100%;min-height:140px" readonly>' + esc(exportData(UI.exp)) + '</textarea></details></div>' +
       '<div class="card"><h3>가져오기</h3><input type="file" id="importfile" accept="application/json,.json" aria-label="JSON 기록 파일 선택">' +
@@ -6566,6 +6638,12 @@
       '<div class="card"><h3>초기화</h3><p class="small mut">지움: 위 기록 요약의 항목 · 남음: 화면 설정, 가상 기기 Rig, 탭 연습 파일, Tone Lab</p><button type="button" class="btn warn" data-reset="1">' + (UI.resetArm ? '한 번 더 누르면 기록 삭제' : '모든 기록 지우기') + '</button></div>';
   }
   // what each format carries (the same fields exportData writes); only JSON can be read back by 가져오기
+  // v0.34.1: the six kinds of records as ● in the file, ○ not in it; the sentence behind it is the list's name
+  var EXPIN = { json: [1, 1, 1, 1, 1, 1], csv: [1, 0, 0, 0, 0, 0], md: [1, 1, 0, 1, 0, 0] };
+  function expScope(k) {
+    return '<div id="expscope"><p class="small">' + { json: '복원용 (가져오기로 되돌림)', csv: '표 계산용 · 체크 기록만 (상태·측정값·환경·증거·메모·시각) · 복원은 JSON으로', md: '읽기용 보고서 · 장비도 · 복원은 JSON으로' }[k] + '</p><ul class="exps" aria-label="' + esc(EXPSCOPE[k]) + '">' +
+      ['체크', '측정', '튜토리얼', '음량', '구간 고침', '연습 설정'].map(function (t, i) { var on = EXPIN[k][i]; return '<li class="' + (on ? 'on' : 'off') + '"><i class="stm ' + (on ? 'on' : 'off') + '" aria-hidden="true"><i></i></i>' + t + '<span class="vh">' + (on ? ' 포함' : ' 빠짐') + '</span></li>'; }).join('') + '</ul></div>';
+  }
   var EXPSCOPE = {
     json: '복원용: 체크·측정·튜토리얼·음량·구간 고침·연습 설정 모두 (가져오기로 되돌림)',
     csv: '표 계산용: 체크 기록만 (상태·측정값·환경·증거·메모·시각) · 측정 기록·튜토리얼·음량·구간 고침·연습 설정은 빠짐 · 복원은 JSON으로',
@@ -6928,7 +7006,9 @@
     return out;
   }
   function snippet(x, q) {
-    var t = q.toLowerCase().split(/\s+/)[0], s = x.text, i = s.toLowerCase().indexOf(t);
+    var t = q.toLowerCase().split(/\s+/)[0], s = x.text, ti = x.title.replace(/^[A-Z]-?\d+ /, ''), i;
+    if (s.indexOf(ti) === 0 && s.length > ti.length) s = s.slice(ti.length).trim(); // the title is in the row already
+    i = s.toLowerCase().indexOf(t);
     if (i < 0) return esc(s.slice(0, 90)) + (s.length > 90 ? '…' : '');
     var a = Math.max(0, i - 40);
     return (a ? '…' : '') + esc(s.slice(a, i)) + '<mark class="hl">' + esc(s.slice(i, i + t.length)) + '</mark>' + esc(s.slice(i + t.length, i + 80)) + (s.length > i + 80 ? '…' : '');
@@ -9362,6 +9442,16 @@
       return G.svg(118, '같은 블록이 두 칸, A1은 앞의 것, A3는 뒤의 것이 켜짐', G.l('M0 22h358') + ['comp', 'drive', 'amp', 'cab'].map(function (k, i) { return G.p(k, 'on', 14 + i * 40, 6, 32); }).join('') + G.p('delay', 'on', 206, 6, 32) + G.p('delay', 'on', 282, 6, 32) + G.r(276.5, 0.5, 43, 43, 13, 'ds w') + G.i('add', 326, 10, 24, 'w') +
         ln(68, 'A1', true, '20 %', '45 %') + G.l('M14 84h330') + ln(101, 'A3', false, '20 %', '45 %'));
     };
+    // the unit's own main screen, for 화면 조작 of 가상 기기 (its places in the order of HELP.main)
+    G.main = function (name) {
+      function n14(x, y, t) { return G.t(x, y, t, 'b c'); }
+      return G.svg(196, name, G.r(0.5, 0.5, 357, 195, 14, 'fr') + G.i('M4 5h4v4H4zM10 5h4v4h-4zM16 5h4v4h-4zM4 11h4v4H4zM10 11h4v4h-4zM16 11h4v4h-4z', 14, 14, 24) + G.r(92, 12, 132, 30, 8, 'p2') + n14(158, 32, 'YOU') +
+        G.i('M9 9.5a3 1.4 0 1 0 6 0 3 1.4 0 1 0-6 0M9 9.5V14c-2 .4-3.5 1.4-3.5 2.6 0 1.5 3 2.6 6.500 2.6s6.500-1.1 6.500-2.6c0-1.200-1.500-2.200-3.500-2.600V9.5', 272, 14, 24, 'w') + G.i('M5 4.500h11l3.500 3.500v11.500h-14.500zM8.500 4.500v5h7v-5M8.500 19.500v-6h7v6', 322, 14, 24, 'w') +
+        G.r(236.5, 54.5, 46, 26, 7, 'bx') + n14(259.500, 72, 'TAIL') + G.i('M4 12h3.500M7.500 12 11 7.500h3.500L18 12M7.500 12 11 16.500h3.500L18 12h2.500', 314, 56, 24, 'w') +
+        G.l('M20 110H338') + G.r(14, 94, 34, 32, 7, 'p3') + n14(31, 115, 'IN') + ['comp', 'eq', 'drive', 'amp', 'cab', 'delay', 'reverb'].map(function (k, i) { return G.p(k, k === 'drive' ? 'off' : 'on', 58 + i * 32, 97, 26); }).join('') + G.r(296, 94, 48, 32, 7, 'p3') + n14(320, 115, 'OUT') +
+        ['A1', 'A2', 'A3'].map(function (t, i) { return G.r(14 + i * 112, 148, 106, 34, 7, i ? 'pn' : 'p3') + n14(67 + i * 112, 170, t); }).join('') +
+        G.n(1, 135, 135) + G.n(2, 224, 27) + G.n(3, 31, 137) + G.n(4, 224, 67) + G.n(5, 304, 67) + G.n(6, 262, 27) + G.n(7, 312, 27));
+    };
     // ---- the iPhone's own places: a list of panels [kind, words], a spot where to press
     G.ios = function (name, list) {
       var x = 0, gap = 16, sum = list.reduce(function (a, p) { return a + p[1]; }, 0), k = (358 - gap * (list.length - 1)) / sum, h = '';
@@ -9488,12 +9578,12 @@
         ['2', '받을 Scene 고르기', '부르기 아래 <b>켬·끔 복사</b> 또는 <b>자리 바꾸기</b> → 받을 Scene 누름 (예: A3 ↔ A1, 복사는 <b>모든 Scene</b>에도)'],
         ['3', '두 이름 확인', '확인 창에서 두 Scene 이름 확인 → 확인 · 그 사이 기기에서 이름이나 켬·끔이 바뀌었으면 보내지 않고 멈춤 → 다시 고르기'],
         ['4', '부르기 → 저장', '<b>부르기</b>로 듣기 → 위 줄 <b>저장</b> (Rig 전체) · 저장해야 기기에 남음'],
-        ['to', '바뀌는 것', '칸마다 켬·끔·그대로와 앰프 A/B'], ['same', '그대로인 것', '스위치 글자(이름)·색·프리셋 불러오기 (이름·색은 기기에서)']], true) + '</section>';
+        ['to', '바뀌는 것', '칸마다 켬·끔·그대로와 앰프 A/B'], ['same', '그대로인 것', '스위치 글자(이름)·색·프리셋 불러오기 (이름·색은 기기에서)']]) + '</section>';
     },
     dup: function () {
       return '<section class="card gd" aria-label="순서">' + GD.dup() + gdCaps([['1', '뒤 칸이 빈 블록', '<b>리모컨 편집 탭</b> → 블록 이름 누름 → 블록 화면 · 뒤 칸이 비어 있을 때만'],
         ['2', '<b>같은 블록 하나 더</b>', '(시험 기능 · 기기에서 확인 전) · 처음 한 번은 물음 → <b>하나 더</b>'], ['3', '켤 Scene 고르기', '같은 값으로 뒤 칸에 들어감'],
-        ['4', '하나씩 켜기', 'Scene마다 하나만 켜고 값을 다르게 → 부르기로 듣기 → <b>저장</b>'], ['warn', '중간에 멈추면', '편집 탭 위 <b>확인할 것</b>부터']], true) + '</section>';
+        ['4', '하나씩 켜기', 'Scene마다 하나만 켜고 값을 다르게 → 부르기로 듣기 → <b>저장</b>'], ['warn', '중간에 멈추면', '편집 탭 위 <b>확인할 것</b>부터']]) + '</section>';
     },
     // v0.25.0 (GPT review v0.4.0 UX): the same checks as home's '연결 안 됨', in the same order
     // v0.24.1 (plan A2): the window with X is not Safari, so the remote does not run there
