@@ -9501,9 +9501,9 @@ def w45_chain(browser, kw):
     r = rows(page)
     ok([x[1] for x in r] == NAMES and [x[0] for x in r] == list(range(1, 12)), "W45 chain a) 11 block rows in signal order, slots 1~11: %r" % [x[1] for x in r])
     order = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-cv > *')).map(e => e.className.split(' ')[1])" % SH)
-    # v0.34.0 one view: 앰프 A/B, IN (with the legend: its first part is read here), the blocks, 블록 넣기 with the empty slots, OUT
+    # v0.34.0 one view: 앰프 A/B, IN (with the legend: its first part is read here), the blocks, 블록 넣기 with the empty slots, 사이에 넣기, OUT
     ok(txts(page, "#frr-cv .cve") == ["+12", "+13", "+14"] and txts(page, "#frr-cv .cvx b") == ["블록 넣기"] and txts(page, "#frr-cv .cvx .cvk") == ["빈 칸 3"] and txts(page, "#frr-cv .cvio > span:first-child") == ["IN", "OUT"]
-       and order == ["amp", "io"] + ["b"] * 11 + ["emp", "io"],
+       and order == ["amp", "io"] + ["b"] * 11 + ["emp", "gapgo", "io"],
        "W45 chain a) IN, the 11 rows, the empty slots 12~14 in one row (%r), OUT: %r" % (txts(page, "#frr-cv .cve"), order))
     ok(not shown(page, "#frr-ev") and shown(page, "[data-a='scope']") and shown(page, "[data-cell='1:1']") and shown(page, "#frr-now") and shown(page, "#frr-cv [data-slot='14']")
        and acts(page) == ["다시 읽기", "저장"] and put(page)[0] == "false",
@@ -9580,7 +9580,7 @@ def w45_chain(browser, kw):
     e = ev(page)
     kids = page.evaluate("() => %s.getElementById('frr-cv').children.length" % SH)
     s14 = page.locator("#frr [data-slot='14']")
-    ok(e[0] == "table" and [x[2] for x in e[1]] == ["false", "true"] and kids == 15 and shown(page, "#frr-grid") and s14.count() == 1 and s14.is_visible()
+    ok(e[0] == "table" and [x[2] for x in e[1]] == ["false", "true"] and kids == 16 and shown(page, "#frr-grid") and s14.count() == 1 and s14.is_visible()
        and shown(page, "[data-cell]") and put(page)[0] is None,
        "W45 chain e) Scene 표 (the tests' own way in): data-ev %r, the same rows (%r children), the grid with its cells and slot 14 shown, 블록 넣기 not a toggle (%r)" % (e[0], kids, put(page)))
     rview(page, "chain")
@@ -15964,8 +15964,9 @@ def w45_dup(browser, kw):
       f.scrollWidth <= f.clientWidth, p.scrollWidth <= p.clientWidth, w.scrollWidth <= w.clientWidth] : null; }""" % SH)
     rclose(page)
     d2 = sheet(page, st, 7)
-    ok(d0 == [] and d1 == [["BUTTON", "같은 블록 하나 더"]] and not dev_writes(st),
-       "W45 dup a) off: no 하나 더 in the block sheet of slot 8 (%r); on: the button 같은 블록 하나 더 (%r), nothing written" % (d0, d1))
+    # v0.34.0 the button stands there with the switch off too: its first press on a page asks (w53_gate)
+    ok(d0 == d1 == [["BUTTON", "같은 블록 하나 더"]] and not dev_writes(st),
+       "W45 dup a) the button 같은 블록 하나 더 in the block sheet of slot 8, the switch off (%r) and on (%r), nothing written" % (d0, d1))
     ok(box and box[0] >= 0 and box[1] <= 320 and box[2] >= 44 and all(box[3:]),
        "W45 dup a) 320: the button 44 px high in the 자리 row, nothing cut, nothing sideways (%r)" % box)
     ok(d2 == [["P", "하나 더: 뒤 칸(8번)이 비어 있어야 함 · 블록 넣기의 자리 고르기에서 자리만 비우기"]],
@@ -21150,8 +21151,8 @@ def w45_menu(browser, kw):
             ch.hidden ? '' : ch.innerText.trim()]; }""" % SH))
     page.wait_for_timeout(400)
     ok(page.locator("#frr [data-a='menu']").count() == 0 and [x[0] for x in hd] == ["play", "rig", "dev", "edit"]
-       and all(x[1:] == [0, "TST-YOU", "TST · 고칠 수 있음"] for x in hd),
-       "W45 menu a) no 메뉴 in the remote; on every tab the header holds the rig name and the chip only (%r)" % hd)
+       and all(x[1:] == [1 if x[0] == "edit" else 0, "TST-YOU", "TST · 고칠 수 있음"] for x in hd) and page.locator(".bar > [data-a='sel']").count() == 1,
+       "W45 menu a) no 메뉴 in the remote; on every tab the bar holds the rig name, the chip and its buttons, on 편집 고르기 too (%r)" % hd)
     ok(len(st["log"]) == n0, "W45 menu a) four tab taps (편집 in the Scene 표 view) send nothing (%r)" % st["log"][n0:][:3])
 
     # ================================================================ b) the switch at the bottom of 편집, both views
