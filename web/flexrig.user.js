@@ -8377,11 +8377,14 @@
   // dock has the tray. No new kind of write: 켬 · 끔 · 그대로 and 고른 Scene에서만 켬 are one sceneBatch over the picked slots, 빼기 is
   // chainSet once a block, the last slot first, on the Rig and the blocks of the press alone. The mode ends by 끝, a tab, a
   // sheet, 리모컨 닫기 or a read with another chain; while a run of its own is on the way the hand is held (LOCK) and it stays.
-  // SL: on, sl the slots it began on, b the picked blocks (by slot), s the picked Scenes (by switch), run
-  var SL = { on: false, sl: null, b: {}, s: {}, run: false };
+  // SL: on, sl the slots and rk the Rig it began on, b the picked blocks (by slot), s the picked Scenes (by switch), run, fo the
+  // button of the tray pressed last
+  var SL = { on: false, sl: null, rk: null, b: {}, s: {}, run: false, fo: '' };
   function slB() { return S.slots.filter(function (s) { return !s.empty && !s.unknown && SL.b[s.n]; }); }
   function slS() { return (S.scn ? S.scn.list : []).filter(function (x) { return SL.s[x.n]; }); }
   function slDraw() { drawGrid(); dockDraw(); }
+  // the picked names in the tray: with more than four the first three and how many more, so the rows keep their room
+  function slNames(l) { return l.slice(0, l.length > 4 ? 3 : 4).map(function (x) { return x.name; }).join(' · ') + (l.length > 4 ? ' 외 ' + (l.length - 3) + '개' : ''); }
   function slOff() {
     var was = SL.on;
     SL.on = SL.run = false;
@@ -8399,6 +8402,7 @@
     CV.pick = false;
     SL.on = true;
     SL.sl = S.slots.slice();
+    SL.rk = rigKey(S.rigs);
     if (x) SL.s[x.n] = true;
     slDraw();
     fGo(el.bh.querySelector('[data-a="seldone"]'));
@@ -8483,7 +8487,7 @@
       s = slS();
       d = !b.length || S.busy ? ' disabled' : '';
       e = !s.length ? ' disabled' : d;
-      return '<div class="dkh"><b>' + (b.length ? '블록 ' + b.length + ' · Scene ' + s.length : '고른 블록 없음') + '</b><small>' + (b.length ? esc(b.map(function (x) { return x.name; }).join(' · ') + ' → ' + (s.map(function (x) { return x.short; }).join(' · ') || '고른 Scene 없음')) : '블록 오른쪽 동그라미와 Scene 이름으로 고르기') + '</small></div>' +
+      return '<div class="dkh"><b>' + (b.length ? '블록 ' + b.length + ' · Scene ' + s.length : '고른 블록 없음') + '</b><small>' + (b.length ? esc(slNames(b) + ' → ' + (s.map(function (x) { return x.short; }).join(' · ') || '고른 Scene 없음')) : '블록 오른쪽 동그라미와 Scene 이름으로 고르기') + '</small></div>' +
         '<div class="seg tray" role="group" aria-label="고른 Scene에 저장">' + [[1, '켬'], [2, '끔'], [0, '그대로']].map(function (x) { return '<button type="button" data-a="selset" data-v="' + x[0] + '" data-can="edit"' + e + '><i class="mk m' + x[0] + '"></i>' + x[1] + '</button>'; }).join('') + '</div>' +
         '<div class="duo pk"><button type="button" class="ghost" data-a="selonly" data-can="edit"' + e + '>고른 Scene에서만 켬</button><button type="button" class="dg" data-a="selrm" data-can="edit"' + d + '>빼기</button></div>';
     };
@@ -8497,13 +8501,25 @@
     };
   })(sync);
   // the hand is held from the press to the last result
-  function slHold() { SL.run = true; LOCK.set('고른 블록 처리 중', []); }
+  function slHold() {
+    var a = root.activeElement;
+    SL.fo = a && el.dk.contains(a) ? '[data-a="' + a.getAttribute('data-a') + '"]' + (a.getAttribute('data-v') ? '[data-v="' + a.getAttribute('data-v') + '"]' : '') : '';
+    SL.run = true;
+    LOCK.set('고른 블록 처리 중', []);
+  }
+  // the tray went for the run and took the focus with it: it comes back to the button pressed, or to 끝. A remote closed
+  // meanwhile, another Rig or one that only reads: the picks go
   function slFree() {
+    var t;
     SL.run = false;
     LOCK.off();
-    if (SL.on && (S.tab !== 'edit' || !canDo('edit'))) return slOff();
+    if (!SL.on) return;
+    if (!S.shown || S.tab !== 'edit' || !canDo('edit') || !sameRig(S.rigs, SL.rk)) return slOff();
     SL.sl = S.slots.slice();
     slDraw();
+    if (root.activeElement) return;
+    t = SL.fo && el.dk.querySelector(SL.fo);
+    fGo(t && !t.disabled ? t : el.bh.querySelector('[data-a="seldone"]'));
   }
   // the keys of the picked slots l: v in the picked one-state Scenes ns, rest (null: left alone) in the other one-state ones
   function selKeys(fs, c, l, ns, v, rest) {
@@ -8586,7 +8602,7 @@
     return function (why) {
       f(why);
       if (!SL.on || SL.run) return;
-      if (why === 'read' && canDo('edit') && ordSame(S.slots, SL.sl)) return;
+      if (why === 'read' && canDo('edit') && sameRig(S.rigs, SL.rk) && ordSame(S.slots, SL.sl)) return;
       slOff();
     };
   })(modeEnd);
@@ -8689,7 +8705,7 @@
     '.r.b{transition:transform .16s ease-out}.r.lift{z-index:4;margin:0 0 0 -10px;padding:0 0 0 10px;border-radius:14px;background:var(--raise);box-shadow:0 0 0 1px var(--cable),0 10px 28px rgba(0,0,0,.6);transition:none}.r.lift::before,.r.lift .c{visibility:hidden}.r.mvd .cvk{color:var(--text)}.sel .r.pk{margin:0 0 0 -8px;padding:0 0 0 8px;border-radius:12px;background:var(--surf)}.sel .r.pk .c.cur{box-shadow:none}' +
     // [DG]: 위로 · 아래로 under a row, a row not there yet while the run is on its way; no grip column on a Rig that is read only
     '.r.gapgo::before{content:"";position:absolute;top:0;bottom:0;left:calc(var(--pl)/2 - 1px);width:2px;background:var(--cable)}.r.gapgo button{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 0 0 calc(var(--pl) + 12px);background:none;color:var(--sub);text-align:left}.r.gapgo button[aria-pressed=true]{color:var(--text)}.ordp .r.gapgo{opacity:.45}' +
-    '.hd{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.ordstep{grid-column:1/-1;display:flex;gap:8px;padding:4px 0 8px calc(var(--pl) + 12px)}.ordstep button{flex:1}.r.ing .pl,.r.ing .cvm{opacity:.45}.ordp .acts [data-a=save]{opacity:.45}.ro .grid.tl{--t:0px}.duo.one{grid-template-columns:minmax(0,1fr)}.sel .bar .sl{display:none}.sel .scp{visibility:hidden}.tray button:disabled{opacity:.45}' +
+    '.hd{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.ordstep{grid-column:1/-1;display:flex;gap:8px;padding:4px 0 8px calc(var(--pl) + 12px)}.ordstep button{flex:1}.r.ing .pl,.r.ing .cvm{opacity:.45}.ordp .acts [data-a=save]{opacity:.45}.ro .grid.tl{--t:0px}.duo.one{grid-template-columns:minmax(0,1fr)}.sel .bar .sl{display:none}.sel .scp{visibility:hidden}.slx{color:var(--text);font-weight:700}.tray button:disabled{opacity:.45}' +
     '@media (orientation:landscape) and (max-height:500px){.dk section.now{display:none}#frr-dk .seg.tray{gap:10px}#frr-cv .r.gapgo{flex:0 0 auto;max-width:none;min-width:96px;grid-template-rows:80px}#frr-cv .r.gapgo::before{top:17px;bottom:auto;right:0;left:0;width:auto;height:2px}#frr-cv .r.gapgo button{flex-direction:column;justify-content:center;gap:4px;padding:26px 0 0;font-size:var(--f1)}}' +
     '.ordp .cv .c,.ordp .sh,.ordp .now [data-gs],.ordp .scp,.ordp .r.emp{opacity:.45}' +
     // what stands in the dock over or instead of the tabs: the tray of 고르기, the order bar of the drag, a long run
@@ -8734,13 +8750,13 @@
     '[data-jump]{margin:0 0 4px}[data-jump] button{flex:0 1 auto;padding:0 12px 0 0;box-shadow:none;font-size:var(--f2);color:var(--sub);display:inline-flex;align-items:center;justify-content:center;gap:10px}[data-jump] button::after{content:"";flex:none;width:7px;height:7px;margin-top:-4px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg)}' +
     '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;min-height:48px;padding:0 20px;border-radius:24px;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#e3d2a6;color:#1b170d;box-shadow:0 6px 20px rgba(0,0,0,.45)}' +
     // narrow (320, or 390 with the page zoomed)
-    '@media (max-width:359px){#frr{--pad:10px;--pl:28px;--f7:84px}.cvk,.nd{display:none}.cvr{gap:10px}.cvm>b{font-size:var(--f3)}.cvio>.lg{display:none}.corner{flex-wrap:wrap}.seg button{gap:4px}.bh{gap:4px 8px}.bh>.pl.big{width:36px;height:36px;border-radius:10px}.bh h2{flex-basis:4.6em;font-size:calc(20px*var(--z))}.bh .tg{gap:6px}.pb{padding:8px}.pdl{flex-direction:row;flex-wrap:wrap}.pdl>i>span{display:none}.kpg{gap:12px}.bar{gap:6px}.now [data-gs] button{min-width:44px}.strip{gap:3px}}' +
+    '@media (max-width:359px){#frr{--pad:10px;--pl:28px;--f7:84px}.cvk,.nd{display:none}.cvr{gap:10px}.cvm>b{font-size:var(--f3)}.cvio>.lg{display:none}.corner{flex-wrap:wrap}.sel .scp{display:none}.duo.pk .dg{min-width:0;padding:0 14px}.seg button{gap:4px}.bh{gap:4px 8px}.bh>.pl.big{width:36px;height:36px;border-radius:10px}.bh h2{flex-basis:4.6em;font-size:calc(20px*var(--z))}.bh .tg{gap:6px}.pb{padding:8px}.pdl{flex-direction:row;flex-wrap:wrap}.pdl>i>span{display:none}.kpg{gap:12px}.bar{gap:6px}.now [data-gs] button{min-width:44px}.strip{gap:3px}}' +
     '@media (max-width:299px){.pb>span{overflow:visible;white-space:normal;overflow-wrap:anywhere}}' +
     '@media (max-height:700px) and (orientation:portrait){#frr{--f7:84px}.plh{padding:0 0 16px}.sec{margin-top:12px}.srow{min-height:50px;padding:2px 0}.sheet .hint{margin-top:4px}.sheet .wide{margin-top:4px}}@media (max-height:600px) and (orientation:portrait){#frr{--f7:64px}.plh{padding:0 0 12px}.plm{margin-top:6px}.strip{margin-top:12px}.pdl{margin:10px 0}}' +
     // held sideways: a rail of tabs, the bar, the panes, 방금 at the foot; 편집 as columns, 연주 in two halves
     '@media (orientation:landscape) and (max-height:500px){#frr{display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;--f7:64px}.bar{grid-column:2;grid-row:1;min-height:44px}.nt{grid-column:2;grid-row:2}.mid{grid-column:2;grid-row:4;min-width:0}.dock{display:contents}#frr-dk{grid-column:2;grid-row:3;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 var(--pad);background:var(--surf);border:0}' +
     '.last{grid-column:2;grid-row:5;margin:0;padding:5px var(--pad) calc(5px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}.tabs,.dock.has>.tabs{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;border-right:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}.tabs button{flex:1}' +
-    '#frr-dk .dkh{flex:1;min-width:0;display:flex;align-items:baseline;gap:12px;margin:0;white-space:nowrap;overflow:hidden}#frr-dk .dkh small{overflow:hidden;text-overflow:ellipsis}#frr-dk .duo,#frr-dk .seg.tray{display:flex;margin:0}#frr-dk button{min-height:44px;font-size:var(--f3)}#frr-dk .dkp{display:none}#frr-dk .run{flex:1;min-width:0;display:flex;align-items:center;gap:12px}#frr-dk .run h3{margin:0;white-space:nowrap}#frr-dk .run .pg{flex:1;margin:0}#frr-dk .run .ln:not(.g),#frr-dk .run .hint{display:none}' +
+    '#frr-dk .dkh{flex:1;min-width:0;display:flex;align-items:baseline;gap:12px;margin:0;white-space:nowrap;overflow:hidden}#frr-dk .dkh small{overflow:hidden;text-overflow:ellipsis}#frr-dk .duo,#frr-dk .seg.tray{flex:none;display:flex;margin:0}#frr-dk .seg.tray{gap:4px}#frr-dk .seg.tray button{flex:none;padding:0 10px}#frr-dk .duo.pk button{padding:0 14px;min-width:0}#frr-dk button{min-height:44px;font-size:var(--f3)}#frr-dk .dkp{display:none}#frr-dk .run{flex:1;min-width:0;display:flex;align-items:center;gap:12px}#frr-dk .run h3{margin:0;white-space:nowrap}#frr-dk .run .pg{flex:1;margin:0}#frr-dk .run .ln:not(.g),#frr-dk .run .hint{display:none}' +
     '.sheet{max-height:calc(100% - 12px)}section.now{min-height:44px;padding:0}.nn{flex-wrap:nowrap}.nn>b{font-size:var(--f4);white-space:nowrap}.nd{flex-basis:auto;white-space:nowrap}.now [data-gs] button{min-height:44px}.now [data-gs]+.gp{left:50%}' +
     '#frr-t-edit:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr)}#frr-t-edit>*{grid-column:1/-1;min-width:0}#frr-t-edit>#frr-grid,#frr-ch{display:contents}#frr-sc{grid-column:1;position:static;z-index:auto;display:grid;grid-template-columns:auto;grid-template-rows:80px repeat(var(--n),44px) 44px;align-content:start;min-width:84px;padding-right:6px}#frr-sc.none{grid-column:1/-1;display:block}' +
     '#frr-sc .corner{display:contents}#frr-sc .corner>.lg{display:flex;grid-row:1;align-self:start;flex-direction:column;align-items:flex-start;gap:6px;padding-top:4px}#frr-sc .scp{grid-row:-2/-1;align-self:center}#frr-sc .corner [data-a=bank]{grid-row:1;grid-column:1;align-self:end;justify-self:start}#frr-sc .corner [data-a=bank]+[data-a=bank]{margin-left:44px}#frr-sc .corner [data-a=bank]~.lg{display:none}' +

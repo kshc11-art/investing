@@ -33234,6 +33234,159 @@ def w53_pick(browser, kw):
     ok(page.locator("#frr .bar [data-a='sel']").is_hidden() and not e2, "W53 no 고르기 on a Rig that is read only")
     ctx.close()
 
+    # 6 five Scenes in two banks: both banks can be picked, a bank press sends nothing and keeps the picks
+    def five(st, two=()):
+        p = st["fs"]["props"]
+        for n, w in ((4, "SOLO"), (5, "AMBIENT")):
+            p["ModeNew%d" % n], p["UserFootSwitchText%d" % n] = 2, w
+            for s in range(1, 15):
+                p["Scene%d_%d_Mode" % (n, s - 1)] = 1 if st["chain"][s - 1] else 0
+        for n in two:
+            p["SceneNumberOfStates%d" % n] = 2
+        return st
+
+    at = lambda: dg("R.activeElement && (R.activeElement.getAttribute('data-a') || R.activeElement.id)")
+    st = five(dg_unit())
+    ctx, page, e2 = dg_open(browser, kw, st, settle=150)
+    errs += e2
+    n = len(st["log"])
+    pick(3, 9)
+    tap("#frr-sc [data-a='bank'][data-v='B']")
+    rem_until(page, lambda: page.locator("#frr-sc [data-scene='4']").count())
+    ok(dg("L.on") and page.locator("#frr-cv .c.x").count() == 0 and dg("[...R.querySelectorAll('#frr-sc [data-scene]')].map(e => e.getAttribute('aria-pressed'))") == ["false", "false"] and len(st["log"]) == n, "W53 Bank B: the picks stay, its Scenes are toggles, nothing is sent")
+    tap("#frr-sc [data-scene='4']")
+    rem_until(page, lambda: "Scene 2" in dock())
+    ok("→ A3 · B1" in dock() and page.locator("#frr-cv .c.x").count() == 2, "W53 a Scene of each bank (%r)" % dock()[:60])
+    want = [("Scene%d_%d_Mode" % (s, b - 1), 0) for s in (3, 4) for b in (3, 9) if mode(s, b) != 0]
+    page.locator("#frr-dk [data-a='selset'][data-v='0']").focus()
+    page.keyboard.press("Enter")
+    l = over()
+    ok([list(b.items())[0] for f, b in puts(n)] == want and len(want) == 4 and "블록 2 · A3 B1 · 그대로: 4개 보냄" in l, "W53 그대로 in both banks (%r)" % l)
+    ok(at() in ("selset", "seldone") and dg("L.on"), "W53 after a run the focus is in the tray or on 끝, not lost (%r)" % at())
+    blank()
+    tap("[data-a='selonly']")
+    l = over()
+    ok([[mode(s, b) for s in (1, 2, 3, 4, 5)] for b in (3, 9)] == [[2, 2, 1, 1, 2]] * 2, "W53 고른 Scene에서만 켬: 끔 in the others of both banks (%r)" % l)
+    # only two-state Scenes picked: nothing to write
+    st["fs"]["props"]["SceneNumberOfStates3"] = st["fs"]["props"]["SceneNumberOfStates4"] = 2
+    n = len(st["log"])
+    blank()
+    tap("[data-a='selset'][data-v='1']")
+    l = over()
+    ok(puts(n) == [] and "두 상태: A3, B1" in l, "W53 two-state Scenes alone: nothing is sent, they are named (%r)" % l)
+    st["fs"]["props"]["SceneNumberOfStates3"] = st["fs"]["props"]["SceneNumberOfStates4"] = 1
+
+    # 7 while it runs 멈춤 stands in the bar and the tray is away; stopped, then gone on from 확인할 것
+    blank()
+    rem_quiet(page, st, 150)
+    page.evaluate("() => { __f.o.GET = 160; }")
+    n = len(st["log"])
+    tap("[data-a='selset'][data-v='2']")
+    on = rem_until(page, lambda: puts(n) and page.evaluate("""() => { const R = document.getElementById('__flexrig_remote').shadowRoot, b = R.querySelector('.acts [data-a=halt]'); if (!b || b.disabled || !b.getClientRects().length) return false;
+      const q = b.getBoundingClientRect(), h = R.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return (h === b || b.contains(h)) && q.height >= 43.5 && !R.querySelector('#frr-dk [data-a=selset]'); }"""), 100)
+    page.locator("#frr .acts [data-a='halt']").click()
+    l = over()
+    m = len(puts(n))
+    ok(on and 0 < m < 4 and "%d개 보낸 뒤 멈춤" % m in l and "멈춤 누름" in l and dg("L.on"), "W53 멈춤 in the bar between two writes: %d of 4 went out (%r)" % (m, l))
+    page.evaluate("() => { __f.o.GET = 0; }")
+    rem_quiet(page, st, 150)
+    blank()
+    page.locator("#frr-ebox [data-a='cpgo']").first.click()
+    l = over()
+    rem_quiet(page, st, 150)
+    ok([mode(s, b) for s in (3, 4) for b in (3, 9)] == [2] * 4 and len(puts(n)) == 4, "W53 이어서 writes the rest, no key twice (%r)" % l)
+
+    # 8 another Rig by foot between two writes: no write after it, and the picks go: they were another Rig's
+    if not dg("L.on"):
+        pick(3, 9)
+    rem_until(page, lambda: "블록 2" in dock())
+    blank()
+    st["puts"], st["at_put"] = 0, {1: lambda st: st["rigs"].update(loadedName="TST-OTHER", loadedID=99)}
+    n = len(st["log"])
+    tap("[data-a='selset'][data-v='1']")
+    l = over()
+    rem_quiet(page, st, 200)
+    ok(len(puts(n)) == 1 and "1개 보낸 뒤 멈춤" in l and "Rig가 바뀜" in l, "W53 another Rig between two keys: no further write on any Rig (%r, %r)" % (puts(n), l))
+    ok(dg("L.on") is False and page.locator("#frr-cv [data-a='grip']").count() > 0, "W53 the picks of the other Rig are gone")
+    st["at_put"] = {}
+    ok(not errs, "W53 pick: no page errors, five Scenes (%r)" % errs[:3])
+    ctx.close()
+
+    # 9 fourteen blocks: 모두 and back, every key, all of them out
+    st = five(dg_unit([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 3, 7]))
+    ctx, page, e2 = dg_open(browser, kw, st, settle=60)
+    errs += e2
+    tap(".bar [data-a='sel']")
+    tap("[data-a='selall']")
+    ok(dock().startswith("블록 14 · Scene 1 ") and page.locator("#frr-cv .tk[aria-pressed='true']").count() == 14 and at() == "selall", "W53 모두: all 14 (%r)" % dock()[:80])
+    tap("[data-a='selall']")
+    ok(dock().startswith("고른 블록 없음"), "W53 모두 again: none")
+    tap("[data-a='selall']")
+    tap("#frr-sc [data-scene='1']")
+    tap("#frr-sc [data-scene='2']")
+    n = len(st["log"])
+    want = [("Scene%d_%d_Mode" % (s, b - 1), 2) for s in (1, 2, 3) for b in range(1, 15) if mode(s, b) != 2]
+    blank()
+    tap("[data-a='selset'][data-v='2']")
+    l = over(900)
+    ok([list(b.items())[0] for f, b in puts(n)] == want and all(mode(s, b) == 2 for s in (1, 2, 3) for b in range(1, 15)) and "블록 14 · A1 A2 A3 · 끔: %d개 보냄 · 42개 가운데 42개 맞음" % len(want) in l, "W53 14 blocks in 3 Scenes: %d keys, each once (%r)" % (len(want), l))
+    n = len(st["log"])
+    blank()
+    tap("[data-a='selrm']")
+    l = over(1600)
+    ok([b for f, b in puts(n)] == [{"ModuleType%d" % i: 0} for i in range(14, 0, -1)] and st["chain"] == [0] * 14 and "블록 14개 뺌" in l and dg("L.on"), "W53 all 14 out, the last first, one write a block (%r)" % l[:120])
+    ok(at() == "seldone", "W53 after 빼기 the focus is on 끝 (%r)" % at())
+    ctx.close()
+
+    # 10 the remote closed between two blocks: no further write; opened again it is not picking any more
+    st = dg_unit()
+    ctx, page, e2 = dg_open(browser, kw, st, settle=150)
+    errs += e2
+    pick(6, 7, 9)
+    n = len(st["log"])
+    st["puts"], st["at_put"] = 0, {}
+    page.evaluate("() => { __f.o.GET = 80; }")
+    tap("[data-a='selrm']")
+    rem_until(page, lambda: puts(n))
+    page.evaluate("() => { window.__flexrigRemote.hide(); }")
+    page.wait_for_timeout(2500)
+    m = len(puts(n))
+    page.evaluate("() => { __f.o.GET = 0; window.__flexrigRemote.show(); }")
+    rem_quiet(page, st, 250)
+    ok(m == 1 and len(puts(n)) == 1 and dg("[L.on, L.run, S.job, S.busy]") == [False, False, "", False] and page.locator("#frr .bar .acts").is_visible(), "W53 리모컨 닫기 between two blocks: one write, opened again without picks (%r)" % [m, dg("[L.on, L.run, S.job]")])
+    tap("#frr-cv .c")
+    rem_quiet(page, st, 150)
+    ok(len(puts(n)) == 2, "W53 the hand is free again (%d)" % len(puts(n)))
+    ctx.close()
+
+    # 11 the look at every size: 14 blocks and two banks, three picked and all picked
+    FIT = """() => { const R = document.getElementById('__flexrig_remote').shadowRoot, bad = [], W = innerWidth, H = innerHeight;
+      if (document.documentElement.scrollWidth > W) bad.push('page ' + document.documentElement.scrollWidth);
+      const l = [...R.querySelectorAll('#frr-bh button, #frr-dk button, .tk, #frr-sc [data-scene], #frr-sc [data-a=bank]')].filter(b => b.getClientRects().length), q = l.map(b => b.getBoundingClientRect());
+      l.forEach((b, i) => { const r = q[i], t = (b.getAttribute('aria-label') || b.textContent).slice(0, 16);
+        if (r.width < 43.5 || r.height < 43.5) bad.push(t + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+        if (!b.closest('#frr-bh, #frr-dk')) return;
+        if (r.left < -1 || r.right > W + 1 || r.bottom > H + 1) bad.push(t + ' past the edge');
+        const g = document.createRange(); g.selectNodeContents(b); const c = g.getBoundingClientRect(); if (c.left < r.left - 1 || c.right > r.right + 1 || c.top < r.top - 1 || c.bottom > r.bottom + 1) bad.push(t + ' runs over its button');
+        l.forEach((x, j) => { if (j > i && x.closest('#frr-bh, #frr-dk') && q[j].left < r.right - 1 && r.left < q[j].right - 1 && q[j].top < r.bottom - 1 && r.top < q[j].bottom - 1) bad.push(t + ' over ' + x.textContent); }); });
+      const s = R.querySelector('.scr'), c = s.getBoundingClientRect(), hd = R.getElementById('frr-sc').getBoundingClientRect(), side = W > H;
+      if (!side && c.height - hd.height < 96) bad.push('two rows do not fit under the heads: ' + Math.round(c.height) + ' - ' + Math.round(hd.height));
+      return bad.slice(0, 6); }"""
+    st = five(dg_unit([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 3, 7]))
+    for w, h, z in W53_SIZES + ((844, 390, 1.4),):
+        ctx, page, e2 = rem_page(browser, dict(kw, viewport={"width": w, "height": h}), st, view=None)
+        errs += e2
+        page.evaluate("(z) => { const r = document.getElementById('__flexrig_remote').shadowRoot, s = document.createElement('style'); s.textContent = '#frr{--z:' + z + ' !important}'; r.appendChild(s); }", z)
+        page.locator("#frr .bar [data-a='sel']").click()
+        page.locator("#frr .tk[data-v='3']").click()
+        a = page.evaluate(FIT)
+        page.locator("#frr [data-a='selall']").click()
+        page.locator("#frr-sc [data-scene='1']").click()
+        b = page.evaluate(FIT)
+        ok(not a and not b, "W53 고르기 at %dx%d, text %s: 44 px, nothing over another, two rows in sight (%r, %r)" % (w, h, z, a, b))
+        ctx.close()
+    ok(not errs and not dev_writes(st), "W53 pick: no page errors to the end (%r)" % errs[:3])
+
 
 def main():
     for a in sys.argv[1:]:
