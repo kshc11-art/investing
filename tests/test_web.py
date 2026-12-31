@@ -179,6 +179,12 @@ def go(page, h):
     page.wait_for_timeout(60)
 
 
+def said(page, sel="#view"):
+    """v0.34.1: the words of a part with its folds opened (a sentence of the guide stands one tap behind its picture)"""
+    page.evaluate("s => document.querySelectorAll(s + ' details').forEach(d => { d.open = true; })", sel)
+    return "\n".join(page.locator(sel).all_inner_texts())
+
+
 def tiles(page):
     return page.evaluate("""() => Array.from(document.querySelectorAll('.chain .tile[data-block]')).map(t => ({
         slot: +t.dataset.block, side: t.dataset.side, cls: t.className.replace('tile','').trim(), text: t.innerText }))""")
@@ -6431,7 +6437,7 @@ def w36_web(browser, kw):
     vt, html = "", ""
     for sec in ("daily", "help", "update", "safety", "setup"):
         go(page, "#remote--" + sec)
-        vt += page.inner_text("#view") + "\n"
+        vt += said(page) + "\n"
         html += page.inner_html("#view")
     steps = ["App Store", "Safari", "설치 링크", "허용"]
     # v0.24.1 the setup card is no longer first (앱 안에서 열었을 때 and 새 판 come before it): the order is the card's own
@@ -6450,7 +6456,8 @@ def w36_web(browser, kw):
        "W36 the page says that by IP address only the bookmark works")
     ok("http://headrushflexprime.local/api/v1" in vt and "https" in vt,
        "W36 the page gives the address with http:// and says Safari may try https first")
-    go(page, "#remote--setup")  # v0.28.0 the bookmark way is at the bottom of 처음 설정
+    go(page, "#remote--daily")
+    go(page, "#remote--setup")  # v0.28.0 the bookmark way is at the bottom of 처음 설정, drawn anew
     ok("점검 시작" not in vt and "TST-PROBE" not in html and "flexrig-probe" not in html and page.locator("#remlong").count() == 0,
        "W36 nothing of the Wi-Fi probe is left on the page")
     det = page.locator("#view details.rembm")
@@ -7031,9 +7038,9 @@ def w36_name(browser, kw):
     # v0.28.0 매일 쓰기 and 안전 are screens of the #remote hub (plan v0.28.0 ruling 6)
     page.goto(URL + "#remote--daily")
     page.wait_for_timeout(200)
-    daily = page.inner_text("#view")  # v0.29.0 one card per place
+    daily = said(page)  # v0.29.0 one card per place
     go(page, "#remote--safety")
-    safe = page.inner_text("#view")  # v0.29.0 one card per subject
+    safe = said(page)  # v0.29.0 one card per subject
     ok("이름" in daily[daily.find("복사본 만들기"):] and "덮어" in daily and "새 이름으로 저장" in daily and "이미 있는 이름" in safe,
        "W36 the manual says the copy asks for a name, 저장 overwrites the TST rig, 새 이름으로 저장 keeps it, a taken name is refused")
     ctx.close()
@@ -7170,6 +7177,7 @@ def w36_dev(browser, kw):
     # v0.28.0 the setup is the 처음 설정 screen of the #remote hub ('한 번만: 설정' is 처음 설정)
     page.goto(URL + "#remote--setup")
     page.wait_for_timeout(200)
+    said(page)
     setup = page.locator("#view .card").first.inner_text()
     ok("가가" not in setup.replace("가가로 보이는 Safari도 있음", "") and setup.count("≡") >= 2 and "확장 프로그램 관리" in setup,
        "W36 the setup names Safari's page menu as the ≡ button beside the address (가가 only as another look): %r" % setup[:200])
@@ -7447,11 +7455,11 @@ def w38_web(browser, kw):
     # v0.28.0 매일 쓰기 and 안전 are screens of the #remote hub; H-41 stays on the hub (plan v0.28.0 ruling 6)
     page.goto(URL + "#remote--daily")
     page.wait_for_timeout(200)
-    daily = " ".join(page.locator("#view .card").all_inner_texts())  # v0.29.0 one card per place
+    daily = said(page)  # v0.29.0 one card per place
     ok(all(x in daily for x in ("Scene", "부르기", "켬", "끔", "그대로", "앰프 A/B", "하나 더")),
        "W38 daily use explains the scene row (view, 부르기, 켬/끔/그대로, amp A/B, one more block for other values): %r" % daily[-300:])
     go(page, "#remote--safety")
-    safe = page.inner_text("#view")  # v0.29.0 one card per subject
+    safe = said(page)  # v0.29.0 one card per subject
     ok("Scene 켬/끔" in safe and "스위치 모드" in safe and "블록 프리셋" in safe, "W38 safety lists the scene writes and what is never written")
     go(page, "#remote")
     ok(page.locator("#view a[href='#diag--item--H-41']").count() == 1, "W38 the page links the scene device check H-41")
@@ -7762,7 +7770,7 @@ def w38_gpt(browser, kw):
     page = ctx.new_page()
     page.goto(URL + "#remote--safety")  # v0.28.0 안전 is a screen of the #remote hub (plan v0.28.0 ruling 6)
     page.wait_for_timeout(200)
-    safe = page.inner_text("#view")  # v0.29.0 one card per subject
+    safe = said(page)  # v0.29.0 one card per subject
     ok("곡 Rig는 바뀌지 않음" not in safe and "쓰기 직전" in safe and "2초" in safe and "읽기에 실패" in safe and "한 번에" in safe and "공식 편집기" in safe,
        "W38 review R01 the safety card: a rig read right before each write, the drag window, the limit of the device API: %r" % safe[:400])
     ok("PIN" in safe and "믿을 수 있는" in safe, "W38 review R05 the safety card says the remote has no PIN support")
@@ -25553,7 +25561,7 @@ def w40_remote(browser, kw):
     # v0.28.0 a hub and five screens (ruling 6): the card follows 연결 안 됨 on #remote--help; 처음 설정 the first hub row
     go(page, "#remote--help")
     cards = page.evaluate("() => Array.from(document.querySelectorAll('#view > .card, #view > details.card')).map(c => ((c.querySelector('h3, summary') || {}).textContent || '').trim())")
-    ok(cards == ["확인 순서", "앱 안에서 열었을 때"], "W40M #remote--help: the checks, then the card 앱 안에서 열었을 때 (%r)" % cards[:3])
+    ok(len(cards) == 2 and cards[1] == "앱 안에서 열었을 때", "W40M #remote--help: the checks, then the card 앱 안에서 열었을 때 (%r)" % cards[:3])
     app = page.locator("#view > .card", has=page.locator("h3", has_text="앱 안에서 열었을 때"))
     at = app.inner_text() if app.count() else ""
     ok(all(x in at for x in ("X", "나침반", "Safari", "Userscripts")), "W40M the card says why (Userscripts only in Safari) and names the compass (%r)" % at[:200])
@@ -25568,7 +25576,7 @@ def w40_remote(browser, kw):
     up = [c for c in rows if "새 버전" in c]
     ok(len(up) == 1 and "처음 설정" in rows and rows.index("처음 설정") < rows.index(up[0]), "W40M the hub has a row for a new remote version, after 처음 설정 (%r)" % rows)
     go(page, "#remote--update")
-    ut = page.locator("#view > .card").first.inner_text() if up else ""
+    ut = page.locator("#view > .card .gdc").first.inner_text() if up else ""
     st = [ut.find(x) for x in ("≡", "Userscripts", "업데이트 확인")]
     ok(min(st) >= 0 and st == sorted(st), "W40M the new-version card says ≡ → Userscripts → 업데이트 확인 (%r)" % ut[:200])
     newtxt += [at, ut]
@@ -26231,35 +26239,23 @@ def w47_remote(browser, kw):
             ["Scene 복사와 자리 바꾸기", "TST 복사본 · Scene 창 · 두 Scene 이름 확인", "#remote--swap"], ["같은 블록 하나 더", "시험 기능 · 블록 화면 · Scene마다 다른 값", "#remote--dup"],
             ["연결 안 됨", "공식 편집기 · 허용 · 이름 주소", "#remote--help"], ["새 버전 받기", "Userscripts 업데이트 확인", "#remote--update"],
             ["안전", "TST 복사본 · 쓰는 것 · 한계", "#remote--safety"]]
-    # the step texts of #remote at e6a5c5c by section, card by card (its li, then its own p): [first 14 characters, last
-    # characters, length]; the four sentences that name another place read as plan v0.28.0 C.3 writes them (the tail is
-    # the new wording, or a 4th item is a fragment inside)
-    BASE = {
-        "setup": [("App Store에서 Us", "ctory로 지정)", 94), ("Safari 주소창 왼쪽 ", "→ 확장 프로그램)", 81), ("Safari에서 설치 링크", "e가 보이면 설치됨", 128),
-                  ("Safari 주소창에 ht", " 리모컨이 뜨면 끝", 108),
-                  ("아래 책갈피 코드 복사", " 책갈피 코드 복사", 12), ("Safari에서 이 페이지", "g 리모컨 → 저장", 54), ("책갈피 → 편집 → Fle", " 붙여넣기 → 완료", 48),
-                  ("기기 주소를 연 채 주소창", "아래 책갈피 누르기", 40), ("책갈피는 누를 때마다 Gi", "음 (인터넷 필요)", 44)],
-        "help": [("Safari 주소창에 he", "리모컨 문제 아님)", 135), ("공식 편집기는 열리는데 리", " → 업데이트 확인", 137),  # v0.32.3: LTE, a script tapped off
-                 ("IP 주소(예: 192.1", " 책갈피 방법 (처음 설정 맨 아래)", 123)],  # was '(설정 방법 맨 아래)'
-        "update": [("Safari에서 기기 주소", " → 업데이트 확인", 55), ("새 버전이 안 보이면 처음 설정 3번의 설치 링크를 다시 열기", "", 34),  # was '아래 설정 3번의'
-                   ("리모컨은 이 폰의 스크립트", "것만으로는 안 바뀜)", 49)],
-    }
     # v0.29.0 (copy review): 매일 쓰기 and 안전 are one card per place or subject, one fact a line (the steps had up to 350
     # characters): the cards, and the facts that must stay
     CARDS = {
-        "daily": (["열기", "아래 탭: 연주 · 편집 · Rig · 기기", "편집 탭: 체인", "편집 탭: Scene 칸", "고르기: 여러 블록 · 여러 Scene", "끌어 놓기: 블록 순서", "종류로 고르기: 블록 · 모델", "블록 화면", "Scene 창", "Scene 음량", "복사본과 저장", "시험 기능", "알아 둘 것"],
+        "daily": (["열기", "연주", "편집", "고르기", "끌어 놓기 · 블록 순서", "블록 넣기 · 모델", "블록 화면", "Scene 창", "Rig · 복사본과 저장", "기기", "시험 기능", "알아 둘 것"],
                   ["VPN", "http://headrushflexprime.local/api/v1", "공식 편집기", "즐겨찾기", "홈 화면에 추가", "웹 앱으로 열기", "URL 열기", "가로", "새 이름으로 저장", "API 확인", "IN → OUT", "켜짐/꺼짐", "+12", "확인할 것",
-                   "앰프 A/B", "● 켬 ○ 끔 – 그대로", "모든 Scene", "고른 Scene에서만 켬", "1.5초 뒤 옮김", "8초 동안 되돌리기", "같은 종류가 둘", "종류 12개", "제조사별", "한 쪽에 6개", "0.15초", "숫자 입력", "PreGain", "기기에서 A3 부르기", "불러올 프리셋", "Graphic EQ Gain", "합주에서 확인", "하나 더", "복사본 만들기", "TST-곡이름", "20자까지", "Rig 전체",
+                   "앰프 A/B", "● 켬 ○ 끔 – 그대로", "모든 Scene", "고른 Scene에서만 켬", "1.5초 뒤 옮김", "옮긴 뒤 8초", "되돌리기", "같은 종류가 둘", "종류 12개", "제조사별", "한 쪽에 6개", "0.15초", "숫자 입력", "PreGain", "기기에서 A3 부르기", "불러올 프리셋", "Graphic EQ Gain", "합주에서 확인", "하나 더", "복사본 만들기", "TST-곡이름", "20자까지", "Rig 전체",
                    "TST-이름-2", "기기에서 이름 바꾸기", "기기에서 확인 전", "↑ 앞 칸 / ↓ 뒤 칸", "+ 여기에 넣기", "3개까지", "iOS 18.2", "192.168", "Hardware Assign"]),
-        "safety": (["곡 Rig 보호", "기기에 쓰는 것", "하지 않는 것", "한계"],
-                   ["TST-", "2초마다", "읽기에 실패하면", "이미 있는 이름", "묻는 사이", "Scene 켬/끔", "먼저 물음", "한 번에 하나씩", "체인 쓰기는 한 칸씩", "이미 나간 요청까지만", "지우기 · 이름 바꾸기 · 스위치 모드 · 블록 프리셋 · 기기 설정",
+        "safety": (["곡 Rig 보호", "기기에 쓰는 것", "한계"],
+                   ["TST-", "2초마다", "읽기에 실패하면", "이미 있는 이름", "묻는 사이", "Scene 켬/끔", "먼저 물음", "한 번에 하나씩", "체인 쓰기는 한 칸씩", "이미 나간 요청까지만", "지우기", "이름 바꾸기", "스위치 모드", "블록 프리셋", "기기 설정",
                     "바깥으로 나가는 요청 없음", "한 번에 하는 요청이 없음", "PIN", "위치(%)만", "8초"]),
-        "swap": (["순서"], ["리모컨 편집 탭", "복사본 만들기", "켬·끔 복사", "자리 바꾸기", "두 Scene 이름 확인", "보내지 않고 멈춤", "앰프 A/B", "저장"]),
-        "dup": (["순서"], ["리모컨 편집 탭", "시험 기능", "기기에서 확인 전", "처음 한 번은 물음", "뒤 칸이 비어 있을 때만", "확인할 것", "Scene마다 하나만"]),
+        "swap": ([""], ["리모컨 편집 탭", "복사본 만들기", "켬·끔 복사", "자리 바꾸기", "두 Scene 이름 확인", "보내지 않고 멈춤", "앰프 A/B", "저장"]),
+        "dup": ([""], ["리모컨 편집 탭", "시험 기능", "기기에서 확인 전", "처음 한 번은 물음", "뒤 칸이 비어 있을 때만", "확인할 것", "Scene마다 하나만"]),
+        "setup": (["", "Userscripts 없이: 책갈피"], ["App Store", "Set Userscripts Directory", "확장 프로그램 관리", "설정 → (앱 →) Safari → 확장 프로그램", "설치 링크", "Flex Rig Remote", "http://headrushflexprime.local/api/v1", "항상 허용", "404",
+                  "책갈피 코드 복사", "책갈피 추가", "붙여넣기", "아래 책갈피 누르기", "인터넷 필요"]),
+        "help": ([""], ["headrushflexprime.local", "공식 편집기", "LTE·5G", "같은 Wi-Fi", "VPN", "HeadRush Remote", "리모컨 문제 아님", "새로 고침", "Userscripts", "항상 허용", "흐리면", "업데이트 확인", "IP 주소", "책갈피", "처음 설정"]),
+        "update": ([""], ["≡", "Userscripts", "업데이트 확인", "새 버전이 안 보이면", "처음 설정 3번의 설치 링크"]),
     }
-    # iPhone/iPad only, after 연결 안 됨 on #remote--help ('아래 연결 안 됨 순서로' became '위 연결 안 됨 순서로')
-    APPCARD = [("그 창 오른쪽 아래 나침반", "림 → 리모컨이 뜸", 40), ("아래 Safari로 열기:", " 안 열리면 3번)", 66), ("아래 주소 복사 → Saf", " 주소창에 붙여넣기", 27),
-               ("홈 화면 아이콘으로 연 매", "(404만으로는 원인을 알 수 없음 · 위 연결 안 됨 순서로)", 160 - 11 + 8)]
     TITLE = dict((r[2][len("#remote--"):], r[0]) for r in ROWS)
     out, seen = [], []
 
@@ -26290,11 +26286,11 @@ def w47_remote(browser, kw):
               tops: Array.from(v.querySelectorAll('ul.setlist a')).map(a => Math.round(a.getBoundingClientRect().top)),
               dev: dl.map(a => Math.round(a.getBoundingClientRect().bottom)), boxes: box.length,
               ctrls: box.length ? Array.from(box[0].querySelectorAll('.row .btn, .remx .btn')).map(b => [b.textContent.trim(), b.tagName === 'A' ? b.getAttribute('href') : 'button', b.classList.contains('pri')]) : null,
-              rows: Array.from(v.querySelectorAll('ul.setlist a')).map(a => [((a.querySelector('.rn') || {}).textContent || '').trim(), ((a.querySelector('.who') || {}).textContent || '').trim(),
+              rows: Array.from(v.querySelectorAll('ul.setlist a[href^="#remote--"]')).map(a => [((a.querySelector('.rn') || {}).textContent || '').trim(), (a.getAttribute('aria-label') || '').replace(/^.*? · /, ''),
                 a.getAttribute('href'), Math.round(a.getBoundingClientRect().bottom)]),
               tabTop: Math.round(document.querySelector('nav.tabs').getBoundingClientRect().top), docH: document.documentElement.scrollHeight,
               hw: v.querySelectorAll('.badge[data-sg="todo"][title*="HARDWARE TEST REQUIRED"]').length,
-              h16: v.querySelectorAll('a.btn[href="#diag--item--H-16"]').length, h41: v.querySelectorAll('a.btn[href="#diag--item--H-41"]').length }; }""", REMOTE_URL)
+              h16: v.querySelectorAll('a[href="#diag--item--H-16"]').length, h41: v.querySelectorAll('a[href="#diag--item--H-41"]').length }; }""", REMOTE_URL)
 
     def section(p):
         return p.evaluate("""() => { const v = document.getElementById('view'), f = v.firstElementChild, fa = f && f.matches('p') ? f.querySelector('a') : null, h2 = v.querySelector(':scope > h2'),
@@ -26302,11 +26298,6 @@ def w47_remote(browser, kw):
             return { first: fa ? [fa.getAttribute('href'), fa.textContent.trim()] : null, h2: h2 ? h2.textContent.trim() : '', src: s && s.hasAttribute('data-src') ? s.textContent.trim() : null,
               cards: Array.from(v.querySelectorAll(':scope > .card, :scope > details.card')).map(c => [((c.querySelector('h3, summary b') || {}).textContent || '').trim(),
                 Array.from(c.querySelectorAll('li')).map(l => l.textContent).concat(Array.from(c.querySelectorAll(':scope > p')).map(l => l.textContent))]) }; }""")
-
-    def same(t, spec):
-        if len(spec) > 3 and spec[3] not in t:
-            return False
-        return t.startswith(spec[0]) and t.endswith(spec[1]) and len(t) == spec[2]
 
     # a) the hub on desktop and iPhone, 390 x 844 and 320 x 568; the home-screen icon leads with Safari로 열기
     DEMO = ["미리보기", "remote-demo.html", False]  # v0.34.1 the pair
@@ -26321,7 +26312,7 @@ def w47_remote(browser, kw):
             g = hub(p)
             tag = "%s %d x %d" % (name, vp[0], vp[1])
             ok(g["first"] == ["#diag", "‹ 기기"] and g["h2"].startswith("리모컨 안내"), "W47R a) %s hub: back link ‹ 기기 to #diag first, h2 리모컨 안내 (%r, %r)" % (tag, g["first"], g["h2"]))
-            ok(g["secs"] == [["기기 조작 실제 기기", None], ["사용법 읽기", None]], "W47R a) %s hub: two parts, the remote's marked 실제 기기 (%r)" % (tag, g["secs"]))
+            ok([x[0] for x in g["secs"]] == ["기기 조작 실제 기기", "사용법 읽기", "기기에서 확인 기기 확인 필요"], "W47R a) %s hub: its parts, the remote's marked 실제 기기 (%r)" % (tag, g["secs"]))
             ok(len(g["dev"]) == 1 and g["dev"][0] <= g["tabTop"] and g["boxes"] == 1 and g["ctrls"] == want,
                "W47R a) %s hub: one device link above the tab bar (%r, tab bar %r), one remote box, the row of remoteRow() %r (%r)" % (tag, g["dev"], g["tabTop"], [x[0] for x in want], g["ctrls"]))
             ok([r[:3] for r in g["rows"]] == ROWS, "W47R a) %s hub: the seven task rows (%r)" % (tag, [r[:3] for r in g["rows"]]))
@@ -26344,7 +26335,8 @@ def w47_remote(browser, kw):
             c.close()
 
     # b) each section screen: back to the hub, its title, the source line, today's steps (four reworded), each step once
-    allt = {}
+    import facts as FACTS
+    JOIN = {"열리는지": "a question that is a tick or a cross now", "폰이": "폰 stands at the head of its line", "인지": "as 열리는지"}
     for ua, name in ((None, "desktop"), (IOS, "iPhone")):
         c, p, e = fresh(ua)
         go(p, "#remote")
@@ -26357,23 +26349,20 @@ def w47_remote(browser, kw):
             s = section(p)
             ok(s["first"] == ["#remote", "‹ 리모컨 안내"] and s["h2"] == TITLE[k] and s["src"] is None,
                "W47R b) %s #remote--%s: ‹ 리모컨 안내, h2 %s, no source line (%r, %r, %r)" % (name, k, TITLE[k], s["first"], s["h2"], s["src"]))
-            texts = [t for cd in s["cards"] for t in cd[1]]
-            if k in CARDS:
-                hs, facts = CARDS[k]
-                vt = p.inner_text("#view")
-                seen.append(vt)
-                ok([cd[0] for cd in s["cards"]] == hs and not [f for f in facts if f not in vt] and max(len(t) for t in texts[:-1] or texts) <= 160,
-                   "W47R b) %s #remote--%s: its cards %r, every fact kept (%r missing), no line over 160 characters (%d)" % (name, k, [cd[0] for cd in s["cards"]], [f for f in facts if f not in vt], max(len(t) for t in texts[:-1] or texts)))
-                continue
-            want = BASE[k] + (APPCARD if (k == "help" and ua) else [])
-            ok(len(texts) == len(want) and all(same(t, w) for t, w in zip(texts, want)),
-               "W47R b) %s #remote--%s: %d steps as at e6a5c5c (%r)" % (name, k, len(want), [(t[:14], t[-12:], len(t)) for t, w in zip(texts, want) if not same(t, w)][:3] or len(texts)))
-            allt[(name, k)] = texts
-            vt = p.inner_text("#view")
+            hs, facts = CARDS[k]
+            hs = hs + (["앱 안에서 열었을 때"] if k == "help" and ua else [])
+            heads = [cd[0] for cd in s["cards"]]
+            was, new = FACTS.base("rec", "#remote--" + k), FACTS.now(p)
+            lost = FACTS.facts(was, new, JOIN)
+            vt = said(p)
             seen.append(vt)
+            ok(heads == hs and not [f for f in facts if f not in vt] and not lost,
+               "W47R b) %s #remote--%s: its parts %r, every fact kept (%r missing; words of v0.34.0 found nowhere: %r)" % (name, k, heads, [f for f in facts if f not in vt], lost))
+            go(p, "#remote")
+            go(p, "#remote--" + k)
             if k == "setup":
-                ok([cd[0] for cd in s["cards"]] == ["Userscripts", "Userscripts 없이: 책갈피"] and p.locator("#view a[href$='/web/flexrig.user.js']").count() == 1,
-                   "W47R b) %s setup: the setup card, then the folded bookmark, the install link (%r)" % (name, [cd[0] for cd in s["cards"]]))
+                ok(p.locator("#view a[href$='/web/flexrig.user.js']").count() == 1,
+                   "W47R b) %s setup: the install link once" % name)
                 det = p.locator("#view details.rembm")
                 folded = det.count() == 1 and not det.evaluate("d => d.open")
                 if det.count() == 1:
@@ -26382,23 +26371,15 @@ def w47_remote(browser, kw):
                     p.wait_for_timeout(200)
                 ok(folded and p.inner_text("#remmsg-short").strip() != "", "W47R b) %s setup: the bookmark folded, its copy button answers (%r)" % (name, p.inner_text("#remmsg-short") if p.locator("#remmsg-short").count() else None))
             if k == "help":
-                hc = [cd[0] for cd in s["cards"]]
                 if ua:
                     box = p.evaluate("""() => { const c = Array.from(document.querySelectorAll('#view > .card')).filter(x => (x.querySelector('h3') || {}).textContent === '앱 안에서 열었을 때')[0];
                         return c ? Array.from(c.querySelectorAll('.remgo .btn')).map(b => [b.textContent.trim(), b.tagName === 'A' ? b.getAttribute('href') : 'button', b.classList.contains('pri')]) : null; }""")
-                    ok(hc == ["확인 순서", "앱 안에서 열었을 때"] and box == [["Safari로 열기", SAF, True], ["주소 복사", "button", False]],
-                       "W47R b) iPhone help: 연결 안 됨, then 앱 안에서 열었을 때 with Safari로 열기 and 주소 복사 (%r, %r)" % (hc, box))
+                    ok(box == [["Safari로 열기", SAF, True], ["주소 복사", "button", False]],
+                       "W47R b) iPhone help: 연결 안 됨, then 앱 안에서 열었을 때 with Safari로 열기 and 주소 복사 (%r)" % box)
                 else:
-                    ok(hc == ["확인 순서"] and "나침반" not in vt and "앱 안에서 열었을 때" not in vt, "W47R b) desktop help: 연결 안 됨 only, no compass (%r)" % hc)
+                    ok("나침반" not in vt and "앱 안에서 열었을 때" not in vt, "W47R b) desktop help: 연결 안 됨 only, no compass")
         ok(not e, "W47R b) %s page errors: %s" % (name, e[:3]))
         c.close()
-    for name in ("desktop", "iPhone"):
-        flat = [(k, t) for (n, k), ts in allt.items() if n == name for t in ts]
-        specs = [(k, w) for k in BASE for w in BASE[k]] + ([("help", w) for w in APPCARD] if name == "iPhone" else [])
-        cnt = [[k2 for k2, t in flat if same(t, w)] for k, w in specs]
-        ok(len(flat) == len(specs) and all(m == [k] for (k, w), m in zip(specs, cnt)),
-           "W47R b) %s: every step of the long page is in exactly one section, once (%d texts, %d steps, %r)" % (name, len(flat), len(specs), [(w[0], m) for (k, w), m in zip(specs, cnt) if m != [k]][:3]))
-
     # d) e) the six screens: buttons and rows 44 px, nothing sideways at 320 px with every fold open, no banned word
     for ua, name in ((None, "desktop"), (IOS, "iPhone")):
         c, p, e = fresh(ua, vp=(320, 568))
@@ -26663,14 +26644,14 @@ def w48_guide(browser, kw):
     ls = p.evaluate("() => Array.from(document.querySelectorAll('#view .card a[href^=\"#remote--\"]')).map(a => a.getAttribute('href'))")
     ok("#remote--swap" in ls and "#remote--dup" in ls, "W48 a) 매일 쓰기 links both screens (%r)" % ls)
     # final review of v0.29.0: facts the rewrite had dropped; and nothing the unit has not shown
-    dt = p.inner_text("#view")
+    dt = said(p)
     lost = [x for x in ("모든 Scene에 한 번에", "리모컨 매뉴얼", "자주 쓰는 것부터", "+12", "이름·색은 그대로") if x not in dt]
     ok(not lost, "W48 a) 매일 쓰기 keeps the facts (missing %r)" % lost)
     go(p, "#remote--swap")
     st = p.inner_text("#view")
     ok("모든 Scene" in st and "처음 상태" not in st, "W48 a) the swap screen names 모든 Scene and claims nothing about a reload (%r)" % st[:300])
     go(p, "#remote--safety")
-    sf = p.inner_text("#view")
+    sf = said(p)
     ok("요청은 기기 주소 안에서만" in sf and "PIN 미지원" in sf, "W48 a) 안전 keeps where requests go and the PIN line (%r)" % sf[-400:])
     go(p, "#remote--nope")
     ok(p.locator("#view ul.setlist a[href^='#remote--']").count() == 7, "W48 a) an unknown argument is the hub (%d rows)" % p.locator("#view ul.setlist a[href^='#remote--']").count())
@@ -26730,7 +26711,7 @@ def w50_guide(browser, kw):
         go(p, "#remote--" + h)
         p.wait_for_timeout(100)
         named += p.evaluate("() => Array.from(document.querySelectorAll('#view .card li b')).map(e => e.textContent.trim())")
-        text[h] = p.inner_text("#view")
+        text[h] = said(p)
     c.close()
     st = dev_you("TST-YOU")
     dev_rigset(st, dev_you("LEMON"), dev_you("YOU"))
@@ -26962,6 +26943,7 @@ def w44_app(browser, kw):
     steps = app.locator("ol > li").all_inner_texts() if app.count() else []
     vt = p.inner_text("#view")
     go(p, "#remote--daily")
+    said(p)
     daily = p.locator("#view .card li").all_inner_texts()
     icon = [x for x in daily if "웹 앱으로 열기" in x]
     ok(len(steps) == 3 and "Safari로 열기" in steps[1] and "매뉴얼을 Safari에서 다시 연 뒤 기기 주소로 넘어감" in steps[1] and "인터넷 필요" in steps[1] and "안 열리면 3번" in steps[1],
@@ -27564,7 +27546,7 @@ def w40_gpt4(browser, kw):
        "W40G iPhone #tone: the same fold and the compass line")
     newtxt += [tt]
     go(page, "#remote--help")  # v0.28.0 the card is 연결 안 됨 on the #remote hub's screen (plan v0.28.0 ruling 6)
-    rc = page.locator("#view > .card", has=page.locator("h3", has_text="확인 순서"))  # v0.29.0 the page title says 연결 안 됨
+    rc = page.locator("#view > .card[aria-label='확인 순서']")  # v0.29.0 the page title says 연결 안 됨
     rs = rc.locator("ol li").all_text_contents() if rc.count() else []
     ok(rc.count() == 1 and rs == steps, "W40G #remote has the same '연결 안 됨' card (%r)" % [s[:20] for s in rs])
     ok(not errs, "W40G iPhone page errors: %s" % errs[:3])

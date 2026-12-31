@@ -1002,6 +1002,38 @@ details.snd>summary::after{margin-left:4px}
 .remgo .remaddr[hidden]{display:none}.card+.remdemo{margin-top:16px}
 .remgo>p.mut{margin:8px 0 0}
 .snd-ol+.remgo{margin:10px 0 0}
+/* C ---- v0.34.1 the guide of the remote, the device screens, trouble-shooting and search (builder C).
+   .gd a part: its picture .gdf (an svg 358 wide that scales with the screen) and its captions .gdc; .gdn the remote's own tabs;
+   .gds the steps of 처음 설정; .tri the three cases of 연결 안 됨; .gdr .gd2 the safety screen */
+.card.gd{margin:36px 0 0;padding:0;border-radius:0;background:none;scroll-margin-top:calc(64px + var(--sat))}h2+.card.gd,p+.card.gd{margin-top:12px}.gdn+.card.gd{margin-top:24px}
+.gd>h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:var(--t5)}.gd>h3 .gl{width:24px;height:24px}
+.card.fold.gd{margin:0}.fold.gd>summary{gap:12px}.fold.gd>.gdf{margin:4px 0 12px}.fold.gd+section.card.gd{margin-top:40px}.gd+.card.fold.gd{margin-top:20px}.fold.gd+.card.fold.gd{margin-top:0}
+.gdf{margin:0;max-width:480px}.gd .gdf:has(.nm){cursor:pointer}.gdp{display:block;width:100%;height:auto;overflow:visible}
+.gdp text{font:500 12px var(--font);fill:var(--ink);letter-spacing:0}.gdp .b{font-weight:700}.gdp .n14{font-size:14px;font-weight:600}.gdp .h{font-size:18px;font-weight:700;letter-spacing:-.01em}.gdp .huge{font-size:66px;font-weight:700;letter-spacing:-.03em}.gdp .big{font-size:18px}
+.gdp .c{text-anchor:middle}.gdp .e{text-anchor:end}.gdp text.m{fill:var(--mut)}.gdp text.k{fill:var(--ground)}.gdp text.ni{fill:var(--now-ink);font-weight:700}.gdp text.rk{fill:var(--risk)}
+.gdp .fr{fill:var(--ground);stroke:var(--line2)}.gdp .fr.no{fill:none}.gdp .gd{fill:var(--ground)}.gdp .gr{fill:#0f0f12}.gdp .pn{fill:var(--panel)}.gdp .p2{fill:var(--panel2)}.gdp .p3{fill:var(--panel3)}.gdp .mu{fill:var(--mut2)}.gdp .wh,.gdp .k0+.wh{fill:var(--ink)}.gdp .k0{fill:var(--ground)}.gdp .nw{fill:var(--now)}.gdp circle.ok{fill:var(--ok)}
+.gdp .sl{stroke:var(--ink);stroke-width:1.5}.gdp rect.sl:not(.p2):not(.p3){fill:none}.gdp .bx{fill:none;stroke:var(--mut2);stroke-width:1.25}.gdp .bx.rk{stroke:var(--risk)}.gdp .ds{fill:none;stroke:var(--mut2);stroke-width:1.25;stroke-dasharray:4 3}.gdp .ds.w{stroke:var(--ink)}
+.gdp .ln{fill:none;stroke:var(--line2);stroke-width:1}.gdp .lk{fill:none;stroke:var(--mut2);stroke-width:1.5;stroke-dasharray:2 4;stroke-linecap:round}
+.gdp .ic{fill:none;stroke:var(--mut);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.gdp .ic.w{stroke:var(--ink)}.gdp .ic.k{stroke:var(--ground);stroke-width:2.4}.gdp .ic.da{stroke-dasharray:3 4}.gdp .ck{fill:none;stroke:var(--ground);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gdp .pl path{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke:var(--ground)}.gdp .pl rect{fill:var(--k)}.gdp .pl.off rect{fill:var(--ground);stroke:var(--k);stroke-width:1.5}.gdp .pl.off path{stroke:var(--k)}
+.gdp .don{fill:var(--mut)}.gdp .dof{fill:none;stroke:var(--mut);stroke-width:1.75}.gdp .dsh{fill:none;stroke:var(--mut);stroke-width:2}.gdp .don.w{fill:var(--ink)}.gdp .dof.w,.gdp .dsh.w{stroke:var(--ink)}
+.gdp .tp0{fill:var(--ink)}.gdp .tp1{fill:rgba(243,243,245,.18);stroke:var(--ink);stroke-width:1.5}
+.gdp .nm circle{fill:var(--ground);stroke:var(--ink);stroke-width:1.5}.gdp .nm text{font-size:11.5px;font-weight:700;text-anchor:middle}.gdp .nm.lit circle{fill:var(--ink)}.gdp .nm.lit text{fill:var(--ground)}
+.gdf .dvc{width:172px;height:74px}
+.gdc{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.6em),1fr));gap:0 16px}.gdc>li{min-width:0}.gdc>li:has(details[open]){grid-column:1/-1}
+.gdc summary,.gdc .ln,.gdc .go{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;text-align:left;font-size:var(--t3);font-weight:600;line-height:1.3}.gdc .w{min-width:0}
+.gdc .nb{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--mut2);font-size:var(--t1);font-weight:700}.gdc .nb.g{box-shadow:none;color:var(--mut)}.gdc .nb .gl{width:20px;height:20px}
+.gdc details[open] .nb:not(.g){background:var(--ink);color:var(--ground);box-shadow:none}.gdc details>p{margin:0;padding:0 0 12px 32px;color:var(--ink2);line-height:1.5}
+.gdc .go .chev{margin-left:auto}.gdc.all{display:block}.gdc.all .ln{align-items:flex-start;min-height:0;padding:7px 0;font-weight:400;line-height:1.5;color:var(--ink2)}.gdc.all .h{display:block;color:var(--ink);font-weight:600}.gdc.all .d{display:block}.gdc.all b{color:var(--ink);font-weight:600}
+.gdn{display:grid;grid-template-columns:repeat(4,1fr);margin:12px 0 0;border-radius:var(--r2);background:var(--panel)}.gdn button{display:grid;justify-items:center;gap:2px;min-height:60px;padding:10px 0 8px;border:0;background:none;font-size:var(--t2);font-weight:600;color:var(--ink2)}.gdn .gl{width:24px;height:24px}
+.gds{list-style:none;padding:0}.gds>li{padding:0 0 24px}.gds summary{gap:12px;min-height:48px;font-weight:700;font-size:var(--t4)}.gds details>p{margin:0;padding:0 0 12px;color:var(--ink2)}.gds .row{margin:0 0 12px}
+.tri{list-style:none;margin:0;padding:0}.tri li{padding:12px 0}.tri li+li{border-top:1px solid var(--line)}.tri p{margin:0 0 8px}.tri p:last-child{margin:0}
+.tri .adr{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 14px;border-radius:20px;background:var(--panel2)}.tri .adr .gl{color:var(--mut)}.tri .adr b{min-width:0;overflow-wrap:anywhere}
+.tri .see,.tri .ck{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}.tri .see{font-weight:700}.tri .see>span:not(.s){font-weight:400;color:var(--mut)}.tri .ck>span:first-child:not(.s){flex:none;min-width:2.4em;color:var(--mut);font-size:var(--t2)}
+.tri .s{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.tri .s .gl{width:19px;height:19px}.tri .s.y .gl{color:var(--ok)}.tri .s.n .gl{color:var(--risk)}
+.tri .pth{margin:0 0 8px}.tri .ck .pth{margin:0}.tri .mn{display:inline-grid;place-items:center;width:28px;height:26px;border-radius:8px;background:var(--panel3)}.tri .ck .hz{padding:5px 10px;border-radius:9px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);color:var(--mut2)!important;font-size:var(--t3)!important}
+.gdr{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.gdr li{display:grid;justify-items:center;gap:4px;padding:14px 4px 12px;border-radius:var(--r2);background:var(--panel);color:var(--mut)}.gdr b{font-size:var(--t3)}.gdr span{font-size:var(--t2)}.gdr .gl{width:24px;height:24px}.gdr .w{box-shadow:inset 0 0 0 1.5px var(--ink);color:var(--ink)}
+.gd2{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}.gd2 h3{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:var(--t4)}.gd2 h3 .gl{color:var(--mut)}.gd2 ul{list-style:none;margin:0;padding:0}.gd2 li{padding:8px 0;border-top:1px solid var(--line)}.gd2>div:last-child li{color:var(--mut)}
 /* v0.30.0 the first visit: 처음 설정 alone on its line, as wide as the row under it */
 .remset{margin:0 0 8px}.remset .btn{flex:1}
 .pts{margin:0;padding:0;list-style:none}.pts li{position:relative;padding:5px 0 5px 16px;font-size:var(--t3);line-height:1.5}.pts li::before{content:"";position:absolute;left:2px;top:15px;width:5px;height:5px;border-radius:50%;background:var(--mut2)}

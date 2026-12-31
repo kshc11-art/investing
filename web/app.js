@@ -985,11 +985,19 @@
   // script runs on the name only). The X window and compass line only where it applies (iPhone/iPad)
   // v0.28.0 (plan v0.28.0 rulings 6, 7): #remote is split into task screens; 설정 방법 opens 처음 설정 (#remote--setup),
   // the bookmark way is at its bottom
+  // v0.34.1: the three cases as what is seen (the official editor, the remote) and the places to press, in their order
   function remHelp() {
-    return '<ol class="snd-ol">' +
-      '<li>Safari 주소창에 <b>headrushflexprime.local</b> → 공식 편집기가 열리는지 · 안 열리면 폰이 LTE·5G가 아닌 기기와 같은 Wi-Fi인지(VPN 끔), 기기 Wi-Fi·HeadRush Remote 확인 (리모컨 문제 아님)</li>' +
-      '<li>공식 편집기는 열리는데 리모컨이 안 뜨면 새로 고침 → <b>≡</b> 단추 → <b>Userscripts</b> → 이 웹 사이트 <b>항상 허용</b> · 목록의 <b>Flex Rig Remote</b>가 흐리면 꺼진 것, 눌러서 켜기 · 버전은 ≡ → Userscripts → <b>업데이트 확인</b></li>' +
-      '<li>IP 주소(예: 192.168.…)로 열면 공식 편집기는 떠도 리모컨은 돌지 않음 (스크립트는 headrushflexprime.local에서만) → 이름 주소로 열기 · IP로만 열리면 책갈피 방법 (<a href="#remote--setup">처음 설정</a> 맨 아래)</li></ol>';
+    // a thing with its state: ✓ or ✕ to the eye, w the word for it to a screen reader
+    function s(k, t, w) { return '<span class="s ' + k + '">' + SIGN.svg(SIGN.def[k === 'y' ? 'pass' : 'fail'][4]) + t + '<span class="vh"> ' + w + '</span></span>'; }
+    function pth(l) { return '<span class="pth">' + l.map(function (x) { return '<span class="ps">' + x + '</span>'; }).join('<i class="pa" role="img" aria-label="→"></i>') + '</span>'; }
+    var ME = '<b class="mn" role="img" aria-label="≡ 단추">≡</b>', US = '<b>Userscripts</b>';
+    return '<ol class="tri">' +
+      '<li><p class="adr">' + SIGN.svg('M4 7h16M4 12h16M4 17h10') + '<b>headrushflexprime.local</b><span class="vh">Safari 주소창에</span></p><p class="see">' + s('n', '공식 편집기', '안 열리면') + '<span>안 열림</span></p>' +
+        '<p class="ck"><span>폰</span>' + s('n', 'LTE·5G', '가 아닌지') + s('y', '기기와 같은 Wi-Fi', '인지') + s('n', 'VPN', '끔') + '</p><p class="ck"><span>기기</span>' + s('y', 'Wi-Fi', '확인') + s('y', 'HeadRush Remote', '확인') + '</p><p class="small mut">리모컨 문제 아님</p></li>' +
+      '<li><p class="see">' + s('y', '공식 편집기', '는 열리는데') + s('n', '리모컨', '이 안 뜨면') + '</p>' + pth(['새로 고침', ME, US, '이 웹 사이트 <b>항상 허용</b>']) +
+        '<p class="ck"><span class="hz">Flex Rig Remote</span>목록에서 흐리면 꺼진 것, 눌러서 켜기</p><p class="ck"><span>버전</span>' + pth([ME, 'Userscripts', '<b>업데이트 확인</b>']) + '</p></li>' +
+      '<li><p class="see"><b>IP 주소</b><span>192.168.…</span><span class="vh">로 열면</span>' + s('y', '공식 편집기', '는 떠도') + s('n', '리모컨', '은 돌지 않음') + '</p>' + pth(['이름 주소로 열기']) +
+        '<p class="small mut">스크립트는 headrushflexprime.local에서만 · IP로만 열리면 책갈피 방법 (<a href="#remote--setup">처음 설정</a> 맨 아래)</p></li></ol>';
   }
   // plain (v0.30.0): the row without its accent, under home's 처음 설정 on the first visit; demo (v0.34.1): 리모컨 미리보기 beside it,
   // the pair told apart by its signs (the unit filled, the pretend one an outline); on an iPhone the other way to open the remote
@@ -9225,118 +9233,302 @@
   // any other argument is the hub (an old link, the remote's own 리모컨 매뉴얼 link to …/#remote). v0.29.0 (GPT review
   // v0.10.0 U10): #remote--swap and #remote--dup are screens too (they opened 매일 쓰기 1,300 to 1,800 px down, out of
   // sight of its title and source line)
+  // [screen, name, what it holds (its accessible name and the search), its sign]
   var REMSEC = [
-    ['setup', '처음 설정', 'Userscripts 설치 · 허용 · 책갈피'],
-    ['daily', '매일 쓰기', '열기 · 리모컨 네 탭 · Scene · 저장'],
-    ['swap', 'Scene 복사와 자리 바꾸기', 'TST 복사본 · Scene 창 · 두 Scene 이름 확인'],
-    ['dup', '같은 블록 하나 더', '시험 기능 · 블록 화면 · Scene마다 다른 값'],
-    ['help', '연결 안 됨', '공식 편집기 · 허용 · 이름 주소'],
-    ['update', '새 버전 받기', 'Userscripts 업데이트 확인'],
-    ['safety', '안전', 'TST 복사본 · 쓰는 것 · 한계']
+    ['setup', '처음 설정', 'Userscripts 설치 · 허용 · 책갈피', 'M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14'],
+    ['daily', '매일 쓰기', '열기 · 리모컨 네 탭 · Scene · 저장', 'edit'],
+    ['swap', 'Scene 복사와 자리 바꾸기', 'TST 복사본 · Scene 창 · 두 Scene 이름 확인', 'M7 8h11l-3.5-3.5M17 16H6l3.5 3.5'],
+    ['dup', '같은 블록 하나 더', '시험 기능 · 블록 화면 · Scene마다 다른 값', 'M4.5 4.5h10v10h-10zM18 9v10.5H9'],
+    ['help', '연결 안 됨', '공식 편집기 · 허용 · 이름 주소', 'warn'],
+    ['update', '새 버전 받기', 'Userscripts 업데이트 확인', 'rd'],
+    ['safety', '안전', 'TST 복사본 · 쓰는 것 · 한계', 'lock']
   ];
-  // one card of the guide: a heading and its lines (ol: in this order)
-  function remCard(t, tag, li) { return '<div class="card"><h3>' + t + '</h3><' + tag + ' class="' + (tag === 'ol' ? 'snd-ol' : 'pts') + '"><li>' + li.join('</li><li>') + '</li></' + tag + '></div>'; }
+  // ------------------------------------------------------------ the guide of the remote in pictures (v0.34.1, builder C)
+  // GD draws small true pictures of the remote's own screens (358 wide, out of KD's signs and the tokens of the manual), with
+  // numbers on them; gdCaps() gives each number a caption of a few words, its sentence one tap behind it. A tap on the picture
+  // opens the caption of the nearest number (gdTap); the picture itself is one image with one name for a screen reader.
+  var GD = (function () {
+    var G = {}, S = KD.s, X = {
+      mag: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 1 0 0-12M15 15l4.5 4.5', undo: 'M7.5 5 4 8.5 7.5 12M4.5 8.5H14a5 5 0 0 1 0 10H9', star: 'M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z',
+      phone: 'M8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM10.5 18.2h3', code: 'M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5', shop: 'M12 5 6.5 16.5M12 5l5.5 11.5M5.5 13.5h13',
+      share: 'M12 14V4M8.5 7 12 3.5 15.5 7M7 10.5H5.5v9h13v-9H17', plus: 'M12 5.5v13M5.5 12h13', link: 'M10 14a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1M14 10a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1', down: 'M6.5 9.5 12 15l5.5-5.5'
+    };
+    G.x = X;
+    function f1(n) { return Math.round(n * 10) / 10; }
+    G.t = function (x, y, s, c) { return '<text x="' + x + '" y="' + y + '"' + (c ? ' class="' + c + '"' : '') + '>' + esc(s) + '</text>'; };
+    G.r = function (x, y, w, h, r, c) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + r + '" class="' + c + '"/>'; };
+    G.l = function (d, c) { return '<path class="' + (c || 'ln') + '" d="' + d + '"/>'; };
+    // an icon of 24 units at x, y, z px wide
+    G.i = function (d, x, y, z, c) { return '<path class="ic' + (c ? ' ' + c : '') + '" transform="translate(' + x + ' ' + y + ') scale(' + f1(z / 24 * 100) / 100 + ')" d="' + (S[d] || X[d] || d) + '"/>'; };
+    G.p = function (k, st, x, y, z) {
+      return '<g class="kc-' + k + ' pl ' + (st || 'on') + '" transform="translate(' + x + ' ' + y + ')"><rect width="' + z + '" height="' + z + '" rx="' + f1(z * 0.28) + '"/><path transform="translate(' + f1(z * 0.19) + ' ' + f1(z * 0.19) + ') scale(' + f1(z * 0.62 / 24 * 100) / 100 + ')" d="' + S[k] + '"/></g>';
+    };
+    // a cell of the Scene columns: ● ○ –
+    G.d = function (st, x, y, c) { return st === 'same' ? G.l('M' + (x - 5) + ' ' + y + 'h10', 'dsh' + (c ? ' ' + c : '')) : '<circle class="' + (st === 'on' ? 'don' : 'dof') + (c ? ' ' + c : '') + '" cx="' + x + '" cy="' + y + '" r="' + (st === 'on' ? 5.5 : 4.6) + '"/>'; };
+    G.n = function (n, x, y) { return '<g class="nm" data-n="' + n + '" transform="translate(' + x + ' ' + y + ')"><circle r="10"/><text y="4">' + n + '</text></g>'; };
+    // where the finger goes
+    G.tap = function (x, y) { return '<circle class="tp1" cx="' + x + '" cy="' + y + '" r="11"/><circle class="tp0" cx="' + x + '" cy="' + y + '" r="5"/>'; };
+    G.seg = function (x, y, w, on, words) {
+      var z = w / 3, st = ['on', 'off', 'same'], h = G.r(x, y, w, 28, 9, 'gr') + G.r(x + 2 + z * on, y + 2, z - 4, 24, 7, 'p3');
+      return h + [0, 1, 2].map(function (i) { return words ? G.t(f1(x + z * (i + 0.5)), y + 18, words[i], 'c' + (i === on ? '' : ' m')) : G.d(st[i], f1(x + z * (i + 0.5)), y + 14, i === on ? 'w' : ''); }).join('');
+    };
+    G.val = function (x, y, name, v, p) { return G.t(x, y, name, 'b') + G.t(x + 6, y + 26, '−', 'm big') + G.t(x + 74, y + 24, v, 'b c') + G.r(x + 42, y + 32, 64, 5, 2.5, 'p3') + G.r(x + 40 + p * 64, y + 28, 4, 13, 2, 'wh') + G.t(x + 134, y + 26, '+', 'm big'); };
+    G.frame = function (w, h) { return G.r(0.5, 0.5, w - 1, h - 1, 18, 'fr'); };
+    G.svg = function (h, name, body, o) { return '<figure class="gdf' + (o && o.cls ? ' ' + o.cls : '') + '"><svg class="gdp" viewBox="0 0 358 ' + h + '" role="img" aria-label="' + esc(name) + '">' + body + '</svg></figure>'; };
+    var COL = [214, 258, 302], NM = { comp: 'Gray Comp', drive: 'Palace OD', amp: 'Amp', mod: 'C2 Chorus', vol: 'Volume', eq: 'Graphic EQ', delay: 'BBD Delay' };
+    function row(k, st, y, z) { return G.p(k, st, 16, y - 13, 26) + G.t(52, y + 5, NM[k], st === 'off' ? 'm n14' : 'n14') + (z || []).map(function (s, i) { return G.d(s, COL[i], y, i === 2 ? 'w' : ''); }).join(''); }
+    function grip(y) { return G.l('M329 ' + (y - 3) + 'h14M329 ' + (y + 3) + 'h14', 'ic'); }
+    function vol(y) { return G.t(228, y, '−1', 'm c') + G.t(280, y, '+1.0 dB', 'b c n14') + G.t(332, y, '+1', 'm c'); }
+    function now(x, y) { return G.r(x, y, 34, 18, 5, 'nw') + G.t(x + 17, y + 13, '지금', 'c ni'); }
+    // ---- the screens
+    G.open = function () {
+      return G.svg(134, '기기와 아이폰이 같은 Wi-Fi, 그 아래 Safari 주소창', SIGN.device({}, { big: true, mute: true }).replace('<svg ', '<svg x="0" y="0" width="172" height="74" ') +
+        G.l('M190 37h100', 'lk') + G.r(224, 22, 32, 30, 8, 'gd') + G.i(X.wifi || 'M3 9.5a13 13 0 0 1 18 0M6.3 13a8.3 8.3 0 0 1 11.4 0M9.6 16.5a3.5 3.5 0 0 1 4.8 0M12 19.5h.01', 228, 25, 24, 'w') +
+        G.r(304, 0.5, 44, 73, 9, 'fr') + G.r(311, 10, 13, 13, 4, 'p3') + G.r(328, 10, 13, 13, 4, 'p3') + G.r(311, 28, 13, 13, 4, 'wh') + G.i('dev', 312.5, 29.5, 10, 'k') + G.r(328, 28, 13, 13, 4, 'p3') +
+        G.r(0.5, 88.5, 357, 40, 20, 'p2') + G.i('M4 7h16M4 12h16M4 17h10', 14, 98, 20) + G.t(44, 113, 'http://headrushflexprime.local/api/v1', 'b') + G.i('star', 325, 98, 20) +
+        G.n(1, 240, 12) + G.n(2, 292, 109) + G.n(3, 316, 91) + G.n(4, 300, 46));
+    };
+    G.play = function () {
+      function card(x, n, on) {
+        var K = ['drive', 'mod', 'eq', 'delay'], st = [[0, 1, 0, 0], [0, 0, 0, 0], [1, 0, 1, 1]][n - 1];
+        return G.r(x, 126, 102, 74, 13, on ? 'p2 sl' : 'pn') + G.t(x + 11, 151, 'A' + n, on ? 'h' : 'h m') + K.map(function (k, i) { return G.p(k, st[i] ? 'on' : 'off', x + 11 + i * 21, 166, 17); }).join('');
+      }
+      return G.svg(214, '연주 탭: 큰 글자로 지금 Scene A3 LEAD, 아래에 A1 A2 A3 단추', G.frame(358, 214) + now(16, 16) + G.t(13, 86, 'A3', 'huge') + G.t(16, 109, 'LEAD', 'h') + G.t(342, 30, 'Rig 목록', 'm e') +
+        G.r(232, 50, 110, 56, 11, 'fr') + G.t(243, 84, 'A3', 'h') + [0, 1, 2].map(function (i) { return G.r(277 + i * 20, 58, 16, 40, 5, i === 2 ? 'p3 sl' : 'p2'); }).join('') +
+        card(16, 1) + card(128, 2) + card(240, 3, true) + G.n(1, 116, 62) + G.n(2, 123, 134) + G.n(3, 280, 26) + G.n(4, 218, 78));
+    };
+    G.edit = function () {
+      return G.svg(344, '편집 탭: 위에 고르기, 다시 읽기, 저장, 그 아래 블록 줄과 A1 A2 A3 칸', G.r(280, 100, 44, 243, 0, 'pn') + G.r(0.5, 0.5, 357, 343, 18, 'fr no') +
+        G.t(16, 29, 'TST-YOU', 'b n14') + '<circle class="ok" cx="86" cy="24" r="3"/>' + G.i('sel', 160, 14, 20) + G.t(184, 29, '고르기', 'm n14') + G.i('rd', 260, 14, 20) + G.r(294, 10, 54, 28, 14, 'nw') + G.t(321, 29, '저장', 'c ni n14') +
+        now(16, 54) + G.t(58, 69, 'A3 LEAD', 'h') + G.t(16, 91, '배정과 다름 4', 'm') + vol(71) +
+        G.r(16.5, 112.5, 13, 13, 3.5, 'bx') + G.t(36, 124, '모든 Scene', 'm') + G.t(214, 123, 'A1', 'm b c') + G.t(258, 123, 'A2', 'm b c') + G.t(302, 123, 'A3', 'b c') + '<circle class="nw" cx="316" cy="112" r="2.5"/>' +
+        G.l('M29 150V306') + G.t(52, 151, '앰프 A/B', 'm') + G.t(214, 151, 'A', 'm b c') + G.t(258, 151, 'B', 'm b c') + G.t(302, 151, 'B', 'b c') +
+        row('comp', 'on', 178, ['on', 'on', 'on']) + row('drive', 'on', 214, ['off', 'off', 'on']) + row('mod', 'off', 250, ['on', 'off', 'off']) + row('vol', 'on', 286, ['same', 'same', 'same']) + [178, 214, 250, 286].map(grip).join('') +
+        G.r(16.5, 309.5, 26, 26, 7, 'ds') + G.t(52, 327, '+12', 'm n14') +
+        G.n(1, 146, 24) + G.n(2, 245, 24) + G.n(3, 294, 10) + G.n(4, 108, 87) + G.n(5, 202, 67) + G.n(6, 112, 119) + G.n(7, 192, 119) + G.n(8, 118, 147) + G.n(9, 236, 196) + G.n(10, 142, 178) + G.n(11, 336, 196) + G.n(12, 92, 322));
+    };
+    G.pick = function () {
+      function ck(y, on) { return on ? '<circle class="wh" cx="336" cy="' + y + '" r="10"/>' + G.l('M331.5 ' + y + 'l3 3 5.5-6', 'ck') : '<circle class="bx" cx="336" cy="' + y + '" r="9.5"/>'; }
+      return G.svg(246, '고르기: 블록 줄 오른쪽 동그라미와 Scene 이름을 고르고, 아래에서 켬 끔 그대로', G.r(0.5, 0.5, 357, 245, 18, 'fr') + G.t(16, 29, 'TST-YOU', 'b n14') + G.t(262, 29, '모두', 'm n14 c') + G.t(326, 29, '끝', 'b n14 c') +
+        G.t(214, 63, 'A1', 'm b c') + G.t(258, 63, 'A2', 'm b c') + G.t(302, 63, 'A3', 'b c') + G.r(284, 47, 36, 24, 8, 'sl') +
+        G.r(8, 76, 342, 34, 10, 'p2') + row('drive', 'on', 93, ['off', 'off', 'on']) + G.r(287, 79, 30, 28, 8, 'sl') + ck(93, true) + row('amp', 'on', 129, ['on', 'on', 'on']) + ck(129, false) +
+        G.l('M1 152h356') + G.t(16, 172, '블록 1 · Scene 1', 'b') + G.d('on', 150, 168, 'w') + G.t(161, 172, '켬') + G.d('off', 210, 168, 'w') + G.t(221, 172, '끔') + G.d('same', 270, 168, 'w') + G.t(281, 172, '그대로') +
+        G.r(16.5, 194.5, 218, 38, 12, 'bx') + G.t(125, 218, '고른 Scene에서만 켬', 'b c') + G.r(246.5, 194.5, 95, 38, 12, 'bx rk') + G.t(294, 218, '빼기', 'b c rk') +
+        G.n(1, 336, 59) + G.n(2, 234, 24) + G.n(3, 128, 168) + G.n(4, 22, 196) + G.n(5, 252, 196) + G.n(6, 302, 24));
+    };
+    G.drag = function () {
+      function fr(x) { return G.r(x + 0.5, 0.5, 105, 109, 14, 'fr'); }
+      function rw(x, y, k, up) { return (up ? G.r(x + 5, y - 5, 96, 28, 8, 'p3') : '') + G.p(k, 'on', x + 12, y, 18) + G.r(x + 38, y + 6, 34, 6, 3, up ? 'mu' : 'p3') + G.l('M' + (x + 82) + ' ' + (y + 6) + 'h11M' + (x + 82) + ' ' + (y + 12) + 'h11', 'ic'); }
+      return G.svg(168, '손잡이를 끌어 놓으면 1.5초 뒤 옮기고, 그 뒤 8초 동안 되돌리기', fr(0) + rw(0, 12, 'drive', true) + rw(0, 45, 'amp') + rw(0, 78, 'cab') + G.l('M87.5 32v36M82.5 63l5 5 5-5', 'ic w') + '<circle class="tp0" cx="87.5" cy="21" r="6"/>' +
+        fr(126) + rw(126, 12, 'amp') + rw(126, 45, 'cab') + rw(126, 78, 'drive', true) + fr(252) + G.r(262, 38, 86, 34, 17, 'p3') + G.i('undo', 270, 46, 18, 'w') + G.t(292, 60, '되돌리기', 'b') +
+        G.l('M108 55h14M118 51l4 4-4 4M234 55h14M244 51l4 4-4 4', 'ic') +
+        // the time axis: what waits, what moves, how long the way back is open
+        G.r(54, 128, 72, 7, 3.5, 'bx') + G.r(130, 128, 120, 7, 3.5, 'wh') + G.r(254, 128, 72, 7, 3.5, 'bx') + G.t(90, 154, '1.5초', 'b c') + G.t(194, 154, '약 90초까지', 'b c') + G.t(290, 154, '8초', 'b c') +
+        G.n(1, 100, 10) + G.n(2, 58, 150) + G.n(3, 138, 150) + G.n(4, 262, 150));
+    };
+    G.add = function () {
+      var ks = KD.k.map(function (x) { return x.split('|')[0]; });
+      return G.svg(148, '블록 넣기: 찾기 칸, 전체, 블록 종류 열두 개', G.frame(358, 148) + G.r(16, 14, 326, 34, 11, 'p2') + G.i('mag', 26, 21, 20) + G.t(54, 36, '블록 이름 찾기', 'm') + G.r(16, 62, 48, 32, 10, 'p3') + G.t(40, 82, '전체', 'b c') +
+        ks.map(function (k, i) { return G.p(k, 'on', 78 + (i % 6) * 46, i < 6 ? 62 : 102, 32); }).join('') + G.n(1, 74, 98) + G.n(2, 326, 31) + G.n(3, 40, 118));
+    };
+    G.block = function () {
+      return G.svg(288, '블록 화면: 이름과 켜짐 스위치, 모델, 값 여섯 개씩, Scene 배정', G.r(0.5, 0.5, 357, 287, 18, 'fr') + G.p('amp', 'on', 16, 14, 34) + G.t(62, 30, 'Amp', 'h') + G.t(62, 47, '4번 칸', 'm') + G.r(298, 18, 44, 26, 13, 'wh') + '<circle class="k0" cx="329" cy="31" r="10"/>' +
+        G.t(16, 76, '‹ 3 Palace OD', 'm') + G.t(342, 76, '5 Cab ›', 'm e') + G.r(16, 90, 326, 36, 11, 'p2') + G.t(28, 113, '모델', 'm') + G.t(64, 113, '59 Tweed Deluxe', 'b') + G.i('next', 314, 98, 20) +
+        G.val(16, 148, 'Gain', '5.0', 0.5) + G.val(196, 148, 'Bass', '6.5', 0.65) + '<circle class="wh" cx="172" cy="202" r="3"/><circle class="mu" cx="184" cy="202" r="3"/>' +
+        G.t(16, 232, 'A2 DRIVE', 'n14') + G.seg(178, 213, 164, 1) + G.t(16, 266, 'A3 LEAD', 'n14') + now(80, 252) + G.seg(178, 247, 164, 0) +
+        G.n(1, 342, 90) + G.n(2, 174, 143) + G.n(3, 204, 202) + G.n(4, 164, 227) + G.n(5, 164, 261) + G.n(6, 286, 18) + G.n(7, 116, 72));
+    };
+    G.scene = function () {
+      return G.svg(268, 'Scene 창: 기기에서 A3 부르기, Scene 음량, 앰프 A/B, 복사와 자리 바꾸기, 블록마다 켬 끔 그대로', G.r(0.5, 0.5, 357, 267, 18, 'fr') + G.t(16, 32, 'A3 LEAD', 'h') + G.r(16, 46, 326, 40, 12, 'wh') + G.t(179, 71, '기기에서 A3 부르기', 'b c k n14') +
+        G.t(16, 115, 'Scene 음량', 'n14') + vol(115) + G.t(16, 149, '앰프 A/B', 'n14') + G.seg(178, 130, 164, 2, ['그대로', 'A', 'B']) + G.t(16, 185, '켬·끔 복사', 'm') + G.i('down', 78, 173, 16) + G.t(114, 185, '자리 바꾸기', 'm') + G.i('down', 180, 173, 16) +
+        G.p('drive', 'on', 16, 202, 24) + G.t(50, 219, '3 Palace OD', 'n14') + G.seg(178, 200, 164, 0) + G.p('mod', 'off', 16, 236, 24) + G.t(50, 253, '6 C2 Chorus', 'n14') + G.seg(178, 234, 164, 1) +
+        G.n(1, 336, 48) + G.n(2, 104, 110) + G.n(3, 88, 144) + G.n(4, 212, 181) + G.n(5, 164, 216));
+    };
+    // the way of a Rig: the song (read only), its copy, a second copy; back to the song on the unit
+    G.save = function () {
+      function box(x, w, t, c) { return G.r(x + 0.5, 44.5, w - 1, 40, 12, c) + G.t(x + w / 2, 69, t, 'b c'); }
+      return G.svg(136, 'YOU는 읽기만, 복사본 만들기로 TST-YOU, 새 이름으로 저장하면 TST-YOU-2', box(0, 74, '', 'pn') + G.i('lock', 8, 55, 18) + G.t(46, 69, 'YOU', 'b c m') + box(134, 84, 'TST-YOU', 'p2 sl') + box(270, 88, 'TST-YOU-2', 'pn') +
+        G.l('M80 64h46M121 59l5 5-5 5M224 64h38M257 59l5 5-5 5', 'ic w') + G.t(103, 38, '복사본', 'c') + G.t(103, 53, '만들기', 'c') + G.t(243, 38, '새 이름', 'c') + G.t(243, 53, '으로', 'c') +
+        G.l('M158 42V28a7 7 0 0 1 7-7h22a7 7 0 0 1 7 7v12M189 35l5 6 5-6', 'ic w') + G.t(176, 14, '저장', 'c b') + G.l('M176 88v18H37V92M32 97l5-6 5 6', 'ic da') + G.t(107, 124, '기기에서 이름 바꾸기', 'm c') +
+        G.n(1, 103, 80) + G.n(2, 204, 12) + G.n(3, 243, 80) + G.n(4, 22, 106));
+    };
+    // two Scenes: what changes places are the cells, what stays are the letters
+    G.swap = function () {
+      function sc(x, n, w, st, d) { return G.r(x, 0, 156, 92, 14, 'pn') + G.t(x + 14, 26, n, 'h') + G.t(x + 44, 26, w, 'm n14') + ['drive', 'mod', 'eq', 'delay'].map(function (k, i) { return G.p(k, st[i], x + 14 + i * 34, 44, 28); }).join('') + (d || ''); }
+      return G.svg(92, 'A1과 A3: 블록 켬·끔이 서로 바뀌고 이름은 그대로', sc(0, 'A1', 'CLEAN', ['on', 'off', 'on', 'on']) + sc(202, 'A3', 'LEAD', ['off', 'on', 'off', 'off']) + G.l('M164 52h30M189 47l5 5-5 5M194 66h-30M169 61l-5 5 5 5', 'ic w'));
+    };
+    G.dup = function () {
+      function ln(y, n, a, v1, v2) { return G.t(14, y + 5, n, 'b') + G.d(a ? 'on' : 'off', 209, y, a ? 'w' : '') + G.t(222, y + 5, v1, a ? 'b' : 'm') + G.d(a ? 'off' : 'on', 285, y, a ? '' : 'w') + G.t(298, y + 5, v2, a ? 'm' : 'b'); }
+      return G.svg(118, '같은 블록이 두 칸, A1은 앞의 것, A3는 뒤의 것이 켜짐', G.l('M0 22h358') + ['comp', 'drive', 'amp', 'cab'].map(function (k, i) { return G.p(k, 'on', 14 + i * 40, 6, 32); }).join('') + G.p('delay', 'on', 206, 6, 32) + G.p('delay', 'on', 282, 6, 32) + G.r(276.5, 0.5, 43, 43, 13, 'ds w') + G.i('add', 326, 10, 24, 'w') +
+        ln(68, 'A1', true, '20 %', '45 %') + G.l('M14 84h330') + ln(101, 'A3', false, '20 %', '45 %'));
+    };
+    // ---- the iPhone's own places: a list of panels [kind, words], a spot where to press
+    G.ios = function (name, list) {
+      var x = 0, gap = 16, sum = list.reduce(function (a, p) { return a + p[1]; }, 0), k = (358 - gap * (list.length - 1)) / sum, h = '';
+      list.forEach(function (p, i) {
+        var w = p[1] * k, c = x + w / 2;
+        if (i) h += G.l('M' + f1(x - gap + 5) + ' 34l5 5-5 5', 'ic');
+        h += G.r(f1(x) + 0.5, 0.5, f1(w) - 1, 77, 12, 'pn');
+        if (p[0] === 'app') h += G.r(f1(c - 17), 11, 34, 34, 9, 'p3') + G.i(p[3], f1(c - 12), 16, 24, 'w') + (p[4] ? G.tap(f1(c + 15), 42) : '') + G.t(f1(c), 66, p[2], 'c');
+        if (p[0] === 'get') h += G.t(f1(c), 27, p[2], 'c b') + G.r(f1(c - 25), 40, 50, 25, 12.5, 'wh') + G.t(f1(c), 57, p[3], 'c b k');
+        if (p[0] === 'bar') h += G.r(f1(x + 6), 26, f1(w - 12), 26, 13, 'p3') + G.i('M4 7h16M4 12h16M4 17h10', f1(x + 13), 30.5, 17, 'w') + '<circle class="tp1" cx="' + f1(x + 21.5) + '" cy="39" r="14"/>' + (p[2] ? G.t(f1(x + 42), 43, p[2]) : w > 70 ? G.r(f1(x + 42), 36, f1(w - 58), 6, 3, 'p2') : '');
+        if (p[5]) h += G.t(f1(c), 17, p[5], 'm c');
+        if (p[0] === 'row') h += G.r(f1(x + 6), 26, f1(w - 12), 26, 8, 'p3') + G.t(f1(p[3] ? x + 13 : c), 43, p[2], (p[3] ? '' : 'c ') + 'b') + (p[3] === 'sw' ? G.r(f1(x + w - 39), 31, 27, 16, 8, 'wh') + '<circle class="k0" cx="' + f1(x + w - 20) + '" cy="39" r="6"/>' : p[3] === 'ok' ? G.l('M' + f1(x + w - 25) + ' 39l4 4 7-8', 'ic w') : '') + (p[4] ? G.tap(f1(x + w - 16), 54) : '');
+        if (p[0] === 'rem') h += G.t(f1(x + 9), 17, '404', 'm') + G.r(f1(x + 5), 24, f1(w - 10), 48, 9, 'gr') + ['comp', 'drive', 'amp'].map(function (q, j) { return G.p(q, 'on', f1(c - 27 + j * 19), 32, 16); }).join('') + G.r(f1(c - 27), 57, 54, 6, 3, 'mu');
+        x += w + gap;
+      });
+      return G.svg(78, name, h);
+    };
+    return G;
+  })();
+  function gic(k) { return KD.s[k] || GD.x[k] || (SIGN.def[k] && SIGN.def[k][4]) || k; }
+  // captions of a picture: [number or sign, words, sentence (html), fold it opens]. No sentence: the words say it all.
+  // all: the sentences in view (inside a fold a tap has opened already)
+  function gdCaps(list, all) {
+    return '<ol class="gdc' + (all ? ' all' : '') + '">' + list.map(function (c) {
+      var n = '<span class="nb' + (/^\d+$/.test(c[0]) ? '' : ' g') + '" aria-hidden="true">' + (/^\d+$/.test(c[0]) ? c[0] : SIGN.svg(gic(c[0]))) + '</span>', w = '<span class="w">' + c[1] + '</span>', at = /^\d+$/.test(c[0]) ? ' data-c="' + c[0] + '"' : '';
+      if (all) return '<li' + at + '><p class="ln">' + n + '<span><span class="h">' + c[1] + '</span>' + (c[2] ? ' <span class="d">' + c[2] + '</span>' : '') + '</span></p></li>';
+      if (c[3]) return '<li' + at + '><button type="button" class="go" data-gdgo="' + c[3] + '">' + n + w + '<span class="chev" aria-hidden="true"></span></button></li>';
+      return '<li' + at + '>' + (c[2] ? '<details><summary>' + n + w + '</summary><p>' + c[2] + '</p></details>' : '<p class="ln">' + n + w + '</p>') + '</li>';
+    }).join('') + '</ol>';
+  }
+  function gdPart(t, pic, caps, o) {
+    o = o || {};
+    if (o.fold) return '<details class="card fold gd" id="gd-' + o.fold + '"><summary><span class="gly">' + SIGN.svg(gic(o.ic)) + '</span><b>' + t + '</b></summary>' + pic + gdCaps(caps, true) + (o.end || '') + '</details>';
+    return '<section class="card gd"' + (o.id ? ' id="gd-' + o.id + '"' : '') + '><h3>' + (o.ic ? SIGN.svg(gic(o.ic)) : '') + t + '</h3>' + pic + gdCaps(caps) + (o.end || '') + '</section>';
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target, f = t.closest && t.closest('.gdf'), g = t.closest && t.closest('[data-gdgo]'), b, d = 1e9, x;
+    if (g) {
+      x = document.getElementById('gd-' + g.getAttribute('data-gdgo'));
+      if (x && x.tagName === 'DETAILS') { x.open = true; $('summary', x).focus({ preventScroll: true }); }
+      if (x) x.scrollIntoView({ block: 'start' });
+      return;
+    }
+    if (!f || !f.closest('.gd') || t.closest('a,button,summary')) return;
+    $$('.nm', f).forEach(function (n) { var r = n.getBoundingClientRect(), q = Math.pow(r.left + r.width / 2 - e.clientX, 2) + Math.pow(r.top + r.height / 2 - e.clientY, 2); if (q < d) { d = q; b = n; } });
+    if (!b) return;
+    x = $('.gdc [data-c="' + b.getAttribute('data-n') + '"]', f.closest('.gd'));
+    if (!x) return;
+    g = $('details', x);
+    if (g) { g.open = !g.open; if (g.open) x.scrollIntoView({ block: 'nearest' }); }
+    else if ($('[data-gdgo]', x)) $('[data-gdgo]', x).click();
+    else gdLit(x.closest('.gd'), b.getAttribute('data-n'), true);
+  });
+  // the number on the picture is filled while its sentence is open
+  function gdLit(g, n, on) { var m = g && $('.nm[data-n="' + n + '"]', g); if (m) m.classList.toggle('lit', on); }
+  document.addEventListener('toggle', function (e) { var l = e.target.closest && e.target.closest('.gdc [data-c]'); if (l) gdLit(l.closest('.gd'), l.getAttribute('data-c'), e.target.open); }, true);
+  // one part of the guide without a picture: a heading and its lines, each a sign or number, its words and its sentence
   var REMBODY = {
-    // the steps of first use, then the bookmark way for a phone without the extension
+    // the steps of first use, then the bookmark way for a phone without the extension. Each step: its name, the places of the
+    // iPhone to press in this order, and the sentence with its exceptions one tap behind the name
     setup: function (R) {
-      return '<div class="card"><h3>Userscripts</h3><ol class="snd-ol">' +
-        '<li>App Store에서 <b>Userscripts</b> 설치 → 앱을 한 번 열기 (스크립트 폴더는 저절로 정해짐, 옛 버전은 Set Userscripts Directory로 지정)</li>' +
-        '<li>Safari 주소창 왼쪽 <b>≡</b> 단추 → <b>확장 프로그램 관리</b> → <b>Userscripts</b> 켜기 (또는 설정 → (앱 →) Safari → 확장 프로그램)</li>' +
-        '<li>Safari에서 <a href="' + esc(R.url || '') + '">설치 링크</a> 열기 → 주소창 왼쪽 <b>≡</b> 단추 (가가로 보이는 Safari도 있음) → <b>Userscripts</b> → 나온 설치 안내를 눌러 진행 · 권한을 물으면 허용 · 목록에 <b>Flex Rig Remote</b>가 보이면 설치됨</li>' +
-        '<li>Safari 주소창에 <b>http://headrushflexprime.local/api/v1</b> → <b>≡</b> 단추 → Userscripts → 이 웹 사이트 <b>항상 허용</b> · 404 글자 위에 리모컨이 뜨면 끝</li></ol></div>' +
-        '<details class="card rembm"><summary><b>Userscripts 없이: 책갈피</b></summary><ol class="snd-ol">' +
-        '<li>아래 <b>책갈피 코드 복사</b></li><li>Safari에서 이 페이지를 연 채 공유 → <b>책갈피 추가</b> → 이름 <b>Flex Rig 리모컨</b> → 저장</li>' +
-        '<li>책갈피 → 편집 → <b>Flex Rig 리모컨</b> → 주소 칸을 모두 지우고 붙여넣기 → 완료</li>' +
-        '<li>기기 주소를 연 채 주소창에 <b>Flex Rig</b> 입력 → 아래 책갈피 누르기</li></ol>' +
+      function st(n, t, full, pic, more) { return '<li><details><summary>' + SIGN.step(n) + '<span class="w">' + t + '</span></summary><p>' + full + '</p></details>' + (more || '') + pic + '</li>'; }
+      return '<section class="card gd"><ol class="gds">' +
+        st(1, 'Userscripts 설치', 'App Store에서 <b>Userscripts</b> 설치 → 앱을 한 번 열기 (스크립트 폴더는 저절로 정해짐, 옛 버전은 Set Userscripts Directory로 지정)',
+          GD.ios('App Store, Userscripts 받기, 앱 한 번 열기', [['app', 92, 'App Store', 'shop'], ['get', 110, 'Userscripts', '받기'], ['app', 92, '한 번 열기', 'code', 1]])) +
+        st(2, 'Safari 확장 켜기', 'Safari 주소창 왼쪽 <b>≡</b> 단추 → <b>확장 프로그램 관리</b> → <b>Userscripts</b> 켜기 (또는 설정 → (앱 →) Safari → 확장 프로그램)',
+          GD.ios('Safari 주소창 왼쪽 ≡, 확장 프로그램 관리, Userscripts 켜기', [['bar', 76], ['row', 118, '확장 프로그램 관리', '', 1], ['row', 126, 'Userscripts', 'sw']])) +
+        st(3, 'Flex Rig Remote 설치', 'Safari에서 설치 링크 열기 → 주소창 왼쪽 <b>≡</b> 단추 (가가로 보이는 Safari도 있음) → <b>Userscripts</b> → 나온 설치 안내를 눌러 진행 · 권한을 물으면 허용 · 목록에 <b>Flex Rig Remote</b>가 보이면 설치됨',
+          GD.ios('설치 링크를 연 채 ≡, Userscripts, 설치, 목록에 Flex Rig Remote', [['bar', 44], ['row', 88, 'Userscripts', '', 1], ['get', 68, '설치 안내', '설치'], ['row', 110, 'Flex Rig Remote']]), '<div class="row"><a class="btn" href="' + esc(R.url || '') + '">' + SIGN.svg(GD.x.link) + '설치 링크</a></div>') +
+        st(4, '항상 허용', 'Safari 주소창에 <b>http://headrushflexprime.local/api/v1</b> → <b>≡</b> 단추 → Userscripts → 이 웹 사이트 <b>항상 허용</b> · 404 글자 위에 리모컨이 뜨면 끝',
+          GD.ios('주소창에 headrushflexprime.local/api/v1, ≡, Userscripts, 항상 허용, 404 위에 리모컨', [['bar', 130, '….local/api/v1'], ['row', 110, '항상 허용', 'ok', 0, 'Userscripts'], ['rem', 86]])) + '</ol></section>' +
+        '<details class="card fold gd rembm"><summary><span class="gly">' + SIGN.svg('M7 4h10v16l-5-4-5 4z') + '</span><b>Userscripts 없이: 책갈피</b></summary>' +
         '<div class="row"><button type="button" class="btn pri" data-remcopy="short">책갈피 코드 복사</button><span id="remmsg-short" class="small" role="status"></span></div>' +
-        '<details style="margin-top:6px"><summary class="small">코드 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="remshort" class="entry mono" readonly aria-label="책갈피 코드">' + esc(R.short || '') + '</textarea></details>' +
+        gdCaps([['1', '<b>책갈피 코드 복사</b>'], ['2', '책갈피 만들기', 'Safari에서 이 페이지를 연 채 공유 → <b>책갈피 추가</b> → 이름 <b>Flex Rig 리모컨</b> → 저장'],
+          ['3', '주소 바꾸기', '책갈피 → 편집 → <b>Flex Rig 리모컨</b> → 주소 칸을 모두 지우고 붙여넣기 → 완료'], ['4', '쓰기', '기기 주소를 연 채 주소창에 <b>Flex Rig</b> 입력 → 아래 책갈피 누르기']], true) +
+        '<details><summary class="small">코드 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="remshort" class="entry mono" readonly aria-label="책갈피 코드">' + esc(R.short || '') + '</textarea></details>' +
         '<p class="small mut">책갈피는 누를 때마다 GitHub Pages에서 스크립트를 받음 (인터넷 필요)</p></details>';
     },
-    // v0.29.0 (copy review): twelve steps of up to 350 characters are one card per place now, one fact a line; the version
-    // marks went (26 has them). 복사 · 자리 바꾸기 and 하나 더 have screens of their own (GPT review v0.10.0 U10)
+    // v0.29.0 (copy review): one fact a line. v0.34.1: a picture of each place with its numbers; the parts in the order of the
+    // remote's own four tabs, what one tap opens there is a fold here
     daily: function () {
-      return remCard('열기', 'ol', ['기기에서 Wi-Fi 연결 · HeadRush Remote 켜기 · 아이폰은 같은 Wi-Fi (VPN 끔)',
-          'Safari에서 <b>http://headrushflexprime.local/api/v1</b> → 리모컨이 뜸 · 안 뜨면 <b>headrushflexprime.local</b>(공식 편집기) 오른쪽 아래 <b>리모컨</b> 단추',
-          '이 주소를 Safari <b>즐겨찾기</b>에 두면 다음부터 한 번에',
+      var P = gdPart;
+      return '<nav class="gdn" aria-label="리모컨 아래 탭: 연주 · 편집 · Rig · 기기">' + [['play', '연주'], ['edit', '편집'], ['rig', 'Rig'], ['dev', '기기']].map(function (x) { return '<button type="button" data-gdgo="' + x[0] + '">' + SIGN.svg(KD.s[x[0]]) + '<span>' + x[1] + '</span></button>'; }).join('') + '</nav>' +
+        P('열기', GD.open(), [['1', '같은 Wi-Fi', '기기에서 Wi-Fi 연결 · HeadRush Remote 켜기 · 아이폰은 같은 Wi-Fi (VPN 끔)'],
+          ['2', '주소', 'Safari에서 <b>http://headrushflexprime.local/api/v1</b> → 리모컨이 뜸 · 안 뜨면 <b>headrushflexprime.local</b>(공식 편집기) 오른쪽 아래 <b>리모컨</b> 단추'],
+          ['3', '즐겨찾기', '이 주소를 Safari <b>즐겨찾기</b>에 두면 다음부터 한 번에'],
           // v0.26.0 (H-45): Userscripts runs only in the Safari app, so the icon opens Safari (web app off) or a shortcut does
-          '홈 화면 아이콘: 기기 주소를 연 채 공유 → <b>홈 화면에 추가</b> → <b>웹 앱으로 열기</b> 끄기 (항목이 없는 iOS는 그대로 추가) · 또는 단축어 앱의 <b>URL 열기</b>']) +
-        remCard('아래 탭: 연주 · 편집 · Rig · 기기', 'ul', ['<b>연주</b>: 지금 Scene과 큰 Scene 단추 · <b>Rig 목록</b> (Rig 불러오기를 켜면 앞/뒤 Rig, 길게 누름) · 폰을 <b>가로</b>로 들면 왼쪽 Rig와 지금 Scene, 오른쪽 Scene 단추',
-          '<b>편집</b>: 블록 줄과 Scene 칸 · 고르기 · 끌어 놓기 · 블록 넣기 · 저장', '<b>Rig</b>: 목록 · 찾기 · Rig 불러오기 · 복사본 · <b>새 이름으로 저장</b>',
-          '<b>기기</b>: 연결 · 버전 · <b>API 확인</b> (읽기만, 보고서 복사) · <b>기기 따라가기</b> · <b>기록</b> 5줄 · 리모컨 매뉴얼 · 리모컨 닫기']) +
+          ['4', '홈 화면 아이콘', '기기 주소를 연 채 공유 → <b>홈 화면에 추가</b> → <b>웹 앱으로 열기</b> 끄기 (항목이 없는 iOS는 그대로 추가) · 또는 단축어 앱의 <b>URL 열기</b>']], { id: 'open' }) +
+        P('연주', GD.play(), [['1', '지금 Scene'], ['2', '큰 Scene 단추'], ['3', 'Rig 목록', '<b>Rig 목록</b> · Rig 불러오기를 켜면 앞/뒤 Rig, 길게 누름'], ['4', '가로', '폰을 <b>가로</b>로 들면 왼쪽 지금 Scene, 오른쪽 Scene 단추']], { id: 'play', ic: 'play' }) +
         // v0.34.0: 편집 is one view (the blocks down, their Scene cells beside them); 저장 stands in the bar at the top
-        remCard('편집 탭: 체인', 'ul', ['맨 위 줄에 Rig 이름 · <b>고르기</b> · <b>다시 읽기</b> · <b>저장</b> (곡 Rig면 <b>복사본 만들기</b>)',
-          '신호 순서대로 위에서 아래로 (IN → OUT) · 그림과 색은 블록 종류 · 채운 그림과 테두리만인 그림은 지금 <b>켜짐/꺼짐</b>', '줄 누름 → 블록 화면',
-          '빈 칸은 <b>+12</b>처럼 보임 · 누르면 블록 넣기', '멈춘 옮기기나 끝나지 않은 작업이 있으면 맨 위에 <b>확인할 것</b>']) +
-        remCard('편집 탭: Scene 칸', 'ul', ['블록 줄 오른쪽이 Scene마다 한 칸 · ● 켬 ○ 끔 – 그대로 · 지금 Scene은 세로 띠', '칸 누름 → 그 Scene의 <b>켬·끔</b> (그대로 → 켬) · 앰프 줄은 <b>앰프 A/B</b>',
-          '왼쪽 위 <b>모든 Scene</b>에 표시하면 한 번 눌러 모든 Scene을 같게 · 탭을 떠나면 이 Scene만', '배정과 다름: 지금 켜짐이 Scene 배정과 다른 블록 수']) +
-        remCard('고르기: 여러 블록 · 여러 Scene', 'ul', ['위 줄 <b>고르기</b> → 블록 오른쪽 동그라미와 Scene 이름을 눌러 고름 (지금 Scene은 처음부터 고른 상태) · 블록 전체는 <b>모두</b>',
-          '<b>켬 · 끔 · 그대로</b>: 고른 블록을 고른 Scene에서 한 번에 · 두 상태 Scene은 건너뜀', '<b>고른 Scene에서만 켬</b>: 고른 Scene은 켬, 나머지 Scene은 끔',
-          '<b>빼기</b>: 한 번 묻고 뒤 칸부터 하나씩', '보내는 동안 위 줄에 멈춤 · 나가기는 <b>끝</b>']) +
-        remCard('끌어 놓기: 블록 순서', 'ul', ['블록 줄 오른쪽 손잡이를 끌어 놓기 → 새 순서가 보이고 1.5초 뒤 옮김 · 그 안에 하나 더 끌면 한 순서로 · 그만두려면 <b>취소</b>',
-          '옮긴 뒤 8초 동안 <b>되돌리기</b>', '손잡이를 짧게 누르면 <b>위로</b>와 <b>아래로</b> · 이렇게 바꾼 순서와 8초 넘게 걸리는 순서는 <b>옮기기</b>를 눌러 시작',
-          '처음 한 번은 물음 (페이지마다) · 옮기는 동안 소리가 바뀜 · 한 번에 자리 바뀌는 블록 6개, 약 90초까지', '안 옮기는 것: 같은 종류가 둘 (기기 목록에 둘째 이름이 없을 때) · 파일을 쓰는 블록 (IR · 클론) · 갈라지는 경로',
-          '중간에 멈추면 확인할 것에서 이어서 (새 순서까지) 또는 처음대로']) +
-        remCard('종류로 고르기: 블록 · 모델', 'ul', ['블록 넣기: 종류 12개 가운데 하나 → 그 종류만 · <b>전체</b>로 되돌아감 · 찾기는 모든 종류에서', '체인에 있는 블록은 이름 옆에 칸 번호',
-          '앰프 · 캐비닛 · 마이크: 블록 화면의 <b>모델</b> 누름 → 제조사별 목록, 이름 아래 원본 장비 · 원본 이름으로도 찾음 (예: JCM800)']) +
-        remCard('블록 화면', 'ul', ['위에 <b>모델</b> · 값은 한 쪽에 6개 (옆으로 밀거나 ‹ ›) · PreGain 같은 블록 공통 값은 끝 쪽',
-          '값: −/+ 한 단계 · 가운데를 0.15초 누른 채 위아래로 끌기 · 가운데를 누르기만 하면 숫자 입력', '블록 값은 모든 Scene에 같이 바뀜', '<b>Scene 배정</b>: Scene마다 켬·끔·그대로 · <b>지금 Scene에서만 켬</b> (예: 솔로에만 딜레이) · 모든 Scene 한 번에', '지금 Scene을 고치면 <b>다시 부르기</b>를 눌러야 들림', '켜짐, 앞·뒤 블록, 자리 (↑ 앞 칸 / ↓ 뒤 칸), 빼기']) +
-        remCard('Scene 창', 'ul', ['Scene 이름 누름 → Scene 창 (보기만) · <b>기기에서 A3 부르기</b>를 눌러야 기기가 바뀜', 'Scene 음량 · <b>앰프 A/B</b> · 블록마다 <b>켬·끔·그대로</b>와 불러올 프리셋 (자주 쓰는 것부터)',
-          'Scene 켬·끔 <b>복사</b> (다른 Scene 하나나 모든 Scene에 한 번에)와 <b>자리 바꾸기</b> (이름·색은 그대로): <a href="#remote--swap">순서 보기</a>']) +
-        remCard('Scene 음량', 'ul', ['<b>−1 / +1</b> (편집 탭 위, Scene 창): 그 Scene에서만 켬인 앰프 뒤 블록의 dB 값 (예: YOU A3 = 8번 Graphic EQ Gain)', '그런 블록이 없으면 까닭과 넣는 법이 나옴',
-          '숫자는 블록 값 · 들리는 크기는 합주에서 확인', 'Scene마다 다른 값은 같은 블록을 빈 칸에 <b>하나 더</b>: <a href="#remote--dup">순서 보기</a>']) +
-        remCard('복사본과 저장', 'ol', ['곡 Rig는 읽기만 → <b>복사본 만들기</b> → 이름 입력 (<b>TST-곡이름</b>이 채워져 있음, TST- 뒤 영문·숫자 20자까지) → 복사본이 열림',
-          '바꾸기 → 부르기로 듣기 → 위 줄 <b>저장</b> (이 블록·이 Scene만이 아니라 복사본의 <b>Rig 전체</b>를 덮어씀)',
-          '이전 것도 남기려면 <b>새 이름으로 저장</b> (TST-이름-2가 채워져 있음, 이름은 바꿀 수 있음) → 새 복사본이 열림 · 이전 복사본에는 쓰지 않음 (그대로 남는지는 기기 확인 전)',
-          '다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기']) +
-        remCard('시험 기능', 'ul', ['기기에서 확인 전인 세 가지 · 처음 누를 때 한 번 물음, 그 뒤 이 페이지 동안 열림', '<b>블록 옮기기</b>: 끌어 놓기 또는 블록 화면의 ↑ 앞 칸 / ↓ 뒤 칸 · 값·Scene 배정을 읽어 두었다가 다시 넣고 맞는지 확인',
-          '<b>사이에 넣기</b>: 블록 넣기 아래 줄 → 두 블록 사이 <b>+ 여기에 넣기</b> · 블록 3개까지 한 칸씩 밀고, 확인이 다 맞을 때만 새 블록', '<b>같은 블록 하나 더</b>: <a href="#remote--dup">순서 보기</a>',
-          '중간에 멈추면 편집 탭 위 <b>확인할 것</b>의 다시 넣기', '편집 탭 맨 아래 스위치: 켜면 묻지 않음 · 이 페이지 동안만', '<b>Rig 불러오기</b> 스위치는 Rig 탭 (기기에서 확인 전 · 한 번 켜면 이 폰에 남음)']) +
-        '<div class="card"><h3>알아 둘 것</h3><p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → <a href="#remote--setup">처음 설정</a>의 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · 스위치를 Scene으로 정하기(Hardware Assign)는 기기에서</p></div>';
+        P('편집', GD.edit(), [['1', '고르기', '', 'pick'], ['2', '다시 읽기'], ['3', '저장', '위 줄: Rig 이름 · <b>고르기</b> · <b>다시 읽기</b> · <b>저장</b> (곡 Rig면 <b>복사본 만들기</b>)'],
+          ['4', '배정과 다름', '지금 켜짐이 Scene 배정과 다른 블록 수'],
+          ['5', 'Scene 음량', '<b>−1 / +1</b> (편집 탭 위, Scene 창): 그 Scene에서만 켬인 앰프 뒤 블록의 dB 값 (예: YOU A3 = 8번 Graphic EQ Gain) · 그런 블록이 없으면 까닭과 넣는 법이 나옴 · 숫자는 블록 값, 들리는 크기는 합주에서 확인 · Scene마다 다른 값은 같은 블록을 빈 칸에 <b>하나 더</b>: <a href="#remote--dup">순서 보기</a>'],
+          ['6', '모든 Scene', '왼쪽 위 <b>모든 Scene</b>에 표시하면 한 번 눌러 모든 Scene을 같게 · 탭을 떠나면 이 Scene만'], ['7', 'Scene 이름', '', 'scene'], ['8', '앰프 A/B', '앰프 줄은 칸을 누르면 <b>앰프 A/B</b>'],
+          ['9', 'Scene 칸', '블록 줄 오른쪽이 Scene마다 한 칸 · ● 켬 ○ 끔 – 그대로 · 지금 Scene은 세로 띠 · 칸 누름 → 그 Scene의 <b>켬·끔</b> (그대로 → 켬)'],
+          ['10', '블록 줄', '신호 순서대로 위에서 아래로 (IN → OUT) · 그림과 색은 블록 종류 · 채운 그림과 테두리만인 그림은 지금 <b>켜짐/꺼짐</b> · 줄 누름 → 블록 화면'],
+          ['11', '손잡이', '', 'drag'], ['12', '빈 칸', '', 'add'], ['warn', '확인할 것', '멈춘 옮기기나 끝나지 않은 작업이 있으면 맨 위에 <b>확인할 것</b>']], { id: 'edit', ic: 'edit' }) +
+        P('고르기', GD.pick(), [['1', '여러 블록 · 여러 Scene', '위 줄 <b>고르기</b> → 블록 오른쪽 동그라미와 Scene 이름을 눌러 고름 (지금 Scene은 처음부터 고른 상태)'], ['2', '<b>모두</b>', '블록 전체'],
+          ['3', '<b>켬 · 끔 · 그대로</b>', '고른 블록을 고른 Scene에서 한 번에 · 두 상태 Scene은 건너뜀'], ['4', '<b>고른 Scene에서만 켬</b>', '고른 Scene은 켬, 나머지 Scene은 끔'], ['5', '<b>빼기</b>', '한 번 묻고 뒤 칸부터 하나씩'],
+          ['6', '<b>끝</b>', '나가기 · 보내는 동안 위 줄에 멈춤']], { fold: 'pick', ic: 'sel' }) +
+        P('끌어 놓기 · 블록 순서', GD.drag(), [['1', '손잡이', '블록 줄 오른쪽 손잡이를 끌어 놓기 → 새 순서가 보이고 1.5초 뒤 옮김 · 짧게 누르면 <b>위로</b>와 <b>아래로</b> · 이렇게 바꾼 순서와 8초 넘게 걸리는 순서는 <b>옮기기</b>를 눌러 시작'],
+          ['2', '1.5초', '그 안에 하나 더 끌면 한 순서로 · 그만두려면 <b>취소</b>'], ['3', '옮기는 동안', '소리가 바뀜 · 한 번에 자리 바뀌는 블록 6개, 약 90초까지 · 처음 한 번은 물음 (페이지마다)'], ['4', '옮긴 뒤 8초', '<b>되돌리기</b>'],
+          ['none', '안 옮기는 것', '두 번 있는 종류 · 파일을 쓰는 블록 (IR · 클론) · 갈라지는 경로'], ['warn', '중간에 멈추면', '확인할 것에서 이어서 (새 순서까지) 또는 처음대로']], { fold: 'drag', ic: 'grip' }) +
+        P('블록 넣기 · 모델', GD.add(), [['1', '종류로 고르기', '종류 12개 가운데 하나 → 그 종류만 · 체인에 있는 블록은 이름 옆에 칸 번호 · 빈 칸은 <b>+12</b>처럼 보임'], ['2', '찾기', '모든 종류에서'], ['3', '<b>전체</b>', '종류를 고르기 전으로 되돌아감'],
+          ['amp', '앰프 · 캐비닛 · 마이크', '블록 화면의 <b>모델</b> 누름 → 제조사별 목록, 이름 아래 원본 장비 · 원본 이름으로도 찾음 (예: JCM800)']], { fold: 'add', ic: 'plus' }) +
+        P('블록 화면', GD.block(), [['1', '<b>모델</b>', '맨 위'], ['2', '값', '−/+ 한 단계 · 가운데를 0.15초 누른 채 위아래로 끌기 · 가운데를 누르기만 하면 숫자 입력 · 블록 값은 모든 Scene에 같이 바뀜'],
+          ['3', '한 쪽에 6개', '옆으로 밀거나 ‹ › · PreGain 같은 블록 공통 값은 끝 쪽'], ['4', '<b>Scene 배정</b>', 'Scene마다 켬·끔·그대로 · <b>지금 Scene에서만 켬</b> (예: 솔로에만 딜레이) · 모든 Scene 한 번에'], ['5', '지금 Scene을 고치면', '<b>다시 부르기</b>를 눌러야 들림'],
+          ['6', '켜짐'], ['7', '앞·뒤 블록', '자리 (↑ 앞 칸 / ↓ 뒤 칸), 빼기']], { fold: 'block', ic: 'eq' }) +
+        P('Scene 창', GD.scene(), [['1', '부르기', 'Scene 이름 누름 → Scene 창 (보기만) · <b>기기에서 A3 부르기</b>를 눌러야 기기가 바뀜'], ['2', 'Scene 음량'], ['3', '<b>앰프 A/B</b>'],
+          ['4', 'Scene 켬·끔 <b>복사</b>와 <b>자리 바꾸기</b>', '복사는 다른 Scene 하나나 모든 Scene에 한 번에 · 이름·색은 그대로: <a href="#remote--swap">순서 보기</a>'], ['5', '블록마다', '<b>켬·끔·그대로</b>와 불러올 프리셋 (자주 쓰는 것부터)']], { fold: 'scene', ic: 'M4 5h16v14H4zM9.3 5v14M14.7 5v14' }) +
+        P('Rig · 복사본과 저장', GD.save(), [['1', '복사본 만들기', '곡 Rig는 읽기만 → <b>복사본 만들기</b> → 이름 입력 (<b>TST-곡이름</b>이 채워져 있음, TST- 뒤 영문·숫자 20자까지) → 복사본이 열림'],
+          ['2', '저장', '바꾸기 → 부르기로 듣기 → 위 줄 <b>저장</b> (이 블록·이 Scene만이 아니라 복사본의 <b>Rig 전체</b>를 덮어씀)'],
+          ['3', '새 이름으로 저장', '이전 것도 남기려면 <b>새 이름으로 저장</b> (TST-이름-2가 채워져 있음, 이름은 바꿀 수 있음) → 새 복사본이 열림 · 이전 복사본에는 쓰지 않음 (그대로 남는지는 기기 확인 전)'],
+          ['4', '곡 Rig로 쓰기', '다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기'], ['mag', '목록 · 찾기'], ['todo', 'Rig 불러오기', '<b>Rig 불러오기</b> 스위치는 Rig 탭 (기기에서 확인 전 · 한 번 켜면 이 폰에 남음)']], { id: 'rig', ic: 'rig' }) +
+        P('기기', '', [['sel', '연결 · 버전'], ['mag', '<b>API 확인</b>', '읽기만, 보고서 복사'], ['dev', '<b>기기 따라가기</b>'], ['rig', '<b>기록</b> 5줄'], ['book', '리모컨 매뉴얼'], ['off', '리모컨 닫기']], { id: 'dev', ic: 'dev' }) +
+        P('시험 기능', '', [['todo', '기기에서 확인 전인 세 가지', '처음 누를 때 한 번 물음, 그 뒤 이 페이지 동안 열림'], ['grip', '<b>블록 옮기기</b>', '끌어 놓기 또는 블록 화면의 ↑ 앞 칸 / ↓ 뒤 칸 · 값·Scene 배정을 읽어 두었다가 다시 넣고 맞는지 확인'],
+          ['plus', '<b>사이에 넣기</b>', '블록 넣기 아래 줄 → 두 블록 사이 <b>+ 여기에 넣기</b> · 블록 3개까지 한 칸씩 밀고, 확인이 다 맞을 때만 새 블록'], ['delay', '<b>같은 블록 하나 더</b>', '<a href="#remote--dup">순서 보기</a>'],
+          ['warn', '중간에 멈추면', '편집 탭 위 <b>확인할 것</b>의 다시 넣기'], ['on', '편집 탭 맨 아래 스위치', '켜면 묻지 않음 · 이 페이지 동안만']], { fold: 'test', ic: 'todo' }) +
+        P('알아 둘 것', '', [['link', 'http://로 시작', 'iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음'], ['none', 'IP 주소로 열면', '(예: 192.168.…) Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → <a href="#remote--setup">처음 설정</a>의 책갈피로'],
+          ['play', '가벼운 주소', '공식 편집기보다 빠름'], ['dev', '스위치를 Scene으로 정하기', '(Hardware Assign) 기기에서']], { fold: 'note', ic: 'warn' });
     },
     swap: function () {
-      return remCard('순서', 'ol', ['<b>리모컨 편집 탭</b> → Scene 이름 누름 → Scene 창 · 곡 Rig면 Rig 탭의 <b>복사본 만들기</b>부터 (TST 복사본에서만 바뀜)',
-        '부르기 아래 <b>켬·끔 복사</b> 또는 <b>자리 바꾸기</b> → 받을 Scene 누름 (예: A3 ↔ A1, 복사는 <b>모든 Scene</b>에도)',
-        '확인 창에서 두 Scene 이름 확인 → 확인 · 그 사이 기기에서 이름이나 켬·끔이 바뀌었으면 보내지 않고 멈춤 → 다시 고르기',
-        '바뀌는 것: 칸마다 켬·끔·그대로와 앰프 A/B · 그대로인 것: 스위치 글자(이름)·색·프리셋 불러오기 (이름·색은 기기에서)',
-        '<b>부르기</b>로 듣기 → 위 줄 <b>저장</b> (Rig 전체) · 저장해야 기기에 남음']);
+      return '<section class="card gd" aria-label="순서">' + GD.swap() + gdCaps([['1', 'Scene 이름 누르기', '<b>리모컨 편집 탭</b> → Scene 이름 누름 → Scene 창 · 곡 Rig면 Rig 탭의 <b>복사본 만들기</b>부터 (TST 복사본에서만 바뀜)'],
+        ['2', '받을 Scene 고르기', '부르기 아래 <b>켬·끔 복사</b> 또는 <b>자리 바꾸기</b> → 받을 Scene 누름 (예: A3 ↔ A1, 복사는 <b>모든 Scene</b>에도)'],
+        ['3', '두 이름 확인', '확인 창에서 두 Scene 이름 확인 → 확인 · 그 사이 기기에서 이름이나 켬·끔이 바뀌었으면 보내지 않고 멈춤 → 다시 고르기'],
+        ['4', '부르기 → 저장', '<b>부르기</b>로 듣기 → 위 줄 <b>저장</b> (Rig 전체) · 저장해야 기기에 남음'],
+        ['to', '바뀌는 것', '칸마다 켬·끔·그대로와 앰프 A/B'], ['same', '그대로인 것', '스위치 글자(이름)·색·프리셋 불러오기 (이름·색은 기기에서)']], true) + '</section>';
     },
     dup: function () {
-      return remCard('순서', 'ol', ['<b>리모컨 편집 탭</b> → 블록 이름 누름 → 블록 화면 · 뒤 칸이 비어 있을 때만',
-        '<b>같은 블록 하나 더</b> (시험 기능 · 기기에서 확인 전) · 처음 한 번은 물음 → <b>하나 더</b>', '새 블록을 켤 Scene 고르기 → 같은 값으로 뒤 칸에 들어감', '중간에 멈추면 편집 탭 위 <b>확인할 것</b>부터',
-        'Scene마다 하나만 켜고 값을 다르게 → 부르기로 듣기 → <b>저장</b>']);
+      return '<section class="card gd" aria-label="순서">' + GD.dup() + gdCaps([['1', '뒤 칸이 빈 블록', '<b>리모컨 편집 탭</b> → 블록 이름 누름 → 블록 화면 · 뒤 칸이 비어 있을 때만'],
+        ['2', '<b>같은 블록 하나 더</b>', '(시험 기능 · 기기에서 확인 전) · 처음 한 번은 물음 → <b>하나 더</b>'], ['3', '켤 Scene 고르기', '같은 값으로 뒤 칸에 들어감'],
+        ['4', '하나씩 켜기', 'Scene마다 하나만 켜고 값을 다르게 → 부르기로 듣기 → <b>저장</b>'], ['warn', '중간에 멈추면', '편집 탭 위 <b>확인할 것</b>부터']], true) + '</section>';
     },
     // v0.25.0 (GPT review v0.4.0 UX): the same checks as home's '연결 안 됨', in the same order
     // v0.24.1 (plan A2): the window with X is not Safari, so the remote does not run there
     // v0.25.1 (GPT review v0.5.0 UX): that card only on iPhone/iPad (as home's compass line), and a 404 names no cause
     help: function () {
-      return '<div class="card"><h3>확인 순서</h3>' + remHelp() + '</div>' +
-        (isIOS() ? '<div class="card"><h3>앱 안에서 열었을 때</h3>' +
-        '<p class="small">홈 화면 아이콘으로 연 매뉴얼이나 다른 앱 안에서 링크를 누르면 왼쪽 위에 <b>X</b> 단추가 있는 창이 뜸 · 이 창은 Safari가 아니라서 리모컨(Userscripts)이 돌지 않음 · 기기의 404 글자만 보일 수 있음 (404만으로는 원인을 알 수 없음 · 위 <b>연결 안 됨</b> 순서로)</p><ol class="snd-ol">' +
-        '<li>그 창 오른쪽 아래 <b>나침반</b> 단추 → Safari에서 열림 → 리모컨이 뜸</li>' +
+      return '<section class="card gd" aria-label="확인 순서">' + remHelp() + '</section>' +
+        (isIOS() ? '<section class="card gd"><h3>앱 안에서 열었을 때</h3>' + GD.svg(96, '왼쪽 위에 X가 있는 창: 오른쪽 아래 나침반 단추', GD.r(0.5, 0.5, 357, 95, 16, 'fr') + GD.i('M6 6l12 12M18 6 6 18', 12, 10, 22, 'w') + GD.t(179, 40, '404', 'm c') + GD.t(179, 60, '리모컨 안 뜸', 'c') + GD.i('M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17M15.5 8.5l-2 5-5 2 2-5z', 318, 60, 26, 'w') + '<circle class="tp1" cx="331" cy="73" r="17"/>' + GD.n(1, 300, 73)) +
+        '<p class="small">홈 화면 아이콘으로 연 매뉴얼이나 다른 앱 안에서 링크를 누르면 왼쪽 위에 <b>X</b> 단추가 있는 창이 뜸 · 이 창은 Safari가 아니라서 리모컨(Userscripts)이 돌지 않음 · 기기의 404 글자만 보일 수 있음 (404만으로는 원인을 알 수 없음 · 위 <b>연결 안 됨</b> 순서로)</p>' +
         // v0.26.0: Safari로 열기 goes through the manual's https address (x-safari-http was refused), so it needs the internet
-        '<li>아래 <b>Safari로 열기</b>: 매뉴얼을 Safari에서 다시 연 뒤 기기 주소로 넘어감 (인터넷 필요 · 안 열리면 3번)</li>' +
-        '<li>아래 <b>주소 복사</b> → Safari 주소창에 붙여넣기</li></ol>' +
-        '<div class="remgo"><div class="row">' + remSafari(true) + remCopyBtn() + '</div>' + remAddr() + '</div></div>' : '') + remDemo();
+        gdCaps([['1', '<b>나침반</b> 단추', '그 창 오른쪽 아래 → Safari에서 열림 → 리모컨이 뜸'], ['2', '아래 <b>Safari로 열기</b>', '매뉴얼을 Safari에서 다시 연 뒤 기기 주소로 넘어감 (인터넷 필요 · 안 열리면 3번)'], ['3', '아래 <b>주소 복사</b>', '→ Safari 주소창에 붙여넣기']], true) +
+        '<div class="remgo"><div class="row">' + remSafari(true) + remCopyBtn() + '</div>' + remAddr() + '</div></section>' : '') + remDemo();
     },
     // a fix reaches the phone only when its script is fetched again
     update: function () {
-      return '<div class="card"><h3>순서</h3><ol class="snd-ol">' +
-        '<li>Safari에서 기기 주소를 연 채 주소창 왼쪽 <b>≡</b> 단추 → <b>Userscripts</b> → <b>업데이트 확인</b></li>' +
-        '<li>새 버전이 안 보이면 <a href="#remote--setup">처음 설정</a> 3번의 설치 링크를 다시 열기</li></ol>' +
-        '<p class="small mut">리모컨은 이 폰의 스크립트를 새로 받아야 바뀜 (매뉴얼을 새로 여는 것만으로는 안 바뀜)</p></div>';
+      return '<section class="card gd" aria-label="순서">' + GD.ios('기기 주소를 연 채 ≡, Userscripts, 업데이트 확인', [['bar', 104, '….local'], ['row', 106, 'Userscripts', '', 1], ['row', 118, '업데이트 확인', '', 1]]) +
+        gdCaps([['1', 'Safari 메뉴', 'Safari에서 기기 주소를 연 채 주소창 왼쪽 <b>≡</b> 단추 → <b>Userscripts</b> → <b>업데이트 확인</b>'],
+          ['2', '새 버전이 안 보이면', '<a href="#remote--setup">처음 설정</a> 3번의 설치 링크를 다시 열기']], true) +
+        SIGN.note('리모컨은 이 폰의 스크립트를 새로 받아야 바뀜 (매뉴얼을 새로 여는 것만으로는 안 바뀜)') + '</section>';
     },
+    // what the remote may write to: only a TST copy; two columns, what it writes and what it never does; the rules one tap behind
     safety: function () {
-      return remCard('곡 Rig 보호', 'ul', ['값·블록·Scene·저장은 이름이 <b>TST-</b>로 시작하는 Rig에서만', '쓰기 직전마다 지금 Rig를 다시 읽음 (슬라이더를 미는 동안만 2초마다)',
-          '기기에서 Rig를 바꿨거나 읽기에 실패하면 쓰지 않고, 기기를 다시 읽기 전까지 멈춤', '새 Rig 이름은 TST-로 시작하고 기기에 없는 이름만 (이미 있는 이름이면 막음) · 저장은 지금 열린 TST Rig에만 덮어씀',
-          'Scene 복사·자리 바꾸기는 묻는 사이 기기에서 이름이나 켬·끔이 바뀌었으면 보내지 않음']) +
-        remCard('기기에 쓰는 것', 'ul', ['블록 값 · 블록 넣기·빼기 · Scene 켬/끔·앰프 A/B · Scene 부르기 · 복사 · 저장 · 새 이름으로 저장', '복사와 저장은 먼저 물음',
-          'Scene 부르기와 Rig 불러오기는 곡 Rig에서도 (저장된 Rig 파일은 바꾸지 않음, 저장 안 한 변경이 있으면 먼저 물음)', 'Scene 칸은 쓰기 직전에 다시 읽어 블록이 바뀌었으면 쓰지 않음',
-          '모든 Scene·복사·자리 바꾸기·고르기는 키를 한 번에 하나씩 보내고, 실패하거나 Rig가 바뀌면 멈춤', '시험 기능 셋 (블록 옮기기·사이에 넣기·같은 블록 하나 더)은 페이지마다 처음 한 번 묻고, 체인 쓰기는 한 칸씩',
-          '리모컨을 닫으면 이미 나간 요청까지만 가고 멈춤']) +
-        remCard('하지 않는 것', 'ul', ['지우기 · 이름 바꾸기 · 스위치 모드 · 블록 프리셋 · 기기 설정', '요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음)']) +
-        remCard('한계', 'ul', ['기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음 → 고치는 동안 기기·공식 편집기에서 Rig 바꾸지 않기',
-          'PIN 인증(Authorize with PIN)이 켜진 기기는 읽지 못함 (리모컨은 PIN 미지원) · PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만', '곡선을 모르는 값은 기기 단위 대신 위치(%)만',
-          '기기에서 직접 바꾼 값은 <b>다시 읽기</b>, 리모컨을 다시 열기, 화면으로 돌아오기 때 다시 읽음', '8초 동안 답이 없으면 연결 안 됨으로 알림']);
+      function col(t, ic, l) { return '<div><h3>' + SIGN.svg(ic) + t + '</h3><ul>' + l.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>'; }
+      function rg(n, st) { return '<li class="' + st + '">' + SIGN.svg(KD.s[st === 'w' ? 'sel' : 'lock']) + '<b>' + n + '</b><span>' + (st === 'w' ? '쓰기' : '읽기만') + '</span></li>'; }
+      return '<section class="card gd"><h3>곡 Rig 보호</h3><ul class="gdr">' + rg('LEMON', 'r') + rg('YOU', 'r') + rg('TST-YOU', 'w') + '</ul>' +
+          gdCaps([['lock', 'TST-만 쓰기', '값·블록·Scene·저장은 이름이 <b>TST-</b>로 시작하는 Rig에서만'], ['rd', '쓰기 직전에 읽기', '쓰기 직전마다 지금 Rig를 다시 읽음 (슬라이더를 미는 동안만 2초마다)'],
+            ['warn', '다르면 멈춤', '기기에서 Rig를 바꿨거나 읽기에 실패하면 쓰지 않고, 기기를 다시 읽기 전까지 멈춤'], ['plus', '새 Rig 이름', 'TST-로 시작하고 기기에 없는 이름만 (이미 있는 이름이면 막음) · 저장은 지금 열린 TST Rig에만 덮어씀'],
+            ['M7 7h11l-3-3M17 17H6l3 3', 'Scene 복사', 'Scene 복사·자리 바꾸기는 묻는 사이 기기에서 이름이나 켬·끔이 바뀌었으면 보내지 않음']]) + '</section>' +
+        '<section class="card gd"><div class="gd2">' + col('기기에 쓰는 것', SIGN.def.own[4], ['블록 값', '블록 넣기·빼기', 'Scene 켬/끔·앰프 A/B', 'Scene 부르기', '복사', '저장 · 새 이름으로 저장']) +
+          col('하지 않는 것', SIGN.def.none[4], ['지우기', '이름 바꾸기', '스위치 모드', '블록 프리셋', '기기 설정', '바깥으로 나가는 요청']) + '</div>' +
+          gdCaps([['warn', '먼저 묻는 것', '복사와 저장은 먼저 물음'], ['play', '곡 Rig에서도', 'Scene 부르기와 Rig 불러오기는 곡 Rig에서도 (저장된 Rig 파일은 바꾸지 않음, 저장 안 한 변경이 있으면 먼저 물음)'], ['rd', 'Scene 칸', 'Scene 칸은 쓰기 직전에 다시 읽어 블록이 바뀌었으면 쓰지 않음'],
+            ['rig', '한 번에 하나씩', '모든 Scene·복사·자리 바꾸기·고르기는 키를 한 번에 하나씩 보내고, 실패하거나 Rig가 바뀌면 멈춤'], ['todo', '시험 기능', '블록 옮기기·사이에 넣기·같은 블록 하나 더는 처음 한 번 묻고, 체인 쓰기는 한 칸씩'], ['off', '리모컨 닫기', '리모컨을 닫으면 이미 나간 요청까지만 가고 멈춤'],
+            ['link', '바깥 요청 없음', '요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음)']]) + '</section>' +
+        '<section class="card gd"><h3>한계</h3>' + gdCaps([['warn', '고치는 동안 Rig 그대로', '기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음 → 고치는 동안 기기·공식 편집기에서 Rig 바꾸지 않기'],
+            ['lock', 'PIN 미지원', 'PIN 인증(Authorize with PIN)이 켜진 기기는 읽지 못함 (리모컨은 PIN 미지원) · PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만'], ['eq', '%만 보이는 값', '곡선을 모르는 값은 기기 단위 대신 위치(%)만'],
+            ['rd', '다시 읽는 때', '기기에서 직접 바꾼 값은 <b>다시 읽기</b>, 리모컨을 다시 열기, 화면으로 돌아오기 때 다시 읽음'], ['none', '8초 답 없음', '8초 동안 답이 없으면 연결 안 됨으로 알림']]) + '</section>';
     }
   };
   V.remote = function (p) {
@@ -9345,14 +9537,12 @@
     if (sec) return '<p><a href="#remote">‹ 리모컨 안내</a></p><h2>' + esc(sec[1]) + '</h2>' + REMBODY[k](R) +
       (k === 'swap' || k === 'dup' ? remoteHead() + remoteRow() : '');
     // the hub sits under the manual's 기기 tab (#diag); the device link is the row of home and #tone, on every browser
+    function li(h, ic, t, more) { return '<li><a href="' + h + '"' + (more ? ' aria-label="' + esc(t + ' · ' + more) + '"' : '') + '><span class="gly">' + SIGN.svg(gic(ic)) + '</span><span class="grow"><span class="rn">' + esc(t) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>'; }
     return '<p><a href="#diag">‹ 기기</a></p><h2>리모컨 안내 <span class="mut small">아이폰 · Wi-Fi</span></h2>' +
       remoteHead() + remoteRow(false, true) +
-      '<h3 class="sech">사용법 읽기</h3><ul class="setlist">' + REMSEC.map(function (x) {
-        return '<li><a href="' + H('remote', x[0]) + '"><span class="grow"><span class="rn">' + esc(x[1]) + '</span><span class="who">' + esc(x[2]) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
-      }).join('') + '</ul>' +
-      '<p class="small">' + linkify('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2, 첫 확인 H-16)') + '</p>' +
-      '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
-      '<div class="row" style="margin-top:12px"><a class="btn" href="' + H('diag', 'item', 'H-16') + '">H-16 첫 확인</a><a class="btn" href="' + H('diag', 'item', 'H-41') + '">H-41 Scene 확인</a></div>';
+      SIGN.note('기기 주소(headrushflexprime.local)에서 뜨는 리모컨 · 지금 Rig의 블록 켜기/끄기, 값 조정, 빈 칸에 블록 넣기·빼기, Scene별 켬·끔·앰프 A/B · 곡 Rig는 읽기만, 바꾸기는 TST 복사본에서 (22 문서 3.2)') +
+      '<h3 class="sech">사용법 읽기</h3><ul class="setlist">' + REMSEC.map(function (x) { return li(H('remote', x[0]), x[3], x[1], x[2]); }).join('') + '</ul>' +
+      '<h3 class="sech">기기에서 확인' + ' ' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</h3><ul class="setlist">' + li(H('diag', 'item', 'H-16'), 'sel', '첫 확인', 'H-16') + li(H('diag', 'item', 'H-41'), 'M4 5h16v14H4zM9.3 5v14M14.7 5v14', 'Scene 확인', 'H-41') + '</ul>';
   };
 
   // ------------------------------------------------------------ chrome: header title, accessory, scroll
