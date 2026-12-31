@@ -182,7 +182,7 @@ details.trow>summary{gap:12px;padding:8px 0;align-items:flex-start;line-height:1
 .gau>i{position:relative;flex:none;width:72px;height:4px;border-radius:2px;background:linear-gradient(var(--mut),var(--mut)) var(--panel3) no-repeat;background-size:0 100%}
 .gau>i::before{content:"";position:absolute;top:0;bottom:0;left:var(--a);width:var(--b);border-radius:2px;background:var(--mut2)}
 .gau>i::after{content:"";position:absolute;top:-4px;left:var(--p);width:4px;height:12px;margin-left:-2px;border-radius:2px;background:var(--ink)}
-.stp{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line2);font-size:var(--t2);font-weight:600;color:var(--mut)}.stp.done{background:var(--ink);box-shadow:none;color:var(--ground)}.stp .gl{width:16px;height:16px;stroke-width:2.4}
+.stno{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line2);font-size:var(--t2);font-weight:600;color:var(--mut)}.stno.done{background:var(--ink);box-shadow:none;color:var(--ground)}.stno .gl{width:16px;height:16px;stroke-width:2.4}
 /* the sheet behind '?' */
 .sgn-s h4{margin:20px 0 8px;font-size:var(--t2);font-weight:600;color:var(--mut)}
 .sgn-l,.sgn-n{list-style:none;margin:0;padding:0}.sgn-l li{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 0}.sgn-l li+li{border-top:1px solid var(--line)}
@@ -237,12 +237,13 @@ p .badge{margin:0 2px}
 /* the head of a part: small and quiet, the names under it are what is read */
 .sech,main>h3.sech{display:flex;align-items:center;gap:8px;font-size:var(--t2);font-weight:600;color:var(--mut);letter-spacing:0;line-height:1.4;margin:28px 0 6px}
 .hc:first-child>.ho:first-child .sech:first-of-type,.hero.top>.sech{margin-top:8px}
+@media(max-height:600px){.scb .d{display:none}.scb>*{min-height:0}.hero .chn{margin:4px 0 12px}}
 /* the tasks that are no tab's name: a sign, the name, what it is about in signs */
 .goals a{display:flex;align-items:center;gap:12px;min-height:52px;color:var(--ink)}.goals a+a{border-top:1px solid var(--line)}
 .goals .gt{flex:1;min-width:0}.goals .gt b{font-weight:600}.goals .ends{display:flex;gap:8px}
 /* the drawing of the unit as the door of 가상 기기 */
 .devdoor{display:block;color:var(--ink)}.devdoor .cap{display:flex;align-items:center;gap:8px;min-height:44px}.devdoor .cap b{font-size:var(--t4)}.devdoor .chev{margin-left:auto}
-.setlist .n,.list .n{flex:none;color:var(--mut2);font-size:var(--t2)}.setlist .who .sgn{margin-right:5px}.setlist .who .gl{width:15px;height:15px}
+.setlist .n,.list .n{flex:none;color:var(--mut2);font-size:var(--t2)}.rempart .who{display:flex;align-items:center;gap:5px;font-size:var(--t2);color:var(--mut)}.rempart .who .gl{width:15px;height:15px}
 /* a fold that is a row of the ground */
 .fold{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.fold+.fold{border-top:0}.fold>summary{min-height:56px;padding:6px 0;list-style:none}.fold>summary::-webkit-details-marker{display:none}
 .fold>summary b{font-weight:600}.fold>summary .small{display:block;margin-top:1px;color:var(--mut2)}.fold>summary .grow{min-width:0}.fold[open]{padding-bottom:16px}
@@ -1059,7 +1060,8 @@ details.snd>summary::after{margin-left:4px}
    (and Safari로 열기 on iPhone/iPad) on one line at 320, 375 and 390 px */
 .remgo{margin:0 0 4px}
 .remgo .row .btn{flex:1 1 auto;min-width:0;min-height:48px;padding:6px 10px}.remgo .btn .gl{width:20px;height:20px}.remgo .pri .n{stroke:var(--sel)}.remgo .btn:not(.pri) .n{stroke:var(--panel3)}
-.remgo .remhelp{margin:6px 0 0}.remgo .remhelp>summary{font-size:var(--t3);font-weight:700;color:var(--ink2)}.remgo .remhelp .snd-ol{margin:0 0 8px}
+.remx{display:flex;align-items:center;gap:12px;margin:8px 0 0}.remx p{flex:1;min-width:0;margin:0}.remx .btn{flex:none;padding:6px 12px}
+.remgo .remhelp{margin:4px 0 0}.remgo .remhelp>summary{font-size:var(--t3);font-weight:700;color:var(--ink2)}.remgo .remhelp .snd-ol{margin:0 0 8px}
 .remgo .remmsg{margin:8px 0 0}.remgo .remmsg:empty{display:none}
 .remgo .remaddr{display:block;width:100%;min-height:44px;margin:8px 0 0;padding:9px 13px;border:0;border-radius:var(--r);background:var(--panel2)}
 .remgo .remaddr[hidden]{display:none}.card+.remdemo{margin-top:16px}
