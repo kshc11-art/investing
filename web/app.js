@@ -1105,8 +1105,8 @@
     var rows = set.map(function (x, i) {
       var r = RIG[x.rig];
       inSet[r.id] = 1;
-      return '<li><a href="' + H('rig', r.id) + '"><span class="no">' + (i + 1) + '</span><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist) +
-        (x.alt && RIG[x.alt] ? ' · 또는 ' + esc(x.alt) : '') + (/^표준/.test(x.tuning || r.tuning) ? '' : ' <span class="tuning">' + esc(brief(r.tuning)) + '</span>') + '</span></span></a>' + tabGo(r) +
+      return '<li><a href="' + H('rig', r.id) + '"><span class="no">' + (i + 1) + '</span><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who"><span class="by">' + esc(r.artist) +
+        (x.alt && RIG[x.alt] ? ' · <span class="nowrap">또는 ' + esc(x.alt) + '</span>' : '') + '</span>' + (/^표준/.test(x.tuning || r.tuning) ? '' : ' <span class="tuning">' + esc(brief(r.tuning)) + '</span>') + '</span></span></a>' + tabGo(r) +
         '<a class="play" href="' + H('play', r.id) + '" aria-label="' + esc(r.title + ' 연주 화면') + '">' + ICON.play + '</a></li>';
     }).join('');
     var more = D.rigs.filter(function (r) { return r.kind === 'song' && !inSet[r.id]; });
