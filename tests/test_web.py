@@ -25107,14 +25107,14 @@ def w50_words(browser, kw):
     # v0.33.0: H-43 is three short steps, its first one names the version
     up = [item[i]["steps"][0] for i in ("H-44", "H-45")]
     # v0.32.0: H-45 needs the version that has 기기 따라가기
-    ok([x.replace(v, "") for x, v in zip(up, ("v0.31.0", "v0.32.0"))] == ["Userscripts → 업데이트 확인 · 통과: 리모컨 기기 탭 버전이  이상"] * 2 and "리모컨 v0.33.0 이상" in item["H-43"]["steps"][0], "W50 words d) H-44 and H-45 start with the update, H-43 names the version (%r)" % up)
-    # v0.33.0: the old word of the switch goes: H-43 needs a remote that has the new one
-    ok(any("시험 기능 켜기" in x for x in item["H-43"]["steps"]) and not any(KEEP in x for x in item["H-43"]["steps"]), "W50 words d) H-43 names the switch as the remote does")
+    ok([x.replace(v, "") for x, v in zip(up, ("v0.31.0", "v0.32.0"))] == ["Userscripts → 업데이트 확인 · 통과: 리모컨 기기 탭 버전이  이상"] * 2 and "리모컨 v0.34.0 이상" in item["H-43"]["steps"][0], "W50 words d) H-44 and H-45 start with the update, H-43 names the version (%r)" % up)
+    # v0.34.0: H-43 starts with a drag by the handle and the question before it, no switch any more
+    ok("손잡이를 끌어 한 칸 아래로" in item["H-43"]["steps"][0] and "물으면 옮기기" in item["H-43"]["steps"][0] and not any(KEEP in x or "시험 기능 켜기" in x for x in item["H-43"]["steps"]), "W50 words d) H-43 starts with a block dragged by its handle")
     # what a step quotes, letter for letter on the remote: a label of the steps that the remote does not draw is a mistake
     every = " ".join(x for i in H for x in item[i]["steps"])
-    NAMES = ["시험 기능", "복사본 만들기", "새 이름으로 저장", "API 확인", "↓ 뒤 칸", "Scene 표", "Rig 불러오기", "다시 읽기", "저장", "리모컨 버전", "켬·끔 복사"]
-    # v0.33.0: H-43 is three steps now: no step quotes these three any more
-    miss = [w for w in NAMES if w not in every or w not in remote] + [w for w in ("블록 넣기", "Scene 배정", "여기에 넣기") if w not in remote]
+    NAMES = ["옮기기", "복사본 만들기", "새 이름으로 저장", "API 확인", "Rig 불러오기", "다시 읽기", "저장", "리모컨 버전", "켬·끔 복사"]
+    # v0.33.0: H-43 is three steps now: no step quotes these three any more; v0.34.0 nor the switch and ↓ 뒤 칸, and there is no Scene 표
+    miss = [w for w in NAMES if w not in every or w not in remote] + [w for w in ("블록 넣기", "Scene 배정", "여기에 넣기", "시험 기능", "↓ 뒤 칸") if w not in remote] + ["Scene 표"] * ("Scene 표" in every)
     ok(not miss, "W50 words d) every name a step quotes is on the remote (missing %r)" % [(w, w in every, w in remote) for w in miss])
 
     # ---------------------------------------------------------------- e) 찾기 with the old words
@@ -26240,15 +26240,15 @@ def w47_remote(browser, kw):
     # v0.29.0 (copy review): 매일 쓰기 and 안전 are one card per place or subject, one fact a line (the steps had up to 350
     # characters): the cards, and the facts that must stay
     CARDS = {
-        "daily": (["열기", "아래 탭: 연주 · 편집 · Rig · 기기", "편집 탭: 체인", "편집 탭: Scene 표", "블록 화면", "Scene 창", "Scene 음량", "복사본과 저장", "시험 기능", "알아 둘 것"],
+        "daily": (["열기", "아래 탭: 연주 · 편집 · Rig · 기기", "편집 탭: 체인", "편집 탭: Scene 칸", "고르기: 여러 블록 · 여러 Scene", "끌어 놓기: 블록 순서", "종류로 고르기: 블록 · 모델", "블록 화면", "Scene 창", "Scene 음량", "복사본과 저장", "시험 기능", "알아 둘 것"],
                   ["VPN", "http://headrushflexprime.local/api/v1", "공식 편집기", "즐겨찾기", "홈 화면에 추가", "웹 앱으로 열기", "URL 열기", "가로", "새 이름으로 저장", "API 확인", "IN → OUT", "켜짐/꺼짐", "+12", "확인할 것",
-                   "앰프 A/B", "누르는 범위", "모든 Scene", "노브", "0.15초", "숫자 입력", "PreGain", "기기에서 A3 부르기", "불러올 프리셋", "Graphic EQ Gain", "합주에서 확인", "하나 더", "복사본 만들기", "TST-곡이름", "20자까지", "Rig 전체",
+                   "앰프 A/B", "● 켬 ○ 끔 – 그대로", "모든 Scene", "고른 Scene에서만 켬", "1.5초 뒤 옮김", "8초 동안 되돌리기", "두 번 있는 종류", "종류 12개", "제조사별", "한 쪽에 6개", "0.15초", "숫자 입력", "PreGain", "기기에서 A3 부르기", "불러올 프리셋", "Graphic EQ Gain", "합주에서 확인", "하나 더", "복사본 만들기", "TST-곡이름", "20자까지", "Rig 전체",
                    "TST-이름-2", "기기에서 이름 바꾸기", "기기에서 확인 전", "↑ 앞 칸 / ↓ 뒤 칸", "+ 여기에 넣기", "3개까지", "iOS 18.2", "192.168", "Hardware Assign"]),
         "safety": (["곡 Rig 보호", "기기에 쓰는 것", "하지 않는 것", "한계"],
                    ["TST-", "2초마다", "읽기에 실패하면", "이미 있는 이름", "묻는 사이", "Scene 켬/끔", "먼저 물음", "한 번에 하나씩", "체인 쓰기는 한 칸씩", "이미 나간 요청까지만", "지우기 · 이름 바꾸기 · 스위치 모드 · 블록 프리셋 · 기기 설정",
                     "바깥으로 나가는 요청 없음", "한 번에 하는 요청이 없음", "PIN", "위치(%)만", "8초"]),
         "swap": (["순서"], ["리모컨 편집 탭", "복사본 만들기", "켬·끔 복사", "자리 바꾸기", "두 Scene 이름 확인", "보내지 않고 멈춤", "앰프 A/B", "저장"]),
-        "dup": (["순서"], ["리모컨 편집 탭", "시험 기능", "기기에서 확인 전", "뒤 칸이 비어 있을 때만", "확인할 것", "Scene마다 하나만"]),
+        "dup": (["순서"], ["리모컨 편집 탭", "시험 기능", "기기에서 확인 전", "처음 한 번은 물음", "뒤 칸이 비어 있을 때만", "확인할 것", "Scene마다 하나만"]),
     }
     # iPhone/iPad only, after 연결 안 됨 on #remote--help ('아래 연결 안 됨 순서로' became '위 연결 안 됨 순서로')
     APPCARD = [("그 창 오른쪽 아래 나침반", "림 → 리모컨이 뜸", 40), ("아래 Safari로 열기:", " 안 열리면 3번)", 66), ("아래 주소 복사 → Saf", " 주소창에 붙여넣기", 27),
@@ -26710,7 +26710,8 @@ def w48_guide(browser, kw):
 
 def w50_guide(browser, kw):
     """v0.31.0: every button the guide of the remote (#remote--daily, --swap, --dup) names in bold is on the remote, in one of
-    the states its cards describe; the 연주 line says what the tab shows while 시험 기능 is off."""
+    the states its cards describe; the 연주 line says what the tab shows while 시험 기능 is off. v0.34.0: 고르기 with its tray, an
+    order by 위로 · 아래로 with 취소, 옮기기 and 되돌리기, a kind of 블록 넣기, the question before 하나 더 are looked at too."""
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     c = browser.new_context(**kw)
     p = c.new_page()
@@ -26751,13 +26752,34 @@ def w50_guide(browser, kw):
         look()
         rclose(g)
     rtab(g, "edit", "chain")
-    g.locator("#frr [data-a='mvsw']").click()
-    g.wait_for_timeout(150)
+    g.locator("#frr .bar [data-a='sel']").click()
+    g.locator("#frr .tk[data-v='3']").click()
     look()
-    g.locator("#frr [data-a='put']").first.click()
+    g.locator("#frr [data-a='seldone']").click()
+    rslot(g, 12)
+    g.wait_for_selector("#frr-pn [data-add]")
+    g.locator("#frr-pn .kg [data-v='eq']").click()
+    look()
+    rclose(g)
+    g.locator("#frr-cv [data-a='grip'][data-v='6']").click()
+    g.wait_for_timeout(200)
+    look()
+    g.locator("#frr [data-a='ordstep']", has_text="아래로").first.click()
+    g.wait_for_selector("#frr [data-a='ordgo']")
+    look()
+    g.locator("#frr [data-a='ordgo']").click()
+    g.wait_for_selector("#frr-pn [data-a='gatego']")
+    look()
+    g.locator("#frr-pn [data-a='gatego']").click()
+    g.wait_for_selector("#frr [data-a='ordundo']", timeout=20000)
+    look()
+    g.locator("#frr [data-a='ordundo']").click()
+    rem_until(g, lambda: "되돌림" in g.locator("#frr-last").inner_text())
+    # the question above holds for the page: 사이에 넣기 goes to the places at once
+    g.locator("#frr [data-a='gapon']").click()
     g.wait_for_timeout(250)
     look()
-    g.locator("#frr [data-a='put']").first.click()
+    g.locator("#frr [data-a='gapon']").click()
     rslot(g, 11)
     g.wait_for_timeout(500)
     g.locator("#frr-pn [data-a='rm']").click()
