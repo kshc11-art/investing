@@ -1132,7 +1132,9 @@
   function rowHtml(k, m, v) {
     var t = kind(m), w = canDo('edit') ? '' : ' disabled', e = esc(k), h = '<div class="row kc" data-k="' + e + '"><div class="rl"><b>' + e + '</b>' + (GL[k] ? '<span class="gl">' + esc(GL[k]) + '</span>' : '') + '</div>', i, x;
     if (t === 'enum') {
-      h += '<select' + w + ' aria-label="' + e + '">';
+      // [MC] an amp, a cab or a mic: the cell shows the model and opens the chooser, the select stays for screen readers
+      i = VIEW.model ? VIEW.model(k, m, v) : '';
+      h += i + '<select' + (i ? ' class="vh" tabindex="-1"' : '') + w + ' aria-label="' + e + '">';
       x = xo(m).strings;
       for (i = 0; i < x.length; i++) h += '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + esc(x[i]) + '</option>';
       return h + '</select></div>';
@@ -1157,6 +1159,7 @@
     function rows(l) { for (var i = 0, x = ''; i < l.length; i++) x += rowHtml(l[i], meta[l[i]], v[l[i]]); return x; }
     // v0.30.0 at: when these values were read (drawn again without a read they keep it), for preRead
     S.cur = { s: s, meta: meta, v: v, at: S.cur && S.cur.v === v ? S.cur.at : Date.now() };
+    if (VIEW.modelKeep && VIEW.modelKeep(s)) return;
     for (k in meta) {
       if (!meta.hasOwnProperty(k) || HIDE[k] || k === 'Type' || !meta[k] || typeof meta[k] !== 'object' || meta[k].type === 'object' || meta[k].type === 'array') continue;
       (COMMON.test(k) ? com : own).push(k);
@@ -1191,16 +1194,12 @@
     for (i = 0; i < em.length; i++) h += '<button type="button" data-a="pick" data-v="' + em[i] + '" aria-pressed="' + (em[i] === n) + '" aria-label="' + em[i] + '번 칸">+' + em[i] + '</button>';
     h += '</div></div>';
     if (!n) { el.pn.innerHTML = h + '<p class="hint">넣을 칸을 고르면 블록 목록이 나옴</p>'; return; }
-    h += '<div class="sec"><h3>블록 <span>' + l.length + '</span></h3><input type="search" id="frr-q" placeholder="블록 이름 찾기" aria-label="블록 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="al">';
-    for (i = 0; i < l.length; i++) h += '<button type="button" data-add="' + l[i] + '" data-can="edit"' + (S.busy ? ' disabled' : '') + '>' + esc(S.types[l[i]]) + '</button>';
-    el.pn.innerHTML = h + '</div></div>';
-    if (q) { el.pn.querySelector('#frr-q').value = q; filterAdd(q); }
+    if (!qe) KL.cur = '';
+    el.pn.innerHTML = h + klHtml(l, 'frr-q', function (i) { return 'data-add="' + i + '"'; });
+    el.pn.querySelector('#frr-q').value = q;
+    filterAdd(q);
   }
-  function filterAdd(q) {
-    var b = el.pn.querySelectorAll('[data-add]'), i;
-    q = q.toLowerCase().replace(/^\s+|\s+$/g, '');
-    for (i = 0; i < b.length; i++) b[i].hidden = !!q && b[i].textContent.toLowerCase().indexOf(q) < 0;
-  }
+  function filterAdd(q) { klShow(q); }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function emptyIndex() {
     for (var i = 0; S.types && i < S.types.length; i++) if (isEmpty(S.types[i])) return i;
@@ -1374,6 +1373,7 @@
     if (d && d.style && d.style.getPropertyValue('--c')) d.className = 'nb kd' + (v > +d.style.getPropertyValue('--c') ? ' pos' : '');
     if (b) { b.textContent = fmt(m, v); b.className = 'tg' + (v ? ' on' : ''); b.setAttribute('aria-pressed', !!v); }
     if (row.querySelector('select') && typeof v === 'number') row.querySelector('select').value = String(v);
+    if (VIEW.modelShown) VIEW.modelShown(row, k, v);
   }
 
   // ------------------------------------------------------------ sending values (one request per key in flight, the newest wins)
@@ -6435,13 +6435,12 @@
     return true;
   }
   function gpFilter() {
-    var b = el.pn ? el.pn.querySelectorAll('[data-a="gapadd"]') : [], q = String(IN.q || '').toLowerCase().replace(/^\s+|\s+$/g, ''), i;
-    for (i = 0; i < b.length; i++) b[i].hidden = !!q && b[i].textContent.toLowerCase().indexOf(q) < 0;
+    klShow(IN.q);
   }
   // the sheet: the gap's words, the plan line (or the reason), 뒤로 밀기 | 앞으로 당기기 when both sides can go,
   // 자리만 비우기, the search and the block list (the list while it can go or the Routing is being read)
   function gpDraw() {
-    var k = IN.k, at, g, p, go, d = S.busy ? ' disabled' : '', top, list = '', l, i, q;
+    var k = IN.k, at, g, p, go, d = S.busy ? ' disabled' : '', top, list = '', q;
     if (S.sheet !== 'gap' || !el.pn) return;
     at = gpAt(k);
     g = at ? gpPick(k) : null;
@@ -6453,14 +6452,12 @@
       (go ? '<button type="button" class="wide" data-a="gapgo" data-can="edit"' + d + '>자리만 비우기</button>' +
         '<p class="hint">블록을 고르면 자리를 만든 뒤 넣음 · 새 블록은 기본값, Scene 배정은 블록 화면에서 정함</p>' : '');
     if (go) {
-      l = addable();
-      list = '<div class="sec"><h3>블록</h3><input type="search" id="frr-gq" placeholder="블록 이름 찾기" aria-label="블록 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="al">';
-      for (i = 0; i < l.length; i++) list += '<button type="button" data-a="gapadd" data-v="' + l[i] + '" data-can="edit"' + d + '>' + esc(S.types[l[i]]) + '</button>';
-      list += '</div></div>';
+      list = klHtml(addable(), 'frr-gq', function (i) { return 'data-a="gapadd" data-v="' + i + '"'; });
     }
     if (!el.pn.querySelector('#frr-gh')) {
       el.pn.innerHTML = '<div class="bh"><h2 id="frr-gh"></h2>' + shutBtn() + '</div><div id="frr-gtop"></div><div id="frr-glist"></div>';
       IN.h = {};
+      KL.cur = '';
     }
     gpPut('h', el.pn.querySelector('#frr-gh'), '<small>사이에 넣기</small>' + esc(at ? at.w : k + '번 자리'));
     gpPut('top', el.pn.querySelector('#frr-gtop'), top);
@@ -6641,10 +6638,271 @@
   };
   // ---- [T9] end
 
-  // ---- [MC] 모델 고르기 (P1 only)
-  // the amps, cabs and mics by maker, written by tools/build.py (remote_models) from the official model list: list ->
-  // rows [name on the unit, maker, original]. The unit's own list stays the truth, this only sorts and names it
+  // ---- [KL] 종류별 블록 목록 (P1 only): the list of 블록 넣기 (drawAdd) and of 사이에 넣기 (gpDraw); ACT.kind
+  // (plan v0.33.0 4.2) the kinds with their sign and count, then a section a kind, its sub-heads inside. Every block of the
+  // list stands there once with the number it has in the unit's list, all of them in every state: a kind or a search only
+  // hides. The table (KD) sorts, the unit's list decides: a name the table lacks goes last in its kind (그 밖 where the kind
+  // has sub-heads), in the unit's order. KL.cur: the kind chosen, '' for 전체 (a sheet opened anew starts there)
+  var KL = { cur: '', at: null };
+  // the places of the table: name key -> [kind, sub-head, place]
+  function klAt() {
+    var o = {}, id, p, i, j, t, l;
+    if (KL.at) return KL.at;
+    for (id in KD.b) {
+      if (!KD.b.hasOwnProperty(id)) continue;
+      p = KD.b[id].split(';');
+      for (i = 0; i < p.length; i++) {
+        t = p[i].indexOf(':') < 0 ? ['', p[i]] : p[i].split(':');
+        l = t[1].split('|');
+        for (j = 0; j < l.length; j++) o['$' + kdKey(l[j])] = [id, t[0], i * 1000 + j];
+      }
+    }
+    return (KL.at = o);
+  }
+  // the list l (numbers of the unit's list) by kind: [{ id, name, n, subs: [{ name, l }] }], empty kinds left out
+  function klSort(l) {
+    var at = klAt(), out = [], by = {}, k = KD.k.concat(['etc|그 밖']), i, j, x, g, w, seen;
+    for (i = 0; i < k.length; i++) { x = k[i].split('|'); out.push(by[x[0]] = { id: x[0], name: x[1], n: 0, l: [], subs: [] }); }
+    for (i = 0; i < l.length; i++) {
+      x = kindOf(S.types[l[i]]);
+      g = by[x] || by.etc;
+      w = at['$' + kdKey(S.types[l[i]])];
+      g.l.push(w && w[0] === g.id ? { i: l[i], s: w[1], p: w[2] } : { i: l[i], s: null, p: 1e6 + l[i] });
+      g.n++;
+    }
+    for (i = 0; i < out.length; i++) {
+      g = out[i];
+      g.l.sort(function (a, b) { return a.p - b.p; });
+      for (j = 0, seen = null, w = /:/.test(KD.b[g.id] || ''); j < g.l.length; j++) {
+        x = !w ? '' : g.l[j].s === null ? '그 밖' : g.l[j].s;
+        if (!seen || seen.name !== x) g.subs.push(seen = { name: x, l: [] });
+        seen.l.push(g.l[j].i);
+      }
+    }
+    return out.filter(function (o) { return o.n; });
+  }
+  // the search (its input is #<id>), the kinds and the sections; hook(i): the attributes a block's button carries
+  function klHtml(l, id, hook) {
+    var g = klSort(l), here = {}, h, a = '', i, j, m, t, d = S.busy ? ' disabled' : '';
+    for (i = S.slots.length; i--;) if (!S.slots[i].empty && !S.slots[i].unknown) here['$' + S.slots[i].type] = S.slots[i].n;
+    h = '<div class="sec"><h3>블록 <span>' + l.length + '</span></h3><input type="search" id="' + id + '" placeholder="블록 이름 찾기" aria-label="블록 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+      '<div class="kg" role="group" aria-label="종류"><button type="button" data-a="kind" data-v="" aria-pressed="true">전체</button>';
+    for (i = 0; i < g.length; i++) {
+      h += '<button type="button" data-a="kind" data-v="' + g[i].id + '" aria-pressed="false" aria-label="' + g[i].name + ' ' + g[i].n + '개">' + plate(g[i].id, ' sm', 18) + '<b>' + g[i].name + '</b><small>' + g[i].n + '</small></button>';
+      a += '<h4 class="kh" data-kind="' + g[i].id + '">' + plate(g[i].id, ' sm', 18) + g[i].name + '<span>' + g[i].n + '</span></h4>';
+      for (j = 0; j < g[i].subs.length; j++) {
+        t = g[i].subs[j];
+        if (t.name) a += '<p class="ks" data-kind="' + g[i].id + '">' + t.name + '<span>' + t.l.length + '</span></p>';
+        for (m = 0; m < t.l.length; m++) {
+          a += '<button type="button" ' + hook(t.l[m]) + ' data-kind="' + g[i].id + '" data-can="edit"' + (here['$' + S.types[t.l[m]]] ? ' data-in="' + here['$' + S.types[t.l[m]]] + '"' : '') + d + '>' + esc(S.types[t.l[m]]) + '</button>';
+        }
+      }
+    }
+    return h + '</div><div class="al">' + a + '</div></div>';
+  }
+  // what shows: the names with q in them, of every kind; without q the kind chosen or all. A head with no name under it hides
+  function klShow(q) {
+    var box = el.pn && el.pn.querySelector('.al'), g = el.pn && el.pn.querySelector('.kg'), l, i, x, k, cur, a = false, b = false;
+    if (!box || !g) return;
+    q = String(q || '').toLowerCase().replace(/^\s+|\s+$/g, '');
+    if (q) KL.cur = '';
+    l = g.children;
+    for (i = 0; i < l.length; i++) if (l[i].getAttribute('data-v') === KL.cur) cur = l[i];
+    if (!cur) { KL.cur = ''; cur = l[0]; }
+    for (i = 0; i < l.length; i++) l[i].setAttribute('aria-pressed', String(l[i] === cur));
+    g.className = 'kg' + (KL.cur ? ' on' : '');
+    l = box.children;
+    for (i = l.length; i--;) {
+      x = l[i];
+      k = x.tagName;
+      if (k === 'BUTTON') { x.hidden = q ? x.textContent.toLowerCase().indexOf(q) < 0 : !!KL.cur && x.getAttribute('data-kind') !== KL.cur; if (!x.hidden) a = b = true; }
+      else if (k === 'P') { x.hidden = !b; b = false; }
+      else { x.hidden = !a; a = b = false; }
+    }
+  }
+  // a kind chosen (전체: all of them); it sends nothing. What was typed goes; the rail shows the kind
+  ACT.kind = function (t) {
+    var g = t.parentNode, q = el.pn.querySelector('#frr-q,#frr-gq'), x;
+    KL.cur = t.getAttribute('data-v');
+    if (q) q.value = '';
+    IN.q = '';
+    klShow('');
+    if (!KL.cur) return;
+    x = t.offsetLeft - g.offsetLeft;
+    if (x < g.scrollLeft || x + t.offsetWidth > g.scrollLeft + g.clientWidth) g.scrollLeft = x < g.scrollLeft ? x - 24 : x + t.offsetWidth + 24 - g.clientWidth;
+  };
+  // ---- [KL] end
+
+  // ---- [MC] 모델 고르기 (P1 only): VIEW.model VIEW.modelShown mdOpen; ACT.mdopen mdshut mdgo md
+  // (plan v0.33.0 4.3) the amps, cabs and mics of the unit by maker, in place of the select's one long list. MD is written
+  // by tools/build.py (remote_models) from the official model list: list -> rows [name on the unit, maker, original]; it
+  // sorts and names, the unit's own list (the strings read for this block) stays the truth. A press is the select's change
+  // (enumSet): the same reads and the one PUT {key: number}. The select stays in its cell, not shown (class vh)
   var MD = {"amp":[["59 Deluxe Gain Mod","Fender","Fender Tweed Deluxe (Gain Mod)"],["59 Tweed Deluxe","Fender","Fender Tweed Deluxe"],["59 Tweed Prince","Fender","Fender ’59 Princeton"],["59 Tweed Bass","Fender","Fender ’59 Bassman"],["64 Black Lux Vib","Fender","Fender Deluxe Reverb (Vibrato)"],["64 Black Lux Norm","Fender","Fender Deluxe Reverb (Normal)"],["64 Black Vib","Fender","Fender Vibroverb"],["65 Black SR","Fender","Fender Super Reverb \"Blackface\""],["65 Black Mini","Fender","Fender Champ 6w"],["65 Black Prince","Fender","Fender Princeton"],["65 Black Prince Rev","Fender","Fender Princeton Reverb"],["65 J45","Marshall","Marshall JTM45"],["66 AC Hi Boost","Vox","Vox AC30 Top Boost"],["66 AC Hi Boost Mod","Vox","Vox AC30 Top Boost (Mod)"],["66 Flip Bass","Ampeg","Ampeg Portaflex B15-N"],["67 Black Duo","Fender","Fender Twin Reverb \"Blackface\""],["67 Black Shimmer","Fender","Fender Dual Showman"],["67 Plexiglas Vari","Marshall","Marshall Super Lead Plexi (Variac Mod)"],["68 Plexi EL84 Mod","Marshall","Marshall Super Lead Plexi (EL34 tubes mod)"],["68 Plexiglas 50W","Marshall","Marshall Super Lead Plexi 50W"],["69 Plexiglas 100W","Marshall","Marshall Super Lead Plexi 100W"],["69 Blue Line Bass","Ampeg","Ampeg SVT 300w"],["69 Blue Line Scoop","Ampeg","Ampeg SVT 300w (Scooped)"],["82 Lead 800 100W","Marshall","Marshall JCM800 (Normal)"],["82 Lead 800 50W","Marshall","Marshall JCM800 50w"],["82 Lead 800 Bass Mod","Marshall","Marshall JCM800 (Bass Mod)"],["82 Lead 800 Bright","Marshall","Marshall JCM800 (Bright)"],["82 Lead 800 TS Mod","Marshall","Marshall JCM800 (TS Mod)"],["83 400R","Gallien-Krueger","Gallien-Krueger 800RB"],["84 J-120H","Roland","Roland Jazz Chorus 120 (Head)"],["85 M-2 Lead","Mesa/Boogie","Mesa/Boogie Mark IIc+ (Drive)"],["85 M-2 Lead Cap Mod","Mesa/Boogie","Mesa/Boogie Mark IIc+ (Coupling Cap Mod)"],["89 SL-100 Drive","Soldano","Soldano SLO-100 (Drive)"],["89 SL-100 Crunch","Soldano","Soldano SLO-100 (Crunch)"],["89 SL-100 Clean","Soldano","Soldano SLO-100 (Clean)"],["89 SL-100 Ext Range","Soldano","Soldano SLO-100 (Extreme)"],["92 Treadplate Modern","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Modern)"],["92 Treadplate Raw","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Raw)"],["92 Treadplate Vintage","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Vintage)"],["93 MS-30","Matchless","Matchless DC30"],["97 RB-01B Red","Bogner","Bogner Ecstasy 101B (Red Channel)"],["97 RB-01B Blue","Bogner","Bogner Ecstasy 101B (Blue Channel)"],["97 RB-01B Green","Bogner","Bogner Ecstasy 101B (Green Channel)"],["99 PV51 II Clean","Peavey","Peavey 5150 II (Clean)"],["99 PV51 II Crunch","Peavey","Peavey 5150 II (Crunch)"],["99 PV51 II Lead","Peavey","Peavey 5150 II (Lead)"],["05 Tangerine 30 Ch1","Orange","Orange AD30HTC Clean Channel"],["05 Tangerine 30 Ch2","Orange","Orange AD30HTC Dirty Channel"],["11 EPB II Clean","Engl","2011 Engl Powerball II"],["11 EPB II Crunch","Engl","2011 Engl Powerball II"],["11 EPB II Lo-Lead","Engl","2011 Engl Powerball II"],["11 EPB II Hi-Lead","Engl","2011 Engl Powerball II"],["17 Trace Elliot Elf","Trace Elliot","Trace Elliot ELF"],["05 Tangerine 30 Channel 1","Orange","Orange AD30HTC Clean Channel"],["05 Tangerine 30 Channel 2","Orange","Orange AD30HTC Dirty Channel"]],"ramp":[["62 BluesMaker","Marshall","Marshall BluesBreaker"],["64 Fox AC30","Vox","Vox AC30"],["72 Basic 100 Bass","Fender","Fender Bassman 100 (Bass Channel)"],["72 Basic 100 Both BG","Fender","Fender Bassman 100 (Bass and Normal Channel)"],["72 Basic 100 Guitar","Fender","Fender Bassman 100 (Normal Channel)"],["92 Flathill Dual Ch1 Normal","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Channel 1 - Normal)"],["92 Flathill Dual Ch1 Clean","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Channel 1 - Clean)"],["92 Flathill Dual Ch1 Modern","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Channel 1 - Modern)"],["92 Flathill Dual Ch2 Normal","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Channel 2 - Normal)"],["92 Flathill Dual Ch2 Vintage","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Channel 2 - Vintage)"],["99 Peavey Classic 30 Ch1","Peavey","Peavey Classic 30 (Channel 1)"],["99 Peavey Classic 30 Ch2","Peavey","Peavey Classic 30 (Channel 2)"],["03 Herr Demon Ch1","Diezel","Diezel Herbert (Channel 1)"],["03 Herr Demon Ch2","Diezel","Diezel Herbert (Channel 2)"],["03 Herr Demon Ch3","Diezel","Diezel Herbert (Channel 3)"],["04 Hangar 18 LH1000","Hartke","Hartke LH1000"],["05 Redhot AD30TC Ch1","Orange","Orange AD30HTC (Clean Channel)"],["05 Redhot AD30TC Ch2","Orange","Orange AD30HTC (Dirty Channel)"],["05 Peavey 6505 Clean","Peavey","Peavey 6505 (Clean Channel)"],["05 Peavey 6505 Crunch","Peavey","Peavey 6505 (Crunch Channel)"],["05 Peavey 6505 Lead","Peavey","Peavey 6505 (Lead Channel)"],["05 Peavey 6505+ Clean","Peavey","Peavey 6505+ (Clean Channel)"],["05 Peavey 6505+ Crunch","Peavey","Peavey 6505+ (Crunch Channel)"],["05 Peavey 6505+ Lead","Peavey","Peavey 6505+ (Lead Channel)"],["09 Peavey 3120 Clean","Peavey","Peavey 3120 (Clean Channel)"],["09 Peavey 3120 Rhythm","Peavey","Peavey 3120 (Rhythm Channel)"],["09 Peavey 3120 Lead","Peavey","Peavey 3120 (Lead Channel)"],["09 Peavey Masterpiece 50 Clean","Peavey","Peavey Masterpiece 50 (Clean Channel)"],["09 Peavey Masterpiece 50 Lead","Peavey","Peavey Masterpiece 50 (Lead Channel)"],["09 Peavey Sensation 20","Peavey","Peavey Sensation 20"],["09 Budda SD II Rhythm","Budda","Budda Superdrive II (Rhythm Channel)"],["09 Budda SD II Drive","Budda","Budda Superdrive II (Drive Channel)"],["10 Budda V20 Rhythm","Budda","Budda Superdrive V20 (Rhythm Channel)"],["10 Budda V20 Drive","Budda","Budda Superdrive V20 (Drive Channel)"],["11 Angel PB II Clean","Engl","Engl Powerball II (Clean Channel)"],["11 Angel PB II Crunch","Engl","Engl Powerball II (Crunch Channel)"],["11 Angel PB II Lo-Lead","Engl","Engl Powerball II (Lo-Lead Channel)"],["11 Angel PB II Hi-Lead","Engl","Engl Powerball II (Hi-Lead Channel)"],["11 Peavey Triple XXX II Clean","Peavey","Peavey Triple XXX II (Clean Channel)"],["11 Peavey Triple XXX II Rhythm","Peavey","Peavey Triple XXX II (Rhythm Channel)"],["11 Peavey Triple XXX II Lead","Peavey","Peavey Triple XXX II (Lead Channel)"],["13 Peavey ValveKing II Clean","Peavey","Peavey ValveKing II (Clean Channel)"],["13 Peavey ValveKing II Lead","Peavey","Peavey ValveKing II (Lead Channel)"],["14 Peavey Custom Lite 20","Peavey","Peavey Custom Lite 20"],["25 ON-1 Clean","HeadRush","HeadRush Original"],["25 ON-1 Crunch","HeadRush","HeadRush Original"],["25 ON-1 Lead","HeadRush","HeadRush Original"]],"cab":[["1x8 Custom","Fender","Fender Champ"],["1x12 Black Panel Lux","Fender","Fender Deluxe Reverb “Blackface” (Jensen P12N)"],["1x12 Tweed Lux","Fender","Fender Tweed Deluxe (Jensen P12Q)"],["1x15 Open Back","Ampeg","Ampeg Reverberocket (Jensen C15N)"],["2x12 AC Blue","Vox","Vox AC30 (Celestion Alnico Blue)"],["2x12 Black Panel Duo","Fender","Fender Twin Reverb “Blackface” (Jensen C12N)"],["2x12 B30","Bogner","Bogner (Celestion V30)"],["2x12 Silver Cone","Roland","Roland JC-120"],["4x10 Tweed Bass","Fender","Fender ’59 Bassman (Jensen P10Q)"],["4x10 Black SR","Fender","Fender Super Reverb “Blackface” (CTS Alnico)"],["4x12 Classic 30W","Marshall","Marshall 1960AV (Celestion V30)"],["4x12 65W","Marshall","Marshall (Celestion G12-65)"],["4x12 Green 25W","Marshall","Marshall 1960A (Celestion G12-H “Greenback”)"],["4x12 Green 20W","Marshall","Marshall (Celestion G12-M)"],["8x10 Blue Line","Ampeg","Ampeg SVT “Blueline” (Towel Bar)"]],"rcab":[["Angel 412 Slant","Engl","Engl 4x12 (Slant)"],["Angel Classic 210 Combo","Engl","Engl Classic 2x10 (Combo)"],["Angel Retro 412 Straight","Engl","Engl Retro 4x12 (Straight)"],["Angel Standard 412 Straight","Engl","Engl Standard 4x12 (Straight)"],["Budda 112 Closed Back","Budda","Budda 1x12 (Closed Back)"],["Budda 112 Open Back","Budda","Budda 1x12 (Open Back)"],["Budda 212 Closed Back","Budda","Budda 2x12 (Closed Back)"],["Budda 212 Open Back Combo","Budda","Budda 2x12 (Open Back Combo)"],["Budda 212 Open Back","Budda","Budda 2x12 (Open Back)"],["Budda 412","Budda","Budda 4x12"],["Budda V20 112 Open Back","Budda","Budda V20 1x12 (Open Back)"],["Cali Basic 215 (B)","Fender","Fender Bass 2x15 (Bottom Speaker)"],["Cali Basic 215 (T)","Fender","Fender Bass 2x15 (Top Speaker)"],["Cali Basic 410","Fender","Fender Bass 4x10"],["California Twin 212 Combo","Fender","Fender Twin 2x12 Combo"],["Doc's Best 212 (B)","Thiel","Thiel Ported 2x12 (Bottom Speaker)"],["Doc's Best 212 (Room)","Thiel","Thiel Ported 2x12 (Room)"],["Doc's Best 212 (T)","Thiel","Thiel Ported 2x12 (Top Speaker)"],["Flathill 412","Mesa/Boogie","Mesa/Boogie 4x12"],["Flathill 412 Angled (BR)","Mesa/Boogie","Mesa/Boogie 4x12 Angled (Bottom-Right Speaker)"],["Flathill 412 Angled (TL)","Mesa/Boogie","Mesa/Boogie 4x12 Angled (Top-Left Speaker)"],["Flathill Studio 412 (BR)","Mesa/Boogie","Mesa/Boogie Studio 4x12 (Bottom-Right Speaker)"],["Flathill Studio 412 (TL)","Mesa/Boogie","Mesa/Boogie Studio 4x12 (Top-Left Speaker)"],["Flathill Texas 212 Combo","Mesa/Boogie","Mesa/Boogie Texas 2x12 (Combo)"],["Flathill V Mark 112 Combo","Mesa/Boogie","Mesa/Boogie V Mark 1x12 (Combo)"],["Fox AC30 212 Open Back","Vox","Vox AC30 2x12 (Open Back)"],["Hangar18 Drive 410 (BR)","Hartke","Hartke 4x10 (Bottom-Right Speaker)"],["Hangar18 Drive 410 (TL)","Hartke","Hartke 4x10 (Top-Left Speaker)"],["Hangar18 XL 4.5","Hartke","Hartke XL 4.5"],["Jarnmalm 412 (BL)","ReValver","ReValver Custom 4x12 (Bottom-Left Speaker)"],["Jarnmalm 412 (BR)","ReValver","ReValver Custom 4x12 (Bottom-Right Speaker)"],["Jarnmalm 412 (TL)","ReValver","ReValver Custom 4x12 (Top-Left Speaker)"],["Jarnmalm 412 (TR)","ReValver","ReValver Custom 4x12 (Top-Right Speaker)"],["JIM Vintage 112","ReValver","ReValver Custom 1x12 (Vintage)"],["Michael 1960A 412","Marshall","Marshall 1960A 4x12"],["Michael ACM800 212 Combo (L)","Marshall","Marshall JCM800 2x12 (Combo, Left Speaker)"],["Michael ACM800 212 Combo (R)","Marshall","Marshall JCM800 2x12 (Combo, Right Speaker)"],["Michael Bluesmaker 212 Open Back","Marshall","Marshall Bluesbreaker 2x12 Open Back"],["Peavey 430A 412","Peavey","Peavey 430A 4x12"],["Peavey 6505 112 Combo","Peavey","Peavey 6505 1x12 (Combo)"],["Peavey 6505 212 Combo","Peavey","Peavey 6505 2x12 (Combo)"],["Peavey 6505 412","Peavey","Peavey 6505 4x12"],["Peavey 6505 412 Prototype","Peavey","Peavey 6505 4x12 (Prototype)"],["Peavey Classic 112 Combo","Peavey","Peavey Classic 1x12 (Combo)"],["Peavey Classic 412","Peavey","Peavey Classic 4x12"],["Peavey Classic 50 212 Combo (L)","Peavey","Peavey Classic 50 2x12 (Combo, Left Speaker)"],["Peavey Classic 50 212 Combo (R)","Peavey","Peavey Classic 50 2x12 (Combo, Right Speaker)"],["Peavey Delta Blues 115","Peavey","Peavey Delta Blues 1x15"],["Peavey Delta Blues 210","Peavey","Peavey Delta Blues 2x10"],["Peavey Pro 410","Peavey","Peavey Pro 4x10"],["Peavey TVX 410","Peavey","Peavey TVX 410"],["Peavey Sensation 20 112 Combo","Peavey","Peavey Sensation 20 1x12 (Combo)"],["Peavey ValveKing 112 Combo","Peavey","Peavey ValveKing 1x12 (Combo)"],["Peavey ValveKing 412 (BL)","Peavey","Peavey ValveKing 4x12 (Bottom-Left Speaker)"],["Peavey ValveKing 412 (BR)","Peavey","Peavey ValveKing 4x12 (Bottom-Right Speaker)"],["Peavey ValveKing 412 (TL)","Peavey","Peavey ValveKing 4x12 (Top-Left Speaker)"],["Peavey ValveKing 412 (TR)","Peavey","Peavey ValveKing 4x12 (Top-Right Speaker)"],["Peavey Windsor 412 Straight","Peavey","Peavey Windsor 4x12 (Straight)"],["Randy 412","Randall","Randall 4x12"],["Redhot PPC 112","Orange","Orange PPC 1x12"],["Redhot PPC 212","Orange","Orange PPC 2x12"],["Redhot PPC 412","Orange","Orange PPC 4x12"],["Redhot Vintage 412 (BR)","Orange","Orange Vintage 4x12 (Bottom Right Speaker)"],["Redhot Vintage 412 (TL)","Orange","Orange Vintage 4x12 (Top Left Speaker)"],["SV810","Ampeg","Ampeg SVT 8x10"],["SW Giant 410","SWR","SWR Giant 4x10"],["VHIII 412","EVH","EVH 4x12"]],"mic":[["Dyn 7","Shure","Shure SM7"],["Dyn 57","Shure","Shure SM57"],["Dyn 409","Sennheiser","Sennheiser MD409"],["Dyn 421","Sennheiser","Sennheiser MD421"],["Cond 67","Neumann","Neumann U67"],["Cond 87","Neumann","Neumann U87"],["Cond 414","AKG","AKG C414 XLS"],["Ribbon 121","Royer","Royer 121"],["DYN 20","Electro-Voice","Electro-Voice RE20"],["DYN 12","AKG","AKG D112"]],"rmic":[["4047 SV (LC)","Audio-Technica","Audio-Technica AT4047/SV (Low Cut)"],["4047 SV","Audio-Technica","Audio-Technica AT4047/SC"],["4060","Audio-Technica","Audio-Technica AT4060"],["414B (150Hz C)","AKG","AKG C414B (Cardioid, 150Hz Bass Cut)"],["414B (150Hz O)","AKG","AKG C414B (Omnidirectional, 150Hz Bass Cut)"],["414B (75Hz C)","AKG","AKG C414B (Cardioid, 75Hz Bass Cut)"],["414B (75Hz O)","AKG","AKG C414B (Omnidirectional, 75Hz Bass Cut)"],["414B (Card)","AKG","AKG C414B (Cardioid)"],["414B (Omni)","AKG","AKG C414B (Omnidirectional)"],["C 4038","Coles","Coles 4038"],["CMT 55 (C)","Schoeps","Schoeps CMT 55 (Cardioid)"],["CMT 55 (O)","Schoeps","Schoeps CMT 55 (Omnidirectional)"],["MD421 (LC1)","Sennheiser","Sennheiser MD421 (Bass Roll-Off Switch 1)"],["MD421 (LC2)","Sennheiser","Sennheiser MD421 (Bass Roll-Off Switch 2)"],["MD421 (LC3)","Sennheiser","Sennheiser MD421 (Bass Roll-Off Switch 3)"],["MD421 (LCS)","Sennheiser","Sennheiser MD421 (Bass Roll-Off Switch S)"],["MD421 (M)","Sennheiser","Sennheiser MD421 (Bass Roll-Off Switch M)"],["R121","Royer","Royer 121"],["Rezlo","Reslo","Reslo Ribbon Microphone"],["SM57","Shure","Shure SM57"],["SM58","Shure","Shure SM58"],["SM7 (LC MC)","Shure","Shure SM7 (Low Cut, Mid-Range Emphasis)"],["SM7 (LC)","Shure","Shure SM7 (Low Cut)"],["SM7 (MC)","Shure","Shure SM7 (Mid-Range Emphasis)"],["SM7","Shure","Shure SM7"],["U87 (C)","Neumann","Neumann U87 (Cardioid)"],["U87 (Fig 8)","Neumann","Neumann U87 (Figure 8)"],["U87 (LC C)","Neumann","Neumann U87 (Cardioid, Bass Cut)"],["U87 (LC Fig 8)","Neumann","Neumann U87 (Figure 8, Bass Cut)"],["U87 (LC O)","Neumann","Neumann U87 (Omnidirectional)"],["U87 (Omni)","Neumann","Neumann U87 (Omnidirectional)"],["4047 SC","Audio-Technica","Audio-Technica AT4047/SC"],["Rezio","Reslo","Reslo Ribbon Microphone"]]};
+  // block type -> key -> list; every other choice keeps its select, also one called Type (Palace OD)
+  var MD_OF = { 'Amp': { Type: 'amp', Type2: 'amp' }, 'ReValver Amp': { Type: 'ramp', Type2: 'ramp' },
+    'Cab': { CabType: 'cab', CabType2: 'cab', MicType: 'mic', MicType2: 'mic' }, 'ReValver Cab': { CabType: 'rcab', CabType2: 'rcab', MicType: 'rmic', MicType2: 'rmic' } };
+  // k: the key the chooser is open for ('' closed), h: what it drew, top: the scroll of the block sheet under it, fo: the
+  // key whose cell gets the focus again once the block is read after a pick; m: the rows of MD by name
+  var MC = { k: '', h: '', top: 0, fo: '', path: '', on: false, m: {} };
+  var MD_HEADS = 12;
+  function mdList(s, k) {
+    var t = String(s && s.type || '').replace(/ 2$/, '');
+    return MD_OF.hasOwnProperty(t) && MD_OF[t].hasOwnProperty(k) ? MD_OF[t][k] : '';
+  }
+  function mdKey(x) { return '$' + String(x).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  // the row of MD for a name of the unit: the whole name without case first (6505 and 6505+ are two amps), then letters
+  // and digits alone; a name that fits two rows that way, or none: null
+  function mdRow(list, name) {
+    var m = MC.m[list], i, r, k;
+    if (!m) {
+      m = MC.m[list] = { w: {}, k: {} };
+      for (i = 0; i < MD[list].length; i++) {
+        r = MD[list][i];
+        k = mdKey(r[0]);
+        m.w['$' + r[0].toLowerCase()] = r;
+        m.k[k] = m.k.hasOwnProperty(k) ? null : r;
+      }
+    }
+    k = '$' + String(name).toLowerCase();
+    return m.w.hasOwnProperty(k) ? m.w[k] : m.k.hasOwnProperty(mdKey(name)) ? m.k[mdKey(name)] : null;
+  }
+  function mdText(k, m, v) {
+    var n = xo(m).strings[v], r = n === undefined ? null : mdRow(mdList(S.cur.s, k), n);
+    return { n: n === undefined ? fmt(m, v) : n, o: r ? r[2] : '' };
+  }
+  function mdIn(x) { return '<b>' + esc(x.n) + '</b>' + (x.o ? '<small>' + esc(x.o) + '</small>' : ''); }
+  // the cell of such a key in the block sheet: the model now and its original, a press opens the chooser. '' for any other key
+  VIEW.model = function (k, m, v) {
+    var x;
+    if (!S.cur || !mdList(S.cur.s, k)) return '';
+    x = mdText(k, m, v);
+    return '<button type="button" class="mdl" data-a="mdopen"' + (canDo('edit') ? '' : ' disabled') + ' aria-label="' + esc(k + ' ' + x.n + ' ' + x.o) + '"><span>' + mdIn(x) + '</span>' + sg('next', 18) + '</button>';
+  };
+  // the value of such a key changed in its row (showVal), or a pick is on its way
+  VIEW.modelShown = function (row, k, v) {
+    var b = row.querySelector('.mdl'), x;
+    if (!b) return;
+    x = mdText(k, S.cur.meta[k], v);
+    b.setAttribute('aria-label', k + ' ' + x.n + ' ' + x.o);
+    b.querySelector('span').innerHTML = mdIn(x);
+  };
+  function mdCell(k) { return el.pn.querySelector('.row[data-k="' + k + '"]'); }
+  function mdName(on) { el.sh.setAttribute('aria-label', on ? S.cur.s.name + ' 모델' : '블록'); }
+  // the chooser drawn for the key MC.k of the block open: the makers in the order the unit's list names them, a maker with
+  // one model and every name MD lacks under 그 밖 at the end; a short list (MD_HEADS) stands as one
+  function mdDraw() {
+    var c = S.cur, s = c.s, k = MC.k, x = xo(c.meta[k]).strings, l = mdList(s, k), heads = x.length >= MD_HEADS, n = {}, g = [], by = {}, etc = { n: '그 밖', l: [] }, r = [], i, j, m, h, a = '', q;
+    for (i = 0; i < x.length; i++) { r.push(mdRow(l, x[i])); if (r[i]) n['$' + r[i][1]] = (n['$' + r[i][1]] || 0) + 1; }
+    for (i = 0; i < x.length; i++) {
+      m = heads && r[i] && n['$' + r[i][1]] > 1 ? '$' + r[i][1] : '';
+      if (m && !by[m]) g.push(by[m] = { n: r[i][1], l: [] });
+      (m ? by[m] : etc).l.push(i);
+    }
+    if (etc.l.length) g.push(etc);
+    heads = heads && g.length > 1;
+    h = '<div class="bh k-' + kindOf(s.type) + '">' + plate(kindOf(s.type), ' big', 26) + '<h2><small>' + s.n + '번 칸 ' + esc(s.name) + ' · ' + (k === 'Type' ? '' : esc(k) + ' ') + x.length + '</small>모델</h2>' +
+      '<button type="button" class="bk" data-a="mdshut" aria-label="' + esc(s.name) + ' 블록 화면">' + sg('prev', 16) + esc(s.name) + '</button></div>' +
+      '<input type="search" id="frr-mq" placeholder="모델 이름 찾기" aria-label="모델 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false">';
+    for (i = 0; i < g.length; i++) {
+      if (heads) {
+        h += (i ? '' : '<div class="mdj" role="group" aria-label="묶음">') + '<button type="button" data-a="mdgo" data-v="' + i + '">' + esc(g[i].n) + ' ' + g[i].l.length + '</button>' + (i === g.length - 1 ? '</div>' : '');
+        a += '<p class="mdh" data-g="' + i + '">' + esc(g[i].n) + '<span>' + g[i].l.length + '</span></p>';
+      }
+      for (j = 0; j < g[i].l.length; j++) {
+        m = g[i].l[j];
+        a += '<button type="button" class="mdr" data-a="md" data-k="' + esc(k) + '" data-v="' + m + '" aria-pressed="' + (m === c.v[k]) + '"><b>' + esc(x[m]) + '</b>' + (r[m] ? '<small>' + esc(r[m][2]) + '</small>' : '') + '</button>';
+      }
+    }
+    h += '<div class="ml">' + a + '</div>';
+    q = el.pn.querySelector('#frr-mq');
+    if (q && MC.h === h) return;
+    q = q ? q.value : '';
+    MC.h = h;
+    el.pn.innerHTML = h;
+    if (q) { el.pn.querySelector('#frr-mq').value = q; mdFilter(q); }
+  }
+  // the search: in a name and in its original; a maker with no model left hides
+  function mdFilter(q) {
+    var l = el.pn.querySelector('.ml').children, i, a = false;
+    q = q.toLowerCase().replace(/^\s+|\s+$/g, '');
+    for (i = l.length; i--;) {
+      if (l[i].tagName === 'P') { l[i].hidden = !a; a = false; }
+      else { l[i].hidden = !!q && l[i].textContent.toLowerCase().indexOf(q) < 0; a = a || !l[i].hidden; }
+    }
+  }
+  // the block sheet is drawn (drawBlock): while the chooser shows on this block it stays, with what is typed; closed by
+  // 닫기, another block or a Rig that only reads, it is gone
+  VIEW.modelKeep = function (s) {
+    if (!MC.k) return false;
+    if (MC.path !== s.path || !el.pn.querySelector('#frr-mq') || !canDo('edit') || kind(S.cur.meta[MC.k]) !== 'enum') { MC.k = ''; mdName(false); return false; }
+    mdDraw();
+    mdName(true);
+    return true;
+  };
+  function mdOpen(k) {
+    if (!S.cur || !mdList(S.cur.s, k) || !canDo('edit')) return;
+    MC.k = k;
+    MC.path = S.cur.s.path;
+    MC.fo = '';
+    MC.top = el.sh.scrollTop;
+    mdDraw();
+    mdName(true);
+    el.sh.scrollTop = 0;
+    fGo(el.sh);
+    if (MC.on) return;
+    MC.on = true;
+    el.pn.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'frr-mq') mdFilter(ev.target.value); });
+    // Escape in the chooser goes back to the block, as its button does (keys leaves an event already taken)
+    el.sh.addEventListener('keydown', function (ev) {
+      if (!MC.k || !el.pn.querySelector('#frr-mq') || ev.isComposing || ev.keyCode === 229 || (ev.key !== 'Escape' && ev.key !== 'Esc')) return;
+      ev.preventDefault();
+      mdBack();
+    });
+  }
+  // back to the block sheet as it was, the focus on the cell that opened the chooser
+  function mdBack() {
+    var c = S.cur, k = MC.k, r;
+    MC.k = '';
+    if (!c) return;
+    mdName(false);
+    drawBlock(c.s, c.meta, c.v);
+    el.sh.scrollTop = MC.top;
+    r = mdCell(k);
+    if (r) fGo(r.querySelector('.mdl'));
+  }
+  ACT.mdopen = function (t) { mdOpen(keyOf(t)); };
+  ACT.mdshut = mdBack;
+  ACT.mdgo = function (t) {
+    var p = el.pn.querySelector('.mdh[data-g="' + t.getAttribute('data-v') + '"]'), q = el.pn.querySelector('#frr-mq');
+    if (!p) return;
+    if (q.value) { q.value = ''; mdFilter(''); }
+    el.sh.scrollTop += p.getBoundingClientRect().top - el.sh.getBoundingClientRect().top - 8;
+    fGo(p.nextElementSibling);
+  };
+  // a model pressed: what the select's change sends (the model of now: nothing, as a select says nothing then). The cell
+  // shows the name at once, as the select does; the block is read again after it
+  ACT.md = function (t) {
+    var c = S.cur, k = MC.k, v = +t.getAttribute('data-v'), r;
+    if (!c || !k) return;
+    if (v === c.v[k] || !canWrite()) return mdBack();
+    if (busyNow(k)) return;
+    mdBack();
+    r = mdCell(k);
+    if (r) { r.querySelector('select').value = String(v); VIEW.modelShown(r, k, v); }
+    MC.fo = k;
+    enumSet(k, v);
+  };
+  // the block drawn again: the read after a pick takes the button that had the focus (the sheet has it then); it gets it back
+  var mdKnobs = VIEW.knobsShown;
+  VIEW.knobsShown = function (s) {
+    var r;
+    if (mdKnobs) mdKnobs(s);
+    if (!MC.fo) return;
+    r = MC.path === s.path && (!root.activeElement || root.activeElement === el.sh) && mdCell(MC.fo);
+    if (r) fGo(r.querySelector('.mdl'));
+    if (MC.path !== s.path || S.pick) MC.fo = '';
+  };
   // ---- [MC] end
   // ·
   // ·
@@ -7672,7 +7930,7 @@
     '.sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:calc(100% - 50px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 var(--pad) 24px;background:var(--sheet);border-radius:20px 20px 0 0}#frr-sh:focus{outline:none}' +
     '.grab{width:36px;height:4px;border-radius:2px;margin:8px auto 4px;background:var(--cable)}' +
     '.bh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 0;position:sticky;top:0;z-index:2;background:var(--sheet)}.bh h2{flex:1 1 7em;min-width:0;display:flex;flex-direction:column;font-size:var(--f5);line-height:1.2;font-weight:700;overflow-wrap:break-word}' +
-    '.bh h2 small{order:1;margin-top:2px;font-size:var(--f2);font-weight:400;color:var(--label)}.bh>[data-a=shut]{background:none;box-shadow:none;margin-right:calc(min(12px,var(--pad))*-1);padding:0 12px;font-size:var(--f3);font-weight:400;color:var(--sub)}.bh>.bk{display:flex;align-items:center;gap:6px;font-size:var(--f3)}' +
+    '.bh h2 small{order:1;margin-top:2px;font-size:var(--f2);font-weight:400;color:var(--label)}.bh>[data-a=shut]{background:none;box-shadow:none;margin-right:calc(min(12px,var(--pad))*-1);padding:0 12px;font-size:var(--f3);font-weight:400;color:var(--sub)}.bh>.bk{display:flex;align-items:center;gap:6px;padding:0 12px;font-size:var(--f3)}' +
     '.dock{flex:none;position:relative;z-index:6;padding:0 var(--pad) env(safe-area-inset-bottom);background:var(--bg);border-top:1px solid var(--line)}' +
     '.last{padding:7px 0 5px;font-size:var(--f2);line-height:1.35;color:var(--label);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}.last b{margin-right:6px;color:var(--sub)}' +
     '.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));min-height:56px}.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:56px;padding:0 2px;border-radius:12px;background:none;font-size:var(--f1);font-weight:500;color:var(--label)}.tabs button[aria-selected=true]{font-weight:700;color:var(--text)}.dock.has>.tabs{display:none}' +
@@ -7729,8 +7987,9 @@
     '#frr-todo{margin:8px 0 12px;padding-top:12px;border-top:2px solid var(--warn)}#frr-todo>h3{font-size:var(--f4);font-weight:700;color:var(--text)}#frr-todo h3:focus{outline:none}#frr-todo .sec,#frr-todo>.row{margin:0;padding:12px 0;border:0;border-top:1px solid var(--line)}#frr-todo .sec h3,#frr-todo .rl b{font-size:var(--f3);font-weight:600;color:var(--text)}#frr-todo .sec h3{margin-bottom:0}#frr-todo .hint{margin-top:4px}#frr-todo button{min-height:48px;margin-top:10px;font-size:var(--f3)}#frr-todo .slots button{flex:1 1 0;padding:0 8px;background:var(--raise);box-shadow:none}#frr-todo .slots{gap:0 8px}#frr-todo h3 b,#frr-todo .hint b{color:var(--warn)}' +
     // 블록 넣기: the names, the kinds as a list or (.on) a rail, their heads; the model list
     '.al{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;margin-top:8px}.al button{min-width:0;display:flex;align-items:center;gap:8px;padding:4px 0;border-radius:0;border-bottom:1px solid var(--line);background:none;font-size:var(--f3);font-weight:500;line-height:1.2;text-align:left;overflow-wrap:anywhere}.al button:active:not(:disabled){background:var(--raise)}.al [data-in]::after{content:attr(data-in) "번 칸";flex:none;margin-left:auto;font-size:var(--f1);font-weight:400;color:var(--label)}' +
-    '.kg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;margin-top:12px}.kg button{min-width:0;min-height:48px;display:flex;align-items:center;gap:10px;padding:0;background:none;text-align:left}.kg b{min-width:0;font-size:var(--f4);font-weight:600}.kg small{font-size:var(--f2);font-weight:400;color:var(--label)}.kg:not(.on)>[data-v=""]{display:none}' +
+    '.kg{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(40%,calc(141px*var(--z))),1fr));gap:0 16px;margin-top:12px}.kg button{min-width:0;min-height:48px;display:flex;align-items:center;gap:10px;padding:0;background:none;text-align:left}.kg b{min-width:0;font-size:var(--f4);font-weight:600}.kg small{font-size:var(--f2);font-weight:400;color:var(--label)}.kg:not(.on)>[data-v=""]{display:none}' +
     '.kg.on{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-right:calc(var(--pad)*-1)}.kg.on::-webkit-scrollbar{display:none}.kg.on button{flex:none;min-width:48px;justify-content:center;padding:0 10px}.kg.on small,.kg.on button:not([aria-pressed=true]):not([data-v=""]) b{display:none}.kg.on b{font-size:var(--f3)}.kg.on button[aria-pressed=true]{background:var(--raise)}' +
+    '@media (max-width:359px){.kg b{font-size:var(--f3)}}' +
     '.kh{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:18px 0 4px;font-size:var(--f4);font-weight:600;color:var(--text)}.kh span,.ks span,.mdh span{font-size:var(--f2);font-weight:400;color:var(--label)}.ks{grid-column:1/-1;display:flex;align-items:baseline;gap:6px;margin:10px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:var(--f2);font-weight:600;color:var(--sub)}' +
     '.mdl{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 12px 6px 14px;text-align:left}.mdl>span{flex:1;min-width:0}.mdl b,.mdr b{display:block;font-size:var(--f3)}.mdl small,.mdr small{display:block;font-size:var(--f2);font-weight:400;color:var(--label)}' +
     '.mdj{display:flex;gap:8px;overflow-x:auto;margin:12px calc(var(--pad)*-1) 0 0;padding-right:var(--pad);scrollbar-width:none}.mdj::-webkit-scrollbar{display:none}.mdj button{flex:none;padding:0 12px;background:none;box-shadow:inset 0 0 0 1.5px var(--up);font-size:var(--f2)}.mdh{display:flex;align-items:baseline;gap:6px;margin:16px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:var(--f2);font-weight:600;color:var(--sub)}' +
@@ -7867,7 +8126,7 @@
       if (ev.key !== 'Tab') return;
       for (i = 0; i < b.length; i++) {
         q = b[i] ? b[i].querySelectorAll('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])') : [];
-        for (j = 0; j < q.length; j++) if (!q[j].disabled && q[j].getClientRects().length) l.push(q[j]);
+        for (j = 0; j < q.length; j++) if (!q[j].disabled && q[j].getClientRects().length && !(q[j].tagName === 'SELECT' && q[j].tabIndex < 0)) l.push(q[j]);
       }
       if (!l.length) return;
       ev.preventDefault();

@@ -6335,8 +6335,8 @@ def w36_blocks(browser, kw):
     rslot(page, 8)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     names = page.locator("#frr [data-add]").all_inner_texts()
-    ok("Tri Fuzz" in names and "Sher'ff" in names and "Empty Slot" not in names and "ReValver Amp 2" not in names and names == sorted(names, key=str.lower),
-       "W36 an empty slot lists the device's blocks A~Z without the empty name and ReValver Amp 2: %s" % names)
+    ok("Tri Fuzz" in names and "Sher'ff" in names and "Empty Slot" not in names and "ReValver Amp 2" not in names and names == ["Noise Gate", "Sher'ff", "Tri Fuzz", "Amp", "Cab", "Multi Chorus", "AIR Delay", "AIR Reverb"],
+       "W36 an empty slot lists the device's blocks by kind (v0.33.0) without the empty name and ReValver Amp 2: %s" % names)
     page.locator("#frr #frr-q").fill("FUZZ")
     vis = [b.inner_text() for b in page.locator("#frr [data-add]").all() if b.is_visible()]
     ok(vis == ["Tri Fuzz"], "W36 the search narrows the list: %s" % vis)
@@ -31386,6 +31386,383 @@ def w53_fast(browser, kw):
     ok(seen and not bad, "W53 no banned word or em dash in the lines (%r)" % bad[:3])
 
 
+def w53_full(rig="TST-YOU", more=(), swap=None, lists=True):
+    """v0.33.0 종류와 모델: a YOU-shaped rig on a unit that lists every block of data/block_params_community.json (then the
+    names in more); swap: {block of the chain: the block in its place}. lists: Amp, ReValver Amp, Cab, ReValver Cab and
+    Palace OD carry the choices the unit gives them. Returns (st, the unit's list, block -> key -> choices)."""
+    blocks = json.load(open(os.path.join(ROOT, "data", "block_params_community.json"), encoding="utf-8"))["blocks"]
+    types = ["Empty Slot"] + [b["block"] for b in blocks] + list(more)
+    opts = {b["block"]: {p["key"]: p["options"] for p in b["params"] if p.get("options") and p["type"] == "integer"} for b in blocks}
+    st = dev_you(rig)
+    st["types"] = types
+    st["chain"] = [types.index((swap or {}).get(YOU_TYPES[i], YOU_TYPES[i])) for i in YOU_CHAIN]
+    for s in range(1, 15):
+        dev_make(st, s)
+    if lists:
+        for n, keys in (("Amp", ("Type", "Type2", "TremRate")), ("ReValver Amp", ("Type", "Type2")), ("Cab", ("CabType", "CabType2", "MicType", "MicType2")),
+                        ("ReValver Cab", ("CabType", "MicType")), ("Palace OD", ("Type",))):
+            if types.index(n) not in st["chain"]:
+                continue
+            o = st["objs"].setdefault(n.replace(" ", "_"), {"meta": {"type": "object", "properties": {"On": DEV_BOOL}}, "props": {"On": True}})
+            o["meta"]["properties"].pop("Type", None)
+            for k in keys:
+                l = opts[n].get(k) or ["1/4", "1/8", "1/16"]
+                o["meta"]["properties"][k] = {"type": "integer", "minimum": 0, "maximum": len(l) - 1, "x-options": {"strings": list(l)}}
+                o["props"][k] = 0
+    return st, types, opts
+
+
+def w53_table(name):
+    """a table of the remote that tools/build.py writes (var KD, var MD), as an object"""
+    return json.loads(re.search(r"^  var %s = (\{.*\});$" % name, open(REMOTE_FILE, encoding="utf-8").read(), re.M).group(1))
+
+
+# what a finger can press in the open sheet and is too small, outside its rows of chips or past the right edge: [the misses]
+W53_FIT = """() => { const r = document.getElementById('__flexrig_remote').shadowRoot, sh = r.getElementById('frr-sh'), w = sh.getBoundingClientRect(), bad = [];
+  if (sh.scrollWidth > sh.clientWidth + 1) bad.push('sheet ' + sh.scrollWidth + ' > ' + sh.clientWidth);
+  if (document.documentElement.scrollWidth > innerWidth) bad.push('page ' + document.documentElement.scrollWidth);
+  for (const b of r.querySelectorAll('#frr-pn button, #frr-pn input[type=search]')) { if (!b.getClientRects().length || b.closest('.kpg, .bnav')) continue;
+    const q = b.getBoundingClientRect(), t = b.textContent.trim().slice(0, 18);
+    if (q.height < 43.5 || q.width < 43.5) bad.push(t + ' ' + Math.round(q.width) + 'x' + Math.round(q.height));
+    if (!b.closest('.kg, .mdj') && (q.right > w.right + 1 || q.left < w.left - 1)) bad.push(t + ' past the edge');
+    if (b.tagName === 'BUTTON' && [b, ...b.querySelectorAll('b, small, span')].some(x => x.getClientRects().length && x.scrollWidth > x.clientWidth + 1)) bad.push(t + ' cut'); }
+  return bad.slice(0, 6); }"""
+W53_SIZES = ((390, 844, 1), (320, 568, 1), (844, 390, 1), (390, 844, 1.4), (320, 568, 1.4))
+
+
+def w53_sizes(page, what):
+    """the open sheet at the five sizes: nothing too small to press, cut or past the edge, no sideways scroll"""
+    vp = page.viewport_size
+    for w, h, z in W53_SIZES:
+        page.set_viewport_size({"width": w, "height": h})
+        page.evaluate("""(z) => { const r = document.getElementById('__flexrig_remote').shadowRoot; let s = r.getElementById('w53z');
+          if (!s) { s = document.createElement('style'); s.id = 'w53z'; r.appendChild(s); } s.textContent = '#frr{--z:' + z + ' !important}'; }""", z)
+        page.wait_for_timeout(120)
+        bad = page.evaluate(W53_FIT)
+        ok(not bad, "W53 %s at %dx%d, text %s: 44 px, nothing cut, no sideways scroll (%s)" % (what, w, h, z, bad))
+    page.evaluate("() => document.getElementById('__flexrig_remote').shadowRoot.getElementById('w53z').remove()")
+    page.set_viewport_size(vp)
+    page.wait_for_timeout(120)
+
+
+W53_AT = "() => { const a = document.getElementById('__flexrig_remote').shadowRoot.activeElement; return a ? [a.id, a.className, a.getAttribute('data-a') || '', a.getAttribute('data-v') || '', a.textContent.slice(0, 40)] : null; }"
+
+
+def w53_kind(browser, kw):
+    """v0.33.0 블록을 종류별로 (sources/remote_v0330/plan.md 4.1, 4.2): 블록 넣기 and 사이에 넣기 show the unit's blocks by
+    kind. Every block stands in exactly one kind and can be pressed there, with the number it has in the unit's list; a kind
+    or a search only hides and sends nothing; putting one in sends what it sent before the kinds."""
+    KD = w53_table("KD")
+    ids = [x.split("|")[0] for x in KD["k"]]
+    names = dict(x.split("|") for x in KD["k"])
+    table = {k: [n for p in v.split(";") for n in p.split(":")[-1].split("|")] for k, v in KD["b"].items()}
+    st, types, _ = w53_full()
+    ctx, page, errs = rem_page(browser, kw, st, view="table")
+    btns = lambda a="add": page.evaluate("""(a) => Array.from(document.getElementById('__flexrig_remote').shadowRoot.querySelectorAll(a === 'add' ? '#frr-pn [data-add]' : '#frr-pn [data-a=gapadd]'))
+      .map(b => [b.textContent, +(a === 'add' ? b.getAttribute('data-add') : b.getAttribute('data-v')), b.getAttribute('data-kind'), b.getClientRects().length > 0, b.getAttribute('data-in') || ''])""", a)
+    chips = lambda: page.evaluate("() => Array.from(document.getElementById('__flexrig_remote').shadowRoot.querySelectorAll('#frr-pn .kg [data-a=kind]')).map(b => [b.getAttribute('data-v'), b.getAttribute('aria-pressed'), b.getAttribute('aria-label') || b.textContent, b.querySelectorAll('.pl svg').length])")
+    heads = lambda c: page.evaluate("(c) => Array.from(document.getElementById('__flexrig_remote').shadowRoot.querySelectorAll('#frr-pn .al ' + c)).filter(h => h.getClientRects().length).map(h => [h.getAttribute('data-kind'), h.textContent])", c)
+    shown = lambda a="add": [b[0] for b in btns(a) if b[3]]
+    kind = lambda k: page.locator("#frr-pn .kg [data-v='%s']" % k).click()
+
+    # 1 all of them: each once, in the kind of the table, with the unit's number
+    rslot(page, 12)
+    page.wait_for_selector("#frr-pn [data-add]", timeout=5000)
+    rem_quiet(page, st)
+    n0 = len(st["log"])
+    all_ = btns()
+    ok(len(all_) == 136 and all(b[3] for b in all_) and sorted(b[0] for b in all_) == sorted(types[1:]), "W53 블록 넣기 shows every block of the unit's list once (%d)" % len(all_))
+    ok([b[1] for b in all_] == [types.index(b[0]) for b in all_], "W53 each button carries the number of the unit's list, as the flat list did")
+    ok([[b[0] for b in all_ if b[2] == k] for k in ids] == [table[k] for k in ids] and [b[2] for b in all_] == [k for k in ids for _ in table[k]],
+       "W53 the kinds in the order of the table, the names in it as there")
+    c = chips()
+    ok([x[0] for x in c] == [""] + ids and c[0][1:3] == ["true", "전체"] and all(x[1] == "false" and x[3] == 1 for x in c[1:])
+       and [x[2] for x in c[1:]] == ["%s %d개" % (names[k], len(table[k])) for k in ids] and sum(len(table[k]) for k in ids) == 136,
+       "W53 전체, then 12 kinds with sign, name and count, 136 together (%r)" % c[:3])
+    ok(heads("h4") == [[k, "%s%d" % (names[k], len(table[k]))] for k in ids] and [h[1] for h in heads("p") if h[0] == "drive"] == ["오버드라이브18", "디스토션·퍼즈11"],
+       "W53 a head per kind, sub-heads in 드라이브 (%r)" % heads("p"))
+    ok(page.locator("#frr-pn h3", has_text="블록").inner_text().replace("\n", " ") == "블록 136", "W53 the count of the list beside its head")
+    ins = {b[0]: b[4] for b in all_ if b[4]}
+    ok(ins == {"Gray Comp": "1", "Para EQ": "2", "Palace OD": "3", "Amp": "4", "Cab": "5", "C2 Chorus": "6", "Volume": "7", "Graphic EQ": "8", "BBD Delay": "9", "AIR Reverb": "10"},
+       "W53 a block of the chain carries its slot (%r)" % ins)
+    w53_sizes(page, "블록 넣기, 전체")
+
+    # 2 a kind: the others hide, all stay in the page, nothing is sent; every block can be reached that way
+    reach = []
+    for k in ids:
+        kind(k)
+        reach += shown()
+        ok(shown() == table[k] and len(btns()) == 136 and [x[0] for x in chips() if x[1] == "true"] == [k] and [h[0] for h in heads("h4")] == [k], "W53 %s: its %d blocks alone" % (names[k], len(table[k])))
+    ok(sorted(reach) == sorted(types[1:]) and len(st["log"]) == n0, "W53 every block is reached through one kind, nothing sent (%d)" % (len(st["log"]) - n0))
+    kind("drive")
+    at = page.evaluate(W53_AT)
+    ok(page.locator("#frr-pn .kg.on").count() == 1 and (at is None or at[3] == "drive"), "W53 a kind chosen: the kinds are a rail, the focus stays on the one pressed (%r)" % at)
+    a = page.evaluate("""() => { const g = document.getElementById('__flexrig_remote').shadowRoot.querySelector('.kg'), b = g.querySelector('[data-v=drive]').getBoundingClientRect(), r = g.getBoundingClientRect();
+      return b.left >= r.left - 1 && b.right <= r.right + 1; }""")
+    ok(a, "W53 the chosen kind stands inside the rail")
+    w53_sizes(page, "블록 넣기, 드라이브")
+    # another free slot picked: the kind stays; the sheet closed and opened: 전체
+    page.locator("#frr-pn [data-a='pick'][data-v='13']").click()
+    ok(shown() == table["drive"], "W53 another free slot: the kind stays")
+    rslot(page, 12)
+    ok(len(shown()) == 136, "W53 opened anew: 전체")
+
+    # 3 the search goes over all kinds; no head without a name under it
+    kind("eq")
+    page.locator("#frr-q").fill("FUZZ")
+    want = [n for k in ids for n in table[k] if "fuzz" in n.lower()]
+    ok(shown() == want and "Tri Fuzz" in want and chips()[0][1] == "true" and set(h[0] for h in heads("h4")) == set(k for k in ids if set(want) & set(table[k])) and len(heads("p")) == 1,
+       "W53 FUZZ from EQ: %r of all kinds, their heads alone (%r)" % (shown(), heads("p")))
+    page.locator("#frr-q").fill("zzzz")
+    ok(shown() == [] and heads("h4") == [] and heads("p") == [], "W53 a search without a hit: no empty head")
+    kind("delay")
+    ok(page.locator("#frr-q").input_value() == "" and shown() == table["delay"], "W53 a kind pressed empties the search")
+    ok(len(st["log"]) == n0, "W53 kinds and search send nothing")
+
+    # 4 the pick: the requests of the flat list, from the keyboard, and the focus stays in the sheet
+    kind("drive")
+    page.locator("#frr-pn [data-add]", has_text=re.compile("^Tri Fuzz$")).focus()
+    page.keyboard.press("Enter")
+    rem_until(page, lambda: page.locator("#frr-pn [data-k='Sustain']").count())
+    page.wait_for_timeout(1700)
+    rem_quiet(page, st)
+    log = [(x[0], x[1].split("/api/v1/")[1].replace("/Evil/Engine/Patch", ""), x[2]) for x in st["log"][n0:]]
+    first = [("GET", "object-properties/Chain", None), ("GET", "object-properties/Evil/API/Rigs", None), ("PUT", "object-properties/Chain", '{"ModuleType12":%d}' % types.index("Tri Fuzz")),
+             ("GET", "object-properties/Chain", None), ("GET", "object-properties/Evil/API/Rigs", None)]
+    rest = [("GET", "object-%s" % p, None) for p in ("properties/Evil/Gui", "properties/Evil/API/Rigs", "properties/Chain", "properties/Evil/Engine/FootSwitch", "meta/Graphic_EQ", "meta/BBD_Delay",
+                                                     "meta/Tri_Fuzz", "properties/Tri_Fuzz", "properties/Graphic_EQ", "properties/Chain")]
+    ok(log[:5] == first and sorted(map(str, log[5:])) == sorted(map(str, rest)), "W53 Tri Fuzz from its kind: the 15 requests of the list before the kinds, one PUT (%r)" % [x for x in log if x not in first + rest])
+    at = page.evaluate("() => { const r = document.getElementById('__flexrig_remote').shadowRoot; return [r.getElementById('frr-sh').contains(r.activeElement), r.querySelector('#frr-pn h2').textContent]; }")
+    ok(at[0] and "Tri Fuzz" in at[1], "W53 the block's sheet follows, the focus in it (%r)" % at)
+    # a type that stands already and has a second entry: the twin rule, nothing sent (Para EQ twice: no such entry, as before)
+    ok(not errs, "W53 no page errors (kinds): %s" % errs[:3])
+    ctx.close()
+
+    # 5 names the table lacks: placed by their words, else 그 밖 last; a second entry of the unit ('Para EQ 2') and its rule
+    st, types, _ = w53_full(more=["NAM", "Graphic Bass EQ", "Foo Fuzz", "Zzz", "Para EQ 2"])
+    st["chain"][10] = 0
+    ctx, page, errs = rem_page(browser, kw, st, view="table")
+    rslot(page, 12)
+    page.wait_for_selector("#frr-pn [data-add]", timeout=5000)
+    rem_quiet(page, st)
+    by = {b[0]: b[2] for b in btns()}
+    ok([by[n] for n in ("NAM", "Graphic Bass EQ", "Foo Fuzz", "Zzz", "Para EQ 2")] == ["amp", "eq", "drive", "etc", "eq"] and len(btns()) == 141,
+       "W53 names the table lacks: NAM 앰프, Graphic Bass EQ EQ, Foo Fuzz 드라이브, Zzz 그 밖")
+    c = chips()
+    ok(c[-1][0] == "etc" and c[-1][2] == "그 밖 1개" and btns()[-1][0] == "Zzz" and [h[1] for h in heads("p") if h[0] == "drive"][-1] == "그 밖1",
+       "W53 그 밖 last, and under the sub-heads of a kind (%r)" % c[-1])
+    n0 = len(dev_writes(st))
+    page.locator("#frr-pn [data-add]", has_text=re.compile("^Para EQ$")).click()
+    page.wait_for_timeout(400)
+    ok(len(dev_writes(st)) == n0 and "Para EQ 2 고르기" in page.locator("#frr-st").inner_text(), "W53 a block that stands with a second entry in the list: not sent, the entry named (%s)" % page.locator("#frr-st").inner_text())
+    ctx.close()
+
+    # 6 사이에 넣기: the same list (one Para EQ, so that the blocks after 8 may move)
+    st, types, _ = w53_full()
+    st["chain"][10] = 0
+    ctx, page, errs = rem_page(browser, kw, st, view=None)
+    page.locator("#frr-mv [data-a='mvsw']").first.dispatch_event("click")
+    page.locator("#frr [data-a='put']").first.click()
+    page.locator("#frr-cv .cvg[data-v='8']").first.click()
+    ok(rem_until(page, lambda: len(btns("gapadd")) == 136 and "확인 중" not in page.locator("#frr-gpl").inner_text()), "W53 사이에 넣기: every block of the list")
+    rem_quiet(page, st)
+    n0 = len(st["log"])
+    ok([[b[0], b[1], b[2]] for b in btns("gapadd")] == [[b[0], b[1], b[2]] for b in all_] and [x[0] for x in chips()] == [""] + ids and page.locator("#frr-gq").count() == 1,
+       "W53 사이에 넣기: the same kinds, order and numbers")
+    kind("reverb")
+    ok(shown("gapadd") == table["reverb"] and len(st["log"]) == n0, "W53 사이에 넣기: a kind hides the others, sends nothing")
+    w53_sizes(page, "사이에 넣기, 리버브")
+    page.locator("#frr-gq").fill("tri")
+    ok(shown("gapadd") == [n for k in ids for n in table[k] if "tri" in n.lower()], "W53 사이에 넣기: the search over all kinds")
+    ok(not errs and not dev_writes(st), "W53 no page errors, no write (사이에 넣기): %s" % errs[:3])
+    ctx.close()
+
+    # 7 a song Rig reads only: no list
+    st, types, _ = w53_full("YOU")
+    ctx, page, errs = rem_page(browser, kw, st, view="table")
+    if page.locator("#frr [data-slot='12']").count():
+        rslot(page, 12)
+        page.wait_for_timeout(200)
+    ok(not btns() and not page.locator("#frr-pn .kg").count() and not dev_writes(st), "W53 a song Rig: no block list, no kinds")
+    ctx.close()
+
+
+def w53_model(browser, kw):
+    """v0.33.0 모델 고르기 (sources/remote_v0330/plan.md 4.3): the amps, cabs and mics by maker with the original of each. The
+    rows are the unit's own list, a press sends what the select sent: one Rig read, one PUT of one key, the block read again."""
+    MD = w53_table("MD")
+    row = lambda l, n: ([r for r in MD[l] if r[0].lower() == n.lower()] or [None])[0]
+    st, types, opts = w53_full()
+    A = opts["Amp"]["Type"]
+    NOW, DUO = A.index("82 Lead 800 100W"), A.index("67 Black Duo")
+    st["objs"]["Amp"]["props"].update({"Type": NOW, "Type2": A.index("65 J45")})
+    ctx, page, errs = rem_page(browser, kw, st, view="table")
+    rows = lambda: page.evaluate("""() => Array.from(document.getElementById('__flexrig_remote').shadowRoot.querySelectorAll('#frr-pn .ml [data-a=md]'))
+      .map(b => [+b.getAttribute('data-v'), b.querySelector('b').textContent, (b.querySelector('small') || {textContent: ''}).textContent, b.getAttribute('aria-pressed'), b.getClientRects().length > 0, getComputedStyle(b.querySelector('b'), '::after').content])""")
+    heads = lambda: page.evaluate("() => Array.from(document.getElementById('__flexrig_remote').shadowRoot.querySelectorAll('#frr-pn .ml .mdh')).filter(p => p.getClientRects().length).map(p => p.textContent)")
+    chips = lambda: page.evaluate("() => Array.from(document.getElementById('__flexrig_remote').shadowRoot.querySelectorAll('#frr-pn .mdj button')).map(b => b.textContent)")
+    label = lambda: page.locator("#frr-sh").get_attribute("aria-label")
+    LAST = lambda: page.locator("#frr-last").inner_text()
+    cell = lambda k: page.locator("#frr-pn .row[data-k='%s'] .mdl" % k)
+    text = lambda k: cell(k).evaluate("(e) => [e.querySelector('b').textContent, (e.querySelector('small') || {textContent: ''}).textContent]")
+    focus = lambda k: page.evaluate("(k) => { const a = document.getElementById('__flexrig_remote').shadowRoot.activeElement; return !!a && a.classList.contains('mdl') && a.closest('[data-k]').getAttribute('data-k') === k; }", k)
+    sent = lambda n: [(x[0], x[1].split("/api/v1/")[1].replace("/Evil/Engine/Patch/", " "), x[2]) for x in st["log"][n:]]
+
+    def block(n, k):
+        rslot(page, n)
+        page.wait_for_selector("#frr-pn .row[data-k='%s']" % k, state="attached", timeout=5000)
+        rem_quiet(page, st)
+
+    def chooser(k):
+        cell(k).evaluate("e => e.click()")
+        page.wait_for_selector("#frr-pn #frr-mq", timeout=5000)
+
+    # 1 the cell, and the chooser with the unit's 53
+    block(4, "Type")
+    ok(text("Type") == ["82 Lead 800 100W", "Marshall JCM800 (Normal)"] and page.locator("#frr-pn .row[data-k='Type'] select.vh").count() == 1,
+       "W53 the model in the block sheet with its original, the select kept but not shown (%r)" % text("Type"))
+    n0 = len(st["log"])
+    cell("Type").click()
+    page.wait_for_selector("#frr-mq", timeout=5000)
+    r = rows()
+    ok(sorted(x[0] for x in r) == list(range(53)) and all(x[1] == A[x[0]] for x in r) and all(x[4] for x in r), "W53 53 rows, the numbers of the unit's list once each")
+    ok([x[2] for x in r] == [row("amp", x[1])[2] for x in r] and [x[0] for x in r if x[3] == "true"] == [NOW] and [x[0] for x in r if '지금' in x[5]] == [NOW],
+       "W53 the original under each name, 지금 on the model that is on")
+    makers = {}
+    for n in A:
+        makers.setdefault(row("amp", n)[1], []).append(n)
+    want = [(m, l) for m, l in makers.items() if len(l) > 1]
+    want.append(("그 밖", [n for n in A if len(makers[row("amp", n)[1]]) == 1]))
+    ok(chips() == ["%s %d" % (m, len(l)) for m, l in want] and heads() == ["%s%d" % (m, len(l)) for m, l in want] and [x[1] for x in r] == [n for m, l in want for n in l] and chips()[0] == "Fender 13",
+       "W53 by maker in the unit's order, one-model makers under 그 밖 (%r)" % chips())
+    h = page.locator("#frr-pn h2").evaluate("e => [e.querySelector('small').textContent, e.lastChild.textContent]")
+    ok(label() == "Amp 모델" and h == ["4번 칸 Amp · 53", "모델"] and len(st["log"]) == n0, "W53 the sheet is named Amp 모델, opening it sends nothing (%r, %r)" % (label(), h))
+    w53_sizes(page, "모델")
+    # a maker's chip: its first row at the top, focus there, nothing sent
+    page.locator("#frr-pn .mdj button", has_text="Peavey").click()
+    p = page.evaluate("""() => { const r = document.getElementById('__flexrig_remote').shadowRoot, sh = r.getElementById('frr-sh').getBoundingClientRect(), a = r.activeElement, q = a.previousElementSibling;
+      return [a.querySelector('b') && a.querySelector('b').textContent, q.className, q.getBoundingClientRect().top - sh.top, sh.height]; }""")
+    ok(p[0] == makers["Peavey"][0] and p[1] == "mdh" and -1 <= p[2] < p[3] / 2 and len(st["log"]) == n0, "W53 Peavey: its head in sight, the focus on its first model (%r)" % p)
+    # the search: names and originals, no empty head
+    page.locator("#frr-mq").fill("JCM800")
+    s = [x for x in rows() if x[4]]
+    ok([x[1] for x in s] == [n for n in A if "jcm800" in (n + row("amp", n)[2]).lower()] and len(s) >= 5 and heads() == ["Marshall10"], "W53 JCM800 finds the originals (%r, %r)" % ([x[1] for x in s], heads()))
+    page.locator("#frr-mq").fill("zzzz")
+    ok(not [x for x in rows() if x[4]] and heads() == [], "W53 a search without a hit: no empty head")
+
+    # 2 back without a pick: ‹ Amp, Escape, the model of now; nothing is sent and the focus is on the cell again
+    page.locator("#frr-pn [data-a='mdshut']").click()
+    ok(cell("Type").is_visible() and focus("Type") and label() != "Amp 모델" and page.locator("#frr-mq").count() == 0, "W53 ‹ Amp: the block sheet as before, the focus on the model")
+    chooser("Type")
+    page.keyboard.press("Escape")
+    ok(page.locator("#frr-mq").count() == 0 and page.locator("#frr-sh").is_visible() and focus("Type"), "W53 Escape goes back one step, the sheet stays")
+    chooser("Type")
+    page.locator("#frr-pn .ml [aria-pressed='true']").click()
+    ok(page.locator("#frr-mq").count() == 0 and focus("Type") and len(st["log"]) == n0, "W53 the model that is on: back, nothing sent (%r)" % sent(n0))
+
+    # 3 the pick, from the keyboard: one Rig read, one PUT, the block read again
+    chooser("Type")
+    page.locator("#frr-pn .ml [data-v='%d']" % DUO).focus()
+    page.keyboard.press("Enter")
+    ok(page.locator("#frr-mq").count() == 0 and text("Type") == ["67 Black Duo", "Fender Twin Reverb \"Blackface\""], "W53 the block sheet at once, with the name chosen (%r)" % text("Type"))
+    rem_quiet(page, st)
+    want = [("GET", "object-properties/Evil/API/Rigs", None), ("PUT", "object-properties Amp", '{"Type":%d}' % DUO), ("GET", "object-meta Amp", None), ("GET", "object-properties Amp", None)]
+    ok(sent(n0) == want and st["objs"]["Amp"]["props"]["Type"] == DUO, "W53 67 Black Duo: the four requests of the select, one PUT of one key (%r)" % sent(n0))
+    ok(text("Type")[0] == "67 Black Duo" and focus("Type") and "Type" in LAST(), "W53 read back: the cell shows it, the focus is on it again, the line says it (%s)" % LAST())
+    # the select under it still works (screen readers)
+    n0 = len(st["log"])
+    page.locator("#frr-pn .row[data-k='Type'] select").select_option("2")
+    rem_quiet(page, st)
+    ok(sent(n0) == [want[0], (want[1][0], want[1][1], '{"Type":2}')] + want[2:] and text("Type")[0] == A[2], "W53 the hidden select changes the model as before, the cell follows (%r)" % text("Type"))
+    # read again while the chooser is open: it stays, with what is typed
+    chooser("Type")
+    page.locator("#frr-mq").fill("twin")
+    n0 = len(st["log"])
+    page.locator("#frr [data-a='reload']").first.dispatch_event("click")
+    rem_until(page, lambda: len(st["log"]) > n0 + 3)
+    rem_quiet(page, st)
+    ok(page.locator("#frr-mq").count() == 1 and page.locator("#frr-mq").input_value() == "twin" and 0 < len([x for x in rows() if x[4]]) < 10, "W53 다시 읽기 under it: the chooser and the search stay")
+    page.locator("#frr-pn [data-a='mdshut']").click()
+
+    # 4 the second amp, the cab and the mic have their own lists; every other choice keeps its select
+    chooser("Type2")
+    ok(len(rows()) == 53 and [x[1] for x in rows() if x[3] == "true"] == ["65 J45"], "W53 Type2: its own model marked")
+    page.locator("#frr-pn .ml [data-v='0']").click()
+    rem_quiet(page, st)
+    ok(st["objs"]["Amp"]["props"]["Type2"] == 0 and st["objs"]["Amp"]["props"]["Type"] == 2 and dev_writes(st)[-1][2] == '{"Type2":0}' and focus("Type2"), "W53 Type2 sends Type2 alone")
+    ok(not cell("TremRate").count() and page.locator("#frr-pn .row[data-k='TremRate'] select:not(.vh)").count() == 1, "W53 a note value keeps its select")
+    block(5, "CabType")
+    chooser("CabType")
+    ok([x[1] for x in sorted(rows())] == opts["Cab"]["CabType"] and label() == "Cab 모델" and all(x[2] for x in rows()) and chips()[-1].startswith("그 밖"), "W53 Cab: 15 cabs by maker (%r)" % chips())
+    page.locator("#frr-pn [data-a='mdshut']").click()
+    chooser("MicType")
+    ok([x[1] for x in rows()] == opts["Cab"]["MicType"] and not chips() and not heads() and rows()[0][2] == row("mic", rows()[0][1])[2] and "MicType 8" in page.locator("#frr-pn h2 small").text_content(),
+       "W53 the 8 mics stand as one list, the original under each (%r)" % rows()[0])
+    w53_sizes(page, "마이크")
+    page.locator("#frr-pn [data-a='mdshut']").click()
+    block(3, "Type")
+    ok(not cell("Type").count() and page.locator("#frr-pn .row[data-k='Type'] select").is_visible() and page.locator("#frr-pn .row[data-k='Type'] select option").all_text_contents() == opts["Palace OD"]["Type"],
+       "W53 Palace OD's Type is no model: its select stays")
+    ok(not errs, "W53 no page errors (models): %s" % errs[:3])
+    ctx.close()
+
+    # 5 ReValver: two names that differ in a sign alone are two amps; a name the table lacks stands under 그 밖 and is sent
+    st, types, opts = w53_full(swap={"Amp": "ReValver Amp", "Cab": "ReValver Cab"})
+    l = st["objs"]["ReValver_Amp"]["meta"]["properties"]["Type"]
+    l["x-options"]["strings"].append("27 Zzz")
+    l["maximum"] += 1
+    ctx, page, errs = rem_page(browser, kw, st, view="table")
+    block(4, "Type")
+    chooser("Type")
+    by = {x[1]: x for x in rows()}
+    ok(by["05 Peavey 6505 Clean"][2] == "Peavey 6505 (Clean Channel)" and by["05 Peavey 6505+ Clean"][2] == "Peavey 6505+ (Clean Channel)", "W53 05 Peavey 6505 Clean and 6505+ Clean: two originals")
+    ok(by["27 Zzz"][2] == "" and rows()[-1][1] == "27 Zzz" and chips()[-1].startswith("그 밖"), "W53 a name the table lacks: last under 그 밖, no original (%r)" % rows()[-1])
+    page.locator("#frr-pn .ml [data-v='47']").click()
+    rem_quiet(page, st)
+    ok(dev_writes(st)[-1][2] == '{"Type":47}' and text("Type") == ["27 Zzz", ""], "W53 it is sent like any other")
+    block(5, "MicType")
+    chooser("MicType")
+    ok(len(rows()) == 31 and len(chips()) >= 5 and all(x[2] for x in rows()), "W53 the 31 mics of ReValver Cab by maker (%r)" % chips())
+    ctx.close()
+
+    # 6 a block put in a moment ago: the model waits for its 1.5 s; the remote closed meanwhile: nothing goes out
+    for shut in (False, True):
+        st, types, opts = w53_full(swap={"Amp": "Volume", "Volume": "Gray Comp", "Gray Comp": "Tri Fuzz"})
+        DEV_BLOCKS["Amp Clone"] = DEV_BLOCKS["Amp"]
+        meta = {"On": DEV_BOOL, "Type": {"type": "integer", "minimum": 0, "maximum": 52, "x-options": {"strings": list(opts["Amp"]["Type"])}}}
+        was = DEV_BLOCKS["Amp"]
+        DEV_BLOCKS["Amp"] = (meta, {"On": True, "Type": 0})
+        try:
+            ctx, page, errs = rem_page(browser, kw, st, view="table")
+            page.evaluate(W53_NET, {"GET": 0, "PUT": 0})
+            rslot(page, 12)
+            page.wait_for_selector("#frr-pn [data-add]", timeout=5000)
+            page.locator("#frr-pn [data-add]", has_text=re.compile("^Amp$")).click()
+            page.wait_for_selector("#frr-pn .mdl", timeout=5000)
+            page.evaluate("""() => { const r = document.getElementById('__flexrig_remote').shadowRoot; r.querySelector('#frr-pn .mdl').click(); r.querySelector("#frr-pn .ml [data-v='7']").click(); }""")
+            if shut:
+                page.evaluate("() => window.__flexrigRemote.hide()")
+            page.wait_for_timeout(2500)
+            ev = [e for e in page.evaluate("() => window.__f.l") if e["m"] == "PUT"]
+            if shut:
+                ok([e["n"] for e in ev] == ["Chain"], "W53 closed while the model waits: not sent (%r)" % [e["b"] for e in ev])
+            else:
+                ok([e["n"] for e in ev] == ["Chain", "Amp"] and ev[1]["b"] == '{"Type":7}' and ev[1]["t"] - ev[0]["t"] >= 1400, "W53 a model for a block just put in waits 1.5 s, then goes once (%r)" % [(e["n"], e["b"]) for e in ev])
+        finally:
+            DEV_BLOCKS["Amp"] = was
+            DEV_BLOCKS.pop("Amp Clone", None)
+        ctx.close()
+
+    # 7 a song Rig: the model is shown, the chooser stays shut
+    st, types, opts = w53_full("YOU")
+    ctx, page, errs = rem_page(browser, kw, st, view="table")
+    block(4, "Type")
+    ok(cell("Type").is_disabled() and text("Type")[0] == A[0], "W53 a song Rig: the model to read, its button off")
+    cell("Type").evaluate("e => e.click()")
+    ok(not page.locator("#frr-mq").count() and not dev_writes(st), "W53 a song Rig: no chooser, no write")
+    ctx.close()
+
+
 def share(claims):
     """v0.29.0: this process is one of --jobs workers. Every test main() calls is taken by the worker that first makes its
     file in the folder claims; the others step over it. A test called inside another test runs as it is."""
@@ -31887,6 +32264,8 @@ def main():
             w53_fast(browser, kw)
             w53_order(browser, kw)
             w53_stop(browser, kw)
+            w53_kind(browser, kw)
+            w53_model(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             # v0.27.2 (GPT review v0.9.0): a context a test left open stops routing before the browser closes, so no
