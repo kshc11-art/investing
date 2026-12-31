@@ -11363,7 +11363,7 @@ def w51_ready(page, st, run):
         rem_scene(page, st, 3)
         return "#frr-pn [data-a='%s'][data-v='1']" % ("sccopy" if run == "copy" else "scswap")
     if run == "ins":
-        page.locator("#frr .acts [data-a='put']").click()
+        page.locator("#frr [data-a='put']").click()
         page.locator("#frr [data-a='gap'][data-v='8']").click()
         rem_quiet(page, st)
         return "#frr-pn [data-a='gapadd'][data-v='%d']" % YOU_TYPES.index("Tri Fuzz")
@@ -31101,7 +31101,7 @@ def w53_fast(browser, kw):
        "W53 하나 더 is not offered on such a unit (%r)" % page.locator("#frr-pn [data-dup]").inner_text())
     rclose(page)
     rview(page, "chain")
-    page.locator("#frr .acts [data-a='put']").click()
+    page.locator("#frr [data-a='put']").click()
     page.locator("#frr [data-a='gap'][data-v='8']").click()
     rem_quiet(page, st)
     page.locator("#frr-pn [data-a='gapadd'][data-v='%d']" % TW.index("Para EQ")).click()
