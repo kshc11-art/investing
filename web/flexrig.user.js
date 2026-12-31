@@ -6664,9 +6664,11 @@
     var at = klAt(), out = [], by = {}, k = KD.k.concat(['etc|그 밖']), i, j, x, g, w, seen;
     for (i = 0; i < k.length; i++) { x = k[i].split('|'); out.push(by[x[0]] = { id: x[0], name: x[1], n: 0, l: [], subs: [] }); }
     for (i = 0; i < l.length; i++) {
-      x = kindOf(S.types[l[i]]);
-      g = by[x] || by.etc;
-      w = at['$' + kdKey(S.types[l[i]])];
+      x = S.types[l[i]];
+      g = by[kindOf(x)] || by.etc;
+      w = at['$' + kdKey(x)];
+      // the unit's entry for a second block ('Para EQ 2') stands behind the first
+      if (!w && / [23]$/.test(x) && (w = at['$' + kdKey(x.slice(0, -2))])) w = [w[0], w[1], w[2] + x.slice(-1) / 10];
       g.l.push(w && w[0] === g.id ? { i: l[i], s: w[1], p: w[2] } : { i: l[i], s: null, p: 1e6 + l[i] });
       g.n++;
     }

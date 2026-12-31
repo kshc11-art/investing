@@ -31539,15 +31539,17 @@ def w53_kind(browser, kw):
     ctx.close()
 
     # 5 names the table lacks: placed by their words, else 그 밖 last; a second entry of the unit ('Para EQ 2') and its rule
-    st, types, _ = w53_full(more=["NAM", "Graphic Bass EQ", "Foo Fuzz", "Zzz", "Para EQ 2"])
+    st, types, _ = w53_full(more=["NAM", "Graphic Bass EQ", "Foo Fuzz", "Zzz", "Para EQ 2", "Palace OD 2"])
     st["chain"][10] = 0
     ctx, page, errs = rem_page(browser, kw, st, view="table")
     rslot(page, 12)
     page.wait_for_selector("#frr-pn [data-add]", timeout=5000)
     rem_quiet(page, st)
     by = {b[0]: b[2] for b in btns()}
-    ok([by[n] for n in ("NAM", "Graphic Bass EQ", "Foo Fuzz", "Zzz", "Para EQ 2")] == ["amp", "eq", "drive", "etc", "eq"] and len(btns()) == 141,
+    ok([by[n] for n in ("NAM", "Graphic Bass EQ", "Foo Fuzz", "Zzz", "Para EQ 2")] == ["amp", "eq", "drive", "etc", "eq"] and len(btns()) == 142,
        "W53 names the table lacks: NAM 앰프, Graphic Bass EQ EQ, Foo Fuzz 드라이브, Zzz 그 밖")
+    o = [b[0] for b in btns()]
+    ok([o[o.index(n) + 1] for n in ("Para EQ", "Palace OD")] == ["Para EQ 2", "Palace OD 2"] and by["Palace OD 2"] == "drive", "W53 the unit's entry for a second block stands behind the first")
     c = chips()
     ok(c[-1][0] == "etc" and c[-1][2] == "그 밖 1개" and btns()[-1][0] == "Zzz" and [h[1] for h in heads("p") if h[0] == "drive"][-1] == "그 밖1",
        "W53 그 밖 last, and under the sub-heads of a kind (%r)" % c[-1])
