@@ -32354,9 +32354,27 @@ def w53_order(browser, kw):
         if t1 != t0 or [t for t in now if t != "Empty Slot"] != want or len(cw) != 2 * len(p["l"]) or "맞음" not in dg_line(page2) or "다름" in dg_line(page2) or w53_rules(ev):
             bad.append((r, dg_line(page2)[:200], [t for t in now if t != "Empty Slot"] == want, [b for b in t0 if t0[b] != t1.get(b)], w53_rules(ev)[:2]))
     ok(did >= 8 and not bad and most <= 2, "W53 %d random orders end as asked with every value and Scene state, 2 chain writes a block, two out at most (%r, most %d)" % (did, bad[:2], most))
-    ok(not errs and not errs2, "W53 order: no page errors (%r)" % (errs + errs2)[:3])
+    # 5 a unit that lists a second block of a kind as an entry of its own (amendment D6): no lock, both move
+    TW = YOU_TYPES + ["Para EQ 2"]
+    DEV_BLOCKS["Para EQ 2"] = DEV_BLOCKS["Para EQ"]
+    st3 = dg_unit()
+    st3["types"], st3["chain"], st3["objs"] = TW, YOU_CHAIN[:10] + [TW.index("Para EQ 2"), 0, 0, 0], {}
+    for s in range(1, 15):
+        dev_make(st3, s)
+    st3["objs"]["Para_EQ"]["props"].update(Gain1=0.31, Freq1=0.62)
+    st3["objs"]["Para_EQ_2"]["props"].update(Gain1=0.77, Freq1=0.18)
+    ctx3, page3, errs3 = dg_open(browser, kw, st3, settle=150)
+    t0, _ = dg_truth(st3)
+    r = page3.evaluate("(a) => __dg.go(a, 11)", [1, 3, 2, 4, 5, 6, 7, 8, 9, 11, 10])
+    dg_done(page3, st3)
+    t1, now = dg_truth(st3)
+    now = [t for t in now if t != "Empty Slot"]
+    ok(page3.locator("#frr-cv .hd.no").count() == 0 and r is True and t1 == t0 and now == ["Gray Comp", "Palace OD", "Para EQ", "Amp", "Cab", "C2 Chorus", "Volume", "Graphic EQ", "BBD Delay", "Para EQ 2", "AIR Reverb"],
+       "W53 a second block with a number of its own is not locked, both stand with their values (%r, %r)" % (r, now))
+    ok(not errs and not errs2 and not errs3, "W53 order: no page errors (%r)" % (errs + errs2 + errs3)[:3])
     ctx.close()
     ctx2.close()
+    ctx3.close()
 
 
 def w53_stop(browser, kw):
