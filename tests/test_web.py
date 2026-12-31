@@ -24704,12 +24704,11 @@ def w49_checks(browser, kw):
         page.wait_for_timeout(60)
         v = page.locator(sel).first.text_content() if page.locator(sel).count() else ""
         ok(v and not re.search("실기 (체크|기록|확인|항목)", v), "W49 one name on %s (%r)" % (h, re.findall(".{0,12}실기 (?:체크|기록|확인|항목).{0,12}", v)[:3] if v else "none"))
-    # final review: H-43 can be done on a design with a block kind twice (nine of ten have Para EQ twice): the second one goes
-    # out first, a kind that is not there yet goes in; the remote reads the other rig, so its own mark goes too
+    # final review: H-43 can be done on a design with a block kind twice (nine of ten have Para EQ twice)
     every = [x for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for i in g["items"] for x in i.get("steps", [])]
     h43 = next(i for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for i in g["items"] if i["id"] == "H-43")["steps"]
-    k = [i for i, x in enumerate(h43) if "같은 종류가 둘" in x and "빼기" in x]
-    ok(len(k) == 1 and "없던 종류" in h43[k[0] + 1] and "+ 여기에 넣기" in h43[k[0] + 1] and "Discard" in h43[k[0] - 1] and h43[k[0] - 1].count("다시 읽기") == 2, "W49 H-43 names what to prepare (%r)" % h43[5:8])
+    # v0.33.0: three short steps: a move with two Para EQ in the Rig, the report of the same page, the unit's screen
+    ok(len(h43) == 3 and "Para EQ가 둘" in h43[0] and "↓ 뒤 칸" in h43[0] and "API 확인" in h43[1] and "mv와 twin" in h43[1] and "기기 화면" in h43[2] and all("사진" in x for x in h43), "W49 H-43 names what to prepare and the three pictures (%r)" % h43)
     # the buttons a step quotes, as the remote draws them (its comments quote old names, so its source is no proof)
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     st = dev_rigset(dev_you("TST-YOU"), dev_you("YOU"))
@@ -25075,10 +25074,12 @@ def w50_words(browser, kw):
     bad = [(i, w) for i in H for x in [item[i]["t"]] + item[i]["steps"] + item[i]["cells"] for w in has(x)]
     ok(not bad, "W50 words d) no old word in the checks of the remote (%r)" % bad[:5])
     ok(item["H-16"]["t"] == "리모컨 첫 확인 (TST 복사본에서)" and "매뉴얼 기기 탭 › 리모컨 안내대로 Userscripts 설정" in item["H-16"]["cells"][0], "W50 words d) H-16: its title and the way to the set-up")
-    up = [item[i]["steps"][0] for i in ("H-43", "H-44", "H-45")]
+    # v0.33.0: H-43 is three short steps, its first one names the version
+    up = [item[i]["steps"][0] for i in ("H-44", "H-45")]
     # v0.32.0: H-45 needs the version that has 기기 따라가기
-    ok([x.replace(v, "") for x, v in zip(up, ("v0.31.0", "v0.31.0", "v0.32.0"))] == ["Userscripts → 업데이트 확인 · 통과: 리모컨 기기 탭 버전이  이상"] * 3, "W50 words d) H-43~H-45 start with the update (%r)" % up)
-    ok(any(KEEP in x and "시험 기능 켜기" in x for x in item["H-43"]["steps"]), "W50 words d) H-43 names the switch by both words")
+    ok([x.replace(v, "") for x, v in zip(up, ("v0.31.0", "v0.32.0"))] == ["Userscripts → 업데이트 확인 · 통과: 리모컨 기기 탭 버전이  이상"] * 2 and "리모컨 v0.33.0 이상" in item["H-43"]["steps"][0], "W50 words d) H-44 and H-45 start with the update, H-43 names the version (%r)" % up)
+    # v0.33.0: the old word of the switch goes: H-43 needs a remote that has the new one
+    ok(any("시험 기능 켜기" in x for x in item["H-43"]["steps"]) and not any(KEEP in x for x in item["H-43"]["steps"]), "W50 words d) H-43 names the switch as the remote does")
     # what a step quotes, letter for letter on the remote: a label of the steps that the remote does not draw is a mistake
     every = " ".join(x for i in H for x in item[i]["steps"])
     NAMES = ["시험 기능", "복사본 만들기", "새 이름으로 저장", "API 확인", "↓ 뒤 칸", "Scene 표", "Rig 불러오기", "다시 읽기", "블록 넣기", "저장", "리모컨 버전", "켬·끔 복사", "Scene 배정", "여기에 넣기"]
@@ -30956,6 +30957,22 @@ def w53_fast(browser, kw):
        "W53 a Scene called during the run: 켜짐 of the block is what that Scene stores, and the line says so (%r, On %r)" % (l[:200], st["objs"]["Graphic_EQ"]["props"]["On"]))
     ctx.close()
 
+    # and one called before anything was written back: the block is never turned on under it
+    st = you()
+    ctx, page, errs = start(st)
+    l, ev = go(page, st, at={4: lambda st: dev_fire(st, 2)})
+    ok("Scene 바뀜 · 켜짐은 A2 배정대로" in l and "다름" not in l and '{"On":true}' not in [e["b"] for e in puts(ev, "Graphic_EQ")] and st["objs"]["Graphic_EQ"]["props"]["On"] is False,
+       "W53 a Scene called before the values: the block stays off as that Scene stores it (%r, %r)" % (l[:200], [e["b"] for e in puts(ev, "Graphic_EQ")]))
+    ctx.close()
+
+    # a unit that answers each write 1.7 s late: a lot goes on a newer rig read, not on the one from beside the lot before
+    st = you()
+    ctx, page, errs = start(st)
+    page.evaluate("() => { window.__f.o.PUT = 1700; }")
+    l, ev = go(page, st)
+    ok("맞음" in l and "다름" not in l and not right(st) and not w53_rules(ev), "W53 slow answers: no write on a rig read of more than a second ago (%r, %r)" % (l[:120], w53_rules(ev)[:3]))
+    ctx.close()
+
     # 8 the look 3 s after the end, before 저장, before the next run: reads only
     st = you()
     ctx, page, errs = start(st, late=True)
@@ -30982,6 +30999,16 @@ def w53_fast(browser, kw):
     k = len(evs(page))
     page.wait_for_timeout(3200)
     ok(not [e for e in evs(page)[k:] if e["n"] == "Graphic_EQ"], "W53 and not a second time")
+    # 새 이름으로 저장 the same: a difference found then, and nothing is sent
+    rslot(page, 7)
+    l, ev = go(page, st, d=1)
+    st["objs"]["Volume"]["props"]["Volume"] = 0.1
+    k = len(evs(page))
+    page.evaluate("() => { window.prompt = () => 'TST-NEXT'; }")
+    rmenu(page, "saveas")
+    ended(page, st)
+    ev = evs(page)[k:]
+    ok("저장 안 함 · 옮긴 뒤 비교 안 됨: 값 1개 다름: Volume Volume" in line(page) and not [e for e in ev if e["m"] != "GET"], "W53 새 이름으로 저장 looks first too: a difference, and nothing is sent (%r)" % line(page)[:140])
     ctx.close()
     st = you()
     ctx, page, errs = start(st, late=True)
