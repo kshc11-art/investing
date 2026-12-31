@@ -33104,6 +33104,86 @@ def w53_gate(browser, kw):
     ctx.close()
 
 
+def w53_run(browser, kw):
+    """the run of a dropped order as the person sees it (plan 3.10, 6.4, 6.5, amendment D15): the panel, the rows in the wanted order,
+    멈춤 half way, a value that cannot be written back, 리모컨 닫기, and a stopped 앞 칸 that keeps its own way out."""
+    st = dg_unit()
+    ctx, page, errs = dg_open(browser, kw, st, settle=1500, wait=300)
+    f = Finger(page)
+    dg = lambda js: page.evaluate("() => { const D = __dg.DG, S = __dg.S, MV = __dg.MV, R = document.getElementById('__flexrig_remote').shadowRoot; return %s; }" % js)
+    rows = lambda: dg("[...R.querySelectorAll('#frr-cv .cvr b')].map(e => e.textContent)")
+    page.evaluate("() => { __dg.MV.on = true; }")
+    t0, first = dg_truth(st)
+
+    # 1 the panel and the rows, looked at on every change of the dock and of the rows
+    page.evaluate("""() => { __f.o.GET = __f.o.PUT = 60; const R = document.getElementById('__flexrig_remote').shadowRoot; window.__o = [];
+      const look = () => { if (__dg.DG.st === 'run') __o.push({ rows: [...R.querySelectorAll('#frr-cv .cvr b')].map(e => e.textContent).join(), ing: R.querySelectorAll('.r.ing').length, ln: [...R.querySelectorAll('.run .ln')].map(e => e.textContent.trim()).join(),
+        head: R.querySelector('.run h3') ? R.querySelector('.run h3').textContent : '', halt: [...R.querySelectorAll('[data-a=halt]')].length, last: R.getElementById('frr-last').textContent, again: R.querySelectorAll('[data-a=again]').length }); };
+      new MutationObserver(look).observe(R.getElementById('frr'), { childList: true, subtree: true, characterData: true }); }""")
+    f.drag(3, 6)
+    want = rows()
+    rem_until(page, lambda: dg("S.busy"))
+    dg_done(page, st)
+    o = page.evaluate("() => __o")
+    ok(o and {x["rows"] for x in o} == {",".join(want)}, "W53 run: the rows stay in the wanted order to the end (%r)" % list({x["rows"] for x in o})[:2])
+    ing = [x["ing"] for x in o]
+    ok(max(ing) == 4 and ing[-1] == 0 and all(b <= a or a == 0 for a, b in zip(ing, ing[1:])) and max(x["again"] for x in o) == 0, "W53 run: a row is dim until its block is there (%r)" % sorted(set(ing)))
+    pan = [x for x in o if x["ln"]]
+    ok(pan and pan[-1]["ln"] == "Palace OD 3 → 6번 칸,Amp 4 → 3번 칸,Cab 5 → 4번 칸,C2 Chorus 6 → 5번 칸,값 · Scene 배정 비교" and re.match(r"블록 옮기기약 \d+초 남음$", pan[-1]["head"]) and all(x["halt"] == 1 for x in pan),
+       "W53 run: the panel names each block, the seconds left, one 멈춤 on the screen (%r, %r)" % (pan[-1]["ln"] if pan else None, pan[-1]["head"] if pan else None))
+    ok(dg_truth(st)[0] == t0 and rows() == want and dg("D.st") == "done", "W53 run: done")
+    rem_until(page, lambda: dg("D.st") == "", 260)
+    ok(dg("D.st") == "" and page.locator("#frr-dk").is_hidden(), "W53 되돌리기 leaves by itself")
+
+    # 2 a value that cannot be written back: nothing is written, the order stands and waits for a press
+    st["objs"]["Volume"]["props"]["File"] = "x.wav"
+    n = len(dev_writes(st))
+    f.drag(7, 6)
+    rem_until(page, lambda: dg("S.busy"))
+    dg_done(page, st)
+    ok(len(dev_writes(st)) == n and "블록 옮기지 않음" in dg_line(page) and "File" in dg_line(page) and dg("D.st") == "btn" and rows()[5:7] != want[5:7], "W53 a value that cannot go back: 0 writes, the bar is still there (%r)" % dg_line(page)[:120])
+    del st["objs"]["Volume"]["props"]["File"]
+    page.locator("#frr-dk [data-a='ordno']").tap()
+    rem_until(page, lambda: dg("D.st") == "")
+
+    # 3 멈춤 half way: the unit's own rows, 확인할 것 with the two ways, then 처음대로 by the button
+    t1, was = dg_truth(st)
+    page.evaluate("() => { __f.halt = 3; }")
+    f.drag(3, 6)
+    rem_until(page, lambda: dg("S.busy"))
+    dg_done(page, st)
+    ok(dg("!!MV.pend") and dg("D.st") == "" and page.locator("#frr-ebox [data-a='ordrest']").is_visible() and page.locator("#frr-ebox [data-a='ordback']").is_visible() and page.locator("#frr-dk").is_hidden(),
+       "W53 멈춤: the order is in 확인할 것 with 이어서 and 처음대로 (%r)" % dg_line(page)[:120])
+    f.drag(1, 2)
+    ok(dg_line(page) == "방금 확인할 것 먼저" and dg("D.st") == "", "W53 no new order before it (%r)" % dg_line(page))
+    page.locator("#frr-ebox [data-a='ordback']").tap()
+    rem_until(page, lambda: dg("S.busy"))
+    dg_done(page, st)
+    ok(dg_truth(st) == (t1, was) and "처음대로 옮김: " in dg_line(page) and dg("!MV.pend && !MV.diff"), "W53 처음대로 (%r)" % dg_line(page)[:100])
+
+    # 4 a stopped 앞 칸 keeps 다시 넣기
+    page.locator("#frr-cv [data-slot='8']").tap()
+    rem_quiet(page, st, 200)
+    page.evaluate("() => { __f.halt = 1; }")
+    page.locator("#frr-pn [data-a='mv'][data-v='-1']").tap()
+    rem_until(page, lambda: dg("S.busy"))
+    dg_done(page, st)
+    ok("편집 탭의 다시 넣기" in dg_line(page) and page.locator("#frr-ebox [data-a='mvundo']").count() == 1 and page.locator("#frr-ebox [data-a='ordrest']").count() == 0, "W53 a stopped 앞 칸 still has 다시 넣기 (%r)" % dg_line(page)[-60:])
+    page.locator("#frr-ebox [data-a='mvundo']").tap()
+    rem_until(page, lambda: dg("S.busy"))
+    dg_done(page, st)
+    ok(dg_truth(st)[0] == t1, "W53 다시 넣기 as before")
+
+    # 5 리모컨 닫기 while it runs: what is out is the last
+    page.evaluate("() => { const f = window.fetch; let k = 0; window.fetch = (u, q) => { const p = f(u, q); if (q && q.method === 'PUT' && ++k === 2) { window.__n = 0; window.__flexrigRemote.hide(); } else if (k > 2 && q && q.method === 'PUT') window.__n++; return p; }; }")
+    f.drag(3, 6)
+    ok(rem_until(page, lambda: page.evaluate("() => window.__n === 0")), "W53 closed at the second write")
+    page.wait_for_timeout(1500)
+    n = page.evaluate("() => window.__n")
+    ok(n == 0 and not errs, "W53 리모컨 닫기 in a run: no write after it (%d), no page errors (%r)" % (n, errs[:3]))
+    ctx.close()
+
+
 def w53_pick(browser, kw):
     """고르기 (plan section 5): several blocks and several Scenes at once. The keys go out through sceneBatch, the blocks through chainSet
     one at a time; the Rig and the blocks are those of the press."""
@@ -33604,6 +33684,7 @@ def main():
             w54_demo(browser, kw)
             w53_drag(browser, kw)
             w53_gate(browser, kw)
+            w53_run(browser, kw)
             w53_pick(browser, kw)
             w53_kind(browser, kw)
             w53_model(browser, kw)

@@ -8152,7 +8152,9 @@
     k = p < v.a + DG_EDGE && p < q ? (p - v.a - DG_EDGE) / DG_EDGE : p > v.b - DG_EDGE && p > q ? (p - v.b + DG_EDGE) / DG_EDGE : 0;
     if (k) {
       t = d.w ? 'scrollLeft' : 'scrollTop';
-      d.pane[t] = Math.max(0, Math.min(d.max, d.pane[t] + DG_ROLL * Math.max(-1, Math.min(1, k))));
+      k = Math.max(-1, Math.min(1, k));
+      // slow where the edge begins, so a row near it can still be aimed at
+      d.pane[t] = Math.max(0, Math.min(d.max, d.pane[t] + DG_ROLL * k * Math.abs(k)));
       dgPlace(d);
     }
     d.raf = requestAnimationFrame(dgRoll);
@@ -8256,6 +8258,8 @@
     DG.step = DG.step === n ? 0 : n;
     drawGrid();
     dgFocus(n);
+    t = el.cv.querySelector('.ordstep');
+    if (t) t.scrollIntoView({ block: 'nearest' });
   };
   ACT.ordstep = function (t) {
     var v = +t.getAttribute('data-v'), n = DG.step, b;
