@@ -80,6 +80,7 @@
   //   SIGN.fs(g, n, o)          footswitch: 'tap' | 'hold' | 'two' (n '1+2') ; o.s seconds of a hold
   //   SIGN.touch(at, g, o)      a place on the small drawing of the unit, lit: at a key of SIGN.at; g 'tap' | 'dbl' | 'hold'
   //   SIGN.knob(d)  SIGN.drag(d)  SIGN.pedal(p)   turn 'left' | 'right' | ''; drag 'up' | 'down' | 'left' | 'right'; 'heel' | 'toe'
+  //   SIGN.pickup(p)            the pickup in use: 'neck' | 'mid' | 'bridge'
   //   SIGN.path(p)              menu path 'Menu > Global Settings > Wi-Fi' or a list, with the unit's icons
   //   SIGN.proof(k, o)          'book' 매뉴얼, 'ok' 기기에서 확인, 'todo' 기기 확인 전, 'own' 설계값; o.n another name
   //   SIGN.unit(k, o)           'real' the unit, 'pretend' the model of it
@@ -128,6 +129,7 @@
       pass: ['기록', '통과', '', '', '<path d="' + P.sel + '"/>'],
       fail: ['기록', '실패', '', '', '<circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/>'],
       part: ['기록', '부분', '부분', '', '<circle cx="12" cy="12" r="8.5"/><path class="f" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/>'],
+      pickup: ['연주', '픽업', '', '왼쪽이 넥, 오른쪽이 브릿지', '<path d="M6 6v12M12 6v12M18 6v12"/>'],
       hold2: ['기록', '보류', '보류', '', '<circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/>'],
       skip: ['기록', '해당 없음', '해당 없음', '', '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/>'],
       none2: ['기록', '미실시', '미실시', '', '<circle cx="12" cy="12" r="8.5" stroke-dasharray="3.3 3.38"/>']
@@ -224,6 +226,11 @@
     };
     S.knob = function (d) { return S.get('knob', { n: '노브 ' + (d === 'left' ? '왼쪽으로 돌리기' : d === 'right' ? '오른쪽으로 돌리기' : '돌리기'), cls: d === 'left' ? 'flip' : '' }); };
     S.drag = function (d) { return S.get('drag', { n: { up: '위로', down: '아래로', left: '왼쪽으로', right: '오른쪽으로' }[d] ? { up: '위로', down: '아래로', left: '왼쪽으로', right: '오른쪽으로' }[d] + ' 끌기' : '끌기', cls: 'to-' + (d || 'right') }); };
+    // the pickup in use of the three: 'neck' | 'mid' | 'bridge'
+    S.pickup = function (p, o) {
+      var x = { neck: 6, mid: 12, bridge: 18 }[p];
+      return S.get('pickup', { n: '픽업', mute: o && o.mute, d: '<path class="th" d="' + [6, 12, 18].filter(function (y) { return y !== x; }).map(function (y) { return 'M' + y + ' 7v10'; }).join('') + '"/><path class="hb" d="M' + x + ' 5.5v13"/>' });
+    };
     S.pedal = function (p) { return S.get(p === 'toe' ? 'toe' : 'heel'); };
     // ---- a menu path with the unit's own icons; the names of the unit stay (they are what the person looks for)
     var IC = { menu: 'menu', '메뉴': 'menu', save: 'save', 'hardware assign': 'fs', '+': 'plus' };
@@ -1242,6 +1249,7 @@
   };
   // the signs of the rows of 설계: two waves over each other, bars of a level, a list, a wish in words, the arrow out
   var TIC = {
+    wav: SIGN.svg('M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3'), mic: SIGN.svg('M12 3.5a3 3 0 0 1 3 3V12a3 3 0 0 1-6 0V6.5a3 3 0 0 1 3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3'),
     cmp: SIGN.svg('M3 9c1.5-3 3-3 4.5 0s3 3 4.5 0 3-3 4.5 0 3 3 4.5 0M3 16c1.5-3 3-3 4.5 0s3 3 4.5 0 3-3 4.5 0 3 3 4.5 0'),
     lvl: SIGN.svg('M6 19v-6M12 19V9M18 19V5'), list: SIGN.svg(KD.s.rig), ai: SIGN.svg('M4.5 5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5V17h-2A1.5 1.5 0 0 1 3 15.5v-9A1.5 1.5 0 0 1 4.5 5zM7.5 9.2h9M7.5 12.8h5'),
     send: SIGN.svg('M12 15V3.5M7.5 8 12 3.5 16.5 8M4.5 14v5.5h15V14')
@@ -3226,15 +3234,15 @@
       function card(r) {
         // v0.31.0: artist and tempo (what a bracket or colon adds is on the Rig's own line); a mark only where the check warns
         var s = r.validation.summary || {};
-        return '<li><a href="' + H('rig', r.id) + '"><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist + ' · ' + brief(r.tempoText)) + '</span></span>' +
+        return '<li><a href="' + H('rig', r.id) + '"><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist + ' · ' + brief(r.tempoText)) + '</span>' + rigChain(r, sceneByName(r, r.savedScene), { size: 'mini', mute: true }) + '</span>' +
           (s.verdict === 'STATIC PASS' ? '' : badge(s.verdict === 'FAIL' ? 'FAIL' : 'WARN', 'b-warn', s.verdict)) + '<span class="chev" aria-hidden="true"></span></a></li>';
       }
       // v0.31.0: on a phone without records 범용 Rig first, the song Rigs in the fold at the end
       var songs = D.rigs.filter(function (r) { return r.kind === 'song'; }).map(card), gen = general();
-      return '<h2>Rig</h2>' + (gen ? '<h3>' : '<h3>곡별 Rig</h3><ul class="setlist">' + songs.join('') + '</ul><h3 style="margin-top:18px">') + '범용 Rig</h3><ul class="setlist">' +
+      return '<h2>Rig</h2>' + (gen ? '<h3 class="sech">' : '<h3 class="sech">곡별 Rig</h3><ul class="setlist rigs">' + songs.join('') + '</ul><h3 class="sech">') + '범용 Rig</h3><ul class="setlist rigs">' +
         D.rigs.filter(function (r) { return r.kind !== 'song'; }).map(card).join('') + '</ul>' +
-        '<h3 style="margin-top:18px">AI 톤</h3><ul class="setlist"><li><a href="#ai"><span class="grow"><span class="rn">새 AI 톤 만들기</span><span class="who">AI에게 설계 부탁 → 검사 → 기기용 .rig 저장</span></span><span class="chev" aria-hidden="true"></span></a></li>' +
-        aiTones().map(aiCard).join('') + '</ul>' + (gen ? mineFold('rig', '곡 Rig ' + songs.length, '<ul class="setlist">' + songs.join('') + '</ul>') : '');
+        '<h3 class="sech">AI 톤</h3><ul class="setlist"><li><a href="#ai"><span class="gly">' + TIC.ai + '</span><span class="grow"><span class="rn">새 AI 톤 만들기</span><span class="who">AI에게 설계 부탁 → 검사 → 기기용 .rig 저장</span></span><span class="chev" aria-hidden="true"></span></a></li>' +
+        aiTones().map(aiCard).join('') + '</ul>' + (gen ? mineFold('rig', '곡 Rig ' + songs.length, '<ul class="setlist rigs">' + songs.join('') + '</ul>') : '');
     }
     var r = RIG[p[0]];
     if (!r) return '<p>Rig를 찾지 못했습니다.</p>';
@@ -3242,19 +3250,20 @@
     var tab = p[1] || 'scene', jump = RIGALIAS[tab];
     if (jump) { tab = jump[0]; setTimeout(function () { var el = document.getElementById(jump[1]); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }, 0); }
     var s = r.validation.summary || {};
-    var head = '<p><a href="#rig">‹ Rig 목록</a></p><h2>' + esc(r.title) + ' <span class="mut small">' + esc(r.artist) + '</span></h2>' +
+    // v0.34.1: the Rig's picture is its chain in the Scene picked below; the three ways on stand on one row
+    var head = '<p><a href="#rig">‹ Rig 목록</a></p><h2>' + esc(r.title) + ' <span class="mut small">' + esc(r.artist) + '</span></h2>' + rigChain(r, curScene(r)) +
       '<div class="rigact"><a class="btn pri" href="' + H('play', r.id) + '">' + ICON.play + '연주 시작</a><a class="btn" href="' + H('tab', r.id) + '">' + ICON.tab + '탭 연습</a><a class="btn" href="' + H('send', r.id) + '">입력표</a></div>' +
       // v0.31.0: what a bracket adds to the tempo ('Shazam, 청취 확인') is under 템포 in the fold; the mark 설계 took a line of its own at 320 px
-      '<details class="riginfo"><summary><span>' + esc(brief(r.tempoText)) + ' · 시작 ' + esc(r.savedScene) + (r.minFw && fwCmp(r.minFw, '4.0.0') > 0 ? ' · 펌웨어 ' + esc(r.minFw) + ' 이상' : '') + mark('설계') + '</span></summary>' +
+      '<details class="riginfo"><summary><span class="ri"><span>' + esc(brief(r.tempoText)) + '</span><span>시작 ' + esc(r.savedScene) + '</span>' + (r.minFw && fwCmp(r.minFw, '4.0.0') > 0 ? '<span class="fwt" role="img" aria-label="펌웨어 ' + esc(r.minFw) + ' 이상">펌웨어 ' + esc(r.minFw) + '+</span>' : '') + mark('설계') + '</span></summary>' +
       '<div class="row" style="margin:6px 0 8px">' + badge(s.verdict || '—', s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn') + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + badge('HARDWARE TEST REQUIRED', 'b-hw') + (r.minFw ? fwBadge(r.minFw) : '') + '</div><dl class="kv small"><dt>역할</dt><dd>' + esc(said(r.role, true)) + '</dd><dt>템포</dt><dd>' + esc(r.tempoText) + ' · Rig Tempo ' + esc((r.tempo || {}).mode) + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '') + '</dd>' +
-      '<dt>튜닝</dt><dd>' + esc(tuneLong(r)) + '</dd><dt>스위치</dt><dd>' + esc((r.footswitch || {}).function || '—') + ((r.footswitch || {}).fs2Hold ? ' · FS2 길게 ' + esc(r.footswitch.fs2Hold) : '') + ((r.footswitch || {}).fs3Hold ? ' · FS3 길게 ' + esc(r.footswitch.fs3Hold) : '') + '</dd>' +
+      '<dt>튜닝</dt><dd>' + esc(tuneLong(r)) + '</dd><dt>스위치</dt><dd>' + esc((r.footswitch || {}).function || '—') + ((r.footswitch || {}).fs2Hold ? ' · FS2 길게 ' + esc(r.footswitch.fs2Hold) : '') + ((r.footswitch || {}).fs3Hold ? ' · FS3 길게 ' + esc(r.footswitch.fs3Hold) : '') + '<br>Bank 전환: ' + esc(bankHow(r)) + '</dd>' +
       '<dt>저장 상태</dt><dd>' + esc(r.savedScene) + '</dd>' +
       '<dt>최소 펌웨어</dt><dd>' + (r.minFw ? esc(r.minFw) + ' 이상 (릴리스 노트 기준)<ul class="small">' + r.fwWhy.map(function (w) { return '<li>' + esc(said(w.replace(/^firmware [\d.]+ or later: /, ''))) + '</li>'; }).join('') + '</ul>' : '—') + '</dd>' +
       (r.variant ? '<dt>변형</dt><dd>' + esc(r.variant.of) + ' 기반 · ' + esc(r.variant.note || '') + '</dd>' : '') +
       '<dt>문서</dt><dd>' + r.docs.map(function (d) { return '<a ' + docHref(d.file) + '>' + esc((DOCF[d.file] ? DOCF[d.file].k + ' 문서 ' : d.file + ' ') + String(d.section || '').replace(/^(\d+)\.$/, '$1장')) + '</a>'; }).join(', ') + '</dd></dl></details>' +
       '<div class="seg rigseg" role="group" aria-label="Rig 화면">' + RIGTABS.map(function (t) { return '<button type="button" data-go="' + H('rig', r.id, t[0]) + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     var body = {
-      scene: function (x) { return rigScene(x) + '<h3 class="sech" id="rg-diff">Scene 바꾸면 달라지는 것</h3>' + rigDiff(x); },
+      scene: function (x) { return rigScene(x) + '<h3 class="sech rg-diff" id="rg-diff">Scene 바꾸면 달라지는 것</h3>' + rigDiff(x); },
       blocks: rigBlocks, cue: rigCue,
       pedal: function (x) { return '<h3 class="sech">페달</h3>' + rigPedal(x) + '<h3 class="sech" id="rg-level">Scene별 음량</h3>' + rigLevel(x) + rigLevelMore(); },
       check: function (x) { return '<div id="rg-train">' + rigTrain(x) + '</div>' + tcCard(x) + rigCheck(x); }
@@ -3290,38 +3299,63 @@
     var ch = (b.overrides || []).map(function (k) { return k + ' ' + fv(blockVal(b, k)); });
     return b.preset + (ch.length ? ' (변경: ' + ch.join(', ') + ')' : '');
   }
-  function tile(r, b, sc) {
-    var st = stateOf(b, sc), side = sideOf(b, sc), rs = resolve(b, side);
-    var k = kindOf(rs.view.model || rs.view.cab || b.block) || kindOf(b.block);
-    // spoken name = "슬롯" + the words on the tile in their order (label in name)
-    return '<button type="button" class="tile ' + st.cls + '" data-block="' + b.slot + '" data-side="' + side + '" style="--kc:' + (KCOL[k] || KCOL.fx) + '" aria-label="' + esc('슬롯 ' + b.slot + ' ' + st.label + ' ' + rs.name + ' ' + (rs.sub || b.role)) + '">' +
-      '<span class="led" aria-hidden="true"></span><div class="st"><span class="sl">' + b.slot + '</span> ' + esc(st.label) + '</div> <div class="nm">' + esc(rs.name) + '</div> <div class="sub">' + esc(rs.sub || b.role) + '</div></button>';
+  // v0.34.1: what a block is for in a word or three: its role up to the first ' · ', ': ', ', ' or bracket, of the side that plays
+  // ('A: 클린 (벌스) / B: …'); the whole role is in its sheet and in the name of its row
+  function roleShort(b, side) {
+    var t = said(String(b.role || ''), true).replace(/\*\*/g, '').replace(/\s*\[[^\]]*\]/g, ''), m = /^A: (.*?) \/ B: (.*?)(?: · .*)?$/.exec(t);
+    if (m) t = m[side === 'B' ? 2 : 1];
+    else if (b.doubling && t.indexOf(' / ') > 0) t = t.split(' / ')[side === 'B' ? 1 : 0];
+    if (/ → /.test(t)) return '';
+    return t.replace(/^[AB]\d(?:·[AB]\d)*: /, '').split(/ · |: | \(|, /)[0];
   }
+  // a state of the design as a state of a plate ('same' 그대로; an Auto-Engage block is off until its pedal moves)
+  function plState(st) { return { on: 'on', keep: 'same' }[st.cls] || 'off'; }
+  function bankHow(r) { return r.footswitch && r.footswitch.function === 'On Press' ? 'MIDI만 (On Press: Hold 불가)' : 'FS2 길게 (On Release)'; }
+  function scLed(s) { return LEDCOL[s.led] || RIGCOL[(s.pos + 3) % 8]; }
+  function scTwo(name) { var m = /^([AB]\d) (.+)$/.exec(name); return m ? [m[1], m[2]] : [name, '']; }
+  // one block as on the remote's 편집: its plate in the Scene picked, its name, what it is for, and its state in each Scene of the
+  // bank; an amp or a cab with two sides shows the side. The spoken name holds the words on the row in their order
+  function tile(r, b, sc, L) {
+    var st = stateOf(b, sc), side = sideOf(b, sc), v = resolve(b, side).view;
+    var name = v.model !== undefined ? (v.model || '모델 미설정') : v.cab !== undefined ? (v.cab || '캐비닛 미설정') : b.block;
+    var sub = [v.mic !== undefined ? (v.mic || 'Mic 미설정') : '', b.preset ? b.preset + ((b.overrides || []).length ? ' ' + b.overrides.map(function (k) { return k + ' ' + fv(blockVal(b, k)); }).join(' ') : '') : '', v.cab !== undefined ? '' : roleShort(b, side)].filter(Boolean).join(' · ');
+    var cell = L.map(function (s) { return s ? stateOf(b, s).cls : ''; }), ab = L.map(function (s, i) { return s && b.doubling && cell[i] === 'on' ? sideOf(b, s) : ''; });
+    var words = [name, b.slot + (sub ? ' ' + sub : '')].concat(ab.filter(Boolean)).join(' ');
+    return '<button type="button" class="tile ' + st.cls + '" data-block="' + b.slot + '" data-side="' + side + '" aria-label="' + esc('슬롯 ' + words + ' · ' + b.block + ' ' + { on: '켬', off: '끔', auto: 'AUTO 페달로 켬', keep: st.label === 'UNKNOWN' ? '미확인' : '유지' }[st.cls] + L.map(function (s, i) { return s && s !== sc && cell[i] !== 'auto' ? ' · ' + scTwo(s.name)[0] + ' ' + { on: '켬', off: '끔', keep: '유지' }[cell[i]] : ''; }).join('')) + '">' +
+      SIGN.plate(b.block, plState(st), { mute: true }) + '<span class="tx"><span class="nm">' + esc(name) + '</span> <span class="sub"><i>' + b.slot + '</i>' + (sub ? ' ' + esc(sub) : '') + '</span></span>' +
+      L.map(function (s, i) {
+        return '<span class="sc' + (s === sc ? ' cur' : '') + '">' + (!s ? '' : ab[i] ? '<b>' + ab[i] + '</b>' : cell[i] === 'auto' ? SIGN.get('pedal', { bare: true, mute: true }) : SIGN.state({ on: 'on', off: 'off', keep: 'same' }[cell[i]]).replace(/ role="img"[^>]*/, ' aria-hidden="true"')) + '</span>';
+      }).join('') + '</button>';
+  }
+  // the Scenes of the bank as the footswitches (the number of FS is that of the Scene), each with its place on the scale of the
+  // level; below them the blocks from input to output with their state in all three
   function rigScene(r) {
     var sc = curScene(r);
     var bank = UI.bank[r.id] || sc.bank || 'A';
     var banks = ['A', 'B'].filter(function (k) { return r.scenes.some(function (s) { return s.bank === k; }); });
-    var btns = [1, 2, 3].map(function (pos) {
-      var s = r.scenes.filter(function (x) { return x.bank === bank && x.pos === pos; })[0];
-      if (!s) return '<button type="button" disabled><span class="tape">빈 칸</span><span class="cap" aria-hidden="true"></span><span class="fsl">FS' + pos + '</span></button>';
-      var col = LEDCOL[s.led] || RIGCOL[(pos + 3) % 8];
-      return '<button type="button" data-scene="' + esc(s.name) + '" aria-pressed="' + (s.name === sc.name) + '" style="--fc:' + col + ';--fi:' + inkOn(col, 0.68) + ';--fil:' + inkOn(col) + '"><span class="tape">' + esc(s.name) + '</span> <span class="cap" aria-hidden="true"></span> <span class="fsl">FS' + pos + '</span></button>';
+    var L = [1, 2, 3].map(function (pos) { return r.scenes.filter(function (x) { return x.bank === bank && x.pos === pos; })[0]; });
+    var btns = L.map(function (s, i) {
+      if (!s) return '<button type="button" disabled aria-label="FS' + (i + 1) + ' 빈 칸">—</button>';
+      var t = scTwo(s.name);
+      return '<button type="button" data-scene="' + esc(s.name) + '" aria-pressed="' + (s.name === sc.name) + '" style="--led:' + scLed(s) + '"><b>' + esc(t[0]) + '</b> <span class="nm">' + esc(t[1]) + '</span> ' +
+        (s.target === null || s.target === undefined ? '' : SIGN.gauge(s.target, -6, 6, sdb(s.target))) + ' <span class="vh">FS' + (i + 1) + '</span></button>';
     }).join('');
-    var tiles = r.blocks.map(function (b) { return tile(r, b, sc); }).join('');
-    var on = r.blocks.filter(function (b) { return stateOf(b, sc).cls === 'on'; }).length;
-    return '<p class="small mut" style="margin:0 0 10px">Scene마다 켜질 블록 (설계 목표) · 유지 블록은 이전 상태를 따름</p>' +
-      '<div class="dev"><div class="row"><span class="mut small">Bank</span>' + banks.map(function (k) { return '<button type="button" class="btn sm" data-bank="' + k + '" aria-pressed="' + (k === bank) + '">' + k + '</button>'; }).join('') +
-      '<span class="mut small">Bank 전환 ' + esc(r.footswitch && r.footswitch.function === 'On Press' ? 'MIDI만 (On Press: Hold 불가)' : 'FS2 길게 (On Release)') + '</span></div>' +
-      '<div class="scn" style="margin-top:12px">' + btns + '</div>' +
-      '<dl class="boardstat"><div><dt>켜진 블록</dt><dd>' + on + '</dd></div>' + (sc.doubling ? '<div><dt>Doubling</dt><dd>' + esc(sc.doubling) + '</dd></div>' : '') +
-      '<div><dt>목표 음량' + (r.levelRef ? ' (' + esc(r.levelRef) + ' 대비)' : '') + '</dt><dd>' + sdb(sc.target) + '</dd></div></dl>' +
-      '<div class="flow" aria-hidden="true"></div><div class="small mut">입력 → 출력 슬롯 순서 · 음량은 설계 목표값</div>' +
-      '<div class="chain">' + tiles + '</div></div>' +
-      '';
+    var n = { on: 0, off: 0, keep: 0, auto: 0 };
+    r.blocks.forEach(function (b) { n[stateOf(b, sc).cls]++; });
+    var cnt = [['on', n.on, '켜진 블록'], ['off', n.off, '꺼진 블록'], ['same', n.keep, '유지 블록']].filter(function (x) { return x[1]; }).map(function (x) { return '<span class="ct">' + SIGN.state(x[0]).replace(/aria-label="[^"]*"/, 'aria-label="' + x[2] + '"') + ' ' + x[1] + '</span>'; }).join('') +
+      (n.auto ? '<span class="ct">' + SIGN.get('pedal', { n: '페달로 켜지는 블록 (Auto-Engage)' }) + ' ' + n.auto + '</span>' : '');
+    return (banks.length > 1 ? '<div class="row bankrow"><div class="seg" role="group" aria-label="Bank">' + banks.map(function (k) { return '<button type="button" data-bank="' + k + '" aria-pressed="' + (k === bank) + '">' + k + '</button>'; }).join('') + '</div>' +
+        '<span class="small mut">Bank 전환 ' + (/^FS2/.test(bankHow(r)) ? SIGN.fs('hold', 2) + '<span class="vh">' + esc(bankHow(r)) + '</span>' : esc(bankHow(r))) + '</span></div>' : '') +
+      '<div class="scn pads">' + btns + '</div>' +
+      '<p class="boardstat"><span class="grow">목표 음량 <b>' + sdb(sc.target) + '</b>' + (r.levelRef ? ' <span class="mut">' + esc(r.levelRef) + ' 대비' + '</span>' : '') + '</span></p>' +
+      '<div class="mx"><div class="mxh"><span class="lg">' + cnt + (sc.doubling ? '<span class="ct">Doubling <b>' + esc(sc.doubling) + '</b></span>' : '') + '</span>' + L.map(function (s) { return '<b' + (s === sc ? ' class="cur"' : '') + '>' + (s ? esc(scTwo(s.name)[0]) : '') + '</b>'; }).join('') + '</div>' +
+      '<div class="chain">' + r.blocks.map(function (b) { return tile(r, b, sc, L); }).join('') + '</div></div>' +
+      SIGN.note('Scene마다 켜질 블록 = 설계 목표') + SIGN.note('유지 블록은 이전 상태를 따름') + SIGN.note('입력 → 출력 슬롯 순서 · 음량은 설계 목표값');
   }
+  function unsetLine(v) { return v && (v.unset || []).length ? '<p class="small unset">' + SIGN.get('warn', { mute: true }) + '<span>' + esc(v.side) + ' 미설정: ' + esc(v.unset.join(', ')) + ' · B 선택 시 시작값(모델 기본값 또는 A 복사) 미기재 (H-07)</span></p>' : ''; }
   function paramTable(v, b, full) {
     if (!v) return '<p class="mut">B 쪽 없음</p>';
-    var unset = (v.unset || []).length ? '<p class="small" style="color:var(--amber)">' + esc(v.side) + ' 미설정: ' + esc(v.unset.join(', ')) + ' · B 선택 시 시작값(모델 기본값 또는 A 복사) 미기재 (H-07)</p>' : '';
+    var unset = unsetLine(v);
     var head = '';
     if (v.model !== undefined) head += '<dt>Model ' + v.side + '</dt><dd>' + esc(v.model || '미설정') + (v.modelInsp ? ' <span class="small mut">' + esc(unitTxt(v.modelInsp)) + '</span>' : '') + '</dd>';
     if (v.cab !== undefined) head += '<dt>Cab ' + v.side + '</dt><dd>' + esc(v.cab || '미설정') + (v.cabInsp ? ' <span class="small mut">' + esc(unitTxt(v.cabInsp)) + '</span>' : '') + '</dd>';
@@ -3333,7 +3367,8 @@
       var name = p.label || p.key || '—';
       var extra = full ? [p.key && p.key !== name ? '키 ' + p.key : '', kind, p.range ? '범위 ' + p.range[0] + '~' + p.range[1] : '', p.nopt ? '옵션 ' + p.nopt + '개' : ''].filter(Boolean).join(' · ') : '';
       var ver = p.ver && p.ver !== 'UNVERIFIED' ? ' ' + verBadge(p) : (full ? ' ' + verBadge(p) : '');
-      return '<li><div class="pl-h"><b>' + esc(name) + '</b><span class="pl-v">' + esc(val) + '</span></div>' +
+      var rg = p.kind === 'normalized' ? [0, 100] : p.range;
+      return '<li><div class="pl-h"><b>' + esc(name) + '</b><span class="pl-v">' + esc(val) + '</span></div>' + (rg && typeof p.value === 'number' && !/^(Hz|ms)/.test(p.unit || '') ? '<i class="vg" aria-hidden="true" style="' + vgAt(p.value, rg[0], rg[1]) + '"></i>' : '') +
         (g.meaning && g.meaning !== '—' ? '<p class="pl-m">' + esc(said(g.meaning)) + '</p>' : '') + (g.response && g.response !== '—' ? '<p class="pl-r">' + esc(said(g.response)) + '</p>' : '') +
         (extra || ver ? '<p class="pl-r">' + esc(extra) + ver + '</p>' : '') + (full && p.note ? '<p class="pl-r">메모: ' + linkify(p.note, true) + '</p>' : '') + '</li>';
     }).join('');
@@ -3351,7 +3386,7 @@
     if (!b) return;
     var items = r.validation.items.filter(function (i) { return i.msg.indexOf('slot ' + slot + ' ') >= 0 || i.msg.indexOf('-> slot ' + slot + ' ') >= 0; });
     var sides = b.doubling ? ['A', 'B'] : ['A'];
-    var html = '<dl class="kv"><dt>역할</dt><dd>' + linkify(b.role || '—', true) + '</dd><dt>제어</dt><dd>' + esc(b.ctlLabel) + '</dd>' +
+    var html = '<p class="shp">' + SIGN.plate(b.block, 'on', { size: 'big', plain: true }) + '<span>' + blkName(b) + '</span></p><dl class="kv"><dt>역할</dt><dd>' + linkify(b.role || '—', true) + '</dd><dt>제어</dt><dd>' + esc(b.ctlLabel) + '</dd>' +
       (b.note ? '<dt>메모</dt><dd>' + linkify(b.note, true) + '</dd>' : '') +
       (b.insp ? '<dt>원본 장비</dt><dd>' + esc(b.insp) + '</dd>' : '') +
       (b.preset ? '<dt>블록 프리셋</dt><dd>' + esc(presetLine(b)) + '</dd>' : '') +
@@ -3363,32 +3398,77 @@
       '<p class="small mut">키: 커뮤니티 카탈로그 내부 이름 (화면 라벨과 다를 수 있음) · 의미 [추론]</p>';
     openSheet('슬롯 ' + slot + ' · ' + b.block, html);
   }
-  function rigBlocks(r) {
-    return '<p class="small mut">모든 값은 시작값 ' + badge('UNVERIFIED', 'b-unk') + ' · 범위·키·메모는 블록마다 자세히</p><div class="cardcols">' + r.blocks.map(function (b) {
-      return '<div class="card blk"><div class="blk-h"><h3><span class="blk-n">' + b.slot + '</span>' + esc(b.title) + '</h3><button type="button" class="btn sm" data-block="' + b.slot + '" data-side="A">상세</button></div>' +
-        '<p class="blk-role"><b>' + esc(b.ctlLabel) + '</b> · ' + linkify(b.role || '', true) + '</p>' + (b.note ? '<p class="pl-r">메모: ' + linkify(b.note, true) + '</p>' : '') +
-        '<details class="blk-p"' + (((b.sides.A || {}).unset || []).length || ((b.sides.B || {}).unset || []).length ? ' open' : '') + '><summary>설정값 보기</summary>' + (b.doubling ? '<h4>A</h4>' + paramTable(b.sides.A, b) + '<h4>B</h4>' + paramTable(b.sides.B, b) : paramTable(b.sides.A, b)) + '</details></div>';
-    }).join('') + '</div>' + (r.io ? '<div class="card"><h3>입력·출력</h3>' + ['input', 'output'].map(function (k) {
-      return (r.io[k] || []).map(function (s) { return '<div class="small"><b>' + esc(s.label) + '</b> ' + esc(fv(s.value) + ' ' + (s.unit || '')) + (s.note ? ' · ' + esc(s.note) : '') + '</div>'; }).join('');
-    }).join('') + '</div>' : '');
+  // v0.34.1: the values of one side as on the remote's block page: name, number, its place where it is a place on a scale (0~100,
+  // dB). A unit that is only taken from the range reads 추정; the whole wording, meaning and range are in the block's sheet.
+  // o.plain: as they are typed in (입력표), without units; was: the preset's own value where the block changes it
+  function valGrid(b, v, o) {
+    var pr = b.preset ? (D.presets || []).filter(function (x) { return x.name === b.preset; })[0] : null;
+    o = o || {};
+    function cell(name, txt, u, g, was) {
+      return '<li><span class="k">' + esc(name) + '</span><b>' + (was !== undefined ? '<span class="was">' + esc(was) + ' →</span> ' : '') + esc(txt) + (u ? ' <small>' + esc(u) + '</small>' : '') + '</b>' + (g || '') + '</li>';
+    }
+    var h = (v.params || []).map(function (p) {
+      var k = p.key || p.label, u = /^(dB|Hz|ms)\b/.exec(String(p.unit || '').replace(/로 추정/, ' ')), rg = p.kind === 'normalized' ? [0, 100] : p.range, lin = !u || u[1] === 'dB', unk = p.kind === 'unknown';
+      var g = typeof p.value === 'number' && rg && lin ? '<i class="vg" aria-hidden="true" style="' + vgAt(p.value, rg[0], rg[1]) + '"></i>' : '';
+      var was = (b.overrides || []).indexOf(k) >= 0 && pr && pr.params && pr.params[k] !== undefined ? fv(pr.params[k]) : undefined;
+      return cell(p.label || p.key || '—', p.kind === 'default' ? '기본값' : fv(p.value), o.plain || p.kind === 'default' || typeof p.value !== 'number' || !u ? '' : u[1] + (unk && /추정/.test(p.unit) ? ' 추정' : ''), g, was);
+    }).join('');
+    if (o.adv) h += (b.advanced || []).map(function (a) { return cell(a.key === 'OutputGain_dB' ? 'Output Gain (Advanced)' : a.key, a.key === 'OutputGain_dB' ? sdb(a.value) : fv(a.value)); }).join('');
+    return h ? '<ul class="vals">' + h + '</ul>' : '<p class="small mut">' + (o.plain ? '기본값' : '입력 파라미터 없음 (기기 기본값)') + '</p>';
   }
+  // the place of v on lo..hi for .vg and .rng: --a its start, --b its length (0 inside: from there), --p the mark
+  function vgAt(v, lo, hi) {
+    var p = Math.max(0, Math.min(100, (v - lo) / ((hi - lo) || 1) * 100)), z = lo < 0 && hi > 0 ? -lo / (hi - lo) * 100 : 0;
+    return '--a:' + Math.min(p, z).toFixed(1) + '%;--b:' + Math.abs(p - z).toFixed(1) + '%;--p:' + p.toFixed(1) + '%';
+  }
+  // the name of a block in a list: its model, an amp or a cab with two sides one line a side
+  function blkName(b) {
+    function one(v) { return v ? (v.model !== undefined ? v.model || '모델 미설정' : v.cab !== undefined ? v.cab || '캐비닛 미설정' : '') : ''; }
+    var A = one(b.sides.A), B = b.doubling ? one(b.sides.B) : '';
+    return B ? '<b><i class="ab">A</i>' + esc(A) + '</b><b><i class="ab">B</i>' + esc(B) + '</b>' : '<b>' + esc(A || b.block) + '</b>';
+  }
+  function sideHead(b, k) {
+    var v = b.sides[k] || {}, x = [v.model !== undefined ? 'Model ' + (v.model || '미설정') : '', v.modelInsp ? unitTxt(v.modelInsp) : '', v.cab !== undefined ? 'Cab ' + (v.cab || '미설정') : '', v.cabInsp ? unitTxt(v.cabInsp) : '', v.mic !== undefined ? 'Mic ' + (v.mic || '미설정') : ''].filter(Boolean).join(' ');
+    return x || b.doubling ? '<p class="sd">' + (b.doubling ? '<i class="ab">' + k + '</i>' : '') + esc(x) + '</p>' : '';
+  }
+  // v0.34.1: a row a block (plate, model, what it is for); its values, the whole role, the note and 상세 in the fold. Scene switches a
+  // block unless the row says otherwise (수동, a pedal)
+  function rigBlocks(r) {
+    return '<h3 class="sech">시작값 ' + badge('UNVERIFIED', 'b-unk') + '</h3>' + SIGN.note('범위 · 키 · 메모는 블록마다 상세') + SIGN.note('표시 없는 블록: Scene이 켬 · 끔') +
+      '<ul class="blks">' + r.blocks.map(function (b) {
+      var un = ((b.sides.A || {}).unset || []).length || ((b.sides.B || {}).unset || []).length, sh = b.sides.A && b.sides.A.cab !== undefined ? '' : b.doubling ? '' : roleShort(b, 'A');
+      var ctl = b.control === 'auto-engage' ? SIGN.get('pedal', { n: b.ctlLabel, v: (/EXP ([AB])/.exec(b.ctlLabel) || ['', ''])[1] }) : b.control === 'manual' ? '<span class="badge tag" role="img" aria-label="' + esc(b.ctlLabel) + '">수동</span>' : '';
+      return '<li class="blk"><details class="blk-p"' + (un ? ' open' : '') + '><summary>' + SIGN.plate(b.block, 'on', { plain: true }) + '<span class="grow">' + blkName(b) +
+        '<span class="small mut"><i>' + b.slot + '</i> ' + esc([b.sides.A && (b.sides.A.model !== undefined || b.sides.A.cab !== undefined) ? b.block : '', b.preset ? presetLine(b) : '', sh].filter(Boolean).join(' · ')) + '</span></span>' + ctl + '</summary>' +
+        '<div class="blk-b">' + (b.role ? '<p>' + linkify(b.role, true) + '</p>' : '') + (b.note ? '<p class="small mut">메모: ' + linkify(b.note, true) + '</p>' : '') +
+        (b.doubling ? ['A', 'B'] : ['A']).map(function (k) { return sideHead(b, k) + unsetLine(b.sides[k]) + (b.sides[k] ? valGrid(b, b.sides[k]) : '<p class="mut">B 쪽 없음</p>'); }).join('') +
+        '<button type="button" class="btn sm" data-block="' + b.slot + '" data-side="A" aria-label="' + esc(b.slot + ' ' + b.block + ' 상세') + '">상세</button></div></details></li>';
+    }).join('') + '</ul>' + (r.io ? '<h3 class="sech">입력·출력</h3><dl class="kv">' + ['input', 'output'].map(function (k) {
+      return (r.io[k] || []).map(function (s) { return '<dt>' + esc(s.label) + '</dt><dd><b>' + esc(fv(s.value) + ' ' + (s.unit || '')) + '</b>' + (s.note ? ' <span class="small mut">' + esc(s.note) + '</span>' : '') + '</dd>'; }).join('');
+    }).join('') + '</dl>' : '');
+  }
+  // v0.34.1: only what another Scene changes, as plate before → plate after, two sides by their models, the level on its scale; what
+  // stays is one line with its plates
   function rigDiff(r) {
     var a = sceneByName(r, UI.diffA[r.id]) || r.scenes[0], b = sceneByName(r, UI.diffB[r.id]) || r.scenes[1] || r.scenes[0];
     function sel(id, cur) { return '<select id="' + id + '" data-diff="' + id + '" aria-label="' + (id === 'dA' ? '이전 Scene' : '새 Scene') + '">' + r.scenes.map(function (s) { return '<option' + (s.name === cur.name ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>'; }
-    var rows = r.blocks.map(function (bl) {
-      var x = stateOf(bl, a), y = stateOf(bl, b);
-      var sx = sideOf(bl, a), sy = sideOf(bl, b);
-      var rx = resolve(bl, sx), ry = resolve(bl, sy);
-      var ch = x.label !== y.label || (bl.doubling && sx !== sy);
-      var what = x.label + ' → ' + y.label;
-      if (bl.doubling && sx !== sy) what += ' · ' + rx.name + ' → ' + ry.name + (rx.view.mic !== undefined ? ' (Mic ' + (rx.view.mic || '미설정') + ' → ' + (ry.view.mic || '미설정') + ')' : '');
-      if (x.cls === 'keep' || y.cls === 'keep') what += ' (수동 블록은 Scene 영향 없음)';
-      return '<tr class="' + (ch ? 'diffon' : 'dim') + '"><td>' + bl.slot + ' ' + esc(bl.block) + '</td><td>' + esc(what) + '</td></tr>';
-    }).join('');
-    var same = a.name === b.name;
-    return '<p class="small mut">바뀌는 블록 강조 (도착 Scene만으로 결정) · 시간·끊김 표시 없음</p><div class="row">' + sel('dA', a) + '<span>→</span>' + sel('dB', b) + '</div>' +
+    var ch = [], keep = [];
+    r.blocks.forEach(function (bl) {
+      var x = stateOf(bl, a), y = stateOf(bl, b), sx = sideOf(bl, a), sy = sideOf(bl, b), two = bl.doubling && sx !== sy;
+      var rx = resolve(bl, sx).view, ry = resolve(bl, sy).view;
+      function nm(v) { return v.model !== undefined ? v.model || '모델 미설정' : v.cab !== undefined ? v.cab || '캐비닛 미설정' : bl.block; }
+      if (x.label === y.label && !two) { keep.push({ n: bl.block, t: bl.slot + ' ' + bl.block, st: plState(x), w: x.cls === 'auto' ? 'AUTO' : '' }); return; }
+      ch.push('<li>' + (x.label !== y.label ? SIGN.to(bl.block, plState(x), plState(y), { n: bl.slot + ' ' + bl.block }) : SIGN.plate(bl.block, plState(x), { size: 'sm', n: bl.slot + ' ' + bl.block })) + '<span class="grow">' +
+        (two ? '<b>' + esc(nm(rx)) + '</b> <span class="ar" role="img" aria-label="다음"></span> <b>' + esc(nm(ry)) + '</b>' + (rx.mic !== undefined ? '<span class="small mut">Mic ' + esc(rx.mic || '미설정') + ' → ' + esc(ry.mic || '미설정') + '</span>' : '')
+          : '<b>' + esc(rx.model !== undefined || rx.cab !== undefined ? nm(rx) : bl.block) + '</b>') + '</span>' + (two ? '<span class="n">' + sx + ' → ' + sy + '</span>' : '') + '</li>');
+    });
+    var same = a.name === b.name, dl = a.target !== b.target && a.target !== null && b.target !== null && a.target !== undefined && b.target !== undefined;
+    function pc(v) { return Math.max(0, Math.min(100, (Number(v) + 6) / 12 * 100)); }
+    if (dl) ch.push('<li><span class="gly sm">' + TIC.lvl + '</span><span class="grow"><b>목표 음량</b></span><i class="mv" aria-hidden="true" style="--a:' + pc(a.target).toFixed(1) + '%;--b:' + pc(b.target).toFixed(1) + '%"></i><span class="n">' + sdb(a.target) + ' → <b>' + sdb(b.target) + '</b></span></li>');
+    return SIGN.note('달라지는 것: 도착 Scene만으로 결정 · 시간·끊김 표시 없음') + SIGN.note('수동 블록은 Scene 영향 없음') + '<div class="dsel">' + sel('dA', a) + '<span class="ar" aria-hidden="true"></span>' + sel('dB', b) + '</div>' +
       (same ? '<div class="banner">같은 Scene 재입력 결과 ' + badge('UNKNOWN', 'b-unk') + ' (H-06) · 공연 중 연속 입력 금지</div>' : '') +
-      '<p>목표 음량: ' + sdb(a.target) + ' → ' + sdb(b.target) + ' (목표값)</p><div class="tblwrap"><table class="tbl"><tbody>' + rows + '</tbody></table></div>';
+      (ch.length ? '<ul class="chg">' + ch.join('') + '</ul>' : '') +
+      (keep.length ? '<div class="stay"><span>' + (ch.length ? '나머지 ' : '블록 ') + keep.length + '개 그대로' + (dl || same ? '' : ' · 음량 ' + sdb(b.target)) + '</span>' + SIGN.chain(keep, { name: '그대로', size: 'mini' }) + '</div>' : '');
   }
 
   // ============================================================ virtual Flex Prime (v0.4.2)
@@ -5495,36 +5575,50 @@
 
   // ------------------------------------------------- pedal / level / cue
   // The rig's practice tab opens the virtual Flex Prime with this rig loaded (v0.4.0 replaces the v0.3 trainer).
+  // v0.34.1: the pretend unit with this Rig as one object: its drawing with the Rig's own blocks, then the tasks made for it
   function rigTrain(r) {
-    var f = r.footswitch || {}, own = TASKS.filter(function (t) { return t.rig === r.id; });
+    var f = r.footswitch || {}, own = TASKS.filter(function (t) { return t.rig === r.id; }), sc = curScene(r);
     var g = dvLoadG(), diff = [f.function && f.function !== g.fn ? 'Footswitch Function ' + f.function : '', f.fs2Hold && f.fs2Hold !== g.fs2 ? 'FS2 길게 ' + f.fs2Hold : '', f.fs3Hold && f.fs3Hold !== g.fs3 ? 'FS3 길게 ' + f.fs3Hold : ''].filter(Boolean);
-    return '<div class="card"><h3>가상 기기 연습</h3><p class="small mut">화면 · 풋스위치 · 페달 · Scene · 저장(*) 한 상태로 연동</p>' +
-      '<a class="btn pri" href="' + H('dev', r.id) + '">' + esc(r.title) + ' 가상 기기 열기</a>' +
+    return '<a class="devdoor" href="' + H('dev', r.id) + '">' + SIGN.device({}, { big: true, kinds: r.blocks.filter(function (b) { return plState(stateOf(b, sc)) !== 'off'; }).map(function (b) { return SIGN.kind(b.block); }), name: r.title + ' 가상 기기 열기' }) +
+        '<span class="cap"><h3>가상 기기 연습' + mark('가상') + '</h3><span class="chev" aria-hidden="true"></span></span></a>' + SIGN.note('가상 기기: 화면 · 풋스위치 · 페달 · Scene · 저장(*) 한 상태로 연동') +
       (diff.length ? '<div class="banner">전역 설정 차이: 이 Rig 설계는 ' + esc(diff.join(', ')) + ' 가정 · 가상 기기 Global Settings와 다름</div>' : '') +
-      (own.length ? '<h4 style="margin-top:14px">이 Rig 실습</h4><ul class="list">' + own.map(function (t) { var dn = REC.prac[t.id] && REC.prac[t.id].st === 'done'; return '<li><a href="' + H('dev', 'task', t.id) + '"><span class="grow"><b>' + esc(t.id + ' ' + t.t) + '</b> <span class="small mut">' + t.s.length + '단계' + (dn ? ' · 완료' : '') + '</span></span><span class="chev"></span></a></li>'; }).join('') + '</ul>' : '') + '</div>';
+      (own.length ? '<h4 class="sech">이 Rig 실습</h4><ul class="list">' + own.map(function (t) { var dn = REC.prac[t.id] && REC.prac[t.id].st === 'done'; return '<li><a href="' + H('dev', 'task', t.id) + '"><span class="grow"><b>' + esc(t.id + ' ' + t.t) + '</b></span><span class="n">' + t.s.length + '단계</span>' + (dn ? SIGN.res('done', { n: '완료' }) : '') + '<span class="chev" aria-hidden="true"></span></a></li>'; }).join('') + '</ul>' : '');
   }
   // what follows a value (a unit, the gear a model is based on): in brackets, unless it has its own ('0~100 눈금 (단위 미확인)')
   function unitTxt(u) { u = u || '단위 미확인'; return u.indexOf('(') >= 0 ? '· ' + u : '(' + u + ')'; }
+  // v0.34.1: the pedal as a drawing that moves with the slider under it; each thing it moves is a track from heel to toe with its place
+  // now. The words of a track are its name (pedSay), the same line the drawing had before
+  function pedSay(h, to, pct, r0, r1, unit) {
+    var phys = r0 !== '' && r0 !== null && r0 !== undefined ? Number(r0) + (Number(r1) - Number(r0)) * pct / 100 : null;
+    return { say: '힐 ' + h + '% → 토 ' + to + '% · 지금 ' + pct.toFixed(1) + '%' + (phys !== null ? ' ≈ ' + phys.toFixed(2) + ' ' + unitTxt(unit) : ''), now: String(Math.round(pct * 10) / 10) + '%' + (phys !== null && (Number(r0) !== 0 || Number(r1) !== 100) ? ' ≈ ' + phys.toFixed(2) : '') };
+  }
+  function pedArt(pos) {
+    return '<svg class="pedart" viewBox="0 0 320 116" aria-hidden="true"><path class="fl" d="M34 104h252"/><path class="fo" d="M132 100l10-26h36l10 26z"/><g id="pedarm" transform="rotate(' + (-13 + 26 * pos / 100).toFixed(1) + ' 160 72)"><rect class="tr" x="48" y="56" width="224" height="18" rx="7"/><path class="rb" d="M70 62h26M70 68h26M224 62h26M224 68h26"/></g></svg>';
+  }
+  // a line of a design's note that is a setting of the unit ('Global Settings > … = Off') is drawn as its path
+  function noteParts(t) {
+    var p = [], n = [];
+    said(t, true).split(' · ').forEach(function (x) { var m = / > /.test(x) ? /^(.*) = (.*)$/.exec(x) : null; if (m) p.push(m); else n.push(x); });
+    return { path: p.map(function (m) { return '<p class="setl">' + SIGN.path(m[1]) + ' <b class="is">' + esc(m[2]) + '</b></p>'; }).join(''), text: n.join(' · ') };
+  }
   function rigPedal(r) {
     var e = r.expression;
     if (!e) return '<p class="mut">익스프레션 할당 없음</p>';
-    var pos = UI.pedalPos || 50;
+    var pos = UI.pedalPos || 50, np = noteParts(e.note || '');
     var mode = { Classic: '페달당 1개 · 페달 전환 시 블록 바이패스 · 할당 파라미터 잠김', Advanced: '페달당 최대 4개 · 페달 전환 시 이전 값 최대 유지', 'Auto-Engage': '페달당 최대 2개 · Off Pos에서 Off Delay 뒤 바이패스' }[e.mode] || '';
-    var html = '<div class="card"><h3>' + esc(e.mode) + '</h3><p class="small">' + esc(mode) + ' [공식 매뉴얼 4.6.3] · 저장 페달 ' + esc(e.savedPedal) + '</p>' + (e.note ? '<p class="small">' + linkify(e.note, true) + '</p>' : '') +
-      '<div class="row"><label for="pedpos" class="small">페달 위치</label><input id="pedpos" type="range" min="0" max="100" value="' + pos + '" data-pedpos="1" style="flex:1"><b id="pedval">' + pos + '%</b></div>' +
-      '<p class="small mut">Heel·Toe = 전체 범위의 % [공식] · 중간값 직선 가정 (X-01, H-10)</p></div>';
+    var html = '<div class="pedbox">' + pedArt(pos) + '<div class="pedrow"><span>힐 <b>0%</b></span><label for="pedpos" class="vh">페달 위치</label><input id="pedpos" type="range" min="0" max="100" value="' + pos + '" data-pedpos="1"><span>토 <b>100%</b></span></div><b id="pedval">' + pos + '%</b></div>' +
+      SIGN.note('힐·토 = 전체 범위의 % (Heel·Toe) [공식] · 중간값 직선 가정 (X-01, H-10)');
     Object.keys(e.pedals).forEach(function (p) {
       var cfg = e.pedals[p];
-      html += '<div class="card"><h3>페달 ' + p + (cfg.offPos ? ' · Off Pos ' + esc(cfg.offPos) + ' · Off Delay ' + cfg.offDelay + ' ms' : '') + '</h3>' + cfg.targets.map(function (t) {
-        var pct = t.heel + (t.toe - t.heel) * pos / 100;
-        var phys = t.range ? t.range[0] + (t.range[1] - t.range[0]) * pct / 100 : null;
-        return '<div style="margin:8px 0"><div><b>' + t.slot + ' ' + esc(t.block) + '</b> › ' + esc(t.param || '파라미터 미확인') + '</div>' +
-          '<div class="meter" aria-hidden="true"><i data-pct="' + p + t.slot + '" style="width:' + pct.toFixed(1) + '%"></i></div>' +
-          '<div class="small" data-pctxt="' + p + t.slot + '" data-heel="' + t.heel + '" data-toe="' + t.toe + '" data-r0="' + (t.range ? t.range[0] : '') + '" data-r1="' + (t.range ? t.range[1] : '') + '" data-unit="' + esc(t.unit || '') + '">' +
-          '힐 ' + t.heel + '% → 토 ' + t.toe + '% · 지금 ' + pct.toFixed(1) + '%' + (phys !== null ? ' ≈ ' + phys.toFixed(2) + ' ' + esc(unitTxt(t.unit)) : '') + '</div>' + (t.note ? '<div class="small mut">' + esc(said(t.note, true)) + '</div>' : '') + '</div>';
-      }).join('') + '</div>';
+      html += '<section class="ped"><h4>페달 ' + p + (p === e.savedPedal ? ' <span class="badge tag" role="img" aria-label="저장 페달 ' + esc(p) + '">저장</span>' : '') + '</h4>' +
+        (cfg.offPos ? '<p class="offp small">' + (/Toe/.test(cfg.offPos) ? SIGN.pedal(/Down/.test(cfg.offPos) ? 'toe' : 'heel').replace(/aria-label="[^"]*"/, 'aria-label="꺼지는 자리"') : '') + 'Off Pos ' + esc(cfg.offPos) + '<span>Off Delay ' + esc(cfg.offDelay) + ' ms</span></p>' : '') + '<ul>' + cfg.targets.map(function (t) {
+        var pct = t.heel + (t.toe - t.heel) * pos / 100, u = t.unit || '', w = pedSay(t.heel, t.toe, pct, t.range ? t.range[0] : '', t.range ? t.range[1] : '', u);
+        return '<li>' + SIGN.plate(t.block, 'on', { size: 'sm', plain: true }) + '<span class="grow"><b>' + esc(t.block) + '</b><span class="small mut"><i>' + t.slot + '</i> ' + esc(t.param || '파라미터 미확인') + '</span></span><b class="pv">' + esc(w.now) + '</b>' +
+          '<div class="rng" role="img" data-pctxt="' + p + t.slot + '" data-heel="' + t.heel + '" data-toe="' + t.toe + '" data-r0="' + (t.range ? t.range[0] : '') + '" data-r1="' + (t.range ? t.range[1] : '') + '" data-unit="' + esc(u) + '" aria-label="' + esc(w.say) + '"><small>' + t.heel + '</small><i style="--a:' + Math.min(t.heel, t.toe) + '%;--b:' + Math.abs(t.toe - t.heel) + '%;--p:' + pct.toFixed(1) + '%"></i><small>' + t.toe + '</small></div>' +
+          (t.note ? '<p class="small mut">' + esc(said(t.note, true)) + '</p>' : '') + '</li>';
+      }).join('') + '</ul></section>';
     });
-    return html;
+    return html + np.path + '<details class="fold pedm"><summary><span class="grow"><b>' + esc(e.mode) + '</b><span class="small">' + esc(mode.split(' · ')[0]) + '</span></span></summary><p class="small">' + esc(mode) + ' [공식 매뉴얼 4.6.3]</p>' + (np.text ? '<p class="small">' + linkify(np.text, true) + '</p>' : '') + '</details>';
   }
   // v0.30.0 음량 맞추기: a number typed draws only its own row's 차이 and that Scene's result line (lvlDraw); a redraw of the
   // screen took the focus from the box tapped next, and its number was lost
@@ -5576,46 +5670,66 @@
     var k = t.getAttribute('data-lvl').split('|'), r = RIG[k[0]], s = r && sceneByName(r, k.slice(1).join('|')), box = $('#lvlres'), li, h;
     if (!s || !box) return;
     t.closest('tr').lastElementChild.innerHTML = lvlCell(lvlDiff(r, s));
+    $('.lvm', t.closest('tr')).setAttribute('style', lvlMark(r, s));
     li = $$('[data-lvlres]', box).filter(function (x) { return x.getAttribute('data-lvlres') === s.name; })[0];
     h = lvlRes(r, s); li.innerHTML = h; li.hidden = !h;
     box.firstElementChild.hidden = !$('[data-lvlres]:not([hidden])', box);
   }
-  // no inputmode on the boxes: a Scene quieter than the reference needs a minus, which the iPhone's decimal pad does not have
+  // no inputmode on the boxes: a Scene quieter than the reference needs a minus, which the iPhone's decimal pad does not have.
+  // v0.34.1: under a Scene's name its target (white) and my number (outline) on one scale, −6 to +12 dB
+  function lvlAt(v) { return Math.max(0, Math.min(100, (Number(v) + 6) / 18 * 100)).toFixed(1) + '%'; }
+  function lvlMark(r, s) { var m = REC.lvl[r.id + '|' + s.name], has = m && m.m !== '' && m.m !== null && m.m !== undefined; return '--a:' + lvlAt(0) + ';--t:' + lvlAt(s.target || 0) + ';--m:' + lvlAt(has ? m.m : 0) + ';--o:' + (has ? 1 : 0); }
   function rigLevel(r) {
     if (!r.scenes.some(function (s) { return s.target !== null && s.target !== undefined; })) return '<p class="mut">음량 목표 없음</p>';
     var res = r.scenes.map(function (s) { return [s.name, lvlRes(r, s)]; });
-    return '<p class="small">' + esc(r.levelRef) + ' 대비 목표값 (측정값 아님) · 허용 ±1 dB · 측정: Out 화면 출력 미터 최대값 (' + linkify('10 문서') + ')</p>' +
-      '<div class="tblwrap"><table class="tbl lvlt"><thead><tr><th>Scene</th><th>목표</th><th>내 기록 (dB, 기준 대비)</th><th>차이</th></tr></thead><tbody>' + r.scenes.map(function (s) {
+    return '<p class="lvlh small">' + esc(r.levelRef) + ' 대비 · 허용 ±1 dB</p>' +
+      '<div class="tblwrap"><table class="tbl lvlt"><thead><tr><th>Scene</th><th>목표' + SIGN.proof('own', { n: '목표값 (측정값 아님)', bare: true }) + '</th><th>내 기록 (dB, 기준 대비)</th><th>차이</th></tr></thead><tbody>' + r.scenes.map(function (s) {
         var k = r.id + '|' + s.name, m = REC.lvl[k];
-        return '<tr><td>' + esc(s.name) + '</td><td>' + sdb(s.target) + '</td><td><input type="number" step="0.5" aria-label="' + esc(s.name + ' 내 기록') + '" data-lvl="' + esc(k) + '" value="' + (m ? esc(m.m) : '') + '"></td><td>' + lvlCell(lvlDiff(r, s)) + '</td></tr>';
+        return '<tr><td>' + esc(s.name) + '<i class="lvm" aria-hidden="true" style="' + lvlMark(r, s) + '"></i></td><td>' + sdb(s.target) + '</td><td><input type="number" step="0.5" aria-label="' + esc(s.name + ' 내 기록') + '" data-lvl="' + esc(k) + '" value="' + (m ? esc(m.m) : '') + '"></td><td>' + lvlCell(lvlDiff(r, s)) + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<div id="lvlres" role="status"><div class="card lvlres"' + (res.some(function (x) { return x[1]; }) ? '' : ' hidden') + '>' + res.map(function (x) {
         return '<div data-lvlres="' + esc(x[0]) + '"' + (x[1] ? '' : ' hidden') + '>' + x[1] + '</div>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div></div>' +
+      '<p class="measure small">' + SIGN.touch('out') + '<span>측정: Out 화면 출력 미터 최대값 (' + linkify('10 문서') + ')</span></p>';
   }
   // v0.30.0: what goes with the volume page: the two troubles, the check of these numbers, and the way to the remote (opens only)
   function rigLevelMore() {
-    return '<div class="card"><h3>함께 볼 것</h3><ul class="list">' + [[H('diag', 'trouble', 'P-05'), TROUBLE['P-05'], 0], [H('diag', 'trouble', 'P-06'), TROUBLE['P-06'], 0], [H('diag', 'item', 'H-42'), CHECK['H-42'], 1]].map(function (x) {
-        return !x[1] ? '' : '<li><a href="' + x[0] + '"><span class="grow">' + esc(x[2] ? '기기 확인: ' + chkT(x[1].it) : x[1].it.cells[0]) + '</span><span class="chev" aria-hidden="true"></span></a></li>';
-      }).join('') + '</ul></div>' + remoteHead() + remoteRow();
+    return '<h3 class="sech">함께 볼 것</h3><ul class="list">' + [[H('diag', 'trouble', 'P-05'), TROUBLE['P-05'], 0], [H('diag', 'trouble', 'P-06'), TROUBLE['P-06'], 0], [H('diag', 'item', 'H-42'), CHECK['H-42'], 1]].map(function (x) {
+        return !x[1] ? '' : '<li><a href="' + x[0] + '">' + (x[2] ? SIGN.proof('todo', { n: '기기 확인', bare: true }) : SIGN.get('warn', { mute: true })) + '<span class="grow">' + esc(x[2] ? chkT(x[1].it) : x[1].it.cells[0]) + '</span><span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('') + '</ul>' + remoteHead() + remoteRow(true);
+  }
+  // v0.34.1: the cues with what they are about as a sign (a foot, a pickup, the pedal), the first part in sight
+  function cueSign(t) {
+    var m = /FS([23]) 길게/.exec(t);
+    return /토 쪽/.test(t) ? SIGN.get('toe', { mute: true }) : m ? SIGN.fs('hold', m[1], { mute: true }) : /페달|EXP/.test(t) ? SIGN.get('pedal', { mute: true }) : /픽업/.test(t) ? SIGN.pickup('neck', { mute: true }) : /CPU/.test(t) ? SIGN.get('warn', { mute: true }) : /FS\d/.test(t) ? SIGN.fs('tap', /FS(\d)/.exec(t)[1], { mute: true }) : '<span class="sgn si-dot" aria-hidden="true"><i></i></span>';
+  }
+  // the lengths of notes as notes: [the name in words, quarters, note head filled, stem, flags, dot, 3 for a triplet]
+  var BEATS = [['1/2', '2분음표', 2, 0, 0], ['1/4', '4분음표', 1, 1, 0], ['3/16', '점8분음표', 0.75, 1, 1, 1], ['1/8', '8분음표', 0.5, 1, 1], ['1/8T', '8분 셋잇단', 1 / 3, 1, 1, 0, 3], ['1/16', '16분음표', 0.25, 1, 2]];
+  function noteSvg(x) {
+    return '<svg class="gl" viewBox="0 0 24 24" aria-hidden="true"><ellipse' + (x[3] ? ' class="f"' : '') + ' cx="9" cy="18" rx="3.6" ry="2.7" transform="rotate(-20 9 18)"/><path d="M12.4 17V4' + (x[4] ? 'c.4 3 4.4 3.4 4 7.4' : '') + (x[4] > 1 ? 'M12.4 8.6c.4 3 4.4 3.4 4 7.4' : '') + '"/>' + (x[5] ? '<circle class="f" cx="16" cy="18.4" r=".9"/>' : '') + (x[6] ? '<text class="t3" x="19" y="8">3</text>' : '') + '</svg>';
   }
   function rigCue(r) {
     var bpm = REC.bpm[r.id] || (r.tempo && r.tempo.bpm) || 120;
-    var rows = [['1/2 (2분음표)', 2], ['1/4 (4분음표)', 1], ['3/16 (점8분음표)', 0.75], ['1/8 (8분음표)', 0.5], ['1/8T (8분 셋잇단)', 1 / 3], ['1/16 (16분음표)', 0.25]];
-    return secCard(r) + '<div class="card"><h3>큐</h3><ul>' + r.cues.map(function (c) { return '<li>' + linkify(c, true) + '</li>'; }).join('') + '</ul></div>' +
-      '<div class="card"><h3>딜레이 계산</h3><div class="row"><label for="bpm">BPM (이 Rig만)</label><input id="bpm" type="number" min="20" max="300" inputmode="numeric" value="' + bpm + '" data-bpm="' + esc(r.id) + '"></div>' +
-      '<div class="tblwrap"><table class="tbl" id="bpmtbl"><tbody>' + rows.map(function (x) { return '<tr><td>' + x[0] + '</td><td data-beat="' + x[1] + '">' + (60000 / bpm * x[1]).toFixed(0) + ' ms</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<p class="small mut">60000 ÷ BPM × 박자 · Tape Echo Delay 20~2400 (ms 추정) · 원곡 채보 아님</p></div>';
+    return secCard(r) + '<h3 class="sech">큐</h3><ul class="cues">' + r.cues.map(function (c) { return '<li>' + cueSign(c.slice(0, 44)) + cueText(c) + '</li>'; }).join('') + '</ul>' +
+      '<h3 class="sech">딜레이 계산</h3><div class="row bpmr"><label for="bpm">BPM <span class="small mut">이 Rig만</span></label><input id="bpm" type="number" min="20" max="300" inputmode="numeric" value="' + bpm + '" data-bpm="' + esc(r.id) + '"></div>' +
+      '<ul class="beats" id="bpmtbl">' + BEATS.map(function (x) { return '<li><span class="nt" role="img" aria-label="' + x[1] + '">' + noteSvg(x) + '</span><span class="k">' + x[0] + '</span><b data-beat="' + x[2] + '">' + (60000 / bpm * x[2]).toFixed(0) + ' ms</b></li>'; }).join('') + '</ul>' +
+      SIGN.note('딜레이 계산: 60000 ÷ BPM × 박자 · Tape Echo Delay 20~2400 (ms 추정) · 원곡 채보 아님');
+  }
+  function cueText(c) {
+    var i = c.indexOf(' · '), j = c.search(/: | → /), k = i > 9 ? i : -1;
+    if (j > 9 && (k < 0 || j < k)) k = j;
+    if (c.length < 44 || k < 0) return '<p>' + linkify(c, true) + '</p>';
+    return '<details class="more"><summary><span>' + linkify(c.slice(0, k), true) + '</span></summary><p>' + linkify(c.slice(k).replace(/^ · |^: /, ''), true) + '</p></details>';
   }
   function rigCheck(r) {
     var s = r.validation.summary || {};
-    var stat = '<details class="card"><summary><span class="grow"><b>정적 검사</b> ' + badge(s.verdict || '—', s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn') + '</span></summary><dl class="kv"><dt>SCHEMA</dt><dd>' + esc(s.SCHEMA) + '</dd><dt>CATALOG</dt><dd>' + esc(s.CATALOG) + '</dd><dt>RULES</dt><dd>' + esc(s.RULES) + '</dd><dt>DEVICE SUPPORT</dt><dd>UNKNOWN</dd><dt>HARDWARE</dt><dd>TEST REQUIRED</dd></dl>' +
+    var stat = '<details class="fold rgst"><summary><span class="grow"><b>정적 검사</b></span>' + badge(s.verdict || '—', s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn') + '</summary><dl class="kv"><dt>SCHEMA</dt><dd>' + esc(s.SCHEMA) + '</dd><dt>CATALOG</dt><dd>' + esc(s.CATALOG) + '</dd><dt>RULES</dt><dd>' + esc(s.RULES) + '</dd><dt>DEVICE SUPPORT</dt><dd>UNKNOWN</dd><dt>HARDWARE</dt><dd>TEST REQUIRED</dd></dl>' +
       '<ul class="small">' + r.validation.items.map(function (i) { return '<li><b>' + esc(i.level + ' ' + i.code) + '</b> ' + esc(said(i.msg)) + '</li>'; }).join('') + r.validation.info.map(function (i) { return '<li class="mut">' + esc('INFO ' + i.code + ' ' + said(i.msg)) + '</li>'; }).join('') + '</ul>' +
       '<p class="small mut">대상: 이름·자료형·범위·Scene 규칙 · 소리·CPU·메뉴 판정 불가</p></details>';
-    return '<div class="card"><h3>기기에서 확인할 것</h3><ul class="list">' + D.checks.reduce(function (a, g) { return a.concat(g.items.filter(function (it) { return it.perRig === 'all' || (Array.isArray(it.perRig) && it.perRig.indexOf(r.id) >= 0); })); }, []).map(function (it) {
+    return '<h3 class="sech">기기에서 확인할 것</h3><ul class="list">' + D.checks.reduce(function (a, g) { return a.concat(g.items.filter(function (it) { return it.perRig === 'all' || (Array.isArray(it.perRig) && it.perRig.indexOf(r.id) >= 0); })); }, []).map(function (it) {
         var rec = REC.chk[it.id + '@' + r.id];
-        return '<li><a href="' + H('diag', 'item', it.id, r.id) + '"><span class="grow"><b>' + esc(chkT(it)) + '</b></span>' + badge(rec ? ST[rec.st] : '미실시', rec && rec.st === 'pass' ? 'b-ok' : '') + '</a></li>';
-      }).join('') + '</ul></div>' + stat;
+        return '<li><a href="' + H('diag', 'item', it.id, r.id) + '">' + badge(rec ? ST[rec.st] : '미실시', rec && rec.st === 'pass' ? 'b-ok' : '') + '<span class="grow"><b>' + esc(chkT(it)) + '</b></span><span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('') + '</ul>' + stat;
   }
 
   // ------------------------------------------------------------ tone compare (v0.19.0) → tone analyzer (v0.21.0, Rig › 점검)
@@ -6105,7 +6219,7 @@
   // one side's name: the decoded file, or the picked file while it decodes (round 2 #5: the old file is gone by then)
   function tcFname(k) { return TC[k] ? tcName(TC[k]) : TC.busy[k] && TC.f[k] ? TC.f[k].name + ' · 읽는 중' : '없음'; }
   function tcRes(r) {
-    if (!TC.res) return '<p class="small mut">녹음: 기기 출력을 직접 받은 파일이 가장 정확함 · 휴대폰 마이크로 스피커 소리를 받으면 방 울림이 섞임 · 같은 구간을 연주하면 시작이 달라도 맞춰서 비교함</p>';
+    if (!TC.res) return '<details class="more tc-how"><summary><span>파일 준비</span></summary><ul class="pts"><li>원곡 기타 파일(StemSplitter 결과) 또는 곡 목표값과, 이 Rig로 같은 구간을 연주한 녹음 (5~30초)</li><li>녹음: 기기 출력을 직접 받은 파일이 가장 정확함</li><li>휴대폰 마이크로 스피커 소리를 받으면 방 울림이 섞임</li><li>같은 구간을 연주하면 시작이 달라도 맞춰서 비교함</li></ul></details>';
     var o = tcLines(r), k = tcCands(r), lock = tcLock(), ref = lock ? ' · 참고용' : '', rows = TCF.map(function (x) { var z = tcFd(x), u = x.u ? ' ' + x.u : ''; return z ? '<tr' + (z.big ? ' class="tc-big"' : '') + '><th scope="row" title="' + esc(x.t) + '">' + esc(x.s) + '</th><td>' + tcNum(z.a, x.f0) + u + '</td><td>' + tcNum(z.b, x.f0) + u + '</td><td>' + esc(tcSide(x, z)) + '</td></tr>' : ''; }).join('');
     return (tcUses('bands') ? tcChart() : '') + (TC.res.align ? '<p class="small" id="tcalign">' + esc(tcAlignLine()) + '</p>' : '') +
       '<dl class="kv tc-kv">' + o.L.map(function (x) { return '<dt>' + esc(x.k) + '</dt><dd>' + esc(x.v) + '</dd>'; }).join('') + '</dl>' +
@@ -6129,16 +6243,16 @@
     if (TC.rig !== r.id) { TC.rig = r.id; TC.a = TC.b = TC.res = null; TC.msg = ''; TC.f = { a: null, b: null }; TC.busy = { a: false, b: false }; TC.ok = false; TC.sc = ((r.scenes || [])[0] || {}).name || ''; TC.ref = 'file'; }
     var sc = (r.scenes || []).map(function (x) { return x.name; }), tg = (tcDesign(r) || {}).toneTargets || {}, hasT = Object.keys(tg).length > 0;
     function pick(id, lab, x, k) {
-      return '<div class="tc-f"><label class="btn sm tp-pick">' + lab + '<input type="file" id="' + id + '" accept="audio/*,.wav,.mp3,.m4a,.flac,.aac"></label>' +
+      return '<div class="tc-f"><label class="btn sm tp-pick">' + TIC[k === 'a' ? 'wav' : 'mic'] + lab + '<input type="file" id="' + id + '" accept="audio/*,.wav,.mp3,.m4a,.flac,.aac"></label>' +
         '<span class="small' + (x ? '' : ' mut') + '" id="' + id + 'n">' + esc(tcFname(k)) + '</span>' +
-        '<label class="small tc-w">시작 <input type="number" id="' + id + '0" min="0" step="1" value="' + TC.win[k][0] + '" inputmode="numeric">초</label>' +
-        '<label class="small tc-w">길이 <input type="number" id="' + id + 'l" min="5" max="30" step="1" value="' + TC.win[k][1] + '" inputmode="numeric">초</label></div>';
+        '<span class="tc-t"><label class="small tc-w">시작 <input type="number" id="' + id + '0" min="0" step="1" value="' + TC.win[k][0] + '" inputmode="numeric">초</label>' +
+        '<label class="small tc-w">길이 <input type="number" id="' + id + 'l" min="5" max="30" step="1" value="' + TC.win[k][1] + '" inputmode="numeric">초</label></span></div>';
     }
-    return '<div class="card" id="tc"><h3>원곡과 비교</h3><p class="small mut" data-src="1">분석 · 이 폰에서 내 파일로</p><p class="small mut">원곡 기타 파일(StemSplitter 결과) 또는 곡 목표값과, 이 Rig로 같은 구간을 연주한 녹음 (5~30초)</p>' +
+    return '<div class="card" id="tc"><h3>원곡과 비교</h3><p class="small mut" data-src="1">분석 · 이 폰에서 내 파일로</p>' +
       (hasT ? '<label class="small tc-sc">기준 <select id="tcref"><option value="file"' + (TC.ref === 'file' ? ' selected' : '') + '>원곡 기타 파일</option><option value="target"' + (TC.ref === 'target' ? ' selected' : '') + '>곡 목표값 (원곡에서 잰 값)</option></select></label>' : '') +
       (TC.ref === 'file' ? pick('tca', '원곡 기타', TC.a, 'a') : '') + pick('tcb', '내 녹음', TC.b, 'b') +
-      (sc.length ? '<label class="small tc-sc">Scene <select id="tcsc">' + sc.map(function (n) { return '<option' + (n === TC.sc ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' : '') +
-      '<label class="small tc-sc">강도 <select id="tcst">' + [0.3, 0.5, 1].map(function (v) { return '<option value="' + v + '"' + (v === TC.st ? ' selected' : '') + '>' + Math.round(v * 100) + ' %</option>'; }).join('') + '</select></label>' +
+      '<div class="tc-o">' + (sc.length ? '<label class="small tc-sc">Scene <select id="tcsc">' + sc.map(function (n) { return '<option' + (n === TC.sc ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' : '') +
+      '<label class="small tc-sc">강도 <select id="tcst">' + [0.3, 0.5, 1].map(function (v) { return '<option value="' + v + '"' + (v === TC.st ? ' selected' : '') + '>' + Math.round(v * 100) + ' %</option>'; }).join('') + '</select></label></div>' +
       '<p class="small" id="tcmsg" role="status">' + esc(TC.msg) + '</p><div id="tcres">' + tcRes(r) + '</div></div>';
   }
   function tcPaint() {
@@ -6926,30 +7040,57 @@
     return top && c[top] * 2 > list.length && !/^\[?[^\s\[\]]+\]?$/.test(top) ? top : '';
   }
   // v0.31.0: the 고치기 of the rows show behind one switch in the head row (UI.secEd: off at start and after leaving, route())
+  // v0.34.1: the song as one bar: each section as long as its bars (the range its line gives, else all alike) in the LED colour of its
+  // Scene, over it the footswitch to press where it starts
+  function secBars(x) { var m = /(\d+)\s*[–~-]\s*(\d+)/.exec(String(x.sub || '').split(' · ')[0]); return m && Number(m[2]) >= Number(m[1]) ? Number(m[2]) - Number(m[1]) + 1 : 0; }
+  function secFs(act) { var m = /^FS(\d)( 길게)?/.exec(act || ''); return m ? m[1] : ''; }
+  function songBar(r, S) {
+    var n = S.map(secBars), all = n.every(Boolean);
+    return '<div class="songbar" role="img" aria-label="' + esc('곡 순서 ' + S.length + '구간: ' + S.map(function (x, i) { return (i + 1) + ' ' + x.name + ' ' + x.scene; }).join(', ')) + '">' + S.map(function (x, i) {
+      var s = sceneByName(r, x.scene) || {}, f = secFs(x.act);
+      return '<span style="flex-grow:' + (all ? n[i] : 1) + ';--led:' + scLed(s) + '"><b' + (f ? '' : ' class="no"') + '>' + f + '</b><i></i><small>' + (i + 1) + '</small></span>';
+    }).join('') + '</div>';
+  }
+  // what to press at a section as signs; the words are its name ('FS2 → A2 DRIVE', '유지 · A2 DRIVE')
+  function actSign(r, x) {
+    var s = sceneByName(r, x.scene) || {}, m = /^FS(\d) 길게 → Bank ([AB]), FS(\d)$/.exec(x.act), f = /^FS(\d)$/.exec(x.act), still = /^(유지|Rig 불러온)/.test(x.act);
+    return '<span class="act" role="img" aria-label="' + esc(still ? x.act + ' · ' + x.scene : x.act + ' → ' + x.scene) + '">' + (m ? SIGN.fs('hold', m[1], { mute: true }) + '<span class="bk">' + m[2] + '</span>' + SIGN.fs('tap', m[3], { mute: true }) : f ? SIGN.fs('tap', f[1], { mute: true }) : still ? SIGN.get('same', { mute: true, cls: 'fsg' }) : SIGN.get('warn', { mute: true })) +
+      '<i class="led" style="--led:' + scLed(s) + '"></i><b>' + esc(x.scene) + '</b></span>';
+  }
+  // a text of several parts ('a · b · c'): the first in sight, the rest behind it
+  function more(t, cls, after, extra) {
+    var s = esc(said(t, true)), i = s.indexOf(' · '), j = s.indexOf(': '), k = i < 0 ? (j > 9 ? j : -1) : i;
+    after = after || ''; extra = extra || '';
+    if (k < 0 || (s.length < 40 && !after)) return extra ? '<details class="' + cls + ' more"><summary><span>' + s + after + '</span></summary>' + extra + '</details>' : '<p class="' + cls + '">' + s + after + '</p>';
+    return '<details class="' + cls + ' more"><summary><span>' + s.slice(0, k) + '</span></summary><p>' + s.slice(k + (k === i ? 3 : 2)) + after + '</p>' + extra + '</details>';
+  }
+  // v0.31.0: the 고치기 of the rows show behind one switch in the head row (UI.secEd: off at start and after leaving, route())
   function secCard(r) {
     var pf = perfOf(r), p = pf.base || {}, src = secSrc(pf.sections), ed = !!UI.secEd;
     var meta = [p.key, p.bpm ? '♩ = ' + p.bpm : '', p.meter].filter(Boolean).join(' · ');
-    return '<div class="card"><div class="row sec-h"><h3>구간·연주</h3>' + (pf.edited ? badge('이 휴대폰에서 고침', 'b-warn') : '') + '<button type="button" class="btn sm" data-seced="1" aria-pressed="' + ed + '">고치기</button></div>' +
-      (pf.generic ? '<p class="small mut">범용 Rig · Scene 순서</p>' : '<p class="small mut">' + esc(meta || '키·템포 미확인') + '</p>') +
-      (p.src || src ? '<details class="src"><summary>출처</summary>' + (src ? '<p class="small mut">구간별 ' + esc(src) + '</p>' : '') + (p.src ? '<p class="small mut">' + esc(said(p.src, true)) + '</p>' : '') + '</details>' : '') +
-      (p.note ? '<p class="small">' + esc(said(p.note, true)) + '</p>' : '') +
+    return '<section class="song"><div class="row sec-h"><h3>구간·연주</h3>' + (pf.edited ? badge('이 휴대폰에서 고침', 'b-warn') : '') + '<button type="button" class="btn sm" data-seced="1" aria-pressed="' + ed + '">고치기</button></div>' +
+      '<p class="small mut">' + (pf.generic ? '범용 Rig · Scene 순서' : esc(meta || '키·템포 미확인')) + '</p>' + songBar(r, pf.sections) +
       (function () {
         var f = r.footswitch || {}, g = actualFs(r), d = [f.function, f.fs2Hold && 'FS2 길게 ' + f.fs2Hold, f.fs3Hold && 'FS3 길게 ' + f.fs3Hold].filter(Boolean).join(', ');
         return fsDiffers(r) ? '<div class="banner">스위치 안내 기준: 내가 확인한 설정 (' + esc([g.function, g.fs2Hold && 'FS2 길게 ' + g.fs2Hold, g.fs3Hold && 'FS3 길게 ' + g.fs3Hold].filter(Boolean).join(', ')) + ')' +
           (d ? ' · Rig 설계 가정 ' + esc(d) : '') + (g.n < 3 ? ' · 미확인 칸은 설계값' : '') + '</div>' : '';
       })() +
+      (p.note ? '<p class="small">' + esc(said(p.note, true)) + '</p>' : '') +
       '<ol class="secs' + (ed ? ' on' : '') + '">' + pf.sections.map(function (x, i) {
-        var own = x.src ? said(x.src, true) : '', pl = [x.play, x.pickup ? '픽업 ' + x.pickup : '', x.pedal].filter(Boolean).join(' · ');
-        return '<li><span class="i">' + (i + 1) + '</span><span><span class="nm">' + esc(x.name) + '</span>' + (x.sub ? ' <span class="mut small">' + esc(x.sub) + '</span>' : '') + ' <span class="act">' + esc(/^(유지|Rig 불러온)/.test(x.act) ? x.act + ' · ' + x.scene : x.act + ' → ' + x.scene) + '</span>' +
-          (x.bad ? ' ' + badge('Bank 전환 불가', 'b-hw', '현재 전역 설정으로 Bank 전환 불가 · FS2·FS3 길게 = Bank A/B(On Release) 또는 MIDI CC#20') : '') + '</span>' +
-          (ed ? '<button type="button" class="btn sm ed" data-secedit="' + i + '" aria-label="' + esc((i + 1) + '번 ' + x.name + ' 고치기') + '">고치기</button>' : '') +
-          (x.chords ? '<span></span><span class="ch">' + chordHtml(x.chords) + (x.roman ? '<span class="rom">' + chordHtml(x.roman) + '</span>' : '') + '</span>' : '') +
-          (pl || (own && own !== src) ? '<span></span><span class="pl">' + esc(said(pl, true)) + (own && own !== src ? ' <span class="cite">' + esc(own) + '</span>' : '') + '</span>' : '') + '</li>';
+        var own = x.src ? said(x.src, true) : '', cite = own && own !== src ? ' <span class="cite">' + esc(own) + '</span>' : '', pk = /^(넥|중간|브릿지)/.exec(x.pickup || '');
+        return '<li><span class="i">' + (i + 1) + '</span><div class="sb"><p class="nmr"><b class="nm">' + esc(x.name) + '</b>' + (x.sub ? ' <span class="mut small">' + esc(x.sub) + '</span>' : '') + '</p>' +
+          '<p class="ar1">' + actSign(r, x) + (x.bad ? ' ' + badge('Bank 전환 불가', 'b-hw', '현재 전역 설정으로 Bank 전환 불가 · FS2·FS3 길게 = Bank A/B(On Release) 또는 MIDI CC#20') : '') +
+          (x.pickup ? '<span class="pk">' + (pk ? SIGN.pickup({ '넥': 'neck', '중간': 'mid', '브릿지': 'bridge' }[pk[1]]) : '<span class="mut">픽업</span>') + esc(x.pickup) + '</span>' : '') + '</p>' +
+          (x.chords ? '<p class="ch">' + chordHtml(x.chords) + '</p>' : '') +
+          (x.pedal ? '<p class="pd">' + SIGN.get('pedal') + '<span>' + esc(said(x.pedal, true)) + '</span></p>' : '') +
+          (x.play || x.roman ? more(x.play || '화음 기호', 'pl', cite, x.roman ? '<p class="rom">' + chordHtml(x.roman) + '</p>' : '') : cite ? '<p class="pl">' + cite + '</p>' : '') + '</div>' +
+          (ed ? '<button type="button" class="btn sm ed" data-secedit="' + i + '" aria-label="' + esc((i + 1) + '번 ' + x.name + ' 고치기') + '">고치기</button>' : '') + '</li>';
       }).join('') + '</ol>' +
       (p.end ? '<p class="small mut">' + esc(p.end) + '</p>' : '') +
-      '<div class="row" style="margin-top:8px"><a class="btn pri" href="' + H('play', r.id) + '">' + ICON.play + '연주 시작</a><button type="button" class="btn" data-secadd="1">구간 추가</button>' +
-      (pf.edited ? '<button type="button" class="btn warn" data-secreset="1">' + (UI.secResetArm ? '한 번 더 누르면 처음 순서로' : '처음 순서로') + '</button>' : '') + '</div>' +
-      (ed || pf.edited ? '<p class="small mut">고친 순서 저장: ' + esc(storeWhere()) + '</p>' : '') + '</div>';
+      '<div class="row secgo"><button type="button" class="btn" data-secadd="1">구간 추가</button></div>' +
+      (pf.edited ? '<div class="row secgo"><button type="button" class="btn warn" data-secreset="1">' + (UI.secResetArm ? '한 번 더 누르면 처음 순서로' : '처음 순서로') + '</button></div>' : '') +
+      (ed || pf.edited ? '<p class="small mut">고친 순서 저장: ' + esc(storeWhere()) + '</p>' : '') +
+      (p.src || src ? '<details class="src"><summary>' + SIGN.proof('book', { mute: true }) + '출처</summary>' + (src ? '<p class="small mut">구간별 ' + esc(src) + '</p>' : '') + (p.src ? '<p class="small mut">' + esc(said(p.src, true)) + '</p>' : '') + '</details>' : '') + '</section>';
   }
   function secSheet(r, i) {
     var pf = perfOf(r), x = i >= 0 ? pf.sections[i] : { name: '', scene: r.savedScene };
@@ -8876,14 +9017,30 @@
   function canShareFile() { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.rig', { type: 'application/octet-stream' })] })); } catch (e) { return false; } }
   // the save row and what is left for the device, shared by the rig entry sheet and the AI tone screen
   function rigFileCard(src, P) {
-    var ok = !!P.file;
-    return '<div class="row snd-go"><button type="button" class="btn pri" data-rigsave="' + esc(src) + '"' + (ok ? '' : ' disabled') + '>기기용 .rig 저장</button>' +
+    var ok = !!P.file, sv = function (t) { return '<b class="is">' + t + '</b>'; };
+    return '<div class="row snd-go"><button type="button" class="btn' + (/^ai/.test(src) ? ' pri' : '') + '" data-rigsave="' + esc(src) + '"' + (ok ? '' : ' disabled') + '>기기용 .rig 저장</button>' +
       (ok && canShareFile() ? '<button type="button" class="btn" data-rigshare="' + esc(src) + '">공유 (Dropbox로)</button>' : '') + '<span id="rigmsg" class="small" role="status"></span></div>' +
       (P.errors.length ? '<p class="small"><b>파일로 못 만듦</b></p><ul class="small">' + P.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '') +
-      (P.manual.length ? '<h4>기기에서 직접 넣을 것</h4><ul class="small">' + P.manual.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>' : '') +
-      (P.guess.length ? '<h4>추정으로 넣은 것 (기기에서 확인)</h4><ul class="small">' + P.guess.map(function (e) { return '<li>' + linkify(e) + '</li>'; }).join('') + '</ul>' : '') +
-      '<h4>기기에 넣기</h4><ol class="snd-ol"><li>처음 한 번 (모든 Rig 공통, 파일에 안 들어감): 기기 Global Settings › General › <b>Assign Looper Footswitch = Bank A/B</b>, Footswitch Function = On Release → FS2 길게로 Bank A/B 오감 (기본값이면 루퍼가 열림 · 배우기 › 처음 사용 F02)</li><li>.rig를 아이폰 Dropbox 앱에 넣기 (공유 → Dropbox 또는 파일 앱에서 옮기기)</li><li>기기 Browse › Dropbox › 파일 › Load</li><li>소리·Scene 확인 뒤 Save</li></ol>' +
-      '<p class="small mut">' + linkify('Prime 형식 파일 · 기기에서 열림 확인 (2026-12-07, Dropbox로 넣은 LEMON-DT) · 값·Scene이 설계와 같은지는 아직 (22 문서 2.1장·4.1)') + '</p>';
+      '<h4 class="sech">기기에 넣기</h4><ol class="stps">' +
+        '<li>' + SIGN.step(1) + '<div>.rig → 아이폰 Dropbox 앱<p class="small mut">공유 → Dropbox 또는 파일 앱에서 옮기기</p></div></li>' +
+        '<li>' + SIGN.step(2) + '<div>' + SIGN.path('Browse > Dropbox > 파일 > Load') + '</div></li>' +
+        '<li>' + SIGN.step(3) + '<div>소리·Scene 확인 뒤 ' + SIGN.path('Save') + '</div></li></ol>' +
+      '<details class="more"><summary><span>처음 한 번: Bank 전환 스위치</span></summary><p class="setl">' + SIGN.path('Global Settings > General > Assign Looper Footswitch') + sv('Bank A/B') + '</p><p class="setl">' + SIGN.path('Footswitch Function') + sv('On Release') + '</p>' +
+        '<p class="small mut">모든 Rig 공통, 파일에 안 들어감 · FS2 길게로 Bank A/B 오감 (기본값이면 루퍼가 열림 · 배우기 › 처음 사용 ' + linkify('F02') + ')</p></details>' +
+      (P.manual.length ? '<details class="more"' + (/^ai/.test(src) ? ' open' : '') + '><summary><span>기기에서 직접 넣을 것</span><span class="n">' + P.manual.length + '</span></summary><ul class="small">' + P.manual.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul></details>' : '') +
+      (P.guess.length ? '<details class="more"' + (/^ai/.test(src) ? ' open' : '') + '><summary><span>추정으로 넣은 것 (기기에서 확인)</span><span class="n">' + P.guess.length + '</span></summary><ul class="small">' + P.guess.map(function (e) { return '<li>' + linkify(e) + '</li>'; }).join('') + '</ul></details>' : '') +
+      '<p class="small mut">' + SIGN.proof('ok', { n: '기기 확인됨', bare: true }) + ' ' + linkify('Prime 형식 파일 · 기기에서 열림 확인 (2026-12-07, Dropbox로 넣은 LEMON-DT) · 값·Scene이 설계와 같은지는 아직 (22 문서 2.1장·4.1)') + '</p>';
+  }
+  // the Scenes of a design as a table, as the unit lists them: a row a block, a column a Scene, ● ○ – and the pedal of an Auto-Engage
+  // block; cols [{slot, block}], rows [{name, say, st: {slot: 'O' | 'X' | '-' | 'A'}, side}]
+  function scTable(cols, rows, side) {
+    var many = rows.length > 3;
+    return (many ? '<p class="scl small mut">' + rows.map(function (s) { return '<span class="nowrap">' + esc(s.name) + '</span>'; }).join(' · ') + '</p>' : '') + '<div class="tblwrap"><table class="tbl sct' + (many ? ' many' : '') + '"><thead><tr><th></th>' + rows.map(function (s) { var t = scTwo(s.name); return '<th scope="col" aria-label="' + esc(s.name + (s.say ? ' ' + s.say : '')) + '"><b>' + esc(t[0]) + '</b><span>' + esc(t[1]) + '</span></th>'; }).join('') + '</tr></thead><tbody>' + cols.map(function (c) {
+      return '<tr><th scope="row"><span class="bn">' + SIGN.plate(c.block, 'on', { size: 'xs', mute: true }) + '<i>' + c.slot + '</i><span>' + esc(c.block) + '</span></span></th>' + rows.map(function (s) {
+        var v = s.st[c.slot];
+        return '<td>' + (v === 'A' ? SIGN.get('pedal', { n: '페달 Auto-Engage', bare: true }) : v === 'O' ? SIGN.state('on') : v === 'X' ? SIGN.state('off') : v === '-' ? SIGN.state('same').replace('그대로', '유지') : esc(v || '?')) + '</td>';
+      }).join('') + '</tr>';
+    }).join('') + '</tbody>' + (side ? '<tfoot><tr><th scope="row">Doubling A/B</th>' + rows.map(function (s) { return '<td><b>' + esc(s.side || '') + '</b></td>'; }).join('') + '</tr></tfoot>' : '') + '</table></div>';
   }
   function rigSrc(src) {
     var m = /^(rig|ai):(.+)$/.exec(src || '');
@@ -8962,36 +9119,39 @@
       var t = list.filter(function (x) { return x.id === p[0]; })[0];
       if (!t) return '<p><a href="#ai">‹ AI 톤</a></p><p>이 AI 톤을 찾지 못했습니다 (다른 브라우저에 저장됐거나 지워짐).</p>';
       var P = rigPlan(t.d), d = t.d;
-      var sc = P.scenes.length ? '<div class="tblwrap"><table class="tbl small"><thead><tr><th>Scene</th>' + P.blocks.map(function (b) { return '<th>' + b.slot + '</th>'; }).join('') + '</tr></thead><tbody>' +
-        P.scenes.map(function (s) { return '<tr><td><b>' + esc(s.name) + '</b> <span class="mut">FS' + ((s.fs - 1) % 3 + 1) + (s.fs > 3 ? ' B' : ' A') + '</span></td>' + P.blocks.map(function (b) { var v = s.raw[String(b.slot)]; return '<td>' + esc(v === '-' ? MINUS : (v || MINUS)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '';
+      var sc = P.scenes.length ? scTable(P.blocks.map(function (b) { return { slot: b.slot, block: b.inst }; }), P.scenes.map(function (s) {
+        var st = {};
+        P.blocks.forEach(function (b) { st[b.slot] = s.raw[String(b.slot)] || '-'; });
+        return { name: s.name, say: 'FS' + ((s.fs - 1) % 3 + 1) + (s.fs > 3 ? ' B' : ' A'), st: st };
+      })) : '';
       return '<p><a href="#ai">‹ AI 톤</a></p><h2>' + esc(P.name || t.name) + ' <span class="mut small">AI 톤</span></h2>' +
         '<div class="row" style="margin:6px 0 8px">' + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
         (d.note ? '<p class="small">' + esc(d.note) + '</p>' : '') +
-        '<div class="card"><h3>기기로 보내기</h3>' + rigFileCard('ai:' + t.id, P) + '</div>' +
+        '<h3 class="sech">기기로 보내기</h3>' + rigFileCard('ai:' + t.id, P) +
         // v0.24.1: a tone saved before a stricter check cannot make a file now: the text to send back to the AI
         (P.errors.length ? '<div class="card"><h3>AI에게 고쳐 달라고 하기</h3><p class="small mut">이 톤은 저장한 뒤 검사가 엄격해져 파일로 못 만듦 · 아래 글을 AI에게 보내고 답을 AI 톤 만들기의 2번에 넣기</p>' +
           '<div class="field"><label for="aifix">AI에게 다시 보낼 글</label><textarea id="aifix" class="entry mono" readonly>' + esc(aiFixText(P.errors, d)) + '</textarea></div>' +
           '<div class="row"><button type="button" class="btn pri" data-aifix="1">고칠 글 복사</button><span id="aifixmsg" class="small" role="status"></span></div></div>' : '') +
-        '<div class="card"><h3>블록</h3><ol class="elist">' + P.blocks.map(function (b) {
-          return '<li><div class="el-h"><span class="blk-n">' + b.slot + '</span><span class="grow"><b>' + esc(b.inst) + '</b><span class="small mut">' + esc(b.role) + '</span></span></div><p class="el-v">' +
-            esc(Object.keys(b.vals).map(function (k) { var v = b.vals[k]; return k + ' ' + (v.type === 1 ? (v.state ? 'On' : 'Off') : (v.string != null ? v.string : v.value)); }).join(', ') || '기본값') + '</p></li>';
-        }).join('') + '</ol>' + (sc ? '<h4 style="margin-top:12px">Scene (O = On, X = Off, ' + MINUS + ' = 유지)</h4>' + sc : '') + '</div>' +
-        '<details class="card"><summary>설계 JSON (AI에게 고쳐 달라고 할 때)</summary><textarea id="exportbox" class="entry mono" readonly aria-label="설계 JSON">' + esc(JSON.stringify(d, null, 1)) + '</textarea>' +
+        '<h3 class="sech">블록</h3><ol class="elist">' + P.blocks.map(function (b) {
+          var ks = Object.keys(b.vals);
+          return '<li>' + SIGN.plate(b.inst, 'on', { plain: true }) + '<div class="eb"><p class="en"><b>' + esc(b.inst) + '</b><span class="small mut"><i>' + b.slot + '</i> ' + esc(b.role) + '</span></p>' +
+            (ks.length ? '<ul class="vals">' + ks.map(function (k) { var v = b.vals[k]; return '<li><span class="k">' + esc(k) + '</span><b>' + esc(v.type === 1 ? (v.state ? 'On' : 'Off') : (v.string != null ? v.string : v.value)) + '</b></li>'; }).join('') + '</ul>' : '<p class="small mut">기본값</p>') + '</div></li>';
+        }).join('') + '</ol>' + (sc ? '<h3 class="sech">Scene</h3>' + sc : '') +
+        '<details class="fold"><summary><b>설계 JSON</b> <span class="small mut">AI에게 고쳐 달라고 할 때</span></summary><textarea id="exportbox" class="entry mono" readonly aria-label="설계 JSON">' + esc(JSON.stringify(d, null, 1)) + '</textarea>' +
         '<div class="row"><button type="button" class="btn" data-copy="1">복사</button><span id="copymsg" class="small" role="status"></span></div></details>' +
-        '<div class="card"><button type="button" class="btn warn" data-aidel="' + esc(t.id) + '">' + (UI.aiDel === t.id ? '한 번 더 누르면 지움' : '이 AI 톤 지우기') + '</button></div>';
+        '<div class="row aidel"><button type="button" class="btn warn" data-aidel="' + esc(t.id) + '">' + (UI.aiDel === t.id ? '한 번 더 누르면 지움' : '이 AI 톤 지우기') + '</button></div>';
     }
     return '<p><a href="#tone">‹ 설계</a></p><h2>AI 톤 만들기</h2>' +
-      '<div class="card"><h3>1. AI에게 부탁하기</h3><div class="field"><label for="aiwish">원하는 소리</label><textarea id="aiwish" placeholder="예: 따뜻한 재즈 클린, 솔로 때 살짝 드라이브">' + esc(UI.aiWish || '') + '</textarea></div>' +
-      '<div class="row"><button type="button" class="btn pri" data-aicopy="1">요청문 복사</button><span id="aicopymsg" class="small" role="status"></span></div>' +
-      '<p class="small mut">Claude 같은 AI 대화에 붙여넣기 · 기기 블록·값 범위 목록이 함께 들어감</p>' +
-      '<details style="margin-top:8px"><summary class="small">요청문 보기 (복사가 안 되면 칸을 길게 눌러 전체 선택)</summary><textarea id="aireq" class="entry mono" readonly aria-label="AI 요청문">' + esc(aiRequest((UI.aiWish || '').trim())) + '</textarea></details></div>' +
-      '<div class="card"><h3>2. AI 답 넣기</h3><label class="btn tp-pick">JSON 파일 고르기<input type="file" id="aifile" accept=".json,.txt,application/json,text/plain"></label>' +
+      '<ol class="stps big"><li>' + SIGN.step(1) + '<div><h3>AI에게 부탁하기</h3><div class="field"><label for="aiwish">원하는 소리</label><textarea id="aiwish" placeholder="예: 따뜻한 재즈 클린, 솔로 때 살짝 드라이브">' + esc(UI.aiWish || '') + '</textarea></div>' +
+      '<div class="row"><button type="button" class="btn pri" data-aicopy="1">요청문 복사</button><span id="aicopymsg" class="small" role="status"></span></div>' + SIGN.note('요청문: Claude 같은 AI 대화에 붙여넣기 · 기기 블록·값 범위 목록이 함께 들어감') +
+      '<details class="more"><summary><span>요청문 보기</span></summary><p class="small">복사가 안 되면 칸을 길게 눌러 전체 선택</p><textarea id="aireq" class="entry mono" readonly aria-label="AI 요청문">' + esc(aiRequest((UI.aiWish || '').trim())) + '</textarea></details></div></li>' +
+      '<li>' + SIGN.step(2) + '<div><h3>AI 답 넣기</h3><label class="btn tp-pick">JSON 파일 고르기<input type="file" id="aifile" accept=".json,.txt,application/json,text/plain"></label>' +
       '<div class="field"><label for="aibox">또는 AI 답 붙여넣기</label><textarea id="aibox" placeholder="{&quot;rig&quot;: …} · 설명이 섞여 있어도 됨">' + esc(UI.aiBox || '') + '</textarea></div>' +
-      '<button type="button" class="btn pri" data-aicheck="1">검사 후 저장</button><div id="aimsg" class="small" role="status">' + (UI.aiMsg || '') + '</div>' +
+      '<button type="button" class="btn" data-aicheck="1">검사 후 저장</button><div id="aimsg" class="small" role="status">' + (UI.aiMsg || '') + '</div>' +
       (UI.aiFix ? '<div class="field"><label for="aifix">AI에게 다시 보낼 글</label><textarea id="aifix" class="entry mono" readonly>' + esc(UI.aiFix) + '</textarea></div>' +
-        '<div class="row"><button type="button" class="btn" data-aifix="1">고칠 목록 복사</button><span id="aifixmsg" class="small" role="status"></span></div>' : '') + '</div>' +
-      '<div class="card"><h3>저장한 AI 톤</h3>' + (list.length ? '<ul class="setlist">' + list.map(aiCard).join('') + '</ul>' : '<p class="small mut">아직 없음</p>') +
-      (AIMEM && UI.aiNoStore ? '<p class="small">이 브라우저에 저장하지 못함: 이 화면에서만 남음</p>' : '') + '</div>';
+        '<div class="row"><button type="button" class="btn" data-aifix="1">고칠 목록 복사</button><span id="aifixmsg" class="small" role="status"></span></div>' : '') + '</div></li></ol>' +
+      '<h3 class="sech">저장한 AI 톤</h3>' + (list.length ? '<ul class="setlist">' + list.map(aiCard).join('') + '</ul>' : '<p class="small mut">아직 없음</p>') +
+      (AIMEM && UI.aiNoStore ? '<p class="small">이 브라우저에 저장하지 못함: 이 화면에서만 남음</p>' : '');
   };
   // the text that asks the AI to fix a design: the problems, and the design itself when it is not in that chat any more
   function aiFixText(bad, d) {
@@ -9023,29 +9183,39 @@
   V.send = function (p) {
     var r = RIG[p[0] || ''];
     if (!r) {
-      return '<p><a href="#home">‹ 홈</a></p><h2>입력표</h2><p class="small mut">Rig 선택</p><div class="card"><ul class="list">' + D.rigs.map(function (x) {
-        return '<li><a href="' + H('send', x.id) + '"><span class="grow"><b>' + esc(x.title) + '</b> <span class="small mut">' + esc(x.id) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
-      }).join('') + '</ul></div>';
+      return '<p><a href="#home">‹ 홈</a></p><h2>입력표</h2><p class="small mut">Rig 선택</p><ul class="setlist rigs">' + D.rigs.map(function (x) {
+        return '<li><a href="' + H('send', x.id) + '"><span class="grow"><span class="rn">' + esc(x.title) + '</span><span class="who">' + esc(x.id) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('') + '</ul>';
     }
-    var eb = entryBlocks(r), dbl = r.blocks.some(function (b) { return b.doubling; });
-    var scen = '<div class="tblwrap"><table class="tbl small"><thead><tr><th>Scene</th>' + r.blocks.map(function (b) { return '<th>' + b.slot + '</th>'; }).join('') + (dbl ? '<th>A/B</th>' : '') + '</tr></thead><tbody>' +
-      r.scenes.map(function (sc) { return '<tr><td><b>' + esc(sc.name) + '</b></td>' + r.blocks.map(function (b) { var st = sc.states[String(b.slot)]; return '<td>' + (b.control === 'auto-engage' ? 'A' : esc(st === '-' ? MINUS : (st || '?'))) + '</td>'; }).join('') + (dbl ? '<td>' + esc(sc.doubling || '') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>';
-    var ex = r.expression, ped = ex ? Object.keys(ex.pedals || {}).map(function (k) { var pd = ex.pedals[k]; return '<li>EXP ' + esc(k) + ': ' + esc(pd.targets.map(function (t) { return '슬롯 ' + t.slot + ' ' + t.block + ' > ' + (t.param || '?') + ' ' + t.heel + '→' + t.toe; }).join(', ')) + (pd.offPos ? ' · Off Pos ' + esc(pd.offPos) + ' · Off Delay ' + esc(pd.offDelay) + ' ms' : '') + '</li>'; }).join('') : '';
-    return '<p><a href="' + H('rig', r.id) + '">‹ ' + esc(r.title) + '</a></p><h2>입력표 <span class="mut">' + esc(r.title) + '</span></h2>' +
-      '<div class="card"><h3>한 화면</h3><p class="small mut">값은 시작값 [실험값] · 기기 화면에서 슬롯 순서대로 입력</p>' +
-      '<dl class="kv small"><dt>경로·스위치</dt><dd>' + esc(r.path + ' · ' + ((r.footswitch || {}).function || '—')) + ((r.footswitch || {}).fs2Hold ? ' · FS2 길게 ' + esc(r.footswitch.fs2Hold) : '') + '</dd><dt>Rig Tempo</dt><dd>' + esc(((r.tempo || {}).mode || '—') + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '')) + '</dd><dt>설계 시작 Scene</dt><dd>' + esc(r.savedScene) + ' (블록 상태를 이 Scene과 같게 두고 저장)</dd></dl>' +
-      '<ol class="elist">' + eb.map(function (b) {
-        return '<li><div class="el-h"><span class="blk-n">' + b.slot + '</span><span class="grow"><b>' + esc(b.name) + '</b><span class="small mut">' + esc(b.ctl) + '</span></span></div><p class="el-v">' + esc(b.val) + '</p></li>';
-      }).join('') + '</ol><h4 style="margin-top:12px">Scene (O = On, X = Off, A = 페달 Auto-Engage, ' + MINUS + ' = 유지)</h4>' + scen +
-      (ped ? '<h4 style="margin-top:12px">페달 · ' + esc(ex.mode) + '</h4><ul class="small">' + ped + '</ul>' : '') +
-      '<details style="margin-top:8px"><summary>텍스트로 복사</summary><textarea id="exportbox" class="entry mono" readonly aria-label="입력표 텍스트">' + esc(entryText(r)) + '</textarea>' +
-      '<div class="row"><button type="button" class="btn" data-copy="1">복사</button></div><p id="copymsg" class="small" role="status"></p></details></div>' +
-      '<details class="card snd"><summary><span class="snd-ic" aria-hidden="true">' + GICON.xfer + '</span><span class="grow"><b>파일로 보내기</b><span class="small mut">기기용 .rig 저장 · Dropbox로 넣기 (기기에서 열림 확인)</span></span></summary><div class="snd-b">' +
+    var dbl = r.blocks.some(function (b) { return b.doubling; }), f = r.footswitch || {}, tp = r.tempo || {}, ex = r.expression;
+    var scen = scTable(r.blocks, r.scenes.map(function (sc) {
+      var st = {};
+      r.blocks.forEach(function (b) { st[b.slot] = b.control === 'auto-engage' ? 'A' : sc.states[String(b.slot)]; });
+      return { name: sc.name, st: st, side: sc.doubling };
+    }), dbl);
+    var ped = ex ? Object.keys(ex.pedals || {}).map(function (k) {
+      var pd = ex.pedals[k];
+      return pd.targets.map(function (t) {
+        return '<li>' + SIGN.plate(t.block, 'on', { size: 'sm', plain: true }) + '<span class="grow"><b>' + esc(t.block) + '</b><span class="small mut"><i>' + t.slot + '</i> ' + esc(t.param || '?') + '</span></span><span class="n">EXP ' + esc(k) + '</span>' +
+          '<div class="rng set" role="img" aria-label="' + esc('EXP ' + k + ': 슬롯 ' + t.slot + ' ' + t.block + ' > ' + (t.param || '?') + ' ' + t.heel + '→' + t.toe) + '"><small>' + t.heel + '</small><i style="--a:' + Math.min(t.heel, t.toe) + '%;--b:' + Math.abs(t.toe - t.heel) + '%;--p:0%"></i><small>' + t.toe + '</small></div></li>';
+      }).join('') + (pd.offPos ? '<li class="small mut">EXP ' + esc(k) + ' · Off Pos ' + esc(pd.offPos) + ' · Off Delay ' + esc(pd.offDelay) + ' ms</li>' : '');
+    }).join('') : '';
+    // v0.34.1: one block after the other as they are typed in on the unit: plate, name, each value with its place on its scale
+    return '<p><a href="' + H('rig', r.id) + '">‹ ' + esc(r.title) + '</a></p><h2>입력표 <span class="mut">' + esc(r.title) + '</span></h2>' + SIGN.note('기기 화면에서 슬롯 순서대로 입력') +
+      '<dl class="kv small"><dt>경로</dt><dd>' + esc(r.path) + '</dd><dt>스위치</dt><dd class="fsl">' + esc(f.function || '—') + (f.fs2Hold ? '<span class="fsx">' + SIGN.fs('hold', 2) + esc(f.fs2Hold) + '</span>' : '') + '</dd><dt>Rig Tempo</dt><dd>' + esc((tp.mode || '—') + (tp.bpm ? ' ' + tp.bpm + ' BPM' : '')) + '</dd><dt>설계 시작 Scene</dt><dd>' + esc(r.savedScene) + '</dd></dl>' + SIGN.note('설계 시작 Scene: 블록 상태를 이 Scene과 같게 두고 저장') +
+      '<h3 class="sech">시작값 ' + SIGN.proof('own', { n: '값은 시작값 [실험값]', w: '실험값' }) + '</h3><ol class="elist">' + r.blocks.map(function (b) {
+        return '<li>' + SIGN.plate(b.block, 'on', { plain: true }) + '<div class="eb"><p class="en">' + blkName(b) + '<span class="small mut"><i>' + b.slot + '</i> ' + esc([b.sides.A && (b.sides.A.model !== undefined || b.sides.A.cab !== undefined) ? b.block : '', b.preset ? presetLine(b) : '', b.ctlLabel === 'Scene' ? '' : b.ctlLabel].filter(Boolean).join(' · ')) + '</span></p>' +
+          (b.doubling ? ['A', 'B'] : ['A']).map(function (k) { var v = b.sides[k]; return !v ? '' : (b.doubling ? '<p class="sd"><i class="ab">' + k + '</i></p>' : '') + (v.mic !== undefined ? '<p class="mc"><span class="k">Mic</span><b>' + esc(v.mic || '미설정') + '</b></p>' : '') + (v.mic !== undefined && !v.params.length ? '' : valGrid(b, v, { plain: true, adv: k === 'A' })); }).join('') + '</div></li>';
+      }).join('') + '</ol><h3 class="sech">Scene</h3>' + scen +
+      (ped ? '<h3 class="sech">페달 · ' + esc(ex.mode) + '</h3><div class="ped"><ul>' + ped + '</ul></div>' : '') +
+      '<div class="folds"><details><summary><b>텍스트로 복사</b></summary><textarea id="exportbox" class="entry mono" readonly aria-label="입력표 텍스트">' + esc(entryText(r)) + '</textarea>' +
+      '<div class="row"><button type="button" class="btn" data-copy="1">복사</button></div><p id="copymsg" class="small" role="status"></p></details>' +
+      '<details class="snd"><summary>' + SIGN.svg('M12 15V3.5M7.5 8 12 3.5 16.5 8M4.5 14v5.5h15V14') + '<span class="grow"><b>파일로 보내기</b></span><span class="n">.rig · Dropbox</span></summary><div>' + SIGN.note('파일로 보내기: 기기용 .rig 저장 · Dropbox로 넣기 (기기에서 열림 확인)') +
       rigFileCard('rig:' + r.id, rigPlan(RF.designs[r.id], true)) +
-      '<h4>넣은 뒤 한 번: 값·Scene 비교</h4><p class="small">설계 ' + esc(String((RF.designs[r.id] || {}).version || '')) + ' · 기기에 넣은 파일이 이보다 옛 판이면 다시 저장해 Load · v0.18.0 전에 저장한 파일은 앰프 Gain이 빠져 있어 다시 저장 · ' + linkify('기기 화면의 블록 값·Scene 켜짐·스위치 글자가 이 입력표와 같은지, 같은 이름 Rig가 덮어써지는지 대화에 한 줄 · Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</p>' +
+      '<h4 class="sech">넣은 뒤 한 번: 값·Scene 비교</h4><ul class="pts small"><li>설계 ' + esc(String((RF.designs[r.id] || {}).version || '')) + ' · 기기에 넣은 파일이 이보다 옛 판이면 다시 저장해 Load</li><li>v0.18.0 전에 저장한 파일은 앰프 Gain이 빠져 있어 다시 저장</li><li>' + linkify('기기 화면의 블록 값·Scene 켜짐·스위치 글자가 이 입력표와 같은지, 같은 이름 Rig가 덮어써지는지 대화에 한 줄') + '</li><li>' + linkify('Rig 파일 메뉴에 Export가 보이면 H-33 기록 (22 문서 4.1)') + '</li></ul>' +
       '<div class="row snd-go"><a class="btn" href="' + H('diag', 'item', 'H-33') + '">H-33 기록하기</a></div>' +
-      '<h4>리모컨 (Wi-Fi)</h4><p class="snd-one">' + linkify('이 페이지에서 기기로는 못 보냄(https → http 차단) · 기기 주소에서 뜨는 리모컨으로 블록 켜기·값 조정·블록 넣기 (TST 복사본에서, 22 문서 3.2)') + '</p>' +
-      '<div class="row snd-go"><a class="btn" href="#remote--setup">리모컨 설정</a></div></div></details>';
+      '<h4 class="sech">리모컨 (Wi-Fi)</h4><p class="small">' + linkify('이 페이지에서 기기로는 못 보냄(https → http 차단) · 기기 주소에서 뜨는 리모컨으로 블록 켜기·값 조정·블록 넣기 (TST 복사본에서, 22 문서 3.2)') + '</p>' +
+      '<div class="row snd-go"><a class="btn" href="#remote--setup">리모컨 설정</a></div></div></details></div>';
   };
 
   // ------------------------------------------------------------ phone remote (22 doc 3.2): web/flexrig.user.js runs on the device address
@@ -9427,12 +9597,11 @@
     if (t.id === 'tq') { UI.tq = t.value; clearTimeout(t._tm); t._tm = setTimeout(function () { route(); var x = $('#tq'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 350); return; }
     if (t.hasAttribute('data-pedpos')) {
       var pos = Number(t.value); UI.pedalPos = pos; $('#pedval').textContent = pos + '%';
+      $('#pedarm').setAttribute('transform', 'rotate(' + (-13 + 26 * pos / 100).toFixed(1) + ' 160 72)');
       $$('[data-pctxt]').forEach(function (el) {
         var h = Number(el.getAttribute('data-heel')), to = Number(el.getAttribute('data-toe')), pct = h + (to - h) * pos / 100;
-        var r0 = el.getAttribute('data-r0'), r1 = el.getAttribute('data-r1');
-        var phys = r0 !== '' ? Number(r0) + (Number(r1) - Number(r0)) * pct / 100 : null;
-        el.textContent = '힐 ' + h + '% → 토 ' + to + '% · 지금 ' + pct.toFixed(1) + '%' + (phys !== null ? ' ≈ ' + phys.toFixed(2) + ' ' + unitTxt(el.getAttribute('data-unit')) : '');
-        var bar = $('[data-pct="' + el.getAttribute('data-pctxt') + '"]'); if (bar) bar.style.width = pct.toFixed(1) + '%';
+        var w = pedSay(h, to, pct, el.getAttribute('data-r0'), el.getAttribute('data-r1'), el.getAttribute('data-unit'));
+        el.setAttribute('aria-label', w.say); $('i', el).style.setProperty('--p', pct.toFixed(1) + '%'); $('.pv', el.parentElement).textContent = w.now;
       });
       return;
     }

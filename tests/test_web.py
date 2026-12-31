@@ -247,7 +247,7 @@ def w2(page):
     page.select_option("#dB", "A2 LEAD")
     page.wait_for_timeout(30)
     txt = page.inner_text("#view")
-    ok("K Drive" in txt and "OFF → ON" in txt, "LEMON diff A1→A2 shows the lead drive OFF → ON (v0.21.0)")
+    ok("K Drive" in txt and page.locator('#view .chg [aria-label="6 K Drive 끔 → 켬"]').count() == 1, "LEMON diff A1→A2 shows the lead drive 끔 → 켬 (v0.21.0; v0.34.1 as plate → plate)")
     # LEMON-DT amp now carries the LEMON start values (review finding 3); block notes are shown
     go(page, "#rig--LEMON-DT--blocks")
     page.evaluate("document.querySelectorAll('#view details.blk-p').forEach(d => d.open = true)")  # values folded under each block (v0.15.2)
@@ -706,7 +706,7 @@ def w12(page, R):
     go(page, "#rig--LEMON--cue")
     secs = S["LEMON"]["perform"]["sections"]
     ok(page.locator("#view .secs li").count() == len(secs), "LEMON sections listed (%d)" % len(secs))
-    txt = page.inner_text("#view .secs")
+    txt = " / ".join(page.locator("#view .secs .act").evaluate_all("l => l.map(e => e.getAttribute('aria-label'))"))  # v0.34.1 signs with these names
     ok("Rig 불러온 상태 그대로" in txt and "FS2 → A2 LEAD" in txt and "FS3 → A3 SOLO" in txt and "FS1 → A1 ARP" in txt, "LEMON switch column computed (v0.21.0 bank A only)")
     go(page, "#rig--LEMON-DT--cue")
     ok("Am G | F C | F C | D#dim7 E" in page.inner_text("#view .secs") and "F#m D | E A" in page.inner_text("#view .secs"), "LEMON-DT shows hand shapes a semitone up (v0.21.0 chords from the bass stem)")
@@ -740,7 +740,7 @@ def w12(page, R):
     page.select_option("#se-scene", "A3 SOLO")
     page.locator("[data-secsave]").click()
     page.wait_for_timeout(50)
-    first = page.inner_text("#view .secs li >> nth=0")
+    first = page.inner_text("#view .secs li >> nth=0") + " " + page.get_attribute("#view .secs li .act >> nth=0", "aria-label")
     ok("테스트 인트로" in first and "FS3 → A3 SOLO" in first, "edited section saved with a recomputed switch (%r)" % first[:60])
     page.reload()
     page.wait_for_timeout(200)
@@ -817,7 +817,7 @@ def w12(page, R):
            "%s v0.21.0 lead scenes: drive and doubler on in A2/A3 only" % k)
     rows = page.locator("#view .elist > li").count()
     ok(rows == len(R["HYSTERIA"]["blocks"]), "entry sheet lists every block (%d)" % rows)
-    sc = page.locator("#view table").first.locator("tbody tr").count()
+    sc = page.locator("#view table").first.locator("thead th[scope=col]").count()  # v0.34.1 a column a Scene, as the unit lists them
     ok(sc == len(R["HYSTERIA"]["scenes"]), "entry sheet lists every scene (%d)" % sc)
     ok("8X10 BLUE LINE" in v and "638" in v, "entry sheet shows the B cab and the 638 ms delay")
     # Korean status names; the last rig opened is on the home screen (the accessory bar is gone in v0.4.1)
@@ -3249,7 +3249,7 @@ def w27(browser, kw):
     # type (same version): flats in the text face on chord lines, roman numerals on their own line, list notes not grey,
     # smallest notes 14px, a reading measure on wide screens
     go(page, "#rig--YOU--cue")
-    ok(page.locator(".secs .ch .flat").count() > 0 and page.locator(".secs .ch .rom").count() > 0, "W27 chord line: flats in the text face, numerals below")
+    ok(page.locator(".secs .ch .flat").count() > 0 and page.locator(".secs .rom").count() > 0, "W27 chord line: flats in the text face, numerals below")
     go(page, "#learn--advanced")  # v0.34.1: a recipe's row is its name and its blocks
     ok(page.evaluate("getComputedStyle(document.querySelector('.list .grow .small.mut')).color") == "rgb(210, 210, 216)", "W27 list notes in the secondary ink (--ink2), not grey")
     go(page, "#learn--model--k-drive")
@@ -4282,9 +4282,9 @@ def w32_gpt(browser, kw, R):
     page.click("[data-aicheck]")
     page.wait_for_timeout(200)
     ok(page.evaluate("location.hash").startswith("#ai--T"), "W32 GPT a written '-' is accepted (%r)" % (page.inner_text("#aimsg")[:160] if page.locator("#aimsg").count() else ""))
-    row = page.evaluate("""() => { var r = Array.from(document.querySelectorAll('#view table.tbl tbody tr')).filter(function (x) { return x.innerText.indexOf('A2 DRY') >= 0; })[0];
-        return r ? Array.from(r.querySelectorAll('td')).map(function (c) { return c.innerText.trim(); }) : null; }""")
-    ok(row is not None and len(row) == 5 and row[4] == "−" and row[3] == "O", "W32 GPT the scene table shows the '-' as kept (%r)" % row)
+    row = page.evaluate("""() => { var h = Array.from(document.querySelectorAll('#view table.sct thead th')).map(function (x) { return x.getAttribute('aria-label') || ''; }), i = h.findIndex(function (x) { return x.indexOf('A2 DRY') === 0; });
+        return i < 0 ? null : [h[i]].concat(Array.from(document.querySelectorAll('#view table.sct tbody tr')).map(function (r) { var s = r.children[i].querySelector('.stm'); return s ? s.getAttribute('aria-label') : r.children[i].innerText.trim(); })); }""")
+    ok(row is not None and len(row) == 5 and row[4] == "유지" and row[3] == "켬", "W32 GPT the scene table shows the '-' as kept (%r)" % row)
     with page.expect_download() as dl:
         page.click("[data-rigsave]")
     f = rig_open(open(dl.value.path(), encoding="utf-8").read())
@@ -25093,7 +25093,7 @@ def w50_words(browser, kw):
     head = lambda r, sel="#view h2": (go(page, r), page.locator(sel).first.inner_text().replace("\n", " ").strip())[1]
     ok(head("#dev").startswith("가상 기기"), "W50 words c) #dev: 가상 기기 (%r)" % head("#dev"))
     ok(head("#send--LEMON").startswith("입력표") and head("#send").startswith("입력표"), "W50 words c) #send: 입력표 (%r)" % head("#send--LEMON"))
-    ok(head("#send--LEMON", "#view .card h3") == "한 화면", "W50 words c) #send: the card 한 화면 (%r)" % head("#send--LEMON", "#view .card h3"))
+    ok(head("#send--LEMON", "#view h3").startswith("시작값"), "W50 words c) #send: the values are 시작값 (%r)" % head("#send--LEMON", "#view h3"))  # v0.34.1 no card 한 화면
     ok(head("#remote").startswith("리모컨 안내"), "W50 words c) #remote: 리모컨 안내 (%r)" % head("#remote"))
     ok(head("#remote--daily", "#view p a") == "‹ 리모컨 안내", "W50 words c) its screens lead back to 리모컨 안내 (%r)" % head("#remote--daily", "#view p a"))
     go(page, "#diag")
@@ -25293,7 +25293,7 @@ def w50_rig(browser, kw):
 
     # ---------------------------------------------------------------- T7 구간: one switch, a shared source once
     COUNT = {"LEMON": 0, "LEMON-DT": 0, "YOU": 2, "ANNIE": 0, "ASSASSIN": 3, "HYSTERIA": 0, "MOTP": 6, "MASTER-D": 0, "CORE-ALT-LITE": 0, "CORE-ALT-LITE-6": 0}
-    SEC = """() => { const v = document.getElementById('view'), c = v.querySelector('.secs').closest('.card'), f = c.querySelector('details.src'), sw = c.querySelector('[data-seced]');
+    SEC = """() => { const v = document.getElementById('view'), c = v.querySelector('.secs').closest('.song'), f = c.querySelector('details.src'), sw = c.querySelector('[data-seced]');
         return { ed: Array.from(c.querySelectorAll('[data-secedit]')).filter(e => e.getClientRects().length).length, n: c.querySelectorAll('.secs > li').length, cite: Array.from(c.querySelectorAll('.secs .cite')).map(e => e.textContent),
           fold: f ? (f.querySelector('p') || {}).textContent : null, open: f ? f.open : null, top: Math.round(c.getBoundingClientRect().top + scrollY), sw: sw ? [sw.textContent.trim(), sw.getAttribute('aria-pressed'), Math.round(sw.getBoundingClientRect().bottom + scrollY), Math.round(sw.getBoundingClientRect().height)] : null }; }"""
     seen = {}
@@ -27256,7 +27256,7 @@ def w40_gpt4(browser, kw):
     move(page, "YOU", 1, 1)
     order = page.evaluate("() => ((window.FLEXAPP.REC().perf.YOU || {}).s || []).map(x => [x.name, x.sub])")
     ok([x[0] for x in order[:3]] == ["벌스 1", "후렴 1", "프리코러스"] and order[1][1].startswith("17–28"), "W40G T15 the play order is edited, bar ranges kept (%r)" % order[:3])
-    row = page.evaluate("() => Array.from(document.querySelectorAll('.secs li .act')).slice(0, 3).map(e => e.textContent)")
+    row = page.evaluate("() => Array.from(document.querySelectorAll('.secs li .act')).slice(0, 3).map(e => e.getAttribute('aria-label'))")
     ok(row[:3] == ["Rig 불러온 상태 그대로 · A1 CLEAN", "FS2 → A2 DRIVE", "유지 · A2 DRIVE"], "W40G T15 the rig page keeps the stage's order and its presses (%r)" % row)
     go(page, "#play--YOU")
     page.wait_for_timeout(150)
@@ -33836,6 +33836,19 @@ def w53_pick(browser, kw):
     ok(not errs, "W53 pick: no page errors at all (%r)" % errs[:3])
 
 
+# v0.34.1 what is wrong with the look of the screen open now: sideways scroll, text under 4.5:1 or cut, a target under 44 px, two strong buttons
+W55_LOOK = """() => { const out = [], v = document.getElementById('view'), lin = x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }, L = c => .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]);
+        const P = s => { const m = s.match(/[\\d.]+/g).map(Number); return m.length < 4 ? m.concat([1]) : m; }, over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3]));
+        const bg = e => { const l = []; for (; e; e = e.parentElement) { const c = P(getComputedStyle(e).backgroundColor); if (c[3] > 0) l.push(c); if (c[3] === 1) break; } let b = [11, 11, 13]; l.reverse().forEach(c => { b = over(c, b); }); return b; };
+        if (document.documentElement.scrollWidth > innerWidth) out.push('sideways ' + document.documentElement.scrollWidth);
+        const w = document.createTreeWalker(v, NodeFilter.SHOW_TEXT);
+        while (w.nextNode()) { const t = w.currentNode, e = t.parentElement; if (!t.data.trim() || e.closest('svg, .vh, details:not([open]) > :not(summary)') || !e.offsetParent) continue; const r = document.createRange(); r.selectNodeContents(t); const b = r.getBoundingClientRect(); if (b.width < 2) continue;
+          const g = bg(e), c = over(P(getComputedStyle(e).color), g), x = L(c), y = L(g), k = (Math.max(x, y) + .05) / (Math.min(x, y) + .05); if (k < 4.5) out.push('contrast ' + k.toFixed(2) + ' ' + t.data.trim().slice(0, 20));
+          if (!e.closest('.seg') && (b.right > innerWidth + 1 || b.left < -1)) out.push('cut ' + t.data.trim().slice(0, 20)); }
+        v.querySelectorAll('a, button, summary, select').forEach(e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (!e.offsetParent || !r.width || (s.display === 'inline')) return; const z = Number(getComputedStyle(document.documentElement).getPropertyValue('--uiz')) || 1; if (r.height < 43.5 || r.width < 43.5) out.push('small ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' ' + e.textContent.trim().slice(0, 16)); });
+        const n = Array.from(v.querySelectorAll('.btn.pri')).filter(e => e.offsetParent && !e.closest('details:not([open])')).length; if (n > 1) out.push('strong buttons ' + n); return out; }"""
+
+
 def w55_signs(browser, kw):
     """v0.34.1 the refined manual: one set of signs (app.js SIGN) with the remote's kinds and colours, each with a Korean name and a
     place in the sheet behind '?'; 처음 설정 leads the very first opening only, 홈 then begins with what was opened last; the five first
@@ -33983,16 +33996,7 @@ def w55_signs(browser, kw):
     c.close()
 
     # ---- 3. the five first screens at every size
-    LOOK = """() => { const out = [], v = document.getElementById('view'), lin = x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }, L = c => .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]);
-        const P = s => { const m = s.match(/[\\d.]+/g).map(Number); return m.length < 4 ? m.concat([1]) : m; }, over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3]));
-        const bg = e => { const l = []; for (; e; e = e.parentElement) { const c = P(getComputedStyle(e).backgroundColor); if (c[3] > 0) l.push(c); if (c[3] === 1) break; } let b = [11, 11, 13]; l.reverse().forEach(c => { b = over(c, b); }); return b; };
-        if (document.documentElement.scrollWidth > innerWidth) out.push('sideways ' + document.documentElement.scrollWidth);
-        const w = document.createTreeWalker(v, NodeFilter.SHOW_TEXT);
-        while (w.nextNode()) { const t = w.currentNode, e = t.parentElement; if (!t.data.trim() || e.closest('svg, .vh, details:not([open]) > :not(summary)') || !e.offsetParent) continue; const r = document.createRange(); r.selectNodeContents(t); const b = r.getBoundingClientRect(); if (b.width < 2) continue;
-          const g = bg(e), c = over(P(getComputedStyle(e).color), g), x = L(c), y = L(g), k = (Math.max(x, y) + .05) / (Math.min(x, y) + .05); if (k < 4.5) out.push('contrast ' + k.toFixed(2) + ' ' + t.data.trim().slice(0, 20));
-          if (!e.closest('.seg') && (b.right > innerWidth + 1 || b.left < -1)) out.push('cut ' + t.data.trim().slice(0, 20)); }
-        v.querySelectorAll('a, button, summary, select').forEach(e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (!e.offsetParent || !r.width || (s.display === 'inline')) return; const z = Number(getComputedStyle(document.documentElement).getPropertyValue('--uiz')) || 1; if (r.height < 43.5 || r.width < 43.5) out.push('small ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' ' + e.textContent.trim().slice(0, 16)); });
-        const n = Array.from(v.querySelectorAll('.btn.pri')).filter(e => e.offsetParent && !e.closest('details:not([open])')).length; if (n > 1) out.push('strong buttons ' + n); return out; }"""
+    LOOK = W55_LOOK
     for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4"), ((320, 568), "1.4")):
         for st in ("gen", "rec"):
             c, p = phone(st, vp=vp, uiz=uiz)
@@ -34183,6 +34187,178 @@ def w55_learn(browser, kw):
     ok(not errs, "W55 learn: page errors %r" % errs[:3])
 
 
+def w55_rig(browser, kw):
+    """v0.34.1 the Rig, design and practice screens in signs: every fact of v0.34.0 is there with fewer letters; the plates, dots, gauges
+    and tracks say what the design holds (states of every Scene, what a Scene changes, the song with its footswitches, the pedal, the
+    values as they are typed in); what is copied and kept is as it was; every size, 44 px, 4.5:1, no sideways scroll."""
+    import facts as FACTS
+    import hashlib
+    errs = []
+    R = rigs()
+    MIN = "−"
+
+    def phone(vp=(390, 844), uiz=None):
+        c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}))
+        c.add_init_script("if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(FACTS.STATES["rec"])))
+        if uiz:
+            c.add_init_script("localStorage.setItem('flexrig.uiz', '%s')" % uiz)
+        p = c.new_page()
+        p.on("pageerror", lambda e: errs.append(str(e)))
+        p.goto(URL)
+        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+        return c, p
+
+    # ---- 1. nothing is lost, in fewer letters. ON / OFF are 켬 / 끔 (dots, plates), 유지 a dash; the sentence of the app itself is in '?'
+    STATE = ["ON", "OFF", "UNKNOWN", "변경", "바뀌는", "강조"]  # 바뀌는 블록 강조: only those are shown
+    OPEN = ["모든", "값은", "자세히", "설정값", "보기"]  # what the buttons and the line over the cards said of themselves
+    BLK = "#view .tile[data-block]"
+    SCREENS = [("#rig", [], 1.05, []), ("#rig--YOU", [BLK], .66, STATE), ("#rig--YOU--blocks", ["#view .blk [data-block]"], .5, OPEN), ("#rig--YOU--cue", [], .66, []), ("#rig--YOU--pedal", [], .66, []),
+               ("#rig--YOU--check", [], .7, []), ("#rig--MASTER-D", [BLK], .75, STATE), ("#rig--HYSTERIA", [BLK], .75, STATE), ("#rig--CORE-ALT-LITE-6", [BLK], .75, STATE), ("#rig--CORE-ALT-LITE--blocks", ["#view .blk [data-block]"], .5, OPEN),
+               ("#rig--HYSTERIA--pedal", [], .8, []), ("#rig--MASTER-D--pedal", [], .8, []), ("#rig--LEMON--cue", [], .75, []), ("#rig--ASSASSIN--cue", [], .8, []),
+               ("#send", [], 1.0, []), ("#send--YOU", [], .9, ["Auto-Engage"]), ("#send--HYSTERIA", [], .95, []), ("#send--CORE-ALT-LITE-6", [], .95, []), ("#ai", [], .7, [])]
+    c, p = phone()
+    for h, taps, most, drop in SCREENS:
+        go(p, h)
+        n = p.evaluate("() => document.getElementById('view').innerText.length")
+        p.evaluate("() => document.querySelectorAll('#view details').forEach(d => { d.open = true; })")
+        t = []
+        for q in taps:
+            t += ["%s >> nth=%d" % (q, i) for i in range(p.locator(q).count())]
+        old, new = FACTS.base("rec", h), FACTS.now(p, taps=t)
+        # the other side of a block with two: its button in the sheet
+        for i in (p.evaluate("q => Array.from(document.querySelectorAll(q)).map((e, i) => FLEX.rigs.filter(r => location.hash.split('--')[1] === r.id)[0].blocks.filter(b => b.slot === +e.dataset.block)[0].doubling ? i : -1).filter(i => i >= 0)", taps[0]) if taps else []):
+            p.locator("%s >> nth=%d" % (taps[0], i)).click()
+            p.locator("#sheetbody [data-sheetside='B']").click()
+            new["t"] += " " + p.inner_text("#sheetbody")
+            p.keyboard.press("Escape")
+            p.wait_for_timeout(250)
+        lost = FACTS.facts(old, new, drop)
+        ok(lost == [], "W55 rig facts %s: every fact of v0.34.0 is there (%r)" % (h, lost[:20]))
+        ok(n <= old["n"] * most, "W55 rig letters %s: %d, were %d" % (h, n, old["n"]))
+
+    # ---- 2. the Scene tab: the pads, and the rows of the blocks, say the design in every Scene; the chain over them is the Scene picked
+    ST = {"O": "on", "X": "off", "-": "same"}
+    ROWS = """() => Array.from(document.querySelectorAll('#view .tile')).map(t => [+t.dataset.block, t.querySelector('.plt').dataset.st, Array.from(t.querySelectorAll('.sc')).map(s => [s.classList.contains('cur'), s.querySelector('b') ? s.textContent : s.querySelector('[data-sg=pedal]') ? 'pedal' : s.querySelector('.stm') ? s.querySelector('.stm').className.split(' ')[1] : ''])])"""
+    bad, n = [], 0
+    for rid, d in R.items():
+        go(p, "#rig--" + rid)
+        for bank in sorted(set(x[0] for x in d["scenes"])):
+            if p.locator("[data-bank]").count():
+                p.locator("[data-bank='%s']" % bank).click()
+            L = [next((x for x in d["scenes"] if x.startswith(bank + str(k))), None) for k in (1, 2, 3)]
+            pads = p.evaluate("() => Array.from(document.querySelectorAll('#view .pads button')).map(b => [b.getAttribute('data-scene'), (b.querySelector('.gau b') || {}).textContent || ''])")
+            lvl = p.evaluate("([r, l]) => l.map(n => { const s = FLEX.rigs.filter(x => x.id === r)[0].scenes.filter(x => x.name === n)[0]; return s ? s.target : null; })", [rid, L])
+            if [x[0] for x in pads] != L or [x[1] for x in pads] != ["" if v is None else "0 dB" if v == 0 else ("+" if v > 0 else MIN) + "%g dB" % abs(v) for v in lvl]:
+                bad.append((rid, bank, pads, lvl))
+            for sc in [x for x in L if x][:2]:
+                p.locator('[data-scene="%s"]' % sc).click()
+                rows = {r[0]: r for r in p.evaluate(ROWS)}
+                for b in d["blocks"]:
+                    auto, two = b.get("control") == "auto-engage", b.get("doubling") == "switch"
+                    want = []
+                    for s in L:
+                        v = d["scenes"][s].get(str(b["slot"])) if s else None
+                        want.append([s == sc, "" if not s else "pedal" if auto else d["scenes"][s].get("doubling", "A") if two and v == "O" else ST[v]])
+                    me = "off" if auto else ST[d["scenes"][sc][str(b["slot"])]]
+                    n += 1
+                    if rows[b["slot"]] != [b["slot"], me, want]:
+                        bad.append((rid, sc, b["slot"], rows[b["slot"]], me, want))
+                ch = p.evaluate("() => Array.from(document.querySelectorAll('#view > .chn .plt, #view h2 + .chn .plt')).map(e => e.dataset.st)")
+                if ch != [rows[b["slot"]][1] for b in d["blocks"]]:
+                    bad.append((rid, sc, "chain", ch))
+    ok(n > 180 and not bad, "W55 rig Scene: plates, dots, sides and levels are the design's (%d rows, %d wrong: %r)" % (n, len(bad), bad[:3]))
+
+    # ---- 3. what another Scene changes: only that, the rest one line
+    DIFF = """() => { const v = document.getElementById('view'), s = v.querySelector('.stay'); return { ch: Array.from(v.querySelectorAll('.chg li')).map(l => { const t = l.querySelector('.plto, .plt'); return [t ? t.getAttribute('aria-label') : '목표 음량', l.innerText.replace(/\\s+/g, ' ').trim()]; }),
+        stay: s ? [parseInt(s.textContent.match(/\\d+/)[0], 10), s.querySelectorAll('.plt').length] : [0, 0] }; }"""
+    bad, KO = [], {"on": "켬", "off": "끔", "same": "그대로"}
+    for rid, d in R.items():
+        names = list(d["scenes"])
+        for a, b in ((names[0], names[1]), (names[1], names[2]), (names[0], names[0])):
+            go(p, "#rig--%s--diff" % rid)
+            p.select_option("#dA", a)
+            p.select_option("#dB", b)
+            g, want = p.evaluate(DIFF), []
+            for x in d["blocks"]:
+                k, A, B = str(x["slot"]), d["scenes"][a], d["scenes"][b]
+                nm = "%d %s" % (x["slot"], x["block"])
+                if x.get("control") == "auto-engage":
+                    continue
+                if A[k] != B[k]:
+                    want.append("%s %s → %s" % (nm, KO[ST[A[k]]], KO[ST[B[k]]]))
+                elif x.get("doubling") == "switch" and A.get("doubling", "A") != B.get("doubling", "A"):
+                    want.append(nm + " " + KO[ST[A[k]]])
+            got = [x[0] for x in g["ch"] if x[0] != "목표 음량"]
+            if got != want or g["stay"] != [len(d["blocks"]) - len(want)] * 2:
+                bad.append((rid, a, b, got, want, g["stay"]))
+    ok(not bad, "W55 rig diff: the blocks a Scene changes and no other, the rest counted (%d: %r)" % (len(bad), bad[:2]))
+    go(p, "#rig--YOU--diff")
+    p.select_option("#dA", "A1 CLEAN")
+    p.select_option("#dB", "A2 DRIVE")
+    g = p.evaluate(DIFF)
+    ok(g["ch"] == [["4 Amp 켬", "66 AC Hi BOOST 82 LEAD 800 100W A → B"], ["6 C2 Chorus 켬 → 끔", "C2 Chorus"], ["목표 음량", "목표 음량 0 dB → +2 dB"]] and g["stay"] == [9, 9], "W55 rig diff YOU A1 → A2: two blocks and the level (%r)" % g)
+
+    # ---- 4. 구간: the song as a bar, its footswitches; the text of a section in parts
+    go(p, "#rig--YOU--cue")
+    b = p.evaluate("""() => { const v = document.getElementById('view'), s = Array.from(v.querySelectorAll('.songbar > span')); return { n: s.length, w: s.map(e => Math.round(e.getBoundingClientRect().width)), f: s.map(e => e.querySelector('b').textContent), sum: Math.round(v.querySelector('.songbar').getBoundingClientRect().width),
+        act: Array.from(v.querySelectorAll('.secs .act')).map(e => e.getAttribute('aria-label')), pk: v.querySelectorAll('.secs .si-pickup').length, name: v.querySelector('.songbar').getAttribute('aria-label') }; }""")
+    bars = [8, 8, 12, 8, 8, 10, 8, 8, 8, 18]
+    ok(b["n"] == 10 and all(abs(w - (b["sum"] - 18) * x / 96.0) <= 3 for w, x in zip(b["w"], bars)), "W55 rig song: each section as long as its bars (%r of %d)" % (b["w"], b["sum"]))
+    ok(b["f"] == [(re.match(r"FS(\d)", x) or [None, ""])[1] for x in b["act"]] and b["pk"] == 10 and "3 후렴 1 A2 DRIVE" in b["name"], "W55 rig song: the footswitch over the place it is pressed at (%r, %r)" % (b["f"], b["act"]))
+    p.locator("#view .secs .more > summary").first.tap()
+    ok("개방현을 섞어 작게" in p.inner_text("#view .secs li >> nth=0"), "W55 rig song: the rest of a section's text is one tap away")
+    p.fill("#bpm", "120")
+    ok(p.locator("#bpmtbl [data-beat]").all_inner_texts() == ["1000 ms", "500 ms", "375 ms", "250 ms", "167 ms", "125 ms"], "W55 rig 딜레이: the six lengths follow the BPM")
+
+    # ---- 5. the pedal and the levels move with the hand
+    go(p, "#rig--YOU--pedal")
+    SET = "([v]) => { const e = document.getElementById('pedpos'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); return [document.getElementById('pedval').textContent, document.getElementById('pedarm').getAttribute('transform'), Array.from(document.querySelectorAll('#view .rng')).map(r => [r.querySelector('i').style.getPropertyValue('--p'), r.getAttribute('aria-label'), r.parentElement.querySelector('.pv').textContent])]; }"
+    a, z = p.evaluate(SET, [0]), p.evaluate(SET, [100])
+    ok([x[0] for x in a[2]] == ["40.0%", "15.0%", "18.0%"] and [x[2] for x in z[2]] == ["100%", "40%", "30%"] and a[0] == "0%" and a[1] != z[1] and "지금 40.0% ≈ 40.00" in a[2][0][1], "W55 rig pedal: heel and toe of every target, the drawing follows (%r, %r)" % (a, z))
+    p.fill('#view [data-lvl="YOU|A3 LEAD"]', "7")
+    p.locator('#view [data-lvl="YOU|A3 LEAD"]').blur()
+    p.wait_for_timeout(60)
+    m = p.evaluate("() => Array.from(document.querySelectorAll('#view .lvm')).map(e => ['--t', '--m', '--o'].map(k => e.style.getPropertyValue(k)))")
+    ok([x[0] for x in m] == ["33.3%", "44.4%", "50.0%"] and m[2][1:] == ["72.2%", "1"] and m[0][2] == "0", "W55 rig level: my number beside the target on one scale (%r)" % m)
+
+    # ---- 6. 입력표: every value to type in stands on the screen; the text that is copied is the one of v0.34.0
+    SAME = {"LEMON": "68aea6840a4a", "LEMON-DT": "e84872e88d4e", "YOU": "8ac909f3d7cc", "ANNIE": "213b8b721de4", "ASSASSIN": "3933806640d5", "HYSTERIA": "81d78ed68d91", "MOTP": "68f90f1f515a", "MASTER-D": "067670c65c5f", "CORE-ALT-LITE": "fbec7562a40e", "CORE-ALT-LITE-6": "66cd8d422a4b"}
+    bad = []
+    for rid in R:
+        go(p, "#send--" + rid)
+        t = p.input_value("#exportbox")
+        if hashlib.sha256(t.encode("utf-8")).hexdigest()[:12] != SAME[rid]:
+            bad.append((rid, "text"))
+        rows = p.evaluate("() => Array.from(document.querySelectorAll('#view .elist > li')).map(l => l.textContent.replace(/\\s+/g, ' '))")
+        for line, row in zip([x for x in t.split("\n") if re.match(r"\d+ .* · ", x)], rows):
+            for v in re.findall(r"(?<![\w.])[−-]?\d+(?:\.\d+)?(?![\w])", line.split(" · ", 1)[1]):
+                if v not in row and v.replace("−", "-") not in row:
+                    bad.append((rid, line[:60], v))
+        cells = p.evaluate("() => Array.from(document.querySelectorAll('#view .sct thead th[scope=col]')).map((h, i) => [h.getAttribute('aria-label'), Array.from(document.querySelectorAll('#view .sct tbody tr')).map(r => r.children[i + 1]).map(d => d.querySelector('.stm') ? d.querySelector('.stm').getAttribute('aria-label') : d.querySelector('.sgn') ? 'A' : d.textContent)])")
+        for (nm, row), (sn, sv) in zip(cells, R[rid]["scenes"].items()):
+            want = ["A" if b.get("control") == "auto-engage" else {"O": "켬", "X": "끔", "-": "유지"}[sv[str(b["slot"])]] for b in R[rid]["blocks"]]
+            if nm != sn or row != want:
+                bad.append((rid, sn, row, want))
+    ok(not bad, "W55 rig 입력표: values and Scenes of the ten designs, the copied text as it was (%d: %r)" % (len(bad), bad[:4]))
+    ok(p.locator("#view .btn.pri").count() == 0, "W55 rig 입력표: nothing is pressed first on a sheet to read")
+    c.close()
+
+    # ---- 7. every size
+    for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4"), ((320, 568), "1.4")):
+        c, p = phone(vp, uiz)
+        for h in ("#rig", "#rig--YOU", "#rig--HYSTERIA", "#rig--CORE-ALT-LITE-6", "#rig--YOU--blocks", "#rig--YOU--cue", "#rig--LEMON--cue", "#rig--MASTER-D--pedal", "#rig--YOU--check", "#send--YOU", "#ai", "#tab--YOU"):
+            go(p, h)
+            if h.endswith("--blocks"):
+                p.evaluate("() => document.querySelectorAll('#view details.blk-p').forEach(d => { d.open = true; })")
+            r = p.evaluate(W55_LOOK)
+            ok(r == [], "W55 rig %s %dx%d%s: no sideways scroll, nothing cut, 44 px, 4.5:1, one strong button (%r)" % (h, vp[0], vp[1], " large text" if uiz else "", r[:6]))
+        go(p, "#play--YOU")
+        r = p.evaluate("() => [document.documentElement.scrollWidth <= innerWidth, getComputedStyle(document.querySelector('#stage .prog i.cur')).backgroundColor, document.querySelector('#stage [data-pnext]').getBoundingClientRect().bottom <= innerHeight]")
+        ok(r == [True, "rgb(243, 243, 245)", True], "W55 rig stage %dx%d%s: its buttons in reach, no amber (%r)" % (vp[0], vp[1], " large text" if uiz else "", r))
+        c.close()
+    ok(not errs, "W55 rig page errors: %r" % errs[:3])
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -34367,6 +34543,7 @@ def main():
             w53_model(browser, kw)
             w55_signs(browser, kw)
             w55_learn(browser, kw)
+            w55_rig(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             # v0.27.2 (GPT review v0.9.0): a context a test left open stops routing before the browser closes, so no
