@@ -21,6 +21,7 @@
   'use strict';
   var RV = '0.33.0';
   var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","PostGain":"블록 출력 이득","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","PreGain":"블록 입력 이득","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","SltEQOn":"블록 EQ 켜기","SltMix":"Block Mix: 블록 안 원음·처리음 비율","SltPhase":"위상 뒤집기","SltPhaseR":"R쪽 위상 뒤집기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
+  var KD = {"k":["wah|와우·필터","pitch|피치","comp|컴프·게이트","drive|드라이브","eq|EQ","amp|앰프","cab|캐비닛","mod|모듈레이션","vol|볼륨·루프","delay|딜레이","reverb|리버브","voc|보컬·신스"],"b":{"wah":"AIR Filter|Black Wah|Bud Wah|Env Filter|More Wah|Shine Wah|Tron Filter|White Bass Wah","pitch":"12 String|Chord Wham|Drop Tune|Harm|Octaves|Octaves Up|Smart Harm|Up Tune|Wham","comp":"Budda Comp|DynIII Comp|Gate|Gray Comp|Kaften Gate|Noise Filter|Pressor|Side Comp|Slammer","drive":"오버드라이브:Anxiety OD|Anxiety OD V2|B2 Drive|Budda OM OD|Budda ZenMan|D250 Drive|Glorious Drive|Green JRC-OD|Greener|Greener Lite|Grinder Bass OD|Jimmy OD|K Drive|Palace OD|S1 Drive|Sher'ff|Treble Booster|White Boost;디스토션·퍼즈:8-Bit Crush|B Dist 7000|Black Death|Black Op|D1 Dist|DC Distort|MX Dist|Oct Fuzz|Round Fuzz|Slab O Meat|Tri Fuzz","eq":"Acoust Sim|Acoustic Pre|Auto Q 8 Band EQ|Bass EQ|G EQ|Graphic EQ|Para EQ|Promise EQ|Ten Freq EQ","amp":"Amp|ReValver Amp|Amp Clone|SuperClone|Pedal Clone","cab":"Cab|ReValver Cab|IR|IR (1024)","mod":"코러스:Budda Karma Chorus|C2 Bass Chorus|C2 Chorus|Chorus|Detune|Dim Chorus|Multi Chorus;페이저·플랜저:AIR Flanger|Analog Flanger|Digital Flanger|Flanger|Orange Phaser|Ring Mod|Square-Phase|Stone Phaser|Tron Phaser|Vibe Phaser;트레몰로·로터리:AIR Vibrato|Panner|Rotary|Tremolo|Tube Tremolo|Vibrato","vol":"Auto Swell|Feedback|FX-Loop|Hold|Sustain|Volume","delay":"Again Delay|AIR Delay|BBD Delay|Budda Samsara Delay|Dyn Delay|Grain Delay|M104 Analog Delay|Multi Delay|Pitch Delay|Reso Delay|Reverse Delay|Stereo Doubler|Tape Echo|Time Warp","reverb":"AIR Reverb|C-Verb|Eleven Reverb|Party Verb|Shimmer|Spring Guru|Spring Reverb","voc":"보컬:Auto-Tune|De-Esser|Vocal Distortion|Vocal Doubler|Vocal Harmony|Vocal Stutter|Vocoder;신스·리듬:Ambi Verb|DB-33|Electric|Hybrid|Kill Seq|Splicer"}};
   var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
   if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
   // the extension may run in its own script world: the page's copy then cannot see the global, only the panel
@@ -550,6 +551,7 @@
       lost = drop(S.rigs);
       if (t && t.length) S.types = t;
       S.slots = slotsOf(r[3]);
+      S.rt0 = r[3].Routing;
       moved = drop(S.rigs, S.slots);
       S.fs = r[4] || null;
       S.scn = scenesOf(S.fs, S.slots);
@@ -664,7 +666,7 @@
     based();
     el.st.textContent = msg || S.stBase;
     // GPT's audit harness (ce4) stubs only el.st: the header's nodes are skipped when they are not there
-    if (el.cn) el.cn.textContent = msg || S.cnBase;
+    if (el.cn) cnPut(msg || S.cnBase);
     head();
     // v0.30.0: and a value no longer on its way (dropped, refused) leaves the result line
     goneBy();
@@ -680,6 +682,8 @@
     for (i = 0; i < S.slots.length; i++) num = num || !!S.slots[i].unknown;
     S.stBase = [r.loadedName || '(이름 없음)', dn || 'Flex Prime', cn].join(' · ') + un +
       (S.sdirty ? ' · Scene 바꿈 · 기기에 남기려면 저장' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 ' + (num ? '칸은 번호로만, ' : '') + '읽기만');
+    // 저장 is lit while there is something to save
+    if (el.save) el.save.className = 'pri' + (un ? '' : ' idle');
     // the header's line, short enough for one line beside the chip at 390 px (the device's name is on 기기)
     S.cnBase = cn + un + (S.types ? '' : ' · 블록 목록을 못 읽어 읽기만');
     S.dev = dn || 'Flex Prime';
@@ -694,7 +698,15 @@
     based();
     if (t !== b && t.slice(-(b.length + 3)) !== ' · ' + b) return;
     el.st.textContent = S.stSeen = t.slice(0, t.length - b.length) + S.stBase;
-    el.cn.textContent = S.cnBase;
+    cnPut(S.cnBase);
+  }
+  // v0.34.0 the bar has room for a point: the line stays in #frr-cn (S.cnBase, or a line of its own), and its class says what
+  // shows: '' the green point; wt a grey one (nothing read yet, a stopped screen); bad '연결 끊김' (a read got no answer);
+  // say: with the line itself, while something is on its way ('기기 읽는 중') or a press asks for something (S.tip)
+  function cnPut(t) {
+    var go = t !== S.cnBase && (t === S.tip || /중$/.test(String(t).split(' · ')[0]));
+    el.cn.textContent = t;
+    el.cn.className = (linked() ? '' : RT.lost ? 'bad' : 'wt') + (go ? ' say' : '');
   }
   // title and chip: TST · 고칠 수 있음 (canDo('edit')) / 멈춤 · 다시 읽기 (a failed read, no rig name, no block list, a held
   // name: writing stopped until something is read again or checked) / 곡 Rig · 읽기만 (any other rig)
@@ -742,7 +754,7 @@
   }
   // v0.25.0 review: a write of many keys or steps says how far it is in the bottom bar too ('보내는 중 3/14 · …'), which
   // stays above any sheet; the result that ends it takes the line
-  function going(h, m) { if (el.last) el.last.innerHTML = '<b>' + esc(h) + '</b> ' + esc(m); }
+  function going(h, m) { if (el.last) el.last.innerHTML = '<b>' + esc(h) + '</b> ' + esc(m); runStep(m); }
   // the status line (#frr-st, a live region for screen readers and the hook the tests read) changed: what was put in
   // front of it is a result for the bottom bar, and the header keeps the line without it (the grid does not move when a
   // result comes); a line of its own (a read or a write on the way, a failure, a result said alone) shows in the header
@@ -750,11 +762,11 @@
   function heard() {
     var t = el.st.textContent, p = S.stSeen, b = S.stBase, m = t, end = function (x) { return x && t.length > x.length + 3 && t.slice(-(x.length + 3)) === ' · ' + x; };
     S.stSeen = t;
-    if (t === b) el.cn.textContent = S.cnBase;
+    if (t === b) cnPut(S.cnBase);
     if (t === b || t === p) return;
     if (end(p)) m = t.slice(0, t.length - p.length - 3);
-    else if (end(b)) { m = t.slice(0, t.length - b.length - 3); el.cn.textContent = S.cnBase; }
-    else el.cn.textContent = t;
+    else if (end(b)) { m = t.slice(0, t.length - b.length - 3); cnPut(S.cnBase); }
+    else cnPut(t);
     if (!m || m === '다시 읽음' || m === S.tip || /중$/.test(m.split(' · ')[0])) return;
     logLine(m);
   }
@@ -774,6 +786,9 @@
       : s === 0 ? '기기에 연결 안 됨 · 폰과 기기가 같은 Wi-Fi인지 확인'
       : '기기 응답 오류 ' + (s || (e && e.message) || ''));
   }
+  // v0.34.0 (plan v0.33.0 part 1, 3.2): 편집 is one view. drawGrid draws the Scene now, the head row (모든 Scene, Bank A / B, the
+  // Scenes) and, whatever tab shows, the rows ([T8] cvHtml: down the cable, a plate per block with its cells). #frr-ch and
+  // #frr-cv are nested: one set of rows. Extra classes of #frr come from VIEW.frrCls (frrCls writes them, nothing else does)
   // v0.25.0 the main screen is one scene x block grid (plan v0.25.0 B): the scene now ('지금' and Scene 음량 from T2), the
   // tap scope (once T1 adds 모든 Scene), a header row of scenes (#frr-sc, sticky), the amp A/B row, one row per slot in
   // chain order (#frr-ch; consecutive empty slots three to a row as +n). drawChain and drawScenes draw it all.
@@ -803,77 +818,86 @@
     return { n: n, x: x, slot: slot, s: s, m: m, v: v, what: ab ? '앰프 ' + stateName(0, v) : slot + ' ' + s.name + ' ' + modeName(v) };
   }
   function drawGrid() {
-    var sc = scopeOf(), c = S.scn, k = cols(), ok = !!(c && c.ok), w = canDo('edit'), h = '', i, j, x, s, m, r, e, run, amp = false, now, all = '', n1 = 0, tap;
+    var sc = scopeOf(), c = S.scn, k = cols(), ok = !!(c && c.ok), w = canDo('edit'), h = '', i, x, now, tap;
     if (!el.ch) return;
-    el.frr.className = w ? '' : 'ro';
+    frrCls();
     // the scene now (T2 adds Scene 음량 in VIEW.now)
     now = c && c.list.length ? sceneBy(c.cur) : null;
     el.now.hidden = !(c && c.list.length);
-    if (!el.now.hidden) el.now.innerHTML = '<div class="nn"><em>지금</em><b>' + (now ? esc(now.label) : 'Scene 확인 못 함') + '</b></div>' + (VIEW.now ? VIEW.now(now) : '');
+    if (!el.now.hidden) el.now.innerHTML = '<div class="nn"><em>지금</em><b>' + (now ? esc(now.label) : 'Scene 확인 못 함') + '</b>' + ndHtml() + '</div>' + (VIEW.now ? VIEW.now(now) : '');
     // the tap scope: shown once T1 registers ACT.cellAll, on a rig the remote may write. v0.30.0 (plan v0.30.0 P3 3) one
     // toggle in the corner of the sticky header, so it stays above the cells it changes (it was a row above the header)
     tap = !!(ACT.cellAll && w && ok && k.length);
-    // under 모든 Scene a cell's label starts with how many scenes a tap sets (the one-state ones)
-    for (i = 0; tap && sc === 'all' && i < c.list.length; i++) if (!c.list[i].two) n1++;
-    if (n1) all = '모든 Scene ' + n1 + '개 · ';
     // header row
-    el.grid.className = 'grid k' + (ok ? k.length : 0);
+    el.grid.className = 'grid k' + (ok ? k.length : 0) + (VIEW.rowTail ? ' tl' : '');
     if (!c) { el.sc.hidden = true; el.sc.innerHTML = ''; }
     else if (!c.list.length) { el.sc.hidden = false; el.sc.className = 'hrow none'; el.sc.innerHTML = '<p class="mu">Scene 스위치 없음 · 기기 Hardware Assign에서</p>'; }
     else {
       el.sc.hidden = false;
       el.sc.className = 'hrow';
       h = (tap ? scopeBtn(sc) : '') + (c.list.length > 3 ? bankBtn('A') + bankBtn('B') : '');
-      h = h ? '<span class="corner tools">' + h + '</span>' : '<span class="corner">블록</span>';
+      h = '<span class="corner tools">' + h + LEGEND + '</span>';
       for (i = 0; i < k.length; i++) {
         x = k[i];
-        h += '<button type="button" class="sh' + (c.cur === x.n ? ' now' : '') + (S.view === x.n ? ' view' : '') + '" data-scene="' + x.n + '"' + (c.cur === x.n ? ' aria-current="true"' : '') +
+        h += '<button type="button" class="sh' + (c.cur === x.n ? ' now' : '') + (S.view === x.n ? ' view' : '') + (VIEW.headCls ? VIEW.headCls(x) : '') + '" data-scene="' + x.n + '"' + (c.cur === x.n ? ' aria-current="true"' : '') +
           ' aria-label="Scene ' + esc(x.label) + (c.cur === x.n ? ' (지금 Scene)' : '') + (x.two ? ' (두 상태)' : '') + '"><b>' + x.short + '</b>' +
           (x.label.length > x.short.length ? '<span>' + esc(x.label.slice(x.short.length + 1)) + '</span>' : '') + (c.cur === x.n ? '<em>지금</em>' : '') + '</button>';
       }
       if (!ok) h += '<p class="why">' + esc(c.why) + ' · 기기 화면에서</p>';
       el.sc.innerHTML = h;
     }
-    // rows: amp A/B (when a scene shown has the key), then the slots
-    h = '';
-    for (i = 0; ok && i < k.length; i++) amp = amp || S.fs.hasOwnProperty('SceneDoubleSwitch' + k[i].n);
-    if (amp) {
-      h += '<div class="r amp"><span class="nm">앰프 A/B</span>';
-      for (i = 0; i < k.length; i++) {
-        x = k[i];
-        m = S.fs['SceneDoubleSwitch' + x.n];
-        h += x.two ? '<span class="c two">두 상태</span>' : !S.fs.hasOwnProperty('SceneDoubleSwitch' + x.n) ? '<span class="c two">없음</span>'
-          : cellBtn(x, 'ab', 'ab', stateName(0, m), all + x.short + ' 앰프 ' + stateName(0, m), w);
-      }
-      h += '</div>';
-    }
-    for (i = 0; i < S.slots.length; i++) {
-      s = S.slots[i];
-      if (s.empty) {
-        // consecutive empty slots, three to a row
-        for (run = []; i < S.slots.length && S.slots[i].empty && run.length < 3; i++) run.push(S.slots[i].n);
-        i--;
-        h += '<div class="r emp"><span class="nm">빈 칸</span>';
-        for (j = 0; j < run.length; j++) h += '<button type="button" class="c add" data-slot="' + run[j] + '" aria-label="' + run[j] + '번 칸 빈 칸">+</button>';
-        h += '</div>';
-        continue;
-      }
-      r = '<div class="r' + (S.sel === s.n ? ' sel' : '') + '"><button type="button" class="nm' + (s.unknown ? ' unk' : '') + '" data-slot="' + s.n + '" aria-label="' + s.n + '번 칸 ' + esc(s.unknown ? '블록 ' + s.name : s.name) + '">' + esc(s.name) + '</button>';
-      for (j = 0; ok && !s.unknown && j < k.length; j++) {
-        x = k[j];
-        m = modeAt(x.n, s.n);
-        e = m === 1 ? 'on' : m === 2 ? 'off' : 'keep';
-        r += x.two ? '<span class="c two">두 상태</span>' : cellBtn(x, s.n, e, modeName(m), all + x.short + ' ' + s.n + ' ' + s.name + ' ' + modeName(m), w);
-      }
-      h += r + '</div>';
-    }
-    el.ch.innerHTML = h + agBar();
+    cvPut('cv', el.cv, cvHtml());
     bsDraw();
     tabDraw();
   }
+  // the classes of #frr: ro a rig that can only be read, busy a long run on the way, and what VIEW.frrCls() adds
+  function frrCls() {
+    var c = [canDo('edit') ? '' : 'ro', S.job ? 'busy' : '', VIEW.frrCls ? VIEW.frrCls() : ''].join(' ').replace(/ +/g, ' ').replace(/^ | $/g, '');
+    if (el.frr && el.frr.className !== c) el.frr.className = c;
+  }
+  // what stands in the dock (#frr-dk): VIEW.dock(), html or '' (a mode's own bar: the tabs are away while it stands), else the
+  // panel of a long run over the tabs; and in the bar in place of 고르기 and .acts: VIEW.barHead(), never while a run is on
+  // the way (멈춤 stands there). Called at the end of every draw of 편집, when a run starts or ends, and by whoever changed
+  // what they answer
+  function dockDraw() {
+    var d = VIEW.dock ? VIEW.dock() : '', h = d || (RUN && RUN.on ? VIEW.run(RUN) : ''), b = VIEW.barHead && !S.job ? VIEW.barHead() : '';
+    if (!el.dk) return;
+    cvPut('dk', el.dk, h);
+    el.dk.hidden = !h;
+    el.dk.parentNode.className = 'dock' + (d ? ' has' : '');
+    cvPut('bh', el.bh, b);
+    el.bh.hidden = !b;
+  }
+  // the long run on the way (S.job; null: none): on once it has taken RUN_MS (a run of three keys shows no panel), n of 'of' (from
+  // the lines of going, '3/14 · …'), step its last line, left ('약 15초 남음') and lines ([{ w: words, s: 'd' done, 'g' on its
+  // way, '' }]) where a run knows more: set by it, then dockDraw()
+  var RUN = null, RUN_MS = 700;
+  function runMark(on) {
+    var r = RUN = on ? { on: false, n: 0, of: 0, step: '', left: '', lines: null } : null;
+    if (r) setTimeout(function () { if (RUN === r) { r.on = true; dockDraw(); } }, RUN_MS);
+  }
+  function runStep(m) {
+    var p = /^(\d+)\/(\d+)/.exec(m);
+    if (!RUN || !S.job) return;
+    if (p) { RUN.n = +p[1]; RUN.of = +p[2]; }
+    RUN.step = m;
+    if (RUN.on) dockDraw();
+  }
+  // a mode of a later section (고르기, a new order) ends here: why 'tab', 'sheet', 'read' (another chain), 'close'
+  function modeEnd(why) {} // eslint-disable-line no-unused-vars
+  // the hand is held while something stands that a tap would spoil: a click whose data-a is not in allow goes nowhere and why
+  // is said in the bottom line; 멈춤 always passes. It guards the hand only: canDo and S.busy stay the safety
+  var LOCK = { why: '', allow: null, set: function (why, allow) { LOCK.why = why; LOCK.allow = allow; }, off: function () { LOCK.allow = null; } };
+  function lockTap(ev) {
+    var t = LOCK.allow && ev.target.closest && ev.target.closest('[data-slot],[data-scene],[data-add],[data-a]'), a = t && t.getAttribute('data-a');
+    if (!t || a === 'halt' || (a && LOCK.allow.indexOf(a) >= 0)) return;
+    ev.stopImmediatePropagation();
+    ev.preventDefault();
+    going('방금', LOCK.why);
+  }
   // 이 Scene만 / 모든 Scene, pressed = 모든 Scene (data-v names what pressed means, not the next state)
   function scopeBtn(sc) {
-    return '<button type="button" class="scp" data-a="scope" data-v="all" aria-pressed="' + (sc === 'all') + '"><small>누르는 범위</small> <b>' + (sc === 'all' ? '모든 Scene' : '이 Scene만') + '</b></button>';
+    return '<button type="button" class="scp" data-a="scope" data-v="all" aria-label="모든 Scene" aria-pressed="' + (sc === 'all') + '"><small>누르는 범위</small> <b>' + (sc === 'all' ? '모든 Scene' : '이 Scene만') + '</b></button>';
   }
   // v0.32.0: with the other bank shown, the Bank button of the Scene now carries 지금 (as the table's header row marks it; the
   // height stays: the buttons do not move when the mark comes)
@@ -883,14 +907,14 @@
       (now ? ' (지금 Scene)' : '') + '">' + b + (now ? '<em>지금</em>' : '') + '</button>';
   }
   function cellBtn(x, slot, cls, word, label, w) {
-    return '<button type="button" class="c ' + cls + '" data-a="cell" data-cell="' + x.n + ':' + slot + '"' + (w ? ' data-can="edit"' : '') + (!w || S.busy ? ' disabled' : '') +
+    return '<button type="button" class="c ' + cls + (S.scn.cur === x.n ? ' cur' : '') + '" data-a="cell" data-cell="' + x.n + ':' + slot + '"' + (w ? ' data-can="edit"' : '') + (!w || S.busy ? ' disabled' : '') +
       ' aria-label="' + esc(label) + '">' + word + '</button>';
   }
   // three or more choices in a row: the pressed one shows the device value; w: open apart from S.busy (data-can follows it);
   // v0.30.0 of: what the row is about, in front of each choice's word for a screen reader ('1 Gray Comp 켬', '앰프 A')
   function seg(a, v, opts, w, of) {
     var h = '<div class="seg">', i, d = !w || S.busy;
-    for (i = 0; i < opts.length; i++) h += '<button type="button" data-a="' + a + '" data-v="' + opts[i][0] + '" aria-pressed="' + (v === opts[i][0]) + '"' + (of ? ' aria-label="' + esc(of + ' ' + opts[i][1]) + '"' : '') + (w ? ' data-can="edit"' : '') + (d ? ' disabled' : '') + '>' + opts[i][1] + '</button>';
+    for (i = 0; i < opts.length; i++) h += '<button type="button" data-a="' + a + '" data-v="' + opts[i][0] + '" aria-pressed="' + (v === opts[i][0]) + '"' + (of ? ' aria-label="' + esc(of + ' ' + opts[i][1]) + '"' : '') + (w ? ' data-can="edit"' : '') + (d ? ' disabled' : '') + '>' + (a === 'sm' || a === 'rowall' ? '<i class="mk m' + opts[i][0] + '"></i>' : '') + opts[i][1] + '</button>';
     return h + '</div>';
   }
   // the buttons drawn with data-can="<action>": disabled = !canDo(action) || S.busy (R16, v0.25.0); data-busy: off while
@@ -900,10 +924,14 @@
     if (!root || !root.querySelectorAll) return;
     if (r && (r.getAttribute('data-a') === 'halt') !== j) {
       r.setAttribute('data-a', j ? 'halt' : 'reload');
-      r.textContent = j ? '멈춤' : '다시 읽기';
+      r.querySelector('span').textContent = j ? '멈춤' : '다시 읽기';
       if (j) r.setAttribute('aria-label', '긴 작업 멈춤');
       else r.removeAttribute('aria-label');
+      frrCls();
+      runMark(j);
+      dockDraw();
     }
+    if (!S.busy) for (i = 0, b = root.querySelectorAll('.c.wt'); i < b.length; i++) b[i].className = b[i].className.replace(' wt', '');
     b = root.querySelectorAll('[data-can],[data-busy]');
     for (i = 0; i < b.length; i++) b[i].disabled = r && b[i] === r ? (j ? S.halt || S.jobEnd : S.busy || !!jobT) : S.busy || (b[i].hasAttribute('data-can') && !canDo(b[i].getAttribute('data-can')));
   }
@@ -913,15 +941,16 @@
   // focus back to it), the sheet is a modal dialog and takes the focus (the container: its content is drawn after and
   // drawn again often), the screen behind it is inert and hidden from screen readers (behind); another sheet in its
   // place (하나 더, 앞 블록 / 뒤 블록, a slot picked) keeps the focus in the sheet. Closed, the screen is open again
-  function sheet(kind) {
+  function sheet(kind, label) {
     var was = S.sheet, a = root && root.activeElement;
     if (kind && !S.sheet) { S.top = el.scr.scrollTop; el.scr.scrollTop = Math.max(S.top, el.grid.offsetTop); }
     else if (!kind && S.sheet) el.scr.scrollTop = S.top || 0;
     if (kind && !was) S.back = backOf(a);
     else if (kind && (S.sel || S.view)) S.back = backOf(null);
+    if (kind && !was) modeEnd('sheet');
     S.sheet = kind || '';
     el.sh.hidden = el.veil.hidden = !kind;
-    if (kind) el.sh.setAttribute('aria-label', kind === 'scene' ? 'Scene' : kind === 'add' ? '블록 넣기' : '블록');
+    if (kind) el.sh.setAttribute('aria-label', label || (kind === 'scene' ? 'Scene' : kind === 'add' ? '블록 넣기' : '블록'));
     if (!el.sh || !el.sh.setAttribute) return;
     if (kind && (!was || !a || el.sh.contains(a))) {
       el.sh.tabIndex = -1;
@@ -933,16 +962,14 @@
       behind(false);
     }
   }
-  // v0.27.1 U2: what is behind an open sheet, inert and aria-hidden (on) or open again: every part of the scrolling
-  // screen (.scr) but the status line (#frr-st, the remote's one live region: results are still spoken)
+  // v0.27.1 U2: what is behind an open sheet, inert and aria-hidden (on) or open again: the panes and, v0.34.0, the bar but
+  // its buttons (.acts: 다시 읽기, 멈춤, 저장 stay in reach over a sheet, as they were in the bottom bar). The status line
+  // (#frr-st, the remote's one live region) stands outside: results are still spoken
   function behind(on) {
-    var l = [], c = el.scr && el.scr.children, i, j, x;
-    for (i = 0; c && i < c.length; i++) {
-      if (el.st && c[i].contains(el.st)) { for (j = 0; j < c[i].children.length; j++) if (!c[i].children[j].contains(el.st)) l.push(c[i].children[j]); }
-      else l.push(c[i]);
-    }
-    for (i = 0; i < l.length; i++) {
-      x = l[i];
+    var c = root.querySelectorAll('.scr>*,.bar>*,.nt'), i, x;
+    for (i = 0; i < c.length; i++) {
+      x = c[i];
+      if (x === el.cn || x === el.rd.parentNode) continue;
       x.inert = !!on;
       if (on) x.setAttribute('aria-hidden', 'true');
       else x.removeAttribute('aria-hidden');
@@ -1308,7 +1335,6 @@
     el.save.disabled = S.busy;
     el.copy.hidden = w || S.stale || noList() || typeof r.loadedName !== 'string';
     el.copy.disabled = S.busy || !canDo('copy');
-    el.put.disabled = S.busy || !canDo('edit');
     el.lk.hidden = w;
     if (w) return;
     // a read failed or the rig changed: no write and no copy until a read of the screen succeeds
@@ -4745,7 +4771,7 @@
     var h = '', i, k;
     for (i = 0; i < TABS.length; i++) {
       k = TABS[i][0];
-      h += '<button type="button" role="tab" id="frr-tab-' + k + '" data-a="tab" data-v="' + k + '" aria-selected="' + (S.tab === k) + '" aria-controls="frr-t-' + k + '">' + TABS[i][1] + '</button>';
+      h += '<button type="button" role="tab" id="frr-tab-' + k + '" data-a="tab" data-v="' + k + '" aria-selected="' + (S.tab === k) + '" aria-controls="frr-t-' + k + '">' + sg(k, 22) + TABS[i][1] + '</button>';
     }
     return h;
   }
@@ -4753,6 +4779,7 @@
     var i, known = false;
     for (i = 0; i < TABS.length; i++) known = known || TABS[i][0] === k;
     if (!known) return;
+    if (S.tab !== k) modeEnd('tab');
     if (S.sheet) shut();
     S.tab = k;
     if (el.scr) el.scr.scrollTop = 0;
@@ -5335,7 +5362,7 @@
     clearTimeout(LDP.tip);
     LDP.tip = setTimeout(function () {
       if (el.st.textContent === S.tip) status();
-      else if (el.cn && el.cn.textContent === S.tip) el.cn.textContent = S.cnBase;
+      else if (el.cn && el.cn.textContent === S.tip) cnPut(S.cnBase);
     }, 4000);
   };
   ACT.ldsw = function () {
@@ -5790,6 +5817,71 @@
   })(ACT.num);
   // ---- [KN] end
   // ·
+  // ---- [KD] v0.34.0 종류와 표시: the 13 kinds of block, their signs and plates; the tables SG (signs), KD (var KD, written by
+  // tools/build.py remote_kinds: k the kinds in the order shown, b the names of each)
+  // kindOf(type): the id of the kind of a block, always from slot.type (never slot.name, 'Para EQ 2' for a second one): the
+  // whole name without marks and case, the unit's longer spellings (KD_AL, as tools/validate_rigdesign.py has them), without a
+  // trailing 2 or 3, then the words of KD_RE, the first that fits; else 'etc' (그 밖). kindName(id); sg(id, px): a sign;
+  // plate(id, cls, px): the plate, cls ' off' ' kep' ' nr' ' unk' ' sm' ' xs' ' big'
+  var KD_AL = { hybridsynth: 'hybrid', db33organ: 'db33', electricpiano: 'electric', buddabudwah: 'budwah', d1distortion: 'd1dist', acousticsim: 'acoustsim', '10freqeq': 'tenfreqeq', ir2048samples: 'ir', ir1024samples: 'ir1024' },
+    KD_RE = [['voc', /vocal|vocoder|de-?ess|auto-?tune|synth|organ|piano|seq|splic/i], ['cab', /\bcab\b|\bir\b|impulse/i], ['amp', /\bamp\b|clone|\bnam\b|neural/i], ['comp', /comp|gate|pressor|slammer|limit|noise/i],
+      ['wah', /wah|filter/i], ['eq', /\beq\b|acoust/i], ['delay', /delay|echo|doubler/i], ['reverb', /verb|shimmer|spring/i], ['pitch', /pitch|harm|octave|wham|tune|string/i],
+      ['mod', /chorus|flang|phase|vibe|vibrato|trem|rotary|panner|detune|ring mod/i], ['drive', /dist|fuzz|crush|\bod\b|drive|boost|screamer/i], ['vol', /volume|swell|loop|sustain|hold|feedback/i]], KD_IX = null, KD_NM = { etc: '그 밖' };
+  function kdKey(t) { var k = String(t == null ? '' : t).toLowerCase().replace(/[^a-z0-9]/g, ''); return KD_AL.hasOwnProperty(k) ? KD_AL[k] : k; }
+  function kdIndex() {
+    var i, j, p, l;
+    KD_IX = {};
+    for (i = 0; i < KD.k.length; i++) {
+      p = KD.k[i].split('|');
+      KD_NM[p[0]] = p[1];
+      l = String(KD.b[p[0]] || '').replace(/(^|;)[^:;|]*:/g, '$1').split(/[;|]/);
+      for (j = 0; j < l.length; j++) if (l[j]) KD_IX['=' + kdKey(l[j])] = p[0];
+    }
+  }
+  function kindOf(type) {
+    var k = kdKey(type), i;
+    if (!KD_IX) kdIndex();
+    if (KD_IX['=' + k]) return KD_IX['=' + k];
+    if (/\s[23]$/.test(type) && KD_IX['=' + kdKey(String(type).slice(0, -2))]) return KD_IX['=' + kdKey(String(type).slice(0, -2))];
+    for (i = 0; type && i < KD_RE.length; i++) if (KD_RE[i][1].test(type)) return KD_RE[i][0];
+    return 'etc';
+  }
+  function kindName(id) { if (!KD_IX) kdIndex(); return KD_NM[id] || KD_NM.etc; }
+  // 24 x 24, drawn with a line of 1.75 (h.01: a point)
+  var SG = {
+    wah: 'M3 18.5c4.5 0 5.6-3.4 6.6-7.4C10.3 7.4 10.9 5.5 12 5.5s1.7 1.9 2.4 5.6c1 4 2.1 7.4 6.6 7.4',
+    pitch: 'M8 19V5M4.5 8.5 8 5l3.5 3.5M16 5v14M12.5 15.5 16 19l3.5-3.5',
+    comp: 'M4 20l7.5-7.5L20 9M14 9.5h.01M16.7 6.8h.01M19.4 4.1h.01',
+    drive: 'M3 16.5h.8c2.7 0 2.5-9 5.2-9h1.2c2.7 0 2.5 9 5.2 9h1c2.7 0 2.3-9 4.6-9',
+    eq: 'M6 4v16M12 4v16M18 4v16M4 9h4M10 15h4M16 8h4',
+    amp: 'M5.5 5.5h13A2.5 2.5 0 0 1 21 8v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5V8a2.5 2.5 0 0 1 2.5-2.5zM3 11h18M7 8.3h.01M12 8.3h.01M17 8.3h.01',
+    cab: 'M6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11A2.5 2.5 0 0 1 6.5 4zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 1 0 0-9M12 12h.01',
+    mod: 'M3 9.5c1.5-2.7 3-2.7 4.5 0s3 2.7 4.5 0 3-2.7 4.5 0 3 2.7 4.5 0M3 15.5c1.5-2.7 3-2.7 4.5 0s3 2.7 4.5 0 3-2.7 4.5 0 3 2.7 4.5 0',
+    vol: 'M3.5 18.5h17v-12z',
+    delay: 'M5 4.5v15M10 7.5v9M15 9.7v4.6M19.5 11.5v1',
+    reverb: 'M4.5 12h.01M9 8.5a5.5 5.5 0 0 1 0 7M13 5.8a9.5 9.5 0 0 1 0 12.4M17 3.5a14 14 0 0 1 0 17',
+    voc: 'M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3',
+    etc: 'M12 5l7 7-7 7-7-7z',
+    play: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
+    edit: 'M1.5 12h3.5M10.5 12h3M19 12h3.5M6.2 9h3.1A1.2 1.2 0 0 1 10.5 10.2v3.6A1.2 1.2 0 0 1 9.3 15H6.2A1.2 1.2 0 0 1 5 13.8v-3.6A1.2 1.2 0 0 1 6.2 9zM14.7 9h3.1A1.2 1.2 0 0 1 19 10.2v3.6a1.2 1.2 0 0 1-1.2 1.2h-3.1a1.2 1.2 0 0 1-1.2-1.2v-3.6A1.2 1.2 0 0 1 14.7 9z',
+    rig: 'M4 6.5h16M4 12h16M4 17.5h11',
+    dev: 'M4 5.5h16A1.5 1.5 0 0 1 21.5 7v10a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 17V7A1.5 1.5 0 0 1 4 5.5zM15.5 5.5v13M5.8 9.3h6.4M6 14.8h.01M9 14.8h.01M12 14.8h.01',
+    rd: 'M20 12a8 8 0 1 1-2.4-5.7M20 3.8v4.7h-4.7',
+    sel: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17M8.3 12.3l2.5 2.5 5-5.3',
+    add: 'M12 6v12M6 12h12',
+    prev: 'M14.5 6l-6 6 6 6',
+    next: 'M9.5 6l6 6-6 6',
+    grip: 'M4 9h16M4 15h16',
+    lock: 'M7 10.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 18v-6A1.5 1.5 0 0 1 7 10.5zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5',
+    warn: 'M12 4.5l8.8 15H3.2zM12 10.5v4M12 17h.01'
+  };
+  function sg(id, px) { return '<svg class="sg" width="' + px + '" height="' + px + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + SG[id] + '"/></svg>'; }
+  function plate(id, cls, px) { return '<i class="pl k-' + id + (cls || '') + '" aria-hidden="true">' + sg(id, px || 22) + '</i>'; }
+  // the plate of a slot by its 켜짐 as read last on this page, whatever read of the screen that was (cvWord says … meanwhile):
+  // no plate loses its colour while the blocks are read again; never read: nr; '?' and a block the list does not name: unk
+  function plOn(s) { var o = CV.on[s.path]; return !cvBlk(s) ? ' unk' : !o ? ' nr' : o.v === true ? '' : o.v === false ? ' off' : ' unk'; }
+  // ---- [KD] end
+  // ·
   // ·
   // ---- [T8] 체인 보기 (v270/chain only)
   // v0.27.0 (plan v0.27.0 A 체인 보기, Scene 표로 가기, 블록 넣기; B.0): the 편집 tab opens on the chain view (CV.view
@@ -5815,7 +5907,9 @@
   // CV: view, pick, on (path: { ld, sc, v: the boolean On or null }), onLd (the read of the screen whose blocks are all
   // in), tm (the timer), dirty, h (the html set per part), tk (a draw's number), run (a read on the way), again (the
   // read of the screen a timer asked for while one was on the way: it goes on once that one has stopped)
-  var CV = { view: 'chain', pick: false, on: {}, onLd: -1, tm: 0, dirty: {}, h: {}, tk: 0, run: false, again: -1 };
+  var CV = { view: 'chain', pick: false, on: {}, onLd: -1, tm: 0, dirty: {}, h: {}, tk: 0, run: false, again: -1, ms: [] };
+  // the median time of one read, from the last 14 blocks read (0: none yet)
+  function rtMs() { var l = CV.ms.slice().sort(function (a, b) { return a - b; }); return l.length ? l[l.length >> 1] : 0; }
   function cvSc() { return (S.scn && S.scn.cur) || 0; }
   function cvBlk(s) { return !!s && !s.empty && !s.unknown && !!s.path; }
   // read for this read of the screen and the scene now
@@ -5829,43 +5923,82 @@
     return ld !== S.ld || S.tab !== 'edit' || CV.view !== 'chain' || !S.shown || !linked() || S.busy || !!S.job || S.fly > 0 ||
       (typeof CK !== 'undefined' && !!CK.run) || (typeof ldQueued === 'function' && !!ldQueued());
   }
-  function cvLabel(s, w) { return s.n + '번 칸 ' + s.name + (w === '켜짐' || w === '꺼짐' ? ' 지금 ' + w : ''); }
-  function cvCls(s, w) { return 'cvr' + (w === '꺼짐' ? ' off' : '') + (S.sel === s.n ? ' sel' : ''); }
-  function cvRow(s) {
-    var c = S.scn, k = cols(), l = [], i, x, t, w;
-    if (s.unknown) return '<button type="button" class="cvr unk" data-slot="' + s.n + '" aria-label="' + esc(s.n + '번 칸 블록 ' + s.name) + '"><span class="cvn">' + s.n + '</span><span class="cvm"><b>' + esc(s.name) + '</b></span></button>';
-    w = cvWord(s);
-    for (i = 0; c && c.ok && i < k.length; i++) {
-      x = k[i];
-      t = x.short + ' ' + (x.two ? '두 상태' : modeName(modeAt(x.n, s.n)));
-      l.push(c.cur === x.n ? '<b>' + t + '</b>' : t);
-    }
-    return '<button type="button" class="' + cvCls(s, w) + '" data-slot="' + s.n + '" aria-label="' + esc(cvLabel(s, w)) + '"><span class="cvn">' + s.n + '</span><span class="cvm"><b>' + esc(s.name) + '</b>' +
-      (l.length ? '<span class="cvs">' + l.join(' · ') + '</span>' : '') + '</span><em class="cvo">' + w + '</em></button>';
+  function cvLabel(s, w) { return s.n + '번 칸 ' + s.name + ' ' + kindName(kindOf(s.type)) + (w === '켜짐' || w === '꺼짐' ? ' 지금 ' + w : ''); }
+  function cvCls(s) { return 'cvr' + plOn(s); }
+  // the name of what a mark in a cell means, on the line of IN (held sideways, or where that line is too short, in the corner)
+  var LEGEND = '<span class="lg" aria-hidden="true"><span><i class="mk m1"></i>켬</span><span><i class="mk m2"></i>끔</span><span><i class="mk m0"></i>그대로</span></span>';
+  // the cells of a row: one per Scene cols() shows; empty ones (e) carry the band of the Scene now past IN and a free slot
+  function cvCells(f) {
+    var c = S.scn, k = cols(), h = '', i;
+    for (i = 0; c && c.ok && i < k.length; i++) h += f ? f(k[i]) : '<i class="c' + (c.cur === k[i].n ? ' cur' : '') + '"></i>';
+    return h;
+  }
+  function cvTwo(x, w) { return '<span class="c two' + (S.scn.cur === x.n ? ' cur' : '') + '">' + w + '</span>'; }
+  function cvTail(s) { return VIEW.rowTail ? s ? VIEW.rowTail(s) : '<span></span>' : ''; }
+  // a block: its plate, name and kind (the button of its sheet), a cell per Scene, VIEW.rowTail(s) at the right end
+  function cvRow(s, all) {
+    var w = s.unknown ? '' : cvWord(s), k = kindOf(s.type), e = canDo('edit');
+    return '<div class="r b' + (S.sel === s.n ? ' sel' : '') + (VIEW.rowCls ? VIEW.rowCls(s) : '') + '" data-kind="' + (s.unknown ? 'etc' : k) + '">' +
+      (s.unknown ? '<button type="button" class="cvr unk" data-slot="' + s.n + '" aria-label="' + esc(s.n + '번 칸 블록 ' + s.name) + '">' + plate('etc', ' unk') + '<span class="cvm"><b>' + esc(s.name) + '</b></span></button>' + cvCells()
+        : '<button type="button" class="' + cvCls(s) + '" data-slot="' + s.n + '" aria-label="' + esc(cvLabel(s, w)) + '">' + plate(k, plOn(s)) + '<span class="cvm"><b>' + esc(s.name) + '</b><span class="cvk">' +
+          (VIEW.cvKind ? VIEW.cvKind(s) : s.n + ' ' + kindName(k)) + '<em class="cvo">' + w + '</em></span></span></button>' + cvCells(function (x) {
+          var m = modeAt(x.n, s.n);
+          return x.two ? cvTwo(x, '두 상태') : cellBtn(x, s.n, (m === 1 ? 'on' : m === 2 ? 'off' : 'keep') + (VIEW.cellCls ? VIEW.cellCls(x, s) : ''), modeName(m), all + x.short + ' ' + s.n + ' ' + s.name + ' ' + modeName(m), e);
+        })) + cvTail(s) + '</div>';
   }
   // gap k (0~14): before slot k+1 and after slot k, where both sides are a block or the chain's end
   function cvGap(k) {
     var a = k > 0 ? S.slots[k - 1] : null, b = k < S.slots.length ? S.slots[k] : null;
     return (k === 0 || (!!a && !a.empty)) && (k === S.slots.length || (!!b && !b.empty)) && !!(a || b);
   }
+  // the rows: 앰프 A/B where a Scene has the key, IN, every slot down the cable (a free slot before the last block in its place,
+  // the ones after it as +n beside 블록 넣기), OUT; VIEW.cvOrder(): null or the slots in the order to draw
   function cvHtml() {
-    var h = '', i, run, em = 0, g = CV.pick && VIEW.gap, blk = false;
+    var c = S.scn, k = cols(), l = (VIEW.cvOrder && VIEW.cvOrder()) || S.slots, h = '', i, s, em = 0, last = -1, amp = false, all = '', n1 = 0, w = canDo('edit'), g = CV.pick && VIEW.gap, run = '';
     if (!S.slots.length) return '';
-    for (i = 0; i < S.slots.length; i++) if (S.slots[i].empty) em++;
+    for (i = 0; i < l.length; i++) { if (l[i].empty) em++; else last = i; }
+    // under 모든 Scene a cell's label starts with how many scenes a tap sets (the one-state ones)
+    for (i = 0; w && ACT.cellAll && c && c.ok && scopeOf() === 'all' && i < c.list.length; i++) if (!c.list[i].two) n1++;
+    if (n1) all = '모든 Scene ' + n1 + '개 · ';
     if (CV.pick) h += '<p class="cvp" role="status">' + (em ? '넣을 자리 고르기 · 빈 칸의 + 또는 블록 사이의 + · 그만두려면 블록 넣기 한 번 더' : '빈 칸 없음 · 블록을 빼면 넣을 수 있음') + '</p>';
-    // v0.29.0 the columns are named once, on the line of IN: what each Scene stores (켬 · 끔 · 그대로), what the unit reads
-    // now (켜짐 · 꺼짐)
-    for (i = 0; i < S.slots.length; i++) if (cvBlk(S.slots[i])) blk = true;
-    h += !blk ? '<p class="cvio">IN</p>' : '<p class="cvio cvh"><span>IN</span>' + (S.scn && S.scn.ok && cols().length ? '<span>Scene 배정</span>' : '') + '<span>지금</span></p>';
-    for (i = 0; i < S.slots.length; i++) {
+    for (i = 0; c && c.ok && i < k.length; i++) amp = amp || S.fs.hasOwnProperty('SceneDoubleSwitch' + k[i].n);
+    if (amp) h += '<div class="r amp"><span class="nm">앰프 A/B</span>' + cvCells(function (x) {
+      var m = S.fs['SceneDoubleSwitch' + x.n];
+      return x.two ? cvTwo(x, '두 상태') : !S.fs.hasOwnProperty('SceneDoubleSwitch' + x.n) ? cvTwo(x, '없음') : cellBtn(x, 'ab', 'ab', stateName(0, m), all + x.short + ' 앰프 ' + stateName(0, m), w);
+    }) + cvTail() + '</div>';
+    h += '<div class="r io"><p class="cvio"><span>IN</span>' + (last >= 0 && c && c.ok && k.length ? LEGEND : '') + '</p>' + cvCells() + cvTail() + '</div>';
+    for (i = 0; i <= last; i++) {
+      s = l[i];
       if (g && cvGap(i)) h += VIEW.gap(i);
-      if (!S.slots[i].empty) { h += cvRow(S.slots[i]); continue; }
-      for (run = ''; i < S.slots.length && S.slots[i].empty; i++) run += '<button type="button" class="cve" data-slot="' + S.slots[i].n + '" aria-label="' + S.slots[i].n + '번 칸 빈 칸">+' + S.slots[i].n + '</button>';
-      i--;
-      h += '<div class="cvx"><span>빈 칸</span>' + run + '</div>';
+      h += !s.empty ? cvRow(s, all) : '<div class="r gap"><button type="button" class="cve" data-slot="' + s.n + '" aria-label="' + s.n + '번 칸 빈 칸">' + s.n + '번 칸 · 빈 칸</button>' + cvCells() + cvTail() + '</div>';
     }
-    if (g && cvGap(S.slots.length)) h += VIEW.gap(S.slots.length);
-    return h + '<p class="cvio">OUT</p>' + agBar();
+    if (g && cvGap(last + 1)) h += VIEW.gap(last + 1);
+    for (; i < l.length; i++) run += '<button type="button" class="cve" data-slot="' + l[i].n + '" aria-label="' + l[i].n + '번 칸 빈 칸">+' + l[i].n + '</button>';
+    s = '<span class="cvm"><b>' + (w ? '블록 넣기' : '빈 칸') + '</b><span class="cvk">' + (w ? '빈 칸 ' : '') + (em || '없음') + '</span></span>';
+    if (w || run) h += '<div class="r emp">' + (w ? '<button type="button" class="cvx" data-a="put" data-can="edit"' + (S.busy ? ' disabled' : '') + (CV.view === 'chain' ? ' aria-pressed="' + CV.pick + '"' : '') + '><i class="pl emp" aria-hidden="true">' + sg('add', 20) + '</i>' + s + '</button>' : '<span class="cvx">' + s + '</span>') +
+      '<span class="cvf">' + run + '</span></div>';
+    return h + '<div class="r io out"><p class="cvio"><span>OUT</span></p></div>' + agBar();
+  }
+  // 배정과 다름 n: the blocks whose 켜짐 is not what the Scene now stores (그대로 never counts). Only once every block was read
+  // for this read of the screen and this Scene: an old answer is not held against another Scene. No request of its own
+  function ndCount() {
+    var c = S.scn, x = c && c.ok && S.fs && CV.view === 'chain' ? sceneBy(c.cur) : null, n = 0, i, s, m, o;
+    if (!x || x.two || cvNext()) return 0;
+    for (i = 0; i < S.slots.length; i++) {
+      s = S.slots[i];
+      if (!cvBlk(s)) continue;
+      m = modeAt(x.n, s.n);
+      o = CV.on[s.path].v;
+      if ((m === 1 && o === false) || (m === 2 && o === true)) n++;
+    }
+    return n;
+  }
+  function ndHtml() { var n = ndCount(); return '<span class="nd"' + (n ? '' : ' hidden') + '>배정과 다름 <b>' + n + '</b></span>'; }
+  function ndShow() {
+    var e = el.now && el.now.querySelector('.nd'), n = e && ndCount();
+    if (!e) return;
+    e.hidden = !n;
+    if (e.lastChild.textContent !== String(n)) e.lastChild.textContent = n;
   }
   function cvSwitch() {
     return '<button type="button" data-a="ev" data-v="chain" aria-pressed="' + (CV.view === 'chain') + '">체인</button>' +
@@ -5880,19 +6013,20 @@
   // an answer in: the rows' words and classes as read (only what changed), and the html kept as it now is
   function cvShow() {
     var b, i, s, w, o, c;
-    if (!el.cv || CV.view !== 'chain' || !CV.h.cv) return;
+    if (!el.cv || !CV.h.cv) return;
     b = el.cv.querySelectorAll('.cvr[data-slot]');
     for (i = 0; i < b.length; i++) {
       s = S.slots[+b[i].getAttribute('data-slot') - 1];
       if (!cvBlk(s)) continue;
       w = cvWord(s);
-      c = cvCls(s, w);
+      c = cvCls(s);
       o = b[i].querySelector('.cvo');
       if (o && o.textContent !== w) o.textContent = w;
-      if (b[i].className !== c) b[i].className = c;
+      if (b[i].className !== c) { b[i].className = c; o = b[i].querySelector('.pl'); o.className = 'pl k-' + kindOf(s.type) + plOn(s); }
       if (b[i].getAttribute('aria-label') !== cvLabel(s, w)) b[i].setAttribute('aria-label', cvLabel(s, w));
     }
     CV.h.cv = cvHtml();
+    ndShow();
   }
   // the blocks not read yet, one GET at a time (an answer that is not an object or has no boolean On is ?; no answer at
   // all, a lost connection, leaves the rest of this read as ? too: nothing more is asked until the next read)
@@ -5900,7 +6034,7 @@
     if (CV.run) { CV.again = ld; return; }
     CV.run = true;
     (function next() {
-      var s = cvStop(ld) ? null : cvNext(), sc = cvSc(), p, w = CV.again;
+      var s = cvStop(ld) ? null : cvNext(), sc = cvSc(), p, w = CV.again, t;
       if (!s) {
         CV.run = false;
         CV.again = -1;
@@ -5909,7 +6043,8 @@
         return;
       }
       p = s.path;
-      api.get(p).then(function (r) { return { v: r && typeof r === 'object' && typeof r.On === 'boolean' ? r.On : null }; },
+      t = Date.now();
+      api.get(p).then(function (r) { CV.ms.push(Date.now() - t); if (CV.ms.length > 14) CV.ms.shift(); return { v: r && typeof r === 'object' && typeof r.On === 'boolean' ? r.On : null }; },
         function (e) { return { v: null, lost: !!e && e.status === 0 }; }).then(function (a) {
         var i, x;
         if (ld === S.ld && sc === cvSc()) {
@@ -5946,10 +6081,19 @@
     box.setAttribute('data-ev', CV.view);
     cvPut('ev', el.ev, cvSwitch());
     cvPut('ebox', el.ebox, VIEW.editTop ? VIEW.editTop() : '');
-    cvPut('cv', el.cv, ch ? cvHtml() : '');
+    cvPut('cv', el.cv, cvHtml());
+    ndShow();
     cvPut('etools', el.etools, VIEW.editTools ? VIEW.editTools() : '');
-    if (el.put) { if (ch) el.put.setAttribute('aria-pressed', String(CV.pick)); else el.put.removeAttribute('aria-pressed'); }
+    dockDraw();
     cvTime();
+  };
+  // the panel of a long run: its name and how far it is, a bar of parts, its lines; not a live region (#frr-st says the steps)
+  VIEW.run = function (o) {
+    var l = o.lines, n = l ? l.length : Math.min(o.of, 24), h = '<div class="run" aria-hidden="true"><h3>' + esc(S.job) + '<span class="num">' + esc(o.left || (o.of ? o.n + ' / ' + o.of : '')) + '</span></h3>', i;
+    for (i = 0, h += n ? '<div class="pg">' : ''; i < n; i++) h += '<i class="' + (l ? l[i].s : i < Math.floor((o.n - 1) * n / o.of) ? 'd' : i < Math.ceil(o.n * n / o.of) ? 'g' : '') + '"></i>';
+    h += n ? '</div>' : '';
+    for (i = 0; l && i < l.length; i++) h += '<p class="ln' + (l[i].s === 'g' ? ' g' : '') + '">' + esc(l[i].w) + (l[i].s === 'g' ? ' <i class="sp"></i>' : '') + '</p>';
+    return h + (l || !o.step ? '' : '<p class="ln g">' + esc(o.step) + '</p>') + '<p class="hint">멈춤은 위 · 보내던 것까지 끝내고 멈춤</p></div>';
   };
   ACT.ev = function (t) {
     CV.view = t.getAttribute('data-v') === 'table' ? 'table' : 'chain';
@@ -6028,6 +6172,15 @@
     return x ? '<button type="button" class="wide" data-a="again" data-can="play"' + (S.busy || !canDo('play') ? ' disabled' : '') + '>' + x.short + ' 다시 부르기</button>' : '';
   }
   function agBar() { var b = agBtn(); return b ? '<div class="agb">' + b + '</div>' : ''; }
+  // .wt on the cell tapped, on the whole row under 모든 Scene, while the write is on the way (sync takes it off)
+  ACT.cell = (function (f) {
+    return function (t, ev) {
+      var id = t.getAttribute('data-cell'), one = scopeOf() !== 'all', r, l, i;
+      f(t, ev);
+      if (!S.busy || !(t = el.cv.querySelector('[data-cell="' + id + '"]')) || !(r = t.parentNode)) return;
+      for (i = 0, l = one ? [t] : r.querySelectorAll('button.c'); i < l.length; i++) l[i].className += ' wt';
+    };
+  })(ACT.cell);
   ACT.again = function () {
     var x = agNow(), off0 = S.off;
     if (!x || S.busy) return;
@@ -7013,7 +7166,7 @@
     var l = [], d = MV.diff, p = swPend(), q = cpPend(), h = hdList(), u = ucList(), w = [], i, k;
     function add(x) { if (x) l.push(x); }
     function own(x) { for (var j = 0; q && j < q.items.length; j++) if (q.items[j].key === x.key) return false; return true; }
-    add(pendHtml());
+    add((VIEW.todoMove && VIEW.todoMove(MV.pend)) || pendHtml());
     add(gapLeftHtml());
     add(dpHtml() || (d && sameRig(S.rigs, d.rig) ? '<div class="sec"><h3>비교 안 됨</h3><p class="hint">' + esc(d.words) + '</p><p class="hint">다시 읽기로 비교 · 빼거나 값을 맞춘 뒤 저장</p></div>' : ''));
     add(leftHtml());
@@ -7232,162 +7385,160 @@
   // ---- [T12] end
 
   // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)
+  // ---- [CSS] v0.34.0 the look (plan v0.33.0 part 1, section 2 and the pictures sources/remote_v0330): one sheet of rules for
+  // every screen, the ones of 고르기, the drag and the model list too. Tokens on #frr; every font size is a step --f1 ~ --f6
+  // times --z (1; a test sets 1.4), so bars and rows have min-height, never height. The colours --k-* are the kinds' only
+  // (.k-<id> gives a part its --k). --cable and --line are lines only: nothing a finger presses is drawn in them
   var CSS = ':host{all:initial}[hidden]{display:none!important}*{box-sizing:border-box}' +
-    '#frr{--bg:#0e0d0c;--surf:#1a1917;--raise:#24221f;--text:#f4f1ea;--sub:#b5afa3;--label:#958f84;--acc:#d8c8a2;--acc-rgb:216,200,162;--acc-hi:#eadfc2;--acc-dot:#6b5a2c;--ink:#1c170e;--line:#5a554d;--sheet:#191816;--up:#36332f;--pad:12px;--cw:72px;--gap:4px;' +
-    'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;' +
-    '-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);word-break:keep-all}' +
-    'p,h1,h2,h3,ol{margin:0}em{font-style:normal}b{font-weight:700}::placeholder{color:var(--label);opacity:1}' +
-    'button,select{font:inherit;font-weight:700;color:inherit;min-height:44px;min-width:44px;border:0;border-radius:12px;background:var(--raise);padding:0 14px;-webkit-tap-highlight-color:transparent;' +
-    'box-shadow:inset 0 1px 0 rgba(255,244,222,.07),0 1px 0 rgba(0,0,0,.6)}' +
-    'button:disabled,select:disabled,input:disabled{opacity:1}.pri:disabled,.dg:disabled,.wide:disabled,.acts button:disabled,.al button:disabled{opacity:.45}' +
-    '.pri{background:var(--acc);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}.ghost{background:none;box-shadow:inset 0 0 0 1px rgba(255,244,222,.16)}.dg{background:#3a1d18;color:#ffb4a6}' +
-    '.mid{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}' +
-    '.scr{position:relative;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 var(--pad)}' +
-    '.top{padding:12px 0 8px}.rl1{display:flex;align-items:center;gap:8px}h1{flex:1;min-width:0;font-size:22px;line-height:1.2;font-weight:700;overflow-wrap:anywhere}' +
-    '.stl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:5px;font-size:14px;color:var(--sub)}#frr-cn{min-width:0;overflow-wrap:anywhere}' +
-    '.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);border:0}' +
-    '.chip{font-size:13px;font-weight:700;padding:2px 8px;border-radius:6px;white-space:nowrap}.chip.w{background:rgba(var(--acc-rgb),.14);color:var(--acc)}' +
-    '.chip.ro{background:#2b2926;color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}.chip.stop{background:#3a1d18;color:#ffb4a6}' +
-    '.nt{margin-top:2px;font-size:13px;color:var(--sub)}.nt a{display:inline-flex;align-items:center;min-height:44px;color:var(--acc)}' +
-    '#frr-lk{margin-top:8px;padding:8px 10px;border-radius:12px;background:var(--surf);box-shadow:inset 0 0 0 1px var(--line);color:var(--sub);font-size:14px}' +
-    
-    'section.now{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:10px 12px;margin:4px 0 10px;border-radius:16px;' +
-    'background:linear-gradient(180deg,#201e1b,#181715);box-shadow:inset 0 1px 0 rgba(255,244,222,.08),inset 0 0 0 1px rgba(255,244,222,.06)}' +
-    '.nn{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}.nn b{font-size:20px;line-height:1.15;font-weight:700;overflow-wrap:anywhere}' +
-    '.nn em{font-size:12px;font-weight:700;padding:1px 7px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
-    '.seg{display:flex;gap:3px;padding:3px;border-radius:12px;background:var(--surf)}.seg button{flex:1;min-width:0;padding:0 6px;border-radius:9px;background:none;box-shadow:none;color:var(--sub);font-size:15px}' +
-    '.seg button[aria-pressed=true]{background:var(--acc);color:var(--ink)}' +
-    '.grid{padding-bottom:12px}.hrow,.r{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,var(--cw));gap:var(--gap);align-items:stretch}' +
-    '.k0 .r{grid-template-columns:minmax(0,1fr)}.k1 .hrow,.k1 .r{grid-template-columns:minmax(0,1fr) var(--cw)}.k2 .hrow,.k2 .r{grid-template-columns:minmax(0,1fr) repeat(2,var(--cw))}' +
-    '.grid .r.emp{grid-template-columns:minmax(0,1fr) repeat(3,var(--cw))}' +
-    '.hrow{position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0}.hrow.none{display:block}.hrow .why{grid-column:1/-1;font-size:13px;color:var(--sub)}' +
-    '.corner{align-self:end;font-size:12px;color:var(--label);padding:0 0 4px 4px}.corner.tools{display:flex;flex-wrap:wrap;gap:4px;padding:0;align-self:center}.corner.tools button{flex:1 1 44px;max-width:67px;padding:0;font-size:15px}' +
-    '.corner.tools .scp{flex:1 1 138px;max-width:138px;min-width:0;min-height:48px;line-height:1.15;color:var(--text)}.scp small{display:block;font-size:11px;font-weight:700;color:var(--sub)}' +
-    '.corner.tools button[aria-pressed=true]{background:var(--acc);color:var(--ink)}.scp[aria-pressed=true] small{color:inherit}' +
-    '.sh{min-height:48px;min-width:0;padding:0 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;position:relative;border-radius:10px;background:var(--surf);color:var(--sub);box-shadow:none}' +
-    '.sh b{font-size:16px;font-weight:700;color:var(--text)}.sh span{max-width:100%;font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '.sh.now{padding-top:5px;box-shadow:inset 0 0 0 2px var(--acc)}.sh.now b,.sh.now span{color:var(--acc)}.sh.view{box-shadow:inset 0 0 0 2px var(--text)}' +
-    '.sh em{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;padding:0 5px;line-height:15px;border-radius:4px;background:var(--acc);color:var(--ink)}' +
-    '.r{margin-top:var(--gap)}.nm{min-height:44px;min-width:0;display:flex;align-items:center;gap:6px;text-align:left;padding:0 6px 0 8px;border-radius:10px;background:var(--surf);box-shadow:none;' +
-    'font-size:15px;line-height:1.15;font-weight:700;overflow-wrap:anywhere}' +
-    'button.nm::before{content:attr(data-slot);flex:none;width:17px;font-size:12px;font-weight:400;color:var(--label);font-variant-numeric:tabular-nums;text-align:right}' +
-    'span.nm{background:none;color:var(--sub)}.nm.unk{color:var(--sub)}.r.sel .nm{box-shadow:inset 0 0 0 1.5px var(--acc)}' +
-    '.c{min-height:44px;min-width:0;padding:0 2px;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:10px;box-shadow:none;text-align:center}' +
-    '.c.on{background:var(--acc);color:var(--ink)}.c.on::before,.c.off::before{content:"";flex:none;width:7px;height:7px;border-radius:50%}' +
-    '.c.on::before{background:var(--acc-dot);box-shadow:0 0 0 2px rgba(255,255,255,.35)}.c.off{background:var(--raise);color:var(--sub)}.c.off::before{background:#57524a}' +
-    '.c.keep{background:none;color:var(--sub);box-shadow:inset 0 0 0 1px var(--line);font-size:13px}' +
-    '.c.ab{background:var(--surf);color:var(--text);box-shadow:inset 0 0 0 1px rgba(255,244,222,.10)}' +
-    '.c.two{background:none;color:var(--label);font-size:12px;line-height:1.1;box-shadow:inset 0 0 0 1px #3a3733}' +
-    '.c.add{background:none;color:var(--sub);border:1px dashed var(--line)}.c.add::after{content:" " attr(data-slot);white-space:pre}' +
-    '.ro .c.on{background:none;color:var(--text);box-shadow:inset 0 0 0 1px #8a8376}.ro .c.on::before{background:var(--acc);box-shadow:none}' +
-    '.ro .c.off{background:none;box-shadow:inset 0 0 0 1px #3a3733}.ro .c.ab{background:none}' +
-    '.dock{flex:none;position:relative;z-index:6;padding:8px var(--pad) calc(10px + env(safe-area-inset-bottom));background:#141312;box-shadow:0 -1px 0 rgba(255,244,222,.09)}' +
-    '.last{margin-bottom:6px;font-size:13px;line-height:1.35;color:var(--sub);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}.last b{color:var(--text);margin-right:4px}' +
-    '.acts{display:flex;gap:8px}.acts button{flex:1;min-width:0;min-height:52px;padding:0 6px}.acts .pri{flex:1.2}' +
-    '.veil{position:absolute;top:0;right:0;bottom:0;left:0;z-index:4;background:rgba(0,0,0,.55)}' +
-    '.sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:78%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:6px var(--pad) 18px;' +
-    'background:var(--sheet);border-radius:20px 20px 0 0;box-shadow:0 -1px 0 rgba(255,244,222,.14),0 -18px 40px rgba(0,0,0,.6)}' +
-    '.grab{width:40px;height:4px;border-radius:2px;margin:2px auto 4px;background:var(--label)}' +
-    '.bh{display:flex;align-items:center;gap:8px;padding:6px 0 8px;position:sticky;top:-6px;z-index:1;background:var(--sheet)}' +
-    '.bh h2{flex:1;min-width:0;font-size:22px;line-height:1.15;font-weight:700;overflow-wrap:anywhere}.bh h2 small{display:block;font-size:12px;font-weight:700;color:var(--label)}' +
-    '.sec{margin-top:14px}h3{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--sub)}h3 span{font-weight:400;color:var(--label);margin-left:6px}#frr-pn>h3{margin-top:18px}' +
-    '.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.row3 button{padding:0 4px;font-size:15px}.row3 .dg{grid-column:3}' +
-    '.hint{margin-top:6px;font-size:13px;color:var(--sub)}.mu{margin:8px 0;font-size:15px;line-height:1.45;color:var(--sub)}.wide{display:block;width:100%;min-height:52px;font-size:17px;margin-top:8px}.bh+.wide{margin-top:4px}' +
-    '.row{padding:8px 0;border-bottom:1px solid rgba(255,244,222,.06)}.rl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.rl b{font-size:16px}.gl{font-size:13px;color:var(--label)}' +
-    'output{margin-left:auto;font-size:19px;font-weight:700;color:var(--acc-hi);font-variant-numeric:tabular-nums}.nb{margin-left:auto;background:none;box-shadow:none;padding:0 0 0 12px;min-width:0}.nb output{margin:0}' +
-    '.row .seg{margin-top:6px}.rc{display:flex;align-items:center;gap:10px;margin-top:4px}.rc button{width:48px;padding:0;font-size:20px}.rc input{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--acc)}' +
-    // a name and its choices on one line: the Scene 창's rows, v0.30.0 the block sheet's too
-    '.srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,204px);align-items:center;gap:10px;padding:4px 0}.srow .rl{display:block;line-height:1.25}.srow .rl b{overflow-wrap:anywhere}' +
-    '.srow .gl{display:block;margin-top:1px;line-height:1.3}.srow .seg{margin:0;padding:2px}.srow .seg button{padding:0 2px;font-size:14px}' +
-    '.srow em{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:5px;background:var(--acc);color:var(--ink)}.bsx{margin-top:10px}.bsx button{flex:1 1 auto;width:auto;margin:0;padding:0 10px;min-height:48px;font-size:16px;white-space:nowrap}.bsx:empty{display:none}' +
-    // 1 px under the bottom bar: its top is not on a whole pixel at every size, and the row behind showed as a line there
-    '.agb{position:sticky;bottom:-1px;z-index:2;margin-top:var(--gap);padding:6px 0 7px;background:var(--bg)}.agb .wide{margin:0;min-height:48px;font-size:16px}' +
-    '.row[data-ab]{margin-top:8px}.swr{display:flex;align-items:center;gap:12px}.swr .rl{flex:1;min-width:0;display:block}.swr .gl{display:block;margin-top:2px}.swr .tg{flex:none}' +
-    '.row select{width:100%;margin-top:6px}.tg{display:inline-flex;align-items:center;gap:8px;padding:0 12px}.tg::before{content:"";flex:none;width:36px;height:20px;border-radius:10px;background:radial-gradient(circle at 10px 50%,var(--text) 7px,transparent 7.6px) #57524a}.tg.on{color:var(--text)}.tg.on::before{background:radial-gradient(circle at 26px 50%,var(--ink) 7px,transparent 7.6px) var(--acc)}' +
-    '#frr-q{display:block;width:100%;min-height:46px;margin:0 0 10px;padding:9px 14px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:inherit;-webkit-appearance:none}' +
-    '.al{display:flex;flex-wrap:wrap;gap:8px}.al button{flex:1 1 140px;text-align:left}.slots{display:flex;flex-wrap:wrap;gap:8px}.slots button{min-width:60px}' +
-    '.slots button[aria-pressed=true]{background:var(--acc);color:var(--ink)}' +
-    '.log{padding:0;list-style:none}.log li{padding:6px 0;border-bottom:1px solid rgba(255,244,222,.06);font-size:14px;color:var(--sub);overflow-wrap:anywhere}.log li span{color:var(--label);margin-right:8px}' +
-    '.lnk{display:flex;align-items:center;justify-content:center;min-height:52px;font-size:17px;border-radius:12px;background:var(--raise);color:var(--text);font-weight:700;text-decoration:none}' +
-    '.ver{margin-top:14px;font-size:13px;color:var(--label)}' +
-    '@media (max-width:350px){.bsx button{padding:0 6px;font-size:15px}#frr{--cw:58px;--pad:8px}h1{font-size:20px}.nn b{font-size:18px}.nm{font-size:14px}.c{font-size:13px;gap:3px}.row3 button{font-size:14px}.acts button{font-size:15px}.acts .pri{flex:1.4}}' +
-    '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#d8c8a2;color:#1c170e;box-shadow:0 6px 20px rgba(0,0,0,.45)}';
-  // ---- [CSS v0.26.0] structure rules of the tabs (the look above this line belongs to the design session)
-  CSS += '' +
-    // [T4] tabs: replace the next line
-    '.tabp[hidden]{display:none!important}#frr:not([data-tab=edit]) #frr-lk{display:none}#frr:not([data-tab=edit]) .acts>:not([data-a=reload]){display:none}.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:6px}.tabs button{min-height:48px;min-width:0;padding:0 2px;border-radius:10px;background:none;box-shadow:none;font-weight:500;color:var(--sub);overflow-wrap:anywhere}.tabs button[aria-selected=true]{font-weight:700;color:var(--acc);background:var(--raise)}#frr[data-tab=play] .scr{display:flex;flex-direction:column}#frr-t-play{display:flex;flex-direction:column;flex:1 0 auto}#frr-pl-sc{margin-top:auto}' +
-    // [T5] 연주: replace the next line (v260/play)
-    // .
-    '.plnow{display:flex;align-items:center;gap:8px;margin:12px 0 14px}.plnow em,.pb em{flex:none;font-size:12px;font-weight:700;padding:1px 7px;border-radius:5px;background:var(--acc);color:var(--ink)}.plnow b{min-width:0;font-size:22px;line-height:1.2;font-weight:700;overflow-wrap:anywhere}.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pad.k2{grid-template-columns:repeat(2,minmax(0,1fr))}.pad.k1{grid-template-columns:minmax(0,1fr)}.pb{position:relative;min-height:clamp(96px,17vh,148px);min-width:0;margin:0;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;background:var(--raise);color:var(--text);text-align:center;line-height:1.15}.pb b{font-size:28px;font-weight:700}.pb span{max-width:100%;font-size:15px;font-weight:700;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pb.now{box-shadow:inset 0 0 0 2px var(--acc)}.pb em{position:absolute;top:-8px;left:50%;transform:translateX(-50%)}.pb.now span{color:var(--text)}.pb.two{background:none;color:var(--label);box-shadow:inset 0 0 0 1px var(--line)}.pb.two span{font-size:13px;white-space:normal}.pb:disabled{opacity:.45}#frr-pl-sc .seg{margin-top:8px}@media (max-width:350px){.pb{min-height:88px}}' +
-    // [T6] Rig: replace the next line (v260/rig)
-    // .
-    '#frr-rq{display:block;width:100%;min-height:46px;margin:8px 0 6px;padding:9px 14px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:inherit;-webkit-appearance:none}#frr-rl{display:flex;flex-direction:column;gap:6px;margin-top:8px}.rr{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;min-width:0;padding:8px 12px;text-align:left;background:var(--surf)}.rr span{flex:1;min-width:0;overflow-wrap:anywhere}.rr em,.rr i{flex:none;font-size:12px;font-style:normal;font-weight:700;padding:1px 7px;border-radius:5px}.rr em{background:var(--acc);color:var(--ink)}.rr i{color:var(--sub);box-shadow:inset 0 0 0 1px var(--line)}.rr.now{box-shadow:inset 0 0 0 1.5px var(--acc)}.rr[aria-expanded=true]{background:var(--raise)}.ro2{padding:0 2px 6px}.ro2 .wide{margin-top:2px}.rnv{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-top:6px}.rnb{min-height:56px;min-width:0;display:flex;align-items:center;gap:6px;padding:0 10px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}.rnb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rnb:last-child{justify-content:flex-end}.rnp{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}' +
-    // [T7] 기기: replace the next line (v260/dev)
-    // .
-    '#frr-t-dev{padding-bottom:16px}#frr-t-dev .rl span{margin-left:auto;min-width:0;text-align:right;color:var(--sub);overflow-wrap:anywhere}#frr-rep{display:block;width:100%;max-width:100%;margin-top:8px;padding:9px 12px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;overflow-wrap:normal;resize:vertical;-webkit-appearance:none}';
-  // ---- [CSS v0.26.0] end
-  // ---- [CSS v0.27.0] structure rules of the 편집 tab rebuild (the look above the v0.26.0 block belongs to the design session)
-  CSS += '' +
-    // [KN] 노브: replace the next line (v270/knob)
-    '.bnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:2px 0 4px}.bnav button{min-height:44px;min-width:0;display:flex;align-items:center;gap:6px;padding:0 10px}.bnav span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bnav [data-v="1"]{grid-column:2;justify-content:flex-end}.kph{display:flex;align-items:center;gap:8px;margin:0 0 6px}.kph span{flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--sub)}.kph button{padding:0;font-size:20px}.kp{position:relative;display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.kp::-webkit-scrollbar{display:none}.kpg{position:relative;flex:0 0 100%;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px;align-content:start;scroll-snap-align:start;scroll-snap-stop:always}.kc{display:flex;flex-direction:column;gap:6px;min-width:0;padding:0;border:0}.kc .rl{display:block;min-width:0}.kc .rl b,.kc .gl{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc .rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;align-items:center;margin:0}.kc .rc button{width:auto;padding:0}.kc .kd{min-width:0;min-height:56px;margin:0;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--surf);touch-action:pan-x;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.kdi{position:relative;flex:none;width:28px;height:28px;border-radius:50%;background:conic-gradient(from 225deg,var(--acc) calc(var(--a,0)*270deg),var(--line) 0 270deg,transparent 0)}.kdi::after{content:"";position:absolute;top:4px;right:4px;bottom:4px;left:4px;border-radius:50%;background:var(--surf)}.kd output{max-width:100%;font-size:14px;line-height:1.15;text-align:center;overflow-wrap:anywhere}.kc .rc input.vh{grid-column:2;grid-row:1;top:0;left:0;width:100%;height:100%;margin:0;clip:auto;opacity:0;pointer-events:none}.kc .rc input.vh:focus-visible+.kd{outline:2px solid var(--acc);outline-offset:2px}.kc select,.kc .tg{width:100%;margin-top:0}' +
-    // .
-    // [T8] 체인: replace the next line (v270/chain)
-    '.ev{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:8px 0 4px;padding:3px;border-radius:12px;background:var(--surf)}.ev button{min-height:48px;min-width:0;padding:0 6px;border-radius:9px;background:none;box-shadow:none;font-weight:500;color:var(--sub)}.ev button[aria-pressed=true]{font-weight:700;color:var(--text);background:var(--up)}#frr-t-edit[data-ev=chain] #frr-grid{display:none}.cv{padding-bottom:12px}.cvio{margin:8px 0 2px 4px;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--label)}.cvp{position:sticky;top:0;z-index:2;margin:4px 0 8px;padding:8px 12px;border-radius:12px;background:var(--surf);box-shadow:inset 0 0 0 1px var(--acc);font-size:14px;line-height:1.35;color:var(--text)}.cvr{display:flex;align-items:center;gap:8px;width:100%;min-height:56px;min-width:0;margin-top:6px;padding:6px 12px 6px 4px;text-align:left;background:var(--surf);box-shadow:none}.cvn{flex:none;width:28px;font-size:12px;font-weight:400;color:var(--label);text-align:right;font-variant-numeric:tabular-nums}.cvm{flex:1 1 auto;display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0}.cvo{flex:none}.cvm>b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;line-height:1.2}.cvs{font-size:13px;font-weight:500;line-height:1.3;color:var(--sub);overflow-wrap:anywhere}.cvs b{font-weight:700;color:var(--text)}.cvo{font-size:14px;font-weight:700;padding:2px 8px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line);color:var(--text)}.cvr.off .cvo{color:var(--sub);box-shadow:none}.cvr.off .cvm>b{color:var(--sub)}.cvr.sel{box-shadow:inset 0 0 0 1.5px var(--acc)}.cvr.unk{color:var(--sub)}.cvx{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding:6px 4px 6px 40px;font-size:14px;color:var(--sub)}.cvx>span{margin-right:4px}.cve{min-width:64px;min-height:44px;padding:0 8px;background:none;box-shadow:none;border:1px dashed var(--line);color:var(--sub)}.cvg{display:block;width:100%;min-height:44px;margin-top:6px}.acts [data-a=put][aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--acc)}' +
-    // .
-    // [T9] 사이에 넣기: replace the next line (v270/ins)
-    '#frr-gq{display:block;width:100%;min-height:46px;margin:0 0 10px;padding:9px 14px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:inherit;-webkit-appearance:none}#frr-gpl{overflow-wrap:anywhere}' +
-    // .
-    // [T10] 하나 더: replace the next line (v270/dup)
-    '.row3>[data-dup]{order:1;grid-column:1/-1}' +
-    // .
-    // [T11] 메뉴를 탭으로: replace the next line (v270/menu)
-    '#frr-etools{padding-bottom:16px}';
-  // ---- [CSS v0.27.0] end
-  // ---- [CSS v0.29.0] the chain view's column names (on the line of IN, over the states and the badges of the rows) and
-  // the Scene sheet's row to 켬·끔 복사 · 자리 바꾸기 (a chevron drawn by borders, no arrow character)
-  CSS += '.cvh{display:flex;gap:8px;margin-right:20px}.cvh span:first-child{flex:none;width:28px}.cvh span+span{font-weight:400;letter-spacing:0}.cvh span:last-child{margin-left:auto}' +
-    '[data-jump]{margin-top:8px}[data-jump] button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:10px}' +
-    '[data-jump] button::after{content:"";flex:none;width:7px;height:7px;margin-top:-4px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg)}';
-  // ---- [CSS v0.29.0] end
-  // ---- [CSS v0.31.0] (plan v0.31.0 R2, R3) the knob of Scene 음량 and its line, 연주's Rig line
-  CSS += '[data-gs]{display:flex;align-items:center;gap:6px}[data-gs] output{margin:0;min-width:4.4em;font-size:18px;text-align:center}[data-gs] button{min-height:52px;min-width:48px;padding:0 6px;font-size:18px}' +
-    '.gp{grid-column:1/-1;font-size:13px;line-height:1.35;color:var(--sub)}' +
-    // R3 연주 with Rig 불러오기 off: Rig 2/3 left, Rig 목록 right
-    '.rnv.off{display:flex;justify-content:space-between}';
-  // ---- [CSS v0.31.0] end
-  // ---- [CSS v0.32.0] (plan v0.32.0 items 2, 3) 멈춤 on every tab, where 다시 읽기 is; the chip 확인할 것 n at the right end
-  // of the title row, as high as its line, with 44 px to tap (::after: 6 px over it, the rest under it, where no button is)
-  CSS += '#frr:not([data-tab=edit]) .acts>[data-a=halt]{display:block}' +
-    '.td{position:relative;flex:none;align-self:flex-start;height:26px;min-height:0;padding:0 8px;line-height:26px;box-shadow:none}.td::after{content:"";position:absolute;top:-6px;right:0;left:0;height:44px}' +
-    '#frr[data-tab=edit] .td{display:none}#frr-todo{margin-bottom:10px}#frr-todo h3:focus{outline:none}' +
-    '@media (max-width:350px){.td{height:24px;line-height:24px}}' +
-    '@media (orientation:landscape) and (max-height:500px){.td{order:1;margin-left:auto}.nt{order:2}}';
-  // ---- [CSS v0.32.0] end
-  // ---- [CSS v0.27.1] landscape under 500 px height (GPT review v0.7.0 U1) and the sheet's focus (U2)
-  // (structure only: the look above the v0.26.0 block belongs to the design session; no new colour here)
-  CSS += '' +
-    // v0.31.0 (plan v0.31.0 R2) under 600 px high, any direction: the 지금 box is one line (지금 · its name · −1 · dB · +1);
-    // of the line under it only what a value came to, and why there is no knob, are drawn (보내는 중 would move the rows
-    // under the finger twice a tap). Held sideways these and 보내는 중 stand between the name and the knob: one line still
-    '@media (max-height:600px){.top{padding:6px 0 4px}.ev{margin:2px 0 4px;padding:2px}.ev button{min-height:44px}.cvio{margin-top:4px}section.now{gap:0 10px;margin:0 0 6px;padding:4px 12px}.nn{flex-flow:row wrap;align-items:center;gap:1px 8px}.now [data-gs] button{min-height:44px}' +
-    '.gp [data-gd],.gp [data-gf],.gp[data-wait]{display:none}.now output[data-on]{color:var(--sub)}.now [data-gs] output{line-height:1.15}.now [data-gs] output::before{content:"Scene 음량";display:block;font-size:13px;font-weight:400;color:var(--sub)}}' +
-    '@media (orientation:landscape) and (max-height:600px){section.now{grid-template-columns:fit-content(60%) minmax(0,1fr) auto}.gp{grid-column:2;grid-row:1;text-align:right;text-wrap:balance}.gp [data-gf]{display:inline}.now [data-gs]{grid-column:3;grid-row:1}}' +
-    // and under 300 px wide a Scene name takes a line of its own (연주)
-    '@media (max-width:299px){.pb span{overflow:visible;white-space:normal;overflow-wrap:anywhere}.plnow{flex-wrap:wrap}}' +
-    // U1: the bottom bar in one row (다시 읽기 · 블록 넣기 · 저장 left, the four tabs right) and 연주 in two columns (Rig
-    // left 36 %, Scene right 64 %): every scene button whole above the bar, no scroll; portrait is not touched
-    '@media (orientation:landscape) and (max-height:500px){' +
-    '.dock{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);column-gap:8px;align-items:center;padding-top:4px}.last{grid-column:1/-1;-webkit-line-clamp:1;margin-bottom:4px}' +
-    '.acts button,.tabs button{min-height:44px}.tabs{margin-top:0}' +
-    // v0.31.0 (R2) the header a wrapping row: the name, the chip, then the state on the same line when all of it fits, else
-    // on the next (never cut)
-    '.top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.rl1,.stl{display:contents}h1{flex:0 1 auto}.nt,#frr-lk{flex:0 0 100%;margin-top:0}' +
-    '#frr[data-tab=play] #frr-t-play{display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);column-gap:12px;align-content:start}' +
-    '#frr-pl-nav{grid-column:1;min-width:0}#frr-pl-tools{grid-column:1;min-width:0}#frr-pl-sc{grid-column:2;grid-row:1/span 2;min-width:0;margin-top:0}' +
-    '.plnow{margin:2px 0 6px}.plnow b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pb{min-height:72px}}' +
-    // U2: the sheet takes the focus as a whole (its buttons keep their ring)
-    '#frr-sh:focus{outline:none}';
-  // ---- [CSS v0.27.1] end
+    '#frr{--bg:#0b0b0d;--surf:#141417;--raise:#1d1d22;--up:#2b2b32;--sheet:#141417;--line:#26262c;--cable:#3d3d46;--text:#f3f3f5;--sub:#adadb6;--label:#8d8d97;--acc:#e3d2a6;--ink:#1b170d;--warn:#ffc53d;--bad:#ff7a6e;--ok:#57c98c;' +
+    '--k-wah:#a8d551;--k-pitch:#dc7fe3;--k-comp:#5f9ff0;--k-drive:#f0843f;--k-eq:#9fb4cc;--k-amp:#ee6a81;--k-cab:#c29b76;--k-mod:#a093f6;--k-vol:#7f8695;--k-delay:#3fc4d6;--k-reverb:#57c98c;--k-voc:#d59bb0;--k-etc:#8d8d97;' +
+    '--z:1;--f1:calc(11px*var(--z));--f2:calc(13px*var(--z));--f3:calc(15px*var(--z));--f4:calc(17px*var(--z));--f5:calc(22px*var(--z));--f6:calc(34px*var(--z));--f7:120px;--pad:16px;--cw:44px;--pl:36px;' +
+    'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:400 var(--f3)/1.35 -apple-system,"Apple SD Gothic Neo",Inter,"Noto Sans KR",system-ui,sans-serif;' +
+    '-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);word-break:keep-all;font-variant-numeric:tabular-nums}' +
+    '.k-wah{--k:var(--k-wah)}.k-pitch{--k:var(--k-pitch)}.k-comp{--k:var(--k-comp)}.k-drive{--k:var(--k-drive)}.k-eq{--k:var(--k-eq)}.k-amp{--k:var(--k-amp)}.k-cab{--k:var(--k-cab)}.k-mod{--k:var(--k-mod)}.k-vol{--k:var(--k-vol)}.k-delay{--k:var(--k-delay)}.k-reverb{--k:var(--k-reverb)}.k-voc{--k:var(--k-voc)}.k-etc{--k:var(--k-etc)}' +
+    'p,h1,h2,h3,h4,ol{margin:0}em,i{font-style:normal}b{font-weight:600}small{font-size:inherit}::placeholder{color:var(--label);opacity:1}' +
+    '.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);border:0;white-space:nowrap}' +
+    // buttons: quiet by default, .pri the one strong action, .ghost an outline, .dg takes something out, .wide a line of its own
+    'button,select{font:inherit;font-weight:600;color:inherit;min-height:44px;min-width:44px;border:0;border-radius:12px;background:var(--raise);padding:0 14px;-webkit-tap-highlight-color:transparent}' +
+    'button:active:not(:disabled){background:var(--up)}button:disabled,select:disabled,input:disabled{opacity:1}.pri:disabled,.dg:disabled,.ghost:disabled,.wide:disabled,.al button:disabled,.busy .cv button:disabled{opacity:.45}' +
+    'button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--text);outline-offset:-2px}' +
+    '.pri{background:var(--text);color:var(--bg)}.pri:active:not(:disabled){background:var(--text);opacity:.7}.ghost{background:none;box-shadow:inset 0 0 0 1.5px var(--up)}.dg{background:none;color:var(--bad);box-shadow:inset 0 0 0 1.5px rgba(255,122,110,.45)}' +
+    '.wide{display:block;width:100%;min-height:52px;font-size:var(--f4);margin-top:8px;border-radius:14px}.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.duo button{min-height:52px;font-size:var(--f4);border-radius:14px}' +
+    '.sg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}' +
+    '.try{flex:none;display:inline-block;font-size:var(--f1);font-weight:600;line-height:1.5;padding:1px 6px;border-radius:5px;color:var(--warn);box-shadow:inset 0 0 0 1px rgba(255,197,61,.55);white-space:nowrap}' +
+    // the plate of a block: lit, off (꺼짐), kep (그대로, 연주 and Rig), nr (not read yet), unk, emp
+    '.pl{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--pl);height:var(--pl);border-radius:10px;background-color:var(--k);color:var(--bg)}.pl .sg{width:62%;height:62%}' +
+    '.pl.off,.pl.unk,.pl.k-etc{background-color:var(--bg);color:var(--k);box-shadow:inset 0 0 0 1.5px var(--k)}.pl.kep{background-color:var(--up);color:var(--k);box-shadow:none}.pl.unk{--k:var(--k-etc)}' +
+    '.pl.nr{background-image:linear-gradient(rgba(11,11,13,.5),rgba(11,11,13,.5))}.pl.emp{background-color:var(--bg);color:var(--label);border:1.5px dashed var(--label)}' +
+    '.pl.sm{width:28px;height:28px;border-radius:8px}.pl.xs{width:20px;height:20px;border-radius:6px}.pl.xs .sg{stroke-width:2.1}.pl.big{width:44px;height:44px;border-radius:12px}' +
+    '.mk{flex:none;display:inline-block;width:12px;height:12px;border-radius:50%}.mk.m1{background:currentColor}.mk.m2{box-shadow:inset 0 0 0 2px currentColor}.mk.m0{height:2px;border-radius:1px;background:currentColor}' +
+    // the bar
+    '.bar{flex:none;position:relative;z-index:6;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 var(--pad)}h1{flex:0 1 auto;min-width:3em;font-size:var(--f4);line-height:1.25;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '#frr-cn{flex:0 1 auto;min-width:6px;display:flex;align-items:center;gap:8px;font-size:0;color:var(--label);overflow:hidden;white-space:nowrap}#frr-cn::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--ok)}#frr-cn.wt::before{background:var(--label)}#frr-cn.bad::before{background:var(--bad)}' +
+    '#frr-cn.bad::after{content:"연결 끊김";font-size:var(--f2);font-weight:600;color:var(--bad)}#frr-cn.say{display:block;flex:1 1 0;font-size:var(--f2);text-overflow:ellipsis}#frr-cn.say::before{display:inline-block;margin-right:8px;vertical-align:middle}#frr-cn.say::after{content:none}.busy #frr-cn.say{flex:0 0 6px;font-size:0}' +
+    '.chip{flex:none;font-size:0;white-space:nowrap}.chip.w{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.chip.ro::before,.chip.stop::before{display:block;font-size:var(--f1);font-weight:600;line-height:1.5;padding:1px 6px;border-radius:5px}' +
+    '.chip.ro::before{content:"읽기만";color:var(--sub);box-shadow:inset 0 0 0 1px var(--label)}.chip.stop:not(.td)::before{content:"멈춤";color:var(--bad);box-shadow:inset 0 0 0 1px rgba(255,122,110,.55)}#frr-cn.bad+.chip.stop{display:none}' +
+    '.chip.td{min-width:44px;padding:0 10px;font-size:var(--f2);font-weight:600;color:var(--warn);background:none;position:relative}.chip.td::before{content:"";position:absolute;top:7px;right:0;bottom:7px;left:0;padding:0;border-radius:15px;box-shadow:inset 0 0 0 1.5px rgba(255,197,61,.55)}.chip.td:active:not(:disabled)::before{background:rgba(255,197,61,.14)}' +
+    '.tx{background:none;padding:0 8px;font-size:var(--f3);color:var(--sub)}.sl{flex:0 1 auto;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;justify-content:center;gap:0 8px;height:44px;margin:0 auto;overflow:hidden;font-weight:400}.sl>*{height:44px;display:flex;align-items:center}.td:not([hidden])~.sl{display:none}' +
+    '#frr-bh{display:flex;align-items:center;margin-left:auto}#frr-bh:not([hidden])~.acts{display:none}' +
+    '.acts{flex:none;display:flex;align-items:center;gap:4px;margin-left:auto}.sl+.acts,.sl:not([hidden])~.acts{margin-left:0}.ib{display:flex;align-items:center;justify-content:center;width:44px;padding:0;background:none;color:var(--sub)}.ib:disabled{opacity:.45}' +
+    '.acts .pri,.acts [data-a=halt]{position:relative;z-index:0;width:auto;padding:0 14px;font-size:var(--f2);font-weight:700;background:none;color:var(--bg)}.acts .pri::before,.acts [data-a=halt]::before{content:"";position:absolute;z-index:-1;top:6px;right:0;bottom:6px;left:0;border-radius:16px;background:var(--text)}' +
+    '.acts [data-a=save]{color:var(--ink)}.acts [data-a=save]::before{background:var(--acc)}.acts [data-a=save].idle{color:var(--label);opacity:1}.acts [data-a=save].idle::before{background:var(--raise)}.acts .pri:active:not(:disabled){background:none}' +
+    '.acts [data-a=halt]>.sg{display:none}.acts [data-a=halt]>.vh{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto}' +
+    '#frr[data-tab=play] .acts>.pri,#frr[data-tab=dev] .acts>.pri,#frr:not([data-tab=edit]) .sl,#frr.ro .sl,#frr.busy .sl,#frr.busy .acts>.pri{display:none}' +
+    '.nt{flex:none;padding:0 var(--pad) 4px;font-size:var(--f2);color:var(--label)}.nt a{display:inline-flex;align-items:center;min-height:44px;color:var(--text)}' +
+    // the panes, the sheet over them, the dock
+    '.mid{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}.scr{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:0 var(--pad)}' +
+    '#frr-lk{margin:4px 0 8px;font-size:var(--f2);color:var(--sub)}#frr:not([data-tab=edit]) #frr-lk{display:none}' +
+    '.veil{position:absolute;top:0;right:0;bottom:0;left:0;z-index:4;background:rgba(0,0,0,.6)}' +
+    '.sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:calc(100% - 50px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 var(--pad) 24px;background:var(--sheet);border-radius:20px 20px 0 0}#frr-sh:focus{outline:none}' +
+    '.grab{width:36px;height:4px;border-radius:2px;margin:8px auto 4px;background:var(--cable)}' +
+    '.bh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 0;position:sticky;top:0;z-index:2;background:var(--sheet)}.bh h2{flex:1 1 7em;min-width:0;display:flex;flex-direction:column;font-size:var(--f5);line-height:1.2;font-weight:700;overflow-wrap:break-word}' +
+    '.bh h2 small{order:1;margin-top:2px;font-size:var(--f2);font-weight:400;color:var(--label)}.bh>[data-a=shut]{background:none;box-shadow:none;margin-right:-12px;padding:0 12px;font-size:var(--f3);font-weight:400;color:var(--sub)}.bh>.bk{display:flex;align-items:center;gap:6px;font-size:var(--f3)}' +
+    '.dock{flex:none;position:relative;z-index:6;padding:0 var(--pad) env(safe-area-inset-bottom);background:var(--bg);border-top:1px solid var(--line)}' +
+    '.last{padding:7px 0 5px;font-size:var(--f2);line-height:1.35;color:var(--label);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}.last b{margin-right:6px;color:var(--sub)}' +
+    '.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));min-height:56px}.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:56px;padding:0 2px;border-radius:12px;background:none;font-size:var(--f1);font-weight:500;color:var(--label)}.tabs button[aria-selected=true]{font-weight:700;color:var(--text)}.dock.has>.tabs{display:none}' +
+    // sections, rows, hints, inputs
+    '.sec{margin-top:20px}h3{margin:0 0 8px;font-size:var(--f2);font-weight:600;color:var(--sub)}h3 span{font-weight:400;color:var(--label);margin-left:6px}h3 .try{margin-left:6px}.hint{margin-top:8px;font-size:var(--f2);line-height:1.4;color:var(--label)}.mu{margin:8px 0;font-size:var(--f3);line-height:1.45;color:var(--sub)}' +
+    '.row{padding:8px 0;border-bottom:1px solid var(--line)}.rl{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap}.rl b{font-size:var(--f3)}.gl{font-size:var(--f2);color:var(--label)}output{margin-left:auto;font-size:var(--f4);font-weight:600}.row select{width:100%;margin-top:6px}' +
+    '.swr{display:flex;align-items:center;gap:12px}.swr .rl{flex:1;min-width:0;display:block}.swr .gl{display:block;margin-top:2px}.swr .tg{flex:none}' +
+    '.tg{display:inline-flex;align-items:center;gap:8px;padding:0;background:none;font-size:var(--f2);font-weight:400;color:var(--label)}.tg:active:not(:disabled){background:none}.tg::after{content:"";flex:none;width:44px;height:26px;border-radius:13px;background:radial-gradient(circle at 13px 50%,var(--sub) 10px,transparent 10.6px) var(--up)}.tg.on{color:var(--text)}.tg.on::after{background:radial-gradient(circle at 31px 50%,var(--bg) 10px,transparent 10.6px) var(--text)}' +
+    'input[type=search]{display:block;width:100%;min-height:44px;margin:0;padding:10px 14px 10px 42px;border:0;border-radius:12px;color:var(--text);font:inherit;font-size:max(16px,var(--f3));-webkit-appearance:none;appearance:none;' +
+    'background:var(--raise) url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'20\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%238d8d97\' stroke-width=\'1.75\' stroke-linecap=\'round\'%3E%3Ccircle cx=\'10.5\' cy=\'10.5\' r=\'6\'/%3E%3Cpath d=\'M15 15l5 5\'/%3E%3C/svg%3E") 13px 50%/20px no-repeat}' +
+    '.seg{display:flex;padding:2px;border-radius:12px;background:var(--bg)}.seg button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;border-radius:10px;background:none;color:var(--sub);font-size:var(--f2);white-space:nowrap}.seg button:active:not(:disabled){background:var(--raise)}.seg button[aria-pressed=true]{background:var(--up);color:var(--text)}.row .seg{margin-top:6px}' +
+    '.srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,calc(204px*var(--z)));align-items:center;gap:10px;padding:5px 0;min-height:58px}.srow .rl{display:flex;flex-wrap:wrap;align-items:center;line-height:1.25}.srow .rl b{min-width:0;overflow-wrap:anywhere}.srow .gl{flex-basis:100%}.srow .seg{margin:0}.srow .c.two{justify-self:end}' +
+    '.srow em,.tag{display:inline-block;font-size:var(--f1);font-weight:700;line-height:1.5;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
+    '.slots{display:flex;flex-wrap:wrap;gap:8px}.slots button{min-width:56px;font-size:var(--f3);background:none;box-shadow:inset 0 0 0 1.5px var(--up)}.slots button[aria-pressed=true]{background:var(--up);box-shadow:none}.bsx{margin-top:12px}.bsx button{flex:1 1 auto;width:auto;margin:0;padding:0 10px;min-height:48px;font-size:var(--f3);border-radius:12px;white-space:nowrap}.bsx .wide{background:var(--text);color:var(--bg);box-shadow:none}.bsx:empty{display:none}' +
+    '.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.row3 button{padding:0 4px;font-size:var(--f3)}.row3 .dg{grid-column:3}.row3>[data-dup]{order:1;grid-column:1/-1}' +
+    // 편집: the Scene now, the head row, a row per block down the cable
+    'section.now{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;min-height:56px;padding:4px 0}.nn{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}.nn em,.plnow em{flex:none;font-size:var(--f1);font-weight:700;line-height:1.5;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
+    '.nn>b{min-width:0;font-size:var(--f5);line-height:1.15;font-weight:700;overflow-wrap:anywhere}.nd{flex-basis:100%;font-size:var(--f2);line-height:1.3;color:var(--label)}.nd b{color:var(--text)}' +
+    '[data-gs]{display:flex;align-items:center}[data-gs] button{min-width:48px;min-height:48px;padding:0;background:none;font-size:var(--f3);font-weight:500;color:var(--sub)}[data-gs] output{margin:0;min-width:4.2em;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center}.now [data-gs]{margin-right:-14px}.now output::after{content:"Scene 음량";display:block;font-size:var(--f1);font-weight:400;line-height:1.3;color:var(--label)}output[data-on]{color:var(--sub)}' +
+    '.gp{grid-column:1/-1;font-size:var(--f2);line-height:1.35;color:var(--label)}.gp b{font-weight:600}.now [data-gs]+.gp{position:absolute;left:0;bottom:3px;max-width:70%;background:var(--bg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.now [data-gs]+.gp [data-gd],.now .gp[data-wait]{display:none}' +
+    '.grid{--n:3;--t:0px;padding-bottom:4px}.k0{--n:0}.k1{--n:1}.k2{--n:2}.grid.tl{--t:44px}.hrow,.r{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n),var(--cw)) var(--t);align-items:stretch}.k0 .hrow,.k0 .r{grid-template-columns:minmax(0,1fr) var(--t)}' +
+    '.hrow{position:sticky;top:0;z-index:3;min-height:48px;background:var(--bg)}.hrow.none{display:block}.hrow .why{grid-column:1/-1;padding-bottom:6px;font-size:var(--f2);color:var(--sub)}' +
+    '.corner{display:flex;align-items:center;min-width:0}.corner button{font-size:var(--f3);background:none;color:var(--label);padding:0;flex:0 0 44px}.corner button[aria-pressed=true]{color:var(--text)}.corner [data-a=bank]{position:relative}.corner [data-a=bank][aria-pressed=true]::before{content:"";position:absolute;right:12px;bottom:7px;left:12px;height:2px;border-radius:1px;background:var(--text)}' +
+    '.corner .scp{flex:0 1 auto;display:flex;align-items:center;padding:0 8px 0 0;font-size:0;color:var(--label)}.scp::before{content:"";flex:none;width:14px;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1.5px var(--label)}.scp::after{content:"모든 Scene";margin-left:8px;font-size:var(--f2);font-weight:600;white-space:nowrap}.corner .scp[aria-pressed=true]{color:var(--text)}' +
+    '.scp[aria-pressed=true]::before{box-shadow:none;background:var(--text) url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 14 14\' fill=\'none\' stroke=\'%230b0b0d\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'M3.5 7.2l2.4 2.4 4.6-5\'/%3E%3C/svg%3E")}' +
+    '.sh{position:relative;min-width:0;min-height:48px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:10px 10px 0 0;background:none;line-height:1.15;color:var(--label)}.sh b{font-size:var(--f2);font-weight:700}.sh span{max-width:100%;font-size:min(var(--f1),12px);font-weight:600;overflow:hidden;text-overflow:clip;white-space:nowrap}' +
+    '.sh.now{background:var(--surf);color:var(--text)}.sh em{position:absolute;top:6px;right:5px;width:5px;height:5px;border-radius:50%;font-size:0;background:var(--acc)}.sh.view{color:var(--text)}.sh.pk::after{content:"";position:absolute;top:4px;right:4px;bottom:4px;left:4px;border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--text)}' +
+    '.r{position:relative;min-height:48px}.r .nm{align-self:center;padding-left:calc(var(--pl) + 12px);font-size:var(--f2);font-weight:600;color:var(--label)}.r.amp{min-height:44px}' +
+    '.r.b::before,.r.io::before,.r.gap::before,.r.emp::before,.cvg::before{content:"";position:absolute;top:0;bottom:0;left:calc(var(--pl)/2 - 1px);width:2px;background:var(--cable)}.r.io{min-height:24px}.r.io .c{min-height:0}.r.io::before{top:50%}.r.io.out::before{top:0;bottom:50%}' +
+    '.cvio{position:relative;display:flex;align-items:center;gap:8px;min-width:0;padding-left:calc(var(--pl) + 12px);font-size:var(--f1);font-weight:700;color:var(--label)}.cvio::before{content:"";position:absolute;top:50%;left:calc(var(--pl)/2 - 5px);width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 2px var(--cable)}' +
+    '.lg{display:flex;align-items:center;gap:7px;font-size:var(--f1);font-weight:400;color:var(--sub);white-space:nowrap}.lg span{display:flex;align-items:center;gap:3px}.lg .mk{width:9px;height:9px}.lg .mk.m2{box-shadow:inset 0 0 0 1.5px currentColor}.lg .mk.m0{height:2px}.corner>.lg{display:none}' +
+    '.cvr{position:relative;display:flex;align-items:center;gap:12px;min-width:0;min-height:48px;padding:0 6px 0 0;border-radius:10px;background:none;text-align:left}.cvr:active:not(:disabled){background:none}.cvr:active b{opacity:.6}.cvm{display:block;min-width:0;flex:1}.cvm>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:var(--f4);line-height:1.2;font-weight:600;overflow-wrap:break-word}' +
+    '.cvk{display:block;margin-top:1px;font-size:var(--f2);font-weight:400;line-height:1.25;color:var(--label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cvo{display:none;margin-left:8px;color:var(--sub)}.cvr.off .cvo{display:inline}.cvr.off .cvm>b,.cvr.unk .cvm>b{color:var(--sub)}.r.sel .cvm>b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}.r.wn .pl{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--warn)}' +
+    '.c{min-width:0;min-height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:0;background:none;color:var(--sub);font-size:0;text-align:center}.c.cur{background:var(--surf);box-shadow:0 1px 0 var(--surf);color:var(--text)}button.c:active:not(:disabled){background:var(--up)}' +
+    '.c.on::before{content:"";width:14px;height:14px;border-radius:50%;background:currentColor}.c.off::before{content:"";width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 2px currentColor}.c.keep::before{content:"";width:14px;height:2px;border-radius:1px;background:currentColor}.c.ab{font-size:var(--f2);font-weight:700}.c.two{font-size:var(--f1);line-height:1.2;color:var(--label)}' +
+    '.c.wt{opacity:.35}.c.x::after{content:"";position:absolute;width:36px;height:36px;border-radius:10px;box-shadow:inset 0 0 0 1.5px var(--text)}.c.x{position:relative}.ro .cv .c:not(.two){color:rgba(243,243,245,.55)}' +
+    '.r.gap{min-height:44px}.cve{min-height:44px;background:none;color:var(--label);font-size:var(--f2);font-weight:600;padding:0}.r.gap .cve{position:relative;padding-left:calc(var(--pl) + 12px);text-align:left;font-weight:400}.r.gap .cve::before{content:"";position:absolute;top:50%;left:calc(var(--pl)/2 - 5px);width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--label)}' +
+    '.r.emp{min-height:52px}.r.emp .cvx{position:relative;display:flex;align-items:center;gap:12px;min-width:0;padding:0;background:none;text-align:left}.r.emp button.cvx:active b{opacity:.6}.cvf{grid-column:2/-1;display:flex;flex-wrap:wrap;align-content:center}.cvf .cve{flex:0 0 var(--cw);width:var(--cw)}.k0 .cvf,.k1 .cvf,.k2 .cvf{grid-column:1/-1;padding-left:calc(var(--pl) + 12px)}' +
+    '.cvp{margin:4px 0;padding:8px 0;font-size:var(--f2);color:var(--text)}.cvg{position:relative;display:block;width:100%;padding:0 0 0 calc(var(--pl) + 12px);background:none;color:var(--acc);font-size:var(--f2);text-align:left}' +
+    '.agb{position:sticky;bottom:-1px;z-index:3;padding:8px 0 9px;background:var(--bg)}.agb .wide{margin:0;min-height:48px;font-size:var(--f3);background:var(--text);color:var(--bg)}#frr-etools{padding-bottom:20px}' +
+    // the right end of a row: the grip or the lock (.no) of the drag, the tick of 고르기 (.tk); a row lifted, moved, picked
+    '.hd{padding:0;display:flex;align-items:center;justify-content:center;background:none;color:var(--sub);touch-action:none}.hd:active:not(:disabled){background:none;color:var(--text)}.hd.no{color:var(--label)}.tk{touch-action:auto}.tk::before{content:"";width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--label)}' +
+    '.tk[aria-pressed=true]::before{box-shadow:none;background:var(--text) url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 22 22\' fill=\'none\' stroke=\'%230b0b0d\' stroke-width=\'2.2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'M6.5 11.3l3 3 6-6.4\'/%3E%3C/svg%3E")}' +
+    '.r.b{transition:transform .16s ease-out}.r.lift{z-index:4;margin:0 -10px;padding:0 10px;border-radius:14px;background:var(--raise);box-shadow:0 0 0 1px var(--cable),0 10px 28px rgba(0,0,0,.6);transition:none}.r.lift::before,.r.lift .c{visibility:hidden}.r.mvd .cvk{color:var(--text)}.sel .r.pk{margin:0 -8px;padding:0 8px;border-radius:12px;background:var(--surf)}.sel .r.pk .c.cur{box-shadow:none}' +
+    '.ordp .cv .c,.ordp .sh,.ordp .now [data-gs],.ordp .scp,.ordp .r.emp{opacity:.45}' +
+    // what stands in the dock over or instead of the tabs: the tray of 고르기, the order bar of the drag, a long run
+    '#frr-dk{padding:8px 0 12px;border-top:1px solid var(--line)}.dkh{margin-bottom:12px}.dkh b{display:block;font-size:var(--f3);line-height:1.35}.dkh small{display:block;margin-top:1px;font-size:var(--f2);color:var(--label)}.dkp{height:3px;margin:0 0 12px;border-radius:2px;background:linear-gradient(90deg,var(--text) calc(var(--p,0)*100%),var(--up) 0)}' +
+    '.seg.tray{margin:0 0 12px;padding:0;background:none}.seg.tray button{min-height:52px;gap:8px;font-size:var(--f4)}.seg.tray .mk{width:14px;height:14px}.seg.tray .mk.m0{height:2px}.duo.pk{grid-template-columns:minmax(0,1fr) auto}.duo.pk .dg{min-width:92px}' +
+    '.run h3{display:flex;gap:8px;margin:0 0 8px;font-size:var(--f3);color:var(--text)}.run h3 .num{margin-left:auto;font-weight:400;color:var(--sub)}.pg{display:flex;gap:3px;height:4px;margin-bottom:8px}.pg i{flex:1;border-radius:2px;background:var(--up)}.pg i.d{background:var(--text)}.pg i.g{background:var(--label)}.run .ln{font-size:var(--f2);line-height:1.5;color:var(--label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.run .ln.g{color:var(--text)}.run .hint{margin-top:4px}' +
+    '.sp{flex:none;display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--cable);border-top-color:var(--text);animation:frr-sp .9s linear infinite}@keyframes frr-sp{to{transform:rotate(360deg)}}' +
+    // the gate sheet: one line large, one as a warning, the rest small, the time over the button
+    '.gt1{margin:12px 0 0;font-size:var(--f5);line-height:1.2;font-weight:700}.gw{display:flex;align-items:flex-start;gap:8px;margin-top:14px;font-size:var(--f3);font-weight:600;line-height:1.4;color:var(--warn)}.gs{margin-top:10px;font-size:var(--f2);line-height:1.5;color:var(--label)}.gtm{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:var(--f3);color:var(--sub)}.gtm b{color:var(--text)}' +
+    // 확인할 것
+    '#frr-todo{margin:8px 0 12px;padding-top:12px;border-top:2px solid var(--warn)}#frr-todo>h3{font-size:var(--f4);font-weight:700;color:var(--text)}#frr-todo h3:focus{outline:none}#frr-todo .sec,#frr-todo>.row{margin:0;padding:12px 0;border:0;border-top:1px solid var(--line)}#frr-todo .sec h3,#frr-todo .rl b{font-size:var(--f3);font-weight:600;color:var(--text)}#frr-todo .sec h3{margin-bottom:0}#frr-todo .hint{margin-top:4px}#frr-todo button{min-height:48px;margin-top:10px;font-size:var(--f3)}#frr-todo .slots button{flex:1 1 0;padding:0 8px;background:var(--raise);box-shadow:none}#frr-todo .slots{gap:0 8px}#frr-todo h3 b,#frr-todo .hint b{color:var(--warn)}' +
+    // 블록 넣기: the names, the kinds as a list or (.on) a rail, their heads; the model list
+    '.al{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;margin-top:8px}.al button{min-width:0;display:flex;align-items:center;gap:8px;padding:4px 0;border-radius:0;border-bottom:1px solid var(--line);background:none;font-size:var(--f3);font-weight:500;line-height:1.2;text-align:left;overflow-wrap:anywhere}.al button:active:not(:disabled){background:var(--raise)}.al [data-in]::after{content:attr(data-in) "번 칸";flex:none;margin-left:auto;font-size:var(--f1);font-weight:400;color:var(--label)}' +
+    '.kg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;margin-top:12px}.kg button{min-width:0;min-height:48px;display:flex;align-items:center;gap:10px;padding:0;background:none;text-align:left}.kg b{min-width:0;font-size:var(--f4);font-weight:600}.kg small{font-size:var(--f2);font-weight:400;color:var(--label)}.kg:not(.on)>[data-v=""]{display:none}' +
+    '.kg.on{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-right:calc(var(--pad)*-1)}.kg.on::-webkit-scrollbar{display:none}.kg.on button{flex:none;min-width:48px;justify-content:center;padding:0 10px}.kg.on small,.kg.on button:not([aria-pressed=true]):not([data-v=""]) b{display:none}.kg.on b{font-size:var(--f3)}.kg.on button[aria-pressed=true]{background:var(--raise)}' +
+    '.kh{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:18px 0 4px;font-size:var(--f4);font-weight:600;color:var(--text)}.kh span,.ks span,.mdh span{font-size:var(--f2);font-weight:400;color:var(--label)}.ks{grid-column:1/-1;display:flex;align-items:baseline;gap:6px;margin:10px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:var(--f2);font-weight:600;color:var(--sub)}' +
+    '.mdl{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 12px 6px 14px;text-align:left}.mdl>span{flex:1;min-width:0}.mdl b,.mdr b{display:block;font-size:var(--f3)}.mdl small,.mdr small{display:block;font-size:var(--f2);font-weight:400;color:var(--label)}' +
+    '.mdj{display:flex;gap:8px;overflow-x:auto;margin:12px calc(var(--pad)*-1) 0 0;padding-right:var(--pad);scrollbar-width:none}.mdj::-webkit-scrollbar{display:none}.mdj button{flex:none;padding:0 12px;background:none;box-shadow:inset 0 0 0 1.5px var(--up);font-size:var(--f2)}.mdh{display:flex;align-items:baseline;gap:6px;margin:16px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:var(--f2);font-weight:600;color:var(--sub)}' +
+    '.mdr{display:block;width:100%;min-height:52px;padding:7px 0;border-radius:0;border-bottom:1px solid var(--line);background:none;text-align:left}.mdr[aria-pressed=true] b::after{content:"지금";margin-left:8px;font-size:var(--f1);font-weight:700;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
+    // 블록: the blocks before and after, the pages of values: a value over a track with a mark
+    '.bnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.bnav button{min-width:0;display:flex;align-items:center;gap:6px;padding:0;background:none;font-size:var(--f2);font-weight:500;color:var(--sub)}.bnav span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bnav [data-v="1"]{grid-column:2;justify-content:flex-end}.bnav+.sec{margin-top:4px}' +
+    '.kph{display:flex;align-items:center;gap:4px;min-height:44px}.kph>span{flex:1;min-width:0;font-size:var(--f2);font-weight:600;color:var(--sub)}.kph button{padding:0;margin:0 -4px 0 0;background:none;display:flex;align-items:center;justify-content:center;color:var(--text)}.kph button:disabled{color:var(--cable)}.kpd{flex:none;display:flex;gap:6px;margin-right:8px}.kpd i{width:6px;height:6px;border-radius:50%;background:var(--cable)}.kpd i.com{background:none;box-shadow:inset 0 0 0 1.5px var(--cable)}.kpd i.on{background:var(--text);box-shadow:none}.kpd i.com.on{background:none;box-shadow:inset 0 0 0 1.5px var(--text)}' +
+    '.kp{position:relative;display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.kp::-webkit-scrollbar{display:none}.kpg{position:relative;flex:0 0 100%;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-content:start;scroll-snap-align:start;scroll-snap-stop:always}' +
+    '.kc{display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0;padding:0 0 6px}.kc .rl{flex-wrap:nowrap;gap:6px;min-width:0}.kc .rl b{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc .gl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc select{margin:0;padding:0 10px;font-size:var(--f3)}.kc .tg{align-self:flex-start}.kc>output{margin:0}.sec>.kc{padding-bottom:0;border:0}.sec>.kc .rl{display:none}' +
+    '.rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}.rc button{padding:0;background:none;font-size:var(--f5);font-weight:400;color:var(--sub)}.rc .kd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0;min-height:56px;color:var(--text);touch-action:pan-x;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rc .kd:active:not(:disabled){background:none}.kd output{order:-1;margin:0;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center;white-space:nowrap}' +
+    '.kdi{position:relative;display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--k,var(--sub)) calc(var(--a,0)*100%),var(--up) 0)}.kdi.zero{background:linear-gradient(90deg,var(--up) calc(min(var(--a,0),.5)*100%),var(--k,var(--sub)) 0 calc(max(var(--a,0),.5)*100%),var(--up) 0)}.kdi::after{content:"";position:absolute;top:-5px;left:calc(var(--a,0)*100% - 2px);width:4px;height:16px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--sheet)}' +
+    // 연주: the Scene now, the path, the pads
+    '#frr[data-tab=play] .scr{display:flex;flex-direction:column}#frr-t-play{display:flex;flex-direction:column;flex:1 0 auto}#frr-pl-sc{flex:1 0 auto;display:flex;flex-direction:column}.plh{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;padding:8px 0 24px}.plnow em{display:table}.plnow b{display:block;margin-top:4px;font-size:min(var(--f7),31vw);line-height:.95;font-weight:700;letter-spacing:-.03em}.plnow b span{display:block;margin-top:2px;font-size:.367em;line-height:1.1;letter-spacing:-.01em;overflow-wrap:anywhere}.plnow b.no{font-size:var(--f5);letter-spacing:0;line-height:1.3}' +
+    '.plm{margin-top:10px;font-size:var(--f3);color:var(--label)}.plm b{color:var(--text)}' +
+    '.strip{position:relative;display:flex;align-items:center;gap:5px;margin-top:22px;height:28px}.strip::before{content:"";position:absolute;top:13px;right:calc(var(--pad)*-1);left:calc(var(--pad)*-1);height:2px;background:var(--cable)}.strip .pl{position:relative;flex:0 1 24px;width:24px;height:28px;min-width:14px;border-radius:7px}.strip .pl .sg{width:16px;height:16px}.strip>u{position:relative;flex:none;width:8px;height:8px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--cable)}' +
+    '.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-bottom:12px}.pad.k2{grid-template-columns:repeat(2,minmax(0,1fr))}.pad.k1{grid-template-columns:minmax(0,1fr)}.pb{position:relative;min-width:0;min-height:132px;margin:0;padding:10px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;border-radius:20px;background:var(--surf);color:var(--sub);text-align:left;line-height:1.2}' +
+    '.pb>b{font-size:var(--f6);line-height:1.1;font-weight:700}.pb>span{max-width:100%;font-size:var(--f3);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pb.now{background:var(--up);color:var(--text);box-shadow:inset 0 0 0 2px var(--text)}.pb.now>span{font-weight:700}.pb>em{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.pb.two{background:none;box-shadow:inset 0 0 0 1.5px var(--up);color:var(--label)}.pb.two>span{font-size:var(--f2);white-space:normal}.pb:disabled{opacity:.45}' +
+    '.pdl{align-self:stretch;margin:14px 0;display:flex;flex-direction:column;gap:6px}.pdl>i{display:flex;align-items:center;gap:5px;min-width:0;font-size:var(--f2);font-weight:500;color:var(--label)}.pdl>i>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pdl>.on{color:var(--text)}.pdl .off{background-color:transparent}.pb>small{margin-top:auto;font-size:var(--f2);font-weight:400;color:var(--label)}.pb>small b{color:inherit}#frr-pl-sc>.seg{flex:none;margin-bottom:12px}' +
+    '.rnv{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}.rnp{font-size:var(--f2);color:var(--sub)}.rnv.off{display:flex;justify-content:space-between}.rnv.off button{padding:0;background:none;font-size:var(--f2);font-weight:400;color:var(--sub)}.rnb{min-width:0;min-height:48px;display:flex;align-items:center;gap:6px;padding:0;background:none;font-size:var(--f3);color:var(--sub);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}.rnb:disabled{color:var(--cable)}.rnb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rnb:last-child{justify-content:flex-end}.rnv+.hint{margin-top:0}' +
+    // Rig
+    '#frr-rq{margin-top:4px}#frr-rl{margin-top:4px}.rg{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 0;border-radius:0;border-bottom:1px solid var(--line);background:none;text-align:left}.rg>small{flex:none;min-width:16px;font-size:var(--f2);font-weight:400;color:var(--label)}.rg>span{flex:1;min-width:0;font-size:var(--f4);font-weight:500;color:var(--sub);overflow-wrap:anywhere}.rg.cur>span,.rg.tst>span{color:var(--text)}.rg>i{flex:none;display:flex;align-items:center;gap:4px;font-size:var(--f2);font-weight:400;color:var(--label)}.rg em{flex:none;font-size:var(--f1);font-weight:700;line-height:1.5;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
+    '.rgo{padding:4px 0 12px;border-bottom:1px solid var(--line)}.rgn{margin-top:20px;padding:16px;border-radius:20px;background:var(--surf)}.rgn h3{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0;font-size:var(--f5);line-height:1.2;font-weight:700;color:var(--text);overflow-wrap:anywhere}.rgn .tag{letter-spacing:0}.rgn .strip{margin-top:14px;overflow:hidden}.rgn .strip::before{right:0;left:0}.rgn .strip>u,.rgn .strip .off{background-color:var(--surf)}.rgs{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;font-size:var(--f3);color:var(--sub)}.rgs b{color:var(--text)}.rgn .wide{background:var(--up)}' +
+    // 기기
+    '.dvn{margin-top:12px;font-size:var(--f6);line-height:1.1;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}.dvs{margin-top:6px;font-size:var(--f3);color:var(--sub)}.dvs.bad{color:var(--bad)}#frr-t-dev{padding-bottom:24px}#frr-t-dev .row .rl>span{margin-left:auto;min-width:0;text-align:right;color:var(--sub);overflow-wrap:anywhere}.lnk{display:flex;align-items:center;min-height:48px;border-bottom:1px solid var(--line);color:var(--text);font-weight:600;text-decoration:none}.lnk .sg{margin-left:auto;color:var(--label)}.end{color:var(--bad)}' +
+    '#frr-rep{display:block;width:100%;max-width:100%;margin-top:8px;padding:9px 12px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;overflow-wrap:normal;resize:vertical;-webkit-appearance:none}.log{padding:0;list-style:none}.log li{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:var(--f2);color:var(--sub);overflow-wrap:anywhere}.log li span{flex:none;color:var(--label)}' +
+    '[data-jump]{margin-top:12px}[data-jump] button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:10px}[data-jump] button::after{content:"";flex:none;width:7px;height:7px;margin-top:-4px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg)}' +
+    '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;min-height:48px;padding:0 20px;border-radius:24px;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#e3d2a6;color:#1b170d;box-shadow:0 6px 20px rgba(0,0,0,.45)}' +
+    // narrow (320, or 390 with the page zoomed)
+    '@media (max-width:359px){#frr{--pad:10px;--pl:28px;--f7:84px}.cvk,.nd{display:none}.cvr{gap:10px}.cvm>b{font-size:var(--f3)}.cvio>.lg{display:none}.corner{flex-wrap:wrap}.srow{grid-template-columns:minmax(0,1fr) minmax(0,calc(180px*var(--z)));gap:8px}.seg button{gap:4px}.pb{padding:8px}.pdl{flex-direction:row;flex-wrap:wrap}.pdl>i>span{display:none}.kpg{gap:12px}.bar{gap:6px}.now [data-gs] button{min-width:44px}.strip{gap:3px}}' +
+    // held sideways: a rail of tabs, the bar, the panes, 방금 at the foot; 편집 as columns, 연주 in two halves
+    '@media (orientation:landscape) and (max-height:500px){#frr{display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;--f7:64px}.bar{grid-column:2;grid-row:1;min-height:44px}.nt{grid-column:2;grid-row:2}.mid{grid-column:2;grid-row:4;min-width:0}.dock{display:contents}#frr-dk{grid-column:2;grid-row:3;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 var(--pad);background:var(--surf);border:0}' +
+    '.last{grid-column:2;grid-row:5;margin:0;padding:5px var(--pad) calc(5px + env(safe-area-inset-bottom));border-top:1px solid var(--line);-webkit-line-clamp:1}.tabs,.dock.has>.tabs{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;border-right:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}.tabs button{flex:1}' +
+    '#frr-dk .dkh{flex:1;min-width:0;display:flex;align-items:baseline;gap:12px;margin:0;white-space:nowrap;overflow:hidden}#frr-dk .dkh small{overflow:hidden;text-overflow:ellipsis}#frr-dk .duo,#frr-dk .seg.tray{display:flex;margin:0}#frr-dk button{min-height:44px;font-size:var(--f3)}#frr-dk .dkp{display:none}#frr-dk .run{flex:1;min-width:0;display:flex;align-items:center;gap:12px}#frr-dk .run h3{margin:0;white-space:nowrap}#frr-dk .run .pg{flex:1;margin:0}#frr-dk .run .ln:not(.g),#frr-dk .run .hint{display:none}' +
+    '.sheet{max-height:calc(100% - 12px)}section.now{min-height:44px;padding:0}.nn{flex-wrap:nowrap}.nn>b{font-size:var(--f4);white-space:nowrap}.nd{flex-basis:auto;white-space:nowrap}.now [data-gs] button{min-height:44px}.now [data-gs]+.gp{left:50%}' +
+    '#frr-t-edit:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr)}#frr-t-edit>*{grid-column:1/-1;min-width:0}#frr-t-edit>#frr-grid,#frr-ch{display:contents}#frr-sc{grid-column:1;position:static;z-index:auto;display:grid;grid-template-columns:auto;grid-template-rows:80px repeat(var(--n),44px) 44px;align-content:start;min-width:84px;padding-right:6px}#frr-sc.none{grid-column:1/-1;display:block}' +
+    '#frr-sc .corner{display:contents}#frr-sc .corner>.lg{display:flex;grid-row:1;align-self:start;flex-direction:column;align-items:flex-start;gap:6px;padding-top:4px}#frr-sc .scp{grid-row:-2/-1;align-self:center}#frr-sc .corner [data-a=bank]{grid-row:1;align-self:end;justify-self:start}#frr-sc .corner [data-a=bank]+[data-a=bank]{margin-left:44px}#frr-sc .corner [data-a=bank]~.lg{display:none}' +
+    '#frr-sc .sh{flex-direction:row;justify-content:flex-start;gap:6px;min-height:44px;margin-right:-6px;padding-left:8px;border-radius:10px 0 0 10px}#frr-sc .sh span{max-width:7em}#frr-sc .sh em{right:auto;left:3px}#frr-sc .why{grid-row:1;grid-column:1}' +
+    '#frr-cv{grid-column:2;position:relative;display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin-right:calc(var(--pad)*-1);padding-right:var(--pad)}#frr-cv::-webkit-scrollbar{display:none}#frr-cv .r{flex:1 0 46px;max-width:64px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:80px repeat(var(--n),44px) 44px;min-height:0}' +
+    '#frr-cv .r.io{display:none}#frr-cv .r.b::before,#frr-cv .r.gap::before,#frr-cv .r.emp::before,#frr-cv .r.amp::before{content:"";top:17px;bottom:auto;right:0;left:0;width:auto;height:2px;background:var(--cable);position:absolute}#frr-cv .r .nm{align-self:end;padding:0 0 4px;font-size:var(--f1);text-align:center;white-space:nowrap}#frr-cv .r.amp{flex:0 0 52px}' +
+    '#frr-cv .cvr{flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;min-height:80px;padding:0}#frr-cv .cvm{flex:none;width:100%}#frr-cv .cvm>b{font-size:var(--f1);line-height:1.2;font-weight:600;text-align:center;overflow-wrap:anywhere}#frr-cv .cvk{display:none}#frr-cv .c{min-height:44px}#frr-cv .c.cur{box-shadow:1px 0 0 var(--surf)}#frr-cv .hd .sg{transform:rotate(90deg)}#frr-cv .hd.no .sg{transform:none}' +
+    '#frr-cv .r.gap .cve{min-height:80px;padding:34px 0 0;font-size:var(--f1);text-align:center;white-space:normal}#frr-cv .r.gap .cve::before{top:18px;left:50%;margin-left:-5px}#frr-cv .r.emp{flex:0 0 auto;max-width:none;min-width:96px;grid-template-rows:80px auto}#frr-cv .cvx{flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;min-height:80px}#frr-cv .cvx .cvm{text-align:center}#frr-cv .cvf{grid-column:1;display:grid;grid-template-columns:repeat(3,44px);justify-content:center;padding:0}' +
+    '#frr-cv .cvg{flex:0 0 46px;width:46px;min-height:80px;padding:30px 0 0;font-size:var(--f1);text-align:center;white-space:normal}#frr-cv .cvg::before{top:17px;bottom:auto;right:0;left:0;width:auto;height:2px}#frr-cv .cvp{flex:0 0 120px;margin:0 8px 0 0}#frr-cv .r.lift{margin:0;padding:0}.sel #frr-cv .r.pk{margin:0;padding:0}.agb{grid-column:1/-1}' +
+    '#frr[data-tab=play] .scr{overflow-y:auto}#frr-t-play:not([hidden]){display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto minmax(0,1fr);column-gap:16px}#frr-pl-nav{grid-column:1}#frr-pl-nav [data-a=tab]{display:none}#frr-pl-nav .rnp{line-height:32px}#frr-pl-sc,#frr-pl-tools:empty{display:contents}.plh{grid-column:1;grid-row:2;justify-content:flex-start;padding:0 0 10px}.plnow b{white-space:nowrap;font-size:var(--f7)}.plnow b span{display:inline;margin-left:4px;letter-spacing:0}.plm{margin-top:auto}.strip{margin-top:auto}.plm+.strip{margin-top:auto}.strip .pl{flex-basis:24px}' +
+    '.pad{grid-column:2;grid-row:1/span 2;padding:8px 0}.pb{min-height:0}#frr-pl-sc>.seg{grid-column:1;margin:0 0 8px}#frr-pl-sc>.hint,#frr-pl-sc>.mu{grid-column:1/-1;margin:0 0 6px}}' +
+    '@media (prefers-reduced-motion:reduce){.r.b{transition:none}.sp{animation:none}}';
+  // ---- [CSS] end
 
   function mount() {
     if (host) return;
@@ -7396,19 +7547,21 @@
     host.style.cssText = 'all:initial';
     root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
     root.innerHTML = '<style>' + CSS + '</style><button type="button" id="frr-open" data-a="open" hidden>리모컨</button>' +
-      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" data-tab="play" hidden><div class="mid"><div class="scr"><header class="top"><div class="rl1"><h1 id="frr-rn">Flex Rig 리모컨</h1><button type="button" id="frr-td" class="chip stop td" data-a="todo" hidden></button></div>' +
-      '<p class="stl"><span id="frr-chip" class="chip" hidden></span><span id="frr-cn" aria-hidden="true"></span><span id="frr-st" class="vh" role="status"></span></p>' +
+      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" data-tab="play" hidden><header class="bar"><h1 id="frr-rn">Flex Rig 리모컨</h1><span id="frr-cn" aria-hidden="true"></span><span id="frr-chip" class="chip" hidden></span>' +
+      '<button type="button" id="frr-td" class="chip stop td" data-a="todo" hidden></button>' + (ACT.sel ? '<button type="button" class="tx sl" data-a="sel" aria-pressed="false">' + sg('sel', 22) + '<span>고르기</span></button>' : '') +
+      '<div id="frr-bh" hidden></div><div class="acts"><button type="button" class="ib" data-a="reload" data-busy>' + sg('rd', 24) + '<span class="vh">다시 읽기</span></button>' +
+      '<button type="button" class="pri idle" data-a="save" data-can="save" aria-label="Rig 전체 저장" hidden>저장</button><button type="button" class="pri" data-a="copy" data-can="copy" hidden>복사본 만들기</button></div></header>' +
+      // the one live region, outside the bar (a sheet closes the bar off, not what is said)
+      '<span id="frr-st" class="vh" role="status"></span>' +
       (/^\/api\/v1\/?$/.test(location.pathname) ? '' : '<p class="nt">공식 편집기 위 · 가벼운 주소가 빠름: <a href="' + LIGHT + '">headrushflexprime.local/api/v1</a></p>') +
-      '<div id="frr-lk" hidden></div></header>' +
+      '<div class="mid"><div class="scr"><div id="frr-lk" hidden></div>' +
       '<div id="frr-t-play" class="tabp" role="tabpanel" aria-labelledby="frr-tab-play"><div id="frr-pl-nav"></div><div id="frr-pl-sc"></div><div id="frr-pl-tools"></div></div>' +
-      '<div id="frr-t-edit" class="tabp" role="tabpanel" aria-labelledby="frr-tab-edit" hidden><div id="frr-ev" class="ev" role="group" aria-label="편집 보기"></div><div id="frr-ebox"></div>' +
-      '<section id="frr-now" class="now" aria-label="지금 Scene" hidden></section><div id="frr-cv" class="cv"></div>' +
-      '<div id="frr-grid" class="grid"><div id="frr-sc" class="hrow" hidden></div><div id="frr-ch"></div></div><div id="frr-etools"></div></div>' +
+      '<div id="frr-t-edit" class="tabp" role="tabpanel" aria-labelledby="frr-tab-edit" hidden><div id="frr-ev" hidden></div><div id="frr-ebox"></div>' +
+      '<section id="frr-now" class="now" aria-label="지금 Scene" hidden></section>' +
+      '<div id="frr-grid" class="grid"><div id="frr-sc" class="hrow" hidden></div><div id="frr-ch"><div id="frr-cv" class="cv"></div></div></div><div id="frr-etools"></div></div>' +
       '<div id="frr-t-rig" class="tabp" role="tabpanel" aria-labelledby="frr-tab-rig" hidden></div><div id="frr-t-dev" class="tabp" role="tabpanel" aria-labelledby="frr-tab-dev" hidden></div></div>' +
       '<div id="frr-veil" class="veil" data-a="shut" hidden></div><section id="frr-sh" class="sheet" role="dialog" hidden><div class="grab"></div><div id="frr-pn"></div></section></div>' +
-      '<footer class="dock"><p id="frr-last" class="last"><b>방금</b> 보낸 것 없음</p><div class="acts"><button type="button" data-a="reload" data-busy>다시 읽기</button>' +
-      '<button type="button" data-a="put" data-can="edit">블록 넣기</button><button type="button" class="pri" data-a="save" data-can="save" aria-label="Rig 전체 저장" hidden>저장</button>' +
-      '<button type="button" class="pri" data-a="copy" data-can="copy" hidden>복사본 만들기</button></div>' +
+      '<footer class="dock"><p id="frr-last" class="last"><b>방금</b> 보낸 것 없음</p><div id="frr-dk" hidden></div>' +
       '<nav id="frr-tabs" class="tabs" role="tablist" aria-label="리모컨 탭">' + tabBar() + '</nav></footer></div>';
     el.open = root.querySelector('#frr-open');
     el.frr = root.querySelector('#frr');
@@ -7431,7 +7584,8 @@
     // v0.32.0 the chip 확인할 것 n of the title row ([T11] todoDraw)
     el.td = root.querySelector('#frr-td');
     el.save = root.querySelector('[data-a="save"]');
-    el.put = root.querySelector('[data-a="put"]');
+    el.dk = root.querySelector('#frr-dk');
+    el.bh = root.querySelector('#frr-bh');
     el.copy = root.querySelector('[data-a="copy"]');
     // v0.26.0 the tabs and their panes ([T4])
     el.tabs = root.querySelector('#frr-tabs');
@@ -7449,6 +7603,7 @@
     el.etools = root.querySelector('#frr-etools');
     // results said on the status line (by any write or read) go to the result line and the log
     if (typeof MutationObserver === 'function') new MutationObserver(heard).observe(el.st, { childList: true, characterData: true, subtree: true });
+    root.addEventListener('click', lockTap, true);
     root.addEventListener('click', function (ev) {
       var t = ev.target.closest ? ev.target.closest('[data-slot],[data-scene],[data-add],[data-a]') : null,
         a = t && (t.hasAttribute('data-slot') ? 'slot' : t.hasAttribute('data-scene') ? 'scene' : t.hasAttribute('data-add') ? 'add' : t.getAttribute('data-a'));
@@ -7466,7 +7621,7 @@
     // enabled, visible controls of the sheet, then of the bottom bar; no other key is handled (the knob's slider keeps
     // its keys). The same on the page when the focus left the panel (a redraw of the sheet took the focused button)
     function keys(ev) {
-      var l = [], b = [el.sh, root.querySelector('.dock')], i, j, q, a;
+      var l = [], b = [el.sh, root.querySelector('.acts'), root.querySelector('.dock')], i, j, q, a;
       if (!S.sheet || !S.shown || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
       // v0.27.1 final review: an Escape that ends a composition (Korean on a hardware keyboard) belongs to the field
       if (ev.isComposing || ev.keyCode === 229) return;
@@ -7516,6 +7671,7 @@
   function hide() {
     // what still waits to go out is not sent once the remote is closed; a batch or a move stops before its next key
     drop();
+    modeEnd('close');
     S.off++;
     S.shown = false;
     el.frr.hidden = true;

@@ -1194,16 +1194,63 @@ def check_models(D, text, errors):
             errors.append("remote_models %s: %d rows, %d expected" % (k, len(names), want))
 
 
-def remote_text(D):
-    """web/flexrig.user.js (22 doc 3.2) with this build's version in its userscript header and code, and the
-    Korean key meanings and the model table; Userscripts installs and updates it from GitHub Pages as it is."""
+# the kinds of the remote (plan v0.33.0 part 1, 4.1): id, name, and per part (sub-head) the groups of the community
+# catalog it takes; the order is the order shown (signal order)
+KINDS = [
+    ("wah", "와우·필터", [("", ["Filter"])]),
+    ("pitch", "피치", [("", ["Pitch"])]),
+    ("comp", "컴프·게이트", [("", ["Compressor", "Utility"])]),
+    ("drive", "드라이브", [("오버드라이브", ["Overdrive"]), ("디스토션·퍼즈", ["Distortion"])]),
+    ("eq", "EQ", [("", ["Eq"])]),
+    ("amp", "앰프", [("", ["Amp", "Clone"])]),
+    ("cab", "캐비닛", [("", ["Cab"])]),
+    ("mod", "모듈레이션", [("코러스", ["Chorus"]), ("페이저·플랜저", ["Phaser"]), ("트레몰로·로터리", ["Vib"])]),
+    ("vol", "볼륨·루프", [("", ["Dynamics", "FX-Loop"])]),
+    ("delay", "딜레이", [("", ["Delay"])]),
+    ("reverb", "리버브", [("", ["Reverb"])]),
+    ("voc", "보컬·신스", [("보컬", ["Vocal"]), ("신스·리듬", ["Synth", "Rhythmic"])]),
+]
+# the group Other of the catalog, block by block: (kind, part)
+KIND_OF = {"Kaften Gate": ("comp", ""), "12 String": ("pitch", ""), "Auto-Tune": ("voc", "보컬"), "DB-33": ("voc", "신스·리듬"),
+           "Electric": ("voc", "신스·리듬"), "Hybrid": ("voc", "신스·리듬")}
+KIND_ORDER = {"amp": ["Amp", "ReValver Amp", "Amp Clone", "SuperClone", "Pedal Clone"], "cab": ["Cab", "ReValver Cab", "IR", "IR (1024)"]}
+
+
+def remote_kinds(errors):
+    """The one line `var KD` of the remote: k the kinds in the order shown ("id|name"), b the block names of each
+    ("name|name", with sub-heads "part:name|name;part:..."). Every block of the catalog stands in it exactly once."""
+    blocks = [(b["block"], b["group"]) for b in jload("data", "block_params_community.json")["blocks"]]
+    out, seen = {}, []
+    for k, _, parts in KINDS:
+        txt = []
+        for part, groups in parts:
+            l = [n for n, g in blocks if (KIND_OF[n] == (k, part) if n in KIND_OF else g in groups)]
+            fix = KIND_ORDER.get(k)
+            l.sort(key=lambda n: (fix.index(n), "") if fix and n in fix else (99, n.lower()))
+            seen += l
+            txt.append((part + ":" if part else "") + "|".join(l))
+        out[k] = ";".join(txt)
+    if sorted(seen) != sorted(n for n, _ in blocks):
+        errors.append("remote kinds: %d of %d blocks of the catalog have a kind (%s)" % (len(seen), len(blocks), ", ".join(sorted(set(n for n, _ in blocks) ^ set(seen)))))
+    if any(c in n for n in seen for c in "|;:"):
+        errors.append("remote kinds: a block name with a separator of var KD")
+    return json.dumps({"k": ["%s|%s" % (k, n) for k, n, _ in KINDS], "b": out}, ensure_ascii=False, separators=(",", ":"))
+
+
+def remote_text(D, errors):
+    """web/flexrig.user.js (22 doc 3.2) with this build's version in its userscript header and code, the Korean key
+    meanings (var GL), the kinds of the blocks (var KD) and the model table (var MD); Userscripts installs and updates it from GitHub Pages as it is."""
     t = readf(rel("web", "flexrig.user.js"))
     t = re.sub(r"^// @version .*$", "// @version     %s" % VERSION, t, count=1, flags=re.M)
     t = re.sub(r"var RV = '[^']*';", "var RV = '%s';" % VERSION, t, count=1)
     gl = json.dumps(remote_gloss(D), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     t = re.sub(r"var GL = \{[^\n]*\};", lambda m: "var GL = %s;" % gl, t, count=1)
     md = json.dumps(remote_models(D), ensure_ascii=False, separators=(",", ":"))
-    return re.sub(r"var MD = \{[^\n]*\};", lambda m: "var MD = %s;" % md, t, count=1)
+    t = re.sub(r"var MD = \{[^\n]*\};", lambda m: "var MD = %s;" % md, t, count=1)
+    kd = remote_kinds(errors)
+    if len(re.findall(r"^  var KD = \{[^\n]*\};$", t, flags=re.M)) != 1:
+        errors.append("web/flexrig.user.js: the line `var KD` is not there once")
+    return re.sub(r"^  var KD = \{[^\n]*\};$", lambda m: "  var KD = %s;" % kd, t, count=1, flags=re.M)
 
 
 def remote_meta(text):
@@ -1734,7 +1781,7 @@ def main():
     for f in sorted(glob.glob(rel("*.md")) + glob.glob(rel("rigs", "*.md"))):
         r = os.path.relpath(f, ROOT).replace(os.sep, "/")
         md_texts[r] = outputs.get(r, readf(f))
-    outputs["web/flexrig.user.js"] = remote_text(D)
+    outputs["web/flexrig.user.js"] = remote_text(D, errors)
     check_models(D, outputs["web/flexrig.user.js"], errors)
     outputs["web/flexrig.meta.js"] = remote_meta(outputs["web/flexrig.user.js"])
     html = build_web(D, md_texts, errors)
