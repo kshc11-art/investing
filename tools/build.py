@@ -39,8 +39,8 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.33.0"
-DATE = "2026-12-31"
+VERSION = "0.34.0"
+DATE = "2027-01-01"
 # v0.32.0: the manual opens without the network (sw.js). To turn it off: OFFLINE = False, build, one commit; sw.js is then
 # written in its off form (it deletes its copies and unregisters) and the page does the same. sw.js is never deleted from the
 # repository, also when a release is taken back: a missing sw.js leaves the old worker and its copy on the phones.
@@ -69,6 +69,9 @@ spec_v = importlib.util.spec_from_file_location("validate_rigdesign", rel("tools
 V = importlib.util.module_from_spec(spec_v)
 spec_v.loader.exec_module(V)
 norm = V.norm
+spec_d = importlib.util.spec_from_file_location("remote_demo", rel("tools", "remote_demo.py"))
+DEMO = importlib.util.module_from_spec(spec_d)
+spec_d.loader.exec_module(DEMO)
 
 
 # ---------------------------------------------------------------- data ----
@@ -1131,20 +1134,138 @@ def remote_gloss(D):
     return out
 
 
-def remote_text(D):
-    """web/flexrig.user.js (22 doc 3.2) with this build's version in its userscript header and code, and the
-    Korean key meanings; Userscripts installs and updates it from GitHub Pages as it is."""
+# The model chooser of the phone remote: list, section of data/flexprime_models.json, block and key whose option list is the
+# unit's own (names and order); names the unit was read with in another spelling than the official list
+MD_LISTS = (("amp", "HEADRUSH AMP MODELS", "Amp", "Type"), ("ramp", "REVALVER AMP MODELS", "ReValver Amp", "Type"),
+            ("cab", "HEADRUSH CAB MODELS", "Cab", "CabType"), ("rcab", "REVALVER CABS", "ReValver Cab", "CabType"),
+            ("mic", "HEADRUSH CAB MICS", "Cab", "MicType"), ("rmic", "REVALVER CAB MICS", "ReValver Cab", "MicType"))
+MD_ALT = {"05 Tangerine 30 Channel 1": "05 Tangerine 30 Ch1", "05 Tangerine 30 Channel 2": "05 Tangerine 30 Ch2", "4047 SC": "4047 SV", "Rezio": "Rezlo"}
+MD_MAKER = {"mesaboogie": "Mesa/Boogie", "engl": "Engl", "revalver": "ReValver"}
+
+
+def md_key(s):
+    return re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+def model_lists(D):
+    """List -> (rows of its section with an original, the unit's names in the unit's order)."""
+    out = {}
+    for k, sec, block, key in MD_LISTS:
+        opts = [p["options"] for p in D["cat"][norm(block)]["params"] if p["key"] == key][0]
+        out[k] = ([m for m in D["models"] if m["section"].startswith(sec) and m.get("inspiredBy")], opts)
+    return out
+
+
+def remote_models(D):
+    """List -> rows [name on the unit, maker, original], in the unit's order (var MD of the remote, plan v0.33.0 4.3):
+    the original without the marks and line breaks, a maker in one spelling; what the unit's list does not name last."""
+    out = {}
+    for k, (models, opts) in model_lists(D).items():
+        rows = {}
+        for m in models:
+            text = re.sub(r"\s+", " ", re.sub(r"[®™]", lambda _: " ", m["inspiredBy"])).strip().replace(" )", ")").replace("- M)", "-M)")
+            text = re.sub(r"Omnidire\w*\)?$", "Omnidirectional)", re.sub(r"Omnidire\w*,", "Omnidirectional,", text))
+            raw = re.sub(r"^\d{4} ", "", re.split(r"[®™]", m["inspiredBy"])[0].strip())
+            maker = MD_MAKER.get(md_key(raw), raw)
+            for name in (m["name"], MD_ALT.get(m["name"])):
+                if name:
+                    rows[name] = [name, maker, text.replace(raw, maker, 1)]
+        by, keys = {n.lower(): n for n in rows}, [md_key(n) for n in rows]
+        loose = {md_key(n): n for n in rows if keys.count(md_key(n)) == 1}  # 93 MS-30 and 93 MS30, never 6505 and 6505+
+        done = []
+        for o in opts:
+            n = by.get(o.lower()) or loose.get(md_key(o))
+            if n and n not in done:
+                done.append(n)
+                rows[n][0] = o
+        out[k] = [rows[n] for n in done] + [rows[n] for n in rows if n not in done]
+    return out
+
+
+def check_models(D, text, errors):
+    """The table has a row for every name of the unit's lists, no name twice and none lost; the remote has its line."""
+    M = remote_models(D)
+    if len(re.findall(r"^  var MD = \{.*\};$", text, re.M)) != 1:
+        errors.append("web/flexrig.user.js: one line 'var MD = {…};' required (remote_models)")
+    for k, (models, opts) in model_lists(D).items():
+        names = [r[0] for r in M[k]]
+        for o in opts:
+            if names.count(o) != 1:
+                errors.append("remote_models %s: %d rows for %r of the unit's list" % (k, names.count(o), o))
+        want = len(models) + sum(1 for m in models if m["name"] in MD_ALT)
+        if len(names) != want or len(set(names)) != want:
+            errors.append("remote_models %s: %d rows, %d expected" % (k, len(names), want))
+
+
+# the kinds of the remote (plan v0.33.0 part 1, 4.1): id, name, and per part (sub-head) the groups of the community
+# catalog it takes; the order is the order shown (signal order)
+KINDS = [
+    ("wah", "와우·필터", [("", ["Filter"])]),
+    ("pitch", "피치", [("", ["Pitch"])]),
+    ("comp", "컴프·게이트", [("", ["Compressor", "Utility"])]),
+    ("drive", "드라이브", [("오버드라이브", ["Overdrive"]), ("디스토션·퍼즈", ["Distortion"])]),
+    ("eq", "EQ", [("", ["Eq"])]),
+    ("amp", "앰프", [("", ["Amp", "Clone"])]),
+    ("cab", "캐비닛", [("", ["Cab"])]),
+    ("mod", "모듈레이션", [("코러스", ["Chorus"]), ("페이저·플랜저", ["Phaser"]), ("트레몰로·로터리", ["Vib"])]),
+    ("vol", "볼륨·루프", [("", ["Dynamics", "FX-Loop"])]),
+    ("delay", "딜레이", [("", ["Delay"])]),
+    ("reverb", "리버브", [("", ["Reverb"])]),
+    ("voc", "보컬·신스", [("보컬", ["Vocal"]), ("신스·리듬", ["Synth", "Rhythmic"])]),
+]
+# the group Other of the catalog, block by block: (kind, part)
+KIND_OF = {"Kaften Gate": ("comp", ""), "12 String": ("pitch", ""), "Auto-Tune": ("voc", "보컬"), "DB-33": ("voc", "신스·리듬"),
+           "Electric": ("voc", "신스·리듬"), "Hybrid": ("voc", "신스·리듬")}
+KIND_ORDER = {"amp": ["Amp", "ReValver Amp", "Amp Clone", "SuperClone", "Pedal Clone"], "cab": ["Cab", "ReValver Cab", "IR", "IR (1024)"]}
+
+
+def remote_kinds(errors):
+    """The one line `var KD` of the remote: k the kinds in the order shown ("id|name"), b the block names of each
+    ("name|name", with sub-heads "part:name|name;part:..."). Every block of the catalog stands in it exactly once."""
+    blocks = [(b["block"], b["group"]) for b in jload("data", "block_params_community.json")["blocks"]]
+    out, seen = {}, []
+    for k, _, parts in KINDS:
+        txt = []
+        for part, groups in parts:
+            l = [n for n, g in blocks if (KIND_OF[n] == (k, part) if n in KIND_OF else g in groups)]
+            fix = KIND_ORDER.get(k)
+            l.sort(key=lambda n: (fix.index(n), "") if fix and n in fix else (99, n.lower()))
+            seen += l
+            txt.append((part + ":" if part else "") + "|".join(l))
+        out[k] = ";".join(txt)
+    if sorted(seen) != sorted(n for n, _ in blocks):
+        errors.append("remote kinds: %d of %d blocks of the catalog have a kind (%s)" % (len(seen), len(blocks), ", ".join(sorted(set(n for n, _ in blocks) ^ set(seen)))))
+    if any(c in n for n in seen for c in "|;:"):
+        errors.append("remote kinds: a block name with a separator of var KD")
+    return json.dumps({"k": ["%s|%s" % (k, n) for k, n, _ in KINDS], "b": out}, ensure_ascii=False, separators=(",", ":"))
+
+
+def remote_text(D, errors):
+    """web/flexrig.user.js (22 doc 3.2) with this build's version in its userscript header and code, the Korean key
+    meanings (var GL), the kinds of the blocks (var KD) and the model table (var MD); Userscripts installs and updates it from GitHub Pages as it is."""
     t = readf(rel("web", "flexrig.user.js"))
     t = re.sub(r"^// @version .*$", "// @version     %s" % VERSION, t, count=1, flags=re.M)
     t = re.sub(r"var RV = '[^']*';", "var RV = '%s';" % VERSION, t, count=1)
     gl = json.dumps(remote_gloss(D), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-    return re.sub(r"var GL = \{[^\n]*\};", lambda m: "var GL = %s;" % gl, t, count=1)
+    t = re.sub(r"var GL = \{[^\n]*\};", lambda m: "var GL = %s;" % gl, t, count=1)
+    md = json.dumps(remote_models(D), ensure_ascii=False, separators=(",", ":"))
+    t = re.sub(r"var MD = \{[^\n]*\};", lambda m: "var MD = %s;" % md, t, count=1)
+    kd = remote_kinds(errors)
+    if len(re.findall(r"^  var KD = \{[^\n]*\};$", t, flags=re.M)) != 1:
+        errors.append("web/flexrig.user.js: the line `var KD` is not there once")
+    return re.sub(r"^  var KD = \{[^\n]*\};$", lambda m: "  var KD = %s;" % kd, t, count=1, flags=re.M)
 
 
 def remote_meta(text):
     """web/flexrig.meta.js: the userscript header alone, which Userscripts reads at @updateURL to see a newer
     @version (S169: the update URL ends in .meta.js)."""
     return text.split("// ==/UserScript==")[0] + "// ==/UserScript==\n"
+
+
+def remote_demo_page(D, errors):
+    """web/remote-demo.html (리모컨 미리보기): the phone remote of this version against a pretend unit in the page"""
+    d = {"blocks": jload("data", "block_params_community.json")["blocks"], "rigs": D["rigs"]}
+    return DEMO.page(readf(rel("tools", "remote_demo.html")), d, VERSION, errors)
 
 
 def bookmarklet(js):
@@ -1669,8 +1790,10 @@ def main():
     for f in sorted(glob.glob(rel("*.md")) + glob.glob(rel("rigs", "*.md"))):
         r = os.path.relpath(f, ROOT).replace(os.sep, "/")
         md_texts[r] = outputs.get(r, readf(f))
-    outputs["web/flexrig.user.js"] = remote_text(D)
+    outputs["web/flexrig.user.js"] = remote_text(D, errors)
+    check_models(D, outputs["web/flexrig.user.js"], errors)
     outputs["web/flexrig.meta.js"] = remote_meta(outputs["web/flexrig.user.js"])
+    outputs["web/remote-demo.html"] = remote_demo_page(D, errors)
     html = build_web(D, md_texts, errors)
     if html is not None:
         outputs["web/index.html"] = html

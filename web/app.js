@@ -702,6 +702,10 @@
       (ios ? '<p class="small mut">X 단추가 있는 창에서는 리모컨이 안 뜸 · <span class="nowrap">오른쪽 아래 나침반 단추로</span> Safari에서 열기</p>' : '') +
       '<details class="remhelp"><summary>연결 안 됨</summary>' + remHelp() + '<div class="row">' + remCopyBtn() + '<a class="btn" href="#remote--setup">설정 방법</a></div>' + remAddr() + '</details></div>';
   }
+  // v0.34.0 리모컨 미리보기 (web/remote-demo.html, tools/build.py): the remote on a page beside this one, against a pretend unit
+  function remDemo() {
+    return '<div class="remdemo"><h3><a class="btn" href="remote-demo.html">리모컨 미리보기</a>' + mark('가상') + '</h3><p class="small mut">기기 없이 눌러 보기 · 보내는 것 없음</p></div>';
+  }
   function remCopy(box) {
     var f = box && $('.remaddr', box), m = box && $('.remmsg', box);
     if (!f) return;
@@ -5948,7 +5952,7 @@
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
     ['기기 확인', '#diag--checks', '기기 확인 실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
-    ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 화면 안 열림 기기 Rig 편집 Wi-Fi 주소', '404 Userscripts'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
+    ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 화면 안 열림 기기 Rig 편집 Wi-Fi 주소', '404 Userscripts'], ['리모컨 미리보기', 'remote-demo.html', '미리보기 눌러 보기', '미리보기'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
     ['6번 현 저역', '#diag--string6', '6번 현 저역 붕붕 진단']];
   // v0.30.0 (master plan P5): how this project was made (sources, screen and file design, checks, history), not how to use the unit
   var SDEV = /^(?:00|01|21|22|25|26)_|^(?:README|PRODUCT)\.md$/;
@@ -6058,7 +6062,7 @@
       // v0.32.0: the manual without the network ('web', set in sNeed: only where sw.js serves this page)
       ofl: ['오프라인', '인터넷 없이'],
       // v0.30.0 final review: words of the remote's own screen open its guide (매일 쓰기 explains them)
-      scr: ['시험 기능', '확인 전 기능', 'scene 배정', '씬 배정', '다시 부르기', '지금 scene에서만', '지금 씬에서만'] },
+      scr: ['시험 기능', '확인 전 기능', '끌어 놓기', '끌어놓기', '손잡이', '드래그', '여러 개 고르기', '모델 고르기', '종류로 고르기', 'scene 배정', '씬 배정', '다시 부르기', '지금 scene에서만', '지금 씬에서만'] },
     // v0.30.0: a kind written '=k' is the whole query, filler words aside: '업데이트' alone, not '펌웨어 업데이트'
     // (or the line as typed: '연결 안 됨' is the name of a screen, its filler words with it)
     one: { ini: ['처음 설정', '처음설정', '초기 설정'], noc: ['연결 안 됨', '연결 안됨', '연결이 안 됨', '연결이 안 돼요'], upd: ['새 버전', '새버전', '버전 업데이트', '업데이트', 'update'], reh: ['합주'],
@@ -6074,7 +6078,7 @@
       [[['ab', 'cop', '!cpy'], ['scn', 'cop', '!cpy']], ['리모컨 · Scene 켬·끔 복사', 'TST 복사본의 Scene 창 · 다른 Scene 하나나 모든 Scene에', '#remote--swap']],
       // final review: 'THR Remote 설치' is the amp's app ('thr' is a hardware word)
       [[['rem', 'ins', '!hw'], ['usr', 'ins'], ['=ini']], ['리모컨 · 처음 설정', 'Userscripts 설치 · 허용 · 설치 링크', '#remote--setup']],
-      [[['blk', 'dup', '!cpy']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 시험 기능 스위치를 켠 뒤', '#remote--dup']],
+      [[['blk', 'dup', '!cpy']], ['리모컨 · 같은 블록 하나 더', 'TST 복사본의 블록 화면 · 처음 한 번은 물음', '#remote--dup']],
       [[['=gde']], ['리모컨 안내', '처음 설정 · 매일 쓰기 · 연결 안 됨 · 새 버전 받기 · 안전', '#remote']],
       [[['=ent']], ['입력표', '블록 · Scene · 값', '#send']],
       [[['=les']], ['배우기', '레슨 · 빠른 설정', '#learn']],
@@ -8526,27 +8530,37 @@
           '이 주소를 Safari <b>즐겨찾기</b>에 두면 다음부터 한 번에',
           // v0.26.0 (H-45): Userscripts runs only in the Safari app, so the icon opens Safari (web app off) or a shortcut does
           '홈 화면 아이콘: 기기 주소를 연 채 공유 → <b>홈 화면에 추가</b> → <b>웹 앱으로 열기</b> 끄기 (항목이 없는 iOS는 그대로 추가) · 또는 단축어 앱의 <b>URL 열기</b>']) +
-        remCard('아래 탭: 연주 · 편집 · Rig · 기기', 'ul', ['<b>연주</b>: 지금 Scene과 큰 Scene 단추 · <b>Rig 목록</b> (Rig 불러오기를 켜면 앞/뒤 Rig, 길게 누름) · 폰을 <b>가로</b>로 들면 왼쪽 Rig, 오른쪽 Scene',
-          '<b>편집</b>: 체인 · Scene 표 · 블록 넣기 · 저장', '<b>Rig</b>: 목록 · 찾기 · Rig 불러오기 · 복사본 · <b>새 이름으로 저장</b>',
-          '<b>기기</b>: 연결 · 버전 · <b>API 확인</b> (읽기만, 보고서 복사) · <b>기록</b> 5줄 · 리모컨 매뉴얼 · 리모컨 닫기']) +
-        // v0.27.0: 편집 opens on the chain view; the header's 메뉴 is gone (its items live in the tabs)
-        remCard('편집 탭: 체인', 'ul', ['신호 순서대로 위에서 아래로 (IN → OUT) · 줄 가운데는 Scene 배정(켬·끔), 오른쪽은 지금 <b>켜짐/꺼짐</b>', '줄 누름 → 블록 화면',
+        remCard('아래 탭: 연주 · 편집 · Rig · 기기', 'ul', ['<b>연주</b>: 지금 Scene과 큰 Scene 단추 · <b>Rig 목록</b> (Rig 불러오기를 켜면 앞/뒤 Rig, 길게 누름) · 폰을 <b>가로</b>로 들면 왼쪽 Rig와 지금 Scene, 오른쪽 Scene 단추',
+          '<b>편집</b>: 블록 줄과 Scene 칸 · 고르기 · 끌어 놓기 · 블록 넣기 · 저장', '<b>Rig</b>: 목록 · 찾기 · Rig 불러오기 · 복사본 · <b>새 이름으로 저장</b>',
+          '<b>기기</b>: 연결 · 버전 · <b>API 확인</b> (읽기만, 보고서 복사) · <b>기기 따라가기</b> · <b>기록</b> 5줄 · 리모컨 매뉴얼 · 리모컨 닫기']) +
+        // v0.34.0: 편집 is one view (the blocks down, their Scene cells beside them); 저장 stands in the bar at the top
+        remCard('편집 탭: 체인', 'ul', ['맨 위 줄에 Rig 이름 · <b>고르기</b> · <b>다시 읽기</b> · <b>저장</b> (곡 Rig면 <b>복사본 만들기</b>)',
+          '신호 순서대로 위에서 아래로 (IN → OUT) · 그림과 색은 블록 종류 · 채운 그림과 테두리만인 그림은 지금 <b>켜짐/꺼짐</b>', '줄 누름 → 블록 화면',
           '빈 칸은 <b>+12</b>처럼 보임 · 누르면 블록 넣기', '멈춘 옮기기나 끝나지 않은 작업이 있으면 맨 위에 <b>확인할 것</b>']) +
-        remCard('편집 탭: Scene 표', 'ul', ['편집 탭 맨 위 <b>체인 | Scene 표</b>로 보기 바꾸기', '줄은 블록, 칸은 Scene · 지금 Scene 위에 <b>지금</b>', '칸 누름 → 그 Scene의 <b>켬·끔</b> (그대로 → 켬) · 앰프 줄은 <b>앰프 A/B</b>',
-          '표 왼쪽 위 <b>누르는 범위</b>를 <b>모든 Scene</b>으로 하면 한 번 눌러 모든 Scene을 같게 · 표를 떠나면 이 Scene만']) +
-        remCard('블록 화면', 'ul', ['위에 <b>모델</b> · 값은 한 쪽에 <b>노브</b> 6개 (옆으로 밀거나 ‹ ›) · PreGain 같은 블록 공통 값은 끝 쪽',
-          '노브: −/+ 한 단계 · 가운데를 0.15초 누른 채 위아래로 끌기 · 가운데를 누르기만 하면 숫자 입력', '블록 값은 모든 Scene에 같이 바뀜', '<b>Scene 배정</b>: Scene마다 켬·끔·그대로 · <b>지금 Scene에서만 켬</b> (예: 솔로에만 딜레이) · 모든 Scene 한 번에', '지금 Scene을 고치면 <b>다시 부르기</b>를 눌러야 들림', '켜짐, 앞·뒤 블록, 빼기']) +
+        remCard('편집 탭: Scene 칸', 'ul', ['블록 줄 오른쪽이 Scene마다 한 칸 · ● 켬 ○ 끔 – 그대로 · 지금 Scene은 세로 띠', '칸 누름 → 그 Scene의 <b>켬·끔</b> (그대로 → 켬) · 앰프 줄은 <b>앰프 A/B</b>',
+          '왼쪽 위 <b>모든 Scene</b>에 표시하면 한 번 눌러 모든 Scene을 같게 · 탭을 떠나면 이 Scene만', '배정과 다름: 지금 켜짐이 Scene 배정과 다른 블록 수']) +
+        remCard('고르기: 여러 블록 · 여러 Scene', 'ul', ['위 줄 <b>고르기</b> → 블록 오른쪽 동그라미와 Scene 이름을 눌러 고름 (지금 Scene은 처음부터 고른 상태) · 블록 전체는 <b>모두</b>',
+          '<b>켬 · 끔 · 그대로</b>: 고른 블록을 고른 Scene에서 한 번에 · 두 상태 Scene은 건너뜀', '<b>고른 Scene에서만 켬</b>: 고른 Scene은 켬, 나머지 Scene은 끔',
+          '<b>빼기</b>: 한 번 묻고 뒤 칸부터 하나씩', '보내는 동안 위 줄에 멈춤 · 나가기는 <b>끝</b>']) +
+        remCard('끌어 놓기: 블록 순서', 'ul', ['블록 줄 오른쪽 손잡이를 끌어 놓기 → 새 순서가 보이고 1.5초 뒤 옮김 · 그 안에 하나 더 끌면 한 순서로 · 그만두려면 <b>취소</b>',
+          '옮긴 뒤 8초 동안 <b>되돌리기</b>', '손잡이를 짧게 누르면 <b>위로</b>와 <b>아래로</b> · 이렇게 바꾼 순서와 8초 넘게 걸리는 순서는 <b>옮기기</b>를 눌러 시작',
+          '처음 한 번은 물음 (페이지마다) · 옮기는 동안 소리가 바뀜 · 한 번에 자리 바뀌는 블록 6개, 약 90초까지', '안 옮기는 것: 같은 종류가 둘 (기기 목록에 둘째 이름이 없을 때) · 파일을 쓰는 블록 (IR · 클론) · 갈라지는 경로',
+          '중간에 멈추면 확인할 것에서 이어서 (새 순서까지) 또는 처음대로']) +
+        remCard('종류로 고르기: 블록 · 모델', 'ul', ['블록 넣기: 종류 12개 가운데 하나 → 그 종류만 · <b>전체</b>로 되돌아감 · 찾기는 모든 종류에서', '체인에 있는 블록은 이름 옆에 칸 번호',
+          '앰프 · 캐비닛 · 마이크: 블록 화면의 <b>모델</b> 누름 → 제조사별 목록, 이름 아래 원본 장비 · 원본 이름으로도 찾음 (예: JCM800)']) +
+        remCard('블록 화면', 'ul', ['위에 <b>모델</b> · 값은 한 쪽에 6개 (옆으로 밀거나 ‹ ›) · PreGain 같은 블록 공통 값은 끝 쪽',
+          '값: −/+ 한 단계 · 가운데를 0.15초 누른 채 위아래로 끌기 · 가운데를 누르기만 하면 숫자 입력', '블록 값은 모든 Scene에 같이 바뀜', '<b>Scene 배정</b>: Scene마다 켬·끔·그대로 · <b>지금 Scene에서만 켬</b> (예: 솔로에만 딜레이) · 모든 Scene 한 번에', '지금 Scene을 고치면 <b>다시 부르기</b>를 눌러야 들림', '켜짐, 앞·뒤 블록, 자리 (↑ 앞 칸 / ↓ 뒤 칸), 빼기']) +
         remCard('Scene 창', 'ul', ['Scene 이름 누름 → Scene 창 (보기만) · <b>기기에서 A3 부르기</b>를 눌러야 기기가 바뀜', 'Scene 음량 · <b>앰프 A/B</b> · 블록마다 <b>켬·끔·그대로</b>와 불러올 프리셋 (자주 쓰는 것부터)',
           'Scene 켬·끔 <b>복사</b> (다른 Scene 하나나 모든 Scene에 한 번에)와 <b>자리 바꾸기</b> (이름·색은 그대로): <a href="#remote--swap">순서 보기</a>']) +
         remCard('Scene 음량', 'ul', ['<b>−1 / +1</b> (편집 탭 위, Scene 창): 그 Scene에서만 켬인 앰프 뒤 블록의 dB 값 (예: YOU A3 = 8번 Graphic EQ Gain)', '그런 블록이 없으면 까닭과 넣는 법이 나옴',
           '숫자는 블록 값 · 들리는 크기는 합주에서 확인', 'Scene마다 다른 값은 같은 블록을 빈 칸에 <b>하나 더</b>: <a href="#remote--dup">순서 보기</a>']) +
         remCard('복사본과 저장', 'ol', ['곡 Rig는 읽기만 → <b>복사본 만들기</b> → 이름 입력 (<b>TST-곡이름</b>이 채워져 있음, TST- 뒤 영문·숫자 20자까지) → 복사본이 열림',
-          '바꾸기 → 부르기로 듣기 → <b>저장</b> (이 블록·이 Scene만이 아니라 복사본의 <b>Rig 전체</b>를 덮어씀)',
+          '바꾸기 → 부르기로 듣기 → 위 줄 <b>저장</b> (이 블록·이 Scene만이 아니라 복사본의 <b>Rig 전체</b>를 덮어씀)',
           '이전 것도 남기려면 <b>새 이름으로 저장</b> (TST-이름-2가 채워져 있음, 이름은 바꿀 수 있음) → 새 복사본이 열림 · 이전 복사본에는 쓰지 않음 (그대로 남는지는 기기 확인 전)',
           '다 맞춘 복사본을 곡 Rig로 쓰려면 기기에서 이름 바꾸기']) +
-        remCard('시험 기능', 'ul', ['편집 탭 아래 스위치 (처음은 꺼짐 · 이 페이지 동안만 · 기기에서 확인 전)', '<b>블록 옮기기</b>: 블록 화면의 ↑ 앞 칸 / ↓ 뒤 칸 · 값·Scene 배정을 읽어 두었다가 다시 넣고 맞는지 확인',
-          '<b>사이에 넣기</b>: 블록 넣기 → 두 블록 사이 <b>+ 여기에 넣기</b> · 블록 3개까지 한 칸씩 밀고, 확인이 다 맞을 때만 새 블록', '<b>같은 블록 하나 더</b>: <a href="#remote--dup">순서 보기</a>',
-          '중간에 멈추면 편집 탭 위 <b>확인할 것</b>의 다시 넣기', '<b>Rig 불러오기</b> 스위치는 Rig 탭 (기기에서 확인 전 · 한 번 켜면 이 폰에 남음)']) +
+        remCard('시험 기능', 'ul', ['기기에서 확인 전인 세 가지 · 처음 누를 때 한 번 물음, 그 뒤 이 페이지 동안 열림', '<b>블록 옮기기</b>: 끌어 놓기 또는 블록 화면의 ↑ 앞 칸 / ↓ 뒤 칸 · 값·Scene 배정을 읽어 두었다가 다시 넣고 맞는지 확인',
+          '<b>사이에 넣기</b>: 블록 넣기 아래 줄 → 두 블록 사이 <b>+ 여기에 넣기</b> · 블록 3개까지 한 칸씩 밀고, 확인이 다 맞을 때만 새 블록', '<b>같은 블록 하나 더</b>: <a href="#remote--dup">순서 보기</a>',
+          '중간에 멈추면 편집 탭 위 <b>확인할 것</b>의 다시 넣기', '편집 탭 맨 아래 스위치: 켜면 묻지 않음 · 이 페이지 동안만', '<b>Rig 불러오기</b> 스위치는 Rig 탭 (기기에서 확인 전 · 한 번 켜면 이 폰에 남음)']) +
         '<div class="card"><h3>알아 둘 것</h3><p class="small mut">iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음 (주소는 http://로 시작) · IP 주소(예: 192.168.…)로 열면 Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → <a href="#remote--setup">처음 설정</a>의 책갈피로 · 가벼운 주소가 공식 편집기보다 빠름 · 스위치를 Scene으로 정하기(Hardware Assign)는 기기에서</p></div>';
     },
     swap: function () {
@@ -8554,11 +8568,11 @@
         '부르기 아래 <b>켬·끔 복사</b> 또는 <b>자리 바꾸기</b> → 받을 Scene 누름 (예: A3 ↔ A1, 복사는 <b>모든 Scene</b>에도)',
         '확인 창에서 두 Scene 이름 확인 → 확인 · 그 사이 기기에서 이름이나 켬·끔이 바뀌었으면 보내지 않고 멈춤 → 다시 고르기',
         '바뀌는 것: 칸마다 켬·끔·그대로와 앰프 A/B · 그대로인 것: 스위치 글자(이름)·색·프리셋 불러오기 (이름·색은 기기에서)',
-        '<b>부르기</b>로 듣기 → 아래 줄 <b>저장</b> (Rig 전체) · 저장해야 기기에 남음']);
+        '<b>부르기</b>로 듣기 → 위 줄 <b>저장</b> (Rig 전체) · 저장해야 기기에 남음']);
     },
     dup: function () {
-      return remCard('순서', 'ol', ['<b>리모컨 편집 탭</b> 맨 아래 <b>시험 기능</b> 켜기 (처음은 꺼짐 · 이 페이지 동안만 · 기기에서 확인 전)',
-        '블록 이름 누름 → 블록 화면 · 뒤 칸이 비어 있을 때만', '<b>같은 블록 하나 더</b> → 새 블록을 켤 Scene 고르기 → 같은 값으로 뒤 칸에 들어감', '중간에 멈추면 편집 탭 위 <b>확인할 것</b>부터',
+      return remCard('순서', 'ol', ['<b>리모컨 편집 탭</b> → 블록 이름 누름 → 블록 화면 · 뒤 칸이 비어 있을 때만',
+        '<b>같은 블록 하나 더</b> (시험 기능 · 기기에서 확인 전) · 처음 한 번은 물음 → <b>하나 더</b>', '새 블록을 켤 Scene 고르기 → 같은 값으로 뒤 칸에 들어감', '중간에 멈추면 편집 탭 위 <b>확인할 것</b>부터',
         'Scene마다 하나만 켜고 값을 다르게 → 부르기로 듣기 → <b>저장</b>']);
     },
     // v0.25.0 (GPT review v0.4.0 UX): the same checks as home's '연결 안 됨', in the same order
@@ -8572,7 +8586,7 @@
         // v0.26.0: Safari로 열기 goes through the manual's https address (x-safari-http was refused), so it needs the internet
         '<li>아래 <b>Safari로 열기</b>: 매뉴얼을 Safari에서 다시 연 뒤 기기 주소로 넘어감 (인터넷 필요 · 안 열리면 3번)</li>' +
         '<li>아래 <b>주소 복사</b> → Safari 주소창에 붙여넣기</li></ol>' +
-        '<div class="remgo"><div class="row">' + remSafari(true) + remCopyBtn() + '</div>' + remAddr() + '</div></div>' : '');
+        '<div class="remgo"><div class="row">' + remSafari(true) + remCopyBtn() + '</div>' + remAddr() + '</div></div>' : '') + remDemo();
     },
     // a fix reaches the phone only when its script is fetched again
     update: function () {
@@ -8586,8 +8600,8 @@
           '기기에서 Rig를 바꿨거나 읽기에 실패하면 쓰지 않고, 기기를 다시 읽기 전까지 멈춤', '새 Rig 이름은 TST-로 시작하고 기기에 없는 이름만 (이미 있는 이름이면 막음) · 저장은 지금 열린 TST Rig에만 덮어씀',
           'Scene 복사·자리 바꾸기는 묻는 사이 기기에서 이름이나 켬·끔이 바뀌었으면 보내지 않음']) +
         remCard('기기에 쓰는 것', 'ul', ['블록 값 · 블록 넣기·빼기 · Scene 켬/끔·앰프 A/B · Scene 부르기 · 복사 · 저장 · 새 이름으로 저장', '복사와 저장은 먼저 물음',
-          'Scene 부르기와 Rig 불러오기는 곡 Rig에서도 (저장된 Rig 파일은 바꾸지 않음, 저장 안 한 변경이 있으면 먼저 물음)', 'Scene 표는 쓰기 직전에 칸을 다시 읽어 블록이 바뀌었으면 쓰지 않음',
-          '모든 Scene·복사·자리 바꾸기는 키를 한 번에 하나씩 보내고, 실패하거나 Rig가 바뀌면 멈춤', '블록 옮기기·사이에 넣기·같은 블록 하나 더는 편집 탭 아래 시험 기능을 켤 때만, 체인 쓰기는 한 칸씩',
+          'Scene 부르기와 Rig 불러오기는 곡 Rig에서도 (저장된 Rig 파일은 바꾸지 않음, 저장 안 한 변경이 있으면 먼저 물음)', 'Scene 칸은 쓰기 직전에 다시 읽어 블록이 바뀌었으면 쓰지 않음',
+          '모든 Scene·복사·자리 바꾸기·고르기는 키를 한 번에 하나씩 보내고, 실패하거나 Rig가 바뀌면 멈춤', '시험 기능 셋 (블록 옮기기·사이에 넣기·같은 블록 하나 더)은 페이지마다 처음 한 번 묻고, 체인 쓰기는 한 칸씩',
           '리모컨을 닫으면 이미 나간 요청까지만 가고 멈춤']) +
         remCard('하지 않는 것', 'ul', ['지우기 · 이름 바꾸기 · 스위치 모드 · 블록 프리셋 · 기기 설정', '요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음)']) +
         remCard('한계', 'ul', ['기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음 → 고치는 동안 기기·공식 편집기에서 Rig 바꾸지 않기',
@@ -8602,7 +8616,7 @@
       (k === 'swap' || k === 'dup' ? remoteHead() + remoteRow() : '');
     // the hub sits under the manual's 기기 tab (#diag); the device link is the row of home and #tone, on every browser
     return '<p><a href="#diag">‹ 기기</a></p><h2>리모컨 안내 <span class="mut small">아이폰 · Wi-Fi</span></h2>' +
-      remoteHead() + remoteRow() +
+      remoteHead() + remoteRow() + remDemo() +
       '<h3 class="sech">사용법 읽기</h3><ul class="setlist">' + REMSEC.map(function (x) {
         return '<li><a href="' + H('remote', x[0]) + '"><span class="grow"><span class="rn">' + esc(x[1]) + '</span><span class="who">' + esc(x[2]) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
       }).join('') + '</ul>' +

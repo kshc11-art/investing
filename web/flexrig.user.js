@@ -2,7 +2,7 @@
 // @name        Flex Rig Remote
 // @namespace   https://kshc11-art.github.io/investing/
 // @description Phone remote for the HeadRush Flex Prime on its own address (reads the rig; edits only on a TST- copy; scene recall and rig loading on any rig)
-// @version     0.33.0
+// @version     0.34.0
 // @match       http://headrushflexprime.local/*
 // @match       https://headrushflexprime.local/*
 // @run-at      document-end
@@ -19,8 +19,9 @@
    on the next open and never sent by itself (holdBack). */
 (function () {
   'use strict';
-  var RV = '0.33.0';
+  var RV = '0.34.0';
   var GL = {"AmpCompGain":"앰프 보정 이득","ArpOn":"아르페지에이터 켜기","Attack":"동작이 걸리는 시간","Balance":"더블링 좌우 균형","Bass":"저역 EQ","Bottom":"저역 스위치","Breakup":"스피커 찌그러짐","Bright":"브라이트 스위치","CabType":"캐비닛 모델","Color":"잔향 음색","Cutoff":"필터 차단 주파수","Decay":"잔향·엔벨로프 감쇠 길이","Delay":"딜레이 시간","Delay_Synced":"Sync On일 때 박자 단위 딜레이 시간","Depth":"모듈레이션 깊이","Drive":"드라이브 페달의 찌그러짐 양","DryVol":"신스 블록의 기타 원음 음량","Fdbk":"Chord Wham 내장 딜레이 반복","Feedback":"딜레이 반복 횟수 / 플랜저 공진","FilterMode":"필터 기울기·형식","Freq#":"Para EQ 밴드 주파수","Fuzz":"퍼즈 양","Gain":"증폭량","Gain#":"Para EQ 밴드 이득","GainA":"앰프 게인 계열 내부 키 A","GainB":"앰프 게인 계열 내부 키 B","GainC":"앰프 게인 계열 내부 키 C","HeadTilt":"테이프 헤드 기울기","HiGain":"Graphic EQ 고역 밴드","HiMidGain":"Graphic EQ 중고역 밴드","Highpass":"신스 출력 저역 차단","Hiss":"테이프 잡음","Intensity":"효과의 세기","Legacy":"Drop Tune 알고리즘 Refined/Legacy","Level":"블록 출력 음량","Linear":"Volume 블록 곡선 선형 여부","LoGain":"Graphic EQ 저역 밴드","LoMidGain":"Graphic EQ 중저역 밴드","Master":"파워앰프 단 음량","MicType":"마이크 모델","Mid":"중역 EQ","MidBoost":"중역 부스트 스위치","MidFreq":"Mid 노브가 작용하는 중심 주파수","MidGain":"Graphic EQ 중역 밴드","MinVolume":"Volume 블록 최소 음량","Mix":"원음과 효과음의 비율","Mode":"블록의 동작 방식·알고리즘 선택","Noise":"신스 노이즈 성분","Octave":"신스 옥타브 이동","OctaveA":"옥타브 블록 첫째 옥타브 음량","OctaveB":"옥타브 블록 둘째 옥타브 음량","Offset":"와미 페달 위치의 시작점 이동","OnAxis":"마이크를 스피커 콘 중심에 둘지","OutGain":"캐비닛 출력 이득","PPTMono":"신스 추적 Poly/Mono","Pitch":"와미류 페달 위치","PostGain":"블록 출력 이득","Pre-Delay":"원음과 잔향 시작 사이 간격","PreDelay":"효과 시작 전 지연","PreGain":"블록 입력 이득","Presence":"파워앰프 고역 피드백","Q#":"Para EQ 밴드 폭","Rate":"모듈레이션 속도","Rate_Synced":"Sync On일 때 박자 단위 속도","RecordLevel":"테이프 녹음 레벨","Release":"동작이 풀리는 시간","Reso":"필터 공진","Resonance":"파워앰프 저역 공진","Separation":"더블러 두 음의 시간 간격","Setup":"신스 보이스 구성","Shape":"신스 파형","Size":"공간 크기","SltEQOn":"블록 EQ 켜기","SltMix":"Block Mix: 블록 안 원음·처리음 비율","SltPhase":"위상 뒤집기","SltPhaseR":"R쪽 위상 뒤집기","Stereo":"스테레오 출력 또는 위상 차","Sustain":"퍼즈에서는 게인, 컴프레서에서는 압축 정도","Sync":"시간 값을 Rig Tempo 박자에 맞출지","SynthVol":"신스 음량","Tails":"블록이 꺼질 때 잔향 꼬리 유지","Threshold":"동작 시작 기준 레벨","Time":"잔향 시간","Tone":"고역 밝기","Treble":"고역 EQ","Trim":"앰프 블록 출력 트림","Type":"형식 선택","Type#":"Para EQ 밴드 형식","VolTrack":"피킹 세기에 따른 신스 음량 추종","Volume":"블록 출력 음량","Width":"스테레오 폭","Wow":"테이프 속도 흔들림"};
+  var KD = {"k":["wah|와우·필터","pitch|피치","comp|컴프·게이트","drive|드라이브","eq|EQ","amp|앰프","cab|캐비닛","mod|모듈레이션","vol|볼륨·루프","delay|딜레이","reverb|리버브","voc|보컬·신스"],"b":{"wah":"AIR Filter|Black Wah|Bud Wah|Env Filter|More Wah|Shine Wah|Tron Filter|White Bass Wah","pitch":"12 String|Chord Wham|Drop Tune|Harm|Octaves|Octaves Up|Smart Harm|Up Tune|Wham","comp":"Budda Comp|DynIII Comp|Gate|Gray Comp|Kaften Gate|Noise Filter|Pressor|Side Comp|Slammer","drive":"오버드라이브:Anxiety OD|Anxiety OD V2|B2 Drive|Budda OM OD|Budda ZenMan|D250 Drive|Glorious Drive|Green JRC-OD|Greener|Greener Lite|Grinder Bass OD|Jimmy OD|K Drive|Palace OD|S1 Drive|Sher'ff|Treble Booster|White Boost;디스토션·퍼즈:8-Bit Crush|B Dist 7000|Black Death|Black Op|D1 Dist|DC Distort|MX Dist|Oct Fuzz|Round Fuzz|Slab O Meat|Tri Fuzz","eq":"Acoust Sim|Acoustic Pre|Auto Q 8 Band EQ|Bass EQ|G EQ|Graphic EQ|Para EQ|Promise EQ|Ten Freq EQ","amp":"Amp|ReValver Amp|Amp Clone|SuperClone|Pedal Clone","cab":"Cab|ReValver Cab|IR|IR (1024)","mod":"코러스:Budda Karma Chorus|C2 Bass Chorus|C2 Chorus|Chorus|Detune|Dim Chorus|Multi Chorus;페이저·플랜저:AIR Flanger|Analog Flanger|Digital Flanger|Flanger|Orange Phaser|Ring Mod|Square-Phase|Stone Phaser|Tron Phaser|Vibe Phaser;트레몰로·로터리:AIR Vibrato|Panner|Rotary|Tremolo|Tube Tremolo|Vibrato","vol":"Auto Swell|Feedback|FX-Loop|Hold|Sustain|Volume","delay":"Again Delay|AIR Delay|BBD Delay|Budda Samsara Delay|Dyn Delay|Grain Delay|M104 Analog Delay|Multi Delay|Pitch Delay|Reso Delay|Reverse Delay|Stereo Doubler|Tape Echo|Time Warp","reverb":"AIR Reverb|C-Verb|Eleven Reverb|Party Verb|Shimmer|Spring Guru|Spring Reverb","voc":"보컬:Auto-Tune|De-Esser|Vocal Distortion|Vocal Doubler|Vocal Harmony|Vocal Stutter|Vocoder;신스·리듬:Ambi Verb|DB-33|Electric|Hybrid|Kill Seq|Splicer"}};
   var cs = document.currentScript, OPEN = !!(cs && cs.hasAttribute && cs.hasAttribute('data-flexrig-open'));
   if (window.__flexrigRemote) { if (OPEN) window.__flexrigRemote.show(); return; }
   // the extension may run in its own script world: the page's copy then cannot see the global, only the panel
@@ -436,7 +437,8 @@
     if (g) s = (Math.round(d / g) * g).toFixed(decs(g));
     else s = d.toFixed(Math.abs(d) >= 100 ? 0 : Math.abs(d) >= 10 ? 1 : 2);
     if (/^-0(\.0+)?$/.test(s)) s = s.slice(1);
-    return s + (unit(m) ? ' ' + unit(m) : '');
+    // v0.34.0 a typographic minus, in what is shown only (numEntry offers and takes a plain one)
+    return s.replace('-', '−') + (unit(m) ? ' ' + unit(m) : '');
   }
 
   // ------------------------------------------------------------ rig and chain
@@ -539,6 +541,7 @@
       api.get(FS).then(null, function () { return null; })]).then(function (r) {
       var t, lost, moved, m = msg, why, back;
       if (my !== S.ld) return S.lp;
+      S.lost = false;
       // an empty name (a rig not saved yet on the unit, maybe) reads as a read-only screen; no name at all is a failed read
       why = !r[1] || typeof r[1] !== 'object' || typeof r[1].loadedName !== 'string' ? 'Rig 이름' : !chainRead(r[3]) ? '블록 칸(ModuleType)' : '';
       if (why) { stop(); status('읽기 실패: 기기 응답에 ' + why + '이 없음 · 다시 읽기'); return false; }
@@ -550,6 +553,7 @@
       lost = drop(S.rigs);
       if (t && t.length) S.types = t;
       S.slots = slotsOf(r[3]);
+      S.rt0 = r[3].Routing;
       moved = drop(S.rigs, S.slots);
       S.fs = r[4] || null;
       S.scn = scenesOf(S.fs, S.slots);
@@ -562,6 +566,7 @@
       ucOld(my);
       back = rtBack();
       m = holdBack(m);
+      modeEnd('read');
       drawChain();
       drawScenes();
       drawLock();
@@ -583,6 +588,7 @@
       return true;
     }, function (e) {
       if (my !== S.ld) return S.lp;
+      S.lost = !!e && e.status === 0;
       stop();
       if (!rtNext(e)) fail(e);
       return false;
@@ -664,7 +670,7 @@
     based();
     el.st.textContent = msg || S.stBase;
     // GPT's audit harness (ce4) stubs only el.st: the header's nodes are skipped when they are not there
-    if (el.cn) el.cn.textContent = msg || S.cnBase;
+    if (el.cn) cnPut(msg || S.cnBase);
     head();
     // v0.30.0: and a value no longer on its way (dropped, refused) leaves the result line
     goneBy();
@@ -680,6 +686,8 @@
     for (i = 0; i < S.slots.length; i++) num = num || !!S.slots[i].unknown;
     S.stBase = [r.loadedName || '(이름 없음)', dn || 'Flex Prime', cn].join(' · ') + un +
       (S.sdirty ? ' · Scene 바꿈 · 기기에 남기려면 저장' : '') + (S.types ? '' : ' · 블록 목록을 못 읽어 ' + (num ? '칸은 번호로만, ' : '') + '읽기만');
+    // 저장 is lit while there is something to save
+    if (el.save) el.save.className = 'pri' + (un ? '' : ' idle');
     // the header's line, short enough for one line beside the chip at 390 px (the device's name is on 기기)
     S.cnBase = cn + un + (S.types ? '' : ' · 블록 목록을 못 읽어 읽기만');
     S.dev = dn || 'Flex Prime';
@@ -694,7 +702,15 @@
     based();
     if (t !== b && t.slice(-(b.length + 3)) !== ' · ' + b) return;
     el.st.textContent = S.stSeen = t.slice(0, t.length - b.length) + S.stBase;
-    el.cn.textContent = S.cnBase;
+    cnPut(S.cnBase);
+  }
+  // v0.34.0 the bar has room for a point: the line stays in #frr-cn (S.cnBase, or a line of its own), and its class says what
+  // shows: '' the green point; wt a grey one (nothing read yet, a stopped screen); bad '연결 끊김' (S.lost: the last read of the screen got no answer);
+  // say: with the line itself, while something is on its way ('기기 읽는 중') or a press asks for something (S.tip)
+  function cnPut(t) {
+    var go = t !== S.cnBase && (t === S.tip || /중$/.test(String(t).split(' · ')[0]));
+    el.cn.textContent = t;
+    el.cn.className = (linked() ? '' : S.lost ? 'bad' : 'wt') + (go ? ' say' : '');
   }
   // title and chip: TST · 고칠 수 있음 (canDo('edit')) / 멈춤 · 다시 읽기 (a failed read, no rig name, no block list, a held
   // name: writing stopped until something is read again or checked) / 곡 Rig · 읽기만 (any other rig)
@@ -742,7 +758,7 @@
   }
   // v0.25.0 review: a write of many keys or steps says how far it is in the bottom bar too ('보내는 중 3/14 · …'), which
   // stays above any sheet; the result that ends it takes the line
-  function going(h, m) { if (el.last) el.last.innerHTML = '<b>' + esc(h) + '</b> ' + esc(m); }
+  function going(h, m) { if (el.last) el.last.innerHTML = '<b>' + esc(h) + '</b> ' + esc(m); runStep(m); }
   // the status line (#frr-st, a live region for screen readers and the hook the tests read) changed: what was put in
   // front of it is a result for the bottom bar, and the header keeps the line without it (the grid does not move when a
   // result comes); a line of its own (a read or a write on the way, a failure, a result said alone) shows in the header
@@ -750,11 +766,11 @@
   function heard() {
     var t = el.st.textContent, p = S.stSeen, b = S.stBase, m = t, end = function (x) { return x && t.length > x.length + 3 && t.slice(-(x.length + 3)) === ' · ' + x; };
     S.stSeen = t;
-    if (t === b) el.cn.textContent = S.cnBase;
+    if (t === b) cnPut(S.cnBase);
     if (t === b || t === p) return;
     if (end(p)) m = t.slice(0, t.length - p.length - 3);
-    else if (end(b)) { m = t.slice(0, t.length - b.length - 3); el.cn.textContent = S.cnBase; }
-    else el.cn.textContent = t;
+    else if (end(b)) { m = t.slice(0, t.length - b.length - 3); cnPut(S.cnBase); }
+    else cnPut(t);
     if (!m || m === '다시 읽음' || m === S.tip || /중$/.test(m.split(' · ')[0])) return;
     logLine(m);
   }
@@ -774,6 +790,9 @@
       : s === 0 ? '기기에 연결 안 됨 · 폰과 기기가 같은 Wi-Fi인지 확인'
       : '기기 응답 오류 ' + (s || (e && e.message) || ''));
   }
+  // v0.34.0 (plan v0.33.0 part 1, 3.2): 편집 is one view. drawGrid draws the Scene now, the head row (모든 Scene, Bank A / B, the
+  // Scenes) and, whatever tab shows, the rows ([T8] cvHtml: down the cable, a plate per block with its cells). #frr-ch and
+  // #frr-cv are nested: one set of rows. Extra classes of #frr come from VIEW.frrCls (frrCls writes them, nothing else does)
   // v0.25.0 the main screen is one scene x block grid (plan v0.25.0 B): the scene now ('지금' and Scene 음량 from T2), the
   // tap scope (once T1 adds 모든 Scene), a header row of scenes (#frr-sc, sticky), the amp A/B row, one row per slot in
   // chain order (#frr-ch; consecutive empty slots three to a row as +n). drawChain and drawScenes draw it all.
@@ -803,77 +822,86 @@
     return { n: n, x: x, slot: slot, s: s, m: m, v: v, what: ab ? '앰프 ' + stateName(0, v) : slot + ' ' + s.name + ' ' + modeName(v) };
   }
   function drawGrid() {
-    var sc = scopeOf(), c = S.scn, k = cols(), ok = !!(c && c.ok), w = canDo('edit'), h = '', i, j, x, s, m, r, e, run, amp = false, now, all = '', n1 = 0, tap;
+    var sc = scopeOf(), c = S.scn, k = cols(), ok = !!(c && c.ok), w = canDo('edit'), h = '', i, x, now, tap;
     if (!el.ch) return;
-    el.frr.className = w ? '' : 'ro';
+    frrCls();
     // the scene now (T2 adds Scene 음량 in VIEW.now)
     now = c && c.list.length ? sceneBy(c.cur) : null;
     el.now.hidden = !(c && c.list.length);
-    if (!el.now.hidden) el.now.innerHTML = '<div class="nn"><em>지금</em><b>' + (now ? esc(now.label) : 'Scene 확인 못 함') + '</b></div>' + (VIEW.now ? VIEW.now(now) : '');
+    if (!el.now.hidden) el.now.innerHTML = '<div class="nn"><em>지금</em><b>' + (now ? esc(now.label) : 'Scene 확인 못 함') + '</b>' + ndHtml() + '</div>' + (VIEW.now ? VIEW.now(now) : '');
     // the tap scope: shown once T1 registers ACT.cellAll, on a rig the remote may write. v0.30.0 (plan v0.30.0 P3 3) one
     // toggle in the corner of the sticky header, so it stays above the cells it changes (it was a row above the header)
     tap = !!(ACT.cellAll && w && ok && k.length);
-    // under 모든 Scene a cell's label starts with how many scenes a tap sets (the one-state ones)
-    for (i = 0; tap && sc === 'all' && i < c.list.length; i++) if (!c.list[i].two) n1++;
-    if (n1) all = '모든 Scene ' + n1 + '개 · ';
     // header row
-    el.grid.className = 'grid k' + (ok ? k.length : 0);
+    el.grid.className = 'grid k' + (ok ? k.length : 0) + (VIEW.rowTail ? ' tl' : '');
     if (!c) { el.sc.hidden = true; el.sc.innerHTML = ''; }
     else if (!c.list.length) { el.sc.hidden = false; el.sc.className = 'hrow none'; el.sc.innerHTML = '<p class="mu">Scene 스위치 없음 · 기기 Hardware Assign에서</p>'; }
     else {
       el.sc.hidden = false;
-      el.sc.className = 'hrow';
+      el.sc.className = 'hrow h' + k.length;
       h = (tap ? scopeBtn(sc) : '') + (c.list.length > 3 ? bankBtn('A') + bankBtn('B') : '');
-      h = h ? '<span class="corner tools">' + h + '</span>' : '<span class="corner">블록</span>';
+      h = '<span class="corner tools">' + h + LEGEND + '</span>';
       for (i = 0; i < k.length; i++) {
         x = k[i];
-        h += '<button type="button" class="sh' + (c.cur === x.n ? ' now' : '') + (S.view === x.n ? ' view' : '') + '" data-scene="' + x.n + '"' + (c.cur === x.n ? ' aria-current="true"' : '') +
+        h += '<button type="button" class="sh' + (c.cur === x.n ? ' now' : '') + (S.view === x.n ? ' view' : '') + (VIEW.headCls ? VIEW.headCls(x) : '') + '" data-scene="' + x.n + '"' + (c.cur === x.n ? ' aria-current="true"' : '') +
           ' aria-label="Scene ' + esc(x.label) + (c.cur === x.n ? ' (지금 Scene)' : '') + (x.two ? ' (두 상태)' : '') + '"><b>' + x.short + '</b>' +
           (x.label.length > x.short.length ? '<span>' + esc(x.label.slice(x.short.length + 1)) + '</span>' : '') + (c.cur === x.n ? '<em>지금</em>' : '') + '</button>';
       }
       if (!ok) h += '<p class="why">' + esc(c.why) + ' · 기기 화면에서</p>';
       el.sc.innerHTML = h;
     }
-    // rows: amp A/B (when a scene shown has the key), then the slots
-    h = '';
-    for (i = 0; ok && i < k.length; i++) amp = amp || S.fs.hasOwnProperty('SceneDoubleSwitch' + k[i].n);
-    if (amp) {
-      h += '<div class="r amp"><span class="nm">앰프 A/B</span>';
-      for (i = 0; i < k.length; i++) {
-        x = k[i];
-        m = S.fs['SceneDoubleSwitch' + x.n];
-        h += x.two ? '<span class="c two">두 상태</span>' : !S.fs.hasOwnProperty('SceneDoubleSwitch' + x.n) ? '<span class="c two">없음</span>'
-          : cellBtn(x, 'ab', 'ab', stateName(0, m), all + x.short + ' 앰프 ' + stateName(0, m), w);
-      }
-      h += '</div>';
-    }
-    for (i = 0; i < S.slots.length; i++) {
-      s = S.slots[i];
-      if (s.empty) {
-        // consecutive empty slots, three to a row
-        for (run = []; i < S.slots.length && S.slots[i].empty && run.length < 3; i++) run.push(S.slots[i].n);
-        i--;
-        h += '<div class="r emp"><span class="nm">빈 칸</span>';
-        for (j = 0; j < run.length; j++) h += '<button type="button" class="c add" data-slot="' + run[j] + '" aria-label="' + run[j] + '번 칸 빈 칸">+</button>';
-        h += '</div>';
-        continue;
-      }
-      r = '<div class="r' + (S.sel === s.n ? ' sel' : '') + '"><button type="button" class="nm' + (s.unknown ? ' unk' : '') + '" data-slot="' + s.n + '" aria-label="' + s.n + '번 칸 ' + esc(s.unknown ? '블록 ' + s.name : s.name) + '">' + esc(s.name) + '</button>';
-      for (j = 0; ok && !s.unknown && j < k.length; j++) {
-        x = k[j];
-        m = modeAt(x.n, s.n);
-        e = m === 1 ? 'on' : m === 2 ? 'off' : 'keep';
-        r += x.two ? '<span class="c two">두 상태</span>' : cellBtn(x, s.n, e, modeName(m), all + x.short + ' ' + s.n + ' ' + s.name + ' ' + modeName(m), w);
-      }
-      h += r + '</div>';
-    }
-    el.ch.innerHTML = h + agBar();
+    cvPut('cv', el.cv, cvHtml());
     bsDraw();
     tabDraw();
   }
+  // the classes of #frr: ro a rig that can only be read, busy a long run on the way, and what VIEW.frrCls() adds
+  function frrCls() {
+    var c = [canDo('edit') ? '' : 'ro', S.job ? 'busy' : '', VIEW.frrCls ? VIEW.frrCls() : ''].join(' ').replace(/ +/g, ' ').replace(/^ | $/g, '');
+    if (el.frr && el.frr.className !== c) el.frr.className = c;
+  }
+  // what stands in the dock (#frr-dk): VIEW.dock(), html or '' (a mode's own bar: the tabs are away while it stands), else the
+  // panel of a long run over the tabs; and in the bar in place of 고르기 and .acts: VIEW.barHead(), never while a run is on
+  // the way (멈춤 stands there). Called at the end of every draw of 편집, when a run starts or ends, and by whoever changed
+  // what they answer
+  function dockDraw() {
+    var d = VIEW.dock ? VIEW.dock() : '', h = d || (RUN && RUN.on ? VIEW.run(RUN) : ''), b = VIEW.barHead && !S.job ? VIEW.barHead() : '';
+    if (!el.dk) return;
+    cvPut('dk', el.dk, h);
+    el.dk.hidden = !h;
+    el.dk.parentNode.className = 'dock' + (d ? ' has' : '');
+    cvPut('bh', el.bh, b);
+    el.bh.hidden = !b;
+  }
+  // the long run on the way (S.job; null: none): on once it has taken RUN_MS (a run of three keys shows no panel), n of 'of' (from
+  // the lines of going, '3/14 · …'), step its last line, left ('약 15초 남음') and lines ([{ w: words, s: 'd' done, 'g' on its
+  // way, '' }]) where a run knows more: set by it, then dockDraw()
+  var RUN = null, RUN_MS = 700;
+  function runMark(on) {
+    var r = RUN = on ? { on: false, n: 0, of: 0, step: '', left: '', lines: null } : null;
+    if (r) setTimeout(function () { if (RUN === r) { r.on = true; dockDraw(); } }, RUN_MS);
+  }
+  function runStep(m) {
+    var p = /^(\d+)\/(\d+)/.exec(m);
+    if (!RUN || !S.job) return;
+    if (p) { RUN.n = +p[1]; RUN.of = +p[2]; }
+    RUN.step = m;
+    if (RUN.on) dockDraw();
+  }
+  // a mode of a later section (고르기, a new order) ends here: why 'tab', 'sheet', 'read' (another chain), 'close'
+  function modeEnd(why) {} // eslint-disable-line no-unused-vars
+  // the hand is held while something stands that a tap would spoil: a click whose data-a is not in allow goes nowhere and why
+  // is said in the bottom line; 멈춤 always passes. It guards the hand only: canDo and S.busy stay the safety
+  var LOCK = { why: '', allow: null, set: function (why, allow) { LOCK.why = why; LOCK.allow = allow; }, off: function () { LOCK.allow = null; } };
+  function lockTap(ev) {
+    var t = LOCK.allow && ev.target.closest && ev.target.closest('[data-slot],[data-scene],[data-add],[data-a]'), a = t && t.getAttribute('data-a');
+    if (!t || a === 'halt' || (a && LOCK.allow.indexOf(a) >= 0)) return;
+    ev.stopImmediatePropagation();
+    ev.preventDefault();
+    going('방금', LOCK.why);
+  }
   // 이 Scene만 / 모든 Scene, pressed = 모든 Scene (data-v names what pressed means, not the next state)
   function scopeBtn(sc) {
-    return '<button type="button" class="scp" data-a="scope" data-v="all" aria-pressed="' + (sc === 'all') + '"><small>누르는 범위</small> <b>' + (sc === 'all' ? '모든 Scene' : '이 Scene만') + '</b></button>';
+    return '<button type="button" class="scp" data-a="scope" data-v="all" aria-label="모든 Scene" aria-pressed="' + (sc === 'all') + '"><small>누르는 범위</small> <b>' + (sc === 'all' ? '모든 Scene' : '이 Scene만') + '</b></button>';
   }
   // v0.32.0: with the other bank shown, the Bank button of the Scene now carries 지금 (as the table's header row marks it; the
   // height stays: the buttons do not move when the mark comes)
@@ -883,14 +911,14 @@
       (now ? ' (지금 Scene)' : '') + '">' + b + (now ? '<em>지금</em>' : '') + '</button>';
   }
   function cellBtn(x, slot, cls, word, label, w) {
-    return '<button type="button" class="c ' + cls + '" data-a="cell" data-cell="' + x.n + ':' + slot + '"' + (w ? ' data-can="edit"' : '') + (!w || S.busy ? ' disabled' : '') +
+    return '<button type="button" class="c ' + cls + (S.scn.cur === x.n ? ' cur' : '') + '" data-a="cell" data-cell="' + x.n + ':' + slot + '"' + (w ? ' data-can="edit"' : '') + (!w || S.busy ? ' disabled' : '') +
       ' aria-label="' + esc(label) + '">' + word + '</button>';
   }
   // three or more choices in a row: the pressed one shows the device value; w: open apart from S.busy (data-can follows it);
   // v0.30.0 of: what the row is about, in front of each choice's word for a screen reader ('1 Gray Comp 켬', '앰프 A')
   function seg(a, v, opts, w, of) {
     var h = '<div class="seg">', i, d = !w || S.busy;
-    for (i = 0; i < opts.length; i++) h += '<button type="button" data-a="' + a + '" data-v="' + opts[i][0] + '" aria-pressed="' + (v === opts[i][0]) + '"' + (of ? ' aria-label="' + esc(of + ' ' + opts[i][1]) + '"' : '') + (w ? ' data-can="edit"' : '') + (d ? ' disabled' : '') + '>' + opts[i][1] + '</button>';
+    for (i = 0; i < opts.length; i++) h += '<button type="button" data-a="' + a + '" data-v="' + opts[i][0] + '" aria-pressed="' + (v === opts[i][0]) + '"' + (of ? ' aria-label="' + esc(of + ' ' + opts[i][1]) + '"' : '') + (w ? ' data-can="edit"' : '') + (d ? ' disabled' : '') + '>' + (a === 'sm' || a === 'rowall' ? '<i class="mk m' + opts[i][0] + '"></i>' : '') + opts[i][1] + '</button>';
     return h + '</div>';
   }
   // the buttons drawn with data-can="<action>": disabled = !canDo(action) || S.busy (R16, v0.25.0); data-busy: off while
@@ -900,10 +928,14 @@
     if (!root || !root.querySelectorAll) return;
     if (r && (r.getAttribute('data-a') === 'halt') !== j) {
       r.setAttribute('data-a', j ? 'halt' : 'reload');
-      r.textContent = j ? '멈춤' : '다시 읽기';
+      r.querySelector('span').textContent = j ? '멈춤' : '다시 읽기';
       if (j) r.setAttribute('aria-label', '긴 작업 멈춤');
       else r.removeAttribute('aria-label');
+      frrCls();
+      runMark(j);
+      dockDraw();
     }
+    if (!S.busy) for (i = 0, b = root.querySelectorAll('.c.wt'); i < b.length; i++) b[i].className = b[i].className.replace(' wt', '');
     b = root.querySelectorAll('[data-can],[data-busy]');
     for (i = 0; i < b.length; i++) b[i].disabled = r && b[i] === r ? (j ? S.halt || S.jobEnd : S.busy || !!jobT) : S.busy || (b[i].hasAttribute('data-can') && !canDo(b[i].getAttribute('data-can')));
   }
@@ -913,15 +945,16 @@
   // focus back to it), the sheet is a modal dialog and takes the focus (the container: its content is drawn after and
   // drawn again often), the screen behind it is inert and hidden from screen readers (behind); another sheet in its
   // place (하나 더, 앞 블록 / 뒤 블록, a slot picked) keeps the focus in the sheet. Closed, the screen is open again
-  function sheet(kind) {
+  function sheet(kind, label) {
     var was = S.sheet, a = root && root.activeElement;
     if (kind && !S.sheet) { S.top = el.scr.scrollTop; el.scr.scrollTop = Math.max(S.top, el.grid.offsetTop); }
     else if (!kind && S.sheet) el.scr.scrollTop = S.top || 0;
     if (kind && !was) S.back = backOf(a);
     else if (kind && (S.sel || S.view)) S.back = backOf(null);
+    if (kind && !was) modeEnd('sheet');
     S.sheet = kind || '';
     el.sh.hidden = el.veil.hidden = !kind;
-    if (kind) el.sh.setAttribute('aria-label', kind === 'scene' ? 'Scene' : kind === 'add' ? '블록 넣기' : '블록');
+    if (kind) el.sh.setAttribute('aria-label', label || (kind === 'scene' ? 'Scene' : kind === 'add' ? '블록 넣기' : '블록'));
     if (!el.sh || !el.sh.setAttribute) return;
     if (kind && (!was || !a || el.sh.contains(a))) {
       el.sh.tabIndex = -1;
@@ -933,16 +966,14 @@
       behind(false);
     }
   }
-  // v0.27.1 U2: what is behind an open sheet, inert and aria-hidden (on) or open again: every part of the scrolling
-  // screen (.scr) but the status line (#frr-st, the remote's one live region: results are still spoken)
+  // v0.27.1 U2: what is behind an open sheet, inert and aria-hidden (on) or open again: the panes and, v0.34.0, the bar but
+  // its buttons (.acts: 다시 읽기, 멈춤, 저장 stay in reach over a sheet, as they were in the bottom bar). The status line
+  // (#frr-st, the remote's one live region) stands outside: results are still spoken
   function behind(on) {
-    var l = [], c = el.scr && el.scr.children, i, j, x;
-    for (i = 0; c && i < c.length; i++) {
-      if (el.st && c[i].contains(el.st)) { for (j = 0; j < c[i].children.length; j++) if (!c[i].children[j].contains(el.st)) l.push(c[i].children[j]); }
-      else l.push(c[i]);
-    }
-    for (i = 0; i < l.length; i++) {
-      x = l[i];
+    var c = root.querySelectorAll('.scr>*,.bar>*,.nt'), i, x;
+    for (i = 0; i < c.length; i++) {
+      x = c[i];
+      if (x === el.cn || x === el.rd.parentNode) continue;
       x.inert = !!on;
       if (on) x.setAttribute('aria-hidden', 'true');
       else x.removeAttribute('aria-hidden');
@@ -1004,7 +1035,7 @@
   // the scene sheet: a preview of one scene (v0.25.0, GPT review UX: 지금 A2 / 보는 중 A3); only 기기에서 A3 부르기 sends.
   // T2 adds Scene 음량 (VIEW.sceneGain), T1 the copy and swap (VIEW.sceneCopy); the slot table keeps data-ss / data-ab
   function drawScene() {
-    var c = S.scn, x = sceneBy(S.view), now = c && sceneBy(c.cur), e = canDo('edit'), w, h, i, s, p, f, cp;
+    var c = S.scn, x = sceneBy(S.view), now = c && sceneBy(c.cur), e = canDo('edit'), w, h, i, s, p, f, cp, jump = '', m = [0, 0, 0];
     if (!x) return;
     w = e && c.ok && !x.two;
     f = c.cur === x.n;
@@ -1016,24 +1047,25 @@
       (f ? '' : '<p class="hint">보는 것만으로는 기기 소리가 바뀌지 않음 · 부르기를 눌러야 ' + x.short + '로 바뀜</p>');
     // v0.29.0: 켬·끔 복사 and 자리 바꾸기 sit under all the slot rows (v0.27.1 U2, below): one row here leads to them
     cp = c.ok && VIEW.sceneCopy ? VIEW.sceneCopy(x) : '';
-    if (w && cp && !swPend()) h += '<div class="slots" data-jump>' + (cp.indexOf(' data-copy>') < 0 ? '' : '<button type="button" class="ghost" data-a="scgo" data-v="copy" aria-label="켬·끔 복사로 이동">켬·끔 복사</button>') +
+    if (w && cp && !swPend()) jump = '<div class="slots" data-jump>' + (cp.indexOf(' data-copy>') < 0 ? '' : '<button type="button" class="ghost" data-a="scgo" data-v="copy" aria-label="켬·끔 복사로 이동">켬·끔 복사</button>') +
       (cp.indexOf(' data-swap>') < 0 ? '' : '<button type="button" class="ghost" data-a="scgo" data-v="swap" aria-label="자리 바꾸기로 이동">자리 바꾸기</button>') + '</div>';
     if (!e) h += '<p class="mu">' + esc(whyNot('edit')) + '</p>';
     if (x.two) h += '<p class="mu">' + (S.fs['SceneNumberOfStates' + x.n] === 2 ? '두 상태 Scene: 첫 상태만 보기 · 둘째 상태와 고치기는 기기에서' : '한 상태 Scene인지 확인 못 함 · 보기만') + '</p>';
     if (!c.ok) { el.pn.innerHTML = h + '<p class="mu">' + esc(c.why) + ' · 기기 화면에서</p>'; return; }
     h += VIEW.sceneGain ? VIEW.sceneGain(x) : '';
     if (S.fs.hasOwnProperty('SceneDoubleSwitch' + x.n)) {
-      h += '<div class="row srow" data-ab><div class="rl"><b>앰프 A/B</b><span class="gl">더블링 블록의 A쪽·B쪽</span></div>' + seg('ab', S.fs['SceneDoubleSwitch' + x.n], [[0, '그대로'], [1, 'A'], [2, 'B']], w, '앰프') + '</div>';
+      h += '<div class="row srow" data-ab><div class="rl"><b>앰프 A/B</b></div>' + seg('ab', S.fs['SceneDoubleSwitch' + x.n], [[0, '그대로'], [1, 'A'], [2, 'B']], w, '앰프') + '</div>';
     }
     // v0.27.1 (GPT review v0.7.0 U2, plan ruling 4): the slot rows before 켬·끔 복사 · 자리 바꾸기 (the frequent ones in
     // the sheet's first screen), except while a swap of this rig is stopped: its box (이어서 / 처음대로) stays above them
     if (swPend()) { h += cp; cp = ''; }
-    h += '<div class="sec"><h3>' + x.short + ' 배정 <span>칸마다 켬·끔·그대로</span></h3>';
+    for (i = 0; i < S.slots.length; i++) if (!S.slots[i].empty) { p = modeAt(x.n, S.slots[i].n); m[p === 1 || p === 2 ? p : 0]++; }
+    h += '<div class="sec"><h3>' + x.short + ' 배정 <span>켬 ' + m[1] + ' · 끔 ' + m[2] + ' · 그대로 ' + m[0] + '</span></h3>' + jump;
     for (i = 0; i < S.slots.length; i++) {
       s = S.slots[i];
       if (s.empty) continue;
       p = S.fs['Scene' + x.n + 'Slot' + s.n + 'Preset'];
-      h += '<div class="row srow" data-ss="' + s.n + '"><div class="rl"><b>' + s.n + ' ' + esc(s.name) + '</b>' +
+      h += '<div class="row srow" data-ss="' + s.n + '"><div class="rl">' + plate(kindOf(s.type), s.unknown ? ' unk sm' : modeCls(modeAt(x.n, s.n)) + ' sm', 18) + '<b>' + s.n + ' ' + esc(s.name) + '</b>' +
         (typeof p === 'string' && p && !/^no preset$/i.test(p) ? '<span class="gl">불러올 프리셋: ' + esc(p) + '</span>' : '') + '</div>' +
         seg('sm', modeAt(x.n, s.n), [[1, '켬'], [2, '끔'], [0, '그대로']], w, s.n + ' ' + s.name) + '</div>';
     }
@@ -1042,7 +1074,7 @@
   }
   // v0.27.1 U2: the bottom bar's 저장 saves the whole rig: said at the end of the block and scene sheets of a rig that
   // can be saved
-  function saveLine(w) { return canDo('save') ? '<p class="hint" id="frr-svh">아래 줄의 저장: 이 ' + w + '만이 아니라 Rig 전체를 기기에 저장</p>' : ''; }
+  function saveLine(w) { return canDo('save') ? '<p class="hint" id="frr-svh">위의 저장: 이 ' + w + '만이 아니라 Rig 전체를 기기에 저장</p>' : ''; }
   function sceneLine(s) {
     var c = S.scn, out = [], i;
     if (!c || !c.ok || !c.list.length || s.unknown) return '';
@@ -1073,7 +1105,7 @@
     drawGrid();
     my = ++S.seq;
     if (s.empty) { S.cur = null; return drawAdd(n); }
-    top = '<div class="bh"><h2><small>' + n + '번 칸</small>' + esc(s.name) + '</h2>' + shutBtn() + '</div>';
+    top = '<div class="bh">' + (s.unknown ? '' : plate(kindOf(s.type), plOn(s) + ' big', 27)) + '<h2><small>' + n + '번 칸' + (s.unknown ? '' : ' ' + kindName(kindOf(s.type))) + '</small>' + esc(s.name) + '</h2>' + shutBtn() + '</div>';
     if (s.unknown) { S.cur = null; el.pn.innerHTML = top + '<p class="mu">' + (S.types ? '블록 목록에 없는 블록이라 이 칸을 열 수 없음 · 기기 화면에서' : '블록 목록을 못 읽어 이 칸을 열 수 없음 · 다시 읽기') + '</p>'; return; }
     if (!quiet) el.pn.innerHTML = top + '<p class="mu">' + esc(s.name) + ' 읽는 중</p>';
     Promise.all([S.meta[s.path] || api.meta(s.path), api.get(s.path)]).then(function (r) {
@@ -1101,21 +1133,38 @@
   // select, an on/off's button, a text's output, or a number's − / dial / + (.rc). The dial is the number entry button
   // (data-a="num": a tap types a number, [KN] turns it by a vertical drag) with the value and a ring at --a (the 0~1
   // value); v0.25's slider stays in the cell for screen readers (class vh: not shown, the same value and write path)
+  // v0.34.0 a meaning that starts with the name of a block ('Graphic EQ 중역 밴드', 'Volume 블록 최소 음량'): the title of the
+  // sheet says it, so only a screen reader gets it here
+  var GL_RE = null;
+  function glHtml(g) {
+    var l = [], k, m;
+    if (!GL_RE) {
+      for (k in KD.b) if (KD.b.hasOwnProperty(k)) l = l.concat(KD.b[k].replace(/(^|;)[^:;|]*:/g, '$1').split(/[;|]/));
+      l.sort(function (a, b) { return b.length - a.length; });
+      GL_RE = new RegExp('^(?:' + l.join('|').replace(/[.*+?^${}()[\]\\]/g, '\\$&') + ') (?:블록 )?');
+    }
+    m = GL_RE.exec(g);
+    return m ? '<span class="vh">' + esc(m[0]) + '</span>' + esc(g.slice(m[0].length)) : esc(g);
+  }
   function rowHtml(k, m, v) {
-    var t = kind(m), w = canDo('edit') ? '' : ' disabled', e = esc(k), h = '<div class="row kc" data-k="' + e + '"><div class="rl"><b>' + e + '</b>' + (GL[k] ? '<span class="gl">' + esc(GL[k]) + '</span>' : '') + '</div>', i, x;
+    var t = kind(m), w = canDo('edit') ? '' : ' disabled', e = esc(k), h = '<div class="row kc" data-k="' + e + '"><div class="rl"><b>' + e + '</b>' + (GL[k] ? '<span class="gl">' + glHtml(GL[k]) + '</span>' : '') + '</div>', i, x;
     if (t === 'enum') {
-      h += '<select' + w + ' aria-label="' + e + '">';
+      // [MC] an amp, a cab or a mic: the cell shows the model and opens the chooser, the select stays for screen readers
+      i = VIEW.model ? VIEW.model(k, m, v) : '';
+      h += i + '<select' + (i ? ' class="vh" tabindex="-1"' : '') + w + ' aria-label="' + e + '">';
       x = xo(m).strings;
       for (i = 0; i < x.length; i++) h += '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + esc(x[i]) + '</option>';
       return h + '</select></div>';
     }
     if (t === 'bool') return h + '<button type="button" class="tg' + (v ? ' on' : '') + '" data-a="tg"' + w + ' aria-pressed="' + !!v + '">' + fmt(m, v) + '</button></div>';
     if (t !== 'num') return h + '<output>' + esc(fmt(m, v)) + '</output></div>';
+    x = lo(m) < 0 && hi(m) > 0 ? toNorm(m, 0) : null;
     return h + '<div class="rc"><button type="button" data-a="dn"' + w + ' aria-label="' + e + ' 내리기">−</button>' +
       '<input type="range" class="vh" min="0" max="1000" step="1" value="' + Math.round((num(v) || 0) * 1000) + '"' + w + ' aria-label="' + e + '">' +
-      '<button type="button" class="nb kd" data-a="num"' + w + ' aria-label="' + e + ' 숫자로 넣기" style="--a:' + Math.round(Math.min(1, Math.max(0, num(v) || 0)) * 1e4) / 1e4 + '">' +
-      '<i class="kdi" aria-hidden="true"></i><output>' + esc(fmt(m, v)) + '</output></button><button type="button" data-a="up"' + w + ' aria-label="' + e + ' 올리기">+</button></div></div>';
+      '<button type="button" class="nb kd' + (x !== null && v > x ? ' pos' : '') + '" data-a="num"' + w + ' aria-label="' + e + ' 숫자로 넣기" style="--a:' + Math.round(Math.min(1, Math.max(0, num(v) || 0)) * 1e4) / 1e4 + (x === null ? '' : ';--c:' + Math.round(x * 1e4) / 1e4) + '">' +
+      '<i class="kdi' + (x === null ? '' : ' zero') + '" aria-hidden="true"></i><output>' + esc(fmt(m, v)) + '</output></button><button type="button" data-a="up"' + w + ' aria-label="' + e + ' 올리기">+</button></div></div>';
   }
+  // v0.34.0: the dial is a track with a mark at --a, filled from --c where the range crosses 0 (.zero; .pos: a + before the value)
   // the block sheet (v0.27.0, plan v0.27.0 A 블록 화면): the head (켜짐, 닫기), the blocks before and after
   // (VIEW.blockNav, [KN]), the reason a rig cannot be edited, the model (Type) under 모델, the values (VIEW.knobs, [KN]:
   // knob pages of the block's own keys, then of 블록 공통, the Advanced Block Edit keys; without it one list), Scene 배정
@@ -1123,15 +1172,16 @@
   // VIEW.blockDup, 빼기). Value cells follow canDo('edit'); a value moved while another write is on the way is not sent
   // and says so (busyNow), so they do not wait on S.busy. Drawn again, the page of values shown stays (VIEW.knobsShown)
   function drawBlock(s, meta, v) {
-    var h = '', own = [], com = [], k, e = canDo('edit'), on = meta.On && kind(meta.On) === 'bool', sl = sceneLine(s);
+    var h = '', own = [], com = [], k, e = canDo('edit'), on = meta.On && kind(meta.On) === 'bool', sl = sceneLine(s), kd = kindOf(s.type);
     function rows(l) { for (var i = 0, x = ''; i < l.length; i++) x += rowHtml(l[i], meta[l[i]], v[l[i]]); return x; }
     // v0.30.0 at: when these values were read (drawn again without a read they keep it), for preRead
     S.cur = { s: s, meta: meta, v: v, at: S.cur && S.cur.v === v ? S.cur.at : Date.now() };
+    if (VIEW.modelKeep && VIEW.modelKeep(s)) return;
     for (k in meta) {
       if (!meta.hasOwnProperty(k) || HIDE[k] || k === 'Type' || !meta[k] || typeof meta[k] !== 'object' || meta[k].type === 'object' || meta[k].type === 'array') continue;
       (COMMON.test(k) ? com : own).push(k);
     }
-    h += '<div class="bh"><h2><small>' + s.n + '번 칸</small>' + esc(s.name) + '</h2>' + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (e ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '" aria-label="지금 ' + (v.On ? '켜짐' : '꺼짐') + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + shutBtn() + '</div>' +
+    h += '<div class="bh k-' + kd + '">' + plate(kd, (on && !v.On ? ' off' : '') + ' big', 27) + '<h2><small>' + s.n + '번 칸 ' + kindName(kd) + '</small>' + esc(s.name) + '</h2>' + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (e ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '" aria-label="지금 ' + (v.On ? '켜짐' : '꺼짐') + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + shutBtn() + '</div>' +
       (VIEW.blockNav ? VIEW.blockNav(s) : '') + (e ? '' : '<p class="hint">' + esc(whyNot('edit')) + '</p>') +
       (meta.Type ? '<div class="sec"><h3>모델</h3>' + rowHtml('Type', meta.Type, v.Type) + '</div>' : '') +
       (VIEW.knobs ? VIEW.knobs(s, meta, v, own, com) : (own.length ? '<div class="sec"><h3>값</h3>' + rows(own) + '</div>' : '') + (com.length ? '<div class="sec"><h3>블록 공통</h3>' + rows(com) + '</div>' : '')) +
@@ -1154,23 +1204,19 @@
     var l = addable(), em = [], i, q = '', h, qe = el.pn.querySelector('#frr-q');
     if (S.sheet === 'add' && qe) q = qe.value;
     for (i = 0; i < S.slots.length; i++) if (S.slots[i].empty) em.push(S.slots[i].n);
-    h = '<div class="bh"><h2><small>블록 넣기</small>' + (n ? n + '번 칸: 빈 칸' : '빈 칸 고르기') + '</h2>' + shutBtn() + '</div>';
+    h = '<div class="bh"><h2><small>' + (n ? n + '번 칸: 빈 칸' : '빈 칸 고르기') + '</small>블록 넣기</h2>' + shutBtn() + '</div>';
     if (!canDo('edit')) { el.pn.innerHTML = h + '<p class="mu">' + esc(whyNot('edit')) + '</p>'; return; }
     if (!em.length) { el.pn.innerHTML = h + '<p class="mu">빈 칸 없음 · 블록을 빼면 빈 칸이 생김</p>'; return; }
     h += '<div class="sec"><h3>넣을 칸</h3><div class="slots">';
     for (i = 0; i < em.length; i++) h += '<button type="button" data-a="pick" data-v="' + em[i] + '" aria-pressed="' + (em[i] === n) + '" aria-label="' + em[i] + '번 칸">+' + em[i] + '</button>';
     h += '</div></div>';
     if (!n) { el.pn.innerHTML = h + '<p class="hint">넣을 칸을 고르면 블록 목록이 나옴</p>'; return; }
-    h += '<div class="sec"><h3>블록</h3><input type="search" id="frr-q" placeholder="블록 이름 찾기" aria-label="블록 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="al">';
-    for (i = 0; i < l.length; i++) h += '<button type="button" data-add="' + l[i] + '" data-can="edit"' + (S.busy ? ' disabled' : '') + '>' + esc(S.types[l[i]]) + '</button>';
-    el.pn.innerHTML = h + '</div></div>';
-    if (q) { el.pn.querySelector('#frr-q').value = q; filterAdd(q); }
+    if (!qe) KL.cur = '';
+    el.pn.innerHTML = h + klHtml(l, 'frr-q', function (i) { return 'data-add="' + i + '"'; });
+    el.pn.querySelector('#frr-q').value = q;
+    filterAdd(q);
   }
-  function filterAdd(q) {
-    var b = el.pn.querySelectorAll('[data-add]'), i;
-    q = q.toLowerCase().replace(/^\s+|\s+$/g, '');
-    for (i = 0; i < b.length; i++) b[i].hidden = !!q && b[i].textContent.toLowerCase().indexOf(q) < 0;
-  }
+  function filterAdd(q) { klShow(q); }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function emptyIndex() {
     for (var i = 0; S.types && i < S.types.length; i++) if (isEmpty(S.types[i])) return i;
@@ -1239,7 +1285,7 @@
   // false stops it; v0.27.1b (GPT review v0.8.0 I) an error with a line of its own (e.hold) stops it, the screen is read
   // again and the line said (빈 칸에 다시 넣기 held)
   function chainSet(n, idx, check, done) {
-    var body = {}, name = S.rigs && S.rigs.loadedName, lost, off0 = S.off, h = null;
+    var body = {}, name = S.rigs && S.rigs.loadedName, k0 = rigKey(S.rigs), lost, off0 = S.off, h = null;
     body['ModuleType' + n] = idx;
     hotW++;
     // values still waiting go first: a chain change can give a block another object name
@@ -1251,6 +1297,8 @@
       if (S.off !== off0) throw new Error('closed');
       if (!check(f.sl[n - 1], f)) throw new Error('slot');
       hotOff(n);
+      // v0.34.1: as a move's (mvWent): it may land in a Rig opened between that read and this write
+      S.went.push({ k: '체인 ' + n + '번 칸 쓰기', at: Date.now(), rig: k0, run: true, u: 'c' });
       return api.put('/Evil/Engine/Patch/Chain', body);
     })).then(function () {
       // what a move put into this slot before is not there any more: its look owed goes
@@ -1264,6 +1312,8 @@
       return load();
     }).then(function (ok) {
       if (!ok) return;
+      // another Rig is open: what its slot n holds says nothing of this write; the read has named it (wentSay)
+      if (!sameRig(S.rigs, k0)) { hotOff(n); return said(); }
       done();
       said();
       if (h && S.slots[n - 1].type !== S.types[idx]) hotOff(n);
@@ -1308,7 +1358,6 @@
     el.save.disabled = S.busy;
     el.copy.hidden = w || S.stale || noList() || typeof r.loadedName !== 'string';
     el.copy.disabled = S.busy || !canDo('copy');
-    el.put.disabled = S.busy || !canDo('edit');
     el.lk.hidden = w;
     if (w) return;
     // a read failed or the rig changed: no write and no copy until a read of the screen succeeds
@@ -1328,6 +1377,8 @@
     if (k === 'On') {
       b = el.pn.querySelector('[data-a="on"]');
       if (b) { b.textContent = v ? '켜짐' : '꺼짐'; b.className = 'tg' + (v ? ' on' : ''); b.setAttribute('aria-pressed', !!v); b.setAttribute('aria-label', '지금 ' + b.textContent); }
+      x = el.pn.querySelector('.bh .pl');
+      if (x) x.className = 'pl k-' + kindOf(c.s.type) + (v ? '' : ' off') + ' big';
       return;
     }
     row = el.pn.querySelector('.row[data-k="' + k.replace(/["\\]/g, '\\$&') + '"]');
@@ -1340,8 +1391,10 @@
     if (o) o.textContent = fmt(m, v);
     if (x && num(v) !== null) x.value = Math.round(v * 1000);
     if (d && d.style && d.style.setProperty) d.style.setProperty('--a', String(Math.round(Math.min(1, Math.max(0, num(v) || 0)) * 1e4) / 1e4));
+    if (d && d.style && d.style.getPropertyValue('--c')) d.className = 'nb kd' + (v > +d.style.getPropertyValue('--c') ? ' pos' : '');
     if (b) { b.textContent = fmt(m, v); b.className = 'tg' + (v ? ' on' : ''); b.setAttribute('aria-pressed', !!v); }
     if (row.querySelector('select') && typeof v === 'number') row.querySelector('select').value = String(v);
+    if (VIEW.modelShown) VIEW.modelShown(row, k, v);
   }
 
   // ------------------------------------------------------------ sending values (one request per key in flight, the newest wins)
@@ -2015,7 +2068,7 @@
     if (!m || !canWrite()) return;
     d = toDisp(m, c.v[k]);
     u = d === null ? '%' : unit(m);
-    a = window.prompt(k + ' 값' + (u ? ' (' + u + ')' : ''), d === null ? String(Math.round((num(c.v[k]) || 0) * 100)) : d === Infinity ? '' : fmt(m, c.v[k]).split(' ')[0]);
+    a = window.prompt(k + ' 값' + (u ? ' (' + u + ')' : ''), d === null ? String(Math.round((num(c.v[k]) || 0) * 100)) : d === Infinity ? '' : fmt(m, c.v[k]).split(' ')[0].replace('−', '-'));
     if (a == null) return;
     n = parseFloat(String(a).replace(',', '.'));
     if (isNaN(n)) return status('숫자가 아님: ' + a);
@@ -3376,7 +3429,7 @@
     g = (e ? (end ? '앰프 뒤 빈 칸 ' : '빈 칸 ') + e + '에' : end ? 'Cab 뒤 빈 칸 없음 · 기기에서 Cab 뒤에' : '빈 칸 없음 · 기기에서') + ' Graphic EQ를 넣고 ' + x.short + '만 켬';
     for (i = 0; i < near.length; i++) {
       b = near[i];
-      if (b.k && b.kp.length) return gainNo('keep', x, b.s.n + ' ' + b.s.name + ' · ' + b.kp.join('·') + '에서 그대로', '표에서 ' + b.kp.join('·') + ' 칸을 끔으로 바꾸면 나옴');
+      if (b.k && b.kp.length) return gainNo('keep', x, b.s.n + ' ' + b.s.name + ' · ' + b.kp.join('·') + '에서 그대로', '편집 탭에서 ' + b.kp.join('·') + ' 칸을 끔으로 바꾸면 나옴');
       if (b.k && b.pr.length) return gainNo('preset', x, b.s.n + ' ' + b.s.name + ' · ' + b.pr.join('·') + '에서 프리셋을 불러와 값이 덮임', '기기에서 그 프리셋 불러오기를 끄면 나옴');
     }
     for (i = 0; i < near.length; i++) if (near[i].m === false) return gainNo('read', x, near[i].s.n + ' ' + near[i].s.name + ' 값을 못 읽음', '다시 읽기');
@@ -3683,13 +3736,14 @@
   // while it holds blocks stops first (GUARD). v0.25.1 (GPT review v0.5.0 M01~M04): a value answer without a key the
   // meta describes as one to write back starts nothing; a move or 다시 넣기 that ends with a value or a scene state read
   // back different, or not read back, is kept (MV.diff): the first 저장 stops, 다시 읽기 compares it again.
-  // MV: on (the switch), rt / rtLd / rtAsk (the chain's Routing as read for the screen read S.ld, and the read asked),
+  // MV: on (the switch, or a yes to the question of the page's first one, [DG]), sw (the switch alone: 블록 넣기 is the
+  // placement mode then), rt / rtLd / rtAsk (the chain's Routing as read for the screen read S.ld, and the read asked),
   // pend (a move that stopped: {rig, blks, step, why, seen: a 저장 press named it}), diff (a move that ran to the end
   // and was not read back as sent: {rig, words: what the line named, seen, blks: the blocks to compare again})
   // v0.33.0, for this page only: slow (a run stopped on the chain: 1.5 s after every chain write from then on), at (when the
   // last block went in, or the unit last changed a value itself), owe (the look owed: { rig, blks }) and its timer oweT,
   // fig (the figures of the runs for the report of the 기기 tab)
-  var MV = { on: false, rt: undefined, rtLd: -1, rtAsk: -1, pend: null, diff: null, slow: false, at: 0, owe: null, oweT: 0, fig: { runs: 0, ms: [], self: 0, again: 0, lost: 0, late: 0 } }, CHAIN = '/Evil/Engine/Patch/Chain';
+  var MV = { on: false, sw: false, rt: undefined, rtLd: -1, rtAsk: -1, pend: null, diff: null, slow: false, at: 0, owe: null, oweT: 0, fig: { runs: 0, ms: [], self: 0, again: 0, lost: 0, late: 0 } }, CHAIN = '/Evil/Engine/Patch/Chain';
   // blocks that name a file (IR, clones, C-Verb, NAM: text keys IR, LoadedClone, ReverbFile..., 22 doc 2.1) stay put
   var FILEB = /^(IR\b|.*Clone|C-Verb|NAM\b|Neural)/i;
   function mvErr(c) { var x = new Error(c); x.status = -1; x.mv = c; return x; }
@@ -3718,6 +3772,8 @@
     return !n || n === b.from || n === b.to || n === b.at || (l.indexOf(b.type + ' 2') < 0 && !(/ 2$/.test(b.type) && l.indexOf(b.type.slice(0, -2)) >= 0)) ? n : -1;
   }
   var WHO = ' 어느 블록인지 모름 · 기기에서 Rig 다시 불러오기';
+  // the way out of a stopped run as '확인할 것' has it: 다시 넣기, of a new order ([DG]) its two ways
+  function wayOut(p) { return p && p.ord ? '이어서 · 처음대로' : '다시 넣기'; }
   function sameBlk(a, b) { return !!(a && b && !a.empty && !a.unknown && a.type === b.type && a.name === b.name); }
   function sceneOf(n) { var x = sceneBy(n); return x ? x.short : 'Scene ' + n; }
   // why the block in slot s cannot be taken out and put back ('' when it can): sl is the chain it was read in
@@ -3764,7 +3820,6 @@
   // Routing not read yet for this screen read · anything else: the reason
   function moveOk(s, d) {
     var n = s ? s.n + d : 0, o = n >= 1 && n <= 14 ? S.slots[n - 1] : null, w;
-    if (!MV.on) return '시험 기능 꺼짐';
     if (!canDo('edit')) return whyNot('edit');
     if (!s || s.empty) return '빈 칸';
     if (!o) return null;
@@ -3772,7 +3827,7 @@
     if ((w = blockWhy(s, S.slots)) || (!o.empty && (w = blockWhy(o, S.slots)))) return w;
     if (emptyIndex() < 0) return '블록 목록에 빈 칸 이름이 없어 옮기지 않음';
     if ((w = sceneWhy(S.scn, S.fs, [s.n, n]))) return w;
-    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 편집 탭의 다시 넣기부터';
+    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 편집 탭의 ' + wayOut(MV.pend) + '부터';
     // v0.25.2 (GPT review v0.6.0 M1): a move of this rig not read back as sent (MV.diff) holds every new move, either way
     // the same words (the sheet says it once); it lets go on a 다시 읽기 that compares it as sent or a save the device
     // confirmed (GUARD.done)
@@ -3786,6 +3841,8 @@
   // the moves); the moves of the open sheet are drawn again with the answer
   function rtRead() {
     var my = S.ld;
+    // before the first yes of the page: as the read of the screen gave it, no request for a sheet that is only looked at
+    if (!MV.on && S.rt0 !== undefined) { MV.rt = S.rt0 == null ? null : String(S.rt0); MV.rtLd = my; return; }
     if (MV.rtAsk === my) return;
     MV.rtAsk = my;
     api.get(CHAIN).then(function (c) {
@@ -3815,11 +3872,14 @@
   VIEW.blockMove = function (s) {
     var u, d, h = '', l = [], line = function (t) { return '<p class="hint" data-mv style="grid-column:1/-1;grid-row:2;margin:0">' + esc(t) + '</p>'; };
     if (!canDo('edit') || !s || s.empty || s.unknown) return '';
-    // v0.30.0 (plan v0.30.0 P3 5): off, where the moves are
-    if (!MV.on) return line('옮기기: 편집 탭 맨 아래 시험 기능 켜기');
     u = moveOk(s, -1);
     d = moveOk(s, 1);
-    if (u === '?' || d === '?') { rtRead(); return line('앞뒤 자리 확인 중'); }
+    if (u === '?' || d === '?') {
+      rtRead();
+      if (MV.rtLd !== S.ld) return line('앞뒤 자리 확인 중');
+      u = moveOk(s, -1);
+      d = moveOk(s, 1);
+    }
     if (u === '') h += mvBtn(s, -1);
     if (d === '') h += mvBtn(s, 1);
     // one reason for both ways, or the one way there is, without naming the side
@@ -3845,8 +3905,8 @@
       (l.out.length ? '<p class="hint">빠진 블록: ' + esc(l.out.join(', ')) + '</p>' : '') + (l.back.length ? '<p class="hint">값을 못 되쓴 블록: ' + esc(l.back.join(', ')) + '</p>' : '') +
       (l.who.length ? '<p class="hint">' + esc(l.who.join(', ') + WHO) + '</p>' : '');
     if (l.who.length) return h + '</div>';
-    if (!sameRig(S.rigs, p.rig)) return h + '<p class="hint">' + esc(p.rig.loadedName) + ' Rig의 블록 · Rig가 바뀌어 다시 넣기 못 함 · 기기에서 ' + esc(p.rig.loadedName) + ' Rig를 다시 부르면 다시 넣기, 저장 전이라 처음 상태일 수 있음</p></div>';
-    return h + '<button type="button" class="wide" data-a="mvundo" data-can="edit"' + (S.busy || !canDo('edit') ? ' disabled' : '') + '>다시 넣기</button>' +
+    if (!sameRig(S.rigs, p.rig)) return h + '<p class="hint">' + esc(p.rig.loadedName) + ' Rig의 블록 · Rig가 바뀌어 ' + wayOut(p) + ' 못 함 · 기기에서 ' + esc(p.rig.loadedName) + ' Rig를 다시 부르면 ' + wayOut(p) + ', 저장 전이라 처음 상태일 수 있음</p></div>';
+    return h + (p.ord ? ordWays() : '<button type="button" class="wide" data-a="mvundo" data-can="edit"' + (S.busy || !canDo('edit') ? ' disabled' : '') + '>다시 넣기</button>') +
       (canDo('edit') ? '' : '<p class="hint">' + esc(whyNot('edit')) + '</p>') + '<p class="hint">기억한 값과 Scene 배정을 되씀 · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태</p></div>';
   }
   // a block's values as the device answers them now, with its keys described (meta read again): {meta, v, keys}. The
@@ -3989,9 +4049,10 @@
       m.exp[p.n - 1] = p.idx;
       hotOff(p.n);
       hotW++;
-      t = Date.now();
+      // open: a chain write not seen in the chain yet, since when (mvStop); one the unit refused is none
+      t = m.open = Date.now();
       mvWent(m, '체인 ' + p.n + '번 칸 쓰기', 'c');
-      return track(api.put(CHAIN, body));
+      return track(api.put(CHAIN, body)).then(null, function (e) { if (e && e.status > 0) m.open = 0; throw e; });
     }).then(function () {
       m.chAt = m.wAt = Date.now();
       if (!p.out) MV.at = m.chAt;
@@ -3999,6 +4060,7 @@
     }).then(function (k) {
       // the block is in from the look that shows it: the quiet time counts from there
       if (!p.out && !MV.slow) MV.at = Math.max(MV.at, k.t0);
+      m.open = 0;
       m.seen = k;
       // the grid shows the chain as the step left it
       keep(k.sl);
@@ -4486,14 +4548,19 @@
   }
   // what of a run may have gone into the Rig on the screen ('' or the sentence with its ' · ')
   function mvInto() { return S.wentAt && sameRig(S.rigs, S.wentAt.rig) ? S.wentAt.w : ''; }
+  // v0.34.1: with a chain write not seen yet (its answer lost, or closed right after it) the unit may still do it: the chain is read
+  // once that write has had its 1.5 s, else a block on its way out would be taken for one that never left
   var UNK = ' · 변경 여부 미확인 (다시 읽기)';
   function mvStop(m, e) {
-    var why = mvWhy(e, m.op), slow = mvPace(m, e);
-    S.busy = false;
-    S.job = '';
-    (e && (e.changed || e.other) ? S.lp || Promise.resolve(false) : load()).then(function (ok) {
+    var why = mvWhy(e, m.op), slow = mvPace(m, e), other = !!e && !!(e.changed || e.other), t = m.open && !other ? m.open + SETTLE_MS - Date.now() : 0;
+    function read() {
+      S.busy = false;
+      S.job = '';
+      return other ? S.lp || Promise.resolve(false) : load();
+    }
+    (t > 0 ? wait(t).then(read) : read()).then(function (ok) {
       var here = sameRig(S.rigs, m.rk), left = [], i, b, n, l, rn = m.rk.loadedName, now = S.rigs && S.rigs.loadedName, all,
-        unk = ok !== true && !(e && (e.changed || e.other)) && m.sent, went = here ? '' : mvInto(), part = false;
+        unk = ok !== true && !other && m.sent, went = here ? '' : mvInto(), part = false;
       if (!here && typeof now === 'string') why = '기기의 Rig가 바뀜 (지금 ' + (now || '이름 없음') + (now === rn ? ', ID 다름' : '') + ')';
       // v0.33.0: with one block not done the others stay too: one that read as sent may still fall back to its defaults
       for (i = 0; i < m.blks.length; i++) part = part || (!m.blks[i].done && (m.blks[i].sent || m.blks[i].outOk));
@@ -4511,7 +4578,7 @@
       unk = unk && left.length > 0;
       if (left.length) {
         // cur: the Scene the 켜짐 kept belongs to (mvScene)
-        MV.pend = { rig: m.rk, blks: left, step: m.step, why: why, seen: false, cur: m.cur };
+        MV.pend = { rig: m.rk, blks: left, step: m.step, why: why, seen: false, cur: m.cur, ord: m.ord };
         // the box in '확인할 것' says it too (its lists come from the screen, read before the move); mvKnown takes it off
         if (unk) { MV.pend.unk = true; MV.pend.why = why + UNK; }
       } else if (m.undo) MV.pend = null;
@@ -4524,9 +4591,13 @@
       say(went + (m.sent ? m.stopW : m.notW) + ': ' + m.step + ' · ' + why +
         (unk ? ' · 기기를 못 읽어 변경 여부 미확인 · 다시 읽기 뒤 편집 탭의 확인할 것'
           : l ? (here ? '' : ' · ' + rn + '에서') + (l.outT.length ? ' · 빠진 블록: ' + l.outT.join(', ') : '') + (l.backT.length ? ' · 값을 못 되쓴 블록: ' + l.backT.join(', ') : '') +
-          (l.who.length ? ' · ' + l.who.join(', ') + WHO : here ? ' · 편집 탭의 다시 넣기' : ' · 다시 넣기는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
+          (l.who.length ? ' · ' + l.who.join(', ') + WHO : here ? ' · 편집 탭의 ' + wayOut(m) : ' · ' + wayOut(m) + '는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
           : m.sent ? ' · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태' : ' · 바뀐 것 없음') + (all && here && !left.length ? ' · 다시 읽기로 비교' : '') + slow + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
-      if (left.length) menu();
+      if (left.length) {
+        menu();
+        if (!root.activeElement) todoSee();
+      }
+      if (m.fell) m.fell(left.length > 0 || m.sent);
     });
   }
   // the blocks a stopped move left: out of the chain (with the slot it came from) and back in without their values
@@ -4564,7 +4635,7 @@
     }
     if (h && !MV.pend.seen) {
       MV.pend.seen = true;
-      return '저장 안 함 · 옮기다 멈춘 블록' + h + (pendLists(MV.pend).who.length ? '' : ' · 다시 넣기 먼저') + ' · 이대로 저장하려면 저장 한 번 더';
+      return '저장 안 함 · 옮기다 멈춘 블록' + h + (pendLists(MV.pend).who.length ? '' : ' · ' + wayOut(MV.pend) + ' 먼저') + ' · 이대로 저장하려면 저장 한 번 더';
     }
     if (!d || d.seen || !sameRig(S.rigs, d.rig)) return '';
     d.seen = true;
@@ -4588,12 +4659,15 @@
     return l.join(' · ');
   };
   // the block in slot s one slot to the front (d -1) or back (d 1), the neighbour into its slot
-  function moveBlock(s, d) {
-    var name = S.rigs && S.rigs.loadedName, t = s.n + d, o = S.slots[t - 1], A, B, m;
-    if (S.busy || !canWrite() || moveOk(s, d) !== '') return;
+  // yes: said to the question of the page's first one ([DG] gateAsk), in place of the confirm
+  function moveBlock(s, d, yes) {
+    var name = S.rigs && S.rigs.loadedName, t = s.n + d, o = S.slots[t - 1], A, B, m, w;
+    if (S.busy || !canWrite() || !MV.on) return;
+    // the screen read again under the question: the run reads the Routing itself
+    if ((w = moveOk(s, d)) !== '' && !(yes && w === '?')) return yes ? dgSay('방금', (w || '옮길 칸 없음') + ' · 보낸 것 없음') : undefined;
     A = mvBlk(s, t);
     B = o.empty ? null : mvBlk(o, s.n);
-    if (!window.confirm(s.n + '번 ' + s.name + (B ? ' ↔ ' + t + '번 ' + o.name + ' 자리 바꾸기' : ' → ' + t + '번 빈 칸으로 옮기기') + ' (시험 기능) · 빼고 다시 넣기: 체인 쓰기 ' + (B ? 4 : 2) +
+    if (!yes && !window.confirm(s.n + '번 ' + s.name + (B ? ' ↔ ' + t + '번 ' + o.name + ' 자리 바꾸기' : ' → ' + t + '번 빈 칸으로 옮기기') + ' (시험 기능) · 빼고 다시 넣기: 체인 쓰기 ' + (B ? 4 : 2) +
       '번, 값과 Scene 배정은 다시 써서 확인 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태' + holdWarn())) return;
     m = { name: name, rk: rigKey(S.rigs), blks: B ? [A, B] : [A], ops: [], step: '읽기', sent: false, undo: false, ing: '블록 옮기는 중', stopW: '블록 옮기기 멈춤', notW: '블록 옮기지 않음',
       // v0.30.0: moved, its sheet opens again on the new slot (one more ↑ / ↓ from there), unless another tab or sheet was
@@ -4653,8 +4727,15 @@
       });
     });
   }
-  ACT.mvsw = function () { MV.on = !MV.on; tabDraw(); if (S.cur && S.sheet === 'block') mvRedraw(); };
-  ACT.mv = function (t) { if (S.cur) moveBlock(S.cur.s, +t.getAttribute('data-v') < 0 ? -1 : 1); };
+  ACT.mvsw = function () { MV.on = MV.sw = !MV.on; tabDraw(); if (S.cur && S.sheet === 'block') mvRedraw(); };
+  ACT.mv = function (t) {
+    var s = S.cur && S.cur.s, d = +t.getAttribute('data-v') < 0 ? -1 : 1, o;
+    if (!s || MV.on) return s && moveBlock(s, d);
+    if (S.busy || moveOk(s, d) !== '') return;
+    o = S.slots[s.n + d - 1];
+    gateAsk({ t: '블록 옮기기', at: s.name + ' ' + s.n + ' → ' + (s.n + d) + '번 칸' + (o.empty ? '' : ' · 블록 2개 자리 바뀜'), sec: ordTime(o.empty ? 1 : 2, ordV(s.type) + (o.empty ? 0 : ordV(o.type))),
+      note: dgNoise(o.empty ? [s] : [s, o]), w: '옮기기', go: function () { moveBlock(s, d, true); } });
+  };
   ACT.mvundo = function () { moveUndo(); };
   // v0.25.1 (M03, M04): 다시 읽기 while a move is kept compares it again once the read of the screen is in, on the same
   // rig: one value read per block of it (2 at most) and the scene states as read; all as sent lets it go. Nothing kept:
@@ -4720,7 +4801,7 @@
       if (l.back.length) w.push('값을 못 되쓴 블록: ' + l.back.join(', '));
       if (l.who.length) w.push(l.who.join(', ') + WHO);
       status();
-      say('멈춘 옮기기 다시 확인: ' + w.join(' · ') + (l.who.length ? '' : ' · 편집 탭의 다시 넣기'));
+      say('멈춘 옮기기 다시 확인: ' + w.join(' · ') + (l.who.length ? '' : ' · 편집 탭의 ' + wayOut(p)));
     });
   }
   // ---- [T3] end
@@ -4745,7 +4826,7 @@
     var h = '', i, k;
     for (i = 0; i < TABS.length; i++) {
       k = TABS[i][0];
-      h += '<button type="button" role="tab" id="frr-tab-' + k + '" data-a="tab" data-v="' + k + '" aria-selected="' + (S.tab === k) + '" aria-controls="frr-t-' + k + '">' + TABS[i][1] + '</button>';
+      h += '<button type="button" role="tab" id="frr-tab-' + k + '" data-a="tab" data-v="' + k + '" aria-selected="' + (S.tab === k) + '" aria-controls="frr-t-' + k + '">' + sg(k, 22) + TABS[i][1] + '</button>';
     }
     return h;
   }
@@ -4753,6 +4834,7 @@
     var i, known = false;
     for (i = 0; i < TABS.length; i++) known = known || TABS[i][0] === k;
     if (!known) return;
+    if (S.tab !== k) modeEnd('tab');
     if (S.sheet) shut();
     S.tab = k;
     if (el.scr) el.scr.scrollTop = 0;
@@ -4805,8 +4887,40 @@
   // back: 4 GET, 1 PUT. Another rig: nothing sent, the screen read again; a switch changed: nothing sent, read again.
   // fire() (the 편집 tab's scene sheet, TST rigs) is unchanged.
   CAN.play = function () { return !S.fs ? 'Scene 정보를 못 읽음' : !S.scn || !S.scn.ok ? ((S.scn && S.scn.why) || 'Scene 확인 못 함') : ''; };
+  // v0.34.0 (plan v0.33.0 part 1, 3.3) what a Scene stores, drawn from the chain and the FootSwitch read for the screen (no
+  // block is read here): the path of the rig as the Scene now stores it, and on each pad the blocks the one-state Scenes do
+  // not all store alike, in chain order, PL_MAX at most
+  var PL_MAX = 5;
+  function modeCls(m) { return m === 1 ? '' : m === 2 ? ' off' : ' kep'; }
+  function stripHtml(x) {
+    var h = '', i, s;
+    for (i = 0; i < S.slots.length; i++) {
+      s = S.slots[i];
+      h += s.empty ? '<u></u>' : plate(kindOf(s.type), s.unknown ? ' unk' : modeCls(x && !x.two ? modeAt(x.n, s.n) : 0), 16);
+    }
+    return h ? '<div class="strip" aria-hidden="true">' + h + '</div>' : '';
+  }
+  function plDiff() {
+    var c = S.scn, l = [], one = [], i, j, m;
+    for (i = 0; c && c.ok && i < c.list.length; i++) if (!c.list[i].two) one.push(c.list[i].n);
+    for (i = 0; one.length > 1 && i < S.slots.length; i++) {
+      for (j = 1, m = cvBlk(S.slots[i]) ? modeAt(one[0], S.slots[i].n) : null; j < one.length && m !== null; j++) if (modeAt(one[j], S.slots[i].n) !== m) { l.push(S.slots[i]); break; }
+    }
+    // ab: the Scenes do not all store the same amp side
+    for (l.ab = false, j = 1; j < one.length; j++) if (S.fs['SceneDoubleSwitch' + one[j]] !== S.fs['SceneDoubleSwitch' + one[0]]) l.ab = true;
+    return l;
+  }
+  function plSide(x) { var v = S.fs['SceneDoubleSwitch' + x.n]; return v === 1 || v === 2 ? stateName(0, v) : ''; }
+  function plRows(x, l) {
+    var h = '', i, m;
+    for (i = 0; i < l.length && i < (l.length > PL_MAX ? PL_MAX - 1 : PL_MAX); i++) {
+      m = modeAt(x.n, l[i].n);
+      h += '<i class="' + (m === 1 ? 'on' : '') + '">' + plate(kindOf(l[i].type), modeCls(m) + ' xs', 14) + '<span>' + esc(l[i].name) + '</span></i>';
+    }
+    return h ? '<i class="pdl" aria-hidden="true">' + h + (l.length > PL_MAX ? '<i class="more">+' + (l.length - PL_MAX + 1) + '</i>' : '') + '</i>' : '';
+  }
   VIEW.playScenes = function () {
-    var c = S.scn, k, h, i, x, now, cur, nm, on;
+    var c = S.scn, k, h, i, x, now, cur, nm, on, l;
     // nothing read yet (the first read on the way): the header says 기기 읽는 중
     if (!S.rigs && !S.stale) return '';
     if (!S.fs || !c) return '<p class="mu">Scene 정보를 못 읽음 · 다시 읽기</p>';
@@ -4814,21 +4928,25 @@
     k = cols();
     on = canDo('play') && !S.busy;
     now = sceneBy(c.cur);
-    h = '<p class="plnow"><em>지금</em><b>' + (now ? esc(now.label) : 'Scene 확인 못 함') + '</b></p><div class="pad k' + k.length + '">';
+    l = plDiff();
+    nm = now && now.label.slice(now.short.length + 1);
+    h = '<div class="plh"><p class="plnow"><em>지금</em><b' + (now ? '>' + now.short + (nm ? ' <span>' + esc(nm) + '</span>' : '') : ' class="no">Scene 확인 못 함') + '</b></p>' +
+      (now && !now.two && plSide(now) ? '<p class="plm">앰프 <b>' + plSide(now) + '</b></p>' : '') + stripHtml(now) + '</div>';
+    if (c.list.length > 3) h += '<div class="seg" role="group" aria-label="뱅크">' + bankBtn('A') + bankBtn('B') + '</div>';
+    h += '<div class="pad k' + k.length + '">';
     for (i = 0; i < k.length; i++) {
       x = k[i];
       cur = c.cur === x.n;
       nm = x.label.length > x.short.length ? x.label.slice(x.short.length + 1) : '';
       h += x.two ? '<span class="pb two"><b>' + x.short + '</b><span>두 상태 · 기기에서</span></span>'
         : '<button type="button" class="pb' + (cur ? ' now' : '') + '" data-a="plfire" data-v="' + x.n + '" data-can="play"' + (on ? '' : ' disabled') + (cur ? ' aria-current="true"' : '') +
-          ' aria-label="Scene ' + esc(x.label) + ' 부르기' + (cur ? ' (지금 Scene)' : '') + '"><b>' + x.short + '</b><span>' + esc(nm) + '</span>' + (cur ? '<em>지금</em>' : '') + '</button>';
+          ' aria-label="Scene ' + esc(x.label) + ' 부르기' + (cur ? ' (지금 Scene)' : '') + '"><b>' + x.short + '</b><span>' + esc(nm) + '</span>' + (cur ? '<em>지금</em>' : '') + plRows(x, l) + (l.ab ? '<small aria-hidden="true">앰프 <b>' + (plSide(x) || '그대로') + '</b></small>' : '') + '</button>';
     }
     h += '</div>';
-    if (c.list.length > 3) h += '<div class="seg" role="group" aria-label="뱅크">' + bankBtn('A') + bankBtn('B') + '</div>';
     // why the buttons are off: the mapping not confirmed, or (a read failed, no rig name) whyNot's line
     if (!c.ok) h += '<p class="hint">' + esc(c.why) + ' · 기기 화면에서</p>';
     else if (!canDo('play')) h += '<p class="hint">' + esc(whyNot('play')) + '</p>';
-    return h + '<p class="hint">연주 탭: 부르기만 · 값과 블록은 편집 탭</p>';
+    return h;
   };
   ACT.plfire = function (t) { playFire(+t.getAttribute('data-v')); };
   function playFire(n) {
@@ -4906,7 +5024,7 @@
   // came from there), kept (the marks as stored)
   var LD = { on: false, form: '', ok: 0, bad: { id: 0, name: 0 }, arg: null, wrote: null, was: null, prev: false, kept: '[null,null]', q: '', open: -1, list: null, openN: '' },
     LD_KEY = 'flexrig.remote.load.v1', LDP = { h: {}, inp: false, on: false, hold: null, fired: false, tip: 0 },
-    LD_HINT = '<p class="hint">불러온 뒤 기기를 다시 읽어 요청과 비교 · 저장 안 한 변경은 묻고, 확인 안 된 값이 있으면 막음 · 켠 상태는 이 폰에 남음</p>';
+    LD_HINT = '<p class="hint">기기에서 확인 전 · 불러온 뒤 기기를 다시 읽어 요청과 비교 · 저장 안 한 변경은 묻고, 확인 안 된 값이 있으면 막음 · 켠 상태는 이 폰에 남음</p>';
   // the stored part, read once ({ v: 1, on, form }; no storage or another shape: off, as a new phone). v0.30.0 wrote and
   // sdirty: the rig (name and id) of LD.wrote and of S.sdirty, each only while it stands
   (function () {
@@ -5200,7 +5318,7 @@
   }
   // ---- the Rig tab: built once, its parts set only when their html changed (the search text and the open row stay)
   function ldRow() {
-    return '<div class="row swr"><div class="rl"><b>Rig 불러오기</b><span class="gl">목록의 불러오기 · 연주 탭의 이전·다음</span></div>' +
+    return '<div class="row swr"><div class="rl"><b>Rig 불러오기</b> <i class="try">시험 기능</i><span class="gl">목록의 불러오기 · 연주 탭의 이전·다음</span></div>' +
       '<button type="button" class="tg' + (LD.on ? ' on' : '') + '" data-a="ldsw" aria-pressed="' + LD.on + '" aria-label="시험 기능: Rig 불러오기">' + (LD.on ? '켜짐' : '꺼짐') + '</button></div>';
   }
   function rigPart(box, id, h) {
@@ -5224,22 +5342,26 @@
       if (shown >= 300) continue;
       shown++;
       now = i === cur;
-      h += '<button type="button" class="rr' + (now ? ' now' : '') + '" data-a="rigrow" data-v="' + i + '" aria-expanded="' + (LD.open === i) + '"' + (now ? ' aria-current="true"' : '') + '><span>' + esc(n) + '</span>' +
-        (now ? '<em>지금</em>' : '') + (/^TST-/.test(n) ? '<i>TST</i>' : '') + '</button>';
+      h += '<button type="button" class="rg' + (now ? ' cur' : '') + (/^TST-/.test(n) ? ' tst' : '') + '" data-a="rigrow" data-v="' + i + '" aria-expanded="' + (LD.open === i) + '"' + (now ? ' aria-current="true"' : '') + '><small>' + (i + 1) + '</small><span>' + esc(n) + '</span>' +
+        (/^TST-/.test(n) ? '' : '<i>' + sg('lock', 16) + '읽기만</i>') + (now ? '<em>지금</em>' : '') + '</button>';
       if (LD.open !== i) continue;
-      h += '<div class="ro2">' + (now ? '<p class="hint">지금 열린 Rig</p>' : cnt['=' + n] > 1 ? '<p class="hint">같은 이름이 둘이라 불러오기 막음</p>'
+      h += '<div class="rgo">' + (now ? '<p class="hint">지금 열린 Rig</p>' : cnt['=' + n] > 1 ? '<p class="hint">같은 이름이 둘이라 불러오기 막음</p>'
         : '<button type="button" class="wide pri" data-a="rigload" data-v="' + i + '" data-can="load"' + (S.busy || w ? ' disabled' : '') + ' aria-label="' + esc(n) + ' 불러오기">불러오기</button>' +
         (w ? '<p class="hint">' + esc(w) + '</p>' : '')) + '</div>';
     }
     if (m > shown) h += '<p class="hint">외 ' + (m - shown) + '개 · 찾기로 좁히기</p>';
-    return ['기기 목록 ' + (q ? m + '/' : '') + l.names.length + '개 · 기기 순서', h];
+    return ['기기 목록 ' + (q ? m + '/' : '') + l.names.length + ' · 기기 순서', h];
   }
   // v0.27.0 새 이름으로 저장 lives here only (the menu is gone), with the line about 저장 the menu had
   function rigNowHtml() {
-    var n = (S.rigs || {}).loadedName, c = canDo('copy'), s = canDo('saveas'), h = '<h3>지금 Rig</h3>';
+    var n = (S.rigs || {}).loadedName, c = canDo('copy'), s = canDo('saveas'), f = S.scn, i, h = '<h3>' + (n ? esc(n) + ' <span class="tag">지금</span>' : '지금 Rig') + '</h3>' + stripHtml(f && sceneBy(f.cur));
+    if (f && f.list.length) {
+      for (i = 0, h += '<p class="rgs">'; i < f.list.length; i++) h += '<span><b>' + f.list[i].short + '</b>' + esc(f.list[i].label.slice(f.list[i].short.length)) + '</span>';
+      h += '</p>';
+    }
     if (c) h += '<button type="button" class="wide" data-a="copy" data-can="copy"' + (S.busy ? ' disabled' : '') + '>복사본 만들기</button>';
     if (s) h += '<button type="button" class="wide" data-a="saveas" data-can="saveas"' + (S.busy ? ' disabled' : '') + '>새 이름으로 저장</button>' +
-      '<p class="hint" id="frr-sv">저장: 이 Rig에 덮어씀 · 새 이름으로 저장: 지금 값으로 새 TST Rig를 만들고 그 Rig를 고침</p>';
+      '<p class="hint" id="frr-sv">지금 값으로 새 TST Rig · 그 뒤 편집은 새 Rig · 위의 저장은 이 Rig에 덮어씀</p>';
     if (!c && !s) h += '<p class="hint">' + esc(whyNot(typeof n === 'string' && /^TST-/.test(n) ? 'saveas' : 'copy')) + '</p>';
     return h;
   }
@@ -5250,7 +5372,7 @@
     ldHook();
     if (!box.querySelector('#frr-rq')) {
       box.innerHTML = '<input id="frr-rq" type="search" placeholder="Rig 찾기" aria-label="Rig 찾기" autocomplete="off" autocapitalize="off" spellcheck="false">' +
-        '<p id="frr-rc" class="hint"></p><div id="frr-rl"></div><div id="frr-rn2" class="sec"></div><div id="frr-ld" class="sec"></div>';
+        '<p id="frr-rc" class="hint"></p><div id="frr-rl"></div><div id="frr-rn2" class="rgn"></div><div id="frr-ld" class="sec"></div>';
       LDP.h = {};
       box.querySelector('#frr-rq').value = LD.q;
     }
@@ -5262,14 +5384,14 @@
     rigPart(box, 'rc', esc(x[0]));
     rigPart(box, 'rl', x[1]);
     rigPart(box, 'rn2', rigNowHtml());
-    rigPart(box, 'ld', '<h3>시험 기능 <span>기기에서 확인 전</span></h3>' + ldRow() + LD_HINT);
+    rigPart(box, 'ld', ldRow() + LD_HINT);
   };
   // ---- 연주: the previous and next rig of the device's list (TST rigs too), a press of 600 ms loads
   function rigNavBtn(i, w, a) {
     var n = LD.list && LD.list[i];
     if (typeof n !== 'string') return '<button type="button" class="rnb" disabled aria-label="' + w + ' Rig 없음">' + a + '</button>';
     return '<button type="button" class="rnb" data-a="rignav" data-hold="1" data-v="' + i + '" data-can="load"' + (S.busy || !canDo('load') ? ' disabled' : '') +
-      ' aria-label="' + w + ' Rig ' + esc(n) + ' · 길게 눌러 불러오기">' + (a === '‹' ? '‹ <span>' + esc(n) + '</span>' : '<span>' + esc(n) + '</span> ›') + '</button>';
+      ' aria-label="' + w + ' Rig ' + esc(n) + ' · 길게 눌러 불러오기">' + (w === '이전' ? a + '<span>' + esc(n) + '</span>' : '<span>' + esc(n) + '</span>' + a) + '</button>';
   }
   VIEW.rigNav = function () {
     var l = rigLists(S.rigs), cur;
@@ -5280,7 +5402,7 @@
     if (cur < 0) return '<p class="hint">지금 Rig가 기기 목록에 없음</p>';
     // v0.31.0 (plan v0.31.0 R3) while Rig 불러오기 is off the two would send nothing: where the rig stands and the way to the list
     if (!LD.on) return '<div class="rnv off"><span class="rnp">Rig ' + (cur + 1) + '/' + l.names.length + '</span><button type="button" data-a="tab" data-v="rig">Rig 목록</button></div>';
-    return '<div class="rnv">' + rigNavBtn(cur - 1, '이전', '‹') + '<span class="rnp">' + (cur + 1) + '/' + l.names.length + '</span>' + rigNavBtn(cur + 1, '다음', '›') + '</div>' +
+    return '<div class="rnv">' + rigNavBtn(cur - 1, '이전', sg('prev', 20)) + '<span class="rnp">Rig ' + (cur + 1) + '/' + l.names.length + '</span>' + rigNavBtn(cur + 1, '다음', sg('next', 20)) + '</div>' +
       '<p class="hint">이전·다음 Rig: 길게 눌러 불러오기 · 기기 목록 순서</p>';
   };
   // the hold (listeners on root, added once from the first PANE or VIEW call): 600 ms on a [data-hold] button loads its
@@ -5335,7 +5457,7 @@
     clearTimeout(LDP.tip);
     LDP.tip = setTimeout(function () {
       if (el.st.textContent === S.tip) status();
-      else if (el.cn && el.cn.textContent === S.tip) el.cn.textContent = S.cnBase;
+      else if (el.cn && el.cn.textContent === S.tip) cnPut(S.cnBase);
     }, 4000);
   };
   ACT.ldsw = function () {
@@ -5569,21 +5691,24 @@
     if (CKV.box !== box || !box.querySelector('#frr-ck')) {
       CKV.box = box;
       CKV.run = CKV.res = CKV.lg = null;
-      box.innerHTML = '<div class="sec"><h3>기기</h3><div class="row"><div class="rl"><b>연결</b><span id="frr-di-cn"></span></div></div>' +
-        '<div class="row"><div class="rl"><b>기기</b><span id="frr-di-dev"></span></div></div><div class="row"><div class="rl"><b>리모컨</b><span id="frr-di-rv"></span></div></div></div>' +
+      box.innerHTML = '<h2 class="dvn" id="frr-di-dev"></h2><p class="dvs" id="frr-di-cn"></p><div class="sec"><div class="row"><div class="rl"><b>펌웨어</b><span id="frr-di-fw"></span></div></div>' +
+        '<div class="row"><div class="rl"><b>리모컨</b><span id="frr-di-rv"></span></div></div></div>' +
         '<div class="sec" id="frr-ck"><h3>API 확인 <span>읽기만 · ' + CKN + '건</span></h3><div id="frr-ckr"></div>' +
         '<p class="hint">기기에 무엇이 있는지 읽기만 함 · 값은 담지 않고 이름과 종류만 · 끝나면 보고서 복사해 전달 · 공식 편집기 위에서 돌리면 편집기가 부른 주소도 담김</p>' +
         '<div id="frr-ckd"></div><p id="frr-ckm" class="hint" role="status"></p></div>' +
         '<div class="sec" id="frr-dlog"><h3>기록 <span>최근 5개</span></h3><div id="frr-dlg"></div></div>' +
-        '<div class="sec"><h3>도움말</h3><a class="lnk" href="https://kshc11-art.github.io/investing/#remote" target="_blank" rel="noopener noreferrer">리모컨 매뉴얼</a></div>' +
-        '<div class="sec"><button type="button" class="wide" data-a="close">리모컨 닫기</button></div>';
+        '<div class="sec"><a class="lnk" href="https://kshc11-art.github.io/investing/#remote" target="_blank" rel="noopener noreferrer">리모컨 매뉴얼' + sg('next', 18) + '</a></div>' +
+        '<div class="sec"><button type="button" class="wide end" data-a="close">리모컨 닫기</button><p class="hint">닫은 뒤 보내는 것 없음</p></div>';
       ckSay(CKV.msg);
     }
     // the device's name as status() makes it (S.dev is set after the first drawGrid of a read)
     dn = String(g.DeviceName || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '') || S.dev || 'Flex Prime';
-    // the header's own words: a later read's time here beside the header's was two numbers for one line
-    set('frr-di-cn', linked() ? String(S.cnBase || '연결됨 ' + S.ms + 'ms').split(' · ')[0] : '연결 확인 안 됨');
-    set('frr-di-dev', dn + ' · ' + (g.AppVersion != null && g.AppVersion !== '' ? '펌웨어 ' + ckFlat(g.AppVersion) : '펌웨어 모름'));
+    // v0.34.0 the one place a time stands: of a single read (rtMs, the blocks of 편집), else of the read of the whole screen
+    set('frr-di-cn', linked() ? '연결됨 · ' + (rtMs() ? '한 번 읽기 ' + rtMs() : '화면 읽기 ' + S.ms) + ' ms' + S.cnBase.replace(/^[^·]*?(?= · |$)/, '') : S.lost ? '연결 끊김' : '연결 확인 안 됨');
+    x = box.querySelector('#frr-di-cn');
+    x.className = 'dvs' + (!linked() && S.lost ? ' bad' : '');
+    set('frr-di-dev', dn);
+    set('frr-di-fw', g.AppVersion != null && g.AppVersion !== '' ? ckFlat(g.AppVersion) : '모름');
     set('frr-di-rv', '버전 ' + RV + ' · 주소 ' + location.pathname);
     // v0.27.0 기록 (the menu's log of 5, newest first), set only when it changed (logLine draws it when a result comes)
     if (!S.log.length) lg = '<p class="hint">아직 없음</p>';
@@ -5656,8 +5781,8 @@
   VIEW.blockNav = function (s) {
     var a = knNear(s.n, -1), b = knNear(s.n, 1), x = a && S.slots[a - 1], y = b && S.slots[b - 1];
     if (!a && !b) return '';
-    return '<div class="bnav">' + (a ? '<button type="button" data-a="blk" data-v="-1" aria-label="앞 블록 ' + a + '번 ' + esc(x.name) + '">‹ <span>' + a + ' ' + esc(x.name) + '</span></button>' : '') +
-      (b ? '<button type="button" data-a="blk" data-v="1" aria-label="뒤 블록 ' + b + '번 ' + esc(y.name) + '"><span>' + b + ' ' + esc(y.name) + '</span> ›</button>' : '') + '</div>';
+    return '<div class="bnav">' + (a ? '<button type="button" data-a="blk" data-v="-1" aria-label="앞 블록 ' + a + '번 ' + esc(x.name) + '">' + sg('prev', 18) + '<span>' + a + ' ' + esc(x.name) + '</span></button>' : '') +
+      (b ? '<button type="button" data-a="blk" data-v="1" aria-label="뒤 블록 ' + b + '번 ' + esc(y.name) + '"><span>' + b + ' ' + esc(y.name) + '</span>' + sg('next', 18) + '</button>' : '') + '</div>';
   };
   ACT.blk = function (t) {
     var n = S.sel && knNear(S.sel, +t.getAttribute('data-v') < 0 ? -1 : 1);
@@ -5681,8 +5806,10 @@
       for (j = 0; j < l[i][1].length; j++) h += rowHtml(l[i][1][j], meta[l[i][1][j]], v[l[i][1][j]]);
       h += '</div>';
     }
-    return '<div class="sec"><p id="frr-kph" class="kph"><span aria-live="polite">' + l[p][0] + (n < 2 ? '' : ' ' + (p + 1) + '/' + n) + '</span>' + (n < 2 ? '' :
-      '<button type="button" data-a="pg" data-v="-1" aria-label="앞 쪽"' + (p ? '' : ' disabled') + '>‹</button><button type="button" data-a="pg" data-v="1" aria-label="뒤 쪽"' + (p < n - 1 ? '' : ' disabled') + '>›</button>') +
+    // v0.34.0 a point per page, a ring for 블록 공통 (knHead moves .on)
+    for (i = 0, j = ''; i < n; i++) j += '<i class="' + (l[i][0] === '값' ? '' : 'com') + (i === p ? ' on' : '') + '"></i>';
+    return '<div class="sec k-' + kindOf(s.type) + '"><p id="frr-kph" class="kph"><span aria-live="polite">' + l[p][0] + (n < 2 ? '' : ' ' + (p + 1) + '/' + n) + '</span>' + (n < 2 ? '' :
+      '<i class="kpd" aria-hidden="true">' + j + '</i><button type="button" data-a="pg" data-v="-1" aria-label="앞 쪽"' + (p ? '' : ' disabled') + '>' + sg('prev', 20) + '</button><button type="button" data-a="pg" data-v="1" aria-label="뒤 쪽"' + (p < n - 1 ? '' : ' disabled') + '>' + sg('next', 20) + '</button>') +
       '</p><div class="kp" id="frr-kp">' + h + '</div></div>';
   };
   function knBox() { return el.pn && el.pn.querySelector ? el.pn.querySelector('#frr-kp') : null; }
@@ -5704,6 +5831,7 @@
     if (sp.textContent !== t) sp.textContent = t;
     b = hd.querySelectorAll('[data-a="pg"]');
     if (b.length === 2) { b[0].disabled = !i; b[1].disabled = i >= c.length - 1; }
+    for (b = hd.querySelectorAll('.kpd i'), t = 0; t < b.length; t++) b[t].className = b[t].className.replace(/ ?on$/, '') + (t === i ? ' on' : '');
   }
   function knGo(p, i) {
     var c = p.children;
@@ -5790,6 +5918,71 @@
   })(ACT.num);
   // ---- [KN] end
   // ·
+  // ---- [KD] v0.34.0 종류와 표시: the 13 kinds of block, their signs and plates; the tables SG (signs), KD (var KD, written by
+  // tools/build.py remote_kinds: k the kinds in the order shown, b the names of each)
+  // kindOf(type): the id of the kind of a block, always from slot.type (never slot.name, 'Para EQ 2' for a second one): the
+  // whole name without marks and case, the unit's longer spellings (KD_AL, as tools/validate_rigdesign.py has them), without a
+  // trailing 2 or 3, then the words of KD_RE, the first that fits; else 'etc' (그 밖). kindName(id); sg(id, px): a sign;
+  // plate(id, cls, px): the plate, cls ' off' ' kep' ' nr' ' unk' ' sm' ' xs' ' big'
+  var KD_AL = { hybridsynth: 'hybrid', db33organ: 'db33', electricpiano: 'electric', buddabudwah: 'budwah', d1distortion: 'd1dist', acousticsim: 'acoustsim', '10freqeq': 'tenfreqeq', ir2048samples: 'ir', ir1024samples: 'ir1024' },
+    KD_RE = [['voc', /vocal|vocoder|de-?ess|auto-?tune|synth|organ|piano|seq|splic/i], ['cab', /\bcab\b|\bir\b|impulse/i], ['amp', /\bamp\b|clone|\bnam\b|neural/i], ['comp', /comp|gate|pressor|slammer|limit|noise/i],
+      ['wah', /wah|filter/i], ['eq', /\beq\b|acoust/i], ['delay', /delay|echo|doubler/i], ['reverb', /verb|shimmer|spring/i], ['pitch', /pitch|harm|octave|wham|tune|string/i],
+      ['mod', /chorus|flang|phase|vibe|vibrato|trem|rotary|panner|detune|ring mod/i], ['drive', /dist|fuzz|crush|\bod\b|drive|boost|screamer/i], ['vol', /volume|swell|loop|sustain|hold|feedback/i]], KD_IX = null, KD_NM = { etc: '그 밖' };
+  function kdKey(t) { var k = String(t == null ? '' : t).toLowerCase().replace(/[^a-z0-9]/g, ''); return KD_AL.hasOwnProperty(k) ? KD_AL[k] : k; }
+  function kdIndex() {
+    var i, j, p, l;
+    KD_IX = {};
+    for (i = 0; i < KD.k.length; i++) {
+      p = KD.k[i].split('|');
+      KD_NM[p[0]] = p[1];
+      l = String(KD.b[p[0]] || '').replace(/(^|;)[^:;|]*:/g, '$1').split(/[;|]/);
+      for (j = 0; j < l.length; j++) if (l[j]) KD_IX['=' + kdKey(l[j])] = p[0];
+    }
+  }
+  function kindOf(type) {
+    var k = kdKey(type), i;
+    if (!KD_IX) kdIndex();
+    if (KD_IX['=' + k]) return KD_IX['=' + k];
+    if (/\s[23]$/.test(type) && KD_IX['=' + kdKey(String(type).slice(0, -2))]) return KD_IX['=' + kdKey(String(type).slice(0, -2))];
+    for (i = 0; type && i < KD_RE.length; i++) if (KD_RE[i][1].test(type)) return KD_RE[i][0];
+    return 'etc';
+  }
+  function kindName(id) { if (!KD_IX) kdIndex(); return KD_NM[id] || KD_NM.etc; }
+  // 24 x 24, drawn with a line of 1.75 (h.01: a point)
+  var SG = {
+    wah: 'M3 18.5c4.5 0 5.6-3.4 6.6-7.4C10.3 7.4 10.9 5.5 12 5.5s1.7 1.9 2.4 5.6c1 4 2.1 7.4 6.6 7.4',
+    pitch: 'M8 19V5M4.5 8.5 8 5l3.5 3.5M16 5v14M12.5 15.5 16 19l3.5-3.5',
+    comp: 'M4 20l7.5-7.5L20 9M14 9.5h.01M16.7 6.8h.01M19.4 4.1h.01',
+    drive: 'M3.5 15.5h1.7c.5 0 .9-.3 1.1-.8l2.3-6c.2-.5.6-.7 1.1-.7h1.7c.5 0 .9.3 1.1.8l2.4 6.4c.2.5.6.8 1.1.8h1c.5 0 .9-.3 1.1-.8l1.4-3.7',
+    eq: 'M6 4v16M12 4v16M18 4v16M4 9h4M10 15h4M16 8h4',
+    amp: 'M5.5 5.5h13A2.5 2.5 0 0 1 21 8v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5V8a2.5 2.5 0 0 1 2.5-2.5zM3 11h18M7 8.3h.01M12 8.3h.01M17 8.3h.01',
+    cab: 'M6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11A2.5 2.5 0 0 1 6.5 4zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 1 0 0-9M12 12h.01',
+    mod: 'M3 9.5c1.5-2.7 3-2.7 4.5 0s3 2.7 4.5 0 3-2.7 4.5 0 3 2.7 4.5 0M3 15.5c1.5-2.7 3-2.7 4.5 0s3 2.7 4.5 0 3-2.7 4.5 0 3 2.7 4.5 0',
+    vol: 'M3.5 18.5h17v-12z',
+    delay: 'M5 4.5v15M10 7.5v9M15 9.7v4.6M19.5 11.5v1',
+    reverb: 'M4.5 12h.01M9 8.5a5.5 5.5 0 0 1 0 7M13 5.8a9.5 9.5 0 0 1 0 12.4M17 3.5a14 14 0 0 1 0 17',
+    voc: 'M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3',
+    etc: 'M12 5l7 7-7 7-7-7z',
+    play: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
+    edit: 'M1.5 12h3.5M10.5 12h3M19 12h3.5M6.2 9h3.1A1.2 1.2 0 0 1 10.5 10.2v3.6A1.2 1.2 0 0 1 9.3 15H6.2A1.2 1.2 0 0 1 5 13.8v-3.6A1.2 1.2 0 0 1 6.2 9zM14.7 9h3.1A1.2 1.2 0 0 1 19 10.2v3.6a1.2 1.2 0 0 1-1.2 1.2h-3.1a1.2 1.2 0 0 1-1.2-1.2v-3.6A1.2 1.2 0 0 1 14.7 9z',
+    rig: 'M4 6.5h16M4 12h16M4 17.5h11',
+    dev: 'M4 5.5h16A1.5 1.5 0 0 1 21.5 7v10a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 17V7A1.5 1.5 0 0 1 4 5.5zM15.5 5.5v13M5.8 9.3h6.4M6 14.8h.01M9 14.8h.01M12 14.8h.01',
+    rd: 'M20 12a8 8 0 1 1-2.4-5.7M20 3.8v4.7h-4.7',
+    sel: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17M8.3 12.3l2.5 2.5 5-5.3',
+    add: 'M12 6v12M6 12h12',
+    prev: 'M14.5 6l-6 6 6 6',
+    next: 'M9.5 6l6 6-6 6',
+    grip: 'M4 9h16M4 15h16',
+    lock: 'M7 10.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 18v-6A1.5 1.5 0 0 1 7 10.5zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5',
+    warn: 'M12 4.5l8.8 15H3.2zM12 10.5v4M12 17h.01'
+  };
+  function sg(id, px) { return '<svg class="sg" width="' + px + '" height="' + px + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + SG[id] + '"/></svg>'; }
+  function plate(id, cls, px) { return '<i class="pl k-' + id + (cls || '') + '" aria-hidden="true">' + sg(id, px || 22) + '</i>'; }
+  // the plate of a slot by its 켜짐 as read last on this page, whatever read of the screen that was (cvWord says … meanwhile):
+  // no plate loses its colour while the blocks are read again; never read: nr; '?' and a block the list does not name: unk
+  function plOn(s) { var o = CV.on[s.path]; return !cvBlk(s) ? ' unk' : !o ? ' nr' : o.v === true ? '' : o.v === false ? ' off' : ' unk'; }
+  // ---- [KD] end
+  // ·
   // ·
   // ---- [T8] 체인 보기 (v270/chain only)
   // v0.27.0 (plan v0.27.0 A 체인 보기, Scene 표로 가기, 블록 넣기; B.0): the 편집 tab opens on the chain view (CV.view
@@ -5815,7 +6008,9 @@
   // CV: view, pick, on (path: { ld, sc, v: the boolean On or null }), onLd (the read of the screen whose blocks are all
   // in), tm (the timer), dirty, h (the html set per part), tk (a draw's number), run (a read on the way), again (the
   // read of the screen a timer asked for while one was on the way: it goes on once that one has stopped)
-  var CV = { view: 'chain', pick: false, on: {}, onLd: -1, tm: 0, dirty: {}, h: {}, tk: 0, run: false, again: -1 };
+  var CV = { view: 'chain', pick: false, on: {}, onLd: -1, tm: 0, dirty: {}, h: {}, tk: 0, run: false, again: -1, ms: [] };
+  // the median time of one read, from the last 14 blocks read (0: none yet)
+  function rtMs() { var l = CV.ms.slice().sort(function (a, b) { return a - b; }); return l.length ? l[l.length >> 1] : 0; }
   function cvSc() { return (S.scn && S.scn.cur) || 0; }
   function cvBlk(s) { return !!s && !s.empty && !s.unknown && !!s.path; }
   // read for this read of the screen and the scene now
@@ -5829,43 +6024,83 @@
     return ld !== S.ld || S.tab !== 'edit' || CV.view !== 'chain' || !S.shown || !linked() || S.busy || !!S.job || S.fly > 0 ||
       (typeof CK !== 'undefined' && !!CK.run) || (typeof ldQueued === 'function' && !!ldQueued());
   }
-  function cvLabel(s, w) { return s.n + '번 칸 ' + s.name + (w === '켜짐' || w === '꺼짐' ? ' 지금 ' + w : ''); }
-  function cvCls(s, w) { return 'cvr' + (w === '꺼짐' ? ' off' : '') + (S.sel === s.n ? ' sel' : ''); }
-  function cvRow(s) {
-    var c = S.scn, k = cols(), l = [], i, x, t, w;
-    if (s.unknown) return '<button type="button" class="cvr unk" data-slot="' + s.n + '" aria-label="' + esc(s.n + '번 칸 블록 ' + s.name) + '"><span class="cvn">' + s.n + '</span><span class="cvm"><b>' + esc(s.name) + '</b></span></button>';
-    w = cvWord(s);
-    for (i = 0; c && c.ok && i < k.length; i++) {
-      x = k[i];
-      t = x.short + ' ' + (x.two ? '두 상태' : modeName(modeAt(x.n, s.n)));
-      l.push(c.cur === x.n ? '<b>' + t + '</b>' : t);
-    }
-    return '<button type="button" class="' + cvCls(s, w) + '" data-slot="' + s.n + '" aria-label="' + esc(cvLabel(s, w)) + '"><span class="cvn">' + s.n + '</span><span class="cvm"><b>' + esc(s.name) + '</b>' +
-      (l.length ? '<span class="cvs">' + l.join(' · ') + '</span>' : '') + '</span><em class="cvo">' + w + '</em></button>';
+  function cvLabel(s, w) { return s.n + '번 칸 ' + s.name + ' ' + kindName(kindOf(s.type)) + (w === '켜짐' || w === '꺼짐' ? ' 지금 ' + w : ''); }
+  function cvCls(s) { return 'cvr' + plOn(s); }
+  // the name of what a mark in a cell means, on the line of IN (held sideways, or where that line is too short, in the corner)
+  var LEGEND = '<span class="lg" aria-hidden="true"><span><i class="mk m1"></i>켬</span><span><i class="mk m2"></i>끔</span><span><i class="mk m0"></i>그대로</span></span>';
+  // the cells of a row: one per Scene cols() shows; empty ones (e) carry the band of the Scene now past IN and a free slot
+  function cvCells(f) {
+    var c = S.scn, k = cols(), h = '', i;
+    for (i = 0; c && c.ok && i < k.length; i++) h += f ? f(k[i]) : '<i class="c' + (c.cur === k[i].n ? ' cur' : '') + '"></i>';
+    return h;
+  }
+  function cvTwo(x, w) { return '<span class="c two' + (S.scn.cur === x.n ? ' cur' : '') + '">' + w + '</span>'; }
+  function cvTail(s) { return VIEW.rowTail ? s ? VIEW.rowTail(s) : '<span></span>' : ''; }
+  // a block: its plate, name and kind (the button of its sheet), a cell per Scene, VIEW.rowTail(s) at the right end
+  function cvRow(s, all) {
+    var w = s.unknown ? '' : cvWord(s), k = kindOf(s.type), e = canDo('edit');
+    return '<div class="r b' + (S.sel === s.n ? ' sel' : '') + (VIEW.rowCls ? VIEW.rowCls(s) : '') + '" data-kind="' + (s.unknown ? 'etc' : k) + '">' +
+      (s.unknown ? '<button type="button" class="cvr unk" data-slot="' + s.n + '" aria-label="' + esc(s.n + '번 칸 블록 ' + s.name) + '">' + plate('etc', ' unk') + '<span class="cvm"><b>' + esc(s.name) + '</b></span></button>' + cvCells()
+        : '<button type="button" class="' + cvCls(s) + '" data-slot="' + s.n + '" aria-label="' + esc(cvLabel(s, w)) + '">' + plate(k, plOn(s)) + '<span class="cvm"><b>' + esc(s.name) + '</b><span class="cvk">' +
+          (VIEW.cvKind ? VIEW.cvKind(s) : s.n + ' ' + kindName(k)) + '<em class="cvo">' + w + '</em></span></span></button>' + cvCells(function (x) {
+          var m = modeAt(x.n, s.n);
+          return x.two ? cvTwo(x, '두 상태') : cellBtn(x, s.n, (m === 1 ? 'on' : m === 2 ? 'off' : 'keep') + (VIEW.cellCls ? VIEW.cellCls(x, s) : ''), modeName(m), all + x.short + ' ' + s.n + ' ' + s.name + ' ' + modeName(m), e);
+        })) + cvTail(s) + '</div>';
   }
   // gap k (0~14): before slot k+1 and after slot k, where both sides are a block or the chain's end
   function cvGap(k) {
     var a = k > 0 ? S.slots[k - 1] : null, b = k < S.slots.length ? S.slots[k] : null;
     return (k === 0 || (!!a && !a.empty)) && (k === S.slots.length || (!!b && !b.empty)) && !!(a || b);
   }
+  // the rows: 앰프 A/B where a Scene has the key, IN, every slot down the cable (a free slot before the last block in its place,
+  // the ones after it as +n beside 블록 넣기), OUT; VIEW.cvOrder(): null or the slots in the order to draw
   function cvHtml() {
-    var h = '', i, run, em = 0, g = CV.pick && VIEW.gap, blk = false;
+    var c = S.scn, k = cols(), l = (VIEW.cvOrder && VIEW.cvOrder()) || S.slots, h = '', i, s, em = 0, last = -1, amp = false, all = '', n1 = 0, w = canDo('edit'), g = CV.pick && VIEW.gap, run = '';
     if (!S.slots.length) return '';
-    for (i = 0; i < S.slots.length; i++) if (S.slots[i].empty) em++;
-    if (CV.pick) h += '<p class="cvp" role="status">' + (em ? '넣을 자리 고르기 · 빈 칸의 + 또는 블록 사이의 + · 그만두려면 블록 넣기 한 번 더' : '빈 칸 없음 · 블록을 빼면 넣을 수 있음') + '</p>';
-    // v0.29.0 the columns are named once, on the line of IN: what each Scene stores (켬 · 끔 · 그대로), what the unit reads
-    // now (켜짐 · 꺼짐)
-    for (i = 0; i < S.slots.length; i++) if (cvBlk(S.slots[i])) blk = true;
-    h += !blk ? '<p class="cvio">IN</p>' : '<p class="cvio cvh"><span>IN</span>' + (S.scn && S.scn.ok && cols().length ? '<span>Scene 배정</span>' : '') + '<span>지금</span></p>';
-    for (i = 0; i < S.slots.length; i++) {
+    for (i = 0; i < l.length; i++) { if (l[i].empty) em++; else last = i; }
+    // under 모든 Scene a cell's label starts with how many scenes a tap sets (the one-state ones)
+    for (i = 0; w && ACT.cellAll && c && c.ok && scopeOf() === 'all' && i < c.list.length; i++) if (!c.list[i].two) n1++;
+    if (n1) all = '모든 Scene ' + n1 + '개 · ';
+    if (CV.pick) h += '<p class="cvp" role="status">' + (em ? '넣을 자리 고르기 · 빈 칸의 + 또는 블록 사이의 + · 그만두려면 ' + (MV.sw ? '블록' : '사이에') + ' 넣기 한 번 더' : '빈 칸 없음 · 블록을 빼면 넣을 수 있음') + '</p>';
+    for (i = 0; c && c.ok && i < k.length; i++) amp = amp || S.fs.hasOwnProperty('SceneDoubleSwitch' + k[i].n);
+    if (amp) h += '<div class="r amp"><span class="nm">앰프 A/B</span>' + cvCells(function (x) {
+      var m = S.fs['SceneDoubleSwitch' + x.n];
+      return x.two ? cvTwo(x, '두 상태') : !S.fs.hasOwnProperty('SceneDoubleSwitch' + x.n) ? cvTwo(x, '없음') : cellBtn(x, 'ab', 'ab', stateName(0, m), all + x.short + ' 앰프 ' + stateName(0, m), w);
+    }) + cvTail() + '</div>';
+    h += '<div class="r io"><p class="cvio"><span>IN</span>' + (last >= 0 && c && c.ok && k.length ? LEGEND : '') + '</p>' + cvCells() + cvTail() + '</div>';
+    for (i = 0; i <= last; i++) {
+      s = l[i];
       if (g && cvGap(i)) h += VIEW.gap(i);
-      if (!S.slots[i].empty) { h += cvRow(S.slots[i]); continue; }
-      for (run = ''; i < S.slots.length && S.slots[i].empty; i++) run += '<button type="button" class="cve" data-slot="' + S.slots[i].n + '" aria-label="' + S.slots[i].n + '번 칸 빈 칸">+' + S.slots[i].n + '</button>';
-      i--;
-      h += '<div class="cvx"><span>빈 칸</span>' + run + '</div>';
+      h += !s.empty ? cvRow(s, all) : '<div class="r gap"><button type="button" class="cve" data-slot="' + s.n + '" aria-label="' + s.n + '번 칸 빈 칸">' + s.n + '번 칸 · 빈 칸</button>' + cvCells() + cvTail() + '</div>';
     }
-    if (g && cvGap(S.slots.length)) h += VIEW.gap(S.slots.length);
-    return h + '<p class="cvio">OUT</p>' + agBar();
+    if (g && cvGap(last + 1)) h += VIEW.gap(last + 1);
+    for (; i < l.length; i++) run += '<button type="button" class="cve" data-slot="' + l[i].n + '" aria-label="' + l[i].n + '번 칸 빈 칸">+' + l[i].n + '</button>';
+    s = '<span class="cvm"><b>' + (w ? '블록 넣기' : '빈 칸') + '</b><span class="cvk">' + (w ? '빈 칸 ' : '') + (em || '없음') + '</span></span>';
+    if (w || run) h += '<div class="r emp">' + (w ? '<button type="button" class="cvx" data-a="put" data-can="edit"' + (S.busy ? ' disabled' : '') + (CV.view === 'chain' ? ' aria-pressed="' + CV.pick + '"' : '') + '><i class="pl emp" aria-hidden="true">' + sg('add', 20) + '</i>' + s + '</button>' : '<span class="cvx">' + s + '</span>') +
+      '<span class="cvf">' + run + '</span></div>';
+    if (w && em && last >= 0) h += '<div class="r gapgo"><button type="button" data-a="gapon" data-can="edit"' + (S.busy ? ' disabled' : '') + ' aria-pressed="' + CV.pick + '"><b>사이에 넣기</b><i class="try">시험 기능</i></button></div>';
+    return h + '<div class="r io out"><p class="cvio"><span>OUT</span></p></div>' + agBar();
+  }
+  // 배정과 다름 n: the blocks whose 켜짐 is not what the Scene now stores (그대로 never counts). Only once every block was read
+  // for this read of the screen and this Scene: an old answer is not held against another Scene. No request of its own
+  function ndCount() {
+    var c = S.scn, x = c && c.ok && S.fs && CV.view === 'chain' ? sceneBy(c.cur) : null, n = 0, i, s, m, o;
+    if (!x || x.two || cvNext()) return 0;
+    for (i = 0; i < S.slots.length; i++) {
+      s = S.slots[i];
+      if (!cvBlk(s)) continue;
+      m = modeAt(x.n, s.n);
+      o = CV.on[s.path].v;
+      if ((m === 1 && o === false) || (m === 2 && o === true)) n++;
+    }
+    return n;
+  }
+  function ndHtml() { var n = ndCount(); return '<span class="nd"' + (n ? '' : ' hidden') + '>배정과 다름 <b>' + n + '</b></span>'; }
+  function ndShow() {
+    var e = el.now && el.now.querySelector('.nd'), n = e && ndCount();
+    if (!e) return;
+    e.hidden = !n;
+    if (e.lastChild.textContent !== String(n)) e.lastChild.textContent = n;
   }
   function cvSwitch() {
     return '<button type="button" data-a="ev" data-v="chain" aria-pressed="' + (CV.view === 'chain') + '">체인</button>' +
@@ -5880,19 +6115,20 @@
   // an answer in: the rows' words and classes as read (only what changed), and the html kept as it now is
   function cvShow() {
     var b, i, s, w, o, c;
-    if (!el.cv || CV.view !== 'chain' || !CV.h.cv) return;
+    if (!el.cv || !CV.h.cv) return;
     b = el.cv.querySelectorAll('.cvr[data-slot]');
     for (i = 0; i < b.length; i++) {
       s = S.slots[+b[i].getAttribute('data-slot') - 1];
       if (!cvBlk(s)) continue;
       w = cvWord(s);
-      c = cvCls(s, w);
+      c = cvCls(s);
       o = b[i].querySelector('.cvo');
       if (o && o.textContent !== w) o.textContent = w;
-      if (b[i].className !== c) b[i].className = c;
+      if (b[i].className !== c) { b[i].className = c; o = b[i].querySelector('.pl'); o.className = 'pl k-' + kindOf(s.type) + plOn(s); }
       if (b[i].getAttribute('aria-label') !== cvLabel(s, w)) b[i].setAttribute('aria-label', cvLabel(s, w));
     }
     CV.h.cv = cvHtml();
+    ndShow();
   }
   // the blocks not read yet, one GET at a time (an answer that is not an object or has no boolean On is ?; no answer at
   // all, a lost connection, leaves the rest of this read as ? too: nothing more is asked until the next read)
@@ -5900,16 +6136,19 @@
     if (CV.run) { CV.again = ld; return; }
     CV.run = true;
     (function next() {
-      var s = cvStop(ld) ? null : cvNext(), sc = cvSc(), p, w = CV.again;
+      var s = cvStop(ld) ? null : cvNext(), sc = cvSc(), p, w = CV.again, t;
       if (!s) {
         CV.run = false;
         CV.again = -1;
         if (!cvStop(ld) && !cvNext()) CV.onLd = ld;
         if (w === S.ld && w !== ld) cvRead(w);
+        // v0.34.1: held up by a write or a save that draws nothing at its end: looked at again until it is over
+        else if (ld === S.ld && cvStop(ld)) cvTime();
         return;
       }
       p = s.path;
-      api.get(p).then(function (r) { return { v: r && typeof r === 'object' && typeof r.On === 'boolean' ? r.On : null }; },
+      t = Date.now();
+      api.get(p).then(function (r) { CV.ms.push(Date.now() - t); if (CV.ms.length > 14) CV.ms.shift(); return { v: r && typeof r === 'object' && typeof r.On === 'boolean' ? r.On : null }; },
         function (e) { return { v: null, lost: !!e && e.status === 0 }; }).then(function (a) {
         var i, x;
         if (ld === S.ld && sc === cvSc()) {
@@ -5946,10 +6185,19 @@
     box.setAttribute('data-ev', CV.view);
     cvPut('ev', el.ev, cvSwitch());
     cvPut('ebox', el.ebox, VIEW.editTop ? VIEW.editTop() : '');
-    cvPut('cv', el.cv, ch ? cvHtml() : '');
+    cvPut('cv', el.cv, cvHtml());
+    ndShow();
     cvPut('etools', el.etools, VIEW.editTools ? VIEW.editTools() : '');
-    if (el.put) { if (ch) el.put.setAttribute('aria-pressed', String(CV.pick)); else el.put.removeAttribute('aria-pressed'); }
+    dockDraw();
     cvTime();
+  };
+  // the panel of a long run: its name and how far it is, a bar of parts, its lines; not a live region (#frr-st says the steps)
+  VIEW.run = function (o) {
+    var l = o.lines, n = l ? l.length : Math.min(o.of, 24), h = '<div class="run" aria-hidden="true"><h3>' + esc(S.job) + '<span class="num">' + esc(o.left || (o.of ? o.n + ' / ' + o.of : '')) + '</span></h3>', i;
+    for (i = 0, h += n ? '<div class="pg">' : ''; i < n; i++) h += '<i class="' + (l ? l[i].s : i < Math.floor((o.n - 1) * n / o.of) ? 'd' : i < Math.ceil(o.n * n / o.of) ? 'g' : '') + '"></i>';
+    h += n ? '</div>' : '';
+    for (i = 0; l && i < l.length; i++) h += '<p class="ln' + (l[i].s === 'g' ? ' g' : '') + '">' + esc(l[i].w) + (l[i].s === 'g' ? ' <i class="sp"></i>' : '') + '</p>';
+    return h + (l || !o.step ? '' : '<p class="ln g">' + esc(o.step) + '</p>') + '<p class="hint">멈춤은 위 · 보내던 것까지 끝내고 멈춤</p></div>';
   };
   ACT.ev = function (t) {
     CV.view = t.getAttribute('data-v') === 'table' ? 'table' : 'chain';
@@ -5968,7 +6216,7 @@
   // switch off and a slot empty, the add sheet
   ACT.put = (function (f) {
     return function (t, ev) {
-      if (S.tab !== 'edit' || CV.view !== 'chain' || !canDo('edit') || S.busy || (!MV.on && cvFree())) return f(t, ev);
+      if (S.tab !== 'edit' || CV.view !== 'chain' || !canDo('edit') || S.busy || (!MV.sw && cvFree())) return f(t, ev);
       if (S.sheet) shut();
       CV.pick = !CV.pick;
       tabDraw();
@@ -6024,10 +6272,20 @@
   // so it is seen wherever the table is scrolled and the rows do not move under the finger when it comes) and in the
   // block sheet over them; pressed, the recall of 연주 ([T5] playFire: the same requests), never sent by itself
   function agBtn() {
-    var x = canDo('edit') ? agNow() : null;
-    return x ? '<button type="button" class="wide" data-a="again" data-can="play"' + (S.busy || !canDo('play') ? ' disabled' : '') + '>' + x.short + ' 다시 부르기</button>' : '';
+    var x = canDo('edit') ? agNow() : null, p = MV.pend && MV.pend.ord && sameRig(MV.pend.rig, S.rigs);
+    // after a stopped order 이어서 is the strong button
+    return x ? '<button type="button" class="wide' + (p ? ' ghost' : '') + '" data-a="again" data-can="play"' + (S.busy || !canDo('play') ? ' disabled' : '') + '>' + x.short + ' 다시 부르기</button>' : '';
   }
   function agBar() { var b = agBtn(); return b ? '<div class="agb">' + b + '</div>' : ''; }
+  // .wt on the cell tapped, on the whole row under 모든 Scene, while the write is on the way (sync takes it off)
+  ACT.cell = (function (f) {
+    return function (t, ev) {
+      var id = t.getAttribute('data-cell'), one = scopeOf() !== 'all', r, l, i;
+      f(t, ev);
+      if (!S.busy || !(t = el.cv.querySelector('[data-cell="' + id + '"]')) || !(r = t.parentNode)) return;
+      for (i = 0, l = one ? [t] : r.querySelectorAll('button.c'); i < l.length; i++) l[i].className += ' wt';
+    };
+  })(ACT.cell);
   ACT.again = function () {
     var x = agNow(), off0 = S.off;
     if (!x || S.busy) return;
@@ -6114,7 +6372,7 @@
     g = gpSlot(l);
     keep = '<button type="button" class="wide" data-a="gapkeep"' + (S.busy ? ' disabled' : '') + '>이대로 두기</button>';
     if (g.st === 'other') return '<div class="sec" id="frr-gl"><h3>사이에 넣기 <span>확인 필요</span></h3><p class="hint">' +
-      esc(l.j + '번 칸에 ' + l.t + ' 대신 ' + g.x + ' 읽음 · 옮긴 블록 ' + l.n + '개는 새 자리에 있음 · 체인 보기에서 지금 배치 확인') + '</p>' + keep +
+      esc(l.j + '번 칸에 ' + l.t + ' 대신 ' + g.x + ' 읽음 · 옮긴 블록 ' + l.n + '개는 새 자리에 있음 · 편집 탭에서 지금 배치 확인') + '</p>' + keep +
       '<p class="hint">이대로 두기: 이 글만 지움 · 지금 배치 그대로</p></div>';
     if (g.st === 'unread') return '<div class="sec" id="frr-gl"><h3>사이에 넣기 <span>확인 필요</span></h3><p class="hint">' + esc(l.j + '번 칸을 못 읽음 · 다시 읽기') + '</p></div>';
     w = gpRe(l, S.slots);
@@ -6227,13 +6485,12 @@
     return true;
   }
   function gpFilter() {
-    var b = el.pn ? el.pn.querySelectorAll('[data-a="gapadd"]') : [], q = String(IN.q || '').toLowerCase().replace(/^\s+|\s+$/g, ''), i;
-    for (i = 0; i < b.length; i++) b[i].hidden = !!q && b[i].textContent.toLowerCase().indexOf(q) < 0;
+    klShow(IN.q);
   }
   // the sheet: the gap's words, the plan line (or the reason), 뒤로 밀기 | 앞으로 당기기 when both sides can go,
   // 자리만 비우기, the search and the block list (the list while it can go or the Routing is being read)
   function gpDraw() {
-    var k = IN.k, at, g, p, go, d = S.busy ? ' disabled' : '', top, list = '', l, i, q;
+    var k = IN.k, at, g, p, go, d = S.busy ? ' disabled' : '', top, list = '', q;
     if (S.sheet !== 'gap' || !el.pn) return;
     at = gpAt(k);
     g = at ? gpPick(k) : null;
@@ -6245,14 +6502,12 @@
       (go ? '<button type="button" class="wide" data-a="gapgo" data-can="edit"' + d + '>자리만 비우기</button>' +
         '<p class="hint">블록을 고르면 자리를 만든 뒤 넣음 · 새 블록은 기본값, Scene 배정은 블록 화면에서 정함</p>' : '');
     if (go) {
-      l = addable();
-      list = '<div class="sec"><h3>블록</h3><input type="search" id="frr-gq" placeholder="블록 이름 찾기" aria-label="블록 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="al">';
-      for (i = 0; i < l.length; i++) list += '<button type="button" data-a="gapadd" data-v="' + l[i] + '" data-can="edit"' + d + '>' + esc(S.types[l[i]]) + '</button>';
-      list += '</div></div>';
+      list = klHtml(addable(), 'frr-gq', function (i) { return 'data-a="gapadd" data-v="' + i + '"'; });
     }
     if (!el.pn.querySelector('#frr-gh')) {
       el.pn.innerHTML = '<div class="bh"><h2 id="frr-gh"></h2>' + shutBtn() + '</div><div id="frr-gtop"></div><div id="frr-glist"></div>';
       IN.h = {};
+      KL.cur = '';
     }
     gpPut('h', el.pn.querySelector('#frr-gh'), '<small>사이에 넣기</small>' + esc(at ? at.w : k + '번 자리'));
     gpPut('top', el.pn.querySelector('#frr-gtop'), top);
@@ -6359,6 +6614,14 @@
     drawGrid();
     gpDraw();
   };
+  // 사이에 넣기 under 블록 넣기: the placement mode on and off; the page's first time the question first
+  ACT.gapon = function () {
+    if (S.busy || !canDo('edit') || !cvFree()) return;
+    if (!MV.on) return gateAsk({ t: '사이에 넣기', at: '고른 자리 뒤의 블록 1~3개 밀림', note: '넣는 동안 소리가 바뀜', w: '자리 고르기', go: function () { CV.pick = false; ACT.gapon(); } });
+    CV.pick = !CV.pick;
+    tabDraw();
+    fGo(el.cv.querySelector('[data-a="gapon"]'));
+  };
   ACT.gapdir = function (t) { IN.dir = t.getAttribute('data-v') === 'up' ? 'up' : 'dn'; gpDraw(); };
   ACT.gapgo = function () { gpRun(-1); };
   ACT.gapadd = function (t) { gpRun(+t.getAttribute('data-v')); };
@@ -6432,6 +6695,279 @@
     return l ? { sl: S.slots.slice(), bad: function () { l.seen = ''; } } : null;
   };
   // ---- [T9] end
+
+  // ---- [KL] 종류별 블록 목록 (P1 only): the list of 블록 넣기 (drawAdd) and of 사이에 넣기 (gpDraw); ACT.kind
+  // (plan v0.33.0 4.2) the kinds with their sign and count, then a section a kind, its sub-heads inside. Every block of the
+  // list stands there once with the number it has in the unit's list, all of them in every state: a kind or a search only
+  // hides. The table (KD) sorts, the unit's list decides: a name the table lacks goes last in its kind (그 밖 where the kind
+  // has sub-heads), in the unit's order. KL.cur: the kind chosen, '' for 전체 (a sheet opened anew starts there)
+  var KL = { cur: '', at: null };
+  // the places of the table: name key -> [kind, sub-head, place]
+  function klAt() {
+    var o = {}, id, p, i, j, t, l;
+    if (KL.at) return KL.at;
+    for (id in KD.b) {
+      if (!KD.b.hasOwnProperty(id)) continue;
+      p = KD.b[id].split(';');
+      for (i = 0; i < p.length; i++) {
+        t = p[i].indexOf(':') < 0 ? ['', p[i]] : p[i].split(':');
+        l = t[1].split('|');
+        for (j = 0; j < l.length; j++) o['$' + kdKey(l[j])] = [id, t[0], i * 1000 + j];
+      }
+    }
+    return (KL.at = o);
+  }
+  // the list l (numbers of the unit's list) by kind: [{ id, name, n, subs: [{ name, l }] }], empty kinds left out
+  function klSort(l) {
+    var at = klAt(), out = [], by = {}, k = KD.k.concat(['etc|그 밖']), i, j, x, g, w, seen;
+    for (i = 0; i < k.length; i++) { x = k[i].split('|'); out.push(by[x[0]] = { id: x[0], name: x[1], n: 0, l: [], subs: [] }); }
+    for (i = 0; i < l.length; i++) {
+      x = S.types[l[i]];
+      g = by[kindOf(x)] || by.etc;
+      w = at['$' + kdKey(x)];
+      // the unit's entry for a second block ('Para EQ 2') stands behind the first
+      if (!w && / [23]$/.test(x) && (w = at['$' + kdKey(x.slice(0, -2))])) w = [w[0], w[1], w[2] + x.slice(-1) / 10];
+      g.l.push(w && w[0] === g.id ? { i: l[i], s: w[1], p: w[2] } : { i: l[i], s: null, p: 1e6 + l[i] });
+      g.n++;
+    }
+    for (i = 0; i < out.length; i++) {
+      g = out[i];
+      g.l.sort(function (a, b) { return a.p - b.p; });
+      for (j = 0, seen = null, w = /:/.test(KD.b[g.id] || ''); j < g.l.length; j++) {
+        x = !w ? '' : g.l[j].s === null ? '그 밖' : g.l[j].s;
+        if (!seen || seen.name !== x) g.subs.push(seen = { name: x, l: [] });
+        seen.l.push(g.l[j].i);
+      }
+    }
+    return out.filter(function (o) { return o.n; });
+  }
+  // the search (its input is #<id>), the kinds and the sections; hook(i): the attributes a block's button carries
+  function klHtml(l, id, hook) {
+    var g = klSort(l), here = {}, h, a = '', i, j, m, t, d = S.busy ? ' disabled' : '';
+    for (i = S.slots.length; i--;) if (!S.slots[i].empty && !S.slots[i].unknown) here['$' + S.slots[i].type] = S.slots[i].n;
+    h = '<div class="sec"><h3>블록 <span>' + l.length + '</span></h3><input type="search" id="' + id + '" placeholder="블록 이름 찾기" aria-label="블록 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+      '<div class="kg" role="group" aria-label="종류"><button type="button" data-a="kind" data-v="" aria-pressed="true">전체</button>';
+    for (i = 0; i < g.length; i++) {
+      h += '<button type="button" data-a="kind" data-v="' + g[i].id + '" aria-pressed="false" aria-label="' + g[i].name + ' ' + g[i].n + '개">' + plate(g[i].id, ' sm', 18) + '<b>' + g[i].name + '</b><small>' + g[i].n + '</small></button>';
+      a += '<h4 class="kh" data-kind="' + g[i].id + '">' + plate(g[i].id, ' sm', 18) + g[i].name + '<span>' + g[i].n + '</span></h4>';
+      for (j = 0; j < g[i].subs.length; j++) {
+        t = g[i].subs[j];
+        if (t.name) a += '<p class="ks" data-kind="' + g[i].id + '">' + t.name + '<span>' + t.l.length + '</span></p>';
+        for (m = 0; m < t.l.length; m++) {
+          a += '<button type="button" ' + hook(t.l[m]) + ' data-kind="' + g[i].id + '" data-can="edit"' + (here['$' + S.types[t.l[m]]] ? ' data-in="' + here['$' + S.types[t.l[m]]] + '"' : '') + d + '>' + esc(S.types[t.l[m]]) + '</button>';
+        }
+      }
+    }
+    return h + '</div><div class="al">' + a + '</div></div>';
+  }
+  // what shows: the names with q in them, of every kind; without q the kind chosen or all. A head with no name under it hides
+  function klShow(q) {
+    var box = el.pn && el.pn.querySelector('.al'), g = el.pn && el.pn.querySelector('.kg'), l, i, x, k, cur, a = false, b = false;
+    if (!box || !g) return;
+    q = String(q || '').toLowerCase().replace(/^\s+|\s+$/g, '');
+    if (q) KL.cur = '';
+    l = g.children;
+    for (i = 0; i < l.length; i++) if (l[i].getAttribute('data-v') === KL.cur) cur = l[i];
+    if (!cur) { KL.cur = ''; cur = l[0]; }
+    for (i = 0; i < l.length; i++) {
+      l[i].setAttribute('aria-pressed', String(l[i] === cur));
+      // in the rail only the kind chosen is lit
+      if ((x = l[i].querySelector('.pl'))) x.className = 'pl k-' + l[i].getAttribute('data-v') + ' sm' + (KL.cur && l[i] !== cur ? ' off' : '');
+    }
+    g.className = 'kg' + (KL.cur ? ' on' : '');
+    l = box.children;
+    for (i = l.length; i--;) {
+      x = l[i];
+      k = x.tagName;
+      if (k === 'BUTTON') { x.hidden = q ? x.textContent.toLowerCase().indexOf(q) < 0 : !!KL.cur && x.getAttribute('data-kind') !== KL.cur; if (!x.hidden) a = b = true; }
+      else if (k === 'P') { x.hidden = !b; b = false; }
+      else { x.hidden = !a; a = b = false; }
+    }
+  }
+  // a kind chosen (전체: all of them); it sends nothing. What was typed goes; the rail shows the kind
+  ACT.kind = function (t) {
+    var g = t.parentNode, q = el.pn.querySelector('#frr-q,#frr-gq'), x;
+    KL.cur = t.getAttribute('data-v');
+    if (q) q.value = '';
+    IN.q = '';
+    klShow('');
+    if (!KL.cur) return;
+    x = t.offsetLeft - g.offsetLeft;
+    if (x < g.scrollLeft || x + t.offsetWidth > g.scrollLeft + g.clientWidth) g.scrollLeft = x < g.scrollLeft ? x - 24 : x + t.offsetWidth + 24 - g.clientWidth;
+  };
+  // ---- [KL] end
+
+  // ---- [MC] 모델 고르기 (P1 only): VIEW.model VIEW.modelShown mdOpen; ACT.mdopen mdshut mdgo md
+  // (plan v0.33.0 4.3) the amps, cabs and mics of the unit by maker, in place of the select's one long list. MD is written
+  // by tools/build.py (remote_models) from the official model list: list -> rows [name on the unit, maker, original]; it
+  // sorts and names, the unit's own list (the strings read for this block) stays the truth. A press is the select's change
+  // (enumSet): the same reads and the one PUT {key: number}. The select stays in its cell, not shown (class vh)
+  var MD = {"amp":[["59 Deluxe Gain Mod","Fender","Fender Tweed Deluxe (Gain Mod)"],["59 Tweed Deluxe","Fender","Fender Tweed Deluxe"],["59 Tweed Prince","Fender","Fender ’59 Princeton"],["59 Tweed Bass","Fender","Fender ’59 Bassman"],["64 Black Lux Vib","Fender","Fender Deluxe Reverb (Vibrato)"],["64 Black Lux Norm","Fender","Fender Deluxe Reverb (Normal)"],["64 Black Vib","Fender","Fender Vibroverb"],["65 Black SR","Fender","Fender Super Reverb \"Blackface\""],["65 Black Mini","Fender","Fender Champ 6w"],["65 Black Prince","Fender","Fender Princeton"],["65 Black Prince Rev","Fender","Fender Princeton Reverb"],["65 J45","Marshall","Marshall JTM45"],["66 AC Hi Boost","Vox","Vox AC30 Top Boost"],["66 AC Hi Boost Mod","Vox","Vox AC30 Top Boost (Mod)"],["66 Flip Bass","Ampeg","Ampeg Portaflex B15-N"],["67 Black Duo","Fender","Fender Twin Reverb \"Blackface\""],["67 Black Shimmer","Fender","Fender Dual Showman"],["67 Plexiglas Vari","Marshall","Marshall Super Lead Plexi (Variac Mod)"],["68 Plexi EL84 Mod","Marshall","Marshall Super Lead Plexi (EL34 tubes mod)"],["68 Plexiglas 50W","Marshall","Marshall Super Lead Plexi 50W"],["69 Plexiglas 100W","Marshall","Marshall Super Lead Plexi 100W"],["69 Blue Line Bass","Ampeg","Ampeg SVT 300w"],["69 Blue Line Scoop","Ampeg","Ampeg SVT 300w (Scooped)"],["82 Lead 800 100W","Marshall","Marshall JCM800 (Normal)"],["82 Lead 800 50W","Marshall","Marshall JCM800 50w"],["82 Lead 800 Bass Mod","Marshall","Marshall JCM800 (Bass Mod)"],["82 Lead 800 Bright","Marshall","Marshall JCM800 (Bright)"],["82 Lead 800 TS Mod","Marshall","Marshall JCM800 (TS Mod)"],["83 400R","Gallien-Krueger","Gallien-Krueger 800RB"],["84 J-120H","Roland","Roland Jazz Chorus 120 (Head)"],["85 M-2 Lead","Mesa/Boogie","Mesa/Boogie Mark IIc+ (Drive)"],["85 M-2 Lead Cap Mod","Mesa/Boogie","Mesa/Boogie Mark IIc+ (Coupling Cap Mod)"],["89 SL-100 Drive","Soldano","Soldano SLO-100 (Drive)"],["89 SL-100 Crunch","Soldano","Soldano SLO-100 (Crunch)"],["89 SL-100 Clean","Soldano","Soldano SLO-100 (Clean)"],["89 SL-100 Ext Range","Soldano","Soldano SLO-100 (Extreme)"],["92 Treadplate Modern","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Modern)"],["92 Treadplate Raw","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Raw)"],["92 Treadplate Vintage","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Vintage)"],["93 MS-30","Matchless","Matchless DC30"],["97 RB-01B Red","Bogner","Bogner Ecstasy 101B (Red Channel)"],["97 RB-01B Blue","Bogner","Bogner Ecstasy 101B (Blue Channel)"],["97 RB-01B Green","Bogner","Bogner Ecstasy 101B (Green Channel)"],["99 PV51 II Clean","Peavey","Peavey 5150 II (Clean)"],["99 PV51 II Crunch","Peavey","Peavey 5150 II (Crunch)"],["99 PV51 II Lead","Peavey","Peavey 5150 II (Lead)"],["05 Tangerine 30 Ch1","Orange","Orange AD30HTC Clean Channel"],["05 Tangerine 30 Ch2","Orange","Orange AD30HTC Dirty Channel"],["11 EPB II Clean","Engl","2011 Engl Powerball II"],["11 EPB II Crunch","Engl","2011 Engl Powerball II"],["11 EPB II Lo-Lead","Engl","2011 Engl Powerball II"],["11 EPB II Hi-Lead","Engl","2011 Engl Powerball II"],["17 Trace Elliot Elf","Trace Elliot","Trace Elliot ELF"],["05 Tangerine 30 Channel 1","Orange","Orange AD30HTC Clean Channel"],["05 Tangerine 30 Channel 2","Orange","Orange AD30HTC Dirty Channel"]],"ramp":[["62 BluesMaker","Marshall","Marshall BluesBreaker"],["64 Fox AC30","Vox","Vox AC30"],["72 Basic 100 Bass","Fender","Fender Bassman 100 (Bass Channel)"],["72 Basic 100 Both BG","Fender","Fender Bassman 100 (Bass and Normal Channel)"],["72 Basic 100 Guitar","Fender","Fender Bassman 100 (Normal Channel)"],["92 Flathill Dual Ch1 Normal","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Channel 1 - Normal)"],["92 Flathill Dual Ch1 Clean","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Channel 1 - Clean)"],["92 Flathill Dual Ch1 Modern","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Channel 1 - Modern)"],["92 Flathill Dual Ch2 Normal","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Channel 2 - Normal)"],["92 Flathill Dual Ch2 Vintage","Mesa/Boogie","Mesa/Boogie Dual Rectifier (Channel 2 - Vintage)"],["99 Peavey Classic 30 Ch1","Peavey","Peavey Classic 30 (Channel 1)"],["99 Peavey Classic 30 Ch2","Peavey","Peavey Classic 30 (Channel 2)"],["03 Herr Demon Ch1","Diezel","Diezel Herbert (Channel 1)"],["03 Herr Demon Ch2","Diezel","Diezel Herbert (Channel 2)"],["03 Herr Demon Ch3","Diezel","Diezel Herbert (Channel 3)"],["04 Hangar 18 LH1000","Hartke","Hartke LH1000"],["05 Redhot AD30TC Ch1","Orange","Orange AD30HTC (Clean Channel)"],["05 Redhot AD30TC Ch2","Orange","Orange AD30HTC (Dirty Channel)"],["05 Peavey 6505 Clean","Peavey","Peavey 6505 (Clean Channel)"],["05 Peavey 6505 Crunch","Peavey","Peavey 6505 (Crunch Channel)"],["05 Peavey 6505 Lead","Peavey","Peavey 6505 (Lead Channel)"],["05 Peavey 6505+ Clean","Peavey","Peavey 6505+ (Clean Channel)"],["05 Peavey 6505+ Crunch","Peavey","Peavey 6505+ (Crunch Channel)"],["05 Peavey 6505+ Lead","Peavey","Peavey 6505+ (Lead Channel)"],["09 Peavey 3120 Clean","Peavey","Peavey 3120 (Clean Channel)"],["09 Peavey 3120 Rhythm","Peavey","Peavey 3120 (Rhythm Channel)"],["09 Peavey 3120 Lead","Peavey","Peavey 3120 (Lead Channel)"],["09 Peavey Masterpiece 50 Clean","Peavey","Peavey Masterpiece 50 (Clean Channel)"],["09 Peavey Masterpiece 50 Lead","Peavey","Peavey Masterpiece 50 (Lead Channel)"],["09 Peavey Sensation 20","Peavey","Peavey Sensation 20"],["09 Budda SD II Rhythm","Budda","Budda Superdrive II (Rhythm Channel)"],["09 Budda SD II Drive","Budda","Budda Superdrive II (Drive Channel)"],["10 Budda V20 Rhythm","Budda","Budda Superdrive V20 (Rhythm Channel)"],["10 Budda V20 Drive","Budda","Budda Superdrive V20 (Drive Channel)"],["11 Angel PB II Clean","Engl","Engl Powerball II (Clean Channel)"],["11 Angel PB II Crunch","Engl","Engl Powerball II (Crunch Channel)"],["11 Angel PB II Lo-Lead","Engl","Engl Powerball II (Lo-Lead Channel)"],["11 Angel PB II Hi-Lead","Engl","Engl Powerball II (Hi-Lead Channel)"],["11 Peavey Triple XXX II Clean","Peavey","Peavey Triple XXX II (Clean Channel)"],["11 Peavey Triple XXX II Rhythm","Peavey","Peavey Triple XXX II (Rhythm Channel)"],["11 Peavey Triple XXX II Lead","Peavey","Peavey Triple XXX II (Lead Channel)"],["13 Peavey ValveKing II Clean","Peavey","Peavey ValveKing II (Clean Channel)"],["13 Peavey ValveKing II Lead","Peavey","Peavey ValveKing II (Lead Channel)"],["14 Peavey Custom Lite 20","Peavey","Peavey Custom Lite 20"],["25 ON-1 Clean","HeadRush","HeadRush Original"],["25 ON-1 Crunch","HeadRush","HeadRush Original"],["25 ON-1 Lead","HeadRush","HeadRush Original"]],"cab":[["1x8 Custom","Fender","Fender Champ"],["1x12 Black Panel Lux","Fender","Fender Deluxe Reverb “Blackface” (Jensen P12N)"],["1x12 Tweed Lux","Fender","Fender Tweed Deluxe (Jensen P12Q)"],["1x15 Open Back","Ampeg","Ampeg Reverberocket (Jensen C15N)"],["2x12 AC Blue","Vox","Vox AC30 (Celestion Alnico Blue)"],["2x12 Black Panel Duo","Fender","Fender Twin Reverb “Blackface” (Jensen C12N)"],["2x12 B30","Bogner","Bogner (Celestion V30)"],["2x12 Silver Cone","Roland","Roland JC-120"],["4x10 Tweed Bass","Fender","Fender ’59 Bassman (Jensen P10Q)"],["4x10 Black SR","Fender","Fender Super Reverb “Blackface” (CTS Alnico)"],["4x12 Classic 30W","Marshall","Marshall 1960AV (Celestion V30)"],["4x12 65W","Marshall","Marshall (Celestion G12-65)"],["4x12 Green 25W","Marshall","Marshall 1960A (Celestion G12-H “Greenback”)"],["4x12 Green 20W","Marshall","Marshall (Celestion G12-M)"],["8x10 Blue Line","Ampeg","Ampeg SVT “Blueline” (Towel Bar)"]],"rcab":[["Angel 412 Slant","Engl","Engl 4x12 (Slant)"],["Angel Classic 210 Combo","Engl","Engl Classic 2x10 (Combo)"],["Angel Retro 412 Straight","Engl","Engl Retro 4x12 (Straight)"],["Angel Standard 412 Straight","Engl","Engl Standard 4x12 (Straight)"],["Budda 112 Closed Back","Budda","Budda 1x12 (Closed Back)"],["Budda 112 Open Back","Budda","Budda 1x12 (Open Back)"],["Budda 212 Closed Back","Budda","Budda 2x12 (Closed Back)"],["Budda 212 Open Back Combo","Budda","Budda 2x12 (Open Back Combo)"],["Budda 212 Open Back","Budda","Budda 2x12 (Open Back)"],["Budda 412","Budda","Budda 4x12"],["Budda V20 112 Open Back","Budda","Budda V20 1x12 (Open Back)"],["Cali Basic 215 (B)","Fender","Fender Bass 2x15 (Bottom Speaker)"],["Cali Basic 215 (T)","Fender","Fender Bass 2x15 (Top Speaker)"],["Cali Basic 410","Fender","Fender Bass 4x10"],["California Twin 212 Combo","Fender","Fender Twin 2x12 Combo"],["Doc's Best 212 (B)","Thiel","Thiel Ported 2x12 (Bottom Speaker)"],["Doc's Best 212 (Room)","Thiel","Thiel Ported 2x12 (Room)"],["Doc's Best 212 (T)","Thiel","Thiel Ported 2x12 (Top Speaker)"],["Flathill 412","Mesa/Boogie","Mesa/Boogie 4x12"],["Flathill 412 Angled (BR)","Mesa/Boogie","Mesa/Boogie 4x12 Angled (Bottom-Right Speaker)"],["Flathill 412 Angled (TL)","Mesa/Boogie","Mesa/Boogie 4x12 Angled (Top-Left Speaker)"],["Flathill Studio 412 (BR)","Mesa/Boogie","Mesa/Boogie Studio 4x12 (Bottom-Right Speaker)"],["Flathill Studio 412 (TL)","Mesa/Boogie","Mesa/Boogie Studio 4x12 (Top-Left Speaker)"],["Flathill Texas 212 Combo","Mesa/Boogie","Mesa/Boogie Texas 2x12 (Combo)"],["Flathill V Mark 112 Combo","Mesa/Boogie","Mesa/Boogie V Mark 1x12 (Combo)"],["Fox AC30 212 Open Back","Vox","Vox AC30 2x12 (Open Back)"],["Hangar18 Drive 410 (BR)","Hartke","Hartke 4x10 (Bottom-Right Speaker)"],["Hangar18 Drive 410 (TL)","Hartke","Hartke 4x10 (Top-Left Speaker)"],["Hangar18 XL 4.5","Hartke","Hartke XL 4.5"],["Jarnmalm 412 (BL)","ReValver","ReValver Custom 4x12 (Bottom-Left Speaker)"],["Jarnmalm 412 (BR)","ReValver","ReValver Custom 4x12 (Bottom-Right Speaker)"],["Jarnmalm 412 (TL)","ReValver","ReValver Custom 4x12 (Top-Left Speaker)"],["Jarnmalm 412 (TR)","ReValver","ReValver Custom 4x12 (Top-Right Speaker)"],["JIM Vintage 112","ReValver","ReValver Custom 1x12 (Vintage)"],["Michael 1960A 412","Marshall","Marshall 1960A 4x12"],["Michael ACM800 212 Combo (L)","Marshall","Marshall JCM800 2x12 (Combo, Left Speaker)"],["Michael ACM800 212 Combo (R)","Marshall","Marshall JCM800 2x12 (Combo, Right Speaker)"],["Michael Bluesmaker 212 Open Back","Marshall","Marshall Bluesbreaker 2x12 Open Back"],["Peavey 430A 412","Peavey","Peavey 430A 4x12"],["Peavey 6505 112 Combo","Peavey","Peavey 6505 1x12 (Combo)"],["Peavey 6505 212 Combo","Peavey","Peavey 6505 2x12 (Combo)"],["Peavey 6505 412","Peavey","Peavey 6505 4x12"],["Peavey 6505 412 Prototype","Peavey","Peavey 6505 4x12 (Prototype)"],["Peavey Classic 112 Combo","Peavey","Peavey Classic 1x12 (Combo)"],["Peavey Classic 412","Peavey","Peavey Classic 4x12"],["Peavey Classic 50 212 Combo (L)","Peavey","Peavey Classic 50 2x12 (Combo, Left Speaker)"],["Peavey Classic 50 212 Combo (R)","Peavey","Peavey Classic 50 2x12 (Combo, Right Speaker)"],["Peavey Delta Blues 115","Peavey","Peavey Delta Blues 1x15"],["Peavey Delta Blues 210","Peavey","Peavey Delta Blues 2x10"],["Peavey Pro 410","Peavey","Peavey Pro 4x10"],["Peavey TVX 410","Peavey","Peavey TVX 410"],["Peavey Sensation 20 112 Combo","Peavey","Peavey Sensation 20 1x12 (Combo)"],["Peavey ValveKing 112 Combo","Peavey","Peavey ValveKing 1x12 (Combo)"],["Peavey ValveKing 412 (BL)","Peavey","Peavey ValveKing 4x12 (Bottom-Left Speaker)"],["Peavey ValveKing 412 (BR)","Peavey","Peavey ValveKing 4x12 (Bottom-Right Speaker)"],["Peavey ValveKing 412 (TL)","Peavey","Peavey ValveKing 4x12 (Top-Left Speaker)"],["Peavey ValveKing 412 (TR)","Peavey","Peavey ValveKing 4x12 (Top-Right Speaker)"],["Peavey Windsor 412 Straight","Peavey","Peavey Windsor 4x12 (Straight)"],["Randy 412","Randall","Randall 4x12"],["Redhot PPC 112","Orange","Orange PPC 1x12"],["Redhot PPC 212","Orange","Orange PPC 2x12"],["Redhot PPC 412","Orange","Orange PPC 4x12"],["Redhot Vintage 412 (BR)","Orange","Orange Vintage 4x12 (Bottom Right Speaker)"],["Redhot Vintage 412 (TL)","Orange","Orange Vintage 4x12 (Top Left Speaker)"],["SV810","Ampeg","Ampeg SVT 8x10"],["SW Giant 410","SWR","SWR Giant 4x10"],["VHIII 412","EVH","EVH 4x12"]],"mic":[["Dyn 7","Shure","Shure SM7"],["Dyn 57","Shure","Shure SM57"],["Dyn 409","Sennheiser","Sennheiser MD409"],["Dyn 421","Sennheiser","Sennheiser MD421"],["Cond 67","Neumann","Neumann U67"],["Cond 87","Neumann","Neumann U87"],["Cond 414","AKG","AKG C414 XLS"],["Ribbon 121","Royer","Royer 121"],["DYN 20","Electro-Voice","Electro-Voice RE20"],["DYN 12","AKG","AKG D112"]],"rmic":[["4047 SV (LC)","Audio-Technica","Audio-Technica AT4047/SV (Low Cut)"],["4047 SV","Audio-Technica","Audio-Technica AT4047/SC"],["4060","Audio-Technica","Audio-Technica AT4060"],["414B (150Hz C)","AKG","AKG C414B (Cardioid, 150Hz Bass Cut)"],["414B (150Hz O)","AKG","AKG C414B (Omnidirectional, 150Hz Bass Cut)"],["414B (75Hz C)","AKG","AKG C414B (Cardioid, 75Hz Bass Cut)"],["414B (75Hz O)","AKG","AKG C414B (Omnidirectional, 75Hz Bass Cut)"],["414B (Card)","AKG","AKG C414B (Cardioid)"],["414B (Omni)","AKG","AKG C414B (Omnidirectional)"],["C 4038","Coles","Coles 4038"],["CMT 55 (C)","Schoeps","Schoeps CMT 55 (Cardioid)"],["CMT 55 (O)","Schoeps","Schoeps CMT 55 (Omnidirectional)"],["MD421 (LC1)","Sennheiser","Sennheiser MD421 (Bass Roll-Off Switch 1)"],["MD421 (LC2)","Sennheiser","Sennheiser MD421 (Bass Roll-Off Switch 2)"],["MD421 (LC3)","Sennheiser","Sennheiser MD421 (Bass Roll-Off Switch 3)"],["MD421 (LCS)","Sennheiser","Sennheiser MD421 (Bass Roll-Off Switch S)"],["MD421 (M)","Sennheiser","Sennheiser MD421 (Bass Roll-Off Switch M)"],["R121","Royer","Royer 121"],["Rezlo","Reslo","Reslo Ribbon Microphone"],["SM57","Shure","Shure SM57"],["SM58","Shure","Shure SM58"],["SM7 (LC MC)","Shure","Shure SM7 (Low Cut, Mid-Range Emphasis)"],["SM7 (LC)","Shure","Shure SM7 (Low Cut)"],["SM7 (MC)","Shure","Shure SM7 (Mid-Range Emphasis)"],["SM7","Shure","Shure SM7"],["U87 (C)","Neumann","Neumann U87 (Cardioid)"],["U87 (Fig 8)","Neumann","Neumann U87 (Figure 8)"],["U87 (LC C)","Neumann","Neumann U87 (Cardioid, Bass Cut)"],["U87 (LC Fig 8)","Neumann","Neumann U87 (Figure 8, Bass Cut)"],["U87 (LC O)","Neumann","Neumann U87 (Omnidirectional)"],["U87 (Omni)","Neumann","Neumann U87 (Omnidirectional)"],["4047 SC","Audio-Technica","Audio-Technica AT4047/SC"],["Rezio","Reslo","Reslo Ribbon Microphone"]]};
+  // block type -> key -> list; every other choice keeps its select, also one called Type (Palace OD)
+  var MD_OF = { 'Amp': { Type: 'amp', Type2: 'amp' }, 'ReValver Amp': { Type: 'ramp', Type2: 'ramp' },
+    'Cab': { CabType: 'cab', CabType2: 'cab', MicType: 'mic', MicType2: 'mic' }, 'ReValver Cab': { CabType: 'rcab', CabType2: 'rcab', MicType: 'rmic', MicType2: 'rmic' } };
+  // k: the key the chooser is open for ('' closed), h: what it drew, top: the scroll of the block sheet under it, fo: the
+  // key whose cell gets the focus again once the block is read after a pick; m: the rows of MD by name
+  var MC = { k: '', h: '', top: 0, fo: '', path: '', on: false, m: {} };
+  var MD_HEADS = 12;
+  function mdList(s, k) {
+    var t = String(s && s.type || '').replace(/ 2$/, '');
+    return MD_OF.hasOwnProperty(t) && MD_OF[t].hasOwnProperty(k) ? MD_OF[t][k] : '';
+  }
+  function mdKey(x) { return '$' + String(x).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  // the row of MD for a name of the unit: the whole name without case first (6505 and 6505+ are two amps), then letters
+  // and digits alone; a name that fits two rows that way, or none: null
+  function mdRow(list, name) {
+    var m = MC.m[list], i, r, k;
+    if (!m) {
+      m = MC.m[list] = { w: {}, k: {} };
+      for (i = 0; i < MD[list].length; i++) {
+        r = MD[list][i];
+        k = mdKey(r[0]);
+        m.w['$' + r[0].toLowerCase()] = r;
+        m.k[k] = m.k.hasOwnProperty(k) ? null : r;
+      }
+    }
+    k = '$' + String(name).toLowerCase();
+    return m.w.hasOwnProperty(k) ? m.w[k] : m.k.hasOwnProperty(mdKey(name)) ? m.k[mdKey(name)] : null;
+  }
+  function mdText(k, m, v) {
+    var n = xo(m).strings[v], r = n === undefined ? null : mdRow(mdList(S.cur.s, k), n);
+    return { n: n === undefined ? fmt(m, v) : n, o: r ? r[2] : '' };
+  }
+  function mdIn(x) { return '<b>' + esc(x.n) + '</b>' + (x.o ? '<small>' + esc(x.o) + '</small>' : ''); }
+  // the cell of such a key in the block sheet: the model now and its original, a press opens the chooser. '' for any other key
+  VIEW.model = function (k, m, v) {
+    var x;
+    if (!S.cur || !mdList(S.cur.s, k)) return '';
+    x = mdText(k, m, v);
+    return '<button type="button" class="mdl" data-a="mdopen"' + (canDo('edit') ? '' : ' disabled') + ' aria-label="' + esc(k + ' ' + x.n + ' ' + x.o) + '"><span>' + mdIn(x) + '</span>' + sg('next', 18) + '</button>';
+  };
+  // the value of such a key changed in its row (showVal), or a pick is on its way
+  VIEW.modelShown = function (row, k, v) {
+    var b = row.querySelector('.mdl'), x;
+    if (!b) return;
+    x = mdText(k, S.cur.meta[k], v);
+    b.setAttribute('aria-label', k + ' ' + x.n + ' ' + x.o);
+    b.querySelector('span').innerHTML = mdIn(x);
+  };
+  function mdCell(k) { return el.pn.querySelector('.row[data-k="' + k + '"]'); }
+  function mdName(on) { el.sh.setAttribute('aria-label', on ? S.cur.s.name + ' 모델' : '블록'); }
+  // the chooser drawn for the key MC.k of the block open: the makers in the order the unit's list names them, a maker with
+  // one model and every name MD lacks under 그 밖 at the end; a short list (MD_HEADS) stands as one
+  function mdDraw() {
+    var c = S.cur, s = c.s, k = MC.k, x = xo(c.meta[k]).strings, l = mdList(s, k), heads = x.length >= MD_HEADS, n = {}, g = [], by = {}, etc = { n: '그 밖', l: [] }, r = [], i, j, m, h, a = '', q;
+    for (i = 0; i < x.length; i++) { r.push(mdRow(l, x[i])); if (r[i]) n['$' + r[i][1]] = (n['$' + r[i][1]] || 0) + 1; }
+    for (i = 0; i < x.length; i++) {
+      m = heads && r[i] && n['$' + r[i][1]] > 1 ? '$' + r[i][1] : '';
+      if (m && !by[m]) g.push(by[m] = { n: r[i][1], l: [] });
+      (m ? by[m] : etc).l.push(i);
+    }
+    if (etc.l.length) g.push(etc);
+    heads = heads && g.length > 1;
+    h = '<div class="bh k-' + kindOf(s.type) + '">' + plate(kindOf(s.type), ' big', 26) + '<h2><small>' + s.n + '번 칸 ' + esc(s.name) + ' · ' + (k === 'Type' ? '' : esc(k) + ' ') + x.length + '</small>모델</h2>' +
+      '<button type="button" class="bk" data-a="mdshut" aria-label="' + esc(s.name) + ' 블록 화면">' + sg('prev', 16) + esc(s.name) + '</button></div>' +
+      '<input type="search" id="frr-mq" placeholder="모델 이름 찾기" aria-label="모델 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false">';
+    for (i = 0; i < g.length; i++) {
+      if (heads) {
+        h += (i ? '' : '<div class="mdj" role="group" aria-label="묶음">') + '<button type="button" data-a="mdgo" data-v="' + i + '">' + esc(g[i].n) + ' ' + g[i].l.length + '</button>' + (i === g.length - 1 ? '</div>' : '');
+        a += '<p class="mdh" data-g="' + i + '">' + esc(g[i].n) + '<span>' + g[i].l.length + '</span></p>';
+      }
+      for (j = 0; j < g[i].l.length; j++) {
+        m = g[i].l[j];
+        a += '<button type="button" class="mdr" data-a="md" data-k="' + esc(k) + '" data-v="' + m + '" aria-pressed="' + (m === c.v[k]) + '"><b>' + esc(x[m]) + '</b>' + (r[m] ? '<small>' + esc(r[m][2]) + '</small>' : '') + '</button>';
+      }
+    }
+    h += '<div class="ml">' + a + '</div>';
+    q = el.pn.querySelector('#frr-mq');
+    if (q && MC.h === h) return;
+    q = q ? q.value : '';
+    MC.h = h;
+    el.pn.innerHTML = h;
+    if (q) { el.pn.querySelector('#frr-mq').value = q; mdFilter(q); }
+  }
+  // the search: in a name and in its original; a maker with no model left hides
+  function mdFilter(q) {
+    var l = el.pn.querySelector('.ml').children, i, a = false;
+    q = q.toLowerCase().replace(/^\s+|\s+$/g, '');
+    for (i = l.length; i--;) {
+      if (l[i].tagName === 'P') { l[i].hidden = !a; a = false; }
+      else { l[i].hidden = !!q && l[i].textContent.toLowerCase().indexOf(q) < 0; a = a || !l[i].hidden; }
+    }
+  }
+  // the block sheet is drawn (drawBlock): while the chooser shows on this block it stays, with what is typed; closed by
+  // 닫기, another block or a Rig that only reads, it is gone
+  VIEW.modelKeep = function (s) {
+    if (!MC.k) return false;
+    if (MC.path !== s.path || !el.pn.querySelector('#frr-mq') || !canDo('edit') || kind(S.cur.meta[MC.k]) !== 'enum') { MC.k = ''; mdName(false); return false; }
+    mdDraw();
+    mdName(true);
+    return true;
+  };
+  function mdOpen(k) {
+    if (!S.cur || !mdList(S.cur.s, k) || !canDo('edit')) return;
+    MC.k = k;
+    MC.path = S.cur.s.path;
+    MC.fo = '';
+    MC.top = el.sh.scrollTop;
+    mdDraw();
+    mdName(true);
+    el.sh.scrollTop = 0;
+    fGo(el.sh);
+    if (MC.on) return;
+    MC.on = true;
+    el.pn.addEventListener('input', function (ev) { if (ev.target && ev.target.id === 'frr-mq') mdFilter(ev.target.value); });
+    // Escape in the chooser goes back to the block, as its button does (keys leaves an event already taken)
+    el.sh.addEventListener('keydown', function (ev) {
+      if (!MC.k || !el.pn.querySelector('#frr-mq') || ev.isComposing || ev.keyCode === 229 || (ev.key !== 'Escape' && ev.key !== 'Esc')) return;
+      ev.preventDefault();
+      mdBack();
+    });
+  }
+  // back to the block sheet as it was, the focus on the cell that opened the chooser
+  function mdBack() {
+    var c = S.cur, k = MC.k, r;
+    MC.k = '';
+    if (!c) return;
+    mdName(false);
+    drawBlock(c.s, c.meta, c.v);
+    el.sh.scrollTop = MC.top;
+    r = mdCell(k);
+    if (r) fGo(r.querySelector('.mdl'));
+  }
+  ACT.mdopen = function (t) { mdOpen(keyOf(t)); };
+  ACT.mdshut = mdBack;
+  ACT.mdgo = function (t) {
+    var p = el.pn.querySelector('.mdh[data-g="' + t.getAttribute('data-v') + '"]'), q = el.pn.querySelector('#frr-mq');
+    if (!p) return;
+    if (q.value) { q.value = ''; mdFilter(''); }
+    el.sh.scrollTop += p.getBoundingClientRect().top - el.sh.getBoundingClientRect().top - 8;
+    fGo(p.nextElementSibling);
+  };
+  // a model pressed: what the select's change sends (the model of now: nothing, as a select says nothing then). The cell
+  // shows the name at once, as the select does; the block is read again after it
+  ACT.md = function (t) {
+    var c = S.cur, k = MC.k, v = +t.getAttribute('data-v'), r;
+    if (!c || !k) return;
+    if (v === c.v[k] || !canWrite()) return mdBack();
+    if (busyNow(k)) return;
+    mdBack();
+    r = mdCell(k);
+    if (r) { r.querySelector('select').value = String(v); VIEW.modelShown(r, k, v); }
+    MC.fo = k;
+    enumSet(k, v);
+  };
+  // the block drawn again: the read after a pick takes the button that had the focus (the sheet has it then); it gets it back
+  var mdKnobs = VIEW.knobsShown;
+  VIEW.knobsShown = function (s) {
+    var r;
+    if (mdKnobs) mdKnobs(s);
+    if (!MC.fo) return;
+    r = MC.path === s.path && (!root.activeElement || root.activeElement === el.sh) && mdCell(MC.fo);
+    if (r) fGo(r.querySelector('.mdl'));
+    if (MC.path !== s.path || S.pick) MC.fo = '';
+  };
+  // ---- [MC] end
   // ·
   // ·
   // ---- [T10] 같은 블록 하나 더, 시험 기능 (v270/dup only)
@@ -6492,7 +7028,7 @@
     for (i = 0; i < c.list.length; i++) {
       x = c.list[i];
       v = fs['Scene' + x.n + '_' + (n - 1 + c.base) + '_Mode'];
-      if (v !== 1 && v !== 2) return x.short + '에서 그대로라 하나 더 넣지 않음 · Scene 표에서 켬이나 끔으로 정한 뒤';
+      if (v !== 1 && v !== 2) return x.short + '에서 그대로라 하나 더 넣지 않음 · 편집 탭에서 켬이나 끔으로 정한 뒤';
     }
     return '';
   }
@@ -6500,7 +7036,6 @@
   // screen · anything else: the reason
   function dupWhy(s) {
     var n = s ? s.n : 0, o = n >= 1 && n < 14 ? S.slots[n] : null, w;
-    if (!MV.on) return '시험 기능 꺼짐';
     if (!canDo('edit')) return whyNot('edit');
     if (!s || s.empty) return '빈 칸';
     if (s.unknown) return n + '번 칸 블록을 몰라 하나 더 넣지 않음';
@@ -6511,10 +7046,10 @@
     // v0.33.0: a unit that lists a second block of the kind as an entry of its own: that one is put in with 블록 넣기
     if ((w = twinWhy(s.type, S.slots))) return w;
     if (n >= 14) return '14번 칸 뒤에는 칸이 없음';
-    if (!o || !o.empty) return '뒤 칸(' + (n + 1) + '번)이 비어 있어야 함 · 블록 넣기의 자리 고르기에서 자리만 비우기';
+    if (!o || !o.empty) return '뒤 칸(' + (n + 1) + '번)이 비어 있어야 함 · 사이에 넣기에서 자리만 비우기';
     if ((w = dpScene(S.scn, S.fs, n))) return w;
     // moveOk's two lines (다시 넣기 is in '확인할 것' on 편집, [T11])
-    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 편집 탭의 다시 넣기부터';
+    if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 편집 탭의 ' + wayOut(MV.pend) + '부터';
     if (MV.diff && sameRig(MV.diff.rig, S.rigs)) return '옮긴 뒤 비교 안 된 블록이 있음 · 다시 읽기로 비교하거나 저장한 뒤에';
     if (S.cur && S.cur.s.path === s.path && (w = valuesWhy(s, S.cur.meta || {}, S.cur.v || {}))) return dpWord(w);
     if (MV.rtLd !== S.ld) return '?';
@@ -6524,9 +7059,11 @@
   // the block sheet's 자리 row: the button, or one line why (nothing while the Routing is read: T3's line says so)
   VIEW.blockDup = function (s) {
     var w;
-    if (!MV.on || !canDo('edit') || !s || s.empty || s.unknown) return '';
+    if (!canDo('edit') || !s || s.empty || s.unknown) return '';
     w = dupWhy(s);
     if (w === '?') { rtRead(); return ''; }
+    // the reason only once the page said yes to what is not proven
+    if (w && !MV.on) return '';
     if (w) return '<p class="hint" data-dup style="grid-column:1/-1;margin:0">' + esc('하나 더: ' + w) + '</p>';
     return '<button type="button" data-a="dup" data-dup data-can="edit"' + (S.busy ? ' disabled' : '') + '>같은 블록 하나 더</button>';
   };
@@ -6568,9 +7105,16 @@
     else h += '<button type="button" class="pri wide" data-a="dupgo" data-can="edit"' + (S.busy ? ' disabled' : '') + '>하나 더 넣기</button>';
     el.pn.innerHTML = h;
   }
-  ACT.dup = function () {
-    var c = S.cur, s = c && c.s;
-    if (!s || S.busy || dupWhy(s) !== '') return;
+  ACT.dup = function () { dpOpen(S.cur && S.cur.s); };
+  function dpOpen(s, yes) {
+    var w = s && dupWhy(s);
+    if (!s || S.busy) return;
+    if (w !== '' && !(yes && w === '?')) return yes ? dgSay('방금', '하나 더: ' + w + ' · 보낸 것 없음') : undefined;
+    if (!MV.on) return gateAsk({ t: '같은 블록 하나 더', at: s.name + ' 하나 더 · ' + (s.n + 1) + '번 칸', note: '넣는 동안 소리가 바뀜', w: '하나 더', go: function () {
+      if (!sameBlk(S.slots[s.n - 1], s)) return dgSay('방금', s.n + '번 칸이 바뀌어 있음 · 보낸 것 없음');
+      S.sel = s.n;
+      dpOpen(S.slots[s.n - 1], true);
+    } });
     DP.s = s;
     DP.pick = dpFirst();
     // a block read on the way is not drawn over it (as menu); S.sel stays: the grid keeps the row, 닫기 shuts
@@ -6580,7 +7124,7 @@
     el.sh.setAttribute('aria-label', '같은 블록 하나 더');
     el.sh.scrollTop = 0;
     drawDup();
-  };
+  }
   // a scene picked: the buttons and the preview follow (nothing drawn again under the finger)
   ACT.duppick = function (t) {
     var v = +t.getAttribute('data-v'), x = sceneBy(v), b, i, p;
@@ -6594,7 +7138,7 @@
   ACT.dupgo = function () { dupRun(); };
   function dupRun() {
     var s0 = DP.s, n = s0 ? s0.n : 0, s = n ? S.slots[n - 1] : null, pick = DP.pick, name = S.rigs && S.rigs.loadedName, typ, w, x, N, O, m, src, keys = [], cp;
-    if (!s0 || S.busy || !canWrite()) return;
+    if (!s0 || S.busy || !canWrite() || !MV.on) return;
     w = !sameBlk(s, s0) ? n + '번 칸이 바뀌어 있음 · 블록 화면에서 다시' : dupWhy(s);
     if (!w && dpOne(S.scn).length && !((x = sceneBy(pick)) && !x.two)) w = '고른 Scene을 못 찾음 · 다시 고르기';
     if (w) return status('하나 더 넣지 않음: ' + (w === '?' ? '경로(Routing) 확인 중 · 잠시 뒤 다시' : w));
@@ -6887,7 +7431,7 @@
         // v0.27.1b (C): a copy changed on the unit is not said as 꺼짐 with its values; the scene picked as read now
         // v0.32.0: nor one that plays in the scene picked (m.cut)
         t += ' · ' + (n + 1) + '번 칸의 새 블록: ' + (m.chg ? '보낸 뒤 기기에서 바뀜 · 빼거나 값을 맞춘 뒤 저장' : (m.cut ? '' : (m.off1 ? '꺼짐' : '켜짐일 수 있음') + ', ') + (m.s1 ? '값 복사함' + (m.O ? ', Scene 배정 정함' : '') + ' · 다시 읽기로 비교'
-          : m.v1 ? '값 복사함, Scene 배정 일부만 · 빼거나 Scene 표에서 정한 뒤 저장' : (m.v0 ? '값 일부만 복사' : '값 복사 안 함') + ' · 빼거나 값을 맞춘 뒤 저장'));
+          : m.v1 ? '값 복사함, Scene 배정 일부만 · 빼거나 편집 탭에서 정한 뒤 저장' : (m.v0 ? '값 일부만 복사' : '값 복사 안 함') + ' · 빼거나 값을 맞춘 뒤 저장'));
         x = read && m.pick ? dpBoth({ n: n, typ: m.typ, pick: m.pick }) : '';
         if (x) t += ' · ' + x;
         MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ')' + (x ? ' · ' + x : ''), seen: false, blks: m.O ? [N, m.O] : [N], dp: m.pick ? { n: n, typ: m.typ, pick: m.pick } : null, n: n, typ: m.typ, pick: m.pick, o0: m.o0 };
@@ -6895,7 +7439,7 @@
         // v0.27.2 (GPT review v0.9.0 C9, plan v0.27.2 ruling 2): another block in slot n+1, or the slot not read: named as
         // read, and the first 저장 stops on it
         x = !b || (b.unknown && b.name === '?') ? (n + 1) + '번 칸을 못 읽음' : (n + 1) + '번 칸에 ' + m.typ + ' 대신 ' + (b.unknown ? '블록 ' + b.name : b.name) + ' 읽음';
-        t += ' · ' + x + ' · 체인 보기에서 지금 배치 확인 뒤 저장';
+        t += ' · ' + x + ' · 편집 탭에서 지금 배치 확인 뒤 저장';
         MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ') · ' + x, seen: false, blks: [N] };
       } else if (here && N.sent && (m.off1 || m.on0)) {
         // v0.27.2 (C9): slot n+1 empty after writes went out past the chain PUT: what was sent, what was not, the slot as
@@ -6904,7 +7448,7 @@
         if (m.v1 || m.v0) l.push(m.v1 ? '값 복사' : '값 일부');
         if (m.sk > 0) l.push('Scene 배정 ' + m.sk + '개');
         x = (n + 1) + '번 칸의 새 블록이 지금 안 읽힘 (빈 칸) · 보낸 것: ' + l.join(', ') + (m.pick && !m.s1 ? ' · 안 보낸 것: ' + sceneOf(m.pick) + ' 원래 블록 끔' : '');
-        t += ' · ' + x + ' · 체인 보기와 Scene 표 확인 뒤 저장';
+        t += ' · ' + x + ' · 편집 탭 확인 뒤 저장';
         MV.diff = { rig: m.rk, words: '하나 더 멈춤 (' + step + ') · ' + x, seen: false, blks: m.O ? [N, m.O] : [N] };
       } else if (!here && N.sent) t += ' · ' + rn + '의 ' + (n + 1) + '번 칸에 새 블록이 남았을 수 있음 · 저장 전이라 기기에서 ' + rn + ' Rig를 다시 부르면 처음 상태';
       else t += ' · 바뀐 것 없음';
@@ -6924,7 +7468,7 @@
     v0 = S.fs[k0];
     v1 = S.fs[k1];
     w = sceneOf(d.pick);
-    return w + ' 지금: ' + d.n + '번 원래 블록 ' + stateName(1, v0) + ' · ' + (d.n + 1) + '번 새 블록 ' + stateName(1, v1) + (v0 === 1 && v1 === 1 ? ' · 둘 다 켬: ' + w + ' 부르기 전에 Scene 표에서 한쪽 끔' : '');
+    return w + ' 지금: ' + d.n + '번 원래 블록 ' + stateName(1, v0) + ' · ' + (d.n + 1) + '번 새 블록 ' + stateName(1, v1) + (v0 === 1 && v1 === 1 ? ' · 둘 다 켬: ' + w + ' 부르기 전에 편집 탭에서 한쪽 끔' : '');
   }
   // '확인할 것' ([T11] todoRows): a 하나 더 kept (MV.diff) of the rig on screen while both blocks read
   // 켬 in the scene picked
@@ -7007,7 +7551,7 @@
     var l = [], d = MV.diff, p = swPend(), q = cpPend(), h = hdList(), u = ucList(), w = [], i, k;
     function add(x) { if (x) l.push(x); }
     function own(x) { for (var j = 0; q && j < q.items.length; j++) if (q.items[j].key === x.key) return false; return true; }
-    add(pendHtml());
+    add((VIEW.todoMove && VIEW.todoMove(MV.pend)) || pendHtml());
     add(gapLeftHtml());
     add(dpHtml() || (d && sameRig(S.rigs, d.rig) ? '<div class="sec"><h3>비교 안 됨</h3><p class="hint">' + esc(d.words) + '</p><p class="hint">다시 읽기로 비교 · 빼거나 값을 맞춘 뒤 저장</p></div>' : ''));
     add(leftHtml());
@@ -7023,18 +7567,17 @@
     return l;
   }
   // the chip: 편집 from the top (menu; no request of its own), the focus on the heading of the box
-  ACT.todo = function () {
-    var h;
-    menu();
-    h = el.ebox && el.ebox.querySelector('#frr-todo h3');
+  ACT.todo = function () { menu(); todoSee(); };
+  function todoSee() {
+    var h = el.ebox && el.ebox.querySelector('#frr-todo h3');
     if (h) { h.tabIndex = -1; fGo(h); }
-  };
+  }
   ACT.todosc = function (t) { openScene(+t.getAttribute('data-v')); };
   VIEW.editTools = function () {
-    return '<div class="sec" id="frr-mv"><h3>시험 기능 <span>기기에서 확인 전</span></h3>' +
-      '<div class="row swr"><div class="rl"><b>블록 옮기기 · 사이에 넣기 · 하나 더</b><span class="gl">블록 화면의 자리 · 블록 넣기의 자리 고르기</span></div>' +
+    return '<div class="sec" id="frr-mv">' +
+      '<div class="row swr"><div class="rl"><b>블록 옮기기 · 사이에 넣기 · 하나 더</b> <i class="try">시험 기능</i><span class="gl">블록 화면의 자리 · 사이에 넣기</span></div>' +
       '<button type="button" class="tg' + (MV.on ? ' on' : '') + '" data-a="mvsw" aria-pressed="' + MV.on + '" aria-label="시험 기능: 블록 옮기기·사이에 넣기·하나 더">' + (MV.on ? '켜짐' : '꺼짐') + '</button></div>' +
-      '<p class="hint">블록을 빼고 다시 넣는 동작 · 값과 Scene 배정을 다시 써서 확인 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 이 페이지를 다시 열면 꺼짐</p></div>';
+      '<p class="hint">기기에서 확인 전 · 블록을 빼고 다시 넣는 동작 · 값과 Scene 배정을 다시 써서 확인 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 이 페이지를 다시 열면 꺼짐</p></div>';
   };
   // every action ends in status() (it keeps what is unresolved for the next page, holdPut): '확인할 것' follows it on
   // this page too (a 다시 넣기 that ended, a save that dropped the note), set only when its html changed ([T8] cvPut).
@@ -7208,8 +7751,8 @@
   function wtRow(box) {
     var s = box && box.querySelector('#frr-wt'), x = box && box.querySelector('#frr-dlog'), b, g, t;
     if (!s && x && x.insertAdjacentHTML) {
-      x.insertAdjacentHTML('afterend', '<div class="sec" id="frr-wt"><h3>시험 기능 <span>기기에서 확인 전</span></h3><div class="row swr"><div class="rl"><b>기기 따라가기</b><small class="gl"></small></div>' +
-        '<button type="button" class="tg" data-a="wtsw" aria-label="시험 기능: 기기 따라가기"></button></div><p class="hint">누르거나 보내는 동안 쉼 · 이 페이지를 다시 열면 꺼짐</p></div>');
+      x.insertAdjacentHTML('afterend', '<div class="sec" id="frr-wt"><div class="row swr"><div class="rl"><b>기기 따라가기</b> <i class="try">시험 기능</i><small class="gl"></small></div>' +
+        '<button type="button" class="tg" data-a="wtsw" aria-label="시험 기능: 기기 따라가기"></button></div><p class="hint">기기에서 확인 전 · 누르거나 보내는 동안 쉼 · 이 페이지를 다시 열면 꺼짐</p></div>');
       s = box.querySelector('#frr-wt');
     }
     if (!s) return;
@@ -7225,163 +7768,1089 @@
   PANE.dev = (function (f) { return function (box) { f(box); wtRow(box); }; })(PANE.dev);
   // ---- [T12] end
 
+  // ---- [DG] 끌어 놓기: 블록 순서를 한 번에, 시험 기능
+  // sources/remote_v0330/plan.md part 1 section 6 as amended by parts 2 and 3. An order is o: { rk the Rig it was made on, sl
+  // the 14 slots as they stood then, l the blocks that change slot: [{ type, name, from, to }] }. The planner (no request):
+  // ordSlots the slots of a wanted order with the fewest blocks changing slot, ordPlan that order or the reason it is refused,
+  // ordTime the seconds, ordSteps the chain steps. The run (ordGo) gives [T3]'s engine the blocks and the steps: a block
+  // changes slot by an emptied slot and a filled one, 2 chain PUTs each, at most two blocks out at a time. Stopped, it is
+  // kept in MV.pend with its order (ord): 이어서 (the new order) and 처음대로 (the slots it began from) in '확인할 것'
+  // ORD_V: about how many values a block has before they are read (the others: 20)
+  var ORD_MAX = 6, ORD_CAP_S = 90, ORD_V = { Amp: 52, 'ReValver Amp': 52, Cab: 28, 'ReValver Cab': 28, 'Multi Delay': 45, 'DB-33': 45, Hybrid: 45, Electric: 45, 'Vocal Harmony': 70 };
+  function ordV(t) { return ORD_V.hasOwnProperty(t) ? ORD_V[t] : 20; }
+  // base: the slots as read. want: the blocks in the wanted order, each by its slot in base. fix: { slot: why } of the blocks
+  // that keep theirs. The slot of each block of want, or null. Fewest blocks changing slot, then the fewest values, then the
+  // shortest way: best[i][n] is the cost of the blocks up to i with block i in slot n, by[i][n] the slot of the one before
+  function ordSlots(base, want, fix) {
+    var best = [], by = [], out = [], i, n, p, b, s, c;
+    for (i = 0; i < want.length; i++) {
+      s = base[want[i] - 1];
+      best[i] = {};
+      by[i] = {};
+      for (n = 1; n <= 14; n++) {
+        if (n !== s.n && fix[s.n]) continue;
+        for (b = 0, p = 1; i && p < n; p++) if (best[i - 1].hasOwnProperty(p) && (!b || best[i - 1][p] < best[i - 1][b])) b = p;
+        if (i && !b) continue;
+        c = n === s.n ? 0 : 1e7 + ordV(s.type) * 1000 + Math.abs(n - s.n);
+        best[i][n] = c + (b ? best[i - 1][b] : 0);
+        by[i][n] = b;
+      }
+    }
+    i = want.length - 1;
+    for (b = 0, n = 1; i >= 0 && n <= 14; n++) if (best[i].hasOwnProperty(n) && (!b || best[i][n] < best[i][b])) b = n;
+    if (!b) return null;
+    for (; i >= 0; i--) { out[i] = b; b = by[i][b]; }
+    return out;
+  }
+  // the chain steps of the blocks l ([{ at: the slot it stands in, 0 out, to }]): [{ i, n, out }]. A block that is out goes in as
+  // soon as its slot is free, the one taken out last first; else one whose slot is free goes out; else (a ring) the first one
+  // goes out and waits. null: a third would have to be out
+  function ordSteps(l) {
+    var at = l.map(function (x) { return x.at; }), r = [], out = [], i, j;
+    function find(ok) { for (var i = 0; i < l.length; i++) if (at[i] !== l[i].to && ok(i)) return i; return -1; }
+    function free(i) { return at.indexOf(l[i].to) < 0; }
+    for (i = 0; i < l.length; i++) if (!at[i]) out.push(i);
+    for (;;) {
+      for (j = out.length - 1; j >= 0 && !free(out[j]); j--);
+      if (j >= 0) {
+        i = out.splice(j, 1)[0];
+        r.push({ i: i, n: l[i].to, out: false });
+        at[i] = l[i].to;
+        continue;
+      }
+      if ((i = find(free)) < 0 && (i = find(function () { return true; })) < 0) return r;
+      if (!at[i] || out.length > 1) return null;
+      r.push({ i: i, n: at[i], out: true });
+      out.push(i);
+      at[i] = 0;
+    }
+  }
+  // the seconds of a run from its start: n blocks that change slot, with v values. From what this page measured: a request (rt),
+  // a chain write until a look shows it (st; none yet: two requests and a look later)
+  function ordTime(n, v) {
+    var rt = rtMs() || 150, a = MV.fig.ms.slice().sort(function (x, y) { return x - y; }), st = MV.slow ? SETTLE_MS : a.length ? a[a.length >> 1] : 2 * rt + MV_POLL_MS;
+    return Math.ceil((1800 + n * (2 * st + 4 * rt) + v * rt / 8) / 1000);
+  }
+  function ordLong(t) { return t > ORD_CAP_S ? '약 ' + t + '초 · ' + ORD_CAP_S + '초까지 · 나누어 옮기기' : ''; }
+  // why the block in slot s stays in its slot, in short ('' it may change it)
+  function ordLock(s, sl) {
+    if (!blockWhy(s, sl)) return '';
+    return (s.unknown ? s.n + '번 칸 ' : '') + s.name + ': ' + (s.unknown ? '모르는 블록' : DENY.test(s.type) ? '리모컨이 넣지 않는 블록' : FILEB.test(s.type) ? '파일을 쓰는 블록' :
+      sl.filter(function (x) { return x.type === s.type; }).length > 1 ? '같은 종류 블록이 둘' : '기기 목록에 없는 블록');
+  }
+  // sceneWhy's reason in short
+  function ordScene(ns) {
+    var w = sceneWhy(S.scn, S.fs, ns), l = w && S.fs && S.scn && S.scn.ok ? S.scn.list : [], i, j;
+    for (i = 0; i < l.length; i++) {
+      if (l[i].two) return l[i].short + ': 두 상태 Scene · 옮기지 않음';
+      for (j = 0; j < ns.length; j++) if (presetOf(S.fs, l[i].n, ns[j])) return l[i].short + ' ' + ns[j] + '번 칸 프리셋 · 옮기지 않음';
+    }
+    return w;
+  }
+  // the wanted order as a run, from what the screen has read (no request): { why: '' or the refusal, l: the blocks that change slot,
+  // the one in the hand (its slot in base) first, sec }
+  function ordPlan(base, want, hand) {
+    var fix = {}, r = { why: '', l: [], sec: 0 }, to, i, s, w, v = 0, ns = [];
+    function no(t) { r.why = t; return r; }
+    for (i = 0; i < want.length; i++) if ((w = ordLock(base[want[i] - 1], base))) fix[want[i]] = w;
+    if (hand && fix[hand]) return no(fix[hand] + ' · 옮기지 않음');
+    if (!(to = ordSlots(base, want, fix))) {
+      to = ordSlots(base, want, {});
+      for (i = 0; to[i] === want[i] || !fix[want[i]]; i++);
+      return no(fix[want[i]] + ' · 자리를 못 내줌');
+    }
+    for (i = 0; i < want.length; i++) if (to[i] !== want[i]) {
+      s = base[want[i] - 1];
+      r.l[s.n === hand ? 'unshift' : 'push']({ type: s.type, name: s.name, from: s.n, to: to[i] });
+      ns.push(s.n, to[i]);
+      v += ordV(s.type);
+    }
+    if (!r.l.length) return r;
+    r.sec = ordTime(r.l.length, v);
+    if ((w = ordHeld())) return no(w);
+    if (S.rt0 != null && S.rt0 !== 'S') return no('갈라지는 경로 · 순서는 기기에서');
+    if ((w = ordScene(ns))) return no(w);
+    if (r.l.length > ORD_MAX) return no('블록 ' + r.l.length + '개 자리 바뀜 · ' + ORD_MAX + '개까지 · 나누어 옮기기');
+    return no(ordLong(r.sec));
+  }
+  // a move of this Rig that stopped or was not read back as sent goes first
+  function ordHeld() { return MV.pend && sameRig(MV.pend.rig, S.rigs) || MV.diff && sameRig(MV.diff.rig, S.rigs) ? '확인할 것 먼저' : ''; }
+  // the run of the order o; way 'rest' / 'back': the run of o that stopped (MV.pend) goes on to the new order, or back to
+  // the slots it began from. Blocks it kept go with the values and Scene states kept, the others are read now. The first look
+  // refuses another Rig than the one the order was made on. after(c) at its end (c.ok: read back as sent), fell(left) at a stop
+  function ordGo(o, way, after, fell) {
+    var p = way ? MV.pend : null, kept = p ? p.blks : [], name = S.rigs && S.rigs.loadedName, m;
+    if (S.busy || !o.l.length || !canWrite() || !sameRig(S.rigs, o.rk) || (way && (!p || p.ord !== o))) return false;
+    m = { name: name, rk: o.rk, blks: kept.slice(), ops: [], step: '읽기', sent: false, undo: !!p, job: '블록 옮기기', ord: o, back: way === 'back', after: after, fell: fell, stopW: '블록 옮기기 멈춤', notW: '블록 옮기지 않음',
+      ing: way === 'back' ? '처음대로 옮기는 중' : way ? '이어서 옮기는 중' : '블록 옮기는 중', sumW: way === 'back' ? '처음대로 옮김: ' : way ? '이어서 옮김: ' : o.w || '' };
+    function gone(x) { return sayErr(x.name + ' 빠져 있음 · 기기에서 Rig 다시 불러오기'); }
+    mvGo(m, function () {
+      var l = [], add = [], v = 0;
+      o.l.forEach(function (x) {
+        var i, n, b;
+        for (i = 0; i < kept.length; i++) if (kept[i].type === x.type) return;
+        n = typeAt(x.type, S.slots);
+        if (!n) throw gone(x);
+        if (n !== x.from && n !== x.to) throw mvErr('slot');
+        if (n === (way === 'back' ? x.from : x.to)) return;
+        b = mvBlk(S.slots[n - 1], x.to);
+        b.from = x.from;
+        add.push(b);
+        l.push(valuesOf(S.slots[n - 1]).then(function (r) { b.v = r.v; b.meta = r.meta; b.keys = r.keys; v += r.keys.length; }));
+      });
+      return Promise.all(l).then(function () {
+        var w;
+        mvPin(m);
+        if (!way && (w = ordLong(ordTime(add.length, v)))) throw sayErr(w);
+        return fresh(name, true);
+      }).then(function (f) {
+        var sl = f.sl, c = scenesOf(f.fs, sl), ns = [], to = [], i, b, n, w, st;
+        mvPin(m);
+        if (!way && !ordSame(sl, o.sl)) throw sayErr('기기 순서 바뀜 · 새 순서 취소');
+        // a block of the order the run did not keep has to stand somewhere: there is nothing to put it back from
+        o.l.forEach(function (x) { if (!kept.some(function (b) { return b.type === x.type; }) && !typeAt(x.type, sl)) throw gone(x); });
+        for (i = 0; i < kept.length; i++) {
+          b = kept[i];
+          if ((n = slotOf(b, sl)) < 0) throw sayErr(b.type + ':' + WHO);
+          b.done = false;
+          b.outOk = true;
+          b.out = !n;
+          b.at = n || b.at;
+        }
+        for (i = 0; i < add.length; i++) {
+          b = add[i];
+          if (!sameBlk(sl[b.at - 1], b)) throw mvErr('slot');
+          if ((w = blockWhy(sl[b.at - 1], sl))) throw sayErr(w);
+        }
+        // the 켜짐 kept belongs to the Scene of the run that stopped
+        mvFrom(m, f, c);
+        if (p) { m.cur = p.cur; if (m.scn) mvScene(m, c); }
+        m.blks = m.blks.concat(add);
+        for (i = 0; i < m.blks.length; i++) {
+          b = m.blks[i];
+          to.push({ at: b.out ? 0 : b.at, to: way === 'back' ? b.from : b.to });
+          ns.push(b.at, to[i].to);
+        }
+        // a slot to go to holds a block of the run, or none
+        for (i = 0; i < to.length; i++) if (!sl[to[i].to - 1].empty && !to.some(function (x) { return x.at === to[i].to; })) throw mvErr('slot');
+        if (f.routing !== 'S') throw sayErr('경로(Routing)가 직렬 S로 읽히지 않음 (' + (f.routing == null ? '값 없음' : f.routing) + ')');
+        if ((w = sceneWhy(c, f.fs, ns))) throw sayErr(w);
+        for (i = 0; i < add.length; i++) for (n = 0; n < c.list.length; n++) add[i].st[c.list[n].n] = f.fs['Scene' + c.list[n].n + '_' + (add[i].at - 1 + c.base) + '_Mode'];
+        if (!(st = ordSteps(to))) throw mvErr('slot');
+        m.ops = st.map(function (x) { return x.out ? outOp(m.blks[x.i], x.n) : inOp(m.blks[x.i], x.n); });
+      });
+    });
+    return true;
+  }
+  function ordSame(a, b) {
+    for (var i = 0; i < 14; i++) if (!a[i] || !b[i] || !a[i].empty !== !b[i].empty || !a[i].unknown !== !b[i].unknown || a[i].name !== b[i].name) return false;
+    return true;
+  }
+  // the two ways of a stopped order in '확인할 것' (pendHtml)
+  function ordWays() {
+    var d = ' data-can="edit"' + (S.busy || !canDo('edit') ? ' disabled' : '') + '>';
+    return '<div class="duo"><button type="button" class="ghost wide" data-a="ordback"' + d + '처음대로</button><button type="button" class="pri wide" data-a="ordrest"' + d + '이어서</button></div>' +
+      '<p class="hint">이어서: 새 순서까지 · 처음대로: 옮기기 전 순서</p>';
+  }
+  function ordWay(way) {
+    var o = MV.pend && MV.pend.ord;
+    // the end draws the rows once more: the Scene to call again is strong again once nothing is left (agBtn)
+    if (o) ordGo(o, way, function () { drawGrid(); if (!root.activeElement) dgFocus(o.l[0][way === 'back' ? 'from' : 'to']); }, function () { drawGrid(); });
+  }
+  ACT.ordrest = function () { ordWay('rest'); };
+  ACT.ordback = function () { ordWay('back'); };
+  // ---- the hand on it. A drag starts on the grip of a row alone (.hd, touch-action none; the rest of the row scrolls the list)
+  // after DG_PX, moves rows by transform only, and ends with the order as it was on a second finger, a pointercancel, a draw of
+  // other rows, Escape or a hidden page. A drop sends nothing: the wanted order stands (st):
+  //   'wait'  the clock runs: DG_WAIT_MS later the run starts by itself. A finger down on a grip or in the dock stops it, the
+  //           whole time starts again at the lift; another drop joins the same order
+  //   'btn'   옮기기 is pressed: an order over ORD_AUTO_S, one made by keys or 위로 · 아래로, one the clock was broken for (a hidden page, a late
+  //           timer, a start that failed, 다시 읽기, the question closed): hold
+  //   'gate'  the question before the first run of the page is open (MV.on, never stored)
+  //   'run'   on its way: the rows stay in the wanted order, the ones not there yet are dim (.ing)
+  //   'done'  되돌리기 for DG_DONE_MS after a run read back as sent
+  // While an order waits every other tap of the panel is held (LOCK). It ends by 취소, a tab, 리모컨 닫기, another chain or another
+  // Rig read: nothing was sent then
+  var DG_PX = 8, DG_WAIT_MS = 1500, DG_LATE_MS = 600, DG_DONE_MS = 8000, DG_EDGE = 56, DG_ROLL = 14, ORD_AUTO_S = 8;
+  // d: the drag on the way. rk, base, fs: the Rig, the slots and the FootSwitch the order was made on. want, plan: the order (each
+  // block by its slot in base) and ordPlan's answer. hand: the block moved last. step: the block with 위로 · 아래로 open.
+  // tm, due: the clock; down: the finger that stops it. eat: until when the click after a drag is not a tap. auto: the clock
+  // started the run; cut: 취소 stopped it. back: the way back on offer, undo: it runs
+  var DG = { st: '', d: null, rk: null, base: null, fs: null, now: [], want: null, plan: null, hand: 0, hold: false, step: 0, tm: 0, due: 0, down: null, eat: 0, auto: false, cut: false, undo: false, back: null };
+  function dgOn() { return !!DG.plan && DG.st !== 'done'; }
+  function dgWide() { return !!window.matchMedia && window.matchMedia('(orientation:landscape) and (max-height:500px)').matches; }
+  // a line of the order: in the bottom line and, for a screen reader, in the live region; no result (the log does not get it)
+  function dgSay(h, m) {
+    going(h, m);
+    S.tip = (h === '방금' ? '' : h + ' ') + m;
+    el.st.textContent = S.tip + ' · ' + S.stBase;
+  }
+  function dgTo(n) {
+    for (var l = DG.plan ? DG.plan.l : [], i = 0; i < l.length; i++) if (l[i].from === n) return l[i].to;
+    return n;
+  }
+  function dgWord(x) { return x.name + ' ' + x.from + ' → ' + x.to + '번 칸'; }
+  function dgNoise(l) {
+    var k = l.map(function (x) { return kindOf(x.type); }), a = k.indexOf('amp') >= 0 ? '앰프' : k.indexOf('cab') >= 0 ? '캐비닛' : '';
+    return a ? a + ' 포함 · 옮기는 동안 소리가 크게 바뀜' : '옮기는 동안 소리가 바뀜';
+  }
+  // the state changed: what the hand may press meanwhile, the clock, the rows and the dock
+  function dgSet(st) {
+    DG.st = st;
+    clearTimeout(DG.tm);
+    DG.tm = 0;
+    if (st === 'wait' || st === 'btn' || st === 'gate') LOCK.set(st === 'wait' ? '새 순서 먼저 · 곧 옮김 · 취소 뒤 누르기' : '새 순서 먼저 · 옮기기 또는 취소', ['grip', 'ordstep', 'ordgo', 'ordno', 'gatego', 'shut', 'tab', 'reload', 'todo', 'close']);
+    else LOCK.off();
+    if (st === 'wait' && DG.down === null) dgClock();
+    if (st === 'done') DG.tm = setTimeout(dgOff, DG_DONE_MS);
+    drawGrid();
+    dockDraw();
+  }
+  // no order any more; the rows are the unit's
+  function dgOff() {
+    var any = DG.st || DG.step;
+    DG.want = DG.plan = DG.base = DG.fs = DG.rk = DG.back = null;
+    DG.hand = DG.step = 0;
+    DG.hold = DG.auto = DG.cut = DG.undo = false;
+    if (any) dgSet('');
+  }
+  function dgClock() {
+    clearTimeout(DG.tm);
+    DG.due = Date.now() + DG_WAIT_MS;
+    DG.tm = setTimeout(dgDue, DG_WAIT_MS);
+    dgFill();
+  }
+  function dgFill() {
+    var p = DG.st === 'wait' && el.dk && el.dk.querySelector('.dkp');
+    if (!p) return;
+    p.style.setProperty('--p', DG.down !== null ? 0 : Math.min(1, 1 - (DG.due - Date.now()) / DG_WAIT_MS));
+    if (DG.down === null) requestAnimationFrame(dgFill);
+  }
+  function dgDue() {
+    if (DG.st !== 'wait') return;
+    if (Date.now() - DG.due > DG_LATE_MS || document.visibilityState !== 'visible') return dgBroke();
+    DG.auto = true;
+    dgRun();
+  }
+  // the clock was broken: the run waits for a press
+  function dgBroke() { if (DG.st === 'wait') dgPress(); }
+  function dgPress() { DG.hold = true; dgSet('btn'); }
+  function dgRun() {
+    var o = { rk: DG.rk, sl: DG.base, l: DG.plan.l, w: DG.undo ? '되돌림: ' : '' }, w = ordHeld();
+    if (w) { dgPress(); return dgSay('방금', w); }
+    DG.fs = S.fs;
+    DG.step = 0;
+    dgSet('run');
+    if (ordGo(o, '', dgAfter, dgFell)) return;
+    if (DG.undo) dgOff(); else dgPress();
+    going('방금', '지금 시작 못 함 · 보낸 것 없음 · 옮기기 누르기');
+  }
+  // read back as sent: the way back is on offer. Not as sent: '확인할 것' has it
+  function dgAfter(c) {
+    var o = { rk: DG.rk, sl: S.slots.slice(), l: DG.plan.l.map(function (x) { return { type: x.type, name: x.name, from: x.to, to: x.from }; }) }, key = (DG.hold || DG.undo) && root.activeElement === null, n = dgTo(DG.hand);
+    if (!c.ok || DG.undo) {
+      dgOff();
+      return key ? dgFocus(n) : undefined;
+    }
+    DG.want = DG.plan = DG.base = DG.fs = null;
+    DG.hold = DG.auto = DG.cut = false;
+    DG.back = o;
+    dgSet('done');
+    if (key) dgFocus(n);
+  }
+  // stopped: with blocks to put back the rows are the unit's ('확인할 것'); with nothing changed the order still stands, unless
+  // 취소 stopped it
+  function dgFell(left) {
+    if (left || DG.cut || DG.undo || !DG.plan || !sameRig(S.rigs, DG.rk) || !ordSame(S.slots, DG.base) || !canDo('edit')) return dgOff();
+    dgPress();
+  }
+  // the wanted order after a drop or a step: want, the block moved (its slot in base), key: by a key or a button
+  function dgWant(want, hand, key) {
+    var base = DG.base || S.slots.slice(), p = ordPlan(base, want, hand), x = base[hand - 1], had = !!DG.plan;
+    if (p.why) { dgSay('방금', p.why); return false; }
+    if (!p.l.length) {
+      dgOff();
+      if (had) dgSay('방금', '새 순서 없음 · 보낸 것 없음');
+      return had;
+    }
+    if (!had) { DG.back = null; DG.base = base; DG.rk = rigKey(S.rigs); DG.fs = S.fs; }
+    DG.want = want;
+    DG.plan = p;
+    DG.hand = hand;
+    DG.hold = DG.hold || !!key;
+    dgSet(!MV.on && !key ? 'gate' : DG.hold || p.sec > ORD_AUTO_S ? 'btn' : 'wait');
+    dgSay('새 순서', x.name + ' ' + dgTo(hand) + '번 칸 · 보낸 것 없음');
+    if (DG.st === 'gate') dgGate();
+    return true;
+  }
+  function dgList() { return DG.want || ordOf(S.slots); }
+  function ordOf(sl) { return sl.filter(function (s) { return !s.empty; }).map(function (s) { return s.n; }); }
+  // one place to the front (v -1) or back (1): 위로 · 아래로, the arrow keys on a grip
+  function dgStep(n, v) {
+    var w = dgList().slice(), i = w.indexOf(n);
+    if (S.busy || !canDo('edit') || DG.st === 'gate' || DG.st === 'run' || i < 0 || i + v < 0 || i + v >= w.length) return;
+    w.splice(i + v, 0, w.splice(i, 1)[0]);
+    dgWant(w, n, true);
+    dgFocus(n);
+  }
+  function dgFocus(n) { if (el.cv) fGo(el.cv.querySelector('.hd[data-v="' + n + '"]')); }
+  // ---- the drag
+  function dgDown(ev) {
+    var t = ev.target, g = t.closest && t.closest('.hd[data-a="grip"]'), n = g ? +g.getAttribute('data-v') : 0, s;
+    DG.eat = 0;
+    // a second finger ends it; the same one down again: its lift was lost (a mouse outside the window)
+    if (DG.d) { s = DG.d.id; dgEnd(false); if (ev.pointerId !== s) return; }
+    if (DG.st === 'wait' && (g || (el.dk && el.dk.contains(t)))) {
+      DG.down = ev.pointerId;
+      clearTimeout(DG.tm);
+      dgFill();
+      dgHear(true);
+    }
+    if (!g || !ev.isPrimary || ev.button > 0 || g.disabled || S.busy || S.sheet || !canDo('edit') || DG.st === 'gate' || DG.st === 'run') return;
+    s = (DG.base || S.slots)[n - 1];
+    DG.d = { id: ev.pointerId, g: g, n: n, no: ordLock(s, DG.base || S.slots), x: ev.clientX, y: ev.clientY, px: ev.clientX, py: ev.clientY, on: false };
+    dgHear(true);
+  }
+  // the moves, lifts and cancels of the finger, wherever it is
+  function dgHear(on) {
+    ['pointermove', 'pointerup', 'pointercancel'].forEach(function (k) { window[on ? 'addEventListener' : 'removeEventListener'](k, dgPoint, true); });
+  }
+  function dgPoint(ev) {
+    var d = DG.d, id = ev.pointerId, up = ev.type !== 'pointermove', ok = ev.type === 'pointerup';
+    if (d && id === d.id) {
+      d.px = ev.clientX;
+      d.py = ev.clientY;
+      if (!up) dgMove(d);
+      // a mouse's click comes in the same task as its lift, before dgEnd below
+      else if (d.on) DG.eat = Date.now() + 500;
+    }
+    // the rows are drawn anew by a drop: once the touch has ended on the one it began on
+    if (up) setTimeout(function () {
+      if (d && DG.d === d && id === d.id) dgEnd(ok);
+      if (DG.down === id) DG.down = null;
+      if (DG.d || DG.down !== null) return;
+      dgHear(false);
+      if (DG.st === 'wait') dgClock();
+    }, 0);
+  }
+  function dgMove(d) {
+    if (!d.on) {
+      if (Math.sqrt(Math.pow(d.px - d.x, 2) + Math.pow(d.py - d.y, 2)) < DG_PX) return;
+      if (d.no) { DG.d = null; return dgSay('방금', d.no + ' · 옮기지 않음'); }
+      dgLift(d);
+    }
+    dgPlace(d);
+  }
+  // the rows between IN and the last block (free slots too) with their places along the cable, once: only transforms from here
+  function dgLift(d) {
+    var o = el.cv.getBoundingClientRect(), l = el.cv.querySelectorAll('.r.b,.r.gap'), i, r, h;
+    d.on = true;
+    d.w = dgWide();
+    d.pane = d.w ? el.cv : el.scr;
+    d.max = d.w ? d.pane.scrollWidth - d.pane.clientWidth : d.pane.scrollHeight - d.pane.clientHeight;
+    d.last = el.last.innerHTML;
+    d.items = [];
+    DG.step = 0;
+    r = el.cv.querySelector('.ordstep');
+    if (r) r.parentNode.removeChild(r);
+    for (i = 0; i < l.length; i++) {
+      r = l[i].getBoundingClientRect();
+      h = l[i].querySelector('.hd');
+      d.items.push({ e: l[i], n: h ? +h.getAttribute('data-v') : 0, a: d.w ? r.left - o.left + d.pane.scrollLeft : r.top - o.top, s: d.w ? r.width : r.height });
+      if (l[i].contains(d.g)) d.k = d.j = i;
+    }
+    r = d.items[d.k];
+    d.off = (d.w ? d.x - o.left + d.pane.scrollLeft : d.y - o.top) - r.a;
+    r.e.classList.add('lift');
+    d.raf = requestAnimationFrame(dgRoll);
+  }
+  // the row under the finger, inside the list and the pane; the rows it passed slide by its size
+  function dgPlace(d) {
+    var o = el.cv.getBoundingClientRect(), v = dgPane(d), l = d.items, r = l[d.k], e = l[l.length - 1], z = d.w ? o.left - d.pane.scrollLeft : o.top, p = (d.w ? d.px : d.py) - z - d.off, i, j = d.k;
+    p = Math.max(l[0].a, v.a - z, Math.min(p, e.a + e.s - r.s, v.b - z - r.s));
+    // a row is passed when the edge of the one in the hand goes over its middle
+    for (i = l.length - 1; i >= 0; i--) if (i < d.k ? p < l[i].a + l[i].s / 2 : i > j && p + r.s > l[i].a + l[i].s / 2) j = i;
+    r.e.style.transform = 'translate' + (d.w ? 'X' : 'Y') + '(' + (p - r.a) + 'px)';
+    if (j === d.j) return;
+    d.j = j;
+    for (i = 0; i < l.length; i++) if (i !== d.k) l[i].e.style.transform = i >= j && i < d.k ? 'translate' + (d.w ? 'X' : 'Y') + '(' + r.s + 'px)' : i > d.k && i <= j ? 'translate' + (d.w ? 'X' : 'Y') + '(' + -r.s + 'px)' : '';
+    dgHint(d);
+  }
+  function dgWantOf(d) {
+    var l = d.items.slice();
+    l.splice(d.j, 0, l.splice(d.k, 1)[0]);
+    return l.filter(function (x) { return x.n; }).map(function (x) { return x.n; });
+  }
+  // what a drop here does, before it
+  function dgHint(d) {
+    var b = DG.base || S.slots, p = ordPlan(b, dgWantOf(d), d.n), x = p.l[0], i;
+    for (i = 0; i < p.l.length; i++) if (p.l[i].from === d.n) x = p.l[i];
+    going('옮기기', p.why || (x ? dgWord(x) + ' · 보낸 것 없음' : b[d.n - 1].name + ' ' + d.n + '번 칸 그대로'));
+  }
+  // what of the pane shows rows: under the head row, which stays on top of them
+  function dgPane(d) {
+    var r = d.pane.getBoundingClientRect(), h = el.sc.hidden || d.w ? 0 : el.sc.getBoundingClientRect().bottom;
+    return d.w ? { a: r.left, b: r.right } : { a: Math.max(r.top, h), b: r.bottom };
+  }
+  // near an end of the pane it scrolls under the row, once the finger went that way
+  function dgRoll() {
+    var d = DG.d, v, p, q, k, t;
+    if (!d || !d.on) return;
+    v = dgPane(d);
+    p = d.w ? d.px : d.py;
+    q = d.w ? d.x : d.y;
+    k = p < v.a + DG_EDGE && p < q ? (p - v.a - DG_EDGE) / DG_EDGE : p > v.b - DG_EDGE && p > q ? (p - v.b + DG_EDGE) / DG_EDGE : 0;
+    if (k) {
+      t = d.w ? 'scrollLeft' : 'scrollTop';
+      k = Math.max(-1, Math.min(1, k));
+      // slow where the edge begins, so a row near it can still be aimed at
+      d.pane[t] = Math.max(0, Math.min(d.max, d.pane[t] + DG_ROLL * k * Math.abs(k)));
+      dgPlace(d);
+    }
+    d.raf = requestAnimationFrame(dgRoll);
+  }
+  // the drag is over: drop, or everything as it was
+  function dgEnd(drop) {
+    var d = DG.d, i;
+    DG.d = null;
+    if (!d || !d.on) return;
+    cancelAnimationFrame(d.raf);
+    DG.eat = Date.now() + 500;
+    for (i = 0; i < d.items.length; i++) d.items[i].e.style.transform = '';
+    d.items[d.k].e.classList.remove('lift');
+    el.last.innerHTML = d.last;
+    if (drop && d.j !== d.k) dgWant(dgWantOf(d), d.n, false);
+  }
+  // a drag or the clock ends for something else than the finger: the page hidden or left
+  function dgBlur() {
+    dgEnd(false);
+    if (DG.st === 'wait') dgBroke();
+  }
+  function dgKeys(ev) {
+    var g = ev.target.closest && ev.target.closest('.hd[data-a="grip"]'), w = dgWide(), v = ev.key === (w ? 'ArrowLeft' : 'ArrowUp') ? -1 : ev.key === (w ? 'ArrowRight' : 'ArrowDown') ? 1 : 0;
+    if (ev.key === 'Escape' && DG.d) { ev.preventDefault(); return dgEnd(false); }
+    if (!g || !v || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    ev.preventDefault();
+    if (ordLock((DG.base || S.slots)[g.getAttribute('data-v') - 1], DG.base || S.slots)) return ACT.grip(g);
+    dgStep(+g.getAttribute('data-v'), v);
+  }
+  mount = (function (f) {
+    return function () {
+      if (host) return;
+      f();
+      root.addEventListener('pointerdown', dgDown, true);
+      root.addEventListener('keydown', dgKeys, true);
+      document.addEventListener('keydown', function (ev) { if (DG.d && !root.activeElement) dgKeys(ev); });
+      // the click a drag ends with is no tap (before every listener of the panel)
+      window.addEventListener('click', function (ev) {
+        if (Date.now() < DG.eat && ev.composedPath && ev.composedPath().indexOf(el.cv) >= 0) { DG.eat = 0; ev.stopPropagation(); ev.preventDefault(); }
+      }, true);
+      window.addEventListener('blur', dgBlur);
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'visible') dgBlur(); });
+    };
+  })(mount);
+  // other rows are drawn (a read): the drag ends first
+  cvPut = (function (f) {
+    return function (id, box, h) {
+      if (id === 'cv' && DG.d && DG.d.on && CV.h.cv !== h) dgEnd(false);
+      return f(id, box, h);
+    };
+  })(cvPut);
+  // while the run is on its way the rows are drawn from the chain and the Scene states they had; now: the chain as it is
+  cvHtml = (function (f) {
+    return function () {
+      var a = S.fs, b = S.slots, h;
+      if (DG.st !== 'run' || !DG.fs) return f();
+      DG.now = b;
+      S.fs = DG.fs;
+      S.slots = DG.base;
+      try { h = f(); } finally { S.fs = a; S.slots = b; }
+      return h;
+    };
+  })(cvHtml);
+  ndCount = (function (f) { return function () { return DG.st === 'run' ? 0 : f(); }; })(ndCount);
+  cvShow = (function (f) { return function () { if (DG.st !== 'run') f(); }; })(cvShow);
+  VIEW.cvOrder = function () {
+    var l = [], i;
+    if (!dgOn()) return null;
+    for (i = 1; i <= 14; i++) l.push({ n: i, empty: true });
+    for (i = 0; i < DG.base.length; i++) if (!DG.base[i].empty) l[dgTo(i + 1) - 1] = DG.base[i];
+    return l;
+  };
+  VIEW.cvKind = function (s) { var t = dgOn() ? dgTo(s.n) : s.n; return t === s.n ? s.n + ' ' + kindName(kindOf(s.type)) : s.n + ' → ' + t + '번 칸'; };
+  VIEW.rowCls = function (s) {
+    var t = dgOn() ? dgTo(s.n) : s.n, x;
+    if (t === s.n) return '';
+    x = DG.st === 'run' && DG.now[t - 1];
+    return ' mvd' + (x && x.type !== s.type ? ' ing' : '');
+  };
+  // dk: held sideways the dock's line stands in the place of the Scene now
+  VIEW.frrCls = function () { return (dgOn() ? 'ordp' : '') + (DG.st || (DG.step && dgWide()) ? ' dk' : ''); };
+  // the grip at the end of a row (a lock where the block has to stay), and 위로 · 아래로 under the row whose grip was tapped
+  VIEW.rowTail = function (s) {
+    var b = DG.base || S.slots, no = canDo('edit') ? ordLock(s, b) : '';
+    if (!canDo('edit')) return '';
+    return '<button type="button" class="hd' + (no ? ' no' : '') + '" data-a="grip" data-v="' + s.n + '" data-can="edit"' + (S.busy ? ' disabled' : '') + ' aria-label="' + esc(no ? no + ' · 옮기지 않음' : s.name + ' 옮기기' + (dgOn() && dgTo(s.n) !== s.n ? ' · 새 순서 ' + dgTo(s.n) + '번 칸' : '')) +
+      '"' + (no ? '' : ' aria-expanded="' + (DG.step === s.n) + '"') + '>' + sg(no ? 'lock' : 'grip', no ? 18 : 22) + '</button>' + (DG.step === s.n && !dgWide() ? '<div class="ordstep">' + dgSteps(s) + '</div>' : '');
+  };
+  function dgSteps(s) {
+    var l = dgList(), i = l.indexOf(s.n), w = dgWide() ? ['앞으로', '뒤로'] : ['위로', '아래로'];
+    return [-1, 1].map(function (v, k) {
+      return '<button type="button" class="ghost" data-a="ordstep" data-v="' + v + '" data-can="edit"' + (S.busy || i + v < 0 || i + v >= l.length ? ' disabled' : '') + ' aria-label="' + esc(s.name + ' ' + w[k]) + '">' + w[k] + '</button>';
+    }).join('');
+  }
+  ACT.grip = function (t) {
+    var n = +t.getAttribute('data-v'), b = DG.base || S.slots, no = ordLock(b[n - 1], b);
+    if (no) return dgSay('방금', no + ' · 옮기지 않음');
+    if (S.busy || !canDo('edit')) return;
+    if (DG.st === 'done') dgOff();
+    else if (DG.st === 'wait') dgBroke();
+    DG.step = DG.step === n ? 0 : n;
+    drawGrid();
+    dgFocus(n);
+    t = el.cv.querySelector('.ordstep');
+    if (t) t.scrollIntoView({ block: 'nearest' });
+  };
+  ACT.ordstep = function (t) {
+    var v = +t.getAttribute('data-v'), n = DG.step, b;
+    dgStep(n, v);
+    b = root.querySelector('[data-a="ordstep"][data-v="' + v + '"]');
+    if (b && !b.disabled) fGo(b);
+  };
+  ACT.ordno = function () {
+    var n;
+    // the run started under the finger
+    if (DG.st === 'run') { DG.cut = true; return ACT.halt(); }
+    if (!dgOn()) return;
+    n = DG.hand;
+    dgOff();
+    dgSay('방금', '새 순서 취소 · 보낸 것 없음');
+    dgFocus(n);
+  };
+  ACT.ordgo = function () {
+    if (DG.st !== 'btn') return;
+    if (!MV.on) { dgSet('gate'); return dgGate(); }
+    dgRun();
+  };
+  // 되돌리기: the way back as a run of its own; nothing is on offer after it
+  ACT.ordundo = function () {
+    var o = DG.back, w = ordHeld();
+    if (DG.st !== 'done' || !o || S.busy) return;
+    dgOff();
+    if (w) return dgSay('방금', w);
+    DG.rk = o.rk;
+    DG.base = o.sl;
+    DG.plan = { l: o.l, sec: 0 };
+    DG.want = ordOf(o.sl).sort(function (a, b) { return dgTo(a) - dgTo(b); });
+    DG.undo = true;
+    DG.hand = o.l[0].from;
+    dgRun();
+  };
+  // the question before the first run of the page, at the drop or at 옮기기: closed, the order stands and waits for a press
+  function dgGate() {
+    var l = DG.plan.l;
+    gateAsk({ t: '블록 옮기기', at: dgWord(l[0]) + ' · 블록 ' + l.length + '개 자리 바뀜', sec: DG.plan.sec, note: dgNoise(l), w: '옮기기', go: dgRun, off: function () { dgPress(); fGo(el.dk.querySelector('[data-a="ordgo"]')); } });
+  }
+  // o: { t the title, at the line under it, sec and note over the button, w its word, go what it does, off what 닫기 does }. The yes turns
+  // MV.on on for this page, never stored. rk: the Rig it was asked on; another one read under it ends it
+  var GATE = null;
+  function gateAsk(o) {
+    GATE = o;
+    o.rk = rigKey(S.rigs);
+    S.sel = S.view = 0;
+    S.cur = S.chk = null;
+    S.seq++;
+    sheet('gate', o.t + ' 확인');
+    el.sh.scrollTop = 0;
+    el.pn.innerHTML = '<div class="bh"><h2><small>' + esc(o.at) + '</small>' + esc(o.t) + '</h2><i class="try">시험 기능</i>' + shutBtn() + '</div><p class="gt1">기기에서 확인 전<br>TST Rig에서만</p>' +
+      '<p class="gw">' + sg('warn', 20) + '<span>토글 스위치 · 페달 배정은 옮긴 뒤 기기에서 확인</span></p>' +
+      '<p class="gs">블록을 빼고 새 칸에 다시 넣음 · 값과 Scene 배정은 다시 써서 비교 · 저장 전에는 Rig를 다시 부르면 처음 상태' + esc(holdWarn()) + '</p>' +
+      '<p class="gs">이 페이지에서 옮기기 · 사이에 넣기 · 하나 더 열림 · 페이지를 다시 열면 닫힘</p>' +
+      '<p class="gtm">' + (o.sec ? '<b>약 ' + o.sec + '초</b> · ' : '') + esc(o.note) + '</p><button type="button" class="pri wide" data-a="gatego" data-can="edit">' + esc(o.w) + '</button>';
+  }
+  ACT.gatego = function () {
+    var o = GATE;
+    if (!o || S.sheet !== 'gate' || S.busy || !canDo('edit')) return;
+    GATE = null;
+    MV.on = true;
+    shut();
+    o.go();
+  };
+  shut = (function (f) {
+    return function () {
+      var o = S.sheet === 'gate' ? GATE : null, r = f();
+      GATE = null;
+      if (o && o.off) o.off();
+      return r;
+    };
+  })(shut);
+  redraw = (function (f) {
+    return function () {
+      if (S.sheet !== 'gate') return f();
+      if (GATE && sameRig(S.rigs, GATE.rk)) return canDo('edit') ? undefined : shut();
+      GATE = null;
+      shut();
+      dgSay('방금', '기기의 Rig가 바뀜 · 보낸 것 없음');
+    };
+  })(redraw);
+  // the dock: the order that waits, the way back after it. The run's first moments keep the bar of the clock, so that a finger
+  // on 취소 meets 취소 (it stops the run)
+  VIEW.dock = function () {
+    var p = DG.plan, h = p && '<div class="dkh"><b>새 순서 · 블록 ' + p.l.length + '개 · 약 ' + p.sec + '초</b><small>', s = DG.step && dgWide() ? dgList().indexOf(DG.step) >= 0 && (DG.base || S.slots)[DG.step - 1] : null, x = s ? dgSteps(s) : '';
+    if (DG.st === 'wait' || (DG.st === 'run' && DG.auto && !(RUN && RUN.on))) return h + (DG_WAIT_MS / 1000) + '초 뒤 옮김 · ' + esc(dgNoise(p.l)) + '</small></div><div class="dkp"' + (DG.st === 'run' ? ' style="--p:1"' : '') + '></div><div class="duo one"><button type="button" class="ghost" data-a="ordno">취소</button></div>';
+    if (DG.st === 'btn') return h + esc(dgNoise(p.l)) + ' · 보낸 것 없음</small></div><div class="duo">' + x + '<button type="button" class="ghost" data-a="ordno">취소</button><button type="button" class="pri" data-a="ordgo" data-can="edit">옮기기</button></div>';
+    if (DG.st === 'done') return '<div class="dkh"><b>옮김 · 블록 ' + DG.back.l.length + '개</b><small>' + esc(DG.back.l[0].name + ' ' + DG.back.l[0].to + ' → ' + DG.back.l[0].from + '번 칸') + '</small></div><div class="duo one"><button type="button" class="ghost" data-a="ordundo" data-can="edit">되돌리기</button></div>';
+    return x && S.tab === 'edit' ? '<div class="dkh"><b>' + esc(s.name) + '</b><small>' + s.n + '번 칸</small></div><div class="duo">' + x + '</div>' : '';
+  };
+  // the tabs stay under 되돌리기
+  dockDraw = (function (f) { return function () { f(); if (DG.st === 'done' && el.dk && !S.job) el.dk.parentNode.className = 'dock'; }; })(dockDraw);
+  // the panel of the run: a line a block and the values after them
+  mvSay = (function (f) {
+    return function (m) {
+      var o = m.ord, t = Date.now();
+      if (o && RUN && !(S.halt && !S.jobEnd)) {
+        m.t0 = m.t0 || t;
+        RUN.left = '약 ' + Math.max(1, Math.ceil(ordTime(o.l.length, 0) - (t - m.t0) / 1000)) + '초 남음';
+        RUN.lines = o.l.map(function (x) {
+          var b = null, i, to = m.back ? x.from : x.to, s;
+          for (i = 0; i < m.blks.length; i++) if (m.blks[i].type === x.type) b = m.blks[i];
+          s = b && !b.out && b.at === to ? 'd' : b && (b.out || m.op && m.op.b === b) ? 'g' : '';
+          return { w: x.name + ' ' + (m.back ? x.to + ' → ' + x.from : x.from + ' → ' + x.to) + '번 칸', s: s };
+        });
+        RUN.lines.push({ w: '값 · Scene 배정 비교', s: RUN.lines.every(function (l) { return l.s === 'd'; }) ? 'g' : '' });
+      }
+      return f(m);
+    };
+  })(mvSay);
+  modeEnd = (function (f) {
+    return function (why) {
+      f(why);
+      if (why === 'sheet' ? DG.st === 'gate' : DG.st === 'run') return;
+      if (why === 'read') {
+        if (DG.st === 'done' ? sameRig(S.rigs, DG.back.rk) && ordSame(S.slots, DG.back.sl) : !DG.plan) return;
+        if (DG.st !== 'done' && sameRig(S.rigs, DG.rk) && ordSame(S.slots, DG.base) && canDo('edit')) return dgBroke();
+      }
+      if (DG.d) dgEnd(false);
+      if (!DG.st && !DG.step) return;
+      if (!dgOn()) return dgOff();
+      why = why === 'read' ? (sameRig(S.rigs, DG.rk) ? '기기 순서 바뀜' : '기기의 Rig가 바뀜') + ' · ' : '';
+      dgOff();
+      if (S.sheet === 'gate') { GATE = null; shut(); }
+      dgSay('방금', why + '새 순서 취소 · 보낸 것 없음');
+    };
+  })(modeEnd);
+  // ---- [DG] end
+
+  // ---- [SL] 고르기: several blocks and several Scenes at once
+  // sources/remote_v0330/plan.md part 1 section 5. 고르기 in the bar turns the grips into ticks and the Scene heads into toggles; the
+  // dock has the tray. No new kind of write: 켬 · 끔 · 그대로 and 고른 Scene에서만 켬 are one sceneBatch over the picked slots, 빼기 is
+  // chainSet once a block, the last slot first, on the Rig and the blocks of the press alone. The mode ends by 끝, a tab, a
+  // sheet, 리모컨 닫기 or a read with another chain; while a run of its own is on the way the hand is held (LOCK) and it stays.
+  // SL: on, sl the slots and rk the Rig it began on, b the picked blocks (by slot), s the picked Scenes (by switch), run, fo the
+  // button of the tray pressed last
+  var SL = { on: false, sl: null, rk: null, b: {}, s: {}, run: false, fo: '' };
+  function slB() { return S.slots.filter(function (s) { return !s.empty && !s.unknown && SL.b[s.n]; }); }
+  function slS() { return (S.scn ? S.scn.list : []).filter(function (x) { return SL.s[x.n]; }); }
+  function slDraw() { drawGrid(); dockDraw(); }
+  // the picked names in the tray: with more than four the first three and how many more, so the rows keep their room
+  function slNames(l) { return l.slice(0, l.length > 4 ? 3 : 4).map(function (x) { return x.name; }).join(' · ') + (l.length > 4 ? ' 외 ' + (l.length - 3) + '개' : ''); }
+  function slOff() {
+    var was = SL.on;
+    SL.on = SL.run = false;
+    SL.b = {};
+    SL.s = {};
+    SL.sl = null;
+    if (was) slDraw();
+  }
+  ACT.sel = function () {
+    var x = S.scn && sceneBy(S.scn.cur);
+    if (SL.on || S.busy || S.job || S.tab !== 'edit' || !canDo('edit')) return;
+    if (S.sheet) shut();
+    dgOff();
+    scopeOff();
+    CV.pick = false;
+    SL.on = true;
+    SL.sl = S.slots.slice();
+    SL.rk = rigKey(S.rigs);
+    if (x) SL.s[x.n] = true;
+    slDraw();
+    fGo(el.bh.querySelector('[data-a="seldone"]'));
+  };
+  ACT.seldone = function () {
+    if (SL.run) return;
+    slOff();
+    fGo(root.querySelector('.bar [data-a="sel"]'));
+  };
+  ACT.selall = function () {
+    var l = S.slots.filter(function (s) { return !s.empty && !s.unknown; }), all = slB().length === l.length, i;
+    if (SL.run) return;
+    SL.b = {};
+    for (i = 0; !all && i < l.length; i++) SL.b[l[i].n] = true;
+    slDraw();
+    fGo(el.bh.querySelector('[data-a="selall"]'));
+  };
+  function slRow(n) {
+    var s = S.slots[n - 1], a = root.activeElement, h = !!a && a.getAttribute('data-a') === 'selrow';
+    if (SL.run || !s || s.empty || s.unknown) return;
+    if (SL.b[n]) delete SL.b[n]; else SL.b[n] = true;
+    slDraw();
+    if (h) fGo(el.cv.querySelector('.tk[data-v="' + n + '"]'));
+  }
+  ACT.selrow = function (t) { slRow(+t.getAttribute('data-v')); };
+  // while picking a row is its tick, a Scene head a toggle, a cell of what is picked nothing (the tray sets it)
+  ACT.slot = (function (f) {
+    return function (t, ev) {
+      var n = +t.getAttribute('data-slot'), s = S.slots[n - 1];
+      if (!SL.on || (s && s.empty)) return f(t, ev);
+      slRow(n);
+    };
+  })(ACT.slot);
+  ACT.scene = (function (f) {
+    return function (t, ev) {
+      var n = +t.getAttribute('data-scene'), h = root.activeElement === t;
+      if (!SL.on) return f(t, ev);
+      if (SL.run) return;
+      if (SL.s[n]) delete SL.s[n]; else SL.s[n] = true;
+      slDraw();
+      if (h) fGo(el.sc.querySelector('[data-scene="' + n + '"]'));
+    };
+  })(ACT.scene);
+  ACT.cell = (function (f) {
+    return function (t, ev) {
+      var p = String(t.getAttribute('data-cell')).split(':');
+      if (SL.on && SL.s[p[0]] && SL.b[p[1]]) return;
+      return f(t, ev);
+    };
+  })(ACT.cell);
+  VIEW.rowTail = (function (f) {
+    return function (s) {
+      if (!SL.on) return f(s);
+      return s.unknown ? '<span></span>' : '<button type="button" class="hd tk" data-a="selrow" data-v="' + s.n + '" aria-pressed="' + !!SL.b[s.n] + '" aria-label="' + esc(s.name + ' 고르기') + '"></button>';
+    };
+  })(VIEW.rowTail);
+  VIEW.rowCls = (function (f) { return function (s) { return SL.on ? (SL.b[s.n] ? ' pk' : '') : f(s); }; })(VIEW.rowCls);
+  VIEW.cellCls = function (x, s) { return SL.on && SL.s[x.n] && SL.b[s.n] ? ' x' : ''; };
+  VIEW.headCls = function (x) { return SL.on && SL.s[x.n] ? ' pk' : ''; };
+  VIEW.frrCls = (function (f) { return function () { return SL.on ? 'sel dk' : f(); }; })(VIEW.frrCls);
+  // a screen reader meets one control a row, the tick
+  cvHtml = (function (f) {
+    return function () {
+      var h = f();
+      return SL.on ? h.replace(/<button type="button" class="cvr/g, '<button type="button" aria-hidden="true" tabindex="-1" class="cvr') : h;
+    };
+  })(cvHtml);
+  drawGrid = (function (f) {
+    return function () {
+      var l, i, r = f();
+      for (i = 0, l = SL.on && el.sc ? el.sc.querySelectorAll('[data-scene]') : []; i < l.length; i++) l[i].setAttribute('aria-pressed', String(!!SL.s[l[i].getAttribute('data-scene')]));
+      return r;
+    };
+  })(drawGrid);
+  VIEW.barHead = function () { return SL.on ? '<button type="button" class="tx" data-a="selall">모두</button><button type="button" class="tx slx" data-a="seldone">끝</button>' : ''; };
+  VIEW.dock = (function (f) {
+    return function () {
+      var b, s, d, e;
+      if (!SL.on) return f();
+      if (S.job) return '';
+      b = slB();
+      s = slS();
+      d = !b.length || S.busy ? ' disabled' : '';
+      e = !s.length ? ' disabled' : d;
+      return '<div class="dkh"><b>' + (b.length ? '블록 ' + b.length + ' · Scene ' + s.length : '고른 블록 없음') + '</b><small>' + (b.length ? esc(slNames(b) + ' → ' + (s.map(function (x) { return x.short; }).join(' · ') || '고른 Scene 없음')) : '블록 오른쪽 동그라미와 Scene 이름으로 고르기') + '</small></div>' +
+        '<div class="seg tray" role="group" aria-label="고른 Scene에 저장">' + [[1, '켬'], [2, '끔'], [0, '그대로']].map(function (x) { return '<button type="button" data-a="selset" data-v="' + x[0] + '" data-can="edit"' + e + '><i class="mk m' + x[0] + '"></i>' + x[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="duo pk"><button type="button" class="ghost" data-a="selonly" data-can="edit"' + e + '>고른 Scene에서만 켬</button><button type="button" class="dg" data-a="selrm" data-can="edit"' + d + '>빼기</button></div>';
+    };
+  })(VIEW.dock);
+  // sync turns every button drawn with data-can on again: what has nothing to work on stays off
+  sync = (function (f) {
+    return function () {
+      var b = slB().length, s = slS().length, r = f();
+      if (SL.on && el.dk) [].forEach.call(el.dk.querySelectorAll('[data-a="selset"],[data-a="selonly"],[data-a="selrm"]'), function (t) { if (!b || (!s && t.getAttribute('data-a') !== 'selrm')) t.disabled = true; });
+      return r;
+    };
+  })(sync);
+  // the hand is held from the press to the last result
+  function slHold() {
+    var a = root.activeElement;
+    SL.fo = a && el.dk.contains(a) ? '[data-a="' + a.getAttribute('data-a') + '"]' + (a.getAttribute('data-v') ? '[data-v="' + a.getAttribute('data-v') + '"]' : '') : '';
+    SL.run = true;
+    LOCK.set('고른 블록 처리 중', []);
+  }
+  // the tray went for the run and took the focus with it: it comes back to the button pressed, or to 끝. A remote closed
+  // meanwhile, another Rig or one that only reads: the picks go
+  function slFree() {
+    var t;
+    SL.run = false;
+    LOCK.off();
+    if (!SL.on) return;
+    if (!S.shown || S.tab !== 'edit' || !canDo('edit') || !sameRig(S.rigs, SL.rk)) return slOff();
+    SL.sl = S.slots.slice();
+    slDraw();
+    if (root.activeElement) return;
+    t = SL.fo && el.dk.querySelector(SL.fo);
+    fGo(t && !t.disabled ? t : el.bh.querySelector('[data-a="seldone"]'));
+  }
+  // the keys of the picked slots l: v in the picked one-state Scenes ns, rest (null: left alone) in the other one-state ones
+  function selKeys(fs, c, l, ns, v, rest) {
+    var out = [], two = [], none = [], i, j, x, k, w;
+    for (i = 0; i < c.list.length; i++) {
+      x = c.list[i];
+      w = ns.indexOf(x.n) >= 0 ? v : rest;
+      if (w === null) continue;
+      if (x.two) { two.push(x.short); continue; }
+      for (j = 0; j < l.length; j++) {
+        k = 'Scene' + x.n + '_' + (l[j].n - 1 + c.base) + '_Mode';
+        if (fs.hasOwnProperty(k)) out.push({ key: k, v: w, slot: l[j].n, what: x.short + ' ' + slotWord(l[j].n) });
+        else none.push(x.short + ' ' + l[j].n);
+      }
+    }
+    if (!out.length) return { no: '바꿀 수 있는 Scene 없음' + (two.length ? ' (두 상태: ' + two.join(', ') + ')' : '') };
+    return { items: out, skip: (two.length ? ['두 상태 Scene 건너뜀: ' + two.join(', ')] : []).concat(none.length ? ['칸 키 없음: ' + none.join(', ')] : []) };
+  }
+  function slBatch(word, v, rest) {
+    var l = slB(), s = slS(), ns = s.map(function (x) { return x.n; }), now = S.scn && S.scn.cur;
+    if (!SL.on || SL.run || S.busy || !l.length || !s.length) return;
+    slHold();
+    sceneBatch('블록 ' + l.length + ' · ' + s.map(function (x) { return x.short; }).join(' ') + ' · ' + word, function (fs, c) {
+      var y = sceneBy(c.cur, c);
+      // the Scenes on the screen are what was picked: another Scene now than then, nothing is sent (as 지금 Scene에서만 켬)
+      if (rest !== null && c.cur !== now) return { no: (y ? 'Scene이 ' + y.short + '로 바뀜' : '지금 Scene 확인 못 함') + ' · 안 보냄 · 다시 누르기' };
+      return selKeys(fs, c, l, ns, v, rest);
+    }, { end: function (r) { return r.ok && now && agAt(now) ? ' · ' + HEARD : ''; } });
+    (function chk() { if (S.busy || S.job) setTimeout(chk, 50); else slFree(); })();
+  }
+  ACT.selset = function (t) { var v = +t.getAttribute('data-v'); slBatch(modeName(v), v, null); };
+  ACT.selonly = function () { slBatch('고른 Scene에서만 켬', 1, 2); };
+  // 빼기: one question, then a block at a time, the last slot first (so the names of the ones left stay). The Rig, the panel
+  // and the block are those of the press, looked at in the chain read right before each write; anything else stops it and
+  // the line names what is still in
+  ACT.selrm = function () {
+    var l = slB().reverse(), k0 = rigKey(S.rigs), off0 = S.off, e = emptyIndex(), done = [], words = '블록 ' + l.length + '개 빼기', why = '';
+    if (!SL.on || SL.run || S.busy || !canWrite() || !l.length) return;
+    if (e < 0) return status('블록 목록에 빈 칸 이름이 없어 빼기 못 함 · 기기에서 빼기');
+    if (!asks([slB().map(function (x) { return x.name; }).join(' · ') + ' 빼기', '값도 사라짐'])) return;
+    slHold();
+    S.job = words;
+    function same() { return S.off === off0 && sameRig(S.rigs, k0); }
+    function names(a) { return a.map(function (x) { return x.name; }).join(' · '); }
+    function next(i) {
+      var x = l[i], ok = false, held = false;
+      if (i >= l.length || !same() || S.halt || S.stale) return end(i);
+      going('빼는 중', (i + 1) + '/' + l.length + ' · ' + x.name);
+      chainSet(x.n, e, function (s) {
+        if (same() && !S.halt && s && !s.empty && s.type === x.type && s.name === x.name) {
+          if (i === l.length - 1) jobLast();
+          return true;
+        }
+        if (!S.halt) why = x.n + '번 칸이 바뀜';
+        // nothing sent, and the line at the end says why (chainSet says nothing for a remote that closed)
+        held = true;
+        throw new Error('closed');
+      }, function () {
+        ok = !!S.slots[x.n - 1].empty && same();
+        if (!ok) why = '기기가 블록을 빼지 않음';
+      }).then(function () {
+        if (ok || !same()) return S.lp;
+        // no answer, or the slot not empty yet: it is read once the write has had its 1.5 s
+        return held ? load() : wait(SETTLE_MS).then(function () { return same() ? load() : S.lp; });
+      }).then(function (rd) {
+        if (!ok && !held && same()) {
+          if (rd !== true) return end(i + 1, x);
+          ok = !!S.slots[x.n - 1].empty;
+          why = ok ? '' : why || '기기 응답 없음';
+        }
+        if (!ok) return end(i);
+        done.push(x);
+        delete SL.b[x.n];
+        next(i + 1);
+      });
+    }
+    // un: the block whose slot could not be read after its write
+    function end(i, un) {
+      var left = l.slice(i), h = S.halt;
+      S.job = '';
+      SL.b = {};
+      slFree();
+      if (S.off !== off0) return;
+      if (!left.length && !un) return say(words.replace('빼기', '뺌') + ': ' + names(done));
+      // first what may have gone into the Rig that is open now
+      say((sameRig(S.rigs, k0) ? '' : mvInto()) + (done.length ? names(done) + ' 뺌 · ' : '') + (un ? un.name + ' 확인 못 함 · 다시 읽기' : '') + (left.length ? (un ? ' · ' : '') + names(left) + ' 남음' : '') +
+        (un ? '' : ' · ' + (!sameRig(S.rigs, k0) ? 'Rig 바뀜' : why || (h ? '멈춤 누름' : S.stale ? '기기를 못 읽음' : '빼기 멈춤'))));
+    }
+    next(0);
+  };
+  modeEnd = (function (f) {
+    return function (why) {
+      f(why);
+      if (!SL.on || SL.run) return;
+      if (why === 'read' && canDo('edit') && sameRig(S.rigs, SL.rk) && ordSame(S.slots, SL.sl)) return;
+      slOff();
+    };
+  })(modeEnd);
+  // ---- [SL] end
+
   // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)
+  // ---- [CSS] v0.34.0 the look (plan v0.33.0 part 1, section 2 and the pictures sources/remote_v0330): one sheet of rules for
+  // every screen, the ones of 고르기, the drag and the model list too. Tokens on #frr; every font size is a step --f1 ~ --f6
+  // times --z (1; a test sets 1.4), so bars and rows have min-height, never height. The colours --k-* are the kinds' only
+  // (.k-<id> gives a part its --k). --cable and --line are lines only: nothing a finger presses is drawn in them
   var CSS = ':host{all:initial}[hidden]{display:none!important}*{box-sizing:border-box}' +
-    '#frr{--bg:#0e0d0c;--surf:#1a1917;--raise:#24221f;--text:#f4f1ea;--sub:#b5afa3;--label:#958f84;--acc:#d8c8a2;--acc-rgb:216,200,162;--acc-hi:#eadfc2;--acc-dot:#6b5a2c;--ink:#1c170e;--line:#5a554d;--sheet:#191816;--up:#36332f;--pad:12px;--cw:72px;--gap:4px;' +
-    'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;' +
-    '-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);word-break:keep-all}' +
-    'p,h1,h2,h3,ol{margin:0}em{font-style:normal}b{font-weight:700}::placeholder{color:var(--label);opacity:1}' +
-    'button,select{font:inherit;font-weight:700;color:inherit;min-height:44px;min-width:44px;border:0;border-radius:12px;background:var(--raise);padding:0 14px;-webkit-tap-highlight-color:transparent;' +
-    'box-shadow:inset 0 1px 0 rgba(255,244,222,.07),0 1px 0 rgba(0,0,0,.6)}' +
-    'button:disabled,select:disabled,input:disabled{opacity:1}.pri:disabled,.dg:disabled,.wide:disabled,.acts button:disabled,.al button:disabled{opacity:.45}' +
-    '.pri{background:var(--acc);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}.ghost{background:none;box-shadow:inset 0 0 0 1px rgba(255,244,222,.16)}.dg{background:#3a1d18;color:#ffb4a6}' +
-    '.mid{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}' +
-    '.scr{position:relative;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 var(--pad)}' +
-    '.top{padding:12px 0 8px}.rl1{display:flex;align-items:center;gap:8px}h1{flex:1;min-width:0;font-size:22px;line-height:1.2;font-weight:700;overflow-wrap:anywhere}' +
-    '.stl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:5px;font-size:14px;color:var(--sub)}#frr-cn{min-width:0;overflow-wrap:anywhere}' +
-    '.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);border:0}' +
-    '.chip{font-size:13px;font-weight:700;padding:2px 8px;border-radius:6px;white-space:nowrap}.chip.w{background:rgba(var(--acc-rgb),.14);color:var(--acc)}' +
-    '.chip.ro{background:#2b2926;color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}.chip.stop{background:#3a1d18;color:#ffb4a6}' +
-    '.nt{margin-top:2px;font-size:13px;color:var(--sub)}.nt a{display:inline-flex;align-items:center;min-height:44px;color:var(--acc)}' +
-    '#frr-lk{margin-top:8px;padding:8px 10px;border-radius:12px;background:var(--surf);box-shadow:inset 0 0 0 1px var(--line);color:var(--sub);font-size:14px}' +
-    
-    'section.now{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:10px 12px;margin:4px 0 10px;border-radius:16px;' +
-    'background:linear-gradient(180deg,#201e1b,#181715);box-shadow:inset 0 1px 0 rgba(255,244,222,.08),inset 0 0 0 1px rgba(255,244,222,.06)}' +
-    '.nn{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}.nn b{font-size:20px;line-height:1.15;font-weight:700;overflow-wrap:anywhere}' +
-    '.nn em{font-size:12px;font-weight:700;padding:1px 7px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
-    '.seg{display:flex;gap:3px;padding:3px;border-radius:12px;background:var(--surf)}.seg button{flex:1;min-width:0;padding:0 6px;border-radius:9px;background:none;box-shadow:none;color:var(--sub);font-size:15px}' +
-    '.seg button[aria-pressed=true]{background:var(--acc);color:var(--ink)}' +
-    '.grid{padding-bottom:12px}.hrow,.r{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,var(--cw));gap:var(--gap);align-items:stretch}' +
-    '.k0 .r{grid-template-columns:minmax(0,1fr)}.k1 .hrow,.k1 .r{grid-template-columns:minmax(0,1fr) var(--cw)}.k2 .hrow,.k2 .r{grid-template-columns:minmax(0,1fr) repeat(2,var(--cw))}' +
-    '.grid .r.emp{grid-template-columns:minmax(0,1fr) repeat(3,var(--cw))}' +
-    '.hrow{position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0}.hrow.none{display:block}.hrow .why{grid-column:1/-1;font-size:13px;color:var(--sub)}' +
-    '.corner{align-self:end;font-size:12px;color:var(--label);padding:0 0 4px 4px}.corner.tools{display:flex;flex-wrap:wrap;gap:4px;padding:0;align-self:center}.corner.tools button{flex:1 1 44px;max-width:67px;padding:0;font-size:15px}' +
-    '.corner.tools .scp{flex:1 1 138px;max-width:138px;min-width:0;min-height:48px;line-height:1.15;color:var(--text)}.scp small{display:block;font-size:11px;font-weight:700;color:var(--sub)}' +
-    '.corner.tools button[aria-pressed=true]{background:var(--acc);color:var(--ink)}.scp[aria-pressed=true] small{color:inherit}' +
-    '.sh{min-height:48px;min-width:0;padding:0 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;position:relative;border-radius:10px;background:var(--surf);color:var(--sub);box-shadow:none}' +
-    '.sh b{font-size:16px;font-weight:700;color:var(--text)}.sh span{max-width:100%;font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '.sh.now{padding-top:5px;box-shadow:inset 0 0 0 2px var(--acc)}.sh.now b,.sh.now span{color:var(--acc)}.sh.view{box-shadow:inset 0 0 0 2px var(--text)}' +
-    '.sh em{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;padding:0 5px;line-height:15px;border-radius:4px;background:var(--acc);color:var(--ink)}' +
-    '.r{margin-top:var(--gap)}.nm{min-height:44px;min-width:0;display:flex;align-items:center;gap:6px;text-align:left;padding:0 6px 0 8px;border-radius:10px;background:var(--surf);box-shadow:none;' +
-    'font-size:15px;line-height:1.15;font-weight:700;overflow-wrap:anywhere}' +
-    'button.nm::before{content:attr(data-slot);flex:none;width:17px;font-size:12px;font-weight:400;color:var(--label);font-variant-numeric:tabular-nums;text-align:right}' +
-    'span.nm{background:none;color:var(--sub)}.nm.unk{color:var(--sub)}.r.sel .nm{box-shadow:inset 0 0 0 1.5px var(--acc)}' +
-    '.c{min-height:44px;min-width:0;padding:0 2px;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:10px;box-shadow:none;text-align:center}' +
-    '.c.on{background:var(--acc);color:var(--ink)}.c.on::before,.c.off::before{content:"";flex:none;width:7px;height:7px;border-radius:50%}' +
-    '.c.on::before{background:var(--acc-dot);box-shadow:0 0 0 2px rgba(255,255,255,.35)}.c.off{background:var(--raise);color:var(--sub)}.c.off::before{background:#57524a}' +
-    '.c.keep{background:none;color:var(--sub);box-shadow:inset 0 0 0 1px var(--line);font-size:13px}' +
-    '.c.ab{background:var(--surf);color:var(--text);box-shadow:inset 0 0 0 1px rgba(255,244,222,.10)}' +
-    '.c.two{background:none;color:var(--label);font-size:12px;line-height:1.1;box-shadow:inset 0 0 0 1px #3a3733}' +
-    '.c.add{background:none;color:var(--sub);border:1px dashed var(--line)}.c.add::after{content:" " attr(data-slot);white-space:pre}' +
-    '.ro .c.on{background:none;color:var(--text);box-shadow:inset 0 0 0 1px #8a8376}.ro .c.on::before{background:var(--acc);box-shadow:none}' +
-    '.ro .c.off{background:none;box-shadow:inset 0 0 0 1px #3a3733}.ro .c.ab{background:none}' +
-    '.dock{flex:none;position:relative;z-index:6;padding:8px var(--pad) calc(10px + env(safe-area-inset-bottom));background:#141312;box-shadow:0 -1px 0 rgba(255,244,222,.09)}' +
-    '.last{margin-bottom:6px;font-size:13px;line-height:1.35;color:var(--sub);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}.last b{color:var(--text);margin-right:4px}' +
-    '.acts{display:flex;gap:8px}.acts button{flex:1;min-width:0;min-height:52px;padding:0 6px}.acts .pri{flex:1.2}' +
-    '.veil{position:absolute;top:0;right:0;bottom:0;left:0;z-index:4;background:rgba(0,0,0,.55)}' +
-    '.sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:78%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:6px var(--pad) 18px;' +
-    'background:var(--sheet);border-radius:20px 20px 0 0;box-shadow:0 -1px 0 rgba(255,244,222,.14),0 -18px 40px rgba(0,0,0,.6)}' +
-    '.grab{width:40px;height:4px;border-radius:2px;margin:2px auto 4px;background:var(--label)}' +
-    '.bh{display:flex;align-items:center;gap:8px;padding:6px 0 8px;position:sticky;top:-6px;z-index:1;background:var(--sheet)}' +
-    '.bh h2{flex:1;min-width:0;font-size:22px;line-height:1.15;font-weight:700;overflow-wrap:anywhere}.bh h2 small{display:block;font-size:12px;font-weight:700;color:var(--label)}' +
-    '.sec{margin-top:14px}h3{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--sub)}h3 span{font-weight:400;color:var(--label);margin-left:6px}#frr-pn>h3{margin-top:18px}' +
-    '.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.row3 button{padding:0 4px;font-size:15px}.row3 .dg{grid-column:3}' +
-    '.hint{margin-top:6px;font-size:13px;color:var(--sub)}.mu{margin:8px 0;font-size:15px;line-height:1.45;color:var(--sub)}.wide{display:block;width:100%;min-height:52px;font-size:17px;margin-top:8px}.bh+.wide{margin-top:4px}' +
-    '.row{padding:8px 0;border-bottom:1px solid rgba(255,244,222,.06)}.rl{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.rl b{font-size:16px}.gl{font-size:13px;color:var(--label)}' +
-    'output{margin-left:auto;font-size:19px;font-weight:700;color:var(--acc-hi);font-variant-numeric:tabular-nums}.nb{margin-left:auto;background:none;box-shadow:none;padding:0 0 0 12px;min-width:0}.nb output{margin:0}' +
-    '.row .seg{margin-top:6px}.rc{display:flex;align-items:center;gap:10px;margin-top:4px}.rc button{width:48px;padding:0;font-size:20px}.rc input{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--acc)}' +
-    // a name and its choices on one line: the Scene 창's rows, v0.30.0 the block sheet's too
-    '.srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,204px);align-items:center;gap:10px;padding:4px 0}.srow .rl{display:block;line-height:1.25}.srow .rl b{overflow-wrap:anywhere}' +
-    '.srow .gl{display:block;margin-top:1px;line-height:1.3}.srow .seg{margin:0;padding:2px}.srow .seg button{padding:0 2px;font-size:14px}' +
-    '.srow em{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:5px;background:var(--acc);color:var(--ink)}.bsx{margin-top:10px}.bsx button{flex:1 1 auto;width:auto;margin:0;padding:0 10px;min-height:48px;font-size:16px;white-space:nowrap}.bsx:empty{display:none}' +
-    // 1 px under the bottom bar: its top is not on a whole pixel at every size, and the row behind showed as a line there
-    '.agb{position:sticky;bottom:-1px;z-index:2;margin-top:var(--gap);padding:6px 0 7px;background:var(--bg)}.agb .wide{margin:0;min-height:48px;font-size:16px}' +
-    '.row[data-ab]{margin-top:8px}.swr{display:flex;align-items:center;gap:12px}.swr .rl{flex:1;min-width:0;display:block}.swr .gl{display:block;margin-top:2px}.swr .tg{flex:none}' +
-    '.row select{width:100%;margin-top:6px}.tg{display:inline-flex;align-items:center;gap:8px;padding:0 12px}.tg::before{content:"";flex:none;width:36px;height:20px;border-radius:10px;background:radial-gradient(circle at 10px 50%,var(--text) 7px,transparent 7.6px) #57524a}.tg.on{color:var(--text)}.tg.on::before{background:radial-gradient(circle at 26px 50%,var(--ink) 7px,transparent 7.6px) var(--acc)}' +
-    '#frr-q{display:block;width:100%;min-height:46px;margin:0 0 10px;padding:9px 14px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:inherit;-webkit-appearance:none}' +
-    '.al{display:flex;flex-wrap:wrap;gap:8px}.al button{flex:1 1 140px;text-align:left}.slots{display:flex;flex-wrap:wrap;gap:8px}.slots button{min-width:60px}' +
-    '.slots button[aria-pressed=true]{background:var(--acc);color:var(--ink)}' +
-    '.log{padding:0;list-style:none}.log li{padding:6px 0;border-bottom:1px solid rgba(255,244,222,.06);font-size:14px;color:var(--sub);overflow-wrap:anywhere}.log li span{color:var(--label);margin-right:8px}' +
-    '.lnk{display:flex;align-items:center;justify-content:center;min-height:52px;font-size:17px;border-radius:12px;background:var(--raise);color:var(--text);font-weight:700;text-decoration:none}' +
-    '.ver{margin-top:14px;font-size:13px;color:var(--label)}' +
-    '@media (max-width:350px){.bsx button{padding:0 6px;font-size:15px}#frr{--cw:58px;--pad:8px}h1{font-size:20px}.nn b{font-size:18px}.nm{font-size:14px}.c{font-size:13px;gap:3px}.row3 button{font-size:14px}.acts button{font-size:15px}.acts .pri{flex:1.4}}' +
-    '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#d8c8a2;color:#1c170e;box-shadow:0 6px 20px rgba(0,0,0,.45)}';
-  // ---- [CSS v0.26.0] structure rules of the tabs (the look above this line belongs to the design session)
-  CSS += '' +
-    // [T4] tabs: replace the next line
-    '.tabp[hidden]{display:none!important}#frr:not([data-tab=edit]) #frr-lk{display:none}#frr:not([data-tab=edit]) .acts>:not([data-a=reload]){display:none}.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:6px}.tabs button{min-height:48px;min-width:0;padding:0 2px;border-radius:10px;background:none;box-shadow:none;font-weight:500;color:var(--sub);overflow-wrap:anywhere}.tabs button[aria-selected=true]{font-weight:700;color:var(--acc);background:var(--raise)}#frr[data-tab=play] .scr{display:flex;flex-direction:column}#frr-t-play{display:flex;flex-direction:column;flex:1 0 auto}#frr-pl-sc{margin-top:auto}' +
-    // [T5] 연주: replace the next line (v260/play)
-    // .
-    '.plnow{display:flex;align-items:center;gap:8px;margin:12px 0 14px}.plnow em,.pb em{flex:none;font-size:12px;font-weight:700;padding:1px 7px;border-radius:5px;background:var(--acc);color:var(--ink)}.plnow b{min-width:0;font-size:22px;line-height:1.2;font-weight:700;overflow-wrap:anywhere}.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pad.k2{grid-template-columns:repeat(2,minmax(0,1fr))}.pad.k1{grid-template-columns:minmax(0,1fr)}.pb{position:relative;min-height:clamp(96px,17vh,148px);min-width:0;margin:0;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;background:var(--raise);color:var(--text);text-align:center;line-height:1.15}.pb b{font-size:28px;font-weight:700}.pb span{max-width:100%;font-size:15px;font-weight:700;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pb.now{box-shadow:inset 0 0 0 2px var(--acc)}.pb em{position:absolute;top:-8px;left:50%;transform:translateX(-50%)}.pb.now span{color:var(--text)}.pb.two{background:none;color:var(--label);box-shadow:inset 0 0 0 1px var(--line)}.pb.two span{font-size:13px;white-space:normal}.pb:disabled{opacity:.45}#frr-pl-sc .seg{margin-top:8px}@media (max-width:350px){.pb{min-height:88px}}' +
-    // [T6] Rig: replace the next line (v260/rig)
-    // .
-    '#frr-rq{display:block;width:100%;min-height:46px;margin:8px 0 6px;padding:9px 14px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:inherit;-webkit-appearance:none}#frr-rl{display:flex;flex-direction:column;gap:6px;margin-top:8px}.rr{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;min-width:0;padding:8px 12px;text-align:left;background:var(--surf)}.rr span{flex:1;min-width:0;overflow-wrap:anywhere}.rr em,.rr i{flex:none;font-size:12px;font-style:normal;font-weight:700;padding:1px 7px;border-radius:5px}.rr em{background:var(--acc);color:var(--ink)}.rr i{color:var(--sub);box-shadow:inset 0 0 0 1px var(--line)}.rr.now{box-shadow:inset 0 0 0 1.5px var(--acc)}.rr[aria-expanded=true]{background:var(--raise)}.ro2{padding:0 2px 6px}.ro2 .wide{margin-top:2px}.rnv{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-top:6px}.rnb{min-height:56px;min-width:0;display:flex;align-items:center;gap:6px;padding:0 10px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}.rnb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rnb:last-child{justify-content:flex-end}.rnp{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}' +
-    // [T7] 기기: replace the next line (v260/dev)
-    // .
-    '#frr-t-dev{padding-bottom:16px}#frr-t-dev .rl span{margin-left:auto;min-width:0;text-align:right;color:var(--sub);overflow-wrap:anywhere}#frr-rep{display:block;width:100%;max-width:100%;margin-top:8px;padding:9px 12px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;overflow-wrap:normal;resize:vertical;-webkit-appearance:none}';
-  // ---- [CSS v0.26.0] end
-  // ---- [CSS v0.27.0] structure rules of the 편집 tab rebuild (the look above the v0.26.0 block belongs to the design session)
-  CSS += '' +
-    // [KN] 노브: replace the next line (v270/knob)
-    '.bnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:2px 0 4px}.bnav button{min-height:44px;min-width:0;display:flex;align-items:center;gap:6px;padding:0 10px}.bnav span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bnav [data-v="1"]{grid-column:2;justify-content:flex-end}.kph{display:flex;align-items:center;gap:8px;margin:0 0 6px}.kph span{flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--sub)}.kph button{padding:0;font-size:20px}.kp{position:relative;display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.kp::-webkit-scrollbar{display:none}.kpg{position:relative;flex:0 0 100%;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px;align-content:start;scroll-snap-align:start;scroll-snap-stop:always}.kc{display:flex;flex-direction:column;gap:6px;min-width:0;padding:0;border:0}.kc .rl{display:block;min-width:0}.kc .rl b,.kc .gl{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc .rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;align-items:center;margin:0}.kc .rc button{width:auto;padding:0}.kc .kd{min-width:0;min-height:56px;margin:0;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--surf);touch-action:pan-x;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.kdi{position:relative;flex:none;width:28px;height:28px;border-radius:50%;background:conic-gradient(from 225deg,var(--acc) calc(var(--a,0)*270deg),var(--line) 0 270deg,transparent 0)}.kdi::after{content:"";position:absolute;top:4px;right:4px;bottom:4px;left:4px;border-radius:50%;background:var(--surf)}.kd output{max-width:100%;font-size:14px;line-height:1.15;text-align:center;overflow-wrap:anywhere}.kc .rc input.vh{grid-column:2;grid-row:1;top:0;left:0;width:100%;height:100%;margin:0;clip:auto;opacity:0;pointer-events:none}.kc .rc input.vh:focus-visible+.kd{outline:2px solid var(--acc);outline-offset:2px}.kc select,.kc .tg{width:100%;margin-top:0}' +
-    // .
-    // [T8] 체인: replace the next line (v270/chain)
-    '.ev{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:8px 0 4px;padding:3px;border-radius:12px;background:var(--surf)}.ev button{min-height:48px;min-width:0;padding:0 6px;border-radius:9px;background:none;box-shadow:none;font-weight:500;color:var(--sub)}.ev button[aria-pressed=true]{font-weight:700;color:var(--text);background:var(--up)}#frr-t-edit[data-ev=chain] #frr-grid{display:none}.cv{padding-bottom:12px}.cvio{margin:8px 0 2px 4px;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--label)}.cvp{position:sticky;top:0;z-index:2;margin:4px 0 8px;padding:8px 12px;border-radius:12px;background:var(--surf);box-shadow:inset 0 0 0 1px var(--acc);font-size:14px;line-height:1.35;color:var(--text)}.cvr{display:flex;align-items:center;gap:8px;width:100%;min-height:56px;min-width:0;margin-top:6px;padding:6px 12px 6px 4px;text-align:left;background:var(--surf);box-shadow:none}.cvn{flex:none;width:28px;font-size:12px;font-weight:400;color:var(--label);text-align:right;font-variant-numeric:tabular-nums}.cvm{flex:1 1 auto;display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0}.cvo{flex:none}.cvm>b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;line-height:1.2}.cvs{font-size:13px;font-weight:500;line-height:1.3;color:var(--sub);overflow-wrap:anywhere}.cvs b{font-weight:700;color:var(--text)}.cvo{font-size:14px;font-weight:700;padding:2px 8px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line);color:var(--text)}.cvr.off .cvo{color:var(--sub);box-shadow:none}.cvr.off .cvm>b{color:var(--sub)}.cvr.sel{box-shadow:inset 0 0 0 1.5px var(--acc)}.cvr.unk{color:var(--sub)}.cvx{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding:6px 4px 6px 40px;font-size:14px;color:var(--sub)}.cvx>span{margin-right:4px}.cve{min-width:64px;min-height:44px;padding:0 8px;background:none;box-shadow:none;border:1px dashed var(--line);color:var(--sub)}.cvg{display:block;width:100%;min-height:44px;margin-top:6px}.acts [data-a=put][aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--acc)}' +
-    // .
-    // [T9] 사이에 넣기: replace the next line (v270/ins)
-    '#frr-gq{display:block;width:100%;min-height:46px;margin:0 0 10px;padding:9px 14px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:inherit;-webkit-appearance:none}#frr-gpl{overflow-wrap:anywhere}' +
-    // .
-    // [T10] 하나 더: replace the next line (v270/dup)
-    '.row3>[data-dup]{order:1;grid-column:1/-1}' +
-    // .
-    // [T11] 메뉴를 탭으로: replace the next line (v270/menu)
-    '#frr-etools{padding-bottom:16px}';
-  // ---- [CSS v0.27.0] end
-  // ---- [CSS v0.29.0] the chain view's column names (on the line of IN, over the states and the badges of the rows) and
-  // the Scene sheet's row to 켬·끔 복사 · 자리 바꾸기 (a chevron drawn by borders, no arrow character)
-  CSS += '.cvh{display:flex;gap:8px;margin-right:20px}.cvh span:first-child{flex:none;width:28px}.cvh span+span{font-weight:400;letter-spacing:0}.cvh span:last-child{margin-left:auto}' +
-    '[data-jump]{margin-top:8px}[data-jump] button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:10px}' +
-    '[data-jump] button::after{content:"";flex:none;width:7px;height:7px;margin-top:-4px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg)}';
-  // ---- [CSS v0.29.0] end
-  // ---- [CSS v0.31.0] (plan v0.31.0 R2, R3) the knob of Scene 음량 and its line, 연주's Rig line
-  CSS += '[data-gs]{display:flex;align-items:center;gap:6px}[data-gs] output{margin:0;min-width:4.4em;font-size:18px;text-align:center}[data-gs] button{min-height:52px;min-width:48px;padding:0 6px;font-size:18px}' +
-    '.gp{grid-column:1/-1;font-size:13px;line-height:1.35;color:var(--sub)}' +
-    // R3 연주 with Rig 불러오기 off: Rig 2/3 left, Rig 목록 right
-    '.rnv.off{display:flex;justify-content:space-between}';
-  // ---- [CSS v0.31.0] end
-  // ---- [CSS v0.32.0] (plan v0.32.0 items 2, 3) 멈춤 on every tab, where 다시 읽기 is; the chip 확인할 것 n at the right end
-  // of the title row, as high as its line, with 44 px to tap (::after: 6 px over it, the rest under it, where no button is)
-  CSS += '#frr:not([data-tab=edit]) .acts>[data-a=halt]{display:block}' +
-    '.td{position:relative;flex:none;align-self:flex-start;height:26px;min-height:0;padding:0 8px;line-height:26px;box-shadow:none}.td::after{content:"";position:absolute;top:-6px;right:0;left:0;height:44px}' +
-    '#frr[data-tab=edit] .td{display:none}#frr-todo{margin-bottom:10px}#frr-todo h3:focus{outline:none}' +
-    '@media (max-width:350px){.td{height:24px;line-height:24px}}' +
-    '@media (orientation:landscape) and (max-height:500px){.td{order:1;margin-left:auto}.nt{order:2}}';
-  // ---- [CSS v0.32.0] end
-  // ---- [CSS v0.27.1] landscape under 500 px height (GPT review v0.7.0 U1) and the sheet's focus (U2)
-  // (structure only: the look above the v0.26.0 block belongs to the design session; no new colour here)
-  CSS += '' +
-    // v0.31.0 (plan v0.31.0 R2) under 600 px high, any direction: the 지금 box is one line (지금 · its name · −1 · dB · +1);
-    // of the line under it only what a value came to, and why there is no knob, are drawn (보내는 중 would move the rows
-    // under the finger twice a tap). Held sideways these and 보내는 중 stand between the name and the knob: one line still
-    '@media (max-height:600px){.top{padding:6px 0 4px}.ev{margin:2px 0 4px;padding:2px}.ev button{min-height:44px}.cvio{margin-top:4px}section.now{gap:0 10px;margin:0 0 6px;padding:4px 12px}.nn{flex-flow:row wrap;align-items:center;gap:1px 8px}.now [data-gs] button{min-height:44px}' +
-    '.gp [data-gd],.gp [data-gf],.gp[data-wait]{display:none}.now output[data-on]{color:var(--sub)}.now [data-gs] output{line-height:1.15}.now [data-gs] output::before{content:"Scene 음량";display:block;font-size:13px;font-weight:400;color:var(--sub)}}' +
-    '@media (orientation:landscape) and (max-height:600px){section.now{grid-template-columns:fit-content(60%) minmax(0,1fr) auto}.gp{grid-column:2;grid-row:1;text-align:right;text-wrap:balance}.gp [data-gf]{display:inline}.now [data-gs]{grid-column:3;grid-row:1}}' +
-    // and under 300 px wide a Scene name takes a line of its own (연주)
-    '@media (max-width:299px){.pb span{overflow:visible;white-space:normal;overflow-wrap:anywhere}.plnow{flex-wrap:wrap}}' +
-    // U1: the bottom bar in one row (다시 읽기 · 블록 넣기 · 저장 left, the four tabs right) and 연주 in two columns (Rig
-    // left 36 %, Scene right 64 %): every scene button whole above the bar, no scroll; portrait is not touched
-    '@media (orientation:landscape) and (max-height:500px){' +
-    '.dock{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);column-gap:8px;align-items:center;padding-top:4px}.last{grid-column:1/-1;-webkit-line-clamp:1;margin-bottom:4px}' +
-    '.acts button,.tabs button{min-height:44px}.tabs{margin-top:0}' +
-    // v0.31.0 (R2) the header a wrapping row: the name, the chip, then the state on the same line when all of it fits, else
-    // on the next (never cut)
-    '.top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.rl1,.stl{display:contents}h1{flex:0 1 auto}.nt,#frr-lk{flex:0 0 100%;margin-top:0}' +
-    '#frr[data-tab=play] #frr-t-play{display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);column-gap:12px;align-content:start}' +
-    '#frr-pl-nav{grid-column:1;min-width:0}#frr-pl-tools{grid-column:1;min-width:0}#frr-pl-sc{grid-column:2;grid-row:1/span 2;min-width:0;margin-top:0}' +
-    '.plnow{margin:2px 0 6px}.plnow b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pb{min-height:72px}}' +
-    // U2: the sheet takes the focus as a whole (its buttons keep their ring)
-    '#frr-sh:focus{outline:none}';
-  // ---- [CSS v0.27.1] end
+    '#frr{--bg:#0b0b0d;--surf:#141417;--raise:#1d1d22;--up:#2b2b32;--sheet:#141417;--line:#26262c;--cable:#3d3d46;--text:#f3f3f5;--sub:#adadb6;--label:#8d8d97;--acc:#e3d2a6;--ink:#1b170d;--warn:#ffc53d;--bad:#ff7a6e;--ok:#57c98c;' +
+    '--k-wah:#a8d551;--k-pitch:#dc7fe3;--k-comp:#5f9ff0;--k-drive:#f0843f;--k-eq:#9fb4cc;--k-amp:#ee6a81;--k-cab:#c29b76;--k-mod:#a093f6;--k-vol:#7f8695;--k-delay:#3fc4d6;--k-reverb:#57c98c;--k-voc:#d59bb0;--k-etc:#8d8d97;' +
+    '--z:1;--f1:calc(11px*var(--z));--f2:calc(13px*var(--z));--f3:calc(15px*var(--z));--f4:calc(17px*var(--z));--f5:calc(22px*var(--z));--f6:calc(34px*var(--z));--f7:120px;--pad:16px;--cw:44px;--pl:36px;' +
+    'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:400 var(--f3)/1.35 -apple-system,"Apple SD Gothic Neo",Inter,"Noto Sans KR",system-ui,sans-serif;' +
+    '-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);word-break:keep-all;font-variant-numeric:tabular-nums}' +
+    '.k-wah{--k:var(--k-wah)}.k-pitch{--k:var(--k-pitch)}.k-comp{--k:var(--k-comp)}.k-drive{--k:var(--k-drive)}.k-eq{--k:var(--k-eq)}.k-amp{--k:var(--k-amp)}.k-cab{--k:var(--k-cab)}.k-mod{--k:var(--k-mod)}.k-vol{--k:var(--k-vol)}.k-delay{--k:var(--k-delay)}.k-reverb{--k:var(--k-reverb)}.k-voc{--k:var(--k-voc)}.k-etc{--k:var(--k-etc)}' +
+    'p,h1,h2,h3,h4,ol{margin:0}em,i{font-style:normal}b{font-weight:600}small{font-size:inherit}::placeholder{color:var(--label);opacity:1}' +
+    '.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);border:0;white-space:nowrap}#frr-st{top:0;left:0;margin:0}' +
+    // buttons: quiet by default, .pri the one strong action, .ghost an outline, .dg takes something out, .wide a line of its own
+    'button,select{font:inherit;font-weight:600;color:inherit;min-height:44px;min-width:44px;border:0;border-radius:12px;background:var(--raise);padding:0 14px;-webkit-tap-highlight-color:transparent}' +
+    'button:active:not(:disabled){background:var(--up)}button:disabled,select:disabled,input:disabled{opacity:1}.pri:disabled,.dg:disabled,.ghost:disabled,.wide:disabled,.al button:disabled,.busy .cv button:disabled{opacity:.45}' +
+    'button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--text);outline-offset:-2px}' +
+    '.pri{background:var(--text);color:var(--bg)}.pri:active:not(:disabled){background:var(--text);opacity:.7}.ghost{background:none;box-shadow:inset 0 0 0 1.5px var(--up)}.dg{background:none;color:var(--bad);box-shadow:inset 0 0 0 1.5px rgba(255,122,110,.45)}' +
+    '.wide{display:block;width:100%;min-height:52px;font-size:var(--f4);margin-top:8px;border-radius:14px}.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.duo button{min-height:52px;font-size:var(--f4);border-radius:14px}' +
+    '.sg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}' +
+    '.try{flex:none;display:inline-block;font-size:var(--f1);font-weight:600;line-height:1.5;padding:1px 6px;border-radius:5px;color:var(--warn);box-shadow:inset 0 0 0 1px rgba(255,197,61,.55);white-space:nowrap}' +
+    // the plate of a block: lit, off (꺼짐), kep (그대로, 연주 and Rig), nr (not read yet), unk, emp
+    '.pl{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--pl);height:var(--pl);border-radius:10px;background-color:var(--k);color:var(--bg)}.pl .sg{width:62%;height:62%}' +
+    '.pl.off,.pl.unk,.pl.k-etc{background-color:var(--bg);color:var(--k);box-shadow:inset 0 0 0 1.5px var(--k)}.pl.kep{background-color:var(--up);color:var(--k);box-shadow:none}.pl.unk{--k:var(--k-etc)}' +
+    '.pl.nr{background-image:linear-gradient(rgba(11,11,13,.5),rgba(11,11,13,.5))}.pl.emp{background-color:var(--bg);color:var(--label);border:1.5px dashed var(--label)}' +
+    '.pl.sm{width:28px;height:28px;border-radius:8px}.pl.xs{width:20px;height:20px;border-radius:6px}.pl.xs .sg{stroke-width:2.1}.pl.big{width:44px;height:44px;border-radius:12px}' +
+    '.mk{flex:none;display:inline-block;width:12px;height:12px;border-radius:50%}.mk.m1{background:currentColor}.mk.m2{box-shadow:inset 0 0 0 2px currentColor}.mk.m0{height:2px;border-radius:1px;background:currentColor}' +
+    // the bar
+    '.bar{flex:none;position:relative;z-index:6;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 var(--pad)}h1{flex:0 1 auto;min-width:0;font-size:var(--f4);line-height:1.25;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '#frr-cn{flex:0 1 auto;min-width:6px;display:flex;align-items:center;gap:8px;font-size:0;color:var(--label);overflow:hidden;white-space:nowrap}#frr-cn::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--ok)}#frr-cn.wt::before{background:var(--label)}#frr-cn.bad::before{background:var(--bad)}' +
+    '#frr-cn.bad::after{content:"연결 끊김";font-size:var(--f2);font-weight:600;color:var(--bad)}#frr-cn.say{display:block;flex:1 1 0;font-size:var(--f2);text-overflow:ellipsis}#frr-cn.say::before{display:inline-block;margin-right:8px;vertical-align:middle}#frr-cn.say::after{content:none}.busy #frr-cn.say{flex:0 0 6px;font-size:0}' +
+    '.chip{flex:none;font-size:0;white-space:nowrap}.chip.w{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.chip.ro::before,.chip.stop::before{display:block;font-size:var(--f1);font-weight:600;line-height:1.5;padding:1px 6px;border-radius:5px}' +
+    '.chip.ro::before{content:"읽기만";color:var(--sub);box-shadow:inset 0 0 0 1px var(--label)}.chip.stop:not(.td)::before{content:"멈춤";color:var(--bad);box-shadow:inset 0 0 0 1px rgba(255,122,110,.55)}#frr-cn.bad+.chip.stop{display:none}' +
+    '.chip.td:not([hidden])~.acts{margin-left:0}#frr[data-tab=edit] .chip.td{display:none}.chip.td{min-width:44px;margin-left:auto;padding:0 10px;font-size:var(--f2);font-weight:600;color:var(--warn);background:none;position:relative}.chip.td::before{content:"";position:absolute;top:7px;right:0;bottom:7px;left:0;padding:0;border-radius:15px;box-shadow:inset 0 0 0 1.5px rgba(255,197,61,.55)}.chip.td:active:not(:disabled)::before{background:rgba(255,197,61,.14)}' +
+    '.tx{background:none;padding:0 8px;font-size:var(--f3);color:var(--sub)}.sl{flex:0 1000 auto;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;justify-content:center;gap:0 8px;height:44px;margin:0 auto;overflow:hidden;font-weight:400}.sl>*{height:44px;display:flex;align-items:center}' +
+    '#frr-bh{display:flex;align-items:center;margin-left:auto}#frr-bh:not([hidden])~.acts{display:none}' +
+    '.acts{flex:none;display:flex;align-items:center;gap:4px;margin-left:auto}#frr[data-tab=edit]:not(.ro):not(.busy) .sl~.acts{margin-left:0}.ib{display:flex;align-items:center;justify-content:center;width:44px;padding:0;background:none;color:var(--sub)}.ib:disabled{opacity:.45}' +
+    '.acts .pri,.acts [data-a=halt]{position:relative;z-index:0;width:auto;padding:0 14px;font-size:var(--f2);font-weight:700;background:none;color:var(--bg)}.acts .pri::before,.acts [data-a=halt]::before{content:"";position:absolute;z-index:-1;top:6px;right:0;bottom:6px;left:0;border-radius:16px;background:var(--text)}' +
+    '.acts [data-a=save]{color:var(--ink)}.acts [data-a=save]::before{background:var(--acc)}.acts [data-a=save].idle{color:var(--label);opacity:1}.acts [data-a=save].idle::before{background:var(--raise)}.acts .pri:active:not(:disabled){background:none}' +
+    '.acts [data-a=halt]>.sg{display:none}.acts [data-a=halt]>.vh{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto}' +
+    '#frr[data-tab=play] .ib,#frr[data-tab=dev] .ib{margin-right:-10px}#frr[data-tab=play] .ib[data-a=halt],#frr[data-tab=dev] .ib[data-a=halt]{padding-right:24px}#frr[data-tab=play] .ib[data-a=halt]::before,#frr[data-tab=dev] .ib[data-a=halt]::before{right:10px}#frr[data-tab=play] .acts>.pri,#frr[data-tab=dev] .acts>.pri,#frr:not([data-tab=edit]) .sl,#frr.ro .sl,#frr.busy .sl{display:none}.busy .acts>.pri{visibility:hidden}' +
+    '.nt{flex:none;padding:0 var(--pad) 4px;font-size:var(--f2);color:var(--label)}.nt a{display:inline-flex;align-items:center;min-height:44px;color:var(--text)}' +
+    // the panes, the sheet over them, the dock
+    '.mid{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}.scr{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:0 var(--pad)}' +
+    '#frr-lk{margin:4px 0 8px;font-size:var(--f2);color:var(--sub)}#frr:not([data-tab=edit]) #frr-lk{display:none}' +
+    '.veil{position:absolute;top:0;right:0;bottom:0;left:0;z-index:4;background:rgba(0,0,0,.6)}' +
+    '.sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:calc(100% - 50px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 var(--pad) 24px;background:var(--sheet);border-radius:20px 20px 0 0}#frr-sh:focus{outline:none}' +
+    '.grab{width:36px;height:4px;border-radius:2px;margin:8px auto 4px;background:var(--cable)}' +
+    '.bh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 0;position:sticky;top:0;z-index:2;background:var(--sheet)}.bh h2{flex:1 1 7em;min-width:0;display:flex;flex-direction:column;font-size:var(--f5);line-height:1.2;font-weight:700;overflow-wrap:break-word}' +
+    '.bh h2 small{order:1;margin-top:2px;font-size:var(--f2);font-weight:400;color:var(--label)}.bh>[data-a=shut]{margin-left:auto;background:none;box-shadow:none;padding:0;text-align:right;font-size:var(--f3);font-weight:400;color:var(--sub)}.bh>.bk{display:flex;align-items:center;gap:6px;font-size:var(--f3)}' +
+    '.dock{flex:none;position:relative;z-index:6;padding:0 var(--pad) env(safe-area-inset-bottom);background:var(--bg);border-top:1px solid var(--line)}' +
+    '.last{margin:0 0 5px;padding:7px 0 0;font-size:var(--f2);line-height:1.35;color:var(--label);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}.last b{margin-right:6px;color:var(--sub)}' +
+    '.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));min-height:56px}.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:56px;padding:0 2px;border-radius:12px;background:none;font-size:var(--f1);font-weight:600;color:var(--label)}.tabs button[aria-selected=true]{font-weight:700;color:var(--text)}.dock.has>.tabs{display:none}' +
+    // sections, rows, hints, inputs
+    '.sec{margin-top:20px}h3{margin:0 0 8px;font-size:var(--f2);font-weight:600;color:var(--sub)}h3 span{font-weight:400;color:var(--label);margin-left:6px}h3 .try{margin-left:6px}.hint{margin-top:8px;font-size:var(--f2);line-height:1.4;color:var(--label)}.mu{margin:8px 0;font-size:var(--f3);line-height:1.45;color:var(--sub)}' +
+    '.row{padding:8px 0;border-bottom:1px solid var(--line)}.rl{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap}.rl b{font-size:var(--f3)}.gl{font-size:var(--f2);color:var(--label)}output{margin-left:auto;font-size:var(--f4);font-weight:600}.row select{width:100%;margin-top:6px}' +
+    '.swr{display:flex;align-items:center;gap:12px}.swr .rl{flex:1;min-width:0;display:block}.swr .gl{display:block;margin-top:2px}.swr .tg{flex:none}' +
+    '.tg{display:inline-flex;align-items:center;gap:8px;padding:0;background:none;font-size:var(--f2);font-weight:400;color:var(--label)}.tg:active:not(:disabled){background:none}.tg::after{content:"";flex:none;width:44px;height:26px;border-radius:13px;background:radial-gradient(circle at 13px 50%,var(--sub) 10px,transparent 10.6px) var(--up)}.tg.on{color:var(--text)}.tg.on::after{background:radial-gradient(circle at 31px 50%,var(--bg) 10px,transparent 10.6px) var(--text)}' +
+    'input[type=search]{display:block;width:100%;min-height:44px;margin:0;padding:10px 14px 10px 42px;border:0;border-radius:12px;color:var(--text);font:inherit;font-size:max(16px,var(--f3));-webkit-appearance:none;appearance:none;' +
+    'background:var(--raise) url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'20\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%238d8d97\' stroke-width=\'1.75\' stroke-linecap=\'round\'%3E%3Ccircle cx=\'10.5\' cy=\'10.5\' r=\'6\'/%3E%3Cpath d=\'M15 15l5 5\'/%3E%3C/svg%3E") 13px 50%/20px no-repeat}' +
+    '.seg{display:flex;padding:2px;border-radius:12px;background:var(--bg)}.seg button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;border-radius:10px;background:none;color:var(--sub);font-size:var(--f2);white-space:nowrap}.seg button:active:not(:disabled){background:var(--raise)}.seg button[aria-pressed=true]{background:var(--up);color:var(--text)}.row .seg{margin-top:6px}' +
+    '.srow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 0;min-height:58px}.srow .rl{flex:1 1 calc(104px*var(--z));min-width:0;display:flex;flex-wrap:wrap;align-items:center;line-height:1.25}.srow .rl b{min-width:0;overflow-wrap:anywhere}.srow .gl{flex-basis:100%}.srow .seg{flex:1 0 calc(180px*var(--z));max-width:calc(204px*var(--z));margin:0}.srow .c.two{flex:none}' +
+    '.srow em,.tag{display:inline-block;font-size:var(--f1);font-weight:700;line-height:1.5;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
+    '.slots{display:flex;flex-wrap:wrap;gap:8px}.slots button{min-width:56px;font-size:var(--f3);background:none;box-shadow:inset 0 0 0 1.5px var(--up)}.slots button[aria-pressed=true]{background:var(--up);box-shadow:none}.bsx{margin-top:12px}.bsx button{flex:1 1 auto;width:auto;margin:0;padding:0 10px;min-height:48px;font-size:var(--f3);border-radius:12px;white-space:nowrap}.bsx .wide:not(.ghost){background:var(--text);color:var(--bg);box-shadow:none}.bsx:empty{display:none}' +
+    '.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.row3 button{padding:0 4px;font-size:var(--f3)}.row3 .dg{grid-column:3}.row3>[data-dup]{order:1;grid-column:1/-1}' +
+    // 편집: the Scene now, the head row, a row per block down the cable
+    'section.now{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;min-height:60px;padding:4px 0}.nn{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}.nn em,.plnow em{flex:none;font-size:var(--f1);font-weight:700;line-height:1.5;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
+    '.nn>b{min-width:0;font-size:var(--f5);line-height:1.15;font-weight:700;overflow-wrap:anywhere}.nd{flex-basis:100%;font-size:var(--f2);line-height:1.3;color:var(--label)}.nd b{color:var(--text)}' +
+    '[data-gs]{display:flex;align-items:center}[data-gs] button{min-width:48px;min-height:48px;padding:0;background:none;font-size:var(--f3);font-weight:500;color:var(--sub)}[data-gs] output{margin:0;min-width:4.2em;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center}.now [data-gs]{margin-right:calc(min(14px,var(--pad))*-1)}.sec[data-gain]{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;padding-bottom:10px;border-bottom:1px solid var(--line)}.sec[data-gain]>*{grid-column:1/-1}.sec[data-gain]>h3{margin:0;color:var(--text);font-size:var(--f3)}.sec[data-gain]>[data-gs]{grid-column:2;grid-row:1/3}.sec[data-gain] button:first-child{text-align:left}.sec[data-gain] button:last-child{text-align:right}.sec[data-gain]>h3:not(:nth-last-child(2)),.sec[data-gain]>[data-gs]+.hint{grid-column:1;margin-top:0}.sec[data-gain]+.row{margin-top:0}.now output::after{content:"Scene 음량";display:block;font-size:var(--f1);font-weight:400;line-height:1.3;color:var(--label)}output[data-on]{color:var(--sub)}' +
+    '.gp{grid-column:1/-1;font-size:var(--f2);line-height:1.35;color:var(--label)}.gp b{font-weight:600}.now [data-gs]+.gp{position:absolute;left:0;bottom:0;max-width:70%;background:var(--bg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.now [data-gs]+.gp [data-gd],.now [data-gs]+.gp [data-gf],.now .gp[data-wait]{display:none}' +
+    '.grid{--n:3;--t:0px;padding-bottom:4px}.k0{--n:0}.k1{--n:1}.k2{--n:2}.grid.tl{--t:44px;margin-right:calc(min(12px,var(--pad))*-1)}.grid.tl .agb{padding-right:min(12px,var(--pad))}.hrow,.r{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n),var(--cw)) var(--t);align-items:stretch}.k0 .r{grid-template-columns:minmax(0,1fr) var(--t)}.hrow.h1{--n:1}.hrow.h2{--n:2}.hrow.h3{--n:3}' +
+    '.hrow{position:sticky;top:0;z-index:3;min-height:48px;background:var(--bg)}.hrow.none{display:block}.hrow .why{grid-column:1/-1;padding-bottom:6px;font-size:var(--f2);color:var(--sub)}' +
+    '.corner{display:flex;align-items:center;min-width:0}.corner button{font-size:var(--f3);background:none;color:var(--label);padding:0;flex:0 0 44px}.corner button[aria-pressed=true]{color:var(--text)}.corner [data-a=bank]{position:relative}.corner [data-a=bank][aria-pressed=true]::before{content:"";position:absolute;right:12px;bottom:7px;left:12px;height:2px;border-radius:1px;background:var(--text)}' +
+    '.corner .scp{flex:0 1 auto;display:flex;align-items:center;padding:0 8px 0 0;font-size:0;color:var(--label)}.scp::before{content:"";flex:none;width:14px;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1.5px var(--label)}.scp::after{content:"모든 Scene";margin-left:6px;font-size:var(--f2);font-weight:600;white-space:nowrap}.corner .scp[aria-pressed=true]{color:var(--text)}' +
+    '.scp[aria-pressed=true]::before{box-shadow:none;background:var(--text) url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 14 14\' fill=\'none\' stroke=\'%230b0b0d\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'M3.5 7.2l2.4 2.4 4.6-5\'/%3E%3C/svg%3E")}' +
+    '.sh{position:relative;min-width:0;min-height:48px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:10px 10px 0 0;background:none;line-height:1.15;color:var(--label)}.sh b{font-size:var(--f2);font-weight:700}.sh span{max-width:100%;font-size:min(var(--f1),12px);font-weight:600;overflow:hidden;text-overflow:clip;white-space:nowrap}' +
+    '.sh.now{background:var(--surf);color:var(--text)}.sh em{position:absolute;top:6px;right:5px;width:5px;height:5px;border-radius:50%;font-size:0;background:var(--acc)}.seg .sh.now{flex-direction:row;gap:6px;background:none}.seg .sh em{position:static;width:auto;height:auto;padding:1px 6px;border-radius:5px;font-size:var(--f1);font-weight:700;line-height:1.5;color:var(--ink)}.sh.view{color:var(--text)}.sh.pk::after{content:"";position:absolute;top:4px;right:1px;bottom:4px;left:1px;border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--text)}' +
+    '.r{position:relative;min-height:48px}.r .nm{align-self:center;padding-left:calc(var(--pl) + 12px);font-size:var(--f2);font-weight:600;color:var(--label)}.r.amp{min-height:44px}' +
+    '.r.b::before,.r.io::before,.r.gap::before,.r.emp::before,.cvg::before{content:"";position:absolute;top:0;bottom:0;left:calc(var(--pl)/2 - 1px);width:2px;background:var(--cable)}.r.io{min-height:24px}.r.io .c{min-height:0}.r.io::before{top:50%}.r.io.out::before{top:0;bottom:50%}' +
+    '.cvio{position:relative;display:flex;align-items:center;gap:8px;min-width:0;padding-left:calc(var(--pl) + 12px);font-size:var(--f1);font-weight:700;color:var(--label)}.cvio::before{content:"";position:absolute;top:50%;left:calc(var(--pl)/2 - 5px);width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 2px var(--cable)}' +
+    '.lg{display:flex;align-items:center;gap:7px;font-size:var(--f1);font-weight:400;color:var(--sub);white-space:nowrap}.lg span{display:flex;align-items:center;gap:3px}.lg .mk{width:9px;height:9px}.lg .mk.m2{box-shadow:inset 0 0 0 1.5px currentColor}.lg .mk.m0{height:2px}.corner>.lg{display:none}' +
+    '.cvr{position:relative;display:flex;align-items:center;gap:12px;min-width:0;min-height:48px;padding:0 6px 0 0;border-radius:10px;background:none;text-align:left}.cvr:active:not(:disabled){background:none}.cvr:active b{opacity:.6}.cvm{display:block;min-width:0;flex:1}.cvm>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:var(--f4);line-height:1.2;font-weight:600;overflow-wrap:break-word}' +
+    '.cvk{display:block;margin-top:1px;font-size:var(--f2);font-weight:400;line-height:1.25;color:var(--label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cvo{display:none;margin-left:8px;color:var(--sub)}.cvr.off .cvo{display:inline}.cvr.off .cvm>b,.cvr.unk .cvm>b{color:var(--sub)}.r.wn .pl{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--warn)}' +
+    '.c{min-width:0;min-height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:0;background:none;color:var(--sub);font-size:0;text-align:center}.c.cur{background:var(--surf);box-shadow:0 1px 0 var(--surf);color:var(--text)}button.c:active:not(:disabled){background:var(--up)}' +
+    '.c.on::before{content:"";width:14px;height:14px;border-radius:50%;background:currentColor}.c.off::before{content:"";width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 2px currentColor}.c.keep::before{content:"";width:14px;height:2px;border-radius:1px;background:currentColor}.c.ab{font-size:var(--f2);font-weight:700}.c.two{font-size:var(--f1);line-height:1.2;color:var(--label)}' +
+    '.c.wt{opacity:.35}.c.x::after{content:"";position:absolute;width:36px;height:36px;border-radius:10px;box-shadow:inset 0 0 0 1.5px var(--text)}.c.x{position:relative}.ro .cv .c:not(.two){color:rgba(243,243,245,.55)}' +
+    '.r.gap{min-height:44px}.cve{min-height:44px;background:none;color:var(--label);font-size:var(--f2);font-weight:600;padding:0}.r.gap .cve{position:relative;padding-left:calc(var(--pl) + 12px);text-align:left;font-weight:400}.r.gap .cve::before{content:"";position:absolute;top:50%;left:calc(var(--pl)/2 - 5px);width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--label)}' +
+    '.r.emp{min-height:52px}.r.emp .cvx{position:relative;display:flex;align-items:center;gap:12px;min-width:0;padding:0;background:none;text-align:left}.r.emp button.cvx:active b{opacity:.6}.cvf{grid-column:2/-1;display:flex;flex-wrap:wrap;align-content:center}.cvf .cve{flex:0 0 var(--cw);width:var(--cw)}.k0 .cvf,.k1 .cvf,.k2 .cvf{grid-column:1/-1;padding-left:calc(var(--pl) + 12px)}' +
+    '.cvp{margin:4px 0;padding:8px 0;font-size:var(--f2);color:var(--text)}.cvg{position:relative;display:block;width:100%;padding:0 0 0 calc(var(--pl) + 12px);background:none;color:var(--sub);font-size:var(--f2);text-align:left}' +
+    '.agb{position:sticky;bottom:-1px;z-index:3;padding:8px 0 9px;background:var(--bg)}.agb .wide{margin:0;min-height:48px;font-size:var(--f3)}.agb .wide:not(.ghost){background:var(--text);color:var(--bg)}#frr-etools{padding-bottom:20px}' +
+    // the right end of a row: the grip or the lock (.no) of the drag, the tick of 고르기 (.tk); a row lifted, moved, picked
+    '.hd{padding:0;display:flex;align-items:center;justify-content:center;background:none;color:var(--sub);touch-action:none}.hd:active:not(:disabled){background:none;color:var(--text)}.hd.no{color:var(--label)}.tk{touch-action:auto}.tk::before{content:"";width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--label)}' +
+    '.tk[aria-pressed=true]::before{box-shadow:none;background:var(--text) url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 22 22\' fill=\'none\' stroke=\'%230b0b0d\' stroke-width=\'2.2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'M6.5 11.3l3 3 6-6.4\'/%3E%3C/svg%3E")}' +
+    '.r.b{transition:transform .16s ease-out}.r.lift{z-index:4;margin:0 0 0 -10px;padding:0 0 0 10px;border-radius:14px;background:var(--raise);box-shadow:0 0 0 1px var(--cable),0 10px 28px rgba(0,0,0,.6);transition:none}.r.lift::before,.r.lift .c{visibility:hidden}.r.mvd .cvk{color:var(--text)}.sel .r.pk{margin:0 0 0 -8px;padding:0 0 0 8px;border-radius:12px;background:var(--surf)}.sel .r.pk .c.cur{box-shadow:none}' +
+    // [DG]: 위로 · 아래로 under a row, a row not there yet while the run is on its way; no grip column on a Rig that is read only
+    '.r.gapgo::before{content:"";position:absolute;top:0;bottom:0;left:calc(var(--pl)/2 - 1px);width:2px;background:var(--cable)}.r.gapgo button{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 0 0 calc(var(--pl) + 12px);background:none;color:var(--sub);text-align:left}.r.gapgo button[aria-pressed=true]{color:var(--text)}.ordp .r.gapgo{opacity:.45}' +
+    '.hd{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.ordstep{grid-column:1/-1;display:flex;gap:8px;padding:4px 0 8px calc(var(--pl) + 12px)}.ordstep button{flex:1}.r.ing .pl,.r.ing .cvm{opacity:.45}.ordp .acts [data-a=save]{opacity:.45}.ro .grid.tl{--t:0px}.duo.one{grid-template-columns:minmax(0,1fr)}.sel .bar .sl{display:none}.sel .scp{visibility:hidden}.slx{color:var(--text);font-weight:700}.tray button:disabled{opacity:.45}' +
+    '@media (orientation:landscape) and (max-height:500px){.dk section.now{display:none}#frr-dk .seg.tray{gap:10px}#frr-cv .r.gapgo{flex:0 0 auto;max-width:none;min-width:96px;grid-template-rows:80px}#frr-cv .r.gapgo::before{top:17px;bottom:auto;right:0;left:0;width:auto;height:2px}#frr-cv .r.gapgo button{flex-direction:column;justify-content:center;gap:4px;padding:26px 0 0;font-size:var(--f1)}}' +
+    '.ordp .cv .c,.ordp .sh,.ordp .now [data-gs],.ordp .scp,.ordp .r.emp{opacity:.45}' +
+    // what stands in the dock over or instead of the tabs: the tray of 고르기, the order bar of the drag, a long run
+    '#frr-dk{padding:8px 0 12px;border-top:1px solid var(--line)}.dkh{margin-bottom:12px}.dkh b{display:block;font-size:var(--f3);line-height:1.35}.dkh small{display:block;margin-top:1px;font-size:var(--f2);color:var(--label)}.dkp{height:3px;margin:0 0 12px;border-radius:2px;background:linear-gradient(90deg,var(--text) calc(var(--p,0)*100%),var(--up) 0)}' +
+    '.seg.tray{margin:0 0 12px;padding:0;background:none}.seg.tray button{min-height:52px;gap:8px;font-size:var(--f4)}.seg.tray .mk{width:14px;height:14px}.seg.tray .mk.m0{height:2px}.duo.pk{grid-template-columns:minmax(0,1fr) auto}.duo.pk .dg{min-width:92px}' +
+    '.run h3{display:flex;gap:8px;margin:0 0 8px;font-size:var(--f3);color:var(--text)}.run h3 .num{margin-left:auto;font-weight:400;color:var(--sub)}.pg{display:flex;gap:3px;height:4px;margin-bottom:8px}.pg i{flex:1;border-radius:2px;background:var(--up)}.pg i.d{background:var(--text)}.pg i.g{background:var(--label)}.run .ln{font-size:var(--f2);line-height:1.5;color:var(--label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.run .ln.g{color:var(--text)}.run .hint{margin-top:4px}' +
+    '.sp{flex:none;display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--cable);border-top-color:var(--text);animation:frr-sp .9s linear infinite}@keyframes frr-sp{to{transform:rotate(360deg)}}' +
+    // the gate sheet: one line large, one as a warning, the rest small, the time over the button
+    '.gt1{margin:12px 0 0;font-size:var(--f5);line-height:1.2;font-weight:700}.gw{display:flex;align-items:flex-start;gap:8px;margin-top:14px;font-size:var(--f3);font-weight:600;line-height:1.4;color:var(--warn)}.gs{margin-top:10px;font-size:var(--f2);line-height:1.5;color:var(--label)}.gtm{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);font-size:var(--f3);color:var(--sub)}.gtm b{color:var(--text)}' +
+    // 확인할 것
+    '#frr-todo{margin:8px 0 12px;padding-top:12px;border-top:2px solid var(--warn)}#frr-todo>h3{font-size:var(--f4);font-weight:700;color:var(--text)}#frr-todo h3:focus{outline:none}#frr-todo .sec,#frr-todo>.row{margin:0;padding:12px 0;border:0;border-top:1px solid var(--line)}#frr-todo .sec h3,#frr-todo .rl b{font-size:var(--f3);font-weight:600;color:var(--text)}#frr-todo .sec h3{margin-bottom:0}#frr-todo .hint{margin-top:4px}#frr-todo button{min-height:48px;margin-top:10px;font-size:var(--f3)}#frr-todo .slots button{flex:1 1 0;padding:0 8px;background:var(--raise);box-shadow:none}#frr-todo .slots{gap:0 8px}#frr-todo h3 b,#frr-todo .hint b{color:var(--warn)}' +
+    // 블록 넣기: the names, the kinds as a list or (.on) a rail, their heads; the model list
+    '.al{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;margin-top:8px}.al button{min-width:0;display:flex;align-items:center;gap:8px;padding:4px 0;border-radius:0;border-bottom:1px solid var(--line);background:none;font-size:var(--f3);font-weight:500;line-height:1.2;text-align:left;overflow-wrap:anywhere}.al button:active:not(:disabled){background:var(--raise)}.al [data-in]::after{content:attr(data-in) "번 칸";flex:none;margin-left:auto;font-size:var(--f1);font-weight:400;color:var(--label)}' +
+    '.kg{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(40%,calc(141px*var(--z))),1fr));gap:0 16px;margin-top:12px}.kg button{min-width:0;min-height:48px;display:flex;align-items:center;gap:10px;padding:0;background:none;text-align:left}.kg b{min-width:0;font-size:var(--f4);font-weight:600}.kg small{font-size:var(--f2);font-weight:400;color:var(--label)}.kg:not(.on)>[data-v=""]{display:none}' +
+    '.kg.on{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-right:calc(var(--pad)*-1)}.kg.on::-webkit-scrollbar{display:none}.kg.on button{flex:none;min-width:48px;justify-content:center;padding:0 10px}.kg.on small,.kg.on button:not([aria-pressed=true]):not([data-v=""]) b{display:none}.kg.on b{font-size:var(--f3)}.kg.on button[aria-pressed=true]{background:var(--raise)}' +
+    '@media (max-width:359px){.kg b{font-size:var(--f3)}}' +
+    '.kh{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:18px 0 4px;font-size:var(--f4);font-weight:600;color:var(--text)}.kh span,.ks span,.mdh span{font-size:var(--f2);font-weight:400;color:var(--label)}.ks{grid-column:1/-1;display:flex;align-items:baseline;gap:6px;margin:10px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:var(--f2);font-weight:600;color:var(--sub)}' +
+    '.mdl{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 12px 6px 14px;text-align:left}.mdl>span{flex:1;min-width:0}.mdl b,.mdr b{display:block;font-size:var(--f3)}.mdl small,.mdr small{display:block;font-size:var(--f2);font-weight:400;color:var(--label)}' +
+    '.mdj{display:flex;gap:8px;overflow-x:auto;margin:12px calc(var(--pad)*-1) 0 0;padding-right:var(--pad);scrollbar-width:none}.mdj::-webkit-scrollbar{display:none}.mdj button{flex:none;padding:0 12px;background:none;box-shadow:inset 0 0 0 1.5px var(--up);font-size:var(--f2)}.mdh{display:flex;align-items:baseline;gap:6px;margin:16px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:var(--f2);font-weight:600;color:var(--sub)}' +
+    '.mdr{display:block;width:100%;min-height:52px;padding:7px 0;border-radius:0;border-bottom:1px solid var(--line);background:none;text-align:left}.mdr[aria-pressed=true] b::after{content:"지금";margin-left:8px;font-size:var(--f1);font-weight:700;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
+    // 블록: the blocks before and after, the pages of values: a value over a track with a mark
+    '.bnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.bnav button{min-width:0;display:flex;align-items:center;gap:6px;padding:0;background:none;font-size:var(--f2);font-weight:500;color:var(--sub)}.bnav span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bnav [data-v="1"]{grid-column:2;justify-content:flex-end}.bnav+.sec{margin-top:4px}' +
+    '.kph{display:flex;align-items:center;gap:4px;min-height:44px}.kph>span{flex:1;min-width:0;font-size:var(--f2);font-weight:600;color:var(--sub)}.kph button{padding:0;margin:0 -4px 0 0;background:none;display:flex;align-items:center;justify-content:center;color:var(--text)}.kph button:disabled{color:var(--cable)}.kpd{flex:none;display:flex;gap:6px;margin-right:8px}.kpd i{width:6px;height:6px;border-radius:50%;background:var(--cable)}.kpd i.com{background:none;box-shadow:inset 0 0 0 1.5px var(--cable)}.kpd i.on{background:var(--text);box-shadow:none}.kpd i.com.on{background:none;box-shadow:inset 0 0 0 1.5px var(--text)}' +
+    '.kp{position:relative;display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.kp::-webkit-scrollbar{display:none}.kpg{position:relative;flex:0 0 100%;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-content:start;scroll-snap-align:start;scroll-snap-stop:always}' +
+    '.kc{display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0;padding:0 0 6px}.kc .rl{gap:0 6px;min-width:0}.kc .rl b{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc .gl{position:relative;min-width:0;line-height:1.3}.kc select{margin:0;padding:0 10px;font-size:var(--f3)}.kc .tg{align-self:flex-start}.kc>output{margin:0}.sec>.kc{padding-bottom:0;border:0}.sec>.kc .rl{display:none}' +
+    '.rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}.rc button{padding:0;background:none;font-size:var(--f5);font-weight:400;color:var(--sub)}.rc input.vh{grid-column:2;grid-row:1;top:0;left:0;width:100%;height:100%;margin:0;clip:auto;opacity:0;pointer-events:none}.rc input.vh:focus-visible+.kd{outline:2px solid var(--text);outline-offset:2px}.rc .kd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0;min-height:56px;color:var(--text);touch-action:pan-x;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rc .kd:active:not(:disabled){background:none}.kd output{order:-1;margin:0;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center;white-space:nowrap}.kd.pos output::before{content:"+"}' +
+    '.kdi{position:relative;display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--k,var(--sub)) calc(var(--a,0)*100%),var(--up) 0)}.kdi.zero{background:linear-gradient(90deg,var(--up) calc(min(var(--a,0),var(--c,.5))*100%),var(--k,var(--sub)) 0 calc(max(var(--a,0),var(--c,.5))*100%),var(--up) 0)}.kdi::after{content:"";position:absolute;top:-5px;left:calc(var(--a,0)*100% - 2px);width:4px;height:16px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--sheet)}' +
+    // 연주: the Scene now, the path, the pads
+    '#frr[data-tab=play] .scr{display:flex;flex-direction:column}#frr-t-play{display:flex;flex-direction:column;flex:1 0 auto}#frr-pl-sc{flex:1 0 auto;display:flex;flex-direction:column}.plh{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;padding:8px 0 24px}.plnow em{display:table}.plnow b{display:block;margin-top:4px;font-size:min(var(--f7),31vw);line-height:.95;font-weight:700;letter-spacing:-.03em}.plnow b span{display:block;margin-top:2px;font-size:.367em;line-height:1.1;letter-spacing:-.01em;overflow-wrap:anywhere}.plnow b.no{font-size:var(--f5);letter-spacing:0;line-height:1.3}' +
+    '.plm{margin-top:10px;font-size:var(--f3);color:var(--label)}.plm b{color:var(--text)}' +
+    '.strip{position:relative;display:flex;align-items:center;gap:5px;margin-top:22px;height:28px}.strip::before{content:"";position:absolute;top:13px;right:calc(var(--pad)*-1);left:calc(var(--pad)*-1);height:2px;background:var(--cable)}.strip .pl{position:relative;flex:0 1 24px;width:24px;height:28px;min-width:14px;border-radius:7px}.strip .pl .sg{width:16px;height:16px}.strip>u{position:relative;flex:none;width:8px;height:8px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--cable)}' +
+    '.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-bottom:12px}.pad.k2{grid-template-columns:repeat(2,minmax(0,1fr))}.pad.k1{grid-template-columns:minmax(0,1fr)}.pb{position:relative;min-width:0;min-height:clamp(132px,54vh - 192px,264px);margin:0;padding:13px 8px 14px 10px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;border-radius:20px;background:var(--surf);color:var(--sub);text-align:left;line-height:1.2}' +
+    '.pb>b{font-size:var(--f6);line-height:1.1;font-weight:700}.pb>span{max-width:100%;font-size:var(--f3);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pb.now{background:var(--up);color:var(--text);box-shadow:inset 0 0 0 2px var(--text)}.pb.now>span{font-weight:700}.pb>em{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.pb.two{background:none;box-shadow:inset 0 0 0 1.5px var(--up);color:var(--label)}.pb.two>span{font-size:var(--f2);white-space:normal}.pb:disabled{opacity:.45}' +
+    '.pdl{align-self:stretch;margin:16px 0 12px;display:flex;flex-direction:column;gap:6px}.pdl>i{display:flex;align-items:center;gap:4px;min-width:0;font-size:var(--f2);font-weight:500;color:var(--label)}.pdl>i>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pdl>.on{color:var(--text)}.pdl .off{background-color:transparent}.pb>small{margin-top:auto;font-size:var(--f2);font-weight:400;color:var(--label)}.pb>small b{color:var(--sub)}.pb.now>small,.pb.now .pdl>i:not(.on){color:var(--sub)}.pb.now>small b{color:var(--text)}#frr-pl-sc>.seg{flex:none;margin-bottom:12px}' +
+    '.rnv{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}.rnp{font-size:var(--f2);color:var(--sub)}.rnv.off{display:flex;justify-content:space-between}.rnv.off button{padding:0;background:none;font-size:var(--f2);font-weight:400;color:var(--sub)}.rnb{min-width:0;min-height:48px;display:flex;align-items:center;gap:6px;padding:0;background:none;font-size:var(--f3);color:var(--sub);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}.rnb:disabled{color:var(--cable)}.rnb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rnb:last-child{justify-content:flex-end}.rnv+.hint{margin-top:0}' +
+    // Rig
+    '#frr-rq{margin-top:4px}#frr-rl{margin-top:4px}.rg{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 0;border-radius:0;border-bottom:1px solid var(--line);background:none;text-align:left}.rg>small{flex:none;min-width:16px;font-size:var(--f2);font-weight:400;color:var(--label)}.rg>span{flex:1;min-width:0;font-size:var(--f4);font-weight:500;color:var(--sub);overflow-wrap:anywhere}.rg.cur>span,.rg.tst>span{color:var(--text)}.rg>i{flex:none;display:flex;align-items:center;gap:4px;font-size:var(--f2);font-weight:400;color:var(--label)}.rg em{flex:none;font-size:var(--f1);font-weight:700;line-height:1.5;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
+    '.rgo{padding:4px 0 12px;border-bottom:1px solid var(--line)}.rgn{margin-top:20px;padding:16px;border-radius:20px;background:var(--surf)}.rgn h3{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0;font-size:var(--f5);line-height:1.2;font-weight:700;color:var(--text);overflow-wrap:anywhere}.rgn h3 .tag{margin:0;font-weight:700;color:var(--ink)}.rgn .strip{margin-top:14px;overflow:hidden}.rgn .strip::before{right:0;left:0}.rgn .strip>u,.rgn .strip .off{background-color:var(--surf)}.rgs{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;font-size:var(--f3);color:var(--sub)}.rgs b{color:var(--text)}.rgn .wide{background:var(--up)}' +
+    // 기기
+    '.dvn{margin-top:12px;font-size:var(--f6);line-height:1.1;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}.dvs{margin-top:6px;font-size:var(--f3);color:var(--sub)}.dvs.bad{color:var(--bad)}#frr-t-dev{padding-bottom:24px}#frr-t-dev .row .rl>span{margin-left:auto;min-width:0;text-align:right;color:var(--sub);overflow-wrap:anywhere}.lnk{display:flex;align-items:center;min-height:48px;border-bottom:1px solid var(--line);color:var(--text);font-weight:600;text-decoration:none}.lnk .sg{margin-left:auto;color:var(--label)}.end{color:var(--bad)}' +
+    '#frr-rep{display:block;width:100%;max-width:100%;margin-top:8px;padding:9px 12px;border:0;border-radius:12px;background:var(--raise);color:var(--text);font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;overflow-wrap:normal;resize:vertical;-webkit-appearance:none}.log{padding:0;list-style:none}.log li{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:var(--f2);color:var(--sub);overflow-wrap:anywhere}.log li span{flex:none;color:var(--label)}' +
+    '[data-jump]{margin:0 0 4px}[data-jump] button{flex:0 1 auto;padding:0 12px 0 0;box-shadow:none;font-size:var(--f2);color:var(--sub);display:inline-flex;align-items:center;justify-content:center;gap:10px}[data-jump] button::after{content:"";flex:none;width:7px;height:7px;margin-top:-4px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg)}' +
+    '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;min-height:48px;padding:0 20px;border-radius:24px;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#e3d2a6;color:#1b170d;box-shadow:0 6px 20px rgba(0,0,0,.45)}' +
+    // narrow (320, or 390 with the page zoomed)
+    '@media (max-width:359px){#frr{--pad:10px;--pl:28px;--f7:84px}.cvk,.nd{display:none}.cvr{gap:10px}.cvm>b{font-size:var(--f3)}.cvio>.lg{display:none}.corner{flex-wrap:wrap}.sel .scp{display:none}.duo.pk .dg{min-width:0;padding:0 14px}.seg button{gap:4px}.bh{gap:4px 8px}.bh>.pl.big{width:36px;height:36px;border-radius:10px}.bh h2{flex-basis:4.6em;font-size:calc(20px*var(--z))}.bh .tg{gap:6px}.pb{padding:8px}.pdl{flex-direction:row;flex-wrap:wrap}.pdl>i>span{display:none}.kpg{gap:12px}.bar{gap:6px}.now [data-gs] button{min-width:44px}.strip{gap:3px}}' +
+    '@media (max-width:299px){.pb>span{overflow:visible;white-space:normal;overflow-wrap:anywhere}}' +
+    '@media (max-height:700px) and (orientation:portrait){#frr{--f7:84px}.plh{padding:0 0 16px}.sec{margin-top:12px}.srow{min-height:50px;padding:2px 0}.sheet .hint{margin-top:4px}.sheet .wide{margin-top:4px}}@media (max-height:600px) and (orientation:portrait){#frr{--f7:64px}.plh{padding:0 0 12px}.plm{margin-top:6px}.strip{margin-top:12px}.pdl{margin:10px 0}}' +
+    // held sideways: a rail of tabs, the bar, the panes, 방금 at the foot; 편집 as columns, 연주 in two halves
+    '@media (orientation:landscape) and (max-height:500px){#frr{display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;--f7:64px}.bar{grid-column:2;grid-row:1;min-height:44px}.nt{grid-column:2;grid-row:2}.mid{grid-column:2;grid-row:4;min-width:0}.dock{display:contents}#frr-dk{grid-column:2;grid-row:3;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 var(--pad);background:var(--surf);border:0}' +
+    '.last{grid-column:2;grid-row:5;margin:0 0 calc(5px + env(safe-area-inset-bottom));padding:5px var(--pad) 0;border-top:1px solid var(--line)}.tabs,.dock.has>.tabs{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;border-right:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}.tabs button{flex:1}' +
+    '#frr-dk .dkh{flex:1;min-width:0;display:flex;align-items:baseline;gap:12px;margin:0;white-space:nowrap;overflow:hidden}#frr-dk .dkh small{overflow:hidden;text-overflow:ellipsis}#frr-dk .duo,#frr-dk .seg.tray{flex:none;display:flex;margin:0}#frr-dk .seg.tray{gap:4px}#frr-dk .seg.tray button{flex:none;padding:0 10px}#frr-dk .duo.pk button{padding:0 14px;min-width:0}#frr-dk button{min-height:44px;font-size:var(--f3)}#frr-dk .dkp{display:none}#frr-dk .run{flex:1;min-width:0;display:flex;align-items:center;gap:12px}#frr-dk .run h3{margin:0;white-space:nowrap}#frr-dk .run .pg{flex:1;margin:0}#frr-dk .run .ln:not(.g),#frr-dk .run .hint{display:none}' +
+    '.sheet{max-height:calc(100% - 12px)}section.now{min-height:44px;padding:0}.nn{flex-wrap:nowrap}.nn>b{font-size:var(--f4);white-space:nowrap}.nd{flex-basis:auto;white-space:nowrap}.now [data-gs] button{min-height:44px}.now [data-gs]+.gp{left:50%}' +
+    '#frr-t-edit:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr)}#frr-t-edit>*{grid-column:1/-1;min-width:0}#frr-t-edit>#frr-grid,#frr-ch{display:contents}#frr-sc{grid-column:1;position:static;z-index:auto;display:grid;grid-template-columns:auto;grid-template-rows:80px repeat(var(--n),44px) 44px;align-content:start;min-width:84px;padding-right:6px}#frr-sc.none{grid-column:1/-1;display:block}' +
+    '#frr-sc .corner{display:contents}#frr-sc .corner>.lg{display:flex;grid-row:1;align-self:start;flex-direction:column;align-items:flex-start;gap:6px;padding-top:4px}#frr-sc .scp{grid-row:-2/-1;align-self:center}#frr-sc .corner [data-a=bank]{grid-row:1;grid-column:1;align-self:end;justify-self:start}#frr-sc .corner [data-a=bank]+[data-a=bank]{margin-left:44px}#frr-sc .corner [data-a=bank]~.lg{display:none}' +
+    '#frr-sc .sh{grid-column:1;flex-direction:row;justify-content:flex-start;gap:6px;min-height:44px;margin-right:-6px;padding-left:8px;border-radius:10px 0 0 10px}#frr-sc .sh span{max-width:7em}#frr-sc .sh em{right:auto;left:3px}#frr-sc .why{grid-row:1;grid-column:1}' +
+    '#frr-cv{grid-column:2;position:relative;display:flex;align-items:flex-start;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin-right:calc(var(--pad)*-1);padding-right:var(--pad)}#frr-cv::-webkit-scrollbar{display:none}#frr-cv .r{flex:1 0 46px;max-width:64px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:80px repeat(var(--n),44px) 44px;min-height:0}' +
+    '#frr-cv .r.io{display:none}#frr-cv .r.b::before,#frr-cv .r.gap::before,#frr-cv .r.emp::before,#frr-cv .r.amp::before{content:"";top:17px;bottom:auto;right:0;left:0;width:auto;height:2px;background:var(--cable);position:absolute}#frr-cv .r .nm{align-self:end;padding:0 0 4px;font-size:var(--f1);text-align:center;white-space:nowrap}#frr-cv .r.amp{flex:0 0 52px}' +
+    '#frr-cv .cvr{flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;min-height:80px;padding:0}#frr-cv .cvm{flex:none;width:100%}#frr-cv .cvm>b{font-size:var(--f1);line-height:1.2;font-weight:600;text-align:center;overflow-wrap:anywhere}#frr-cv .cvk{display:none}#frr-cv .c{min-height:44px}#frr-cv .c.cur{box-shadow:1px 0 0 var(--surf)}#frr-cv .hd .sg{transform:rotate(90deg)}#frr-cv .hd.no .sg{transform:none}' +
+    '#frr-cv .r.gap .cve{min-height:80px;padding:34px 0 0;font-size:var(--f1);text-align:center;white-space:normal}#frr-cv .r.gap .cve::before{top:18px;left:50%;margin-left:-5px}#frr-cv .r.emp{flex:0 0 auto;max-width:none;min-width:96px;grid-template-rows:80px auto}#frr-cv .cvx{flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;min-height:80px}#frr-cv .cvx .cvm{text-align:center}#frr-cv .cvf{grid-column:1;display:grid;grid-template-columns:repeat(3,44px);justify-content:center;padding:0}' +
+    '#frr-cv .cvg{flex:0 0 46px;width:46px;min-height:80px;padding:30px 0 0;font-size:var(--f1);text-align:center;white-space:normal}#frr-cv .cvg::before{top:17px;bottom:auto;right:0;left:0;width:auto;height:2px}#frr-cv .cvp{flex:0 0 120px;margin:0 8px 0 0}#frr-cv .r.lift{margin:0;padding:0}.sel #frr-cv .r.pk{margin:0;padding:0}.agb{grid-column:1/-1}' +
+    '#frr[data-tab=play] .scr{overflow-y:auto}#frr-t-play:not([hidden]){display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:16px}#frr-pl-nav{grid-column:1}#frr-pl-nav [data-a=tab]{display:none}#frr-pl-nav .rnp{line-height:32px}#frr-pl-sc,#frr-pl-tools:empty{display:contents}.plh{grid-column:1;grid-row:2;justify-content:flex-start;padding:0 0 10px}.plnow b{white-space:nowrap;font-size:var(--f7)}.plnow b span{display:inline;margin-left:-8px;letter-spacing:0}.plm{margin-top:auto}.strip{margin-top:auto}.plm+.strip{margin-top:auto}.strip .pl{flex-basis:24px}' +
+    '.pad{grid-column:2;grid-row:1/span 3;padding:8px 0}.pb{min-height:0}#frr-pl-sc>.seg{grid-column:1;grid-row:3;margin:0 0 6px}#frr-pl-sc>.hint,#frr-pl-sc>.mu{grid-column:1/-1;margin:0 0 6px}}' +
+    '@media (prefers-reduced-motion:reduce){.r.b{transition:none}.sp{animation:none}}';
+  // ---- [CSS] end
 
   function mount() {
     if (host) return;
@@ -7390,19 +8859,21 @@
     host.style.cssText = 'all:initial';
     root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
     root.innerHTML = '<style>' + CSS + '</style><button type="button" id="frr-open" data-a="open" hidden>리모컨</button>' +
-      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" data-tab="play" hidden><div class="mid"><div class="scr"><header class="top"><div class="rl1"><h1 id="frr-rn">Flex Rig 리모컨</h1><button type="button" id="frr-td" class="chip stop td" data-a="todo" hidden></button></div>' +
-      '<p class="stl"><span id="frr-chip" class="chip" hidden></span><span id="frr-cn" aria-hidden="true"></span><span id="frr-st" class="vh" role="status"></span></p>' +
+      '<div id="frr" role="dialog" aria-label="Flex Rig 리모컨" data-tab="play" hidden><header class="bar"><h1 id="frr-rn">Flex Rig 리모컨</h1><span id="frr-cn" aria-hidden="true"></span><span id="frr-chip" class="chip" hidden></span>' +
+      '<button type="button" id="frr-td" class="chip stop td" data-a="todo" hidden></button>' + (ACT.sel ? '<button type="button" class="tx sl" data-a="sel" aria-pressed="false">' + sg('sel', 22) + '<span>고르기</span></button>' : '') +
+      '<div id="frr-bh" hidden></div><div class="acts"><button type="button" class="ib" data-a="reload" data-busy>' + sg('rd', 24) + '<span class="vh">다시 읽기</span></button>' +
+      '<button type="button" class="pri idle" data-a="save" data-can="save" aria-label="Rig 전체 저장" hidden>저장</button><button type="button" class="pri" data-a="copy" data-can="copy" hidden>복사본 만들기</button></div></header>' +
+      // the one live region, outside the bar (a sheet closes the bar off, not what is said)
+      '<span id="frr-st" class="vh" role="status"></span>' +
       (/^\/api\/v1\/?$/.test(location.pathname) ? '' : '<p class="nt">공식 편집기 위 · 가벼운 주소가 빠름: <a href="' + LIGHT + '">headrushflexprime.local/api/v1</a></p>') +
-      '<div id="frr-lk" hidden></div></header>' +
+      '<div class="mid"><div class="scr"><div id="frr-lk" hidden></div>' +
       '<div id="frr-t-play" class="tabp" role="tabpanel" aria-labelledby="frr-tab-play"><div id="frr-pl-nav"></div><div id="frr-pl-sc"></div><div id="frr-pl-tools"></div></div>' +
-      '<div id="frr-t-edit" class="tabp" role="tabpanel" aria-labelledby="frr-tab-edit" hidden><div id="frr-ev" class="ev" role="group" aria-label="편집 보기"></div><div id="frr-ebox"></div>' +
-      '<section id="frr-now" class="now" aria-label="지금 Scene" hidden></section><div id="frr-cv" class="cv"></div>' +
-      '<div id="frr-grid" class="grid"><div id="frr-sc" class="hrow" hidden></div><div id="frr-ch"></div></div><div id="frr-etools"></div></div>' +
+      '<div id="frr-t-edit" class="tabp" role="tabpanel" aria-labelledby="frr-tab-edit" hidden><div id="frr-ev" hidden></div><div id="frr-ebox"></div>' +
+      '<section id="frr-now" class="now" aria-label="지금 Scene" hidden></section>' +
+      '<div id="frr-grid" class="grid"><div id="frr-sc" class="hrow" hidden></div><div id="frr-ch"><div id="frr-cv" class="cv"></div></div></div><div id="frr-etools"></div></div>' +
       '<div id="frr-t-rig" class="tabp" role="tabpanel" aria-labelledby="frr-tab-rig" hidden></div><div id="frr-t-dev" class="tabp" role="tabpanel" aria-labelledby="frr-tab-dev" hidden></div></div>' +
       '<div id="frr-veil" class="veil" data-a="shut" hidden></div><section id="frr-sh" class="sheet" role="dialog" hidden><div class="grab"></div><div id="frr-pn"></div></section></div>' +
-      '<footer class="dock"><p id="frr-last" class="last"><b>방금</b> 보낸 것 없음</p><div class="acts"><button type="button" data-a="reload" data-busy>다시 읽기</button>' +
-      '<button type="button" data-a="put" data-can="edit">블록 넣기</button><button type="button" class="pri" data-a="save" data-can="save" aria-label="Rig 전체 저장" hidden>저장</button>' +
-      '<button type="button" class="pri" data-a="copy" data-can="copy" hidden>복사본 만들기</button></div>' +
+      '<footer class="dock"><p id="frr-last" class="last"><b>방금</b> 보낸 것 없음</p><div id="frr-dk" hidden></div>' +
       '<nav id="frr-tabs" class="tabs" role="tablist" aria-label="리모컨 탭">' + tabBar() + '</nav></footer></div>';
     el.open = root.querySelector('#frr-open');
     el.frr = root.querySelector('#frr');
@@ -7425,7 +8896,8 @@
     // v0.32.0 the chip 확인할 것 n of the title row ([T11] todoDraw)
     el.td = root.querySelector('#frr-td');
     el.save = root.querySelector('[data-a="save"]');
-    el.put = root.querySelector('[data-a="put"]');
+    el.dk = root.querySelector('#frr-dk');
+    el.bh = root.querySelector('#frr-bh');
     el.copy = root.querySelector('[data-a="copy"]');
     // v0.26.0 the tabs and their panes ([T4])
     el.tabs = root.querySelector('#frr-tabs');
@@ -7443,6 +8915,7 @@
     el.etools = root.querySelector('#frr-etools');
     // results said on the status line (by any write or read) go to the result line and the log
     if (typeof MutationObserver === 'function') new MutationObserver(heard).observe(el.st, { childList: true, characterData: true, subtree: true });
+    root.addEventListener('click', lockTap, true);
     root.addEventListener('click', function (ev) {
       var t = ev.target.closest ? ev.target.closest('[data-slot],[data-scene],[data-add],[data-a]') : null,
         a = t && (t.hasAttribute('data-slot') ? 'slot' : t.hasAttribute('data-scene') ? 'scene' : t.hasAttribute('data-add') ? 'add' : t.getAttribute('data-a'));
@@ -7460,7 +8933,7 @@
     // enabled, visible controls of the sheet, then of the bottom bar; no other key is handled (the knob's slider keeps
     // its keys). The same on the page when the focus left the panel (a redraw of the sheet took the focused button)
     function keys(ev) {
-      var l = [], b = [el.sh, root.querySelector('.dock')], i, j, q, a;
+      var l = [], b = [el.sh, root.querySelector('.acts'), root.querySelector('.dock')], i, j, q, a;
       if (!S.sheet || !S.shown || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
       // v0.27.1 final review: an Escape that ends a composition (Korean on a hardware keyboard) belongs to the field
       if (ev.isComposing || ev.keyCode === 229) return;
@@ -7468,7 +8941,7 @@
       if (ev.key !== 'Tab') return;
       for (i = 0; i < b.length; i++) {
         q = b[i] ? b[i].querySelectorAll('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])') : [];
-        for (j = 0; j < q.length; j++) if (!q[j].disabled && q[j].getClientRects().length) l.push(q[j]);
+        for (j = 0; j < q.length; j++) if (!q[j].disabled && q[j].getClientRects().length && !(q[j].tagName === 'SELECT' && q[j].tabIndex < 0)) l.push(q[j]);
       }
       if (!l.length) return;
       ev.preventDefault();
@@ -7510,6 +8983,7 @@
   function hide() {
     // what still waits to go out is not sent once the remote is closed; a batch or a move stops before its next key
     drop();
+    modeEnd('close');
     S.off++;
     S.shown = false;
     el.frr.hidden = true;
