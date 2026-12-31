@@ -653,7 +653,8 @@ def t12():
     record("T12", "the check is silent on this tree", errs() == [], "; ".join(errs()))
     record("T12", "no line for the table in the remote: an error", any("var MD" in e for e in errs(js.replace("var MD = ", "var MDX = "))))
     record("T12", "a model of the unit's list without a row: an error", any("59 Deluxe Gain Mod" in e for e in errs(models=[m for m in D["models"] if m["name"] != "59 DELUXE GAIN MOD"])))
-    record("T12", "an edit of the line by hand: the build writes another text", bool(line) and B.remote_text(D) == js and js.replace('["59 Deluxe Gain Mod","Fender"', '["59 Deluxe Gain Mod","Fendr"') != js)
+    hand = js.replace('["59 Deluxe Gain Mod","Fender"', '["59 Deluxe Gain Mod","Fendr"')
+    record("T12", "an edit of the line by hand is not the build's table (T6: --check exits 1)", hand != js and json.loads(re.findall(r"^  var MD = (\{.*\});$", hand, re.M)[0]) != M)
 
 
 def source_hash():
