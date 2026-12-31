@@ -30870,8 +30870,8 @@ def w53_shell(browser, kw):
             page.wait_for_timeout(60)
             o = js(page, FRAME)
             ok(o["h1"] == "TST-YOU" and not o["cut"] and o["bar"][1] == 0 and o["bar"][3] <= (44 if wide else 56) and [x[0] for x in o["acts"]] == ["reload"] + (["save"] if tab in ("edit", "rig") else [])
-               and all(x[1][2] <= o["W"] and x[1][3] <= o["bar"][3] + 1 for x in o["acts"]) and o["last"] and o["last"][3] <= o["H"],
-               "W53 shell a) %s %s: the bar holds the whole name, 다시 읽기 and 저장 where there is something to save; 방금 on screen (%r)" % (tag, tab, {k: o[k] for k in ("h1", "cut", "bar", "acts", "last")}))
+               and all(x[1][2] <= o["W"] and x[1][3] <= o["bar"][3] + 1 for x in o["acts"]) and o["acts"][-1][1][2] >= o["W"] - 17 and o["last"] and o["last"][3] <= o["H"],
+               "W53 shell a) %s %s: the bar holds the whole name and, at its right end, 다시 읽기 and 저장 where there is something to save; 방금 on screen (%r)" % (tag, tab, {k: o[k] for k in ("h1", "cut", "bar", "acts", "last")}))
             ok([x[0] for x in o["tabs"]] == ["연주", "편집", "Rig", "기기"] and all(x[1] for x in o["tabs"]) and (all(x[2][2] <= 65 for x in o["tabs"]) if wide else len({x[2][1] for x in o["tabs"]}) == 1 and o["tabs"][0][2][1] >= o["last"][3] - 1),
                "W53 shell a) %s %s: four tabs with signs, %s (%r)" % (tag, tab, "a rail at the left" if wide else "in a row under 방금", o["tabs"]))
             look(page, tag + " " + tab)
