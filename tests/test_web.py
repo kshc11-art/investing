@@ -34004,7 +34004,6 @@ def w55_signs(browser, kw):
     ok(not errs, "W55 page errors: %r" % errs[:3])
 
 
-<<<<<<< /tmp/claude-0/s/245020352995/scratchpad/m1/c_h.py.txt
 def w55_learn(browser, kw):
     """v0.34.1 배우기 in signs: a step of a tutorial is a picture of where the hand goes with a few words, its sentence, its exception
     and its source one tap behind; a kind of effect is drawn by what it does to a sound; knobs stand on the pedal they belong to with
@@ -34016,31 +34015,16 @@ def w55_learn(browser, kw):
     NJ = json.load(open(os.path.join(ROOT, "data", "tones.json"), encoding="utf-8"))["tones"]
 
     def phone(state, vp=(390, 844), uiz=None):
-=======
-def w55_dev(browser, kw):
-    """v0.34.1 가상 기기, 문제 해결, 찾기 and the guide of the remote: pictures with numbers, signs and gauges in the place of words. No
-    fact of v0.34.0 is lost (tests/facts.py), the heavy screens have a third fewer letters or less; a number on a picture has one
-    caption, a tap on it opens its sentence; the pictures fit at every size; the signs say what the data says."""
-    import facts as FACTS
-    errs = []
-
-    def phone(state="rec", vp=(390, 844), uiz=None):
->>>>>>> /tmp/claude-0/s/245020352995/scratchpad/m1/c_m.py.txt
         c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}))
         c.add_init_script("if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(FACTS.STATES[state])))
         if uiz:
             c.add_init_script("localStorage.setItem('flexrig.uiz', '%s')" % uiz)
         p = c.new_page()
         p.on("pageerror", lambda e: errs.append(str(e)))
-<<<<<<< /tmp/claude-0/s/245020352995/scratchpad/m1/c_h.py.txt
-=======
-        p.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
->>>>>>> /tmp/claude-0/s/245020352995/scratchpad/m1/c_m.py.txt
         p.goto(URL)
         p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
         return c, p
 
-<<<<<<< /tmp/claude-0/s/245020352995/scratchpad/m1/c_h.py.txt
     # ---- 1. the tutorials
     JT = "const jt = e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), l = []; while (w.nextNode()) l.push(w.currentNode.data); return l.join(' ').replace(/\\s+/g, ' '); };"
     STEPS = "() => { " + JT + """ return Array.from(document.querySelectorAll('#view .step')).map(l => { const f = l.querySelector('.st-f'), m = l.querySelector('.st-m'); return { pic: !!l.querySelector('.st-p svg, .st-p .plt, .st-p .ur, .st-p .sgs, .st-p .url, .st-p .dir'),
@@ -34355,7 +34339,26 @@ def w55_rig(browser, kw):
         c.close()
     ok(not errs, "W55 rig page errors: %r" % errs[:3])
 
-=======
+
+def w55_dev(browser, kw):
+    """v0.34.1 가상 기기, 문제 해결, 찾기 and the guide of the remote: pictures with numbers, signs and gauges in the place of words. No
+    fact of v0.34.0 is lost (tests/facts.py), the heavy screens have a third fewer letters or less; a number on a picture has one
+    caption, a tap on it opens its sentence; the pictures fit at every size; the signs say what the data says."""
+    import facts as FACTS
+    errs = []
+
+    def phone(state="rec", vp=(390, 844), uiz=None):
+        c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}))
+        c.add_init_script("if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(FACTS.STATES[state])))
+        if uiz:
+            c.add_init_script("localStorage.setItem('flexrig.uiz', '%s')" % uiz)
+        p = c.new_page()
+        p.on("pageerror", lambda e: errs.append(str(e)))
+        p.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+        p.goto(URL)
+        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+        return c, p
+
     GUIDE = ["#remote--" + k for k in ("setup", "daily", "swap", "dup", "help", "update", "safety")]
     MOST = {"#remote": .4, "#remote--setup": .6, "#remote--daily": .3, "#remote--swap": .5, "#remote--dup": .67, "#remote--help": .95, "#remote--update": 1, "#remote--safety": .4, "#dev": .75, "#dev--conn": .97, "#dev--tasks": .95, "#dev--labs": 1.03,
             "#diag--string6": .65, "#diag--checks": .95, "#diag--troubles": .85, "#diag--trouble--P-01": .95, "#diag--records": .8, "#diag--item--H-16": .95, "#diag--item--E01": 1, "#find": 1}
@@ -34516,7 +34519,7 @@ def w55_rig(browser, kw):
                 ok(bad == [], "W55 dev contrast %s: 4.5:1 (%r)" % (h, bad[:4]))
         c.close()
     ok(not errs, "W55 dev page errors: %r" % errs[:3])
->>>>>>> /tmp/claude-0/s/245020352995/scratchpad/m1/c_m.py.txt
+
 
 def main():
     for a in sys.argv[1:]:
@@ -34703,6 +34706,7 @@ def main():
             w55_signs(browser, kw)
             w55_learn(browser, kw)
             w55_rig(browser, kw)
+            w55_dev(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             # v0.27.2 (GPT review v0.9.0): a context a test left open stops routing before the browser closes, so no
