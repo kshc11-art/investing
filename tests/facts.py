@@ -32,6 +32,10 @@ REACH = """() => { const v = document.querySelector('#view'), out = [v.textConte
   return [v.innerText.length, out.join(' \\n ')]; }"""
 
 
+GONE = {"금색": "the first line of a picture is white, as everything that is picked"}
+CLOCK = re.compile(r"\d\d:\d\d:\d\d$")  # the time of day in the trace of 가상 기기
+
+
 def words(text):
     out = []
     for w in WORD.findall(text or ""):
@@ -48,7 +52,7 @@ def facts(old, new, drop=()):
     have = set(w.lower() for w in words(nt))
     lost = []
     for w in ow:
-        if not w or w in drop:
+        if not w or w in drop or w in GONE or CLOCK.match(w):
             continue
         x = w.lower()
         if re.match(r"[가-힣]", x):

@@ -26021,7 +26021,7 @@ def w46_find(browser, kw):
     r = rows("페달 볼륨 급격")
     ok(r and r[0][1] == "페달·음량 · 예시 " + song and r[0][2] == "#rig--%s--pedal" % rid, "W46F the 페달·음량 row names %s (%r)" % (song, r[:1]))
     go(page, "#tab")  # v0.28.0 합주 세트리스트 moved from home to the first 연습 screen
-    other = page.evaluate("id => (Array.from(document.querySelectorAll('#view .setlist a[href^=\"#rig--\"]')).map(a => a.getAttribute('href').slice(6)).filter(x => x !== id) || [])[0] || ''", rid)
+    other = page.evaluate("id => (Array.from(document.querySelectorAll('#view .songs a[href^=\"#rig--\"]')).map(a => a.getAttribute('href').slice(6)).filter(x => x !== id) || [])[0] || ''", rid)
     go(page, "#rig--" + other)
     page.wait_for_timeout(100)
     song2, rid2 = home_song()
