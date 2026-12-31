@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>리모컨 미리보기</title>
+<!-- written by tools/build.py from tools/remote_demo.html and tools/remote_demo.py: change those -->
+<style>
+:root{color-scheme:dark}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0d;color:#f3f3f5;font:400 17px/1.5 -apple-system,"Apple SD Gothic Neo",Inter,"Noto Sans KR",system-ui,sans-serif;word-break:keep-all}
+main{width:min(100% - 32px,360px);padding:calc(24px + env(safe-area-inset-top)) 0 calc(24px + env(safe-area-inset-bottom))}
+h1{margin:8px 0 4px;font-size:28px;line-height:1.2}
+p{margin:0 0 24px;color:#adadb6}
+.m{display:inline-block;margin:0;padding:1px 8px;border-radius:5px;font-size:13px;font-weight:600;color:#e3d2a6;box-shadow:inset 0 0 0 1px #8b7f61}
+button,a{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;min-height:52px;margin-top:8px;border:0;border-radius:14px;font-family:inherit;font-size:17px;font-weight:600;line-height:1.2;color:#f3f3f5;background:#1d1d22;text-decoration:none;-webkit-tap-highlight-color:transparent}
+#go{background:#f3f3f5;color:#0b0b0d}
+button:active,a:active{opacity:.7}
+</style>
+</head>
+<body>
+<main>
+<span class="m">가상</span>
+<h1>리모컨 미리보기</h1>
+<p id="say">기기 없이 눌러 보기 · 보내는 것 없음</p>
+<button type="button" id="go">리모컨 열기</button>
+<button type="button" id="anew">처음 상태로</button>
+<a href="index.html#remote">매뉴얼</a>
+</main>
+<script>
+/* The pretend unit: it answers window.fetch for /api/v1/ from the state of this page and refuses every other address, so
+   the remote runs as on the unit and nothing leaves the page (the policy above closes every other way out). Nothing is
+   kept: a reload is the start again. Behaviour as the stand-in of tests/test_web.py (mock_dev, dev_chain). */
+(function () {
+  'use strict';
+  // U.o: the lists of choices; U.b: block -> its keys (tools/remote_demo.py table); U.r: the Rigs; U.two: second entries
+  var U = /*__UNIT__*/null;
+  // ms: an answer, until a chain write takes effect, until the values of a block put in fall back to the defaults
+  var ANSWER = 30, CHAIN = 120, RESET = 300, PATCH = '/Evil/Engine/Patch/';
+  var TYPES = ['Empty Slot'], META = {}, saved = {}, uid = 0, turn = 0, st;
+
+  // what an earlier preview left on this address (the remote's two records only: the manual keeps its own beside them)
+  try {
+    Object.keys(window.localStorage).forEach(function (k) { if (k.indexOf('flexrig.remote.') === 0) window.localStorage.removeItem(k); });
+  } catch (e) { /* no storage */ }
+
+  Object.keys(U.b).forEach(function (n) { TYPES.push(n); });
+  U.two.forEach(function (n) { TYPES.push(n); U.b[n] = U.b[n.replace(/ 2$/, '')]; });
+  function copy(o) { return JSON.parse(JSON.stringify(o)); }
+  function id(n) { return '00000000-0000-4000-8000-' + ('00000000000' + n).slice(-12); }
+
+  // a number key's place 0~1 when the block is put in: 0 of a range across 0, the open end of a cut, else the middle
+  function first(k) {
+    if (/^hi(gh)?-?cut|lowpass/i.test(k[0])) return 1;
+    if (/^lo(w)?-?cut|highpass/i.test(k[0])) return 0;
+    if (k[0] === 'Mix' && !k[1] && k[2] === 100) return 0.35;
+    return k[1] < 0 && k[2] > 0 ? Math.round(-k[1] / (k[2] - k[1]) * 1e5) / 1e5 : 0.5;
+  }
+  // a block's description (object-meta) and the values it has when put in
+  function block(t) {
+    var m, d;
+    if (META[t]) return META[t];
+    m = { On: { type: 'boolean' } };
+    d = { On: true };
+    U.b[t].forEach(function (k) {
+      var l;
+      if (typeof k === 'string') { m[k] = { type: 'boolean' }; d[k] = false; return; }
+      if (!k[1] && k.length === 2) { m[k[0]] = { type: 'string' }; d[k[0]] = ''; return; }
+      if (k.length === 2) {
+        l = U.o[k[1] - 1].split('|');
+        m[k[0]] = { type: 'integer', minimum: 0, maximum: l.length - 1, 'x-options': { strings: l } };
+        d[k[0]] = 0;
+        return;
+      }
+      m[k[0]] = { type: 'number', minimum: k[1], maximum: k[2], 'x-options': { grid: k[3], normalizeAlgo: k[4] || 0 } };
+      if (k[5]) m[k[0]]['x-options'].unit = k[5];
+      d[k[0]] = first(k);
+    });
+    return (META[t] = { m: { type: 'object', properties: m }, d: d });
+  }
+  // the name of the block in a slot (1~14): its type, with ' 2' for the second of one type
+  function nameAt(chain, s) {
+    for (var i = 0, n = 0; i < s; i++) if (chain[i] === chain[s - 1]) n++;
+    return (TYPES[chain[s - 1]] + (n > 1 ? ' ' + n : '')).replace(/ /g, '_');
+  }
+  function put(r, s) {
+    var t = r.chain[s - 1];
+    if (t) r.objs[nameAt(r.chain, s)] = { t: TYPES[t], p: copy(block(TYPES[t]).d) };
+  }
+  function call(r, n) {
+    for (var s = 1, m, o; s <= 14; s++) {
+      m = r.fs['Scene' + n + '_' + (s - 1) + '_Mode'];
+      o = r.objs[nameAt(r.chain, s)];
+      if (o && r.chain[s - 1] && m) o.p.On = m === 1;
+    }
+    r.fs.LastScene = n - 1;
+  }
+  // a Rig of the table as the unit saved it: chain, blocks with their values, FootSwitch
+  function made(q) {
+    var r = { chain: q.c.map(function (n) { return n ? TYPES.indexOf(n) : 0; }), objs: {}, fs: { LastScene: 0, LastSceneState: 0, AnySwitchDoubling: false } }, n, s, k, o, c, h;
+    for (s = 1; s <= 14; s++) {
+      put(r, s);
+      o = q.v[s];
+      for (k in o) if (o.hasOwnProperty(k)) r.objs[nameAt(r.chain, s)].p[k] = o[k];
+    }
+    for (n = 1; n <= 6; n++) {
+      c = q.s[n - 1];
+      h = { ModeNew: c ? 2 : 0, UserFootSwitchText: c ? c[0] : 'FS' + n, SceneNumberOfStates: 1, SceneState: 0, SceneDoubleSwitch: c ? c[2] : 0, ScenePathSwitch: 0, Module: 0, Operation: 0 };
+      for (k in h) r.fs[k + n] = h[k];
+      for (s = 1; s <= 14; s++) {
+        r.fs['Scene' + n + '_' + (s - 1) + '_Mode'] = c ? +c[1].charAt(s - 1) : 0;
+        r.fs['State2Scene' + n + '_' + (s - 1) + '_Mode'] = 0;
+        r.fs['Scene' + n + 'Slot' + s + 'Preset'] = 'No Preset';
+      }
+    }
+    call(r, q.n);
+    return r;
+  }
+  function keep(name) { saved[name] = JSON.stringify({ chain: st.chain, objs: st.objs, fs: st.fs }); }
+  function open(name) {
+    var r = JSON.parse(saved[name]), g = st.rigs;
+    turn++; // a chain write still on its way belongs to the Rig before
+    st.chain = r.chain;
+    st.objs = r.objs;
+    st.fs = r.fs;
+    g.loadedName = name;
+    g.loadedID = g.RigIds[g.RigNames.indexOf(name)];
+    g.dirty = false;
+  }
+  function list(names, ids) {
+    var g = st.rigs, l = names.map(function (n, i) { return [n, ids[i]]; }).sort(function (a, b) { a = a[0].toLowerCase(); b = b[0].toLowerCase(); return a < b ? -1 : a > b ? 1 : 0; });
+    g.RigNames = l.map(function (x) { return x[0]; });
+    g.RigIds = l.map(function (x) { return x[1]; });
+    g.RigColors = l.map(function () { return 2; });
+    g.AllRigNames = g.RigNames;
+    g.AllRigIds = g.RigIds;
+    g.AllRigColors = g.RigColors;
+  }
+
+  st = { rigs: { dirty: false, loadedID: '', loadedName: '', product: 'HG12' } };
+  Object.keys(U.r).forEach(function (n) { saved[n] = JSON.stringify(made(U.r[n])); });
+  list(Object.keys(saved), Object.keys(saved).map(function () { return id(++uid); }));
+  open('TST-YOU');
+
+  // one write of the chain: the slot holds it after CHAIN; a block whose object is there answers its old values until RESET
+  function chainPut(s, v) {
+    var my = turn;
+    setTimeout(function () {
+      var n;
+      if (my !== turn) return;
+      st.chain[s - 1] = v;
+      n = v && nameAt(st.chain, s);
+      if (!v) return;
+      if (!st.objs[n]) return put(st, s);
+      setTimeout(function () { if (my === turn && st.chain[s - 1] === v) put(st, s); }, RESET);
+    }, CHAIN);
+  }
+  function plain(o) {
+    var m = {}, k, t;
+    for (k in o) {
+      t = Array.isArray(o[k]) ? 'array' : typeof o[k];
+      m[k] = { type: t === 'number' ? 'integer' : t };
+    }
+    return { type: 'object', properties: m };
+  }
+  // an object of the unit: its values and its description, or null
+  function object(p) {
+    var o = null, i, n;
+    if (p === '/Evil/Gui') o = { AppVersion: '5.2.0 (가상)', DeviceName: '미리보기 · 기기 아님' };
+    else if (p === '/Evil/API/Rigs') o = st.rigs;
+    else if (p === '/Evil/API/Blocks') o = { ModuleTypes: TYPES };
+    else if (p === PATCH + 'Chain') {
+      o = { Routing: 'S' };
+      for (i = 0; i < 14; i++) o['ModuleType' + (i + 1)] = st.chain[i];
+    } else if (p === '/Evil/Engine/FootSwitch') {
+      o = copy(st.fs);
+      for (n = 1; n <= 6; n++) for (i = 0; i < 14; i++) o['Scene' + n + '_' + i + '_Effect'] = TYPES[st.chain[i]];
+    } else if (p.indexOf(PATCH) === 0 && st.objs.hasOwnProperty(p.slice(PATCH.length))) {
+      o = st.objs[p.slice(PATCH.length)];
+      return { p: o.p, m: block(o.t).m };
+    }
+    return o && { p: o, m: plain(o) };
+  }
+  function set(p, v) {
+    var k, m, o;
+    if (p === PATCH + 'Chain') {
+      for (k in v) if ((m = /^ModuleType(\d+)$/.exec(k)) && m[1] > 0 && m[1] < 15 && TYPES[v[k]]) { chainPut(+m[1], v[k]); st.rigs.dirty = true; }
+      return true;
+    }
+    if (p === '/Evil/Engine/FootSwitch') {
+      for (k in v) {
+        if ((m = /^SceneActive([1-6])$/.exec(k))) { if (v[k] === true) call(st, +m[1]); } else if (st.fs.hasOwnProperty(k)) { st.fs[k] = v[k]; st.rigs.dirty = true; }
+      }
+      return true;
+    }
+    o = p.indexOf(PATCH) === 0 && st.objs.hasOwnProperty(p.slice(PATCH.length)) ? st.objs[p.slice(PATCH.length)].p : null;
+    if (!o) return false;
+    for (k in v) if (o.hasOwnProperty(k)) { o[k] = v[k]; st.rigs.dirty = true; }
+    return true;
+  }
+  function method(p, a) {
+    var g = st.rigs, i, n;
+    if (p === '/Evil/API/Rigs/saveRig') { keep(g.loadedName); g.dirty = false; return true; }
+    if (p === '/Evil/API/Rigs/saveRigAs' && a[0]) {
+      n = String(a[0]);
+      if (g.RigNames.indexOf(n) < 0) list(g.RigNames.concat(n), g.RigIds.concat(id(++uid)));
+      keep(n);
+      g.loadedName = n;
+      g.loadedID = g.RigIds[g.RigNames.indexOf(n)];
+      g.dirty = false;
+      return true;
+    }
+    if (p === '/Evil/API/Rigs/loadRigConfirm') {
+      i = g.RigIds.indexOf(a[0]) < 0 ? g.RigNames.indexOf(a[0]) : g.RigIds.indexOf(a[0]);
+      if (i < 0) return false;
+      open(g.RigNames[i]);
+      return true;
+    }
+    return null;
+  }
+  // [status, body] of one request
+  function unit(verb, path, body) {
+    var m = /^\/(object-properties|object-meta|object-method)(\/.+)$/.exec(path), o, r;
+    if (!m) return [404, { desc: 'not found' }];
+    if (m[1] === 'object-method') {
+      r = verb === 'POST' ? method(m[2], (body && body.arguments) || []) : null;
+      return r === null ? [404, { desc: 'no method' }] : r ? [200, { methodReturnValue: true }] : [504, { desc: 'bad arguments' }];
+    }
+    if (verb === 'PUT' && m[1] === 'object-properties') return set(m[2], body || {}) ? [200, {}] : [404, { desc: 'no object' }];
+    o = object(m[2]);
+    return verb !== 'GET' ? [405, { desc: 'bad method' }] : o ? [200, m[1] === 'object-meta' ? o.m : o.p] : [404, { desc: 'no object' }];
+  }
+  function answer(url, o) {
+    var u = String((url && url.url) || url);
+    o = o || {};
+    return new Promise(function (done, failed) {
+      if (u.indexOf('/api/v1/') !== 0) return failed(new TypeError('미리보기: 이 페이지 밖으로 보내지 않음'));
+      setTimeout(function () {
+        var r = unit(o.method || 'GET', decodeURIComponent(u.slice(7).replace(/[?#].*$/, '')), o.body ? JSON.parse(o.body) : null), t = JSON.stringify(r[1]);
+        if (o.signal && o.signal.aborted) return failed(new TypeError('aborted'));
+        done({ ok: r[0] < 300, status: r[0], url: u, text: function () { return Promise.resolve(t); }, json: function () { return Promise.resolve(JSON.parse(t)); } });
+      }, ANSWER);
+    });
+  }
+  Object.defineProperty(window, 'fetch', { value: answer, writable: false, configurable: false });
+})();
+</script>
+<script src="flexrig.user.js?v=__VERSION__" data-flexrig-open></script>
+<script>
+(function () {
+  'use strict';
+  var R = window.__flexrigRemote, h = document.getElementById('__flexrig_remote'), r = h && h.shadowRoot, s, p;
+  document.getElementById('go').addEventListener('click', function () { if (R) R.show(); else location.reload(); });
+  document.getElementById('anew').addEventListener('click', function () { location.reload(); });
+  if (!r) { document.getElementById('say').textContent = '리모컨 파일을 받지 못함 · 인터넷 확인 뒤 다시 열기'; return; }
+  // the mark: a line of its own above the remote's bar, in the place of the line for the official editor (the same grid
+  // place when the phone lies down), so it covers nothing; the button that opens the remote is the one on the page behind
+  p = r.querySelector('.nt');
+  if (!p) { p = document.createElement('p'); r.querySelector('.bar').insertAdjacentElement('afterend', p); }
+  p.id = 'frr-demo';
+  p.className = 'nt';
+  p.innerHTML = '<b>가상</b> 미리보기 · 기기 아님';
+  s = document.createElement('style');
+  s.textContent = '#frr #frr-demo{order:-1;display:block;height:20px;padding:0 8px;font-size:12px;line-height:20px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;color:#0b0b0d;background:#c9c9d2}#frr-demo b{font-weight:800}#frr-open{display:none!important}';
+  r.appendChild(s);
+})();
+</script>
+</body>
+</html>

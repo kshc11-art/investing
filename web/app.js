@@ -702,6 +702,10 @@
       (ios ? '<p class="small mut">X 단추가 있는 창에서는 리모컨이 안 뜸 · <span class="nowrap">오른쪽 아래 나침반 단추로</span> Safari에서 열기</p>' : '') +
       '<details class="remhelp"><summary>연결 안 됨</summary>' + remHelp() + '<div class="row">' + remCopyBtn() + '<a class="btn" href="#remote--setup">설정 방법</a></div>' + remAddr() + '</details></div>';
   }
+  // v0.34.0 리모컨 미리보기 (web/remote-demo.html, tools/build.py): the remote on a page beside this one, against a pretend unit
+  function remDemo() {
+    return '<div class="remdemo"><div class="row"><a class="btn" href="remote-demo.html">리모컨 미리보기</a></div><p class="small mut">기기 없이 눌러 보기 · 보내는 것 없음' + mark('가상') + '</p></div>';
+  }
   function remCopy(box) {
     var f = box && $('.remaddr', box), m = box && $('.remmsg', box);
     if (!f) return;
@@ -5948,7 +5952,7 @@
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
     ['기기 확인', '#diag--checks', '기기 확인 실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
-    ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 화면 안 열림 기기 Rig 편집 Wi-Fi 주소', '404 Userscripts'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
+    ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 화면 안 열림 기기 Rig 편집 Wi-Fi 주소', '404 Userscripts'], ['리모컨 미리보기', 'remote-demo.html', '미리보기 눌러 보기', '미리보기'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
     ['6번 현 저역', '#diag--string6', '6번 현 저역 붕붕 진단']];
   // v0.30.0 (master plan P5): how this project was made (sources, screen and file design, checks, history), not how to use the unit
   var SDEV = /^(?:00|01|21|22|25|26)_|^(?:README|PRODUCT)\.md$/;
@@ -8565,7 +8569,7 @@
     // v0.24.1 (plan A2): the window with X is not Safari, so the remote does not run there
     // v0.25.1 (GPT review v0.5.0 UX): that card only on iPhone/iPad (as home's compass line), and a 404 names no cause
     help: function () {
-      return '<div class="card"><h3>확인 순서</h3>' + remHelp() + '</div>' +
+      return '<div class="card"><h3>확인 순서</h3>' + remHelp() + '</div>' + remDemo() +
         (isIOS() ? '<div class="card"><h3>앱 안에서 열었을 때</h3>' +
         '<p class="small">홈 화면 아이콘으로 연 매뉴얼이나 다른 앱 안에서 링크를 누르면 왼쪽 위에 <b>X</b> 단추가 있는 창이 뜸 · 이 창은 Safari가 아니라서 리모컨(Userscripts)이 돌지 않음 · 기기의 404 글자만 보일 수 있음 (404만으로는 원인을 알 수 없음 · 위 <b>연결 안 됨</b> 순서로)</p><ol class="snd-ol">' +
         '<li>그 창 오른쪽 아래 <b>나침반</b> 단추 → Safari에서 열림 → 리모컨이 뜸</li>' +
@@ -8602,7 +8606,7 @@
       (k === 'swap' || k === 'dup' ? remoteHead() + remoteRow() : '');
     // the hub sits under the manual's 기기 tab (#diag); the device link is the row of home and #tone, on every browser
     return '<p><a href="#diag">‹ 기기</a></p><h2>리모컨 안내 <span class="mut small">아이폰 · Wi-Fi</span></h2>' +
-      remoteHead() + remoteRow() +
+      remoteHead() + remoteRow() + remDemo() +
       '<h3 class="sech">사용법 읽기</h3><ul class="setlist">' + REMSEC.map(function (x) {
         return '<li><a href="' + H('remote', x[0]) + '"><span class="grow"><span class="rn">' + esc(x[1]) + '</span><span class="who">' + esc(x[2]) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
       }).join('') + '</ul>' +

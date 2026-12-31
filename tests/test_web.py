@@ -32384,6 +32384,261 @@ def w53_stop(browser, kw):
     ctx.close()
 
 
+W54_FS = "/Evil/Engine/FootSwitch"
+W54_ROOT = "document.getElementById('__flexrig_remote').shadowRoot"
+# what the pretend unit of web/remote-demo.html answers for one object, asked as the remote asks
+W54_GET = "(p) => fetch('/api/v1/object-properties' + p).then(r => r.json())"
+# the mark: [its words, seen in one line inside the screen, nothing over it, the controls whose middle it covers]
+W54_MARK = """() => { const r = %s, m = r.getElementById('frr-demo'); if (!m) return null; const q = m.getBoundingClientRect(), bad = [], over = [];
+  for (let i = 1; i < 8; i++) { const e = r.elementFromPoint(q.left + q.width * i / 8, q.top + q.height / 2); if (!e || !(m.contains(e) || e.contains(m))) over.push(i); }  // under a sheet the line is inert: the screen itself answers
+  for (const b of r.querySelectorAll('button, input, select, a')) { const w = b.getBoundingClientRect(); if (!b.getClientRects().length) continue;
+    const e = r.elementFromPoint(w.left + w.width / 2, w.top + w.height / 2); if (e && m.contains(e) && !b.closest('.scr, .sheet')) bad.push(b.textContent.trim().slice(0, 20)); }
+  return [m.textContent, q.width > 100 && q.height >= 16 && q.height <= 28 && q.top >= 0 && q.left >= 0 && q.right <= innerWidth && m.scrollWidth <= m.clientWidth, over, bad, getComputedStyle(m).position]; }""" % W54_ROOT
+
+
+def w54_demo(browser, kw):
+    """v0.34.0 리모컨 미리보기 (web/remote-demo.html, written by tools/build.py from tools/remote_demo.html and .py): the
+    remote of this version on a page beside the manual, against a pretend unit that lives in the page. It opens by itself
+    from a file and from the web, asks for nothing but the page and web/flexrig.user.js, and says on every screen that it is
+    not the unit. The unit's answers are checked through the remote's own screens and by asking it as the remote does."""
+    path = os.path.join(ROOT, "web", "remote-demo.html")
+    ok(os.path.isfile(path), "W54 web/remote-demo.html is there")
+    if not os.path.isfile(path):
+        return
+    text = open(path, encoding="utf-8").read()
+    ok(len(text.encode("utf-8")) < 250000 and "headrushflexprime" not in text and not re.search(r"https?://", text),
+       "W54 the page: %d bytes, no address of the unit or of another site" % len(text.encode("utf-8")))
+    ok("connect-src 'none'" in text and '<script src="flexrig.user.js' in text and " data-flexrig-open>" in text, "W54 the page: a policy without connections, the remote beside it")
+    sites = []
+
+    def opened(url, before=None):
+        ctx = browser.new_context(**kw)
+        page = ctx.new_page()
+        errs, asked, said = [], [], []
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.on("console", lambda m: errs.append(m.text) if m.type == "error" and "favicon" not in m.text else None)
+        page.on("request", lambda r: asked.append(r.url.split("?")[0].rsplit("/", 1)[1]))
+        page.on("dialog", lambda d: (said.append(d.message), d.accept("TST-W54") if d.type == "prompt" else d.accept()))
+        if before:
+            before(page)
+        else:
+            page.goto(url)
+        page.wait_for_selector("#frr-t-play [data-a='plfire'][data-v='3']", timeout=15000)
+        return ctx, page, errs, asked, said
+
+    def until(page, fn, what, n=100):
+        """fn() true within n looks of 100 ms: the answers are timers of the page, whatever the machine's speed"""
+        for _ in range(n):
+            if fn():
+                return ok(True, what)
+            page.wait_for_timeout(100)
+        ok(False, "%s (%r)" % (what, page.locator("#frr-last").inner_text()[:200]))
+
+    def tab(page, k):
+        page.locator("#frr-tabs [data-a='tab'][data-v='%s']" % k).click()
+
+    def shut(page):
+        if page.locator("#frr-sh").is_visible():
+            page.locator("#frr-sh [data-a='shut']").first.click()
+
+    line = lambda page: page.locator("#frr-last").inner_text().replace("\n", " ")
+    P = "/Evil/Engine/Patch/"
+    get = lambda page, p: page.evaluate(W54_GET, p)
+
+    def chain(page):
+        c, t = get(page, P + "Chain"), get(page, "/Evil/API/Blocks")["ModuleTypes"]
+        return [t[c["ModuleType%d" % i]] if c["ModuleType%d" % i] else "" for i in range(1, 15)]
+
+    # 1 from a file: the panel opens by itself, nothing but the two files is asked for
+    ctx, page, errs, asked, said = opened("file://" + path)
+    ok(page.evaluate("() => { const f = %s.getElementById('frr'); return !f.hidden && f.getBoundingClientRect().height === innerHeight; }" % W54_ROOT), "W54 from a file: the remote is open over the whole page")
+    ok(asked == ["remote-demo.html", "flexrig.user.js"], "W54 from a file: only the page and the remote are asked for (%r)" % asked)
+    ok(page.locator("#frr-rn").inner_text() == "TST-YOU" and page.evaluate("() => window.__flexrigRemote.version") == re.search(r"var RV = '([^']+)'", open(REMOTE_FILE, encoding="utf-8").read()).group(1),
+       "W54 the Rig on screen is TST-YOU, the remote is this version's")
+    want = json.load(open(os.path.join(ROOT, "data", "block_params_community.json"), encoding="utf-8"))["blocks"]
+    types = get(page, "/Evil/API/Blocks")["ModuleTypes"]
+    ok(types == ["Empty Slot"] + [b["block"] for b in want] + ["Para EQ 2"], "W54 the unit's list: every block of the catalog, and Para EQ 2 (%d)" % len(types))
+    CH = ["Gray Comp", "Para EQ", "Palace OD", "Amp", "Cab", "C2 Chorus", "Volume", "Graphic EQ", "BBD Delay", "AIR Reverb", "Para EQ 2", "", "", ""]
+    fs = get(page, W54_FS)
+    ok(chain(page) == CH and [fs["UserFootSwitchText%d" % n] for n in (1, 2, 3)] == ["CLEAN", "DRIVE", "LEAD"] and fs["LastScene"] == 2, "W54 TST-YOU: 11 blocks, CLEAN, DRIVE and LEAD, A3 now")
+    # a block's description: every key of the catalog in its order, with its range and choices
+    bad = []
+    for n in ("Amp", "Cab", "AIR Reverb", "BBD Delay"):
+        m = page.evaluate("(p) => fetch('/api/v1/object-meta' + p).then(r => r.json())", P + n.replace(" ", "_"))["properties"]
+        for p in [b for b in want if b["block"] == n][0]["params"]:
+            q = m.get(p["key"]) or {}
+            if q.get("type") != p["type"] or (p["type"] == "integer" and q["x-options"]["strings"] != p["options"]) or (p["type"] == "number" and abs(q["maximum"] - p["max"]) > 0.01):
+                bad.append((n, p["key"]))
+    ok(not bad, "W54 the keys, ranges and choices are the catalog's (%r)" % bad[:4])
+
+    # 2 nothing leaves the page
+    out = page.evaluate("""() => { const held = (f) => new Promise(d => { try { f(d); } catch (e) { d('held'); } });
+      return Promise.all([fetch('https://example.org/x').then(() => 'out', () => 'held'), fetch('remote-demo.html').then(() => 'out', () => 'held'),
+        held(d => { const x = new XMLHttpRequest(); x.onload = () => d('out'); x.onerror = () => d('held'); x.open('GET', 'https://example.org/x'); x.send(); }),
+        held(d => { const i = new Image(); i.onload = () => d('out'); i.onerror = () => d('held'); i.src = 'https://example.org/x.png'; }),
+        held(d => { window.fetch = null; d(typeof window.fetch === 'function' ? 'held' : 'out'); })]); }""")
+    ok(out == ["held"] * 5, "W54 another address, a picture or another fetch: refused (%r)" % out)
+    errs[:] = [e for e in errs if "example.org" not in e and "Content Security Policy" not in e]
+
+    # 3 every tab at three sizes, and a sheet: the mark is seen, in one line, over no control and under nothing
+    vp = page.viewport_size
+    for w, h in ((390, 844), (320, 568), (844, 390)):
+        page.set_viewport_size({"width": w, "height": h})
+        for k in ("play", "edit", "rig", "dev", "sheet"):
+            if k == "sheet":
+                tab(page, "edit")
+                page.locator("#frr-cv [data-slot='8']").first.click()
+                page.wait_for_selector("#frr-pn [data-a='up']", timeout=8000)
+            else:
+                tab(page, k)
+            page.wait_for_timeout(60)
+            m = page.evaluate(W54_MARK)
+            ok(m and m[0] == "가상 미리보기 · 기기 아님" and m[1] and m[2:4] == [[], []] and m[4] not in ("fixed", "absolute"), "W54 the mark at %dx%d on %s (%r)" % (w, h, k, m))
+        shut(page)
+    page.set_viewport_size(vp)
+    tab(page, "dev")
+    ok("미리보기 · 기기 아님" in page.locator("#frr-t-dev").inner_text(), "W54 기기 gives the unit's name as 미리보기 · 기기 아님")
+    ok("기기 아님" in page.locator("#frr-st").text_content(), "W54 the status line says it too (%r)" % page.locator("#frr-st").text_content()[:120])
+
+    # 4 a Scene, a cell, a value
+    tab(page, "play")
+    page.locator("#frr-t-play [data-a='plfire'][data-v='1']").click()
+    until(page, lambda: "A1 CLEAN 부름" in line(page), "W54 연주: A1 CLEAN is called")
+    ok(get(page, W54_FS)["LastScene"] == 0 and get(page, P + "Palace_OD")["On"] is False and get(page, P + "C2_Chorus")["On"] is True, "W54 the unit is on A1: Palace OD off, C2 Chorus on")
+    tab(page, "edit")
+    modes = lambda: [v for k, v in sorted(get(page, W54_FS).items()) if re.match(r"^Scene\d_\d+_Mode$|^SceneDoubleSwitch", k)]
+    was = modes()
+    page.locator("#frr-cv [data-a='cell']").last.click()
+    until(page, lambda: sum(a != b for a, b in zip(was, modes())) == 1, "W54 편집: a tap on a cell changes one Scene state on the unit")
+    page.locator("#frr-cv [data-slot='8']").first.click()
+    page.wait_for_selector("#frr-pn [data-a='up']", timeout=8000)
+    was = get(page, P + "Graphic_EQ")
+    page.locator("#frr-pn [data-a='up']").first.click()
+    until(page, lambda: sum(was[k] != v for k, v in get(page, P + "Graphic_EQ").items()) == 1, "W54 a step of a value reaches the unit")
+    shut(page)
+
+    # 5 a block put in, its model chosen, and taken out
+    page.locator("#frr-cv [data-slot='12']").first.click()
+    page.wait_for_selector("#frr-pn [data-add]", timeout=8000)
+    n = page.locator("#frr-pn [data-add]").count()
+    ok(n == len(types) - 1, "W54 블록 넣기 offers every block of the list (%d)" % n)
+    page.locator("#frr-pn [data-add='%d']" % types.index("ReValver Amp")).click()
+    until(page, lambda: chain(page)[11] == "ReValver Amp", "W54 ReValver Amp stands in slot 12")
+    page.wait_for_selector("#frr-pn [data-a='mdopen']", timeout=8000)
+    page.locator("#frr-pn [data-a='mdopen']").first.click()
+    page.wait_for_selector("#frr-pn .ml [data-v='7']", timeout=8000)
+    page.locator("#frr-pn .ml [data-v='7']").click()
+    until(page, lambda: get(page, P + "ReValver_Amp")["Type"] == 7, "W54 a model of the list goes into it")
+    if not page.locator("#frr-pn [data-a='rm']").count():
+        shut(page)
+        page.locator("#frr-cv [data-slot='12']").first.click()
+        page.wait_for_selector("#frr-pn [data-a='rm']", timeout=8000)
+    until(page, lambda: page.locator("#frr-pn [data-a='rm']").is_enabled(), "W54 빼기 is there")
+    page.locator("#frr-pn [data-a='rm']").click()
+    until(page, lambda: chain(page) == CH, "W54 it is taken out again")
+    shut(page)
+
+    # 6 a block moved one slot on: the values fall back on the unit and the remote writes them again
+    vals = get(page, P + "Palace_OD"), get(page, P + "Amp")
+    if page.locator("#frr-t-edit [data-a='mvsw']").count():
+        page.locator("#frr-t-edit [data-a='mvsw']").click()
+    page.locator("#frr-cv [data-slot='3']").first.click()
+    page.wait_for_selector("#frr-pn [data-a='mv'][data-v='1']", timeout=8000)
+    page.locator("#frr-pn [data-a='mv'][data-v='1']").click()
+    until(page, lambda: "옮김" in line(page), "W54 뒤 칸: the move is said", 200)
+    ok(chain(page) == CH[:2] + ["Amp", "Palace OD"] + CH[4:] and "맞음" in line(page) and "다름" not in line(page) and (get(page, P + "Palace_OD"), get(page, P + "Amp")) == vals,
+       "W54 Palace OD and Amp changed places with every value (%r)" % line(page)[:160])
+    shut(page)
+
+    # 7 저장, 새 이름으로 저장
+    ok(get(page, "/Evil/API/Rigs")["dirty"] is True, "W54 the unit has changes that are not saved")
+    page.locator("#frr .acts [data-a='save']").click()
+    until(page, lambda: get(page, "/Evil/API/Rigs")["dirty"] is False and "저장함" in line(page), "W54 저장: the unit has none left")
+    tab(page, "rig")
+    page.locator("#frr-t-rig [data-a='saveas']").click()
+    until(page, lambda: page.locator("#frr-rn").inner_text() == "TST-W54", "W54 새 이름으로 저장: TST-W54 is the Rig now")
+    ok(get(page, "/Evil/API/Rigs")["RigNames"] == ["LEMON", "TST-W54", "TST-YOU", "YOU"] and len(set(get(page, "/Evil/API/Rigs")["RigIds"])) == 4, "W54 the unit's list has it in its place")
+
+    # 8 a song Rig is loaded and stays as it is
+    page.locator("#frr-t-rig [data-a='ldsw']").click()
+    page.locator("#frr-t-rig [data-a='rigrow'][data-v='3']").click()
+    page.locator("#frr-t-rig [data-a='rigload'][data-v='3']").click()
+    until(page, lambda: page.locator("#frr-rn").inner_text() == "YOU", "W54 불러오기: the song Rig YOU")
+    tab(page, "edit")
+    page.wait_for_selector("#frr-cv [data-slot='1']", timeout=8000)
+    page.locator("#frr-cv [data-slot='8']").first.click()
+    page.wait_for_selector("#frr-pn [data-a='up']", timeout=8000)
+    ok(page.locator("#frr-pn [data-a='up']").first.is_disabled() and page.locator("#frr-pn [data-a='rm']").is_disabled() and chain(page) == CH, "W54 a song Rig: 읽기만, nothing to press")
+    r = page.evaluate("(p) => window.__flexrigRemote.api.put(p, { Gain: 0.1 }).then(() => 'sent', () => 'held')", P + "Graphic_EQ")
+    ok(r == "held" and get(page, "/Evil/API/Rigs")["dirty"] is False, "W54 a song Rig: the remote sends no value")
+    shut(page)
+
+    # 9 API 확인, then the page behind the remote; a reload is the start again
+    tab(page, "dev")
+    page.locator("#frr-t-dev [data-a='apichk']").click()
+    until(page, lambda: "33건" in page.locator("#frr-t-dev").inner_text() and page.locator("#frr-t-dev [data-a='apicopy']").count() == 1, "W54 API 확인 runs to its report")
+    page.locator("#frr-t-dev [data-a='close']").click()
+    ok(not page.locator("#frr").is_visible() and page.locator("main h1").inner_text() == "리모컨 미리보기" and "기기 없이 눌러 보기 · 보내는 것 없음" in page.inner_text("main"), "W54 closed: the page behind says what it is")
+    ok(page.locator("main a").get_attribute("href") == "index.html#remote", "W54 the page behind leads to the manual")
+    page.locator("#go").click()
+    ok(page.locator("#frr").is_visible(), "W54 리모컨 열기 opens it again")
+    page.reload()
+    page.wait_for_selector("#frr-t-play [data-a='plfire'][data-v='3']", timeout=15000)
+    ok(get(page, "/Evil/API/Rigs")["RigNames"] == ["LEMON", "TST-YOU", "YOU"] and chain(page) == CH and page.locator("#frr-rn").inner_text() == "TST-YOU", "W54 a reload is the start again")
+    ok(not errs, "W54 from a file: no page error (%r)" % errs[:3])
+    ctx.close()
+
+    # 10 from the web, over the manual's own links; its records stay, the preview's own go
+    s = W51Site()
+    sites.append(s)
+    KEYS = "() => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.indexOf('flexrig.remote.')) o[k] = localStorage.getItem(k); } return o; }"
+    kept = {}
+
+    def manual(page):
+        page.goto(s.base + "web/index.html#remote")
+        page.wait_for_selector("#view .remdemo", timeout=30000)
+        page.evaluate("""() => { localStorage.setItem('flexrig.w54', 'mine'); localStorage.setItem('flexrig.remote.hold.v1', '{"v":1}');
+          localStorage.setItem('flexrig.remote.load.v1', '{"v":1,"on":true}'); }""")
+        d = page.evaluate("""() => { const b = document.querySelector('#view .remdemo'), a = b.querySelector('a'), q = a.getBoundingClientRect(), t = document.querySelector('.tabs');
+          return [a.textContent, b.querySelector('p').textContent, b.querySelectorAll('[data-mark]').length, q.height >= 44, q.bottom <= (t ? t.getBoundingClientRect().top : innerHeight)]; }""")
+        ok(d == ["리모컨 미리보기", "기기 없이 눌러 보기 · 보내는 것 없음 가상", 1, True, True], "W54 #remote: 리모컨 미리보기 on its first screen (%r)" % d)
+        go(page, "#remote--help")
+        ok(page.locator("#view .remdemo a[href='remote-demo.html']").count() == 1, "W54 연결 안 됨 has it too")
+        go(page, "#find")
+        page.fill("#q", "미리보기")
+        page.wait_for_function("() => document.querySelector(\"#view a[href='remote-demo.html']\")", timeout=10000)
+        ok(page.locator("#view li a").first.get_attribute("href") == "remote-demo.html", "W54 the search for 미리보기 opens it")
+        kept.update(page.evaluate(KEYS))
+        go(page, "#remote")
+        s.log.clear()
+        page.locator("#view .remdemo a").click()
+
+    ctx, page, errs, asked, said = opened(None, manual)
+    ok(page.url == s.base + "web/remote-demo.html" and page.locator("#frr").is_visible(), "W54 the link opens the preview (%s)" % page.url)
+    ok([x for x in s.log if x != "favicon.ico"] == ["web/remote-demo.html", "web/flexrig.user.js"], "W54 from the web: only the page and the remote (%r)" % s.log)
+    tab(page, "rig")
+    ok(page.locator("#frr-t-rig [data-a='ldsw']").get_attribute("aria-checked") != "true" and not page.locator("#frr-td").is_visible(), "W54 what an earlier preview left is gone")
+    tab(page, "edit")
+    page.locator("#frr-cv [data-a='cell']").last.click()
+    until(page, lambda: get(page, "/Evil/API/Rigs")["dirty"] is True, "W54 from the web: a cell reaches the pretend unit")
+    now = page.evaluate(KEYS)
+    ok(kept.get("flexrig.w54") == "mine" and all(now.get(k) == v for k, v in kept.items() if k == "flexrig.w54" or k in ("flexrig.uiz", "flexrig.zoom")) and set(now) >= set(kept), "W54 the manual's records stay (%r)" % sorted(now))
+    rec = now.get("flexrig.v3")
+    out = page.evaluate("""() => new Promise(d => { const x = new XMLHttpRequest(); x.onload = () => d('out'); x.onerror = () => d('held'); try { x.open('GET', 'index.html'); x.send(); } catch (e) { d('held'); } })""")
+    errs[:] = [e for e in errs if "index.html" not in e and "Content Security Policy" not in e]
+    ok(out == "held" and [x for x in s.log if x != "favicon.ico"] == ["web/remote-demo.html", "web/flexrig.user.js"], "W54 from the web: nothing more is asked for (%r)" % s.log[2:])
+    tab(page, "dev")
+    page.locator("#frr-t-dev [data-a='close']").click()
+    ok(page.evaluate(KEYS).get("flexrig.v3") == rec, "W54 the record of the manual is the same at the end")
+    page.locator("main a").click()
+    page.wait_for_selector("#view .remdemo", timeout=30000)
+    ok(page.url.endswith("web/index.html#remote"), "W54 매뉴얼 leads back to #remote")
+    ok(not errs, "W54 from the web: no page error (%r)" % errs[:3])
+    ctx.close()
+    for x in sites:
+        x.down()
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -32559,6 +32814,7 @@ def main():
             w53_fast(browser, kw)
             w53_order(browser, kw)
             w53_stop(browser, kw)
+            w54_demo(browser, kw)
             w53_kind(browser, kw)
             w53_model(browser, kw)
             w8(browser, name, shots)

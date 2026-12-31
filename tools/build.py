@@ -69,6 +69,9 @@ spec_v = importlib.util.spec_from_file_location("validate_rigdesign", rel("tools
 V = importlib.util.module_from_spec(spec_v)
 spec_v.loader.exec_module(V)
 norm = V.norm
+spec_d = importlib.util.spec_from_file_location("remote_demo", rel("tools", "remote_demo.py"))
+DEMO = importlib.util.module_from_spec(spec_d)
+spec_d.loader.exec_module(DEMO)
 
 
 # ---------------------------------------------------------------- data ----
@@ -1259,6 +1262,12 @@ def remote_meta(text):
     return text.split("// ==/UserScript==")[0] + "// ==/UserScript==\n"
 
 
+def remote_demo_page(D, errors):
+    """web/remote-demo.html (리모컨 미리보기): the phone remote of this version against a pretend unit in the page"""
+    d = {"blocks": jload("data", "block_params_community.json")["blocks"], "rigs": D["rigs"]}
+    return DEMO.page(readf(rel("tools", "remote_demo.html")), d, VERSION, errors)
+
+
 def bookmarklet(js):
     """A javascript: URL that survives being pasted into a Safari bookmark: ASCII only (\\uXXXX inside the
     strings), indentation dropped, line breaks kept as %0A so // comments stay safe, % and # escaped."""
@@ -1784,6 +1793,7 @@ def main():
     outputs["web/flexrig.user.js"] = remote_text(D, errors)
     check_models(D, outputs["web/flexrig.user.js"], errors)
     outputs["web/flexrig.meta.js"] = remote_meta(outputs["web/flexrig.user.js"])
+    outputs["web/remote-demo.html"] = remote_demo_page(D, errors)
     html = build_web(D, md_texts, errors)
     if html is not None:
         outputs["web/index.html"] = html
