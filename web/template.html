@@ -151,7 +151,7 @@ details.trow>summary{gap:12px;padding:8px 0;align-items:flex-start;line-height:1
 .sgn{display:inline-flex;align-items:center;gap:5px;color:var(--mut);vertical-align:middle}
 .sgn>.w{display:none}.sgn.say>.w{display:inline;font-size:var(--t2);font-weight:400;letter-spacing:0;line-height:1.3}.sgn>.v{font-size:var(--t2);font-weight:600;font-variant-numeric:tabular-nums}
 .sgn.fsg{color:var(--ink)}.sgn.fsg .gl{width:26px;height:26px}
-.s-real,.s-ok,.s-pass{color:var(--ink)}.s-pass .gl{color:var(--ok)}.s-fail .gl{color:var(--risk)}.s-warn .gl{color:var(--warn)}
+.s-real,.s-ok,.s-pass{color:var(--ink)}.btn .sgn{color:inherit}.s-pass .gl{color:var(--ok)}.s-fail .gl{color:var(--risk)}.s-warn .gl{color:var(--warn)}
 .sgn.flip .gl{transform:scaleX(-1)}.sgn.to-up .gl{transform:rotate(-90deg)}.sgn.to-down .gl{transform:rotate(90deg)}.sgn.to-left .gl{transform:scaleX(-1)}
 .badge{vertical-align:middle;letter-spacing:0}
 .badge.tag{display:inline-block;padding:1px 6px;border-radius:5px;box-shadow:inset 0 0 0 1px var(--line2);font-size:var(--t1);font-weight:600;line-height:1.5;color:var(--mut);white-space:nowrap}
@@ -170,8 +170,8 @@ details.trow>summary{gap:12px;padding:8px 0;align-items:flex-start;line-height:1
 .stm.on{color:var(--ink)}.stm.off i{background:none;box-shadow:inset 0 0 0 2px currentColor}.stm.same i{height:2px;border-radius:1px}
 /* the unit drawn small (places to press) or big with its screen */
 .dvc{display:block;width:100%;height:auto}.sgn.dv .dvc{width:84px}
-.dvc .bd{fill:var(--panel2);stroke:var(--line2)}.dvc .sc{fill:var(--ground)}.dvc .pt{fill:var(--panel3);stroke:var(--line2);stroke-width:1}.dvc .cp{fill:var(--mut2)}.dvc .led{fill:var(--line2)}.dvc .pd{fill:var(--line2)}
-.dvc .kp,.dvc .mn{fill:none;stroke:var(--mut2);stroke-width:1.75;stroke-linecap:round}.dvc .pt.lit,.dvc .cp.lit,.dvc .led.lit,.dvc .tp{fill:var(--ink);stroke:none}.dvc .rg{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+.dvc .bd{fill:var(--panel2);stroke:var(--line2)}.dvc .sc{fill:var(--ground)}.dvc .pt{fill:var(--panel3);stroke:var(--line2);stroke-width:1}.dvc .cp{fill:var(--mut2)}.dvc .ld{fill:var(--line2)}.dvc .pd{fill:var(--line2)}
+.dvc .kp,.dvc .mn{fill:none;stroke:var(--mut2);stroke-width:1.75;stroke-linecap:round}.dvc .pt.lit,.dvc .cp.lit,.dvc .ld.lit,.dvc .tp{fill:var(--ink);stroke:none}.dvc .rg{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round}
 .dvc .no{fill:var(--ground);font:700 14px var(--font);text-anchor:middle}
 .dvc.big .ki{fill:var(--k)}.dvc.big .gi{fill:none;stroke:var(--ground);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.dvc.big .ln{stroke:var(--line2)}.dvc.big .nm{fill:var(--panel3)}.dvc.big .sb{fill:var(--panel3)}
 .dvc.big .kn{fill:var(--brass)}.dvc.big .kp{stroke:var(--ground)}.dvc.big .cp{fill:#c9c9cf}.dvc.big .pt{stroke:#4a4a53}.dvc.big .l0{fill:#f08a3c}.dvc.big .l1{fill:#8d8038}.dvc.big .l2{fill:#3c7f45}
@@ -220,46 +220,41 @@ p .badge{margin:0 2px}
 .gear a:active{background:var(--panel2)}
 .gear span{font-size:var(--t2);color:var(--mut);font-weight:600}
 .gear b{font-size:var(--t3);line-height:1.25;overflow-wrap:anywhere}
-.hero{margin:0 0 14px;padding:16px;border-radius:22px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
-.hero .hd{display:flex;align-items:flex-end;gap:10px;margin-bottom:12px}
-.hero .hd .t{flex:1;min-width:0}
-.hero .hd small{display:block;font-size:var(--t2);color:var(--mut);font-weight:600}
-.hero .hd b{display:block;font:700 var(--t6)/1.05 var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hero .hd em{font-style:normal;font-size:var(--t2);color:var(--ink2);white-space:nowrap}
-.chainv{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:var(--rh);gap:14px 10px;margin:4px 0 16px;padding:0 8px;--rh:64px}
-.chainv .pb{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:var(--rh);padding:15px 4px 7px;border-radius:9px;background:linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.28)),var(--kc);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22),0 2px 0 rgba(0,0,0,.4);color:#fff;text-align:center;overflow:hidden}
-.chainv .pb::before{content:"";position:absolute;top:7px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:rgba(0,0,0,.35)}
-.chainv .pb.on::before{background:#86ffbf;box-shadow:0 0 6px #86ffbf}
-.chainv .pb.off{filter:saturate(.25) brightness(.6)}
-.chainv .pb b{font:700 13px/1.05 var(--cond);letter-spacing:.03em;text-transform:uppercase}
-.chainv .pb span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-width:100%;font:600 12px/1.1 var(--cond);letter-spacing:.01em;opacity:.9;overflow:hidden;overflow-wrap:anywhere}
-@media(max-width:360px){.chainv{--rh:76px}.chainv .pb span{font-size:11px;letter-spacing:0;-webkit-line-clamp:3}}
-.chainv .cl{z-index:0;align-self:center;height:2px;margin:0 -8px;background:#6a6c73}
-.chainv .cr{position:relative;z-index:0}
-.chainv .cr::before{content:"";position:absolute;top:calc(var(--rh)/2 - 1px);left:-8px;right:-8px;height:calc(var(--rh)/2 + 8px);border:2px solid #6a6c73;border-top:0;border-left:0;border-radius:0 0 8px 0}
-.chainv .cr::after{content:"";position:absolute;top:calc(var(--rh) + 5px);left:-8px;width:8px;height:calc(var(--rh)/2 + 9px);border:2px solid #6a6c73;border-right:0;border-bottom:0;border-radius:8px 0 0 0}
-.scb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
-.scb a,.scb span{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;min-height:58px;padding:6px;border-radius:12px;background:linear-gradient(rgba(0,0,0,.32),rgba(0,0,0,.32)),var(--fc);background:color-mix(in srgb,var(--fc) 68%,#000);color:var(--fi,#fff);font:700 16px/1.1 var(--cond);letter-spacing:.03em;text-transform:uppercase;text-align:center;overflow:hidden}
-.scb .lit{background:var(--fc);color:var(--fil,var(--fi,#fff));box-shadow:inset 0 0 0 2px rgba(255,255,255,.92)}
-.scb small{font:600 12px/1.2 var(--font);letter-spacing:0;text-transform:none}
-.hero .row .btn{flex:1}
-@media(max-width:350px){.hero .row .btn{flex-basis:100%}.hero .row .btn.pri{order:-1}}
-.goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 6px}
-.goals a{position:relative;display:flex;flex-direction:column;gap:12px;min-height:104px;padding:16px;border-radius:var(--r2);background:var(--panel);color:var(--ink);transition:background-color var(--m-out) var(--ease),transform var(--m-out) var(--ease)}
-.goals a:active{background:var(--panel2)}
-.goals svg{width:26px;height:26px;color:var(--ink2)}
-.goals .gt{display:flex;flex-direction:column;gap:3px}
-.goals .gt b{font-size:var(--t3);line-height:1.3}
-.goals .gt span{font-size:var(--t2);color:var(--mut);line-height:1.4}
+/* 이어서: what was opened last, one tap; a Rig as one object on the ground: name, chain, its three Scenes */
+.obj,.cont a{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;min-height:56px;color:var(--ink)}
+.obj>b,.cont .big b{font-size:var(--t6);font-weight:700;letter-spacing:-.02em;line-height:1.15;overflow-wrap:anywhere}
+.obj>span:not(.chev){flex:1;min-width:0;font-size:var(--t3);color:var(--mut)}
+.cont .grow{flex:1;min-width:0}.cont b{display:block;font-size:var(--t5);line-height:1.25}.cont .who{display:block;margin-top:2px;font-size:var(--t2);color:var(--mut)}.cont .pic{flex:0 0 100%;margin-top:12px}.cont .pic .chn{margin:0 0 4px}
+.gly.big{width:44px;height:44px;border-radius:12px}.gly.big svg{width:26px;height:26px}
+.hero .chn{margin:8px 0 16px}.hero .row .btn{flex:1}
+/* the three Scenes of a bank as they lie on the footswitches: an LED of the Scene's colour, the blocks that differ */
+.scb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.scb>*{position:relative;display:flex;flex-direction:column;min-width:0;min-height:72px;padding:18px 10px 10px;border-radius:14px;background:var(--panel);color:var(--mut);line-height:1.25;overflow:hidden}
+.scb a::before{content:"";position:absolute;top:8px;left:10px;width:24px;height:4px;border-radius:2px;background:var(--led);opacity:.55}
+.scb b{font-size:var(--t5);font-weight:700;letter-spacing:-.01em}.scb span:not([class]){font-size:var(--t2);font-weight:600;overflow-wrap:anywhere}
+.scb .d{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.scb .none{align-items:center;justify-content:center;color:var(--mut2)}
+.scb .lit{background:var(--panel3);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}.scb .lit::before{opacity:1}.scb .lit .plt.off{background:var(--panel3)}.scb a:not(.lit) .plt.off{background:var(--panel)}
 /* the head of a part: small and quiet, the names under it are what is read */
 .sech,main>h3.sech{display:flex;align-items:center;gap:8px;font-size:var(--t2);font-weight:600;color:var(--mut);letter-spacing:0;line-height:1.4;margin:28px 0 6px}
-.goals i{position:absolute;top:14px;right:14px;font-style:normal;font-size:var(--t1);font-weight:700;color:var(--sel)}
+.hc:first-child>.ho:first-child .sech:first-of-type,.hero.top>.sech{margin-top:8px}
+/* the tasks that are no tab's name: a sign, the name, what it is about in signs */
+.goals a{display:flex;align-items:center;gap:12px;min-height:52px;color:var(--ink)}.goals a+a{border-top:1px solid var(--line)}
+.goals .gt{flex:1;min-width:0}.goals .gt b{font-weight:600}.goals .ends{display:flex;gap:8px}
+/* the drawing of the unit as the door of 가상 기기 */
+.devdoor{display:block;color:var(--ink)}.devdoor .cap{display:flex;align-items:center;gap:8px;min-height:44px}.devdoor .cap b{font-size:var(--t4)}.devdoor .chev{margin-left:auto}
+.setlist .n,.list .n{flex:none;color:var(--mut2);font-size:var(--t2)}.setlist .who .sgn{margin-right:5px}.setlist .who .gl{width:15px;height:15px}
+/* a fold that is a row of the ground */
+.fold{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.fold+.fold{border-top:0}.fold>summary{min-height:56px;padding:6px 0;list-style:none}.fold>summary::-webkit-details-marker{display:none}
+.fold>summary b{font-weight:600}.fold>summary .small{display:block;margin-top:1px;color:var(--mut2)}.fold>summary .grow{min-width:0}.fold[open]{padding-bottom:16px}
+.setlist+.fold,.picks+.fold,.goals+.fold,.list+.fold{margin-top:24px}
+.folds details{border-top:1px solid var(--line)}.folds details:last-child{border-bottom:1px solid var(--line)}.folds summary b{font-weight:600}
+.zrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:32px 0 8px}.zrow .seg{flex:1 1 200px;margin:0}.zrow .seg button{min-width:0;padding:0;font-size:calc(15px*var(--g))}.zrow .btn .gl{width:18px;height:18px}.zrow [data-zoomnote]{flex-basis:100%}.zrow [data-zoomnote]:empty{display:none}
 .links{display:flex;flex-wrap:wrap;gap:0 18px;margin:4px 0 12px}
 .links a{display:inline-flex;align-items:center;min-height:44px;font-size:var(--t3);font-weight:700;color:var(--sel)}
 .links a::after{content:"\203A";margin-left:4px;font-weight:400}
-.cue{margin:14px 0 0;padding:16px;border-radius:var(--r2);background:var(--panel)}
-.cue .tape{margin-bottom:6px}
-.cue h2{font-size:var(--t5);margin:0 0 8px}
+.cue{margin:0}.cue.line a{display:flex;align-items:center;gap:12px;min-height:56px;color:var(--ink)}.cue.line h2{flex:1;min-width:0;margin:0;font-size:var(--t4);line-height:1.35}.cue.line .pic{flex:none;width:112px}
+.cue .tape{margin:28px 0 6px}
+.cue h2{font-size:var(--t5);margin:0 0 6px}
 .cue p{margin:0 0 12px;color:var(--ink2);font-size:var(--t3)}
 .setlist{list-style:none;margin:0;padding:0}
 .setlist li{position:relative;display:flex;align-items:center;gap:8px}
@@ -278,7 +273,7 @@ p .badge{margin:0 2px}
 main>h3{margin:28px 0 8px}
 .tuning{font-size:var(--t2);color:var(--amber-ink);font-weight:700}
 .setlist .tuning{display:block;margin-top:3px;line-height:1.45}.tuning.std{color:var(--mut);font-weight:600}
-.nowplay{display:flex;align-items:center;gap:12px}.nowplay p{flex:1;min-width:0;margin:0}.nowplay b,.nowplay .small{display:block}.nowplay b{font-size:var(--t4);line-height:1.35}
+.songs li{gap:0}.songs .tuning{display:inline;margin:0}.songs .tabgo svg{padding:0;width:18px;height:18px;background:none;color:var(--mut)}
 /* ---------------------------------------------------------------- the rig board (scene preview) */
 .tape{display:inline-flex;align-items:center;gap:6px;color:var(--mut);font-weight:700;font-size:var(--t2);line-height:1.2}
 .dev{background:var(--panel);color:var(--ink);border-radius:20px;padding:14px;box-shadow:inset 0 0 0 1px var(--line)}
@@ -1062,12 +1057,12 @@ details.snd>summary::after{margin-left:4px}
 /* v0.24.1 the way into the remote, the copy answer and the address field under the buttons; v0.25.0 buttons as wide as
    their words, 주소 복사, 설정 방법 and the checks folded in '연결이 안 돼요' (.remhelp): the row in sight holds 리모컨 열기
    (and Safari로 열기 on iPhone/iPad) on one line at 320, 375 and 390 px */
-.remgo{margin:0 0 10px}
-.remgo .row .btn{flex:1 1 auto;min-width:0;padding:6px 8px}
+.remgo{margin:0 0 4px}
+.remgo .row .btn{flex:1 1 auto;min-width:0;min-height:48px;padding:6px 10px}.remgo .btn .gl{width:20px;height:20px}.remgo .pri .n{stroke:var(--sel)}.remgo .btn:not(.pri) .n{stroke:var(--panel3)}
 .remgo .remhelp{margin:6px 0 0}.remgo .remhelp>summary{font-size:var(--t3);font-weight:700;color:var(--ink2)}.remgo .remhelp .snd-ol{margin:0 0 8px}
 .remgo .remmsg{margin:8px 0 0}.remgo .remmsg:empty{display:none}
 .remgo .remaddr{display:block;width:100%;min-height:44px;margin:8px 0 0;padding:9px 13px;border:0;border-radius:var(--r);background:var(--panel2)}
-.remgo .remaddr[hidden]{display:none}.remdemo>h3{display:flex;align-items:center;gap:10px;margin:0;font-size:inherit}.remdemo>p{margin:4px 0 0}.card+.remdemo{margin-top:16px}.remgo+.remdemo{margin-top:-4px}.remdemo+.sech{margin-top:18px}
+.remgo .remaddr[hidden]{display:none}.card+.remdemo{margin-top:16px}
 .remgo>p.mut{margin:8px 0 0}
 .snd-ol+.remgo{margin:10px 0 0}
 /* v0.30.0 the first visit: 처음 설정 alone on its line, as wide as the row under it */
@@ -1088,8 +1083,8 @@ details.snd>summary::after{margin-left:4px}
 .blk-h h3{margin:0;display:flex;align-items:center;gap:10px}
 .blk-n{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--panel2);font:700 var(--t3)/1 var(--font);color:var(--sel)}
 .blk-role{margin:8px 0 0;font-size:var(--t2);color:var(--ink2)}
-.card:is(.envc,.mine,.quick)>summary .small{display:block;margin-top:2px;font-weight:400}
-.card:is(.envc,.mine,.quick)>summary .grow{min-width:0}
+.fold.envc>summary .small{display:block;margin-top:2px;font-weight:400}
+.fold.envc>summary .grow{min-width:0}
 /* v0.31.0 내 장비 · 예시: what it holds sits on the fold's own surface */
 .mine .sech{margin-top:16px}.mine .card,.mine .hero{margin:0;padding:0;background:none;box-shadow:none}
 .elist{list-style:none;margin:10px 0 0;padding:0}
@@ -1301,14 +1296,14 @@ details.mapch>summary h3{margin:0}
  .btn.warn:hover{background:rgba(255,111,99,.22)}
  .seg button:not([aria-pressed=true]):hover{color:var(--ink)}
  .tabs a:not([aria-current]):hover{color:var(--ink2)}
- .goals a:hover,.gear a:hover{background:var(--panel2)}
+ .gear a:hover{background:var(--panel2)}
  .setlist .play:hover{background:#36363e}
  .list>li>a:hover .chev{border-color:var(--ink2)}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  .btn:hover{transform:translateY(-1px)}
  .btn:hover:active{transform:translateY(1px) scale(.985)}
- .goals a:hover,.gear a:hover{transform:translateY(-2px)}
+ .gear a:hover{transform:translateY(-2px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media(min-width:560px){.chain{grid-template-columns:repeat(3,minmax(0,1fr))}}
