@@ -4155,7 +4155,7 @@ def w32(browser, kw, R):
     page.click("[data-aicheck]")
     page.wait_for_timeout(200)
     ok(page.evaluate("location.hash").startswith("#ai--T"), "W32 the ```json fence is found after another fence, saved and opened")
-    v = page.inner_text("#view")
+    v = re.sub(r"\s+", " ", page.inner_text("#view"))
     ok("AI TONE" in v and "영문·숫자 24자" in v and "Spring Reverb" in v and "A2 DRY" in v, "W32 detail: ASCII name with the reason, blocks, scenes")
     with page.expect_download() as dl:
         page.click("[data-rigsave]")

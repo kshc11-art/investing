@@ -3244,7 +3244,7 @@
       function card(r) {
         // v0.31.0: artist and tempo (what a bracket or colon adds is on the Rig's own line); a mark only where the check warns
         var s = r.validation.summary || {};
-        return '<li><a href="' + H('rig', r.id) + '"><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist + ' · ' + brief(r.tempoText)) + '</span>' + rigChain(r, sceneByName(r, r.savedScene), { size: 'mini', mute: true }) + '</span>' +
+        return '<li><a href="' + H('rig', r.id) + '"><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist + ' · ' + brief(r.tempoText)) + '</span>' + rigChain(r, sceneByName(r, r.savedScene), { size: 'tiny', mute: true }) + '</span>' +
           (s.verdict === 'STATIC PASS' ? '' : badge(s.verdict === 'FAIL' ? 'FAIL' : 'WARN', 'b-warn', s.verdict)) + '<span class="chev" aria-hidden="true"></span></a></li>';
       }
       // v0.31.0: on a phone without records 범용 Rig first, the song Rigs in the fold at the end
@@ -3264,7 +3264,7 @@
     var head = '<p><a href="#rig">‹ Rig 목록</a></p><h2>' + esc(r.title) + ' <span class="mut small">' + esc(r.artist) + '</span></h2>' + rigChain(r, curScene(r)) +
       '<div class="rigact"><a class="btn pri" href="' + H('play', r.id) + '">' + ICON.play + '연주 시작</a><a class="btn" href="' + H('tab', r.id) + '">' + ICON.tab + '탭 연습</a><a class="btn" href="' + H('send', r.id) + '">입력표</a></div>' +
       // v0.31.0: what a bracket adds to the tempo ('Shazam, 청취 확인') is under 템포 in the fold; the mark 설계 took a line of its own at 320 px
-      '<details class="riginfo"><summary><span class="ri"><span>' + esc(brief(r.tempoText)) + '</span><span>시작 ' + esc(r.savedScene) + '</span>' + (r.minFw && fwCmp(r.minFw, '4.0.0') > 0 ? '<span class="fwt" role="img" aria-label="펌웨어 ' + esc(r.minFw) + ' 이상">펌웨어 ' + esc(r.minFw) + '+</span>' : '') + mark('설계') + '</span></summary>' +
+      '<details class="riginfo"><summary><span class="ri"><span>' + esc(brief(r.tempoText)) + '</span> <span>시작 ' + esc(r.savedScene) + '</span> ' + (r.minFw && fwCmp(r.minFw, '4.0.0') > 0 ? '<span class="fwt" role="img" aria-label="펌웨어 ' + esc(r.minFw) + ' 이상">펌웨어 ' + esc(r.minFw) + '+</span>' : '') + mark('설계') + '</span></summary>' +
       '<div class="row" style="margin:6px 0 8px">' + badge(s.verdict || '—', s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn') + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + badge('HARDWARE TEST REQUIRED', 'b-hw') + (r.minFw ? fwBadge(r.minFw) : '') + '</div><dl class="kv small"><dt>역할</dt><dd>' + esc(said(r.role, true)) + '</dd><dt>템포</dt><dd>' + esc(r.tempoText) + ' · Rig Tempo ' + esc((r.tempo || {}).mode) + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '') + '</dd>' +
       '<dt>튜닝</dt><dd>' + esc(tuneLong(r)) + '</dd><dt>스위치</dt><dd>' + esc((r.footswitch || {}).function || '—') + ((r.footswitch || {}).fs2Hold ? ' · FS2 길게 ' + esc(r.footswitch.fs2Hold) : '') + ((r.footswitch || {}).fs3Hold ? ' · FS3 길게 ' + esc(r.footswitch.fs3Hold) : '') + '<br>Bank 전환: ' + esc(bankHow(r)) + '</dd>' +
       '<dt>저장 상태</dt><dd>' + esc(r.savedScene) + '</dd>' +
@@ -3478,7 +3478,7 @@
     return SIGN.note('달라지는 것: 도착 Scene만으로 결정 · 시간·끊김 표시 없음') + SIGN.note('수동 블록은 Scene 영향 없음') + '<div class="dsel">' + sel('dA', a) + '<span class="ar" aria-hidden="true"></span>' + sel('dB', b) + '</div>' +
       (same ? '<div class="banner">같은 Scene 재입력 결과 ' + badge('UNKNOWN', 'b-unk') + ' (H-06) · 공연 중 연속 입력 금지</div>' : '') +
       (ch.length ? '<ul class="chg">' + ch.join('') + '</ul>' : '') +
-      (keep.length ? '<div class="stay"><span>' + (ch.length ? '나머지 ' : '블록 ') + keep.length + '개 그대로' + (dl || same ? '' : ' · 음량 ' + sdb(b.target)) + '</span>' + SIGN.chain(keep, { name: '그대로', size: 'mini' }) + '</div>' : '');
+      (keep.length ? '<div class="stay"><span>' + (ch.length ? '나머지 ' : '블록 ') + keep.length + '개 그대로' + (dl || same ? '' : ' · 음량 ' + sdb(b.target)) + '</span>' + SIGN.chain(keep, { name: '그대로', size: 'tiny' }) + '</div>' : '');
   }
 
   // ============================================================ virtual Flex Prime (v0.4.2)
@@ -5627,7 +5627,7 @@
     var f = r.footswitch || {}, own = TASKS.filter(function (t) { return t.rig === r.id; }), sc = curScene(r);
     var g = dvLoadG(), diff = [f.function && f.function !== g.fn ? 'Footswitch Function ' + f.function : '', f.fs2Hold && f.fs2Hold !== g.fs2 ? 'FS2 길게 ' + f.fs2Hold : '', f.fs3Hold && f.fs3Hold !== g.fs3 ? 'FS3 길게 ' + f.fs3Hold : ''].filter(Boolean);
     return '<a class="devdoor" href="' + H('dev', r.id) + '">' + SIGN.device({}, { big: true, kinds: r.blocks.filter(function (b) { return plState(stateOf(b, sc)) !== 'off'; }).map(function (b) { return SIGN.kind(b.block); }), name: r.title + ' 가상 기기 열기' }) +
-        '<span class="cap"><h3>가상 기기 연습' + mark('가상') + '</h3><span class="chev" aria-hidden="true"></span></span></a>' + SIGN.note('가상 기기: 화면 · 풋스위치 · 페달 · Scene · 저장(*) 한 상태로 연동') +
+        '<span class="cap"><h3>가상 기기 연습' + SIGN.unit('pretend') + '</h3><span class="chev" aria-hidden="true"></span></span></a>' + SIGN.note('가상 기기: 화면 · 풋스위치 · 페달 · Scene · 저장(*) 한 상태로 연동') +
       (diff.length ? '<div class="banner">전역 설정 차이: 이 Rig 설계는 ' + esc(diff.join(', ')) + ' 가정 · 가상 기기 Global Settings와 다름</div>' : '') +
       (own.length ? '<h4 class="sech">이 Rig 실습</h4><ul class="list">' + own.map(function (t) { var dn = REC.prac[t.id] && REC.prac[t.id].st === 'done'; return '<li><a href="' + H('dev', 'task', t.id) + '"><span class="grow"><b>' + esc(t.id + ' ' + t.t) + '</b></span><span class="n">' + t.s.length + '단계</span>' + (dn ? SIGN.res('done', { n: '완료' }) : '') + '<span class="chev" aria-hidden="true"></span></a></li>'; }).join('') + '</ul>' : '');
   }
@@ -7240,7 +7240,8 @@
     var x = S[PLAY.i], nx = S[PLAY.i + 1], ns = nx ? null : nextSong(r);
     var bpm = REC.bpm[r.id] || base.bpm || (r.tempo && r.tempo.bpm) || null;
     var head = [bpm ? '♩ ' + bpm : '', base.key].filter(Boolean).join(' · ');
-    var meta = [x.pickup ? '<b>픽업</b> ' + esc(x.pickup) : '', x.pedal ? '<b>페달</b> ' + esc(x.pedal) : ''].filter(Boolean).join(' · ');
+    var pk = /^(넥|중간|브릿지)/.exec(x.pickup || '');
+    var meta = [x.pickup ? (pk ? SIGN.pickup({ '넥': 'neck', '중간': 'mid', '브릿지': 'bridge' }[pk[1]], { mute: true }) : '') + '<b>픽업</b> ' + esc(x.pickup) : '', x.pedal ? SIGN.get('pedal', { mute: true }) + '<b>페달</b> ' + esc(x.pedal) : ''].filter(Boolean).join(' · ');
     var next = nx ? '<div class="w"><span>다음</span><b>' + esc(nx.name) + ' · ' + esc(nx.act === '유지' ? '유지' : nx.act) + '</b></div>'
       : (ns ? '<div class="w"><span>다음 곡 · 튜닝 ' + esc(said(ns.tuning || ns.r.tuning, true).replace(/\*\*/g, '')) + '</span><b>' + esc(ns.r.title) + '</b></div><a class="sbtn" href="' + H('play', ns.r.id) + '">다음 곡</a>'
         : '<div class="w"><span>끝</span><b>' + (pf.generic ? 'Scene 끝' : '곡 끝') + '</b></div>');
@@ -8569,19 +8570,19 @@
     var la0 = TP.loop ? TP.loop[0] + 1 : cb + 1, lb0 = TP.loop ? TP.loop[1] : Math.min(Tn, cb + 4);
     return '<div class="tp-set">' +
       '<div class="row tp-ab"><span class="small">구간 반복</span><input type="number" id="tpla" min="1" max="' + Tn + '" value="' + la0 + '" inputmode="numeric" aria-label="반복 시작 마디"><span>~</span><input type="number" id="tplb" min="1" max="' + Tn + '" value="' + lb0 + '" inputmode="numeric" aria-label="반복 끝 마디"><span class="small">마디</span><button type="button" class="btn sm" data-tp="abloop">반복 지정</button></div>' +
-      '<div class="row"><button type="button" class="btn sm" data-tp="count" aria-pressed="' + TP.count + '">시작 전 한 마디</button><button type="button" class="btn sm" data-tp="click" aria-pressed="' + TP.click + '">박자 소리</button><button type="button" class="btn sm" data-tp="pluck" aria-pressed="' + TP.pluck + '">탭 음 소리</button><button type="button" class="btn sm" data-tp="follow" aria-pressed="' + TP.follow + '">따라 넘기기</button></div>' +
+      '<h4 class="sech">소리</h4><div class="tgs"><button type="button" class="btn sm" data-tp="count" aria-pressed="' + TP.count + '">시작 전 한 마디</button><button type="button" class="btn sm" data-tp="click" aria-pressed="' + TP.click + '">박자 소리</button><button type="button" class="btn sm" data-tp="pluck" aria-pressed="' + TP.pluck + '">탭 음 소리</button><button type="button" class="btn sm" data-tp="follow" aria-pressed="' + TP.follow + '">따라 넘기기</button></div>' +
       '<p class="small mut">박자 소리 · 탭 음: 음원 없을 때 (시작 전 한 마디는 음원이 있어도) · 소리가 안 나면 아이폰 옆 무음 스위치와 음량 확인</p>' +
-      '<p class="small">페달 · 키보드: Space 재생 · → 다음 구간 · ← 구간 처음</p>' +
-      '<div class="row"><span class="small">음원 맞춤 ' + off + '초</span><button type="button" class="btn sm" data-tp="off" data-a="-0.05">앞으로</button><button type="button" class="btn sm" data-tp="off" data-a="0.05">뒤로</button></div>' +
+      '<div class="row"><span class="small grow">음원 맞춤 ' + off + '초</span><button type="button" class="btn sm" data-tp="off" data-a="-0.05">앞으로</button><button type="button" class="btn sm" data-tp="off" data-a="0.05">뒤로</button></div>' +
+      '<p class="keys small"><span class="mut">페달 · 키보드</span><span><kbd>Space</kbd> 재생</span><span><kbd>→</kbd> 다음 구간</span><span><kbd>←</kbd> 구간 처음</span></p><h4 class="sech">악보</h4>' +
       (TP.xml ? '<div class="row"><button type="button" class="btn sm" data-tp="plain" aria-pressed="' + !!TP.plain + '">간단 탭 (JSON 그대로)</button><span class="small mut">악보(MusicXML)가 JSON과 다르거나 표기가 빠질 때 비교</span></div>' : '') +
       '<div class="row"><button type="button" class="btn sm" data-tp="std" aria-pressed="' + TP.std + '"' + (TP.at ? '' : ' disabled') + '>오선보도 보기</button><span class="small mut">' + (TP.at ? '악보: alphaTab (♪ alphaTab.net 표시는 라이선스상 유지)' : (TP.xml && TP.plain ? '악보: 간단 탭 (JSON 그대로를 골랐음)' : (TP.xml ? '악보: 간단 탭 (alphaTab을 불러오지 못함)' : '악보: 간단 탭 (zip에 MusicXML이 있으면 alphaTab)'))) + '</span>' + (TP.xml && !TP.at && !TP.plain ? '<button type="button" class="btn sm" data-tp="atretry">악보 다시 불러오기</button>' : '') + '</div>' +
       '<p class="small mut">튜닝 ' + tpTuning().map(function (m) { return 'C C#D D#E F F#G G#A A#B '.substr((m % 12) * 2, 2).trim() + Math.floor(m / 12 - 1); }).join(' ') + ' (높은 줄부터) · 시간 ' + (TP.data && tpTL().src === 'timeline' ? '마디별 시각' : '고정 템포') + '</p>' +
       (TP.data ? (function () { var c = tpMarks(); return '<p class="small mut">탭 표기 (JSON에서): 팜 뮤트 ' + c.pm + ' · 렛 링 ' + c.lr + ' · 피킹 방향 ' + c.sk + ' · 스타카토 ' + c.st + ' · 비브라토 ' + c.vb + (TP.at && (TP.atDiff || []).length ? '<br>악보와 JSON의 음이 다른 마디: ' + esc(tpDiffText()) : (TP.at ? '<br>악보와 JSON의 음: 모든 마디 같음' : '')) + '</p>'; })() : '') +
-      '<p class="small">채보 · ' + esc(TP.file || '없음') + (TP.xname ? '<br>악보 · ' + esc(TP.xname) : '') + '<br>음원 · ' + esc(TP.aname || '없음') + '</p>' +
+      '<h4 class="sech">파일</h4><p class="small">채보 · ' + esc(TP.file || '없음') + (TP.xname ? '<br>악보 · ' + esc(TP.xname) : '') + '<br>음원 · ' + esc(TP.aname || '없음') + '</p><div class="tgs">' +
       '<label class="btn sm tp-pick">채보 바꾸기<input type="file" id="tpjson2" accept=".json,.zip,.musicxml,.xml,application/json,application/zip"></label>' +
       '<label class="btn sm tp-pick">음원 바꾸기<input type="file" id="tpaud2" accept="audio/*,.mp3,.m4a,.wav,.flac,.aac"></label>' +
       (TP.aname ? '<button type="button" class="btn sm" data-tp="clearaudio">음원 빼기</button>' : '') +
-      '<button type="button" class="btn sm warn" data-tp="clear">이 곡 파일 모두 지우기</button>' +
+      '<button type="button" class="btn sm warn" data-tp="clear">이 곡 파일 모두 지우기</button></div>' +
       '<p class="small mut">파일은 이 휴대폰 브라우저에만 저장 · 저장소·인터넷에 올리지 않음</p></div>';
   }
   document.addEventListener('change', function (e) {
