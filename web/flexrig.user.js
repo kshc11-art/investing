@@ -437,7 +437,8 @@
     if (g) s = (Math.round(d / g) * g).toFixed(decs(g));
     else s = d.toFixed(Math.abs(d) >= 100 ? 0 : Math.abs(d) >= 10 ? 1 : 2);
     if (/^-0(\.0+)?$/.test(s)) s = s.slice(1);
-    return s + (unit(m) ? ' ' + unit(m) : '');
+    // v0.34.0 a typographic minus, in what is shown only (numEntry offers and takes a plain one)
+    return s.replace('-', '−') + (unit(m) ? ' ' + unit(m) : '');
   }
 
   // ------------------------------------------------------------ rig and chain
@@ -1132,8 +1133,21 @@
   // select, an on/off's button, a text's output, or a number's − / dial / + (.rc). The dial is the number entry button
   // (data-a="num": a tap types a number, [KN] turns it by a vertical drag) with the value and a ring at --a (the 0~1
   // value); v0.25's slider stays in the cell for screen readers (class vh: not shown, the same value and write path)
+  // v0.34.0 a meaning that starts with the name of a block ('Graphic EQ 중역 밴드', 'Volume 블록 최소 음량'): the title of the
+  // sheet says it, so only a screen reader gets it here
+  var GL_RE = null;
+  function glHtml(g) {
+    var l = [], k, m;
+    if (!GL_RE) {
+      for (k in KD.b) if (KD.b.hasOwnProperty(k)) l = l.concat(KD.b[k].replace(/(^|;)[^:;|]*:/g, '$1').split(/[;|]/));
+      l.sort(function (a, b) { return b.length - a.length; });
+      GL_RE = new RegExp('^(?:' + l.join('|').replace(/[.*+?^${}()[\]\\]/g, '\\$&') + ') (?:블록 )?');
+    }
+    m = GL_RE.exec(g);
+    return m ? '<span class="vh">' + esc(m[0]) + '</span>' + esc(g.slice(m[0].length)) : esc(g);
+  }
   function rowHtml(k, m, v) {
-    var t = kind(m), w = canDo('edit') ? '' : ' disabled', e = esc(k), h = '<div class="row kc" data-k="' + e + '"><div class="rl"><b>' + e + '</b>' + (GL[k] ? '<span class="gl">' + esc(GL[k]) + '</span>' : '') + '</div>', i, x;
+    var t = kind(m), w = canDo('edit') ? '' : ' disabled', e = esc(k), h = '<div class="row kc" data-k="' + e + '"><div class="rl"><b>' + e + '</b>' + (GL[k] ? '<span class="gl">' + glHtml(GL[k]) + '</span>' : '') + '</div>', i, x;
     if (t === 'enum') {
       // [MC] an amp, a cab or a mic: the cell shows the model and opens the chooser, the select stays for screen readers
       i = VIEW.model ? VIEW.model(k, m, v) : '';
@@ -2050,7 +2064,7 @@
     if (!m || !canWrite()) return;
     d = toDisp(m, c.v[k]);
     u = d === null ? '%' : unit(m);
-    a = window.prompt(k + ' 값' + (u ? ' (' + u + ')' : ''), d === null ? String(Math.round((num(c.v[k]) || 0) * 100)) : d === Infinity ? '' : fmt(m, c.v[k]).split(' ')[0]);
+    a = window.prompt(k + ' 값' + (u ? ' (' + u + ')' : ''), d === null ? String(Math.round((num(c.v[k]) || 0) * 100)) : d === Infinity ? '' : fmt(m, c.v[k]).split(' ')[0].replace('−', '-'));
     if (a == null) return;
     n = parseFloat(String(a).replace(',', '.'));
     if (isNaN(n)) return status('숫자가 아님: ' + a);
@@ -8736,7 +8750,7 @@
     '.bnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.bnav button{min-width:0;display:flex;align-items:center;gap:6px;padding:0;background:none;font-size:var(--f2);font-weight:500;color:var(--sub)}.bnav span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bnav [data-v="1"]{grid-column:2;justify-content:flex-end}.bnav+.sec{margin-top:4px}' +
     '.kph{display:flex;align-items:center;gap:4px;min-height:44px}.kph>span{flex:1;min-width:0;font-size:var(--f2);font-weight:600;color:var(--sub)}.kph button{padding:0;margin:0 -4px 0 0;background:none;display:flex;align-items:center;justify-content:center;color:var(--text)}.kph button:disabled{color:var(--cable)}.kpd{flex:none;display:flex;gap:6px;margin-right:8px}.kpd i{width:6px;height:6px;border-radius:50%;background:var(--cable)}.kpd i.com{background:none;box-shadow:inset 0 0 0 1.5px var(--cable)}.kpd i.on{background:var(--text);box-shadow:none}.kpd i.com.on{background:none;box-shadow:inset 0 0 0 1.5px var(--text)}' +
     '.kp{position:relative;display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.kp::-webkit-scrollbar{display:none}.kpg{position:relative;flex:0 0 100%;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-content:start;scroll-snap-align:start;scroll-snap-stop:always}' +
-    '.kc{display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0;padding:0 0 6px}.kc .rl{flex-wrap:nowrap;gap:6px;min-width:0}.kc .rl b{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc .gl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc select{margin:0;padding:0 10px;font-size:var(--f3)}.kc .tg{align-self:flex-start}.kc>output{margin:0}.sec>.kc{padding-bottom:0;border:0}.sec>.kc .rl{display:none}' +
+    '.kc{display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0;padding:0 0 6px}.kc .rl{gap:0 6px;min-width:0}.kc .rl b{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc .gl{position:relative;min-width:0;line-height:1.3}.kc select{margin:0;padding:0 10px;font-size:var(--f3)}.kc .tg{align-self:flex-start}.kc>output{margin:0}.sec>.kc{padding-bottom:0;border:0}.sec>.kc .rl{display:none}' +
     '.rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}.rc button{padding:0;background:none;font-size:var(--f5);font-weight:400;color:var(--sub)}.rc input.vh{grid-column:2;grid-row:1;top:0;left:0;width:100%;height:100%;margin:0;clip:auto;opacity:0;pointer-events:none}.rc input.vh:focus-visible+.kd{outline:2px solid var(--text);outline-offset:2px}.rc .kd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0;min-height:56px;color:var(--text);touch-action:pan-x;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rc .kd:active:not(:disabled){background:none}.kd output{order:-1;margin:0;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center;white-space:nowrap}.kd.pos output::before{content:"+"}' +
     '.kdi{position:relative;display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--k,var(--sub)) calc(var(--a,0)*100%),var(--up) 0)}.kdi.zero{background:linear-gradient(90deg,var(--up) calc(min(var(--a,0),var(--c,.5))*100%),var(--k,var(--sub)) 0 calc(max(var(--a,0),var(--c,.5))*100%),var(--up) 0)}.kdi::after{content:"";position:absolute;top:-5px;left:calc(var(--a,0)*100% - 2px);width:4px;height:16px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--sheet)}' +
     // 연주: the Scene now, the path, the pads

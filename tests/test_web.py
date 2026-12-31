@@ -6882,7 +6882,7 @@ def w36(browser, kw):
     ok("꺼짐" in row("Bright") and "30" in row("GainA"), "W36 Amp Bright reads as off, GainA as 30: %r %r" % (row("Bright"), row("GainA")))
     ok(page.locator("#frr [data-k='PresetName']").count() == 0, "W36 the block's preset name is not a value row")
     open_slot(1)
-    ok("50%" in row("Release") and "ms" not in row("Release") and "-40.0 dB" in row("Threshold"),
+    ok("50%" in row("Release") and "ms" not in row("Release") and "−40.0 dB" in row("Threshold"),
        "W36 an unknown curve shows position only (Release %r), a linear dB key its value (%r)" % (row("Release"), row("Threshold")))
     open_slot(7)
     ok(any(x[1] == "/api/v1/object-properties/Evil/Engine/Patch/AIR_Delay_2" for x in st["log"]),
@@ -13471,12 +13471,12 @@ def w41_t2(browser, kw):
        "W41 T2 range end: 11.5 -> 12.0 dB sent once, the next +1 sends nothing and says 범위 끝 (%r, %r)" % (gput(st)[m:], k.get("text")))
     st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.0
     rclose(page, "[data-a='reload']")
-    knob(page, fn=lambda o: o["val"] == "-12.0 dB")
+    knob(page, fn=lambda o: o["val"] == "−12.0 dB")
     m = len(gput(st))
     tap(page, -1)
     page.wait_for_timeout(700)
     k = knob(page)
-    ok(len(gput(st)) == m and k.get("val") == "-12.0 dB" and "범위 끝" in k.get("text", ""), "W41 T2 range end: −1 at -12 dB sends nothing, 범위 끝 (%r)" % k.get("text"))
+    ok(len(gput(st)) == m and k.get("val") == "−12.0 dB" and "범위 끝" in k.get("text", ""), "W41 T2 range end: −1 at -12 dB sends nothing, 범위 끝 (%r)" % k.get("text"))
     # a read-back that differs: the device keeps its value
     st["objs"]["Graphic_EQ"]["props"]["Gain"] = db(1)
     rclose(page, "[data-a='reload']")
@@ -14692,9 +14692,9 @@ def w49_truth(browser, kw):
     ok(UN in head(page), "W49 g) ... and 저장 안 한 변경 (%r)" % head(page))
     for i in range(2):
         page.locator("#frr [data-gw='now'] [data-a='gain'][data-v='-1']").dispatch_event("click")
-    rem_until(page, lambda: "→ -2.0" in last(page), 100)
+    rem_until(page, lambda: "→ −2.0" in last(page), 100)
     rem_quiet(page, st)
-    ok(last(page) == "방금 A3 LEAD 음량 0.0 → -2.0 dB", "W49 g) two rapid taps: one result from the value before them (%r)" % last(page))
+    ok(last(page) == "방금 A3 LEAD 음량 0.0 → −2.0 dB", "W49 g) two rapid taps: one result from the value before them (%r)" % last(page))
     st["objs"]["Graphic_EQ"]["props"]["Gain"] = 23.5 / 24
     tap(page, "[data-a='reload']")
     rem_quiet(page, st)
@@ -30837,7 +30837,8 @@ def w53_shell(browser, kw):
     unbroken; a song Rig, a free slot inside, a new Rig, two-state Scenes c) a cell: its requests are the ones of v0.33.0, it is dim
     until read back d) the plates keep their colour while the unit is read again or a Scene is called; 배정과 다름 only once every block
     was read for this Scene e) opening a tab asks for what v0.33.0 asked f) the kinds: the table is the catalog, the lookup g) 연주:
-    the path and the pads say what the Scenes store h) 연결 끊김, a long run, a sheet over the screen i) no banned word."""
+    the path and the pads say what the Scenes store h) 연결 끊김, a long run, a sheet over the screen i) no banned word
+    j) the value cells: no meaning cut, none starts with the block's own name, a minus under 0."""
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     BAN = re.compile("꼭|바로|따로|보통|—")
     KD = json.loads(re.search(r"^  var KD = (\{.*\});$", open(REMOTE_FILE, encoding="utf-8").read(), re.M).group(1))
@@ -31065,6 +31066,35 @@ def w53_shell(browser, kw):
     r = js(page, ROWS)
     ok([(x["name"], x["kind"]) for x in r] == odd, "W53 shell f) names the table does not have: by their words, else 그 밖 (%r)" % [(x["name"], x["kind"]) for x in r])
     ctx.close()
+
+    # ================================================================ j) the value cells: every meaning whole, the minus
+    src = open(REMOTE_FILE, encoding="utf-8").read()
+    GL = {k: v for k, v in json.loads(re.search(r"^  var GL = (\{.*\});$", src, re.M).group(1)).items() if k not in ("On", "Type")}
+    lead = re.compile("^(?:%s) (?:블록 )?" % "|".join(re.escape(n) for n in sorted((n for v in KD["b"].values() for p in v.split(";") for n in p.split(":")[-1].split("|")), key=len, reverse=True)))
+    ok(len([1 for v in GL.values() if lead.match(v)]) >= 8, "W53 shell j) GUARD some meanings start with the name of a block")
+    CELL = """return all('#frr-pn .kc').map(e => { const g = e.querySelector('.gl'), b = e.querySelector('.rl b'), o = e.querySelector('output'), c = e.getBoundingClientRect(); if (!g) return null; const w = document.createTreeWalker(g, NodeFilter.SHOW_TEXT); let t = '', n; while ((n = w.nextNode())) if (!n.parentElement.closest('.vh')) t += n.nodeValue;
+      return [e.dataset.k, t, g.textContent, g.scrollWidth <= g.clientWidth && g.scrollHeight <= g.clientHeight + 1 && g.getBoundingClientRect().right <= c.right + 0.5 && b.scrollWidth <= b.clientWidth, o.textContent]; }).filter(x => x);"""
+    for w in (390, 320):
+        st = dev_you()
+        st["objs"]["Gray_Comp"] = {"meta": {"type": "object", "properties": dict([("On", DEV_BOOL)] + [(k, dev_num(-12, 12, 0.1, 0, "dB")) for k in GL])}, "props": dict([("On", True)] + [(k, 0.4583) for k in GL])}
+        ctx, page, errs = opened(st, (w, 844), tab="edit")
+        rslot(page, 1)
+        page.wait_for_selector("#frr-pn .kc", timeout=5000)
+        r = js(page, CELL)
+        ok(len(r) == len(GL) and not [x for x in r if not x[3]], "W53 shell j) %d: every meaning whole beside or under its key (%d, cut %r)" % (w, len(r), [x[:2] for x in r if not x[3]][:5]))
+        ok(all(x[2] == GL[x[0]] and x[1] == lead.sub("", GL[x[0]]) for x in r) and dict((x[0], x[1]) for x in r).get("MidGain") == "중역 밴드",
+           "W53 shell j) %d: without the name of the block, which a screen reader still gets (%r)" % (w, [x[:3] for x in r if x[1] != x[2]][:3]))
+        ok({x[4] for x in r} == {"−1.0 dB"}, "W53 shell j) %d: a value under 0 has a minus, not a hyphen (%r)" % (w, sorted({x[4] for x in r})))
+        if w == 390:
+            asked = []
+            page.on("dialog", lambda d: (asked.append(d.default_value), d.accept("-3")))
+            page.locator("#frr-pn [data-k='MidGain'] [data-a='num']").click()
+            rem_until(page, lambda: "−3.0 dB" in page.locator("#frr-last").inner_text())
+            pt = [json.loads(b) for m, p, b in st["log"] if m == "PUT"]
+            ok(asked == ["-1.0"] and pt == [{"MidGain": 0.375}] and page.locator("#frr-pn [data-k='MidGain'] output").inner_text() == "−3.0 dB",
+               "W53 shell j) a number is offered and typed with a plain minus, sent as before, shown with the other (%r, %r, %r)" % (asked, pt, page.locator("#frr-last").inner_text()))
+        ok(not errs, "W53 shell j) %d no page errors: %s" % (w, errs[:3]))
+        ctx.close()
 
     # ================================================================ h) no answer; a long run
     st, lost = dev_you(), {"on": False}
