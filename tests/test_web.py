@@ -31089,7 +31089,8 @@ def w53_shell(browser, kw):
             asked = []
             page.on("dialog", lambda d: (asked.append(d.default_value), d.accept("-3")))
             page.locator("#frr-pn [data-k='MidGain'] [data-a='num']").click()
-            rem_until(page, lambda: "−3.0 dB" in page.locator("#frr-last").inner_text())
+            rem_until(page, lambda: re.match("방금 .*−3.0 dB", page.locator("#frr-last").inner_text()))
+            rem_quiet(page, st)
             pt = [json.loads(b) for m, p, b in st["log"] if m == "PUT"]
             ok(asked == ["-1.0"] and pt == [{"MidGain": 0.375}] and page.locator("#frr-pn [data-k='MidGain'] output").inner_text() == "−3.0 dB",
                "W53 shell j) a number is offered and typed with a plain minus, sent as before, shown with the other (%r, %r, %r)" % (asked, pt, page.locator("#frr-last").inner_text()))
