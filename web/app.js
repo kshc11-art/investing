@@ -91,8 +91,9 @@
   var KD = D.kinds, KDI = null, KDN = { etc: '그 밖' };
   var SIGN = (function () {
     var S = {}, P = KD.s;
-    function svg(d, o) { return '<svg class="gl" viewBox="0 0 24 24" aria-hidden="true">' + (/^</.test(d) ? d : '<path d="' + d + '"/>') + (o || '') + '</svg>'; }
+    function svg(d, o) { return /^<svg/.test(d) ? d : '<svg class="gl" viewBox="0 0 24 24" aria-hidden="true">' + (/^</.test(d) ? d : '<path d="' + d + '"/>') + (o || '') + '</svg>'; }
     // id: [group, name, the word beside it the first time, what it says (sheet), drawing]
+    function TWO(a, b) { return '<svg class="gl wide" viewBox="0 0 44 24" aria-hidden="true"><path d="M14 12h16"/><circle class="f" cx="11" cy="12" r="8.5"/><circle class="f" cx="33" cy="12" r="8.5"/><text x="11" y="16">' + esc(a) + '</text><text x="33" y="16">' + esc(b) + '</text></svg>'; }
     var DOT = '<circle class="f" cx="12" cy="12" r="6.5"/>', RING = '<circle cx="12" cy="12" r="6"/>';
     S.def = {
       on: ['상태', '켬', '', '', DOT],
@@ -102,7 +103,7 @@
       lvl: ['화면', '음량', '', '', '<path d="M6 18v-4M12 18v-8M18 18V6"/>'],
       tap: ['발', '풋스위치 누름', '', '숫자 = 스위치 번호', '<circle class="f" cx="12" cy="12" r="8"/><text x="12" y="16">1</text>'],
       hold: ['발', '길게 누름', '', '고리 = 누르고 있는 시간', '<circle class="f" cx="12" cy="12" r="6.5"/><path d="M12 2.5a9.5 9.5 0 1 1-6.7 2.8"/><text x="12" y="15.6">3</text>'],
-      two: ['발', '두 개 같이 누름', '', '', '<path d="M8 12h8"/><circle class="f" cx="6.5" cy="12" r="5"/><circle class="f" cx="17.5" cy="12" r="5"/>'],
+      two: ['발', '두 개 같이 누름', '', '', TWO(1, 2)],
       pedal: ['발', '페달', '', '', '<path d="M3.5 16.5 18 9.5l2.5 3.5L6 20zM3 20.5h18M8 15l1 1.6M11.2 13.5l1 1.6M14.4 12l1 1.6"/>'],
       heel: ['발', '페달 뒤꿈치 쪽 (0%)', '', '', '<path d="M3 19.5h18"/><path class="f" d="M4 15.8 19.4 7.2l1.4 2.4L5.4 18.2z"/><path d="M5 8v4.4M2.9 10.6 5 12.7l2.1-2.1"/>'],
       toe: ['발', '페달 앞꿈치 쪽 (100%)', '', '', '<path d="M3 19.5h18"/><path class="f" d="M4.6 7.2 20 15.8l-1.4 2.4L3.2 9.6z"/><path d="M19 7v4.4M16.9 9.6 19 11.7l2.1-2.1"/>'],
@@ -181,7 +182,7 @@
     // ---- hands and feet
     S.fs = function (g, n, o) {
       var a = String(n || '').split('+'), s = (o && o.s) || (g === 'hold' ? 1 : 0), nm, d;
-      if (g === 'two') { nm = '풋스위치 ' + a[0] + '와 ' + (a[1] || '') + ' 같이 누름'; d = '<path d="M8 12h8"/><circle class="f" cx="5.5" cy="12" r="5.5"/><circle class="f" cx="18.5" cy="12" r="5.5"/><text x="5.5" y="15.3">' + esc(a[0]) + '</text><text x="18.5" y="15.3">' + esc(a[1] || '') + '</text>'; }
+      if (g === 'two') { nm = '풋스위치 ' + a[0] + '와 ' + (a[1] || '') + ' 같이 누름'; d = TWO(a[0], a[1] || ''); }
       else if (g === 'hold') { nm = '풋스위치 ' + n + ' 길게 누름 ' + s + '초 이상'; d = '<circle class="f" cx="12" cy="12" r="6.8"/><path d="M12 2a10 10 0 1 1-7.1 2.9"/><text x="12" y="15.8">' + esc(n) + '</text>'; }
       else { nm = '풋스위치 ' + n + ' 누름'; d = '<circle class="f" cx="12" cy="12" r="8.5"/><text x="12" y="16">' + esc(n) + '</text>'; }
       return S.get(g, { n: nm, d: d, cls: 'fsg', v: g === 'hold' ? s + '초' : '', bare: true, mute: o && o.mute });

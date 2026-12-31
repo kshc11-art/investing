@@ -138,7 +138,7 @@ details.trow>summary{gap:12px;padding:8px 0;align-items:flex-start;line-height:1
 .gl .f{fill:currentColor}.gl .n{stroke:var(--ground)}.gl text{fill:var(--ground);stroke:none;font:700 11px var(--font);text-anchor:middle}
 .sgn{display:inline-flex;align-items:center;gap:5px;color:var(--mut);vertical-align:middle}
 .sgn>.w{display:none}.sgn.say>.w{display:inline;white-space:nowrap;font-size:var(--t2);font-weight:400;letter-spacing:0;line-height:1.3}.sgn>.v{font-size:var(--t2);font-weight:600;font-variant-numeric:tabular-nums}
-.sgn.fsg{color:var(--ink)}.sgn.fsg .gl{width:26px;height:26px}
+.sgn.fsg{color:var(--ink)}.sgn.fsg .gl{width:26px;height:26px}.gl.wide{width:36px}.sgn.fsg .gl.wide{width:48px}
 .si-real,.si-ok,.si-pass{color:var(--ink)}.btn .sgn{color:inherit}.si-pass .gl{color:var(--ok)}.si-fail .gl{color:var(--risk)}.si-warn .gl{color:var(--warn)}
 .sgn.flip .gl{transform:scaleX(-1)}.sgn.to-up .gl{transform:rotate(-90deg)}.sgn.to-down .gl{transform:rotate(90deg)}.sgn.to-left .gl{transform:scaleX(-1)}
 .badge{vertical-align:middle;letter-spacing:0}
@@ -157,12 +157,12 @@ details.trow>summary{gap:12px;padding:8px 0;align-items:flex-start;line-height:1
 .stm{display:inline-flex;align-items:center;gap:5px;font-size:var(--t2);color:var(--mut)}.stm i{flex:none;width:11px;height:11px;border-radius:50%;background:currentColor}
 .stm.on{color:var(--ink)}.stm.off i{background:none;box-shadow:inset 0 0 0 2px currentColor}.stm.same i{height:2px;border-radius:1px}
 /* the unit drawn small (places to press) or big with its screen */
-.dvc{display:block;width:100%;height:auto}.sgn.dv .dvc{width:84px}
-.dvc .bd{fill:var(--panel2);stroke:var(--line2)}.dvc .sc{fill:var(--ground)}.dvc .pt{fill:var(--panel3);stroke:var(--line2);stroke-width:1}.dvc .cp{fill:var(--mut2)}.dvc .ld{fill:var(--line2)}.dvc .pd{fill:var(--line2)}
+.dvc{display:block;width:100%;height:auto}.sgn.dv .dvc{width:96px}
+.dvc .bd{fill:var(--panel2);stroke:var(--line2)}.dvc .sc{fill:var(--ground)}.dvc .pt{fill:var(--panel3);stroke:var(--line2);stroke-width:1}.dvc .cp{fill:var(--line2)}.dvc .ld{fill:var(--line2)}.dvc .pd{fill:var(--line2)}
 .dvc .kp,.dvc .mn{fill:none;stroke:var(--mut2);stroke-width:1.75;stroke-linecap:round}.dvc .pt.lit,.dvc .cp.lit,.dvc .ld.lit,.dvc .tp{fill:var(--ink);stroke:none}.dvc .rg{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round}
 .dvc .no{fill:var(--ground);font:700 14px var(--font);text-anchor:middle}
 .dvc.big .ki{fill:var(--k)}.dvc.big .gi{fill:none;stroke:var(--ground);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.dvc.big .ln{stroke:var(--line2)}.dvc.big .nm{fill:var(--panel3)}.dvc.big .sb{fill:var(--panel3)}
-.dvc.big .kn{fill:var(--brass)}.dvc.big .kp{stroke:var(--ground)}.dvc.big .cp{fill:#c9c9cf}.dvc.big .pt{stroke:#4a4a53}.dvc.big .l0{fill:#f08a3c}.dvc.big .l1{fill:#8d8038}.dvc.big .l2{fill:#3c7f45}
+.dvc.big .kn{fill:var(--brass)}.dvc.big .kp{stroke:var(--ground)}.dvc.big .cp:not(.lit){fill:#c9c9cf}.dvc.big .pt{stroke:#4a4a53}.dvc.big .l0{fill:#f08a3c}.dvc.big .l1{fill:#8d8038}.dvc.big .l2{fill:#3c7f45}
 /* a menu path: the unit's icons and names */
 .pth{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;vertical-align:middle}.pth .ps{display:inline-flex;align-items:center;gap:6px;font-weight:600}.pth .ps svg{flex:none;width:18px;height:18px;color:var(--mut)}
 .pth .pa{flex:none;width:6px;height:6px;border-right:1.5px solid var(--mut2);border-top:1.5px solid var(--mut2);transform:rotate(45deg)}
