@@ -40469,6 +40469,13 @@ def w59_neck(browser, kw):
         x = p.evaluate("() => { const e = document.querySelector('.fb-roots [aria-pressed=true]').getBoundingClientRect(), g = document.querySelector('.fb-roots').getBoundingClientRect(); return [e.left - g.left, g.right - e.right]; }")
         ok(min(x) >= 0, "W59 the chosen root is in sight (%s, %r)" % (r, x))
 
+    p.click("[data-fb=mode][data-a=scale]")
+    p.select_option("#fbkind", "maj")
+    a = p.evaluate("() => { const g = document.querySelector('.fb-dia-chips'); g.scrollLeft = 120; return g.scrollLeft; }")
+    p.evaluate("() => { const g = document.querySelector('.fb-dia-chips').getBoundingClientRect(); [...document.querySelectorAll('[data-fb=over]')].filter(b => { const r = b.getBoundingClientRect(); return r.left > g.left + 30 && r.right < g.right - 30; })[0].click(); }")
+    ok(a > 100 and p.evaluate("() => new Promise(r => requestAnimationFrame(() => r(document.querySelector('.fb-dia-chips').scrollLeft)))") == a, "W59 a row of chords stays where a finger left it")
+    p.click("[data-fb=over][aria-pressed=true]")
+
     # ---- 4. the scale in five places
     KEEP = "([m, a]) => { localStorage.setItem('flexrig.fb', JSON.stringify(Object.assign({ mode: 'scale', root: 9, sc: 'mpent', pos: 1 }, a))); }"
     p.click("[data-fb=mode][data-a=scale]")
@@ -40538,7 +40545,13 @@ def w59_neck(browser, kw):
     p.click("[data-fb=go][data-a^='scale:9:dor']")
     ok(p.inner_text(".fb-head b") == "A 도리안" and p.inner_text(".fb-ovl b") == "Am7" and p.locator("#fbneck .k").count() > 6, "W59 and from a chord to a scale for it, with the chord over it (%r)" % p.inner_text(".fb-head b"))
 
-    # ---- 6. from 키와 진행, from 음 찾기, and what was stored before
+    # ---- 6. by address and 찾기, from 키와 진행, and what was stored before
+    for q in ("운지", "바레 코드", "보이싱", "코드 모양"):
+        ok(p.evaluate("q => FLEXAPP.search(q)[0].go", q) == "#learn--fb--chord", "W59 찾기 %r opens the shapes" % q)
+    go(p, "#learn--fb--chord")
+    ok(p.locator("#fbshape").count() == 1 and p.locator("[data-fb=mode][data-a=chord][aria-pressed=true]").count() == 1, "W59 the shapes have an address")
+    p.click("[data-fb=mode][data-a=scale]")
+    ok(p.evaluate("() => location.hash") == "#learn--fb", "W59 and the scale has its own again")
     go(p, "#learn--key")
     n = p.inner_text(".kyw")
     p.click("#view [data-fb=go]")
