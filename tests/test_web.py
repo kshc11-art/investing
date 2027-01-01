@@ -37180,6 +37180,248 @@ def w56_block2(browser, kw):
     ok(seen and not bad, "W56 block no banned word")
 
 
+W57_WORDS = {"TH01": "음이름|계이름|도레미|지판 외우기|온음|샵", "TH02": "음정|도수|인터벌|3도|완전 5도|트라이톤", "TH03": "스케일|메이저 스케일|메이저|음계|장음계", "TH04": "코드 만들기|삼화음|트라이어드|메이저 코드|코드 구성음",
+             "TH05": "7th|세븐스|도미넌트 7|메이저7|마이너 세븐|maj7|디미니시", "TH06": "키|로마 숫자|로마숫자|다이어토닉|토닉|조성|장조|키 찾기", "TH07": "코드 진행|머니 코드|투 파이브|2-5-1|1-5-6-4|I V vi IV|I–V–vi–IV",
+             "TH08": "단조|마이너|마이너 스케일|하모닉 마이너|하모닉마이너|나란한조|minor", "TH09": "빌린 코드|차용화음|모달 인터체인지|마이너 4도", "TH10": "펜타토닉|펜타|블루스 스케일|블루노트|12마디 블루스",
+             "TH11": "코드톤|타깃 노트|애드립|즉흥 연주|가이드톤", "TH12": "조옮김|카포|capo|드랍디|드롭 d|트랜스포즈|전조|카포 대신"}
+# the lessons not written yet stand in by their names, so that the words of all twelve are read
+W57_STUB = """(() => { const T = ['음이름과 지판', '음정', '메이저 스케일', '코드 만들기', '7th 코드', '키와 로마 숫자', '자주 쓰는 진행', '단조', '빌린 코드', '펜타토닉과 블루스', '코드톤으로 솔로', '튜닝과 조옮김'];
+  let F; Object.defineProperty(window, 'FLEX', { configurable: true, get: () => F, set: v => { v.theory = v.theory || {}; const L = v.theory.lessons = v.theory.lessons || [];
+    T.forEach((t, i) => { const id = 'TH' + String(i + 1).padStart(2, '0'); if (!L.some(l => l.id === id)) L.push({ id: id, t: t, s: '' }); }); F = v; } }); })()"""
+W57_KEY = {"LEMON": [("브리지", "A♭", False), ("", "B", False)], "YOU": [("", "E♭", False)], "ANNIE": [("후렴 반복", "G♭", False), ("아웃트로", "G♭", False), ("", "F", False)],
+           "HYSTERIA": [("", "A", True)], "ASSASSIN": [("", "D", True)], "MOTP": [("", "C", True)]}
+W57_KIND = {"": ((0, 4, 7), 0, ""), "m": ((0, 3, 7), 1, ""), "7": ((0, 4, 7, 10), 0, "7"), "maj7": ((0, 4, 7, 11), 0, "maj7"), "m7": ((0, 3, 7, 10), 1, "7"), "ø": ((0, 3, 6, 10), 1, "ø7"),
+            "dim7": ((0, 3, 6, 9), 1, "°7"), "dim": ((0, 3, 6), 1, "°"), "6": ((0, 4, 7, 9), 0, "6")}
+
+
+def w57_pc(n):
+    return ({"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}[n[0]] + n.count("#") + n.count("♯") - n.count("♭")) % 12
+
+
+def w57_read(line, tonic):
+    """a chord line read by hand's rule, apart from the page's reader: [written, degree, tones, roman number]"""
+    out = []
+    for w in re.sub(r"\((?![A-G][^)가-힣]*\))[^)]*\)|×\d+", " ", line).replace("(", " ").replace(")", " ").split():
+        m = re.match(r"([A-G][#♭]?)(maj7|m7|m|7|ø|dim7|dim|6|)(?:/([A-G][#♭]?))?$", w)
+        if not m:
+            assert w in ("|", "/", "·", "→", "…"), (w, line)
+            continue
+        tones, low, end = W57_KIND[m.group(2)]
+        d = (w57_pc(m.group(1)) - w57_pc(tonic)) % 12
+        n = "I ♭II II ♭III III IV ♭V V ♭VI VI ♭VII VII".split()[d]
+        if d == 6 and 6 in tones:
+            n = "♯IV"
+        bass = ""
+        if m.group(3):
+            i = "CDEFGAB".index(m.group(3)[0]) - "CDEFGAB".index(tonic[0])
+            a = (w57_pc(m.group(3)) - w57_pc(tonic) - (0, 2, 4, 5, 7, 9, 11)[i % 7] + 6) % 12 - 6
+            bass = "/" + {-1: "♭", 0: "", 1: "♯"}[a] + str(i % 7 + 1)
+        out.append([w, d, tones, (n.lower() if low else n) + end + bass])
+    return out
+
+
+def w57_songs(browser, kw):
+    """v0.35.0 the songs as examples: key and chords of every 구간 read into degrees and roman numbers (app.js HAR), against a reader of
+    its own here and against the roman numbers written by hand; the bars only where the line tells them; every place the lessons ask for
+    is there and is what it says; what cannot be read gives nothing. The roman numbers stand in 구간 and follow what the phone changes;
+    a 구간 has an address (#rig--YOU--cue--3)."""
+    errs = []
+    songs = json.load(open(os.path.join(ROOT, "data", "songs.json"), encoding="utf-8"))["songs"]
+    own = {s["rig"]: s["perform"]["sections"] for s in songs if (s.get("perform") or {}).get("sections")}
+
+    def phone(vp=(390, 844), rec=None):
+        c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}))
+        if rec:
+            c.add_init_script("if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(rec)))
+        p = c.new_page()
+        p.on("pageerror", lambda e: errs.append(str(e)))
+        p.goto(URL)
+        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+        return c, p
+
+    c, p = phone()
+    # ---- 1. every 구간 of every song
+    got = {s["id"]: s for s in p.evaluate("() => FLEXAPP.harSongs()")}
+    ok(set(own) == set(W57_KEY) and set(own) <= set(got), "W57 songs: a key by hand for every song with 구간 (%s)" % sorted(own))
+    ALL, bad, n = {}, [], 0
+    for rig, secs in own.items():
+        for i, x in enumerate(secs):
+            tonic, low = [(k[1], k[2]) for k in W57_KEY[rig] if x["name"].startswith(k[0])][0]
+            want, g = w57_read(x.get("chords", ""), tonic), got[rig]["secs"][i]
+            ALL[rig, i] = (want, tonic, low)
+            n += len(want)
+            if (g["key"]["name"], g["key"]["min"]) != (tonic, low):
+                bad.append([rig, x["name"], g["key"]["name"]])
+            if [[y["sym"], y["deg"], sorted(y["tones"]), y["rn"]] for y in g["ch"]] != [[a, d, sorted(t), r] for a, d, t, r in want]:
+                bad.append([rig, x["name"], [y["rn"] for y in g["ch"]], [y[3] for y in want]])
+            if g["line"] and re.findall(r"[|/·→…×]", re.sub(r"[IVivø°\d]/[♭♯]?\d", "", g["line"])) != re.findall(r"[|/·→…×]", re.sub(r"(?<=\S)/(?=\S)", "", x["chords"])):
+                bad.append([rig, x["name"], g["line"]])
+    ok(n > 250 and not bad, "W57 songs: key, degree, tones and roman number of %d chords (%r)" % (n, bad[:4]))
+    # the same song in another shape: the same numbers
+    a, b = ([s["line"] for s in got[k]["secs"]] for k in ("LEMON", "LEMON-DT"))
+    ok(a == b and [s["key"]["name"] for s in got["LEMON-DT"]["secs"]].count("A") == 2 and got["LEMON-DT"]["secs"][0]["key"]["name"] == "C", "W57 songs: LEMON-DT, a half step up in the hand, has LEMON's numbers in C and A")
+    # the numbers written by hand, as far as they are written
+    bad, n = [], 0
+    for rig, secs in own.items():
+        for i, x in enumerate(secs):
+            if x.get("roman"):
+                h = [t.split() for t in re.split(r"[|/]", x["roman"])]
+                m = [t.split() for t in re.split(r"\||(?<=\s)/(?=\s)", re.sub(r"\([^)]*\)|×\d+", "", got[rig]["secs"][i]["line"]))]
+                while not m[-1]:
+                    m.pop()
+                for j, t in enumerate(h):
+                    if "…" in t:
+                        h, m = h[j + 1:], m[len(m) - len(h) + j + 1:]
+                        bad += [[rig, x["name"], u, v] for u, v in zip(h, m) if u != v]
+                        n += len(h)
+                        break
+                    n += 1
+                    if m[j] != t:
+                        bad.append([rig, x["name"], t, m[j]])
+    ok(n > 50 and not bad, "W57 songs: %d bars of roman numbers written by hand are the ones read (%r)" % (n, bad[:5]))
+    # the word of the source that leaves chords open stands with them; what is sure has none
+    soft = {r: sorted({s["soft"] for s in got[r]["secs"] if s["ch"]}) for r in own}
+    ok(soft == {"LEMON": [""], "YOU": ["잠정"], "ANNIE": ["추정"], "HYSTERIA": [""], "ASSASSIN": ["청취 확인"], "MOTP": ["추론"]}, "W57 songs: which chords are open (%r)" % soft)
+    # ---- 2. the bars, only where the line tells them
+    BARS = {("YOU", 2): [17, 17, 18, 18, 19, 19, 20, 20, 21, 21, 22, 22, 23, 24, 25, 26, 27], ("YOU", 6): [55, 57, 59, 61], ("YOU", 8): [71, 73, 75, 77, 78, 78, 78], ("YOU", 9): [79, 81, 83, 85, 95, 95, 96],
+            ("LEMON", 0): [None] * 8, ("LEMON", 1): [6, 6, 7, 7, 8, 8, 9, 9], ("LEMON", 9): [60, 60, 61, 61, 62, 62, 63, 63], ("LEMON", 10): [68, 68, 69, 69, 70, 70, 71, 71, None], ("LEMON", 12): [90],
+            ("ANNIE", 0): [None] * 4, ("ANNIE", 1): [4, 5, 6, 7], ("ANNIE", 2): [13, 14, 15, 16, 17, 18, 19], ("HYSTERIA", 0): [None] * 4, ("MOTP", 0): [None] * 4}
+    bad = [[k, [y["bar"] for y in got[k[0]]["secs"][k[1]]["ch"]]] for k, v in BARS.items() if [y["bar"] for y in got[k[0]]["secs"][k[1]]["ch"]] != v]
+    ok(not bad, "W57 songs: bar numbers, none where the line does not fit the 구간 (%r)" % bad)
+    # ---- 3. the places for the lessons: what is found is so, and what is there is found
+    def find(**q):
+        return p.evaluate("q => FLEXAPP.harFind(q)", q)
+
+    def spots(H):
+        return {(h["rig"], i, " ".join(y["sym"] for y in h["ch"])) for h in H for i in [h["i"]] + h["in"]}
+    major, minor = {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}
+    lent, sec, dom, kinds = set(), set(), set(), {}
+    for (rig, i), (L, tonic, low) in ALL.items():
+        for j, (w, d, t, r) in enumerate(L):
+            s = {(d + x) % 12 for x in t}
+            if (not low and s <= minor and not s <= major) or (low and s <= major and not s <= minor and not s <= minor - {10} | {11}):
+                lent.add((rig, i, w))
+            kinds.setdefault(tuple(t), set()).add((rig, i, w))
+            if low and d == 7 and 4 in t:
+                dom.add((rig, i, w))
+            if j + 1 < len(L) and 4 in t and (d - L[j + 1][1]) % 12 == 7 and L[j + 1][1] and 6 not in L[j + 1][2] and not s <= (minor if low else major):
+                sec.add((rig, i, w + " " + L[j + 1][0]))
+    H = find(borrow=True)
+    ok(lent and spots(H) == lent, "W57 songs: borrowed chords, all and only (%d, %r)" % (len(lent), sorted(spots(H) ^ lent)[:4]))
+    ok([[h["rig"], h["ch"][0]["rn"]] for h in H if h["rig"] in ("LEMON", "YOU")][:3] == [["LEMON", "♭VII"], ["YOU", "v"], ["YOU", "iv"]], "W57 songs: the first of them, in the setlist's order")
+    ok(sec and spots(find(second=True)) == sec == {k for k in sec if k[2] == "D# G#m"}, "W57 songs: the V of another chord, all and only (%r)" % sorted(sec)[:3])
+    H = find(minorV=True)
+    ok({(r, i, s.split()[0]) for r, i, s in spots(H)} == dom and {k[0] for k in dom} == {"HYSTERIA"}, "W57 songs: the V of a minor key (%r)" % sorted(dom)[:3])
+    for t, tones in (("7", (0, 4, 7, 10)), ("maj7", (0, 4, 7, 11)), ("m7", (0, 3, 7, 10)), ("m7b5", (0, 3, 6, 10)), ("dim7", (0, 3, 6, 9))):
+        ok(spots(find(type=t)) == kinds[tones], "W57 songs: kind %s (%d places)" % (t, len(kinds[tones])))
+
+    def runs(pat):
+        o = set()
+        for (rig, i), (L, tonic, low) in ALL.items():
+            M = [x for k, x in enumerate(L) if not k or w57_pc(L[k - 1][0]) != w57_pc(x[0]) or L[k - 1][2][:3] != x[2][:3]]
+            for j in range(len(M) - len(pat) + 1):
+                if all(M[j + k][1] == d and (3 if m else 4) in M[j + k][2] for k, (d, m) in enumerate(pat)):
+                    o.add((rig, i))
+        return o
+    for q, pat in (("vi V IV I", [(9, 1), (7, 0), (5, 0), (0, 0)]), ("I V vi IV", [(0, 0), (7, 0), (9, 1), (5, 0)]), ("IV V I", [(5, 0), (7, 0), (0, 0)]), ("ii V", [(2, 1), (7, 0)]),
+                   ("IV iv", [(5, 0), (5, 1)]), ("i V iv i", [(0, 1), (7, 0), (5, 1), (0, 1)]), ("i ♭III ♭VI iv", [(0, 1), (3, 0), (8, 0), (5, 1)]), ("i ♭VII iv i", [(0, 1), (10, 0), (5, 1), (0, 1)])):
+        H = find(prog=q)
+        ok(runs(pat) and {s[:2] for s in spots(H)} >= runs(pat), "W57 songs: %s in every 구간 that has it (%r)" % (q, sorted(runs(pat) - {s[:2] for s in spots(H)})[:3]))
+        ok(all([re.sub(r"(maj7|7|6|/[♭♯]?\d)$", "", re.sub(r"/[♭♯]?\d$", "", y["rn"])) for y in h["ch"]] == q.split() for h in H), "W57 songs: %s, each place is that (%d)" % (q, len(H)))
+    H = find(prog="I V vi IV", turn=True)
+    ok([h["turn"] for h in H] == [3] and H[0]["bars"] == [23, 24] and H[0]["name"] == "후렴 1" and H[0]["more"] == 2, "W57 songs: a round begun elsewhere (IV I V vi) says where it begins and its bars (%r)" % [[h["rig"], h.get("turn"), h["bars"]] for h in H])
+    ok(find(prog="ii V I") == [] and find(type="aug") == [], "W57 songs: what no song has is an empty list")
+    H = find(guide=True)
+    bad = []
+    for h in H:
+        a, b, g = h["ch"][0], h["ch"][1], h["lead"]
+        A, B = {(a["pc"] + t) % 12 for t in a["tones"]}, {(b["pc"] + t) % 12 for t in b["tones"]}
+        f, t = w57_pc(g["from"]["name"]), w57_pc(g["to"]["name"])
+        if f not in A or t not in B or (t - f) % 12 != g["by"] % 12 or (t - b["pc"]) % 12 != (4 if g["to"]["l"] == "3" else 3) or t in A:
+            bad.append([h["rig"], a["sym"], b["sym"], g])
+    L = [h["lead"] for h in H if [y["sym"] for y in h["ch"]] == ["A♭", "A♭m"]]
+    ok(len(H) > 30 and not bad and L and (L[0]["from"]["name"], L[0]["to"]["name"]) == ("C", "C♭"), "W57 songs: a tone half a step beside the next chord's third, A♭ to A♭m: C to C♭ (%d, %r)" % (len(H), bad[:2]))
+    ok({t: [h["rig"] for h in find(tun=t)] for t in ("half", "dropd", "c6", "virt")} == {"half": ["LEMON"], "dropd": ["ASSASSIN"], "c6": ["MOTP"], "virt": ["LEMON-DT"]}, "W57 songs: who is tuned how")
+    ok([h["rig"] for h in find(key="maj")] == ["LEMON", "YOU", "ANNIE"] and [h["rig"] for h in find(key="min")] == ["HYSTERIA", "ASSASSIN", "MOTP"], "W57 songs: one place a song for major and minor keys")
+    # ---- 4. texts of all kinds: read or left, never an error, never a guess
+    K = p.evaluate("""l => l.map(t => { const k = FLEXAPP.har.keys(t); return [k.main && k.main.name + (k.main.min ? 'm' : ''), k.more.map(x => x.at + '=' + x.k.name + (x.k.min ? 'm' : '') + (x.on ? '+' : '')), k.doubt]; })""",
+                   [None, "", "미확인", "Em", "E", "C# minor", "Bb장조", "B장조 (브리지 A♭장조)", "F장조 (후렴 반복부터 G♭)", "D단조 (Spotify 분석은 G단조: 청취 확인)", "A단조 (솔로 C장조, 아웃트로 E단조)"])
+    ok(K == [[None, [], False], [None, [], False], [None, [], True], ["Em", [], False], ["E", [], False], ["C♯m", [], False], ["B♭", [], False], ["B", ["브리지=A♭"], False], ["F", ["후렴 반복=G♭+"], False],
+             ["Dm", [], True], ["Am", ["솔로=C", "아웃트로=Em"], False]], "W57 songs: key texts (%r)" % K)
+    rd = lambda key, line, sub="": p.evaluate("a => { const s = FLEXAPP.har.song({ key: a[0], secs: [{ name: 'x', chords: a[1], sub: a[2] }] })[0]; return [s.line, s.ch.map(c => c.bar), s.seq.map(x => x && x.c.sym)]; }", [key, line, sub])
+    ok(rd("C장조", "C | G/B | Am7 | Fmaj7 ×2", "1–8마디")[:2] == ["I | V/7 | vi7 | IVmaj7 ×2", [1, 2, 3, 4]], "W57 songs: a phone's own line")
+    r = rd("Am", "Am  Bb F#m7b5 E7sus4")[0]
+    ok(r == "i  ♭II viø7 V7sus4", "W57 songs: ascii flats, a half diminished, a 7sus4 (%r)" % r)
+    ok(rd("C장조", "C 리프 | G", "1–2마디")[:2] == ["I 리프 | V", [None, None]] and rd("C장조", "N.C. | C | H | G")[2].count(None) == 2, "W57 songs: a word between is left and breaks the row")
+    ok(rd("", "C G")[0] == "" and rd("C장조", "")[2] == [] and rd("C장조", "리프만")[2] == [None], "W57 songs: no key, no chords: nothing")
+    for t in ("×3", "(2마디씩)", "|||", "…", "C ×99999999", "((", "C/", "→ ·", "%", "C | % | G", "Cmaj7#11", "Ab/C", "A", "c g am"):
+        r = rd("C장조", t, "1–4마디")
+        ok(len(r[2]) <= 64, "W57 songs: %r is read or left (%r)" % (t, r[:2]))
+    # ---- 5. 구간: the numbers stand under every line of chords, whole
+    for rig in own:
+        go(p, "#rig--%s--cue" % rig)
+        said(p)
+        L = p.evaluate("() => [...document.querySelectorAll('.secs > li')].map(l => { const r = l.querySelector('.rom'); return r ? r.textContent.replace(/\\s+/g, ' ').trim() : ''; })")
+        W = [s["line"] for s in got[rig]["secs"]]
+        norm = lambda t: re.sub(r"\s+", " ", t).strip()
+        ok(len(L) == len(W) and all(bool(a) == bool(b) and a.startswith(norm(b)) for a, b in zip(L, W)), "W57 구간 %s: roman numbers where there are chords (%r)" % (rig, [x for x in zip(L, W) if not x[0].startswith(norm(x[1]))][:2]))
+    go(p, "#rig--MASTER-D--cue")
+    ok(p.locator(".secs .rom").count() == 0, "W57 구간: a Rig for everything has none")
+    # what the phone changes is read again, also over a number written by hand
+    go(p, "#rig--YOU--cue")
+    p.locator("[data-seced]").click()
+    p.locator("[data-secedit='0']").click()
+    p.locator("#se-chords").fill("E♭ | Cm | A♭ | B♭7")
+    p.locator("[data-secsave]").click()
+    p.wait_for_timeout(80)
+    said(p)
+    ok(p.locator(".secs > li").first.locator(".rom").text_content().startswith("I | vi | IV | V7"), "W57 구간: chords changed on the phone, the numbers follow (%r)" % p.locator(".secs > li").first.locator(".rom").text_content())
+    r = p.evaluate("() => FLEXAPP.harFind({ prog: 'I vi IV V' }).map(h => h.rig + h.i)")
+    ok(r == ["LEMON9", "YOU0"], "W57 songs: and the lessons find it (%r)" % r)
+    c.close()
+    # ---- 6. a 구간 has an address: in sight, its numbers open, marked; the place is kept on the way back
+    for vp in ((390, 844), (320, 568), (844, 390)):
+        c, p = phone(vp)
+        for h, k in (("#rig--YOU--cue--9", 9), ("#rig--LEMON--cue--13", 13), ("#rig--ANNIE--cue--3", 3)):
+            go(p, h)
+            w55_rest(p)
+            r = p.evaluate("k => { const l = document.querySelectorAll('.secs > li')[k - 1], m = l.querySelector('.rom'), b = l.querySelector('.nm').getBoundingClientRect(), t = m.getBoundingClientRect(); return [l.getAttribute('aria-current'), document.querySelectorAll('.secs > [aria-current]').length, b.top >= document.querySelector('.hdr').getBoundingClientRect().bottom - 1, b.bottom < innerHeight - 60, t.height > 0]; }", k)
+            ok(r == ["true", 1, True, True, True], "W57 구간 %s %r: in sight, marked, its numbers open (%r)" % (h, vp, r))
+            L = w55_look(p)
+            ok(not L, "W57 구간 %s %r: looks right (%r)" % (h, vp, L[:3]))
+            q = w55_safari(p, W55_LOOK)
+            ok(not q, "W57 구간 %s %r: in wide letters (%r)" % (h, vp, q[:3]))
+        go(p, "#rig--YOU--cue--99")
+        ok(p.locator(".secs > li").count() == 10 and p.locator(".secs > [aria-current]").count() == 0, "W57 구간: a number that is not there is the list")
+        c.close()
+    # ---- 7. 찾기: every lesson by the words people use; a word that is a thing of the unit first ('솔로' a Scene, '튜닝' the tuner) stays so
+    c = browser.new_context(**kw)
+    c.add_init_script(W57_STUB)
+    p = c.new_page()
+    p.on("pageerror", lambda e: errs.append(str(e)))
+    p.goto(URL)
+    p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+    for n, words in W57_WORDS.items():
+        for q in words.split("|"):
+            r = p.evaluate("q => { const r = FLEXAPP.search(q); return r.slice(0, 3).map(x => x.go); }", q)
+            ok(r[:1] == ["#learn--theory--" + n], "W57 찾기: %r leads to %s (%r)" % (q, n, r))
+    for q in ("이론", "기타 이론", "음악 이론", "화성학"):
+        r = p.evaluate("q => FLEXAPP.search(q).slice(0, 2).map(x => x.go)", q)
+        ok("#learn--theory" in r, "W57 찾기: %r leads to the course (%r)" % (q, r))
+    for q in ("솔로", "튜닝", "반음 내림", "옥타브", "음량", "파일", "목록", "저장", "drop tune", "음정이 안 맞아요", "튜닝이 자꾸 풀려요", "튜닝 안맞음"):
+        r = p.evaluate("q => FLEXAPP.search(q).slice(0, 2).map(x => x.go)", q)
+        ok(r and "theory" not in r[0], "W57 찾기: %r is the unit's first (%r)" % (q, r))
+    ok("#learn--tut--F03" in p.evaluate("() => FLEXAPP.search('음정이 안 맞아요').slice(0, 3).map(x => x.go)"), "W57 찾기: a guitar out of tune: the tuner")
+    # a word of a lesson's own is said as it is known; the row shows the lesson, not the list of its words
+    go(p, "#find")
+    p.locator("#q").fill("세븐스")
+    p.wait_for_timeout(400)
+    t = p.locator("#results li").first.inner_text()
+    ok("7th" in t and "사화음" not in t and "이론" in t, "W57 찾기: the row is the lesson's name and line (%r)" % t)
+    c.close()
+    ok(not errs, "W57 songs: no page error (%r)" % errs[:2])
+
+
 W56_WALK = """async ([starts, ids, see]) => {
   const sight = () => { const bar = document.querySelector('nav.tabs').getBoundingClientRect().top, top = Math.max(0, document.querySelector('.hdr').getBoundingClientRect().bottom), n = document.querySelector('#dvcoach .now'), e = document.querySelector('.spot'), r = n.getBoundingClientRect(), q = e && e.getBoundingClientRect(), c = document.querySelector('#dvcoach .coach').getBoundingClientRect().bottom;
     return r.top < top - 1 || r.bottom > bar ? 'the words at ' + Math.round(r.top) : !e ? 'no outline' : q.top < c - 3 || q.bottom > bar + 3 ? 'the place at ' + Math.round(q.top) + ' ~ ' + Math.round(q.bottom) + ' (' + Math.round(c) + ' ~ ' + Math.round(bar) + ')' : ''; };
@@ -38367,6 +38609,7 @@ def main():
             w55_dev(browser, kw)
             w55_ways(browser, kw)
             w56_find(browser, kw)
+            w57_songs(browser, kw)
             # v0.34.2
             w56_state(browser, kw)
             w8(browser, name, shots)
