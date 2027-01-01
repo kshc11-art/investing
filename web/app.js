@@ -878,7 +878,8 @@
   function homeName(r) { return r.kind === 'song' ? r.title : r.artist; }
   function exRig() { return RIG[((D.setlist || [])[0] || {}).rig] || D.rigs[0]; } // 예시 Rig
   // v0.30.0 (master plan P5): a song opened on this phone; without one homeRig() is the setlist's first, an example
-  function songSeen() { return !!(RIG[REC.ui.song] || (isSong(REC.ui.rig) && RIG[REC.ui.rig])); }
+  function songUsed() { return RIG[REC.ui.song] || (isSong(REC.ui.rig) && RIG[REC.ui.rig]) || null; }
+  function songSeen() { return !!songUsed(); }
   // v0.31.0: what belongs to one person's gear and songs, one closed row at the end of a first screen of a phone without records;
   // id: the screen's (a fold opened stays open when the person comes back from one of its rows, as the check list's do); line:
   // what is inside; open: a link that leads inside opened it
@@ -1235,40 +1236,40 @@
     '#learn--fb': SIGN.svg(DOOR.neck), '#learn--rhythm': SIGN.svg(DOOR.beat), '#learn--map': SIGN.svg('M9 4.5 3.5 7v13L9 17.5l6 2.5 5.5-2.5v-13L15 7zM9 4.5v13M15 7v13')
   };
   // ------------------------------------------------------------ 홈 (v0.35.0)
-  // [group ('' without a heading), name, picture, address, size (2 large, the first of them white)]. An address without '#' is one of
+  // [group ('' without a heading), name, picture, address, size (2: a button in the row on top, the first of them white)]. An address without '#' is one of
   // doorTo: it depends on the phone
   var DOORS = [
-    ['', '연주 시작', DOOR.play, 'play', 2],
+    ['', 'TAB 연습', DOOR.tab, '#tab--set', 2],
     ['', '리모컨', SIGN.def.real[4], 'remote', 2],
+    ['연습', '지판', DOOR.neck, '#learn--fb', 1],
+    ['연습', '리듬', DOOR.beat, '#learn--rhythm', 1],
+    ['연습', '연주 무대', DOOR.play, 'play', 1],
+    ['연습', '음량 맞추기', TIC.lvl, 'level', 1],
     ['배우기', '기타 이론', DOOR.theory, '#learn--theory', 1],
     ['배우기', '이펙터', DOOR.fx, '#learn--fx', 1],
-    ['배우기', '지판', DOOR.neck, '#learn--fb', 1],
-    ['배우기', '리듬', DOOR.beat, '#learn--rhythm', 1],
     ['배우기', '톤 만들기', KD.s.eq, '#learn--tone', 1],
-    ['배우기', 'Tone Lab', DOOR.lab, '#learn--fx--lab', 1],
     ['배우기', '이펙터 사전', LIC['#learn--effects'], '#learn--effects', 1],
-    ['배우기', '기기 사용법', DOOR.hand, '#learn--first', 1],
-    ['연습 · 톤', '탭 연습', DOOR.tab, '#tab--set', 1],
-    ['연습 · 톤', 'Rig', DOOR.rig, '#rig', 1],
-    ['연습 · 톤', '음량 맞추기', TIC.lvl, 'level', 1],
-    ['연습 · 톤', 'AI 톤', TIC.ai, '#ai', 1],
-    ['기기', '가상 기기', KD.s.dev, '#dev', 1],
-    ['기기', '연결', GICON.conn, '#dev--conn', 1],
-    ['기기', '문제 해결', DOOR.fix, '#diag--troubles', 1],
-    ['기기', '기기 확인', KD.s.sel, '#diag--checks', 1]
+    ['톤과 기기', 'Rig', DOOR.rig, '#rig', 1],
+    ['톤과 기기', 'AI 톤', TIC.ai, '#ai', 1],
+    ['톤과 기기', 'Tone Lab', DOOR.lab, '#learn--fx--lab', 1],
+    ['톤과 기기', '가상 기기', KD.s.dev, '#dev', 1],
+    ['톤과 기기', '기기 사용법', DOOR.hand, '#learn--first', 1],
+    ['톤과 기기', '연결', GICON.conn, '#dev--conn', 1],
+    ['톤과 기기', '문제 해결', DOOR.fix, '#diag--troubles', 1],
+    ['톤과 기기', '기기 확인', KD.s.sel, '#diag--checks', 1]
   ];
-  // {at the link, n its name for a screen reader, s the small word on a large door}; the song: the one opened last on this phone,
+  // {at the link, n its name for a screen reader}; the song: the one opened last on this phone,
   // without one the list of 연습, never an example
   function doorTo(k) {
-    var u = songSeen() ? RIG[REC.ui.song] || RIG[REC.ui.rig] : null, r = u || RIG['MASTER-D'] || homeRig();
+    var u = songUsed(), r = u || RIG['MASTER-D'] || homeRig();
     return k === 'remote' ? { at: remGoes(), n: '리모컨 열기' } : k === 'level' ? { at: 'href="' + H('rig', r.id, 'level') + '"', n: '음량 맞추기 · ' + homeName(r) } :
-      k === 'play' ? (u ? { at: 'href="' + H('play', u.id) + '"', n: '연주 시작 · ' + homeName(u), s: homeName(u) } : { at: 'href="#tab--set"' }) : { at: 'href="' + k + '"' };
+      k === 'play' ? (u ? { at: 'href="' + H('play', u.id) + '"', n: '연주 무대 · ' + homeName(u) } : { at: 'href="#tab--set"' }) : { at: 'href="' + k + '"' };
   }
   function doors() {
     var G = [], white = true;
     DOORS.forEach(function (x) { var g = G.filter(function (y) { return y.t === x[0]; })[0]; if (!g) G.push(g = { t: x[0], big: '', small: '', n: 0 });
       var o = doorTo(x[3]), big = x[4] > 1, pic = /^<svg/.test(x[2]) ? x[2] : SIGN.svg(x[2]), h = '<a ' + (big && white ? 'class="w" ' : '') + o.at + (o.n ? ' aria-label="' + esc(o.n) + '"' : '') + '>';
-      if (big) { g.big += h + pic + (o.s ? '<small>' + esc(o.s) + '</small>' : '') + '<b>' + esc(x[1]) + '</b></a>'; white = false; }
+      if (big) { g.big += h + pic + '<b>' + esc(x[1]) + '</b></a>'; white = false; }
       else { g.small += h + '<i>' + pic + '</i><b>' + esc(x[1]) + '</b></a>'; g.n++; } });
     // --c: how many stand side by side where the groups do (a wide screen): two rows of a group
     return '<nav class="doors" aria-label="모든 화면">' + G.map(function (g) {
@@ -7569,7 +7570,7 @@
   // the app's own tools, so "Tone Lab" or "지판" opens the tool, not the changelog line that mentions it
   // v0.25.1 (GPT review v0.5.0 UX): 리모컨 is a task too ('리모컨 안됨', '404' and '리모컨 연결' found no way to the setup)
   // v0.25.2 (GPT review v0.6.0 U1): '화면 404' (the page the device shows without the remote) is the remote's too
-  var STOOLS = [['Tone Lab', '#learn--fx--lab', '톤랩 블록 조합 순서 직렬 병렬 DI 파일 음량 맞춤 주파수'], ['탭 연습', '#tab', '채보 tab 악보 음원 구간 반복 속도 연습'],
+  var STOOLS = [['Tone Lab', '#learn--fx--lab', '톤랩 블록 조합 순서 직렬 병렬 DI 파일 음량 맞춤 주파수'], ['탭 연습', '#tab--set', '채보 tab 악보 음원 구간 반복 속도 연습'],
     ['지판', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
@@ -7778,11 +7779,13 @@
       reh: ['합주'], pre: ['준비'], cop: ['복사'], siz: ['글자 크기', '글자크기', '글자 크게', '글자 작게', '글씨 크기', '글씨 크게', '큰 글자', '큰 글씨', '확대'],
       // v0.32.0: the manual without the network ('web', set in sNeed: only where sw.js serves this page)
       ofl: ['오프라인', '인터넷 없이'],
+      // v0.35.0: the door 연주 무대 of 홈, and the words on the button that opens it
+      stg: ['연주 시작', '연주시작', '연주 무대', '연주무대'],
       // v0.30.0 final review: words of the remote's own screen open its guide (매일 쓰기 explains them)
       scr: ['시험 기능', '확인 전 기능', '끌어 놓기', '끌어놓기', '손잡이', '드래그', '여러 개 고르기', '모델 고르기', '종류로 고르기', 'scene 배정', '씬 배정', '다시 부르기', '지금 scene에서만', '지금 씬에서만'] },
     // v0.30.0: a kind written '=k' is the whole query, filler words aside: '업데이트' alone, not '펌웨어 업데이트'
     // (or the line as typed: '연결 안 됨' is the name of a screen, its filler words with it)
-    one: { ini: ['처음 설정', '처음설정', '초기 설정'], noc: ['연결 안 됨', '연결 안됨', '연결안됨', '연결안돼요', '연결이 안 됨', '연결이 안 돼요', '연결 끊김', '멈춤', '리모컨 멈춤', 'pin', 'pin 인증', '핀', '핀 번호', 'remote 꺼짐', 'headrush remote', '리모컨 못 읽음'], upd: ['새 버전', '새버전', '버전 업데이트', '업데이트', 'update'], reh: ['합주'],
+    one: { stg: ['무대', '스테이지', 'stage'], ini: ['처음 설정', '처음설정', '초기 설정'], noc: ['연결 안 됨', '연결 안됨', '연결안됨', '연결안돼요', '연결이 안 됨', '연결이 안 돼요', '연결 끊김', '멈춤', '리모컨 멈춤', 'pin', 'pin 인증', '핀', '핀 번호', 'remote 꺼짐', 'headrush remote', '리모컨 못 읽음'], upd: ['새 버전', '새버전', '버전 업데이트', '업데이트', 'update'], reh: ['합주'],
       // v0.31.0: the names of v0.30.0 (폰 리모컨, 표식, 기기 입력표) open what they name now
       gde: ['리모컨 안내', '폰 리모컨', '리모컨 매뉴얼'], lft: ['끝나지 않은 작업', '끝나지 않은 작업 지우기', '표식', '표식 지우기', '이전 접속 표식'], ent: ['입력표', '기기 입력표', '한 화면 입력표'], les: ['레슨', '빠른 설정'], mns: ['내 장비', '예시', '내 장비 예시'] },
     // v0.28.0 (GPT review v0.9.0 U9): each remote row opens its #remote screen (install, connection, swap, 하나 더 opened
@@ -7804,6 +7807,7 @@
       [[['rem', 'saf', '!hw']], ['리모컨 · 안전', 'TST 복사본 · 쓰는 것 · 한계', '#remote--safety']],
       [[['eqp', 'sta'], ['eqs'], ['=mns']], ['기기 · 장비 상태', '펌웨어 · 스위치 설정 · THR-II · 연결 방식', '#diag--env']],
       [[['stl'], ['=reh'], ['=mns']], ['연습 · 합주 세트리스트', '곡 순서 · 연주 시작', '#tab--set']],
+      [[['stg'], ['=stg']], ['연주 무대', '구간 · Scene · 박자 · 연주 시작', 'play']],
       [[['siz']], ['글자 크기', '글자 기본 ~ 최대 · 두 손가락 확대 허용', '#home--text']],
       [[['ofl', 'web']], ['오프라인', '한 번 연 뒤 인터넷 없이 열림', '#diag']]
     ]
@@ -7881,13 +7885,15 @@
         // a row to a song's page opens each song named instead of the recent song, one row each ('음량 맞추기 · Lemon')
         if (songs.length && typeof y !== 'string' && y[2].charAt(0) !== '#') {
           songs.forEach(function (g) {
-            var go = H('rig', g.id, y[2]);
-            if (!out.some(function (z) { return z.go === go; })) out.push({ t: 'tool', title: y[0].replace('최근 곡 ', '') + g.title, text: y[1], go: go });
+            var go = y[2] === 'play' ? H('play', g.id) : H('rig', g.id, y[2]);
+            if (!out.some(function (z) { return z.go === go; })) out.push({ t: 'tool', title: (y[2] === 'play' ? y[0] + ' · ' : y[0].replace('최근 곡 ', '')) + g.title, text: y[1], go: go });
           });
           return;
         }
         var row = typeof y === 'string' ? SIDX.filter(function (z) { return z.go === y; })[0]
           : (y[2].charAt(0) === '#' ? { t: 'tool', title: y[0], text: y[1], go: y[2] }
+          // v0.35.0: the stage of the song opened last, without one the list, as the door of 홈
+          : y[2] === 'play' ? { t: 'tool', title: y[0] + (songUsed() ? ' · ' + homeName(songUsed()) : ''), text: y[1], go: songUsed() ? H('play', songUsed().id) : '#tab--set' }
           // v0.30.0: without a song opened it is home's 예시 Rig, not a recent song; v0.31.0: 범용 합주 (coreOn)
           : { t: 'tool', title: (coreOn() ? y[0].replace('최근 곡 ', '') : songSeen() ? y[0] : y[0].replace('최근 곡 ', '예시 ')) + homeName(r), text: y[1], go: H('rig', r.id, y[2]) });
         if (row && !out.some(function (z) { return z.go === row.go; })) out.push(row);

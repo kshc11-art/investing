@@ -831,8 +831,8 @@ def w12(page, R):
     st = page.locator("#view details.riginfo").text_content()  # v0.31.0: in the fold only, the closed line says tempo and Scene
     ok("기기 확인 필요" in st and "HARDWARE TEST REQUIRED" not in st + page.inner_text("#view"), "status names read in Korean")
     go(page, "#home")
-    a = page.locator("#view .doors a", has_text="연주 시작")
-    ok([a.get_attribute("aria-label"), a.get_attribute("href")] == ["연주 시작 · Assassin", "#play--ASSASSIN"], "home starts the last song")
+    a = page.locator("#view .doors a", has_text="연주 무대")
+    ok([a.get_attribute("aria-label"), a.get_attribute("href")] == ["연주 무대 · Assassin", "#play--ASSASSIN"], "home opens the stage of the last song")
     ok(page.locator("#acc").count() == 0, "no accessory bar")
     # v0.23.2: the scene board shows the lowered lead target
     open_scene(page, "YOU", "A3 LEAD")
@@ -24436,8 +24436,8 @@ def w40_review(browser, kw):
     go(page, "#rig--CORE-ALT-LITE")
     ok(tile() == "#rig--YOU--pedal", "W40R a 범용 rig page does not move 합주 준비 (%r)" % tile())
     go(page, "#home")
-    hero = page.locator("#view .doors a", has_text="연주 시작").get_attribute("aria-label")
-    ok(hero == "연주 시작 · YOU", "W40R 연주 시작 on 홈 stays the song rig YOU (%r)" % hero[:60])
+    hero = page.locator("#view .doors a", has_text="연주 무대").get_attribute("aria-label")
+    ok(hero == "연주 무대 · YOU", "W40R 연주 무대 on 홈 stays the song rig YOU (%r)" % hero[:60])
     go(page, "#tone")
     ok(page.locator('#view a[href="#rig--YOU--compare"]').count() == 1, "W40R 톤 만들기 원곡과 비교 is the song rig's")
     # the virtual device keeps its own last rig across a reload
@@ -29224,8 +29224,8 @@ def w50_first(browser, kw):
     TABLE = {s: w57_doors(p, s) for s in (None, "LEMON")}
     c.close()
 
-    def doors(song, name=""):  # v0.35.0 홈: the same doors on every phone, the song of 연주 시작 is what differs (none opened: the list)
-        says = {"연주 시작": "연주 시작 · " + name if song else "연주 시작", "음량 맞추기": "음량 맞추기 · " + (name or "범용 합주"), "리모컨": "리모컨 열기"}
+    def doors(song, name=""):  # v0.35.0 홈: the same doors on every phone, where 연주 무대 and 음량 맞추기 lead is what differs (no song opened: the list, 범용 합주)
+        says = {"연주 무대": "연주 무대 · " + name if song else "연주 무대", "음량 맞추기": "음량 맞추기 · " + (name or "범용 합주"), "리모컨": "리모컨 열기"}
         o, g = ["h Flex Prime 운용 매뉴얼 공식 매뉴얼 v5.2.0 기준"], ""
         for x in TABLE[song]:
             if x[0] != g:
@@ -29384,7 +29384,7 @@ def w50_first(browser, kw):
     for start, path, end in (("#learn", ['a[href="#learn--first"]'], "#learn--first"), ("#learn", ['a[href="#learn--map"]'], "#learn--map"), ("#learn", [F, 'a[href="#learn--tut--F01"]'], "#learn--tut--F01"),
                              ("#diag", ['a[href="#diag--checks"]'], "#diag--checks"), ("#diag", [F, 'a[href="#diag--string6"]'], "#diag--string6"), ("#tab", ['a[href="#play--MASTER-D"]'], "#play--MASTER-D"),
                              ("#tab", [F, 'a[href="#play--LEMON"]'], "#play--LEMON"), ("#tab", [F, 'a[href="#tab--YOU"]'], "#tab--YOU"), ("#rig", [F, 'a[href="#rig--YOU"]'], "#rig--YOU"),
-                             ("#home", ['a[href="#dev"]'], "#dev"), ("#home", ['.doors a[aria-label^="연주 시작"]'], "#play--YOU")):  # the song opened in the line before
+                             ("#home", ['a[href="#dev"]'], "#dev"), ("#home", ['.doors a[aria-label^="연주 무대"]'], "#play--YOU")):  # the song opened in the line before
        
         got = press(start, *path)
         ok(got == end, "W50 first d) gen %s: %s in %d taps (%s)" % (start, end, len(path), got))
@@ -29511,7 +29511,7 @@ def w50_first(browser, kw):
     go(p, "#rig--YOU")
     go(p, "#rig--LEMON--cue")
     ok(json.loads(p.evaluate("() => localStorage.getItem('flexrig.v3')"))["ui"].get("gen") == "1", "W50 first g) one tap on a song is stored with gen '1'")
-    ok(state(p, "a song opened", "1") == OWN["#home"], "W50 first g) a song opened: 홈 as before, its name on 연주 시작")
+    ok(state(p, "a song opened", "1") == OWN["#home"], "W50 first g) a song opened: 홈 as before, 연주 무대 and 음량 맞추기 lead to it")
     go(p, "#learn--tut--F02")
     p.locator('#view .tut-end [data-v="done"]').click()
     go(p, "#diag--item--H-16")
@@ -29594,10 +29594,10 @@ def w50_first(browser, kw):
 
     # ---- h) the first record of a phone made on it does not change the Rig its screens lead to: 범용 합주 until a song is opened
     def lead(q):
-        """where the shortcuts go: 연주 시작 and 음량 맞추기 on 홈, 연주 시작 and 합주 준비 on 연습, 설계, 찾기"""
+        """where the shortcuts go: 연주 무대 and 음량 맞추기 on 홈, 연주 시작 and 합주 준비 on 연습, 설계, 찾기"""
         q.wait_for_timeout(60)
         go(q, "#home")
-        o = q.evaluate("() => { const a = Array.from(document.querySelectorAll('#view .doors a')).filter(x => /연주 시작/.test(x.textContent))[0]; return [a.getAttribute('aria-label'), a.getAttribute('href'), document.querySelector('#view .doors a[href$=\"--level\"]').getAttribute('href')]; }")
+        o = q.evaluate("() => { const a = Array.from(document.querySelectorAll('#view .doors a')).filter(x => /연주 무대/.test(x.textContent))[0]; return [a.getAttribute('aria-label'), a.getAttribute('href'), document.querySelector('#view .doors a[href$=\"--level\"]').getAttribute('href')]; }")
         go(q, "#tab")
         o += q.evaluate("() => [document.querySelector('#view .nowplay b').textContent, document.querySelector('#view .nowplay .btn').getAttribute('href'), document.querySelector('#view a[href$=\"--pedal\"]').getAttribute('href')]")
         go(q, "#tone")
@@ -29609,7 +29609,7 @@ def w50_first(browser, kw):
         return o
 
     def leads(rig, name, find, song=False):  # v0.35.0 홈 names no example: the list, and the level of 범용 합주
-        return (["연주 시작 · " + name, "#play--" + rig, "#rig--%s--level" % rig] if song else [None, "#tab--set", "#rig--MASTER-D--level"]) + [name, "#play--" + rig, "#rig--%s--pedal" % rig, tone(rig, name, "")[3:5], [find, "#rig--%s--level" % rig]]
+        return (["연주 무대 · " + name, "#play--" + rig, "#rig--%s--level" % rig] if song else [None, "#tab--set", "#rig--MASTER-D--level"]) + [name, "#play--" + rig, "#rig--%s--pedal" % rig, tone(rig, name, "")[3:5], [find, "#rig--%s--level" % rig]]
     CORE, EX = leads("MASTER-D", "범용 합주", "음량 맞추기 · 범용 합주"), leads("LEMON", "Lemon", "음량 맞추기 · 예시 Lemon")
 
     def level(q):
@@ -37289,7 +37289,7 @@ def w56_find(browser, kw):
     c, p = phone(init="if (!localStorage.getItem('flexrig.aitones')) localStorage.setItem('flexrig.aitones', %s)" % json.dumps(json.dumps(tone)))
     F = "q => FLEXAPP.search(q).slice(0, 12).map(x => [x.go, x.title, x.t])"
     APP = [("음량 맞추기", "#rig--YOU--level"), ("원곡과 비교", "#rig--YOU--compare"), ("AI 톤", "#ai"), ("AI 톤 만들기", "#ai"), ("입력표", "#send"), ("톤 만들기", "#tone"), ("Rig 목록", "#rig"), ("곡 Rig 목록", "#rig"), ("레시피", "#learn--tones"), ("Tone Lab", "#learn--fx--lab"),
-           ("탭 연습", "#tab"), ("지판", "#learn--fb"), ("리듬", "#learn--rhythm"), ("이펙터 학습", "#learn--fx"), ("이펙터 사전", "#learn--effects"), ("모델 비교", "#learn--compare"), ("처음 사용", "#learn--first"), ("기능별 튜토리얼", "#learn--feature"), ("소리 파일", "#learn--sound"), ("백킹트랙", "#learn--sound"),
+           ("탭 연습", "#tab--set"), ("지판", "#learn--fb"), ("리듬", "#learn--rhythm"), ("이펙터 학습", "#learn--fx"), ("이펙터 사전", "#learn--effects"), ("모델 비교", "#learn--compare"), ("처음 사용", "#learn--first"), ("기능별 튜토리얼", "#learn--feature"), ("소리 파일", "#learn--sound"), ("백킹트랙", "#learn--sound"),
            ("매뉴얼 지도", "#learn--map"), ("가상 기기", "#dev"), ("실습", "#dev--tasks"), ("포트 지도", "#dev--conn"), ("원리 실험", "#dev--labs"), ("기기 확인", "#diag--checks"), ("증상별", "#diag--troubles"), ("기록 내보내기", "#diag--records"), ("가져오기", "#diag--records"), ("6번 현 진단", "#diag--string6"),
            ("6번줄", "#diag--string6"), ("장비 상태", "#diag--env"), ("세트리스트", "#tab--set"), ("글자 크기", "#home--text"), ("처음 설정", "#remote--setup"), ("warm clean", "#ai--Tq1"), ("리모컨 미리보기", "remote-demo.html")]
     for q, h in APP:
@@ -38249,15 +38249,18 @@ def w57_home(browser, kw):
         at = [x["at"] for x in o]
         first = first or at
         ok(at == first, "W57 doors, %s: at the same places (%r)" % (what, [(x, y) for x, y in zip(at, first) if x != y][:3]))
-        t, v = p.locator("#view .doors a", has_text="연주 시작").inner_text().split(), p.inner_text("#view")
-        ok(t == ([song] if song else []) + ["연주", "시작"] and v.count("YOU") == (1 if song else 0) and not [x for x in ("Lemon", "LEMON", "범용 합주", "예시") if x in v], "W57 doors, %s: only 연주 시작 names a song, and only one that was opened (%r)" % (what, t))
+        v = p.inner_text("#view")
+        ok(not [x for x in ("YOU", "Lemon", "LEMON", "범용 합주", "예시") if x in v] and [x["n"] for x in o if x["t"] == "연주 무대"] == ["연주 무대" + (" · " + song if song else "")], "W57 doors, %s: no song in sight, the one 연주 무대 opens told to a screen reader (%r)" % (what, v[:80]))
         c.close()
     c, p = phone(REC)
     o = p.evaluate(OUT)
     ok(len(set(x["pic"] for x in o)) == len(o) and all(x["pic"] for x in o), "W57 doors: each has a picture of its own")
     ok(all(x["at"][2] >= 44 and x["at"][3] >= 44 for x in o) and all(x["t"] in x["n"] for x in o) and [x["n"] for x in o if x["t"] == "음량 맞추기"] == ["음량 맞추기 · YOU"], "W57 doors: 44 px, the words in the name, the Rig of 음량 맞추기 told to a screen reader (%r)" % [x["n"] for x in o][:3])
     T = w57_doors(p, "YOU")
-    ok([x["t"] for x in o if x["bg"] == "rgb(243, 243, 245)"] == [x[1] for x in T if x[4] == 2][:1], "W57 doors: one white door, the first of the large ones")
+    ok([x["t"] for x in o if x["bg"] == "rgb(243, 243, 245)"] == [x[1] for x in T if x[4] == 2][:1] == ["TAB 연습"], "W57 doors: one white door, the first of the row on top: TAB 연습")
+    # the owner: the two on top were too large; buttons of one line now, the picture beside the word
+    b = p.evaluate("() => Array.from(document.querySelectorAll('#view .d2 a')).map(a => { const s = a.querySelector('svg').getBoundingClientRect(), b = a.querySelector('b').getBoundingClientRect(); return [Math.round(a.getBoundingClientRect().height), s.right <= b.left && Math.abs(s.top + s.bottom - b.top - b.bottom) < 4]; })")
+    ok(len(b) == 2 and all(44 <= x[0] <= 50 and x[1] for x in b), "W57 doors: the two on top are buttons of one line (%r)" % b)
     # by keyboard: after the three of the header the doors in their order, each with a ring
     go(p, "#home")
     p.focus(".hdr .srch")
@@ -38283,15 +38286,16 @@ def w57_home(browser, kw):
     # the table alone decides: another order, a third large door, a group of five and one of one; the look holds
     for vp in ((390, 844), (320, 568), (844, 390)):
         c, p = phone(REC, vp)
-        p.evaluate("""() => { const D = FLEXAPP.doors, one = n => D.splice(D.findIndex(x => x[1] === n), 1)[0], tab = one('탭 연습'), rig = one('Rig'), lab = one('Tone Lab');
-            tab[0] = ''; tab[4] = 2; D.unshift(tab); rig[0] = '기기'; D.push(rig); lab[0] = '새 묶음'; D.push(lab); }""")
+        p.evaluate("""() => { const D = FLEXAPP.doors, one = n => D.splice(D.findIndex(x => x[1] === n), 1)[0], tab = one('지판'), rig = one('Rig'), lab = one('Tone Lab');
+            tab[0] = ''; tab[4] = 2; D.unshift(tab); rig[0] = '배우기'; D.push(rig); lab[0] = '새 묶음'; D.push(lab); }""")
         go(p, "#find")
         go(p, "#home")
         T, o = w57_doors(p, "YOU"), p.evaluate(OUT)
-        ok([x["t"] for x in o] == [x[1] for x in T] and [x["t"] for x in o if x["bg"] == "rgb(243, 243, 245)"] == ["탭 연습"] and p.evaluate(HEADS)[-2:] == ["기기", "새 묶음"] and w55_look(p) == [], "W57 doors %dx%d: a changed table changes 홈, the look holds (%r, %r)" % (vp + ([x["t"] for x in o], w55_look(p)[:4])))
+        G = [x for i, x in enumerate([y[0] for y in T]) if x not in [y[0] for y in T][:i]]
+        ok([x["t"] for x in o] == [x[1] for q in G for x in T if x[0] == q] and [x["t"] for x in o if x["bg"] == "rgb(243, 243, 245)"] == ["지판"] and p.evaluate(HEADS)[-1:] == ["새 묶음"] and w55_look(p) == [], "W57 doors %dx%d: a changed table changes 홈, the look holds (%r, %r)" % (vp + ([x["t"] for x in o], w55_look(p)[:4])))
         c.close()
     # whole on a phone
-    for vp, rec in (((390, 844), REC), ((390, 664), REC), ((390, 844), None), ((844, 390), REC)):
+    for vp, rec in (((390, 844), REC), ((390, 664), REC), ((320, 568), REC), ((390, 844), None), ((844, 390), REC), ((667, 375), REC)):
         c, p = phone(rec, vp)
         o = p.evaluate("() => { const a = document.querySelectorAll('#view .doors a'), b = document.querySelector('nav.tabs').getBoundingClientRect().top; return [document.documentElement.scrollHeight - innerHeight, Math.round(b - a[a.length - 1].getBoundingClientRect().bottom)]; }")
         ok(o[0] <= 0 and o[1] >= 0, "W57 doors: whole at %dx%d without scrolling (%r)" % (vp + (o,)))
@@ -38342,6 +38346,10 @@ def w57_home(browser, kw):
     p.keyboard.press("Escape")
     p.wait_for_timeout(350)
     ok(p.evaluate("() => document.activeElement.id") == "hdrtx" and p.evaluate("location.hash") == "#rig--YOU--cue", "W57 letters: closed, the button has the focus, the screen stands (%r)" % p.evaluate("() => [document.activeElement.id, scrollY]"))
+    for q, want in (("연주 시작", ["#play--YOU", "연주 무대 · YOU"]), ("연주무대", ["#play--YOU", "연주 무대 · YOU"]), ("무대", ["#play--YOU", "연주 무대 · YOU"]), ("LEMON 연주 시작", ["#play--LEMON", "연주 무대 · Lemon"]),
+                    ("탭 연습", ["#tab--set", "탭 연습"]), ("TAB 연습", ["#tab--set", "탭 연습"]), ("탭연습", ["#tab--set", "탭 연습"])):  # the names of the doors, and the word on the button of the stage
+        r = p.evaluate("q => FLEXAPP.search(q).slice(0, 1).map(x => [x.go, x.title])[0]", q)
+        ok(r == want, "W57 찾기: '%s' is found first (%r)" % (q, r))
     for q in ("글자 크기", "글씨 크게", "두 손가락 확대", "확대"):
         go(p, "#find")
         p.fill("#q", q)
@@ -38352,6 +38360,11 @@ def w57_home(browser, kw):
     p.wait_for_timeout(300)
     o = p.evaluate("() => [document.getElementById('sheet').classList.contains('open'), document.getElementById('sheetttl').textContent, location.hash, document.querySelectorAll('#view .doors a').length > 9]")
     ok(o == [True, "글자 크기", "#home", True], "W57 letters: a row of 찾기 opens the sheet over 홈, once (%r)" % o)
+    c.close()
+
+    c, p = phone()
+    r = p.evaluate("() => FLEXAPP.search('연주 시작').slice(0, 1).map(x => [x.go, x.title])[0]")
+    ok(r == ["#tab--set", "연주 무대"], "W57 찾기: no song opened, 연주 시작 leads to the list as the door does (%r)" % r)
     c.close()
 
     # ---- 4. every size
