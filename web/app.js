@@ -9713,7 +9713,7 @@
     var name = parts.shift();
     if (!V.hasOwnProperty(name)) { name = 'home'; parts = []; }
     if (ROUTEH !== location.hash) UI.secEd = false; // another screen: 고치기 of 구간 is off again
-    var came = ROUTEH !== location.hash, hit = UI.hit; UI.hit = null; // came: not a redraw of the screen that stands
+    var came = ROUTEH !== null && ROUTEH !== location.hash, hit = UI.hit; UI.hit = null; // came: not a redraw of the screen that stands, not the page loaded anew (a new visit: folds closed)
     var html;
     try { html = V[name](parts); }
     catch (e) { html = '<div class="banner red">화면을 그리지 못했습니다: ' + esc(e.message) + '</div>'; if (window.console) console.error(e); }
