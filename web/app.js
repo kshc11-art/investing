@@ -3708,7 +3708,7 @@
     if (s.length === 5) { g.fn = s[0] === 'P' ? 'On Press' : 'On Release'; g.fs2 = F2[s[1]] || g.fs2; g.fs3 = F3[s[2]] || g.fs3; g.confirm = s[3] !== '0'; g.tuner0 = s[4] === '1'; }
     return g;
   }
-  function dvSaveG() { var g = DV.g; REC.ui.devg = [g.fn === 'On Press' ? 'P' : 'R', keyOf(F2, g.fs2), keyOf(F3, g.fs3), g.confirm ? '1' : '0', g.tuner0 ? '1' : '0'].join('|'); saveRec(); }
+  function dvSaveG() { var g = DV.gWas || DV.g; REC.ui.devg = [g.fn === 'On Press' ? 'P' : 'R', keyOf(F2, g.fs2), keyOf(F3, g.fs3), g.confirm ? '1' : '0', g.tuner0 ? '1' : '0'].join('|'); saveRec(); }
   var DV = null;
   // Virtual rigs the person saved, created or deleted are kept in this browser (localStorage "flexrig.dev.v1"), not in the
   // synced record: one rig is 5-15 KB. Export/import moves one rig as JSON (schema flexrig-dev-rig/1). Turning a virtual rig
@@ -5119,16 +5119,16 @@
       ['← → 메인', function () { return DV.ui.scr === 'main'; }, '[data-dv="back"]']] },
     { id: 'P03', t: '블록 추가·이동·저장', rig: null, ref: 'S01 4.3.4', s: [
       ['+ → New Rig (빈 Rig)', function () { return /^U/.test(DV.cur.id) && DV.flags.newrig; }, '[data-dv="plus"],[data-dv="newrig"]'],
-      ['빈 칸 탭 → 종류 → 모델', function () { return DV.cur.slots.some(function (b) { return b; }); }, '#dvpath .sl.empty,[data-dv="addsec"]'],
+      ['빈 칸 탭 → 종류 → 모델', function () { return DV.cur.slots.some(function (b) { return b; }); }, '#dvpath .sl.empty,[data-dv="addsec"],[data-dv="addmodel"]'],
       ['이름 옆 * 확인 (블록 추가 = * 조건)', function () { return DV.star; }, '.s-name .star', true],
-      ['블록 선택 → 이동 → 다른 칸 탭', function () { return DV.flags.moved; }, '#dvpath .sl:not(.empty),[data-dv="move"],#dvpath .sl.empty'],
+      ['블록 선택 → 이동 → 다른 칸 탭', function () { return DV.flags.moved; }, function () { return DV.ui.move !== null ? '#dvpath .sl.empty' : DV.ui.sel !== null ? '[data-dv="move"]' : '#dvpath .sl:not(.empty)'; }],
       ['저장 아이콘 → Save', function () { return DV.flags.saved && !DV.star; }, '[data-dv="savemenu"],[data-dv="save"]']] },
     { id: 'P04', t: 'TAIL과 신호 경로', rig: null, ref: 'S01 4.3.2', s: [
       ['TAIL 켜기', function () { return DV.cur.tail; }, '[data-dv="tail"]'],
       ['경로 아이콘 → Middle Split 3-4-3', function () { return DV.cur.path === 'M343'; }, '[data-dv="pathmenu"],[data-dv="setpath"][data-a="M343"]'],
       ['MIX 두 번 탭 → Mix 설정', function () { return DV.ui.scr === 'mix'; }, '[data-dv="mixnode"]'],
       ['← → 메인', function () { return DV.ui.scr === 'main'; }, '[data-dv="back"]']] },
-    { id: 'P05', t: '풋스위치 모드 Stomp·Rig', rig: null, ref: 'S01 4.5', s: [
+    { id: 'P05', t: '풋스위치 모드 Stomp·Rig', rig: 'YOU', ref: 'S01 4.5', s: [
       ['FS1 길게 (1초 넘게)', function () { return DV.ui.mode === 1; }, '[data-dfs="1"]'],
       ['FS2 → Rig 모드', function () { return DV.mode === 'rig'; }, '[data-dfs="2"]'],
       ['FS2+FS3 동시 → 다음 Rig 3개', function () { return DV.rbank > 0; }, '[data-dcombo="23"]'],
@@ -5136,8 +5136,8 @@
       ['FS1 길게 → FS1 → Stomp 모드', function () { return DV.mode === 'stomp'; }, '[data-dfs="1"]']] },
     { id: 'P06', t: 'Scene과 Rig 구분', rig: 'LEMON', ref: 'S01 4.6.2', s: [
       ['FS2 → 다른 Scene (Rig 이름 그대로, * 없음)', function () { return DV.cur.id === 'LEMON' && DV.scene && DV.scene !== DV.cur.saved && !DV.star; }, '[data-dfs="2"]'],
-      ['FS1+FS2 동시 → 이전 Rig', function () { return DV.cur.id !== 'LEMON'; }, '[data-dcombo="12"]'],
-      ['FS2+FS3 동시 → LEMON (저장 상태 복귀)', function () { return DV.cur.id === 'LEMON' && DV.scene === DV.cur.saved; }, '[data-dcombo="23"]']] },
+      ['FS2+FS3 동시 → 다음 Rig', function () { return DV.cur.id !== 'LEMON'; }, '[data-dcombo="23"]'],
+      ['FS1+FS2 동시 → LEMON (저장 상태 복귀)', function () { return DV.cur.id === 'LEMON' && DV.scene === DV.cur.saved; }, '[data-dcombo="12"]']] },
     { id: 'P07', t: 'Bank B와 Switch-Doubling', rig: 'HYSTERIA', ref: 'S01 4.19.1', s: [
       ['FS2 길게 → Bank B', function () { return DV.bank === 'B'; }, '[data-dfs="2"]'],
       ['FS1 → B1 BASS RIFF', function () { return DV.scene === 'B1 BASS RIFF'; }, '[data-dfs="1"]'],
@@ -5152,7 +5152,7 @@
       ['Menu → Global Settings → Engage Tuner when Vol. is at 0% = On', function () { return DV.g.tuner0; }, GLOB + ',[data-dv="gset"][data-a="tuner0"][data-b="On"]'],
       ['페달을 올렸다가 0 % → 튜너가 열림', function () { return DV.tuner.on; }, '[data-dv="back"],.pedal'],
       ['FS3 → 튜너 나가기', function () { return !DV.tuner.on; }, '[data-dfs="3"]']] },
-    { id: 'P10', t: '저장 확인 창', rig: null, ref: 'S01 4.3.4', s: [
+    { id: 'P10', t: '저장 확인 창', rig: 'YOU', ref: 'S01 4.3.4', s: [
       ['블록 하나 삭제 (두 번 탭 → Delete) → *', function () { return DV.star; }, '#dvpath .sl:not(.empty),[data-dv="bdel"]'],
       ['FS1+FS2 동시 → 확인 창', function () { return DV.ui.dlg && DV.ui.dlg.t === 'unsaved'; }, '[data-dcombo="12"]'],
       ['Discard → 새 Rig, 원래 Rig는 저장 상태 그대로', function () { return DV.flags.discard; }, '[data-dv="dlg"][data-a="discard"]']] },
@@ -5180,17 +5180,31 @@
       ['← 메인 · FS3 박자 맞춰 3번 이상', function () { return DV.taps.length >= 3 && DV.flags.tapped; }, '[data-dv="back"],[data-dfs="3"]']] }
   ];
   var TASKK = {}; TASKS.forEach(function (t) { TASKK[t.id] = t; });
+  // v0.34.2 (m2-3): every practice starts from one state of the device, whatever was done before it: its Rig as it is stored (the
+  // one that is on, where it names none), Stomp mode, Bank A, the Global Settings the steps are written for. Those of the person
+  // come back when the practice ends or is stopped (taskEnd) and are the ones that are kept meanwhile (dvSaveG)
+  var TASKG = { fn: 'On Release', fs2: 'Bank A/B', fs3: 'Tuner', confirm: true, tuner0: false };
   function taskStart(id) {
-    var t = TASKK[id]; if (!t) return;
-    if (t.rig && DV.saved[t.rig] && DV.cur.id !== t.rig) {
-      if (DV.star && DV.g.confirm) { DV.ui.dlg = { t: 'unsaved', to: t.rig, how: '실습 ' + id, task: id }; DV.task = null; tr('실습 ' + id + '은(는) ' + rigName(t.rig) + '로 전환 · 저장 안 된 변경(*) 확인', 'o', 'S01 4.3.4'); return; }
-      dvReqLoad(t.rig, '실습 ' + id);
-    }
-    DV.ui.scr = 'main'; DV.ui.pop = null; DV.ui.sel = null; DV.ui.mode = 0; DV.tuner.on = false; DV.looper.open = false; DV.ui.dlg = null;
-    if (id === 'P05' || id === 'P13') { DV.mode = 'stomp'; DV.list = -1; }
-    if (id === 'P07' || id === 'P06') DV.bank = 'A';
-    DV.flags = {}; DV.task = id; DV.tstep = 0; DV.tact = DV.act || 0; DV.done = null;
+    var t = TASKK[id], to, how = '실습 ' + id, dif; if (!t) return;
+    taskEnd();
+    DV.task = null; DV.done = null; DV.tmiss = null;
+    if (t.rig && DV.rigs.indexOf(t.rig) < 0) { DV.tmiss = id; tr(how + ' · ' + t.rig + ' Rig이 가상 기기 목록에 없음', 'c'); return; }
+    to = t.rig || DV.cur.id;
+    if (DV.star && DV.g.confirm) { DV.ui.dlg = { t: 'unsaved', to: to, how: how, task: id }; tr(how + '은(는) ' + rigName(to) + '로 전환 · 저장 안 된 변경(*) 확인', 'o', 'S01 4.3.4'); return; }
+    if (DV.cur.id !== to) dvReqLoad(to, how);
+    else dvLoad(to, false, how); // the same Rig too: its Scene, its pedal (P12 leaves B on) and what was switched
+    dif = Object.keys(TASKG).filter(function (k) { return DV.g[k] !== TASKG[k]; });
+    if (dif.length) { DV.gWas = DV.g; DV.g = {}; Object.keys(TASKG).forEach(function (k) { DV.g[k] = TASKG[k]; }); tr(how + ' 동안 Global Settings: FS2 길게 Bank A/B · FS3 길게 Tuner · On Release', 'c'); }
+    else { DV.gWas = {}; Object.keys(DV.g).forEach(function (k) { DV.gWas[k] = DV.g[k]; }); }
+    DV.ui.scr = 'main'; DV.ui.pop = null; DV.ui.sel = null; DV.ui.move = null; DV.ui.mode = 0; DV.ui.hf = false; DV.ui.info = ''; DV.ui.dlg = null; DV.tuner.on = false; DV.looper.open = false;
+    DV.mode = 'stomp'; DV.list = -1; DV.rbank = 0; DV.setShown = 0; DV.bank = 'A'; DV.lock = false; DV.taps = [];
+    DV.flags = {}; DV.task = id; DV.tstep = 0; DV.tact = DV.act || 0;
     tr('실습 ' + id + ' 시작: ' + t.t, 'c');
+  }
+  function taskEnd() {
+    var was = DV.gWas; if (!was) return;
+    DV.gWas = null;
+    if (Object.keys(was).some(function (k) { return was[k] !== DV.g[k]; })) { DV.g = was; tr('Global Settings를 실습 전으로 되돌림', 'c'); }
   }
   function taskCheck() {
     var t = DV.task && TASKK[DV.task];
@@ -5203,24 +5217,33 @@
     if (DV.tstep >= t.s.length) {
       if (!(REC.prac[t.id] && REC.prac[t.id].st === 'done')) { REC.prac[t.id] = { t: stamp(), st: 'done' }; saveRec(); }
       tr('실습 ' + t.id + ' 완료', 'c');
-      DV.done = t.id; DV.task = null;
+      DV.done = t.id; DV.task = null; taskEnd();
     }
   }
   function spot() {
     $$('.spot').forEach(function (el) { el.classList.remove('spot'); });
     var t = DV && DV.task && TASKK[DV.task], st = t && t.s[DV.tstep];
+    if (!t && DV) DV.spotAt = null;
     if (!st || !st[2]) return;
-    var cand = null;
-    st[2].split(',').forEach(function (sel) { var el = $$(sel.trim()).filter(function (x) { return x.getClientRects().length; })[0]; if (el) cand = el; });
-    if (cand) cand.classList.add('spot');
+    var cand = null, at = '', c = $('#dvcoach'), r, top;
+    (typeof st[2] === 'function' ? st[2]() : st[2]).split(',').forEach(function (sel) { var el = $$(sel.trim()).filter(function (x) { return x.getClientRects().length; })[0]; if (el) { cand = el; at = sel; } });
+    if (!cand) return;
+    cand.classList.add('spot');
+    // v0.34.2 (m2-10): a new place to press that is not on the screen comes onto it (the switches are 900 px below the top)
+    at = DV.task + DV.tstep + at;
+    if (DV.spotAt === at) return;
+    DV.spotAt = at;
+    r = cand.getBoundingClientRect(); top = Math.max(c ? c.getBoundingClientRect().bottom : 0, $('.hdr').getBoundingClientRect().bottom);
+    if (r.top < top || r.bottom > $('nav.tabs').getBoundingClientRect().top) cand.scrollIntoView({ block: 'center' });
   }
   function coachHtml() {
     if (DV.done && !DV.task) { var d = TASKK[DV.done]; return '<div class="coach done"><b>' + esc(d.id + ' ' + d.t) + ' 완료</b><span>기록 저장 ' + evTag('o', d.ref) + '</span>' + sb('coachx', '닫기', { cls: 'btn sm' }) + '</div>'; }
+    if (DV.tmiss) return '<div class="coach done"><b>' + esc(DV.tmiss + ' ' + TASKK[DV.tmiss].t) + '</b><span>이 실습의 Rig ' + esc(TASKK[DV.tmiss].rig) + '이(가) 가상 기기 목록에 없음 · Rig 목록 › 되돌리기</span>' + sb('coachx', '닫기', { cls: 'btn sm' }) + '</div>';
     var t = DV.task && TASKK[DV.task];
     if (!t) return '';
     var cs = t.s[DV.tstep];
     return '<div class="coach" aria-live="polite"><div class="ch"><span class="k">실습 ' + esc(t.id) + ' ' + esc(t.t) + ' · ' + Math.min(DV.tstep + 1, t.s.length) + '/' + t.s.length + '</span>' + sb('coachstop', '중지', { cls: 'btn sm' }) + '</div>' +
-      (cs ? '<p class="now">' + esc(cs[0]) + '</p>' + (cs[2] ? (dvView() === 'sig' ? '<p class="where">터치스크린 단계 ' + sb('view', '화면 확대', { a: 'scr', cls: 'btn sm' }) + '</p>' : '<p class="where">청록 테두리 = 누를 곳</p>') : '') : '') +
+      (cs ? '<p class="now">' + esc(cs[0]) + '</p>' + (cs[2] ? (dvView() === 'sig' ? '<p class="where">터치스크린 단계 ' + sb('view', '화면 확대', { a: 'scr', cls: 'btn sm' }) + '</p>' : '<p class="where">흰 테두리 = 누를 곳</p>') : '') : '') +
       '<ol>' + t.s.map(function (s, i) { return '<li class="' + (i < DV.tstep ? 'ok' : (i === DV.tstep ? 'cur' : '')) + '">' + esc(s[0]) + '</li>'; }).join('') + '</ol></div>';
   }
   function tasksPage() {
@@ -5503,8 +5526,8 @@
       case 'hfexit': DV.ui.hf = false; tr('Hands-Free 나가기', 'o', 'S01 4.7'); break;
       case 'infoexit': DV.ui.info = ''; break;
       case 'task': nav(H('dev', 'task', a)); return false;
-      case 'coachstop': DV.task = null; tr('실습 그만', 'c'); break;
-      case 'coachx': DV.done = null; break;
+      case 'coachstop': DV.task = null; tr('실습 그만', 'c'); taskEnd(); break;
+      case 'coachx': DV.done = null; DV.tmiss = null; break;
       case 'reset': var g0 = DV.g; dvInit(); DV.g = g0; redraw(); return false;
       case 'port': DV.ui.port = a; redraw(); return false;
       case 'conntog': DV.conn[a] = !DV.conn[a]; redraw(); return false;
