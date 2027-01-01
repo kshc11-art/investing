@@ -6959,7 +6959,7 @@ def w36(browser, kw):
     ok("원음과 효과음의 비율" in row("Mix"), "W36 a key shows its Korean meaning from the glossary: %r" % row("Mix"))
     ok(page.locator("#frr-pn").inner_text().count("켜짐") >= 1, "W36 the block's On state shows as 켜짐")
     open_slot(4)
-    ok("1.00 Hz" in row("Rate"), "W36 Multi Chorus Rate (exponential 0.1~10, 0.5) reads 1.00 Hz: %r" % row("Rate"))
+    ok("\n1 Hz" in row("Rate"), "W36 Multi Chorus Rate (exponential 0.1~10, 0.5) reads 1 Hz: %r" % row("Rate"))
     ok("꺼짐" in page.locator("#frr-pn").inner_text(), "W36 a block that is off shows 꺼짐")
     open_slot(6)
     ok("1.1 s" in row("Time"), "W36 AIR Reverb Time (reverb curve, 0.3) reads 1.1 s: %r" % row("Time"))
@@ -36397,7 +36397,7 @@ def w56_block2(browser, kw):
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     js = lambda page, code, *a: page.evaluate("(a) => { const R = %s, q = s => R.querySelector(s), all = s => Array.from(R.querySelectorAll(s)); %s }" % (SH, code), *(a or (None,)))
     PAGES = "return all('#frr-kp .kpg').map(g => [g.querySelector('h3').textContent, Array.from(g.querySelectorAll('[data-k]')).map(e => e.dataset.k).join('|')]);"
-    TOP = """return Array.from(q('#frr-pn .mdl, #frr-pn .sec > .kc') ? q('#frr-pn .mdl, #frr-pn .sec > .kc').closest('.sec').children : []).map(e => e.matches('.mds') ? [e.querySelector('b').textContent, e.querySelector('em') ? '지금' : '', (e.querySelector('span') || {}).textContent || '']
+    TOP = """return Array.from(q('#frr-pn .mdl, #frr-pn .sec > .kc') ? q('#frr-pn .mdl, #frr-pn .sec > .kc').closest('.sec').children : []).reduce((l, e) => l.concat(e.matches('.sdb') ? Array.from(e.children) : [e]), []).map(e => e.matches('.mds') ? [e.querySelector('b').textContent, e.querySelector('em') ? '지금' : '', (e.querySelector('span') || {}).textContent || '']
       : e.matches('h3') ? e.textContent : (e.dataset.k ? [e] : Array.from(e.querySelectorAll('[data-k]'))).map(x => x.dataset.k).join('|'));"""
     head = lambda page: js(page, "return q('#frr-kph span').textContent;")
     puts = lambda st, n0: [(p.rsplit("/", 1)[1], b) for m, p, b in st["log"][n0:] if m == "PUT"]
@@ -36548,9 +36548,110 @@ def w56_block2(browser, kw):
         for n in ("Amp", "Cab"):
             st, ctx, page, errs = opened(n, dict(DBL, Type=7, Type2=21) if n == "Amp" else dict(DBL, CabType=3, CabType2=9), size, z)
             o = js(page, """const F = R.getElementById('frr').getBoundingClientRect(), h = q('#frr-kph span'), bad = all('#frr-pn .mds *, #frr-pn .mdl, #frr-pn .mdl *, #frr-kph *').filter(e => { const b = e.getBoundingClientRect(); return b.width && !e.closest('.vh') && (b.right > F.right + 0.5 || b.left < -0.5); });
-              return { bad: bad.length, cut: all('#frr-pn .mdl b, #frr-pn .mds b').filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').length, small: all('#frr-pn .mdl, #frr-kph button').filter(e => e.getBoundingClientRect().height < 43.5 || e.getBoundingClientRect().width < 43.5).length, head: [h.scrollWidth, h.clientWidth], wide: [q('#frr-sh').scrollWidth, q('#frr-sh').clientWidth] };""")
+              return { bad: bad.length, cut: all('#frr-pn .mdl b, #frr-pn .mds b').filter(e => !e.closest('.mdo.two .mdl') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').length, small: all('#frr-pn .mdl, #frr-kph button').filter(e => e.getBoundingClientRect().height < 43.5 || e.getBoundingClientRect().width < 43.5).length, head: [h.scrollWidth, h.clientWidth], wide: [q('#frr-sh').scrollWidth, q('#frr-sh').clientWidth] };""")
             ok(o["bad"] == 0 and o["cut"] == 0 and o["small"] == 0 and o["wide"][0] <= o["wide"][1] and o["head"][0] <= o["head"][1], "W56 block e) %dx%d%s %s: nothing past the edge, the words of the page whole, 44 px (%r)" % (size + (" at 1.4" if z else "", n, o)))
             ctx.close()
+    # ================================================================ f) the numbers as a player reads them (shown only)
+    KC = "const r = {}; all('#frr-pn .kc').forEach(e => { const o = e.querySelector('output'); if (o) r[e.dataset.k] = (/^\\+/.test(getComputedStyle(o, '::before').content.slice(1)) ? '+' : '') + o.textContent; }); return r;"
+    EQV = dict(Gain1=.45, Freq1=.1, Gain2=.55, Freq2=.3, Gain3=.6, Freq3=.5)
+    st, ctx, page, errs = opened("Para EQ", EQV)
+    c = js(page, KC)
+    ok([c[k] for k in ("Gain1", "Freq1", "Gain2", "Freq2", "Gain3", "Freq3", "PreGain")] == ["−7.8 dB", "218 Hz", "+1.8 dB", "3.1 kHz", "+3.6 dB", "10.1 kHz", "0.0 dB"] and not re.search("[A-Za-z]", c["Q1"]), "W56 block f) an EQ: dB, Hz and kHz, no zeros at the end, a Q without a unit (%r)" % c)
+    ROW = "#frr-pn .row[data-k='%s'] "
+    val = lambda k: page.locator(ROW % k + "output").inner_text()
+    last = lambda: page.locator("#frr-last").inner_text()
+
+    def press(k, a):
+        n0 = len(st["log"])
+        page.locator(ROW % k + "[data-a='%s']" % a).focus()
+        page.locator(ROW % k + "[data-a='%s']" % a).press("Enter")
+        rem_until(page, lambda: puts(st, n0))
+        rem_quiet(page, st)
+        return [json.loads(b) for _, b in puts(st, n0)]
+
+    asked = []
+
+    def typed(k, a, sends=True):
+        """the number entry of k answered with a (None: as offered); what was sent"""
+        page.once("dialog", lambda d: (asked.append((d.message, d.default_value)), d.accept(d.default_value if a is None else a)))
+        n0 = len(st["log"])
+        page.locator(ROW % k + "[data-a='num']").focus()
+        page.locator(ROW % k + "[data-a='num']").press("Enter")
+        if sends:
+            rem_until(page, lambda: puts(st, n0))
+        rem_quiet(page, st)
+        return [json.loads(b) for _, b in puts(st, n0)]
+
+    lin = lambda k, x: (x - meta[k]["minimum"]) / (meta[k]["maximum"] - meta[k]["minimum"])
+    meta = st["objs"]["Para_EQ"]["meta"]["properties"]
+    near = lambda b, k, x: len(b) == 1 and list(b[0]) == [k] and abs(b[0][k] - lin(k, x)) * (meta[k]["maximum"] - meta[k]["minimum"]) < 0.051
+    b = press("Freq3", "up")
+    ok(near(b, "Freq3", 10100.1) and val("Freq3") == "10100.1 Hz" and "Freq3 10100.1 Hz" in last(), "W56 block f) + on 10.1 kHz: one step sent, and the number shows it (%r, %r, %r)" % (b, val("Freq3"), last()))
+    b = typed("Freq3", "9.5 kHz")
+    ok(asked[-1][1] == "10100.1" and "Hz" in asked[-1][0] and near(b, "Freq3", 9500), "W56 block f) the number entry offers the number shown and takes kHz (%r, %r)" % (asked[-1], b))
+    rclose(page)
+    show(page, st, "Para EQ")
+    ok(val("Freq3") == "9.5 kHz", "W56 block f) typed, then opened again: short (%r)" % val("Freq3"))
+    res = []
+    for a, x in (("10100", 10100), ("12", 12000), ("9.8", 9800), ("3.25k", 3250), ("10100.4 Hz", 10100.4)):
+        b = typed("Freq3", a)
+        res.append((a, near(b, "Freq3", x), b))
+        rclose(page)
+        show(page, st, "Para EQ")
+    ok([x[1] for x in res] == [True] * 5 and asked[1][1] == "9.5 kHz", "W56 block f) either form is taken: 10100, 12 and 9.8 (kHz offered), 3.25k, 10100.4 Hz (%r, %r)" % (res, [x[1] for x in asked]))
+    n = typed("Freq1", "1", sends=False)
+    ok(n == [] and "범위 밖" in js(page, "return q('#frr').innerText;"), "W56 block f) 1 where Hz is offered is out of the range, not 1 kHz (%r)" % n)
+    st["objs"]["Para_EQ"]["props"]["Freq3"] = 0.50321
+    rclose(page)
+    show(page, st, "Para EQ")
+    b = typed("Freq3", None)
+    ok(b == [{"Freq3": 0.50321}], "W56 block f) the offered number taken as it stands changes nothing of the value (%r)" % b)
+    ok(typed("Gain1", "−3.5") and val("Gain1") == "−3.5 dB", "W56 block f) the true minus is taken too (%r)" % val("Gain1"))
+    seen.append(" ".join(x[0] for x in asked))
+    st["objs"]["BBD_Delay"] = cat_block("BBD Delay", Delay=.3, Feedback=.3, LFOSpeed=.2, LFODepth=.1)
+    rclose(page)
+    show(page, st, "BBD Delay")
+    c = js(page, KC)
+    ok([c[k] for k in ("Delay", "Feedback", "LFODepth")] == ["478 ms", "30", "10"] and not any(re.search(r"\.\d*0( |$)", x) for x in c.values() if "dB" not in x), "W56 block f) a delay: ms, and no unit where none is known (%r)" % c)
+    ok(not errs, "W56 block f) no page errors: %s" % errs[:3])
+    ctx.close()
+    # every number of the catalog, along its range and a step further
+    st = dev_state("TST-YOU", names=["YOU", "TST-YOU"])
+    names = [x["block"] for x in json.load(open(os.path.join(ROOT, "data", "block_params_community.json"), encoding="utf-8"))["blocks"]]
+    ctx, page, errs = rem_page(browser, dict(kw), st, view=None)
+    o = page.evaluate("""(L) => { const F = window.__flexrigRemote, bad = [], units = {}; let n = 0;
+      L.forEach(([b, ps]) => Object.keys(ps).forEach(k => { const m = ps[k], g = ((m['x-options'] || {}).grid) || 0; if (m.type !== 'number' || m.minimum === undefined) return; m._u = F.unitGuess({ type: b, name: b, path: b }, k, m);
+        if (m._u) units[m._u] = (units[m._u] || 0) + 1;
+        for (let i = 0; i <= 20; i++) { const e = F.toDisp(m, i / 20), s = F.toNorm(m, g ? Math.min(m.maximum, Math.round(e / g) * g) : e), a = F.rd(m, s), d = F.toDisp(m, s), y = F.toNorm(m, d + g), q = /^(−?)(\\d+)(?:\\.(\\d+))?(?: (dB|Hz|kHz|ms))?$/.exec(a); n++;
+          if (!q || (q[3] && /0$/.test(q[3]) && q[4] !== 'dB') || (q[3] || '').length > (+q[2] >= 10 || q[4] === 'kHz' ? 1 : 2) || (q[4] === 'Hz' && +q[2] >= 1000)) bad.push([b, k, i, a]);
+          else if (Math.abs((q[1] ? -1 : 1) * parseFloat(q[2] + '.' + (q[3] || 0)) * (q[4] === 'kHz' ? 1000 : 1) - d) > (q[4] === 'kHz' ? 50.1 : (+q[2] >= 10 ? 0.0501 : 0.00501) + g / 1000)) bad.push([b, k, i, a, d]);
+          if (g && d + g <= m.maximum && F.rd(m, s, true) === F.rd(m, y, true)) bad.push([b, k, i, 'step', F.rd(m, y, true)]); } }));
+      return { n: n, bad: bad.slice(0, 6), k: bad.length, units: units }; }""", [[x, cat_block(x)["meta"]["properties"]] for x in names])
+    ok(o["n"] > 15000 and o["k"] == 0 and set(o["units"]) == {"dB", "Hz", "ms"}, "W56 block f) every number of 136 blocks: short, true, and a step is seen (%r)" % o)
+    ctx.close()
+
+    # ================================================================ g) side B's keys by their own names, plain meanings
+    st, ctx, page, errs = opened("Amp", dict(DBL, GainA=.62, GainA2=.78))
+    c = js(page, "return all('#frr-kp .kc').map(e => [e.dataset.k, e.querySelector('.rl b').textContent, (e.querySelector('.gl') || {}).textContent || '', Array.from(e.querySelectorAll('button, input, select')).map(x => x.getAttribute('aria-label') || '').join('|')]);")
+    b2 = [x for x in c if x[0].endswith("2")]
+    ok(len(b2) > 15 and all(x[1] == x[0][:-1] and all(y.startswith("앰프 B " + x[1]) for y in x[3].split("|") if y) for x in b2), "W56 block g) B's keys stand without the 2, and are called 앰프 B for a screen reader (%r)" % [x for x in b2 if x[1] != x[0][:-1]][:4])
+    ok([x[2] for x in c if x[0] in ("GainA", "GainA2", "GainB", "GainB2")] == ["게인", "", "게인", ""] and not any(re.search("내부|추정|미확인|계열", x[2]) for x in c), "W56 block g) 게인, and nothing where nothing is known (%r)" % [x[:3] for x in c if x[0].startswith("Gain")])
+    b = press("GainA2", "up")
+    ok(len(b) == 1 and list(b[0]) == ["GainA2"] and last().startswith("방금 4 Amp 앰프 B GainA 79") and val("GainA2") == "79" and st["objs"]["Amp"]["props"]["GainA"] == .62, "W56 block g) + on B's GainA: GainA2 sent, and the line says 앰프 B GainA (%r, %r)" % (b, last()))
+    typed("GainA2", "40")
+    ok(asked[-1][0].startswith("앰프 B GainA 값") and "앰프 B GainA 40" in last(), "W56 block g) the number entry too (%r, %r)" % (asked[-1], last()))
+    seen += [last(), " ".join(" ".join(x[1:]) for x in c)]
+    gl = json.loads(re.search(r"^  var GL = (\{.*\});$", open(os.path.join(ROOT, "web", "flexrig.user.js"), encoding="utf-8").read(), flags=re.M).group(1))
+    ok(len(gl) > 80 and not [v for v in gl.values() if re.search("내부|추정|미확인|계열|여부", v) or len(v) > 26], "W56 block g) no meaning is a note of the workshop (%r)" % [(k, v) for k, v in gl.items() if re.search("내부|추정|미확인|계열|여부", v) or len(v) > 26])
+    ok(not errs, "W56 block g) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ h) 320x568: the side that waits is one line, the first knobs are in view
+    for n, p in (("Amp", dict(DBL, Type=7, Type2=21)), ("Cab", dict(DBL, CabType=3, CabType2=9))):
+        st, ctx, page, errs = opened(n, p, (320, 568))
+        o = js(page, """const b = e => e.getBoundingClientRect(), w = q('.mdo'), f = b(q('#frr-last')).top; return [b(w).height, Array.from(w.querySelectorAll('.mdl')).map(e => b(e).height), all('#frr-kp .kpg:first-of-type .kc').slice(0, 2).map(e => Math.round(f - b(e.querySelector('.kd') || e).bottom)), Array.from(w.querySelectorAll('.mdl')).every(e => e.getAttribute('aria-label').length > 12)];""")
+        ok(o[0] <= 48 and min(o[1]) >= 44 and min(o[2]) >= 0 and o[3], "W56 block h) %s at 320x568 (%r)" % (n, o))
+        ctx.close()
     bad = [x for x in seen if re.search("꼭|바로|따로|보통|—", x)]
     ok(seen and not bad, "W56 block no banned word")
 

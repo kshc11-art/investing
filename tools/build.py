@@ -1125,12 +1125,23 @@ REMOTE_URL = "https://kshc11-art.github.io/investing/web/flexrig.user.js"
 
 def remote_gloss(D):
     """Key -> short Korean meaning for the remote's value rows (22 doc 3.2 B link): the meaning up to its first
-    ' · ', ' (' or ' ['."""
+    ' · ', ' (' or ' [', or its own 'short' where that is no line for a player ('' none)."""
     out = {}
     for k, v in sorted(D["gloss"].get("keys", {}).items()):
         m = isinstance(v, dict) and v.get("meaning")
+        if m and v.get("short", m):
+            out[k] = v.get("short") or re.split(r" · | \(| \[", m, maxsplit=1)[0].strip()
+    return out
+
+
+def remote_units(D):
+    """Key -> dB, Hz or ms where the glossary's unit is that one alone (not 'per block'); the remote shows it where the unit
+    itself names none and the range fits (unitGuess)."""
+    out = {}
+    for k, v in sorted(D["gloss"].get("keys", {}).items()):
+        m = re.match(r"(?:−12\.0~\+12\.0 )?(dB|Hz|ms)\b", (v.get("unit") or "").replace("로", " 로") if isinstance(v, dict) else "")
         if m:
-            out[k] = re.split(r" · | \(| \[", m, maxsplit=1)[0].strip()
+            out[k] = m.group(1)
     return out
 
 
@@ -1272,6 +1283,10 @@ def remote_text(D, errors):
     t = re.sub(r"var RV = '[^']*';", "var RV = '%s';" % VERSION, t, count=1)
     gl = json.dumps(remote_gloss(D), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     t = re.sub(r"var GL = \{[^\n]*\};", lambda m: "var GL = %s;" % gl, t, count=1)
+    gu = json.dumps(remote_units(D), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    if len(re.findall(r"^  var GU = \{[^\n]*\};$", t, flags=re.M)) != 1:
+        errors.append("web/flexrig.user.js: the line `var GU` is not there once")
+    t = re.sub(r"^  var GU = \{[^\n]*\};$", lambda m: "  var GU = %s;" % gu, t, count=1, flags=re.M)
     md = json.dumps(remote_models(D), ensure_ascii=False, separators=(",", ":"))
     t = re.sub(r"var MD = \{[^\n]*\};", lambda m: "var MD = %s;" % md, t, count=1)
     kd = remote_kinds(errors)
