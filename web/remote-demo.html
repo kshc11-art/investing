@@ -29,7 +29,7 @@ button:active,a:active{opacity:.7}
 <p id="say">기기 없이 눌러 보기 · 보내는 것 없음</p>
 <button type="button" id="go">리모컨 열기</button>
 <button type="button" id="anew">처음 상태로</button>
-<a href="index.html#remote">매뉴얼</a>
+<a href="index.html#diag">매뉴얼</a>
 </main>
 <script>
 /* The pretend unit: it answers window.fetch for /api/v1/ from the state of this page and refuses every other address, so
@@ -249,7 +249,7 @@ button:active,a:active{opacity:.7}
   Object.defineProperty(window, 'fetch', { value: answer, writable: false, configurable: false });
 })();
 </script>
-<script src="flexrig.user.js?v=0.34.2" data-flexrig-open></script>
+<script src="flexrig.user.js?v=0.35.0" data-flexrig-open></script>
 <script>
 (function () {
   'use strict';

@@ -13,6 +13,7 @@ Sources
   data/checks.json                check tables (E, H, S, X, N, M)
   data/troubles.json              troubleshooting tables (doc 24)
   data/tutorials.json             step-by-step procedures (doc 07 12장, web 배우기)
+  data/theory.json                the course 기타 이론 (web #learn--theory, doc 23 6장)
   data/param_glossary.json        parameter meanings (doc 11, web)
   data/flexprime_models.json      official model list (doc 11, 12, web)
   data/block_params_community.json community parameter catalog
@@ -39,8 +40,8 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.34.2"
-DATE = "2027-01-01"
+VERSION = "0.35.0"
+DATE = "2027-01-02"
 # v0.32.0: the manual opens without the network (sw.js). To turn it off: OFFLINE = False, build, one commit; sw.js is then
 # written in its off form (it deletes its copies and unregisters) and the page does the same. sw.js is never deleted from the
 # repository, also when a release is taken back: a missing sw.js leaves the old worker and its copy on the phones.
@@ -101,6 +102,7 @@ def load_all():
     D["troubles"] = jload("data", "troubles.json")["groups"]
     D["tut"] = jload("data", "tutorials.json")
     D["tones"] = jload("data", "tones.json")
+    D["theory"] = jload("data", "theory.json")
     D["gloss"] = jload("data", "param_glossary.json")
     D["midi"] = jload("data", "midi_cc.json")
     D["features"] = jload("data", "features.json")
@@ -1346,6 +1348,7 @@ def web_data(D, md_texts, errors):
         "checks": D["checks"],
         "troubles": D["troubles"],
         "tutorials": T,
+        "theory": {"lessons": D["theory"]["lessons"]},
         "tones": D["tones"],
         "glossary": D["gloss"]["keys"],
         "screenLabels": D["gloss"]["screenLabels"],
@@ -1372,7 +1375,7 @@ def check_routes(data, errors):
         [("check", it["id"]) for g in data["checks"] for it in g["items"]] + \
         [("trouble", it["id"]) for g in data["troubles"] for it in g["items"]] + \
         [("tutorial", t["id"]) for t in data["tutorials"]["tutorials"]] + [("category", c) for c in data["tutorials"]["order"]] + \
-        [("tone", t["id"]) for t in data["tones"]["tones"]]
+        [("tone", t["id"]) for t in data["tones"]["tones"]] + [("lesson", t["id"]) for t in data["theory"]["lessons"]]
     for kind, v in parts:
         if not ROUTE_RE.match(v):
             errors.append("web route: %s id %r must be ASCII letters/digits/single hyphens" % (kind, v))
