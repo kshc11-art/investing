@@ -26247,7 +26247,7 @@ def w46_find(browser, kw):
     # a model name with a scene-like token, and words that only start like 크다/작다
     r = rows("B2 Drive")
     ok(r[:1] and r[0][:2] == ["모델", "B2 Drive"] and not need(r), "W46F 'B2 Drive' opens the model, no row in front (%r)" % [x[:3] for x in r[:2]])
-    for q, want in (("페달 작동 안됨", "#doc--16"), ("드라이브 크런치", "#doc--10")):
+    for q, want in (("페달 작동 안됨", "#doc--16"), ("드라이브 크런치", "#learn--fx--drive")):  # v0.36.0: the lesson of 오버드라이브 before the document
         r = rows(q)
         ok(r[:1] and r[0][2] == want and "음량" not in head() and not need(r), "W46F '%s' is not read as 음량 (%r, %r)" % (q, head(), [x[:3] for x in r[:2]]))
     # final review: a unit word plus a connection word about cables, USB, Bluetooth, the amp, MIDI or an FRFR is not the
@@ -39774,6 +39774,233 @@ def w58_neck(browser, kw):
         c.close()
     ok(not errs, "W58 지판: no page error (%r)" % errs[:2])
 
+# ---------------------------------------------------------------- v0.36.0 이펙터 학습: starting points, the turn table, 한 걸음 더, 귀로 맞히기
+W59_BEAT = {"1/16": .25, "1/8T": 1 / 3., "1/8": .5, "1/4T": 2 / 3., "3/16": .75, "1/4": 1, "1/2": 2, "Bar": 4}
+W59_BPM = {"stab": 90, "arp": 96, "chords": 96, "riff": 110, "lead": 80}  # the phrases of the demos
+# what 한 걸음 더 and the table calculate, calculated again: {kind: [the words as they must stand]}
+def w59_sums():
+    import math
+    db = lambda x: 20 * math.log10(x)
+    cents = lambda hz, ms: 1200 * math.log2(1 + 2 * math.pi * hz * ms / 1000)
+    T = {"delay": ["0.5는 반복마다 −%.0f dB, 0.3은 −%.1f dB" % (-db(.5), -db(.3)), " · ".join("%d" % round(60000 / 120. * b) for b in (1, .75, .5, 2 / 3.)), "네 번째 반복은 %d ms 어긋남" % round(4 * (60000 / 120. - 60000 / 122.)),
+                   " · ".join("%d" % (500 / 20. * k) for k in (1, 3, 5)) + " Hz처럼 %d Hz 간격" % (1000 / 20)],
+         "comp": ["3 : 1에서 9 dB 넘으면 %d dB만 남아 %d dB 줄어듦" % (9 / 3, 9 - 9 / 3)],
+         "dist": ["−%.1f · −%.0f · −%.0f dB" % tuple(-db(1. / n) for n in (3, 5, 7))],
+         "pitch": ["%.1f %%, 온음이면 %.1f %% 내려감" % (100 * (1 - 2 ** (-1 / 12.)), 100 * (1 - 2 ** (-2 / 12.))), "82 Hz가 %d Hz" % round(82.41 * 2 ** (-2 / 12.)), "두세 번 재면 %d~%d ms" % (2000 / 82.41, 3000 / 82.41), "%d~%d ms. 낮은 줄" % (2000 / 329.6, 3000 / 329.6)],
+         "chorus": ["0.8 Hz면 ±%d센트, 1.6 Hz면 ±%d센트" % (round(cents(.8, 2)), round(cents(1.6, 2)))],
+         "flanger": ["1 ms면 500 · 1500 · 2500 Hz, 5 ms면 100 · 300 · 500 Hz", "120이면 %g Hz, 90이면 %g Hz" % (120 / 240., 90 / 240.)],
+         "phaser": ["100이면 %.2f, 두 마디에 한 번이면 %.2f" % (100 / 240., 100 / 480.)],
+         "trem": ["100 BPM이면 %.1f · %g · %.1f Hz" % (100 / 30., 100 / 20., 100 / 15.), "약 %.1f dB 작음" % (-10 * math.log10(.375))],
+         "reverb": ["70 BPM 발라드는 %.1f초" % (2 * 60 / 70.)],
+         "cab": ["1 ms에 34 cm", "1024샘플은 %d ms, 2048은 %d ms" % (round(1024 / 48.), round(2048 / 48.)), "3.4 cm 다르면 0.1 ms 늦고, 같은 크기로 섞으면 5 kHz"],
+         "synth": ["한 마디에 %d ms, 여덟 마디면 %d ms" % (round(240000 / 120. - 240000 / 121. + .45), round(8 * (240000 / 120. - 240000 / 121.)))]}
+    return T
+
+
+def w59_fx(browser, kw):
+    """v0.36.0 이펙터 학습: every kind has starting points (values of the unit's own block, the demo takes them, 되돌리기), a table that says
+    what each knob of each block does and moves the demo, 한 걸음 더, 귀로 맞히기 with its result in the record; found by search; fits every screen."""
+    L = json.load(open(os.path.join(ROOT, "data", "param_glossary.json"), encoding="utf-8"))["lessons"]
+    CAT = json.load(open(os.path.join(ROOT, "data", "block_params_community.json"), encoding="utf-8"))["blocks"]
+    nm = lambda x: re.sub(r"[^a-z0-9+\-]+", "", x.lower())
+    BL = {nm(b["block"]): b for b in CAT}
+    for a, b in (("hybridsynth", "hybrid"), ("db-33organ", "db-33"), ("electricpiano", "electric"), ("buddabudwah", "budwah"), ("cverb", "c-verb"), ("d1distortion", "d1dist"), ("acousticsim", "acoustsim"), ("10freqeq", "tenfreqeq")):
+        BL[a] = BL[b]
+    ctx = browser.new_context(**dict(kw, viewport={"width": 390, "height": 844}))
+    p = ctx.new_page()
+    errs = []
+    p.on("pageerror", lambda e: errs.append(str(e)))
+    p.goto(URL)
+    SUM, nuse, nrow, nsl = w59_sums(), 0, 0, 0
+    minus = lambda v: "On" if v is True else "Off" if v is False else str(v).replace("-", "−", 1) if str(v).startswith("-") else re.sub(r"\.0$", "", str(v))
+    for c in L["order"]:
+        X = L["cats"][c]
+        go(p, "#learn--fx--" + c)
+        # ---- starting points
+        r = p.evaluate("""() => { const o = [], V = document.querySelector('#view'), at = () => JSON.stringify(window.FLEXAPP.fx.now().set), d0 = at();
+            const n = V.querySelectorAll('[data-fxu]').length;
+            for (let i = 0; i < n; i++) { V.querySelector('[data-fxu="' + i + '"]').click();
+              const s = window.FLEXAPP.fx.now(); o.push({ n: V.querySelector('[data-fxu="' + i + '"]').textContent, on: V.querySelectorAll('.fxuc [aria-pressed=true]').length, m: V.querySelector('.fxvh .btag').textContent,
+                s: [...V.querySelectorAll('.fxvs li')].map(l => [l.children[0].textContent, l.children[1].textContent]), t: V.querySelector('.fxv').innerText, id: s.id, src: s.src, set: s.set, sel: V.querySelector('#fxblk').value, dem: V.querySelectorAll('.fx-dsel [aria-pressed=true]').length, viz: !!V.querySelector('.fx-dw:not([hidden]) .fx-viz svg') }); }
+            V.querySelector('[data-fxu="-1"]').click();
+            return { o: o, back: at() === d0, left: V.querySelectorAll('.fxv').length, on: V.querySelectorAll('.fxuc [aria-pressed=true]').length }; }""")
+        bad = []
+        for u, o in zip(X["uses"], r["o"]):
+            nuse += 1
+            want = [[k, minus(v)] for k, v in u["s"].items()]
+            d = u["demo"]
+            if [o["n"], o["on"], o["m"], o["sel"], o["id"], o["src"], o["dem"], o["viz"]] != [u["n"], 1, u["m"], u["m"], d["id"], d["src"], 0, True] or o["s"] != want or o["set"] != d["set"] or " ".join(u["why"].split())[:12] not in " ".join(o["t"].split()):
+                bad.append((u["n"], o["s"], want))
+            if u.get("t"):
+                sy, b = [v for k, v in u["s"].items() if k.endswith("_Synced")][0], W59_BPM[d["src"]]
+                x = 60000. / b * W59_BEAT[sy] if u["t"]["u"] == "ms" else b / 60. / W59_BEAT[sy]
+                if ("이면 %d ms" % round(x) if u["t"]["u"] == "ms" else "이면 %.2f Hz" % x) not in o["t"]:
+                    bad.append((u["n"], "time", round(x, 2), o["t"][-60:]))
+        ok(len(r["o"]) == len(X["uses"]) >= 3 and not bad, "W59 %s: %d starting points, each shows the values it sets and gives the demo its sound (%r)" % (c, len(r["o"]), bad[:2]))
+        ok(r["back"] and r["left"] == 0 and r["on"] == 0, "W59 %s: 되돌리기 gives the demo back" % c)
+        # ---- the table of each block: a row for what the catalog has, its ends the block's, each slider moves the demo
+        t = p.evaluate("""() => { const V = document.querySelector('#view'), F = window.FLEXAPP.fx, S = V.querySelector('#fxblk'), c = location.hash.split('--')[2];
+            const fire = (e, t) => e.dispatchEvent(new Event(t, { bubbles: true }));
+            return [...S.options].map(o => { S.value = o.value; fire(S, 'change');
+              const rows = [...V.querySelectorAll('#fxtn .tnr')], keys = F.par(o.value).map(q => q[0]), names = new Set(keys.map(k => F.turn(c, o.value, k)[0]).filter(Boolean));
+              const sl = [...V.querySelectorAll('#fxtn input')].map(i => { const k = i.getAttribute('data-fxn'), d = F.turn(c, o.value, k)[1].d, out = i.closest('.tnr').querySelector('output'), g = []; [0, 1000].forEach(v => { i.value = v; fire(i, 'input'); g.push(out.textContent, F.now().set[d[0]]); }); return [k].concat(g); });
+              return { m: o.value, rows: rows.length, names: names.size, none: keys.filter(k => !F.turn(c, o.value, k)[1]), sl: sl, word: rows.filter(x => !x.querySelector('.tnh span').textContent).length }; }); }""")
+        bad = []
+        for b in t:
+            nrow += b["rows"]
+            amp = "AMP" if c == "amp" else ""
+            if b["rows"] != b["names"] or b["none"] or b["word"] or b["rows"] < 1:
+                bad.append((b["m"], b["rows"], b["names"], b["none"][:3]))
+            cb = BL.get(nm(b["m"]))
+            for k, lo, dlo, hi, dhi in b["sl"]:
+                nsl += 1
+                if dlo is None or dhi is None or dlo == dhi:
+                    bad.append((b["m"], k, "the demo did not move", dlo, dhi))
+                q = [x for x in (cb or {"params": []})["params"] if x["key"] == k]
+                f = lambda s: float(s.replace("−", "-"))
+                if q and (abs(f(lo) - q[0]["min"]) > .011 + abs(q[0]["min"]) * .01 or abs(f(hi) - q[0]["max"]) > .011 + abs(q[0]["max"]) * .01):
+                    bad.append((b["m"], k, lo, hi, q[0]["min"], q[0]["max"]))
+        ok(t and not bad, "W59 %s: %d blocks, a row and a word for every knob, the ends are the block's, the demo follows (%r)" % (c, len(t), bad[:3]))
+        # ---- 한 걸음 더
+        p.click("[data-fxtab=deep]")
+        d = p.evaluate("() => { const V = document.querySelector('#view .fx-pane[data-pane=deep]'); return [V.hidden, V.querySelectorAll('.fxd dt').length, V.querySelectorAll('.fxf > li').length, V.textContent]; }")
+        miss = [x for x in SUM.get(c, []) if x not in json.dumps([X["deep"], X["turn"]], ensure_ascii=False)]
+        ok(not d[0] and d[1] == len(X["deep"]) >= 3 and d[2] == len(X["fix"]) >= 3 and not miss, "W59 %s: %d facts, %d pairs of 들리는 것, 돌릴 것; the sums are right (%r)" % (c, d[1], d[2], miss))
+        ok(not re.search("—|꼭|바로|따로|보통", d[3] + p.text_content("#fxuses") + p.text_content("#fxtn") + p.text_content("#fxear")), "W59 %s: none of the words this app does not use" % c)
+        p.click("[data-fxtab=knob]")
+    ok(nuse >= 70 and nrow > 500 and nsl > 150, "W59 in all %d starting points, %d rows, %d knobs that sound" % (nuse, nrow, nsl))
+    # ---- a knob far from the demo: the play button beside the block, one sound, the knob while it plays
+    go(p, "#learn--fx--wah")
+    p.click("[data-fxd='0']")
+    p.select_option("#fxblk", "Env Filter")
+    p.click(".fxbl [data-fx=play]")
+    st = p.evaluate("() => [window.FLEXAPP.fx.on(), [...document.querySelectorAll('#view [data-fx=play]')].map(b => b.getAttribute('aria-pressed'))]")
+    ok(st[0] == "wah:0" and st[1] == ["true", "false", "true"], "W59 the play button of the table starts the demo of the page (%r)" % st)
+    p.evaluate("() => { const i = document.querySelector('#fxtn [data-fxn=Sensitivity]'); i.value = 900; i.dispatchEvent(new Event('input', { bubbles: true })); }")
+    st = p.evaluate("() => [window.FLEXAPP.fx.now().id, window.FLEXAPP.fx.now().set.sens, document.querySelector('.fxbl [data-fx=play]').getAttribute('data-k')]")
+    ok(st == ["autowah", 90, "wah:1"], "W59 a knob the demo on the page does not have brings the one that has it (%r)" % st)
+    p.evaluate("() => { const b = document.querySelector('.fxbl [data-fx=play]'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); }")
+    ok(p.evaluate("() => window.FLEXAPP.fx.on()") == "wah:1", "W59 it plays")
+    go(p, "#learn--fx")
+    ok(p.evaluate("() => window.FLEXAPP.fx.on()") == "", "W59 leaving stops it")
+    # ---- search by what a player asks for and what he hears
+    for w, h in (("슬랩백", "delay"), ("서프", "reverb"), ("반음 내린 튜닝", "pitch"), ("솔로가 반복에 묻힘", "delay")):
+        r = p.evaluate("w => window.FLEXAPP.search(w).slice(0, 3).map(x => x.go)", w)
+        ok("#learn--fx--" + h in r, "W59 찾기 %s leads to %s (%r)" % (w, h, r))
+    ok(not errs, "W59 no page errors: %s" % errs[:3])
+    ctx.close()
+    # ---- every screen: nothing wider, everything to press 44 px
+    for w, h, z in ((320, 640, "1"), (390, 844, "1.4"), (844, 390, "1")):
+        cx = browser.new_context(**dict(kw, viewport={"width": w, "height": h}))
+        q = cx.new_page()
+        q.goto(URL)
+        q.evaluate("z => document.documentElement.style.setProperty('--uiz', z)", z)
+        bad = []
+        for c in L["order"]:
+            go(q, "#learn--fx--" + c)
+            for tab in ("knob", "deep"):
+                q.click("[data-fxtab=%s]" % tab)
+                if tab == "knob":
+                    q.click("[data-fxu='0']")
+                    q.evaluate("() => document.querySelectorAll('#view .fx-pd').forEach(d => { d.open = true; })")
+                r = q.evaluate("""z => { const V = document.querySelector('#view'), W = document.documentElement.clientWidth;
+                    const wide = [...V.querySelectorAll('.fxuc *,.fxv *,.fxbl *,#fxtn *,.fxd *,.fxf *,#fxear *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > W + 1 || b.left < -1) && !e.closest('.seg'); }).map(e => e.className + ' ' + e.textContent.slice(0, 20));
+                    const small = [...V.querySelectorAll('.fxuc button,.fxv button,.fxbl select,.fxbl button,#fxtn input,#fxear button')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.height < 43.5; }).map(e => e.outerHTML.slice(0, 60) + Math.round(e.getBoundingClientRect().height));
+                    return [document.documentElement.scrollWidth - W, wide.slice(0, 3), small.slice(0, 3)]; }""", float(z))
+                if r[0] > 1 or r[1] or r[2]:
+                    bad.append((c, tab, r))
+        ok(not bad, "W59 %dx%d letters %s: eighteen lessons fit, 44 px to press (%r)" % (w, h, z, bad[:2]))
+        cx.close()
+
+
+def w59_ear(browser, kw):
+    """v0.36.0 귀로 맞히기: the two sounds of a question are equally loud and differ by what is asked for, in all three levels; a round of five,
+    A and B in one tap each, the answer, its result in the record, on the list, and in another phone's record."""
+    L = json.load(open(os.path.join(ROOT, "data", "param_glossary.json"), encoding="utf-8"))["lessons"]
+    ctx = browser.new_context(**dict(kw, viewport={"width": 390, "height": 844}))
+    p = ctx.new_page()
+    errs = []
+    p.on("pageerror", lambda e: errs.append(str(e)))
+    p.goto(URL)
+    go(p, "#learn--fx")
+    # measured on the sounds themselves. side: left minus
+    # right, crest: peak against the mean, quiet: the softest tenth against the whole, gaps: how many twentieths of a second are 20 dB under the whole, light: above 200 Hz against below, bright: 1.5 kHz
+    p.evaluate("""() => { const F = window.FLEXAPP.fx, N = 2048;
+      window.__m = (b) => { const l = b.getChannelData(0), r = b.getChannelData(1), n = l.length; let s = 0, pk = 0, sd = 0; const fr = [];
+        for (let i = 0; i < n; i++) { const e = l[i] * l[i] + r[i] * r[i]; s += e; pk = Math.max(pk, Math.abs(l[i]), Math.abs(r[i])); sd += (l[i] - r[i]) ** 2; const k = Math.floor(i / 2205); fr[k] = (fr[k] || 0) + e; }
+        const g = fr.slice(0, Math.floor(n / 2205)).sort((a, c) => a - c), t = g.slice(0, Math.ceil(g.length / 10)).reduce((a, c) => a + c, 0) / Math.ceil(g.length / 10) / 2205;
+        // one-pole filters at 200 Hz and 1.5 kHz: shares of the energy below and above
+        const split = (fc) => { const k = Math.exp(-2 * Math.PI * fc / b.sampleRate); let y = 0, lo = 0, hi = 0; for (let i = 0; i < n; i++) { y = (1 - k) * l[i] + k * y; lo += y * y; hi += (l[i] - y) ** 2; } return 10 * Math.log10((hi + 1e-9) / (lo + 1e-9)); };
+        return { rms: 20 * Math.log10(Math.sqrt(s / n / 2)), crest: 20 * Math.log10(pk / Math.sqrt(s / n / 2)), side: 10 * Math.log10((sd + 1e-9) / s), quiet: 10 * Math.log10((t + 1e-12) / (s / n)), bright: split(1500), light: split(200), gaps: fr.filter(x => x / 2205 < s / n / 100).length, nan: !(s > 0) }; };
+      window.__two = (pr) => Promise.all(pr.map(x => new Promise(d => F.render(x, 44100, (b) => d(b && window.__m(b)))))); }""")
+    # {kind: {question: (what is measured, 1 = the right one has more of it)}}; the others only have to differ and be as loud
+    WANT = {"comp": {0: ("crest", -1), 1: ("crest", 1), 3: ("crest", 1)}, "boost": {1: ("light", 1), 2: ("bright", 1)}, "drive": {0: ("crest", -1), 1: ("bright", 1), 2: ("bright", -1), 3: ("crest", 1)},
+            "dist": {0: ("crest", -1), 1: ("bright", -1), 2: ("light", 1)}, "fuzz": {1: ("crest", 1), 2: ("bright", -1)}, "eq": {1: ("light", 1), 2: ("bright", -1), 3: ("bright", 1)}, "wah": {0: ("bright", 1), 2: ("bright", 1)},
+            "chorus": {2: ("side", 1)}, "trem": {1: ("quiet", -1)}, "delay": {0: ("quiet", 1), 3: ("bright", -1)}, "reverb": {0: ("quiet", 1), 2: ("quiet", 1), 3: ("bright", -1)},
+            "dyn": {1: ("gaps", 1)}, "amp": {0: ("crest", -1), 2: ("light", -1), 3: ("bright", 1)}, "cab": {0: ("bright", 1), 1: ("bright", -1), 2: ("light", 1)}, "synth": {0: ("bright", 1)}}
+    for c in L["order"]:
+        bad = []
+        for i, q in enumerate(L["cats"][c]["ear"]):
+            for lv, pr in enumerate(q["lv"]):
+                sp = [dict(id=q["id"], src=q["src"], set=dict(q.get("set") or {}, **{q["k"]: z})) if "k" in q else dict(id=z["id"], src=q["src"], set=z["set"]) for z in pr]
+                a, b = p.evaluate("pr => window.__two(pr)", sp)
+                if not a or not b or a["nan"] or b["nan"]:
+                    bad.append((i, lv + 1, "no sound"))
+                    continue
+                if min(a["rms"], b["rms"]) < -26 or max(a["crest"] + a["rms"], b["crest"] + b["rms"]) > 0:  # one of them may stay a little under the other (its peak is at the top): the page brings them together, seen below
+                    bad.append((i, lv + 1, "too soft or clipped", round(a["rms"], 1), round(b["rms"], 1)))
+                w = WANT.get(c, {}).get(i)
+                if w and not (a[w[0]] - b[w[0]]) * w[1] > .05:
+                    bad.append((i, lv + 1, w[0], round(a[w[0]], 2), round(b[w[0]], 2)))
+        ok(not bad, "W59 ear %s: both sides of %d questions sound, and the right one has what is asked (%r)" % (c, len(L["cats"][c]["ear"]), bad[:4]))
+    # ---- a round on the page
+    go(p, "#learn--fx--delay")
+    p.click("#fxear [data-fxq=lv][data-a='2']")
+    p.click("#fxear [data-fxq=go]")
+    seen = []
+    for i in range(5):
+        p.wait_for_selector("#fxear [data-fxq=ans]", timeout=15000)
+        r = p.evaluate("() => { const e = window.FLEXAPP.fx.ear(); return { right: e.right, side: e.side, on: window.FLEXAPP.fx.on(), ask: document.querySelector('#fxask').textContent, loud: e.buf.map(b => window.__m(b).rms), lit: document.querySelectorAll('#fxear .th-q i.now').length, said: document.querySelector('#fxsay').textContent }; }")
+        seen.append(r["ask"])
+        ok(r["on"] == "ear:delay" and r["side"] == 0 and r["lit"] == 1 and r["said"] == "" and abs(r["loud"][0] - r["loud"][1]) < .2, "W59 ear question %d: it plays A, nothing given away, equally loud (%r)" % (i + 1, r["loud"]))
+        p.click("#fxear [data-fxq=side][data-a='1']")
+        ok(p.evaluate("() => [window.FLEXAPP.fx.ear().side, document.querySelector('#fxear [data-fxq=side][data-a=\"1\"]').getAttribute('aria-pressed')]") == [1, "true"], "W59 ear question %d: B" % (i + 1))
+        pick = r["right"] if i else 1 - r["right"]
+        p.click("#fxear [data-fxq=ans][data-a='%d']" % pick)
+        q = [x for x in L["cats"]["delay"]["ear"] if x["ask"] == r["ask"]][0]
+        v = q["lv"][1] if r["right"] == 0 else q["lv"][1][::-1]
+        s = p.inner_text("#fxsay")
+        ok(s.startswith("맞음" if i else "아님") and q["tell"] in s and "A %s" % v[0] in s and "B %s" % v[1] in s, "W59 ear question %d: the answer, what gives it away, the two values (%r)" % (i + 1, s))
+        ok(p.locator("#fxear .tho.y").get_attribute("data-a") == str(r["right"]) and p.evaluate("() => window.FLEXAPP.fx.ear().side") == r["right"], "W59 ear question %d: the right one is marked and heard" % (i + 1))
+        p.click("#fxear [data-fxq=next]")
+    ok(all(a != b for a, b in zip(seen, seen[1:])), "W59 ear: no question twice in a row (%r)" % seen)
+    ok("다섯 가운데 4" in p.inner_text("#fxear") and p.evaluate("() => window.FLEXAPP.fx.on()") == "", "W59 ear: the round ends, it is quiet")
+    ok(p.locator("#fxear [data-fxq=go]").count() == 2, "W59 ear: from four of five on the smaller difference is offered")
+    KEPT = "() => { const r = window.FLEXAPP.REC().tut, o = {}; Object.keys(r).filter(k => /^FX\\./.test(k)).forEach(k => { o[k] = r[k].q; }); return o; }"
+    ok(p.evaluate(KEPT) == {"FX.delay.q2": 4}, "W59 ear: the result is kept (%r)" % p.evaluate(KEPT))
+    w50_stored(ctx, p)
+    p.reload()
+    go(p, "#learn--fx")
+    li = p.evaluate("() => [...document.querySelectorAll('#view .fx-cats a')].map(a => [a.getAttribute('href'), a.getAttribute('aria-label').includes('귀로 맞히기 중간 4/5'), [...a.querySelectorAll('.fxmk i')].map(i => i.className)])")
+    ok([x for x in li if x[1] or x[2]] == [["#learn--fx--delay", True, ["", "y", ""]]], "W59 ear: the list shows what was practised (%r)" % [x for x in li if x[2]])
+    # ---- the other phone
+    go(p, "#diag--records")
+    A = p.input_value("#exportbox")
+    c2 = browser.new_context(**kw)
+    q = c2.new_page()
+    q.goto(URL)
+    q.wait_for_timeout(1100)
+    go(q, "#learn--fx--comp")
+    q.evaluate("() => { const R = window.FLEXAPP.REC(); R.tut['FX.comp.q1'] = { q: 3, t: new Date().toISOString().slice(0, 19).replace('T', ' ') }; R.tut['FX.delay.q2'] = { q: 1, t: '2026-01-01 00:00:00' }; }")
+    go(q, "#diag--records")
+    q.fill("#importbox", A)
+    q.click("[data-importtxt]")
+    q.wait_for_function("() => /건 가져옴/.test(document.querySelector('#importmsg').textContent)", timeout=5000)
+    ok(q.evaluate(KEPT) == {"FX.comp.q1": 3, "FX.delay.q2": 4}, "W59 ear: two phones put together, the newer result of each stands (%r)" % q.evaluate(KEPT))
+    c2.close()
+    ok(not errs, "W59 ear no page errors: %s" % errs[:3])
+    ctx.close()
+
 
 # ---- W59 리모컨 시작값 (v0.36.0, [ST] of web/flexrig.user.js)
 W59_PUT = "/api/v1/object-properties"
@@ -41509,6 +41736,8 @@ def main():
             w59_tap(browser, kw)
             w59_read6(browser, kw)
             w59_rhlook(browser, kw)
+            w59_fx(browser, kw)
+            w59_ear(browser, kw)
             w57_theory2(browser, kw)
             w57_thlook(browser, kw)
             w55_rig(browser, kw)

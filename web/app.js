@@ -1668,6 +1668,8 @@
     arp: { bpm: 96, len: 8, dec: 0.9965, br: 0.55, n: [[0, 'E3'], [0.5, 'B3'], [1, 'E4'], [1.5, 'G4'], [2, 'C3'], [2.5, 'G3'], [3, 'C4'], [3.5, 'E4'], [4, 'G2'], [4.5, 'D3'], [5, 'G3'], [5.5, 'B3'], [6, 'D3'], [6.5, 'A3'], [7, 'D4'], [7.5, 'F#4']] },
     chords: { bpm: 96, len: 8, dec: 0.997, br: 0.5, n: [[0, 'E2 B2 E3 G3 B3 E4'], [2, 'C3 G3 C4 E4 G4'], [4, 'G2 D3 G3 B3 D4 G4'], [6, 'D3 A3 D4 F#4']] },
     riff: { bpm: 110, len: 8, dec: 0.986, br: 0.75, pm: 1, n: [[0, 'E2'], [0.5, 'E2'], [1, 'E2 B2'], [1.5, 'E2'], [2, 'G2 D3'], [2.5, 'E2'], [3, 'A2 E3'], [3.5, 'E2'], [4, 'E2'], [4.5, 'E2'], [5, 'E2 B2'], [5.5, 'E2'], [6, 'D3 A3'], [6.5, 'C3 G3'], [7, 'B2 F#3'], [7.5, 'E2']] },
+    // short chords with room between them: what a room or a repeat leaves behind is heard there
+    stab: { bpm: 90, len: 8, dec: 0.984, br: 0.65, pm: 1, n: [[0, 'E3 B3 E4 G4'], [2.5, 'D3 A3 D4 F#4'], [4, 'C3 G3 C4 E4'], [6.5, 'D3 A3 D4 F#4']] },
     lead: { bpm: 80, len: 8, dec: 0.9993, br: 0.6, n: [[0, 'B4'], [1.5, 'D5'], [2, 'E5'], [4, 'G5'], [5, 'F#5'], [5.5, 'E5'], [6, 'D5']] }
   };
   function fxMidi(nm) { var m = /^([A-G])(#|b)?(\d)$/.exec(nm), base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]]; return 12 * (Number(m[3]) + 1) + base + (m[2] === '#' ? 1 : (m[2] === 'b' ? -1 : 0)); }
@@ -2119,7 +2121,7 @@
     if (id === 'reverb' || id === 'spring' || id === 'shimmer') {
       var len = fxSecs(id, S('size', id === 'spring' ? 35 : 50)), pre = S('pre', 0) / 1000, wh = Math.min(1, S('mix', 40) / 60);
       pts = [[20, 100]]; for (i = 0; i <= 240; i++) { var t3 = i / 240 * 5; pts.push([20 + i / 240 * 290, 100 - (t3 >= pre && t3 - pre < len ? Math.pow(1 - (t3 - pre) / len, 2.2) : 0) * 85 * wh]); }
-      return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/><rect class="b1" x="18" y="15" width="3" height="85"/><path class="c0" d="' + vzPath(pts) + '"/><text class="t" x="166" y="116" text-anchor="middle">시간 (5초)</text>', '잔향이 약 <b>' + len.toFixed(1) + '초</b>에 걸쳐 사라짐 · 섞는 양 ' + S('mix', 40) + (pre ? ' · 원음 뒤 ' + S('pre', 0) + ' ms 비움' : '') + (spec.set.hicut || spec.set.locut ? ' · 잔향은 ' + S('locut', 20) + '~' + S('hicut', 20000) + ' Hz만' : '') + (id === 'spring' ? ' · 스프링은 짧고 철판 울림이 섞임' : id === 'shimmer' ? ' · 한 옥타브 위가 방 안으로 들어감' : ''));
+      return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/><rect class="b1" x="18" y="15" width="3" height="85"/><path class="c0" d="' + vzPath(pts) + '"/><text class="t" x="166" y="116" text-anchor="middle">시간 (5초)</text>', '잔향이 약 <b>' + len.toFixed(1) + '초</b>에 걸쳐 사라짐 · 섞는 양 ' + S('mix', 40) + (pre ? ' · 원음 뒤 ' + S('pre', 0) + ' ms 비움' : '') + (spec.set.hicut || spec.set.locut ? ' · 잔향은 ' + S('locut', 20) + '~' + S('hicut', 20000) + ' Hz만' : '') + (id === 'spring' ? ' · 스프링은 짧고 철판 울림이 섞임' : id === 'shimmer' ? ' · 한 옥타브 위가 방 안으로 들어감' : ' · 크기를 키우면 꼬리가 길어짐'));
     }
     if (id === 'swell') {
       var at = 0.05 + S('attack', 50) / 100 * 0.9;
@@ -2218,7 +2220,7 @@
       }).join('') + '</ul>' +
       '<h3 class="sech">이어 보기</h3><ul class="picks">' + door('#learn--fx--chain', SVGI.path, CH.t || '순서 · 직렬 · 병렬', '블록 순서, 분기 경로, Mix 블록, Block Mix로 병렬 만들기') + door('#learn--fx--lab', GICON.pedal, 'Tone Lab', '블록을 골라 순서·직렬·병렬로 잇고 듣기, 내 기타 파일도') + '</ul>';
   }
-  var FXT = { tab: 'knob', dm: {} }, FXSRCN = { arp: '아르페지오', chords: '코드', riff: '리프', lead: '리드' };
+  var FXT = { tab: 'knob', dm: {} }, FXSRCN = { arp: '아르페지오', chords: '코드', riff: '리프', lead: '리드', stab: '끊은 코드' };
   // switch a lesson's tab or demo in place (the playing demo keeps going unless it is the one hidden)
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-fxtab],[data-fxd],[data-fxcv]');
@@ -2331,8 +2333,12 @@
   }
   function lesVal(v) { return v === true ? 'On' : v === false ? 'Off' : String(v).replace(/^-/, '−'); }
   // a slider of 1000 steps over the block's range; where the range is twenty times itself or more it goes by proportion
-  function trPos(p, v) { var lo = p[2], hi = p[3], g = lo > 0 && hi / lo >= 20; return Math.max(0, Math.min(1, g ? Math.log(v / lo) / Math.log(hi / lo) : (v - lo) / (hi - lo))); }
-  function trVal(p, x) { var lo = p[2], hi = p[3], g = lo > 0 && hi / lo >= 20, v = g ? lo * Math.pow(hi / lo, x) : lo + (hi - lo) * x, a = Math.abs(v); return Number(hi - lo > 20 && a >= 10 ? (a >= 1000 ? Math.round(v / 10) * 10 : Math.round(v)) : a >= 10 ? v.toFixed(1) : v.toFixed(hi - lo > 20 ? 0 : hi - lo > 3 ? 1 : 2)); }
+  function trLog(p) { return p[2] > 0 && p[3] / p[2] >= 20 && Math.round(p[3]) !== 100; }
+  function trPos(p, v) { var lo = p[2], hi = p[3], g = trLog(p); return Math.max(0, Math.min(1, g ? Math.log(v / lo) / Math.log(hi / lo) : (v - lo) / (hi - lo))); }
+  function trVal(p, x) {
+    var lo = p[2], hi = p[3], r = Math.abs(hi - lo), g = trLog(p), v = g ? lo * Math.pow(hi / lo, x) : lo + (hi - lo) * x, a = Math.abs(v);
+    return a >= 1000 ? Math.round(v / 10) * 10 : Number(v.toFixed(a >= 100 || (a >= 10 && r > 20) ? 0 : g ? (a < 1 ? 2 : 1) : r > 20 ? 0 : r > 3 ? 1 : 2));
+  }
   // the value a knob of the table stands at: of the starting point, else the middle of what is good for a band
   function trAt(p, e, u) { var ok = e.ok ? [Math.max(e.ok[0], Math.min(p[2], p[3])), Math.min(e.ok[1], Math.max(p[2], p[3]))] : [p[2], p[3]], v = u && u.m === FXU.m ? (u.t && u.t.k === p[0] ? useMs(u) : u.s[p[0]]) : undefined; return typeof v === 'number' ? Number(v.toFixed(2)) : trVal(p, (trPos(p, ok[0]) + trPos(p, ok[1])) / 2); }
   // the ms or Hz of a starting point that follows the tempo, at the tempo of its demo
@@ -2364,7 +2370,7 @@
     return (num.some(function (x) { return !x[0]; }) ? SIGN.note('밝은 띠 = 합주에서 쓰는 범위 · 손잡이를 밀면 위의 시연이 따라 움직임') : SIGN.note('밝은 띠 = 합주에서 쓰는 범위')) + '<div class="tn">' + open.map(function (x) { return x[1]; }).join('') + '</div>' + (rest.length ? '<details class="fold fx-pd"' + (FXU.more ? ' open' : '') + '><summary><span class="grow"><b>다른 노브 · 스위치</b></span><span class="n">' + rest.length + '</span></summary><div class="tn">' + rest.join('') + '</div></details>' : '');
   }
   function fxTurnPane(c) {
-    var L = LES.cats[c], l = L.models.concat(L.also || []).filter(function (n) { return lesPar(n).length && !/MICS/.test((MODEL[n] || {}).s || ''); });
+    var L = LES.cats[c], l = L.models.concat(L.also || []).filter(function (n) { return lesPar(n).length && !/CAB MICS/.test((MODEL[n] || {}).s || ''); });
     return '<div class="fxbl"><label for="fxblk" class="vh">블록</label><select id="fxblk">' + l.map(function (n) { return '<option' + (n === FXU.m ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select><button type="button" class="btn" data-fx="play" data-k="' + fxNow(c) + '" aria-pressed="' + (FXD.key === fxNow(c)) + '">' + (FXD.key === fxNow(c) ? ICON.pause + '멈춤' : ICON.play + '듣기') + '</button></div><div id="fxtn">' + fxTurn(c) + '</div>' +
       ((L.knobs || []).length ? '<details class="fold fx-pd"><summary><span class="grow"><b>페달 그림</b><span class="small">시작값이 노브 어디에 서는지</span></span></summary>' + fxKnobs(L) + '</details>' : '');
   }
@@ -2513,7 +2519,7 @@
       '<div class="seg fx-tabs" role="group" aria-label="내용">' + panes.map(function (p) { return '<button type="button" data-fxtab="' + p[0] + '" aria-pressed="' + (p[0] === cur) + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>' +
       panes.map(function (p) { return '<div class="fx-pane" data-pane="' + p[0] + '"' + (p[0] === cur ? '' : ' hidden') + '>' + p[2] + '</div>'; }).join('') +
       (L.ear ? '<h3 class="sech">귀로 맞히기</h3><div id="fxear" class="th">' + fxEar(c) + '</div>' : '') +
-      (rg ? '<p class="row"><a class="btn sm" href="' + H('dev', rg.id) + '" aria-label="' + esc('가상 기기에서 보기 · ' + rg.title) + '">' + esc('가상 기기에서 보기 · ' + rg.title) + ' ›</a></p>' : '') +
+      (rg ? '<p class="row"><a class="btn sm fxdv" href="' + H('dev', rg.id) + '" aria-label="' + esc('가상 기기에서 보기 · ' + rg.title) + '">' + esc('가상 기기에서 보기 · ' + rg.title) + ' ›</a></p>' : '') +
       '<div class="row fx-nav">' + (prev ? '<a class="btn ghost" href="' + H('learn', 'fx', prev) + '" aria-label="' + esc('앞 ' + LES.cats[prev].t) + '"><span>‹ ' + dot(LES.cats[prev].t.replace(/ \(.*\)$/, '')) + '</span></a>' : '') + (next ? '<a class="btn ghost" href="' + H('learn', 'fx', next) + '" aria-label="' + esc('다음 ' + LES.cats[next].t) + '"><span>' + dot(LES.cats[next].t.replace(/ \(.*\)$/, '')) + ' ›</span></a>' : '<a class="btn ghost" href="#learn--fx--chain">순서 · 직렬 · 병렬 ›</a>') + '</div>';
   }
   function fxFlow(f) {
@@ -9032,6 +9038,11 @@
     });
     RHD.patterns.forEach(function (p) { var l = [p.t.toLowerCase()].concat((p.al || []).map(function (x) { return x.toLowerCase(); })); idx.push({ t: 'rhy', title: p.t, text: RHG[p.g].t + ' · ' + p.m + ' · ' + p.b[0] + '~' + p.b[1] + ' BPM', go: H('learn', 'rhythm', p.id), more: l.join(' · ') + ' 리듬 패턴 ' + p.u, lw: ' ' + l.join(' ') + ' ', full: l }); });
     RHD.steps.forEach(function (s) { var l = [s.t.toLowerCase()].concat(s.al); idx.push({ t: 'rhy', title: s.t, text: '리듬 읽기 · ' + s.s, go: H('learn', 'rhythm', s.id), more: l.join(' · '), lw: ' ' + l.join(' ') + ' ', full: l }); });
+    // v0.36.0: the kinds of 이펙터 학습, by what a player asks for ('슬랩백') and what he hears ('솔로가 반복에 묻힘')
+    (LES.order || []).forEach(function (c) {
+      var L = LES.cats[c], n = (L.uses || []).map(function (u) { return u.n; }), h = (L.fix || []).map(function (f) { return f.see; }).concat((L.deep || []).map(function (x) { return x.h; }));
+      idx.push({ t: 'fx', title: L.t.replace(/ \(.*\)$/, ''), text: '시작값 ' + n.join(' · ') + ' / ' + h.join(' · '), go: H('learn', 'fx', c), full: n.map(function (x) { return x.toLowerCase(); }) });
+    });
     var tmp = document.createElement('div');
     D.docs.forEach(function (d) {
       if (!d.html) { idx.push({ t: 'doc', title: d.title, text: d.title, go: H('doc', d.k) }); return; }
@@ -9068,7 +9079,7 @@
       return { t: 'ai', title: String(t.name), text: '저장한 AI 톤 · ' + (t.d.blocks || []).map(function (b) { return b.name || b.block || ''; }).join(' '), go: H('ai', t.id) };
     })).map(sLow);
   }
-  var TLABEL = { tool: '작업', tone: '레시피', doc: '문서', log: '변경 이력', model: '모델', check: '체크', trouble: '문제', tut: '튜토리얼', les: '이론', rhy: '리듬', rig: 'Rig', param: '파라미터', midi: 'MIDI', ai: 'AI 톤' };
+  var TLABEL = { tool: '작업', tone: '레시피', doc: '문서', log: '변경 이력', model: '모델', check: '체크', trouble: '문제', tut: '튜토리얼', les: '이론', fx: '이펙터 학습', rhy: '리듬', rig: 'Rig', param: '파라미터', midi: 'MIDI', ai: 'AI 톤' };
   // the same thing said another way: Korean everyday words, Korean and English model names
   // v0.25.2 (GPT review v0.6.0 U1): '씬 볼륨' found nothing; 무음 also finds P-01 '소리가 안 남'
   // v0.34.2 (m2-8, m2-9, m1-10): 찾기, 증상별, 이펙터 사전 and the Rig list of 가상 기기 read a query by this one list (sWords, sPick): a word
@@ -9348,7 +9359,7 @@
     var w = x.lt.split(' ')[0].replace(/:$/, '');
     if (x.lt === q || (w === q && /\d/.test(w))) return 0;
     if (x.t === 'trouble' && sym) return 2;
-    if (x.full) return sFull(x, q) ? 1 : x.t === 'les' || x.t === 'rhy' ? 8.5 : 5.6; // a lesson: after the gear that has the word in its name
+    if (x.full) return sFull(x, q) ? 1 : x.t === 'les' || x.t === 'rhy' || x.t === 'fx' ? 8.5 : 5.6; // a lesson: after the gear that has the word in its name
     if (named) return SRANK[x.t];
     return x.t === 'tool' ? 5.5 : (x.t === 'trouble' ? 10.5 : (x.t === 'tut' ? 10.6 : SRANK[x.t] + 11));
   }
@@ -12550,6 +12561,8 @@
   initDownloads();
   window.FLEXAPP = { sign: SIGN, doors: DOORS, har: HAR, harSong: harSong, fbNames: fbNames, fbShapes: fbShapes, fbFingers: fbFingers, merge: mergeRec, search: search, resolve: resolve, said: said, stateOf: stateOf, sideOf: sideOf, RIG: RIG, REC: function () { return REC; }, STORE: function () { return STORE; }, H: H,
     // tone analyzer (v0.21.0): the same measures the Rig › 점검 card shows, for tests and for measuring song targets
+    // 이펙터 학습 (v0.36.0): a sound made ahead, what a knob does, the demo on the page, the round of 귀로 맞히기
+    fx: { render: fxRender, turn: lesTurn, par: lesPar, now: function () { return FXSPEC[fxNow(FXT.cat)]; }, ear: function () { return FXQ && { right: FXQ.right, pair: FXQ.sp, buf: FXQ.buf, side: FXQ.side }; }, on: function () { return FXD.key; } },
     tone: { bands: TCB, spec: tcSpec, compare: tcCompare, align: tcAlign },
     rhythm: { score: rhScore, drum: rhDrum }, // v0.36.0: the measure of the tapping, and the drums as they are made
     // read-only view of the virtual device for tests (UI-01..16)
