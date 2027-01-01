@@ -36426,6 +36426,223 @@ def w56_block2(browser, kw):
     ok(seen and not bad, "W56 block no banned word")
 
 
+W56_WALK = """async ([starts, ids, see]) => {
+  const sight = () => { const bar = document.querySelector('nav.tabs').getBoundingClientRect().top, top = document.querySelector('.hdr').getBoundingClientRect().bottom, n = document.querySelector('#dvcoach .now'), e = document.querySelector('.spot'), r = n.getBoundingClientRect(), q = e && e.getBoundingClientRect(), c = document.querySelector('#dvcoach .coach').getBoundingClientRect().bottom;
+    return r.top < top - 1 || r.bottom > bar ? 'the words at ' + Math.round(r.top) : !e ? 'no outline' : q.top < c - 3 || q.bottom > bar + 3 ? 'the place at ' + Math.round(q.top) + ' ~ ' + Math.round(q.bottom) + ' (' + Math.round(c) + ' ~ ' + Math.round(bar) + ')' : ''; };
+  const $ = s => Array.from(document.querySelectorAll(s)).filter(e => e.getClientRects().length), wait = ms => new Promise(r => setTimeout(r, ms));
+  const now = () => { const c = document.querySelector('#dvcoach .coach'); if (!c) return { st: 'none' }; if (c.classList.contains('done')) return { st: 'done' }; const k = c.querySelector('.k').textContent.match(/(P\\d\\d) .* · (\\d+)\\/(\\d+)$/); return { st: 'on', id: k[1], i: Number(k[2]) - 1, n: Number(k[3]), t: c.querySelector('.now').textContent }; };
+  const pe = (n, t, id) => document.querySelector('[data-dfs="' + n + '"]').dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: id, isPrimary: id === 11 }));
+  const fs = async n => { pe(n, 'pointerdown', 11); await wait(2); pe(n, 'pointerup', 11); await wait(2); };
+  const hold = async n => { pe(n, 'pointerdown', 11); await wait(170); pe(n, 'pointerup', 11); await wait(2); };
+  const two = async c => { pe(c[0], 'pointerdown', 11); pe(c[1], 'pointerdown', 12); pe(c[0], 'pointerup', 11); pe(c[1], 'pointerup', 12); await wait(2); };
+  const ped = async v => { const e = document.getElementById('dvexp'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); await wait(2); };
+  const click = async e => { e.click(); await wait(2); };
+  const q = async s => { const e = $(s)[0]; if (e) await click(e); return !!e; };
+  const back = async () => { for (let k = 0; k < 4 && await q('#dvscr [data-dv="back"]'); k++); };
+  const spot = async twice => { const e = document.querySelector('.spot'); if (!e) return false; await click(e); if (twice) await click(document.querySelector('.spot') || e); return true; };
+  // what a step says is what is pressed: switches are read out of its words, a place of the screen is the one with the outline
+  const ACT = { P10: { 0: async () => { await spot(true); await spot(); } },
+    P08: { 1: async () => { await back(); await ped(60); }, 2: async () => { await ped(0); await wait(90); } }, P09: { 0: async () => { await ped(50); await ped(0); }, 2: async () => { await back(); await ped(60); await ped(0); } },
+    P11: { 4: async () => { await back(); await hold(2); await fs(2); await fs(2); } }, P12: { 0: async () => { await ped(50); await q('[data-dv="toe"]'); }, 1: async () => { await ped(100); await q('[data-dv="toe"]'); } },
+    P14: { 2: async () => { await back(); await hold(2); } }, P15: { 1: async () => { await back(); for (let k = 0; k < 4; k++) { await fs(3); await wait(30); } } } };
+  async function step(s) {
+    const a = ACT[s.id] && ACT[s.id][s.i];
+    if (a) return a();
+    const w = s.t.replace(/FS\\d 칸|FS\\d 길게 =|FS2 Latch/g, '').split(' (')[0].match(/FS1\\+FS2 동시|FS2\\+FS3 동시|FS[123] 길게|FS[123]/g);
+    if (w) { for (const x of w) { if (/동시/.test(x)) await two(x[2] === '1' ? '12' : '23'); else if (/길게/.test(x)) await hold(x[2]); else await fs(x[2]); } return; }
+    for (let k = 0; k < 7; k++) { const was = now(); if (was.st !== 'on' || was.i !== s.i) return; if (!await spot(/두 번 탭/.test(s.t))) return; }
+  }
+  async function walk(id) {
+    location.hash = '#dev'; await wait(4); location.hash = '#dev--task--' + id; await wait(8);
+    if (now().st !== 'on' && $('[data-dv="dlg"][data-a="discard"]').length) { await q('[data-dv="dlg"][data-a="discard"]'); await wait(4); }
+    let s = now();
+    if (s.st !== 'on' || s.id !== id) return 'not started ' + JSON.stringify(s);
+    for (let k = 0; k < 12; k++) { s = now(); if (see && s.st === 'on') { await wait(20); const o = sight(); if (o) return 'out of sight at ' + (s.i + 1) + '/' + s.n + ': ' + o; } if (s.st === 'done') return ''; if (s.st !== 'on') return 'lost'; const i = s.i; await step(s); const t = now(); if (t.st === 'on' && t.i === i) return 'stuck at ' + (i + 1) + '/' + t.n + ': ' + t.t; }
+    return 'no end';
+  }
+  const bad = [];
+  let n = 0;
+  for (const st of starts) { let was = st; for (const id of ids) {
+    // a Rig: each practice begins on it, the device as it is at first; '-': each begins where the one before it ended
+    if (st !== '-') { location.hash = '#dev'; await wait(3); if (document.querySelector('[data-dv="reset"]')) await click(document.querySelector('[data-dv="reset"]')); location.hash = '#dev--' + st; await wait(6); await q('[data-dv="dlg"][data-a="discard"]'); }
+    const r = await walk(id);
+    n++;
+    if (r) bad.push([was, id, r]);
+    if (st === '-') was = id;
+  } }
+  return [n, bad];
+}"""
+
+
+def w56_find(browser, kw):
+    """v0.34.2, the check of every function (m2-2, m2-3, m2-7 to m2-10, m1-10, j-3, j-9, j-10, r2-9): each practice of 가상 기기 can be
+    finished by pressing what it says, from every Rig and after every other one; the three searches read a query by one list of words
+    and never answer with an empty page; 연결 안 됨 knows the remote that is up and cannot read; a symptom leads to where it is cured."""
+    import facts as FACTS
+    errs = []
+
+    def phone(vp=(390, 844), rec=None, init=None):
+        c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}))
+        r = rec if rec is not None else FACTS.STATES["rec"]
+        c.add_init_script("if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(r)))
+        if init:
+            c.add_init_script(init)
+        p = c.new_page()
+        p.on("pageerror", lambda e: errs.append(str(e)))
+        p.goto(URL)
+        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+        return c, p
+
+    # ---- 1. the practices (m2-3, m2-10). A hold of a second passes eight times as fast
+    FAST = "(() => { const st = window.setTimeout; window.setTimeout = (f, t, ...a) => st(f, t >= 250 ? t / 8 : t, ...a); })()"
+    c, p = phone(init=FAST)
+    ids = ["P%02d" % i for i in range(1, 16)]
+    rigs = p.evaluate("() => FLEX.rigs.map(r => r.id)")
+    for s in rigs:
+        n, bad = p.evaluate(W56_WALK, [[s], ids, False])
+        ok(n == len(ids) and not bad, "W56 practices from Rig %s: every one of them ends (%d, %r)" % (s, n, bad[:3]))
+    # every practice after every other one, and after itself: one way through all the pairs
+    left, way, seq = {a: list(ids) for a in ids}, ["P01"], []
+    while way:
+        if left[way[-1]]:
+            way.append(left[way[-1]].pop())
+        else:
+            seq.append(way.pop())
+    seq.reverse()
+    ok(set(zip(seq, seq[1:])) == {(a, b) for a in ids for b in ids}, "W56 practices: all the pairs (%d)" % len(seq))
+    for k in range(0, len(seq), 57):
+        n, bad = p.evaluate(W56_WALK, [["-"], seq[k:k + 57], False])
+        ok(not bad, "W56 practices after every other, %d to %d: every one of them ends (%r)" % (k + 1, k + n, bad[:3]))
+    # the person's own Global Settings: a practice has those it is written for, they are back afterwards, and kept meanwhile
+    G = "() => { const g = FLEXAPP.dev().g; return [g.fn, g.fs2, g.fs3, g.confirm, g.tuner0]; }"
+    c.close()
+    own = json.loads(json.dumps(FACTS.STATES["rec"]))
+    own["ui"]["devg"] = "P|L|T|1|1"
+    c, p = phone(rec=own, init=FAST)
+    go(p, "#dev")
+    was = p.evaluate(G)
+    go(p, "#dev--task--P07")
+    now = p.evaluate(G)
+    ok(was[0] == "On Press" and was[4] is True and now == ["On Release", "Bank A/B", "Tuner", True, False], "W56 practices: the settings a practice needs, whatever was set (%r, %r)" % (was, now))
+    p.evaluate(W56_WALK, [["LEMON"], ["P11"], False])
+    go(p, "#dev")
+    ok(p.evaluate(G) == was and p.evaluate("() => FLEXAPP.REC().ui.devg") == "P|L|T|1|1", "W56 practices: the person's own settings come back (%r)" % p.evaluate(G))
+    go(p, "#dev--task--P01")
+    dvc(p, "coachstop")
+    ok(p.evaluate(G) == was, "W56 practices: also after 중지")
+    c.close()
+    for vp in ((390, 844), (320, 568)):
+        c, p = phone(vp, init=FAST)
+        n, bad = p.evaluate(W56_WALK, [["LEMON"], ids, True])
+        ok(not bad, "W56 practices %d x %d: what to do and where are on the screen at every step (%r)" % (vp[0], vp[1], bad[:4]))
+        go(p, "#dev--task--P05")
+        if p.locator("[data-dv='dlg'][data-a='discard']").count():
+            dvc(p, "dlg", "discard")
+        o = p.evaluate("() => [document.querySelector('#dvcoach').innerText, getComputedStyle(document.querySelector('.spot')).outlineColor]")
+        ok("흰 테두리 = 누를 곳" in o[0] and min(int(x) for x in re.findall(r"\d+", o[1])[:3]) > 230, "W56 practices: the outline has the colour the words say (%r)" % o)
+        c.close()
+
+    # ---- 2. 찾기 (m2-9, j-10, r2-9, m1-10)
+    tone = [{"id": "Tq1", "name": "Warm Clean", "t": "2027-01-01 10:00:00", "d": {"name": "Warm Clean", "blocks": [{"name": "Gray Comp"}], "scenes": {}}}]
+    c, p = phone(init="if (!localStorage.getItem('flexrig.aitones')) localStorage.setItem('flexrig.aitones', %s)" % json.dumps(json.dumps(tone)))
+    F = "q => FLEXAPP.search(q).slice(0, 12).map(x => [x.go, x.title, x.t])"
+    APP = [("음량 맞추기", "#rig--YOU--level"), ("원곡과 비교", "#rig--YOU--compare"), ("AI 톤", "#ai"), ("AI 톤 만들기", "#ai"), ("입력표", "#send"), ("톤 만들기", "#tone"), ("Rig 목록", "#rig"), ("곡 Rig 목록", "#rig"), ("레시피", "#learn--tones"), ("Tone Lab", "#learn--fx--lab"),
+           ("탭 연습", "#tab"), ("지판", "#learn--fb"), ("리듬", "#learn--rhythm"), ("이펙터 학습", "#learn--fx"), ("이펙터 사전", "#learn--effects"), ("모델 비교", "#learn--compare"), ("처음 사용", "#learn--first"), ("기능별 튜토리얼", "#learn--feature"), ("소리 파일", "#learn--sound"), ("백킹트랙", "#learn--sound"),
+           ("매뉴얼 지도", "#learn--map"), ("가상 기기", "#dev"), ("실습", "#dev--tasks"), ("포트 지도", "#dev--conn"), ("원리 실험", "#dev--labs"), ("기기 확인", "#diag--checks"), ("증상별", "#diag--troubles"), ("기록 내보내기", "#diag--records"), ("가져오기", "#diag--records"), ("6번 현 진단", "#diag--string6"),
+           ("6번줄", "#diag--string6"), ("장비 상태", "#diag--env"), ("세트리스트", "#tab--set"), ("글자 크기", "#home--text"), ("처음 설정", "#remote--setup"), ("warm clean", "#ai--Tq1"), ("리모컨 미리보기", "remote-demo.html")]
+    for q, h in APP:
+        r = p.evaluate(F, q)
+        ok(r and r[0][0] == h, "W56 find '%s': the app's own screen first (%r)" % (q, r[:3]))
+    for q, h in (("PIN", "#remote--help"), ("연결 끊김", "#remote--help"), ("멈춤", "#remote--help"), ("복사본", "#remote--daily"), ("TST", "#remote--daily"), ("리모컨 저장", "#remote--daily"), ("모델 바꾸기", "#remote--daily"), ("앰프 바꾸기", "#remote--daily"),
+                 ("따라가기", "#remote--daily"), ("자리 바꾸기", "#remote--swap"), ("같은 블록 하나 더", "#remote--dup"), ("Scene 음량", "#rig--YOU--level")):
+        r = p.evaluate(F, q)
+        ok(r and r[0][0] == h, "W56 find '%s': the remote's guide, or where this manual does it, first (%r)" % (q, r[:3]))
+    # every name the guide has for a button leads to the guide of the remote, so a new one does too
+    go(p, "#remote--daily")
+    names = p.evaluate("() => Array.from(new Set(Array.from(document.querySelectorAll('#view .gd b')).map(e => e.textContent.trim()))).filter(t => t.replace(/[^가-힣A-Za-z]/g, '').length > 2 && !/http|headrush|홈 화면|웹 앱|URL|즐겨찾기|TST-/.test(t))")
+    lost = [n for n in names if not any(x[0].startswith("#remote") for x in p.evaluate(F, n)[:4])]
+    ok(len(names) >= 20 and not lost, "W56 find: every button the guide names leads to the guide (%d, %r)" % (len(names), lost))
+    for q, kind, n in (("컴프레셔", "model", 1), ("이큐", "model", 1), ("딜래이", "model", 5), ("디스토션", "model", 3), ("오버드라이브", "model", 5), ("마샬", "model", 10), ("펜더", "model", 5), ("튜브스크리머", "model", 1), ("퍼즈", "model", 2), ("하울링", "model", 1), ("delya", "model", 3), ("compresser", "model", 1), ("디스토셩", "model", 3), ("볼륨페달", "trouble", 1)):
+        r = p.evaluate("q => FLEXAPP.search(q).map(x => x.t)", q)
+        ok(r.count(kind) >= n, "W56 find '%s': %s (%d rows, %d of them)" % (q, kind, len(r), r.count(kind)))
+    go(p, "#find")
+    p.fill("#q", "delya")
+    p.wait_for_timeout(200)
+    ok("‘delay’로 찾음" in p.inner_text("#results"), "W56 find: a misspelt word says how it was read (%r)" % p.inner_text("#results")[:80])
+    p.fill("#q", "zzxq")
+    p.wait_for_timeout(200)
+    ok("결과 없음" in p.inner_text("#results") and p.locator("#results a").count() >= 1, "W56 find: nothing found says so, with a way on")
+
+    # ---- 3. 증상별 (m2-8, j-9, j-3)
+    go(p, "#diag--troubles")
+
+    OLD, NEW = "() => { document.querySelector('#view').firstElementChild.setAttribute('data-old', '1'); }", "() => !document.querySelector('#view [data-old]')"  # the list is drawn again a moment after the last letter
+
+    def sym(q):
+        p.evaluate(OLD)
+        p.fill("#tq", q)
+        p.wait_for_function(NEW, timeout=8000)
+        return p.evaluate("() => Array.from(document.querySelectorAll('#view .trow')).map(e => e.id.slice(3))")
+    for q, want in (("와이파이", "P-34"), ("wifi", "P-33"), ("소리가 안 나", "P-01"), ("소리 안나", "P-01"), ("소리없음", "P-01"), ("저음", "P-03"), ("부밍", "P-03"), ("저음 웅웅", "P-03"), ("리드 작", "P-05"), ("리드 묻힘", "P-05"), ("볼륨페달", "P-06"), ("끊김", "P-16"), ("딜래이", "P-07"), ("블루투스", "P-26"), ("6번줄", "P-03")):
+        r = sym(q)
+        ok(want in r and len(r) < 20, "W56 증상별 '%s' finds %s (%r)" % (q, want, r))
+    r = sym("하울링")
+    ok(r == [] and "맞는 증상 없음" in p.inner_text("#view .none"), "W56 증상별: nothing found says so (%r)" % r)
+    p.locator("#view .none a").click()
+    p.wait_for_timeout(200)
+    ok(p.evaluate("() => location.hash") == "#find" and p.input_value("#q") == "하울링" and p.locator("#results li").count() > 0, "W56 증상별: 찾기 goes on with the same words (%r)" % p.input_value("#q"))
+    for t, want in (("P-05", ["#rig--YOU--level", "#remote--daily"]), ("P-03", ["#diag--string6"])):
+        go(p, "#diag--trouble--" + t)
+        ok(p.evaluate("() => Array.from(document.querySelectorAll('#view .tgo a')).map(a => a.getAttribute('href'))") == want, "W56 %s: from the symptom to where it is cured" % t)
+
+    # ---- 4. 이펙터 사전 (m1-10, m2-7)
+    def dic(q):
+        p.evaluate(OLD)
+        p.evaluate("q => { const e = document.querySelector('#mq'); e.value = q; e.dispatchEvent(new Event('input', { bubbles: true })); }", q)
+        p.wait_for_function(NEW, timeout=8000)
+        return p.evaluate("() => [document.querySelectorAll('#view .mdl li').length, (document.querySelector('#view .none') || {}).innerText || '', document.getElementById('view').innerText]")
+    go(p, "#learn--effects--all")
+    for q, n in (("딜레이", 10), ("퍼즈", 2), ("마샬", 10), ("튜브스크리머", 2), ("펜더  앰프", 5), ("모듈레이션", 10), ("컴프레셔", 3), ("delya", 10), ("Klon", 1), ("4x12", 10), ("fuzz", 2)):
+        r = dic(q)
+        ok(r[0] >= n, "W56 사전 '%s': %d models, at least %d" % (q, r[0], n))
+    for q in ("Depth", "Mix", "Presence", "Rate", "Threshold", "Tails"):
+        r = dic(q)
+        g = p.evaluate("q => { const k = Object.keys(FLEX.glossary).filter(k => k.replace('#', '').toLowerCase() === q.toLowerCase())[0]; return k ? FLEX.glossary[k].meaning.slice(0, 12) : null; }", q)
+        ok(g and g in r[2] and (r[0] > 0 or "이 값이 적힌 블록 없음" in r[2]), "W56 사전 '%s': what the value is, and the models that have it (%d, %r)" % (q, r[0], g))
+    r = dic("zzxq")
+    ok(r[0] == 0 and "맞는 모델 없음" in r[1] and p.locator("#view .none a[data-fq='zzxq']").count() == 1, "W56 사전: nothing found says so, 찾기 one tap on (%r)" % (r[1],))
+    go(p, "#dev")
+    dvc(p, "menu")
+    p.evaluate("() => { const b = Array.from(document.querySelectorAll('#dvscr button')).filter(x => /^Rigs|Rig 목록|Rigs/.test(x.textContent.trim()))[0]; if (b) b.click(); }")
+    p.wait_for_timeout(80)
+    if p.locator("#dvq").count():
+        for q, n in (("레몬", 1), ("zzxq", 0)):
+            p.evaluate("q => { const e = document.getElementById('dvq'); e.value = q; e.dispatchEvent(new Event('input', { bubbles: true })); }", q)
+            p.wait_for_timeout(500)
+            s = p.inner_text("#dvscr")
+            ok(("Lemon" in s) if n else ("맞는 Rig 없음" in s), "W56 the Rig list of the model '%s' (%r)" % (q, s[-80:]))
+
+    # ---- 5. 연결 안 됨: the remote is up and cannot read (r2-9)
+    go(p, "#remote--help")
+    s = p.evaluate("() => { const l = document.querySelectorAll('#view .tri > li'); return [l.length, l[3] ? l[3].innerText.replace(/\\s+/g, ' ') : '']; }")
+    ok(s[0] == 4 and all(x in s[1] for x in ("연결 끊김", "다시 읽기", "멈춤", "Remote 꺼짐", "PIN", "집 Wi-Fi")), "W56 연결 안 됨: a fourth case, in the words the remote shows (%r)" % s)
+    go(p, "#remote--daily")
+    s = said(p)
+    ok("3초마다" in s and "이어서" in s and "지금대로" in s, "W56 매일 쓰기 explains 기기 따라가기 and 확인할 것")
+
+    # ---- 6. 가져오기, then 복사 (m2-2)
+    go(p, "#diag--records")
+    data = {"app": "flexrig", "schema": "flexrig-records/3", "data": {"v": 3, "env": {}, "tut": {}, "steps": {}, "chk": {"H-16": {"st": "pass", "t": "2026-12-31 10:00:00"}}, "diag": {}, "lvl": {"YOU|A3 LEAD": {"m": 3, "t": "2026-12-31 10:00:00"}}, "bpm": {}, "ui": {}, "perf": {}, "prac": {}, "ts": {}, "resetAt": "", "restoreAt": ""}}
+    said(p)
+    p.fill("#importbox", json.dumps(data))
+    p.locator("[data-importtxt]").click()
+    p.wait_for_timeout(200)
+    g = p.evaluate("() => [document.querySelector('#importmsg').textContent, document.querySelector('#exportbox').value.indexOf('H-16') > 0, Array.from(document.querySelectorAll('.nums b')).map(e => e.textContent)]")
+    ok("건 가져옴" in g[0] and g[1] and g[2][0] == "1" and g[2][3] == "1", "W56 가져오기: the counts and what 복사 takes are those after it (%r)" % g)
+    c.close()
+    ok(not errs, "W56 find page errors: %r" % errs[:3])
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -36620,6 +36837,7 @@ def main():
             w56_make(browser, kw)
             w55_dev(browser, kw)
             w55_ways(browser, kw)
+            w56_find(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             # v0.27.2 (GPT review v0.9.0): a context a test left open stops routing before the browser closes, so no
