@@ -1202,7 +1202,10 @@
     if (p[0] === 'tones') return tonesView(p[1]);
     if (p[0] === 'tone' && p[1]) return toneView(p[1]);
     if (p[0] === 'map') return mapView();
-    if (p[0] === 'fb') return fbView();
+    if (p[0] === 'fb') {
+      if (!UI.still && (p[1] === 'find' || p[1] === 'turn')) { FB.mode = p[1] === 'find' ? 'find' : 'chord'; if (p[1] === 'turn' && !/^(maj|min|dim|aug)$/.test(FB.ch)) FB.ch = 'maj'; }
+      return fbView();
+    }
     if (p[0] === 'rhythm') return rhView();
     if (p[0] === 'key') return kyView();
     if (p[0] === 'theory') return p[1] ? thLesson(p[1]) : thList();
@@ -2775,7 +2778,7 @@
   // General music theory: no claim about any song's key.
   var FBNM = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'], FBNm = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'];
   var FBNAT = [0, 2, 4, 5, 7, 9, 11], FBSTR = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
-  var FBI = { R: [0, 1, '1'], b2: [1, 2, '♭2'], 2: [2, 2, '2'], 9: [2, 2, '9'], b3: [3, 3, '♭3'], 3: [4, 3, '3'], 4: [5, 4, '4'], s4: [6, 4, '♯4'], b5: [6, 5, '♭5'], 5: [7, 5, '5'], b6: [8, 6, '♭6'], 6: [9, 6, '6'], b7: [10, 7, '♭7'], bb7: [9, 7, '♭♭7'], 7: [11, 7, '7'] };
+  var FBI = { R: [0, 1, '1'], b2: [1, 2, '♭2'], 2: [2, 2, '2'], 9: [2, 2, '9'], b3: [3, 3, '♭3'], 3: [4, 3, '3'], 4: [5, 4, '4'], s4: [6, 4, '♯4'], b5: [6, 5, '♭5'], 5: [7, 5, '5'], s5: [8, 5, '♯5'], b6: [8, 6, '♭6'], 6: [9, 6, '6'], b7: [10, 7, '♭7'], bb7: [9, 7, '♭♭7'], 7: [11, 7, '7'] };
   var FBSC = [
     ['mpent', '마이너 펜타토닉', 'R b3 4 5 b7', '록·블루스 솔로의 기본 다섯 음'],
     ['Mpent', '메이저 펜타토닉', 'R 2 3 5 6', '밝은 다섯 음: 컨트리·팝 솔로'],
@@ -2786,28 +2789,46 @@
     ['mix', '믹솔리디안', 'R 2 3 4 5 6 b7', '메이저에 ♭7: 록·블루스 리프'],
     ['phr', '프리지안', 'R b2 b3 4 5 b6 b7', '♭2: 메탈·스패니시 느낌'],
     ['lyd', '리디안', 'R 2 3 s4 5 6 7', '♯4: 떠 있는 느낌'],
-    ['hmin', '하모닉 마이너', 'R 2 b3 4 5 b6 7', '♭6과 7 사이가 넓음: 네오클래시컬']
+    ['hmin', '하모닉 마이너', 'R 2 b3 4 5 b6 7', '♭6과 7 사이가 넓음: 네오클래시컬'],
+    // v0.35.0
+    ['mmin', '멜로딕 마이너', 'R 2 b3 4 5 6 7', '올라갈 때의 음: 내려올 때는 내추럴 마이너, 재즈는 양쪽 다 이대로'],
+    ['loc', '로크리안', 'R b2 b3 4 b5 b6 b7', '♭2와 ♭5: 가장 어두움, 하프 디미니시 위'],
+    ['whole', '홀톤', 'R 2 3 s4 s5 b7', '온음만 여섯: 떠다니는 느낌, 증화음 위'],
+    ['hw', '디미니시 (반음-온음)', 'R b2 b3 3 s4 5 6 b7', '반음과 온음 번갈아: 7 코드 위의 긴장'],
+    ['wh', '디미니시 (온음-반음)', 'R 2 b3 4 b5 b6 6 7', '온음과 반음 번갈아: 디미니시 7 위']
   ];
   var FBCH = [
     ['maj', '', '메이저', 'R 3 5'], ['min', 'm', '마이너', 'R b3 5'], ['5', '5', '파워 코드', 'R 5'],
     ['7', '7', '도미넌트 7', 'R 3 5 b7'], ['maj7', 'maj7', '메이저 7', 'R 3 5 7'], ['m7', 'm7', '마이너 7', 'R b3 5 b7'],
     ['sus2', 'sus2', 'sus2', 'R 2 5'], ['sus4', 'sus4', 'sus4', 'R 4 5'], ['add9', 'add9', 'add9', 'R 3 5 9'],
-    ['dim', 'dim', '디미니시', 'R b3 b5'], ['m7b5', 'm7♭5', '하프 디미니시', 'R b3 b5 b7'], ['dim7', 'dim7', '디미니시 7', 'R b3 b5 bb7']
+    ['dim', 'dim', '디미니시', 'R b3 b5'], ['m7b5', 'm7♭5', '하프 디미니시', 'R b3 b5 b7'], ['dim7', 'dim7', '디미니시 7', 'R b3 b5 bb7'],
+    // v0.35.0
+    ['6', '6', '메이저 6', 'R 3 5 6'], ['m6', 'm6', '마이너 6', 'R b3 5 6'], ['9', '9', '도미넌트 9', 'R 3 5 b7 9'], ['maj9', 'maj9', '메이저 9', 'R 3 5 7 9'],
+    ['m9', 'm9', '마이너 9', 'R b3 5 b7 9'], ['7sus4', '7sus4', '7sus4', 'R 4 5 b7'], ['aug', 'aug', '증화음 (오그먼트)', 'R 3 s5']
   ];
   // standard-tuning shapes, frets from the root fret, low string first (null = not played)
   var FBSH = {
-    E: { maj: [0, 2, 2, 1, 0, 0], min: [0, 2, 2, 0, 0, 0], 5: [0, 2, 2, null, null, null], 7: [0, 2, 0, 1, 0, 0], maj7: [0, null, 1, 1, 0, null], m7: [0, 2, 0, 0, 0, 0], sus4: [0, 2, 2, 2, 0, 0], dim: [0, 1, 2, 0, null, null], m7b5: [0, 1, 0, 0, null, null] },
-    A: { maj: [null, 0, 2, 2, 2, 0], min: [null, 0, 2, 2, 1, 0], 5: [null, 0, 2, 2, null, null], 7: [null, 0, 2, 0, 2, 0], maj7: [null, 0, 2, 1, 2, 0], m7: [null, 0, 2, 0, 1, 0], sus2: [null, 0, 2, 2, 0, 0], sus4: [null, 0, 2, 2, 3, 0], add9: [null, 0, 2, 4, 2, 0], dim: [null, 0, 1, 2, 1, null], m7b5: [null, 0, 1, 0, 1, null], dim7: [null, 0, 1, 2, 1, 2] }
+    E: { maj: [0, 2, 2, 1, 0, 0], min: [0, 2, 2, 0, 0, 0], 5: [0, 2, 2, null, null, null], 7: [0, 2, 0, 1, 0, 0], maj7: [0, null, 1, 1, 0, null], m7: [0, 2, 0, 0, 0, 0], sus4: [0, 2, 2, 2, 0, 0], dim: [0, 1, 2, 0, null, null], m7b5: [0, 1, 0, 0, null, null],
+      6: [0, null, -1, 1, 0, null], m6: [0, null, -1, 0, 0, null], 9: [0, null, 0, 1, 0, 2], m9: [0, 2, 0, 0, 0, 2], '7sus4': [0, 2, 0, 2, 0, 0], aug: [0, null, 2, 1, 1, 0] },
+    A: { maj: [null, 0, 2, 2, 2, 0], min: [null, 0, 2, 2, 1, 0], 5: [null, 0, 2, 2, null, null], 7: [null, 0, 2, 0, 2, 0], maj7: [null, 0, 2, 1, 2, 0], m7: [null, 0, 2, 0, 1, 0], sus2: [null, 0, 2, 2, 0, 0], sus4: [null, 0, 2, 2, 3, 0], add9: [null, 0, 2, 4, 2, 0], dim: [null, 0, 1, 2, 1, null], m7b5: [null, 0, 1, 0, 1, null], dim7: [null, 0, 1, 2, 1, 2],
+      6: [null, 0, 2, 2, 2, 2], m6: [null, 0, 2, 2, 1, 2], 9: [null, 0, -1, 0, 0, 0], maj9: [null, 0, -1, 1, 0, null], m9: [null, 0, -2, 0, 0, 0], '7sus4': [null, 0, 2, 0, 3, 0], aug: [null, 0, -1, -2, -2, null] }
   };
   // scales that sit over a chord: [scale, root offset in semitones]
-  var FBFIT = { maj: [['maj', 0], ['Mpent', 0], ['lyd', 0]], min: [['min', 0], ['mpent', 0], ['dor', 0]], 5: [['mpent', 0], ['blues', 0], ['min', 0]], 7: [['mix', 0], ['blues', 0], ['Mpent', 0]], maj7: [['maj', 0], ['lyd', 0]], m7: [['dor', 0], ['mpent', 0], ['min', 0]], sus2: [['Mpent', 0], ['mix', 0]], sus4: [['mix', 0], ['Mpent', 0]], add9: [['maj', 0], ['Mpent', 0]], dim: [['hmin', 1]], m7b5: [['maj', 1], ['min', 10]], dim7: [['hmin', 1]] };
-  var FBTUN = [['std', '표준', [40, 45, 50, 55, 59, 64], '대부분의 곡 · LEMON-DT도 줄은 표준(기기가 음을 내림)'], ['half', '반음 내림', [39, 44, 49, 54, 58, 63], '줄을 실제로 반음 내린 경우'], ['dropd', 'Drop D', [38, 45, 50, 55, 59, 64], 'ASSASSIN'], ['c6', '6번 현만 C', [36, 45, 50, 55, 59, 64], 'MOTP (20 문서 6장)']];
-  var FB = { mode: 'scale', root: 9, sc: 'mpent', ch: 'm7', lab: 'iv', tun: 'std', win: -1, info: '', sp: null };
+  var FBFIT = { maj: [['maj', 0], ['Mpent', 0], ['lyd', 0]], min: [['min', 0], ['mpent', 0], ['dor', 0]], 5: [['mpent', 0], ['blues', 0], ['min', 0]], 7: [['mix', 0], ['blues', 0], ['Mpent', 0]], maj7: [['maj', 0], ['lyd', 0]], m7: [['dor', 0], ['mpent', 0], ['min', 0]], sus2: [['Mpent', 0], ['mix', 0]], sus4: [['mix', 0], ['Mpent', 0]], add9: [['maj', 0], ['Mpent', 0]], dim: [['hmin', 1]], m7b5: [['loc', 0], ['maj', 1]], dim7: [['wh', 0], ['hmin', 1]],
+    6: [['Mpent', 0], ['maj', 0]], m6: [['dor', 0], ['mmin', 0]], 9: [['mix', 0], ['blues', 0], ['Mpent', 0]], maj9: [['maj', 0], ['lyd', 0]], m9: [['dor', 0], ['min', 0]], '7sus4': [['mix', 0], ['Mpent', 0]], aug: [['whole', 0], ['hmin', 9]] };
+  var FBTUN = [['std', '표준', [40, 45, 50, 55, 59, 64], '대부분의 곡 · LEMON-DT도 줄은 표준(기기가 음을 내림)'], ['half', '반음 내림', [39, 44, 49, 54, 58, 63], '줄을 실제로 반음 내린 경우'], ['dropd', 'Drop D', [38, 45, 50, 55, 59, 64], '6번 줄만 온음 아래 · ASSASSIN'], ['c6', '6번 현만 C', [36, 45, 50, 55, 59, 64], 'MOTP (20 문서 6장)'],
+    // v0.35.0
+    ['whole', '온음 내림', [38, 43, 48, 53, 57, 62], '모든 줄을 온음 아래로: 모양은 표준 그대로'], ['dropc', 'Drop C', [36, 43, 48, 53, 57, 62], '온음 내림에서 6번 줄만 온음 더 아래'], ['ddd', '더블 드롭 D', [38, 45, 50, 55, 59, 62], '양쪽 끝 줄만 온음 아래'],
+    ['dadgad', 'DADGAD', [38, 45, 50, 55, 57, 62], '개방현이 Dsus4: 핑거스타일'], ['openg', '오픈 G', [38, 43, 50, 55, 59, 62], '개방현이 G 코드: 슬라이드와 한 손가락 바레'], ['opend', '오픈 D', [38, 45, 50, 54, 57, 62], '개방현이 D 코드: 슬라이드와 한 손가락 바레']];
+  var FB = { mode: 'scale', root: 9, sc: 'mpent', ch: 'm7', lab: 'iv', tun: 'std', win: -1, info: '', sp: null, tg: 1, hold: [null, null, null, null, null, null], at: 1, rd: 0, was: null };
   (function () {
     try {
       var s = JSON.parse(localStorage.getItem('flexrig.fb') || 'null');
       if (!s) return;
-      if (s.mode === 'scale' || s.mode === 'chord') FB.mode = s.mode;
+      if (s.mode === 'scale' || s.mode === 'chord' || s.mode === 'find') FB.mode = s.mode;
+      if (s.tg === 2) FB.tg = 2;
+      if (s.at >= 1 && s.at <= 10) FB.at = Math.floor(s.at);
+      if (Array.isArray(s.hold) && s.hold.length === 6) FB.hold = s.hold.map(function (f) { return f === Math.floor(f) && f !== null && f >= 0 && f <= 15 ? f : null; });
       if (s.root >= 0 && s.root < 12) FB.root = Math.floor(s.root);
       if (FBSC.some(function (x) { return x[0] === s.sc; })) FB.sc = s.sc;
       if (FBCH.some(function (x) { return x[0] === s.ch; })) FB.ch = s.ch;
@@ -2817,7 +2838,7 @@
       if (s.sp && /^[A-G][♯♭]{0,2}$/.test(s.sp.name) && fbPc(s.sp.name) === FB.root) FB.sp = { name: s.sp.name };
     } catch (e) { /* defaults */ }
   })();
-  function fbSave() { try { localStorage.setItem('flexrig.fb', JSON.stringify({ mode: FB.mode, root: FB.root, sc: FB.sc, ch: FB.ch, lab: FB.lab, tun: FB.tun, win: FB.win, sp: FB.sp })); } catch (e) { /* this viewer only */ } }
+  function fbSave() { try { localStorage.setItem('flexrig.fb', JSON.stringify({ mode: FB.mode, root: FB.root, sc: FB.sc, ch: FB.ch, lab: FB.lab, tun: FB.tun, win: FB.win, sp: FB.sp, tg: FB.tg, hold: FB.hold, at: FB.at })); } catch (e) { /* this viewer only */ } }
   function fbRow(list, id) { return list.filter(function (x) { return x[0] === id; })[0] || list[0]; }
   function fbTun() { return fbRow(FBTUN, FB.tun); }
   // the tones in use: [{s: semitones, l: label, d: degree}]
@@ -2908,13 +2929,22 @@
     var fr = shape.map(function (o, i) { return o === null ? null : r + o + (STD[i] - open[i]); });
     if (fr.some(function (f) { return f !== null && f < 0; })) fr = fr.map(function (f) { return f === null ? null : f + 12; });
     if (fr.every(function (f) { return f === null || f >= 12; })) fr = fr.map(function (f) { return f === null ? null : f - 12; }); // same notes an octave down (Drop D: D5 = 0 0 0)
-    return fr;
+    return open.every(function (o, i) { return o - STD[i] === open[0] - STD[0]; }) || fbHand(fr) ? fr : null;
+  }
+  // v0.35.0: does a hand hold these frets: four frets wide at most, and four fingers, the first one across the lowest fret; three
+  // strings or more side by side on one fret take two
+  function fbHand(fr) {
+    var on = fr.filter(function (f) { return f; }), lo = Math.min.apply(null, on), n = 1, run = 0;
+    if (!on.length) return true;
+    if (Math.max.apply(null, on) - lo > 3) return false;
+    fr.concat(null).forEach(function (f, i, a) { if (f && f !== lo && f === a[i - 1]) run++; else { n += Math.min(2, run); run = f && f !== lo ? 1 : 0; } });
+    return n <= 4;
   }
   function fbDiagram(fr, title) {
     var on = fr.filter(function (f) { return f !== null; }), lo = Math.min.apply(null, on.filter(function (f) { return f > 0; }).concat([99])), hi = Math.max.apply(null, on);
     var base = hi <= 4 ? 1 : lo, h = '', x = function (i) { return 16 + i * 18; }, y = function (f) { return 26 + (f - base + 0.5) * 20; }, open = fbTun()[2];
     for (var k = 0; k <= 5; k++) h += '<line class="fb-fr" x1="16" x2="106" y1="' + (26 + k * 20) + '" y2="' + (26 + k * 20) + '"/>';
-    if (base === 1) h += '<line class="fb-nut" x1="16" x2="106" y1="26" y2="26"/>'; else h += '<text class="fb-fn" x="110" y="' + (y(base) + 4) + '">' + base + 'fr</text>';
+    if (base === 1) h += '<line class="fb-nut" x1="16" x2="106" y1="26" y2="26"/>'; else h += '<text class="fb-fn" x="117" y="' + (y(base) + 4) + '">' + base + 'fr</text>';
     for (var i = 0; i < 6; i++) {
       h += '<line class="fb-st" x1="' + x(i) + '" x2="' + x(i) + '" y1="26" y2="126"/>';
       var f = fr[i];
@@ -2923,7 +2953,7 @@
       else { var iv = ((open[i] + f - FB.root) % 12 + 12) % 12; h += '<circle class="fb-d' + (iv === 0 ? ' r' : '') + '" cx="' + x(i) + '" cy="' + y(f) + '" r="7"/>'; }
     }
     var notes = fr.map(function (f, i) { return f === null ? null : open[i] + f; }).filter(function (m) { return m !== null; });
-    return '<div class="fb-dia"><svg viewBox="0 0 130 132" role="img" aria-label="' + esc(title + ': 낮은 줄부터 ' + fr.map(function (f) { return f === null ? '×' : f; }).join(' ')) + '">' + h + '</svg>' +
+    return '<div class="fb-dia"><svg viewBox="0 0 142 132" role="img" aria-label="' + esc(title + ': 낮은 줄부터 ' + fr.map(function (f) { return f === null ? '×' : f; }).join(' ')) + '">' + h + '</svg>' +
       '<p class="small">' + esc(title) + '<br><span class="mut">' + fr.map(function (f) { return f === null ? '×' : f; }).join(' ') + '</span></p>' +
       '<button type="button" class="btn sm" data-fb="strum" data-a="' + notes.join(',') + '">' + ICON.play + '듣기</button></div>';
   }
@@ -2941,14 +2971,110 @@
       return { pc: (FB.root + s) % 12, rn: rnum, name: fbSpell(rn, set[i]) + (type ? fbRow(FBCH, type)[1] : (tri === 'aug' ? '+' : '')), type: type };
     });
   }
+  // ---- v0.35.0 triads turned over: on three strings side by side, each of its tones at the bottom once. [{fr: frets of the strings, t: tones}]
+  function fbTurns(id, g) {
+    var S = fbSet('chord', id), T = fbTun()[2], st = g === 2 ? [2, 3, 4] : [3, 4, 5];
+    return [0, 1, 2].map(function (v) {
+      var t = [S[v], S[(v + 1) % 3], S[(v + 2) % 3]], m = T[st[0]] + ((FB.root + t[0].s - T[st[0]]) % 12 + 12) % 12, fr;
+      fr = t.map(function (x, i) { return m + ((x.s - t[0].s) + 12) % 12 - T[st[i]]; });
+      if (fr.some(function (f) { return f < 0; })) fr = fr.map(function (f) { return f + 12; });
+      return { fr: fr, t: t, st: st, ms: fr.map(function (f, i) { return T[st[i]] + f; }), ok: fbHand(fr) };
+    });
+  }
+  function fbTriads(rn) {
+    var row = fbRow(FBCH, FB.ch), L = fbTurns(FB.ch, FB.tg);
+    return '<h3 class="sech">자리바꿈</h3><div class="seg" role="group" aria-label="줄">' + [1, 2].map(function (g) { return '<button type="button" data-fb="tg" data-a="' + g + '" aria-pressed="' + (FB.tg === g) + '">' + (g === 1 ? '1~3번 줄' : '2~4번 줄') + '</button>'; }).join('') + '</div><div class="fb-trn">' + L.map(function (x, v) {
+      var on = x.fr.filter(function (f) { return f > 0; }), hi = Math.max.apply(null, x.fr), base = hi <= 4 ? 1 : Math.min.apply(null, on), h = '', k, y = function (f) { return 30 + (f - base + 0.5) * 26; }, name = rn + row[1] + (v ? '/' + fbSpell(rn, x.t[0]) : ''), t = ['기본 자리', '첫째 자리바꿈', '둘째 자리바꿈'][v];
+      if (!x.ok) return '<div class="fb-trx"><b>' + esc(name) + '</b><span>' + t + '</span><span class="mut">이 튜닝에서는 손에 안 맞음</span></div>';
+      for (k = 0; k <= 4; k++) h += '<line class="' + (k === 0 && base === 1 ? 'fb-nut' : 'fb-fr') + '" x1="22" x2="86" y1="' + (30 + k * 26) + '" y2="' + (30 + k * 26) + '"/>';
+      if (base > 1) h += '<text class="fb-fn" x="6" y="' + (y(base) + 4) + '">' + base + '</text>';
+      x.fr.forEach(function (f, i) { h += '<line class="fb-st" x1="' + (22 + i * 32) + '" x2="' + (22 + i * 32) + '" y1="30" y2="134" style="stroke-width:1.4"/>'; });
+      x.fr.forEach(function (f, i) { var cy = f ? y(f) : 15; h += '<g class="fb-trd' + (i ? '' : ' lo') + (x.t[i].s ? '' : ' r') + '" data-m="' + x.ms[i] + '" data-st="' + (6 - x.st[i]) + '" data-f="' + f + '"><circle cx="' + (22 + i * 32) + '" cy="' + cy + '" r="11.5"/><text x="' + (22 + i * 32) + '" y="' + (cy + 4) + '" text-anchor="middle">' + esc(x.t[i].l) + '</text></g>'; });
+      return '<button type="button" class="fb-trx" data-fb="strum" data-a="' + x.ms.join(',') + '" aria-label="' + esc(name + ' ' + t + ': ' + x.fr.map(function (f, i) { return (6 - x.st[i]) + '번 줄 ' + (f ? f + '프렛' : '개방') + ' ' + x.t[i].l; }).join(', ') + ' 듣기') + '"><svg viewBox="0 0 108 140" aria-hidden="true">' + h + '</svg><b>' + esc(name) + '</b><span>' + t + '</span></button>';
+    }).join('') + '</div><p class="small mut">분홍 테 = 가장 낮은 음. 세 음은 그대로, 아래에 오는 음만 바뀜</p>';
+  }
+  // ---- v0.35.0 음 찾기: what a hand holds, and what it is called. FB.hold: a fret for each string from the sixth, null: not played
+  function fbHeld() { var T = fbTun()[2]; return FB.hold.map(function (f, i) { return f === null ? null : { i: i, f: f, m: T[i] + f }; }).filter(Boolean).sort(function (a, b) { return a.m - b.m || a.i - b.i; }); }
+  // how often a kind is meant, before the others with the same notes (Am7 before C6)
+  var FBUSE = { maj: 0, min: 1, 5: 2, 7: 2, m7: 3, maj7: 4, sus4: 5, sus2: 6, 9: 6, dim: 6, m7b5: 6, dim7: 6, add9: 7, '7sus4': 7, 6: 8, maj9: 8, m9: 8, m6: 9, aug: 9 };
+  var FBIV = ['같은 음', '단2도', '장2도', '단3도', '장3도', '완전4도', '감5도', '완전5도', '단6도', '장6도', '단7도', '장7도'], FBLOW = ['R', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
+  // every name these notes have, the one in use first: [{pc, id, root, name, low: the lowest tone, set, no5, out: the bass is no tone of it}].
+  // A kind of four tones or more may go without its 5th. With nothing else: a chord over a bass of its own (C/F)
+  function fbNames(ms) {
+    var pcs = [], low = ms.length ? Math.min.apply(null, ms) % 12 : 0, out = [];
+    ms.forEach(function (m) { if (pcs.indexOf(m % 12) < 0) pcs.push(m % 12); });
+    function look(list, bass, far) {
+      list.forEach(function (r) {
+        FBCH.forEach(function (row) {
+          var set = fbSet('chord', row[0]), rel = list.map(function (q) { return (q - r + 12) % 12; }), no = set.filter(function (t) { return rel.indexOf(t.s) < 0; });
+          if (!rel.every(function (q) { return set.some(function (t) { return t.s === q; }); }) || no.length > 1 || (no.length && (set.length < 4 || no[0].s !== 7))) return;
+          if (far && set.length < 3) return;
+          if (!far && row[0] === 'add9' && (bass - r + 12) % 12 === 2) return; // the 9th at the bottom only: the chord over that bass (G/A)
+          var root = (fbMinorish(set) ? FBNm : FBNM)[r], q = (bass - r + 12) % 12, lo = set.filter(function (t) { return t.s === q; })[0] || { s: q, d: FBI[FBLOW[q]][1], l: FBI[FBLOW[q]][2] }, even = row[0] === 'dim7' || row[0] === 'aug';
+          out.push({ pc: r, id: row[0], root: root, low: lo, set: set, no5: !!no.length, out: !!far, name: root + row[1] + (q && !even ? '/' + fbSpell(root, lo) : ''), n: FBUSE[row[0]] + (q ? 10 : 0) + (no.length ? 12 : 0) });
+        });
+      });
+    }
+    if (pcs.length > 1) look(pcs, low);
+    if (out.some(function (x) { return !x.no5; })) out = out.filter(function (x) { return !x.no5; });
+    if (!out.length && pcs.length > 3) look(pcs.filter(function (q) { return q !== low; }), low, true);
+    return out.sort(function (a, b) { return a.n - b.n; });
+  }
+  function fbFindView() {
+    var H = fbHeld(), L = fbNames(H.map(function (x) { return x.m; })), x = L[Math.min(FB.rd, L.length - 1)], tun = fbTun(), pcs = [], low = H[0], h, by = {}, lo = FB.at, hi = lo + 5, k, head, sub, RH = 44, RY = function (f) { return 52 + (f - lo + 0.5) * RH; };
+    // what each note is called: by the chord it makes, else by its distance from the lowest
+    H.forEach(function (z) {
+      var q, t;
+      if (x) { q = (z.m - x.pc + 120) % 12; t = x.set.filter(function (y) { return y.s === q; })[0] || x.low; z.n = fbSpell(x.root, t); z.l = t.l; z.r = t.s === 0; }
+      else { q = z.m - low.m; t = FBI[FBLOW[q % 12]]; z.n = fbSpell(FBNM[low.m % 12], { s: t[0], d: t[1] }); z.l = t[2]; z.r = q % 12 === 0; }
+      if (pcs.indexOf(z.m % 12) < 0) pcs.push(z.m % 12);
+      by[z.i] = z;
+    });
+    if (x) { head = x.name; sub = [fbRow(FBCH, x.id)[2], x.out ? '코드에 없는 낮은 음' : x.low.s === 0 ? '기본 자리' : { 3: '첫째 자리바꿈', 5: '둘째 자리바꿈', 7: '셋째 자리바꿈' }[x.low.d] && x.low.l !== '9' ? { 3: '첫째 자리바꿈', 5: '둘째 자리바꿈', 7: '셋째 자리바꿈' }[x.low.d] : '낮은 음 ' + x.low.l, x.no5 ? '5도 빠짐' : ''].filter(Boolean).join(' · '); }
+    else if (!H.length) { head = '음 찾기'; sub = '줄마다 한 자리를 누르면 코드 이름'; }
+    else if (pcs.length === 1) { head = H[0].n; sub = H.length > 1 ? '같은 음' : '한 음'; }
+    else if (pcs.length === 2) { k = H.filter(function (z) { return z.m % 12 !== low.m % 12; })[0]; head = low.n + ' · ' + k.n; sub = FBIV[(k.m - low.m) % 12]; }
+    else { head = '이름 없음'; sub = '흔히 쓰는 코드가 아님 · 도수는 가장 낮은 음에서'; }
+    // the neck: six frets from FB.at, the open strings always above them
+    h = tun[2].map(function (o, i) { return '<text class="fb-sn" x="' + FBX(i) + '" y="12" text-anchor="middle">' + esc(FBSTR[o % 12]) + '</text>'; }).join('') + '<line class="' + (lo === 1 ? 'fb-nut' : 'fb-fr') + '" x1="' + FBX(0) + '" x2="' + FBX(5) + '" y1="52" y2="52"/>';
+    for (k = lo; k <= hi; k++) {
+      var y = RY(k);
+      h += '<line class="fb-fr" x1="' + FBX(0) + '" x2="' + FBX(5) + '" y1="' + (y + RH / 2) + '" y2="' + (y + RH / 2) + '"/><text class="fb-fn" x="10" y="' + (y + 4) + '">' + k + '</text>';
+      if ([3, 5, 7, 9, 15].indexOf(k) >= 0) h += '<circle class="fb-in" cx="160" cy="' + y + '" r="5"/>'; else if (k === 12) h += '<circle class="fb-in" cx="136" cy="' + y + '" r="5"/><circle class="fb-in" cx="184" cy="' + y + '" r="5"/>';
+    }
+    tun[2].forEach(function (o, i) {
+      var z = by[i], f, cy, X = FBX(i);
+      h += '<line class="fb-st" x1="' + X + '" x2="' + X + '" y1="52" y2="' + (52 + 6 * RH) + '" style="stroke-width:' + (2.2 - i * 0.3).toFixed(1) + '"/>';
+      for (f = 0; f <= hi; f = f ? f + 1 : lo) {
+        cy = f ? RY(f) : 34;
+        h += '<g class="fb-pt' + (z && z.f === f ? ' on' + (z.r ? ' r' : '') + (z === low ? ' lo' : '') : '') + '" data-fbp="' + i + ':' + f + '"><rect class="fb-hit" x="' + (X - 24) + '" y="' + (f ? cy - RH / 2 : 2) + '" width="48" height="' + (f ? RH : 50) + '"/>' +
+          (z && z.f === f ? '<circle cx="' + X + '" cy="' + cy + '" r="14"/><text x="' + X + '" y="' + (cy + 4) + '" text-anchor="middle">' + esc(FB.lab === 'nn' ? z.n : z.l) + '</text>' : f ? '' : '<text class="fb-mu" x="' + X + '" y="39" text-anchor="middle">' + (z ? '' : '×') + '</text>') + '</g>';
+      }
+      if (z && z.f && (z.f < lo || z.f > hi)) h += '<text class="fb-off" x="' + X + '" y="' + (z.f < lo ? 66 : 52 + 6 * RH - 4) + '" text-anchor="middle">' + (z.f < lo ? '↑' : '↓') + z.f + '</text>';
+    });
+    return '<div class="field"><label for="fbtun">튜닝</label>' + fbTunSel() + '</div>' +
+      '<div class="card fb-card"><div class="fb-head fb-ans" role="status"><b id="fbname">' + esc(head) + '</b><span class="small mut">' + esc(sub) + '</span></div>' +
+      '<div class="fb-wrap"><svg class="fb-neck" id="fbhold" viewBox="0 0 320 ' + (58 + 6 * RH) + '" role="img" aria-label="' + esc('지판, ' + tun[1] + ' 튜닝: ' + FB.hold.map(function (f, i) { return (6 - i) + '번 줄 ' + (f === null ? '치지 않음' : (f ? f + '프렛' : '개방') + ' ' + by[i].n); }).join(', ')) + '">' + h + '</svg></div>' +
+      '<div class="fb-six" role="group" aria-label="줄마다 프렛"><div>' + FB.hold.map(function (f, i) { var o = '<option value=""' + (f === null ? ' selected' : '') + '>×</option>'; for (var q = 0; q <= 15; q++) o += '<option value="' + q + '"' + (f === q ? ' selected' : '') + '>' + q + '</option>'; return '<select data-fb="hold" data-a="' + i + '" id="fbh' + i + '" aria-label="' + (6 - i) + '번 줄 ' + esc(FBSTR[tun[2][i] % 12]) + ', 프렛">' + o + '</select>' + (i === 2 ? '</div><div>' : ''); }).join('') + '</div></div>' +
+      '<div class="row fb-win-row" role="group" aria-label="구간"><button type="button" class="btn sm" data-fb="at" data-a="-1" aria-label="구간 앞으로"' + (lo === 1 ? ' disabled' : '') + '>‹</button><span class="small fb-wl">' + lo + '~' + hi + '프렛</span><button type="button" class="btn sm" data-fb="at" data-a="1" aria-label="구간 뒤로"' + (lo >= 10 ? ' disabled' : '') + '>›</button>' +
+      '<button type="button" class="btn sm" data-fb="clear"' + (H.length || FB.was ? '' : ' disabled') + '>' + (H.length || !FB.was ? '지우기' : '되돌리기') + '</button></div>' +
+      '<div class="row fb-ctl"><div class="seg" role="group" aria-label="표시"><button type="button" data-fb="lab" data-a="iv" aria-pressed="' + (FB.lab === 'iv') + '">도수</button><button type="button" data-fb="lab" data-a="nn" aria-pressed="' + (FB.lab === 'nn') + '">음 이름</button></div>' +
+      '<button type="button" class="btn sm" data-fb="strum" data-a="' + H.map(function (z) { return z.m; }).join(',') + '"' + (H.length ? '' : ' disabled') + '>' + ICON.play + '듣기</button></div>' +
+      '<p class="chips fb-tones">' + H.filter(function (z, i) { return H.findIndex(function (w) { return w.m % 12 === z.m % 12; }) === i; }).map(function (z) { return '<button type="button" class="chip' + (z.r ? ' r' : '') + '" data-fb="strum" data-a="' + z.m + '" aria-label="' + esc(z.n + ' ' + z.l + ' 듣기') + '"><b>' + esc(z.n) + '</b>&nbsp;' + esc(z.l) + '</button>'; }).join('') + '</p>' +
+      (L.length > 1 ? '<div class="chips fb-oth" role="group" aria-label="같은 음의 다른 이름"><span class="small mut">같은 음</span>' + L.map(function (y, i) { return '<button type="button" class="chip" data-fb="rd" data-a="' + i + '" aria-pressed="' + (y === x) + '">' + esc(y.name) + '</button>'; }).join('') + '</div>' : '') +
+      (x && !x.out ? '<p class="row"><button type="button" class="btn sm" data-fb="go" data-a="chord:' + x.pc + ':' + x.id + ':' + esc(x.root) + '"><span>' + esc(x.root + fbRow(FBCH, x.id)[1]) + ' 지판과 운지 ›</span></button></p>' : '') +
+      '<p class="small mut">한 번 더 누르면 빠짐 · 맨 위 ×를 누르면 개방현</p></div>';
+  }
+  function fbTunSel() { return '<select id="fbtun" data-fb="tun">' + FBTUN.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === FB.tun ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>'; }
   function fbView() {
     var N = fbNotes(), isC = FB.mode === 'chord', row = isC ? fbRow(FBCH, FB.ch) : fbRow(FBSC, FB.sc), list = isC ? FBCH : FBSC, tun = fbTun();
     var title = isC ? N.rn + row[1] : N.rn + ' ' + row[1];
     var h = '<h2>지판</h2>' + SIGN.note('스케일 · 코드 · 운지') + seglearn('fb') +
-      '<div class="seg" role="group" aria-label="보기"><button type="button" data-fb="mode" data-a="scale" aria-pressed="' + !isC + '">스케일</button><button type="button" data-fb="mode" data-a="chord" aria-pressed="' + isC + '">코드</button></div>' +
-      '<div class="seg fb-roots" role="group" aria-label="근음">' + FBNM.map(function (n, pc) { return '<button type="button" data-fb="root" data-a="' + pc + '" aria-pressed="' + (FB.root === pc) + '">' + esc(fbRootName(pc, N.set)) + '</button>'; }).join('') + '</div>' +
+      '<div class="seg" role="group" aria-label="보기">' + [['scale', '스케일'], ['chord', '코드'], ['find', '음 찾기']].map(function (x) { return '<button type="button" data-fb="mode" data-a="' + x[0] + '" aria-pressed="' + (FB.mode === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (FB.mode === 'find') return h + fbFindView();
+    h += '<div class="seg fb-roots" role="group" aria-label="근음">' + FBNM.map(function (n, pc) { return '<button type="button" data-fb="root" data-a="' + pc + '" aria-pressed="' + (FB.root === pc) + '">' + esc(fbRootName(pc, N.set)) + '</button>'; }).join('') + '</div>' +
       '<div class="fb-pick"><div class="field"><label for="fbkind">' + (isC ? '코드' : '스케일') + '</label><select id="fbkind" data-fb="kind">' + list.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === row[0] ? ' selected' : '') + '>' + esc(isC ? (x[1] || 'M') + ' · ' + x[2] : x[1]) + '</option>'; }).join('') + '</select></div>' +
-      '<div class="field"><label for="fbtun">튜닝</label><select id="fbtun" data-fb="tun">' + FBTUN.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === FB.tun ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="field"><label for="fbtun">튜닝</label>' + fbTunSel() + '</div></div>' +
       '<div class="card fb-card"><div class="fb-head"><b>' + esc(title) + '</b><span class="small mut">' + esc(isC ? row[2] : row[3]) + '</span></div>' +
       '<p class="chips fb-tones">' + N.set.map(function (t) { return '<button type="button" class="chip' + (t.s === 0 ? ' r' : '') + '" data-fb="tone" data-a="' + t.s + '" aria-label="' + esc(fbSpell(N.rn, t) + ' ' + t.l + ' 듣기') + '"><b>' + esc(fbSpell(N.rn, t)) + '</b>&nbsp;' + esc(t.l) + '</button>'; }).join('') + '</p>' +
       '<div class="row fb-ctl"><div class="seg" role="group" aria-label="표시"><button type="button" data-fb="lab" data-a="iv" aria-pressed="' + (FB.lab === 'iv') + '">도수</button><button type="button" data-fb="lab" data-a="nn" aria-pressed="' + (FB.lab === 'nn') + '">음 이름</button></div>' +
@@ -2958,23 +3084,30 @@
       '<p class="small mut">' + esc(tun[1] + ' ' + tun[2].map(function (o) { return FBSTR[o % 12]; }).join(' ') + ' · ' + tun[3]) + '</p></div>' + SIGN.note('튜닝의 줄 이름: 낮은 줄부터 · 음 이름은 실제 소리 기준');
     if (isC) {
       var dias = [[FBSH.E, '6번 현 근음 (E 모양)'], [FBSH.A, '5번 현 근음 (A 모양)']].map(function (p) { var fr = fbShape(p[0]); return fr ? fbDiagram(fr, p[1]) : ''; }).join('');
-      h += '<h3 class="sech">운지 예</h3><div class="fb-dias">' + (dias || '<p class="small mut">이 코드의 기본 모양 없음</p>') + '</div>' +
-        SIGN.note('운지 예: 옮겨 쓰는 기본 모양 두 가지 · 숫자는 낮은 줄부터 프렛, × 치지 않음') + (FB.tun !== 'std' ? '<p class="small mut">튜닝에 맞춰 같은 음이 나는 자리로 옮김</p>' : '');
+      h += '<h3 class="sech">운지 예</h3><div class="fb-dias">' + (dias || '<p class="small mut">' + (FB.tun === 'std' ? '이 코드의 기본 모양 없음' : '이 튜닝에서는 기본 모양이 손에 안 맞음') + '</p>') + '</div>' +
+        SIGN.note('운지 예: 옮겨 쓰는 기본 모양 두 가지 · 숫자는 낮은 줄부터 프렛, × 치지 않음') + (FB.tun !== 'std' && dias ? '<p class="small mut">튜닝에 맞춰 같은 음이 나는 자리로 옮김</p>' : '');
+      if (/^(maj|min|dim|aug)$/.test(FB.ch)) h += fbTriads(N.rn);
       var fit = FBFIT[FB.ch] || [];
       if (fit.length) h += '<h3 class="sech">이 코드 위에서 쓰는 스케일</h3><p class="chips">' + fit.map(function (f) { var pc = (FB.root + f[1]) % 12, s = fbRow(FBSC, f[0]), nm = fbRootName(pc, fbSet('scale', s[0])); return '<button type="button" class="chip" data-fb="go" data-a="scale:' + pc + ':' + s[0] + ':' + esc(nm) + '">' + esc(nm + ' ' + s[1]) + '</button>'; }).join('') + '</p>' + SIGN.note('이 코드 위에서 쓰는 스케일: 일반 화성 이론의 흔한 선택 · 곡마다 다름');
     } else {
       var dia = fbDiatonic(N.set, N.rn);
-      if (dia.length) h += '<h3 class="sech">이 스케일로 만드는 코드</h3><p class="chips fb-dia-chips">' + dia.map(function (c) { return c.type ? '<button type="button" class="chip" data-fb="go" data-a="chord:' + c.pc + ':' + c.type + ':' + esc(c.name.replace(/(maj7|m7♭5|dim7|m7|7|m|dim)$/, '')) + '"><span class="mut">' + esc(c.rn) + '</span>&nbsp;' + esc(c.name) + '</button>' : '<span class="chip"><span class="mut">' + esc(c.rn) + '</span>&nbsp;' + esc(c.name) + '</span>'; }).join('') + '</p>' + SIGN.note('이 스케일로 만드는 코드: 스케일 음을 한 칸씩 건너 쌓은 네 음, 7th 코드 · 누르면 그 코드의 지판과 운지');
+      if (dia.length) h += '<h3 class="sech">이 스케일로 만드는 코드</h3><p class="chips fb-dia-chips">' + dia.map(function (c) { return c.type ? '<button type="button" class="chip" data-fb="go" data-a="chord:' + c.pc + ':' + c.type + ':' + esc(c.name.replace(/(maj7|m7♭5|dim7|m7|7|m|dim|aug)$/, '')) + '"><span class="mut">' + esc(c.rn) + '</span>&nbsp;' + esc(c.name) + '</button>' : '<span class="chip"><span class="mut">' + esc(c.rn) + '</span>&nbsp;' + esc(c.name) + '</span>'; }).join('') + '</p>' + SIGN.note('이 스케일로 만드는 코드: 스케일 음을 한 칸씩 건너 쌓은 네 음, 7th 코드 · 누르면 그 코드의 지판과 운지');
       else h += SIGN.note('다섯·여섯 음 스케일: 코드보다 솔로 선율에 씀 · 같은 으뜸음의 ' + (fbMinorish(N.set) ? '마이너' : '메이저') + ' 스케일에서 몇 음을 뺀 것');
     }
     return h;
   }
   function fbRedraw() { var ae = document.activeElement, key = ae && ae.getAttribute ? [ae.getAttribute('data-fb') || ae.id, ae.getAttribute('data-a')] : null; redraw(); if (key && key[0]) { var t = [].filter.call(document.querySelectorAll('#view [data-fb]'), function (e) { return e.getAttribute('data-fb') === key[0] && e.getAttribute('data-a') === key[1]; })[0]; if (t && !t.disabled) { try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); } } } }
+  // one string of 음 찾기: a fret, 0 the open string, null not played; what is put down sounds
+  function fbPut(i, f) { FB.hold = FB.hold.slice(); FB.hold[i] = f; FB.rd = 0; FB.was = null; if (f !== null) fbPlay([fbTun()[2][i] + f], 0); fbSave(); fbRedraw(); }
   function fbCmd(c, a) {
     if (c !== 'strum' && c !== 'hear' && c !== 'tone') FB.info = '';
     if (c === 'mode') FB.mode = a;
     else if (c === 'root') { FB.root = Number(a); FB.sp = null; }
     else if (c === 'lab') FB.lab = a;
+    else if (c === 'tg') FB.tg = Number(a);
+    else if (c === 'at') FB.at = Math.max(1, Math.min(10, FB.at + Number(a)));
+    else if (c === 'rd') FB.rd = Number(a);
+    else if (c === 'clear') { if (fbHeld().length) { FB.was = FB.hold; FB.hold = [null, null, null, null, null, null]; } else if (FB.was) { FB.hold = FB.was; FB.was = null; } FB.rd = 0; }
     else if (c === 'win') FB.win = a === 'all' ? (FB.win < 0 ? 0 : -1) : Math.max(0, Math.min(11, (FB.win < 0 ? 0 : FB.win) + Number(a)));
     else if (c === 'go') { var p = String(a).split(':'); FB.mode = p[0]; FB.root = Number(p[1]); if (p[0] === 'chord') FB.ch = p[2]; else FB.sc = p[2]; FB.sp = p[3] && fbPc(p[3]) === FB.root ? { name: p[3] } : null; }
     else if (c === 'tone') {
@@ -2998,7 +3131,9 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('[data-fb]');
     if (t && t.tagName !== 'SELECT') { if (t.disabled) return; e.preventDefault(); fbCmd(t.getAttribute('data-fb'), t.getAttribute('data-a')); return; }
-    var g = e.target.closest && e.target.closest('[data-fbm]');
+    var g = e.target.closest && e.target.closest('[data-fbp]');
+    if (g) { var q = g.getAttribute('data-fbp').split(':').map(Number); fbPut(q[0], FB.hold[q[0]] === q[1] ? null : q[1]); return; }
+    g = e.target.closest && e.target.closest('[data-fbm]');
     if (!g) return;
     var m = Number(g.getAttribute('data-fbm')), i = Number(g.getAttribute('data-fbi')), f = Number(g.getAttribute('data-fbf')), N = fbNotes(), x = N.notes.filter(function (n) { return n.i === i && n.f === f; })[0];
     fbPlay([m], 0);
@@ -3008,8 +3143,9 @@
     var t = e.target;
     if (!t || !t.getAttribute) return;
     var c = t.getAttribute('data-fb');
-    if (c === 'kind') { if (FB.mode === 'chord') FB.ch = t.value; else FB.sc = t.value; FB.info = ''; fbSave(); fbRedraw(); }
-    else if (c === 'tun') { FB.tun = t.value; FB.info = ''; fbSave(); fbRedraw(); }
+    if (c === 'hold') fbPut(Number(t.getAttribute('data-a')), t.value === '' ? null : Number(t.value));
+    else if (c === 'kind') { if (FB.mode === 'chord') FB.ch = t.value; else FB.sc = t.value; FB.info = ''; fbSave(); fbRedraw(); }
+    else if (c === 'tun') { FB.tun = t.value; FB.info = ''; FB.rd = 0; fbSave(); fbRedraw(); }
   });
   // ------------------------------------------------------- key and chords of a song in roman numbers (v0.35.0)
   // HAR reads the key text and the chord lines of the 구간 (songs.json perform, or what the phone changed). Pure: what it needs is
@@ -3023,9 +3159,9 @@
   // Roman numbers count from the major scale on the tonic, as fbDiatonic does (A minor: C is ♭III); a digit behind the line is the bass.
   var HAR = (function () {
     var KIND = [ // what may stand behind the root, longest first: [pattern, kind, tones, how the roman number ends]
-      ['mMaj7|mM7', 'mM7', [0, 3, 7, 11], 'maj7'], ['maj9|M9', 'maj9', [0, 4, 7, 11, 2], 'maj9'], ['maj7|Maj7|M7|Δ7?', 'maj7', 0, 'maj7'], ['m7[♭b]5|[øØ]7?', 'm7b5', 0, 'ø7'], ['dim7|°7', 'dim7', 0, '°7'],
-      ['dim|°', 'dim', 0, '°'], ['add9', 'add9', 0, 'add9'], ['aug|\\+', 'aug', [0, 4, 8], '+'], ['m9', 'm9', [0, 3, 7, 10, 2], '9'], ['m7|min7', 'm7', 0, '7'], ['m6', 'm6', [0, 3, 7, 9], '6'], ['min|m', 'min', 0, ''],
-      ['7sus4', '7sus4', [0, 5, 7, 10], '7sus4'], ['sus2', 'sus2', 0, 'sus2'], ['sus4|sus', 'sus4', 0, 'sus4'], ['13', '13', [0, 4, 7, 10, 2, 9], '13'], ['9', '9', [0, 4, 7, 10, 2], '9'], ['7', '7', 0, '7'], ['6', '6', [0, 4, 7, 9], '6'], ['5', '5', 0, '5'], ['', 'maj', 0, '']];
+      ['mMaj7|mM7', 'mM7', [0, 3, 7, 11], 'maj7'], ['maj9|M9', 'maj9', 0, 'maj9'], ['maj7|Maj7|M7|Δ7?', 'maj7', 0, 'maj7'], ['m7[♭b]5|[øØ]7?', 'm7b5', 0, 'ø7'], ['dim7|°7', 'dim7', 0, '°7'],
+      ['dim|°', 'dim', 0, '°'], ['add9', 'add9', 0, 'add9'], ['aug|\\+', 'aug', 0, '+'], ['m9', 'm9', 0, '9'], ['m7|min7', 'm7', 0, '7'], ['m6', 'm6', 0, '6'], ['min|m', 'min', 0, ''],
+      ['7sus4', '7sus4', 0, '7sus4'], ['sus2', 'sus2', 0, 'sus2'], ['sus4|sus', 'sus4', 0, 'sus4'], ['13', '13', [0, 4, 7, 10, 2, 9], '13'], ['9', '9', 0, '9'], ['7', '7', 0, '7'], ['6', '6', 0, '6'], ['5', '5', 0, '5'], ['', 'maj', 0, '']];
     KIND.forEach(function (k) { if (!k[2]) k[2] = fbSet('chord', k[1]).map(function (t) { return t.s; }); });
     var ROOT = '[A-G][#♯b♭]?', CH = '(' + ROOT + ')(' + KIND.map(function (k) { return k[0]; }).join('|') + ')(?:/(' + ROOT + '))?';
     var RCH = new RegExp('^' + CH + '$'), RTOK = new RegExp('^' + CH + '(?=$|[\\s|)(,·→×…;])'), RBR = new RegExp('^\\((' + CH + ')\\)');
@@ -7800,8 +7936,10 @@
   // v0.25.1 (GPT review v0.5.0 UX): 리모컨 is a task too ('리모컨 안됨', '404' and '리모컨 연결' found no way to the setup)
   // v0.25.2 (GPT review v0.6.0 U1): '화면 404' (the page the device shows without the remote) is the remote's too
   var STOOLS = [['Tone Lab', '#learn--fx--lab', '톤랩 블록 조합 순서 직렬 병렬 DI 파일 음량 맞춤 주파수'], ['TAB 연습', '#tab--tabs', '채보 tab 악보 음원 구간 반복 속도 연습', '', ['tab 연습', '탭 연습', '탭', 'tab'], '탭 연습'],
-    ['지판', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키', '', ['지판', '지판·이론', '지판이론', '지판 이론'], '지판·이론 지판이론'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
     ['키와 진행', '#learn--key', '5도권 · 키의 코드 · 진행 만들기', '', ['키와 진행', '5도권', '오도권', '5도 서클', '서클', '서클 오브 피프스', 'circle of fifths', 'circle', '진행 만들기', '코드 진행 만들기', '루프', '루프 만들기', 'loop', '백킹', '백킹 만들기', '반주 만들기', '관계 키'], '키와 진행 5도권 오도권 5도 서클 서클 서클 오브 피프스 circle of fifths circle 진행 만들기 코드 진행 만들기 루프 루프 만들기 loop 백킹 백킹 만들기 반주 만들기 관계 키 키 조표 코드 진행 나란한조'],
+    ['코드 이름 찾기', '#learn--fb--find', '지판에서 누른 음이 무슨 코드인지', '코드이름', ['코드 이름 찾기', '코드 이름', '코드 찾기', '음 찾기', '무슨 코드', '이 코드 뭐지', '이 코드 이름', 'chord finder', 'chord name', '분수 코드', '슬래시 코드'], '이 코드 뭐지 무슨 이름 찾기 chord finder name 분수 슬래시'],
+    ['자리바꿈', '#learn--fb--turn', '세 음 코드를 1~3번, 2~4번 줄에서', '전위', ['자리바꿈', '전위', '코드 전위', '코드 자리바꿈', 'inversion', '트라이어드 모양'], '전위 inversion 트라이어드 모양'],
+    ['지판', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키 모드 도리안 프리지안 리디안 믹솔리디안 로크리안 홀톤 디미니시 오픈 g 오픈 d dadgad', '', ['지판', '지판·이론', '지판이론', '지판 이론'], '지판·이론 지판이론'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
     ['기기 확인', '#diag--checks', '기기 확인 실기 체크 점검 항목'], ['먼저 확인할 것', '#diag--checks', '기기 확인', '', ['먼저 확인할 것', '먼저 확인']], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
@@ -11335,7 +11473,7 @@
   initDb();
   offInit();
   initDownloads();
-  window.FLEXAPP = { sign: SIGN, doors: DOORS, har: HAR, harSong: harSong, merge: mergeRec, search: search, resolve: resolve, said: said, stateOf: stateOf, sideOf: sideOf, RIG: RIG, REC: function () { return REC; }, STORE: function () { return STORE; }, H: H,
+  window.FLEXAPP = { sign: SIGN, doors: DOORS, har: HAR, harSong: harSong, fbNames: fbNames, merge: mergeRec, search: search, resolve: resolve, said: said, stateOf: stateOf, sideOf: sideOf, RIG: RIG, REC: function () { return REC; }, STORE: function () { return STORE; }, H: H,
     // tone analyzer (v0.21.0): the same measures the Rig › 점검 card shows, for tests and for measuring song targets
     tone: { bands: TCB, spec: tcSpec, compare: tcCompare, align: tcAlign },
     // read-only view of the virtual device for tests (UI-01..16)
