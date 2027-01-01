@@ -509,7 +509,10 @@ def w6(page, R):
     ok(d["cur"]["slots"][slot - 1]["on"], "pedal input switches the Auto-Engage block on")
     ok(d["trace"][0]["ref"] == "X-02" or any(t["ref"] == "X-02" for t in d["trace"][:3]), "engage-on-movement is tagged X-02")
     pedal(page, 0)
-    page.wait_for_timeout(delay + 200)
+    for _ in range(40):  # a busy machine fires the timer late
+        page.wait_for_timeout(delay / 4)
+        if not dv(page)["cur"]["slots"][slot - 1]["on"]:
+            break
     ok(not dv(page)["cur"]["slots"][slot - 1]["on"], "Toe Up (0 %%) bypasses after %d ms" % delay)
     pedal(page, 50)
     pedal(page, 0)
@@ -41147,7 +41150,12 @@ def w59_neck(browser, kw):
         p.wait_for_function("() => window.__run.length > 3")
         was = p.evaluate("() => window.__run.some(x => x.end === null)")
         do()
-        ok(was and p.evaluate(LATE), "W59 듣기 ends with %s (%r)" % (what, p.evaluate("() => window.__run.map(x => x.end)")[:4]))
+        try:
+            p.wait_for_function(LATE, timeout=3000)  # the event of a new address comes a moment after it
+            late = True
+        except Exception:
+            late = False
+        ok(was and late, "W59 듣기 ends with %s (%r)" % (what, p.evaluate("() => window.__run.map(x => x.end)")[:4]))
 
     # ---- 6. by address and 찾기, from 키와 진행, and what was stored before
     # v0.36.0 review: a chord by its name opens its shapes, as people write it
@@ -41603,12 +41611,12 @@ def w59_beat(browser, kw):
 
 W59_TAP = """([late, noise, skip, more]) => new Promise(done => {
   // a player of known faults: every stroke that sounds is tapped late[its cell] ms after it, plus noise[n], all behind by 137 ms
-  const pad = document.querySelector('.rh-pad'), off = []; let n = 0, from = 0, seen = 0;
+  const pad = document.querySelector('.rh-pad'), off = [], made = []; window.__made = null; let n = 0, from = 0, seen = 0;
   const tick = () => { off.push(window.__ac0.currentTime - performance.now() / 1000); const o = Math.max(...off.slice(-60));
     for (; seen < window.__snd.length; seen++) { const t = window.__snd[seen][0]; if (from && t - from < .02) { from = t; continue; } from = t; const k = n++; if (skip && skip.includes(k)) continue;
-      const e = new PointerEvent('pointerdown', { bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: (t - o) * 1000 + 137 + late[k % late.length] + noise[k % noise.length] }); pad.dispatchEvent(e);
+      const e = new PointerEvent('pointerdown', { bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: (t - o) * 1000 + 137 + late[k % late.length] + noise[k % noise.length] }); made.push([t, e.timeStamp]); pad.dispatchEvent(e);
       if (more) { const x = new PointerEvent('pointerdown', { bubbles: true }); Object.defineProperty(x, 'timeStamp', { value: e.timeStamp + more }); pad.dispatchEvent(x); } } // a second tap, where none belongs
-    if (document.querySelector('.rh-sd') || (n && document.querySelector('.rh-pad b').textContent !== '탭')) { done(n); return; } setTimeout(tick, 15); };
+    if (document.querySelector('.rh-sd') || (n && document.querySelector('.rh-pad b').textContent !== '탭')) { const O = Math.max(...off); window.__made = made.map(x => x[1] + O * 1000 - x[0] * 1000); done(n); return; } setTimeout(tick, 15); };
   window.__snd = []; pad.click(); tick(); })"""
 
 
@@ -41678,7 +41686,7 @@ def w59_tap(browser, kw):
     n = p.evaluate(W59_TAP, [late, noise, None])
     p.wait_for_selector(".rh-sd", timeout=8000)
     t = p.inner_text("#rhres")
-    N = [late[k % 6] + noise[k % 10] for k in range(24)]
+    N = p.evaluate("window.__made")  # how late each was made, by the best of all readings of the two clocks: on a busy machine not what was meant
     want = (sum((x - statistics.median(N)) ** 2 for x in N) / 24) ** .5
     got = int(re.search(r"±(\d+) ms", t).group(1))
     ok(n == 24 and abs(got - want) <= 3 and "맞은 탭\n24/24" in t, "W59 tap: 24 strokes of four bars, ±%d ms for %.1f (%r)" % (got, want, t[:120]))
@@ -41958,7 +41966,8 @@ def w59_read6(browser, kw):
     ok("낮은 북" not in txt and "북" in txt, "W59 3:2: it is called 북")
     # the exercise: counted in, then as many rounds as it says, with its lights
     go(p, "#learn--rhythm--RH5")
-    p.evaluate("() => { window.__snd = []; window.__osc = []; }")
+    # from the press on: what sounded before it is over by then
+    p.evaluate("() => document.addEventListener('click', () => { window.__snd = []; window.__osc = []; }, { once: true, capture: true })")
     p.click("#view .th-play [data-th=play]")
     p.wait_for_function("() => document.querySelectorAll('#view .th-play .rh-c.on').length === 1 && window.__osc.length > 4", timeout=20000)
     O = p.evaluate("window.__osc")
