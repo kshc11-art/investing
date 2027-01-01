@@ -1174,6 +1174,8 @@
       if (e && e.status === 404 && S.chk !== s.path) {
         S.chk = s.path;
         S.cur = null;
+        // the press was on this slot: its sheet shows what it holds now (sheetGone)
+        if (S.made) S.made.sl = null;
         load(s.name + ' 블록을 못 찾아 다시 읽음');
       } else if (e && e.status === 404) {
         S.chk = null;
@@ -1388,6 +1390,8 @@
       if (e && e.hold) return load().then(function (ok) { if (ok) { status(e.hold); said(); } });
       if (e && e.message === 'slot') { load().then(function (ok) { if (ok) { status(n + '번 칸이 ' + (idx === emptyIndex() ? '바뀌어 있음' : '비어 있지 않음') + ' · 다시 읽음'); said(); } }); return; }
       wrote(e);
+      // the read that follows no answer (reread) says it again
+      if (e && (e.status === 0 || e.status >= 500)) RT.d += lost;
       said();
     });
   }
@@ -1422,7 +1426,8 @@
     el.save.disabled = S.busy;
     el.copy.hidden = w || S.stale || noList() || typeof r.loadedName !== 'string';
     el.copy.disabled = S.busy || !canDo('copy');
-    el.lk.hidden = w;
+    // nothing read yet: 편집 says why itself (deadHtml)
+    el.lk.hidden = w || !S.rigs;
     if (w) return;
     // a read failed or the rig changed: no write and no copy until a read of the screen succeeds
     if (S.stale) { el.lk.textContent = why + ' (읽기 실패 또는 Rig 바뀜)'; return; }
@@ -5190,6 +5195,11 @@
     }
     return h ? '<i class="pdl" aria-hidden="true">' + h + (l.length > PL_MAX ? '<i class="more">+' + (l.length - PL_MAX + 1) + '</i>' : '') + '</i>' : '';
   }
+  // the line under the Scene now: its amp side, and when it was read while the unit is not followed ([T12] VIEW.playAge)
+  function plLine(now) {
+    var l = [now && !now.two && plSide(now) ? '앰프 <b>' + plSide(now) + '</b>' : '', VIEW.playAge ? VIEW.playAge() : ''].filter(Boolean).join(' · ');
+    return l ? '<p class="plm">' + l + '</p>' : '';
+  }
   VIEW.playScenes = function () {
     var c = S.scn, k, h, i, x, now, cur, nm, on, l;
     // nothing read yet (the first read on the way): the header says 기기 읽는 중
@@ -5203,7 +5213,7 @@
     l = plDiff();
     nm = now && now.label.slice(now.short.length + 1);
     h = '<div class="plh"><p class="plnow"><em>지금</em><b' + (now ? '>' + now.short + (nm ? ' <span>' + esc(nm) + '</span>' : '') : ' class="no">Scene 확인 못 함') + '</b></p>' +
-      (now && !now.two && plSide(now) ? '<p class="plm">앰프 <b>' + plSide(now) + '</b></p>' : '') + (VIEW.playAge ? VIEW.playAge() : '') + stripHtml(now) + '</div>';
+      plLine(now) + stripHtml(now) + '</div>';
     if (c.list.length > 3) h += '<div class="seg" role="group" aria-label="뱅크">' + bankBtn('A') + bankBtn('B') + '</div>';
     h += '<div class="pad k' + k.length + '">';
     for (i = 0; i < k.length; i++) {
@@ -6446,7 +6456,7 @@
   // the ones after it as +n beside 블록 넣기), OUT; VIEW.cvOrder(): null or the slots in the order to draw
   function cvHtml() {
     var c = S.scn, k = cols(), l = (VIEW.cvOrder && VIEW.cvOrder()) || S.slots, h = '', i, s, em = 0, last = -1, amp = false, all = '', n1 = 0, w = canDo('edit'), g = CV.pick && VIEW.gap, run = '';
-    if (!S.slots.length) return deadHtml();
+    if (!S.slots.length) return '';
     for (i = 0; i < l.length; i++) { if (l[i].empty) em++; else last = i; }
     // under 모든 Scene a cell's label starts with how many scenes a tap sets (the one-state ones)
     for (i = 0; w && ACT.cellAll && c && c.ok && scopeOf() === 'all' && i < c.list.length; i++) if (!c.list[i].two) n1++;
@@ -7956,7 +7966,8 @@
   //                     같은 블록 하나 더 ([T10]): off, this page only, never stored, until device check H-43
   // Nothing here sends a request: the switch and 끝나지 않은 작업 지우기 change what the remote offers, not the unit.
   VIEW.editTop = function () {
-    var h = todoRows().join('') + failHtml();
+    var h = todoRows().join('') + failHtml(), d = deadHtml();
+    if (d) return d;
     return h ? '<div class="sec" id="frr-todo"><h3>확인할 것</h3>' + h + '</div>' : '';
   };
   // v0.32.0 (plan v0.32.0 item 3) the rows of '확인할 것', one html each: a stopped move ([T3]), a 사이에 넣기 without its block
@@ -8188,7 +8199,7 @@
   })(api.get);
   VIEW.playAge = function () {
     var d = new Date(S.fsAt);
-    return WT.on || !S.fsAt ? '' : '<p class="plm">' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' 읽음 · 기기 따라가기 꺼짐</p>';
+    return WT.on || !S.fsAt ? '' : ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' 읽음 · 기기 따라가기 꺼짐';
   };
   // the row on 기기, after 기록: built once, then only what changed (<small>: the pane sets a span of a row at its right end)
   function wtRow(box) {
