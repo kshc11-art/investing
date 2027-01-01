@@ -1768,7 +1768,7 @@
       // before the pedal: the guitar's volume (an A taper, about 10 dB from 10 to 7) and the low end; after it: its level, and an amp it pushes
       var gv = ac.createGain(), bs = bq('lowshelf', 160, undefined, 0), lv2 = ac.createGain(), ag0 = ac.createGain(), as0 = ac.createWaveShaper(), ao0 = ac.createGain(); as0.oversample = '4x';
       up.gvol = function (v) { gv.gain.value = v <= 0 ? 0 : Math.pow(10, (v - 10) * 3.3 / 20); }; up.bass = function (v) { bs.gain.value = (v - 50) * 0.3; }; up.hump = function (v) { mid.gain.value = v; };
-      up.amp = function (v) { ag0.gain.value = v > 0 ? 1.6 + v * 0.26 : 1; as0.curve = v > 0 ? fxCurve(2.5, 'soft') : null; ao0.gain.value = v > 0 ? 0.1 : 1; };
+      up.amp = function (v) { ag0.gain.value = v > 0 ? 1 + v * 0.06 : 1; as0.curve = v > 0 ? fxCurve(2.5, 'soft') : null; ao0.gain.value = v > 0 ? 0.13 : 1; };
       if (id === 'boost') up.level = function (v) { pre.gain.value = 1 + v / 12; sh.curve = fxCurve(1.2 + v / 40, 'soft'); };
       else up.level = function (v) { lv2.gain.value = Math.pow(10, (v - 50) * 0.24 / 20); };
       ['gvol', 'bass', 'hump', 'amp'].concat(id === 'boost' ? [] : ['level']).forEach(function (k) { if (set[k] !== undefined) up[k](S(k)); });
@@ -2096,8 +2096,8 @@
       var v = id === 'boost' ? S('level', 60) : S(id === 'fuzz' ? 'fuzz' : 'drive', 60), k = id === 'boost' ? 1.2 + v / 40 : (id === 'od' ? 1.5 + v / 12 : (id === 'dist' ? 3 + v / 5 : 6 + v / 3));
       var kind = id === 'dist' ? 'hard' : (id === 'fuzz' ? 'fuzz' : 'soft'), cv = fxCurve(k, kind), gv = S('gvol', 10) <= 0 ? 0 : Math.pow(10, (S('gvol', 10) - 10) * 3.3 / 20), pa = S('amp', 0), lv = Math.pow(10, (id === 'boost' ? 0 : S('level', 50) - 50) * 0.24 / 20), c3 = pa > 0 ? fxCurve(2.5, 'soft') : null, nn = cv.length, both = new Float32Array(nn);
       var atc = function (c, x) { return c[Math.max(0, Math.min(nn - 1, Math.round((x + 1) / 2 * (nn - 1))))]; };
-      for (i = 0; i < nn; i++) { var x0 = atc(cv, (i * 2 / (nn - 1) - 1) * gv * (id === 'boost' ? 1 + v / 12 : 1)); both[i] = c3 ? atc(c3, x0 * lv * 0.2 * (1.6 + pa * 0.26)) : x0; }
-      return vzShape(both, { od: '부드러운 클리핑: 끝이 둥글게 눌림, 세게 칠수록 더 찌그러짐', dist: '하드 클리핑: 일정 크기에서 평평하게 잘림, 배음이 많고 공격적', fuzz: '비대칭 강한 클리핑: 위아래가 다르게 잘려 거의 사각파, 짝수 배음까지', boost: '거의 직선: 소리를 키워 앰프를 더 밀어 줌 (끝만 살짝 눌림)' }[id] + (c3 ? ' · 뒤 앰프(' + pa + ')까지 지난 모양' : '') + (gv < 1 ? ' · 기타 볼륨 ' + S('gvol', 10) + ' (약 ' + (20 * Math.log10(Math.max(1e-3, gv))).toFixed(0) + ' dB)' : ''));
+      for (i = 0; i < nn; i++) { var x0 = atc(cv, (i * 2 / (nn - 1) - 1) * gv * (id === 'boost' ? 1 + v / 12 : 1)); both[i] = c3 ? atc(c3, x0 * lv * 0.2 * (1 + pa * 0.06)) : x0; }
+      return vzShape(both, { od: '부드러운 클리핑: 끝이 둥글게 눌림, 세게 칠수록 더 찌그러짐', dist: '하드 클리핑: 일정 크기에서 평평하게 잘림, 배음이 많고 공격적', fuzz: '비대칭 강한 클리핑: 위아래가 다르게 잘려 거의 사각파, 짝수 배음까지', boost: '거의 직선: 소리를 키워 앰프를 더 밀어 줌 (끝만 살짝 눌림)' }[id] + (c3 ? ' · 뒤 앰프(게인 ' + pa + ')까지 지난 모양' : '') + (gv < 1 ? ' · 기타 볼륨 ' + S('gvol', 10) + ' (약 ' + (20 * Math.log10(Math.max(1e-3, gv))).toFixed(0) + ' dB)' : ''));
     }
     if (id === 'comp') {
       var amt = S('amount', 60), own = spec.set.threshold !== undefined, thr = own ? S('threshold', -24) : -8 - amt * 0.4, ratio = own ? S('ratio', 3) : 2 + amt * 0.14, mk = own ? S('gain', 0) : amt * 0.05, pmx = S('mix', 100) / 100;

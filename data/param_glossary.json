@@ -2393,10 +2393,10 @@
        "id": "boost",
        "src": "chords",
        "set": {
-        "level": 20,
+        "level": 30,
         "bass": 50,
         "tone": 60,
-        "amp": 10
+        "amp": 25
        }
       }
      },
@@ -2809,7 +2809,8 @@
        "set": {
         "drive": 32,
         "tone": 50,
-        "gvol": 9
+        "gvol": 9,
+        "level": 65
        }
       }
      },
