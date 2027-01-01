@@ -1403,6 +1403,8 @@
     chainSet(n, idx, function (sl, f) { var x; if ((w = twinWhy(t, f.sl))) { x = new Error('hold'); x.hold = w; throw x; } return sl && sl.empty; }, function () {
       var sl = S.slots[n - 1];
       status(sl && !sl.empty && sl.type === t ? n + '번 칸에 ' + t + ' 넣음 · ' + S.rigs.loadedName : '기기가 블록을 넣지 않음 · DSP 부족일 수 있음');
+      // the values of a new block of a pair, for the order ([T3] isNew)
+      if (pairOf(t) && sl && sl.type === t) valuesOf(sl).then(function (r) { newKnown(t, r); }, function () { /* not known: the run looks itself */ });
     });
   }
   function removeBlock() {
@@ -3936,6 +3938,9 @@
   // it by its slot (the other one, b.mate, stays in its own), writes the number the other one does not have at that moment, and
   // reads and writes the object the chain names for the slot in the same look. The values of the one that stays are read before
   // and looked at before every write and at the end: they have to be the same all along, else the run stops
+  // A chain that names the wrong object shows itself there, because the two read differently. Not where the one that stays holds the
+  // values a new block has: then both read the same until the values are back. Nothing is written in that case (mvSame); the values
+  // of a new block are not known before one was seen (S.nw), from there on such an order is refused before it starts (pairNo)
   // ('' the type t is none of a pair, else the name of the first)
   function pairOf(t) {
     var l = S.types || [], b = / 2$/.test(t) ? t.slice(0, -2) : t;
@@ -3951,6 +3956,14 @@
     for (var i = 0; b.mate && i < sl.length; i++) if (sl[i].n !== b.mate && !sl[i].empty && !sl[i].unknown && kin(sl[i].type, b.type)) return sl[i].n;
     return b.mate ? 0 : typeAt(b.type, sl);
   }
+  // the values v of a block of the kind t read as those of a new one (all: 켜짐 too; not known: no)
+  function isNew(t, v, all) { var w = (S.nw || {})[pairOf(t)]; return !!w && !!v && alike(w.keys, w.meta, w.v, v, all); }
+  function alike(keys, meta, a, b, all) {
+    for (var j = 0; j < keys.length; j++) if ((all || keys[j] !== 'On') && !(b.hasOwnProperty(keys[j]) && near(meta[keys[j]], a[keys[j]], b[keys[j]]))) return false;
+    return true;
+  }
+  function pairNo(a, b) { return a + ': 남는 ' + b + ' 값이 새 블록과 같아 둘을 가르지 못함'; }
+  function newKnown(t, r) { var n = pairOf(t); if (n && r) { S.nw = S.nw || {}; S.nw[n] = r; } }
   function mateIn(b, sl) { var s = b.mate ? sl[b.mate - 1] : null; return !b.mate || !!(s && !s.empty && !s.unknown && kin(s.type, b.type)); }
   function typeAt(t, sl) { for (var i = 0; i < sl.length; i++) if (!sl[i].empty && !sl[i].unknown && sl[i].type === t) return sl[i].n; return 0; }
   // v0.33.0 a slot of a chain answer (a number of the block list, or a name) as a name, the 14 of an answer, and are two of
@@ -4233,6 +4246,7 @@
       same = false;
       if (keep) return;
       b.now = kin(t, b.type) ? t : '';
+      b.sure = false;
       for (q in m.tr || {}) if (m.tr.hasOwnProperty(q) && q.indexOf(b.type + '|') === 0) m.tr[q].re = true;
     });
     return same;
@@ -4244,8 +4258,19 @@
     return Promise.all(m.blks.filter(function (b) { return b.mate; }).map(function (b) {
       var s = S.slots[b.mate - 1], n;
       if (!mateIn(b, S.slots)) throw mvErr('slot');
+      b.sure = false;
       return valuesOf(s).then(function (r) {
-        var t = { type: s.type, name: s.name, from: s.n, to: s.n, at: s.n, v: r.v, meta: r.meta, keys: r.keys, st: {}, mate: 0 };
+        var t = b.twin;
+        if (isNew(b.type, r.v) && !isNew(b.type, b.v, true)) throw sayErr(pairNo(b.name, s.name) + ' · 옮기지 않음');
+        // after a stop: as it was before the run that stopped, not as it reads under the name it has now
+        if (t) {
+          if (!alike(t.keys, t.meta, t.v, r.v)) throw sayErr(s.name + ': 값이 멈추기 전과 다름 · 기기에서 Rig 다시 불러오기');
+          t.type = s.type;
+          t.name = s.name;
+          m.mates.push(t);
+          return;
+        }
+        t = { type: s.type, name: s.name, from: s.n, to: s.n, at: s.n, v: r.v, meta: r.meta, keys: r.keys, st: {}, mate: 0 };
         for (n in b.st) if (b.st.hasOwnProperty(n)) t.st[n] = S.fs['Scene' + n + '_' + (s.n - 1 + S.scn.base) + '_Mode'];
         m.mates.push(t);
         b.twin = t;
@@ -4254,15 +4279,27 @@
   }
   // the ones that stay read as they did before the run (켜짐 aside: a Scene called by foot sets it)
   function mvTwins(m, k) {
-    for (var i = 0, j, b, t, v; i < m.blks.length; i++) {
+    for (var i = 0, b, t, v; i < m.blks.length; i++) {
       b = m.blks[i];
       t = b.mate && b.twin;
       if (!t) continue;
       v = k.mates && k.mates[i];
-      if (!v || typeof v !== 'object') return false;
-      for (j = 0; j < t.keys.length; j++) if (t.keys[j] !== 'On' && !(v.hasOwnProperty(t.keys[j]) && near(t.meta[t.keys[j]], t.v[t.keys[j]], v[t.keys[j]]))) return false;
+      if (!v || typeof v !== 'object' || !alike(t.keys, t.meta, t.v, v)) return false;
     }
     return true;
+  }
+  // a block of a pair that has to be given something while it reads as the one that stays: the values have not told the two apart
+  // since the chain gave its names (b.sure)
+  function mvSame(m, k) {
+    for (var i = 0, b, t, v; i < m.blks.length; i++) {
+      b = m.blks[i];
+      t = b.mate && b.twin;
+      v = k.vals && k.vals[i];
+      if (!t || b.out || b.sure || !v || typeof v !== 'object') continue;
+      if (!alike(t.keys, t.meta, t.v, v)) b.sure = true;
+      else if (!alike(b.keys, b.meta, b.v, v, true)) { b.nw = { keys: b.keys, meta: b.meta, v: v }; return true; }
+    }
+    return false;
   }
   // the look is what the run expects: every slot and the Routing ('' or the reason's code)
   function mvFit(m, k) {
@@ -4530,8 +4567,10 @@
         w = 'twin';
       }
       if (!w && !mvTwins(m, k)) w = 'twin';
+      if (!w && mvSame(m, k)) w = 'same';
       if (w) {
         if (young) return look(MV_POLL_MS);
+        if (w === 'same') m.blks.forEach(function (b) { newKnown(b.type, b.nw); });
         throw mvErr(w);
       }
       keep(k.sl);
@@ -4802,6 +4841,7 @@
     if (e.say) return e.message;
     if (e.mv === 'slot') return '칸이 바뀌어 있음';
     if (e.mv === 'twin') return '같은 종류의 다른 블록 값이 전과 다름';
+    if (e.mv === 'same') return '둘의 값이 같아 어느 쪽인지 모름 · 값 안 보냄';
     if (e.mv === 'rt') return '경로(Routing)가 바뀌어 있음';
     if (e.mv === 'took') return p && !p.out ? '기기가 블록을 넣지 않음 · DSP 부족일 수 있음' : '기기가 칸을 비우지 않음';
     if (e.mv === 'read') return '다시 읽기 실패';
@@ -4873,7 +4913,7 @@
       say(went + (m.sent ? m.stopW : m.notW) + ': ' + m.step + ' · ' + why +
         (unk ? ' · 기기를 못 읽어 변경 여부 미확인 · 다시 읽기 뒤 편집 탭의 확인할 것'
           : l ? (here ? '' : ' · ' + rn + '에서') + (l.outT.length ? ' · 빠진 블록: ' + l.outT.join(', ') : '') + (l.backT.length ? ' · 값을 못 되쓴 블록: ' + l.backT.join(', ') : '') +
-          (l.who.length ? ' · ' + l.who.join(', ') + WHO : here ? ' · 편집 탭의 ' + wayOut(m) : ' · ' + wayOut(m) + '는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
+          (l.who.length ? ' · ' + l.who.join(', ') + WHO : here && e && (e.mv === 'twin' || e.mv === 'same') ? ' · 기기에서 Rig 다시 불러오기' : here ? ' · 편집 탭의 ' + wayOut(m) : ' · ' + wayOut(m) + '는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
           : m.sent ? ' · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태' : ' · 바뀐 것 없음') + (all && here && !left.length ? ' · 다시 읽기로 비교' : '') + slow + (m.lost ? ' · 기다리던 값 안 보냄' : '') + (m.ord && m.ord.also ? m.ord.also() : ''));
       if (left.length) {
         menu();
@@ -8321,7 +8361,7 @@
   function ordPlan(base, want, hand) {
     var fix = {}, r = { why: '', l: [], sec: 0 }, to, i, s, w, v = 0, ns = [];
     function no(t) { r.why = t; return r; }
-    for (i = 0; i < want.length; i++) if ((w = ordLock(base[want[i] - 1], base))) fix[want[i]] = w;
+    for (i = 0; i < want.length; i++) if ((w = ordLock(base[want[i] - 1], base) || (DG.no && ordSame(base, DG.no.sl) && DG.no[want[i]]))) fix[want[i]] = w;
     if (hand && fix[hand]) return no(fix[hand] + ' · 옮기지 않음');
     if (!(to = ordFit(base, want, fix))) {
       // the one that has to stay, or the pair of which both would have to go
@@ -8726,6 +8766,23 @@
     d.off = (d.w ? d.x - o.left + d.pane.scrollLeft : d.y - o.top) - r.a;
     r.e.classList.add('lift');
     d.raf = requestAnimationFrame(dgRoll);
+    dgPair(d);
+  }
+  // a pair of which one reads as a new block: the other one cannot go ([T3] pairNo). Read when a row is lifted, so that the reason is there
+  // before the drop; only once the values of a new block are known. The run looks itself before its first write
+  function dgPair(d) {
+    var sl = S.slots, l = [];
+    DG.no = null;
+    sl.forEach(function (s) { if (!s.empty && !s.unknown && s.path && S.nw && S.nw[pairOf(s.type)] && mateOf(s, sl)) l.push(s); });
+    if (l.length) Promise.all(l.map(valuesOf)).then(function (v) {
+      var no = { sl: sl };
+      l.forEach(function (s, i) {
+        var n = mateOf(s, sl), j = l.indexOf(sl[n - 1]);
+        if (j >= 0 && isNew(s.type, v[j].v) && !isNew(s.type, v[i].v, true)) no[s.n] = pairNo(s.name, sl[n - 1].name);
+      });
+      DG.no = no;
+      if (DG.d === d && d.j !== d.k) dgHint(d);
+    }, function () { /* the run looks itself */ });
   }
   // the row under the finger, inside the list and the pane; the rows it passed slide by its size
   function dgPlace(d) {

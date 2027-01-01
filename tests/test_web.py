@@ -5703,7 +5703,8 @@ def dev_pair(st, slot=0, v=0):
     """v0.34.2: a unit that lists the two blocks of a kind as two entries ('Para EQ', 'Para EQ 2') and gives the two names as st["rule"] says,
     whatever number was written: 'written' the block keeps the name it was put in under, 'order' by the place in the chain, 'age' the older
     one is the first, 'young' the newer one is. st["pair"]: {slot: [age, name, object]} of the blocks of pairs, so that a test knows a
-    block by where it stands, not by its name. The chain's numbers and the objects' names follow at once, or st["rule_ms"] later."""
+    block by where it stands, not by its name. 'stale': the chain keeps the number as it was written while the objects are named by the
+    place, so the chain names the wrong object. The chain's numbers and the objects' names follow at once, or st["rule_ms"] later."""
     types = st["types"]
     fam = lambda i: types[i][:-2] if types[i].endswith(" 2") else types[i]
     two = {t for t in types if t + " 2" in types}
@@ -5729,14 +5730,14 @@ def dev_pair(st, slot=0, v=0):
         for t in two:
             l = sorted(k for k in st["pair"] if fam(types.index(st["pair"][k][1])) == t)
             if st["rule"] != "written":
-                l = l if st["rule"] == "order" else sorted(l, key=lambda k: st["pair"][k][0], reverse=st["rule"] == "young")
+                l = l if st["rule"] in ("order", "stale") else sorted(l, key=lambda k: st["pair"][k][0], reverse=st["rule"] == "young")
                 for i, k in enumerate(l):
                     st["pair"][k][1] = t + (" 2" if i else "")
             for k in l:
                 st["objs"].pop(st["pair"][k][1].replace(" ", "_"), None)
             for k in l:
                 st["objs"][st["pair"][k][1].replace(" ", "_")] = st["pair"][k][2]
-                st["chain"][k - 1] = types.index(st["pair"][k][1])
+                st["chain"][k - 1] = types.index(st["pair"][k][1]) if st["rule"] != "stale" else st["chain"][k - 1]
             for n in (t, t + " 2"):
                 if n not in [st["pair"][k][1] for k in l]:
                     st["objs"].pop(n.replace(" ", "_"), None)
@@ -31664,7 +31665,8 @@ def w53_fast(browser, kw):
 
     # 12 the two lines of 기기 탭 › API 확인, no request of their own
     st = twin(True)
-    st["objs"]["Para_EQ"]["props"]["Gain1"] = 0.7
+    # (the second one with a value of its own too: as new as it goes in it could not be told from the first, w53_pair 4)
+    st["objs"]["Para_EQ"]["props"]["Gain1"], st["objs"]["Para_EQ_2"]["props"]["Gain1"] = 0.7, 0.77
     ctx, page, errs = start(st, slot=2)
     l, ev = go(page, st, d=1)
     ok("맞음" in l and "다름" not in l and st["chain"][1] == 3 and st["chain"][2] == 2 and st["chain"][10] == TW.index("Para EQ 2"), "W53 a block whose second stands under a number of its own moves (%r)" % l[:120])
@@ -32316,7 +32318,7 @@ def main_jobs(jobs):
     sys.exit(1 if fails or not n else 0)
 
 
-DG_HOOK = """window.__dg = { S: S, MV: MV, CV: CV, DG: DG, SL: SL, load: function () { return load(); }, draw: function () { drawGrid(); }, ordSlots: ordSlots, ordSteps: ordSteps, ordPlan: ordPlan, ordTime: ordTime, rigKey: rigKey,
+DG_HOOK = """window.__dg = { add: function (n, i) { addBlock(n, i); }, S: S, MV: MV, CV: CV, DG: DG, SL: SL, load: function () { return load(); }, draw: function () { drawGrid(); }, ordSlots: ordSlots, ordSteps: ordSteps, ordPlan: ordPlan, ordTime: ordTime, rigKey: rigKey,
   of: function () { return S.slots.filter(function (s) { return !s.empty; }).map(function (s) { return s.n; }); },
   plan: function (want, hand) { return ordPlan(S.slots, want, hand); },
   go: function (want, hand) { var p = ordPlan(S.slots, want, hand); return p.why || ordGo({ rk: rigKey(S.rigs), sl: S.slots.slice(), l: p.l }); } };
@@ -33734,8 +33736,18 @@ def w53_pair(browser, kw):
         dg_done(page, st)
         l = dg_line(page)
         other = st["pair"][11][2]["props"]
-        ok(("같은 종류의 다른 블록 값이 전과 다름" in l and "편집 탭의 이어서 · 처음대로" in l) and other["Freq1"] == 0.18 and other["Gain1"] == (0.05 if how == "hand" else 0.77),
+        keep = (0.05 if how == "hand" else 0.77, 0.18)
+        ok("같은 종류의 다른 블록 값이 전과 다름" in l and "기기에서 Rig 다시 불러오기" in l and (other["Gain1"], other["Freq1"]) == keep,
            "W53 pair, %s: it stops, nothing was written to the other one (%r, %r)" % (how, l[:170], other))
+        # the ways of the stopped order look at the other one first: it does not read as before the run, so neither sends anything
+        for way in ("rest", "back"):
+            n = len(dev_writes(st))
+            page.locator("#frr-ebox [data-a='ord%s']" % way).dispatch_event("click")
+            page.wait_for_timeout(150)
+            dg_done(page, st)
+            l = dg_line(page)
+            ok("값이 멈추기 전과 다름 · 기기에서 Rig 다시 불러오기" in l and len(dev_writes(st)) == n and (other["Gain1"], other["Freq1"]) == keep,
+               "W53 pair, %s, then %s: nothing sent (%r, %d)" % (how, way, l[:170], len(dev_writes(st)) - n))
         ctx.close()
 
     # 3 stopped at every chain write, then 이어서 or 처음대로, on the two rules that rename
@@ -33769,7 +33781,75 @@ def w53_pair(browser, kw):
         ctx.close()
     ok(not bad and n == 16, "W53 pair: stopped at each chain write, 이어서 and 처음대로 give every block its own (%d, %r)" % (n, bad[:2]))
 
-    # 4 two blocks under one number: the unit does not say which is which. The lock stays, and the reason is there while the row is in the hand
+    # 4 the one that stays has the values a new block has: once the other one is back in, both read the same and the values cannot say whether the
+    #   chain names the right object. Nothing is written to either then; the page knows the values of a new block from there on, and says
+    #   it while the row is in the hand, before anything is sent
+    new = dict(DEV_BLOCKS["Para EQ"][1])
+    say1 = "Para EQ: 남는 Para EQ 2 값이 새 블록과 같아 둘을 가르지 못함"
+    for rule in ("order", "stale"):
+        st = unit(rule, b=new)
+        ctx, page = open_(st)
+        f = Finger(page)
+        w = page.evaluate("() => __dg.of()")
+        w[1], w[2] = w[2], w[1]
+        page.evaluate("() => { __f.l = []; }")
+        page.evaluate("(a) => __dg.go(a, 2)", w)
+        dg_done(page, st)
+        l, two = dg_line(page), sorted(st["pair"])
+        sent = [x for x in page.evaluate("() => __f.l") if x["m"] == "PUT" and x["n"].startswith("Para_EQ")]
+        ok("둘의 값이 같아 어느 쪽인지 모름 · 값 안 보냄" in l and "기기에서 Rig 다시 불러오기" in l and not sent and [st["pair"][k][2]["props"] for k in two] == [new, new],
+           "W53 pair, %s, the other one as new: it stops before a value (%r, %r, %r)" % (rule, l[:200], two, sent[:2]))
+        # the Rig called again on the unit: as at the start
+        st["rule"] = "written"
+        for k, v in ((3, 0), (2, 0)):
+            dev_chain(st, k, v)
+        dev_chain(st, 2, TW.index("Para EQ"))
+        dev_chain(st, 3, TW.index("Palace OD"))
+        st["pair"][2][2]["props"].update(Gain1=0.31, Freq1=0.62)
+        st["rule"] = rule
+        page.evaluate("() => { __dg.MV.pend = __dg.MV.diff = null; }")
+        page.locator("#frr .acts [data-a='reload']").click()
+        rem_quiet(page, st, 300)
+        n = len(dev_writes(st))
+        f.drag(2, 3, up=False)
+        got = rem_until(page, lambda: say1 in dg_line(page), 60)
+        l = dg_line(page)
+        f.lift()
+        page.wait_for_timeout(300)
+        ok(got and len(dev_writes(st)) == n, "W53 pair, %s: now it says so while the row is lifted, the drop sends nothing (%r)" % (rule, l))
+        page.evaluate("(a) => __dg.go(a, 2)", w)
+        dg_done(page, st)
+        ok(say1 in dg_line(page) and len(dev_writes(st)) == n, "W53 pair, %s: nor do the keys (%r)" % (rule, dg_line(page)[:160]))
+        # the new one in the hand, the one with values stays: that one can be told
+        t0 = truth(st)
+        w = page.evaluate("() => __dg.of()")
+        w[-1], w[-2] = w[-2], w[-1]
+        p = page.evaluate("(a) => __dg.plan(a, 11)", w)
+        page.evaluate("(a) => __dg.go(a, 11)", w)
+        dg_done(page, st)
+        ok(not p["why"] and not moved(st, t0, p["l"]) and "맞음" in dg_line(page) if rule == "order" else st["pair"][2][2]["props"] == t0[2][1],
+           "W53 pair, %s: the new one itself moves (%r, %r)" % (rule, p["why"], dg_line(page)[:120]))
+        ctx.close()
+
+    # the second one put in from the remote: known at once
+    st = unit("order")
+    dev_chain(st, 11, 0)
+    ctx, page = open_(st)
+    f = Finger(page)
+    page.evaluate("() => { const D = __dg; D.add(11, D.S.types.indexOf('Para EQ 2')); }")
+    rem_until(page, lambda: page.evaluate("() => __dg.S.busy"), 20)
+    dg_done(page, st)
+    rem_quiet(page, st, 300)
+    n = len(dev_writes(st))
+    f.drag(2, 3, up=False)
+    got = rem_until(page, lambda: say1 in dg_line(page), 60)
+    l = dg_line(page)
+    f.lift()
+    page.wait_for_timeout(300)
+    ok(st["chain"][10] and got and len(dev_writes(st)) == n, "W53 pair: the second one just put in: said while the row is lifted (%r)" % l)
+    ctx.close()
+
+    # 5 two blocks under one number: the unit does not say which is which. The lock stays, and the reason is there while the row is in the hand
     st = dg_unit()
     ctx, page = open_(st)
     f = Finger(page)
