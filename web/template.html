@@ -1033,13 +1033,13 @@ details.snd>summary::after{margin-left:4px}
 .tree{margin:16px 0 20px}.tree+.tree{padding-top:20px;border-top:1px solid var(--line)}.tree p{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-weight:600}.tree .row .btn{flex:1;min-height:48px}.tres{margin:16px 0 8px}
 .ecl b{flex:none;width:2.4em;color:var(--mut);font-weight:500;font-size:var(--t2)}.ecl a{gap:10px}h4.sech .gl,.sech>.gl{width:18px;height:18px}
 .ico{display:inline-flex;vertical-align:middle;color:var(--mut)}.stc .snd-ol{margin-top:16px}.stc .stp{display:flex;align-items:flex-start;gap:6px}.stc .stp .gl{width:16px;height:16px;margin-top:1px}.srcl .gl{width:17px;height:17px}.recf textarea{min-height:48px}
-.chkc{display:flex;align-items:center;gap:12px;margin:16px 0 0;font-weight:600}.chkc .gau{flex:1}.chkc .gau b:empty{display:none}.chkc .gau i{flex:1}.chkp h3{display:flex;align-items:center;gap:12px;margin:8px 0 4px}.chkp+.chkp{margin-top:28px}.chkp a,.fold[data-chkg] a{gap:12px}.fold[data-chkg]>summary{gap:12px}.fold[data-chkg]>summary .small{display:inline;margin:0}
+.chkc{display:flex;align-items:center;gap:12px;margin:16px 0 0;font-weight:600}.chkc .gau{flex:1}.chkc .gau b:empty{display:none}.chkc .gau i{flex:1}.chkp h3{display:flex;align-items:center;gap:12px;margin:8px 0 4px}.chkp+.chkp{margin-top:28px}.chkp a,.fold[data-chkg] a{gap:12px}.fold[data-chkg]>summary{gap:12px}.fold[data-chkg]:not(.mine)>summary .small{display:inline;margin:0}
 .rcs>h3{font-size:var(--t5)}.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0 8px}.nums>div{display:flex;flex-direction:column-reverse;justify-content:flex-end}.nums div{display:block}.nums dd{margin:0;color:var(--mut);font-size:var(--t2)}.nums b{font-size:var(--t5);color:var(--ink)}.nums dt{font-size:var(--t2);color:var(--mut)}
 .exps{list-style:none;display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:6px 20px;margin:8px 0;padding:0}.exps li{display:flex;align-items:center;gap:7px;font-weight:600}.exps .off{color:var(--mut2);font-weight:400}
 .vfy{list-style:none;margin:0;padding:0}.vfy li{display:grid;grid-template-columns:24px 1fr;align-items:start;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.vfy li .w{display:none!important}
 .card.toc{padding:0;border-radius:0;background:none;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 /* v0.30.0 the first visit: 처음 설정 alone on its line, as wide as the row under it */
-.remset{margin:0 0 8px}.remset .btn{flex:1}
+
 .pts{margin:0;padding:0;list-style:none}.pts li{position:relative;padding:5px 0 5px 16px;font-size:var(--t3);line-height:1.5}.pts li::before{content:"";position:absolute;left:2px;top:15px;width:5px;height:5px;border-radius:50%;background:var(--mut2)}
 .tp-dev{display:flex;align-items:center;gap:12px;margin:18px 0 0;padding:12px 14px;border-radius:var(--r);background:var(--panel2);color:var(--ink);text-decoration:none;min-height:56px}
 .tp-dev svg{flex:none;width:22px;height:22px;color:var(--sel)}
@@ -1424,7 +1424,8 @@ main>h2+.chn{margin:-4px 0 14px;max-width:420px}
 .song .sec-h{margin-top:4px}.song>.small{margin:0 0 8px}
 .songbar{display:flex;align-items:flex-end;gap:2px;margin:12px 0 8px}
 .songbar>span{flex:1 1 0;min-width:13px;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
-.songbar b{display:grid;place-items:center;width:18px;height:18px;margin-left:-1px;border-radius:50%;background:var(--ink);color:var(--ground);font-size:var(--t1);line-height:1}.songbar b.no{background:none}
+.songbar .ft{display:flex;align-items:center;gap:3px;min-height:18px}.songbar em{font-style:normal;font-size:var(--t2);font-weight:700;line-height:1}.songbar .bnk{min-width:32px}
+.songbar b{display:grid;place-items:center;flex:none;width:18px;height:18px;margin-left:-1px;border-radius:50%;background:var(--ink);color:var(--ground);font-size:var(--t1);line-height:1}.songbar .hd{margin:2px 0 2px 2px;box-shadow:0 0 0 2px var(--ground),0 0 0 3.5px var(--ink)}
 .songbar i{width:100%;height:14px;border-radius:3px;background:var(--led)}.songbar small{font-size:var(--t1);line-height:1;color:var(--mut)}
 .secs li{display:flex;align-items:flex-start;gap:12px;padding:14px 0}.secs li+li::before{left:0}
 .secs .i{flex:none;width:20px;font:400 var(--t2)/1.75 var(--font);color:var(--mut2)}.secs .sb{flex:1;min-width:0}.secs .sb>p{margin:0}
@@ -1432,7 +1433,7 @@ main>h2+.chn{margin:-4px 0 14px;max-width:420px}
 .secs .ar1{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:6px 0 0!important}
 .act{display:inline-flex;align-items:center;gap:8px;font-size:var(--t2)}.act .rg-bk{font-weight:700}.rg-led{flex:none;width:18px;height:4px;border-radius:2px;background:var(--led)}
 .secs .act{display:inline-flex;font-weight:600;color:var(--ink)}
-.rg-pk{display:inline-flex;align-items:center;gap:5px;font-size:var(--t2);color:var(--mut)}.si-pickup .gl{width:20px;height:20px}.gl .th{stroke:var(--mut2);stroke-width:2}.gl .hb{stroke:var(--ink);stroke-width:4}
+.rg-pk{display:inline-flex;align-items:center;gap:5px;font-size:var(--t2);color:var(--mut)}.si-pickup .gl{width:20px;height:20px}.gl .th{stroke:#5a5a64;stroke-linecap:butt}.gl .hb{stroke:var(--ink);stroke-linecap:butt}
 .secs .ch{margin:8px 0 0!important;font:600 var(--t4)/1.45 var(--font);letter-spacing:0;color:var(--ink)}.secs .ch .cbar{color:var(--mut2)}.more .rom{margin:0 0 8px;font-size:var(--t2);color:var(--mut)}
 .secs .pd{display:flex;align-items:flex-start;gap:8px;margin:6px 0 0!important;font-size:var(--t2);color:var(--ink2)}
 .secs .pl{margin:6px 0 0!important;font-size:var(--t2);color:var(--mut)}
@@ -1455,7 +1456,7 @@ main>h2+.chn{margin:-4px 0 14px;max-width:420px}
 .offp{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:6px 0 0;color:var(--mut)}.offp>span:last-child{margin-left:8px}
 .rg-ped ul{list-style:none;margin:0;padding:0}.rg-ped li{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding:10px 0}.rg-ped .grow{flex:1;min-width:0}.rg-ped .grow b{font-weight:600}.rg-ped .grow .small{margin-left:8px}.rg-ped i{font-style:normal}
 .rg-ped .pv{font-size:var(--t4)}.rg-ped li p{flex:0 0 100%;margin:4px 0 0}
-.rg-rng{flex:0 0 100%;display:flex;align-items:center;gap:10px;margin-top:8px;color:var(--mut);font-size:var(--t2)}.rg-rng small{min-width:2em;font-size:var(--t2)}.rg-rng small:first-child{text-align:right}
+.rg-rng{flex:0 0 100%;display:flex;align-items:center;gap:10px;margin-top:8px;color:var(--mut);font-size:var(--t2)}.rg-rng small{flex:none;min-width:2.9em;font-size:var(--t2);white-space:nowrap}.rg-rng small:first-child{text-align:right}
 .rg-rng i{position:relative;flex:1;height:4px;border-radius:2px;background:var(--panel3)}.rg-rng i::before{content:"";position:absolute;top:0;bottom:0;left:var(--a);width:var(--b);border-radius:2px;background:var(--mut2)}.rg-rng i::after{content:"";position:absolute;top:-6px;left:var(--p);width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--ink)}
 .setl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:16px 0;font-size:var(--t2)}.setl .is{padding:1px 8px;border-radius:6px;background:var(--panel3)}
 .pedm{margin-top:12px}.pedm>p{margin:0 0 8px;color:var(--ink2)}
@@ -1474,7 +1475,7 @@ main>.devdoor{margin-top:8px}
 /* the Rigs, each with its chain */
 .rigs .chn{margin-top:7px;max-width:230px;opacity:.9}.rigs li>a:first-child{min-height:60px}
 /* 입력표 · AI 톤 */
-.fsx{display:inline-flex;align-items:center;gap:6px;margin-left:12px}
+.fsx{display:inline-flex;align-items:center;gap:6px}
 .elist{list-style:none;margin:0;padding:0}.elist>li{display:flex;gap:12px;padding:14px 0}.elist>li+li{border-top:1px solid var(--line)}.eb{flex:1;min-width:0}.eb p{margin:0}
 .en b{display:block;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.en .small{display:block;margin-top:1px}.en i{font-style:normal;color:var(--mut2)}.eb .rg-vals{margin-top:10px}.eb .sd{margin:12px 0 -4px!important}.eb .sd .rg-ab{color:var(--ink)}
 .mc{display:flex;gap:12px;margin-top:8px!important}.mc .k{color:var(--mut);font-size:var(--t2)}.mc b{font-weight:600}
@@ -1486,7 +1487,7 @@ main>.devdoor{margin-top:8px}
 .stps{list-style:none;margin:0;padding:0}.stps>li{display:flex;gap:12px;padding:10px 0}.stps>li>div{flex:1;min-width:0;padding-top:1px}.stps p{margin:2px 0 0}.stps.big>li{padding:12px 0 20px}.stps.big>li+li{border-top:1px solid var(--line);padding-top:20px}.stps.big h3{line-height:24px}
 .is{padding:1px 8px;border-radius:6px;background:var(--panel3);font-weight:600}
 .aidel{margin-top:24px}
-.fsl{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0}.fsl .fsx{height:26px;margin-block:-3px}
+.fsl{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px}.fsl .fsx{min-height:26px;white-space:nowrap}
 .en{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}.en b{flex:0 1 auto}.en b+b{flex-basis:100%}.en .small{margin-top:0}.eb .rg-vals{margin-top:6px;gap:6px 20px}.eb .vg{margin:4px 0 2px}.eb .en+.small{margin-top:2px}
 /* 탭 연습: the two files as two places on one sheet */
 .tp-load{padding:0;background:none}.tp-load h2{display:flex;align-items:center;gap:10px;margin:20px 0 4px;font-size:var(--t4)}.tp-dev{background:none;border-top:1px solid var(--line);border-radius:0;padding:12px 0}
@@ -1501,6 +1502,8 @@ main>p:first-child>a:only-child{min-width:44px}
 .rg-tgs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 12px}.rg-tgs .btn{width:100%;margin:0}.tp-set .sech{margin:20px 0 4px}.tp-set .row .grow{flex:1}
 .keys{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:12px 0}kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:7px;background:var(--panel3);font:600 var(--t2)/1 var(--font)}
 .stage .meta .sgn{margin-right:7px;color:var(--ink)}.stage .meta .gl{width:22px;height:22px}
+.rg-cb{flex:1;min-width:0}.rg-cb>p{margin:0;padding:10px 0;color:var(--ink2)}.rg-cb .rg-cw{display:flex;gap:8px;padding:0 0 10px}.rg-cw .sgn{flex:none;align-self:flex-start;margin-top:2px}.rg-cw .gl{width:18px;height:18px}
+.secs .cb1{display:inline-block;max-width:100%}
 
 /* ---------------------------------------------------------------- Barlow Condensed SemiBold/Bold, Latin subset, embedded
    (device labels only). License follows, as SIL OFL 1.1 asks for each copy.
