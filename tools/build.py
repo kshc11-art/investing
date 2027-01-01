@@ -39,7 +39,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.34.1"
+VERSION = "0.34.2"
 DATE = "2027-01-01"
 # v0.32.0: the manual opens without the network (sw.js). To turn it off: OFFLINE = False, build, one commit; sw.js is then
 # written in its off form (it deletes its copies and unregisters) and the page does the same. sw.js is never deleted from the
