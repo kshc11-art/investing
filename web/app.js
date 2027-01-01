@@ -10874,7 +10874,7 @@
     var h = $('#view > h2'), t = $('#hdrttl');
     if (!t) return;
     var x = '';
-    if (h) { var c = h.cloneNode(true); $$('.mut,.badge,.eyebrow', c).forEach(function (el) { el.remove(); }); x = c.textContent.trim(); }
+    if (h) { var c = h.cloneNode(true); $$('.mut,.badge,.eyebrow,.n', c).forEach(function (el) { el.remove(); }); x = c.textContent.trim(); }
     t.textContent = x;
   }
   var lastY = 0;

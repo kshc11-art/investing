@@ -38861,6 +38861,8 @@ def w57_solo(browser, kw):
             r += [x for x in w55_look(p) if x not in r]
             ok(r == [] and w55_safari(p, W55_LOOK) == [], "W57 solo %s %dx%d%s: nothing cut, 44 px, 4.5:1, one strong button (%r)" % (lid, vp[0], vp[1], " large text" if uiz else "", r[:5]))
             if vp == (390, 844) and not uiz:
+                t = p.evaluate("() => document.getElementById('hdrttl').textContent")
+                ok(t == LJ[lid]["t"], "W57 solo %s: the header names the lesson, without its count (%r)" % (lid, t))
                 words = p.evaluate("() => { const v = document.querySelector('#view .th').cloneNode(true); v.querySelectorAll('svg, button, a, .thr, .thmv').forEach(e => e.remove()); return v.textContent.replace(/\\s+/g, '').length; }")
                 ok(words < 380 and p.evaluate("() => [...document.querySelectorAll('#view .th > section > .sech')].map(e => e.textContent)") == ["보기", "듣기", "쳐 보기", "맞혀 보기", "내 곡에서"], "W57 solo %s: the five steps, half a screen of letters (%d)" % (lid, words))
         c.close()
