@@ -32804,11 +32804,22 @@ def w54_demo(browser, kw):
         page.wait_for_selector("#view .remdemo", timeout=30000)
         page.evaluate("""() => { localStorage.setItem('flexrig.w54', 'mine'); localStorage.setItem('flexrig.remote.hold.v1', '{"v":1}');
           localStorage.setItem('flexrig.remote.load.v1', '{"v":1,"on":true}'); }""")
-        d = page.evaluate("""() => { const b = document.querySelector('#view .remdemo'), a = b.querySelector('a'), q = a.getBoundingClientRect(), t = document.querySelector('.tabs');
-          return [a.textContent, b.querySelector('p').textContent, b.querySelector('h3').textContent, q.height >= 44, q.bottom <= (t ? t.getBoundingClientRect().top : innerHeight)]; }""")
-        ok(d == ["리모컨 미리보기", "기기 없이 눌러 보기 · 보내는 것 없음", "리모컨 미리보기 가상", True, True], "W54 #remote: 리모컨 미리보기 on its first screen (%r)" % d)
+        # v0.34.1: one button beside 리모컨 열기, its name says 가상 and that nothing is sent; to the eye the outlined unit, its words
+        # one tap away in the sheet behind '?', and in sight beside the button on 연결 안 됨
+        BTN = """() => { const l = document.querySelectorAll('#view a.remdemo'), a = l[0], q = a.getBoundingClientRect(), t = document.querySelector('.tabs');
+          return [l.length, a.textContent, a.getAttribute('href'), a.getAttribute('aria-label'), !!a.querySelector('[data-sg=pretend] svg'), q.height >= 44, q.bottom <= (t ? t.getBoundingClientRect().top : innerHeight)]; }"""
+        WANT = [1, "미리보기", "remote-demo.html", "리모컨 미리보기 · 가상 · 기기 없이 눌러 보기 · 보내는 것 없음", True, True]
+        d = page.evaluate(BTN)
+        ok(d == WANT + [True], "W54 #remote: 미리보기 on its first screen (%r)" % d)
+        page.click("#hdrsg")
+        page.wait_for_timeout(80)
+        sh = page.inner_text("#sheetbody")
+        ok("가상" in sh and "기기 없이 눌러 보기 · 보내는 것 없음" in sh, "W54 #remote: one tap on '?' says what the outlined unit means (%r)" % sh[-200:])
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
         go(page, "#remote--help")
-        ok(page.locator("#view .remdemo a[href='remote-demo.html']").count() == 1, "W54 연결 안 됨 has it too")
+        d = page.evaluate(BTN)
+        ok(d[:-1] == WANT and "기기 없이 눌러 보기 · 보내는 것 없음" in page.inner_text("#view"), "W54 연결 안 됨 has it too, its line in sight (%r)" % d)
         go(page, "#find")
         page.fill("#q", "미리보기")
         page.wait_for_function("() => document.querySelector(\"#view a[href='remote-demo.html']\")", timeout=10000)
@@ -32816,7 +32827,7 @@ def w54_demo(browser, kw):
         kept.update(page.evaluate(KEYS))
         go(page, "#remote")
         s.log.clear()
-        page.locator("#view .remdemo a").click()
+        page.locator("#view a.remdemo").click()
 
     ctx, page, errs, asked, said = opened(None, manual)
     ok(page.url == s.base + "web/remote-demo.html" and page.locator("#frr").is_visible(), "W54 the link opens the preview (%s)" % page.url)
@@ -34360,7 +34371,7 @@ def w55_dev(browser, kw):
         return c, p
 
     GUIDE = ["#remote--" + k for k in ("setup", "daily", "swap", "dup", "help", "update", "safety")]
-    MOST = {"#remote": .4, "#remote--setup": .6, "#remote--daily": .3, "#remote--swap": .5, "#remote--dup": .67, "#remote--help": .95, "#remote--update": 1, "#remote--safety": .4, "#dev": .75, "#dev--conn": .97, "#dev--tasks": .95, "#dev--labs": 1.03,
+    MOST = {"#remote": .4, "#remote--setup": .6, "#remote--daily": .3, "#remote--swap": .5, "#remote--dup": .67, "#remote--help": .96, "#remote--update": 1, "#remote--safety": .4, "#dev": .75, "#dev--conn": .97, "#dev--tasks": .95, "#dev--labs": 1.03,
             "#diag--string6": .65, "#diag--checks": .95, "#diag--troubles": .85, "#diag--trouble--P-01": .95, "#diag--records": .8, "#diag--item--H-16": .95, "#diag--item--E01": 1, "#find": 1}
 
     # ---- 1. every word of v0.34.0 is there, in fewer letters
