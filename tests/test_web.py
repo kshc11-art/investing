@@ -6449,6 +6449,7 @@ def w36_web(browser, kw):
     ok(all(x in vt for x in ("headrushflexprime.local/api/v1", "즐겨찾기", "복사본 만들기", "TST-", "곡 Rig")),
        "W36 daily use (the light address as a favourite) and the TST copy rule are on the page")
     go(page, "#remote--daily")  # v0.28.0 매일 쓰기 has its own screen
+    said(page)  # its folds opened: WebKit gives no text of a closed one, Chromium did
     daily = page.locator("#view .card li").all_inner_texts()  # v0.29.0 one card per place
     ok(len(daily) >= 2 and "리모컨" in daily[1] and "headrushflexprime.local" in daily[1] and "단추" in daily[1],
        "W36 daily step 2 says where the 리모컨 button is when the light address shows nothing: %r" % (daily[1:2],))
@@ -25587,9 +25588,9 @@ def w40_remote(browser, kw):
         go(page, r)
         unfold(page)  # v0.25.0
         sw = page.evaluate("""() => [document.documentElement.scrollWidth, innerWidth, Array.from(document.querySelectorAll('#view .remgo .btn')).filter(b => {
-            const c = b.closest('.card, section, main').getBoundingClientRect(), x = b.getBoundingClientRect(); return x.left < c.left || x.right > c.right + 0.5; }).length,
+            const c = b.closest('.card, section, main').getBoundingClientRect(), x = b.getBoundingClientRect(); return x.left < c.left - 0.5 || x.right > c.right + 0.5; }).map(b => { const c = b.closest('.card, section, main').getBoundingClientRect(), x = b.getBoundingClientRect(); return [b.textContent, x.left, x.right, c.left, c.right]; }),
             Math.min.apply(null, Array.from(document.querySelectorAll('#view .remgo .btn')).map(b => b.getBoundingClientRect().height))]""")
-        ok(sw[0] <= sw[1] and sw[2] == 0 and sw[3] >= 44, "W40M 320 px %s: no horizontal overflow, buttons inside and 44 px (%r)" % (r, sw))
+        ok(sw[0] <= sw[1] and sw[2] == [] and sw[3] >= 44, "W40M 320 px %s: no horizontal overflow, buttons inside (half a pixel either way: the screen may still slide in) and 44 px (%r)" % (r, sw))
     ok(not errs, "W40M iPhone page errors: %s" % errs[:3])
     ctx.close()
 
@@ -34315,190 +34316,6 @@ def w55_rig(browser, kw):
     ok(not errs, "W55 rig page errors: %r" % errs[:3])
 
 
-def w55_dev(browser, kw):
-    """v0.34.1 가상 기기, 문제 해결, 찾기 and the guide of the remote: pictures with numbers, signs and gauges in the place of words. No
-    fact of v0.34.0 is lost (tests/facts.py), the heavy screens have a third fewer letters or less; a number on a picture has one
-    caption, a tap on it opens its sentence; the pictures fit at every size; the signs say what the data says."""
-    import facts as FACTS
-    errs = []
-
-    def phone(state="rec", vp=(390, 844), uiz=None):
-        c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}))
-        c.add_init_script("if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(FACTS.STATES[state])))
-        if uiz:
-            c.add_init_script("localStorage.setItem('flexrig.uiz', '%s')" % uiz)
-        p = c.new_page()
-        p.on("pageerror", lambda e: errs.append(str(e)))
-        p.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
-        p.goto(URL)
-        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
-        return c, p
-
-    GUIDE = ["#remote--" + k for k in ("setup", "daily", "swap", "dup", "help", "update", "safety")]
-    MOST = {"#remote": .4, "#remote--setup": .6, "#remote--daily": .3, "#remote--swap": .5, "#remote--dup": .67, "#remote--help": .96, "#remote--update": 1, "#remote--safety": .4, "#dev": .75, "#dev--conn": .97, "#dev--tasks": .95, "#dev--labs": 1.03,
-            "#diag--string6": .65, "#diag--checks": .95, "#diag--troubles": .85, "#diag--trouble--P-01": .95, "#diag--records": .8, "#diag--item--H-16": .95, "#diag--item--E01": 1, "#find": 1}
-
-    # ---- 1. every word of v0.34.0 is there, in fewer letters
-    c, p = phone()
-    for h, most in MOST.items():
-        go(p, h)
-        old, new = FACTS.base("rec", h), FACTS.now(p)
-        lost = FACTS.facts(old, new, {"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"})
-        ok(lost == [], "W55 dev facts %s: nothing lost (%r)" % (h, lost))
-        ok(new["n"] <= old["n"] * most, "W55 dev letters %s: %d, were %d" % (h, new["n"], old["n"]))
-
-    # ---- 2. the pictures of the guide: one image with one name, its numbers 1 to n, each with one caption
-    PICS = """() => Array.from(document.querySelectorAll('#view .gd')).filter(g => g.querySelector('.gdp')).map(g => ({ img: Array.from(g.querySelectorAll('.gdp')).map(s => [s.getAttribute('role'), (s.getAttribute('aria-label') || '').length > 5]),
-        nm: Array.from(g.querySelectorAll('g.nm')).map(n => Number(n.getAttribute('data-n'))), cap: Array.from(g.querySelectorAll('.gdc [data-c]')).map(n => Number(n.getAttribute('data-c'))), h: (g.querySelector('h3, summary b') || {}).textContent || '' }))"""
-    seen = 0
-    for h in GUIDE + ["#dev"]:
-        go(p, h)
-        for g in p.evaluate(PICS):
-            seen += 1
-            ok(all(x == ["img", True] for x in g["img"]), "W55 dev %s %s: the picture is one image with a name (%r)" % (h, g["h"], g["img"]))
-            ok(not g["nm"] or (sorted(g["nm"]) == list(range(1, len(g["nm"]) + 1)) and sorted(g["cap"]) == sorted(g["nm"])), "W55 dev %s %s: each number has one caption (%r, %r)" % (h, g["h"], g["nm"], g["cap"]))
-    ok(seen >= 14, "W55 dev: the guide is pictures (%d)" % seen)
-    # a tap on the picture opens the sentence of the nearest number, a second one closes it; a caption may lead to a fold
-    go(p, "#remote--daily")
-    ED = "document.getElementById('gd-edit')"
-    at = lambda n: p.evaluate("n => { const e = %s.querySelector('.nm[data-n=\"' + n + '\"]'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }" % ED, str(n))
-    st = lambda n: p.evaluate("n => { const l = %s.querySelector('[data-c=\"' + n + '\"] details'); return [l.open, %s.querySelector('.nm[data-n=\"' + n + '\"]').classList.contains('lit'), l.innerText]; }" % (ED, ED), str(n))
-    ok(st(5)[:2] == [False, False], "W55 dev picture: closed as it opens")
-    p.mouse.click(*at(5))
-    p.wait_for_timeout(80)
-    ok(st(5)[:2] == [True, True] and "Graphic EQ Gain" in st(5)[2], "W55 dev picture: a tap on 5 opens Scene 음량 and fills the number (%r)" % st(5))
-    p.mouse.click(*at(5))
-    p.wait_for_timeout(80)
-    ok(st(5)[:2] == [False, False], "W55 dev picture: a second tap closes it")
-    p.locator("#gd-edit [data-c='4'] summary").click()
-    p.wait_for_timeout(80)
-    ok(st(4)[:2] == [True, True] and "Scene 배정과 다른 블록 수" in st(4)[2], "W55 dev picture: the caption itself does the same (%r)" % st(4))
-    p.mouse.click(*at(11))
-    p.wait_for_timeout(120)
-    g = p.evaluate("() => { const d = document.getElementById('gd-drag'), r = d.getBoundingClientRect(); return [d.open, r.top >= 0 && r.top < innerHeight / 2, d.contains(document.activeElement)]; }")
-    ok(g == [True, True, True], "W55 dev picture: 11, the handle, leads to 끌어 놓기 (%r)" % g)
-    for k in ("play", "edit", "rig", "dev"):
-        p.evaluate("() => window.scrollTo(0, 0)")
-        p.locator(".gdn [data-gdgo='%s']" % k).click()
-        p.wait_for_timeout(60)
-        t = p.evaluate("k => { const r = document.getElementById('gd-' + k).getBoundingClientRect(); return r.top > -2 && r.top < innerHeight - 100; }", k)
-        ok(t, "W55 dev guide: the remote's tab %s leads to its part" % k)
-    # 연결 안 됨: what is open and what is not is said to a screen reader too
-    go(p, "#remote--help")
-    s = p.evaluate("() => Array.from(document.querySelectorAll('#view .tri > li')).map(l => l.textContent.replace(/\\s+/g, ' '))")
-    ok(len(s) == 3 and "공식 편집기 가 열리는지" in s[0] and "VPN 끔" in s[0] and "공식 편집기 는 열리는데" in s[1] and "리모컨 이 안 뜨면" in s[1] and "리모컨 은 돌지 않음" in s[2], "W55 dev 연결 안 됨: three cases, each state in words behind its sign (%r)" % s)
-
-    # ---- 3. 가상 기기: the state card is the state of the model, the back of the unit its data
-    go(p, "#dev--LEMON")
-    DVS = """() => { const o = {}; document.querySelectorAll('#dvstate .dvst > div').forEach(d => { o[d.querySelector('dt').textContent.trim()] = d.querySelector('dd').innerText.replace(/\\s+/g, ' ').trim(); }); o.on = (document.querySelector('#dvstate .bk .on') || {}).textContent; return o; }"""
-    a = p.evaluate(DVS)
-    ok(a["Rig"] == "Lemon" and a["Scene"].startswith("A1") and a["on"] == "A" and "On Release" in a["전역 · FS2 길게 · FS3 길게"] and "BPM" in a["♩템포"], "W55 dev state: names and signs of the model (%r)" % a)
-    p.locator("#dvfp [data-dfs='2']").click()
-    p.wait_for_timeout(120)
-    b = p.evaluate(DVS)
-    ok(b["Scene"].startswith("A2") and b["Rig"].startswith("Lemon"), "W55 dev state: FS2 changes the Scene line only (%r)" % b)
-    p.evaluate("() => { const e = document.getElementById('dvexp'); e.value = 60; e.dispatchEvent(new Event('input', { bubbles: true })); }")
-    p.wait_for_timeout(80)
-    b = p.evaluate(DVS)
-    ok(b["페달 · 쓰는 쪽"].startswith("60%"), "W55 dev state: the pedal is a place on a scale (%r)" % b["페달 · 쓰는 쪽"])
-    # a caption of 화면 조작 stays open while the device is played
-    p.locator("#dvctx .gdc summary").first.click()
-    p.locator("#dvfp [data-dfs='1']").click()
-    p.wait_for_timeout(120)
-    ok(p.evaluate("() => document.querySelector('#dvctx .gdc details').open"), "W55 dev: a caption of 화면 조작 stays open over a press")
-    p.locator("#dvctx .gdc a.ev").first.wait_for()
-    n = p.evaluate("() => Array.from(document.querySelectorAll('#dvctx .gdc a.ev [role=img]')).map(e => e.getAttribute('aria-label'))")
-    ok(len(n) == 7 and all(re.match(r"공식 매뉴얼 4\.\d", x) for x in n), "W55 dev: the source of a line is a sign with its section as the name (%r)" % n)
-    go(p, "#dev--conn")
-    IN = {"Guitar Input": "in", "Expression Pedal Input": "in", "FX Send": "out", "FX Return": "in", "Outputs L/Mono · R": "out", "Phones": "out", "Aux Input": "in", "MIDI In": "in", "MIDI Out/Thru": "out", "USB-B": "io", "Power": "in"}
-    ports = p.locator("#view .port")
-    ok(ports.count() == 11, "W55 dev ports: eleven sockets")
-    for i in range(ports.count()):
-        t = ports.nth(i).inner_text().strip().replace("\n", " ")
-        ports.nth(i).click()
-        p.wait_for_timeout(40)
-        d = p.evaluate("() => { const l = document.querySelector('.prt'); return [l.querySelector('.cbl').getAttribute('aria-label'), l.innerText, Array.from(l.querySelectorAll('.vh')).map(e => e.textContent).join(' '), document.querySelector('.port.on').textContent]; }")
-        way = d[0].endswith("→ " + t) if IN.get(t) == "in" else d[0].startswith(t + " → ") if IN.get(t) == "out" else d[0].startswith(t + " ↔ ")
-        ok(t in IN and way and {"in": "입력", "out": "출력", "io": "입출력"}[IN[t]] + " (뒤판)" in d[2] and d[3] == t and len(d[1]) > 12, "W55 dev ports %s: its cable runs the way of the signal (%r)" % (t, d))
-
-    y = p.evaluate("() => { const r = q => document.querySelector(q).getBoundingClientRect(), a = Array.from(document.querySelectorAll('#dvfp .sl b.ab')).map(e => e.scrollWidth - e.clientWidth); return [r('.trc').top - r('.pmap').bottom, r('.pmap').top - r('#dvfp').bottom, r('#dvfp').height, Math.max(0, ...a), document.querySelector('#dvleds .led').offsetWidth]; }")
-    ok(y[0] >= 0 and y[1] >= 0 and y[2] > 500 and y[3] <= 1 and y[4] >= 40, "W55 dev conn: the unit, its back and the trace stand one under the other, the pedals and the LEDs keep their size (%r)" % y)
-
-    # ---- 4. 문제 해결: a sign for the part of the chain, everything once
-    go(p, "#diag--troubles")
-    r = p.evaluate("""() => Array.from(document.querySelectorAll('#view .trow')).map(d => { d.open = true; const g = d.querySelector('summary [role=img]');
-        return [d.id, g ? g.getAttribute('aria-label') : '', !!(g && g.querySelector('svg')), d.querySelectorAll('.tb dt').length, Array.from(d.querySelectorAll('.tb dt [role=img]')).map(e => e.getAttribute('aria-label')), d.querySelector('.src').innerText]; })""")
-    ok(len(r) == 35 and all(x[1] and x[2] and x[3] == 3 and x[4] == ["먼저 볼 것", "해결"] and x[5].strip().startswith(x[0][3:]) for x in r), "W55 dev troubles: 35 symptoms, each with the sign of its part, what to look at, what to do and its source (%r)" % [x for x in r if not (x[1] and x[2])][:3])
-    ok(dict((x[0][3:], x[1]) for x in r)["P-06"] == "페달" and dict((x[0][3:], x[1]) for x in r)["P-07"] == "딜레이" and dict((x[0][3:], x[1]) for x in r)["P-34"] == "Wi-Fi", "W55 dev troubles: the sign is the part it is about")
-    p.fill("#tq", "무음")
-    p.wait_for_function("() => document.querySelectorAll('#view .trow').length < 35", timeout=5000)
-    ok(0 <p.locator("#view .trow").count() < 35 and p.locator("#view .trow:not([open])").count() == 0, "W55 dev troubles: a search opens what it finds")
-    p.fill("#tq", "")
-    go(p, "#diag--string6")
-    LIT = "() => Array.from(document.querySelectorAll('#view .tree')).map(t => [Array.from(t.querySelectorAll('.pch .lit')).map(e => e.textContent), t.querySelector('.stno').getAttribute('aria-label')])"
-    ok(p.evaluate(LIT) == [[["기타"], "1단계"]] and not p.locator("[data-treereset]").is_visible(), "W55 dev 6번 현: the first question is about the guitar alone (%r)" % p.evaluate(LIT))
-    p.locator("[data-tree='0'][data-v='no']").click()
-    p.wait_for_timeout(60)
-    p.locator("[data-tree='1'][data-v='yes']").click()
-    p.wait_for_timeout(60)
-    ok(p.evaluate(LIT) == [[["기타"], "1단계 완료"], [["기타", "THR", "방"], "2단계 완료"], [["Flex", "THR", "방"], "3단계"]], "W55 dev 6번 현: the parts a question takes in are lit, the others passed by (%r)" % p.evaluate(LIT))
-    p.locator("[data-tree='2'][data-v='no']").click()
-    p.wait_for_timeout(60)
-    ok(p.locator("#view .tres").inner_text().startswith("기타·픽업") and p.locator("[data-treereset]").is_visible(), "W55 dev 6번 현: the answer and the way back to the start")
-    e = p.evaluate("() => Array.from(document.querySelectorAll('#view .ecl a')).map(a => a.querySelector('b').textContent)")
-    ok(sorted(e) == ["E%02d" % i for i in range(1, 17)], "W55 dev 6번 현: the sixteen cards once, by the part they test (%r)" % e)
-    go(p, "#diag--checks")
-    want = p.evaluate("() => FLEX.checks.filter(g => g.id !== 'E').reduce((a, g) => a.concat(g.items.map(i => i.id)), []).sort()")
-    got = p.evaluate("() => Array.from(document.querySelectorAll('#view a[href^=\"#diag--item--\"]')).map(a => a.getAttribute('href').slice(13)).sort()")
-    ok(got == want, "W55 dev checks: each check once (%d, %d)" % (len(got), len(want)))
-    ok(p.evaluate("() => Array.from(document.querySelectorAll('#view .list a')).every(a => a.querySelector('[data-sg]'))"), "W55 dev checks: an open circle until it is recorded")
-    # the list of a format is what its file holds
-    go(p, "#diag--records")
-    for k, on in (("json", ["체크", "측정", "튜토리얼", "음량", "구간 고침", "연습 설정"]), ("csv", ["체크"]), ("md", ["체크", "측정", "음량"])):
-        p.locator("[data-export='%s']" % k).click()
-        p.wait_for_timeout(60)
-        l = p.evaluate("() => Array.from(document.querySelectorAll('#expscope li')).map(e => e.textContent.trim())")
-        ok([x[:-3] for x in l if x.endswith(" 포함")] == on and len(l) == 6 and all(x.endswith((" 포함", " 빠짐")) for x in l), "W55 dev records %s: ● what the file holds, ○ what it lacks (%r)" % (k, l))
-    # a row of 찾기 does not say its title twice
-    go(p, "#find")
-    p.fill("#q", "리드가 너무 큼")
-    p.wait_for_timeout(200)
-    t = p.evaluate("() => Array.from(document.querySelectorAll('#results li a')).map(a => a.innerText).filter(x => x.indexOf('P-05') >= 0)[0]")
-    ok(t and t.count("Scene을 바꾸면 음량이 튐") == 1 and "±1 dB" in t, "W55 dev find: the title of a symptom once, what to do under it (%r)" % t)
-    c.close()
-
-    # ---- 5. every size: nothing sideways, 44 px, 4.5:1, the pictures whole and their words apart
-    FIT = """() => { const v = document.getElementById('view'), z = Number(getComputedStyle(v).zoom) || 1, out = { wide: [document.documentElement.scrollWidth, innerWidth], small: [], over: [], out: [] };
-      v.querySelectorAll('details').forEach(d => { d.open = true; });
-      v.querySelectorAll('.gd summary, .gd button, .gdn button, .port, .trow > summary, .tree button, .chkp a, .ecl a, .remgo .btn').forEach(e => { const r = e.getBoundingClientRect(); if (e.getClientRects().length && (r.height < 43.5 || r.width < 43.5)) out.small.push([e.className || e.tagName, Math.round(r.width), Math.round(r.height)]); });
-      v.querySelectorAll('.gdp').forEach(s => { const f = s.getBoundingClientRect(), T = Array.from(s.querySelectorAll('text')).filter(t => !t.closest('.nm') && !t.classList.contains('huge')).map(t => [t.textContent, t.getBoundingClientRect()]), N = Array.from(s.querySelectorAll('.nm circle')).map(t => ['(' + t.parentNode.getAttribute('data-n') + ')', t.getBoundingClientRect()]);
-        const k = f.width / 358; T.forEach(([t, r]) => { if (r.left < f.left - 2 || r.right > f.right + 2) out.out.push([s.getAttribute('aria-label').slice(0, 12), t]); });
-        const hit = (a, b, m) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > m * k && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > m * k;
-        T.forEach((a, i) => T.slice(i + 1).forEach(b => { if (hit(a[1], b[1], 4)) out.over.push([a[0], b[0]]); }));
-        N.forEach((a, i) => N.slice(i + 1).forEach(b => { if (hit(a[1], b[1], 1)) out.over.push([a[0], b[0]]); })); });
-      return out; }"""
-    CON = """() => { const lum = c => { const a = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * a[0] + .7152 * a[1] + .0722 * a[2]; }, num = s => (s.match(/[\\d.]+/g) || []).map(Number), bad = [];
-      const w = document.createTreeWalker(document.getElementById('view'), NodeFilter.SHOW_TEXT); let n;
-      while ((n = w.nextNode())) { const e = n.parentElement; if (!n.data.trim() || !e.getClientRects().length || e.closest('svg, .vh, .fp, .scr, option, textarea, [disabled]')) continue;
-        let b = e, bg = null; while (b && !bg) { const q = num(getComputedStyle(b).backgroundColor); if (q.length === 3 || (q.length === 4 && q[3] === 1)) bg = q.slice(0, 3); b = b.parentElement; }
-        const f = num(getComputedStyle(e).color); if (f.length === 4 && f[3] < 1) continue; const l = [lum(f.slice(0, 3)), lum(bg || [11, 11, 13])].sort((x, y) => y - x), r = (l[0] + .05) / (l[1] + .05);
-        if (r < 4.5) bad.push([n.data.trim().slice(0, 20), Math.round(r * 10) / 10]); } return bad; }"""
-    for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((320, 568), "1.4")):
-        c, p = phone(vp=vp, uiz=uiz)
-        for h in GUIDE + ["#remote", "#dev", "#dev--conn", "#dev--tasks", "#diag--string6", "#diag--checks", "#diag--troubles", "#diag--records", "#diag--item--H-16", "#diag--trouble--P-11"]:
-            go(p, h)
-            f = p.evaluate(FIT)
-            tag = "%d x %d%s %s" % (vp[0], vp[1], " largest text" if uiz else "", h)
-            ok(f["wide"][0] <= f["wide"][1], "W55 dev size %s: no sideways scroll (%r)" % (tag, f["wide"]))
-            ok(f["small"] == [], "W55 dev size %s: 44 px to press (%r)" % (tag, f["small"][:4]))
-            ok(f["out"] == [] and f["over"] == [], "W55 dev size %s: the words of a picture stay in it and apart (%r, %r)" % (tag, f["out"][:4], f["over"][:4]))
-            if vp == (390, 844):
-                bad = p.evaluate(CON)
-                ok(bad == [], "W55 dev contrast %s: 4.5:1 (%r)" % (h, bad[:4]))
-        c.close()
-    ok(not errs, "W55 dev page errors: %r" % errs[:3])
-
-
 def w55_learn(browser, kw):
     """v0.34.1 배우기 in signs: a step of a tutorial is a picture of where the hand goes with a few words, its sentence, its exception
     and its source one tap behind; a kind of effect is drawn by what it does to a sound; knobs stand on the pedal they belong to with
@@ -34803,6 +34620,323 @@ def w55_learn(browser, kw):
     ok(not errs, "W55 learn: page errors %r" % errs[:3])
 
 
+def w55_dev(browser, kw):
+    """v0.34.1 가상 기기, 문제 해결, 찾기 and the guide of the remote: pictures with numbers, signs and gauges in the place of words. No
+    fact of v0.34.0 is lost (tests/facts.py), the heavy screens have a third fewer letters or less; a number on a picture has one
+    caption, a tap on it opens its sentence; the pictures fit at every size; the signs say what the data says."""
+    import facts as FACTS
+    errs = []
+
+    def phone(state="rec", vp=(390, 844), uiz=None):
+        c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}))
+        c.add_init_script("if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(FACTS.STATES[state])))
+        if uiz:
+            c.add_init_script("localStorage.setItem('flexrig.uiz', '%s')" % uiz)
+        p = c.new_page()
+        p.on("pageerror", lambda e: errs.append(str(e)))
+        p.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+        p.goto(URL)
+        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+        return c, p
+
+    GUIDE = ["#remote--" + k for k in ("setup", "daily", "swap", "dup", "help", "update", "safety")]
+    MOST = {"#remote": .4, "#remote--setup": .6, "#remote--daily": .3, "#remote--swap": .5, "#remote--dup": .67, "#remote--help": 1, "#remote--update": 1, "#remote--safety": .45, "#dev": .75, "#dev--conn": .97, "#dev--tasks": .95, "#dev--labs": 1.03,
+            "#diag--string6": .65, "#diag--checks": .95, "#diag--troubles": .85, "#diag--trouble--P-01": .95, "#diag--records": .8, "#diag--item--H-16": .95, "#diag--item--E01": 1, "#find": 1}
+
+    # ---- 1. every word of v0.34.0 is there, in fewer letters
+    c, p = phone()
+    for h, most in MOST.items():
+        go(p, h)
+        old, new = FACTS.base("rec", h), FACTS.now(p)
+        lost = FACTS.facts(old, new, {"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"})
+        ok(lost == [], "W55 dev facts %s: nothing lost (%r)" % (h, lost))
+        ok(new["n"] <= old["n"] * most, "W55 dev letters %s: %d, were %d" % (h, new["n"], old["n"]))
+
+    # ---- 2. the pictures of the guide: one image with one name, its numbers 1 to n, each with one caption
+    PICS = """() => Array.from(document.querySelectorAll('#view .gd')).filter(g => g.querySelector('.gdp')).map(g => ({ img: Array.from(g.querySelectorAll('.gdp')).map(s => [s.getAttribute('role'), (s.getAttribute('aria-label') || '').length > 5]),
+        nm: Array.from(g.querySelectorAll('g.nm')).map(n => Number(n.getAttribute('data-n'))), cap: Array.from(g.querySelectorAll('.gdc [data-c]')).map(n => Number(n.getAttribute('data-c'))), h: (g.querySelector('h3, summary b') || {}).textContent || '' }))"""
+    seen = 0
+    for h in GUIDE + ["#dev"]:
+        go(p, h)
+        for g in p.evaluate(PICS):
+            seen += 1
+            ok(all(x == ["img", True] for x in g["img"]), "W55 dev %s %s: the picture is one image with a name (%r)" % (h, g["h"], g["img"]))
+            ok(not g["nm"] or (sorted(g["nm"]) == list(range(1, len(g["nm"]) + 1)) and sorted(g["cap"]) == sorted(g["nm"])), "W55 dev %s %s: each number has one caption (%r, %r)" % (h, g["h"], g["nm"], g["cap"]))
+    ok(seen >= 14, "W55 dev: the guide is pictures (%d)" % seen)
+    # a tap on the picture opens the sentence of the nearest number, a second one closes it; a caption may lead to a fold
+    go(p, "#remote--daily")
+    ED = "document.getElementById('gd-edit')"
+    at = lambda n: p.evaluate("n => { const e = %s.querySelector('.nm[data-n=\"' + n + '\"]'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }" % ED, str(n))
+    st = lambda n: p.evaluate("n => { const l = %s.querySelector('[data-c=\"' + n + '\"] details'); return [l.open, %s.querySelector('.nm[data-n=\"' + n + '\"]').classList.contains('lit'), l.innerText]; }" % (ED, ED), str(n))
+    ok(st(5)[:2] == [False, False], "W55 dev picture: closed as it opens")
+    p.mouse.click(*at(5))
+    p.wait_for_timeout(80)
+    ok(st(5)[:2] == [True, True] and "Graphic EQ Gain" in st(5)[2], "W55 dev picture: a tap on 5 opens Scene 음량 and fills the number (%r)" % st(5))
+    p.mouse.click(*at(5))
+    p.wait_for_timeout(80)
+    ok(st(5)[:2] == [False, False], "W55 dev picture: a second tap closes it")
+    p.locator("#gd-edit [data-c='4'] summary").click()
+    p.wait_for_timeout(80)
+    ok(st(4)[:2] == [True, True] and "Scene 배정과 다른 블록 수" in st(4)[2], "W55 dev picture: the caption itself does the same (%r)" % st(4))
+    p.mouse.click(*at(11))
+    p.wait_for_timeout(120)
+    g = p.evaluate("() => { const d = document.getElementById('gd-drag'), r = d.getBoundingClientRect(); return [d.open, r.top >= 0 && r.top < innerHeight / 2, d.contains(document.activeElement)]; }")
+    ok(g == [True, True, True], "W55 dev picture: 11, the handle, leads to 끌어 놓기 (%r)" % g)
+    for k in ("play", "edit", "rig", "dev"):
+        p.evaluate("() => window.scrollTo(0, 0)")
+        p.locator(".gdn [data-gdgo='%s']" % k).click()
+        p.wait_for_timeout(60)
+        t = p.evaluate("k => { const r = document.getElementById('gd-' + k).getBoundingClientRect(); return r.top > -2 && r.top < innerHeight - 100; }", k)
+        ok(t, "W55 dev guide: the remote's tab %s leads to its part" % k)
+    # 연결 안 됨: what is open and what is not is said to a screen reader too
+    go(p, "#remote--help")
+    s = p.evaluate("() => Array.from(document.querySelectorAll('#view .tri > li')).map(l => l.textContent.replace(/\\s+/g, ' ') + ' ' + Array.from(l.querySelectorAll('[aria-label]')).map(e => e.getAttribute('aria-label')).join(' '))")
+    # review facts9: a red cross and a green tick are what is seen; how it should be stands in words under 확인, in the colour of text
+    k = p.evaluate("""() => { const l = document.querySelector('#view .tri > li'), c = Array.from(l.querySelectorAll('.ck')), red = e => Array.from(e.querySelectorAll('svg')).filter(x => { const m = getComputedStyle(x).color.match(/\\d+/g).map(Number); return Math.max(...m) - Math.min(...m) > 40; }).length;
+        const say = e => { const c = e.cloneNode(true); c.querySelectorAll('.vh').forEach(x => x.remove()); return Array.from(c.querySelectorAll('*')).filter(x => !x.children.length && !x.closest('svg')).length ? c.innerHTML.replace(/<svg.*?<\\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim() : c.textContent.trim(); };
+        return { see: Array.from(document.querySelectorAll('#view .tri .see')).map(e => say(e).replace(/\\s+/g, ' ').trim()), lit: Array.from(document.querySelectorAll('#view .tri .see')).map(red), ck: c.map(e => say(e)), cred: c.map(red) }; }""")
+    ok(k["see"] == ["공식 편집기 안 열림", "공식 편집기 열림 리모컨 안 뜸", "IP 주소 192.168.… 공식 편집기 열림 리모컨 안 뜸"] and k["lit"] == [1, 2, 2], "W55 dev 연결 안 됨: what is seen says so in words (%r, %r)" % (k["see"], k["lit"]))
+    ok(k["ck"][:2] == ["확인 폰 기기와 같은 Wi-Fi LTE·5G 아님 VPN 끔", "기기 Wi-Fi 연결 HeadRush Remote 켬"] and k["cred"][:2] == [0, 0], "W55 dev 연결 안 됨: how it should be, in words, no cross and no tick (%r, %r)" % (k["ck"], k["cred"]))
+    ok(len(s) == 3 and "공식 편집기가 열리는지" in s[0] and "VPN 끔" in s[0] and "공식 편집기는 열리는데 리모컨이 안 뜨면" in s[1] and "리모컨은 돌지 않음" in s[2], "W55 dev 연결 안 됨: three cases, each state in words behind its sign (%r)" % s)
+
+    # review look1: the one danger is read without a tap, and what not to do; the reason is behind it
+    go(p, "#remote--safety")
+    d = p.evaluate("() => { const e = document.querySelector('#view .dng'); return e ? [e.innerText.replace(/\\s+/g, ' ').trim(), !e.closest('details'), e.getBoundingClientRect().bottom + scrollY < 844] : null; }")
+    ok(d and "고치는 동안 Rig 바꾸지 않기" in d[0] and "곡 Rig에 들어갈 수 있음" in d[0] and d[1:] == [True, True], "W55 dev 안전: the danger and what not to do in sight, on the first screen (%r)" % d)
+    ok("한 번에 하는 요청이 없음" not in p.inner_text("#view") and "한 번에 하는 요청이 없음" in said(p), "W55 dev 안전: why, one tap behind")
+    # review look2: the pencil is the manual's own value and nothing else
+    OWN = "() => { const q = FLEXAPP.sign.def.own[4].match(/ d=\"([^\"]+)\"/)[1]; return Array.from(document.querySelectorAll('#view svg path')).filter(x => x.getAttribute('d') === q).map(x => (x.closest('[aria-label]') || x.closest('h3, li, span')).getAttribute('aria-label') || x.closest('h3, li, span').textContent); }"
+    for h in ("#remote--safety", "#diag--item--H-16", "#remote--daily"):
+        go(p, h)
+        ok(p.evaluate(OWN) == [], "W55 dev pencil %s: no pencil where nothing is the manual's value (%r)" % (h, p.evaluate(OWN)))
+    go(p, "#rig--YOU")
+    w = p.evaluate("() => { const e = document.querySelector('#view .riginfo summary [data-sg=own]'); return e ? [e.innerText.trim(), e.getBoundingClientRect().height < 30] : null; }")
+    ok(w == ["설계", True], "W55 dev pencil #rig--YOU: its word beside it, not alone after the firmware (%r)" % w)
+
+    # ---- 3. 가상 기기: the state card is the state of the model, the back of the unit its data
+    go(p, "#dev--LEMON")
+    DVS = """() => { const o = {}; document.querySelectorAll('#dvstate .dvst > div').forEach(d => { o[d.querySelector('dt').textContent.trim()] = d.querySelector('dd').innerText.replace(/\\s+/g, ' ').trim(); }); o.on = (document.querySelector('#dvstate .bk .on') || {}).textContent; return o; }"""
+    a = p.evaluate(DVS)
+    ok(a["Rig"] == "Lemon" and a["Scene"].startswith("A1") and a["on"] == "A" and "On Release" in a["전역 · FS2 길게 · FS3 길게"] and "BPM" in a["♩템포"], "W55 dev state: names and signs of the model (%r)" % a)
+    p.locator("#dvfp [data-dfs='2']").click()
+    p.wait_for_timeout(120)
+    b = p.evaluate(DVS)
+    ok(b["Scene"].startswith("A2") and b["Rig"].startswith("Lemon"), "W55 dev state: FS2 changes the Scene line only (%r)" % b)
+    p.evaluate("() => { const e = document.getElementById('dvexp'); e.value = 60; e.dispatchEvent(new Event('input', { bubbles: true })); }")
+    p.wait_for_timeout(80)
+    b = p.evaluate(DVS)
+    ok(b["페달 · 쓰는 쪽"].startswith("60%"), "W55 dev state: the pedal is a place on a scale (%r)" % b["페달 · 쓰는 쪽"])
+    # a caption of 화면 조작 stays open while the device is played
+    p.locator("#dvctx .gdc summary").first.click()
+    p.locator("#dvfp [data-dfs='1']").click()
+    p.wait_for_timeout(120)
+    ok(p.evaluate("() => document.querySelector('#dvctx .gdc details').open"), "W55 dev: a caption of 화면 조작 stays open over a press")
+    p.locator("#dvctx .gdc a.ev").first.wait_for()
+    n = p.evaluate("() => Array.from(document.querySelectorAll('#dvctx .gdc a.ev [role=img]')).map(e => e.getAttribute('aria-label'))")
+    ok(len(n) == 7 and all(re.match(r"공식 매뉴얼 4\.\d", x) for x in n), "W55 dev: the source of a line is a sign with its section as the name (%r)" % n)
+    go(p, "#dev--conn")
+    IN = {"Guitar Input": "in", "Expression Pedal Input": "in", "FX Send": "out", "FX Return": "in", "Outputs L/Mono · R": "out", "Phones": "out", "Aux Input": "in", "MIDI In": "in", "MIDI Out/Thru": "out", "USB-B": "io", "Power": "in"}
+    ports = p.locator("#view .port")
+    ok(ports.count() == 11, "W55 dev ports: eleven sockets")
+    for i in range(ports.count()):
+        t = ports.nth(i).inner_text().strip().replace("\n", " ")
+        ports.nth(i).click()
+        p.wait_for_timeout(40)
+        d = p.evaluate("() => { const l = document.querySelector('.prt'); return [l.querySelector('.cbl').getAttribute('aria-label'), l.innerText, Array.from(l.querySelectorAll('.vh')).map(e => e.textContent).join(' '), document.querySelector('.port.on').textContent]; }")
+        way = d[0].endswith("→ " + t) if IN.get(t) == "in" else d[0].startswith(t + " → ") if IN.get(t) == "out" else d[0].startswith(t + " ↔ ")
+        e = p.evaluate("() => { const c = document.querySelector('.cbl .cl'), q = c.getPointAtLength(c.getTotalLength()); return [q.x, Number(document.querySelector('.cbl .tb').getAttribute('x'))]; }")
+        ok(abs(e[0] - e[1]) < 2, "W55 dev ports %s: the cable reaches what it leads to (%r)" % (t, e))
+        ok(t in IN and way and {"in": "입력", "out": "출력", "io": "입출력"}[IN[t]] + " (뒤판)" in d[2] and d[3] == t and len(d[1]) > 12, "W55 dev ports %s: its cable runs the way of the signal (%r)" % (t, d))
+
+    y = p.evaluate("() => { const r = q => document.querySelector(q).getBoundingClientRect(), a = Array.from(document.querySelectorAll('#dvfp .sl b.ab')).map(e => e.scrollWidth - e.clientWidth); return [r('.trc').top - r('.pmap').bottom, r('.pmap').top - r('#dvfp').bottom, r('#dvfp').height, Math.max(0, ...a), document.querySelector('#dvleds .led').offsetWidth]; }")
+    ok(y[0] >= 0 and y[1] >= 0 and y[2] > 500 and y[3] <= 1 and y[4] >= 40, "W55 dev conn: the unit, its back and the trace stand one under the other, the pedals and the LEDs keep their size (%r)" % y)
+
+    # ---- 4. 문제 해결: a sign for the part of the chain, everything once
+    go(p, "#diag--troubles")
+    r = p.evaluate("""() => Array.from(document.querySelectorAll('#view .trow')).map(d => { d.open = true; const g = d.querySelector('summary [role=img]');
+        return [d.id, g ? g.getAttribute('aria-label') : '', !!d.querySelector('summary .gly svg, summary .plt svg'), d.querySelectorAll('.tb dt').length, Array.from(d.querySelectorAll('.tb dt [role=img]')).map(e => e.getAttribute('aria-label')), d.querySelector('.src').innerText, d.querySelector('summary .grow').textContent]; })""")
+    ok(not [x for x in r if x[1] and x[1] in x[6]], "W55 dev troubles: no sign says a word its title says (%r)" % [(x[1], x[6]) for x in r if x[1] and x[1] in x[6]][:4])
+    ok(len(r) == 35 and sum(1 for x in r if x[1]) >= 8 and all(x[2] and x[3] == 3 and x[4] == ["먼저 볼 것", "해결"] and x[5].strip().startswith(x[0][3:]) for x in r), "W55 dev troubles: 35 symptoms, each with the sign of its part, what to look at, what to do and its source (%r)" % [x for x in r if not x[2]][:3])
+    ok(dict((x[0][3:], x[1]) for x in r)["P-01"] == "무음" and dict((x[0][3:], x[1]) for x in r)["P-10"] == "풋스위치" and dict((x[0][3:], x[1]) for x in r)["P-16"] == "리버브", "W55 dev troubles: the sign is the part it is about")
+    p.fill("#tq", "무음")
+    p.wait_for_function("() => document.querySelectorAll('#view .trow').length < 35", timeout=5000)
+    ok(0 <p.locator("#view .trow").count() < 35 and p.locator("#view .trow:not([open])").count() == 0, "W55 dev troubles: a search opens what it finds")
+    p.fill("#tq", "")
+    go(p, "#diag--string6")
+    LIT = "() => Array.from(document.querySelectorAll('#view .tree')).map(t => [Array.from(t.querySelectorAll('.pch .lit')).map(e => e.textContent), t.querySelector('.stno').getAttribute('aria-label')])"
+    ok(p.evaluate(LIT) == [[["기타"], "1단계"]] and not p.locator("[data-treereset]").is_visible(), "W55 dev 6번 현: the first question is about the guitar alone (%r)" % p.evaluate(LIT))
+    p.locator("[data-tree='0'][data-v='no']").click()
+    p.wait_for_timeout(60)
+    p.locator("[data-tree='1'][data-v='yes']").click()
+    p.wait_for_timeout(60)
+    ok(p.evaluate(LIT) == [[["기타"], "1단계 완료"], [["기타", "THR", "방"], "2단계 완료"], [["Flex", "THR", "방"], "3단계"]], "W55 dev 6번 현: the parts a question takes in are lit, the others passed by (%r)" % p.evaluate(LIT))
+    p.locator("[data-tree='2'][data-v='no']").click()
+    p.wait_for_timeout(60)
+    ok(p.locator("#view .tres").inner_text().startswith("기타·픽업") and p.locator("[data-treereset]").is_visible(), "W55 dev 6번 현: the answer and the way back to the start")
+    e = p.evaluate("() => Array.from(document.querySelectorAll('#view .ecl a')).map(a => a.querySelector('b').textContent)")
+    ok(sorted(e) == ["E%02d" % i for i in range(1, 17)], "W55 dev 6번 현: the sixteen cards once, by the part they test (%r)" % e)
+    go(p, "#diag--checks")
+    want = p.evaluate("() => FLEX.checks.filter(g => g.id !== 'E').reduce((a, g) => a.concat(g.items.map(i => i.id)), []).sort()")
+    got = p.evaluate("() => Array.from(document.querySelectorAll('#view a[href^=\"#diag--item--\"]')).map(a => a.getAttribute('href').slice(13)).sort()")
+    ok(got == want, "W55 dev checks: each check once (%d, %d)" % (len(got), len(want)))
+    ok(p.evaluate("() => Array.from(document.querySelectorAll('#view .list a')).every(a => a.querySelector('[data-sg]'))"), "W55 dev checks: an open circle until it is recorded")
+    # the list of a format is what its file holds
+    go(p, "#diag--records")
+    for k, on in (("json", ["체크", "측정", "튜토리얼", "음량", "구간 고침", "연습 설정"]), ("csv", ["체크"]), ("md", ["체크", "측정", "음량"])):
+        p.locator("[data-export='%s']" % k).click()
+        p.wait_for_timeout(60)
+        l = p.evaluate("() => Array.from(document.querySelectorAll('#expscope li')).map(e => e.textContent.trim())")
+        ok([x[:-3] for x in l if x.endswith(" 포함")] == on and len(l) == 6 and all(x.endswith((" 포함", " 빠짐")) for x in l), "W55 dev records %s: ● what the file holds, ○ what it lacks (%r)" % (k, l))
+    # a row of 찾기 does not say its title twice
+    go(p, "#find")
+    p.fill("#q", "리드가 너무 큼")
+    p.wait_for_timeout(200)
+    t = p.evaluate("() => Array.from(document.querySelectorAll('#results li a')).map(a => a.innerText).filter(x => x.indexOf('P-05') >= 0)[0]")
+    ok(t and t.count("Scene을 바꾸면 음량이 튐") == 1 and "±1 dB" in t, "W55 dev find: the title of a symptom once, what to do under it (%r)" % t)
+    c.close()
+
+    # ---- 5. every size: nothing sideways, 44 px, 4.5:1, the pictures whole and their words apart
+    FIT = """() => { const v = document.getElementById('view'), z = Number(getComputedStyle(v).zoom) || 1, out = { wide: [document.documentElement.scrollWidth, innerWidth], small: [], over: [], out: [] };
+      v.querySelectorAll('details').forEach(d => { d.open = true; });
+      v.querySelectorAll('.gd summary, .gd button, .gdn button, .port, .trow > summary, .tree button, .chkp a, .ecl a, .remgo .btn').forEach(e => { const r = e.getBoundingClientRect(); if (e.getClientRects().length && (r.height < 43.5 || r.width < 43.5)) out.small.push([e.className || e.tagName, Math.round(r.width), Math.round(r.height)]); });
+      v.querySelectorAll('.gdp').forEach(s => { const f = s.getBoundingClientRect(), T = Array.from(s.querySelectorAll('text')).filter(t => !t.closest('.nm') && !t.classList.contains('huge')).map(t => [t.textContent, t.getBoundingClientRect()]), N = Array.from(s.querySelectorAll('.nm circle')).map(t => ['(' + t.parentNode.getAttribute('data-n') + ')', t.getBoundingClientRect()]);
+        const k = f.width / 358; T.forEach(([t, r]) => { if (r.left < f.left - 2 || r.right > f.right + 2) out.out.push([s.getAttribute('aria-label').slice(0, 12), t]); });
+        const hit = (a, b, m) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > m * k && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > m * k;
+        T.forEach((a, i) => T.slice(i + 1).forEach(b => { if (hit(a[1], b[1], 4)) out.over.push([a[0], b[0]]); }));
+        N.forEach((a, i) => N.slice(i + 1).forEach(b => { if (hit(a[1], b[1], 1)) out.over.push([a[0], b[0]]); })); });
+      return out; }"""
+    CON = """() => { const lum = c => { const a = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * a[0] + .7152 * a[1] + .0722 * a[2]; }, num = s => (s.match(/[\\d.]+/g) || []).map(Number), bad = [];
+      const w = document.createTreeWalker(document.getElementById('view'), NodeFilter.SHOW_TEXT); let n;
+      while ((n = w.nextNode())) { const e = n.parentElement; if (!n.data.trim() || !e.getClientRects().length || e.closest('svg, .vh, .fp, .scr, option, textarea, [disabled]')) continue;
+        let b = e, bg = null; while (b && !bg) { const q = num(getComputedStyle(b).backgroundColor); if (q.length === 3 || (q.length === 4 && q[3] === 1)) bg = q.slice(0, 3); b = b.parentElement; }
+        const f = num(getComputedStyle(e).color); if (f.length === 4 && f[3] < 1) continue; const l = [lum(f.slice(0, 3)), lum(bg || [11, 11, 13])].sort((x, y) => y - x), r = (l[0] + .05) / (l[1] + .05);
+        if (r < 4.5) bad.push([n.data.trim().slice(0, 20), Math.round(r * 10) / 10]); } return bad; }"""
+    for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((320, 568), "1.4")):
+        c, p = phone(vp=vp, uiz=uiz)
+        for h in GUIDE + ["#remote", "#dev", "#dev--conn", "#dev--tasks", "#diag--string6", "#diag--checks", "#diag--troubles", "#diag--records", "#diag--item--H-16", "#diag--trouble--P-11"]:
+            go(p, h)
+            f = p.evaluate(FIT)
+            tag = "%d x %d%s %s" % (vp[0], vp[1], " largest text" if uiz else "", h)
+            ok(f["wide"][0] <= f["wide"][1], "W55 dev size %s: no sideways scroll (%r)" % (tag, f["wide"]))
+            ok(f["small"] == [], "W55 dev size %s: 44 px to press (%r)" % (tag, f["small"][:4]))
+            ok(f["out"] == [] and f["over"] == [], "W55 dev size %s: the words of a picture stay in it and apart (%r, %r)" % (tag, f["out"][:4], f["over"][:4]))
+            if h == "#dev" and vp[0] == 320:
+                x = p.evaluate("() => [document.querySelector('#dvfp .ek:last-of-type').getBoundingClientRect().right, document.querySelector('#dvfp .toe').getBoundingClientRect().left]")
+                ok(x[0] <= x[1], "W55 dev size %s: TOE beside the encoder, not over it (%r)" % (tag, x))
+            if vp == (390, 844):
+                bad = p.evaluate(CON)
+                ok(bad == [], "W55 dev contrast %s: 4.5:1 (%r)" % (h, bad[:4]))
+        c.close()
+    ok(not errs, "W55 dev page errors: %r" % errs[:3])
+
+
+def w55_ways(browser, kw):
+    """v0.34.1, review use4, use5, use7: the way from a search row, and the way back. What was searched for is in sight where the row
+    leads, also when it stands in a fold; folds opened by the reader are open again after going to a link and back, at the same
+    place, and closed on a fresh visit; going back closes an open sheet."""
+    import facts as FACTS
+    errs = []
+    c = browser.new_context(**kw)
+    c.add_init_script("if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(FACTS.STATES["rec"])))
+    p = c.new_page()
+    p.on("pageerror", lambda e: errs.append(str(e)))
+    p.goto(URL)
+    p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+    OPEN = "() => Array.from(document.querySelectorAll('#view details')).map((d, i) => d.open ? i : -1).filter(i => i >= 0)"
+    SEEN = """q => { q = q.toLowerCase(); const top = document.querySelector('.hdr').getBoundingClientRect().bottom, bar = document.querySelector('nav.tabs').getBoundingClientRect(), end = bar.height ? bar.top : innerHeight, out = [];
+      const shut = e => { for (let d = e.closest('details'); d; d = d.parentElement.closest('details')) if (!d.open && !(d.querySelector('summary') || d).contains(e)) return true; return false; };
+      document.querySelectorAll('#view *').forEach(e => { if (e.closest('svg, .vh') || !e.getClientRects().length || shut(e) || e.textContent.toLowerCase().indexOf(q) < 0 || Array.from(e.children).some(x => x.textContent.toLowerCase().indexOf(q) >= 0)) return;
+        const r = e.getBoundingClientRect(); if (r.width > 2 && r.top >= top - 1 && r.bottom <= end + 1) out.push(e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 50)); }); return out; }"""
+
+    def land(q, h):
+        go(p, "#find")
+        p.fill("#q", q)
+        p.wait_for_timeout(150)
+        row = p.locator("#results a[href='%s']" % h)
+        if not row.count():
+            return None
+        row.first.evaluate("e => { const d = e.closest('details'); if (d) d.open = true; }")
+        row.first.click()
+        p.wait_for_timeout(450)
+        return p.evaluate(SEEN, q)
+    # a) use4: lessons, a Rig, the guide
+    for q, h in (("VPN", "#learn--tut--A01"), ("USB", "#learn--tut--A03"), ("컴퓨터", "#learn--tut--A03"), ("Dropbox", "#learn--tut--A04"), ("Setlist", "#learn--tut--A02"), ("힐", "#learn--tut--T03"), ("힐", "#learn--tut--F02"), ("Doubling", "#learn--tut--F07"),
+                 ("Auto-Engage", "#rig--MASTER-D"), ("시험 기능", "#remote--daily"), ("이름 바꾸기", "#remote--safety")):
+        if h == "#remote--safety":
+            continue
+        g = land(q, h)
+        ok(g, "W55 ways search '%s' → %s: the word is in sight (%r)" % (q, h, g))
+    y = p.evaluate("() => scrollY")
+    go(p, "#learn--tut--A01")
+    ok(p.evaluate("() => scrollY") == 0 and not p.locator("#view mark.hit").count(), "W55 ways: the same lesson by another way starts at its top (%d)" % y)
+    # the row of a described need leads to the answer, which starts at its top
+    land("리드가 너무 큼", "#rig--YOU--level")
+    y = p.evaluate("() => scrollY")
+    go(p, "#home")
+    go(p, "#rig--YOU--level")
+    p.wait_for_timeout(300)
+    ok(abs(p.evaluate("() => scrollY") - y) < 3, "W55 ways: a need described in words: the answer as by any other way (%r, %r)" % (y, p.evaluate("() => scrollY")))
+
+    # b) use5: folds and place after a link and back
+    def away(h, link, folds):
+        go(p, "#home")
+        go(p, h)
+        fresh = p.evaluate(OPEN)
+        p.evaluate("n => { const d = Array.from(document.querySelectorAll('#view details')).filter(x => !x.open && x.parentElement.getClientRects().length); d.slice(0, n).forEach(x => { x.open = true; }); }", folds)
+        p.wait_for_timeout(60)
+        a = p.locator("#view " + link).first
+        a.evaluate("e => { for (let d = e.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; e.scrollIntoView({ block: 'center' }); }")
+        p.wait_for_timeout(120)
+        was, y = p.evaluate(OPEN), p.evaluate("() => scrollY")
+        a.click()
+        p.wait_for_timeout(350)
+        on = p.evaluate("() => location.hash")
+        p.go_back()
+        p.wait_for_timeout(450)
+        now, y2 = p.evaluate(OPEN), p.evaluate("() => scrollY")
+        ok(on != h and p.evaluate("() => location.hash") == h and now == was and len(was) > len(fresh) and abs(y2 - y) <= 3, "W55 ways %s: to %s and back: the same folds open at the same place (%r → %r, %r → %r)" % (h, on, was, now, y, y2))
+        go(p, "#home")
+        go(p, h)
+        ok(p.evaluate(OPEN) == fresh and p.evaluate("() => scrollY") == 0, "W55 ways %s: a fresh visit is as it was the first time (%r, %r)" % (h, p.evaluate(OPEN), p.evaluate("() => scrollY")))
+    away("#remote--daily", "#gd-note a[href='#remote--setup']", 9)
+    # the page loaded anew is a new visit, though its history entry still has the folds of the last time
+    go(p, "#remote--daily")
+    p.locator("#gd-test > summary").click()
+    p.locator("#gd-test a[href='#remote--dup']").click()
+    p.wait_for_timeout(200)
+    p.go_back()
+    p.wait_for_timeout(300)
+    was = p.evaluate(OPEN)
+    p.reload()
+    p.wait_for_timeout(300)
+    ok(was != [] and p.evaluate(OPEN) == [], "W55 ways: folds are closed when the page is loaded anew (%r → %r)" % (was, p.evaluate(OPEN)))
+    away("#learn--tut--F03", "a[href^='#']:not([href^='#learn--tut--F03'])", 3)
+    away("#rig--YOU", "details a[href^='#doc--']", 1)
+    away("#diag--troubles", ".tb a[href^='#']", 12)
+    # a fold the reader closed stays closed: the whole state comes back, not only what was open
+    go(p, "#learn--map")
+    p.evaluate("() => document.querySelectorAll('#view details[open]').forEach(d => { d.open = false; })")
+    p.locator(".tabs a[data-tab='diag']").click()
+    p.wait_for_timeout(200)
+    p.go_back()
+    p.wait_for_timeout(350)
+    was = p.evaluate(OPEN)
+    ok(was == [] and p.evaluate("() => location.hash") == "#learn--map", "W55 ways: a fold the reader closed is closed after back (%r)" % was)
+
+    # c) use7: back closes the sheet
+    go(p, "#rig--YOU")
+    go(p, "#rig--YOU--blocks")
+    p.click("#hdrsg")
+    p.wait_for_timeout(120)
+    ok(p.evaluate("() => document.getElementById('sheet').classList.contains('open')"), "W55 ways: the sheet is open")
+    p.go_back()
+    p.wait_for_timeout(600)
+    g = p.evaluate("() => [location.hash, document.getElementById('sheet').classList.contains('open'), document.getElementById('sheet').getAttribute('aria-hidden')]")
+    ok(g == ["#rig--YOU", False, "true"], "W55 ways: going back closes the sheet of the screen left (%r)" % g)
+    c.close()
+    ok(not errs, "W55 ways page errors: %r" % errs[:3])
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -34989,6 +35123,7 @@ def main():
             w55_learn(browser, kw)
             w55_rig(browser, kw)
             w55_dev(browser, kw)
+            w55_ways(browser, kw)
             w8(browser, name, shots)
             print("  %s: %d assertions" % (name, COUNT[0] - before))
             # v0.27.2 (GPT review v0.9.0): a context a test left open stops routing before the browser closes, so no

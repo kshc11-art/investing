@@ -973,16 +973,19 @@
   // the bookmark way is at its bottom
   // v0.34.1: the three cases as what is seen (the official editor, the remote) and the places to press, in their order
   function remHelp() {
-    // a thing with its state: ✓ or ✕ to the eye, w the word for it to a screen reader
-    function s(k, t, w) { return '<span class="s ' + k + '">' + SIGN.svg(SIGN.def[k === 'y' ? 'pass' : 'fail'][4]) + t + '<span class="vh"> ' + w + '</span></span>'; }
+    // what is seen: ✓ works, ✕ does not, its word beside it (red and green here only); w the same as a sentence for a screen reader.
+    // how it should be (ck): words in the colour of text, under 확인
+    function s(k, t) { return '<span class="s ' + k + '">' + SIGN.svg(SIGN.def[k === 'y' ? 'pass' : 'fail'][4]) + t + ' <i>' + (k === 'y' ? '열림' : t === '리모컨' ? '안 뜸' : '안 열림') + '</i></span>'; }
+    function see(w, l) { return '<p class="see"><span class="trs" role="img" aria-label="' + w + '">' + l + '</span></p>'; }
+    function ck(h, t, l) { return '<p class="ck"><span class="c0">' + h + '</span><span class="c1">' + t + '</span><span class="cl">' + l.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</span></p>'; }
     function pth(l) { return '<span class="pth">' + l.map(function (x) { return '<span class="ps">' + x + '</span>'; }).join('<i class="pa" role="img" aria-label="→"></i>') + '</span>'; }
     var ME = '<b class="mn" role="img" aria-label="≡ 단추">≡</b>', US = '<b>Userscripts</b>';
     return '<ol class="tri">' +
-      '<li><p class="adr">' + SIGN.svg('M4 7h16M4 12h16M4 17h10') + '<b>headrushflexprime.local</b><span class="vh">Safari 주소창에</span></p><p class="see">' + s('n', '공식 편집기', '가 열리는지') + '<span>안 열림</span></p>' +
-        '<p class="ck"><span>폰<span class="vh">이</span></span>' + s('n', 'LTE·5G', '가 아닌지') + s('y', '기기와 같은 Wi-Fi', '인지') + s('n', 'VPN', '끔') + '</p><p class="ck"><span>기기</span>' + s('y', 'Wi-Fi', '확인') + s('y', 'HeadRush Remote', '확인') + '</p><p class="small mut">리모컨 문제 아님</p></li>' +
-      '<li><p class="see">' + s('y', '공식 편집기', '는 열리는데') + s('n', '리모컨', '이 안 뜨면') + '</p>' + pth(['새로 고침', ME, US, '이 웹 사이트 <b>항상 허용</b>']) +
+      '<li><p class="adr">' + SIGN.svg('M4 7h16M4 12h16M4 17h10') + '<b>headrushflexprime.local</b><span class="vh">Safari 주소창에</span></p>' + see('공식 편집기가 열리는지 · 안 열리면', s('n', '공식 편집기')) +
+        ck('확인', '<span role="img" aria-label="폰이 LTE·5G가 아닌지, 기기와 같은 Wi-Fi인지">폰</span>', ['기기와 같은 Wi-Fi', 'LTE·5G 아님', 'VPN 끔']) + ck('', '기기', ['Wi-Fi 연결', 'HeadRush Remote 켬']) + '<p class="small mut">리모컨 문제 아님</p></li>' +
+      '<li>' + see('공식 편집기는 열리는데 리모컨이 안 뜨면', s('y', '공식 편집기') + s('n', '리모컨')) + pth(['새로 고침', ME, US, '이 웹 사이트 <b>항상 허용</b>']) +
         '<p class="ck"><span class="hz">Flex Rig Remote</span>목록에서 흐리면 꺼진 것, 눌러서 켜기</p><p class="ck"><span>버전</span>' + pth([ME, 'Userscripts', '<b>업데이트 확인</b>']) + '</p></li>' +
-      '<li><p class="see"><b>IP 주소</b><span>192.168.…</span><span class="vh">로 열면</span>' + s('y', '공식 편집기', '는 떠도') + s('n', '리모컨', '은 돌지 않음') + '</p>' + pth(['이름 주소로 열기']) +
+      '<li>' + see('IP 주소(192.168.…)로 열면 공식 편집기는 떠도 리모컨은 돌지 않음', '<b>IP 주소</b><span>192.168.…</span>' + s('y', '공식 편집기') + s('n', '리모컨')) + '' + pth(['이름 주소로 열기']) +
         '<p class="small mut">스크립트는 headrushflexprime.local에서만 · IP로만 열리면 책갈피 방법 (<a href="#remote--setup">처음 설정</a> 맨 아래)</p></li></ol>';
   }
   // plain (v0.30.0): the row without its accent, on a screen that has its white button (a Rig); demo (v0.34.1): 리모컨 미리보기 beside it,
@@ -3287,7 +3290,7 @@
     var head = '<p><a href="#rig">‹ Rig 목록</a></p><h2>' + esc(r.title) + ' <span class="mut small">' + esc(r.artist) + '</span></h2>' + rigChain(r, curScene(r)) +
       '<div class="rigact"><a class="btn pri" href="' + H('play', r.id) + '">' + ICON.play + '연주 시작</a><a class="btn" href="' + H('tab', r.id) + '">' + ICON.tab + '탭 연습</a><a class="btn" href="' + H('send', r.id) + '">입력표</a></div>' +
       // v0.31.0: what a bracket adds to the tempo ('Shazam, 청취 확인') is under 템포 in the fold; the mark 설계 took a line of its own at 320 px
-      '<details class="riginfo"><summary><span class="ri"><span>' + esc(brief(r.tempoText)) + '</span> <span>시작 ' + esc(r.savedScene) + '</span> ' + (r.minFw && fwCmp(r.minFw, '4.0.0') > 0 ? '<span class="fwt" role="img" aria-label="펌웨어 ' + esc(r.minFw) + ' 이상">펌웨어 ' + esc(r.minFw) + '+</span>' : '') + mark('설계') + '</span></summary>' +
+      '<details class="riginfo"><summary><span class="ri"><span>' + esc(brief(r.tempoText)) + '</span> <span>시작 ' + esc(r.savedScene) + '</span> ' + (r.minFw && fwCmp(r.minFw, '4.0.0') > 0 ? '<span class="fwt" role="img" aria-label="펌웨어 ' + esc(r.minFw) + ' 이상">펌웨어 ' + esc(r.minFw) + '+</span>' : '') + '<span class="own1">' + mark('설계') + '</span></span></summary>' +
       '<div class="row" style="margin:6px 0 8px">' + badge(s.verdict || '—', s.verdict === 'STATIC PASS' ? 'b-ok' : 'b-warn') + badge('DEVICE SUPPORT UNKNOWN', 'b-unk') + badge('HARDWARE TEST REQUIRED', 'b-hw') + (r.minFw ? fwBadge(r.minFw) : '') + '</div><dl class="kv small"><dt>역할</dt><dd>' + esc(said(r.role, true)) + '</dd><dt>템포</dt><dd>' + esc(r.tempoText) + ' · Rig Tempo ' + esc((r.tempo || {}).mode) + ((r.tempo || {}).bpm ? ' ' + r.tempo.bpm + ' BPM' : '') + '</dd>' +
       '<dt>튜닝</dt><dd>' + esc(tuneLong(r)) + '</dd><dt>스위치</dt><dd>' + esc((r.footswitch || {}).function || '—') + ((r.footswitch || {}).fs2Hold ? ' · FS2 길게 ' + esc(r.footswitch.fs2Hold) : '') + ((r.footswitch || {}).fs3Hold ? ' · FS3 길게 ' + esc(r.footswitch.fs3Hold) : '') + '<br>Bank 전환: ' + esc(bankHow(r)) + '</dd>' +
       '<dt>저장 상태</dt><dd>' + esc(r.savedScene) + '</dd>' +
@@ -5005,7 +5008,7 @@
   function cableSvg(P, to) {
     var trs = !/TS 기타/.test(P[4]), d = P[3], plug = P[0] === 'usb' ? '<rect class="pg" x="0" y="17" width="34" height="22" rx="4"/><rect class="pm" x="34" y="20" width="0" height="0"/>' :
       '<path class="pm" d="M0 28l6-5h30v10H6z"/>' + (trs ? '<path class="rn" d="M14 23v10"/>' : '') + '<path class="rn" d="M9 23v10"/><rect class="pg" x="36" y="19" width="30" height="18" rx="5"/>';
-    return '<svg class="cbl" viewBox="0 0 358 56" role="img" aria-label="' + esc((d === '입력' ? to + ' → ' + P[1] : d === '출력' ? P[1] + ' → ' + to : P[1] + ' ↔ ' + to)) + '">' + plug + '<path class="cl" d="M' + (P[0] === 'usb' ? 34 : 66) + ' 28c40 0 40 14 80 14s40-14 78-14"/><path class="ar" d="' + (d === '입력' ? 'M152 35l-8 7 8 7' : d === '출력' ? 'M140 35l8 7-8 7' : 'M148 35l8 7-8 7M140 35l-8 7 8 7') + '"/><rect class="tb" x="224.5" y="8.5" width="133" height="39" rx="12"/><text x="291" y="32">' + esc(to) + '</text></svg>';
+    return '<svg class="cbl" viewBox="0 0 358 56" role="img" aria-label="' + esc((d === '입력' ? to + ' → ' + P[1] : d === '출력' ? P[1] + ' → ' + to : P[1] + ' ↔ ' + to)) + '">' + plug + '<path class="cl" d="' + (P[0] === 'usb' ? 'M34 28c40 0 56 14 96 14s40-14 94-14' : 'M66 28c40 0 40 14 80 14s40-14 78-14') + '"/><path class="ar" d="' + (d === '입력' ? 'M152 35l-8 7 8 7' : d === '출력' ? 'M140 35l8 7-8 7' : 'M148 35l8 7-8 7M140 35l-8 7 8 7') + '"/><rect class="tb" x="224.5" y="8.5" width="133" height="39" rx="12"/><text x="291" y="32">' + esc(to) + '</text></svg>';
   }
   // [the port map, the signal trace]. v0.31.0: a phone without records reads neither this project's connection (방식 A) nor the
   // two THR-II parts of the trace
@@ -6501,9 +6504,10 @@
       ['delay', '', 'P-07'], ['reverb', '', 'P-16'], ['voc', '', 'P-17'], ['amp', '', 'P-18 P-30']].forEach(function (x) { x[2].split(' ').forEach(function (id) { o[id] = x; }); });
     return o;
   })();
-  function tSign(id) {
-    var x = TPART[id] || ['기기', 'dev'];
-    return x[1] ? '<span class="gly" role="img" aria-label="' + esc(x[0]) + '">' + (x[1] === 'fs' ? SVGI.fs : SIGN.svg(gic(x[1]))) + '</span>' : SIGN.plate(x[0], 'on', { plain: true });
+  // title: with the word of the sign in it the sign is silent (review use11: 'THR, THR이 연습 중 꺼짐')
+  function tSign(id, title) {
+    var x = TPART[id] || ['기기', 'dev'], w = x[1] ? x[0] : SIGN.kindName(x[0]), q = String(title || '').indexOf(w) >= 0;
+    return x[1] ? '<span class="gly"' + (q ? ' aria-hidden="true"' : ' role="img" aria-label="' + esc(w) + '"') + '>' + (x[1] === 'fs' ? SVGI.fs : SIGN.svg(gic(x[1]))) + '</span>' : SIGN.plate(x[0], 'on', { plain: true, mute: q });
   }
   // ① ② ③ in a text are a list; [공식 …] at the end the book, any other source its words
   function steps3(t) { var l = String(t).split(/\s*[①②③④⑤]\s*/).filter(Boolean); return /①/.test(t) ? '<ol>' + l.map(function (x) { return '<li>' + lx(x) + '</li>'; }).join('') + '</ol>' : '<span>' + lx(t) + '</span>'; }
@@ -6557,7 +6561,7 @@
     return '<section class="stc" aria-label="순서"><ol class="snd-ol">' + steps.map(function (x) {
       var m = x.match(/^(.*) · ((?:통과|적을 것): .*)$/) || [x, x, ''];
       var w = /^(통과|적을 것): /.exec(m[2]);
-      return '<li>' + nb(m[1]) + '<span class="stp">' + (w ? ico(w[1] === '통과' ? SIGN.def.chk[4] : SIGN.def.own[4], w[1] + ':') : '') + '<span>' + nb(w ? m[2].slice(w[0].length) : m[2]) + '</span></span></li>';
+      return '<li>' + nb(m[1]) + '<span class="stp">' + (w ? ico(w[1] === '통과' ? SIGN.def.chk[4] : 'note', w[1] + ':') : '') + '<span>' + nb(w ? m[2].slice(w[0].length) : m[2]) + '</span></span></li>';
     }).join('') + '</ol></section>';
   }
   function itemView(id, rigId) {
@@ -6644,14 +6648,14 @@
       var items = g.items.filter(function (it) { return !q || (it.cells.join(' ') + ' ' + (TPART[it.id] || [''])[0]).toLowerCase().indexOf(q) >= 0; }); // the word of its sign too: 무음, Wi-Fi
       if (!items.length) return '';
       return '<section class="trg"><h3 class="sech">' + esc(g.title) + '</h3>' + items.map(function (it) {
-        return '<details' + (q ? ' open' : '') + ' id="tr-' + it.id + '" class="trow"><summary>' + tSign(it.id) + '<span class="grow">' + esc(it.cells[0]) + '</span></summary>' + tBody(g, it) + '</details>';
+        return '<details' + (q ? ' open' : '') + ' id="tr-' + it.id + '" class="trow"><summary>' + tSign(it.id, it.cells[0]) + '<span class="grow">' + esc(it.cells[0]) + '</span></summary>' + tBody(g, it) + '</details>';
       }).join('') + '</section>';
     }).join('');
   }
   function troubleView(id) {
     var t = TROUBLE[id];
     if (!t) return '<p>항목을 찾지 못했습니다.</p>';
-    return '<p><a href="#diag--troubles">‹ 문제 해결</a></p><h2>' + esc(id) + ' ' + esc(t.it.cells[0]) + '</h2><div class="trow1">' + tSign(id) + tBody(t.g, t.it) + '</div>';
+    return '<p><a href="#diag--troubles">‹ 문제 해결</a></p><h2>' + esc(id) + ' ' + esc(t.it.cells[0]) + '</h2><div class="trow1">' + tSign(id, t.it.cells[0]) + tBody(t.g, t.it) + '</div>';
   }
   function diagRecords() {
     var c = hwCount(), h = hwItems();
@@ -9376,6 +9380,7 @@
     var G = {}, S = KD.s, X = {
       mag: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 1 0 0-12M15 15l4.5 4.5', undo: 'M7.5 5 4 8.5 7.5 12M4.5 8.5H14a5 5 0 0 1 0 10H9', star: 'M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z',
       phone: 'M8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM10.5 18.2h3', code: 'M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5', shop: 'M12 5 6.5 16.5M12 5l5.5 11.5M5.5 13.5h13',
+      into: 'M7.5 10H4.5A1.500 1.500 0 0 0 3 11.500v7A1.500 1.500 0 0 0 4.500 20h15a1.500 1.500 0 0 0 1.500-1.500v-7a1.500 1.500 0 0 0-1.500-1.500h-3M12 3v11.500M8 11l4 4 4-4', note: 'M6 3.500h12v17H6zM9 8h6M9 12h6M9 16h3.500',
       share: 'M12 14V4M8.5 7 12 3.5 15.5 7M7 10.5H5.5v9h13v-9H17', plus: 'M12 5.5v13M5.5 12h13', link: 'M10 14a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1M14 10a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1', down: 'M6.5 9.5 12 15l5.5-5.5'
     };
     G.x = X;
@@ -9653,15 +9658,16 @@
       function col(t, ic, l) { return '<div><h3>' + SIGN.svg(ic) + t + '</h3><ul>' + l.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>'; }
       function rg(n, st) { return '<li class="' + st + '">' + SIGN.svg(KD.s[st === 'w' ? 'sel' : 'lock']) + '<b>' + n + '</b><span>' + (st === 'w' ? '쓰기' : '읽기만') + '</span></li>'; }
       return '<section class="card gd"><h3>곡 Rig 보호</h3><ul class="gdr">' + rg('LEMON', 'r') + rg('YOU', 'r') + rg('TST-YOU', 'w') + '</ul>' +
+          '<div class="dng">' + SIGN.svg(KD.s.warn) + '<p><b>고치는 동안 Rig 바꾸지 않기</b><span>기기 · 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음</span></p></div>' +
           gdCaps([['lock', 'TST-만 쓰기', '값·블록·Scene·저장은 이름이 <b>TST-</b>로 시작하는 Rig에서만'], ['rd', '쓰기 직전에 읽기', '쓰기 직전마다 지금 Rig를 다시 읽음 (슬라이더를 미는 동안만 2초마다)'],
             ['warn', '다르면 멈춤', '기기에서 Rig를 바꿨거나 읽기에 실패하면 쓰지 않고, 기기를 다시 읽기 전까지 멈춤'], ['plus', '새 Rig 이름', 'TST-로 시작하고 기기에 없는 이름만 (이미 있는 이름이면 막음) · 저장은 지금 열린 TST Rig에만 덮어씀'],
             ['M7 7h11l-3-3M17 17H6l3 3', 'Scene 복사', 'Scene 복사·자리 바꾸기는 묻는 사이 기기에서 이름이나 켬·끔이 바뀌었으면 보내지 않음']]) + '</section>' +
-        '<section class="card gd"><div class="gd2">' + col('기기에 쓰는 것', SIGN.def.own[4], ['블록 값', '블록 넣기·빼기', 'Scene 켬/끔·앰프 A/B', 'Scene 부르기', '복사', '저장 · 새 이름으로 저장']) +
+        '<section class="card gd"><div class="gd2">' + col('기기에 쓰는 것', GD.x.into, ['블록 값', '블록 넣기·빼기', 'Scene 켬/끔·앰프 A/B', 'Scene 부르기', '복사', '저장 · 새 이름으로 저장']) +
           col('하지 않는 것', SIGN.def.none[4], ['지우기', '이름 바꾸기', '스위치 모드', '블록 프리셋', '기기 설정', '바깥으로 나가는 요청']) + '</div>' +
           gdCaps([['warn', '먼저 묻는 것', '복사와 저장은 먼저 물음'], ['play', '곡 Rig에서도', 'Scene 부르기와 Rig 불러오기는 곡 Rig에서도 (저장된 Rig 파일은 바꾸지 않음, 저장 안 한 변경이 있으면 먼저 물음)'], ['rd', 'Scene 칸', 'Scene 칸은 쓰기 직전에 다시 읽어 블록이 바뀌었으면 쓰지 않음'],
             ['rig', '한 번에 하나씩', '모든 Scene·복사·자리 바꾸기·고르기는 키를 한 번에 하나씩 보내고, 실패하거나 Rig가 바뀌면 멈춤'], ['todo', '시험 기능', '시험 기능 셋 (블록 옮기기·사이에 넣기·같은 블록 하나 더)은 페이지마다 처음 한 번 묻고, 체인 쓰기는 한 칸씩'], ['off', '리모컨 닫기', '리모컨을 닫으면 이미 나간 요청까지만 가고 멈춤'],
             ['link', '바깥 요청 없음', '요청은 기기 주소 안에서만 · 바깥으로 나가는 요청 없음 (책갈피 방법만 스크립트를 GitHub Pages에서 받음)']]) + '</section>' +
-        '<section class="card gd"><h3>한계</h3>' + gdCaps([['warn', '고치는 동안 Rig 그대로', '기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 열면 그 사이 보낸 값이 곡 Rig에 들어갈 수 있음 → 고치는 동안 기기·공식 편집기에서 Rig 바꾸지 않기'],
+        '<section class="card gd"><h3>한계</h3>' + gdCaps([['warn', '곡 Rig에 들어갈 수 있는 까닭', '기기 API(알려진 문서)에는 Rig 확인과 쓰기를 한 번에 하는 요청이 없음 · 다시 읽은 직후 기기나 공식 편집기에서 곡 Rig를 여는 때가 남음'],
             ['lock', 'PIN 미지원', 'PIN 인증(Authorize with PIN)이 켜진 기기는 읽지 못함 (리모컨은 PIN 미지원) · PIN 끄기는 믿을 수 있는 집 Wi-Fi에서만'], ['eq', '%만 보이는 값', '곡선을 모르는 값은 기기 단위 대신 위치(%)만'],
             ['rd', '다시 읽는 때', '기기에서 직접 바꾼 값은 <b>다시 읽기</b>, 리모컨을 다시 열기, 화면으로 돌아오기 때 다시 읽음'], ['none', '8초 답 없음', '8초 동안 답이 없으면 연결 안 됨으로 알림']]) + '</section>';
     }
@@ -9707,6 +9713,7 @@
     var name = parts.shift();
     if (!V.hasOwnProperty(name)) { name = 'home'; parts = []; }
     if (ROUTEH !== location.hash) UI.secEd = false; // another screen: 고치기 of 구간 is off again
+    var came = ROUTEH !== location.hash, hit = UI.hit; UI.hit = null; // came: not a redraw of the screen that stands
     var html;
     try { html = V[name](parts); }
     catch (e) { html = '<div class="banner red">화면을 그리지 못했습니다: ' + esc(e.message) + '</div>'; if (window.console) console.error(e); }
@@ -9746,8 +9753,10 @@
     var anchor = UI.docAnchor; UI.docAnchor = '';
     if (name === 'doc' && anchor) {
       var el = document.getElementById(anchor);
-      if (el) { el.scrollIntoView(); return; }
+      if (el) { el.scrollIntoView(); hitSoon(came && hit, el); return; }
     }
+    if (came && placeBack()) return;
+    hitSoon(came && hit);
     if (name === 'diag' && parts[0] === 'env' && document.getElementById('envc')) { document.getElementById('envc').scrollIntoView({ block: 'start' }); return; }
     window.scrollTo(0, name === 'find' ? findY() : segY(view));
   }
@@ -9763,6 +9772,64 @@
     if (lack > 0) view.style.minHeight = (view.offsetHeight + lack) + 'px';
     window.scrollTo(0, y);
     return Math.max(0, y - Math.max(0, Math.round(h.getBoundingClientRect().bottom)));
+  }
+  // v0.34.1 (review use5): most sentences of a guide, a lesson and a Rig stand in folds now, so the entry that is left by a link
+  // (nav) keeps which folds were open and the place; coming back to it (its history state is there) puts both back. A visit by a
+  // link or a tab is a new entry without one. 찾기 keeps its own (flexFind)
+  function keepPlace() {
+    if (/^#(?:find|play)/.test(location.hash)) return;
+    var d = $$('#view details'), o = { h: location.hash, y: window.scrollY || 0, f: d.map(function (x) { return x.open ? 1 : 0; }).join(''), t: [] };
+    d.forEach(function (x) { if (x.open) o.t.push((($('summary', x) || x).textContent || '').slice(0, 40)); });
+    try { history.replaceState({ flexPlace: o }, ''); } catch (e) { /* refused: back opens the top */ }
+  }
+  function placeBack() {
+    var o, d, y;
+    try { o = history.state && history.state.flexPlace; } catch (e) { o = null; }
+    if (!o || o.h !== location.hash || typeof o.y !== 'number') return false;
+    d = $$('#view details');
+    if (d.length === String(o.f).length) d.forEach(function (x, i) { x.open = o.f.charAt(i) === '1'; });
+    else d.forEach(function (x) { if (o.t.indexOf((($('summary', x) || x).textContent || '').slice(0, 40)) >= 0) x.open = true; }); // other folds than then (a record made meanwhile)
+    y = function () { if (location.hash === o.h) window.scrollTo(0, o.y); };
+    y(); setTimeout(y, 0); // and after the jump of a Rig's address to its part (V.rig)
+    return true;
+  }
+  // v0.34.1 (review use4): a row of 찾기 leads to where its word stands: what was typed, whole, is brought into sight, out of its
+  // fold when it is in one. Of several words only a fold is opened, and only when none of them is anywhere in sight on the screen
+  function hitSoon(h, from) { if (h && h.h === location.hash) setTimeout(function () { if (h.h === location.hash) hitShow(h.q, from); }, 0); }
+  function hitFind(t, from) {
+    var v = $('#view'), w = document.createTreeWalker(v, NodeFilter.SHOW_TEXT), n, e, d, s, r, o = { vis: [], fold: [] };
+    while ((n = w.nextNode())) {
+      if (n.data.toLowerCase().indexOf(t) < 0 || (from && !(from.compareDocumentPosition(n) & 20))) continue; // 20: after it or in it
+      e = n.parentElement; s = false;
+      if (!e || e.closest('svg,.vh,textarea,option,script')) continue;
+      for (d = e.closest('details'); d; d = d.parentElement.closest('details')) if (!d.open && !(($('summary', d) || d).contains(e))) s = true;
+      if (s) { o.fold.push(n); continue; }
+      r = e.getClientRects()[0];
+      if (r && r.width > 2) o.vis.push(n);
+    }
+    return o;
+  }
+  function hitShow(q, from) {
+    var R = search(q), all = [String(q).trim().replace(/\s+/g, ' '), R.norm, R.loose].concat(sTerms(sNorm(q)).filter(function (t) { return t.length > 1; }).sort(function (a, b) { return b.length - a.length; })), top = $('.hdr').getBoundingClientRect().bottom,
+      end = window.innerHeight - 88, one = [], i, o, f = null;
+    function see(n) { var r = n.parentElement.getBoundingClientRect(); return r.top >= top - 1 && r.bottom <= end; }
+    function show(n) {
+      var d, t = all[i].toLowerCase(), k = n.data.toLowerCase().indexOf(t), m;
+      for (d = n.parentElement.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+      if (k >= 0) { m = document.createElement('mark'); m.className = 'hl hit'; n = n.splitText(k); n.splitText(t.length); n.parentNode.insertBefore(m, n); m.appendChild(n); n = m.firstChild; }
+      n.parentElement.scrollIntoView({ block: 'center' });
+    }
+    for (i = 0; i < all.length; i++) {
+      if (!all[i] || one.indexOf(all[i]) >= 0) continue;
+      one.push(all[i]);
+      o = hitFind(all[i].toLowerCase(), from);
+      if (i === 0) {
+        if (o.vis.some(see)) return;
+        if (o.vis.length || o.fold.length) { show(o.vis[0] || o.fold[0]); return; }
+      } else if (o.vis.length) return;
+      else if (o.fold.length && !f) f = [i, o.fold[0]];
+    }
+    if (f) { i = f[0]; show(f[1]); }
   }
   // v0.29.0 (GPT review v0.10.0 B10): the history entry of 찾기 keeps the query and the place of the row tapped; back
   // returned to it only when the browser put its own scroll after route()'s
@@ -9794,9 +9861,10 @@
   function redraw() { var y = window.scrollY || 0, m = view.style.minHeight; route(); view.style.minHeight = m; window.scrollTo(0, y); }
   function nav(h) {
     closeSheet();
-    if (location.hash === h || (!location.hash && h === '#home')) route(); else location.hash = h;
+    if (location.hash === h || (!location.hash && h === '#home')) route(); else { keepPlace(); location.hash = h; }
   }
-  window.addEventListener('hashchange', route);
+  // v0.34.1 (review use7): the swipe back with a sheet open: the sheet belongs to the screen that is left
+  window.addEventListener('hashchange', function () { if ($('#sheet').classList.contains('open')) closeSheet(); route(); });
   // Internal links: keep the anchor / search text in memory, then navigate (same hash -> redraw).
   document.addEventListener('click', function (e) {
     var a = e.target.closest('a[href^="#"]');
@@ -9810,6 +9878,7 @@
     // v0.29.0 (B10): leaving 찾기 by a row: this entry keeps the query and the place for findY()
     // (찾기 tapped on 찾기 itself drops that place: it opens the top, as a tap on it from any other screen does)
     if (location.hash === '#find') {
+      if (a.closest('#results')) UI.hit = { h: a.getAttribute('href'), q: UI.q || '' };
       try { history.replaceState(a.getAttribute('href') === '#find' ? null : { flexFind: { q: UI.q || '', y: window.scrollY || 0 } }, ''); } catch (x) { /* refused: back opens the top */ }
     }
     nav(a.getAttribute('href'));
