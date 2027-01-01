@@ -423,7 +423,7 @@ def t8():
     run("variant drift: LEMON-DT scene state changed", scene_drift, B.check_variants, "state differs from LEMON")
     run("tutorial step minFw format", bad_fw, B.cross_check, "minFw '5.1'")
     data = {"rigs": [{"id": "BAD--ID"}], "models": [{"k": "ok-key"}], "docs": [], "files": [], "checks": [], "troubles": [],
-            "tutorials": {"tutorials": [], "order": []}, "tones": {"tones": []}}
+            "tutorials": {"tutorials": [], "order": []}, "tones": {"tones": []}, "theory": {"lessons": []}}
     errors = []
     B.check_routes(data, errors)
     record("T8", "route id with '--' rejected", any("BAD--ID" in e for e in errors), (errors or ["no error"])[0][:110])
