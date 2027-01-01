@@ -35963,11 +35963,25 @@ def w56_make(browser, kw):
         put(p, "A2 DRIVE", -16)
         ok(p.evaluate(ROWS)[1:] == ["0.0 dB", want[2]], "W56 level: and a number typed since beside them (%r)" % p.evaluate(ROWS))
         c.close()
-    c, p = phone(rec=OLD({"A1 CLEAN": 0}), h="#rig--YOU--level")
-    put(p, "A2 DRIVE", -16)
-    r = p.evaluate(RES)
-    ok(len(r) == 1 and "미터 값 다시 읽기" in r[0], "W56 level: a meter number beside an old reference 0 gives no order (%r)" % r)
-    c.close()
+    # the old 0 of the reference is the agreed zero, no number of the meter: nothing is said of a Scene typed beside it, near 0 dB too
+    for d, sc, v in (({"A1 CLEAN": 0}, "A2 DRIVE", -16), ({"A1 CLEAN": 0, "A2 DRIVE": 2, "A3 LEAD": 3}, "A3 LEAD", -6)):
+        c, p = phone(rec=OLD(d), h="#rig--YOU--level")
+        put(p, sc, v)
+        r = p.evaluate(RES), p.evaluate(ROWS)[1 if sc == "A2 DRIVE" else 2]
+        ok(r == (["기준 A1 CLEAN도 적기 · 나머지는 그 값과 비교"], "—"), "W56 level: a meter number beside an old reference 0 gives no order, the reference is asked for (%s %d, %r)" % (sc, v, r))
+        put(p, "A1 CLEAN", v - (2 if sc == "A2 DRIVE" else 3))
+        ok(p.evaluate(ROWS) == ["0.0 dB"] * (3 if len(d) > 1 else 2) + ["—"] * (1 if len(d) == 1 else 0) and p.evaluate(RES) == [], "W56 level: and with it typed, right (%r)" % p.evaluate(ROWS))
+        c.close()
+    # records that went to a phone with v0.34.1 and back: that one drops the mark 'm' of a row it did not change, the row here keeps it
+    for mine, his in ((True, False), (False, True)):
+        row = lambda m, u: dict({"m": m, "t": T}, **({"u": "m"} if u else {}))
+        LV = lambda u: {"YOU|A1 CLEAN": row(-18, u), "YOU|A2 DRIVE": row(-16, u), "YOU|A3 LEAD": row(-15, u)}
+        c, p = phone(rec=dict(FACTS.STATES["rec"], lvl=LV(mine)), h="#diag--records")
+        p.set_input_files("#view input[type=file]", files=[{"name": "r.json", "mimeType": "application/json", "buffer": json.dumps({"app": "flexrig", "schema": "flexrig-records/3", "data": {"v": 3, "lvl": LV(his)}}).encode("utf-8")}])
+        p.wait_for_function("() => /가져옴/.test(document.getElementById('view').innerText)", timeout=8000)
+        u = p.evaluate("() => { const e = window.FLEXAPP.REC().lvl; return Object.keys(e).filter(k => /^YOU/.test(k)).map(k => [e[k].m, e[k].u]); }")
+        ok(u == [[-18, "m"], [-16, "m"], [-15, "m"]], "W56 level: the mark of the meter stays when the same rows come back without it, and comes with them (%r, %r)" % (mine, u))
+        c.close()
 
     # ---- 3. 구간 고치기 (m2-6): in place, what was typed goes along with a move, a section goes on two taps
     c, p = w50_phone(browser, kw, rec=FACTS.STATES["rec"], h="#rig--YOU--cue", errs=errs)
@@ -36567,7 +36581,19 @@ def w56_play(browser, kw):
     ok(und.count() == 1, "W56 m1-4 되돌리기 stands with it")
     if und.count():
         und.click()
-    ok(blocks() == ["퍼즈"] and json.loads(page.evaluate("localStorage.getItem('flexrig.tonelab')"))["pre"] == json.loads(own)["pre"] and und.count() == 0, "W56 m1-4 after two examples in a row 되돌리기 brings back the own chain (%s)" % blocks())
+        # work done on an example is not lost by it either: a second tap brings it back
+        page.click("[data-tl=preset][data-a='2']")
+        page.click("#tlchain .tl-b:has-text('퍼즈')")
+        page.click("[data-tl=del]")
+        wk = blocks()
+        und.click()
+        a = blocks(), und.count()
+        if und.count():
+            und.click()
+        ok(a == (["퍼즈"], 1) and "퍼즈" not in wk and blocks() == wk, "W56 m1-4 되돌리기 after work on the example: the own chain, and again: that work (%r, %r, %r)" % (wk, a, blocks()))
+        if und.count():
+            und.click()
+    ok(blocks() == ["퍼즈"] and json.loads(page.evaluate("localStorage.getItem('flexrig.tonelab')"))["pre"] == json.loads(own)["pre"], "W56 m1-4 after two examples in a row 되돌리기 brings back the own chain (%s)" % blocks())
     with page.expect_download() as dl:
         page.click("[data-tl=export]")
     kept = open(dl.value.path(), "rb").read()
@@ -37181,6 +37207,13 @@ def w56_find(browser, kw):
     for q, want in (("와이파이", "P-34"), ("wifi", "P-33"), ("소리가 안 나", "P-01"), ("소리 안나", "P-01"), ("소리없음", "P-01"), ("저음", "P-03"), ("부밍", "P-03"), ("저음 웅웅", "P-03"), ("리드 작", "P-05"), ("리드 묻힘", "P-05"), ("볼륨페달", "P-06"), ("끊김", "P-16"), ("딜래이", "P-07"), ("블루투스", "P-26"), ("6번줄", "P-03")):
         r = sym(q)
         ok(want in r and len(r) < 20, "W56 증상별 '%s' finds %s (%r)" % (q, want, r))
+    for q, h in (("연결안됨", "#remote--help"), ("연결안돼요", "#remote--help"), ("노이즈게이트", None)):
+        go(p, "#find")
+        p.fill("#q", q)
+        p.wait_for_timeout(250)
+        r = p.evaluate("() => Array.from(document.querySelectorAll('#results a')).map(a => a.getAttribute('href'))")
+        ok(len(r) > (1 if h else 3) and (not h or r[0] == h), "W56 find '%s': read without its spaces (%d, %r)" % (q, len(r), r[:2]))
+    go(p, "#diag--troubles")
     r = sym("하울링")
     ok(r == [] and "맞는 증상 없음" in p.inner_text("#view .none"), "W56 증상별: nothing found says so (%r)" % r)
     p.locator("#view .none a").click()
@@ -37200,10 +37233,22 @@ def w56_find(browser, kw):
     for q, n in (("딜레이", 10), ("퍼즈", 2), ("마샬", 10), ("튜브스크리머", 2), ("펜더  앰프", 5), ("모듈레이션", 10), ("컴프레셔", 3), ("delya", 10), ("Klon", 1), ("4x12", 10), ("fuzz", 2)):
         r = dic(q)
         ok(r[0] >= n, "W56 사전 '%s': %d models, at least %d" % (q, r[0], n))
+    for q in ("K Drive", "G EQ", "C Verb", "59 TWEED DELUXE", "c2 chorus"):
+        dic(q)
+        n = p.locator("#view .mdl li b").first.inner_text()
+        ok(n.lower() == q.lower(), "W56 사전 '%s': the model of that name first (%r)" % (q, n))
     for q in ("Depth", "Mix", "Presence", "Rate", "Threshold", "Tails"):
         r = dic(q)
         g = p.evaluate("q => { const k = Object.keys(FLEX.glossary).filter(k => k.replace('#', '').toLowerCase() === q.toLowerCase())[0]; return k ? FLEX.glossary[k].meaning.slice(0, 12) : null; }", q)
         ok(g and g in r[2] and (r[0] > 0 or "이 값이 적힌 블록 없음" in r[2]), "W56 사전 '%s': what the value is, and the models that have it (%d, %r)" % (q, r[0], g))
+    r = dic("노이즈게이트"), dic("노이즈 게이트")
+    ok(r[0][0] > 0 and r[0][0] == r[1][0], "W56 사전: a name of two words without its space (%d, %d)" % (r[0][0], r[1][0]))
+    dic("")
+    y = p.evaluate("() => { window.scrollTo(0, 1e6); return Math.round(scrollY); }")
+    p.evaluate("() => document.querySelector('#view [data-mmore]').click()")
+    p.wait_for_timeout(150)
+    o = p.evaluate("() => { const r = document.querySelector('#view ul.mdl > li:nth-child(41)').getBoundingClientRect(); return [Math.round(scrollY), r.top > 0 && r.bottom < innerHeight]; }")
+    ok(y > 500 and abs(o[0] - y) <= 2 and o[1], "W56 사전 더 보기: the page stays, the first new entry under the last one seen (%r, %r)" % (y, o))
     r = dic("zzxq")
     ok(r[0] == 0 and "맞는 모델 없음" in r[1] and p.locator("#view .none a[data-fq='zzxq']").count() == 1, "W56 사전: nothing found says so, 찾기 one tap on (%r)" % (r[1],))
     go(p, "#dev")

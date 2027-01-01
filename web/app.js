@@ -447,7 +447,9 @@
     ['chk', 'tut', 'lvl', 'perf', 'prac'].forEach(function (sec) {
       Object.keys(b[sec] || {}).forEach(function (k) {
         var a = REC[sec][k], x = b[sec][k];
-        if (!a || (x.t || '') > (a.t || '') || ((x.t || '') === (a.t || '') && bigger(x, a))) REC[sec][k] = x;
+        // a level that only differs in the mark of the meter (v0.34.1 drops it on the way): the row that has it stands
+        var mk = sec === 'lvl' && a && (x.t || '') === (a.t || '') && String(x.m) === String(a.m) && !x.u !== !a.u;
+        if (!a || (x.t || '') > (a.t || '') || ((x.t || '') === (a.t || '') && (mk ? !!x.u : bigger(x, a)))) REC[sec][k] = x;
       });
       Object.keys(REC[sec]).forEach(function (k) {
         var e = REC[sec][k], gone = REC.ts[sec + '.' + k];
@@ -2718,7 +2720,8 @@
     else if (c === 'opt' && x) { var q = String(a).split(':'); x.b.set[q[0]] = q[1]; if (FXD.key === 'tonelab' && FXD.chain && FXD.chain.by[x.b.u]) FXD.chain.by[x.b.u].set(q[0], q[1]); }
     else if (c === 'par') { TL.par = !TL.par; if (!TL.par && x && (x.k === 'a' || x.k === 'b')) TL.sel = ''; rebuild = true; }
     else if (c === 'preset') { var P = TLPRE[Number(a)]; if (!P) return; var keep = TL.src === 'di' && TL.di; tlSwap(function () { tlLoad(P); if (keep) TL.src = 'di'; }, '예시: ' + P.t); restart = true; }
-    else if (c === 'undo') { if (!TL.undo) return; var un = Object.assign({}, TL.undo, { match: TL.match, noise: TL.noise }); TL.undo = null; tlTake(un); if (TL.src === 'di' && !TL.di) TL.src = 'riff'; TL.msg = '앞 체인으로 되돌림'; restart = true; }
+    // work done on the example changes places with the chain from before it: 되돌리기 again brings it back
+    else if (c === 'undo') { if (!TL.undo) return; var un = Object.assign({}, TL.undo, { match: TL.match, noise: TL.noise }); TL.undo = tlKey(tlState()) !== TL.asis ? tlState() : null; tlTake(un); TL.asis = ''; if (TL.src === 'di' && !TL.di) TL.src = 'riff'; TL.msg = '앞 체인으로 되돌림'; restart = true; }
     else if (c === 'src') { if (a === 'di' && !TL.di) return; TL.src = a; restart = true; }
     else if (c === 'match') TL.match = !TL.match;
     else if (c === 'noise') { TL.noise = !TL.noise; restart = true; }
@@ -3265,6 +3268,9 @@
       KL.forEach(function (x) { kn[x[0]] = x[1]; });
       var has = g ? list.filter(function (m) { return m.p.some(function (p) { return glossFor(p[0]) === g; }); }) : [];
       list = sPick(list, function (m) { return m.n + ' ' + m.i + ' ' + m.s + ' ' + kn[mkind(m)]; }, ql);
+      // the model of that name first, then names that begin with it, names with it in them, the rest as they stood
+      one = list.as; list = list.map(function (m, i) { var n = m.n.toLowerCase(), k = n.indexOf(ql); return [n === ql ? 0 : k === 0 ? 1 : k > 0 ? 2 : 3, i, m]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
+      list.as = one;
       if (g) { only = !list.length || !!list.as; list = (list.as ? [] : list).concat(has.filter(function (m) { return list.as || list.indexOf(m) < 0; })); } // 'Fuzz' is a name and a value
     }
     top = '<p>' + (cat ? '<a href="#learn--effects">‹ 이펙터 사전</a>' : '<a href="#learn">‹ 레슨</a>') + '</p>' + (kd ? '<h2 class="wpl">' + mPlate(cat, { size: 'big' }) + '<span>' + dot(kd[1]) + '</span><span class="n">' + kd[3] + '</span></h2>' : '<h2>이펙터 사전</h2>');
@@ -3335,7 +3341,7 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-mmore]');
     if (!b) return;
-    var n0 = UI.mlim; UI.mlim += 80; redraw();
+    var n0 = UI.mlim, y0 = window.scrollY || 0; UI.mlim += 80; redraw(); window.scrollTo(0, y0); // the button goes down by the new ones, the page does not go with it
     var a = document.querySelector('#view ul.list > li:nth-child(' + (n0 + 1) + ') a'); if (a) { try { a.focus({ preventScroll: true }); } catch (x) { a.focus(); } }
   });
   V.rig = function (p) {
@@ -5803,7 +5809,7 @@
   function lvlHas(m) { return !!m && m.m !== '' && m.m !== null && m.m !== undefined; }
   function lvlBase(r, m) {
     var q = REC.lvl[r.id + '|' + r.levelRef];
-    return m.u === 'm' ? (lvlHas(q) ? Number(q.m) : null) : lvlHas(q) && q.u !== 'm' ? Number(q.m) : 0;
+    return m.u === 'm' ? (lvlHas(q) && q.u === 'm' ? Number(q.m) : null) : lvlHas(q) && q.u !== 'm' ? Number(q.m) : 0;
   }
   function lvlDiff(r, s) {
     var m = REC.lvl[r.id + '|' + s.name], b = lvlHas(m) ? lvlBase(r, m) : null, q = sceneByName(r, r.levelRef);
@@ -5841,8 +5847,9 @@
   // the result line of a Scene more than 허용 ±1 dB off: how far, what to turn, where in the remote ('' within it)
   function lvlRes(r, s) {
     var d = lvlDiff(r, s), p, f, go;
-    // the reference itself: asked for as soon as another Scene has its number
-    if (s.name === r.levelRef) return !lvlHas(REC.lvl[r.id + '|' + s.name]) && r.scenes.some(function (x) { var m = REC.lvl[r.id + '|' + x.name]; return lvlHas(m) && m.u === 'm'; }) ? '<p><b>기준 ' + esc(s.name) + '도 적기</b> · 나머지는 그 값과 비교</p>' : '';
+    // the reference itself: asked for as soon as another Scene has its number (a 0 kept from before is the agreed zero, no number of the meter)
+    p = REC.lvl[r.id + '|' + r.levelRef];
+    if (s.name === r.levelRef) return !(lvlHas(p) && p.u === 'm') && r.scenes.some(function (x) { var m = REC.lvl[r.id + '|' + x.name]; return lvlHas(m) && m.u === 'm'; }) ? '<p><b>기준 ' + esc(s.name) + '도 적기</b> · 나머지는 그 값과 비교</p>' : '';
     if (d === null || Math.abs(d) <= 1) return '';
     // no Scene is that far off: one of the two numbers is not what the meter showed (a difference, a slip of the finger)
     if (Math.abs(d) > 15) return '<p><b>' + esc(s.name) + ' <span class="nowrap">' + String(Math.abs(d)) + ' dB ' + (d > 0 ? '큼' : '작음') + '</span></b> · ' + esc(s.name + '와 ' + r.levelRef) + ' 미터 값 다시 읽기</p>';
@@ -6992,7 +6999,7 @@
     SPHR.forEach(function (w) { nq = nq.replace(new RegExp('(^|\\s)' + w.replace(/ /g, '\\s+') + '\\S*', 'g'), function () { ts.push(w); return ' '; }); });
     return ts.concat(nq.split(/\s+/).filter(Boolean));
   }
-  function sAlts(t) { var o = []; SSYN.forEach(function (x) { if (x.indexOf(t) >= 0) x.forEach(function (w) { if (o.indexOf(w) < 0) o.push(w); }); }); return o.length ? o : [t]; }
+  function sAlts(t) { var o = []; var z = t.replace(/ /g, ''); SSYN.forEach(function (x) { if (x.some(function (w) { return w.replace(/ /g, '') === z; })) x.forEach(function (w) { if (o.indexOf(w) < 0) o.push(w); }); }); return o.length ? o : [t]; }
   // Korean particles and filler words that a search box should not need
   // v0.25.2 (GPT review v0.6.0 U1): '안돼요', '안되요', '안되는', '너무' too ('리모컨이 안돼요' found only a changelog line)
   // v0.27.1 (GPT review v0.7.0 U4): '커요', '커져요', '작아요' too ('씬 음량이 너무 커요', '볼륨이 너무 커요' found only notes quoting them)
@@ -7073,7 +7080,7 @@
       scr: ['시험 기능', '확인 전 기능', '끌어 놓기', '끌어놓기', '손잡이', '드래그', '여러 개 고르기', '모델 고르기', '종류로 고르기', 'scene 배정', '씬 배정', '다시 부르기', '지금 scene에서만', '지금 씬에서만'] },
     // v0.30.0: a kind written '=k' is the whole query, filler words aside: '업데이트' alone, not '펌웨어 업데이트'
     // (or the line as typed: '연결 안 됨' is the name of a screen, its filler words with it)
-    one: { ini: ['처음 설정', '처음설정', '초기 설정'], noc: ['연결 안 됨', '연결 안됨', '연결이 안 됨', '연결이 안 돼요', '연결 끊김', '멈춤', '리모컨 멈춤', 'pin', 'pin 인증', '핀', '핀 번호', 'remote 꺼짐', 'headrush remote', '리모컨 못 읽음'], upd: ['새 버전', '새버전', '버전 업데이트', '업데이트', 'update'], reh: ['합주'],
+    one: { ini: ['처음 설정', '처음설정', '초기 설정'], noc: ['연결 안 됨', '연결 안됨', '연결안됨', '연결안돼요', '연결이 안 됨', '연결이 안 돼요', '연결 끊김', '멈춤', '리모컨 멈춤', 'pin', 'pin 인증', '핀', '핀 번호', 'remote 꺼짐', 'headrush remote', '리모컨 못 읽음'], upd: ['새 버전', '새버전', '버전 업데이트', '업데이트', 'update'], reh: ['합주'],
       // v0.31.0: the names of v0.30.0 (폰 리모컨, 표식, 기기 입력표) open what they name now
       gde: ['리모컨 안내', '폰 리모컨', '리모컨 매뉴얼'], lft: ['끝나지 않은 작업', '끝나지 않은 작업 지우기', '표식', '표식 지우기', '이전 접속 표식'], ent: ['입력표', '기기 입력표', '한 화면 입력표'], les: ['레슨', '빠른 설정'], mns: ['내 장비', '예시', '내 장비 예시'] },
     // v0.28.0 (GPT review v0.9.0 U9): each remote row opens its #remote screen (install, connection, swap, 하나 더 opened
@@ -9891,7 +9898,7 @@
         P('기기', '', [['sel', '연결 · 버전'], ['rig', '<b>기록</b> 5줄'], ['dev', '<b>기기 따라가기</b>', '연주 탭에서 기기의 Scene · Rig를 3초마다 읽어 화면을 맞춤 · 읽기만 · 시험 기능이라 처음에는 꺼짐 · 누르거나 보내는 동안 쉼 · 켠 상태는 이 폰에 남음 · 꺼져 있으면 연주 탭에 마지막으로 읽은 시각'], ['book', '리모컨 매뉴얼'], ['mag', '<b>API 확인</b>', '읽기만, 보고서 복사'], ['off', '리모컨 닫기']], { id: 'dev', ic: 'dev' }) +
         P('시험 기능', '', [['todo', '기기에서 확인 전인 두 가지', '처음 누를 때 한 번 물음, 그 뒤 이 페이지 동안 열림'],
           ['plus', '<b>사이에 넣기</b>', '블록 넣기 아래 줄 → 두 블록 사이 <b>+ 여기에 넣기</b> · 옆의 블록이 6개까지 밀림, 확인이 다 맞을 때만 새 블록 · 안 되는 자리는 안 나옴'], ['delay', '<b>같은 블록 하나 더</b>', '<a href="#remote--dup">순서 보기</a>'],
-          ['warn', '중간에 멈추면', '편집 탭 위 <b>확인할 것</b>의 다시 넣기'], ['on', '편집 탭 맨 아래 스위치', '켜면 묻지 않음 · 이 페이지 동안만']], { fold: 'test', ic: 'todo' }) +
+          ['warn', '중간에 멈추면', '편집 탭 위 <b>확인할 것</b>의 이어서 또는 처음대로'], ['on', '편집 탭 맨 아래 스위치', '켜면 묻지 않음 · 이 페이지 동안만']], { fold: 'test', ic: 'todo' }) +
         P('알아 둘 것', '', [['link', 'http://로 시작', 'iOS 18.2 이후 Safari는 https를 먼저 시도해 처음 몇 초 걸릴 수 있음'], ['none', 'IP 주소로 열면', '(예: 192.168.…) Userscripts가 돌지 않음 (설치한 주소는 headrushflexprime.local만) → <a href="#remote--setup">처음 설정</a>의 책갈피로'],
           ['play', '가벼운 주소', '공식 편집기보다 빠름'], ['dev', '스위치를 Scene으로 정하기', '(Hardware Assign) 기기에서']], { fold: 'note', ic: 'warn' });
     },
