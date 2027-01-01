@@ -9509,28 +9509,30 @@ def w45_chain(browser, kw):
         return x[0] == "GET" and x[1].startswith(PROPS) and x[1] != PROPS + "Chain"
 
     def opened(st, view=None, size=None, hold=False):
-        """the mock, wrapped: every request's arrival time in c['t']; with c['hold'] a block GET that comes 120 ms or more
-        after the request before it that was not held (the chain view's reads start 250 ms after the screen is drawn;
-        the Scene 음량's read follows its meta reads at once) waits in c['held'] until the test answers it (release),
-        its path in c['seen']. view None: 편집 with no view tap (the chain view)"""
+        """the mock, wrapped: every request's arrival time in c['t']; with c['hold'] a block GET of the chain view waits in
+        c['held'] until the test answers it (release), its path in c['seen']. Not held: the Scene 음량's own read, the first
+        block GET after a screen read and of T2 (slot 8: the chain view begins with slot 1, 250 ms later; on a busy machine the
+        clock does not tell them apart). view None: 편집 with no view tap (the chain view)"""
         k = dict(kw)
         if size:
             k["viewport"] = {"width": size[0], "height": size[1]}
         ctx = browser.new_context(**k)
         mock_dev(ctx, st)
-        c = {"hold": hold, "held": [], "max": 0, "t": [], "seen": [], "last": time.time()}
+        c = {"hold": hold, "held": [], "max": 0, "t": [], "seen": [], "first": True}
 
         def hook(r):
             q = r.request
             u = up.unquote(up.urlsplit(q.url).path)
             now = time.time()
             c["t"].append((now, q.method, u))
-            if c["hold"] and blk((q.method, u)) and now - c["last"] >= 0.12:
+            if u in SCREEN:
+                c["first"] = True
+            own, c["first"] = c["first"] and u == PROPS + T2, c["first"] and not blk((q.method, u))
+            if c["hold"] and blk((q.method, u)) and not own:
                 c["held"].append(r)
                 c["seen"].append(u[len(PROPS):])
                 c["max"] = max(c["max"], len(c["held"]))
                 return True
-            c["last"] = now
             return None
         ctx.route(ROUTE, lambda r: hook(r) or st["_handle"](r))
         page, errs = remote_open(ctx, view=view)
@@ -9762,7 +9764,7 @@ def w45_chain(browser, kw):
     page, errs = remote_open(ctx)
     page.wait_for_timeout(800)
     got = [x[1][len(PROPS):] for x in st["log"] if blk(x)]
-    ok(ev(page)[0] == "table" and got == [T2], "W45 chain f) k) remote_open lands on the Scene 표 (%r), no block GET of the chain view within 800 ms of the read (only the Scene 음량's: %r)" % (ev(page)[0], got))
+    ok(ev(page)[0] == "table" and got[:1] == [T2] and got[1:] in ([], ["Gray_Comp"]), "W45 chain f) k) remote_open lands on the Scene 표 (%r), no run of the chain view's block GETs within 800 ms of the read (the Scene 음량's, and at most the one that began before the tap: %r)" % (ev(page)[0], got))
     rtab(page, "rig")
     rtab(page)
     a = ev(page)[0]
@@ -34815,6 +34817,16 @@ W55_WIDE = """() => { const s = document.createElement('style'), w = document.cr
 W55_NARROW = """() => { const w = document.createTreeWalker(document.getElementById('view'), NodeFilter.SHOW_TEXT); document.getElementById('wide').remove(); while (w.nextNode()) w.currentNode.data = w.currentNode.data.replace(/\\u2060/g, ''); }"""
 
 
+def w55_rest(p):
+    """a screen slides in from 18 px to the right (240 ms; a busy WebKit draws it later than a fixed wait): what is measured stands still"""
+    p.wait_for_function("() => !document.getElementById('view').getAnimations().length", timeout=8000)
+
+
+def w55_look(p):
+    w55_rest(p)
+    return p.evaluate(W55_LOOK)
+
+
 def w55_safari(p, look):
     """what is cut on the screen open now when its letters are set as wide as Safari sets them"""
     p.evaluate(W55_WIDE)
@@ -34993,7 +35005,7 @@ def w55_signs(browser, kw):
             c, p = phone(st, vp=vp, uiz=uiz)
             for h in ("#home", "#learn", "#tone", "#tab", "#diag"):
                 go(p, h)
-                r = p.evaluate(LOOK)
+                r = w55_look(p)
                 ok(r == [], "W55 %s %s %dx%d%s: no sideways scroll, nothing cut, 44 px, 4.5:1, one strong button (%r)" % (h, st, vp[0], vp[1], " large text" if uiz else "", r[:6]))
                 q = w55_safari(p, LOOK)
                 ok(q == [], "W55 %s %s %dx%d%s, as wide as in Safari: nothing cut (%r)" % (h, st, vp[0], vp[1], " large text" if uiz else "", q[:6]))
@@ -35273,7 +35285,7 @@ def w55_rig(browser, kw):
             go(p, h)
             if h.endswith("--blocks"):
                 p.evaluate("() => document.querySelectorAll('#view details.blk-p').forEach(d => { d.open = true; })")
-            r = p.evaluate(W55_LOOK)
+            r = w55_look(p)
             ok(r == [], "W55 rig %s %dx%d%s: no sideways scroll, nothing cut, 44 px, 4.5:1, one strong button (%r)" % (h, vp[0], vp[1], " large text" if uiz else "", r[:6]))
             q = w55_safari(p, W55_LOOK)
             ok(q == [], "W55 rig %s %dx%d%s, as wide as in Safari: nothing cut (%r)" % (h, vp[0], vp[1], " large text" if uiz else "", q[:6]))
@@ -35788,7 +35800,7 @@ def w55_dev(browser, kw):
         """nothing cut, 44 px, 4.5:1, one strong button; and nothing cut with letters as wide as Safari's. Without the drawn unit: its
         chain is a strip that scrolls as on the unit, its pedals are painted (their print was measured with their drawing)"""
         p.evaluate("() => { const e = document.getElementById('dvfp'); if (e) e.style.display = 'none'; }")
-        r = p.evaluate(W55_LOOK)
+        r = w55_look(p)
         p.evaluate(W55_WIDE)
         q = [x for x in p.evaluate(W55_LOOK) if re.match("sideways|cut", x)] + p.evaluate("""() => Array.from(document.querySelectorAll('#view .btn')).filter(b => b.offsetParent).filter(b => { const c = b.closest('.card, section, main').getBoundingClientRect(), x = b.getBoundingClientRect();
             return x.left < c.left - 1 || x.right > c.right + 1 || b.scrollWidth > b.clientWidth + 1; }).map(b => 'button ' + b.textContent.trim().slice(0, 20))""")
