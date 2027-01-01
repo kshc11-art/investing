@@ -377,7 +377,9 @@
     if (!P.every(function (b) { b = b.split(' '); return b.length === c.length && b.every(function (x, i) { return /^(?:[DUxyMW]>?|[du.])+$/.test(x) && x.replace(/>/g, '').length === Number(c.charAt(i)); }); })) return undefined;
     return { t: str(v.t), n: n, m: v.m, c: c, s: v.s, b: v.b >= 40 && v.b <= 240 ? Math.round(v.b) : 90, w: v.w >= 50 && v.w <= 75 ? Math.round(v.w) : 50 };
   }
-  function blank() { return { v: 3, env: {}, tut: {}, steps: {}, chk: {}, diag: {}, lvl: {}, bpm: {}, ui: {}, perf: {}, prac: {}, ts: {}, resetAt: '', restoreAt: '' }; }
+  // 오늘 복습 and 10분 연습 (v0.37.0): a card 'kind what' {t, s: step}; what was done on a day '2027-01-02.n' {t, x}, of the newest forty days
+  function tenTrim(r) { var D0 = {}, L; Object.keys(r.ten).forEach(function (k) { D0[k.slice(0, 10)] = 1; }); L = Object.keys(D0).sort().slice(0, -40); if (L.length) Object.keys(r.ten).forEach(function (k) { if (L.indexOf(k.slice(0, 10)) >= 0) delete r.ten[k]; }); }
+  function blank() { return { v: 3, env: {}, tut: {}, steps: {}, chk: {}, diag: {}, lvl: {}, bpm: {}, ui: {}, perf: {}, prac: {}, rev: {}, ten: {}, ts: {}, resetAt: '', restoreAt: '' }; }
   // A measurement gets a stable id from its content, so the same entry has the same id on every phone and a deletion can travel.
   function hid(m) { var x = [m.t, m.stage, m.val, m.pick, m.path, m.thr, m.note, m.s1, m.s2, m.s3, m.s4, m.s5, m.s6].join('|'), h = 5381; for (var i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return 'm' + (h >>> 0).toString(36); }
   function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
@@ -414,6 +416,9 @@
     each('bpm', function (k, v) { return typeof v === 'number' && v >= 20 && v <= 300 ? v : undefined; });
     each('ui', function (k, v) { return typeof v === 'string' ? v.slice(0, 100) : undefined; });
     each('prac', function (k, v) { return isObj(v) && /^K[0-9a-z]{1,13}$/.test(k) ? kyClean(v) : isObj(v) && /^R[0-9a-z]{1,13}$/.test(k) ? rhClean(v) : isObj(v) && /^P\d{2}$/.test(k) && v.st === 'done' ? { t: str(v.t), st: 'done' } : undefined; });
+    each('rev', function (k, v) { return isObj(v) && /^[a-z0-9]{2,8} [^\s"'<>&|][^"'<>&|]{0,39}$/.test(k) && v.s >= 0 && v.s <= 4 ? { t: str(v.t).slice(0, 19), s: Math.floor(v.s) } : undefined; });
+    each('ten', function (k, v) { return isObj(v) && /^20\d\d-\d\d-\d\d\.[nrqiv]$/.test(k) ? { t: str(v.t).slice(0, 19), x: str(v.x).slice(0, 80) } : undefined; });
+    tenTrim(r);
     each('ts', function (k, v) { return typeof v === 'string' && /^(steps|env|bpm|perf|diag|prac)\./.test(k) ? v.slice(0, 25) : undefined; });
     if (typeof o.resetAt === 'string') r.resetAt = o.resetAt.slice(0, 25);
     if (typeof o.restoreAt === 'string') r.restoreAt = o.restoreAt.slice(0, 25);
@@ -446,7 +451,7 @@
   function olderThanReset(r) {
     var cut = resetCut(), k = 0;
     if (!cut) return 0;
-    ['chk', 'tut', 'lvl', 'perf', 'prac'].forEach(function (sec) { Object.keys(r[sec] || {}).forEach(function (x) { if (!((r[sec][x].t || '') > cut)) k++; }); });
+    ['chk', 'tut', 'lvl', 'perf', 'prac', 'rev', 'ten'].forEach(function (sec) { Object.keys(r[sec] || {}).forEach(function (x) { if (!((r[sec][x].t || '') > cut)) k++; }); });
     Object.keys(r.diag || {}).forEach(function (x) { r.diag[x].forEach(function (m) { if (!((m.t || '') > cut)) k++; }); });
     return k;
   }
@@ -456,18 +461,21 @@
     if ((b.restoreAt || '') > (REC.restoreAt || '')) REC.restoreAt = b.restoreAt;
     var cut = resetCut();
     function alive(t) { return !cut || (t || '') > cut; }
+    // a card of 오늘 복습 answered later than now comes from a clock that ran ahead: any other time of it counts for more
+    var soon = new Date(Date.now() + 936e5).toISOString().slice(0, 19).replace('T', ' ');
+    function tOf(sec, e) { return sec === 'rev' && e.t > soon ? '' : e.t || ''; }
     Object.keys(b.ts || {}).forEach(function (k) { if (!REC.ts[k] || b.ts[k] > REC.ts[k]) REC.ts[k] = b.ts[k]; });
-    ['chk', 'tut', 'lvl', 'perf', 'prac'].forEach(function (sec) {
+    ['chk', 'tut', 'lvl', 'perf', 'prac', 'rev', 'ten'].forEach(function (sec) {
       Object.keys(b[sec] || {}).forEach(function (k) {
-        var a = REC[sec][k], x = b[sec][k];
+        var a = REC[sec][k], x = b[sec][k], ta = a ? tOf(sec, a) : '', tx = tOf(sec, x);
         // a level that only differs in the mark of the meter (v0.34.1 drops it on the way): the row that has it stands
         var mk = a && (x.t || '') === (a.t || '') && (sec === 'lvl' ? String(x.m) === String(a.m) && !x.u !== !a.u :
           sec === 'tut' && (x.q === undefined) !== (a.q === undefined)); // the last result of a lesson, which v0.34 drops on the way
-        if (!a || (x.t || '') > (a.t || '') || ((x.t || '') === (a.t || '') && (mk ? !!x.u || x.q !== undefined : bigger(x, a)))) REC[sec][k] = x;
+        if (!a || tx > ta || (tx === ta && (mk ? !!x.u || x.q !== undefined : bigger(x, a)))) REC[sec][k] = x;
       });
       Object.keys(REC[sec]).forEach(function (k) {
         var e = REC[sec][k], gone = REC.ts[sec + '.' + k];
-        if (!alive(e.t) || (gone && gone >= (e.t || ''))) delete REC[sec][k];
+        if (!alive(tOf(sec, e)) || (gone && gone >= (e.t || ''))) delete REC[sec][k];
       });
     });
     ['steps', 'env', 'bpm'].forEach(function (sec) {
@@ -480,6 +488,7 @@
         else if (!ta && !tb && va === undefined && vb !== undefined) REC[sec][k] = vb;
       });
     });
+    tenTrim(REC);
     Object.keys(b.diag).forEach(function (k) {
       var have = {}; (REC.diag[k] || []).forEach(function (m) { have[m.id] = 1; });
       b.diag[k].forEach(function (m) { if (!have[m.id]) { (REC.diag[k] = REC.diag[k] || []).push(m); have[m.id] = 1; } });
@@ -497,7 +506,7 @@
   }
   function countDiff(before) {
     var o = JSON.parse(before), n = 0;
-    ['chk', 'tut', 'lvl', 'perf', 'prac', 'steps', 'env', 'bpm'].forEach(function (sec) {
+    ['chk', 'tut', 'lvl', 'perf', 'prac', 'rev', 'ten', 'steps', 'env', 'bpm'].forEach(function (sec) {
       var ks = {}; Object.keys(o[sec] || {}).concat(Object.keys(REC[sec])).forEach(function (k) { ks[k] = 1; });
       Object.keys(ks).forEach(function (k) { if (JSON.stringify((o[sec] || {})[k]) !== JSON.stringify(REC[sec][k])) n++; });
     });
@@ -1216,7 +1225,7 @@
     }
     if (p[0] === 'rhythm') return rhView(p);
     if (p[0] === 'key') return kyView();
-    if (p[0] === 'theory') return p[1] ? thLesson(p[1]) : thList();
+    if (p[0] === 'theory') return p[1] === 'review' ? rvView() : p[1] ? thLesson(p[1]) : thList();
     if (p[0] === 'sound') return soundView();
     if (p[0] === 'fx') return p[1] === 'chain' ? fxChainView() : (p[1] === 'lab' ? tlView() : (p[1] ? fxLesson(p[1]) : fxList()));
     // v0.31.0: on a phone without records #learn is the hub (learnHub); with records its first screen of v0.30.0. v0.35.0: a part is a
@@ -4559,7 +4568,7 @@
     var x = function (f) { return f === 0 ? 30 : L + (f - Math.max(1, lo) + 0.5) * fw; };
     for (k = Math.max(1, lo); k <= hi; k++) { if ([3, 5, 7, 9, 12, 15, 17, 19].indexOf(k) >= 0) h += '<rect class="thn-in" x="' + (L + (k - Math.max(1, lo)) * fw).toFixed(1) + '" y="' + top + '" width="' + fw.toFixed(1) + '" height="' + (S.length * rh) + '"/>'; }
     for (k = 0; k <= n; k++) h += '<line class="' + (k === 0 && nut ? 'fb-nut' : 'fb-fr') + '" x1="' + (L + k * fw).toFixed(1) + '" x2="' + (L + k * fw).toFixed(1) + '" y1="' + top + '" y2="' + b + '"/>';
-    S.forEach(function (st) { h += '<line class="fb-st" x1="' + (nut ? 18 : L) + '" x2="' + (W - 4) + '" y1="' + y(st) + '" y2="' + y(st) + '" style="stroke-width:' + (0.7 + st * 0.22).toFixed(2) + '"/><text class="thn-s" x="5" y="' + (y(st) + 4) + '">' + st + '</text>'; });
+    S.forEach(function (st) { h += '<line class="fb-st' + (o.hot === st ? ' hot' : '') + '" x1="' + (nut ? 18 : L) + '" x2="' + (W - 4) + '" y1="' + y(st) + '" y2="' + y(st) + '" style="stroke-width:' + (0.7 + st * 0.22).toFixed(2) + '"/><text class="thn-s" x="5" y="' + (y(st) + 4) + '">' + st + '</text>'; });
     for (k = Math.max(1, lo); k <= hi; k++) if (n < 8 || [3, 5, 7, 9, 12, 15, 17, 19].indexOf(k) >= 0) h += '<text class="thn-f" x="' + x(k).toFixed(1) + '" y="' + (b + (sub ? 27 : 14)) + '" text-anchor="middle">' + k + '</text>';
     if (o.gap) N.forEach(function (d, i) {
       var e = N[i + 1]; if (!e) return;
@@ -4733,6 +4742,12 @@
   function thRnd(a) { return a[Math.floor(Math.random() * a.length)]; }
   function thMix(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   var THKEYS = ['C', 'D', 'E', 'F', 'G', 'A', 'B♭', 'E♭'], THNAT = ['C', 'D', 'E', 'F', 'G', 'A', 'B'], THEAR = { 'scale:maj': '메이저', 'scale:min': '마이너', 'scale:hmin': '하모닉 마이너', 'ch:1:maj': '메이저', 'ch:1:min': '마이너', 'ch:1:7': '7', 'ch:1:maj7': 'maj7', 'ch:1:m7': 'm7', 'ch:1:dim': '디미니시', 'ch:1:sus4': 'sus4', 'scale:mpent': '마이너 펜타', 'scale:Mpent': '메이저 펜타', 'scale:blues': '블루스' }, THDIA = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'];
+  // s.one: what it asks for (오늘 복습), else any of s.of. q.card: its name as a card, without one (리듬 읽기) it is none
+  function thOne(s) { return s.one || thRnd(s.of); }
+  // two kinds side by side, by their degrees
+  function thHow(k) { var x = k.split(':'); return x[0] === 'prog' ? x[1] : (x[0] === 'scale' ? thSet(x[1]) : thTones(x[2])).map(function (t) { return t.l; }).join(' '); }
+  // a natural note by its neighbour below: half a step or a whole one
+  function thWhere(st, t) { var n = THNAT[(THNAT.indexOf(t.n) + 6) % 7], d = (fbPc(t.n) - fbPc(n) + 12) % 12; return st + '번 줄 ' + t.f + '프렛 = ' + t.n + ' · ' + (t.f === d ? '개방' : t.f - d + '프렛') + ' ' + n + '에서 ' + (d === 1 ? '한' : '두') + ' 칸 위'; }
   function thAsk(s, was) {
     var q, root, st, f, n, t, N, i = 0;
     do {
@@ -4740,18 +4755,18 @@
       if (THX.ask[s.q]) THX.ask[s.q](s, q);
       else if (s.q === 'name') {
         // a place on the neck: which of the seven names
-        st = thRnd(s.st); N = thDots({ p: 'ruler', st: st, set: 'nat', fr: s.fr }, {}); t = thRnd(N.slice(1)); n = THNAT.indexOf(t.n);
+        st = s.one ? Number(s.one.charAt(0)) : thRnd(s.st); N = thDots({ p: 'ruler', st: st, set: 'nat', fr: s.fr }, {}); t = thRnd(N.slice(1).filter(function (z) { return !s.one || z.n === s.one.slice(2); })); n = THNAT.indexOf(t.n); q.card = 'name ' + st + '.' + t.n;
         q.ask = '이 자리의 이름'; q.right = t.n; q.opts = thMix([0, 1, 6, 2 + Math.floor(Math.random() * 3)].map(function (z) { var v = THNAT[(n + z) % 7]; return [v, v]; }));
         q.pic = thNeck([{ st: st, f: t.f, m: t.m, l: '?', c: 'q', at: '' }], { lo: s.fr[0], hi: s.fr[1], st: [1, 2, 3, 4, 5, 6], name: st + '번 줄 ' + t.f + '프렛' });
-        q.ans = [{ m: [t.m], b: 0, d: 2 }]; q.say = st + '번 줄 ' + t.f + '프렛 = ' + t.n; q.id = st + '.' + t.f;
+        q.ans = [{ m: [t.m], b: 0, d: 2 }]; q.say = thWhere(st, t); q.id = st + '.' + t.f;
       } else if (s.q === 'find') {
         // a name: where on this string (one of four frets side by side)
-        st = thRnd(s.st); t = thRnd(thDots({ p: 'ruler', st: st, set: 'nat', fr: [1, 11] }, {})); f = Math.max(1, Math.min(8, t.f - Math.floor(Math.random() * 5)));
+        st = s.one ? Number(s.one.charAt(0)) : thRnd(s.st); t = thRnd(thDots({ p: 'ruler', st: st, set: 'nat', fr: [1, 11] }, {}).filter(function (z) { return !s.one || z.n === s.one.slice(2); })); q.card = 'find ' + st + '.' + t.n; f = Math.max(1, Math.min(8, t.f - Math.floor(Math.random() * 5)));
         q.ask = st + '번 줄에서 ' + t.n + ' 자리'; q.find = { st: st, lo: f }; q.right = String(t.f); q.opts = [0, 1, 2, 3, 4].map(function (z) { return [String(f + z), f + z + '프렛']; });
-        q.ans = [{ m: [t.m], b: 0, d: 2 }]; q.say = st + '번 줄 ' + t.f + '프렛 = ' + t.n; q.id = st + '.' + t.f;
+        q.ans = [{ m: [t.m], b: 0, d: 2 }]; q.say = thWhere(st, t); q.id = st + '.' + t.f;
       } else if (s.q === 'iv' || s.q === 'spot') {
         // how far from the root: by ear, or on the neck
-        root = thRnd(['G', 'A', 'B♭', 'C']); t = thT(thRnd(s.of)); f = thRoot(root, 6, null, 1); n = THSTR[0] + f; N = thPlace(f, 6, t.s);
+        root = thRnd(['G', 'A', 'B♭', 'C']); t = thT(thOne(s)); q.card = s.q + ' ' + t.k; f = thRoot(root, 6, null, 1); n = THSTR[0] + f; N = thPlace(f, 6, t.s);
         q.opts = s.of.map(function (k) { return [k, thT(k).l + '도']; }); q.right = t.k; q.id = s.q + t.k + root;
         q.ans = [{ b: 0, m: [n], d: 1 }, { b: 1, m: [n + t.s], d: 1 }, { b: 2, m: [n, n + t.s], d: 2 }];
         q.say = '근음에서 ' + t.s + '칸 = ' + thT(t.k).l + '도';
@@ -4761,7 +4776,7 @@
         }
       } else if (s.q === 'deg') {
         // a degree of a scale: its name, rightly spelled; the others are names nearby that do not sound the same
-        root = thRnd(THKEYS); t = thT(thRnd(s.of)); n = fbSpell(root, t); N = [n];
+        root = thRnd(THKEYS); t = thT(s.one ? s.one.split(':')[1] : thRnd(s.of)); n = fbSpell(root, t); N = [n]; q.card = 'deg ' + s.sc + ':' + t.k;
         thMix([[t.s - 1, t.d], [t.s + 1, t.d], [t.s - 2, t.d - 1 || 7], [t.s + 2, t.d % 7 + 1], [t.s - 1, t.d - 1 || 7]]).forEach(function (z) { var v = fbSpell(root, { s: (z[0] + 12) % 12, d: z[1] }); if (N.length < 4 && v.length < 3 && N.every(function (w) { return fbPc(w) !== fbPc(v); })) N.push(v); });
         THNAT.forEach(function (v) { if (N.length < 4 && N.every(function (w) { return fbPc(w) !== fbPc(v); })) N.push(v); });
         q.ask = root + ' ' + { maj: '메이저', min: '마이너', hmin: '하모닉 마이너' }[s.sc] + '의 ' + t.l + '도'; q.right = n; q.opts = thMix(N).map(function (v) { return [v, v]; }); q.id = root + t.k;
@@ -4769,34 +4784,34 @@
         q.say = thSet(s.sc).map(function (z) { return fbSpell(root, z); }).join(' ');
       } else if (s.q === 'ear') {
         // two kinds of sound, which one was it
-        root = thRnd(THKEYS); t = thRnd(s.of); q.ask = '들린 것'; n = function (k) { return s.l ? s.l[s.of.indexOf(k)] : THEAR[k]; }; q.opts = s.of.map(function (k) { return [k, n(k)]; }); q.right = t; q.id = t + root;
-        q.ev = q.ans = thEv(t, { root: root }, { see: [] }, 'q').map(function (e) { return { b: e.b, m: e.m, d: e.d, g: e.g }; }); q.say = n(t);
+        root = thRnd(THKEYS); t = thOne(s); q.card = 'ear ' + t; q.ask = '들린 것'; n = function (k) { return s.l ? s.l[s.of.indexOf(k)] : THEAR[k]; }; q.opts = s.of.map(function (k) { return [k, n(k)]; }); q.right = t; q.id = t + root;
+        q.ev = q.ans = thEv(t, { root: root }, { see: [] }, 'q').map(function (e) { return { b: e.b, m: e.m, d: e.d, g: e.g }; }); q.say = [t].concat(s.of.filter(function (k) { return k !== t; })).map(function (k) { return n(k) + ' = ' + thHow(k); }).join(' · ');
       }
       else if (s.q === 'tone') {
         // a tone of a chord, 'type:degree'
-        t = thRnd(s.of).split(':'); root = thRnd(THKEYS); n = fbSpell(root, thT(t[1])); N = [n];
+        t = thOne(s); q.card = 'tone ' + t; t = t.split(':'); root = thRnd(THKEYS); n = fbSpell(root, thT(t[1])); N = [n];
         thMix(thTones(t[0]).filter(function (z) { return z.k !== t[1]; }).map(function (z) { return fbSpell(root, z); })).concat([fbSpell(root, { s: (thT(t[1]).s + 11) % 12, d: thT(t[1]).d }), fbSpell(root, { s: thT(t[1]).s + 1, d: thT(t[1]).d })], THNAT).forEach(function (v) { if (N.length < 4 && v.length < 3 && N.every(function (w) { return fbPc(w) !== fbPc(v); })) N.push(v); });
         q.ask = root + fbRow(FBCH, t[0])[1] + ' 코드의 ' + thT(t[1]).l + '도'; q.right = n; q.opts = thMix(N).map(function (v) { return [v, v]; }); q.id = root + t.join('');
         f = thHold({ root: root, type: t[0] }); q.ans = [{ b: 0, m: f.map(function (z) { return z.m; }), g: 0.03, d: 2 }]; q.say = thTones(t[0]).map(function (z) { return z.l + ' ' + fbSpell(root, z); }).join(' · ');
       } else if (s.q === 'roman' || s.q === 'number') {
         // the chord of a number in a key, or the number of a chord
-        root = thRnd(THKEYS); t = thRnd(s.of); n = thRoman(root, t); N = thMix((s.of.length > 3 ? s.of : THDIA.slice(0, 6)).filter(function (z) { return z !== t; })).slice(0, 3).concat([t]);
+        root = thRnd(THKEYS); t = thOne(s); q.card = s.q + ' ' + t; n = thRoman(root, t); N = thMix((s.of.length > 3 ? s.of : THDIA.slice(0, 6)).filter(function (z) { return z !== t; })).slice(0, 3).concat([t]);
         N = THDIA.filter(function (z) { return N.indexOf(z) >= 0; }).concat(N.filter(function (z) { return THDIA.indexOf(z) < 0; }));
         q.ask = s.q === 'roman' ? root + ' 키의 ' + t : root + ' 키에서 ' + n.n; q.opts = (s.q === 'roman' ? thMix(N) : N).map(function (z) { var v = s.q === 'roman' ? thRoman(root, z).n : z; return [v, v]; }); q.right = s.q === 'roman' ? n.n : t; q.id = s.q + root + t;
         q.ans = [thRoman(root, 'I'), n].map(function (c, j) { return { b: j * 2, m: thHold(c).map(function (z) { return z.m; }), g: 0.03, d: 2 }; });
         q.say = THDIA.indexOf(t) < 0 ? root + ' 마이너에서 빌림: ' + t + ' = ' + thFrom(root, n) + '도 ' + n.root + ' 위의 ' + fbRow(FBCH, n.type)[2] + ' = ' + n.n : THDIA.slice(0, 6).map(function (z) { return z + ' ' + thRoman(root, z).n; }).join(' · ');
       } else if (s.q === 'odd') {
         // one of four chords is not of the key
-        root = thRnd(THKEYS); t = thRnd(s.of); n = thRoman(root, t); N = thMix(THDIA.slice(0, 6)).slice(0, 3);
+        root = thRnd(THKEYS); t = thOne(s); q.card = 'odd ' + t; n = thRoman(root, t); N = thMix(THDIA.slice(0, 6)).slice(0, 3);
         q.ask = root + ' 메이저 키에 없는 코드'; q.right = n.n; q.opts = thMix(N.concat([t])).map(function (z) { var v = thRoman(root, z).n; return [v, v]; }); q.id = 'o' + root + t;
         q.ans = [thRoman(root, 'I'), n, thRoman(root, 'I')].map(function (c, j) { return { b: j * 2, m: thHold(c).map(function (z) { return z.m; }), g: 0.03, d: 2 }; }); q.say = n.n + ' = ' + t + ', ' + root + ' 마이너에서 빌림';
       } else if (s.q === 'prog') {
         // four chords, which numbers
-        root = thRnd(THKEYS); t = thRnd(s.of); q.ask = '들린 진행'; q.opts = s.of.map(function (z) { return [z, z]; }); q.right = t; q.id = 'p' + root + t;
+        root = thRnd(THKEYS); t = thOne(s); q.card = 'prog ' + t; q.ask = '들린 진행'; q.opts = s.of.map(function (z) { return [z, z]; }); q.right = t; q.id = 'p' + root + t;
         q.ev = q.ans = t.split(' ').map(function (z, j) { return { b: j * 2, m: thHold(thRoman(root, z)).map(function (y) { return y.m; }), g: 0.03, d: 2 }; }); q.say = t + ' = ' + t.split(' ').map(function (z) { return thRoman(root, z).n; }).join(' ');
       } else if (s.q === 'next') {
         // the first chord is I: which number came after it, by ear
-        root = thRnd(THKEYS); t = thRnd(s.of); q.ask = 'I 다음에 나온 코드'; q.opts = s.of.map(function (z) { return [z, z]; }); q.right = t; q.id = 'n' + root + t; n = thRoman(root, t);
+        root = thRnd(THKEYS); t = thOne(s); q.card = 'next ' + t; q.ask = 'I 다음에 나온 코드'; q.opts = s.of.map(function (z) { return [z, z]; }); q.right = t; q.id = 'n' + root + t; n = thRoman(root, t);
         q.ev = q.ans = [thRoman(root, 'I'), n, thRoman(root, 'I')].map(function (c, j) { return { b: j * 2, m: thHold(c).map(function (z) { return z.m; }), g: 0.03, d: 2 }; }); q.say = root + ' 키의 ' + t + ' = ' + n.n;
       }
     } while (was && was.id === q.id && i < 20);
@@ -4806,16 +4821,21 @@
   function thFrom(root, c) { return ['1', '2', 'b3', '3', '4', '5', 'b6', '6', 'b7', '7'].map(thT).filter(function (t) { return fbSpell(root, t) === c.root; })[0].l; }
   // the last result is an entry of its own (TH01.q): 완료 and its time stay what they are when two phones are put together
   function thQuiz(l) {
-    var Q = THQ && THQ.id === l.id ? THQ : null, r = REC.tut[l.id + '.q'] || {}, q, o, i, h = '';
+    var Q = THQ && THQ.id === l.id ? THQ : null, r = REC.tut[l.id + '.q'] || {};
     if (!Q) return '<p class="th-t">' + (l.fig ? '듣고 고르기 · 다섯 문제' : '귀와 지판으로 다섯 문제') + (r.q === undefined ? '' : ' · 지난번 ' + r.q + '/5') + '</p><div class="row"><button type="button" class="btn" data-th="quiz">시작</button></div>';
-    for (i = 0; i < 5; i++) h += '<i class="' + (Q.res[i] === undefined ? (i === Q.i ? 'now' : '') : Q.res[i] ? 'y' : 'n') + '"></i>';
+    return thQz(Q, 5, '');
+  }
+  // the question that stands, after n dots: Q {i, res, q, pick}; more: what stands beside 다음 문제
+  function thQz(Q, n, more) {
+    var q, o, i, h = '';
+    for (i = 0; i < n; i++) h += '<i class="' + (Q.res[i] === undefined ? (i === Q.i ? 'now' : '') : Q.res[i] ? 'y' : 'n') + '"></i>';
     h = '<div class="th-q" role="img" aria-label="' + (Q.i + 1) + '번째 문제, 맞힌 것 ' + Q.res.filter(Boolean).length + '">' + h + '</div>';
-    if (Q.i > 4) return h + '<p class="th-ask"><b>다섯 가운데 ' + Q.res.filter(Boolean).length + '</b></p><div class="row"><button type="button" class="btn" data-th="quiz">다시</button></div>';
+    if (Q.i >= n) return h + '<p class="th-ask"><b>다섯 가운데 ' + Q.res.filter(Boolean).length + '</b></p><div class="row"><button type="button" class="btn" data-th="quiz">다시</button></div>';
     q = Q.q; o = Q.pick;
-    h += '<p class="th-ask" id="thask" tabindex="-1"><b>' + thFl(q.ask) + '</b></p>' + (!q.pic ? '' : o === undefined ? q.pic : q.pic.replace('>?</text>', '>' + esc(q.q === 'spot' ? thT(q.right).l : q.right) + '</text>').replace('"thd q"', '"thd q h"')) + (q.ev ? '<div class="row">' + thBtn('q', '듣기') + '</div>' : '');
+    h += '<p class="th-ask" id="thask" tabindex="-1" data-card="' + esc(q.card || '') + '"><b>' + thFl(q.ask) + '</b></p>' + (!q.pic ? '' : o === undefined ? q.pic : q.pic.replace('>?</text>', '>' + esc(q.q === 'spot' ? thT(q.right).l : q.right) + '</text>').replace('"thd q"', '"thd q h"')) + (q.ev ? '<div class="row">' + thBtn('q', '듣기') + '</div>' : '');
     function b(x) { var c = o === undefined ? '' : x[0] === q.right ? ' y' : x[0] === o ? ' n' : ' off'; return '<button type="button" class="tho' + c + '" data-th="ans" data-a="' + esc(x[0]) + '"' + (o === undefined ? '' : ' aria-disabled="true"') + (q.find ? ' aria-label="' + esc(x[1]) + '"' : '') + '>' + '<span>' + (q.find ? x[0] : q.html ? x[1] : thFl(x[1])) + '</span>' + (c === ' y' ? SIGN.svg('M5 12.5l4.5 4.5L19 7.5') : c === ' n' ? SIGN.svg('M7 7l10 10M17 7 7 17') : '') + '</button>'; }
     h += '<div class="thos' + (q.find ? ' fret' : '') + '" role="group" aria-label="답">' + q.opts.map(b).join('') + '</div>';
-    return h + '<p class="th-say" id="thans" role="status">' + (o === undefined ? '' : (o === q.right ? '맞음 · ' : '아님 · ') + thFl(q.say)) + '</p>' + (o === undefined ? '' : '<div class="row"><button type="button" class="btn" data-th="next" aria-describedby="thans">' + (Q.i < 4 ? '다음 문제' : '끝') + '</button></div>');
+    return h + '<p class="th-say" id="thans" role="status">' + (o === undefined ? '' : (o === q.right ? '맞음 · ' : '아님 · ') + thFl(q.say)) + '</p>' + (o === undefined ? '' : '<div class="row"><button type="button" class="btn" data-th="next" aria-describedby="thans">' + (Q.i < n - 1 ? '다음 문제' : '끝') + '</button>' + more + '</div>');
   }
   function thQDraw(l, foc) { var e = $('#thquiz'); if (!e) return; e.innerHTML = thQuiz(l); e = foc && $(foc, e); if (e) { try { e.focus({ preventScroll: true }); } catch (x) { e.focus(); } } }
   // ---- 어디에 쓰나: what it is good for, with examples everybody knows: a title, who it is known by, its key, and its chords by number
@@ -4893,14 +4913,15 @@
   THX.seq.box = function (q, C) { return thBox(C.root, q.sc, thVal(q.pos, C)).map(function (z) { return { d: [z], u: thT(z.k).l, b: 1 }; }); };
   THX.ask.where = function (s, q) {
     // the fret a box begins at
-    var root = thRnd(THKEYS), sc = thRnd(s.of), B = thBox(root, sc, 1), f = B[0].f, lo = Math.max(1, f - Math.floor(Math.random() * 5));
+    var root = thRnd(THKEYS), sc = thOne(s), B = thBox(root, sc, 1), f = B[0].f, lo = Math.max(1, f - Math.floor(Math.random() * 5));
+    q.card = 'where ' + sc;
     if (!f) { root = 'A'; B = thBox(root, sc, 1); f = B[0].f; lo = 1; }
     q.ask = root + ' ' + THPN[sc] + (sc === 'Mpent' ? ': 마이너 펜타 1번 자리와 같은 모양이' : ' 1번 자리가') + ' 시작하는 6번 줄 프렛'; q.find = { st: 6, lo: lo }; q.right = String(f); q.opts = [0, 1, 2, 3, 4].map(function (z) { return [String(lo + z), lo + z + '프렛']; });
     q.ans = B.slice(0, 6).map(function (z, i) { return { b: i * 0.4, m: [z.m], d: 0.4 }; }); q.say = '6번 줄 ' + f + '프렛' + (sc === 'mpent' ? '이 근음 ' + root : ', 근음 ' + root + '는 세 칸 위'); q.id = root + sc;
   };
   THX.ask.over = function (s, q) {
     // the five notes that hold every tone of a chord
-    var x = thRnd(s.of).split(':'), root = thRnd(THKEYS), ot = x[1] === 'mpent' ? 'Mpent' : 'mpent', up = function (k) { return thNm(root, k); };
+    q.card = 'over ' + thOne(s); var x = q.card.slice(5).split(':'), root = thRnd(THKEYS), ot = x[1] === 'mpent' ? 'Mpent' : 'mpent', up = function (k) { return thNm(root, k); };
     q.ask = root + fbRow(FBCH, x[0])[1] + '의 음을 모두 가진 펜타'; q.right = root + ':' + x[1];
     q.opts = thMix([q.right, root + ':' + ot, up('4') + ':' + x[1], up('5') + ':' + x[1]]).map(function (v) { var y = v.split(':'); return [v, y[0] + ' ' + THPN[y[1]]]; });
     q.ans = THX.ev.over(['over', x[0], x[1]], { root: root }).map(function (e) { return { b: e.b, m: e.m, g: e.g, d: e.d, bed: e.bed }; });
@@ -4963,11 +4984,12 @@
     thTones(a.type).forEach(function (x) { var by = (fbPc(b.root) + t.s - fbPc(a.root) - x.s + 24) % 12; if (!r && (by === 1 || by === 11)) r = { from: fbSpell(a.root, x), to: fbSpell(b.root, t), by: by === 1 ? 1 : -1 }; });
     return r;
   }
+  var THNEAR = [['I', 'V'], ['IV', 'I'], ['V7', 'I'], ['IV', 'iv'], ['ii7', 'V'], ['i', 'V'], ['iv', 'I']];
   THX.ask.near = function (s, q) {
     // from a tone of one chord half a step into the third of the next
-    var root = thRnd(THKEYS), p = thRnd([['I', 'V'], ['IV', 'I'], ['V7', 'I'], ['IV', 'iv'], ['ii7', 'V'], ['i', 'V'], ['iv', 'I']]), a = thRoman(root, p[0]), b = thRoman(root, p[1]), l = thLead(a, b), N = [l.to];
+    var root = thRnd(THKEYS), p = s.one ? s.one.split(' ') : thRnd(THNEAR), a = thRoman(root, p[0]), b = thRoman(root, p[1]), l = thLead(a, b), N = [l.to];
     thTones(b.type).concat([thT('2'), thT('4'), thT('6')]).forEach(function (t) { var v = fbSpell(b.root, t); if (N.length < 4 && v.length < 3 && v !== l.from && N.every(function (w) { return fbPc(w) !== fbPc(v); })) N.push(v); });
-    q.ask = a.n + '의 ' + l.from + '에서 한 칸 옆, ' + b.n + '의 3도'; q.right = l.to; q.opts = thMix(N).map(function (v) { return [v, v]; }); q.id = a.n + b.n;
+    q.ask = a.n + '의 ' + l.from + '에서 한 칸 옆, ' + b.n + '의 3도'; q.right = l.to; q.opts = thMix(N).map(function (v) { return [v, v]; }); q.id = a.n + b.n; q.card = 'near ' + p.join(' ');
     var m = 60 + fbPc(l.from);
     q.ans = [{ b: 0, m: thMs(thHold(a)), g: 0.02, bed: 1 }, { b: 0, m: [m], d: 2 }, { b: 2, m: thMs(thHold(b)), g: 0.02, bed: 1 }, { b: 2, m: [m + l.by], d: 2 }]; q.say = l.from + ' → ' + l.to + ' · ' + b.n + ' = ' + thTones(b.type).map(function (t) { return fbSpell(b.root, t); }).join(' ');
   };
@@ -5013,13 +5035,14 @@
   };
   THX.ask.shift = function (s, q) {
     // a shape under a capo or on strings let down: what it is called as it sounds
-    var n = Number(thRnd(s.of)), a = thRnd(['C', 'D', 'E', 'G', 'A', 'Am', 'Em', 'Dm']), mi = a.length > 1, nm = function (d) { return (mi ? FBNm : FBNM)[(fbPc(a) + d + 24) % 12] + (mi ? 'm' : ''); };
+    q.card = 'shift ' + thOne(s); var n = Number(q.card.slice(6)), a = thRnd(['C', 'D', 'E', 'G', 'A', 'Am', 'Em', 'Dm']), mi = a.length > 1, nm = function (d) { return (mi ? FBNm : FBNM)[(fbPc(a) + d + 24) % 12] + (mi ? 'm' : ''); };
     q.ask = (n > 0 ? '카포 ' + n + '칸' : n === -1 ? '반음 내림 튜닝' : '온음 내림 튜닝') + '에서 ' + a + ' 모양의 소리'; q.right = nm(n); q.opts = thMix([n, -n, n > 0 ? n + 1 : n - 1, 0]).map(function (d) { var v = nm(d); return [v, v]; }); q.id = a + n;
     var h = thMs(thHold({ root: a.charAt(0), type: mi ? 'min' : 'maj' })); q.ans = [{ b: 0, m: h, g: 0.03, d: 2 }, { b: 2, m: h.map(function (m) { return m + n; }), g: 0.03, d: 2 }]; q.say = a + ' → ' + nm(n) + ' · ' + Math.abs(n) + '칸 ' + (n > 0 ? '위' : '아래');
   };
   THX.ask.low = function (s, q) {
     // a name on the sixth string of a tuning
-    var id = thRnd(s.of), T = THTN[id][1], n = thRnd(THNAT), f = ((fbPc(n) - T[0]) % 12 + 12) % 12, lo;
+    var id = thOne(s), T = THTN[id][1], n = thRnd(THNAT), f = ((fbPc(n) - T[0]) % 12 + 12) % 12, lo;
+    q.card = 'low ' + id;
     while (!f) { n = thRnd(THNAT); f = ((fbPc(n) - T[0]) % 12 + 12) % 12; }
     lo = Math.max(1, Math.min(8, f - Math.floor(Math.random() * 5)));
     q.ask = THTN[id][0] + ' 튜닝, 6번 줄에서 ' + n + ' 자리'; q.find = { st: 6, lo: lo }; q.right = String(f); q.opts = [0, 1, 2, 3, 4].map(function (z) { return [String(lo + z), lo + z + '프렛']; });
@@ -5119,7 +5142,7 @@
   }
   function thList() {
     var n = THL.filter(thDone).length;
-    return '<p><a href="#learn">‹ 배우기</a></p><h2 class="th-h">기타 이론<span class="n" role="img" aria-label="' + n + '개 끝, 모두 ' + THL.length + '개">' + n + '/' + THL.length + '</span></h2><ul class="list thl">' + THL.map(function (l, i) {
+    return '<p><a href="#learn">‹ 배우기</a></p><h2 class="th-h">기타 이론<span class="n" role="img" aria-label="' + n + '개 끝, 모두 ' + THL.length + '개">' + n + '/' + THL.length + '</span></h2><div class="row rv-top">' + (rvN() ? '<a class="btn pri" href="#learn--theory--review"><span>복습 ' + rvN() + '</span></a>' : '') + (TNP.length ? '<a class="btn" href="#tab--ten"><span>10분 연습</span></a>' : '') + '</div><ul class="list thl">' + THL.map(function (l, i) {
       var d = thDone(l); return '<li><a href="' + H('learn', 'theory', l.id) + '" aria-label="' + esc((i + 1) + '. ' + l.t + ' · ' + l.s + (d ? ' · 끝' : '')) + '">' + thPic(l) + '<span class="grow"><b>' + (i + 1) + '. ' + esc(l.t) + '</b><span class="small mut">' + esc(l.s) + '</span></span><span class="thk' + (d ? ' y' : '') + '" aria-hidden="true">' + (d ? SIGN.svg('M6 12.5l4 4L18 8') : '') + '</span></a></li>';
     }).join('') + '</ul>' + thMore();
   }
@@ -5147,6 +5170,8 @@
   }
   function thCmd(c, a) {
     if (location.hash === '#learn--key') { kyCmd(c, a); return; }
+    if (location.hash === '#learn--theory--review') { rvPage(c, a); return; }
+    if (location.hash === '#tab--ten') { tnCmd(c, a); return; }
     var l = THK[(location.hash.split('--')[2])], C, p, x, Q;
     if (!l) return; C = thCtx(l);
     if (c === 'play') {
@@ -5178,7 +5203,7 @@
     else if (c === 'guide') { THG.on = !THG.on; $$('#view [data-th="guide"]').forEach(function (b) { b.setAttribute('aria-pressed', String(THG.on)); }); }
     else if (c === 'quiz') { if (FXD.key) fxStop(); THQ = { id: l.id, i: 0, res: [], q: thAsk(l.quiz[0]) }; thQDraw(l, '#thask'); if (THQ.q.ev) thPlay('q', THQ.q.ev, {}); }
     else if (c === 'ans' && THQ && THQ.pick === undefined) {
-      Q = THQ; Q.pick = a; Q.res[Q.i] = a === Q.q.right; thQDraw(l, '[data-th="next"]');
+      Q = THQ; Q.pick = a; Q.res[Q.i] = a === Q.q.right; if (Q.q.card) { rvMark(Q.q.card, Q.res[Q.i]); saveRec(); } thQDraw(l, '[data-th="next"]');
       thPlay('ans', Q.q.ans, {});
     } else if (c === 'next' && THQ) {
       Q = THQ; if (FXD.key) fxStop(); Q.i++; Q.pick = undefined;
@@ -5374,6 +5399,286 @@
     e.preventDefault(); i = (kyIdx() + d + 12) % 12; min = e.key === 'ArrowUp' ? false : e.key === 'ArrowDown' ? true : KY.min;
     if (d || min !== KY.min) kyCmd('key', kyAt(i, min) + ':' + (min ? 1 : 0));
   });
+  // ------------------------------------------------------- 오늘 복습 (v0.37.0, #learn--theory--review)
+  // [RV] a question of 기타 이론 that was asked once is a card, called by its kind and what it asks for ('tone maj:3', 'find 5.F').
+  // REC.rev[card] = {t: when it was answered, s: 0 to 4}: it comes again RVGAP[s] days after that day of this phone. Wrong: back to 0,
+  // tomorrow. Right: one further, but only from its day on; before it a right answer changes nothing. A card answered later than now (a
+  // clock that ran ahead, or was set back since) comes now and stays where it is. What is asked for is made by thAsk (s.one)
+  var RVGAP = [1, 2, 5, 12, 30], RVMAX = 10, RVS = null, RVC = {};
+  // the day of a time of the records (UTC), or today, as this phone counts days
+  function dayNo(t) { var d = t ? new Date(t.replace(' ', 'T') + 'Z') : new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }
+  function dayKey(n) { return new Date(n * 864e5).toISOString().slice(0, 10); }
+  function dayIn(k) { return Date.parse(k + 'T00:00:00Z') / 864e5; }
+  function daySay(n) { var d = new Date(n * 864e5); return (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일'; }
+  // what a question of a lesson can ask for
+  function rvKeys(s) {
+    if (s.q === 'name' || s.q === 'find') return [].concat.apply([], s.st.map(function (st) { return THNAT.filter(function (n) { return s.q === 'name' || n !== FBSTR[THSTR[6 - st] % 12]; }).map(function (n) { return st + '.' + n; }); }));
+    return s.q === 'deg' ? s.of.map(function (k) { return s.sc + ':' + k; }) : s.q === 'near' ? THNEAR.map(function (p) { return p.join(' '); }) : s.of;
+  }
+  // a card: {s: its question, of those that hold it the one with the most answers to choose from; at: the lesson that had it first}
+  function rvSpec(card) {
+    if (RVC.hasOwnProperty(card)) return RVC[card];
+    var i = card.indexOf(' '), q = card.slice(0, i), k = card.slice(i + 1), best = null, at = '';
+    THL.forEach(function (l) { l.quiz.forEach(function (s) { if (s.q !== q || rvKeys(s).indexOf(k) < 0) return; at = at || l.id; if (!best || (s.of || []).length > (best.of || []).length) best = s; }); });
+    return (RVC[card] = best && { s: Object.assign({}, best, { one: k }), at: at });
+  }
+  function rvLeft(c, today) { var d = c.t ? dayNo(c.t) : NaN; return d <= today ? RVGAP[c.s] - (today - d) : 0; } // days until it comes; 0 or less: now
+  function rvMark(card, good) {
+    var c = REC.rev[card], today = dayNo(), bad = c && !(c.t && dayNo(c.t) <= today);
+    if (c && good && !bad && rvLeft(c, today) > 0) return;
+    REC.rev[card] = { t: stamp(), s: good ? Math.min(RVGAP.length - 1, bad ? Math.max(1, c.s) : c ? c.s + 1 : 1) : 0 };
+  }
+  // the cards of a sitting, at most max: those of today, what was wrong first. No two of one kind stand side by side: of a kind at most
+  // half, and where that kind is still too many, questions of other kinds come between (the next cards, or new ones of the lessons met).
+  // fill: always as many as max
+  function rvSet(max, fill) {
+    var today = dayNo(), A = [], n = {}, L = [], cap = Math.ceil(max / 2), out = [], big, x;
+    Object.keys(REC.rev).forEach(function (k) { var y = rvSpec(k); if (y) A.push({ k: k, q: y.s.q, s: y.s, at: y.at, left: rvLeft(REC.rev[k], today), st: REC.rev[k].s }); });
+    function put(y) { if (L.length < max && (n[y.q] || 0) < cap) { n[y.q] = (n[y.q] || 0) + 1; L.push(y); } }
+    function most() { return Object.keys(n).sort(function (a, b) { return n[b] - n[a]; })[0]; }
+    A.filter(function (y) { return y.left <= 0; }).sort(function (a, b) { return a.st - b.st || a.left - b.left || (a.k < b.k ? -1 : 1); }).forEach(put);
+    if (!L.length && !fill) return [];
+    A = A.filter(function (y) { return y.left > 0; }).sort(function (a, b) { return a.left - b.left || (a.k < b.k ? -1 : 1); });
+    var met = THL.filter(function (l) { return thDone(l) || REC.tut[l.id + '.q']; }); if (!met.length) met = THL.slice(0, 1);
+    met.forEach(function (l) { l.quiz.forEach(function (s) { thMix(rvKeys(s)).slice(0, 2).forEach(function (k) { var c = s.q + ' ' + k; if (!REC.rev[c] && !A.some(function (y) { return y.k === c; })) A.push({ k: c, q: s.q, s: Object.assign({}, rvSpec(c).s), at: l.id }); }); }); });
+    A.forEach(function (y) { big = most(); if (y.q !== big && n[big] * 2 - 1 > L.length) put(y); else if (fill) put(y); });
+    while (L.length) {
+      big = Math.max.apply(null, Object.keys(n).filter(function (q) { return !out.length || q !== out[out.length - 1].q; }).map(function (q) { return n[q]; }));
+      x = thMix(L.filter(function (y) { return n[y.q] === big && (!out.length || y.q !== out[out.length - 1].q); }))[0];
+      if (!big || !x) break; // one kind and nothing else anywhere
+      n[x.q]--; L.splice(L.indexOf(x), 1); out.push(x);
+    }
+    return out;
+  }
+  // how many were answered today in 오늘 복습 and 10분 연습, and how many are still to come: the number of 복습 n
+  function rvDone(today) { var x = REC.ten[dayKey(today) + '.v']; return x ? Number(x.x) || 0 : 0; }
+  function rvN() { var m = RVMAX - rvDone(dayNo()); return m > 0 ? rvSet(m).length : 0; }
+  function rvNew(L) { return { day: dayNo(), L: L, n: L.length, i: 0, res: [], bad: [], q: L.length ? thAsk(L[0].s) : null }; }
+  function rvLesson(at, cls) { var l = THK[at]; return '<a class="btn ' + cls + '" href="' + H('learn', 'theory', at) + '" aria-label="' + esc('레슨 ' + l.t) + '"><span>' + esc(l.t) + ' ›</span></a>'; }
+  function rvHtml(Q) { return thQz(Q, Q.n, Q.pick === undefined ? '' : rvLesson(Q.L[Q.i].at, 'ghost')); }
+  function rvDraw(Q, foc) { var e = $('#thquiz'); if (!e) return; e.innerHTML = rvHtml(Q); e = foc && $(foc, e); if (e) { try { e.focus({ preventScroll: true }); } catch (x) { e.focus(); } } }
+  // an answer or the next question of a sitting; true when that was the last
+  function rvCmd(Q, c, a) {
+    if (c === 'play') { if (FXD.key === 'th:q') fxStop(); else if (Q.q && Q.q.ev) thPlay('q', Q.q.ev, {}); }
+    else if (c === 'ans' && Q.pick === undefined && Q.q) {
+      var k = dayKey(dayNo()) + '.v';
+      Q.pick = a; Q.res[Q.i] = a === Q.q.right; if (!Q.res[Q.i]) Q.bad.push({ c: Q.q.card, at: Q.L[Q.i].at, ask: Q.q.ask, say: Q.q.say });
+      rvMark(Q.q.card, Q.res[Q.i]); REC.ten[k] = { t: stamp(), x: String(rvDone(dayNo()) + 1) }; saveRec(); rvDraw(Q, '[data-th="next"]'); thPlay('ans', Q.q.ans, {});
+    } else if (c === 'next' && Q.pick !== undefined) {
+      if (FXD.key) fxStop(); Q.i++; Q.pick = undefined; if (Q.i >= Q.n) return true;
+      Q.q = thAsk(Q.L[Q.i].s, Q.q); rvDraw(Q, '#thask'); if (Q.q.ev) thPlay('q', Q.q.ev, {});
+    }
+    return false;
+  }
+  function rvView() {
+    var today = dayNo(), here = ROUTEH === location.hash, L;
+    if (!RVS || RVS.day !== today || (RVS.i >= RVS.n && !here)) { L = rvDone(today) < RVMAX ? rvSet(RVMAX - rvDone(today)) : []; if (L.length || !RVS || RVS.day !== today) RVS = rvNew(L); }
+    return '<p><a href="#learn--theory">‹ 기타 이론</a></p><h2 class="th-h">오늘 복습</h2><div class="th" data-id="review"><div id="rvp">' + rvBody() + '</div><p class="small" id="thmsg" role="status"></p></div>';
+  }
+  function rvBody() {
+    var Q = RVS, today = dayNo(), left, more;
+    if (Q.i < Q.n) return '<div id="thquiz">' + rvHtml(Q) + '</div>';
+    left = Object.keys(REC.rev).filter(rvSpec).map(function (k) { return rvLeft(REC.rev[k], today); }); more = left.filter(function (x) { return x <= 0; }).length; left = left.filter(function (x) { return x > 0; });
+    return '<p class="th-ask" id="thask" tabindex="-1"><b>' + (Q.n || rvDone(today) ? '오늘 복습 끝' : '오늘 복습할 것 없음') + '</b></p>' +
+      (Q.bad.length ? '<h3 class="sech">내일 다시</h3><ul class="list rvl">' + Q.bad.map(function (x) { return '<li><a href="' + H('learn', 'theory', x.at) + '"><span class="grow"><b>' + thFl(x.ask) + '</b><span class="small mut">' + thFl(x.say) + '</span></span><span class="chev" aria-hidden="true"></span></a></li>'; }).join('') + '</ul>' : '') +
+      (left.length || more ? '' : '<p class="th-t">레슨의 맞혀 보기에서 한 번 물은 것이 날을 두고 돌아옴. 틀리면 내일, 맞히면 2일, 5일, 12일, 30일 뒤</p>') +
+      (!more && left.length ? '<p class="th-t">다음 복습 ' + daySay(today + Math.min.apply(null, left)) + '</p>' : '') +
+      '<div class="row">' + (more ? '<button type="button" class="btn" data-th="more">더 하기</button>' : '') + '<a class="btn ghost" href="#tab--ten"><span>10분 연습 ›</span></a></div>';
+  }
+  function rvPage(c, a) {
+    if (c === 'more') RVS = rvNew(rvSet(RVMAX)); else if (!rvCmd(RVS, c, a)) return;
+    $('#rvp').innerHTML = rvBody(); c = $('#thask'); if (c) c.focus();
+  }
+
+  // ------------------------------------------------------- 10분 연습 (v0.37.0, #tab--ten)
+  // [TN] one set a day of what the app has: n 지판 (a note or a chord tone on all six strings), r 리듬 (a pattern near the one practised
+  // last), q 복습 (five cards), i 즉흥 (a round of chords, the 3rd and 7th of the one that sounds lit). The date picks it (TN.p: {d: day,
+  // k: key, x: round of data/theory.json ten, s: place on the neck, r: pattern, b, nb, ib: tempos}), from what was not met yet; it stays as
+  // it is until the next day (localStorage). Time goes by only while something sounds. What was done: REC.ten['2027-01-02.n'] = {t, x}
+  var TNA = [['n', '지판'], ['r', '리듬'], ['q', '복습'], ['i', '즉흥']], TNL = { n: 120, r: 180, i: 180 }, TNP = (D.theory || {}).ten || [], TN = null;
+  var TNK = ['C', 'G', 'D', 'A', 'E', 'F', 'B♭', 'E♭', 'A♭', 'B', 'D♭', 'F♯']; // the keys in the order they are met
+  var TN7 = { I: 'Imaj7', ii: 'ii7', iii: 'iii7', IV: 'IVmaj7', V: 'V7', vi: 'vi7', 'vii°': 'viiø', i: 'i7', 'ii°': 'iiø', '♭III': '♭IIImaj7', iv: 'iv7', v: 'v7', '♭VI': '♭VImaj7', '♭VII': '♭VII7' };
+  var TNST = { n: ['한 마디 찾기, 다음 마디에 나온 음과 맞추기'], r: ['기타 소리와 함께', '기타 소리 없이, 드럼 위에서', '네 마디에 한 마디는 소리 없음: 돌아온 1박이 맞는지'],
+    i: ['켜진 음 하나만, 코드가 바뀌는 첫 박에', '켜진 음의 한 음 옆에서 시작해 첫 박에 닿기', '자유롭게, 바뀌는 첫 박만 켜진 음'] };
+  function tnLog(today) { return Object.keys(REC.ten).filter(function (k) { return /\.[nri]$/.test(k) && dayIn(k.slice(0, 10)) < today; }).sort().map(function (k) { return [k.slice(-1)].concat(REC.ten[k].x.split('|')); }); }
+  function tnMake(today, was) {
+    var met = [], rh = [], K, P, base, g, R, G = RHD.groups.map(function (y) { return y[0]; }), pick = function (L, not) { var a = L.length > 1 ? L.filter(function (v) { return v !== not; }) : L; return a[today % a.length]; };
+    tnLog(today).forEach(function (x) { if (x[0] === 'r') rh.push(x[1]); else { met = met.filter(function (k) { return k !== x[1]; }); if (TNK.indexOf(x[1]) >= 0) met.push(x[1]); } });
+    was = was || {}; K = TNK.filter(function (k) { return met.indexOf(k) < 0; });
+    P = TNP.filter(function (x) { return !x.at || (THK[x.at] && thDone(THK[x.at]) && dayNo(REC.tut[x.at].t) < today); });
+    base = RHK[RH.pat] || RHK[rh[rh.length - 1]] || RHK.pop; g = G.indexOf(base.g);
+    do { R = RHG[G[g]].p.filter(function (p) { return p !== base && rh.indexOf(p.id) < 0; }); g = (g + 1) % G.length; } while (!R.length && g !== G.indexOf(base.g));
+    if (!R.length) R = RHG[base.g].p.filter(function (p) { return p !== base; });
+    R = pick(R.map(function (p) { return p.id; }), was.r); P = pick(P, TNP[was.x]);
+    return { d: today, k: pick(K.length ? K.slice(0, 5) : met.slice(0, 6), was.k), x: TNP.indexOf(P), s: 1 + today % 5, r: R, b: RH.b[R] || Math.max(RHK[R].b[0], Math.min(RHK[R].b[1], RHK[R].g === base.g ? RH.b[base.id] || RHK[R].b[2] : RHK[R].b[2])), nb: 72, ib: P.b };
+  }
+  function tnSave() { try { localStorage.setItem('flexrig.ten', JSON.stringify(TN.p)); } catch (e) { /* this viewer only */ } }
+  function tnOpen() {
+    var today = dayNo(), s = null;
+    if (TN && TN.p.d === today) return TN;
+    if (TN && FXD.key === 'th:tn') fxStop();
+    try { s = JSON.parse(localStorage.getItem('flexrig.ten') || 'null'); } catch (e) { /* made anew */ }
+    if (s && !(TNK.indexOf(s.k) >= 0 && TNP[s.x] && RHK[s.r] && rhIn(s.s, 1, 5) && rhIn(s.b, 40, 240) && rhIn(s.nb, 40, 160) && rhIn(s.ib, 40, 160))) s = null;
+    TN = { p: s && s.d === today ? s : tnMake(today, s), left: {}, rv: null, at: '', t: null }; tnSave();
+    TNA.forEach(function (x) { TN.left[x[0]] = TNL[x[0]] || 0; });
+    TN.at = tnNext(''); return TN;
+  }
+  function tnDid(p) { return REC.ten[dayKey(TN.p.d) + '.' + p]; }
+  function tnNext(p) { var L = TNA.map(function (x) { return x[0]; }); return L.slice(L.indexOf(p) + 1).filter(function (x) { return !tnDid(x); })[0] || 'end'; }
+  // ---- what the parts are made of. tnRound: the key, its scale, the chords with their sevenths, a window of the neck
+  function tnRound() {
+    var x = TNP[TN.p.x], root = x.m ? KYMIN[KYMAJ.indexOf(TN.p.k)] : TN.p.k, f = thBox(root, x.m || x.dom ? 'mpent' : 'Mpent', TN.p.s).map(function (z) { return z.f; });
+    return { x: x, root: root, sc: x.sc || (x.m ? 'min' : 'maj'), cs: x.q.split(' ').map(function (r) { var c = thRoman(root, x.dom ? r + '7' : TN7[r]); c.num = r; return c; }), lo: Math.min.apply(null, f), hi: Math.max.apply(null, f) };
+  }
+  // the tasks of 지판: the root of the key, then the thirds and sevenths of the chords of 즉흥, each note once: [{n: name, of: what it is, pc}]
+  function tnTasks() {
+    var R = tnRound(), L = [], T = [{ n: R.root, of: '', pc: fbPc(R.root) }];
+    R.cs.forEach(function (c) { thTones(c.type).forEach(function (t) { var n = fbSpell(c.root, t); if ((t.d === 3 || t.d === 7) && fbPc(n) !== T[0].pc && !L.some(function (y) { return y.pc === fbPc(n); })) L.push({ n: n, of: c.n + '의 ' + t.l + '도', pc: fbPc(n) }); }); });
+    return T.concat(L.slice(TN.p.d % L.length), L.slice(0, TN.p.d % L.length));
+  }
+  var TNO = [[6, 4, 2, 5, 3, 1], [1, 3, 5, 2, 4, 6], [5, 2, 6, 3, 1, 4], [3, 6, 1, 4, 2, 5]]; // the strings out of their order
+  function tnStr(j) { return TNO[(TN.p.d + Math.floor(j / 6)) % TNO.length][j % 6]; }
+  function tnFrets(st, pc) { var o = THSTR[6 - st], L = []; for (var f = 0; f <= 12; f++) if ((o + f) % 12 === pc) L.push(f); return L; }
+  function tnNeck() {
+    // j: the string asked for, counted over the tasks; up: shown. Those found in this task stay
+    var j = TN.j || 0, T = tnTasks(), t = T[Math.floor(j / 6) % T.length], N = [], st = tnStr(j), k, s;
+    for (k = j - j % 6; k <= j; k++) { s = tnStr(k); if (k < j || TN.up) tnFrets(s, t.pc).forEach(function (f) { N.push({ st: s, f: f, m: THSTR[6 - s] + f, l: t.n, n: t.n, k: '', c: '', at: k === j ? 'n-' + j + '-1' : '' }); }); }
+    return '<p class="ten-big"><b>' + thFl(t.of || t.n) + (t.of && (TN.up || j % 6) ? ' = ' + thFl(t.n) : '') + '</b><span>' + st + '번 줄</span></p>' + thNeck(N, { lo: 0, hi: 12, hot: st, name: st + '번 줄에서 ' + t.n + (N.length ? ': ' + thSay(N) : ''), data: ' data-p="tn"' });
+  }
+  function tnSolo() {
+    // every place of the scale in the window, and the thirds and sevenths of the chords: lit while their chord sounds
+    var R = tnRound(), N = [], S = thSet(R.sc), on = FXD.key === 'th:tn', i, f, m;
+    for (i = 0; i < 6; i++) for (f = R.lo; f <= R.hi; f++) {
+      m = THSTR[i] + f; var t = S.filter(function (y) { return (m - fbPc(R.root) - y.s) % 12 === 0; })[0], at = [], n = t ? fbSpell(R.root, t) : '';
+      R.cs.forEach(function (c, j) { thTones(c.type).forEach(function (y) { if ((y.d === 3 || y.d === 7) && (m - fbPc(c.root) - y.s) % 12 === 0) { at.push('g-' + j); n = n || fbSpell(c.root, y); } }); });
+      if (n) N.push({ st: 6 - i, f: f, m: m, l: n, n: n, k: '', c: (t ? t.k === '1' ? 'r' : 'f' : 'x') + (!on && at.indexOf('g-0') >= 0 ? ' on' : ''), at: at.join(' ') });
+    }
+    return thCells(R.cs.map(function (c, j) { return { n: c.n, u: c.num, at: 'c-' + j, c: '' }; }), { name: '진행', cls: R.cs.length > 5 ? ' ten-c' : '' }) + thNeck(N, { lo: Math.max(0, R.lo - 1), hi: Math.max(R.hi + 1, R.lo + 5), name: R.root + ' ' + { maj: '메이저', min: '마이너', mpent: '마이너 펜타' }[R.sc] + ' ' + (R.lo || 1) + '~' + R.hi + '프렛', data: ' data-p="solo" data-root="' + esc(R.root) + '"' }) +
+      '<p class="ten-k"><span><i class="on"></i>지금 코드의 3도와 7도</span><span><i class="r"></i>근음</span><span><i></i>' + { maj: '메이저 스케일', min: '마이너 스케일', mpent: '마이너 펜타' }[R.sc] + '</span></p>';
+  }
+  function tnPat() { var p = RHK[TN.p.r], P = rhMake(p, RH.w[p.id] || p.w || 50); P.kit = RHD.kits[p.dr || RHG[p.g].kit]; return P; }
+  function tnWhat(p) {
+    if (p === 'n') return '여섯 줄에서 같은 음 찾기';
+    if (p === 'r') return RHK[TN.p.r].t + ' · ' + RHG[RHK[TN.p.r].g].t;
+    if (p === 'q') return '복습 다섯 문제';
+    var R = tnRound(); return kyLab(R.root, R.x.m) + ' · ' + R.x.q;
+  }
+  function tnPic() { return TN.at === 'n' ? tnNeck() : TN.at === 'r' ? '<div class="rh-wrap">' + rhGrid(tnPat()).replace(/data-rhi="/g, 'data-at="pl-').replace('id="rhgrid" ', '') + '</div>' : tnSolo(); }
+  function tnBpm() { return TN.p[{ n: 'nb', r: 'b', i: 'ib' }[TN.at]]; }
+  function tnStage() { var L = TNST[TN.at], a = TNL[TN.at]; return Math.max(0, Math.min(L.length - 1, Math.floor((a - TN.left[TN.at]) / a * L.length))); }
+  function tnClock(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  // ---- the sounds, a bar at a time: asked for when they are due, until the time of the part is over at the end of a bar
+  function tnMoreN(ev) {
+    var k = ev.length, w = k % 8, j = Math.floor(k / 8), T, t, f; if (!w && k && TN.left.n <= 0) return false;
+    T = tnTasks(); t = T[Math.floor(j / 6) % T.length]; f = tnFrets(tnStr(j), t.pc)[0];
+    ev.push({ b: k, d: 1, c: w % 4 ? 1 : 2, at: w === 0 ? 'n-' + j + '-0' : w === 4 ? 'n-' + j + '-1' : undefined, m: w === 4 ? [THSTR[6 - tnStr(j)] + f] : [] }); return true;
+  }
+  function tnMoreR() {
+    var P = tnPat(), c = rhChOf(P), b0 = 0, bar = -1; // a bar is counted first
+    return function (ev) {
+      if (TN.left.r <= 0) return false;
+      var g = tnStage(), off = g === 2 && bar % 4 === 3, j = Math.max(0, bar) % P.bars.length, B = P.bars[j], n = bar;
+      if (n < 0) B.beats.forEach(function (k, i) { ev.push({ b: B.at[k], d: 0.5, c: i ? 1 : 2, at: '' }); });
+      else B.k.forEach(function (t, k) {
+        var d = (k + 1 < B.n ? B.at[k + 1] : B.len) - B.at[k];
+        ev.push({ b: b0 + B.at[k], d: d, at: off ? '' : 'pl-' + j + '.' + k, c: !off && rhClickAt(B, k, 'all') ? t.b ? 1 : 2 : 0, f: function (ac, out, t0) { if (off || g) { if (!k) rhHush(t0); } else rhStroke(ac, out, t0, t, c, d * 60 / TN.p.b, P.cut); if (!off) rhDrums(ac, out, t0, P.kit, j, k); } });
+      });
+      b0 += B.len; bar++; return true;
+    };
+  }
+  function tnMoreI() {
+    var R = tnRound(), P = rhMake({ m: '4/4', c: '2222', s: R.x.s || 'Du du dU du' }, R.x.w || 50), B = P.bars[0], kit = RHD.kits[R.x.kit], H1 = R.cs.map(function (c) { return thMs(thHold(c, '', R.lo + 2)); }), bar = -1, low = null; // low: the drums under the chords
+    return function (ev) {
+      if (TN.left.i <= 0) return false;
+      var j = Math.max(0, bar) % R.cs.length, b0 = (bar + 1) * 4, n = bar;
+      B.k.forEach(function (t, k) {
+        if (n < 0) { if (!t.i) ev.push({ b: b0 + B.at[k], d: 1, c: t.b ? 1 : 2, at: 'c-0 g-0' }); return; }
+        ev.push({ b: b0 + B.at[k], d: 0.5, at: k ? undefined : 'c-' + j + ' g-' + j, f: function (ac, out, t0) { if (rhSounds(t)) rhStroke(ac, out, t0, { kind: 'hit', dir: t.dir, acc: true }, ['', '', H1[j]], 0.3); if (!low) { low = ac.createGain(); low.gain.value = 0.55; low.connect(out); } rhDrums(ac, low, t0, kit, n, k); } });
+      });
+      bar++; return true;
+    };
+  }
+  function tnPlay() {
+    var p = TN.at, ev = [], more, ac; if (TN.left[p] <= 0) TN.left[p] = TNL[p];
+    if (p === 'n') { TN.j = 0; TN.up = false; }
+    more = p === 'n' ? tnMoreN : p === 'r' ? tnMoreR() : tnMoreI(); more(ev);
+    thPlay('tn', ev, { bpm: tnBpm, more: more, lit: function (a) {
+      var m = /^n-(\d+)-(\d)$/.exec(a); if (!m) return;
+      TN.j = Number(m[1]); TN.up = m[2] === '1'; m = $('#tnpic'); if (m) m.innerHTML = tnNeck();
+    }, end: function () { clearInterval(TN.t); TN.t = null; tnTick(); if (TN.left[p] <= 0) tnFin(p); else { if (p === 'i' && $('#tnpic')) $('#tnpic').innerHTML = tnSolo(); tnUp(); } } });
+    ac = TP.ac; if (FXD.key !== 'th:tn') return;
+    TN.ac = ac; TN.was = ac.currentTime; TN.run = p; TN.t = setInterval(tnTick, 200); tnUp();
+    // on a small screen or a phone lying down: what is looked at while playing, and the button under it
+    var y = function (e) { return $(e).getBoundingClientRect(); }, end = $('.tabs').getBoundingClientRect().top, low = Math.max(y('#tnpic').bottom, y('#tngo').bottom + 16);
+    if (y('#tnpic').top < 8 || low > end) window.scrollTo(0, window.scrollY + y(low - y('#tnh').top < end - 8 ? '#tnh' : '#tnpic').top - 8);
+  }
+  // the time that is left, by the clock of the sound: what does not sound does not count
+  function tnTick() {
+    var p = TN.run, now; if (!p) return;
+    now = TN.ac.currentTime; TN.left[p] = Math.max(0, TN.left[p] - Math.max(0, now - TN.was)); TN.was = now; if (!TN.t) TN.run = '';
+    tnUp();
+  }
+  function tnUp() {
+    var e = $('#tntime'), p = TN.at, on = FXD.key === 'th:tn', w; if (!e || !TNL[p]) return;
+    w = tnClock(TN.left[p]); if (e.textContent !== w) e.textContent = w;
+    $('#tnline').style.width = (100 - TN.left[p] / TNL[p] * 100).toFixed(1) + '%';
+    e = $('#tnsay'); w = TNST[p][tnStage()]; if (e.textContent !== w) e.textContent = w;
+    e = $('#tngo'); w = on ? '멈춤' : TN.left[p] < TNL[p] ? '이어서' : '시작'; if (e.textContent !== w) e.textContent = w;
+  }
+  // a part whose time is over, or that was left after half of it, is done; then the next one that is not
+  function tnFin(p, skip) {
+    var R = tnRound(), half = p === 'q' ? TN.rv && TN.rv.i * 2 >= TN.rv.n : TN.left[p] <= TNL[p] / 2;
+    if (!skip || half) {
+      REC.ten[dayKey(TN.p.d) + '.' + p] = { t: stamp(), x: p === 'n' ? TN.p.k + '|' + tnTasks().slice(0, Math.floor(TN.j / 6) + 1).map(function (t) { return t.n; }).join(' ') : p === 'r' ? TN.p.r + '|' + TN.p.b : p === 'q' ? TN.rv.i + '|' + TN.rv.bad.length : TN.p.k + '|' + kyLab(R.root, R.x.m) + ' · ' + R.x.q }; tenTrim(REC); saveRec();
+    }
+    TN.at = tnNext(p); tnDraw(true);
+  }
+  function tnDraw(foc) { var e = $('#tnp'); if (!e) return; e.innerHTML = tnBody(); if (foc) { e = $('#tnh'); if (e) { try { e.focus({ preventScroll: true }); } catch (x) { e.focus(); } if (e.getBoundingClientRect().top < 0) window.scrollTo(0, 0); } } }
+  function tnBody() {
+    var p = TN.at, h = '<div class="ten-st" role="group" aria-label="오늘의 네 가지">' + TNA.map(function (x) {
+      var d = tnDid(x[0]), u = x[0] === 'q' ? '다섯 문제' : TNL[x[0]] >= 60 ? Math.round(TNL[x[0]] / 60) + '분' : '';
+      return '<button type="button" data-th="part" data-a="' + x[0] + '"' + (p === x[0] ? ' aria-current="step"' : '') + ' aria-label="' + esc(x[1] + ' ' + u + (d ? ', 함' : '')) + '"><b>' + x[1] + '</b><span>' + (d ? SIGN.svg('M6 12.5l4 4L18 8') : u) + '</span></button>';
+    }).join('') + '</div>';
+    if (p === 'end') return h + tnEnd();
+    h += '<h3 class="sech" id="tnh" tabindex="-1">' + thFl(tnWhat(p)) + '</h3>';
+    if (p === 'q') {
+      if (!TN.rv || TN.rv.day !== TN.p.d || TN.rv.i >= TN.rv.n) TN.rv = rvNew(rvSet(5, true));
+      return h + '<div id="thquiz">' + rvHtml(TN.rv) + '</div><p class="small" id="thmsg" role="status"></p><div class="row"><button type="button" class="btn ghost" data-th="skip">건너뛰기</button></div>';
+    }
+    return h + '<div class="ten-two"><div id="tnpic">' + tnPic() + '</div><div><p class="th-t ten-say" id="tnsay" role="status">' + TNST[p][tnStage()] + '</p>' +
+      '<div class="ten-line" aria-hidden="true"><i id="tnline" style="width:' + (100 - TN.left[p] / TNL[p] * 100).toFixed(1) + '%"></i></div>' +
+      '<div class="row ten-go">' + thBtn('tn', '<span id="tngo">' + (FXD.key === 'th:tn' ? '멈춤' : TN.left[p] < TNL[p] ? '이어서' : '시작') + '</span>', true) + '<span class="ten-t" id="tntime" role="timer" aria-label="남은 시간">' + tnClock(TN.left[p]) + '</span><button type="button" class="btn ghost" data-th="skip">건너뛰기</button></div>' +
+      '<div class="row ten-go"><span class="grow"><b id="tnbpm">' + tnBpm() + '</b> BPM</span><button type="button" class="btn sm" data-th="bpm" data-a="-5" aria-label="5 BPM 느리게">−5</button><button type="button" class="btn sm" data-th="bpm" data-a="5" aria-label="5 BPM 빠르게">+5</button></div><p class="small" id="thmsg" role="status"></p></div></div>';
+  }
+  // what was done today, each with the place to go on with it, and the last two weeks as dots
+  function tnEnd() {
+    var L = TNA.filter(function (x) { return tnDid(x[0]); }), day = TN.p.d, D14 = [], d, G = { n: '#learn--fb', r: H('learn', 'rhythm', TN.p.r), q: '#learn--theory--review' };
+    function what(p) { var x = tnDid(p).x.split('|'); return p === 'r' ? (RHK[x[0]] || { t: x[0] }).t + ' · ' + x[1] + ' BPM' : p === 'q' ? x[0] + '문제' + (Number(x[1]) ? ' · 내일 다시 ' + x[1] : '') : x[1]; }
+    for (d = day - 13; d <= day; d++) D14.push([d, TNA.some(function (x) { return REC.ten[dayKey(d) + '.' + x[0]]; })]);
+    return '<h3 class="sech" id="tnh" tabindex="-1">' + (L.length ? '오늘 한 것' : '오늘은 여기까지') + '</h3>' + (L.length ? '<ul class="list tenl">' + L.map(function (x) {
+      var i = '<span class="grow"><b>' + x[1] + '</b><span class="small mut">' + thFl(what(x[0])) + '</span></span><span class="chev" aria-hidden="true"></span>';
+      return '<li>' + (x[0] === 'i' ? '<button type="button" data-th="tokey">' + i + '</button>' : '<a href="' + G[x[0]] + '">' + i + '</a>') + '</li>';
+    }).join('') + '</ul>' : '<p class="th-t">네 가지는 위에서 언제든 다시</p>') +
+      '<p class="ten-d" role="img" aria-label="' + esc('지난 두 주에 한 날: ' + (D14.filter(function (x) { return x[1]; }).map(function (x) { return daySay(x[0]); }).join(', ') || '없음')) + '"><span class="small mut">지난 두 주</span>' + D14.map(function (x) { return '<i class="' + (x[1] ? 'y' : '') + (x[0] === day ? ' now' : '') + '"></i>'; }).join('') + '</p>';
+  }
+  function tnView() {
+    if (!TNP.length) return '<p><a href="#tab">‹ 연습</a></p>';
+    tnOpen(); if (ROUTEH !== location.hash && !TN.run) TN.at = TN.at === 'end' || tnDid(TN.at) ? tnNext('') : TN.at;
+    return '<p><a href="#tab">‹ 연습</a></p><h2 class="th-h">10분 연습<span class="n">' + daySay(TN.p.d) + '</span></h2><div class="th rh ten" data-id="ten"><div id="tnp">' + tnBody() + '</div></div>';
+  }
+  function tnCmd(c, a) {
+    var p = TN.at, v;
+    if (c === 'play' && a === 'tn') { if (FXD.key === 'th:tn') fxStop(); else tnPlay(); return; }
+    if (c === 'part' || c === 'skip') {
+      if (FXD.key) fxStop(); if (TN.at !== p) return; // the time ran out in that moment
+      if (c === 'skip') tnFin(p, true); else { TN.at = a; if (TN.left[a] <= 0) TN.left[a] = TNL[a] || 0; tnDraw(true); } return;
+    }
+    if (c === 'bpm') { v = { n: 'nb', r: 'b', i: 'ib' }[p]; TN.p[v] = Math.max(40, Math.min(p === 'r' ? 240 : 160, TN.p[v] + Number(a))); $('#tnbpm').textContent = TN.p[v]; if (p === 'r') { RH.b[TN.p.r] = TN.p.b; rhSave(); } tnSave(); return; }
+    if (c === 'tokey') { v = tnRound(); kyLoad(v.x.q.split(' ').map(function (r) { return [r, 4]; }), v.root, !!v.x.m, TN.p.ib); nav('#learn--key'); return; }
+    if (p === 'q' && rvCmd(TN.rv, c, a)) tnFin('q');
+  }
+  // the door of it, on the 연습 tab and on 기타 이론
+  function tnDoor() { return TNP.length ? '<a class="obj ten-in" href="#tab--ten"><b>10분 연습</b><span>지판 · 리듬 · 복습 · 즉흥</span><span class="chev" aria-hidden="true"></span></a>' : ''; }
   // ------------------------------------------------------- tones
   function tonesView(sel) {
     var T = D.tones, gs = Object.keys(T.groups);
@@ -9006,19 +9311,19 @@
       '<div class="field"><label for="importbox">또는 JSON 붙여넣기</label><textarea id="importbox" placeholder="{&quot;app&quot;:&quot;flexrig&quot;, ...}"></textarea></div><button type="button" class="btn" data-importtxt="1">붙여넣은 기록 가져오기</button>' +
       '<p class="small mut">같은 항목은 최근 기록 우선 · 형식 오류 항목은 건너뜀</p><p id="importmsg" class="small" role="status"></p>' +
       (lsGet('flexrig.v1') ? '<p class="small">v0.2 기록(flexrig.v1) 남아 있음 · 빈 항목만 채움</p><button type="button" class="btn" data-v1import="1">v0.2 체크 다시 가져오기</button>' : '') + '</div>' +
-      '<div class="card"><h3>초기화</h3><p class="small mut">지움: 위 기록 요약의 항목, 내 진행, 내 패턴, 리듬 읽기 · 귀로 맞히기 결과 · 남음: 화면 설정, 가상 기기 Rig, 탭 연습 파일, Tone Lab</p><button type="button" class="btn warn" data-reset="1">' + (UI.resetArm ? '한 번 더 누르면 기록 삭제' : '모든 기록 지우기') + '</button></div>';
+      '<div class="card"><h3>초기화</h3><p class="small mut">지움: 위 기록 요약의 항목, 내 진행, 내 패턴, 리듬 읽기 · 귀로 맞히기 결과, 복습 · 10분 연습 · 남음: 화면 설정, 가상 기기 Rig, 탭 연습 파일, Tone Lab</p><button type="button" class="btn warn" data-reset="1">' + (UI.resetArm ? '한 번 더 누르면 기록 삭제' : '모든 기록 지우기') + '</button></div>';
   }
   // what each format carries (the same fields exportData writes); only JSON can be read back by 가져오기
-  // v0.34.1, v0.36.0: the eight kinds of records as ● in the file, ○ not in it; the sentence behind it is the list's name
-  var EXPIN = { json: [1, 1, 1, 1, 1, 1, 1, 1], csv: [1], md: [1, 1, 0, 1] };
+  // v0.34.1, v0.36.0, v0.37.0: the nine kinds of records as ● in the file, ○ not in it; the sentence behind it is the list's name
+  var EXPIN = { json: [1, 1, 1, 1, 1, 1, 1, 1, 1], csv: [1], md: [1, 1, 0, 1] };
   function expScope(k) {
     return '<div id="expscope"><p class="small">' + { json: '복원용 (가져오기로 되돌림)', csv: '표 계산용 · 체크 기록만 (상태·측정값·환경·증거·메모·시각) · 복원은 JSON으로', md: '읽기용 보고서 · 장비도 · 복원은 JSON으로' }[k] + '</p><ul class="exps" aria-label="' + esc(EXPSCOPE[k]) + '">' +
-      ['체크', '측정', '튜토리얼 · 이론', '음량', '구간 고침', '연습 설정', '리듬 읽기 · 귀로 맞히기', '내 진행 · 내 패턴'].map(function (t, i) { var on = EXPIN[k][i]; return '<li class="' + (on ? 'on' : 'off') + '"><i class="stm ' + (on ? 'on' : 'off') + '" aria-hidden="true"><i></i></i>' + t + '<span class="vh">' + (on ? ' 포함' : ' 빠짐') + '</span></li>'; }).join('') + '</ul></div>';
+      ['체크', '측정', '튜토리얼 · 이론', '음량', '구간 고침', '연습 설정', '리듬 읽기 · 귀로 맞히기', '내 진행 · 내 패턴', '복습 · 10분 연습'].map(function (t, i) { var on = EXPIN[k][i]; return '<li class="' + (on ? 'on' : 'off') + '"><i class="stm ' + (on ? 'on' : 'off') + '" aria-hidden="true"><i></i></i>' + t + '<span class="vh">' + (on ? ' 포함' : ' 빠짐') + '</span></li>'; }).join('') + '</ul></div>';
   }
   var EXPSCOPE = {
-    json: '복원용: 체크·측정·튜토리얼·이론·음량·구간 고침·연습 설정·리듬 읽기·귀로 맞히기·내 진행·내 패턴 모두 (가져오기로 되돌림)',
-    csv: '표 계산용: 체크 기록만 (상태·측정값·환경·증거·메모·시각) · 측정 기록·튜토리얼·이론·음량·구간 고침·연습 설정·리듬 읽기·귀로 맞히기·내 진행·내 패턴은 빠짐 · 복원은 JSON으로',
-    md: '읽기용 보고서: 체크 표·측정 기록·음량 실측·장비 · 튜토리얼·이론·구간 고침·연습 설정·리듬 읽기·귀로 맞히기·내 진행·내 패턴은 빠짐 · 복원은 JSON으로'
+    json: '복원용: 체크·측정·튜토리얼·이론·음량·구간 고침·연습 설정·리듬 읽기·귀로 맞히기·내 진행·내 패턴·복습·10분 연습 모두 (가져오기로 되돌림)',
+    csv: '표 계산용: 체크 기록만 (상태·측정값·환경·증거·메모·시각) · 측정 기록·튜토리얼·이론·음량·구간 고침·연습 설정·리듬 읽기·귀로 맞히기·내 진행·내 패턴·복습·10분 연습은 빠짐 · 복원은 JSON으로',
+    md: '읽기용 보고서: 체크 표·측정 기록·음량 실측·장비 · 튜토리얼·이론·구간 고침·연습 설정·리듬 읽기·귀로 맞히기·내 진행·내 패턴·복습·10분 연습은 빠짐 · 복원은 JSON으로'
   };
   function exportData(kind) {
     var stamp = now();
@@ -9089,6 +9394,8 @@
     ['자리바꿈', '#learn--fb--turn', '세 음 코드를 1~3번, 2~4번 줄에서', '전위', ['자리바꿈', '전위', '코드 전위', '코드 자리바꿈', 'inversion', '트라이어드 모양'], '전위 inversion 트라이어드 모양'],
     ['지판', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키 모드 도리안 프리지안 리디안 믹솔리디안 로크리안 홀톤 디미니시 오픈 g 오픈 d dadgad', '', ['지판', '지판·이론', '지판이론', '지판 이론'], '지판·이론 지판이론'], ['리듬', '#learn--rhythm', '패턴 · 드럼 · 클릭 · 점점 빠르게 · 탭으로 재기', '', ['리듬', '리듬 패턴', '리듬 연습', '스트로크', '스트로크 패턴', '스트럼', '스트러밍', 'strum', 'strumming', 'rhythm', '메트로놈', 'metronome', '박자기', '클릭', '드럼 패턴', '드럼 반주', '박자 연습', '타이밍', '속도 올리기', '점점 빠르게', '스피드 트레이너'], '리듬 스트로크 스트러밍 strum rhythm 다운 업 뮤트 패턴 메트로놈 metronome 박자기 박자 클릭 드럼 타이밍 속도 올리기'],
     ['내 패턴 만들기', '#learn--rhythm--my', '리듬 · 칸을 눌러 만들기', '', ['내 패턴', '내 패턴 만들기', '패턴 만들기', '리듬 만들기'], '리듬 패턴 만들기'],
+    ['10분 연습', '#tab--ten', '지판 · 리듬 · 복습 · 즉흥', '', ['10분 연습', '10분', '오늘 연습', '매일 연습', '하루 연습', '데일리', '연습 루틴', '루틴', '워밍업', 'warm up', 'routine'], '하루 한 세트 루틴 워밍업'],
+    ['오늘 복습', '#learn--theory--review', '기타 이론 · 틀린 문제는 내일, 맞힌 문제는 날을 두고', '', ['복습', '오늘 복습', '틀린 문제', '오답', '오답 노트', 'review'], '틀린 문제 오답 노트'],
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
     ['기기 확인', '#diag--checks', '기기 확인 실기 체크 점검 항목'], ['먼저 확인할 것', '#diag--checks', '기기 확인', '', ['먼저 확인할 것', '먼저 확인']], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
@@ -11177,6 +11484,7 @@
   });
   V.tab = function (p) {
     var r = p[0] && RIG[p[0]];
+    if (p[0] === 'ten') return tnView();
     if (p[0] === 'tabs' || p[0] === 'stage') return songPage(p[0] === 'tabs' ? 'tab' : 'play');
     if (!r) {
       // v0.28.0 (design-v0280 4): the 연습 tab: the recent song's stage, 합주 세트리스트 (moved from home), 합주 준비, then 탭 연습
@@ -11185,7 +11493,7 @@
       var hr = homeRig(), name = homeName(hr), gen = general(), set = p[0] === 'set', nt = D.rigs.filter(function (x) { return x.kind === 'song'; }).length;
       function row(t, go, ic, who, say) { return '<li><a href="' + go + '"' + (say ? ' aria-label="' + esc(t + ' · ' + say) + '"' : '') + '><span class="gly">' + ic + '</span><span class="grow"><span class="rn">' + esc(t) + '</span>' + (who ? '<span class="who">' + esc(who) + '</span>' : '') + '</span><span class="chev" aria-hidden="true"></span></a></li>'; }
       if (set && !UI.still) setTimeout(function () { var el = $('#setl-t'); if (el && location.hash === '#tab--set') el.scrollIntoView({ block: 'start' }); }, 0);
-      return '<h2>연습</h2>' + SIGN.note('곡 연주 · 탭 · 합주') +
+      return '<h2>연습</h2>' + SIGN.note('곡 연주 · 탭 · 합주') + tnDoor() +
         '<section class="hero nowplay"><a class="obj" href="' + H('rig', hr.id) + '"><b>' + esc(name) + '</b><span>' + esc(hr.kind === 'song' ? hr.artist : hr.title) + '</span><span class="chev" aria-hidden="true"></span></a>' + rigChain(hr, sceneByName(hr, hr.savedScene)) +
         '<div class="row"><a class="btn pri big" href="' + H('play', hr.id) + '" aria-label="연주 시작 · 수동 연주 안내">' + ICON.play + '연주 시작</a></div></section>' +
         '<h3 class="sech">합주 준비</h3><ul class="setlist">' + row('음량 · 볼륨 페달', H('rig', hr.id, 'pedal'), GICON.pedal, '', name + ' · Scene별 음량 · 페달 범위') +
@@ -12670,6 +12978,8 @@
     // 이펙터 학습 (v0.36.0): a sound made ahead, what a knob does, the demo on the page, the round of 귀로 맞히기
     fx: { render: fxRender, turn: lesTurn, par: lesPar, now: function () { return FXSPEC[fxNow(FXT.cat)]; }, ear: function () { return FXQ && { right: FXQ.right, pair: FXQ.sp, buf: FXQ.buf, side: FXQ.side }; }, on: function () { return FXD.key; } },
     tone: { bands: TCB, spec: tcSpec, compare: tcCompare, align: tcAlign },
+    // v0.37.0: how long the parts of 10분 연습 are, what it is today, the cards of a sitting
+    ten: { len: TNL, now: function () { return tnOpen(); } }, rv: { set: rvSet, now: function () { return RVS; } },
     rhythm: { score: rhScore, drum: rhDrum }, // v0.36.0: the measure of the tapping, and the drums as they are made
     // read-only view of the virtual device for tests (UI-01..16)
     dev: function () { return DV ? JSON.parse(JSON.stringify({ g: DV.g, cur: DV.cur, star: DV.star, changed: DV.changed, scene: DV.scene, sst: DV.sst, bank: DV.bank, mode: DV.mode, rbank: DV.rbank, list: DV.list, setShown: DV.setShown, expSide: DV.expSide, expPos: DV.expPos, auto: DV.auto, tempo: DV.tempo, ui: DV.ui, tuner: DV.tuner, looper: DV.looper, lock: DV.lock, pathSide: DV.pathSide, pathSw: DV.pathSw, trace: DV.trace, task: DV.task, tstep: DV.tstep, out: outLevel(), stereo: isStereo(),
