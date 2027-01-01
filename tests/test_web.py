@@ -2993,17 +2993,17 @@ def w24(browser, kw):
     ok(page.locator('[data-go="#learn--fb"]').count() == 1, "W24 learn tabs link the fretboard")
     go(page, "#learn--fb")
     tones = lambda: " ".join(page.inner_text(".fb-tones").split())
-    ok(tones() == "A R C ♭3 D 4 E 5 G ♭7", "W24 A minor pentatonic spelled (%s)" % tones())
+    ok(tones() == "A 1 C ♭3 D 4 E 5 G ♭7", "W24 A minor pentatonic spelled (%s)" % tones())
     ok(page.locator(".fb-nt").count() == 42 and page.locator(".fb-nt.r").count() == 8, "W24 notes on frets 0-15: 42, roots 8 (%d)" % page.locator(".fb-nt").count())
     page.click(".fb-nt.r >> nth=0")
-    ok(page.inner_text("#fbinfo").startswith("A") and "R" in page.inner_text("#fbinfo"), "W24 tapping a note names it (%r)" % page.inner_text("#fbinfo"))
+    ok(page.inner_text("#fbinfo").startswith("A") and " · 1 · " in page.inner_text("#fbinfo") and "번 줄" in page.inner_text("#fbinfo"), "W24 tapping a note names it (%r)" % page.inner_text("#fbinfo"))
     page.select_option("#fbkind", "maj")
     page.click("[data-fb=root][data-a='0']")
     dia = " ".join(page.inner_text(".fb-dia-chips").split())
     ok(dia == "I Cmaj7 ii Dm7 iii Em7 IV Fmaj7 V G7 vi Am7 vii° Bm7♭5", "W24 C major diatonic sevenths (%s)" % dia)
     page.select_option("#fbkind", "hmin")
     page.click("[data-fb=root][data-a='9']")
-    ok(tones() == "A R B 2 C ♭3 D 4 E 5 F ♭6 G♯ 7", "W24 A harmonic minor spelled with G♯ (%s)" % tones())
+    ok(tones() == "A 1 B 2 C ♭3 D 4 E 5 F ♭6 G♯ 7", "W24 A harmonic minor spelled with G♯ (%s)" % tones())
     ok("V E7" in " ".join(page.inner_text(".fb-dia-chips").split()), "W24 harmonic minor V is E7")
     page.click("[data-fb=go][data-a^='chord:9:min:']")
     shapes = lambda: [" ".join(x.split()) for x in page.locator(".fb-dia p").all_inner_texts()]
@@ -3033,7 +3033,7 @@ def w24(browser, kw):
     page.select_option("#fbkind", "maj")
     page.click("[data-fb=root][data-a='6']")
     page.click("[data-fb=go][data-a^='chord:1:7']")
-    ok(page.inner_text(".fb-head").startswith("C♯7") and " ".join(page.inner_text(".fb-tones").split()).startswith("C♯ R E♯ 3"), "W24 V of F♯ major opens as C♯7 (%r)" % page.inner_text(".fb-head"))
+    ok(page.inner_text(".fb-head").startswith("C♯7") and " ".join(page.inner_text(".fb-tones").split()).startswith("C♯ 1 E♯ 3"), "W24 V of F♯ major opens as C♯7 (%r)" % page.inner_text(".fb-head"))
     page.click("[data-fb=mode][data-a=scale]")
     page.select_option("#fbkind", "min")
     page.click("[data-fb=root][data-a='3']")
@@ -3581,7 +3581,7 @@ def w30(browser, kw):
     ok("vii° G♯dim7" in dia, "W30 A harmonic minor vii = G♯dim7 (%s)" % dia)
     page.click("[data-fb=go][data-a^='chord:8:dim7:']")
     tones = " ".join(page.inner_text(".fb-tones").split())
-    ok(tones == "G♯ R B ♭3 D ♭5 F ♭♭7", "W30 G♯dim7 spelled with F (%s)" % tones)
+    ok(tones == "G♯ 1 B ♭3 D ♭5 F ♭♭7", "W30 G♯dim7 spelled with F (%s)" % tones)
     # D01 + CSV
     go(page, "#diag--records")
     txt = said(page)
@@ -35417,7 +35417,8 @@ def w55_learn(browser, kw):
     # ---- 5. nothing is lost, in fewer letters
     DRAW = ["MAIN", "엔코더", "페달", "EXP", "FS1", "FS2", "FS3", "누를"]  # the names on the old drawing of the unit under every step; the new one lights the place, the words are beside it
     DROP = {"#learn--first": ["열기", "바로가기"], "#learn--tone": ["따로"],  # 튜토리얼 열기: the row opens it
-            "#learn--compare": ["추가하세요"], "#learn--tut--F01": ["바로"], "#learn--tut--T01": ["바로"], "#learn--tut--T02": ["따로"], "#learn--tut--G02": ["따로", "둠"], "#learn--tut--A04": ["바로", "뒤일"], "#learn--fx--lab": ["듣습니다"], "#learn--sound": ["메뉴"], "#learn--tones": ["값은"]}
+            "#learn--compare": ["추가하세요"], "#learn--tut--F01": ["바로"], "#learn--tut--T01": ["바로"], "#learn--tut--T02": ["따로"], "#learn--tut--G02": ["따로", "둠"], "#learn--tut--A04": ["바로", "뒤일"], "#learn--fx--lab": ["듣습니다"], "#learn--sound": ["메뉴"], "#learn--tones": ["값은"],
+            "#learn--fb": ["음정"]}  # v0.35.0: the button is called 도수, as in the lessons that lead there
     MOST = {"tut": .72, "#learn--fx": .3, "#learn--fx--chain": .6, "#learn--fx--lab": .6, "#learn--tones": .5, "#learn--model--k-drive": .67, "#learn--effects": .2, "#learn--sound": .75, "#learn--feature": .67, "#learn--advanced": .67, "#learn--rhythm": .7}
     c, p = phone("rec")
     known = [h for h in json.load(open(FACTS.FILE, encoding="utf-8"))["rec"] if h.startswith("#learn--")]
@@ -35604,7 +35605,7 @@ def w55_dev(browser, kw):
     ok(p.evaluate("() => Array.from(document.querySelectorAll('#view .list a')).every(a => a.querySelector('[data-sg]'))"), "W55 dev checks: an open circle until it is recorded")
     # the list of a format is what its file holds
     go(p, "#diag--records")
-    for k, on in (("json", ["체크", "측정", "튜토리얼", "음량", "구간 고침", "연습 설정"]), ("csv", ["체크"]), ("md", ["체크", "측정", "음량"])):
+    for k, on in (("json", ["체크", "측정", "튜토리얼 · 이론", "음량", "구간 고침", "연습 설정"]), ("csv", ["체크"]), ("md", ["체크", "측정", "음량"])):
         p.locator("[data-export='%s']" % k).click()
         p.wait_for_timeout(60)
         l = p.evaluate("() => Array.from(document.querySelectorAll('#expscope li')).map(e => e.textContent.trim())")
@@ -37831,6 +37832,8 @@ def th_lessons(browser, kw, part):
         bad = [x for x in bare if re.search(r"[A-G](?![a-z])|\b(?:[IV]{1,3}|[iv]{1,3}|vii)\b", x) or re.search("꼭|바로|따로|보통|—", x)]
         ok(not bad, "W57 %s: no note, chord or roman number written by hand, none of the words we do not use (%r)" % (l["id"], bad))
         ok([p for p in ("see", "hear", "play", "quiz", "use" if "use" in l else "song") if not l.get(p)] == [] and len(l["hear"]) == 2 and len(l["quiz"]) == 5, "W57 %s: five steps, two sounds, five questions" % l["id"])
+        if l["id"] == "TH02":
+            ok([j["set"] for j in l["see"] if j["p"] == "ruler"] == [["1", "2", "b3", "3", "4", "5", "6", "b7", "7", "8"]] and all(x in l["see"][1]["x"].replace("\u00a0", " ") for x in ("도레미의 차례", "도 1", "레 2", "미 3", "파 4", "솔 5", "라 6", "시 7")), "W57 TH02: what the numbers count is said, and every one of them stands on the string")
     ctx = browser.new_context(**kw)
     ctx.add_init_script(TH_STUB)
     p = ctx.new_page()
@@ -37955,7 +37958,7 @@ def th_lessons(browser, kw, part):
         for i, x in enumerate(l["hear"]):
             e, _, a = x["ev"].partition(":")
             want = None if e in ("ch", "prog") else [m0, m0 + 12, m0 + 24] if e == "oct" else [m0, m0 + 1, m0, m0 + 1] if e == "half" else [m0, m0 + TH_DEG[a][0], m0, m0 + TH_DEG[a][0]] if e == "iv" else [m0 + TH_DEG[k][0] for k in TH_SCALE[a] + ["8"]]
-            p.evaluate("() => { window.__snd = []; window.__lit = []; const o = new MutationObserver(() => document.querySelectorAll('#thsee .thd.on').forEach(g => window.__lit.push(Number(g.dataset.thm)))); window.__on = []; const q = new MutationObserver(() => { const e = document.querySelector('#thsee .on'), a = e && e.dataset.at.split(' ')[0].replace(/^[a-z]-/, ''); if (a && window.__on[window.__on.length - 1] !== a) window.__on.push(a); }); q.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); o.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); }")
+            p.evaluate("() => { window.__snd = []; window.__lit = []; const o = new MutationObserver(() => document.querySelectorAll('#thsee .thd.on').forEach(g => window.__lit.push(Number(g.dataset.thm)))); window.__cells = []; const z = new MutationObserver(() => { const a = [...document.querySelectorAll('#thsee .thr .thc.on')].map(e => e.dataset.n + ' ' + e.dataset.u).join('+'); if (a && window.__cells[window.__cells.length - 1] !== a) window.__cells.push(a); }); z.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); window.__on = []; const q = new MutationObserver(() => { const e = document.querySelector('#thsee .on'), a = e && e.dataset.at.split(' ')[0].replace(/^[a-z]-/, ''); if (a && window.__on[window.__on.length - 1] !== a) window.__on.push(a); }); q.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); o.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); }")
             b = p.locator("#view .th-hear [data-th=play]").nth(i)
             ROW = "() => [...document.querySelectorAll('#thsee .thr .thc')].map(x => x.dataset.u)"
             r0 = p.evaluate(ROW)
@@ -37963,11 +37966,20 @@ def th_lessons(browser, kw, part):
             if x.get("alt"):
                 ok(p.evaluate(ROW)[:4] == [j for j in l["see"] if j.get("alt")][0]["alt"] and p.locator("#thsee .thc.h").count() == 0, "W57 %s: the other way, the row shows its chords (%r)" % (l["id"], p.evaluate(ROW)[:4]))
             ok(b.get_attribute("aria-pressed") == "true", "W57 %s: %s plays" % (l["id"], x["l"]))
+            if x["ev"] == "scale:min":
+                # the picture is the scale that sounds: the three that went down in red on the neck and in the row
+                g = [g for g in p.evaluate(DOTS, "#thsee") if g["p"] == "neck"][0]
+                true(g, "%s %s" % (l["id"], x["l"]))
+                ok([d["k"] for d in g["d"]][:7] == TH_SCALE["min"] and {d["k"] for d in g["d"] if " h" in d["c"]} == {"b3", "b6", "b7"} and all((" r" in d["c"]) == (d["n"] == g["root"]) for d in g["d"]) and not [d for d in g["d"] if " f" in d["c"]], "W57 %s %s: the neck shows it, 3 6 7 lowered in red (%r)" % (l["id"], x["l"], [[d["k"], d["c"]] for d in g["d"]][:8]))
+                ok(p.evaluate("() => [...document.querySelectorAll('#thsee .thr .thc.h')].map(e => e.dataset.u)") == ["♭3", "♭6", "♭7"], "W57 %s %s: the row with it" % (l["id"], x["l"]))
             if want:
                 wait("n => window.__snd.length >= n", len(want))
             wait("() => !document.querySelector('#view [data-th=play][aria-pressed=true]')")
             ok(p.evaluate(ROW) == r0, "W57 %s: and its own again at the end" % l["id"])
             G7 = heard()
+            lights = [set(y.split("+")) for y in p.evaluate("() => window.__cells")]
+            if e == "scale" and [j for j in l["see"] if j["p"] == "row" and j.get("key") == x["on"]]:
+                ok(lights == [{"%s %s" % (th_name(S["root"], k), th_label(k))} for k in TH_SCALE[a] + ["1"]], "W57 %s: %s lights the name of each note as it sounds (%r)" % (l["id"], x["l"], lights))
             if not want:
                 # a chord, string by string and then together; or chords one after the other, each struck twice
                 key = S["root"] if not x.get("up") else th_name(S["root"], "2")
@@ -37984,12 +37996,21 @@ def th_lessons(browser, kw, part):
                         T[-1].append(round(y1))
                     good = len(T) == 2 * len(C) and all(T[2 * i] == T[2 * i + 1] and th_pc(z[0]) == min(T[2 * i]) % 12 and {y % 12 for y in T[2 * i]} == {(th_pc(z[0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[z[1]][1].split()} for i, z in enumerate(C))
                 ok(good and max(abs(y - round(y)) for _, y in G7) < 0.06, "W57 %s: %s sounds %s (%r)" % (l["id"], x["l"], " ".join(z[2] for z in C), m))
+                if e == "prog":
+                    ok(lights == [{"%s %s" % (z[2], z[3])} for i, z in enumerate(C) if not i or C[i - 1] != z], "W57 %s: %s lights the name of each chord as it sounds (%r)" % (l["id"], x["l"], lights))
                 seen = p.evaluate("() => window.__on")
                 ok(seen == [y for i, y in enumerate([a] if e == "ch" else a.split(" ")) if not i or a.split(" ")[i - 1] != y] and p.locator("#view .th .on").count() == 0, "W57 %s: the chord that sounds is lit, one after the other, and out at the end (%r)" % (l["id"], seen))
                 continue
             ok([round(y) for _, y in G7] == want and max(abs(y - round(y)) for _, y in G7) < 0.06, "W57 %s: %s sounds as it is called, within 6 cents (%r, %r)" % (l["id"], x["l"], want, [round(y, 2) for _, y in G7]))
             lit = set(p.evaluate("() => window.__lit"))
             ok(lit and {m % 12 for m in lit} <= {m % 12 for m in want} and p.locator("#view .th .on").count() == 0, "W57 %s: what sounds is lit, and out at the end (%r)" % (l["id"], sorted(lit)))
+        if l["id"] == "TH06":
+            # another key picked while the other one sounds: the choice stands when it ends
+            p.locator("#view .th-hear [data-th=play]").nth(1).click()
+            p.locator("#thsee [data-th=pick][data-a='root:G']").click()
+            wait("() => !document.querySelector('#view .th .on') && document.querySelector('#view .th-hear .btn').getAttribute('aria-pressed') === 'false'")
+            ok(p.evaluate("() => document.querySelector('#thsee .thc').dataset.n + document.querySelector('#thsee [data-th=pick][aria-pressed=true]').textContent") == "GG", "W57 TH06: a key picked while the other sounds stays")
+            p.locator("#thsee [data-th=pick][data-a='root:%s']" % S["root"]).click()
         # the exercise: four clicks, then a click and a note a beat
         for _ in range(20):
             p.click("[data-th=bpm][data-a='5']")
@@ -38033,8 +38054,11 @@ def th_lessons(browser, kw, part):
 
         # ---- 4. the questions: the right answer worked out from what is asked, shown or heard
         for rnd in range(2):
-            p.evaluate("() => { window.__snd = []; }")
-            p.click("[data-th=quiz]")
+            if not rnd:
+                p.evaluate("() => { document.querySelector('#view .th-play [data-th=play]').click(); }")
+                wait("() => document.querySelector('#view .th-play [data-th=play]').getAttribute('aria-pressed') === 'true'")
+            p.evaluate("() => { window.__snd = []; document.querySelector('[data-th=quiz]').click(); }")
+            ok(p.get_attribute("#view .th-play [data-th=play]", "aria-pressed") == "false", "W57 %s: the exercise stops where the questions begin" % l["id"])
             for i in range(5):
                 Q = l["quiz"][i]
                 ask = p.inner_text("#thask").replace("\n", "")
@@ -38101,10 +38125,18 @@ def th_lessons(browser, kw, part):
                 p.locator("#thquiz [data-th=ans]").nth(opts.index(a)).click()
                 y = p.evaluate("() => [[...document.querySelectorAll('#thquiz .tho.y')].map(b => b.dataset.a), document.querySelectorAll('#thquiz .tho.n').length, document.querySelector('.th-say').textContent]")
                 ok(y[0] == want and y[1] == (0 if a in want else 1) and y[2].startswith("맞음" if a in want else "아님"), "W57 %s question %d: said at once (%r)" % (l["id"], i + 1, y))
+                if Q["q"] in ("roman", "number", "tone", "deg"):
+                    ok(re.search(r"(?<![A-Za-z♭♯])%s(?![A-Za-z♭♯0-9])" % re.escape(want[0]), y[2]), "W57 %s question %d: the right answer stands in what is said (%r, %r)" % (l["id"], i + 1, want, y[2]))
+                if Q["q"] in ("roman", "number"):
+                    u = x if Q["q"] == "roman" else want[0]
+                    c = th_chord(u, r)
+                    ok(u in ("I", "ii", "iii", "IV", "V", "vi") or [s for s in y[2].split(" · ")[1:]] == ["%s 마이너에서 빌림: %s = %s도 %s 위의 %s = %s" % (r, u, th_label(next(k for k in TH_DEG if th_name(r, k) == c[0])), c[0], {"maj": "메이저", "min": "마이너"}[c[1]], c[2])], "W57 %s question %d: where a borrowed chord stands (%r)" % (l["id"], i + 1, y[2]))
+                n = p.evaluate("() => { const b = document.querySelector('#thquiz [data-th=next]'), e = document.getElementById(b.getAttribute('aria-describedby')); return [document.activeElement === b, e && e.textContent]; }")
+                ok(n == [True, y[2]], "W57 %s question %d: the next button, with the focus, tells the answer (%r)" % (l["id"], i + 1, n))
                 p.evaluate("() => { window.__snd = []; }")
                 p.click("[data-th=next]")
             ok("다섯 가운데 %d" % (4 if rnd else 5) in p.inner_text("#thquiz"), "W57 %s: how many were right (%r)" % (l["id"], p.inner_text("#thquiz")))
-        ok(p.evaluate("k => window.FLEXAPP.REC().tut[k].q", l["id"]) == 4, "W57 %s: the last result is kept, no other" % l["id"])
+        ok(p.evaluate("k => window.FLEXAPP.REC().tut[k].q", l["id"] + ".q") == 4 and not p.evaluate("k => window.FLEXAPP.REC().tut[k]", l["id"]), "W57 %s: the last result is kept, on its own" % l["id"])
 
         # ---- 5. 어디에 쓰나: the chords of songs everybody knows, by number in their key; the charts of these songs are written here by hand
         u = l["use"]
@@ -38174,7 +38206,48 @@ def w57_thlook(browser, kw):
     go(p, "#learn--theory")
     li = p.evaluate("() => [document.querySelector('#view h2 .n').textContent, [...document.querySelectorAll('#view .thl a')].map(a => [a.getAttribute('href'), a.getAttribute('aria-label'), !!a.querySelector('.thk.y')])]")
     ok(li[0] == "1/%d" % len(LA) and [x[0] for x in li[1]] == ["#learn--theory--" + l["id"] for l in LA] and [x[2] for x in li[1]] == [True] + [False] * (len(LA) - 1) and li[1][0][1].endswith("끝"), "W57 the list: what is done (%r)" % li[0])
-    ok(p.evaluate("() => { const r = window.FLEXAPP.REC().tut.TH01; return [r.st, r.q]; }") == ["done", last], "W57 kept with the tutorials, the last result with it")
+    KEPT = "() => { const r = window.FLEXAPP.REC().tut, a = r.TH01 || {}, b = r['TH01.q'] || {}; return [a.st || null, b.q === undefined ? null : b.q]; }"
+    NUM = "() => { const d = [...document.querySelectorAll('#view .nums > div')].filter(e => e.textContent.includes('이론'))[0]; return d && d.textContent.trim(); }"
+    ok(p.evaluate(KEPT) == ["done", last], "W57 kept with the tutorials, the last result with it")
+    # two phones, and a file from one to the other: 완료 and the last result are each the newest, whichever phone reads the other's
+    go(p, "#diag--records")
+    ok(p.evaluate(NUM) == "1건튜토리얼 · 이론", "W57 기록 counts a lesson done, under its name (%r)" % p.evaluate(NUM))
+    A = p.input_value("#exportbox")
+
+    def read(q, txt):
+        go(q, "#diag--records")
+        q.fill("#importbox", txt)
+        q.click("[data-importtxt]")
+        q.wait_for_timeout(150)
+        return q.evaluate(KEPT)
+    c2 = browser.new_context(**kw)
+    q = c2.new_page()
+    q.on("pageerror", lambda e: errs.append(str(e)))
+    q.goto(URL)
+    q.wait_for_timeout(1100)
+    go(q, "#learn--theory--TH01")
+    for i in range(5):
+        q.click("[data-th=%s]" % ("next" if i else "quiz"))
+        q.locator("#thquiz [data-th=ans]").last.click()
+    q.click("[data-th=next]")
+    mine = int(re.search(r"다섯 가운데 (\d)", q.inner_text("#thquiz")).group(1))
+    go(q, "#diag--records")
+    ok(q.evaluate(KEPT) == [None, mine] and q.evaluate(NUM) == "0건튜토리얼 · 이론", "W57 기록: questions alone are no lesson done (%r)" % q.evaluate(NUM))
+    B = q.input_value("#exportbox")
+    r = [read(q, A), read(p, B)]
+    ok(r == [["done", mine]] * 2, "W57 a file read on a phone where only the questions were played: 완료 stays, both ways (%r)" % r)
+    go(q, "#learn--theory")
+    ok(q.inner_text("#view h2 .n") == "1/%d" % len(LA), "W57 and the list shows it")
+    O = json.loads(q.evaluate("() => JSON.stringify(window.FLEXAPP.REC())"))
+    for x in O["tut"].values():
+        x.pop("q", None)  # v0.34.2 reads a file and writes it again without what it does not know
+    r = [read(q, json.dumps(O)), read(q, json.dumps(dict(O, tut={k: v for k, v in O["tut"].items() if "." not in k})))]
+    ok(r == [["done", mine]] * 2, "W57 a record that went through an older phone takes nothing away (%r)" % r)
+    q.wait_for_timeout(1100)
+    go(q, "#learn--theory--TH01")
+    q.click("[data-tut=TH01][data-v=done]")
+    ok(read(q, A) == [None, mine], "W57 완료 taken back later stays so")
+    c2.close()
     go(p, "#learn")
     f = p.evaluate("() => [...document.querySelectorAll('#view .parts a')].map(a => [a.getAttribute('href'), a.textContent.trim()])")
     ok(f[0] == ["#learn--theory", "기타 이론"] and ["#learn--fb", "지판"] in f, "W57 기타 이론 stands first in 배우기 (%r)" % f[:2])
@@ -38392,7 +38465,18 @@ TH_NECKS = """sel => [...document.querySelectorAll(sel + ' svg.thn')].map(s => {
         ok: !c || (Math.abs(y - st.find(z => z[0] === Number(g.dataset.st))[1]) < .1 && w.filter(z => z < x).length + first - 1 === Number(g.dataset.f)) }; }) }; })"""
 
 
-def th_box(root, sc, pos, tun="std"):
+def th_box(root, sc, pos, tun="std", three=False):
+    """th_low, and where the box stands beside the others: of five in a row each above the first where the neck (15 frets) has room, and
+    three side by side (minor, major, blues) with the minor one above the major"""
+    B, a = th_low(root, sc, pos, tun), 0
+    if pos > 1 and min(f for s, f in B if s == 6) < min(f for s, f in th_low(root, sc, 1, tun) if s == 6) and max(f for _, f in B) + 12 <= 15:
+        a = 12
+    if three and sc != "Mpent" and min(f for s, f in B if s == 6) < 3:
+        a = 12
+    return {(s, f + a): k for (s, f), k in B.items()}
+
+
+def th_low(root, sc, pos, tun="std"):
     """two of five tones on each string, upward from the pos-th tone on the sixth string (a major scale's first box begins with its 6th),
     at the lowest place where no string would have to go below its open sound: {(string, fret): degree}"""
     K = TH_FIVE["Mpent" if sc == "Mpent" else "mpent"]
@@ -38419,9 +38503,11 @@ def w57_solo(browser, kw):
     LJ = {x["id"]: x for x in json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))["lessons"]}
     errs = []
 
-    def phone(vp=None):
+    def phone(vp=None, fast=False):
         c = browser.new_context(**dict(kw, **({"viewport": {"width": vp[0], "height": vp[1]}} if vp else {})))
         c.add_init_script(TH_STUB)
+        if fast:
+            c.add_init_script("(() => { const B = window.BaseAudioContext || window.AudioContext || window.webkitAudioContext, d = Object.getOwnPropertyDescriptor(B.prototype, 'currentTime'); Object.defineProperty(B.prototype, 'currentTime', { configurable: true, get() { return d.get.call(this) * 3; } }); })()")
         q = c.new_page()
         q.on("pageerror", lambda e: errs.append(str(e)))
         q.goto(URL)
@@ -38478,7 +38564,25 @@ def w57_solo(browser, kw):
         ok(x == ["어디에 쓰나", u["x"], [y for y in u["of"] if isinstance(y, list)], [[y["t"], " · ".join(y[k] for k in ("by", "x") if k in y), [[th_chord(z, y["key"])[2], th_chord(z, y["key"])[3]] for z in y["of"]]] for y in u["of"] if isinstance(y, dict)], 0] and 2 <= len(u["of"]) <= 4,
            "W57 solo %s: what it is good for, two to four songs everybody knows, by title and artist, no links (%r)" % (lid, x))
         for i, y in enumerate(u["of"]):
-            if isinstance(y, dict):
+            if u.get("loop"):
+                # to be left running: four strokes a chord, round after round, until it is pressed again. A clock three times as fast
+                c3, q = phone(fast=True)
+                go(q, "#learn--theory--" + lid)
+                B = [y["of"][j] for j in y.get("bars") or range(len(y["of"]))]
+                q.evaluate("""i => { window.__snd = []; window.__on = []; const o = new MutationObserver(() => { const a = [...document.querySelectorAll('#thuse .thu-c .on')].map(e => e.dataset.u).join('+'); if (a && window.__on[window.__on.length - 1] !== a) window.__on.push(a); });
+                    o.observe(document.getElementById('thuse'), { subtree: true, attributes: true, attributeFilter: ['class'] }); document.querySelectorAll('#thuse .thu-b')[i].click(); }""", i)
+                n = len(B) * 4 + 6
+                q.wait_for_function("n => { let k = 0, a = -9; window.__snd.forEach(x => { if (x[0] - a > 0.3) k++; a = x[0]; }); return k >= n; }", arg=n, timeout=40000)
+                T = strokes([(round(t, 3), round(m)) for t, m in q.evaluate("() => window.__snd.map(x => [x[0], window.__pitch(x[1])])")])[:n]
+                want = [th_chord(z, y["key"]) for z in B + B[:2] for _ in range(4)]
+                ok(all(th_held(t[1], z) for t, z in zip(T, want)) and {round(b[0] - a[0], 1) for a, b in zip(T, T[1:])} == {0.6} and len(B) == (12 if "열두 마디" in y.get("x", "") else len(y["of"])), "W57 solo %s: %s goes round, %d bars of four beats, then again (%r)" % (lid, y["t"], len(B), [t for t in T][:2]))
+                ok(q.evaluate("() => window.__on")[:3] == [x for j, x in enumerate(B + B) if not j or (B + B)[j - 1] != x][:3], "W57 solo %s: %s lights the chord that sounds (%r)" % (lid, y["t"], q.evaluate("() => window.__on")))
+                q.locator("#thuse .thu-b").nth(i).click()
+                n = q.evaluate("() => window.__snd.length")
+                q.wait_for_timeout(500)
+                ok(q.evaluate("() => [window.__snd.length, document.querySelectorAll('#view .on, #thuse [aria-pressed=true]').length]") == [n, 0], "W57 solo %s: pressed again, it stops" % lid)
+                c3.close()
+            elif isinstance(y, dict):
                 T = strokes(play("#thuse .thu-b >> nth=%d" % i, 0))
                 ok(len(T) == 2 * len(y["of"]) and all(th_held(T[2 * j + k][1], th_chord(z, y["key"])) for j, z in enumerate(y["of"]) for k in (0, 1)), "W57 solo %s: %s sounds its chords (%r)" % (lid, y["t"], [t[1] for t in T][:2]))
         said = [u["x"], LJ[lid]["s"], LJ[lid]["said"]] + [y for j in LJ[lid]["see"] for y in ([j["x"]] if "x" in j else list(j["of"].values()) if j["p"] == "by" else [])]
@@ -38493,13 +38597,13 @@ def w57_solo(browser, kw):
         pick("root", root)
         G = necks("#thsee", "TH10 " + root)
         B = {g["t"]: g for g in G if g["p"] == "boxes"}
-        ok(list(B) == ["mpent", "Mpent", "blues"] and all(places(B[s]) == th_box(root, s, 1) for s in B), "W57 solo TH10 %s: the first box of minor, major and blues" % root)
+        ok(list(B) == ["mpent", "Mpent", "blues"] and all(places(B[s]) == th_box(root, s, 1, three=True) for s in B), "W57 solo TH10 %s: the first box of minor, major and blues" % root)
         a, b = (sorted(places(B[s])) for s in ("mpent", "Mpent"))
-        ok({(s, f % 12) for s, f in a} == {(s, (f + 3) % 12) for s, f in b}, "W57 solo TH10 %s: major is the same shape three frets lower" % root)
+        ok(set(a) == {(s, f + 3) for s, f in b}, "W57 solo TH10 %s: major is the same shape three frets lower, as it stands there" % root)
         ok({d["k"] for d in B["blues"]["d"] if d["c"] == "h"} == {"b5"} and all((d["c"] == "r") == (d["k"] == "1") for s in B for d in B[s]["d"]), "W57 solo TH10 %s: the blue note red, the roots white" % root)
         C = cells("#thsee")
         ok([[x[0], TH_FNAME[x[1]]] for x in C] == [[root + "m7", "mpent"], [root, "Mpent"], [root + "7", "blues"]] and all({th_pc(n) for _, n in tones(x[0])} <= {(th_pc(root) + TH_DEG[k][0]) % 12 for k in TH_FIVE[TH_FNAME[x[1]]]} for x in C[:2]), "W57 solo TH10 %s: over which chord which one (%r)" % (root, C))
-        shapes = []
+        shapes, at = [], []
         for pos in range(1, 6):
             pick("pos", pos)
             g = [g for g in p.evaluate(TH_NECKS, "#thsee") if g["p"] == "box"][0]
@@ -38508,20 +38612,25 @@ def w57_solo(browser, kw):
             on, off = places(g, lambda d: d["c"] != "f"), places(g, "f")
             ok(on == want and set(on) | set(off) == neck and not set(on) & set(off) and all((d["l"] == "") == (d["c"] == "f") for d in g["d"]), "W57 solo TH10 %s %d: the box with its degrees, the rest of the neck faint (%r)" % (root, pos, sorted(set(on) ^ set(want))[:4]))
             shapes.append(sorted((s, f % 12) for s, f in want))
+            at.append(min(f for s, f in on if s == 6))
             tab = necks("#thtab", "TH10 %s %d tab" % (root, pos))[0]
             ok([(d["st"], d["f"]) for d in tab["d"]] == sorted(want, key=lambda z: (-z[0], z[1])), "W57 solo TH10 %s %d: the exercise is the box, low to high" % (root, pos))
+        ok(at == {"A": [5, 8, 10, 12, 3], "C": [8, 11, 1, 3, 6], "D": [10, 13, 3, 5, 8], "E": [0, 3, 5, 7, 10], "G": [3, 6, 8, 10, 13]}[root], "W57 solo TH10 %s: each box above the one before, as far as the neck goes (%r)" % (root, at))
         for i, a in enumerate(shapes):
             b = shapes[(i + 1) % 5]
             right = {(s, f) for s in range(1, 7) for f in [[z[1] for z in sorted(th_box(root, "mpent", i + 1)) if z[0] == s][-1] % 12]}
             left = {(s, f) for s in range(1, 7) for f in [[z[1] for z in sorted(th_box(root, "mpent", (i + 1) % 5 + 1)) if z[0] == s][0] % 12]}
             ok(right == left and set(a) & set(b) == right, "W57 solo TH10 %s: box %d ends where the next begins" % (root, i + 1))
-    root = "G"
-    for i, sc in enumerate(("mpent", "Mpent")):
+    ok("12프렛부터 같은 자리가 되풀이" in l["see"][-1]["x"], "W57 solo TH10: where a box stands at the other end, the words say why")
+    for root, i, sc in (("E", 0, "mpent"), ("G", 0, "mpent"), ("G", 1, "Mpent")):
+        pick("root", root)
+        p.evaluate("() => { window.__lit = []; new MutationObserver(() => document.querySelectorAll('#thsee .thd.on').forEach(g => window.__lit.push(Number(g.dataset.thm)))).observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); }")
         T = strokes(play("#view .th-hear [data-th=play] >> nth=%d" % i, 0))
-        B = sorted(TH_OPEN["std"][6 - s] + f for s, f in th_box(root, sc, 1))
+        B = sorted(TH_OPEN["std"][6 - s] + f for s, f in th_box(root, sc, 1, three=True))
         R = [m for m in B if m % 12 == th_pc(root)]
         mel = [m for m in B if R[1] <= m <= R[2]]
         ok([t[1][-1] for t in T if t[1][-1] in mel][-len(mel):] == mel and all(th_held(t[1][:-1], (root, "7")) for t in T if len(t[1]) > 2) and sum(len(t[1]) > 2 for t in T) == 2, "W57 solo TH10 hear %s: the seventh chord rings, over it the scale from root to root (%r)" % (sc, T[:3]))
+        ok(sorted(set(p.evaluate("() => window.__lit"))) == mel, "W57 solo TH10 hear %s %s: each note lit in its box" % (root, sc))
     p.locator('#thsee [data-th=ev][data-a="s|box:blues:1"]').scroll_into_view_if_needed()
     S = play('#thsee [data-th=ev][data-a="s|box:blues:1"]', 14, end=False)
     ok([m for _, m in S] == sorted(TH_OPEN["std"][6 - s] + f for s, f in th_box(root, "blues", 1)), "W57 solo TH10: the blues box sounds low to high")
@@ -38550,7 +38659,8 @@ def w57_solo(browser, kw):
 
     def q10(Q, ask, opts):
         if Q["q"] == "where":
-            r, sc = re.match(r"([A-G][♯♭]?) (마이너 펜타|메이저 펜타) 1번 자리가 시작하는 6번 줄 프렛", ask).groups()
+            m = re.match(r"([A-G][♯♭]?) (?:(마이너 펜타) 1번 자리가|(메이저 펜타): 마이너 펜타 1번 자리와 같은 모양이) 시작하는 6번 줄 프렛$", ask)
+            r, sc = m.group(1), m.group(2) or m.group(3)
             f = min(f for s, f in th_box(r, TH_FNAME[sc], 1) if s == 6)
             return [o for o in opts if int(o) == f]
         if Q["q"] == "over":
@@ -38600,7 +38710,11 @@ def w57_solo(browser, kw):
         ok(len(go_) == len(C) == 4 and not bad and len({z[:2] for z in go_}) == 4, "W57 solo TH11 %s: from the third of the first on, the nearest third or seventh of each (%r, %r)" % (key, go_, bad[:2]))
         ok({(d["st"], d["f"]) for d in g["d"] if d["c"] == "h"} == {z[:2] for z in go_} and {d["k"] for d in g["d"] if d["c"] == "f"} == set(TH_FIVE["Mpent"]) and g["root"] == key, "W57 solo TH11 %s: the line on the neck, the key's pentatonic faint" % key)
     for a in (0, 1):
+        p.evaluate("""() => { window.__lit = []; const o = new MutationObserver(() => { const a = [...document.querySelectorAll('#thsee .thr .thc.on')].map(e => e.dataset.n + ' ' + e.dataset.u).join('+'), d = [...document.querySelectorAll('#thsee svg[data-p=line] .thd.on')].map(g => Number(g.dataset.thm)), L = window.__lit;
+            if (a && d.length && JSON.stringify(L[L.length - 1]) !== JSON.stringify([a, d])) L.push([a, d]); }); o.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); }""")
         T = strokes(play("#view .th-hear [data-th=play] >> nth=%d" % a, 0))
+        lit = p.evaluate("() => window.__lit")
+        ok(lit == [["%s %s" % (x[2], "%s · 1" % x[0] if a else y[1]), [t[1][-1]]] for t, x, y in zip(T, cs, C)], "W57 solo TH11: the cell and the place on the neck are those that sound (%r)" % lit)
         good = len(T) == 4 and all(th_held(t[1][:-1], x) and (t[1][-1] == z[2] if not a else t[1][-1] % 12 == th_pc(x[0]) and abs(t[1][-1] - z[2]) <= 6) for t, x, z in zip(T, cs, go_))
         ok(good, "W57 solo TH11: the chords, over each %s (%r)" % ("its root" if a else "its target", [t[1] for t in T][:2]))
     for _ in range(20):

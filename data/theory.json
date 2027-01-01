@@ -1,6 +1,6 @@
 {
  "schema": "flexrig-theory/1",
- "note": "기타 이론 (v0.35.0, 웹 #learn--theory, 23 문서 6장). 한 레슨 = 첫 줄 s (이 레슨 뒤에 할 수 있는 것)와 다섯 걸음: see 보기, hear 듣기, play 쳐 보기, quiz 맞혀 보기, use 어디에 쓰나. 음 이름 · 프렛 · 코드 이름은 적지 않음: 근음 (root)과 도수 (1 b3 5), 로마 숫자 (IV, iv, vii°, ♭VI, V7) 또는 도수:종류 (1:maj7)로 적으면 web/app.js [TH]가 계산. 글의 {3}은 지금 근음에서 센 3도의 이름, {b3@E}는 E에서 센 것, {c:IV}는 지금 키의 IV 코드. see의 부품 p: t 한 줄, pick 고르는 단추 (v: root 근음, deg 도수 · ev 누르면 나는 소리, evs 통째로 적은 소리), progs 진행 고르기 (v: prog), ruler 줄 하나 (st 줄, set 음들, lab n 이름 / d 도수, gap 칸 수), neck 지판 (all: 창 안의 모든 자리, 아니면 st번 줄 근음에서 손이 닿는 자리), row 이름과 도수 칸, iv 고른 음정의 이름과 칸 수, chords 코드 칸 (of: 목록이나 $prog, alt: 다른 길로 들을 때의 코드), shapes 지판 위의 코드 모양. hot은 분홍으로 볼 것, head는 작은 제목. key가 같은 부품은 소리 날 때 함께 켜짐. hear: l 단추 이름, on 켜질 부품의 key, ev iv:도수 | scale:스케일 | oct | half | ch:코드 | prog:코드들, up 몇 칸 위의 키로, by place 번호가 아니라 자리로 켬, alt 다른 길. play: seq 탭으로 그릴 것 (ruler 줄, deg 도수, chords 코드와 beats 박), bpm, n 번. quiz: 다섯 문제 (name 자리의 이름, find 자리 찾기, iv 귀로 도수, spot 지판에서 도수, deg 스케일의 몇 도, tone 코드의 몇 도, ear 귀로 종류 (l 답의 이름), roman 번호의 코드, number 코드의 번호, next 다음 코드, prog 들린 진행, odd 그 키에 없는 코드). use: x 쓸모 한두 줄, roots 코드 악보의 근음을 6·5번 줄에, of 누구나 아는 예 {t 곡, by 연주자, x 어느 부분, key 흔히 치는 키, of 로마 숫자나 도수:종류, 또는 deg 첫 음들의 도수 (both 끝에 함께, slow 음 길이), hot 분홍} 또는 [무엇, 곡, 연주자]. 확실한 것만, 가사와 탭은 적지 않음. TH10 ~ TH12의 부품 (THX): box 지판 전체와 고른 자리 (pos), boxes 첫 자리의 모양들 (x 옆에 둘 글), over 코드와 펜타토닉, guide 네 코드의 3도와 7도, line 코드마다 노릴 음 (앞 음에서 가장 가까운 3도나 7도), strs 여섯 줄의 이름, moved 같은 자리와 같은 이름, shift 손 모양과 소리, by 고른 것에 따른 글, go 앱의 다른 곳. pick의 l은 단추 이름. 소리 box:스케일:자리 | over:코드:스케일 | aim:3이나 1 | tun:튜닝 | shift. seq의 x: box, aim, riff. quiz: where 자리가 시작하는 프렛, over 코드를 담는 펜타, near 다음 코드의 3도, shift 카포나 내린 튜닝의 소리, low 그 튜닝 6번 줄의 자리",
+ "note": "기타 이론 (v0.35.0, 웹 #learn--theory, 23 문서 6장). 한 레슨 = 첫 줄 s (이 레슨 뒤에 할 수 있는 것)와 다섯 걸음: see 보기, hear 듣기, play 쳐 보기, quiz 맞혀 보기, use 어디에 쓰나. 음 이름 · 프렛 · 코드 이름은 적지 않음: 근음 (root)과 도수 (1 b3 5), 로마 숫자 (IV, iv, vii°, ♭VI, V7) 또는 도수:종류 (1:maj7)로 적으면 web/app.js [TH]가 계산. 글의 {3}은 지금 근음에서 센 3도의 이름, {b3@E}는 E에서 센 것, {c:IV}는 지금 키의 IV 코드. see의 부품 p: t 한 줄, pick 고르는 단추 (v: root 근음, deg 도수 · ev 누르면 나는 소리, evs 통째로 적은 소리), progs 진행 고르기 (v: prog), ruler 줄 하나 (st 줄, set 음들, lab n 이름 / d 도수, gap 칸 수), neck 지판 (all: 창 안의 모든 자리, 아니면 st번 줄 근음에서 손이 닿는 자리), row 이름과 도수 칸, iv 고른 음정의 이름과 칸 수, chords 코드 칸 (of: 목록이나 $prog, alt: 다른 길로 들을 때의 코드), shapes 지판 위의 코드 모양. hot은 분홍으로 볼 것, head는 작은 제목. key가 같은 부품은 소리 날 때 함께 켜짐. hear: l 단추 이름, on 켜질 부품의 key, ev iv:도수 | scale:스케일 | oct | half | ch:코드 | prog:코드들, up 몇 칸 위의 키로, by place 번호가 아니라 자리로 켬, alt 다른 길, deg 그동안 그림이 바뀔 스케일 (달라진 음은 분홍) · 나는 동안 그림은 나는 소리와 같음. play: seq 탭으로 그릴 것 (ruler 줄, deg 도수, chords 코드와 beats 박), bpm, n 번. quiz: 다섯 문제 (name 자리의 이름, find 자리 찾기, iv 귀로 도수, spot 지판에서 도수, deg 스케일의 몇 도, tone 코드의 몇 도, ear 귀로 종류 (l 답의 이름), roman 번호의 코드, number 코드의 번호, next 다음 코드, prog 들린 진행, odd 그 키에 없는 코드). use: x 쓸모 한두 줄, roots 코드 악보의 근음을 6·5번 줄에, of 누구나 아는 예 {t 곡, by 연주자, x 어느 부분, key 흔히 치는 키, of 로마 숫자나 도수:종류, 또는 deg 첫 음들의 도수 (both 끝에 함께, slow 음 길이), hot 분홍, bars 마디마다 몇째 코드} 또는 [무엇, 곡, 연주자], loop 누를 때까지 네 박씩 되풀이. 확실한 것만, 가사와 탭은 적지 않음. TH10 ~ TH12의 부품 (THX): box 지판 전체와 고른 자리 (pos), boxes 첫 자리의 모양들 (x 옆에 둘 글), over 코드와 펜타토닉, guide 네 코드의 3도와 7도, line 코드마다 노릴 음 (앞 음에서 가장 가까운 3도나 7도), strs 여섯 줄의 이름, moved 같은 자리와 같은 이름, shift 손 모양과 소리, by 고른 것에 따른 글, go 앱의 다른 곳. pick의 l은 단추 이름. 소리 box:스케일:자리 | over:코드:스케일 | aim:3이나 1 | tun:튜닝 | shift. seq의 x: box, aim, riff. quiz: where 자리가 시작하는 프렛, over 코드를 담는 펜타, near 다음 코드의 3도, shift 카포나 내린 튜닝의 소리, low 그 튜닝 6번 줄의 자리",
  "lessons": [
   {
    "id": "TH01", "t": "음이름과 지판", "s": "지판 아무 데나 짚고 이름 말하기", "root": "E",
@@ -23,8 +23,8 @@
    "id": "TH02", "t": "음정", "s": "코드와 솔로를 숫자로 생각하기", "root": "A",
    "pic": {"x": "1 3 5"},
    "see": [
-    {"p": "ruler", "key": "a", "st": 5, "fr": [0, 12], "set": ["1", "b3", "3", "4", "5", "b7", "8"], "lab": "d", "sub": "n"},
-    {"p": "t", "x": "1 = 근음. 숫자는 근음부터 센 자리, 앞에 ♭가 붙으면 한 칸 낮은 것. 개방현이 근음이면 프렛 번호가 곧 거리"},
+    {"p": "ruler", "key": "a", "st": 5, "fr": [0, 12], "set": ["1", "2", "b3", "3", "4", "5", "6", "b7", "7", "8"], "lab": "d", "sub": "n"},
+    {"p": "t", "x": "1 = 근음. 숫자는 프렛 수가 아니라 도레미의 차례: 도\u00a01, 레\u00a02, 미\u00a03, 파\u00a04, 솔\u00a05, 라\u00a06, 시\u00a07, 높은 도\u00a08. ♭\u00a0= 거기서 한 칸 아래. 개방현이 근음이면 프렛 번호가 근음에서 몇 칸인지"},
     {"p": "pick", "v": "deg", "of": ["b3", "3", "4", "5", "b7", "8"], "first": "5", "say": "음정 고르기", "ev": "iv"},
     {"p": "neck", "key": "b", "st": 6, "deg": ["1", "b3", "3", "4", "5", "b7", "8"], "lab": "d", "hot": "$deg"},
     {"p": "iv", "v": "deg"}
@@ -50,7 +50,7 @@
     {"p": "row", "key": "b", "deg": "maj"},
     {"p": "t", "x": "근음을 옮겨도 모양은 그대로, 이름만 바뀜. 이름은 일곱 글자가 한 번씩"}
    ],
-   "hear": [{"l": "메이저", "ev": "scale:maj", "on": "b"}, {"l": "마이너", "ev": "scale:min", "on": "b"}],
+   "hear": [{"l": "메이저", "ev": "scale:maj", "on": "b"}, {"l": "마이너", "ev": "scale:min", "on": "b", "deg": "min"}],
    "said": "같은 근음에서 3 · 6 · 7을 한 칸씩 내리면 마이너",
    "play": {"x": "낮은 근음에서 높은 근음까지", "seq": {"st": 6, "deg": ["1", "2", "3", "4", "5", "6", "7", "8"]}, "bpm": 60, "n": 4},
    "quiz": [{"q": "deg", "sc": "maj", "of": ["3", "5"]}, {"q": "ear", "of": ["scale:maj", "scale:min"]}, {"q": "deg", "sc": "maj", "of": ["4", "6", "7"]}, {"q": "ear", "of": ["scale:maj", "scale:min"]}, {"q": "deg", "sc": "maj", "of": ["2", "3", "6", "7"]}],
@@ -85,16 +85,16 @@
     {"p": "pick", "v": "root", "of": ["C", "D", "E♭", "E", "F"], "say": "근음 고르기"},
     {"p": "row", "key": "b", "deg": "maj", "hot": ["1", "3", "5", "7"]},
     {"p": "shapes", "key": "s", "of": ["1:maj7", "1:7", "1:m7", "1:m7b5"], "sh": "A", "hot": ["7", "b7"]},
-    {"p": "t", "x": "스케일의 7을 하나 더 쌓은 것이 maj7. 7 = 그 7만 한 칸 내림. m7 = 3도 내림. m7♭5 = 5도까지 내림"}
+    {"p": "t", "x": "스케일의 7을 하나 더 쌓은 것이 maj7. 7\u00a0= maj7의 7을 한 칸 내림. m7\u00a0= 7에서 3도도 한 칸 내림. m7♭5\u00a0= m7에서 5도도 한 칸 내림"}
    ],
    "hear": [{"l": "maj7", "ev": "ch:1:maj7", "on": "s"}, {"l": "7", "ev": "ch:1:7", "on": "s"}],
    "said": "maj7은 머물러 있고, 7은 다음 코드로 가려 함. {c:1:7} 다음은 네 번째 음의 {c:4:maj}",
    "play": {"x": "머무는 7th와 가려 하는 7th 번갈아", "seq": {"chords": ["1:maj7", "1:7", "4:maj7", "5:7"], "beats": 4}, "bpm": 60, "n": 4},
    "quiz": [{"q": "ear", "of": ["ch:1:maj7", "ch:1:7"]}, {"q": "tone", "of": ["7:b7"]}, {"q": "ear", "of": ["ch:1:maj7", "ch:1:7", "ch:1:m7"]}, {"q": "tone", "of": ["maj7:7", "m7:b7"]}, {"q": "ear", "of": ["ch:1:7", "ch:1:m7"]}],
    "use": {"x": "maj7은 발라드와 시티팝의 색, m7은 부드러운 그루브, 7은 블루스와 다음 코드로 미는 힘", "of": [
-    {"t": "Something", "by": "The Beatles", "key": "C", "of": ["I", "Imaj7", "I7", "IV"]},
-    {"t": "블루스 열두 마디", "key": "A", "of": ["I7", "IV7", "V7"]},
-    {"t": "Autumn Leaves", "by": "재즈 스탠더드", "key": "G", "of": ["ii7", "V7", "Imaj7"]}]},
+    {"t": "Something", "by": "The Beatles", "key": "C", "of": ["1:maj", "1:maj7", "1:7", "4:maj"]},
+    {"t": "블루스 열두 마디", "key": "A", "of": ["1:7", "4:7", "5:7"]},
+    {"t": "Autumn Leaves", "by": "재즈 스탠더드", "key": "G", "of": ["2:m7", "5:7", "1:maj7"]}]},
    "tool": {"mode": "chord", "ch": "maj7"}
   },
   {
@@ -145,11 +145,12 @@
     {"p": "row", "key": "h", "head": "하모닉: 7을 한 칸 위로", "deg": "hmin", "hot": ["7"]},
     {"p": "row", "key": "m", "head": "멜로딕: 6과 7을 한 칸 위로", "deg": ["1", "2", "b3", "4", "5", "6", "7"], "hot": ["6", "7"]},
     {"p": "chords", "key": "c", "head": "7을 올리는 까닭: 5도 코드", "of": ["i", "iv", "v", "V"], "hot": ["V"]},
-    {"p": "t", "x": "5도 코드의 3도가 곧 키의 7도. {b7}이면 마이너, {7}이면 메이저. {7}은 한 칸 위 {1}로 가려 함"}
+    {"p": "t", "x": "5도 코드의 3도가 곧 키의 7도. {b7}이면 마이너, {7}이면 메이저. {7}은 한 칸 위 {1}로 가려 함"},
+    {"p": "t", "x": "번호 앞의 ♭ = 메이저 스케일의 그 음보다 한 칸 아래에서 시작하는 코드"}
    ],
    "hear": [{"l": "내추럴의 5도", "ev": "prog:i iv v i", "on": "c"}, {"l": "올린 5도", "ev": "prog:i iv V i", "on": "c"}],
    "said": "올린 쪽이 집으로 더 세게 끌림. 교과서의 멜로딕은 올라갈 때만, 대중음악은 곡마다 다름",
-   "play": {"x": "단조의 네 코드, 네 박씩", "seq": {"chords": ["i", "V7", "iv", "i"], "beats": 4}, "bpm": 70, "n": 4},
+   "play": {"x": "단조의 네 코드, 네 박씩", "seq": {"chords": ["i", "iv", "V7", "i"], "beats": 4}, "bpm": 70, "n": 4},
    "quiz": [{"q": "ear", "of": ["prog:i iv v i", "prog:i iv V i"], "l": ["내추럴의 5도", "올린 5도"]}, {"q": "deg", "sc": "hmin", "of": ["7"]}, {"q": "ear", "of": ["scale:min", "scale:hmin"]}, {"q": "deg", "sc": "min", "of": ["b3", "b6", "b7"]}, {"q": "ear", "of": ["prog:i iv v i", "prog:i iv V i"], "l": ["내추럴의 5도", "올린 5도"]}],
    "use": {"x": "단조 곡의 5도를 메이저로 바꾸면 돌아오는 자리가 또렷해짐. 솔로는 내추럴로 치다가 그 코드에서만 7을 올림", "of": [
     {"t": "Hotel California", "by": "Eagles", "key": "B", "of": ["i", "V", "♭VII", "IV"], "hot": ["V"]},
@@ -166,11 +167,11 @@
     {"p": "t", "x": "{1} 메이저 키의 진행. 분홍은 {1} 마이너에서 잠깐 빌려 온 코드"},
     {"p": "shapes", "key": "s", "of": ["IV", "iv"], "hot": ["3", "b3"]},
     {"p": "t", "x": "다른 음은 하나, {6} → {b6}. 반음 내려가며 밝던 자리가 쓸쓸해짐"},
-    {"p": "chords", "key": "d", "head": "더 빌려 쓰는 코드", "of": ["v", "♭VII", "♭VI"]}
+    {"p": "chords", "key": "d", "head": "더 빌려 쓰는 코드", "of": ["v", "♭VII", "♭VI", "♭III"]}
    ],
    "hear": [{"l": "빌린 코드로", "ev": "prog:I IV iv I", "on": "c", "by": "place"}, {"l": "원래 코드로", "ev": "prog:I IV IV I", "on": "c", "by": "place", "alt": true}],
    "said": "한 자리만 바꿨는데 색이 달라짐. {6} → {b6} → {5}, 한 칸씩 내려와 집에 닿음",
-   "play": {"x": "{c:IV} 두 박, {c:iv} 두 박. 움직이는 손가락은 하나", "seq": {"chords": ["IV", "iv"], "beats": 2}, "bpm": 60, "n": 4},
+   "play": {"x": "{c:IV} 두 박, {c:iv} 두 박. 바뀌는 음은 하나", "seq": {"chords": ["IV", "iv"], "beats": 2}, "bpm": 60, "n": 4},
    "quiz": [{"q": "ear", "of": ["prog:I IV I", "prog:I iv I"], "l": ["그 키의 코드", "빌린 코드"]}, {"q": "tone", "of": ["min:b3"]}, {"q": "odd", "of": ["iv", "v", "♭VII"]}, {"q": "ear", "of": ["prog:I IV I", "prog:I iv I"], "l": ["그 키의 코드", "빌린 코드"]}, {"q": "roman", "of": ["iv", "♭III", "♭VI", "♭VII"]}],
    "use": {"x": "되풀이되는 진행의 끝자리에 하나만 바꿔 넣기. 다음에 오는 원래 코드가 더 밝게 들림", "of": [
     {"t": "Creep", "by": "Radiohead", "key": "G", "of": ["I", "III", "IV", "iv"], "hot": ["iv"]},
@@ -189,7 +190,7 @@
     {"p": "t", "x": "마이너 코드에는 마이너, 메이저 코드에는 메이저, 7 코드에는 둘 다"},
     {"p": "pick", "v": "pos", "of": ["1", "2", "3", "4", "5"], "say": "자리 고르기", "ev": "box:mpent"},
     {"p": "box", "key": "b", "sc": "mpent", "pos": "$pos", "fr": [0, 15]},
-    {"p": "t", "x": "다섯 자리가 지판을 덮음. 한 자리의 오른쪽 음이 다음 자리의 왼쪽 음"}
+    {"p": "t", "x": "다섯 자리가 지판을 덮음. 한 자리의 오른쪽 음이 다음 자리의 왼쪽 음. 12프렛부터 같은 자리가 되풀이"}
    ],
    "hear": [{"l": "7 코드에 마이너", "ev": "over:7:mpent", "on": "s"}, {"l": "7 코드에 메이저", "ev": "over:7:Mpent", "on": "s"}],
    "said": "같은 코드인데 마이너는 거칠고 메이저는 환함. 블루스는 둘을 오감",
@@ -213,7 +214,7 @@
    "said": "3도나 7도에 닿으면 반주가 없어도 코드가 들림. 근음만 치면 베이스를 따라갈 뿐",
    "play": {"x": "코드마다 첫 박에 노릴 음 하나, 나머지 세 박은 자유", "seq": {"x": "aim"}, "bpm": 70, "n": 4},
    "quiz": [{"q": "tone", "of": ["maj:3"]}, {"q": "near"}, {"q": "tone", "of": ["min:b3", "7:b7"]}, {"q": "near"}, {"q": "tone", "of": ["maj:3", "min:b3", "7:3", "m7:b7"]}],
-   "use": {"x": "코드가 바뀌는 곡의 솔로와 멜로디. 아래를 틀어 두고, 코드마다 3도나 7도에서 시작", "of": [{"t": "Stand by Me", "by": "Ben E. King", "key": "A", "of": ["I", "vi", "IV", "V"]}, {"t": "Johnny B. Goode", "by": "Chuck Berry", "x": "열두 마디 블루스", "key": "B♭", "of": ["I7", "IV7", "V7"]}, {"t": "Fly Me to the Moon", "by": "Frank Sinatra", "x": "첫 줄", "key": "C", "of": ["vi7", "ii7", "V7", "Imaj7"]}]},
+   "use": {"loop": true, "x": "코드가 바뀌는 곡의 솔로와 멜로디. 아래를 틀어 두고, 코드마다 3도나 7도에서 시작", "of": [{"t": "Stand by Me", "by": "Ben E. King", "key": "A", "of": ["I", "vi", "IV", "V"]}, {"t": "Johnny B. Goode", "by": "Chuck Berry", "x": "열두 마디 블루스", "key": "B♭", "of": ["I7", "IV7", "V7"], "bars": [0, 0, 0, 0, 1, 1, 0, 0, 2, 1, 0, 0]}, {"t": "Fly Me to the Moon", "by": "Frank Sinatra", "x": "첫 줄", "key": "C", "of": ["vi7", "ii7", "V7", "Imaj7"]}]},
    "tool": {"mode": "chord", "ch": "maj7"}
   },
   {
