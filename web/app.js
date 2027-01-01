@@ -6884,17 +6884,19 @@
     ['기기 확인', '#diag--checks', '기기 확인 실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
     ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 화면 안 열림 기기 Rig 편집 Wi-Fi 주소', '404 Userscripts'], ['리모컨 미리보기', 'remote-demo.html', '미리보기 눌러 보기', '미리보기'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
     ['6번 현 저역', '#diag--string6', '6번 현 저역 붕붕 진단'],
-    // v0.34.2 (m2-9): what the tabs name, found by that name
-    ['AI 톤 만들기', '#ai', 'AI에게 설계 부탁 · 검사 · .rig 저장', 'ai 톤'], ['입력표 · .rig', '#send', '블록 · Scene · 값 · 기기용 rig 파일', '입력표 .rig'], ['곡 Rig 목록', '#rig', 'rig 목록 곡 설계'], ['레시피', '#learn--tones', '음색 설계 레시피 톤 시작값'],
-    ['처음 사용', '#learn--first', '레슨 튜토리얼 처음'], ['기능별 튜토리얼', '#learn--feature', '레슨 기능 Bank Doubling Auto-Engage'], ['고급 · 파일 · 펌웨어', '#learn--advanced', '레슨 NAM IR 펌웨어 파일'], ['소리 · 파일', '#learn--sound', 'Practice Tool NAM Clone IR USB 백킹트랙'],
-    ['실습', '#dev--tasks', '가상 기기 실습 목록 단계'], ['포트 지도', '#dev--conn', '단자 케이블 포트 연결 신호 끊김 추적'], ['MIDI 시험', '#dev--lab--midi', '가상 기기 midi cc 외부 제어'], ['원리 실험', '#dev--labs', 'EQ 딜레이 리버브 컴프 게인 템포 그림'],
-    ['모델 비교', '#learn--compare', '이펙터 사전 두 모델 비교'], ['검증 표시', '#diag', '기기 확인 문서 비교 정적 검사']];
+    // v0.34.2 (m2-9): what the tabs name, found by that name (the 5th item, also as it is begun; a general word in it, '파일' or
+    // '목록', does not put them in front)
+    ['AI 톤 만들기', '#ai', 'AI에게 설계 부탁 · 검사 · .rig 저장', '', ['ai 톤 만들기', 'ai', 'ai tone']], ['입력표 · .rig', '#send', '블록 값 · 기기용 rig', '', ['입력표', '.rig']], ['곡 Rig 목록', '#rig', '곡 설계', '', ['곡 rig 목록', 'rig 목록', '곡 목록']],
+    ['레시피', '#learn--tones', '음색 설계 · 톤 시작값', '', ['레시피', '톤 레시피', '음색 설계']], ['처음 사용', '#learn--first', '레슨 · 튜토리얼', '', ['처음 사용', '튜토리얼']], ['기능별 튜토리얼', '#learn--feature', '레슨', '', ['기능별 튜토리얼']],
+    ['고급 · 파일 · 펌웨어', '#learn--advanced', '레슨', '', ['고급 파일 펌웨어', '고급']], ['소리 · 파일', '#learn--sound', 'Practice Tool · NAM · Clone · IR · USB · 백킹트랙', '', ['소리 파일', '백킹트랙', '백킹 트랙', '반주', 'practice tool', '프랙티스 툴']],
+    ['실습', '#dev--tasks', '가상 기기 · 단계별', '', ['실습', '실습 목록', '가상 기기 실습']], ['포트 지도', '#dev--conn', '단자 · 케이블 · 신호 끊김 추적', '', ['포트 지도', '포트', '단자', '신호 끊김 추적']], ['MIDI 시험', '#dev--lab--midi', '가상 기기 · CC · 외부 제어', '', ['midi 시험', 'midi 외부 제어']],
+    ['원리 실험', '#dev--labs', '가상 기기 · 그림', '', ['원리 실험', '원리']], ['모델 비교', '#learn--compare', '이펙터 사전 · 두 모델', '', ['모델 비교']], ['검증 표시', '#diag', '기기 확인 · 문서 비교', '', ['검증 표시']]];
   // v0.30.0 (master plan P5): how this project was made (sources, screen and file design, checks, history), not how to use the unit
   var SDEV = /^(?:00|01|21|22|25|26)_|^(?:README|PRODUCT)\.md$/;
   function buildIndex() {
     // a tool's key words (lw, the 4th item), each whole: such a word counts as much as its name, so '404' opens the remote
     // task, not 4047 SV. v0.25.1 review: only these, not every word in its list ('음량' put Tone Lab above the doc on 음량)
-    var idx = STOOLS.map(function (x) { return { t: 'tool', title: x[0], text: x[2], go: x[1], lw: x[3] ? ' ' + x[3].toLowerCase().split(/\s+/).join(' ') + ' ' : '' }; });
+    var idx = STOOLS.map(function (x) { return { t: 'tool', title: x[0], text: x[2], go: x[1], lw: x[3] ? ' ' + x[3].toLowerCase().split(/\s+/).join(' ') + ' ' : '', full: x[4] }; });
     var tmp = document.createElement('div');
     D.docs.forEach(function (d) {
       if (!d.html) { idx.push({ t: 'doc', title: d.title, text: d.title, go: H('doc', d.k) }); return; }
@@ -6926,8 +6928,8 @@
   // v0.34.2 (m2-9): rows of this phone as it is now, not in the index: the recent song's level and comparison, the AI tones kept
   function sLive() {
     var r = homeRig(), o = r.kind === 'song' ? r : exRig();
-    return [{ t: 'tool', title: '음량 맞추기 · ' + homeName(r), text: 'Scene별 음량 목표 · 내 기록 · 매뉴얼의 설계값', go: H('rig', r.id, 'level'), lw: ' 음량 맞추기 ' },
-      { t: 'tool', title: '원곡과 비교 · ' + homeName(o), text: '원곡 기타 파일과 내 녹음', go: H('rig', o.id, 'compare') }].concat(aiTones().map(function (t) {
+    return [{ t: 'tool', title: '음량 맞추기 · ' + homeName(r), text: '목표 · 내 기록 · 매뉴얼의 설계값', go: H('rig', r.id, 'level'), full: ['음량 맞추기', '음량맞추기'] },
+      { t: 'tool', title: '원곡과 비교 · ' + homeName(o), text: '내 녹음과 비교', go: H('rig', o.id, 'compare'), full: ['원곡과 비교', '원곡 비교'] }].concat(aiTones().map(function (t) {
       return { t: 'ai', title: String(t.name), text: '저장한 AI 톤 · ' + (t.d.blocks || []).map(function (b) { return b.name || b.block || ''; }).join(' '), go: H('ai', t.id) };
     })).map(sLow);
   }
@@ -6935,15 +6937,15 @@
   // the same thing said another way: Korean everyday words, Korean and English model names
   // v0.25.2 (GPT review v0.6.0 U1): '씬 볼륨' found nothing; 무음 also finds P-01 '소리가 안 남'
   // v0.34.2 (m2-8, m2-9, m1-10): 찾기, 증상별, 이펙터 사전 and the Rig list of 가상 기기 read a query by this one list (sWords, sPick): a word
-  // stands in one group only. Korean and English names of blocks and makers, the spellings people type
+  // stands in one group, rarely in two (sAlts takes them all). Korean and English names of blocks and makers, the spellings people type
   var SSYN = [['무음', '출력 없', 'no sound', '소리가 안 남'], ['와미', 'wham', 'whammy'], ['오토스웰', 'autoswell', 'auto swell', '볼륨 스웰', 'volume swell'], ['톤랩', 'tone lab', '톤 랩'],
     ['튜너', 'tuner'], ['딜레이', 'delay', '딜래이', '디레이'], ['리버브', 'reverb', '리버버', '리벌브'], ['코러스', 'chorus'], ['컴프', 'compressor', '컴프레서', '컴프레셔', '콤프', '콤프레서', '콤프레셔', 'compresser'], ['노이즈 게이트', 'noise gate', '게이트'],
     ['드라이브', 'drive', 'overdrive', '오버드라이브', '오드'], ['디스토션', 'distortion', '디스토숀', '디스트'], ['퍼즈', 'fuzz'], ['이큐', 'eq', '이퀄라이저', 'equalizer', '이퀄'], ['페이저', 'phaser', '페이져'], ['플랜저', 'flanger', '플랜져'],
     ['트레몰로', 'tremolo'], ['비브라토', 'vibrato'], ['바이브', 'vibe', '유니바이브', 'univibe'], ['로터리', 'rotary', '레슬리', 'leslie'], ['와우', 'wah', '와와'], ['옥타브', 'octave', '옥타버'], ['피치', 'pitch'], ['하모나이저', 'harmonizer', '하모니', 'harmony'],
     ['에코', 'echo'], ['신스', 'synth', '신디', '신디사이저'], ['보컬', 'vocal'], ['모듈레이션', 'modulation'], ['루퍼', 'looper'],
     ['마샬', 'marshall', '마셜'], ['펜더', 'fender', '팬더'], ['복스', 'vox'], ['메사', 'mesa', '메사부기', 'boogie'], ['오렌지', 'orange'], ['앰펙', 'ampeg'], ['솔다노', 'soldano'], ['보그너', 'bogner'], ['하이와트', 'hiwatt'], ['프리드먼', 'friedman'], ['매치리스', 'matchless'],
-    ['튜브스크리머', 'tube screamer', '튜브 스크리머'], ['클론', 'clone', 'klon', '클론 센타우르'], ['빅머프', 'big muff', '빅 머프'], ['크라이베이비', 'cry baby', '크라이 베이비'], ['보스', 'boss'], ['이바네즈', 'ibanez', '아이바네즈'],
-    ['페달', 'expression', '익스프레션', '엑스프레션'], ['캐비닛', 'cabinet', '캐비넷', '캐비냇'], ['잡음', '노이즈', 'noise', '지지직', '치직'], ['찌그러', '깨짐', '깨져', '클리핑', 'clipping'], ['하울링', '피드백', 'feedback', 'howling'],
+    ['튜브스크리머', 'tube screamer', '튜브 스크리머'], ['클론', 'clone'], ['클론', 'klon', '켄타우로스', '센타우르'], ['빅머프', 'big muff', '빅 머프'], ['크라이베이비', 'cry baby', '크라이 베이비'], ['보스', 'boss'], ['이바네즈', 'ibanez', '아이바네즈'],
+    ['페달', 'expression'], ['익스프레션', '엑스프레션', 'expression'], ['캐비닛', 'cabinet', '캐비넷', '캐비냇'], ['잡음', '노이즈', 'noise', '지지직', '치직'], ['찌그러', '깨짐', '깨져', '클리핑', 'clipping'], ['하울링', '피드백', 'feedback', 'howling'],
     ['끊김', '끊겨', '끊어'], ['뱅크', 'bank'], ['리모컨', '리모콘', 'remote'], ['블루투스', 'bluetooth'], ['펌웨어', 'firmware'], ['튜닝', 'tuning', '조율'], ['드롭 d', 'drop d', '드롭디', '드랍디'],
     ['6번 현', '6번 줄', '6번줄', '6번현'], ['저역', '저음'], ['부풂', '부밍', '붕붕', '웅웅', '벙벙'], ['안 들림', '묻힘', '묻혀', '안들림'], ['백킹트랙', '백킹 트랙', '반주', 'backing track'], ['메트로놈', 'metronome', '박자기'],
     ['scene', '씬', '장면'], ['음량', '볼륨', 'volume'],
@@ -6984,7 +6986,7 @@
     SPHR.forEach(function (w) { nq = nq.replace(new RegExp('(^|\\s)' + w.replace(/ /g, '\\s+') + '\\S*', 'g'), function () { ts.push(w); return ' '; }); });
     return ts.concat(nq.split(/\s+/).filter(Boolean));
   }
-  function sAlts(t) { var g = SSYN.filter(function (x) { return x.indexOf(t) >= 0; })[0]; return g || [t]; }
+  function sAlts(t) { var o = []; SSYN.forEach(function (x) { if (x.indexOf(t) >= 0) x.forEach(function (w) { if (o.indexOf(w) < 0) o.push(w); }); }); return o.length ? o : [t]; }
   // Korean particles and filler words that a search box should not need
   // v0.25.2 (GPT review v0.6.0 U1): '안돼요', '안되요', '안되는', '너무' too ('리모컨이 안돼요' found only a changelog line)
   // v0.27.1 (GPT review v0.7.0 U4): '커요', '커져요', '작아요' too ('씬 음량이 너무 커요', '볼륨이 너무 커요' found only notes quoting them)
@@ -7106,7 +7108,7 @@
     L.forEach(function (x) { x[1].forEach(function (t) { put(t, x[0]); }); });
     ['daily', 'swap', 'dup', 'safety'].forEach(function (k0) {
       tmp.innerHTML = REMBODY[k0](D.remote || {});
-      $$('b, .gdc .w, .gdc .h, h3', tmp).forEach(function (e) { put(e.textContent, k0); });
+      $$('.gdc b, .gdc .w, .gdc .h, h3, summary b', tmp).forEach(function (e) { if (!/^(?:리모컨|scene|rig|url|기기)$/i.test(e.textContent.trim())) put(e.textContent, k0); });
     });
     return REMN;
   }
@@ -7197,11 +7199,14 @@
   // project's records last.
   // named: a word of the query is in the title (or the row's own key words). sym: a symptom puts 문제 before a song
   var SRANK = { tool: 1, ai: 2, rig: 3, trouble: 4, tut: 5, model: 6, param: 7, tone: 8, midi: 9, check: 10, doc: 11 };
+  // a screen asked for by its name, whole or begun ('음량 맞'), with or without its spaces
+  function sFull(x, q) { var y = q.replace(/ /g, ''); return x.full.some(function (f) { var z = f.replace(/ /g, ''); return z === y || (y.length > 3 && z.indexOf(y) === 0); }); }
   function sRank(x, named, q, sym) {
     if (x.dev) return x.t === 'log' ? 31 : 30;
     var w = x.lt.split(' ')[0].replace(/:$/, '');
     if (x.lt === q || (w === q && /\d/.test(w))) return 0;
     if (x.t === 'trouble' && sym) return 2;
+    if (x.full) return sFull(x, q) ? 1 : 5.6;
     if (named) return SRANK[x.t];
     return x.t === 'tool' ? 5.5 : (x.t === 'trouble' ? 10.5 : (x.t === 'tut' ? 10.6 : SRANK[x.t] + 11));
   }
@@ -7217,7 +7222,8 @@
       // v0.25.2 (GPT review v0.6.0 U1): a word also matches without its particle ('리모컨이' finds 리모컨); the word as
       // typed still wins a tie (by)
       var als = ts.map(sForms);
-      SIDX.concat(live).forEach(function (x) {
+      // the recent song's own pages only by their names: '음량' alone is P-05 and what else has it in its name
+      SIDX.concat(live.filter(function (x) { return !x.full || sFull(x, ts.join(' ')); })).forEach(function (x) {
         var score = 0, own = 0;
         for (var i = 0; i < ts.length; i++) {
           var al = als[i], hit = 0, by = 0;
@@ -7258,7 +7264,7 @@
     // v0.34.2: a misspelt word is read as the nearest one known here, before the page would be empty
     if (!out.length && !top.length && (near = sNear(t0.length ? t0 : terms))) { out = run(near); out.loose = near.join(' '); out.norm = ''; top = sNeed(near, near.join(' ')); }
     // v0.27.1 (GPT review v0.7.0 U4): what a described need opens goes in front, a row listed once, 60 at most
-    if (top.late && !out.some(function (x) { return x.go === top.late.go; })) { var k9 = out.slice(0, 1).concat([top.late], out.slice(1)); k9.more = out.more; k9.loose = out.loose; k9.norm = out.norm; out = k9; }
+    if (top.late && !out.some(function (x) { return x.go === top.late.go; })) { var k9 = out.slice(0, 1).concat([top.late], out.slice(1)), nd = k9.filter(function (x) { return !x.dev; }); if (nd.length > 60) k9 = k9.filter(function (x) { return x !== nd[60]; }); k9.more = out.more; k9.loose = out.loose; k9.norm = out.norm; out = k9; }
     if (top.length) {
       var all = cap(top.concat(out.filter(function (x) { return !top.some(function (y) { return y.go === x.go; }); })));
       all.more[1] = all.more[1] || !!(out.more && out.more[1]);
@@ -9856,7 +9862,7 @@
           ['6', '모든 Scene', '왼쪽 위 <b>모든 Scene</b>에 표시하면 한 번 눌러 모든 Scene을 같게 · 탭을 떠나면 이 Scene만'], ['7', 'Scene 이름', '', 'scene'], ['8', '앰프 A/B', '앰프 줄은 칸을 누르면 <b>앰프 A/B</b>'],
           ['9', 'Scene 칸', '블록 줄 오른쪽이 Scene마다 한 칸 · ● 켬 ○ 끔 – 그대로 · 지금 Scene은 세로 띠 · 칸 누름 → 그 Scene의 <b>켬·끔</b> (그대로 → 켬)'],
           ['10', '블록 줄', '신호 순서대로 위에서 아래로 (IN → OUT) · 그림과 색은 블록 종류 · 채운 그림과 테두리만인 그림은 지금 <b>켜짐/꺼짐</b> · 줄 누름 → 블록 화면'],
-          ['11', '손잡이', '', 'drag'], ['12', '빈 칸', '', 'add'], ['warn', '확인할 것', '멈춘 옮기기 · 복사나 끝나지 않은 작업이 있으면 맨 위에 <b>확인할 것</b> · 남은 것을 이어서 하거나 지금대로 두거나 처음대로 · 정하기 전에는 저장이 한 번 멈춤']], { id: 'edit', ic: 'edit' }) +
+          ['11', '손잡이', '', 'drag'], ['12', '빈 칸', '', 'add'], ['warn', '확인할 것', '멈춘 옮기기나 복사, 끝나지 않은 작업이 있으면 맨 위에 <b>확인할 것</b> · 남은 것을 이어서 하거나 지금대로 두거나 처음대로 · 정하기 전에는 저장이 한 번 멈춤']], { id: 'edit', ic: 'edit' }) +
         P('고르기', GD.pick(), [['1', '여러 블록 · 여러 Scene', '위 줄 <b>고르기</b> → 블록 오른쪽 동그라미와 Scene 이름을 눌러 고름 (지금 Scene은 처음부터 고른 상태)'], ['2', '<b>모두</b>', '블록 전체'],
           ['3', '<b>켬 · 끔 · 그대로</b>', '고른 블록을 고른 Scene에서 한 번에 · 두 상태 Scene은 건너뜀'], ['4', '<b>고른 Scene에서만 켬</b>', '고른 Scene은 켬, 나머지 Scene은 끔'], ['5', '<b>빼기</b>', '한 번 묻고 뒤 칸부터 하나씩'],
           ['6', '<b>끝</b>', '나가기 · 보내는 동안 위 줄에 멈춤']], { fold: 'pick', ic: 'sel' }) +

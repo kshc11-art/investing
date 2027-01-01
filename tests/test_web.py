@@ -35061,7 +35061,7 @@ def w55_dev(browser, kw):
         return c, p
 
     GUIDE = ["#remote--" + k for k in ("setup", "daily", "swap", "dup", "help", "update", "safety")]
-    MOST = {"#remote": .4, "#remote--setup": .6, "#remote--daily": .3, "#remote--swap": .5, "#remote--dup": .67, "#remote--help": 1, "#remote--update": 1, "#remote--safety": .45, "#dev": .75, "#dev--conn": .97, "#dev--tasks": .95, "#dev--labs": 1.03,
+    MOST = {"#remote": .4, "#remote--setup": .6, "#remote--daily": .3, "#remote--swap": .5, "#remote--dup": .67, "#remote--help": 1.3, "#remote--update": 1, "#remote--safety": .45, "#dev": .75, "#dev--conn": .97, "#dev--tasks": .97, "#dev--labs": 1.03,
             "#diag--string6": .65, "#diag--checks": .95, "#diag--troubles": .85, "#diag--trouble--P-01": .95, "#diag--records": .8, "#diag--item--H-16": .95, "#diag--item--E01": 1, "#find": 1}
 
     # ---- 1. every word of v0.34.0 is there, in fewer letters
@@ -35116,9 +35116,9 @@ def w55_dev(browser, kw):
     k = p.evaluate("""() => { const l = document.querySelector('#view .tri > li'), c = Array.from(l.querySelectorAll('.ck')), red = e => Array.from(e.querySelectorAll('svg')).filter(x => { const m = getComputedStyle(x).color.match(/\\d+/g).map(Number); return Math.max(...m) - Math.min(...m) > 40; }).length;
         const say = e => { const c = e.cloneNode(true); c.querySelectorAll('.vh').forEach(x => x.remove()); return Array.from(c.querySelectorAll('*')).filter(x => !x.children.length && !x.closest('svg')).length ? c.innerHTML.replace(/<svg.*?<\\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim() : c.textContent.trim(); };
         return { see: Array.from(document.querySelectorAll('#view .tri .see')).map(e => say(e).replace(/\\s+/g, ' ').trim()), lit: Array.from(document.querySelectorAll('#view .tri .see')).map(red), ck: c.map(e => say(e)), cred: c.map(red) }; }""")
-    ok(k["see"] == ["공식 편집기 안 열림", "공식 편집기 열림 리모컨 안 뜸", "IP 주소 192.168.… 공식 편집기 열림 리모컨 안 뜸"] and k["lit"] == [1, 2, 2], "W55 dev 연결 안 됨: what is seen says so in words (%r, %r)" % (k["see"], k["lit"]))
+    ok(k["see"] == ["공식 편집기 안 열림", "공식 편집기 열림 리모컨 안 뜸", "IP 주소 192.168.… 공식 편집기 열림 리모컨 안 뜸", "리모컨 열림 기기 못 읽음"] and k["lit"] == [1, 2, 2, 2], "W55 dev 연결 안 됨: what is seen says so in words (%r, %r)" % (k["see"], k["lit"]))
     ok(k["ck"][:2] == ["확인 폰 기기와 같은 Wi-Fi LTE·5G 아님 VPN 끔", "기기 Wi-Fi 연결 HeadRush Remote 켬"] and k["cred"][:2] == [0, 0], "W55 dev 연결 안 됨: how it should be, in words, no cross and no tick (%r, %r)" % (k["ck"], k["cred"]))
-    ok(len(s) == 3 and "공식 편집기가 열리는지" in s[0] and "VPN 끔" in s[0] and "공식 편집기는 열리는데 리모컨이 안 뜨면" in s[1] and "리모컨은 돌지 않음" in s[2], "W55 dev 연결 안 됨: three cases, each state in words behind its sign (%r)" % s)
+    ok(len(s) == 4 and "리모컨은 열렸는데 기기를 못 읽으면" in s[3] and "공식 편집기가 열리는지" in s[0] and "VPN 끔" in s[0] and "공식 편집기는 열리는데 리모컨이 안 뜨면" in s[1] and "리모컨은 돌지 않음" in s[2], "W55 dev 연결 안 됨: three cases, each state in words behind its sign (%r)" % s)
 
     # review look1: the one danger is read without a tap, and what not to do; the reason is behind it
     go(p, "#remote--safety")
