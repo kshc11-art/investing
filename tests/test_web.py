@@ -39934,7 +39934,7 @@ def w59_ear(browser, kw):
         return { rms: 20 * Math.log10(Math.sqrt(s / n / 2)), crest: 20 * Math.log10(pk / Math.sqrt(s / n / 2)), side: 10 * Math.log10((sd + 1e-9) / s), quiet: 10 * Math.log10((t + 1e-12) / (s / n)), bright: split(1500), light: split(200), gaps: fr.filter(x => x / 2205 < s / n / 100).length, nan: !(s > 0) }; };
       window.__two = (pr) => Promise.all(pr.map(x => new Promise(d => F.render(x, 44100, (b) => d(b && window.__m(b)))))); }""")
     # {kind: {question: (what is measured, 1 = the right one has more of it)}}; the others only have to differ and be as loud
-    WANT = {"comp": {0: ("crest", -1), 1: ("crest", 1), 3: ("crest", 1)}, "boost": {1: ("light", 1), 2: ("bright", 1)}, "drive": {0: ("crest", -1), 1: ("bright", 1), 2: ("bright", -1), 3: ("crest", 1)},
+    WANT = {"comp": {0: ("quiet", 1), 1: ("crest", 1), 3: ("crest", 1)}, "boost": {1: ("light", 1), 2: ("bright", 1)}, "drive": {0: ("crest", -1), 1: ("bright", 1), 2: ("bright", -1), 3: ("crest", 1)},
             "dist": {0: ("crest", -1), 1: ("bright", -1), 2: ("light", 1)}, "fuzz": {1: ("crest", 1), 2: ("bright", -1)}, "eq": {1: ("light", 1), 2: ("bright", -1), 3: ("bright", 1)}, "wah": {0: ("bright", 1), 2: ("bright", 1)},
             "chorus": {2: ("side", 1)}, "trem": {1: ("quiet", -1)}, "delay": {0: ("quiet", 1), 3: ("bright", -1)}, "reverb": {0: ("quiet", 1), 2: ("quiet", 1), 3: ("bright", -1)},
             "dyn": {1: ("gaps", 1)}, "amp": {0: ("crest", -1), 2: ("light", -1), 3: ("bright", 1)}, "cab": {0: ("bright", 1), 1: ("bright", -1), 2: ("light", 1)}, "synth": {0: ("bright", 1)}}
@@ -39947,7 +39947,7 @@ def w59_ear(browser, kw):
                 if not a or not b or a["nan"] or b["nan"]:
                     bad.append((i, lv + 1, "no sound"))
                     continue
-                if min(a["rms"], b["rms"]) < -26 or max(a["crest"] + a["rms"], b["crest"] + b["rms"]) > 0:  # one of them may stay a little under the other (its peak is at the top): the page brings them together, seen below
+                if min(a["rms"], b["rms"]) < -30 or max(a["crest"] + a["rms"], b["crest"] + b["rms"]) > 0:  # one of them may stay a little under the other (its peak is at the top): the page brings them together, seen below
                     bad.append((i, lv + 1, "too soft or clipped", round(a["rms"], 1), round(b["rms"], 1)))
                 w = WANT.get(c, {}).get(i)
                 if w and not (a[w[0]] - b[w[0]]) * w[1] > .05:

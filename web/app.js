@@ -1702,8 +1702,12 @@
     FXD.bufs[key] = buf;
     return buf;
   }
+  // the same room twice is the same room: two sounds that are compared differ by the knob alone. The last six are kept
+  var FXIRS = [];
   function fxIR(ac, secs, bright, spring) {
-    var sr = ac.sampleRate, n = Math.floor(secs * sr), ir = ac.createBuffer(2, n, sr), c, i;
+    var sr = ac.sampleRate, key = [secs.toFixed(3), bright, !!spring, sr].join(), was = FXIRS.filter(function (x) { return x[0] === key; })[0], n = Math.floor(secs * sr), ir, c, i;
+    if (was) return was[1];
+    ir = ac.createBuffer(2, n, sr); FXIRS.push([key, ir]); if (FXIRS.length > 6) FXIRS.shift();
     for (c = 0; c < 2; c++) {
       var d = ir.getChannelData(c), lp = 0;
       for (i = 0; i < n; i++) {
