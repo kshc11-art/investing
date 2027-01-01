@@ -38003,7 +38003,7 @@ def w56_state(browser, kw):
 TH_OPEN = {"std": [40, 45, 50, 55, 59, 64], "half": [39, 44, 49, 54, 58, 63], "dropd": [38, 45, 50, 55, 59, 64], "c6": [36, 45, 50, 55, 59, 64]}
 TH_LET = dict(zip("CDEFGAB", (0, 2, 4, 5, 7, 9, 11)))
 TH_DEG = {"1": (0, 0), "b2": (1, 1), "2": (2, 1), "9": (2, 1), "b3": (3, 2), "3": (4, 2), "4": (5, 3), "s4": (6, 3), "b5": (6, 4), "5": (7, 4), "b6": (8, 5), "6": (9, 5), "b7": (10, 6), "bb7": (9, 6), "7": (11, 6), "8": (12, 0)}
-TH_SCALE = {"maj": ["1", "2", "3", "4", "5", "6", "7"], "min": ["1", "2", "b3", "4", "5", "b6", "b7"]}
+TH_SCALE = {"maj": ["1", "2", "3", "4", "5", "6", "7"], "min": ["1", "2", "b3", "4", "5", "b6", "b7"], "hmin": ["1", "2", "b3", "4", "5", "b6", "7"]}
 TH_CHORD = {"maj": ("", "1 3 5"), "min": ("m", "1 b3 5"), "7": ("7", "1 3 5 b7"), "maj7": ("maj7", "1 3 5 7"), "m7": ("m7", "1 b3 5 b7"), "m7b5": ("m7♭5", "1 b3 b5 b7"), "dim": ("dim", "1 b3 b5"), "dim7": ("dim7", "1 b3 b5 bb7"), "sus4": ("sus4", "1 4 5"), "sus2": ("sus2", "1 2 5"), "5": ("5", "1 5"), "add9": ("add9", "1 3 5 9")}
 TH_IV = {"b3": "단3도", "3": "장3도", "4": "완전4도", "5": "완전5도", "b7": "단7도", "8": "옥타브"}
 
@@ -38061,17 +38061,18 @@ TH_STUB = """(() => {
 })()"""
 
 
-def w57_theory(browser, kw):
-    """v0.35.0 기타 이론: every lesson of data/theory.json. What is drawn, written, tabbed and heard is worked out here again from the
+def th_lessons(browser, kw, part):
+    """v0.35.0 기타 이론: the lessons of data/theory.json (part 1: 1 to 6, 2: the others). What is drawn, written, tabbed and heard is worked out here again from the
     tuning and the steps of a scale: each dot sits on its string and fret and has the name and degree of the note there, each name is
     spelled by its letter, each sound has the pitch of its note; the five questions have one right answer and take it; 내 곡에서 says
     only what the chords of the song say, and has an example without one; 완료 is kept like a tutorial's."""
-    LJ = json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))["lessons"]
+    LA = json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))["lessons"]
+    LJ = LA[:6] if part == 1 else LA[6:]
     errs = []
-    ok([x["id"] for x in LJ] == ["TH%02d" % (i + 1) for i in range(len(LJ))] and len(LJ) >= 3, "W57 the lessons in order (%d)" % len(LJ))
+    ok([x["id"] for x in LA] == ["TH%02d" % (i + 1) for i in range(len(LA))], "W57 the lessons in order (%d)" % len(LA))
     # ---- 1. the words of the data hold nothing the app works out
     for l in LJ:
-        said = [l["t"], l["s"], l["said"], l["play"]["x"], l["song"]["x"]] + [p["x"] for p in l["see"] if "x" in p] + [x["l"] for x in l["hear"]]
+        said = [l["t"], l["s"], l["said"], l["play"]["x"], l["song"]["x"]] + [p["x"] for p in l["see"] if "x" in p] + [x["l"] for x in l["hear"]] + [p["head"] for p in l["see"] if "head" in p] + [y[1] for p in l["see"] if p["p"] == "progs" for y in p["of"]] + [y for q in l["quiz"] for y in q.get("l", [])]
         bare = [re.sub(r"\{[^}]*\}", "", x) for x in said]
         bad = [x for x in bare if re.search(r"[A-G](?![a-z])|\b(?:[IV]{1,3}|[iv]{1,3}|vii)\b", x) or re.search("꼭|바로|따로|보통|—", x)]
         ok(not bad, "W57 %s: no note, chord or roman number written by hand, none of the words we do not use (%r)" % (l["id"], bad))
@@ -38110,9 +38111,13 @@ def w57_theory(browser, kw):
         h = "#learn--theory--" + l["id"]
         go(p, h)
         S = {"root": l["root"]}
-        picks = [x for x in l["see"] if x["p"] == "pick"]
+        picks = [x for x in l["see"] if x["p"] in ("pick", "progs")]
         for x in picks:
+            if x["p"] == "progs":
+                x["of"] = [y[0] for y in x["of"]]
             S[x["v"]] = x.get("first") or x["of"][0]
+        lst = lambda x: x if isinstance(x, list) else (S[x[1:]] if x.startswith("$") else x).split(" ")
+        fill = lambda x: re.sub(r"\{([^}]+)\}", lambda m: th_chord(m.group(1)[2:], S["root"])[2] if m.group(1).startswith("c:") else th_name(*(m.group(1).split("@")[::-1] if "@" in m.group(1) else (S["root"], m.group(1)))), x)
         ok(p.evaluate("() => [...document.querySelectorAll('#view .th > section > .sech')].map(e => e.textContent)") == ["보기", "듣기", "쳐 보기", "맞혀 보기", "내 곡에서"], "W57 %s: the five steps" % l["id"])
         ok(p.locator("#view .btn.pri").count() == 1, "W57 %s: one white button" % l["id"])
 
@@ -38120,7 +38125,8 @@ def w57_theory(browser, kw):
         for v in ([None] + [(x["v"], y) for x in picks for y in x["of"]]):
             if v:
                 S[v[0]] = v[1]
-                p.locator("#thsee [data-th=pick]").filter(has_text=re.compile("^" + re.escape(th_label(v[1]) if v[0] == "deg" else v[1]) + "$")).click()
+                p.locator("#thsee [data-th=pick][data-a='%s:%s']" % v).click()
+                ok(p.locator("#thsee [data-th=pick][data-a='%s:%s'][aria-pressed=true]" % v).count() == 1, "W57 %s %s: picked" % (l["id"], v))
             w = "%s %s" % (l["id"], v or "")
             G = [g for g in p.evaluate(DOTS, "#thsee") if g["p"] != "shape"]
             J = [x for x in l["see"] if x["p"] in ("ruler", "neck")]
@@ -38145,6 +38151,9 @@ def w57_theory(browser, kw):
                     want = [m0 + TH_DEG[k][0] + 12 * o for o in range(j.get("oct", 1)) for k in K]
                     got = [d["m"] for d in g["d"]]
                     ok(got[:len(want)] == want and len(got) <= len(want) + 1 and g["d"][0]["st"] == j["st"] and g["d"][0]["n"] == root and max(f for _, f in at) - min(f for _, f in at) <= 4 and len(set(at)) == len(at), "W57 %s: the tones in order under one hand (%r)" % (w, at))
+            T = p.evaluate("() => [[...document.querySelectorAll('#thsee > .th-t:not(.th-iv), #thsee > .th-hd')].map(e => e.textContent), document.getElementById('thsaid').textContent, document.getElementById('thdo').textContent]")
+            ok(T == [[fill(x) for j in l["see"] for x in ([j["head"]] if "head" in j else [j["x"]] if j["p"] == "t" else [])], fill(l["said"]), fill(l["play"]["x"])], "W57 %s: the names in the words are those of the key in use (%r)" % (w, T))
+            rows = [x for x in l["see"] if x["p"] == "row"]
             for j in l["see"]:
                 if j["p"] == "iv":
                     t = " ".join(p.inner_text("#thsee .th-iv").split())
@@ -38152,13 +38161,13 @@ def w57_theory(browser, kw):
                     hot = [d for g in G for d in g["d"] if " h" in d["c"]]
                     ok([d["k"] for d in hot] == [S["deg"]], "W57 %s: the one looked at is lit (%r)" % (w, hot))
                 if j["p"] == "row":
-                    r = p.evaluate("() => [...document.querySelectorAll('#thsee .thr.sm .thc')].map(e => [e.dataset.n, e.dataset.u])")
-                    hot = p.evaluate("() => [...document.querySelectorAll('#thsee .thr .thc.h')].map(e => e.dataset.u)") if j.get("hot") else []
-                    ok(r == [[th_name(S["root"], k), th_label(k)] for k in TH_SCALE[j["deg"]]] and hot == [th_label(k) for k in j.get("hot", [])] and len({x[0][0] for x in r}) == 7, "W57 %s: seven names, seven letters (%r)" % (w, r))
+                    R3 = p.evaluate("i => [...document.querySelectorAll('#thsee .thr.sm')[i].querySelectorAll('.thc')].map(e => [e.dataset.n, e.dataset.u, e.classList.contains('h')])", rows.index(j))
+                    r, hot = [x[:2] for x in R3], [x[1] for x in R3 if x[2]]
+                    ok(r == [[th_name(S["root"], k), th_label(k)] for k in (TH_SCALE[j["deg"]] if isinstance(j["deg"], str) else j["deg"])] and hot == [th_label(k) for k in j.get("hot", [])] and len({x[0][0] for x in r}) == 7, "W57 %s: seven names, seven letters (%r)" % (w, r))
                 if j["p"] == "chords":
                     r = p.evaluate("k => [...document.querySelectorAll('#thsee .thr .thc[data-at^=\"' + k + '-\"]')].map(e => [e.dataset.n, e.dataset.u, e.classList.contains('h'), e.dataset.a.split(':')[1].split(',').map(Number)])", j["key"])
-                    c = [th_chord(x, S["root"]) for x in j["of"]]
-                    ok([x[:3] for x in r] == [[z[2], z[3] or (j.get("sub") or [""] * len(c))[i], j["of"][i] in (j.get("hot") or [])] for i, z in enumerate(c)] and all(th_held(x[3], z) for x, z in zip(r, c)), "W57 %s: each chord by name and number, and as it sounds (%r)" % (w, [x[:2] for x in r]))
+                    c = [th_chord(x, S["root"]) for x in lst(j["of"])]
+                    ok([x[:3] for x in r] == [[z[2], z[3], lst(j["of"])[i] in (j.get("hot") or [])] for i, z in enumerate(c)] and all(th_held(x[3], z) for x, z in zip(r, c)), "W57 %s: each chord by name and number, and as it sounds (%r)" % (w, [x[:2] for x in r]))
             sh = [x for x in l["see"] if x["p"] == "shapes"]
             G = [g for g in p.evaluate(DOTS, "#thsee") if g["p"] == "shape"]
             for g, x in zip(G, [x for y in sh for x in y["of"]]):
@@ -38173,7 +38182,7 @@ def w57_theory(browser, kw):
             q = l["play"]["seq"]
             if q.get("chords"):
                 cols = p.evaluate("() => [...document.querySelectorAll('#thtab .tht-c')].map(c => [c.querySelector('.tht-u').textContent, [...c.querySelectorAll('[data-thm]')].map(g => Number(g.dataset.thm))])")
-                c = [th_chord(x, S["root"]) for x in q["chords"]]
+                c = [th_chord(x, S["root"]) for x in lst(q["chords"])]
                 ok([x[0] for x in cols] == [z[2] for z in c] and all(th_held(x[1], z) for x, z in zip(cols, c)), "W57 %s: the tab holds the chords of the exercise (%r)" % (w, [x[0] for x in cols]))
             if q.get("deg"):
                 m = [d["m"] - tab["d"][0]["m"] for d in tab["d"]]
@@ -38194,32 +38203,37 @@ def w57_theory(browser, kw):
             want = None if e in ("ch", "prog") else [m0, m0 + 12, m0 + 24] if e == "oct" else [m0, m0 + 1, m0, m0 + 1] if e == "half" else [m0, m0 + TH_DEG[a][0], m0, m0 + TH_DEG[a][0]] if e == "iv" else [m0 + TH_DEG[k][0] for k in TH_SCALE[a] + ["8"]]
             p.evaluate("() => { window.__snd = []; window.__lit = []; const o = new MutationObserver(() => document.querySelectorAll('#thsee .thd.on').forEach(g => window.__lit.push(Number(g.dataset.thm)))); window.__on = []; const q = new MutationObserver(() => { const e = document.querySelector('#thsee .on'), a = e && e.dataset.at.split(' ')[0].replace(/^[a-z]-/, ''); if (a && window.__on[window.__on.length - 1] !== a) window.__on.push(a); }); q.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); o.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); }")
             b = p.locator("#view .th-hear [data-th=play]").nth(i)
+            ROW = "() => [...document.querySelectorAll('#thsee .thr .thc')].map(x => x.dataset.u)"
+            r0 = p.evaluate(ROW)
             b.click()
+            if x.get("alt"):
+                ok(p.evaluate(ROW)[:4] == [j for j in l["see"] if j.get("alt")][0]["alt"] and p.locator("#thsee .thc.h").count() == 0, "W57 %s: the other way, the row shows its chords (%r)" % (l["id"], p.evaluate(ROW)[:4]))
             ok(b.get_attribute("aria-pressed") == "true", "W57 %s: %s plays" % (l["id"], x["l"]))
             if want:
                 wait("n => window.__snd.length >= n", len(want))
             wait("() => !document.querySelector('#view [data-th=play][aria-pressed=true]')")
-            got = heard()
+            ok(p.evaluate(ROW) == r0, "W57 %s: and its own again at the end" % l["id"])
+            G7 = heard()
             if not want:
                 # a chord, string by string and then together; or chords one after the other, each struck twice
                 key = S["root"] if not x.get("up") else th_name(S["root"], "2")
                 C = [th_chord(a, key)] if e == "ch" else [th_chord(y, key) for y in a.split(" ")]
-                m = [round(y) for _, y in got]
+                m = [round(y) for _, y in G7]
                 if e == "ch":
                     n = len(m) // 2
                     good = m[:n] == m[n:] == sorted(m[:n]) and th_held(m[:n], C[0])
                 else:
                     T = [[]]
-                    for (t0, y0), (t1, y1) in zip([(None, None)] + got, got):
+                    for (t0, y0), (t1, y1) in zip([(None, None)] + G7, G7):
                         if t0 is not None and t1 - t0 > 0.1:
                             T.append([])
                         T[-1].append(round(y1))
                     good = len(T) == 2 * len(C) and all(T[2 * i] == T[2 * i + 1] and th_pc(z[0]) == min(T[2 * i]) % 12 and {y % 12 for y in T[2 * i]} == {(th_pc(z[0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[z[1]][1].split()} for i, z in enumerate(C))
-                ok(good and max(abs(y - round(y)) for _, y in got) < 0.06, "W57 %s: %s sounds %s (%r)" % (l["id"], x["l"], " ".join(z[2] for z in C), m))
+                ok(good and max(abs(y - round(y)) for _, y in G7) < 0.06, "W57 %s: %s sounds %s (%r)" % (l["id"], x["l"], " ".join(z[2] for z in C), m))
                 seen = p.evaluate("() => window.__on")
                 ok(seen == [y for i, y in enumerate([a] if e == "ch" else a.split(" ")) if not i or a.split(" ")[i - 1] != y] and p.locator("#view .th .on").count() == 0, "W57 %s: the chord that sounds is lit, one after the other, and out at the end (%r)" % (l["id"], seen))
                 continue
-            ok([round(y) for _, y in got] == want and max(abs(y - round(y)) for _, y in got) < 0.06, "W57 %s: %s sounds as it is called, within 6 cents (%r, %r)" % (l["id"], x["l"], want, [round(y, 2) for _, y in got]))
+            ok([round(y) for _, y in G7] == want and max(abs(y - round(y)) for _, y in G7) < 0.06, "W57 %s: %s sounds as it is called, within 6 cents (%r, %r)" % (l["id"], x["l"], want, [round(y, 2) for _, y in G7]))
             lit = set(p.evaluate("() => window.__lit"))
             ok(lit and {m % 12 for m in lit} <= {m % 12 for m in want} and p.locator("#view .th .on").count() == 0, "W57 %s: what sounds is lit, and out at the end (%r)" % (l["id"], sorted(lit)))
         # the exercise: four clicks, then a click and a note a beat
@@ -38286,9 +38300,9 @@ def w57_theory(browser, kw):
                     s, n = re.match(r"(\d)번 줄에서 ([A-G]) 자리", ask).groups()
                     want = [x for x in opts if (TH_OPEN["std"][6 - int(s)] + int(x)) % 12 == TH_LET[n]]
                 elif Q["q"] == "deg":
-                    r, sc, k = re.match(r"(.+) (메이저|마이너)의 (.+)도", ask.replace("\u00a0", " ")).groups()
+                    r, sc, k = re.match(r"(.+?) (메이저|하모닉 마이너|마이너)의 (.+)도", ask.replace("\u00a0", " ")).groups()
                     want = [x for x in opts if x == th_name(r, k.replace("♭", "b"))]
-                    ok(len({th_pc(x) for x in opts}) == len(opts) == 4 and k.replace("♭", "b") in TH_SCALE[{"메이저": "maj", "마이너": "min"}[sc]], "W57 %s: four names, four sounds (%r)" % (l["id"], opts))
+                    ok(len({th_pc(x) for x in opts}) == len(opts) == 4 and k.replace("♭", "b") in TH_SCALE[{"메이저": "maj", "마이너": "min", "하모닉 마이너": "hmin"}[sc]], "W57 %s: four names, four sounds (%r)" % (l["id"], opts))
                 elif Q["q"] == "tone":
                     r, t, k = re.match(r"([A-G][♯♭]?)(.*) 코드의 (.+)도", ask.replace("\u00a0", " ")).groups()
                     t, k = next(x for x in TH_CHORD if TH_CHORD[x][0] == t), k.replace("♭", "b")
@@ -38297,6 +38311,20 @@ def w57_theory(browser, kw):
                 elif Q["q"] in ("roman", "number"):
                     r, x = re.match(r"([A-G][♯♭]?) 키(?:의|에서) (.+)", ask.replace("\u00a0", " ")).groups()
                     want = [y for y in opts if (y == th_chord(x, r)[2] if Q["q"] == "roman" else th_chord(y, r)[2] == x)]
+                elif Q["q"] == "odd":
+                    r = re.match(r"([A-G][♯♭]?) 메이저 키에 없는 코드", ask.replace("\u00a0", " ")).group(1)
+                    want = [x for x in opts if x not in [th_chord(y, r)[2] for y in ("I", "ii", "iii", "IV", "V", "vi", "vii°")]]
+                elif Q["q"] in ("ear", "prog") and not opts[0].startswith("ch:") and not opts[0].startswith("scale:"):
+                    # chords one after the other: which of the progressions moves like this
+                    wait("() => window.__snd.length && !document.querySelector('#thquiz [data-th=play][aria-pressed=true]')")
+                    g = heard()
+                    T = [[round(g[0][1])]]
+                    for (t0, _), (t1, y1) in zip(g, g[1:]):
+                        if t1 - t0 > 0.1:
+                            T.append([])
+                        T[-1].append(round(y1))
+                    T = [{m % 12 for m in x} for i, x in enumerate(T) if Q["q"] == "prog" or i % 2 == 0]
+                    want = [y for y in opts if any([{(z + s) % 12 for z in t} for t in T] == [{(th_pc(c[0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[c[1]][1].split()} for c in (th_chord(u, "C") for u in y.replace("prog:", "").split(" "))] for s in range(12))]
                 elif Q["q"] == "ear" and opts[0].startswith("ch:") or Q["q"] == "next":
                     wait("() => window.__snd.length && !document.querySelector('#thquiz [data-th=play][aria-pressed=true]')")
                     g = heard()
@@ -38325,10 +38353,11 @@ def w57_theory(browser, kw):
         ok(p.evaluate("k => window.FLEXAPP.REC().tut[k].q", l["id"]) == 4, "W57 %s: the last result is kept, no other" % l["id"])
 
         # ---- 5. 내 곡에서
-        sg = p.evaluate("""() => { const e = document.getElementById('thsong'); return { t: e.innerText, c: [...e.querySelectorAll('.thc')].map(x => [x.dataset.n, x.dataset.u || '', x.classList.contains('h')]), mv: [...e.querySelectorAll('.mvd')].map(x => x.dataset.k), a: [...e.querySelectorAll('a')].map(a => [a.getAttribute('href'), a.dataset.hq]) }; }""")
+        sg = p.evaluate("""() => { const e = document.getElementById('thsong'); return { t: e.innerText, c: [...e.querySelectorAll('.thc')].map(x => [x.dataset.n, x.dataset.u || '', x.classList.contains('h')]), mv: [...e.querySelectorAll('.mvd')].map(x => x.dataset.k), a: [...e.querySelectorAll('a')].map(a => [a.getAttribute('href'), a.textContent]) }; }""")
         rid = sg["a"][0][0].split("--")[1]
         song = next(s for s in json.load(open(os.path.join(ROOT, "data", "songs.json"), encoding="utf-8"))["songs"] if s["rig"] == rid)
-        sec = next(x for x in song["perform"]["sections"] if x["name"] == sg["a"][0][1])
+        sec = song["perform"]["sections"][int(sg["a"][0][0].split("--")[3]) - 1]
+        ok(sg["a"][0][1].endswith("%s · %s ›" % (song["title"], sec["name"])), "W57 %s: the way to the 구간 says which (%r)" % (l["id"], sg["a"][0]))
         CH = [x.replace("#", "♯") for x in re.findall(r"[A-G][#♯♭]?(?:maj7|m7|dim7|dim|m|7|6|ø)?(?:/[A-G][#♯♭]?)?", re.sub(r"\([^)]*\)", " ", sec["chords"]))]
         CH = [x for i, x in enumerate(CH) if not i or CH[i - 1] != x]
         R = lambda x: re.match("[A-G][♯♭]?", x).group(0)
@@ -38347,6 +38376,22 @@ def w57_theory(browser, kw):
             sc = [th_name(key, k) for k in TH_SCALE["maj"]]
             into = [x for x in roots[:6] if th_pc(x) in [th_pc(y) for y in sc]]
             ok([x[0] for x in sg["c"]] == sc and {x[0] for x in sg["c"] if x[2]} == {y for y in sc if th_pc(y) in [th_pc(x) for x in into]} and "%d개 가운데 %d개" % (len(roots[:6]), len(into)) in sg["t"], "W57 %s: the key of %s and how many roots are in it (%r)" % (l["id"], rid, sg["t"][:80]))
+        elif l["song"]["find"] in ("prog", "minorV", "borrow"):
+            SUF = {"": "maj", "m": "min", "7": "7", "maj7": "maj7", "m7": "m7"}
+            T = lambda x: SUF[re.match("[A-G][♯♭]?([^/]*)", x).group(1)]
+            more = re.search(r"\((\S+) ([A-G][♭♯]?)장조\)", song["perform"]["key"])
+            key = more.group(2) if more and sec["name"].startswith(more.group(1)) else re.match("([A-G][♭♯]?)(장조|단조)", song["perform"]["key"]).group(1)
+            tones = lambda x: {(th_pc(R(x)) - th_pc(key) + TH_DEG[k][0]) % 12 for k in TH_CHORD[T(x)][1].split()}
+            n = [x[0] for x in sg["c"]]
+            ok(all(tones(x[0]) == {(th_pc(th_chord(x[1], "C")[0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[th_chord(x[1], "C")[1]][1].split()} for x in sg["c"]), "W57 %s: each chord of %s %s has its number (%r)" % (l["id"], rid, sec["name"], sg["c"]))
+            if l["song"]["find"] == "prog":
+                u = [x[1] for x in sg["c"]]
+                ok(any(u == q.split()[i:] + q.split()[:i] for q in l["song"]["of"] for i in range(len(q.split()))) and any(CH[i:i + len(n)] == n for i in range(len(CH))), "W57 %s: a progression of the lesson stands in %s %s as shown (%r)" % (l["id"], rid, sec["name"], sg["c"]))
+            else:
+                once = [x for i, x in enumerate(CH) if x not in CH[:i]][:6]
+                MAJ, MIN = {TH_DEG[k][0] for k in TH_SCALE["maj"]}, {TH_DEG[k][0] for k in TH_SCALE["min"]}
+                want = [x for x in once if (tones(x) <= MIN and not tones(x) <= MAJ if l["song"]["find"] == "borrow" else (th_pc(R(x)) - th_pc(key)) % 12 == 7 and T(x) in ("maj", "7"))]
+                ok(n == once and [x[0] for x in sg["c"] if x[2]] == want and len(want) >= 1 and ("3도 " + th_name(key, "7") if l["song"]["find"] == "minorV" else key + " 마이너에서") in sg["t"].replace("\n", " "), "W57 %s: lit in %s %s are those not of the key (%r, %r)" % (l["id"], rid, sec["name"], sg["c"], want))
         elif l["song"]["find"] in ("tones", "kinds", "roman"):
             SUF = {"": "maj", "m": "min", "7": "7", "maj7": "maj7", "m7": "m7", "ø": "m7b5", "dim7": "dim7", "dim": "dim", "6": "maj"}
             T = lambda x: SUF[re.match("[A-G][♯♭]?([^/]*)", x).group(1)]
@@ -38370,10 +38415,35 @@ def w57_theory(browser, kw):
     for l in LJ:
         go(p, "#learn--theory--" + l["id"])
         o = p.evaluate("() => { const e = document.getElementById('thsong'); return [e.querySelectorAll('.thc').length, e.querySelectorAll('a').length]; }")
-        ok(o[0] >= 4 and o[1] == 0, "W57 %s: without a song that has it, an example (%r)" % (l["id"], o))
+        ok(o[0] >= 3 and o[1] == 0, "W57 %s: without a song that has it, an example (%r)" % (l["id"], o))
 
+    ctx.close()
+    ok(not errs, "W57 theory: page errors: %s" % errs[:3])
+
+
+def w57_theory(browser, kw):
+    th_lessons(browser, kw, 1)
+
+
+def w57_theory2(browser, kw):
+    th_lessons(browser, kw, 2)
+
+
+def w57_thlook(browser, kw):
+    """v0.35.0 기타 이론: the list, 완료, and how the list and every lesson look at every size, with a question answered"""
+    LA = json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))["lessons"]
+    errs = []
+    ctx = browser.new_context(**kw)
+    p = ctx.new_page()
+    p.on("pageerror", lambda e: errs.append(str(e)))
+    p.goto(URL)
     # ---- 7. done: kept like a tutorial's, counted in the list, exported, read back
     go(p, "#learn--theory--TH01")
+    for i in range(5):
+        p.click("[data-th=%s]" % ("next" if i else "quiz"))
+        p.locator("#thquiz [data-th=ans]").first.click()
+    p.click("[data-th=next]")
+    last = int(re.search(r"다섯 가운데 (\d)", p.inner_text("#thquiz")).group(1))
     p.click("[data-tut=TH01][data-v=done]")
     p.wait_for_timeout(100)
     ok(p.evaluate("() => { const a = document.querySelectorAll('#view .btn.pri'); return a.length === 1 && a[0].getAttribute('href'); }") == "#learn--theory--TH02", "W57 after 완료 the next lesson is the white button")
@@ -38381,8 +38451,8 @@ def w57_theory(browser, kw):
     p.reload()
     go(p, "#learn--theory")
     li = p.evaluate("() => [document.querySelector('#view h2 .n').textContent, [...document.querySelectorAll('#view .thl a')].map(a => [a.getAttribute('href'), a.getAttribute('aria-label'), !!a.querySelector('.thk.y')])]")
-    ok(li[0] == "1/%d" % len(LJ) and [x[0] for x in li[1]] == ["#learn--theory--" + l["id"] for l in LJ] and [x[2] for x in li[1]] == [True] + [False] * (len(LJ) - 1) and li[1][0][1].endswith("끝"), "W57 the list: what is done (%r)" % li[0])
-    ok(p.evaluate("() => { const r = window.FLEXAPP.REC().tut.TH01; return [r.st, r.q]; }") == ["done", 4], "W57 kept with the tutorials, the last result with it")
+    ok(li[0] == "1/%d" % len(LA) and [x[0] for x in li[1]] == ["#learn--theory--" + l["id"] for l in LA] and [x[2] for x in li[1]] == [True] + [False] * (len(LA) - 1) and li[1][0][1].endswith("끝"), "W57 the list: what is done (%r)" % li[0])
+    ok(p.evaluate("() => { const r = window.FLEXAPP.REC().tut.TH01; return [r.st, r.q]; }") == ["done", last], "W57 kept with the tutorials, the last result with it")
     go(p, "#learn")
     f = p.evaluate("() => [...document.querySelectorAll('#view .parts a')].map(a => [a.getAttribute('href'), a.textContent.trim()])")
     ok(f[0] == ["#learn--theory", "기타 이론"] and ["#learn--fb", "지판"] in f, "W57 기타 이론 stands first in 배우기 (%r)" % f[:2])
@@ -38400,7 +38470,7 @@ def w57_theory(browser, kw):
         p = c.new_page()
         p.on("pageerror", lambda e: errs.append(str(e)))
         p.goto(URL)
-        for h in ["#learn--theory"] + ["#learn--theory--" + l["id"] for l in LJ]:
+        for h in ["#learn--theory"] + ["#learn--theory--" + l["id"] for l in LA]:
             go(p, h)
             r = w55_look(p)
             if "TH" in h:
@@ -38409,7 +38479,7 @@ def w57_theory(browser, kw):
                 r += [x for x in w55_look(p) if x not in r]
             ok(r == [] and w55_safari(p, W55_LOOK) == [], "W57 %s %dx%d%s: nothing cut, 44 px, 4.5:1, one strong button (%r)" % (h, vp[0], vp[1], " large text" if uiz else "", r[:5]))
         c.close()
-    ok(not errs, "W57 theory: page errors: %s" % errs[:3])
+    ok(not errs, "W57 look: page errors: %s" % errs[:3])
 
 
 def main():
@@ -38604,6 +38674,8 @@ def main():
             w55_learn(browser, kw)
             w56_play(browser, kw)
             w57_theory(browser, kw)
+            w57_theory2(browser, kw)
+            w57_thlook(browser, kw)
             w55_rig(browser, kw)
             w56_make(browser, kw)
             w55_dev(browser, kw)
