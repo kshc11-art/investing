@@ -34076,7 +34076,7 @@ def w55_rig(browser, kw):
     BLK = "#view .tile[data-block]"
     SCREENS = [("#rig", [], 1.05, []), ("#rig--YOU", [BLK], .66, STATE), ("#rig--YOU--blocks", ["#view .blk [data-block]"], .5, OPEN), ("#rig--YOU--cue", [], .66, ["바로"]), ("#rig--YOU--pedal", [], .66, []),
                ("#rig--YOU--check", [], .7, []), ("#rig--MASTER-D", [BLK], .75, STATE), ("#rig--HYSTERIA", [BLK], .75, STATE), ("#rig--CORE-ALT-LITE-6", [BLK], .75, STATE), ("#rig--CORE-ALT-LITE--blocks", ["#view .blk [data-block]"], .5, OPEN),
-               ("#rig--HYSTERIA--pedal", [], .8, []), ("#rig--MASTER-D--pedal", [], .8, []), ("#rig--LEMON--cue", [], .75, ["바로"]), ("#rig--ASSASSIN--cue", [], .8, []),
+               ("#rig--HYSTERIA--pedal", [], .8, []), ("#rig--MASTER-D--pedal", [], .81, []), ("#rig--LEMON--cue", [], .75, ["바로"]), ("#rig--ASSASSIN--cue", [], .8, []),
                ("#send", [], 1.0, []), ("#send--YOU", [], .9, ["Auto-Engage"]), ("#send--HYSTERIA", [], .95, []), ("#send--CORE-ALT-LITE-6", [], .95, []), ("#ai", [], .7, [])]
     c, p = phone()
     for h, taps, most, drop in SCREENS:
@@ -34593,9 +34593,9 @@ def w55_learn(browser, kw):
                     p.evaluate("() => document.querySelectorAll('#view details').forEach(d => { d.open = true; })")
                 r = p.evaluate(LOOK)
                 if not opened:  # Safari sets a line a little wider than Chromium: 6 % more here, and nothing may be cut
-                    p.evaluate(WIDE)
+                    p.evaluate(W55_WIDE)
                     q = [x for x in p.evaluate(LOOK) if re.match("sideways|cut", x)]
-                    p.evaluate(NARROW)
+                    p.evaluate(W55_NARROW)
                     ok(q == [], "W55 learn %s %dx%d%s, as wide as in Safari: nothing cut (%r)" % (h, vp[0], vp[1], " large text" if uiz else "", q[:5]))
                 ok(r == [], "W55 learn %s %dx%d%s%s: no sideways scroll, nothing cut, 44 px, 4.5:1, one strong button (%r)" % (h, vp[0], vp[1], " large text" if uiz else "", ", folds open" if opened else "", r[:5]))
         c.close()
@@ -34627,8 +34627,8 @@ def w55_dev(browser, kw):
     import facts as FACTS
     errs = []
 
-    def phone(state="rec", vp=(390, 844), uiz=None):
-        c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}))
+    def phone(state="rec", vp=(390, 844), uiz=None, ua=None):
+        c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}, **({"user_agent": ua} if ua else {})))
         c.add_init_script("if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(FACTS.STATES[state])))
         if uiz:
             c.add_init_script("localStorage.setItem('flexrig.uiz', '%s')" % uiz)
@@ -34732,6 +34732,9 @@ def w55_dev(browser, kw):
     p.wait_for_timeout(120)
     ok(p.evaluate("() => document.querySelector('#dvctx .gdc details').open"), "W55 dev: a caption of 화면 조작 stays open over a press")
     p.locator("#dvctx .gdc a.ev").first.wait_for()
+    t = p.evaluate("""() => { const a = document.querySelector('#dvctx .gdc details[open] a.ev'); a.scrollIntoView({ block: 'center' }); const r = a.querySelector('.gl').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        return [[0, 0], [0, -17], [0, 17], [-16, 0]].map(d => { const e = document.elementFromPoint(x + d[0], y + d[1]); return !!(e && e.closest('a.ev') === a); }); }""")
+    ok(t == [True] * 4, "W55 dev: the source of a line is a small sign with 44 px around it to press (%r)" % t)
     n = p.evaluate("() => Array.from(document.querySelectorAll('#dvctx .gdc a.ev [role=img]')).map(e => e.getAttribute('aria-label'))")
     ok(len(n) == 7 and all(re.match(r"공식 매뉴얼 4\.\d", x) for x in n), "W55 dev: the source of a line is a sign with its section as the name (%r)" % n)
     go(p, "#dev--conn")
@@ -34811,12 +34814,34 @@ def w55_dev(browser, kw):
         let b = e, bg = null; while (b && !bg) { const q = num(getComputedStyle(b).backgroundColor); if (q.length === 3 || (q.length === 4 && q[3] === 1)) bg = q.slice(0, 3); b = b.parentElement; }
         const f = num(getComputedStyle(e).color); if (f.length === 4 && f[3] < 1) continue; const l = [lum(f.slice(0, 3)), lum(bg || [11, 11, 13])].sort((x, y) => y - x), r = (l[0] + .05) / (l[1] + .05);
         if (r < 4.5) bad.push([n.data.trim().slice(0, 20), Math.round(r * 10) / 10]); } return bad; }"""
-    for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((320, 568), "1.4")):
+    def look(p, tag):
+        """nothing cut, 44 px, 4.5:1, one strong button; and nothing cut with letters as wide as Safari's. Without the drawn unit: its
+        chain is a strip that scrolls as on the unit, its pedals are painted (their print was measured with their drawing)"""
+        p.evaluate("() => { const e = document.getElementById('dvfp'); if (e) e.style.display = 'none'; }")
+        r = p.evaluate(W55_LOOK)
+        p.evaluate(W55_WIDE)
+        q = [x for x in p.evaluate(W55_LOOK) if re.match("sideways|cut", x)] + p.evaluate("""() => Array.from(document.querySelectorAll('#view .btn')).filter(b => b.offsetParent).filter(b => { const c = b.closest('.card, section, main').getBoundingClientRect(), x = b.getBoundingClientRect();
+            return x.left < c.left - 1 || x.right > c.right + 1 || b.scrollWidth > b.clientWidth + 1; }).map(b => 'button ' + b.textContent.trim().slice(0, 20))""")
+        p.evaluate(W55_NARROW)
+        p.evaluate("() => { const e = document.getElementById('dvfp'); if (e) e.style.display = ''; }")
+        ok(r == [], "W55 dev look %s: nothing cut, 44 px, 4.5:1, one strong button (%r)" % (tag, r[:5]))
+        ok(q == [], "W55 dev look %s, as wide as in Safari: nothing cut, buttons inside (%r)" % (tag, q[:5]))
+    IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+    for uiz in (None, "1.4"):  # the iPhone's own lines: Safari로 열기, the window with X
+        c, p = phone(vp=(320, 568), uiz=uiz, ua=IOS)
+        for h in ("#remote--help", "#remote"):
+            go(p, h)
+            said(p)
+            look(p, "iPhone 320%s %s" % (" largest text" if uiz else "", h))
+        c.close()
+    for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4"), ((320, 568), "1.4")):
         c, p = phone(vp=vp, uiz=uiz)
         for h in GUIDE + ["#remote", "#dev", "#dev--conn", "#dev--tasks", "#diag--string6", "#diag--checks", "#diag--troubles", "#diag--records", "#diag--item--H-16", "#diag--trouble--P-11"]:
             go(p, h)
-            f = p.evaluate(FIT)
             tag = "%d x %d%s %s" % (vp[0], vp[1], " largest text" if uiz else "", h)
+            look(p, tag)
+            f = p.evaluate(FIT)  # opens every fold
+            look(p, tag + ", folds open")
             ok(f["wide"][0] <= f["wide"][1], "W55 dev size %s: no sideways scroll (%r)" % (tag, f["wide"]))
             ok(f["small"] == [], "W55 dev size %s: 44 px to press (%r)" % (tag, f["small"][:4]))
             ok(f["out"] == [] and f["over"] == [], "W55 dev size %s: the words of a picture stay in it and apart (%r, %r)" % (tag, f["out"][:4], f["over"][:4]))

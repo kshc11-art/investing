@@ -9729,10 +9729,11 @@
     // focus inside the old screen: the same control on a redraw of this screen, else the screen itself (not BODY)
     var ae = document.activeElement, fin = ae && ae !== view && view.contains(ae), fk = fin && ROUTEH === location.hash ? fKey(ae) : null;
     // the same screen drawn again (a step ticked, a result kept): the folds the person had open stay open
-    var was = ROUTEH === location.hash ? $$('details', view).map(function (d) { return d.open; }) : [];
+    // (only: none is closed by it); back at a screen left by a link, those of its history entry (placeOf)
+    var was = ROUTEH === location.hash ? folds() : null, back = came ? placeOf() : null;
     ROUTEH = location.hash;
     view.innerHTML = html;
-    if (was.indexOf(true) >= 0) { var now = $$('details', view); if (now.length === was.length) now.forEach(function (d, i) { if (was[i]) d.open = true; }); }
+    if (was) foldsBack(was, true); else if (back) foldsBack(back);
     signsHead();
     lastKeep();
     if (fin) fGo(fFind(view, fk) || view);
@@ -9755,7 +9756,7 @@
       var el = document.getElementById(anchor);
       if (el) { el.scrollIntoView(); hitSoon(came && hit, el); return; }
     }
-    if (came && placeBack()) return;
+    if (back) { var toY = function () { if (location.hash === back.h) window.scrollTo(0, back.y); }; toY(); setTimeout(toY, 0); return; } // and after the jump of a Rig's address to its part (V.rig)
     hitSoon(came && hit);
     if (name === 'diag' && parts[0] === 'env' && document.getElementById('envc')) { document.getElementById('envc').scrollIntoView({ block: 'start' }); return; }
     window.scrollTo(0, name === 'find' ? findY() : segY(view));
@@ -9776,22 +9777,27 @@
   // v0.34.1 (review use5): most sentences of a guide, a lesson and a Rig stand in folds now, so the entry that is left by a link
   // (nav) keeps which folds were open and the place; coming back to it (its history state is there) puts both back. A visit by a
   // link or a tab is a new entry without one. 찾기 keeps its own (flexFind)
+  function folds() {
+    var o = { f: '', t: [] };
+    $$('#view details').forEach(function (x) { o.f += x.open ? 1 : 0; if (x.open) o.t.push(foldName(x)); });
+    return o;
+  }
+  function foldName(x) { return (($('summary', x) || x).textContent || '').slice(0, 40); }
+  function foldsBack(o, only) {
+    var d = $$('#view details'), same = d.length === String(o.f).length;
+    d.forEach(function (x, i) {
+      if (same) { if (o.f.charAt(i) === '1') x.open = true; else if (!only) x.open = false; }
+      else if (!only && o.t.indexOf(foldName(x)) >= 0) x.open = true; // other folds than then (a record made meanwhile): by their names
+    });
+  }
   function keepPlace() {
+    var o = folds();
     if (/^#(?:find|play)/.test(location.hash)) return;
-    var d = $$('#view details'), o = { h: location.hash, y: window.scrollY || 0, f: d.map(function (x) { return x.open ? 1 : 0; }).join(''), t: [] };
-    d.forEach(function (x) { if (x.open) o.t.push((($('summary', x) || x).textContent || '').slice(0, 40)); });
+    o.h = location.hash; o.y = window.scrollY || 0;
     try { history.replaceState({ flexPlace: o }, ''); } catch (e) { /* refused: back opens the top */ }
   }
-  function placeBack() {
-    var o, d, y;
-    try { o = history.state && history.state.flexPlace; } catch (e) { o = null; }
-    if (!o || o.h !== location.hash || typeof o.y !== 'number') return false;
-    d = $$('#view details');
-    if (d.length === String(o.f).length) d.forEach(function (x, i) { x.open = o.f.charAt(i) === '1'; });
-    else d.forEach(function (x) { if (o.t.indexOf((($('summary', x) || x).textContent || '').slice(0, 40)) >= 0) x.open = true; }); // other folds than then (a record made meanwhile)
-    y = function () { if (location.hash === o.h) window.scrollTo(0, o.y); };
-    y(); setTimeout(y, 0); // and after the jump of a Rig's address to its part (V.rig)
-    return true;
+  function placeOf() {
+    try { var o = history.state && history.state.flexPlace; return o && o.h === location.hash && typeof o.y === 'number' && Array.isArray(o.t) ? o : null; } catch (e) { return null; }
   }
   // v0.34.1 (review use4): a row of 찾기 leads to where its word stands: what was typed, whole, is brought into sight, out of its
   // fold when it is in one. Of several words only a fold is opened, and only when none of them is anywhere in sight on the screen
