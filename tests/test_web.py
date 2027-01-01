@@ -24668,23 +24668,24 @@ def w49_checks(browser, kw):
     put("YOU", "A2 DRIVE", 5.5)
     ok([x.split(" / ")[0] for x in res()] == ["A2 DRIVE 3.5 dB 큼 · 이 Scene에서만 켜진 음량 블록 없음 · Scene 음량용 블록 넣기"], "W49 level: a Scene without such a block (%r)" % res())
     put("YOU", "A1 CLEAN", 2)
-    ok(res()[:1] == ["A1 CLEAN 기준 Scene · 0으로 적고 나머지를 비교"], "W49 level: the reference Scene is not something to turn (%r)" % res()[:1])
+    # v0.34.2: the other Scenes are compared with what the reference shows
+    ok(page.evaluate(DIFF)[0] == "0.0 dB" and [x.split(" · ")[0] for x in res()] == ["A2 DRIVE 1.5 dB 큼"], "W49 level: the reference Scene is not something to turn (%r, %r)" % (page.evaluate(DIFF), res()))
     # every design: the block named is on in that Scene and off in all others, and never a Volume, an amp or a cab
     bad, seen = [], []
     for rid, d in sorted(rigs().items()):
         go(page, "#rig--%s--level" % rid)
         ss = page.evaluate("() => Array.from(document.querySelectorAll('#view [data-lvl]')).map(i => i.getAttribute('data-lvl').split('|')[1])")
         tgt = page.evaluate("() => Array.from(document.querySelectorAll('#view [data-lvl]')).map(i => parseFloat(i.closest('tr').children[1].textContent.replace('−', '-')))")
-        for s, t in zip(ss, tgt):
-            put(rid, s, t + 6)
+        for i, (s, t) in enumerate(zip(ss, tgt)):  # v0.34.2 the first is the reference: the meter says −20 there, 6 dB too much everywhere else
+            put(rid, s, -20 + t - tgt[0] + (6 if i else 0))
         lines = [x for x in res()]
-        if len(lines) != len(ss):
+        if len(lines) != len(ss) - 1:
             bad.append("%s: %d lines of %d" % (rid, len(lines), len(ss)))
         for ln in lines:
             m = re.match(r"([AB][123] [^·]*?) 6 dB 큼 · (\d+) (.+?) (Gain|Volume|Level|OutGain|PostGain)부터 내림 · 시작값", ln)
             seen.append(ln.split(" / ")[0])
             if not m:
-                if "기준 Scene" not in ln and "음량 블록 없음" not in ln:
+                if "음량 블록 없음" not in ln:
                     bad.append("%s: %s" % (rid, ln))
                 continue
             sc, slot, blk = m.group(1), m.group(2), m.group(3)
@@ -28704,8 +28705,8 @@ def w47_first(browser, kw):
     page.wait_for_timeout(100)
     th = page.evaluate("() => Array.from(document.querySelectorAll('#rg-level th, #view .tbl th')).map(t => t.textContent.trim())")
     al = page.evaluate("() => { const i = document.querySelector('#view input[data-lvl]'); return i ? i.getAttribute('aria-label') : null; }")
-    ok("내 기록 (dB, 기준 대비)" in th and al is not None and al.endswith(" 내 기록"), "W47 first c) #rig--LEMON--level: the head and the box name say 내 기록 (%r, %r)" % (th[:4], al))
-    new += ["내 기록 (dB, 기준 대비)" if "내 기록 (dB, 기준 대비)" in th else "", al or ""]
+    ok("내 기록 (미터 dB)" in th and al is not None and al.endswith(" 내 기록"), "W47 first c) #rig--LEMON--level: the head and the box name say 내 기록 (%r, %r)" % (th[:4], al))
+    new += ["내 기록 (미터 dB)" if "내 기록 (미터 dB)" in th else "", al or ""]
 
     # d) 연습: the head, then 연주 시작, 합주 세트리스트, 합주 준비, TAB 연습 (today's list) and the sound guide
     def tabpage(rid):
@@ -29264,7 +29265,7 @@ def w50_first(browser, kw):
                 "a 곡 Rig 목록 · 곡별 · 범용 Rig 설계 -> #rig", "a AI 톤 · AI에게 설계 부탁 → 검사 → 기기용 .rig 저장 -> #ai", "a 입력표 · .rig · 블록 · Scene · 값 -> #send", "h 기기에서 열린 Rig 편집 실제 기기"] + REMOTE
     GEN = {  # v0.34.1 처음 설정 never leads: the unit, the remote, 처음 설정 a row
         "#home": ["h Flex Prime 운용 매뉴얼 공식 매뉴얼 v5.2.0 기준", DOOR, "h 가상 기기 가상", "h 기기 조작 실제 기기", REMOTE[0], DEMO, REMOTE[1], "a 처음 설정 -> #remote--setup", "a 먼저 확인할 것 6 · 내 마지막 확인: 없음 -> #diag--checks", "h 작업",
-                  "a 합주 준비 음량 볼륨 페달 -> #rig--MASTER-D--pedal", "+ %s 예시 Rig Lemon" % MINE] + ZOOM,
+                  "a 합주 준비 범용 합주 음량 볼륨 페달 -> #rig--MASTER-D--pedal", "+ %s 예시 Rig Lemon" % MINE] + ZOOM,
         "#learn": ["h 배우기", DOOR, "h 가상 기기 가상", "h 다음 단계", "a %s -> #learn--tut--F02" % first[1]["title"], "h " + first[1]["title"], "a 연결: 단자와 케이블 · 헤드폰 · 앰프 · 스피커 · 오디오 인터페이스에 맞는 단자 -> #dev--conn", "h 레슨", "a 처음 사용 0/7 -> #learn--first"] +
                   ["a %s -> %s" % x for x in LEARN[1:]] + ["+ 빠른 설정 Global Settings · 풋스위치 · MIDI CC · 공연 전", "+ %s THR-II 연결 · 6번 현 진단 기록" % MINE],
         "#tone": tone("MASTER-D", "범용 합주", "Master Rig D"),
@@ -29277,7 +29278,7 @@ def w50_first(browser, kw):
     OWN = {
         "#home": [GEN["#home"][0], "h 이어서 설계", "a Lemon 米津玄師 -> #rig--LEMON", "a A1 ARP · FS1 · 설계 시작 Scene · 켬 AIR Reverb -> #rig--LEMON", "a A2 LEAD · FS2 · 켬 K Drive, Stereo Doubler, Tape Echo, Eleven Reverb -> #rig--LEMON",
                   "a A3 SOLO · FS3 · 켬 K Drive, Stereo Doubler, Tape Echo, AIR Reverb, Eleven Reverb -> #rig--LEMON", "a 연주 시작 -> #play--LEMON", "a 가상 기기 열기 -> #dev--LEMON", "h 기기 조작 실제 기기", REMOTE[0], DEMO, REMOTE[1],
-                  "a 먼저 확인할 것 11 · 내 마지막 확인: 2026-12-10 -> #diag--checks", "h 작업", "a 합주 준비 음량 볼륨 페달 -> #rig--LEMON--pedal", "a 가상 기기 실습용 · 기기 아님 -> #dev"] + ZOOM,
+                  "a 먼저 확인할 것 11 · 내 마지막 확인: 2026-12-10 -> #diag--checks", "h 작업", "a 합주 준비 Lemon 음량 볼륨 페달 -> #rig--LEMON--pedal", "a 가상 기기 실습용 · 기기 아님 -> #dev"] + ZOOM,
         "#learn": ["h 배우기", DOOR, "h 가상 기기 가상", "h 다음 단계", "a %s -> #learn--tut--F01" % first[0]["title"], "h " + first[0]["title"], "h 레슨", "a 처음 사용 0/%d -> #learn--first" % len(first)] +
                   ["a %s -> %s" % x for x in LEARN[1:]] + ["h 빠른 설정"] + ["+ " + q["t"] for q in tj["quick"]] + ["h 처음 사용"] +
                   ["a %s · %s -> #learn--tut--%s" % (t["title"], t["what"], t["id"]) for t in first],  # v0.34.1: what it is, in the row's name
@@ -34042,7 +34043,7 @@ def w55_signs(browser, kw):
     # ---- 4. nothing they said is lost, in fewer letters
     ABBR = "PEQ KDRV PAL DBL VOL GEQ ELVN".split()  # the short names on the old chain; the block's own name stands in the chain's name
     DROP = {"#home": ABBR + ["최근"], "#learn": ["열기", "바로가기"]}  # 풋스위치 바로가기 is 풋스위치로 가기; 최근 설계 이어서 is 이어서; 튜토리얼 열기: the row itself opens it
-    MOST = {"gen": {"#home": .6, "#learn": .9, "#tone": .5, "#tab": .75, "#diag": .65}, "rec": {"#home": .4, "#learn": .9, "#tone": .45, "#tab": .65, "#diag": .95}}  # the part of the letters left at most
+    MOST = {"gen": {"#home": .62, "#learn": .9, "#tone": .5, "#tab": .75, "#diag": .65}, "rec": {"#home": .4, "#learn": .9, "#tone": .45, "#tab": .65, "#diag": .95}}  # the part of the letters left at most
     for st in ("gen", "rec"):
         c, p = phone(st)
         for h in ("#home", "#learn", "#tone", "#tab", "#diag"):
@@ -34083,8 +34084,8 @@ def w55_rig(browser, kw):
     BLK = "#view .tile[data-block]"
     SCREENS = [("#rig", [], 1.05, []), ("#rig--YOU", [BLK], .66, STATE), ("#rig--YOU--blocks", ["#view .blk [data-block]"], .5, OPEN), ("#rig--YOU--cue", [], .66, ["바로"]), ("#rig--YOU--pedal", [], .66, []),
                ("#rig--YOU--check", [], .7, []), ("#rig--MASTER-D", [BLK], .75, STATE), ("#rig--HYSTERIA", [BLK], .75, STATE), ("#rig--CORE-ALT-LITE-6", [BLK], .75, STATE), ("#rig--CORE-ALT-LITE--blocks", ["#view .blk [data-block]"], .5, OPEN),
-               ("#rig--HYSTERIA--pedal", [], .8, []), ("#rig--MASTER-D--pedal", [], .81, []), ("#rig--LEMON--cue", [], .75, ["바로"]), ("#rig--ASSASSIN--cue", [], .8, []),
-               ("#send", [], 1.0, []), ("#send--YOU", [], .9, ["Auto-Engage"]), ("#send--HYSTERIA", [], .95, []), ("#send--CORE-ALT-LITE-6", [], .95, []), ("#ai", [], .7, [])]
+               ("#rig--HYSTERIA--pedal", [], .8, []), ("#rig--MASTER-D--pedal", [], .81, [] + "position parameter is not in the community catalog".split()), ("#rig--LEMON--cue", [], .75, ["바로"]), ("#rig--ASSASSIN--cue", [], .8, []),
+               ("#send", [], 1.02, []), ("#send--YOU", [], .9, ["Auto-Engage"]), ("#send--HYSTERIA", [], .95, []), ("#send--CORE-ALT-LITE-6", [], .95, []), ("#ai", [], .7, [])]
     c, p = phone()
     for h, taps, most, drop in SCREENS:
         go(p, h)
@@ -34184,11 +34185,12 @@ def w55_rig(browser, kw):
     SET = "([v]) => { const e = document.getElementById('pedpos'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); return [document.getElementById('pedval').textContent, document.getElementById('pedarm').getAttribute('transform'), Array.from(document.querySelectorAll('#view .rg-rng')).map(r => [r.querySelector('i').style.getPropertyValue('--p'), r.getAttribute('aria-label'), r.parentElement.querySelector('.pv').textContent])]; }"
     a, z = p.evaluate(SET, [0]), p.evaluate(SET, [100])
     ok([x[2] for x in a[2]] == ["40%", "15%", "18%"] and [x[2] for x in z[2]] == ["100%", "40%", "30%"] and a[0] == "0%" and a[1] != z[1] and "지금 40.0% ≈ 40.00" in a[2][0][1], "W55 rig pedal: heel and toe of every target, the drawing follows (%r, %r)" % (a, z))
-    p.fill('#view [data-lvl="YOU|A3 LEAD"]', "7")
-    p.locator('#view [data-lvl="YOU|A3 LEAD"]').blur()
+    for s, v in (("A3 LEAD", "-13"), ("A1 CLEAN", "-20")):  # v0.34.2 what the meter shows: the lead 7 dB over the reference
+        p.fill('#view [data-lvl="YOU|%s"]' % s, v)
+        p.locator('#view [data-lvl="YOU|%s"]' % s).blur()
     p.wait_for_timeout(60)
     m = p.evaluate("() => Array.from(document.querySelectorAll('#view .lvm')).map(e => ['--t', '--m', '--o'].map(k => e.style.getPropertyValue(k)))")
-    ok([x[0] for x in m] == ["33.3%", "44.4%", "50.0%"] and m[2][1:] == ["72.2%", "1"] and m[0][2] == "0", "W55 rig level: my number beside the target on one scale (%r)" % m)
+    ok([x[0] for x in m] == ["33.3%", "44.4%", "50.0%"] and m[2][1:] == ["72.2%", "1"] and m[1][2] == "0" and m[0][1:] == ["33.3%", "1"], "W55 rig level: my number beside the target on one scale (%r)" % m)
 
     # ---- 6. 입력표: every value to type in stands on the screen; the text that is copied is the one of v0.34.0
     SAME = {"LEMON": "68aea6840a4a", "LEMON-DT": "e84872e88d4e", "YOU": "8ac909f3d7cc", "ANNIE": "213b8b721de4", "ASSASSIN": "3933806640d5", "HYSTERIA": "81d78ed68d91", "MOTP": "68f90f1f515a", "MASTER-D": "067670c65c5f", "CORE-ALT-LITE": "fbec7562a40e", "CORE-ALT-LITE-6": "66cd8d422a4b"}
@@ -35046,6 +35048,177 @@ def w56_make(browser, kw):
     b = still(p, "장비 상태, the first record of a phone", "#env-fs2", p.evaluate("() => document.querySelector('#view #env-fs2').options[1].value"))
     ok(p.evaluate("() => document.querySelector('#view #env-fs2').closest('details').open"), "W56 in place: the card of 장비 상태 stays open at the first choice")
     c.close()
+    # ---- 2. the meter's numbers (m2-1, j-2)
+    ROWS = """() => Array.from(document.querySelectorAll('#view .lvlt tbody tr')).map(r => r.lastElementChild.textContent)"""
+    RES = """() => Array.from(document.querySelectorAll('#lvlres [data-lvlres]:not([hidden])')).filter(e => !e.parentElement.hidden).map(e => e.querySelector('p').textContent)"""
+
+    def put(p, sc, v):
+        p.fill('#view [data-lvl="YOU|%s"]' % sc, str(v))
+        p.locator('#view [data-lvl="YOU|%s"]' % sc).dispatch_event("change")
+    c, p = w50_phone(browser, kw, rec=FACTS.STATES["rec"], h="#rig--YOU--level", errs=errs)
+    p.evaluate("() => document.querySelectorAll('#view [data-lvl]').forEach(i => { i.w56 = 1; })")
+    put(p, "A3 LEAD", -15)
+    o = p.evaluate(ROWS), p.evaluate(RES)
+    ok(o == (["—", "—", "—"], ["기준 A1 CLEAN도 적기 · 나머지는 그 값과 비교"]), "W56 level: without the reference no order, the reference asked for (%r)" % (o,))
+    put(p, "A2 DRIVE", -16)
+    put(p, "A1 CLEAN", -18)
+    o = p.evaluate(ROWS), p.evaluate(RES), p.evaluate("() => Array.from(document.querySelectorAll('#view .lvm')).map(e => e.style.getPropertyValue('--t') === e.style.getPropertyValue('--m') && e.style.getPropertyValue('--o') === '1')")
+    ok(o == (["0.0 dB"] * 3, [], [True] * 3), "W56 level: −18, −16, −15 on the meter is right on the targets 0, +2, +3 (%r)" % (o,))
+    ok(p.evaluate("() => Array.from(document.querySelectorAll('#view [data-lvl]')).every(i => i.w56 === 1)"), "W56 level: the boxes are not drawn again")
+    for sc, v in (("A1 CLEAN", -20), ("A2 DRIVE", -19), ("A3 LEAD", -19.5)):
+        put(p, sc, v)
+    o = p.evaluate(ROWS), p.evaluate(RES)
+    ok(o[0] == ["0.0 dB", "−1.0 dB", "−2.5 dB"] and o[1] == ["A3 LEAD 2.5 dB 작음 · 8 Graphic EQ Gain부터 올림 · 시작값"], "W56 level: −20, −19, −19.5: only the lead is short, by 2.5 dB (%r)" % (o,))
+    w50_stored(c, p)
+    p.reload()
+    p.wait_for_timeout(300)
+    ok((p.evaluate(ROWS), p.evaluate(RES)) == o, "W56 level: the same after a reload (%r)" % (p.evaluate(ROWS),))
+    put(p, "A3 LEAD", 999)
+    r = p.evaluate(RES)
+    ok(len(r) == 1 and r[0].endswith("A3 LEAD와 A1 CLEAN 미터 값 다시 읽기") and "부터" not in r[0], "W56 level: a slip of the finger is no order (%r)" % r)
+    md = p.evaluate("() => { const e = window.FLEXAPP.REC().lvl; return [e['YOU|A1 CLEAN'].m, e['YOU|A1 CLEAN'].u]; }")
+    ok(md == [-20, "m"], "W56 level: kept as typed, with its mark (%r)" % md)
+    c.close()
+    T = "2026-12-20 10:00:00"
+    OLD = lambda d: dict(FACTS.STATES["rec"], lvl={"YOU|" + k: {"m": v, "t": T} for k, v in d.items()})
+    for what, d, want, one in (("with the reference 0", {"A1 CLEAN": 0, "A2 DRIVE": 2, "A3 LEAD": 7}, ["0.0 dB", "0.0 dB", "+4.0 dB"], "A3 LEAD 4 dB 큼"), ("without a reference", {"A3 LEAD": 7}, ["—", "—", "+4.0 dB"], "A3 LEAD 4 dB 큼")):
+        c, p = phone(rec=OLD(d), h="#rig--YOU--level")
+        o = p.evaluate(ROWS), p.evaluate(RES)
+        ok(o[0] == want and len(o[1]) == 1 and o[1][0].startswith(one), "W56 level: differences a phone kept, %s, read as they were (%r)" % (what, o))
+        put(p, "A1 CLEAN", -18)
+        o = p.evaluate(ROWS)
+        ok(o[1:] == want[1:] and o[0] == "0.0 dB", "W56 level: also beside a reference typed since, %s (%r)" % (what, o))
+        put(p, "A2 DRIVE", -16)
+        ok(p.evaluate(ROWS)[1:] == ["0.0 dB", want[2]], "W56 level: and a number typed since beside them (%r)" % p.evaluate(ROWS))
+        c.close()
+    c, p = phone(rec=OLD({"A1 CLEAN": 0}), h="#rig--YOU--level")
+    put(p, "A2 DRIVE", -16)
+    r = p.evaluate(RES)
+    ok(len(r) == 1 and "미터 값 다시 읽기" in r[0], "W56 level: a meter number beside an old reference 0 gives no order (%r)" % r)
+    c.close()
+
+    # ---- 3. 구간 고치기 (m2-6): in place, what was typed goes along with a move, a section goes on two taps
+    c, p = w50_phone(browser, kw, rec=FACTS.STATES["rec"], h="#rig--YOU--cue", errs=errs)
+    SECS = "() => Array.from(document.querySelectorAll('#view .secs .nm')).map(e => e.textContent)"
+    p.locator("#view [data-seced]").click()
+    p.evaluate(MID, "[data-secedit='5']")
+    a = p.evaluate(TOP, "[data-secedit='5']")
+    p.locator("#view [data-secedit='5']").click()
+    p.fill("#se-name", "후렴 일")
+    p.locator("#sheet [data-secmove='5:1']").click()
+    p.wait_for_timeout(120)
+    o = p.evaluate("() => [document.querySelector('#sheet').classList.contains('open'), document.querySelector('#sheetttl').textContent, document.querySelector('#se-name').value, document.activeElement.getAttribute('data-secmove')]")
+    ok(o == [True, "7번 구간 고치기", "후렴 일", "6:1"] and p.evaluate(SECS)[5:7] == ["간주 앞", "후렴 일"], "W56 구간: 아래로 keeps what was typed and the sheet, at its new number (%r, %r)" % (o, p.evaluate(SECS)[4:8]))
+    p.locator("#sheet [data-secmove='6:1']").click()
+    p.locator("#sheet [data-secmove='7:-1']").click()
+    ok(p.evaluate(SECS)[6] == "후렴 일" and abs(p.evaluate("scrollY") - a[1]) <= 400 and p.evaluate("scrollY") > 300, "W56 구간: three moves without leaving the place (y %r, was %r)" % (p.evaluate("scrollY"), a))
+    n = len(p.evaluate(SECS))
+    p.locator("#sheet [data-secdel]").click()
+    p.wait_for_timeout(60)
+    o = p.evaluate(SECS), p.inner_text("#sheet [data-secdel]")
+    ok(len(o[0]) == n and o[1] == "한 번 더 누르면 삭제", "W56 구간: the first tap of 삭제 asks (%d of %d, %r)" % (len(o[0]), n, o[1]))
+    y = p.evaluate("scrollY")
+    p.locator("#sheet [data-secdel]").click()
+    p.wait_for_timeout(120)
+    ok(len(p.evaluate(SECS)) == n - 1 and "후렴 일" not in p.evaluate(SECS) and p.evaluate("scrollY") > 300 and not p.evaluate("() => document.querySelector('#sheet').classList.contains('open') && !document.querySelector('#sheet').classList.contains('closing')"), "W56 구간: the second takes it away, in place (y %r then %r)" % (y, p.evaluate("scrollY")))
+    p.wait_for_timeout(300)
+    p.evaluate(MID, "[data-secedit='5']")
+    a = p.evaluate(TOP, "[data-secedit='5']")
+    p.locator("#view [data-secedit='5']").click()
+    p.fill("#se-play", "새 글")
+    p.locator("#sheet [data-secsave]").click()
+    p.wait_for_timeout(120)
+    b = p.evaluate(TOP, "[data-secedit='5']")
+    ok(abs(a[0] - b[0]) <= 2, "W56 구간: 저장 leaves the page where it was (%r, %r)" % (a, b))
+    c.close()
+
+    # ---- 4. AI tones (m2-11, m2-12, j-7, j-8)
+    DES = lambda name: json.dumps({"schema": "rigdesign/0.3", "rig": name, "path": "Straight", "tempo": {"mode": "Current"}, "savedScene": "A1 CLEAN", "blocks": [{"slot": 1, "block": "Gray Comp", "params": {"Sustain": 40, "Level": 50}}],
+                                   "scenes": {"A1 CLEAN": {"1": "O"}}}, ensure_ascii=False)
+    c, p = phone()
+    got = []
+    for n in ("WARM CLEAN", "WARM CLEAN", "따뜻한 재즈", "밝은 펑크"):
+        go(p, "#ai")
+        p.fill("#aibox", DES(n))
+        p.click("[data-aicheck]")
+        p.wait_for_timeout(120)
+        got.append((txt(p, "#view > h2"), p.evaluate("() => { const t = JSON.parse(localStorage.getItem('flexrig.aitones'))[0]; return [t.name, t.d.rig]; }")))
+    with p.expect_download() as dl:
+        p.click("[data-rigsave]")
+    go(p, "#ai")
+    rows = p.evaluate("() => Array.from(document.querySelectorAll('#view .setlist a')).map(a => a.innerText.replace(/\\s+/g, ' ').trim())")
+    ok([x[1][0] for x in got] == ["WARM CLEAN", "WARM CLEAN 2", "AI TONE", "AI TONE 2"] and dl.value.suggested_filename == "AI_TONE_2.rig", "W56 AI tone: no two with one name, in the list and in the file (%r, %s)" % (got, dl.value.suggested_filename))
+    ok(len(set(rows)) == len(rows) == 4 and "밝은 펑크" in rows[0] and "AI TONE 2" in rows[0] and "따뜻한 재즈" in rows[1], "W56 AI tone: a Korean name stays readable (%r)" % rows)
+    ok("rig 이름은 영문·숫자" in p.input_value("#aireq"), "W56 AI tone: the request tells the rule of the name")
+    p.fill("#aibox", DES("CURLY").replace('"', "“"))
+    p.click("[data-aicheck]")
+    p.wait_for_timeout(120)
+    ok(p.evaluate("location.hash").startswith("#ai--T") and "CURLY" in txt(p, "#view > h2"), "W56 AI tone: an answer with curly quotes is read (%r)" % (p.inner_text("#aimsg") if p.locator("#aimsg").count() else ""))
+    o = p.evaluate("() => { const a = Array.from(document.querySelectorAll('#view .stps a[data-remopen]')); return a.map(x => [x.getAttribute('href'), x.textContent.trim(), x.closest('li').innerText.replace(/\\s+/g, ' ')]); }")
+    ok(len(o) == 1 and o[0][0] == REMOTE_URL and "복사본 만들기" in o[0][2] and "읽기만" in o[0][2], "W56 AI tone: the last step is the way to the remote (%r)" % o)
+    h = p.evaluate("location.hash")
+    go(p, "#home")
+    ok(p.evaluate("() => { const a = document.querySelector('#view .cont a'); return a ? [a.getAttribute('href'), a.querySelector('b').textContent] : null; }") == [h, "CURLY"], "W56 이어서: an AI tone is a thing to go on with")
+    go(p, "#ai")
+    p.fill("#aibox", '{"rig": "X", "blocks": [')
+    p.click("[data-aicheck]")
+    p.wait_for_timeout(100)
+    t = p.inner_text("#aimsg")
+    go(p, "#diag--records")
+    p.evaluate("() => { const e = document.querySelector('#importbox'); if (e.closest('details')) e.closest('details').open = true; e.value = '{\"v\": 3, '; }")
+    p.evaluate(PRESS, ["[data-importtxt]", None])
+    p.wait_for_timeout(100)
+    t2 = p.evaluate("() => document.querySelector('#importmsg').textContent")
+    ok(not re.search(r"[A-Za-z]{5,} [a-z]{2,}", t + t2) and "처음 { 부터 끝 } 까지" in t and "처음 { 부터 끝 } 까지" in t2, "W56 JSON that is cut off: told in Korean what to do (%r, %r)" % (t, t2))
+
+    c.close()
+
+    # ---- 5. small ones (m2-12, j-5, j-12)
+    c, p = phone()
+    go(p, "#diag--item--E04")
+    p.select_option("#m-pick", "넥")
+    p.fill("#m-thr", "책상 위")
+    n0 = p.locator("#view [data-mdel]").count()
+    p.click("[data-maddr]")
+    p.wait_for_timeout(100)
+    ok(p.locator("#view [data-mdel]").count() == n0 and "값을 하나 이상 적기" in p.inner_text("#view") and p.input_value("#m-pick") == "넥", "W56 측정 기록: an empty form is no record, and says so")
+    p.fill("#m-s6", "-20")
+    p.click("[data-maddr]")
+    p.wait_for_timeout(100)
+    ok(p.locator("#view [data-mdel]").count() == n0 + 1 and [p.input_value(x) for x in ("#m-pick", "#m-thr", "#m-s6")] == ["넥", "책상 위", ""], "W56 측정 기록: the conditions stay for the next one (%r)" % [p.input_value(x) for x in ("#m-pick", "#m-thr", "#m-s6")])
+    go(p, "#send")
+    ok(p.evaluate("() => { const a = document.querySelector('#view p a'); return [a.textContent, a.getAttribute('href')]; }") == ["‹ 설계", "#tone"], "W56 입력표: back to 설계, where it is")
+    bad = []
+    for rid in rigs():
+        go(p, "#rig--%s--pedal" % rid)
+        bad += [(rid, x) for x in re.findall(r"[a-z]{3,} [a-z]{2,} [a-z]{2,}[^\n]*", p.inner_text("#view")) if x != "wave to earth"]  # the band of annie.
+    ok(not bad, "W56 페달·음량: no English sentence (%r)" % bad)
+    go(p, "#rig--YOU")
+    p.click("[data-scene='A3 LEAD']")
+    p.wait_for_timeout(80)
+    o = p.evaluate("() => [document.querySelector('#dA').value, document.querySelector('#dB').value, Array.from(document.querySelectorAll('#view .rg-chg b')).map(e => e.textContent).join(' ')]")
+    ok(o[:2] == ["A1 CLEAN", "A3 LEAD"] and "Palace OD" in o[2] and "BBD Delay" in o[2], "W56 Rig: the comparison follows the Scene that was tapped (%r)" % o)
+    p.click("[data-scene='A1 CLEAN']")
+    p.wait_for_timeout(80)
+    ok(p.evaluate("() => document.querySelector('#dB').value") == "A3 LEAD", "W56 Rig: the first of the two Scenes tapped leaves the other")
+    c.close()
+    for st, rec, name in (("gen", None, "범용 합주"), ("rec", None, "YOU")):
+        c, p = phone(st)
+        if st == "gen":
+            go(p, "#rig--YOU")
+            go(p, "#home")
+        o = p.evaluate("() => { const a = document.querySelector('#view .goals a'); return [a.getAttribute('href'), (a.querySelector('.who') || {}).textContent || '']; }")
+        ok(o[1] == name and o[0] == "#rig--%s--pedal" % ("MASTER-D" if st == "gen" else "YOU"), "W56 홈 %s: 합주 준비 names the Rig it opens (%r)" % (st, o))
+        c.close()
+    c, p = phone(h="#dev--YOU")
+    q = p.locator("[data-dslot][aria-label*='AIR']").first
+    q.evaluate("e => e.scrollIntoView({ block: 'center' })")
+    q.dblclick()
+    p.wait_for_timeout(200)
+    o = p.evaluate("() => Array.from(document.querySelectorAll('.fd')).filter(e => e.querySelectorAll('.sq').length === 2).map(e => { const q = Array.from(e.children).map(x => { const r = x.getBoundingClientRect(); return r.top + r.height / 2; }); return Math.round(Math.max(...q) - Math.min(...q)); })")
+    ok(o and max(o) <= 4, "W56 가상 기기: a choice and its two arrows are one row (%r)" % o)
+    c.close()
+
     ok(not errs, "W56 page errors: %r" % errs[:3])
 
 

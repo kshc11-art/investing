@@ -515,6 +515,7 @@ body.wide main{max-width:1180px}
 .fds.two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 @media(max-width:520px){.fds.two{grid-template-columns:1fr}}
 .fd{display:grid;grid-template-columns:minmax(80px,34%) minmax(0,1fr) auto;align-items:center;gap:8px;min-height:46px;box-shadow:0 1px 0 rgba(255,255,255,.06)}
+.fd.op{grid-template-columns:minmax(80px,34%) auto minmax(0,1fr) auto}.fd.op .fo{text-align:center}
 .fd label,.fd .fl{font-size:13px;color:#c9ccd2;font-weight:600;overflow-wrap:anywhere}
 .fd input[type=range]{width:100%;min-width:0;accent-color:var(--sel);height:28px}
 .fd output,.fd .fo{min-width:58px;text-align:right;font:700 15px/1 var(--cond);letter-spacing:.02em;color:#fff}
@@ -1515,6 +1516,7 @@ main>p:first-child>a:only-child{min-width:44px}
 .secs .cb1{display:inline-block;max-width:100%}
 /* the table of Scenes where there is room for its dots only (six Scenes, large letters): the names without their plates */
 .sctw{container-type:inline-size}@container(max-width:285px){.sct{width:100%;min-width:0}.sct .bn{display:block;overflow-wrap:anywhere}.sct .bn .plt{display:none}.sct .bn i{margin-right:5px}.sct th,.sct td,.sct.many th,.sct.many td{padding-inline:0}.sct thead th,.sct.many thead th{min-width:22px}.sct:not(.many) thead th{padding-inline:3px}}
+.goals .gt .who{margin-left:8px;font-size:var(--t2);color:var(--mut)}
 
 /* ---------------------------------------------------------------- Barlow Condensed SemiBold/Bold, Latin subset, embedded
    (device labels only). License follows, as SIL OFL 1.1 asks for each copy.
