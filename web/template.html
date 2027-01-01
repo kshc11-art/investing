@@ -310,7 +310,7 @@ details.tut-src{margin:18px 0 6px}details.tut-src>summary{font-size:var(--t2);fo
 .stage .top .t span{display:block;font-size:13px;color:#8d8d97;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sbtn{flex:none;min-width:44px;min-height:44px;padding:0 15px;border-radius:12px;border:0;background:#1d1d22;color:var(--ink);font-weight:700;font-size:var(--t3)}
 .sbtn[aria-pressed=true]{background:var(--pick);box-shadow:inset 0 0 0 1.5px var(--ink)}
-.sbtn:disabled{opacity:.35}
+.sbtn:disabled,.sbtn[aria-disabled=true]{opacity:.35}
 .prog{display:flex;gap:3px;margin:8px 0 2px}
 .prog i{flex:1;height:4px;border-radius:2px;background:#2b2b32}
 .prog i.done{background:#6d6d77} .prog i.cur{background:var(--ink)}
@@ -931,7 +931,7 @@ body.tabmode{padding-bottom:0}
 .tabp .sbtn[aria-pressed=true]{background:var(--pick);color:var(--ink)}
 .tabp .sbtn svg{width:18px;height:18px;flex:none}
 .tabp .sbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.tp-secs{display:flex;gap:6px;overflow-x:auto;padding:6px 0 8px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+.tp-secs{flex:none;display:flex;gap:6px;overflow-x:auto;padding:6px 0 8px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
 .tp-secs::-webkit-scrollbar{display:none}
 .tp-secs .sbtn{flex:none;font-size:14px;padding:0 12px;background:#141417}
 .tp-secs .sbtn.now{box-shadow:inset 0 0 0 1.5px var(--sel);color:var(--sel)}
@@ -1109,7 +1109,7 @@ a.chip{color:var(--ink)}
 .fx-split>div{display:flex;align-items:center;gap:8px}
 .fx-br{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--ground);font:700 var(--t1)/1 var(--font);color:var(--sel)}
 .fx-merge{font-size:var(--t1);color:var(--mut2);margin:2px 0}
-.fx-nav{justify-content:space-between;margin-top:18px}
+.fx-nav{justify-content:space-between;margin-top:18px}.fx-nav .btn:last-child{margin-left:auto}
 .orig .orig-g{margin:0 0 6px;font-size:var(--t3)}
 .orig p{margin:6px 0}
 /* practice integration (v0.11.0): scene line, timeline strip, A-B loop row */
@@ -1213,7 +1213,7 @@ a.chip{color:var(--ink)}
 .rh-a.ghost{stroke:var(--mut2);stroke-width:1.6;stroke-dasharray:3 3}
 .rh-x,.rh-ac{font:700 12px var(--font);fill:var(--ink2)}.rh-ac{fill:var(--sel)}
 .rh-key{display:flex;flex-wrap:wrap;gap:4px 14px}.rh-k{display:inline-flex;align-items:center;gap:5px}.rh-k svg{width:12px;height:20px;flex:none}.rh-k .rh-a{stroke-width:2}.rh-k .rh-a.ghost{stroke-width:1.4}.rh-k .rh-a.strong{stroke-width:2.6}
-.fx-sl.rh-bpm{grid-template-columns:128px 1fr;margin:8px 0}.rh-bpm b{color:var(--ink);font-variant-numeric:tabular-nums}
+.rh-bpm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 8px;font-size:var(--t2);color:var(--ink2)}.rh-bpm .grow{flex:1}.rh-bpm .btn{min-width:56px}.rh-bpm input{flex:1 0 100%;width:100%;min-height:44px;margin:0;accent-color:var(--sel)}.rh-bpm b{color:var(--ink);font-variant-numeric:tabular-nums}
 .rh-card .fx-row .btn.sm[aria-pressed=true]{background:var(--pick);color:var(--ink)}
 .rh-steps li{margin:4px 0}
 /* tab marks (v0.15.2) */
@@ -1230,6 +1230,10 @@ body:not(.tabmode):not(.playing):not(.wide) #view{zoom:var(--uiz,1)}
 .zsel{margin:16px 0 4px}
 /* lesson and chain tabs (v0.15.2) */
 .fx-tabs{position:sticky;top:calc((var(--sat) + 56px) / var(--uiz,1));z-index:5;margin:14px 0 6px;background:var(--panel)}
+.tl-bar .btn.pri,.tl-bar .fx-ab{min-width:0}.tl-bar{flex-wrap:nowrap;position:sticky;top:calc(var(--sat) / var(--uiz,1));z-index:5;padding:8px 0;background:var(--ground)}.tl-bar::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:var(--sat);background:inherit}
+/* html and body both clip sideways, which makes body the scroller of everything sticky in it (nothing sticks, the header neither): on this screen body only clips */
+body:has(#tlbar){overflow-x:clip}body:has(#tlbar) .hdr{position:relative}
+#tlmsg{scroll-margin-top:calc((var(--sat) + 72px) / var(--uiz,1))}.tl-exp .tp-pick{margin:0}
 .fx-dsel{margin:10px 0 0}
 .fx-pane[hidden],.fx-dw[hidden]{display:none}
 .fx-ladder{list-style:none;margin:8px 0 0;padding:0}

@@ -1487,6 +1487,7 @@ def w15(browser, kw, R):
     page.click("[data-tp=sheet]")
     page.wait_for_timeout(200)
     page.click("[data-tp=clear]")
+    page.click("[data-tp=clear]")
     page.wait_for_selector("#tpjson", state="attached", timeout=5000)
     ok(page.locator(".tp-m").count() == 0, "W15 clear returns to the loader")
     go(page, "#learn--sound")
@@ -1769,6 +1770,7 @@ def w19(browser, kw):
     page.click("[data-tp=sheet]")
     page.wait_for_timeout(150)
     page.click("[data-tp=clear]")
+    page.click("[data-tp=clear]")
     page.wait_for_selector("#tpjson", state="attached", timeout=5000)
     # C01: clear removed the score as well: a plain JSON now draws the simple tab
     jfile(page, tab_sample())
@@ -1784,6 +1786,7 @@ def w19(browser, kw):
     # C03: playing in a loop, tap a bar outside it: go there and drop the loop (simple tab: clear the score first)
     page.click("[data-tp=sheet]")
     page.wait_for_timeout(150)
+    page.click("[data-tp=clear]")
     page.click("[data-tp=clear]")
     page.wait_for_selector("#tpjson", state="attached", timeout=5000)
     jfile(page, tab_sample())
@@ -26609,7 +26612,6 @@ def w47_find(browser, kw):
     ok(not out, "W47F no request leaves the page (%r)" % out[:5])
 
 
-
 def w48_guide(browser, kw):
     """v0.29.0 (GPT review v0.10.0 U10, plan v0.29.0 3.1, 3.2, 4.3, 4.4): #remote--swap and #remote--dup are screens with
     their title and first step in one view (they opened 매일 쓰기 1,330 and 1,837 px below its title at
@@ -34591,6 +34593,7 @@ def w55_learn(browser, kw):
         c, p = phone("rec", vp, uiz)
         for h in HS:
             go(p, h)
+            p.wait_for_function("() => Math.abs(new DOMMatrix(getComputedStyle(document.querySelector('#view')).transform).m41) < 0.5")  # a new screen slides in by 18 px
             if h.startswith("#learn--fx--") and h != "#learn--fx--chain":
                 p.click("[data-fxtab=knob]")
             for opened in (False, True):
@@ -34614,6 +34617,7 @@ def w55_learn(browser, kw):
     known = [h for h in json.load(open(FACTS.FILE, encoding="utf-8"))["rec"] if h.startswith("#learn--")]
     for h in known:
         go(p, h)
+        p.evaluate("() => { const e = document.querySelector('#view .tut-end + .fx-nav'); if (e) e.remove(); }")  # v0.34.2: the way to the lesson before and after was not there in v0.34.0
         old, new = FACTS.base("rec", h), FACTS.now(p)
         drop = DROP.get(h, []) + (DRAW + ["순서대로", "항목", "에서는"] if "--tut--" in h else ["목적", "픽업", "노브", "항목", "목록", "아래"] if "--tone--" in h else [])
         lost = [] if h == "#learn--effects" else FACTS.facts(old, new, drop)
@@ -35370,6 +35374,286 @@ def w55_track(browser, kw):
     ok(seen and not bad, "W55 no banned word in the lines (%r)" % bad[:3])
 
 
+def w56_play(browser, kw):
+    """v0.34.2 learning and playing: the lock of the stage locks every tap, a song played to its end opens at its start and the
+    stage closes to where it was opened; the first beat of 탭 연습 is heard, its files go in two taps; an example in Tone Lab can be
+    taken back and its play row stays in sight; 리듬 as a metronome; the screen stays on while a demonstration plays; the way on
+    after a lesson, between two models and from an effect to 가상 기기."""
+    ctx = browser.new_context(accept_downloads=True, **kw)
+    ctx.add_init_script("""(() => {
+      window.__wl = []; window.__osc = []; window.__buf = 0;
+      try { Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: () => { const l = { free: false, release() { this.free = true; return Promise.resolve(); }, addEventListener() {} }; window.__wl.push(l); return Promise.resolve(l); } } }); } catch (e) {}
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (C) {
+        const o = C.prototype.createOscillator, b = C.prototype.createBufferSource;
+        C.prototype.createOscillator = function () { const n = o.apply(this, arguments), st = n.start; n.start = function (t) { window.__osc.push([n.frequency.value, t]); return st.apply(n, arguments); }; return n; };
+        C.prototype.createBufferSource = function () { window.__buf++; return b.apply(this, arguments); };
+      }
+      window.__vis = ''; const d = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState');
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => window.__vis || d.get.call(document) });
+      window.__away = v => { window.__vis = v; document.dispatchEvent(new Event('visibilitychange')); };
+    })()""")
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    held = lambda: page.evaluate("() => window.__wl.filter(l => !l.free).length")
+    hsh = lambda: page.evaluate("location.hash")
+    # ---- the stage
+    pos = lambda: page.inner_text("#stage .pos .ptx").split(" · ")[0]
+    tap = lambda t: page.evaluate("t => { const e = [...document.querySelectorAll('#stage .sbtn')].find(x => x.textContent === t); if (e) e.click(); return !!e; }", t)
+    go(page, "#rig--LEMON")
+    go(page, "#play--LEMON")
+    n = int(pos().split("/")[1])
+    for _ in range(n - 1):
+        page.keyboard.press("PageDown")
+    ok(pos() == "%d / %d" % (n, n), "W56 the last section (%s)" % pos())
+    page.click("[data-plock]")
+    st = page.evaluate("() => [...document.querySelectorAll('#stage .sbtn')].map(e => [e.textContent, e.tagName, e.disabled || e.getAttribute('aria-disabled') === 'true', Number(getComputedStyle(e).opacity) < 0.5])")
+    ok([x[0] for x in st if not x[2]] == ["잠김"] and all(x[1] == "BUTTON" for x in st) and all(x[3] for x in st if x[2]) and {"닫기", "박자", "다음 곡"} <= {x[0] for x in st}, "W56 m1-1 잠김: every other button of the stage is off and looks it (%s)" % st)
+    for t in ("닫기", "박자", "다음 곡"):
+        page.evaluate("() => { document.getElementById('lockmsg').textContent = ''; }") if page.locator("#lockmsg").count() else None
+        was = tap(t)
+        page.wait_for_timeout(80)
+        ok(was and hsh() == "#play--LEMON" and page.locator("#stage.locked").count() == 1 and page.locator("[data-pbeat][aria-pressed=true]").count() == 0 and "길게" in page.inner_text("#lockmsg"), "W56 m1-1 잠김: a tap on %s does nothing and says how to open (%s)" % (t, hsh()))
+        if hsh() != "#play--LEMON":  # the page of before: go on with the rest
+            go(page, "#play--LEMON")
+            for _ in range(n - 1):
+                page.keyboard.press("PageDown")
+            if page.locator("#stage.locked").count() == 0:
+                page.click("[data-plock]")
+    page.evaluate("() => { const m = document.querySelector('#stage [data-mark]'); if (m) m.click(); }")
+    ok(page.locator("#sheet.open").count() == 0, "W56 m1-1 잠김: a sign of the stage opens no sheet")
+    page.evaluate("() => { const s = document.querySelector('#sheet.open [data-close]'); if (s) s.click(); }")
+    page.wait_for_timeout(300)
+    page.keyboard.press("PageUp")
+    ok(pos() == "%d / %d" % (n - 1, n), "W56 잠김: a pedal key goes on working (%s)" % pos())
+    page.keyboard.press("PageDown")
+    b = page.locator("[data-plock]").bounding_box()
+    page.mouse.move(b["x"] + 20, b["y"] + 20)
+    page.mouse.down()
+    page.wait_for_function("() => !document.querySelector('#stage.locked')", timeout=8000)
+    page.mouse.up()
+    ok(page.locator("#stage a.sbtn").count() == 2, "W56 opened again: 닫기 and 다음 곡 are links")
+    page.click("#stage .top a.sbtn")
+    page.wait_for_function("() => location.hash !== '#play--LEMON'")
+    ok(hsh() == "#rig--LEMON", "W56 j-12 the stage closes to the part of the Rig it was opened from (%s)" % hsh())
+    go(page, "#play--LEMON")
+    ok(pos() == "1 / %d" % n, "W56 m1-7 a song played to its end opens at its start (%s)" % pos())
+    page.keyboard.press("PageDown")
+    page.keyboard.press("PageDown")
+    go(page, "#rig--LEMON--pedal")
+    page.click('a[href="#play--LEMON"] >> nth=0')
+    page.wait_for_selector("#stage")
+    ok(pos() == "3 / %d" % n, "W56 m1-7 a break in the middle goes on there (%s)" % pos())
+    page.keyboard.press("PageDown")
+    page.keyboard.press("Escape")
+    page.wait_for_function("() => location.hash !== '#play--LEMON'")
+    ok(hsh() == "#rig--LEMON--pedal", "W56 j-12 Escape too, after a step (%s)" % hsh())
+    for frm, to in (("#home", "#rig--LEMON--cue"), ("#rig--LEMON-DT--pedal", "#rig--LEMON--cue")):
+        go(page, frm)
+        go(page, "#play--LEMON")
+        ok(page.get_attribute("#stage .top a.sbtn", "href") == to, "W56 j-12 opened from %s it closes to 구간 (%s)" % (frm, page.get_attribute("#stage .top a.sbtn", "href")))
+    # ---- 탭 연습
+    d = tab_sample()
+    d["tempo_bpm"] = 75
+    for m in d["tracks"]["Lead"]:
+        for e in m["events"]:
+            for x in e["notes"]:
+                x["audio_check"] = {"status": "ok", "alt_midi": None, "gap_m_db": 0.4, "gap_s_db": 0.2, "source": "sw_guitar", "section_trust": "높음", "tool": "tab_check 0.1.0"}
+    d["tracks"]["Lead"][2]["events"][1]["notes"][0]["audio_check"].update({"status": "alt", "alt_midi": 48, "gap_m_db": 7.2, "gap_s_db": 6.8})
+    go(page, "#tab--YOU")
+    page.wait_for_selector("#tpjson", state="attached", timeout=8000)
+    page.set_input_files("#tpjson", files=[{"name": "s_checked.json", "mimeType": "application/json", "buffer": json.dumps(d).encode("utf-8")}])
+    page.wait_for_selector(".tp-m", timeout=8000)
+    page.evaluate("window.__osc = []")
+    page.click("[data-tp=play]")
+    page.wait_for_function("() => window.__osc.filter(o => o[0] > 900).length > 5", timeout=20000)
+    c = page.evaluate("() => window.__osc.filter(o => o[0] > 900).slice(0, 6)")
+    ok([round(x[0]) for x in c] == [1500, 1000, 1000, 1000, 1500, 1000] and c[4][1] - c[3][1] < 1.2, "W56 m1-2 after the count-in the accent of beat 1 is heard one beat later (%s)" % [(round(x[0]), round(x[1] - c[0][1], 2)) for x in c])
+    page.evaluate("window.__away('hidden')")
+    page.wait_for_timeout(100)
+    at = page.inner_text("#tppos")
+    ok(page.get_attribute("[data-tp=play]", "aria-pressed") != "true" and page.locator('[data-tp=play][aria-label*="멈"], [data-tp=play]:has-text("멈춤")').count() == 0, "W56 m1-12 away from the screen the practice without a song file stops")
+    page.evaluate("window.__away('')")
+    page.wait_for_timeout(1500)
+    ok(page.inner_text("#tppos") == at, "W56 m1-12 and stands where it stopped (%r, %r)" % (at, page.inner_text("#tppos")))
+    page.evaluate("() => { const b = document.querySelector('[data-tp=play]'); if (/멈/.test(b.textContent + b.getAttribute('aria-label'))) b.click(); }")
+    for vp in ((844, 390), (390, 420), (390, 844)):
+        page.set_viewport_size({"width": vp[0], "height": vp[1]})
+        page.wait_for_timeout(150)
+        h = page.evaluate("() => { const s = document.querySelector('.tp-secs'), b = s.querySelector('.sbtn').getBoundingClientRect(), r = s.getBoundingClientRect(); return [r.top, r.bottom, b.top, b.bottom]; }")
+        ok(h[2] >= h[0] - 0.5 and h[3] <= h[1] + 0.5, "W56 m1-12 %dx%d: the section chips are whole (%s)" % (vp[0], vp[1], [round(x) for x in h]))
+    page.click(".tp-rvchip")
+    page.click(".rv-list li >> nth=0 >> [data-tp=rvset] >> nth=1")
+    page.wait_for_timeout(200)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+    clear = lambda: page.inner_text("#sheet [data-tp=clear]") if page.locator("#sheet.open [data-tp=clear]").count() else "gone"
+    page.click("[data-tp=sheet]")
+    page.click("[data-tp=clear]")
+    page.wait_for_timeout(300)
+    ok(page.locator(".tp-m").count() == 8 and "한 번 더" in clear() and "검토 결정 1개 포함" in clear(), "W56 m1-3 the first tap asks, and names the decisions that go with it (%r)" % clear())
+    if page.locator(".tp-m").count():
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(400)
+        page.click("[data-tp=sheet]")
+        ok(clear() == "이 곡 파일 모두 지우기", "W56 m1-3 a closed sheet forgets the first tap (%r)" % clear())
+        page.click("[data-tp=clear]")
+        page.click("[data-tp=clear]")
+        page.wait_for_selector("#tpjson", state="attached", timeout=8000)
+        ok(page.locator(".tp-m").count() == 0, "W56 m1-3 the second tap deletes")
+    # ---- Tone Lab
+    go(page, "#learn--fx--lab")
+    page.click("[data-tl=preset][data-a='6']")
+    page.click("[data-tl=add][data-a=pre]")
+    page.click("#sheet [data-tl=put][data-a='pre:fuzz']")
+    page.wait_for_timeout(400)
+    own = page.evaluate("localStorage.getItem('flexrig.tonelab')")
+    blocks = lambda: page.locator("#tlchain .tl-b:not(.add)").all_inner_texts()
+    ok(blocks() == ["퍼즈"], "W56 an own chain (%s)" % blocks())
+    page.click("[data-tl=preset][data-a='3']")
+    page.wait_for_timeout(150)
+    sees = "() => { const e = document.getElementById('tlmsg').getBoundingClientRect(), b = document.querySelector('.tabs').getBoundingClientRect(), t = document.getElementById('tlbar') || document.querySelector('.hdr'); return e.top >= t.getBoundingClientRect().bottom - 1 && e.bottom < b.top; }"
+    ok(page.evaluate(sees) and page.inner_text("#tlmsg") == "예시: 병렬: 클린 + 퍼즈", "W56 m1-4 the line that names the example is in sight")
+    page.click("[data-tl=src][data-a=lead]")
+    page.click("[data-tl=preset][data-a='0']")
+    und = page.locator("[data-tl=undo]")
+    ok(und.count() == 1, "W56 m1-4 되돌리기 stands with it")
+    if und.count():
+        und.click()
+    ok(blocks() == ["퍼즈"] and json.loads(page.evaluate("localStorage.getItem('flexrig.tonelab')"))["pre"] == json.loads(own)["pre"] and und.count() == 0, "W56 m1-4 after two examples in a row 되돌리기 brings back the own chain (%s)" % blocks())
+    with page.expect_download() as dl:
+        page.click("[data-tl=export]")
+    kept = open(dl.value.path(), "rb").read()
+    page.click("[data-tl=preset][data-a='6']")
+    if page.locator("#tlimp").count():
+        page.set_input_files("#tlimp", files=[{"name": "no.json", "mimeType": "application/json", "buffer": b'{"pre": 1}'}])
+        page.wait_for_function("() => /아님/.test(document.getElementById('tlmsg').textContent)", timeout=8000)
+        ok(blocks() == [], "W56 m1-4 another file is refused, the chain stays")
+        page.set_input_files("#tlimp", files=[{"name": "tonelab_chain.json", "mimeType": "application/json", "buffer": kept}])
+        page.wait_for_function("() => /불러옴/.test(document.getElementById('tlmsg').textContent)", timeout=8000)
+    ok(blocks() == ["퍼즈"] and page.locator("[data-tl=undo]").count() == 1, "W56 m1-4 an exported chain is read back (%s)" % blocks())
+    page.click("[data-tl=preset][data-a='0']")
+    w0 = held()
+    page.click("[data-fx=play][data-k=tonelab]")
+    page.wait_for_timeout(100)
+    ok(w0 == 0 and held() == 1, "W56 m1-5 Tone Lab keeps the screen on while it plays (%d, %d)" % (w0, held()))
+    page.click("#tlchain .tl-b:has-text('리버브')")
+    page.evaluate("() => { const r = document.querySelector('#tlchain input[type=range]'); if (r) r.scrollIntoView({ block: 'center' }); }")
+    page.wait_for_timeout(100)
+    bar = page.evaluate("""() => [...document.querySelectorAll('[data-fx=play][data-k=tonelab],[data-fx=ab]')].map(e => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (t === e || e.contains(t)); })""")
+    ok(bar == [True] * 3, "W56 m1-9 듣기 · 원래 소리 · 체인 can be tapped while a block is set (%s)" % bar)
+    page.evaluate("() => document.querySelector('[data-fx=ab][data-a=\"0\"]').click()")
+    ok(page.get_attribute("[data-fx=ab][data-a='0']", "aria-pressed") == "true", "W56 m1-9 and work there")
+    page.evaluate("() => document.querySelector('[data-fx=ab][data-a=\"1\"]').click()")
+    go(page, "#learn")
+    page.wait_for_timeout(100)
+    ok(held() == 0, "W56 m1-5 left: the screen may sleep again (%d)" % held())
+    go(page, "#learn--fx--delay")
+    page.click("[data-fx=play] >> nth=0")
+    page.wait_for_timeout(100)
+    ok(held() == 1, "W56 m1-5 a demonstration of a lesson keeps the screen on too")
+    page.click("[data-fx=play] >> nth=0")
+    page.wait_for_timeout(100)
+    ok(held() == 0, "W56 m1-5 stopped: let go")
+    dv = page.locator('#view a[href^="#dev--"]')
+    ok(dv.count() == 1, "W56 j-11 from an effect to a Rig of 가상 기기 that has it (%d)" % dv.count())
+    if dv.count():
+        rid = dv.get_attribute("href")[6:]
+        rj = rigs()[rid]
+        L = json.load(open(os.path.join(ROOT, "data", "param_glossary.json"), encoding="utf-8"))["lessons"]["cats"]["delay"]["models"]
+        ok(any(w.lower() in json.dumps(rj["blocks"], ensure_ascii=False).lower() for w in L), "W56 j-11 %s has a block of the lesson" % rid)
+        dv.click()
+        page.wait_for_function("() => location.hash.indexOf('#dev--') === 0")
+        ok(page.locator("#view .banner.red").count() == 0, "W56 j-11 가상 기기 opens with it")
+    # ---- 리듬
+    go(page, "#learn--rhythm")
+    page.locator("input[data-rh=bpm]").fill("78")
+    bpm = lambda: (page.inner_text("#rhbpm"), page.input_value("input[data-rh=bpm]"), str(json.loads(page.evaluate("localStorage.getItem('flexrig.rhythm')"))["bpm"]))
+    if page.locator("[data-rh=step]").count() == 2:
+        page.click("[data-rh=step][data-a='5']")
+        up = bpm()
+        page.click("[data-rh=step][data-a='-5']")
+        page.click("[data-rh=step][data-a='-5']")
+        dn = bpm()
+        page.locator("input[data-rh=bpm]").fill("158")
+        page.click("[data-rh=step][data-a='5']")
+        ok((up, dn, bpm()) == (("83",) * 3, ("73",) * 3, ("160",) * 3), "W56 m1-6 −5 and +5, within the range (%s %s %s)" % (up, dn, bpm()))
+    else:
+        ok(False, "W56 m1-6 no buttons for 5 BPM")
+    sz = page.evaluate("() => [...document.querySelectorAll('.rh-card button, .rh-card input')].map(e => e.getBoundingClientRect()).filter(r => r.height < 44 || r.width < 44).length")
+    ok(sz == 0, "W56 m1-6 the controls are 44 px")
+    page.click("[data-fx=play][data-k=rhythm]")
+    page.wait_for_function("() => window.__buf > 0")
+    ok(held() == 1, "W56 m1-5 리듬 keeps the screen on while it plays (%d)" % held())
+    if page.locator("[data-rh=strum]").count():
+        page.click("[data-rh=strum]")
+        k = page.evaluate("() => { window.__buf = 0; return window.__osc.length; }")
+        page.wait_for_function("k => window.__osc.length > k + 3", arg=k, timeout=20000)
+        ok(page.evaluate("window.__buf") == 0 and page.get_attribute("[data-rh=strum]", "aria-pressed") == "false", "W56 m1-6 기타 소리 off: the clicks alone (%d)" % page.evaluate("window.__buf"))
+        page.click("[data-rh=strum]")
+        page.wait_for_function("() => window.__buf > 0", timeout=20000)
+        ok(json.loads(page.evaluate("localStorage.getItem('flexrig.rhythm')"))["strum"] is True, "W56 m1-6 and on again, kept")
+    else:
+        ok(False, "W56 m1-6 the chord cannot be turned off")
+    page.evaluate("window.__away('hidden')")
+    page.wait_for_timeout(100)
+    ok(held() == 0 and page.get_attribute("[data-fx=play][data-k=rhythm]", "aria-pressed") == "false", "W56 m1-5 away: sound and screen lock end")
+    page.evaluate("window.__away('')")
+    # ---- the way on after a lesson
+    go(page, "#learn--first")
+    order = page.evaluate("() => [...new Set([...document.querySelectorAll('#view .list a[href^=\"#learn--tut--\"]')].filter(a => !a.closest('details')).map(a => a.getAttribute('href')))]")
+    ok(len(order) > 5, "W56 the list of the first lessons (%d)" % len(order))
+    nav = lambda: page.evaluate("() => [...document.querySelectorAll('#view .fx-nav a')].map(a => [a.getAttribute('href'), a.classList.contains('pri')])")
+    for i in (0, 2, len(order) - 1):
+        go(page, order[i])
+        want = ([[order[i - 1], False]] if i else []) + [[order[i + 1] if i + 1 < len(order) else "#learn--feature", False]]
+        ok(nav() == want, "W56 m1-8 %s: the lessons before and after it (%s)" % (order[i], nav()))
+    go(page, "#learn--tut--A04")
+    ok(nav() == [["#learn--tut--A03", False], ["#learn", False]], "W56 m1-8 the last of all leads to 배우기 (%s)" % nav())
+    go(page, order[2])
+    page.click("[data-tut][data-v=done]")
+    page.wait_for_timeout(100)
+    ok(len(nav()) == 2 and nav()[1] == [order[3], True] and page.locator("#view .btn.pri").count() == 1, "W56 m1-8 after 완료 the next one is the white button (%s)" % nav())
+    if nav():
+        page.click("#view .fx-nav a.pri")
+        page.wait_for_function("h => location.hash === h && document.querySelector('#view .tid').textContent === h.slice(-3)", arg=order[3])
+        page.wait_for_timeout(60)
+        ok(page.evaluate("window.scrollY") == 0, "W56 m1-8 and opens at its top")
+    # ---- two models
+    go(page, "#learn--compare")
+    ok(page.locator('#view a.btn[href="#learn--effects"]').count() == 1, "W56 m1-11 모델 비교 with nothing in it names the place to add")
+    go(page, "#learn--effects")
+    page.evaluate("() => { const a = document.querySelector('#view a[href^=\"#learn--effects--\"]'); if (a) location.hash = a.getAttribute('href'); }")
+    page.wait_for_selector('#view a[href^="#learn--model--"]')
+    K = page.evaluate("() => [...document.querySelectorAll('#view a[href^=\"#learn--model--\"]')].slice(0, 2).map(a => a.getAttribute('href'))")
+    lk = lambda: page.evaluate("() => [...document.querySelectorAll('#view .row a.btn')].map(a => a.getAttribute('href')).filter(h => /effects$|compare$/.test(h))")
+    page.set_viewport_size({"width": 390, "height": 300})
+    go(page, K[0])
+    page.evaluate("() => document.querySelector('[data-cmp]').scrollIntoView({ block: 'center' })")
+    y = page.evaluate("window.scrollY")
+    page.click("[data-cmp]")
+    page.wait_for_timeout(100)
+    ok(lk() == ["#learn--effects"] and y > 0 and abs(page.evaluate("window.scrollY") - y) < 2, "W56 m1-11 after the first model: the way to one more, the page stays (%s, %d, %d)" % (lk(), y, page.evaluate("window.scrollY")))
+    page.set_viewport_size({"width": 390, "height": 844})
+    go(page, K[1])
+    page.click("[data-cmp]")
+    page.wait_for_timeout(100)
+    ok(lk() == ["#learn--compare"], "W56 m1-11 after the second: the way to the comparison (%s)" % lk())
+    if lk() == ["#learn--compare"]:
+        page.click('#view .row a.btn[href="#learn--compare"]')
+        page.wait_for_selector("#view table.tbl")
+        ok(page.locator("#view thead th").count() == 3, "W56 m1-11 and both stand there")
+    for r in ("learn--rhythm", "learn--fx--lab", "learn--tut--F03", "learn--tut--A04", "learn--fx--delay", "play--LEMON", K[0][1:]):
+        for w in (320, 390, 844):
+            page.set_viewport_size({"width": w, "height": 568 if w == 320 else 844 if w == 390 else 390})
+            go(page, "#" + r)
+            ok(page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "W56 no sideways scroll: #%s at %d" % (r, w))
+    ok(not errs, "W56 page errors: %s" % errs[:3])
+    ctx.close()
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -35555,6 +35839,7 @@ def main():
             w53_model(browser, kw)
             w55_signs(browser, kw)
             w55_learn(browser, kw)
+            w56_play(browser, kw)
             w55_rig(browser, kw)
             w56_make(browser, kw)
             w55_dev(browser, kw)
