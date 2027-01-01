@@ -41058,9 +41058,11 @@ def w59_neck(browser, kw):
 
     p.click("[data-fb=mode][data-a=scale]")
     p.select_option("#fbkind", "maj")
-    a = p.evaluate("() => { const g = document.querySelector('.fb-dia-chips'); g.scrollLeft = 120; return g.scrollLeft; }")
+    # a finger lets the row stop at the head of a chord (.seg snaps, WebKit also when it is drawn again): so it is put at one here
+    a = p.evaluate("() => { const g = document.querySelector('.fb-dia-chips'), c = g.children[2], pad = parseFloat(getComputedStyle(g).scrollPaddingInlineStart) || 0; g.scrollLeft = c.getBoundingClientRect().left - g.getBoundingClientRect().left + g.scrollLeft - pad; return g.scrollLeft; }")
     p.evaluate("() => { const g = document.querySelector('.fb-dia-chips').getBoundingClientRect(); [...document.querySelectorAll('[data-fb=over]')].filter(b => { const r = b.getBoundingClientRect(); return r.left > g.left + 30 && r.right < g.right - 30; })[0].click(); }")
-    ok(a > 100 and p.evaluate("() => new Promise(r => requestAnimationFrame(() => r(document.querySelector('.fb-dia-chips').scrollLeft)))") == a, "W59 a row of chords stays where a finger left it")
+    b = p.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(document.querySelector('.fb-dia-chips').scrollLeft))))")
+    ok(a > 60 and abs(a - b) <= 2, "W59 a row of chords stays where a finger left it (%r, %r)" % (a, b))
     p.click("[data-fb=over][aria-pressed=true]")
 
     # ---- 4. the scale in five places
