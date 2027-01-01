@@ -516,7 +516,7 @@
   function general() { return REC.ui.gen === '1'; }
   function ownRec() {
     return TABKEPT || Object.keys(REC.env).some(function (k) { return REC.env[k] && REC.env[k] !== '미확인'; }) ||
-      ['lvl', 'diag', 'bpm', 'perf', 'prac'].some(function (k) { return Object.keys(REC[k]).length; });
+      ['lvl', 'diag', 'bpm', 'perf'].some(function (k) { return Object.keys(REC[k]).length; }) || Object.keys(REC.prac).some(function (k) { return k.charAt(0) === 'P'; }); // a practice of 가상 기기, not a progression of chords (K…)
   }
   // here: a record made on this phone, not one that came from another. The screens then go on leading to 범용 합주, where it may
   // just have been made (REC.ui.core, read by homeRig()), until a song is opened
@@ -4112,9 +4112,11 @@
       if (KYP) KYP.cur = q[KY.seq.indexOf(KYP.cur)] || null;
       KY.was = { now: kyStr(q), seq: s }; KY.seq = q; KY.now = f(KY.now);
     }
+    // what can be taken back goes along, on its degrees where the mode is another
+    var u = KY.undo; if (u) KY.undo = { root: root, min: min, seq: min === u.min ? u.seq : u.was || u.seq.map(function (x) { return [KYTO[u.min ? 1 : 0][x[0]] || x[0], x[1]]; }), was: min === u.min ? u.was : u.seq };
     KY.root = root; KY.min = min;
   }
-  function kyLoad(q, root, min, bpm) { KY.undo = KY.seq.length ? { seq: KY.seq, root: KY.root, min: KY.min } : null; KY.root = root; KY.min = min; KY.seq = q; KY.sel = q.length - 1; KY.was = null; if (bpm) KY.bpm = bpm; KY.now = q.length ? q[0][0] : min ? 'i' : 'I'; if (KYP) { KYP.cur = null; KYP.i = 0; } kySave(); }
+  function kyLoad(q, root, min, bpm) { if (KY.seq.length) KY.undo = { seq: KY.seq, root: KY.root, min: KY.min }; KY.root = root; KY.min = min; KY.seq = q; KY.sel = q.length - 1; KY.was = null; if (bpm) KY.bpm = bpm; KY.now = q.length ? q[0][0] : min ? 'i' : 'I'; if (KYP) { KYP.cur = null; KYP.i = 0; } kySave(); }
   // ---- the parts of the page, each drawn again when something in it changed
   function kyCircle() {
     var h = '', i, at = kyIdx(), R = [166, 116, 64], p = function (r, a) { a = a * Math.PI / 180; return (170 + r * Math.sin(a)).toFixed(1) + ' ' + (170 - r * Math.cos(a)).toFixed(1); };
@@ -4148,7 +4150,7 @@
       '<details class="more kyl"' + (KY.lend ? ' open' : '') + '><summary><span>' + (m ? '메이저' : '마이너') + '에서 빌린 코드</span></summary>' + thCells(KYLEND[m].map(cell(true)), { name: '빌린 코드', cls: ' kyp five' }) + '</details>';
   }
   function kyList() {
-    var q = KY.seq, x = q[KY.sel], own = KYNUM[KY.min ? 1 : 0], h = '<h3 class="sech">진행<span class="n">' + q.length + '/' + KYMAX + '</span></h3>';
+    var q = KY.seq, x = q[KY.sel], own = KYNUM[KY.min ? 1 : 0], h = '<h3 class="sech">진행<span class="n" role="status">' + (KY.msg ? esc(KY.msg) + ' · ' : '') + q.length + '/' + KYMAX + '</span></h3>';
     if (!q.length) h += '<p class="th-t">' + (KY.add ? '위의 코드를 누르면 여기에' : '진행에 담기를 켜고 위의 코드를 누르거나, 아래에서 하나로 시작') + '</p>';
     else h += '<div class="kys" role="group" aria-label="진행">' + q.map(function (y, i) {
       var c = kyCh(y[0]);
@@ -4157,7 +4159,7 @@
       '<div class="seg" role="group" aria-label="길이">' + KYB.map(function (b) { return '<button type="button" data-th="beat" data-a="' + b + '" aria-pressed="' + (x[1] === b) + '" aria-label="' + b + '박"><span class="kyb" aria-hidden="true">' + '<i></i>'.repeat(b) + '</span></button>'; }).join('') + '</div></div>' : '');
     h += (q.length ? '<div class="row th-go">' + thBtn('loop', '돌리기', true) + '<button type="button" class="btn" data-th="clr">비우기</button>' : '<div class="row">') + (KY.undo ? '<button type="button" class="btn ghost" data-th="undo">되돌리기</button>' : '') + '</div>';
     if (q.length) h += '<div class="rh-bpm"><span class="grow"><b id="kybpm">' + KY.bpm + '</b> BPM</span><button type="button" class="btn sm" data-th="click" aria-pressed="' + KY.click + '">박자</button><button type="button" class="btn sm" data-th="bpm" data-a="-5" aria-label="5 BPM 느리게">−5</button><button type="button" class="btn sm" data-th="bpm" data-a="5" aria-label="5 BPM 빠르게">+5</button><input type="range" min="40" max="200" step="1" value="' + KY.bpm + '" id="kyrng" aria-label="빠르기 (BPM)"></div>';
-    return h + '<p class="small" id="thmsg" role="status">' + esc(KY.msg) + '</p>';
+    return h + '<p class="small" id="thmsg" role="status"></p>';
   }
   function kyNeck() {
     var c = kyCh(KY.now), N = kyHold(KY.now), all = KY.seq.map(function (x) { return kyHold(x[0]); }).concat([N]), w = thWin([].concat.apply([], all), 5);
@@ -4205,7 +4207,7 @@
     }
     if (c === 'ch') {
       if (KY.add) {
-        if (q.length >= KYMAX) { KY.msg = '열여섯 개까지 담김'; kyDraw('q'); return; }
+        if (q.length >= KYMAX) { KY.msg = '열여섯 개까지 담김'; if (!on) KY.now = a; kyDraw('qn'); if (!on) kyTap(a, 'c-' + a); return; } // full: heard all the same
         KY.undo = null; q.splice(KY.sel < 0 ? q.length : KY.sel + 1, 0, [a, q[KY.sel] ? q[KY.sel][1] : 4]); KY.sel = KY.sel < 0 ? q.length - 1 : KY.sel + 1; kySave(); KY.now = on ? KY.now : a; kyDraw('qnm'); if (on) return;
       } else { KY.now = a; kyDraw('n'); }
       kyTap(a, 'c-' + a); return;
@@ -4222,15 +4224,20 @@
     else if (c === 'click') KY.click = !KY.click;
     else if (c === 'sh') { KY.sh = a; kySave(); kyDraw('n'); if (!on) kyTap(KY.now, 'c-' + KY.now); return; }
     else if (c === 'keep') {
-      x = ($('#kyname').value.trim() || kyName()).slice(0, 40); p = 'K' + hid({ note: x }).slice(1);
+      // a name that was written stands for one progression: the newer replaces it. Without one, two that differ never share a name
+      var nm = $('#kyname').value.trim(), id = function (n) { return 'K' + hid({ note: n }).slice(1); }, v = { t: stamp(), k: KY.root, m: KY.min, s: kyStr(q), b: KY.bpm }, same = function (o) { return o.k === v.k && !!o.m === v.m && o.s === v.s && o.b === v.b; }, n = 2, was;
+      x = (nm || kyName()).slice(0, 40).trim(); p = id(x);
+      while (!nm && REC.prac[p] && !same(REC.prac[p])) { x = kyName().slice(0, 36).trim() + ' ' + n++; p = id(x); }
+      was = REC.prac[p]; v.n = x;
       if (!REC.prac[p] && kyKeep().length >= KYKEEP) KY.kmsg = '스무 개까지 · 하나를 지우면 저장됨';
-      else { REC.prac[p] = kyClean({ t: stamp(), n: x, k: KY.root, m: KY.min, s: kyStr(q), b: KY.bpm }); saveRec(); $('#kyname').value = ''; KY.kmsg = x + ' 저장됨'; }
+      else { REC.prac[p] = kyClean(v); saveRec(); KY.kmsg = x + (was && !same(was) ? ' 바꿔 저장됨' : ' 저장됨'); }
     } else if (c === 'open') { x = REC.prac[a]; if (!x) return; kyLoad(kySeq(x.s), x.k, !!x.m, x.b); kyDraw('cip'); }
     else if (c === 'del') { if (KY.del !== a) KY.del = a; else { delete REC.prac[a]; REC.ts['prac.' + a] = stamp(); KY.del = ''; saveRec(); } kyDraw('m'); return; }
     else return;
     if (on && !KY.seq.length) fxStop();
     if (!on && KY.seq[KY.sel]) KY.now = KY.seq[KY.sel][0];
     kySave(); kyDraw('qnm');
+    if ($('#kyname') && (c === 'open' || c === 'start')) $('#kyname').value = c === 'open' ? x.n : ''; // opened: 저장 writes the same one again
     if (c === 'start' || c === 'open') { x = $('#kyq'); if (x && x.getBoundingClientRect().top < 0) x.scrollIntoView({ block: 'start' }); }
   }
   function kyBpm(v) { KY.bpm = Math.max(40, Math.min(200, v)); var b = $('#kybpm'), r = $('#kyrng'); if (b) b.textContent = KY.bpm; if (r) r.value = KY.bpm; kySave(); }
@@ -7876,7 +7883,7 @@
       '<div class="field"><label for="importbox">또는 JSON 붙여넣기</label><textarea id="importbox" placeholder="{&quot;app&quot;:&quot;flexrig&quot;, ...}"></textarea></div><button type="button" class="btn" data-importtxt="1">붙여넣은 기록 가져오기</button>' +
       '<p class="small mut">같은 항목은 최근 기록 우선 · 형식 오류 항목은 건너뜀</p><p id="importmsg" class="small" role="status"></p>' +
       (lsGet('flexrig.v1') ? '<p class="small">v0.2 기록(flexrig.v1) 남아 있음 · 빈 항목만 채움</p><button type="button" class="btn" data-v1import="1">v0.2 체크 다시 가져오기</button>' : '') + '</div>' +
-      '<div class="card"><h3>초기화</h3><p class="small mut">지움: 위 기록 요약의 항목 · 남음: 화면 설정, 가상 기기 Rig, 탭 연습 파일, Tone Lab</p><button type="button" class="btn warn" data-reset="1">' + (UI.resetArm ? '한 번 더 누르면 기록 삭제' : '모든 기록 지우기') + '</button></div>';
+      '<div class="card"><h3>초기화</h3><p class="small mut">지움: 위 기록 요약의 항목, 내 진행 · 남음: 화면 설정, 가상 기기 Rig, 탭 연습 파일, Tone Lab</p><button type="button" class="btn warn" data-reset="1">' + (UI.resetArm ? '한 번 더 누르면 기록 삭제' : '모든 기록 지우기') + '</button></div>';
   }
   // what each format carries (the same fields exportData writes); only JSON can be read back by 가져오기
   // v0.34.1: the six kinds of records as ● in the file, ○ not in it; the sentence behind it is the list's name
