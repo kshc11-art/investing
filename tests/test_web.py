@@ -29327,7 +29327,7 @@ def w50_first(browser, kw):
     c.close()
 
     def doors(song, name=""):  # v0.35.0 홈: the same doors on every phone, where 연주 무대 and 음량 맞추기 lead is what differs (no song opened: the list, 범용 합주)
-        says = {"연주 무대": "연주 무대 · " + name if song else "연주 무대", "음량 맞추기": "음량 맞추기 · " + (name or "범용 합주"), "리모컨": "리모컨 열기"}
+        says = {"연주 무대": "연주 무대 · " + name if song else "연주 무대", "음량 맞추기": "음량 맞추기 · " + (name or "범용 합주"), "리모컨": "리모컨 열기", "미리보기": "리모컨 미리보기 · 기기 없이"}
         o, g = ["h Flex Prime 운용 매뉴얼 공식 매뉴얼 v5.2.0 기준"], ""
         for x in TABLE[song]:
             if x[0] != g:
