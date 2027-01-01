@@ -10663,7 +10663,7 @@
   // v0.35.1: iOS 26 may refuse to start the sound of an app on the home screen ("Failed to start the audio device"), and the session type
   // alone did not always get past the ringer switch. So the silent keeper runs with every sound, and a clock that does not move
   // is said (audioWatch) and replaced at the next tap
-  var AU = { el: null, t: 0, off: 0, n: 0, bad: null };
+  var AU = { el: null, t: 0, off: 0, n: 0, bad: null, no: null };
   function audioSay(h) {
     var e = document.getElementById('ausay');
     if (!e) { if (!h) return; e = document.createElement('p'); e.id = 'ausay'; e.setAttribute('role', 'status'); document.body.appendChild(e); }
@@ -10671,15 +10671,19 @@
   }
   window.addEventListener('hashchange', function () { audioSay(''); });
   function audioWatch(ac) {
-    var t0 = ac.currentTime;
-    clearTimeout(AU.t);
-    AU.t = setTimeout(function () {
-      if (ac !== TP.ac || document.visibilityState === 'hidden') return;
-      if (ac.state === 'running' && ac.currentTime > t0) { AU.n = 0; AU.bad = null; audioSay(''); return; }
+    var t0 = ac.currentTime, n = 0;
+    clearInterval(AU.t);
+    // a device may come late (headphones on Bluetooth, a busy phone): it has three seconds. One that refuses (AU.no) is said after one
+    AU.t = setInterval(function () {
+      n++;
+      if (ac !== TP.ac || document.visibilityState === 'hidden') { clearInterval(AU.t); return; }
+      if (ac.state === 'running' && ac.currentTime > t0) { clearInterval(AU.t); AU.n = 0; AU.bad = AU.no = null; audioSay(''); return; }
+      if (n < (AU.no === ac ? 3 : 10)) return;
+      clearInterval(AU.t);
       AU.bad = ac; AU.n++;
       if (FXD.key) fxStop(); // the button is ▶ again: one more press is a start, not a stop
       audioSay(AU.n < 2 ? '소리가 안 켜짐 · 한 번 더 누르기' : isIOS() && navigator.standalone === true ? '홈 화면 아이콘에서 소리가 막힘 · <a href="x-safari-' + MANUALURL + esc(location.hash) + '">Safari로 열기</a>' : '소리가 안 켜짐 · 다른 앱의 소리를 끄고 Safari를 닫았다 다시 열기');
-    }, 900);
+    }, 300);
   }
   // the sounds that end by themselves (fbPlay) let the keeper go when the last of them is out
   function audioOff(s) { clearTimeout(AU.off); AU.off = setTimeout(function () { if (!FXD.key && !TP.on && !TP.pre) audioIdle(); }, s * 1000); }
@@ -10693,7 +10697,7 @@
     if (ac) {
       if (ac.state !== 'running') {
         if (!TP.acTry) TP.acTry = now;
-        try { var pr = ac.resume(); if (pr && pr.then) pr.then(null, function () { /* retried on the next tap */ }); } catch (e) { /* retried */ }
+        try { var pr = ac.resume(); if (pr && pr.then) pr.then(null, function () { AU.no = ac; /* retried on the next tap */ }); } catch (e) { /* retried */ }
       }
       try { var sb = ac.createBufferSource(); sb.buffer = ac.createBuffer(1, 1, ac.sampleRate); sb.connect(ac.destination); sb.start(0); } catch (e) { /* unlock only */ }
       audioWatch(ac);

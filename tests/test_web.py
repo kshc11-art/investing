@@ -1646,9 +1646,10 @@ AC_DEAD = """
   // the first window.__dead of them; the session type exists as in Safari
   const Base = window.AudioContext; window.__acMade = 0; window.__acOf = []; if (window.__dead === undefined) window.__dead = 1;
   class Dead extends Base {
-    constructor(o) { super(o); this.__d = window.__acMade < window.__dead; window.__acMade++; window.__acOf.push(this); }
-    get state() { return this.__d ? 'suspended' : super.state; }
-    get currentTime() { return this.__d ? 0 : super.currentTime; }
+    constructor(o) { super(o); this.__t = performance.now(); this.__d = window.__acMade < window.__dead; window.__acMade++; window.__acOf.push(this); }
+    get late() { return window.__late > performance.now() - this.__t; }
+    get state() { return this.__d || this.late ? 'suspended' : super.state; }
+    get currentTime() { if (this.__d || this.late) return 0; const c = super.currentTime; if (this.__c === undefined) this.__c = c; return c - this.__c; }
     resume() { return this.__d ? Promise.reject(new DOMException('Failed to start the audio device', 'InvalidStateError')) : super.resume(); }
   }
   window.AudioContext = Dead; window.webkitAudioContext = Dead;
@@ -1688,6 +1689,20 @@ def w58_sound(browser, kw):
     p.click(B)
     p.wait_for_function("() => document.getElementById('ausay').hidden", timeout=5000)
     ok(p.evaluate("window.__acMade") == 2 and p.evaluate("() => window.__acOf[1].currentTime > 0"), "W58 sound: the next tap has a new device that runs, the words are gone (%d)" % p.evaluate("window.__acMade"))
+    c.close()
+    # ---- a device that comes late (Bluetooth, a busy phone) is waited for: the sound goes on, nothing is said. One that never comes and
+    # does not refuse either is said after three seconds
+    c, p = phone(0)
+    p.evaluate("() => { window.__late = 1700; }")
+    p.click(B)
+    p.wait_for_function("() => window.__acOf.length === 1 && window.__acOf[0].currentTime > 0.5", timeout=9000)
+    ok(p.evaluate(SAY) == "" and p.get_attribute(B, "aria-pressed") == "true" and p.locator("#thsee .on").count() >= 1, "W58 sound: a device 1.7 s late is waited for, the lesson sounds (%r)" % p.evaluate(SAY))
+    c.close()
+    c, p = phone(0)
+    p.evaluate("() => { window.__late = 1e9; window.__p0 = performance.now(); }")
+    p.click(B)
+    p.wait_for_function("() => { const e = document.getElementById('ausay'); return e && !e.hidden; }", timeout=12000)
+    ok(p.evaluate("() => performance.now() - window.__p0") > 2400, "W58 sound: one that says nothing has three seconds")
     c.close()
     # ---- it fails again: from the icon the way to Safari, at this page; in Safari what to do
     for app in (True, False):
@@ -1759,7 +1774,8 @@ def w18(browser, kw):
     page.evaluate("window.__forceInterrupted = true")
     page.click("[data-fx=play] >> nth=0")
     page.wait_for_timeout(1700)
-    page.click("[data-fx=play] >> nth=0")  # v0.35.1 one press: the demo that had no sound is over, its button a start again
+    page.click("[data-fx=play] >> nth=0")
+    page.click("[data-fx=play] >> nth=0")
     page.evaluate("window.__forceInterrupted = false")
     page.wait_for_timeout(200)
     ok(page.evaluate("window.__acMade") == 2, "W18 a stuck interrupted context is replaced on the next tap (%d)" % page.evaluate("window.__acMade"))
@@ -29331,7 +29347,7 @@ def w50_first(browser, kw):
     c.close()
 
     def doors(song, name=""):  # v0.35.0 홈: the same doors on every phone, where 연주 무대 and 음량 맞추기 lead is what differs (no song opened: the list, 범용 합주)
-        says = {"연주 무대": "연주 무대 · " + name if song else "연주 무대", "음량 맞추기": "음량 맞추기 · " + (name or "범용 합주"), "리모컨": "리모컨 열기"}
+        says = {"연주 무대": "연주 무대 · " + name if song else "연주 무대", "음량 맞추기": "음량 맞추기 · " + (name or "범용 합주"), "리모컨": "리모컨 열기", "미리보기": "리모컨 미리보기 · 기기 없이"}
         o, g = ["h Flex Prime 운용 매뉴얼 공식 매뉴얼 v5.2.0 기준"], ""
         for x in TABLE[song]:
             if x[0] != g:
@@ -38075,6 +38091,8 @@ def th_lessons(browser, kw, part):
         for i, x in enumerate(l["hear"]):
             e, _, a = x["ev"].partition(":")
             want = None if e in ("ch", "prog") else [m0, m0 + 12, m0 + 24] if e == "oct" else [m0, m0 + 1, m0, m0 + 1] if e == "half" else [m0, m0 + TH_DEG[a][0], m0, m0 + TH_DEG[a][0]] if e == "iv" else [m0 + TH_DEG[k][0] for k in TH_SCALE[a] + ["8"]]
+            # what is lit counts from the press on: the root picked before may light its note late on a busy machine
+            p.evaluate("() => document.addEventListener('click', () => { window.__on = []; window.__lit = []; window.__cells = []; }, { once: true, capture: true })")
             p.evaluate("() => { window.__snd = []; window.__lit = []; const o = new MutationObserver(() => document.querySelectorAll('#thsee .thd.on').forEach(g => window.__lit.push(Number(g.dataset.thm)))); window.__cells = []; const z = new MutationObserver(() => { const a = [...document.querySelectorAll('#thsee .thr .thc.on')].map(e => e.dataset.n + ' ' + e.dataset.u).join('+'); if (a && window.__cells[window.__cells.length - 1] !== a) window.__cells.push(a); }); z.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); window.__on = []; const q = new MutationObserver(() => { const e = document.querySelector('#thsee .on'), a = e && e.dataset.at.split(' ')[0].replace(/^[a-z]-/, ''); if (a && window.__on[window.__on.length - 1] !== a) window.__on.push(a); }); q.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); o.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); }")
             b = p.locator("#view .th-hear [data-th=play]").nth(i)
             ROW = "() => [...document.querySelectorAll('#thsee .thr .thc')].map(x => x.dataset.u)"
