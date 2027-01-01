@@ -9168,7 +9168,7 @@
   // block; cols [{slot, block}], rows [{name, say, st: {slot: 'O' | 'X' | '-' | 'A'}, side}]
   function scTable(cols, rows, side) {
     var many = rows.length > 3;
-    return (many ? '<p class="rg-scl small mut">' + rows.map(function (s) { return '<span class="nowrap">' + esc(s.name) + '</span>'; }).join(' · ') + '</p>' : '') + '<div class="tblwrap"><table class="tbl sct' + (many ? ' many' : '') + '"><thead><tr><th></th>' + rows.map(function (s) { var t = scTwo(s.name); return '<th scope="col" aria-label="' + esc(s.name + (s.say ? ' ' + s.say : '')) + '"><b>' + esc(t[0]) + '</b><span>' + esc(t[1]) + '</span></th>'; }).join('') + '</tr></thead><tbody>' + cols.map(function (c) {
+    return (many ? '<p class="rg-scl small mut">' + rows.map(function (s) { return '<span class="nowrap">' + esc(s.name) + '</span>'; }).join(' · ') + '</p>' : '') + '<div class="tblwrap sctw"><table class="tbl sct' + (many ? ' many' : '') + '"><thead><tr><th></th>' + rows.map(function (s) { var t = scTwo(s.name); return '<th scope="col" aria-label="' + esc(s.name + (s.say ? ' ' + s.say : '')) + '"><b>' + esc(t[0]) + '</b><span>' + esc(t[1]) + '</span></th>'; }).join('') + '</tr></thead><tbody>' + cols.map(function (c) {
       return '<tr><th scope="row"><span class="bn">' + SIGN.plate(c.block, 'on', { size: 'xs', mute: true }) + '<i>' + c.slot + '</i><span>' + esc(c.block) + '</span></span></th>' + rows.map(function (s) {
         var v = s.st[c.slot];
         return '<td>' + (v === 'A' ? SIGN.get('pedal', { n: '페달 Auto-Engage', bare: true }) : v === 'O' ? SIGN.state('on') : v === 'X' ? SIGN.state('off') : v === '-' ? SIGN.state('same').replace('그대로', '유지') : esc(v || '?')) + '</td>';

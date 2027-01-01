@@ -33841,6 +33841,18 @@ W55_LOOK = """() => { const out = [], v = document.getElementById('view'), lin =
           if (!e.closest('.seg') && (b.right > innerWidth + 1 || b.left < -1)) out.push('cut ' + t.data.trim().slice(0, 20)); }
         v.querySelectorAll('a, button, summary, select').forEach(e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (!e.offsetParent || !r.width || (s.display === 'inline')) return; const z = Number(getComputedStyle(document.documentElement).getPropertyValue('--uiz')) || 1; if (r.height < 43.5 || r.width < 43.5) out.push('small ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' ' + e.textContent.trim().slice(0, 16)); });
         const n = Array.from(v.querySelectorAll('.btn.pri')).filter(e => e.offsetParent && !e.closest('details:not([open])')).length; if (n > 1) out.push('strong buttons ' + n); return out; }"""
+# as Safari sets it: 6 % wider, and no line ends at a tight '·' (a word joiner on both sides) unless a <wbr> stands there
+W55_WIDE = """() => { const s = document.createElement('style'), w = document.createTreeWalker(document.getElementById('view'), NodeFilter.SHOW_TEXT); s.id = 'wide'; s.textContent = '#view *{letter-spacing:.06em!important}'; document.head.appendChild(s);
+    while (w.nextNode()) w.currentNode.data = w.currentNode.data.replace(/([^\\s])·(?=[^\\s])/g, '$1\\u2060·\\u2060'); }"""
+W55_NARROW = """() => { const w = document.createTreeWalker(document.getElementById('view'), NodeFilter.SHOW_TEXT); document.getElementById('wide').remove(); while (w.nextNode()) w.currentNode.data = w.currentNode.data.replace(/\\u2060/g, ''); }"""
+
+
+def w55_safari(p, look):
+    """what is cut on the screen open now when its letters are set as wide as Safari sets them"""
+    p.evaluate(W55_WIDE)
+    q = [x for x in p.evaluate(look) if re.match("sideways|cut", x)]
+    p.evaluate(W55_NARROW)
+    return q
 
 
 def w55_signs(browser, kw):
@@ -34015,6 +34027,8 @@ def w55_signs(browser, kw):
                 go(p, h)
                 r = p.evaluate(LOOK)
                 ok(r == [], "W55 %s %s %dx%d%s: no sideways scroll, nothing cut, 44 px, 4.5:1, one strong button (%r)" % (h, st, vp[0], vp[1], " large text" if uiz else "", r[:6]))
+                q = w55_safari(p, LOOK)
+                ok(q == [], "W55 %s %s %dx%d%s, as wide as in Safari: nothing cut (%r)" % (h, st, vp[0], vp[1], " large text" if uiz else "", q[:6]))
             c.close()
 
     # ---- 4. nothing they said is lost, in fewer letters
@@ -34286,12 +34300,14 @@ def w55_rig(browser, kw):
     # ---- 8. every size
     for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4"), ((320, 568), "1.4")):
         c, p = phone(vp, uiz)
-        for h in ("#rig", "#rig--YOU", "#rig--HYSTERIA", "#rig--CORE-ALT-LITE-6", "#rig--YOU--blocks", "#rig--YOU--cue", "#rig--LEMON--cue", "#rig--MASTER-D--pedal", "#rig--YOU--check", "#send--YOU", "#ai", "#tab--YOU"):
+        for h in ("#rig", "#rig--YOU", "#rig--HYSTERIA", "#rig--CORE-ALT-LITE-6", "#rig--YOU--blocks", "#rig--YOU--cue", "#rig--LEMON--cue", "#rig--MASTER-D--pedal", "#rig--YOU--pedal", "#rig--HYSTERIA--cue", "#rig--YOU--check", "#send", "#send--YOU", "#send--HYSTERIA", "#send--CORE-ALT-LITE-6", "#ai", "#tab--YOU"):
             go(p, h)
             if h.endswith("--blocks"):
                 p.evaluate("() => document.querySelectorAll('#view details.blk-p').forEach(d => { d.open = true; })")
             r = p.evaluate(W55_LOOK)
             ok(r == [], "W55 rig %s %dx%d%s: no sideways scroll, nothing cut, 44 px, 4.5:1, one strong button (%r)" % (h, vp[0], vp[1], " large text" if uiz else "", r[:6]))
+            q = w55_safari(p, W55_LOOK)
+            ok(q == [], "W55 rig %s %dx%d%s, as wide as in Safari: nothing cut (%r)" % (h, vp[0], vp[1], " large text" if uiz else "", q[:6]))
         go(p, "#play--YOU")
         r = p.evaluate("() => [document.documentElement.scrollWidth <= innerWidth, getComputedStyle(document.querySelector('#stage .prog i.cur')).backgroundColor, document.querySelector('#stage [data-pnext]').getBoundingClientRect().bottom <= innerHeight]")
         ok(r == [True, "rgb(243, 243, 245)", True], "W55 rig stage %dx%d%s: its buttons in reach, no amber (%r)" % (vp[0], vp[1], " large text" if uiz else "", r))
@@ -34746,10 +34762,7 @@ def w55_learn(browser, kw):
           if (!e.closest('.seg') && (b.right > innerWidth + 1 || b.left < -1)) out.push('cut ' + t.data.trim().slice(0, 20)); }
         v.querySelectorAll('a, button, summary, select').forEach(e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (!e.offsetParent || !r.width || s.display === 'inline' || e.closest('.chips, .rgs')) return; if (r.height < 43.5) out.push('small ' + e.tagName + ' ' + (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 20) + ' ' + r.height.toFixed(0)); });
         const n = Array.from(v.querySelectorAll('.btn.pri')).filter(e => e.offsetParent && !e.closest('details:not([open])')).length; if (n > 1) out.push('strong buttons ' + n); return out; }"""
-    # as Safari sets it: 6 % wider, and no line ends at a tight '·' (a word joiner on both sides) unless a <wbr> stands there
-    WIDE = """() => { const s = document.createElement('style'), w = document.createTreeWalker(document.getElementById('view'), NodeFilter.SHOW_TEXT); s.id = 'wide'; s.textContent = '#view *{letter-spacing:.06em!important}'; document.head.appendChild(s);
-        while (w.nextNode()) w.currentNode.data = w.currentNode.data.replace(/([^\\s])·(?=[^\\s])/g, '$1\\u2060·\\u2060'); }"""
-    NARROW = """() => { const w = document.createTreeWalker(document.getElementById('view'), NodeFilter.SHOW_TEXT); document.getElementById('wide').remove(); while (w.nextNode()) w.currentNode.data = w.currentNode.data.replace(/\\u2060/g, ''); }"""
+    WIDE, NARROW = W55_WIDE, W55_NARROW
     HS = ["#learn"] + ["#learn--tut--" + x for x in ("F01", "F02", "F03", "F07", "T03", "T07", "G01", "A02", "A03")] + ["#learn--first", "#learn--advanced", "#learn--fx", "#learn--fx--comp", "#learn--fx--cab", "#learn--fx--pitch", "#learn--fx--delay", "#learn--fx--chain", "#learn--effects", "#learn--effects--amp", "#learn--model--k-drive",
           "#learn--tones", "#learn--tone--C01", "#learn--tone--L10", "#learn--map", "#learn--fb", "#learn--rhythm", "#learn--sound"]
     for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4"), ((320, 568), "1.4")):
