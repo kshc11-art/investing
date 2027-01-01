@@ -32,7 +32,7 @@ REACH = """() => { const v = document.querySelector('#view'), out = [v.textConte
   return [v.innerText.length, out.join(' \\n ')]; }"""
 
 
-GONE = {"금색": "the first line of a picture is white, as everything that is picked"}
+GONE = {"금색": "the first line of a picture is white, as everything that is picked", "v0.34.0": "the version on the last line of home is today's"}
 CLOCK = re.compile(r"\d\d:\d\d:\d\d$")  # the time of day in the trace of 가상 기기
 
 
