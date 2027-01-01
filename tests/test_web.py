@@ -6520,7 +6520,7 @@ def w36_write(browser, kw):
     ok(st["objs"]["AIR_Delay"]["props"]["On"] is False and "꺼짐" in page.locator("#frr [data-a='on']").inner_text(), "W36 the On switch turns the block off on the device")
     rslot(page, 2)
     page.wait_for_selector("#frr [data-k='Bright']", timeout=5000)
-    page.locator("#frr [data-k='Bright'] button").click()
+    page.locator("#frr [data-k='Bright'] button.tg").click()
     page.wait_for_timeout(400)
     ok(st["objs"]["Amp"]["props"]["Bright"] is True and "켜짐" in page.locator("#frr [data-k='Bright']").inner_text(), "W36 Amp Bright turns on")
     # save: asks, then one saveRig
@@ -34953,7 +34953,7 @@ def w55_signs(browser, kw):
     # ---- 4. nothing they said is lost, in fewer letters
     ABBR = "PEQ KDRV PAL DBL VOL GEQ ELVN".split()  # the short names on the old chain; the block's own name stands in the chain's name
     WENT = {"#home": ("#diag", "#tab", "#learn", "#tone", "#rig--LEMON", "#rig--YOU", "#rig--YOU--check"), "#tone": ("#diag",)}
-    DROP = {"#home": ABBR + ["최근", "이어서", "작업", "고름", "실습용"], "#learn": ["열기", "바로가기", "처음"]}  # 풋스위치 바로가기 is 풋스위치로 가기; 최근 설계 이어서 is 이어서; 튜토리얼 열기: the row itself opens it; v0.35.0 the headings of the parts that left 홈, 처음 사용 is 기기 사용법
+    DROP = {"#home": ABBR + ["최근", "이어서", "작업", "고름", "실습용"], "#learn": ["열기", "바로가기", "처음"], "#diag": ["0/61"]}  # H-46 is one check more since v0.36.0; 풋스위치 바로가기 is 풋스위치로 가기; 최근 설계 이어서 is 이어서; 튜토리얼 열기: the row itself opens it; v0.35.0 the headings of the parts that left 홈, 처음 사용 is 기기 사용법
     MOST = {"gen": {"#home": .62, "#learn": .9, "#tone": .5, "#tab": .75, "#diag": .85}, "rec": {"#home": .4, "#learn": .9, "#tone": .45, "#tab": .65, "#diag": .95}}  # the part of the letters left at most; 기기 took in three lines of 홈 (v0.35.0)
     for st in ("gen", "rec"):
         c, p = phone(st)
