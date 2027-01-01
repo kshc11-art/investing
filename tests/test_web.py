@@ -12524,7 +12524,7 @@ def w50_small(browser, kw):
 
 def w51_watch(browser, kw):
     """v0.32.0 (plan v0.32.0 section 5) the remote follows the unit on 연주, behind a switch of 기기 (시험 기능 · 기기 따라가기: off
-    at every opening, not stored). While it is on: GET Rigs and GET FootSwitch together 3 s after the two answers before, on
+    until it is turned on, v0.34.2: then kept on this phone). While it is on: GET Rigs and GET FootSwitch together 3 s after the two answers before, on
     연주 only; nothing written, nothing stored, no read of the whole screen but for another Rig. a) the switch, its words, off
     in a new page, no request from it b) off: 0 requests c) the Scene changed by foot is on the pads within a tick d) six
     Scenes: the bank under the thumb stays, the other Bank button carries 지금 e) a pad held is the same pad f) another Rig:
@@ -12599,7 +12599,7 @@ def w51_watch(browser, kw):
     mark = lambda page: js(page, "R.querySelectorAll('#frr-pl-sc .pb').forEach(e => { e.__was = 1; });")
     writes = lambda st, n=0: [json.loads(x[2] or "{}") for x in st["log"][n:] if x[0] != "GET"]
     count = lambda page: page.evaluate("() => window.__f.length")
-    store = lambda page: page.evaluate("() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)])")
+    store = lambda page: page.evaluate("() => JSON.stringify([Object.entries(localStorage).filter(e => e[0] !== 'flexrig.remote.watch.v1'), Object.entries(sessionStorage)])")
 
     def together(*cases):
         """The cases side by side, each in a page of its own: a case is a generator that yields ms to wait, or (fn, ms) to wait
@@ -12650,7 +12650,7 @@ def w51_watch(browser, kw):
         page = opened(st, size, tab="dev")
         o = js(page, ROW, 1) or {}
         ok(o.get("h") == "시험 기능" and o.get("after") == "frr-dlog" and o.get("t") == "기기 따라가기" and o.get("g") == WORDS and o.get("b", [])[:4] == ["꺼짐", "false", "시험 기능: 기기 따라가기", "tg"]
-           and o.get("hint") == "기기에서 확인 전 · 누르거나 보내는 동안 쉼 · 이 페이지를 다시 열면 꺼짐", "W51 watch a) %s 기기: 시험 기능 · 기기 따라가기 after 기록, off (%r)" % (w, o))
+           and o.get("hint") == "기기에서 확인 전 · 누르거나 보내는 동안 쉼 · 켠 상태는 이 폰에 남음", "W51 watch a) %s 기기: 시험 기능 · 기기 따라가기 after 기록, off (%r)" % (w, o))
         if o:
             page.locator(SW).scroll_into_view_if_needed()
             o = js(page, ROW, 1)
@@ -12662,7 +12662,7 @@ def w51_watch(browser, kw):
             page.wait_for_timeout(300)
             o = js(page, ROW, 2)
             ok(o["b"] == ["켜짐", "true", "시험 기능: 기기 따라가기", "tg on", 1] and o["g"] == WORDS and st["log"][n:] == [] and store(page) == s0,
-               "W51 watch a) %s a tap: 켜짐, the same button, its line as before the first tick, no request, nothing stored (%r %r)" % (w, o["b"], st["log"][n:]))
+               "W51 watch a) %s a tap: 켜짐, the same button, its line as before the first tick, no request, nothing stored but the switch (%r %r)" % (w, o["b"], st["log"][n:]))
             if size[0] == 390:
                 page.locator(SW).click()
                 o = js(page, ROW, 2)
@@ -12672,7 +12672,8 @@ def w51_watch(browser, kw):
                 on(page)
                 p2, _ = remote_open(opens[-1][0], tab="dev", view=None, wait=False)
                 o = js(p2, ROW, 1)
-                ok(o["b"][:2] == ["꺼짐", "false"], "W51 watch a) the page opened again: off (%r)" % o["b"])
+                # v0.34.2: kept on this phone, as Rig 불러오기 is (it was off at every opening)
+                ok(o["b"][:2] == ["켜짐", "true"], "W51 watch a) the page opened again: still on (%r)" % o["b"])
         together()
 
     # ================================================================ b) c) d) e) f)
@@ -12765,11 +12766,11 @@ def w51_watch(browser, kw):
         yield 4000
         l = net(page, n)
         ok(got and len([x for x in l if x[1] == FULL]) == 1 and not writes(st), "W51 watch f) another Rig on the unit: one full read, nothing written (%r)" % [x[1].rsplit("/", 1)[-1] for x in l])
-        ok(tx(page, "#frr-chip") == "곡 Rig · 읽기만" and tx(page, "#frr-rn") == "YOU" and "기기에서 Rig 바뀜 · 다시 읽음" in (tx(page, "#frr-last") or ""),
+        ok(tx(page, "#frr-chip") == "곡 Rig · 읽기만" and tx(page, "#frr-rn") == "YOU" and "기기의 Rig가 바뀜: YOU · 다시 읽음" in (tx(page, "#frr-last") or ""),
            "W51 watch f) its name, the chip and the line (%r %r)" % (tx(page, "#frr-chip"), tx(page, "#frr-last")))
         ok(cur(page) == ["B2"], "W51 watch f) the bank of the Scene the new Rig is on, as after a Rig loaded from here (%r)" % [p[0] for p in pads(page)])
         rtab(page, "dev", None)
-        ok(js(page, "return Array.from(R.querySelectorAll('#frr-dlg li')).map(e => e.textContent.slice(5));") == ["기기에서 Rig 바뀜 · 다시 읽음"], "W51 watch f) 기록 says it once (%r)" % tx(page, "#frr-dlg"))
+        ok(js(page, "return Array.from(R.querySelectorAll('#frr-dlg li')).map(e => e.textContent.slice(5));") == ["기기의 Rig가 바뀜: YOU · 다시 읽음"], "W51 watch f) 기록 says it once (%r)" % tx(page, "#frr-dlg"))
 
     def coming():
         # the unit names the new Rig 0.6 s before its blocks and Scenes are in: read once it is in, not half of each
@@ -13162,7 +13163,7 @@ def w51_watch(browser, kw):
         dev_load(st, "TST-YOU")
         yield (lambda: tx(page, "#frr-rn") == "TST-YOU", 6500)
         yield 300
-        ok(re.sub(r" · \d\d:\d\d$", "", tx(page, "#frr-last")) == "방금 이전 접속에서 끝나지 않은 작업 있음 · 저장 전에 Scene 창과 편집 탭에서 확인", "W51 watch m) a Rig with work left before: 방금 says that (%r)" % tx(page, "#frr-last"))
+        ok(re.sub(r" · \d\d:\d\d$", "", tx(page, "#frr-last")) == "방금 기기의 Rig가 바뀜: TST-YOU · 다시 읽음 · 이전 접속에서 끝나지 않은 작업 있음 · 저장 전에 Scene 창과 편집 탭에서 확인", "W51 watch m) a Rig with work left before: 방금 says that (%r)" % tx(page, "#frr-last"))
 
     together(strays(100), strays(700), strays(100, "a finger down"), strays(100, "a pad"), kept)
 
@@ -31151,7 +31152,8 @@ def w53_shell(browser, kw):
     rtab(page, "play", None)
     o = js(page, "return { now: q('.plnow').innerText.replace(/\\s+/g, ' '), amp: (q('.plm') || {}).textContent, strip: all('#frr-pl-sc .strip > *').map(e => e.tagName === 'U' ? '+' : /k-(\\w+)/.exec(e.className)[1] + (e.className.match(/ (off|kep)/) || ['', ''])[1]), pads: all('.pb').map(e => [e.getAttribute('data-v'), Array.from(e.querySelectorAll('.pdl > i')).map(x => x.textContent + ':' + (x.querySelector('.pl').className.includes(' off') ? 'off' : x.className)), (e.querySelector('small') || {}).textContent]), tag: all('#frr-t-play em').filter(e => vis(e) && getComputedStyle(e).position !== 'absolute').length };")
     D = ["Palace OD", "C2 Chorus", "Graphic EQ", "BBD Delay"]
-    ok(o["now"] == "지금 A3 LEAD" and o["amp"] == "앰프 B" and o["tag"] == 1, "W53 shell g) the Scene now once, its amp side (%r, %r, %r)" % (o["now"], o["amp"], o["tag"]))
+    # v0.34.2: behind it when the Scene was read, while the unit is not followed
+    ok(o["now"] == "지금 A3 LEAD" and re.match(r"^앰프 B · \d\d:\d\d 읽음 · 기기 따라가기 꺼짐$", o["amp"] or "") and o["tag"] == 1, "W53 shell g) the Scene now once, its amp side (%r, %r, %r)" % (o["now"], o["amp"], o["tag"]))
     ok(o["strip"] == ["comp", "eq", "drive", "amp", "cab", "modoff", "volkep", "eq", "delay", "reverb", "eq", "+", "+", "+"], "W53 shell g) the path as A3 stores it: 켬 lit, 끔 an outline, 그대로 grey, a ring per free slot (%r)" % o["strip"])
     ok(o["pads"] == [["1", [D[0] + ":off", D[1] + ":on", D[2] + ":off", D[3] + ":off"], "앰프 A"], ["2", [x + ":off" for x in D], "앰프 B"], ["3", [D[0] + ":on", D[1] + ":off", D[2] + ":on", D[3] + ":on"], "앰프 B"]],
        "W53 shell g) a pad shows the blocks the Scenes do not store alike, and the amp side (%r)" % o["pads"])
