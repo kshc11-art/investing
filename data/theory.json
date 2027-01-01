@@ -52,6 +52,55 @@
    "quiz": [{"q": "deg", "sc": "maj", "of": ["3", "5"]}, {"q": "ear", "of": ["scale:maj", "scale:min"]}, {"q": "deg", "sc": "maj", "of": ["4", "6", "7"]}, {"q": "ear", "of": ["scale:maj", "scale:min"]}, {"q": "deg", "sc": "maj", "of": ["2", "3", "6", "7"]}],
    "song": {"find": "major", "x": "곡의 키 스케일과 코드의 근음", "plain": ["I", "V", "vi", "IV"]},
    "tool": {"mode": "scale", "sc": "maj"}
+  },
+  {
+   "id": "TH04", "t": "코드 만들기", "s": "스케일에서 하나 걸러 셋: 1 · 3 · 5", "root": "C",
+   "pic": {"p": "shape", "of": "1:maj", "sh": "A"},
+   "see": [
+    {"p": "pick", "v": "root", "of": ["C", "D", "E♭", "E", "F"], "say": "근음 고르기"},
+    {"p": "row", "key": "b", "deg": "maj", "hot": ["1", "3", "5"]},
+    {"p": "t", "x": "하나씩 걸러 셋을 쌓으면 코드. {1} · {3} · {5} = {c:1:maj} 코드"},
+    {"p": "shapes", "key": "s", "of": ["1:maj", "1:min"], "sh": "A", "hot": ["3", "b3"]},
+    {"p": "t", "x": "3도만 한 칸 내리면 마이너. 1과 5는 그대로"}
+   ],
+   "hear": [{"l": "메이저", "ev": "ch:1:maj", "on": "s"}, {"l": "마이너", "ev": "ch:1:min", "on": "s"}],
+   "said": "밝기는 3도 하나가 정함. 3도를 빼고 1과 5만 치면 밝지도 어둡지도 않은 파워 코드",
+   "play": {"x": "메이저 네 박, 마이너 네 박", "seq": {"chords": ["1:maj", "1:min"], "sh": "A", "beats": 4}, "bpm": 60, "n": 4},
+   "quiz": [{"q": "ear", "of": ["ch:1:maj", "ch:1:min"]}, {"q": "tone", "of": ["maj:3"]}, {"q": "ear", "of": ["ch:1:maj", "ch:1:min"]}, {"q": "tone", "of": ["min:b3"]}, {"q": "tone", "of": ["maj:3", "maj:5", "min:b3"]}],
+   "song": {"find": "tones", "x": "코드마다 1 · 3 · 5", "plain": ["I", "V", "vi", "IV"]},
+   "tool": {"mode": "chord", "ch": "maj"}
+  },
+  {
+   "id": "TH05", "t": "7th 코드", "s": "하나 더 쌓기: 1 · 3 · 5 · 7", "root": "C",
+   "pic": {"x": "maj7 7"},
+   "see": [
+    {"p": "pick", "v": "root", "of": ["C", "D", "E♭", "E", "F"], "say": "근음 고르기"},
+    {"p": "row", "key": "b", "deg": "maj", "hot": ["1", "3", "5", "7"]},
+    {"p": "shapes", "key": "s", "of": ["1:maj7", "1:7", "1:m7", "1:m7b5"], "sh": "A", "hot": ["7", "b7"]},
+    {"p": "t", "x": "maj7 = 7을 그대로. 7 = 7만 한 칸 내림. m7 = 3도 내림. m7♭5 = 5도까지 내림"}
+   ],
+   "hear": [{"l": "maj7", "ev": "ch:1:maj7", "on": "s"}, {"l": "7", "ev": "ch:1:7", "on": "s"}],
+   "said": "maj7은 머물러 있고, 7은 다음 코드로 가려 함. {c:1:7} 다음은 네 번째 음의 {c:4:maj}",
+   "play": {"x": "머무는 7th와 가려 하는 7th 번갈아", "seq": {"chords": ["1:maj7", "1:7", "4:maj7", "5:7"], "beats": 4}, "bpm": 60, "n": 4},
+   "quiz": [{"q": "ear", "of": ["ch:1:maj7", "ch:1:7"]}, {"q": "tone", "of": ["7:b7"]}, {"q": "ear", "of": ["ch:1:maj7", "ch:1:7", "ch:1:m7"]}, {"q": "tone", "of": ["maj7:7", "m7:b7"]}, {"q": "ear", "of": ["ch:1:7", "ch:1:m7"]}],
+   "song": {"find": "kinds", "x": "7이 붙은 코드와 그 도수", "plain": ["Imaj7", "vi7", "ii7", "V7"]},
+   "tool": {"mode": "chord", "ch": "maj7"}
+  },
+  {
+   "id": "TH06", "t": "키와 로마 숫자", "s": "스케일의 일곱 음마다 코드 하나", "root": "C",
+   "pic": {"x": "I IV V"},
+   "see": [
+    {"p": "pick", "v": "root", "of": ["C", "D", "E♭", "G", "A"], "say": "키 고르기"},
+    {"p": "chords", "key": "c", "of": ["I", "ii", "iii", "IV", "V", "vi", "vii°"], "hot": ["I", "IV", "V"], "say": "이 키의 일곱 코드"},
+    {"p": "t", "x": "번호는 근음이 스케일의 몇 번째인가. 대문자 = 메이저, 소문자 = 마이너, ° = 디미니시"},
+    {"p": "t", "x": "키를 바꾸면 이름은 모두 바뀌고 번호는 그대로. 1은 집, 4는 바깥, 5는 집으로 가는 문"}
+   ],
+   "hear": [{"l": "1 4 5 1", "ev": "prog:I IV V I", "on": "c"}, {"l": "두 칸 위 키로", "ev": "prog:I IV V I", "on": "c", "up": 2}],
+   "said": "이름이 모두 달라져도 같은 진행으로 들림. 그래서 번호로 외움",
+   "play": {"x": "1 4 5 1, 네 박씩", "seq": {"chords": ["I", "IV", "V", "I"], "beats": 4}, "bpm": 70, "n": 4},
+   "quiz": [{"q": "roman", "of": ["IV", "V"]}, {"q": "next", "of": ["IV", "V"]}, {"q": "number", "of": ["ii", "IV", "V", "vi"]}, {"q": "next", "of": ["IV", "V", "vi"]}, {"q": "roman", "of": ["ii", "iii", "vi"]}],
+   "song": {"find": "roman", "x": "이름 아래가 번호", "plain": ["I", "V", "vi", "IV"]},
+   "tool": {"mode": "scale", "sc": "maj"}
   }
  ]
 }

@@ -37762,6 +37762,7 @@ TH_OPEN = {"std": [40, 45, 50, 55, 59, 64], "half": [39, 44, 49, 54, 58, 63], "d
 TH_LET = dict(zip("CDEFGAB", (0, 2, 4, 5, 7, 9, 11)))
 TH_DEG = {"1": (0, 0), "b2": (1, 1), "2": (2, 1), "9": (2, 1), "b3": (3, 2), "3": (4, 2), "4": (5, 3), "s4": (6, 3), "b5": (6, 4), "5": (7, 4), "b6": (8, 5), "6": (9, 5), "b7": (10, 6), "bb7": (9, 6), "7": (11, 6), "8": (12, 0)}
 TH_SCALE = {"maj": ["1", "2", "3", "4", "5", "6", "7"], "min": ["1", "2", "b3", "4", "5", "b6", "b7"]}
+TH_CHORD = {"maj": ("", "1 3 5"), "min": ("m", "1 b3 5"), "7": ("7", "1 3 5 b7"), "maj7": ("maj7", "1 3 5 7"), "m7": ("m7", "1 b3 5 b7"), "m7b5": ("m7♭5", "1 b3 b5 b7"), "dim": ("dim", "1 b3 b5"), "dim7": ("dim7", "1 b3 b5 bb7"), "sus4": ("sus4", "1 4 5"), "sus2": ("sus2", "1 2 5"), "5": ("5", "1 5"), "add9": ("add9", "1 3 5 9")}
 TH_IV = {"b3": "단3도", "3": "장3도", "4": "완전4도", "5": "완전5도", "b7": "단7도", "8": "옥타브"}
 
 
@@ -37779,6 +37780,27 @@ def th_name(root, k):
 
 def th_label(k):
     return k.replace("bb", "♭♭").replace("b", "♭").replace("s", "♯")
+
+
+def th_chord(x, key):
+    """a chord as the data writes it, by roman number in a key or 'degree:type' from it: (root, type, name, roman)"""
+    m = re.match(r"([b#s\d]+):(\w+)$", x)
+    if m:
+        r, t, rn = th_name(key, m.group(1)), m.group(2), ""
+    else:
+        a, n, o, s = re.match("([♭♯]?)([IViv]+)(°|ø)?(maj7|7|sus4|sus2)?$", x).groups()
+        d = ["I", "II", "III", "IV", "V", "VI", "VII"].index(n.upper())
+        k = th_name(key, str(d + 1))
+        r = {"": k, "♭": k[:-1] if k.endswith("♯") else k + "♭", "♯": k[:-1] if k.endswith("♭") else k + "♯"}[a]
+        t = {"°": "dim7" if s else "dim", "ø": "m7b5"}.get(o) or (("m7" if s == "7" else "min") if n.islower() else s or "maj")
+        rn = x
+    return r, t, r + TH_CHORD[t][0], rn
+
+
+def th_held(m, ch):
+    """midi notes m sound that chord: every tone of it, no other, the root lowest"""
+    want = {(th_pc(ch[0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[ch[1]][1].split()}
+    return {x % 12 for x in m} == want and min(m) % 12 == th_pc(ch[0])
 
 
 TH_STUB = """(() => {
@@ -37858,7 +37880,7 @@ def w57_theory(browser, kw):
                 S[v[0]] = v[1]
                 p.locator("#thsee [data-th=pick]").filter(has_text=re.compile("^" + re.escape(th_label(v[1]) if v[0] == "deg" else v[1]) + "$")).click()
             w = "%s %s" % (l["id"], v or "")
-            G = p.evaluate(DOTS, "#thsee")
+            G = [g for g in p.evaluate(DOTS, "#thsee") if g["p"] != "shape"]
             J = [x for x in l["see"] if x["p"] in ("ruler", "neck")]
             ok(len(G) == len(J), "W57 %s: its pictures (%d)" % (w, len(G)))
             for g, j in zip(G, J):
@@ -37888,12 +37910,29 @@ def w57_theory(browser, kw):
                     hot = [d for g in G for d in g["d"] if " h" in d["c"]]
                     ok([d["k"] for d in hot] == [S["deg"]], "W57 %s: the one looked at is lit (%r)" % (w, hot))
                 if j["p"] == "row":
-                    r = p.evaluate("() => [...document.querySelectorAll('#thsee .thr .thc')].map(e => [e.dataset.n, e.dataset.u])")
-                    ok(r == [[th_name(S["root"], k), th_label(k)] for k in TH_SCALE[j["deg"]]] and len({x[0][0] for x in r}) == 7, "W57 %s: seven names, seven letters (%r)" % (w, r))
+                    r = p.evaluate("() => [...document.querySelectorAll('#thsee .thr.sm .thc')].map(e => [e.dataset.n, e.dataset.u])")
+                    hot = p.evaluate("() => [...document.querySelectorAll('#thsee .thr .thc.h')].map(e => e.dataset.u)") if j.get("hot") else []
+                    ok(r == [[th_name(S["root"], k), th_label(k)] for k in TH_SCALE[j["deg"]]] and hot == [th_label(k) for k in j.get("hot", [])] and len({x[0][0] for x in r}) == 7, "W57 %s: seven names, seven letters (%r)" % (w, r))
+                if j["p"] == "chords":
+                    r = p.evaluate("k => [...document.querySelectorAll('#thsee .thr .thc[data-at^=\"' + k + '-\"]')].map(e => [e.dataset.n, e.dataset.u, e.classList.contains('h'), e.dataset.a.split(':')[1].split(',').map(Number)])", j["key"])
+                    c = [th_chord(x, S["root"]) for x in j["of"]]
+                    ok([x[:3] for x in r] == [[z[2], z[3] or (j.get("sub") or [""] * len(c))[i], j["of"][i] in (j.get("hot") or [])] for i, z in enumerate(c)] and all(th_held(x[3], z) for x, z in zip(r, c)), "W57 %s: each chord by name and number, and as it sounds (%r)" % (w, [x[:2] for x in r]))
+            sh = [x for x in l["see"] if x["p"] == "shapes"]
+            G = [g for g in p.evaluate(DOTS, "#thsee") if g["p"] == "shape"]
+            for g, x in zip(G, [x for y in sh for x in y["of"]]):
+                c = th_chord(x, S["root"])
+                true(g, "%s %s" % (w, c[2]), c[0])
+                hot = sh[0].get("hot") or []
+                ok(g["root"] == c[0] and th_held([d["m"] for d in g["d"]], c) and {d["k"] for d in g["d"]} == set(TH_CHORD[c[1]][1].split()) and all((" h" in d["c"]) == (d["k"] in hot) for d in g["d"]) and len({d["st"] for d in g["d"]}) == len(g["d"]) and max(d["f"] for d in g["d"]) - min(d["f"] for d in g["d"]) <= 3, "W57 %s: %s is held as its tones, one a string, under one hand" % (w, c[2]))
+            ok(len(G) == sum(len(y["of"]) for y in sh), "W57 %s: its shapes (%d)" % (w, len(G)))
             tab = p.evaluate(DOTS, "#thtab")[0]
-            true(tab, w + " tab", S["root"] if not l["play"]["seq"].get("ruler") else None)
+            true(tab, w + " tab", S["root"] if l["play"]["seq"].get("deg") else None)
             ok([d["l"] for d in tab["d"]] == [str(d["f"]) for d in tab["d"]], "W57 %s: the tab shows the frets" % w)
             q = l["play"]["seq"]
+            if q.get("chords"):
+                cols = p.evaluate("() => [...document.querySelectorAll('#thtab .tht-c')].map(c => [c.querySelector('.tht-u').textContent, [...c.querySelectorAll('[data-thm]')].map(g => Number(g.dataset.thm))])")
+                c = [th_chord(x, S["root"]) for x in q["chords"]]
+                ok([x[0] for x in cols] == [z[2] for z in c] and all(th_held(x[1], z) for x, z in zip(cols, c)), "W57 %s: the tab holds the chords of the exercise (%r)" % (w, [x[0] for x in cols]))
             if q.get("deg"):
                 m = [d["m"] - tab["d"][0]["m"] for d in tab["d"]]
                 ok(m == [TH_DEG[k][0] for k in q["deg"]] and [d["k"] for d in tab["d"]] == q["deg"], "W57 %s: the tab is the exercise (%r)" % (w, m))
@@ -37901,7 +37940,8 @@ def w57_theory(browser, kw):
         ok(words < 330, "W57 %s: half a screen of letters at most (%d)" % (l["id"], words))
 
         # ---- 3. the sounds: the pitch of each, from its samples
-        box = [x for x in l["see"] if x.get("key") == "b"][0]
+        box = [x for x in l["see"] if x.get("key") == "b" and x["p"] == "neck"]
+        box = box[0] if box else {}
         st = box.get("st", 6)
         f0 = (th_pc(S["root"]) - TH_OPEN["std"][6 - st]) % 12
         if f0 < 1 and not box.get("all"):
@@ -37909,14 +37949,34 @@ def w57_theory(browser, kw):
         m0 = TH_OPEN["std"][6 - st] + f0
         for i, x in enumerate(l["hear"]):
             e, _, a = x["ev"].partition(":")
-            want = [m0, m0 + 12, m0 + 24] if e == "oct" else [m0, m0 + 1, m0, m0 + 1] if e == "half" else [m0, m0 + TH_DEG[a][0], m0, m0 + TH_DEG[a][0]] if e == "iv" else [m0 + TH_DEG[k][0] for k in TH_SCALE[a] + ["8"]]
-            p.evaluate("() => { window.__snd = []; window.__lit = []; const o = new MutationObserver(() => document.querySelectorAll('#thsee .thd.on').forEach(g => window.__lit.push(Number(g.dataset.thm)))); o.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); }")
+            want = None if e in ("ch", "prog") else [m0, m0 + 12, m0 + 24] if e == "oct" else [m0, m0 + 1, m0, m0 + 1] if e == "half" else [m0, m0 + TH_DEG[a][0], m0, m0 + TH_DEG[a][0]] if e == "iv" else [m0 + TH_DEG[k][0] for k in TH_SCALE[a] + ["8"]]
+            p.evaluate("() => { window.__snd = []; window.__lit = []; const o = new MutationObserver(() => document.querySelectorAll('#thsee .thd.on').forEach(g => window.__lit.push(Number(g.dataset.thm)))); window.__on = []; const q = new MutationObserver(() => { const e = document.querySelector('#thsee .on'), a = e && e.dataset.at.split(' ')[0].replace(/^[a-z]-/, ''); if (a && window.__on[window.__on.length - 1] !== a) window.__on.push(a); }); q.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); o.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); }")
             b = p.locator("#view .th-hear [data-th=play]").nth(i)
             b.click()
             ok(b.get_attribute("aria-pressed") == "true", "W57 %s: %s plays" % (l["id"], x["l"]))
-            wait("n => window.__snd.length >= n", len(want))
+            if want:
+                wait("n => window.__snd.length >= n", len(want))
             wait("() => !document.querySelector('#view [data-th=play][aria-pressed=true]')")
             got = heard()
+            if not want:
+                # a chord, string by string and then together; or chords one after the other, each struck twice
+                key = S["root"] if not x.get("up") else th_name(S["root"], "2")
+                C = [th_chord(a, key)] if e == "ch" else [th_chord(y, key) for y in a.split(" ")]
+                m = [round(y) for _, y in got]
+                if e == "ch":
+                    n = len(m) // 2
+                    good = m[:n] == m[n:] == sorted(m[:n]) and th_held(m[:n], C[0])
+                else:
+                    T = [[]]
+                    for (t0, y0), (t1, y1) in zip([(None, None)] + got, got):
+                        if t0 is not None and t1 - t0 > 0.1:
+                            T.append([])
+                        T[-1].append(round(y1))
+                    good = len(T) == 2 * len(C) and all(T[2 * i] == T[2 * i + 1] and th_pc(z[0]) == min(T[2 * i]) % 12 and {y % 12 for y in T[2 * i]} == {(th_pc(z[0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[z[1]][1].split()} for i, z in enumerate(C))
+                ok(good and max(abs(y - round(y)) for _, y in got) < 0.06, "W57 %s: %s sounds %s (%r)" % (l["id"], x["l"], " ".join(z[2] for z in C), m))
+                seen = p.evaluate("() => window.__on")
+                ok(seen == [y for i, y in enumerate([a] if e == "ch" else a.split(" ")) if not i or a.split(" ")[i - 1] != y] and p.locator("#view .th .on").count() == 0, "W57 %s: the chord that sounds is lit, one after the other, and out at the end (%r)" % (l["id"], seen))
+                continue
             ok([round(y) for _, y in got] == want and max(abs(y - round(y)) for _, y in got) < 0.06, "W57 %s: %s sounds as it is called, within 6 cents (%r, %r)" % (l["id"], x["l"], want, [round(y, 2) for _, y in got]))
             lit = set(p.evaluate("() => window.__lit"))
             ok(lit and {m % 12 for m in lit} <= {m % 12 for m in want} and p.locator("#view .th .on").count() == 0, "W57 %s: what sounds is lit, and out at the end (%r)" % (l["id"], sorted(lit)))
@@ -37926,12 +37986,21 @@ def w57_theory(browser, kw):
         ok(p.inner_text("#thbpm") == "160", "W57 %s: 160 BPM is the end" % l["id"])
         p.evaluate("() => { window.__snd = []; window.__clk = 0; }")
         p.click("#view .th-play [data-th=play]")
-        n = len(tab["d"])
-        wait("n => window.__snd.length >= n", n + 1)
-        g = heard()[:n + 1]
-        ok([round(y) for _, y in g] == [d["m"] for d in tab["d"]] + [tab["d"][0]["m"]], "W57 %s: the exercise sounds as its tab, then again (%r)" % (l["id"], [round(y) for _, y in g]))
+        seq = l["play"]["seq"]
+        if seq.get("chords"):
+            n = len(cols[0][1])
+            wait("n => window.__snd.length >= n", n * (seq["beats"] + 1))
+            g = heard()
+            ok([round(y) for _, y in g[:n * seq["beats"]]] == cols[0][1] * seq["beats"] and round(g[n * seq["beats"]][1]) == cols[1][1][0], "W57 %s: each chord of the exercise for its beats, then the next (%r)" % (l["id"], [round(y) for _, y in g[:n * 2]]))
+            g = g[::n][:seq["beats"] + 1]
+            n = len(g)
+        else:
+            n = len(tab["d"])
+            wait("n => window.__snd.length >= n", n + 1)
+            g = heard()[:n + 1]
+            ok([round(y) for _, y in g] == [d["m"] for d in tab["d"]] + [tab["d"][0]["m"]], "W57 %s: the exercise sounds as its tab, then again (%r)" % (l["id"], [round(y) for _, y in g]))
         b = [round(y[0] - x[0], 3) for x, y in zip(g, g[1:])]
-        ok(all(abs(x - 0.375) < 0.01 for x in b) and p.evaluate("window.__clk") >= n + 5, "W57 %s: a note and a click a beat at 160 BPM (%r)" % (l["id"], b))
+        ok(all(abs(x - 0.375) < 0.01 for x in b) and p.evaluate("window.__clk") >= n + 4, "W57 %s: a stroke and a click a beat at 160 BPM (%r)" % (l["id"], b))
         wait("() => document.querySelector('#thtab .tht-c.on') && document.querySelector('.th-rn i.on')")
         p.click("[data-th=guide]")
         p.wait_for_timeout(500)
@@ -37978,6 +38047,27 @@ def w57_theory(browser, kw):
                     r, sc, k = re.match(r"(.+) (메이저|마이너)의 (.+)도", ask.replace("\u00a0", " ")).groups()
                     want = [x for x in opts if x == th_name(r, k.replace("♭", "b"))]
                     ok(len({th_pc(x) for x in opts}) == len(opts) == 4 and k.replace("♭", "b") in TH_SCALE[{"메이저": "maj", "마이너": "min"}[sc]], "W57 %s: four names, four sounds (%r)" % (l["id"], opts))
+                elif Q["q"] == "tone":
+                    r, t, k = re.match(r"([A-G][♯♭]?)(.*) 코드의 (.+)도", ask.replace("\u00a0", " ")).groups()
+                    t, k = next(x for x in TH_CHORD if TH_CHORD[x][0] == t), k.replace("♭", "b")
+                    want = [x for x in opts if x == th_name(r, k)]
+                    ok(len({th_pc(x) for x in opts}) == len(opts) == 4 and k in TH_CHORD[t][1].split() and "%s:%s" % (t, k) in Q["of"], "W57 %s: four names, four sounds (%r of %s)" % (l["id"], opts, ask))
+                elif Q["q"] in ("roman", "number"):
+                    r, x = re.match(r"([A-G][♯♭]?) 키(?:의|에서) (.+)", ask.replace("\u00a0", " ")).groups()
+                    want = [y for y in opts if (y == th_chord(x, r)[2] if Q["q"] == "roman" else th_chord(y, r)[2] == x)]
+                elif Q["q"] == "ear" and opts[0].startswith("ch:") or Q["q"] == "next":
+                    wait("() => window.__snd.length && !document.querySelector('#thquiz [data-th=play][aria-pressed=true]')")
+                    g = heard()
+                    T = [[round(g[0][1])]]
+                    for (t0, _), (t1, y1) in zip(g, g[1:]):
+                        if t1 - t0 > 0.1:
+                            T.append([])
+                        T[-1].append(round(y1))
+                    if Q["q"] == "next":
+                        rt = "CDEFGAB"[0]
+                        want = [y for y in opts if {m % 12 for m in T[1]} == {(T[0][0] + th_pc(th_chord(y, rt)[0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[th_chord(y, rt)[1]][1].split()}]
+                    else:
+                        want = [y for y in opts if {(m - T[-1][0]) % 12 for m in T[-1]} == {TH_DEG[k][0] for k in TH_CHORD[y.split(":")[2]][1].split()}]
                 else:
                     wait("n => window.__snd.length >= n", 4 if Q["q"] == "iv" else 8)
                     m = [round(y) for _, y in heard()]
@@ -38015,6 +38105,19 @@ def w57_theory(browser, kw):
             sc = [th_name(key, k) for k in TH_SCALE["maj"]]
             into = [x for x in roots[:6] if th_pc(x) in [th_pc(y) for y in sc]]
             ok([x[0] for x in sg["c"]] == sc and {x[0] for x in sg["c"] if x[2]} == {y for y in sc if th_pc(y) in [th_pc(x) for x in into]} and "%d개 가운데 %d개" % (len(roots[:6]), len(into)) in sg["t"], "W57 %s: the key of %s and how many roots are in it (%r)" % (l["id"], rid, sg["t"][:80]))
+        elif l["song"]["find"] in ("tones", "kinds", "roman"):
+            SUF = {"": "maj", "m": "min", "7": "7", "maj7": "maj7", "m7": "m7", "ø": "m7b5", "dim7": "dim7", "dim": "dim", "6": "maj"}
+            T = lambda x: SUF[re.match("[A-G][♯♭]?([^/]*)", x).group(1)]
+            once = [x for i, x in enumerate(CH) if x not in CH[:i]]
+            f = l["song"]["find"]
+            if f == "roman":
+                key = re.match("([A-G][♭♯]?)장조", song["perform"]["key"]).group(1)
+                want = [[x, None] for x in once[:6]]
+                num = [(th_pc(th_chord(u, key)[0]) == th_pc(R(x)) and th_chord(u, key)[1] == T(x)) for x, u, _ in sg["c"]]
+                ok([x[0] for x in sg["c"]] == [x[0] for x in want] and all(num) and sg["t"].find(key) >= 0, "W57 %s: each chord of %s %s has its number in %s (%r)" % (l["id"], rid, sec["name"], key, sg["c"]))
+            else:
+                want = [[x, " ".join(th_name(R(x), k) if f == "tones" else th_label(k) for k in TH_CHORD[T(x)][1].split())] for x in once if T(x) in (("maj", "min") if f == "tones" else ("maj7", "7", "m7", "m7b5"))][:4]
+                ok([x[:2] for x in sg["c"]] == want and len(want) > 1, "W57 %s: what the chords of %s %s are made of (%r)" % (l["id"], rid, sec["name"], sg["c"]))
         p.click("#thsong a")
         p.wait_for_function("h => location.hash === h", arg=sg["a"][0][0])
         wait("n => [...document.querySelectorAll('#view .secs li')].some(e => { const r = e.getBoundingClientRect(); return e.textContent.indexOf(n) >= 0 && r.top >= 0 && r.top < innerHeight - 60; })", sec["name"])
