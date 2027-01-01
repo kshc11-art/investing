@@ -37873,38 +37873,46 @@ def th_held(m, ch):
     return {x % 12 for x in m} == want and min(m) % 12 == th_pc(ch[0])
 
 
+# 어디에 쓰나: what the charts of these songs have, as everybody plays them (first chords, or the part named)
+TH_KNOWN = {"Let It Be": "C G Am F", "With or Without You": "D A Bm G", "Zombie": "Em C G D", "Stand by Me": "A F♯m D E", "La Bamba": "C F G", "Twist and Shout": "D G A", "Wild Thing": "A D E",
+            "Autumn Leaves": "Am7 D7 Gmaj7", "Something": "C Cmaj7 C7 F", "블루스 열두 마디": "A7 D7 E7", "Hotel California": "Bm F♯ A E", "Sultans of Swing": "Dm C B♭ A", "House of the Rising Sun": "Am C E",
+            "Creep": "G B C Cm", "Clocks": "E♭ B♭m Fm", "Hey Jude": "F E♭ B♭ F", "Lady Madonna": "F G A", "Smells Like Teen Spirit": "F5 B♭5 A♭5 D♭5", "Pinball Wizard": "Bsus4 B",
+            "Smoke on the Water": "G B♭", "결혼 행진곡 (신부 입장)": "F B♭", "반짝반짝 작은 별": "C G", "Over the Rainbow": "E♭ E♭", "기쁘다 구주 오셨네": "D C♯ B A G F♯ E D", "반짝반짝 작은 별 (첫 줄)": "C C G G A A G"}
 TH_STUB = """(() => {
   window.__snd = []; window.__clk = 0;
   const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
   const b = C.prototype.createBufferSource, o = C.prototype.createOscillator;
   C.prototype.createBufferSource = function () { const s = b.apply(this, arguments), st = s.start; s.start = function (t) { if (s.buffer && s.buffer.length > 1000) window.__snd.push([t, s.buffer]); return st.apply(s, arguments); }; return s; };
   C.prototype.createOscillator = function () { window.__clk++; return o.apply(this, arguments); };
-  // the pitch of a sound, from its samples alone: the shortest lag at which it is like itself again; in semitones (69 = 440 Hz)
+  // the pitch of a sound, from its samples alone: the shortest lag at which it is like itself again, then eight of them for the
+  // measure; in semitones (69 = 440 Hz)
   const P = new Map();
-  window.__pitch = b => { if (P.has(b)) return P.get(b); const sr = b.sampleRate, x = b.getChannelData(0), at = Math.floor(sr * .08), n = 3000, A = []; let e = 0, best = 0;
+  window.__pitch = b => { if (P.has(b)) return P.get(b); const sr = b.sampleRate, x = b.getChannelData(0), at = Math.floor(sr * .15), n = 3000, A = []; let e = 0, best = 0, L = 20;
+    const like = L => { let s = 0; for (let i = 0; i < n; i++) s += x[at + i] * x[at + i + L]; return s; };
     for (let i = 0; i < n; i++) e += x[at + i] * x[at + i];
-    for (let L = 20; L <= sr / 60; L++) { let s = 0; for (let i = 0; i < n; i++) s += x[at + i] * x[at + i + L]; A[L] = s / e; if (A[L] > best) best = A[L]; }
-    let L = 20; while (!(A[L] > .85 * best && A[L] >= A[L - 1] && A[L] >= A[L + 1])) L++;
-    const d = (A[L - 1] - A[L + 1]) / 2 / (A[L - 1] - 2 * A[L] + A[L + 1]), v = 69 + 12 * Math.log2(sr / (L + d) / 440); P.set(b, v); return v; };
+    for (let k = 19; k <= sr / 60; k++) { A[k] = like(k) / e; if (A[k] > best) best = A[k]; }
+    while (L < sr / 60 - 1 && !(A[L] > .8 * best && A[L] >= A[L - 1] && A[L] >= A[L + 1])) L++;
+    let T = L; [2, 4, 8].forEach(k => { const c = Math.round(T * k), v = [-3, -2, -1, 0, 1, 2, 3].map(d => like(c + d)), j = Math.max(1, Math.min(5, v.indexOf(Math.max(...v)))), d = (v[j - 1] - v[j + 1]) / 2 / (v[j - 1] - 2 * v[j] + v[j + 1]); T = (c + j - 3 + d) / k; });
+    const v = 69 + 12 * Math.log2(sr / T / 440); P.set(b, v); return v; };
 })()"""
 
 
 def th_lessons(browser, kw, part):
     """v0.35.0 기타 이론: the lessons of data/theory.json (part 1: 1 to 6, 2: the others). What is drawn, written, tabbed and heard is worked out here again from the
     tuning and the steps of a scale: each dot sits on its string and fret and has the name and degree of the note there, each name is
-    spelled by its letter, each sound has the pitch of its note; the five questions have one right answer and take it; 내 곡에서 says
-    only what the chords of the song say, and has an example without one; 완료 is kept like a tutorial's."""
+    spelled by its letter, each sound has the pitch of its note; the five questions have one right answer and take it; 어디에 쓰나
+    names songs everybody knows by the chords of their charts; 완료 is kept like a tutorial's."""
     LA = json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))["lessons"]
     LJ = LA[:6] if part == 1 else LA[6:9]  # 10 to 12: w57_solo
     errs = []
     ok([x["id"] for x in LA] == ["TH%02d" % (i + 1) for i in range(len(LA))], "W57 the lessons in order (%d)" % len(LA))
     # ---- 1. the words of the data hold nothing the app works out
     for l in LJ:
-        said = [l["t"], l["s"], l["said"], l["play"]["x"], l["song"]["x"]] + [p["x"] for p in l["see"] if "x" in p] + [x["l"] for x in l["hear"]] + [p["head"] for p in l["see"] if "head" in p] + [y[1] for p in l["see"] if p["p"] == "progs" for y in p["of"]] + [y for q in l["quiz"] for y in q.get("l", [])]
+        said = [l["t"], l["s"], l["said"], l["play"]["x"], (l.get("use") or l["song"])["x"]] + [p["x"] for p in l["see"] if "x" in p] + [x["l"] for x in l["hear"]] + [p["head"] for p in l["see"] if "head" in p] + [y[1] for p in l["see"] if p["p"] == "progs" for y in p["of"]] + [y for q in l["quiz"] for y in q.get("l", [])]
         bare = [re.sub(r"\{[^}]*\}", "", x) for x in said]
         bad = [x for x in bare if re.search(r"[A-G](?![a-z])|\b(?:[IV]{1,3}|[iv]{1,3}|vii)\b", x) or re.search("꼭|바로|따로|보통|—", x)]
         ok(not bad, "W57 %s: no note, chord or roman number written by hand, none of the words we do not use (%r)" % (l["id"], bad))
-        ok([p for p in ("see", "hear", "play", "quiz", "song") if not l.get(p)] == [] and len(l["hear"]) == 2 and len(l["quiz"]) == 5, "W57 %s: five steps, two sounds, five questions" % l["id"])
+        ok([p for p in ("see", "hear", "play", "quiz", "use" if "use" in l else "song") if not l.get(p)] == [] and len(l["hear"]) == 2 and len(l["quiz"]) == 5, "W57 %s: five steps, two sounds, five questions" % l["id"])
     ctx = browser.new_context(**kw)
     ctx.add_init_script(TH_STUB)
     p = ctx.new_page()
@@ -37946,7 +37954,7 @@ def th_lessons(browser, kw, part):
             S[x["v"]] = x.get("first") or x["of"][0]
         lst = lambda x: x if isinstance(x, list) else (S[x[1:]] if x.startswith("$") else x).split(" ")
         fill = lambda x: re.sub(r"\{([^}]+)\}", lambda m: th_chord(m.group(1)[2:], S["root"])[2] if m.group(1).startswith("c:") else th_name(*(m.group(1).split("@")[::-1] if "@" in m.group(1) else (S["root"], m.group(1)))), x)
-        ok(p.evaluate("() => [...document.querySelectorAll('#view .th > section > .sech')].map(e => e.textContent)") == ["보기", "듣기", "쳐 보기", "맞혀 보기", "내 곡에서"], "W57 %s: the five steps" % l["id"])
+        ok(p.evaluate("() => [...document.querySelectorAll('#view .th > section > .sech')].map(e => e.textContent)") == ["보기", "듣기", "쳐 보기", "맞혀 보기", "어디에 쓰나"], "W57 %s: the five steps" % l["id"])
         ok(p.locator("#view .btn.pri").count() == 1, "W57 %s: one white button" % l["id"])
 
         # ---- 2. the pictures, for every choice of the pick buttons
@@ -38015,7 +38023,7 @@ def th_lessons(browser, kw, part):
             if q.get("deg"):
                 m = [d["m"] - tab["d"][0]["m"] for d in tab["d"]]
                 ok(m == [TH_DEG[k][0] for k in q["deg"]] and [d["k"] for d in tab["d"]] == q["deg"], "W57 %s: the tab is the exercise (%r)" % (w, m))
-        words = p.evaluate("() => { const v = document.querySelector('#view .th').cloneNode(true); v.querySelectorAll('svg, button, a, .thr, .thmv').forEach(e => e.remove()); return v.textContent.replace(/\\s+/g, '').length; }")
+        words = p.evaluate("() => { const v = document.querySelector('#view .th').cloneNode(true); v.querySelectorAll('svg, button, a, .thr, .thmv, .thu').forEach(e => e.remove()); return v.textContent.replace(/\\s+/g, '').length; }")
         ok(words < 330, "W57 %s: half a screen of letters at most (%d)" % (l["id"], words))
 
         # ---- 3. the sounds: the pitch of each, from its samples
@@ -38180,71 +38188,39 @@ def th_lessons(browser, kw, part):
             ok("다섯 가운데 %d" % (4 if rnd else 5) in p.inner_text("#thquiz"), "W57 %s: how many were right (%r)" % (l["id"], p.inner_text("#thquiz")))
         ok(p.evaluate("k => window.FLEXAPP.REC().tut[k].q", l["id"]) == 4, "W57 %s: the last result is kept, no other" % l["id"])
 
-        # ---- 5. 내 곡에서
-        sg = p.evaluate("""() => { const e = document.getElementById('thsong'); return { t: e.innerText, c: [...e.querySelectorAll('.thc')].map(x => [x.dataset.n, x.dataset.u || '', x.classList.contains('h')]), mv: [...e.querySelectorAll('.mvd')].map(x => x.dataset.k), a: [...e.querySelectorAll('a')].map(a => [a.getAttribute('href'), a.textContent]) }; }""")
-        rid = sg["a"][0][0].split("--")[1]
-        song = next(s for s in json.load(open(os.path.join(ROOT, "data", "songs.json"), encoding="utf-8"))["songs"] if s["rig"] == rid)
-        sec = song["perform"]["sections"][int(sg["a"][0][0].split("--")[3]) - 1]
-        ok(sg["a"][0][1].endswith("%s · %s ›" % (song["title"], sec["name"])), "W57 %s: the way to the 구간 says which (%r)" % (l["id"], sg["a"][0]))
-        CH = [x.replace("#", "♯") for x in re.findall(r"[A-G][#♯♭]?(?:maj7|m7|dim7|dim|m|7|6|ø)?(?:/[A-G][#♯♭]?)?", re.sub(r"\([^)]*\)", " ", sec["chords"]))]
-        CH = [x for i, x in enumerate(CH) if not i or CH[i - 1] != x]
-        R = lambda x: re.match("[A-G][♯♭]?", x).group(0)
-        if l["song"]["find"] == "roots":
-            G = p.evaluate(DOTS, "#thsong")
-            true(G[0], l["id"] + " song")
-            ok({d["n"] for d in G[0]["d"]} == {R(x[0]) for x in sg["c"]} and [x[0] for x in sg["c"]] == [x for i, x in enumerate(CH) if R(x) not in [R(y) for y in CH[:i]]][:6], "W57 %s: the roots of %s %s on two strings (%r)" % (l["id"], rid, sec["name"], sg["c"]))
-            ok(G[0]["tun"] == ("half" if "반음 내림" in song["tuning"] and "가상" not in song["tuning"] else "dropd" if "Drop D" in song["tuning"] else "std"), "W57 %s: in the tuning of the song (%s)" % (l["id"], G[0]["tun"]))
-        elif l["song"]["find"] == "moves":
-            n = [x[0] for x in sg["c"]]
-            ok(n == CH[:5] and [TH_DEG[k][0] for k in sg["mv"]] == [(th_pc(R(b)) - th_pc(R(a))) % 12 for a, b in zip(n, n[1:])], "W57 %s: from root to root of %s %s (%r, %r)" % (l["id"], rid, sec["name"], n, sg["mv"]))
-        elif l["song"]["find"] == "major":
-            key = re.match("([A-G][♭♯]?)장조", song["perform"]["key"]).group(1)
-            roots = []
-            [roots.append(R(x)) for x in CH if R(x) not in roots]
-            sc = [th_name(key, k) for k in TH_SCALE["maj"]]
-            into = [x for x in roots[:6] if th_pc(x) in [th_pc(y) for y in sc]]
-            ok([x[0] for x in sg["c"]] == sc and {x[0] for x in sg["c"] if x[2]} == {y for y in sc if th_pc(y) in [th_pc(x) for x in into]} and "%d개 가운데 %d개" % (len(roots[:6]), len(into)) in sg["t"], "W57 %s: the key of %s and how many roots are in it (%r)" % (l["id"], rid, sg["t"][:80]))
-        elif l["song"]["find"] in ("prog", "minorV", "borrow"):
-            SUF = {"": "maj", "m": "min", "7": "7", "maj7": "maj7", "m7": "m7"}
-            T = lambda x: SUF[re.match("[A-G][♯♭]?([^/]*)", x).group(1)]
-            more = re.search(r"\((\S+) ([A-G][♭♯]?)장조\)", song["perform"]["key"])
-            key = more.group(2) if more and sec["name"].startswith(more.group(1)) else re.match("([A-G][♭♯]?)(장조|단조)", song["perform"]["key"]).group(1)
-            tones = lambda x: {(th_pc(R(x)) - th_pc(key) + TH_DEG[k][0]) % 12 for k in TH_CHORD[T(x)][1].split()}
-            n = [x[0] for x in sg["c"]]
-            ok(all(tones(x[0]) == {(th_pc(th_chord(x[1], "C")[0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[th_chord(x[1], "C")[1]][1].split()} for x in sg["c"]), "W57 %s: each chord of %s %s has its number (%r)" % (l["id"], rid, sec["name"], sg["c"]))
-            if l["song"]["find"] == "prog":
-                u = [x[1] for x in sg["c"]]
-                ok(any(u == q.split()[i:] + q.split()[:i] for q in l["song"]["of"] for i in range(len(q.split()))) and any(CH[i:i + len(n)] == n for i in range(len(CH))), "W57 %s: a progression of the lesson stands in %s %s as shown (%r)" % (l["id"], rid, sec["name"], sg["c"]))
+        # ---- 5. 어디에 쓰나: the chords of songs everybody knows, by number in their key; the charts of these songs are written here by hand
+        u = l["use"]
+        ok(" ".join(p.inner_text("#thuse > .th-t").split()) == " ".join(fill(u["x"]).split()) and p.locator("#thuse a").count() == 0, "W57 %s: what it is good for, no way out of the lesson" % l["id"])
+        if u.get("roots"):
+            G = p.evaluate(DOTS, "#thuse")
+            true(G[0], l["id"] + " roots")
+            c = [th_chord(x, u["key"]) for x in u["roots"]]
+            n = p.evaluate("() => [...document.querySelectorAll('#thuse .thr .thc')].map(e => e.dataset.n)")
+            ok(n == [z[2] for z in c] and {d["n"] for d in G[0]["d"]} == {z[0] for z in c} and len(G[0]["d"]) == 2 * len({z[0] for z in c}), "W57 %s: the roots of a chart on the two low strings (%r)" % (l["id"], n))
+        for i, x in enumerate(u.get("of", [])):
+            R = p.evaluate("i => { const e = document.querySelectorAll('#thuse .thu')[i]; return [e.querySelector('p').textContent, [...e.querySelectorAll('.thu-c > span')].map(z => [z.dataset.n, z.dataset.u, z.classList.contains('h')]), e.querySelector('button').getAttribute('aria-label')]; }", i)
+            if "deg" in x:
+                want = [[th_name(x["key"], k), th_label(k), False] for k in x["deg"]]
             else:
-                once = [x for i, x in enumerate(CH) if x not in CH[:i]][:6]
-                MAJ, MIN = {TH_DEG[k][0] for k in TH_SCALE["maj"]}, {TH_DEG[k][0] for k in TH_SCALE["min"]}
-                want = [x for x in once if (tones(x) <= MIN and not tones(x) <= MAJ if l["song"]["find"] == "borrow" else (th_pc(R(x)) - th_pc(key)) % 12 == 7 and T(x) in ("maj", "7"))]
-                ok(n == once and [x[0] for x in sg["c"] if x[2]] == want and len(want) >= 1 and ("3도 " + th_name(key, "7") if l["song"]["find"] == "minorV" else key + " 마이너에서") in sg["t"].replace("\n", " "), "W57 %s: lit in %s %s are those not of the key (%r, %r)" % (l["id"], rid, sec["name"], sg["c"], want))
-        elif l["song"]["find"] in ("tones", "kinds", "roman"):
-            SUF = {"": "maj", "m": "min", "7": "7", "maj7": "maj7", "m7": "m7", "ø": "m7b5", "dim7": "dim7", "dim": "dim", "6": "maj"}
-            T = lambda x: SUF[re.match("[A-G][♯♭]?([^/]*)", x).group(1)]
-            once = [x for i, x in enumerate(CH) if x not in CH[:i]]
-            f = l["song"]["find"]
-            if f == "roman":
-                key = re.match("([A-G][♭♯]?)장조", song["perform"]["key"]).group(1)
-                want = [[x, None] for x in once[:6]]
-                num = [(th_pc(th_chord(u, key)[0]) == th_pc(R(x)) and th_chord(u, key)[1] == T(x)) for x, u, _ in sg["c"]]
-                ok([x[0] for x in sg["c"]] == [x[0] for x in want] and all(num) and sg["t"].find(key) >= 0, "W57 %s: each chord of %s %s has its number in %s (%r)" % (l["id"], rid, sec["name"], key, sg["c"]))
+                c = [th_chord(y, x["key"]) for y in x["of"]]
+                want = [[z[2], z[3] or th_label(y.split(":")[0]), y in x.get("hot", [])] for y, z in zip(x["of"], c)]
+            ok(R[1] == want and R[0].startswith(x["t"]) and " ".join(z[0] for z in want) == TH_KNOWN.get(x["t"] if (x["t"], l["id"]) != ("반짝반짝 작은 별", "TH03") else "반짝반짝 작은 별 (첫 줄)"), "W57 %s: %s as its chart has it (%s)" % (l["id"], x["t"], " ".join(z[0] for z in want)))
+            p.evaluate("() => { window.__snd = []; }")
+            b = p.locator("#thuse .thu-b").nth(i)
+            b.click()
+            wait("i => window.__snd.length && !document.querySelector('#thuse .thu-b[aria-pressed=true]')")
+            H = heard()
+            T = [[round(H[0][1])]]
+            for (t0, _), (t1, y1) in zip(H, H[1:]):
+                if t1 - t0 > 0.1:
+                    T.append([])
+                T[-1].append(round(y1))
+            if "deg" in x:
+                m = [t[0] for t in T][:len(x["deg"])]
+                good = [y - m[0] for y in m] == [TH_DEG[k][0] - TH_DEG[x["deg"][0]][0] for k in x["deg"]] and m[0] % 12 == (th_pc(x["key"]) + TH_DEG[x["deg"][0]][0]) % 12 and (not x.get("both") or sorted(T[-1]) == sorted(m))
             else:
-                want = [[x, " ".join(th_name(R(x), k) if f == "tones" else th_label(k) for k in TH_CHORD[T(x)][1].split())] for x in once if T(x) in (("maj", "min") if f == "tones" else ("maj7", "7", "m7", "m7b5"))][:4]
-                ok([x[:2] for x in sg["c"]] == want and len(want) > 1, "W57 %s: what the chords of %s %s are made of (%r)" % (l["id"], rid, sec["name"], sg["c"]))
-        p.click("#thsong a")
-        p.wait_for_function("h => location.hash === h", arg=sg["a"][0][0])
-        wait("n => [...document.querySelectorAll('#view .secs li')].some(e => { const r = e.getBoundingClientRect(); return e.textContent.indexOf(n) >= 0 && r.top >= 0 && r.top < innerHeight - 60; })", sec["name"])
-        ok(True, "W57 %s: the 구간 is in sight" % l["id"])
-
-    # ---- 6. a song with no chords: a plain example, no link, nothing empty
-    p.evaluate("() => FLEX.rigs.forEach(r => { if (r.perform) r.perform.sections.forEach(s => { delete s.chords; }); })")
-    for l in LJ:
-        go(p, "#learn--theory--" + l["id"])
-        o = p.evaluate("() => { const e = document.getElementById('thsong'); return [e.querySelectorAll('.thc').length, e.querySelectorAll('a').length]; }")
-        ok(o[0] >= 3 and o[1] == 0, "W57 %s: without a song that has it, an example (%r)" % (l["id"], o))
-
+                good = len(T) == 2 * len(c) and all(T[2 * k] == T[2 * k + 1] and th_held(T[2 * k], z) for k, z in enumerate(c))
+            ok(good and p.locator("#view .th .on").count() == 0, "W57 %s: %s sounds as it is written (%r)" % (l["id"], x["t"], T))
     ctx.close()
     ok(not errs, "W57 theory: page errors: %s" % errs[:3])
 
@@ -38859,7 +38835,7 @@ def w57_solo(browser, kw):
             if vp == (390, 844) and not uiz:
                 t = p.evaluate("() => document.getElementById('hdrttl').textContent")
                 ok(t == LJ[lid]["t"], "W57 solo %s: the header names the lesson, without its count (%r)" % (lid, t))
-                words = p.evaluate("() => { const v = document.querySelector('#view .th').cloneNode(true); v.querySelectorAll('svg, button, a, .thr, .thmv').forEach(e => e.remove()); return v.textContent.replace(/\\s+/g, '').length; }")
+                words = p.evaluate("() => { const v = document.querySelector('#view .th').cloneNode(true); v.querySelectorAll('svg, button, a, .thr, .thmv, .thu').forEach(e => e.remove()); return v.textContent.replace(/\\s+/g, '').length; }")
                 ok(words < 380 and p.evaluate("() => [...document.querySelectorAll('#view .th > section > .sech')].map(e => e.textContent)") == ["보기", "듣기", "쳐 보기", "맞혀 보기", "내 곡에서"], "W57 solo %s: the five steps, half a screen of letters (%d)" % (lid, words))
         c.close()
     ok(not errs, "W57 solo: no page error (%r)" % errs[:2])
