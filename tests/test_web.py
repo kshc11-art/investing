@@ -95,6 +95,7 @@ A browser engine is not an iPhone: real Safari stays H-20.
 Usage: python3 tests/test_web.py [--browsers chromium,webkit] [--shots]
 """
 import json
+import math
 import random
 import re
 import os
@@ -35539,6 +35540,7 @@ def w55_learn(browser, kw):
             "#learn--compare": ["추가하세요"], "#learn--tut--F01": ["바로"], "#learn--tut--T01": ["바로"], "#learn--tut--T02": ["따로"], "#learn--tut--G02": ["따로", "둠"], "#learn--tut--A04": ["바로", "뒤일"], "#learn--fx--lab": ["듣습니다"], "#learn--sound": ["메뉴"], "#learn--tones": ["값은"],
             # v0.36.0: the four steps of a first week with a pick (연습 순서) gave way to 조심할 점 of each pattern and the ways to practise
             "#learn--rhythm": "앞과 앞은 지나감 박자 순서 덮어 모두 화살표대로 흔들기 칸에서도 멈추지 않음 켜고 근처 그대로 연속으로 고르게 치면 올리기 칸만 누르고 나머지는 힘을 화면에서".split(" "),
+            "#learn--fx--amp": "입력 사인파 회색 부드러운 클리핑 끝이 둥글게 세게 칠수록".split(),  # v0.36.0: its two demos are an amp now and draw its tone, not the clipping of a pedal that stood for one
             "#learn--fb": ["음정", "구간"]}  # v0.35.0: the button is called 도수, as in the lessons that lead there; v0.36.0: the five 자리 in place of a 구간 of five frets
     MOST = {"tut": .72, "#learn--fx": .3, "#learn--fx--chain": .6, "#learn--fx--lab": .6, "#learn--tones": .5, "#learn--model--k-drive": .67, "#learn--effects": .2, "#learn--sound": .75, "#learn--feature": .67, "#learn--advanced": .67}  # v0.36.0: 리듬 is a list of patterns and steps now, each with its page
     RHYTHM = ["#learn--rhythm--" + x for x in ("pop", "rock8", "funk1", "ska")]
@@ -35558,6 +35560,11 @@ def w55_learn(browser, kw):
             for x in RHYTHM:
                 go(p, x)
                 new["t"] += " \n " + FACTS.now(p)["t"]
+            go(p, h)
+        if h == "#learn--fx":  # v0.36.0: what a kind is stands in 원리 of its page, its row says when to reach for it
+            for x in LJ["order"]:
+                go(p, "#learn--fx--" + x)
+                new["t"] += " \n " + p.evaluate("() => document.querySelector('#view .fx-pane[data-pane=how]').textContent")
             go(p, h)
         lost = [] if h == "#learn--effects" else FACTS.facts(old, new, drop)
         ok(lost == [], "W55 facts %s: every fact of v0.34.0 is there (%r)" % (h, lost[:8]))
@@ -39888,7 +39895,19 @@ def w59_fx(browser, kw):
         miss = [x for x in SUM.get(c, []) if x not in json.dumps([X["deep"], X["turn"]], ensure_ascii=False)]
         ok(not d[0] and d[1] == len(X["deep"]) >= 3 and d[2] == len(X["fix"]) >= 3 and not miss, "W59 %s: %d facts, %d pairs of 들리는 것, 돌릴 것; the sums are right (%r)" % (c, d[1], d[2], miss))
         ok(not re.search("—|꼭|바로|따로|보통", d[3] + p.text_content("#fxuses") + p.text_content("#fxtn") + p.text_content("#fxear")), "W59 %s: none of the words this app does not use" % c)
+        # v0.36.0 after the review: the line over the lesson is for the player (when, and what it costs), what the thing is stands in 원리 alone
+        h = p.evaluate("() => [document.querySelector('#view .fx-one').textContent, document.querySelector('#view .fx-pane[data-pane=how] li').textContent]")
+        ok(h[0] == X["one"] and re.search("대신", h[0]) and not re.search("(블록|페달)$", h[0]) and re.search("(블록|페달|반짝이게)$", h[1]) and h[1] == X["what"][0] and len(h[0]) <= 64, "W59 %s: when to reach for it and what it costs, the definition in 원리 only (%r)" % (c, h))
         p.click("[data-fxtab=knob]")
+        # the table says what sounds: the same number wherever the demo and the unit share a scale, and both follow each other
+        t = p.evaluate("""() => { const V = document.querySelector('#view'), F = window.FLEXAPP.fx, c = location.hash.split('--')[2], fire = (e, t) => e.dispatchEvent(new Event(t, { bubbles: true })), bad = [], num = s => Number(s.replace('−', '-'));
+            const look = () => [...V.querySelectorAll('#fxtn input')].forEach(i => { const n = V.querySelector('#fxblk').value, k = i.getAttribute('data-fxn'), d = F.turn(c, n, k)[1].d, q = F.par(n).filter(x => x[0] === k)[0], v = F.now().set[d[0]], o = num(i.closest('.tnr').querySelector('output').textContent);
+              if (d.length < 3 && typeof v === 'number' && Math.abs(o - Math.max(q[2], Math.min(q[3], v))) > Math.max(0.06, Math.abs(v) * 0.03)) bad.push([n, k, o, v]); });
+            let seen = 0;
+            [...V.querySelectorAll('#fxblk option')].forEach(o => { V.querySelector('#fxblk').value = o.value; fire(V.querySelector('#fxblk'), 'change'); look(); });
+            V.querySelectorAll('.fx-dw:not([hidden]) [data-fxs]').forEach(s => { s.value = Number(s.min) + (s.max - s.min) * 0.3; fire(s, 'input'); seen++; look(); });
+            return [bad.slice(0, 4), seen]; }""")
+        ok(not t[0] and (t[1] or c == "cab"), "W59 %s: the table says what the demo plays, also after its own sliders (%r)" % (c, t))
     ok(nuse >= 70 and nrow > 500 and nsl > 150, "W59 in all %d starting points, %d rows, %d knobs that sound" % (nuse, nrow, nsl))
     # ---- a knob far from the demo: the play button beside the block, one sound, the knob while it plays
     go(p, "#learn--fx--wah")
@@ -39898,18 +39917,69 @@ def w59_fx(browser, kw):
     st = p.evaluate("() => [window.FLEXAPP.fx.on(), [...document.querySelectorAll('#view [data-fx=play]')].map(b => b.getAttribute('aria-pressed'))]")
     ok(st[0] == "wah:0" and st[1] == ["true", "false", "true"], "W59 the play button of the table starts the demo of the page (%r)" % st)
     p.evaluate("() => { const i = document.querySelector('#fxtn [data-fxn=Sensitivity]'); i.value = 900; i.dispatchEvent(new Event('input', { bubbles: true })); }")
-    st = p.evaluate("() => [window.FLEXAPP.fx.now().id, window.FLEXAPP.fx.now().set.sens, document.querySelector('.fxbl [data-fx=play]').getAttribute('data-k')]")
-    ok(st == ["autowah", 90, "wah:1"], "W59 a knob the demo on the page does not have brings the one that has it (%r)" % st)
+    st = p.evaluate("() => [window.FLEXAPP.fx.now().id, window.FLEXAPP.fx.now().set.sens, document.querySelector('.fx-dsel [aria-pressed=true]').getAttribute('data-fxd')]")
+    ok(st == ["autowah", 90, "1"], "W59 a knob the demo on the page does not have brings the one that has it (%r)" % st)
     p.evaluate("() => { const b = document.querySelector('.fxbl [data-fx=play]'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); }")
-    ok(p.evaluate("() => window.FLEXAPP.fx.on()") == "wah:1", "W59 it plays")
+    ok(p.evaluate("() => window.FLEXAPP.fx.on()") == "wah:0", "W59 it plays")
     go(p, "#learn--fx")
     ok(p.evaluate("() => window.FLEXAPP.fx.on()") == "", "W59 leaving stops it")
+    # ---- a knob stays under the finger: no other element, no jump, the starting point stays chosen (review u2)
+    HOLD = """([c, chip, block, key]) => { const V = document.querySelector('#view'), fire = (e, t) => e.dispatchEvent(new Event(t, { bubbles: true }));
+        const on = V.querySelector('.fxuc [aria-pressed=true]'); if (on) on.click(); V.querySelector('[data-fxd="0"]').click();
+        if (chip) [...V.querySelectorAll('.fxuc button')].filter(b => b.textContent === chip)[0].click();
+        const s = V.querySelector('#fxblk'); s.value = block; fire(s, 'change');
+        const i = V.querySelector('#fxtn [data-fxn="' + key + '"]'); i.scrollIntoView({ block: 'center' }); const y = i.getBoundingClientRect().top;
+        i.value = 400; fire(i, 'input'); i.value = 410; fire(i, 'input');
+        const g = V.querySelector('#fxtn [data-fxn="' + key + '"]');
+        return [g === i, Math.abs(i.getBoundingClientRect().top - y), i.value, (V.querySelector('.fxuc [aria-pressed=true]') || {}).textContent || '']; }"""
+    bad = []
+    for c, chip, block, key in (("trem", "도는 스피커", "Rotary", "Mix"), ("trem", "좌우로 오가기", "Panner", "Shape"), ("trem", "", "Ring Mod", "Mix"), ("trem", "", "Ring Mod", "Rate"), ("trem", "", "Rotary", "Mix"),
+                                ("wah", "", "Env Filter", "Range"), ("wah", "", "Env Filter", "Sensitivity"), ("wah", "", "Air Filter", "LFODepth"), ("dyn", "", "Gate", "Threshold"), ("dyn", "", "Kaften Gate", "Thresh")):
+        go(p, "#learn--fx--" + c)
+        r = p.evaluate(HOLD, [c, chip, block, key])
+        if not r[0] or r[1] > 2 or r[2] != "410" or r[3] != chip:
+            bad.append((block, key, chip, r))
+    ok(not bad, "W59 a knob stays under the finger and the starting point chosen (%r)" % bad[:3])
+    # ---- what the review found in the texts, against the sums and the sounds
+    C = L["cats"]
+    txt = lambda o: json.dumps(o, ensure_ascii=False)
+    g = [b for b in CAT if b["block"] == "SuperClone"][0]
+    g = [x for x in g["params"] if x["key"] == "Gain"][0]
+    e = C["amp"]["turn"].get("Gain@SuperClone") or {"ok": [-6, 6]}
+    ok(g["min"] == 0 and g["max"] == 100 and 10 <= e["ok"][0] < e["ok"][1] <= 90 and "dB" not in txt(e), "W59 the gain of a SuperClone is taught on its own scale (%r)" % e)
+    ok("네모" in C["trem"]["fix"][1]["do"][2] and "Shape" in C["trem"]["fix"][1]["do"][2], "W59 a tremolo that drops back: towards the square, which is louder (%r)" % C["trem"]["fix"][1]["do"])
+    jet = [u for u in C["flanger"]["uses"] if u["n"] == "제트기"][0]
+    ok("%d초" % round(1 / jet["s"]["Rate"]) in jet["why"] and "한 마디에만" not in jet["why"], "W59 a sweep of %g Hz is not one bar (%r)" % (jet["s"]["Rate"], jet["why"]))
+    ok("클린을 2 dB 올림" in C["amp"]["deep"][4]["p"] and "2 dB 낮게" not in C["amp"]["deep"][4]["p"], "W59 two amps: the clean one is not taken down further")
+    gv = [q for q in C["drive"]["ear"] if q.get("k") == "gvol"][0]["tell"]
+    d8 = C["delay"]["ear"][4]["tell"]
+    ok("어택" in gv and "또렷" in gv and "둥글" not in gv and "셋잇단" in d8 and "한가운데" in d8, "W59 the hints by ear say what is heard (%r, %r)" % (gv, d8))
+    ok([u["demo"]["src"] for u in C["dyn"]["uses"] if u["demo"]["id"] == "gate"] == ["stab"] * 2 and [d["src"] for d in C["dyn"]["demo"] if d["id"] == "gate"] == ["stab"], "W59 a gate is heard on chords with room between them")
+    go(p, "#learn--fx--pitch")
+    p.click("[data-fxu] >> text=두 기타 솔로")
+    ok(p.evaluate("() => window.FLEXAPP.fx.now().set.shift") == "3rd" and "키 안의 3도" in p.inner_text(".fx-dw:not([hidden]) .fx-viz"), "W59 두 기타 솔로 plays the third of the key, and the picture says so")
     # ---- search by what a player asks for and what he hears
-    for w, h in (("슬랩백", "delay"), ("서프", "reverb"), ("반음 내린 튜닝", "pitch"), ("솔로가 반복에 묻힘", "delay")):
+    for w, h in (("슬랩백", "delay"), ("서프", "reverb"), ("반음 내린 튜닝", "pitch"), ("솔로가 반복에 묻힘", "delay"), ("프리딜레이", "reverb"), ("프리 딜레이", "reverb"), ("pre-delay", "reverb"), ("Pre-Delay", "reverb")):
         r = p.evaluate("w => window.FLEXAPP.search(w).slice(0, 3).map(x => x.go)", w)
         ok("#learn--fx--" + h in r, "W59 찾기 %s leads to %s (%r)" % (w, h, r))
     ok(not errs, "W59 no page errors: %s" % errs[:3])
     ctx.close()
+    # ---- a phone with the bars of its browser: a starting point and its 듣기 in one look (review u1)
+    for w, h in ((390, 664), (375, 620)):
+        cx = browser.new_context(**dict(kw, viewport={"width": w, "height": h}))
+        q = cx.new_page()
+        q.goto(URL)
+        bad = []
+        for c in L["order"]:
+            go(q, "#learn--fx--" + c)
+            q.evaluate("() => scrollTo(0, 0)")
+            r = q.evaluate("""() => { const V = document.querySelector('#view'), t = document.querySelector('nav.tabs').getBoundingClientRect().top, o = [];
+                V.querySelectorAll('.fxuc button').forEach(b => { b.click(); const y = V.querySelector('.fx-dw:not([hidden]) [data-fx=play]').getBoundingClientRect(); if (y.bottom > t || y.top < 0) o.push([b.textContent, Math.round(y.bottom), Math.round(t)]); if (!V.querySelector('#fxuv .fxv')) o.push(['no values', b.textContent]); });
+                return [o, scrollY]; }""")
+            if r[0] or r[1]:
+                bad.append((c, r))
+        ok(not bad, "W59 %dx%d: after every starting point 듣기 is on the screen (%r)" % (w, h, bad[:3]))
+        cx.close()
     # ---- every screen: nothing wider, everything to press 44 px
     for w, h, z in ((320, 640, "1"), (390, 844, "1.4"), (844, 390, "1")):
         cx = browser.new_context(**dict(kw, viewport={"width": w, "height": h}))
@@ -39950,8 +40020,8 @@ def w59_ear(browser, kw):
       window.__m = (b) => { const l = b.getChannelData(0), r = b.getChannelData(1), n = l.length; let s = 0, pk = 0, sd = 0; const fr = [];
         for (let i = 0; i < n; i++) { const e = l[i] * l[i] + r[i] * r[i]; s += e; pk = Math.max(pk, Math.abs(l[i]), Math.abs(r[i])); sd += (l[i] - r[i]) ** 2; const k = Math.floor(i / 2205); fr[k] = (fr[k] || 0) + e; }
         const g = fr.slice(0, Math.floor(n / 2205)).sort((a, c) => a - c), t = g.slice(0, Math.ceil(g.length / 10)).reduce((a, c) => a + c, 0) / Math.ceil(g.length / 10) / 2205;
-        // one-pole filters at 200 Hz and 1.5 kHz: shares of the energy below and above
-        const split = (fc) => { const k = Math.exp(-2 * Math.PI * fc / b.sampleRate); let y = 0, lo = 0, hi = 0; for (let i = 0; i < n; i++) { y = (1 - k) * l[i] + k * y; lo += y * y; hi += (l[i] - y) ** 2; } return 10 * Math.log10((hi + 1e-9) / (lo + 1e-9)); };
+        // the energy over 200 Hz and 1.5 kHz against that below (three one-pole filters in a row)
+        const split = (fc) => { const k = Math.exp(-2 * Math.PI * fc * 2 / b.sampleRate); let y = 0, z = 0, w = 0, lo = 0, all = 0; for (let i = 0; i < n; i++) { y = (1 - k) * l[i] + k * y; z = (1 - k) * y + k * z; w = (1 - k) * z + k * w; lo += w * w; all += l[i] * l[i]; } return 10 * Math.log10((all - lo + 1e-9) / (lo + 1e-9)); };
         return { rms: 20 * Math.log10(Math.sqrt(s / n / 2)), crest: 20 * Math.log10(pk / Math.sqrt(s / n / 2)), side: 10 * Math.log10((sd + 1e-9) / s), quiet: 10 * Math.log10((t + 1e-12) / (s / n)), bright: split(1500), light: split(200), gaps: fr.filter(x => x / 2205 < s / n / 100).length, nan: !(s > 0) }; };
       window.__two = (pr) => Promise.all(pr.map(x => new Promise(d => F.render(x, 44100, (b) => d(b && window.__m(b)))))); }""")
     # {kind: {question: (what is measured, 1 = the right one has more of it)}}; the others only have to differ and be as loud
@@ -39974,6 +40044,55 @@ def w59_ear(browser, kw):
                 if w and not (a[w[0]] - b[w[0]]) * w[1] > .05:
                     bad.append((i, lv + 1, w[0], round(a[w[0]], 2), round(b[w[0]], 2)))
         ok(not bad, "W59 ear %s: both sides of %d questions sound, and the right one has what is asked (%r)" % (c, len(L["cats"][c]["ear"]), bad[:4]))
+    # ---- the demos themselves: 원래 소리 is what one hears with the pedal off, about as loud, and not the same
+    p.evaluate("""() => { const F = window.FLEXAPP.fx;
+      // loudness as the ear weighs it, roughly: nothing under 60 Hz, 4 dB more above 1.5 kHz; raw = as the demo plays it, before it is made equally loud
+      const K = (b, g) => { let s = 0, n = 0; [0, 1].forEach(c => { const x = b.getChannelData(c), k1 = Math.exp(-2 * Math.PI * 60 / b.sampleRate), k2 = Math.exp(-2 * Math.PI * 1500 / b.sampleRate); let a = 0, l = 0; for (let i = 0; i < x.length; i++) { a = (1 - k1) * x[i] + k1 * a; const h = x[i] - a; l = (1 - k2) * h + k2 * l; const y = h + 0.58 * (h - l); s += y * y; n++; } }); return 10 * Math.log10(s / n + 1e-12) - 20 * Math.log10(g); };
+      const env = (b) => { const x = b.getChannelData(0), o = []; for (let i = 0; i + 441 <= x.length; i += 441) { let s = 0; for (let j = 0; j < 441; j++) s += x[i + j] ** 2; o.push(10 * Math.log10(s / 441 + 1e-12)); } return o.sort((a, c) => a - c)[o.length >> 1]; };
+      // how far two sounds lie apart: 24 bands from 80 Hz to 9 kHz, 46 ms at a time, the mean of the differences in dB
+      const N = 2048, W = new Float32Array(N).map((_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)), BN = new Int8Array(N / 2).map((_, i) => { const f = i * 44100 / N; return f < 80 || f > 9000 ? -1 : Math.min(23, Math.floor(Math.log(f / 80) / Math.log(9000 / 80) * 24)); });
+      const fft = (re, im) => { for (let i = 1, j = 0; i < N; i++) { let b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { const t = re[i]; re[i] = re[j]; re[j] = t; } } for (let l = 2; l <= N; l <<= 1) { const a = -2 * Math.PI / l; for (let k = 0; k < l / 2; k++) { const c = Math.cos(a * k), s = Math.sin(a * k); for (let i = k; i < N; i += l) { const v = i + l / 2, x = re[v] * c - im[v] * s, y = re[v] * s + im[v] * c; re[v] = re[i] - x; im[v] = im[i] - y; re[i] += x; im[i] += y; } } } };
+      const bands = (x) => { const o = []; for (let t = 0; t + N <= x.length; t += N) { const re = new Float32Array(N), im = new Float32Array(N), e = new Float64Array(24); for (let i = 0; i < N; i++) re[i] = x[t + i] * W[i]; fft(re, im); for (let i = 1; i < N / 2; i++) if (BN[i] >= 0) e[BN[i]] += re[i] ** 2 + im[i] ** 2; o.push(e); } return o; };
+      const far = (a, b) => { let s = 0, n = 0; [0, 1].forEach(c => { const x = bands(a.getChannelData(c)), y = bands(b.getChannelData(c)); let m = 0; x.concat(y).forEach(e => e.forEach(v => { m = Math.max(m, v); })); m *= 1e-5; x.forEach((e, i) => e.forEach((v, k) => { if (v < m && y[i][k] < m) return; s += Math.abs(10 * Math.log10((v + m) / (y[i][k] + m))); n++; })); }); return s / n; };
+      const one = (x) => new Promise(d => F.render(x, 44100, (b, g) => d(b && Object.assign(window.__m(b), { b: b, k: K(b, g), mid: env(b) - 20 * Math.log10(g) }))));
+      window.__ab = (sp) => Promise.all([one(sp), one(Object.assign({ dry: true }, sp))]).then(x => { x[0].far = far(x[0].b, x[1].b); return x.map(y => { delete y.b; return y; }); });
+      // how strong a note is in a stretch of a sound (a quarter of a semitone each way), in dB
+      window.__note = (sp, at) => new Promise(d => F.render(sp, 44100, (b) => { const x = b.getChannelData(0), N = 8192; d(at.map(q => q[1].map(m => { let top = 0; for (let c = -0.3; c <= 0.3; c += 0.1) { const f = 440 * 2 ** ((m + c - 69) / 12), o = Math.floor(q[0] * 44100); let u = 0, v = 0; for (let i = 0; i < N; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N), a = 2 * Math.PI * f * i / 44100; u += x[o + i] * w * Math.cos(a); v += x[o + i] * w * Math.sin(a); } top = Math.max(top, u * u + v * v); } return 10 * Math.log10(top + 1e-12); }))); })); }""")
+    LOUD = {("eq", "솔로 앞으로"), ("boost", "크런치를 리드로"), ("boost", 1), ("dyn", 0), ("dyn", "활로 켜는 소리"), ("dyn", "볼륨 페달"), ("dyn", "화음 붙잡기"), ("synth", 2)}  # louder or softer is what they do
+    far, same, ngate = [], [], 0
+    for c in L["order"]:
+        for n, d in [(i, x) for i, x in enumerate(L["cats"][c]["demo"])] + [(u["n"], u["demo"]) for u in L["cats"][c]["uses"]]:
+            a, b = p.evaluate("sp => window.__ab(sp)", {"id": d["id"], "src": d["src"], "set": d["set"]})
+            if (c, n) not in LOUD and abs(a["k"] - b["k"]) > 5.5:
+                far.append((c, n, round(a["k"] - b["k"], 1)))
+            if a["far"] < .6 and (c, n) not in LOUD:
+                same.append((c, n, round(a["far"], 2)))
+            if d["id"] == "gate":
+                ngate += 1
+                o = p.evaluate("sp => window.__ab(sp)", {"id": "gate", "src": d["src"], "set": dict(d["set"], threshold=0)})[0]
+                ok(o["mid"] - a["mid"] > 5, "W59 %s: the gate closes between the chords, %.0f dB less there (%r)" % (n, o["mid"] - a["mid"], d["set"]))
+            if d["set"].get("amp"):
+                plain = p.evaluate("sp => window.__ab(sp)", {"id": "none", "src": d["src"], "set": {}})[1]
+                z = max(("crest", "bright", "light", "quiet"), key=lambda z: abs(plain[z] - b[z]))
+                ok(abs(plain[z] - b[z]) > 1, "W59 %s: 원래 소리 is the amp without the pedal, not a bare guitar (%s %.1f, bare %.1f)" % (n, z, b[z], plain[z]))
+                if n in ("하이게인 조이기", "게인 앞 저역 정리"):
+                    ok(a["light"] - b["light"] > .3, "W59 %s: the low strings are tighter with it than without (%.1f, %.1f)" % (n, a["light"], b["light"]))
+    ok(ngate == 3 and not far, "W59 원래 소리 and 이펙트 are about as loud in every demo (%r)" % far)
+    ok(not same, "W59 in every demo something is heard (%r)" % same)
+    # the third of a key, note by note: B D E over E minor are D F# G, three or four semitones up
+    EM, M = [4, 6, 7, 9, 11, 0, 2], {"B4": 71, "D5": 74, "E5": 76}
+    want = [M[x] + (EM[(EM.index(M[x] % 12) + 2) % 7] - M[x]) % 12 for x in ("B4", "D5", "E5")]
+    got = p.evaluate("x => window.__note(x[0], x[1])", [{"id": "pitch", "src": "lead", "set": {"shift": "3rd", "mix": 100}}, [[b * .75 + .1, [w, M[x] + 7 - (w - M[x])]] for b, w, x in zip((0, 1.5, 2), want, ("B4", "D5", "E5"))]])
+    ok(all(a > b + 6 for a, b in got) and [w - M[x] for w, x in zip(want, ("B4", "D5", "E5"))] == [3, 4, 3], "W59 두 기타 솔로: every note has its third in the key, not the other third (%r, %r)" % ([[round(z) for z in x] for x in got], want))
+    # the two amps of one Rig at the same peak: the clean one is the softer one
+    a = [p.evaluate("sp => window.__ab(sp)", {"id": "amp", "src": "chords", "set": {"gain": g}})[0]["crest"] for g in (12, 85)]
+    ok(2.5 < a[0] - a[1] < 6, "W59 at the same peak the driven amp is %.1f dB louder (the text: 3 to 4)" % (a[0] - a[1]))
+    # ---- a round by the keyboard: the question keeps the focus when its sounds are ready (review u7)
+    go(p, "#learn--fx--comp")
+    p.focus("#fxear [data-fxq=go]")
+    p.keyboard.press("Enter")
+    p.wait_for_selector("#fxear [data-fxq=ans]", timeout=15000)
+    ok(p.evaluate("() => document.activeElement && document.activeElement.id") == "fxask", "W59 ear: the question keeps the focus when it is ready")
     # ---- a round on the page
     go(p, "#learn--fx--delay")
     p.click("#fxear [data-fxq=lv][data-a='2']")

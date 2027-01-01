@@ -1679,6 +1679,8 @@
     var key = ph + ':' + (shift || 0) + ':' + ac.sampleRate;
     if (FXD.bufs[key]) return FXD.bufs[key];
     var p = FXPH[ph], sr = ac.sampleRate, beat = 60 / p.bpm, len = Math.ceil((p.len * beat + 0.05) * sr), out = new Float32Array(len), peak = 0, i;
+    // '3rd': each note up to the third above it in E minor, the key of the phrase lead: four semitones over G, C and D, three over the others
+    function up3(m) { return shift === '3rd' ? [7, 0, 2].indexOf(m % 12) >= 0 ? 4 : 3 : shift || 0; }
     if (shift === 'saw') p.n.forEach(function (ev, j) {
       var nx = (j + 1 < p.n.length ? p.n[j + 1][0] : p.len) * beat;
       ev[1].split(' ').forEach(function (nm) {
@@ -1689,7 +1691,7 @@
       });
     }); else p.n.forEach(function (ev) {
       ev[1].split(' ').forEach(function (nm, k) {
-        var f = 440 * Math.pow(2, (fxMidi(nm) + (shift || 0) - 69) / 12), N = Math.max(2, Math.round(sr / f)), ring = new Float32Array(N), idx = 0;
+        var f = 440 * Math.pow(2, (fxMidi(nm) + up3(fxMidi(nm)) - 69) / 12), N = Math.max(2, Math.round(sr / f)), ring = new Float32Array(N), idx = 0;
         var t0 = Math.floor((ev[0] * beat + k * 0.012) * sr), n = Math.min(len - t0, Math.floor((p.pm ? 0.35 : 3.2) * sr)), vel = 0.6 + 0.4 * Math.random();
         for (i = 0; i < N; i++) ring[i] = (Math.random() * 2 - 1) * vel;
         for (i = 1; i < N; i++) ring[i] = ring[i] * p.br + ring[i - 1] * (1 - p.br);
@@ -1698,7 +1700,8 @@
     });
     for (i = 0; i < len; i++) peak = Math.max(peak, Math.abs(out[i]));
     var buf = ac.createBuffer(1, len, sr), d = buf.getChannelData(0);
-    for (i = 0; i < len; i++) d[i] = out[i] / (peak || 1) * 0.7;
+    var top = shift === 'saw' && ph === 'lead' ? 0.2 : 0.7; // one saw voice is far louder than a string of the same peak
+    for (i = 0; i < len; i++) d[i] = out[i] / (peak || 1) * top;
     FXD.bufs[key] = buf;
     return buf;
   }
@@ -1740,6 +1743,12 @@
     function lfo(rate, amt, target) { var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = rate; g.gain.value = amt; o.connect(g); g.connect(target); o.start(); stops.push(o); return { o: o, g: g }; }
     function cab() { return chain([bq('highpass', 90, 0.7), bq('peaking', 2400, 1, 3), bq('lowpass', 5200, 0.7)]); }
     function shaper(k, kind) { var w = ac.createWaveShaper(); w.curve = fxCurve(k, kind); w.oversample = '4x'; return w; }
+    // an amp behind (or before) the block: gain, clipping, cabinet. set(v) 0 to 100; bright: a near mic that lets the fizz through
+    function amped(v, bright) {
+      var g = ac.createGain(), w = ac.createWaveShaper(), o = ac.createGain(), c = bright ? [bq('highpass', 90, 0.7), bq('peaking', 3000, 0.8, 6), bq('lowpass', 11000, 0.7)] : cab();
+      w.oversample = '4x'; w.curve = fxCurve(2.5, 'soft'); o.gain.value = 0.13; g.gain.value = 1 + v * 0.06;
+      return { l: [g, w, o].concat(c), set: function (x) { g.gain.value = 1 + x * 0.06; } };
+    }
     function mixer(dry, wet) {
       var d = ac.createGain(), w = ac.createGain(); d.gain.value = dry; w.gain.value = wet; I.connect(d); d.connect(O); w.connect(O);
       up.dry = function (v) { d.gain.value = v / 100; }; if (set.dry !== undefined) up.dry(Number(set.dry));
@@ -1767,10 +1776,12 @@
       up.drive = up.fuzz = function (v) { var k = id === 'boost' ? 1.6 : (id === 'od' ? 1.5 + v / 12 : (id === 'dist' ? 3 + v / 5 : 6 + v / 3)); sh.curve = fxCurve(k, kind); pre.gain.value = id === 'fuzz' ? 2 : 1; };
       // before the pedal: the guitar's volume (an A taper, about 10 dB from 10 to 7) and the low end; after it: its level, and an amp it pushes
       var gv = ac.createGain(), bs = bq('lowshelf', 160, undefined, 0), lv2 = ac.createGain(), ag0 = ac.createGain(), as0 = ac.createWaveShaper(), ao0 = ac.createGain(); as0.oversample = '4x';
-      up.gvol = function (v) { gv.gain.value = v <= 0 ? 0 : Math.pow(10, (v - 10) * 3.3 / 20); }; up.bass = function (v) { bs.gain.value = (v - 50) * 0.3; }; up.hump = function (v) { mid.gain.value = v; };
-      up.amp = function (v) { ag0.gain.value = v > 0 ? 1 + v * 0.06 : 1; as0.curve = v > 0 ? fxCurve(2.5, 'soft') : null; ao0.gain.value = v > 0 ? 0.13 : 1; };
+      up.gvol = function (v) { gv.gain.value = v <= 0 ? 0 : Math.pow(10, (v - 10) * 3.3 / 20); gvd.gain.value = gv.gain.value; }; up.bass = function (v) { bs.gain.value = (v - 50) * 0.3; }; up.hump = function (v) { mid.gain.value = v; };
+      var gvd = ac.createGain(), da = null;
+      up.amp = function (v) { if (da) da.set(v); ag0.gain.value = v > 0 ? 1 + v * 0.06 : 1; as0.curve = v > 0 ? fxCurve(2.5, 'soft') : null; ao0.gain.value = v > 0 ? 0.13 : 1; };
       if (id === 'boost') up.level = function (v) { pre.gain.value = 1 + v / 12; sh.curve = fxCurve(1.2 + v / 40, 'soft'); };
       else up.level = function (v) { lv2.gain.value = Math.pow(10, (v - 50) * 0.24 / 20); };
+      if (!lab && S('amp', 0) > 0) R.dryNode = function () { da = amped(S('amp', 0)); return [gvd].concat(da.l); };
       ['gvol', 'bass', 'hump', 'amp'].concat(id === 'boost' ? [] : ['level']).forEach(function (k) { if (set[k] !== undefined) up[k](S(k)); });
       up.tone = function (v) { tone.frequency.value = 900 + v * 60; };
       if (id === 'boost') up.level(S('level', 60)); else up.drive(S(id === 'fuzz' ? 'fuzz' : 'drive', 60));
@@ -1784,7 +1795,13 @@
       up.midf = function (v) { md.frequency.value = v; }; up.midq = function (v) { md.Q.value = v; }; up.hp = function (v) { eh.frequency.value = v; }; up.lp = function (v) { el.frequency.value = Math.min(v, ac.sampleRate * 0.45); }; up.level = function (v) { eo.gain.value = Math.pow(10, v / 20); };
       up.low(S('low', 70)); up.mid(S('mid', 30)); up.high(S('high', 65));
       ['midf', 'midq', 'hp', 'lp', 'level'].forEach(function (k) { if (set[k] !== undefined) up[k](S(k)); });
-      chain([I, eh, lo, md, hi, el, eo, O]);
+      // an EQ before a clipping amp or after one: what it is for is heard only there
+      if (!lab && (S('amp', 0) > 0 || S('pre', 0) > 0)) {
+        var ea = amped(S('amp', 0) || S('pre', 0), S('pre', 0) > 0), ed = null;
+        up.amp = up.pre = function (v) { ea.set(v); if (ed) ed.set(v); };
+        R.dryNode = function () { ed = amped(S('amp', 0) || S('pre', 0), S('pre', 0) > 0); return ed.l; };
+        chain(S('pre', 0) > 0 ? [I].concat(ea.l, [eh, lo, md, hi, el, eo, O]) : [I, eh, lo, md, hi, el, eo].concat(ea.l, [O]));
+      } else chain([I, eh, lo, md, hi, el, eo, O]);
     } else if (id === 'wah' || id === 'autowah') {
       var wf = bq('bandpass', 700, 5), wg = ac.createGain(), wd = ac.createGain(); wg.gain.value = 3.2; wd.gain.value = 0.15;
       chain([I, wf, wg, O]); I.connect(wd); wd.connect(O);
@@ -1799,8 +1816,8 @@
     } else if (id === 'pitch' || id === 'synth') {
       var pg = ac.createGain(), pf = bq('lowpass', id === 'synth' ? 1800 : 6000, 0.7), pe = ac.createGain(), pdry = ac.createGain(), patt = 0;
       chain([pg, pf, pe, O]); I.connect(pdry); pdry.connect(O);
-      R.extra = { shift: id === 'synth' ? 'saw' : Math.round(S('shift', 7)), gain: pg };
-      up.mix = function (v) { pg.gain.value = v / 100 * (id === 'synth' ? 0.9 : 1); pdry.gain.value = id === 'synth' ? 1 - v / 100 : Math.min(1, (100 - v) / 50); }; up.mix(S('mix', 50));
+      R.extra = { shift: id === 'synth' ? 'saw' : set.shift === '3rd' ? '3rd' : Math.round(S('shift', 7)), gain: pg };
+      up.mix = function (v) { pg.gain.value = v / 100 * (id === 'synth' ? 0.9 : 1.25); pdry.gain.value = id === 'synth' ? 1 - v / 100 : Math.min(1, (100 - v) / 50); }; up.mix(S('mix', 50));
       up.cutoff = function (v) { pf.frequency.value = 200 * Math.pow(40, v / 100); }; up.reso = function (v) { pf.Q.value = 0.7 + v / 100 * 11; }; up.attack = function (v) { patt = v / 100 * 0.8; };
       ['cutoff', 'reso', 'attack'].forEach(function (k) { if (set[k] !== undefined) up[k](S(k)); });
       R.onNote = function (t) { if (patt < 0.01) return; pe.gain.cancelScheduledValues(t); pe.gain.setValueAtTime(0, t); pe.gain.linearRampToValueAtTime(1, t + patt); };
@@ -1888,7 +1905,7 @@
       else {
         // the power stage of a lesson: what the master pushes into it, and the top it lets through
         var apr = bq('highshelf', 4000, undefined, 0), amg = ac.createGain(), ams = ac.createWaveShaper(), amo = ac.createGain(), ac1 = cab(); ams.oversample = '4x';
-        up.presence = function (v) { apr.gain.value = (v - 50) * 0.2; }; up.master = function (v) { amg.gain.value = 1 + v / 12; ams.curve = fxCurve(1.5, 'soft'); amo.gain.value = 0.7 / (1 + v / 22); };
+        up.presence = function (v) { apr.gain.value = (v - 50) * 0.2; }; up.master = function (v) { amg.gain.value = 1 + v / 12; ams.curve = fxCurve(1.5, 'soft'); amo.gain.value = 0.5 / (1 + v / 22); };
         up.presence(S('presence', 50)); up.master(S('master', 30));
         chain([I, ahp, ag, ash, ab, am, atr, ao, amg, ams, apr, amo, ac1[0]]); ac1[ac1.length - 1].connect(O);
       }
@@ -1896,7 +1913,7 @@
       var dsh = shaper(6, 'soft'), dg = ac.createGain(), mic = bq('peaking', 3000, 1, (set.mic || 'near') === 'near' ? 5 : -4), clp = bq('lowpass', (set.mic || 'near') === 'near' ? 6500 : 3200, 0.7), chp = bq('highpass', 90, 0.7);
       dg.gain.value = 0.3;
       // "off" here means the raw amp output without a cabinet; the dry path carries that, the wet path adds the cab
-      R.dryNode = function () { var a = shaper(6, 'soft'), g = ac.createGain(); g.gain.value = 0.2; return [a, g]; };
+      R.dryNode = function () { var a = shaper(6, 'soft'), g = ac.createGain(); g.gain.value = 0.35; return [a, g]; };
       up.mic = function (v) { var n = v !== 'far'; mic.gain.value = n ? 5 : -4; clp.frequency.value = n ? 6500 : 3200; }; up.lowcut = function (v) { chp.frequency.value = v; }; up.highcut = function (v) { clp.frequency.value = v; };
       ['lowcut', 'highcut'].forEach(function (k) { if (set[k] !== undefined) up[k](S(k)); });
       chain([I, dsh, chp, mic, clp, dg, O]);
@@ -1969,7 +1986,7 @@
     function mk(b) { var s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = loopLen; s.start(t0); srcs.push(s); return s; }
     var s0 = mk(buf);
     var dpath = FXD.dryNode ? FXD.dryNode() : null;
-    if (dpath) { s0.connect(dpath[0]); dpath[0].connect(dpath[1]); dpath[1].connect(dry); } else s0.connect(dry);
+    if (dpath) { dpath.forEach(function (n, j) { (j ? dpath[j - 1] : s0).connect(n); }); dpath[dpath.length - 1].connect(dry); } else s0.connect(dry);
     if (spec.pair) mk(spec.pair[1]).connect(ch.o); else s0.connect(ch.i);
     ch.o.connect(wet); dry.connect(master); wet.connect(master);
     if (FXD.extra) { var s1 = mk(fxBuf(ac, ph, FXD.extra.shift)); s1.connect(FXD.extra.gain); }
@@ -1986,10 +2003,15 @@
     if (!oc) { cb(null); return; }
     ch = fxBuild(oc, spec.id, Object.assign({}, spec.set), ph);
     function src(b, to) { [0, 1].forEach(function (c) { var s = oc.createBufferSource(), g = oc.createGain(); s.buffer = b; g.gain.setValueAtTime(1, c * len + len - 0.012); g.gain.linearRampToValueAtTime(0, c * len + len); s.connect(g); g.connect(to); s.start(c * len, 0, len); }); }
+    if (spec.dry) {
+      // 원래 소리 of a demo
+      k = ch.dryNode ? ch.dryNode() : [oc.createGain()]; for (j = 0; j < k.length - 1; j++) k[j].connect(k[j + 1]);
+      src(fxBuf(oc, ph, 0), k[0]); if (ch.noise) src(fxNoise(oc, len), k[0]); k[k.length - 1].connect(oc.destination);
+    }
     src(fxBuf(oc, ph, 0), ch.i);
     if (ch.extra) src(fxBuf(oc, ph, ch.extra.shift), ch.extra.gain);
     if (ch.noise) src(fxNoise(oc, len), ch.i);
-    ch.o.connect(oc.destination);
+    if (!spec.dry) ch.o.connect(oc.destination);
     if (ch.onNote) for (k = 0; k < 2; k++) for (j = 0; j < on.length; j++) ch.onNote(k * len + on[j], j + 1 < on.length ? k * len + on[j + 1] : (k + 1) * len);
     oc.oncomplete = function (e) {
       var all = e.renderedBuffer, out = oc.createBuffer(2, n, sr), sum = 0, top = 0, c, i, d, o, g;
@@ -2019,7 +2041,7 @@
     return '<div class="fx-demo" data-k="' + esc(key) + '"><div class="fx-row"><button type="button" class="btn pri" data-fx="play" data-k="' + esc(key) + '" aria-pressed="' + on + '">' + (on ? ICON.pause + '멈춤' : ICON.play + '듣기') + '</button>' +
       '<div class="seg fx-ab" role="group" aria-label="비교"><button type="button" data-fx="ab" data-a="0" aria-pressed="' + !FXD.on + '">원래 소리</button><button type="button" data-fx="ab" data-a="1" aria-pressed="' + FXD.on + '">이펙트</button></div></div>' +
       '<div class="fx-viz" data-k="' + esc(key) + '">' + fxViz(spec) + '</div>' +
-      (sl ? '<div class="fx-sls">' + sl + '</div>' : '') + '<p class="small mut">' + esc(spec.label || '') + ' ' + SIGN.unit('pretend', { n: '휴대폰에서 합성한 원리 시연음·그림, Flex Prime 소리 아님', w: '합성음 · Flex Prime 소리 아님' }) + '</p></div>';
+      (sl ? '<div class="fx-sls">' + sl + '</div>' : '') + '<p class="small mut">' + esc(spec.label || '') + (spec.id === 'cab' ? ' · 원래 소리 = 캐비닛 없는 앰프' : (spec.set || {}).amp || (spec.set || {}).pre ? ' · 원래 소리 = ' + (spec.id === 'eq' ? 'EQ를' : '페달을') + ' 끈 앰프' : '') + ' ' + SIGN.unit('pretend', { n: '휴대폰에서 합성한 원리 시연음·그림, Flex Prime 소리 아님', w: '합성음 · Flex Prime 소리 아님' }) + '</p></div>';
   }
   // ------------------------------------------------------- effect pictures (v0.12.0): what the knob changes
   // Drawn from the same numbers the demo uses (fxBuild); principle pictures, not measurements of Flex Prime blocks.
@@ -2141,9 +2163,9 @@
       return vzTime([pts, raw], '흰색 = 게이트 뒤: ' + Math.round(hold * 1000) + ' ms 뒤 닫혀 잡음이 사라짐 · 회색 = 원래 (음이 줄어든 뒤 잡음이 남음)', '시간 (1.5초)');
     }
     if (id === 'pitch') {
-      var sh = Math.round(S('shift', 7)), ra = Math.pow(2, sh / 12), pw = S('mix', 50) / 100, px = function (q) { return 166 + Math.log(q) / Math.LN2 * 110; };
-      return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/><rect class="b1" x="' + (px(1) - 9) + '" y="' + (100 - 80 * Math.min(1, 2 - 2 * pw)).toFixed(1) + '" width="18" height="' + (80 * Math.min(1, 2 - 2 * pw)).toFixed(1) + '"/><text class="t" x="' + px(1) + '" y="114" text-anchor="middle">원음</text>' + (sh ? '<rect class="b0" x="' + (px(ra) - 9).toFixed(1) + '" y="' + (100 - 80 * pw).toFixed(1) + '" width="18" height="' + (80 * pw).toFixed(1) + '"/><text class="t" x="' + px(ra).toFixed(1) + '" y="' + (Math.abs(sh) < 3 ? 12 : 114) + '" text-anchor="middle">' + (sh > 0 ? '+' : '−') + Math.abs(sh) + '</text>' : ''),
-        '반음 ' + Math.abs(sh) + '개 ' + (sh < 0 ? '아래' : '위') + ' = 주파수 <b>' + ra.toFixed(3) + '배</b> · 440 Hz는 ' + Math.round(440 * ra) + ' Hz · 섞는 양 ' + S('mix', 50));
+      var k3 = spec.set.shift === '3rd', sh = k3 ? 3 : Math.round(S('shift', 7)), ra = Math.pow(2, sh / 12), pw = S('mix', 50) / 100, px = function (q) { return 166 + Math.log(q) / Math.LN2 * 110; };
+      return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/><rect class="b1" x="' + (px(1) - 9) + '" y="' + (100 - 80 * Math.min(1, 2 - 2 * pw)).toFixed(1) + '" width="18" height="' + (80 * Math.min(1, 2 - 2 * pw)).toFixed(1) + '"/><text class="t" x="' + px(1) + '" y="114" text-anchor="middle">원음</text>' + (sh ? '<rect class="b0" x="' + (px(ra) - 9).toFixed(1) + '" y="' + (100 - 80 * pw).toFixed(1) + '" width="18" height="' + (80 * pw).toFixed(1) + '"/><text class="t" x="' + px(ra).toFixed(1) + '" y="' + (Math.abs(sh) < 3 ? 12 : 114) + '" text-anchor="middle">' + (k3 ? '+3·4' : (sh > 0 ? '+' : '−') + Math.abs(sh)) + '</text>' : ''),
+        k3 ? '<b>키 안의 3도</b>: 음마다 반음 3개나 4개 위 (E 마이너: 솔·도·레는 4, 나머지는 3) · 섞는 양 ' + S('mix', 50) : '반음 ' + Math.abs(sh) + '개 ' + (sh < 0 ? '아래' : '위') + ' = 주파수 <b>' + ra.toFixed(3) + '배</b> · 440 Hz는 ' + Math.round(440 * ra) + ' Hz · 섞는 양 ' + S('mix', 50));
     }
     if (id === 'synth') {
       var cf = 200 * Math.pow(40, S('cutoff', 55) / 100), hr = [];
@@ -2242,7 +2264,8 @@
       if (FXD.key && FXD.key.indexOf(c + ':') === 0 && FXD.key !== c + ':' + k) fxStop();
       $$('#view [data-fxd]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
       $$('#view .fx-dw').forEach(function (p) { p.hidden = Number(p.getAttribute('data-dk')) !== k; });
-      var pb = $('#view .fxbl [data-fx="play"]'); if (pb) pb.setAttribute('data-k', c + ':' + k);
+      if ((FXSPEC[c + ':' + k] || {}).id !== LES.cats[c].demo[k].id) fxDemo(c, fxFresh(LES.cats[c].demo[k])); // a knob of the table had brought another sound into it
+      var pb = $('#view .fxbl [data-fx="play"]'); if (pb) { pb.setAttribute('data-k', c + ':' + k); $('#fxtn').innerHTML = fxTurn(c); }
     } else {
       FXCV.tab = Number(b.getAttribute('data-fxcv'));
       $$('#view [data-fxcv]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
@@ -2345,7 +2368,10 @@
     return a >= 1000 ? Math.round(v / 10) * 10 : Number(v.toFixed(a >= 100 || (a >= 10 && r > 20) ? 0 : g ? (a < 1 ? 2 : 1) : r > 20 ? 0 : r > 3 ? 1 : 2));
   }
   // the value a knob of the table stands at: of the starting point, else the middle of what is good for a band
-  function trAt(p, e, u) { var ok = e.ok ? [Math.max(e.ok[0], Math.min(p[2], p[3])), Math.min(e.ok[1], Math.max(p[2], p[3]))] : [p[2], p[3]], v = u && u.m === FXU.m ? (u.t && u.t.k === p[0] ? useMs(u) : u.s[p[0]]) : undefined; return typeof v === 'number' ? Number(v.toFixed(2)) : trVal(p, (trPos(p, ok[0]) + trPos(p, ok[1])) / 2); }
+  function trAt(p, e, u) { var ok = e.ok ? [Math.max(e.ok[0], Math.min(p[2], p[3])), Math.min(e.ok[1], Math.max(p[2], p[3]))] : [p[2], p[3]], v = u && u.m === FXU.m ? (u.t && u.t.k === p[0] ? useMs(u) : u.s[p[0]]) : undefined, now = FXSPEC[fxNow(FXT.cat)];
+    // no value of a starting point: what the demo on the page plays, where both have one scale
+    if (typeof v !== 'number' && e.d && e.d.length < 3 && now && typeof now.set[e.d[0]] === 'number') v = Math.max(Math.min(p[2], p[3]), Math.min(Math.max(p[2], p[3]), now.set[e.d[0]]));
+    return typeof v === 'number' ? Number(v.toFixed(2)) : trVal(p, (trPos(p, ok[0]) + trPos(p, ok[1])) / 2); }
   // the ms or Hz of a starting point that follows the tempo, at the tempo of its demo
   function useMs(u) { var b = FXPH[u.demo.src].bpm; return u.t.u === 'ms' ? Math.round(60000 * u.t.b / b) : b / 60 / u.t.b; }
   // from the unit's value to the demo's: the same number, or between two ends of its own
@@ -2379,15 +2405,18 @@
     return '<div class="fxbl"><label for="fxblk" class="vh">블록</label><select id="fxblk">' + l.map(function (n) { return '<option' + (n === FXU.m ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select><button type="button" class="btn" data-fx="play" data-k="' + fxNow(c) + '" aria-pressed="' + (FXD.key === fxNow(c)) + '">' + (FXD.key === fxNow(c) ? ICON.pause + '멈춤' : ICON.play + '듣기') + '</button></div><div id="fxtn">' + fxTurn(c) + '</div>' +
       ((L.knobs || []).length ? '<details class="fold fx-pd"><summary><span class="grow"><b>페달 그림</b><span class="small">시작값이 노브 어디에 서는지</span></span></summary>' + fxKnobs(L) + '</details>' : '');
   }
-  // the starting points over the demo, and what the chosen one sets on the unit
-  function fxUses(c) {
+  // what the chosen starting point sets on the unit, under the demo: 듣기 stays where the finger was
+  function fxVals(c) {
     var L = LES.cats[c], u = L.uses[FXU.u], h = '', ms;
     if (u) {
       ms = u.t ? useMs(u) : 0;
       h = '<div class="fxv"><div class="fxvh">' + blockTag(u.m) + '<button type="button" class="btn sm" data-fxu="-1">되돌리기</button></div><ul class="fxvs">' + Object.keys(u.s).map(function (k) { return '<li><span>' + esc(k) + '</span><b>' + esc(lesVal(u.s[k])) + '</b></li>'; }).join('') + '</ul>' +
         (u.t ? '<p class="small mut">' + (u.t.u === 'ms' ? Math.round(60000 * u.t.b) + ' ÷ BPM · 시연 ' + FXPH[u.demo.src].bpm + ' BPM이면 ' + Math.round(ms) + ' ms' : 'BPM ÷ ' + (Math.round(6000 * u.t.b) / 100) + ' · 시연 ' + FXPH[u.demo.src].bpm + ' BPM이면 ' + ms.toFixed(2) + ' Hz') + '</p>' : '') + '<p>' + lx(u.why) + '</p></div>';
     }
-    return '<div class="chips fxuc" role="group" aria-label="시작값">' + L.uses.map(function (x, i) { return '<button type="button" class="chip" data-fxu="' + i + '" aria-pressed="' + (i === FXU.u) + '">' + esc(x.n) + '</button>'; }).join('') + '</div><div role="status">' + h + '</div>';
+    return h;
+  }
+  function fxUses(c) {
+    return '<div class="chips fxuc" role="group" aria-label="시작값">' + LES.cats[c].uses.map(function (x, i) { return '<button type="button" class="chip" data-fxu="' + i + '" aria-pressed="' + (i === FXU.u) + '">' + esc(x.n) + '</button>'; }).join('') + '</div>';
   }
   function fxDeep(L) {
     return '<dl class="fxd">' + L.deep.map(function (x) { return '<dt>' + lx(x.h) + '</dt><dd>' + lx(x.p) + (x.src ? ' <span class="ks">' + lx('[' + x.src + ']') + '</span>' : '') + '</dd>'; }).join('') + '</dl><h3 class="sech">들리는 것 → 돌릴 것</h3><ul class="fxf">' +
@@ -2404,8 +2433,8 @@
   function fxUse(c, i) {
     var L = LES.cats[c], u = L.uses[i], k = Number(fxNow(c).split(':')[1]), e;
     FXU.u = u ? i : -1; if (u) FXU.m = u.m;
-    fxDemo(c, u ? { id: u.demo.id, src: u.demo.src, set: Object.assign({}, u.demo.set), label: u.n } : fxFresh(L.demo[k]));
-    $('#fxuses').innerHTML = fxUses(c);
+    fxDemo(c, u ? { id: u.demo.id, src: u.demo.src, set: Object.assign({}, u.demo.set), label: u.demo.label || u.n } : fxFresh(L.demo[k]));
+    $('#fxuses').innerHTML = fxUses(c); $('#fxuv').innerHTML = fxVals(c);
     $$('#view [data-fxd]').forEach(function (x) { x.setAttribute('aria-pressed', String(!u && Number(x.getAttribute('data-fxd')) === k)); });
     e = $('#fxblk'); if (e) { e.value = FXU.m; $('#fxtn').innerHTML = fxTurn(c); }
   }
@@ -2423,7 +2452,7 @@
       if (++n === 2) {
         // one of them could not get as loud without clipping: the other comes down to it
         if (!Q.bad) [0, 1].forEach(function (z) { var f = Q.got[1 - z][1] / Q.got[z][1], c, d, i; if (f < 0.99) for (c = 0; c < 2; c++) { d = Q.got[z][0].getChannelData(c); for (i = 0; i < d.length; i++) d[i] *= f; } });
-        Q.buf = Q.got.map(function (z) { return z[0]; }); Q.got = null; if (!Q.bad) fxEarPlay(0); fxEarDraw();
+        Q.buf = Q.got.map(function (z) { return z[0]; }); Q.got = null; if (!Q.bad) fxEarPlay(0); fxEarDraw($('#fxear') && $('#fxear').contains(document.activeElement) ? '#fxask' : undefined);
       }
     }); });
   }
@@ -2453,7 +2482,7 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-fxu],[data-fxq]'), c = FXT.cat, a, q, Q;
     if (!b || b.getAttribute('aria-disabled') === 'true') return;
-    if (b.hasAttribute('data-fxu')) { a = Number(b.getAttribute('data-fxu')); fxUse(c, a === FXU.u ? -1 : a); q = $('#fxuses [data-fxu="' + Math.max(0, a) + '"]'); if (q) q.focus({ preventScroll: true }); return; }
+    if (b.hasAttribute('data-fxu')) { a = Number(b.getAttribute('data-fxu')); Q = FXU.u; fxUse(c, a === Q ? -1 : a); q = $('#fxuses [data-fxu="' + (a < 0 ? Q : a) + '"]'); if (q) q.focus({ preventScroll: true }); return; }
     q = b.getAttribute('data-fxq'); a = Number(b.getAttribute('data-a')); Q = FXQ;
     if (q === 'lv') { FXU.lv = a; fxEarDraw('[data-fxq="lv"][data-a="' + a + '"]'); }
     else if (q === 'go') { if (FXD.key) fxStop(); FXQ = { c: c, lv: a, i: 0, res: [] }; fxEarAsk(); fxEarDraw('#fxask'); }
@@ -2474,10 +2503,15 @@
     t.setAttribute('aria-valuetext', lesVal(v)); o = t.closest('.tnr').querySelector('output'); if (o) o.textContent = lesVal(v);
     k = fxNow(c); spec = FXSPEC[k];
     if (!spec || !fxEng(spec.id)[d[0]]) {
-      // the demo on the page has no such knob: the first of the lesson that has one comes forward
+      // the demo on the page has no such knob. Of a starting point: it stays what the chip says, only the number moves. Else the first of
+      // the lesson that has one comes into the card; the table is not drawn again and the knob stays under the finger
+      if (FXU.u >= 0) return;
       for (i = 0; i < LES.cats[c].demo.length; i++) if (fxEng(LES.cats[c].demo[i].id)[d[0]]) break;
-      if (i < LES.cats[c].demo.length) { x = $('#view [data-fxd="' + i + '"]'); if (x) x.click(); k = fxNow(c); spec = FXSPEC[k]; }
-      if (!spec || !fxEng(spec.id)[d[0]]) { x = LES.cats[c].uses.filter(function (y) { return fxEng(y.demo.id)[d[0]]; })[0]; if (!x) return; fxDemo(c, { id: x.demo.id, src: x.demo.src, set: Object.assign({}, x.demo.set), label: x.n }); spec = FXSPEC[k]; }
+      x = i < LES.cats[c].demo.length ? fxFresh(LES.cats[c].demo[i]) : LES.cats[c].uses.filter(function (y) { return fxEng(y.demo.id)[d[0]]; }).map(function (y) { return { id: y.demo.id, src: y.demo.src, set: Object.assign({}, y.demo.set), label: y.demo.label || y.n }; })[0];
+      if (!x) return;
+      o = t.getBoundingClientRect().top; fxDemo(c, x); spec = FXSPEC[k];
+      $$('#view [data-fxd]').forEach(function (y) { y.setAttribute('aria-pressed', String(Number(y.getAttribute('data-fxd')) === i)); });
+      window.scrollBy(0, t.getBoundingClientRect().top - o);
     }
     E = fxEng(spec.id)[d[0]]; x = Math.max(E[0], Math.min(E[1], trDemo(d, p, v))); spec.set[d[0]] = x;
     fxKnobSet(k, d[0], x);
@@ -2505,6 +2539,7 @@
     var models = (L.models || []).map(function (n) { var m = MODEL[n]; return m ? '<a class="chip" href="' + H('learn', 'model', m.k) + '">' + esc(n) + (ORIG[n] ? '<span class="og" role="img" aria-label="원본 장비 카드 있음"></span>' : '') + '</a>' : '<span class="chip">' + esc(n) + '</span>'; }).join('');
     var recipes = (L.recipes || []).map(function (id) { var t = D.tones.tones.filter(function (x) { return x.id === id; })[0]; return t ? '<a class="chip" href="' + H('learn', 'tone', t.id) + '">' + esc(t.id + ' ' + t.name) + '</a>' : ''; }).join('');
     var wh = String(L.where || ''), wk = wh.indexOf(': ');
+    var dm = L.demo || [], dk = Math.min(FXT.dm[c] || 0, Math.max(0, dm.length - 1)), cards = dm.map(function (d, k) { return '<div class="fx-dw" data-dk="' + k + '"' + (k === dk ? '' : ' hidden') + '>' + fxReg(c + ':' + k, k === dk && L.uses && L.uses[FXU.u] ? Object.assign({}, L.uses[FXU.u].demo, { set: Object.assign({}, L.uses[FXU.u].demo.set), label: L.uses[FXU.u].demo.label || L.uses[FXU.u].n }) : fxFresh(d)) + '</div>'; }).join('');
     var panes = [
       ['knob', '노브', L.uses ? fxTurnPane(c) : (L.knobs || []).length ? fxKnobs(L) : ''],
       ['deep', '한 걸음 더', L.deep ? fxDeep(L) : ''],
@@ -2516,11 +2551,11 @@
     ].filter(function (p) { return p[2]; });
     // the first Rig with a block of this kind
     var rg = D.rigs.filter(function (x) { return (L.models || []).some(function (n) { return MODEL[n] && MODEL[n].u.indexOf(x.id) >= 0; }); })[0];
-    var cur = panes.some(function (p) { return p[0] === FXT.tab; }) ? FXT.tab : panes[0][0], dm = L.demo || [], dk = Math.min(FXT.dm[c] || 0, Math.max(0, dm.length - 1));
+    var cur = panes.some(function (p) { return p[0] === FXT.tab; }) ? FXT.tab : panes[0][0];
     return '<p><a href="#learn--fx">‹ 이펙터 학습</a></p><h2 class="wpl">' + SIGN.plate(FXK[c] || c, 'on', { size: 'big', mute: true }) + '<span>' + dot(L.t).replace(/ (\(.*\))$/, ' <span class="small mut">$1</span>') + '</span><span class="n" role="img" aria-label="' + esc(String(i + 1).padStart(2, '0') + ' / ' + LES.order.length) + '">' + (i + 1) + '/' + LES.order.length + '</span></h2>' +
       '<p class="fx-one">' + esc(L.one) + '</p>' + (L.uses ? '<h3 class="sech">시작값</h3><div id="fxuses">' + fxUses(c) + '</div>' : '') +
       (dm.length > 1 ? '<div class="seg fx-dsel" role="group" aria-label="시연">' + dm.map(function (d, k) { return '<button type="button" data-fxd="' + k + '" data-c="' + esc(c) + '" aria-pressed="' + (k === dk && FXU.u < 0) + '" aria-label="' + esc('시연 ' + (k + 1) + ' · ' + (FXSRCN[d.src || 'arp'] || '')) + '">' + (k + 1) + ' ' + esc(FXSRCN[d.src || 'arp'] || '') + '</button>'; }).join('') + '</div>' : '') +
-      dm.map(function (d, k) { return '<div class="fx-dw" data-dk="' + k + '"' + (k === dk ? '' : ' hidden') + '>' + fxReg(c + ':' + k, k === dk && L.uses && L.uses[FXU.u] ? Object.assign({}, L.uses[FXU.u].demo, { set: Object.assign({}, L.uses[FXU.u].demo.set), label: L.uses[FXU.u].n }) : fxFresh(d)) + '</div>'; }).join('') +
+      cards + (L.uses ? '<div id="fxuv" role="status">' + fxVals(c) + '</div>' : '') +
       '<div class="seg fx-tabs" role="group" aria-label="내용">' + panes.map(function (p) { return '<button type="button" data-fxtab="' + p[0] + '" aria-pressed="' + (p[0] === cur) + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>' +
       panes.map(function (p) { return '<div class="fx-pane" data-pane="' + p[0] + '"' + (p[0] === cur ? '' : ' hidden') + '>' + p[2] + '</div>'; }).join('') +
       (L.ear ? '<h3 class="sech">귀로 맞히기</h3><div id="fxear" class="th">' + fxEar(c) + '</div>' : '') +
@@ -9098,7 +9133,7 @@
     // v0.36.0: the kinds of 이펙터 학습, by what a player asks for ('슬랩백') and what he hears ('솔로가 반복에 묻힘')
     (LES.order || []).forEach(function (c) {
       var L = LES.cats[c], n = (L.uses || []).map(function (u) { return u.n; }), h = (L.fix || []).map(function (f) { return f.see; }).concat((L.deep || []).map(function (x) { return x.h; }));
-      idx.push({ t: 'fx', title: L.t.replace(/ \(.*\)$/, ''), text: '시작값 ' + n.join(' · ') + ' / ' + h.join(' · '), go: H('learn', 'fx', c), full: n.map(function (x) { return x.toLowerCase(); }) });
+      idx.push({ t: 'fx', title: L.t.replace(/ \(.*\)$/, ''), text: '시작값 ' + n.join(' · ') + ' / ' + h.join(' · '), go: H('learn', 'fx', c), more: (L.find || []).join(' · '), full: n.map(function (x) { return x.toLowerCase(); }).concat(L.find || []) });
     });
     var tmp = document.createElement('div');
     D.docs.forEach(function (d) {
@@ -10982,6 +11017,13 @@
     if (!spec) return;
     spec.set[p] = Number(t.value);
     fxKnobSet(k, p, Number(t.value));
+    // the same knob in the table under it
+    $$('#fxtn [data-fxn]').forEach(function (i) {
+      var n = i.getAttribute('data-fxn'), d = lesTurn(FXT.cat, FXU.m, n)[1].d, q, v, o;
+      if (d[0] !== p || d.length > 2 || k !== fxNow(FXT.cat)) return;
+      q = lesPar(FXU.m).filter(function (y) { return y[0] === n; })[0]; v = Math.max(Math.min(q[2], q[3]), Math.min(Math.max(q[2], q[3]), Number(t.value)));
+      i.value = Math.round(trPos(q, v) * 1000); i.setAttribute('aria-valuetext', lesVal(v)); o = i.closest('.tnr').querySelector('output'); if (o) o.textContent = lesVal(v);
+    });
   });
   document.addEventListener('change', function (e) {
     var t = e.target;

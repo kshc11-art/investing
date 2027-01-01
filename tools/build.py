@@ -734,6 +734,8 @@ def check_lessons(D, errors):
             elif isinstance(r[0], str):
                 if v not in r:
                     bad(c, "%s: %s.%s = %r is not one of %s" % (what, d["id"], k, v, r))
+            elif len(r) > 5 and v in r[5]:
+                continue
             elif isinstance(v, bool) or not isinstance(v, (int, float)) or not r[0] <= v <= r[1]:
                 bad(c, "%s: %s.%s = %r outside %s..%s" % (what, d["id"], k, v, r[0], r[1]))
 
@@ -792,8 +794,8 @@ def check_lessons(D, errors):
                 bad(c, "turn %s: no block of this kind has it" % n)
                 continue
             nums = [p for m, p in used[n] if "min" in p and not p.get("options")]
-            if "ok" in e and not (len(e["ok"]) == 2 and e["ok"][0] < e["ok"][1] and nums and all(min(max(p["min"], p["max"]), e["ok"][1]) - max(min(p["min"], p["max"]), e["ok"][0]) >= (e["ok"][1] - e["ok"][0]) / 2.0 for p in nums)):
-                bad(c, "turn %s: ok %s: half of it or more lies outside the range of one of %s" % (n, e["ok"], ", ".join(m for m, p in used[n])))
+            if "ok" in e and not (len(e["ok"]) == 2 and e["ok"][0] < e["ok"][1] and nums and all(min(max(p["min"], p["max"]), e["ok"][1]) - max(min(p["min"], p["max"]), e["ok"][0]) >= (e["ok"][1] - e["ok"][0]) * .6 and not (e["ok"][0] < 0 <= min(p["min"], p["max"])) for p in nums)):
+                bad(c, "turn %s: ok %s: too much of it lies outside the range of one of %s" % (n, e["ok"], ", ".join(m for m, p in used[n])))
             if nums and not ("ok" in e and e.get("up") and e.get("down")):
                 bad(c, "turn %s: a number needs up, down and ok" % n)
             for o in e.get("pick") or {}:
