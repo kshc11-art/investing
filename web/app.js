@@ -1271,6 +1271,8 @@
   var DOORS = [
     ['', 'TAB 연습', DOOR.tab, '#tab--tabs', 2],
     ['', '리모컨', SIGN.def.real[4], 'remote', 2],
+    // v0.35.1: 리모컨 alone opened an empty page when the unit was not there, and its 미리보기 stood in 기기 only
+    ['', '미리보기', 'M2.5 12S6 5.5 12 5.5 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', 'remote-demo.html', 2],
     ['연습', '지판', DOOR.neck, '#learn--fb', 1],
     ['연습', '키와 진행', DOOR.key, '#learn--key', 1],
     ['연습', '리듬', DOOR.beat, '#learn--rhythm', 1],
@@ -1292,7 +1294,7 @@
   // without one the list of 연주 무대, never an example
   function doorTo(k) {
     var u = songUsed(), r = u || RIG['MASTER-D'] || homeRig();
-    return k === 'remote' ? { at: remGoes(), n: '리모컨 열기' } : k === 'level' ? { at: 'href="' + H('rig', r.id, 'level') + '"', n: '음량 맞추기 · ' + homeName(r) } :
+    return k === 'remote' ? { at: remGoes(), n: '리모컨 열기' } : k === 'remote-demo.html' ? { at: 'href="' + k + '"', n: '리모컨 미리보기 · 기기 없이' } : k === 'level' ? { at: 'href="' + H('rig', r.id, 'level') + '"', n: '음량 맞추기 · ' + homeName(r) } :
       k === 'play' ? (u ? { at: 'href="' + H('play', u.id) + '"', n: '연주 무대 · ' + homeName(u) } : { at: 'href="#tab--stage"' }) : { at: 'href="' + k + '"' };
   }
   function doors() {
@@ -1866,7 +1868,7 @@
   // play demo `key` (lesson id + index) in a loop; the A/B switch crossfades dry and effect
   function fxPlay(key, spec) {
     fxStop(); // first: it pauses the media keeper that audioUnlock starts
-    var ac = audioUnlock(true);
+    var ac = audioUnlock();
     if (!ac) { $$('.fx-demo[data-k="' + key + '"] .small').forEach(function (p) { p.textContent = '이 브라우저는 소리를 만들 수 없음 (Web Audio 없음)'; }); return; }
     var ph = spec.src || 'arp', buf = fxBuf(ac, ph, 0);
     FXD.key = key; FXD.set = Object.assign({}, spec.set || {}); tpWake(true);
@@ -2430,7 +2432,7 @@
   function tlSay(m) { TL.msg = m; var e = document.getElementById('tlmsg'); if (e) e.textContent = m; }
   function tlPlay() {
     fxStop();
-    var ac = audioUnlock(true);
+    var ac = audioUnlock();
     if (!ac) { tlSay('이 브라우저는 소리를 만들 수 없음 (Web Audio 없음)'); return; }
     var di = TL.src === 'di';
     if (di && !TL.di) { tlSay('파일을 아직 읽지 못함: 내 기타 파일 고르기'); return; }
@@ -2884,7 +2886,7 @@
     return buf;
   }
   function fbPlay(notes, gap) {
-    var ac = audioUnlock(false);
+    var ac = audioUnlock();
     if (!ac || !notes.length) return;
     FBA.srcs.forEach(function (s) { try { s.stop(); } catch (e) { /* gone */ } });
     FBA.srcs = [];
@@ -2894,6 +2896,7 @@
     }
     var t = ac.currentTime + 0.05, g = FBA.out;
     notes.forEach(function (m, i) { var s = ac.createBufferSource(); s.buffer = fbBuf(ac, m); s.connect(g); s.start(t + i * gap); FBA.srcs.push(s); });
+    audioOff(notes.length * gap + 2);
   }
   // ---- the neck: drawn upright like a chord chart (nut on top, low string left), frets 0..15
   var FBH = 40, FBX = function (i) { return 40 + i * 48; }, FBY = function (f) { return f === 0 ? 34 : 52 + (f - 0.5) * FBH; };
@@ -3345,7 +3348,7 @@
   }
   function rhPlay() {
     fxStop();
-    var ac = audioUnlock(true);
+    var ac = audioUnlock();
     if (!ac) { var m = document.getElementById('rhmsg'); if (m) m.textContent = '이 브라우저는 소리를 만들 수 없음 (Web Audio 없음)'; return; }
     var P = rhPat(), notes = (RHCH.filter(function (c) { return c[0] === RH.ch; })[0] || RHCH[0])[1].split(' ').map(Number);
     var master = ac.createGain(), lim = ac.createDynamicsCompressor();
@@ -3619,7 +3622,7 @@
   // as it runs. It stops by itself, on leaving and when the phone is put away (fxStop), and keeps the screen on meanwhile (tpWake)
   function thPlay(key, ev, o) {
     fxStop();
-    var ac = audioUnlock(true), msg = $('#thmsg'); if (msg) msg.textContent = ac ? '' : '이 브라우저는 소리를 만들 수 없음 (Web Audio 없음)';
+    var ac = audioUnlock(), msg = $('#thmsg'); if (msg) msg.textContent = ac ? '' : '이 브라우저는 소리를 만들 수 없음 (Web Audio 없음)';
     if (!ac || !ev.length) return;
     var master = ac.createGain(), lim = ac.createDynamicsCompressor(); lim.threshold.value = -6; lim.ratio.value = 12; master.gain.value = 0.8; master.connect(lim); lim.connect(ac.destination);
     FXD.master = lim; FXD.mgain = master; FXD.src = []; FXD.key = 'th:' + key; FXD.hash = location.hash; tpWake(true);
@@ -3995,11 +3998,19 @@
     N.forEach(function (d) { h += '<circle class="thd-' + (d.c || 't') + '" cx="' + (d.f ? 6 + (d.f - Math.max(1, w.lo) + 0.5) * 60 / n : 6).toFixed(1) + '" cy="' + (6 + (d.st - 1) * 7) + '" r="3.4"/>'; });
     return '<span class="thp"><svg viewBox="0 0 72 47" aria-hidden="true">' + h + '</svg></span>';
   }
+  // v0.35.1: these twelve are the ground. What goes further is well told elsewhere, each row opens the page on its subject
+  var THMORE = [['모드 일곱 가지', 'knowledge/modes'], ['CAGED 다섯 모양', 'knowledge/caged-system'], ['코드 운지 모음', 'chords'], ['아르페지오', 'knowledge/arpeggios'], ['9 · 11 · 13과 변화 코드', 'knowledge/extended-altered-chords'],
+    ['재즈 ii–V–I', 'knowledge/jazz-ii-v-i'], ['빌려 온 코드 (모달 인터체인지)', 'knowledge/modal-interchange'], ['대리 코드', 'knowledge/chord-substitutions'], ['보이스 리딩', 'knowledge/voice-leading'], ['즉흥 연주', 'knowledge/improvisation'], ['해머링 · 벤딩 · 비브라토', 'knowledge/guitar-technique']];
+  function thMore() {
+    return '<h3 class="sech">더 깊이</h3><p class="small mut">GuitarTheory (guitartheory.com) · 영어 · 인터넷 필요</p><ul class="list thx">' + THMORE.map(function (x) {
+      return '<li><a href="https://www.guitartheory.com/' + x[1] + '" target="_blank" rel="noopener noreferrer"><span class="grow"><b>' + esc(x[0]) + '</b></span>' + SIGN.svg('M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9') + '</a></li>';
+    }).join('') + '</ul>';
+  }
   function thList() {
     var n = THL.filter(thDone).length;
     return '<p><a href="#learn">‹ 배우기</a></p><h2 class="th-h">기타 이론<span class="n" role="img" aria-label="' + n + '개 끝, 모두 ' + THL.length + '개">' + n + '/' + THL.length + '</span></h2><ul class="list thl">' + THL.map(function (l, i) {
       var d = thDone(l); return '<li><a href="' + H('learn', 'theory', l.id) + '" aria-label="' + esc((i + 1) + '. ' + l.t + ' · ' + l.s + (d ? ' · 끝' : '')) + '">' + thPic(l) + '<span class="grow"><b>' + (i + 1) + '. ' + esc(l.t) + '</b><span class="small mut">' + esc(l.s) + '</span></span><span class="thk' + (d ? ' y' : '') + '" aria-hidden="true">' + (d ? SIGN.svg('M6 12.5l4 4L18 8') : '') + '</span></a></li>';
-    }).join('') + '</ul>';
+    }).join('') + '</ul>' + thMore();
   }
   // over: what a sound of 듣기 puts in place of the picture as long as it sounds: {root}, {alt}, {aim}, {deg, on}: another scale in the parts
   // of that key, the tones that differ in colour. What was picked stays as it is
@@ -9616,22 +9627,49 @@
   // iPhone audio rules (v0.10.1): a context may only start inside a tap; Web Audio follows the ringer switch unless
   // the audio session is "playback" (iOS 17+) or a media element is playing; WebKit parks contexts in a non-standard
   // "interrupted" state after app switches or the lock screen, and sometimes never leaves it.
-  var AU = { el: null };
-  function audioUnlock(keeper) {
+  // v0.35.1: iOS 26 may refuse to start the sound of an app on the home screen ("Failed to start the audio device"), and the session type
+  // alone did not always get past the ringer switch. So the silent keeper runs with every sound, and a clock that does not move
+  // is said (audioWatch) and replaced at the next tap
+  var AU = { el: null, t: 0, off: 0, n: 0, bad: null, no: null };
+  function audioSay(h) {
+    var e = document.getElementById('ausay');
+    if (!e) { if (!h) return; e = document.createElement('p'); e.id = 'ausay'; e.setAttribute('role', 'status'); document.body.appendChild(e); }
+    e.innerHTML = h; e.hidden = !h;
+  }
+  window.addEventListener('hashchange', function () { audioSay(''); });
+  function audioWatch(ac) {
+    var t0 = ac.currentTime, n = 0;
+    clearInterval(AU.t);
+    // a device may come late (headphones on Bluetooth, a busy phone): it has three seconds. One that refuses (AU.no) is said after one
+    AU.t = setInterval(function () {
+      n++;
+      if (ac !== TP.ac || document.visibilityState === 'hidden') { clearInterval(AU.t); return; }
+      if (ac.state === 'running' && ac.currentTime > t0) { clearInterval(AU.t); AU.n = 0; AU.bad = AU.no = null; audioSay(''); return; }
+      if (n < (AU.no === ac ? 3 : 10)) return;
+      clearInterval(AU.t);
+      AU.bad = ac; AU.n++;
+      if (FXD.key) fxStop(); // the button is ▶ again: one more press is a start, not a stop
+      audioSay(AU.n < 2 ? '소리가 안 켜짐 · 한 번 더 누르기' : isIOS() && navigator.standalone === true ? '홈 화면 아이콘에서 소리가 막힘 · <a href="x-safari-' + MANUALURL + esc(location.hash) + '">Safari로 열기</a>' : '소리가 안 켜짐 · 다른 앱의 소리를 끄고 Safari를 닫았다 다시 열기');
+    }, 300);
+  }
+  // the sounds that end by themselves (fbPlay) let the keeper go when the last of them is out
+  function audioOff(s) { clearTimeout(AU.off); AU.off = setTimeout(function () { if (!FXD.key && !TP.on && !TP.pre) audioIdle(); }, s * 1000); }
+  function audioUnlock(keeper) { // keeper false: a song file sounds, the phone counts as playing media already
     try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* not there */ }
     var C = window.AudioContext || window.webkitAudioContext, now = performance.now();
     // a context that is still not running on a later tap, 1.5 s after we asked it to resume, is replaced
-    if (TP.ac && (TP.ac.state === 'closed' || (TP.ac.state !== 'running' && TP.acTry && now - TP.acTry > 1500))) { try { TP.ac.close(); } catch (e) { /* gone */ } TP.ac = null; TP.acTry = 0; }
+    if (TP.ac && (TP.ac.state === 'closed' || TP.ac === AU.bad || (TP.ac.state !== 'running' && TP.acTry && now - TP.acTry > 1500))) { try { TP.ac.close(); } catch (e) { /* gone */ } TP.ac = null; TP.acTry = 0; }
     if (!TP.ac && C) { try { TP.ac = new C(); TP.ac.onstatechange = function () { if (this.state === 'running') TP.acTry = 0; }; } catch (e) { TP.ac = null; } }
     var ac = TP.ac;
     if (ac) {
       if (ac.state !== 'running') {
         if (!TP.acTry) TP.acTry = now;
-        try { var pr = ac.resume(); if (pr && pr.then) pr.then(null, function () { /* retried on the next tap */ }); } catch (e) { /* retried */ }
+        try { var pr = ac.resume(); if (pr && pr.then) pr.then(null, function () { AU.no = ac; /* retried on the next tap */ }); } catch (e) { /* retried */ }
       }
       try { var sb = ac.createBufferSource(); sb.buffer = ac.createBuffer(1, 1, ac.sampleRate); sb.connect(ac.destination); sb.start(0); } catch (e) { /* unlock only */ }
+      audioWatch(ac);
     }
-    if (keeper === false || navigator.audioSession) return ac; // iOS 17+: the session type is enough
+    if (keeper === false) return ac;
     if (!AU.el) {
       // half a second of silence (16-bit PCM WAV) looping while Web Audio plays: keeps iOS in its media category
       var n = 11025, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = function (o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };

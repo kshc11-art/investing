@@ -1640,6 +1640,117 @@ AC_SPY = """
 """
 
 
+AC_DEAD = """
+(() => {
+  // a phone that does not start its sound (iOS 26, an app on the home screen): the context stays suspended, its clock at 0, for
+  // the first window.__dead of them; the session type exists as in Safari
+  const Base = window.AudioContext; window.__acMade = 0; window.__acOf = []; if (window.__dead === undefined) window.__dead = 1;
+  class Dead extends Base {
+    constructor(o) { super(o); this.__t = performance.now(); this.__d = window.__acMade < window.__dead; window.__acMade++; window.__acOf.push(this); }
+    get late() { return window.__late > performance.now() - this.__t; }
+    get state() { return this.__d || this.late ? 'suspended' : super.state; }
+    get currentTime() { if (this.__d || this.late) return 0; const c = super.currentTime; if (this.__c === undefined) this.__c = c; return c - this.__c; }
+    resume() { return this.__d ? Promise.reject(new DOMException('Failed to start the audio device', 'InvalidStateError')) : super.resume(); }
+  }
+  window.AudioContext = Dead; window.webkitAudioContext = Dead;
+  Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' }, configurable: true });
+})();
+"""
+
+
+def w58_sound(browser, kw):
+    """v0.35.1 (the owner on an iPhone: no sound in the lessons): a phone that does not start its sound says so within a second and the next
+    tap tries a new one; the silent keeper runs with every sound, also where the session type exists, and ends with it; from the
+    home-screen icon the second failure leads to Safari at the same page. The remote's 미리보기 stands on 홈. 더 깊이 under the lessons."""
+    IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1"
+    APP = "Object.defineProperty(navigator, 'standalone', { value: true, configurable: true })"
+    KEEP = "() => Array.from(document.querySelectorAll('audio')).filter(a => a.loop && a.id !== 'tpaudio').map(a => a.paused)"
+    SAY = "() => { const e = document.getElementById('ausay'); return e && !e.hidden ? e.textContent : ''; }"
+    errs = []
+
+    def phone(dead, app=False, h="#learn--theory--TH03"):
+        c = browser.new_context(**dict(kw, viewport={"width": 390, "height": 844}, user_agent=IOS))
+        c.add_init_script("window.__dead = %d;" % dead + AC_DEAD + (APP if app else ""))
+        p = c.new_page()
+        p.on("pageerror", lambda e: errs.append(str(e)))
+        p.goto(URL + h)
+        p.wait_for_selector("#view [data-th=play]", timeout=8000)
+        return c, p
+
+    B = "#view .th-ab [data-th=play] >> nth=0"
+    # ---- one failure: said, and the next tap has a sound
+    c, p = phone(1)
+    ok(p.evaluate(SAY) == "" and p.evaluate("window.__acMade") == 0, "W58 sound: nothing said and no device before a tap")
+    p.click(B)
+    p.wait_for_function("() => { const e = document.getElementById('ausay'); return e && !e.hidden; }", timeout=4000)
+    r = p.evaluate("() => { const e = document.getElementById('ausay').getBoundingClientRect(), t = document.querySelector('nav.tabs').getBoundingClientRect(); return [e.left >= 0 && e.right <= innerWidth, e.bottom <= t.top, e.height < 100]; }")
+    ok("한 번 더 누르기" in p.evaluate(SAY) and r == [True, True, True], "W58 sound: a device that does not start is said above the tabs (%r, %r)" % (p.evaluate(SAY), r))
+    ok(p.get_attribute(B, "aria-pressed") == "false", "W58 sound: the button is a start again, one more press is enough")
+    p.click(B)
+    p.wait_for_function("() => document.getElementById('ausay').hidden", timeout=5000)
+    ok(p.evaluate("window.__acMade") == 2 and p.evaluate("() => window.__acOf[1].currentTime > 0"), "W58 sound: the next tap has a new device that runs, the words are gone (%d)" % p.evaluate("window.__acMade"))
+    c.close()
+    # ---- a device that comes late (Bluetooth, a busy phone) is waited for: the sound goes on, nothing is said. One that never comes and
+    # does not refuse either is said after three seconds
+    c, p = phone(0)
+    p.evaluate("() => { window.__late = 1700; }")
+    p.click(B)
+    p.wait_for_function("() => window.__acOf.length === 1 && window.__acOf[0].currentTime > 0.5", timeout=9000)
+    ok(p.evaluate(SAY) == "" and p.get_attribute(B, "aria-pressed") == "true" and p.locator("#thsee .on").count() >= 1, "W58 sound: a device 1.7 s late is waited for, the lesson sounds (%r)" % p.evaluate(SAY))
+    c.close()
+    c, p = phone(0)
+    p.evaluate("() => { window.__late = 1e9; window.__p0 = performance.now(); }")
+    p.click(B)
+    p.wait_for_function("() => { const e = document.getElementById('ausay'); return e && !e.hidden; }", timeout=12000)
+    ok(p.evaluate("() => performance.now() - window.__p0") > 2400, "W58 sound: one that says nothing has three seconds")
+    c.close()
+    # ---- it fails again: from the icon the way to Safari, at this page; in Safari what to do
+    for app in (True, False):
+        c, p = phone(9, app)
+        for k in (1, 2):
+            p.click(B)
+            p.wait_for_function("(k) => { const e = document.getElementById('ausay'); return e && !e.hidden && (k < 2) === /한 번 더/.test(e.textContent); }", arg=k, timeout=4000)
+        t, a = p.evaluate(SAY), p.evaluate("() => { const a = document.querySelector('#ausay a'); return a && [a.getAttribute('href'), Math.round(a.getBoundingClientRect().height)]; }")
+        ok(("홈 화면 아이콘" in t and a and a[0] == "x-safari-https://kshc11-art.github.io/investing/web/index.html#learn--theory--TH03" and a[1] >= 36) if app else ("Safari" in t and a is None), "W58 sound: failed twice, %s (%r, %r)" % ("from the icon" if app else "in Safari", t, a))
+        go(p, "#learn--theory")
+        ok(p.evaluate(SAY) == "", "W58 sound: the words go with the page")
+        c.close()
+    # ---- a phone whose sound works: nothing is said; the keeper runs with a lesson, an effect, one chord of 지판 and ends with them
+    c, p = phone(0)
+    p.click(B)
+    p.wait_for_timeout(200)
+    ok(p.evaluate(KEEP) == [False], "W58 sound: the keeper runs with a lesson where the session type exists too (%r)" % p.evaluate(KEEP))
+    p.wait_for_timeout(1000)
+    ok(p.evaluate(SAY) == "", "W58 sound: nothing is said when it sounds (%r)" % p.evaluate(SAY))
+    p.click(B)
+    p.wait_for_timeout(100)
+    ok(p.evaluate(KEEP) == [True], "W58 sound: the keeper ends with the lesson (%r)" % p.evaluate(KEEP))
+    go(p, "#learn--fb")
+    p.locator("#view [data-fb=hear]").first.click()
+    p.wait_for_timeout(150)
+    on = p.evaluate(KEEP)
+    p.wait_for_function("() => Array.from(document.querySelectorAll('audio')).filter(a => a.loop && a.id !== 'tpaudio').every(a => a.paused)", timeout=12000)
+    ok(on == [False], "W58 sound: the keeper runs with a sound of 지판 and ends after it (%r)" % on)
+    # ---- 홈: 미리보기 beside 리모컨; the lessons: 더 깊이
+    go(p, "#home")
+    d = p.evaluate("() => Array.from(document.querySelectorAll('#view .d2 a')).map(a => [a.textContent.trim(), a.getAttribute('href'), a.getBoundingClientRect().width >= a.querySelector('b').getBoundingClientRect().width + 8])")
+    ok([x[0] for x in d] == ["TAB 연습", "리모컨", "미리보기"] and d[2][1] == "remote-demo.html" and all(x[2] for x in d), "W58 홈: 미리보기 of the remote beside it (%r)" % d)
+    for w, z in ((320, None), (375, None), (390, "1.4")):
+        p.set_viewport_size({"width": w, "height": 667})
+        p.evaluate("z => { z ? localStorage.setItem('flexrig.uiz', z) : localStorage.removeItem('flexrig.uiz'); }", z)
+        p.reload()
+        p.wait_for_selector("#view .d2 a")
+        f = p.evaluate("() => Array.from(document.querySelectorAll('#view .d2 a')).map(a => { const r = a.getBoundingClientRect(), b = a.querySelector('b').getBoundingClientRect(); return b.left >= r.left + 2 && b.right <= r.right - 2; })")
+        ok(f == [True, True, True] and p.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), "W58 홈: the three words stand whole in their buttons (%d, %s: %r)" % (w, z, f))
+    p.evaluate("() => localStorage.removeItem('flexrig.uiz')")
+    p.reload()
+    go(p, "#learn--theory")
+    m = p.evaluate("() => Array.from(document.querySelectorAll('#view .thx a')).map(a => [a.getAttribute('href'), a.target, a.rel, a.getBoundingClientRect().height >= 44])")
+    ok(len(m) >= 8 and len(set(x[0] for x in m)) == len(m) and all(x[0].startswith("https://www.guitartheory.com/") and x[1:] == ["_blank", "noopener noreferrer", True] for x in m), "W58 더 깊이: each row opens its page outside (%r)" % m[:2])
+    c.close()
+    ok(not errs, "W58 sound: no page error (%r)" % errs[:2])
+
+
 def silent_wav(seconds, rate=8000):
     import struct
     n = int(seconds * rate)
@@ -29232,7 +29343,7 @@ def w50_first(browser, kw):
     c.close()
 
     def doors(song, name=""):  # v0.35.0 홈: the same doors on every phone, where 연주 무대 and 음량 맞추기 lead is what differs (no song opened: the list, 범용 합주)
-        says = {"연주 무대": "연주 무대 · " + name if song else "연주 무대", "음량 맞추기": "음량 맞추기 · " + (name or "범용 합주"), "리모컨": "리모컨 열기"}
+        says = {"연주 무대": "연주 무대 · " + name if song else "연주 무대", "음량 맞추기": "음량 맞추기 · " + (name or "범용 합주"), "리모컨": "리모컨 열기", "미리보기": "리모컨 미리보기 · 기기 없이"}
         o, g = ["h Flex Prime 운용 매뉴얼 공식 매뉴얼 v5.2.0 기준"], ""
         for x in TABLE[song]:
             if x[0] != g:
@@ -37966,6 +38077,8 @@ def th_lessons(browser, kw, part):
         for i, x in enumerate(l["hear"]):
             e, _, a = x["ev"].partition(":")
             want = None if e in ("ch", "prog") else [m0, m0 + 12, m0 + 24] if e == "oct" else [m0, m0 + 1, m0, m0 + 1] if e == "half" else [m0, m0 + TH_DEG[a][0], m0, m0 + TH_DEG[a][0]] if e == "iv" else [m0 + TH_DEG[k][0] for k in TH_SCALE[a] + ["8"]]
+            # what is lit counts from the press on: the root picked before may light its note late on a busy machine
+            p.evaluate("() => document.addEventListener('click', () => { window.__on = []; window.__lit = []; window.__cells = []; }, { once: true, capture: true })")
             p.evaluate("() => { window.__snd = []; window.__lit = []; const o = new MutationObserver(() => document.querySelectorAll('#thsee .thd.on').forEach(g => window.__lit.push(Number(g.dataset.thm)))); window.__cells = []; const z = new MutationObserver(() => { const a = [...document.querySelectorAll('#thsee .thr .thc.on')].map(e => e.dataset.n + ' ' + e.dataset.u).join('+'); if (a && window.__cells[window.__cells.length - 1] !== a) window.__cells.push(a); }); z.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); window.__on = []; const q = new MutationObserver(() => { const e = document.querySelector('#thsee .on'), a = e && e.dataset.at.split(' ')[0].replace(/^[a-z]-/, ''); if (a && window.__on[window.__on.length - 1] !== a) window.__on.push(a); }); q.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); o.observe(document.getElementById('thsee'), { subtree: true, attributes: true, attributeFilter: ['class'] }); }")
             b = p.locator("#view .th-hear [data-th=play]").nth(i)
             ROW = "() => [...document.querySelectorAll('#thsee .thr .thc')].map(x => x.dataset.u)"
@@ -38346,7 +38459,7 @@ def w57_home(browser, kw):
     ok([x["t"] for x in o if x["bg"] == "rgb(243, 243, 245)"] == [x[1] for x in T if x[4] == 2][:1] == ["TAB 연습"], "W57 doors: one white door, the first of the row on top: TAB 연습")
     # the owner: the two on top were too large; buttons of one line now, the picture beside the word
     b = p.evaluate("() => Array.from(document.querySelectorAll('#view .d2 a')).map(a => { const s = a.querySelector('svg').getBoundingClientRect(), b = a.querySelector('b').getBoundingClientRect(); return [Math.round(a.getBoundingClientRect().height), s.right <= b.left && Math.abs(s.top + s.bottom - b.top - b.bottom) < 4]; })")
-    ok(len(b) == 2 and all(44 <= x[0] <= 50 and x[1] for x in b), "W57 doors: the two on top are buttons of one line (%r)" % b)
+    ok(len(b) == 3 and all(44 <= x[0] <= 50 and x[1] for x in b), "W57 doors: the three on top are buttons of one line (%r)" % b)
     # by keyboard: after the three of the header the doors in their order, each with a ring
     go(p, "#home")
     p.focus(".hdr .srch")
@@ -38356,7 +38469,7 @@ def w57_home(browser, kw):
         k.append(p.evaluate("() => { const a = document.activeElement, s = getComputedStyle(a); return [Array.from(document.querySelectorAll('#view .doors a')).indexOf(a), s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2]; }"))
     ok(k == [[i, True] for i in range(len(o))], "W57 doors: by keyboard in their order, with a ring (%r)" % k)
     for i, x in enumerate(o):
-        if x["t"] == "리모컨":
+        if x["t"] in ("리모컨", "미리보기"):  # pages of their own: the unit's, and the preview (below and W54)
             continue
         go(p, "#home")
         p.locator("#view .doors a").nth(i).click()
@@ -38378,6 +38491,12 @@ def w57_home(browser, kw):
             p.reload()
             p.wait_for_selector("#view .doors a", timeout=8000)
             p.locator("#view .doors a").nth(i).click()
+            if name == "미리보기":
+                p.wait_for_url("**/" + to, timeout=8000)
+                ok(p.title() == "리모컨 미리보기" and p.locator("#frr").is_visible(), "W57 names, %s: 미리보기 opens the remote against its pretend unit (%r)" % (what, p.title()))
+                p.goto(URL)
+                p.wait_for_function("() => !!window.FLEXAPP", timeout=8000)
+                continue
             p.wait_for_timeout(250)
             t = p.evaluate(TITLE)
             if name == "음량 맞추기":  # a part of the Rig's page, which comes up at it
@@ -39874,6 +39993,7 @@ def main():
             w57_theory(browser, kw)
             w57_solo(browser, kw)
             w58_key(browser, kw)
+            w58_sound(browser, kw)
             w58_neck(browser, kw)
             w57_theory2(browser, kw)
             w57_thlook(browser, kw)
