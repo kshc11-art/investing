@@ -15,8 +15,8 @@
    POST /api/v1/object-method<path>/<method> (S166 docs/api.md, Flex Prime 5.2). Values travel as 0~1; the screen
    shows device units through the key's curve (x-options.normalizeAlgo 0/5/6/10), or the position only when the
    curve is unknown. One global name: window.__flexrigRemote. No requests leave the device address. One storage key on
-   that address (v0.25.2, flexrig.remote.hold.v1; the switches of Rig and 기기 beside it): what was unresolved when the page closed, compared with the device
-   on the next open and never sent by itself (holdBack). */
+   that address (v0.25.2, flexrig.remote.hold.v1): what was unresolved when the page closed, compared with the device
+   on the next open and never sent by itself (holdBack); beside it the two switches kept on the phone (LD_KEY, WT_KEY). */
 (function () {
   'use strict';
   var RV = '0.34.1';

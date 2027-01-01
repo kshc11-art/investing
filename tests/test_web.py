@@ -36791,6 +36791,29 @@ def w56_state(browser, kw):
     l = read(page, st, lambda: wake(page))
     ok(was and not here(page, "#frr-gpl") and "칸이 기기에서 바뀜" in l, "W56 state a) 사이에 넣기 open and the order changed on the unit: it closes and the line says so (%r, %r)" % (was, l[:100]))
     ctx.close()
+    # what waits without a sheet: 고르기 with a block picked, 되돌리기 after a move. Another Rig: both go, nothing can go into it
+    for what in ("고르기", "되돌리기"):
+        st = two()
+        ctx, page, errs = rem_page(browser, kw, st)
+        if what == "고르기":
+            tap(page, "[data-a='sel']")
+            tap(page, "[data-a='selrow'][data-v='4'], [data-slot='4']")
+            there = "[data-a='selset']"
+        else:
+            rslot(page, 8)
+            page.wait_for_selector("#frr-pn [data-a='mv']", timeout=5000)
+            rem_quiet(page, st)
+            read(page, st, lambda: tap(page, "#frr-pn [data-a='mv'][data-v='-1']"))
+            rem_until(page, lambda: page.evaluate("() => !!%s.querySelector('#frr-dk [data-a=ordundo]')" % R), 100)
+            rclose(page)
+            there = "#frr-dk [data-a='ordundo']"
+        rem_quiet(page, st)
+        was = page.evaluate("(s) => !!%s.querySelector(s)" % R, there)
+        dev_load(st, "TST-SOLO")
+        k = len(st["log"])
+        l = read(page, st, lambda: wake(page))
+        ok(was and not page.evaluate("(s) => !!%s.querySelector(s)" % R, there) and "Rig가 바뀜" in l and not puts(st, k), "W56 state a) %s standing, another Rig: it goes, and the line says so (%r, %r)" % (what, was, l[:120]))
+        ctx.close()
     # a copy made with a block open: the sheet goes on with the copy
     st = dev_you(rig="YOU", names=["YOU"])
     ctx, page, errs = rem_page(browser, kw, st)
