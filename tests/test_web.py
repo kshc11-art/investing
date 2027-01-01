@@ -22395,13 +22395,17 @@ def w39_num(browser, kw):
 def w39_labels(browser, kw):
     """v0.23.1 (GPT review P1-07): buttons that open the virtual Flex Prime say so, so they are not read as the real
     device (the phone remote is the real one)."""
-    # v0.31.0: the song card stands on 홈 of a phone with records; without any it is inside the fold 내 장비 · 예시
+    # v0.35.0: 홈 is the doors, the same with and without records: the one to the virtual device is 가상 기기, no door says 기기 alone. The
+    # picture of the unit in 점검 of a Rig is named so too
     for rec in ({"v": 3, "ui": {"song": "LEMON"}}, None):
         ctx, page = w50_phone(browser, kw, rec=rec)
-        if rec is None:
-            page.evaluate("() => document.querySelectorAll('#view details').forEach(d => { d.open = true; })")
-        b = page.locator("#view a.btn[href^='#dev'][aria-label$='기기 열기']")  # v0.34.1 its words are 가상 기기, 열기 is in its name
-        ok(b.count() >= 1 and all(t.strip() == "가상 기기" for t in b.all_inner_texts()) and all(x.get_attribute("aria-label") == "가상 기기 열기" for x in b.all()), "W39 home (%s): the virtual device button says 가상 기기 (%r)" % ("records" if rec else "no records", b.all_inner_texts()))
+        b = page.locator("#view a[href='#dev']")
+        got = [t.strip() for t in b.all_inner_texts()]
+        ok(got == ["가상 기기"] and not page.locator("#view a").filter(has_text=re.compile(r"^\s*기기\s*$")).count(), "W39 home (%s): the door to the virtual device says 가상 기기 (%r)" % ("records" if rec else "no records", got))
+        page.evaluate("() => { location.hash = '#rig--LEMON--check'; }")
+        page.wait_for_selector("#view a.devdoor", timeout=5000)
+        b = page.locator("#view a.devdoor")
+        ok(b.count() == 1 and b.get_attribute("href") == "#dev--LEMON" and (b.get_attribute("aria-label") or b.inner_text() or b.inner_html()).count("가상 기기") == 1, "W39 Rig (%s): its picture of the unit is named 가상 기기 (%r)" % ("records" if rec else "no records", b.evaluate("e => [e.getAttribute('href'), e.getAttribute('aria-label'), e.textContent.trim().slice(0, 60)]")))
         if rec is not None:
             ctx.close()
     src = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
@@ -28290,10 +28294,11 @@ def w40_fix(browser, kw):
             pass
         page.wait_for_timeout(300)
 
-    def wait_score(page):
-        # the score drawn by alphaTab, or the simple tab with the reason
+    def wait_score(page, want=False):
+        # the score drawn by alphaTab, or the simple tab with the reason. The simple tab stands first until alphaTab has come: a score that
+        # is wanted is waited for (a busy machine needed more than the 0.3 s below)
         try:
-            page.wait_for_function("() => document.querySelectorAll('#tpat .at-surface > *').length > 0 || document.querySelectorAll('.tp-m').length > 0", timeout=15000)
+            page.wait_for_function("(want) => document.querySelectorAll('#tpat .at-surface > *').length > 0 || (!want && document.querySelectorAll('.tp-m').length > 0)", arg=want, timeout=15000)
         except Exception:
             pass
         page.wait_for_timeout(300)
@@ -28375,7 +28380,7 @@ def w40_fix(browser, kw):
     for label, data, xml in (("the JSON's Rhythm a bar shorter than Lead, the score's parts 8 bars each", short, full),
                              ("a third declared part (P3) without a body, two tracks", tab_sample(), third)):
         pick(page, zbuf("x.zip", [("s/sample_v0.2.0.json", data), ("s/sample_v0.2.0.musicxml", xml)]))
-        drawn = wait_score(page)
+        drawn = wait_score(page, True)
         ok(drawn and "맞지 않아" not in msg_now(page), "W40F tpXmlFits %s: the score is drawn (%r)" % (label, msg_now(page)[:200]))
     for label, xml, want in (("the Rhythm part a bar short of its track (T12)", full[:p2] + full[p2:].split('<measure number="8">')[0] + "</part></score-partwise>",
                               "마디 수가 다름 (Rhythm: JSON 8, 악보 7)"),
@@ -28395,7 +28400,7 @@ def w40_fix(browser, kw):
         put = page.evaluate(PUT, [data, xml])
         page.reload()
         go(page, "#tab--YOU")
-        drawn = wait_score(page)
+        drawn = wait_score(page, True)
         ok(put and drawn and "맞지 않아" not in msg_now(page), "W40F tpXmlFits stored v0.24.1 transcription, %s: still drawn (%r)" % (label, msg_now(page)[:200]))
     ok(not errs, "W40F tpXmlFits page errors: %s" % errs[:3])
     ctx.close()
@@ -37178,7 +37183,7 @@ W56_WALK = """async ([starts, ids, see]) => {
   const $ = s => Array.from(document.querySelectorAll(s)).filter(e => e.getClientRects().length), wait = ms => new Promise(r => setTimeout(r, ms));
   const now = () => { const c = document.querySelector('#dvcoach .coach'); if (!c) return { st: 'none' }; if (c.classList.contains('done')) return { st: 'done' }; const k = c.querySelector('.k').textContent.match(/(P\\d\\d) .* · (\\d+)\\/(\\d+)$/); return { st: 'on', id: k[1], i: Number(k[2]) - 1, n: Number(k[3]), t: c.querySelector('.now').textContent }; };
   const pe = (n, t, id) => document.querySelector('[data-dfs="' + n + '"]').dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: id, isPrimary: id === 11 }));
-  const fs = async n => { pe(n, 'pointerdown', 11); await wait(2); pe(n, 'pointerup', 11); await wait(2); };
+  const fs = async n => { pe(n, 'pointerdown', 11); pe(n, 'pointerup', 11); await wait(2); }; // in one go: a hold passes eight times as fast here, a stall between the two would be one
   const hold = async n => { pe(n, 'pointerdown', 11); await wait(170); pe(n, 'pointerup', 11); await wait(2); };
   const two = async c => { pe(c[0], 'pointerdown', 11); pe(c[1], 'pointerdown', 12); pe(c[0], 'pointerup', 11); pe(c[1], 'pointerup', 12); await wait(2); };
   const ped = async v => { const e = document.getElementById('dvexp'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); await wait(2); };
