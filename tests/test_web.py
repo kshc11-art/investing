@@ -29172,7 +29172,7 @@ def w49_first(browser, kw):
         ok(tops(q) and tops(q)[0][:2] == ["작업", want], "W49 3c) '%s' opens the screen %s first (%r)" % (q, want, tops(q, 3)))
     t = tops("백업", 2)
     ok([x[2] for x in t[:1]] == ["#diag--trouble--P-35"] and [x[1] for x in t[1:]] == ["기록 내보내기"], "W49 3c) '백업': the 문제 named by it, then 기록 내보내기 (%r)" % t)
-    for q, w in (("리버브", "reverb"), ("EQ", "eq"), ("딜레이", "딜레이"), ("복사", "복사"), ("입력", "입력"), ("캘리브레이션", "캘리브레이션")):
+    for q, w in (("리버브", "리버브"), ("EQ", "eq"), ("딜레이", "딜레이"), ("복사", "복사"), ("입력", "입력"), ("캘리브레이션", "캘리브레이션")):
         t = tops(q)
         ok(t and w in t[0][1].lower(), "W49 3c) '%s': the first row has it in its name (%r)" % (q, t))
     for q, want in (("H-16", "#diag--item--H-16"), ("P-19", "#diag--trouble--P-19"), ("F06", "#learn--tut--F06"), ("Klon", "#learn--model--k-drive"), ("LEMON", "#rig--LEMON"),
