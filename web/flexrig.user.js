@@ -744,7 +744,7 @@
   // Delay 켜짐'); while another value is still on its way that one shows again. goneBy: nothing on its way any more
   // without a line of its own (dropped, refused, closed): the newest result again
   S.go = null;
-  function valWord(s, k, v) { return s.n + ' ' + s.name + ' ' + (k === 'On' ? (v ? '켜짐' : '꺼짐') : k + ' ' + shown(metaOf(s, k), v)); }
+  function valWord(s, k, v) { return s.n + ' ' + s.name + ' ' + (k === 'On' ? (v ? '켜짐' : '꺼짐') : ((VIEW.keyWord && VIEW.keyWord(s, k)) || k) + ' ' + shown(metaOf(s, k), v)); }
   function valDone(s, k, v) {
     var id = s.path + '|' + k, g = S.go && S.go.k !== id && ldQueued() ? S.go : null;
     S.go = g;
@@ -1136,6 +1136,11 @@
   // v0.34.0 a meaning that starts with the name of a block ('Graphic EQ 중역 밴드', 'Volume 블록 최소 음량'): the title of the
   // sheet says it, so only a screen reader gets it here
   var GL_RE = null;
+  // the meaning of a key; of a numbered one (Freq1, Freq2 …) the one of 'Freq#', of side B's (Bass2) the one of side A's
+  function glOf(k) {
+    var m = S.cur && S.cur.meta, n = k.replace(/\d$/, '');
+    return GL[k] || (n !== k && ((GL[n + '#'] && m && m[n + '1'] && GL[n + '#']) || (/2$/.test(k) && m && m[n] && GL[n]))) || '';
+  }
   function glHtml(g) {
     var l = [], k, m;
     if (!GL_RE) {
@@ -1147,7 +1152,7 @@
     return m ? '<span class="vh">' + esc(m[0]) + '</span>' + esc(g.slice(m[0].length)) : esc(g);
   }
   function rowHtml(k, m, v) {
-    var t = kind(m), w = canDo('edit') ? '' : ' disabled', e = esc(k), h = '<div class="row kc" data-k="' + e + '"><div class="rl"><b>' + e + '</b>' + (GL[k] ? '<span class="gl">' + glHtml(GL[k]) + '</span>' : '') + '</div>', i, x;
+    var t = kind(m), w = canDo('edit') ? '' : ' disabled', e = esc(k), h = '<div class="row kc" data-k="' + e + '"><div class="rl"><b>' + e + '</b>' + (glOf(k) ? '<span class="gl">' + glHtml(glOf(k)) + '</span>' : '') + '</div>', i, x;
     if (t === 'enum') {
       // [MC] an amp, a cab or a mic: the cell shows the model and opens the chooser, the select stays for screen readers
       i = VIEW.model ? VIEW.model(k, m, v) : '';
@@ -1172,18 +1177,20 @@
   // VIEW.blockDup, 빼기). Value cells follow canDo('edit'); a value moved while another write is on the way is not sent
   // and says so (busyNow), so they do not wait on S.busy. Drawn again, the page of values shown stays (VIEW.knobsShown)
   function drawBlock(s, meta, v) {
-    var h = '', own = [], com = [], k, e = canDo('edit'), on = meta.On && kind(meta.On) === 'bool', sl = sceneLine(s), kd = kindOf(s.type);
+    var h = '', own = [], com = [], k, e = canDo('edit'), on = meta.On && kind(meta.On) === 'bool', sl = sceneLine(s), kd = kindOf(s.type), md;
     function rows(l) { for (var i = 0, x = ''; i < l.length; i++) x += rowHtml(l[i], meta[l[i]], v[l[i]]); return x; }
     // v0.30.0 at: when these values were read (drawn again without a read they keep it), for preRead
     S.cur = { s: s, meta: meta, v: v, at: S.cur && S.cur.v === v ? S.cur.at : Date.now() };
     if (VIEW.modelKeep && VIEW.modelKeep(s)) return;
+    // v0.34.2 md: the models at the top (html h) and the keys that stand there (k), also side B's while it does not play
+    md = VIEW.models ? VIEW.models(s, meta, v) : { h: meta.Type ? '<div class="sec"><h3>모델</h3>' + rowHtml('Type', meta.Type, v.Type) + '</div>' : '', k: ['Type'] };
     for (k in meta) {
-      if (!meta.hasOwnProperty(k) || HIDE[k] || k === 'Type' || !meta[k] || typeof meta[k] !== 'object' || meta[k].type === 'object' || meta[k].type === 'array') continue;
+      if (!meta.hasOwnProperty(k) || HIDE[k] || md.k.indexOf(k) >= 0 || !meta[k] || typeof meta[k] !== 'object' || meta[k].type === 'object' || meta[k].type === 'array') continue;
       (COMMON.test(k) ? com : own).push(k);
     }
     h += '<div class="bh k-' + kd + '">' + plate(kd, (on && !v.On ? ' off' : '') + ' big', 27) + '<h2><small>' + s.n + '번 칸 ' + kindName(kd) + '</small>' + esc(s.name) + '</h2>' + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (e ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '" aria-label="지금 ' + (v.On ? '켜짐' : '꺼짐') + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + shutBtn() + '</div>' +
       (VIEW.blockNav ? VIEW.blockNav(s) : '') + (e ? '' : '<p class="hint">' + esc(whyNot('edit')) + '</p>') +
-      (meta.Type ? '<div class="sec"><h3>모델</h3>' + rowHtml('Type', meta.Type, v.Type) + '</div>' : '') +
+      md.h +
       (VIEW.knobs ? VIEW.knobs(s, meta, v, own, com) : (own.length ? '<div class="sec"><h3>값</h3>' + rows(own) + '</div>' : '') + (com.length ? '<div class="sec"><h3>블록 공통</h3>' + rows(com) + '</div>' : '')) +
       (sl ? '<div class="sec" id="frr-bsc">' + bsHtml(s, sl) + '</div>' : '') +
       '<div class="sec"><h3>자리</h3><div class="row3">' + (VIEW.blockMove ? VIEW.blockMove(s) : '') + (VIEW.blockDup ? VIEW.blockDup(s) : '') + rmBtn() + '</div></div>' + saveLine('블록');
@@ -1395,6 +1402,7 @@
     if (b) { b.textContent = fmt(m, v); b.className = 'tg' + (v ? ' on' : ''); b.setAttribute('aria-pressed', !!v); }
     if (row.querySelector('select') && typeof v === 'number') row.querySelector('select').value = String(v);
     if (VIEW.modelShown) VIEW.modelShown(row, k, v);
+    if (VIEW.valShown) VIEW.valShown(k, v);
   }
 
   // ------------------------------------------------------------ sending values (one request per key in flight, the newest wins)
@@ -5851,10 +5859,11 @@
   // drag: the 2 s rig window, one PUT per 80 ms, the newest wins) and released once (the device value read back); a press
   // that moves KN_SLOP px or less is a tap (number entry). The sheet's ‹ › open the nearest block before or after (a read, as
   // a tap on it). Nothing here writes but through send
-  // KN: pg (block path → page index), on (the listeners on root are in), drag (the finger on a track: id, t the dial, k,
+  // KN: pg (block path → { k: the first key of the page shown, side: the one that played then }), at (that page's index), dbl and
+  // side (Doubling and the side playing as drawn), on (the listeners on root are in), drag (the finger on a track: id, t the dial, k,
   // path, x0, y0, v0, c where 0 lies on it or null, w its width in px once it turns, last sent, on: it turns, sent, stop:
   // refused while another write was on the way), skip (the time a drag ended: the click its release makes is not a tap)
-  var KN = { pg: {}, on: false, drag: null, skip: 0 };
+  var KN = { pg: {}, at: 0, dbl: undefined, side: '', on: false, drag: null, skip: 0 };
   // a move of KN_SLOP px decides: sideways turns the value, up or down is the sheet's. KN_CATCH: how far a value that comes to 0
   // from one side stays there before it goes on (no value is left out)
   var KN_SLOP = 4, KN_CATCH = 8;
@@ -5889,29 +5898,107 @@
     var n = S.sel && knNear(S.sel, +t.getAttribute('data-v') < 0 ? -1 : 1);
     if (n) openSlot(n);
   };
-  // the pages: [label, keys], six keys to a page, the common keys from a new page
-  function knPages(own, com) {
-    var out = [], i;
-    for (i = 0; i < own.length; i += 6) out.push(['값', own.slice(i, i + 6)]);
-    for (i = 0; i < com.length; i += 6) out.push(['블록 공통', com.slice(i, i + 6)]);
+  // v0.34.2 the order of the values: what a player turns first stands first. KO: per kind of block (KD) the groups [word,
+  // 'Key Key …', late] in the order shown; *num, *sw and *txt take the keys no group names (numbers; choices and on/off;
+  // texts) in the unit's order, so nothing is left out. KO_X: what every kind has besides, after its own groups: families of
+  // keys with a common start, then the doubling (KO_D, where the block has it). late: after both sides of a doubled block
+  var KO = {
+      amp: [['게인', 'GainA GainB GainC Gain GainSwitch'], ['톤', 'Bass Mid Treble Presence Resonance'], ['음량', 'Master Level'], ['톤', 'MidFreq Damping Chug Sag'], ['노브', '*num'], ['스위치', 'Bright Bottom MidBoost CabOff *sw'], ['음량', 'Trim'],
+        ['트레몰로', 'Tremolo Intensity TremSync TremSpeed_Synced TremSpeed TremDepth', 2], ['코러스', 'ChorusMode StereoAmp', 2], ['디스토션', 'JCDistortion', 2]],
+      eq: [['밴드 1', 'Gain1 Freq1'], ['밴드 2', 'Gain2 Freq2'], ['밴드 3', 'Gain3 Freq3'], ['밴드 4', 'Gain4 Freq4'], ['Q', 'Q1 Q2 Q3 Q4'], ['노브', '*num'], ['스위치', 'Type1 Type4 *sw']],
+      '': [['노브', '*num'], ['스위치', '*sw']] },
+    KO_D = ['더블링', 'Doubling DoubleMode Width Balance', 1], KO_T = ['정보', '*txt', 2],
+    KO_X = [['드로바', /^Drawbar/], ['비브라토', /^Vib/], ['로터리', /^Rot/], ['탭 1', /^Tap1/], ['탭 2', /^Tap2/], ['탭 3', /^Tap3/], ['탭 4', /^Tap4/], ['아르페지오', /^Arp/], ['음 추적', /^PPT/]];
+  // the two sides of a doubled block (null: it has none): on both are there to be set (Doubling on, or no such key), both they
+  // sound together (DoubleMode off: Stereo), now the side the Scene now plays ('A', 'B', '' not known), w what they are, sc the
+  // Scenes that play each. 앰프 A/B of a Scene (SceneDoubleSwitch) is the side of every doubled block
+  function knSides(s, meta, v) {
+    var c = S.scn, k, two = false, l = { A: [], B: [] }, n = '', i, x, d, both;
+    for (k in meta) if (meta.hasOwnProperty(k) && /2$/.test(k) && meta[k.slice(0, -1)] && kindOf(s.type) !== 'eq') two = true;
+    if (!two || (!meta.Doubling && !meta.Type2 && !meta.CabType2)) return null;
+    both = !!meta.DoubleMode && kind(meta.DoubleMode) === 'bool' && v.DoubleMode === false;
+    for (i = 0; c && c.ok && S.fs && !both && i < c.list.length; i++) {
+      x = c.list[i];
+      d = x.two ? 0 : S.fs['SceneDoubleSwitch' + x.n];
+      d = d === 1 ? 'A' : d === 2 ? 'B' : '';
+      if (d) l[d].push(x);
+      if (d && c.cur === x.n) n = d;
+    }
+    function sc(a) { return a.map(function (y) { return a.length > 2 ? y.short : y.label; }).join(' · '); }
+    return { on: !meta.Doubling || v.Doubling !== false, both: both, now: n, w: kindOf(s.type) === 'cab' ? '캐비닛' : '앰프', sc: { A: sc(l.A), B: sc(l.B) } };
+  }
+  // the pages: [words, keys, common], six keys to a page: the block's own keys in the order of KO, a doubled block side by side
+  // (the one that plays now first, side B only while Doubling is on), the common keys and the busses from a new page
+  function knPages(s, meta, v, own, com) {
+    var sd = knSides(s, meta, v), g = (KO[kindOf(s.type)] || KO['']).slice(), out = [], f = {}, has = {}, i, j, k, b, q, w, l, fl;
+    function add(l, side, com) {
+      var n, p, a, x;
+      for (n = 0; n < l.length; n += 6) {
+        p = l.slice(n, n + 6);
+        a = side ? [side] : [];
+        for (x = 0; x < p.length; x++) if (a.indexOf(p[x][0]) < 0) a.push(p[x][0]);
+        out.push([a.slice(0, side ? 3 : 4).join(' · ').replace(/ · 밴드 /g, ' · '), p.map(function (y) { return y[1]; }), com]);
+      }
+    }
+    if (meta.Doubling) g.push(KO_D);
+    for (i = 0; i < KO_X.length; i++) g.push([KO_X[i][0], KO_X[i][1], 2]);
+    g.push(KO_T);
+    for (i = 0; i < g.length; i++) if (typeof g[i][1] === 'string') for (l = g[i][1].split(' '), j = 0; j < l.length; j++) has[l[j]] = [i, j];
+    // f: per flow (the side, or '' what both share; and how late) the keys with their place
+    for (i = 0; i < own.length; i++) {
+      k = own[i];
+      if (/^(In|Out)-Bus$/.test(k)) continue;
+      b = sd && /2$/.test(k) && meta[k.slice(0, -1)] ? 'B' : sd && meta[k + '2'] ? 'A' : '';
+      if (b === 'B' && !sd.on) continue;
+      w = b === 'B' ? k.slice(0, -1) : k;
+      q = has.hasOwnProperty(w) ? has[w] : null;
+      for (j = 0; !q && j < g.length; j++) if (typeof g[j][1] !== 'string' && g[j][1].test(w)) q = [j, i];
+      if (!q) { j = kind(meta[k]); j = has[j === 'num' ? '*num' : j === 'enum' || j === 'bool' ? '*sw' : '*txt']; q = [j[0], j[1] + i / 1e3]; }
+      fl = sd && sd.on ? (g[q[0]][2] ? '' : b) + (g[q[0]][2] || (b ? 0 : 1)) : '0';
+      (f[fl] = f[fl] || []).push([g[q[0]][0], k, (g[q[0]][2] || 0) * 1e6 + (b && sd.on && b !== (sd.now || 'A') ? 1e5 : 0) + q[0] * 1e3 + q[1]]);
+    }
+    for (k in f) f[k].sort(function (x, y) { return x[2] - y[2]; });
+    if (sd && sd.on) {
+      b = sd.now === 'B' ? ['B', 'A'] : ['A', 'B'];
+      for (i = 0; i < 2; i++) add(f[b[i] + '0'] || [], sd.w + ' ' + b[i], 0);
+      add((f['1'] || []).concat(f['2'] || []), '', 0);
+    } else add(f['0'] || [], '', 0);
+    add(com.concat(own.filter(function (x) { return /^(In|Out)-Bus$/.test(x); })).map(function (x) { return ['블록 공통', x]; }), '', 1);
     return out;
   }
-  // the head (label of the page shown, ‹ ›: off at either end) and the pager; no keys: nothing
+  // the head (what the page shown holds, ‹ ›: off at either end) and the pager; no keys: nothing. The page is kept by its first
+  // key (KN.pg), and only while the same side plays
   VIEW.knobs = function (s, meta, v, own, com) {
-    var l = knPages(own, com), n = l.length, p, i, j, h = '';
+    var l = knPages(s, meta, v, own, com), sd = knSides(s, meta, v), n = l.length, p = 0, i, j, h = '', q = KN.pg[s.path];
     knHook();
+    KN.dbl = v.Doubling + '|' + v.DoubleMode;
+    KN.side = sd ? sd.now : '';
     if (!n) return '';
-    p = Math.min(n - 1, KN.pg[s.path] || 0);
+    for (i = 0; q && q.side === KN.side && i < n; i++) if (l[i][1].indexOf(q.k) >= 0) p = i;
+    KN.at = p;
     for (i = 0; i < n; i++) {
       h += '<div class="kpg" data-pg="' + i + '"><h3 class="vh">' + l[i][0] + '</h3>';
       for (j = 0; j < l[i][1].length; j++) h += rowHtml(l[i][1][j], meta[l[i][1][j]], v[l[i][1][j]]);
       h += '</div>';
     }
     // v0.34.0 a point per page, a ring for 블록 공통 (knHead moves .on)
-    for (i = 0, j = ''; i < n; i++) j += '<i class="' + (l[i][0] === '값' ? '' : 'com') + (i === p ? ' on' : '') + '"></i>';
-    return '<div class="sec k-' + kindOf(s.type) + '"><p id="frr-kph" class="kph"><span aria-live="polite">' + l[p][0] + (n < 2 ? '' : ' ' + (p + 1) + '/' + n) + '</span>' + (n < 2 ? '' :
+    for (i = 0, j = ''; i < n; i++) j += '<i class="' + (l[i][2] ? 'com' : '') + (i === p ? ' on' : '') + '"></i>';
+    return '<div class="sec k-' + kindOf(s.type) + '"><p id="frr-kph" class="kph' + (n > 6 ? ' many' : '') + '"><span aria-live="polite">' + knWords(l[p][0], p, n) + '</span>' + (n < 2 ? '' :
       '<i class="kpd" aria-hidden="true">' + j + '</i><button type="button" data-a="pg" data-v="-1" aria-label="앞 쪽"' + (p ? '' : ' disabled') + '>' + sg('prev', 20) + '</button><button type="button" data-a="pg" data-v="1" aria-label="뒤 쪽"' + (p < n - 1 ? '' : ' disabled') + '>' + sg('next', 20) + '</button>') +
       '</p><div class="kp" id="frr-kp">' + h + '</div></div>';
+  };
+  // the words of a page; where it stands among the others is for a screen reader (the points show it)
+  function knWords(w, i, n) { return esc(w) + (n < 2 ? '' : '<span class="vh"> ' + (i + 1) + '/' + n + '</span>'); }
+  // Doubling or DoubleMode turned: side B's pages and its model come or go at once
+  VIEW.valShown = function (k) {
+    var c = S.cur, a = root && root.activeElement, y;
+    if (!/^Doubl(ing|eMode)$/.test(k) || !c || c.v.Doubling + '|' + c.v.DoubleMode === KN.dbl || (VIEW.modelOpen && VIEW.modelOpen())) return;
+    a = a && a.closest && a.closest('[data-k="' + k + '"]');
+    y = el.sh.scrollTop;
+    KN.pg[c.s.path] = { k: k, side: (knSides(c.s, c.meta, c.v) || { now: '' }).now };
+    drawBlock(c.s, c.meta, c.v);
+    el.sh.scrollTop = y;
+    if (a && (a = el.pn.querySelector('[data-k="' + k + '"] [data-a="tg"]'))) fGo(a);
   };
   function knBox() { return el.pn && el.pn.querySelector ? el.pn.querySelector('#frr-kp') : null; }
   // the page shown: the one whose start is nearest the pager's scroll
@@ -5926,10 +6013,12 @@
   function knHead(p, i) {
     var c = p.children, hd = el.pn.querySelector('#frr-kph'), sp = hd && hd.querySelector('span'), b, t;
     if (!c[i]) return;
-    if (S.cur) KN.pg[S.cur.s.path] = i;
+    t = c[i].querySelector('[data-k]');
+    KN.at = i;
+    if (S.cur && t) KN.pg[S.cur.s.path] = { k: t.getAttribute('data-k'), side: KN.side };
     if (!sp) return;
-    t = c[i].querySelector('h3').textContent + (c.length < 2 ? '' : ' ' + (i + 1) + '/' + c.length);
-    if (sp.textContent !== t) sp.textContent = t;
+    t = knWords(c[i].querySelector('h3').textContent, i, c.length);
+    if (sp.innerHTML !== t) sp.innerHTML = t;
     b = hd.querySelectorAll('[data-a="pg"]');
     if (b.length === 2) { b[0].disabled = !i; b[1].disabled = i >= c.length - 1; }
     for (b = hd.querySelectorAll('.kpd i'), t = 0; t < b.length; t++) b[t].className = b[t].className.replace(/ ?on$/, '') + (t === i ? ' on' : '');
@@ -5948,7 +6037,7 @@
   VIEW.knobsShown = function (s) {
     var p = knBox(), d = KN.drag, t;
     if (!p) return;
-    knGo(p, Math.min(p.children.length - 1, KN.pg[s.path] || 0));
+    knGo(p, Math.min(p.children.length - 1, KN.at || 0));
     t = d && d.on && d.path === s.path ? p.querySelector('.kc[data-k="' + d.k.replace(/["\\]/g, '\\$&') + '"] .kd') : null;
     if (t) {
       d.t = t;
@@ -6917,8 +7006,9 @@
   var MD_OF = { 'Amp': { Type: 'amp', Type2: 'amp' }, 'ReValver Amp': { Type: 'ramp', Type2: 'ramp' },
     'Cab': { CabType: 'cab', CabType2: 'cab', MicType: 'mic', MicType2: 'mic' }, 'ReValver Cab': { CabType: 'rcab', CabType2: 'rcab', MicType: 'rmic', MicType2: 'rmic' } };
   // k: the key the chooser is open for ('' closed), h: what it drew, top: the scroll of the block sheet under it, fo: the
-  // key whose cell gets the focus again once the block is read after a pick; m: the rows of MD by name
-  var MC = { k: '', h: '', top: 0, fo: '', path: '', on: false, m: {} };
+  // key whose cell gets the focus again once the block is read after a pick; m: the rows of MD by name,
+  // sd: per block path what the sides of a doubled block are called ('앰프'; '' one side)
+  var MC = { k: '', h: '', top: 0, fo: '', path: '', on: false, m: {}, sd: {} };
   var MD_HEADS = 12;
   function mdList(s, k) {
     var t = String(s && s.type || '').replace(/ 2$/, '');
@@ -6946,23 +7036,47 @@
     return { n: n === undefined ? fmt(m, v) : n, o: r ? r[2] : '' };
   }
   function mdIn(x) { return '<b>' + esc(x.n) + '</b>' + (x.o ? '<small>' + esc(x.o) + '</small>' : ''); }
+  // v0.34.2 the models of the block at the top of its sheet: an amp's Type, a cab's CabType with its MicType beside it. A doubled
+  // block has a row per side, the one that plays now first, with the Scenes that play it (knSides): in a Scene on amp B the first
+  // model is the one that is heard. Any other Type keeps its select. k: every key that stands here or waits for Doubling
+  VIEW.models = function (s, meta, v) {
+    var t = ['Type', 'CabType', 'MicType'].filter(function (k) { return meta[k]; }), sd = knSides(s, meta, v), k = t.slice(), h = '', o;
+    if (!t.length) return { h: '', k: k };
+    t.forEach(function (x) { if (sd && meta[x + '2']) k.push(x + '2'); });
+    function cells(b) {
+      var l = t.filter(function (x) { return !b || meta[x + b]; }).map(function (x) { return rowHtml(x + b, meta[x + b], v[x + b]); });
+      return l.length > 1 ? '<div class="mdp">' + l.join('') + '</div>' : l.join('');
+    }
+    MC.sd[s.path] = sd && sd.on && k.length > t.length ? sd.w : '';
+    if (!MC.sd[s.path]) h = cells('');
+    else for (o = sd.now === 'B' ? ['B', 'A'] : ['A', 'B']; o.length; o.shift()) {
+      h += '<p class="mds"><b>' + sd.w + ' ' + o[0] + '</b>' + (sd.now === o[0] ? '<em>지금</em>' : '') + (sd.sc[o[0]] ? '<span>' + esc(sd.sc[o[0]]) + '</span>' : '') + '</p>' + cells(o[0] === 'B' ? '2' : '');
+    }
+    return { h: '<div class="sec"><h3>모델</h3>' + h + '</div>', k: k };
+  };
+  // what such a key is called where its name alone would not say it: '앰프 B', '마이크 A' ('' any other key, or one side only)
+  VIEW.keyWord = function (s, k) {
+    return MC.sd[s.path] && mdList(s, k) ? (/^Mic/.test(k) ? '마이크' : MC.sd[s.path]) + ' ' + (/2$/.test(k) ? 'B' : 'A') : '';
+  };
+  function mdHead(s, k) { var w = VIEW.keyWord(s, k); return /^Mic/.test(k) ? w || '마이크' : (w ? w + ' ' : '') + '모델'; }
+  VIEW.modelOpen = function () { return !!MC.k; };
   // the cell of such a key in the block sheet: the model now and its original, a press opens the chooser. '' for any other key
   VIEW.model = function (k, m, v) {
     var x;
     if (!S.cur || !mdList(S.cur.s, k)) return '';
     x = mdText(k, m, v);
-    return '<button type="button" class="mdl" data-a="mdopen"' + (canDo('edit') ? '' : ' disabled') + ' aria-label="' + esc(k + ' ' + x.n + ' ' + x.o) + '"><span>' + mdIn(x) + '</span>' + sg('next', 18) + '</button>';
+    return '<button type="button" class="mdl" data-a="mdopen"' + (canDo('edit') ? '' : ' disabled') + ' aria-label="' + esc((VIEW.keyWord(S.cur.s, k) || k) + ' ' + x.n + ' ' + x.o) + '"><span>' + mdIn(x) + '</span>' + sg('next', 18) + '</button>';
   };
   // the value of such a key changed in its row (showVal), or a pick is on its way
   VIEW.modelShown = function (row, k, v) {
     var b = row.querySelector('.mdl'), x;
     if (!b) return;
     x = mdText(k, S.cur.meta[k], v);
-    b.setAttribute('aria-label', k + ' ' + x.n + ' ' + x.o);
+    b.setAttribute('aria-label', (VIEW.keyWord(S.cur.s, k) || k) + ' ' + x.n + ' ' + x.o);
     b.querySelector('span').innerHTML = mdIn(x);
   };
   function mdCell(k) { return el.pn.querySelector('.row[data-k="' + k + '"]'); }
-  function mdName(on) { el.sh.setAttribute('aria-label', on ? S.cur.s.name + ' 모델' : '블록'); }
+  function mdName(on) { el.sh.setAttribute('aria-label', on ? S.cur.s.name + ' ' + mdHead(S.cur.s, MC.k) : '블록'); }
   // the chooser drawn for the key MC.k of the block open: the makers in the order the unit's list names them, a maker with
   // one model and every name MD lacks under 그 밖 at the end; a short list (MD_HEADS) stands as one
   function mdDraw() {
@@ -6975,7 +7089,7 @@
     }
     if (etc.l.length) g.push(etc);
     heads = heads && g.length > 1;
-    h = '<div class="bh k-' + kindOf(s.type) + '">' + plate(kindOf(s.type), ' big', 26) + '<h2><small>' + s.n + '번 칸 ' + esc(s.name) + ' · ' + (k === 'Type' ? '' : esc(k) + ' ') + x.length + '</small>모델</h2>' +
+    h = '<div class="bh k-' + kindOf(s.type) + '">' + plate(kindOf(s.type), ' big', 26) + '<h2><small>' + s.n + '번 칸 ' + esc(s.name) + ' · ' + x.length + '</small>' + mdHead(s, k) + '</h2>' +
       '<button type="button" class="bk" data-a="mdshut" aria-label="' + esc(s.name) + ' 블록 화면">' + sg('prev', 16) + esc(s.name) + '</button></div>' +
       '<input type="search" id="frr-mq" placeholder="모델 이름 찾기" aria-label="모델 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false">';
     for (i = 0; i < g.length; i++) {
@@ -8919,9 +9033,9 @@
     '.mdr{display:block;width:100%;min-height:52px;padding:7px 0;border-radius:0;border-bottom:1px solid var(--line);background:none;text-align:left}.mdr[aria-pressed=true] b::after{content:"지금";margin-left:8px;font-size:var(--f1);font-weight:700;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
     // 블록: the blocks before and after, the pages of values: a value over a track with a mark
     '.bnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.bnav button{min-width:0;display:flex;align-items:center;gap:6px;padding:0;background:none;font-size:var(--f2);font-weight:500;color:var(--sub)}.bnav span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bnav [data-v="1"]{grid-column:2;justify-content:flex-end}.bnav+.sec{margin-top:4px}' +
-    '.kph{display:flex;align-items:center;gap:4px;min-height:44px}.kph>span{flex:1;min-width:0;font-size:var(--f2);font-weight:600;color:var(--sub)}.kph button{padding:0;margin:0 -4px 0 0;background:none;display:flex;align-items:center;justify-content:center;color:var(--text)}.kph button:disabled{color:var(--cable)}.kpd{flex:none;display:flex;gap:6px;margin-right:8px}.kpd i{width:6px;height:6px;border-radius:50%;background:var(--cable)}.kpd i.com{background:none;box-shadow:inset 0 0 0 1.5px var(--cable)}.kpd i.on{background:var(--text);box-shadow:none}.kpd i.com.on{background:none;box-shadow:inset 0 0 0 1.5px var(--text)}' +
+    '.kph{display:flex;align-items:center;gap:4px;min-height:44px}.kph.many .kpd{gap:4px}.kph>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--f2);font-weight:600;color:var(--sub)}.kph button{padding:0;margin:0 -4px 0 0;background:none;display:flex;align-items:center;justify-content:center;color:var(--text)}.kph button:disabled{color:var(--cable)}.kpd{flex:none;display:flex;gap:6px;margin-right:8px}.kpd i{width:6px;height:6px;border-radius:50%;background:var(--cable)}.kpd i.com{background:none;box-shadow:inset 0 0 0 1.5px var(--cable)}.kpd i.on{background:var(--text);box-shadow:none}.kpd i.com.on{background:none;box-shadow:inset 0 0 0 1.5px var(--text)}' +
     '.kp{position:relative;display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.kp::-webkit-scrollbar{display:none}.kpg{position:relative;flex:0 0 100%;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-content:start;scroll-snap-align:start;scroll-snap-stop:always}' +
-    '.kc{display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0;padding:0 0 6px}.kc .rl{gap:0 6px;min-width:0}.kc .rl b{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc .gl{position:relative;min-width:0;line-height:1.3}.kc select{margin:0;padding:0 10px;font-size:var(--f3)}.kc .tg{align-self:flex-start}.kc>output{margin:0}.sec>.kc{padding-bottom:0;border:0}.sec>.kc .rl{display:none}' +
+    '.kc{display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0;padding:0 0 6px}.kc .rl{gap:0 6px;min-width:0}.kc .rl b{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc .gl{position:relative;min-width:0;line-height:1.3}.kc select{margin:0;padding:0 10px;font-size:var(--f3)}.kc select.vh{width:1px;min-width:0;min-height:0;height:1px;padding:0;left:0}.kc{position:relative}.kc .tg{align-self:flex-start}.kc>output{margin:0}.sec>.kc,.mdp>.kc{padding-bottom:0;border:0}.sec>.kc .rl,.mdp>.kc .rl{display:none}.mdp{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px}.mds{display:flex;align-items:center;gap:8px;margin:12px 0 6px;font-size:var(--f2)}h3+.mds{margin-top:0}.mds b{font-size:var(--f3)}.mds em{flex:none;font-size:var(--f1);font-weight:700;line-height:1.5;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}.mds span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--label)}' +
     '.rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}.rc button{padding:0;background:none;font-size:var(--f5);font-weight:400;color:var(--sub)}.rc input.vh{grid-column:2;grid-row:1;top:0;left:0;width:100%;height:100%;margin:0;clip:auto;opacity:0;pointer-events:none}.rc input.vh:focus-visible+.kd{outline:2px solid var(--text);outline-offset:2px}.rc .kd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0;min-height:56px;color:var(--text);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rc .kd:active:not(:disabled){background:none}.kd output{order:-1;margin:0;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center;white-space:nowrap}.kd.pos output::before{content:"+"}' +
     // a track under the finger: as wide as its cell, the number large above
     '.kc.dr .kdi{position:absolute;right:0;bottom:12px;left:0}.kc.dr [data-a=dn],.kc.dr [data-a=up]{visibility:hidden}.kc.dr output{position:absolute;z-index:3;top:-22px;left:50%;padding:4px 14px;border-radius:12px;background:var(--up);font-size:calc(26px*var(--z));transform:translateX(-50%)}' +
@@ -8943,7 +9057,7 @@
     '[data-jump]{margin:0 0 4px}[data-jump] button{flex:0 1 auto;padding:0 12px 0 0;box-shadow:none;font-size:var(--f2);color:var(--sub);display:inline-flex;align-items:center;justify-content:center;gap:10px}[data-jump] button::after{content:"";flex:none;width:7px;height:7px;margin-top:-4px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg)}' +
     '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;min-height:48px;padding:0 20px;border-radius:24px;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#e3d2a6;color:#1b170d;box-shadow:0 6px 20px rgba(0,0,0,.45)}' +
     // narrow (320, or 390 with the page zoomed)
-    '@media (max-width:359px){#frr{--pad:10px;--pl:28px;--f7:84px}.cvk,.nd{display:none}.cvr{gap:10px}.cvm>b{font-size:var(--f3)}.cvio>.lg{display:none}.corner{flex-wrap:wrap}.sel .scp{display:none}.duo.pk .dg{min-width:0;padding:0 14px}.seg button{gap:4px}.bh{gap:4px 8px}.bh>.pl.big{width:36px;height:36px;border-radius:10px}.bh h2{flex-basis:4.6em;font-size:calc(20px*var(--z))}.bh .tg{gap:6px}.pb{padding:8px}.pdl{flex-direction:row;flex-wrap:wrap}.pdl>i>span{display:none}.kpg{gap:12px}.bar{gap:6px}.now [data-gs] button{min-width:44px}.strip{gap:3px}}' +
+    '@media (max-width:359px){.kph.many .kpd{display:none}#frr{--pad:10px;--pl:28px;--f7:84px}.cvk,.nd{display:none}.cvr{gap:10px}.cvm>b{font-size:var(--f3)}.cvio>.lg{display:none}.corner{flex-wrap:wrap}.sel .scp{display:none}.duo.pk .dg{min-width:0;padding:0 14px}.seg button{gap:4px}.bh{gap:4px 8px}.bh>.pl.big{width:36px;height:36px;border-radius:10px}.bh h2{flex-basis:4.6em;font-size:calc(20px*var(--z))}.bh .tg{gap:6px}.pb{padding:8px}.pdl{flex-direction:row;flex-wrap:wrap}.pdl>i>span{display:none}.kpg{gap:12px}.bar{gap:6px}.now [data-gs] button{min-width:44px}.strip{gap:3px}}' +
     '@media (max-width:299px){.pb>span{overflow:visible;white-space:normal;overflow-wrap:anywhere}}' +
     '@media (max-height:700px) and (orientation:portrait){#frr{--f7:84px}.plh{padding:0 0 16px}.sec{margin-top:12px}.srow{min-height:50px;padding:2px 0}.sheet .hint{margin-top:4px}.sheet .wide{margin-top:4px}}@media (max-height:600px) and (orientation:portrait){#frr{--f7:64px}.plh{padding:0 0 12px}.plm{margin-top:6px}.strip{margin-top:12px}.pdl{margin:10px 0}}' +
     // held sideways: a rail of tabs, the bar, the panes, 방금 at the foot; 편집 as columns, 연주 in two halves

@@ -22413,10 +22413,10 @@ def w45_knob(browser, kw):
     order = a["order"]
     ok(len(a["pages"]) == 3 and a["pages"] == [KS[:6], KS[6:] + ["B1", "E1"], ["PreGain", "PostGain", "SltMix"]],
        "W45 knob a) three pages of six: own keys in meta order, the common keys from a new page (%r)" % a["pages"])
-    ok(head(page) == "값 1/3", "W45 knob a) the head says 값 1/3 (%r)" % head(page))
+    ok(head(page) == "노브 1/3", "W45 knob a) the head says what the page holds: 노브 1/3 (%r)" % head(page))
     ok(a["typeOut"] and a["model"], "W45 knob a) the model row (Type) sits under 모델, outside the pager and before it (%r)" % a)
-    ok("#값" in order and "#블록 공통" in order and order.index("#값") < order.index("K1") and order.index("#블록 공통") < order.index("PreGain") and order.index("Type") < order.index("#값"),
-       "W45 knob a) the h3 값 comes before K1, 블록 공통 before PreGain (%r)" % order)
+    ok("#노브" in order and "#블록 공통" in order and order.index("#노브") < order.index("K1") and order.index("#블록 공통") < order.index("PreGain") and order.index("Type") < order.index("#노브"),
+       "W45 knob a) the h3 노브 comes before K1, 블록 공통 before PreGain (%r)" % order)
     ok(a["nav"] == [["-1", "1 Noise Gate", "앞 블록 1번 Noise Gate"], ["1", "3 Cab", "뒤 블록 3번 Cab"]],
        "W45 knob a) the block's neighbours: ‹ 1 Noise Gate and 3 Cab › (%r)" % a["nav"])
     seen.append(text(page))
@@ -22424,16 +22424,16 @@ def w45_knob(browser, kw):
     # ---------------------------------------------------------------- b) ‹ ›: the head follows, a read keeps the page, block to block
     n0 = len(st["log"])
     tap(page, "#frr-kph [data-a='pg'][data-v='1']")
-    until(page, lambda: head(page) == "값 2/3", 40)
-    ok(head(page) == "값 2/3" and inside(page, "K7") and not inside(page, "K1"), "W45 knob b) › shows page 2 (%r, K7 in the pager %r)" % (head(page), inside(page, "K7")))
+    until(page, lambda: head(page) == "노브 · 스위치 2/3", 40)
+    ok(head(page) == "노브 · 스위치 2/3" and inside(page, "K7") and not inside(page, "K1"), "W45 knob b) › shows page 2 (%r, K7 in the pager %r)" % (head(page), inside(page, "K7")))
     tap(page, "#frr-kph [data-a='pg'][data-v='1']")
     until(page, lambda: head(page) == "블록 공통 3/3", 40)
     nxt = page.locator("#frr-kph [data-a='pg'][data-v='1']")
     ok(head(page) == "블록 공통 3/3" and inside(page, "PreGain") and nxt.count() == 1 and nxt.is_disabled(),
        "W45 knob b) › again shows 블록 공통 3/3, › is off on the last page (%r)" % head(page))
     tap(page, "#frr-kph [data-a='pg'][data-v='-1']")
-    until(page, lambda: head(page) == "값 2/3", 40)
-    ok(head(page) == "값 2/3", "W45 knob b) ‹ goes back a page (%r)" % head(page))
+    until(page, lambda: head(page) == "노브 · 스위치 2/3", 40)
+    ok(head(page) == "노브 · 스위치 2/3", "W45 knob b) ‹ goes back a page (%r)" % head(page))
     tap(page, "#frr-kph [data-a='pg'][data-v='1']")
     until(page, lambda: head(page) == "블록 공통 3/3", 40)
     page.wait_for_timeout(150)
@@ -22453,8 +22453,8 @@ def w45_knob(browser, kw):
         pass
     quiet(page, st)
     log = st["log"][n0:]
-    ok("Cab" in txt(page, "#frr-pn .bh h2") and head(page) == "값" and not has(page, "#frr-pn [data-a='pg']"),  # v0.29.0 no count where there is one page
-       "W45 knob b) 3 Cab › opens Cab: 값 and no ‹ › (%r, %r)" % (txt(page, "#frr-pn .bh h2"), head(page)))
+    ok("Cab" in txt(page, "#frr-pn .bh h2") and head(page) == "노브" and not has(page, "#frr-pn [data-a='pg']"),  # v0.29.0 no count where there is one page
+       "W45 knob b) 3 Cab › opens Cab: 노브 and no ‹ › (%r, %r)" % (txt(page, "#frr-pn .bh h2"), head(page)))
     ok(sorted(x[1] for x in log) == ["/api/v1/object-meta/Evil/Engine/Patch/Cab", "/api/v1/object-properties/Evil/Engine/Patch/Cab"] and all(x[0] == "GET" for x in log),
        "W45 knob b) block to block reads the block as a tap on it does: meta and values, nothing written (%r)" % log)
     nav = page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn .bnav [data-a=blk]')).map(b => b.textContent.trim())" % SH)
@@ -22478,7 +22478,7 @@ def w45_knob(browser, kw):
     out = txt(page, "#frr-pn [data-k='K1'] output")
     ok(puts(st, n0) == [{"K1": 0.11}] and puts(st, n0, AMP) == [{"K1": 0.11}] and out == "11" and dial_a(page, "K1") is not None and abs(dial_a(page, "K1") - 0.11) < 1e-6,
        "W45 knob c) + on K1: one PUT {K1: 0.11}, output 11, dial at 0.11 (%r, %r, %r)" % (puts(st, n0), out, dial_a(page, "K1")))
-    ok(head(page) == "값 1/3" and inside(page, "K1"), "W45 knob c) the tap on K1 brought page 1 into view (%r)" % head(page))
+    ok(head(page) == "노브 1/3" and inside(page, "K1"), "W45 knob c) the tap on K1 brought page 1 into view (%r)" % head(page))
     gets = [x[1] for x in st["log"][n0:] if x[0] == "GET"]
     ok(gets.count("/api/v1/object-properties/Evil/API/Rigs") == 1 and gets.count(AMP) == 1 and len(gets) == 2,
        "W45 knob c) as v0.25: the rig read before the write, the value read back after (%r)" % gets)
@@ -22581,9 +22581,9 @@ def w45_knob(browser, kw):
     drag(page, "K1", 0.3, click=False)
     page.wait_for_timeout(400)
     tap(page, "#frr-kph [data-a='pg'][data-v='1']")
-    until(page, lambda: head(page) == "값 2/3", 40)
+    until(page, lambda: head(page) == "노브 · 스위치 2/3", 40)
     ok(off is not None and off[0] >= 30 and off[1] == 0, "W45 knob f) read-only: every control in the pages is off (%r)" % off)
-    ok(not dev_writes(st) and head(page) == "값 2/3" and inside(page, "K7") and not [x for x in st["log"][n0:] if x[0] != "GET"],
+    ok(not dev_writes(st) and head(page) == "노브 · 스위치 2/3" and inside(page, "K7") and not [x for x in st["log"][n0:] if x[0] != "GET"],
        "W45 knob f) read-only: a drag sends nothing, › turns the page (%r, %r)" % (head(page), dev_writes(st)))
     ok(has(page, ".bnav [data-a='blk']:not([disabled])"), "W45 knob f) read-only: block to block stays on")
     seen.append(text(page))
@@ -32039,7 +32039,8 @@ def w53_model(browser, kw):
     ok(chips() == ["%s %d" % (m, len(l)) for m, l in want] and heads() == ["%s%d" % (m, len(l)) for m, l in want] and [x[1] for x in r] == [n for m, l in want for n in l] and chips()[0] == "Fender 13",
        "W53 by maker in the unit's order, one-model makers under 그 밖 (%r)" % chips())
     h = page.locator("#frr-pn h2").evaluate("e => [e.querySelector('small').textContent, e.lastChild.textContent]")
-    ok(label() == "Amp 모델" and h == ["4번 칸 Amp · 53", "모델"] and len(st["log"]) == n0, "W53 the sheet is named Amp 모델, opening it sends nothing (%r, %r)" % (label(), h))
+    # v0.34.2 this Amp has both sides (Type2): the chooser says whose model it is
+    ok(label() == "Amp 앰프 A 모델" and h == ["4번 칸 Amp · 53", "앰프 A 모델"] and len(st["log"]) == n0, "W53 the sheet is named Amp 앰프 A 모델, opening it sends nothing (%r, %r)" % (label(), h))
     w53_sizes(page, "모델")
     # a maker's chip: its first row at the top, focus there, nothing sent
     page.locator("#frr-pn .mdj button", has_text="Peavey").click()
@@ -32071,7 +32072,7 @@ def w53_model(browser, kw):
     rem_quiet(page, st)
     want = [("GET", "object-properties/Evil/API/Rigs", None), ("PUT", "object-properties Amp", '{"Type":%d}' % DUO), ("GET", "object-meta Amp", None), ("GET", "object-properties Amp", None)]
     ok(sent(n0) == want and st["objs"]["Amp"]["props"]["Type"] == DUO, "W53 67 Black Duo: the four requests of the select, one PUT of one key (%r)" % sent(n0))
-    ok(text("Type")[0] == "67 Black Duo" and focus("Type") and "Type" in LAST(), "W53 read back: the cell shows it, the focus is on it again, the line says it (%s)" % LAST())
+    ok(text("Type")[0] == "67 Black Duo" and focus("Type") and "앰프 A 67 Black Duo" in LAST(), "W53 read back: the cell shows it, the focus is on it again, the line says it (%s)" % LAST())
     # the select under it still works (screen readers)
     n0 = len(st["log"])
     page.locator("#frr-pn .row[data-k='Type'] select").select_option("2")
@@ -32096,10 +32097,10 @@ def w53_model(browser, kw):
     ok(not cell("TremRate").count() and page.locator("#frr-pn .row[data-k='TremRate'] select:not(.vh)").count() == 1, "W53 a note value keeps its select")
     block(5, "CabType")
     chooser("CabType")
-    ok([x[1] for x in sorted(rows())] == opts["Cab"]["CabType"] and label() == "Cab 모델" and all(x[2] for x in rows()) and chips()[-1].startswith("그 밖"), "W53 Cab: 15 cabs by maker (%r)" % chips())
+    ok([x[1] for x in sorted(rows())] == opts["Cab"]["CabType"] and label() == "Cab 캐비닛 A 모델" and all(x[2] for x in rows()) and chips()[-1].startswith("그 밖"), "W53 Cab: 15 cabs by maker (%r)" % chips())
     page.locator("#frr-pn [data-a='mdshut']").click()
     chooser("MicType")
-    ok([x[1] for x in rows()] == opts["Cab"]["MicType"] and not chips() and not heads() and rows()[0][2] == row("mic", rows()[0][1])[2] and "MicType 8" in page.locator("#frr-pn h2 small").text_content(),
+    ok([x[1] for x in rows()] == opts["Cab"]["MicType"] and not chips() and not heads() and rows()[0][2] == row("mic", rows()[0][1])[2] and page.locator("#frr-pn h2").evaluate("e => [e.querySelector('small').textContent, e.lastChild.textContent]") == ["5번 칸 Cab · 8", "마이크 A"],
        "W53 the 8 mics stand as one list, the original under each (%r)" % rows()[0])
     w53_sizes(page, "마이크")
     page.locator("#frr-pn [data-a='mdshut']").click()
@@ -35331,14 +35332,14 @@ def w55_track(browser, kw):
     f.go((x, y), (x - 60, y))
     f.send("touchEnd")
     rem_quiet(page, st)
-    ok(pg()[1] == "값 1/2" and num(page, "LoGain") < 0, "W55 b) sideways on a track: the value, not the page (%r, %s)" % (pg(), num(page, "LoGain")))
+    ok(pg()[1] == "노브 1/2" and num(page, "LoGain") < 0, "W55 b) sideways on a track: the value, not the page (%r, %s)" % (pg(), num(page, "LoGain")))
     if f.real:
         b = page.locator("#frr-pn [data-k='LoGain'] .rl").bounding_box()
         n0 = len(st["log"])
         f.go((b["x"] + b["width"] - 10, b["y"] + 8), (b["x"] - 150, b["y"] + 8), 10)
         f.send("touchEnd")
-        rem_until(page, lambda: pg()[1] == "값 2/2", 60)
-        ok(pg()[1] == "값 2/2" and len(st["log"]) == n0, "W55 b) a swipe that starts beside a track turns the page, nothing sent (%r)" % (pg(),))
+        rem_until(page, lambda: pg()[1] == "노브 2/2", 60)
+        ok(pg()[1] == "노브 2/2" and len(st["log"]) == n0, "W55 b) a swipe that starts beside a track turns the page, nothing sent (%r)" % (pg(),))
         page.locator("#frr-kph [data-a='pg'][data-v='-1']").click()
         page.wait_for_timeout(200)
     at(page, kd("MidGain"))
@@ -35827,6 +35828,195 @@ def w56_play(browser, kw):
     ctx.close()
 
 
+
+def cat_block(name, **props):
+    """v0.34.2 a block of the mock with the keys, kinds and ranges the community catalog lists for it, in its order, and the two
+    levels every block has"""
+    b = [x for x in json.load(open(os.path.join(ROOT, "data", "block_params_community.json"), encoding="utf-8"))["blocks"] if x["block"] == name][0]
+    meta, p = {"On": DEV_BOOL}, {"On": True}
+    for x in b["params"]:
+        k = x["key"]
+        if x["type"] == "boolean":
+            meta[k], p[k] = DEV_BOOL, False
+        elif x.get("options"):
+            meta[k], p[k] = {"type": "integer", "minimum": 0, "maximum": len(x["options"]) - 1, "x-options": {"strings": x["options"]}}, 0
+        elif x["type"] == "string":
+            meta[k], p[k] = {"type": "string"}, "x"
+        else:
+            meta[k], p[k] = dev_num(x.get("min", 0), x.get("max", 100), x.get("step") or 1), 0.5
+    for k in ("PreGain", "PostGain"):
+        meta[k], p[k] = dev_num(-12, 12, 0.1, 0, "dB"), 0.5
+    p.update(props)
+    return {"meta": {"type": "object", "properties": meta}, "props": p}
+
+
+def w56_block2(browser, kw):
+    """v0.34.2 the block sheet: what a player turns first stands first, and in a Scene on amp B the amp at the top is B's.
+    a) the order of the values: an amp, a pedal, a delay, an EQ; knobs, then switches, then 블록 공통; a word on each page b) nothing
+    is left out, side B's keys wait for Doubling c) Doubling turned on: B's model and pages come at once d) the side the Scene
+    now plays is marked and in front, at the top and in the pages; its chooser, its write and its line say so; the cab with its
+    mic the same way; Stereo: both sound, none is marked e) every size."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    js = lambda page, code, *a: page.evaluate("(a) => { const R = %s, q = s => R.querySelector(s), all = s => Array.from(R.querySelectorAll(s)); %s }" % (SH, code), *(a or (None,)))
+    PAGES = "return all('#frr-kp .kpg').map(g => [g.querySelector('h3').textContent, Array.from(g.querySelectorAll('[data-k]')).map(e => e.dataset.k).join('|')]);"
+    TOP = """return Array.from(q('#frr-pn .mdl, #frr-pn .sec > .kc') ? q('#frr-pn .mdl, #frr-pn .sec > .kc').closest('.sec').children : []).map(e => e.matches('.mds') ? [e.querySelector('b').textContent, e.querySelector('em') ? '지금' : '', (e.querySelector('span') || {}).textContent || '']
+      : e.matches('h3') ? e.textContent : (e.dataset.k ? [e] : Array.from(e.querySelectorAll('[data-k]'))).map(x => x.dataset.k).join('|'));"""
+    head = lambda page: js(page, "return q('#frr-kph span').textContent;")
+    puts = lambda st, n0: [(p.rsplit("/", 1)[1], b) for m, p, b in st["log"][n0:] if m == "PUT"]
+    SLOT = {"Para EQ": 2, "Palace OD": 3, "Amp": 4, "Cab": 5, "BBD Delay": 9}
+    seen = []
+
+    def opened(name, props=None, size=(390, 844), z=None, rig="TST-YOU", **k):
+        st = dev_you(rig, **k)
+        for n in SLOT:
+            st["objs"][n.replace(" ", "_")] = cat_block(n, **((props or {}) if n == name else {}))
+        ctx, page, errs = rem_page(browser, dict(kw, viewport={"width": size[0], "height": size[1]}), st, view=None)
+        if z:
+            js(page, "R.getElementById('frr').style.setProperty('--z', a);", z)
+        show(page, st, name)
+        return st, ctx, page, errs
+
+    def show(page, st, name):
+        rslot(page, SLOT[name])
+        page.wait_for_selector("#frr-pn .kd", timeout=5000)
+        rem_quiet(page, st)
+
+    # ================================================================ a) the order, a page after another
+    WANT = {
+        "Amp": (["모델", "Type"], [["게인 · 톤", "GainA GainB GainSwitch Bass Mid Treble"], ["톤 · 음량 · 스위치", "Presence Resonance Master Level MidFreq Bright"], ["스위치 · 음량 · 더블링", "Bottom MidBoost Trim Doubling DoubleMode Width"],
+                                   ["더블링 · 트레몰로", "Balance Tremolo Intensity TremSync TremSpeed_Synced TremSpeed"], ["트레몰로 · 코러스 · 디스토션", "TremDepth ChorusMode StereoAmp JCDistortion"], ["블록 공통", "PreGain PostGain"]]),
+        "Palace OD": (["모델", "Type"], [["노브", "Drive Tone Volume"], ["블록 공통", "PreGain PostGain In-Bus"]]),
+        "BBD Delay": ([], [["노브", "Delay Feedback InputGain Mix LFOSpeed LFODepth"], ["스위치", "Sync Delay_Synced Hiss Tails"], ["블록 공통", "PreGain PostGain In-Bus"]]),
+        "Para EQ": ([], [["밴드 1 · 2 · 3", "Gain1 Freq1 Gain2 Freq2 Gain3 Freq3"], ["밴드 4 · Q", "Gain4 Freq4 Q1 Q2 Q3 Q4"], ["스위치", "Type1 Type4"], ["블록 공통", "PreGain PostGain In-Bus"]]),
+        "Cab": (["모델", "CabType MicType"], [["노브 · 스위치 · 더블링", "Breakup OutGain AmpCompGain OnAxis Doubling DoubleMode"], ["더블링", "Width Balance"], ["블록 공통", "PreGain PostGain In-Bus"]]),
+    }
+    st, ctx, page, errs = opened("Amp")
+    for name, (top, pages) in WANT.items():
+        top, pages = [x.replace(" ", "|") for x in top], [[x[0], x[1].replace(" ", "|")] for x in pages]
+        if name != "Amp":
+            show(page, st, name)
+        t, p = js(page, TOP), js(page, PAGES)
+        ok(t == top and p == pages, "W56 block a) %s: what is turned first stands first (%r, %r)" % (name, t, p))
+        ok(head(page) == "%s 1/%d" % (pages[0][0], len(pages)) and js(page, "const e = q('#frr-kph span'); return [e.scrollWidth <= e.clientWidth, getComputedStyle(e.querySelector('.vh')).position];") == [True, "absolute"],
+           "W56 block a) %s: the head says what the page holds, where it stands among the others is for a screen reader (%r)" % (name, head(page)))
+        keys = [k for k in st["objs"][name.replace(" ", "_")]["meta"]["properties"] if k != "On"]
+        drawn = "|".join([x for x in t if x != "모델"] + [x[1] for x in p]).split("|")
+        ok(sorted(drawn) == sorted(k for k in keys if name not in ("Amp", "Cab") or not k.endswith("2")) and len(drawn) == len(set(drawn)), "W56 block b) %s: every key once, side B's wait for Doubling (%r)" % (name, sorted(set(keys) ^ set(drawn))[:6]))
+        seen.append(page.locator("#frr-pn").inner_text())
+    g = js(page, "return all('#frr-pn .kc .gl').map(e => e.textContent);")
+    show(page, st, "Para EQ")
+    g = js(page, "return all('#frr-pn .kc').map(e => [e.dataset.k, Array.from(e.querySelectorAll('.gl')).map(x => x.textContent.replace('Para EQ ', '')).join('')]);")
+    ok(dict(map(tuple, g)).get("Freq2") == "밴드 주파수" and dict(map(tuple, g)).get("Gain2") == "밴드 이득", "W56 block a) a band's key has the meaning of its kind (%r)" % g[:4])
+    ok(not errs, "W56 block a) no page errors: %s" % errs[:3])
+    ctx.close()
+    # blocks with many keys, and one the table does not know: nothing is left out, families stay together
+    odd = ["DB-33", "Multi Delay", "Vocal Harmony", "Auto Q 8 Band EQ", "SuperClone", "IR", "Kill Seq", "Smart Harm", "ReValver Amp", "ReValver Cab", "Grain Delay", "Promise EQ", "8-Bit Crush"]
+    st = dev_state("TST-YOU", names=["YOU", "TST-YOU"])
+    st["types"], st["chain"] = ["Empty Slot"] + odd + ["Zzz"], list(range(1, 15))
+    st["objs"] = {n.replace(" ", "_"): cat_block(n) for n in odd}
+    st["objs"]["Zzz"] = {"meta": {"type": "object", "properties": {"On": DEV_BOOL, "Sw": DEV_BOOL, "Foo": dev_num(0, 100, 1), "Bar2": dev_num(0, 100, 1), "Name": {"type": "string"}, "PreGain": dev_num(-12, 12, 0.1)}}, "props": {"On": True, "Sw": False, "Foo": 0.5, "Bar2": 0.5, "Name": "x", "PreGain": 0.5}}
+    ctx, page, errs = rem_page(browser, dict(kw, viewport={"width": 390, "height": 844}), st, view=None)
+    lost, first = {}, {}
+    for i, n in enumerate(odd + ["Zzz"]):
+        rslot(page, i + 1)
+        page.wait_for_function("(n) => { const e = %s.querySelector('#frr-pn .bh h2'); return e && e.textContent.endsWith(n) && %s.querySelector('#frr-kp'); }" % (SH, SH), arg=n, timeout=5000)
+        m = st["objs"][n.replace(" ", "_")]["meta"]["properties"]
+        d = "|".join([x for x in js(page, TOP) if x != "모델"] + [x[1] for x in js(page, PAGES)]).split("|")
+        gone = [k for k in m if k != "On" and k not in d and not ("Doubling" in m and k.endswith("2") and k[:-1] in m)]
+        if gone or len(d) != len(set(d)):
+            lost[n] = gone
+        first[n] = js(page, PAGES)
+    ok(lost == {}, "W56 block b) fourteen blocks with up to 50 keys: every key is there once (%r)" % lost)
+    ok(first["Zzz"] == [["노브 · 스위치 · 정보", "Foo|Bar2|Sw|Name"], ["블록 공통", "PreGain"]], "W56 block b) a block nobody knows: knobs, switches, texts in the unit's order (%r)" % first["Zzz"])
+    ok([x for x in first["DB-33"] if "드로바" in x[0]] and first["DB-33"][0][0] == "노브" and first["SuperClone"][0] == ["게인 · 톤 · 음량", "Gain|Bass|Mid|Treble|Presence|Master"] and first["ReValver Amp"][0][1] == "GainA|GainB|GainC|Bass|Mid|Treble",
+       "W56 block b) an organ, a clone, the other amp (%r)" % [first["DB-33"][0], first["SuperClone"][0], first["ReValver Amp"][0]])
+    ok(not errs, "W56 block b) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ c) Doubling turned on in the sheet
+    st, ctx, page, errs = opened("Amp", dict(DoubleMode=True, Type=7, Type2=21))
+    page.locator("#frr-pn [data-k='Doubling'] [data-a='tg']").scroll_into_view_if_needed()
+    page.wait_for_timeout(200)
+    n0 = len(st["log"])
+    page.locator("#frr-pn [data-k='Doubling'] [data-a='tg']").focus()
+    page.locator("#frr-pn [data-k='Doubling'] [data-a='tg']").press("Enter")
+    rem_until(page, lambda: puts(st, n0))
+    rem_quiet(page, st)
+    t, p = js(page, TOP), js(page, PAGES)
+    ok(puts(st, n0) == [("Amp", '{"Doubling":true}')] and [x for x in t if isinstance(x, str)] == ["모델", "Type2", "Type"] and p[0] == ["앰프 B · 게인 · 톤", "GainA2|GainB2|GainSwitch2|Bass2|Mid2|Treble2"] and [x[0].split(" · ")[0] for x in p[:6]] == ["앰프 B"] * 3 + ["앰프 A"] * 3,
+       "W56 block c) Doubling on: one key sent, B's model and pages are there at once (%r, %r, %r)" % (puts(st, n0), t, [x[0] for x in p]))
+    f = js(page, "const f = R.activeElement, c = q(\"#frr-pn [data-k='Doubling']\").getBoundingClientRect(), k = q('#frr-kp').getBoundingClientRect(); return [!!f && !!f.closest(\"[data-k='Doubling']\"), c.left >= k.left - 1 && c.right <= k.right + 1];")
+    ok(f == [True, True], "W56 block c) its page stays in view, the focus on the switch (%r)" % f)
+    d = "|".join([x for x in t if isinstance(x, str) and x != "모델"] + [x[1] for x in p]).split("|")
+    ok(sorted(d) == sorted(k for k in st["objs"]["Amp"]["meta"]["properties"] if k != "On"), "W56 block b) with Doubling on every key of both sides is there once")
+    page.locator("#frr-pn [data-k='Doubling'] [data-a='tg']").click()
+    rem_quiet(page, st)
+    ok([x for x in js(page, TOP)] == ["모델", "Type"] and js(page, PAGES)[0][1].startswith("GainA|"), "W56 block c) off again: one model, one side (%r)" % js(page, TOP))
+
+    # ================================================================ d) the side that plays
+    DBL = dict(Doubling=True, DoubleMode=True)
+    ctx.close()
+    st, ctx, page, errs = opened("Amp", dict(DBL, Type=7, Type2=21))
+    A = st["objs"]["Amp"]["meta"]["properties"]["Type"]["x-options"]["strings"]
+    name = lambda k: page.locator("#frr-pn .row[data-k='%s'] .mdl b" % k).inner_text()
+    ok(js(page, TOP) == ["모델", ["앰프 B", "지금", "A2 DRIVE · A3 LEAD"], "Type2", ["앰프 A", "", "A1 CLEAN"], "Type"] and [name("Type2"), name("Type")] == [A[21], A[7]],
+       "W56 block d) A3 plays amp B: B's model first, marked, each with its Scenes (%r)" % js(page, TOP))
+    page.locator("#frr-pn [data-a='mdopen']").first.click()
+    h = page.locator("#frr-pn .bh h2").inner_text()
+    ok("앰프 B 모델" in h and "Type2" not in h and page.locator("#frr-sh").get_attribute("aria-label") == "Amp 앰프 B 모델" and js(page, "return q('.mdr[aria-pressed=true] b').textContent;") == A[21],
+       "W56 block d) the first row pressed: the chooser of amp B, on B's model (%r)" % h)
+    n0 = len(st["log"])
+    page.locator("#frr-pn .ml [data-v='3']").click()
+    rem_until(page, lambda: puts(st, n0))
+    rem_quiet(page, st)
+    l = page.locator("#frr-last").inner_text()
+    ok(puts(st, n0) == [("Amp", '{"Type2":3}')] and st["objs"]["Amp"]["props"]["Type"] == 7 and l.startswith("방금 4 Amp 앰프 B " + A[3]) and name("Type2") == A[3], "W56 block d) the pick changes B alone, and the line says so (%r, %r)" % (puts(st, n0), l))
+    seen.append(l)
+    # the page shown is kept for the block, until the other side plays
+    page.locator("#frr-kph [data-a='pg'][data-v='1']").click()
+    rem_until(page, lambda: head(page).startswith("앰프 B · 톤 · 음량"))
+    page.locator("#frr .acts [data-a='reload']").click()
+    rem_quiet(page, st)
+    ok(head(page).startswith("앰프 B · 톤 · 음량 2/"), "W56 block d) read again: the page stays (%r)" % head(page))
+    rclose(page)
+    dev_fire(st, 1)
+    page.locator("#frr .acts [data-a='reload']").click()
+    rem_quiet(page, st)
+    show(page, st, "Amp")
+    ok(js(page, TOP)[1:3] == [["앰프 A", "지금", "A1 CLEAN"], "Type"] and head(page).startswith("앰프 A · 게인 · 톤 1/"), "W56 block d) A1 plays amp A: A first, from its first page (%r, %r)" % (js(page, TOP), head(page)))
+    st["objs"]["Amp"]["props"]["DoubleMode"] = False
+    rclose(page)
+    show(page, st, "Amp")
+    ok(js(page, TOP) == ["모델", ["앰프 A", "", ""], "Type", ["앰프 B", "", ""], "Type2"], "W56 block d) Stereo: both sides sound, none is the one of a Scene (%r)" % js(page, TOP))
+    ok(not errs, "W56 block c) d) no page errors: %s" % errs[:3])
+    ctx.close()
+    st, ctx, page, errs = opened("Cab", dict(DBL, CabType=3, CabType2=9, MicType=1, MicType2=4), last=1)
+    ok(js(page, TOP) == ["모델", ["캐비닛 B", "지금", "A2 DRIVE · A3 LEAD"], "CabType2|MicType2", ["캐비닛 A", "", "A1 CLEAN"], "CabType|MicType"] and head(page).startswith("캐비닛 B · 노브 · 스위치 1/"), "W56 block d) the cab and its mic the same way (%r, %r)" % (js(page, TOP), head(page)))
+    page.locator("#frr-pn .row[data-k='MicType2'] [data-a='mdopen']").click()
+    ok("마이크 B" in page.locator("#frr-pn .bh h2").inner_text(), "W56 block d) its mic's chooser (%r)" % page.locator("#frr-pn .bh h2").inner_text())
+    n0 = len(st["log"])
+    page.locator("#frr-pn .ml [data-v='2']").click()
+    rem_until(page, lambda: puts(st, n0))
+    rem_quiet(page, st)
+    ok(puts(st, n0) == [("Cab", '{"MicType2":2}')] and "5 Cab 마이크 B " in page.locator("#frr-last").inner_text(), "W56 block d) sends B's mic alone (%r, %r)" % (puts(st, n0), page.locator("#frr-last").inner_text()))
+    seen.append(page.locator("#frr-pn").inner_text())
+    ctx.close()
+    st, ctx, page, errs = opened("Amp", dict(DBL), dbl={1: 0, 2: 2, 3: 0})
+    ok(js(page, TOP)[1::2] == [["앰프 A", "", ""], ["앰프 B", "", "A2 DRIVE"]], "W56 block d) a Scene that stores no side: nothing is marked (%r)" % js(page, TOP))
+    ctx.close()
+
+    # ================================================================ e) every size
+    for size, z in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4")):
+        for n in ("Amp", "Cab"):
+            st, ctx, page, errs = opened(n, dict(DBL, Type=7, Type2=21) if n == "Amp" else dict(DBL, CabType=3, CabType2=9), size, z)
+            o = js(page, """const F = R.getElementById('frr').getBoundingClientRect(), h = q('#frr-kph span'), bad = all('#frr-pn .mds *, #frr-pn .mdl, #frr-pn .mdl *, #frr-kph *').filter(e => { const b = e.getBoundingClientRect(); return b.width && !e.closest('.vh') && (b.right > F.right + 0.5 || b.left < -0.5); });
+              return { bad: bad.length, cut: all('#frr-pn .mdl b, #frr-pn .mds b').filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').length, small: all('#frr-pn .mdl, #frr-kph button').filter(e => e.getBoundingClientRect().height < 43.5 || e.getBoundingClientRect().width < 43.5).length, head: [h.scrollWidth, h.clientWidth], wide: [q('#frr-sh').scrollWidth, q('#frr-sh').clientWidth] };""")
+            ok(o["bad"] == 0 and o["cut"] == 0 and o["small"] == 0 and o["wide"][0] <= o["wide"][1] and o["head"][0] <= o["head"][1], "W56 block e) %dx%d%s %s: nothing past the edge, the words of the page whole, 44 px (%r)" % (size + (" at 1.4" if z else "", n, o)))
+            ctx.close()
+    bad = [x for x in seen if re.search("꼭|바로|따로|보통|—", x)]
+    ok(seen and not bad, "W56 block no banned word")
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -36004,6 +36194,7 @@ def main():
             w53_stop(browser, kw)
             w54_demo(browser, kw)
             w55_track(browser, kw)
+            w56_block2(browser, kw)
             w53_drag(browser, kw)
             w53_gate(browser, kw)
             w53_run(browser, kw)
