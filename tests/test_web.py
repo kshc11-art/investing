@@ -38451,8 +38451,9 @@ def w57_home(browser, kw):
 
 TH_FIVE = {"mpent": ["1", "b3", "4", "5", "b7"], "Mpent": ["1", "2", "3", "5", "6"], "blues": ["1", "b3", "4", "b5", "5", "b7"]}
 TH_FNAME = {"마이너 펜타": "mpent", "메이저 펜타": "Mpent", "블루스": "blues"}
-TH_TNAME = {"표준": "std", "반음 내림": "half", "Drop D": "dropd", "6번 현만 C": "c6"}
-TH_TOPEN = {"std": "E A D G B E", "half": "E♭ A♭ D♭ G♭ B♭ E♭", "dropd": "D A D G B E", "c6": "C A D G B E"}
+TH_TNAME = {"표준": "std", "반음 내림": "half", "Drop D": "dropd", "Drop C": "dropc"}
+TH_TOPEN = {"std": "E A D G B E", "half": "E♭ A♭ D♭ G♭ B♭ E♭", "dropd": "D A D G B E", "dropc": "C G C F A D"}
+TH_OPEN["dropc"] = [36, 43, 48, 53, 57, 62]
 TH_NECKS = """sel => [...document.querySelectorAll(sel + ' svg.thn')].map(s => { const w = [...s.querySelectorAll('line.fb-nut, line.fb-fr')].map(l => Number(l.getAttribute('x1'))).sort((a, b) => a - b), st = [...s.querySelectorAll('.thn-s')].map(t => [Number(t.textContent), Number(t.getAttribute('y')) - 4]),
     fn = [...s.querySelectorAll('.thn-f')].map(t => [Number(t.textContent), Number(t.getAttribute('x'))]), first = fn.length ? fn[0][0] - w.filter(x => x < fn[0][1]).length + 1 : 1;
     return { p: s.dataset.p || '', root: s.dataset.root || '', tun: s.dataset.tun || 'std', t: s.dataset.t || '', say: s.getAttribute('aria-label'), d: [...s.querySelectorAll('[data-thm]')].map(g => { const c = g.querySelector('circle'), x = c && Number(c.getAttribute('cx')), y = c && Number(c.getAttribute('cy'));
@@ -38483,25 +38484,21 @@ def th_box(root, sc, pos, tun="std"):
 def w57_solo(browser, kw):
     """v0.35.0 기타 이론, lessons 10 to 12: the five boxes of the pentatonic scale, the tone half a step beside the next chord's third, and what a
     tuning or a capo moves. Every place, name, degree, chord and sound is worked out here from the tunings and the steps of a scale, for
-    every choice, with the chords of each of the owner's songs, and without a song."""
+    every choice. The fifth step says what it is good for, with songs everybody knows; nothing hangs on the songs of this manual."""
     LJ = {x["id"]: x for x in json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))["lessons"]}
-    SONGS = {s["rig"]: s for s in json.load(open(os.path.join(ROOT, "data", "songs.json"), encoding="utf-8"))["songs"] if (s.get("perform") or {}).get("sections")}
-    TUN = {"LEMON": "half", "ASSASSIN": "dropd", "MOTP": "c6"}
     errs = []
 
-    def phone(song=None, vp=None):
+    def phone(vp=None):
         c = browser.new_context(**dict(kw, **({"viewport": {"width": vp[0], "height": vp[1]}} if vp else {})))
         c.add_init_script(TH_STUB)
         q = c.new_page()
         q.on("pageerror", lambda e: errs.append(str(e)))
         q.goto(URL)
         q.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
-        if song:
-            go(q, "#rig--" + song)  # the song opened last
         return c, q
 
-    def necks(sel, where, tun=None):
-        G = [dict(g, tun=tun or g["tun"]) for g in p.evaluate(TH_NECKS, sel)]
+    def necks(sel, where):
+        G = p.evaluate(TH_NECKS, sel)
         bad = [(g["p"], d) for g in G for d in g["d"] if d["m"] != TH_OPEN[g["tun"]][6 - d["st"]] + d["f"] or th_pc(d["n"]) != d["m"] % 12 or not d["ok"]
                or (d["k"] and g["root"] and (d["n"] != th_name(g["root"], d["k"]) or (d["m"] - th_pc(g["root"]) - TH_DEG[d["k"]][0]) % 12)) or d["l"] not in ("", d["n"], th_label(d["k"]), str(d["f"]))]
         ok(G and not bad, "W57 solo %s: every dot is the note of its string and fret, by its name and degree (%d, %r)" % (where, sum(len(g["d"]) for g in G), bad[:2]))
@@ -38543,19 +38540,15 @@ def w57_solo(browser, kw):
         r, t = chord_of(sym)
         return [(k, th_name(root or r, k)) for k in TH_CHORD[t][1].split()]
 
-    def song_chords(rig, i):
-        """the chords of a 구간, one after another, with the root's name in the key"""
-        x = SONGS[rig]["perform"]["sections"][i]
-        key, low = [(k[1], k[2]) for k in W57_KEY[rig] if x["name"].startswith(k[0])][0]
-        out = []
-        for w, d, t, r in w57_read(x.get("chords", ""), key):
-            w = w.replace("#", "♯")
-            if not out or out[-1][0] != w:
-                L = [n for n in ("C", "D", "E", "F", "G", "A", "B") for n in (n + "♭", n, n + "♯") if th_pc(n) == (th_pc(key) + d) % 12 and len(n) < 3]
-                out.append([w, L])
-        return key, low, out
+    def use(lid):
+        u = LJ[lid]["use"]
+        x = p.evaluate("() => { const e = document.querySelector('#view .th-use'); return [e.querySelector('.sech').textContent, e.querySelector('.th-t').textContent, [...e.querySelectorAll('li')].map(l => [...l.querySelectorAll('.k, b, .grow > span')].map(y => y.textContent)), e.querySelectorAll('a, button, svg').length]; }")
+        ok(x == ["어디에 쓰나", u["x"], u["of"], 0] and 2 <= len(u["of"]) <= 4, "W57 solo %s: what it is good for, two to four songs everybody knows, by title and artist, no links (%r)" % (lid, x))
+        said = [u["x"], LJ[lid]["s"], LJ[lid]["said"]] + [y for j in LJ[lid]["see"] for y in ([j["x"]] if "x" in j else list(j["of"].values()) if j["p"] == "by" else [])]
+        bad = [y for y in said if re.search(r"(?<![a-zA-Z])[A-G][♯♭]?(?![a-zA-Z])|꼭|바로|따로|보통|—", y.replace("Drop D", ""))]
+        ok(not bad, "W57 solo %s: no note by hand, none of the words we do not use (%r)" % (lid, bad))
 
-    c, p = phone("YOU")
+    c, p = phone()
     # ---- TH10
     go(p, "#learn--theory--TH10")
     l = LJ["TH10"]
@@ -38629,6 +38622,7 @@ def w57_solo(browser, kw):
         m = heard_ear(6)
         return [o for o in opts if [x - m[0] for x in m] == [TH_DEG[k][0] for k in TH_FIVE[o.split(":")[1]] + ["8"]]]
     quiz("TH10", q10)
+    use("TH10")
 
     # ---- TH11: targets are the thirds and sevenths, each the nearest to the one before
     def q11(Q, ask, opts):
@@ -38641,181 +38635,107 @@ def w57_solo(browser, kw):
         return [o for o in opts if o == th_name(chord_of(r)[0], k.replace("♭", "b"))]
     go(p, "#learn--theory--TH11")
     quiz("TH11", q11)
-    c.close()
-
-    def loop(rig):
-        """which 구간 the lesson takes: a solo of that song, another solo, that song"""
-        L = []
-        for s in ("LEMON", "YOU", "ANNIE", "HYSTERIA", "ASSASSIN", "MOTP"):
-            for i, x in enumerate(SONGS[s]["perform"]["sections"]):
-                n = song_chords(s, i)[2] if x.get("chords") else []
-                t = [y for y in n if {"3", "b3"} & set(TH_CHORD[chord_of(y[0])[1]][1].split())][:4]
-                L.append(((0 if "솔로" in x["name"] else 2) + (0 if s == rig else 1), len(L), s, i, n, t))
-        a = min(z for z in L if len(z[4]) > 1)
-        b = min(z for z in L if len({y[0] for y in z[5]}) > 2)
-        return a, b
-    for rig in ("LEMON", "YOU", "ANNIE", "HYSTERIA", "ASSASSIN", "MOTP"):
-        c, p = phone(rig)
-        A, L = loop(rig)
-        # 10, 내 곡에서
-        go(p, "#learn--theory--TH10")
-        s, i, n = A[2], A[3], A[4]
-        key, low, _ = song_chords(s, i)
-        tun = TUN.get(s, "std")
-        g = necks("#thsong", "TH10 %s" % rig)[0]
-        sc = "mpent" if low else "Mpent"
-        want = {k: v for k, v in th_box(key, sc, 1, tun).items() if k[0] < 6 or tun in ("std", "half")}
-        ok(p.locator("#thsong a").get_attribute("href") == "#rig--%s--cue--%d" % (s, i + 1) and g["tun"] == tun and places(g) == want, "W57 solo TH10 %s: the box of the key (%s %s, %s) where the song's tuning has it" % (rig, s, key, sc))
-        once, five = [], {(th_pc(key) + TH_DEG[k][0]) % 12 for k in TH_FIVE[sc]}
-        [once.append(x) for x in n if x not in once]
+    use("TH11")
+    for key in LJ["TH11"]["see"][0]["of"]:
+        pick("root", key)
+        cs = [th_chord(x, key) for x in ("Imaj7", "vi7", "IVmaj7", "V7")]
+        G = necks("#thsee", "TH11 " + key)
+        four, g = [x for x in G if x["p"] == "guide"], [x for x in G if x["p"] == "line"][0]
+        win = p.evaluate("() => [...document.querySelectorAll('#thsee svg[data-p=guide]')].map(s => [...s.querySelectorAll('.thn-f')].map(t => Number(t.textContent)))")
         bad = []
-        for x, y in zip(once[:6], cells("#thsong")):
-            good = [[a for k, a in tones(x[0], r) if th_pc(a) in five] for r in x[1]]
-            out = [th_pc(a) not in five for k, a in tones(x[0]) if k in ("3", "b3")]
-            if y[0] != x[0] or y[1].split() not in good and not (y[1] == "없음" and [] in good) or y[2] != (out == [True]) or {m % 12 for m in y[3]} != {th_pc(a) for _, a in tones(x[0])}:
-                bad.append([x, y])
-        ok(not bad and len(cells("#thsong")) == len(once[:6]), "W57 solo TH10 %s: which tones of each chord are in it, a third outside in red (%r)" % (rig, bad[:2]))
-        # 11: the line of targets
-        go(p, "#learn--theory--TH11")
-        s, i, n = L[2], L[3], L[4]
-        cs, tun = L[5], TUN.get(s, "std")
+        for x, y, w in zip(cs, four, win):
+            T = {(th_pc(x[0]) + TH_DEG[k][0]) % 12: k for k in TH_CHORD[x[1]][1].split()}
+            want = {(6 - s, f): T[(o + f) % 12] for s, o in enumerate(TH_OPEN["std"]) for f in range(w[0], w[-1] + 1) if (o + f) % 12 in T}
+            if places(y) != want or any((d["c"] == "h") != (d["k"] in ("3", "b3", "7", "b7")) or (d["c"] == "r") != (d["k"] == "1") for d in y["d"]):
+                bad.append([x[2], sorted(set(places(y)) ^ set(want))[:3]])
+        ok(len(four) == 4 and not bad and len({tuple(w) for w in win}) == 1 and p.evaluate("() => [...document.querySelectorAll('#thsee .thsh .btn')].map(b => b.textContent)") == [x[2] for x in cs], "W57 solo TH11 %s: I vi IV V with their sevenths in one window, root white, third and seventh lit (%r)" % (key, bad[:2]))
         C = cells("#thsee")
-        ok([x[0] for x in C] == [x[0] for x in cs], "W57 solo TH11 %s: the first chords of %s %d (%r)" % (rig, s, i + 1, [x[0] for x in C]))
-        tab = necks("#thtab", "TH11 %s tab" % rig, tun)[0]
-        go_ = [(d["st"], d["f"], TH_OPEN[tun][6 - d["st"]] + d["f"]) for d in tab["d"]]
+        tab = necks("#thtab", "TH11 %s tab" % key)[0]
+        go_ = [(d["st"], d["f"], TH_OPEN["std"][6 - d["st"]] + d["f"]) for d in tab["d"]]
         bad, last = [], None
         for x, t, y in zip(cs, go_, C):
-            guide = [(k, a) for r in x[1] for k, a in tones(x[0], r) if k in (("3", "b3") if last is None else ("3", "b3", "7", "b7"))]
-            near = min([abs(o + f - last) for o in TH_OPEN[tun][1:] for f in range(2, 13) for k, a in guide if (o + f - th_pc(a)) % 12 == 0]) if last else 0
+            guide = [(k, th_name(x[0], k)) for k in TH_CHORD[x[1]][1].split() if k in (("3", "b3") if last is None else ("3", "b3", "7", "b7"))]
+            near = min([abs(o + f - last) for o in TH_OPEN["std"][1:] for f in range(2, 13) for k, a in guide if (o + f - th_pc(a)) % 12 == 0]) if last else 0
             k = [k for k, a in guide if y[1] == "%s · %s" % (a, th_label(k)) and th_pc(a) == t[2] % 12]
-            if not k or last is not None and abs(t[2] - last) != near or not 2 <= t[1] <= 12 or t[2] not in y[3] or not {th_pc(a) for _, a in tones(x[0])} >= {m % 12 for m in y[3]}:
+            if y[0] != x[2] or not k or last is not None and abs(t[2] - last) != near or not 2 <= t[1] <= 12 or t[2] != y[3][-1] or not th_held(y[3][:-1], x):
                 bad.append([x, t, y, near])
             last = t[2]
-        ok(len(go_) == len(cs) and not bad, "W57 solo TH11 %s: a third or seventh of each chord, the nearest to the one before (%r, %r)" % (rig, go_, bad[:2]))
-        G = necks("#thsee", "TH11 %s" % rig)
-        pair = [g for g in G if g["p"] == "aim"]
-        j = next((j for j in range(len(go_) - 1) if abs(go_[j + 1][2] - go_[j][2]) == 1), 0)
-        bad = []
-        for g, z in zip(pair, (j, j + 1)):
-            T = [a for a in [dict((th_pc(a), k) for k, a in tones(cs[z][0]))]][0]
-            lo, hi = min(d["f"] for d in g["d"]), max(d["f"] for d in g["d"])
-            win = [int(x) for x in p.evaluate("k => [...document.querySelectorAll('#thsee svg[data-p=aim]')][k].querySelectorAll('.thn-f').length && [...[...document.querySelectorAll('#thsee svg[data-p=aim]')][k].querySelectorAll('.thn-f')].map(t => t.textContent)", z - j)]
-            want = {(6 - q, f): T[(o + f) % 12] for q, o in enumerate(TH_OPEN[tun]) for f in range(win[0], win[-1] + 1) if (o + f) % 12 in T}
-            if places(g) != want or [(d["st"], d["f"]) for d in g["d"] if d["c"] == "h"] != [go_[z][:2]] or g["tun"] != tun:
-                bad.append([z, sorted(set(places(g)) ^ set(want))[:3]])
-        names = p.inner_text("#thsee .th-mv").replace("\n", "").replace(" ", "")
-        d = go_[j + 1][2] - go_[j][2]
-        ok(len(pair) == 2 and not bad and names.split("·")[0] == "%s→%s" % (C[j][1].split(" ")[0], C[j + 1][1].split(" ")[0]) and ("그대로" if not d else "위" if d > 0 else "아래") in names, "W57 solo TH11 %s: two chords with all their tones in one window, the target red, and how it moves (%r, %r)" % (rig, names, bad[:2]))
-        g = [g for g in G if g["p"] == "aims"][0]
-        ok({(d["st"], d["f"]) for d in g["d"] if d["c"] == "h"} == {z[:2] for z in go_} and {d["k"] for d in g["d"] if d["c"] == "f"} <= set(TH_FIVE["mpent" if song_chords(s, i)[1] else "Mpent"]), "W57 solo TH11 %s: the line on the neck, the key's pentatonic faint" % rig)
-        once = []
-        [once.append(x) for x in n if x not in once]
-        bad = [[x, y] for x, y in zip(once[:8], cells("#thsong")) if y[0] != x[0] or y[1] not in [" · ".join(a for k, a in tones(x[0], r) if k in ("3", "b3", "7", "b7", "bb7")) or "없음" for r in x[1]]]
-        ok(not bad and p.locator("#thsong a").get_attribute("href") == "#rig--%s--cue--%d" % (s, i + 1), "W57 solo TH11 %s: third and seventh of each chord of the 구간 (%r)" % (rig, bad[:2]))
-        sign = p.locator("#thsong [role=img], #thsong .sg").count() > 0 and p.inner_text("#thsong p.row").replace("\n", " ")
-        ok(bool(re.search("잠정|추정|추론|확인", sign or "")) == (s in ("YOU", "ANNIE", "ASSASSIN", "MOTP")), "W57 solo TH11 %s: chords that are open say so (%r)" % (rig, sign))
-        if rig in ("YOU", "HYSTERIA"):
-            for a in (0, 1):
-                T = strokes(play("#view .th-hear [data-th=play] >> nth=%d" % a, 0))
-                want = [t[2] for t in go_] if not a else None
-                good = len(T) == len(cs) and all({m % 12 for m in t[1][:-1]} == {th_pc(q) for _, q in tones(x[0])} and (t[1][-1] == want[z] if want else t[1][-1] % 12 == th_pc(chord_of(x[0])[0]) and abs(t[1][-1] - go_[z][2]) <= 6) for z, (t, x) in enumerate(zip(T, cs)))
-                ok(good, "W57 solo TH11 %s: the chords, over each %s (%r)" % (rig, "its root" if a else "its target", [t[1] for t in T][:2]))
-            for _ in range(20):
-                p.click("[data-th=bpm][data-a='5']")
-            n0 = len({m for m in C[0][3]}) + 1
-            S = play("#view .th-play [data-th=play]", 40, end=False)
-            p.click("[data-th=guide]")
-            p.wait_for_timeout(400)
-            p.evaluate("() => { window.__snd = []; }")
-            p.wait_for_function("() => window.__snd.length > 30", timeout=15000)
-            B = strokes([(t, round(m)) for t, m in p.evaluate("() => window.__snd.map(x => [x[0], window.__pitch(x[1])])")])
-            p.click("[data-th=guide]")
-            p.click("#view .th-play [data-th=play]")
-            T = strokes(S)
-            n1 = len(T[0][1])
-            bars = [T[0], T[1], T[2], T[3]]
-            ok([round(b[0] - a[0], 2) for a, b in zip(bars, bars[1:])] == [0.75] * 3 and bars[0][1][-1] == go_[0][2] and bars[2][1][-1] == go_[1][2] and bars[1][1] == bars[0][1][:-1] and {m % 12 for m in bars[1][1]} == {th_pc(a) for _, a in tones(cs[0][0])}, "W57 solo TH11 %s: a loop to play over, the chord on one and three, the target on one (%r)" % (rig, [t[1] for t in bars]))
-            ok(all(any({m % 12 for m in t[1]} == {th_pc(a) for _, a in tones(x[0])} for x in cs) for t in B[1:-1]) and all(t[1][-1] - t[1][-2] < 13 and len(t[1]) < 7 for t in B[1:-1]), "W57 solo TH11 %s: 기타 소리 off, the chords alone" % rig)
-        # 12, 내 곡에서: the songs whose strings are let down, this one first
-        go(p, "#learn--theory--TH12")
-        rows = p.evaluate("() => [...document.querySelectorAll('#thsong a')].map(a => [a.getAttribute('href').split('--')[1], a.textContent, a.parentNode.textContent, [...((a.parentNode.nextElementSibling || {}).querySelectorAll ? a.parentNode.nextElementSibling.querySelectorAll('.thc') : [])].map(e => [e.dataset.n, e.dataset.u])])")
-        order = sorted(TUN, key=lambda r: (r != rig, list(TUN).index(r)))
-        ok([r[0] for r in rows] == order and all(TH_TNAME[r[1].split(" · ")[1].replace(" ›", "")] == TUN[r[0]] for r in rows), "W57 solo TH12 %s: the three of them by name and tuning (%r)" % (rig, [r[:2] for r in rows]))
-        bad = []
-        for r in rows:
-            i = next(i for i, x in enumerate(SONGS[r[0]]["perform"]["sections"]) if x.get("chords"))
-            once = []
-            [once.append(x) for x in song_chords(r[0], i)[2] if x not in once]
-            for x, y in zip(once, r[3]):
-                a, t = chord_of(x[0])
-                if TUN[r[0]] == "half":
-                    b = chord_of(y[0])
-                    good = y[1] == "= " + x[0] and b[1] == t and (th_pc(b[0]) - th_pc(a)) % 12 == 1
-                else:
-                    f = 0 if y[1] == "개방" else int(y[1].replace("프렛", ""))
-                    good = y[0] == x[0] and (TH_OPEN[TUN[r[0]]][0] + f) % 12 == th_pc(a) and f < 12
-                if not good:
-                    bad.append([r[0], x, y])
-            if len(r[3]) != len(once[:4]):
-                bad.append([r[0], len(r[3])])
-        ok(not bad, "W57 solo TH12 %s: shape and sound, or the fret of each root (%r)" % (rig, bad[:3]))
-        if rig == "LEMON":
-            # ---- TH12 itself
-            for tun in ("std", "half", "dropd", "c6"):
-                pick("tun", tun)
-                D = [a - b for a, b in zip(TH_OPEN[tun], TH_OPEN["std"])]
-                S = [x for x in cells("#thsee")][:6]
-                ok([x[0] for x in S] == TH_TOPEN[tun].split() and [x[3] for x in S] == [[m] for m in TH_OPEN[tun]] and [x[1] for x in S] == ["%d번%s" % (6 - i, " −%d" % -d if d else "") for i, d in enumerate(D)] and [x[2] for x in S] == [bool(d) for d in D], "W57 solo TH12 %s: six strings, what went down in red (%r)" % (tun, S))
-                a, b = [g for g in necks("#thsee", "TH12 " + tun) if g["p"] == "moved"]
-                std = {6: 3, 5: 5, 4: 5, 3: 4, 2: 3, 1: 3}
-                heads = p.evaluate("() => [...document.querySelectorAll('#thsee .thsh .btn')].map(b => b.textContent)")
-                ok({d["st"]: d["f"] for d in a["d"]} == std and {d["st"]: d["f"] for d in b["d"]} == {s: f - D[6 - s] for s, f in std.items()} and [(d["c"] == "h") for d in a["d"] + b["d"]] == [bool(D[6 - d["st"]]) for d in a["d"] + b["d"]], "W57 solo TH12 %s: the shape where it was, and where it has the same name" % tun)
-                ok(th_held([d["m"] for d in b["d"]], ("G", "maj")) and heads[1] == "같은 이름 = G" and heads[0] == {"std": "같은 자리 = G", "half": "같은 자리 = G♭"}.get(tun, "같은 자리") and (tun in ("dropd", "c6") or th_held([d["m"] for d in a["d"]], ("G♭" if tun == "half" else "G", "maj"))), "W57 solo TH12 %s: what both are called as they sound (%r)" % (tun, heads))
-                tab = p.evaluate("() => [...document.querySelectorAll('#thtab .tht-c')].map(c => [c.querySelector('.tht-u').textContent, [...c.querySelectorAll('[data-thm]')].map(g => [Number(g.dataset.st), Number(g.dataset.f), Number(g.dataset.thm), g.dataset.n])])")
-                low, bad = TH_TOPEN[tun].split()[0], []
-                for k, (u, N) in zip(("1", "b3", "4", "b3"), tab):
-                    r, m0 = th_name(low, k), TH_OPEN[tun][0] + TH_DEG[k][0]
-                    full = {6: m0, 5: m0 + 7, 4: m0 + 12}
-                    want = [[s, m - TH_OPEN[tun][6 - s], m, th_name(r, "5") if s == 5 else r] for s, m in full.items() if m >= TH_OPEN[tun][6 - s]]
-                    if N != want or u != (r + "5" if len(want) > 1 else r):
-                        bad.append([u, N, want])
-                ok(len(tab) == 4 and not bad, "W57 solo TH12 %s: power chords with the root on the sixth string (%r)" % (tun, bad[:1]))
-                if tun == "dropd":
-                    ok(all(len({x[1] for x in N}) == 1 for _, N in tab), "W57 solo TH12: in Drop D one finger holds them")
-                if tun in ("half", "dropd"):
-                    T = strokes(play("#view .th-hear [data-th=play] >> nth=1", 0))
-                    ok([m for t in T for m in t[1]] == [TH_OPEN[tun][6 - s] + std[s] for s in (6, 5, 4, 3, 2, 1)] * 2, "W57 solo TH12 %s: the same frets as they sound now" % tun)
-            T = strokes(play("#view .th-hear [data-th=play] >> nth=0", 0))
-            ok([m for t in T for m in t[1]][:6] == [TH_OPEN["std"][6 - s] + std[s] for s in (6, 5, 4, 3, 2, 1)], "W57 solo TH12: and in standard tuning")
-            for mv in (-2, -1, 1, 2, 3):
-                pick("mv", mv)
-                S = cells("#thsee")[6:10]
-                key = {-2: "B♭", -1: "B", 1: "D♭", 2: "D", 3: "E♭"}[mv]
-                ok([x[:2] for x in S] == [[th_chord(r, "C")[2], "= " + th_chord(r, key)[2]] for r in ("I", "V", "vi", "IV")] and all(th_held(x[3], th_chord(r, key)) for x, r in zip(S, ("I", "V", "vi", "IV"))), "W57 solo TH12 %+d: the shape, and what it sounds (%r)" % (mv, [x[:2] for x in S]))
+        ok(len(go_) == len(C) == 4 and not bad and len({z[:2] for z in go_}) == 4, "W57 solo TH11 %s: from the third of the first on, the nearest third or seventh of each (%r, %r)" % (key, go_, bad[:2]))
+        ok({(d["st"], d["f"]) for d in g["d"] if d["c"] == "h"} == {z[:2] for z in go_} and {d["k"] for d in g["d"] if d["c"] == "f"} == set(TH_FIVE["Mpent"]) and g["root"] == key, "W57 solo TH11 %s: the line on the neck, the key's pentatonic faint" % key)
+    for a in (0, 1):
+        T = strokes(play("#view .th-hear [data-th=play] >> nth=%d" % a, 0))
+        good = len(T) == 4 and all(th_held(t[1][:-1], x) and (t[1][-1] == z[2] if not a else t[1][-1] % 12 == th_pc(x[0]) and abs(t[1][-1] - z[2]) <= 6) for t, x, z in zip(T, cs, go_))
+        ok(good, "W57 solo TH11: the chords, over each %s (%r)" % ("its root" if a else "its target", [t[1] for t in T][:2]))
+    for _ in range(20):
+        p.click("[data-th=bpm][data-a='5']")
+    S = play("#view .th-play [data-th=play]", 40, end=False)
+    p.click("[data-th=guide]")
+    p.wait_for_timeout(400)
+    p.evaluate("() => { window.__snd = []; }")
+    p.wait_for_function("() => window.__snd.length > 30", timeout=15000)
+    B = strokes([(t, round(m)) for t, m in p.evaluate("() => window.__snd.map(x => [x[0], window.__pitch(x[1])])")])
+    p.click("[data-th=guide]")
+    p.click("#view .th-play [data-th=play]")
+    T = strokes(S)[:4]
+    ok([round(b[0] - a[0], 2) for a, b in zip(T, T[1:])] == [0.75] * 3 and T[0][1][-1] == go_[0][2] and T[2][1][-1] == go_[1][2] and T[1][1] == T[0][1][:-1] and th_held(T[1][1], cs[0]), "W57 solo TH11: a loop to play over, the chord on one and three, the target on one (%r)" % [t[1] for t in T])
+    ok(all(any(th_held(t[1], x) for x in cs) for t in B[1:-1]), "W57 solo TH11: 기타 소리 off, the chords alone")
+    go(p, "#learn--theory--TH12")
+    use("TH12")
+    for tun in ("std", "half", "dropd", "dropc"):
+        pick("tun", tun)
+        D = [a - b for a, b in zip(TH_OPEN[tun], TH_OPEN["std"])]
+        S = [x for x in cells("#thsee")][:6]
+        ok([x[0] for x in S] == TH_TOPEN[tun].split() and [x[3] for x in S] == [[m] for m in TH_OPEN[tun]] and [x[1] for x in S] == ["%d번%s" % (6 - i, " −%d" % -d if d else "") for i, d in enumerate(D)] and [x[2] for x in S] == [bool(d) for d in D], "W57 solo TH12 %s: six strings, what went down in red (%r)" % (tun, S))
+        a, b = [g for g in necks("#thsee", "TH12 " + tun) if g["p"] == "moved"]
+        std = {6: 3, 5: 5, 4: 5, 3: 4, 2: 3, 1: 3}
+        heads = p.evaluate("() => [...document.querySelectorAll('#thsee .thsh .btn')].map(b => b.textContent)")
+        ok({d["st"]: d["f"] for d in a["d"]} == std and {d["st"]: d["f"] for d in b["d"]} == {s: f - D[6 - s] for s, f in std.items()} and [(d["c"] == "h") for d in a["d"] + b["d"]] == [bool(D[6 - d["st"]]) for d in a["d"] + b["d"]], "W57 solo TH12 %s: the shape where it was, and where it has the same name" % tun)
+        ok(th_held([d["m"] for d in b["d"]], ("G", "maj")) and heads[1] == "같은 이름 = G" and heads[0] == {"std": "같은 자리 = G", "half": "같은 자리 = G♭"}.get(tun, "같은 자리") and (tun in ("dropd", "dropc") or th_held([d["m"] for d in a["d"]], ("G♭" if tun == "half" else "G", "maj"))), "W57 solo TH12 %s: what both are called as they sound (%r)" % (tun, heads))
+        tab = p.evaluate("() => [...document.querySelectorAll('#thtab .tht-c')].map(c => [c.querySelector('.tht-u').textContent, [...c.querySelectorAll('[data-thm]')].map(g => [Number(g.dataset.st), Number(g.dataset.f), Number(g.dataset.thm), g.dataset.n])])")
+        low, bad = TH_TOPEN[tun].split()[0], []
+        for k, (u, N) in zip(("1", "b3", "4", "b3"), tab):
+            r, m0 = th_name(low, k), TH_OPEN[tun][0] + TH_DEG[k][0]
+            full = {6: m0, 5: m0 + 7, 4: m0 + 12}
+            want = [[s, m - TH_OPEN[tun][6 - s], m, th_name(r, "5") if s == 5 else r] for s, m in full.items() if m >= TH_OPEN[tun][6 - s]]
+            if N != want or u != (r + "5" if len(want) > 1 else r):
+                bad.append([u, N, want])
+        ok(len(tab) == 4 and not bad, "W57 solo TH12 %s: power chords with the root on the sixth string (%r)" % (tun, bad[:1]))
+        if tun in ("dropd", "dropc"):
+            ok(all(len({x[1] for x in N}) == 1 for _, N in tab), "W57 solo TH12 %s: one finger holds them" % tun)
+        if tun in ("half", "dropd"):
+            T = strokes(play("#view .th-hear [data-th=play] >> nth=1", 0))
+            ok([m for t in T for m in t[1]] == [TH_OPEN[tun][6 - s] + std[s] for s in (6, 5, 4, 3, 2, 1)] * 2, "W57 solo TH12 %s: the same frets as they sound now" % tun)
+    T = strokes(play("#view .th-hear [data-th=play] >> nth=0", 0))
+    ok([m for t in T for m in t[1]][:6] == [TH_OPEN["std"][6 - s] + std[s] for s in (6, 5, 4, 3, 2, 1)], "W57 solo TH12: and in standard tuning")
+    for mv in (-2, -1, 1, 2, 3):
+        pick("mv", mv)
+        S = cells("#thsee")[6:10]
+        key = {-2: "B♭", -1: "B", 1: "D♭", 2: "D", 3: "E♭"}[mv]
+        ok([x[:2] for x in S] == [[th_chord(r, "C")[2], "= " + th_chord(r, key)[2]] for r in ("I", "V", "vi", "IV")] and all(th_held(x[3], th_chord(r, key)) for x, r in zip(S, ("I", "V", "vi", "IV"))), "W57 solo TH12 %+d: the shape, and what it sounds (%r)" % (mv, [x[:2] for x in S]))
 
-            def q12(Q, ask, opts):
-                m = re.match(r"(?:카포 (\d)칸|(반음|온음) 내림 튜닝)에서 ([A-G]m?) 모양의 소리", ask)
-                if m:
-                    d = int(m.group(1)) if m.group(1) else {"반음": -1, "온음": -2}[m.group(2)]
-                    return [o for o in opts if (th_pc(o.rstrip("m")) - th_pc(m.group(3)[0]) - d) % 12 == 0 and o.endswith("m") == m.group(3).endswith("m")]
-                t, n = re.match(r"(.+) 튜닝, 6번 줄에서 ([A-G]) 자리", ask).groups()
-                return [o for o in opts if (TH_OPEN[TH_TNAME[t]][0] + int(o)) % 12 == th_pc(n)]
-            quiz("TH12", q12)
-            # the address of the block the lesson names
-            p.locator("#thsee a").click()
-            p.wait_for_function("() => location.hash === '#learn--model--drop-tune'")
-            ok("Drop Tune" in p.inner_text("#view h2"), "W57 solo TH12: the block's page")
-        c.close()
-    # ---- without chords and without other tunings: a plain example
+    def q12(Q, ask, opts):
+        m = re.match(r"(?:카포 (\d)칸|(반음|온음) 내림 튜닝)에서 ([A-G]m?) 모양의 소리", ask)
+        if m:
+            d = int(m.group(1)) if m.group(1) else {"반음": -1, "온음": -2}[m.group(2)]
+            return [o for o in opts if (th_pc(o.rstrip("m")) - th_pc(m.group(3)[0]) - d) % 12 == 0 and o.endswith("m") == m.group(3).endswith("m")]
+        t, n = re.match(r"(.+) 튜닝, 6번 줄에서 ([A-G]) 자리", ask).groups()
+        return [o for o in opts if (TH_OPEN[TH_TNAME[t]][0] + int(o)) % 12 == th_pc(n)]
+    quiz("TH12", q12)
+    # the address of the block the lesson names
+    p.locator("#thsee a").click()
+    p.wait_for_function("() => location.hash === '#learn--model--drop-tune'")
+    ok("Drop Tune" in p.inner_text("#view h2"), "W57 solo TH12: the block's page")
+    c.close()
+    # ---- nothing of it hangs on the songs: another song opened, and none at all, the same page
     c, p = phone()
+    page = lambda: [p.evaluate("h => { location.hash = h; return 0; }", "#learn--theory--" + x) or p.wait_for_timeout(120) or p.evaluate("() => document.querySelector('#view .th').innerHTML") for x in ("TH10", "TH11", "TH12")]
+    was = page()
+    go(p, "#rig--HYSTERIA")
+    ok(page() == was, "W57 solo: another song opened, the same lessons")
     p.evaluate("() => FLEX.rigs.forEach(r => { r.tuning = '표준'; if (r.perform) r.perform.sections.forEach(s => { delete s.chords; }); })")
-    for lid in ("TH10", "TH11", "TH12"):
-        go(p, "#learn--theory--" + lid)
-        o = p.evaluate("() => { const e = document.getElementById('thsong'); return [e.querySelectorAll('.thc').length, e.querySelectorAll('a').length]; }")
-        ok(o[0] >= 4 and o[1] == 0, "W57 solo %s: without a song, an example (%r)" % (lid, o))
-        necks("#thsee", lid + " without a song")
-    go(p, "#learn--theory--TH11")
-    ok([x[0] for x in cells("#thsee")] == ["Dm7", "G7", "Cmaj7", "Am7"], "W57 solo TH11: without a song ii V I vi")
+    go(p, "#learn")
+    titles = [x["title"] for x in json.load(open(os.path.join(ROOT, "data", "songs.json"), encoding="utf-8"))["songs"]]
+    ok(page() == was and not [x for x in titles for y in was if re.search(r"(?<![a-z])%s(?![a-z])" % re.escape(x), y)], "W57 solo: no song of this manual in them")
     c.close()
     # ---- how they look, at every size, with a question answered
     for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4"), ((320, 568), "1.4")):
@@ -38836,7 +38756,7 @@ def w57_solo(browser, kw):
                 t = p.evaluate("() => document.getElementById('hdrttl').textContent")
                 ok(t == LJ[lid]["t"], "W57 solo %s: the header names the lesson, without its count (%r)" % (lid, t))
                 words = p.evaluate("() => { const v = document.querySelector('#view .th').cloneNode(true); v.querySelectorAll('svg, button, a, .thr, .thmv, .thu').forEach(e => e.remove()); return v.textContent.replace(/\\s+/g, '').length; }")
-                ok(words < 380 and p.evaluate("() => [...document.querySelectorAll('#view .th > section > .sech')].map(e => e.textContent)") == ["보기", "듣기", "쳐 보기", "맞혀 보기", "내 곡에서"], "W57 solo %s: the five steps, half a screen of letters (%d)" % (lid, words))
+                ok(words < 380 and p.evaluate("() => [...document.querySelectorAll('#view .th > section > .sech')].map(e => e.textContent)") == ["보기", "듣기", "쳐 보기", "맞혀 보기", "어디에 쓰나"], "W57 solo %s: the five steps, half a screen of letters (%d)" % (lid, words))
         c.close()
     ok(not errs, "W57 solo: no page error (%r)" % errs[:2])
 
