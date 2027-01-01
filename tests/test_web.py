@@ -8373,7 +8373,8 @@ def w38_gpt3(browser, kw):
     ctx, page, errs = opened(st, wait=False)
     wait_st(page, "읽기 실패")
     page.wait_for_timeout(300)
-    ok(page.locator("#frr [data-slot]").count() == 0 and not page.locator("#frr [data-a='save']").is_visible() and "쓰기 멈춤" in lock_txt(page) and not dev_writes(st),
+    # v0.34.2: nothing read yet, so 편집 says why in full in place of the lock line
+    ok(page.locator("#frr [data-slot]").count() == 0 and not page.locator("#frr [data-a='save']").is_visible() and "읽기 실패: 기기 응답에 Rig 이름이 없음" in page.locator("#frr-ebox").inner_text() and not dev_writes(st),
        "W38 v0.24.1 snapshot_partial the first read with a null rig answer is a failed read (%r)" % stx(page))
     ctx.close()
     # a normal empty chain (14 empty slots) and a missing device-name answer still read
@@ -36809,7 +36810,7 @@ def w56_state(browser, kw):
         st["at_put"] = {2: lambda st: st.__setitem__("down", True)}
         st["puts"] = 0
         tap(page, "#frr-pn [data-a='sccopy'][data-v='all']")
-        rem_until(page, lambda: "bad" in point(page) and "멈춤" in line(page) and "다시 읽기" in txt(page, ".acts"), 300)
+        rem_until(page, lambda: "bad" in point(page) and "멈춤" in line(page) and page.evaluate("() => { const b = %s.querySelector(\".acts [data-a='reload']\"); return !!b && !b.disabled; }" % R), 300)
         rem_quiet(page, st)
         rclose(page)
         return st, ctx, page, errs
