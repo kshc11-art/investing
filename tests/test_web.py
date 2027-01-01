@@ -12054,7 +12054,7 @@ def w51_todo(browser, kw):
     page.locator("#frr [data-cell='1:8']").click()
     w51_done(page, st)
     r = same(page, 1, "e) a Scene key read back different")
-    ok(r and r[0] == "확인 안 된 값" + "A1 8 Graphic EQ 켬 보냄, 읽음 끔" + "다시 읽기로 확인", "W51 todo e) its row (%r)" % r)
+    ok(r and r[0] == "확인 안 된 값" + "A1 8 Graphic EQ 켬 보냄, 읽음 끔" + "지금대로", "W51 todo e) its row (%r)" % r)
     rtab(page, "edit", "table")
     rslot(page, 3)
     page.wait_for_selector("#frr-pn [data-k='Drive']", timeout=5000)
@@ -12077,6 +12077,26 @@ def w51_todo(browser, kw):
     w51_done(page, st)
     same(page, 0, "e) both as sent")
     ok(not errs, "W51 todo e) page errors: %s" % errs[:3])
+    ctx.close()
+    # the unit holds another value for good (the Rig was called again there): 다시 읽기 cannot end it, 지금대로 does, without a request
+    st = dev_you()
+    ctx, page, errs = rem_page(browser, kw, st)
+    page.evaluate(W51_NET, {"when": "", "mute": "FootSwitch"})
+    page.locator("#frr [data-cell='1:8']").click()
+    w51_done(page, st)
+    page.locator("#frr .acts [data-a='reload']").click()
+    rem_quiet(page, st, 600)
+    same(page, 1, "e) after 다시 읽기")
+    rtab(page, "edit")
+    n0 = len(st["log"])
+    page.locator("#frr-todo [data-a='hdkeep']").click()
+    page.wait_for_timeout(200)
+    l, n = page.locator("#frr-last").inner_text(), st["log"][n0:]
+    r = same(page, 0, "e) 지금대로")
+    ok("확인 안 된 값: 지금대로 둠" in l and n == [] and not errs, "W51 todo e) 지금대로 drops the note, no request (%r, %r, %r)" % (l[:120], n, errs[:2]))
+    page.locator("#frr .acts [data-a='reload']").click()
+    rem_quiet(page, st, 600)
+    same(page, 0, "e) and it stays away")
     ctx.close()
 
     # ================================================================ f) never while a knob turns, never for another rig
@@ -31569,8 +31589,9 @@ def w53_fast(browser, kw):
     ctx, page, errs = start(st, slot=0)
     n0 = len(dev_writes(st))
     add = lambda t: (rslot(page, 12), page.locator("#frr-pn [data-add='%d']" % TW.index(t)).click(), page.wait_for_timeout(200), rem_quiet(page, st))
-    add("Para EQ")
-    ok("Para EQ: 2번 칸에 있음 · 둘째는 Para EQ 2 고르기" in line(page) and len(dev_writes(st)) == n0, "W53 블록 넣기 of a kind that stands: the list's own second entry is named, 0 writes (%r)" % line(page)[:120])
+    off = lambda a: [[b.is_disabled(), b.get_attribute("data-in")] for b in [page.locator("#frr-pn [%s='%d']" % (a, TW.index(t))) for t in ("Para EQ", "Para EQ 2")]]
+    rslot(page, 12)
+    ok(off("data-add") == [[True, "2"], [False, None]], "W53 블록 넣기 of a kind that stands: its slot beside it, not to be pressed; the list's own second entry is (%r)" % off("data-add"))
     add("Para EQ 2")
     ok(st["chain"][11] == TW.index("Para EQ 2") and "12번 칸에 Para EQ 2 넣음" in line(page), "W53 that entry goes in (%r)" % line(page)[:100])
     n0 = len(dev_writes(st))
@@ -31578,9 +31599,7 @@ def w53_fast(browser, kw):
     page.locator("#frr-tabs [data-a='tab'][data-v='edit']").dispatch_event("click")
     rclose(page)
     rslot(page, 13)
-    page.locator("#frr-pn [data-add='%d']" % TW.index("Para EQ 2")).click()
-    page.wait_for_timeout(300)
-    ok("Para EQ 2: 12번 칸에 있음 · 넣지 않음" in line(page) and len(dev_writes(st)) == n0, "W53 a third one: 0 writes (%r)" % line(page)[:100])
+    ok(off("data-add") == [[True, "2"], [True, "12"]] and not page.locator("#frr-pn [data-add='%d']" % TW.index("Tri Fuzz")).is_disabled(), "W53 a third one: neither can be pressed, their slots stand beside them (%r)" % off("data-add"))
     ctx.close()
     st = twin(False)
     st["chain"] = [1, 2, 0, 4, 5, 6, 7, 8, 9, 10, 3, 0, 0, 0]
@@ -31601,9 +31620,7 @@ def w53_fast(browser, kw):
     page.locator("#frr [data-a='put']").click()
     page.locator("#frr [data-a='gap'][data-v='8']").click()
     rem_quiet(page, st)
-    page.locator("#frr-pn [data-a='gapadd'][data-v='%d']" % TW.index("Para EQ")).click()
-    page.wait_for_timeout(200)
-    ok("Para EQ: 2번 칸에 있음 · 둘째는 Para EQ 2 고르기" in line(page) and len(dev_writes(st)) == n0, "W53 the new block of 사이에 넣기 the same, before anything is moved (%r)" % line(page)[:120])
+    ok(off("data-a='gapadd'][data-v") == [[True, "2"], [False, None]] and len(dev_writes(st)) == n0, "W53 the list of 사이에 넣기 the same (%r)" % off("data-a='gapadd'][data-v"))
     ctx.close()
     # the unit gives the second one the first one's number while that is out: the one that moves goes in under the number that is free now,
     # and nothing is put on the other (v0.34.2; before, the run stopped with the block out)
@@ -32057,10 +32074,8 @@ def w53_kind(browser, kw):
     c = chips()
     ok(c[-1][0] == "etc" and c[-1][2] == "그 밖 1개" and btns()[-1][0] == "Zzz" and [h[1] for h in heads("p") if h[0] == "drive"][-1] == "그 밖1",
        "W53 그 밖 last, and under the sub-heads of a kind (%r)" % c[-1])
-    n0 = len(dev_writes(st))
-    page.locator("#frr-pn [data-add]", has_text=re.compile("^Para EQ$")).click()
-    page.wait_for_timeout(400)
-    ok(len(dev_writes(st)) == n0 and "Para EQ 2 고르기" in page.locator("#frr-st").inner_text(), "W53 a block that stands with a second entry in the list: not sent, the entry named (%s)" % page.locator("#frr-st").inner_text())
+    a, b = [page.locator("#frr-pn [data-add]", has_text=re.compile("^%s$" % x)) for x in ("Para EQ", "Para EQ 2")]
+    ok(a.is_disabled() and a.get_attribute("data-in") == "2" and not b.is_disabled(), "W53 a block that stands with a second entry in the list: not to be pressed, its slot beside it, the entry is (%r)" % a.get_attribute("data-in"))
     ctx.close()
 
     # 6 사이에 넣기: the same list (one Para EQ, so that the blocks after 8 may move)
@@ -32653,7 +32668,7 @@ def main_jobs(jobs):
     sys.exit(1 if fails or not n else 0)
 
 
-DG_HOOK = """window.__dg = { add: function (n, i) { addBlock(n, i); }, S: S, MV: MV, CV: CV, DG: DG, SL: SL, load: function () { return load(); }, draw: function () { drawGrid(); }, ordSlots: ordSlots, ordSteps: ordSteps, ordPlan: ordPlan, ordTime: ordTime, rigKey: rigKey,
+DG_HOOK = """window.__dg = { mv: function (n, d) { moveBlock(S.slots[n - 1], d); }, add: function (n, i) { addBlock(n, i); }, S: S, MV: MV, CV: CV, DG: DG, SL: SL, load: function () { return load(); }, draw: function () { drawGrid(); }, ordSlots: ordSlots, ordSteps: ordSteps, ordPlan: ordPlan, ordTime: ordTime, rigKey: rigKey,
   of: function () { return S.slots.filter(function (s) { return !s.empty; }).map(function (s) { return s.n; }); },
   plan: function (want, hand) { return ordPlan(S.slots, want, hand); },
   go: function (want, hand) { var p = ordPlan(S.slots, want, hand); return p.why || ordGo({ rk: rigKey(S.rigs), sl: S.slots.slice(), l: p.l }); } };
@@ -33001,6 +33016,29 @@ def w53_stop(browser, kw):
     ok("다시 부르기" in " ".join(white()), "W53 without it the Scene to call again is strong as before (%r)" % white())
     ok(not errs, "W53 stop: no page errors at all (%r)" % errs[:3])
     ctx.close()
+
+    # a Scene called by foot while the last writes of a run go out: every 켜짐 as that Scene has it, nothing said to differ, the next drop goes
+    bad, hit = [], 0
+    for at in range(5, 19):
+        st = dg_unit()
+        for n in (1, 2, 3):
+            for k in range(1, 15):
+                st["fs"]["props"]["Scene%d_%d_Mode" % (n, k - 1)] = (2 if n == 3 else 1) if k in (7, 8) else 1 + (n + k) % 2 if st["chain"][k - 1] else 0
+        dev_fire(st, 3)
+        ctx, page, e = dg_open(browser, kw, st, settle=400)
+        fired = []
+        st["puts"], st["at_put"] = 0, {at: lambda st: (fired.append(1), dev_fire(st, 2))}
+        w = page.evaluate("() => __dg.of()")
+        w[6], w[7] = w[7], w[6]
+        page.evaluate("(a) => __dg.go(a, 8)", w)
+        dg_done(page, st)
+        l = dg_line(page)
+        on = [(k, st["objs"][dev_obj_name(st["chain"], k, st["types"]).replace(" ", "_")]["props"]["On"], st["fs"]["props"]["Scene2_%d_Mode" % (k - 1)]) for k in (7, 8)]
+        hit += bool(fired)
+        if fired and ("다름" in l or page.evaluate("() => !!__dg.MV.diff || !!__dg.MV.pend") or any(x != (m == 1) for _, x, m in on)):
+            bad.append((at, l[:170], on))
+        ctx.close()
+    ok(hit >= 4 and not bad, "W53 a Scene called by foot near the end of a run: 켜짐 as it has it, nothing left to clear (%d, %r)" % (hit, bad[:3]))
 
 
 W54_FS = "/Evil/Engine/FootSwitch"
@@ -33920,6 +33958,23 @@ def w53_lift(browser, kw):
     if f.real:  # what the browser does with a swipe: real touches only
         ok(dg("R.querySelector('.scr').scrollTop") > top + 40, "W53 lift: it scrolls the list (%r from %r)" % (dg("R.querySelector('.scr').scrollTop"), top))
 
+    # the rest is a rest: 0.4 s within 4 px. A slow scroll that starts on a row (12 to 25 px/s) lifts nothing, a thumb that trembles by 2 to 3 px
+    # does. Driven in the page by its own clock, so that a slow machine changes nothing
+    page.evaluate(DG_FINGER)
+    SLOW = """(a) => new Promise(done => { const R = document.getElementById('__flexrig_remote').shadowRoot, [x, y, v, ms] = a, J = [[0, 2], [2, -1], [-2, 2], [3, 0], [0, -2]]; let n = 0, at = 0;
+      window.__finger('touchStart', [[x, y]]); const t0 = performance.now(), id = setInterval(() => { const t = performance.now() - t0, j = v ? [0, 0] : J[n++ % 5]; if (!at && R.querySelector('.r.lift')) at = t;
+        if (t >= ms || at) { clearInterval(id); window.__finger('touchEnd'); setTimeout(() => done(at), 60); } else window.__finger('touchMove', [[x + j[0], y - v * t / 1000 + j[1]]]); }, 8); })"""
+    page.evaluate("() => { document.getElementById('__flexrig_remote').shadowRoot.querySelector('.scr').scrollTop = 0; }")
+    for v in (12, 20, 25):
+        x, y = at(4, 290)
+        a = page.evaluate(SLOW, [x, y, v, 1500])
+        page.wait_for_timeout(150)
+        ok(a == 0 and up() == "" and rows() == first and len(dev_writes(st)) == n and not dg("!!D.d") and dg("S.sheet") == "", "W53 lift: a scroll of %d px/s from a row lifts nothing (%r)" % (v, a))
+    x, y = at(4, 290)
+    a = page.evaluate(SLOW, [x, y, 0, 3000])
+    page.wait_for_timeout(150)
+    ok(a >= 395 and up() == "" and rows() == first and len(dev_writes(st)) == n, "W53 lift: a trembling thumb lifts after 0.4 s, let go in place nothing (%r)" % a)
+
     # 3 a row that has to stay says why, its release opens nothing; 고르기: a row is its tick
     f.send("touchStart", at(2, 290))
     rem_until(page, lambda: "옮기지 않음" in dg_line(page), 60)
@@ -33965,12 +34020,14 @@ def w53_pair(browser, kw):
 
     def unit(rule, ms=0, **v):
         st = dg_unit()
-        st["types"], st["chain"], st["objs"], st["rule"], st["rule_ms"] = TW, YOU_CHAIN[:10] + [TW.index("Para EQ 2"), 0, 0, 0], {}, rule, ms
+        st["types"], st["chain"], st["objs"], st["rule"], st["rule_ms"] = TW, v.get("chain") or YOU_CHAIN[:10] + [TW.index("Para EQ 2"), 0, 0, 0], {}, rule, ms
         for k in range(1, 15):
             dev_make(st, k)
         st["objs"]["Para_EQ"]["props"].update(v.get("a", {"Gain1": 0.31, "Freq1": 0.62}))
         st["objs"]["Para_EQ_2"]["props"].update(v.get("b", {"Gain1": 0.77, "Freq1": 0.18}))
         for i, k in enumerate(("Palace_OD", "Amp", "Cab", "Graphic_EQ")):
+            if k not in st["objs"]:
+                continue
             for n, x in st["objs"][k]["props"].items():
                 if isinstance(x, float):
                     st["objs"][k]["props"][n] = round(0.11 + 0.17 * i, 2)
@@ -34052,6 +34109,34 @@ def w53_pair(browser, kw):
                     bad.append((how, "the screen names another block for slot %d" % n))
             rem_quiet(page, st, 100)
         ok(not bad and took.get(rule, 0) >= 4, "W53 pair (%s, %d ms): every block of both where it was sent, with its own values and states (%d runs, %r, refused %r)" % (rule, ms, took.get(rule, 0), bad[:2], [x for x in said if x][:2]))
+        ctx.close()
+
+    # 1b side by side: 앞 칸 · 뒤 칸 would take both out in one run, and then no slot says which is which. Not offered, with the way that
+    #    goes; the same step on the list moves one of the two past the other
+    for rule in ("written", "order", "age", "young", "stale"):
+        st = unit(rule, chain=[1, 2, TW.index("Para EQ 2"), 4, 5] + [0] * 9)
+        ctx, page = open_(st)
+        why, n = "같은 종류 둘이 나란히 · 순서는 목록에서 끌어서", len(dev_writes(st))
+        got = []
+        for k, d in ((2, 1), (3, -1)):
+            rslot(page, k)
+            rem_until(page, lambda: page.locator("#frr-pn p[data-mv]").count() and "확인 중" not in page.locator("#frr-pn p[data-mv]").inner_text(), 60)
+            got.append([page.locator("#frr-pn [data-a='mv'][data-v='%d']" % d).count(), page.locator("#frr-pn [data-a='mv'][data-v='%d']" % -d).count(), why in page.locator("#frr-pn p[data-mv]").inner_text()])
+            page.evaluate("(a) => __dg.mv(a[0], a[1])", [k, d])
+            page.wait_for_timeout(100)
+            rclose(page)
+            rem_quiet(page, st, 100)
+        ok(got == [[0, 1, True], [0, 1, True]] and len(dev_writes(st)) == n, "W53 pair (%s) side by side: the step onto the other one is not offered, and says why (%r)" % (rule, got))
+        t0 = truth(st)
+        w = page.evaluate("() => __dg.of()")
+        w[1], w[2] = w[2], w[1]
+        p = page.evaluate("(a) => __dg.plan(a, 2)", w)
+        page.evaluate("(a) => __dg.go(a, 2)", w)
+        dg_done(page, st)
+        l = dg_line(page)
+        other = 2 in [x["from"] for x in p["l"]] and 3 not in [x["from"] for x in p["l"]] and st["pair"][3][2]["props"] == t0[3][1]
+        ok(other and not moved(st, t0, p["l"]) and "맞음" in l if rule != "stale" else other and ("기기에서 Rig 다시 불러오기" in l or not moved(st, t0, p["l"])),
+           "W53 pair (%s) side by side: by the list one goes past the other (%r, %r)" % (rule, l[:130], p))
         ctx.close()
 
     # 2 the one that stays changes under the run (a hand on the unit), or the unit gives the names wrongly for a while longer than the run
@@ -36312,6 +36397,30 @@ def w55_track(browser, kw):
     for r in held["l"]:
         st["_handle"](r)
     rem_quiet(page, st)
+    ctx.close()
+    # the connection gone and back under a finger that stays: the unit is read again, and the finger has to start anew
+    st = eq()
+    ctx, page, errs2, f = opened(st)
+    page.evaluate("() => { window.__flexrigRemote.retry = true; }")
+    x, y = at(page, kd("MidGain"))
+    f.go((x, y), (x + 20, y))
+    rem_until(page, lambda: abs(st["objs"]["Graphic_EQ"]["props"]["MidGain"] - .6) > .02, 60)
+    page.wait_for_timeout(150)
+    v1 = st["objs"]["Graphic_EQ"]["props"]["MidGain"]
+    st["down"] = True
+    for i in range(1, 9):
+        f.send("touchMove", (x + 20 + 8 * i, y))
+        page.wait_for_timeout(40)
+    gone = rem_until(page, lambda: re.search("연결 안 됨|다시 연결 중|실패", js(page, "return q('#frr-st').textContent;") + last(page)), 100)
+    st["down"] = False
+    back = gone and rem_until(page, lambda: "다시 연결됨" in js(page, "return q('#frr-st').textContent;") + last(page), 300)
+    n0 = len(st["log"])
+    for i in range(1, 4):
+        f.send("touchMove", (x + 84 - 2 * i, y))
+        page.wait_for_timeout(90)
+    f.send("touchEnd")
+    page.wait_for_timeout(300)
+    ok(back and not puts(st, n0) and st["objs"]["Graphic_EQ"]["props"]["MidGain"] == v1 and not errs2, "W55 d) the connection was gone under the finger: no jump after it (%r, %r, %r)" % (back, puts(st, n0), st["objs"]["Graphic_EQ"]["props"]["MidGain"]))
     ok(not errs, "W55 d) no page errors: %s" % errs[:3])
     ctx.close()
 
@@ -36793,7 +36902,7 @@ def w56_block2(browser, kw):
       : e.matches('h3') ? e.textContent : (e.dataset.k ? [e] : Array.from(e.querySelectorAll('[data-k]'))).map(x => x.dataset.k).join('|'));"""
     head = lambda page: js(page, "return q('#frr-kph span').textContent;")
     puts = lambda st, n0: [(p.rsplit("/", 1)[1], b) for m, p, b in st["log"][n0:] if m == "PUT"]
-    SLOT = {"Para EQ": 2, "Palace OD": 3, "Amp": 4, "Cab": 5, "BBD Delay": 9}
+    SLOT = {"Para EQ": 2, "Palace OD": 3, "Amp": 4, "Cab": 5, "BBD Delay": 9, "AIR Reverb": 10}
     seen = []
 
     def opened(name, props=None, size=(390, 844), z=None, rig="TST-YOU", **k):
@@ -36993,6 +37102,10 @@ def w56_block2(browser, kw):
     ok([x[1] for x in res] == [True] * 5 and asked[1][1] == "9.5 kHz", "W56 block f) either form is taken: 10100, 12 and 9.8 (kHz offered), 3.25k, 10100.4 Hz (%r, %r)" % (res, [x[1] for x in asked]))
     n = typed("Freq1", "1", sends=False)
     ok(n == [] and "범위 밖" in js(page, "return q('#frr').innerText;"), "W56 block f) 1 where Hz is offered is out of the range, not 1 kHz (%r)" % n)
+    typed("Freq1", "200")
+    a = last()
+    n = typed("Freq1", "1", sends=False)
+    ok("200" in a and n == [] and "범위 밖" in last(), "W56 block f) the same refusal after a value that went out is said again (%r, %r)" % (a, last()))
     st["objs"]["Para_EQ"]["props"]["Freq3"] = 0.50321
     rclose(page)
     show(page, st, "Para EQ")
@@ -37005,6 +37118,13 @@ def w56_block2(browser, kw):
     show(page, st, "BBD Delay")
     c = js(page, KC)
     ok([c[k] for k in ("Delay", "Feedback", "LFODepth")] == ["478 ms", "30", "10"] and not any(re.search(r"\.\d*0( |$)", x) for x in c.values() if "dB" not in x), "W56 block f) a delay: ms, and no unit where none is known (%r)" % c)
+    # an end below 0.005 stands as it is, in the cell, in the question and in the refusal
+    st["objs"]["AIR_Reverb"] = cat_block("8-Bit Crush", Resampling=0)
+    rclose(page)
+    show(page, st, "AIR Reverb")
+    c = val("Resampling")
+    n = typed("Resampling", "0", sends=False)
+    ok(c == "0.003" and "0.003 ~ 1" in asked[-1][0] and n == [] and "범위 밖: 0.003 ~ 1" in last(), "W56 block f) the low end of Resampling is 0.003, not 0 (%r, %r, %r)" % (c, asked[-1], last()))
     ok(not errs, "W56 block f) no page errors: %s" % errs[:3])
     ctx.close()
     # every number of the catalog, along its range and a step further
@@ -37015,7 +37135,7 @@ def w56_block2(browser, kw):
       L.forEach(([b, ps]) => Object.keys(ps).forEach(k => { const m = ps[k], g = ((m['x-options'] || {}).grid) || 0; if (m.type !== 'number' || m.minimum === undefined) return; m._u = F.unitGuess({ type: b, name: b, path: b }, k, m);
         if (m._u) units[m._u] = (units[m._u] || 0) + 1;
         for (let i = 0; i <= 20; i++) { const e = F.toDisp(m, i / 20), s = F.toNorm(m, g ? Math.min(m.maximum, Math.round(e / g) * g) : e), a = F.rd(m, s), d = F.toDisp(m, s), y = F.toNorm(m, d + g), q = /^(−?)(\\d+)(?:\\.(\\d+))?(?: (dB|Hz|kHz|ms))?$/.exec(a); n++;
-          if (!q || (q[3] && /0$/.test(q[3]) && q[4] !== 'dB') || (q[3] || '').length > (+q[2] >= 10 || q[4] === 'kHz' ? 1 : 2) || (q[4] === 'Hz' && +q[2] >= 1000)) bad.push([b, k, i, a]);
+          if (!q || (q[3] && /0$/.test(q[3]) && q[4] !== 'dB') || (q[3] || '').length > (+q[2] >= 10 || q[4] === 'kHz' ? 1 : d && Math.abs(d) < .005 ? 3 : 2) || (q[4] === 'Hz' && +q[2] >= 1000)) bad.push([b, k, i, a]);
           else if (Math.abs((q[1] ? -1 : 1) * parseFloat(q[2] + '.' + (q[3] || 0)) * (q[4] === 'kHz' ? 1000 : 1) - d) > (q[4] === 'kHz' ? 50.1 : (+q[2] >= 10 ? 0.0501 : 0.00501) + g / 1000)) bad.push([b, k, i, a, d]);
           if (g && d + g <= m.maximum && F.rd(m, s, true) === F.rd(m, y, true)) bad.push([b, k, i, 'step', F.rd(m, y, true)]); } }));
       return { n: n, bad: bad.slice(0, 6), k: bad.length, units: units }; }""", [[x, cat_block(x)["meta"]["properties"]] for x in names])

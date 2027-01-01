@@ -463,7 +463,8 @@
     // on its grid; an end of the range stands as it is (0.01 with a step of 0.1)
     if (g && d > lo(m) && d < hi(m)) d = Math.round(d / g) * g;
     else n = Math.max(n, d % 1 ? 2 : 0);
-    if (!all) n = Math.min(n, Math.abs(d) >= 10 ? 1 : 2);
+    // (an end below 0.005 is not 0)
+    if (!all && (Math.abs(d) >= 0.005 || !d)) n = Math.min(n, Math.abs(d) >= 10 ? 1 : 2);
     if (!all && u === 'Hz' && Math.abs(d) > 999.94) { d /= 1000; u = 'kHz'; n = 1; }
     s = d.toFixed(n);
     if (s.indexOf('.') > 0) s = s.replace(/0+$/, '').replace(/\.$/, u === 'dB' ? '.0' : '');
@@ -796,6 +797,8 @@
     var id = s.path + '|' + k, g = S.go && S.go.k !== id && ldQueued() ? S.go : null;
     S.go = g;
     logLine(valWord(s, k, v), id);
+    // the result before it is over: the same one again is news (heard)
+    el.st.textContent = S.stSeen = S.stBase;
     if (g) going('보내는 중', g.m);
   }
   function goneBy() {
@@ -1004,7 +1007,7 @@
     }
     if (!S.busy) for (i = 0, b = root.querySelectorAll('.c.wt'); i < b.length; i++) b[i].className = b[i].className.replace(' wt', '');
     b = root.querySelectorAll('[data-can],[data-busy]');
-    for (i = 0; i < b.length; i++) b[i].disabled = r && b[i] === r ? (j ? S.halt || S.jobEnd : S.busy || !!jobT) : S.busy || (b[i].hasAttribute('data-can') && !canDo(b[i].getAttribute('data-can')));
+    for (i = 0; i < b.length; i++) b[i].disabled = r && b[i] === r ? (j ? S.halt || S.jobEnd : S.busy || !!jobT) : S.busy || b[i].hasAttribute('data-no') || (b[i].hasAttribute('data-can') && !canDo(b[i].getAttribute('data-can')));
   }
   // one sheet over the grid (block, add, scene); the bottom bar stays above it. kind '' closes it. Opened, the grid
   // scrolls so that its header row shows above the sheet (plan B); closed, it goes back where it was.
@@ -4067,7 +4070,7 @@
   // that stands already is never written into another slot: the unit may move the block instead of adding one. '' or why
   function twinWhy(t, sl) {
     var n = typeAt(t, sl), l = S.types || [];
-    if (n && l.indexOf(t + ' 2') >= 0) return t + ': ' + n + '번 칸에 있음 · 둘째는 ' + (DENY.test(t + ' 2') ? '기기에서' : t + ' 2 고르기');
+    if (n && l.indexOf(t + ' 2') >= 0) return t + ': ' + n + '번 칸에 있음 · ' + (typeAt(t + ' 2', sl) ? '넣지 않음' : '둘째는 ' + (DENY.test(t + ' 2') ? '기기에서' : t + ' 2 고르기'));
     return n && / 2$/.test(t) && l.indexOf(t.slice(0, -2)) >= 0 ? t + ': ' + n + '번 칸에 있음 · 넣지 않음' : '';
   }
   // the slot of a move's block b, 0 when it is out; -1 when its name stands where the move never put it on a unit that
@@ -4131,6 +4134,8 @@
     if (!o) return null;
     if (o.unknown) return n + '번 칸 블록을 몰라 옮기지 않음';
     if ((w = blockWhy(s, S.slots)) || (!o.empty && (w = blockWhy(o, S.slots)))) return w;
+    // both of a pair would be out in one run: no slot would say which is which (the list moves one of them past the other)
+    if (!o.empty && mateOf(s, S.slots) === n) return '같은 종류 둘이 나란히 · 순서는 목록에서 끌어서';
     if (emptyIndex() < 0) return '블록 목록에 빈 칸 이름이 없어 옮기지 않음';
     if ((w = sceneWhy(S.scn, S.fs, [s.n, n]))) return w;
     if (MV.pend && sameRig(MV.pend.rig, S.rigs)) return '옮기다 멈춘 블록이 있음 · 편집 탭의 ' + wayOut(MV.pend) + '부터';
@@ -4341,7 +4346,8 @@
   // before the first write of a run: the values and the Scene states of the ones of a pair that stay (m.mates)
   function mvMates(m) {
     m.mates = [];
-    m.blks.forEach(function (b) { if (b.mate && m.blks.some(function (x) { return x !== b && x.from === b.mate; })) b.mate = 0; });
+    // never both of a pair in one run
+    m.blks.forEach(function (b) { if (b.mate && m.blks.some(function (x) { return x !== b && x.from === b.mate; })) throw mvErr('slot'); });
     return Promise.all(m.blks.filter(function (b) { return b.mate; }).map(function (b) {
       var s = S.slots[b.mate - 1], n;
       if (!mateIn(b, S.slots)) throw mvErr('slot');
@@ -4515,6 +4521,9 @@
       if (b.on0 === undefined) b.on0 = b.v.On;
       x = c.cur ? b.st[c.cur] : 0;
       b.v.On = x === 1 ? true : x === 2 ? false : b.on0;
+      // what went out was the 켜짐 of the Scene before: it may be written anew
+      x = m.tr && m.tr[b.type + '|On'];
+      if (x) { x.n = 0; x.re = true; }
     }
   }
   // the Scenes the run writes to are there and one-state
@@ -6413,7 +6422,8 @@
     v = snap(m, Math.round(r * 1000) / 1000);
     if (d.stop || v === (d.last === null ? d.v0 : d.last)) return;
     // another write on the way: send says so once (busyNow) and this drag sends nothing more
-    if (S.busy) { d.stop = true; knLook(d, false); }
+    // nor after a break of the connection under the finger: what it holds is not what the unit has
+    if (S.busy || !canWrite()) { d.stop = true; knLook(d, false); }
     else { d.last = v; d.sent = true; }
     send(d.k, v, false, true);
   }
@@ -7245,6 +7255,8 @@
   function klHtml(l, id, hook) {
     var g = klSort(l), here = {}, h, a = '', i, j, m, t, d = S.busy ? ' disabled' : '';
     for (i = S.slots.length; i--;) if (!S.slots[i].empty && !S.slots[i].unknown) here['$' + S.slots[i].type] = S.slots[i].n;
+    // a kind that stands and has a second entry in the unit's list: not to be pressed, its slot beside it says why (data-no: sync)
+    function no(t) { return twinWhy(t, S.slots) ? ' data-no disabled' : d; }
     h = '<div class="sec"><h3>블록 <span>' + l.length + '</span></h3><input type="search" id="' + id + '" placeholder="블록 이름 찾기" aria-label="블록 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false">' +
       '<div class="kg" role="group" aria-label="종류"><button type="button" data-a="kind" data-v="" aria-pressed="true">전체</button>';
     for (i = 0; i < g.length; i++) {
@@ -7254,7 +7266,7 @@
         t = g[i].subs[j];
         if (t.name) a += '<p class="ks" data-kind="' + g[i].id + '">' + t.name + '<span>' + t.l.length + '</span></p>';
         for (m = 0; m < t.l.length; m++) {
-          a += '<button type="button" ' + hook(t.l[m]) + ' data-kind="' + g[i].id + '" data-can="edit"' + (here['$' + S.types[t.l[m]]] ? ' data-in="' + here['$' + S.types[t.l[m]]] + '"' : '') + d + '>' + esc(S.types[t.l[m]]) + '</button>';
+          a += '<button type="button" ' + hook(t.l[m]) + ' data-kind="' + g[i].id + '" data-can="edit"' + (here['$' + S.types[t.l[m]]] ? ' data-in="' + here['$' + S.types[t.l[m]]] + '"' : '') + no(S.types[t.l[m]]) + '>' + esc(S.types[t.l[m]]) + '</button>';
         }
       }
     }
@@ -8125,9 +8137,19 @@
     for (i = 0, d = []; i < h.length; i++) if ((k = h[i].keys.filter(own)).length) d.push({ fs: h[i].fs, keys: k });
     if (d.length) w.push(hdSay(d));
     for (i = 0; i < u.length; i++) if (u[i].st !== 'wait') w.push(ucVals(u[i]));
-    if (w.length) add('<div class="sec"><h3>확인 안 된 값</h3><p class="hint">' + esc(w.join(' · ')) + '</p><p class="hint">다시 읽기로 확인</p></div>');
+    // 다시 읽기 tells a value that was not read back, or one of a block; a Scene key read as another value stays one until 지금대로
+    for (i = 0, k = w.length > (d.length ? 1 : 0); i < d.length; i++) k = k || d[i].keys.some(function (x) { return x.st === 'lost' && (!S.fs || S.fs === d[i].fs); });
+    if (w.length) add('<div class="sec"><h3>확인 안 된 값</h3><p class="hint">' + esc(w.join(' · ')) + '</p>' + (k ? '<p class="hint">다시 읽기로 확인</p>' : '') +
+      (d.length ? '<div class="slots"><button type="button" data-a="hdkeep" data-can="edit"' + (S.busy || !canDo('edit') ? ' disabled' : '') + '>지금대로</button></div>' : '') + '</div>');
     return l;
   }
+  // 지금대로 of the Scene keys: the unit keeps what it holds, the note goes (no request)
+  ACT.hdkeep = function () {
+    if (S.busy) return;
+    for (var i = S.hd.length - 1; i >= 0; i--) if (sameRig(S.hd[i].rig, S.rigs)) S.hd.splice(i, 1);
+    relock();
+    say('확인 안 된 값: 지금대로 둠');
+  };
   // the chip: 편집 from the top (menu; no request of its own), the focus on the heading of the box
   ACT.todo = function () { menu(); todoSee(); };
   function todoSee() {
@@ -8574,7 +8596,7 @@
   ACT.ordrest = function () { ordWay('rest'); };
   ACT.ordback = function () { ordWay('back'); };
   // ---- the hand on it. A drag starts on the grip of a row (.hd, touch-action none) after DG_PX, or anywhere on the row (held
-  // sideways: the column) once the finger has rested there for DG_REST: a tap still opens the block, a swipe still scrolls. It moves rows by transform only, and ends with the order as it was on a second finger, a pointercancel, a draw of
+  // sideways: the column) once the finger has rested there for DG_REST, within DG_STILL: a tap still opens the block, a swipe still scrolls. It moves rows by transform only, and ends with the order as it was on a second finger, a pointercancel, a draw of
   // other rows, Escape or a hidden page. v0.34.2 (the owner's decision of 2027-01-01): a drop, an arrow key or 위로 · 아래로 starts the
   // run at once, without a question, a wait or a button; what the run itself asks of the unit before its first write stays (mvGo,
   // ordGo). The states (st):
@@ -8584,7 +8606,7 @@
   //   'btn'   it could not start, or stopped with nothing changed: the order stands, nothing was sent, 옮기기 starts it. Every other
   //           tap of the panel is held (LOCK). It ends by 취소, a tab, 리모컨 닫기, another chain or another Rig read
   //   'done'  되돌리기 after a run read back as sent, until this remote writes to the Rig again, a tab, another chain or Rig read
-  var DG_PX = 8, DG_REST = 350, DG_EDGE = 56, DG_ROLL = 14;
+  var DG_PX = 8, DG_REST = 400, DG_STILL = 4, DG_EDGE = 56, DG_ROLL = 14;
   // d: the drag on the way. rk, base, fs: the Rig, the slots and the FootSwitch the order was made on. want, plan: the order (each
   // block by its slot in base) and ordPlan's answer. hand: the block moved last, key: by the keys (the focus stays on it). step: the block with 위로 · 아래로 open.
   // eat: until when the click after a drag is not a tap. cut: 취소 stopped the run. back: the way back on offer, undo: it runs.
@@ -8837,10 +8859,12 @@
     }, 0);
   }
   function dgMove(d) {
+    var far;
     if (!d.on) {
-      if (Math.sqrt(Math.pow(d.px - d.x, 2) + Math.pow(d.py - d.y, 2)) < DG_PX) return;
-      // on its way before it rested: the list scrolls
-      if (d.tm) return dgEnd(false);
+      far = Math.sqrt(Math.pow(d.px - d.x, 2) + Math.pow(d.py - d.y, 2));
+      // on its way before it rested, however slowly: the list scrolls
+      if (d.tm && far > DG_STILL) return dgEnd(false);
+      if (far < DG_PX) return;
       if (d.no) { DG.d = null; return dgSay('방금', d.no + ' · 옮기지 않음'); }
       dgLift(d);
     }
