@@ -36256,6 +36256,37 @@ def w56_play(browser, kw):
     page.wait_for_timeout(100)
     bar = page.evaluate("""() => [...document.querySelectorAll('[data-fx=play][data-k=tonelab],[data-fx=ab]')].map(e => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (t === e || e.contains(t)); })""")
     ok(bar == [True] * 3, "W56 m1-9 듣기 · 원래 소리 · 체인 can be tapped while a block is set (%s)" % bar)
+    # nothing of the chain under the bar or moved away under the thumb (v0.34.2, W23 in WebKit): wherever a button is brought into sight it
+    # is whole and is what a tap there hits; and a press held while the levels above change lands (Safari keeps no place when they grow)
+    for vp, z in (((390, 664), 1), ((320, 568), 1), ((844, 390), 1), ((390, 664), 1.4), ((320, 568), 1.4)):
+        page.set_viewport_size({"width": vp[0], "height": vp[1]})
+        page.evaluate("z => document.documentElement.style.setProperty('--uiz', z)", z)
+        page.wait_for_timeout(500)  # the blocks moved by the round before have slid to their places
+        q = page.evaluate("""() => { const bar = document.getElementById('tlbar'), bad = []; let n = 0;
+            document.querySelectorAll('#tlplay button:not([disabled]), #tlchain button, #tlchain input[type=range], .tl-pre button').forEach(e => {
+              for (const [from, block] of [[0, 'nearest'], [1e6, 'nearest'], [1e6, 'start'], [0, 'end']]) {
+                window.scrollTo(0, from); e.scrollIntoView({ block: block }); n++;
+                const r = e.getBoundingClientRect(), b = bar ? bar.getBoundingClientRect().bottom : 0, x = r.left + r.width / 2;
+                for (const y of [r.top + 3, r.top + r.height / 2, r.bottom - 3]) { const t = document.elementFromPoint(x, y); if (r.top < b - 1 || !t || !(t === e || e.contains(t))) { bad.push([(e.textContent || e.dataset.tls || '').trim().slice(0, 12), block, Math.round(r.top), Math.round(b)]); break; } }
+              } });
+            return [n, bad.length, bad.slice(0, 4)]; }""")
+        ok(q[0] > 60 and q[1] == 0, "W56 m1-9 %dx%d text %s: what is brought into sight is never under the bar (%r)" % (vp[0], vp[1], z, q))
+        page.evaluate("() => { const e = [...document.querySelectorAll('#tlchain .tl-b')].find(x => x.textContent.trim() === '앰프'); if (e.getAttribute('aria-pressed') !== 'true') e.click(); document.querySelector('[data-tl=mv]').scrollIntoView({ block: 'center' }); }")
+        was = blocks()
+        k = 1 if was.index("앰프") < 3 else -1
+        y0 = page.evaluate("""() => { document.documentElement.style.overflowAnchor = 'none'; document.body.style.overflowAnchor = 'none';
+            [...document.querySelectorAll('#tlchain .tl-b')].find(x => x.textContent.trim() === '캐비닛').click(); [...document.querySelectorAll('#tlchain .tl-b')].find(x => x.textContent.trim() === '앰프').click();
+            return document.querySelector('[data-tl=mv]').parentNode.getBoundingClientRect().top; }""")
+        bb = page.locator("[data-tl=mv][data-a='%d']" % k).bounding_box()
+        page.mouse.move(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
+        page.mouse.down()
+        page.wait_for_function("() => { const t = document.getElementById('tllv').textContent; if (!window.__lv) window.__lv = new Set(); window.__lv.add(t); return window.__lv.size > 3; }", timeout=15000)
+        y1 = page.evaluate("() => { window.__lv = null; return document.querySelector('[data-tl=mv]').parentNode.getBoundingClientRect().top; }")
+        page.mouse.up()
+        page.wait_for_timeout(100)
+        ok(abs(y1 - y0) < 1 and blocks().index("앰프") == was.index("앰프") + k, "W56 m1-9 %dx%d text %s: a press held while the levels change moves the block (%d px, %s)" % (vp[0], vp[1], z, y1 - y0, blocks()[:4]))
+    page.evaluate("() => document.documentElement.style.setProperty('--uiz', 1)")
+    page.set_viewport_size({"width": 390, "height": 844})
     page.evaluate("() => document.querySelector('[data-fx=ab][data-a=\"0\"]').click()")
     ok(page.get_attribute("[data-fx=ab][data-a='0']", "aria-pressed") == "true", "W56 m1-9 and work there")
     page.evaluate("() => document.querySelector('[data-fx=ab][data-a=\"1\"]').click()")

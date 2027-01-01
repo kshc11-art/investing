@@ -2475,7 +2475,7 @@
     L.g = TL.match ? g : 1;
     try { L.mt.gain.setTargetAtTime(L.g, L.ac.currentTime, 0.3); } catch (e) { /* closed */ }
     var lv = document.getElementById('tllv');
-    if (lv) lv.textContent = '원래 ' + tlDb(L.pD).toFixed(1) + ' dB · 체인 ' + tlDb(L.pW).toFixed(1) + ' dB' + (TL.match ? ' · 맞춤 ' + (20 * Math.log10(L.g)).toFixed(1) + ' dB' : ' · 차이 ' + (tlDb(L.pW) - tlDb(L.pD)).toFixed(1) + ' dB (맞춤 꺼짐)');
+    if (lv) lv.textContent = TL.lv = '원래 ' + tlDb(L.pD).toFixed(1) + ' dB · 체인 ' + tlDb(L.pW).toFixed(1) + ' dB' + (TL.match ? ' · 맞춤 ' + (20 * Math.log10(L.g)).toFixed(1) + ' dB' : ' · 차이 ' + (tlDb(L.pW) - tlDb(L.pD)).toFixed(1) + ' dB (맞춤 꺼짐)');
     tlSpec(L);
   }
   var TLF = (function () { var a = []; for (var i = 0; i <= 96; i++) a.push(40 * Math.pow(300, i / 96)); return a; })(); // 40 Hz .. 12 kHz
@@ -2607,7 +2607,9 @@
     TL.diTry = true;
     fdbGet('tonelab:di', function (x) { if (x && x.blob) tlDiFile(x.blob, false, x.name); else if (TL.src === 'di') { TL.src = 'riff'; TL.msg = '지난번 DI 파일이 이 브라우저에 남아 있지 않음: 다시 넣기 (저장 실패·사이트 데이터 삭제·개인정보 보호 모드)'; tlSave(); tlRender(); } });
   }
-  // 듣기 and 원래 소리 · 체인 stay under the header while a block further down is set
+  // 듣기 and 원래 소리 · 체인 stay in sight while a block further down is set. The line of the two levels (#tllv) changes eight times a
+  // second above the chain: its text is kept over a redraw and it always has the room of two lines, or the block under the thumb would
+  // move between touching and letting go (Safari does not hold the page still when something above it grows), and the press be lost
   function tlBarHtml() {
     var on = FXD.key === 'tonelab';
     return '<button type="button" class="btn pri" data-fx="play" data-k="tonelab" aria-pressed="' + on + '">' + (on ? ICON.pause + '멈춤' : ICON.play + '듣기') + '</button>' +
@@ -2619,7 +2621,7 @@
       '<div class="row tl-opt"><label class="btn sm tp-pick">내 기타 파일 고르기<input type="file" id="tldi" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac"></label>' +
       '<button type="button" class="btn sm" data-tl="match" aria-pressed="' + TL.match + '">음량 맞춤</button><button type="button" class="btn sm" data-tl="noise" aria-pressed="' + TL.noise + '">잡음 섞기</button></div>' +
       '<p class="small mut">' + (TL.di ? '내 파일: ' + esc(TL.di.name) + ' · ' + TL.di.buf.duration.toFixed(1) + '초 · 음 시작 ' + TL.di.on.length + '곳' : '이펙트 없이 녹음한 기타(DI) · 앞 30초') + '</p>' + SIGN.note('내 파일: 이펙트 없이 녹음한 기타(DI)가 가장 잘 맞음 · 앞 30초 · 이 브라우저에만 저장') +
-      '<p class="small tl-lv" id="tllv" role="status">' + (on ? '' : '듣기를 누르면 원래 소리와 체인의 음량(RMS)을 잼') + '</p>' +
+      '<p class="small tl-lv" id="tllv" role="status">' + (on ? esc(TL.lv || '') : '듣기를 누르면 원래 소리와 체인의 음량(RMS)을 잼') + '</p>' +
       '<div class="fx-viz">' + tlSpecSvg() + '</div>' +
       '<p class="small" id="tlmsg" role="status">' + esc(TL.msg || '') + '</p>' + (TL.undo ? '<p class="row"><button type="button" class="btn sm" data-tl="undo" aria-label="되돌리기 · 앞 체인으로">되돌리기</button></p>' : '') +
       '<p class="small mut">' + SIGN.unit('pretend', { n: '휴대폰에서 합성한 원리 시연음, Flex Prime 소리 아님', w: '합성음 · Flex Prime 소리 아님' }) + '</p>' + SIGN.note('음량 맞춤: 체인을 원래 소리와 같은 음량으로 맞춰 "커서 좋게 들리는" 착각을 줄임');
