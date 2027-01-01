@@ -14,6 +14,7 @@ Sources
   data/troubles.json              troubleshooting tables (doc 24)
   data/tutorials.json             step-by-step procedures (doc 07 12장, web 배우기)
   data/theory.json                the course 기타 이론 (web #learn--theory, doc 23 6장)
+  data/rhythm.json                the patterns, drums and steps of 리듬 (web #learn--rhythm)
   data/param_glossary.json        parameter meanings (doc 11, web)
   data/flexprime_models.json      official model list (doc 11, 12, web)
   data/block_params_community.json community parameter catalog
@@ -103,6 +104,7 @@ def load_all():
     D["tut"] = jload("data", "tutorials.json")
     D["tones"] = jload("data", "tones.json")
     D["theory"] = jload("data", "theory.json")
+    D["rhythm"] = jload("data", "rhythm.json")
     D["gloss"] = jload("data", "param_glossary.json")
     D["midi"] = jload("data", "midi_cc.json")
     D["features"] = jload("data", "features.json")
@@ -1616,6 +1618,7 @@ def web_data(D, md_texts, errors):
         "troubles": D["troubles"],
         "tutorials": T,
         "theory": {"lessons": D["theory"]["lessons"]},
+        "rhythm": {k: D["rhythm"][k] for k in ("groups", "patterns", "kits", "steps")},
         "tones": D["tones"],
         "glossary": D["gloss"]["keys"],
         "screenLabels": D["gloss"]["screenLabels"],
@@ -1642,7 +1645,8 @@ def check_routes(data, errors):
         [("check", it["id"]) for g in data["checks"] for it in g["items"]] + \
         [("trouble", it["id"]) for g in data["troubles"] for it in g["items"]] + \
         [("tutorial", t["id"]) for t in data["tutorials"]["tutorials"]] + [("category", c) for c in data["tutorials"]["order"]] + \
-        [("tone", t["id"]) for t in data["tones"]["tones"]] + [("lesson", t["id"]) for t in data["theory"]["lessons"]]
+        [("tone", t["id"]) for t in data["tones"]["tones"]] + [("lesson", t["id"]) for t in data["theory"]["lessons"]] + \
+        [("rhythm", t["id"]) for k in ("patterns", "steps") for t in data.get("rhythm", {}).get(k, [])]
     for kind, v in parts:
         if not ROUTE_RE.match(v):
             errors.append("web route: %s id %r must be ASCII letters/digits/single hyphens" % (kind, v))

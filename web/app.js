@@ -370,6 +370,13 @@
     if (!n || typeof v.s !== 'string' || !/^(?:(?:I|i|ii°|ii|iii|♭III|IV|iv|V|v|vi|vii°|♭VI|♭VII):[124](?: (?=\S)|$)){1,16}$/.test(v.s) || !/^[A-G][♯♭]?$/.test(str(v.k))) return undefined;
     var x = { t: str(v.t), n: n, k: v.k, s: v.s, b: v.b >= 40 && v.b <= 200 ? Math.round(v.b) : 90 }; if (v.m) x.m = 1; return x;
   }
+  // a pattern of one's own ([RH]): a name, the meter, the cells in each beat, the strokes, a tempo, a swing
+  function rhClean(v) {
+    var n = str(v.n).trim().slice(0, 40), c = str(v.c), P = str(v.s).split('|');
+    if (!n || ['4/4:2222', '4/4:4444', '4/4:3333', '3/4:222', '3/4:444', '6/8:33', '6/8:66', '12/8:3333', '5/4:22222', '7/8:223', '7/8:322', '7/8:232'].indexOf(v.m + ':' + c) < 0 || P.length > 2) return undefined;
+    if (!P.every(function (b) { b = b.split(' '); return b.length === c.length && b.every(function (x, i) { return /^(?:[DUxyMW]>?|[du.])+$/.test(x) && x.replace(/>/g, '').length === Number(c.charAt(i)); }); })) return undefined;
+    return { t: str(v.t), n: n, m: v.m, c: c, s: v.s, b: v.b >= 40 && v.b <= 240 ? Math.round(v.b) : 90, w: v.w >= 50 && v.w <= 75 ? Math.round(v.w) : 50 };
+  }
   function blank() { return { v: 3, env: {}, tut: {}, steps: {}, chk: {}, diag: {}, lvl: {}, bpm: {}, ui: {}, perf: {}, prac: {}, ts: {}, resetAt: '', restoreAt: '' }; }
   // A measurement gets a stable id from its content, so the same entry has the same id on every phone and a deletion can travel.
   function hid(m) { var x = [m.t, m.stage, m.val, m.pick, m.path, m.thr, m.note, m.s1, m.s2, m.s3, m.s4, m.s5, m.s6].join('|'), h = 5381; for (var i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return 'm' + (h >>> 0).toString(36); }
@@ -406,7 +413,7 @@
     each('lvl', function (k, v) { return isObj(v) && (v.m === '' || (typeof v.m === 'number' && isFinite(v.m))) ? (v.u === 'm' ? { m: v.m, t: str(v.t), u: 'm' } : { m: v.m, t: str(v.t) }) : undefined; });
     each('bpm', function (k, v) { return typeof v === 'number' && v >= 20 && v <= 300 ? v : undefined; });
     each('ui', function (k, v) { return typeof v === 'string' ? v.slice(0, 100) : undefined; });
-    each('prac', function (k, v) { return isObj(v) && /^K[0-9a-z]{1,13}$/.test(k) ? kyClean(v) : isObj(v) && /^P\d{2}$/.test(k) && v.st === 'done' ? { t: str(v.t), st: 'done' } : undefined; });
+    each('prac', function (k, v) { return isObj(v) && /^K[0-9a-z]{1,13}$/.test(k) ? kyClean(v) : isObj(v) && /^R[0-9a-z]{1,13}$/.test(k) ? rhClean(v) : isObj(v) && /^P\d{2}$/.test(k) && v.st === 'done' ? { t: str(v.t), st: 'done' } : undefined; });
     each('ts', function (k, v) { return typeof v === 'string' && /^(steps|env|bpm|perf|diag|prac)\./.test(k) ? v.slice(0, 25) : undefined; });
     if (typeof o.resetAt === 'string') r.resetAt = o.resetAt.slice(0, 25);
     if (typeof o.restoreAt === 'string') r.restoreAt = o.restoreAt.slice(0, 25);
@@ -516,7 +523,7 @@
   function general() { return REC.ui.gen === '1'; }
   function ownRec() {
     return TABKEPT || Object.keys(REC.env).some(function (k) { return REC.env[k] && REC.env[k] !== '미확인'; }) ||
-      ['lvl', 'diag', 'bpm', 'perf'].some(function (k) { return Object.keys(REC[k]).length; }) || Object.keys(REC.prac).some(function (k) { return k.charAt(0) === 'P'; }); // a practice of 가상 기기, not a progression of chords (K…)
+      ['lvl', 'diag', 'bpm', 'perf'].some(function (k) { return Object.keys(REC[k]).length; }) || Object.keys(REC.prac).some(function (k) { return k.charAt(0) === 'P'; }); // a practice of 가상 기기, not a progression of chords (K…) or a pattern (R…)
   }
   // here: a record made on this phone, not one that came from another. The screens then go on leading to 범용 합주, where it may
   // just have been made (REC.ui.core, read by homeRig()), until a song is opened
@@ -1207,7 +1214,7 @@
       if (p[1] === 'turn' && !UI.still && !placeOf()) setTimeout(function () { var e = location.hash === '#learn--fb--turn' && $('.fb-trn'); if (e) e.previousElementSibling.previousElementSibling.scrollIntoView({ block: 'start' }); }, 0);
       return fbView();
     }
-    if (p[0] === 'rhythm') return rhView();
+    if (p[0] === 'rhythm') return rhView(p);
     if (p[0] === 'key') return kyView();
     if (p[0] === 'theory') return p[1] ? thLesson(p[1]) : thList();
     if (p[0] === 'sound') return soundView();
@@ -3809,58 +3816,145 @@
   // a Rig's song as HAR reads it, one for each 구간; what was changed on the phone counts
   function harSong(r) { var p = r.perform || {}; return HAR.song({ key: p.key, shift: p.shift, src: p.src, secs: perfOf(r).sections }); }
 
-  // ------------------------------------------------------- rhythm strokes (v0.15.1, #learn--rhythm)
-  // Teaching patterns, not transcriptions of any song. One token per subdivision: D/U = strum down/up, d/u = the hand
-  // moves without touching the strings, Dm/Um = muted strum (a "chk"), a trailing > = accent.
-  var RHPAT = [
-    ['du8', '8분 다운·업', 8, 'D U D U D U D U', '박에서 내리고 "앤"에서 올림: 모든 패턴의 바탕'],
-    ['pop', '팝 스트로크', 8, 'D u D U d U D U', '"다운, 다운업, 업다운업": 2박 앞과 3박 앞은 손만 지나감'],
-    ['rock8', '록 8분 다운피킹', 8, 'D D D D D D D D', '모두 다운: 올라올 때 줄을 치지 않아 소리가 고르고 단단함'],
-    ['du16', '16분 다운·업', 16, 'D U D U D U D U D U D U D U D U', '손은 16분으로 계속 움직임: 박마다 다운'],
-    ['funk1', '펑크: 2·4박 코드 + 16분 뮤트', 16, 'Dm Um Dm Um D> Um Dm Um Dm Um Dm Um D> Um Dm Um', '왼손을 살짝 띄워 뮤트하고 2·4박에서만 코드를 눌러 침'],
-    ['funk2', '펑크: 싱코페이션', 16, 'D> u Dm U d U Dm u D u Dm U> d U Dm u', '"앤·아" 쪽 업스트로크가 리듬을 끌고 감: 헛손질도 같은 손 흐름'],
-    ['ska', '스카·레게 오프비트', 8, 'd U> d U> d U> d U>', '박은 비우고 "앤"마다 짧게 업: 친 직후 왼손으로 끊음']
-  ];
-  var RHCH = [['Em', '40 47 52 55 59 64', 'Em (개방)'], ['Am', '45 52 57 60 64', 'Am (개방)'], ['D', '50 57 62 66', 'D (개방)'], ['E9', '52 56 62 66', 'E9 (펑크, 7프렛)']];
-  var RH = { pat: 'pop', bpm: 80, click: true, strum: true, ch: 'Em', cur: -1 };
+  // ------------------------------------------------------- 리듬 (v0.15.1; v0.36.0 a place to practise time, #learn--rhythm)
+  // [RH] data/rhythm.json holds the patterns, their drums and the six steps of 리듬 읽기. Teaching patterns, not transcriptions of any
+  // song. A pattern is read once (rhMake) into bars of cells: {dir D|U, kind hit|ghost|mute|pm|bass|pick|rest|ring, acc, st: strings}, each
+  // with its count, its beat and its time in the unit of the tempo (rhLay), swing and uneven meters included; the picture, the
+  // sound, the click, the drums, the tapping and the questions all go by those cells. Own patterns are kept in REC.prac as R…
+  var RHD = D.rhythm || { groups: [], patterns: [], kits: {}, steps: [] }, RHK = {}, RHG = {}, RHMAX = 20;
+  RHD.groups.forEach(function (g) { RHG[g[0]] = { id: g[0], t: g[1], ch: g[2], kit: g[3], p: RHD.patterns.filter(function (p) { return p.g === g[0]; }) }; });
+  RHD.patterns.forEach(function (p) { RHK[p.id] = p; });
+  // the chords it is heard with: the strings from the sixth, and the two that the thumb or the pick takes alone: [string, note]
+  var RHCH = [['Em', 'Em (개방)', [40, 47, 52, 55, 59, 64], [6, 40], [4, 52]], ['Am', 'Am (개방)', [0, 45, 52, 57, 60, 64], [5, 45], [4, 52]], ['C', 'C (개방)', [0, 48, 52, 55, 60, 64], [5, 48], [4, 52]],
+    ['G', 'G (개방)', [43, 47, 50, 55, 59, 67], [6, 43], [4, 50]], ['D', 'D (개방)', [0, 0, 50, 57, 62, 66], [4, 50], [5, 45]], ['A7', 'A7 (개방)', [0, 45, 52, 55, 61, 64], [5, 45], [4, 52]], ['Am7', 'Am7 (개방)', [0, 45, 52, 55, 60, 64], [5, 45], [4, 52]],
+    ['Am3', 'Am (5프렛, 높은 세 줄)', [0, 0, 0, 60, 64, 69], [3, 60], [3, 60]], ['E9', 'E9 (펑크, 7프렛)', [0, 52, 56, 62, 66, 0], [5, 52], [4, 56]], ['E5', 'E5 (파워 코드)', [40, 47, 52, 0, 0, 0], [6, 40], [5, 47]], ['A5', 'A5 (파워 코드)', [0, 45, 52, 57, 0, 0], [5, 45], [4, 52]]];
+  // what can be built by hand: meter, [cells in each beat, its name, its drums]
+  var RHM = [['4/4', [['2222', '8분', 'rock8'], ['4444', '16분', 'rock16'], ['3333', '셋잇단', 'twelve8']]], ['3/4', [['222', '8분', 'waltz'], ['444', '16분', 'waltz16']]], ['6/8', [['33', '8분', 'six8'], ['66', '16분', 'six16']]], ['12/8', [['3333', '8분', 'twelve8']]],
+    ['5/4', [['22222', '8분', 'five']]], ['7/8', [['223', '2+2+3', 'sev223'], ['322', '3+2+2', 'sev322'], ['232', '2+3+2', 'sev232']]]];
+  var RH = { pat: '', g: 'b8', click: true, strum: true, drum: true, at: 'all', b: {}, w: {}, c: {}, m: {}, hide: { on: false, a: 2, b: 2 }, up: { on: false, by: 5, n: 4, from: 0, to: 0, id: '' }, e: null, tool: 'hit', undo: null, del: '', msg: '' };
+  function rhIn(v, lo, hi) { return typeof v === 'number' && v >= lo && v <= hi; }
   (function () {
     try {
-      var s = JSON.parse(localStorage.getItem('flexrig.rhythm') || 'null');
+      var s = JSON.parse(localStorage.getItem('flexrig.rhythm') || 'null'), k;
       if (!s) return;
-      if (RHPAT.some(function (p) { return p[0] === s.pat; })) RH.pat = s.pat;
-      if (s.bpm >= 40 && s.bpm <= 160) RH.bpm = Math.round(s.bpm);
-      if (typeof s.click === 'boolean') RH.click = s.click;
-      if (typeof s.strum === 'boolean') RH.strum = s.strum;
-      if (RHCH.some(function (c) { return c[0] === s.ch; })) RH.ch = s.ch;
-    } catch (e) { /* defaults */ }
+      if (RHK[s.pat] || /^R[0-9a-z]{1,13}$/.test(s.pat)) RH.pat = s.pat;
+      if (RHG[s.g]) RH.g = s.g; else if (RHK[RH.pat]) RH.g = RHK[RH.pat].g;
+      ['click', 'strum', 'drum'].forEach(function (x) { if (typeof s[x] === 'boolean') RH[x] = s[x]; });
+      if (['all', 'back', 'one', 'off'].indexOf(s.at) >= 0) RH.at = s.at;
+      for (k in s.b) if (rhIn(s.b[k], 40, 240)) RH.b[k] = Math.round(s.b[k]);
+      for (k in s.w) if (rhIn(s.w[k], 50, 75)) RH.w[k] = Math.round(s.w[k]);
+      for (k in s.c) if (rhCh(s.c[k])) RH.c[k] = s.c[k];
+      for (k in s.m) if (rhIn(s.m[k], 0, 999)) RH.m[k] = s.m[k];
+      if (s.hide && rhIn(s.hide.a, 1, 8) && rhIn(s.hide.b, 1, 8)) { RH.hide.a = s.hide.a; RH.hide.b = s.hide.b; }
+      if (s.up && rhIn(s.up.by, 1, 20) && rhIn(s.up.n, 1, 16)) { RH.up.by = s.up.by; RH.up.n = s.up.n; }
+      // as it was kept before v0.36.0: one tempo and one chord, for the pattern that was open
+      if (RHK[RH.pat] && rhIn(s.bpm, 40, 160)) RH.b[RH.pat] = Math.round(s.bpm);
+      if (RHK[RH.pat] && s.ch && rhCh(s.ch)) RH.c[RHK[RH.pat].g] = s.ch;
+      if (s.e && rhClean({ n: 'x', m: s.e.m, c: s.e.c, s: s.e.s, b: s.e.b, w: s.e.w })) RH.e = { m: s.e.m, c: s.e.c, s: s.e.s, b: s.e.b, w: s.e.w || 50, name: str(s.e.name).slice(0, 40) };
+    } catch (e) { /* as it opens */ }
   })();
-  function rhSave() { try { localStorage.setItem('flexrig.rhythm', JSON.stringify({ pat: RH.pat, bpm: RH.bpm, click: RH.click, strum: RH.strum, ch: RH.ch })); } catch (e) { /* this viewer only */ } }
-  function rhPat() { var p = RHPAT.filter(function (x) { return x[0] === RH.pat; })[0] || RHPAT[0]; return { id: p[0], t: p[1], n: p[2], toks: p[3].split(' '), d: p[4] }; }
-  // a token: {dir: 'D'|'U', hit: strum|mute|ghost, acc}
-  function rhTok(s) { return { dir: s.charAt(0).toUpperCase(), kind: s.charAt(0) === s.charAt(0).toLowerCase() ? 'ghost' : (s.indexOf('m') > 0 ? 'mute' : 'hit'), acc: s.indexOf('>') > 0 }; }
-  function rhCount(n) {
-    var out = [];
-    for (var b = 1; b <= 4; b++) out = out.concat(n === 16 ? [String(b), 'e', '&', 'a'] : [String(b), '&']);
-    return out;
+  function rhSave() { try { localStorage.setItem('flexrig.rhythm', JSON.stringify({ pat: RH.pat, g: RH.g, click: RH.click, strum: RH.strum, drum: RH.drum, at: RH.at, b: RH.b, w: RH.w, c: RH.c, m: RH.m, hide: { a: RH.hide.a, b: RH.hide.b }, up: { by: RH.up.by, n: RH.up.n }, e: RH.e })); } catch (e) { /* this viewer only */ } }
+  function rhCh(n) { return RHCH.filter(function (c) { return c[0] === n; })[0]; }
+  // ---- a pattern, read
+  var RHT = { D: ['D', 'hit'], U: ['U', 'hit'], d: ['D', 'ghost'], u: ['U', 'ghost'], x: ['D', 'mute'], y: ['U', 'mute'], M: ['D', 'pm'], W: ['U', 'pm'], R: ['D', 'bass'], A: ['D', 'bass'], '.': ['', 'rest'], '-': ['', 'ring'] };
+  function rhTok(s) {
+    var a = s.slice(-1) === '>', c = a ? s.slice(0, -1) : s, t = RHT[c];
+    return t ? { s: c, dir: t[0], kind: t[1], acc: a } : { s: c, dir: '', kind: 'pick', acc: a, st: c.replace(/[()]/g, '').split('') };
   }
-  // ---- the grid: counts on top, one arrow per subdivision; ghosts are outlines, mutes carry a cross
-  function rhGrid(P) {
-    var W = 320, cw = (W - 8) / P.n, cnt = rhCount(P.n), h = '';
-    for (var b = 0; b < 4; b++) h += '<rect class="rh-beat" x="' + (4 + b * cw * P.n / 4).toFixed(1) + '" y="0" width="' + (cw * P.n / 4 - 2).toFixed(1) + '" height="96" rx="8"/>';
-    P.toks.forEach(function (s, i) {
-      var t = rhTok(s), cx = 4 + (i + 0.5) * cw, up = t.dir === 'U', y0 = up ? 72 : 36, y1 = up ? 36 : 72, hd = up ? -1 : 1;
-      var cls = 'rh-a ' + t.kind + (t.acc ? ' strong' : '');
-      h += '<g class="rh-c" data-rhi="' + i + '"><rect class="rh-cur" x="' + (cx - cw / 2 + 1).toFixed(1) + '" y="2" width="' + (cw - 2).toFixed(1) + '" height="92" rx="5"/>' +
-        '<text class="rh-n' + (cnt[i].length === 1 && /\d/.test(cnt[i]) ? ' b' : '') + '" x="' + cx.toFixed(1) + '" y="20" text-anchor="middle">' + cnt[i] + '</text>' +
-        '<path class="' + cls + '" d="M' + cx.toFixed(1) + ' ' + y0 + 'L' + cx.toFixed(1) + ' ' + y1 + 'M' + (cx - 6).toFixed(1) + ' ' + (y1 - hd * 8) + 'L' + cx.toFixed(1) + ' ' + y1 + 'L' + (cx + 6).toFixed(1) + ' ' + (y1 - hd * 8) + '"/>' +
-        (t.kind === 'mute' ? '<text class="rh-x" x="' + cx.toFixed(1) + '" y="90" text-anchor="middle">×</text>' : '') +
-        (t.acc ? '<text class="rh-ac" x="' + cx.toFixed(1) + '" y="90" text-anchor="middle">&gt;</text>' : '') + '</g>';
+  function rhSounds(t) { return t.kind !== 'ghost' && t.kind !== 'rest' && t.kind !== 'ring'; }
+  // what is counted aloud on a cell: of beat b (from 0), the i-th of n; k: its place in the bar
+  function rhCount(m, b, i, n, k) {
+    if (/\/4$/.test(m) || m === '12/8') return i ? { 2: ' &', 3: ' &a', 4: ' e&a' }[n].charAt(i) : String(b + 1);
+    return n > 3 ? (k % 2 ? '&' : String(k / 2 + 1)) : String(k + 1);
+  }
+  // the time of the cells in beats of the tempo: a quarter, in 6/8 and 12/8 a dotted one; a meter of long and short beats goes by its quarter
+  function rhLay(P, w) {
+    var m = P.m, c0 = P.c.split('|')[0], q = /\/4$/.test(m), all = c0.split('').reduce(function (a, n) { return a + Number(n); }, 0), u = m === '6/8' ? all / 2 : m === '12/8' ? all / 4 : /[4-9]/.test(c0) ? 4 : 2; // u: cells in one beat of the tempo
+    P.w = w || 50; P.unit = q ? '4분음표' : m === '6/8' || m === '12/8' ? '점4분음표' : '4분음표';
+    P.bars.forEach(function (B) {
+      var t = 0; B.at = []; B.beats = [];
+      B.c.forEach(function (n) { var d = 1 / (q ? n : u), i; B.beats.push(B.at.length); for (i = 0; i < n; i++) B.at.push(t + (i - i % 2 + (i % 2 && n % 2 === 0 ? P.w / 50 : i % 2)) * d); t += n * d; });
+      B.len = t;
     });
-    var say = P.toks.map(function (s, i) { var t = rhTok(s); return cnt[i] + ' ' + (t.dir === 'D' ? '다운' : '업') + (t.kind === 'ghost' ? ' 헛손질' : (t.kind === 'mute' ? ' 뮤트' : '')) + (t.acc ? ' 강세' : ''); }).join(', ');
-    return '<svg class="rh-grid" id="rhgrid" viewBox="0 0 ' + W + ' 96" role="img" aria-label="' + esc(P.t + ': ' + say) + '">' + h + '</svg>';
+    P.sw = P.bars.every(function (B) { return B.c.every(function (n) { return n === 2 || n === 4; }); });
+    return P;
   }
-  // ---- sound: plucked strings strummed in order (down = low to high), a choked noise burst for a mute, a click per beat
-  var RHA = { mute: null };
+  function rhMake(p, w) {
+    var C = p.c.split('|'), P = Object.assign({}, p); P.bars = p.s.split('|').map(function (s, j) {
+      var c = (C[j] || C[0]).split('').map(Number), B = { c: c, k: [], n: 0 };
+      s.split(' ').forEach(function (x, b) { (x.match(/(?:\([RA1-6]+\)|[DUduxyMWRA1-6.\-])>?/g) || []).forEach(function (y, i) { var t = rhTok(y); t.b = b; t.i = i; t.of = c[b]; t.cnt = rhCount(p.m, b, i, c[b], B.n); B.k.push(t); B.n++; }); });
+      return B;
+    });
+    P.pick = P.bars.some(function (B) { return B.k.some(function (t) { return t.kind === 'pick'; }); });
+    if (P.pick) P.bars.forEach(function (B) { B.k.forEach(function (t) { if (t.kind === 'bass') { t.kind = 'pick'; t.st = [t.s]; } }); }); // the thumb: the other strings ring on
+    return rhLay(P, w === undefined ? p.w : w);
+  }
+  // what is struck, counted: '1 2& &4&'
+  function rhSay(B) { var o = ''; B.k.forEach(function (t, k) { if (rhSounds(t)) o += (o && (!t.i || !B.k.slice(k - t.i, k).some(rhSounds)) ? ' ' : '') + t.cnt; }); return o; }
+  // the pattern of the screen that stands: one of the list, one's own by its key, or the one being built; read again when it changes
+  function rhAtHash() { return (location.hash.split('--')[2] || ''); }
+  function rhNow() {
+    var id = rhAtHash(), e = id === 'my' ? RH.e : null, v = !e && REC.prac[id], p = RHK[id], k;
+    if (e) p = { id: 'my', t: '내 패턴', g: '', m: e.m, c: e.c, s: e.s, b: [40, 240, e.b], w: e.w, ch: 'Em' };
+    else if (v && v.c) p = { id: id, t: v.n, g: '', m: v.m, c: v.c, s: v.s, b: [40, 240, v.b], w: v.w || 50, ch: 'Em', own: 1 };
+    if (!p) return null;
+    k = id + p.c + p.s + (e ? e.w : RH.w[id] || p.w || 50);
+    if (!RH.P || RH.P.key !== k) { RH.P = rhMake(p, e ? e.w : RH.w[id] || p.w || 50); RH.P.key = k; RH.P.kit = RHD.kits[p.dr || (p.g ? RHG[p.g].kit : rhKit(p))]; }
+    return RH.P;
+  }
+  function rhKit(p) { var r = RHM.filter(function (x) { return x[0] === p.m; })[0], d = r && r[1].filter(function (x) { return x[0] === p.c.split('|')[0]; })[0]; return !d ? 'rock8' : d[2] === 'rock8' && p.w > 55 ? 'shuf' : d[2]; }
+  function rhBpmOf(P) { return P.id === 'my' ? RH.e.b : RH.b[P.id] || P.b[2]; }
+  function rhChOf(P) { return rhCh(RH.c[P.g || 'my']) || rhCh(P.ch || (RHG[P.g] || {}).ch) || RHCH[0]; }
+  // ---- the grid: the counts on top, under them what the hand does; a bar a row. Fingers: the six strings, the first on top.
+  // D: what the tapping found, [[late in seconds or null, for each cell] for each bar]
+  function rhGrid(P, D0) {
+    var W = 320, H = P.pick ? 122 : 96, L = P.pick ? 12 : 4, h = '', X = D0 ? 20 : 0, c = rhChOf(P);
+    P.bars.forEach(function (B, j) {
+      var cw = (W - L - 4) / B.n, top = j * (H + X + 6), mid = top + 54, k = 0;
+      B.c.forEach(function (n) { h += '<rect class="rh-beat" x="' + (L + k * cw).toFixed(1) + '" y="' + top + '" width="' + (cw * n - 2).toFixed(1) + '" height="' + (H + X) + '" rx="8"/>'; k += n; });
+      if (P.pick) for (k = 1; k <= 6; k++) h += '<path class="rh-s" d="M' + L + ' ' + (top + 20 + k * 15) + 'H' + (W - 6) + '"/><text class="rh-sn" x="2" y="' + (top + 24 + k * 15) + '">' + k + '</text>';
+      B.k.forEach(function (t, i) {
+        var cx = L + (i + 0.5) * cw, x = cx.toFixed(1), up = t.dir === 'U', y0 = top + (up ? 72 : 36), y1 = top + (up ? 36 : 72), hd = up ? -1 : 1, a = Math.min(6, cw / 2 - 2), d = D0 && D0[j] ? D0[j][i] : null;
+        h += '<g class="rh-c" data-rhi="' + j + '.' + i + '" data-k="' + t.kind + '"><rect class="rh-cur" x="' + (cx - cw / 2 + 1).toFixed(1) + '" y="' + (top + 2) + '" width="' + (cw - 2).toFixed(1) + '" height="' + (H + X - 4) + '" rx="5"/>' +
+          '<text class="rh-n' + (t.i ? '' : ' b') + '" x="' + x + '" y="' + (top + 20) + '" text-anchor="middle">' + t.cnt + '</text>';
+        if (t.kind === 'pick' || P.pick && t.kind === 'mute') h += rhPick(P, t, c, x, top);
+        else if (t.kind === 'rest') h += P.pick ? '' : '<path class="rh-r" d="M' + (cx - 3).toFixed(1) + ' ' + (mid - 6) + 'q4 3 6-2l-4 16"/><circle class="rh-rd" cx="' + (cx - 3).toFixed(1) + '" cy="' + (mid - 7) + '" r="2.2"/>';
+        else if (t.kind === 'ring') h += P.pick ? '' : '<path class="rh-l" d="M' + (cx - cw / 2 + 2).toFixed(1) + ' ' + mid + 'h' + (cw - 4).toFixed(1) + '"/>';
+        else if (t.kind === 'bass') h += P.pick ? rhPick(P, t, c, x, top) : '<path class="rh-a hit' + (t.acc ? ' strong' : '') + '" d="M' + x + ' ' + y0 + 'L' + x + ' ' + (y1 - 10) + '"/><circle class="rh-b" cx="' + x + '" cy="' + (y1 - 5) + '" r="5"/>';
+        else h += '<path class="rh-a ' + t.kind + (t.acc ? ' strong' : '') + '" d="M' + x + ' ' + y0 + 'L' + x + ' ' + y1 + 'M' + (cx - a).toFixed(1) + ' ' + (y1 - hd * 8) + 'L' + x + ' ' + y1 + 'L' + (cx + a).toFixed(1) + ' ' + (y1 - hd * 8) + '"/>';
+        if (t.kind === 'mute' && !P.pick) h += '<text class="rh-x" x="' + (t.acc ? cx - 4 : cx).toFixed(1) + '" y="' + (top + 90) + '" text-anchor="middle">×</text>';
+        if (t.kind === 'pm') h += '<path class="rh-pm" d="M' + (cx - a + 1).toFixed(1) + ' ' + (top + 81) + 'h' + (2 * a - 2).toFixed(1) + '"/>';
+        if (t.acc && !P.pick) h += '<text class="rh-ac" x="' + (t.kind === 'mute' ? cx + 4 : cx).toFixed(1) + '" y="' + (top + (t.kind === 'pm' ? 93 : 90)) + '" text-anchor="middle">&gt;</text>';
+        if (P.v && P.v.charAt(i) === 'x') h += '<circle class="rhm-v" cx="' + x + '" cy="' + (top + 86) + '" r="4"/>';
+        if (D0) h += '<path class="rh-dc" d="M' + x + ' ' + (top + H + 2) + 'v14"/>' + (d === null || d === undefined ? '' : '<circle class="rh-dd' + (Math.abs(d) >= 0.02 ? ' far' : '') + '" cx="' + (cx + Math.max(-1, Math.min(1, d / 0.05)) * (cw / 2 - 4)).toFixed(1) + '" cy="' + (top + H + 9) + '" r="3.6"/>');
+        h += '</g>';
+      });
+    });
+    return '<svg class="rh-grid" id="rhgrid" viewBox="0 0 ' + W + ' ' + (P.bars.length * (H + X + 6) - 6) + '" role="img" aria-label="' + esc(P.t + ': ' + P.bars.map(function (B) { return B.k.map(function (t) { return t.cnt + ' ' + rhWord(t); }).join(', '); }).join(' / ')) + '">' + h + '</svg>';
+  }
+  function rhWord(t) { return ({ rest: '쉼', ring: '울림', bass: t.s === 'R' ? '저음 줄' : '저음 다른 줄', pick: '줄 ' + (t.st || []).map(function (s) { return s === 'R' ? '저음' : s === 'A' ? '저음 다른 줄' : s; }).join('+') }[t.kind] || (t.dir === 'D' ? '다운' : '업') + ({ ghost: ' 헛손질', mute: ' 뮤트', pm: ' 팜뮤트' }[t.kind] || '')) + (t.acc ? ' 강세' : ''); }
+  function rhStr(s, c) { return s === 'R' ? c[3][0] : s === 'A' ? c[4][0] : Number(s); }
+  function rhPick(P, t, c, x, top) {
+    if (t.kind === 'mute') return '<text class="rh-x big" x="' + x + '" y="' + (top + 78) + '" text-anchor="middle">×</text>';
+    return (t.st || [t.s]).map(function (s) { var n = rhStr(s, c), y = top + 20 + n * 15, p = s === 'R' || s === 'A' || n > 3; return '<g class="rh-p' + (p ? ' p' : '') + '" data-st="' + n + '"><circle cx="' + x + '" cy="' + y + '" r="7"/><text x="' + x + '" y="' + (y + 3.5) + '" text-anchor="middle">' + (p ? 'p' : { 3: 'i', 2: 'm', 1: 'a' }[n]) + '</text></g>'; }).join('');
+  }
+  // small, for a row or an answer: a bar for each stroke where it stands in time, a dot where nothing is struck; o.lab: counts under them, o.at: its name for the light of a lesson
+  function rhMini(P, o) {
+    o = o || {}; var w = o.w || 92, H = 30, h = '', all = P.bars.reduce(function (a, B) { return a + B.len; }, 0), f = (w - 6) / all, x0 = 3, at = function (j, k) { return o.at ? ' data-at="' + o.at + '-' + j + '.' + k + '"' : ''; };
+    P.bars.forEach(function (B, j) {
+      if (j) h += '<path class="rhm-b" d="M' + (x0 - 1).toFixed(1) + ' 2v28"/>';
+      B.k.forEach(function (t, k) {
+        var x = x0 + B.at[k] * f + 1.4, on = rhSounds(t), y = t.acc ? 3 : t.kind === 'hit' ? 9 : t.kind === 'pick' || t.kind === 'bass' ? 12 : 17;
+        h += on ? '<path class="rhm ' + t.kind + (t.acc ? ' hot' : '') + '" data-k="' + j + '.' + k + '"' + at(j, k) + ' d="M' + x.toFixed(1) + ' ' + y + 'V28"/>' : '<circle class="rhm-o"' + at(j, k) + ' cx="' + x.toFixed(1) + '" cy="27" r="1"/>';
+        if (o.lab && (on || !t.i)) h += '<text class="rhm-n' + (on ? '' : ' off') + '" x="' + x.toFixed(1) + '" y="41" text-anchor="middle">' + t.cnt + '</text>';
+      });
+      if (P.v) P.v.split('').forEach(function (v, k) { if (v === 'x') h += '<circle class="rhm-v" data-k="v' + k + '" cx="' + (x0 + B.at[k] * f + 1.4).toFixed(1) + '" cy="' + (o.lab ? 50 : 36) + '" r="3.2"/>'; });
+      x0 += B.len * f;
+    });
+    return '<svg class="rhm-g" viewBox="0 0 ' + w + ' ' + (P.v ? H + (o.lab ? 26 : 12) : H + (o.lab ? 14 : 2)) + '" ' + (o.say ? 'role="img" aria-label="' + esc(o.say) + '"' : 'aria-hidden="true"') + '>' + h + '</svg>';
+  }
+  // ---- sound: plucked strings strummed in order (down = low to high), a choked noise burst for a mute, a low string under the palm, a click
+  var RHA = { mute: null, st: {}, dr: {} };
   function rhMuteBuf(ac) {
     if (RHA.mute && RHA.mute.sampleRate === ac.sampleRate) return RHA.mute;
     var sr = ac.sampleRate, n = Math.floor(sr * 0.05), b = ac.createBuffer(1, n, sr), d = b.getChannelData(0), lp = 0;
@@ -3868,115 +3962,414 @@
     RHA.mute = b;
     return b;
   }
-  function rhHush(t) { if (RHA.last) { try { RHA.last.gain.setTargetAtTime(0.0001, t, 0.012); } catch (e) { /* gone */ } RHA.last = null; } }
-  function rhStrum(ac, out, t, tok, notes, sub) {
-    if (tok.kind === 'ghost') return; // the hand passes without touching the strings: the chord keeps ringing
-    rhHush(t); // the next stroke stops the last chord
-    var g = ac.createGain(), vol = tok.acc ? 1 : 0.62;
-    g.connect(out);
-    if (tok.kind === 'mute') {
-      var bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.8;
-      var s = ac.createBufferSource(); s.buffer = rhMuteBuf(ac); s.connect(bp); bp.connect(g); g.gain.value = vol * 0.9; s.start(t); FXD.src.push(s);
+  // the drums, made once: a falling sine, a short tone with noise, noise alone, sums of tones that do not fit together
+  function rhDrum(ac, n) {
+    var key = n + ac.sampleRate; if (RHA.dr[key]) return RHA.dr[key];
+    var sr = ac.sampleRate, L = { k: 0.3, s: 0.22, r: 0.07, h: 0.06, o: 0.34, d: 0.6, c: 0.09, b: 0.22, z: 0.08 }[n], len = Math.floor(sr * L), buf = ac.createBuffer(1, len, sr), x = buf.getChannelData(0), ph = 0, a = 0, b = 0, pk = 0, i, t, w, hp, sq = function (f) { return Math.sin(2 * Math.PI * f * t) > 0 ? 1 : -1; }, si = function (f) { return Math.sin(2 * Math.PI * f * t); };
+    for (i = 0; i < len; i++) {
+      t = i / sr; w = Math.random() * 2 - 1; hp = w - a; a += (w - a) * 0.6; hp = hp - b; b += hp * 0.5; // noise without its lows, twice
+      if (n === 'k') { ph += 2 * Math.PI * (47 + 120 * Math.exp(-t / 0.022)) / sr; x[i] = Math.sin(ph) * Math.exp(-t / 0.085) + w * 0.12 * Math.exp(-t / 0.003); }
+      else if (n === 's') x[i] = (si(186) + 0.6 * si(331)) * 0.5 * Math.exp(-t / 0.045) + w * 0.75 * Math.exp(-t / 0.06);
+      else if (n === 'r') x[i] = (si(1690) + 0.7 * si(810)) * Math.exp(-t / 0.011) + w * 0.25 * Math.exp(-t / 0.004);
+      else if (n === 'h') x[i] = hp * Math.exp(-t / 0.013);
+      else if (n === 'o') x[i] = hp * Math.exp(-t / 0.11);
+      else if (n === 'd') x[i] = (sq(3170) + sq(4230) + sq(5470) + sq(6810)) * 0.12 * Math.exp(-t / 0.16) + hp * 0.5 * Math.exp(-t / 0.03) + hp * 0.12 * Math.exp(-t / 0.2);
+      else if (n === 'c') x[i] = si(2480) * Math.exp(-t / 0.018);
+      else if (n === 'b') x[i] = (sq(562) + sq(845)) * 0.5 * Math.exp(-t / 0.05);
+      else x[i] = hp * Math.min(1, t / 0.018) * Math.exp(-Math.max(0, t - 0.018) / 0.014);
+      if (Math.abs(x[i]) > pk) pk = Math.abs(x[i]);
+    }
+    for (i = 0; i < len; i++) x[i] *= 0.9 / (pk || 1) * Math.min(1, (len - i) / (0.004 * sr));
+    return (RHA.dr[key] = buf);
+  }
+  var RHV = { k: 0.95, s: 0.62, r: 0.5, h: 0.2, o: 0.24, d: 0.24, c: 0.5, b: 0.22, z: 0.16 };
+  function rhHit(ac, out, t, n, v) { var s = ac.createBufferSource(), g = ac.createGain(); s.buffer = rhDrum(ac, n); g.gain.value = v; s.connect(g); g.connect(out); s.start(t); FXD.src.push(s); }
+  // kit: a line of letters for each drum, a bar or as many as the pattern has; j, k: bar and cell
+  function rhDrums(ac, out, t, kit, j, k) {
+    Object.keys(kit || {}).forEach(function (n) { var b = kit[n].split('|'), c = b[j % b.length].charAt(k); if (c && c !== '.') rhHit(ac, out, t, c === 'o' ? 'o' : n, RHV[c === 'o' ? 'o' : n] * ({ X: 1.25, g: 0.35 }[c] || 0.9)); });
+  }
+  function rhOff(g, t) { try { g.gain.setTargetAtTime(0.0001, t, 0.012); } catch (e) { /* gone */ } }
+  function rhHush(t) { if (RHA.last) { rhOff(RHA.last, t); RHA.last = null; } Object.keys(RHA.st).forEach(function (s) { rhOff(RHA.st[s], t); }); RHA.st = {}; }
+  // one cell of the hand. c: the chord, sec: how long a cell lasts, cut: the left hand stops it
+  function rhStroke(ac, out, t, tok, c, sec, cut) {
+    if (tok.kind === 'ghost' || tok.kind === 'ring') return; // the hand passes without touching the strings: the chord keeps ringing
+    if (tok.kind === 'rest') { rhHush(t); return; }
+    var vol = tok.acc ? 1 : 0.62, g, all = c[2].filter(Boolean), list;
+    function gain(v) { var y = ac.createGain(); y.gain.value = v; y.connect(out); return y; }
+    function pluck(m, at, to) { var s = ac.createBufferSource(); s.buffer = fbBuf(ac, m); s.connect(to); s.start(at); FXD.src.push(s); }
+    if (tok.kind === 'pick') {
+      // each finger its own string: that one is taken anew, the others ring on
+      tok.st.forEach(function (x) {
+        var n = rhStr(x, c), low = x === 'R' || x === 'A', m = x === 'R' ? c[3][1] : x === 'A' ? c[4][1] : c[2][6 - n]; if (!m) return;
+        if (RHA.st[n]) rhOff(RHA.st[n], t);
+        g = RHA.st[n] = gain(low ? 0.8 : 0.66); pluck(m, t, g);
+      });
       return;
     }
-    var list = tok.dir === 'D' ? notes : notes.slice().reverse();
+    rhHush(t); // the next stroke stops the last chord
+    if (tok.kind === 'mute') {
+      var bp = ac.createBiquadFilter(), s = ac.createBufferSource(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.8;
+      g = gain(vol * 0.9); s.buffer = rhMuteBuf(ac); s.connect(bp); bp.connect(g); s.start(t); FXD.src.push(s);
+      return;
+    }
+    if (tok.kind === 'pm') {
+      var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; g = gain(vol); lp.connect(g);
+      g.gain.setValueAtTime(vol, t); g.gain.setTargetAtTime(0.0001, t + 0.02, 0.045);
+      all.slice(0, 2).forEach(function (m, k) { pluck(m, t + k * 0.004, lp); });
+      RHA.last = g; return;
+    }
+    if (tok.kind === 'bass') { g = gain(tok.acc ? 1 : 0.85); pluck(tok.s === 'R' ? c[3][1] : c[4][1], t, g); RHA.last = g; if (cut) rhOff(g, t + Math.min(0.16, sec * 0.8)); return; }
+    list = tok.dir === 'D' ? all : all.slice().reverse();
     if (tok.dir === 'U' && list.length > 4) list = list.slice(0, 4); // upstrokes mostly catch the higher strings
-    g.gain.value = vol;
-    list.forEach(function (m, k) { var src = ac.createBufferSource(); src.buffer = fbBuf(ac, m); src.connect(g); src.start(t + k * Math.min(0.012, sub / 10)); FXD.src.push(src); });
-    RHA.last = g;
+    g = gain(vol);
+    list.forEach(function (m, k) { pluck(m, t + k * Math.min(0.012, sec / 10), g); });
+    RHA.last = g; if (cut) rhOff(g, t + Math.min(0.14, sec * 0.7));
   }
   function rhClick(ac, out, t, first) {
     var o = ac.createOscillator(), g = ac.createGain();
     o.frequency.value = first ? 1760 : 1180; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(first ? 0.35 : 0.22, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
     o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.06); FXD.src.push(o);
   }
-  function rhPlay() {
+  // does the click fall on cell k of bar B: every beat, the beats after the one (2·4 of four), only the one, between the beats
+  function rhClickAt(B, k, at) {
+    var t = B.k[k];
+    if (at === 'off') return t.of > 1 && t.i === (t.of % 2 ? t.of - 1 : t.of === 6 ? 4 : t.of / 2);
+    return !t.i && (at === 'all' || (at === 'one') === !t.b && (at === 'one' || B.c.length !== 4 || t.b % 2 === 1));
+  }
+  function rhBackSay(P) { var B = P.bars[0], n = B.beats.map(function (k) { return B.k[k].cnt; }); return n.length === 4 ? '2·4' : n.length > 3 ? n[1] + '~' + n[n.length - 1] : n.slice(1).join('·'); }
+  // ---- the player: cell after cell at its own time; the tempo, the cells and what sounds are read as it runs. RHS: what runs now
+  var RHS = null;
+  function rhPlay(tap) {
     fxStop();
-    var ac = audioUnlock();
-    if (!ac) { var m = document.getElementById('rhmsg'); if (m) m.textContent = '이 브라우저는 소리를 만들 수 없음 (Web Audio 없음)'; return; }
-    var P = rhPat(), notes = (RHCH.filter(function (c) { return c[0] === RH.ch; })[0] || RHCH[0])[1].split(' ').map(Number);
+    var ac = audioUnlock(), P = rhNow(), up = RH.up, msg = document.getElementById('rhmsg');
+    if (!ac) { if (msg) msg.textContent = '이 브라우저는 소리를 만들 수 없음 (Web Audio 없음)'; return; }
+    if (!P) return;
     var master = ac.createGain(), lim = ac.createDynamicsCompressor();
     lim.threshold.value = -6; lim.ratio.value = 12; master.gain.value = 0.8; master.connect(lim); lim.connect(ac.destination);
     FXD.master = lim; FXD.mgain = master; FXD.src = []; FXD.key = 'rhythm'; FXD.hash = location.hash; tpWake(true);
-    var t0 = ac.currentTime + 0.12, i = 0, gen = RH.gen = (RH.gen || 0) + 1;
-    RH.t0 = t0; RH.ac = ac; RH.cur = -1;
+    // bar: -1 the bar that is counted before the tapping; off: how far the clock of the sound is from that of a touch
+    var S = RHS = { ac: ac, t: ac.currentTime + 0.12, bar: tap ? -1 : 0, k: 0, bpm: !tap && rhUpOn(P) ? up.from : rhBpmOf(P), marks: [], log: [], taps: [], offs: [], tap: tap ? rhTapBars(P) : 0, hid: false, lit: '' };
     var sched = function () {
-      var sub = 60 / RH.bpm * 4 / P.n, horizon = ac.currentTime + 0.15;
-      while (RH.marks.length && RH.marks[0][0] < ac.currentTime - 0.5) RH.marks.shift();
-      while (t0 < ac.currentTime - 0.01) { t0 += sub; i++; } // a throttled timer (background tab): skip, never play late steps at once
-      while (t0 < horizon) {
-        var k = i % P.n;
-        if (RH.click && k % (P.n / 4) === 0) rhClick(ac, master, t0, k === 0);
-        if (RH.strum) rhStrum(ac, master, t0, rhTok(P.toks[k]), notes, sub); else rhHush(t0);
-        (RH.marks = RH.marks || []).push([t0, k]);
-        t0 += sub; i++;
+      var p, B, t, sec, next;
+      S.offs.push(ac.currentTime - performance.now() / 1000); if (S.offs.length > 60) S.offs.shift();
+      if (S.tap && S.bar >= S.tap) { if (ac.currentTime > S.t + 0.45) { S.done = true; fxStop(); } return; }
+      while (S.t < ac.currentTime + 0.15 && !(S.tap && S.bar >= S.tap)) {
+        p = rhNow(); if (!p) { fxStop(); return; }
+        S.j = (Math.max(0, S.bar)) % p.bars.length; B = p.bars[S.j]; if (S.k >= B.n) { S.k = 0; }
+        if (!S.k && S.bar >= 0 && !S.tap) {
+          if (rhUpOn(p) && S.bar && S.bar % up.n === 0) S.bpm = Math.max(S.bpm, Math.min(up.to, S.bpm + up.by));
+          S.hid = RH.hide.on && S.bar % (RH.hide.a + RH.hide.b) >= RH.hide.a;
+        }
+        t = B.k[S.k]; next = S.k + 1 < B.n ? B.at[S.k + 1] : B.len; sec = (next - B.at[S.k]) * 60 / S.bpm;
+        if (S.t > ac.currentTime - 0.01) { // a throttled timer (background tab): skip, never play late steps at once
+          if (S.bar < 0) { if (rhClickAt(B, S.k, 'all')) rhClick(ac, master, S.t, !t.b); }
+          else if (!S.hid) {
+            if (RH.click && rhClickAt(B, S.k, RH.at)) rhClick(ac, master, S.t, !t.b && !t.i);
+            if (RH.drum) rhDrums(ac, master, S.t, p.kit, S.j, S.k);
+            if (RH.strum) rhStroke(ac, master, S.t, t, rhChOf(p), sec, p.cut); else rhHush(S.t);
+          } else if (!S.k) rhHush(S.t);
+        }
+        S.marks.push([S.t, S.bar, S.j, S.k, S.hid, S.bpm]);
+        if (S.tap && S.bar >= 0 && rhSounds(t)) S.log.push({ t: S.t, j: S.j, k: S.k });
+        S.t += sec; S.k++; if (S.k >= B.n) { S.k = 0; S.bar++; }
       }
-      if (FXD.src.length > 400) FXD.src = FXD.src.slice(-200); // old sources have ended
+      if (FXD.src.length > 500) FXD.src = FXD.src.slice(-250); // old sources have ended
     };
-    RH.marks = [];
-    sched(); FXD.tick = setInterval(sched, 40);
+    FXD.end = function () { var was = RHS; RHS = null; rhLit('', -1); rhBpmShow(); if (was && was.tap) rhTapEnd(was); };
+    sched(); if (!RHS) return;
+    FXD.tick = setInterval(sched, 40);
     var draw = function () {
-      if (gen !== RH.gen) return;
-      if (FXD.key !== 'rhythm') { rhMark(-1); return; }
-      var now = ac.currentTime, k = -1;
-      while (RH.marks.length && RH.marks[0][0] <= now) k = RH.marks.shift()[1];
-      if (k >= 0) rhMark(k);
+      if (RHS !== S) return;
+      var now = ac.currentTime, m = null;
+      while (S.marks.length && S.marks[0][0] <= now) m = S.marks.shift();
+      if (m) { rhLit(m[4] || m[1] < 0 ? '' : m[2] + '.' + m[3], m[1], m[4]); if (m[5] !== S.shown) { S.shown = m[5]; rhBpmShow(m[5]); } }
       requestAnimationFrame(draw);
     };
     requestAnimationFrame(draw);
     $$('[data-fx="play"]').forEach(function (b) { var me = b.getAttribute('data-k') === 'rhythm'; b.innerHTML = me ? ICON.pause + '멈춤' : ICON.play + '듣기'; b.setAttribute('aria-pressed', String(me)); });
   }
-  function rhMark(k) {
-    if (RH.cur === k) return;
-    RH.cur = k;
-    $$('#rhgrid .rh-c').forEach(function (g) { g.classList.toggle('on', Number(g.getAttribute('data-rhi')) === k); });
+  function rhLit(k, bar, hid) {
+    var b = document.getElementById('rhbar'), w = bar < 0 ? (k === '' && RHS ? '세기' : '') : hid ? '숨김' : '마디 ' + (RHS && RHS.tap ? (bar + 1) + '/' + RHS.tap : bar + 1);
+    if (b && b.textContent !== w) b.textContent = w;
+    $$('#view [data-rhi]').forEach(function (g) { g.classList.toggle('on', g.getAttribute('data-rhi') === k); });
   }
-  function rhView() {
-    var P = rhPat(), on = FXD.key === 'rhythm';
-    return '<h2>리듬</h2>' + SIGN.note('스트로크: 다운 · 업 · 뮤트 · 헛손질') + SIGN.note('교육용 예시 패턴 · 특정 곡의 채보 아님 · 소리는 휴대폰에서 합성') + seglearn('rhythm') +
-      '<div class="field"><label for="rhpat">패턴</label><select id="rhpat" data-rh="pat">' + RHPAT.map(function (p) { return '<option value="' + p[0] + '"' + (p[0] === P.id ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select></div>' +
-      '<div class="card rh-card"><div class="fb-head"><b>' + esc(P.t) + '</b><span class="small mut">' + (P.n === 16 ? '16분' : '8분') + ' · 4/4 한 마디</span></div>' +
-      '<p class="small">' + esc(P.d) + '</p>' +
-      '<div class="rh-wrap">' + rhGrid(P) + '</div>' +
-      '<p class="small mut rh-key">' + [['hit', '치기'], ['ghost', '손만 (헛손질)'], ['mute', '뮤트 ×'], ['hit strong', '강세 &gt;']].map(function (k) { return '<span class="rh-k"><svg viewBox="0 0 12 20" aria-hidden="true"><path class="rh-a ' + k[0] + '" d="M6 2L6 18M1.5 12.5L6 18L10.5 12.5"/></svg>' + k[1] + '</span>'; }).join('') + '</p>' +
-      '<div class="fx-row"><button type="button" class="btn pri" id="rhplay" data-fx="play" data-k="rhythm" aria-pressed="' + on + '">' + (on ? ICON.pause + '멈춤' : ICON.play + '듣기') + '</button>' +
-      '<button type="button" class="btn sm" data-rh="click" aria-pressed="' + RH.click + '">박자 소리</button><button type="button" class="btn sm" data-rh="strum" aria-pressed="' + RH.strum + '">기타 소리</button></div>' +
-      '<div class="rh-bpm"><span class="grow">빠르기 <b id="rhbpm">' + RH.bpm + '</b> BPM</span><button type="button" class="btn sm" data-rh="step" data-a="-5" aria-label="5 BPM 느리게">−5</button><button type="button" class="btn sm" data-rh="step" data-a="5" aria-label="5 BPM 빠르게">+5</button>' +
-      '<input type="range" min="40" max="160" step="1" value="' + RH.bpm + '" data-rh="bpm" aria-label="빠르기 (BPM)"></div>' +
-      '<div class="seg" role="group" aria-label="코드">' + RHCH.map(function (c) { return '<button type="button" data-rh="ch" data-a="' + c[0] + '" aria-pressed="' + (RH.ch === c[0]) + '">' + esc(c[2]) + '</button>'; }).join('') + '</div>' +
-      '<p class="small" id="rhmsg" role="status"></p></div>' +
-      '<h3 class="sech">연습 순서</h3><ol class="rh-steps">' + [['줄 덮고 손만 흔들기', '왼손으로 줄을 덮어 모두 뮤트하고 화살표대로 손만 흔들기: 헛손질 칸에서도 손은 멈추지 않음'], ['박자 켜고 60 BPM 근처', '박자 소리를 켜고 느리게 (60 BPM 근처) 패턴 그대로 치기 · 기타 소리를 끄면 박자만 들림'],
-        ['네 번 고르면 +5 BPM', '한 마디를 네 번 연속으로 고르게 치면 5 BPM씩 올리기'], ['펑크: 강세 &gt; 칸만 꽉', '펑크 패턴은 강세(&gt;) 칸만 코드를 꽉 누르고 나머지는 왼손 힘을 빼 뮤트']].map(function (x, i) { return '<li><details><summary>' + SIGN.step(i + 1) + '<span>' + x[0] + '</span></summary><p>' + x[1] + '</p></details></li>'; }).join('') + '</ol>' +
-      '<ul class="list"><li><a href="#tab" aria-label="탭 연습 · 곡에서 쓸 때: 탭 연습 화면에서 같은 곡을 느리게 틀고 오른손 흐름만 맞춰 보기"><span class="gly">' + ICON.tab + '</span><span class="grow"><b>곡에서: 탭 연습</b></span><span class="chev" aria-hidden="true"></span></a></li></ul>';
+  function rhBpmShow(v) { var P = rhNow(), b = document.getElementById('rhbpm'); v = v || (P ? rhBpmOf(P) : 0); if (b) b.textContent = v; $$('input[data-rh="bpm"]').forEach(function (x) { if (x !== document.activeElement || !RHS || Number(x.value) !== v) x.value = v; }); }
+  function rhUpOn(P) { return RH.up.on && RH.up.id === P.id; }
+  function rhBpm(v) {
+    var P = rhNow(); if (!P) return;
+    v = Math.max(40, Math.min(240, v)); if (P.id === 'my') RH.e.b = v; else RH.b[P.id] = v;
+    if (RHS) { RHS.bpm = v; RHS.shown = v; } rhSave(); rhBpmShow(v);
   }
+  // ---- 탭으로 재기: the strokes tapped on the screen against the ones that were due. A touch is timed by the clock of the page, the sound by its
+  // own: the two are laid over each other by the largest difference seen (the clock of the sound moves in steps, always late). What
+  // is the same for every tap (the phone, the speaker, the hand that is always a little late) is taken out by its median; judged is the spread
+  function rhTapBars(P) { var n = 0; P.bars.forEach(function (B) { n += B.k.filter(rhSounds).length; }); return n * 4 / P.bars.length < 16 ? 8 : 4; }
+  function rhTapAt(ts) {
+    var S = RHS, now = performance.now(); if (!S || !S.tap) return;
+    if (!(ts > 0) || Math.abs(now - ts) > 2000) ts = now;
+    S.taps.push(ts / 1000 + Math.max.apply(null, S.offs));
+    var p = $('.rh-pad'); if (p) { p.classList.remove('hit'); void p.offsetWidth; p.classList.add('hit'); }
+  }
+  function rhMid(a) { a = a.slice().sort(function (x, y) { return x - y; }); var n = a.length >> 1; return a.length % 2 ? a[n] : (a[n - 1] + a[n]) / 2; }
+  // E: [{t, j, k}] in time, T: [t]; {n: strokes met, miss, extra, sd: spread in seconds, off, per: {'j.k': mean, late is more}, drift}
+  function rhScore(E, T) {
+    var R = { n: 0, miss: E.length, extra: 0, sd: null, off: 0, per: {}, drift: 0 }, gap = 1, d, c, best = null, lim, i, j, r, M = [], A = {}, B = {}, by = {};
+    T = T.filter(function (t) { return E.length && t > E[0].t - 0.25; }); R.extra = T.length;
+    if (E.length < 4 || T.length < 4) return R;
+    for (i = 1; i < E.length; i++) gap = Math.min(gap, E[i].t - E[i - 1].t);
+    lim = Math.min(0.12, gap / 2);
+    var far = function (L, t) { var b = lim, q; for (q = 0; q < L.length; q++) b = Math.min(b, Math.abs(L[q] - t)); return b; }, et = E.map(function (e) { return e.t; });
+    for (d = -0.06; d < 0.42; d += 0.005) {
+      c = 0.002 * Math.abs(d - 0.08); for (i = 0; i < T.length; i++) c += far(et, T[i] - d) / T.length; for (i = 0; i < et.length; i++) c += far(T, et[i] + d) / et.length;
+      if (!best || c < best.c) best = { c: c, d: d };
+    }
+    d = best.d;
+    for (j = 0; j < 3; j++) { r = []; T.forEach(function (t) { et.forEach(function (e) { if (Math.abs(t - d - e) < lim) r.push(t - d - e); }); }); if (r.length) d += rhMid(r); }
+    E.forEach(function (e, a) { T.forEach(function (t, b) { var v = t - d - e.t; if (Math.abs(v) < lim) M.push([Math.abs(v), a, b, v]); }); });
+    M.sort(function (x, y) { return x[0] - y[0]; }); r = [];
+    M.forEach(function (m) { if (A[m[1]] || B[m[2]]) return; A[m[1]] = B[m[2]] = 1; r.push([m[1], m[3]]); });
+    if (r.length < 4) return R;
+    r.sort(function (x, y) { return x[0] - y[0]; }); c = rhMid(r.map(function (x) { return x[1]; }));
+    r.forEach(function (x) { x[1] -= c; var k = E[x[0]].j + '.' + E[x[0]].k; (by[k] = by[k] || []).push(x[1]); });
+    var mean = function (a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }, v = r.map(function (x) { return x[1]; }), q = Math.max(1, Math.floor(v.length / 4));
+    R.n = r.length; R.miss = E.length - r.length; R.extra = T.length - r.length; R.off = d + c; R.sd = Math.sqrt(mean(v.map(function (x) { return x * x; }))); R.drift = mean(v.slice(-q)) - mean(v.slice(0, q));
+    Object.keys(by).forEach(function (k) { R.per[k] = mean(by[k]); });
+    return R;
+  }
+  function rhTapEnd(S) {
+    var P = rhNow(); RH.over = performance.now(); if (!P) return;
+    RH.res = S.done ? { id: P.id, r: rhScore(S.log, S.taps), bpm: S.bpm } : null;
+    if (RH.res && RH.res.r.sd !== null && P.id !== 'my') { RH.m[P.id] = Math.round(RH.res.r.sd * 1000); rhSave(); }
+    if (S.done) rhTapDraw(P); else { var p = $('.rh-pad b'); if (p) p.textContent = '시작'; }
+  }
+  // the name of a stroke: '2박 &', in a meter of eighths '4번째 칸'
+  function rhName(P, k) { var x = k.split('.'), t = P.bars[x[0]].k[x[1]]; return (P.bars.length > 1 ? (Number(x[0]) + 1) + '마디 ' : '') + (/\/8$/.test(P.m) && P.m !== '12/8' ? Number(x[1]) + 1 + '번째 칸' : (t.b + 1) + '박' + (t.i ? ' ' + t.cnt.trim() : '')); }
+  function rhTapRes(P) {
+    var x = RH.res && RH.res.id === P.id ? RH.res.r : null, ms, far;
+    if (!x) return '<p class="th-t">재는 것은 고르기. 휴대폰과 스피커의 지연은 가운데값으로 빼므로 전체가 늦는지는 나오지 않음</p>';
+    if (x.sd === null) return '<p class="th-ask"><b>탭이 모자람</b></p><p class="th-t">패턴의 스트로크마다 한 번씩, 헛손질과 쉼은 빼고</p>';
+    ms = Math.round(x.sd * 1000); far = Object.keys(x.per).filter(function (k) { return Math.abs(x.per[k]) >= 0.01; }).sort(function (a, b) { return Math.abs(x.per[b]) - Math.abs(x.per[a]); }).slice(0, 2);
+    return '<p class="rh-sd"><b>±' + ms + ' ms</b><span>' + (ms <= 12 ? '아주 고름' : ms <= 20 ? '고름' : ms <= 35 ? '조금 흔들림' : '흔들림') + ' · ' + RH.res.bpm + ' BPM</span></p>' +
+      '<dl class="kv rh-kv"><dt>치우친 자리</dt><dd>' + (far.length ? far.map(function (k) { return esc(rhName(P, k)) + ' <b>' + Math.abs(Math.round(x.per[k] * 1000)) + ' ms ' + (x.per[k] < 0 ? '빠름' : '늦음') + '</b>'; }).join('<br>') : '없음 (모두 10 ms 안)') + '</dd>' +
+      '<dt>흐름</dt><dd>' + (Math.abs(x.drift) < 0.02 ? '처음과 끝이 거의 같음' : '뒤로 갈수록 ' + (x.drift < 0 ? '빨라짐' : '늦어짐') + ' (' + Math.abs(Math.round(x.drift * 1000)) + ' ms)') + '</dd>' +
+      '<dt>맞은 탭</dt><dd>' + x.n + '/' + (x.n + x.miss) + (x.extra ? ' · 남는 탭 ' + x.extra : '') + '</dd></dl><p class="small mut">화면 터치의 오차가 몇 ms 있어 10 ms 안의 차이는 같은 것으로 보기. 점은 가운데보다 왼쪽이 빠름</p>';
+  }
+  function rhTapDraw(P) { var g = $('.rh-wrap'), r = $('#rhres'), b = $('.rh-pad b'); if (g) g.innerHTML = rhGrid(P, rhTapD(P)); if (r) r.innerHTML = rhTapRes(P); if (b) b.textContent = RH.res ? '다시' : '시작'; }
+  function rhTapD(P) { var x = RH.res && RH.res.id === P.id && RH.res.r.sd !== null ? RH.res.r.per : null; return x ? P.bars.map(function (B, j) { return B.k.map(function (t, k) { var v = x[j + '.' + k]; return v === undefined ? null : v; }); }) : null; }
+  function rhTapPage(P) {
+    if (RH.res && RH.res.id !== P.id) RH.res = null;
+    return '<p><a href="' + H('learn', 'rhythm', P.id) + '">‹ ' + esc(P.t) + '</a></p><h2 class="th-h">탭으로 재기<span class="n" id="rhbar" aria-hidden="true"></span></h2><div class="rh">' +
+      '<div class="rh-wrap">' + rhGrid(P, rhTapD(P)) + '</div>' + rhTempo(P, true) +
+      '<button type="button" class="rh-pad" data-rh="pad" aria-describedby="rhpadn"><b>' + (RH.res ? '다시' : '시작') + '</b><span id="rhpadn">한 마디 세고 ' + rhTapBars(P) + '마디 · 스트로크마다 이 자리를 탭</span></button>' + rhSwitch(P) +
+      '<p class="small" id="rhmsg" role="status"></p><div id="rhres" role="status">' + rhTapRes(P) + '</div></div>';
+  }
+  // ---- the parts of a page
+  function rhSwitch(P) {
+    var on = FXD.key === 'rhythm' && FXD.hash === location.hash; // the pattern that was left is stopped after this is drawn
+    return '<div class="fx-row rh-go"><button type="button" class="btn' + (location.hash.split('--')[3] ? '' : ' pri') + '" id="rhplay" data-fx="play" data-k="rhythm" aria-pressed="' + on + '">' + (on ? ICON.pause + '멈춤' : ICON.play + '듣기') + '</button>' +
+      [['drum', '드럼'], ['click', '클릭'], ['strum', '기타']].map(function (x) { return '<button type="button" class="btn sm" data-rh="' + x[0] + '" aria-pressed="' + RH[x[0]] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  }
+  function rhTempo(P, slim) {
+    var b = rhBpmOf(P);
+    return '<div class="rh-bpm"><span class="grow"><b id="rhbpm">' + b + '</b> BPM<span class="small mut">' + P.unit + (P.own || P.id === 'my' ? '' : ' · ' + P.b[0] + '~' + P.b[1]) + '</span></span><button type="button" class="btn sm" data-rh="step" data-a="-5" aria-label="5 BPM 느리게">−5</button><button type="button" class="btn sm" data-rh="step" data-a="5" aria-label="5 BPM 빠르게">+5</button>' +
+      (slim ? '' : '<input type="range" min="40" max="240" step="1" value="' + b + '" data-rh="bpm" aria-label="빠르기 (BPM)">') + '</div>' +
+      (slim || !P.sw ? '' : '<div class="rh-bpm rh-sw"><span class="grow">스윙 <b id="rhsw">' + P.w + '</b>%<span class="small mut" id="rhswn">' + rhSwSay(P) + '</span></span><input type="range" min="50" max="75" step="1" value="' + P.w + '" data-rh="sw" aria-label="스윙 (%)"></div>');
+  }
+  function rhSwSay(P) { return (P.w < 53 ? '곧게' : P.w < 63 ? '살짝' : P.w < 71 ? '셔플' : '점음표에 가까움') + (P.bars[0].c[0] === 4 ? ' · 16분' : ' · 8분'); }
+  function rhChords(P) {
+    var c = rhChOf(P)[0];
+    return '<div class="seg" role="group" aria-label="코드">' + RHCH.filter(function (x) { return !P.pick || (x[3][0] > 3 && x[2][3] && x[2][4] && x[2][5]); }).map(function (x) { return '<button type="button" data-rh="ch" data-a="' + x[0] + '" aria-pressed="' + (c === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+  }
+  function rhKey(P) {
+    var K = [['hit', '치기'], ['ghost', '손만 (헛손질)'], ['mute', '뮤트 ×'], ['pm', '팜뮤트'], ['acc', '강세 &gt;'], ['rest', '쉼'], ['bass', '저음 줄']], have = {};
+    if (P.pick) return '<p class="small mut rh-key"><span class="rh-k">p 엄지 · i 검지 · m 중지 · a 약지</span>' + (P.bars.some(function (B) { return B.k.some(function (t) { return t.kind === 'mute'; }); }) ? '<span class="rh-k">× 줄을 탁 덮기</span>' : '') + '</p>';
+    P.bars.forEach(function (B) { B.k.forEach(function (t) { have[t.kind] = 1; if (t.acc) have.acc = 1; }); });
+    return '<p class="small mut rh-key">' + K.filter(function (k) { return have[k[0]]; }).map(function (k) {
+      return '<span class="rh-k"><svg viewBox="0 0 12 20" aria-hidden="true">' + (k[0] === 'rest' ? '<path class="rh-r" d="M3 5q4 3 6-2l-4 14"/>' : k[0] === 'bass' ? '<path class="rh-a hit" d="M6 1v9"/><circle class="rh-b" cx="6" cy="14.500" r="4"/>' : '<path class="rh-a ' + (k[0] === 'acc' ? 'hit strong' : k[0]) + '" d="M6 1.500L6 ' + (k[0] === 'pm' ? 15 : 18) + 'M1.500 ' + (k[0] === 'pm' ? 9.5 : 12.5) + 'L6 ' + (k[0] === 'pm' ? 15 : 18) + 'L10.500 ' + (k[0] === 'pm' ? 9.5 : 12.5) + '"/>' + (k[0] === 'pm' ? '<path class="rh-pm" d="M2 18.500h8"/>' : '')) + '</svg>' + k[1] + '</span>';
+    }).join('') + '</p>';
+  }
+  function rhStep(c, l, v, u) { return '<span class="rh-st"><span>' + l + '</span><button type="button" class="btn sm" data-rh="' + c + '" data-a="-1" aria-label="' + l + ' 줄이기">−</button><b>' + v + (u || '') + '</b><button type="button" class="btn sm" data-rh="' + c + '" data-a="1" aria-label="' + l + ' 늘리기">+</button></span>'; }
+  // the ways to practise: where the click falls, bars without any sound, faster every few bars, and the tapping
+  function rhWay(P) {
+    var h = RH.hide, u = RH.up, on = rhUpOn(P);
+    return '<h3 class="sech">클릭 자리</h3><div class="seg rh-at" role="group" aria-label="클릭 자리">' + [['all', '모든 박'], ['back', rhBackSay(P) + (/\/8$/.test(P.m) && P.m !== '12/8' ? '번째 칸' : '박')], ['one', '첫 박만'], ['off', '박 사이']].map(function (x) { return '<button type="button" data-rh="at" data-a="' + x[0] + '" aria-pressed="' + (RH.at === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="rh-way"><button type="button" class="btn" data-rh="hide" aria-pressed="' + h.on + '">마디 숨기기</button><button type="button" class="btn" data-rh="up" aria-pressed="' + on + '">점점 빠르게</button>' + (P.id === 'my' ? '' : '<a class="btn" href="' + H('learn', 'rhythm', P.id, 'tap') + '"><span>탭으로 재기' + (RH.m[P.id] === undefined ? '' : ' ±' + RH.m[P.id]) + ' ›</span></a>') + '</div>' +
+      (h.on ? '<div class="rh-sts">' + rhStep('ha', '들리는 쪽', h.a, '마디') + rhStep('hb', '숨긴 쪽', h.b, '마디') + '</div><p class="small mut">숨긴 마디에는 소리도 표시도 쉼. 돌아온 1박과 내 1박이 맞는지</p>' : '') +
+      (on ? '<div class="rh-sts">' + rhStep('uf', '시작 BPM', u.from) + rhStep('ut', '끝 BPM', u.to) + rhStep('ub', '한 번에', '+' + u.by) + rhStep('un', '간격', u.n, '마디') + '</div><p class="small mut">끝 빠르기에서는 그대로 반복</p>' : '');
+  }
+  function rhWayDraw() {
+    var P = rhNow(), e = $('#rhway'), a = document.activeElement, c = a && a.getAttribute && a.getAttribute('data-rh'), v = c && a.getAttribute('data-a'), b; if (!e || !P) return;
+    e.innerHTML = rhWay(P);
+    b = c && !document.contains(a) ? $$('[data-rh="' + c + '"]', e).filter(function (x) { return x.getAttribute('data-a') === v; })[0] : null; if (b) { try { b.focus({ preventScroll: true }); } catch (x) { b.focus(); } }
+  }
+  // ---- one pattern
+  function rhPage(P) {
+    var g = RHG[P.g], L = g ? g.p : [], i = L.map(function (x) { return x.id; }).indexOf(P.id), p = L[i - 1], n = L[i + 1];
+    RH.pat = P.id; if (g) RH.g = P.g; rhSave();
+    return '<p><a href="#learn--rhythm">‹ 리듬</a></p><h2 class="th-h">' + esc(P.t) + '<span class="n" id="rhbar" aria-hidden="true">' + (g ? (i + 1) + '/' + L.length : '') + '</span></h2><p class="fx-one">' + esc((g ? g.t : '내 패턴') + ' · ' + P.m + (P.bars.length > 1 ? ' · 두 마디' : '')) + '</p><div class="rh">' +
+      '<div class="rh-wrap">' + rhGrid(P) + '</div>' + rhKey(P) + rhSwitch(P) + rhTempo(P) + rhChords(P) + '<p class="small" id="rhmsg" role="status"></p>' +
+      (P.x ? '<dl class="kv rh-kv"><dt>조심할 점</dt><dd>' + esc(P.x) + '</dd><dt>쓰는 곳</dt><dd>' + esc(P.u) + '</dd></dl>' : '') +
+      '<div id="rhway">' + rhWay(P) + '</div>' +
+      (rhCan(P) ? '<div class="row rh-ed"><button type="button" class="btn ghost" data-rh="edit" data-a="' + P.id + '">' + (P.own ? '고치기' : '내 패턴으로 고쳐 쓰기') + '</button></div>' : '') +
+      (L.length ? '<div class="row fx-nav">' + (p ? '<a class="btn ghost" href="' + H('learn', 'rhythm', p.id) + '" aria-label="' + esc('이전 ' + p.t) + '"><span>‹ 이전</span></a>' : '') + (n ? '<a class="btn ghost" href="' + H('learn', 'rhythm', n.id) + '" aria-label="' + esc('다음 ' + n.t) + '"><span>' + esc(n.t) + ' ›</span></a>' : '') + '</div>' : '') + '</div>';
+  }
+  // ---- the list: a group at a time, the six steps of 리듬 읽기, one's own
+  function rhRow(p) {
+    var P = rhMake(p), m = RH.m[p.id];
+    return '<li><a href="' + H('learn', 'rhythm', p.id) + '"><span class="rhp">' + rhMini(P) + '</span><span class="grow"><b>' + esc(p.t) + '</b><span class="small mut">' + esc(p.m + ' · ' + p.b[0] + '~' + p.b[1] + ' BPM' + (p.w ? ' · 스윙 ' + p.w + '%' : '')) + '</span></span>' + (m === undefined ? '' : '<span class="small mut nowrap">±' + m + ' ms</span>') + '<span class="chev" aria-hidden="true"></span></a></li>';
+  }
+  function rhList() {
+    var l = RHK[RH.pat] || (REC.prac[RH.pat] && REC.prac[RH.pat].c ? { id: RH.pat, t: REC.prac[RH.pat].n, b: [0, 0, REC.prac[RH.pat].b] } : null), n = RHD.steps.filter(thDone).length;
+    return '<h2>리듬</h2>' + SIGN.note('패턴 ' + RHD.patterns.length + ' · 리듬 읽기 ' + RHD.steps.length + ' · 내 패턴') + SIGN.note('교육용 예시 패턴 · 특정 곡의 채보 아님 · 소리는 휴대폰에서 합성') + seglearn('rhythm') + '<div class="rh">' +
+      (l ? '<a class="obj rh-last" href="' + H('learn', 'rhythm', l.id) + '"><b>' + esc(l.t) + '</b><span>이어서 · ' + (RH.b[l.id] || l.b[2]) + ' BPM</span></a>' : '') +
+      '<div class="rh-gs" role="group" aria-label="갈래">' + RHD.groups.map(function (g) { return '<button type="button" data-rh="grp" data-a="' + g[0] + '" aria-pressed="' + (RH.g === g[0]) + '">' + esc(g[1]) + '</button>'; }).join('') + '</div>' +
+      '<ul class="list rhl" id="rhlist">' + RHG[RH.g].p.map(rhRow).join('') + '</ul>' +
+      '<h3 class="sech">리듬 읽기<span class="n">' + n + '/' + RHD.steps.length + '</span></h3><ul class="list rhl">' + RHD.steps.map(function (s, i) {
+        var f = s.fig[s.see[0].row[s.see[0].row.length > 2 ? 2 : 1]], d = thDone(s);
+        return '<li><a href="' + H('learn', 'rhythm', s.id) + '" aria-label="' + esc((i + 1) + '. ' + s.t + ' · ' + s.s + (d ? ' · 끝' : '')) + '"><span class="rhp">' + rhMini(rhFig(f)) + '</span><span class="grow"><b>' + (i + 1) + '. ' + esc(s.t) + '</b><span class="small mut">' + esc(s.s) + '</span></span><span class="thk' + (d ? ' y' : '') + '" aria-hidden="true">' + (d ? SIGN.svg('M6 12.5l4 4L18 8') : '') + '</span></a></li>';
+      }).join('') + '</ul><div id="rhmine">' + rhMine() + '</div>' +
+      '<ul class="list"><li><a href="#tab" aria-label="탭 연습 · 곡에서 쓸 때: 같은 곡을 느리게 틀고 오른손 흐름만 맞춰 보기"><span class="gly">' + ICON.tab + '</span><span class="grow"><b>곡에서: 탭 연습</b></span><span class="chev" aria-hidden="true"></span></a></li></ul></div>';
+  }
+  function rhView(p) {
+    var id = p[1] || '', P;
+    if (id === 'my') { if (!RH.e) RH.e = rhFresh('4/4', '4444', 1); return rhEdit(); }
+    if (RHSTEP[id]) return rhLesson(RHSTEP[id]);
+    P = rhNow(); return !P ? rhList() : p[2] === 'tap' ? rhTapPage(P) : rhPage(P);
+  }
+  var RHSTEP = {}; RHD.steps.forEach(function (s) { RHSTEP[s.id] = s; });
+  // ---- 내 패턴: cells pressed with what is picked above them; each is kept by its name as a progression of 키와 진행 is
+  var RHTOOL = [['hit', '치기'], ['acc', '강세 &gt;'], ['mute', '뮤트 ×'], ['pm', '팜뮤트'], ['ghost', '손만'], ['rest', '쉼'], ['dir', '방향 ↓↑']], RHCHAR = { hit: 'DU', mute: 'xy', pm: 'MW', ghost: 'du' };
+  function rhCan(P) { return !P.pick && P.c.indexOf('|') < 0 && RHM.some(function (m) { return m[0] === P.m && m[1].some(function (c) { return c[0] === P.c; }); }); }
+  function rhKept() { return Object.keys(REC.prac).filter(function (k) { return k.charAt(0) === 'R'; }).sort(function (a, b) { return REC.prac[a].t < REC.prac[b].t ? 1 : -1; }); }
+  function rhFresh(m, c, bars) { var s = c.split('').map(function (n) { var o = '', i; for (i = 0; i < n; i++) o += i ? 'du'.charAt(i % 2) : 'D'; return o; }).join(' '); return { m: m, c: c, s: bars > 1 ? s + '|' + s : s, b: RH.e ? RH.e.b : 90, w: 50, name: '' }; }
+  function rhJoin(P) { return P.bars.map(function (B) { var k = 0; return B.c.map(function (n) { var o = B.k.slice(k, k + n).map(function (t) { return t.s + (t.acc ? '>' : ''); }).join(''); k += n; return o; }).join(' '); }).join('|'); }
+  // the same strokes in another meter, another division or another number of bars: each keeps its place in time where there is a cell for it
+  function rhTurn(e, m, c, bars) {
+    var A = rhMake(e, 50), F = rhMake(rhFresh(m, c, bars), 50);
+    F.bars.forEach(function (B, j) {
+      var O = A.bars[j] || A.bars[0];
+      B.k.forEach(function (t, k) {
+        var at = O.at.map(function (x) { return Math.abs(x - B.at[k]) < 0.01; }).indexOf(true), o = at < 0 ? null : O.k[at], s = o ? o.s : t.i % 2 ? 'u' : 'd';
+        if (RHT[s] && RHT[s][1] === 'ghost') s = t.i % 2 ? 'u' : 'd';
+        if (at >= 0 || B.at[k] < O.len) { t.s = s; t.acc = !!(o && o.acc); }
+      });
+    });
+    return Object.assign({}, e, { m: m, c: c, s: rhJoin(F) });
+  }
+  function rhAuto(e) { return (e.m + ' ' + rhMake(e, 50).bars.map(rhSay).join(' / ')).slice(0, 40).trim(); }
+  function rhCellBtn(t, j, k) {
+    var up = t.dir === 'U', y0 = up ? 26 : 4, y1 = up ? 4 : 26, hd = up ? -1 : 1;
+    return '<button type="button" class="rhe-c ' + t.kind + (t.acc ? ' strong' : '') + '" data-rh="cell" data-a="' + j + '.' + k + '" data-rhi="' + j + '.' + k + '" aria-label="' + esc((RH.e.s.indexOf('|') > 0 ? (j + 1) + '마디 ' : '') + t.cnt + ' ' + rhWord(t)) + '"><i>' + t.cnt + '</i><svg viewBox="0 0 24 34" aria-hidden="true">' +
+      (t.kind === 'rest' ? '<path class="rh-r" d="M9 10q5 4 8-3l-5 20"/><circle class="rh-rd" cx="9" cy="9" r="2.600"/>' : '<path class="rh-a ' + t.kind + (t.acc ? ' strong' : '') + '" d="M12 ' + y0 + 'L12 ' + y1 + 'M6 ' + (y1 - hd * 7) + 'L12 ' + y1 + 'L18 ' + (y1 - hd * 7) + '"/>' + (t.kind === 'pm' ? '<path class="rh-pm" d="M6 32h12"/>' : '')) + '</svg><em>' + (t.kind === 'mute' ? '×' : '') + (t.acc ? '&gt;' : '') + '</em></button>';
+  }
+  function rhCellsHtml() {
+    var P = rhMake(RH.e, 50), K = P.bars.map(function (B, j) { var k = 0; return '<div class="rhe-bar" style="--n:' + Math.max.apply(null, B.c) + '" role="group" aria-label="' + (j + 1) + '마디">' + B.c.map(function (n) { var o = '<div class="rhe-b" style="--c:' + n + '">'; for (var i = 0; i < n; i++, k++) o += rhCellBtn(B.k[k], j, k); return o + '</div>'; }).join('') + '</div>'; }).join('');
+    return K + '<p class="rhe-say">' + P.bars.map(function (B) { return esc(rhSay(B) || '쉼'); }).join(' <span class="mut">|</span> ') + '</p>';
+  }
+  function rhMine() {
+    var K = rhKept();
+    return '<h3 class="sech">내 패턴<span class="n">' + K.length + '/' + RHMAX + '</span></h3>' + (rhAtHash() === 'my' ? '' : '<div class="row"><a class="btn" href="#learn--rhythm--my"><span>' + (RH.e ? '만들던 패턴 ›' : '새 패턴 ›') + '</span></a></div>') +
+      (K.length ? '<ul class="kyo">' + K.map(function (k) { var v = REC.prac[k]; return '<li><a class="kyr" href="' + H('learn', 'rhythm', k) + '"><span class="rhp">' + rhMini(rhMake(v, v.w)) + '</span><span class="grow"><b>' + esc(v.n) + '</b><span class="small mut">' + esc(v.m + ' · ' + v.b + ' BPM') + '</span></span></a><button type="button" class="btn sm" data-rh="del" data-a="' + k + '" aria-label="' + esc(v.n + (RH.del === k ? ' 한 번 더 누르면 지움' : ' 지우기')) + '">' + (RH.del === k ? '한 번 더' : '지우기') + '</button></li>'; }).join('') + '</ul>' : '');
+  }
+  function rhSeg(c, l, A, on) { return '<div class="seg" role="group" aria-label="' + l + '">' + A.map(function (x) { return '<button type="button" data-rh="' + c + '" data-a="' + x[0] + '" aria-pressed="' + (x[0] === on) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
+  function rhEditIn() {
+    var e = RH.e, M = RHM.filter(function (x) { return x[0] === e.m; })[0][1];
+    return rhSeg('m', '박자표', RHM.map(function (x) { return [x[0], x[0]]; }), e.m) + '<div class="rh-two">' + (M.length > 1 ? rhSeg('c', '나눔', M.map(function (x) { return [x[0], x[1]]; }), e.c) : '') + rhSeg('bars', '마디 수', [['1', '한 마디'], ['2', '두 마디']], e.s.indexOf('|') > 0 ? '2' : '1') + '</div>' +
+      '<div class="rhe-t" role="group" aria-label="칸에 넣을 것">' + RHTOOL.map(function (x) { return '<button type="button" data-rh="tool" data-a="' + x[0] + '" aria-pressed="' + (RH.tool === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><div id="rhcells">' + rhCellsHtml() + '</div>';
+  }
+  function rhEdit() {
+    var P = rhNow();
+    return '<p><a href="#learn--rhythm">‹ 리듬</a></p><h2 class="th-h">내 패턴 만들기<span class="n" id="rhbar" aria-hidden="true"></span></h2><div class="rh">' + rhSwitch(P) + '<div id="rhed">' + rhEditIn() + '</div>' +
+      '<div class="row"><button type="button" class="btn ghost sm" data-rh="clear">비우기</button><button type="button" class="btn ghost sm" data-rh="undo"' + (RH.undo ? '' : ' hidden') + '>되돌리기</button></div><div id="rhtmp">' + rhTempo(P) + '</div>' + rhChords(P) + '<p class="small" id="rhmsg" role="status"></p>' +
+      '<div class="row kyv"><input type="text" id="rhname" maxlength="40" aria-label="패턴 이름" placeholder="' + esc(rhAuto(RH.e)) + '" value="' + esc(RH.e.name || '') + '"><button type="button" class="btn" data-rh="keep">저장</button></div><p class="small" id="rhkmsg" role="status">' + esc(RH.msg) + '</p>' +
+      '<div id="rhmine">' + rhMine() + '</div><div id="rhway">' + rhWay(P) + '</div></div>';
+  }
+  function rhEdDraw(what) {
+    var P = rhNow(), a = document.activeElement, c = a && a.getAttribute && a.getAttribute('data-rh'), v = c && a.getAttribute('data-a'), e, n = $('#rhname'), u = $('[data-rh="undo"]'); if (!P) return;
+    if (what === 'all') { e = $('#rhed'); if (e) e.innerHTML = rhEditIn(); e = $('#rhtmp'); if (e) e.innerHTML = rhTempo(P); } else if ((e = $('#rhcells'))) e.innerHTML = rhCellsHtml();
+    if (n) n.placeholder = rhAuto(RH.e); if (u) u.hidden = !RH.undo;
+    if (c && !document.contains(a)) { e = $$('#view [data-rh="' + c + '"]').filter(function (x) { return x.getAttribute('data-a') === v && !x.hidden; })[0]; if (e) { try { e.focus({ preventScroll: true }); } catch (x) { e.focus(); } } }
+  }
+  function rhPut(at) {
+    var P = rhMake(RH.e, 50), x = at.split('.'), t = P.bars[x[0]].k[x[1]], k = RH.tool, d = t.dir || (t.i % 2 ? 'U' : 'D'), set = function (kind, dir) { t.s = RHCHAR[kind].charAt(dir === 'D' ? 0 : 1); };
+    if (k === 'rest') { t.s = t.kind === 'rest' ? RHCHAR.ghost.charAt(t.i % 2) : '.'; t.acc = false; }
+    else if (k === 'dir') { if (RHCHAR[t.kind]) set(t.kind, d === 'D' ? 'U' : 'D'); }
+    else if (k === 'acc') { if (rhSounds(t)) t.acc = !t.acc; else { set('hit', d); t.acc = true; } }
+    else if (k === 'ghost') { set('ghost', d); t.acc = false; }
+    else if (t.kind === k && !(k === 'hit' && t.acc)) { set('ghost', d); t.acc = false; }
+    else { if (k === 'hit') t.acc = false; set(k, d); }
+    RH.undo = null; RH.e.s = rhJoin(P);
+  }
+  function rhCmd(c, a, t) {
+    var P = rhNow(), n = Number(a), e = RH.e, x, k, v;
+    if (c !== 'del') RH.del = '';
+    if (c === 'click' || c === 'strum' || c === 'drum') { RH[c] = !RH[c]; rhSave(); $$('[data-rh="' + c + '"]').forEach(function (b) { b.setAttribute('aria-pressed', String(RH[c])); }); return; }
+    if (c === 'step') { rhBpm((RHS ? RHS.bpm : rhBpmOf(P)) + n); return; }
+    if (c === 'ch') { RH.c[P.g || 'my'] = a; rhSave(); $$('[data-rh="ch"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-a') === a)); }); if (P.pick) $('.rh-wrap').innerHTML = rhGrid(P); return; }
+    if (c === 'pad') { if (!(RHS && RHS.tap) && performance.now() - (RH.over || -2000) > 800) { RH.res = null; rhTapDraw(P); rhPlay(true); if (RHS) $('.rh-pad b').textContent = '탭'; } return; }
+    if (c === 'grp') { RH.g = a; rhSave(); $$('[data-rh="grp"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-a') === a)); }); $('#rhlist').innerHTML = RHG[a].p.map(rhRow).join(''); return; }
+    if (c === 'at') RH.at = a;
+    else if (c === 'hide') RH.hide.on = !RH.hide.on;
+    else if (c === 'ha' || c === 'hb') { k = c.charAt(1); RH.hide[k] = Math.max(1, Math.min(8, RH.hide[k] + n)); }
+    else if (c === 'up') {
+      if (rhUpOn(P)) RH.up.on = false; else { RH.up.on = true; RH.up.id = P.id; RH.up.from = Math.min(235, rhBpmOf(P)); RH.up.to = Math.min(240, Math.max(RH.up.from + 20, Math.min(P.b[1], RH.up.from + 40))); }
+      if (RHS && !RHS.tap) { rhSave(); rhWayDraw(); rhPlay(); return; }
+    } else if (c === 'uf') RH.up.from = Math.max(40, Math.min(RH.up.to - 5, RH.up.from + 5 * n));
+    else if (c === 'ut') RH.up.to = Math.min(240, Math.max(RH.up.from + 5, RH.up.to + 5 * n));
+    else if (c === 'ub') RH.up.by = Math.max(1, Math.min(20, RH.up.by + n));
+    else if (c === 'un') { x = [1, 2, 4, 8, 16]; RH.up.n = x[Math.max(0, Math.min(4, x.indexOf(RH.up.n) + n))] || 4; }
+    else { rhMy(c, a, P, e); return; }
+    rhSave(); rhWayDraw();
+  }
+  // 내 패턴: what its buttons do
+  function rhMy(c, a, P, e) {
+    var x, id, nm, v, was, n = 2, on = !!RHS, hash = function (s) { return 'R' + hid({ note: s }).slice(1); }, same = function (o) { return o.m === v.m && o.c === v.c && o.s === v.s && o.b === v.b && (o.w || 50) === v.w; };
+    if (c === 'edit') {
+      x = { m: P.m, c: P.c, s: P.s.replace(/[RA]/g, 'D').replace(/-/g, 'd'), b: rhBpmOf(P), w: P.w, name: P.own ? P.t : '' };
+      RH.undo = e && !rhIsKept(e) ? e : null; RH.e = rhTurn(x, x.m, x.c, P.bars.length); RH.msg = ''; rhSave(); nav('#learn--rhythm--my'); return;
+    }
+    if (c === 'del') {
+      if (RH.del !== a) RH.del = a; else { delete REC.prac[a]; REC.ts['prac.' + a] = stamp(); RH.del = ''; delete RH.b[a]; delete RH.w[a]; delete RH.m[a]; if (RH.pat === a) RH.pat = ''; rhSave(); saveRec(); }
+      $('#rhmine').innerHTML = rhMine(); x = $$('#rhmine [data-rh="del"]').filter(function (b) { return b.getAttribute('data-a') === a; })[0]; if (x) x.focus({ preventScroll: true }); return;
+    }
+    if (!e) return;
+    if (c === 'tool') { RH.tool = a; $$('[data-rh="tool"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-a') === a)); }); return; }
+    if (c === 'cell') { rhPut(a); rhSave(); rhEdDraw('cells'); return; }
+    if (c === 'keep') {
+      // a name that was written stands for one pattern: the newer replaces it, and says so. Without one, two that differ never share a name
+      nm = $('#rhname').value.trim(); v = { t: stamp(), m: e.m, c: e.c, s: e.s, b: e.b, w: e.w || 50 }; x = (nm || rhAuto(e)).slice(0, 40).trim(); id = hash(x);
+      while (!nm && REC.prac[id] && !same(REC.prac[id])) { x = rhAuto(e).slice(0, 36).trim() + ' ' + n++; id = hash(x); }
+      was = REC.prac[id]; v.n = x;
+      if (!was && rhKept().length >= RHMAX) RH.msg = '스무 개까지 · 하나를 지우면 저장됨';
+      else { REC.prac[id] = rhClean(v); delete RH.b[id]; delete RH.w[id]; e.name = nm; rhSave(); saveRec(); RH.msg = x + (was && !same(was) ? ' 바꿔 저장됨' : ' 저장됨'); }
+      $('#rhkmsg').textContent = RH.msg; RH.msg = ''; $('#rhmine').innerHTML = rhMine(); return;
+    }
+    if (c === 'undo') { if (!RH.undo) return; RH.e = RH.undo; RH.undo = null; $('#rhname').value = RH.e.name || ''; }
+    else {
+      RH.undo = Object.assign({}, e);
+      if (c === 'clear') RH.e = Object.assign({}, e, { s: rhEmpty(e) });
+      else if (c === 'm') { v = RHM.filter(function (y) { return y[0] === a; })[0][1]; x = v.filter(function (y) { return y[0].charAt(0) === e.c.charAt(0); })[0] || v[0]; RH.e = rhTurn(e, a, x[0], e.s.indexOf('|') > 0 ? 2 : 1); }
+      else if (c === 'c') RH.e = rhTurn(e, e.m, a, e.s.indexOf('|') > 0 ? 2 : 1);
+      else if (c === 'bars') RH.e = rhTurn(e, e.m, e.c, Number(a));
+      else return;
+      if (!rhMake(RH.e, 50).sw) RH.e.w = 50;
+    }
+    rhSave(); rhEdDraw('all'); rhWayDraw(); if (on) rhPlay();
+  }
+  function rhEmpty(e) { var P = rhMake(e, 50); P.bars.forEach(function (B) { B.k.forEach(function (t) { t.s = t.i % 2 ? 'u' : 'd'; t.acc = false; }); }); return rhJoin(P); }
+  function rhIsKept(e) { return e.s === rhFresh(e.m, e.c, e.s.indexOf('|') > 0 ? 2 : 1).s || rhKept().some(function (k) { var v = REC.prac[k]; return v.m === e.m && v.c === e.c && v.s === e.s && v.b === e.b && (v.w || 50) === (e.w || 50); }); }
   document.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('[data-rh]');
-    if (!t || t.tagName === 'SELECT' || t.tagName === 'INPUT') return;
-    e.preventDefault();
-    var c = t.getAttribute('data-rh');
-    if (c === 'click') RH.click = !RH.click;
-    else if (c === 'strum') RH.strum = !RH.strum;
-    else if (c === 'step') { rhBpm(RH.bpm + Number(t.getAttribute('data-a'))); $$('input[data-rh="bpm"]').forEach(function (x) { x.value = RH.bpm; }); return; }
-    else if (c === 'ch') RH.ch = t.getAttribute('data-a');
-    rhSave();
-    var playing = FXD.key === 'rhythm';
-    if (playing && c === 'ch') rhPlay();
-    ['click', 'strum'].forEach(function (k) { $$('[data-rh="' + k + '"]').forEach(function (b) { b.setAttribute('aria-pressed', String(RH[k])); }); });
-    $$('[data-rh="ch"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-a') === RH.ch)); });
+    if (!t || t.tagName === 'INPUT') return;
+    e.preventDefault(); rhCmd(t.getAttribute('data-rh'), t.getAttribute('data-a'), t);
   });
+  document.addEventListener('pointerdown', function (e) { if (RHS && RHS.tap && e.target.closest && e.target.closest('.rh-pad')) rhTapAt(e.timeStamp); });
+  document.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && RHS && RHS.tap && e.target.closest && e.target.closest('.rh-pad')) { e.preventDefault(); if (!e.repeat) rhTapAt(e.timeStamp); } });
   document.addEventListener('input', function (e) {
-    var t = e.target;
-    if (!t || !t.getAttribute || t.getAttribute('data-rh') !== 'bpm') return;
-    rhBpm(Number(t.value));
-  });
-  function rhBpm(v) { RH.bpm = Math.max(40, Math.min(160, v)); rhSave(); var b = document.getElementById('rhbpm'); if (b) b.textContent = RH.bpm; }
-  document.addEventListener('change', function (e) {
-    var t = e.target;
-    if (!t || !t.getAttribute || t.getAttribute('data-rh') !== 'pat') return;
-    RH.pat = t.value; rhSave();
-    var playing = FXD.key === 'rhythm';
-    redraw();
-    if (playing) rhPlay();
+    var t = e.target, c = t && t.getAttribute && t.getAttribute('data-rh'), P;
+    if (c === 'bpm') rhBpm(Number(t.value));
+    else if (c === 'sw') { P = rhNow(); if (!P) return; if (P.id === 'my') RH.e.w = Number(t.value); else RH.w[P.id] = Number(t.value); rhSave(); P = rhNow(); $('#rhsw').textContent = P.w; $('#rhswn').textContent = rhSwSay(P); }
+    else if (t && t.id === 'rhname' && RH.e) { RH.e.name = t.value.slice(0, 40); rhSave(); }
   });
   // original gear card on a model page: its knobs as they lie on the pedal, the unit's name under each
   function origCard(n, kind) {
@@ -4179,6 +4572,7 @@
         tb = t; pb = e.b;
         if (t < ac.currentTime - 0.05) continue; // a throttled timer: never late sounds at once
         if (e.c) rhClick(ac, master, t, e.c > 1);
+        if (e.f) e.f(ac, master, t); // a stroke or a drum of 리듬 읽기
         if (e.m && e.m.length) {
           var was = e.bed ? bed : last, g = ac.createGain();
           if (was) was.gain.setTargetAtTime(0.0001, t, 0.02); // the finger leaves the note before
@@ -4231,6 +4625,7 @@
       '<div class="row th-go"><button type="button" class="btn sm" data-th="bpm" data-a="-5" aria-label="5 BPM 느리게">−5</button><button type="button" class="btn sm" data-th="bpm" data-a="5" aria-label="5 BPM 빠르게">+5</button><button type="button" class="btn sm" data-th="guide" aria-pressed="' + THG.on + '">기타 소리</button></div>';
   }
   function thPractice(l) {
+    if (l.fig) { rhPractice(l); return; }
     var C = thCtx(l), Q = thSeq(l, C), ev = [], i, r, n = 0;
     for (i = 0; i < 4; i++) ev.push({ b: i, c: i ? 1 : 2, d: 1 });
     for (r = 0; r < l.play.n; r++) Q.forEach(function (c, j) { for (i = 0; i < c.b; i++, n++) { if (c.bed && i % 2 === 0) ev.push({ b: 4 + n, m: c.bed, g: 0.02, bed: 1 }); ev.push({ b: 4 + n, c: n % 4 ? 1 : 2, at: 't' + j + ' r' + r, d: 1, g: c.d.length > 1 ? 0.02 : 0, i: i, get m() { return THG.on && !(c.once && this.i) ? c.d.map(function (d) { return d.m; }) : []; } }); } });
@@ -4314,13 +4709,13 @@
   // the last result is an entry of its own (TH01.q): 완료 and its time stay what they are when two phones are put together
   function thQuiz(l) {
     var Q = THQ && THQ.id === l.id ? THQ : null, r = REC.tut[l.id + '.q'] || {}, q, o, i, h = '';
-    if (!Q) return '<p class="th-t">귀와 지판으로 다섯 문제' + (r.q === undefined ? '' : ' · 지난번 ' + r.q + '/5') + '</p><div class="row"><button type="button" class="btn" data-th="quiz">시작</button></div>';
+    if (!Q) return '<p class="th-t">' + (l.fig ? '듣고 고르기 · 다섯 문제' : '귀와 지판으로 다섯 문제') + (r.q === undefined ? '' : ' · 지난번 ' + r.q + '/5') + '</p><div class="row"><button type="button" class="btn" data-th="quiz">시작</button></div>';
     for (i = 0; i < 5; i++) h += '<i class="' + (Q.res[i] === undefined ? (i === Q.i ? 'now' : '') : Q.res[i] ? 'y' : 'n') + '"></i>';
     h = '<div class="th-q" role="img" aria-label="' + (Q.i + 1) + '번째 문제, 맞힌 것 ' + Q.res.filter(Boolean).length + '">' + h + '</div>';
     if (Q.i > 4) return h + '<p class="th-ask"><b>다섯 가운데 ' + Q.res.filter(Boolean).length + '</b></p><div class="row"><button type="button" class="btn" data-th="quiz">다시</button></div>';
     q = Q.q; o = Q.pick;
     h += '<p class="th-ask" id="thask" tabindex="-1"><b>' + thFl(q.ask) + '</b></p>' + (!q.pic ? '' : o === undefined ? q.pic : q.pic.replace('>?</text>', '>' + esc(q.q === 'spot' ? thT(q.right).l : q.right) + '</text>').replace('"thd q"', '"thd q h"')) + (q.ev ? '<div class="row">' + thBtn('q', '듣기') + '</div>' : '');
-    function b(x) { var c = o === undefined ? '' : x[0] === q.right ? ' y' : x[0] === o ? ' n' : ' off'; return '<button type="button" class="tho' + c + '" data-th="ans" data-a="' + esc(x[0]) + '"' + (o === undefined ? '' : ' aria-disabled="true"') + (q.find ? ' aria-label="' + esc(x[1]) + '"' : '') + '>' + '<span>' + (q.find ? x[0] : thFl(x[1])) + '</span>' + (c === ' y' ? SIGN.svg('M5 12.5l4.5 4.5L19 7.5') : c === ' n' ? SIGN.svg('M7 7l10 10M17 7 7 17') : '') + '</button>'; }
+    function b(x) { var c = o === undefined ? '' : x[0] === q.right ? ' y' : x[0] === o ? ' n' : ' off'; return '<button type="button" class="tho' + c + '" data-th="ans" data-a="' + esc(x[0]) + '"' + (o === undefined ? '' : ' aria-disabled="true"') + (q.find ? ' aria-label="' + esc(x[1]) + '"' : '') + '>' + '<span>' + (q.find ? x[0] : q.html ? x[1] : thFl(x[1])) + '</span>' + (c === ' y' ? SIGN.svg('M5 12.5l4.5 4.5L19 7.5') : c === ' n' ? SIGN.svg('M7 7l10 10M17 7 7 17') : '') + '</button>'; }
     h += '<div class="thos' + (q.find ? ' fret' : '') + '" role="group" aria-label="답">' + q.opts.map(b).join('') + '</div>';
     return h + '<p class="th-say" id="thans" role="status">' + (o === undefined ? '' : (o === q.right ? '맞음 · ' : '아님 · ') + thFl(q.say)) + '</p>' + (o === undefined ? '' : '<div class="row"><button type="button" class="btn" data-th="next" aria-describedby="thans">' + (Q.i < 4 ? '다음 문제' : '끝') + '</button></div>');
   }
@@ -4532,6 +4927,80 @@
     q.ask = THTN[id][0] + ' 튜닝, 6번 줄에서 ' + n + ' 자리'; q.find = { st: 6, lo: lo }; q.right = String(f); q.opts = [0, 1, 2, 3, 4].map(function (z) { return [String(lo + z), lo + z + '프렛']; });
     q.ans = [{ b: 0, m: [T[0]], d: 1 }, { b: 1, m: [T[0] + f], d: 2 }]; q.say = '개방 ' + FBSTR[T[0] % 12] + '에서 ' + f + '칸 = ' + n; q.id = id + n;
   };
+  // ---- 리듬 읽기 (v0.36.0, #learn--rhythm--RH1…): six steps in the form of these lessons, from data/rhythm.json. A step has figures (fig: a
+  // bar or two in the words of a pattern, v: a low drum under it) for the picture, the sound, the exercise and the light alike; the
+  // questions are bars made here (RHQ), heard and chosen among four pictures
+  RHD.steps.forEach(function (s) { THK[s.id] = s; });
+  function rhFig(f) { var P = rhMake({ t: f.l || '', m: f.m, c: f.c, s: f.s }, f.w || 50); P.v = f.v; return P; }
+  // its sounds: n times round. o.in: a bar counted before it, o.click: where (rhClickAt), o.k: slower by that much, o.on: does the guitar sound, o.r: marks each round
+  function rhEv(f, key, n, o) {
+    o = o || {}; var P = rhFig(f), c = rhCh('Am7'), ev = [], b0 = 0, r, z = o.k || 1;
+    if (o.in) { P.bars[0].beats.forEach(function (k, i) { ev.push({ b: P.bars[0].at[k] * z, c: i ? 1 : 2, at: '', d: 0.5 }); }); b0 = P.bars[0].len; }
+    for (r = 0; r < n; r++) P.bars.forEach(function (B, j) {
+      B.k.forEach(function (t, k) {
+        var d = (k + 1 < B.n ? B.at[k + 1] : B.len) - B.at[k];
+        ev.push({ b: (b0 + B.at[k]) * z, d: d * z, at: key + '-' + j + '.' + k + (o.r ? ' r' + r : ''), c: rhClickAt(B, k, o.click || 'all') ? t.b ? 1 : 2 : 0, f: function (ac, out, t0) {
+          if (P.v && P.v.charAt(k) === 'x') rhHit(ac, out, t0, 'k', 0.95);
+          if (!o.on || o.on()) rhStroke(ac, out, t0, t.kind === 'ghost' ? { kind: 'rest' } : t, c, 0.3, true);
+        } });
+      });
+      b0 += B.len;
+    });
+    return ev;
+  }
+  THX.ev.rhy = function (x, C, l) { return rhEv(l.fig[x[1]], x[1], l.fig[x[1]].c.indexOf('|') > 0 ? 1 : 2, { click: l.fig[x[1]].m.charAt(0) === '6' ? 'one' : 'all' }); };
+  function rhPractice(l) { thPlay('play', rhEv(l.fig[l.play.fig], 'pl', l.play.n, { in: true, r: true, on: function () { return THG.on; } }), { bpm: function () { return THG.bpm[l.id] || l.play.bpm; } }); }
+  // ---- the questions: four bars that differ, the first is the one heard
+  function rhBar4(make, alter) { var A = [make()], i = 0, x; while (A.length < 4 && i++ < 200) { x = alter(A[0]); if (A.indexOf(x) < 0) A.push(x); } return A; }
+  function rhOther(L) { return function (s) { var b = s.split(' '), i = Math.floor(Math.random() * b.length), x; do { x = thRnd(L); } while (x === b[i]); b[i] = x; return b.join(' '); }; }
+  var RHQD = ['', 'D', 'DU', 'DUD', 'DUDU'];
+  var RHQ = {
+    div: function (s) {
+      var two = function (a, b, c, d) { return [a, b, c, d].map(function (n) { return RHQD[n]; }).join(' '); }, a, b, A;
+      if (s.lv === 1) A = thMix([1, 2, 3, 4]).map(function (n) { return two(n, n, n, n); });
+      else if (s.lv === 2) { a = thMix([1, 2, 3, 4]); b = a[1]; a = a[0]; A = [two(a, a, b, b), two(b, b, a, a), two(a, b, a, b), two(a, b, b, b)]; }
+      else A = rhBar4(function () { var m = thMix([1, 2, 3, 4]); return two(m[0], m[1], m[2], thRnd([1, 2, 3, 4])); }, rhOther(RHQD.slice(1)));
+      return A.map(function (x) { return { m: '4/4', c: x.split(' ').map(function (y) { return y.length; }).join(''), s: x }; });
+    },
+    sync: function (s) {
+      var L = s.lv === 1 ? ['Du', 'dU'] : s.lv === 2 ? ['Du', 'dU', 'DU'] : ['Du', 'dU', 'DU', 'du'], mk = function () { var b; do { b = [thRnd(L), thRnd(L), thRnd(L), thRnd(L)]; } while (b.indexOf('dU') < 0 || b.filter(function (x) { return x === 'du'; }).length > 1); return b.join(' '); }, alt = rhOther(L);
+      return rhBar4(mk, function (x) { do { var y = alt(x); } while (!/[DU]/.test(y)); return y; }).map(function (x) { return { m: '4/4', c: '2222', s: x }; });
+    },
+    s16: function (s) {
+      var L = ['DuDU', 'DUDu', 'DudU', 'dUDU', 'DUdU', 'dUdU'], m = thMix(s.lv === 1 ? L.slice(0, 4) : L), r = function (a, b) { return [a, b, a, b].join(' '); };
+      return (s.lv === 1 ? m.map(function (a) { return r(a, a); }) : s.lv === 2 ? [r(m[0], m[1]), r(m[1], m[0]), r(m[0], m[2]), r(m[3], m[1])] : rhBar4(function () { return [m[0], m[1], m[2], thRnd(L)].join(' '); }, rhOther(L))).map(function (x) { return { m: '4/4', c: '4444', s: x }; });
+    },
+    sw: function (s) { return thMix(s.of).map(function (w) { return { m: '4/4', c: '2222', s: 'DU DU DU DU', w: w, l: w + '% ' + { 50: '곧게', 58: '살짝', 67: '셔플', 75: '점8분' }[w] }; }); },
+    six: function (s) {
+      var L = [{ c: '33', s: 'D>UD U>DU' }, { c: '222', s: 'D>U D>U D>U' }, { c: '33', s: 'DuD uDu', v: 'x..x..' }, { c: '33', s: 'D>uD U>dU' }].concat(s.lv > 1 ? [{ c: '33', s: 'DuD uDu' }, { c: '33', s: 'DUd uDU' }] : []);
+      return thMix(L).slice(0, 4).map(function (x) { return Object.assign({ m: '6/8' }, x); });
+    },
+    odd: function (s) { return thMix(s.lv === 1 ? ['223', '322', '33', '2222'] : ['223', '322', '232', '222', '33', '2223', '323']).slice(0, 4).map(function (c) { return { m: '7/8', c: c, s: c.split('').map(function (n) { return n === '3' ? 'D>UD' : 'D>U'; }).join(' ') }; }); }
+  };
+  THX.ask.rhy = function (s, q) {
+    var A = RHQ[s.k](s), id = function (f) { return f.c + ' ' + f.s + (f.v ? ' ' + f.v : '') + (f.w ? ' ' + f.w : ''); }, R = A[0], P = rhFig(R), o = { in: R.m === '4/4', click: R.m === '4/4' ? 'all' : 'one', k: s.k === 's16' || s.k === 'div' ? 1.25 : 1 }, n = R.m === '4/4' ? 2 : 4;
+    q.ask = s.k === 'sw' ? '들린 스윙' : s.k === 'odd' ? '들린 묶음' : '들린 마디'; q.html = true; q.id = q.right = id(R);
+    q.opts = (s.k === 'sw' ? A.slice().sort(function (a, b) { return a.w - b.w; }) : thMix(A)).map(function (f) {
+      var F = rhFig(f), g = f.c.split('').join('+'); return [id(f), '<span class="rhq">' + rhMini(F, { w: 132, lab: true, say: f.l || (s.k === 'odd' ? g : rhSay(F.bars[0])) + (f.v ? ', 낮은 북 둘' : '') }) + (f.l || s.k === 'odd' ? '<span>' + (f.l || g) + '</span>' : '') + '</span>'];
+    });
+    q.ev = rhEv(R, 'q', n, o); q.ans = rhEv(R, 'q', 2, Object.assign({}, o, { in: false }));
+    q.say = s.k === 'sw' ? R.l + ': &가 박의 ' + R.w + '% 자리' : s.k === 'odd' ? R.c.split('').join('+') + ' = ' + P.bars[0].n + '칸' : rhSay(P.bars[0]) + (R.v ? ' · 낮은 북은 1과 4' : s.k === 'six' ? ' · 강세 ' + (P.bars[0].k.filter(function (t) { return t.acc; }).length || '없음') : '');
+  };
+  // ---- the page of a step
+  function rhLesson(l) {
+    var S = RHD.steps, i = S.indexOf(l), p = S[i - 1], n = S[i + 1], d = thDone(l), sec = function (k, t, h) { return '<section class="th-' + k + '"><h3 class="sech">' + t + '</h3>' + h + '</section>'; };
+    if (THQ && THQ.id !== l.id) THQ = null;
+    return '<p><a href="#learn--rhythm">‹ 리듬</a></p><h2 class="th-h">' + esc(l.t) + '<span class="n" role="img" aria-label="' + (i + 1) + '번째, 모두 ' + S.length + '">' + (i + 1) + '/' + S.length + '</span></h2><p class="fx-one">' + esc(l.s) + '</p><div class="th rh" data-id="' + l.id + '">' +
+      sec('see', '보기', l.see.map(function (x) {
+        return x.x ? '<p class="th-t">' + esc(x.x) + '</p>' : '<div class="rhfs' + (x.wide ? ' wide' : '') + '">' + x.row.map(function (k) { var f = l.fig[k], P = rhFig(f); return '<button type="button" class="rhf" data-th="ev" data-a="' + k + '|rhy:' + k + '" aria-label="' + esc(f.l + ', ' + rhSay(P.bars[0]) + ' 듣기') + '"><b>' + esc(f.l) + '</b>' + rhMini(P, { w: x.wide ? 220 : 150, lab: true, at: k }) + '</button>'; }).join('') + '</div>';
+      }).join('')) +
+      sec('hear', '듣기', '<div class="rhhs">' + l.hear.map(function (x, k) { var f = l.fig[x.ev.split(':')[1]]; return '<div>' + thBtn('h' + k, esc(x.l), !k && !d) + rhMini(rhFig(f), { w: 220, at: x.ev.split(':')[1] }) + '</div>'; }).join('') + '</div><p class="th-t" id="thsaid">' + esc(l.said) + '</p><p class="small" id="thmsg" role="status"></p>') +
+      sec('play', '쳐 보기', '<p class="th-ask"><b id="thdo">' + esc(l.play.x) + '</b></p><div class="rh-wrap">' + rhGrid(rhFig(l.fig[l.play.fig])).replace(/data-rhi="/g, 'data-at="pl-').replace('id="rhgrid" ', '') + '</div>' + thPlayRow(l)) +
+      sec('quiz', '맞혀 보기', '<div id="thquiz">' + thQuiz(l) + '</div>') +
+      sec('use', '어디에 쓰나', '<p class="th-t">' + esc(l.use.x) + '</p><ul class="list rhl">' + l.use.p.map(function (k) { return rhRow(RHK[k]); }).join('') + '</ul>') +
+      '<div class="tut-end"><div class="row"><button type="button" class="btn" data-tut="' + l.id + '" data-v="done" aria-pressed="' + d + '" aria-label="이 레슨 ' + (d ? '완료됨' : '완료') + '">' + (d ? '완료됨 ✓' : '완료') + '</button></div></div>' +
+      '<div class="row fx-nav">' + (p ? '<a class="btn ghost" href="' + H('learn', 'rhythm', p.id) + '" aria-label="' + esc('이전 ' + p.t) + '"><span>‹ 이전</span></a>' : '') + (n ? '<a class="btn ' + (d ? 'pri' : 'ghost') + '" href="' + H('learn', 'rhythm', n.id) + '" aria-label="' + esc('다음 ' + n.t) + '"><span>' + esc(n.t) + ' ›</span></a>' : '') + '</div></div>';
+  }
   // ---- the pages: the list and a lesson
   function thDone(l) { return (REC.tut[l.id] || {}).st === 'done'; }
   function thPic(l) {
@@ -8520,7 +8989,8 @@
     ['코드 이름 찾기', '#learn--fb--find', '지판에서 누른 음이 무슨 코드인지', '코드이름', ['코드 이름 찾기', '코드 이름', '코드 찾기', '음 찾기', '무슨 코드', '이 코드 뭐지', '이 코드 이름', 'chord finder', 'chord name', '분수 코드', '슬래시 코드'], '이 코드 뭐지 무슨 이름 찾기 chord finder name 분수 슬래시'],
     ['코드 모양', '#learn--fb--chord', '코드마다 자리와 손가락', '운지', ['코드 모양', '운지', '운지표', '코드 운지', '코드표', '보이싱', '코드 보이싱', 'voicing', '바레', '바레 코드', '하이 코드', 'caged', '드롭 2', 'drop 2'], '운지 운지표 코드표 보이싱 voicing 바레 하이 코드 caged 드롭 2 drop 2 손가락 번호'],
     ['자리바꿈', '#learn--fb--turn', '세 음 코드를 1~3번, 2~4번 줄에서', '전위', ['자리바꿈', '전위', '코드 전위', '코드 자리바꿈', 'inversion', '트라이어드 모양'], '전위 inversion 트라이어드 모양'],
-    ['지판', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키 모드 도리안 프리지안 리디안 믹솔리디안 로크리안 홀톤 디미니시 오픈 g 오픈 d dadgad', '', ['지판', '지판·이론', '지판이론', '지판 이론'], '지판·이론 지판이론'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
+    ['지판', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키 모드 도리안 프리지안 리디안 믹솔리디안 로크리안 홀톤 디미니시 오픈 g 오픈 d dadgad', '', ['지판', '지판·이론', '지판이론', '지판 이론'], '지판·이론 지판이론'], ['리듬', '#learn--rhythm', '패턴 · 드럼 · 클릭 · 점점 빠르게 · 탭으로 재기', '', ['리듬', '리듬 패턴', '리듬 연습', '스트로크', '스트로크 패턴', '스트럼', '스트러밍', 'strum', 'strumming', 'rhythm', '메트로놈', 'metronome', '박자기', '클릭', '드럼 패턴', '드럼 반주', '박자 연습', '타이밍', '속도 올리기', '점점 빠르게', '스피드 트레이너'], '리듬 스트로크 스트러밍 strum rhythm 다운 업 뮤트 패턴 메트로놈 metronome 박자기 박자 클릭 드럼 타이밍 속도 올리기'],
+    ['내 패턴 만들기', '#learn--rhythm--my', '리듬 · 칸을 눌러 만들기', '', ['내 패턴', '내 패턴 만들기', '패턴 만들기', '리듬 만들기'], '리듬 패턴 만들기'],
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
     ['기기 확인', '#diag--checks', '기기 확인 실기 체크 점검 항목'], ['먼저 확인할 것', '#diag--checks', '기기 확인', '', ['먼저 확인할 것', '먼저 확인']], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
@@ -8560,6 +9030,8 @@
       var w = SLES[l.id] || [[], ''];
       idx.push({ t: 'les', title: l.t, text: l.s || '', go: H('learn', 'theory', l.id), more: w[0].join(' · ') + ' ' + w[1], lw: ' ' + w[0].join(' ') + ' ' + w[1] + ' ', full: [l.t.toLowerCase()].concat(w[0]) });
     });
+    RHD.patterns.forEach(function (p) { var l = [p.t.toLowerCase()].concat((p.al || []).map(function (x) { return x.toLowerCase(); })); idx.push({ t: 'rhy', title: p.t, text: RHG[p.g].t + ' · ' + p.m + ' · ' + p.b[0] + '~' + p.b[1] + ' BPM', go: H('learn', 'rhythm', p.id), more: l.join(' · ') + ' 리듬 패턴 ' + p.u, lw: ' ' + l.join(' ') + ' ', full: l }); });
+    RHD.steps.forEach(function (s) { var l = [s.t.toLowerCase()].concat(s.al); idx.push({ t: 'rhy', title: s.t, text: '리듬 읽기 · ' + s.s, go: H('learn', 'rhythm', s.id), more: l.join(' · '), lw: ' ' + l.join(' ') + ' ', full: l }); });
     var tmp = document.createElement('div');
     D.docs.forEach(function (d) {
       if (!d.html) { idx.push({ t: 'doc', title: d.title, text: d.title, go: H('doc', d.k) }); return; }
@@ -8596,7 +9068,7 @@
       return { t: 'ai', title: String(t.name), text: '저장한 AI 톤 · ' + (t.d.blocks || []).map(function (b) { return b.name || b.block || ''; }).join(' '), go: H('ai', t.id) };
     })).map(sLow);
   }
-  var TLABEL = { tool: '작업', tone: '레시피', doc: '문서', log: '변경 이력', model: '모델', check: '체크', trouble: '문제', tut: '튜토리얼', les: '이론', rig: 'Rig', param: '파라미터', midi: 'MIDI', ai: 'AI 톤' };
+  var TLABEL = { tool: '작업', tone: '레시피', doc: '문서', log: '변경 이력', model: '모델', check: '체크', trouble: '문제', tut: '튜토리얼', les: '이론', rhy: '리듬', rig: 'Rig', param: '파라미터', midi: 'MIDI', ai: 'AI 톤' };
   // the same thing said another way: Korean everyday words, Korean and English model names
   // v0.25.2 (GPT review v0.6.0 U1): '씬 볼륨' found nothing; 무음 also finds P-01 '소리가 안 남'
   // v0.34.2 (m2-8, m2-9, m1-10): 찾기, 증상별, 이펙터 사전 and the Rig list of 가상 기기 read a query by this one list (sWords, sPick): a word
@@ -8876,7 +9348,7 @@
     var w = x.lt.split(' ')[0].replace(/:$/, '');
     if (x.lt === q || (w === q && /\d/.test(w))) return 0;
     if (x.t === 'trouble' && sym) return 2;
-    if (x.full) return sFull(x, q) ? 1 : x.t === 'les' ? 8.5 : 5.6; // a lesson: after the gear that has the word in its name
+    if (x.full) return sFull(x, q) ? 1 : x.t === 'les' || x.t === 'rhy' ? 8.5 : 5.6; // a lesson: after the gear that has the word in its name
     if (named) return SRANK[x.t];
     return x.t === 'tool' ? 5.5 : (x.t === 'trouble' ? 10.5 : (x.t === 'tut' ? 10.6 : SRANK[x.t] + 11));
   }
@@ -12079,6 +12551,7 @@
   window.FLEXAPP = { sign: SIGN, doors: DOORS, har: HAR, harSong: harSong, fbNames: fbNames, fbShapes: fbShapes, fbFingers: fbFingers, merge: mergeRec, search: search, resolve: resolve, said: said, stateOf: stateOf, sideOf: sideOf, RIG: RIG, REC: function () { return REC; }, STORE: function () { return STORE; }, H: H,
     // tone analyzer (v0.21.0): the same measures the Rig › 점검 card shows, for tests and for measuring song targets
     tone: { bands: TCB, spec: tcSpec, compare: tcCompare, align: tcAlign },
+    rhythm: { score: rhScore, drum: rhDrum }, // v0.36.0: the measure of the tapping, and the drums as they are made
     // read-only view of the virtual device for tests (UI-01..16)
     dev: function () { return DV ? JSON.parse(JSON.stringify({ g: DV.g, cur: DV.cur, star: DV.star, changed: DV.changed, scene: DV.scene, sst: DV.sst, bank: DV.bank, mode: DV.mode, rbank: DV.rbank, list: DV.list, setShown: DV.setShown, expSide: DV.expSide, expPos: DV.expPos, auto: DV.auto, tempo: DV.tempo, ui: DV.ui, tuner: DV.tuner, looper: DV.looper, lock: DV.lock, pathSide: DV.pathSide, pathSw: DV.pathSw, trace: DV.trace, task: DV.task, tstep: DV.tstep, out: outLevel(), stereo: isStereo(),
       held: DV.held || [], fsev: DV.fsev, diff: DV.diff, midi: DV.midi, view: dvView(), act: DV.act || 0, tact: DV.tact || 0, done: DV.done })) : null; } };

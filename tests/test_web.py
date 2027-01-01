@@ -3198,21 +3198,13 @@ def w25(browser, kw):
     page.goto(URL)
     go(page, "#learn--fb")
     ok(page.locator('[data-go="#learn--rhythm"]').count() == 1, "W25 learn tabs link the rhythm page")
-    go(page, "#learn--rhythm")
-    pats = page.eval_on_selector_all("#rhpat option", "o => o.map(x => x.value)")
-    ok(len(pats) == 7, "W25 seven patterns (%s)" % pats)
-    for pid in pats:
-        page.select_option("#rhpat", pid)
-        page.wait_for_timeout(60)
+    # v0.36.0: a page for each pattern (w59_rhythm asks all of them); the seven of v0.15.1 are there as they were
+    old = {"du8": "DUDUDUDU", "pop": "DUDUDUDU", "rock8": "DDDDDDDD", "du16": "DU" * 8, "funk1": "DU" * 8, "funk2": "DU" * 8, "ska": "DUDUDUDU"}
+    for pid, want in old.items():
+        go(page, "#learn--rhythm--" + pid)
         dirs = page.eval_on_selector_all(".rh-grid .rh-a", "a => a.map(p => { const m = p.getAttribute('d').match(/M[\\d.]+ (\\d+)L[\\d.]+ (\\d+)/); return Number(m[1]) < Number(m[2]) ? 'D' : 'U'; })")
-        n = len(dirs)
-        ok(n in (8, 16) and page.locator(".rh-c").count() == n, "W25 %s: one arrow per subdivision (%d)" % (pid, n))
-        if pid != "rock8":
-            ok(all(d == ("D" if i % 2 == 0 else "U") for i, d in enumerate(dirs)), "W25 %s: down on the beat side, up between (%s)" % (pid, "".join(dirs)))
-        else:
-            ok(set(dirs) == {"D"}, "W25 rock8: all downstrokes")
-    page.select_option("#rhpat", "funk2")
-    page.wait_for_timeout(100)
+        ok("".join(dirs) == want and page.locator(".rh-c").count() == len(want), "W25 %s: one arrow per subdivision, down on the beat side, up between (%s)" % (pid, "".join(dirs)))
+    go(page, "#learn--rhythm--funk2")
     ok(page.locator(".rh-grid .rh-a.ghost").count() == 6 and page.locator(".rh-grid .rh-a.mute").count() == 4 and page.locator(".rh-grid .rh-a.strong").count() == 2, "W25 funk2: ghosts, mutes, accents")
     ok(page.evaluate("() => getComputedStyle(document.querySelector('.rh-grid .rh-a.strong')).display") != "none", "W25 accent arrows are drawn")
     page.click("[data-fx=play][data-k=rhythm]")
@@ -3223,11 +3215,12 @@ def w25(browser, kw):
     page.wait_for_timeout(300)
     ok(page.inner_text("#rhbpm") == "120" and page.get_attribute("[data-rh=ch][data-a=E9]", "aria-pressed") == "true", "W25 tempo and chord")
     go(page, "#learn--fb")
-    go(page, "#learn--rhythm")
+    go(page, "#learn--rhythm--funk2")
     ok("듣기" in page.inner_text("[data-k=rhythm]"), "W25 leaving the page stops the pattern")
+    w50_stored(ctx, page, "flexrig.rhythm")
     page.reload()
     go(page, "#learn--rhythm")
-    ok(page.input_value("#rhpat") == "funk2" and page.inner_text("#rhbpm") == "120", "W25 choices kept after reload")
+    ok(page.get_attribute("#view .rh-last", "href") == "#learn--rhythm--funk2" and "120 BPM" in page.inner_text("#view .rh-last"), "W25 choices kept after reload")
     # design: text on coloured boxes (rig tiles, scene buttons) at 4.5:1 or more
     low = []
     for r in ("#home", "#rig--YOU", "#rig--LEMON", "#rig--HYSTERIA", "#rig--HYSTERIA--blocks", "#rig--MASTER-D", "#play--MASTER-D", "#play--YOU", "#play--ANNIE", "#play--HYSTERIA"):
@@ -29272,12 +29265,12 @@ def w50_plain():
     return "file://" + os.path.join(ROOT, "web", "flexrig.meta.js")
 
 
-def w50_stored(c, p):
+def w50_stored(c, p, key="flexrig.v3"):
     """v0.34.0: until a second page of the same context reads the records as page p has them (at most 5 s). Chromium may give a
     page that is reloaded right after a write the text of before it: the write was on its way to the store."""
     q = c.new_page()
     q.goto(w50_plain())
-    get = "() => localStorage.getItem('flexrig.v3')"
+    get = "() => localStorage.getItem('%s')" % key
     for _ in range(50):
         if q.evaluate(get) == p.evaluate(get):
             break
@@ -35526,8 +35519,11 @@ def w55_learn(browser, kw):
     DRAW = ["MAIN", "엔코더", "페달", "EXP", "FS1", "FS2", "FS3", "누를"]  # the names on the old drawing of the unit under every step; the new one lights the place, the words are beside it
     DROP = {"#learn--first": ["열기", "바로가기"], "#learn--tone": ["따로"],  # 튜토리얼 열기: the row opens it
             "#learn--compare": ["추가하세요"], "#learn--tut--F01": ["바로"], "#learn--tut--T01": ["바로"], "#learn--tut--T02": ["따로"], "#learn--tut--G02": ["따로", "둠"], "#learn--tut--A04": ["바로", "뒤일"], "#learn--fx--lab": ["듣습니다"], "#learn--sound": ["메뉴"], "#learn--tones": ["값은"],
+            # v0.36.0: the four steps of a first week with a pick (연습 순서) gave way to 조심할 점 of each pattern and the ways to practise
+            "#learn--rhythm": "앞과 앞은 지나감 박자 순서 덮어 모두 화살표대로 흔들기 칸에서도 멈추지 않음 켜고 근처 그대로 연속으로 고르게 치면 올리기 칸만 누르고 나머지는 힘을 화면에서".split(" "),
             "#learn--fb": ["음정", "구간"]}  # v0.35.0: the button is called 도수, as in the lessons that lead there; v0.36.0: the five 자리 in place of a 구간 of five frets
-    MOST = {"tut": .72, "#learn--fx": .3, "#learn--fx--chain": .6, "#learn--fx--lab": .6, "#learn--tones": .5, "#learn--model--k-drive": .67, "#learn--effects": .2, "#learn--sound": .75, "#learn--feature": .67, "#learn--advanced": .67, "#learn--rhythm": .7}
+    MOST = {"tut": .72, "#learn--fx": .3, "#learn--fx--chain": .6, "#learn--fx--lab": .6, "#learn--tones": .5, "#learn--model--k-drive": .67, "#learn--effects": .2, "#learn--sound": .75, "#learn--feature": .67, "#learn--advanced": .67}  # v0.36.0: 리듬 is a list of patterns and steps now, each with its page
+    RHYTHM = ["#learn--rhythm--" + x for x in ("pop", "rock8", "funk1", "ska")]
     c, p = phone("rec")
     known = [h for h in json.load(open(FACTS.FILE, encoding="utf-8"))["rec"] if h.startswith("#learn--")]
     for h in known:
@@ -35539,6 +35535,11 @@ def w55_learn(browser, kw):
         if h == "#learn--first":  # the first screen of 배우기 was here too on a phone with records
             go(p, "#learn")
             new["t"] += " \n " + FACTS.now(p)["t"]
+            go(p, h)
+        if h == "#learn--rhythm":  # what stood on one screen is on the pages of its patterns
+            for x in RHYTHM:
+                go(p, x)
+                new["t"] += " \n " + FACTS.now(p)["t"]
             go(p, h)
         lost = [] if h == "#learn--effects" else FACTS.facts(old, new, drop)
         ok(lost == [], "W55 facts %s: every fact of v0.34.0 is there (%r)" % (h, lost[:8]))
@@ -36741,21 +36742,22 @@ def w56_play(browser, kw):
         page.wait_for_function("() => location.hash.indexOf('#dev--') === 0")
         ok(page.locator("#view .banner.red").count() == 0, "W56 j-11 가상 기기 opens with it")
     # ---- 리듬
-    go(page, "#learn--rhythm")
+    go(page, "#learn--rhythm--pop")
+    page.click("[data-rh=drum]")  # v0.36.0: the drums play too; here the guitar and the click
     page.locator("input[data-rh=bpm]").fill("78")
-    bpm = lambda: (page.inner_text("#rhbpm"), page.input_value("input[data-rh=bpm]"), str(json.loads(page.evaluate("localStorage.getItem('flexrig.rhythm')"))["bpm"]))
+    bpm = lambda: (page.inner_text("#rhbpm"), page.input_value("input[data-rh=bpm]"), str(json.loads(page.evaluate("localStorage.getItem('flexrig.rhythm')"))["b"]["pop"]))
     if page.locator("[data-rh=step]").count() == 2:
         page.click("[data-rh=step][data-a='5']")
         up = bpm()
         page.click("[data-rh=step][data-a='-5']")
         page.click("[data-rh=step][data-a='-5']")
         dn = bpm()
-        page.locator("input[data-rh=bpm]").fill("158")
+        page.locator("input[data-rh=bpm]").fill("238")
         page.click("[data-rh=step][data-a='5']")
-        ok((up, dn, bpm()) == (("83",) * 3, ("73",) * 3, ("160",) * 3), "W56 m1-6 −5 and +5, within the range (%s %s %s)" % (up, dn, bpm()))
+        ok((up, dn, bpm()) == (("83",) * 3, ("73",) * 3, ("240",) * 3), "W56 m1-6 −5 and +5, within the range (%s %s %s)" % (up, dn, bpm()))
     else:
         ok(False, "W56 m1-6 no buttons for 5 BPM")
-    sz = page.evaluate("() => [...document.querySelectorAll('.rh-card button, .rh-card input')].map(e => e.getBoundingClientRect()).filter(r => r.height < 44 || r.width < 44).length")
+    sz = page.evaluate("() => [...document.querySelectorAll('#view .rh button, #view .rh input')].map(e => e.getBoundingClientRect()).filter(r => r.height < 44 || r.width < 44).length")
     ok(sz == 0, "W56 m1-6 the controls are 44 px")
     page.click("[data-fx=play][data-k=rhythm]")
     page.wait_for_function("() => window.__buf > 0")
@@ -40603,6 +40605,700 @@ def w59_neck(browser, kw):
     ok(not errs, "W59 지판: no page error (%r)" % errs[:2])
 
 
+# ------------------------------------------------------------------------------------------------------------- v0.36.0 리듬
+# what is counted on the struck cells of every pattern, written by hand from how it is taught, not read from the data: a beat a word,
+# bars with |. In /8 the eighths are numbered, in 12/8 the four beats are
+W59_COUNT = {
+    "du8": "1& 2& 3& 4&", "pop": "1 2& & 4&", "bal8": "1 2& 3 4&", "back8": "1& 2& 3& 4&", "stac4": "1 2 3 4", "push8": "1 2& 3 4&|2& 3 4", "boom": "1 2& 3 4&",
+    "du16": "1e&a 2e&a 3e&a 4e&a", "bas16": "1&a 2&a 3&a 4&a", "pop16": "1&a e&a 3&a e&a", "bal16": "1 2&a e& 4&a", "tres16": "1a & 3a &", "push16": "1&a &a 3&a 4a|&a &a 3&a 4&", "half16": "1&a &a 3&a &a",
+    "shuf": "1& 2& 3& 4&", "boogie": "1& 2& 3& 4&", "texas": "1& 2& 3& 4&", "chop24": "2 4", "charl": "1 &", "four": "1 2 3 4", "redg": "& &", "hshuf": "1a &a 3a &a", "swing16": "1a 2& 3a 4&",
+    "waltz": "1 2 3", "waltz8": "1 2& 3&", "jwaltz": "1 &", "jig": "123 456", "six16": "123& 456&", "doo12": "1&a 2&a 3&a 4&a", "slowb": "1a 2a 3a 4a", "hemi": "123 456|12 34 56",
+    "funk1": "1e&a 2e&a 3e&a 4e&a", "funk2": "1&a e& 3&a e&", "scr": "1e&a 2e&a 3e&a 4e&a", "one": "1e&a 2e&a 3e&a 4e&a", "disco": "1e&a 2e&a 3e&a 4e&a", "three16": "1e&a 2e&a 3e&a 4e&a", "call2": "1e&a 2e&a 3e&a 4e&a|1e&a 2e&a 3e&a 4e&a",
+    "ska": "& & & &", "skax": "1& 2& 3& 4&", "reggae": "2 4", "rdouble": "2& 4&",
+    "bossa": "1 & 3 4|1 2 3&", "son": "1 & 4|2 3", "rumba": "1e&a 2e&a 3e&a 4e&a", "haban": "1 & 3 4", "chacha": "1 2 3 4&", "tango": "1 2 3 4",
+    "rock8": "1& 2& 3& 4&", "punk": "1& 2& 3& 4&", "pm24": "1& 2& 3& 4&", "pm332": "1& 2& 3& 4&", "gallop": "1&a 2&a 3&a 4&a", "rgal": "1e& 2e& 3e& 4e&", "chug16": "1e&a 2e&a 3e&a 4e&a", "trip12": "1&a 2&a 3&a 4&a", "brkdn": "1a & &a &", "stopr": "1 & 4",
+    "arp8": "1& 2& 3& 4&", "arp6": "123 456", "pinch": "1& 2& 3& 4&", "arp16": "1e&a 2e&a 3e&a 4e&a", "travis": "1 2& 3& 4&", "pluck": "1 2 3 4", "perc": "1& 2& 3& 4&", "arp332": "1& 2& 3& 4&",
+    "five4": "1 2& 3& 4 5&", "five4s": "1 & 4 5", "sev8": "12 34 567", "sev8b": "123 45 67", "sev4": "1 2& 3 4& 5 6& 7&", "nine8": "12 34 56 789", "sev16": "1&2& 3&4& 5&6&7&"}
+# where the accents stand that a pattern is named for, by its cells from 0 (over both bars)
+W59_ACC = {"back8": [2, 6], "shuf": [2, 6], "texas": [1, 3, 5, 7], "chop24": [2, 6], "hemi": [0, 3, 6, 8, 10], "jig": [0, 3], "funk1": [4, 12], "one": [0], "disco": [2, 6, 10, 14], "three16": [0, 3, 6, 9, 12], "ska": [1, 3, 5, 7], "reggae": [2, 6],
+           "rumba": [0, 3, 6, 8, 11, 14], "punk": [2, 6], "pm24": [2, 6], "pm332": [0, 3, 6], "trip12": [0, 3, 6, 9], "five4": [0, 6], "sev8": [0, 2, 4], "sev8b": [0, 3, 5], "sev4": [0, 8], "nine8": [0, 2, 4, 6], "sev16": [0, 4, 8]}
+# every stroke down, or the hand begins anew with each beat; else it goes down and up over the whole bar
+W59_DOWN = ["rock8", "punk", "pm24", "pm332", "boogie", "doo12", "stopr", "brkdn"]
+W59_STUB = """(() => {
+  window.__snd = []; window.__osc = [];
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  const b = C.prototype.createBufferSource, o = C.prototype.createOscillator;
+  C.prototype.createBufferSource = function () { const s = b.apply(this, arguments), st = s.start, cn = s.connect; let g = null; s.connect = function (n) { g = g || (n instanceof GainNode ? n : null); return cn.apply(s, arguments); };
+    s.start = function (t) { if (s.buffer && s.buffer.length > 1000) window.__snd.push([t, s.buffer.length, g && g.gain ? g.gain.value : 1, s.buffer]); return st.apply(s, arguments); }; return s; };
+  C.prototype.createOscillator = function () { const s = o.apply(this, arguments), st = s.start; s.start = function (t) { window.__osc.push([t, s.frequency.value]); return st.apply(s, arguments); }; return s; };
+  window.__ids = new Map(); window.__id = x => { if (!window.__ids.has(x)) window.__ids.set(x, window.__ids.size); return window.__ids.get(x); };
+})()"""
+
+# a clock of the sound that goes on with each look ahead of the player and with nothing else, ten times as fast: what is heard does not hang
+# on how busy the machine is, and no test waits for the music
+W59_FAST = """(() => { const C = window.AudioContext || window.webkitAudioContext, si = window.setInterval; if (!C) return; window.__t = 1;
+  class F extends C { get currentTime() { return window.__t; } } window.AudioContext = F; window.webkitAudioContext = F;
+  window.setInterval = function (f, ms) { return ms === 40 ? si(() => { window.__t += 0.04; f(); }, 4) : si.apply(window, arguments); }; })()"""
+
+
+def w59_data():
+    return json.load(open(os.path.join(ROOT, "data", "rhythm.json"), encoding="utf-8"))
+
+
+def w59_read(p, w=None):
+    """a pattern worked out here: [(beats it lasts, [(beat, i, of, token, accent, count, time in beats of the tempo)])] for each bar"""
+    TOK = re.compile(r"(\([RA1-6]+\)|[DUduxyMWRA1-6.\-])(>?)")
+    m, cs, out, w = p["m"], p["c"].split("|"), [], (p.get("w") or 50) if w is None else w
+    quarter = m.endswith("/4")
+    unit = sum(map(int, cs[0])) // int(m.split("/")[0]) * 3 if m in ("6/8", "12/8") else 4 if max(cs[0]) > "3" else 2
+    for j, bar in enumerate(p["s"].split("|")):
+        c, t, k, L = [int(x) for x in (cs[j] if j < len(cs) else cs[0])], 0.0, 0, []
+        for b, word in enumerate(bar.split(" ")):
+            T = TOK.findall(word)
+            assert "".join(a + g for a, g in T) == word and len(T) == c[b], (p.get("id"), word, c[b])
+            one = 1 / c[b] if quarter else 1 / unit
+            for i, (a, g) in enumerate(T):
+                n = (str(b + 1) + {1: "", 2: "&", 3: "&a", 4: "e&a"}[c[b]])[i] if quarter or m == "12/8" else (str(k + 1) if c[b] < 4 else "&" if k % 2 else str(k // 2 + 1))
+                at = t + i * one
+                if i % 2 and c[b] % 2 == 0:
+                    at = t + (i - 1 + w / 50) * one
+                L.append((b, i, c[b], a, bool(g), n, at))
+                k += 1
+            t += c[b] * one
+        out.append((t, L))
+    return out
+
+
+def w59_hit(a):
+    return a not in ("d", "u", ".", "-")
+
+
+def w59_said(bars):
+    return "|".join(" ".join("".join(x[5] for x in L if x[0] == b and w59_hit(x[3])) for b in sorted(set(x[0] for x in L if w59_hit(x[3])))) for _, L in bars)
+
+
+def w59_phone(browser, kw, errs, vp=None, uiz=None, init=None, stub=True):
+    c = browser.new_context(**dict(kw, **({"viewport": {"width": vp[0], "height": vp[1]}} if vp else {})))
+    if stub:
+        c.add_init_script(W59_STUB)
+    for s in ([init] if init else []) + (["localStorage.setItem('flexrig.uiz', '%s')" % uiz] if uiz else []):
+        c.add_init_script(s)
+    p = c.new_page()
+    p.on("pageerror", lambda e: errs.append(str(e)))
+    p.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    p.goto(URL)
+    p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+    return c, p
+
+
+def w59_strokes(S, gap=0.02):
+    """the sounds of one stroke together, string after string: [time of the first, [all]]"""
+    out = []
+    for x in sorted(S):
+        if out and x[0] - out[-1][1][-1][0] < gap:
+            out[-1][1].append(x)
+        else:
+            out.append([x[0], [x]])
+    return out
+
+
+def w59_rhythm(browser, kw):
+    """v0.36.0 리듬: every pattern of data/rhythm.json against its count, its meter, its accents and its drums as they are written here by
+    hand, and every page against the data."""
+    D, errs = w59_data(), []
+    PA = {p["id"]: p for p in D["patterns"]}
+    G = {g[0]: g for g in D["groups"]}
+    # ---- 1. the data
+    ok(len(PA) == len(D["patterns"]) >= 45 and len(G) == 10 and all(sum(p["g"] == g for p in PA.values()) >= 4 for g in G), "W59 %d patterns in %d groups, four or more in each" % (len(PA), len(G)))
+    ok(set(PA) == set(W59_COUNT), "W59 every pattern has its count written here (%r)" % sorted(set(PA) ^ set(W59_COUNT)))
+    bad = [(i, w59_said(w59_read(p)), W59_COUNT[i]) for i, p in PA.items() if w59_said(w59_read(p)) != W59_COUNT[i]]
+    ok(not bad, "W59 each grid is its count (%r)" % bad[:3])
+    bad = []
+    for i, p in PA.items():
+        R, (n, d) = w59_read(p), map(int, p["m"].split("/"))
+        L = [sum(1 / x[2] if d == 4 else 1 / (1 if max(p["c"].replace("|", "")) < "4" else 2) for x in l) for _, l in R]
+        if any(abs(x - n) > 1e-9 for x in L):
+            bad.append((i, p["m"], L))
+    ok(not bad, "W59 each bar is as long as its meter says (%r)" % bad[:3])
+    acc = {i: [k for k, x in enumerate(sum([l for _, l in w59_read(PA[i])], [])) if x[4]] for i in W59_ACC}
+    ok(acc == W59_ACC, "W59 the accents a pattern is named for (%r)" % [(i, acc[i]) for i in acc if acc[i] != W59_ACC[i]])
+    bad = []
+    for i, p in PA.items():
+        for _, l in w59_read(p):
+            for k, x in enumerate(l):
+                if x[3] not in "DUduxyMW":
+                    continue
+                want = "D" if i in W59_DOWN or not (x[1] if p["c"].strip("|")[0] == "3" and i not in ("hemi", "trip12") or i in ("sev8", "nine8") else k) % 2 else "U"
+                if (x[3] in "DdxM") != (want == "D") and not (i == "brkdn" and x[3] == "W" or i == "slowb" and x[1:4] == (2, 3, "U")):
+                    bad.append((i, k, x[3]))
+    ok(not bad, "W59 the hand: down on the beat side, up between, where a pattern is not all downstrokes (%r)" % bad[:4])
+    R = lambda s: [k for k, a in enumerate(s.replace("|", "")) if a != "."]
+    K = D["kits"]
+    ok(R(K["son"]["c"]) == [0, 3, 6, 10, 12] == [k for k, x in enumerate(sum([l for _, l in w59_read(PA["son"])], [])) if w59_hit(x[3])], "W59 the son clave 3-2, in the drums and in the hand")
+    ok(R(K["bossa"]["r"]) == [0, 3, 6, 10, 13] == [k for k, x in enumerate(sum([l for _, l in w59_read(PA["bossa"])], [])) if "321" in x[3]], "W59 the bossa clave, in the rim and in the fingers; the thumb on 1 and 3")
+    ok([k for k, x in enumerate(w59_read(PA["bossa"])[0][1]) if "R" in x[3] or "A" in x[3]] == [0, 4] and R(K["dembow"]["s"]) == [3, 6, 11, 14] and R(K["haban"]["k"]) == [0, 3, 4, 6] and R(K["onedrop"]["k"]) == R(K["onedrop"]["r"]) == [4], "W59 dembow, habanera, one drop")
+    ok(all(R(K[k]["s"]) == [4, 12] for k in ("rock16", "disco", "gallop", "rgal", "double")) and R(K["half16"]["s"]) == [8] == R(K["brkdn"]["s"]) and all(R(K[k]["s"]) == [2, 6] for k in ("rock8", "shuf", "ska", "punk", "rock332")), "W59 the snare on 2 and 4, in half time on 3")
+    bad = []
+    for i, p in PA.items():
+        k, rd = K[p.get("dr") or G[p["g"]][3]], w59_read(p)
+        for v, s in k.items():
+            b = s.split("|")
+            if v not in "ksrhdcbz" or len(b) not in (1, len(rd)) or any(len(x) != len(rd[0][1]) or set(x) - set("xXgo.") for x in b):
+                bad.append((i, v, s))
+        if not (40 <= p["b"][0] < p["b"][2] < p["b"][1] <= 240 and len(p["x"]) > 12 and "→" in p["x"] and p["u"]):
+            bad.append((i, p["b"]))
+    ok(not bad, "W59 drums of the same bar, a range with the start in it, what goes wrong and what helps (%r)" % bad[:3])
+    words = json.dumps([D["groups"], D["patterns"], D["steps"]], ensure_ascii=False)
+    ok(not re.search(r"(?<![가-힣])(따로|꼭|바로|보통)(?![가-힣])|—", words), "W59 words this app does not use (%r)" % re.findall(r"(?<![가-힣])(?:따로|꼭|바로|보통)(?![가-힣])|—", words)[:4])
+
+    # ---- 2. what is drawn
+    c, p = w59_phone(browser, kw, errs)
+    go(p, "#learn--rhythm")
+    ok(p.locator("#view .rh-last").count() == 0 and p.locator("[data-rh=grp]").count() == 10, "W59 the list: ten groups, nothing to go on with on a new phone")
+    seen = []
+    for g in G:
+        p.click("[data-rh=grp][data-a=%s]" % g)
+        seen += p.evaluate("() => [...document.querySelectorAll('#rhlist a')].map(a => [a.getAttribute('href').split('--')[2], a.querySelector('b').textContent, a.querySelector('.small').textContent, a.querySelectorAll('.rhm').length])")
+    ok([x[0] for x in seen] == list(PA) and all(x[1] == PA[x[0]]["t"] and x[2].startswith("%s · %d~%d BPM" % (PA[x[0]]["m"], PA[x[0]]["b"][0], PA[x[0]]["b"][1])) and x[3] == sum(w59_hit(y[3]) for _, l in w59_read(PA[x[0]]) for y in l) for x in seen), "W59 the list holds every pattern with its meter, its range and its picture (%d)" % len(seen))
+    GRID = """() => [...document.querySelectorAll('#rhgrid .rh-c')].map(g => { const a = g.querySelector('.rh-a'), m = a && a.getAttribute('d').match(/M[\\d.]+ (\\d+)L[\\d.]+ (\\d+)/);
+      return [g.dataset.rhi, g.querySelector('.rh-n').textContent.trim(), g.dataset.k, m ? (Number(m[1]) < Number(m[2]) ? 'D' : 'U') : '', !!g.querySelector('.strong'), [...g.querySelectorAll('.rh-p')].map(e => Number(e.dataset.st)).sort()]; })"""
+    KIND = {"D": "hit", "U": "hit", "d": "ghost", "u": "ghost", "x": "mute", "y": "mute", "M": "pm", "W": "pm", ".": "rest", "-": "ring", "R": "bass", "A": "bass"}
+    bad = []
+    for i, q in PA.items():
+        go(p, "#learn--rhythm--" + i)
+        d, k, rd = p.evaluate(GRID), 0, w59_read(q)
+        pick = "(" in q["s"] or re.search(r"[1-6]", q["s"])
+        for j, (_, l) in enumerate(rd):
+            for n, x in enumerate(l):
+                y = d[k] if k < len(d) else None
+                kind = "pick" if pick and x[3] not in "x.-" else KIND.get(x[3], "pick")
+                dr = "D" if x[3] in "DdxM" else "U" if x[3] in "UuyW" else ""
+                if y is None or y[:3] != ["%d.%d" % (j, n), x[5], kind] or (not pick and dr and (y[3] != dr or y[4] != x[4])) or (pick and kind == "pick" and len(y[5]) != len(x[3].strip("()"))):
+                    bad.append((i, j, n, x, y))
+                k += 1
+        if k != len(d) or p.inner_text("#rhbpm") != str(q["b"][2]) or p.locator("#view .rh-kv dd").count() != 2:
+            bad.append((i, k, len(d), p.inner_text("#rhbpm")))
+    ok(not bad, "W59 every page draws its pattern: count, hand, kind, accent, strings (%r)" % bad[:2])
+
+    c.close()
+    ok(not errs, "W59 rhythm: page errors %r" % errs[:3])
+
+
+def w59_beat(browser, kw):
+    """v0.36.0 리듬, heard: each stroke, each drum and each click at the time worked out here, swing and uneven meters included; what a drum
+    is like; the places of the click, bars hidden, faster every few bars; what an older version kept is read."""
+    D, errs = w59_data(), []
+    PA = {p["id"]: p for p in D["patterns"]}
+    G = {g[0]: g for g in D["groups"]}
+    K = D["kits"]
+    c, p = w59_phone(browser, kw, errs, init=W59_FAST)
+
+    # ---- 3. what is heard
+    def setup(i, bpm=None, **on):
+        go(p, "#learn--rhythm--" + i)
+        if bpm:
+            p.locator("input[data-rh=bpm]").fill(str(bpm))
+        for k in ("drum", "click", "strum"):
+            if (p.get_attribute("[data-rh=%s]" % k, "aria-pressed") == "true") != bool(on.get(k)):
+                p.click("[data-rh=%s]" % k)
+
+    def hear(need, what="snd"):
+        p.evaluate("() => { window.__snd = []; window.__osc = []; }")
+        p.click("#rhplay")
+        p.wait_for_function("([w, n]) => window['__' + w].length >= n", arg=[what, need], timeout=30000)
+        r = p.evaluate("() => [window.__snd.map(x => [x[0], x[1], x[2], window.__id(x[3])]), window.__osc.slice()]")
+        p.click("#rhplay")
+        return r
+
+    def same(T, W, tol=0.004):
+        """heard times against the ones worked out, from the first: how many, and the largest difference"""
+        n = min(len(T), len(W))
+        return n, max(abs((T[i] - T[0]) - (W[i] - W[0])) for i in range(n)) if n else 9
+
+    def due(i, bars, bpm=None, w=None, pick=lambda x: w59_hit(x[3])):
+        R0, t, out = w59_read(PA[i], w), 0.0, []
+        for b in range(bars):
+            ln, l = R0[b % len(R0)]
+            out += [t + x[6] * 60 / (bpm or PA[i]["b"][2]) for x in l if pick(x)]
+            t += ln * 60 / (bpm or PA[i]["b"][2])
+        return out, t
+    for i, n, v in (("pop", 50, 220), ("shuf", 50, 220), ("gallop", 40, 220), ("sev8", 50, 240), ("hemi", 80, 200), ("six16", 50, 110), ("swing16", 40, 180), ("travis", 20, 240), ("sev16", 30, 180)):
+        setup(i, v, strum=1)
+        S, O = hear(n)
+        T, (W, _) = [x[0] for x in w59_strokes(S)][:-1], due(i, 9, v)
+        k, far = same(T, W)
+        ok(k >= 8 and far < 0.004 and not O, "W59 %s: each stroke at its time, %d of them, %.1f ms the farthest, no click when it is off" % (i, k, far * 1000))
+    setup("funk1", strum=1)
+    S, _ = hear(40)
+    V = [(round(x[1][0][2], 2), len(x[1])) for x in w59_strokes(S)][:16]
+    ok([k for k, x in enumerate(V) if x[1] >= 4] == [4, 12] and all(x[1] == 1 for k, x in enumerate(V) if k not in (4, 12)), "W59 펑크: a chord on 2 and 4, a scratch on the other fourteen (%r)" % V)
+    # the drums: every letter of the kit at its time, each drum its own sound
+    for i in ("pop", "funk2", "son", "five4"):
+        setup(i, 200 if "4" not in PA[i]["c"] else 130, drum=1)
+        bpm = int(p.inner_text("#rhbpm"))
+        S, _ = hear(50)
+        q, kit = PA[i], K[PA[i].get("dr") or G[PA[i]["g"]][3]]
+        R0, W, t = w59_read(q), [], 0.0
+        for b in range(9):
+            ln, l = R0[b % len(R0)]
+            for v, s in kit.items():
+                s = s.split("|")[b % len(s.split("|"))]
+                W += [(t + l[k][6] * 60 / bpm, "o" if a == "o" else v) for k, a in enumerate(s) if a != "."]
+            t += ln * 60 / bpm
+        W.sort(key=lambda x: round(x[0], 4))
+        T = sorted([x[0], x[3]] for x in S)
+        far = max(abs((T[k][0] - T[0][0]) - W[k][0]) for k in range(40))
+        by = {}
+        for k in range(0, 40):
+            for v in [x[1] for x in W if abs(x[0] - W[k][0]) < 1e-6]:
+                by.setdefault(v, set())
+        N = {}
+        for t0, n in T[:40]:
+            N.setdefault(round(t0 - T[0][0], 3), set()).add(n)
+        M = {}
+        for t0, v in W[:40]:
+            M.setdefault(round(t0, 3), set()).add(v)
+        N.pop(max(N)), M.pop(max(M))  # the last may be cut in two
+        m = {}
+        okk = all(len(N[a]) == len(M[b]) for a, b in zip(sorted(N), sorted(M)))
+        for v in by:  # the sound that is there whenever this drum is, and never when it is not
+            A = [N[a] for a, b in zip(sorted(N), sorted(M)) if v in M[b]]
+            B = [N[a] for a, b in zip(sorted(N), sorted(M)) if v not in M[b]]
+            s = set.intersection(*A) - (set.union(*B) if B else set())
+            m[v] = s
+        ok(far < 0.004 and okk and all(m[v] or sum(v in x for x in M.values()) == len(M) for v in m), "W59 %s: the drums play their letters, each with its own sound (%.1f ms, %r)" % (i, far * 1000, {v: len(s) for v, s in m.items()}))
+    F = p.evaluate("""() => { const ac = new OfflineAudioContext(1, 48000, 48000), out = {};
+      for (const n of 'ksrhodcbz') { const x = window.FLEXAPP.rhythm.drum(ac, n).getChannelData(0), N = 4096; let a = 0, b = 0, e = 0, pk = 0, last = 0;
+        for (let k = 1; k < N / 2; k += 3) { let re = 0, im = 0; for (let i = 0; i < Math.min(N, x.length); i++) { const w = 2 * Math.PI * k * i / N; re += x[i] * Math.cos(w); im -= x[i] * Math.sin(w); } const p = re * re + im * im; a += p * k * 48000 / N; b += p; }
+        for (let i = 0; i < x.length; i++) { e += x[i] * x[i]; pk = Math.max(pk, Math.abs(x[i])); } let s = 0; for (let i = 0; i < x.length && s < .9 * e; i++) { s += x[i] * x[i]; last = i; } out[n] = [Math.round(a / b), Math.round(last / 48), +pk.toFixed(2)]; } return out; }""")
+    ok(F["k"][0] < 250 and 250 < F["s"][0] < 6000 and F["h"][0] > 7000 and F["z"][0] > 7000 and 600 < F["r"][0] < 3500 and 2000 < F["c"][0] < 3000 and F["o"][1] > 3 * F["h"][1] and F["h"][1] < 30 and all(0.5 < v[2] <= 1 for v in F.values()), "W59 a low kick, a bright short hat, an open one that lasts, none too loud (Hz, ms, peak: %r)" % F)
+    # ---- 4. the click: on every beat, on 2 and 4, on the one, between; in a meter of long and short beats on those
+    AT = {"all": lambda x, n: x[1] == 0, "back": lambda x, n: x[1] == 0 and (x[0] % 2 == 1 if n == 4 else x[0] > 0), "one": lambda x, n: x[1] == 0 and x[0] == 0,
+          "off": lambda x, n: x[1] == (x[2] - 1 if x[2] % 2 else x[2] // 2)}
+    for i, at, say in (("bas16", "all", ""), ("shuf", "back", "2·4박"), ("bas16", "off", ""), ("waltz8", "back", "2·3박"), ("sev8", "all", ""), ("sev8", "back", "3·5번째 칸"), ("shuf", "off", ""), ("rock8", "one", "")):
+        setup(i, 240, click=1)
+        p.click("[data-rh=at][data-a=%s]" % at)
+        q = PA[i]
+        bpm = int(p.inner_text("#rhbpm"))
+        _, O = hear(7, "osc")
+        nb = len(q["c"].split("|")[0])
+        W, _ = due(i, 16, bpm, pick=lambda x: AT[at](x, nb))
+        k, far = same([x[0] for x in O], W)
+        ok(k >= 7 and far < 0.004 and (not say or p.inner_text("[data-rh=at][data-a=back]") == say), "W59 %s, click %s: %d of them at their time (%.1f ms, %r)" % (i, at, k, far * 1000, p.inner_text("[data-rh=at][data-a=back]")))
+    p.click("[data-rh=at][data-a=all]")
+    # ---- 5. bars without sound, and faster every few bars
+    setup("stac4", click=1)
+    p.locator("input[data-rh=bpm]").fill("240")
+    p.click("[data-rh=hide]")
+    p.click("[data-rh=ha][data-a='-1']")
+    ok([x.strip() for x in p.locator(".rh-st b").all_inner_texts()] == ["1마디", "2마디"] and p.evaluate("document.activeElement.getAttribute('data-rh')") == "ha", "W59 one bar heard, two hidden; the focus stays on the button (%r)" % p.locator(".rh-st b").all_inner_texts())
+    p.evaluate("() => { window.__snd = []; window.__osc = []; }")
+    p.click("#rhplay")
+    p.wait_for_function("() => document.getElementById('rhbar').textContent === '숨김'", timeout=15000)
+    hid = p.evaluate("document.querySelectorAll('.rh-c.on').length")
+    p.wait_for_function("() => window.__osc.length >= 9", timeout=20000)
+    O = [x[0] for x in p.evaluate("window.__osc")]
+    p.click("#rhplay")
+    W = [b * 3 + k * 0.25 for b in range(4) for k in range(4)]
+    k, far = same(O, W)
+    ok(hid == 0 and k >= 9 and far < 0.004, "W59 hidden bars: no click, no light, and the next one is where it would have been (%.1f ms)" % (far * 1000))
+    p.click("[data-rh=hide]")
+    p.locator("input[data-rh=bpm]").fill("200")
+    p.click("[data-rh=up]")
+    for a, n in (("un", 2), ("ub", 0)):
+        for _ in range(n):
+            p.click("[data-rh=%s][data-a='-1']" % a)
+    for a, n in (("ub", 5), ("ut", 4)):
+        for _ in range(n):
+            p.click("[data-rh=%s][data-a='1']" % a)
+    st = p.locator(".rh-st b").all_inner_texts()
+    ok(st == ["200", "240", "+10", "1마디"], "W59 점점 빠르게: from the tempo of now, to, by, every bar (%r)" % st)
+    p.evaluate("() => { window.__osc = []; }")
+    p.click("#rhplay")
+    p.wait_for_function("() => window.__osc.length >= 23", timeout=30000)
+    O, live = [x[0] for x in p.evaluate("window.__osc")], int(p.inner_text("#rhbpm"))
+    p.click("#rhplay")
+    W, t = [], 0
+    for b in range(8):
+        v = min(240, 200 + 10 * b)
+        W += [t + k * 60 / v for k in range(4)]
+        t += 240 / v
+    k, far = same(O, W)
+    ok(k >= 23 and far < 0.006 and live == 240 and p.inner_text("#rhbpm") == "200", "W59 ten faster every bar up to 240 and no further; the tempo it has is shown, and after it the one that was set (%.1f ms, %d)" % (far * 1000, live))
+    p.click("[data-rh=up]")
+    # the swing is heard as it is moved
+    setup("du8", 200, strum=1)
+    p.locator("input[data-rh=sw]").fill("67")
+    S, _ = hear(50)
+    T, (W, _) = [x[0] for x in w59_strokes(S)][:-1], due("du8", 4, 200, w=67)
+    k, far = same(T, W)
+    ok(k >= 8 and far < 0.004 and p.inner_text("#rhsw") == "67" and "셔플" in p.inner_text("#rhswn"), "W59 스윙 67%%: the second of two two thirds into the beat (%.1f ms)" % (far * 1000))
+    go(p, "#learn--rhythm--sev8")
+    ok(p.locator("input[data-rh=sw]").count() == 0, "W59 no swing where the beats are of three cells")
+    c.close()
+
+    # ---- 6. what an older version kept is read, and a page that is left is silent
+    c, p = w59_phone(browser, kw, errs, init="if (!localStorage.getItem('flexrig.rhythm')) localStorage.setItem('flexrig.rhythm', JSON.stringify({ pat: 'funk2', bpm: 120, click: false, strum: true, ch: 'Am' }))")
+    go(p, "#learn--rhythm")
+    r = p.evaluate("() => { const a = document.querySelector('#view .rh-last'); return a && [a.getAttribute('href'), a.textContent]; }")
+    ok(r and r[0] == "#learn--rhythm--funk2" and "120 BPM" in r[1] and p.get_attribute("[data-rh=grp][data-a=fk]", "aria-pressed") == "true", "W59 the pattern and the tempo of v0.35.1 stand first (%r)" % r)
+    p.click("#view .rh-last")
+    p.wait_for_selector("#rhplay")
+    r = [p.inner_text("#rhbpm"), p.get_attribute("[data-rh=click]", "aria-pressed"), p.get_attribute("[data-rh=strum]", "aria-pressed"), p.get_attribute("[data-rh=ch][data-a=Am]", "aria-pressed")]
+    ok(r == ["120", "false", "true", "true"], "W59 with its click, its guitar and its chord (%r)" % r)
+    p.click("#rhplay")
+    p.wait_for_function("() => document.querySelectorAll('.rh-c.on').length === 1", timeout=8000)
+    go(p, "#learn--rhythm--pop")
+    ok("듣기" in p.inner_text("#rhplay") and p.inner_text("#rhbpm") == "80", "W59 another pattern: silent, at its own tempo")
+    p.click("[data-rh=step][data-a='5']")
+    w50_stored(c, p, "flexrig.rhythm")
+    p.reload()
+    go(p, "#learn--rhythm--pop")
+    ok(p.inner_text("#rhbpm") == "85", "W59 a pattern keeps the tempo it was left at")
+    c.close()
+    ok(not errs, "W59 rhythm: page errors %r" % errs[:3])
+
+
+W59_TAP = """([late, noise, skip]) => new Promise(done => {
+  // a player of known faults: every stroke that sounds is tapped late[its cell] ms after it, plus noise[n], all behind by 137 ms
+  const pad = document.querySelector('.rh-pad'), off = []; let n = 0, from = 0, seen = 0;
+  const tick = () => { off.push(window.__ac0.currentTime - performance.now() / 1000); const o = Math.max(...off.slice(-60));
+    for (; seen < window.__snd.length; seen++) { const t = window.__snd[seen][0]; if (from && t - from < .02) { from = t; continue; } from = t; const k = n++; if (skip && skip.includes(k)) continue;
+      const e = new PointerEvent('pointerdown', { bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: (t - o) * 1000 + 137 + late[k % late.length] + noise[k % noise.length] }); pad.dispatchEvent(e); }
+    if (document.querySelector('.rh-sd') || (n && document.querySelector('.rh-pad b').textContent !== '탭')) { done(n); return; } setTimeout(tick, 15); };
+  window.__snd = []; pad.click(); tick(); })"""
+
+
+def w59_tap(browser, kw):
+    """v0.36.0 탭으로 재기 and 내 패턴. The measure against taps made here with known faults: the delay that all share is taken out, the
+    spread, the strokes that lean, those left out and those too many are found; on the page with the clock of the sound. A pattern
+    made by pressing its cells sounds as it was made, is kept by name, goes with the record, and nothing kept is lost without a word."""
+    import random
+    import statistics
+    D, errs = w59_data(), []
+    PA = {p["id"]: p for p in D["patterns"]}
+    AC = "(() => { const C = window.AudioContext; class A extends C { constructor(o) { super(o); window.__ac0 = this; } } window.AudioContext = A; window.webkitAudioContext = A; })()"
+    c, p = w59_phone(browser, kw, errs, init=AC)
+    SC = "([E, T]) => window.FLEXAPP.rhythm.score(E, T)"
+    rnd = random.Random(36)
+
+    def strokes(i, bars, bpm):
+        out, t, R = [], 5.0, w59_read(PA[i])
+        for b in range(bars):
+            ln, l = R[b % len(R)]
+            out += [{"t": t + x[6] * 60 / bpm, "j": b % len(R), "k": k} for k, x in enumerate(l) if w59_hit(x[3])]
+            t += ln * 60 / bpm
+        return out
+    for i, bpm, lat, sd in (("pop", 90, 0.06, 0.012), ("pop", 120, 0.21, 0.02), ("gallop", 110, 0.09, 0.008), ("sev8", 128, 0.16, 0.015), ("stac4", 100, 0.3, 0.03), ("shuf", 104, 0.0, 0.01)):
+        E = strokes(i, 4, bpm)
+        N = [rnd.gauss(0, sd) for _ in E]
+        r = p.evaluate(SC, [E, [e["t"] + lat + n for e, n in zip(E, N)]])
+        md = statistics.median(N)
+        want = (sum((n - md) ** 2 for n in N) / len(N)) ** .5
+        ok(r["n"] == len(E) and r["miss"] == r["extra"] == 0 and abs(r["sd"] - want) < 0.0005 and abs(r["off"] - lat - md) < 0.0005, "W59 tap %s at %d, %d ms late in all: the spread alone is judged, %.1f ms for %.1f" % (i, bpm, lat * 1000, r["sd"] * 1000, want * 1000))
+    E = strokes("pop", 4, 90)
+    T = [e["t"] + 0.1 + (-0.03 if e["k"] == 3 else 0) for n, e in enumerate(E) if n not in (4, 9)] + [E[2]["t"] + 0.43]
+    r = p.evaluate(SC, [E, T])
+    ok(r["miss"] == 2 and r["extra"] == 1 and abs(r["per"]["0.3"] + 0.03) < 0.001 and all(abs(v) < 0.001 for k, v in r["per"].items() if k != "0.3"), "W59 tap: the &amp; of 2 is 30 ms early, two left out, one too many (%r)".replace("&amp;", "&") % r)
+    r = p.evaluate(SC, [E, [e["t"] + 0.1 - 0.06 * n / len(E) for n, e in enumerate(E)]])
+    ok(r["drift"] < -0.03, "W59 tap: faster towards the end is said (%.0f ms)" % (r["drift"] * 1000))
+    r = [p.evaluate(SC, [E, []])["sd"], p.evaluate(SC, [[], [1, 2, 3, 4, 5]])["sd"], p.evaluate(SC, [E, [1.0, 2.0]])["sd"]]
+    ok(r == [None] * 3, "W59 tap: too few taps are no measure (%r)" % r)
+    # ---- on the page: the taps by the clock of the page, the sounds by theirs
+    go(p, "#learn--rhythm--pop--tap")
+    for k in ("drum", "click"):
+        p.click("[data-rh=%s]" % k)
+    for _ in range(8):
+        p.click("[data-rh=step][data-a='5']")
+    ok(p.inner_text("#rhbpm") == "120" and "4마디" in p.inner_text("#rhpadn") and p.evaluate("document.querySelector('.rh-pad').getBoundingClientRect().height") >= 170, "W59 tap: a large place to tap, four bars")
+    late, noise = [0, 0, -28, 0, 0, 0], [3, -3, 2, -2, 1, -1, -3, 3, 0, 2]
+    n = p.evaluate(W59_TAP, [late, noise, None])
+    p.wait_for_selector(".rh-sd", timeout=8000)
+    t = p.inner_text("#rhres")
+    N = [late[k % 6] + noise[k % 10] for k in range(24)]
+    want = (sum((x - statistics.median(N)) ** 2 for x in N) / 24) ** .5
+    got = int(re.search(r"±(\d+) ms", t).group(1))
+    ok(n == 24 and abs(got - want) <= 3 and "맞은 탭\n24/24" in t, "W59 tap: 24 strokes of four bars, ±%d ms for %.1f (%r)" % (got, want, t[:120]))
+    m = re.search(r"치우친 자리\n(.+?) (\d+) ms (빠름|늦음)", t)
+    ok(m and m.group(1) == "2박 &" and abs(int(m.group(2)) - 28) <= 4 and m.group(3) == "빠름" and p.locator(".rh-dd.far").count() == 1, "W59 tap: the stroke that leans is named and lit (%r)" % (m and m.groups(),))
+    ok(p.inner_text(".rh-pad b") == "다시" and "듣기" in p.inner_text("#rhplay") and "가운데값" not in t, "W59 tap: it stops by itself, and can be done again")
+    p.wait_for_timeout(850)
+    p.evaluate(W59_TAP, [[0], [0], list(range(3, 99))])
+    p.wait_for_selector("#rhres .th-ask", timeout=8000)
+    ok("탭이 모자람" in p.inner_text("#rhres"), "W59 tap: three taps are not judged")
+    go(p, "#learn--rhythm--pop")
+    ok("±%d" % got in p.inner_text("#rhway a"), "W59 tap: the last measure stands by the button (%r)" % p.inner_text("#rhway a"))
+    go(p, "#learn--rhythm")
+    ok("±%d ms" % got in p.inner_text("#rhlist a[href='#learn--rhythm--pop']"), "W59 tap: and in the list")
+    c.close()
+
+    # ---- 내 패턴
+    c, p = w59_phone(browser, kw, errs)
+    go(p, "#learn--rhythm")
+    p.click("#rhmine a[href='#learn--rhythm--my']")
+    p.wait_for_selector("#rhcells")
+    CELLS = "() => [...document.querySelectorAll('.rhe-c')].map(b => [b.querySelector('i').textContent, [...b.classList].filter(x => x !== 'rhe-c' && x !== 'on').join(' ')])"
+    d = p.evaluate(CELLS)
+    ok([x[0] for x in d] == ["1", "e", "&", "a", "2", "e", "&", "a", "3", "e", "&", "a", "4", "e", "&", "a"] and [x[1] for x in d] == ["hit", "ghost", "ghost", "ghost"] * 4, "W59 own: a bar of sixteenths with the beats in it (%r)" % d[:5])
+    tap = lambda *A: [p.click("[data-rh=cell][data-a='0.%d']" % a) for a in A]
+    tool = lambda a: p.click("[data-rh=tool][data-a=%s]" % a)
+    tap(3, 6, 8, 11)          # 8 was struck: now the hand only passes
+    tool("acc"), tap(3, 14)   # 14 had nothing: a stroke with an accent
+    tool("mute"), tap(1, 4)
+    tool("rest"), tap(5)
+    tool("dir"), tap(6)
+    tool("pm"), tap(12)
+    MADE = "DydU> x.Uu dudU MuD>u"
+    ST = "() => JSON.parse(localStorage.getItem('flexrig.rhythm')).e"
+    d = p.evaluate(ST)
+    ok(d["s"] == MADE and p.evaluate("document.activeElement.getAttribute('data-a')") == "0.12", "W59 own: what was pressed stands in the cells, the focus stays (%r)" % d)
+    ok([x[1] for x in p.evaluate(CELLS)] == ["hit", "mute", "ghost", "hit strong", "mute", "rest", "hit", "ghost", "ghost", "ghost", "ghost", "hit", "pm", "ghost", "hit strong", "ghost"] and p.inner_text(".rhe-say") == "1ea 2& a 4&", "W59 own: and is drawn and counted so (%r)" % p.inner_text(".rhe-say"))
+    for k in ("drum", "click"):
+        p.click("[data-rh=%s]" % k)
+    p.locator("input[data-rh=bpm]").fill("150")
+    p.evaluate("() => { window.__snd = []; }")
+    p.click("#rhplay")
+    p.wait_for_function("() => window.__snd.length > 40", timeout=20000)
+    T = [x[0] for x in w59_strokes(p.evaluate("() => window.__snd.map(x => [x[0]])"))][:-1]
+    R = w59_read({"m": "4/4", "c": "4444", "s": MADE})
+    W = [b * 1.6 + x[6] * 0.4 for b in range(4) for x in R[0][1] if w59_hit(x[3])]
+    far = max(abs(T[k] - T[0] - W[k]) for k in range(min(len(T), len(W))))
+    ok(len(T) >= 9 and far < 0.004, "W59 own: it sounds as it was made (%d strokes, %.1f ms)" % (len(T), far * 1000))
+    tool("hit"), tap(10)
+    p.wait_for_function("() => document.querySelectorAll('.rhe-c.on').length === 1", timeout=8000)
+    ok(p.get_attribute("#rhplay", "aria-pressed") == "true", "W59 own: a cell is changed while it goes on, the light runs in the cells")
+    tap(10)
+    p.click("#rhplay")
+    # another meter and back: what has a cell there stays, 되돌리기 brings the whole of it back
+    p.click("[data-rh=m][data-a='3/4']")
+    a = p.evaluate(ST)
+    p.click("[data-rh=undo]")
+    b = p.evaluate(ST)
+    p.click("[data-rh=c][data-a='2222']")
+    e = p.evaluate(ST)
+    p.click("[data-rh=undo]")
+    p.click("[data-rh=bars][data-a='2']")
+    f = p.evaluate(ST)
+    p.click("[data-rh=undo]")
+    ok([a["m"], a["c"], a["s"]] == ["3/4", "444", " ".join(MADE.split(" ")[:3])] and b["s"] == MADE == p.evaluate(ST)["s"] and e["s"] == "Dd xU du MD>".replace("Dd", "Du") and f["s"] == MADE + "|" + MADE and p.locator("[data-rh=undo]").is_hidden(), "W59 own: 3/4, eighths, two bars, and back (%r, %r)" % (a["s"], e["s"]))
+    bad = []
+    for m, cs in (("4/4", ("2222", "4444", "3333")), ("3/4", ("222", "444")), ("6/8", ("33", "66")), ("12/8", ("3333",)), ("5/4", ("22222",)), ("7/8", ("223", "322", "232"))):
+        p.click("[data-rh=m][data-a='%s']" % m)
+        for x in cs:
+            if p.locator("[data-rh=c][data-a='%s']" % x).count():
+                p.click("[data-rh=c][data-a='%s']" % x)
+            e = p.evaluate(ST)
+            n = [int(y) for y in x]
+            w = [b.evaluate("e => e.querySelectorAll('.rhe-c').length") for b in p.locator(".rhe-b").all()]
+            if [e["m"], e["c"]] != [m, x] or w != n or [y[0] for y in p.evaluate(CELLS)] != [y[5] for y in w59_read(e)[0][1]]:
+                bad.append((m, x, e, w))
+    ok(not bad, "W59 own: every meter and division it offers (%r)" % bad[:2])
+    p.click("[data-rh=m][data-a='4/4']")
+    p.click("[data-rh=c][data-a='4444']")
+    p.click("[data-rh=clear]")
+    ok(p.evaluate(ST)["s"] == "dudu dudu dudu dudu" and p.inner_text(".rhe-say") == "쉼", "W59 own: 비우기")
+    # ---- kept by name
+    tool("hit"), tap(0, 3, 6)
+    KEPT = "() => { const P = window.FLEXAPP.REC().prac; return Object.keys(P).filter(k => k[0] === 'R').map(k => [P[k].n, P[k].m, P[k].c, P[k].s, P[k].b, P[k].w]).sort(); }"
+    p.click("[data-rh=keep]")
+    p.wait_for_function("() => document.querySelectorAll('#rhmine .kyr').length === 1")
+    ok(p.evaluate(KEPT) == [["4/4 1a &", "4/4", "4444", "DudU duDu dudu dudu", 150, 50]] and "저장됨" in p.inner_text("#rhkmsg"), "W59 own: kept under its count when no name is written (%r)" % p.evaluate(KEPT))
+    p.locator("input[data-rh=bpm]").fill("100")
+    p.click("[data-rh=keep]")
+    p.wait_for_function("() => document.querySelectorAll('#rhmine .kyr').length === 2")
+    ok(sorted(x[0] for x in p.evaluate(KEPT)) == ["4/4 1a &", "4/4 1a & 2"], "W59 own: another one without a name takes no other's place (%r)" % p.evaluate(KEPT))
+    p.fill("#rhname", "새벽 리프")
+    p.click("[data-rh=keep]")
+    tap(8)
+    p.click("[data-rh=keep]")
+    ok("새벽 리프 바꿔 저장됨" in p.inner_text("#rhkmsg") and [x for x in p.evaluate(KEPT) if x[0] == "새벽 리프"][0][3] == "DudU duDu Dudu dudu" and len(p.evaluate(KEPT)) == 3, "W59 own: the same name again: it is replaced, and that is said")
+    w50_stored(c, p, "flexrig.rhythm")
+    p.reload()
+    go(p, "#learn--rhythm--my")
+    ok(p.evaluate(ST)["s"] == "DudU duDu Dudu dudu" and p.input_value("#rhname") == "새벽 리프" and p.locator("#rhmine .kyr").count() == 3, "W59 own: what was being made is there after a reload")
+    # a pattern of the list, rewritten: what was not kept comes back with 되돌리기
+    tap(12)
+    go(p, "#learn--rhythm--funk2")
+    p.click("[data-rh=edit]")
+    p.wait_for_selector("#rhcells")
+    ok(p.evaluate(ST)["s"] == PA["funk2"]["s"] and p.inner_text("#rhbpm") == str(PA["funk2"]["b"][2]), "W59 own: begun from a pattern of the list (%r)" % p.evaluate(ST)["s"])
+    p.click("[data-rh=undo]")
+    ok(p.evaluate(ST)["s"] == "DudU duDu Dudu Dudu" and p.input_value("#rhname") == "새벽 리프", "W59 own: and the one that was not kept is back")
+    go(p, "#learn--rhythm--bossa")
+    ok(p.locator("[data-rh=edit]").count() == 0, "W59 own: fingers are not for these cells")
+    # opened as a page of its own, with everything a pattern has
+    go(p, "#learn--rhythm")
+    p.locator("#rhmine .kyr", has_text="새벽 리프").click()
+    p.wait_for_selector("#rhplay")
+    h = p.evaluate("location.hash")
+    ok(p.inner_text("#view h2").startswith("새벽 리프") and p.inner_text("#rhbpm") == "100" and p.locator("#rhway a[href='%s--tap']" % h).count() == 1 and p.locator("#rhgrid .rh-c").count() == 16, "W59 own: a page of its own with the ways to practise")
+    p.click("[data-rh=edit]")
+    p.wait_for_selector("#rhcells")
+    ok(p.input_value("#rhname") == "새벽 리프" and p.evaluate(ST)["s"] == "DudU duDu Dudu dudu", "W59 own: 고치기 opens it under its name")
+    # ---- with the record: out, in on another phone, put together; a file that is wrong brings nothing in
+    go(p, "#diag--records")
+    X = p.input_value("#exportbox")
+    c2, q = w59_phone(browser, kw, errs, stub=False)
+
+    def read(txt):
+        go(q, "#diag--records")
+        q.fill("#importbox", txt)
+        q.click("[data-importtxt]")
+        q.wait_for_function("() => /건 가져옴/.test(document.getElementById('importmsg').textContent)")
+        return q.evaluate(KEPT)
+    ok(read(X) == p.evaluate(KEPT) and len(read(X)) == 3, "W59 own: a file takes them to another phone")
+    J = json.loads(X)
+    old = [k for k, v in J["data"]["prac"].items() if v["n"] == "4/4 1a &"][0]
+    J["data"]["prac"] = {"Rz1": {"t": "2027-01-02 10:00:00", "n": "x", "m": "4/4", "c": "4444", "s": "DUDU DUDU", "b": 90}, "Rz2": {"t": "2027-01-02 10:00:00", "n": "x", "m": "4/4", "c": "2222", "s": "D<b> DU DU DU", "b": 90}, "Rz3": {"t": "2027-01-02 10:00:00", "n": "x", "m": "9/4", "c": "2222", "s": "DU DU DU DU", "b": 90},
+                         "Rz4": {"t": "2027-01-02 10:00:00", "n": " ", "m": "4/4", "c": "2222", "s": "DU DU DU DU", "b": 90}, "Rz5": {"t": "2027-01-02 10:00:00", "n": "<i>y</i>", "m": "7/8", "c": "223", "s": "DU D>U D.U", "b": 9999, "w": 9}}
+    J["data"]["ts"] = {"prac." + old: "2099-01-01 00:00:00"}
+    r = read(json.dumps(J))
+    ok([x for x in r if x[0] == "<i>y</i>"] == [["<i>y</i>", "7/8", "223", "DU D>U D.U", 90, 50]] and len(r) == 3 and not [x for x in r if x[0] in ("x", " ", "4/4 1a &")], "W59 own: wrong ones are left out, a deletion travels (%r)" % r)
+    go(q, "#learn--rhythm")
+    ok(q.locator("#rhmine .kyr i").count() == 0 and "<i>y</i>" in q.inner_text("#rhmine"), "W59 own: a name is text")
+    c2.close()
+    # twenty, and a second press to take one away
+    go(p, "#learn--rhythm--my")
+    for n in range(17):
+        p.fill("#rhname", "연습 %d" % n)
+        p.click("[data-rh=keep]")
+    p.fill("#rhname", "하나 더")
+    p.click("[data-rh=keep]")
+    ok(len(p.evaluate(KEPT)) == 20 and "스무 개까지" in p.inner_text("#rhkmsg") and "20/20" in p.inner_text("#rhmine h3"), "W59 own: twenty and no more, which is said (%r)" % p.inner_text("#rhkmsg"))
+    d = p.locator("#rhmine [data-rh=del]").first
+    d.click()
+    ok(len(p.evaluate(KEPT)) == 20 and p.locator("#rhmine [data-rh=del]").first.inner_text() == "한 번 더", "W59 own: 지우기 asks once more")
+    p.locator("#rhmine [data-rh=del]").first.click()
+    p.click("[data-rh=keep]")
+    ok(len(p.evaluate(KEPT)) == 20 and "하나 더" in [x[0] for x in p.evaluate(KEPT)], "W59 own: one goes, the next is kept")
+    c.close()
+    ok(not errs, "W59 tap: page errors %r" % errs[:3])
+
+
+def w59_read6(browser, kw):
+    """v0.36.0 리듬 읽기: six steps in the form of 기타 이론. Each figure is heard as it is drawn; each question is answered here by what is heard
+    alone: one of its four pictures has those strokes at those places, and that one is right. The result is kept as a lesson's.
+    The search knows the patterns and the steps by the names players use."""
+    D, errs = w59_data(), []
+    c, p = w59_phone(browser, kw, errs, init=W59_FAST)
+    go(p, "#learn--rhythm")
+    r = p.evaluate("() => [...document.querySelectorAll('#view a[href^=\"#learn--rhythm--RH\"]')].map(a => a.getAttribute('href').slice(-3))")
+    ok(r == ["RH1", "RH2", "RH3", "RH4", "RH5", "RH6"] == [s["id"] for s in D["steps"]], "W59 리듬 읽기: six steps (%r)" % r)
+    bad = []
+    for s in D["steps"]:
+        for k, f in s["fig"].items():
+            R = w59_read(dict(f, id=s["id"] + k))
+            n, d = map(int, f["m"].split("/"))
+            if f.get("u") and "|" not in f["c"] and w59_said(R).split(" ")[0] not in f["u"].replace(" ", "") and f["l"] != "&에서":
+                bad.append((s["id"], k, f["u"], w59_said(R)))
+            if d == 4 and any(abs(t - n) > 1e-9 for t, _ in R):
+                bad.append((s["id"], k))
+    ok(not bad, "W59 리듬 읽기: the figures are bars of their meter and say their count (%r)" % bad[:3])
+    f = D["steps"][4]["fig"]["c"]
+    ok([k for k, x in enumerate(w59_read(f)[0][1]) if w59_hit(x[3])] == [0, 2, 4] and [k for k, v in enumerate(f["v"]) if v == "x"] == [0, 3], "W59 3:2: three of two cells over two of three")
+    # what a picture says: its strokes, tall ones with an accent, rings for the low drum, each at its place in time from 0 to 1
+    PIC = """e => { const X = e.querySelector('svg'), w = X.viewBox.baseVal.width - 6, n = X.querySelectorAll('[data-k]'), o = []; n.forEach(z => { const c = z.tagName === 'circle', d = c ? null : z.getAttribute('d').match(/M([\\d.]+) ([\\d.]+)/);
+      o.push([Math.round(((c ? Number(z.getAttribute('cx')) : Number(d[1])) - 4.4) / w * 1000) / 1000, c ? 'v' : z.classList.contains('hot') ? '>' : 'x']); }); return o; }"""
+
+    def heard(beats, unit, skip):
+        """strokes and low drums of one bar by their places, from the sounds and their strength: [[place, kind]]"""
+        r = p.evaluate("() => [window.__snd.map(x => [x[0], x[1], x[2], window.__low(x[3])]), window.__osc.slice()]")
+        t0 = r[1][skip][0]
+        st = [[y[0], ">" if y[1][0][2] > 0.9 else "x"] for y in w59_strokes([x for x in r[0] if not x[3]])] + [[x[0], "v"] for x in r[0] if x[3]]
+        return sorted([[round((t - t0) / (beats * unit), 3), k] for t, k in st if -0.01 < t - t0 < beats * unit - 0.01], key=lambda x: (x[0], x[1]))
+    p.evaluate("""() => { const M = new Map(); window.__low = b => { if (!M.has(b)) { const x = b.getChannelData(0), n = Math.min(x.length, 4800); let z = 0; for (let i = 1; i < n; i++) if (x[i] * x[i - 1] < 0) z++; M.set(b, b.length < .31 * b.sampleRate && z < 60); } return M.get(b); }; }""")
+    near = lambda A, B: len(A) == len(B) and all(abs(a[0] - b[0]) < 0.012 and a[1] == b[1] for a, b in zip(sorted(A, key=lambda x: (round(x[0], 2), x[1])), sorted(B, key=lambda x: (round(x[0], 2), x[1]))))
+    for s in D["steps"]:
+        go(p, "#learn--rhythm--" + s["id"])
+        ok([x for x in p.locator("#view .th > section > h3").all_inner_texts()] == ["보기", "듣기", "쳐 보기", "맞혀 보기", "어디에 쓰나"] and p.locator("#view .rhf").count() == len(s["see"][0]["row"]), "W59 %s: the five parts of a lesson" % s["id"])
+        bad = []
+        for k in s["see"][0]["row"]:
+            fg = s["fig"][k]
+            b = p.locator("#view .rhf[data-a='%s|rhy:%s']" % (k, k))
+            b.evaluate("e => { window.__snd = []; window.__osc = []; e.click(); }")
+            p.wait_for_function("() => document.querySelectorAll('#view .rhf .on').length > 0", timeout=8000)
+            ln = w59_read(fg)[0][0]
+            p.wait_for_function("t => window.__snd.length && window.__snd[window.__snd.length - 1][0] - window.__osc[0][0] > t", arg=ln * 0.6, timeout=15000)
+            h = heard(ln, 0.6, 0)
+            if not near(h, b.evaluate(PIC)):
+                bad.append((k, h))
+        ok(not bad, "W59 %s: each figure is heard as it is drawn (%r)" % (s["id"], bad[:2]))
+        right = 0
+        for n in range(5):
+            p.evaluate("s => { window.__snd = []; window.__osc = []; document.querySelector(s).click(); }", "#thquiz [data-th=%s]" % ("next" if n else "quiz"))  # in one go: what sounded before is over
+            kind = s["quiz"][n]["k"]
+            O = [(o.get_attribute("data-a"), o.evaluate(PIC)) for o in p.locator("#thquiz [data-th=ans]").all()]
+            slow = 1.25 if kind in ("s16", "div") else 1
+            skip = 4 if kind in ("div", "sync", "s16", "sw") else 0
+            bars = {}
+            for a, pic in O:
+                ln = 4 if skip else 2 if kind == "six" else len([x for x in "".join(a.split(" ")[0]) for _ in range(int(x))]) / 2
+                bars[a] = ln
+            mx = max(bars.values())
+            p.wait_for_function("([k, t]) => window.__osc.length > k && window.__snd.length && window.__snd[window.__snd.length - 1][0] - window.__osc[k][0] > t", arg=[skip, mx * 0.6 * slow], timeout=20000)
+            fit = [a for a, pic in O if near(heard(bars[a], 0.6 * slow, skip), pic)]
+            if kind == "odd" and len(fit) > 1:  # two bars of one kind sound as one of twice its length: the click on the one tells
+                k = p.evaluate("() => window.__osc.map(x => x[0])")
+                fit = [a for a in fit if abs((k[1] - k[0]) - bars[a] * 0.6) < 0.01]
+            ok(len(O) == 4 or kind == "sw" and len(O) == len(s["quiz"][n]["of"]), "W59 %s question %d: the answers" % (s["id"], n + 1))
+            if len(fit) != 1:
+                ok(False, "W59 %s question %d: one picture is what is heard (%r, %r of %r)" % (s["id"], n + 1, fit, heard(4 if skip else 2, 0.6 * slow, skip), O))
+                fit = [O[0][0]]
+            p.locator("#thquiz [data-th=ans]").nth([a for a, _ in O].index(fit[0])).click()
+            right += p.inner_text("#thans").startswith("맞음")
+        ok(right == 5, "W59 %s: each question is answered by ear alone (%d of 5)" % (s["id"], right))
+        p.click("#thquiz [data-th=next]")
+        ok("다섯 가운데 5" in p.inner_text("#thquiz") and p.evaluate("i => window.FLEXAPP.REC().tut[i + '.q'].q", s["id"]) == 5, "W59 %s: the result is kept" % s["id"])
+    # the exercise: counted in, then as many rounds as it says, with its lights
+    go(p, "#learn--rhythm--RH5")
+    p.evaluate("() => { window.__snd = []; window.__osc = []; }")
+    p.click("#view .th-play [data-th=play]")
+    p.wait_for_function("() => document.querySelectorAll('#view .th-play .rh-c.on').length === 1 && window.__osc.length > 4", timeout=20000)
+    O = p.evaluate("window.__osc")
+    ok([round(x[1]) for x in O[:4]] == [1760, 1180, 1760, 1180] and abs(O[1][0] - O[0][0] - 60 / 56) < 0.004, "W59 쳐 보기: a bar counted, the click on the two beats (%r)" % [round(x[1]) for x in O[:4]])
+    p.click("[data-tut=RH5]")
+    go(p, "#learn--rhythm")
+    ok("1/6" in p.evaluate("() => [...document.querySelectorAll('#view h3')].map(h => h.textContent).join()") and p.locator("#view a[href='#learn--rhythm--RH5'] .thk.y").count() == 1, "W59 완료 shows in the list")
+    # ---- what players call them
+    TO = {"셔플": "RH4", "스윙": "RH4", "싱코페이션": "RH2", "엇박": "RH2", "당김음": "RH2", "폴리리듬": "RH5", "3:2": "RH5", "변박": "RH6", "셋잇단": "RH1", "고스트 노트": "RH3", "칼립소": "pop", "갤럽": "gallop", "gallop": "gallop", "보사노바": "bossa", "레게": "reggae", "스카": "ska", "왈츠": "waltz", "펑크 커팅": "funk1", "트래비스 피킹": "travis", "하프타임 셔플": "hshuf", "다운피킹": "rock8", "브레이크다운": "brkdn", "클라베": "son", "7/8": "sev8", "5/4": "five4", "내 패턴": "my", "메트로놈": "", "스트로크": "", "점점 빠르게": ""}
+    bad = []
+    for w, i in TO.items():
+        r = p.evaluate("w => window.FLEXAPP.search(w).slice(0, 2).map(x => x.go || (x.x && x.x.go))", w)
+        if not r or r[0] != "#learn--rhythm" + ("--" + i if i else ""):
+            bad.append((w, i, r))
+    ok(not bad, "W59 찾기: the names players use open the pattern or the step (%r)" % bad[:5])
+    c.close()
+    ok(not errs, "W59 reading: page errors %r" % errs[:3])
+
+
+def w59_rhlook(browser, kw):
+    """v0.36.0 리듬: the list, patterns of every kind, the tapping with a result, the cells and the steps at every size: nothing cut, 44 px, 4.5:1."""
+    errs = []
+    AC = "(() => { const C = window.AudioContext; class A extends C { constructor(o) { super(o); window.__ac0 = this; } } window.AudioContext = A; window.webkitAudioContext = A; })()"
+    for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4"), ((320, 568), "1.4")):
+        c, p = w59_phone(browser, kw, errs, vp, uiz, init=AC)
+        for h in ("", "--pop", "--call2", "--sev16", "--bossa", "--my", "--RH1", "--RH4", "--RH6", "--stac4--tap"):
+            go(p, "#learn--rhythm" + h)
+            if h in ("--pop", "--my"):
+                p.click("[data-rh=hide]"), p.click("[data-rh=up]")
+            if h == "--my":
+                p.click("[data-rh=c][data-a='4444']") if p.get_attribute("[data-rh=c][data-a='4444']", "aria-pressed") != "true" else None
+                p.click("[data-rh=keep]")
+            if "RH" in h:
+                p.click("[data-th=quiz]")
+                p.locator("#thquiz [data-th=ans]").first.click()
+            if h.endswith("tap") and vp[0] == 390:
+                for _ in range(24):
+                    p.click("[data-rh=step][data-a='5']")
+                p.evaluate(W59_TAP, [[0, 20, 0, -25], [1, -1, 2], None])
+                p.wait_for_selector(".rh-sd", timeout=8000)
+            r = w55_look(p)
+            n = p.evaluate("() => [...document.querySelectorAll('#view svg.rh-grid, #view svg.rhm-g')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > innerWidth + 1 || b.width < 40); }).length")
+            ok(r == [] and n == 0 and w55_safari(p, W55_LOOK) == [], "W59 rhythm%s %dx%d%s: nothing cut, 44 px, 4.5:1, one strong button (%r)" % (h, vp[0], vp[1], " large text" if uiz else "", r[:5]))
+        c.close()
+    ok(not errs, "W59 look: page errors %r" % errs[:3])
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -40801,6 +41497,11 @@ def main():
             w58_neck(browser, kw)
             w59_start(browser, kw)
             w59_neck(browser, kw)
+            w59_rhythm(browser, kw)
+            w59_beat(browser, kw)
+            w59_tap(browser, kw)
+            w59_read6(browser, kw)
+            w59_rhlook(browser, kw)
             w57_theory2(browser, kw)
             w57_thlook(browser, kw)
             w55_rig(browser, kw)
