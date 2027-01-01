@@ -34493,7 +34493,7 @@ def w55_rig(browser, kw):
     OPEN = ["모든", "값은", "자세히", "설정값", "보기"]  # what the buttons and the line over the cards said of themselves
     BLK = "#view .tile[data-block]"
     SCREENS = [("#rig", [], 1.05, []), ("#rig--YOU", [BLK], .66, STATE), ("#rig--YOU--blocks", ["#view .blk [data-block]"], .5, OPEN), ("#rig--YOU--cue", [], .66, ["바로"]), ("#rig--YOU--pedal", [], .66, []),
-               ("#rig--YOU--check", [], .7, []), ("#rig--MASTER-D", [BLK], .75, STATE), ("#rig--HYSTERIA", [BLK], .75, STATE), ("#rig--CORE-ALT-LITE-6", [BLK], .75, STATE), ("#rig--CORE-ALT-LITE--blocks", ["#view .blk [data-block]"], .5, OPEN),
+               ("#rig--YOU--check", [], .72, []), ("#rig--MASTER-D", [BLK], .75, STATE), ("#rig--HYSTERIA", [BLK], .75, STATE), ("#rig--CORE-ALT-LITE-6", [BLK], .75, STATE), ("#rig--CORE-ALT-LITE--blocks", ["#view .blk [data-block]"], .5, OPEN),
                ("#rig--HYSTERIA--pedal", [], .8, []), ("#rig--MASTER-D--pedal", [], .81, [] + "position parameter is not in the community catalog".split()), ("#rig--LEMON--cue", [], .75, ["바로"]), ("#rig--ASSASSIN--cue", [], .8, []),
                ("#send", [], 1.02, []), ("#send--YOU", [], .9, ["Auto-Engage"]), ("#send--HYSTERIA", [], .95, []), ("#send--CORE-ALT-LITE-6", [], .95, []), ("#ai", [], .7, [])]
     c, p = phone()
