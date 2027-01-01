@@ -35056,6 +35056,8 @@ def w55_track(browser, kw):
     puts = lambda st, n0, p=GEQ: [json.loads(x[2]) for x in st["log"][n0:] if x[0] == "PUT" and x[1] == p]
     short = lambda st, n0: [(m, p.rsplit("/", 1)[1]) for m, p, b in st["log"][n0:]]
     last = lambda page: page.locator("#frr-last").inner_text()
+    # two frames: a browser hands the page the moves of a frame as one
+    drawn = lambda page: page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
     num = lambda page, k: float(page.locator("#frr-pn [data-k='%s'] output" % k).inner_text().replace("−", "-").split(" ")[0])
     seen = []
 
@@ -35182,9 +35184,8 @@ def w55_track(browser, kw):
     got = []
     for d in range(4, int(px(8)) + 12):
         f.send("touchMove", (x - d, y))
+        drawn(page)
         got.append(num(page, "MidGain"))
-    page.wait_for_timeout(40)
-    got.append(num(page, "MidGain"))
     z = [i for i, g in enumerate(got) if g == 0]
     step = 24 / w
     ok(len(z) >= 8 and z == list(range(z[0], z[-1] + 1)) and got[z[0] - 1] > 0 > got[z[-1] + 1] and abs(got[z[-1] + 1]) <= step + 0.11 and got == sorted(got, reverse=True),
@@ -35272,9 +35273,8 @@ def w55_track(browser, kw):
             vals = []
             for i in range(0, 41):
                 f.send("touchMove", (x - 4 - db(4) * i / 40, y))
+                drawn(page)
                 vals.append(val(page, wh))
-            page.wait_for_timeout(40)
-            vals.append(val(page, wh))
             u = [v for i, v in enumerate(vals) if i == 0 or v != vals[i - 1]]
             ok(u == ["+1.0 dB", "0.0 dB", "−1.0 dB", "−2.0 dB", "−3.0 dB"], "W55 e) %s whole dB as −1 and +1 make them, in the width of the track (%r)" % (tag, u))
             f.send("touchEnd")
