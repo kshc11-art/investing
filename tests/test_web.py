@@ -39234,6 +39234,10 @@ NK_CHORD = {"maj": ("", "1 3 5"), "min": ("m", "1 ♭3 5"), "5": ("5", "1 5"), "
             "dim": ("dim", "1 ♭3 ♭5"), "m7b5": ("m7♭5", "1 ♭3 ♭5 ♭7"), "dim7": ("dim7", "1 ♭3 ♭5 ♭♭7"), "6": ("6", "1 3 5 6"), "m6": ("m6", "1 ♭3 5 6"), "9": ("9", "1 3 5 ♭7 9"), "maj9": ("maj9", "1 3 5 7 9"), "m9": ("m9", "1 ♭3 5 ♭7 9"),
             "7sus4": ("7sus4", "1 4 5 ♭7"), "aug": ("aug", "1 3 ♯5")}
 
+# kinds 음 찾기 knows by name alone; ♯9 is written as the minor third it is fingered as (E7♯9: G)
+NK_MORE = {"mM7": ("m(maj7)", "1 ♭3 5 7"), "7b9": ("7♭9", "1 3 5 ♭7 ♭9"), "7s9": ("7♯9", "1 3 5 ♭7 ♯9"), "7s5": ("7♯5", "1 3 ♯5 ♭7"), "7b5": ("7♭5", "1 3 ♭5 ♭7"), "13": ("13", "1 3 5 ♭7 13"), "13+9": ("13", "1 3 5 ♭7 9 13"), "69": ("6/9", "1 3 5 6 9")}
+NK_DEG.update({"♭9": (1, 1), "♯9": (3, 2), "13": (9, 5)})
+
 
 def nk_name(root, k):
     s, d = NK_DEG[k]
@@ -39350,7 +39354,8 @@ def w58_neck(browser, kw):
     # ---- 4. names: all kinds on all roots with each tone lowest, without the 5th, and what has no name
     def call(L):
         return p.evaluate("l => l.map(m => FLEXAPP.fbNames(m).map(x => [x.pc, x.id, x.name, x.no5, x.out]))", L)
-    sets = {(r, k): frozenset((r + NK_DEG[d][0]) % 12 for d in v[1].split()) for k, v in NK_CHORD.items() for r in range(12)}
+    KINDS = dict(NK_CHORD, **NK_MORE)
+    sets = {(r, k): frozenset((r + NK_DEG[d][0]) % 12 for d in v[1].split()) for k, v in KINDS.items() for r in range(12)}
     ask, what = [], []
     for (r, k), S in sets.items():
         for b in S:
@@ -39370,13 +39375,32 @@ def w58_neck(browser, kw):
         good = {(x[0], x[1]) for x in R} == same and not any(x[3] or x[4] for x in R) and (not top or (R[0][0], R[0][1]) in top)
         for pc, kind, name, _, _ in R:
             m = re.match(r"([A-G][♯♭]?)(.*?)(?:/([A-G][♯♭]*))?$", name)
-            d = [x for x in NK_CHORD[kind][1].split() if (pc + NK_DEG[x][0]) % 12 == b][0]
-            good = good and th_pc(m.group(1)) == pc and m.group(2) == NK_CHORD[kind][0] and (m.group(3) == nk_name(m.group(1), d) if pc != b and kind not in ("dim7", "aug") else not m.group(3))
+            d = ([x for x in KINDS[kind][1].split() if (pc + NK_DEG[x][0]) % 12 == b] + [None])[0]
+            good = good and d and th_pc(m.group(1)) == pc and m.group(2) == KINDS[kind][0] and (m.group(3) == nk_name(m.group(1), d) if pc != b and kind not in ("dim7", "aug") else not m.group(3))
         if not good:
             bad.append([r, k, b, R])
-    ok(len(ask) > 800 and not bad, "W58 %d ways to hold a chord: every name its notes have, the one on the lowest note first, the bass behind a line (%r)" % (len(ask), bad[:2]))
+    ok(len(ask) > 1100 and not bad, "W58 %d ways to hold a chord: every name its notes have, the one on the lowest note first, the bass behind a line (%r)" % (len(ask), bad[:2]))
     two = call([[45, 52, 55, 60], [48, 52, 55, 57], [40, 48, 52, 55], [48, 50, 55], [55, 60, 62]])
     ok([[y[2] for y in x] for x in two] == [["Am7", "C6/A"], ["C6", "Am7/C"], ["C/E"], ["Csus2", "Gsus4/C"], ["Gsus4", "Csus2/G"]], "W58 Am7 and C6, C/E, Csus2 and Gsus4 (%r)" % [[y[2] for y in x] for x in two])
+    # the grips every guitarist knows, as they are written over a song
+    GRIPS = {"x02110": "Am(maj7)", "021000": "Em(maj7)", "x02323": "A7♭9", "x7678x": "E7♯9", "0x0120": "E13", "3x345x": "G13", "3x344x": "G7♯5", "x32233": "C6/9", "x32310": "C7", "x32330": "C9", "320001": "G7", "x02020": "A7", "032110": "Eaug", "xx2323": "Edim7",
+             "032010": "C/E", "x02210": "Am", "xx0232": "D", "x24432": "Bm", "022000": "Em", "200232": "D/F♯", "320033": "G", "x7879x": "E7♭5", "x03211": "F/A", "x46654": "C♯m", "133211": "F", "xx0233": "Dsus4", "x02200": "Asus2", "020100": "E7", "x21202": "B7", "020000": "Em7", "3x0000": "G6", "x3545x": "Cmaj7", "x5756x": "Dm7", "x2323x": "Bm7♭5", "335533": "Gsus4"}
+    got = call([[o + int(f) for o, f in zip(NK_LOW["std"], g) if f != "x"] for g in GRIPS])
+    bad = [[g, n, [x[2] for x in R]] for (g, n), R in zip(GRIPS.items(), got) if not R or R[0][2] != n]
+    ok(not bad, "W58 %d grips by the names guitarists use (%r)" % (len(GRIPS), bad))
+    # whatever is held, a name that is given holds the lowest note: as its root, or behind the line
+    import random
+    rnd = random.Random(7)
+    L = [[o + f for o, f in zip(NK_LOW["std"], [rnd.choice([None, 0, 0, a, a, a + 1, a + 2, a + 3]) for a in [rnd.randint(1, 9)] for _ in range(6)]) if f is not None] for _ in range(1500)]
+    L = [m for m in L if m]
+    bad = []
+    for m, R in zip(L, call(L)):
+        for x in R:
+            b = re.match(r"([A-G][♯♭]?)(.*?)(?:/([A-G][♯♭]*))?$", x[2])
+            even = x[1] in ("dim7", "aug") and not x[4]
+            if not even and th_pc(b.group(3) or b.group(1)) != min(m) % 12 or (even and min(m) % 12 not in sets[x[0], x[1]]) or x[4] and re.search("C♭|F♭|E♯|B♯|♭♭|♯♯", x[2].split("/")[1]):
+                bad.append([m, x])
+    ok(not bad, "W58 in 1500 grips at random no name loses the lowest note, and a bass of its own has a plain name (%r)" % bad[:3])
     bad = []
     for k, v in NK_CHORD.items():
         D = v[1].split()
@@ -39457,12 +39481,62 @@ def w58_neck(browser, kw):
         p.select_option("#fbh%d" % i, f)
     for i, f in ((1, "8"), (2, "4")):
         p.select_option("#fbh%d" % i, f)
-    ok(p.inner_text("#fbname") == "이름 없음" and "흔히 쓰는 코드가 아님" in p.inner_text(".fb-ans") and [x.split()[1] for x in p.locator(".fb-tones .chip").all_inner_texts()] == ["1", "♭2", "2"], "W58 a cluster: no name, said plainly, the distances from the lowest (%r, %r)" % (p.inner_text(".fb-ans"), p.locator(".fb-tones .chip").all_inner_texts()))
+    ok(p.inner_text("#fbname") == "이름 없음" and "이 앱이 아는 코드 이름이 없음" in p.inner_text(".fb-ans") and [x.split()[1] for x in p.locator(".fb-tones .chip").all_inner_texts()] == ["1", "♭2", "2"], "W58 a cluster: no name, said plainly, the distances from the lowest (%r, %r)" % (p.inner_text(".fb-ans"), p.locator(".fb-tones .chip").all_inner_texts()))
+    def hold(g):
+        for i, f in enumerate(g):
+            p.select_option("#fbh%d" % i, "" if f == "x" else f)
+        return p.inner_text("#fbname"), p.inner_text(".fb-ans span"), [x.split() for x in p.locator(".fb-tones .chip").all_inner_texts()]
+    for g, name, kind, T2 in (("x02110", "Am(maj7)", "마이너 메이저 7 · 기본 자리", [["A", "1"], ["E", "5"], ["G♯", "7"], ["C", "♭3"]]), ("x7678x", "E7♯9", "7♯9 · 기본 자리 · 5도 빠짐", [["E", "1"], ["G♯", "3"], ["D", "♭7"], ["G", "♯9"]]),
+                              ("3x345x", "G13", "도미넌트 13 · 기본 자리 · 5도 빠짐", [["G", "1"], ["F", "♭7"], ["B", "3"], ["E", "13"]]), ("x32233", "C6/9", "6/9 · 기본 자리", [["C", "1"], ["E", "3"], ["A", "6"], ["D", "9"], ["G", "5"]])):
+        r = hold(g)
+        ok(r == (name, kind, T2) and p.locator("[data-fb=go]").count() == 0, "W58 %s: %s, its notes, and no way to a page that is not there (%r)" % (g, name, r))
+    # two notes, and a bass of its own, by names people use
+    ODD = "C♭|F♭|E♯|B♯|♭♭|♯♯"
+    bad = []
+    for a in range(12):
+        for d in range(1, 12):
+            m = [40 + a, 40 + a + d]
+            fr = ["x"] * 6
+            i = 0 if a < 12 else 1
+            fr[0] = str(a)
+            s2 = next((q for q in range(1, 6) if 0 <= m[1] - NK_LOW["std"][q] <= 15), None)
+            if s2 is None:
+                continue
+            fr[s2] = str(m[1] - NK_LOW["std"][s2])
+            p.evaluate("fr => { localStorage.setItem('x', '1'); fr.forEach((f, i) => { const e = document.getElementById('fbh' + i); if (e.value !== (f === 'x' ? '' : f)) { e.value = f === 'x' ? '' : f; e.dispatchEvent(new Event('change', { bubbles: true })); } }); }", fr)
+            N = [x.split()[0] for x in p.locator(".fb-tones .chip").all_inner_texts()]
+            n = p.inner_text("#fbname")
+            if [th_pc(x) for x in N] != [x % 12 for x in m] or re.search(ODD, n) or any(re.search(ODD, x) for x in N) or (" · " in n and n.split(" · ") != N):
+                bad.append([fr, n, N])
+    ok(not bad, "W58 two notes by names people use, the same in the head and below (%r)" % bad[:4])
+    for g, n in (("x42xxx", "C♯ · E"), ("42xxxx", "G♯ · B"), ("x45xxx", "C♯ · G"), ("x5666x", "D♭/D"), ("01313x", "B♭7/E")):
+        r = hold(g)
+        ok(r[0] == n, "W58 %s: %s (%r)" % (g, n, r[0]))
     for i, f in enumerate(("3", "2", "0", "0", "0", "1")):
         p.select_option("#fbh%d" % i, f)
     ok(p.inner_text("#fbname") == "G7", "W58 G7 (%r)" % p.inner_text("#fbname"))
     p.click("[data-fb=go]")
     ok(p.inner_text(".fb-head").startswith("G7") and p.locator("[data-fb=mode][data-a=chord][aria-pressed=true]").count() == 1, "W58 on to its neck and shapes (%r)" % p.inner_text(".fb-head"))
+    # the address goes with the view: back from the chord is the grip, a reload the view that was open, and the chord that was chosen
+    ok(p.evaluate("() => location.hash") == "#learn--fb", "W58 the chord has the address of 지판")
+    p.go_back()
+    p.wait_for_function("() => location.hash === '#learn--fb--find' && document.getElementById('fbname')")
+    ok(p.inner_text("#fbname") == "G7", "W58 back from its neck is the grip (%r)" % p.inner_text("#fbname"))
+    p.click("[data-fb=mode][data-a=scale]")
+    p.reload()
+    ok(p.locator("[data-fb=mode][data-a=scale][aria-pressed=true]").count() == 1, "W58 스케일 chosen from 음 찾기 stays after a reload")
+    p.click("[data-fb=mode][data-a=find]")
+    ok(p.evaluate("() => location.hash") == "#learn--fb--find", "W58 and 음 찾기 has its address again")
+    go(p, "#learn--fb--turn")
+    y0 = p.evaluate("() => scrollY")
+    p.select_option("#fbkind", "m7")
+    ok(abs(p.evaluate("() => scrollY") - y0) < 400, "W58 another chord is drawn in place")
+    p.reload()
+    ok(p.inner_text(".fb-head").split()[0].endswith("m7") and p.locator("[data-fb=mode][data-a=chord][aria-pressed=true]").count() == 1, "W58 a chord chosen at 자리바꿈 stays (%r)" % p.inner_text(".fb-head"))
+    go(p, "#home")
+    p.go_back()
+    p.wait_for_function("() => document.querySelector('.fb-head')")
+    ok(p.inner_text(".fb-head").split()[0].endswith("m7"), "W58 also after 홈 and back")
     # a chord of 음 찾기 stored badly is nothing, not an error
     p.evaluate("() => localStorage.setItem('flexrig.fb', JSON.stringify({ mode: 'find', hold: [99, -1, 'x', null, 2.5, 3], at: 77, tg: 9, tun: 'nope' }))")
     p.reload()
@@ -39471,6 +39545,27 @@ def w58_neck(browser, kw):
     # ---- 6. addresses and 찾기
     go(p, "#learn--fb--turn")
     ok(p.locator(".fb-trx").count() == 3 and p.locator("[data-fb=mode][data-a=chord][aria-pressed=true]").count() == 1, "W58 자리바꿈 has an address")
+    # the fret number stands free of the dots in every picture, in every chord, on both groups of strings
+    bad = []
+    for k in ("maj", "min", "dim", "aug"):
+        p.select_option("#fbkind", k)
+        for g in (1, 2):
+            p.click("[data-fb=tg][data-a='%d']" % g)
+            for r in range(12):
+                p.evaluate("r => document.querySelector('[data-fb=root][data-a=\"' + r + '\"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))", r)
+                bad += p.evaluate("""() => [...document.querySelectorAll('.fb-trx svg')].map(s => { const t = s.querySelector('.fb-fn'), v = s.getBoundingClientRect(); if (!t) return null; const a = t.getBoundingClientRect();
+                    return a.left < v.left - .5 || [...s.querySelectorAll('circle')].some(c => { const b = c.getBoundingClientRect(), w = parseFloat(getComputedStyle(c).strokeWidth) / 2 * v.width / s.viewBox.baseVal.width; return a.right > b.left - w && a.left < b.right + w && a.bottom > b.top && a.top < b.bottom; }) ? [t.textContent, s.parentNode.querySelector('b').textContent] : null; }).filter(Boolean)""")
+    ok(not bad, "W58 the fret number of a turned triad is free of its dots (%d, %r)" % (len(bad), bad[:4]))
+    # every word for it lands on the pictures
+    for q in ("전위", "자리바꿈", "inversion"):
+        go(p, "#find")
+        p.locator("#q").fill(q)
+        p.wait_for_timeout(300)
+        p.locator("#results li a").first.click()
+        p.wait_for_function("() => document.querySelector('.fb-trx')")
+        p.wait_for_timeout(120)
+        r = p.evaluate("() => [location.hash, document.querySelector('.fb-trn').getBoundingClientRect().top, document.querySelector('.fb-trn').previousElementSibling.previousElementSibling.getBoundingClientRect().top]")
+        ok(r[0] == "#learn--fb--turn" and 0 < r[2] and r[1] < 600, "W58 찾기 %r lands on the turned triads (%r)" % (q, r))
     p.evaluate("() => { window.__snd = []; }")
     p.click(".fb-trx >> nth=1")
     p.wait_for_function("() => window.__snd.length === 3")
