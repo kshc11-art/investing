@@ -4384,7 +4384,7 @@
       var t = e[es].t[j], b = t ? byU(t.u) : null, act = j < n;
       return '<div class="hwe' + (act ? '' : ' dim') + '">' + sb('expbox', t ? esc((b ? b.name : '?') + ' · ' + t.param) : (act ? '+ ASSIGN' : '—'), { a: j, dis: !act, cls: 'hwbox', lab: '페달 ' + es + ' 칸 ' + (j + 1) + (act ? '' : ' (이 모드에서 안 씀)') }) +
         (t && act && DV.ui.rng ? sb('rngsel', 'Heel ' + t.heel + '%', { a: j, b: 'heel', on: !!(DV.ui.rsel && DV.ui.rsel.i === j && DV.ui.rsel.end === 'heel') }) + sb('rngsel', 'Toe ' + t.toe + '%', { a: j, b: 'toe', on: !!(DV.ui.rsel && DV.ui.rsel.i === j && DV.ui.rsel.end === 'toe') }) : '') +
-        (t && act && !DV.ui.rng ? '<span class="rng">' + t.heel + '→' + t.toe + ' %</span>' + sb('expdel', '×', { a: j, cls: 'sbt sq', lab: '할당 지우기' }) : '') +
+        (t && act && !DV.ui.rng ? '<span class="hw-rng">' + t.heel + '→' + t.toe + ' %</span>' + sb('expdel', '×', { a: j, cls: 'sbt sq', lab: '할당 지우기' }) : '') +
         (t && act ? '<span class="rngbar' + (t.heel > t.toe ? ' rev' : '') + '" aria-hidden="true"><b style="left:' + Math.min(t.heel, t.toe) + '%;width:' + Math.max(2, Math.abs(t.toe - t.heel)) + '%"></b>' + (es === DV.expSide ? '<i style="left:' + Math.round(tval(t, DV.expPos).pct) + '%"></i>' : '') + '</span>' : '') + '</div>';
     }).join('');
     var auto = e.mode === 'Auto-Engage' ? '<div class="fd"><span class="fl">Off Pos</span><span class="fdr">' + sseg('offpos', es, ['Toe Up', 'Toe Down', 'Stop'], e[es].off) + '</span></div>' + fader('offdly', es, 'Off Delay', e[es].delay, 0, 5000, 50, 'ms') : '';
