@@ -2983,19 +2983,15 @@
     if (c === 'kind') { if (FB.mode === 'chord') FB.ch = t.value; else FB.sc = t.value; FB.info = ''; fbSave(); fbRedraw(); }
     else if (c === 'tun') { FB.tun = t.value; FB.info = ''; fbSave(); fbRedraw(); }
   });
-  // ------------------------------------------------------- key and chords of the songs (v0.35.0)
-  // HAR reads the key text and the chord lines of a song's 구간 (songs.json perform, or what the phone changed) and finds
-  // examples for the lessons. Pure: what it needs is handed in, and it says no more than the text says: a line it cannot
-  // read, a song without a key or without chords gives nothing.
+  // ------------------------------------------------------- key and chords of a song in roman numbers (v0.35.0)
+  // HAR reads the key text and the chord lines of the 구간 (songs.json perform, or what the phone changed). Pure: what it needs is
+  // handed in, and it says no more than the text says: a word it cannot read stays as it is, a song without a key or a 구간 without
+  // chords gives nothing.
   //   HAR.keys('F장조 (후렴 반복부터 G♭)')  {main, more: [{k, at, on}], doubt}
   //   HAR.chord('B♭/D')                    {sym, root, pc, t, q, tones, bass}: t the kind (a FBCH id or one of KIND), q maj min dim aug 5 sus
-  //   HAR.song({key, shift, src, secs})    for each 구간 {i, name, sub, key, span, ch, seq, line, soft}
-  //      ch: the chords of the line, each with deg (semitones above the tonic), rn (roman number), bar and n (bars in the song, null
-  //      where the line does not tell them); seq: as they sound one after another, repeats written out; line: the line in roman
-  //      numbers; soft: '' or the word of the source that leaves the chords open (추론, 추정, 잠정, 청취 확인)
-  //   HAR.find(songs, q)                   q.prog 'I V vi IV' (q.turn: begun anywhere), q.borrow, q.minorV, q.second (the V of another
-  //      chord), q.type 'maj7', q.guide (a tone that leads into the next chord's third), q.key 'maj' (one place a song), q.tun 'half':
-  //      the places, each once: {rig, title, i, name, bars, ch, soft, in (other 구간 with the same), more (how many)}
+  //   HAR.song({key, shift, src, secs})    for each 구간 {key, ch, line, soft}: ch its chords, each with deg (semitones above the tonic),
+  //      name (the root as the key spells it) and rn (roman number); line the chord line in roman numbers; soft '' or the word of the
+  //      source that leaves the chords open (추론, 추정, 잠정, 청취 확인)
   // Roman numbers count from the major scale on the tonic, as fbDiatonic does (A minor: C is ♭III); a digit behind the line is the bass.
   var HAR = (function () {
     var KIND = [ // what may stand behind the root, longest first: [pattern, kind, tones, how the roman number ends]
@@ -3003,12 +2999,11 @@
       ['dim|°', 'dim', 0, '°'], ['add9', 'add9', 0, 'add9'], ['aug|\\+', 'aug', [0, 4, 8], '+'], ['m9', 'm9', [0, 3, 7, 10, 2], '9'], ['m7|min7', 'm7', 0, '7'], ['m6', 'm6', [0, 3, 7, 9], '6'], ['min|m', 'min', 0, ''],
       ['7sus4', '7sus4', [0, 5, 7, 10], '7sus4'], ['sus2', 'sus2', 0, 'sus2'], ['sus4|sus', 'sus4', 0, 'sus4'], ['13', '13', [0, 4, 7, 10, 2, 9], '13'], ['9', '9', [0, 4, 7, 10, 2], '9'], ['7', '7', 0, '7'], ['6', '6', [0, 4, 7, 9], '6'], ['5', '5', 0, '5'], ['', 'maj', 0, '']];
     KIND.forEach(function (k) { if (!k[2]) k[2] = fbSet('chord', k[1]).map(function (t) { return t.s; }); });
-    var ROOT = '[A-G][#♯b♭]?', CH = '(' + ROOT + ')(' + KIND.map(function (k) { return k[0]; }).join('|') + ')(?:/(' + ROOT + '))?', END = '(?=$|[\\s|)(,·→×…;])';
-    var RCH = new RegExp('^' + CH + '$'), RTOK = new RegExp('^' + CH + END), RBR = new RegExp('^\\((' + CH + ')\\)');
-    var DEG = [1, 2, 2, 3, 3, 4, 5, 5, 6, 6, 7, 7], NUM = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♭V', 'V', '♭VI', 'VI', '♭VII', 'VII'], MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10];
+    var ROOT = '[A-G][#♯b♭]?', CH = '(' + ROOT + ')(' + KIND.map(function (k) { return k[0]; }).join('|') + ')(?:/(' + ROOT + '))?';
+    var RCH = new RegExp('^' + CH + '$'), RTOK = new RegExp('^' + CH + '(?=$|[\\s|)(,·→×…;])'), RBR = new RegExp('^\\((' + CH + ')\\)');
+    var DEG = [1, 2, 2, 3, 3, 4, 5, 5, 6, 6, 7, 7], NUM = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♭V', 'V', '♭VI', 'VI', '♭VII', 'VII'], MAJ = [0, 2, 4, 5, 7, 9, 11];
     function m12(x) { return ((x % 12) + 12) % 12; }
     function nice(n) { return n.replace('#', '♯').replace(/^([A-G])b/, '$1♭'); }
-    function within(tones, deg, scale) { return tones.every(function (s) { return scale.indexOf(m12(deg + s)) >= 0; }); }
     function chord(sym) {
       var m = RCH.exec(String(sym || '').trim()), k = null, r;
       if (!m) return null;
@@ -3022,7 +3017,7 @@
       var d = m12(c.pc - k.pc), up = c.q === 'dim' && (d === 1 || d === 6 || ((d === 3 || d === 8) && !k.moved && 'CDEFGAB'.indexOf(c.root.charAt(0)) === ('CDEFGAB'.indexOf(k.name.charAt(0)) + DEG[d] - 2) % 7));
       var num = up ? '♯' + NUM[d - 1] : NUM[d], low = c.q === 'min' || c.q === 'dim';
       c.deg = d;
-      c.name = fbSpell(k.name, { s: d, d: up ? DEG[d] - (d === 6 ? 1 : 1) : DEG[d] });
+      c.name = fbSpell(k.name, { s: d, d: up ? DEG[d] - 1 : DEG[d] });
       c.rn = (low ? num.toLowerCase() : num) + c.end + (c.bass ? '/' + foot(c.bass, k) : '');
       return c;
     }
@@ -3046,134 +3041,45 @@
       return out;
     }
     function moved(k, n) { if (!k || !n) return k; var pc = m12(k.pc + n); return { name: (k.min ? FBNm : FBNM)[pc], pc: pc, min: k.min, moved: true }; }
-    // the bars a 구간 gives ('m6~10 · 0:12', '9–16 · 0:18')
-    function span(sub) { var m = /^\D{0,2}(\d+)\s*[–~-]\s*(\d+)/.exec(String(sub || '')); return m && Number(m[2]) >= Number(m[1]) ? [Number(m[1]), Number(m[2])] : null; }
-    // a chord line in cells (bars, where the line has bar lines)
-    function cells(line) {
-      var s = String(line || ''), i = 0, out = [], cur = null, lines = false, loop = false, odd = false, g = 0, e = 0, chs = [], m, c;
-      function open() { if (!cur) { cur = { ch: [], n: 1, x: 1 }; } return cur; }
-      function shut() { if (cur) out.push(cur); cur = null; }
-      function last() { return cur || out[out.length - 1]; }
-      function put(x, at) { c = chord(x); c.at = at; c.to = at + x.length; chs.push(c); open().ch.push(c); }
+    // the chords of a line and where they stand in it; a remark in brackets and any other word are left
+    function read(line) {
+      var s = String(line || ''), i = 0, out = [], m, c;
+      function put(x, at) { c = chord(x); c.at = at; c.to = at + x.length; out.push(c); }
       while (i < s.length) {
         var t = s.slice(i);
-        if ((m = /^\s+(?!\/\s)/.exec(t))) { /* between words */ }
-        else if ((m = /^\|+|^\s*\/(?=\s)/.exec(t))) { lines = true; shut(); }
-        else if ((m = /^(?:·|→|->|,|;)/.exec(t))) { shut(); g = e = out.length; }
-        else if ((m = /^\(?[×xX*]\s?(\d+)\)?/.exec(t))) { shut(); for (var a = out.slice(g), k = 1; k < Math.min(32, Number(m[1])); k++) out = out.concat(a.map(function (y) { return { ch: y.ch, n: y.n, x: y.x, dots: y.dots, rest: y.rest }; })); g = e = out.length; }
-        else if ((m = /^\((\d+)마디씩\)/.exec(t))) { shut(); out.slice(e).forEach(function (y) { y.n = Number(m[1]); }); e = out.length; }
-        else if ((m = /^\((\d+)마디[^)]*\)/.exec(t))) { if (last()) { last().n = Number(m[1]); last().said = true; } shut(); }
-        else if ((m = /^\(반복\)/.exec(t))) { loop = true; shut(); }
-        else if ((m = /^(?:…|\.\.\.)/.exec(t))) { open().dots = true; }
-        else if ((m = /^%/.exec(t)) && out.length) { open().ch = out[out.length - 1].ch.slice(); }
-        else if ((m = RBR.exec(t))) { put(m[1], i + 1); }
-        else if ((m = RTOK.exec(t))) { put(m[0], i); }
-        else if ((m = /^\([^)]*\)/.exec(t))) { if (!cur) open().rest = true; }
-        else { m = /^\S[^\s|]*/.exec(t); odd = true; open().odd = true; }
-        i += Math.max(1, m[0].length);
+        if ((m = RBR.exec(t))) put(m[1], i + 1);
+        else if ((m = RTOK.exec(t))) put(m[0], i);
+        else m = /^(?:\([^)]*\)|[\s|/·→,;…]+|[^\s|]+)/.exec(t) || [t.charAt(0)];
+        i += m[0].length;
       }
-      shut();
-      return { ch: chs, cells: out, lines: lines || (out.length > 0 && out.every(function (y) { return y.said; })), loop: loop, odd: odd };
+      return out;
     }
     // what the sources say of chords and key: the word that leaves them open
-    function open(texts, tune) {
+    function open(texts) {
       var w = '';
       texts.forEach(function (t) {
         // parts at ' · ' and ', ' that stand in no bracket
         var d = 0, p = '', parts = [];
         String(t || '').split('').forEach(function (c, i, a) { if (/[(\[]/.test(c)) d++; if (/[)\]]/.test(c)) d--; if (!d && ((c === '·' && a[i - 1] === ' ') || (c === ',' && a[i + 1] === ' '))) { parts.push(p); p = ''; } else p += c; });
-        parts.concat(p).forEach(function (x) { var m = (tune ? /(잠정|추정|추론|청취 확인|가정|낮음)/ : /(잠정|추정|추론|청취 확인)/).exec(x); if (!w && m && (tune ? /튜닝/ : /코드|화음|키|채보|^\s*\[?추론\]?\s*$/).test(x)) w = m[1]; });
+        parts.concat(p).forEach(function (x) { var m = /(잠정|추정|추론|청취 확인)/.exec(x); if (!w && m && /코드|화음|키|채보|^\s*\[?추론\]?\s*$/.test(x)) w = m[1]; });
       });
       return w;
     }
     function song(o) {
       var K = keys(o.key), secs = o.secs || [], from = K.more.map(function (x) { var n = -1; if (x.on) secs.some(function (s, i) { if (String(s.name || '').indexOf(x.at) === 0) n = i; return n >= 0; }); return n; });
       return secs.map(function (s, i) {
-        var own = /([A-G][#♯b♭]?)\s*(장조|단조)/.exec(String(s.sub || '')), k = K.main, L = cells(s.chords), sp = span(s.sub), seq = [], line = '', at = 0, sum = 0, dots = 0;
+        var own = /([A-G][#♯b♭]?)\s*(장조|단조)/.exec(String(s.sub || '')), k = K.main, ch = read(s.chords), line = '', at = 0;
         K.more.forEach(function (x, j) { if (x.on ? from[j] >= 0 && i >= from[j] : String(s.name || '').indexOf(x.at) === 0) k = x.k; });
         if (own) k = keyOf(own[1], own[2]);
         k = moved(k, Number(o.shift) || 0);
-        L.ch.forEach(function (c) { c.bar = null; c.n = null; if (k) { place(c, k); line += s.chords.slice(at, c.at) + c.rn; at = c.to; } });
-        L.cells.forEach(function (y) { if (y.dots) dots++; else sum += y.n; });
-        // the bars are told only where the line fits the 구간's: all of it, the first time through a (반복), up to a '…'
-        var tot = sp ? sp[1] - sp[0] + 1 : 0, fit = tot && L.lines && !L.odd && (dots ? tot > sum : L.loop ? tot >= sum : tot === sum), b = sp ? sp[0] : 0;
-        if (tot && L.cells.length === 1 && L.ch.length === 1) { fit = true; L.cells[0].n = tot; }
-        L.cells.forEach(function (y) {
-          y.ch.forEach(function (c) { if (fit && c.bar === null) { c.bar = b; c.n = y.n; } seq.push({ c: c, bar: fit ? b : null, to: fit ? b + y.n - 1 : null }); });
-          if (y.rest || y.dots || y.odd || !y.ch.length) seq.push(null);
-          if (y.dots) fit = false;
-          b += y.n;
-        });
-        if (L.loop) seq = seq.concat(seq.map(function (x) { return x && { c: x.c, bar: null, to: null }; }));
-        return { i: i, name: s.name || '', sub: s.sub || '', key: k, span: sp, ch: L.ch, seq: seq, line: k && L.ch.length ? line + s.chords.slice(at) : '', soft: L.ch.length ? (K.doubt ? '청취 확인' : open([s.src, o.src])) : '' };
+        if (k) ch.forEach(function (c) { place(c, k); line += s.chords.slice(at, c.at) + c.rn; at = c.to; });
+        return { key: k, ch: ch, line: line ? line + s.chords.slice(at) : '', soft: ch.length ? (K.doubt ? '청취 확인' : open([s.src, o.src])) : '' };
       });
     }
-    function tun(text) {
-      var t = String(text || '');
-      return /가상|Drop Tune/i.test(t) ? 'virt' : /drop ?d\b/i.test(t) ? 'dropd' : /6번 (?:현|줄)만 C/.test(t) ? 'c6' : /반음 내림/.test(t) ? 'half' : /^표준/.test(t) ? 'std' : '';
-    }
-    function same(a, b) { return a && b && a.c.pc === b.c.pc && a.c.q === b.c.q; }
-    // is the chord taken from the other mode on the same tonic (a minor key's V is not)
-    function lent(c, k) {
-      if (k.min) return within(c.tones, c.deg, MAJ) && !within(c.tones, c.deg, MIN) && !within(c.tones, c.deg, [0, 2, 3, 5, 7, 8, 11]);
-      return within(c.tones, c.deg, MIN) && !within(c.tones, c.deg, MAJ);
-    }
-    function third(c) { return c.tones.indexOf(4) >= 0 ? { s: 4, d: 3, l: '3' } : c.tones.indexOf(3) >= 0 ? { s: 3, d: 3, l: '♭3' } : null; }
-    // the tone of chord a half a step beside the third of chord b
-    function lead(a, b) {
-      var t = third(b), to = t && m12(b.pc + t.s), r = null;
-      if (!t || a.tones.indexOf(m12(to - a.pc)) >= 0) return null;
-      [third(a), { s: 10, d: 7, l: '♭7' }, { s: 11, d: 7, l: '7' }, { s: 7, d: 5, l: '5' }, { s: 0, d: 1, l: 'R' }].forEach(function (x) {
-        var by = x && a.tones.indexOf(x.s) >= 0 ? m12(to - a.pc - x.s) : 0;
-        if (!r && (by === 1 || by === 11)) r = { from: { name: fbSpell(a.name || a.root, x), l: x.l }, to: { name: fbSpell(b.name || b.root, t), l: t.l }, by: by === 1 ? 1 : -1 };
-      });
-      return r;
-    }
-    function find(songs, q) {
-      var out = [], P = q.prog ? String(q.prog).split(/[\s–-]+/).map(function (x) { var m = /^([♭♯]?)([ivIV]+)(°?)$/.exec(x), n = m ? NUM.indexOf((m[1] === '♭' ? '♭' : '') + m[2].toUpperCase()) + (m[1] === '♯' ? 1 : 0) : -1; return { deg: n, q: m && m[3] ? 'dim' : m && m[2] === m[2].toLowerCase() ? 'min' : 'maj' }; }) : null;
-      songs.forEach(function (S) {
-        var seen = {};
-        if (q.tun) { if (tun(S.tuning) === q.tun) out.push({ rig: S.id, title: S.title, tuning: S.tuning, i: -1, ch: [], bars: null, more: 0, soft: open(['튜닝 ' + S.tuning, S.src], true) }); return; }
-        if (S.from) return; // the same song in another shape
-        S.secs.forEach(function (s) {
-          function hit(L, x) {
-            var key = L.map(function (y) { return y.c.sym; }).join(' '), b0 = L[0].bar, b1 = L[L.length - 1].to;
-            if (seen[key]) { if (seen[key].i !== s.i) { if (seen[key].in.indexOf(s.i) < 0) { seen[key].in.push(s.i); seen[key].more++; } } return; }
-            out.push(seen[key] = Object.assign({ rig: S.id, title: S.title, i: s.i, name: s.name, sub: s.sub, key: s.key, bars: b0 !== null && b1 !== null ? [b0, b1] : null, span: s.span, ch: L.map(function (y) { return y.c; }), soft: s.soft, more: 0, in: [] }, x || {}));
-          }
-          if (!s.key) return;
-          if (q.key) { if (!out.some(function (h) { return h.rig === S.id; }) && s.key.min === (q.key === 'min') && s.seq.length && s.seq.every(Boolean)) hit(s.seq); return; }
-          // a chord by itself
-          s.seq.forEach(function (x) { if (x && ((q.borrow && lent(x.c, s.key)) || (q.type && x.c.t === q.type))) hit([x]); });
-          // one chord after another: a chord that is held or struck again counts once (a: its first, z: its last)
-          var Q = [], skip = 0;
-          s.seq.forEach(function (x) { var l = Q[Q.length - 1]; if (l && same(l.z, x)) l.z = x; else Q.push({ a: x, z: x }); });
-          Q.forEach(function (y, i) {
-            var x = y.z, nx = Q[i + 1] && Q[i + 1].a;
-            if (!x || !nx) { if (x && q.minorV && s.key.min && x.c.deg === 7 && x.c.q === 'maj') hit([x]); return; }
-            if (P && i >= skip) {
-              for (var r = 0; r < (q.turn ? P.length : 1); r++) {
-                var ok = P.every(function (p, j) { var z = Q[i + j] && Q[i + j].a, w = P[(j + r) % P.length]; return z && z.c.deg === w.deg && (z.c.q === w.q || z.c.q === '5'); });
-                if (ok) { hit([x].concat(Q.slice(i + 1, i + P.length).map(function (z) { return z.a; })), { turn: r }); skip = i + P.length; break; }
-              }
-            }
-            if (q.minorV && s.key.min && x.c.deg === 7 && x.c.q === 'maj') hit(nx.c.deg === 0 && nx.c.q === 'min' ? [x, nx] : [x]);
-            if (q.second && x.c.q === 'maj' && nx.c.q !== 'dim' && m12(x.c.pc - nx.c.pc) === 7 && nx.c.deg !== 0 && !within(x.c.tones, x.c.deg, s.key.min ? MIN : MAJ)) hit([x, nx]);
-            if (q.guide) { var l = lead(x.c, nx.c); if (l) hit([x, nx], { lead: l }); }
-          });
-        });
-      });
-      return out;
-    }
-    return { chord: chord, keys: keys, song: song, find: find, tun: tun, lent: lent, lead: lead, cells: cells };
+    return { chord: chord, keys: keys, song: song };
   })();
-  // the songs as HAR reads them: the setlist first, then the others; what was changed on the phone counts
-  function harSongs() {
-    var ord = (D.setlist || []).map(function (x) { return x.rig; });
-    return D.rigs.filter(function (r) { return r.kind === 'song'; }).map(function (r, i) { var k = ord.indexOf(r.id); return { r: r, k: k < 0 ? 100 + i : k }; }).sort(function (a, b) { return a.k - b.k; }).map(function (x) { return harSong(x.r); });
-  }
-  function harSong(r) { var p = r.perform || {}; return { id: r.id, title: r.title, tuning: r.tuning || '', src: p.src || '', from: p.from || '', secs: HAR.song({ key: p.key, shift: p.shift, src: p.src, secs: perfOf(r).generic ? [] : perfOf(r).sections }) }; }
-  function harFind(q) { return HAR.find(harSongs(), q); }
+  // a Rig's song as HAR reads it, one for each 구간; what was changed on the phone counts
+  function harSong(r) { var p = r.perform || {}; return HAR.song({ key: p.key, shift: p.shift, src: p.src, secs: perfOf(r).sections }); }
 
   // ------------------------------------------------------- rhythm strokes (v0.15.1, #learn--rhythm)
   // Teaching patterns, not transcriptions of any song. One token per subdivision: D/U = strum down/up, d/u = the hand
@@ -4150,14 +4056,7 @@
       pedal: function (x) { return '<h3 class="sech">페달</h3>' + rigPedal(x) + '<h3 class="sech" id="rg-level">Scene별 음량</h3>' + rigLevel(x) + rigLevelMore(); },
       check: function (x) { return '<div id="rg-train">' + rigTrain(x) + '</div>' + tcCard(x) + rigCheck(x); }
     }[tab] || rigScene;
-    var at = tab === 'cue' && /^\d{1,3}$/.test(p[2] || '') ? Number(p[2]) : 0, adr = location.hash;
-    if (at && !UI.still) setTimeout(function () {
-      var li = $('.secs > [aria-current]'), d = li && $('details', li);
-      if (!li || adr !== location.hash) return;
-      if (d) d.open = true;
-      li.scrollIntoView({ block: li.offsetHeight > window.innerHeight * 0.6 ? 'start' : 'center' });
-    }, 0);
-    return head + body(r, at);
+    return head + body(r);
   };
 
   function sceneByName(r, n) { return r.scenes.filter(function (s) { return s.name === n; })[0]; }
@@ -6680,9 +6579,9 @@
   function noteSvg(x) {
     return '<svg class="gl" viewBox="0 0 24 24" aria-hidden="true"><ellipse' + (x[3] ? ' class="f"' : '') + ' cx="9" cy="18" rx="3.6" ry="2.7" transform="rotate(-20 9 18)"/><path d="M12.4 17V4' + (x[4] ? 'c.4 3 4.4 3.4 4 7.4' : '') + (x[4] > 1 ? 'M12.4 8.6c.4 3 4.4 3.4 4 7.4' : '') + '"/>' + (x[5] ? '<circle class="f" cx="16" cy="18.4" r=".9"/>' : '') + (x[6] ? '<text class="t3" x="19" y="8">3</text>' : '') + '</svg>';
   }
-  function rigCue(r, at) {
+  function rigCue(r) {
     var bpm = REC.bpm[r.id] || (r.tempo && r.tempo.bpm) || 120;
-    return secCard(r, at) + '<h3 class="sech">큐</h3><ul class="cues">' + r.cues.map(function (c) { return '<li>' + cueSign(c.slice(0, 44)) + cueText(c) + '</li>'; }).join('') + '</ul>' +
+    return secCard(r) + '<h3 class="sech">큐</h3><ul class="cues">' + r.cues.map(function (c) { return '<li>' + cueSign(c.slice(0, 44)) + cueText(c) + '</li>'; }).join('') + '</ul>' +
       '<h3 class="sech">딜레이 계산</h3><div class="row bpmr"><label for="bpm">BPM <span class="small mut">이 Rig만</span></label><input id="bpm" type="number" min="20" max="300" inputmode="numeric" value="' + bpm + '" data-bpm="' + esc(r.id) + '"></div>' +
       '<ul class="beats" id="bpmtbl">' + BEATS.map(function (x) { return '<li><span class="nt" role="img" aria-label="' + x[1] + '">' + noteSvg(x) + '</span><span class="k">' + x[0] + '</span><b data-beat="' + x[2] + '">' + (60000 / bpm * x[2]).toFixed(0) + ' ms</b></li>'; }).join('') + '</ul>' +
       SIGN.note('딜레이 계산: 60000 ÷ BPM × 박자 · Tape Echo Delay 20~2400 (ms 추정) · 원곡 채보 아님');
@@ -8242,9 +8141,8 @@
     return '<details class="' + cls + ' more"><summary><span>' + s.slice(0, k) + '</span></summary><p>' + s.slice(k + (k === i ? 3 : 2)) + after + '</p>' + extra + '</details>';
   }
   // v0.31.0: the 고치기 of the rows show behind one switch in the head row (UI.secEd: off at start and after leaving, route())
-  // at: the 구간 an address leads to (#rig--YOU--cue--3): marked, its fold open
-  function secCard(r, at) {
-    var pf = perfOf(r), p = pf.base || {}, src = secSrc(pf.sections), ed = !!UI.secEd, har = harSong(r).secs;
+  function secCard(r) {
+    var pf = perfOf(r), p = pf.base || {}, src = secSrc(pf.sections), ed = !!UI.secEd, har = harSong(r);
     var meta = [p.key, p.bpm ? '♩ = ' + p.bpm : '', p.meter].filter(Boolean).join(' · ');
     return '<section class="song"><div class="row sec-h"><h3>구간·연주</h3>' + (pf.edited ? badge('이 휴대폰에서 고침', 'b-warn') : '') + '<button type="button" class="btn sm" data-seced="1" aria-pressed="' + ed + '">고치기</button></div>' +
       '<p class="small mut">' + (pf.generic ? '범용 Rig · Scene 순서' : esc(meta || '키·템포 미확인')) + '</p>' + songBar(r, pf.sections) +
@@ -8258,7 +8156,7 @@
         var own = x.src ? said(x.src, true) : '', cite = own && own !== src ? ' <span class="cite">' + esc(own) + '</span>' : '', pk = /^(넥|중간|브릿지)/.exec(x.pickup || '');
         // v0.35.0: the roman numbers as they are read from the chords, whole; a number written by hand only where there is nothing to read
         var hs = har[i] || {}, rom = hs.line || x.roman || '', rm = rom ? '<p class="rom">' + chordHtml(rom) + (hs.line && hs.soft ? ' <span class="nowrap">· ' + esc(hs.soft) + '</span>' : '') + '</p>' : '';
-        return '<li' + (at === i + 1 ? ' aria-current="true"' : '') + '><span class="i">' + (i + 1) + '</span><div class="sb"><p class="nmr"><b class="nm">' + esc(x.name) + '</b>' + (x.sub ? ' <span class="mut small">' + esc(x.sub) + '</span>' : '') + '</p>' +
+        return '<li><span class="i">' + (i + 1) + '</span><div class="sb"><p class="nmr"><b class="nm">' + esc(x.name) + '</b>' + (x.sub ? ' <span class="mut small">' + esc(x.sub) + '</span>' : '') + '</p>' +
           '<p class="ar1">' + actSign(r, x) + (x.bad ? ' ' + badge('Bank 전환 불가', 'b-hw', '현재 전역 설정으로 Bank 전환 불가 · FS2·FS3 길게 = Bank A/B(On Release) 또는 MIDI CC#20') : '') +
           (x.pickup ? '<span class="rg-pk">' + (pk ? SIGN.pickup({ '넥': 'neck', '중간': 'mid', '브릿지': 'bridge' }[pk[1]]) : '<span class="mut">픽업</span>') + esc(x.pickup) + '</span>' : '') + '</p>' +
           (x.chords ? '<p class="ch">' + chordHtml(x.chords) + '</p>' : '') +
@@ -11198,7 +11096,7 @@
   initDb();
   offInit();
   initDownloads();
-  window.FLEXAPP = { sign: SIGN, doors: DOORS, har: HAR, harSongs: harSongs, harFind: harFind, merge: mergeRec, search: search, resolve: resolve, said: said, stateOf: stateOf, sideOf: sideOf, RIG: RIG, REC: function () { return REC; }, STORE: function () { return STORE; }, H: H,
+  window.FLEXAPP = { sign: SIGN, doors: DOORS, har: HAR, harSong: harSong, merge: mergeRec, search: search, resolve: resolve, said: said, stateOf: stateOf, sideOf: sideOf, RIG: RIG, REC: function () { return REC; }, STORE: function () { return STORE; }, H: H,
     // tone analyzer (v0.21.0): the same measures the Rig › 점검 card shows, for tests and for measuring song targets
     tone: { bands: TCB, spec: tcSpec, compare: tcCompare, align: tcAlign },
     // read-only view of the virtual device for tests (UI-01..16)
