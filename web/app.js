@@ -991,7 +991,7 @@
         '<p class="small mut">스크립트는 headrushflexprime.local에서만 · IP로만 열리면 책갈피 방법 (<a href="#remote--setup">처음 설정</a> 맨 아래)</p></li>' +
       // v0.34.2 (r2-9): the remote is up and says it cannot read, in its own words
       '<li><p class="see"><span class="trs" role="img" aria-label="리모컨은 열렸는데 기기를 못 읽으면"><span class="s y">' + SIGN.svg(SIGN.def.pass[4]) + '리모컨 <i>열림</i></span><span class="s n">' + SIGN.svg(SIGN.def.fail[4]) + '기기 <i>못 읽음</i></span></span></p>' +
-        '<dl class="say"><dt>연결 끊김</dt><dd>같은 Wi-Fi 확인 → <b>다시 읽기</b></dd><dt>멈춤</dt><dd>기기에서 Rig가 바뀌었거나 읽기 실패 → <b>다시 읽기</b></dd><dt>Remote 꺼짐</dt><dd>기기에서 HeadRush Remote 켜기 → 리모컨 다시 열기</dd><dt>PIN</dt><dd>리모컨은 PIN 미지원 · 믿을 수 있는 집 Wi-Fi에서만 기기의 PIN 인증 끄기</dd></dl></li></ol>';
+        '<dl class="rsay"><dt>연결 끊김</dt><dd>같은 Wi-Fi 확인 → <b>다시 읽기</b></dd><dt>멈춤</dt><dd>기기에서 Rig가 바뀌었거나 읽기 실패 → <b>다시 읽기</b></dd><dt>Remote 꺼짐</dt><dd>기기에서 HeadRush Remote 켜기 → 리모컨 다시 열기</dd><dt>PIN</dt><dd>리모컨은 PIN 미지원 · 믿을 수 있는 집 Wi-Fi에서만 기기의 PIN 인증 끄기</dd></dl></li></ol>';
   }
   // plain (v0.30.0): the row without its accent, on a screen that has its white button (a Rig); demo (v0.34.1): 리모컨 미리보기 beside it,
   // the pair told apart by its signs (the unit filled, the pretend one an outline); on an iPhone the other way to open the remote

@@ -36427,7 +36427,7 @@ def w56_block2(browser, kw):
 
 
 W56_WALK = """async ([starts, ids, see]) => {
-  const sight = () => { const bar = document.querySelector('nav.tabs').getBoundingClientRect().top, top = document.querySelector('.hdr').getBoundingClientRect().bottom, n = document.querySelector('#dvcoach .now'), e = document.querySelector('.spot'), r = n.getBoundingClientRect(), q = e && e.getBoundingClientRect(), c = document.querySelector('#dvcoach .coach').getBoundingClientRect().bottom;
+  const sight = () => { const bar = document.querySelector('nav.tabs').getBoundingClientRect().top, top = Math.max(0, document.querySelector('.hdr').getBoundingClientRect().bottom), n = document.querySelector('#dvcoach .now'), e = document.querySelector('.spot'), r = n.getBoundingClientRect(), q = e && e.getBoundingClientRect(), c = document.querySelector('#dvcoach .coach').getBoundingClientRect().bottom;
     return r.top < top - 1 || r.bottom > bar ? 'the words at ' + Math.round(r.top) : !e ? 'no outline' : q.top < c - 3 || q.bottom > bar + 3 ? 'the place at ' + Math.round(q.top) + ' ~ ' + Math.round(q.bottom) + ' (' + Math.round(c) + ' ~ ' + Math.round(bar) + ')' : ''; };
   const $ = s => Array.from(document.querySelectorAll(s)).filter(e => e.getClientRects().length), wait = ms => new Promise(r => setTimeout(r, ms));
   const now = () => { const c = document.querySelector('#dvcoach .coach'); if (!c) return { st: 'none' }; if (c.classList.contains('done')) return { st: 'done' }; const k = c.querySelector('.k').textContent.match(/(P\\d\\d) .* · (\\d+)\\/(\\d+)$/); return { st: 'on', id: k[1], i: Number(k[2]) - 1, n: Number(k[3]), t: c.querySelector('.now').textContent }; };
@@ -36535,11 +36535,12 @@ def w56_find(browser, kw):
         c, p = phone(vp, init=FAST)
         n, bad = p.evaluate(W56_WALK, [["LEMON"], ids, True])
         ok(not bad, "W56 practices %d x %d: what to do and where are on the screen at every step (%r)" % (vp[0], vp[1], bad[:4]))
-        go(p, "#dev--task--P05")
-        if p.locator("[data-dv='dlg'][data-a='discard']").count():
-            dvc(p, "dlg", "discard")
-        o = p.evaluate("() => [document.querySelector('#dvcoach').innerText, getComputedStyle(document.querySelector('.spot')).outlineColor]")
-        ok("흰 테두리 = 누를 곳" in o[0] and min(int(x) for x in re.findall(r"\d+", o[1])[:3]) > 230, "W56 practices: the outline has the colour the words say (%r)" % o)
+        for x in ("P05", "P02"):  # a switch of the unit, a block on its screen
+            go(p, "#dev--task--" + x)
+            if p.locator("[data-dv='dlg'][data-a='discard']").count():
+                dvc(p, "dlg", "discard")
+            o = p.evaluate("() => [document.querySelector('#dvcoach').innerText, getComputedStyle(document.querySelector('.spot')).outlineColor]")
+            ok("흰 테두리 = 누를 곳" in o[0] and min(int(x) for x in re.findall(r"\d+", o[1])[:3]) > 230, "W56 practices: the outline has the colour the words say (%r)" % o)
         c.close()
 
     # ---- 2. 찾기 (m2-9, j-10, r2-9, m1-10)

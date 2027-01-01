@@ -687,7 +687,7 @@ a.devexit{display:none}
 a.ev{display:inline;position:relative}a.ev::after{content:"";position:absolute;inset:-11px -10px}/* a link in a sentence: 44 px for the finger, none of it in the line */
 a.ev:active,a.ev:hover{color:var(--ink)}.scr .ev .w{font-size:12px}.scr a.ev::after{inset:-6px}
 /* v0.34.2 (m2-10): what to do now stays under the header while the device is played */
-#dvcoach{position:sticky;top:calc(52px + var(--sat));z-index:6}@media(orientation:landscape) and (max-height:560px){#dvcoach{position:static}}
+#dvcoach{position:sticky;top:calc(4px + var(--sat));z-index:6}body:has(#dvcoach .coach){overflow-x:clip}body:has(#dvcoach .coach) .hdr{position:relative}/* (see #tlbar) */@media(orientation:landscape) and (max-height:560px){#dvcoach{position:static}}
 .coach{margin:0 0 14px;padding:10px 14px 12px;border-radius:var(--r2);background:var(--panel2);box-shadow:0 0 0 1px var(--line2),0 10px 18px var(--ground)}
 .coach .ch{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .coach .k{font-size:13px;font-weight:600;color:var(--mut)}
@@ -828,6 +828,7 @@ body.wide main>h2:first-of-type .mut{font-size:var(--t2);margin-top:4px}
 @keyframes slchg{0%{box-shadow:0 0 0 2px #f0b24f,0 0 14px rgba(240,178,79,.6)}100%{box-shadow:0 0 0 0 transparent}}
 /* practice spotlight: the control the current step needs */
 .spot{position:relative;z-index:3;outline:2px solid var(--sel);outline-offset:2px;box-shadow:0 0 0 6px rgba(var(--sel-rgb),.3);animation:spot 1.8s ease-in-out infinite}
+.scr .spot{outline-color:#f3f3f5}/* the screen of the unit has a colour of its own for what is picked */
 @keyframes spot{50%{box-shadow:0 0 0 11px rgba(var(--sel-rgb),.06)}}
 /* footswitch timeline */
 .fstl{list-style:none;margin:0;padding:0}
@@ -1029,7 +1030,7 @@ details.snd>summary::after{margin-left:4px}
 .tri .ck:has(.cl){flex-wrap:nowrap;align-items:baseline;gap:0 10px;margin:0 0 4px}.tri .ck>.c0{font-weight:600}.tri .ck>.c1{flex:none;width:2.2em;color:var(--mut)}.tri .ck .cl{display:flex;flex-wrap:wrap;gap:2px 7px}.tri .ck .cl{min-width:0}.tri .cl>span{min-width:0;overflow-wrap:anywhere}.tri .cl>span:not(:last-child)::after{content:" ·";color:var(--mut2)}.tri .ck+.small{margin-top:8px}
 .tri .s{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.tri .s .gl{width:19px;height:19px}.tri .s.y .gl{color:var(--ok)}.tri .s.n .gl{color:var(--risk)}
 .tri .pth{margin:0 0 8px}.tri .ck .pth{margin:0}.tri .mn{display:inline-grid;place-items:center;width:28px;height:26px;border-radius:8px;background:var(--panel3)}.tri .ck .hz{padding:5px 10px;border-radius:9px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);color:var(--mut2)!important;font-size:var(--t3)!important}
-.say{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0}.say dt{font-weight:600}.say dd{margin:0;min-width:0;color:var(--ink2);line-height:1.45}.tgo{margin:12px 0 0}.tb+.tgo{margin:-4px 0 16px 44px}.trow1 .tgo{grid-column:2;margin:0}.none{margin:20px 0}.glo{margin:16px 0}
+.rsay{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0}.rsay dt{font-weight:600}.rsay dd{margin:0;min-width:0;color:var(--ink2);line-height:1.45}.tgo{margin:12px 0 0}.tb+.tgo{margin:-4px 0 16px 44px}.trow1 .tgo{grid-column:2;margin:0}.none{margin:20px 0}.glo{margin:16px 0}
 .gdr{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.gdr li{display:grid;justify-items:center;gap:4px;padding:14px 4px 12px;border-radius:var(--r2);background:var(--panel);color:var(--mut)}.gdr b{font-size:var(--t3)}.gdr span{font-size:var(--t2)}.gdr .gl{width:24px;height:24px}.gdr .w{box-shadow:inset 0 0 0 1.5px var(--ink);color:var(--ink)}
 .dng{display:flex;gap:12px;margin:16px 0 8px;padding:12px 14px;border-radius:var(--r);background:var(--panel)}.dng .gl{flex:none;width:24px;height:24px;color:var(--warn)}.dng p{margin:0}.dng b,.dng span{display:block}.dng span{margin-top:2px;color:var(--ink2);line-height:1.45}
 .own1{white-space:nowrap}.riginfo .own1 .w{display:inline!important}
