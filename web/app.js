@@ -810,7 +810,7 @@
   document.addEventListener('keydown', function (e) {
     var s = $('#sheet');
     if (!s.classList.contains('open') || s.classList.contains('closing')) return;
-    if (e.key === 'Escape') { closeSheet(); return; }
+    if (e.key === 'Escape') { closeSheet(); e.stopImmediatePropagation(); return; } // not the stage under it too
     if (e.key !== 'Tab') return;
     // keep Tab inside the sheet (browsers without inert)
     var f = [].filter.call($('.pn', s).querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex]:not([tabindex="-1"])'), function (x) { return !x.disabled && x.getClientRects().length; });
@@ -1021,7 +1021,7 @@
   function nextCue() {
     var c0 = general() && REC.ui.conn !== '1', what = '헤드폰 · 앰프 · 스피커 · 오디오 인터페이스에 맞는 단자', next = firstTuts().filter(function (t) { return !tutPast(t); })[0];
     return (next ? '<section class="cue line" aria-labelledby="cue-t"><h3 class="tape sech">다음 단계</h3><a href="' + H('learn', 'tut', next.id) + '"><span class="pic">' + tutPic(next) + '</span><h2 id="cue-t">' + esc(next.title) + '</h2><span class="chev" aria-hidden="true"></span></a></section>'
-      : '<section class="cue line" aria-labelledby="cue-t"><h3 class="tape sech">처음 사용 완료</h3><a href="' + H('diag', 'checks') + '"><span class="gly">' + SIGN.svg(KD.s.sel) + '</span><h2 id="cue-t">기기 확인</h2><span class="chev" aria-hidden="true"></span></a>' + SIGN.note('기기에서 해 본 결과를 기기 확인에 기록') + '</section>') +
+      : '<section class="cue line" aria-labelledby="cue-t"><h3 class="tape sech">기기 사용법 완료</h3><a href="' + H('diag', 'checks') + '"><span class="gly">' + SIGN.svg(KD.s.sel) + '</span><h2 id="cue-t">기기 확인</h2><span class="chev" aria-hidden="true"></span></a>' + SIGN.note('기기에서 해 본 결과를 기기 확인에 기록') + '</section>') +
       (c0 ? '<ul class="setlist"><li><a href="' + H('dev', 'conn') + '" aria-label="' + esc('연결: 단자와 케이블 · ' + what) + '"><span class="gly">' + GICON.conn + '</span><span class="grow"><span class="rn">연결: 단자와 케이블</span></span><span class="chev" aria-hidden="true"></span></a></li></ul>' : '');
   }
   // the page of the connections was seen (V.dev draws it)
@@ -1080,7 +1080,7 @@
       inSet[r.id] = 1;
       return '<li><a href="' + H('rig', r.id) + '"><span class="no">' + (i + 1) + '</span><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who"><span class="by">' + esc(r.artist) +
         (x.alt && RIG[x.alt] ? ' · <span class="nowrap">또는 ' + esc(x.alt) + '</span>' : '') + '</span>' + (/^표준/.test(x.tuning || r.tuning) ? '' : ' <span class="tuning">' + esc(brief(r.tuning)) + '</span>') + '</span></span></a>' + tabGo(r) +
-        '<a class="play" href="' + H('play', r.id) + '" aria-label="' + esc(r.title + ' 연주 화면') + '">' + ICON.play + '</a></li>';
+        '<a class="play" href="' + H('play', r.id) + '" aria-label="' + esc(r.title + ' 연주 무대') + '">' + ICON.play + '</a></li>';
     }).join('');
     var more = D.rigs.filter(function (r) { return r.kind === 'song' && !inSet[r.id]; });
     return '<h3 class="sech" id="setl-t">합주 세트리스트</h3><ul class="setlist songs">' + rows + '</ul>' +
@@ -1088,6 +1088,23 @@
         return '<li><a href="' + H('tab', r.id) + '"><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who">' + esc(r.artist) + '</span></span></a>' + '<span class="play tabgo" aria-hidden="true">' + ICON.tab + '</span></li>';
       }).join('') + '</ul>' : '') + SIGN.note('표준이 아닌 튜닝만 표시') + SIGN.note('탭 연습: 채보 파일 + 음원 → 탭이 소리에 맞춰 움직임') +
       '<ul class="setlist"><li><a href="#send"><span class="gly">' + TIC.send + '</span><span class="grow"><span class="rn">입력표</span></span><span class="chev" aria-hidden="true"></span></a></li></ul>';
+  }
+  // v0.35.0: one plain list behind a door of 홈: every song a row to its tab (#tab--tabs) or to its stage (#tab--stage, where 연주 무대
+  // leads until a song was opened); the songs of the set in their order, then the others
+  function songPage(k) {
+    var set = (D.setlist || []).map(function (x) { return RIG[x.rig]; }).filter(Boolean), tab = k === 'tab';
+    return '<p><a href="#tab">‹ 연습</a></p><h2>' + (tab ? 'TAB 연습' : '연주 무대') + '</h2>' + SIGN.note(tab ? '채보 파일 + 음원 → 탭이 소리에 맞춰 움직임' : '지금 구간 · Scene · 누를 스위치') + SIGN.note('표준이 아닌 튜닝만 표시') +
+      '<ul class="setlist songs">' + set.concat(D.rigs.filter(function (r) { return r.kind === 'song' && set.indexOf(r) < 0; })).map(function (r) {
+        return '<li><a href="' + H(k, r.id) + '"><span class="grow"><span class="rn">' + esc(r.title) + '</span><span class="who"><span class="by">' + esc(r.artist) + '</span>' + (/^표준/.test(r.tuning) ? '' : ' <span class="tuning">' + esc(brief(r.tuning)) + '</span>') + '</span></span><span class="chev" aria-hidden="true"></span></a></li>';
+      }).join('') + '</ul>';
+  }
+  // the screen 닫기 of the stage or of the tab player leads to: the one it was opened from (홈, a list, a part of the same Rig). own: the
+  // addresses of its own kind (the next song on the stage), which keep what was before; '' after an address opened by itself
+  function cameFrom(from, id, own) {
+    var h = ROUTEH === null ? '' : ROUTEH || '#home', g;
+    if (own.test(h)) h = from || '';
+    g = h.split('--');
+    return g[0] === '#rig' && g[1] && g[1] !== id ? '' : h;
   }
   function envCard(open) {
     var e = REC.env;
@@ -1183,10 +1200,10 @@
     if (p[0] === 'theory') return p[1] ? thLesson(p[1]) : thList();
     if (p[0] === 'sound') return soundView();
     if (p[0] === 'fx') return p[1] === 'chain' ? fxChainView() : (p[1] === 'lab' ? tlView() : (p[1] ? fxLesson(p[1]) : fxList()));
-    // v0.31.0: on a phone without records #learn is the hub (learnHub), #learn--first the 처음 사용 list; with records both are
-    // the first screen of v0.30.0
+    // v0.31.0: on a phone without records #learn is the hub (learnHub); with records its first screen of v0.30.0. v0.35.0: a part is a
+    // page with its own name as the title, on both
     if (!p[0] && general()) return learnHub();
-    var cat = p[0] || 'first', full = cat === 'first' && !general();
+    var cat = p[0] || 'first', full = !p[0];
     var seg = seglearn(cat);
     // v0.31.0: a row is the title and what it is; the number (F01) is on the tutorial's own screen and in 찾기
     // v0.34.1: its sign and its name; what it is about is in the row's name and the first line of the lesson
@@ -1196,8 +1213,8 @@
     // v0.24.0: the first 레슨 screen starts with the next first-use step and the quick settings (were on home)
     // v0.28.0 (design-v0280 4): the first screen is the 배우기 tab: the virtual device (practice, not the unit), then 레슨
     // v0.34.1: its nine parts stand as names with their sign (learnGrid) instead of a strip with five of them off the screen
-    return (full ? '<h2>배우기</h2>' + devDoor() + nextCue() + learnGrid() + quickCard() + '<h3 class="sech">처음 사용</h3>' : '<h2>레슨</h2>' + seg) +
-      '<ul class="list">' + extra + items + '</ul>' + (cat === 'first' && !full ? learnMine(false) : '');
+    return (full ? '<h2>배우기</h2>' + devDoor() + nextCue() + learnGrid() + quickCard() + '<h3 class="sech">' + esc(CATS.first) + '</h3>' : '<h2>' + esc(CATS[cat] || '레슨') + '</h2>' + seg) +
+      '<ul class="list">' + extra + items + '</ul>' + (cat === 'first' && !full && general() ? learnMine(false) : '');
   };
   // what a tutorial is about, as a sign
   var TUTI = {
@@ -1228,7 +1245,7 @@
   function learnGrid() {
     var f = firstTuts();
     return '<h3 class="sech">레슨</h3><ul class="picks parts">' + learnParts().map(function (x) {
-      return '<li><a href="' + x[1] + '"><span class="gly">' + LIC[x[1]] + '</span><span>' + dot(x[2] || x[0]) + (x[1] === '#learn--first' ? ' <span class="n">' + f.filter(tutPast).length + '/' + f.length + '</span>' : '') + '</span></a></li>';
+      return '<li><a href="' + x[1] + '"><span class="gly">' + LIC[x[1]] + '</span><span>' + dot(x[0]) + (x[1] === '#learn--first' ? ' <span class="n">' + f.filter(tutPast).length + '/' + f.length + '</span>' : '') + '</span></a></li>';
     }).join('') + '</ul>';
   }
   var LIC = {
@@ -1240,15 +1257,15 @@
   // [group ('' without a heading), name, picture, address, size (2: a button in the row on top, the first of them white)]. An address without '#' is one of
   // doorTo: it depends on the phone
   var DOORS = [
-    ['', 'TAB 연습', DOOR.tab, '#tab--set', 2],
+    ['', 'TAB 연습', DOOR.tab, '#tab--tabs', 2],
     ['', '리모컨', SIGN.def.real[4], 'remote', 2],
     ['연습', '지판', DOOR.neck, '#learn--fb', 1],
     ['연습', '리듬', DOOR.beat, '#learn--rhythm', 1],
     ['연습', '연주 무대', DOOR.play, 'play', 1],
     ['연습', '음량 맞추기', TIC.lvl, 'level', 1],
     ['배우기', '기타 이론', DOOR.theory, '#learn--theory', 1],
-    ['배우기', '이펙터', DOOR.fx, '#learn--fx', 1],
-    ['배우기', '톤 만들기', KD.s.eq, '#learn--tone', 1],
+    ['배우기', '이펙터 학습', DOOR.fx, '#learn--fx', 1],
+    ['배우기', '음색 설계', KD.s.eq, '#learn--tone', 1],
     ['배우기', '이펙터 사전', LIC['#learn--effects'], '#learn--effects', 1],
     ['톤과 기기', 'Rig', DOOR.rig, '#rig', 1],
     ['톤과 기기', 'AI 톤', TIC.ai, '#ai', 1],
@@ -1260,11 +1277,11 @@
     ['톤과 기기', '기기 확인', KD.s.sel, '#diag--checks', 1]
   ];
   // {at the link, n its name for a screen reader}; the song: the one opened last on this phone,
-  // without one the list of 연습, never an example
+  // without one the list of 연주 무대, never an example
   function doorTo(k) {
     var u = songUsed(), r = u || RIG['MASTER-D'] || homeRig();
     return k === 'remote' ? { at: remGoes(), n: '리모컨 열기' } : k === 'level' ? { at: 'href="' + H('rig', r.id, 'level') + '"', n: '음량 맞추기 · ' + homeName(r) } :
-      k === 'play' ? (u ? { at: 'href="' + H('play', u.id) + '"', n: '연주 무대 · ' + homeName(u) } : { at: 'href="#tab--set"' }) : { at: 'href="' + k + '"' };
+      k === 'play' ? (u ? { at: 'href="' + H('play', u.id) + '"', n: '연주 무대 · ' + homeName(u) } : { at: 'href="#tab--stage"' }) : { at: 'href="' + k + '"' };
   }
   function doors() {
     var G = [], white = true;
@@ -1287,15 +1304,16 @@
     return '<h2 class="vh">Flex Prime 운용 매뉴얼<span class="mut">공식 매뉴얼 v5.2.0 기준</span></h2>' + SIGN.note('Flex Prime 운용 매뉴얼 · 공식 매뉴얼 v5.2.0 기준') + SIGN.note('기기 조작은 리모컨에서만 · 이 앱은 기기 상태를 읽지 못함') +
       doors();
   };
-  // v0.35.0: 글자 크기 and 두 손가락 확대 in a small sheet, from 가가 in the header of every screen (they stood at the end of 홈)
+  // v0.35.0: 글자 크기 and 두 손가락 확대 in a small sheet, from 가가 in the header (they stood at the end of 홈). The stage has no
+  // header: 가가 is in its own row from 360 px on; the tab player has none, the size is not for its strings
   function textSheet() {
     openSheet('글자 크기', '<div class="seg zsel" role="group" aria-label="글자 크기">' + UIZ.map(function (z) { return '<button type="button" data-uiz="' + z[0] + '" aria-pressed="' + (uizNow() === z[0]) + '" aria-label="글자 ' + z[1] + '" style="--g:' + z[0] + '">가</button>'; }).join('') + '</div>' +
       '<div class="zrow"><button type="button" class="btn" data-zoom="1" aria-pressed="' + zoomOk() + '">' + SIGN.svg('M9.5 14.5 4 20M4 15.5V20h4.5M14.5 9.5 20 4M15.5 4H20v4.5') + '두 손가락 확대</button><span class="small mut" data-zoomnote="1" role="status">끄면 앱처럼 고정 · 켜면 브라우저 확대</span></div>');
   }
 
-  // the ten parts of 레슨: [the strip's word, its address, the hub's word when it is another]
+  // the ten parts of 레슨: [its name, its address]
   function learnParts() {
-    return [['기타 이론', '#learn--theory']].concat(D.tutorials.order.map(function (c) { return [CATS[c], H('learn', c), c === 'first' ? '처음 사용' : '']; })).concat([['이펙터 학습', '#learn--fx'], ['이펙터 사전', '#learn--effects'], ['지판', '#learn--fb'], ['리듬', '#learn--rhythm'], ['매뉴얼 지도', '#learn--map']]);
+    return [['기타 이론', '#learn--theory']].concat(D.tutorials.order.map(function (c) { return [CATS[c], H('learn', c)]; })).concat([['이펙터 학습', '#learn--fx'], ['이펙터 사전', '#learn--effects'], ['지판', '#learn--fb'], ['리듬', '#learn--rhythm'], ['매뉴얼 지도', '#learn--map']]);
   }
 
   function seglearn(cat) {
@@ -1525,7 +1543,7 @@
     }).join('');
     way = u.w ? '<div class="tut-path" aria-label="메뉴" role="group">' + wayRow(u.w) + '</div>' : '';
     lead = (t.why ? '<p><b>까닭</b> ' + lx(t.why) + '</p>' : '') + (moreThan(t.menu, way) ? '<p><b>메뉴</b> ' + tutPath(lx(t.menu)) + '</p>' : '');
-    return '<p><a href="' + H('learn', t.cat) + '">‹ ' + esc(CATS[t.cat].replace(/ \(.*\)$/, '')) + '</a></p><h2>' + dot(t.title) + '</h2>' +
+    return '<p><a href="' + H('learn', t.cat) + '">‹ ' + esc(CATS[t.cat]) + '</a></p><h2>' + dot(t.title) + '</h2>' +
       '<div class="row tut-tags"><span class="tid">' + esc(t.id) + '</span>' + (t.minFw ? fwTag(t.minFw) : '') + badge(t.verify, 'b-doc') + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
       '<details class="tut-lead"><summary><span>' + plain(lx(t.what)) + '</span></summary>' + lead + refs(lx(t.what), lead) + '</details>' + way +
       '<h3 class="sech">순서<span class="tut-prog" aria-label="' + done + ' / ' + t.steps.length + ' 완료">' + done + '/' + t.steps.length + '</span></h3>' + SIGN.note('번호를 눌러 체크 · 완료') +
@@ -1539,7 +1557,7 @@
       '<button type="button" class="btn sm tut-fail" data-tut="' + id + '" data-v="fail" aria-pressed="' + (r.st === 'fail') + '">안 됨</button></div>' +
       '<details class="tut-memo"' + (r.note ? ' open' : '') + '><summary>메모</summary><div class="field"><label for="tutnote">기기 화면이 달랐던 점</label><textarea id="tutnote" data-tutnote="' + id + '">' + esc(r.note || '') + '</textarea></div></details></div>' + tutNav(t, r.st === 'done' || r.st === 'skip');
   }
-  // the lessons before and after it in the same list (처음 사용: the list of this phone), at its end the next list; after 완료 · 해당 없음
+  // the lessons before and after it in the same list (기기 사용법: the list of this phone), at its end the next list; after 완료 · 해당 없음
   // the way on is the white button
   function tutNav(t, on) {
     var L = firstTuts(), C = Object.keys(CATS), i, p, n, k;
@@ -1547,7 +1565,7 @@
     i = L.indexOf(t); p = L[i - 1]; n = L[i + 1]; k = C[C.indexOf(t.cat) + 1];
     function a(h, say, txt, pri) { return '<a class="btn ' + (pri ? 'pri' : 'ghost') + '" href="' + h + '" aria-label="' + esc(say) + '"><span>' + txt + '</span></a>'; }
     return '<div class="row fx-nav">' + (p ? a(H('learn', 'tut', p.id), '이전 ' + p.title, '‹ 이전') : '') +
-      (n ? a(H('learn', 'tut', n.id), '다음 ' + n.title, dot(n.title) + ' ›', on) : k ? a(H('learn', k), '다음 ' + CATS[k], dot(CATS[k].replace(/ \(.*\)$/, '')) + ' ›', on) : a('#learn', '배우기', '배우기 ›', on)) + '</div>';
+      (n ? a(H('learn', 'tut', n.id), '다음 ' + n.title, dot(n.title) + ' ›', on) : k ? a(H('learn', k), '다음 ' + CATS[k], dot(CATS[k]) + ' ›', on) : a('#learn', '배우기', '배우기 ›', on)) + '</div>';
   }
   // 설정값 뜻: the name, its scale with the ends (ui.v) or its short meaning; the sentence and its source one tap behind
   function valRow(v, y) {
@@ -3207,7 +3225,7 @@
   }
   function rhView() {
     var P = rhPat(), on = FXD.key === 'rhythm';
-    return '<h2>리듬 · 스트로크</h2>' + SIGN.note('다운 · 업 · 뮤트 · 헛손질') + SIGN.note('교육용 예시 패턴 · 특정 곡의 채보 아님 · 소리는 휴대폰에서 합성') + seglearn('rhythm') +
+    return '<h2>리듬</h2>' + SIGN.note('스트로크: 다운 · 업 · 뮤트 · 헛손질') + SIGN.note('교육용 예시 패턴 · 특정 곡의 채보 아님 · 소리는 휴대폰에서 합성') + seglearn('rhythm') +
       '<div class="field"><label for="rhpat">패턴</label><select id="rhpat" data-rh="pat">' + RHPAT.map(function (p) { return '<option value="' + p[0] + '"' + (p[0] === P.id ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select></div>' +
       '<div class="card rh-card"><div class="fb-head"><b>' + esc(P.t) + '</b><span class="small mut">' + (P.n === 16 ? '16분' : '8분') + ' · 4/4 한 마디</span></div>' +
       '<p class="small">' + esc(P.d) + '</p>' +
@@ -4082,7 +4100,7 @@
     var body = {
       scene: function (x) { return rigScene(x) + '<h3 class="sech rg-diff" id="rg-diff">Scene 바꾸면 달라지는 것</h3>' + rigDiff(x); },
       blocks: rigBlocks, cue: rigCue,
-      pedal: function (x) { return '<h3 class="sech">페달</h3>' + rigPedal(x) + '<h3 class="sech" id="rg-level">Scene별 음량</h3>' + rigLevel(x) + rigLevelMore(); },
+      pedal: function (x) { return '<h3 class="sech">페달</h3>' + rigPedal(x) + '<h3 class="sech" id="rg-level">음량 맞추기<span class="mut">Scene별</span></h3>' + rigLevel(x) + rigLevelMore(); },
       check: function (x) { return '<div id="rg-train">' + rigTrain(x) + '</div>' + tcCard(x) + rigCheck(x); }
     }[tab] || rigScene;
     return head + body(r);
@@ -5992,7 +6010,7 @@
     else if (a === 'lab') { sub = LABDEF[p[1]] ? p[1] : 'eq'; a = 'labs'; }
     else if (DV.saved[a] && RIG[a]) { if (fresh && DV.cur.id !== a) dvReqLoad(a, 'Rig 화면에서'); a = ''; }
     var tab = a === 'tasks' || a === 'labs' || a === 'conn' ? a : '';
-    var head = '<h2>가상 기기' + mark('가상') + '<span class="mut">공식 매뉴얼 v5.2.0 동작 모형</span></h2>' +
+    var head = '<h2>' + ({ tasks: '실습', labs: '원리 실험', conn: '연결' }[tab] || '가상 기기') + mark('가상') + '<span class="mut">공식 매뉴얼 v5.2.0 동작 모형</span></h2>' +
       '<div class="seg" role="group" aria-label="가상 기기 화면"><a class="btn devexit" href="#home">홈</a>' + DEVTABS.map(function (t) { return '<button type="button" data-go="' + (t[0] ? H('dev', t[0]) : '#dev') + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     if (tab === 'tasks') return head + tasksPage();
     if (tab === 'labs') return head + labsPage(sub || 'eq');
@@ -7306,7 +7324,7 @@
     // v0.28.0 (design-v0280 4, plan ruling 5): the first screen is the 기기 tab: the remote, the remote's help, 장비 상태 (moved
     // from home), then 문제 해결; its other parts keep their screen
     // v0.31.0: the first screen is #diag and #diag--env; #diag--string6 is a screen of 문제 해결 like the other three
-    if (!home) return '<h2>문제 해결</h2>' + seg + parts[sub]();
+    if (!home) return '<h2>' + { string6: '6번 현 진단', checks: '기기 확인', troubles: '증상별 문제 해결', records: '기록' }[sub] + '</h2>' + seg + parts[sub]();
     function row(x) { return '<li><a href="' + x[2] + '"' + (x[4] ? ' aria-label="' + esc(x[0] + (x[1] ? ' ' + x[1] : '') + ' · ' + x[4]) + '"' : '') + '><span class="gly">' + SIGN.svg(x[3]) + '</span><span class="grow"><span class="rn">' + esc(x[0]) + '</span></span>' + (x[1] ? '<span class="n">' + esc(x[1]) + '</span>' : '') + '<span class="chev" aria-hidden="true"></span></a></li>'; }
     var pend = chkPend(), h = hwItems();
     // v0.34.1: 처음 설정 a line of its own; a count at the right end says what a row holds
@@ -7598,19 +7616,19 @@
   // the app's own tools, so "Tone Lab" or "지판" opens the tool, not the changelog line that mentions it
   // v0.25.1 (GPT review v0.5.0 UX): 리모컨 is a task too ('리모컨 안됨', '404' and '리모컨 연결' found no way to the setup)
   // v0.25.2 (GPT review v0.6.0 U1): '화면 404' (the page the device shows without the remote) is the remote's too
-  var STOOLS = [['Tone Lab', '#learn--fx--lab', '톤랩 블록 조합 순서 직렬 병렬 DI 파일 음량 맞춤 주파수'], ['탭 연습', '#tab--set', '채보 tab 악보 음원 구간 반복 속도 연습'],
-    ['지판', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
+  var STOOLS = [['Tone Lab', '#learn--fx--lab', '톤랩 블록 조합 순서 직렬 병렬 DI 파일 음량 맞춤 주파수'], ['TAB 연습', '#tab--tabs', '채보 tab 악보 음원 구간 반복 속도 연습', '', ['tab 연습', '탭 연습', '탭', 'tab'], '탭 연습'],
+    ['지판', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키', '', ['지판', '지판·이론', '지판이론', '지판 이론'], '지판·이론 지판이론'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
-    ['기기 확인', '#diag--checks', '기기 확인 실기 체크 점검 항목'], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
+    ['기기 확인', '#diag--checks', '기기 확인 실기 체크 점검 항목'], ['먼저 확인할 것', '#diag--checks', '기기 확인', '', ['먼저 확인할 것', '먼저 확인']], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],
     ['리모컨', '#remote', '리모컨 연결 설정 Userscripts Safari 404 화면 안 열림 기기 Rig 편집 Wi-Fi 주소', '404 Userscripts'], ['리모컨 미리보기', 'remote-demo.html', '미리보기 눌러 보기', '미리보기'], ['톤 만들기', '#tone', '톤 만들기 설계 리모컨 반영 원곡 비교 음량 입력표 rig'], ['기록 내보내기', '#diag--records', '기록 내보내기 가져오기 백업 복원 JSON CSV'],
     ['6번 현 저역', '#diag--string6', '6번 현 저역 붕붕 진단'],
     // v0.34.2 (m2-9): what the tabs name, found by that name (the 5th item, also as it is begun; a general word in it, '파일' or
     // '목록', does not put them in front)
-    ['AI 톤 만들기', '#ai', 'AI에게 설계 부탁 · 검사 · .rig 저장', '', ['ai 톤 만들기', 'ai', 'ai tone']], ['입력표 · .rig', '#send', '블록 값 · 기기용 rig', '', ['입력표', '.rig']], ['곡 Rig 목록', '#rig', '곡 설계', '', ['곡 rig 목록', 'rig 목록', '곡 목록']],
-    ['레시피', '#learn--tones', '음색 설계 · 톤 시작값', '', ['레시피', '톤 레시피', '음색 설계']], ['처음 사용', '#learn--first', '레슨 · 튜토리얼', '', ['처음 사용', '튜토리얼']], ['기능별 튜토리얼', '#learn--feature', '레슨', '', ['기능별 튜토리얼']],
+    ['AI 톤', '#ai', 'AI에게 설계 부탁 · 검사 · .rig 저장', '', ['ai 톤', 'ai 톤 만들기', 'ai', 'ai tone'], 'ai 톤 만들기'], ['입력표 · .rig', '#send', '블록 값 · 기기용 rig', '', ['입력표', '.rig']], ['곡 Rig 목록', '#rig', '곡 설계', '', ['rig', '곡 rig 목록', 'rig 목록', '곡 목록']],
+    ['음색 설계', '#learn--tone', '레슨 · 레시피', '', ['음색 설계', '톤 설계']], ['음색 레시피', '#learn--tones', '음색 설계 · 톤 시작값', '', ['레시피', '톤 레시피', '음색 레시피']], ['기기 사용법', '#learn--first', '처음 사용 · 레슨 · 튜토리얼', '', ['기기 사용법', '처음 사용', '튜토리얼', '사용법']], ['기능별 튜토리얼', '#learn--feature', '레슨', '', ['기능별 튜토리얼']],
     ['고급 · 파일 · 펌웨어', '#learn--advanced', '레슨', '', ['고급 파일 펌웨어', '고급']], ['소리 · 파일', '#learn--sound', 'Practice Tool · NAM · Clone · IR · USB · 백킹트랙', '', ['소리 파일', '백킹트랙', '백킹 트랙', '반주', 'practice tool', '프랙티스 툴']],
-    ['실습', '#dev--tasks', '가상 기기 · 단계별', '', ['실습', '실습 목록', '가상 기기 실습']], ['포트 지도', '#dev--conn', '단자 · 케이블 · 신호 끊김 추적', '', ['포트 지도', '포트', '단자', '신호 끊김 추적']], ['MIDI 시험', '#dev--lab--midi', '가상 기기 · CC · 외부 제어', '', ['midi 시험', 'midi 외부 제어']],
+    ['실습', '#dev--tasks', '가상 기기 · 단계별', '', ['실습', '실습 목록', '가상 기기 실습']], ['연결', '#dev--conn', '포트 지도 · 단자 · 케이블 · 신호 끊김 추적', '', ['연결', '포트 지도', '포트', '단자', '신호 끊김 추적']], ['MIDI 시험', '#dev--lab--midi', '가상 기기 · CC · 외부 제어', '', ['midi 시험', 'midi 외부 제어']],
     ['원리 실험', '#dev--labs', '가상 기기 · 그림', '', ['원리 실험', '원리']], ['모델 비교', '#learn--compare', '이펙터 사전 · 두 모델', '', ['모델 비교']], ['검증 표시', '#diag', '기기 확인 · 문서 비교', '', ['검증 표시']]];
   // v0.35.0: the lessons of 기타 이론 by everyday words: [what puts the lesson first when it is the whole query, words of other things too
   // ('솔로' is a Scene, '튜닝' a tuner): the lesson after those]. The names themselves come from data/theory.json
@@ -7633,7 +7651,7 @@
   function buildIndex() {
     // a tool's key words (lw, the 4th item), each whole: such a word counts as much as its name, so '404' opens the remote
     // task, not 4047 SV. v0.25.1 review: only these, not every word in its list ('음량' put Tone Lab above the doc on 음량)
-    var idx = STOOLS.map(function (x) { return { t: 'tool', title: x[0], text: x[2], go: x[1], lw: x[3] ? ' ' + x[3].toLowerCase().split(/\s+/).join(' ') + ' ' : '', full: x[4] }; });
+    var idx = STOOLS.map(function (x) { return { t: 'tool', title: x[0], text: x[2], go: x[1], lw: x[3] ? ' ' + x[3].toLowerCase().split(/\s+/).join(' ') + ' ' : '', full: x[4], more: x[5] }; });
     if (((D.theory || {}).lessons || []).length) idx.push({ t: 'tool', title: '기타 이론', text: '음이름부터 조옮김까지 · 레슨 ' + D.theory.lessons.length, go: '#learn--theory', lw: ' 이론 ', full: ['기타 이론', '이론', '음악 이론', '화성학', 'music theory', 'theory'], more: '이론 음악 화성학 music theory 레슨 배우기' });
     ((D.theory || {}).lessons || []).forEach(function (l) {
       var w = SLES[l.id] || [[], ''];
@@ -7921,7 +7939,7 @@
         var row = typeof y === 'string' ? SIDX.filter(function (z) { return z.go === y; })[0]
           : (y[2].charAt(0) === '#' ? { t: 'tool', title: y[0], text: y[1], go: y[2] }
           // v0.35.0: the stage of the song opened last, without one the list, as the door of 홈
-          : y[2] === 'play' ? { t: 'tool', title: y[0] + (songUsed() ? ' · ' + homeName(songUsed()) : ''), text: y[1], go: songUsed() ? H('play', songUsed().id) : '#tab--set' }
+          : y[2] === 'play' ? { t: 'tool', title: y[0] + (songUsed() ? ' · ' + homeName(songUsed()) : ''), text: y[1], go: songUsed() ? H('play', songUsed().id) : '#tab--stage' }
           // v0.30.0: without a song opened it is home's 예시 Rig, not a recent song; v0.31.0: 범용 합주 (coreOn)
           : { t: 'tool', title: (coreOn() ? y[0].replace('최근 곡 ', '') : songSeen() ? y[0] : y[0].replace('최근 곡 ', '예시 ')) + homeName(r), text: y[1], go: H('rig', r.id, y[2]) });
         if (row && !out.some(function (z) { return z.go === row.go; })) out.push(row);
@@ -8266,8 +8284,8 @@
     var pf = perfOf(r), S = pf.sections, n = S.length, base = pf.base || {};
     PLAY.i = Math.max(0, Math.min(PLAY.i, n - 1));
     // opened by a link (route() sets ROUTEH after this): a song that stood at its last section starts anew, a break in the
-    // middle goes on; 닫기 leads back to the part of the same Rig the stage was opened from
-    if (ROUTEH !== location.hash) { if (PLAY.i === n - 1) PLAY.i = 0; PLAY.from = (ROUTEH + '--').indexOf(H('rig', r.id) + '--') === 0 ? ROUTEH : ''; }
+    // middle goes on; 닫기 leads back to where the stage was opened from
+    if (ROUTEH !== location.hash) { if (PLAY.i === n - 1) PLAY.i = 0; PLAY.from = cameFrom(PLAY.from, r.id, /^#play--/); }
     var x = S[PLAY.i], nx = S[PLAY.i + 1], ns = nx ? null : nextSong(r);
     var bpm = REC.bpm[r.id] || base.bpm || (r.tempo && r.tempo.bpm) || null;
     var head = [bpm ? '♩ ' + bpm : '', base.key].filter(Boolean).join(' · ');
@@ -8276,11 +8294,12 @@
     var next = nx ? '<div class="w"><span>다음</span><b>' + esc(nx.name) + ' · ' + esc(nx.act === '유지' ? '유지' : nx.act) + '</b></div>'
       : (ns ? '<div class="w"><span>다음 곡 · 튜닝 ' + esc(said(ns.tuning || ns.r.tuning, true).replace(/\*\*/g, '')) + '</span><b>' + esc(ns.r.title) + '</b></div>' + (PLAY.locked ? '<button type="button" class="sbtn" aria-disabled="true">다음 곡</button>' : '<a class="sbtn" href="' + H('play', ns.r.id) + '">다음 곡</a>')
         : '<div class="w"><span>끝</span><b>' + (pf.generic ? 'Scene 끝' : '곡 끝') + '</b></div>');
-    return '<div class="stage' + (PLAY.locked ? ' locked' : '') + '" id="stage" role="region" aria-label="연주 화면">' +
-      '<div class="top">' + (PLAY.locked ? '<button type="button" class="sbtn" aria-disabled="true" aria-label="연주 화면 닫기">닫기</button>' : '<a class="sbtn" href="' + playBack() + '" aria-label="연주 화면 닫기">닫기</a>') +
+    return '<div class="stage' + (PLAY.locked ? ' locked' : '') + '" id="stage" role="region" aria-label="연주 무대">' +
+      '<div class="top">' + (PLAY.locked ? '<button type="button" class="sbtn" aria-disabled="true" aria-label="연주 무대 닫기">닫기</button>' : '<a class="sbtn" href="' + playBack() + '" aria-label="연주 무대 닫기">닫기</a>') +
       '<div class="t"><b>' + esc(r.title) + '</b><span>' + esc(head || r.tempoText) + (bpm ? '<i class="beat" id="beat" aria-hidden="true"></i>' : '') + '</span></div>' +
       (bpm ? '<button type="button" class="sbtn" data-pbeat="1" aria-pressed="' + (PLAY.beat && !RM.matches) + '"' + (RM.matches ? ' disabled title="동작 줄이기 설정에서는 끔"' : PLAY.locked ? ' aria-disabled="true"' : '') + '>박자</button>' : '') +
-      '<button type="button" class="sbtn" data-plock="1" aria-pressed="' + PLAY.locked + '">' + (PLAY.locked ? '잠김' : '잠금') + '</button></div>' +
+      '<button type="button" class="sbtn" data-plock="1" aria-pressed="' + PLAY.locked + '">' + (PLAY.locked ? '잠김' : '잠금') + '</button>' +
+      '<button type="button" class="sbtn stx" data-textsheet="1" aria-label="글자 크기"' + (PLAY.locked ? ' aria-disabled="true"' : '') + '><span class="txs" aria-hidden="true">가<small>가</small></span></button></div>' +
       '<div class="prog" aria-hidden="true">' + S.map(function (_, i) { return '<i class="' + (i < PLAY.i ? 'done' : (i === PLAY.i ? 'cur' : '')) + '"></i>'; }).join('') + '</div>' +
       '<div class="pos"><span class="ptx">' + (PLAY.i + 1) + ' / ' + n + ' · 튜닝 ' + esc(brief(said(r.tuning, true))) + ' · <span id="wake">화면 켜짐 확인 중</span></span>' + mark('설계') + '</div>' +
       '<div class="stbody"><div class="now" data-pnow="1"><div class="lbl">지금' + (x.sub ? ' · ' + esc(x.sub) : '') + '</div><h2 class="sec" aria-live="polite">' + esc(x.name) + '</h2>' + pressRow(r, x) +
@@ -9644,6 +9663,7 @@
   });
   V.tab = function (p) {
     var r = p[0] && RIG[p[0]];
+    if (p[0] === 'tabs' || p[0] === 'stage') return songPage(p[0] === 'tabs' ? 'tab' : 'play');
     if (!r) {
       // v0.28.0 (design-v0280 4): the 연습 tab: the recent song's stage, 합주 세트리스트 (moved from home), 합주 준비, then 탭 연습
       // v0.31.0: a phone without records: 범용 합주, the songs in the fold; #tab--set (찾기 세트리스트) opens it there and shows
@@ -9658,9 +9678,10 @@
         row('소리 · 파일', '#learn--sound', GICON.cloud, 'Practice Tool · NAM · Clone · IR · USB', '기기 Practice Tool · NAM · Clone · IR · USB') + '</ul>' +
         (gen ? mineFold('tab', '합주 세트리스트 ' + D.setlist.length + '곡 · 탭 연습 ' + nt + '곡', songList(), set) : songList());
     }
+    if (ROUTEH !== location.hash) TP.from = cameFrom(TP.from, r.id, /^#tab--[A-Z]/);
     if (TP.rig !== r.id) tpLoad(r.id);
     var info = TP.data ? tpInfo() : null;
-    var top = '<div class="tp-top"><a class="sbtn" href="' + H('rig', r.id) + '">닫기</a><div class="t"><b>' + esc(r.title) + '</b><span id="tppos">' + (info ? '♩ ' + info.bpm + ' · ' + info.ts.join('/') : '탭 연습') + '</span></div>' +
+    var top = '<div class="tp-top"><a class="sbtn" href="' + (TP.from || H('rig', r.id)) + '">닫기</a><div class="t"><b>' + esc(r.title) + '</b><span id="tppos">' + (info ? '♩ ' + info.bpm + ' · ' + info.ts.join('/') : '탭 연습') + '</span></div>' +
       (TP.data && tpTracks(TP.data).length > 1 ? '<div class="tp-trk" role="group" aria-label="기타 파트">' + tpTracks(TP.data).map(function (k) { return '<button type="button" class="sbtn" data-tp="track" data-a="' + esc(k) + '" aria-pressed="' + (k === TP.track) + '">' + esc(k === 'Lead' ? '리드' : (k === 'Rhythm' ? '리듬' : k)) + '</button>'; }).join('') + '</div>' : '') +
       (TP.data ? '<button type="button" class="sbtn" data-tp="sheet" aria-label="소리·파일 설정">' + ICON.gear + '</button>' : '') + '</div>';
     if (TP.st !== 'ready') return '<div class="tabp" id="tabp">' + top + '<p class="mut tp-wait">불러오는 중…</p></div>';
@@ -10164,7 +10185,7 @@
         '<li>' + SIGN.step(3) + '<div>소리·Scene 확인 뒤 ' + SIGN.path('Save') + '</div></li>' +
         '<li>' + SIGN.step(4) + '<div>고치기: 리모컨에서 복사본 만들기<p class="small mut">TST-로 시작하지 않는 Rig는 리모컨에서 읽기만</p><p>' + remBtn() + '</p></div></li></ol>' +
       '<details class="more"><summary><span>처음 한 번: Bank 전환 스위치</span></summary><p class="setl">' + SIGN.path('Global Settings > General > Assign Looper Footswitch') + sv('Bank A/B') + '</p><p class="setl">' + SIGN.path('Footswitch Function') + sv('On Release') + '</p>' +
-        '<p class="small mut">모든 Rig 공통, 파일에 안 들어감 · FS2 길게로 Bank A/B 오감 (기본값이면 루퍼가 열림 · 배우기 › 처음 사용 ' + linkify('F02') + ')</p></details>' +
+        '<p class="small mut">모든 Rig 공통, 파일에 안 들어감 · FS2 길게로 Bank A/B 오감 (기본값이면 루퍼가 열림 · 배우기 › 기기 사용법 ' + linkify('F02') + ')</p></details>' +
       (P.manual.length ? '<details class="more"' + (/^ai/.test(src) ? ' open' : '') + '><summary><span>기기에서 직접 넣을 것</span><span class="n">' + P.manual.length + '</span></summary><ul class="small">' + P.manual.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul></details>' : '') +
       (P.guess.length ? '<details class="more"' + (/^ai/.test(src) ? ' open' : '') + '><summary><span>추정으로 넣은 것 (기기에서 확인)</span><span class="n">' + P.guess.length + '</span></summary><ul class="small">' + P.guess.map(function (e) { return '<li>' + linkify(e) + '</li>'; }).join('') + '</ul></details>' : '') +
       '<p class="small mut">' + SIGN.proof('ok', { n: '기기 확인됨', bare: true }) + ' ' + linkify('Prime 형식 파일 · 기기에서 열림 확인 (2026-12-07, Dropbox로 넣은 LEMON-DT) · 값·Scene이 설계와 같은지는 아직 (22 문서 2.1장·4.1)') + '</p>';
@@ -10284,7 +10305,7 @@
         '<div class="row"><button type="button" class="btn" data-copy="1">복사</button><span id="copymsg" class="small" role="status"></span></div></details>' +
         '<div class="row aidel"><button type="button" class="btn warn" data-aidel="' + esc(t.id) + '">' + (UI.aiDel === t.id ? '한 번 더 누르면 지움' : '이 AI 톤 지우기') + '</button></div>';
     }
-    return '<p><a href="#tone">‹ 설계</a></p><h2>AI 톤 만들기</h2>' +
+    return '<p><a href="#tone">‹ 설계</a></p><h2>AI 톤</h2>' +
       '<ol class="stps big"><li>' + SIGN.step(1) + '<div><h3>AI에게 부탁하기</h3><div class="field"><label for="aiwish">원하는 소리</label><textarea id="aiwish" placeholder="예: 따뜻한 재즈 클린, 솔로 때 살짝 드라이브">' + esc(UI.aiWish || '') + '</textarea></div>' +
       '<div class="row"><button type="button" class="btn pri" data-aicopy="1">요청문 복사</button><span id="aicopymsg" class="small" role="status"></span></div>' + SIGN.note('요청문: Claude 같은 AI 대화에 붙여넣기 · 기기 블록·값 범위 목록이 함께 들어감') +
       '<details class="more"><summary><span>요청문 보기</span></summary><p class="small">복사가 안 되면 칸을 길게 눌러 전체 선택</p><textarea id="aireq" class="entry mono" readonly aria-label="AI 요청문">' + esc(aiRequest((UI.aiWish || '').trim())) + '</textarea></details></div></li>' +

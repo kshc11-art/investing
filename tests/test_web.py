@@ -24342,7 +24342,7 @@ def w40_home(browser, kw):
     segs = page.evaluate("() => Array.from(document.querySelectorAll('#view .seg button, #view .seg a')).map(b => b.textContent.trim())")
     ok(segs[:4] == ["6번 현", "기기 확인", "증상별", "기록"], "W40 the 문제 해결 page's own parts do not repeat its name (%r)" % segs)
     go(page, "#diag--checks")
-    ok(txt(page, "#view > h2") == "문제 해결", "W40 #diag--checks keeps 문제 해결 (%r)" % txt(page, "#view > h2"))  # v0.28.0 plan ruling 2, 5
+    ok(txt(page, "#view > h2") == "기기 확인", "W40 #diag--checks is called 기기 확인, as the door to it (%r)" % txt(page, "#view > h2"))  # v0.28.0 plan ruling 2, 5
     # every old tile target within two taps from home (v0.31.0: by the tab of that name where the tile is gone)
     def tap(sel):
         if page.locator(sel).count():
@@ -25180,7 +25180,7 @@ def w50_words(browser, kw):
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.goto(URL)
-    R = [r for r in ROUTES if not r.startswith(("#doc--", "#file--"))] + ["#ai", "#learn", "#learn--feature", "#learn--tone", "#remote--swap", "#remote--dup"]
+    R = [r for r in ROUTES if not r.startswith(("#doc--", "#file--"))] + ["#ai", "#tab--tabs", "#tab--stage", "#learn", "#learn--feature", "#learn--tone", "#remote--swap", "#remote--dup"]
     for x in sorted(rigs()):
         R += ["#rig--%s%s" % (x, t) for t in ("", "--blocks", "--cue", "--pedal", "--check", "--level")] + ["#send--" + x, "#play--" + x]
     item = {it["id"]: it for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] for it in g["items"]}
@@ -25193,8 +25193,8 @@ def w50_words(browser, kw):
         go(page, r)
         t = page.evaluate(READ)
         bad += ["%s %s" % (r, w) for w in has(t)]
-        # v0.35.0: the first button of 홈 is called TAB 연습 (the owner's word); nowhere else
-        tab += [r] if re.search(r"(?<![A-Za-z])TAB(?![A-Za-z])", t.replace("TAB 연습", "") if r == "#home" else t) else []
+        # v0.35.0: the first button of 홈 is called TAB 연습 (the owner's word), and so is the list behind it; nowhere else
+        tab += [r] if re.search(r"(?<![A-Za-z])TAB(?![A-Za-z])", t.replace("TAB 연습", "") if r in ("#home", "#tab--tabs") else t) else []
     ok(not bad, "W50 words c) no old word on a manual screen (%d: %r)" % (len(bad), bad[:6]))
     ok(not tab, "W50 words c) 탭, not TAB (%r)" % tab[:4])
     head = lambda r, sel="#view h2": (go(page, r), page.locator(sel).first.inner_text().replace("\n", " ").strip())[1]
@@ -25309,7 +25309,7 @@ def w50_rig(browser, kw):
         # S-12 in a cue is a check of this project and a link to it, not a source; the 29 screens of the plan have none either
         sr += [(r, m) for m in re.findall(r"(?<![A-Za-z0-9-])[SR]%s\d{1,3}(?![0-9A-Za-z])(?! Drive)" % ("-?" if r in CLOSED else ""), t)]
         path += [(r, m) for m in re.findall(r"[\w/.-]+\.(?:json|md|py)\b", t)]
-        ver += [(r, m) for m in re.findall(r"(?<![\w.])v0\.\d+(?:\.\d+)?", t) if r != "home"]  # home ends with the version of the app itself
+        ver += [(r, m) for m in re.findall(r"(?<![\w.])v0\.\d+(?:\.\d+)?", t) if r != "diag"]  # 기기 ends with the version of the app itself (v0.35.0, it was 홈)
         paren += [(r, re.sub(r"\s+", " ", m)) for m in re.findall(r".{0,24}\)\)", t)]
     ok(not sr, "W50 rig T8 no source id or rule number on a closed screen (%d: %r)" % (len(sr), sr[:5]))
     ok(not path, "W50 rig T8 no file path (%d: %r)" % (len(path), path[:3]))
@@ -25782,7 +25782,8 @@ def w42_find(browser, kw):
         xn, yn, xt, yt = [r for r in x if r[0] != "문제"], [r for r in y if r[0] != "문제"], [r for r in x if r[0] == "문제"], [r for r in y if r[0] == "문제"]
         ok(x and len(x) == len(y) and xn == yn[:len(xn)] and xt[:len(yt)] == yt, "W42F '%s' finds what '%s' finds (%d %r / %d %r)" % (q, q.split()[0], len(x), x[:2], len(y), y[:2]))
     # v0.25.1 review: only a task's own key words lift it; a general word in its list does not put it above what the word names
-    for q in ("음량", "설정", "파일", "블록", "앰프", "화면", "연결"):
+    # v0.35.0: 연결 is the name of a place on 홈 and opens it (w57_home)
+    for q in ("음량", "설정", "파일", "블록", "앰프", "화면"):
         r = rows(q)
         ok(r and r[0][0] != "작업", "W42F '%s': the first result is not a task listed by a general word (%r)" % (q, r[:2]))
     for q in ("리모컨 연결", "볼륨 페달"):
@@ -28660,7 +28661,7 @@ def w47_first(browser, kw):
 
     ctx, page, errs = fresh()
     # b) 배우기: the head, the 가상 기기 part (one row to #dev, on the first screen), then 레슨 with its parts
-    for r in ("#learn", "#learn--first"):
+    for r in ("#learn",):  # v0.35.0 #learn--first is a part like the others, with its own name
         go(page, r)
         page.evaluate("() => window.scrollTo(0, 0)")
         hd = page.evaluate(HEAD)
@@ -28670,17 +28671,17 @@ def w47_first(browser, kw):
             return [s ? s.getAttribute('aria-label') : null, Array.from(u).map(a => [a.querySelector('h3').firstChild.data.trim(), a.querySelector('svg.dvc').getAttribute('aria-label'), a.getAttribute('href'), !!a.querySelector('.chev'), a.getBoundingClientRect().bottom <= t])]; }""")
         ok(part is not None and part[0] == "가상" and part[1] == [["가상 기기", "조작 실습 · 화면 · 풋스위치 · 노브 눌러 보기", "#dev", True, True]],
            "W47 first b) %s: the 가상 기기 part, its mark and one row to #dev on the first screen (%r)" % (r, part))
-        ok(sech(page) == ["다음 단계", "레슨", "빠른 설정", "처음 사용"], "W47 first b) %s: 가상 기기, 다음 단계, then 레슨 (%r)" % (r, sech(page)))
+        ok(sech(page) == ["다음 단계", "레슨", "빠른 설정", "기기 사용법"], "W47 first b) %s: 가상 기기, 다음 단계, then 레슨 (%r)" % (r, sech(page)))
         lt = page.evaluate(TOP, ['#view a[href="#dev"]', "#view .cue", "sech:레슨", "#view ul.picks.parts", "#view .folds", "#view ul.list"])
         qk = page.locator("#view h3.sech:text-is('빠른 설정') + .folds").count()
         ok(None not in lt and lt == sorted(lt) and page.locator("#view .cue").count() == 1 and page.locator("#view ul.picks.parts a").count() == 10 and qk == 1,  # v0.35.0 기타 이론 the tenth
-           "W47 first b) %s: one 다음 단계, under 레슨 its ten parts, 빠른 설정, the lessons of 처음 사용 (%r, 빠른 설정 %d)" % (r, lt, qk))
+           "W47 first b) %s: one 다음 단계, under 레슨 its ten parts, 빠른 설정, the lessons of 기기 사용법 (%r, 빠른 설정 %d)" % (r, lt, qk))
         if r == "#learn":
             new += [hd[0] if hd else "", hd[2] if hd and hd[2] else ""] + ([part[0] or ""] + [" ".join(x[:2]) for x in (part[1] or [])] if part else [])
-    go(page, "#learn--tone")
-    hd = page.evaluate(HEAD)
-    ok(hd is not None and hd[0] == "레슨" and "가상 기기" not in sech(page) and page.locator('#view a[href="#dev"]').count() == 0,
-       "W47 first b) #learn--tone: 레슨, no 가상 기기 part (%r, %r)" % (hd, sech(page)))
+    for h, name in (("#learn--tone", "음색 설계"), ("#learn--first", "기기 사용법")):  # v0.35.0 a part is a page of its own name (it was 레슨)
+        go(page, h)
+        hd = page.evaluate(HEAD)
+        ok(hd is not None and hd[0] == name and "가상 기기" not in sech(page) and page.locator('#view a[href="#dev"]').count() == 0, "W47 first b) %s: %s, no 가상 기기 part (%r, %r)" % (h, name, hd, sech(page)))
 
     # c) 설계: the title, the two parts as before, '내 기록' for the box the user fills
     go(page, "#tone")
@@ -28784,8 +28785,8 @@ def w47_first(browser, kw):
             # the other three parts keep their screen without the head
             go(page, "#diag--checks")
             hd = page.evaluate(HEAD)
-            ok(hd is not None and hd[0] == "문제 해결" and page.locator('#view a[href^="http://headrushflexprime"]').count() == 0 and page.locator("#view details.envc").count() == 0,
-               "W47 first d5) #diag--checks: 문제 해결, no device link, no 장비 상태 (%r)" % hd)
+            ok(hd is not None and hd[0] == "기기 확인" and page.locator('#view a[href^="http://headrushflexprime"]').count() == 0 and page.locator("#view details.envc").count() == 0,
+               "W47 first d5) #diag--checks: 기기 확인, no device link, no 장비 상태 (%r)" % hd)
         ok(not errs, "W47 first d5) %d px page errors: %s" % (vp[0], errs[:3]))
         ctx.close()
     # d6) v0.28.0 final review: the THR-II safety banner shows on 기기, where 장비 상태 is picked
@@ -28964,7 +28965,7 @@ def w49_first(browser, kw):
     for t in firsts:
         if t != "F02":
             mark(t, "skip")
-    ok(cue() == "처음 사용 완료", "W49 2) every step done or 해당 없음: 처음 사용 완료 (%r)" % cue())
+    ok(cue() == "기기 사용법 완료", "W49 2) every step done or 해당 없음: 기기 사용법 완료 (%r)" % cue())
     c.close()
 
     # ---- 3. search
@@ -29177,8 +29178,8 @@ def w50_stored(c, p):
 
 def w57_doors(page, song=None):
     """홈 as app.js DOORS says it: [group, name, picture, address, size] of each door, the three addresses that depend on the phone worked
-    out here: the song opened last (without one the list of 연습), its level (without one of 범용 합주), the remote"""
-    at = {"play": "#play--" + song if song else "#tab--set", "level": "#rig--%s--level" % (song or "MASTER-D"), "remote": REMOTE_URL}
+    out here: the song opened last (without one the list of stages), its level (without one of 범용 합주), the remote"""
+    at = {"play": "#play--" + song if song else "#tab--stage", "level": "#rig--%s--level" % (song or "MASTER-D"), "remote": REMOTE_URL}
     return [[g, n, pic, at.get(to, to), size] for g, n, pic, to, size in page.evaluate("() => FLEXAPP.doors")]
 
 
@@ -29234,9 +29235,9 @@ def w50_first(browser, kw):
                 o.append("h " + g)
             o.append("a %s -> %s" % (says.get(x[1], x[1]), x[3]))
         return o
-    LEARN = [("기타 이론", "#learn--theory"), ("처음 사용", "#learn--first"), ("기능별 튜토리얼", "#learn--feature"), ("음색 설계", "#learn--tone"), ("고급·파일·펌웨어", "#learn--advanced"), ("이펙터 학습", "#learn--fx"),
+    LEARN = [("기타 이론", "#learn--theory"), ("기기 사용법", "#learn--first"), ("기능별 튜토리얼", "#learn--feature"), ("음색 설계", "#learn--tone"), ("고급·파일·펌웨어", "#learn--advanced"), ("이펙터 학습", "#learn--fx"),
              ("이펙터 사전", "#learn--effects"), ("지판", "#learn--fb"), ("리듬", "#learn--rhythm"), ("매뉴얼 지도", "#learn--map")]  # v0.35.0 기타 이론 first, 지판 the tool alone
-    STRIP = ["b 기타 이론", "b 처음 사용 (순서대로)"] + ["b " + y[0] for y in LEARN[2:]]
+    STRIP = ["b " + y[0] for y in LEARN]
     DOOR = "a 조작 실습 · 화면 · 풋스위치 · 노브 눌러 보기 가상 기기 가상 -> #dev"
 
     # v0.34.1: the Rig in use once with its chain, what is done with it under it; a row's second line is the name of the row
@@ -29246,7 +29247,7 @@ def w50_first(browser, kw):
                 "a 곡 Rig 목록 · 곡별 · 범용 Rig 설계 -> #rig", "a AI 톤 · AI에게 설계 부탁 → 검사 → 기기용 .rig 저장 -> #ai", "a 입력표 · .rig · 블록 · Scene · 값 -> #send"]
     GEN = {
         "#home": doors(None),
-        "#learn": ["h 배우기", DOOR, "h 가상 기기 가상", "h 다음 단계", "a %s -> #learn--tut--F02" % first[1]["title"], "h " + first[1]["title"], "a 연결: 단자와 케이블 · 헤드폰 · 앰프 · 스피커 · 오디오 인터페이스에 맞는 단자 -> #dev--conn", "h 레슨", "a 기타 이론 -> #learn--theory", "a 처음 사용 0/7 -> #learn--first"] +
+        "#learn": ["h 배우기", DOOR, "h 가상 기기 가상", "h 다음 단계", "a %s -> #learn--tut--F02" % first[1]["title"], "h " + first[1]["title"], "a 연결: 단자와 케이블 · 헤드폰 · 앰프 · 스피커 · 오디오 인터페이스에 맞는 단자 -> #dev--conn", "h 레슨", "a 기타 이론 -> #learn--theory", "a 기기 사용법 0/7 -> #learn--first"] +
                   ["a %s -> %s" % x for x in LEARN[2:]] + ["+ 빠른 설정 Global Settings · 풋스위치 · MIDI CC · 공연 전", "+ %s THR-II 연결 · 6번 현 진단 기록" % MINE],
         "#tone": tone("MASTER-D", "범용 합주", "Master Rig D"),
         "#tab": ["h 연습", "a 범용 합주 Master Rig D -> #rig--MASTER-D", "a 연주 시작 · 수동 연주 안내 -> #play--MASTER-D", "h 합주 준비", "a 음량 · 볼륨 페달 · 범용 합주 · Scene별 음량 · 페달 범위 -> #rig--MASTER-D--pedal",
@@ -29257,8 +29258,8 @@ def w50_first(browser, kw):
     E = [it for g in json.load(open(os.path.join(ROOT, "data", "checks.json"), encoding="utf-8"))["groups"] if g["id"] == "E" for it in g["items"]]
     OWN = {
         "#home": doors("LEMON", "Lemon"),
-        "#learn": ["h 배우기", DOOR, "h 가상 기기 가상", "h 다음 단계", "a %s -> #learn--tut--F01" % first[0]["title"], "h " + first[0]["title"], "h 레슨", "a 기타 이론 -> #learn--theory", "a 처음 사용 0/%d -> #learn--first" % len(first)] +
-                  ["a %s -> %s" % x for x in LEARN[2:]] + ["h 빠른 설정"] + ["+ " + q["t"] for q in tj["quick"]] + ["h 처음 사용"] +
+        "#learn": ["h 배우기", DOOR, "h 가상 기기 가상", "h 다음 단계", "a %s -> #learn--tut--F01" % first[0]["title"], "h " + first[0]["title"], "h 레슨", "a 기타 이론 -> #learn--theory", "a 기기 사용법 0/%d -> #learn--first" % len(first)] +
+                  ["a %s -> %s" % x for x in LEARN[2:]] + ["h 빠른 설정"] + ["+ " + q["t"] for q in tj["quick"]] + ["h 기기 사용법"] +
                   ["a %s · %s -> #learn--tut--%s" % (t["title"], t["what"], t["id"]) for t in first],  # v0.34.1: what it is, in the row's name
         "#tone": tone("LEMON", "Lemon", "米津玄師"),
         "#diag": GEN["#diag"][:7] + ["a 먼저 확인할 것 11 · 내 마지막 확인: 2026-12-10 -> #diag--checks", "+ 장비 상태 FW 5.2.0 · 방식 A · 미확인 4", "h 문제 해결", "b 6번 현", "b 기기 확인", "b 증상별", "b 기록", "b 예", "b 아니오", "h 진단 카드 E01~E16"] +
@@ -29311,10 +29312,9 @@ def w50_first(browser, kw):
     go(p, "#rig")
     ok([x for x in p.evaluate(W50_OUT) if x[0] in "h+"] == ["h Rig", "h 곡별 Rig", "h 범용 Rig", "h AI 톤"], "W50 first a) own #rig: as before")
     # both 배우기 addresses of a phone with records show one screen
-    go(p, "#learn")
-    a = p.evaluate(W50_OUT)
     go(p, "#learn--first")
-    ok(p.evaluate(W50_OUT) == a, "W50 first a) own: #learn--first is the screen of #learn")
+    o = p.evaluate(W50_OUT)
+    ok(o[0] == "h 기기 사용법" and o[1:11] == STRIP and [x.split(" -> ")[1] for x in o if " -> " in x] == ["#learn--tut--" + t["id"] for t in first] and not [x for x in o if MINE in x], "W50 first a) own: #learn--first is its list with its own name (%r)" % o[:12])
     c.close()
 
     # ---- b) no number of a tutorial on a list; it is on the tutorial's own screen and in 찾기
@@ -29431,10 +29431,10 @@ def w50_first(browser, kw):
         go(p, "#learn--tut--" + t["id"])
         p.locator('#view .tut-end [data-v="done"]').click()
         p.wait_for_timeout(40)
-    ok(cue()[0] == "처음 사용 완료" and "a 처음 사용 7/7 -> #learn--first" in p.evaluate(W50_OUT), "W50 first e) seven done: 처음 사용 완료, 7/7 (%r)" % cue())
+    ok(cue()[0] == "기기 사용법 완료" and "a 기기 사용법 7/7 -> #learn--first" in p.evaluate(W50_OUT), "W50 first e) seven done: 기기 사용법 완료, 7/7 (%r)" % cue())
     go(p, "#learn--first")
     o = p.evaluate(W50_OUT)
-    ok(o[0] == "h 레슨" and o[1:11] == STRIP and [x.split(" -> ")[1] for x in o if " -> " in x] == ["#learn--tut--" + t["id"] for t in first[1:8]] and o[-1].startswith("+ " + MINE), "W50 first e) gen #learn--first: the strip, the seven, the fold (%r)" % o)
+    ok(o[0] == "h 기기 사용법" and o[1:11] == STRIP and [x.split(" -> ")[1] for x in o if " -> " in x] == ["#learn--tut--" + t["id"] for t in first[1:8]] and o[-1].startswith("+ " + MINE), "W50 first e) gen #learn--first: the strip, the seven, the fold (%r)" % o)
     c.close()
 
     # what that step shows first is the connectors it names: the ports stand before the virtual unit, and the page names no
@@ -29478,7 +29478,7 @@ def w50_first(browser, kw):
             ok(hr == "#tab--set" and s == [True, True, True] and txt(p, "#view > h2").startswith("연습"), "W50 first f) %s %d px: 찾기 세트리스트 opens it in sight (%r, %r)" % (kind, vp[0], hr, s))
             go(p, "#diag--string6")
             o = p.evaluate(W50_OUT)
-            ok(o[:5] == ["h 문제 해결", "b 6번 현", "b 기기 확인", "b 증상별", "b 기록"] and p.locator("#view .tree").count() >= 1 and p.locator("#view .remgo, #view .envc").count() == 0 and "+ 검증 표시" not in o,
+            ok(o[:5] == ["h 6번 현 진단", "b 6번 현", "b 기기 확인", "b 증상별", "b 기록"] and p.locator("#view .tree").count() >= 1 and p.locator("#view .remgo, #view .envc").count() == 0 and "+ 검증 표시" not in o,
                "W50 first f) %s %d px: #diag--string6 is a screen of 문제 해결 (%r)" % (kind, vp[0], o[:6]))
             go(p, "#tab--YOU")
             p.wait_for_selector("#tpjson", state="attached", timeout=5000)
@@ -29610,7 +29610,7 @@ def w50_first(browser, kw):
         return o
 
     def leads(rig, name, find, song=False):  # v0.35.0 홈 names no example: the list, and the level of 범용 합주
-        return (["연주 무대 · " + name, "#play--" + rig, "#rig--%s--level" % rig] if song else [None, "#tab--set", "#rig--MASTER-D--level"]) + [name, "#play--" + rig, "#rig--%s--pedal" % rig, tone(rig, name, "")[3:5], [find, "#rig--%s--level" % rig]]
+        return (["연주 무대 · " + name, "#play--" + rig, "#rig--%s--level" % rig] if song else [None, "#tab--stage", "#rig--MASTER-D--level"]) + [name, "#play--" + rig, "#rig--%s--pedal" % rig, tone(rig, name, "")[3:5], [find, "#rig--%s--level" % rig]]
     CORE, EX = leads("MASTER-D", "범용 합주", "음량 맞추기 · 범용 합주"), leads("LEMON", "Lemon", "음량 맞추기 · 예시 Lemon")
 
     def level(q):
@@ -30500,7 +30500,7 @@ def w50_mark(browser, kw):
     REAL = "실제 기기"
     # route: the marks of the whole screen, each [the heading or line it ends, the word]
     # v0.34.1 the word is the name of a sign (SIGN), in sight beside it the first time on a screen; 리모컨 미리보기 is a button whose name says 가상
-    MARK = {"#tone": [["앱에서 설계", "설계"]], "#learn": [["가상 기기", "가상"]], "#dev": [["가상 기기", "가상"]], "#dev--tasks": [["가상 기기", "가상"]], "#dev--conn": [["가상 기기", "가상"]], "#diag": [["기기 조작", REAL]],
+    MARK = {"#tone": [["앱에서 설계", "설계"]], "#learn": [["가상 기기", "가상"]], "#dev": [["가상 기기", "가상"]], "#dev--tasks": [["실습", "가상"]], "#dev--conn": [["연결", "가상"]], "#diag": [["기기 조작", REAL]],
             "#diag--env": [["기기 조작", REAL]], "#home": [], "#remote": [], "#remote--help": [], "#remote--swap": [], "#remote--dup": []}  # v0.35.0 the remote's block is in 기기 only
     # every mark drawn: where it is, whether it is whole (one line box, inside the screen and its own line, not cut), its contrast
     MARKS = """() => { const n = s => s.match(/[\\d.]+/g).map(Number), f = v => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }, L = c => .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]);
@@ -30545,9 +30545,7 @@ def w50_mark(browser, kw):
                     ok(len(base) == 1 and base[0][1] == "설계" and "시작" in base[0][0], "W50 mark %s %s: 설계 ends the summary line (%r)" % (tag, r, got))
                     want = base
                 elif r.startswith("#dev"):
-                    want = MARK["#dev"]
-                elif r == "#learn--first" and kind == "own":
-                    want = MARK["#learn"]
+                    want = [[{"tasks": "실습", "lab": "원리 실험", "labs": "원리 실험", "conn": "연결"}.get(r.split("--")[1] if "--" in r else "", "가상 기기"), "가상"]]  # v0.35.0 each part its name
                 ok(got == (want or []), "W50 mark %s %s: %r (want %r)" % (tag, r, got, want or []))
                 broke += [(r, x["w"], x["one"], x["inn"], x["con"]) for x in m if not (x["one"] and x["inn"] and x["con"] >= 4.5)]
                 for x in m:
@@ -34797,7 +34795,7 @@ def w55_signs(browser, kw):
                             ("kept its last screen", {"v": 3, "ui": {"gen": "1", "last": "learn--tut--F03"}}, None), ("kept a last screen that is none", {"v": 3, "ui": {"gen": "1", "last": "<b>x--y"}}, None),
                             ("opened from its icon", None, "Object.defineProperty(navigator, 'standalone', { value: true, configurable: true })"), ("records", FACTS.STATES["rec"], None)):
         c, p = phone(rec=rec, init=init)
-        ok(p.evaluate(HREFS).replace("#play--YOU", "#tab--set").replace("YOU", "MASTER-D") == d0 and p.evaluate("() => document.getElementById('storewarn').hidden"), "W55 opening: a phone %s: the same doors (%r)" % (what, p.evaluate(HREFS)[:80]))
+        ok(p.evaluate(HREFS).replace("#play--YOU", "#tab--stage").replace("YOU", "MASTER-D") == d0 and p.evaluate("() => document.getElementById('storewarn').hidden"), "W55 opening: a phone %s: the same doors (%r)" % (what, p.evaluate(HREFS)[:80]))
         go(p, "#diag")
         ok(p.evaluate(LEAD) == FIRST, "W55 opening: a phone %s: 기기 (%r)" % (what, p.evaluate(LEAD)))
         if what == "kept its last screen":
@@ -34834,7 +34832,7 @@ def w55_signs(browser, kw):
     # ---- 4. nothing they said is lost, in fewer letters
     ABBR = "PEQ KDRV PAL DBL VOL GEQ ELVN".split()  # the short names on the old chain; the block's own name stands in the chain's name
     WENT = {"#home": ("#diag", "#tab", "#learn", "#tone", "#rig--LEMON", "#rig--YOU", "#rig--YOU--check"), "#tone": ("#diag",)}
-    DROP = {"#home": ABBR + ["최근", "이어서", "작업", "고름", "실습용"], "#learn": ["열기", "바로가기"]}  # 풋스위치 바로가기 is 풋스위치로 가기; 최근 설계 이어서 is 이어서; 튜토리얼 열기: the row itself opens it; v0.35.0 the headings of the parts that left 홈
+    DROP = {"#home": ABBR + ["최근", "이어서", "작업", "고름", "실습용"], "#learn": ["열기", "바로가기", "처음"]}  # 풋스위치 바로가기 is 풋스위치로 가기; 최근 설계 이어서 is 이어서; 튜토리얼 열기: the row itself opens it; v0.35.0 the headings of the parts that left 홈, 처음 사용 is 기기 사용법
     MOST = {"gen": {"#home": .62, "#learn": .9, "#tone": .5, "#tab": .75, "#diag": .85}, "rec": {"#home": .4, "#learn": .9, "#tone": .45, "#tab": .65, "#diag": .95}}  # the part of the letters left at most; 기기 took in three lines of 홈 (v0.35.0)
     for st in ("gen", "rec"):
         c, p = phone(st)
@@ -34880,7 +34878,7 @@ def w55_rig(browser, kw):
     SCREENS = [("#rig", [], 1.05, []), ("#rig--YOU", [BLK], .66, STATE), ("#rig--YOU--blocks", ["#view .blk [data-block]"], .5, OPEN), ("#rig--YOU--cue", [], .66, ["바로"]), ("#rig--YOU--pedal", [], .66, []),
                ("#rig--YOU--check", [], .72, []), ("#rig--MASTER-D", [BLK], .75, STATE), ("#rig--HYSTERIA", [BLK], .75, STATE), ("#rig--CORE-ALT-LITE-6", [BLK], .75, STATE), ("#rig--CORE-ALT-LITE--blocks", ["#view .blk [data-block]"], .5, OPEN),
                ("#rig--HYSTERIA--pedal", [], .8, []), ("#rig--MASTER-D--pedal", [], .81, [] + "position parameter is not in the community catalog".split()), ("#rig--LEMON--cue", [], .75, ["바로"]), ("#rig--ASSASSIN--cue", [], .8, []),
-               ("#send", [], 1.02, []), ("#send--YOU", [], .9, ["Auto-Engage"]), ("#send--HYSTERIA", [], .95, []), ("#send--CORE-ALT-LITE-6", [], .95, []), ("#ai", [], .7, [])]
+               ("#send", [], 1.02, []), ("#send--YOU", [], .9, ["Auto-Engage"]), ("#send--HYSTERIA", [], .95, []), ("#send--CORE-ALT-LITE-6", [], .95, []), ("#ai", [], .7, ["만들기"])]  # v0.35.0 AI 톤, as on 홈
     c, p = phone()
     for h, taps, most, drop in SCREENS:
         go(p, h)
@@ -35427,6 +35425,11 @@ def w55_learn(browser, kw):
         p.evaluate("() => { const e = document.querySelector('#view .tut-end + .fx-nav'); if (e) e.remove(); }")  # v0.34.2: the way to the lesson before and after was not there in v0.34.0
         old, new = FACTS.base("rec", h), FACTS.now(p)
         drop = DROP.get(h, []) + (DRAW + ["순서대로", "항목", "에서는"] if "--tut--" in h else ["목적", "픽업", "노브", "항목", "목록", "아래"] if "--tone--" in h else [])
+        drop += ["처음", "순서대로", "레슨"]  # v0.35.0: 처음 사용 (순서대로) is 기기 사용법, a part has its own name as the title
+        if h == "#learn--first":  # the first screen of 배우기 was here too on a phone with records
+            go(p, "#learn")
+            new["t"] += " \n " + FACTS.now(p)["t"]
+            go(p, h)
         lost = [] if h == "#learn--effects" else FACTS.facts(old, new, drop)
         ok(lost == [], "W55 facts %s: every fact of v0.34.0 is there (%r)" % (h, lost[:8]))
         most = MOST.get(h, MOST["tut"] if "--tut--" in h else 0)
@@ -36467,10 +36470,10 @@ def w56_play(browser, kw):
     page.keyboard.press("Escape")
     page.wait_for_function("() => location.hash !== '#play--LEMON'")
     ok(hsh() == "#rig--LEMON--pedal", "W56 j-12 Escape too, after a step (%s)" % hsh())
-    for frm, to in (("#home", "#rig--LEMON--cue"), ("#rig--LEMON-DT--pedal", "#rig--LEMON--cue")):
+    for frm, to in (("#home", "#home"), ("#rig--LEMON-DT--pedal", "#rig--LEMON--cue")):  # v0.35.0 to where the door was
         go(page, frm)
         go(page, "#play--LEMON")
-        ok(page.get_attribute("#stage .top a.sbtn", "href") == to, "W56 j-12 opened from %s it closes to 구간 (%s)" % (frm, page.get_attribute("#stage .top a.sbtn", "href")))
+        ok(page.get_attribute("#stage .top a.sbtn", "href") == to, "W56 j-12 opened from %s it closes to %s (%s)" % (frm, to, page.get_attribute("#stage .top a.sbtn", "href")))
     # ---- 탭 연습
     d = tab_sample()
     d["tempo_bpm"] = 75
@@ -37291,7 +37294,7 @@ def w56_find(browser, kw):
     c, p = phone(init="if (!localStorage.getItem('flexrig.aitones')) localStorage.setItem('flexrig.aitones', %s)" % json.dumps(json.dumps(tone)))
     F = "q => FLEXAPP.search(q).slice(0, 12).map(x => [x.go, x.title, x.t])"
     APP = [("음량 맞추기", "#rig--YOU--level"), ("원곡과 비교", "#rig--YOU--compare"), ("AI 톤", "#ai"), ("AI 톤 만들기", "#ai"), ("입력표", "#send"), ("톤 만들기", "#tone"), ("Rig 목록", "#rig"), ("곡 Rig 목록", "#rig"), ("레시피", "#learn--tones"), ("Tone Lab", "#learn--fx--lab"),
-           ("탭 연습", "#tab--set"), ("지판", "#learn--fb"), ("리듬", "#learn--rhythm"), ("이펙터 학습", "#learn--fx"), ("이펙터 사전", "#learn--effects"), ("모델 비교", "#learn--compare"), ("처음 사용", "#learn--first"), ("기능별 튜토리얼", "#learn--feature"), ("소리 파일", "#learn--sound"), ("백킹트랙", "#learn--sound"),
+           ("탭 연습", "#tab--tabs"), ("지판", "#learn--fb"), ("리듬", "#learn--rhythm"), ("이펙터 학습", "#learn--fx"), ("이펙터 사전", "#learn--effects"), ("모델 비교", "#learn--compare"), ("처음 사용", "#learn--first"), ("기능별 튜토리얼", "#learn--feature"), ("소리 파일", "#learn--sound"), ("백킹트랙", "#learn--sound"),
            ("매뉴얼 지도", "#learn--map"), ("가상 기기", "#dev"), ("실습", "#dev--tasks"), ("포트 지도", "#dev--conn"), ("원리 실험", "#dev--labs"), ("기기 확인", "#diag--checks"), ("증상별", "#diag--troubles"), ("기록 내보내기", "#diag--records"), ("가져오기", "#diag--records"), ("6번 현 진단", "#diag--string6"),
            ("6번줄", "#diag--string6"), ("장비 상태", "#diag--env"), ("세트리스트", "#tab--set"), ("글자 크기", "#home--text"), ("처음 설정", "#remote--setup"), ("warm clean", "#ai--Tq1"), ("리모컨 미리보기", "remote-demo.html")]
     for q, h in APP:
@@ -38351,6 +38354,66 @@ def w57_home(browser, kw):
         p.wait_for_timeout(60)
         ok(p.evaluate("location.hash") == x["go"] and p.locator("#view h2").count() >= 1 and "찾지 못" not in p.inner_text("#view"), "W57 doors: %s opens its place (%r)" % (x["t"], p.evaluate("location.hash")))
     c.close()
+    # one name for one place: the page behind a door carries its name as the title, 찾기 finds it first by that name, back leads home; the
+    # way out of the stage, which hides the tab bar, leads home too
+    TITLE = "() => { const s = document.getElementById('stage'), h = document.querySelector('#view h2'); return s ? s.getAttribute('aria-label') : h ? h.textContent.trim() : ''; }"
+    for what, rec in (("no song opened", None), ("records", REC)):
+        c, p = phone(rec)
+        for i, x in enumerate(w57_doors(p, "YOU" if rec else None)):
+            name, to = x[1], x[3]
+            f = p.evaluate("q => FLEXAPP.search(q).slice(0, 1).map(y => [y.go, y.title])[0]", name)
+            ok(f and f[0] == ("#remote" if name == "리모컨" else to) and name in f[1], "W57 names, %s: 찾기 '%s' finds its place first (%r, %s)" % (what, name, f, to))
+            if name == "리모컨":
+                continue
+            p.goto(URL)  # each door from a 홈 just opened, its address without a '#'
+            p.reload()
+            p.wait_for_selector("#view .doors a", timeout=8000)
+            p.locator("#view .doors a").nth(i).click()
+            p.wait_for_timeout(250)
+            t = p.evaluate(TITLE)
+            if name == "음량 맞추기":  # a part of the Rig's page, which comes up at it
+                t = p.evaluate("() => { const h = document.getElementById('rg-level'), r = h.getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight / 2 ? h.textContent : ''; }")
+            ok(name in t and p.evaluate("location.hash") == to, "W57 names, %s: behind %s the title is %r" % (what, name, t))
+            if to.startswith("#play--"):
+                p.locator("#stage .top a").click()
+                p.wait_for_timeout(200)
+                ok(p.evaluate("location.hash") == "#home" and p.locator("#view .doors").count() == 1, "W57 names: 닫기 of the stage leads home (%r)" % p.evaluate("location.hash"))
+                p.locator("#view .doors a").nth(i).click()
+                p.wait_for_timeout(150)
+            p.go_back()
+            p.wait_for_timeout(200)
+            ok(p.locator("#view .doors").count() == 1, "W57 names, %s: back from %s is 홈 (%r)" % (what, name, p.evaluate("location.hash")))
+        for q, to in (("지판·이론", "#learn--fb"), ("지판이론", "#learn--fb"), ("처음 사용", "#learn--first"), ("먼저 확인할 것", "#diag--checks"), ("먼저 확인", "#diag--checks"), ("톤 만들기", "#tone"), ("포트 지도", "#dev--conn"), ("레시피", "#learn--tones")):
+            f = p.evaluate("q => FLEXAPP.search(q).slice(0, 1).map(y => y.go)[0]", q)
+            ok(f == to, "W57 names: 찾기 '%s' (%r)" % (q, f))
+        c.close()
+    # TAB 연습: one plain list, every song a row to its tab; 연주 무대 without a song: the same list of stages
+    songs = [x["rig"] for x in json.load(open(os.path.join(ROOT, "data", "songs.json"), encoding="utf-8"))["songs"] if x.get("kind", "song") == "song"]
+    for vp, rec in (((390, 844), None), ((320, 568), REC)):
+        c, p = phone(rec, vp)
+        for h, k, out in (("#tab--tabs", "#tab--", ".tp-top a"), ("#tab--stage", "#play--", "#stage .top a")):
+            go(p, h)
+            o = p.evaluate("() => [scrollY, Array.from(document.querySelectorAll('#view ul a')).map(a => a.getAttribute('href')), document.querySelectorAll('#view h3, #view details, #view .btn').length, document.querySelectorAll('#view ul').length, Math.min(...Array.from(document.querySelectorAll('#view ul a')).map(a => a.getBoundingClientRect().height)), document.querySelector('.tabs a[aria-current=page]').textContent.trim()]")
+            ok(o[0] == 0 and sorted(o[1]) == sorted(k + x for x in songs) and o[2:4] == [0, 1] and o[4] >= 44 and o[5] == "연습" and w55_look(p) == [], "W57 %s %d px: one list, every song a row (%r, %r)" % (h, vp[0], o, w55_look(p)[:3]))
+            p.locator("#view ul a").nth(1).click()
+            p.wait_for_timeout(400)
+            at = p.evaluate("location.hash")
+            p.locator(out).first.click()
+            p.wait_for_timeout(250)
+            ok(at == o[1][1] and p.evaluate("location.hash") == h, "W57 %s %d px: a row opens its song, 닫기 leads back to the list (%r, %r)" % (h, vp[0], at, p.evaluate("location.hash")))
+        c.close()
+    # 닫기 of both: to what they were opened from, through the next song too; an address opened by itself and a page of another Rig: the song's Rig
+    c, p = phone(REC)
+    for way, to in ((("#tab", "#tab--YOU"), "#tab"), (("#rig--YOU", "#tab--YOU"), "#rig--YOU"), (("#find", "#play--YOU"), "#find"), (("#rig--YOU--scene", "#play--YOU"), "#rig--YOU--scene"), (("#tab--set", "#play--YOU", "#play--ANNIE"), "#tab--set"), (("#rig--YOU--scene", "#play--YOU", "#play--ANNIE"), "#rig--ANNIE--cue")):
+        for h in way:
+            go(p, h)
+        p.wait_for_timeout(150)
+        ok(p.locator("#stage .top a, .tp-top a").first.get_attribute("href") == to, "W57 닫기 after %s: %s (%r)" % (" › ".join(way), to, p.locator("#stage .top a, .tp-top a").first.get_attribute("href")))
+    c.close()
+    for h, to in (("#play--YOU", "#rig--YOU--cue"), ("#tab--YOU", "#rig--YOU")):
+        c, p = phone(REC, h=h)
+        ok(p.locator("#stage .top a, .tp-top a").first.get_attribute("href") == to, "W57 닫기 of %s opened by itself: its Rig" % h)
+        c.close()
     # the door of the remote opens it as the button in 기기 does; from the home-screen icon the way is through Safari, which 기기 has
     for ua, init, want_go in ((IOS, None, REMOTE_URL), (IOS, APP, "#diag")):
         c, p = phone(REC, ua=ua, init=init)
@@ -38421,7 +38484,7 @@ def w57_home(browser, kw):
     p.wait_for_timeout(350)
     ok(p.evaluate("() => document.activeElement.id") == "hdrtx" and p.evaluate("location.hash") == "#rig--YOU--cue", "W57 letters: closed, the button has the focus, the screen stands (%r)" % p.evaluate("() => [document.activeElement.id, scrollY]"))
     for q, want in (("연주 시작", ["#play--YOU", "연주 무대 · YOU"]), ("연주무대", ["#play--YOU", "연주 무대 · YOU"]), ("무대", ["#play--YOU", "연주 무대 · YOU"]), ("LEMON 연주 시작", ["#play--LEMON", "연주 무대 · Lemon"]),
-                    ("탭 연습", ["#tab--set", "탭 연습"]), ("TAB 연습", ["#tab--set", "탭 연습"]), ("탭연습", ["#tab--set", "탭 연습"])):  # the names of the doors, and the word on the button of the stage
+                    ("탭 연습", ["#tab--tabs", "TAB 연습"]), ("TAB 연습", ["#tab--tabs", "TAB 연습"]), ("탭연습", ["#tab--tabs", "TAB 연습"])):  # the names of the doors, and the word on the button of the stage
         r = p.evaluate("q => FLEXAPP.search(q).slice(0, 1).map(x => [x.go, x.title])[0]", q)
         ok(r == want, "W57 찾기: '%s' is found first (%r)" % (q, r))
     for q in ("글자 크기", "글씨 크게", "두 손가락 확대", "확대"):
@@ -38438,13 +38501,31 @@ def w57_home(browser, kw):
 
     c, p = phone()
     r = p.evaluate("() => FLEXAPP.search('연주 시작').slice(0, 1).map(x => [x.go, x.title])[0]")
-    ok(r == ["#tab--set", "연주 무대"], "W57 찾기: no song opened, 연주 시작 leads to the list as the door does (%r)" % r)
+    ok(r == ["#tab--stage", "연주 무대"], "W57 찾기: no song opened, 연주 시작 leads to the list as the door does (%r)" % r)
     c.close()
+
+    # the stage has no header: 가가 stands in its own row where the song's name still has room beside it
+    for vp, there in (((390, 844), True), ((360, 640), True), ((844, 390), True), ((320, 568), False)):
+        c, p = phone(REC, vp, h="#play--ASSASSIN", init="document.addEventListener('DOMContentLoaded', () => {});")
+        o = p.evaluate("() => { const b = document.querySelector('#stage [data-textsheet]'), r = b ? b.getBoundingClientRect() : { width: 0, height: 0, right: 0 }, t = document.querySelector('#stage .top .t').getBoundingClientRect(); return [!!b && b.checkVisibility(), r.width >= 44 && r.height >= 44 && r.right <= innerWidth, Math.round(t.width)]; }")
+        ok(o[0] == there and (o[1] or not there) and o[2] >= 64, "W57 letters %dx%d: 가가 on the stage%s (%r)" % (vp + ("" if there else " left out, no room", o)))
+        if vp == (390, 844):
+            p.click("#stage [data-textsheet]")
+            p.click("#sheetbody [data-uiz='1.25']")
+            p.keyboard.press("Escape")
+            p.wait_for_timeout(400)
+            ok(p.evaluate("() => [location.hash, getComputedStyle(document.querySelector('.stage .now')).zoom, document.getElementById('sheet').classList.contains('open')]") == ["#play--ASSASSIN", "1.25", False], "W57 letters: set on the stage, Escape closes the sheet alone")
+            p.click("#stage [data-plock]")
+            p.wait_for_timeout(100)
+            p.locator("#stage .stx").click(force=True)
+            p.wait_for_timeout(200)
+            ok(p.evaluate("() => [document.querySelector('#stage .stx').getAttribute('aria-disabled'), document.getElementById('sheet').classList.contains('open')]") == ["true", False], "W57 letters: on a locked stage it does not answer")
+        c.close()
 
     # ---- 4. every size
     for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((1024, 768), None), ((390, 844), "1.4"), ((320, 568), "1.4")):
         c, p = phone(REC, vp, uiz=uiz)
-        for h in ("#home", "#tone", "#diag", "#rig--YOU--level", "#remote"):
+        for h in ("#home", "#tone", "#diag", "#rig--YOU--level", "#remote", "#tab--tabs", "#tab--stage", "#learn--first", "#diag--checks"):
             go(p, h)
             r = w55_look(p)
             q = w55_safari(p, W55_LOOK)

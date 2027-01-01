@@ -275,7 +275,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 - 웹 매뉴얼 배우기 탭에서 단계별 진행 상태(완료·건너뜀·실패)를 기록할 수 있음
 
 <!-- BEGIN GENERATED tutorials -->
-### 12.1 처음 사용 (순서대로)
+### 12.1 기기 사용법
 
 #### F01 연결: Flex Prime → THR-II (방식 A)
 

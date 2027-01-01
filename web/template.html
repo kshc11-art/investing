@@ -1544,8 +1544,9 @@ main>p:first-child>a:only-child{min-width:44px}
 @container(max-width:240px){.d2 a{gap:6px;padding:0 6px}.d2 b{font-size:var(--t2)}}
 @media(min-width:620px){.doors{display:flex;flex-wrap:wrap;gap:16px 24px;max-width:none}.doors section{flex:var(--c) 1 calc(var(--c)*60px)}.doors .l{flex-basis:100%}.doors section+section{margin-top:0}.doors section:not(.l) .dg{grid-template-columns:repeat(var(--c),minmax(0,1fr))}}
 .rembar{margin:14px 0 0}#view>p[data-off]{margin-top:16px}
-/* 가가 in the header */
-#hdrtx span{font-size:17px;font-weight:700;letter-spacing:-.04em;line-height:1;white-space:nowrap}#hdrtx small{font-size:12px}#sheetbody .zsel{margin:4px 0 12px}#sheetbody .zsel button{font-size:calc(15px*var(--g))}#sheetbody .zrow{margin:0 0 8px}
+/* 가가 in the header, and in the row of the stage where there is room for it */
+.stage .stx{min-width:44px;padding:0 8px}@media(max-width:359px){.stage .stx{display:none}}
+:is(#hdrtx span,.txs){font-size:17px;font-weight:700;letter-spacing:-.04em;line-height:1;white-space:nowrap}:is(#hdrtx,.txs) small{font-size:12px}#sheetbody .zsel{margin:4px 0 12px}#sheetbody .zsel button{font-size:calc(15px*var(--g))}#sheetbody .zrow{margin:0 0 8px}
 #view:has(>.doors){padding-bottom:0}
 @media(max-height:430px) and (min-width:620px){.doors{gap:12px 24px}}
 
