@@ -3837,6 +3837,28 @@
   // blocks that name a file (IR, clones, C-Verb, NAM: text keys IR, LoadedClone, ReverbFile..., 22 doc 2.1) stay put
   var FILEB = /^(IR\b|.*Clone|C-Verb|NAM\b|Neural)/i;
   function mvErr(c) { var x = new Error(c); x.status = -1; x.mv = c; return x; }
+  // v0.34.2 a pair: two blocks of a kind the unit lists as two entries ('Para EQ' and 'Para EQ 2', each with a number of its own).
+  // Which of the two names a slot has is the unit's to say, and it may say it anew when one of them leaves or comes (by the order in
+  // the chain, by age ...: not known, H-43). So a run never knows a block of a pair by its name: it moves one of the two at most, knows
+  // it by its slot (the other one, b.mate, stays in its own), writes the number the other one does not have at that moment, and
+  // reads and writes the object the chain names for the slot in the same look. The values of the one that stays are read before
+  // and looked at before every write and at the end: they have to be the same all along, else the run stops
+  // ('' the type t is none of a pair, else the name of the first)
+  function pairOf(t) {
+    var l = S.types || [], b = / 2$/.test(t) ? t.slice(0, -2) : t;
+    return b && l.indexOf(b) >= 0 && l.indexOf(b + ' 2') >= 0 ? b : '';
+  }
+  function kin(a, b) { return a === b || (!!a && !!b && !!pairOf(a) && pairOf(a) === pairOf(b)); }
+  function mateOf(s, sl) {
+    for (var i = 0; pairOf(s.type) && i < sl.length; i++) if (sl[i].n !== s.n && !sl[i].empty && !sl[i].unknown && kin(sl[i].type, s.type)) return sl[i].n;
+    return 0;
+  }
+  // the slot the block b stands in (0: none): of a pair the one that is not the other's
+  function standAt(b, sl) {
+    for (var i = 0; b.mate && i < sl.length; i++) if (sl[i].n !== b.mate && !sl[i].empty && !sl[i].unknown && kin(sl[i].type, b.type)) return sl[i].n;
+    return b.mate ? 0 : typeAt(b.type, sl);
+  }
+  function mateIn(b, sl) { var s = b.mate ? sl[b.mate - 1] : null; return !b.mate || !!(s && !s.empty && !s.unknown && kin(s.type, b.type)); }
   function typeAt(t, sl) { for (var i = 0; i < sl.length; i++) if (!sl[i].empty && !sl[i].unknown && sl[i].type === t) return sl[i].n; return 0; }
   // v0.33.0 a slot of a chain answer (a number of the block list, or a name) as a name, the 14 of an answer, and are two of
   // them the same block, or both empty
@@ -3858,7 +3880,8 @@
   // the slot of a move's block b, 0 when it is out; -1 when its name stands where the move never put it on a unit that
   // names second blocks: the other one may have taken the name, so which block it is is not known
   function slotOf(b, sl) {
-    var n = typeAt(b.type, sl), l = S.types || [];
+    var n = standAt(b, sl), l = S.types || [];
+    if (b.mate) return mateIn(b, sl) ? n : -1;
     return !n || n === b.from || n === b.to || n === b.at || (l.indexOf(b.type + ' 2') < 0 && !(/ 2$/.test(b.type) && l.indexOf(b.type.slice(0, -2)) >= 0)) ? n : -1;
   }
   var WHO = ' 어느 블록인지 모름 · 기기에서 Rig 다시 불러오기';
@@ -4056,15 +4079,15 @@
   }
   // a block taken part in a move: its type, list number, slots (from, to, at: where it is now), values, scene states
   function mvBlk(s, to) {
-    return { type: s.type, name: s.name, idx: S.types.indexOf(s.type), from: s.n, to: to, at: s.n, v: null, meta: null, keys: [], st: {}, sent: false, outOk: false, out: false, done: false };
+    return { type: s.type, name: s.name, idx: S.types.indexOf(s.type), mate: mateOf(s, S.slots), now: '', from: s.n, to: to, at: s.n, v: null, meta: null, keys: [], st: {}, sent: false, outOk: false, out: false, done: false };
   }
   function outOp(b, n) {
     return { w: n + '번 칸 비우기 (' + b.type + ' 빼기)', n: n, idx: emptyIndex(), b: b, out: true,
-      pre: function (sl) { return sameBlk(sl[n - 1], b); } };
+      pre: function (sl) { var s = sl[n - 1]; return b.mate ? !!s && !s.empty && kin(s.type, b.type) && mateIn(b, sl) : sameBlk(s, b); } };
   }
   function inOp(b, n) {
     return { w: n + '번 칸에 ' + b.type + ' 넣기', n: n, idx: b.idx, b: b, out: false,
-      pre: function (sl) { return !!(sl[n - 1] && sl[n - 1].empty) && !typeAt(b.type, sl); } };
+      pre: function (sl) { return !!(sl[n - 1] && sl[n - 1].empty) && !standAt(b, sl) && mateIn(b, sl); } };
   }
   // ---- the engine of a move (v0.33.0 빠른 옮기기). A run m keeps: exp (the 14 slots as the chain must read now), rt0 (the
   // Routing it started on), chAt / wAt (when its last chain write, its last write of any kind was answered), seen (the look
@@ -4077,7 +4100,9 @@
     if (S.off !== m.off) throw mvErr('closed');
     if (!canWrite() || S.rigs.loadedName !== m.name) return no('lock');
     l = [api.get(CHAIN), rigNow(my), fs ? api.get(FS).then(null, function (e) { return { bad: e }; }) : null];
-    for (i = 0; vals && i < m.blks.length; i++) l.push(api.get(mvPath(m.blks[i])).then(null, function () { return null; }));
+    for (i = 0; vals && i < m.blks.length; i++) l.push(get(mvPath(m.blks[i])));
+    for (i = 0; vals && i < m.blks.length; i++) l.push(m.blks[i].mate ? Promise.all([get(pairPath(m.blks[i], '')), get(pairPath(m.blks[i], ' 2'))]) : null);
+    function get(p) { return p ? api.get(p).then(null, function () { return null; }) : null; }
     return Promise.all(l).then(function (r) {
       var x;
       if (S.off !== m.off) throw offErr();
@@ -4093,13 +4118,71 @@
       }
       S.gateAt = t0;
       if (!chainRead(r[0])) throw mvErr('read');
-      return { sl: slotsOf(r[0]), raw: rawOf(r[0]), routing: r[0].Routing, fs: r[2] && r[2].bad ? null : r[2], bad: r[2] && r[2].bad, vals: vals ? r.slice(3) : null, t0: t0, at: Date.now() };
+      if (vals) for (i = 0; i < m.blks.length; i++) if (m.blks[i].mate) pair(r, i);
+      return { sl: slotsOf(r[0]), raw: rawOf(r[0]), routing: r[0].Routing, fs: r[2] && r[2].bad ? null : r[2], bad: r[2] && r[2].bad, vals: vals ? r.slice(3, 3 + m.blks.length) : null, mates: vals ? r.slice(3 + m.blks.length) : null, t0: t0, at: Date.now() };
     });
+    // r[3 + i] the values of the one that moves, r[3 + number of blocks + i] those of the one that stays
+    function pair(r, i) {
+      var b = m.blks[i], two = r[3 + m.blks.length + i] || [], of = function (n) { var t = n ? modOf(r[0]['ModuleType' + n]) : ''; return kin(t, b.type) ? two[/ 2$/.test(t) ? 1 : 0] : null; };
+      r[3 + i] = b.out ? null : of(b.at);
+      r[3 + m.blks.length + i] = of(b.mate);
+    }
   }
-  function mvPath(b) { return '/Evil/Engine/Patch/' + b.type.replace(/ /g, '_'); }
+  // a block's object: of a pair the one the last look named for its slot (now), none asked before that
+  function mvPath(b) { return b.mate ? (b.now ? '/Evil/Engine/Patch/' + b.now.replace(/ /g, '_') : '') : '/Evil/Engine/Patch/' + b.type.replace(/ /g, '_'); }
+  function pairPath(b, x) { return '/Evil/Engine/Patch/' + (pairOf(b.type) + x).replace(/ /g, '_'); }
+  // the names a look gives the blocks of pairs (true: as the look before); new ones: what was read of the block is read anew
+  function mvName(m, k, keep) {
+    var same = true;
+    m.blks.forEach(function (b) {
+      var t = b.mate && !b.out ? modOf(k.raw[b.at - 1]) : '', q;
+      if (!b.mate || t === b.now) return;
+      same = false;
+      if (keep) return;
+      b.now = kin(t, b.type) ? t : '';
+      for (q in m.tr || {}) if (m.tr.hasOwnProperty(q) && q.indexOf(b.type + '|') === 0) m.tr[q].re = true;
+    });
+    return same;
+  }
+  // before the first write of a run: the values and the Scene states of the ones of a pair that stay (m.mates)
+  function mvMates(m) {
+    m.mates = [];
+    m.blks.forEach(function (b) { if (b.mate && m.blks.some(function (x) { return x !== b && x.from === b.mate; })) b.mate = 0; });
+    return Promise.all(m.blks.filter(function (b) { return b.mate; }).map(function (b) {
+      var s = S.slots[b.mate - 1], n;
+      if (!mateIn(b, S.slots)) throw mvErr('slot');
+      return valuesOf(s).then(function (r) {
+        var t = { type: s.type, name: s.name, from: s.n, to: s.n, at: s.n, v: r.v, meta: r.meta, keys: r.keys, st: {}, mate: 0 };
+        for (n in b.st) if (b.st.hasOwnProperty(n)) t.st[n] = S.fs['Scene' + n + '_' + (s.n - 1 + S.scn.base) + '_Mode'];
+        m.mates.push(t);
+        b.twin = t;
+      });
+    })).then(function () { mvPin(m); });
+  }
+  // the ones that stay read as they did before the run (켜짐 aside: a Scene called by foot sets it)
+  function mvTwins(m, k) {
+    for (var i = 0, j, b, t, v; i < m.blks.length; i++) {
+      b = m.blks[i];
+      t = b.mate && b.twin;
+      if (!t) continue;
+      v = k.mates && k.mates[i];
+      if (!v || typeof v !== 'object') return false;
+      for (j = 0; j < t.keys.length; j++) if (t.keys[j] !== 'On' && !(v.hasOwnProperty(t.keys[j]) && near(t.meta[t.keys[j]], t.v[t.keys[j]], v[t.keys[j]]))) return false;
+    }
+    return true;
+  }
   // the look is what the run expects: every slot and the Routing ('' or the reason's code)
   function mvFit(m, k) {
-    for (var i = 0; i < 14; i++) if (!modSame(k.raw[i], m.exp[i])) return 'slot';
+    var i, a, two = {};
+    for (i = 0; i < 14; i++) {
+      a = modOf(k.raw[i]);
+      if (!modSame(k.raw[i], m.exp[i])) {
+        // a pair one of which moves: the unit may have given the two names anew
+        if (!(m.mates && m.mates.some(function (t) { return kin(t.type, a); }) && kin(a, modOf(m.exp[i])))) return 'slot';
+        m.exp[i] = k.raw[i];
+      }
+      if (m.mates && m.mates.length && pairOf(a)) { if (two[a]) return 'slot'; two[a] = 1; }
+    }
     return k.routing === m.rt0 ? '' : 'rt';
   }
   // the run starts from this read (fresh's answer f, its Scenes c)
@@ -4133,8 +4216,9 @@
   function mvChain(m, p) {
     var body = {}, t;
     body['ModuleType' + p.n] = p.idx;
-    return Promise.resolve().then(function () { return mvPre(m, p); }).then(function () {
+    return Promise.resolve().then(function () { return mvPre(m, p); }).then(function (k) {
       mvPin(m);
+      if (p.b.mate && !p.out) body['ModuleType' + p.n] = p.idx = S.types.indexOf(pairOf(p.b.type) + (/ 2$/.test(modOf(k.raw[p.b.mate - 1])) ? '' : ' 2'));
       p.b.sent = true;
       m.exp[p.n - 1] = p.idx;
       hotOff(p.n);
@@ -4183,7 +4267,7 @@
           return k;
         }
         if (k.t0 - m.chAt < SETTLE_MS) return wait(MV_POLL_MS).then(go);
-        if (!modSame(k.raw[p.n - 1], p.idx)) { MV.fig.lost++; w = 'took'; }
+        if (!modSame(k.raw[p.n - 1], p.idx) && !(p.b.mate && !p.out && kin(modOf(k.raw[p.n - 1]), p.b.type))) { MV.fig.lost++; w = 'took'; }
         throw mvErr(w);
       });
     }
@@ -4208,8 +4292,8 @@
     var i, b, x;
     if (c.cur === m.cur) return;
     m.cur = m.sc = c.cur;
-    for (i = 0; i < m.blks.length; i++) {
-      b = m.blks[i];
+    for (i = 0; i < m.blks.length + (m.mates || []).length; i++) {
+      b = m.blks[i] || m.mates[i - m.blks.length];
       if (!b.v || typeof b.v.On !== 'boolean') continue;
       if (b.on0 === undefined) b.on0 = b.v.On;
       x = c.cur ? b.st[c.cur] : 0;
@@ -4321,7 +4405,7 @@
   }
   function mvStill(m, k) {
     var c;
-    if (mvFit(m, k)) return false;
+    if (mvFit(m, k) || !mvName(m, k, true)) return false;
     if (!k.fs) return true;
     c = scenesOf(k.fs, k.sl);
     if (!c || !c.ok || !mvOne(m, c) || c.cur !== m.cur) return false;
@@ -4346,6 +4430,13 @@
     function round(k) {
       var w = mvFit(m, k), young = k.t0 - m.chAt < SETTLE_MS, c, q, late, ms;
       if (!w && m.scn && k.fs && (!(c = scenesOf(k.fs, k.sl)) || !c.ok || !mvOne(m, c))) w = 'slot';
+      // a pair: the names first, the same in two looks, then the one that stays as it was
+      if (!w && !mvName(m, k)) {
+        m.names = (m.names || 0) + 1;
+        if (m.names < 40) return look(MV_POLL_MS);
+        w = 'twin';
+      }
+      if (!w && !mvTwins(m, k)) w = 'twin';
       if (w) {
         if (young) return look(MV_POLL_MS);
         throw mvErr(w);
@@ -4379,7 +4470,7 @@
       if (late) return null;
       return look(quiet ? Math.min(ms, MV_WATCH_MS) : q.unread ? MV_POLL_MS : q.ms);
     }
-    return m.seen && m.seen.vals ? round(m.seen) : look(0);
+    return m.seen && m.seen.vals && !m.mates.length ? round(m.seen) : look(0);
   }
   // v0.33.0 the look owed after a good end: the unit may put a block back to its defaults later than the 1.5 s. One read of
   // the moved blocks' values (켜짐 aside, and the keys written from here since), made MV_LATE_MS after the end, or before the
@@ -4426,7 +4517,7 @@
     for (i = 0; i < o.blks.length; i++) {
       b = o.blks[i];
       s = S.slots[b.at - 1];
-      l.push(s && !s.empty && s.type === b.type && s.path ? api.get(s.path).then(null, function () { return null; }) : null);
+      l.push(s && !s.empty && kin(s.type, b.type) && s.path ? api.get(s.path).then(null, function () { return null; }) : null);
     }
     return Promise.all(l).then(function (r) {
       var bs = [], got = [], no1 = [], i, c, d = MV.diff;
@@ -4451,7 +4542,7 @@
   api.put = (function (f) {
     return function (p, o) {
       var l = MV.owe ? MV.owe.blks : [], i, j, k;
-      for (i = l.length - 1; i >= 0; i--) if (mvPath(l[i]) === p) for (k in o) if (o.hasOwnProperty(k)) {
+      for (i = l.length - 1; i >= 0; i--) if ((S.slots[l[i].at - 1] || {}).path === p || mvPath(l[i]) === p) for (k in o) if (o.hasOwnProperty(k)) {
         if (/^(Type\d?|Doubling|DoubleMode|Mode|Sync)$/.test(k)) l[i].keys = [];
         if ((j = l[i].keys.indexOf(k)) >= 0) l[i].keys.splice(j, 1);
       }
@@ -4508,7 +4599,7 @@
     m.lost = drop();
     shut();
     mvSay(m);
-    settled(10000).then(function () { mvPin(m); return mvReady(m); }).then(function () { return prep(); }).then(function () {
+    settled(10000).then(function () { mvPin(m); return mvReady(m); }).then(function () { return prep(); }).then(function () { return mvMates(m); }).then(function () {
       var i = 0;
       if (m.ops.length) m.ops[m.ops.length - 1].end = true;
       // the writes start. v0.25.2 (M1): MV.diff is not cleared here any more. A move does not start over one of its rig
@@ -4537,9 +4628,13 @@
       mvOver(m);
       m.step = '다시 읽어 비교';
       mvSay(m);
-      for (i = 0; i < m.blks.length; i++) l.push(mvRead(m.blks[i]));
+      // (the objects of a pair by the names the chain gives now: after the read of the screen)
+      if (!m.mates.length) for (i = 0; i < m.blks.length; i++) l.push(mvRead(m.blks[i]));
       return Promise.all([load()].concat(l)).then(function (r) {
         if (!r[0]) throw mvErr('read');
+        mvPin(m);
+        return m.mates.length ? Promise.all(m.blks.concat(m.mates).map(mvRead)).then(function (g) { return [true].concat(g); }) : r;
+      }).then(function (r) {
         mvPin(m);
         // a Scene called since the last look: the compare expects its 켜짐
         if (m.scn && S.scn && S.scn.ok) mvScene(m, S.scn);
@@ -4548,12 +4643,12 @@
     }).then(function (got) {
       // v0.25.1 (M03, M04): a value or a scene state read back different, or not read back, is kept: the first 저장
       // stops (GUARD) and 다시 읽기 compares it again
-      var c = mvCmp(m.blks, got);
+      var all = m.blks.concat(m.mates), c = mvCmp(all, got);
       S.busy = false;
       // v0.32.0: 사이에 넣기 is one run until the new block is in (gpRun, gpSet): S.job and a press of 멈춤 stay
       if (!m.more || !c.ok) S.job = '';
       if (m.undo) MV.pend = null;
-      MV.diff = c.ok ? null : { rig: m.rk, words: c.bad, seen: false, blks: m.blks };
+      MV.diff = c.ok ? null : { rig: m.rk, words: c.bad, seen: false, blks: all };
       mvOwe(m, got);
       status();
       say(mvSum(m, c));
@@ -4563,7 +4658,7 @@
   // the values of a block a move put back, read from its slot (null: the slot holds another block, or no answer)
   function mvRead(b) {
     var s = S.slots[b.at - 1];
-    return s && !s.empty && s.type === b.type && s.path ? api.get(s.path).then(null, function () { return null; }) : null;
+    return s && !s.empty && kin(s.type, b.type) && s.path ? api.get(s.path).then(null, function () { return null; }) : null;
   }
   // what the read of the screen (S.slots, S.fs, S.scn) and got (got[i]: the values read for blks[i], null when not read)
   // show of the blocks a move or 다시 넣기 put back, against what it sent. v0.25.1 (M03, M04): read different is 다름;
@@ -4575,7 +4670,7 @@
       b = blks[i];
       r = got[i];
       s = S.slots[b.at - 1];
-      if (!s || s.empty || s.type !== b.type) dv.push(b.type + ' 자리 다름');
+      if (!s || s.empty || !kin(s.type, b.type)) dv.push(b.type + ' 자리 다름');
       else if (!r || typeof r !== 'object') { nv += b.keys.length; nu += b.keys.length; if (b.keys.length) uv.push(b.type + ' 값 못 읽음'); }
       else {
         for (j = 0; j < b.keys.length; j++) {
@@ -4604,12 +4699,16 @@
   function mvSum(m, c) {
     var at = [], i, b;
     for (i = 0; i < m.blks.length; i++) { b = m.blks[i]; at.push(b.type + ' ' + (m.undo ? '' : b.from + '→') + b.at + '번 칸'); }
-    return (m.sumW || (m.undo ? '다시 넣음: ' : '블록 옮김: ')) + at.join(', ') + ' · ' + c.line + (m.sc ? ' · Scene 바뀜 · 켜짐은 ' + sceneOf(m.sc) + ' 배정대로' : '') + ' · 토글 스위치·페달 배정은 기기에서 확인' + (m.lost ? ' · 기다리던 값 안 보냄' : '');
+    // v0.34.2 an order of the hand: the block moved and how many more, then what the unit has to be looked at for (no question says it
+    // before any more), the counts and what 저장 is for
+    if (m.ord && !m.undo && c.ok) return (m.sumW || '블록 옮김: ') + (at.length > 2 ? at[0] + ' 외 ' + (at.length - 1) + '개' : at.join(', ')) + ' · 토글 스위치·페달 배정은 기기에서 확인 · ' + c.line + (m.sc ? ' · Scene 바뀜 · 켜짐은 ' + sceneOf(m.sc) + ' 배정대로' : '') + ' · 저장 전에는 Rig를 다시 부르면 처음 상태' + (m.lost ? ' · 기다리던 값 안 보냄' : '');
+    return (m.sumW || (m.undo ? '다시 넣음: ' : '블록 옮김: ')) + at.join(', ') + ' · ' + c.line + (m.sc ? ' · Scene 바뀜 · 켜짐은 ' + sceneOf(m.sc) + ' 배정대로' : '') + ' · 토글 스위치·페달 배정은 기기에서 확인' + (m.lost ? ' · 기다리던 값 안 보냄' : '') + (!c.ok && m.ord && m.ord.also ? m.ord.also() : '');
   }
   function mvWhy(e, p) {
     if (!e) return '알 수 없는 오류';
     if (e.say) return e.message;
     if (e.mv === 'slot') return '칸이 바뀌어 있음';
+    if (e.mv === 'twin') return '같은 종류의 다른 블록 값이 전과 다름';
     if (e.mv === 'rt') return '경로(Routing)가 바뀌어 있음';
     if (e.mv === 'took') return p && !p.out ? '기기가 블록을 넣지 않음 · DSP 부족일 수 있음' : '기기가 칸을 비우지 않음';
     if (e.mv === 'read') return '다시 읽기 실패';
@@ -4675,14 +4774,14 @@
       // v0.25.1: every block got its values and scene states back and only the read that compares them stopped: kept as
       // a move not compared (the first 저장 stops, 다시 읽기 compares)
       for (i = 0, all = m.blks.length > 0; i < m.blks.length; i++) all = all && m.blks[i].done;
-      if (all && here && !left.length) MV.diff = { rig: m.rk, words: '다시 읽어 비교 못 함 (' + why + ')', seen: false, blks: m.blks };
+      if (all && here && !left.length) MV.diff = { rig: m.rk, words: '다시 읽어 비교 못 함 (' + why + ')', seen: false, blks: m.blks.concat(m.mates || []) };
       l = left.length && !unk ? pendLists(MV.pend) : null;
       status();
       say(went + (m.sent ? m.stopW : m.notW) + ': ' + m.step + ' · ' + why +
         (unk ? ' · 기기를 못 읽어 변경 여부 미확인 · 다시 읽기 뒤 편집 탭의 확인할 것'
           : l ? (here ? '' : ' · ' + rn + '에서') + (l.outT.length ? ' · 빠진 블록: ' + l.outT.join(', ') : '') + (l.backT.length ? ' · 값을 못 되쓴 블록: ' + l.backT.join(', ') : '') +
           (l.who.length ? ' · ' + l.who.join(', ') + WHO : here ? ' · 편집 탭의 ' + wayOut(m) : ' · ' + wayOut(m) + '는 기기에서 ' + rn + ' Rig를 다시 부른 뒤')
-          : m.sent ? ' · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태' : ' · 바뀐 것 없음') + (all && here && !left.length ? ' · 다시 읽기로 비교' : '') + slow + (m.lost ? ' · 기다리던 값 안 보냄' : ''));
+          : m.sent ? ' · 저장 전이라 기기에서 Rig를 다시 부르면 처음 상태' : ' · 바뀐 것 없음') + (all && here && !left.length ? ' · 다시 읽기로 비교' : '') + slow + (m.lost ? ' · 기다리던 값 안 보냄' : '') + (m.ord && m.ord.also ? m.ord.also() : ''));
       if (left.length) {
         menu();
         if (!root.activeElement) todoSee();
@@ -4749,20 +4848,19 @@
     return l.join(' · ');
   };
   // the block in slot s one slot to the front (d -1) or back (d 1), the neighbour into its slot
-  // yes: said to the question of the page's first one ([DG] gateAsk), in place of the confirm
-  function moveBlock(s, d, yes) {
-    var name = S.rigs && S.rigs.loadedName, t = s.n + d, o = S.slots[t - 1], A, B, m, w;
-    if (S.busy || !canWrite() || !MV.on) return;
-    // the screen read again under the question: the run reads the Routing itself
-    if ((w = moveOk(s, d)) !== '' && !(yes && w === '?')) return yes ? dgSay('방금', (w || '옮길 칸 없음') + ' · 보낸 것 없음') : undefined;
+  // v0.34.2: at once, without the switch or a question (the owner's decision: an order is changed by the hand alone); 되돌리기 after it
+  function moveBlock(s, d) {
+    var name = S.rigs && S.rigs.loadedName, t = s.n + d, o = S.slots[t - 1], A, B, m;
+    if (S.busy || !canWrite() || moveOk(s, d) !== '') return;
     A = mvBlk(s, t);
     B = o.empty ? null : mvBlk(o, s.n);
-    if (!yes && !window.confirm(s.n + '번 ' + s.name + (B ? ' ↔ ' + t + '번 ' + o.name + ' 자리 바꾸기' : ' → ' + t + '번 빈 칸으로 옮기기') + ' (시험 기능) · 빼고 다시 넣기: 체인 쓰기 ' + (B ? 4 : 2) +
-      '번, 값과 Scene 배정은 다시 써서 확인 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 저장 전에는 기기에서 Rig를 다시 부르면 처음 상태' + holdWarn())) return;
     m = { name: name, rk: rigKey(S.rigs), blks: B ? [A, B] : [A], ops: [], step: '읽기', sent: false, undo: false, ing: '블록 옮기는 중', stopW: '블록 옮기기 멈춤', notW: '블록 옮기지 않음',
       // v0.30.0: moved, its sheet opens again on the new slot (one more ↑ / ↓ from there), unless another tab or sheet was
       // opened meanwhile or the remote was closed; its reads are those of any block sheet
-      after: function () { if (S.off === m.off && S.tab === 'edit' && !S.sheet && S.slots[t - 1] && S.slots[t - 1].type === s.type) openSlot(t); } };
+      after: function (c) {
+        if (c.ok && S.off === m.off && S.tab === 'edit') dgOffer(dgBack(m.rk, m.blks.map(function (b) { return { type: b.type, name: b.name, from: b.from, to: b.to, mate: b.mate }; })));
+        if (S.off === m.off && S.tab === 'edit' && !S.sheet && S.slots[t - 1] && S.slots[t - 1].type === s.type) openSlot(t);
+      } };
     mvGo(m, function () {
       return Promise.all([valuesOf(s), B ? valuesOf(o) : null, api.get(CHAIN)]).then(function (r) {
         var rt = r[2] && typeof r[2] === 'object' ? r[2].Routing : undefined;
@@ -4818,14 +4916,7 @@
     });
   }
   ACT.mvsw = function () { MV.on = MV.sw = !MV.on; tabDraw(); if (S.cur && S.sheet === 'block') mvRedraw(); };
-  ACT.mv = function (t) {
-    var s = S.cur && S.cur.s, d = +t.getAttribute('data-v') < 0 ? -1 : 1, o;
-    if (!s || MV.on) return s && moveBlock(s, d);
-    if (S.busy || moveOk(s, d) !== '') return;
-    o = S.slots[s.n + d - 1];
-    gateAsk({ t: '블록 옮기기', at: s.name + ' ' + s.n + ' → ' + (s.n + d) + '번 칸' + (o.empty ? '' : ' · 블록 2개 자리 바뀜'), sec: ordTime(o.empty ? 1 : 2, ordV(s.type) + (o.empty ? 0 : ordV(o.type))),
-      note: dgNoise(o.empty ? [s] : [s, o]), w: '옮기기', go: function () { moveBlock(s, d, true); } });
-  };
+  ACT.mv = function (t) { if (S.cur) moveBlock(S.cur.s, +t.getAttribute('data-v') < 0 ? -1 : 1); };
   ACT.mvundo = function () { moveUndo(); };
   // v0.25.1 (M03, M04): 다시 읽기 while a move is kept compares it again once the read of the screen is in, on the same
   // rig: one value read per block of it (2 at most) and the scene states as read; all as sent lets it go. Nothing kept:
@@ -7799,8 +7890,8 @@
   ACT.todosc = function (t) { openScene(+t.getAttribute('data-v')); };
   VIEW.editTools = function () {
     return '<div class="sec" id="frr-mv">' +
-      '<div class="row swr"><div class="rl"><b>블록 옮기기 · 사이에 넣기 · 하나 더</b> <i class="try">시험 기능</i><span class="gl">블록 화면의 자리 · 사이에 넣기</span></div>' +
-      '<button type="button" class="tg' + (MV.on ? ' on' : '') + '" data-a="mvsw" aria-pressed="' + MV.on + '" aria-label="시험 기능: 블록 옮기기·사이에 넣기·하나 더">' + (MV.on ? '켜짐' : '꺼짐') + '</button></div>' +
+      '<div class="row swr"><div class="rl"><b>사이에 넣기 · 하나 더</b> <i class="try">시험 기능</i><span class="gl">블록 넣기 아래 · 블록 화면의 자리</span></div>' +
+      '<button type="button" class="tg' + (MV.on ? ' on' : '') + '" data-a="mvsw" aria-pressed="' + MV.on + '" aria-label="시험 기능: 사이에 넣기·하나 더">' + (MV.on ? '켜짐' : '꺼짐') + '</button></div>' +
       '<p class="hint">기기에서 확인 전 · 블록을 빼고 다시 넣는 동작 · 값과 Scene 배정을 다시 써서 확인 · 토글 스위치·페달 배정은 따라오지 않을 수 있음 · 이 페이지를 다시 열면 꺼짐</p></div>';
   };
   // every action ends in status() (it keeps what is unresolved for the next page, holdPut): '확인할 것' follows it on
@@ -8026,6 +8117,21 @@
     for (; i >= 0; i--) { out[i] = b; b = by[i][b]; }
     return out;
   }
+  // ordSlots with one block of each pair keeping its slot: the one that costs less
+  function ordFit(base, want, fix) {
+    var i, s, m, a, b, f = {}, k;
+    function cost(to) { for (var i = 0, c = 0; i < to.length; i++) if (to[i] !== want[i]) c += 1e4 + ordV(base[want[i] - 1].type); return c; }
+    function put(n) { f = {}; for (k in fix) if (fix.hasOwnProperty(k)) f[k] = fix[k]; f[n] = 'pair'; return f; }
+    for (i = 0; i < want.length; i++) {
+      s = base[want[i] - 1];
+      m = s.empty || s.unknown || fix[s.n] ? 0 : mateOf(s, base);
+      if (!m || fix[m]) continue;
+      a = ordFit(base, want, put(s.n));
+      b = ordFit(base, want, put(m));
+      return a && b ? (cost(b) < cost(a) ? b : a) : a || b;
+    }
+    return ordSlots(base, want, fix);
+  }
   // the chain steps of the blocks l ([{ at: the slot it stands in, 0 out, to }]): [{ i, n, out }]. A block that is out goes in as
   // soon as its slot is free, the one taken out last first; else one whose slot is free goes out; else (a ring) the first one
   // goes out and waits. null: a third would have to be out
@@ -8078,14 +8184,17 @@
     function no(t) { r.why = t; return r; }
     for (i = 0; i < want.length; i++) if ((w = ordLock(base[want[i] - 1], base))) fix[want[i]] = w;
     if (hand && fix[hand]) return no(fix[hand] + ' · 옮기지 않음');
-    if (!(to = ordSlots(base, want, fix))) {
+    if (!(to = ordFit(base, want, fix))) {
+      // the one that has to stay, or the pair of which both would have to go
       to = ordSlots(base, want, {});
-      for (i = 0; to[i] === want[i] || !fix[want[i]]; i++);
-      return no(fix[want[i]] + ' · 자리를 못 내줌');
+      for (i = 0; i < want.length && (to[i] === want[i] || !fix[want[i]]); i++);
+      if (i < want.length) return no(fix[want[i]] + ' · 자리를 못 내줌');
+      for (i = 0; i < want.length - 1 && !(to[i] !== want[i] && mateOf(base[want[i] - 1], base)); i++);
+      return no(base[want[i] - 1].name + ': 같은 종류 둘이 함께 자리를 바꿔야 함 · 나누어 옮기기');
     }
     for (i = 0; i < want.length; i++) if (to[i] !== want[i]) {
       s = base[want[i] - 1];
-      r.l[s.n === hand ? 'unshift' : 'push']({ type: s.type, name: s.name, from: s.n, to: to[i] });
+      r.l[s.n === hand ? 'unshift' : 'push']({ type: s.type, name: s.name, from: s.n, to: to[i], mate: mateOf(s, base) });
       ns.push(s.n, to[i]);
       v += ordV(s.type);
     }
@@ -8113,7 +8222,7 @@
       o.l.forEach(function (x) {
         var i, n, b;
         for (i = 0; i < kept.length; i++) if (kept[i].type === x.type) return;
-        n = typeAt(x.type, S.slots);
+        n = standAt(x, S.slots);
         if (!n) throw gone(x);
         if (n !== x.from && n !== x.to) throw mvErr('slot');
         if (n === (way === 'back' ? x.from : x.to)) return;
@@ -8132,7 +8241,7 @@
         mvPin(m);
         if (!way && !ordSame(sl, o.sl)) throw sayErr('기기 순서 바뀜 · 새 순서 취소');
         // a block of the order the run did not keep has to stand somewhere: there is nothing to put it back from
-        o.l.forEach(function (x) { if (!kept.some(function (b) { return b.type === x.type; }) && !typeAt(x.type, sl)) throw gone(x); });
+        o.l.forEach(function (x) { if (!kept.some(function (b) { return b.type === x.type; }) && !standAt(x, sl)) throw gone(x); });
         for (i = 0; i < kept.length; i++) {
           b = kept[i];
           if ((n = slotOf(b, sl)) < 0) throw sayErr(b.type + ':' + WHO);
@@ -8167,7 +8276,7 @@
     return true;
   }
   function ordSame(a, b) {
-    for (var i = 0; i < 14; i++) if (!a[i] || !b[i] || !a[i].empty !== !b[i].empty || !a[i].unknown !== !b[i].unknown || a[i].name !== b[i].name) return false;
+    for (var i = 0; i < 14; i++) if (!a[i] || !b[i] || !a[i].empty !== !b[i].empty || !a[i].unknown !== !b[i].unknown || (a[i].unknown ? a[i].name !== b[i].name : !a[i].empty && !kin(a[i].type, b[i].type))) return false;
     return true;
   }
   // the two ways of a stopped order in '확인할 것' (pendHtml)
@@ -8183,24 +8292,25 @@
   }
   ACT.ordrest = function () { ordWay('rest'); };
   ACT.ordback = function () { ordWay('back'); };
-  // ---- the hand on it. A drag starts on the grip of a row alone (.hd, touch-action none; the rest of the row scrolls the list)
-  // after DG_PX, moves rows by transform only, and ends with the order as it was on a second finger, a pointercancel, a draw of
-  // other rows, Escape or a hidden page. A drop sends nothing: the wanted order stands (st):
-  //   'wait'  the clock runs: DG_WAIT_MS later the run starts by itself. A finger down on a grip or in the dock stops it, the
-  //           whole time starts again at the lift; another drop joins the same order
-  //   'btn'   옮기기 is pressed: an order over ORD_AUTO_S, one made by keys or 위로 · 아래로, one the clock was broken for (a hidden page, a late
-  //           timer, a start that failed, 다시 읽기, the question closed): hold
-  //   'gate'  the question before the first run of the page is open (MV.on, never stored)
-  //   'run'   on its way: the rows stay in the wanted order, the ones not there yet are dim (.ing)
-  //   'done'  되돌리기 for DG_DONE_MS after a run read back as sent
-  // While an order waits every other tap of the panel is held (LOCK). It ends by 취소, a tab, 리모컨 닫기, another chain or another
-  // Rig read: nothing was sent then
-  var DG_PX = 8, DG_WAIT_MS = 1500, DG_LATE_MS = 600, DG_DONE_MS = 8000, DG_EDGE = 56, DG_ROLL = 14, ORD_AUTO_S = 8;
+  // ---- the hand on it. A drag starts on the grip of a row (.hd, touch-action none) after DG_PX, or anywhere on the row (held
+  // sideways: the column) once the finger has rested there for DG_REST: a tap still opens the block, a swipe still scrolls. It moves rows by transform only, and ends with the order as it was on a second finger, a pointercancel, a draw of
+  // other rows, Escape or a hidden page. v0.34.2 (the owner's decision of 2027-01-01): a drop, an arrow key or 위로 · 아래로 starts the
+  // run at once, without a question, a wait or a button; what the run itself asks of the unit before its first write stays (mvGo,
+  // ordGo). The states (st):
+  //   'run'   on its way: the rows stand in the wanted order, the ones not there yet are dim (.ing), 취소 stops it. The grips stay
+  //           alive: a further drop joins (next), planned on the order this run will end with (dgThen). It starts when this run was
+  //           read back as sent; several are one next run. 취소 takes the waiting one away first; a run that stops takes it along
+  //   'btn'   it could not start, or stopped with nothing changed: the order stands, nothing was sent, 옮기기 starts it. Every other
+  //           tap of the panel is held (LOCK). It ends by 취소, a tab, 리모컨 닫기, another chain or another Rig read
+  //   'done'  되돌리기 after a run read back as sent, until this remote writes to the Rig again, a tab, another chain or Rig read
+  var DG_PX = 8, DG_REST = 350, DG_EDGE = 56, DG_ROLL = 14;
   // d: the drag on the way. rk, base, fs: the Rig, the slots and the FootSwitch the order was made on. want, plan: the order (each
-  // block by its slot in base) and ordPlan's answer. hand: the block moved last. step: the block with 위로 · 아래로 open.
-  // tm, due: the clock; down: the finger that stops it. eat: until when the click after a drag is not a tap. auto: the clock
-  // started the run; cut: 취소 stopped it. back: the way back on offer, undo: it runs
-  var DG = { st: '', d: null, rk: null, base: null, fs: null, now: [], want: null, plan: null, hand: 0, hold: false, step: 0, tm: 0, due: 0, down: null, eat: 0, auto: false, cut: false, undo: false, back: null };
+  // block by its slot in base) and ordPlan's answer. hand: the block moved last, key: by the keys (the focus stays on it). step: the block with 위로 · 아래로 open.
+  // eat: until when the click after a drag is not a tap. cut: 취소 stopped the run. back: the way back on offer, undo: it runs.
+  // next: the order that waits for the run's end ({ want as want, plan, hand }). fin: the run ended while a finger is on a row (its
+  // answer, taken up at the lift). late: rows not drawn meanwhile. soon: the timer of a start that waits for a short write to end.
+  // at: where the rows stood before the next draw, so that they go to their new places softly
+  var DG = { st: '', d: null, rk: null, base: null, fs: null, now: [], want: null, plan: null, hand: 0, key: false, step: 0, eat: 0, cut: false, undo: false, back: null, next: null, fin: null, late: false, soon: 0, at: null };
   function dgOn() { return !!DG.plan && DG.st !== 'done'; }
   function dgWide() { return !!window.matchMedia && window.matchMedia('(orientation:landscape) and (max-height:500px)').matches; }
   // a line of the order: in the bottom line and, for a screen reader, in the live region; no result (the log does not get it)
@@ -8218,122 +8328,213 @@
     var k = l.map(function (x) { return kindOf(x.type); }), a = k.indexOf('amp') >= 0 ? '앰프' : k.indexOf('cab') >= 0 ? '캐비닛' : '';
     return a ? a + ' 포함 · 옮기는 동안 소리가 크게 바뀜' : '옮기는 동안 소리가 바뀜';
   }
-  // the state changed: what the hand may press meanwhile, the clock, the rows and the dock
+  // the slot block n of base stands in at the very end: after the run on its way and the one that waits
+  function dgEndTo(n) {
+    var t = dgTo(n), l = DG.next ? DG.next.plan.l : [], i;
+    for (i = 0; i < l.length; i++) if (l[i].from === t) return l[i].to;
+    return t;
+  }
+  // the 14 slots as the run on its way will leave them
+  function dgThen() {
+    var l = [], i;
+    for (i = 1; i <= 14; i++) l.push({ n: i, empty: true });
+    DG.base.forEach(function (s) {
+      var n = dgTo(s.n);
+      if (!s.empty) l[n - 1] = { n: n, type: s.type, name: s.name, path: s.path, unknown: s.unknown };
+    });
+    return l;
+  }
+  // the plan of a wanted order (by the slots of base): on the unit's chain, or on what the run on its way will leave
+  function dgPlan(want, hand) {
+    return DG.st === 'run' ? ordPlan(dgThen(), want.map(dgTo), dgTo(hand)) : ordPlan(DG.base || S.slots, want, hand);
+  }
+  // what is on its way, and what waits for it
+  function dgLine() {
+    var l = DG.plan.l, x = DG.next && DG.next.plan.l[0];
+    return dgWord(l[0]) + (x ? ' · 다음 ' + dgWord(x) : l.length > 1 ? ' · 블록 ' + l.length + '개' : '');
+  }
+  function dgHead() { return DG.undo ? '되돌리는 중' : '옮기는 중'; }
+  // where the rows stand now, by name; the draw after it lets them go from there to their new places (dgSlide)
+  function dgMark() {
+    var l = el.cv ? el.cv.querySelectorAll('.r.b') : [], i, b;
+    DG.at = {};
+    for (i = 0; i < l.length; i++) { b = l[i].getBoundingClientRect(); DG.at[l[i].querySelector('b').textContent] = [b.left, b.top]; }
+  }
+  function dgSlide() {
+    var at = DG.at, l = el.cv.querySelectorAll('.r.b'), m = [], i, b, a, x, y;
+    DG.at = null;
+    for (i = 0; i < l.length; i++) {
+      a = at[l[i].querySelector('b').textContent];
+      b = l[i].getBoundingClientRect();
+      x = a ? a[0] - b.left : 0;
+      y = a ? a[1] - b.top : 0;
+      if (Math.abs(x) + Math.abs(y) > 1) m.push([l[i], x, y]);
+    }
+    m.forEach(function (o) { o[0].style.transition = 'none'; o[0].style.transform = 'translate(' + o[1] + 'px,' + o[2] + 'px)'; });
+    if (m.length) el.cv.offsetWidth; // eslint-disable-line no-unused-expressions
+    m.forEach(function (o) { o[0].style.transition = o[0].style.transform = ''; });
+  }
+  // the state changed: what the hand may press meanwhile, the rows and the dock
   function dgSet(st) {
     DG.st = st;
-    clearTimeout(DG.tm);
-    DG.tm = 0;
-    if (st === 'wait' || st === 'btn' || st === 'gate') LOCK.set(st === 'wait' ? '새 순서 먼저 · 곧 옮김 · 취소 뒤 누르기' : '새 순서 먼저 · 옮기기 또는 취소', ['grip', 'ordstep', 'ordgo', 'ordno', 'gatego', 'shut', 'tab', 'reload', 'todo', 'close']);
+    if (st === 'btn') LOCK.set('새 순서 먼저 · 옮기기 또는 취소', ['grip', 'ordstep', 'ordgo', 'ordno', 'shut', 'tab', 'reload', 'todo', 'close']);
     else LOCK.off();
-    if (st === 'wait' && DG.down === null) dgClock();
-    if (st === 'done') DG.tm = setTimeout(dgOff, DG_DONE_MS);
     drawGrid();
     dockDraw();
   }
   // no order any more; the rows are the unit's
   function dgOff() {
     var any = DG.st || DG.step;
-    DG.want = DG.plan = DG.base = DG.fs = DG.rk = DG.back = null;
+    DG.want = DG.plan = DG.base = DG.fs = DG.rk = DG.back = DG.next = DG.fin = null;
     DG.hand = DG.step = 0;
-    DG.hold = DG.auto = DG.cut = DG.undo = false;
+    clearTimeout(DG.soon);
+    DG.soon = 0;
+    DG.cut = DG.undo = DG.key = false;
     if (any) dgSet('');
   }
-  function dgClock() {
-    clearTimeout(DG.tm);
-    DG.due = Date.now() + DG_WAIT_MS;
-    DG.tm = setTimeout(dgDue, DG_WAIT_MS);
-    dgFill();
-  }
-  function dgFill() {
-    var p = DG.st === 'wait' && el.dk && el.dk.querySelector('.dkp');
-    if (!p) return;
-    p.style.setProperty('--p', DG.down !== null ? 0 : Math.min(1, 1 - (DG.due - Date.now()) / DG_WAIT_MS));
-    if (DG.down === null) requestAnimationFrame(dgFill);
-  }
-  function dgDue() {
-    if (DG.st !== 'wait') return;
-    if (Date.now() - DG.due > DG_LATE_MS || document.visibilityState !== 'visible') return dgBroke();
-    DG.auto = true;
-    dgRun();
-  }
-  // the clock was broken: the run waits for a press
-  function dgBroke() { if (DG.st === 'wait') dgPress(); }
-  function dgPress() { DG.hold = true; dgSet('btn'); }
-  function dgRun() {
-    var o = { rk: DG.rk, sl: DG.base, l: DG.plan.l, w: DG.undo ? '되돌림: ' : '' }, w = ordHeld();
-    if (w) { dgPress(); return dgSay('방금', w); }
-    DG.fs = S.fs;
-    DG.step = 0;
-    dgSet('run');
-    if (ordGo(o, '', dgAfter, dgFell)) return;
-    if (DG.undo) dgOff(); else dgPress();
-    going('방금', '지금 시작 못 함 · 보낸 것 없음 · 옮기기 누르기');
-  }
-  // read back as sent: the way back is on offer. Not as sent: '확인할 것' has it
-  function dgAfter(c) {
-    var o = { rk: DG.rk, sl: S.slots.slice(), l: DG.plan.l.map(function (x) { return { type: x.type, name: x.name, from: x.to, to: x.from }; }) }, key = (DG.hold || DG.undo) && root.activeElement === null, n = dgTo(DG.hand);
-    if (!c.ok || DG.undo) {
-      dgOff();
-      return key ? dgFocus(n) : undefined;
+  // tries: a short write of this remote is on the way (a cell, a value): it is over in a moment
+  function dgRun(tries) {
+    var o = { rk: DG.rk, sl: DG.base, l: DG.plan.l, w: DG.undo ? '되돌림: ' : '', also: dgAlso }, w = ordHeld() || (document.visibilityState === 'visible' ? '' : '화면이 가려짐'), n = tries || 0;
+    DG.soon = 0;
+    if (!S.shown) return dgOff();
+    if (!w) {
+      DG.fs = S.fs;
+      if (DG.st !== 'run') dgSet('run');
+      if (S.busy && !S.job && n < 60) {
+        DG.soon = setTimeout(function () { dgRun(n + 1); }, 30);
+        return going(dgHead(), dgLine());
+      }
+      if (ordGo(o, '', dgAfter, dgFell)) return;
+      w = '지금 시작 못 함';
     }
-    DG.want = DG.plan = DG.base = DG.fs = null;
-    DG.hold = DG.auto = DG.cut = false;
+    if (DG.undo) dgOff(); else dgSet('btn');
+    dgSay('방금', w + ' · 보낸 것 없음');
+  }
+  function dgAlso() { return DG.next ? ' · 기다리던 순서 취소' : ''; }
+  // read back as sent: the order that waits starts, else the way back is on offer. Not as sent: '확인할 것' has it, and nothing starts
+  function dgAfter(c) {
+    var x = DG.next, o, n, up, undo = DG.undo, key = DG.key, a, v, p;
+    // a finger is on a row: what it is about to do belongs to this order
+    if (DG.d) { DG.fin = c; return; }
+    DG.fin = null;
+    up = DG.step && dgTo(DG.step);
+    if (c.ok && x) {
+      v = dgThen();
+      n = dgTo(x.hand);
+      x = x.want.map(dgTo);
+      o = DG.rk;
+      a = sameRig(S.rigs, o) && ordSame(S.slots, v) && canDo('edit');
+      DG.next = null;
+      DG.undo = false;
+      if (a) {
+        DG.base = S.slots.slice();
+        DG.want = x;
+        DG.hand = n;
+        DG.step = up;
+        DG.plan = null;
+        p = ordPlan(DG.base, x, n);
+        if (!p.why && p.l.length) {
+          DG.plan = p;
+          return dgRun();
+        }
+      }
+      dgOff();
+      return dgSay('방금', (a ? p.why || '새 순서 없음' : '기기 순서 바뀜') + ' · 기다리던 순서 취소');
+    }
+    o = dgBack(DG.rk, DG.plan.l);
+    n = dgTo(DG.hand);
+    dgOff();
+    DG.step = up;
+    if (c.ok && !undo) dgOffer(o);
+    else if (up) drawGrid();
+    a = root.activeElement;
+    if (key && n && !(a && a.getAttribute('data-a') === 'ordstep')) dgFocus(n);
+  }
+  // the order l back, as a run from the slots read now
+  function dgBack(rk, l) {
+    return { rk: rk, sl: S.slots.slice(), l: l.map(function (x) { var s = S.slots[x.to - 1] || x; return { type: s.type || x.type, name: s.name || x.name, from: x.to, to: x.from, mate: x.mate }; }) };
+  }
+  function dgOffer(o) {
     DG.back = o;
     dgSet('done');
-    if (key) dgFocus(n);
   }
-  // stopped: with blocks to put back the rows are the unit's ('확인할 것'); with nothing changed the order still stands, unless
+  // this remote writes to the Rig again: the way back is not that of the last change any more (a Scene called is no change)
+  function dgWrote(k) { if (DG.st === 'done' && !/^SceneActive/.test(k)) Promise.resolve().then(function () { if (DG.st === 'done') dgOff(); }); }
+  ['put', 'fs'].forEach(function (k) {
+    api[k] = (function (f) { return function (p, o) { dgWrote(Object.keys((k === 'fs' ? p : o) || {})[0] || ''); return f(p, o); }; })(api[k]);
+  });
+  // stopped: with blocks to put back the rows are the unit's ('확인할 것'); with nothing sent the order still stands, unless
   // 취소 stopped it
   function dgFell(left) {
-    if (left || DG.cut || DG.undo || !DG.plan || !sameRig(S.rigs, DG.rk) || !ordSame(S.slots, DG.base) || !canDo('edit')) return dgOff();
-    dgPress();
-  }
-  // the wanted order after a drop or a step: want, the block moved (its slot in base), key: by a key or a button
-  function dgWant(want, hand, key) {
-    var base = DG.base || S.slots.slice(), p = ordPlan(base, want, hand), x = base[hand - 1], had = !!DG.plan;
-    if (p.why) { dgSay('방금', p.why); return false; }
-    if (!p.l.length) {
+    if (DG.d) dgEnd(false);
+    DG.next = null;
+    if (left || DG.cut || DG.undo || !DG.plan || ordHeld() || !sameRig(S.rigs, DG.rk) || !ordSame(S.slots, DG.base) || !canDo('edit')) {
       dgOff();
+      if (MV.pend && !root.activeElement) todoSee();
+      return;
+    }
+    dgSet('btn');
+  }
+  // the wanted order after a drop or a step: want, the block moved (its slot in base). It starts at once, or joins the run on its way
+  function dgWant(want, hand) {
+    var run = DG.st === 'run', p = run && DG.cut ? { why: '멈추는 중' } : dgPlan(want, hand), had = !!DG.plan, n;
+    if (p.why) { dgSay('방금', p.why); return false; }
+    if (run) {
+      DG.next = p.l.length ? { want: want, plan: p, hand: hand } : null;
+      drawGrid();
+      dockDraw();
+      dgSay(dgHead(), dgLine());
+      return true;
+    }
+    if (!p.l.length) {
+      n = DG.key && hand;
+      dgOff();
+      if (n) dgFocus(n);
       if (had) dgSay('방금', '새 순서 없음 · 보낸 것 없음');
       return had;
     }
-    if (!had) { DG.back = null; DG.base = base; DG.rk = rigKey(S.rigs); DG.fs = S.fs; }
+    if (!had) { DG.back = null; DG.base = S.slots.slice(); DG.rk = rigKey(S.rigs); }
     DG.want = want;
     DG.plan = p;
     DG.hand = hand;
-    DG.hold = DG.hold || !!key;
-    dgSet(!MV.on && !key ? 'gate' : DG.hold || p.sec > ORD_AUTO_S ? 'btn' : 'wait');
-    dgSay('새 순서', x.name + ' ' + dgTo(hand) + '번 칸 · 보낸 것 없음');
-    if (DG.st === 'gate') dgGate();
+    dgRun();
     return true;
   }
-  function dgList() { return DG.want || ordOf(S.slots); }
+  function dgList() { return DG.next ? DG.next.want : DG.want || ordOf(S.slots); }
   function ordOf(sl) { return sl.filter(function (s) { return !s.empty; }).map(function (s) { return s.n; }); }
   // one place to the front (v -1) or back (1): 위로 · 아래로, the arrow keys on a grip
   function dgStep(n, v) {
     var w = dgList().slice(), i = w.indexOf(n);
-    if (S.busy || !canDo('edit') || DG.st === 'gate' || DG.st === 'run' || i < 0 || i + v < 0 || i + v >= w.length) return;
+    if ((S.job && DG.st !== 'run') || !canDo('edit') || i < 0 || i + v < 0 || i + v >= w.length) return;
     w.splice(i + v, 0, w.splice(i, 1)[0]);
-    dgWant(w, n, true);
-    dgFocus(n);
+    DG.key = true;
+    dgMark();
+    dgWant(w, n);
   }
   function dgFocus(n) { if (el.cv) fGo(el.cv.querySelector('.hd[data-v="' + n + '"]')); }
   // ---- the drag
   function dgDown(ev) {
-    var t = ev.target, g = t.closest && t.closest('.hd[data-a="grip"]'), n = g ? +g.getAttribute('data-v') : 0, s;
+    var t = ev.target, g = t.closest && t.closest('.hd[data-a="grip"]'), w = !g && t.closest && !t.closest('.ordstep') && t.closest('.r.b'), n, s;
     DG.eat = 0;
     // a second finger ends it; the same one down again: its lift was lost (a mouse outside the window)
     if (DG.d) { s = DG.d.id; dgEnd(false); if (ev.pointerId !== s) return; }
-    if (DG.st === 'wait' && (g || (el.dk && el.dk.contains(t)))) {
-      DG.down = ev.pointerId;
-      clearTimeout(DG.tm);
-      dgFill();
-      dgHear(true);
-    }
-    if (!g || !ev.isPrimary || ev.button > 0 || g.disabled || S.busy || S.sheet || !canDo('edit') || DG.st === 'gate' || DG.st === 'run') return;
+    // the row's own grip says which block it is (none while 고르기 is on)
+    if (w) g = w.querySelector('.hd[data-a="grip"]');
+    if (!g || !ev.isPrimary || ev.button > 0 || S.sheet || !canDo('edit') || (S.job && DG.st !== 'run') || DG.cut) return;
+    n = +g.getAttribute('data-v');
     s = (DG.base || S.slots)[n - 1];
-    DG.d = { id: ev.pointerId, g: g, n: n, no: ordLock(s, DG.base || S.slots), x: ev.clientX, y: ev.clientY, px: ev.clientX, py: ev.clientY, on: false };
+    DG.d = { id: ev.pointerId, n: n, rk: rigKey(S.rigs), no: ordLock(s, DG.base || S.slots), x: ev.clientX, y: ev.clientY, px: ev.clientX, py: ev.clientY, on: false, tm: w ? setTimeout(dgRest, DG_REST) : 0 };
     dgHear(true);
+  }
+  // the finger has rested on a row: it is in the hand; the click its lift may end with is no tap
+  function dgRest() {
+    var d = DG.d;
+    if (!d || d.on) return;
+    d.tm = 0;
+    DG.eat = Date.now() + 60000;
+    if (d.no) { DG.d = null; return dgSay('방금', d.no + ' · 옮기지 않음'); }
+    dgLift(d);
+    dgPlace(d);
   }
   // the moves, lifts and cancels of the finger, wherever it is
   function dgHear(on) {
@@ -8351,15 +8552,14 @@
     // the rows are drawn anew by a drop: once the touch has ended on the one it began on
     if (up) setTimeout(function () {
       if (d && DG.d === d && id === d.id) dgEnd(ok);
-      if (DG.down === id) DG.down = null;
-      if (DG.d || DG.down !== null) return;
-      dgHear(false);
-      if (DG.st === 'wait') dgClock();
+      if (!DG.d) dgHear(false);
     }, 0);
   }
   function dgMove(d) {
     if (!d.on) {
       if (Math.sqrt(Math.pow(d.px - d.x, 2) + Math.pow(d.py - d.y, 2)) < DG_PX) return;
+      // on its way before it rested: the list scrolls
+      if (d.tm) return dgEnd(false);
       if (d.no) { DG.d = null; return dgSay('방금', d.no + ' · 옮기지 않음'); }
       dgLift(d);
     }
@@ -8381,7 +8581,7 @@
       r = l[i].getBoundingClientRect();
       h = l[i].querySelector('.hd');
       d.items.push({ e: l[i], n: h ? +h.getAttribute('data-v') : 0, a: d.w ? r.left - o.left + d.pane.scrollLeft : r.top - o.top, s: d.w ? r.width : r.height });
-      if (l[i].contains(d.g)) d.k = d.j = i;
+      if (d.items[i].n === d.n) d.k = d.j = i;
     }
     r = d.items[d.k];
     d.off = (d.w ? d.x - o.left + d.pane.scrollLeft : d.y - o.top) - r.a;
@@ -8407,9 +8607,9 @@
   }
   // what a drop here does, before it
   function dgHint(d) {
-    var b = DG.base || S.slots, p = ordPlan(b, dgWantOf(d), d.n), x = p.l[0], i;
-    for (i = 0; i < p.l.length; i++) if (p.l[i].from === d.n) x = p.l[i];
-    going('옮기기', p.why || (x ? dgWord(x) + ' · 보낸 것 없음' : b[d.n - 1].name + ' ' + d.n + '번 칸 그대로'));
+    var b = DG.base || S.slots, p = dgPlan(dgWantOf(d), d.n), t = DG.st === 'run' ? dgTo(d.n) : d.n, x = p.l[0], i;
+    for (i = 0; i < p.l.length; i++) if (p.l[i].from === t) x = p.l[i];
+    going('옮기기', p.why || (x ? dgWord(x) + (DG.st === 'run' ? ' · 지금 것 다음에' : ' · 보낸 것 없음') : b[d.n - 1].name + ' ' + t + '번 칸 그대로'));
   }
   // what of the pane shows rows: under the head row, which stays on top of them
   function dgPane(d) {
@@ -8435,21 +8635,33 @@
   }
   // the drag is over: drop, or everything as it was
   function dgEnd(drop) {
-    var d = DG.d, i;
+    var d = DG.d, c, i, other;
     DG.d = null;
-    if (!d || !d.on) return;
-    cancelAnimationFrame(d.raf);
-    DG.eat = Date.now() + 500;
-    for (i = 0; i < d.items.length; i++) d.items[i].e.style.transform = '';
-    d.items[d.k].e.classList.remove('lift');
-    el.last.innerHTML = d.last;
-    if (drop && d.j !== d.k) dgWant(dgWantOf(d), d.n, false);
+    if (!d) return;
+    // another Rig was read while the row was in the hand (with the same blocks: other rows end the drag by themselves)
+    other = drop && !sameRig(S.rigs, d.rk);
+    if (other) drop = false;
+    clearTimeout(d.tm);
+    if (d.on) {
+      cancelAnimationFrame(d.raf);
+      DG.eat = Date.now() + 500;
+      if (drop && d.j !== d.k) dgMark();
+      for (i = 0; i < d.items.length; i++) d.items[i].e.style.transform = '';
+      d.items[d.k].e.classList.remove('lift');
+      el.last.innerHTML = d.last;
+      if (other) dgSay('방금', '기기의 Rig가 바뀜 · 보낸 것 없음');
+      if (drop && d.j !== d.k) {
+        DG.key = false;
+        dgWant(dgWantOf(d), d.n);
+        DG.at = null;
+      }
+    }
+    // what came while the finger was on a row: the rows as they are now, and the end of the run
+    if (DG.late) { DG.late = false; drawGrid(); }
+    if ((c = DG.fin)) dgAfter(c);
   }
-  // a drag or the clock ends for something else than the finger: the page hidden or left
-  function dgBlur() {
-    dgEnd(false);
-    if (DG.st === 'wait') dgBroke();
-  }
+  // the page hidden or left: the drag ends
+  function dgBlur() { dgEnd(false); }
   function dgKeys(ev) {
     var g = ev.target.closest && ev.target.closest('.hd[data-a="grip"]'), w = dgWide(), v = ev.key === (w ? 'ArrowLeft' : 'ArrowUp') ? -1 : ev.key === (w ? 'ArrowRight' : 'ArrowDown') ? 1 : 0;
     if (ev.key === 'Escape' && DG.d) { ev.preventDefault(); return dgEnd(false); }
@@ -8464,6 +8676,9 @@
       f();
       root.addEventListener('pointerdown', dgDown, true);
       root.addEventListener('keydown', dgKeys, true);
+      // a row in the hand: the list does not scroll with it, no menu of the browser over it
+      el.cv.addEventListener('touchmove', function (ev) { if (DG.d && DG.d.on && ev.cancelable) ev.preventDefault(); }, { passive: false });
+      el.cv.addEventListener('contextmenu', function (ev) { if (DG.d || Date.now() < DG.eat) ev.preventDefault(); });
       document.addEventListener('keydown', function (ev) { if (DG.d && !root.activeElement) dgKeys(ev); });
       // the click a drag ends with is no tap (before every listener of the panel)
       window.addEventListener('click', function (ev) {
@@ -8476,8 +8691,16 @@
   // other rows are drawn (a read): the drag ends first
   cvPut = (function (f) {
     return function (id, box, h) {
-      if (id === 'cv' && DG.d && DG.d.on && CV.h.cv !== h) dgEnd(false);
-      return f(id, box, h);
+      var a = id === 'cv' && root.activeElement, k = a && el.cv.contains(a) && /^(grip|ordstep)$/.test(a.getAttribute('data-a')) ? '[data-a="' + a.getAttribute('data-a') + '"][data-v="' + a.getAttribute('data-v') + '"]' : '';
+      if (id === 'cv' && DG.d && CV.h.cv !== h) {
+        // the run's own draws wait for the finger to leave the row; rows that changed otherwise end the drag
+        if (DG.st === 'run') { DG.late = true; return; }
+        dgEnd(false);
+      }
+      f(id, box, h);
+      if (id === 'cv' && DG.at) dgSlide();
+      // a grip or 위로 · 아래로 that had the focus has it in the rows drawn anew
+      if (k && !root.activeElement) fGo(el.cv.querySelector(k));
     };
   })(cvPut);
   // while the run is on its way the rows are drawn from the chain and the Scene states they had; now: the chain as it is
@@ -8498,37 +8721,33 @@
     var l = [], i;
     if (!dgOn()) return null;
     for (i = 1; i <= 14; i++) l.push({ n: i, empty: true });
-    for (i = 0; i < DG.base.length; i++) if (!DG.base[i].empty) l[dgTo(i + 1) - 1] = DG.base[i];
+    for (i = 0; i < DG.base.length; i++) if (!DG.base[i].empty) l[dgEndTo(i + 1) - 1] = DG.base[i];
     return l;
   };
-  VIEW.cvKind = function (s) { var t = dgOn() ? dgTo(s.n) : s.n; return t === s.n ? s.n + ' ' + kindName(kindOf(s.type)) : s.n + ' → ' + t + '번 칸'; };
+  VIEW.cvKind = function (s) { var t = dgOn() ? dgEndTo(s.n) : s.n; return t === s.n ? s.n + ' ' + kindName(kindOf(s.type)) : s.n + ' → ' + t + '번 칸'; };
   VIEW.rowCls = function (s) {
-    var t = dgOn() ? dgTo(s.n) : s.n, x;
-    if (t === s.n) return '';
-    x = DG.st === 'run' && DG.now[t - 1];
-    return ' mvd' + (x && x.type !== s.type ? ' ing' : '');
+    var t = dgOn() ? dgEndTo(s.n) : s.n, x = DG.st === 'run' && DG.now[t - 1];
+    return (t === s.n ? '' : ' mvd') + (x && !kin(x.type, s.type) ? ' ing' : '');
   };
   // dk: held sideways the dock's line stands in the place of the Scene now
-  VIEW.frrCls = function () { return (dgOn() ? 'ordp' : '') + (DG.st || (DG.step && dgWide()) ? ' dk' : ''); };
+  VIEW.frrCls = function () { return DG.st === 'btn' ? 'ordp dk' : DG.st === 'run' ? 'ordr' : DG.step && dgWide() && !DG.st ? 'dk' : ''; };
   // the grip at the end of a row (a lock where the block has to stay), and 위로 · 아래로 under the row whose grip was tapped
   VIEW.rowTail = function (s) {
     var b = DG.base || S.slots, no = canDo('edit') ? ordLock(s, b) : '';
     if (!canDo('edit')) return '';
-    return '<button type="button" class="hd' + (no ? ' no' : '') + '" data-a="grip" data-v="' + s.n + '" data-can="edit"' + (S.busy ? ' disabled' : '') + ' aria-label="' + esc(no ? no + ' · 옮기지 않음' : s.name + ' 옮기기' + (dgOn() && dgTo(s.n) !== s.n ? ' · 새 순서 ' + dgTo(s.n) + '번 칸' : '')) +
+    return '<button type="button" class="hd' + (no ? ' no' : '') + '" data-a="grip" data-v="' + s.n + '" aria-label="' + esc(no ? no + ' · 옮기지 않음' : s.name + ' 옮기기' + (dgOn() && dgEndTo(s.n) !== s.n ? ' · 새 순서 ' + dgEndTo(s.n) + '번 칸' : '')) +
       '"' + (no ? '' : ' aria-expanded="' + (DG.step === s.n) + '"') + '>' + sg(no ? 'lock' : 'grip', no ? 18 : 22) + '</button>' + (DG.step === s.n && !dgWide() ? '<div class="ordstep">' + dgSteps(s) + '</div>' : '');
   };
   function dgSteps(s) {
     var l = dgList(), i = l.indexOf(s.n), w = dgWide() ? ['앞으로', '뒤로'] : ['위로', '아래로'];
     return [-1, 1].map(function (v, k) {
-      return '<button type="button" class="ghost" data-a="ordstep" data-v="' + v + '" data-can="edit"' + (S.busy || i + v < 0 || i + v >= l.length ? ' disabled' : '') + ' aria-label="' + esc(s.name + ' ' + w[k]) + '">' + w[k] + '</button>';
+      return '<button type="button" class="ghost" data-a="ordstep" data-v="' + v + '"' + (i + v < 0 || i + v >= l.length ? ' disabled' : '') + ' aria-label="' + esc(s.name + ' ' + w[k]) + '">' + w[k] + '</button>';
     }).join('');
   }
   ACT.grip = function (t) {
     var n = +t.getAttribute('data-v'), b = DG.base || S.slots, no = ordLock(b[n - 1], b);
     if (no) return dgSay('방금', no + ' · 옮기지 않음');
-    if (S.busy || !canDo('edit')) return;
-    if (DG.st === 'done') dgOff();
-    else if (DG.st === 'wait') dgBroke();
+    if (!canDo('edit')) return;
     DG.step = DG.step === n ? 0 : n;
     drawGrid();
     dgFocus(n);
@@ -8543,22 +8762,37 @@
   };
   ACT.ordno = function () {
     var n;
-    // the run started under the finger
-    if (DG.st === 'run') { DG.cut = true; return ACT.halt(); }
+    if (DG.st === 'run') {
+      // the one that waits first: nothing of it was sent
+      if (DG.next) {
+        dgMark();
+        DG.next = null;
+        drawGrid();
+        DG.at = null;
+        return dgSay(dgHead(), dgLine() + ' · 다음 순서 취소');
+      }
+      if (!DG.soon) {
+        if (DG.cut || S.jobEnd) return;
+        DG.cut = true;
+        return ACT.halt();
+      }
+    }
     if (!dgOn()) return;
     n = DG.hand;
+    dgMark();
     dgOff();
+    DG.at = null;
     dgSay('방금', '새 순서 취소 · 보낸 것 없음');
     dgFocus(n);
   };
-  ACT.ordgo = function () {
+  ACT.ordgo = function (t) {
     if (DG.st !== 'btn') return;
-    if (!MV.on) { dgSet('gate'); return dgGate(); }
+    DG.key = root.activeElement === t;
     dgRun();
   };
   // 되돌리기: the way back as a run of its own; nothing is on offer after it
-  ACT.ordundo = function () {
-    var o = DG.back, w = ordHeld();
+  ACT.ordundo = function (t) {
+    var o = DG.back, w = ordHeld(), key = root.activeElement === t;
     if (DG.st !== 'done' || !o || S.busy) return;
     dgOff();
     if (w) return dgSay('방금', w);
@@ -8567,14 +8801,13 @@
     DG.plan = { l: o.l, sec: 0 };
     DG.want = ordOf(o.sl).sort(function (a, b) { return dgTo(a) - dgTo(b); });
     DG.undo = true;
+    DG.key = key;
     DG.hand = o.l[0].from;
+    dgMark();
     dgRun();
+    DG.at = null;
   };
-  // the question before the first run of the page, at the drop or at 옮기기: closed, the order stands and waits for a press
-  function dgGate() {
-    var l = DG.plan.l;
-    gateAsk({ t: '블록 옮기기', at: dgWord(l[0]) + ' · 블록 ' + l.length + '개 자리 바뀜', sec: DG.plan.sec, note: dgNoise(l), w: '옮기기', go: dgRun, off: function () { dgPress(); fGo(el.dk.querySelector('[data-a="ordgo"]')); } });
-  }
+  // the question before 사이에 넣기 and 하나 더, the first time on a page (the order asks nothing since v0.34.2).
   // o: { t the title, at the line under it, sec and note over the button, w its word, go what it does, off what 닫기 does }. The yes turns
   // MV.on on for this page, never stored. rk: the Rig it was asked on; another one read under it ends it
   var GATE = null;
@@ -8589,7 +8822,7 @@
     el.pn.innerHTML = '<div class="bh"><h2><small>' + esc(o.at) + '</small>' + esc(o.t) + '</h2><i class="try">시험 기능</i>' + shutBtn() + '</div><p class="gt1">기기에서 확인 전<br>TST Rig에서만</p>' +
       '<p class="gw">' + sg('warn', 20) + '<span>토글 스위치 · 페달 배정은 옮긴 뒤 기기에서 확인</span></p>' +
       '<p class="gs">블록을 빼고 새 칸에 다시 넣음 · 값과 Scene 배정은 다시 써서 비교 · 저장 전에는 Rig를 다시 부르면 처음 상태' + esc(holdWarn()) + '</p>' +
-      '<p class="gs">이 페이지에서 옮기기 · 사이에 넣기 · 하나 더 열림 · 페이지를 다시 열면 닫힘</p>' +
+      '<p class="gs">이 페이지에서 사이에 넣기 · 하나 더 열림 · 페이지를 다시 열면 닫힘</p>' +
       '<p class="gtm">' + (o.sec ? '<b>약 ' + o.sec + '초</b> · ' : '') + esc(o.note) + '</p><button type="button" class="pri wide" data-a="gatego" data-can="edit">' + esc(o.w) + '</button>';
   }
   ACT.gatego = function () {
@@ -8617,17 +8850,16 @@
       dgSay('방금', '기기의 Rig가 바뀜 · 보낸 것 없음');
     };
   })(redraw);
-  // the dock: the order that waits, the way back after it. The run's first moments keep the bar of the clock, so that a finger
-  // on 취소 meets 취소 (it stops the run)
+  // the dock: 취소 while the run is on its way and 되돌리기 after it, one button beside the bottom line (nothing of the screen moves for
+  // them, the tabs stay); an order that stands has the bar with 옮기기
   VIEW.dock = function () {
-    var p = DG.plan, h = p && '<div class="dkh"><b>새 순서 · 블록 ' + p.l.length + '개 · 약 ' + p.sec + '초</b><small>', s = DG.step && dgWide() ? dgList().indexOf(DG.step) >= 0 && (DG.base || S.slots)[DG.step - 1] : null, x = s ? dgSteps(s) : '';
-    if (DG.st === 'wait' || (DG.st === 'run' && DG.auto && !(RUN && RUN.on))) return h + (DG_WAIT_MS / 1000) + '초 뒤 옮김 · ' + esc(dgNoise(p.l)) + '</small></div><div class="dkp"' + (DG.st === 'run' ? ' style="--p:1"' : '') + '></div><div class="duo one"><button type="button" class="ghost" data-a="ordno">취소</button></div>';
-    if (DG.st === 'btn') return h + esc(dgNoise(p.l)) + ' · 보낸 것 없음</small></div><div class="duo">' + x + '<button type="button" class="ghost" data-a="ordno">취소</button><button type="button" class="pri" data-a="ordgo" data-can="edit">옮기기</button></div>';
-    if (DG.st === 'done') return '<div class="dkh"><b>옮김 · 블록 ' + DG.back.l.length + '개</b><small>' + esc(DG.back.l[0].name + ' ' + DG.back.l[0].to + ' → ' + DG.back.l[0].from + '번 칸') + '</small></div><div class="duo one"><button type="button" class="ghost" data-a="ordundo" data-can="edit">되돌리기</button></div>';
+    var p = DG.plan, s = DG.step && dgWide() ? dgList().indexOf(DG.step) >= 0 && (DG.base || S.slots)[DG.step - 1] : null, x = s ? dgSteps(s) : '';
+    if (DG.st === 'run') return '<button type="button" class="ghost" data-a="ordno"' + (DG.cut ? ' disabled' : '') + '>취소</button>';
+    if (DG.st === 'btn') return '<div class="dkh"><b>새 순서 · 블록 ' + p.l.length + '개 · 약 ' + p.sec + '초</b><small>' + esc(dgNoise(p.l)) + ' · 보낸 것 없음</small></div><div class="duo">' + x + '<button type="button" class="ghost" data-a="ordno">취소</button><button type="button" class="pri" data-a="ordgo" data-can="edit">옮기기</button></div>';
+    if (DG.st === 'done') return x + '<button type="button" class="ghost" data-a="ordundo" data-can="edit"' + (S.busy ? ' disabled' : '') + '>되돌리기</button>';
     return x && S.tab === 'edit' ? '<div class="dkh"><b>' + esc(s.name) + '</b><small>' + s.n + '번 칸</small></div><div class="duo">' + x + '</div>' : '';
   };
-  // the tabs stay under 되돌리기
-  dockDraw = (function (f) { return function () { f(); if (DG.st === 'done' && el.dk && !S.job) el.dk.parentNode.className = 'dock'; }; })(dockDraw);
+  dockDraw = (function (f) { return function () { f(); if (el.dk && (DG.st === 'run' || DG.st === 'done') && !el.dk.hidden) el.dk.parentNode.className = 'dock sd'; }; })(dockDraw);
   // the panel of the run: a line a block and the values after them
   mvSay = (function (f) {
     return function (m) {
@@ -8643,23 +8875,25 @@
         });
         RUN.lines.push({ w: '값 · Scene 배정 비교', s: RUN.lines.every(function (l) { return l.s === 'd'; }) ? 'g' : '' });
       }
-      return f(m);
+      f(m);
+      // the bottom line of a drop says the move, not its steps (the live region and the log of the unit have those)
+      if (o && DG.st === 'run' && !S.halt) going(dgHead(), dgLine());
     };
   })(mvSay);
   modeEnd = (function (f) {
     return function (why) {
       f(why);
-      if (why === 'sheet' ? DG.st === 'gate' : DG.st === 'run') return;
+      // 되돌리기 stays under a sheet too
+      if (DG.st === 'run' || (why === 'sheet' && DG.st === 'done')) return;
       if (why === 'read') {
         if (DG.st === 'done' ? sameRig(S.rigs, DG.back.rk) && ordSame(S.slots, DG.back.sl) : !DG.plan) return;
-        if (DG.st !== 'done' && sameRig(S.rigs, DG.rk) && ordSame(S.slots, DG.base) && canDo('edit')) return dgBroke();
+        if (DG.st !== 'done' && sameRig(S.rigs, DG.rk) && ordSame(S.slots, DG.base) && canDo('edit')) return;
       }
       if (DG.d) dgEnd(false);
       if (!DG.st && !DG.step) return;
       if (!dgOn()) return dgOff();
       why = why === 'read' ? (sameRig(S.rigs, DG.rk) ? '기기 순서 바뀜' : '기기의 Rig가 바뀜') + ' · ' : '';
       dgOff();
-      if (S.sheet === 'gate') { GATE = null; shut(); }
       dgSay('방금', why + '새 순서 취소 · 보낸 것 없음');
     };
   })(modeEnd);
@@ -9010,8 +9244,10 @@
     '.r.b{transition:transform .16s ease-out}.r.lift{z-index:4;margin:0 0 0 -10px;padding:0 0 0 10px;border-radius:14px;background:var(--raise);box-shadow:0 0 0 1px var(--cable),0 10px 28px rgba(0,0,0,.6);transition:none}.r.lift::before,.r.lift .c{visibility:hidden}.r.mvd .cvk{color:var(--text)}.sel .r.pk{margin:0 0 0 -8px;padding:0 0 0 8px;border-radius:12px;background:var(--surf)}.sel .r.pk .c.cur{box-shadow:none}' +
     // [DG]: 위로 · 아래로 under a row, a row not there yet while the run is on its way; no grip column on a Rig that is read only
     '.r.gapgo::before{content:"";position:absolute;top:0;bottom:0;left:calc(var(--pl)/2 - 1px);width:2px;background:var(--cable)}.r.gapgo button{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 0 0 calc(var(--pl) + 12px);background:none;color:var(--sub);text-align:left}.r.gapgo button[aria-pressed=true]{color:var(--text)}.ordp .r.gapgo{opacity:.45}' +
-    '.hd{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.ordstep{grid-column:1/-1;display:flex;gap:8px;padding:4px 0 8px calc(var(--pl) + 12px)}.ordstep button{flex:1}.r.ing .pl,.r.ing .cvm{opacity:.45}.ordp .acts [data-a=save]{opacity:.45}.ro .grid.tl{--t:0px}.duo.one{grid-template-columns:minmax(0,1fr)}.sel .bar .sl{display:none}.sel .scp{visibility:hidden}.slx{color:var(--text);font-weight:700}.tray button:disabled{opacity:.45}' +
-    '@media (orientation:landscape) and (max-height:500px){.dk section.now{display:none}#frr-dk .seg.tray{gap:10px}#frr-cv .r.gapgo{flex:0 0 auto;max-width:none;min-width:96px;grid-template-rows:80px}#frr-cv .r.gapgo::before{top:17px;bottom:auto;right:0;left:0;width:auto;height:2px}#frr-cv .r.gapgo button{flex-direction:column;justify-content:center;gap:4px;padding:26px 0 0;font-size:var(--f1)}}' +
+    // .sd: one button of the order beside the bottom line, the tabs under both
+    '.dock.sd{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px}.dock.sd>.tabs{grid-column:1/-1}.dock.sd>#frr-dk{padding:0;border:0}#frr-dk>button{min-height:44px;padding:0 14px;border-radius:12px;font-size:var(--f3)}' +
+    '.cv .r,.cv .r button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.ordstep{grid-column:1/-1;display:flex;gap:8px;padding:4px 0 8px calc(var(--pl) + 12px)}.ordstep button{flex:1}.r.ing .pl{filter:brightness(.5) saturate(.6)}.r.ing .cvm,.r.ing .c{opacity:.45}#frr.ordr .cv button:disabled{opacity:1}.ordp .acts [data-a=save]{opacity:.45}.ro .grid.tl{--t:0px}.duo.one{grid-template-columns:minmax(0,1fr)}.sel .bar .sl{display:none}.sel .scp{visibility:hidden}.slx{color:var(--text);font-weight:700}.tray button:disabled{opacity:.45}' +
+    '@media (orientation:landscape) and (max-height:500px){.dock.sd{display:contents}.dock.sd>.last{margin-bottom:env(safe-area-inset-bottom)}.dock.sd>.tabs{grid-column:1}.dock.sd>#frr-dk{grid-row:5;justify-self:end;min-height:0;padding:0 var(--pad) env(safe-area-inset-bottom) 0;background:none}.dock.sd>.last{min-height:44px;padding-right:calc(var(--pad) + 110px*var(--z))}.dk section.now{display:none}#frr-dk .seg.tray{gap:10px}#frr-cv .r.gapgo{flex:0 0 auto;max-width:none;min-width:96px;grid-template-rows:80px}#frr-cv .r.gapgo::before{top:17px;bottom:auto;right:0;left:0;width:auto;height:2px}#frr-cv .r.gapgo button{flex-direction:column;justify-content:center;gap:4px;padding:26px 0 0;font-size:var(--f1)}}' +
     '.ordp .cv .c,.ordp .sh,.ordp .now [data-gs],.ordp .scp,.ordp .r.emp{opacity:.45}' +
     // what stands in the dock over or instead of the tabs: the tray of 고르기, the order bar of the drag, a long run
     '#frr-dk{padding:8px 0 12px;border-top:1px solid var(--line)}.dkh{margin-bottom:12px}.dkh b{display:block;font-size:var(--f3);line-height:1.35}.dkh small{display:block;margin-top:1px;font-size:var(--f2);color:var(--label)}.dkp{height:3px;margin:0 0 12px;border-radius:2px;background:linear-gradient(90deg,var(--text) calc(var(--p,0)*100%),var(--up) 0)}' +
