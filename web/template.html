@@ -1540,8 +1540,9 @@ main>p:first-child>a:only-child{min-width:44px}
 /* 홈 (app.js DOORS): two doors as a row of buttons, the others four in a row; the same in every state. Two heights of a phone (Safari with its bars),
    a wide screen with the groups beside each other as they fit, two in a row where large letters leave no room for four */
 .doors{container-type:inline-size;max-width:480px;margin:0 auto}
-.doors b{font-weight:600}.d2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.doors .l:first-child{padding-top:4px}.d2+.dg{margin-top:14px}
-.d2 a{display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;height:50px;padding:0 12px;border-radius:15px;background:var(--panel2);color:var(--ink)}.d2 .w{background:var(--sel);color:var(--sel-ink)}
+#ausay{position:fixed;left:50%;bottom:calc(var(--tabs,58px) + env(safe-area-inset-bottom) + 12px);transform:translateX(-50%);z-index:60;width:max-content;max-width:calc(100% - 32px);margin:0;padding:10px 16px;border-radius:14px;background:var(--sel);color:var(--sel-ink);font-size:var(--t2);font-weight:600;text-align:center}#ausay[hidden]{display:none}#ausay a{display:inline-block;padding:10px 4px;color:inherit;text-decoration:underline}.thx .gl{flex:none;width:18px;height:18px;color:var(--mut)}
+.doors b{font-weight:600}.d2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.doors .l:first-child{padding-top:4px}.d2+.dg{margin-top:14px}
+.d2 a{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;height:50px;padding:0 6px;border-radius:15px;background:var(--panel2);color:var(--ink)}.d2 .w{background:var(--sel);color:var(--sel-ink)}
 .d2 .gl{flex:none;width:22px;height:22px}.d2 .gl .n{stroke:var(--panel2)}.d2 b{font-size:var(--t3);font-weight:700;letter-spacing:-.01em;white-space:nowrap}
 .doors section+section{margin-top:18px}.doors .sech{margin:0 0 10px}
 .dg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px}
@@ -1553,7 +1554,7 @@ main>p:first-child>a:only-child{min-width:44px}
 @media(max-height:600px) and (max-width:619px){.doors section+section{margin-top:10px}.dg{gap:8px}.dg i{width:50px;height:48px}}
 @media(min-height:800px) and (max-width:619px){.doors section+section{margin-top:26px}.doors .sech{margin-bottom:12px}.dg{gap:20px 8px}.dg i{width:66px;height:66px;border-radius:21px}.dg .gl,.dg i>svg{width:29px;height:29px}}
 @container(max-width:275px){.dg{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container(max-width:240px){.d2 a{gap:6px;padding:0 6px}.d2 b{font-size:var(--t2)}}
+@container(max-width:335px){.d2 .gl{display:none}}@container(max-width:240px){.d2 b{font-size:var(--t2)}}
 @media(min-width:620px){.doors{display:flex;flex-wrap:wrap;gap:16px 24px;max-width:none}.doors section{flex:var(--c) 1 calc(var(--c)*60px)}.doors .l{flex-basis:100%}.doors section+section{margin-top:0}.doors section:not(.l) .dg{grid-template-columns:repeat(var(--c),minmax(0,1fr))}}
 .rembar{margin:14px 0 0}#view>p[data-off]{margin-top:16px}
 /* 가가 in the header, and in the row of the stage where there is room for it */
