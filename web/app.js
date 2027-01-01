@@ -4194,7 +4194,7 @@
     var h = RH.hide, u = RH.up, on = rhUpOn(P);
     return '<h3 class="sech">클릭 자리</h3><div class="seg rh-at" role="group" aria-label="클릭 자리">' + [['all', '모든 박'], ['back', rhBackSay(P) + (/\/8$/.test(P.m) && P.m !== '12/8' ? '번째 칸' : '박')], ['one', '첫 박만'], ['off', '박 사이']].map(function (x) { return '<button type="button" data-rh="at" data-a="' + x[0] + '" aria-pressed="' + (RH.at === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="rh-way"><button type="button" class="btn" data-rh="hide" aria-pressed="' + h.on + '">마디 숨기기</button><button type="button" class="btn" data-rh="up" aria-pressed="' + on + '">점점 빠르게</button>' + (P.id === 'my' ? '' : '<a class="btn" href="' + H('learn', 'rhythm', P.id, 'tap') + '"><span>탭으로 재기' + (RH.m[P.id] === undefined ? '' : ' ±' + RH.m[P.id]) + ' ›</span></a>') + '</div>' +
-      (h.on ? '<div class="rh-sts">' + rhStep('ha', '들리는 쪽', h.a, '마디') + rhStep('hb', '숨긴 쪽', h.b, '마디') + '</div><p class="small mut">숨긴 마디에는 소리도 표시도 쉼. 돌아온 1박과 내 1박이 맞는지</p>' : '') +
+      (h.on ? '<div class="rh-sts">' + rhStep('ha', '들림', h.a, '마디') + rhStep('hb', '숨김', h.b, '마디') + '</div><p class="small mut">숨긴 마디에는 소리도 표시도 쉼. 돌아온 1박과 내 1박이 맞는지</p>' : '') +
       (on ? '<div class="rh-sts">' + rhStep('uf', '시작 BPM', u.from) + rhStep('ut', '끝 BPM', u.to) + rhStep('ub', '한 번에', '+' + u.by) + rhStep('un', '간격', u.n, '마디') + '</div><p class="small mut">끝 빠르기에서는 그대로 반복</p>' : '');
   }
   function rhWayDraw() {

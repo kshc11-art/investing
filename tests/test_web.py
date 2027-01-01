@@ -3218,9 +3218,11 @@ def w25(browser, kw):
     go(page, "#learn--rhythm--funk2")
     ok("듣기" in page.inner_text("[data-k=rhythm]"), "W25 leaving the page stops the pattern")
     w50_stored(ctx, page, "flexrig.rhythm")
-    page.reload()
-    go(page, "#learn--rhythm")
-    ok(page.get_attribute("#view .rh-last", "href") == "#learn--rhythm--funk2" and "120 BPM" in page.inner_text("#view .rh-last"), "W25 choices kept after reload")
+    q = ctx.new_page()  # a page opened anew: Chromium may give one that is reloaded the text of before the write, one time in ten
+    q.goto(URL)
+    go(q, "#learn--rhythm")
+    ok(q.get_attribute("#view .rh-last", "href") == "#learn--rhythm--funk2" and "120 BPM" in q.inner_text("#view .rh-last"), "W25 choices kept for the next visit")
+    q.close()
     # design: text on coloured boxes (rig tiles, scene buttons) at 4.5:1 or more
     low = []
     for r in ("#home", "#rig--YOU", "#rig--LEMON", "#rig--HYSTERIA", "#rig--HYSTERIA--blocks", "#rig--MASTER-D", "#play--MASTER-D", "#play--YOU", "#play--ANNIE", "#play--HYSTERIA"):
@@ -40952,9 +40954,10 @@ def w59_beat(browser, kw):
     ok("듣기" in p.inner_text("#rhplay") and p.inner_text("#rhbpm") == "80", "W59 another pattern: silent, at its own tempo")
     p.click("[data-rh=step][data-a='5']")
     w50_stored(c, p, "flexrig.rhythm")
-    p.reload()
-    go(p, "#learn--rhythm--pop")
-    ok(p.inner_text("#rhbpm") == "85", "W59 a pattern keeps the tempo it was left at")
+    q = c.new_page()  # opened anew, not reloaded: see w25
+    q.goto(URL)
+    go(q, "#learn--rhythm--pop")
+    ok(q.inner_text("#rhbpm") == "85", "W59 a pattern keeps the tempo it was left at")
     c.close()
     ok(not errs, "W59 rhythm: page errors %r" % errs[:3])
 
@@ -41113,7 +41116,11 @@ def w59_tap(browser, kw):
     p.click("[data-rh=keep]")
     ok("새벽 리프 바꿔 저장됨" in p.inner_text("#rhkmsg") and [x for x in p.evaluate(KEPT) if x[0] == "새벽 리프"][0][3] == "DudU duDu Dudu dudu" and len(p.evaluate(KEPT)) == 3, "W59 own: the same name again: it is replaced, and that is said")
     w50_stored(c, p, "flexrig.rhythm")
-    p.reload()
+    w50_stored(c, p)
+    p.close()
+    p = c.new_page()  # opened anew, not reloaded: see w25
+    p.on("pageerror", lambda e: errs.append(str(e)))
+    p.goto(URL)
     go(p, "#learn--rhythm--my")
     ok(p.evaluate(ST)["s"] == "DudU duDu Dudu dudu" and p.input_value("#rhname") == "새벽 리프" and p.locator("#rhmine .kyr").count() == 3, "W59 own: what was being made is there after a reload")
     # a pattern of the list, rewritten: what was not kept comes back with 되돌리기
