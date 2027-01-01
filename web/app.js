@@ -3952,7 +3952,9 @@
   }
   function rhKit(p) { var r = RHM.filter(function (x) { return x[0] === p.m; })[0], d = r && r[1].filter(function (x) { return x[0] === p.c.split('|')[0]; })[0]; return !d ? 'rock8' : d[2] === 'rock8' && p.w > 55 ? 'shuf' : d[2]; }
   function rhBpmOf(P) { return P.id === 'my' ? RH.e.b : RH.b[P.id] || P.b[2]; }
-  function rhChOf(P) { return rhCh(RH.c[P.g || 'my']) || rhCh(P.ch || (RHG[P.g] || {}).ch) || RHCH[0]; }
+  // the one taken in this group, where it suits the pattern: fingers need the three high strings and a low one for the thumb
+  function rhFits(P, x) { return !P.pick || (x[3][0] > 3 && !!x[2][3] && !!x[2][4] && !!x[2][5]); }
+  function rhChOf(P) { var x = rhCh(RH.c[P.g || 'my']); return x && rhFits(P, x) ? x : rhCh(P.ch || (RHG[P.g] || {}).ch) || RHCH[0]; }
   // ---- the grid: the counts on top, under them what the hand does; a bar a row. Fingers: the six strings, the first on top.
   // D: what the tapping found, [[late in seconds or null, for each cell] for each bar]
   function rhGrid(P, D0) {
@@ -4084,7 +4086,7 @@
     if (at === 'off') return t.of > 1 && t.i === (t.of % 2 ? t.of - 1 : t.of === 6 ? 4 : t.of / 2);
     return !t.i && (at === 'all' || (at === 'one') === !t.b && (at === 'one' || B.c.length !== 4 || t.b % 2 === 1));
   }
-  function rhBackSay(P) { var B = P.bars[0], n = B.beats.map(function (k) { return B.k[k].cnt; }); return n.length === 4 ? '2·4' : n.length > 3 ? n[1] + '~' + n[n.length - 1] : n.slice(1).join('·'); }
+  function rhBackSay(P) { var B = P.bars[0], n = B.beats.map(function (k) { return B.k[k].cnt; }); return n.length === 4 ? n[1] + '·' + n[3] : n.length > 3 ? n[1] + '~' + n[n.length - 1] : n.slice(1).join('·'); }
   // ---- the player: cell after cell at its own time; the tempo, the cells and what sounds are read as it runs. RHS: what runs now
   var RHS = null;
   function rhPlay(tap) {
@@ -4118,7 +4120,7 @@
           } else if (!S.k) rhHush(S.t);
         }
         S.marks.push([S.t, S.bar, S.j, S.k, S.hid, S.bpm]);
-        if (S.tap && S.bar >= 0 && rhSounds(t)) S.log.push({ t: S.t, j: S.j, k: S.k });
+        if (S.tap && S.bar >= 0 && rhSounds(t)) S.log.push({ t: S.t, j: S.j, k: S.k, on: !t.i });
         S.t += sec; S.k++; if (S.k >= B.n) { S.k = 0; S.bar++; }
       }
       if (FXD.src.length > 500) FXD.src = FXD.src.slice(-250); // old sources have ended
@@ -4159,9 +4161,11 @@
     var p = $('.rh-pad'); if (p) { p.classList.remove('hit'); void p.offsetWidth; p.classList.add('hit'); }
   }
   function rhMid(a) { a = a.slice().sort(function (x, y) { return x - y; }); var n = a.length >> 1; return a.length % 2 ? a[n] : (a[n - 1] + a[n]) / 2; }
-  // E: [{t, j, k}] in time, T: [t]; {n: strokes met, miss, extra, sd: spread in seconds, off, per: {'j.k': mean, late is more}, drift}
+  // E: [{t, j, k, on: on a beat}] in time, T: [t]; {n: strokes met, miss, extra, sd: spread in seconds, off, per: {'j.k': mean, late is more}, drift}.
+  // per: which stroke leans is asked of the strokes on the beat, and with a tempo that runs away taken out (that is drift): a swing tapped too
+  // straight is an early &, not a late beat
   function rhScore(E, T) {
-    var R = { n: 0, miss: E.length, extra: 0, sd: null, off: 0, per: {}, drift: 0 }, gap = 1, d, c, best = null, lim, i, j, r, M = [], A = {}, B = {}, by = {};
+    var R = { n: 0, miss: E.length, extra: 0, sd: null, off: 0, per: {}, drift: 0 }, gap = 1, d, c, best = null, lim, i, j, r, M = [], A = {}, B = {}, by = {}, on = {};
     T = T.filter(function (t) { return E.length && t > E[0].t - 0.25; }); R.extra = T.length;
     if (E.length < 4 || T.length < 4) return R;
     for (i = 1; i < E.length; i++) gap = Math.min(gap, E[i].t - E[i - 1].t);
@@ -4178,26 +4182,36 @@
     M.forEach(function (m) { if (A[m[1]] || B[m[2]]) return; A[m[1]] = B[m[2]] = 1; r.push([m[1], m[3]]); });
     if (r.length < 4) return R;
     r.sort(function (x, y) { return x[0] - y[0]; }); c = rhMid(r.map(function (x) { return x[1]; }));
-    r.forEach(function (x) { x[1] -= c; var k = E[x[0]].j + '.' + E[x[0]].k; (by[k] = by[k] || []).push(x[1]); });
+    r.forEach(function (x) { x[1] -= c; });
     var mean = function (a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }, v = r.map(function (x) { return x[1]; }), q = Math.max(1, Math.floor(v.length / 4));
     R.n = r.length; R.miss = E.length - r.length; R.extra = T.length - r.length; R.off = d + c; R.sd = Math.sqrt(mean(v.map(function (x) { return x * x; }))); R.drift = mean(v.slice(-q)) - mean(v.slice(0, q));
+    var mt = mean(r.map(function (x) { return E[x[0]].t; })), sl = mean(r.map(function (x) { return (E[x[0]].t - mt) * x[1]; })) / (mean(r.map(function (x) { return Math.pow(E[x[0]].t - mt, 2); })) || 1), mid;
+    r.forEach(function (x) { x[1] -= sl * (E[x[0]].t - mt); });
+    mid = r.filter(function (x) { return E[x[0]].on; });
+    // of two beats in all that part, neither can say which of them is off: all strokes are asked then
+    mid.forEach(function (x) { var k = E[x[0]].j + '.' + E[x[0]].k; (on[k] = on[k] || []).push(x[1]); }); on = Object.keys(on).map(function (k) { return mean(on[k]); });
+    mid = rhMid((mid.length < 4 || (on.length === 2 && Math.abs(on[0] - on[1]) > 0.01) ? r : mid).map(function (x) { return x[1]; }));
+    r.forEach(function (x) { var k = E[x[0]].j + '.' + E[x[0]].k; (by[k] = by[k] || []).push(x[1] - mid); });
     Object.keys(by).forEach(function (k) { R.per[k] = mean(by[k]); });
     return R;
   }
+  // taps that were not this pattern are no measure of it, however even: the word for it, or ''
+  function rhTapBad(r) { var all = r.n + r.miss; return r.extra > 0.25 * all ? '패턴과 다름' : r.n < 0.8 * all ? '탭이 빠짐' : ''; }
   function rhTapEnd(S) {
     var P = rhNow(); RH.over = performance.now(); if (!P) return;
     RH.res = S.done ? { id: P.id, r: rhScore(S.log, S.taps), bpm: S.bpm } : null;
-    if (RH.res && RH.res.r.sd !== null && P.id !== 'my') { RH.m[P.id] = Math.round(RH.res.r.sd * 1000); rhSave(); }
+    if (RH.res && RH.res.r.sd !== null && !rhTapBad(RH.res.r) && P.id !== 'my') { RH.m[P.id] = Math.round(RH.res.r.sd * 1000); rhSave(); }
     if (S.done) rhTapDraw(P); else { var p = $('.rh-pad b'); if (p) p.textContent = '시작'; }
   }
-  // the name of a stroke: '2박 &', in a meter of eighths '4번째 칸'
-  function rhName(P, k) { var x = k.split('.'), t = P.bars[x[0]].k[x[1]]; return (P.bars.length > 1 ? (Number(x[0]) + 1) + '마디 ' : '') + (/\/8$/.test(P.m) && P.m !== '12/8' ? Number(x[1]) + 1 + '번째 칸' : (t.b + 1) + '박' + (t.i ? ' ' + t.cnt.trim() : '')); }
+  // the name of a stroke: '2박 &', in a meter of eighths by the number over it, '4번째 칸', '3번째 칸 &'
+  function rhName(P, k) { var x = k.split('.'), t = P.bars[x[0]].k[x[1]]; return (P.bars.length > 1 ? (Number(x[0]) + 1) + '마디 ' : '') + (/\/8$/.test(P.m) && P.m !== '12/8' ? (t.cnt === '&' ? P.bars[x[0]].k[x[1] - 1].cnt + '번째 칸 &' : t.cnt + '번째 칸') : (t.b + 1) + '박' + (t.i ? ' ' + t.cnt.trim() : '')); }
   function rhTapRes(P) {
-    var x = RH.res && RH.res.id === P.id ? RH.res.r : null, ms, far;
+    var x = RH.res && RH.res.id === P.id ? RH.res.r : null, ms, far, bad;
     if (!x) return '<p class="th-t">재는 것은 고르기. 휴대폰과 스피커의 지연은 가운데값으로 빼므로 전체가 늦는지는 나오지 않음</p>';
     if (x.sd === null) return '<p class="th-ask"><b>탭이 모자람</b></p><p class="th-t">패턴의 스트로크마다 한 번씩, 헛손질과 쉼은 빼고</p>';
     ms = Math.round(x.sd * 1000); far = Object.keys(x.per).filter(function (k) { return Math.abs(x.per[k]) >= 0.01; }).sort(function (a, b) { return Math.abs(x.per[b]) - Math.abs(x.per[a]); }).slice(0, 2);
-    return '<p class="rh-sd"><b>±' + ms + ' ms</b><span>' + (ms <= 12 ? '아주 고름' : ms <= 20 ? '고름' : ms <= 35 ? '조금 흔들림' : '흔들림') + ' · ' + RH.res.bpm + ' BPM</span></p>' +
+    bad = rhTapBad(x);
+    return '<p class="rh-sd"><b>' + (bad || '±' + ms + ' ms') + '</b><span>' + (bad ? '±' + ms + ' ms' : ms <= 12 ? '아주 고름' : ms <= 20 ? '고름' : ms <= 35 ? '조금 흔들림' : '흔들림') + ' · ' + RH.res.bpm + ' BPM</span></p>' +
       '<dl class="kv rh-kv"><dt>치우친 자리</dt><dd>' + (far.length ? far.map(function (k) { return esc(rhName(P, k)) + ' <b>' + Math.abs(Math.round(x.per[k] * 1000)) + ' ms ' + (x.per[k] < 0 ? '빠름' : '늦음') + '</b>'; }).join('<br>') : '없음 (모두 10 ms 안)') + '</dd>' +
       '<dt>흐름</dt><dd>' + (Math.abs(x.drift) < 0.02 ? '처음과 끝이 거의 같음' : '뒤로 갈수록 ' + (x.drift < 0 ? '빨라짐' : '늦어짐') + ' (' + Math.abs(Math.round(x.drift * 1000)) + ' ms)') + '</dd>' +
       '<dt>맞은 탭</dt><dd>' + x.n + '/' + (x.n + x.miss) + (x.extra ? ' · 남는 탭 ' + x.extra : '') + '</dd></dl><p class="small mut">화면 터치의 오차가 몇 ms 있어 10 ms 안의 차이는 같은 것으로 보기. 점은 가운데보다 왼쪽이 빠름</p>';
@@ -4206,6 +4220,7 @@
   function rhTapD(P) { var x = RH.res && RH.res.id === P.id && RH.res.r.sd !== null ? RH.res.r.per : null; return x ? P.bars.map(function (B, j) { return B.k.map(function (t, k) { var v = x[j + '.' + k]; return v === undefined ? null : v; }); }) : null; }
   function rhTapPage(P) {
     if (RH.res && RH.res.id !== P.id) RH.res = null;
+    RH.over = -2000; // the moment after the last tap in which a tap too many starts nothing is over with the screen
     return '<p><a href="' + H('learn', 'rhythm', P.id) + '">‹ ' + esc(P.t) + '</a></p><h2 class="th-h">탭으로 재기<span class="n" id="rhbar" aria-hidden="true"></span></h2><div class="rh">' +
       '<div class="rh-wrap">' + rhGrid(P, rhTapD(P)) + '</div>' + rhTempo(P, true) +
       '<button type="button" class="rh-pad" data-rh="pad" aria-describedby="rhpadn"><b>' + (RH.res ? '다시' : '시작') + '</b><span id="rhpadn">한 마디 세고 ' + rhTapBars(P) + '마디 · 스트로크마다 이 자리를 탭</span></button>' + rhSwitch(P) +
@@ -4226,7 +4241,7 @@
   function rhSwSay(P) { return (P.w < 53 ? '곧게' : P.w < 63 ? '살짝' : P.w < 71 ? '셔플' : '점음표에 가까움') + (P.bars[0].c[0] === 4 ? ' · 16분' : ' · 8분'); }
   function rhChords(P) {
     var c = rhChOf(P)[0];
-    return '<div class="seg" role="group" aria-label="코드">' + RHCH.filter(function (x) { return !P.pick || (x[3][0] > 3 && x[2][3] && x[2][4] && x[2][5]); }).map(function (x) { return '<button type="button" data-rh="ch" data-a="' + x[0] + '" aria-pressed="' + (c === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+    return '<div class="seg" role="group" aria-label="코드">' + RHCH.filter(function (x) { return rhFits(P, x); }).map(function (x) { return '<button type="button" data-rh="ch" data-a="' + x[0] + '" aria-pressed="' + (c === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
   }
   function rhKey(P) {
     var K = [['hit', '치기'], ['ghost', '손만 (헛손질)'], ['mute', '뮤트 ×'], ['pm', '팜뮤트'], ['acc', '강세 &gt;'], ['rest', '쉼'], ['bass', '저음 줄']], have = {};
@@ -4976,7 +4991,7 @@
     q.ans = [{ b: 0, m: [T[0]], d: 1 }, { b: 1, m: [T[0] + f], d: 2 }]; q.say = '개방 ' + FBSTR[T[0] % 12] + '에서 ' + f + '칸 = ' + n; q.id = id + n;
   };
   // ---- 리듬 읽기 (v0.36.0, #learn--rhythm--RH1…): six steps in the form of these lessons, from data/rhythm.json. A step has figures (fig: a
-  // bar or two in the words of a pattern, v: a low drum under it) for the picture, the sound, the exercise and the light alike; the
+  // bar or two in the words of a pattern, v: a drum under it) for the picture, the sound, the exercise and the light alike; the
   // questions are bars made here (RHQ), heard and chosen among four pictures
   RHD.steps.forEach(function (s) { THK[s.id] = s; });
   function rhFig(f) { var P = rhMake({ t: f.l || '', m: f.m, c: f.c, s: f.s }, f.w || 50); P.v = f.v; return P; }
@@ -4988,7 +5003,7 @@
       B.k.forEach(function (t, k) {
         var d = (k + 1 < B.n ? B.at[k + 1] : B.len) - B.at[k];
         ev.push({ b: (b0 + B.at[k]) * z, d: d * z, at: key + '-' + j + '.' + k + (o.r ? ' r' + r : ''), c: rhClickAt(B, k, o.click || 'all') ? t.b ? 1 : 2 : 0, f: function (ac, out, t0) {
-          if (P.v && P.v.charAt(k) === 'x') rhHit(ac, out, t0, 'k', 0.95);
+          if (P.v && P.v.charAt(k) === 'x') { rhHit(ac, out, t0, 'k', 0.95); rhHit(ac, out, t0, 'r', 0.5); } // the rim: a phone has no lows, the drum alone is not heard there
           if (!o.on || o.on()) rhStroke(ac, out, t0, t.kind === 'ghost' ? { kind: 'rest' } : t, c, 0.3, true);
         } });
       });
@@ -5029,10 +5044,10 @@
     var A = RHQ[s.k](s), id = function (f) { return f.c + ' ' + f.s + (f.v ? ' ' + f.v : '') + (f.w ? ' ' + f.w : ''); }, R = A[0], P = rhFig(R), o = { in: R.m === '4/4', click: R.m === '4/4' ? 'all' : 'one', k: s.k === 's16' || s.k === 'div' ? 1.25 : 1 }, n = R.m === '4/4' ? 2 : 4;
     q.ask = s.k === 'sw' ? '들린 스윙' : s.k === 'odd' ? '들린 묶음' : '들린 마디'; q.html = true; q.id = q.right = id(R);
     q.opts = (s.k === 'sw' ? A.slice().sort(function (a, b) { return a.w - b.w; }) : thMix(A)).map(function (f) {
-      var F = rhFig(f), g = f.c.split('').join('+'); return [id(f), '<span class="rhq">' + rhMini(F, { w: 132, lab: true, say: f.l || (s.k === 'odd' ? g : rhSay(F.bars[0])) + (f.v ? ', 낮은 북 둘' : '') }) + (f.l || s.k === 'odd' ? '<span>' + (f.l || g) + '</span>' : '') + '</span>'];
+      var F = rhFig(f), g = f.c.split('').join('+'); return [id(f), '<span class="rhq">' + rhMini(F, { w: 132, lab: true, say: f.l || (s.k === 'odd' ? g : rhSay(F.bars[0])) + (f.v ? ', 북 둘' : '') }) + (f.l || s.k === 'odd' ? '<span>' + (f.l || g) + '</span>' : '') + '</span>'];
     });
     q.ev = rhEv(R, 'q', n, o); q.ans = rhEv(R, 'q', 2, Object.assign({}, o, { in: false }));
-    q.say = s.k === 'sw' ? R.l + ': &가 박의 ' + R.w + '% 자리' : s.k === 'odd' ? R.c.split('').join('+') + ' = ' + P.bars[0].n + '칸' : rhSay(P.bars[0]) + (R.v ? ' · 낮은 북은 1과 4' : s.k === 'six' ? ' · 강세 ' + (P.bars[0].k.filter(function (t) { return t.acc; }).length || '없음') : '');
+    q.say = s.k === 'sw' ? R.l + ': &가 박의 ' + R.w + '% 자리' : s.k === 'odd' ? R.c.split('').join('+') + ' = ' + P.bars[0].n + '칸' : rhSay(P.bars[0]) + (R.v ? ' · 북은 1과 4' : s.k === 'six' ? ' · 강세 ' + (P.bars[0].k.filter(function (t) { return t.acc; }).length || '없음') : '');
   };
   // ---- the page of a step
   function rhLesson(l) {
@@ -8956,19 +8971,19 @@
       '<div class="field"><label for="importbox">또는 JSON 붙여넣기</label><textarea id="importbox" placeholder="{&quot;app&quot;:&quot;flexrig&quot;, ...}"></textarea></div><button type="button" class="btn" data-importtxt="1">붙여넣은 기록 가져오기</button>' +
       '<p class="small mut">같은 항목은 최근 기록 우선 · 형식 오류 항목은 건너뜀</p><p id="importmsg" class="small" role="status"></p>' +
       (lsGet('flexrig.v1') ? '<p class="small">v0.2 기록(flexrig.v1) 남아 있음 · 빈 항목만 채움</p><button type="button" class="btn" data-v1import="1">v0.2 체크 다시 가져오기</button>' : '') + '</div>' +
-      '<div class="card"><h3>초기화</h3><p class="small mut">지움: 위 기록 요약의 항목, 내 진행 · 남음: 화면 설정, 가상 기기 Rig, 탭 연습 파일, Tone Lab</p><button type="button" class="btn warn" data-reset="1">' + (UI.resetArm ? '한 번 더 누르면 기록 삭제' : '모든 기록 지우기') + '</button></div>';
+      '<div class="card"><h3>초기화</h3><p class="small mut">지움: 위 기록 요약의 항목, 내 진행, 내 패턴, 리듬 읽기 · 귀로 맞히기 결과 · 남음: 화면 설정, 가상 기기 Rig, 탭 연습 파일, Tone Lab</p><button type="button" class="btn warn" data-reset="1">' + (UI.resetArm ? '한 번 더 누르면 기록 삭제' : '모든 기록 지우기') + '</button></div>';
   }
   // what each format carries (the same fields exportData writes); only JSON can be read back by 가져오기
-  // v0.34.1: the six kinds of records as ● in the file, ○ not in it; the sentence behind it is the list's name
-  var EXPIN = { json: [1, 1, 1, 1, 1, 1], csv: [1, 0, 0, 0, 0, 0], md: [1, 1, 0, 1, 0, 0] };
+  // v0.34.1, v0.36.0: the eight kinds of records as ● in the file, ○ not in it; the sentence behind it is the list's name
+  var EXPIN = { json: [1, 1, 1, 1, 1, 1, 1, 1], csv: [1], md: [1, 1, 0, 1] };
   function expScope(k) {
     return '<div id="expscope"><p class="small">' + { json: '복원용 (가져오기로 되돌림)', csv: '표 계산용 · 체크 기록만 (상태·측정값·환경·증거·메모·시각) · 복원은 JSON으로', md: '읽기용 보고서 · 장비도 · 복원은 JSON으로' }[k] + '</p><ul class="exps" aria-label="' + esc(EXPSCOPE[k]) + '">' +
-      ['체크', '측정', '튜토리얼 · 이론', '음량', '구간 고침', '연습 설정 · 내 진행'].map(function (t, i) { var on = EXPIN[k][i]; return '<li class="' + (on ? 'on' : 'off') + '"><i class="stm ' + (on ? 'on' : 'off') + '" aria-hidden="true"><i></i></i>' + t + '<span class="vh">' + (on ? ' 포함' : ' 빠짐') + '</span></li>'; }).join('') + '</ul></div>';
+      ['체크', '측정', '튜토리얼 · 이론', '음량', '구간 고침', '연습 설정', '리듬 읽기 · 귀로 맞히기', '내 진행 · 내 패턴'].map(function (t, i) { var on = EXPIN[k][i]; return '<li class="' + (on ? 'on' : 'off') + '"><i class="stm ' + (on ? 'on' : 'off') + '" aria-hidden="true"><i></i></i>' + t + '<span class="vh">' + (on ? ' 포함' : ' 빠짐') + '</span></li>'; }).join('') + '</ul></div>';
   }
   var EXPSCOPE = {
-    json: '복원용: 체크·측정·튜토리얼·이론·음량·구간 고침·연습 설정·내 진행 모두 (가져오기로 되돌림)',
-    csv: '표 계산용: 체크 기록만 (상태·측정값·환경·증거·메모·시각) · 측정 기록·튜토리얼·이론·음량·구간 고침·연습 설정·내 진행은 빠짐 · 복원은 JSON으로',
-    md: '읽기용 보고서: 체크 표·측정 기록·음량 실측·장비 · 튜토리얼·이론·구간 고침·연습 설정·내 진행은 빠짐 · 복원은 JSON으로'
+    json: '복원용: 체크·측정·튜토리얼·이론·음량·구간 고침·연습 설정·리듬 읽기·귀로 맞히기·내 진행·내 패턴 모두 (가져오기로 되돌림)',
+    csv: '표 계산용: 체크 기록만 (상태·측정값·환경·증거·메모·시각) · 측정 기록·튜토리얼·이론·음량·구간 고침·연습 설정·리듬 읽기·귀로 맞히기·내 진행·내 패턴은 빠짐 · 복원은 JSON으로',
+    md: '읽기용 보고서: 체크 표·측정 기록·음량 실측·장비 · 튜토리얼·이론·구간 고침·연습 설정·리듬 읽기·귀로 맞히기·내 진행·내 패턴은 빠짐 · 복원은 JSON으로'
   };
   function exportData(kind) {
     var stamp = now();
