@@ -686,7 +686,7 @@
                 if (m2) {
                   lsSet(KEY, JSON.stringify(REC)); STORE.note = '다른 폰·PC에서 바뀐 기록 ' + m2 + '건을 합침'; showStore();
                   var ae2 = document.activeElement;
-                  if (!(ae2 && /^(INPUT|TEXTAREA|SELECT)$/.test(ae2.tagName)) && !$('#dvfp')) route();
+                  if (!(ae2 && /^(INPUT|TEXTAREA|SELECT)$/.test(ae2.tagName)) && !$('#dvfp')) redraw();
                 }
                 // v0.31.0: only a record the other lacks is sent back. Two open phones whose last song differs (ui) answered each
                 // other without an end; ui goes out with this phone's own next change
@@ -696,7 +696,7 @@
           }
           saveRec();
           var ae = document.activeElement;
-          if (n && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) route();
+          if (n && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) redraw();
         }, function (e) { clearTimeout(timer); STORE.err = dbErr(e && e.code) + ' · 이 기기 저장으로 계속'; STORE.state = STORE.local ? 'local' : 'memory'; showStore(); });
       });
     }).catch(function () { /* no account store in this view */ });
@@ -1183,7 +1183,7 @@
   }
   V.home = function () {
     var safety = safetyBanner(), pend = chkPend(), gen = general();
-    if (location.hash === '#home--text') setTimeout(homeText, 0);
+    if (location.hash === '#home--text' && !UI.still) setTimeout(homeText, 0);
     // v0.31.0: hr the Rig of 합주 준비; cr the last song opened, on a phone without records the example (in the fold)
     var hr = homeRig(), cr = gen ? exRig() : hr;
     // v0.34.1: 홈 begins with what was opened last (last), from the first session on; when that is the Rig cr itself, its stage or its
@@ -3284,7 +3284,8 @@
     if (!r) return '<p>Rig를 찾지 못했습니다.</p>';
     seenRig(r);
     var tab = p[1] || 'scene', jump = RIGALIAS[tab];
-    if (jump) { tab = jump[0]; setTimeout(function () { var el = document.getElementById(jump[1]); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }, 0); }
+    if (jump) tab = jump[0];
+    if (jump && !UI.still) { setTimeout(function () { var el = document.getElementById(jump[1]); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }, 0); }
     var s = r.validation.summary || {};
     // v0.34.1: the Rig's picture is its chain in the Scene picked below; the three ways on stand on one row
     var head = '<p><a href="#rig">‹ Rig 목록</a></p><h2>' + esc(r.title) + ' <span class="mut small">' + esc(r.artist) + '</span></h2>' + rigChain(r, curScene(r)) +
@@ -5343,7 +5344,7 @@
       case 'devwipe':
         if (!DV.ui.wipeArm) { DV.ui.wipeArm = true; break; }
         DV.ui.wipeArm = false; try { window.localStorage.removeItem(DKEY); } catch (er) { /* ignore */ }
-        var g1 = DV.g; dvInit(); DV.g = g1; tr('가상 Rig를 모두 프로젝트 설계값으로 되돌림', 'c'); route(); return false;
+        var g1 = DV.g; dvInit(); DV.g = g1; tr('가상 Rig를 모두 프로젝트 설계값으로 되돌림', 'c'); redraw(); return false;
       case 'lsort': DV.ui.sort = { '목록순': 'list', 'A–Z': 'az', 'Z–A': 'za', Color: 'col' }[b] || 'list'; tr('Rig 목록 정렬: ' + b, 'o', 'S01 4.1.2'); break;
       case 'lload': dvReqLoad(a, 'Rig 목록'); break;
       case 'ldel': DV.ui.dlg = { t: 'delete', id: a }; tr('삭제는 All Rigs 목록에서만 (셋리스트에서는 빼기)', 'o', 'S01 4.3.6'); break;
@@ -5446,7 +5447,7 @@
       case 'task': nav(H('dev', 'task', a)); return false;
       case 'coachstop': DV.task = null; tr('실습 그만', 'c'); break;
       case 'coachx': DV.done = null; break;
-      case 'reset': var g0 = DV.g; dvInit(); DV.g = g0; route(); return false;
+      case 'reset': var g0 = DV.g; dvInit(); DV.g = g0; redraw(); return false;
       case 'port': DV.ui.port = a; redraw(); return false;
       case 'conntog': DV.conn[a] = !DV.conn[a]; redraw(); return false;
       case 'view': REC.ui.dvview = a; saveRec(); redraw(); return false;
@@ -5455,7 +5456,7 @@
       case 'midi': midiIn(a === 'pc' ? 'pc' : Number(a), Number(b)); redraw(); return false;
       case 'labtap':
         var t0 = Date.now(); DV.labTaps = (DV.labTaps || []).filter(function (q) { return t0 - q < 2500; }).concat([t0]).slice(-8);
-        if (DV.labTaps.length >= 3) { DV.lab.tempo = DV.lab.tempo || JSON.parse(JSON.stringify(LABDEF.tempo.def)); DV.lab.tempo.bpm = Math.round(60000 / ((DV.labTaps[DV.labTaps.length - 1] - DV.labTaps[0]) / (DV.labTaps.length - 1))); route(); }
+        if (DV.labTaps.length >= 3) { DV.lab.tempo = DV.lab.tempo || JSON.parse(JSON.stringify(LABDEF.tempo.def)); DV.lab.tempo.bpm = Math.round(60000 / ((DV.labTaps[DV.labTaps.length - 1] - DV.labTaps[0]) / (DV.labTaps.length - 1))); redraw(); }
         return false;
       default: return false;
     }
@@ -8650,7 +8651,7 @@
       // 합주 세트리스트. v0.34.1: the song is an object with its chain, the songs one list (songList)
       var hr = homeRig(), name = homeName(hr), gen = general(), set = p[0] === 'set', nt = D.rigs.filter(function (x) { return x.kind === 'song'; }).length;
       function row(t, go, ic, who, say) { return '<li><a href="' + go + '"' + (say ? ' aria-label="' + esc(t + ' · ' + say) + '"' : '') + '><span class="gly">' + ic + '</span><span class="grow"><span class="rn">' + esc(t) + '</span>' + (who ? '<span class="who">' + esc(who) + '</span>' : '') + '</span><span class="chev" aria-hidden="true"></span></a></li>'; }
-      if (set) setTimeout(function () { var el = $('#setl-t'); if (el && location.hash === '#tab--set') el.scrollIntoView({ block: 'start' }); }, 0);
+      if (set && !UI.still) setTimeout(function () { var el = $('#setl-t'); if (el && location.hash === '#tab--set') el.scrollIntoView({ block: 'start' }); }, 0);
       return '<h2>연습</h2>' + SIGN.note('곡 연주 · 탭 · 합주') +
         '<section class="hero nowplay"><a class="obj" href="' + H('rig', hr.id) + '"><b>' + esc(name) + '</b><span>' + esc(hr.kind === 'song' ? hr.artist : hr.title) + '</span><span class="chev" aria-hidden="true"></span></a>' + rigChain(hr, sceneByName(hr, hr.savedScene)) +
         '<div class="row"><a class="btn pri big" href="' + H('play', hr.id) + '" aria-label="연주 시작 · 수동 연주 안내">' + ICON.play + '연주 시작</a></div></section>' +
@@ -9302,12 +9303,12 @@
   function aiCheck(text) {
     var r = aiParse(text);
     UI.aiFix = '';
-    if (r.err) { UI.aiMsg = esc(r.err); route(); return; }
+    if (r.err) { UI.aiMsg = esc(r.err); redraw('#aimsg'); return; }
     var P = rigPlan(r.d), bad = P.errors;
     if (bad.length) {
       UI.aiMsg = '<b>고칠 것 ' + bad.length + '건</b><ul>' + bad.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
       UI.aiFix = aiFixText(bad);
-      route(); return;
+      redraw('#aimsg'); return;
     }
     var id = 'T' + Date.now().toString(36);
     aiTones().unshift({ id: id, name: P.name, t: stamp(), d: r.d });
@@ -9782,12 +9783,12 @@
     $$('#view details').forEach(function (x) { o.f += x.open ? 1 : 0; if (x.open) o.t.push(foldName(x)); });
     return o;
   }
-  function foldName(x) { return (($('summary', x) || x).textContent || '').slice(0, 40); }
+  function foldName(x) { var s = $('summary', x) || x; return ($('b', s) || s).textContent.slice(0, 40); }
   function foldsBack(o, only) {
     var d = $$('#view details'), same = d.length === String(o.f).length;
     d.forEach(function (x, i) {
       if (same) { if (o.f.charAt(i) === '1') x.open = true; else if (!only) x.open = false; }
-      else if (!only && o.t.indexOf(foldName(x)) >= 0) x.open = true; // other folds than then (a record made meanwhile): by their names
+      else if (o.t.indexOf(foldName(x)) >= 0) x.open = true; // other folds than then (a record made meanwhile): by their names
     });
   }
   function keepPlace() {
@@ -9863,8 +9864,23 @@
     var dx = name === 'tab' || name === 'play' || name !== pn ? 0 : (d > pd ? 18 : (d < pd ? -18 : 0));
     moRun($('#view'), dx ? { opacity: [0, 1], transform: ['translateX(' + dx + 'px)', 'translateX(0)'] } : { opacity: [0, 1] }, { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] });
   }
+  // v0.34.2 the one way to draw the screen that stands again after something on it was chosen, kept or deleted: redraw() in place of
+  // route(). What was pressed stays where it was on the glass, folds stay open; redraw('#answer') brings that in sight as well.
+  // PRESS: the control of the last press (Safari gives a pressed button no focus); UI.still: no jump of an address to its part.
   // v0.31.0: with the room segY() put below a short part, without it the page would move up by it
-  function redraw() { var y = window.scrollY || 0, m = view.style.minHeight; route(); view.style.minHeight = m; window.scrollTo(0, y); }
+  var PRESS = null;
+  ['click', 'change'].forEach(function (n) { document.addEventListener(n, function (e) { var c = e.target.closest && e.target.closest('button,a,summary,select,input,textarea'); if (c && (n === 'change' || !/^(SELECT|INPUT|TEXTAREA)$/.test(c.tagName))) PRESS = c; }, true); });
+  function redraw(see) {
+    var y = window.scrollY || 0, m = view.style.minHeight, a = PRESS && view.contains(PRESS) ? PRESS : document.activeElement, k = a && a !== view && view.contains(a) ? fKey(a) : null, t = k ? a.getBoundingClientRect().top : -1, e, r;
+    UI.still = true;
+    try { route(); } finally { UI.still = false; }
+    view.style.minHeight = m;
+    e = k && t >= 0 && t < window.innerHeight ? fFind(view, k) : null;
+    window.scrollTo(0, y);
+    if (e) { PRESS = e; window.scrollTo(0, Math.max(0, Math.round((window.scrollY || 0) + e.getBoundingClientRect().top - t))); }
+    e = see ? $(see, view) : null;
+    if (e) { r = e.getBoundingClientRect(); e.scrollIntoView({ block: r.height > window.innerHeight - 180 ? 'start' : 'nearest' }); }
+  }
   function nav(h) {
     closeSheet();
     if (location.hash === h || (!location.hash && h === '#home')) route(); else { keepPlace(); location.hash = h; }
@@ -9921,18 +9937,18 @@
     if (t.hasAttribute('data-block') && r) { blockSheet(r, Number(t.getAttribute('data-block')), t.getAttribute('data-side')); return; }
     if (t.hasAttribute('data-step')) { var k = t.getAttribute('data-step'), v = t.getAttribute('data-v'); REC.steps[k] = REC.steps[k] === v ? undefined : v; if (!REC.steps[k]) delete REC.steps[k]; REC.ts['steps.' + k] = stamp(); saveRec(); redraw(); return; }
     if (t.hasAttribute('data-tut')) { var id = t.getAttribute('data-tut'), tv = t.getAttribute('data-v'); REC.tut[id] = Object.assign(REC.tut[id] || {}, { st: (REC.tut[id] || {}).st === tv ? undefined : tv, t: stamp() }); saveRec(); redraw(); return; }
-    if (t.hasAttribute('data-cmp')) { var n = t.getAttribute('data-cmp'), i = cmpSel.indexOf(n); if (i >= 0) cmpSel.splice(i, 1); else { cmpSel.push(n); if (cmpSel.length > 2) cmpSel.shift(); } route(); return; }
-    if (t.hasAttribute('data-cmpclear')) { cmpSel = []; route(); return; }
-    if (t.hasAttribute('data-tree')) { var lv = Number(t.getAttribute('data-tree')); UI.tree = (UI.tree || []).slice(0, lv); UI.tree[lv] = t.getAttribute('data-v'); route(); return; }
-    if (t.hasAttribute('data-treereset')) { UI.tree = []; route(); return; }
+    if (t.hasAttribute('data-cmp')) { var n = t.getAttribute('data-cmp'), i = cmpSel.indexOf(n); if (i >= 0) cmpSel.splice(i, 1); else { cmpSel.push(n); if (cmpSel.length > 2) cmpSel.shift(); } redraw(); return; }
+    if (t.hasAttribute('data-cmpclear')) { cmpSel = []; redraw(); return; }
+    if (t.hasAttribute('data-tree')) { var lv = Number(t.getAttribute('data-tree')); UI.tree = (UI.tree || []).slice(0, lv); UI.tree[lv] = t.getAttribute('data-v'); redraw('.tree:last-of-type'); return; }
+    if (t.hasAttribute('data-treereset')) { UI.tree = []; redraw(); return; }
     if (t.hasAttribute('data-maddr')) {
       var mid = t.getAttribute('data-maddr'), m = { t: stamp() };
       $$('[data-m]', view).forEach(function (el) { m[el.getAttribute('data-m')] = el.value; });
       m.id = hid(m);
-      (REC.diag[mid] = REC.diag[mid] || []).unshift(m); saveRec(); route(); return;
+      (REC.diag[mid] = REC.diag[mid] || []).unshift(m); saveRec(); redraw(); return;
     }
-    if (t.hasAttribute('data-mdel')) { var did = t.getAttribute('data-mdel'), gone = REC.diag[did].splice(Number(t.getAttribute('data-i')), 1)[0]; if (gone) REC.ts['diag.' + (gone.id || hid(gone))] = stamp(); if (!REC.diag[did].length) delete REC.diag[did]; saveRec(); route(); return; }
-    if (t.hasAttribute('data-export')) { UI.exp = t.getAttribute('data-export'); route(); return; }
+    if (t.hasAttribute('data-mdel')) { var did = t.getAttribute('data-mdel'), gone = REC.diag[did].splice(Number(t.getAttribute('data-i')), 1)[0]; if (gone) REC.ts['diag.' + (gone.id || hid(gone))] = stamp(); if (!REC.diag[did].length) delete REC.diag[did]; saveRec(); redraw(); return; }
+    if (t.hasAttribute('data-export')) { UI.exp = t.getAttribute('data-export'); redraw(); return; }
     if (t.hasAttribute('data-tccopy')) { copyText($('#tcout'), function (m) { $('#tccopymsg').textContent = m; }); return; }
     if (t.hasAttribute('data-copy')) { copyText($('#exportbox'), function (m) { $('#copymsg').textContent = m; }); return; }
     if (t.hasAttribute('data-rigsave') || t.hasAttribute('data-rigshare')) {
@@ -9948,7 +9964,7 @@
     if (t.hasAttribute('data-aifix')) { copyText($('#aifix'), function (m) { $('#aifixmsg').textContent = m; }); return; }
     if (t.hasAttribute('data-aidel')) {
       var adel = t.getAttribute('data-aidel');
-      if (UI.aiDel !== adel) { UI.aiDel = adel; route(); return; }
+      if (UI.aiDel !== adel) { UI.aiDel = adel; redraw(); return; }
       UI.aiDel = null; AIMEM = aiTones().filter(function (x) { return x.id !== adel; }); UI.aiNoStore = !aiStore(); location.hash = '#ai'; return;
     }
     if (t.hasAttribute('data-savefile')) {
@@ -9966,14 +9982,14 @@
           if (REC.chk[k] && REC.chk[k].st !== 'todo') { v1s++; return; }
           REC.chk[k] = { st: 'done1', note: 'v0.2 체크 이관 (측정값 없음, 다시 가져옴)', t: stamp() }; v1n++;
         });
-        saveRec(); route();
+        saveRec(); redraw();
         var im = $('#importmsg'); if (im) im.textContent = 'v0.2 기록에서 ' + v1n + '건을 채웠습니다' + (v1s ? ' (이미 기록이 있는 ' + v1s + '건은 그대로)' : '') + '.';
       } catch (er) { var im2 = $('#importmsg'); if (im2) im2.textContent = 'v0.2 기록을 읽지 못했습니다: ' + er.message; }
       return;
     }
     if (t.hasAttribute('data-unreset')) { var rs = stamp(); REC.restoreAt = rs > (REC.resetAt || '') ? rs : REC.resetAt + '.1'; saveRec(); importMsg(UI.lastImport || ''); return; }
     if (t.hasAttribute('data-importtxt')) { var box = $('#importbox'); importMsg(box ? box.value : ''); return; }
-    if (t.hasAttribute('data-reset')) { if (UI.resetArm) { var keepUi = REC.ui; REC = blank(); REC.ui = keepUi; delete REC.ui.gen; genSet(); REC.resetAt = stamp(); saveRec(); UI.resetArm = false; } else UI.resetArm = true; route(); return; }
+    if (t.hasAttribute('data-reset')) { if (UI.resetArm) { var keepUi = REC.ui; REC = blank(); REC.ui = keepUi; delete REC.ui.gen; genSet(); REC.resetAt = stamp(); saveRec(); UI.resetArm = false; } else UI.resetArm = true; redraw(); return; }
   });
   view.addEventListener('pointerdown', function (e) {
     if (e.target.closest('[data-pnow]')) { PLAY.sx = e.clientX; PLAY.sy = e.clientY; }
@@ -10017,7 +10033,7 @@
   view.addEventListener('change', function (e) {
     var t = e.target, r = curRig();
     if (t.id === 'tpjson' || t.id === 'tpaud') { tpFile(t); return; }
-    if (t.hasAttribute('data-env')) { REC.env[t.getAttribute('data-env')] = t.value; REC.ts['env.' + t.getAttribute('data-env')] = stamp(); saveRec(); if (t.tagName === 'SELECT') route(); return; }
+    if (t.hasAttribute('data-env')) { REC.env[t.getAttribute('data-env')] = t.value; REC.ts['env.' + t.getAttribute('data-env')] = stamp(); saveRec(); if (t.tagName === 'SELECT') redraw(); return; }
     if (t.hasAttribute('data-rec')) {
       var k = t.getAttribute('data-rec');
       REC.chk[k] = Object.assign(REC.chk[k] || { st: 'todo' }, {}); REC.chk[k][t.getAttribute('data-f')] = t.value; REC.chk[k].t = stamp();

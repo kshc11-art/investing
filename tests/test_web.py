@@ -34962,6 +34962,84 @@ def w55_ways(browser, kw):
     ok(not errs, "W55 ways page errors: %r" % errs[:3])
 
 
+def w56_make(browser, kw):
+    """v0.34.2 what the person makes (Rig, levels, AI tone, files, 홈): a screen drawn again after something on it was chosen, kept or
+    deleted stays where it is, the answer in sight; the meter's numbers are typed as they stand; nothing of one's own goes on one tap."""
+    import facts as FACTS
+    errs = []
+
+    def phone(state="rec", rec=None, vp=(390, 844), h="", uiz=None, ai=None):
+        c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}))
+        c.add_init_script("if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(rec or FACTS.STATES[state])))
+        if uiz:
+            c.add_init_script("localStorage.setItem('flexrig.uiz', '%s')" % uiz)
+        if ai:
+            c.add_init_script("if (!localStorage.getItem('flexrig.aitones')) localStorage.setItem('flexrig.aitones', %s)" % json.dumps(json.dumps(ai)))
+        p = c.new_page()
+        p.on("pageerror", lambda e: errs.append(str(e)))
+        p.goto(URL + h)
+        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+        p.wait_for_timeout(150)
+        return c, p
+
+    # ---- 1. drawn again in place (m2-4, m2-5, m2-6): what was pressed stays where it was on the glass, also where Safari gives a
+    # button no focus; 150 ms later too (the jump of an address to its part must not come back)
+    MID = "q => { const e = document.querySelector('#view ' + q); if (document.activeElement) document.activeElement.blur(); window.scrollTo(0, Math.max(0, e.getBoundingClientRect().top + scrollY - 300)); const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(scrollY)]; }"
+    TOP = "q => { const e = document.querySelector('#view ' + q); return [e ? Math.round(e.getBoundingClientRect().top) : null, Math.round(scrollY)]; }"
+    PRESS = "([q, v]) => { const e = document.querySelector('#view ' + q); if (v !== null) { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); } else e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); }"
+    SEEN = "q => { const e = document.querySelector('#view ' + q); if (!e) return false; const r = e.getBoundingClientRect(), b = document.querySelector('nav.tabs').getBoundingClientRect().top, h = document.querySelector('.hdr').getBoundingClientRect().bottom; return r.height > 0 && r.top >= h - 1 && Math.min(r.bottom, r.top + 200) <= b + 1; }"
+    AI = {"id": "T1", "name": "WARM CLEAN", "t": "2026-12-31 10:00:00", "d": {"rig": "WARM CLEAN", "blocks": [{"slot": 1, "block": "Gray Comp", "params": {"Sustain": 40}}], "scenes": {"A1 CLEAN": {"1": "O"}}, "savedScene": "A1 CLEAN", "tempo": {"mode": "Current"}, "path": "Straight"}}
+
+    def still(p, what, q, v=None, after=None, before=None):
+        if before:
+            p.evaluate(before)
+        a = p.evaluate(MID, q)
+        p.evaluate(PRESS, [q, v])
+        p.wait_for_timeout(150)
+        b = p.evaluate(TOP, after or q)
+        end = p.evaluate("() => document.documentElement.scrollHeight - innerHeight")  # a page that became shorter ends there
+        ok(a[1] > 60 and b[0] is not None and (abs(b[0] - a[0]) <= 2 if not after else abs(b[1] - min(a[1], end)) <= 2), "W56 in place: %s (top %r, then %r)" % (what, a, b))
+        return b
+    c, p = phone(vp=(390, 700), ai=[AI])
+    go(p, "#diag--env")
+    for k, v in (("fs2", 1), ("fs3", 1)):
+        still(p, "장비 상태 %s" % k, "#env-" + k, p.evaluate("([k, i]) => document.querySelector('#view #env-' + k).options[i].value", [k, v]))
+    go(p, "#diag--item--E04")
+    still(p, "E04 기록 추가", "[data-maddr]", before="() => { const e = document.querySelector('#view [data-m=s1]'); if (e) e.value = '40'; }")
+    still(p, "E04 기록 지움", "[data-mdel]", after="[data-maddr]")
+    go(p, "#diag--records")
+    still(p, "내보내기 형식", "[data-export='csv']")
+    still(p, "모든 기록 지우기, 첫 누름", "[data-reset]")
+    go(p, "#learn--model--k-drive")
+    still(p, "이펙터 비교", "[data-cmp]")
+    go(p, "#rig--YOU--diff")
+    p.wait_for_timeout(100)
+    still(p, "비교할 Scene at an address of a part", "#dB", "A3 LEAD")
+    go(p, "#ai--T1")
+    still(p, "AI 톤 지우기, 첫 누름", "[data-aidel]")
+    go(p, "#ai")
+    p.fill("#aibox", "no json here")
+    p.evaluate(MID, "[data-aicheck]")
+    p.evaluate(PRESS, ["[data-aicheck]", None])
+    p.wait_for_timeout(150)
+    ok(p.evaluate(SEEN, "#aimsg") and "JSON" in p.inner_text("#aimsg"), "W56 in place: the answer of 검사 후 저장 is in sight (%r, y %r)" % (p.inner_text("#aimsg"), p.evaluate("scrollY")))
+    c.close()
+    # 6번 현: the next question in sight; on a phone without records the card of 장비 상태 stays open at its first choice
+    c, p = phone(vp=(390, 700), h="#diag")
+    for n in (1, 2):
+        y = p.evaluate("() => { const l = document.querySelectorAll('#view [data-tree]'), e = l[l.length - 1]; window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 400); const y = scrollY; e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return Math.round(y); }")
+        p.wait_for_timeout(150)
+        r = p.evaluate("() => { const l = document.querySelectorAll('#view [data-tree]'), e = l[l.length - 1].getBoundingClientRect(); return [Math.round(scrollY), e.top > 50 && e.bottom < document.querySelector('nav.tabs').getBoundingClientRect().top]; }")
+        ok(r[0] >= y > 0 and r[1], "W56 in place: 6번 현 answer %d, the next question in sight (%r, %r)" % (n, y, r))
+    c.close()
+    c, p = phone("gen", vp=(390, 700), h="#diag")
+    p.evaluate("() => { document.querySelector('#view #env-fs2').closest('details').open = true; }")
+    b = still(p, "장비 상태, the first record of a phone", "#env-fs2", p.evaluate("() => document.querySelector('#view #env-fs2').options[1].value"))
+    ok(p.evaluate("() => document.querySelector('#view #env-fs2').closest('details').open"), "W56 in place: the card of 장비 상태 stays open at the first choice")
+    c.close()
+    ok(not errs, "W56 page errors: %r" % errs[:3])
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -35147,6 +35225,7 @@ def main():
             w55_signs(browser, kw)
             w55_learn(browser, kw)
             w55_rig(browser, kw)
+            w56_make(browser, kw)
             w55_dev(browser, kw)
             w55_ways(browser, kw)
             w8(browser, name, shots)
