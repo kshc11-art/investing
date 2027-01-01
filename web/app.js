@@ -364,6 +364,12 @@
   var REC = null;
   var ST = { todo: '미실시', pass: '통과', fail: '실패', partial: '부분', blocked: '보류', done1: '완료(v0.2 이관)' };
   var STORE = { local: false, ref: null, state: 'memory', note: '', err: '', timer: null, busy: false, again: false, last: '', retried: false };
+  // a progression of 키와 진행 as it is kept ([KY]): a name, a key, chords by number with their beats, a tempo
+  function kyClean(v) {
+    var n = str(v.n).trim().slice(0, 40);
+    if (!n || typeof v.s !== 'string' || !/^(?:(?:I|i|ii°|ii|iii|♭III|IV|iv|V|v|vi|vii°|♭VI|♭VII):[124](?: (?=\S)|$)){1,16}$/.test(v.s) || !/^[A-G][♯♭]?$/.test(str(v.k))) return undefined;
+    var x = { t: str(v.t), n: n, k: v.k, s: v.s, b: v.b >= 40 && v.b <= 200 ? Math.round(v.b) : 90 }; if (v.m) x.m = 1; return x;
+  }
   function blank() { return { v: 3, env: {}, tut: {}, steps: {}, chk: {}, diag: {}, lvl: {}, bpm: {}, ui: {}, perf: {}, prac: {}, ts: {}, resetAt: '', restoreAt: '' }; }
   // A measurement gets a stable id from its content, so the same entry has the same id on every phone and a deletion can travel.
   function hid(m) { var x = [m.t, m.stage, m.val, m.pick, m.path, m.thr, m.note, m.s1, m.s2, m.s3, m.s4, m.s5, m.s6].join('|'), h = 5381; for (var i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) | 0; return 'm' + (h >>> 0).toString(36); }
@@ -400,8 +406,8 @@
     each('lvl', function (k, v) { return isObj(v) && (v.m === '' || (typeof v.m === 'number' && isFinite(v.m))) ? (v.u === 'm' ? { m: v.m, t: str(v.t), u: 'm' } : { m: v.m, t: str(v.t) }) : undefined; });
     each('bpm', function (k, v) { return typeof v === 'number' && v >= 20 && v <= 300 ? v : undefined; });
     each('ui', function (k, v) { return typeof v === 'string' ? v.slice(0, 100) : undefined; });
-    each('prac', function (k, v) { return isObj(v) && /^P\d{2}$/.test(k) && v.st === 'done' ? { t: str(v.t), st: 'done' } : undefined; });
-    each('ts', function (k, v) { return typeof v === 'string' && /^(steps|env|bpm|perf|diag)\./.test(k) ? v.slice(0, 25) : undefined; });
+    each('prac', function (k, v) { return isObj(v) && /^K[0-9a-z]{1,13}$/.test(k) ? kyClean(v) : isObj(v) && /^P\d{2}$/.test(k) && v.st === 'done' ? { t: str(v.t), st: 'done' } : undefined; });
+    each('ts', function (k, v) { return typeof v === 'string' && /^(steps|env|bpm|perf|diag|prac)\./.test(k) ? v.slice(0, 25) : undefined; });
     if (typeof o.resetAt === 'string') r.resetAt = o.resetAt.slice(0, 25);
     if (typeof o.restoreAt === 'string') r.restoreAt = o.restoreAt.slice(0, 25);
     // perf: song sections the person re-ordered or rewrote on this phone (scene must exist in the rig)
@@ -1156,6 +1162,7 @@
     play: '<path class="f" d="M7.500 4.800v14.400l11.500-7.200z"/>', theory: '<path d="M15.200 17.800V2.800"/><ellipse class="f" style="stroke:none" cx="12.400" cy="18.400" rx="3" ry="1.950" transform="rotate(-18 12.400 18.400)"/><ellipse class="f" style="stroke:none" cx="12.400" cy="13" rx="3" ry="1.950" transform="rotate(-18 12.400 13)"/><ellipse class="f" style="stroke:none" cx="12.400" cy="7.600" rx="3" ry="1.950" transform="rotate(-18 12.400 7.600)"/>',
     fx: '<path d="M7.500 3.500h9a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM5.500 11.800h13"/><circle class="f" cx="9.300" cy="7.600" r="1.500"/><circle class="f" cx="14.700" cy="7.600" r="1.500"/><circle cx="12" cy="16.200" r="2"/>',
     neck: '<path d="M3 5h18M3 9.700h18M3 14.300h18M3 19h18M9 5v14M15 5v14"/><circle class="f" cx="12" cy="9.700" r="1.300"/><circle class="f" cx="6" cy="14.300" r="1.300"/><circle class="f" cx="18" cy="14.300" r="1.300"/>',
+    key: '<circle cx="12" cy="12" r="9"/><circle class="f" cx="12" cy="12" r="2.600"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.600 5.600l2.900 2.900M15.500 15.500l2.900 2.900M5.600 18.400l2.900-2.900M15.500 8.500l2.900-2.900"/>',
     beat: 'M9.300 3.500h5.400L19 20.500H5zM6.300 15.500h11.400M12 15.500 17.500 6.500', lab: 'M9.500 3.500h5M10.500 3.500v6L5.200 18a1.700 1.700 0 0 0 1.400 2.600h10.800a1.700 1.700 0 0 0 1.400-2.600L13.500 9.500v-6M7.800 14.500h8.400',
     hand: 'M9.500 12V5.300a1.600 1.600 0 0 1 3.200 0v5l4.900 1.100a2.200 2.200 0 0 1 1.700 2.500l-.700 4a3.500 3.500 0 0 1-3.400 2.800h-2.900a4 4 0 0 1-3.200-1.600L5.200 14.300a1.500 1.500 0 0 1 2.300-1.900z',
     rig: '<path d="M10 12h4"/><path d="M4.500 8h3.500a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-3.500a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z"/><path class="f" d="M16 8h3.500a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z"/>',
@@ -1197,6 +1204,7 @@
     if (p[0] === 'map') return mapView();
     if (p[0] === 'fb') return fbView();
     if (p[0] === 'rhythm') return rhView();
+    if (p[0] === 'key') return kyView();
     if (p[0] === 'theory') return p[1] ? thLesson(p[1]) : thList();
     if (p[0] === 'sound') return soundView();
     if (p[0] === 'fx') return p[1] === 'chain' ? fxChainView() : (p[1] === 'lab' ? tlView() : (p[1] ? fxLesson(p[1]) : fxList()));
@@ -1251,7 +1259,7 @@
   var LIC = {
     '#learn--theory': SIGN.svg(DOOR.theory),
     '#learn--first': SIGN.svg(DOOR.hand), '#learn--feature': GICON.fs, '#learn--tone': SIGN.svg(KD.s.eq), '#learn--advanced': GICON.cloud, '#learn--fx': SIGN.svg(DOOR.fx), '#learn--effects': SIGN.svg('M4 5.5h6v6H4zM14 5.5h6v6h-6zM4 14.5h6v6H4zM14 14.5h6v6h-6z'),
-    '#learn--fb': SIGN.svg(DOOR.neck), '#learn--rhythm': SIGN.svg(DOOR.beat), '#learn--map': SIGN.svg('M9 4.5 3.5 7v13L9 17.5l6 2.5 5.5-2.5v-13L15 7zM9 4.5v13M15 7v13')
+    '#learn--fb': SIGN.svg(DOOR.neck), '#learn--key': SIGN.svg(DOOR.key), '#learn--rhythm': SIGN.svg(DOOR.beat), '#learn--map': SIGN.svg('M9 4.5 3.5 7v13L9 17.5l6 2.5 5.5-2.5v-13L15 7zM9 4.5v13M15 7v13')
   };
   // ------------------------------------------------------------ 홈 (v0.35.0)
   // [group ('' without a heading), name, picture, address, size (2: a button in the row on top, the first of them white)]. An address without '#' is one of
@@ -1260,9 +1268,9 @@
     ['', 'TAB 연습', DOOR.tab, '#tab--tabs', 2],
     ['', '리모컨', SIGN.def.real[4], 'remote', 2],
     ['연습', '지판', DOOR.neck, '#learn--fb', 1],
+    ['연습', '키와 진행', DOOR.key, '#learn--key', 1],
     ['연습', '리듬', DOOR.beat, '#learn--rhythm', 1],
     ['연습', '연주 무대', DOOR.play, 'play', 1],
-    ['연습', '음량 맞추기', TIC.lvl, 'level', 1],
     ['배우기', '기타 이론', DOOR.theory, '#learn--theory', 1],
     ['배우기', '이펙터 학습', DOOR.fx, '#learn--fx', 1],
     ['배우기', '음색 설계', KD.s.eq, '#learn--tone', 1],
@@ -1272,7 +1280,7 @@
     ['톤과 기기', 'Tone Lab', DOOR.lab, '#learn--fx--lab', 1],
     ['톤과 기기', '가상 기기', KD.s.dev, '#dev', 1],
     ['톤과 기기', '기기 사용법', DOOR.hand, '#learn--first', 1],
-    ['톤과 기기', '연결', GICON.conn, '#dev--conn', 1],
+    ['톤과 기기', '음량 맞추기', TIC.lvl, 'level', 1],
     ['톤과 기기', '문제 해결', DOOR.fix, '#diag--troubles', 1],
     ['톤과 기기', '기기 확인', KD.s.sel, '#diag--checks', 1]
   ];
@@ -1313,7 +1321,7 @@
 
   // the ten parts of 레슨: [its name, its address]
   function learnParts() {
-    return [['기타 이론', '#learn--theory']].concat(D.tutorials.order.map(function (c) { return [CATS[c], H('learn', c)]; })).concat([['이펙터 학습', '#learn--fx'], ['이펙터 사전', '#learn--effects'], ['지판', '#learn--fb'], ['리듬', '#learn--rhythm'], ['매뉴얼 지도', '#learn--map']]);
+    return [['기타 이론', '#learn--theory']].concat(D.tutorials.order.map(function (c) { return [CATS[c], H('learn', c)]; })).concat([['이펙터 학습', '#learn--fx'], ['이펙터 사전', '#learn--effects'], ['지판', '#learn--fb'], ['키와 진행', '#learn--key'], ['리듬', '#learn--rhythm'], ['매뉴얼 지도', '#learn--map']]);
   }
 
   function seglearn(cat) {
@@ -3462,10 +3470,10 @@
     if (!ac || !ev.length) return;
     var master = ac.createGain(), lim = ac.createDynamicsCompressor(); lim.threshold.value = -6; lim.ratio.value = 12; master.gain.value = 0.8; master.connect(lim); lim.connect(ac.destination);
     FXD.master = lim; FXD.mgain = master; FXD.src = []; FXD.key = 'th:' + key; FXD.hash = location.hash; tpWake(true);
-    var i = 0, pb = 0, tb = ac.currentTime + 0.12, last = null, bed = null, marks = [], end = ev[ev.length - 1].b + (ev[ev.length - 1].d || 1), spb = function () { return 60 / (o.bpm ? o.bpm() : 100); };
+    var i = 0, pb = 0, tb = ac.currentTime + 0.12, last = null, bed = null, marks = [], end = function () { var z = ev[ev.length - 1]; return z.b + (z.d || 1); }, spb = function () { return 60 / (o.bpm ? o.bpm() : 100); };
     FXD.end = function () { thLit(''); thBtns(); if (o.end) o.end(); };
     var sched = function () {
-      for (; i < ev.length; i++) {
+      for (; i < ev.length || (o.more && o.more(ev)); i++) { // more: a sound that goes on asks for its next beat when it is due
         var e = ev[i], t = tb + (e.b - pb) * spb();
         if (t > ac.currentTime + 0.15) return;
         tb = t; pb = e.b;
@@ -3480,13 +3488,13 @@
         }
         if (e.at !== undefined) marks.push([t, e.at]);
       }
-      if (ac.currentTime > tb + (end - pb) * spb()) fxStop();
+      if (ac.currentTime > tb + (end() - pb) * spb()) fxStop();
     };
     sched(); FXD.tick = setInterval(sched, 40);
     var me = FXD.end, draw = function () {
       if (FXD.end !== me) return;
       var a = null; while (marks.length && marks[0][0] <= ac.currentTime) a = marks.shift()[1];
-      if (a !== null) thLit(a);
+      if (a !== null) { if (o.lit) o.lit(a); thLit(a); }
       requestAnimationFrame(draw);
     };
     requestAnimationFrame(draw); thBtns();
@@ -3859,10 +3867,11 @@
       sec('play', '쳐 보기', '<p class="th-ask"><b id="thdo">' + thTx(l.play.x, C) + '</b></p><div id="thtab">' + thTab(thSeq(l, C)) + '</div>' + thPlayRow(l)) +
       sec('quiz', '맞혀 보기', '<div id="thquiz">' + thQuiz(l) + '</div>') +
       sec('use', '어디에 쓰나', '<div id="thuse">' + thUse(l, C) + '</div>') +
-      '<div class="tut-end"><div class="row"><button type="button" class="btn" data-tut="' + id + '" data-v="done" aria-pressed="' + d + '" aria-label="이 레슨 ' + (d ? '완료됨' : '완료') + '">' + (d ? '완료됨 ✓' : '완료') + '</button>' + (l.tool ? '<button type="button" class="btn ghost" data-th="tool">지판에서 보기 ›</button>' : '') + '</div></div>' +
+      '<div class="tut-end"><div class="row"><button type="button" class="btn" data-tut="' + id + '" data-v="done" aria-pressed="' + d + '" aria-label="이 레슨 ' + (d ? '완료됨' : '완료') + '">' + (d ? '완료됨 ✓' : '완료') + '</button>' + (l.tool ? '<button type="button" class="btn ghost" data-th="tool">지판에서 보기 ›</button>' : '') + (l.key ? '<button type="button" class="btn ghost" data-th="tokey">키와 진행 ›</button>' : '') + '</div></div>' +
       '<div class="row fx-nav">' + (p ? '<a class="btn ghost" href="' + H('learn', 'theory', p.id) + '" aria-label="' + esc('이전 ' + p.t) + '"><span>‹ 이전</span></a>' : '') + (n ? '<a class="btn ' + (d ? 'pri' : 'ghost') + '" href="' + H('learn', 'theory', n.id) + '" aria-label="' + esc('다음 ' + n.t) + '"><span>' + esc(n.t) + ' ›</span></a>' : '<a class="btn ' + (d ? 'pri' : 'ghost') + '" href="#learn--fb"><span>지판 ›</span></a>') + '</div></div>';
   }
   function thCmd(c, a) {
+    if (location.hash === '#learn--key') { kyCmd(c, a); return; }
     var l = THK[(location.hash.split('--')[2])], C, p, x, Q;
     if (!l) return; C = thCtx(l);
     if (c === 'play') {
@@ -3900,6 +3909,7 @@
       Q = THQ; if (FXD.key) fxStop(); Q.i++; Q.pick = undefined;
       if (Q.i > 4) { REC.tut[l.id + '.q'] = { q: Q.res.filter(Boolean).length, t: stamp() }; saveRec(); thQDraw(l, '[data-th="quiz"]'); return; }
       Q.q = thAsk(l.quiz[Q.i], Q.q); thQDraw(l, '#thask'); if (Q.q.ev) thPlay('q', Q.q.ev, {});
+    } else if (c === 'tokey') { kyLoad(thOf(l.key, C).map(function (x) { return [x, 4]; }), C.root, false); nav('#learn--key');
     } else if (c === 'tool') { FB.mode = l.tool.mode; FB.root = fbPc(C.root); FB.sp = { name: C.root }; FB.tun = 'std'; FB.win = -1; FB.info = ''; if (l.tool.sc) FB.sc = l.tool.sc; if (l.tool.ch) FB.ch = l.tool.ch; fbSave(); nav('#learn--fb'); }
   }
   document.addEventListener('click', function (e) {
@@ -3907,6 +3917,179 @@
     if (t) { e.preventDefault(); if (!t.disabled && t.getAttribute('aria-disabled') !== 'true') thCmd(t.getAttribute('data-th'), t.getAttribute('data-a')); return; }
     g = e.target.closest && e.target.closest('.thd[data-thm]');
     if (g && !g.classList.contains('q')) thPlay('dot', [{ b: 0, m: [Number(g.getAttribute('data-thm'))], at: g.getAttribute('data-at').split(' ')[0], d: 2 }], {});
+  });
+  // ------------------------------------------------------- 키와 진행 (v0.35.0, #learn--key)
+  // [KY] the circle of fifths, the chords of a key, and a progression of up to sixteen of them that goes round. A chord is kept as its roman
+  // number (thRoman), so another key moves all of them and another mode puts the same degree in its place; names, notes, shapes and
+  // sounds come from [TH] and [FB], which this only reads. KY.seq: [[number, beats 1 | 2 | 4] …]; sel: the one picked; now: the one on the
+  // neck; what can be taken back in undo. Kept by name in REC.prac as K…: {t, n: name, k: key, m: minor, s: 'I:4 V:4', b: BPM}
+  var KYMAJ = ['C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'D♭', 'A♭', 'E♭', 'B♭', 'F'], KYMIN = ['A', 'E', 'B', 'F♯', 'C♯', 'G♯', 'D♯', 'B♭', 'F', 'C', 'G', 'D'];
+  var KYALT = { 'F♯:0': 'G♭', 'G♭:0': 'F♯', 'D♯:1': 'E♭', 'E♭:1': 'D♯' }; // six sharps or six flats: both are written
+  var KYNUM = [['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'], ['i', 'ii°', '♭III', 'iv', 'v', 'V', '♭VI', '♭VII']], KYLEND = [['♭III', 'iv', 'v', '♭VI', '♭VII'], ['I', 'IV']];
+  // the same degree in the other mode: [from a major key, from a minor one]
+  var KYTO = [{ I: 'i', ii: 'ii°', iii: '♭III', IV: 'iv', vi: '♭VI', 'vii°': '♭VII' }, { i: 'I', 'ii°': 'ii', '♭III': 'iii', iv: 'IV', v: 'V', '♭VI': 'vi' }];
+  var KYMAX = 16, KYKEEP = 20, KYB = [1, 2, 4], KYP = null;
+  var KY = { root: 'C', min: false, sh: '', bpm: 90, click: true, seq: [], add: false, sel: -1, now: 'I', undo: null, was: null, del: '', msg: '', kmsg: '' };
+  function kySeq(s) {
+    return String(s || '').split(' ').map(function (x) { var p = x.split(':'); return [p[0], Number(p[1])]; }).filter(function (x) { return KYNUM[0].concat(KYNUM[1]).indexOf(x[0]) >= 0 && KYB.indexOf(x[1]) >= 0; }).slice(0, KYMAX);
+  }
+  function kyStr(q) { return q.map(function (x) { return x.join(':'); }).join(' '); }
+  function kyRoot(r, min) { return (min ? KYMIN : KYMAJ).indexOf(r) >= 0 || !!KYALT[r + ':' + (min ? 1 : 0)]; }
+  (function () {
+    try {
+      var s = JSON.parse(localStorage.getItem('flexrig.key') || 'null'); if (!s) return;
+      if (kyRoot(s.root, !!s.min)) { KY.root = s.root; KY.min = !!s.min; }
+      if (s.sh === 'E' || s.sh === 'A') KY.sh = s.sh;
+      if (s.bpm >= 40 && s.bpm <= 200) KY.bpm = Math.round(s.bpm);
+      KY.click = s.click !== false; KY.seq = kySeq(s.seq); KY.sel = KY.seq.length - 1; KY.now = KY.min ? 'i' : 'I';
+    } catch (e) { /* as it opens */ }
+  })();
+  function kySave() { try { localStorage.setItem('flexrig.key', JSON.stringify({ root: KY.root, min: KY.min, sh: KY.sh, bpm: KY.bpm, click: KY.click, seq: kyStr(KY.seq) })); } catch (e) { /* this viewer only */ } }
+  function kyCh(rn) { return thRoman(KY.root, rn); }
+  function kyHold(rn) { return thHold(kyCh(rn), KY.sh); }
+  // what a place of the circle is called: the one of six sharps goes by its flats beside a key with flats
+  function kyAt(i, min) { var at = kyIdx(); return i === 6 && (at === 6 ? KY.root.charAt(1) === '♭' : at > 6) ? (min ? 'E♭' : 'G♭') : (min ? KYMIN : KYMAJ)[i]; }
+  function kyIdx() { return (KY.min ? KYMIN : KYMAJ).map(fbPc).indexOf(fbPc(KY.root)); }
+  function kyLab(r, min) { return r + (min ? 'm' : ''); }
+  function kyKeep() { return Object.keys(REC.prac).filter(function (k) { return k.charAt(0) === 'K'; }).sort(function (a, b) { return REC.prac[a].t < REC.prac[b].t ? 1 : -1; }); }
+  function kyKey(root, min) {
+    // another key: the numbers stay. Another mode: each on its degree, and back again as it was if nothing was changed in between
+    if (min !== KY.min) {
+      var s = kyStr(KY.seq), w = KY.was, f = function (r) { return KYTO[KY.min ? 1 : 0][r] || r; }, q = w && w.now === s ? kySeq(w.seq) : KY.seq.map(function (x) { return [f(x[0]), x[1]]; });
+      if (KYP) KYP.cur = q[KY.seq.indexOf(KYP.cur)] || null;
+      KY.was = { now: kyStr(q), seq: s }; KY.seq = q; KY.now = f(KY.now);
+    }
+    KY.root = root; KY.min = min;
+  }
+  function kyLoad(q, root, min, bpm) { KY.undo = KY.seq.length ? { seq: KY.seq, root: KY.root, min: KY.min } : null; KY.root = root; KY.min = min; KY.seq = q; KY.sel = q.length - 1; KY.was = null; if (bpm) KY.bpm = bpm; KY.now = q.length ? q[0][0] : min ? 'i' : 'I'; if (KYP) { KYP.cur = null; KYP.i = 0; } kySave(); }
+  // ---- the parts of the page, each drawn again when something in it changed
+  function kyCircle() {
+    var h = '', i, at = kyIdx(), R = [166, 116, 64], p = function (r, a) { a = a * Math.PI / 180; return (170 + r * Math.sin(a)).toFixed(1) + ' ' + (170 - r * Math.cos(a)).toFixed(1); };
+    [false, true].forEach(function (min) {
+      for (i = 0; i < 12; i++) {
+        var on = min === KY.min && i === at, r = kyAt(i, min), by = (i - at + 12) % 12, c = on ? 'on1' : min === KY.min && (by === 1 || by === 11) ? 'by' : i === at ? 're' : '', a = i * 30, o = min ? R[1] : R[0], n = min ? R[2] : R[1];
+        h += '<g class="kyk ' + c + '" role="radio" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-th="key" data-a="' + r + ':' + (min ? 1 : 0) + '" data-at="k-' + kyLab(r, min) + '" aria-label="' + esc(r + (min ? ' 마이너' : ' 메이저') + (c === 'by' ? ', ' + (by === 1 ? (min ? 'v' : 'V') : min ? 'iv' : 'IV') : '')) + '"><path d="M' + p(o, a - 15) + 'A' + o + ' ' + o + ' 0 0 1 ' + p(o, a + 15) + 'L' + p(n, a + 15) + 'A' + n + ' ' + n + ' 0 0 0 ' + p(n, a - 15) + 'Z"/>' +
+          '<text x="' + p((o + n) / 2, a).split(' ')[0] + '" y="' + (Number(p((o + n) / 2, a).split(' ')[1]) + 6).toFixed(1) + '" text-anchor="middle"' + (min ? ' class="mi"' : '') + '>' + esc(kyLab(r, min)) + '</text></g>';
+      }
+    });
+    var s = kySig();
+    return '<svg class="kyc" viewBox="0 0 340 340" role="radiogroup" aria-label="5도권: 바깥 메이저, 안쪽 마이너">' + h + '<g aria-hidden="true"><text class="kyn" x="170" y="168" text-anchor="middle">' + esc(kyLab(KY.root, KY.min)) + '</text><text class="kyg" x="170" y="192" text-anchor="middle">' + (s.length ? s[0].slice(1) + ' ' + s.length : '♯♭ 0') + '</text></g></svg>';
+  }
+  // the sharps or flats of the key in the order they are written
+  function kySig() {
+    var N = thSet(KY.min ? 'min' : 'maj').map(function (t) { return fbSpell(KY.root, t); }).filter(function (n) { return n.length > 1; }), O = 'FCGDAEB';
+    if (N.length && N[0].charAt(1) === '♭') O = 'BEADGCF';
+    return N.sort(function (a, b) { return O.indexOf(a.charAt(0)) - O.indexOf(b.charAt(0)); });
+  }
+  function kyInfo() {
+    var s = kySig(), at = kyIdx(), near = [[kyAt((at + 11) % 12, KY.min), KY.min, KY.min ? 'iv' : 'IV', fbSpell(KY.root, thT('4'))], [kyAt((at + 1) % 12, KY.min), KY.min, KY.min ? 'v' : 'V', fbSpell(KY.root, thT('5'))], [fbSpell(KY.root, thT(KY.min ? 'b3' : '6')), !KY.min, '나란한조']], alt = KYALT[KY.root + ':' + (KY.min ? 1 : 0)];
+    if (alt) near.push([alt, KY.min, '같은 소리']);
+    return '<div class="seg kym" role="group" aria-label="메이저 마이너"><button type="button" data-th="mode" data-a="0" aria-pressed="' + !KY.min + '">메이저</button><button type="button" data-th="mode" data-a="1" aria-pressed="' + KY.min + '">마이너</button></div>' +
+      '<p class="th-t kysig">' + (s.length ? (s[0].charAt(1) === '♯' ? '샵 ' : '플랫 ') + s.length + ': ' + s.map(function (n) { return '<b class="th-n">' + thFl(n) + '</b>'; }).join(' ') : '샵도 플랫도 없음') + '</p>' +
+      thCells(thSet(KY.min ? 'min' : 'maj').map(function (t) { return { n: fbSpell(KY.root, t), u: t.l, c: t.d === 1 ? 'r' : '', at: 'n-' + t.k }; }), { small: true, name: kyLab(KY.root, KY.min) + ' 키의 일곱 음' }) +
+      '<div class="thr kynear" style="--n:' + near.length + '" role="group" aria-label="가까운 키">' + near.map(function (x) { var n = kyLab(x[0], x[1]), u = x[2] + (x[3] && x[3] !== x[0] ? ' (' + x[3] + ')' : ''); return '<button type="button" class="thc" data-th="key" data-a="' + x[0] + ':' + (x[1] ? 1 : 0) + '" data-n="' + n + '" data-u="' + esc(u) + '" aria-label="' + esc(x[0] + (x[1] ? ' 마이너' : ' 메이저') + ', ' + u) + '"><b>' + thFl(n) + '</b><span>' + thFl(u) + '</span></button>'; }).join('') + '</div>';
+  }
+  function kyPal() {
+    var m = KY.min ? 1 : 0, cell = function (lend) { return function (r) { var c = kyCh(r); return { n: c.n, u: r, c: lend ? 'h' : r === 'I' || r === 'i' ? 'r' : '', at: 'c-' + r, a: r, th: 'ch', say: c.n + ' ' + r + (KY.add ? ' 담기,' : '') }; }; };
+    return '<div class="kyh"><h3 class="sech">이 키의 코드</h3><button type="button" class="btn sm" data-th="add" aria-pressed="' + KY.add + '">' + SIGN.svg(KY.add ? 'M6 12.5l4 4L18 8' : 'M12 5.5v13M5.5 12h13') + '진행에 담기</button></div>' + thCells(KYNUM[m].map(cell(false)), { name: '이 키의 코드', cls: ' kyp' }) +
+      '<details class="more kyl"' + (KY.lend ? ' open' : '') + '><summary><span>' + (m ? '메이저' : '마이너') + '에서 빌린 코드</span></summary>' + thCells(KYLEND[m].map(cell(true)), { name: '빌린 코드', cls: ' kyp five' }) + '</details>';
+  }
+  function kyList() {
+    var q = KY.seq, x = q[KY.sel], own = KYNUM[KY.min ? 1 : 0], h = '<h3 class="sech">진행<span class="n">' + q.length + '/' + KYMAX + '</span></h3>';
+    if (!q.length) h += '<p class="th-t">' + (KY.add ? '위의 코드를 누르면 여기에' : '진행에 담기를 켜고 위의 코드를 누르거나, 아래에서 하나로 시작') + '</p>';
+    else h += '<div class="kys" role="group" aria-label="진행">' + q.map(function (y, i) {
+      var c = kyCh(y[0]);
+      return '<button type="button" class="thc' + (own.indexOf(y[0]) < 0 ? ' h' : '') + '" data-th="sel" data-a="' + i + '" data-at="s' + i + '" data-n="' + esc(c.n) + '" data-u="' + esc(y[0]) + '" data-b="' + y[1] + '" aria-pressed="' + (i === KY.sel) + '" aria-label="' + esc((i + 1) + '번째 ' + c.n + ' ' + y[0] + ', ' + y[1] + '박') + '"><b>' + thFl(c.n) + '</b><span>' + thFl(y[0]) + '</span><span class="kyb" aria-hidden="true">' + '<i></i>'.repeat(y[1]) + '</span></button>';
+    }).join('') + '</div>' + (x ? '<div class="row kye" role="group" aria-label="' + esc('고른 코드 ' + kyCh(x[0]).n) + '"><button type="button" class="btn sm" data-th="mv" data-a="-1" aria-label="앞으로"' + (KY.sel ? '' : ' disabled') + '>‹</button><button type="button" class="btn sm" data-th="mv" data-a="1" aria-label="뒤로"' + (KY.sel < q.length - 1 ? '' : ' disabled') + '>›</button><button type="button" class="btn sm" data-th="rm" aria-label="빼기">' + SIGN.svg('M7 7l10 10M17 7 7 17') + '</button>' +
+      '<div class="seg" role="group" aria-label="길이">' + KYB.map(function (b) { return '<button type="button" data-th="beat" data-a="' + b + '" aria-pressed="' + (x[1] === b) + '" aria-label="' + b + '박"><span class="kyb" aria-hidden="true">' + '<i></i>'.repeat(b) + '</span></button>'; }).join('') + '</div></div>' : '');
+    h += (q.length ? '<div class="row th-go">' + thBtn('loop', '돌리기', true) + '<button type="button" class="btn" data-th="clr">비우기</button>' : '<div class="row">') + (KY.undo ? '<button type="button" class="btn ghost" data-th="undo">되돌리기</button>' : '') + '</div>';
+    if (q.length) h += '<div class="rh-bpm"><span class="grow"><b id="kybpm">' + KY.bpm + '</b> BPM</span><button type="button" class="btn sm" data-th="click" aria-pressed="' + KY.click + '">박자</button><button type="button" class="btn sm" data-th="bpm" data-a="-5" aria-label="5 BPM 느리게">−5</button><button type="button" class="btn sm" data-th="bpm" data-a="5" aria-label="5 BPM 빠르게">+5</button><input type="range" min="40" max="200" step="1" value="' + KY.bpm + '" id="kyrng" aria-label="빠르기 (BPM)"></div>';
+    return h + '<p class="small" id="thmsg" role="status">' + esc(KY.msg) + '</p>';
+  }
+  function kyNeck() {
+    var c = kyCh(KY.now), N = kyHold(KY.now), all = KY.seq.map(function (x) { return kyHold(x[0]); }).concat([N]), w = thWin([].concat.apply([], all), 5);
+    return '<h3 class="sech">지판 <b class="kyw">' + thFl(c.n) + '</b></h3>' + thNeck(N.map(function (z) { return Object.assign(z, { l: thT(z.k).l, c: z.k === '1' ? 'r' : '', at: 'd-' + z.st }); }), { lo: Math.max(1, w.lo), hi: w.hi, name: c.n + ': ' + thSay(N), data: ' data-p="ky" data-root="' + esc(c.root) + '" data-t="' + c.type + '"' }) +
+      '<div class="seg kyf" role="group" aria-label="근음이 있는 줄">' + [['', '가까운 자리'], ['E', '6번 줄'], ['A', '5번 줄']].map(function (x) { return '<button type="button" data-th="sh" data-a="' + x[0] + '" aria-pressed="' + (KY.sh === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  }
+  function kyMore() {
+    var P = ((THK.TH07 || { see: [] }).see.filter(function (x) { return x.p === 'progs'; })[0] || { of: [] }).of, K = kyKeep(), to = function (r) { return KY.min ? KYTO[0][r] || r : r; };
+    return '<h3 class="sech">자주 쓰는 진행</h3><div class="thpg" role="group" aria-label="자주 쓰는 진행">' + P.map(function (x, i) { var q = x[0].split(' ').map(to); return '<button type="button" data-th="start" data-a="' + i + '" aria-label="' + esc(q.join(' ') + (KY.min ? '' : ', ' + x[1]) + ', 이것으로 시작') + '"><b>' + esc(q.join(' ')) + '</b><span>' + thFl(KY.min ? q.map(function (r) { return kyCh(r).n; }).join(' ') : x[1]) + '</span></button>'; }).join('') + '</div>' +
+      '<h3 class="sech">내 진행<span class="n">' + K.length + '/' + KYKEEP + '</span></h3>' + (KY.seq.length ? '<div class="row kyv"><input type="text" id="kyname" maxlength="40" aria-label="진행 이름" placeholder="' + esc(kyName()) + '"><button type="button" class="btn" data-th="keep">저장</button></div>' : K.length ? '' : '<p class="th-t">만든 진행을 이름으로 저장 · 기록과 함께 내보내짐</p>') + '<p class="small" id="kymsg" role="status">' + esc(KY.kmsg) + '</p>' +
+      (K.length ? '<ul class="kyo">' + K.map(function (k) { var v = REC.prac[k]; return '<li><button type="button" class="kyr" data-th="open" data-a="' + k + '"><b>' + esc(v.n) + '</b><span class="small mut">' + thFl(kyLab(v.k, v.m) + ' · ' + kySeq(v.s).map(function (x) { return x[0]; }).join(' ') + ' · ' + v.b + ' BPM') + '</span></button><button type="button" class="btn sm" data-th="del" data-a="' + k + '" aria-label="' + esc(v.n + (KY.del === k ? ' 한 번 더 누르면 지움' : ' 지우기')) + '">' + (KY.del === k ? '한 번 더' : '지우기') + '</button></li>'; }).join('') + '</ul>' : '');
+  }
+  function kyName() { return kyLab(KY.root, KY.min) + ' ' + KY.seq.map(function (x) { return x[0]; }).join(' '); }
+  function kyView() {
+    return '<h2>키와 진행</h2>' + SIGN.note('5도권 · 키의 코드 · 진행 만들기') + seglearn('key') + '<div class="th ky"><div id="kyc">' + kyCircle() + '</div><div id="kyi">' + kyInfo() + '</div><div id="kyp">' + kyPal() + '</div><div id="kyq">' + kyList() + '</div><div id="kyn">' + kyNeck() + '</div><div id="kym">' + kyMore() + '</div></div>';
+  }
+  // what changed, by its letters; the focus and the light stay where they are
+  function kyDraw(what) {
+    var F = { c: kyCircle, i: kyInfo, p: kyPal, q: kyList, n: kyNeck, m: kyMore }, a = document.activeElement, k = a && a.getAttribute && a.getAttribute('data-th'), v = k && a.getAttribute('data-a'), ring = a && a.getAttribute && a.getAttribute('role') === 'radio', nm = $('#kyname'), txt = nm && nm.value, e;
+    what.split('').forEach(function (x) { var b = $('#ky' + x); if (b) b.innerHTML = F[x](); });
+    if (txt && $('#kyname')) $('#kyname').value = txt;
+    if (KYP && FXD.key === 'th:loop') thLit(KYP.at);
+    if (k && !document.contains(a)) { e = ring ? $('.kyk[aria-checked=true]') : $$('#view .ky [data-th="' + k + '"]').filter(function (y) { return y.getAttribute('data-a') === v && !y.disabled; })[0] || (k === 'rm' || k === 'mv' || k === 'clr' || k === 'undo' ? $('#kyq [aria-pressed=true]') || $('#kyq [data-th=undo]') : null); if (e) { try { e.focus({ preventScroll: true }); } catch (x) { e.focus(); } } }
+  }
+  function kyTap(rn, at) { KY.now = rn; thPlay('tap', [{ b: 0, m: kyHold(rn).map(function (z) { return z.m; }), g: 0.03, at: at, d: 2 }], {}); }
+  // the next beat, asked for when it is due: what is changed while it goes round is heard from there on
+  function kyNext(ev) {
+    var q = KY.seq, s = KYP, i; if (!q.length) return false;
+    i = s.cur ? q.indexOf(s.cur) : -1;
+    if (i < 0 || s.b >= s.cur[1]) { i = (i < 0 ? s.i : i + 1) % q.length; s.cur = q[i]; s.b = 0; if (!i) s.n = 0; }
+    s.i = i; ev.push({ b: ev.length, c: KY.click ? (s.n % 4 ? 1 : 2) : 0, m: kyHold(s.cur[0]).map(function (z) { return z.m; }), g: s.b ? 0.02 : 0.03, at: 's' + i + ' c-' + s.cur[0], d: 1 });
+    s.b++; s.n++; return true;
+  }
+  function kyLoop() {
+    KYP = { cur: null, i: 0, b: 0, n: 0, at: '' };
+    var ev = []; kyNext(ev);
+    thPlay('loop', ev, { bpm: function () { return KY.bpm; }, more: kyNext, lit: function (at) { KYP.at = at; var r = /c-(\S+)/.exec(at); if (r && r[1] !== KY.now) { KY.now = r[1]; kyDraw('n'); } }, end: function () { KYP = null; } });
+  }
+  function kyCmd(c, a) {
+    var on = FXD.key === 'th:loop', q = KY.seq, x, p; KY.msg = KY.kmsg = ''; if (c !== 'del') KY.del = '';
+    if (c === 'play') { if (on) fxStop(); else kyLoop(); return; }
+    if (c === 'key' || c === 'mode') {
+      if (c === 'key') { p = a.split(':'); kyKey(p[0], p[1] === '1'); } else { x = a === '1'; kyKey(KYALT[KY.root + ':' + a] ? KY.root : (x ? KYMIN : KYMAJ)[(x ? KYMIN : KYMAJ).map(fbPc).indexOf(fbPc(KY.root))], x); }
+      if (!on) { KY.now = KY.min ? 'i' : 'I'; } kySave(); kyDraw('cipqnm'); if (!on) kyTap(KY.now, 'k-' + kyLab(KY.root, KY.min) + ' c-' + KY.now); return;
+    }
+    if (c === 'ch') {
+      if (KY.add) {
+        if (q.length >= KYMAX) { KY.msg = '열여섯 개까지 담김'; kyDraw('q'); return; }
+        KY.undo = null; q.splice(KY.sel < 0 ? q.length : KY.sel + 1, 0, [a, q[KY.sel] ? q[KY.sel][1] : 4]); KY.sel = KY.sel < 0 ? q.length - 1 : KY.sel + 1; kySave(); KY.now = on ? KY.now : a; kyDraw('qnm'); if (on) return;
+      } else { KY.now = a; kyDraw('n'); }
+      kyTap(a, 'c-' + a); return;
+    }
+    if (c === 'add') { KY.add = !KY.add; kyDraw('pq'); return; }
+    if (c === 'sel') { KY.sel = Number(a); if (!on) KY.now = q[KY.sel][0]; kyDraw(on ? 'q' : 'qn'); if (!on) kyTap(KY.now, 's' + a); return; }
+    if (c === 'beat') { q[KY.sel][1] = Number(a); KY.undo = null; }
+    else if (c === 'mv') { x = KY.sel + Number(a); if (x < 0 || x >= q.length) return; p = q.splice(KY.sel, 1)[0]; q.splice(x, 0, p); KY.sel = x; KY.undo = null; }
+    else if (c === 'rm') { KY.undo = { seq: q.slice(), root: KY.root, min: KY.min }; q.splice(KY.sel, 1); KY.sel = Math.min(KY.sel, q.length - 1); }
+    else if (c === 'clr') kyLoad([], KY.root, KY.min);
+    else if (c === 'undo') { x = KY.undo; if (!x) return; kyLoad(x.seq, x.root, x.min); KY.undo = null; kyDraw('cip'); }
+    else if (c === 'start') { x = THK.TH07.see.filter(function (y) { return y.p === 'progs'; })[0].of[Number(a)][0].split(' '); kyLoad(x.map(function (r) { return [KY.min ? KYTO[0][r] || r : r, 4]; }), KY.root, KY.min); }
+    else if (c === 'bpm') { kyBpm(KY.bpm + Number(a)); return; }
+    else if (c === 'click') KY.click = !KY.click;
+    else if (c === 'sh') { KY.sh = a; kySave(); kyDraw('n'); if (!on) kyTap(KY.now, 'c-' + KY.now); return; }
+    else if (c === 'keep') {
+      x = ($('#kyname').value.trim() || kyName()).slice(0, 40); p = 'K' + hid({ note: x }).slice(1);
+      if (!REC.prac[p] && kyKeep().length >= KYKEEP) KY.kmsg = '스무 개까지 · 하나를 지우면 저장됨';
+      else { REC.prac[p] = kyClean({ t: stamp(), n: x, k: KY.root, m: KY.min, s: kyStr(q), b: KY.bpm }); saveRec(); $('#kyname').value = ''; KY.kmsg = x + ' 저장됨'; }
+    } else if (c === 'open') { x = REC.prac[a]; if (!x) return; kyLoad(kySeq(x.s), x.k, !!x.m, x.b); kyDraw('cip'); }
+    else if (c === 'del') { if (KY.del !== a) KY.del = a; else { delete REC.prac[a]; REC.ts['prac.' + a] = stamp(); KY.del = ''; saveRec(); } kyDraw('m'); return; }
+    else return;
+    if (on && !KY.seq.length) fxStop();
+    if (!on && KY.seq[KY.sel]) KY.now = KY.seq[KY.sel][0];
+    kySave(); kyDraw('qnm');
+    if (c === 'start' || c === 'open') { x = $('#kyq'); if (x && x.getBoundingClientRect().top < 0) x.scrollIntoView({ block: 'start' }); }
+  }
+  function kyBpm(v) { KY.bpm = Math.max(40, Math.min(200, v)); var b = $('#kybpm'), r = $('#kyrng'); if (b) b.textContent = KY.bpm; if (r) r.value = KY.bpm; kySave(); }
+  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'kyrng') kyBpm(Number(e.target.value)); });
+  document.addEventListener('toggle', function (e) { if (e.target && e.target.classList && e.target.classList.contains('kyl')) KY.lend = e.target.open; }, true);
+  // the circle by keyboard: one stop, the arrows go round and from ring to ring
+  document.addEventListener('keydown', function (e) {
+    var t = e.target.closest && e.target.closest('.kyk'), i, min, d = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: 0, ArrowDown: 0 }[e.key]; if (!t) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); kyCmd('key', t.getAttribute('data-a')); return; }
+    if (d === undefined) return;
+    e.preventDefault(); i = (kyIdx() + d + 12) % 12; min = e.key === 'ArrowUp' ? false : e.key === 'ArrowDown' ? true : KY.min;
+    if (d || min !== KY.min) kyCmd('key', kyAt(i, min) + ':' + (min ? 1 : 0));
   });
   // ------------------------------------------------------- tones
   function tonesView(sel) {
@@ -7547,12 +7730,12 @@
   var EXPIN = { json: [1, 1, 1, 1, 1, 1], csv: [1, 0, 0, 0, 0, 0], md: [1, 1, 0, 1, 0, 0] };
   function expScope(k) {
     return '<div id="expscope"><p class="small">' + { json: '복원용 (가져오기로 되돌림)', csv: '표 계산용 · 체크 기록만 (상태·측정값·환경·증거·메모·시각) · 복원은 JSON으로', md: '읽기용 보고서 · 장비도 · 복원은 JSON으로' }[k] + '</p><ul class="exps" aria-label="' + esc(EXPSCOPE[k]) + '">' +
-      ['체크', '측정', '튜토리얼 · 이론', '음량', '구간 고침', '연습 설정'].map(function (t, i) { var on = EXPIN[k][i]; return '<li class="' + (on ? 'on' : 'off') + '"><i class="stm ' + (on ? 'on' : 'off') + '" aria-hidden="true"><i></i></i>' + t + '<span class="vh">' + (on ? ' 포함' : ' 빠짐') + '</span></li>'; }).join('') + '</ul></div>';
+      ['체크', '측정', '튜토리얼 · 이론', '음량', '구간 고침', '연습 설정 · 내 진행'].map(function (t, i) { var on = EXPIN[k][i]; return '<li class="' + (on ? 'on' : 'off') + '"><i class="stm ' + (on ? 'on' : 'off') + '" aria-hidden="true"><i></i></i>' + t + '<span class="vh">' + (on ? ' 포함' : ' 빠짐') + '</span></li>'; }).join('') + '</ul></div>';
   }
   var EXPSCOPE = {
-    json: '복원용: 체크·측정·튜토리얼·이론·음량·구간 고침·연습 설정 모두 (가져오기로 되돌림)',
-    csv: '표 계산용: 체크 기록만 (상태·측정값·환경·증거·메모·시각) · 측정 기록·튜토리얼·이론·음량·구간 고침·연습 설정은 빠짐 · 복원은 JSON으로',
-    md: '읽기용 보고서: 체크 표·측정 기록·음량 실측·장비 · 튜토리얼·이론·구간 고침·연습 설정은 빠짐 · 복원은 JSON으로'
+    json: '복원용: 체크·측정·튜토리얼·이론·음량·구간 고침·연습 설정·내 진행 모두 (가져오기로 되돌림)',
+    csv: '표 계산용: 체크 기록만 (상태·측정값·환경·증거·메모·시각) · 측정 기록·튜토리얼·이론·음량·구간 고침·연습 설정·내 진행은 빠짐 · 복원은 JSON으로',
+    md: '읽기용 보고서: 체크 표·측정 기록·음량 실측·장비 · 튜토리얼·이론·구간 고침·연습 설정·내 진행은 빠짐 · 복원은 JSON으로'
   };
   function exportData(kind) {
     var stamp = now();
@@ -7618,6 +7801,7 @@
   // v0.25.2 (GPT review v0.6.0 U1): '화면 404' (the page the device shows without the remote) is the remote's too
   var STOOLS = [['Tone Lab', '#learn--fx--lab', '톤랩 블록 조합 순서 직렬 병렬 DI 파일 음량 맞춤 주파수'], ['TAB 연습', '#tab--tabs', '채보 tab 악보 음원 구간 반복 속도 연습', '', ['tab 연습', '탭 연습', '탭', 'tab'], '탭 연습'],
     ['지판', '#learn--fb', '지판 fretboard 코드 스케일 음정 이론 키', '', ['지판', '지판·이론', '지판이론', '지판 이론'], '지판·이론 지판이론'], ['리듬', '#learn--rhythm', '리듬 스트로크 strum 다운 업 뮤트 패턴'],
+    ['키와 진행', '#learn--key', '5도권 · 키의 코드 · 진행 만들기', '', ['키와 진행', '5도권', '오도권', '5도 서클', '서클', '서클 오브 피프스', 'circle of fifths', 'circle', '진행 만들기', '코드 진행 만들기', '루프', '루프 만들기', 'loop', '백킹', '백킹 만들기', '반주 만들기', '관계 키'], '키와 진행 5도권 오도권 5도 서클 서클 서클 오브 피프스 circle of fifths circle 진행 만들기 코드 진행 만들기 루프 루프 만들기 loop 백킹 백킹 만들기 반주 만들기 관계 키 키 조표 코드 진행 나란한조'],
     ['이펙터 학습', '#learn--fx', '이펙터 원리 순서 직렬 병렬 시연음'], ['이펙터 사전', '#learn--effects', '모델 사전 앰프 이펙터 목록'],
     ['가상 기기', '#dev', 'Flex Prime 화면 풋스위치 노브 연습 가상 기기'], ['매뉴얼 지도', '#learn--map', '매뉴얼 지도 user guide 메뉴'],
     ['기기 확인', '#diag--checks', '기기 확인 실기 체크 점검 항목'], ['먼저 확인할 것', '#diag--checks', '기기 확인', '', ['먼저 확인할 것', '먼저 확인']], ['증상별 문제 해결', '#diag--troubles', '문제 해결 증상 증상별 고장'],

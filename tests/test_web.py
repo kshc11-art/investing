@@ -566,7 +566,7 @@ ROUTES = ["#home", "#tone", "#rig--LEMON--compare", "#learn", "#learn--map", "#l
           "#find", "#doc--19", "#doc--07", "#file--sources-license-headrush-core-toolkit-txt", "#rig--HYSTERIA--cue",
           "#play--LEMON-DT", "#play--MASTER-D", "#send", "#send--HYSTERIA",
           "#dev", "#dev--HYSTERIA", "#dev--tasks", "#dev--labs", "#dev--lab--eq", "#dev--lab--pitch", "#dev--lab--tail", "#dev--lab--midi", "#dev--conn", "#dev--task--P01",
-          "#learn--advanced", "#learn--sound", "#tab", "#tab--set", "#tab--YOU", "#learn--fx", "#learn--fx--delay", "#learn--fx--chain", "#learn--fx--lab", "#learn--fb", "#learn--rhythm",
+          "#learn--advanced", "#learn--sound", "#tab", "#tab--set", "#tab--YOU", "#learn--fx", "#learn--fx--delay", "#learn--fx--chain", "#learn--fx--lab", "#learn--fb", "#learn--key", "#learn--rhythm",
           "#remote", "#remote--setup", "#remote--daily", "#remote--help", "#remote--update", "#remote--safety"]
 FIRSTS = ("#home", "#learn", "#tone", "#rig", "#tab", "#diag")  # v0.31.0: drawn in two ways (general() of web/app.js)
 VIEWS = ("home", "tone", "learn", "rig", "diag", "find", "doc", "file", "play", "send", "dev", "tab", "ai", "remote")
@@ -28674,8 +28674,8 @@ def w47_first(browser, kw):
         ok(sech(page) == ["다음 단계", "레슨", "빠른 설정", "기기 사용법"], "W47 first b) %s: 가상 기기, 다음 단계, then 레슨 (%r)" % (r, sech(page)))
         lt = page.evaluate(TOP, ['#view a[href="#dev"]', "#view .cue", "sech:레슨", "#view ul.picks.parts", "#view .folds", "#view ul.list"])
         qk = page.locator("#view h3.sech:text-is('빠른 설정') + .folds").count()
-        ok(None not in lt and lt == sorted(lt) and page.locator("#view .cue").count() == 1 and page.locator("#view ul.picks.parts a").count() == 10 and qk == 1,  # v0.35.0 기타 이론 the tenth
-           "W47 first b) %s: one 다음 단계, under 레슨 its ten parts, 빠른 설정, the lessons of 기기 사용법 (%r, 빠른 설정 %d)" % (r, lt, qk))
+        ok(None not in lt and lt == sorted(lt) and page.locator("#view .cue").count() == 1 and page.locator("#view ul.picks.parts a").count() == 11 and qk == 1,  # v0.35.0 기타 이론 and 키와 진행
+           "W47 first b) %s: one 다음 단계, under 레슨 its eleven parts, 빠른 설정, the lessons of 기기 사용법 (%r, 빠른 설정 %d)" % (r, lt, qk))
         if r == "#learn":
             new += [hd[0] if hd else "", hd[2] if hd and hd[2] else ""] + ([part[0] or ""] + [" ".join(x[:2]) for x in (part[1] or [])] if part else [])
     for h, name in (("#learn--tone", "음색 설계"), ("#learn--first", "기기 사용법")):  # v0.35.0 a part is a page of its own name (it was 레슨)
@@ -29236,7 +29236,7 @@ def w50_first(browser, kw):
             o.append("a %s -> %s" % (says.get(x[1], x[1]), x[3]))
         return o
     LEARN = [("기타 이론", "#learn--theory"), ("기기 사용법", "#learn--first"), ("기능별 튜토리얼", "#learn--feature"), ("음색 설계", "#learn--tone"), ("고급·파일·펌웨어", "#learn--advanced"), ("이펙터 학습", "#learn--fx"),
-             ("이펙터 사전", "#learn--effects"), ("지판", "#learn--fb"), ("리듬", "#learn--rhythm"), ("매뉴얼 지도", "#learn--map")]  # v0.35.0 기타 이론 first, 지판 the tool alone
+             ("이펙터 사전", "#learn--effects"), ("지판", "#learn--fb"), ("키와 진행", "#learn--key"), ("리듬", "#learn--rhythm"), ("매뉴얼 지도", "#learn--map")]  # v0.35.0 기타 이론 first, 지판 the tool alone
     STRIP = ["b " + y[0] for y in LEARN]
     DOOR = "a 조작 실습 · 화면 · 풋스위치 · 노브 눌러 보기 가상 기기 가상 -> #dev"
 
@@ -29314,7 +29314,7 @@ def w50_first(browser, kw):
     # both 배우기 addresses of a phone with records show one screen
     go(p, "#learn--first")
     o = p.evaluate(W50_OUT)
-    ok(o[0] == "h 기기 사용법" and o[1:11] == STRIP and [x.split(" -> ")[1] for x in o if " -> " in x] == ["#learn--tut--" + t["id"] for t in first] and not [x for x in o if MINE in x], "W50 first a) own: #learn--first is its list with its own name (%r)" % o[:12])
+    ok(o[0] == "h 기기 사용법" and o[1:12] == STRIP and [x.split(" -> ")[1] for x in o if " -> " in x] == ["#learn--tut--" + t["id"] for t in first] and not [x for x in o if MINE in x], "W50 first a) own: #learn--first is its list with its own name (%r)" % o[:12])
     c.close()
 
     # ---- b) no number of a tutorial on a list; it is on the tutorial's own screen and in 찾기
@@ -29434,7 +29434,7 @@ def w50_first(browser, kw):
     ok(cue()[0] == "기기 사용법 완료" and "a 기기 사용법 7/7 -> #learn--first" in p.evaluate(W50_OUT), "W50 first e) seven done: 기기 사용법 완료, 7/7 (%r)" % cue())
     go(p, "#learn--first")
     o = p.evaluate(W50_OUT)
-    ok(o[0] == "h 기기 사용법" and o[1:11] == STRIP and [x.split(" -> ")[1] for x in o if " -> " in x] == ["#learn--tut--" + t["id"] for t in first[1:8]] and o[-1].startswith("+ " + MINE), "W50 first e) gen #learn--first: the strip, the seven, the fold (%r)" % o)
+    ok(o[0] == "h 기기 사용법" and o[1:12] == STRIP and [x.split(" -> ")[1] for x in o if " -> " in x] == ["#learn--tut--" + t["id"] for t in first[1:8]] and o[-1].startswith("+ " + MINE), "W50 first e) gen #learn--first: the strip, the seven, the fold (%r)" % o)
     c.close()
 
     # what that step shows first is the connectors it names: the ports stand before the virtual unit, and the page names no
@@ -35608,7 +35608,7 @@ def w55_dev(browser, kw):
     ok(p.evaluate("() => Array.from(document.querySelectorAll('#view .list a')).every(a => a.querySelector('[data-sg]'))"), "W55 dev checks: an open circle until it is recorded")
     # the list of a format is what its file holds
     go(p, "#diag--records")
-    for k, on in (("json", ["체크", "측정", "튜토리얼 · 이론", "음량", "구간 고침", "연습 설정"]), ("csv", ["체크"]), ("md", ["체크", "측정", "음량"])):
+    for k, on in (("json", ["체크", "측정", "튜토리얼 · 이론", "음량", "구간 고침", "연습 설정 · 내 진행"]), ("csv", ["체크"]), ("md", ["체크", "측정", "음량"])):
         p.locator("[data-export='%s']" % k).click()
         p.wait_for_timeout(60)
         l = p.evaluate("() => Array.from(document.querySelectorAll('#expscope li')).map(e => e.textContent.trim())")
@@ -38222,6 +38222,7 @@ def w57_thlook(browser, kw):
         q.fill("#importbox", txt)
         q.click("[data-importtxt]")
         q.wait_for_timeout(150)
+        ok("건 가져옴" in q.inner_text("#importmsg"), "W57 the file is taken (%r)" % q.inner_text("#importmsg"))
         return q.evaluate(KEPT)
     c2 = browser.new_context(**kw)
     q = c2.new_page()
@@ -38244,7 +38245,10 @@ def w57_thlook(browser, kw):
     O = json.loads(q.evaluate("() => JSON.stringify(window.FLEXAPP.REC())"))
     for x in O["tut"].values():
         x.pop("q", None)  # v0.34.2 reads a file and writes it again without what it does not know
-    r = [read(q, json.dumps(O)), read(q, json.dumps(dict(O, tut={k: v for k, v in O["tut"].items() if "." not in k})))]
+    wrap = lambda d: json.dumps({"app": "flexrig", "schema": "flexrig-records/3", "data": d})
+    O2 = dict(O, tut={k: dict(v, t="2027-01-01 00:00:00") for k, v in O["tut"].items() if "." not in k})
+    ok(len(O["tut"]) == 2 and not [x for x in O["tut"].values() if "q" in x], "W57 the record of an older phone has the time of the questions and no result (%r)" % O["tut"])
+    r = [read(q, wrap(O)), read(q, wrap(O2))]
     ok(r == [["done", mine]] * 2, "W57 a record that went through an older phone takes nothing away (%r)" % r)
     q.wait_for_timeout(1100)
     go(q, "#learn--theory--TH01")
@@ -38893,6 +38897,326 @@ def w57_solo(browser, kw):
     ok(not errs, "W57 solo: no page error (%r)" % errs[:2])
 
 
+
+# 키와 진행: the keys as they are written round the circle, and what the chords on the degrees of a key are
+W58_MAJ, W58_MIN = "C G D A E B F♯ D♭ A♭ E♭ B♭ F".split(), "A E B F♯ C♯ G♯ D♯ B♭ F C G D".split()
+W58_SIG = {"major": [0, 1, 2, 3, 4, 5, 6, -5, -4, -3, -2, -1], "G♭": -6}
+W58_NUM = {0: "I ii iii IV V vi vii°".split(), 1: "i ii° ♭III iv v V ♭VI ♭VII".split()}
+W58_LEND = {0: "♭III iv v ♭VI ♭VII".split(), 1: "I IV".split()}
+W58_TO = {"I": "i", "ii": "ii°", "iii": "♭III", "IV": "iv", "V": "V", "vi": "♭VI", "vii°": "♭VII", "v": "v", "iv": "iv", "♭VI": "♭VI", "♭III": "♭III", "♭VII": "♭VII"}  # a number of a major key, in the minor key of the same root
+
+
+def w58_key(browser, kw):
+    """v0.35.0 키와 진행 (#learn--key): the circle of fifths, the chords of a key and a progression that goes round. Every name, sign, degree, chord,
+    place and sound is worked out here from the steps of a scale and the tuning; the progression is heard as it is written, also when
+    it is changed while it sounds; what is kept goes with the record."""
+    errs = []
+
+    def phone(vp=None, uiz=None, init=None):
+        c = browser.new_context(**dict(kw, **({"viewport": {"width": vp[0], "height": vp[1]}} if vp else {})))
+        c.add_init_script(TH_STUB)
+        for s in ([init] if init else []) + (["localStorage.setItem('flexrig.uiz', '%s')" % uiz] if uiz else []):
+            c.add_init_script(s)
+        q = c.new_page()
+        q.on("pageerror", lambda e: errs.append(str(e)))
+        q.goto(URL)
+        q.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+        return c, q
+    c, p = phone()
+
+    def hit(th, a=None):
+        """a press where a finger would: on the letters of a place of the circle, on a button"""
+        s = '#view [data-th="%s"]' % th + ('[data-a="%s"]' % a if a is not None else "")
+        e = p.locator(s + " text" if th == "key" and p.locator(s + " text").count() else s).first
+        e.click(force=th == "key")
+
+    def cells(sel):
+        return p.evaluate("s => [...document.querySelectorAll(s + ' .thc')].map(e => [e.dataset.n, e.dataset.u, e.dataset.a || e.getAttribute('data-a') || ''])", sel)
+
+    def prog():
+        return p.evaluate("() => [...document.querySelectorAll('#kyq .kys .thc')].map(e => [e.dataset.n, e.dataset.u, Number(e.dataset.b), e.querySelectorAll('.kyb i').length, e.getAttribute('aria-pressed') === 'true', e.classList.contains('h')])")
+
+    def seq():
+        return [[x[1], x[2]] for x in prog()]
+
+    def sounds():
+        return [(round(t, 4), m) for t, m in p.evaluate("() => window.__snd.map(x => [x[0], window.__pitch(x[1])])")]
+
+    def strokes(S):
+        T = []
+        for t, m in S:
+            if T and t - was < 0.1:
+                T[-1][1].append(round(m))
+            else:
+                T.append([t, [round(m)]])
+            was = t
+        return T
+
+    def quiet():
+        p.evaluate("() => { window.__snd = []; window.__clk = 0; }")
+
+    def neck(where, ch):
+        """the shape on the neck is that chord: each dot the note of its string and fret, by its degree"""
+        g = p.evaluate(TH_NECKS, "#kyn")[0]
+        bad = [d for d in g["d"] if d["m"] != TH_OPEN["std"][6 - d["st"]] + d["f"] or d["m"] % 12 != th_pc(d["n"]) or d["n"] != th_name(ch[0], d["k"]) or d["l"] != th_label(d["k"]) or (d["c"] == "r") != (d["k"] == "1") or not d["ok"]]
+        ok(not bad and th_held([d["m"] for d in g["d"]], ch) and p.inner_text("#kyn .kyw").replace("\n", "") == ch[2] and max(d["f"] for d in g["d"]) - min(d["f"] for d in g["d"]) <= 4, "W58 %s: %s on the neck (%r)" % (where, ch[2], bad[:2] or [(d["st"], d["f"]) for d in g["d"]]))
+        return sorted(d["m"] for d in g["d"]), g["d"]
+
+    # ---- 1. the circle: twelve fifths up, each over its relative minor; every key with its signs, notes, neighbours and chords
+    go(p, "#learn--key")
+    R = p.evaluate("() => [...document.querySelectorAll('.kyk')].map(e => [e.dataset.a, e.querySelector('text').textContent, e.getAttribute('aria-checked')])")
+    ok([x[:2] for x in R] == [[r + ":0", r] for r in W58_MAJ] + [[r + ":1", r + "m"] for r in W58_MIN] and [x[0] for x in R if x[2] == "true"] == ["C:0"], "W58 the circle: twelve keys and their relative minors (%r)" % [x[1] for x in R][:4])
+    ok(all((th_pc(b) - th_pc(a)) % 12 == 7 for L in (W58_MAJ, W58_MIN) for a, b in zip(L, L[1:] + L[:1])) and all((th_pc(a) - th_pc(b)) % 12 == 3 for a, b in zip(W58_MAJ, W58_MIN)), "W58 the circle here is one of fifths")
+    for i, (r, m) in enumerate([(r, 0) for r in W58_MAJ] + [("G♭", 0)] + [(r, 1) for r in W58_MIN] + [("E♭", 1)]):
+        w, L = r + ("m" if m else ""), W58_MIN if m else W58_MAJ
+        quiet()
+        hit("key", "%s:%d" % (r, m))
+        p.wait_for_function("() => window.__snd.length >= 4")
+        ton = ("i" if m else "I")
+        S = sounds()
+        c0 = th_chord(ton, r)
+        ok(th_held([round(x) for _, x in S], c0) and all(abs(x - round(x)) < 0.06 for _, x in S), "W58 %s: its chord sounds (%r)" % (w, S))
+        at = [th_pc(x) for x in L].index(th_pc(r))
+        N = [th_name(r, k) for k in TH_SCALE["min" if m else "maj"]]
+        sig = W58_SIG["major"][at] if r != "G♭" and w != "E♭m" else -6
+        o = p.evaluate("() => [document.querySelector('.kyn').textContent, document.querySelector('.kyg').textContent, document.querySelector('.kysig').textContent, [...document.querySelectorAll('.kyk')].map(e => [e.dataset.a, e.getAttribute('class').replace(/kyk| on\\b|\\s/g, '')]).filter(x => x[1]), [...document.querySelectorAll('.kym button')].map(b => b.getAttribute('aria-pressed'))]")
+        names = [x for x in ("FCGDAEB" if sig > 0 else "BEADGCF")][:abs(sig)]
+        signed = [n + ("♯" if sig > 0 else "♭") for n in names]
+        ok(o[0] == w and o[1] == ("♯♭ 0" if not sig else ("♯ " if sig > 0 else "♭ ") + str(abs(sig))) and sorted(signed) == sorted(n for n in N if len(n) > 1) and o[2] == ("샵도 플랫도 없음" if not sig else "%s %d: %s" % ("샵" if sig > 0 else "플랫", abs(sig), " ".join(signed))) and o[4] == (["false", "true"] if m else ["true", "false"]), "W58 %s: its sharps or flats, in their order (%r)" % (w, o[:3]))
+        cl = {x[0]: x[1] for x in o[3]}
+        ok(len(cl) == 4 and cl.get("%s:%d" % (r, m)) == "on1" and sorted((th_pc(x.split(":")[0]) - th_pc(r)) % 12 for x in cl if cl[x] == "by") == [5, 7] and all(x.endswith(":%d" % m) for x in cl if cl[x] == "by") and [(th_pc(x.split(":")[0]) - th_pc(r)) % 12 for x in cl if cl[x] == "re"] == [3 if m else 9] and [x[-1] for x in cl if cl[x] == "re"] == [str(1 - m)], "W58 %s: white itself, in colour its IV and V, lighter the relative key (%r)" % (w, cl))
+        ok([x[:2] for x in cells("#kyi .thr.sm")] == [[n, th_label(k)] for n, k in zip(N, TH_SCALE["min" if m else "maj"])] and len({n[0] for n in N}) == 7, "W58 %s: its seven notes, seven letters" % w)
+        near = cells("#kyi .kynear")
+        ok([(th_pc(x[2].split(":")[0]) - th_pc(r)) % 12 for x in near][:3] == [5, 7, 3 if m else 9] and [x[1].split(" ")[0] for x in near[:2]] == (["iv", "v"] if m else ["IV", "V"]) and [x[1].split("(")[-1].rstrip(")") if "(" in x[1] else x[2].split(":")[0] for x in near[:2]] == [th_name(r, "4"), th_name(r, "5")] and near[2][:2] == [th_name(r, "b3" if m else "6") + ("" if m else "m"), "나란한조"] and [x[:2] for x in near[3:]] == ([[{"F♯": "G♭", "G♭": "F♯", "D♯": "E♭", "E♭": "D♯"}[r] + ("m" if m else ""), "같은 소리"]] if abs(sig) == 6 else []), "W58 %s: the keys beside it, by name (%r)" % (w, near))
+        C = cells("#kyp .kyp")
+        want = [th_chord(x, r) for x in W58_NUM[m] + W58_LEND[m]]
+        ok([x[:2] for x in C] == [[z[2], z[3]] for z in want] and all({(th_pc(z[0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[z[1]][1].split()} <= {th_pc(n) for n in N} | ({(th_pc(r) + 11) % 12} if z[3] == "V" else set()) for z in want[:len(W58_NUM[m])]), "W58 %s: its chords by number, made of its notes alone (%r)" % (w, [x[:2] for x in C]))
+        if i % 5 == 0 or abs(sig) == 6:
+            p.evaluate("() => document.querySelectorAll('#view details').forEach(d => { d.open = true; })")
+            for z in want:
+                quiet()
+                hit("ch", z[3])
+                n = len(neck(w, z)[0])
+                p.wait_for_function("n => window.__snd.length >= n", arg=n)
+                ok(sorted(round(x) for _, x in sounds()) == neck(w, z)[0], "W58 %s: %s sounds as it is held" % (w, z[2]))
+    # the other mode of the same root, and the shapes
+    hit("key", "A:0")
+    hit("mode", "1")
+    ok(p.text_content(".kyn") == "Am", "W58 A, 마이너: Am")
+    hit("key", "E♭:0")
+    hit("mode", "1")
+    ok(p.text_content(".kyn") == "E♭m", "W58 E♭, 마이너: E♭m, as a player calls it")
+    hit("mode", "0")
+    hit("key", "G:0")
+    hit("ch", "ii")
+    for sh, st in (("E", 6), ("A", 5)):
+        quiet()
+        hit("sh", sh)
+        M, D_ = neck("shape " + sh, th_chord("ii", "G"))
+        low = max(D_, key=lambda d: d["st"])
+        p.wait_for_function("n => window.__snd.length >= n", arg=len(M))
+        ok(low["st"] == st and low["k"] == "1" and sorted(round(x) for _, x in sounds()) == M, "W58 shape with its root on string %d, heard as it is held" % st)
+    hit("sh", "")
+
+    # ---- 2. by keyboard: one stop, the arrows go round and across
+    p.evaluate("() => document.querySelector('.seg button[aria-pressed=true]').focus()")
+    for _ in range(4):
+        p.keyboard.press("Tab")
+        if p.evaluate("() => document.activeElement.getAttribute('role')") == "radio":
+            break
+    K = [p.evaluate("() => [document.activeElement.dataset.a, document.querySelectorAll('.kyk[tabindex=\"0\"]').length]")]
+    for k in ("ArrowRight", "ArrowRight", "ArrowLeft", "ArrowDown", "ArrowRight", "ArrowUp"):
+        p.keyboard.press(k)
+        K.append(p.evaluate("() => [document.activeElement.dataset.a, document.querySelectorAll('.kyk[tabindex=\"0\"]').length]"))
+    ok(K == [[x, 1] for x in ("G:0", "D:0", "A:0", "D:0", "B:1", "F♯:1", "A:0")], "W58 the circle by keyboard: one stop, round and from ring to ring (%r)" % K)
+
+    # ---- 3. a progression: added behind the one picked, its beats, its place, out and back
+    hit("key", "C:0")
+    ok(prog() == [] and p.locator("#view .btn.pri").count() == 0 and "진행에 담기" in p.inner_text("#kyq"), "W58 empty: what to do, no white button")
+    hit("ch", "V")
+    ok(prog() == [], "W58 a chord that is only heard is not added")
+    hit("add")
+    for x in ("I", "V", "vi"):
+        hit("ch", x)
+    hit("beat", "2")
+    hit("ch", "iv")
+    ok(prog() == [["C", "I", 4, 4, False, False], ["G", "V", 4, 4, False, False], ["Am", "vi", 2, 2, False, False], ["Fm", "iv", 2, 2, True, True]], "W58 added one behind the other, a borrowed one in colour (%r)" % prog())
+    hit("sel", "0")
+    hit("ch", "IV")
+    ok(seq() == [["I", 4], ["IV", 4], ["V", 4], ["vi", 2], ["iv", 2]], "W58 added behind the one picked (%r)" % seq())
+    hit("mv", "1")
+    hit("beat", "1")
+    ok(seq() == [["I", 4], ["V", 4], ["IV", 1], ["vi", 2], ["iv", 2]] and prog()[2][4], "W58 moved, one beat (%r)" % seq())
+    hit("rm")
+    ok(seq() == [["I", 4], ["V", 4], ["vi", 2], ["iv", 2]], "W58 taken out")
+    hit("undo")
+    ok(seq() == [["I", 4], ["V", 4], ["IV", 1], ["vi", 2], ["iv", 2]] and p.locator("#view [data-th=undo]").count() == 0, "W58 and back")
+    hit("clr")
+    ok(seq() == [], "W58 cleared")
+    hit("undo")
+    ok(len(seq()) == 5 and p.locator("#view .btn.pri").count() == 1, "W58 and back")
+    hit("sel", "4")
+    hit("rm")
+    hit("sel", "2")
+    hit("rm")
+    for key, m in (("E♭", 0), ("F♯", 1), ("F♯", 0), ("A", 0)):
+        hit("key", "%s:%d" % (key, m))
+        want = [["I", 4], ["V", 4], ["vi", 2]]
+        want = [[W58_TO[a] if m else a, b] for a, b in want]
+        ok([x[:3] for x in prog()] == [[th_chord(a, key)[2], a, b] for a, b in want], "W58 %s%s: the numbers stay, the names are those of the key (%r)" % (key, "m" if m else "", prog()))
+
+    # ---- 4. it goes round: each beat a stroke and a click, the chord that sounds lit and on the neck; changes are heard from the next beat on
+    def loop(n, do=()):
+        """n strokes of the loop; do: {stroke: what is pressed when it has sounded}"""
+        quiet()
+        p.evaluate("""() => { window.__on = []; window.__nk = []; const f = () => { const a = [...document.querySelectorAll('.kys .on')].map(e => e.dataset.n).join('+'), b = [...document.querySelectorAll('#kyp .on')].map(e => e.dataset.n).join('+'), k = document.querySelector('.kyw').textContent, L = window.__on; if (a && (!L.length || L[L.length - 1][0] !== a)) L.push([a, b, k]); window.__raf = requestAnimationFrame(f); }; f(); }""")
+        hit("play")
+        for at, what in sorted(dict(do).items()):
+            p.wait_for_function("n => { let k = 0, a = -9; window.__snd.forEach(x => { if (x[0] - a > 0.1) k++; a = x[0]; }); return k >= n; }", arg=at, timeout=20000)
+            what()
+        p.wait_for_function("n => { let k = 0, a = -9; window.__snd.forEach(x => { if (x[0] - a > 0.1) k++; a = x[0]; }); return k >= n; }", arg=n, timeout=20000)
+        S, k, on = strokes(sounds())[:n], p.evaluate("() => window.__clk"), p.evaluate("() => { cancelAnimationFrame(window.__raf); return window.__on; }")
+        hit("play")
+        return S, k, on
+    p.evaluate("() => { const r = document.getElementById('kyrng'); r.value = 200; r.dispatchEvent(new Event('input', { bubbles: true })); }")
+    ok(p.inner_text("#kybpm") == "200", "W58 200 BPM by the track")
+    S, k, on = loop(23)
+    beats = [th_chord(a, "A") for a, b in (("I", 4), ("V", 4), ("vi", 2)) for _ in range(b)]
+    ok(all(th_held(t[1], beats[i % 10]) for i, t in enumerate(S)) and {round(b[0] - a[0], 3) for a, b in zip(S, S[1:])} == {0.3} and k >= 23, "W58 three chords of ten beats, round after round at 200 BPM, a click with each (%r, %d)" % ([t[1][:1] for t in S][:3], k))
+    ok([x[0] for x in on][:6] == ["A", "E", "F♯m"] * 2 and all(x[0] == x[1] == x[2] for x in on), "W58 the chord that sounds is lit here and above, and on the neck (%r)" % on)
+    ok(p.locator("#view .th .on").count() == 0 and p.get_attribute("#view [data-th=play]", "aria-pressed") == "false", "W58 pressed again, it stops and no light stays")
+    hit("click")
+    S, k, on = loop(6)
+    ok(k == 0 and len(S) == 6, "W58 박자 off: the chords alone (%d)" % k)
+    hit("click")
+    S, k, on = loop(14, {2: lambda: hit("key", "D:0"), 6: lambda: (hit("sel", "2"), hit("ch", "IV")), 10: lambda: [hit("bpm", "-5") for _ in range(10)]})
+    i = [j for j, t in enumerate(S) if th_held(t[1], th_chord(("I" if j < 4 else "V"), "D"))]
+    ok(th_held(S[0][1], th_chord("I", "A")) and i and i[0] <= 4 and i == list(range(i[0], 8)), "W58 another key while it sounds: from the next beats on in that key (%r)" % [t[1] for t in S][:6])
+    ok(all(th_held(t[1], th_chord(x, "D")) for t, x in zip(S[8:14], ("vi", "vi", "IV", "IV", "I", "I"))), "W58 a chord added while it sounds has its turn (%r)" % [t[1] for t in S][8:])
+    ok(round(S[1][0] - S[0][0], 3) == 0.3 and round(S[13][0] - S[12][0], 3) == 0.4, "W58 slower while it sounds (%r)" % [round(b[0] - a[0], 3) for a, b in zip(S, S[1:])])
+    S, k, on = loop(9, {1: lambda: hit("sel", "0"), 2: lambda: hit("rm"), 5: lambda: hit("mode", "1")})
+    ok(all(any(th_held(t[1], th_chord(x, "D")) for x in ("I", "V", "vi", "IV", "♭VI", "iv")) for t in S) and len(S) == 9, "W58 the one that sounds taken out, then the other mode: it goes on (%r)" % [t[1] for t in S])
+    hit("play")
+    p.wait_for_timeout(200)
+    go(p, "#learn--fb")
+    n = p.evaluate("() => window.__snd.length")
+    p.wait_for_timeout(500)
+    ok(p.evaluate("() => window.__snd.length") == n, "W58 leaving the page stops it")
+
+    # ---- 5. the other mode is the same degrees, and back it is as it was
+    go(p, "#learn--key")
+    hit("mode", "0")
+    hit("clr")
+    L = list(W58_TO)
+    p.evaluate("() => document.querySelectorAll('#view details').forEach(d => { d.open = true; })")
+    for x in L:
+        hit("ch", x)
+    ok([x[0] for x in seq()] == L, "W58 every chord of the page in one progression (%r)" % seq())
+    hit("mode", "1")
+    a = [x[0] for x in seq()]
+    hit("mode", "0")
+    ok(a == [W58_TO[x] for x in L] and [x[0] for x in seq()] == L, "W58 minor: the same degrees; major again: as it was (%r)" % a)
+    for _ in range(5):
+        hit("ch", "I")
+    ok(len(seq()) == 16 and "열여섯" in p.inner_text("#kyq [role=status]"), "W58 sixteen at most, and it says so")
+    w50_stored(c, p)
+    was = seq()
+    p.reload()
+    go(p, "#learn--key")
+    ok(seq() == was and p.text_content(".kyn") == "D", "W58 read again after a reload")
+
+    # ---- 6. the five of lesson 7 as a start; lessons 6, 7 and 9 bring theirs
+    P7 = [x[0].split() for j in json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))["lessons"][6]["see"] if j["p"] == "progs" for x in j["of"]]
+    for m in (0, 1):
+        hit("mode", str(m))
+        for i, x in enumerate(P7):
+            hit("start", str(i))
+            ok(seq() == [[W58_TO[y] if m else y, 4] for y in x] and p.inner_text("#kym .thpg button >> nth=%d" % i).startswith(" ".join(W58_TO[y] if m else y for y in x)), "W58 start %d%s (%r)" % (i + 1, ", minor" if m else "", seq()))
+    hit("undo")
+    ok(len(seq()) == 3 and seq() != [[W58_TO[y], 4] for y in P7[-1]], "W58 the progression before is not lost (%r)" % seq())
+    for les, pick, key, want in (("TH06", "root:G", "G", "I IV V I"), ("TH07", "prog:ii V I", "C", "ii V I"), ("TH09", "root:E♭", "E♭", "I IV iv I")):
+        go(p, "#learn--theory--" + les)
+        p.locator('#thsee [data-th=pick][data-a="%s"]' % pick).click()
+        p.click("#view [data-th=tokey]")
+        p.wait_for_function("() => location.hash === '#learn--key' && document.querySelector('.kyn')")
+        ok(seq() == [[x, 4] for x in want.split()] and p.text_content(".kyn") == key, "W58 %s opens it with its key and progression (%r)" % (les, seq()))
+
+    # ---- 7. kept by name, in the record
+    def kept(q):
+        return q.evaluate("() => [...document.querySelectorAll('.kyo li')].map(l => l.querySelector('b').textContent)")
+    hit("keep")
+    p.fill("#kyname", "<b>후렴</b>")
+    hit("start", "0")
+    ok(p.input_value("#kyname") == "<b>후렴</b>", "W58 a name being written stays")
+    hit("keep")
+    ok(kept(p) in (["<b>후렴</b>", "E♭ I IV iv I"], ["E♭ I IV iv I", "<b>후렴</b>"]), "W58 kept, by the name given or what it is (%r)" % kept(p))
+    hit("clr")
+    p.locator(".kyr", has_text="후렴").click()
+    ok([x[0] for x in seq()] == P7[0] and p.text_content(".kyn") == "E♭", "W58 opened again")
+    hit("beat", "1")
+    p.fill("#kyname", "<b>후렴</b>")
+    hit("keep")
+    ok(len(kept(p)) == 2, "W58 the same name: the newer stands for it")
+    w50_stored(c, p)
+    go(p, "#diag--records")
+    A = p.input_value("#exportbox")
+
+    def read(q, txt):
+        go(q, "#diag--records")
+        q.fill("#importbox", txt)
+        q.click("[data-importtxt]")
+        q.wait_for_timeout(150)
+        ok("건 가져옴" in q.inner_text("#importmsg"), "W58 the file is taken (%r)" % q.inner_text("#importmsg"))
+        go(q, "#learn--key")
+        return sorted(kept(q))
+    c2, q = phone()
+    bad = json.loads(A)
+    bad["data"]["prac"].update({"Kx1": {"t": "2027-01-01 10:00:00", "n": "x", "k": "C", "s": "I:3"}, "Kx2": {"t": "2027-01-01 10:00:00", "n": "x", "k": "C", "s": "VX:4"}, "Kx3": {"t": "2027-01-01 10:00:00", "n": "", "k": "C", "s": "I:4"}, "Kx4": {"t": "2027-01-01 10:00:00", "n": "x", "k": "H", "s": "I:4"}, "Kx5": {"t": "2027-01-01 10:00:00", "n": "x", "k": "C", "s": " ".join(["I:4"] * 17)}})
+    ok(read(q, json.dumps(bad)) == sorted(["<b>후렴</b>", "E♭ I IV iv I"]), "W58 another phone reads them from the file, and nothing that is none (%r)" % kept(q))
+    q.locator(".kyr", has_text="후렴").click()
+    ok(q.evaluate("() => [...document.querySelectorAll('.kys .thc')].map(e => e.dataset.u + e.dataset.b)") == ["I4", "V4", "vi4", "IV1"], "W58 as it was made")
+    q.wait_for_timeout(1100)
+    d = q.locator(".kyo li", has_text="후렴").locator("[data-th=del]")
+    d.click()
+    ok(len(kept(q)) == 2 and d.inner_text() == "한 번 더", "W58 지우기 asks once more")
+    d.click()
+    ok(kept(q) == ["E♭ I IV iv I"], "W58 gone")
+    ok(read(q, A) == ["E♭ I IV iv I"], "W58 an older file does not bring it back")
+    go(q, "#diag--records")
+    B = q.input_value("#exportbox")
+    ok(read(p, B) == ["E♭ I IV iv I"], "W58 and it goes on the other phone too (%r)" % kept(p))
+    for i in range(19):
+        p.fill("#kyname", "n%d" % i)
+        hit("keep")
+    p.fill("#kyname", "one more")
+    hit("keep")
+    ok(len(kept(p)) == 20 and "스무 개" in p.inner_text("#kym [role=status]"), "W58 twenty at most, and it says so (%d)" % len(kept(p)))
+    c2.close()
+
+    # ---- 8. found by its words
+    for w in ("5도권", "서클", "circle of fifths", "진행 만들기", "루프", "백킹", "키와 진행"):
+        r = p.evaluate("q => window.FLEXAPP.search(q).slice(0, 2).map(x => x.go)", w)
+        ok(r[:1] == ["#learn--key"], "W58 찾기: '%s' is found first (%r)" % (w, r))
+    for w in ("키", "조표", "코드 진행"):
+        r = p.evaluate("q => window.FLEXAPP.search(q).slice(0, 4).map(x => x.go)", w)
+        ok("#learn--key" in r[:3], "W58 찾기: '%s' leads here beside its lesson (%r)" % (w, r))
+    c.close()
+
+    # ---- 9. how it looks
+    FULL = "localStorage.setItem('flexrig.key', JSON.stringify({ root: 'D♯', min: true, bpm: 200, seq: 'i:4 ii°:4 ♭III:4 iv:2 v:1 V:1 ♭VI:4 ♭VII:4 i:4 ii°:4 ♭III:4 iv:2 v:1 V:1 IV:4 ♭VII:4' })); localStorage.setItem('flexrig.v3', JSON.stringify({ v: 3, prac: { Ka1: { t: '2027-01-01 10:00:00', n: '후렴 뒤의 아주 긴 이름을 가진 진행 하나, 두 줄까지 감', k: 'F♯', m: 1, s: 'i:4 ♭VI:4 ♭III:4 ♭VII:4 i:4 ♭VI:4 ♭III:4 ♭VII:4', b: 120 } } }))"
+    for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4"), ((320, 568), "1.4")):
+        for init in (None, FULL):
+            c, p = phone(vp, uiz, init)
+            go(p, "#learn--key")
+            p.evaluate("() => document.querySelectorAll('#view details').forEach(d => { d.open = true; })")
+            a = w55_look(p), w55_safari(p, W55_LOOK)
+            ok(a == ([], []), "W58 look %dx%d%s%s: nothing cut, 44 px, 4.5:1, one strong button (%r)" % (vp[0], vp[1], " large text" if uiz else "", ", full" if init else "", [x[:5] for x in a]))
+            r = p.evaluate("() => { const B = [...document.querySelectorAll('.kyk')].map(e => { const r = e.querySelector('path').getBoundingClientRect(), t = e.querySelector('text').getBoundingClientRect(); return [Math.round(Math.min(r.width, r.height)), t.left >= r.left - 1 && t.right <= r.right + 1]; }); return [Math.min(...B.map(b => b[0])), B.every(b => b[1])]; }")
+            ok(r[0] >= 40 and r[1], "W58 look %dx%d%s: every key of the circle big enough for a finger, its name inside (%r)" % (vp[0], vp[1], " large text" if uiz else "", r))
+            c.close()
+    ok(not errs, "W58 key: no page error (%r)" % errs[:3])
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -39086,6 +39410,7 @@ def main():
             w56_play(browser, kw)
             w57_theory(browser, kw)
             w57_solo(browser, kw)
+            w58_key(browser, kw)
             w57_theory2(browser, kw)
             w57_thlook(browser, kw)
             w55_rig(browser, kw)
