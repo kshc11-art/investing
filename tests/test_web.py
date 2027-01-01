@@ -37098,7 +37098,7 @@ def w56_block2(browser, kw):
     c = js(page, "return all('#frr-kp .kc').map(e => [e.dataset.k, e.querySelector('.rl b').textContent, (e.querySelector('.gl') || {}).textContent || '', Array.from(e.querySelectorAll('button, input, select')).map(x => x.getAttribute('aria-label') || '').join('|')]);")
     b2 = [x for x in c if x[0].endswith("2")]
     ok(len(b2) > 15 and all(x[1] == x[0][:-1] and all(y.startswith("앰프 B " + x[1]) for y in x[3].split("|") if y) for x in b2), "W56 block g) B's keys stand without the 2, and are called 앰프 B for a screen reader (%r)" % [x for x in b2 if x[1] != x[0][:-1]][:4])
-    ok([x[2] for x in c if x[0] in ("GainA", "GainA2", "GainB", "GainB2")] == ["게인", "", "게인", ""] and not any(re.search("내부|추정|미확인|계열", x[2]) for x in c), "W56 block g) 게인, and nothing where nothing is known (%r)" % [x[:3] for x in c if x[0].startswith("Gain")])
+    ok([x[2] for x in c if x[0] in ("GainA", "GainA2", "GainB", "GainB2")] == ["게인", "둘째 게인", "게인", "둘째 게인"] and not any(re.search("내부|추정|미확인|계열", x[2]) for x in c), "W56 block g) 게인, and since v0.36.0 a word for the second one too (%r)" % [x[:3] for x in c if x[0].startswith("Gain")])
     b = press("GainA2", "up")
     ok(len(b) == 1 and list(b[0]) == ["GainA2"] and last().startswith("방금 4 Amp 앰프 B GainA 79") and val("GainA2") == "79" and st["objs"]["Amp"]["props"]["GainA"] == .62, "W56 block g) + on B's GainA: GainA2 sent, and the line says 앰프 B GainA (%r, %r)" % (b, last()))
     typed("GainA2", "40")
@@ -37109,10 +37109,10 @@ def w56_block2(browser, kw):
     ok(not errs, "W56 block g) no page errors: %s" % errs[:3])
     ctx.close()
 
-    # ================================================================ h) 320x568: the side that waits is one line, the first knobs are in view
+    # ================================================================ h) 320x568: the side that waits is one line, the first knobs are in view (but for the row of 시작값, v0.36.0)
     for n, p in (("Amp", dict(DBL, Type=7, Type2=21)), ("Cab", dict(DBL, CabType=3, CabType2=9))):
         st, ctx, page, errs = opened(n, p, (320, 568))
-        o = js(page, """const b = e => e.getBoundingClientRect(), w = q('.mdo'), f = b(q('#frr-last')).top; return [b(w).height, Array.from(w.querySelectorAll('.mdl')).map(e => b(e).height), all('#frr-kp .kpg:first-of-type .kc').slice(0, 2).map(e => Math.round(f - b(e.querySelector('.kd') || e).bottom)), Array.from(w.querySelectorAll('.mdl')).every(e => e.getAttribute('aria-label').length > 12)];""")
+        o = js(page, """const b = e => e.getBoundingClientRect(), w = q('.mdo'), f = b(q('#frr-last')).top + (q('#frr-stv') ? b(q('#frr-stv')).height + 12 : 0); return [b(w).height, Array.from(w.querySelectorAll('.mdl')).map(e => b(e).height), all('#frr-kp .kpg:first-of-type .kc').slice(0, 2).map(e => Math.round(f - b(e.querySelector('.kd') || e).bottom)), Array.from(w.querySelectorAll('.mdl')).every(e => e.getAttribute('aria-label').length > 12)];""")
         ok(o[0] <= 48 and min(o[1]) >= 44 and min(o[2]) >= 0 and o[3], "W56 block h) %s at 320x568 (%r)" % (n, o))
         ctx.close()
     bad = [x for x in seen if re.search("꼭|바로|따로|보통|—", x)]
@@ -39782,6 +39782,534 @@ def w58_neck(browser, kw):
     ok(not errs, "W58 지판: no page error (%r)" % errs[:2])
 
 
+# ---- W59 리모컨 시작값 (v0.36.0, [ST] of web/flexrig.user.js)
+W59_PUT = "/api/v1/object-properties"
+W59_BBD = "/Evil/Engine/Patch/BBD_Delay"
+W59_RIG = "/Evil/Engine/Patch/Rig"
+W59_WROTE = {}  # every address the remote wrote to in this group: 'PUT <path> <key>' or 'POST <path>' -> how often
+W59_LATE = "(() => { const h = document.getElementById('__flexrig_remote').shadowRoot, q = (s) => h.querySelector(s); return %s; })()"
+
+
+def w59_lessons():
+    return json.load(open(os.path.join(ROOT, "data", "param_glossary.json"), encoding="utf-8"))["lessons"]["cats"]
+
+
+def w59_block(name):
+    """A block of the unit as the catalog lists it: its description and a value for every key (a line for each number)."""
+    b = [x for x in json.load(open(os.path.join(ROOT, "data", "block_params_community.json"), encoding="utf-8"))["blocks"] if x["block"] == name][0]
+    meta, props = {"On": DEV_BOOL}, {"On": True}
+    for i, p in enumerate(b["params"]):
+        k = p["key"]
+        if p["type"] == "boolean":
+            meta[k], props[k] = dict(DEV_BOOL, names=p.get("options")), False
+        elif p["type"] == "string":
+            meta[k], props[k] = {"type": "string"}, ""
+        elif p["type"] == "integer":
+            meta[k], props[k] = {"type": "integer", "minimum": p["min"], "maximum": p["max"], "x-options": {"strings": p.get("options") or [str(x) for x in range(p["min"], p["max"] + 1)]}}, 0
+        else:
+            meta[k], props[k] = dev_num(p["min"], p["max"], p.get("step")), round(0.11 + i * 37 % 80 / 100.0, 2)
+    return {"meta": {"type": "object", "properties": meta}, "props": props}
+
+
+def w59_unit(rig="TST-YOU", block="BBD Delay", bpm=None, tapped=False):
+    """TST-YOU with a block of the catalog in slot 9 under the name BBD_Delay is the delay; bpm: the Rig names its tempo."""
+    st = dev_you(rig)
+    if block:
+        types = list(st["types"])
+        types[types.index("BBD Delay")] = block
+        st["types"] = types
+        st["objs"].pop("BBD_Delay", None)
+        st["objs"][block.replace(" ", "_")] = w59_block(block)
+    if bpm:
+        st["extra"] = {W59_RIG: {"props": {"PresetName": rig, "Tempo": (bpm - 20) / 280.0, "TempoFromMaster": tapped},
+                                 "meta": {"type": "object", "properties": {"PresetName": {"type": "string"}, "Tempo": dev_num(20, 300, 0.1, 0, "BPM"), "TempoFromMaster": DEV_BOOL}}}}
+    return st
+
+
+def w59_norm(st, obj, k, v):
+    """a value in the unit's own scale as it travels (0~1, the number of a choice, on/off), worked out here"""
+    m = st["objs"][obj]["meta"]["properties"][k]
+    if m["type"] == "boolean":
+        # a key with two named states: the second is on
+        return v if isinstance(v, bool) else m["names"].index(v) == 1
+    if "strings" in m["x-options"]:
+        return m["x-options"]["strings"].index(v)
+    a, b = m["minimum"], m["maximum"]
+    return (v - a) / (b - a)
+
+
+def w59_open(browser, kw, st, slot=9, size=None, accept=True, say=None):
+    ctx = browser.new_context(**dict(kw, **({"viewport": size} if size else {})))
+    mock_dev(ctx, st)
+    page, errs = remote_open(ctx, view=None)
+    said = []
+    page.on("dialog", lambda d: (said.append((d.type, d.message)), d.accept(say) if accept and say else d.accept() if accept else d.dismiss()))
+    w59_slot(page, st, slot)
+    return ctx, page, errs, said
+
+
+def w59_slot(page, st, slot=9):
+    rslot(page, slot)
+    page.wait_for_selector("#frr-pn .kpg [data-k]", timeout=5000)
+    rem_quiet(page, st, 150)
+
+
+def w59_chips(page):
+    return page.evaluate("() => " + W59_LATE % "Array.from(h.querySelectorAll('#frr-stv .stc button')).map(b => [b.firstChild.textContent, b.lastChild.textContent, b.getAttribute('aria-pressed') === 'true'])")
+
+
+def w59_press(page, st, name, wait=True):
+    """a press on a chip; wait: until nothing of it is on the way any more. Returns what it asked and wrote."""
+    n = len(st["log"])
+    page.locator("#frr-stv .stc button", has_text=name).click()
+    if wait:
+        w59_end(page, st)
+    return st["log"][n:]
+
+
+def w59_end(page, st):
+    # the run starts inside the press and frees 멈춤 (다시 읽기 again) at its end
+    rem_until(page, lambda: page.evaluate("() => " + W59_LATE % "!q('.acts [data-a=halt]')"))
+    rem_quiet(page, st, 120)
+    w59_note(st)
+
+
+def w59_note(st):
+    for m, p, b in st["log"][st.get("noted", 0):]:
+        if m in ("PUT", "POST"):
+            k = "PUT %s %s" % (p, ",".join(sorted(json.loads(b)))) if m == "PUT" else "POST %s" % p
+            W59_WROTE[k] = W59_WROTE.get(k, 0) + 1
+    st["noted"] = len(st["log"])
+
+
+def w59_puts(log):
+    return [(p[len(W59_PUT):], json.loads(b)) for m, p, b in log if m == "PUT"]
+
+
+def w59_safe(log, obj=W59_BBD):
+    """each PUT: one key of this block, the Rig read right before it and the block read right after it; nothing else is written"""
+    R, B = W59_PUT + "/Evil/API/Rigs", W59_PUT + obj
+    for i, (m, p, b) in enumerate(log):
+        if m == "GET":
+            if not p.startswith(("/api/v1/object-properties/Evil/", "/api/v1/object-meta/Evil/")):
+                return "read %s" % p
+            continue
+        if m != "PUT" or p != B or len(json.loads(b)) != 1:
+            return "%s %s %s" % (m, p, b)
+        if i == 0 or log[i - 1][:2] != ("GET", R) or i + 1 >= len(log) or log[i + 1][:2] != ("GET", B):
+            return "around %s: %r %r" % (b, log[i - 1][:2], log[i + 1][:2] if i + 1 < len(log) else None)
+    return ""
+
+
+def w59_line(page):
+    l = page.locator("#frr-stl")
+    return l.inner_text().replace("\n", " ").replace("\u00a0", " ") if l.is_visible() else ""
+
+
+def w59_near(a, b):
+    return isinstance(b, type(a)) and (a == b or (isinstance(a, float) and abs(a - b) < 1e-3))
+
+
+def w59_start(browser, kw):
+    """v0.36.0 시작값 in the block screen of the remote: the chips of a block, the values one after the other through the path a knob
+    uses, what stops them, 되돌리기, the line of a knob, a Korean word for every key. Every write is looked at; the unit is the mock."""
+    cats, W59_WROTE_0 = w59_lessons(), dict(W59_WROTE)
+    last = lambda page: page.locator("#frr-last").inner_text().replace("\n", " ")
+    bbd = lambda st: st["objs"]["BBD_Delay"]["props"]
+    lead = [u for u in cats["delay"]["uses"] if u["n"] == "점8분 리드"][0]
+
+    # 1 the unit does not name its tempo: the division goes to the unit, which keeps the time by its own tempo
+    st = w59_unit()
+    ctx, page, errs, said = w59_open(browser, kw, st)
+    was = dict(bbd(st))
+    ok([x[0] for x in w59_chips(page)] == ["슬랩백", "점8분 리드", "넓은 배경", "두껍게"] and not any(x[2] for x in w59_chips(page)), "W59 the chips of BBD Delay, none lit (%r)" % w59_chips(page))
+    ok(not [x for x in st["log"] if x[0] != "GET" or x[1].endswith("Patch/Rig")] and w59_line(page) == "", "W59 opened: nothing written, no tempo asked for, no line")
+    log = w59_press(page, st, "점8분 리드")
+    want = [(k, w59_norm(st, "BBD_Delay", k, lead["s"][k])) for k in ("Sync", "Delay_Synced", "Feedback", "Mix")]
+    got = [list(b.items())[0] for p, b in w59_puts(log)]
+    ok([k for k, v in got] == [k for k, v in want] and all(w59_near(b[1], a[1]) for a, b in zip(got, want)), "W59 점8분 리드: four values, one after the other (%r)" % got)
+    ok(w59_safe(log) == "", "W59 each after a read of the Rig, each read back, nothing else written (%s)" % w59_safe(log))
+    ok([x[1] for x in log if x[0] == "GET"].index(W59_PUT + "/Evil/Engine/Patch/Chain") < [x[0] for x in log].index("PUT"), "W59 the chain is read before the first value")
+    ok(w59_line(page) == "3/16 · Rig 템포 · 반복 %d · Mix %d 되돌리기" % (lead["s"]["Feedback"], lead["s"]["Mix"]), "W59 the line says what was set (%r)" % w59_line(page))
+    ok([x[0] for x in w59_chips(page) if x[2]] == ["점8분 리드"] and all(x[1] == "" for x in w59_chips(page)), "W59 its chip is lit, no tempo assumed (%r)" % w59_chips(page))
+    ok(last(page).startswith("방금 9 BBD Delay 점8분 리드 · 3/16 · Rig 템포 · 반복 "), "W59 방금 says it in one line (%r)" % last(page)[:80])
+    ok(page.locator("#frr-pn [data-k='Feedback'] output").inner_text() == str(lead["s"]["Feedback"]) and not said, "W59 the knobs follow, nothing was asked")
+    # again: it is there already
+    log = w59_press(page, st, "점8분 리드")
+    ok(not w59_puts(log) and "보낸 것 없음" in last(page), "W59 the same again sends nothing and says so (%r)" % last(page)[:90])
+    # a second one over it, then 되돌리기: as it was before the first
+    log = w59_press(page, st, "슬랩백")
+    ok(w59_safe(log) == "" and bbd(st)["Sync"] is False and w59_near(w59_norm(st, "BBD_Delay", "Delay", 95), round(bbd(st)["Delay"], 9)) and w59_line(page).startswith("95 ms · 반복 5 · Mix 25") is False and "95 ms" in w59_line(page), "W59 슬랩백 over it (%r, %r)" % (w59_line(page), w59_safe(log)))
+    n = len(st["log"])
+    page.locator("#frr-stl [data-a='stback']").click()
+    w59_end(page, st)
+    log = st["log"][n:]
+    ok(bbd(st) == was and w59_safe(log) == "" and len(w59_puts(log)) >= 4, "W59 되돌리기: every value as it was before the first chip, one by one (%r)" % {k: (was[k], bbd(st)[k]) for k in was if was[k] != bbd(st)[k]})
+    ok(w59_line(page) == "" and not any(x[2] for x in w59_chips(page)) and "되돌리기" in last(page), "W59 then no line and no lit chip (%r)" % last(page)[:80])
+    # the unit's own knob moved since the block was read: what 되돌리기 puts back is the unit's value, not the screen's
+    bbd(st)["Mix"] = 0.61
+    w59_press(page, st, "점8분 리드")
+    page.locator("#frr-stl [data-a='stback']").click()
+    w59_end(page, st)
+    ok(bbd(st) == dict(was, Mix=0.61), "W59 a value turned on the unit meanwhile comes back as the unit had it (%r)" % bbd(st)["Mix"])
+    # the block is off: said, not switched on
+    bbd(st)["On"] = False
+    w59_slot(page, st)
+    w59_press(page, st, "점8분 리드")
+    ok("블록 꺼짐" in w59_line(page) and bbd(st)["On"] is False, "W59 a block that is off stays off and the line says so (%r)" % w59_line(page))
+    ok(not errs, "W59 no page errors (%r)" % errs[:2])
+    ctx.close()
+
+    # 2 the Rig names its tempo: the ms beside the division; a Rig that follows the tapped one: as without
+    for tapped in (False, True):
+        st = w59_unit(bpm=110, tapped=tapped)
+        ctx, page, errs, said = w59_open(browser, kw, st)
+        log = w59_press(page, st, "점8분 리드")
+        ms = round(60000 / 110.0 * 0.75)
+        if tapped:
+            ok("Rig 템포" in w59_line(page) and "ms" not in w59_line(page) and "Delay" not in [list(b)[0] for p, b in w59_puts(log)], "W59 a Rig that follows the tapped tempo: no ms (%r)" % w59_line(page))
+        else:
+            ok(w59_line(page).startswith("%d ms · 110 BPM · 반복 " % ms) and page.locator("#frr-pn [data-k='Delay'] output").inner_text() == "%d ms" % ms, "W59 110 BPM: %d ms in the line and on the knob (%r)" % (ms, w59_line(page)))
+        ok(w59_safe(log) == "" and not errs, "W59 with a tempo: the same path (%s)" % w59_safe(log))
+        ctx.close()
+    # a unit that keeps its own ms while Sync is on: the row goes on, and back
+    st = w59_unit(bpm=110)
+    bbd(st)["Sync"] = True
+    ctx, page, errs, said = w59_open(browser, kw, st)
+    was = dict(bbd(st))
+    st["lag"] = {"skip": (1,)}
+    log = w59_press(page, st, "점8분 리드")
+    ok([list(b)[0] for p, b in w59_puts(log)] == ["Delay", "Delay_Synced", "Feedback", "Mix"] and w59_line(page).startswith("409 ms · 110 BPM") and "멈춤" not in last(page), "W59 the unit keeps its own ms: the row goes on (%r)" % last(page)[:90])
+    page.locator("#frr [data-a='save']").click()
+    w59_end(page, st)
+    ok(dev_methods(st) == [("saveRig", [])], "W59 and 저장 is not held up by it (%r)" % last(page)[:80])
+    page.locator("#frr-stl [data-a='stback']").click()
+    w59_end(page, st)
+    ok(bbd(st) == was, "W59 back again")
+    ctx.close()
+
+    # a speed in step with the tempo: Hz beside the division, whatever the block calls its Sync
+    for block, c, n in (("Tremolo", "trem", "8분으로 자르기"), ("AIR Filter", "wah", "박자에 맞춘 필터")):
+        u = [u for u in cats[c]["uses"] if u["n"] == n][0]
+        st = w59_unit(block=block, bpm=110)
+        o = block.replace(" ", "_")
+        ctx, page, errs, said = w59_open(browser, kw, st)
+        was = dict(st["objs"][o]["props"])
+        log = w59_press(page, st, n)
+        hz = round(110 / 60.0 / u["t"]["b"], 2)
+        ok(w59_line(page).startswith("%g Hz · 110 BPM · " % hz) and all(w59_near(float(w59_norm(st, o, k, v)), float(st["objs"][o]["props"][k])) for k, v in u["s"].items()) and w59_safe(log, "/Evil/Engine/Patch/" + o) == "" and not errs, "W59 %s of %s: %g Hz at 110 BPM (%r, %s)" % (n, block, hz, w59_line(page), w59_safe(log, "/Evil/Engine/Patch/" + o)))
+        page.locator("#frr-stl [data-a='stback']").click()
+        w59_end(page, st)
+        ok(st["objs"][o]["props"] == was, "W59 %s back as it was" % block)
+        ctx.close()
+
+    # 3 a delay without a list of divisions (the one of the older groups): ms worked out, the tempo taken for granted stands on the chip
+    for bpm in (None, 110):
+        st = w59_unit(block=None, bpm=bpm)
+        ctx, page, errs, said = w59_open(browser, kw, st)
+        ok([x[1] for x in w59_chips(page) if x[0] == "점8분 리드"] == ["120 BPM"], "W59 no division to send: the chip says its BPM (%r)" % w59_chips(page))
+        log = w59_press(page, st, "점8분 리드")
+        ms = round(60000 / float(bpm or 120) * 0.75)
+        ok(w59_line(page).startswith("%d ms · %s · " % (ms, "110 BPM" if bpm else "120 BPM 기준")) and w59_near(w59_norm(st, "BBD_Delay", "Delay", ms), bbd(st)["Delay"]) and w59_safe(log) == "", "W59 %s BPM: %d ms (%r)" % (bpm or "assumed 120", ms, w59_line(page)))
+        ok([x[1:] for x in w59_chips(page) if x[0] == "점8분 리드"] == [["" if bpm else "120 BPM", True]], "W59 the chip after it (%r)" % w59_chips(page))
+        ctx.close()
+
+    # 4 a song Rig: the chip asks what 복사본 만들기 asks, and nothing is sent
+    st = w59_unit("YOU")
+    ctx, page, errs, said = w59_open(browser, kw, st, accept=False)
+    log = w59_press(page, st, "점8분 리드")
+    ok(len(said) == 1 and said[0][0] == "prompt" and "복사본 이름" in said[0][1] and not [x for x in st["log"] if x[0] != "GET"], "W59 a Rig that is not TST-: the question of 복사본 만들기, nothing sent (%r)" % said)
+    ok(w59_line(page) == "" and not page.locator("#frr-stv .stc button").first.is_disabled(), "W59 and the chips are there")
+    ctx.close()
+    ctx, page, errs, said = w59_open(browser, kw, st, say="TST-W59")
+    log = w59_press(page, st, "점8분 리드")
+    ok(dev_methods(st) == [("saveRigAs", ["TST-W59", -1])] and not [x for x in st["log"] if x[0] == "PUT"] and st["rigs"]["loadedName"] == "TST-W59", "W59 with a yes only the copy is made, no value (%r)" % dev_methods(st))
+    ctx.close()
+
+    # 5 what stops a row. want: the keys that went out
+    def halt(what, want, prep=None, st=None, after=None, n=None):
+        st = st or w59_unit()
+        ctx, page, errs, said = w59_open(browser, kw, st)
+        was = dict(st["objs"].get("BBD_Delay", {}).get("props", {}))
+        if prep:
+            prep(st, page)
+        log = w59_press(page, st, "점8분 리드", wait=not after)
+        if after:
+            n0 = len(st["log"])
+            after(st, page)
+            w59_end(page, st)
+            log = log + [x for x in st["log"][n0:]]
+        keys = [list(b)[0] for p, b in w59_puts(st["log"])]
+        ok(keys == want, "W59 %s: only %r went out (%r)" % (what, want, keys))
+        ok(not [x for x in st["log"] if x[0] == "POST" or (x[0] == "PUT" and x[1] != W59_PUT + W59_BBD)], "W59 %s: no other write" % what)
+        ok(not errs, "W59 %s: no page errors (%r)" % (what, errs[:2]))
+        return ctx, page, st, was, said
+
+    def lag(st, page):
+        st["lag"] = {"skip": (3,)}
+    ctx, page, st, was, said = halt("the unit answers and keeps its own value", ["Sync", "Delay_Synced", "Feedback"], lag)
+    ok("멈춤 · 들어감: 3/16 · Rig 템포 · 안 들어감: Feedback, Mix" in w59_line(page) and "읽은 값 다름: Feedback 보냄 25" in last(page), "W59 which are in and which are not (%r | %r)" % (w59_line(page), last(page)))
+    page.locator("#frr [data-a='save']").click()
+    page.wait_for_timeout(200)
+    ok(not dev_methods(st) and "저장 안 함" in last(page), "W59 저장 stops once on the value that differs (%r)" % last(page)[:80])
+    st["lag"] = {}
+    page.locator("#frr-stl [data-a='stback']").click()
+    w59_end(page, st)
+    ok(bbd(st) == was and w59_line(page) == "", "W59 되돌리기 after a stop takes back what went in")
+    ctx.close()
+
+    # no answer to the third write: the write is done on the unit, its answer never comes (the line follows the read after it)
+    def deaf(st, page):
+        st["at_put"] = {2: lambda s: s.update(mute=True)}
+    ctx, page, st, was, said = halt("no answer to a write", ["Sync", "Delay_Synced", "Feedback"], deaf)
+    ok("안 들어감: Mix" in w59_line(page) and "반복 25" in w59_line(page), "W59 a write without an answer: read again, not sent again (%r)" % w59_line(page))
+    ctx.close()
+
+    # another Rig on the unit while the values go out
+    def other(st, page):
+        st["at_put"] = {2: lambda s: s["rigs"].update(loadedName="LEMON", loadedID=99)}
+    ctx, page, st, was, said = halt("another Rig on the unit", ["Sync", "Delay_Synced"], other)
+    ok(rem_until(page, lambda: "Rig가 바뀜" in last(page)) and w59_line(page) == "", "W59 the line says the Rig changed (%r)" % last(page)[:90])
+    ctx.close()
+
+    # a block moved, or another one in the slot, since the screen was read
+    def moved(st, page):
+        st["chain"][7], st["chain"][8] = st["chain"][8], st["chain"][7]
+    ctx, page, st, was, said = halt("the chain changed on the unit", [], moved)
+    ok(rem_until(page, lambda: "보내기 전에 멈춤" in last(page) and "칸이 바뀜" in last(page)), "W59 nothing sent, the reason said (%r)" % last(page)[:90])
+    ctx.close()
+
+    # 멈춤 while the second value is on its way: it ends, nothing after it
+    def hold(st, page):
+        st["at_put"] = {1: lambda s: s.update(hold_put=True)}
+
+    def stopit(st, page):
+        rem_until(page, lambda: st.get("held"))
+        page.locator("#frr .acts [data-a='halt']").click()
+        st["hold_put"] = False
+        r = st["held"].pop()
+        k, v = list(json.loads(r.request.post_data).items())[0]
+        bbd(st)[k] = v
+        r.fulfill(status=200, content_type="application/json", body="{}")
+    ctx, page, st, was, said = halt("멈춤", ["Sync", "Delay_Synced"], hold, after=stopit)
+    ok("멈춤 누름" in last(page) and "안 들어감: Feedback, Mix" in w59_line(page), "W59 멈춤 (%r)" % w59_line(page))
+    ctx.close()
+
+    # 멈춤 while the Rig is read before a value: that value does not go out
+    def ask(st, page):
+        st["at_put"] = {1: lambda s: s.update(hold_get=r"/API/Rigs$")}
+
+    def stopask(st, page):
+        rem_until(page, lambda: st.get("held_get"))
+        page.locator("#frr .acts [data-a='halt']").click()
+        st["held_get"].pop().fulfill(status=200, content_type="application/json", body=json.dumps(st["rigs"]))
+    ctx, page, st, was, said = halt("멈춤 before a value", ["Sync"], ask, after=stopask)
+    ok(bbd(st)["Delay_Synced"] == was["Delay_Synced"] and page.locator("#frr-pn [data-k='Delay_Synced'] select").input_value() == str(was["Delay_Synced"]), "W59 the value held back shows as the unit has it")
+    ctx.close()
+
+    # 리모컨 닫기 while a value is on its way: asked, then nothing more goes out
+    def close(st, page):
+        rem_until(page, lambda: st.get("held"))
+        page.locator("#frr-tabs [data-v='dev']").click()
+        page.locator("#frr-t-dev [data-a='close']").click()
+        st["hold_put"] = False
+        st["held"].pop().fulfill(status=200, content_type="application/json", body="{}")
+        page.wait_for_timeout(300)
+    ctx, page, st, was, said = halt("리모컨 닫기", ["Sync", "Delay_Synced"], hold, after=close)
+    ok(any("보내는 중" in m for t, m in said) and page.locator("#frr").is_hidden(), "W59 리모컨 닫기 asks, then closes (%r)" % said)
+    n = len(w59_puts(st["log"]))
+    page.locator("#frr-open").click()
+    rem_quiet(page, st, 200)
+    ok(len(w59_puts(st["log"])) == n, "W59 opened again: nothing is sent again")
+    ctx.close()
+
+    # a knob while the values go out: not sent, said
+    def knob(st, page):
+        rem_until(page, lambda: st.get("held"))
+        dev_set(page, "Mix", 900, True)
+        st["hold_put"] = False
+        r = st["held"].pop()
+        k, v = list(json.loads(r.request.post_data).items())[0]
+        bbd(st)[k] = v
+        r.fulfill(status=200, content_type="application/json", body="{}")
+    ctx, page, st, was, said = halt("a knob meanwhile", ["Sync", "Delay_Synced", "Feedback", "Mix"], hold, after=knob)
+    ok(w59_near(bbd(st)["Mix"], 0.18) and w59_line(page).startswith("3/16"), "W59 a knob turned meanwhile does not get between (%r)" % bbd(st)["Mix"])
+    ctx.close()
+
+    # the connection goes after the first value: nothing more goes out, also once the unit answers again and is read by itself
+    def gone(st, page):
+        page.evaluate("() => { window.__flexrigRemote.retry = true; }")
+        st["at_put"] = {1: lambda s: s.update(down=True)}
+    ctx, page, st, was, said = halt("the connection goes", ["Sync"], gone)
+    n = len(w59_puts(st["log"]))
+    ok(n == 1 and bbd(st)["Sync"] is True, "W59 no answer any more: stopped after one (%r)" % last(page)[:90])
+    st["down"] = False
+    ok(rem_until(page, lambda: page.locator("#frr-stl [data-a='stback']").count() == 1 and not page.locator("#frr-stl [data-a='stback']").is_disabled(), 240), "W59 read again by itself, 되돌리기 is there (%r)" % last(page)[:90])
+    rem_quiet(page, st, 200)
+    ok(len(w59_puts(st["log"])) == n, "W59 and nothing was sent again")
+    page.locator("#frr-stl [data-a='stback']").click()
+    w59_end(page, st)
+    ok(bbd(st) == was, "W59 back as it was")
+    ctx.close()
+
+    # the sheet closed while the values go out, opened again: the row ends, its line and 되돌리기 are there
+    def shut(st, page):
+        rem_until(page, lambda: st.get("held"))
+        page.locator("#frr-sh [data-a='shut']").first.click()
+        st["hold_put"] = False
+        r = st["held"].pop()
+        k, v = list(json.loads(r.request.post_data).items())[0]
+        bbd(st)[k] = v
+        r.fulfill(status=200, content_type="application/json", body="{}")
+    ctx, page, st, was, said = halt("the sheet closed meanwhile", ["Sync", "Delay_Synced", "Feedback", "Mix"], hold, after=shut)
+    ok("점8분 리드 · 3/16" in last(page), "W59 the row ends with its line (%r)" % last(page)[:90])
+    w59_slot(page, st)
+    ok(w59_line(page).startswith("3/16 · Rig 템포") and [x[0] for x in w59_chips(page) if x[2]] == ["점8분 리드"], "W59 the sheet opened again: lit, the line, 되돌리기 (%r)" % w59_line(page))
+    ctx.close()
+
+    # a block with a model of its own: turned on the unit since it was read, nothing is sent; else Type goes first, all of it comes back
+    st = w59_unit()
+    st["objs"]["Palace_OD"] = w59_block("Palace OD")
+    st["objs"]["Palace_OD"]["props"]["Type"] = 1
+    ctx, page, errs, said = w59_open(browser, kw, st, slot=3)
+    pal = lambda: st["objs"]["Palace_OD"]["props"]
+    was = dict(pal())
+    u = [u for u in cats["drive"]["uses"] if u["m"] == "Palace OD"][0]
+    pal()["Type"] = 2
+    log = w59_press(page, st, u["n"])
+    ok(not w59_puts(log) and rem_until(page, lambda: "모델이 기기에서 바뀌어 있음" in last(page)), "W59 another model on the unit since: nothing sent (%r)" % last(page)[:90])
+    pal()["Type"] = was["Type"]
+    w59_slot(page, st, 3)
+    log = w59_press(page, st, u["n"])
+    got = [list(b.items())[0] for p, b in w59_puts(log)]
+    want = [(k, w59_norm(st, "Palace_OD", k, v)) for k, v in u["s"].items()]
+    want = [x for x in want if not w59_near(float(was[x[0]]), float(x[1]))]
+    ok(got[0][0] == "Type" and sorted(k for k, v in got) == sorted(k for k, v in want) and w59_safe(log, "/Evil/Engine/Patch/Palace_OD") == "", "W59 %s of Palace OD (%r, %s)" % (u["n"], got, w59_safe(log, "/Evil/Engine/Patch/Palace_OD")))
+    page.locator("#frr-stl [data-a='stback']").click()
+    w59_end(page, st)
+    ok(pal() == was and not errs, "W59 되돌리기 of it, the model too (%r)" % errs[:2])
+    ctx.close()
+
+    # a doubled amp: the values of the amp the Scene now plays, to its own keys; with the other side playing, the other amp's
+    st = w59_unit()
+    st["objs"]["Amp"] = w59_block("Amp")
+    amp = lambda: st["objs"]["Amp"]["props"]
+    names = [x.lower() for x in st["objs"]["Amp"]["meta"]["properties"]["Type"]["x-options"]["strings"]]
+    side = {m: [u for u in cats["amp"]["uses"] if u["m"] == m][0] for m in ("66 AC Hi BOOST", "82 LEAD 800 100W")}
+    amp().update(Doubling=True, DoubleMode=True, Type=names.index("66 ac hi boost"), Type2=names.index("82 lead 800 100w"))
+    for scene, m, two in ((3, "82 LEAD 800 100W", "2"), (1, "66 AC Hi BOOST", "")):
+        dev_fire(st, scene)
+        ctx, page, errs, said = w59_open(browser, kw, st, slot=4)
+        was = dict(amp())
+        ok([x[0] for x in w59_chips(page)] == [side[m]["n"]] and page.locator("#frr-stv h3").inner_text().endswith("앰프 " + ("B" if two else "A")), "W59 a doubled amp in Scene %d: the starting points of %s, and whose they are (%r, %r)" % (scene, m, w59_chips(page), page.locator("#frr-stv h3").inner_text()))
+        log = w59_press(page, st, side[m]["n"])
+        ok(last(page).startswith("방금 4 Amp 앰프 %s %s · GainA " % ("B" if two else "A", side[m]["n"])), "W59 and 방금 names the side (%r)" % last(page)[:60])
+        ok(sorted(list(b)[0] for p, b in w59_puts(log)) == sorted(k + two for k in side[m]["s"]) and all(w59_near(w59_norm(st, "Amp", k, v), amp()[k + two]) for k, v in side[m]["s"].items()) and w59_safe(log, "/Evil/Engine/Patch/Amp") == "", "W59 to the keys of that side (%r, %s)" % (w59_puts(log), w59_safe(log, "/Evil/Engine/Patch/Amp")))
+        page.locator("#frr-stl [data-a='stback']").click()
+        w59_end(page, st)
+        ok(amp() == was and not errs, "W59 back (%r)" % errs[:2])
+        ctx.close()
+    w59_words(browser, kw, cats)
+    wrote = {k: v - W59_WROTE_0.get(k, 0) for k, v in W59_WROTE.items() if v > W59_WROTE_0.get(k, 0)}
+    print("W59 written to: " + "; ".join("%s x%d" % x for x in sorted(wrote.items())))
+    ok(all(re.match(r"PUT /api/v1/object-properties/Evil/Engine/Patch/(BBD_Delay|Palace_OD|Tremolo|AIR_Filter|Amp) \w+$", k) or k in ("POST /api/v1/object-method/Evil/API/Rigs/saveRigAs", "POST /api/v1/object-method/Evil/API/Rigs/saveRig") for k in wrote), "W59 every address written to in this group: values of the block open, the one copy and the one 저장 (%r)" % sorted(wrote))
+
+
+def w59_words(browser, kw, cats):
+    """the line of a knob, the sizes, a word for every key of every block, the preview page"""
+    st = w59_unit()
+    for size, z in (({"width": 390, "height": 844}, "1"), ({"width": 320, "height": 568}, "1"), ({"width": 844, "height": 390}, "1"), ({"width": 390, "height": 844}, "1.4"), ({"width": 320, "height": 568}, "1.4")):
+        ctx, page, errs, said = w59_open(browser, kw, st, size=size)
+        page.evaluate("z => document.getElementById('__flexrig_remote').shadowRoot.getElementById('frr').style.setProperty('--z', z)", z)
+        what = "%dx%d letters %s" % (size["width"], size["height"], z)
+        e = cats["delay"]["turn"]["Feedback"]
+        t = page.locator("#frr-pn [data-k='Feedback'] [data-a='kt']")
+        t.click()
+        line = page.locator("#frr-ktx")
+        ok(line.count() == 1 and line.inner_text() == "Feedback 올리면 %s · 합주 %d~%d · %s" % (e["up"], e["ok"][0], e["ok"][1], e["mind"]) and t.get_attribute("aria-expanded") == "true", "W59 %s: a tap on the name, one line (%r)" % (what, line.inner_text()))
+        r = page.evaluate("() => " + W59_LATE % """(() => { const a = q('#frr-ktx').getBoundingClientRect(), c = Array.from(h.querySelectorAll('.kpg')[0].querySelectorAll('.kc')), f = c.find(x => x.dataset.k === 'Feedback').getBoundingClientRect(), s = q('#frr-sh').getBoundingClientRect();
+          const over = Array.from(h.querySelectorAll('#frr-pn button, #frr-pn select')).filter(b => b.getClientRects().length && !b.closest('.vh') && !b.classList.contains('vh') && !b.disabled).map(b => [b.textContent.slice(0, 14), b.getBoundingClientRect()]).filter(x => x[1].height < 43.5 || x[1].width < 43.5).map(x => x[0]);
+          return { under: a.top >= f.bottom - 1, free: !c.some(x => { const b = x.getBoundingClientRect(); return b.top < a.bottom - 1 && b.bottom > a.top + 1; }), wide: a.left >= s.left && a.right <= s.right + 1, small: over, page: q('#frr').scrollWidth <= innerWidth && document.documentElement.scrollWidth <= innerWidth && q('#frr-sh').scrollWidth <= q('#frr-sh').clientWidth }; })()""")
+        ok(r["under"] and r["free"] and r["wide"] and r["page"] and not r["small"], "W59 %s: the line stands under its row, 44 px, nothing wider than the screen (%r)" % (what, r))
+        page.locator("#frr-pn [data-k='Mix'] [data-a='kt']").click()
+        ok(line.count() == 1 and line.inner_text().startswith("Mix "), "W59 %s: another name, its line in place of it" % what)
+        page.locator("#frr-pn [data-k='Mix'] [data-a='kt']").click()
+        ok(line.count() == 0 and not w59_puts(st["log"]) and not errs, "W59 %s: again, and it is gone; nothing sent" % what)
+        ctx.close()
+    # a choice: the line names the unit's own options
+    ctx, page, errs, said = w59_open(browser, kw, st)
+    page.evaluate("() => " + W59_LATE % "q('#frr-pn [data-k=Delay_Synced] [data-a=kt]').click()")
+    p = cats["delay"]["turn"]["Delay_Synced"]["pick"]
+    ok(page.locator("#frr-ktx").inner_text() == "Delay_Synced " + " · ".join("%s %s" % x for x in p.items()), "W59 a choice: what each is for (%r)" % page.locator("#frr-ktx").inner_text()[:80])
+    ctx.close()
+    # a word for every key of every block the unit has, asked of the remote itself
+    src = open(REMOTE_FILE, encoding="utf-8").read()
+    end = "  // ---- [ST] end"
+    ok(src.count(end) == 1, "W59 [ST] end once")
+    page = browser.new_context(**kw).new_page()
+    page.goto(URL.split("#")[0].rsplit("/", 1)[0] + "/remote-demo.html") if URL.startswith("http") else page.goto("about:blank")
+    page.evaluate("() => { const h = document.getElementById('__flexrig_remote'); if (h) h.remove(); delete window.__flexrigRemote; }")
+    page.add_script_tag(content=src.replace(end, "  window.__st = { S: S, gl: glOf, list: stList, text: ktText };\n" + end))
+    B = json.load(open(os.path.join(ROOT, "data", "block_params_community.json"), encoding="utf-8"))["blocks"]
+    obj = [[b["block"], b["block"], w59_block(b["block"])] for b in B]
+    flat = lambda x: re.sub(r"[^a-z0-9]", "", x.lower())
+    # an amp or a cabinet is a choice of its block: the block set to it
+    for m in sorted({x["m"] for c in ("amp", "cab") for u in cats[c].get("uses") or [] for x in [u] + (u.get("also") or [])}):
+        for b, k in (("Amp", "Type"), ("ReValver Amp", "Type"), ("Cab", "CabType"), ("ReValver Cab", "CabType")):
+            o = w59_block(b)
+            l = [i for i, x in enumerate(o["meta"]["properties"][k]["x-options"]["strings"]) if flat(x) == flat(m)]
+            if l:
+                o["props"][k] = l[0]
+                obj.append([m, b, o])
+                break
+    r = page.evaluate("""(l) => { const none = [], over = {}, chips = {}; let n = 0;
+      l.forEach(([key, name, o]) => { const s = { n: 1, name: name, type: name, path: '/Evil/Engine/Patch/' + name.replace(/ /g, '_') }, m = o.meta.properties;
+        __st.S.cur = { s: s, meta: m, v: o.props, px: {} };
+        Object.keys(m).forEach(k => { if (k === 'On' || /^PresetName/.test(k) || k === 'Colour') return; n++; const w = __st.gl(k); if (!/[가-힣]/.test(w) && !/Hz|EQ|BPM/.test(w)) none.push(name + ' ' + k + ' ' + w); });
+        chips[key] = __st.list(s, m, o.props).map(x => [x[0][0], x[1].map(y => [y.k, y.v])]); });
+      __st.S.cur = null; return { n: n, none: none, chips: chips }; }""", obj)
+    ok(r["n"] > 1300 and not r["none"], "W59 a word for each of %d keys of %d blocks (%r)" % (r["n"], len(B), r["none"][:5]))
+    own = {flat(x[0]): x[0] for x in obj}
+    # the unit's longer spellings of the lessons (KD_AL of the remote)
+    al = dict(re.findall(r"'?(\w+)'?: '(\w+)'", re.search(r"var KD_AL = \{(.*?)\}", src).group(1)))
+    own.update({k: own[v] for k, v in al.items() if v in own})
+    bad, seen = [], 0
+    for c in cats.values():
+        for n, m, s in [(u["n"], x["m"], x["s"]) for u in c.get("uses") or [] for x in [u] + (u.get("also") or [])]:
+            u = {"n": n, "m": m, "s": s}
+            b = own.get(flat(m))
+            seen += 1
+            if not b:
+                bad.append("%s: no block" % m)
+                continue
+            x = [v for n, v in r["chips"][b] if n == u["n"]]
+            st = {"objs": {"x": [x[2] for x in obj if x[0] == b][0]}}
+            if not x or any((k not in dict(x[0])) or not w59_near(float(w59_norm(st, "x", k, v)), float(dict(x[0])[k])) for k, v in u["s"].items()):
+                bad.append((u["m"], u["n"], x))
+    ok(seen >= 75 and not bad, "W59 %d starting points stand on the block they are for with every value (%r)" % (seen, bad[:2]))
+    # what is made for one block stands on another only where that does the same: no tremolo on a vibrato, no octave up for one
+    # down, no seconds on a scale of 100, no values of one amp on another
+    got = {b: [n for n, v in r["chips"][b]] for b in r["chips"]}
+    ok("앰프 트레몰로" not in got["Vibrato"] and got["Octaves"] == ["아래로 두껍게"] and got["Octaves Up"] == ["위 옥타브 리드"] and "서프 · 로커빌리" not in got["Eleven Reverb"] and "서프 · 로커빌리" in got["Spring Reverb"] and got["Amp"] == []
+       and all(got[u["m"]] == [x["n"] for x in cats["amp"]["uses"] if x["m"] == u["m"]] for u in cats["amp"]["uses"]) and len(got["Jimmy OD"]) >= 4, "W59 a starting point stands where it says the same (%r)" % {b: got[b] for b in ("Vibrato", "Octaves", "Octaves Up", "Eleven Reverb", "Amp", "Jimmy OD")})
+    page.context.close()
+    # the preview shows it, and nothing leaves the page
+    ctx = browser.new_context(**kw)
+    page = ctx.new_page()
+    asked, errs = [], []
+    page.on("request", lambda q: asked.append(q.url.split("?")[0].rsplit("/", 1)[1]))
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto("file://" + os.path.join(ROOT, "web", "remote-demo.html"))
+    page.wait_for_selector("#frr-t-play [data-a='plfire'][data-v='3']", timeout=15000)
+    page.locator("#frr-tabs [data-v='edit']").click()
+    page.locator("#frr-cv [data-slot='9']").click()
+    page.locator("#frr-stv .stc button", has_text="점8분 리드").click()
+    ok(rem_until(page, lambda: w59_line(page).startswith("409 ms · 110 BPM")), "W59 the preview: the chips and the tempo of TST-YOU (%r)" % w59_line(page))
+    page.locator("#frr-stl [data-a='stback']").click()
+    ok(rem_until(page, lambda: w59_line(page) == "") and asked == ["remote-demo.html", "flexrig.user.js"] and not errs, "W59 the preview: 되돌리기, nothing leaves the page (%r, %r)" % (asked, errs[:2]))
+    ctx.close()
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -39978,6 +40506,7 @@ def main():
             w58_key(browser, kw)
             w58_sound(browser, kw)
             w58_neck(browser, kw)
+            w59_start(browser, kw)
             w57_theory2(browser, kw)
             w57_thlook(browser, kw)
             w55_rig(browser, kw)

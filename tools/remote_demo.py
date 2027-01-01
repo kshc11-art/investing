@@ -96,7 +96,7 @@ def values(b, spec, keys, lists, errors, where):
 
 
 def rig(d, specs, blocks, lists, errors, keep=()):
-    """a design -> {c: the 14 blocks by name ('' free), v: slot -> values, s: [[Scene's name, its 14 states, amp A/B]]};
+    """a design -> {c: the 14 blocks by name ('' free), v: slot -> values, s: [[Scene's name, its 14 states, amp A/B]], t: its own tempo or 0};
     keep: slots every Scene leaves as they are"""
     chain, vals, seen = [""] * 14, {}, {}
     for b in d["blocks"]:
@@ -108,7 +108,8 @@ def rig(d, specs, blocks, lists, errors, keep=()):
             vals[b["slot"]]["Volume"] = 1
     scenes = [[n.split(" ", 1)[1], "".join("0" if s in keep else {"O": "1", "X": "2"}.get(st.get(str(s)), "0") for s in range(1, 15)),
                {"A": 1, "B": 2}.get(st.get("doubling"), 0)] for n, st in d["scenes"].items()]
-    return {"c": chain, "v": vals, "s": scenes}
+    tempo = d.get("tempo") or {}
+    return {"c": chain, "v": vals, "s": scenes, "t": tempo.get("bpm") if tempo.get("mode") == "Fixed" else 0}
 
 
 def data(D, errors):

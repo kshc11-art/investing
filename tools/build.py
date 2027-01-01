@@ -1421,9 +1421,127 @@ def kinds_css(d):
     return ":root{%s}\n%s" % (";".join("--k-%s:%s" % x for x in d["c"].items()), "".join(".kc-%s{--k:var(--k-%s)}" % (k, k) for k in d["c"]))
 
 
+def remote_word(D, block, key):
+    """The Korean word over a knob of a block as the remote finds it (glOf of web/flexrig.user.js), of the table GL alone: ''
+    where it has none (then the word of the lessons, then the glossary's 'words')."""
+    gl, keys = D["rgl"], {p["key"] for p in block["params"]}
+    n = re.sub(r"\d$", "", key)
+    return gl.get(key) or (n != key and ((n + "1" in keys and gl.get(n + "#")) or (key[-1] == "2" and n in keys and gl.get(n)))) or gl.get(re.sub(r" [AB]$", "", key)) or ""
+
+
+def remote_bare(key, words):
+    """key -> its entry in 'words': the key, without the 2 of side B, its numbers as '#', without the side of Promise EQ."""
+    p = re.sub(r"\d+", "#", key)
+    return next((k for k in (key, re.sub(r"2$", "", key), p, re.sub(r" [AB]$", "", key)) if k in words), None)
+
+
+# what of a line of the lessons says where it comes from: not on the phone ([추론] and [실기확인] stay)
+SAY_SRC = re.compile(r" ?\[(?:공식 )?[SHX]\d[^\]]*\]")
+
+
+# a starting point made for one block stands on another of its kind too where both do the same thing to the sound: not in these
+# kinds (a tremolo is no vibrato, an octave down no octave up, an amp no other amp) but for the pairs named, and not on these blocks
+START_OWN = ("amp", "trem", "pitch", "wah", "eq", "dyn", "synth")
+START_PAIRS = (("Tremolo", "Tube Tremolo"), ("Wham", "Chord Wham"))
+START_ALONE = ("Reverse Delay", "Grain Delay", "Time Warp", "Reso Delay", "Pitch Delay", "Stereo Doubler", "Shimmer", "Detune", "Dim Chorus", "B Dist 7000", "8-Bit Crush")
+
+
+def remote_start(D, errors):
+    """(SV, GW) of the remote: the starting points and the one line per knob of the effect lessons (lessons.cats[*].uses and
+    .turn, v0.36.0), and a Korean word for every key GL and the lessons have none for (the glossary's 'words').
+    SV.b block (kdKey) -> kind of the lessons; SV.u kind -> [[name, 'block or model it is for|other block|...', [[key, value] ...], beats, time key, 1: Hz] ...];
+    SV.t kind ('' for all) -> key, 'key#' or 'key@block' -> '=other key' or 'word|up|ok|mind|option=what;...' (the word only
+    where GL has none)."""
+    les, words = D["gloss"].get("lessons") or {}, D["gloss"].get("words") or {}
+    sv, gw, need, blocks = {"b": {}, "u": {}, "t": {}}, {}, set(), list(D["cat"].values())
+    D["rgl"] = remote_gloss(D)
+
+    def bkey(n):
+        return re.sub(r"[^a-z0-9]", "", n.lower())
+
+    def home(m):
+        sp = lesson_spec(D, m)
+        return bkey(sp["block"]) if sp else bkey(m)
+
+    def onoff(c, k, o):
+        # a key with two named states is on/off for the unit: the second name is on
+        for b in blocks:
+            for p in b["params"] if not c or sv["b"].get(bkey(b["block"])) == c else []:
+                if p["type"] == "boolean" and re.sub(r"\d+", "#", p["key"]) == re.sub(r"\d+", "#", k.split("@")[0]) and o in (p.get("options") or []):
+                    return "%s(%s)" % ("켜짐" if p["options"].index(o) else "꺼짐", o)
+        return o
+
+    def say(c, k, e):
+        if isinstance(e, str):
+            return "=" + e
+        pick = ["%s=%s" % (onoff(c, k, o), x) for o, x in (e.get("pick") or {}).items()]
+        parts = [e.get("w", "") if (c, k) in need else "", e.get("up", ""), "~".join("%g" % x for x in e.get("ok", ())), e.get("mind", ""), ";".join(pick)]
+        if any("|" in x for x in parts) or any(";" in x or x.count("=") > 1 for x in pick):
+            errors.append("lessons %s turn %s: a separator of the remote's table in it" % (c, k))
+        return re.sub(r"\[추론:[^\]]*\]", "[추론]", SAY_SRC.sub("", "|".join(parts))).rstrip("|")
+
+    names = {}
+    for c in les.get("order", []):
+        for m in les["cats"][c]["models"]:
+            if lesson_spec(D, m) and home(m) not in sv["b"]:
+                sv["b"][home(m)], names[home(m)] = c, m
+    for b in blocks:
+        c = sv["b"].get(bkey(b["block"]))
+        for k in (p["key"] for p in b["params"]):
+            if k in ("On", "PresetName", "PresetName2", "Colour") or remote_word(D, b, k):
+                continue
+            n, e = lesson_turn(D, c, names[bkey(b["block"])], k) if c else (None, None)
+            w = remote_bare(k, words)
+            if e and e.get("w"):
+                need.add((c if n in (les["cats"][c].get("turn") or {}) else "", n))
+            elif w:
+                gw[w] = words[w]
+            else:
+                errors.append("param_glossary.json words: no Korean word for %s of %s" % (k, b["block"]))
+    def bare(c, k):
+        while isinstance((les["cats"][c].get("turn") or {}).get(k), str):
+            k = les["cats"][c]["turn"][k]
+        return k
+
+    def others(c, m, s):
+        # the blocks of the kind a starting point of m stands on as well: its numbers on a scale of the same size there
+        me, out = lesson_spec(D, m), []
+        by = {p["key"]: p for p in me["params"]}
+        for b in blocks:
+            n = b["block"]
+            if sv["b"].get(bkey(n)) != c or n == me["block"] and c != "cab" or ({n, me["block"]} & set(START_ALONE)) or (c in START_OWN and not any({n, me["block"]} == set(x) for x in START_PAIRS)):
+                continue
+            to = {bare(c, p["key"]): p for p in reversed(b["params"])}
+            to.update({p["key"]: p for p in b["params"]})
+            num = [(by[k], to.get(k) or to.get(bare(c, k))) for k, v in s.items() if by[k]["type"] == "number"]
+            if all(q and q["type"] == "number" and 0.2 <= q["max"] / float(p["max"]) <= 5 for p, q in num if q and p["max"] > 0):
+                out.append(bkey(n))
+        return out
+
+    at = lambda k: k if "@" not in k else "%s@%s" % (k.split("@")[0], home(k.split("@")[1]))
+    for c in les.get("order", []):
+        L = les["cats"][c]
+        for u in L.get("uses") or []:
+            # also: [{m, s}] the same starting point on another block of the kind, in that block's own keys
+            for m, s in [(u["m"], u["s"])] + [(a.get("m"), a.get("s") or {}) for a in u.get("also") or []]:
+                by = {p["key"]: p for p in (lesson_spec(D, m) or {"params": []})["params"]}
+                for k, v in s.items():
+                    if k not in by or V.check_value(by[k], v):
+                        errors.append("lessons.%s: uses %s on %r: %s = %r" % (c, u["n"], m, k, v))
+                s = {k: v == by[k]["options"][1] if k in by and by[k]["type"] == "boolean" and v in (by[k].get("options") or []) else v for k, v in s.items()}
+                sv["u"].setdefault(c, []).append([u["n"], "|".join([bkey(m) if c in ("amp", "cab") else home(m)] + others(c, m, s)), [[k, v] for k, v in s.items()]] +
+                                                 ([u["t"]["b"], u["t"]["k"]] + [1] * (u["t"]["u"] == "Hz") if u.get("t") else []))
+        if L.get("turn"):
+            sv["t"][c] = {at(k): say(c, k, e) for k, e in L["turn"].items()}
+    if les.get("turn"):
+        sv["t"][""] = {at(k): say("", k, e) for k, e in les["turn"].items()}
+    return sv, gw
+
+
 def remote_text(D, errors):
     """web/flexrig.user.js (22 doc 3.2) with this build's version in its userscript header and code, the Korean key
-    meanings (var GL), the kinds of the blocks (var KD) and the model table (var MD); Userscripts installs and updates it from GitHub Pages as it is."""
+    meanings (var GL, var GW), the kinds of the blocks (var KD), the starting points and lines of the effect lessons (var SV) and
+    the model table (var MD); Userscripts installs and updates it from GitHub Pages as it is."""
     t = readf(rel("web", "flexrig.user.js"))
     t = re.sub(r"^// @version .*$", "// @version     %s" % VERSION, t, count=1, flags=re.M)
     t = re.sub(r"var RV = '[^']*';", "var RV = '%s';" % VERSION, t, count=1)
@@ -1433,6 +1551,11 @@ def remote_text(D, errors):
     if len(re.findall(r"^  var GU = \{[^\n]*\};$", t, flags=re.M)) != 1:
         errors.append("web/flexrig.user.js: the line `var GU` is not there once")
     t = re.sub(r"^  var GU = \{[^\n]*\};$", lambda m: "  var GU = %s;" % gu, t, count=1, flags=re.M)
+    for name, o in zip(("SV", "GW"), remote_start(D, errors)):
+        o = json.dumps(o, ensure_ascii=False, separators=(",", ":"))
+        if len(re.findall(r"^  var %s = \{[^\n]*\};$" % name, t, flags=re.M)) != 1:
+            errors.append("web/flexrig.user.js: the line `var %s` is not there once" % name)
+        t = re.sub(r"^  var %s = \{[^\n]*\};$" % name, lambda m: "  var %s = %s;" % (name, o), t, count=1, flags=re.M)
     md = json.dumps(remote_models(D), ensure_ascii=False, separators=(",", ":"))
     t = re.sub(r"var MD = \{[^\n]*\};", lambda m: "var MD = %s;" % md, t, count=1)
     kd = remote_kinds(errors)
