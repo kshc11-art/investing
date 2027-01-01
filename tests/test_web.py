@@ -35526,7 +35526,7 @@ def w55_learn(browser, kw):
     DRAW = ["MAIN", "엔코더", "페달", "EXP", "FS1", "FS2", "FS3", "누를"]  # the names on the old drawing of the unit under every step; the new one lights the place, the words are beside it
     DROP = {"#learn--first": ["열기", "바로가기"], "#learn--tone": ["따로"],  # 튜토리얼 열기: the row opens it
             "#learn--compare": ["추가하세요"], "#learn--tut--F01": ["바로"], "#learn--tut--T01": ["바로"], "#learn--tut--T02": ["따로"], "#learn--tut--G02": ["따로", "둠"], "#learn--tut--A04": ["바로", "뒤일"], "#learn--fx--lab": ["듣습니다"], "#learn--sound": ["메뉴"], "#learn--tones": ["값은"],
-            "#learn--fb": ["음정"]}  # v0.35.0: the button is called 도수, as in the lessons that lead there
+            "#learn--fb": ["음정", "구간"]}  # v0.35.0: the button is called 도수, as in the lessons that lead there; v0.36.0: the five 자리 in place of a 구간 of five frets
     MOST = {"tut": .72, "#learn--fx": .3, "#learn--fx--chain": .6, "#learn--fx--lab": .6, "#learn--tones": .5, "#learn--model--k-drive": .67, "#learn--effects": .2, "#learn--sound": .75, "#learn--feature": .67, "#learn--advanced": .67, "#learn--rhythm": .7}
     c, p = phone("rec")
     known = [h for h in json.load(open(FACTS.FILE, encoding="utf-8"))["rec"] if h.startswith("#learn--")]
