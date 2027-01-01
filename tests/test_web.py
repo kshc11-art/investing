@@ -40591,7 +40591,7 @@ def w59_neck(browser, kw):
         need = set(D) - ({"5"} if len(D) > 3 else set())
         seen[t, k, r, v] = [tuple(x[0]) for x in L]
         few.setdefault(t, []).append(len(L))
-        if len(L) > 12 or len(set(seen[t, k, r, v])) != len(L) or [x[3] for x in L] != sorted([x[3] for x in L], reverse=True):
+        if len(L) > 12 or len(set(seen[t, k, r, v])) != len(L) or (k != "5" and [x[3] for x in L] != sorted([x[3] for x in L], reverse=True)):
             bad.append([t, k, r, v, "list"])
         for f, g, bars, op, cg in L:
             n += 1
@@ -40643,6 +40643,11 @@ def w59_neck(browser, kw):
                 bad.append([k, r, top])
     ok(not bad, "W59 E, A, D, C and G form of every major chord, and four notes on the top four strings with each tone lowest (%r)" % bad[:3])
     ok(seen["opend", "maj", 7, 0].count((5,) * 6) == 1 and (0,) * 6 in seen["openg", "maj", 7, 1] + seen["openg", "maj", 7, 0] + [(0,) * 6], "W59 open D: G is one finger across the fifth fret")
+
+    # v0.36.0 review: the one-finger power chord on the lowered strings; 하프 디미니시 begins with a grip people use
+    ok(all((2, 2, 2, None, None, None) in seen[t, "5", r, 0] for t, r in (("dropd", 4), ("dropc", 2))) and all(tuple([f] * 3 + [None] * 3) == seen[t, "5", (NK_LOW[t][0] + f) % 12, 0][0] for t in ("dropd", "dropc") for f in range(12)) and seen["std", "5", 4, 0][0] == (0, 2, 2, None, None, None), "W59 Drop D and Drop C: one finger over the three low strings at every fret, the first of each (%r)" % seen["dropd", "5", 4, 0])
+    bad = [[r, f] for r in range(12) for f in [[x for x in seen["std", "m7b5", r, 0] if 0 not in x][0]] if sum(x is not None for x in f) != 4]
+    ok(not bad, "W59 하프 디미니시: the first closed shape is one of four notes, not the wide barre (%r)" % bad)
 
     # ---- 3. the picture of a shape
     go(p, "#learn--fb")
@@ -40794,7 +40799,43 @@ def w59_neck(browser, kw):
     p.click("[data-fb=go][data-a^='scale:9:dor']")
     ok(p.inner_text(".fb-head b") == "A 도리안" and p.inner_text(".fb-ovl b") == "Am7" and p.locator("#fbneck .k").count() > 6, "W59 and from a chord to a scale for it, with the chord over it (%r)" % p.inner_text(".fb-head b"))
 
+    # v0.36.0 review: 듣기 ends with the page it belongs to, and when the phone shows something else
+    p.evaluate("""() => { const P = AudioBufferSourceNode.prototype, a = P.start, z = P.stop; window.__run = []; P.start = function (t) { if (this.buffer && this.buffer.length > 1000) window.__run.push({ s: this, t, c: this.context, end: null }); return a.apply(this, arguments); };
+        P.stop = function (t) { const x = window.__run.filter(q => q.s === this)[0]; if (x) x.end = Math.max(t || 0, this.context.currentTime); return z.apply(this, arguments); }; }""")
+    LATE = "() => window.__run.length > 3 && window.__run.every(x => x.end !== null && x.end <= x.c.currentTime + .15)"
+    for what, do in (("another page", lambda: p.evaluate("() => { location.hash = '#home'; }")), ("the page hidden", lambda: p.evaluate("() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); delete document.visibilityState; }")),
+                     ("another sound", lambda: p.evaluate("() => { const b = document.createElement('button'); b.setAttribute('data-fx', 'play'); b.setAttribute('data-k', 'rhythm'); document.getElementById('view').appendChild(b); b.click(); }"))):
+        go(p, "#learn--fb")
+        p.click("[data-fb=mode][data-a=scale]")
+        p.evaluate("() => { window.__run = []; }")
+        p.click(".fb-head [data-fb=hear]")
+        p.wait_for_function("() => window.__run.length > 3")
+        was = p.evaluate("() => window.__run.some(x => x.end === null)")
+        do()
+        ok(was and p.evaluate(LATE), "W59 듣기 ends with %s (%r)" % (what, p.evaluate("() => window.__run.map(x => x.end)")[:4]))
+
     # ---- 6. by address and 찾기, from 키와 진행, and what was stored before
+    # v0.36.0 review: a chord by its name opens its shapes, as people write it
+    for q, h, name in (("Am7", "A-m7", "Am7"), ("C#m7", "Cs-m7", "C♯m7"), ("Fmaj7", "F-maj7", "Fmaj7"), ("FM7", "F-maj7", "Fmaj7"), ("bb7", "Bb-7", "B♭7"), ("E♭", None, None), ("Bm7b5", "B-m7b5", "Bm7♭5"), ("G7sus4", "G-7sus4", "G7sus4"), ("F 코드", "F-maj", "F"), ("F#m 코드", "Fs-min", "F♯m"), ("Gsus", "G-sus4", "Gsus4"),
+                       ("Cadd9", "C-add9", "Cadd9"), ("G#dim7", "Gs-dim7", "G♯dim7"), ("E5", "E-5", "E5"), ("D/F#", "D-maj-Fs", "D/F♯"), ("C/G", "C-maj-G", "C/G"), ("Am7/G", "A-m7-G", "Am7/G"), ("A", None, None), ("A3", None, None), ("E03", None, None), ("C/D", None, None), ("리듬", None, None)):
+        r = p.evaluate("q => FLEXAPP.search(q).map(x => x.go)", q)
+        if not h:
+            ok(not [x for x in r if x.startswith("#learn--fb--chord--")], "W59 찾기 %r is no chord with shapes (%r)" % (q, r[:2]))
+            continue
+        ok(r[:1] == ["#learn--fb--chord--" + h], "W59 찾기 %r leads to that chord first (%r)" % (q, r[:2]))
+        go(p, r[0])
+        ok(p.inner_text(".fb-head b") == name and p.locator("#fbshape").count() == 1 and p.locator(".fb-card1").count() >= 5, "W59 %r opens %s (%r)" % (q, name, p.inner_text(".fb-head b")))
+    go(p, "#find")
+    p.fill("#q", "C#m7")
+    p.wait_for_function("() => (document.querySelector('#results li a') || {}).textContent && document.querySelector('#results li a').textContent.indexOf('C♯m7') >= 0")
+    p.click("#results li a >> nth=0")
+    p.wait_for_function("() => document.getElementById('fbshape')")
+    p.click(".fb-card1 >> nth=2")
+    p.reload()
+    ok(p.inner_text(".fb-head b") == "C♯m7" and p.inner_text(".fb-head .fb-wl").startswith("3 / "), "W59 from 찾기 by hand, and the shape picked there stays (%r)" % p.inner_text(".fb-head .fb-wl"))
+    p.click("[data-fb=root][data-a='7']")
+    p.reload()
+    ok(p.inner_text(".fb-head b") == "Gm7", "W59 another root after it stays too (%r)" % p.inner_text(".fb-head b"))
     for q in ("운지", "바레 코드", "보이싱", "코드 모양"):
         ok(p.evaluate("q => FLEXAPP.search(q)[0].go", q) == "#learn--fb--chord", "W59 찾기 %r opens the shapes" % q)
     go(p, "#learn--fb--chord")
