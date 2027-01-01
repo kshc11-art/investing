@@ -5122,7 +5122,7 @@ def w37(browser, kw):
     page.set_input_files("#tcb", files=[{"name": "annie_mine.wav", "mimeType": "audio/wav", "buffer": synth_wav("annie_mine", secs=10.0)}])
     page.wait_for_timeout(1500)
     out = page.input_value("#tcout")
-    ok("밴드 4는 고역 차단(Type4 12dB): Freq4 4500 →" in out and "Freq4 4500 Hz →" in out and "Type4 Shelf" not in out and "Type4 Peak" not in out,
+    ok("밴드 4는 고역 컷(Type4 12dB): Freq4 4500 →" in out and "Freq4 4500 Hz →" in out and "Type4 Shelf" not in out and "Type4 Peak" not in out,
        "W37 ANNIE low-pass band 4 stays a filter, only its corner moves: %r" % [l for l in out.splitlines() if "Freq4" in l or "Type4" in l])
     # v0.22.1 (merge review): YOU A2 DRIVE plays the amp's B side (82 LEAD 800): the Treble candidate starts from B's 55,
     # says B, touches only the scenes on B (A3 LEAD), and the TST .rig changes Treble2 while the clean A side stays 45
@@ -40575,6 +40575,217 @@ def w59_start(browser, kw):
     ok(all(re.match(r"PUT /api/v1/object-properties/Evil/Engine/Patch/(BBD_Delay|Palace_OD|Tremolo|AIR_Filter|Amp) \w+$", k) or k in ("POST /api/v1/object-method/Evil/API/Rigs/saveRigAs", "POST /api/v1/object-method/Evil/API/Rigs/saveRig") for k in wrote), "W59 every address written to in this group: values of the block open, the one copy and the one 저장 (%r)" % sorted(wrote))
 
 
+def w59_last(page):
+    return page.locator("#frr-last").inner_text().replace("\n", " ")
+
+
+def w59_back(page, st):
+    page.locator("#frr-stl [data-a='stback']").click()
+    w59_end(page, st)
+
+
+def w59_twins(rule="order", ms=0):
+    """Para EQ in slot 2 and Para EQ 2 in slot 11, each with every key of the catalog and values of its own; who is called what
+    follows st["rule"] (dev_pair). st["pair"][slot][2] is the block that stands in a slot, whatever its name."""
+    DEV_BLOCKS["Para EQ 2"] = DEV_BLOCKS["Para EQ"]
+    st = dev_you()
+    st["types"] = TW = YOU_TYPES + ["Para EQ 2"]
+    st["chain"], st["objs"] = YOU_CHAIN[:10] + [TW.index("Para EQ 2"), 0, 0, 0], {}
+    for k in range(1, 15):
+        dev_make(st, k)
+    for n, v in (("Para_EQ", 0.3), ("Para_EQ_2", 0.9)):
+        st["objs"][n] = w59_block("Para EQ")
+        st["objs"][n]["props"].update({k: v for k, x in st["objs"][n]["props"].items() if isinstance(x, float)})
+    st["rule"], st["rule_ms"] = rule, ms
+    dev_pair(st)
+    return st
+
+
+def w59_kept(browser, kw):
+    """after the review of v0.36.0: the side of a block whose doubling is off, what is kept for a block that leaves, a model changed on the
+    unit, what the line says, the phone lying down"""
+    errs, cats, before = [], w59_lessons(), dict(W59_WROTE)
+
+    # a block that is one (더블링 off) while the Scene plays side B: the values go to the keys the screen shows
+    names = [x.lower() for x in w59_block("Amp")["meta"]["properties"]["Type"]["x-options"]["strings"]]
+    cabs = [x.lower() for x in w59_block("Cab")["meta"]["properties"]["CabType"]["x-options"]["strings"]]
+    one = lambda c, m: [u for u in cats[c]["uses"] if u["m"] == m][0]
+    for what, amp2 in (("Amp", False), ("Cab", True), ("Cab", False)):
+        st = w59_unit()
+        st["objs"]["Amp"], st["objs"]["Cab"] = w59_block("Amp"), w59_block("Cab")
+        st["objs"]["Amp"]["props"].update(Doubling=amp2, DoubleMode=True, Type=names.index("66 ac hi boost"), Type2=names.index("82 lead 800 100w"))
+        st["objs"]["Cab"]["props"].update(Doubling=False, DoubleMode=True, CabType=cabs.index("4x12 green 25w"), CabType2=cabs.index("2x12 ac blue"))
+        ctx, page, e, said = w59_open(browser, kw, st, slot=4 if what == "Amp" else 5)
+        errs += e
+        u = one("amp", "66 AC Hi BOOST") if what == "Amp" else one("cab", "4X12 GREEN 25W")
+        was = dict(st["objs"][what]["props"])
+        ok([x[0] for x in w59_chips(page)] == [u["n"]] and page.locator("#frr-stv h3").inner_text() == "시작값", "W59 %s of one side in a Scene that plays B: the starting points of the model on the screen (%r)" % (what, w59_chips(page)))
+        log = w59_press(page, st, u["n"])
+        keys = [list(b)[0] for p, b in w59_puts(log)]
+        ok(keys and set(keys) <= set(u["s"]) and w59_safe(log, "/Evil/Engine/Patch/" + what) == "" and not any(k.endswith("2") for k in keys), "W59 %s: to the keys without 2 (%r)" % (what, keys))
+        ok({k: v for k, v in st["objs"][what]["props"].items() if k.endswith("2")} == {k: v for k, v in was.items() if k.endswith("2")}, "W59 %s: side B as it was" % what)
+        w59_back(page, st)
+        ok(st["objs"][what]["props"] == was, "W59 %s: back as it was" % what)
+        w59_note(st)
+        ctx.close()
+
+    # a block taken out: nothing that was kept for it stands on the one that takes its name
+    st = w59_twins()
+    ctx, page, e, said = w59_open(browser, kw, st, slot=2)
+    errs += e
+    other = st["pair"][11][2]
+    was = dict(other["props"])
+    page.locator("#frr-pn [data-k='Gain1'] [data-a='up']").click()
+    rem_quiet(page, st, 150)
+    first = w59_last(page)
+    w59_press(page, st, "게인 앞 저역 정리")
+    page.locator("#frr-pn [data-k='Freq1'] [data-a='kt']").click()
+    ok(page.locator("#frr-stl [data-a='stback']").count() == 1 and page.locator("#frr-ktx").count() == 1, "W59 twins: the chip and a help line on the first EQ")
+    page.locator("#frr-pn [data-a='rm']").click()
+    rem_until(page, lambda: "뺌" in w59_last(page))
+    rem_quiet(page, st, 200)
+    ok(st["pair"][11][1] == "Para EQ" and st["pair"][11][2] is other, "W59 twins: the other EQ has its name now")
+    w59_slot(page, st, 11)
+    ok(w59_line(page) == "" and page.locator("#frr-ktx").count() == 0 and not any(x[2] for x in w59_chips(page)), "W59 twins: no line, no 되돌리기, no help line on it (%r)" % w59_line(page))
+    page.locator("#frr-pn [data-k='Gain1'] [data-a='dn']").click()
+    rem_quiet(page, st, 150)
+    page.locator("#frr-tabs [data-v='dev']").click()
+    kept = page.locator("#frr-dlg").inner_text()
+    ok(first.split(" · ")[0].replace("방금 ", "") in kept and "11 Para EQ Gain1" in kept, "W59 twins: 기록 keeps the line of each (%r)" % kept[:200])
+    ok({k: v for k, v in other["props"].items() if k != "Gain1"} == {k: v for k, v in was.items() if k != "Gain1"}, "W59 twins: the values of the other one are its own")
+    w59_note(st)
+    ctx.close()
+
+    # the same block out and in again: a fresh one, nothing of the one before; a move and a block taken out on the unit too
+    def again(st, page):
+        st["chain"][8] = 0
+        st["objs"].pop("BBD_Delay")
+        page.locator("#frr .acts [data-a='reload']").click()
+        rem_quiet(page, st, 200)
+        st["chain"][8] = st["types"].index("BBD Delay")
+        st["objs"]["BBD_Delay"] = w59_block("BBD Delay")
+        page.locator("#frr .acts [data-a='reload']").click()
+        rem_quiet(page, st, 200)
+    st = w59_unit()
+    ctx, page, e, said = w59_open(browser, kw, st)
+    errs += e
+    w59_press(page, st, "점8분 리드")
+    page.locator("#frr-sh [data-a='shut']").first.click()
+    again(st, page)
+    w59_slot(page, st)
+    ok(w59_line(page) == "", "W59 a fresh block under the name of the old one has no line (%r)" % w59_line(page))
+    n = len(w59_puts(st["log"]))
+    w59_press(page, st, "점8분 리드")
+    ok(len(w59_puts(st["log"])) - n == 4 and w59_line(page).startswith("3/16"), "W59 and takes its own")
+    page.locator("#frr-pn [data-a='mv'][data-v='-1']").click()
+    rem_until(page, lambda: st["chain"][7] == st["types"].index("BBD Delay"))
+    rem_quiet(page, st, 300)
+    w59_slot(page, st, 8)
+    ok(w59_line(page) == "", "W59 a block that was moved has none either (%r)" % w59_line(page))
+    w59_note(st)
+    ctx.close()
+
+    # twins, the first one taken out on the unit in the middle of a row: no value meant for it goes to the other
+    for cut in (1, 2, 3):
+        st = w59_twins()
+        st["at_put"] = {cut: lambda s: dev_pair(s, 2, 0)}
+        ctx, page, e, said = w59_open(browser, kw, st, slot=2)
+        errs += e
+        other = st["pair"][11][2]
+        was = dict(other["props"])
+        w59_press(page, st, "게인 앞 저역 정리")
+        rem_until(page, lambda: "칸이 바뀜" in w59_last(page))
+        ok(other["props"] == was and len(w59_puts(st["log"])) == cut and "칸이 바뀜" in w59_last(page), "W59 twins: gone after %d values, nothing in the other one (%d, %r)" % (cut, len(w59_puts(st["log"])), w59_last(page)[:110]))
+        w59_note(st)
+        ctx.close()
+
+    # another model on the unit since the block was read: of a cabinet, of amp B, and in the middle of a row
+    def models(what, slot, prep, chip, late=None):
+        st = w59_unit()
+        st["objs"]["Amp"], st["objs"]["Cab"] = w59_block("Amp"), w59_block("Cab")
+        st["objs"]["Amp"]["props"].update(Doubling=True, DoubleMode=True, Type=names.index("66 ac hi boost"), Type2=names.index("82 lead 800 100w"))
+        st["objs"]["Cab"]["props"].update(CabType=cabs.index("2x12 ac blue"))
+        ctx, page, e, said = w59_open(browser, kw, st, slot=slot)
+        errs.extend(e)
+        if late:
+            st["at_put"] = {1: late}
+        else:
+            prep(st)
+        log = w59_press(page, st, chip)
+        rem_until(page, lambda: "모델이 기기에서 바뀌어 있음" in w59_last(page))
+        ok("모델이 기기에서 바뀌어 있음" in w59_last(page) and bool(late) == bool(w59_puts(log)), "W59 %s: said, %s (%r)" % (what, "the row is not called done" if late else "nothing sent", w59_last(page)[:130]))
+        return ctx, page, st
+    ctx, page, st = models("another cabinet", 5, lambda s: s["objs"]["Cab"]["props"].update(CabType=cabs.index("4x12 classic 30w")), one("cab", "2X12 AC BLUE")["n"])
+    w59_note(st)
+    ctx.close()
+    ctx, page, st = models("another amp B", 4, lambda s: s["objs"]["Amp"]["props"].update(Type2=names.index("92 treadplate modern")), one("amp", "82 LEAD 800 100W")["n"])
+    w59_note(st)
+    ctx.close()
+    ctx, page, st = models("another amp B after the first value", 4, None, one("amp", "82 LEAD 800 100W")["n"], late=lambda s: s["objs"]["Amp"]["props"].update(Type2=names.index("92 treadplate modern")))
+    ok(len(w59_puts(st["log"])) == 1, "W59 and the values after it stay here (%r)" % w59_puts(st["log"]))
+    w59_note(st)
+    ctx.close()
+
+    # stopped after Sync went in: the line says so
+    st = w59_unit()
+    st["lag"] = {"skip": (2,)}
+    ctx, page, e, said = w59_open(browser, kw, st)
+    errs += e
+    w59_press(page, st, "점8분 리드")
+    ok(st["objs"]["BBD_Delay"]["props"]["Sync"] is True and "들어감: Sync 켜짐 · 안 들어감: Delay_Synced, Feedback, Mix" in w59_line(page), "W59 only Sync went in, and the line says it (%r)" % w59_line(page))
+    w59_note(st)
+    ctx.close()
+
+    # a knob turned by hand after a chip: the line states no value the block no longer holds
+    st = w59_unit()
+    ctx, page, e, said = w59_open(browser, kw, st)
+    errs += e
+    was = dict(st["objs"]["BBD_Delay"]["props"])
+    w59_press(page, st, "점8분 리드")
+    page.locator("#frr-pn [data-k='Feedback'] [data-a='up']").click()
+    rem_quiet(page, st, 150)
+    ok(w59_line(page) == "시작값 뒤에 고친 값 있음 되돌리기", "W59 a knob by hand after it (%r)" % w59_line(page))
+    page.locator("#frr-pn [data-k='Feedback'] [data-a='dn']").click()
+    rem_quiet(page, st, 150)
+    ok(w59_line(page).startswith("3/16 · Rig 템포"), "W59 turned back, the line stands again (%r)" % w59_line(page))
+    w59_back(page, st)
+    ok(st["objs"]["BBD_Delay"]["props"] == was, "W59 and 되돌리기 is as it was before the chip")
+    w59_note(st)
+    ctx.close()
+
+    # a tempo too slow for the block: that is the reason given
+    st = w59_unit(block=None, bpm=30)
+    ctx, page, e, said = w59_open(browser, kw, st)
+    errs += e
+    log = w59_press(page, st, "점8분 리드")
+    ok(not w59_puts(log) and "이 템포의 시간이 블록 범위 밖" in w59_last(page), "W59 1500 ms do not fit 1200: said (%r)" % w59_last(page)[:110])
+    w59_note(st)
+    ctx.close()
+
+    # the phone lying down: one row of knobs whole when a block is opened, and after a chip; a doubled amp and cabinet too
+    for w, h, slot, chip in [s + b for s in ((844, 390), (932, 430), (667, 375)) for b in ((9, "점8분 리드"), (4, "록 리듬"), (5, "찰랑이는 스트로크"))]:
+        st = w59_unit(bpm=110)
+        st["objs"]["Amp"], st["objs"]["Cab"] = w59_block("Amp"), w59_block("Cab")
+        st["objs"]["Amp"]["props"].update(Doubling=True, DoubleMode=True, Type=names.index("66 ac hi boost"), Type2=names.index("82 lead 800 100w"))
+        st["objs"]["Cab"]["props"].update(Doubling=True, DoubleMode=True, CabType=cabs.index("4x12 green 25w"), CabType2=cabs.index("2x12 ac blue"), MicType=3, MicType2=5)
+        ctx, page, e, said = w59_open(browser, kw, st, slot=slot, size={"width": w, "height": h})
+        errs += e
+        look = lambda: page.evaluate("() => " + W59_LATE % """(() => { const b = e => e.getBoundingClientRect(), f = b(q('#frr-last')).top, t = b(q('#frr-pn .bh')).bottom, k = b(q('#frr-kp')), n = (s) => Array.from(h.querySelectorAll(s)),
+          c = n('#frr-kp .kc').map(b).filter(r => r.left >= k.left - 1 && r.right <= k.right + 1), hit = (x) => { const r = b(x), e = h.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && x.contains(e) && r.height >= 43.5; };
+          return { whole: c.filter(r => r.top >= t - 1 && r.bottom <= f + 1).length, free: n('#frr-pn .bnav button, #frr-pn .bh button, #frr-pn .mdl, #frr-stl button').every(hit), chips: n('#frr-stv .stc button').every(x => b(x).height >= 43.5), wide: q('#frr-sh').scrollWidth <= q('#frr-sh').clientWidth }; })()""")
+        a = look()
+        w59_press(page, st, chip)
+        z = look()
+        ok(a["whole"] >= 2 and z["whole"] >= 2 and w59_line(page), "W59 %dx%d slot %d: a row of knobs whole, also after a chip (%r, %r)" % (w, h, slot, a["whole"], z["whole"]))
+        ok(all(x["free"] and x["chips"] and x["wide"] for x in (a, z)), "W59 %dx%d slot %d: the head, the models and 되돌리기 are free to press (%r, %r)" % (w, h, slot, a, z))
+        w59_note(st)
+        ctx.close()
+    wrote = {k: v - before.get(k, 0) for k, v in W59_WROTE.items() if v > before.get(k, 0)}
+    print("W59 kept, written to: " + "; ".join("%s x%d" % x for x in sorted(wrote.items())))
+    ok(all(re.match(r"PUT /api/v1/object-properties/Evil/Engine/Patch/((BBD_Delay|Amp|Cab|Para_EQ(_2)?|Graphic_EQ) [\w-]+|Chain ModuleType\d+)$|PUT /api/v1/object-properties/Evil/Engine/FootSwitch Scene\d_\d+_Mode$", k) for k in wrote), "W59 every address written to: values of the block open, the chain for 빼기 and 앞 칸, and what 앞 칸 takes along (%r)" % [k for k in sorted(wrote) if "/Cab " not in k and "/Amp " not in k])
+    ok(not errs, "W59 no page errors after all of it (%r)" % errs[:3])
+
+
 def w59_words(browser, kw, cats):
     """the line of a knob, the sizes, a word for every key of every block, the preview page"""
     st = w59_unit()
@@ -41990,6 +42201,7 @@ def main():
             w58_sound(browser, kw)
             w58_neck(browser, kw)
             w59_start(browser, kw)
+            w59_kept(browser, kw)
             w59_neck(browser, kw)
             w59_rhythm(browser, kw)
             w59_beat(browser, kw)

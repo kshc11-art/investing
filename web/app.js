@@ -8378,7 +8378,7 @@
       var n = i + 3;
       return end + ' 밴드 ' + n + (n === 4 ? ' (Type4 Peak)' : '') + ': Freq' + n + ' ' + p.f + ' Hz, Gain' + n + ' ' + tcDb(p.g) + ', Q' + n + ' 1.0';
     });
-    if (bands && R.shelf && lp) mv.push(end + ' 밴드 4는 고역 차단(Type4 ' + tcVal(q.end, 'Type4') + '): Freq4 ' + tcVal(q.end, 'Freq4') + ' → ' + tcLpTo(q.end, R.high, 1) + ' Hz (' + (R.high > 0 ? '원곡이 밝음' : '내 소리가 밝음') + ')');
+    if (bands && R.shelf && lp) mv.push(end + ' 밴드 4는 고역 컷(Type4 ' + tcVal(q.end, 'Type4') + '): Freq4 ' + tcVal(q.end, 'Freq4') + ' → ' + tcLpTo(q.end, R.high, 1) + ' Hz (' + (R.high > 0 ? '원곡이 밝음' : '내 소리가 밝음') + ')');
     else if (bands && R.shelf) mv.push(end + ' 밴드 4 (Type4 Shelf): Freq4 ' + R.shelf.f + ' Hz, Gain4 ' + tcDb(R.shelf.g) + ' [추론: 4번 밴드 Shelf = 고역 셸프]');
     if (bands && R.low >= 3 && q.pre) mv.push('저역이 모자람: ' + q.pre.slot + '번 Para EQ (' + q.pre.preset + ') Gain2를 0 쪽으로 (6번 줄 붕붕거림이 다시 생기는지 확인)');
     if (bands && R.low <= -3) mv.push('저역이 남음: ' + end + ' 밴드 3·4 중 빈 것으로 150 Hz 근처 감쇠');
@@ -8486,7 +8486,7 @@
         if (n === 4) fix(q.end, 'Type4', 'Peak', '밴드 4를 Peak로');
         fix(q.end, 'Freq' + n, p.f, '밴드 ' + n + ' 위치'); fix(q.end, 'Q' + n, 1, '밴드 ' + n + ' 폭');
       });
-      if (R.shelf && lp) fix(q.end, 'Freq4', tcLpTo(q.end, R.high, s), '고역 차단 위치: 고역 2.5~5 kHz ' + tcDb(R.high));
+      if (R.shelf && lp) fix(q.end, 'Freq4', tcLpTo(q.end, R.high, s), '고역 컷 위치: 고역 2.5~5 kHz ' + tcDb(R.high));
       else if (R.shelf) { var b4 = out.length; add(q.end, 'Gain4', tcVal(q.end, 'Gain4') || 0, R.shelf.g, '고역 2.5~5 kHz ' + tcDb(R.high), 'dB'); if (out.length > b4) { fix(q.end, 'Type4', 'Shelf', '밴드 4를 Shelf로 [추론: 4번 밴드 Shelf = 고역 셸프]'); fix(q.end, 'Freq4', 2500, '셸프 시작'); } }
     }
     if (tcUses('bands') && R.low >= 3 && q.pre && live(q.pre)) add(q.pre, 'Gain2', tcVal(q.pre, 'Gain2') || 0, Math.min(3, -(tcVal(q.pre, 'Gain2') || 0)), '저역 80~200 Hz 원곡이 ' + tcDb(R.low) + ' 많음', 'dB');
