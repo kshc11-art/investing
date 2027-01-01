@@ -1131,7 +1131,7 @@
   }
   // v0.27.0 (plan v0.27.0 knob) a value as a knob cell (.row.kc[data-k]): the name and its meaning (.rl), then a choice's
   // select, an on/off's button, a text's output, or a number's − / dial / + (.rc). The dial is the number entry button
-  // (data-a="num": a tap types a number, [KN] turns it by a vertical drag) with the value and a ring at --a (the 0~1
+  // (data-a="num": a tap types a number, [KN] turns it by a sideways drag) with the value and a ring at --a (the 0~1
   // value); v0.25's slider stays in the cell for screen readers (class vh: not shown, the same value and write path)
   // v0.34.0 a meaning that starts with the name of a block ('Graphic EQ 중역 밴드', 'Volume 블록 최소 음량'): the title of the
   // sheet says it, so only a screen reader gets it here
@@ -3453,30 +3453,32 @@
   // shows the other Scene, the taps that follow at a tapping pace were meant for the Scene before: dropped, the line
   // stays, until 1 s after it was said and 0.6 s without a tap (G.rest)
   function gainStep(n, dir, now) {
-    var p = gainPick(n), s, k, m, id, w, g, L, H, d0, d, v, o, want, end, run;
+    var p = gainPick(n), m, g, L, H, d0, d, v, want, end;
     if (now && Date.now() < G.rest) { G.rest = Math.max(G.rest, Date.now() + 600); return; }
     if (!p || !p.ok || !canWrite() || S.busy) return;
-    s = p.s;
-    k = p.k;
     m = p.m;
-    id = s.path + '|' + k;
-    w = G.want[id];
-    // a run of taps goes on while a value of the key waits (or is being read back) on this rig; else it starts here
-    run = !!w && sameRig(w.rig, S.rigs) && !!w.own;
     g = +xo(m).grid;
     L = lo(m);
     H = hi(m);
-    d0 = toDisp(m, run ? w.v : p.v);
+    d0 = gainAt(p);
     if (d0 === null) return;
-    d0 = gainGrid(d0, g);
     want = gainGrid(d0 + dir, g);
     if (Math.abs(want - d0) < g / 2) want = gainGrid(d0 + dir * g, g);
     d = Math.min(H, Math.max(L, want));
     if (Math.abs(d - d0) < g / 2) { G.msg[n] = { t: '범위 끝', ld: S.ld }; return gainPaint(); }
     end = Math.abs(d - want) > g / 2 ? '범위 끝까지 ' + (dir > 0 ? '+' : '−') + gainGrid(Math.abs(d - d0), g).toFixed(decs(g)) + (unit(m) ? ' ' + unit(m) : '') : '';
     v = toNorm(m, d);
-    if (v === null) return;
-    o = S.q[id] || (S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0, drag: false, rig: null, ld: 0, gating: false, gone: false, n: 0, path: s.path });
+    if (v !== null) gainSet(n, p, v, end, now, false);
+  }
+  // a run of taps (or a drag) goes on while a value of the key waits (or is being read back) on this rig; else it starts here
+  function gainRun(p) { var w = G.want[p.s.path + '|' + p.k]; return w && sameRig(w.rig, S.rigs) && w.own ? w : null; }
+  // the dB shown for the knob p, on the device's grid (null: none)
+  function gainAt(p) { var w = gainRun(p), d = toDisp(p.m, w ? w.v : p.v); return d === null ? null : gainGrid(d, +xo(p.m).grid); }
+  // the value v (0~1) of the knob p of scene n waits for its turn (gainGo). drag: the first goes at once and no value starts the
+  // wait again, so a finger that goes on is heard every GTAP ms and the newest value goes; the lift ends the wait (gainUp)
+  function gainSet(n, p, v, end, now, drag) {
+    var s = p.s, k = p.k, m = p.m, id = s.path + '|' + k, w = G.want[id], run = !!gainRun(p),
+      o = S.q[id] || (S.q[id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0, drag: false, rig: null, ld: 0, gating: false, gone: false, n: 0, path: s.path });
     o.seq++;
     o.rel = true;
     o.say = false;
@@ -3487,17 +3489,90 @@
     o.n = s.n;
     // a watch still waiting for this key's value goes on with the new one; one already reading the block does not
     G.want[id] = { id: id, n: n, x: p.x, s: s, k: k, m: m, v: v, o: o, rig: o.rig, end: end, now: !!now, watch: w && w.watch === 'poll' ? 'poll' : '',
-      base: run ? w.base : p.v, own: run ? w.own : [] };
+      base: run ? w.base : p.v, own: run ? w.own : [], from: drag ? GD.from : run ? w.from : p.v };
     delete G.msg[n];
     if (S.cur && S.cur.s.path === s.path) showVal(k, v);
     // o.timer held (the wait, then -1 while the FootSwitch, the block and the chain are read): pump does not send it on
     // its own, 저장 waits for it
-    if (o.timer !== -1) {
+    if (o.timer !== -1 && !(drag && o.timer)) {
       if (o.timer) clearTimeout(o.timer);
-      o.timer = setTimeout(function () { gainGo(id); }, GTAP);
+      // the first value of a drag waits for nothing
+      o.timer = setTimeout(function () { gainGo(id); }, drag && !GD.out ? 0 : GTAP);
+      if (drag) GD.out = true;
     }
     gainPaint();
     gainWatch(id);
+  }
+  // v0.34.2 the number of a knob and the track under it (.gk) turn by a finger that moves sideways ([KN] trGo), by the rules of
+  // −1 and +1: whole dB from the value shown, 0 is not passed over, the range's ends, the same reads before a value goes out.
+  // While it is down the track is as wide as the box of the knob (.dr) and its width is the whole range. GD: the finger (id,
+  // x0, y0), n and where (the knob's scene and box), key, d0 the dB it starts from, from the same as 0~1, w px of the range,
+  // last, said (the line of a value read back while it is down), out (a value of it went on), on. It turns no
+  // more once a value was not sent, the unit plays another Scene (the 지금 bar), or a write is on the way
+  var GD = null;
+  function gainDown(ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('.gk') : null, b = t && t.closest('[data-gain]'), p;
+    if (GD && GD.on) gainUp({ pointerId: GD.id });
+    GD = null;
+    if (!b || !canWrite() || S.busy || (ev.pointerType === 'mouse' && ev.button > 0)) return;
+    p = gainPick(+b.getAttribute('data-gain'));
+    if (p && p.ok) GD = { id: ev.pointerId, x0: ev.clientX || 0, y0: ev.clientY || 0, n: p.n, where: b.getAttribute('data-gw'), key: p.s.path + '|' + p.k, d0: 0, from: null, w: 0, last: null, said: '', out: false, on: false };
+  }
+  // the knob of the finger as it stands now (null: it turns no more)
+  function gainHeld() {
+    var p = GD && gainPick(GD.n), now = GD && GD.where === 'now';
+    return p && p.ok && p.s.path + '|' + p.k === GD.key && canWrite() && !S.busy && !(now && (Date.now() < G.rest || !S.scn || S.scn.cur !== GD.n)) ? p : null;
+  }
+  function gainMove(ev) {
+    var d = GD, x = ev.clientX || 0, p, r, L, H, q, e;
+    if (!d || ev.pointerId !== d.id) return;
+    if (ev.pointerType === 'mouse' && ev.buttons === 0) return gainUp(ev);
+    if (!d.on) {
+      r = trGo(d, x, ev.clientY || 0);
+      if (!r) return;
+      p = r > 0 ? gainHeld() : null;
+      if (!p || (d.d0 = gainAt(p)) === null) { GD = null; return; }
+      d.on = true;
+      d.last = d.d0;
+      d.from = gainRun(p) ? gainRun(p).from : p.v;
+      gainPaint();
+      e = root.querySelector('[data-gw="' + d.where + '"] .gk');
+      d.w = (e && e.querySelector('.kdi').getBoundingClientRect().width) || 1;
+      try { e.setPointerCapture(d.id); } catch (z) { /* a pointer the page does not hold */ }
+    }
+    p = gainHeld();
+    if (!p) return gainUp(ev);
+    L = lo(p.m);
+    H = hi(p.m);
+    r = (x - d.x0) / d.w * (H - L);
+    q = d.d0 + Math.round(r);
+    if (L < 0 && H > 0 && Math.abs(q) < 0.5) q = 0;
+    // past an end: the way back counts from here
+    if (q > H || q < L) { q = q > H ? H : L; d.x0 = x - (q - d.d0) / (H - L) * d.w; }
+    q = gainGrid(q, +xo(p.m).grid);
+    if (Math.abs(q - d.last) < +xo(p.m).grid / 2) return;
+    d.last = q;
+    d.said = '';
+    r = toNorm(p.m, q);
+    if (r !== null) gainSet(d.n, p, r, '', d.where === 'now', true);
+  }
+  function gainUp(ev) {
+    var d = GD, o;
+    if (!d || ev.pointerId !== d.id) return;
+    GD = null;
+    if (!d.on) return;
+    if (d.said) say(d.said);
+    o = G.want[d.key] && G.want[d.key].o;
+    if (o && o.timer && o.timer !== -1) { clearTimeout(o.timer); o.timer = setTimeout(function () { gainGo(d.key); }, 0); }
+    gainPaint();
+  }
+  function gainHook() {
+    if (G.hook || !root || !root.addEventListener) return;
+    G.hook = true;
+    root.addEventListener('pointerdown', gainDown);
+    root.addEventListener('pointermove', gainMove);
+    root.addEventListener('pointerup', gainUp);
+    root.addEventListener('pointercancel', gainUp);
   }
   // the tapped value of key id goes out (pump) once three reads side by side (v0.25.1, GPT review v0.5.0 G02, G04) show
   // the chain's Routing serial S with the block still in its slot (gainPath), the FootSwitch with the block still on in
@@ -3520,6 +3595,7 @@
         if (o.next !== null && w.own) w.own.push(o.next);
         return pump(w.s, w.k, o);
       }
+      if (GD && GD.key === id) gainUp({ pointerId: GD.id });
       // a value not sent: a 저장 waiting does not go after it (as wrote); a value of the key sent before is read back
       // (pump); the knob shows the block's values as read here (no second read), or reads the block again when that
       // read had no value of the key
@@ -3623,7 +3699,7 @@
     if (!w0 || w0.watch) return;
     w0.watch = 'poll';
     (function chk() {
-      var w = G.want[id], o, ld, rk;
+      var w = G.want[id], o, ld, rk, m;
       if (!w) return;
       o = w.o;
       if (S.q[id] !== o) { delete G.want[id]; return gainPaint(); }
@@ -3645,7 +3721,10 @@
           if (rd && rd.ld === ld) rd.r[w.k] = got;
           if (near(w.m, w.v, got)) {
             // v0.30.0 (P1 7) from the value the run of taps started on to the value read: 'A3 LEAD 음량 +1.0 → 0.0 dB'
-            say(w.x.label + ' 음량 ' + gainText(w.m, w.base).replace(/ dB$/i, '') + ' → ' + gainText(w.m, got) + (w.end ? ' · ' + w.end : ''));
+            m = w.x.label + ' 음량 ' + gainText(w.m, w.from).replace(/ dB$/i, '') + ' → ' + gainText(w.m, got) + (w.end ? ' · ' + w.end : '');
+            // a finger still on it: its result is the one of the lift
+            if (GD && GD.on && GD.key === id) GD.said = m;
+            else say(m);
             if (w.end) G.msg[w.n] = { t: w.end, ld: ld };
           } else G.msg[w.n] = { t: '읽은 값 다름 · 보냄 ' + gainText(w.m, w.v), ld: ld };
         }
@@ -3673,11 +3752,11 @@
     if (!p.ok) return { sig: 'no ' + p.why + ' ' + p.line, html: h + gainLine(sh, sh ? '' : 'Scene 음량 없음', p.line, ' data-why="' + p.why + '"') };
     w = G.want[p.s.path + '|' + p.k];
     msg = w ? '보내는 중' + (w.end ? ' · ' + w.end : '') : gainMsg(n);
-    q = { sig: 'knob ' + p.s.n + ' ' + p.k + ' ' + e, val: gainText(p.m, w ? w.v : p.v), on: !!w };
+    q = { sig: 'knob ' + p.s.n + ' ' + p.k + ' ' + e, val: gainText(p.m, w ? w.v : p.v), on: !!w, a: num(w ? w.v : p.v) || 0, dr: !!GD && GD.on && GD.n === n && GD.where === where };
     q.tip = p.s.n + ' ' + p.s.name + ' · ' + p.k + ' · ' + p.x.short + '에서만 켬';
     q.line = '<span data-gd>' + gainIn(sh ? '' : 'Scene 음량', q.tip + (sh && S.scn.cur !== n ? ' · 부르면 들림' : '') + (msg ? ' · ' : '')) + '</span>' + (w ? '<span data-gf>' + esc(msg) + '</span>' : esc(msg));
     q.html = h + '<div data-gs="' + p.s.n + '" data-gk="' + esc(p.k) + '"' + (sh ? ' style="margin-bottom:2px"' : ' title="' + esc(q.tip) + '"') + '>' + gainBtn(p, -1, e) +
-      '<output data-gv' + (q.on ? ' data-on' : '') + '>' + esc(q.val) + '</output>' + gainBtn(p, 1, e) + '</div>' + gainP(sh, ' data-gi="1"', q.line) +
+      '<span class="gk' + (q.dr ? ' dr' : '') + '" style="--a:' + q.a + ';--c:' + (lo(p.m) < 0 && hi(p.m) > 0 ? toNorm(p.m, 0) : 0) + '"><output data-gv' + (q.on ? ' data-on' : '') + '>' + esc(q.val) + '</output><i class="kdi zero" aria-hidden="true"></i></span>' + gainBtn(p, 1, e) + '</div>' + gainP(sh, ' data-gi="1"', q.line) +
       (sh ? gainLine(sh, '', '숫자는 블록 값 · 들리는 크기 차이는 합주에서 확인', '') : '');
     return q;
   }
@@ -3692,6 +3771,7 @@
   // the knob of scene n in its box (VIEW.now, VIEW.sceneGain)
   function drawGain(n, where) {
     var q = gainParts(n, where);
+    gainHook();
     return '<div data-gain="' + n + '" data-gw="' + where + '" data-gsig="' + esc(q.sig) + '"' + (where === 'sheet' ? ' class="sec"' : ' style="display:contents"') + '>' + q.html + '</div>';
   }
   // the knobs on screen drawn again (a read came in, a tap, a read-back)
@@ -3705,7 +3785,9 @@
         v.textContent = q.val;
         if (q.on) v.setAttribute('data-on', '');
         else v.removeAttribute('data-on');
-        if (v.parentNode.title) v.parentNode.title = q.tip;
+        v.parentNode.className = 'gk' + (q.dr ? ' dr' : '');
+        v.parentNode.style.setProperty('--a', String(q.a));
+        if (v.parentNode.parentNode.title) v.parentNode.parentNode.title = q.tip;
         l.innerHTML = q.line;
       } else {
         b[i].innerHTML = q.html;
@@ -5762,17 +5844,36 @@
   // sideways (a swipe, or ‹ › of its head), the block's own keys on '값' pages and the Advanced Block Edit keys (COMMON)
   // from a new page on '블록 공통' pages; all pages are drawn at once and the page shown is kept per block path (KN.pg)
   // and set again after every draw of the same block (a read of the screen draws the sheet again). The dial of a number
-  // cell (core rowHtml) turns by a vertical drag: 200 px for the whole range, snapped to the key's step, sent as the
-  // slider sends while it moves (send drag: the 2 s rig window, one PUT per 80 ms, the newest wins) and released once
-  // (the device value read back); a press that moves 6 px or less is a tap (number entry). The sheet's ‹ › open the
-  // nearest block before or after (a read, as a tap on it). Nothing here writes but through send. Device check: the
-  // drag on an iPhone (touch-action pan-x: a sideways swipe that starts on a dial still turns the page)
-  // KN: pg (block path → page index), on (the listeners on root are in), drag (the finger on a dial: id, t the dial, k,
-  // path, y0, v0, last sent, on: moved over 6 px, sent, stop: refused while another write was on the way), skip (the
-  // time a drag ended: the click its release makes is not a tap)
+  // cell (core rowHtml) is a track and turns as it looks (v0.34.2): a finger on it, or on its number, that moves sideways
+  // takes the value along at once, relative to where it was (nothing jumps to the finger); while it is down the track is as
+  // wide as the cell and its width is the whole range (touch-action pan-y: up or down scrolls the sheet, and a page is
+  // turned by a swipe that starts beside a track). Snapped to the key's step, sent as the slider sends while it moves (send
+  // drag: the 2 s rig window, one PUT per 80 ms, the newest wins) and released once (the device value read back); a press
+  // that moves KN_SLOP px or less is a tap (number entry). The sheet's ‹ › open the nearest block before or after (a read, as
+  // a tap on it). Nothing here writes but through send
+  // KN: pg (block path → page index), on (the listeners on root are in), drag (the finger on a track: id, t the dial, k,
+  // path, x0, y0, v0, c where 0 lies on it or null, w its width in px once it turns, last sent, on: it turns, sent, stop:
+  // refused while another write was on the way), skip (the time a drag ended: the click its release makes is not a tap)
   var KN = { pg: {}, on: false, drag: null, skip: 0 };
-  // v0.27.0 review: how long a finger rests on a dial before a move turns it (a swipe that starts on a dial turns nothing)
-  var KN_REST = 150;
+  // a move of KN_SLOP px decides: sideways turns the value, up or down is the sheet's. KN_CATCH: how far a value that comes to 0
+  // from one side stays there before it goes on (no value is left out)
+  var KN_SLOP = 4, KN_CATCH = 8;
+  // the value (0~1) dx px beside v0 on a track of w px; c: where 0 lies, null where the range does not cross it
+  function trAt(v0, c, w, dx) {
+    var a = c === null ? 0 : (v0 - c) * w, b = a + dx;
+    if (c === null) return v0 + dx / w;
+    if (Math.abs(a) >= 1 && (a > 0 ? b < 0 : b > 0)) b = Math.abs(b) <= KN_CATCH ? 0 : b - (b > 0 ? KN_CATCH : -KN_CATCH);
+    return c + b / w;
+  }
+  // the first move of a finger that went down at d.x0, d.y0: 1 it turns a track (d.x0 then where the turn starts), -1 it does
+  // not (a scroll), 0 not known yet
+  function trGo(d, x, y) {
+    var dx = x - d.x0, dy = Math.abs(y - d.y0);
+    if (Math.abs(dx) <= KN_SLOP && dy <= KN_SLOP) return 0;
+    if (Math.abs(dx) < dy) return -1;
+    d.x0 += dx > 0 ? KN_SLOP : -KN_SLOP;
+    return 1;
+  }
   // the slot of the nearest block before (d -1) or after (d 1) slot n that opens (not empty, not known by number only)
   function knNear(n, d) {
     for (var i = n + d; i >= 1 && i <= S.slots.length; i += d) if (S.slots[i - 1] && !S.slots[i - 1].empty && !S.slots[i - 1].unknown) return i;
@@ -5851,41 +5952,49 @@
     t = d && d.on && d.path === s.path ? p.querySelector('.kc[data-k="' + d.k.replace(/["\\]/g, '\\$&') + '"] .kd') : null;
     if (t) {
       d.t = t;
+      if (!d.stop) knLook(d, true);
       try { t.setPointerCapture(d.id); } catch (e) { /* the pointer is gone */ }
     }
   };
-  // the drag: down on an enabled dial of a number key arms it; after a rest of KN_REST ms a move over 6 px, more up or down
-  // than sideways, turns it; up or cancel ends it
+  // the drag: down on an enabled track of a number key arms it; the first move decides (trGo); up or cancel ends it
   function knDown(ev) {
     var t = ev.target && ev.target.closest ? ev.target.closest('.kd') : null, c = S.cur, k = t && keyOf(t), m = c && k && c.meta[k];
     if (KN.drag) knUp({ type: 'pointercancel', pointerId: KN.drag.id });
     KN.skip = 0;
-    if (!t || t.disabled || !m || kind(m) !== 'num' || !canDo('edit')) return;
-    KN.drag = { id: ev.pointerId, t: t, k: k, path: c.s.path, y0: ev.clientY || 0, x0: ev.clientX || 0, t0: Date.now(), v0: num(c.v[k]) || 0, last: null, on: false, sent: false, stop: false };
+    if (!t || t.disabled || !m || kind(m) !== 'num' || !canDo('edit') || (ev.pointerType === 'mouse' && ev.button > 0)) return;
+    KN.drag = { id: ev.pointerId, t: t, k: k, path: c.s.path, x0: ev.clientX || 0, y0: ev.clientY || 0, v0: num(c.v[k]) || 0, c: lo(m) < 0 && hi(m) > 0 ? toNorm(m, 0) : null, w: 0, last: null, on: false, sent: false, stop: false };
+  }
+  // the cell of a track that turns (.dr): the track over its whole width, the number large over the finger
+  function knLook(d, on) {
+    var r = d.t.closest('.kc');
+    if (r) r.className = r.className.replace(/ dr\b/, '') + (on ? ' dr' : '');
   }
   function knMove(ev) {
-    var d = KN.drag, c = S.cur, m = c && d && c.s.path === d.path ? c.meta[d.k] : null, y = ev.clientY || 0, v, dx, dy;
+    var d = KN.drag, c = S.cur, m = c && d && c.s.path === d.path ? c.meta[d.k] : null, x = ev.clientX || 0, v, r;
     if (!d || ev.pointerId !== d.id) return;
     if (!m) { KN.drag = null; return; }
     // a mouse let go where its release was not seen
     if (ev.pointerType === 'mouse' && ev.buttons === 0) return knUp({ type: 'pointercancel', pointerId: d.id });
     if (!d.on) {
-      dy = Math.abs(d.y0 - y);
-      dx = Math.abs(d.x0 - (ev.clientX || 0));
-      if (dy <= 6 && dx <= 6) return;
-      // v0.27.0 review: a scroll of the sheet or a page turn that starts on a dial sends nothing (the dial's touch-action
-      // keeps vertical moves from the browser): a move before the finger rested KN_REST ms, or one more sideways than up
-      // or down, ends the drag; the click such a swipe may end with opens no number prompt
-      if (Date.now() - d.t0 < KN_REST || dx >= dy) { KN.drag = null; KN.skip = Date.now(); return; }
+      r = trGo(d, x, ev.clientY || 0);
+      if (!r) return;
+      // a scroll of the sheet that starts on a track sends nothing; the click it may end with opens no number prompt
+      if (r < 0) { KN.drag = null; KN.skip = Date.now(); return; }
       d.on = true;
       // v0.30.0: the dial shows a value read a while ago: the block is read before the first value of the turn goes out
       preRead(d.k);
+      knLook(d, true);
+      d.w = d.t.querySelector('.kdi').getBoundingClientRect().width || 1;
       try { d.t.setPointerCapture(d.id); } catch (e) { /* a pointer the page does not hold */ }
     }
-    v = snap(m, Math.round(Math.min(1, Math.max(0, d.v0 + (d.y0 - y) / 200)) * 1000) / 1000);
+    v = trAt(d.v0, d.c, d.w, x - d.x0);
+    // past an end: the way back counts from here
+    r = Math.min(1, Math.max(0, v));
+    d.x0 += (v - r) * d.w;
+    v = snap(m, Math.round(r * 1000) / 1000);
     if (d.stop || v === (d.last === null ? d.v0 : d.last)) return;
     // another write on the way: send says so once (busyNow) and this drag sends nothing more
-    if (S.busy) d.stop = true;
+    if (S.busy) { d.stop = true; knLook(d, false); }
     else { d.last = v; d.sent = true; }
     send(d.k, v, false, true);
   }
@@ -5894,6 +6003,7 @@
     if (!d || ev.pointerId !== d.id) return;
     KN.drag = null;
     if (!d.on) return;
+    knLook(d, false);
     if (ev.type === 'pointerup') KN.skip = Date.now();
     if (d.sent && !d.stop && S.cur && S.cur.s.path === d.path) send(d.k, d.last, true);
   }
@@ -8758,7 +8868,7 @@
     // 편집: the Scene now, the head row, a row per block down the cable
     'section.now{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;min-height:60px;padding:4px 0}.nn{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}.nn em,.plnow em{flex:none;font-size:var(--f1);font-weight:700;line-height:1.5;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
     '.nn>b{min-width:0;font-size:var(--f5);line-height:1.15;font-weight:700;overflow-wrap:anywhere}.nd{flex-basis:100%;font-size:var(--f2);line-height:1.3;color:var(--label)}.nd b{color:var(--text)}' +
-    '[data-gs]{display:flex;align-items:center}[data-gs] button{min-width:48px;min-height:48px;padding:0;background:none;font-size:var(--f3);font-weight:500;color:var(--sub)}[data-gs] output{margin:0;min-width:4.2em;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center}.now [data-gs]{margin-right:calc(min(14px,var(--pad))*-1)}.sec[data-gain]{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;padding-bottom:10px;border-bottom:1px solid var(--line)}.sec[data-gain]>*{grid-column:1/-1}.sec[data-gain]>h3{margin:0;color:var(--text);font-size:var(--f3)}.sec[data-gain]>[data-gs]{grid-column:2;grid-row:1/3}.sec[data-gain] button:first-child{text-align:left}.sec[data-gain] button:last-child{text-align:right}.sec[data-gain]>h3:not(:nth-last-child(2)),.sec[data-gain]>[data-gs]+.hint{grid-column:1;margin-top:0}.sec[data-gain]+.row{margin-top:0}.now output::after{content:"Scene 음량";display:block;font-size:var(--f1);font-weight:400;line-height:1.3;color:var(--label)}output[data-on]{color:var(--sub)}' +
+    '[data-gs]{display:flex;align-items:center}[data-gs] button{min-width:48px;min-height:48px;padding:0;background:none;font-size:var(--f3);font-weight:500;color:var(--sub)}[data-gs] output{margin:0;min-width:4.2em;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center}.now [data-gs]{margin-right:calc(min(14px,var(--pad))*-1)}.sec[data-gain]{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;padding-bottom:10px;border-bottom:1px solid var(--line)}.sec[data-gain]>*{grid-column:1/-1}.sec[data-gain]>h3{margin:0;color:var(--text);font-size:var(--f3)}.sec[data-gain]>[data-gs]{grid-column:2;grid-row:1/3}.sec[data-gain] button:first-child{text-align:left}.sec[data-gain] button:last-child{text-align:right}.sec[data-gain]>h3:not(:nth-last-child(2)),.sec[data-gain]>[data-gs]+.hint{grid-column:1;margin-top:0}.sec[data-gain]+.row{margin-top:0}.gk{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:4px;min-width:4.6em;min-height:48px;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.gk output{pointer-events:none}.gk .kdi{height:4px;--k:var(--sub)}.gk .kdi::after{top:-4px;height:12px;box-shadow:0 0 0 2px var(--bg)}.sec .gk .kdi::after{box-shadow:0 0 0 2px var(--sheet)}.now .gk::after{content:"Scene 음량";font-size:var(--f1);line-height:1.3;text-align:center;color:var(--label)}.ro .gk .kdi::after{background:var(--label)}.gk.dr{position:absolute;z-index:4;top:0;right:0;bottom:0;width:min(100%,360px);gap:9px;background:var(--bg)}.sec .gk.dr{background:var(--sheet)}.gk.dr output{font-size:calc(26px*var(--z))}.gk.dr .kdi{height:6px}.gk.dr .kdi::after{top:-5px;height:16px}.now .gk.dr::after{display:none}output[data-on]{color:var(--sub)}' +
     '.gp{grid-column:1/-1;font-size:var(--f2);line-height:1.35;color:var(--label)}.gp b{font-weight:600}.now [data-gs]+.gp{position:absolute;left:0;bottom:0;max-width:70%;background:var(--bg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.now [data-gs]+.gp [data-gd],.now [data-gs]+.gp [data-gf],.now .gp[data-wait]{display:none}' +
     '.grid{--n:3;--t:0px;padding-bottom:4px}.k0{--n:0}.k1{--n:1}.k2{--n:2}.grid.tl{--t:44px;margin-right:calc(min(12px,var(--pad))*-1)}.grid.tl .agb{padding-right:min(12px,var(--pad))}.hrow,.r{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n),var(--cw)) var(--t);align-items:stretch}.k0 .r{grid-template-columns:minmax(0,1fr) var(--t)}.hrow.h1{--n:1}.hrow.h2{--n:2}.hrow.h3{--n:3}' +
     '.hrow{position:sticky;top:0;z-index:3;min-height:48px;background:var(--bg)}.hrow.none{display:block}.hrow .why{grid-column:1/-1;padding-bottom:6px;font-size:var(--f2);color:var(--sub)}' +
@@ -8812,7 +8922,9 @@
     '.kph{display:flex;align-items:center;gap:4px;min-height:44px}.kph>span{flex:1;min-width:0;font-size:var(--f2);font-weight:600;color:var(--sub)}.kph button{padding:0;margin:0 -4px 0 0;background:none;display:flex;align-items:center;justify-content:center;color:var(--text)}.kph button:disabled{color:var(--cable)}.kpd{flex:none;display:flex;gap:6px;margin-right:8px}.kpd i{width:6px;height:6px;border-radius:50%;background:var(--cable)}.kpd i.com{background:none;box-shadow:inset 0 0 0 1.5px var(--cable)}.kpd i.on{background:var(--text);box-shadow:none}.kpd i.com.on{background:none;box-shadow:inset 0 0 0 1.5px var(--text)}' +
     '.kp{position:relative;display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.kp::-webkit-scrollbar{display:none}.kpg{position:relative;flex:0 0 100%;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-content:start;scroll-snap-align:start;scroll-snap-stop:always}' +
     '.kc{display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0;padding:0 0 6px}.kc .rl{gap:0 6px;min-width:0}.kc .rl b{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc .gl{position:relative;min-width:0;line-height:1.3}.kc select{margin:0;padding:0 10px;font-size:var(--f3)}.kc .tg{align-self:flex-start}.kc>output{margin:0}.sec>.kc{padding-bottom:0;border:0}.sec>.kc .rl{display:none}' +
-    '.rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}.rc button{padding:0;background:none;font-size:var(--f5);font-weight:400;color:var(--sub)}.rc input.vh{grid-column:2;grid-row:1;top:0;left:0;width:100%;height:100%;margin:0;clip:auto;opacity:0;pointer-events:none}.rc input.vh:focus-visible+.kd{outline:2px solid var(--text);outline-offset:2px}.rc .kd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0;min-height:56px;color:var(--text);touch-action:pan-x;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rc .kd:active:not(:disabled){background:none}.kd output{order:-1;margin:0;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center;white-space:nowrap}.kd.pos output::before{content:"+"}' +
+    '.rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}.rc button{padding:0;background:none;font-size:var(--f5);font-weight:400;color:var(--sub)}.rc input.vh{grid-column:2;grid-row:1;top:0;left:0;width:100%;height:100%;margin:0;clip:auto;opacity:0;pointer-events:none}.rc input.vh:focus-visible+.kd{outline:2px solid var(--text);outline-offset:2px}.rc .kd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0;min-height:56px;color:var(--text);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rc .kd:active:not(:disabled){background:none}.kd output{order:-1;margin:0;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center;white-space:nowrap}.kd.pos output::before{content:"+"}' +
+    // a track under the finger: as wide as its cell, the number large above
+    '.kc.dr .kdi{position:absolute;right:0;bottom:12px;left:0}.kc.dr [data-a=dn],.kc.dr [data-a=up]{visibility:hidden}.kc.dr output{position:absolute;z-index:3;top:-22px;left:50%;padding:4px 14px;border-radius:12px;background:var(--up);font-size:calc(26px*var(--z));transform:translateX(-50%)}' +
     '.kdi{position:relative;display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--k,var(--sub)) calc(var(--a,0)*100%),var(--up) 0)}.kdi.zero{background:linear-gradient(90deg,var(--up) calc(min(var(--a,0),var(--c,.5))*100%),var(--k,var(--sub)) 0 calc(max(var(--a,0),var(--c,.5))*100%),var(--up) 0)}.kdi::after{content:"";position:absolute;top:-5px;left:calc(var(--a,0)*100% - 2px);width:4px;height:16px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--sheet)}' +
     // 연주: the Scene now, the path, the pads
     '#frr[data-tab=play] .scr{display:flex;flex-direction:column}#frr-t-play{display:flex;flex-direction:column;flex:1 0 auto}#frr-pl-sc{flex:1 0 auto;display:flex;flex-direction:column}.plh{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;padding:8px 0 24px}.plnow em{display:table}.plnow b{display:block;margin-top:4px;font-size:min(var(--f7),31vw);line-height:.95;font-weight:700;letter-spacing:-.03em}.plnow b span{display:block;margin-top:2px;font-size:.367em;line-height:1.1;letter-spacing:-.01em;overflow-wrap:anywhere}.plnow b.no{font-size:var(--f5);letter-spacing:0;line-height:1.3}' +
@@ -8838,7 +8950,7 @@
     '@media (orientation:landscape) and (max-height:500px){#frr{display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;--f7:64px}.bar{grid-column:2;grid-row:1;min-height:44px}.nt{grid-column:2;grid-row:2}.mid{grid-column:2;grid-row:4;min-width:0}.dock{display:contents}#frr-dk{grid-column:2;grid-row:3;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 var(--pad);background:var(--surf);border:0}' +
     '.last{grid-column:2;grid-row:5;margin:0 0 calc(5px + env(safe-area-inset-bottom));padding:5px var(--pad) 0;border-top:1px solid var(--line)}.tabs,.dock.has>.tabs{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;border-right:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}.tabs button{flex:1}' +
     '#frr-dk .dkh{flex:1;min-width:0;display:flex;align-items:baseline;gap:12px;margin:0;white-space:nowrap;overflow:hidden}#frr-dk .dkh small{overflow:hidden;text-overflow:ellipsis}#frr-dk .duo,#frr-dk .seg.tray{flex:none;display:flex;margin:0}#frr-dk .seg.tray{gap:4px}#frr-dk .seg.tray button{flex:none;padding:0 10px}#frr-dk .duo.pk button{padding:0 14px;min-width:0}#frr-dk button{min-height:44px;font-size:var(--f3)}#frr-dk .dkp{display:none}#frr-dk .run{flex:1;min-width:0;display:flex;align-items:center;gap:12px}#frr-dk .run h3{margin:0;white-space:nowrap}#frr-dk .run .pg{flex:1;margin:0}#frr-dk .run .ln:not(.g),#frr-dk .run .hint{display:none}' +
-    '.sheet{max-height:calc(100% - 12px)}section.now{min-height:44px;padding:0}.nn{flex-wrap:nowrap}.nn>b{font-size:var(--f4);white-space:nowrap}.nd{flex-basis:auto;white-space:nowrap}.now [data-gs] button{min-height:44px}.now [data-gs]+.gp{left:50%}' +
+    '.sheet{max-height:calc(100% - 12px)}section.now{min-height:44px;padding:0}.nn{flex-wrap:nowrap}.nn>b{font-size:var(--f4);white-space:nowrap}.nd{flex-basis:auto;white-space:nowrap}.now [data-gs] button{min-height:44px}.now .gk{min-height:44px;gap:2px}.now [data-gs]+.gp{left:50%}' +
     '#frr-t-edit:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr)}#frr-t-edit>*{grid-column:1/-1;min-width:0}#frr-t-edit>#frr-grid,#frr-ch{display:contents}#frr-sc{grid-column:1;position:static;z-index:auto;display:grid;grid-template-columns:auto;grid-template-rows:80px repeat(var(--n),44px) 44px;align-content:start;min-width:84px;padding-right:6px}#frr-sc.none{grid-column:1/-1;display:block}' +
     '#frr-sc .corner{display:contents}#frr-sc .corner>.lg{display:flex;grid-row:1;align-self:start;flex-direction:column;align-items:flex-start;gap:6px;padding-top:4px}#frr-sc .scp{grid-row:-2/-1;align-self:center}#frr-sc .corner [data-a=bank]{grid-row:1;grid-column:1;align-self:end;justify-self:start}#frr-sc .corner [data-a=bank]+[data-a=bank]{margin-left:44px}#frr-sc .corner [data-a=bank]~.lg{display:none}' +
     '#frr-sc .sh{grid-column:1;flex-direction:row;justify-content:flex-start;gap:6px;min-height:44px;margin-right:-6px;padding-left:8px;border-radius:10px 0 0 10px}#frr-sc .sh span{max-width:7em}#frr-sc .sh em{right:auto;left:3px}#frr-sc .why{grid-row:1;grid-column:1}' +

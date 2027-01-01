@@ -10565,8 +10565,8 @@ def w49_stale(browser, kw):
         until(page, lambda: not busy(page))
         return writes(st, n0), reqs(st, n0)
 
-    def turn(page, st, dy, ms=700, rest=200):
-        """a finger on the Drive dial: rests, moves dy px up in steps, lets go"""
+    def turn(page, st, dy, ms=700, rest=0):
+        """a finger on the track of Drive: moves sideways by dy of 200 parts of its range (v0.34.2; the track is as wide as the cell then), lets go"""
         n0 = len(st["log"])
         page.locator("#frr-pn [data-k='Drive'] .kd").scroll_into_view_if_needed()
         b = page.locator("#frr-pn [data-k='Drive'] .kd").bounding_box()
@@ -10574,8 +10574,9 @@ def w49_stale(browser, kw):
         page.mouse.move(x, y)
         page.mouse.down()
         page.wait_for_timeout(rest)
-        page.mouse.move(x, y - 7)
-        page.mouse.move(x, y - dy)
+        w = page.locator("#frr-pn [data-k='Drive']").bounding_box()["width"]
+        page.mouse.move(x + (5 if dy > 0 else -5), y)
+        page.mouse.move(x + dy / 200 * w + (4 if dy > 0 else -4), y)
         page.wait_for_timeout(30)
         page.mouse.up()
         page.wait_for_timeout(ms)
@@ -12224,7 +12225,7 @@ def w50_small(browser, kw):
         ok(o["now"] and o["now"][3] - o["now"][1] <= (44 if size[0] > size[1] else 60) and o["nowt"].replace("  ", " ") in ("지금 A3 LEAD −1 +1.0 dB +1", "지금 A3 LEAD 배정과 다름 4 −1 +1.0 dB +1"),
            "W50 small a) %s the 지금 box is one line: 지금 A3 LEAD · −1 · +1.0 dB · +1 (%r, %r)" % (w, o["now"] and o["now"][3] - o["now"][1], o["nowt"]))
         ok(o["title"] == "8 Graphic EQ · Gain · A3에서만 켬", "W50 small a) %s the block it turns is the title of the box (%r)" % (w, o["title"]))
-        b4 = page.evaluate("() => getComputedStyle(document.getElementById('__flexrig_remote').shadowRoot.querySelector('.now [data-gs] output'), '::after').content")
+        b4 = page.evaluate("() => getComputedStyle(document.getElementById('__flexrig_remote').shadowRoot.querySelector('.now .gk'), '::after').content")
         ok("Scene 음량" in b4, "W50 small a) %s the number says what it is (%r)" % (w, b4))
         ok(o["rows"] >= want, "W50 small a) %s rows of the chain above the bottom bar: %d px of at least %d" % (w, o["rows"], want))
         if high:
@@ -14842,15 +14843,16 @@ def w49_truth(browser, kw):
         d = page.locator("#frr-pn [data-k='%s'] .kd" % k)
         b = d.bounding_box()
         x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
-        e = {"pointerId": 7, "pointerType": "touch", "isPrimary": True, "button": 0, "buttons": 1, "clientX": x}
-        d.dispatch_event("pointerdown", dict(e, clientY=y))
-        page.wait_for_timeout(200)
+        e = {"pointerId": 7, "pointerType": "touch", "isPrimary": True, "button": 0, "buttons": 1, "clientY": y}
+        d.dispatch_event("pointerdown", dict(e, clientX=x))
+        # v0.34.2 sideways: m of 200 parts of the range, the track as wide as the cell (4 px decide that it is a drag)
+        w, x = page.locator("#frr-pn [data-k='%s']" % k).bounding_box()["width"], x + 4
         for m in moves:
-            y -= m
-            d.dispatch_event("pointermove", dict(e, clientY=y))
+            x += m / 200 * w
+            d.dispatch_event("pointermove", dict(e, clientX=x))
             page.wait_for_timeout(120)
         page.wait_for_timeout(250)
-        d.dispatch_event("pointerup", dict(e, clientY=y, buttons=0))
+        d.dispatch_event("pointerup", dict(e, clientX=x, buttons=0))
         d.dispatch_event("click")
 
     def later(page, ms):
@@ -22285,7 +22287,7 @@ def w45_knob(browser, kw):
     """v0.27.0 knob (plan v0.27.0 A 블록 화면, B.0 and knob): the block sheet shows the model row on top, then the values
     as knob pages of six (2 x 3), the block's own keys on '값' pages and PreGain / PostGain / Slt... on '블록 공통' pages
     that start a new page, turned with ‹ › or a swipe; the page shown survives a read of the screen. A number cell has
-    − / + (one grid step), a dial turned by a vertical drag (200 px = the whole range, snapped, the slider's write path:
+    − / + (one grid step), a track turned by a sideways drag (its width = the whole range, snapped, the slider's write path:
     values while it moves, the device value read back after the release) that opens number entry on a tap; the old
     slider stays in the cell (not shown) and answers as before, as do the choice and on/off cells. ‹ 앞 블록 / 뒤 블록 ›
     open the next block. A read-only rig turns nothing, the pages still turn. 44 x 44 targets and nothing sideways at
@@ -22376,24 +22378,23 @@ def w45_knob(browser, kw):
         return page.evaluate("""k => { const d = %s.querySelector('#frr-pn [data-k="' + k + '"] .kd'); if (!d) return null;
           const a = getComputedStyle(d).getPropertyValue('--a').trim(); return a === '' ? null : parseFloat(a); }""" % SH, k)
 
-    def drag(page, k, dy, wait_put=None, click=True, pid=7, hold=200, dx=0):
-        # a finger on the dial: down, a rest of `hold` ms (v0.27.0 review: a dial turns only after the finger rests 150 ms),
-        # one move dy px up (dx px sideways), up (the click a release makes after it); wait_put: the PUT of the move lands
-        # before the release, as a finger that rests before it lifts
+    def drag(page, k, part, wait_put=None, click=True, pid=7, down=0, px=0):
+        # a finger on the track: down, one move `part` of the range to the right (v0.34.2: sideways, at once; the track is as wide
+        # as the cell while it turns, 4 px decide that it is a drag; px: that many px instead, down: px down), up (the click a
+        # release makes after it); wait_put: the PUT of the move lands before the release, as a finger that rests before it lifts
         d = page.locator("#frr-pn [data-k='%s'] .kd" % k)
         if not d.count():
             return False
         b = d.bounding_box() or {"x": 0, "y": 0, "width": 0, "height": 0}
         x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
-        e = {"pointerId": pid, "pointerType": "touch", "isPrimary": True, "button": 0, "buttons": 1, "clientX": x}
-        d.dispatch_event("pointerdown", dict(e, clientY=y))
-        if dy or dx:
-            if hold:
-                page.wait_for_timeout(hold)
-            d.dispatch_event("pointermove", dict(e, clientY=y - dy, clientX=x + dx))
+        dx = px or (part * page.locator("#frr-pn [data-k='%s']" % k).bounding_box()["width"] + (4 if part > 0 else -4) if part else 0)
+        e = {"pointerId": pid, "pointerType": "touch", "isPrimary": True, "button": 0, "buttons": 1}
+        d.dispatch_event("pointerdown", dict(e, clientX=x, clientY=y))
+        if dx or down:
+            d.dispatch_event("pointermove", dict(e, clientY=y + down, clientX=x + dx))
         if wait_put:
             wait_put()
-        d.dispatch_event("pointerup", dict(e, clientY=y - dy, clientX=x + dx, buttons=0))
+        d.dispatch_event("pointerup", dict(e, clientY=y + down, clientX=x + dx, buttons=0))
         if click:
             d.dispatch_event("click")
         return True
@@ -22500,7 +22501,7 @@ def w45_knob(browser, kw):
     mark = {}
     # the log as it is right before the release (the read-back may land while the test sends the click)
     put_in = lambda: (until(page, lambda: len(puts(st, n0, GATE)) >= 1, 60), page.wait_for_timeout(150), mark.update(up=len(st["log"])))
-    did = drag(page, "Threshold", 50, wait_put=put_in)
+    did = drag(page, "Threshold", 0.25, wait_put=put_in)
     up_at = mark.get("up", len(st["log"]))
     until(page, lambda: any(x[0] == "GET" and x[1] == GATE for x in st["log"][up_at:]), 80)
     quiet(page, st)
@@ -22508,34 +22509,33 @@ def w45_knob(browser, kw):
     back = [x for x in st["log"][up_at:] if x[0] == "GET" and x[1] == GATE]
     ok(did and p == [{"Threshold": 0.75}] and len(back) == 1 and st["asked"] == [] and txt(page, "#frr-pn [data-k='Threshold'] output") == fmt75
        and abs((dial_a(page, "Threshold") or 0) - 0.75) < 1e-6,
-       "W45 knob d) a drag of 50 px up on Threshold (-80~0 dB): PUT 0.75 (%r), %s shown (%r), one read-back after the release (%d), no number prompt (%r)"
+       "W45 knob d) a drag of a quarter of the track on Threshold (-80~0 dB): PUT 0.75 (%r), %s shown (%r), one read-back after the release (%d), no number prompt (%r)"
        % (p, fmt75, txt(page, "#frr-pn [data-k='Threshold'] output"), len(back), st["asked"]))
     # the same drag without a rest before the release: the newest value wins, read back once
     n0 = len(st["log"])
-    drag(page, "Threshold", -100, pid=8)
+    drag(page, "Threshold", -0.5, pid=8)
     until(page, lambda: any(x[0] == "GET" and x[1] == GATE for x in st["log"][n0:]) and len(puts(st, n0, GATE)) >= 1, 80)
     quiet(page, st)
     p = puts(st, n0, GATE)
     back = [x for x in st["log"][n0:] if x[0] == "GET" and x[1] == GATE]
     ok(p and p[-1] == {"Threshold": 0.25} and len(p) <= 2 and len(back) == 1 and st["asked"] == [] and abs(st["objs"]["Noise_Gate"]["props"]["Threshold"] - 0.25) < 1e-9,
-       "W45 knob d) a drag of 100 px down at once: the last PUT 0.25 (%r), one read-back (%d), no prompt" % (p, len(back)))
-    # a small move (under 6 px) is a tap: the number prompt, nothing sent before it is answered
+       "W45 knob d) a drag of half the track to the left: the last PUT 0.25 (%r), one read-back (%d), no prompt" % (p, len(back)))
+    # a small move (4 px at most) is a tap: the number prompt, nothing sent before it is answered
     n0 = len(st["log"])
-    drag(page, "Threshold", 3, pid=9)
+    drag(page, "Threshold", 0, pid=9, px=3)
     until(page, lambda: len(st["asked"]) >= 1, 40)
     page.wait_for_timeout(200)
     ok(len(st["asked"]) == 1 and "Threshold" in st["asked"][0][0] and st["asked"][0][1] == len([x for x in st["log"][:n0] if x[0] == "PUT"]) and not puts(st, n0),
        "W45 knob d) down and up without a drag, then the click: one number prompt, no PUT before or after the dismissed prompt (%r, %r)" % (st["asked"], puts(st, n0)))
     seen.append(text(page))
-    # d2) v0.27.0 review: a swipe that starts on a dial (a scroll up the sheet, a page turn) turns nothing: a move before
-    # the finger rested 150 ms, or one more sideways than up or down, sends no PUT and opens no number prompt
+    # d2) v0.34.2: a move up or down that starts on a track (a scroll of the sheet) turns nothing and opens no number prompt
     n0, a0 = len(st["log"]), len(st["asked"])
-    drag(page, "Threshold", 150, hold=0, pid=10)
-    drag(page, "Threshold", 20, hold=250, dx=60, pid=11)
+    drag(page, "Threshold", 0, pid=10, down=-150)
+    drag(page, "Threshold", 0, pid=11, px=20, down=60)
     page.wait_for_timeout(300)
     quiet(page, st)
     ok(not puts(st, n0) and len(st["asked"]) == a0 and abs(st["objs"]["Noise_Gate"]["props"]["Threshold"] - 0.25) < 1e-9,
-       "W45 knob d2) a quick swipe of 150 px and a sideways move from a dial: no PUT (%r), no number prompt (%r)" % (puts(st, n0), st["asked"][a0:]))
+       "W45 knob d2) a move of 150 px up and a slanted one down from a track: no PUT (%r), no number prompt (%r)" % (puts(st, n0), st["asked"][a0:]))
 
     # ---------------------------------------------------------------- e) the slider, the choice and the on/off answer as before
     rslot(page, 2)
@@ -22575,7 +22575,7 @@ def w45_knob(browser, kw):
       const l = Array.from(pn.querySelectorAll('.kp [data-a=up], .kp [data-a=dn], .kp .kd, .kp select, .kp [data-a=tg], .kp input[type=range], [data-k=Type] select'));
       return [l.length, l.filter(e => !e.disabled).length]; }""" % SH)
     n0 = len(st["log"])
-    drag(page, "K1", 60, click=False)
+    drag(page, "K1", 0.3, click=False)
     page.wait_for_timeout(400)
     tap(page, "#frr-kph [data-a='pg'][data-v='1']")
     until(page, lambda: head(page) == "값 2/3", 40)
@@ -35040,6 +35040,331 @@ def w56_make(browser, kw):
     ok(not errs, "W56 page errors: %r" % errs[:3])
 
 
+def w55_track(browser, kw):
+    """v0.34.2 a value turns as it looks: a finger that moves sideways on a track, or on its number, takes the value along at
+    once. a) the value cells: relative (no jump to the finger), the width of the track is the range, sent while it moves, one
+    read-back after the lift, no number prompt; the track as wide as the cell and the number large over the finger meanwhile
+    b) up or down on a track scrolls the sheet and turns nothing, a swipe beside one turns the page, a tap types a number, − / +
+    and the slider of a screen reader are there c) 0 is caught from either side and no value is left out, an end gives way at
+    once d) a song Rig, a write on the way e) Scene 음량 in the 지금 bar and in the Scene sheet: by the rules of −1 / +1, also when
+    the unit plays another Scene or moved the value meanwhile. Real touches in Chromium, PointerEvents elsewhere (Finger)."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    PROPS, GEQ = "/api/v1/object-properties/Evil/Engine/Patch/", "/api/v1/object-properties/Evil/Engine/Patch/Graphic_EQ"
+    js = lambda page, code, *a: page.evaluate("(a) => { const R = %s, q = s => R.querySelector(s), all = s => Array.from(R.querySelectorAll(s)); %s }" % (SH, code), *(a or (None,)))
+    puts = lambda st, n0, p=GEQ: [json.loads(x[2]) for x in st["log"][n0:] if x[0] == "PUT" and x[1] == p]
+    short = lambda st, n0: [(m, p.rsplit("/", 1)[1]) for m, p, b in st["log"][n0:]]
+    last = lambda page: page.locator("#frr-last").inner_text()
+    num = lambda page, k: float(page.locator("#frr-pn [data-k='%s'] output" % k).inner_text().replace("−", "-").split(" ")[0])
+    seen = []
+
+    def eq(rig="TST-YOU", **k):
+        """Graphic EQ with seven dB values (−12 ~ 12, step 0.1) and a percent, so that it has two pages"""
+        st = dev_you(rig, **k)
+        g = dev_num(-12, 12, 0.1, 0, "dB")
+        ks = ["Gain", "LoGain", "LoMidGain", "MidGain", "HiMidGain", "HiGain", "Trim"]
+        st["objs"]["Graphic_EQ"] = {"meta": {"type": "object", "properties": dict([("On", DEV_BOOL)] + [(x, g) for x in ks] + [("Mix", dev_num(0, 100, 1))])},
+                                    "props": dict([("On", True)] + [(x, 0.5) for x in ks] + [("Gain", 0.5417), ("MidGain", 0.6), ("Mix", 0.4)])}
+        return st
+
+    def opened(st, size=(390, 844), slot=8, view=None):
+        ctx, page, errs = rem_page(browser, dict(kw, viewport={"width": size[0], "height": size[1]}), st, view=view)
+        st["asked"] = []
+        page.on("dialog", lambda d: (st["asked"].append(d.message), d.dismiss()))
+        if slot:
+            rslot(page, slot)
+            page.wait_for_selector("#frr-pn .kd", timeout=5000)
+        rem_quiet(page, st)
+        return ctx, page, errs, Finger(page)
+
+    def at(page, sel, dx=0.5):
+        page.locator(sel).first.scroll_into_view_if_needed()
+        b = page.locator(sel).first.bounding_box()
+        return b["x"] + b["width"] * dx, b["y"] + b["height"] / 2
+
+    kd = lambda k: "#frr-pn [data-k='%s'] .kd" % k
+    cell = lambda page, k: page.locator("#frr-pn [data-k='%s']" % k).bounding_box()
+    LOOK = """const r = q("#frr-pn [data-k='" + a + "']"), t = r.querySelector('.kdi').getBoundingClientRect(), o = r.querySelector('output'), b = o.getBoundingClientRect(), c = r.getBoundingClientRect();
+      return { dr: r.classList.contains('dr'), track: Math.round(t.width), cell: Math.round(c.width), size: parseFloat(getComputedStyle(o).fontSize), bottom: b.bottom, top: t.top, left: b.left, right: b.right, W: innerWidth, a: parseFloat(getComputedStyle(r.querySelector('.kd')).getPropertyValue('--a')) };"""
+
+    # ================================================================ a) the value cells
+    for size in ((390, 844), (320, 568), (844, 390)):
+        tag = "%dx%d" % size
+        st = eq()
+        ctx, page, errs, f = opened(st, size)
+        o = js(page, LOOK, "MidGain")
+        x, y = at(page, kd("MidGain"))
+        w = cell(page, "MidGain")["width"]
+        n0, v0 = len(st["log"]), num(page, "MidGain")
+        f.send("touchStart", (x, y))
+        f.send("touchMove", (x + 6, y))
+        page.wait_for_timeout(30)
+        v1 = num(page, "MidGain")
+        ok(abs(v1 - v0) <= 24 * 6 / w + 0.11, "W55 a) %s the first move: from where it was, no jump to the finger (%s → %s dB)" % (tag, v0, v1))
+        for i in range(2, 9):
+            f.send("touchMove", (x + 4 + i * w / 40, y))
+            page.wait_for_timeout(25)
+        want = round(v0 + 24 * 8 / 40, 1)
+        m = js(page, LOOK, "MidGain")
+        ok(abs(num(page, "MidGain") - want) <= 0.11 and abs(m["a"] - (want + 12) / 24) < 0.006, "W55 a) %s a fifth of the track is a fifth of the range, the fill with it (%s, %s, %s)" % (tag, num(page, "MidGain"), want, m["a"]))
+        ok(m["dr"] and abs(m["track"] - m["cell"]) <= 1 and m["size"] >= 24 and m["size"] > o["size"] and m["bottom"] <= m["top"] and m["left"] >= 0 and m["right"] <= m["W"] and not o["dr"],
+           "W55 a) %s meanwhile the track is as wide as the cell, the number large above it, on the screen (%r)" % (tag, m))
+        rem_until(page, lambda: puts(st, n0), 100)
+        mid = len(puts(st, n0))
+        f.send("touchEnd")
+        rem_until(page, lambda: re.match(r"방금 8 Graphic EQ MidGain", last(page)))
+        rem_quiet(page, st)
+        p, r = puts(st, n0), short(st, n0)
+        ok(mid >= 1 and p and abs(p[-1]["MidGain"] - (want + 12) / 24) < 0.005 and all(list(z) == ["MidGain"] for z in p) and len(p) <= 8, "W55 a) %s values go out while it moves, the newest last, one key each (%r)" % (tag, p))
+        ok(r[-1] == ("GET", "Graphic_EQ") and r[r.index(("PUT", "Graphic_EQ")):].count(("GET", "Graphic_EQ")) == 1 and st["asked"] == [], "W55 a) %s read back once after the lift, no number prompt (%r, %r)" % (tag, r, st["asked"]))
+        ok(not js(page, LOOK, "MidGain")["dr"], "W55 a) %s the cell as before after the lift" % tag)
+        # the number of the cell is part of the track
+        b = page.locator("#frr-pn [data-k='MidGain'] output").bounding_box()
+        n0 = len(st["log"])
+        f.go((b["x"] + b["width"] / 2, b["y"] + 4), (b["x"] + b["width"] / 2 - 40, b["y"] + 4))
+        f.send("touchEnd")
+        rem_until(page, lambda: puts(st, n0))
+        rem_quiet(page, st)
+        ok(puts(st, n0) and num(page, "MidGain") < want, "W55 a) %s a finger on the number turns it too, to the left: less (%s)" % (tag, num(page, "MidGain")))
+        ok(not errs, "W55 a) %s no page errors: %s" % (tag, errs[:3]))
+        seen.append(last(page))
+        ctx.close()
+
+    # ================================================================ b) scroll, page, tap, buttons, slider
+    st = eq()
+    ctx, page, errs, f = opened(st, (390, 664))
+    v0, n0 = num(page, "MidGain"), len(st["log"])
+    pg = lambda: js(page, "return [Math.round(q('#frr-sh').scrollTop), q('#frr-kph span').textContent];")
+    s0 = pg()
+    x, y = at(page, kd("MidGain"))
+    f.go((x, y), (x + 3, y - 90))
+    f.send("touchEnd")
+    page.wait_for_timeout(400)
+    s1 = pg()
+    ok(num(page, "MidGain") == v0 and len(st["log"]) == n0 and st["asked"] == [] and not js(page, LOOK, "MidGain")["dr"] and s1[1] == s0[1] and (not f.real or s1[0] > s0[0] + 20),
+       "W55 b) up on a track: the sheet scrolls, the value stays, nothing sent, no prompt (%r → %r)" % (s0, s1))
+    js(page, "q('#frr-sh').scrollTop = 0;")
+    x, y = at(page, kd("LoGain"))
+    f.go((x, y), (x - 60, y))
+    f.send("touchEnd")
+    rem_quiet(page, st)
+    ok(pg()[1] == "값 1/2" and num(page, "LoGain") < 0, "W55 b) sideways on a track: the value, not the page (%r, %s)" % (pg(), num(page, "LoGain")))
+    if f.real:
+        b = page.locator("#frr-pn [data-k='LoGain'] .rl").bounding_box()
+        n0 = len(st["log"])
+        f.go((b["x"] + b["width"] - 10, b["y"] + 8), (b["x"] - 150, b["y"] + 8), 10)
+        f.send("touchEnd")
+        rem_until(page, lambda: pg()[1] == "값 2/2", 60)
+        ok(pg()[1] == "값 2/2" and len(st["log"]) == n0, "W55 b) a swipe that starts beside a track turns the page, nothing sent (%r)" % (pg(),))
+        page.locator("#frr-kph [data-a='pg'][data-v='-1']").click()
+        page.wait_for_timeout(200)
+    at(page, kd("MidGain"))
+    f.tap(page.locator(kd("MidGain")))
+    rem_until(page, lambda: st["asked"], 60)
+    ok(len(st["asked"]) == 1 and "MidGain" in st["asked"][0], "W55 b) a tap types a number (%r)" % st["asked"])
+    n0, v = len(st["log"]), num(page, "MidGain")
+    page.locator("#frr-pn [data-k='MidGain'] [data-a='up']").click()
+    rem_until(page, lambda: puts(st, n0))
+    rem_quiet(page, st)
+    ok(round(num(page, "MidGain") - v, 1) == 0.1, "W55 b) + is a step as before (%s → %s)" % (v, num(page, "MidGain")))
+    n0 = len(st["log"])
+    dev_set(page, "MidGain", 750, True)
+    rem_until(page, lambda: puts(st, n0))
+    rem_quiet(page, st)
+    ok(num(page, "MidGain") == 6.0, "W55 b) the slider of a screen reader writes as before (%s)" % num(page, "MidGain"))
+
+    # ================================================================ c) 0, the ends
+    w = cell(page, "MidGain")["width"]
+    px = lambda db: db / 24 * w
+    x, y = at(page, kd("MidGain"))
+    f.send("touchStart", (x, y))
+    got = []
+    for d in range(4, int(px(8)) + 12):
+        f.send("touchMove", (x - d, y))
+        got.append(num(page, "MidGain"))
+    page.wait_for_timeout(40)
+    got.append(num(page, "MidGain"))
+    z = [i for i, g in enumerate(got) if g == 0]
+    step = 24 / w
+    ok(len(z) >= 8 and z == list(range(z[0], z[-1] + 1)) and got[z[0] - 1] > 0 > got[z[-1] + 1] and abs(got[z[-1] + 1]) <= step + 0.11 and got == sorted(got, reverse=True),
+       "W55 c) from +6 dB down: 0 holds for %d px, then it goes on from there, none left out (%r)" % (len(z), got[max(0, z[0] - 2):z[-1] + 3] if z else got))
+    f.send("touchMove", (x - px(30), y))
+    page.wait_for_timeout(40)
+    e0 = num(page, "MidGain")
+    f.send("touchMove", (x - px(30) + 12, y))
+    page.wait_for_timeout(40)
+    e1 = num(page, "MidGain")
+    f.send("touchEnd")
+    rem_quiet(page, st)
+    ok(e0 == -12.0 and abs(e1 - (-12 + 12 * step)) <= 0.11, "W55 c) past the end it stays −12, and the way back counts at once (%s, %s)" % (e0, e1))
+    # a range that does not cross 0 has no catch (Mix 0 ~ 100 on the second page)
+    page.locator("#frr-kph [data-a='pg'][data-v='1']").click()
+    page.wait_for_timeout(300)
+    x, y = at(page, kd("Mix"))
+    n0 = len(st["log"])
+    f.go((x, y), (x + 4 + 0.25 * cell(page, "Mix")["width"], y))
+    f.send("touchEnd")
+    rem_until(page, lambda: puts(st, n0))
+    rem_quiet(page, st)
+    ok(abs(num(page, "Mix") - 65) <= 1, "W55 c) Mix 40 and a quarter of the track: 65 (%s)" % num(page, "Mix"))
+    ok(not errs, "W55 b) c) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ d) a song Rig; a write on the way
+    st = eq("YOU")
+    ctx, page, errs, f = opened(st)
+    n0, v0 = len(st["log"]), num(page, "MidGain")
+    x, y = at(page, kd("MidGain"))
+    f.go((x, y), (x + 50, y))
+    dr = js(page, LOOK, "MidGain")["dr"]
+    f.send("touchEnd")
+    page.wait_for_timeout(300)
+    ok(num(page, "MidGain") == v0 and not dr and len(st["log"]) == n0, "W55 d) a song Rig: nothing turns, nothing sent (%r)" % st["log"][n0:])
+    ctx.close()
+    st, held = eq(), {"on": False, "l": []}
+    ctx, page, errs, f = opened(st)
+    ctx.route(re.compile(r"^http://headrushflexprime\.local/"), lambda r: held["l"].append(r) if held["on"] and r.request.method == "POST" else st["_handle"](r))
+    page.evaluate("() => { window.confirm = () => true; }")
+    x, y = at(page, kd("MidGain"))
+    f.go((x, y), (x + 30, y))
+    held["on"] = True
+    js(page, "q(\".acts [data-a='save']\").click();")
+    rem_until(page, lambda: held["l"], 200)
+    n0 = len(st["log"])
+    f.send("touchMove", (x + 60, y))
+    page.wait_for_timeout(60)
+    d, line = js(page, LOOK, "MidGain")["dr"], last(page) + js(page, "return q('#frr-st').textContent;")
+    f.send("touchMove", (x + 70, y))
+    f.send("touchEnd")
+    page.wait_for_timeout(200)
+    ok(held["l"] and not d and not puts(st, n0) and "다른 쓰기 중이라 값 안 보냄" in line, "W55 d) 저장 pressed meanwhile: no value goes into the middle of it, and it is said (%r, %r)" % (len(held["l"]), line[:120]))
+    held["on"] = False
+    for r in held["l"]:
+        st["_handle"](r)
+    rem_quiet(page, st)
+    ok(not errs, "W55 d) no page errors: %s" % errs[:3])
+    ctx.close()
+
+    # ================================================================ e) Scene 음량
+    gk = {"now": "#frr-now .gk", "sheet": "#frr-pn .gk"}
+    G = """const e = q(a), t = e.querySelector('.kdi').getBoundingClientRect(), o = e.querySelector('output'); return { dr: e.classList.contains('dr'), w: t.width, size: parseFloat(getComputedStyle(o).fontSize), val: o.textContent, a: parseFloat(getComputedStyle(e).getPropertyValue('--a')), h: e.getBoundingClientRect().height };"""
+    val = lambda page, wh: js(page, G, gk[wh])["val"]
+    for size in ((390, 844), (844, 390)):
+        for wh in ("now", "sheet"):
+            tag = "%dx%d %s" % (size + (wh,))
+            st = eq()
+            ctx, page, errs, f = opened(st, size, slot=0)
+            if wh == "sheet":
+                rscene(page, 3)
+                page.wait_for_selector(gk["sheet"], timeout=5000)
+                rem_quiet(page, st)
+            o = js(page, G, gk[wh])
+            ok(o["val"] == "+1.0 dB" and not o["dr"] and abs(o["a"] - 0.5417) < 1e-6 and o["h"] >= 43.5, "W55 e) %s the number with its track, 44 px to touch (%r)" % (tag, o))
+            n0 = len(st["log"])
+            x, y = at(page, gk[wh])
+            f.send("touchStart", (x, y))
+            f.send("touchMove", (x - 6, y))
+            page.wait_for_timeout(40)
+            o = js(page, G, gk[wh])
+            db = lambda d: d / 24 * o["w"]
+            ok(o["dr"] and o["w"] >= 250 and o["size"] >= 24, "W55 e) %s meanwhile the track is wide and the number large (%r)" % (tag, o))
+            vals = []
+            for i in range(0, 41):
+                f.send("touchMove", (x - 4 - db(4) * i / 40, y))
+                vals.append(val(page, wh))
+            page.wait_for_timeout(40)
+            vals.append(val(page, wh))
+            u = [v for i, v in enumerate(vals) if i == 0 or v != vals[i - 1]]
+            ok(u == ["+1.0 dB", "0.0 dB", "−1.0 dB", "−2.0 dB", "−3.0 dB"], "W55 e) %s whole dB as −1 and +1 make them, in the width of the track (%r)" % (tag, u))
+            f.send("touchEnd")
+            rem_until(page, lambda: "음량 +1.0 → −3.0 dB" in last(page), 200)
+            rem_quiet(page, st)
+            r, p = short(st, n0), puts(st, n0)
+            k = r.index(("PUT", "Graphic_EQ")) if p else 0
+            ok("A3 LEAD 음량 +1.0 → −3.0 dB" in last(page) and p and abs(p[-1]["Gain"] - 9 / 24) < 1e-4 and len(p) <= 5 and sorted(set(r[:k])) == [("GET", "Chain"), ("GET", "FootSwitch"), ("GET", "Graphic_EQ"), ("GET", "Rigs")] and r[k - 1] == ("GET", "Rigs"),
+               "W55 e) %s the reads of a tap before a value goes out, the last value read back (%r, %r, %r)" % (tag, last(page), p, r))
+            o = js(page, G, gk[wh])
+            ok(not o["dr"] and o["val"] == "−3.0 dB" and abs(o["a"] - 0.375) < 1e-4, "W55 e) %s the box as before, the track at −3 dB (%r)" % (tag, o))
+            # a tap and a move up or down change nothing
+            n0 = len(st["log"])
+            x, y = at(page, gk[wh])
+            f.tap(page.locator(gk[wh]))
+            f.go((x, y), (x + 2, y - 40))
+            f.send("touchEnd")
+            page.wait_for_timeout(500)
+            ok(not [z for z in st["log"][n0:] if z[0] != "GET"] and val(page, wh) == "−3.0 dB", "W55 e) %s a tap or a move up on it: no change (%r)" % (tag, short(st, n0)))
+            ok(not errs, "W55 e) %s no page errors: %s" % (tag, errs[:3]))
+            seen.append(last(page))
+            ctx.close()
+    # the end of the range
+    st = eq()
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = 22 / 24
+    ctx, page, errs, f = opened(st, slot=0)
+    x, y = at(page, gk["now"])
+    f.go((x, y), (x + 20, y), 4)
+    w = js(page, G, gk["now"])["w"]
+    f.send("touchMove", (x + 74, y))
+    page.wait_for_timeout(60)
+    hi = val(page, "now")
+    f.send("touchMove", (x + 74 - w / 24 * 1.2, y))
+    page.wait_for_timeout(60)
+    ok(hi == "+12.0 dB" and val(page, "now") == "+11.0 dB", "W55 e) +12 dB is the end, the way back counts at once (%s, %s)" % (hi, val(page, "now")))
+    f.send("touchEnd")
+    rem_until(page, lambda: "음량 +10.0 → +11.0 dB" in last(page), 200)
+    rem_quiet(page, st)
+    ok("음량 +10.0 → +11.0 dB" in last(page) and not errs, "W55 e) and it is the unit's then, from where the finger began (%r)" % last(page))
+    # a finger that rests: its values go out meanwhile, the result is said once, at the lift
+    k, n0 = len(st["log"]), js(page, "return q('#frr-last').textContent;")
+    x, y = at(page, gk["now"])
+    f.go((x, y), (x - 40, y), 4)
+    rem_until(page, lambda: puts(st, k), 200)
+    rem_quiet(page, st)
+    a = js(page, "return q('#frr-last').textContent;")
+    f.send("touchEnd")
+    rem_until(page, lambda: "음량 +11.0 → " in last(page), 100)
+    ok(puts(st, k) and a == n0 and "음량 +11.0 → " in last(page), "W55 e) a finger that rests: the value is out, the result said at the lift (%r, %r)" % (a, last(page)))
+    ctx.close()
+    # a value the unit moved meanwhile
+    st = eq()
+    ctx, page, errs, f = opened(st, slot=0)
+    st["objs"]["Graphic_EQ"]["props"]["Gain"] = 0.25
+    n0 = len(st["log"])
+    x, y = at(page, gk["now"])
+    f.go((x, y), (x - 40, y), 4)
+    rem_until(page, lambda: "안 보냄" in last(page), 200)
+    dr = js(page, G, gk["now"])["dr"]
+    f.send("touchMove", (x - 120, y))
+    page.wait_for_timeout(400)
+    f.send("touchEnd")
+    rem_quiet(page, st)
+    ok(not puts(st, n0) and not dr and val(page, "now") == "−6.0 dB" and "기기 값이 −6.0 dB로 바뀌어 있음" in last(page), "W55 e) moved on the unit meanwhile: nothing sent, the finger turns it no more, the unit's value shows (%r, %r)" % (last(page), puts(st, n0)))
+    seen.append(last(page))
+    # another Scene played on the unit: the finger was for the Scene before
+    n0 = len(st["log"])
+    dev_fire(st, 1)
+    x, y = at(page, gk["now"])
+    f.go((x, y), (x - 40, y), 4)
+    rem_until(page, lambda: "Scene이 A1로 바뀜 · 안 보냄" in last(page), 200)
+    f.send("touchMove", (x - 120, y))
+    page.wait_for_timeout(300)
+    f.send("touchEnd")
+    rem_quiet(page, st)
+    ok(not [z for z in st["log"][n0:] if z[0] != "GET"] and "A1 CLEAN" in page.locator("#frr-now").inner_text() and "Scene이 A1로 바뀜 · 안 보냄" in last(page), "W55 e) another Scene on the unit: nothing sent, the bar shows that one (%r)" % last(page))
+    ok(not errs, "W55 e) no page errors: %s" % errs[:3])
+    ctx.close()
+    st = eq("YOU")
+    ctx, page, errs, f = opened(st, slot=0)
+    n0 = len(st["log"])
+    x, y = at(page, gk["now"])
+    f.go((x, y), (x - 60, y))
+    dr = js(page, G, gk["now"])["dr"]
+    f.send("touchEnd")
+    page.wait_for_timeout(300)
+    ok(not dr and st["log"][n0:] == [] and val(page, "now") == "+1.0 dB", "W55 e) a song Rig: Scene 음량 does not turn")
+    ctx.close()
+    bad = [x for x in seen if re.search("꼭|바로|따로|보통|—", x)]
+    ok(seen and not bad, "W55 no banned word in the lines (%r)" % bad[:3])
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -35216,6 +35541,7 @@ def main():
             w53_order(browser, kw)
             w53_stop(browser, kw)
             w54_demo(browser, kw)
+            w55_track(browser, kw)
             w53_drag(browser, kw)
             w53_gate(browser, kw)
             w53_run(browser, kw)
