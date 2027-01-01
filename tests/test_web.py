@@ -25193,7 +25193,8 @@ def w50_words(browser, kw):
         go(page, r)
         t = page.evaluate(READ)
         bad += ["%s %s" % (r, w) for w in has(t)]
-        tab += [r] if re.search(r"(?<![A-Za-z])TAB(?![A-Za-z])", t) else []
+        # v0.35.0: the first button of 홈 is called TAB 연습 (the owner's word); nowhere else
+        tab += [r] if re.search(r"(?<![A-Za-z])TAB(?![A-Za-z])", t.replace("TAB 연습", "") if r == "#home" else t) else []
     ok(not bad, "W50 words c) no old word on a manual screen (%d: %r)" % (len(bad), bad[:6]))
     ok(not tab, "W50 words c) 탭, not TAB (%r)" % tab[:4])
     head = lambda r, sel="#view h2": (go(page, r), page.locator(sel).first.inner_text().replace("\n", " ").strip())[1]
