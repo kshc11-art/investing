@@ -26245,7 +26245,7 @@ def w47_remote(browser, kw):
     CARDS = {
         "daily": (["열기", "연주", "편집", "고르기", "끌어 놓기 · 블록 순서", "블록 넣기 · 모델", "블록 화면", "Scene 창", "Rig · 복사본과 저장", "기기", "시험 기능", "알아 둘 것"],
                   ["VPN", "http://headrushflexprime.local/api/v1", "공식 편집기", "즐겨찾기", "홈 화면에 추가", "웹 앱으로 열기", "URL 열기", "가로", "새 이름으로 저장", "API 확인", "IN → OUT", "켜짐/꺼짐", "+12", "확인할 것",
-                   "앰프 A/B", "● 켬 ○ 끔 – 그대로", "모든 Scene", "고른 Scene에서만 켬", "1.5초 뒤 옮김", "옮긴 뒤 8초", "되돌리기", "같은 종류가 둘", "종류 12개", "제조사별", "한 쪽에 6개", "0.15초", "숫자 입력", "PreGain", "기기에서 A3 부르기", "불러올 프리셋", "Graphic EQ Gain", "합주에서 확인", "하나 더", "복사본 만들기", "TST-곡이름", "20자까지", "Rig 전체",
+                   "앰프 A/B", "● 켬 ○ 끔 – 그대로", "모든 Scene", "고른 Scene에서만 켬", "1.5초 뒤 옮김", "옮긴 뒤 8초", "되돌리기", "같은 종류가 둘", "종류 12개", "제조사별", "한 쪽에 6개", "막대를 옆으로 끌면 그만큼", "숫자를 누르면 입력", "숫자 아래 막대를 옆으로 끌기", "PreGain", "기기에서 A3 부르기", "불러올 프리셋", "Graphic EQ Gain", "합주에서 확인", "하나 더", "복사본 만들기", "TST-곡이름", "20자까지", "Rig 전체",
                    "TST-이름-2", "기기에서 이름 바꾸기", "기기에서 확인 전", "↑ 앞 칸 / ↓ 뒤 칸", "+ 여기에 넣기", "3개까지", "iOS 18.2", "192.168", "Hardware Assign"]),
         "safety": (["곡 Rig 보호", "기기에 쓰는 것", "한계"],
                    ["TST-", "2초마다", "읽기에 실패하면", "이미 있는 이름", "묻는 사이", "Scene 켬/끔", "먼저 물음", "한 번에 하나씩", "체인 쓰기는 한 칸씩", "이미 나간 요청까지만", "지우기", "이름 바꾸기", "스위치 모드", "블록 프리셋", "기기 설정",
@@ -26353,7 +26353,9 @@ def w47_remote(browser, kw):
             hs = hs + (["앱 안에서 열었을 때"] if k == "help" and ua else [])
             heads = [cd[0] for cd in s["cards"]]
             was, new = FACTS.base("rec", "#remote--" + k), FACTS.now(p)
-            lost = FACTS.facts(was, new, {"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"})
+            lost = FACTS.facts(was, new, dict({"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"},
+                                              # v0.34.2 a value turns by a sideways drag at once, no longer up and down after a rest of 0.15 s
+                                              **(dict.fromkeys(("0.15", "누른", "위아래로", "누르기만"), "the drag of a value changed") if k == "daily" else {})))
             vt = said(p)
             seen.append(vt)
             ok(heads == hs and not [f for f in facts if f not in vt] and not lost,
