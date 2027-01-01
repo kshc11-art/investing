@@ -3143,8 +3143,8 @@
     function has(x, w) { return !!x && (x.indexOf(w) >= 0 || x.indexOf('중간') >= 0); }
     function st(w) { return has(c[0], w) ? 'fl' : has(c[1], w) ? 'ol' : 'tr'; }
     var k = function (l, m) { return m ? '<span class="sk">' + knobSvg(Number(m[2] || m[1]) / 10) + '<span>' + l + ' <b>' + esc(m[1] + (m[2] ? '~' + m[2] : '')) + '</b></span></span>' : ''; };
-    return '<div class="gtr" role="group" aria-label="픽업 · 기타 노브"><span class="sk"><svg class="pus" viewBox="0 0 90 48" aria-hidden="true"><path class="ln" d="M2 14h86M2 24h86M2 34h86"/><rect class="' + st('넥') + '" data-pu="neck" x="18" y="6" width="9" height="36" rx="4"/>' +
-      '<rect class="' + st('브릿지') + '" data-pu="bridge" x="58" y="6" width="9" height="36" rx="4"/><rect class="' + st('브릿지') + '" data-pu="bridge" x="69" y="6" width="9" height="36" rx="4"/></svg><span>' + esc(p) + '</span></span>' + k('볼륨', v) + k('톤', n) +
+    return '<div class="gtr" role="group" aria-label="픽업 · 기타 노브"><span class="sk" data-sg="pickup"><svg class="pus" viewBox="0 0 90 48" aria-hidden="true"><path class="ln" d="M2 14h86M2 24h86M2 34h86"/><rect class="' + st('넥') + '" data-pu="neck" x="18" y="6" width="9" height="36" rx="4"/>' +
+      '<rect class="' + st('브릿지') + '" data-pu="bridge" x="57" y="6" width="19" height="36" rx="5"/></svg><span>' + esc(p) + '</span></span>' + k('볼륨', v) + k('톤', n) +
       (/^볼륨 \d+(?:~\d+)?(?:, 톤 \d+(?:~\d+)?)?$/.test(t.guitar) ? '' : '<span class="gt">' + esc(t.guitar) + '</span>') + '</div>';
   }
   function toneView(id) {

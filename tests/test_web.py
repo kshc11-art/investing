@@ -28937,7 +28937,7 @@ def w49_first(browser, kw):
     c, p = fresh()
     ok(" ".join(p.inner_text('#view section[aria-labelledby=real-t] a[href="#diag--checks"]').split()) == "먼저 확인할 것 6", "W49 1) no record: 먼저 확인할 것 counts the remote's group (%r)" % txt(p, '#view section[aria-labelledby=real-t] a[href="#diag--checks"]'))
     c.close()
-    c, p = fresh(init=W50_AS)  # v0.31.0: from here a phone with the layout of records; w50_first holds the general one
+    c, p = w50_phone(browser, kw, rec={"v": 3, "ui": {"gen": "0"}}, errs=errs)  # v0.31.0: from here a phone with the layout of records; w50_first holds the general one
     ok(" ".join(p.inner_text('#view section[aria-labelledby=real-t] a[href="#diag--checks"]').split()) == "먼저 확인할 것 %d" % first_checks(), "W49 1) 먼저 확인할 것 counts chkFirst()'s groups")
 
     # ---- 2. 다음 단계
@@ -28981,7 +28981,7 @@ def w49_first(browser, kw):
     c1 = cue()
     row = p.evaluate("() => { const a = document.querySelector('#view ul.list a[href=\"#learn--tut--F01\"] .badge'); return a ? [a.textContent.trim(), a.classList.contains('b-warn')] : null; }")
     ok(c1 == "다음 단계 F02" and row == ["해당 없음", False], "W49 2) 다음 단계 goes on to F02, the list says 해당 없음, not as a warning (%r, %r)" % (c1, row))
-    p.wait_for_timeout(500)  # Chromium hands a file page's storage to the next one a moment after the write (a busy machine lost it)
+    w50_stored(c, p)  # Chromium hands a file page's storage to the next one a moment after the write (a busy machine lost it)
     p.reload()
     p.wait_for_timeout(300)
     ok(cue() == "다음 단계 F02", "W49 2) the same after a reload (%r)" % cue())
@@ -29257,7 +29257,7 @@ def w50_first(browser, kw):
     GEN = {  # v0.34.1 처음 설정 never leads: the unit, the remote, 처음 설정 a row
         "#home": ["h Flex Prime 운용 매뉴얼 공식 매뉴얼 v5.2.0 기준", DOOR, "h 가상 기기 가상", "h 기기 조작 실제 기기", REMOTE[0], DEMO, REMOTE[1], "a 처음 설정 -> #remote--setup", "a 먼저 확인할 것 6 · 내 마지막 확인: 없음 -> #diag--checks", "h 작업",
                   "a 합주 준비 음량 볼륨 페달 -> #rig--MASTER-D--pedal", "+ %s 예시 Rig Lemon" % MINE] + ZOOM,
-        "#learn": ["h 배우기", DOOR, "h 가상 기기 가상", "h 다음 단계", "a 2 %s -> #learn--tut--F02" % first[1]["title"], "h " + first[1]["title"], "a 연결: 단자와 케이블 · 헤드폰 · 앰프 · 스피커 · 오디오 인터페이스에 맞는 단자 -> #dev--conn", "h 레슨", "a 처음 사용 0/7 -> #learn--first"] +
+        "#learn": ["h 배우기", DOOR, "h 가상 기기 가상", "h 다음 단계", "a %s -> #learn--tut--F02" % first[1]["title"], "h " + first[1]["title"], "a 연결: 단자와 케이블 · 헤드폰 · 앰프 · 스피커 · 오디오 인터페이스에 맞는 단자 -> #dev--conn", "h 레슨", "a 처음 사용 0/7 -> #learn--first"] +
                   ["a %s -> %s" % x for x in LEARN[1:]] + ["+ 빠른 설정 Global Settings · 풋스위치 · MIDI CC · 공연 전", "+ %s THR-II 연결 · 6번 현 진단 기록" % MINE],
         "#tone": tone("MASTER-D", "범용 합주", "Master Rig D"),
         "#tab": ["h 연습", "a 범용 합주 Master Rig D -> #rig--MASTER-D", "a 연주 시작 · 수동 연주 안내 -> #play--MASTER-D", "h 합주 준비", "a 음량 · 볼륨 페달 · 범용 합주 · Scene별 음량 · 페달 범위 -> #rig--MASTER-D--pedal",
@@ -34729,7 +34729,7 @@ def w55_learn(browser, kw):
     for h, want in (("C01", {"fl neck", "fl bridge"}), ("C02", {"fl neck", "tr bridge"}), ("C03", {"ol neck", "fl bridge"}), ("D06", {"tr neck", "fl bridge"}), ("L14", {"tr neck", "tr bridge"})):
         go(p, "#learn--tone--" + h)
         r = p.evaluate(PU)
-        ok(set(r) == want and len(r) == 3, "W55 learn %s: the guitar has a neck single coil and a bridge humbucker, 중간 is both, one after 또는 an outline (%r)" % (h, r))
+        ok(set(r) == want and len(r) == 2, "W55 learn %s: the guitar has a neck single coil and a bridge humbucker, 중간 is both, one after 또는 an outline (%r)" % (h, r))
     go(p, "#learn--map")
     r = p.evaluate("() => Array.from(document.querySelectorAll('#view details.mapch')).map(d => [d.querySelectorAll('.mst i').length, d.querySelectorAll('.mmap li').length])")
     ok(all(a == b for a, b in r) and sum(a for a, b in r) == p.locator("#view .mmap .badge").count(), "W55 learn map: a square a section (%r)" % r)
