@@ -5238,7 +5238,7 @@
     var t = DV && DV.task && TASKK[DV.task], st = t && t.s[DV.tstep];
     if (!t && DV) DV.spotAt = null;
     if (!st || !st[2]) return;
-    var cand = null, at = '', c = $('#dvcoach'), r, top;
+    var cand = null, at = '', c = $('#dvcoach'), r, top, end;
     (typeof st[2] === 'function' ? st[2]() : st[2]).split(',').forEach(function (sel) { var el = $$(sel.trim()).filter(function (x) { return x.getClientRects().length; })[0]; if (el) { cand = el; at = sel; } });
     if (!cand) return;
     cand.classList.add('spot');
@@ -5246,8 +5246,12 @@
     at = DV.task + DV.tstep + at;
     if (DV.spotAt === at) return;
     DV.spotAt = at;
-    r = cand.getBoundingClientRect(); top = Math.max(c ? c.getBoundingClientRect().bottom : 0, $('.hdr').getBoundingClientRect().bottom);
-    if (r.top < top || r.bottom > $('nav.tabs').getBoundingClientRect().top) cand.scrollIntoView({ block: 'center' });
+    // seen between the words (they stick at the top edge, but not in low landscape) and the tab bar; else in the middle of that
+    r = cand.getBoundingClientRect(); end = $('nav.tabs').getBoundingClientRect().top; top = Math.max(c ? c.getBoundingClientRect().bottom : 0, $('.hdr').getBoundingClientRect().bottom, 0);
+    if (r.top >= top && r.bottom <= end) return;
+    cand.scrollIntoView({ block: 'nearest', inline: 'nearest' }); r = cand.getBoundingClientRect();
+    top = c && getComputedStyle(c).position === 'sticky' ? c.offsetHeight : 0;
+    window.scrollBy(0, r.top - top - Math.max(0, (end - top - r.height) / 2));
   }
   function coachHtml() {
     if (DV.done && !DV.task) { var d = TASKK[DV.done]; return '<div class="coach done"><b>' + esc(d.id + ' ' + d.t) + ' 완료</b><span>기록 저장 ' + evTag('o', d.ref) + '</span>' + sb('coachx', '닫기', { cls: 'btn sm' }) + '</div>'; }
