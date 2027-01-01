@@ -12332,7 +12332,7 @@ def w50_small(browser, kw):
         st = dev_you()
         ctx, page, errs = opened(st, size)
         o = look(page)
-        ok(o["now"] and o["now"][3] - o["now"][1] <= (44 if size[0] > size[1] else 60) and o["nowt"].replace("  ", " ") in ("지금 A3 LEAD −1 +1.0 dB +1", "지금 A3 LEAD 배정과 다름 4 −1 +1.0 dB +1"),
+        ok(o["now"] and o["now"][3] - o["now"][1] <= (44 if size[0] > size[1] else 60) and o["nowt"].replace("  ", " ") in ("지금 A3 LEAD −1 +1.0 dB +1", "지금 A3 LEAD 배정과 다름 Palace OD 외 3 −1 +1.0 dB +1"),
            "W50 small a) %s the 지금 box is one line: 지금 A3 LEAD · −1 · +1.0 dB · +1 (%r, %r)" % (w, o["now"] and o["now"][3] - o["now"][1], o["nowt"]))
         ok(o["title"] == "8 Graphic EQ · Gain · A3에서만 켬", "W50 small a) %s the block it turns is the title of the box (%r)" % (w, o["title"]))
         b4 = page.evaluate("() => getComputedStyle(document.getElementById('__flexrig_remote').shadowRoot.querySelector('.now .gk'), '::after').content")
@@ -26325,6 +26325,8 @@ DRAG_342 = dict.fromkeys(("0.15", "누른", "위아래로", "누르기만"), "th
 # and a drop changes the order at once: no 1.5 s, no 8 s, no button, no question before it (#remote--safety counts two that ask, not three)
 DRAG_342.update(dict.fromkeys(("보이고", "1.5", "8", "옮김", "안에", "이렇게", "바꾼", "넘게", "걸리는", "번은"), "a drop changes the order at once"))
 SAFE_342 = {"옮기기": "the order asks nothing any more"}
+DRAG_342["밀고"] = "사이에 넣기: the blocks beside the place make room, up to six"
+DUP_342 = dict.fromkeys(("비어", "있을", "때만"), "하나 더: with the slot behind it taken the blocks beside it make room first")
 
 
 def w47_remote(browser, kw):
@@ -26455,7 +26457,7 @@ def w47_remote(browser, kw):
             hs = hs + (["앱 안에서 열었을 때"] if k == "help" and ua else [])
             heads = [cd[0] for cd in s["cards"]]
             was, new = FACTS.base("rec", "#remote--" + k), FACTS.now(p)
-            lost = FACTS.facts(was, new, dict({"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"}, **(DRAG_342 if k == "daily" else SAFE_342 if k == "safety" else {})))
+            lost = FACTS.facts(was, new, dict({"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"}, **(DRAG_342 if k == "daily" else SAFE_342 if k == "safety" else DUP_342 if k == "dup" else {})))
             vt = said(p)
             seen.append(vt)
             ok(heads == hs and not [f for f in facts if f not in vt] and not lost,
@@ -31051,7 +31053,8 @@ def w53_shell(browser, kw):
     ok(b[0] == 14 and b[1] <= 0.5 and b[2] == 0 and b[3] == b[4] == "rgb(20, 20, 23)" and b[5] == 0, "W53 shell b) the band of the Scene now runs unbroken from its name to the last block, the legend beside it (%r)" % b)
     ok(js(page, "return [vis(q('#frr-cv .lg')), q('.scr').scrollTop, vis(q('#frr-ev')), q('#frr').className];") == [True, 0, False, ""], "W53 shell b) the legend is in view at the top, no switch of views")
     nd = lambda page: js(page, "const e = q('.nd'); return vis(e) ? e.textContent : '';")
-    ok(nd(page) == "배정과 다름 4", "W53 shell d) 배정과 다름 4 with A3 now (%r)" % nd(page))
+    # v0.34.2 (r1-12): the first of them by name, how many more
+    ok(nd(page) == "배정과 다름 Palace OD 외 3", "W53 shell d) 배정과 다름: four blocks with A3 now (%r)" % nd(page))
     rview(page, "table")
     ok(nd(page) == "", "W53 shell d) without the reads of the blocks no count (%r)" % nd(page))
     rview(page, "chain")
@@ -31097,7 +31100,7 @@ def w53_shell(browser, kw):
     st = dev_you("YOU")
     ctx, page, errs = opened(st, tab="edit")
     read(page)
-    o = js(page, "return { cls: q('#frr').className, chip: getComputedStyle(q('#frr-chip'), '::before').content, copy: vis(q(\".acts [data-a='copy']\")), save: vis(q(\".acts [data-a='save']\")), put: all(\"[data-a='put']\").length, off: all('#frr-cv button.c').every(e => e.disabled), scope: all(\"[data-a='scope']\").length, free: all('#frr-cv .cve').length };")
+    o = js(page, "return { cls: q('#frr').className, chip: getComputedStyle(q('#frr-chip'), '::before').content, copy: vis(q(\".acts [data-a='copy']\")), save: vis(q(\".acts [data-a='save']\")), put: all(\"[data-a='put']\").length, off: all('#frr-cv button.c').every(e => e.disabled || e.getAttribute('aria-disabled') === 'true'), scope: all(\"[data-a='scope']\").length, free: all('#frr-cv .cve').length };")
     ok(o == {"cls": "ro", "chip": '"읽기만"', "copy": True, "save": False, "put": 0, "off": True, "scope": 0, "free": 3}, "W53 shell b) a song Rig: 읽기만, 복사본 만들기, no 저장, no 블록 넣기, cells off (%r)" % o)
     look(page, "song Rig 편집")
     ctx.close()
@@ -32013,8 +32016,11 @@ def w53_kind(browser, kw):
        "W53 FUZZ from EQ: %r of all kinds, their heads alone (%r)" % (shown(), heads("p")))
     page.locator("#frr-q").fill("zzzz")
     ok(shown() == [] and heads("h4") == [] and heads("p") == [], "W53 a search without a hit: no empty head")
+    # v0.34.2 (r1-3): the kinds are away while something is typed, so that what was found stands under the field
+    ok(page.locator("#frr-pn .kg").is_hidden(), "W53 the kinds are away while something is typed")
+    page.locator("#frr-q").fill("")
     kind("delay")
-    ok(page.locator("#frr-q").input_value() == "" and shown() == table["delay"], "W53 a kind pressed empties the search")
+    ok(page.locator("#frr-q").input_value() == "" and shown() == table["delay"], "W53 the field emptied: the kinds again, one of them pressed")
     ok(len(st["log"]) == n0, "W53 kinds and search send nothing")
 
     # 4 the pick: the requests of the flat list, from the keyboard, and the focus stays in the sheet
@@ -35525,7 +35531,7 @@ def w55_dev(browser, kw):
     for h, most in MOST.items():
         go(p, h)
         old, new = FACTS.base("rec", h), FACTS.now(p)
-        lost = FACTS.facts(old, new, dict({"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"}, **(DRAG_342 if h == "#remote--daily" else SAFE_342 if h == "#remote--safety" else {})))
+        lost = FACTS.facts(old, new, dict({"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"}, **(DRAG_342 if h == "#remote--daily" else SAFE_342 if h == "#remote--safety" else DUP_342 if h == "#remote--dup" else {})))
         ok(lost == [], "W55 dev facts %s: nothing lost (%r)" % (h, lost))
         ok(new["n"] <= old["n"] * most, "W55 dev letters %s: %d, were %d" % (h, new["n"], old["n"]))
 
@@ -35554,7 +35560,7 @@ def w55_dev(browser, kw):
     ok(st(5)[:2] == [False, False], "W55 dev picture: a second tap closes it")
     p.locator("#gd-edit [data-c='4'] summary").click()
     p.wait_for_timeout(80)
-    ok(st(4)[:2] == [True, True] and "Scene 배정과 다른 블록 수" in st(4)[2], "W55 dev picture: the caption itself does the same (%r)" % st(4))
+    ok(st(4)[:2] == [True, True] and "Scene 배정과 다른 블록과 나머지 수" in st(4)[2], "W55 dev picture: the caption itself does the same (%r)" % st(4))
     p.mouse.click(*at(11))
     p.wait_for_timeout(120)
     g = p.evaluate("() => { const d = document.getElementById('gd-drag'), r = d.getBoundingClientRect(); return [d.open, r.top >= 0 && r.top < innerHeight / 2, d.contains(document.activeElement)]; }")
