@@ -15,7 +15,7 @@
 /* Flex Rig manual v0.34.1 — one family with the phone remote (web/flexrig.user.js): near black ground, white as the one strong
    button of a screen, champagne only for 지금 and what the unit has stored, the 13 kind colours and signs of the remote for every
    block (the KINDS mark below: written by tools/build.py out of the remote's own file).
-   - Surface: the ground carries the content with fine rules (.list, .setlist, .goals, .fold, .picks) and space; .card only for what
+   - Surface: the ground carries the content with fine rules (.list, .setlist, .fold, .picks) and space; .card only for what
      is one object (a pedal, a player, a drawing). .sech: the small quiet head of a part.
    - Buttons: .btn.pri white (one a screen), .btn grey, .btn.ghost outline beside it, .btn[aria-pressed] a toggle, .big 52 px.
    - Signs (app.js SIGN): .sgn a sign, .badge.tag a short word, .plt the plate of a block, .chn plates on their cable, .stm ● ○ –,
@@ -208,34 +208,23 @@ p .badge{margin:0 2px}
 .gear span{font-size:var(--t2);color:var(--mut);font-weight:600}
 .gear b{font-size:var(--t3);line-height:1.25;overflow-wrap:anywhere}
 /* 이어서: what was opened last, one tap; a Rig as one object on the ground: name, chain, its three Scenes */
-.obj,.cont a{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;min-height:56px;color:var(--ink)}
-.obj>b,.cont .big b{font-size:var(--t6);font-weight:700;letter-spacing:-.02em;line-height:1.15;overflow-wrap:anywhere}
+.obj{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;min-height:56px;color:var(--ink)}
+.obj>b{font-size:var(--t6);font-weight:700;letter-spacing:-.02em;line-height:1.15;overflow-wrap:anywhere}
 .obj>span:not(.chev){flex:1;min-width:0;font-size:var(--t3);color:var(--mut)}
-.cont .grow{flex:1;min-width:0}.cont b{display:block;font-size:var(--t5);line-height:1.25}.cont .who{display:block;margin-top:2px;font-size:var(--t2);color:var(--mut)}.cont .pic{flex:0 0 100%;margin-top:12px}.cont .pic .chn{margin:0 0 4px}
 .gly.big{width:44px;height:44px;border-radius:12px}.gly.big svg{width:26px;height:26px}
-.hero .chn{margin:8px 0 16px}.hero .row .btn{flex:1}
+.hero.top>.sech{margin-top:8px}.hero .chn{margin:8px 0 16px}.hero .row .btn{flex:1}
 /* the three Scenes of a bank as they lie on the footswitches: an LED of the Scene's colour, the blocks that differ */
-.scb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
-.scb>*{position:relative;display:flex;flex-direction:column;min-width:0;min-height:72px;padding:18px 10px 10px;border-radius:14px;background:var(--panel);color:var(--mut);line-height:1.25;overflow:hidden}
-.scb a::before{content:"";position:absolute;top:8px;left:10px;width:24px;height:4px;border-radius:2px;background:var(--led);opacity:.55}
-.scb b{font-size:var(--t5);font-weight:700;letter-spacing:-.01em}.scb span:not([class]){font-size:var(--t2);font-weight:600;overflow-wrap:anywhere}
-.scb .d{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.scb .none{align-items:center;justify-content:center;color:var(--mut2)}
-.scb .lit{background:var(--panel3);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}.scb .lit::before{opacity:1}.scb .lit .plt.off{background:var(--panel3)}.scb a:not(.lit) .plt.off{background:var(--panel)}
 /* the head of a part: small and quiet, the names under it are what is read */
 .sech,main>h3.sech{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-size:var(--t2);font-weight:600;color:var(--mut);letter-spacing:0;line-height:1.4;margin:28px 0 6px}
-.hc:first-child>.ho:first-child .sech:first-of-type,.hero.top>.sech{margin-top:8px}
-@media(max-height:600px){.scb .d{display:none}.scb>*{min-height:0}.hero .chn{margin:4px 0 12px}}
-/* the tasks that are no tab's name: a sign, the name, what it is about in signs */
-.goals a{display:flex;align-items:center;gap:12px;min-height:52px;color:var(--ink)}.goals a+a{border-top:1px solid var(--line)}
-.goals .gt{flex:1;min-width:0}.goals .gt b{font-weight:600}.goals .ends{display:flex;gap:8px}
+@media(max-height:600px){.hero .chn{margin:4px 0 12px}}
 /* the drawing of the unit as the door of 가상 기기 */
-.devdoor{display:block;max-width:480px;color:var(--ink)}.cont .pic .dvc{max-width:480px}@media(orientation:landscape) and (max-height:560px){.devdoor,.cont .pic .dvc{max-width:340px}}
-.ho+.ho>.devdoor{margin-top:20px}.devdoor .cap{display:flex;align-items:center;gap:8px;min-height:44px}.devdoor .cap h3{display:flex;align-items:center;gap:8px;font-size:var(--t4)}.devdoor .chev{margin-left:auto}
-.setlist .n,.list .n{flex:none;color:var(--mut2);font-size:var(--t2)}.rempart .who{display:flex;align-items:center;gap:5px;font-size:var(--t2);color:var(--mut)}.rempart .who .gl{width:15px;height:15px}
+.devdoor{display:block;max-width:480px;color:var(--ink)}@media(orientation:landscape) and (max-height:560px){.devdoor{max-width:340px}}
+.devdoor .cap{display:flex;align-items:center;gap:8px;min-height:44px}.devdoor .cap h3{display:flex;align-items:center;gap:8px;font-size:var(--t4)}.devdoor .chev{margin-left:auto}
+.setlist .n,.list .n{flex:none;color:var(--mut2);font-size:var(--t2)}
 /* a fold that is a row of the ground */
 .fold{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.fold+.fold{border-top:0}.fold>summary{min-height:56px;padding:6px 0;list-style:none}.fold>summary::-webkit-details-marker{display:none}
 .fold>summary b{font-weight:600}.fold>summary .small{display:block;margin-top:1px;color:var(--mut2)}.fold>summary .grow{min-width:0}.fold[open]{padding-bottom:16px}
-.setlist+.fold,.picks+.fold,.goals+.fold,.list+.fold{margin-top:24px}
+.setlist+.fold,.picks+.fold,.list+.fold{margin-top:24px}
 .folds details{border-top:1px solid var(--line)}.folds details:last-child{border-bottom:1px solid var(--line)}.folds summary b{font-weight:600}
 .zrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:32px 0 8px}.zrow .seg{flex:1 1 200px;margin:0}.zrow .seg button{min-width:0;padding:0;font-size:calc(15px*var(--g))}.zrow .btn .gl{width:18px;height:18px}.zrow [data-zoomnote]{flex-basis:100%}.zrow [data-zoomnote]:empty{display:none}
 .links{display:flex;flex-wrap:wrap;gap:0 18px;margin:4px 0 12px}
@@ -996,7 +985,7 @@ details.snd>summary::after{margin-left:4px}
 .remgo .remhelp{margin:4px 0 0}.remgo .remhelp>summary{font-size:var(--t3);font-weight:700;color:var(--ink2)}.remgo .remhelp .snd-ol{margin:0 0 8px}
 .remgo .remmsg{margin:8px 0 0}.remgo .remmsg:empty{display:none}
 .remgo .remaddr{display:block;width:100%;min-height:44px;margin:8px 0 0;padding:9px 13px;border:0;border-radius:var(--r);background:var(--panel2)}
-.remgo .remaddr[hidden]{display:none}.demol{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:24px 0 0}
+.remgo .remaddr[hidden]{display:none}
 .remgo>p.mut{margin:8px 0 0}
 .snd-ol+.remgo{margin:10px 0 0}
 /* C ---- v0.34.1 the guide of the remote, the device screens, trouble-shooting and search (builder C).
@@ -1066,7 +1055,7 @@ details.snd>summary::after{margin-left:4px}
 .fold.envc>summary .small{display:block;margin-top:2px;font-weight:400}
 .fold.envc>summary .grow{min-width:0}
 /* v0.31.0 내 장비 · 예시: what it holds sits on the fold's own surface */
-.mine .sech{margin-top:16px}.mine .card,.mine .hero{margin:0;padding:0;background:none;box-shadow:none}
+.mine .sech{margin-top:16px}.mine .card{margin:0;padding:0;background:none;box-shadow:none}
 
 /* tone recipe chain strip (v0.8.0): the blocks in signal order, amp in the accent colour */
 .chainstrip{display:flex;flex-wrap:wrap;gap:6px 4px;list-style:none;margin:4px 0 12px;padding:0}
@@ -1074,14 +1063,9 @@ details.snd>summary::after{margin-left:4px}
 .chainstrip li+li::before{content:"→";color:var(--mut2);font-weight:400}
 .chainstrip li.amp{color:var(--sel)}
 /* wide screens (v0.8.0, iPad landscape and up): two columns where reading allows, centred chrome */
-.hgrid{display:flex;flex-direction:column}.hc{display:contents}
 @media(min-width:900px){
 body:not(.wide) main{max-width:1120px}
-.hgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:0 20px;align-items:start}
-.hc{display:block}
-.hc .ho:first-child>*:first-child{margin-top:0}
 #view .list,#view ul.setlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
-#view .hc .list,#view .hc ul.setlist{display:block}
 #view>:is(.list,.setlist)>li:nth-child(2)::before,#view section>.setlist>li:nth-child(2)::before{display:none}
 .cardcols{columns:2;column-gap:16px}
 .cardcols>.card{break-inside:avoid;display:inline-block;width:100%}
@@ -1541,7 +1525,29 @@ main>p:first-child>a:only-child{min-width:44px}
 .secs .cb1{display:inline-block;max-width:100%}
 /* the table of Scenes where there is room for its dots only (six Scenes, large letters): the names without their plates */
 .sctw{container-type:inline-size}@container(max-width:285px){.sct{width:100%;min-width:0}.sct .bn{display:block;overflow-wrap:anywhere}.sct .bn .plt{display:none}.sct .bn i{margin-right:5px}.sct th,.sct td,.sct.many th,.sct.many td{padding-inline:0}.sct thead th,.sct.many thead th{min-width:22px}.sct:not(.many) thead th{padding-inline:3px}}
-.goals .gt .who{margin-left:8px;font-size:var(--t2);color:var(--mut)}
+/* 홈 (app.js DOORS): large doors two in a row, the others four; the same in every state. Two heights of a phone (Safari with its bars),
+   a wide screen with the groups beside each other as they fit, three in a row where large letters leave no room for four */
+.doors{container-type:inline-size;max-width:480px;margin:0 auto}
+.doors b{font-weight:600}.d2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.doors .l:first-child{padding-top:4px}.d2+.dg{margin-top:14px}
+.d2 a{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-width:0;height:88px;padding:14px 16px 12px;border-radius:20px;background:var(--panel2);color:var(--ink)}.d2 .w{background:var(--sel);color:var(--sel-ink)}
+.d2 .gl{width:28px;height:28px}.d2 .gl .n{stroke:var(--panel2)}.d2 .w .gl{margin-left:-4px}.d2 b{font-size:var(--t4);font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.d2 small{position:absolute;top:18px;right:16px;max-width:calc(100% - 64px);overflow:hidden;font-size:var(--t2);font-weight:600;line-height:1.3;color:var(--mut);white-space:nowrap;text-overflow:ellipsis}.d2 .w small{color:#55555f}
+.doors section+section{margin-top:18px}.doors .sech{margin:0 0 10px}
+.dg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px}
+.dg a{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;color:var(--ink);text-align:center}
+.dg i{display:grid;place-items:center;width:62px;height:62px;border-radius:19px;background:var(--panel);transition:background-color var(--m-out) var(--ease)}.dg a:active i{background:var(--panel3)}.dg .gl,.dg i>svg{width:27px;height:27px}
+.dg b{max-width:100%;font-size:var(--t2);line-height:1.25;letter-spacing:-.02em}
+@media(hover:hover){.dg a:hover i{background:var(--panel2)}}
+@media(max-height:760px){.d2 a{height:74px;padding:10px 14px}.d2 small{top:14px}.doors section+section{margin-top:12px}.doors .sech{margin-bottom:6px}.dg{gap:9px 8px}.dg a{gap:4px}.dg i{width:52px;height:52px;border-radius:16px}.dg .gl,.dg i>svg{width:24px;height:24px}}
+@media(min-height:800px) and (max-width:619px){.d2 a{height:100px;padding:16px 18px 14px}.d2 small{top:20px;right:18px}.d2 b{font-size:19px}.doors section+section{margin-top:26px}.doors .sech{margin-bottom:12px}.dg{gap:20px 8px}.dg i{width:66px;height:66px;border-radius:21px}.dg .gl,.dg i>svg{width:29px;height:29px}}
+@container(max-width:275px){.dg{grid-template-columns:repeat(3,minmax(0,1fr))}.d2 a{padding-inline:12px}.d2 small{right:12px}}
+@container(max-width:240px){.d2 b{font-size:var(--t3)}}
+@media(min-width:620px){.doors{display:flex;flex-wrap:wrap;gap:16px 24px;max-width:none}.doors section{flex:var(--c) 1 calc(var(--c)*60px)}.doors .l{flex-basis:100%}.doors section+section{margin-top:0}.doors section:not(.l) .dg{grid-template-columns:repeat(var(--c),minmax(0,1fr))}}
+.rembar{margin:14px 0 0}#view>p[data-off]{margin-top:16px}
+/* 가가 in the header */
+#hdrtx span{font-size:17px;font-weight:700;letter-spacing:-.04em;line-height:1;white-space:nowrap}#hdrtx small{font-size:12px}#sheetbody .zsel{margin:4px 0 12px}#sheetbody .zsel button{font-size:calc(15px*var(--g))}#sheetbody .zrow{margin:0 0 8px}
+#view:has(>.doors){padding-bottom:0}
+@media(max-height:430px) and (min-width:620px){.doors{gap:12px 24px}.d2 a{height:62px;padding:8px 14px}.d2 .gl{width:24px;height:24px}.d2 small{top:11px}}
 
 /* ---------------------------------------------------------------- Barlow Condensed SemiBold/Bold, Latin subset, embedded
    (device labels only). License follows, as SIL OFL 1.1 asks for each copy.
@@ -1648,6 +1654,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <header class="hdr">
  <a href="#home" class="brand" aria-label="Flex Rig 매뉴얼 v{{VERSION}} 홈"><span class="bt">Flex Rig</span></a>
  <span class="ttl" id="hdrttl" aria-hidden="true"></span>
+ <button type="button" id="hdrtx" class="srq" data-textsheet="1" aria-label="글자 크기"><span aria-hidden="true">가<small>가</small></span></button>
  <button type="button" id="hdrsg" class="srq" data-signs="1" aria-label="표시 설명" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.7 2.2c-.8.4-1.3 1-1.3 1.9M12 16.6h.01"/></svg></button>
  <a href="#find" class="srch" aria-label="찾기 (모델·증상·문서)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg></a>
 </header>
