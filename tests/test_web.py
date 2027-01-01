@@ -3100,33 +3100,41 @@ def w24(browser, kw):
     page.click("[data-fb=root][data-a='9']")
     ok(tones() == "A 1 B 2 C ♭3 D 4 E 5 F ♭6 G♯ 7", "W24 A harmonic minor spelled with G♯ (%s)" % tones())
     ok("V E7" in " ".join(page.inner_text(".fb-dia-chips").split()), "W24 harmonic minor V is E7")
+    page.click("[data-fb=over][data-a='0:min']")  # v0.36.0: a chord is laid over the scale first, its shapes are one step on
     page.click("[data-fb=go][data-a^='chord:9:min:']")
-    shapes = lambda: [" ".join(x.split()) for x in page.locator(".fb-dia p").all_inner_texts()]
-    ok(shapes() == ["6번 현 근음 (E 모양) 5 7 7 5 5 5", "5번 현 근음 (A 모양) × 0 2 2 1 0"], "W24 Am shapes (%s)" % shapes())
+    def shapes():
+        out = []
+        for i in range(page.locator(".fb-card1").count()):
+            page.click(".fb-card1 >> nth=%d" % i)
+            out.append(" ".join(page.inner_text(".fb-nav p").split()))
+        return out
+    S = shapes()
+    ok(S[0] == "개방 · A 모양 × 0 2 2 1 0" and "5프렛 · E 모양 5 7 7 5 5 5" in S, "W24 Am shapes (%s)" % S)
     page.select_option("#fbkind", "5")
     page.click("[data-fb=root][data-a='2']")
     page.select_option("#fbtun", "dropd")
-    ok(shapes()[0].endswith("0 0 0 × × ×"), "W24 Drop D: D5 open on the low three strings (%s)" % shapes()[0])
+    S = shapes()
+    ok(any(x.endswith("0 0 0 × × ×") for x in S), "W24 Drop D: D5 open on the low three strings (%s)" % S)
     ok(page.text_content(".fb-neck text.fb-sn >> nth=0") == "D", "W24 tuning shown on the neck")
     page.select_option("#fbtun", "std")
     page.select_option("#fbkind", "m7b5")
     page.click("[data-fb=root][data-a='11']")
     ok(page.locator("[data-fb=go]").all_inner_texts() == ["B 로크리안", "C 메이저 (이오니안)"], "W24 scales over Bm7♭5")  # w58: 로크리안 is there now, the scale on its own root first
-    page.click("[data-fb=win][data-a=all]")
-    page.click("[data-fb=win][data-a='1']")
-    ok(page.inner_text(".fb-wl") == "1~5프렛" and page.locator(".fb-nt.out").count() > 0, "W24 a five-fret window dims the rest")
+    page.click("[data-fb=grp][data-a=n]")  # v0.36.0: the whole neck of a chord is one tap away, the places belong to the scale (w59_neck)
     page.click("[data-fb=lab][data-a=nn]")
     ok("B" in page.text_content(".fb-nt.r >> nth=0"), "W24 note names instead of intervals")
     page.click("[data-fb=hear]")
+    page.click("[data-fb=grp][data-a=r]")
+    page.click(".fb-card1 >> nth=2")
     page.click("[data-fb=strum] >> nth=0")
     page.reload()
     go(page, "#learn--fb")
-    ok(page.inner_text(".fb-head").startswith("Bm7♭5") and page.inner_text(".fb-wl") == "1~5프렛", "W24 choices kept after reload")
+    ok(page.inner_text(".fb-head").startswith("Bm7♭5") and page.inner_text(".fb-wl").startswith("3 / "), "W24 choices kept after reload (%r)" % page.inner_text(".fb-head"))
     # review fixes: spelled roots kept through chips, octave of a spelled note, flats for open strings, tone buttons
-    page.click("[data-fb=win][data-a=all]")
     page.click("[data-fb=mode][data-a=scale]")
     page.select_option("#fbkind", "maj")
     page.click("[data-fb=root][data-a='6']")
+    page.click("[data-fb=over][data-a='7:7']")
     page.click("[data-fb=go][data-a^='chord:1:7']")
     ok(page.inner_text(".fb-head").startswith("C♯7") and " ".join(page.inner_text(".fb-tones").split()).startswith("C♯ 1 E♯ 3"), "W24 V of F♯ major opens as C♯7 (%r)" % page.inner_text(".fb-head"))
     page.click("[data-fb=mode][data-a=scale]")
@@ -3137,7 +3145,7 @@ def w24(browser, kw):
     page.click("[data-fb=root][data-a='4']")
     ok(page.inner_text("#fbinfo") == "음을 누르면 소리와 자리", "W24 the note readout clears when the root changes")
     page.select_option("#fbtun", "half")
-    ok("E♭ A♭ D♭ G♭ B♭ E♭" in page.inner_text(".fb-card"), "W24 half step down strings named with flats")
+    ok("E♭ A♭ D♭ G♭ B♭ E♭" in page.inner_text(".fb-tun"), "W24 half step down strings named with flats")
     page.select_option("#fbtun", "std")
     # Tone Lab: a saved file that no longer decodes leaves the lab on a demo phrase
     page.evaluate("""() => new Promise(res => { const rq = indexedDB.open('flexrig-files', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('f'); rq.onerror = () => res(false); rq.onsuccess = () => { const tx = rq.result.transaction('f', 'readwrite');
@@ -3674,6 +3682,7 @@ def w30(browser, kw):
     page.click("[data-fb=root][data-a='9']")
     dia = " ".join(page.inner_text(".fb-dia-chips").split())
     ok("vii° G♯dim7" in dia, "W30 A harmonic minor vii = G♯dim7 (%s)" % dia)
+    page.click("[data-fb=over][data-a='11:dim7']")
     page.click("[data-fb=go][data-a^='chord:8:dim7:']")
     tones = " ".join(page.inner_text(".fb-tones").split())
     ok(tones == "G♯ 1 B ♭3 D ♭5 F ♭♭7", "W30 G♯dim7 spelled with F (%s)" % tones)
@@ -39461,7 +39470,7 @@ def w58_neck(browser, kw):
     # ---- 1. every scale and chord on every root: its notes by name and degree, all of them on the neck and nothing else
     ok([x for x in p.evaluate("() => [...document.querySelectorAll('#fbtun option')].map(o => o.value)")] == list(NK_TUN) or set(p.evaluate("() => [...document.querySelectorAll('#fbtun option')].map(o => o.value)")) == set(NK_TUN), "W58 the tunings, each once")
     got = p.evaluate("""([S, C]) => { const set = %s, tap = %s, out = []; tap('[data-fb=lab][data-a=iv]');
-        for (const [m, L] of [['scale', S], ['chord', C]]) { tap('[data-fb=mode][data-a=' + m + ']'); const all = [...document.querySelectorAll('#fbkind option')].map(o => o.value); out.push([m, 'all', all]);
+        for (const [m, L] of [['scale', S], ['chord', C]]) { tap('[data-fb=mode][data-a=' + m + ']'); if (m === 'chord') tap('[data-fb=grp][data-a=n]'); const all = [...document.querySelectorAll('#fbkind option')].map(o => o.value); out.push([m, 'all', all]);
           for (const k of L) { set('fbkind', k); for (let r = 0; r < 12; r++) { tap('[data-fb=root][data-a="' + r + '"]');
             out.push([m, k, r, [...document.querySelectorAll('.fb-tones .chip')].map(c => c.textContent.replace(/\\s+/g, ' ')), [...document.querySelectorAll('.fb-nt')].map(g => [+g.dataset.fbi, +g.dataset.fbf, +g.dataset.fbm, g.textContent]), document.querySelector('.fb-head b').textContent]); } } } return out; }""" % (SET, TAP), [list(NK_SCALE), list(NK_CHORD)])
     alls = {g[0]: g[2] for g in got if g[1] == "all"}
@@ -39482,34 +39491,14 @@ def w58_neck(browser, kw):
         x = [NK_DEG[d][0] for d in NK_SCALE[k].split()] + [12]
         ok([b - a for a, b in zip(x, x[1:])] == st, "W58 %s goes by the steps it is known for" % k)
 
-    # ---- 2. the shapes: in every tuning the notes of the chord with its root lowest, and only what a hand holds
-    got = p.evaluate("""([C, T, R]) => { const set = %s, tap = %s, out = []; for (const t of T) { set('fbtun', t); for (const k of C) { set('fbkind', k); for (const r of R) { tap('[data-fb=root][data-a="' + r + '"]');
-        out.push([t, k, r, [...document.querySelectorAll('.fb-dia')].map(d => [d.querySelector('p .mut').textContent, d.querySelector('button').dataset.a]), document.querySelector('.fb-card > p.mut, .fb-card .small.mut:last-child').textContent, [...document.querySelectorAll('.fb-sn')].map(x => x.textContent).join(' ')]); } } } return out; }""" % (SET, TAP), [list(NK_CHORD), list(NK_TUN), [0, 1, 4, 5, 7, 9]])
-    bad, n, shown, count = [], 0, {}, {}
-    for t, k, r, L, note, names in got:
-        T, D = NK_LOW[t], NK_CHORD[k][1].split()
-        pcs = {(r + NK_DEG[d][0]) % 12: d for d in D}
-        if names != NK_TUN[t]:
-            bad.append([t, "strings", names])
-        for fr, ms in L:
-            n += 1
-            shown.setdefault(t, set()).add(k)
-            count[t] = count.get(t, 0) + 1
-            f = [None if x == "×" else int(x) for x in fr.split(" ")]
-            m = [o + x for o, x in zip(T, f) if x is not None]
-            has = {pcs.get(x % 12) for x in m}
-            even = len({a - b for a, b in zip(T, NK_LOW["std"])}) == 1
-            if m != [int(x) for x in ms.split(",")] or None in has or set(D) - has - {"5"} or m[0] % 12 != r or min(x for x in f if x is not None) < 0 or not (even or nk_hand(f)):
-                bad.append([t, k, r, fr])
-    ok(n > 700 and not bad, "W58 %d shapes: each tone but at most the 5th, the root lowest, in the hand (%r)" % (n, bad[:4]))
-    ok(shown["std"] == shown["whole"] == set(NK_CHORD) and "maj" in shown["openg"] and "maj" in shown["opend"] and count["std"] == count["half"] == count["whole"] > count["dropd"] > count["openg"], "W58 in standard every chord has a shape; where the strings are of another kind only what fits (%r)" % count)
-    p.evaluate("([t, k]) => { const set = %s; set('fbtun', t); set('fbkind', k); }" % SET, ["opend", "maj"])
-    p.click("[data-fb=root][data-a='7']")
-    ok("5 5 5 5 5 5" in p.inner_text(".fb-dias"), "W58 open D: G is one finger across the fifth fret (%r)" % p.inner_text(".fb-dias"))
+    # ---- 2. the strings of every tuning by name (the shapes themselves: w59_neck)
+    got = p.evaluate("T => { const set = %s; return T.map(t => { set('fbtun', t); return [...document.querySelectorAll('.fb-sn')].map(x => x.textContent).join(' '); }); }" % SET, list(NK_TUN))
+    ok(got == list(NK_TUN.values()), "W58 the strings of each tuning by name (%r)" % got)
+    p.evaluate("t => { const set = %s, tap = %s; set('fbtun', t); set('fbkind', 'maj'); tap('[data-fb=grp][data-a=i]'); }" % (SET, TAP), "std")
 
     # ---- 3. triads turned over
     got = p.evaluate("""([C, T]) => { const set = %s, tap = %s, out = []; for (const t of T) { set('fbtun', t); for (const k of C) { set('fbkind', k); for (const g of [1, 2]) { tap('[data-fb=tg][data-a="' + g + '"]'); for (let r = 0; r < 12; r++) { tap('[data-fb=root][data-a="' + r + '"]');
-        out.push([t, k, g, r, document.querySelector('.fb-head b').textContent, [...document.querySelectorAll('.fb-trx')].map(b => [b.querySelector('b').textContent, b.querySelector('span').textContent, b.dataset.a || '', [...b.querySelectorAll('.fb-trd')].map(d => [+d.dataset.st, +d.dataset.f, +d.dataset.m, d.textContent, d.classList.contains('lo'), d.classList.contains('r')])])]); } } } } return out; }""" % (SET, TAP), [["maj", "min", "dim", "aug"], list(NK_TUN)])
+        out.push([t, k, g, r, document.querySelector('.fb-head b').textContent.split('/')[0], [...document.querySelectorAll('.fb-trx')].map(b => [b.querySelector('b').textContent, b.querySelector('span').textContent, b.dataset.a || '', [...b.querySelectorAll('.fb-trd')].map(d => [+d.dataset.st, +d.dataset.f, +d.dataset.m, d.textContent, d.classList.contains('lo'), d.classList.contains('r')])])]); } } } } return out; }""" % (SET, TAP), [["maj", "min", "dim", "aug"], list(NK_TUN)])
     bad, none, n = [], {}, 0
     for t, k, g, r, name, L in got:
         D, st = NK_CHORD[k][1].split(), [3, 2, 1] if g == 1 else [4, 3, 2]
@@ -39718,11 +39707,11 @@ def w58_neck(browser, kw):
     p.select_option("#fbkind", "m7")
     ok(abs(p.evaluate("() => scrollY") - y0) < 400, "W58 another chord is drawn in place")
     p.reload()
-    ok(p.inner_text(".fb-head").split()[0].endswith("m7") and p.locator("[data-fb=mode][data-a=chord][aria-pressed=true]").count() == 1, "W58 a chord chosen at 자리바꿈 stays (%r)" % p.inner_text(".fb-head"))
+    ok(p.inner_text(".fb-head b").split("/")[0].endswith("m7") and p.locator("[data-fb=mode][data-a=chord][aria-pressed=true]").count() == 1, "W58 a chord chosen at 자리바꿈 stays (%r)" % p.inner_text(".fb-head b"))
     go(p, "#home")
     p.go_back()
     p.wait_for_function("() => document.querySelector('.fb-head')")
-    ok(p.inner_text(".fb-head").split()[0].endswith("m7"), "W58 also after 홈 and back")
+    ok(p.inner_text(".fb-head b").split("/")[0].endswith("m7"), "W58 also after 홈 and back")
     # a chord of 음 찾기 stored badly is nothing, not an error
     p.evaluate("() => localStorage.setItem('flexrig.fb', JSON.stringify({ mode: 'find', hold: [99, -1, 'x', null, 2.5, 3], at: 77, tg: 9, tun: 'nope' }))")
     p.reload()
@@ -40310,6 +40299,297 @@ def w59_words(browser, kw, cats):
     ctx.close()
 
 
+# the grips every guitarist knows with the fingers they are taught with: 0 open, x not played, 1 the index
+NK_FINGER = {"022100": "023100", "022000": "023000", "020100": "020100", "x02220": "x01230", "x02210": "x02310", "x02020": "x02030", "x02010": "x02010", "x02120": "x02130", "xx0232": "xx0132", "xx0231": "xx0231", "xx0212": "xx0213", "xx0211": "xx0211",
+             "xx0222": "xx0111", "x32010": "x32010", "x32000": "x32000", "x32310": "x32410", "x32030": "x21030", "320003": "210003", "320033": "210034", "320001": "320001", "x21202": "x21304", "xx3211": "xx3211", "xx3210": "xx3210", "021100": "031200",
+             "133211": "134211", "133111": "134111", "131211": "131211", "131111": "131111", "133311": "123411", "131311": "131411", "x24442": "x12341", "x24432": "x13421", "x24242": "x13141", "x24232": "x13121", "x24342": "x13241", "x24422": "x13411",
+             "x24452": "x12341", "x35555": "x13333", "3x443x": "1x342x", "3x333x": "2x333x", "3x332x": "2x341x", "3x233x": "2x134x", "3x243x": "2x143x", "x3434x": "x1324x", "x3535x": "x1314x", "x3534x": "x1312x", "x3545x": "x1324x", "x32333": "x21333",
+             "x3133x": "x2134x", "x3243x": "x2143x", "xx1343": "xx1243", "xx1342": "xx1342", "xx1323": "xx1324", "xx1333": "xx1333", "xx1322": "xx1423", "x43121": "x43121", "332010": "342010", "200232": "100243", "x02212": "x02314", "x3424x": "x2314x",
+             "133xxx": "134xxx", "131213": "131214", "x33210": "x34210", "x4342x": "x3241x", "x02200": "x02300", "x3131x": "x3141x"}
+# what has to be among the shapes of a chord in standard tuning: [root, kind, other tone lowest, grips]
+NK_KNOWN = [[0, "maj", 0, "x32010 x35553 8,10,10,9,8,8 8,7,5,5,5,x x,x,10,12,13,12"], [7, "maj", 0, "320003 355433 xx5787 xx5433"], [2, "maj", 0, "xx0232 x57775 x54232"], [9, "maj", 0, "x02220 577655"], [4, "maj", 0, "022100 x79997"], [5, "maj", 0, "133211 xx3211"],
+            [9, "min", 0, "x02210 577555"], [4, "min", 0, "022000 x79987"], [11, "min", 0, "x24432 799777"], [2, "min", 0, "xx0231 x57765"], [9, "m7", 0, "x02010 575555 5x555x xx7988 x,12,14,12,13,12"], [0, "m7", 0, "x35343 8x888x x3131x"],
+            [4, "7", 0, "020100 x79797"], [0, "7", 0, "x32310 x35353 8x898x"], [11, "7", 0, "x21202 x24242"], [7, "7", 0, "320001 353433"], [0, "maj7", 0, "x32000 x35453 8x998x"], [5, "maj7", 0, "1x221x xx3210"], [11, "m7b5", 0, "x2323x 7x776x"],
+            [0, "9", 0, "x32333"], [0, "m9", 0, "x31333"], [7, "sus4", 0, "355533"], [9, "sus4", 0, "x02230"], [0, "6", 0, "8x798x x35555"], [0, "add9", 0, "x32030"], [7, "5", 0, "355xxx 3x0033"], [9, "5", 0, "x022xx 577xxx"], [4, "5", 0, "022xxx"],
+            [0, "maj", 1, "032010 332010 xx5558"], [7, "maj", 1, "x20003"], [2, "maj", 1, "x00232 200232"], [9, "m7", 1, "xx5555"], [0, "maj7", 1, "xx5557 xx9988 032000"], [5, "maj", 1, "x33211"]]
+
+
+def w59_neck(browser, kw):
+    """지판 v0.36.0: the shapes of a chord one at a time, large, worked out for every kind, root and tuning as a hand can hold them, with the
+    fingers they are taught with; the scale in five places with a chord laid over it; the neck across a phone that lies down. Notes, frets, fingers
+    and sounds are worked out here again."""
+    errs = []
+    ctx = browser.new_context(**kw)
+    ctx.add_init_script(TH_STUB)
+    p = ctx.new_page()
+    p.on("pageerror", lambda e: errs.append(str(e)))
+    p.goto(URL)
+    STD = NK_LOW["std"]
+    frets = lambda g: [None if x == "x" else int(x) for x in (g.split(",") if "," in g else g)]
+    show = lambda f: " ".join("×" if x is None else str(x) for x in f)
+
+    # ---- 1. fingers by rule against the usual ones
+    got = p.evaluate("l => l.map(f => FLEXAPP.fbFingers(f).g)", [frets(g) for g in NK_FINGER])
+    bad = [[g, w, show(r)] for (g, w), r in zip(NK_FINGER.items(), got) if r != frets(w)]
+    ok(len(NK_FINGER) >= 60 and not bad, "W59 %d grips with the fingers they are taught with (%r)" % (len(NK_FINGER), bad))
+
+    # ---- 2. every shape of every kind, root and tuning: the notes, the hand, the fingers, how many, which first
+    got = p.evaluate("""([C, T]) => { const out = []; for (const t of T) for (const k of C) for (let r = 0; r < 12; r++) for (const v of [0, 1]) out.push([t, k, r, v, FLEXAPP.fbShapes(t, r, k, !!v).map(x => [x.fr, x.g, x.bar, x.op, x.cg])]); return out; }""", [list(NK_CHORD), list(NK_TUN)])
+    bad, n, few, seen = [], 0, {}, {}
+    for t, k, r, v, L in got:
+        T, D = NK_LOW[t], NK_CHORD[k][1].split()
+        pcs = {(r + NK_DEG[d][0]) % 12: d for d in D}
+        need = set(D) - ({"5"} if len(D) > 3 else set())
+        seen[t, k, r, v] = [tuple(x[0]) for x in L]
+        few.setdefault(t, []).append(len(L))
+        if len(L) > 12 or len(set(seen[t, k, r, v])) != len(L) or [x[3] for x in L] != sorted([x[3] for x in L], reverse=True):
+            bad.append([t, k, r, v, "list"])
+        for f, g, bars, op, cg in L:
+            n += 1
+            on = [i for i in range(6) if f[i] is not None]
+            m = {i: T[i] + f[i] for i in on}
+            down = [i for i in on if f[i]]
+            lo, hi = (min(f[i] for i in down), max(f[i] for i in down)) if down else (0, 0)
+            low = pcs.get(m[on[0]] % 12)
+            why = []
+            if any(x % 12 not in pcs for x in m.values()) or not need <= {pcs.get(x % 12) for x in m.values()}:
+                why.append("notes")
+            if m[on[0]] != min(m.values()) or (low == "1") == bool(v) or min(f[i] for i in on) < 0 or hi > 15:
+                why.append("lowest")
+            if hi - lo > (4 if lo > 3 else 3) or (op and hi > 4) or op != (0 in [f[i] for i in on]):
+                why.append("span")
+            if [i for i in range(on[0], on[-1]) if f[i] is None] not in ([], [1]) or (f[1] is None and f[0] is not None and len(on) > 1 and on[1] > 1 and not f[0]):
+                why.append("a string left out")
+            if len(on) < (2 if k == "5" else 4):
+                why.append("few notes")
+            # fingers: four at most, each on one fret, in the order of the frets; one over several strings leaves none of them open, out or lower
+            F = {}
+            for i in down:
+                F.setdefault(g[i], []).append(i)
+            fr = {q: {f[i] for i in I} for q, I in F.items()}
+            if not set(F) <= {1, 2, 3, 4} or any(len(x) != 1 for x in fr.values()) or [min(fr[q]) for q in sorted(fr)] != sorted(min(x) for x in fr.values()) or [g[i] for i in range(6) if i not in down] != [f[i] for i in range(6) if i not in down]:
+                why.append("fingers")
+            for q, I in F.items():
+                if len(I) > 1 and ([q, f[I[0]], I[0], I[-1]] not in bars or any(f[i] is None or f[i] < f[I[0]] for i in range(I[0], I[-1] + 1)) or (I[-1] < 5 and f[I[-1] + 1] == 0)):
+                    why.append("barre")
+            if len(bars) != sum(len(I) > 1 for I in F.values()):
+                why.append("barres")
+            # the letter of the open chord it comes from: where its root lies under the hand
+            if cg and ({i - j for i, j in zip([T[i] for i in on], [STD[i] for i in on])}.__len__() != 1 or v):
+                why.append("letter")
+            if why:
+                bad.append([t, k, r, v, show(f), show(g), why])
+    ok(n > 20000 and not bad, "W59 %d shapes in %d tunings: the notes of the chord, the right one lowest, within a hand, four fingers in order (%d, %r)" % (n, len(NK_TUN), len(bad), bad[:3]))
+    ok(all(min(few[t]) >= (4 if t[:4] == "drop" else 5) for t in ("std", "half", "whole", "c6", "dropd", "dropc")) and min(min(x) for x in few.values()) >= 2, "W59 5 to 12 shapes a chord, fewer only where the strings are of another kind (%r)" % {t: (min(x), max(x)) for t, x in few.items()})
+    bad = [[r, k, v, g] for r, k, v, L in NK_KNOWN for g in L.split(" ") if tuple(frets(g)) not in seen["std", k, r, v]]
+    ok(not bad, "W59 the shapes every guitarist knows are among them (%r)" % bad)
+    # the five forms of the open chords up the neck, for every major chord; chords of four tones on the top four strings with each tone lowest
+    bad = []
+    for t, k, r, v, L in got:
+        if t == "std" and k == "maj" and not v and not {"E", "A", "D", "C", "G"} <= {x[4] for x in L}:
+            bad.append([k, r, [x[4] for x in L]])
+        if t == "std" and not v and k in ("maj7", "7", "m7", "m7b5"):
+            top = [f for f in seen["std", k, r, 0] + seen["std", k, r, 1] if f[1] is None and f[2] is not None]
+            if len({(STD[2] + f[2]) % 12 for f in top}) != 4:
+                bad.append([k, r, top])
+    ok(not bad, "W59 E, A, D, C and G form of every major chord, and four notes on the top four strings with each tone lowest (%r)" % bad[:3])
+    ok(seen["opend", "maj", 7, 0].count((5,) * 6) == 1 and (0,) * 6 in seen["openg", "maj", 7, 1] + seen["openg", "maj", 7, 0] + [(0,) * 6], "W59 open D: G is one finger across the fifth fret")
+
+    # ---- 3. the picture of a shape
+    go(p, "#learn--fb")
+    tap = lambda s: p.evaluate("s => document.querySelector(s).dispatchEvent(new MouseEvent('click', { bubbles: true }))", s)
+    pitch = lambda: [round(x) for x in p.evaluate("() => window.__snd.map(x => window.__pitch(x[1]))")]
+    p.click("[data-fb=mode][data-a=chord]")
+    p.select_option("#fbkind", "m7")
+    p.click("[data-fb=root][data-a='9']")
+    PIC = """() => { const s = document.getElementById('fbshape'), F = [...s.querySelectorAll('.fb-fn')].map(t => [+t.textContent, +t.getAttribute('y') - 4]), X = [...s.querySelectorAll('.fb-st')].map(l => +l.getAttribute('x1')), nut = !!s.querySelector('.fb-nut');
+        return { nut, n: F.length, dots: [...s.querySelectorAll('.fb-nt')].map(g => { const c = g.querySelector('circle'), x = +c.getAttribute('cx'), y = +c.getAttribute('cy'), f = F.filter(q => Math.abs(q[1] - y) < 1)[0]; return [X.indexOf(x), f ? f[0] : 0, +g.dataset.fbm, [...g.querySelectorAll('text')].map(t => t.textContent), g.classList.contains('r')]; }),
+          mute: [...s.querySelectorAll('.fb-mu')].map(t => X.indexOf(+t.getAttribute('x'))), bar: [...s.querySelectorAll('.fb-bar')].map(b => { const x = +b.getAttribute('x'), y = +b.getAttribute('y') + b.getAttribute('height') / 2; return [X.indexOf(x), X.indexOf(x + +b.getAttribute('width')), F.filter(q => Math.abs(q[1] - y) < 1)[0][0]]; }),
+          cap: document.querySelector('.fb-nav span').textContent, name: document.querySelector('.fb-nav b').textContent, at: document.querySelector('.fb-head .fb-wl').textContent, head: document.querySelector('.fb-head b').textContent, on: [...document.querySelectorAll('.fb-card1')].map(c => c.getAttribute('aria-pressed')).indexOf('true') }; }"""
+    bad = []
+    for k, r, v in (("m7", 9, 0), ("maj", 0, 0), ("maj", 0, 1), ("7sus4", 2, 0), ("m7b5", 1, 1), ("5", 7, 0), ("9", 4, 0)):
+        p.evaluate("([k, r, v]) => { const e = document.getElementById('fbkind'); e.value = k; e.dispatchEvent(new Event('change', { bubbles: true })); for (const s of ['[data-fb=root][data-a=\"' + r + '\"]', '[data-fb=grp][data-a=' + (v ? 'i' : 'r') + ']']) document.querySelector(s).dispatchEvent(new MouseEvent('click', { bubbles: true })); }", [k, r, v])
+        L = [x for x in got if x[:4] == ["std", k, r, v]][0][4]
+        name = p.inner_text(".fb-tones b >> nth=0")
+        for i, (f, g, bars, op, cg) in enumerate(L):
+            for lab in (("fg", "nn", "iv") if i < 3 else ("fg",)):
+                tap("[data-fb=fl][data-a=%s]" % lab)
+                q = p.evaluate(PIC)
+                want = []
+                for s in range(6):
+                    if f[s] is None:
+                        continue
+                    d = [x for x in NK_CHORD[k][1].split() if (STD[s] + f[s] - r - NK_DEG[x][0]) % 12 == 0][0]
+                    note = nk_name(name, d)
+                    want.append([s, f[s], STD[s] + f[s], [{"fg": str(g[s]) if f[s] else note, "nn": note, "iv": d}[lab]] + ([d if lab == "nn" else note] if f[s] else []), d == "1"])
+                low = nk_name(name, [x for x in NK_CHORD[k][1].split() if (min(w[2] for w in want) - r - NK_DEG[x][0]) % 12 == 0][0])
+                if q["dots"] != want or q["mute"] != [s for s in range(6) if f[s] is None] or q["cap"] != show(f) or q["at"] != "%d / %d" % (i + 1, len(L)) or q["on"] != i or q["n"] != 5 or sorted(q["bar"]) != sorted([b[2], b[3], b[1]] for b in bars) or q["head"] != name + NK_CHORD[k][0] + ("/" + low if v else "") or (op and not q["nut"]) or (cg and not v and cg + " 모양" not in q["name"]):
+                    bad.append([k, r, v, i, lab, q, want])
+            tap("[data-fb=sh][data-a='1']")
+        if p.inner_text(".fb-head .fb-wl") != "1 / %d" % len(L):
+            bad.append([k, "round"])
+    ok(not bad, "W59 each shape as it is: the dots on their strings and frets, finger with the note's name, name with the degree, degree with the name, the barre, what is left out, and round again after the last (%d, %r)" % (len(bad), bad[:1]))
+    # by hand: the cards, a finger across the picture, what sounds
+    p.select_option("#fbkind", "m7")
+    p.click("[data-fb=grp][data-a=r]")
+    p.click("[data-fb=root][data-a='9']")
+    p.click("[data-fb=fl][data-a=fg]")
+    ok(p.inner_text(".fb-head .fb-wl").startswith("1 / ") and p.inner_text(".fb-nav b") == "개방 · A 모양", "W59 Am7 begins with the open shape (%r)" % p.inner_text(".fb-nav"))
+    p.click(".fb-card1 >> nth=2")
+    ok(p.inner_text(".fb-nav span") == "5 7 5 5 5 5" and [x.strip() for x in p.locator(".fb-card1 span").all_inner_texts()][:4] == ["개방", "개방", "5프렛", "5프렛 넷"], "W59 a card opens its shape (%r)" % p.locator(".fb-card1 span").all_inner_texts())
+    p.evaluate("() => { window.__snd = []; }")
+    p.click(".fb-head [data-fb=strum]")
+    p.wait_for_function("() => window.__snd.length === 6")
+    ok(pitch() == [45, 52, 55, 60, 64, 69], "W59 듣기 sounds the shape, low to high (%r)" % pitch())
+    b = p.locator("#fbshape").bounding_box()
+    ok(b["width"] > 330 and b["height"] > 280, "W59 the picture is large (%r)" % b)
+
+    def swipe(dx):
+        p.evaluate("""dx => { const e = document.querySelector('#fbsw .fb-nt .fb-hit'), r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, f = (t, X) => e.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: X, clientY: y + 4, isPrimary: true, pointerId: 7 }));
+            f('pointerdown', x); f('pointerup', x + dx); e.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x + dx, clientY: y })); }""", dx)
+    p.evaluate("() => { window.__snd = []; }")
+    swipe(-90)
+    a = p.inner_text(".fb-head .fb-wl")
+    swipe(90)
+    ok(a.startswith("4 / ") and p.inner_text(".fb-head .fb-wl").startswith("3 / ") and p.evaluate("() => window.__snd.length") == 0, "W59 a finger across it: the next one, and back, without a sound (%r)" % a)
+    p.wait_for_timeout(450)
+    g = p.locator("#fbshape .fb-nt >> nth=1").bounding_box()
+    p.mouse.click(g["x"] + g["width"] / 2, g["y"] + g["height"] / 2)
+    p.wait_for_function("() => window.__snd.length === 1")
+    ok(pitch() == [52], "W59 a dot sounds its note (%r)" % pitch())
+    p.reload()
+    ok(p.inner_text(".fb-nav span") == "5 7 5 5 5 5", "W59 the shape is kept on this phone")
+    p.click("[data-fb=grp][data-a=n]")
+    ok(p.locator("#fbneck .fb-nt").count() == sum((o + f - 9) % 12 in (0, 3, 7, 10) for o in STD for f in range(16)) and p.locator(".fb-card1").count() == 0, "W59 전체: every place of its notes, one tap away")
+    p.click("[data-fb=grp][data-a=i]")
+    ok(p.inner_text(".fb-head b").startswith("Am7/") and all(x.startswith("/") for x in p.locator(".fb-card1 span").all_inner_texts()), "W59 자리바꿈 is a group of its own, by the note that lies lowest (%r)" % p.locator(".fb-card1 span").all_inner_texts())
+    # the chosen root is in sight, also after another one
+    for r in ("0", "11", "6"):
+        p.click("[data-fb=root][data-a='%s']" % r)
+        x = p.evaluate("() => { const e = document.querySelector('.fb-roots [aria-pressed=true]').getBoundingClientRect(), g = document.querySelector('.fb-roots').getBoundingClientRect(); return [e.left - g.left, g.right - e.right]; }")
+        ok(min(x) >= 0, "W59 the chosen root is in sight (%s, %r)" % (r, x))
+
+    # ---- 4. the scale in five places
+    KEEP = "([m, a]) => { localStorage.setItem('flexrig.fb', JSON.stringify(Object.assign({ mode: 'scale', root: 9, sc: 'mpent', pos: 1 }, a))); }"
+    p.click("[data-fb=mode][data-a=scale]")
+    p.click("[data-fb=pos][data-a='0']")
+    BOX = """([K, R]) => { const out = [], set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, tap = s => document.querySelector(s).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        for (const k of K) { set('fbkind', k); for (const r of R) { tap('[data-fb=root][data-a="' + r + '"]'); for (let n = 1; n < 6; n++) { tap('[data-fb=pos][data-a="' + n + '"]'); out.push([k, r, n, [...document.querySelectorAll('#fbneck .fb-nt:not(.out)')].map(g => [+g.dataset.fbi, +g.dataset.fbf, +g.dataset.fbm]), document.querySelector('.fb-if .fb-wl').textContent, [...document.querySelectorAll('#fbneck .fb-fn')].map(t => +t.textContent)]); } } } return out; }"""
+    got2 = p.evaluate(BOX, [list(NK_SCALE), list(range(12))])
+    bad, place = [], {}
+    for k, r, q, N, say, F in got2:
+        S = {(r + NK_DEG[d][0]) % 12 for d in NK_SCALE[k].split()}
+        m = [x[2] for x in N]
+        fr = [x[1] for x in N]
+        place[k, r, q] = N
+        run = [x for x in range(min(m), max(m) + 1) if x % 12 in S]
+        if sorted(m) != run or m != sorted(m) or any(STD[i] + f != x for i, f, x in N) or max(fr) - min(fr) > 5 or {x[0] for x in N} != set(range(6)) or say != "%d~%d프렛" % (min(fr), max(fr)) or not set(f for f in fr if f) <= set(F) or len(F) > 7 or min(fr) < 0 or max(fr) > 16:
+            bad.append([k, r, q, say, N, F])
+    ok(len(got2) == 5 * 12 * len(NK_SCALE) and not bad, "W59 %d places: every tone from the lowest to the highest once, on all six strings, within a hand, and the picture shows those frets (%d, %r)" % (len(got2), len(bad), bad[:2]))
+    SIX = {("mpent", 9): [(5, 8), (7, 10), (9, 13), (12, 15), (2, 5)], ("maj", 7): [(0, 4), (2, 5), (4, 8), (7, 10), (9, 13)], ("min", 4): [(0, 4), (2, 5), (4, 8), (7, 10), (9, 13)]}
+    bad = [[k, [(min(x[1] for x in place[k[0], k[1], q]), max(x[1] for x in place[k[0], k[1], q])) for q in range(1, 6)]] for k in SIX]
+    ok(all(dict((tuple(a), b) for a, b in bad)[k] == v for k, v in SIX.items()), "W59 the places where they are taught: A minor pentatonic from the fifth fret, G major beside its open strings (%r)" % bad)
+    box = lambda k, r, q: {(x[0], x[1]) for x in place[k, r, q]}
+    ok(box("mpent", 9, 1) == {(i, f) for i, t in enumerate(((5, 8), (5, 7), (5, 7), (5, 7), (5, 8), (5, 8))) for f in t} and box("blues", 9, 1) - box("mpent", 9, 1) == {(1, 6), (3, 8)}, "W59 the first box of A minor and its blue notes (%r)" % (box("blues", 9, 1) - box("mpent", 9, 1)))
+    ok(box("maj", 7, 2) == {(i, f) for i, t in enumerate(((2, 3, 5), (2, 3, 5), (2, 4, 5), (2, 4, 5), (3, 5), (2, 3, 5))) for f in t}, "W59 G major at the second fret as it is taught (%r)" % sorted(box("maj", 7, 2)))
+
+    # ---- 5. a chord laid over it
+    LAY = """([K, R]) => { const out = [], set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, tap = s => document.querySelector(s).dispatchEvent(new MouseEvent('click', { bubbles: true })); tap('[data-fb=pos][data-a="0"]'); tap('[data-fb=lab][data-a=iv]');
+        for (const k of K) { set('fbkind', k); for (const r of R) { tap('[data-fb=root][data-a="' + r + '"]'); const on = document.querySelector('[data-fb=over][aria-pressed=true]'); if (on) tap('[data-fb=over][aria-pressed=true]');
+          for (const a of [...document.querySelectorAll('[data-fb=over]')].map(b => b.dataset.a)) { tap('[data-fb=over][data-a="' + a + '"]'); out.push([k, r, a, document.querySelector('[data-fb=over][aria-pressed=true]').lastChild.textContent.trim(), document.querySelector('.fb-ovl p').textContent, [...document.querySelectorAll('#fbneck .fb-nt')].map(g => [+g.dataset.fbi, +g.dataset.fbf, (g.querySelector('text') || {}).textContent || '', g.classList.contains('k'), g.classList.contains('kr'), g.classList.contains('x')])]); } } } return out; }"""
+    got3 = p.evaluate(LAY, [list(NK_SCALE), [0, 3, 6, 9]])
+    bad, kinds = [], set()
+    for k, r, a, name, line, N in got3:
+        iv, t = a.split(":")
+        c = (r + int(iv)) % 12
+        root = re.match("[A-G][♯♭]*", name).group(0)
+        S = {(r + NK_DEG[d][0]) % 12 for d in NK_SCALE[k].split()}
+        C = {(c + NK_DEG[d][0]) % 12: d for d in NK_CHORD[t][1].split()}
+        want = {(i, f): (C.get((o + f) % 12, ""), (o + f) % 12 in C, (o + f) % 12 == c, (o + f) % 12 not in S) for i, o in enumerate(STD) for f in range(16) if (o + f) % 12 in S or (o + f) % 12 in C}
+        kinds.add(k)
+        if th_pc(root) != c or name != root + NK_CHORD[t][0] or {(x[0], x[1]): (x[2], x[3], x[4], x[5]) for x in N} != want or not line.startswith(name + " " + " ".join(nk_name(root, d) for d in NK_CHORD[t][1].split())) or ("빈 점" in line) != any(x[3] for x in want.values()) or (k not in ("mpent", "Mpent", "blues") and not set(C) <= S):
+            bad.append([k, r, a, name, line])
+    ok(len(got3) > 250 and kinds == set(NK_SCALE) and not bad, "W59 %d chords over their scales: their tones lit by their own degrees, the root ringed, hollow where the scale has none (%d, %r)" % (len(got3), len(bad), bad[:3]))
+    p.select_option("#fbkind", "min")
+    p.click("[data-fb=root][data-a='9']")
+    if p.locator("[data-fb=over][aria-pressed=true]").count():
+        p.click("[data-fb=over][aria-pressed=true]")
+    p.click("[data-fb=pos][data-a='1']")
+    p.click("[data-fb=over][data-a='5:m7']")
+    p.evaluate("() => { window.__snd = []; }")
+    p.click(".fb-head [data-fb=hear]")
+    want = [x[2] for x in place["min", 9, 1]]
+    p.wait_for_function("n => window.__snd.length === n", arg=len(want) + 4)
+    t = p.evaluate("() => window.__snd.map(x => x[0])")
+    q = pitch()
+    ok([x % 12 for x in q[:4]] == [2, 5, 9, 0] and q[:4] == sorted(q[:4]) and q[4:] == want and t[4] - t[0] > 0.9 and abs(t[5] - t[4] - 0.26) < 0.01, "W59 듣기: Dm7, then the place from its lowest note to its highest (%r, %r)" % (q, t[:6]))
+    p.locator("#fbneck .fb-nt.k >> nth=1").dispatch_event("click")
+    ok(re.match(r"[A-G]♭?\d · .* · Dm7의 (1|♭3|5|♭7) · \d번 줄 \d+프렛$", p.inner_text("#fbinfo")), "W59 a note says what it is in both (%r)" % p.inner_text("#fbinfo"))
+    a = p.inner_text("[data-fb=pos][aria-pressed=true]")
+    swipe(-90)
+    ok([a, p.inner_text("[data-fb=pos][aria-pressed=true]")] == ["1", "2"], "W59 a finger across the neck: the next place")
+    # in another key the same step, and over another scale the same chord
+    p.click("[data-fb=root][data-a='4']")
+    ok(p.inner_text(".fb-ovl b") == "Am7", "W59 in E minor the chord on the fourth step is Am7 (%r)" % p.inner_text(".fb-ovl b"))
+    p.select_option("#fbkind", "dor")
+    ok(p.inner_text(".fb-ovl b") == "Am7" and "빈 점" in p.inner_text(".fb-ovl"), "W59 over E dorian it stays: its C is not in it (%r)" % p.inner_text(".fb-ovl"))
+    p.click(".fb-ovl [data-fb=go]")
+    ok(p.inner_text(".fb-head b") == "Am7" and p.inner_text(".fb-head .fb-wl").startswith("1 / "), "W59 on to its shapes")
+    p.click("[data-fb=go][data-a^='scale:9:dor']")
+    ok(p.inner_text(".fb-head b") == "A 도리안" and p.inner_text(".fb-ovl b") == "Am7" and p.locator("#fbneck .k").count() > 6, "W59 and from a chord to a scale for it, with the chord over it (%r)" % p.inner_text(".fb-head b"))
+
+    # ---- 6. from 키와 진행, from 음 찾기, and what was stored before
+    go(p, "#learn--key")
+    n = p.inner_text(".kyw")
+    p.click("#view [data-fb=go]")
+    p.wait_for_function("() => location.hash === '#learn--fb' && document.getElementById('fbshape')")
+    ok(p.inner_text(".fb-head b") == n, "W59 키와 진행 opens the shapes of its chord (%r, %r)" % (n, p.inner_text(".fb-head b")))
+    p.evaluate("() => localStorage.setItem('flexrig.fb', JSON.stringify({ mode: 'chord', root: 7, ch: 'maj', lab: 'nn', tun: 'std', win: 4, si: 99, pos: 9, grp: 'z', ov: { iv: 1.5, t: 'no' } }))")
+    p.reload()
+    ok(p.inner_text(".fb-head b") == "G" and p.inner_text(".fb-head .fb-wl").startswith("1 / "), "W59 what an older version kept is read, what is none is left out")
+    ctx.close()
+
+    # ---- 7. a phone that lies down, and how it looks
+    for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4"), ((320, 568), "1.4")):
+        c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}))
+        c.add_init_script("if (!localStorage.getItem('flexrig.fb')) localStorage.setItem('flexrig.fb', JSON.stringify({ mode: 'chord', root: 1, ch: 'm7b5' }));" + ("localStorage.setItem('flexrig.uiz', '%s')" % uiz if uiz else ""))
+        p = c.new_page()
+        p.on("pageerror", lambda e: errs.append(str(e)))
+        p.goto(URL)
+        go(p, "#learn--fb")
+        for what, do in (("모양", []), ("자리바꿈", ["[data-fb=grp][data-a=i]"]), ("전체", ["[data-fb=grp][data-a=n]"]), ("스케일", ["[data-fb=mode][data-a=scale]"]), ("자리와 코드", ["[data-fb=pos][data-a='3']", "[data-fb=over] >> nth=3"])):
+            for s in do:
+                p.click(s)
+            if what == "스케일":
+                p.select_option("#fbkind", "min")
+            r = w55_look(p)
+            ok(r == [] and w55_safari(p, W55_LOOK) == [], "W59 %s %dx%d%s: nothing cut, 44 px, 4.5:1 (%r)" % (what, vp[0], vp[1], " large text" if uiz else "", r[:5]))
+        if vp == (390, 844) and not uiz:
+            p.click("[data-fb=mode][data-a=chord]")
+            p.click("[data-fb=grp][data-a=r]")
+            p.evaluate("() => scrollTo(0, 0)")
+            b = p.evaluate("() => [document.querySelector('.fb-head').getBoundingClientRect().top, document.querySelector('.fb-card1 svg').getBoundingClientRect().bottom, document.querySelector('.tabs').getBoundingClientRect().top]")
+            ok(b[0] > 0 and b[1] < b[2], "W59 the name, the picture and the cards on one screen (%r)" % b)
+            # turned on its side and back
+            p.click("[data-fb=mode][data-a=scale]")
+            ok(p.locator("#fbneck .fb-fn").count() < 8, "W59 upright: one place")
+            p.set_viewport_size({"width": 844, "height": 390})
+            p.wait_for_function("() => document.querySelectorAll('#fbneck .fb-fn').length === 15")
+            p.wait_for_timeout(120)
+            b = p.evaluate("""() => { const r = document.getElementById('fbneck').getBoundingClientRect(), q = e => +e.getAttribute('cx'), d = [...document.querySelectorAll('#fbneck .fb-nt circle')].map(e => e.getBoundingClientRect()), t = document.querySelector('.tabs').getBoundingClientRect().top;
+                return [r.left >= 0 && r.right <= innerWidth, r.top, r.bottom, t, d.every(x => x.left >= 0 && x.right <= innerWidth), document.querySelectorAll('#fbneck .fb-nt.out').length > 20]; }""")
+            ok(b[0] and b[4] and b[5] and b[1] > 40 and b[2] <= b[3] + 1, "W59 lying down: all fifteen frets across it in one look, the place still marked (%r)" % b)
+            o = p.evaluate("() => [...document.querySelectorAll('#fbneck .fb-nt')].map(g => { const r = g.querySelector('circle').getBoundingClientRect(); return [+g.dataset.fbi, +g.dataset.fbf, r.left + r.width / 2, r.top + r.height / 2]; })")
+            ok(all((a[2] < z[2]) == (a[1] < z[1]) for a in o for z in o if a[1] != z[1]) and all((a[3] > z[3]) == (a[0] < z[0]) for a in o for z in o if a[0] != z[0]), "W59 the nut at the left, the first string above")
+            p.click("[data-fb=mode][data-a=chord]")
+            b = p.evaluate("() => { const r = e => document.querySelector(e).getBoundingClientRect(), a = r('#fbshape'), n = r('.fb-nav'); return [a.height, n.left - a.right]; }")
+            ok(200 < b[0] < 285 and b[1] >= 0, "W59 lying down a shape stands beside its buttons, whole (%r)" % b)
+            p.set_viewport_size({"width": 390, "height": 844})
+            p.wait_for_function("() => document.getElementById('fbshape').getBoundingClientRect().height > 280")
+        c.close()
+    ok(not errs, "W59 지판: no page error (%r)" % errs[:2])
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -40507,6 +40787,7 @@ def main():
             w58_sound(browser, kw)
             w58_neck(browser, kw)
             w59_start(browser, kw)
+            w59_neck(browser, kw)
             w57_theory2(browser, kw)
             w57_thlook(browser, kw)
             w55_rig(browser, kw)
