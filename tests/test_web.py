@@ -27564,8 +27564,8 @@ def w40_gpt4(browser, kw):
     det = card.locator("details.remhelp")
     ok(det.count() == 1 and not det.evaluate("e => e.open") and det.locator("summary").inner_text().strip() == "연결 안 됨", "W40G '연결 안 됨' folded")
     steps = det.locator("ol li").all_text_contents()
-    ok(len(steps) == 3 and "headrushflexprime.local" in steps[0] and "공식 편집기" in steps[0] and "Userscripts" in steps[1] and "항상 허용" in steps[1]
-       and "업데이트 확인" in steps[1] and "IP 주소" in steps[2], "W40G the checks in order: official editor, Userscripts and version, IP address (%r)" % [s[:30] for s in steps])
+    ok(len(steps) == 4 and "headrushflexprime.local" in steps[0] and "공식 편집기" in steps[0] and "Userscripts" in steps[1] and "항상 허용" in steps[1]
+       and "업데이트 확인" in steps[1] and "IP 주소" in steps[2] and "다시 읽기" in steps[3], "W40G the checks in order: official editor, Userscripts and version, IP address, the remote that cannot read (%r)" % [s[:30] for s in steps])
     if det.count():
         det.locator("summary").click()
         page.wait_for_timeout(100)
