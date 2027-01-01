@@ -671,6 +671,147 @@ def check_tones(D, errors):
                 errors.append("tones.json %s: %s %r is not a %s model in the official list" % (t["id"], what, key, what))
 
 
+# ---- 이펙터 학습: starting points, knobs, questions (lessons.cats[*].uses/turn/deep/fix/ear, v0.36.0)
+LESSON_WORDS = re.compile(r"\u2014|꼭|바로|따로|보통")
+LESSON_BEATS = {"1/16": 0.25, "1/8T": 1 / 3.0, "1/8": 0.5, "1/4T": 2 / 3.0, "3/16": 0.75, "1/8D": 0.75, "1/4": 1, "1/2T": 4 / 3.0, "3/8": 1.5, "1/4D": 1.5,
+                "1/2": 2, "2/4": 2, "3/4": 3, "Bar": 4, "4/4": 4}
+
+
+def lesson_spec(D, model):
+    """The parameters of the block a model of a lesson lives in, or None: an amp or a cabinet is a Type of its block."""
+    sec = (D["modelBy"].get(norm(model)) or {}).get("section", "")
+    if "AMP MODELS" in sec:
+        return spec_of(D, "ReValver Amp" if "REVALVER" in sec else "Amp")
+    if "CAB" in sec:
+        return spec_of(D, "ReValver Cab" if "REVALVER" in sec else "Cab")
+    return spec_of(D, model)
+
+
+def lesson_turn(D, cat, model, key):
+    """(name, entry) that says what this knob of this model does, or (None, None). Looked for in this order: 'key@model', 'key', the key with
+    its numbers as '#', the key of the B side without its 2; in the kind, then in lessons.turn. A word instead of an entry = look there."""
+    les = D["gloss"]["lessons"]
+    for T in (les["cats"][cat].get("turn") or {}, les.get("turn") or {}):
+        for k in (key + "@" + model, key, re.sub(r"\d+", "#", key), re.sub(r"\d+", "#", key) + "@" + model, re.sub(r"2$", "", key)):
+            e, n = T.get(k), k
+            while isinstance(e, str):
+                e, n = T.get(e), e
+            if e:
+                return n, e
+    return None, None
+
+
+def check_lessons(D, errors):
+    """Every name, key, value, range and option of the lessons against the catalog of the unit's blocks; every knob of every block has its word."""
+    les = D["gloss"].get("lessons") or {}
+    eng = les.get("engine") or {}
+
+    def bad(c, m):
+        errors.append("lessons.%s: %s" % (c, m))
+
+    def words(c, o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                words(c, v)
+        elif isinstance(o, list):
+            for v in o:
+                words(c, v)
+        elif isinstance(o, str) and LESSON_WORDS.search(o):
+            bad(c, "word not used here: %r" % o[:60])
+
+    def demo(c, d, what):
+        e = eng.get(d.get("id"))
+        e = eng.get(e) if isinstance(e, str) else e
+        if not isinstance(e, dict):
+            bad(c, "%s: engine %r has no knobs" % (what, d.get("id")))
+            return
+        for k, v in (d.get("set") or {}).items():
+            r = e.get(k)
+            if not r:
+                bad(c, "%s: %s has no %r" % (what, d["id"], k))
+            elif isinstance(r[0], str):
+                if v not in r:
+                    bad(c, "%s: %s.%s = %r is not one of %s" % (what, d["id"], k, v, r))
+            elif isinstance(v, bool) or not isinstance(v, (int, float)) or not r[0] <= v <= r[1]:
+                bad(c, "%s: %s.%s = %r outside %s..%s" % (what, d["id"], k, v, r[0], r[1]))
+
+    words("turn", les.get("turn"))
+    for c in les.get("order", []):
+        L = les["cats"][c]
+        if "uses" not in L:
+            continue  # v0.36.0 in the making: the kinds come one after the other
+        for k, lo, hi in (("uses", 3, 5), ("deep", 3, 5), ("fix", 3, 5), ("ear", 3, 6)):
+            if not lo <= len(L.get(k) or []) <= hi:
+                bad(c, "%s has %d, not %d to %d" % (k, len(L.get(k) or []), lo, hi))
+            words(c, L.get(k))
+        words(c, L.get("turn"))
+        ids = {d["id"] for d in L["demo"]} | {u["demo"]["id"] for u in L["uses"]}
+        for i, d in enumerate(L["demo"]):
+            demo(c, d, "demo %d" % i)
+        # starting points: a block of this kind, its own keys, values the block takes, a time that says the same twice
+        for u in L["uses"]:
+            at, sp = "uses %s" % u.get("n"), lesson_spec(D, u.get("m"))
+            if u.get("m") not in L["models"] or not sp:
+                bad(c, "%s: %r is not a block of this kind with a catalog entry" % (at, u.get("m")))
+                continue
+            by = {p["key"]: p for p in sp["params"]}
+            for k, v in u["s"].items():
+                e = V.check_value(by[k], v) if k in by else ("KEY", "%s has no %r" % (u["m"], k))
+                if e:
+                    bad(c, "%s: %s = %r: %s" % (at, k, v, e[1]))
+            if u.get("t"):
+                t, sy = u["t"], [k for k in by if k == u["t"]["k"] + "_Synced"]
+                if t["u"] not in ("ms", "Hz") or "min" not in by.get(t["k"], {}) or not sy or u["s"].get("Sync") is not True or \
+                        abs(LESSON_BEATS.get(u["s"].get(sy[0]), 0) - t["b"]) > 1e-3:
+                    bad(c, "%s: t %r does not say what %s says" % (at, t, sy))
+            if not u.get("why"):
+                bad(c, "%s: no why" % at)
+            demo(c, u["demo"], at)
+        # knobs: a word for each one of each block; nothing in the table that no block has
+        used = {}
+        for m in L["models"]:
+            sp = lesson_spec(D, m)
+            for p in (sp or {}).get("params", []):
+                n, e = lesson_turn(D, c, m, p["key"])
+                if not e or not e.get("w"):
+                    if p["key"] not in SKIP_KEYS:
+                        bad(c, "no word for %s of %s" % (p["key"], m))
+                    continue
+                used.setdefault(n, []).append((m, p))
+        for n, e in L["turn"].items():
+            if isinstance(e, str):
+                if not isinstance(L["turn"].get(e), (dict, str)):
+                    bad(c, "turn %s: %r is not there" % (n, e))
+                continue
+            if n not in used:
+                bad(c, "turn %s: no block of this kind has it" % n)
+                continue
+            nums = [p for m, p in used[n] if "min" in p and not p.get("options")]
+            if "ok" in e and not (len(e["ok"]) == 2 and e["ok"][0] < e["ok"][1] and nums and all(min(max(p["min"], p["max"]), e["ok"][1]) - max(min(p["min"], p["max"]), e["ok"][0]) >= (e["ok"][1] - e["ok"][0]) / 2.0 for p in nums)):
+                bad(c, "turn %s: ok %s: half of it or more lies outside the range of one of %s" % (n, e["ok"], ", ".join(m for m, p in used[n])))
+            if nums and not ("ok" in e and e.get("up") and e.get("down")):
+                bad(c, "turn %s: a number needs up, down and ok" % n)
+            for o in e.get("pick") or {}:
+                if not any(o in (p.get("options") or []) for m, p in used[n]):
+                    bad(c, "turn %s: no option %r" % (n, o))
+            if "d" in e and not (len(e["d"]) in (1, 3) and any(e["d"][0] in (eng.get(eng[i]) if isinstance(eng.get(i), str) else eng.get(i) or {}) for i in ids)):
+                bad(c, "turn %s: no demo of this kind has %r" % (n, e["d"]))
+        for f in L["fix"]:
+            if not f.get("see") or not 2 <= len(f.get("do") or []) <= 4:
+                bad(c, "fix %r: what is heard and two to four steps" % f.get("see"))
+        # questions: three levels, each a pair of sounds the engine can make, the right one first
+        for q in L["ear"]:
+            at = "ear %s" % q.get("ask")
+            if len(q.get("lv") or []) != 3 or not q.get("tell"):
+                bad(c, at + ": three levels and what gives it away")
+                continue
+            for a, b in q["lv"]:
+                for z in (a, b):
+                    demo(c, {"id": q["id"], "set": dict(q.get("set") or {}, **{q["k"]: z})} if "k" in q else z, at)
+                if a == b:
+                    bad(c, at + ": both sides the same")
+
+
 REGIONS = [
     ("04_GUITAR_SETUP_AND_DIAGNOSTICS.md", "checks:E", lambda D: gen_checks(D, "E")),
     ("25_VALIDATION_REPORT.md", "checks:H", lambda D: gen_checks(D, "H")),
@@ -1826,6 +1967,7 @@ def main():
     D = load_all()
     cross_check(D, errors)
     check_tones(D, errors)
+    check_lessons(D, errors)
     outputs = apply_regions(D, errors)
     outputs["11_EFFECTS_ENCYCLOPEDIA.md"] = gen_doc11(D)
     outputs["12_AMP_AND_CAB_DATABASE.md"] = gen_doc12(D)
