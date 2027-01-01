@@ -1,6 +1,6 @@
-# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v0.34.0)
+# 11_EFFECTS_ENCYCLOPEDIA: 이펙트 사전 (v0.34.1)
 
-- 문서 버전: v0.34.0 (2027-01-01), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
+- 문서 버전: v0.34.1 (2027-01-01), `tools/build.py`가 데이터에서 생성, 손으로 고치지 말고 data/·스크립트를 고친 뒤 다시 생성
 - 수록 모델: **119개** (이펙트 분류, 아래 표 행 수에서 계산), 파라미터 카탈로그가 있는 모델 118개
 - 필드 구분
   - 모델 이름·Inspired by: HeadRush **Prime** 공식 모델 페이지 [공식 S07]
@@ -517,7 +517,7 @@
 ### Promise EQ
 
 - Inspired by: Providence® DBS-1 Bass EQ · Prime 목록: 있음 [공식 S07] · Flex Prime 지원: 미확인 · 쓰는 Rig: —
-- 원본: Providence DBS-1 Dual Bass Station (2010년대, 2채널 베이스 프리앰프), 베이스용 2채널 프리앰프. 채널마다 3밴드 EQ와 마스터를 따로 둬 두 소리를 전환 (S140, 확인 수준 snippet)
+- 원본: Providence DBS-1 Dual Bass Station (2010년대, 2채널 베이스 프리앰프), 베이스용 2채널 프리앰프. 채널마다 3밴드 EQ와 마스터를 각각 둬 두 소리를 전환 (S140, 확인 수준 snippet)
 
 | 내부 키 | 화면명 | 범위·옵션 | 단위 | 의미 [추론] | 음향 반응 [추론] |
 |---|---|---|---|---|---|

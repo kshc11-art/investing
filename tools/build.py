@@ -39,7 +39,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.34.0"
+VERSION = "0.34.1"
 DATE = "2027-01-01"
 # v0.32.0: the manual opens without the network (sw.js). To turn it off: OFFLINE = False, build, one commit; sw.js is then
 # written in its off form (it deletes its copies and unregisters) and the page does the same. sw.js is never deleted from the
@@ -1240,6 +1240,30 @@ def remote_kinds(errors):
     return json.dumps({"k": ["%s|%s" % (k, n) for k, n, _ in KINDS], "b": out}, ensure_ascii=False, separators=(",", ":"))
 
 
+def manual_kinds(errors):
+    """FLEX.kinds of the manual: the kinds of blocks as the remote has them, read out of web/flexrig.user.js so both say and
+    draw the same: k and b as in var KD, c the colour of each kind (--k-…), s the signs (SG: one path of 24 x 24 each), al and re
+    the spellings and words of kindOf (KD_AL, KD_RE as [id, pattern])."""
+    t = readf(rel("web", "flexrig.user.js"))
+    d = json.loads(remote_kinds(errors))
+    d["c"] = dict(re.findall(r"--k-([a-z]+):(#[0-9a-f]{6});", t))
+    sg = re.search(r"^  var SG = \{\n(.*?)^  \};$", t, flags=re.M | re.S)
+    d["s"] = dict(re.findall(r"^ +([a-z]+): '([^']+)'", sg.group(1), flags=re.M)) if sg else {}
+    al = re.search(r"var KD_AL = \{(.*?)\}", t)
+    d["al"] = dict(re.findall(r"'?(\w+)'?: '(\w+)'", al.group(1))) if al else {}
+    kre = re.search(r"KD_RE = \[(.*?/i\])\]", t, flags=re.S)
+    d["re"] = [[k, r] for k, r in re.findall(r"\['([a-z]+)', /(.*?)/i\]", kre.group(1))] if kre else []
+    ids = [x.split("|")[0] for x in d["k"]] + ["etc"]
+    if sorted(d["c"]) != sorted(ids) or any(i not in d["s"] for i in ids) or not d["al"] or len(d["re"]) != len(ids) - 1:
+        errors.append("manual kinds: colours, signs or words of web/flexrig.user.js not read (%d colours, %d signs, %d words)" % (len(d["c"]), len(d["s"]), len(d["re"])))
+    return d
+
+
+def kinds_css(d):
+    """The colours of the kinds for web/template.html (/*__KINDS__*/): --k-<id> and .kc-<id>, which sets --k."""
+    return ":root{%s}\n%s" % (";".join("--k-%s:%s" % x for x in d["c"].items()), "".join(".kc-%s{--k:var(--k-%s)}" % (k, k) for k in d["c"]))
+
+
 def remote_text(D, errors):
     """web/flexrig.user.js (22 doc 3.2) with this build's version in its userscript header and code, the Korean key
     meanings (var GL), the kinds of the blocks (var KD) and the model table (var MD); Userscripts installs and updates it from GitHub Pages as it is."""
@@ -1317,6 +1341,7 @@ def web_data(D, md_texts, errors):
         "setlist": D["setlist"],
         "rigfile": rigfile_data(D),
         "remote": remote_data(),
+        "kinds": manual_kinds(errors),
     }
     files = {}
     data["docs"] = render_docs(D, md_texts, errors, files)
@@ -1343,12 +1368,12 @@ def build_web(D, md_texts, errors):
     app = readf(rel("web", "app.js"))
     data = web_data(D, md_texts, errors)
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    if "/*__DATA__*/" not in tpl or "/*__APP__*/" not in tpl:
-        errors.append("web/template.html: placeholders /*__DATA__*/ and /*__APP__*/ required")
+    if "/*__DATA__*/" not in tpl or "/*__APP__*/" not in tpl or "/*__KINDS__*/" not in tpl:
+        errors.append("web/template.html: placeholders /*__DATA__*/, /*__APP__*/ and /*__KINDS__*/ required")
         return None
     mo = rel("web", "vendor", "motion", "motion-mini.min.js")
     motion = readf(mo) if os.path.exists(mo) else ""  # Motion (MIT): animations only, the app works without it
-    html = tpl.replace("{{VERSION}}", VERSION).replace("/*__MOTION__*/", motion.replace("</script", "<\\/script")).replace("/*__DATA__*/", "window.FLEX = " + blob + ";").replace("/*__APP__*/", app.replace("</script", "<\\/script"))
+    html = tpl.replace("{{VERSION}}", VERSION).replace("/*__KINDS__*/", kinds_css(data["kinds"])).replace("/*__MOTION__*/", motion.replace("</script", "<\\/script")).replace("/*__DATA__*/", "window.FLEX = " + blob + ";").replace("/*__APP__*/", app.replace("</script", "<\\/script"))
     if BUILD_TAG % "{{BUILD}}" not in html:
         errors.append("web/template.html: %s required" % (BUILD_TAG % "{{BUILD}}"))
         return None
