@@ -26,7 +26,7 @@
     {
      "do": "THR의 AUDIO·GUITAR 노브를 최소, Flex 상판 Main 노브를 9시로",
      "ok": "연결 순간 큰 소리가 나지 않음",
-     "fail": "소리가 크면 바로 THR AUDIO를 내림"
+     "fail": "소리가 크면 즉시 THR AUDIO를 내림"
     },
     {
      "do": "케이블을 Flex PHONES → THR AUX에 연결",
@@ -817,7 +817,7 @@
     "v": [
      [
       "",
-      "{fs1+2} 이전 · {fs2+3} 다음 Rig"
+      "((이전 Rig {fs1+2})) ((다음 Rig {fs2+3}))"
      ]
     ],
     "c": [
@@ -944,7 +944,7 @@
    "expect": "A1~A3 / B1~B3",
    "conflicts": [
     "On Press: Hold Functions에도 Bank A/B 없음 (View·Hands-Free·Looper·Tuner만 [공식 S05]) → Bank B는 MIDI CC#20 또는 CC#24~26 [공식 S01 4.21] · H-15",
-    "B3에 A1 복사 → Bank B에서 바로 기본 톤 복귀 (프로젝트 관례)"
+    "B3에 A1 복사 → Bank B 안에서 기본 톤 복귀 (프로젝트 관례)"
    ],
    "sources": [
     "S01 4.6.1",
@@ -1004,7 +1004,7 @@
      "fail": "Stereo-Doubling이면 둘 다 항상 켜짐"
     },
     {
-     "do": "위(A)·아래(B) 모델을 각각 선택 (캐비닛도 같은 방식, B 마이크는 따로)",
+     "do": "위(A)·아래(B) 모델을 각각 선택 (캐비닛도 같은 방식, B 마이크는 B에서 고름)",
      "ok": "—",
      "fail": "B 마이크를 정하지 않으면 기기 값 그대로 (웹은 'B 미설정' 표시)"
     },
@@ -1498,7 +1498,7 @@
      [
       "d:fs1=tap,fs2=tap,fs3=tap",
       "합주는 Stomp",
-      "{fs1+2} 이전 {fs2+3} 다음 Rig",
+      "((이전 Rig {fs1+2})) ((다음 Rig {fs2+3}))",
       "옆 스위치 동시 입력 주의"
      ]
     ],
@@ -1509,7 +1509,7 @@
      ]
     ],
     "c": [
-     "{fs1:hold}{fs3}{fs2} 드럼머신 · {fs1:hold}{fs3}{fs2:hold} Practice Tool"
+     "((드럼머신 {fs1:hold} {fs3} {fs2}))|((Practice Tool {fs1:hold} {fs3} {fs2:hold}))"
     ]
    }
   },
@@ -1692,7 +1692,7 @@
    "cat": "tone",
    "title": "저역 정리 EQ (PRE-LOW·ROOM-THR)",
    "minFw": null,
-   "what": "앰프 앞 저역 정리와 THR·방 보정을 따로 둠",
+   "what": "앰프 앞 저역 정리와 THR·방 보정을 두 자리에 나눠 둠",
    "why": "6번 현 부풂은 앞단(포화 전)과 뒷단(스피커·방) 원인이 다름 (04·10 문서)",
    "menu": "Para EQ 블록 → Type1 12dB, Freq1, Band2",
    "steps": [
@@ -2107,7 +2107,7 @@
      "fail": "—"
     },
     {
-     "do": "캡처에 캐비닛이 포함됐는지 확인 → 포함이면 Cab 블록 생략 (풀 캡처는 표시됨, 표시 없는 DI 캡처는 Cab/IR 필요, Cab/IR이 NAM 바로 뒤일 필요는 없음 [공식 S72])",
+     "do": "캡처에 캐비닛이 포함됐는지 확인 → 포함이면 Cab 블록 생략 (풀 캡처는 표시됨, 표시 없는 DI 캡처는 Cab/IR 필요, Cab/IR이 NAM 다음 칸일 필요는 없음 [공식 S72])",
      "ok": "—",
      "fail": "확인 전에는 Cab 유무로 비교"
     }
@@ -2148,9 +2148,10 @@
       ""
      ],
      [
-      "set:보정 메타데이터 있음|Output Mode=Calibrated;없으면=Normalize",
-      "Main 먼저 낮춤 → Model",
-      ""
+      "^set:메타데이터 있음|Calibrate Input=On;Output Mode=Calibrated||메타데이터 없음|Output Mode=Normalize",
+      "",
+      "",
+      "Main 먼저 낮춤 → NAM 블록 → Model"
      ],
      [
       "chain:NAM,Cab",
@@ -2210,7 +2211,7 @@
    ]
   },
   {
-   "t": "풋스위치 바로가기",
+   "t": "풋스위치로 가기",
    "s": [
     "모드 바꾸기: FS1 길게 → FS1 Stomp / FS2 Rig / FS2 길게 Setlist",
     "드럼머신: FS1 길게 → FS3 → FS2",

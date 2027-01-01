@@ -283,7 +283,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 - 왜: AUX는 THR의 앰프 모델을 거치지 않음 → Flex의 앰프·캐비닛 소리를 그대로 들음, 스테레오 유지 (05 문서 3장)
 - 메뉴: 케이블: Flex PHONES(3.5 mm) → THR AUX(3.5 mm)
 - 단계
-  1. THR의 AUDIO·GUITAR 노브를 최소, Flex 상판 Main 노브를 9시로 → 성공: 연결 순간 큰 소리가 나지 않음 / 안 되면: 소리가 크면 바로 THR AUDIO를 내림
+  1. THR의 AUDIO·GUITAR 노브를 최소, Flex 상판 Main 노브를 9시로 → 성공: 연결 순간 큰 소리가 나지 않음 / 안 되면: 소리가 크면 즉시 THR AUDIO를 내림
   2. 케이블을 Flex PHONES → THR AUX에 연결 → 성공: 양쪽 단자 끝까지 꽂힘 / 안 되면: 한쪽만 들리면 TRS(링 2개) 케이블인지 확인
   3. 연주하면서 THR AUDIO를 12시까지 올림 → 성공: 깨끗한 소리, 거친 찌그러짐 없음 / 안 되면: 찌그러지면 Flex Main ↓ 후 THR AUDIO ↑ (출력 쪽을 낮춤)
   4. 이후 전체 음량은 Flex Main으로 조절 → 성공: Main으로 음량이 고르게 변함 / 안 되면: 변화가 없으면 PHONES가 아닌 1/4" 출력에 꽂았는지 확인
@@ -463,7 +463,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 - 예상 결과: A1~A3 / B1~B3
 - 충돌·주의
   - On Press: Hold Functions에도 Bank A/B 없음 (View·Hands-Free·Looper·Tuner만 [공식 S05]) → Bank B는 MIDI CC#20 또는 CC#24~26 [공식 S01 4.21] · H-15
-  - B3에 A1 복사 → Bank B에서 바로 기본 톤 복귀 (프로젝트 관례)
+  - B3에 A1 복사 → Bank B 안에서 기본 톤 복귀 (프로젝트 관례)
 - 근거: S01 4.6.1, S01 4.19.1 · 검증: DOCUMENT · 실기 항목 H-15
 
 #### T02 Switch-Doubling (앰프·캐비닛 A/B) (펌웨어 4.0.0 이상)
@@ -473,7 +473,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 - 메뉴: 블록 탭 → 우상단 X2 → Switch-Doubling / Hardware Assign > Signal Chain > Doubling: A <Switch> B
 - 단계
   1. 앰프 블록 탭 → X2 → Switch-Doubling → 성공: 슬롯에 위·아래 두 모델 / 안 되면: Stereo-Doubling이면 둘 다 항상 켜짐
-  2. 위(A)·아래(B) 모델을 각각 선택 (캐비닛도 같은 방식, B 마이크는 따로) → 안 되면: B 마이크를 정하지 않으면 기기 값 그대로 (웹은 'B 미설정' 표시)
+  2. 위(A)·아래(B) 모델을 각각 선택 (캐비닛도 같은 방식, B 마이크는 B에서 고름) → 안 되면: B 마이크를 정하지 않으면 기기 값 그대로 (웹은 'B 미설정' 표시)
   3. 전환 방식: Scene Editor Doubling Switch = A/B (4.6.2) 또는 풋스위치 Signal Chain > Doubling: A <Switch> B (4.1.4) [공식 S01·S05] · 이 프로젝트는 Scene 전환 → 성공: Scene을 바꾸면 A/B가 따라 바뀜 (Scene만으로 되는지는 H-07) / 안 되면: Scene 6개를 모두 쓰면 남는 스위치가 없음 → Scene Doubling Switch만으로 되는지 H-07
   4. Scene마다 Doubling Switch = A 또는 B (R4) → 성공: 도착 Scene만으로 A/B 결정
 - 값의 의미
@@ -613,7 +613,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 
 #### G02 저역 정리 EQ (PRE-LOW·ROOM-THR)
 
-- 무엇: 앰프 앞 저역 정리와 THR·방 보정을 따로 둠
+- 무엇: 앰프 앞 저역 정리와 THR·방 보정을 두 자리에 나눠 둠
 - 왜: 6번 현 부풂은 앞단(포화 전)과 뒷단(스피커·방) 원인이 다름 (04·10 문서)
 - 메뉴: Para EQ 블록 → Type1 12dB, Freq1, Band2
 - 단계
@@ -706,7 +706,7 @@ Scene = Rig 안의 상태 묶음: 블록별 On/Off/No Change + 블록 Preset 로
 - 단계
   1. 파일 가져오기 (A02)
   2. Main 노브 먼저 낮춤 → NAM 블록 → Model → 보정 메타데이터 있음: Calibrate Input On + Output Mode Calibrated · 없음: Normalize(피크 기준)
-  3. 캡처에 캐비닛이 포함됐는지 확인 → 포함이면 Cab 블록 생략 (풀 캡처는 표시됨, 표시 없는 DI 캡처는 Cab/IR 필요, Cab/IR이 NAM 바로 뒤일 필요는 없음 [공식 S72]) → 안 되면: 확인 전에는 Cab 유무로 비교
+  3. 캡처에 캐비닛이 포함됐는지 확인 → 포함이면 Cab 블록 생략 (풀 캡처는 표시됨, 표시 없는 DI 캡처는 Cab/IR 필요, Cab/IR이 NAM 다음 칸일 필요는 없음 [공식 S72]) → 안 되면: 확인 전에는 Cab 유무로 비교
 - 값의 의미
   - 개수 한도: Rig당 A2 Full 2 · Lite 4 · A1 1 (5.2.0, 5.1.0은 1) [공식 S01·S02] · A1 Standard·Lite·Feather·Nano · 5.1 NAM FAQ "A2만" 문구와 불일치 [실기확인]
   - 자동 Lite: 캡처 3개 이상, 또는 NAM 블록 2개 앞 스테레오 이펙트 [공식 S01]

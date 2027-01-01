@@ -905,12 +905,10 @@
     if (p[0] === 'dev' && id && /^(conn|midi)$/.test(id)) return o('가상 기기', id === 'conn' ? '연결: 단자와 케이블' : 'MIDI', '', icon(GICON.conn));
     return null;
   }
-  // the controls the first steps of a lesson name, lit on the drawing of the unit
+  // the small picture of a lesson is its own first drawing of the unit (ui.s of data/tutorials.json); nothing is lit where it draws none
   function tutPic(t, small) {
-    var lit = {}, n = 0;
-    t.steps.some(function (s) { CTL.forEach(function (c) { if (c[0] !== 'scr' && c[2].test(s.do)) { lit[c[0]] = c[0].indexOf('fs') === 0 && /길게|Hold|홀드|누르고|1초/.test(s.do) ? 'hold' : 'tap'; n++; } }); return n > 0; });
-    if (!n) lit.scr = 'tap';
-    return SIGN.device(lit, { big: !small, mute: true });
+    var x = ((t.ui || {}).s || []).filter(function (y) { return /^d:/.test(y[0]); })[0];
+    return SIGN.device(x ? litOf(x[0].slice(2)) : {}, { big: !small, mute: true });
   }
   function lastKeep() {
     var h = location.hash.replace(/^#/, '');
@@ -1068,7 +1066,7 @@
   function connSeen() { if (general() && REC.ui.conn !== '1') { REC.ui.conn = '1'; saveRec(); } }
   // v0.34.1: a setting stands as on the unit's screen, under the name of its page; footswitches and MIDI numbers as a sheet of two columns
   function quickItem(q, name) {
-    var h = '', G = {}, set = /^Global/.test(q.t), two = q.t === '풋스위치 바로가기' || q.t === '자주 쓰는 MIDI CC';
+    var h = '', G = {}, set = /^Global/.test(q.t), two = q.t === '풋스위치로 가기' || q.t === '자주 쓰는 MIDI CC';
     if (set) {
       q.s.forEach(function (x) { // the settings of a page of the unit together, in the order of the first
         var m = /^(General|Expression Pedal) > (.+?) = (.+?)(?: \((.+)\))?$/.exec(x), k = m ? m[1] : '';
@@ -1286,7 +1284,7 @@
   function SVGI0(d) { return '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="' + d + '"/></svg>'; }
   function tutRow(t) {
     var r = REC.tut[t.id], st = r && ({ done: '완료', skip: '해당 없음', fail: '실패' }[r.st] || r.st);
-    return '<li><a href="' + H('learn', 'tut', t.id) + '" aria-label="' + esc(t.title + ' · ' + t.what + (st ? ' · ' + st : '')) + '"><span class="gly">' + (TUTI[t.id] || GICON.fs) + '</span><span class="grow"><b>' + esc(t.title.replace(/ \((?:전 Rig 공통|방식 A)\)$/, '')) + '</b></span>' +
+    return '<li><a href="' + H('learn', 'tut', t.id) + '" aria-label="' + esc(t.title + ' · ' + t.what + (st ? ' · ' + st : '')) + '"><span class="gly">' + (TUTI[t.id] || GICON.fs) + '</span><span class="grow"><b>' + dot(t.title.replace(/ \((?:전 Rig 공통|방식 A)\)$/, '')) + '</b></span>' +
       (st ? badge(st, { done: 'b-ok', skip: 'b-doc' }[r.st] || 'b-warn') : '') + '<span class="chev" aria-hidden="true"></span></a></li>';
   }
   // the fold of 배우기: the THR-II and 6번 현 steps; quick: with their two 빠른 설정 items
@@ -1303,7 +1301,7 @@
   function learnGrid() {
     var f = firstTuts();
     return '<h3 class="sech">레슨</h3><ul class="picks parts">' + learnParts().map(function (x) {
-      return '<li><a href="' + x[1] + '"><span class="gly">' + LIC[x[1]] + '</span><span>' + esc(x[2] || x[0]) + (x[1] === '#learn--first' ? ' <span class="n">' + f.filter(tutPast).length + '/' + f.length + '</span>' : '') + '</span></a></li>';
+      return '<li><a href="' + x[1] + '"><span class="gly">' + LIC[x[1]] + '</span><span>' + dot(x[2] || x[0]) + (x[1] === '#learn--first' ? ' <span class="n">' + f.filter(tutPast).length + '/' + f.length + '</span>' : '') + '</span></a></li>';
     }).join('') + '</ul>';
   }
   var LIC = {
@@ -1413,10 +1411,6 @@
       }).join('');
   }
 
-  // the controls a step names, for the small drawing of a lesson (tutPic)
-  var CTL = [['scr', '화면', /터치|화면|Menu|메뉴|Global Settings|Hardware Assign|Scene Editor|Rig Edit|Settings/],
-    ['enc', '인코더', /인코더|Encoder|노브를 돌|다이얼/], ['fs1', 'FS1', /FS1/], ['fs2', 'FS2', /FS2/], ['fs3', 'FS3', /FS3/],
-    ['exp', 'EXP', /익스프레션|EXP|Expression|페달을|페달 위치|힐|토 끝/], ['toe', '토 스위치', /토 스위치|Toe Switch|토스위치/]];
   // ------------------------------------------------------------ 배우기 in signs (v0.34.1)
   // lx: a text with its sources as signs: [공식 매뉴얼 4.13] is the book with 4.13 beside it, the whole of it the sign's name
   var CTK = [[/^(공식|매뉴얼|펌웨어|출판)/, 'book'], [/^(추론|응용|개념|일반|판단)/, 'guess'], [/^실험값/, 'own'], [/^(사용자|커뮤니티|리뷰|언론|제3자|판매처|백과|음원|검색)/, 'user'], [/^(실기확인|미확인|확인불가|미검증)/, 'todo']];
@@ -1431,8 +1425,10 @@
       .replace(/\[((?:공식|추론|실험값|커뮤니티|사용자|리뷰|실기확인|미확인|확인불가|미검증|개념|응용)(?:[^\]<]|<[^>]*>){0,120})\]/g, function (all, w) { return ctSign(w); });
   }
   // sx: the signs of a short text: {fs3} {fs3:hold} {fs1+2} {on} {k:Amp} {d:in=dbl} {hw}
+  // one footswitch after another has the small arrow between them; ((words and a sign)) stay on one line
   function sx(text) {
-    return lx(text).replace(/\{([^}]+)\}/g, function (all, x) {
+    return lx(String(text).replace(/(\{fs[^}]*\})\s*(?=\{fs)/g, '$1{next}')).replace(/\{([^}]+)\}/g, function (all, x) {
+      if (x === 'next') return '<i class="fsa" role="img" aria-label="다음"></i>';
       var m = /^fs(\d)(?:\+(\d))?(?::hold)?$/.exec(x);
       if (m) return (m[2] ? SIGN.fs('two', m[1] + '+' + m[2]) : SIGN.fs(/hold/.test(x) ? 'hold' : 'tap', m[1])).replace(/풋스위치 (\d)와 (\d)/, 'FS$1+FS$2').replace(/풋스위치 (\d)/, 'FS$1'); // the name as the texts and the unit say it
       if (/^(on|off|same)$/.test(x)) return SIGN.state(x, true) + ' ';
@@ -1441,20 +1437,21 @@
       if (m) return SIGN.plate(m[1], 'on', { size: 'sm', plain: true }) + ' ';
       m = /^d:(.+)$/.exec(x);
       return m ? '<span class="sgn dv" data-sg="' + (/dbl/.test(m[1]) ? 'dbl' : 'touch') + '">' + SIGN.device(litOf(m[1]), {}) + '</span>' : all;
-    });
+    }).replace(/\(\(/g, '<span class="nw">').replace(/\)\)/g, '</span>');
   }
   function litOf(a) { var l = {}; a.split(',').forEach(function (x) { var p = x.split('='); l[p[0]] = p[1] || 'tap'; }); return l; }
   // a turned knob: v 0..1 on its 300 degrees (null: no pointer), r its size in the drawing
-  function knobG(x, y, r, v, bare) {
+  function knobG(x, y, r, v) {
     function at(f, q) { var a = (-150 + f * 300) * Math.PI / 180; return (x + Math.sin(a) * q).toFixed(1) + ' ' + (y - Math.cos(a) * q).toFixed(1); }
     var h = '<path class="kt" d="M' + at(0, r + 4) + 'A' + (r + 4) + ' ' + (r + 4) + ' 0 1 1 ' + at(1, r + 4) + '"/>';
-    if (v !== null && v > 0 && !bare) h += '<path class="kv" d="M' + at(0, r + 4) + 'A' + (r + 4) + ' ' + (r + 4) + ' 0 ' + (v > 0.6 ? 1 : 0) + ' 1 ' + at(v, r + 4) + '"/>';
+    if (v !== null && v > 0) h += '<path class="kv" d="M' + at(0, r + 4) + 'A' + (r + 4) + ' ' + (r + 4) + ' 0 ' + (v > 0.6 ? 1 : 0) + ' 1 ' + at(v, r + 4) + '"/>';
     return h + '<circle class="kb" cx="' + x + '" cy="' + y + '" r="' + r + '"/>' + (v === null ? '' : '<path class="kp" d="M' + at(v, r * 0.35) + 'L' + at(v, r * 0.92) + '"/>');
   }
-  function knobSvg(v, cls, bare) { return '<svg class="knb' + (cls ? ' ' + cls : '') + '" viewBox="0 0 48 44" aria-hidden="true">' + knobG(24, 24, 14, v, bare) + '</svg>'; }
+  function knobSvg(v, cls) { return '<svg class="knb' + (cls ? ' ' + cls : '') + '" viewBox="0 0 48 44" aria-hidden="true">' + knobG(24, 24, 14, v) + '</svg>'; }
   // the unit's setting as it stands on its screen: name, value
   function setRows(a) {
     var i = a.indexOf('|');
+    if (a.indexOf('||') > 0) return a.split('||').map(function (x) { return '<span class="stab">' + esc(x.split('|')[0]) + '</span>' + setRows(x); }).join('');
     return '<span class="uset">' + a.slice(i + 1).split(';').map(function (x) { var k = x.lastIndexOf('='); return '<span class="ur"><span>' + esc(x.slice(0, k)) + '</span> <b>' + esc(x.slice(k + 1)) + '</b></span>'; }).join(' ') + '</span>';
   }
   // the picture of a step; what it shows is in the words beside it, so it has no name of its own (but settings are text)
@@ -1474,7 +1471,7 @@
     if (k === 'range') return V(120, '<g class="ic" transform="translate(0 4) scale(1.2)">' + SIGN.def.heel[4] + '</g><g class="ic" transform="translate(91 4) scale(1.2)">' + SIGN.def.toe[4] + '</g><rect class="tr" x="35" y="16" width="50" height="6" rx="3"/><rect class="fl" x="43" y="16" width="32" height="6" rx="3"/>' + T(43, 38, '%') + T(75, 38, '%') + T(14, 52, 'Heel') + T(105, 52, 'Toe'));
     if (k === 'states') return '<span class="sts">' + [['Drive', 'on'], ['Chorus', 'off'], ['Delay', 'on']].map(function (x) { return SIGN.plate(x[0], x[1], { size: 'sm', mute: true }); }).join('') + '</span>';
     if (k === 'ab') return V(120, '<rect class="tr" x="16" y="10" width="88" height="36" rx="18"/><circle class="fl" cx="36" cy="28" r="14"/>' + T(36, 33, 'A', 'bk') + T(84, 33, 'B', 'bg'));
-    if (k === 'stack' || k === 'stack2') return '<span class="stk">' + SIGN.plate('Amp', 'on', { mute: true }) + SIGN.plate(k === 'stack2' ? 'Cab' : 'Amp', k === 'stack2' ? 'on' : 'off', { mute: true }) + '</span>';
+    if (k === 'stack' || k === 'stack2') return '<span class="stks"><span class="ab" aria-hidden="true"><i>A</i><i>B</i></span>' + (k === 'stack2' ? ['Amp', 'Cab'] : ['Amp']).map(function (x) { return '<span class="stk">' + SIGN.plate(x, 'on', { mute: true }) + SIGN.plate(x, 'off', { mute: true }) + '</span>'; }).join('') + '</span>';
     if (k === 'name') return V(120, '<rect class="ld" x="34" y="12" width="52" height="7" rx="3.5"/><rect class="tr" x="22" y="26" width="76" height="20" rx="5"/>' + T(60, 41, 'CLEAN', 'bg2'));
     if (k === 'lists') return V(120, [0, 1, 2].map(function (i) { return '<rect class="tr" x="8" y="' + (8 + i * 15) + '" width="40" height="10" rx="3"/>'; }).join('') + '<rect class="fl" x="72" y="8" width="40" height="10" rx="3"/><rect class="tr" x="72" y="23" width="40" height="10" rx="3"/><path class="ln" d="M52 28h12M59.5 23l5 5-5 5"/>');
     if (k === 'empty') return V(120, '<rect class="tr" x="38" y="6" width="44" height="12" rx="3"/><rect class="ds" x="38" y="22" width="44" height="12" rx="3"/><rect class="tr" x="38" y="38" width="44" height="12" rx="3"/>');
@@ -1491,6 +1488,13 @@
     var f = function (v) { return String(v).replace('-', '−'); }, p = at === undefined || at === '' ? null : Math.max(0, Math.min(1, (at - lo) / (hi - lo)));
     return '<span class="rng"' + (name ? ' role="img" aria-label="' + esc(name) + '"' : '') + '><b>' + f(lo) + '</b><i aria-hidden="true"' + (p === null ? '' : ' class="at" style="--p:' + (p * 100).toFixed(1) + '%"') + '></i><b>' + f(hi) + (unit ? ' ' + esc(unit) : '') + '</b></span>';
   }
+  // a row that unfolds holds no link (a tap meant to open it left the lesson); refs: those the opened part does not have, as a line of it
+  function plain(h) { return h.replace(/<\/?a\b[^>]*>/g, ''); }
+  function refs(row, more) {
+    var l = (row.match(/<a [^>]*>[^<]*<\/a>/g) || []).filter(function (a, i, all) { return all.indexOf(a) === i && more.indexOf(a) < 0; });
+    return l.length ? '<p class="rfs">' + l.join(' ') + '</p>' : '';
+  }
+  function dot(t) { return esc(t).replace(/·(?=\S)/g, '·<wbr>'); }
   // the words of a text that stand nowhere in what is shown already
   function moreThan(text, shown) {
     var h = String(shown).replace(/<[^>]+>/g, ' ').toLowerCase(), W = String(text).toLowerCase().match(/[0-9a-z][0-9a-z.,+/%#:~_'-]*|[가-힣]+/g) || [];
@@ -1514,27 +1518,31 @@
   }
   function filled(x) { return x && x !== '—' && x !== '-'; }
   function tutView(id) {
-    var t = TUT[id], tab = '', way, steps, u, r, done = 0;
+    var t = TUT[id], tab = '', way, lead, steps, u, r, done = 0;
     if (!t) return '<p>튜토리얼을 찾지 못했습니다.</p>';
     r = REC.tut[id] || {}; u = t.ui;
     steps = t.steps.map(function (s, i) {
-      var k = id + ':' + (i + 1), st = REC.steps[k], x = u.s[i], p = x[0], set = /^set:/.test(p), g = set ? p.slice(4).split('|')[0] : '', head = '', face, more = '', wide = set || /^(seg|url|dir|swap)/.test(p) || p.split(',').length > 6;
+      var k = id + ':' + (i + 1), st = REC.steps[k], x = u.s[i], top = /^\^/.test(x[0]), p = x[0].replace(/^\^/, ''), set = /^set:/.test(p), g = set && p.indexOf('||') < 0 ? p.slice(4).split('|')[0] : '', head = '', face, more = '', raw = '', wide = set || /^(seg|url|dir|swap)/.test(p) || p.split(',').length > 6;
       if (st === 'done') done++;
       if (g && g !== tab) head = '<p class="stab">' + esc(g) + '</p>';
       tab = g;
-      face = (p ? '<span class="st-p' + (wide ? ' wd' : '') + '">' + stepPic(p) + '</span>' : '') +
+      face = (p ? '<span class="st-p' + (wide ? ' wd' : '') + '">' + stepPic(p) + '</span>' : '');
+      face = (top ? '' : face) +
         (x[1] || x[2] || x[3] || s.minFw ? '<span class="st-t">' + (x[1] ? '<span class="sdo">' + sx(x[1]) + '</span>' : '') + (x[2] ? '<span class="sok">' + sx(x[2]) + '</span>' : '') +
-          (x[3] ? '<span class="swn">' + WRN + '<span>' + sx(x[3]) + '</span></span>' : '') + (s.minFw ? fwTag(s.minFw) : '') + '</span>' : '');
+          (x[3] ? '<span class="swn">' + WRN + '<span>' + sx(x[3]) + '</span></span>' : '') + (s.minFw ? fwTag(s.minFw) : '') + '</span>' : '') + (top ? face : '');
+      raw = face; face = plain(face);
       if (moreThan(s.do, face)) more += '<p>' + tutDo(s.do) + '</p>';
       if (filled(s.ok) && moreThan(s.ok, face)) more += '<p class="sok">' + lx(s.ok) + '</p>';
       if (filled(s.fail)) more += '<p class="sfail"><b>안 될 때</b> ' + lx(s.fail) + '</p>';
+      if (more) more += refs(raw, more);
       return '<li class="step' + (st ? ' is-' + st : '') + '"><button type="button" class="sn" data-step="' + k + '" data-v="done" aria-pressed="' + (st === 'done') + '" aria-label="' + (i + 1) + '단계 ' + (st === 'done' ? '완료됨 (다시 누르면 해제)' : '완료로 표시') + '">' + (st === 'done' ? '✓' : i + 1) + '</button><div class="sb">' + head +
         (more ? '<details class="st"><summary><span class="st-f">' + face + '</span></summary><div class="st-m">' + more + '</div></details>' : '<div class="st"><span class="st-f">' + face + '</span></div>') + '</div></li>';
     }).join('');
     way = u.w ? '<div class="tut-path" aria-label="메뉴" role="group">' + wayRow(u.w) + '</div>' : '';
-    return '<p><a href="' + H('learn', t.cat) + '">‹ ' + esc(CATS[t.cat].replace(/ \(.*\)$/, '')) + '</a></p><h2>' + esc(t.title) + '</h2>' +
+    lead = (t.why ? '<p><b>까닭</b> ' + lx(t.why) + '</p>' : '') + (moreThan(t.menu, way) ? '<p><b>메뉴</b> ' + tutPath(lx(t.menu)) + '</p>' : '');
+    return '<p><a href="' + H('learn', t.cat) + '">‹ ' + esc(CATS[t.cat].replace(/ \(.*\)$/, '')) + '</a></p><h2>' + dot(t.title) + '</h2>' +
       '<div class="row tut-tags"><span class="tid">' + esc(t.id) + '</span>' + (t.minFw ? fwTag(t.minFw) : '') + badge(t.verify, 'b-doc') + badge('HARDWARE TEST REQUIRED', 'b-hw') + '</div>' +
-      '<details class="tut-lead"><summary><span>' + lx(t.what) + '</span></summary>' + (t.why ? '<p><b>까닭</b> ' + lx(t.why) + '</p>' : '') + (moreThan(t.menu, way) ? '<p><b>메뉴</b> ' + tutPath(lx(t.menu)) + '</p>' : '') + '</details>' + way +
+      '<details class="tut-lead"><summary><span>' + plain(lx(t.what)) + '</span></summary>' + lead + refs(lx(t.what), lead) + '</details>' + way +
       '<h3 class="sech">순서<span class="tut-prog" aria-label="' + done + ' / ' + t.steps.length + ' 완료">' + done + '/' + t.steps.length + '</span></h3>' + SIGN.note('번호를 눌러 체크 · 완료') +
       '<ol class="steps">' + steps + '</ol>' +
       (filled(t.expect) ? '<div class="tut-goal"><span class="gly">' + SIGN.svg(KD.s.sel) + '</span><div><b>끝나면</b> ' + (u.e && moreThan(t.expect, sx(u.e)) ? '<details><summary><span>' + sx(u.e) + '</span></summary><p class="small mut">' + lx(t.expect) + '</p></details>' : '<span>' + (u.e ? sx(u.e) : lx(t.expect)) + '</span>') + '</div></div>' : '') +
@@ -1552,12 +1560,12 @@
     if (!face) face = '<span class="vm">' + lx(v.meaning) + '</span>';
     else more = '<p>' + lx(v.meaning) + '</p>';
     face = '<b>' + esc(v.name) + (v.minFw ? ' ' + fwTag(v.minFw) : '') + '</b><span class="vf">' + face + '</span>';
-    return '<li>' + (more ? '<details><summary><span class="vr">' + face + '</span></summary>' + more + '</details>' : '<span class="vr">' + face + '</span>') + '</li>';
+    return '<li>' + (more ? '<details><summary><span class="vr">' + plain(face) + '</span></summary>' + more + refs(face, more) + '</details>' : '<span class="vr">' + face + '</span>') + '</li>';
   }
   var WRN = SIGN.svg(SIGN.def.warn[4]).replace(' aria-hidden="true"', ' role="img" aria-label="주의"');
   function warnRow(short, full) {
-    var f = '<span class="wr">' + WRN + '<span>' + (short ? sx(short) : lx(full)) + '</span></span>';
-    return '<li>' + (short && moreThan(full, sx(short)) ? '<details><summary>' + f + '</summary><p>' + lx(full) + '</p></details>' : f) + '</li>';
+    var h = short ? short.split('|').map(sx).join('<br>') : lx(full), more = short && moreThan(full, h) ? '<p>' + lx(full) + '</p>' : '', f = function (x) { return '<span class="wr">' + WRN + '<span>' + x + '</span></span>'; };
+    return '<li>' + (more ? '<details><summary>' + f(plain(h)) + '</summary>' + more + refs(h, more) + '</details>' : f(h)) + '</li>';
   }
 
   // ------------------------------------------------------- sound and files (#learn--sound)
@@ -1579,7 +1587,7 @@
       [['<path class="f" d="M18 6v12l-9-6z"/><path d="M6 6v12"/>', '이전 곡'], ['<path class="f" d="M6 6v12l9-6z"/><path d="M18 6v12"/>', '다음 곡']],
       [['M4 9.5h3l4.5-3.5v12L7 14.5H4zM15 12h6', '볼륨 −'], ['M4 9.5h3l4.5-3.5v12L7 14.5H4zM15 12h6M18 9v6', '볼륨 +']],
       [['M4.5 16a8 8 0 0 1 14-5M10 16l2.5-4M15 17h6', '속도 −'], ['M4.5 16a8 8 0 0 1 14-5M12 16l4-3.5M15 17h6M18 14v6', '속도 +']]];
-    var fsTable = '<table class="snd-fs"><thead><tr><th>뱅크</th>' + banks.map(function (b, i) { return '<th scope="col">' + (i + 1) + '</th>'; }).join('') + '</tr></thead><tbody>' + [0, 1].map(function (j) { return '<tr><th scope="row">' + SIGN.fs('tap', j + 1, { mute: true }) + '<span class="vh">FS' + (j + 1) + '</span></th>' + banks.map(function (b) { return '<td>' + sg(b[j][0], b[j][1]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' +
+    var fsTable = '<table class="snd-fs"><thead><tr><th>뱅크</th>' + banks.map(function (b, i) { return '<th scope="col">' + (i + 1) + '<small>' + ['재생', '구간', '감기', '곡', '볼륨', '속도'][i] + '</small></th>'; }).join('') + '</tr></thead><tbody>' + [0, 1].map(function (j) { return '<tr><th scope="row">FS' + (j + 1) + '</th>' + banks.map(function (b) { return '<td>' + sg(b[j][0], b[j][1]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' +
       '<p class="small fsn">' + sx('{fs3} 다음 뱅크') + ' ' + sx('{fs3:hold} 나가기') + '<span class="vh">FS3 = 다음 뱅크 · FS3 길게 = 나가기 (어느 뱅크에서나)</span></p>';
     return '<p><a href="#learn--advanced">‹ ' + esc(CATS.advanced) + '</a></p><h2>소리 · 파일</h2>' + SIGN.note('곡 · 캡처 · IR을 기기에 넣고 빼기') + '<div class="snds">' +
       card(GICON.song, '곡 따라 치기 · Practice Tool', '구간 반복 · 느리게 · 키 바꾸기',
@@ -2039,7 +2047,7 @@
     return '<p><a href="#learn--effects">‹ 이펙터 사전</a></p><h2>이펙터 학습</h2>' + SIGN.note('종류별 원리 · 노브 · 조합 · Flex Prime 적용') + SIGN.note('회색 점선 = 원래 소리, 흰색 = 이펙트 뒤') + SIGN.note('시연음은 휴대폰에서 합성한 원리 소리 · 실제 블록 소리는 기기에서') +
       '<ul class="fx-cats">' + cats.map(function (c) {
         var x = LES.cats[c], n = (x.models || []).length;
-        return '<li><a href="' + H('learn', 'fx', c) + '" aria-label="' + esc(x.t + ' · ' + x.one + (n ? ' · 블록 ' + n : '')) + '">' + fxMiniSvg(c) + '<span class="nm">' + SIGN.plate(FXK[c] || c, 'on', { size: 'xs', mute: true }) + '<b>' + esc(x.t.replace(/ \(.*\)$/, '')) + '</b>' + (n ? '<span class="n">' + n + '</span>' : '') + '</span></a></li>';
+        return '<li><a href="' + H('learn', 'fx', c) + '" aria-label="' + esc(x.t + ' · ' + x.one + (n ? ' · 블록 ' + n : '')) + '">' + fxMiniSvg(c) + '<span class="nm">' + SIGN.plate(FXK[c] || c, 'on', { size: 'xs', mute: true }) + '<b>' + dot(x.t.replace(/ \(.*\)$/, '')) + '</b>' + (n ? '<span class="n">' + n + '</span>' : '') + '</span></a></li>';
       }).join('') + '</ul>' +
       '<h3 class="sech">이어 보기</h3><ul class="picks">' + door('#learn--fx--chain', SVGI.path, CH.t || '순서 · 직렬 · 병렬', '블록 순서, 분기 경로, Mix 블록, Block Mix로 병렬 만들기') + door('#learn--fx--lab', GICON.pedal, 'Tone Lab', '블록을 골라 순서·직렬·병렬로 잇고 듣기, 내 기타 파일도') + '</ul>';
   }
@@ -2089,18 +2097,51 @@
     if (c === 'synth') l.unshift('voc');
     return SIGN.chain(l.map(function (k) { return { n: k, st: on.indexOf(k) >= 0 ? 'on' : 'same' }; }), { mute: true });
   }
-  // the knobs of a lesson on the pedals they belong to: data knobs [name, what it does, start, 'pedal|low end|high end|place' or
-  // 'pedal|=choice|choice']; the ends stand at the knob, the sentence and the start value one tap behind
+  // a parameter of a block as the catalog of the unit's blocks has it (data/block_params_community.json, RF): its key, its range and
+  // its options; null for a name the catalog does not have. The Gain of an amp is its GainA
+  function blkPar(block, name) {
+    var m = MODEL[block], amp = m && /AMP MODELS/.test(m.s), b = amp ? RF.blocks[/REVALVER/.test(m.s) ? 'ReValver Amp' : 'Amp'] : (rfBlock(block) || {}).spec, k = rfNorm(name), p;
+    if (!b) return null;
+    if (amp && k === 'gain') k = 'gaina';
+    p = b.p.filter(function (x) { return rfNorm(x[0]) === k; })[0];
+    return p ? { key: p[0], lo: p[2], hi: p[3], opt: p[4] || (p[1] === 'b' ? ['Off', 'On'] : null) } : null;
+  }
+  // where a value stands on its range, 0 to 1; null where there is no range or the value is not in it: then no pointer is drawn
+  function parAt(p, v) { return p && !p.opt && typeof p.lo === 'number' && p.hi > p.lo && v !== null && v >= p.lo && v <= p.hi ? (v - p.lo) / (p.hi - p.lo) : null; }
+  // a start value of the data: '30~40' '−24 [실험값]' '5 ms' '40 (COMP-ROSS)' → {v: its number (of two the middle), t: its words, c: where it is from,
+  // q: the brackets}; words or a formula ('60000 ÷ BPM') have no number
+  function startOf(x) {
+    var q = [], c = '', m;
+    x = String(x || '').replace(/\s*\[([^\]]*)\]/g, function (all, w) { q.push(w); return ''; }).replace(/에서 시작$/, '').replace(/\s*\(([^()]*)\)$/, function (all, w) { c = w; return ''; });
+    m = /^([+-]?\d+(?:\.\d+)?)(?:~([+-]?\d+(?:\.\d+)?))?\s*(?:%|ms|Hz|dB)?$/.exec(x);
+    return { v: m ? (Number(m[1]) + Number(m[2] === undefined ? m[1] : m[2])) / 2 : null, t: x.replace(/^-/, '−'), c: c, q: q };
+  }
+  // the knobs of a lesson on the pedals they belong to: data knobs [name, what it does, start, [pedals]], a pedal 'Gray Comp · …|low end|high end'
+  // or 'Gray Comp|=' (a switch: its options are the block's own), then the start of that pedal alone ('-' none); '?' after a name: a key the
+  // catalog does not have. The pointer comes from the start value and the block's range; the sentence is one tap behind
+  function knobFace(k, d) {
+    var ped = d[0].replace(/\?$/, ''), p = /\?$/.test(d[0]) ? null : blkPar(ped.split(' · ')[0], k[0]), sw = /^=/.test(d[1] || ''), own = d[sw ? 2 : 3], st = startOf(own === '-' ? '' : own || k[2]), sg = '', at, o, on, i, show, same, named, h;
+    (String(k[1]).match(/\[[^\]]+\]/g) || []).forEach(function (w) { if (!/^\[공식/.test(w)) sg += lx(w); });
+    h = '<span class="kpk" data-ped="' + esc(ped) + '" data-key="' + esc(k[0]) + '"><b>' + esc(k[0]) + (sg ? '<span class="ksg">' + sg + '</span>' : '') + '</b>';
+    if (sw) {
+      o = p ? p.opt || [] : d[1].slice(1).split('/'); same = function (a, b) { return a.toLowerCase().trim() === b.toLowerCase().trim(); }; named = st.t.split(/ 또는 | \/ /);
+      on = named.every(function (w) { return o.some(function (x) { return same(w, x); }); }) ? o.map(function (x) { return named.some(function (w) { return same(w, x); }); }) : []; i = on.indexOf(true);
+      show = o.length < 5 ? 0 : Math.max(0, Math.min(o.length - 3, i - 1));
+      h += '<span class="pkc">' + o.map(function (x, n) { return o.length < 5 || (n >= show && n < show + 3) || on[n] ? '<span' + (on[n] ? ' class="on"' : '') + '>' + esc(x) + '</span>' : ''; }).join('') + (o.length > 4 ? '<small>모두 ' + o.length + '</small>' : '') + '</span>';
+      if (i >= 0) st.t = '';
+    } else {
+      at = parAt(p, st.v);
+      h += knobSvg(at) + '<span class="pke"><span>' + esc(d[1] || '') + '</span><span>' + esc(d[2] || '') + '</span></span>';
+    }
+    return h + (st.t || st.c || st.q.length ? '<span class="pkv">' + (st.t ? '<b>' + esc(st.t) + '</b>' : '') + (st.c ? ' <small>(' + esc(st.c) + ')</small>' : '') + st.q.map(function (w) { return ' ' + ctSign(esc(said('[' + w + ']').slice(1, -1))); }).join('') + '</span>' : '') + '</span>';
+  }
   function fxKnobs(L) {
     var G = [], by = {};
-    (L.knobs || []).forEach(function (k) { var d = String(k[3] || '').split('|'), n = d[0]; if (!by[n]) { by[n] = { n: n, l: [] }; G.push(by[n]); } by[n].l.push([k, d.slice(1)]); });
-    return '<div class="peds">' + G.map(function (g) {
-      var name = g.n || '노브', kd = SIGN.kind(name.split('·')[0].trim());
-      return '<details class="kped"><summary><b class="pn">' + SIGN.plate(kd === 'etc' ? (FXAT[FXT.cat] || ['etc'])[0] : kd, 'on', { size: 'xs', mute: true }) + '<span>' + esc(name) + '</span></b><span class="pks">' + g.l.map(function (x) {
-        var k = x[0], d = x[1], pick = /^=/.test(d[0] || ''), v = d[2] === undefined || d[2] === '' ? null : Number(d[2]);
-        return '<span class="kpk"><b>' + esc(k[0]) + '</b>' + (pick ? '<span class="pkc">' + d.map(function (o, i) { o = i ? o : o.slice(1); return '<span' + (/^\*/.test(o) ? ' class="on"' : '') + '>' + esc(o.replace(/^\*/, '')) + '</span>'; }).join('') + '</span>'
-          : knobSvg(v) + '<span class="pke"><span>' + esc(d[0] || '') + '</span><span>' + esc(d[1] || '') + '</span></span>') + '</span>';
-      }).join('') + '</span></summary><dl class="kv">' + g.l.map(function (x) { var k = x[0]; return '<dt>' + esc(k[0]) + '</dt><dd>' + lx(k[1]) + (k[2] ? ' <span class="ks">' + lx(k[2]) + '</span>' : '') + '</dd>'; }).join('') + '</dl></details>';
+    (L.knobs || []).forEach(function (k) { (k[3] || []).forEach(function (x) { var d = x.split('|'), n = d[0].replace(/\?$/, ''); if (!by[n]) { by[n] = { n: n, l: [] }; G.push(by[n]); } by[n].l.push([k, d]); }); });
+    return SIGN.note('노브 바늘 = 시작값이 그 블록의 범위에서 서는 자리 · 바늘 없음 = 범위나 숫자가 없음') + '<div class="peds">' + G.map(function (g) {
+      var kd = SIGN.kind(g.n.split(' · ')[0]);
+      return '<details class="kped"><summary><b class="pn">' + SIGN.plate(kd === 'etc' ? (FXAT[FXT.cat] || ['etc'])[0] : kd, 'on', { size: 'xs', mute: true }) + '<span>' + esc(g.n) + '</span></b><span class="pks">' +
+        g.l.map(function (x) { return knobFace(x[0], x[1]); }).join('') + '</span></summary><dl class="kv">' + g.l.map(function (x) { var k = x[0]; return '<dt>' + esc(k[0]) + '</dt><dd>' + lx(k[1]) + (k[2] ? ' <span class="ks">' + lx(k[2]) + '</span>' : '') + '</dd>'; }).join('') + '</dl></details>';
     }).join('') + '</div>';
   }
   function fxLesson(c) {
@@ -2120,13 +2161,13 @@
         (recipes ? '<h3 class="sech">쓰는 음색 레시피</h3><p class="chips">' + recipes + '</p>' : '') + ((L.src || []).length ? '<p class="small mut" style="margin-top:18px">근거: ' + esc(L.src.join(' · ')) + '</p>' : '')]
     ].filter(function (p) { return p[2]; });
     var cur = panes.some(function (p) { return p[0] === FXT.tab; }) ? FXT.tab : panes[0][0], dm = L.demo || [], dk = Math.min(FXT.dm[c] || 0, Math.max(0, dm.length - 1));
-    return '<p><a href="#learn--fx">‹ 이펙터 학습</a></p><h2 class="wpl">' + SIGN.plate(FXK[c] || c, 'on', { size: 'big', mute: true }) + '<span>' + esc(L.t).replace(/ (\(.*\))$/, ' <span class="small mut">$1</span>') + '</span><span class="n" role="img" aria-label="' + esc(String(i + 1).padStart(2, '0') + ' / ' + LES.order.length) + '">' + (i + 1) + '/' + LES.order.length + '</span></h2>' +
+    return '<p><a href="#learn--fx">‹ 이펙터 학습</a></p><h2 class="wpl">' + SIGN.plate(FXK[c] || c, 'on', { size: 'big', mute: true }) + '<span>' + dot(L.t).replace(/ (\(.*\))$/, ' <span class="small mut">$1</span>') + '</span><span class="n" role="img" aria-label="' + esc(String(i + 1).padStart(2, '0') + ' / ' + LES.order.length) + '">' + (i + 1) + '/' + LES.order.length + '</span></h2>' +
       '<p class="fx-one">' + esc(L.one) + '</p>' +
       (dm.length > 1 ? '<div class="seg fx-dsel" role="group" aria-label="시연">' + dm.map(function (d, k) { return '<button type="button" data-fxd="' + k + '" data-c="' + esc(c) + '" aria-pressed="' + (k === dk) + '" aria-label="' + esc('시연 ' + (k + 1) + ' · ' + (FXSRCN[d.src || 'arp'] || '')) + '">' + (k + 1) + ' ' + esc(FXSRCN[d.src || 'arp'] || '') + '</button>'; }).join('') + '</div>' : '') +
       dm.map(function (d, k) { return '<div class="fx-dw" data-dk="' + k + '"' + (k === dk ? '' : ' hidden') + '>' + fxReg(c + ':' + k, d) + '</div>'; }).join('') +
       '<div class="seg fx-tabs" role="group" aria-label="내용">' + panes.map(function (p) { return '<button type="button" data-fxtab="' + p[0] + '" aria-pressed="' + (p[0] === cur) + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>' +
       panes.map(function (p) { return '<div class="fx-pane" data-pane="' + p[0] + '"' + (p[0] === cur ? '' : ' hidden') + '>' + p[2] + '</div>'; }).join('') +
-      '<div class="row fx-nav">' + (prev ? '<a class="btn ghost" href="' + H('learn', 'fx', prev) + '">‹ ' + esc(LES.cats[prev].t) + '</a>' : '') + (next ? '<a class="btn ghost" href="' + H('learn', 'fx', next) + '">' + esc(LES.cats[next].t) + ' ›</a>' : '<a class="btn ghost" href="#learn--fx--chain">순서 · 직렬 · 병렬 ›</a>') + '</div>';
+      '<div class="row fx-nav">' + (prev ? '<a class="btn ghost" href="' + H('learn', 'fx', prev) + '" aria-label="' + esc('앞 ' + LES.cats[prev].t) + '"><span>‹ ' + dot(LES.cats[prev].t.replace(/ \(.*\)$/, '')) + '</span></a>' : '') + (next ? '<a class="btn ghost" href="' + H('learn', 'fx', next) + '" aria-label="' + esc('다음 ' + LES.cats[next].t) + '"><span>' + dot(LES.cats[next].t.replace(/ \(.*\)$/, '')) + ' ›</span></a>' : '<a class="btn ghost" href="#learn--fx--chain">순서 · 직렬 · 병렬 ›</a>') + '</div>';
   }
   function fxFlow(f) {
     if (!f) return '';
@@ -3063,18 +3104,18 @@
     if (!o) return '';
     chk = { page: ['출처 확인', 'b-ok'], snippet: ['검색 요약', 'b-warn'], none: ['일반 지식', 'b-unk'] }[o.check] || ['', 'b-unk']; kn = o.knobs || [];
     return '<section class="orig"><h3 class="sech">원본 장비</h3><p class="orig-g"><b>' + esc(o.gear || '') + '</b></p>' + (o.what ? '<p>' + lx(o.what) + '</p>' : '') +
-      (kn.length ? '<details class="kped"><summary><span class="pks">' + kn.map(function (k) { var u = k[1] === '?' ? '키 미확인' : k[1]; return '<span class="kpk"><b>' + esc(k[0]) + '</b>' + knobSvg(0.5, '', true) + '<span class="pkn" aria-label="' + esc('Flex Prime 이름 ' + u) + '" role="img">' + (u === k[0] ? '=' : '→ ' + esc(u)) + '</span></span>'; }).join('') + '</span></summary><dl class="kv">' + kn.map(function (k) { return '<dt>' + esc(k[0]) + '</dt><dd>' + lx(k[2] || '') + (k[1] && k[1] !== '?' && k[1] !== k[0] ? ' <span class="ks">' + esc(k[1]) + '</span>' : '') + '</dd>'; }).join('') + '</dl></details>' : '') +
+      (kn.length ? '<details class="kped"><summary><span class="pks">' + kn.map(function (k) { var u = k[1] === '?' ? '키 미확인' : k[1]; return '<span class="kpk"><b>' + esc(k[0]) + '</b>' + knobSvg(null) + '<span class="pkn" aria-label="' + esc('Flex Prime 이름 ' + u) + '" role="img">' + (u === k[0] ? '=' : '→ ' + esc(u)) + '</span></span>'; }).join('') + '</span></summary><dl class="kv">' + kn.map(function (k) { return '<dt>' + esc(k[0]) + '</dt><dd>' + lx(k[2] || '') + (k[1] && k[1] !== '?' && k[1] !== k[0] ? ' <span class="ks">' + esc(k[1]) + '</span>' : '') + '</dd>'; }).join('') + '</dl></details>' : '') +
       '<dl class="kv">' + (o.start ? '<dt>시작값</dt><dd>' + lx(o.start) + '</dd>' : '') + (o.use ? '<dt>Flex Prime에서</dt><dd>' + lx(o.use) + '</dd>' : '') + '</dl>' +
       (o.note ? '<ul class="wrns"><li><span class="wr">' + WRN + '<span>' + lx(o.note) + '</span></span></li></ul>' : '') +
       '<details class="tut-src"><summary>' + (o.how ? '회로 · ' : '') + '출처</summary>' + (o.how ? '<p class="small">' + lx(o.how) + '</p>' : '') + '<p class="small mut">' + badge(chk[0], chk[1]) + ' ' + esc((o.refs || []).join(' · ')) + ' · 원본 설명은 우리 말 요약, 소리는 기기 확인</p></details></section>';
   }
 
-  // 'Gain 25, Bass 40, Room, Mix 10': what is a number of a knob (0~100) as that knob, the rest in words
-  function setKnobs(set) {
+  // 'Gain 25, Bass 40, Room, Mix 10': a number the block has a range for as that knob, turned to where it stands in the range; the rest in words
+  function setKnobs(block, set) {
     var kn = [], w = [];
     String(set).split(/, (?![^(]*\))/).forEach(function (x) {
-      var m = /^([A-Z][A-Za-z -]*?) (\d{1,3}(?:\.\d+)?)$/.exec(x.trim());
-      if (m && Number(m[2]) <= 100 && !/^(Down|Freq|Mode|Type)/.test(m[1])) kn.push('<span class="sk">' + knobSvg(Number(m[2]) / 100, 'sm') + '<span>' + esc(m[1]) + ' <b>' + esc(m[2]) + '</b></span></span>'); else w.push(x);
+      var m = /^([A-Z][A-Za-z0-9 -]*?) (-?\d+(?:\.\d+)?)$/.exec(x.trim()), at = m ? parAt(blkPar(block, m[1]), Number(m[2])) : null;
+      if (at !== null) kn.push('<span class="sk" data-key="' + esc(m[1]) + '">' + knobSvg(at, 'sm') + '<span>' + esc(m[1]) + ' <b>' + esc(m[2]) + '</b></span></span>'); else w.push(x);
     });
     return (kn.length ? '<span class="sks">' + kn.join('') + '</span>' : '') + (w.length ? '<span class="skw">' + lx(w.join(', ')) + '</span>' : '');
   }
@@ -3095,12 +3136,15 @@
         }).join('') + '</ul>';
       }).join('') + '<details class="fold" style="margin-top:24px"><summary><b>모든 레시피 공통</b></summary><dl class="kv">' + [['input', 'Input'], ['gate', 'Gate'], ['output', 'Output·음량'], ['room', 'THR 보정'], ['thr', 'THR AUX'], ['realAmp', '일반 앰프'], ['verify', '검증'], ['scenes', 'Scene']].map(function (k) { return '<dt>' + k[1] + '</dt><dd>' + lx(T.common[k[0]]) + '</dd>'; }).join('') + '</dl></details>';
   }
-  // the guitar a recipe wants: where the pickup switch stands and its two knobs
+  // the guitar a recipe wants: its two pickups (a single coil at the neck, a humbucker at the bridge; 중간 is both), the first choice
+  // filled and the one after 또는 an outline, and its two knobs
   function guitarPic(t) {
-    var p = t.pickup, neck = /넥/.test(p), mid = /중간/.test(p), br = /브릿지/.test(p), v = /볼륨 (\d+)(?:[~](\d+))?/.exec(t.guitar), n = /톤 (\d+)(?:[~](\d+))?/.exec(t.guitar);
-    function pu(on, x) { return '<rect class="' + (on ? 'fl' : 'tr') + '" x="' + x + '" y="6" width="13" height="36" rx="4"/>'; }
+    var p = t.pickup, c = p.split(/ 또는 /), v = /볼륨 (\d+)(?:~(\d+))?/.exec(t.guitar), n = /톤 (\d+)(?:~(\d+))?/.exec(t.guitar);
+    function has(x, w) { return !!x && (x.indexOf(w) >= 0 || x.indexOf('중간') >= 0); }
+    function st(w) { return has(c[0], w) ? 'fl' : has(c[1], w) ? 'ol' : 'tr'; }
     var k = function (l, m) { return m ? '<span class="sk">' + knobSvg(Number(m[2] || m[1]) / 10) + '<span>' + l + ' <b>' + esc(m[1] + (m[2] ? '~' + m[2] : '')) + '</b></span></span>' : ''; };
-    return '<div class="gtr" role="group" aria-label="픽업 · 기타 노브"><span class="sk"><svg class="pus" viewBox="0 0 90 48" aria-hidden="true"><path class="ln" d="M2 14h86M2 24h86M2 34h86"/>' + pu(neck, 12) + pu(mid || (neck && br && /\+/.test(p)), 38) + pu(br, 64) + '</svg><span>' + esc(p) + '</span></span>' + k('볼륨', v) + k('톤', n) +
+    return '<div class="gtr" role="group" aria-label="픽업 · 기타 노브"><span class="sk"><svg class="pus" viewBox="0 0 90 48" aria-hidden="true"><path class="ln" d="M2 14h86M2 24h86M2 34h86"/><rect class="' + st('넥') + '" data-pu="neck" x="18" y="6" width="9" height="36" rx="4"/>' +
+      '<rect class="' + st('브릿지') + '" data-pu="bridge" x="58" y="6" width="9" height="36" rx="4"/><rect class="' + st('브릿지') + '" data-pu="bridge" x="69" y="6" width="9" height="36" rx="4"/></svg><span>' + esc(p) + '</span></span>' + k('볼륨', v) + k('톤', n) +
       (/^볼륨 \d+(?:~\d+)?(?:, 톤 \d+(?:~\d+)?)?$/.test(t.guitar) ? '' : '<span class="gt">' + esc(t.guitar) + '</span>') + '</div>';
   }
   function toneView(id) {
@@ -3108,7 +3152,7 @@
     if (!t) return '<p>레시피를 찾지 못했습니다.</p>';
     function blk(n, set, lab) {
       var m = MODEL[n] || D.models.filter(function (x) { return x.n.toLowerCase() === n.toLowerCase(); })[0];
-      return '<li><a href="' + (m ? H('learn', 'model', m.k) : '#learn--effects') + '"' + (lab ? ' aria-label="' + esc(lab + ' · ' + n + (m && m.i ? ' (' + m.i + ')' : '') + ' · ' + set) + '"' : '') + '>' + SIGN.plate(n, 'on', { mute: true }) + '<span class="grow"><b>' + esc(n) + '</b>' + (m && m.i ? '<span class="small mut">' + esc(m.i) + '</span>' : '') + setKnobs(set) + '</span><span class="chev" aria-hidden="true"></span></a></li>';
+      return '<li><a href="' + (m ? H('learn', 'model', m.k) : '#learn--effects') + '"' + (lab ? ' aria-label="' + esc(lab + ' · ' + n + (m && m.i ? ' (' + m.i + ')' : '') + ' · ' + set) + '"' : '') + '>' + SIGN.plate(n, 'on', { mute: true }) + '<span class="grow"><b>' + esc(n) + '</b>' + (m && m.i ? '<span class="small mut">' + esc(m.i) + '</span>' : '') + setKnobs(n, set) + '</span><span class="chev" aria-hidden="true"></span></a></li>';
     }
     function row(k, v) { return '<dt>' + k + '</dt><dd>' + v + '</dd>'; }
     var std = t.tuning === '표준' && !t.virtual;
@@ -3150,11 +3194,11 @@
       if (kd ? mkind(m) !== cat : cat && cat !== 'all' && mcat(m) !== cat) return false;
       return !ql || (m.n + ' ' + m.i + ' ' + m.s).toLowerCase().indexOf(ql) >= 0;
     });
-    top = '<p>' + (cat ? '<a href="#learn--effects">‹ 이펙터 사전</a>' : '<a href="#learn">‹ 레슨</a>') + '</p>' + (kd ? '<h2 class="wpl">' + mPlate(cat, { size: 'big' }) + '<span>' + esc(kd[1]) + '</span><span class="n">' + kd[3] + '</span></h2>' : '<h2>이펙터 사전</h2>');
+    top = '<p>' + (cat ? '<a href="#learn--effects">‹ 이펙터 사전</a>' : '<a href="#learn">‹ 레슨</a>') + '</p>' + (kd ? '<h2 class="wpl">' + mPlate(cat, { size: 'big' }) + '<span>' + dot(kd[1]) + '</span><span class="n">' + kd[3] + '</span></h2>' : '<h2>이펙터 사전</h2>');
     top += (cat ? '' : '<p class="small mut tn-st">' + SIGN.proof('book', { n: 'HeadRush 공식 모델 목록', w: '공식 모델 목록' }) + SIGN.proof('todo', { n: 'Flex Prime 지원 여부는 미확인', w: 'Flex Prime 지원 미확인' }) + '</p>') +
       '<input type="search" id="mq" aria-label="모델 검색" placeholder="모델명·원본 장비 (예: Klon, 4x12, fuzz)" value="' + esc(UI.mq || '') + '" data-cat="' + esc(cat) + '">' +
       (cmpSel.length ? '<p class="row"><span class="small">비교: ' + cmpSel.map(esc).join(' / ') + '</span><a class="btn sm" href="#learn--compare">비교 보기</a><button type="button" class="btn sm" data-cmpclear="1">비우기</button></p>' : '');
-    if (!cat && !ql) return top + '<ul class="picks mk">' + KL.map(function (x) { return '<li><a href="' + H('learn', 'effects', x[0]) + '" aria-label="' + esc(x[1] + ' ' + x[3] + '개') + '">' + mPlate(x[2]) + '<span>' + esc(x[1]) + '</span><span class="n">' + x[3] + '</span></a></li>'; }).join('') + '</ul>' +
+    if (!cat && !ql) return top + '<ul class="picks mk">' + KL.map(function (x) { return '<li><a href="' + H('learn', 'effects', x[0]) + '" aria-label="' + esc(x[1] + ' ' + x[3] + '개') + '">' + mPlate(x[2]) + '<span>' + dot(x[1]) + '</span><span class="n">' + x[3] + '</span></a></li>'; }).join('') + '</ul>' +
       '<ul class="list" style="margin-top:24px"><li><a class="fx-chainlink" href="#learn--fx" aria-label="이펙터 학습 · 종류별 원리 · 시연음 · 조합 · 순서 · 직렬과 병렬"><span class="gly">' + GICON.wave + '</span><span class="grow"><b>이펙터 학습</b></span><span class="chev" aria-hidden="true"></span></a></li>' +
       '<li><a href="#learn--effects--all"><span class="gly">' + SIGN.svg(KD.s.rig) + '</span><span class="grow"><b>전체 이름순</b></span><span class="n">' + D.models.length + '</span><span class="chev" aria-hidden="true"></span></a></li></ul>';
     one = !!kd; key = cat + '|' + ql; lim = UI.mcat === key ? UI.mlim : (UI.mcat = key, UI.mlim = 40);
@@ -9677,8 +9721,11 @@
     if (name !== 'play') stopPlay();
     // focus inside the old screen: the same control on a redraw of this screen, else the screen itself (not BODY)
     var ae = document.activeElement, fin = ae && ae !== view && view.contains(ae), fk = fin && ROUTEH === location.hash ? fKey(ae) : null;
+    // the same screen drawn again (a step ticked, a result kept): the folds the person had open stay open
+    var was = ROUTEH === location.hash ? $$('details', view).map(function (d) { return d.open; }) : [];
     ROUTEH = location.hash;
     view.innerHTML = html;
+    if (was.indexOf(true) >= 0) { var now = $$('details', view); if (now.length === was.length) now.forEach(function (d, i) { if (was[i]) d.open = true; }); }
     signsHead();
     lastKeep();
     if (fin) fGo(fFind(view, fk) || view);

@@ -29180,7 +29180,7 @@ def w49_first(browser, kw):
 # v0.31.0 P2: what a person reads on a screen, in order: a heading ('h Title'), a link ('a Name -> #go'), a button ('b Name'),
 # a closed fold ('+ Name'), an open one ('- Name'), a field ('i id'); what is not on screen (inside a closed fold) is left out
 # v0.34.1 a link or a button is read by its name (aria-label) where it has one: what its signs say
-W50_OUT = """() => { const T = e => { if (e.hasAttribute('aria-label') && /^(A|BUTTON)$/.test(e.tagName)) return e.getAttribute('aria-label'); const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT), a = []; while (w.nextNode()) { const n = w.currentNode, t = n.nodeType === 3 ? (n.parentNode.closest('[role=img]') ? '' : n.nodeValue.trim()) : n.getAttribute('role') === 'img' ? n.getAttribute('aria-label') : ''; if (t) a.push(t); } return a.join(' ').replace(/\\s+/g, ' '); };
+W50_OUT = """() => { const T = e => { if (e.hasAttribute('aria-label') && /^(A|BUTTON)$/.test(e.tagName)) return e.getAttribute('aria-label'); const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT), a = []; while (w.nextNode()) { const n = w.currentNode, t = n.nodeType === 3 ? (n.parentNode.closest('[role=img]') ? '' : n.nodeValue.trim()) : n.getAttribute('role') === 'img' ? n.getAttribute('aria-label') : ''; if (t) a.push(t); } return a.join(' ').replace(/\\s+/g, ' ').replace(/(\\S)· (?=\\S)/g, '$1·'); };
     return Array.from(document.querySelectorAll('#view h2, #view h3, #view summary, #view a, #view button, #view select, #view input')).filter(e => e.checkVisibility()).map(e =>
       /^H/.test(e.tagName) ? 'h ' + T(e) : e.tagName === 'SUMMARY' ? (e.parentNode.open ? '- ' : '+ ') + T(e) : e.tagName === 'A' ? 'a ' + T(e) + ' -> ' + e.getAttribute('href') : e.tagName === 'BUTTON' ? 'b ' + T(e) : 'i ' + e.id); }"""
 # a phone that holds nothing but keeps the layout of v0.30.0 (it had a record once): the groups written for that layout start on it
@@ -29700,7 +29700,7 @@ def w50_first(browser, kw):
     ok(gen(p) == "0" and lead(p) == EX, "W50 first h) v0.30.0 storage with only a 탭 연습 file: 예시 Rig Lemon as in v0.30.0 (%r, %r)" % (gen(p), diff(EX, lead(p))))
     c.close()
 
-    bad = [x for x in new if BAN.search(x.replace("풋스위치 바로가기", ""))]  # a name of data/tutorials.json
+    bad = [x for x in new if BAN.search(x)]
     ok(not bad, "W50 first: no banned word or em dash in the new words (%r)" % bad)
     ok(not errs, "W50 first: page errors: %s" % errs[:3])
 
@@ -34019,7 +34019,7 @@ def w55_signs(browser, kw):
 
     # ---- 4. nothing they said is lost, in fewer letters
     ABBR = "PEQ KDRV PAL DBL VOL GEQ ELVN".split()  # the short names on the old chain; the block's own name stands in the chain's name
-    DROP = {"#home": ABBR + ["최근"], "#learn": ["열기"]}  # 최근 설계 이어서 is 이어서; 튜토리얼 열기: the row itself opens it
+    DROP = {"#home": ABBR + ["최근"], "#learn": ["열기", "바로가기"]}  # 풋스위치 바로가기 is 풋스위치로 가기; 최근 설계 이어서 is 이어서; 튜토리얼 열기: the row itself opens it
     MOST = {"gen": {"#home": .6, "#learn": .9, "#tone": .5, "#tab": .75, "#diag": .65}, "rec": {"#home": .4, "#learn": .9, "#tone": .45, "#tab": .65, "#diag": .95}}  # the part of the letters left at most
     for st in ("gen", "rec"):
         c, p = phone(st)
@@ -34032,170 +34032,6 @@ def w55_signs(browser, kw):
         c.close()
     ok(FACTS.facts("Mix 40 % · 되먹임 3회", "Mix 40 %") == ["되먹임", "3"], "W55 facts: a word that is gone is told")
     ok(not errs, "W55 page errors: %r" % errs[:3])
-
-
-def w55_learn(browser, kw):
-    """v0.34.1 배우기 in signs: a step of a tutorial is a picture of where the hand goes with a few words, its sentence, its exception
-    and its source one tap behind; a kind of effect is drawn by what it does to a sound; knobs stand on the pedal they belong to with
-    their two ends named; the dictionary opens with the kinds; every fact of v0.34.0 is there (tests/facts.py) in fewer letters."""
-    import facts as FACTS
-    errs = []
-    TJ = json.load(open(os.path.join(ROOT, "data", "tutorials.json"), encoding="utf-8"))["tutorials"]
-    LJ = json.load(open(os.path.join(ROOT, "data", "param_glossary.json"), encoding="utf-8"))["lessons"]
-    NJ = json.load(open(os.path.join(ROOT, "data", "tones.json"), encoding="utf-8"))["tones"]
-
-    def phone(state, vp=(390, 844), uiz=None):
-        c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}))
-        c.add_init_script("if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(FACTS.STATES[state])))
-        if uiz:
-            c.add_init_script("localStorage.setItem('flexrig.uiz', '%s')" % uiz)
-        p = c.new_page()
-        p.on("pageerror", lambda e: errs.append(str(e)))
-        p.goto(URL)
-        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
-        return c, p
-
-    # ---- 1. the tutorials
-    JT = "const jt = e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), l = []; while (w.nextNode()) l.push(w.currentNode.data); return l.join(' ').replace(/\\s+/g, ' '); };"
-    STEPS = "() => { " + JT + """ return Array.from(document.querySelectorAll('#view .step')).map(l => { const f = l.querySelector('.st-f'), m = l.querySelector('.st-m'); return { pic: !!l.querySelector('.st-p svg, .st-p .plt, .st-p .ur, .st-p .sgs, .st-p .url, .st-p .dir'),
-        face: f.innerText.replace(/\\s+/g, ' ').trim(), more: m ? m.textContent.replace(/\\s+/g, ' ') : '', all: jt(l) + ' ' + Array.from(l.querySelectorAll('[aria-label]')).map(e => e.getAttribute('aria-label')).join(' '), btn: l.querySelector('.sn').getBoundingClientRect().height, warn: (l.querySelector('.swn') || { innerText: '' }).innerText, open: !!l.querySelector('details[open]') }; }); }"""
-    c, p = phone("rec")
-    npic = nst = 0
-    for t in TJ:
-        u = t.get("ui") or {}
-        ok(len(u.get("s", [])) == len(t["steps"]) and len(u.get("v", [])) == len(t.get("values") or []) and len(u.get("c", [])) == len(t.get("conflicts") or []), "W55 learn %s: a picture and a few words for every step, value and warning of the data" % t["id"])
-        go(p, "#learn--tut--" + t["id"])
-        s = p.evaluate(STEPS)
-        ok(len(s) == len(t["steps"]) and all(x["btn"] >= 43.5 for x in s) and not any(x["open"] for x in s), "W55 learn %s: %d steps, closed, with the number to tick" % (t["id"], len(s)))
-        lost = [(i + 1, FACTS.facts(" ".join(x for x in (d["do"], d["ok"], d["fail"]) if x not in ("—", "")), y["all"])) for i, (d, y) in enumerate(zip(t["steps"], s))]
-        # a source id (S01) and a rule number (R2) are no words of a screen: said() leaves it out since v0.31.0
-        lost = [(i, [w for w in l if not re.match(r"^[SR]\d+", w) and w not in ("이면", "에서는", "으로")]) for i, l in lost]
-        ok(not [x for x in lost if x[1]], "W55 learn %s: every word of a step's sentences stands on it or one tap behind (%r)" % (t["id"], [x for x in lost if x[1]][:3]))
-        long = [x["face"] for x in s if len(x["face"]) > 78 and not x["warn"]]
-        ok(not long, "W55 learn %s: a step is a few words (%r)" % (t["id"], long[:2]))
-        npic += sum(1 for x in s if x["pic"])
-        nst += len(s)
-    ok(npic >= nst * .9, "W55 learn: a step has its picture (%d of %d)" % (npic, nst))
-    go(p, "#learn--tut--F03")
-    r = p.evaluate("() => { const l = document.querySelectorAll('#view .step')[0]; return [!!l.querySelector('.dvc .pt.lit'), l.querySelector('.dvc .no').textContent, !!l.querySelector('.dvc .rg'), l.querySelector('.dvc').getAttribute('data-sg')]; }")
-    ok(r == [True, "3", True, "hold"], "W55 learn F03: FS3 lit on the unit with the ring of a hold (%r)" % r)
-    p.locator("#view .step summary").first.click()
-    ok(p.locator("#view .step .st-m").first.is_visible() and "Looper" in p.locator("#view .step .st-m").first.inner_text(), "W55 learn F03: a tap on the step opens its sentence and 안 될 때")
-    p.locator("#view .step .sn").first.click()
-    ok(txt(p, "#view .tut-prog") == "1/4" and p.evaluate("() => window.FLEXAPP.REC().steps['F03:1']") == "done", "W55 learn F03: its number ticks it (%r)" % txt(p, "#view .tut-prog"))
-    go(p, "#learn--tut--F02")
-    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .step .ur')).map(e => [e.children[0].textContent, e.children[1].textContent])")
-    ok(["Footswitch Function", "On Release"] in r and ["Assign Looper Footswitch", "Bank A/B"] in r and ["Confirm Unsaved", "On"] in r and len(r) == 9, "W55 learn F02: a setting is its row of the unit's screen (%r)" % r[:3])
-    go(p, "#learn--tut--A03")
-    ok(all(x in p.locator("#view .swn").nth(1).inner_text() for x in ("금지 조합", "USER MEMORY 1+3+5", "메모리 초기화", "업데이트 모드")), "W55 learn A03: what must not be pressed stays in sight")
-    go(p, "#learn--tut--F05")
-    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .vset .rng')).map(e => [e.getAttribute('aria-label'), e.innerText.replace(/\\s+/g, ' ')])")
-    ok(["Input Gain -60 ~ 12 dB", "−60 12 dB"] in r and len(r) == 5, "W55 learn F05: a range is a scale with its two ends (%r)" % r)
-    go(p, "#learn--feature")
-    r = p.evaluate("() => Array.from(document.querySelectorAll('#view ul.list a')).map(a => [a.querySelector('b').textContent, a.getAttribute('aria-label'), !!a.querySelector('.gly svg')])")
-    ok([x[0] for x in r] == [t["title"] for t in TJ if t["cat"] == "feature"] and all(t["what"] in x[1] and x[2] for t, x in zip([t for t in TJ if t["cat"] == "feature"], r)), "W55 learn list: a sign and the title; what it is is in the row's name (%r)" % r[:2])
-
-    # ---- 2. the effects
-    go(p, "#learn--fx")
-    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .fx-cats a')).map(a => [a.getAttribute('aria-label'), (a.querySelector('.fxmini') || { innerHTML: '' }).innerHTML, !!a.querySelector('.plt'), a.innerText.trim()])")
-    ok(len(r) == len(LJ["order"]) and len(set(x[1] for x in r)) == len(r) and all(len(x[1]) > 60 and "class=\"w" in x[1] and x[2] for x in r), "W55 learn effects: %d kinds, each with a drawing of its own of the sound before and after" % len(r))
-    ok(all(LJ["cats"][k]["one"] in x[0] and LJ["cats"][k]["one"] not in x[3] for k, x in zip(LJ["order"], r)), "W55 learn effects: the sentence is the row's name, not on the row")
-    ends = 0
-    for k in LJ["order"]:
-        L = LJ["cats"][k]
-        go(p, "#learn--fx--" + k)
-        p.click("[data-fxtab=knob]")
-        r = p.evaluate("() => { " + JT + " return Array.from(document.querySelectorAll('#view .kped')).map(d => [d.querySelector('.pn').textContent, Array.from(d.querySelectorAll('.kpk')).map(k => [k.querySelector('b').textContent, Array.from(k.querySelectorAll('.pke span, .pkc span')).map(e => e.textContent).filter(Boolean), !!k.querySelector('.knb, .pkc')]), jt(d.querySelector('dl'))]); }")
-        kn = [x for d in r for x in d[1]]
-        ok(sorted(x[0] for x in kn) == sorted(x[0] for x in L["knobs"]) and all(x[2] and x[1] for x in kn), "W55 learn %s: %d knobs on %d pedals, their ends or choices named (%r)" % (k, len(kn), len(r), [x for x in kn if not x[1]][:3]))
-        ends += len(kn)
-        ok(all(any(not [w for w in FACTS.facts(x[1], d[2] + " 공식 추론 실험값 실기확인 미검증") if not re.match(r"^S\d+", w)] for d in r) for x in L["knobs"]), "W55 learn %s: what a knob does is one tap behind it" % k)
-        ok(p.evaluate("k => document.querySelectorAll('#view .fx-pane[data-pane=mix] .chn .plt:not(.same)').length", k) >= 1, "W55 learn %s: its place in the order is lit" % k)
-    ok(ends > 110, "W55 learn effects: all knobs drawn (%d)" % ends)
-    go(p, "#learn--fx--chain")
-    ok(p.locator("#view .fx-ladder li .plt").count() >= 9 and p.locator("#view .fx-ladder details[open]").count() == 0 and "추적" in p.locator("#view .fx-ladder li").first.text_content(), "W55 learn order: a plate and a name a place, the reason one tap behind")
-
-    # ---- 3. the dictionary, a model, the recipes, the map
-    go(p, "#learn--effects")
-    r = p.evaluate("() => [Array.from(document.querySelectorAll('#view .mk a')).map(a => [a.getAttribute('href'), Number(a.querySelector('.n').textContent), !!a.querySelector('.plt')]), FLEX.models.length]")
-    ok(sum(x[1] for x in r[0]) == r[1] and len(r[0]) >= 13 and all(x[2] for x in r[0]), "W55 learn dictionary: it opens with the kinds, %d models in %d kinds" % (r[1], len(r[0])))
-    seen, words = set(), ""
-    for h, n, _ in r[0]:
-        go(p, h)
-        while p.locator("[data-mmore]").count():
-            p.click("[data-mmore]")
-        l = p.evaluate("() => [document.querySelectorAll('#view ul.list > li').length, Array.from(document.querySelectorAll('#view ul.list a')).map(a => a.getAttribute('href')), document.querySelector('#view').textContent]")
-        ok(l[0] == n, "W55 learn dictionary %s: %d models" % (h, l[0]))
-        seen |= set(l[1])
-        words += " " + l[2].replace("\n", " ") + " " + " ".join(p.evaluate("() => Array.from(document.querySelectorAll('#view ul.list a *')).map(e => e.textContent)"))
-    ok(len(seen) == r[1], "W55 learn dictionary: every model has its kind (%d)" % len(seen))
-    go(p, "#learn--effects")
-    words += " " + FACTS.now(p)["t"]
-    lost = FACTS.facts(FACTS.base("rec", "#learn--effects"), words, {"이펙트": "the kinds themselves", "보기": "더 보기 is on the lists", "더": "", "남은": "", "340": "how many were not shown"})
-    ok(lost == [], "W55 learn dictionary: what the list of v0.34.0 showed is under the kinds (%r)" % lost[:8])
-    p.fill("#mq", "klon")
-    p.wait_for_selector('#view ul.list a[href="#learn--model--k-drive"]', timeout=4000)
-    ok(p.locator("#view ul.list .plt").count() == p.locator("#view ul.list > li").count(), "W55 learn dictionary: a word typed gives the models with the plate of their kind")
-    p.fill("#mq", "")
-    p.wait_for_selector("#view .mk", timeout=4000)
-    go(p, "#learn--model--k-drive")
-    r = p.evaluate("() => [Array.from(document.querySelectorAll('#view .orig .kpk')).map(e => e.innerText.replace(/\\s+/g, ' ')), document.querySelectorAll('#view .prm li').length, document.querySelectorAll('#view .prm .rng').length]")
-    ok(r[0] == ["Gain → Drive", "Treble → Tone", "Output → Level"] and r[1] == 3 and r[2] == 3, "W55 learn model: the original's knobs with the unit's name under each, the ranges as scales (%r)" % r)
-    go(p, "#learn--tones")
-    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .tnl a')).map(a => [a.getAttribute('aria-label'), a.querySelectorAll('.chn .plt').length])")
-    ok(len(r) == len(NJ) and all(any(t["purpose"] in x[0] and t["amp"][0] in x[0] and x[1] == len(t["pre"]) + 2 + len(t["post"]) for x in r) for t in NJ), "W55 learn recipes: a row is the name and its blocks, what it is for in the row's name")
-    go(p, "#learn--tone--C01")
-    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .blkl .sk')).map(e => e.textContent)")
-    ok(["Gain 25", "Bass 40", "Mid 50", "Treble 55"] == r[1:5] and p.locator("#view .gtr .pus .fl").count() == 3, "W55 learn recipe: its values as knobs, the pickups of the guitar (%r)" % r)
-    go(p, "#learn--map")
-    r = p.evaluate("() => Array.from(document.querySelectorAll('#view details.mapch')).map(d => [d.querySelectorAll('.mst i').length, d.querySelectorAll('.mmap li').length])")
-    ok(all(a == b for a, b in r) and sum(a for a, b in r) == p.locator("#view .mmap .badge").count(), "W55 learn map: a square a section (%r)" % r)
-    c.close()
-
-    # ---- 4. at every size
-    LOOK = """() => { const out = [], v = document.getElementById('view'), lin = x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }, L = c => .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]);
-        const P = s => { const m = s.match(/[\\d.]+/g).map(Number); return m.length < 4 ? m.concat([1]) : m; }, over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3]));
-        const bg = e => { const l = []; for (; e; e = e.parentElement) { const c = P(getComputedStyle(e).backgroundColor); if (c[3] > 0) l.push(c); if (c[3] === 1) break; } let b = [11, 11, 13]; l.reverse().forEach(c => { b = over(c, b); }); return b; };
-        if (document.documentElement.scrollWidth > innerWidth) out.push('sideways ' + document.documentElement.scrollWidth);
-        const w = document.createTreeWalker(v, NodeFilter.SHOW_TEXT);
-        while (w.nextNode()) { const t = w.currentNode, e = t.parentElement; if (!t.data.trim() || e.closest('svg, .vh, option, details:not([open]) > :not(summary)') || !e.offsetParent) continue; const r = document.createRange(); r.selectNodeContents(t); const b = r.getBoundingClientRect(); if (b.width < 2) continue;
-          const g = bg(e), c = over(P(getComputedStyle(e).color), g), x = L(c), y = L(g), k = (Math.max(x, y) + .05) / (Math.min(x, y) + .05); if (k < 4.5) out.push('contrast ' + k.toFixed(2) + ' ' + t.data.trim().slice(0, 20));
-          if (!e.closest('.seg') && (b.right > innerWidth + 1 || b.left < -1)) out.push('cut ' + t.data.trim().slice(0, 20)); }
-        v.querySelectorAll('a, button, summary, select').forEach(e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (!e.offsetParent || !r.width || s.display === 'inline' || e.closest('.chips, .rgs')) return; if (r.height < 43.5) out.push('small ' + e.tagName + ' ' + (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 20) + ' ' + r.height.toFixed(0)); });
-        const n = Array.from(v.querySelectorAll('.btn.pri')).filter(e => e.offsetParent && !e.closest('details:not([open])')).length; if (n > 1) out.push('strong buttons ' + n); return out; }"""
-    HS = ["#learn--tut--" + x for x in ("F01", "F02", "F03", "F07", "T03", "T07", "G01", "A02", "A03")] + ["#learn--first", "#learn--advanced", "#learn--fx", "#learn--fx--comp", "#learn--fx--delay", "#learn--fx--chain", "#learn--effects", "#learn--effects--amp", "#learn--model--k-drive",
-          "#learn--tones", "#learn--tone--C01", "#learn--tone--L10", "#learn--map", "#learn--fb", "#learn--rhythm", "#learn--sound"]
-    for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4"), ((320, 568), "1.4")):
-        c, p = phone("rec", vp, uiz)
-        for h in HS:
-            go(p, h)
-            if h.startswith("#learn--fx--") and h != "#learn--fx--chain":
-                p.click("[data-fxtab=knob]")
-            for opened in (False, True):
-                if opened:
-                    p.evaluate("() => document.querySelectorAll('#view details').forEach(d => { d.open = true; })")
-                r = p.evaluate(LOOK)
-                ok(r == [], "W55 learn %s %dx%d%s%s: no sideways scroll, nothing cut, 44 px, 4.5:1, one strong button (%r)" % (h, vp[0], vp[1], " large text" if uiz else "", ", folds open" if opened else "", r[:5]))
-        c.close()
-
-    # ---- 5. nothing is lost, in fewer letters
-    DRAW = ["MAIN", "엔코더", "페달", "EXP", "FS1", "FS2", "FS3", "누를"]  # the names on the old drawing of the unit under every step; the new one lights the place, the words are beside it
-    DROP = {"#learn--first": ["열기"],  # 튜토리얼 열기: the row opens it
-            "#learn--compare": ["추가하세요"], "#learn--fx--lab": ["듣습니다"], "#learn--sound": ["메뉴"], "#learn--tones": ["값은"]}
-    MOST = {"tut": .72, "#learn--fx": .3, "#learn--fx--chain": .6, "#learn--fx--lab": .6, "#learn--tones": .5, "#learn--model--k-drive": .67, "#learn--effects": .2, "#learn--sound": .75, "#learn--feature": .67, "#learn--advanced": .67, "#learn--rhythm": .7}
-    c, p = phone("rec")
-    known = [h for h in json.load(open(FACTS.FILE, encoding="utf-8"))["rec"] if h.startswith("#learn--")]
-    for h in known:
-        go(p, h)
-        old, new = FACTS.base("rec", h), FACTS.now(p)
-        drop = DROP.get(h, []) + (DRAW + ["순서대로", "항목", "에서는"] if "--tut--" in h else ["목적", "픽업", "노브", "항목", "목록", "아래"] if "--tone--" in h else [])
-        lost = [] if h == "#learn--effects" else FACTS.facts(old, new, drop)
-        ok(lost == [], "W55 facts %s: every fact of v0.34.0 is there (%r)" % (h, lost[:8]))
-        most = MOST.get(h, MOST["tut"] if "--tut--" in h else 0)
-        ok(not most or new["n"] <= old["n"] * most, "W55 letters %s: %d, were %d" % (h, new["n"], old["n"]))
-    ok(len(known) > 50, "W55 facts: every screen of 배우기 asked (%d)" % len(known))
-    c.close()
-    ok(not errs, "W55 learn: page errors %r" % errs[:3])
 
 
 def w55_rig(browser, kw):
@@ -34645,6 +34481,313 @@ def w55_dev(browser, kw):
                 ok(bad == [], "W55 dev contrast %s: 4.5:1 (%r)" % (h, bad[:4]))
         c.close()
     ok(not errs, "W55 dev page errors: %r" % errs[:3])
+
+
+def w55_learn(browser, kw):
+    """v0.34.1 배우기 in signs: a step of a tutorial is a picture of where the hand goes with a few words, its sentence, its exception
+    and its source one tap behind; a kind of effect is drawn by what it does to a sound; knobs stand on the pedal they belong to with
+    their two ends named; the dictionary opens with the kinds; every fact of v0.34.0 is there (tests/facts.py) in fewer letters."""
+    import facts as FACTS
+    errs = []
+    TJ = json.load(open(os.path.join(ROOT, "data", "tutorials.json"), encoding="utf-8"))["tutorials"]
+    LJ = json.load(open(os.path.join(ROOT, "data", "param_glossary.json"), encoding="utf-8"))["lessons"]
+    NJ = json.load(open(os.path.join(ROOT, "data", "tones.json"), encoding="utf-8"))["tones"]
+    # the blocks of the unit by name, as the catalog has them (the page reads the same file through the .rig writer)
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import validate_rigdesign as VR
+    nm = lambda x: re.sub(r"[^a-z0-9+-]", "", x.lower())
+    CATB = {nm(b["block"]): {nm(p["key"]): p for p in b["params"]} for b in json.load(open(os.path.join(ROOT, "data", "block_params_community.json"), encoding="utf-8"))["blocks"]}
+    cat = lambda b: CATB.get(nm(b)) or CATB.get(nm(VR.CATALOG_ALIAS.get(nm(b), b))) or {}
+    num = lambda x: (lambda m: None if not m else (float(m.group(1)) + float(m.group(2) or m.group(1))) / 2)(re.match(r"([+-]?\d+(?:\.\d+)?)(?:~([+-]?\d+(?:\.\d+)?))?\s*(?:%|ms|Hz|dB)?$", x))
+    bare = lambda x: re.sub(r"\s*\([^()]*\)$", "", re.sub(r"에서 시작$", "", re.sub(r"\s*\[[^\]]*\]", "", x)).strip()).strip()
+    KP = "const kp = e => { const q = e && e.querySelector('.kp'); if (!q) return null; const m = q.getAttribute('d').match(/-?[\\d.]+/g).map(Number), a = Math.atan2(m[2] - m[0], m[1] - m[3]) * 180 / Math.PI; return (a + 150) / 300; };"
+
+    def phone(state, vp=(390, 844), uiz=None):
+        c = browser.new_context(**dict(kw, viewport={"width": vp[0], "height": vp[1]}))
+        c.add_init_script("if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(FACTS.STATES[state])))
+        if uiz:
+            c.add_init_script("localStorage.setItem('flexrig.uiz', '%s')" % uiz)
+        p = c.new_page()
+        p.on("pageerror", lambda e: errs.append(str(e)))
+        p.goto(URL)
+        p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+        return c, p
+
+    # ---- 1. the tutorials
+    JT = "const jt = e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), l = []; while (w.nextNode()) l.push(w.currentNode.data); return l.join(' ').replace(/\\s+/g, ' '); };"
+    STEPS = "() => { " + JT + """ return Array.from(document.querySelectorAll('#view .step')).map(l => { const f = l.querySelector('.st-f'), m = l.querySelector('.st-m'); return { pic: !!l.querySelector('.st-p svg, .st-p .plt, .st-p .ur, .st-p .sgs, .st-p .url, .st-p .dir'),
+        face: f.innerText.replace(/\\s+/g, ' ').trim(), more: m ? m.textContent.replace(/\\s+/g, ' ') : '', all: jt(l) + ' ' + Array.from(l.querySelectorAll('[aria-label]')).map(e => e.getAttribute('aria-label')).join(' '), btn: l.querySelector('.sn').getBoundingClientRect().height, warn: (l.querySelector('.swn') || { innerText: '' }).innerText, open: !!l.querySelector('details[open]') }; }); }"""
+    c, p = phone("rec")
+    npic = nst = 0
+    for t in TJ:
+        u = t.get("ui") or {}
+        ok(len(u.get("s", [])) == len(t["steps"]) and len(u.get("v", [])) == len(t.get("values") or []) and len(u.get("c", [])) == len(t.get("conflicts") or []), "W55 learn %s: a picture and a few words for every step, value and warning of the data" % t["id"])
+        go(p, "#learn--tut--" + t["id"])
+        s = p.evaluate(STEPS)
+        ok(len(s) == len(t["steps"]) and all(x["btn"] >= 43.5 for x in s) and not any(x["open"] for x in s), "W55 learn %s: %d steps, closed, with the number to tick" % (t["id"], len(s)))
+        lost = [(i + 1, FACTS.facts(" ".join(x for x in (d["do"], d["ok"], d["fail"]) if x not in ("—", "")), y["all"])) for i, (d, y) in enumerate(zip(t["steps"], s))]
+        # a source id (S01) and a rule number (R2) are no words of a screen: said() leaves it out since v0.31.0
+        lost = [(i, [w for w in l if not re.match(r"^[SR]\d+", w) and w not in ("이면", "에서는", "으로")]) for i, l in lost]
+        ok(not [x for x in lost if x[1]], "W55 learn %s: every word of a step's sentences stands on it or one tap behind (%r)" % (t["id"], [x for x in lost if x[1]][:3]))
+        long = [x["face"] for x in s if len(x["face"]) > 78 and not x["warn"]]
+        ok(not long, "W55 learn %s: a step is a few words (%r)" % (t["id"], long[:2]))
+        npic += sum(1 for x in s if x["pic"])
+        nst += len(s)
+    ok(npic >= nst * .9, "W55 learn: a step has its picture (%d of %d)" % (npic, nst))
+    go(p, "#learn--tut--F03")
+    r = p.evaluate("() => { const l = document.querySelectorAll('#view .step')[0]; return [!!l.querySelector('.dvc .pt.lit'), l.querySelector('.dvc .no').textContent, !!l.querySelector('.dvc .rg'), l.querySelector('.dvc').getAttribute('data-sg')]; }")
+    ok(r == [True, "3", True, "hold"], "W55 learn F03: FS3 lit on the unit with the ring of a hold (%r)" % r)
+    p.locator("#view .step summary").first.click()
+    ok(p.locator("#view .step .st-m").first.is_visible() and "Looper" in p.locator("#view .step .st-m").first.inner_text(), "W55 learn F03: a tap on the step opens its sentence and 안 될 때")
+    p.locator("#view .step .sn").first.click()
+    ok(txt(p, "#view .tut-prog") == "1/4" and p.evaluate("() => window.FLEXAPP.REC().steps['F03:1']") == "done", "W55 learn F03: its number ticks it (%r)" % txt(p, "#view .tut-prog"))
+    go(p, "#learn--tut--F02")
+    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .step .ur')).map(e => [e.children[0].textContent, e.children[1].textContent])")
+    ok(["Footswitch Function", "On Release"] in r and ["Assign Looper Footswitch", "Bank A/B"] in r and ["Confirm Unsaved", "On"] in r and len(r) == 9, "W55 learn F02: a setting is its row of the unit's screen (%r)" % r[:3])
+    go(p, "#learn--tut--A03")
+    ok(all(x in p.locator("#view .swn").nth(1).inner_text() for x in ("금지 조합", "USER MEMORY 1+3+5", "메모리 초기화", "업데이트 모드")), "W55 learn A03: what must not be pressed stays in sight")
+    go(p, "#learn--tut--F05")
+    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .vset .rng')).map(e => [e.getAttribute('aria-label'), e.innerText.replace(/\\s+/g, ' ')])")
+    ok(["Input Gain -60 ~ 12 dB", "−60 12 dB"] in r and len(r) == 5, "W55 learn F05: a range is a scale with its two ends (%r)" % r)
+    go(p, "#learn--feature")
+    r = p.evaluate("() => Array.from(document.querySelectorAll('#view ul.list a')).map(a => [a.querySelector('b').textContent, a.getAttribute('aria-label'), !!a.querySelector('.gly svg')])")
+    ok([x[0] for x in r] == [t["title"] for t in TJ if t["cat"] == "feature"] and all(t["what"] in x[1] and x[2] for t, x in zip([t for t in TJ if t["cat"] == "feature"], r)), "W55 learn list: a sign and the title; what it is is in the row's name (%r)" % r[:2])
+
+    # the small picture of 이어서 and 다음 단계 is the lesson's own first drawing of the unit, or the unit with nothing lit
+    LIT = "e => e ? Array.from(e.querySelectorAll('.lit, .tp')).map(x => x.tagName + ' ' + (x.getAttribute('cx') || x.getAttribute('x')) + ' ' + (x.getAttribute('cy') || x.getAttribute('y'))).filter((x, i, a) => a.indexOf(x) === i).sort() : []"
+    g, q = phone("gen")
+    bad = []
+    for t in TJ:
+        go(q, "#learn--tut--" + t["id"])
+        own = q.evaluate("() => (%s)(document.querySelector('#view .step .dvc'))" % LIT)
+        go(q, "#home")
+        a = q.evaluate("() => (%s)(document.querySelector('#view .cont .dvc'))" % LIT)
+        if a != own:
+            bad.append((t["id"], a, own))
+    ok(not bad, "W55 learn 이어서: the picture of a lesson lights what its own first drawing lights (%d: %r)" % (len(bad), bad[:3]))
+    g.close()
+    # a step ticked draws the screen again: what was open stays open, at the same height
+    go(p, "#learn--tut--F04")
+    for n in (0, 1):
+        p.locator("#view .step summary").nth(n).click()
+    y = p.evaluate("() => [document.querySelectorAll('#view details[open]').length, document.documentElement.scrollHeight]")
+    p.locator("#view .step .sn").first.click()
+    z = p.evaluate("() => [document.querySelectorAll('#view details[open]').length, document.documentElement.scrollHeight]")
+    ok(y[0] == 2 and z == y and p.locator("#view .step.is-done").count() == 1, "W55 learn: ticking a step leaves the two open explanations open (%r, %r)" % (y, z))
+    # no link inside a row that unfolds; the reference stands in the part that opens
+    bad, words = [], []
+    for t in TJ:
+        go(p, "#learn--tut--" + t["id"])
+        bad += [(t["id"], x) for x in p.evaluate("() => Array.from(document.querySelectorAll('#view summary a')).map(a => a.textContent)")]
+        words += [(t["id"], x) for x in re.findall(r".{0,12}(?:꼭|바로|따로|보통).{0,8}", p.evaluate("() => document.querySelector('#view').textContent"))]
+    ok(not bad, "W55 learn: a tap on a row opens it, no link lies in it (%r)" % bad[:5])
+    go(p, "#learn--tut--F09")
+    r = p.evaluate("() => [document.querySelector('#view .tut-lead summary').textContent, Array.from(document.querySelectorAll('#view .tut-lead > :not(summary) a')).map(a => a.textContent)]")
+    ok("E01" in r[0] and {"E01", "E16"} <= set(r[1]), "W55 learn F09: E01 and E16 are links in the part that opens (%r)" % r)
+    for k in LJ["order"] + ["chain", "lab"]:
+        go(p, "#learn--fx--" + k)
+        words += [(k, x) for x in re.findall(r".{0,12}(?:꼭|바로|따로|보통).{0,8}", p.evaluate("() => document.querySelector('#view').textContent"))]
+    for h in ("#learn", "#learn--tones", "#learn--fb", "#learn--rhythm", "#learn--sound", "#learn--map", "#learn--effects"):
+        go(p, h)
+        words += [(h, x) for x in re.findall(r".{0,12}(?:꼭|바로|따로|보통).{0,8}", p.evaluate("() => document.querySelector('#view').textContent"))]
+    ok(not words, "W55 learn words: none of the four (%r)" % words[:6])
+    # A over B: amp over amp, cab over cab; the order of a switch sequence; Main first
+    go(p, "#learn--tut--T02")
+    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .step')).slice(0, 2).map(s => Array.from(s.querySelectorAll('.stk')).map(k => Array.from(k.querySelectorAll('.plt')).map(x => x.getAttribute('data-sg') + ' ' + x.getAttribute('data-st'))))")
+    ok(r == [[["k-amp on", "k-amp off"]], [["k-amp on", "k-amp off"], ["k-cab on", "k-cab off"]]], "W55 learn T02: a stack is one block, A over B (%r)" % r)
+    SEQ = """s => Array.from(document.querySelectorAll(s)).map(w => { const o = []; w.querySelectorAll('.fsg, .fsa').forEach(e => o.push(e.classList.contains('fsa') ? '>' : e.getAttribute('data-sg') + (e.querySelector('text') ? Array.from(e.querySelectorAll('text')).map(t => t.textContent).join('+') : ''))); return o.join(' '); })"""
+    go(p, "#learn--tut--T07")
+    r = [p.evaluate(SEQ, "#view .way"), p.evaluate(SEQ, "#view .wrns .wr"), p.evaluate("() => Array.from(document.querySelectorAll('#view .nw')).map(e => [e.textContent.trim().replace(/\\s+/g, ' ').slice(0, 14), Math.round(e.getBoundingClientRect().height)])")]
+    ok(r[0] == ["hold1 > tap1", "hold1 > tap2", "hold1 > hold2", "hold1 > tap3 > tap1"] and r[1] == ["hold1 > tap3 > tap2 hold1 > tap3 > hold2"] and len(r[2]) == 4 and all(h < 32 for _, h in r[2]), "W55 learn T07: one switch after another has its arrow, a name and its switches stay on one line (%r)" % r)
+    go(p, "#learn--tut--A04")
+    r = p.evaluate("() => { const s = document.querySelectorAll('#view .step')[1], w = s.querySelector('.swn'), u = s.querySelector('.uset'); return [w ? w.innerText.trim() : '', !!(w && u && (w.compareDocumentPosition(u) & 4)), Array.from(s.querySelectorAll('.stab')).map(e => e.textContent), Array.from(s.querySelectorAll('.ur')).map(e => e.innerText.replace(/\\s+/g, ' '))]; }")
+    ok(r == ["Main 먼저 낮춤 → NAM 블록 → Model", True, ["메타데이터 있음", "메타데이터 없음"], ["Calibrate Input On", "Output Mode Calibrated", "Output Mode Normalize"]], "W55 learn A04: Main down comes first, the two cases are named (%r)" % r)
+    go(p, "#learn--sound")
+    r = p.evaluate("() => [Array.from(document.querySelectorAll('#view .snd-fs thead th')).map(e => e.innerText.replace(/\\s+/g, ' ').trim()), Array.from(document.querySelectorAll('#view .snd-fs tbody th')).map(e => e.innerText.trim())]")
+    ok(r == [["뱅크", "1 재생", "2 구간", "3 감기", "4 곡", "5 볼륨", "6 속도"], ["FS1", "FS2"]], "W55 learn sound: a word for every bank, the switches in letters (%r)" % r)
+    ok(p.evaluate(SEQ, "#view .snds .way") == ["", "hold1 > tap3 > hold2"], "W55 learn sound: the way while playing is an order")
+    go(p, "#learn--fx--chain")
+    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .fx-posl .chainstrip')).filter(c => c.offsetParent).map(c => [Array.from(new Set(Array.from(c.querySelectorAll('.plt')).map(e => Math.round(e.getBoundingClientRect().top)))), Array.from(c.children).some(l => parseFloat(getComputedStyle(l).borderTopWidth) > 0)])")
+    ok(len(r) >= 8 and all(len(a) == 1 and not b for a, b in r), "W55 learn order: the plates of a chain stand on one line, no rule over them (%r)" % r[:4])
+
+    # ---- 2. the effects
+    go(p, "#learn--fx")
+    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .fx-cats a')).map(a => [a.getAttribute('aria-label'), (a.querySelector('.fxmini') || { innerHTML: '' }).innerHTML, !!a.querySelector('.plt'), a.innerText.trim()])")
+    ok(len(r) == len(LJ["order"]) and len(set(x[1] for x in r)) == len(r) and all(len(x[1]) > 60 and "class=\"w" in x[1] and x[2] for x in r), "W55 learn effects: %d kinds, each with a drawing of its own of the sound before and after" % len(r))
+    ok(all(LJ["cats"][k]["one"] in x[0] and LJ["cats"][k]["one"] not in x[3] for k, x in zip(LJ["order"], r)), "W55 learn effects: the sentence is the row's name, not on the row")
+    ends = 0
+    for k in LJ["order"]:
+        L = LJ["cats"][k]
+        go(p, "#learn--fx--" + k)
+        p.click("[data-fxtab=knob]")
+        r = p.evaluate("() => { " + JT + KP + """ return Array.from(document.querySelectorAll('#view .kped')).map(d => ({ ped: d.querySelector('.pn').textContent, dl: jt(d.querySelector('dl')), kn: Array.from(d.querySelectorAll('.kpk')).map(k => ({ key: k.querySelector('b').firstChild.data,
+            at: kp(k), dial: !!k.querySelector('.knb'), opt: Array.from(k.querySelectorAll('.pkc > span')).map(e => e.textContent), on: Array.from(k.querySelectorAll('.pkc > .on')).map(e => e.textContent), ends: Array.from(k.querySelectorAll('.pke span')).map(e => e.textContent).filter(Boolean), say: k.innerText.replace(/\\s+/g, ' '), q: Array.from(k.querySelectorAll('.ct')).map(e => e.getAttribute('aria-label')) })) })); }""")
+        want, bad = {}, []  # what the data asks: {(pedal, knob): (its own start, the key is not in the catalog, its options by hand)}
+        for kn in L["knobs"]:
+            for x in kn[3] if isinstance(kn[3], list) else [kn[3]]:
+                f = x.split("|")
+                own = (f[2:3] if f[1].startswith("=") else f[3:4]) or [kn[2]]
+                want[(f[0].rstrip("?"), kn[0])] = ("" if own[0] == "-" else own[0], f[0].endswith("?"), [o for o in f[1][1:].split("/") if o] if f[1].startswith("=") else None)
+        seen = {(d["ped"], x["key"]): x for d in r for x in d["kn"]}
+        ok(set(seen) == set(want) and all(x["ends"] or x["opt"] for x in seen.values()), "W55 learn %s: %d knobs on %d pedals, their ends or choices named (%r)" % (k, len(seen), len(r), sorted(set(seen) ^ set(want))[:4]))
+        peds = [q for d in r for q in d["ped"].split(" · ")]
+        ok(len(peds) == len(set(peds)), "W55 learn %s: a block stands on one pedal of its own or with blocks that have the same knobs (%r)" % (k, peds))
+        for (ped, key), x in seen.items():
+            start, free, hand = want.get((ped, key), ("", False, None))
+            ps = [cat(q).get(nm(key)) for q in ped.split(" · ")]
+            say, v = bare(start), num(bare(start))
+            if free:
+                if x["at"] is not None or any(o not in (hand or []) for o in x["opt"]):
+                    bad.append((ped, key, "no range in the catalog, yet a pointer"))
+                continue
+            if not all(ps):
+                bad.append((ped, key, "a block of this pedal has no such parameter"))
+                continue
+            if x["opt"] or ps[0].get("options"):
+                has = [set(o.lower() for o in (q.get("options") or ["Off", "On"])) for q in ps]
+                named = [o.lower().strip() for o in re.split(r" 또는 | / ", say)] if say else []
+                lit = sorted(named) if named and all(o in has[0] for o in named) else []
+                if not all(o.lower() in h for o in x["opt"] for h in has) or sorted(o.lower() for o in x["on"]) != lit:
+                    bad.append((ped, key, "choices", x["opt"], x["on"], lit))
+                continue
+            lo, hi = [set((q.get("min"), q.get("max")) for q in ps), None]
+            if len(lo) != 1:
+                bad.append((ped, key, "one drawing, two ranges", lo))
+                continue
+            lo, hi = lo.pop()
+            at = None if v is None or not lo <= v <= hi else (v - lo) / (hi - lo)
+            if v is not None and at is None:
+                bad.append((ped, key, "the start is not in the range", v, lo, hi))
+            if (at is None) != (x["at"] is None) or (at is not None and abs(at - x["at"]) > .012):
+                bad.append((ped, key, "pointer", x["at"], "want", at))
+        ok(not bad, "W55 learn %s: every knob is one its blocks have, turned to its start value on the block's own range (%r)" % (k, bad[:4]))
+        ends += len(seen)
+        gone = []  # closed: the start value and the sign of what it rests on are in sight
+        for (ped, key), x in seen.items():
+            start = want.get((ped, key), ("",))[0]
+            if start and not x["on"] and not (bare(start).replace("-", "−", 1).lower() if bare(start).startswith("-") else bare(start).lower()) in x["say"].lower():
+                gone.append((ped, key, start, x["say"]))
+            if [w for w in re.findall(r"\[(추론|실험값)", start) if w not in " ".join(x["q"])]:
+                gone.append((ped, key, start, x["q"]))
+        ok(not gone, "W55 learn %s: the start value and its proof stand beside the knob, nothing opened (%r)" % (k, gone[:3]))
+        ok(all(any(not [w for w in FACTS.facts(x[1], d["dl"] + " 공식 추론 실험값 실기확인 미검증") if not re.match(r"^S\d+", w)] for d in r) for x in L["knobs"]), "W55 learn %s: what a knob does is one tap behind it" % k)
+        ok(p.evaluate("k => document.querySelectorAll('#view .fx-pane[data-pane=mix] .chn .plt:not(.same)').length", k) >= 1, "W55 learn %s: its place in the order is lit" % k)
+    ok(ends > 110, "W55 learn effects: all knobs drawn (%d)" % ends)
+    go(p, "#learn--fx--chain")
+    ok(p.locator("#view .fx-ladder li .plt").count() >= 9 and p.locator("#view .fx-ladder details[open]").count() == 0 and "추적" in p.locator("#view .fx-ladder li").first.text_content(), "W55 learn order: a plate and a name a place, the reason one tap behind")
+
+    # ---- 3. the dictionary, a model, the recipes, the map
+    go(p, "#learn--effects")
+    r = p.evaluate("() => [Array.from(document.querySelectorAll('#view .mk a')).map(a => [a.getAttribute('href'), Number(a.querySelector('.n').textContent), !!a.querySelector('.plt')]), FLEX.models.length]")
+    ok(sum(x[1] for x in r[0]) == r[1] and len(r[0]) >= 13 and all(x[2] for x in r[0]), "W55 learn dictionary: it opens with the kinds, %d models in %d kinds" % (r[1], len(r[0])))
+    seen, words = set(), ""
+    for h, n, _ in r[0]:
+        go(p, h)
+        while p.locator("[data-mmore]").count():
+            p.click("[data-mmore]")
+        l = p.evaluate("() => [document.querySelectorAll('#view ul.list > li').length, Array.from(document.querySelectorAll('#view ul.list a')).map(a => a.getAttribute('href')), document.querySelector('#view').textContent]")
+        ok(l[0] == n, "W55 learn dictionary %s: %d models" % (h, l[0]))
+        seen |= set(l[1])
+        words += " " + l[2].replace("\n", " ") + " " + " ".join(p.evaluate("() => Array.from(document.querySelectorAll('#view ul.list a *')).map(e => e.textContent)"))
+    ok(len(seen) == r[1], "W55 learn dictionary: every model has its kind (%d)" % len(seen))
+    go(p, "#learn--effects")
+    words += " " + FACTS.now(p)["t"]
+    lost = FACTS.facts(FACTS.base("rec", "#learn--effects"), words, {"이펙트": "the kinds themselves", "보기": "더 보기 is on the lists", "더": "", "남은": "", "340": "how many were not shown"})
+    ok(lost == [], "W55 learn dictionary: what the list of v0.34.0 showed is under the kinds (%r)" % lost[:8])
+    p.fill("#mq", "klon")
+    p.wait_for_selector('#view ul.list a[href="#learn--model--k-drive"]', timeout=4000)
+    ok(p.locator("#view ul.list .plt").count() == p.locator("#view ul.list > li").count(), "W55 learn dictionary: a word typed gives the models with the plate of their kind")
+    p.fill("#mq", "")
+    p.wait_for_selector("#view .mk", timeout=4000)
+    go(p, "#learn--model--k-drive")
+    r = p.evaluate("() => [Array.from(document.querySelectorAll('#view .orig .kpk')).map(e => e.innerText.replace(/\\s+/g, ' ')), document.querySelectorAll('#view .prm li').length, document.querySelectorAll('#view .prm .rng').length]")
+    ok(r[0] == ["Gain → Drive", "Treble → Tone", "Output → Level"] and r[1] == 3 and r[2] == 3, "W55 learn model: the original's knobs with the unit's name under each, the ranges as scales (%r)" % r)
+    go(p, "#learn--tones")
+    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .tnl a')).map(a => [a.getAttribute('aria-label'), a.querySelectorAll('.chn .plt').length])")
+    ok(len(r) == len(NJ) and all(any(t["purpose"] in x[0] and t["amp"][0] in x[0] and x[1] == len(t["pre"]) + 2 + len(t["post"]) for x in r) for t in NJ), "W55 learn recipes: a row is the name and its blocks, what it is for in the row's name")
+    bad, n = [], 0
+    for x in NJ:
+        go(p, "#learn--tone--" + x["id"])
+        rows = p.evaluate("() => { " + KP + " return Array.from(document.querySelectorAll('#view .blkl > li')).map(l => [l.querySelector('b').textContent, Array.from(l.querySelectorAll('.sk')).map(e => [e.querySelector(':scope > span').textContent, kp(e)])]); }")
+        for (b, kn), (b0, st0) in zip(rows, x["pre"] + [x["amp"]] + [[x["cab"][0], ""]] + x["post"]):
+            ps = CATB["revalveramp" if re.match(r"\d\d (Peavey|Tangerine)", b) else "amp"] if b == x["amp"][0] else cat(b)
+            want = {}
+            for y in re.split(r", (?![^(]*\))", st0):
+                m = re.match(r"([A-Z][A-Za-z0-9 -]*?) (-?\d+(?:\.\d+)?)$", y)
+                q = m and ps.get("gaina" if b == x["amp"][0] and m.group(1) == "Gain" else nm(m.group(1)))
+                if q and not q.get("options") and q.get("min") is not None and q["min"] <= float(m.group(2)) <= q["max"]:
+                    want[m.group(1) + " " + m.group(2)] = (float(m.group(2)) - q["min"]) / (q["max"] - q["min"])
+            n += len(want)
+            got = {a: v for a, v in kn}
+            if set(got) != set(want) or any(got[a] is None or abs(got[a] - want[a]) > .012 for a in want):
+                bad.append((x["id"], b, got, want))
+    ok(not bad and n > 100, "W55 learn recipes: %d values as knobs, each where it stands on the block's own range (%r)" % (n, bad[:3]))
+    go(p, "#learn--tone--C01")
+    r = p.evaluate("() => Array.from(document.querySelectorAll('#view .blkl .sk')).map(e => e.textContent)")
+    ok(["Gain 25", "Bass 40", "Mid 50", "Treble 55"] == r[1:5], "W55 learn recipe: its values as knobs (%r)" % r)
+    PU = "() => Array.from(document.querySelectorAll('#view .pus rect')).map(e => e.getAttribute('class') + ' ' + (Number(e.getAttribute('x')) < 45 ? 'neck' : 'bridge'))"
+    for h, want in (("C01", {"fl neck", "fl bridge"}), ("C02", {"fl neck", "tr bridge"}), ("C03", {"ol neck", "fl bridge"}), ("D06", {"tr neck", "fl bridge"}), ("L14", {"tr neck", "tr bridge"})):
+        go(p, "#learn--tone--" + h)
+        r = p.evaluate(PU)
+        ok(set(r) == want and len(r) == 3, "W55 learn %s: the guitar has a neck single coil and a bridge humbucker, 중간 is both, one after 또는 an outline (%r)" % (h, r))
+    go(p, "#learn--map")
+    r = p.evaluate("() => Array.from(document.querySelectorAll('#view details.mapch')).map(d => [d.querySelectorAll('.mst i').length, d.querySelectorAll('.mmap li').length])")
+    ok(all(a == b for a, b in r) and sum(a for a, b in r) == p.locator("#view .mmap .badge").count(), "W55 learn map: a square a section (%r)" % r)
+    c.close()
+
+    # ---- 4. at every size
+    LOOK = """() => { const out = [], v = document.getElementById('view'), lin = x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }, L = c => .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]);
+        const P = s => { const m = s.match(/[\\d.]+/g).map(Number); return m.length < 4 ? m.concat([1]) : m; }, over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3]));
+        const bg = e => { const l = []; for (; e; e = e.parentElement) { const c = P(getComputedStyle(e).backgroundColor); if (c[3] > 0) l.push(c); if (c[3] === 1) break; } let b = [11, 11, 13]; l.reverse().forEach(c => { b = over(c, b); }); return b; };
+        if (document.documentElement.scrollWidth > innerWidth) out.push('sideways ' + document.documentElement.scrollWidth);
+        const w = document.createTreeWalker(v, NodeFilter.SHOW_TEXT);
+        while (w.nextNode()) { const t = w.currentNode, e = t.parentElement; if (!t.data.trim() || e.closest('svg, .vh, option, details:not([open]) > :not(summary)') || !e.offsetParent) continue; const r = document.createRange(); r.selectNodeContents(t); const b = r.getBoundingClientRect(); if (b.width < 2) continue;
+          const g = bg(e), c = over(P(getComputedStyle(e).color), g), x = L(c), y = L(g), k = (Math.max(x, y) + .05) / (Math.min(x, y) + .05); if (k < 4.5) out.push('contrast ' + k.toFixed(2) + ' ' + t.data.trim().slice(0, 20));
+          if (!e.closest('.seg') && (b.right > innerWidth + 1 || b.left < -1)) out.push('cut ' + t.data.trim().slice(0, 20)); }
+        v.querySelectorAll('a, button, summary, select').forEach(e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (!e.offsetParent || !r.width || s.display === 'inline' || e.closest('.chips, .rgs')) return; if (r.height < 43.5) out.push('small ' + e.tagName + ' ' + (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 20) + ' ' + r.height.toFixed(0)); });
+        const n = Array.from(v.querySelectorAll('.btn.pri')).filter(e => e.offsetParent && !e.closest('details:not([open])')).length; if (n > 1) out.push('strong buttons ' + n); return out; }"""
+    # as Safari sets it: 6 % wider, and no line ends at a tight '·' (a word joiner on both sides) unless a <wbr> stands there
+    WIDE = """() => { const s = document.createElement('style'), w = document.createTreeWalker(document.getElementById('view'), NodeFilter.SHOW_TEXT); s.id = 'wide'; s.textContent = '#view *{letter-spacing:.06em!important}'; document.head.appendChild(s);
+        while (w.nextNode()) w.currentNode.data = w.currentNode.data.replace(/([^\\s])·(?=[^\\s])/g, '$1\\u2060·\\u2060'); }"""
+    NARROW = """() => { const w = document.createTreeWalker(document.getElementById('view'), NodeFilter.SHOW_TEXT); document.getElementById('wide').remove(); while (w.nextNode()) w.currentNode.data = w.currentNode.data.replace(/\\u2060/g, ''); }"""
+    HS = ["#learn"] + ["#learn--tut--" + x for x in ("F01", "F02", "F03", "F07", "T03", "T07", "G01", "A02", "A03")] + ["#learn--first", "#learn--advanced", "#learn--fx", "#learn--fx--comp", "#learn--fx--cab", "#learn--fx--pitch", "#learn--fx--delay", "#learn--fx--chain", "#learn--effects", "#learn--effects--amp", "#learn--model--k-drive",
+          "#learn--tones", "#learn--tone--C01", "#learn--tone--L10", "#learn--map", "#learn--fb", "#learn--rhythm", "#learn--sound"]
+    for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4"), ((320, 568), "1.4")):
+        c, p = phone("rec", vp, uiz)
+        for h in HS:
+            go(p, h)
+            if h.startswith("#learn--fx--") and h != "#learn--fx--chain":
+                p.click("[data-fxtab=knob]")
+            for opened in (False, True):
+                if opened:
+                    p.evaluate("() => document.querySelectorAll('#view details').forEach(d => { d.open = true; })")
+                r = p.evaluate(LOOK)
+                if not opened:  # Safari sets a line a little wider than Chromium: 6 % more here, and nothing may be cut
+                    p.evaluate(WIDE)
+                    q = [x for x in p.evaluate(LOOK) if re.match("sideways|cut", x)]
+                    p.evaluate(NARROW)
+                    ok(q == [], "W55 learn %s %dx%d%s, as wide as in Safari: nothing cut (%r)" % (h, vp[0], vp[1], " large text" if uiz else "", q[:5]))
+                ok(r == [], "W55 learn %s %dx%d%s%s: no sideways scroll, nothing cut, 44 px, 4.5:1, one strong button (%r)" % (h, vp[0], vp[1], " large text" if uiz else "", ", folds open" if opened else "", r[:5]))
+        c.close()
+
+    # ---- 5. nothing is lost, in fewer letters
+    DRAW = ["MAIN", "엔코더", "페달", "EXP", "FS1", "FS2", "FS3", "누를"]  # the names on the old drawing of the unit under every step; the new one lights the place, the words are beside it
+    DROP = {"#learn--first": ["열기", "바로가기"], "#learn--tone": ["따로"],  # 튜토리얼 열기: the row opens it
+            "#learn--compare": ["추가하세요"], "#learn--tut--F01": ["바로"], "#learn--tut--T01": ["바로"], "#learn--tut--T02": ["따로"], "#learn--tut--G02": ["따로", "둠"], "#learn--tut--A04": ["바로", "뒤일"], "#learn--fx--lab": ["듣습니다"], "#learn--sound": ["메뉴"], "#learn--tones": ["값은"]}
+    MOST = {"tut": .72, "#learn--fx": .3, "#learn--fx--chain": .6, "#learn--fx--lab": .6, "#learn--tones": .5, "#learn--model--k-drive": .67, "#learn--effects": .2, "#learn--sound": .75, "#learn--feature": .67, "#learn--advanced": .67, "#learn--rhythm": .7}
+    c, p = phone("rec")
+    known = [h for h in json.load(open(FACTS.FILE, encoding="utf-8"))["rec"] if h.startswith("#learn--")]
+    for h in known:
+        go(p, h)
+        old, new = FACTS.base("rec", h), FACTS.now(p)
+        drop = DROP.get(h, []) + (DRAW + ["순서대로", "항목", "에서는"] if "--tut--" in h else ["목적", "픽업", "노브", "항목", "목록", "아래"] if "--tone--" in h else [])
+        lost = [] if h == "#learn--effects" else FACTS.facts(old, new, drop)
+        ok(lost == [], "W55 facts %s: every fact of v0.34.0 is there (%r)" % (h, lost[:8]))
+        most = MOST.get(h, MOST["tut"] if "--tut--" in h else 0)
+        ok(not most or new["n"] <= old["n"] * most, "W55 letters %s: %d, were %d" % (h, new["n"], old["n"]))
+    ok(len(known) > 50, "W55 facts: every screen of 배우기 asked (%d)" % len(known))
+    c.close()
+    ok(not errs, "W55 learn: page errors %r" % errs[:3])
 
 
 def main():
