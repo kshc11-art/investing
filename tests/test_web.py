@@ -26225,6 +26225,11 @@ def w46_find(browser, kw):
     ctx.close()
 
 
+# v0.34.2 a value of the remote turns by a sideways drag at once, no longer up and down after a rest of 0.15 s: the words of the
+# old way on #remote--daily that went with it (w47_remote, w55_dev)
+DRAG_342 = dict.fromkeys(("0.15", "누른", "위아래로", "누르기만"), "the drag of a value changed")
+
+
 def w47_remote(browser, kw):
     """v0.28.0 (GPT review v0.9.0 U9, plan ruling 6): #remote is a hub in the shape of #tone: 기기 조작 열기 (the shared
     remote row) and 사용법 읽기 (five rows); each row opens one task screen (#remote--setup, --daily, --help, --update,
@@ -26353,9 +26358,7 @@ def w47_remote(browser, kw):
             hs = hs + (["앱 안에서 열었을 때"] if k == "help" and ua else [])
             heads = [cd[0] for cd in s["cards"]]
             was, new = FACTS.base("rec", "#remote--" + k), FACTS.now(p)
-            lost = FACTS.facts(was, new, dict({"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"},
-                                              # v0.34.2 a value turns by a sideways drag at once, no longer up and down after a rest of 0.15 s
-                                              **(dict.fromkeys(("0.15", "누른", "위아래로", "누르기만"), "the drag of a value changed") if k == "daily" else {})))
+            lost = FACTS.facts(was, new, dict({"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"}, **(DRAG_342 if k == "daily" else {})))
             vt = said(p)
             seen.append(vt)
             ok(heads == hs and not [f for f in facts if f not in vt] and not lost,
@@ -34650,7 +34653,7 @@ def w55_dev(browser, kw):
     for h, most in MOST.items():
         go(p, h)
         old, new = FACTS.base("rec", h), FACTS.now(p)
-        lost = FACTS.facts(old, new, {"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"})
+        lost = FACTS.facts(old, new, dict({"더는": "하나 더는 reads 하나 더)은 since v0.34.0 went out"}, **(DRAG_342 if h == "#remote--daily" else {})))
         ok(lost == [], "W55 dev facts %s: nothing lost (%r)" % (h, lost))
         ok(new["n"] <= old["n"] * most, "W55 dev letters %s: %d, were %d" % (h, new["n"], old["n"]))
 
