@@ -1670,7 +1670,15 @@
     var key = ph + ':' + (shift || 0) + ':' + ac.sampleRate;
     if (FXD.bufs[key]) return FXD.bufs[key];
     var p = FXPH[ph], sr = ac.sampleRate, beat = 60 / p.bpm, len = Math.ceil((p.len * beat + 0.05) * sr), out = new Float32Array(len), peak = 0, i;
-    p.n.forEach(function (ev) {
+    if (shift === 'saw') p.n.forEach(function (ev, j) {
+      var nx = (j + 1 < p.n.length ? p.n[j + 1][0] : p.len) * beat;
+      ev[1].split(' ').forEach(function (nm) {
+        [0.997, 1.003].forEach(function (dt, z) {
+          var f = 440 * Math.pow(2, (fxMidi(nm) - 69) / 12) * dt, ph0 = z * 0.5, t0 = Math.floor(ev[0] * beat * sr), n = Math.min(len - t0, Math.floor((nx - ev[0] * beat) * sr)), g, d = f / sr;
+          for (i = 0; i < n; i++) { g = Math.min(1, i / (0.004 * sr), (n - i) / (0.01 * sr)); ph0 += d; if (ph0 >= 1) ph0 -= 1; out[t0 + i] += (ph0 * 2 - 1 - (ph0 < d ? Math.pow(ph0 / d - 1, 2) * -1 : ph0 > 1 - d ? Math.pow((ph0 - 1) / d + 1, 2) : 0)) * g; }
+        });
+      });
+    }); else p.n.forEach(function (ev) {
       ev[1].split(' ').forEach(function (nm, k) {
         var f = 440 * Math.pow(2, (fxMidi(nm) + (shift || 0) - 69) / 12), N = Math.max(2, Math.round(sr / f)), ring = new Float32Array(N), idx = 0;
         var t0 = Math.floor((ev[0] * beat + k * 0.012) * sr), n = Math.min(len - t0, Math.floor((p.pm ? 0.35 : 3.2) * sr)), vel = 0.6 + 0.4 * Math.random();
@@ -1697,6 +1705,8 @@
     }
     return ir;
   }
+  // how long the room of a demo sounds, in seconds
+  function fxSecs(id, v) { return id === 'spring' ? 0.55 + v / 100 * 3 : 0.6 + v / 100 * 3.4; }
   function fxCurve(k, kind) {
     var n = 2048, c = new Float32Array(n), i, x;
     for (i = 0; i < n; i++) {
@@ -1727,33 +1737,72 @@
       var cp = ac.createDynamicsCompressor(), mk = ac.createGain();
       up.amount = function (v) { cp.threshold.value = -8 - v * 0.4; cp.ratio.value = 2 + v * 0.14; mk.gain.value = Math.pow(10, (v * 0.05) / 20); };
       cp.attack.value = 0.01; cp.release.value = 0.25; up.amount(S('amount', 60));
-      chain([I, cp, mk, O]);
+      // in the unit's own scales: dB, n : 1, ms, dB. The node adds a make-up of its own; cpm takes it out again, so 보충 이득 alone makes it louder
+      var cpm = ac.createGain(), cpd = ac.createGain(), cq = {};
+      var fit = function () { var t = cp.threshold.value, x = cp.ratio.value, full = t * (1 - 1 / x); cpm.gain.value = cq.own ? Math.pow(10, full * 0.6 / 20) : 1; };
+      up.threshold = function (v) { cq.own = 1; cp.threshold.value = v; fit(); }; up.ratio = function (v) { cq.own = 1; cp.ratio.value = Math.max(1, Math.min(20, v)); fit(); };
+      up.attack = function (v) { cp.attack.value = v / 1000; }; up.release = function (v) { cp.release.value = Math.min(1, v / 1000); };
+      up.gain = function (v) { mk.gain.value = Math.pow(10, v / 20); }; up.mix = function (v) { cpd.gain.value = 1 - v / 100; cpx.gain.value = v / 100; };
+      var cpx = ac.createGain(); cpd.gain.value = 0;
+      if (set.threshold !== undefined) { cp.knee.value = 6; ['threshold', 'ratio', 'attack', 'release', 'gain'].forEach(function (k) { up[k](S(k, { threshold: -24, ratio: 3, attack: 10, release: 120, gain: 0 }[k])); }); }
+      if (set.mix !== undefined) up.mix(S('mix', 100));
+      chain([I, cp, cpm, mk, cpx, O]); I.connect(cpd); cpd.connect(O);
     } else if (id === 'boost' || id === 'od' || id === 'dist' || id === 'fuzz') {
       var pre = ac.createGain(), mid = bq('peaking', 720, 0.8, id === 'od' ? 6 : 0), hp = bq('highpass', id === 'fuzz' ? 40 : 120, 0.7), sh = ac.createWaveShaper(), tone = bq('lowpass', 3000, 0.7), lvl = ac.createGain(), c1 = cab();
       sh.oversample = '4x';
       var kind = id === 'dist' ? 'hard' : (id === 'fuzz' ? 'fuzz' : 'soft');
       up.drive = up.fuzz = function (v) { var k = id === 'boost' ? 1.6 : (id === 'od' ? 1.5 + v / 12 : (id === 'dist' ? 3 + v / 5 : 6 + v / 3)); sh.curve = fxCurve(k, kind); pre.gain.value = id === 'fuzz' ? 2 : 1; };
-      up.level = function (v) { pre.gain.value = 1 + v / 12; sh.curve = fxCurve(1.2 + v / 40, 'soft'); };
+      // before the pedal: the guitar's volume (an A taper, about 10 dB from 10 to 7) and the low end; after it: its level, and an amp it pushes
+      var gv = ac.createGain(), bs = bq('lowshelf', 160, undefined, 0), lv2 = ac.createGain(), ag0 = ac.createGain(), as0 = ac.createWaveShaper(), ao0 = ac.createGain(); as0.oversample = '4x';
+      up.gvol = function (v) { gv.gain.value = v <= 0 ? 0 : Math.pow(10, (v - 10) * 3.3 / 20); }; up.bass = function (v) { bs.gain.value = (v - 50) * 0.3; }; up.hump = function (v) { mid.gain.value = v; };
+      up.amp = function (v) { ag0.gain.value = v > 0 ? 1.6 + v * 0.26 : 1; as0.curve = v > 0 ? fxCurve(2.5, 'soft') : null; ao0.gain.value = v > 0 ? 0.1 : 1; };
+      if (id === 'boost') up.level = function (v) { pre.gain.value = 1 + v / 12; sh.curve = fxCurve(1.2 + v / 40, 'soft'); };
+      else up.level = function (v) { lv2.gain.value = Math.pow(10, (v - 50) * 0.24 / 20); };
+      ['gvol', 'bass', 'hump', 'amp'].concat(id === 'boost' ? [] : ['level']).forEach(function (k) { if (set[k] !== undefined) up[k](S(k)); });
       up.tone = function (v) { tone.frequency.value = 900 + v * 60; };
       if (id === 'boost') up.level(S('level', 60)); else up.drive(S(id === 'fuzz' ? 'fuzz' : 'drive', 60));
-      up.tone(S('tone', 50)); lvl.gain.value = id === 'fuzz' || id === 'dist' ? 0.2 : (id === 'boost' ? 0.26 : 0.32);
+      up.tone(S('tone', 50)); lvl.gain.value = id === 'fuzz' || id === 'dist' ? 0.11 : (id === 'boost' ? 0.19 : 0.2); // about as loud as the phrase without it: the ear takes the louder one for the better one
       if (lab) { lvl.gain.value = { boost: 0.9, od: 0.6 }[id] || 0.45; chain([I, pre, hp, mid, sh, tone, lvl, O]); }
-      else { chain([I, pre, hp, mid, sh, tone, lvl, c1[0]]); c1[c1.length - 1].connect(O); }
+      else { chain([I, gv, pre, hp, bs, mid, sh, tone, lvl, lv2, ag0, as0, ao0, c1[0]]); c1[c1.length - 1].connect(O); }
     } else if (id === 'eq') {
       var lo = bq('lowshelf', 120, undefined, 0), md = bq('peaking', 800, 0.9, 0), hi = bq('highshelf', 3200, undefined, 0);
       up.low = function (v) { lo.gain.value = (v - 50) * 0.24; }; up.mid = function (v) { md.gain.value = (v - 50) * 0.24; }; up.high = function (v) { hi.gain.value = (v - 50) * 0.24; };
+      var eh = bq('highpass', 20, 0.7), el = bq('lowpass', 20000, 0.7), eo = ac.createGain();
+      up.midf = function (v) { md.frequency.value = v; }; up.midq = function (v) { md.Q.value = v; }; up.hp = function (v) { eh.frequency.value = v; }; up.lp = function (v) { el.frequency.value = Math.min(v, ac.sampleRate * 0.45); }; up.level = function (v) { eo.gain.value = Math.pow(10, v / 20); };
       up.low(S('low', 70)); up.mid(S('mid', 30)); up.high(S('high', 65));
-      chain([I, lo, md, hi, O]);
+      ['midf', 'midq', 'hp', 'lp', 'level'].forEach(function (k) { if (set[k] !== undefined) up[k](S(k)); });
+      chain([I, eh, lo, md, hi, el, eo, O]);
     } else if (id === 'wah' || id === 'autowah') {
       var wf = bq('bandpass', 700, 5), wg = ac.createGain(), wd = ac.createGain(); wg.gain.value = 3.2; wd.gain.value = 0.15;
       chain([I, wf, wg, O]); I.connect(wd); wd.connect(O);
+      var wfall = 0.18; up.q = function (v) { wf.Q.value = 1 + v / 100 * 11; wg.gain.value = 1.6 + v / 100 * 4; }; if (set.q !== undefined) up.q(S('q')); up.fall = function (v) { wfall = 0.05 + v / 100 * 0.6; }; if (set.fall !== undefined) up.fall(S('fall'));
       if (id === 'wah') { up.pedal = function (v) { wf.frequency.setTargetAtTime(400 * Math.pow(5, v / 100), ac.currentTime, 0.03); }; up.pedal(S('pedal', 60)); }
-      else { var sens = 70; up.sens = function (v) { sens = v; }; up.sens(S('sens', 70)); R.onNote = function (t) { var top = 500 + sens * 22; wf.frequency.cancelScheduledValues(t); wf.frequency.setValueAtTime(450, t); wf.frequency.linearRampToValueAtTime(top, t + 0.06); wf.frequency.setTargetAtTime(450, t + 0.08, 0.18); }; }
+      else { var sens = 70; up.sens = function (v) { sens = v; }; up.sens(S('sens', 70)); R.onNote = function (t) { var top = 500 + sens * 22; wf.frequency.cancelScheduledValues(t); wf.frequency.setValueAtTime(450, t); wf.frequency.linearRampToValueAtTime(top, t + 0.06); wf.frequency.setTargetAtTime(450, t + 0.08, wfall); }; }
     } else if (id === 'octave') {
       var mx = mixer(1, 0.6);
       if (lab || (set.mode || 'up') === 'up') { var rs = shaper(1, 'rect'), rh = bq('highpass', 120, 0.7), rl = bq('lowpass', 4000, 0.7); chain([I, rs, rh, rl, mx.w]); }
       else { R.extra = { shift: -12, gain: mx.w }; }
       up.mix = function (v) { mx.w.gain.value = v / 70; }; up.mix(S('mix', 60));
+    } else if (id === 'pitch' || id === 'synth') {
+      var pg = ac.createGain(), pf = bq('lowpass', id === 'synth' ? 1800 : 6000, 0.7), pe = ac.createGain(), pdry = ac.createGain(), patt = 0;
+      chain([pg, pf, pe, O]); I.connect(pdry); pdry.connect(O);
+      R.extra = { shift: id === 'synth' ? 'saw' : Math.round(S('shift', 7)), gain: pg };
+      up.mix = function (v) { pg.gain.value = v / 100 * (id === 'synth' ? 0.9 : 1); pdry.gain.value = id === 'synth' ? 1 - v / 100 : Math.min(1, (100 - v) / 50); }; up.mix(S('mix', 50));
+      up.cutoff = function (v) { pf.frequency.value = 200 * Math.pow(40, v / 100); }; up.reso = function (v) { pf.Q.value = 0.7 + v / 100 * 11; }; up.attack = function (v) { patt = v / 100 * 0.8; };
+      ['cutoff', 'reso', 'attack'].forEach(function (k) { if (set[k] !== undefined) up[k](S(k)); });
+      R.onNote = function (t) { if (patt < 0.01) return; pe.gain.cancelScheduledValues(t); pe.gain.setValueAtTime(0, t); pe.gain.linearRampToValueAtTime(1, t + patt); };
+    } else if (id === 'pan' || id === 'ring') {
+      var rg = ac.createGain(), ro = ac.createOscillator(), rk = ac.createGain(), rd = ac.createGain(); rd.gain.value = 0;
+      if (id === 'ring') { rg.gain.value = 0; rk.gain.value = 1; ro.connect(rk); rk.connect(rg.gain); I.connect(rg); rg.connect(O); I.connect(rd); rd.connect(O); up.freq = function (v) { ro.frequency.value = v; }; up.freq(S('freq', 200)); up.mix = function (v) { rg.gain.value = 0; rk.gain.value = v / 100; rd.gain.value = 1 - v / 100; }; up.mix(S('mix', 50)); }
+      else { var pl = ac.createGain(), pr2 = ac.createGain(), pm = ac.createChannelMerger(2), rn = ac.createGain(); pl.gain.value = pr2.gain.value = 0.7; rn.gain.value = -1; I.connect(pl); I.connect(pr2); pl.connect(pm, 0, 0); pr2.connect(pm, 0, 1); pm.connect(O); ro.connect(rk); rk.connect(pl.gain); rk.connect(rn); rn.connect(pr2.gain); up.hz = function (v) { ro.frequency.value = v; }; up.rate = function (v) { up.hz(0.1 + v / 100 * 7.9); }; up.depth = function (v) { rk.gain.value = v / 100 * 0.7; }; up.rate(S('rate', 15)); up.depth(S('depth', 80)); }
+      ro.start(); stops.push(ro);
+    } else if (id === 'rotary') {
+      // a horn that comes and goes: its pitch, its loudness and its side move together, the two sides against each other
+      var rh2 = bq('highpass', 120, 0.7), ra = ac.createDelay(0.05), rb = ac.createDelay(0.05), rga = ac.createGain(), rgb = ac.createGain(), rmg = ac.createChannelMerger(2), ls = [];
+      ra.delayTime.value = rb.delayTime.value = 0.004; rga.gain.value = rgb.gain.value = 0.7; I.connect(rh2); rh2.connect(ra); rh2.connect(rb); ra.connect(rga); rb.connect(rgb); rga.connect(rmg, 0, 0); rgb.connect(rmg, 0, 1); rmg.connect(O);
+      ls = [lfo(1, 0.0006, ra.delayTime), lfo(1, -0.0006, rb.delayTime), lfo(1, 0.25, rga.gain), lfo(1, -0.25, rgb.gain)];
+      up.hz = function (v) { ls.forEach(function (x) { x.o.frequency.value = v; }); }; up.rate = function (v) { up.hz(0.5 + v / 100 * 6.5); }; up.depth = function (v) { [0.0008, -0.0008, 0.35, -0.35].forEach(function (a, j) { ls[j].g.gain.value = a * v / 100; }); };
+      up.rate(S('rate', 10)); up.depth(S('depth', 70));
     } else if (id === 'chorus' || id === 'vibrato' || id === 'flanger') {
       var dl = ac.createDelay(0.05), dl2 = ac.createDelay(0.05), mg = ac.createChannelMerger(2), fb = ac.createGain(), base = id === 'flanger' ? 0.003 : (id === 'vibrato' ? 0.006 : 0.018);
       dl.delayTime.value = base; dl2.delayTime.value = base;
@@ -1761,39 +1810,52 @@
       I.connect(dl); I.connect(dl2); dl.connect(mg, 0, 0); dl2.connect(mg, 0, 1); mg.connect(m2.w);
       if (id === 'flanger') { dl.connect(fb); fb.connect(dl); up.feedback = function (v) { fb.gain.value = v / 120; }; up.feedback(S('feedback', 60)); }
       var l1 = lfo(1, 0.002, dl.delayTime), l2 = lfo(1, -0.002, dl2.delayTime);
-      up.rate = function (v) { var r = 0.1 + v / 100 * (id === 'vibrato' ? 7 : 3); l1.o.frequency.value = r; l2.o.frequency.value = r; };
+      up.hz = function (v) { l1.o.frequency.value = v; l2.o.frequency.value = v; }; up.rate = function (v) { up.hz(0.1 + v / 100 * (id === 'vibrato' ? 7 : 3)); };
       up.depth = function (v) { var a = (id === 'flanger' ? 0.0025 : (id === 'vibrato' ? 0.004 : 0.006)) * v / 100; l1.g.gain.value = a; l2.g.gain.value = -a; };
-      up.rate(S('rate', 30)); up.depth(S('depth', 60));
+      up.wide = function (v) { wd2 = v / 100; up.depth(dpv); }; up.mix = function (v) { m2.w.gain.value = v / 70; m2.d.gain.value = id === 'vibrato' ? 1 - v / 100 : 0.75; if (id === 'vibrato') m2.w.gain.value = v / 100; };
+      var wd2 = S('wide', 100) / 100, dpv = S('depth', 60), dep0 = up.depth;
+      up.depth = function (v) { dpv = v; dep0(v); l2.g.gain.value = l1.g.gain.value * (1 - 2 * wd2); };
+      up.rate(S('rate', 30)); up.depth(S('depth', 60)); if (set.mix !== undefined) up.mix(S('mix'));
     } else if (id === 'phaser') {
       var ap = [0, 1, 2, 3].map(function () { return bq('allpass', 700, 0.6); }), m3 = mixer(0.7, 0.7);
       chain([I].concat(ap, [m3.w]));
       var lf = ap.map(function (f) { return lfo(0.5, 500, f.frequency); });
-      up.rate = function (v) { lf.forEach(function (x) { x.o.frequency.value = 0.08 + v / 100 * 4; }); };
+      up.hz = function (v) { lf.forEach(function (x) { x.o.frequency.value = v; }); }; up.rate = function (v) { up.hz(0.08 + v / 100 * 4); };
       up.depth = function (v) { lf.forEach(function (x) { x.g.gain.value = 100 + v * 9; }); };
-      up.rate(S('rate', 25)); up.depth(S('depth', 70));
+      var pfb = ac.createGain(), pfd = ac.createDelay(0.01); pfb.gain.value = 0; ap[3].connect(pfb); pfb.connect(pfd); pfd.connect(ap[0]); up.feedback = function (v) { pfb.gain.value = v / 100 * 0.7; }; up.mix = function (v) { m3.w.gain.value = v / 100 * 0.9; };
+      up.rate(S('rate', 25)); up.depth(S('depth', 70)); if (set.feedback !== undefined) up.feedback(S('feedback')); if (set.mix !== undefined) up.mix(S('mix'));
     } else if (id === 'tremolo') {
       var tg = ac.createGain(); tg.gain.value = 0.6; chain([I, tg, O]);
-      var tl = lfo(5, 0.4, tg.gain);
-      up.rate = function (v) { tl.o.frequency.value = 1 + v / 100 * 10; }; up.depth = function (v) { tl.g.gain.value = v / 100 * 0.5; tg.gain.value = 1 - v / 200; };
+      var tl = lfo(5, 0.4, tg.gain), tsh = ac.createWaveShaper(); tl.o.disconnect(); tl.o.connect(tsh); tsh.connect(tl.g);
+      up.shape = function (v) { tsh.curve = v > 0 ? fxCurve(1 + v * v / 100, 'soft') : null; }; if (set.shape !== undefined) up.shape(S('shape'));
+      up.hz = function (v) { tl.o.frequency.value = v; }; up.rate = function (v) { up.hz(1 + v / 100 * 10); }; up.depth = function (v) { tl.g.gain.value = v / 100 * 0.5; tg.gain.value = 1 - v / 200; };
       up.rate(S('rate', 45)); up.depth(S('depth', 70));
     } else if (id === 'delay' || id === 'tape') {
-      var dd = ac.createDelay(2.5), dfb = ac.createGain(), dlp = bq('lowpass', id === 'tape' ? 2600 : 9000, 0.7), m4 = mixer(1, 0.5);
-      I.connect(dd); dd.connect(dlp); dlp.connect(dfb); dfb.connect(dd); dlp.connect(m4.w);
-      if (id === 'tape') lfo(0.7, 0.0015, dd.delayTime);
+      var dd = ac.createDelay(2.5), dfb = ac.createGain(), dlp = bq('lowpass', id === 'tape' ? 2600 : 9000, 0.7), m4 = mixer(1, 0.5), dsh = ac.createWaveShaper(), dhp = bq('highpass', 20, 0.7), dR = ac.createDelay(0.05), dmg = ac.createChannelMerger(2), dk = ac.createGain(), dw = lfo(0.7, id === 'tape' ? 0.0015 : 0, dd.delayTime);
+      I.connect(dsh); dsh.connect(dd); dd.connect(dhp); dhp.connect(dlp); dlp.connect(dfb); dfb.connect(dd); dlp.connect(dmg, 0, 0); dlp.connect(dR); dR.connect(dmg, 0, 1); dmg.connect(dk); dk.connect(m4.w);
+      up.hicut = function (v) { dlp.frequency.value = Math.min(v, ac.sampleRate * 0.45); }; up.locut = function (v) { dhp.frequency.value = v; }; up.wow = function (v) { dw.g.gain.value = v / 100 * 0.005; }; up.wowrate = function (v) { dw.o.frequency.value = v; };
+      up.sat = function (v) { dsh.curve = v > 0 ? fxCurve(0.8 + v / 12, 'soft') : null; }; up.wide = function (v) { dR.delayTime.value = v / 100 * 0.018; };
+      var duck = S('duck', 0); up.duck = function (v) { duck = Math.max(0, v); };
+      R.onNote = function (t) { if (!duck) return; dk.gain.cancelScheduledValues(t); dk.gain.setTargetAtTime(1 - duck / 100, t, 0.015); dk.gain.setTargetAtTime(1, t + 0.4, 0.12); };
+      ['hicut', 'locut', 'wow', 'wowrate', 'sat', 'wide'].forEach(function (k) { if (set[k] !== undefined) up[k](S(k)); });
       up.time_ms = function (v) { dd.delayTime.setTargetAtTime(Math.max(0.03, v / 1000), ac.currentTime, 0.05); };
       up.feedback = function (v) { dfb.gain.value = Math.min(0.85, v / 100 * 0.85); }; up.mix = function (v) { m4.w.gain.value = v / 80; };
       up.time_ms(S('time_ms', 375)); up.feedback(S('feedback', 35)); up.mix(S('mix', 40));
-    } else if (id === 'reverb' || id === 'spring') {
-      var cv = ac.createConvolver(), m5 = mixer(1, 0.4);
-      cv.buffer = fxIR(ac, id === 'spring' ? 1.6 : 0.6 + S('size', 50) / 100 * 3.4, id === 'spring' ? 0.5 : 0.35, id === 'spring');
-      chain([I, cv, m5.w]);
-      up.size = function (v) { cv.buffer = fxIR(ac, 0.6 + v / 100 * 3.4, 0.35, false); }; up.mix = function (v) { m5.w.gain.value = v / 60; };
+    } else if (id === 'reverb' || id === 'spring' || id === 'shimmer') {
+      var cv = ac.createConvolver(), m5 = mixer(1, 0.4), room = function (v) { return fxIR(ac, fxSecs(id, v), id === 'spring' ? 0.5 : 0.35, id === 'spring'); };
+      cv.buffer = room(S('size', id === 'spring' ? 35 : 50));
+      if (id === 'shimmer') { var sg = ac.createGain(); sg.connect(cv); up.oct = function (v) { sg.gain.value = v / 60; }; up.oct(S('oct', 50)); R.extra = { shift: 12, gain: sg }; }
+      var rp = ac.createDelay(0.3), rlp = bq('lowpass', 20000, 0.7), rhp = bq('highpass', 20, 0.7);
+      chain([I, rp, cv, rhp, rlp, m5.w]);
+      up.pre = function (v) { rp.delayTime.value = v / 1000; }; up.hicut = function (v) { rlp.frequency.value = Math.min(v, ac.sampleRate * 0.45); }; up.locut = function (v) { rhp.frequency.value = v; };
+      ['pre', 'hicut', 'locut'].forEach(function (k) { if (set[k] !== undefined) up[k](S(k)); });
+      up.size = function (v) { cv.buffer = room(v); }; up.mix = function (v) { m5.w.gain.value = v / 60; };
       up.mix(S('mix', 40));
     } else if (id === 'swell' || id === 'gate') {
       var vg = ac.createGain(); chain([I, vg, O]);
       var att = 0.5, thr = 50;
       if (id === 'swell') { up.attack = function (v) { att = 0.05 + v / 100 * 0.9; }; up.attack(S('attack', 50)); R.onNote = function (t) { vg.gain.cancelScheduledValues(t); vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(1, t + att); }; }
-      else { up.threshold = function (v) { thr = v; }; up.threshold(S('threshold', 50)); R.noise = true; R.onNote = function (t, next) { vg.gain.cancelScheduledValues(t); vg.gain.setValueAtTime(1, t); var close = Math.min(next, t + 0.25 + (100 - thr) / 100 * 0.6); vg.gain.setTargetAtTime(0.02, close, 0.03); }; }
+      else { up.threshold = function (v) { thr = v; }; up.threshold(S('threshold', 50)); R.noise = true; var grel = 0.03; up.release = function (v) { grel = 0.005 + v / 100 * 0.25; }; if (set.release !== undefined) up.release(S('release')); R.onNote = function (t, next) { vg.gain.cancelScheduledValues(t); vg.gain.setValueAtTime(1, t); var close = Math.min(next, t + 0.25 + (100 - thr) / 100 * 0.6); vg.gain.setTargetAtTime(0.02, close, grel); }; }
     } else if (id === 'cab' && lab) {
       // a cabinet alone: low cut, a box resonance, mic presence, high cut
       var lc = bq('highpass', 90, 0.7), res = bq('peaking', 110, 1.2, 3), pres = bq('peaking', 3000, 1, 5), hc = bq('lowpass', 5200, 0.7), cm = { near: 1, far: 0 }, hv = 50;
@@ -1809,15 +1871,25 @@
       up.gain = function (v) { ag.gain.value = 1 + v / 8; ash.curve = fxCurve(1 + v / 14, 'soft'); ao.gain.value = 0.2 / (1 + v / 40); };
       up.bass = function (v) { ab.gain.value = (v - 50) * 0.24; }; up.mid = function (v) { am.gain.value = (v - 50) * 0.2; }; up.treble = function (v) { atr.gain.value = (v - 50) * 0.24; };
       up.gain(S('gain', 35)); up.bass(S('bass', 50)); up.mid(S('mid', 50)); up.treble(S('treble', 55));
-      chain([I, ahp, ag, ash, ab, am, atr, ao, O]);
+      if (lab) chain([I, ahp, ag, ash, ab, am, atr, ao, O]);
+      else {
+        // the power stage of a lesson: what the master pushes into it, and the top it lets through
+        var apr = bq('highshelf', 4000, undefined, 0), amg = ac.createGain(), ams = ac.createWaveShaper(), amo = ac.createGain(), ac1 = cab(); ams.oversample = '4x';
+        up.presence = function (v) { apr.gain.value = (v - 50) * 0.2; }; up.master = function (v) { amg.gain.value = 1 + v / 12; ams.curve = fxCurve(1.5, 'soft'); amo.gain.value = 0.7 / (1 + v / 22); };
+        up.presence(S('presence', 50)); up.master(S('master', 30));
+        chain([I, ahp, ag, ash, ab, am, atr, ao, amg, ams, apr, amo, ac1[0]]); ac1[ac1.length - 1].connect(O);
+      }
     } else if (id === 'cab') {
       var dsh = shaper(6, 'soft'), dg = ac.createGain(), mic = bq('peaking', 3000, 1, (set.mic || 'near') === 'near' ? 5 : -4), clp = bq('lowpass', (set.mic || 'near') === 'near' ? 6500 : 3200, 0.7), chp = bq('highpass', 90, 0.7);
       dg.gain.value = 0.3;
       // "off" here means the raw amp output without a cabinet; the dry path carries that, the wet path adds the cab
       R.dryNode = function () { var a = shaper(6, 'soft'), g = ac.createGain(); g.gain.value = 0.2; return [a, g]; };
+      up.mic = function (v) { var n = v !== 'far'; mic.gain.value = n ? 5 : -4; clp.frequency.value = n ? 6500 : 3200; }; up.lowcut = function (v) { chp.frequency.value = v; }; up.highcut = function (v) { clp.frequency.value = v; };
+      ['lowcut', 'highcut'].forEach(function (k) { if (set[k] !== undefined) up[k](S(k)); });
       chain([I, dsh, chp, mic, clp, dg, O]);
     } else { I.connect(O); }
     R.i = I; R.o = O;
+    if (set.hz !== undefined && up.hz) up.hz(Number(set.hz));
     R.set = function (k, v) { if (up[k]) up[k](k === 'mic' ? v : Number(v)); };
     R.stop = function () { stops.forEach(function (o) { try { o.stop(); } catch (e) { /* gone */ } }); };
     return R;
@@ -1870,37 +1942,63 @@
     fxStop(); // first: it pauses the media keeper that audioUnlock starts
     var ac = audioUnlock();
     if (!ac) { $$('.fx-demo[data-k="' + key + '"] .small').forEach(function (p) { p.textContent = '이 브라우저는 소리를 만들 수 없음 (Web Audio 없음)'; }); return; }
-    var ph = spec.src || 'arp', buf = fxBuf(ac, ph, 0);
+    var ph = spec.src || 'arp', buf = spec.pair ? spec.pair[0] : fxBuf(ac, ph, 0);
     FXD.key = key; FXD.set = Object.assign({}, spec.set || {}); tpWake(true);
-    var ch = FXD.chain = fxBuild(ac, spec.id, FXD.set, ph), t0 = ac.currentTime + 0.08, loopLen = buf.duration;
+    var ch = FXD.chain = spec.pair ? { i: ac.createGain(), o: ac.createGain(), set: function () {}, stop: function () {} } : fxBuild(ac, spec.id, FXD.set, ph), t0 = ac.currentTime + 0.08, loopLen = buf.duration;
     FXD.onNote = ch.onNote || null; FXD.extra = ch.extra || null; FXD.noise = !!ch.noise; FXD.dryNode = ch.dryNode || null;
     var dry = FXD.dry = ac.createGain(), wet = FXD.wet = ac.createGain(), master = ac.createGain();
     var lim = ac.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1;
     master.gain.value = 0.9; master.connect(lim); lim.connect(ac.destination); FXD.master = lim; FXD.mgain = master;
-    dry.gain.value = FXD.on ? 0 : 1; wet.gain.value = FXD.on ? 1 : 0;
+    var wetOn = spec.pair ? spec.side === 1 : FXD.on;
+    dry.gain.value = wetOn ? 0 : 1; wet.gain.value = wetOn ? 1 : 0;
     var srcs = [];
     function mk(b) { var s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = loopLen; s.start(t0); srcs.push(s); return s; }
     var s0 = mk(buf);
     var dpath = FXD.dryNode ? FXD.dryNode() : null;
     if (dpath) { s0.connect(dpath[0]); dpath[0].connect(dpath[1]); dpath[1].connect(dry); } else s0.connect(dry);
-    s0.connect(ch.i); ch.o.connect(wet); dry.connect(master); wet.connect(master);
+    if (spec.pair) mk(spec.pair[1]).connect(ch.o); else s0.connect(ch.i);
+    ch.o.connect(wet); dry.connect(master); wet.connect(master);
     if (FXD.extra) { var s1 = mk(fxBuf(ac, ph, FXD.extra.shift)); s1.connect(FXD.extra.gain); }
     if (FXD.noise) { var sn = mk(fxNoise(ac, loopLen)); sn.connect(dry); sn.connect(ch.i); }
     FXD.src = srcs;
     if (FXD.onNote) fxSched(ac, t0, loopLen, fxOnsets(ph));
     $$('[data-fx="play"]').forEach(function (b) { var me = b.getAttribute('data-k') === key; b.innerHTML = me ? ICON.pause + '멈춤' : ICON.play + '듣기'; b.setAttribute('aria-pressed', String(me)); });
   }
+  // one sound made ahead: what fxPlay would play, its second time round (so the tail of the end lies under the beginning), half a phrase
+  // long and as loud as every other one. cb(null) where the browser cannot
+  function fxRender(spec, sr, cb) {
+    var C = window.OfflineAudioContext || window.webkitOfflineAudioContext, ph = spec.src || 'arp', len = FXPH[ph].len / 2 * 60 / FXPH[ph].bpm, n = Math.floor(len * sr), oc, ch, on = fxOnsets(ph).filter(function (t) { return t < len - 0.01; }), k, j;
+    try { oc = C ? new C(2, n * 2, sr) : null; } catch (e) { oc = null; }
+    if (!oc) { cb(null); return; }
+    ch = fxBuild(oc, spec.id, Object.assign({}, spec.set), ph);
+    function src(b, to) { [0, 1].forEach(function (c) { var s = oc.createBufferSource(), g = oc.createGain(); s.buffer = b; g.gain.setValueAtTime(1, c * len + len - 0.012); g.gain.linearRampToValueAtTime(0, c * len + len); s.connect(g); g.connect(to); s.start(c * len, 0, len); }); }
+    src(fxBuf(oc, ph, 0), ch.i);
+    if (ch.extra) src(fxBuf(oc, ph, ch.extra.shift), ch.extra.gain);
+    if (ch.noise) src(fxNoise(oc, len), ch.i);
+    ch.o.connect(oc.destination);
+    if (ch.onNote) for (k = 0; k < 2; k++) for (j = 0; j < on.length; j++) ch.onNote(k * len + on[j], j + 1 < on.length ? k * len + on[j + 1] : (k + 1) * len);
+    oc.oncomplete = function (e) {
+      var all = e.renderedBuffer, out = oc.createBuffer(2, n, sr), sum = 0, top = 0, c, i, d, o, g;
+      for (c = 0; c < 2; c++) { d = all.getChannelData(c); for (i = n; i < n * 2; i++) { sum += d[i] * d[i]; if (Math.abs(d[i]) > top) top = Math.abs(d[i]); } }
+      g = Math.min(0.12 / (Math.sqrt(sum / n / 2) || 1), 0.95 / (top || 1));
+      for (c = 0; c < 2; c++) { d = all.getChannelData(c); o = out.getChannelData(c); for (i = 0; i < n; i++) o[i] = d[n + i] * g; }
+      cb(out, g, Math.sqrt(sum / n / 2) * g);
+    };
+    try { oc.startRendering(); } catch (e) { cb(null); }
+  }
   function fxAB(on) {
     FXD.on = on;
     var ac = tpAC();
-    if (ac && FXD.wet) { var t = ac.currentTime; FXD.wet.gain.setTargetAtTime(on ? 1 : 0, t, 0.03); FXD.dry.gain.setTargetAtTime(on ? 0 : 1, t, 0.03); }
+    if (ac && FXD.wet && !/^ear:/.test(FXD.key)) { var t = ac.currentTime; FXD.wet.gain.setTargetAtTime(on ? 1 : 0, t, 0.03); FXD.dry.gain.setTargetAtTime(on ? 0 : 1, t, 0.03); }
     $$('[data-fx="ab"]').forEach(function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-a') === '1') === on)); });
   }
   // a demo card: play, A/B, sliders
-  var FXRANGE = { time_ms: [60, 1200, 5] };
+  var FXRANGE = { time_ms: [60, 1200, 5] }, FXE = (D.lessons || {}).engine || {};
+  // the knobs of a demo: {key: [lowest, highest, step, its word, its unit]} or [choice, choice]
+  function fxEng(id) { var e = FXE[id]; return (typeof e === 'string' ? FXE[e] : e) || {}; }
   function fxCard(key, spec) {
-    var sl = Object.keys(spec.set || {}).filter(function (k) { return typeof spec.set[k] === 'number'; }).map(function (k) {
-      var r = FXRANGE[k] || [0, 100, 1], lab = FXLAB[k] || k;
+    var E = fxEng(spec.id), sl = Object.keys(E).filter(function (k) { return typeof (spec.set || {})[k] === 'number'; }).slice(0, 4).map(function (k) {
+      var r = E[k], lab = r[3] + (r[4] ? ' (' + r[4] + ')' : '');
       return '<label class="fx-sl"><span>' + esc(lab) + '</span><input type="range" min="' + r[0] + '" max="' + r[1] + '" step="' + r[2] + '" value="' + spec.set[k] + '" data-fxs="' + esc(k) + '" data-k="' + esc(key) + '" aria-label="' + esc(lab) + '"></label>';
     }).join('');
     var on = FXD.key === key;
@@ -1954,18 +2052,18 @@
     return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/>' + series.map(function (s, k) { return '<path class="c' + k + '" d="' + vzPath(s) + '"/>'; }).join('') + (xlab ? '<text class="t" x="166" y="116" text-anchor="middle">' + xlab + '</text>' : ''), cap);
   }
   function fxViz(spec) {
-    if (/^(eq|wah|autowah|cab|phaser)$/.test(spec.id) && !vzOC()) return '';
+    if (/^(eq|wah|autowah|cab|phaser|amp)$/.test(spec.id) && !vzOC()) return '';
     var S = function (k, d) { return spec.set && spec.set[k] !== undefined ? Number(spec.set[k]) : d; }, id = spec.id, i, pts;
     if (id === 'delay' || id === 'tape') {
       var ms = S('time_ms', 375), fb = Math.min(0.85, S('feedback', 35) / 100 * 0.85), mix = S('mix', 40) / 80, span = ms * 6, bars = '<rect class="b1" x="20" y="10" width="6" height="90"/>', h = mix * 90;
       for (i = 1; i <= 8 && i * ms <= span; i++) { bars += '<rect class="b0" x="' + (20 + i * ms / span * 285).toFixed(1) + '" y="' + (100 - Math.max(1, h)).toFixed(1) + '" width="6" height="' + Math.max(1, h).toFixed(1) + '"/>'; h *= fb * (id === 'tape' ? 0.85 : 1); }
       var bpm = function (beats) { return Math.round(60000 * beats / ms); };
       return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/>' + bars + '<text class="t" x="20" y="116">0</text><text class="t" x="305" y="116" text-anchor="end">' + Math.round(span) + ' ms</text>',
-        '<b>' + Math.round(ms) + ' ms</b> = 점8분 @' + bpm(0.75) + ' BPM · 8분 @' + bpm(0.5) + ' · 4분 @' + bpm(1) + ' BPM · 막대 = 반복음 크기 (되먹임마다 줄어듦)');
+        '<b>' + Math.round(ms) + ' ms</b> = 점8분 @' + bpm(0.75) + ' BPM · 8분 @' + bpm(0.5) + ' · 4분 @' + bpm(1) + ' BPM · 막대 = 반복음 크기 (되먹임마다 줄어듦)' + (spec.set.hicut || spec.set.locut ? ' · 반복음은 ' + S('locut', 20) + '~' + S('hicut', 9000) + ' Hz만' : ''));
     }
     if (id === 'eq') {
       var lo = (S('low', 70) - 50) * 0.24, md = (S('mid', 30) - 50) * 0.24, hi = (S('high', 65) - 50) * 0.24;
-      return vzFreq([vzResp([['lowshelf', 120, undefined, lo], ['peaking', 800, 0.9, md], ['highshelf', 3200, undefined, hi]])], '저음 ' + lo.toFixed(1) + ' dB · 중음 ' + md.toFixed(1) + ' dB · 고음 ' + hi.toFixed(1) + ' dB: 0 dB 선보다 위는 키움, 아래는 깎음');
+      return vzFreq([vzResp([['highpass', S('hp', 20), 0.7], ['lowshelf', 120, undefined, lo], ['peaking', S('midf', 800), S('midq', 0.9), md], ['highshelf', 3200, undefined, hi], ['lowpass', S('lp', 20000), 0.7]])], '저음 ' + lo.toFixed(1) + ' dB · 중음 ' + (spec.set.midf ? '(' + S('midf', 800) + ' Hz) ' : '') + md.toFixed(1) + ' dB · 고음 ' + hi.toFixed(1) + ' dB: 0 dB 선보다 위는 키움, 아래는 깎음');
     }
     if (id === 'wah') {
       var fw = 400 * Math.pow(5, S('pedal', 60) / 100);
@@ -1983,36 +2081,38 @@
     }
     if (id === 'od' || id === 'dist' || id === 'fuzz' || id === 'boost') {
       var v = id === 'boost' ? S('level', 60) : S(id === 'fuzz' ? 'fuzz' : 'drive', 60), k = id === 'boost' ? 1.2 + v / 40 : (id === 'od' ? 1.5 + v / 12 : (id === 'dist' ? 3 + v / 5 : 6 + v / 3));
-      var kind = id === 'dist' ? 'hard' : (id === 'fuzz' ? 'fuzz' : 'soft');
-      return vzShape(fxCurve(k, kind), { od: '부드러운 클리핑: 끝이 둥글게 눌림, 세게 칠수록 더 찌그러짐', dist: '하드 클리핑: 일정 크기에서 평평하게 잘림, 배음이 많고 공격적', fuzz: '비대칭 강한 클리핑: 위아래가 다르게 잘려 거의 사각파, 짝수 배음까지', boost: '거의 직선: 소리를 키워 앰프를 더 밀어 줌 (끝만 살짝 눌림)' }[id]);
+      var kind = id === 'dist' ? 'hard' : (id === 'fuzz' ? 'fuzz' : 'soft'), cv = fxCurve(k, kind), gv = S('gvol', 10) <= 0 ? 0 : Math.pow(10, (S('gvol', 10) - 10) * 3.3 / 20), pa = S('amp', 0), lv = Math.pow(10, (id === 'boost' ? 0 : S('level', 50) - 50) * 0.24 / 20), c3 = pa > 0 ? fxCurve(2.5, 'soft') : null, nn = cv.length, both = new Float32Array(nn);
+      var atc = function (c, x) { return c[Math.max(0, Math.min(nn - 1, Math.round((x + 1) / 2 * (nn - 1))))]; };
+      for (i = 0; i < nn; i++) { var x0 = atc(cv, (i * 2 / (nn - 1) - 1) * gv * (id === 'boost' ? 1 + v / 12 : 1)); both[i] = c3 ? atc(c3, x0 * lv * 0.2 * (1.6 + pa * 0.26)) : x0; }
+      return vzShape(both, { od: '부드러운 클리핑: 끝이 둥글게 눌림, 세게 칠수록 더 찌그러짐', dist: '하드 클리핑: 일정 크기에서 평평하게 잘림, 배음이 많고 공격적', fuzz: '비대칭 강한 클리핑: 위아래가 다르게 잘려 거의 사각파, 짝수 배음까지', boost: '거의 직선: 소리를 키워 앰프를 더 밀어 줌 (끝만 살짝 눌림)' }[id] + (c3 ? ' · 뒤 앰프(' + pa + ')까지 지난 모양' : '') + (gv < 1 ? ' · 기타 볼륨 ' + S('gvol', 10) + ' (약 ' + (20 * Math.log10(Math.max(1e-3, gv))).toFixed(0) + ' dB)' : ''));
     }
     if (id === 'comp') {
-      var amt = S('amount', 60), thr = -8 - amt * 0.4, ratio = 2 + amt * 0.14, mk = amt * 0.05;
-      pts = []; for (i = 0; i <= 60; i++) { var inp = -60 + i, o = inp <= thr ? inp : thr + (inp - thr) / ratio; pts.push([20 + i / 60 * 290, 100 - (o + mk + 60) / 66 * 90]); }
+      var amt = S('amount', 60), own = spec.set.threshold !== undefined, thr = own ? S('threshold', -24) : -8 - amt * 0.4, ratio = own ? S('ratio', 3) : 2 + amt * 0.14, mk = own ? S('gain', 0) : amt * 0.05, pmx = S('mix', 100) / 100;
+      pts = []; for (i = 0; i <= 60; i++) { var inp = -60 + i, o = (inp <= thr ? inp : thr + (inp - thr) / ratio) + mk; if (pmx < 1) o = 20 * Math.log10(Math.pow(10, o / 20) * pmx + Math.pow(10, inp / 20) * (1 - pmx)); pts.push([20 + i / 60 * 290, Math.max(4, 100 - (o + 60) / 66 * 90)]); }
       return vzSvg('<line class="g0" x1="20" x2="310" y1="100" y2="100"/><path class="c1" d="M20 100L310 ' + (100 - 60 / 66 * 90).toFixed(1) + '"/><path class="c0" d="' + vzPath(pts) + '"/><line class="g" x1="' + (20 + (thr + 60) / 60 * 290).toFixed(1) + '" x2="' + (20 + (thr + 60) / 60 * 290).toFixed(1) + '" y1="10" y2="100"/><text class="t" x="166" y="116" text-anchor="middle">들어오는 크기 (dB) →</text>',
         '꺾이는 점(문턱) <b>' + thr.toFixed(0) + ' dB</b>, 그 위는 ' + ratio.toFixed(1) + ' : 1로 눌림 · 회색 = 그대로 · 작은 소리는 보정 음량만큼 올라감');
     }
     if (id === 'chorus' || id === 'vibrato' || id === 'flanger') {
-      var rate = 0.1 + S('rate', 30) / 100 * (id === 'vibrato' ? 7 : 3), base = id === 'flanger' ? 3 : (id === 'vibrato' ? 6 : 18), dep = (id === 'flanger' ? 2.5 : (id === 'vibrato' ? 4 : 6)) * S('depth', 60) / 100;
+      var rate = S('hz', 0.1 + S('rate', 30) / 100 * (id === 'vibrato' ? 7 : 3)), base = id === 'flanger' ? 3 : (id === 'vibrato' ? 6 : 18), dep = (id === 'flanger' ? 2.5 : (id === 'vibrato' ? 4 : 6)) * S('depth', 60) / 100;
       pts = []; for (i = 0; i <= 120; i++) { var tt = i / 120 * 2; pts.push([20 + i / 120 * 290, 55 - Math.sin(2 * Math.PI * rate * tt) * dep / Math.max(dep, 6) * 40]); }
       var cap = '지연 시간이 ' + (base - dep).toFixed(1) + '~' + (base + dep).toFixed(1) + ' ms 사이를 초당 ' + rate.toFixed(2) + '번 오감 (2초 그림)' + (id === 'vibrato' ? ' · 원음 없이 젖은 소리만: 음정이 흔들림' : (id === 'flanger' ? ' · 짧은 지연 + 되먹임: 빗살 모양으로 파인 대역이 위아래로 움직임' : ' · 원음과 섞여 두 대가 치는 듯'));
       return vzTime([pts], cap, '시간 (2초)');
     }
     if (id === 'phaser') {
-      var pr = 0.08 + S('rate', 25) / 100 * 4, pd = 100 + S('depth', 70) * 9, oc = vzOC();
+      var pr = S('hz', 0.08 + S('rate', 25) / 100 * 4), pd = 100 + S('depth', 70) * 9, oc = vzOC();
       if (!oc) return '';
       var notch = function (fc) { var tot = new Float32Array(VZF.length), out = new Float32Array(VZF.length), j; for (j = 0; j < 4; j++) { var b = oc.createBiquadFilter(), m = new Float32Array(VZF.length), ph = new Float32Array(VZF.length); b.type = 'allpass'; b.frequency.value = fc; b.Q.value = 0.6; b.getFrequencyResponse(VZF, m, ph); for (i = 0; i < VZF.length; i++) tot[i] += ph[i]; } for (i = 0; i < VZF.length; i++) out[i] = 20 * Math.log10(Math.max(1e-3, Math.abs(Math.cos(tot[i] / 2)))); return out; };
       return vzFreq([notch(Math.max(80, 700)), notch(Math.max(80, 700 - pd * 0.6)), notch(700 + pd)], '파인 대역(노치)이 ' + Math.round(Math.max(80, 700 - pd)) + '~' + Math.round(700 + pd) + ' Hz 사이를 초당 ' + pr.toFixed(2) + '번 오감 · 흰색 = 가운데, 회색 = 양 끝');
     }
     if (id === 'tremolo') {
-      var tr = 1 + S('rate', 45) / 100 * 10, td = S('depth', 70) / 100;
-      pts = []; for (i = 0; i <= 160; i++) { var t2 = i / 160 * 2, g = 1 - td / 2 + td / 2 * Math.sin(2 * Math.PI * tr * t2); pts.push([20 + i / 160 * 290, 100 - g * 85]); }
+      var tr = S('hz', 1 + S('rate', 45) / 100 * 10), td = S('depth', 70) / 100, sk = S('shape', 0), kk = 1 + sk * sk / 100;
+      pts = []; for (i = 0; i <= 320; i++) { var t2 = i / 320 * 2, sn = Math.sin(2 * Math.PI * tr * t2), g = 1 - td / 2 + td / 2 * (sk > 0 ? Math.tanh(kk * sn) / Math.tanh(kk) : sn); pts.push([20 + i / 320 * 290, 100 - g * 85]); }
       return vzTime([pts], '음량이 초당 ' + tr.toFixed(1) + '번 오르내림, 가장 작을 때 ' + Math.round((1 - td) * 100) + ' % (2초 그림)', '시간 (2초)');
     }
-    if (id === 'reverb' || id === 'spring') {
-      var len = id === 'spring' ? 1.6 : 0.6 + S('size', 50) / 100 * 3.4;
-      pts = []; for (i = 0; i <= 120; i++) { var t3 = i / 120 * 5; pts.push([20 + i / 120 * 290, 100 - (t3 < len ? Math.pow(1 - t3 / len, 2.2) : 0) * 85]); }
-      return vzTime([pts], '잔향이 약 <b>' + len.toFixed(1) + '초</b>에 걸쳐 사라짐 · 섞는 양 ' + S('mix', 40) + (id === 'spring' ? ' · 스프링은 짧고 철판 울림이 섞임' : ' · 크기를 키우면 꼬리가 길어짐'), '시간 (5초)');
+    if (id === 'reverb' || id === 'spring' || id === 'shimmer') {
+      var len = fxSecs(id, S('size', id === 'spring' ? 35 : 50)), pre = S('pre', 0) / 1000, wh = Math.min(1, S('mix', 40) / 60);
+      pts = [[20, 100]]; for (i = 0; i <= 240; i++) { var t3 = i / 240 * 5; pts.push([20 + i / 240 * 290, 100 - (t3 >= pre && t3 - pre < len ? Math.pow(1 - (t3 - pre) / len, 2.2) : 0) * 85 * wh]); }
+      return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/><rect class="b1" x="18" y="15" width="3" height="85"/><path class="c0" d="' + vzPath(pts) + '"/><text class="t" x="166" y="116" text-anchor="middle">시간 (5초)</text>', '잔향이 약 <b>' + len.toFixed(1) + '초</b>에 걸쳐 사라짐 · 섞는 양 ' + S('mix', 40) + (pre ? ' · 원음 뒤 ' + S('pre', 0) + ' ms 비움' : '') + (spec.set.hicut || spec.set.locut ? ' · 잔향은 ' + S('locut', 20) + '~' + S('hicut', 20000) + ' Hz만' : '') + (id === 'spring' ? ' · 스프링은 짧고 철판 울림이 섞임' : id === 'shimmer' ? ' · 한 옥타브 위가 방 안으로 들어감' : ''));
     }
     if (id === 'swell') {
       var at = 0.05 + S('attack', 50) / 100 * 0.9;
@@ -2025,6 +2125,29 @@
       pts = []; for (i = 0; i <= 120; i++) { var t6 = i / 120 * 1.5, sig = Math.exp(-t6 * 3); pts.push([20 + i / 120 * 290, 100 - (t6 < hold ? sig : 0.02) * 85]); }
       var raw = []; for (i = 0; i <= 120; i++) { var t7 = i / 120 * 1.5; raw.push([20 + i / 120 * 290, 100 - Math.max(Math.exp(-t7 * 3), 0.12) * 85]); }
       return vzTime([pts, raw], '흰색 = 게이트 뒤: ' + Math.round(hold * 1000) + ' ms 뒤 닫혀 잡음이 사라짐 · 회색 = 원래 (음이 줄어든 뒤 잡음이 남음)', '시간 (1.5초)');
+    }
+    if (id === 'pitch') {
+      var sh = Math.round(S('shift', 7)), ra = Math.pow(2, sh / 12), pw = S('mix', 50) / 100, px = function (q) { return 166 + Math.log(q) / Math.LN2 * 110; };
+      return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/><rect class="b1" x="' + (px(1) - 9) + '" y="' + (100 - 80 * Math.min(1, 2 - 2 * pw)).toFixed(1) + '" width="18" height="' + (80 * Math.min(1, 2 - 2 * pw)).toFixed(1) + '"/><text class="t" x="' + px(1) + '" y="114" text-anchor="middle">원음</text>' + (sh ? '<rect class="b0" x="' + (px(ra) - 9).toFixed(1) + '" y="' + (100 - 80 * pw).toFixed(1) + '" width="18" height="' + (80 * pw).toFixed(1) + '"/><text class="t" x="' + px(ra).toFixed(1) + '" y="' + (Math.abs(sh) < 3 ? 12 : 114) + '" text-anchor="middle">' + (sh > 0 ? '+' : '−') + Math.abs(sh) + '</text>' : ''),
+        '반음 ' + Math.abs(sh) + '개 ' + (sh < 0 ? '아래' : '위') + ' = 주파수 <b>' + ra.toFixed(3) + '배</b> · 440 Hz는 ' + Math.round(440 * ra) + ' Hz · 섞는 양 ' + S('mix', 50));
+    }
+    if (id === 'synth') {
+      var cf = 200 * Math.pow(40, S('cutoff', 55) / 100), hr = [];
+      for (i = 1; i <= 24; i++) { var hf = 110 * i, hg = 1 / i / Math.sqrt(1 + Math.pow(hf / cf, 4)); hr.push('<rect class="' + (hf > cf ? 'b1' : 'b0') + '" x="' + (20 + i * 11.5).toFixed(1) + '" y="' + (100 - 88 * Math.pow(hg, 0.5)).toFixed(1) + '" width="6" height="' + (88 * Math.pow(hg, 0.5)).toFixed(1) + '"/>'); }
+      return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/>' + hr.join('') + '<text class="t" x="166" y="116" text-anchor="middle">톱니파의 배음 (110 Hz부터)</text>', '필터가 <b>' + Math.round(cf) + ' Hz</b> 위 배음을 깎음(회색) · 낮추면 부드러운 패드, 올리면 밝은 리드');
+    }
+    if (id === 'ring') {
+      var rf = S('freq', 200), rm = S('mix', 50) / 100, rx = function (q) { return 30 + Math.min(1, Math.max(0, q / 1400)) * 270; }, rb = function (q, g, c) { return '<rect class="' + c + '" x="' + (rx(Math.abs(q)) - 3).toFixed(1) + '" y="' + (100 - 85 * g).toFixed(1) + '" width="6" height="' + (85 * g).toFixed(1) + '"/>'; };
+      return vzSvg('<line class="g0" x1="20" x2="312" y1="100" y2="100"/>' + rb(440, 1 - rm, 'b1') + rb(440 - rf, rm / 2 + 0.05, 'b0') + rb(440 + rf, rm / 2 + 0.05, 'b0') + '<text class="t" x="166" y="116" text-anchor="middle">0~1400 Hz</text>', '440 Hz를 치면 <b>' + Math.abs(440 - rf) + ' Hz와 ' + (440 + rf) + ' Hz</b>가 나옴: 기타 음과 배음 관계가 아니라 종·금속처럼 들림');
+    }
+    if (id === 'pan' || id === 'rotary') {
+      var rz = S('hz', id === 'pan' ? 0.1 + S('rate', 15) / 100 * 7.9 : 0.5 + S('rate', 10) / 100 * 6.5), rd = S('depth', 70) / 100 * (id === 'pan' ? 1 : 0.5), pL = [], pR = [];
+      for (i = 0; i <= 240; i++) { var tq = Math.sin(2 * Math.PI * rz * i / 240 * 2) * rd; pL.push([20 + i / 240 * 290, 55 - tq * 42]); pR.push([20 + i / 240 * 290, 55 + tq * 42]); }
+      return vzTime([pL, pR], '흰색 왼쪽, 회색 오른쪽의 크기 · 초당 <b>' + rz.toFixed(1) + '번</b>' + (id === 'rotary' ? ' · 음정도 함께 오르내림 (도는 나팔)' : ' 좌우로 오감: 앰프 한 대로 나가면 거의 안 들림'), '시간 (2초)');
+    }
+    if (id === 'amp') {
+      var tb = (S('bass', 50) - 50) * 0.24, tm = (S('mid', 50) - 50) * 0.2, tt2 = (S('treble', 55) - 50) * 0.24, tp = (S('presence', 50) - 50) * 0.2;
+      return vzFreq([vzResp([['lowshelf', 120, undefined, tb], ['peaking', 650, 0.7, tm], ['highshelf', 2800, undefined, tt2], ['highshelf', 4000, undefined, tp]])], '게인 <b>' + S('gain', 35) + '</b> 뒤에 걸리는 톤: 저음 ' + tb.toFixed(1) + ' · 중음 ' + tm.toFixed(1) + ' · 고음 ' + tt2.toFixed(1) + ' dB (캐비닛 앞)');
     }
     if (id === 'octave') {
       var up = (spec.set && spec.set.mode || 'up') === 'up', mx = S('mix', 60) / 70;
@@ -2071,17 +2194,24 @@
     return h;
   }
   function fxMiniSvg(c) { return '<svg class="fxmini" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">' + fxMini(c) + '</svg>'; }
+  // what was practised of a kind, 귀로 맞히기: a dot a level, full from four of five on
+  function fxMarks(c, say) {
+    var r = fxEarRes(c);
+    if (!r.some(function (q) { return q !== null; })) return '';
+    if (say) return ' · 귀로 맞히기' + r.map(function (q, i) { return q === null ? '' : ' ' + ['차이 큼', '중간', '차이 작음'][i] + ' ' + q + '/5'; }).join('');
+    return '<span class="fxmk" aria-hidden="true">' + r.map(function (q) { return '<i class="' + (q === null ? '' : q > 3 ? 'y' : 'h') + '"></i>'; }).join('') + '</span>';
+  }
   function fxList() {
     var cats = LES.order || [], CH = LES.chain || {};
     function door(go, ic, t, s) { return '<li><a class="fx-chainlink" href="' + go + '" aria-label="' + esc(t + ' · ' + s) + '"><span class="gly">' + ic + '</span><span>' + esc(t) + '</span></a></li>'; }
-    return '<p><a href="#learn--effects">‹ 이펙터 사전</a></p><h2>이펙터 학습</h2>' + SIGN.note('종류별 원리 · 노브 · 조합 · Flex Prime 적용') + SIGN.note('회색 점선 = 원래 소리, 흰색 = 이펙트 뒤') + SIGN.note('시연음은 휴대폰에서 합성한 원리 소리 · 실제 블록 소리는 기기에서') +
+    return '<p><a href="#learn--effects">‹ 이펙터 사전</a></p><h2>이펙터 학습</h2>' + SIGN.note('종류별 원리 · 노브 · 조합 · Flex Prime 적용') + SIGN.note('회색 점선 = 원래 소리, 흰색 = 이펙트 뒤 · 점 셋 = 귀로 맞히기 세 단계') + SIGN.note('시연음은 휴대폰에서 합성한 원리 소리 · 실제 블록 소리는 기기에서') +
       '<ul class="fx-cats">' + cats.map(function (c) {
         var x = LES.cats[c], n = (x.models || []).length;
-        return '<li><a href="' + H('learn', 'fx', c) + '" aria-label="' + esc(x.t + ' · ' + x.one + (n ? ' · 블록 ' + n : '')) + '">' + fxMiniSvg(c) + '<span class="nm">' + SIGN.plate(FXK[c] || c, 'on', { size: 'xs', mute: true }) + '<b>' + dot(x.t.replace(/ \(.*\)$/, '')) + '</b>' + (n ? '<span class="n">' + n + '</span>' : '') + '</span></a></li>';
+        return '<li><a href="' + H('learn', 'fx', c) + '" aria-label="' + esc(x.t + ' · ' + x.one + (n ? ' · 블록 ' + n : '') + fxMarks(c, true)) + '">' + fxMiniSvg(c) + '<span class="nm">' + SIGN.plate(FXK[c] || c, 'on', { size: 'xs', mute: true }) + '<b>' + dot(x.t.replace(/ \(.*\)$/, '')) + '</b>' + (n ? '<span class="n">' + n + '</span>' : '') + '</span>' + fxMarks(c) + '</a></li>';
       }).join('') + '</ul>' +
       '<h3 class="sech">이어 보기</h3><ul class="picks">' + door('#learn--fx--chain', SVGI.path, CH.t || '순서 · 직렬 · 병렬', '블록 순서, 분기 경로, Mix 블록, Block Mix로 병렬 만들기') + door('#learn--fx--lab', GICON.pedal, 'Tone Lab', '블록을 골라 순서·직렬·병렬로 잇고 듣기, 내 기타 파일도') + '</ul>';
   }
-  var FXT = { tab: 'how', dm: {} }, FXSRCN = { arp: '아르페지오', chords: '코드', riff: '리프', lead: '리드' };
+  var FXT = { tab: 'knob', dm: {} }, FXSRCN = { arp: '아르페지오', chords: '코드', riff: '리프', lead: '리드' };
   // switch a lesson's tab or demo in place (the playing demo keeps going unless it is the one hidden)
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-fxtab],[data-fxd],[data-fxcv]');
@@ -2093,10 +2223,12 @@
       $$('#view .fx-pane[data-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== FXT.tab; if (!p.hidden) moRun(p, { opacity: [0, 1], transform: ['translateY(6px)', 'none'] }, { duration: 0.18 }); });
     } else if (b.hasAttribute('data-fxd')) {
       var k = Number(b.getAttribute('data-fxd')), c = b.getAttribute('data-c');
+      if (FXU.u >= 0 && FXU.c === c) { fxUse(c, -1); var fb = $('#view [data-fxd="' + k + '"]'); if (fb) b = fb; }
       FXT.dm[c] = k;
       if (FXD.key && FXD.key.indexOf(c + ':') === 0 && FXD.key !== c + ':' + k) fxStop();
       $$('#view [data-fxd]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
       $$('#view .fx-dw').forEach(function (p) { p.hidden = Number(p.getAttribute('data-dk')) !== k; });
+      var pb = $('#view .fxbl [data-fx="play"]'); if (pb) pb.setAttribute('data-k', c + ':' + k);
     } else {
       FXCV.tab = Number(b.getAttribute('data-fxcv'));
       $$('#view [data-fxcv]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
@@ -2174,17 +2306,191 @@
         g.l.map(function (x) { return knobFace(x[0], x[1]); }).join('') + '</span></summary><dl class="kv">' + g.l.map(function (x) { var k = x[0]; return '<dt>' + esc(k[0]) + '</dt><dd>' + lx(k[1]) + (k[2] ? ' <span class="ks">' + lx(k[2]) + '</span>' : '') + '</dd>'; }).join('') + '</dl></details>';
     }).join('') + '</div>';
   }
+  // ---- v0.36.0: starting points, the turn table, 한 걸음 더, 귀로 맞히기. What is open: of which kind, which starting point, which block
+  var FXU = { c: '', u: -1, m: '', was: {} }, FXQ = null;
+  // the parameters of the block a model lives in, as rfBlock has them: an amp or a cabinet is a Type of its block
+  function lesPar(n) {
+    var m = MODEL[n], sec = m ? m.s : '', b = /AMP MODELS/.test(sec) ? (/REVALVER/.test(sec) ? 'ReValver Amp' : 'Amp') : /CAB/.test(sec) ? (/REVALVER/.test(sec) ? 'ReValver Cab' : 'Cab') : n, x = rfBlock(b);
+    return x ? x.spec.p : [];
+  }
+  // what a knob of a block does (lessons.cats[*].turn, then lessons.turn): [the name of its entry, the entry]; the order of tools/build.py lesson_turn
+  function lesTurn(c, n, key) {
+    var T, i, j, k, e, q, h = key.replace(/\d+/g, '#');
+    for (i = 0; i < 2; i++) {
+      T = (i ? LES.turn : (LES.cats[c] || {}).turn) || {}; k = [key + '@' + n, key, h, h + '@' + n, key.replace(/2$/, '') + '@' + n, key.replace(/2$/, '')];
+      for (j = 0; j < k.length; j++) { q = k[j]; e = T[q]; while (typeof e === 'string') { q = e; e = T[q]; } if (e) return [q, e]; }
+    }
+    return ['', null];
+  }
+  function lesVal(v) { return v === true ? 'On' : v === false ? 'Off' : String(v).replace(/^-/, '−'); }
+  // a slider of 1000 steps over the block's range; where the range is twenty times itself or more it goes by proportion
+  function trPos(p, v) { var lo = p[2], hi = p[3], g = lo > 0 && hi / lo >= 20; return Math.max(0, Math.min(1, g ? Math.log(v / lo) / Math.log(hi / lo) : (v - lo) / (hi - lo))); }
+  function trVal(p, x) { var lo = p[2], hi = p[3], g = lo > 0 && hi / lo >= 20, v = g ? lo * Math.pow(hi / lo, x) : lo + (hi - lo) * x, a = Math.abs(v); return Number(hi - lo > 20 && a >= 10 ? (a >= 1000 ? Math.round(v / 10) * 10 : Math.round(v)) : a >= 10 ? v.toFixed(1) : v.toFixed(hi - lo > 20 ? 0 : hi - lo > 3 ? 1 : 2)); }
+  // the value a knob of the table stands at: of the starting point, else the middle of what is good for a band
+  function trAt(p, e, u) { var ok = e.ok ? [Math.max(e.ok[0], Math.min(p[2], p[3])), Math.min(e.ok[1], Math.max(p[2], p[3]))] : [p[2], p[3]], v = u && u.m === FXU.m ? (u.t && u.t.k === p[0] ? useMs(u) : u.s[p[0]]) : undefined; return typeof v === 'number' ? Number(v.toFixed(2)) : trVal(p, (trPos(p, ok[0]) + trPos(p, ok[1])) / 2); }
+  // the ms or Hz of a starting point that follows the tempo, at the tempo of its demo
+  function useMs(u) { var b = FXPH[u.demo.src].bpm; return u.t.u === 'ms' ? Math.round(60000 * u.t.b / b) : b / 60 / u.t.b; }
+  // from the unit's value to the demo's: the same number, or between two ends of its own
+  function trDemo(d, p, v) { var x; if (d.length < 3) return v; x = (v - p[2]) / (p[3] - p[2]); return d[1] > 0 && d[2] / d[1] > 5 ? d[1] * Math.pow(d[2] / d[1], x) : d[1] + (d[2] - d[1]) * x; }
+  function fxTurn(c) {
+    var n = FXU.m, L = LES.cats[c], u = L.uses[FXU.u], seen = {}, num = [], sw = [], ord = Object.keys(L.turn);
+    // in the order of the table, not of the catalog: what a player turns first stands first
+    lesPar(n).map(function (p, i) { var k = ord.indexOf(lesTurn(c, n, p[0])[0].split('@')[0]); return [k < 0 ? 999 : k, i, p]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).forEach(function (q) {
+      var p = q[2];
+      var t = lesTurn(c, n, p[0]), e = t[1], h, ok, v;
+      if (!e || seen[t[0]]) return;
+      seen[t[0]] = 1; h = '<div class="tnh"><b>' + esc(t[0].indexOf('#') < 0 ? p[0] : p[0].replace(/\d+/g, ' 1~4 ').replace(/\s+/g, ' ').trim()) + '</b><span>' + esc(e.w) + '</span>';
+      if (typeof p[2] === 'number' && !p[4] && p[1] !== 'b' && e.ok) {
+        v = trAt(p, e, u); ok = [trPos(p, Math.max(e.ok[0], Math.min(p[2], p[3]))), trPos(p, Math.min(e.ok[1], Math.max(p[2], p[3])))];
+        num.push([e.d ? 0 : 1, '<div class="tnr" data-tn="' + esc(p[0]) + '">' + h + (e.d ? '<output>' + lesVal(v) + '</output>' : '') + '</div><div class="tns" style="--a:' + ok[0].toFixed(3) + ';--b:' + ok[1].toFixed(3) + '"><i></i>' +
+          (e.d ? '<input type="range" min="0" max="1000" value="' + Math.round(trPos(p, v) * 1000) + '" data-fxn="' + esc(p[0]) + '" aria-label="' + esc(p[0] + ' ' + e.w) + '" aria-valuetext="' + esc(lesVal(v)) + '">' : '') + '</div>' +
+          '<div class="tne"><span>' + lx(e.down) + '</span><span>' + lx(e.up) + '</span></div><p class="tnm"><b>' + esc(lesVal(e.ok[0]) + '~' + lesVal(e.ok[1])) + '</b>' + (e.mind ? ' · ' + lx(e.mind) : '') + '</p></div>']);
+      } else {
+        v = u && u.m === n ? u.s[p[0]] : undefined;
+        sw.push('<div class="tnr">' + h + (v === undefined ? '' : '<output>' + esc(lesVal(v)) + '</output>') + '</div>' + (e.pick ? '<dl class="tnp">' + Object.keys(e.pick).map(function (o) { return (p[4] || []).indexOf(o) < 0 ? '' : '<dt' + (o === v ? ' class="on"' : '') + '>' + esc(o.replace(/^-/, '−')) + '</dt><dd>' + lx(e.pick[o]) + '</dd>'; }).join('') + '</dl>' : '') +
+          (e.up ? '<dl class="tnp"><dt>On</dt><dd>' + lx(e.up) + '</dd><dt>Off</dt><dd>' + lx(e.down) + '</dd></dl>' : '') + (e.mind ? '<p class="tnm">' + lx(e.mind) + '</p>' : '') + '</div>');
+      }
+    });
+    // what the demo can play stands open, the rest and the switches one tap behind
+    var open = num.filter(function (x) { return !x[0]; }), rest = num.filter(function (x) { return x[0]; }).map(function (x) { return x[1]; }).concat(sw);
+    if (!open.length) { open = num; rest = sw; } if (!open.length) { open = sw.map(function (x) { return [1, x]; }); rest = []; }
+    return (num.some(function (x) { return !x[0]; }) ? SIGN.note('밝은 띠 = 합주에서 쓰는 범위 · 손잡이를 밀면 위의 시연이 따라 움직임') : SIGN.note('밝은 띠 = 합주에서 쓰는 범위')) + '<div class="tn">' + open.map(function (x) { return x[1]; }).join('') + '</div>' + (rest.length ? '<details class="fold fx-pd"' + (FXU.more ? ' open' : '') + '><summary><span class="grow"><b>다른 노브 · 스위치</b></span><span class="n">' + rest.length + '</span></summary><div class="tn">' + rest.join('') + '</div></details>' : '');
+  }
+  function fxTurnPane(c) {
+    var L = LES.cats[c], l = L.models.concat(L.also || []).filter(function (n) { return lesPar(n).length && !/MICS/.test((MODEL[n] || {}).s || ''); });
+    return '<div class="fxbl"><label for="fxblk" class="vh">블록</label><select id="fxblk">' + l.map(function (n) { return '<option' + (n === FXU.m ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select><button type="button" class="btn" data-fx="play" data-k="' + fxNow(c) + '" aria-pressed="' + (FXD.key === fxNow(c)) + '">' + (FXD.key === fxNow(c) ? ICON.pause + '멈춤' : ICON.play + '듣기') + '</button></div><div id="fxtn">' + fxTurn(c) + '</div>' +
+      ((L.knobs || []).length ? '<details class="fold fx-pd"><summary><span class="grow"><b>페달 그림</b><span class="small">시작값이 노브 어디에 서는지</span></span></summary>' + fxKnobs(L) + '</details>' : '');
+  }
+  // the starting points over the demo, and what the chosen one sets on the unit
+  function fxUses(c) {
+    var L = LES.cats[c], u = L.uses[FXU.u], h = '', ms;
+    if (u) {
+      ms = u.t ? useMs(u) : 0;
+      h = '<div class="fxv"><div class="fxvh">' + blockTag(u.m) + '<button type="button" class="btn sm" data-fxu="-1">되돌리기</button></div><ul class="fxvs">' + Object.keys(u.s).map(function (k) { return '<li><span>' + esc(k) + '</span><b>' + esc(lesVal(u.s[k])) + '</b></li>'; }).join('') + '</ul>' +
+        (u.t ? '<p class="small mut">' + (u.t.u === 'ms' ? Math.round(60000 * u.t.b) + ' ÷ BPM · 시연 ' + FXPH[u.demo.src].bpm + ' BPM이면 ' + Math.round(ms) + ' ms' : 'BPM ÷ ' + (Math.round(6000 * u.t.b) / 100) + ' · 시연 ' + FXPH[u.demo.src].bpm + ' BPM이면 ' + ms.toFixed(2) + ' Hz') + '</p>' : '') + '<p>' + lx(u.why) + '</p></div>';
+    }
+    return '<div class="chips fxuc" role="group" aria-label="시작값">' + L.uses.map(function (x, i) { return '<button type="button" class="chip" data-fxu="' + i + '" aria-pressed="' + (i === FXU.u) + '">' + esc(x.n) + '</button>'; }).join('') + '</div><div role="status">' + h + '</div>';
+  }
+  function fxDeep(L) {
+    return '<dl class="fxd">' + L.deep.map(function (x) { return '<dt>' + lx(x.h) + '</dt><dd>' + lx(x.p) + (x.src ? ' <span class="ks">' + lx('[' + x.src + ']') + '</span>' : '') + '</dd>'; }).join('') + '</dl><h3 class="sech">들리는 것 → 돌릴 것</h3><ul class="fxf">' +
+      L.fix.map(function (x) { return '<li><b>' + lx(x.see) + '</b><ol>' + x.do.map(function (y) { return '<li>' + lx(y) + '</li>'; }).join('') + '</ol></li>'; }).join('') + '</ul>';
+  }
+  // the demo on the page: which of the lesson's, and a new one in its place
+  function fxNow(c) { return c + ':' + Math.min(FXT.dm[c] || 0, LES.cats[c].demo.length - 1); }
+  function fxDemo(c, spec) {
+    var k = fxNow(c), on = FXD.key === k, w = $('#view .fx-dw[data-dk="' + k.split(':')[1] + '"]');
+    if (w) w.innerHTML = fxReg(k, spec);
+    if (on) fxPlay(k, spec);
+  }
+  function fxFresh(d) { return { id: d.id, src: d.src, set: Object.assign({}, d.set), label: d.label }; }
+  function fxUse(c, i) {
+    var L = LES.cats[c], u = L.uses[i], k = Number(fxNow(c).split(':')[1]), e;
+    FXU.u = u ? i : -1; if (u) FXU.m = u.m;
+    fxDemo(c, u ? { id: u.demo.id, src: u.demo.src, set: Object.assign({}, u.demo.set), label: u.n } : fxFresh(L.demo[k]));
+    $('#fxuses').innerHTML = fxUses(c);
+    $$('#view [data-fxd]').forEach(function (x) { x.setAttribute('aria-pressed', String(!u && Number(x.getAttribute('data-fxd')) === k)); });
+    e = $('#fxblk'); if (e) { e.value = FXU.m; $('#fxtn').innerHTML = fxTurn(c); }
+  }
+  // ---- 귀로 맞히기: two sounds made ahead, equally loud; which one has more of it. Five a round, three levels (the difference gets small)
+  function fxEarKey(c, lv) { return 'FX.' + c + '.q' + lv; }
+  function fxEarRes(c) { return [1, 2, 3].map(function (lv) { var r = REC.tut[fxEarKey(c, lv)]; return r && typeof r.q === 'number' ? r.q : null; }); }
+  function fxEarAsk() {
+    var Q = FXQ, L = LES.cats[Q.c].ear, l = L.filter(function (x) { return x !== Q.was; }), x = thRnd(l.length ? l : L), v = x.lv[Q.lv - 1], tok = {}, n = 0, ac = audioUnlock(), sr = ac ? ac.sampleRate : 44100;
+    Q.was = x; Q.x = x; Q.right = Math.random() < 0.5 ? 0 : 1; Q.pick = undefined; Q.side = 0; Q.buf = null; Q.tok = tok; Q.bad = false;
+    Q.sp = [0, 1].map(function (s) { var y = v[s === Q.right ? 0 : 1], set; if (!x.k) return { id: y.id, src: x.src, set: y.set }; set = Object.assign({}, x.set); set[x.k] = y; return { id: x.id, src: x.src, set: set }; });
+    Q.say = !x.k ? '' : (function (r) { return r[3] + ' ' + [0, 1].map(function (s) { return 'AB'[s] + ' ' + lesVal(Q.sp[s].set[x.k]) + (r[4] ? ' ' + r[4] : ''); }).join(' · '); })(fxEng(x.id)[x.k]);
+    Q.sp.forEach(function (sp, s) { fxRender(sp, sr, function (b, g, loud) {
+      if (!FXQ || FXQ.tok !== tok) return;
+      Q.got = Q.got || []; Q.got[s] = [b, loud]; if (!b) Q.bad = true;
+      if (++n === 2) {
+        // one of them could not get as loud without clipping: the other comes down to it
+        if (!Q.bad) [0, 1].forEach(function (z) { var f = Q.got[1 - z][1] / Q.got[z][1], c, d, i; if (f < 0.99) for (c = 0; c < 2; c++) { d = Q.got[z][0].getChannelData(c); for (i = 0; i < d.length; i++) d[i] *= f; } });
+        Q.buf = Q.got.map(function (z) { return z[0]; }); Q.got = null; if (!Q.bad) fxEarPlay(0); fxEarDraw();
+      }
+    }); });
+  }
+  function fxEarPlay(side) {
+    var Q = FXQ, k = 'ear:' + Q.c, ac = tpAC(), t;
+    Q.side = side;
+    if (FXD.key === k && ac) { t = ac.currentTime; FXD.wet.gain.setTargetAtTime(side, t, 0.01); FXD.dry.gain.setTargetAtTime(1 - side, t, 0.01); return; }
+    fxPlay(k, { pair: Q.buf, src: Q.x.src, side: side }); FXD.hash = location.hash; FXD.end = function () { fxEarDraw(); };
+  }
+  function fxEar(c) {
+    var Q = FXQ && FXQ.c === c ? FXQ : null, res = fxEarRes(c), lv = Q ? Q.lv : FXU.lv || (res[0] >= 4 ? res[1] >= 4 ? 3 : 2 : 1), h = '', i, on, x;
+    function dots() { for (var j = 0, o = ''; j < 5; j++) o += '<i class="' + (Q.res[j] === undefined ? (j === Q.i ? 'now' : '') : Q.res[j] ? 'y' : 'n') + '"></i>'; return '<div class="th-q" role="img" aria-label="' + (Math.min(Q.i, 4) + 1) + '번째 문제, 맞힌 것 ' + Q.res.filter(Boolean).length + '">' + o + '</div>'; }
+    if (!Q) {
+      return '<p class="th-t">A와 B를 오가며 듣고 고르기, 다섯 문제 · 크기는 같게 맞춰 둠</p><div class="seg" role="group" aria-label="단계">' + [1, 2, 3].map(function (n) { var q = res[n - 1]; return '<button type="button" data-fxq="lv" data-a="' + n + '" aria-pressed="' + (n === lv) + '">' + ['차이 큼', '중간', '차이 작음'][n - 1] + (q === null ? '' : ' <small>' + q + '/5</small>') + '</button>'; }).join('') + '</div><div class="row"><button type="button" class="btn" data-fxq="go" data-a="' + lv + '">시작</button></div>';
+    }
+    h = dots();
+    if (Q.i > 4) { i = Q.res.filter(Boolean).length; return h + '<p class="th-ask" id="fxask" tabindex="-1"><b>' + ['차이 큼', '중간', '차이 작음'][Q.lv - 1] + ': 다섯 가운데 ' + i + '</b></p><div class="row"><button type="button" class="btn" data-fxq="go" data-a="' + Q.lv + '">다시</button>' + (i > 3 && Q.lv < 3 ? '<button type="button" class="btn" data-fxq="go" data-a="' + (Q.lv + 1) + '">더 작은 차이</button>' : '') + '<button type="button" class="btn ghost" data-fxq="end">닫기</button></div>'; }
+    x = Q.x; on = FXD.key === 'ear:' + c;
+    h += '<p class="th-ask" id="fxask" tabindex="-1"><b>' + esc(x.ask) + '</b></p>';
+    if (Q.bad) return h + '<p class="small">이 브라우저는 소리를 미리 만들 수 없음</p>';
+    if (!Q.buf) return h + '<p class="th-say">소리 만드는 중</p>';
+    h += '<div class="fx-row"><button type="button" class="btn pri" data-fxq="play" aria-pressed="' + on + '">' + (on ? ICON.pause + '멈춤' : ICON.play + '듣기') + '</button><div class="seg fx-ab" role="group" aria-label="들리는 쪽">' + [0, 1].map(function (s) { return '<button type="button" data-fxq="side" data-a="' + s + '" aria-pressed="' + (Q.side === s) + '">' + 'AB'[s] + '</button>'; }).join('') + '</div></div>';
+    h += '<div class="thos" role="group" aria-label="답">' + [0, 1].map(function (s) { var z = Q.pick === undefined ? '' : s === Q.right ? ' y' : s === Q.pick ? ' n' : ' off'; return '<button type="button" class="tho' + z + '" data-fxq="ans" data-a="' + s + '"' + (Q.pick === undefined ? '' : ' aria-disabled="true"') + '><span>답 ' + 'AB'[s] + '</span>' + (z === ' y' ? SIGN.svg('M5 12.5l4.5 4.5L19 7.5') : z === ' n' ? SIGN.svg('M7 7l10 10M17 7 7 17') : '') + '</button>'; }).join('') + '</div>';
+    return h + '<p class="th-say" id="fxsay" role="status">' + (Q.pick === undefined ? '' : (Q.pick === Q.right ? '맞음 · ' : '아님 · ') + esc(x.tell) + (Q.say ? ' <span class="mut">(' + esc(Q.say) + ')</span>' : '')) + '</p>' + (Q.pick === undefined ? '' : '<div class="row"><button type="button" class="btn" data-fxq="next" aria-describedby="fxsay">' + (Q.i < 4 ? '다음 문제' : '끝') + '</button></div>');
+  }
+  function fxEarDraw(foc) { var e = $('#fxear'); if (!e || !FXT.cat) return; e.innerHTML = fxEar(FXT.cat); e = foc && $(foc, e); if (e) { try { e.focus({ preventScroll: true }); } catch (x) { e.focus(); } } }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-fxu],[data-fxq]'), c = FXT.cat, a, q, Q;
+    if (!b || b.getAttribute('aria-disabled') === 'true') return;
+    if (b.hasAttribute('data-fxu')) { a = Number(b.getAttribute('data-fxu')); fxUse(c, a === FXU.u ? -1 : a); q = $('#fxuses [data-fxu="' + Math.max(0, a) + '"]'); if (q) q.focus({ preventScroll: true }); return; }
+    q = b.getAttribute('data-fxq'); a = Number(b.getAttribute('data-a')); Q = FXQ;
+    if (q === 'lv') { FXU.lv = a; fxEarDraw('[data-fxq="lv"][data-a="' + a + '"]'); }
+    else if (q === 'go') { if (FXD.key) fxStop(); FXQ = { c: c, lv: a, i: 0, res: [] }; fxEarAsk(); fxEarDraw('#fxask'); }
+    else if (!Q) return;
+    else if (q === 'play') { if (FXD.key === 'ear:' + c) fxStop(); else fxEarPlay(Q.side); fxEarDraw('[data-fxq="play"]'); }
+    else if (q === 'side') { fxEarPlay(a); fxEarDraw('[data-fxq="side"][data-a="' + a + '"]'); }
+    else if (q === 'ans') { Q.pick = a; Q.res[Q.i] = a === Q.right; fxEarPlay(Q.right); fxEarDraw('[data-fxq="next"]'); }
+    else if (q === 'next') {
+      FXD.end = null; if (FXD.key) fxStop(); Q.i++;
+      if (Q.i > 4) { REC.tut[fxEarKey(c, Q.lv)] = { q: Q.res.filter(Boolean).length, t: stamp() }; saveRec(); Q.buf = null; } else fxEarAsk();
+      fxEarDraw('#fxask');
+    } else if (q === 'end') { FXU.lv = 0; FXQ = null; fxEarDraw('[data-fxq="go"]'); }
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target, c = FXT.cat, n = t && t.getAttribute && t.getAttribute('data-fxn'), p, d, v, x, k, spec, E, i, o;
+    if (!n || !LES.cats[c]) return;
+    p = lesPar(FXU.m).filter(function (y) { return y[0] === n; })[0]; d = lesTurn(c, FXU.m, n)[1].d; v = trVal(p, Number(t.value) / 1000);
+    t.setAttribute('aria-valuetext', lesVal(v)); o = t.closest('.tnr').querySelector('output'); if (o) o.textContent = lesVal(v);
+    k = fxNow(c); spec = FXSPEC[k];
+    if (!spec || !fxEng(spec.id)[d[0]]) {
+      // the demo on the page has no such knob: the first of the lesson that has one comes forward
+      for (i = 0; i < LES.cats[c].demo.length; i++) if (fxEng(LES.cats[c].demo[i].id)[d[0]]) break;
+      if (i < LES.cats[c].demo.length) { x = $('#view [data-fxd="' + i + '"]'); if (x) x.click(); k = fxNow(c); spec = FXSPEC[k]; }
+      if (!spec || !fxEng(spec.id)[d[0]]) { x = LES.cats[c].uses.filter(function (y) { return fxEng(y.demo.id)[d[0]]; })[0]; if (!x) return; fxDemo(c, { id: x.demo.id, src: x.demo.src, set: Object.assign({}, x.demo.set), label: x.n }); spec = FXSPEC[k]; }
+    }
+    E = fxEng(spec.id)[d[0]]; x = Math.max(E[0], Math.min(E[1], trDemo(d, p, v))); spec.set[d[0]] = x;
+    fxKnobSet(k, d[0], x);
+  });
+  // a knob of the demo got a new value: its picture, its slider, its sound
+  var FXRE = { size: 1, shift: 1 };
+  function fxKnobSet(k, p, v) {
+    var vz = document.querySelector('.fx-viz[data-k="' + k + '"]'), sl = document.querySelector('.fx-dw [data-fxs="' + p + '"][data-k="' + k + '"]');
+    if (vz) vz.innerHTML = fxViz(FXSPEC[k]);
+    if (sl && document.activeElement !== sl) sl.value = v;
+    if (FXD.key === k && FXD.chain && !FXRE[p]) FXD.chain.set(p, v);
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target, c = FXT.cat, d, k;
+    if (t && t.id === 'fxblk') { FXU.m = t.value; $('#fxtn').innerHTML = fxTurn(c); return; }
+    if (t && t.getAttribute && t.getAttribute('data-fxn') && LES.cats[c]) { d = lesTurn(c, FXU.m, t.getAttribute('data-fxn'))[1].d; k = fxNow(c); if (d && FXRE[d[0]] && FXD.key === k) fxPlay(k, FXSPEC[k]); }
+  });
   function fxLesson(c) {
     var L = (LES.cats || {})[c];
     if (!L) return '<p>항목을 찾지 못했습니다.</p>';
     FXT.cat = c;
+    if (FXU.c !== c) { FXU = { c: c, u: -1, m: ((L.uses || [])[0] || {}).m || '', lv: 0 }; FXQ = null; }
+    if (FXQ && !FXQ.buf && FXQ.i < 5) FXQ = null;
     var i = (LES.order || []).indexOf(c), prev = LES.order[i - 1], next = LES.order[i + 1];
     var models = (L.models || []).map(function (n) { var m = MODEL[n]; return m ? '<a class="chip" href="' + H('learn', 'model', m.k) + '">' + esc(n) + (ORIG[n] ? '<span class="og" role="img" aria-label="원본 장비 카드 있음"></span>' : '') + '</a>' : '<span class="chip">' + esc(n) + '</span>'; }).join('');
     var recipes = (L.recipes || []).map(function (id) { var t = D.tones.tones.filter(function (x) { return x.id === id; })[0]; return t ? '<a class="chip" href="' + H('learn', 'tone', t.id) + '">' + esc(t.id + ' ' + t.name) + '</a>' : ''; }).join('');
     var wh = String(L.where || ''), wk = wh.indexOf(': ');
     var panes = [
+      ['knob', '노브', L.uses ? fxTurnPane(c) : (L.knobs || []).length ? fxKnobs(L) : ''],
+      ['deep', '한 걸음 더', L.deep ? fxDeep(L) : ''],
       ['how', '원리', fxLines(L.what)],
-      ['knob', '노브', (L.knobs || []).length ? fxKnobs(L) : ''],
       ['mix', '조합', (wh ? '<h3 class="sech">체인 위치</h3>' + fxAt(c) + '<p class="fx-wh"><b>' + lx(wk > 0 ? wh.slice(0, wk) : wh) + '</b>' + (wk > 0 ? '<span>' + lx(wh.slice(wk + 2)) + '</span>' : '') + '</p>' : '') + ((L.good || []).length ? '<h3 class="sech">잘 맞는 조합</h3><ul class="cmb">' + L.good.map(function (x) { return combo(x); }).join('') + '</ul>' : '') +
         ((L.bad || []).length ? '<h3 class="sech">피할 조합 · 주의</h3><ul class="cmb">' + L.bad.map(function (x) { return combo(x, true); }).join('') + '</ul>' : '')],
       ['flex', 'Flex Prime', ((L.flex || []).length ? fxLines(L.flex) : '') + (models ? '<h3 class="sech">이 종류의 블록</h3><p class="chips">' + models + '</p>' + SIGN.note('블록 이름의 점 = 원본 장비 카드 있음') : '') +
@@ -2194,11 +2500,12 @@
     var rg = D.rigs.filter(function (x) { return (L.models || []).some(function (n) { return MODEL[n] && MODEL[n].u.indexOf(x.id) >= 0; }); })[0];
     var cur = panes.some(function (p) { return p[0] === FXT.tab; }) ? FXT.tab : panes[0][0], dm = L.demo || [], dk = Math.min(FXT.dm[c] || 0, Math.max(0, dm.length - 1));
     return '<p><a href="#learn--fx">‹ 이펙터 학습</a></p><h2 class="wpl">' + SIGN.plate(FXK[c] || c, 'on', { size: 'big', mute: true }) + '<span>' + dot(L.t).replace(/ (\(.*\))$/, ' <span class="small mut">$1</span>') + '</span><span class="n" role="img" aria-label="' + esc(String(i + 1).padStart(2, '0') + ' / ' + LES.order.length) + '">' + (i + 1) + '/' + LES.order.length + '</span></h2>' +
-      '<p class="fx-one">' + esc(L.one) + '</p>' +
-      (dm.length > 1 ? '<div class="seg fx-dsel" role="group" aria-label="시연">' + dm.map(function (d, k) { return '<button type="button" data-fxd="' + k + '" data-c="' + esc(c) + '" aria-pressed="' + (k === dk) + '" aria-label="' + esc('시연 ' + (k + 1) + ' · ' + (FXSRCN[d.src || 'arp'] || '')) + '">' + (k + 1) + ' ' + esc(FXSRCN[d.src || 'arp'] || '') + '</button>'; }).join('') + '</div>' : '') +
-      dm.map(function (d, k) { return '<div class="fx-dw" data-dk="' + k + '"' + (k === dk ? '' : ' hidden') + '>' + fxReg(c + ':' + k, d) + '</div>'; }).join('') +
+      '<p class="fx-one">' + esc(L.one) + '</p>' + (L.uses ? '<h3 class="sech">시작값</h3><div id="fxuses">' + fxUses(c) + '</div>' : '') +
+      (dm.length > 1 ? '<div class="seg fx-dsel" role="group" aria-label="시연">' + dm.map(function (d, k) { return '<button type="button" data-fxd="' + k + '" data-c="' + esc(c) + '" aria-pressed="' + (k === dk && FXU.u < 0) + '" aria-label="' + esc('시연 ' + (k + 1) + ' · ' + (FXSRCN[d.src || 'arp'] || '')) + '">' + (k + 1) + ' ' + esc(FXSRCN[d.src || 'arp'] || '') + '</button>'; }).join('') + '</div>' : '') +
+      dm.map(function (d, k) { return '<div class="fx-dw" data-dk="' + k + '"' + (k === dk ? '' : ' hidden') + '>' + fxReg(c + ':' + k, k === dk && L.uses && L.uses[FXU.u] ? Object.assign({}, L.uses[FXU.u].demo, { set: Object.assign({}, L.uses[FXU.u].demo.set), label: L.uses[FXU.u].n }) : fxFresh(d)) + '</div>'; }).join('') +
       '<div class="seg fx-tabs" role="group" aria-label="내용">' + panes.map(function (p) { return '<button type="button" data-fxtab="' + p[0] + '" aria-pressed="' + (p[0] === cur) + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>' +
       panes.map(function (p) { return '<div class="fx-pane" data-pane="' + p[0] + '"' + (p[0] === cur ? '' : ' hidden') + '>' + p[2] + '</div>'; }).join('') +
+      (L.ear ? '<h3 class="sech">귀로 맞히기</h3><div id="fxear" class="th">' + fxEar(c) + '</div>' : '') +
       (rg ? '<p class="row"><a class="btn sm" href="' + H('dev', rg.id) + '" aria-label="' + esc('가상 기기에서 보기 · ' + rg.title) + '">' + esc('가상 기기에서 보기 · ' + rg.title) + ' ›</a></p>' : '') +
       '<div class="row fx-nav">' + (prev ? '<a class="btn ghost" href="' + H('learn', 'fx', prev) + '" aria-label="' + esc('앞 ' + LES.cats[prev].t) + '"><span>‹ ' + dot(LES.cats[prev].t.replace(/ \(.*\)$/, '')) + '</span></a>' : '') + (next ? '<a class="btn ghost" href="' + H('learn', 'fx', next) + '" aria-label="' + esc('다음 ' + LES.cats[next].t) + '"><span>' + dot(LES.cats[next].t.replace(/ \(.*\)$/, '')) + ' ›</span></a>' : '<a class="btn ghost" href="#learn--fx--chain">순서 · 직렬 · 병렬 ›</a>') + '</div>';
   }
@@ -9888,12 +10195,11 @@
     var k = t.getAttribute('data-k'), p = t.getAttribute('data-fxs'), spec = FXSPEC[k];
     if (!spec) return;
     spec.set[p] = Number(t.value);
-    var vz = document.querySelector('.fx-viz[data-k="' + k + '"]'); if (vz) vz.innerHTML = fxViz(spec);
-    if (FXD.key === k && FXD.chain && p !== 'size') FXD.chain.set(p, t.value);
+    fxKnobSet(k, p, Number(t.value));
   });
   document.addEventListener('change', function (e) {
     var t = e.target;
-    if (!t || !t.hasAttribute || t.getAttribute('data-fxs') !== 'size') return;
+    if (!t || !t.hasAttribute || !FXRE[t.getAttribute('data-fxs')]) return;
     var k = t.getAttribute('data-k');
     if (FXD.key === k && FXSPEC[k]) fxPlay(k, FXSPEC[k]);
   });

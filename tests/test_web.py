@@ -3261,7 +3261,7 @@ def w26(browser, kw):
     page.click("#sheetbody [data-uiz='1']")
     page.keyboard.press("Escape")
     go(page, "#learn--fx--delay")
-    ok(page.evaluate("document.documentElement.scrollHeight") < 844 * 2.5, "W26 a lesson fits in about two screens")
+    ok(page.evaluate("document.documentElement.scrollHeight") < 844 * 3, "W26 a lesson fits in about three screens (v0.36.0: its turn table stands open)")
     page.click("[data-fxtab=knob]")
     ok(page.is_visible(".fx-pane[data-pane=knob]") and not page.is_visible(".fx-pane[data-pane=how]"), "W26 lesson tabs switch in place")
     page.click("[data-fxd='1']")
@@ -35364,6 +35364,7 @@ def w55_learn(browser, kw):
         L = LJ["cats"][k]
         go(p, "#learn--fx--" + k)
         p.click("[data-fxtab=knob]")
+        p.evaluate("() => { const d = document.querySelector('#view .kped').closest('details.fx-pd'); if (d) d.open = true; }")  # v0.36.0: the pedals stand under the turn table, one tap behind it
         r = p.evaluate("() => { " + JT + KP + """ return Array.from(document.querySelectorAll('#view .kped')).map(d => ({ ped: d.querySelector('.pn').textContent, dl: jt(d.querySelector('dl')), kn: Array.from(d.querySelectorAll('.kpk')).map(k => ({ key: k.querySelector('b').firstChild.data,
             at: kp(k), dial: !!k.querySelector('.knb'), opt: Array.from(k.querySelectorAll('.pkc > span')).map(e => e.textContent), on: Array.from(k.querySelectorAll('.pkc > .on')).map(e => e.textContent), ends: Array.from(k.querySelectorAll('.pke span')).map(e => e.textContent).filter(Boolean), say: k.innerText.replace(/\\s+/g, ' '), q: Array.from(k.querySelectorAll('.ct')).map(e => e.getAttribute('aria-label')) })) })); }""")
         want, bad = {}, []  # what the data asks: {(pedal, knob): (its own start, the key is not in the catalog, its options by hand)}

@@ -692,7 +692,7 @@ def lesson_turn(D, cat, model, key):
     its numbers as '#', the key of the B side without its 2; in the kind, then in lessons.turn. A word instead of an entry = look there."""
     les = D["gloss"]["lessons"]
     for T in (les["cats"][cat].get("turn") or {}, les.get("turn") or {}):
-        for k in (key + "@" + model, key, re.sub(r"\d+", "#", key), re.sub(r"\d+", "#", key) + "@" + model, re.sub(r"2$", "", key)):
+        for k in (key + "@" + model, key, re.sub(r"\d+", "#", key), re.sub(r"\d+", "#", key) + "@" + model, re.sub(r"2$", "", key) + "@" + model, re.sub(r"2$", "", key)):
             e, n = T.get(k), k
             while isinstance(e, str):
                 e, n = T.get(e), e
@@ -739,7 +739,8 @@ def check_lessons(D, errors):
     for c in les.get("order", []):
         L = les["cats"][c]
         if "uses" not in L:
-            continue  # v0.36.0 in the making: the kinds come one after the other
+            bad(c, "no starting points")
+            continue
         for k, lo, hi in (("uses", 3, 5), ("deep", 3, 5), ("fix", 3, 5), ("ear", 3, 6)):
             if not lo <= len(L.get(k) or []) <= hi:
                 bad(c, "%s has %d, not %d to %d" % (k, len(L.get(k) or []), lo, hi))
@@ -761,7 +762,7 @@ def check_lessons(D, errors):
                     bad(c, "%s: %s = %r: %s" % (at, k, v, e[1]))
             if u.get("t"):
                 t, sy = u["t"], [k for k in by if k == u["t"]["k"] + "_Synced"]
-                if t["u"] not in ("ms", "Hz") or "min" not in by.get(t["k"], {}) or not sy or u["s"].get("Sync") is not True or \
+                if t["u"] not in ("ms", "Hz") or "min" not in by.get(t["k"], {}) or not sy or True not in (u["s"].get("Sync"), u["s"].get("LFOSync")) or \
                         abs(LESSON_BEATS.get(u["s"].get(sy[0]), 0) - t["b"]) > 1e-3:
                     bad(c, "%s: t %r does not say what %s says" % (at, t, sy))
             if not u.get("why"):
@@ -769,8 +770,10 @@ def check_lessons(D, errors):
             demo(c, u["demo"], at)
         # knobs: a word for each one of each block; nothing in the table that no block has
         used = {}
-        for m in L["models"]:
+        for m in L["models"] + L.get("also", []):  # also: blocks of this kind that are no model (a file of a cabinet, a capture)
             sp = lesson_spec(D, m)
+            if not sp and m in L.get("also", []):
+                bad(c, "also: %r is no block" % m)
             for p in (sp or {}).get("params", []):
                 n, e = lesson_turn(D, c, m, p["key"])
                 if not e or not e.get("w"):
