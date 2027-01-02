@@ -14,6 +14,7 @@ Sources
   data/troubles.json              troubleshooting tables (doc 24)
   data/tutorials.json             step-by-step procedures (doc 07 12장, web 배우기)
   data/theory.json                the course 기타 이론 (web #learn--theory, doc 23 6장)
+  data/rhythm.json                the patterns, drums and steps of 리듬 (web #learn--rhythm)
   data/param_glossary.json        parameter meanings (doc 11, web)
   data/flexprime_models.json      official model list (doc 11, 12, web)
   data/block_params_community.json community parameter catalog
@@ -40,7 +41,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.35.1"
+VERSION = "0.36.0"
 DATE = "2027-01-02"
 # v0.32.0: the manual opens without the network (sw.js). To turn it off: OFFLINE = False, build, one commit; sw.js is then
 # written in its off form (it deletes its copies and unregisters) and the page does the same. sw.js is never deleted from the
@@ -103,6 +104,7 @@ def load_all():
     D["tut"] = jload("data", "tutorials.json")
     D["tones"] = jload("data", "tones.json")
     D["theory"] = jload("data", "theory.json")
+    D["rhythm"] = jload("data", "rhythm.json")
     D["gloss"] = jload("data", "param_glossary.json")
     D["midi"] = jload("data", "midi_cc.json")
     D["features"] = jload("data", "features.json")
@@ -669,6 +671,152 @@ def check_tones(D, errors):
             m = D["modelBy"].get(norm(key))
             if not m or m["categoryClass"] not in cats:
                 errors.append("tones.json %s: %s %r is not a %s model in the official list" % (t["id"], what, key, what))
+
+
+# ---- 이펙터 학습: starting points, knobs, questions (lessons.cats[*].uses/turn/deep/fix/ear, v0.36.0)
+LESSON_WORDS = re.compile(r"\u2014|꼭|바로|따로|보통")
+LESSON_BEATS = {"1/16": 0.25, "1/8T": 1 / 3.0, "1/8": 0.5, "1/4T": 2 / 3.0, "3/16": 0.75, "1/8D": 0.75, "1/4": 1, "1/2T": 4 / 3.0, "3/8": 1.5, "1/4D": 1.5,
+                "1/2": 2, "2/4": 2, "3/4": 3, "Bar": 4, "4/4": 4}
+
+
+def lesson_spec(D, model):
+    """The parameters of the block a model of a lesson lives in, or None: an amp or a cabinet is a Type of its block."""
+    sec = (D["modelBy"].get(norm(model)) or {}).get("section", "")
+    if "AMP MODELS" in sec:
+        return spec_of(D, "ReValver Amp" if "REVALVER" in sec else "Amp")
+    if "CAB" in sec:
+        return spec_of(D, "ReValver Cab" if "REVALVER" in sec else "Cab")
+    return spec_of(D, model)
+
+
+def lesson_turn(D, cat, model, key):
+    """(name, entry) that says what this knob of this model does, or (None, None). Looked for in this order: 'key@model', 'key', the key with
+    its numbers as '#', the key of the B side without its 2; in the kind, then in lessons.turn. A word instead of an entry = look there."""
+    les = D["gloss"]["lessons"]
+    for T in (les["cats"][cat].get("turn") or {}, les.get("turn") or {}):
+        for k in (key + "@" + model, key, re.sub(r"\d+", "#", key), re.sub(r"\d+", "#", key) + "@" + model, re.sub(r"2$", "", key) + "@" + model, re.sub(r"2$", "", key)):
+            e, n = T.get(k), k
+            while isinstance(e, str):
+                e, n = T.get(e), e
+            if e:
+                return n, e
+    return None, None
+
+
+def check_lessons(D, errors):
+    """Every name, key, value, range and option of the lessons against the catalog of the unit's blocks; every knob of every block has its word."""
+    les = D["gloss"].get("lessons") or {}
+    eng = les.get("engine") or {}
+
+    def bad(c, m):
+        errors.append("lessons.%s: %s" % (c, m))
+
+    def words(c, o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                words(c, v)
+        elif isinstance(o, list):
+            for v in o:
+                words(c, v)
+        elif isinstance(o, str) and LESSON_WORDS.search(o):
+            bad(c, "word not used here: %r" % o[:60])
+
+    def demo(c, d, what):
+        e = eng.get(d.get("id"))
+        e = eng.get(e) if isinstance(e, str) else e
+        if not isinstance(e, dict):
+            bad(c, "%s: engine %r has no knobs" % (what, d.get("id")))
+            return
+        for k, v in (d.get("set") or {}).items():
+            r = e.get(k)
+            if not r:
+                bad(c, "%s: %s has no %r" % (what, d["id"], k))
+            elif isinstance(r[0], str):
+                if v not in r:
+                    bad(c, "%s: %s.%s = %r is not one of %s" % (what, d["id"], k, v, r))
+            elif len(r) > 5 and v in r[5]:
+                continue
+            elif isinstance(v, bool) or not isinstance(v, (int, float)) or not r[0] <= v <= r[1]:
+                bad(c, "%s: %s.%s = %r outside %s..%s" % (what, d["id"], k, v, r[0], r[1]))
+
+    words("turn", les.get("turn"))
+    for c in les.get("order", []):
+        L = les["cats"][c]
+        if "uses" not in L:
+            bad(c, "no starting points")
+            continue
+        for k, lo, hi in (("uses", 3, 5), ("deep", 3, 5), ("fix", 3, 5), ("ear", 3, 6)):
+            if not lo <= len(L.get(k) or []) <= hi:
+                bad(c, "%s has %d, not %d to %d" % (k, len(L.get(k) or []), lo, hi))
+            words(c, L.get(k))
+        words(c, L.get("turn"))
+        ids = {d["id"] for d in L["demo"]} | {u["demo"]["id"] for u in L["uses"]}
+        for i, d in enumerate(L["demo"]):
+            demo(c, d, "demo %d" % i)
+        # starting points: a block of this kind, its own keys, values the block takes, a time that says the same twice
+        for u in L["uses"]:
+            at, sp = "uses %s" % u.get("n"), lesson_spec(D, u.get("m"))
+            if u.get("m") not in L["models"] or not sp:
+                bad(c, "%s: %r is not a block of this kind with a catalog entry" % (at, u.get("m")))
+                continue
+            by = {p["key"]: p for p in sp["params"]}
+            for k, v in u["s"].items():
+                e = V.check_value(by[k], v) if k in by else ("KEY", "%s has no %r" % (u["m"], k))
+                if e:
+                    bad(c, "%s: %s = %r: %s" % (at, k, v, e[1]))
+            if u.get("t"):
+                t, sy = u["t"], [k for k in by if k == u["t"]["k"] + "_Synced"]
+                if t["u"] not in ("ms", "Hz") or "min" not in by.get(t["k"], {}) or not sy or True not in (u["s"].get("Sync"), u["s"].get("LFOSync")) or \
+                        abs(LESSON_BEATS.get(u["s"].get(sy[0]), 0) - t["b"]) > 1e-3:
+                    bad(c, "%s: t %r does not say what %s says" % (at, t, sy))
+            if not u.get("why"):
+                bad(c, "%s: no why" % at)
+            demo(c, u["demo"], at)
+        # knobs: a word for each one of each block; nothing in the table that no block has
+        used = {}
+        for m in L["models"] + L.get("also", []):  # also: blocks of this kind that are no model (a file of a cabinet, a capture)
+            sp = lesson_spec(D, m)
+            if not sp and m in L.get("also", []):
+                bad(c, "also: %r is no block" % m)
+            for p in (sp or {}).get("params", []):
+                n, e = lesson_turn(D, c, m, p["key"])
+                if not e or not e.get("w"):
+                    if p["key"] not in SKIP_KEYS:
+                        bad(c, "no word for %s of %s" % (p["key"], m))
+                    continue
+                used.setdefault(n, []).append((m, p))
+        for n, e in L["turn"].items():
+            if isinstance(e, str):
+                if not isinstance(L["turn"].get(e), (dict, str)):
+                    bad(c, "turn %s: %r is not there" % (n, e))
+                continue
+            if n not in used:
+                bad(c, "turn %s: no block of this kind has it" % n)
+                continue
+            nums = [p for m, p in used[n] if "min" in p and not p.get("options")]
+            if "ok" in e and not (len(e["ok"]) == 2 and e["ok"][0] < e["ok"][1] and nums and all(min(max(p["min"], p["max"]), e["ok"][1]) - max(min(p["min"], p["max"]), e["ok"][0]) >= (e["ok"][1] - e["ok"][0]) * .6 and not (e["ok"][0] < 0 <= min(p["min"], p["max"])) for p in nums)):
+                bad(c, "turn %s: ok %s: too much of it lies outside the range of one of %s" % (n, e["ok"], ", ".join(m for m, p in used[n])))
+            if nums and not ("ok" in e and e.get("up") and e.get("down")):
+                bad(c, "turn %s: a number needs up, down and ok" % n)
+            for o in e.get("pick") or {}:
+                if not any(o in (p.get("options") or []) for m, p in used[n]):
+                    bad(c, "turn %s: no option %r" % (n, o))
+            if "d" in e and not (len(e["d"]) in (1, 3) and any(e["d"][0] in (eng.get(eng[i]) if isinstance(eng.get(i), str) else eng.get(i) or {}) for i in ids)):
+                bad(c, "turn %s: no demo of this kind has %r" % (n, e["d"]))
+        for f in L["fix"]:
+            if not f.get("see") or not 2 <= len(f.get("do") or []) <= 4:
+                bad(c, "fix %r: what is heard and two to four steps" % f.get("see"))
+        # questions: three levels, each a pair of sounds the engine can make, the right one first
+        for q in L["ear"]:
+            at = "ear %s" % q.get("ask")
+            if len(q.get("lv") or []) != 3 or not q.get("tell"):
+                bad(c, at + ": three levels and what gives it away")
+                continue
+            for a, b in q["lv"]:
+                for z in (a, b):
+                    demo(c, {"id": q["id"], "set": dict(q.get("set") or {}, **{q["k"]: z})} if "k" in q else z, at)
+                if a == b:
+                    bad(c, at + ": both sides the same")
 
 
 REGIONS = [
@@ -1277,9 +1425,127 @@ def kinds_css(d):
     return ":root{%s}\n%s" % (";".join("--k-%s:%s" % x for x in d["c"].items()), "".join(".kc-%s{--k:var(--k-%s)}" % (k, k) for k in d["c"]))
 
 
+def remote_word(D, block, key):
+    """The Korean word over a knob of a block as the remote finds it (glOf of web/flexrig.user.js), of the table GL alone: ''
+    where it has none (then the word of the lessons, then the glossary's 'words')."""
+    gl, keys = D["rgl"], {p["key"] for p in block["params"]}
+    n = re.sub(r"\d$", "", key)
+    return gl.get(key) or (n != key and ((n + "1" in keys and gl.get(n + "#")) or (key[-1] == "2" and n in keys and gl.get(n)))) or gl.get(re.sub(r" [AB]$", "", key)) or ""
+
+
+def remote_bare(key, words):
+    """key -> its entry in 'words': the key, without the 2 of side B, its numbers as '#', without the side of Promise EQ."""
+    p = re.sub(r"\d+", "#", key)
+    return next((k for k in (key, re.sub(r"2$", "", key), p, re.sub(r" [AB]$", "", key)) if k in words), None)
+
+
+# what of a line of the lessons says where it comes from: not on the phone ([추론] and [실기확인] stay)
+SAY_SRC = re.compile(r" ?\[(?:공식 )?[SHX]\d[^\]]*\]")
+
+
+# a starting point made for one block stands on another of its kind too where both do the same thing to the sound: not in these
+# kinds (a tremolo is no vibrato, an octave down no octave up, an amp no other amp) but for the pairs named, and not on these blocks
+START_OWN = ("amp", "trem", "pitch", "wah", "eq", "dyn", "synth")
+START_PAIRS = (("Tremolo", "Tube Tremolo"), ("Wham", "Chord Wham"))
+START_ALONE = ("Reverse Delay", "Grain Delay", "Time Warp", "Reso Delay", "Pitch Delay", "Stereo Doubler", "Shimmer", "Detune", "Dim Chorus", "B Dist 7000", "8-Bit Crush")
+
+
+def remote_start(D, errors):
+    """(SV, GW) of the remote: the starting points and the one line per knob of the effect lessons (lessons.cats[*].uses and
+    .turn, v0.36.0), and a Korean word for every key GL and the lessons have none for (the glossary's 'words').
+    SV.b block (kdKey) -> kind of the lessons; SV.u kind -> [[name, 'block or model it is for|other block|...', [[key, value] ...], beats, time key, 1: Hz] ...];
+    SV.t kind ('' for all) -> key, 'key#' or 'key@block' -> '=other key' or 'word|up|ok|mind|option=what;...' (the word only
+    where GL has none)."""
+    les, words = D["gloss"].get("lessons") or {}, D["gloss"].get("words") or {}
+    sv, gw, need, blocks = {"b": {}, "u": {}, "t": {}}, {}, set(), list(D["cat"].values())
+    D["rgl"] = remote_gloss(D)
+
+    def bkey(n):
+        return re.sub(r"[^a-z0-9]", "", n.lower())
+
+    def home(m):
+        sp = lesson_spec(D, m)
+        return bkey(sp["block"]) if sp else bkey(m)
+
+    def onoff(c, k, o):
+        # a key with two named states is on/off for the unit: the second name is on
+        for b in blocks:
+            for p in b["params"] if not c or sv["b"].get(bkey(b["block"])) == c else []:
+                if p["type"] == "boolean" and re.sub(r"\d+", "#", p["key"]) == re.sub(r"\d+", "#", k.split("@")[0]) and o in (p.get("options") or []):
+                    return "%s(%s)" % ("켜짐" if p["options"].index(o) else "꺼짐", o)
+        return o
+
+    def say(c, k, e):
+        if isinstance(e, str):
+            return "=" + e
+        pick = ["%s=%s" % (onoff(c, k, o), x) for o, x in (e.get("pick") or {}).items()]
+        parts = [e.get("w", "") if (c, k) in need else "", e.get("up", ""), "~".join("%g" % x for x in e.get("ok", ())), e.get("mind", ""), ";".join(pick)]
+        if any("|" in x for x in parts) or any(";" in x or x.count("=") > 1 for x in pick):
+            errors.append("lessons %s turn %s: a separator of the remote's table in it" % (c, k))
+        return re.sub(r"\[추론:[^\]]*\]", "[추론]", SAY_SRC.sub("", "|".join(parts))).rstrip("|")
+
+    names = {}
+    for c in les.get("order", []):
+        for m in les["cats"][c]["models"]:
+            if lesson_spec(D, m) and home(m) not in sv["b"]:
+                sv["b"][home(m)], names[home(m)] = c, m
+    for b in blocks:
+        c = sv["b"].get(bkey(b["block"]))
+        for k in (p["key"] for p in b["params"]):
+            if k in ("On", "PresetName", "PresetName2", "Colour") or remote_word(D, b, k):
+                continue
+            n, e = lesson_turn(D, c, names[bkey(b["block"])], k) if c else (None, None)
+            w = remote_bare(k, words)
+            if e and e.get("w"):
+                need.add((c if n in (les["cats"][c].get("turn") or {}) else "", n))
+            elif w:
+                gw[w] = words[w]
+            else:
+                errors.append("param_glossary.json words: no Korean word for %s of %s" % (k, b["block"]))
+    def bare(c, k):
+        while isinstance((les["cats"][c].get("turn") or {}).get(k), str):
+            k = les["cats"][c]["turn"][k]
+        return k
+
+    def others(c, m, s):
+        # the blocks of the kind a starting point of m stands on as well: its numbers on a scale of the same size there
+        me, out = lesson_spec(D, m), []
+        by = {p["key"]: p for p in me["params"]}
+        for b in blocks:
+            n = b["block"]
+            if sv["b"].get(bkey(n)) != c or n == me["block"] and c != "cab" or ({n, me["block"]} & set(START_ALONE)) or (c in START_OWN and not any({n, me["block"]} == set(x) for x in START_PAIRS)):
+                continue
+            to = {bare(c, p["key"]): p for p in reversed(b["params"])}
+            to.update({p["key"]: p for p in b["params"]})
+            num = [(by[k], to.get(k) or to.get(bare(c, k))) for k, v in s.items() if by[k]["type"] == "number"]
+            if all(q and q["type"] == "number" and 0.2 <= q["max"] / float(p["max"]) <= 5 for p, q in num if q and p["max"] > 0):
+                out.append(bkey(n))
+        return out
+
+    at = lambda k: k if "@" not in k else "%s@%s" % (k.split("@")[0], home(k.split("@")[1]))
+    for c in les.get("order", []):
+        L = les["cats"][c]
+        for u in L.get("uses") or []:
+            # also: [{m, s}] the same starting point on another block of the kind, in that block's own keys
+            for m, s in [(u["m"], u["s"])] + [(a.get("m"), a.get("s") or {}) for a in u.get("also") or []]:
+                by = {p["key"]: p for p in (lesson_spec(D, m) or {"params": []})["params"]}
+                for k, v in s.items():
+                    if k not in by or V.check_value(by[k], v):
+                        errors.append("lessons.%s: uses %s on %r: %s = %r" % (c, u["n"], m, k, v))
+                s = {k: v == by[k]["options"][1] if k in by and by[k]["type"] == "boolean" and v in (by[k].get("options") or []) else v for k, v in s.items()}
+                sv["u"].setdefault(c, []).append([u["n"], "|".join([bkey(m) if c in ("amp", "cab") else home(m)] + others(c, m, s)), [[k, v] for k, v in s.items()]] +
+                                                 ([u["t"]["b"], u["t"]["k"]] + [1] * (u["t"]["u"] == "Hz") if u.get("t") else []))
+        if L.get("turn"):
+            sv["t"][c] = {at(k): say(c, k, e) for k, e in L["turn"].items()}
+    if les.get("turn"):
+        sv["t"][""] = {at(k): say("", k, e) for k, e in les["turn"].items()}
+    return sv, gw
+
+
 def remote_text(D, errors):
     """web/flexrig.user.js (22 doc 3.2) with this build's version in its userscript header and code, the Korean key
-    meanings (var GL), the kinds of the blocks (var KD) and the model table (var MD); Userscripts installs and updates it from GitHub Pages as it is."""
+    meanings (var GL, var GW), the kinds of the blocks (var KD), the starting points and lines of the effect lessons (var SV) and
+    the model table (var MD); Userscripts installs and updates it from GitHub Pages as it is."""
     t = readf(rel("web", "flexrig.user.js"))
     t = re.sub(r"^// @version .*$", "// @version     %s" % VERSION, t, count=1, flags=re.M)
     t = re.sub(r"var RV = '[^']*';", "var RV = '%s';" % VERSION, t, count=1)
@@ -1289,6 +1555,11 @@ def remote_text(D, errors):
     if len(re.findall(r"^  var GU = \{[^\n]*\};$", t, flags=re.M)) != 1:
         errors.append("web/flexrig.user.js: the line `var GU` is not there once")
     t = re.sub(r"^  var GU = \{[^\n]*\};$", lambda m: "  var GU = %s;" % gu, t, count=1, flags=re.M)
+    for name, o in zip(("SV", "GW"), remote_start(D, errors)):
+        o = json.dumps(o, ensure_ascii=False, separators=(",", ":"))
+        if len(re.findall(r"^  var %s = \{[^\n]*\};$" % name, t, flags=re.M)) != 1:
+            errors.append("web/flexrig.user.js: the line `var %s` is not there once" % name)
+        t = re.sub(r"^  var %s = \{[^\n]*\};$" % name, lambda m: "  var %s = %s;" % (name, o), t, count=1, flags=re.M)
     md = json.dumps(remote_models(D), ensure_ascii=False, separators=(",", ":"))
     t = re.sub(r"var MD = \{[^\n]*\};", lambda m: "var MD = %s;" % md, t, count=1)
     kd = remote_kinds(errors)
@@ -1349,6 +1620,7 @@ def web_data(D, md_texts, errors):
         "troubles": D["troubles"],
         "tutorials": T,
         "theory": {"lessons": D["theory"]["lessons"]},
+        "rhythm": {k: D["rhythm"][k] for k in ("groups", "patterns", "kits", "steps")},
         "tones": D["tones"],
         "glossary": D["gloss"]["keys"],
         "screenLabels": D["gloss"]["screenLabels"],
@@ -1375,7 +1647,8 @@ def check_routes(data, errors):
         [("check", it["id"]) for g in data["checks"] for it in g["items"]] + \
         [("trouble", it["id"]) for g in data["troubles"] for it in g["items"]] + \
         [("tutorial", t["id"]) for t in data["tutorials"]["tutorials"]] + [("category", c) for c in data["tutorials"]["order"]] + \
-        [("tone", t["id"]) for t in data["tones"]["tones"]] + [("lesson", t["id"]) for t in data["theory"]["lessons"]]
+        [("tone", t["id"]) for t in data["tones"]["tones"]] + [("lesson", t["id"]) for t in data["theory"]["lessons"]] + \
+        [("rhythm", t["id"]) for k in ("patterns", "steps") for t in data.get("rhythm", {}).get(k, [])]
     for kind, v in parts:
         if not ROUTE_RE.match(v):
             errors.append("web route: %s id %r must be ASCII letters/digits/single hyphens" % (kind, v))
@@ -1826,6 +2099,7 @@ def main():
     D = load_all()
     cross_check(D, errors)
     check_tones(D, errors)
+    check_lessons(D, errors)
     outputs = apply_regions(D, errors)
     outputs["11_EFFECTS_ENCYCLOPEDIA.md"] = gen_doc11(D)
     outputs["12_AMP_AND_CAB_DATABASE.md"] = gen_doc12(D)

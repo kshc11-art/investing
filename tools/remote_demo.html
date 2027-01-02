@@ -101,7 +101,7 @@ button:active,a:active{opacity:.7}
   }
   // a Rig of the table as the unit saved it: chain, blocks with their values, FootSwitch
   function made(q) {
-    var r = { chain: q.c.map(function (n) { return n ? TYPES.indexOf(n) : 0; }), objs: {}, fs: { LastScene: 0, LastSceneState: 0, AnySwitchDoubling: false } }, n, s, k, o, c, h;
+    var r = { tempo: q.t, chain: q.c.map(function (n) { return n ? TYPES.indexOf(n) : 0; }), objs: {}, fs: { LastScene: 0, LastSceneState: 0, AnySwitchDoubling: false } }, n, s, k, o, c, h;
     for (s = 1; s <= 14; s++) {
       put(r, s);
       o = q.v[s];
@@ -120,10 +120,11 @@ button:active,a:active{opacity:.7}
     call(r, q.n);
     return r;
   }
-  function keep(name) { saved[name] = JSON.stringify({ chain: st.chain, objs: st.objs, fs: st.fs }); }
+  function keep(name) { saved[name] = JSON.stringify({ tempo: st.tempo, chain: st.chain, objs: st.objs, fs: st.fs }); }
   function open(name) {
     var r = JSON.parse(saved[name]), g = st.rigs;
     turn++; // a chain write still on its way belongs to the Rig before
+    st.tempo = r.tempo;
     st.chain = r.chain;
     st.objs = r.objs;
     st.fs = r.fs;
@@ -176,6 +177,10 @@ button:active,a:active{opacity:.7}
     else if (p === PATCH + 'Chain') {
       o = { Routing: 'S' };
       for (i = 0; i < 14; i++) o['ModuleType' + (i + 1)] = st.chain[i];
+    } else if (p === PATCH + 'Rig') {
+      // the Rig's own tempo on a scale of 20 to 300 BPM; without one the Rig follows the tapped tempo
+      return { p: { PresetName: st.rigs.loadedName, Tempo: ((st.tempo || 120) - 20) / 280, TempoFromMaster: !st.tempo },
+        m: { type: 'object', properties: { PresetName: { type: 'string' }, Tempo: { type: 'number', minimum: 20, maximum: 300, 'x-options': { grid: 0.1, normalizeAlgo: 0, unit: 'BPM' } }, TempoFromMaster: { type: 'boolean' } } } };
     } else if (p === '/Evil/Engine/FootSwitch') {
       o = copy(st.fs);
       for (n = 1; n <= 6; n++) for (i = 0; i < 14; i++) o['Scene' + n + '_' + i + '_Effect'] = TYPES[st.chain[i]];
