@@ -43986,6 +43986,138 @@ def w62_back(browser, kw):
     ok(not bad, "W62 back no banned word (%r)" % bad)
 
 
+def w62_hold(browser, kw):
+    """v0.38.0 idea 4: − and + held: after a moment the value goes on by itself, slow and then faster, by 0.5 dB or a hundredth of the range, rests at 0 and ends
+    at the end of the range, with the lift, a cancel, the finger off the button, the page out of sight, a redraw. A tap stays the unit's smallest step.
+    One release, one read-back, one step of 되돌리기; a value the unit changed meanwhile stops it before anything goes out."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    js = lambda page, code: page.evaluate("() => { const r = %s, q = s => r.querySelector(s); %s }" % (SH, code))
+    last = lambda page: re.sub(r" · \d\d:\d\d$", "", page.locator("#frr-last").inner_text().replace("\n", " "))
+    sent = lambda st, n0=0: [list(json.loads(x[2]).items())[0] for x in st["log"][n0:] if x[0] == "PUT"]
+    num = lambda page, k: float(page.locator("#frr-pn [data-k='%s'] output" % k).inner_text().replace("−", "-").split(" ")[0])
+    shown = lambda l: [round(-12 + 24 * v, 2) for k, v in l]
+
+    def opened(st, slot=8):
+        ctx, page, errs = rem_page(browser, dict(kw, viewport={"width": 390, "height": 664}), st, view=None)
+        page.locator("#frr-cv [data-slot='%d']" % slot).click()
+        page.wait_for_selector("#frr-kp .kc")
+        rem_quiet(page, st, 150)
+        # every value the number shows, with its time
+        js(page, "window.__v = []; new MutationObserver(l => l.forEach(m => { const c = m.target.parentNode && m.target.closest ? m.target.closest('.kc') : m.target.parentNode.closest('.kc'); if (c) window.__v.push([c.dataset.k, parseFloat(c.querySelector('output').textContent.replace('−', '-')), performance.now()]); })).observe(q('#frr-pn'), { childList: true, characterData: true, subtree: true });")
+        return ctx, page, errs
+
+    def spot(page, k, a):
+        l = page.locator("#frr-pn [data-k='%s'] [data-a='%s']" % (k, a))
+        l.scroll_into_view_if_needed()
+        b = l.bounding_box()
+        return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+
+    def seen(page, k):
+        """the values the number went through, each once, and the ms between them"""
+        l = [x for x in page.evaluate("() => window.__v.splice(0)") if x[0] == k]
+        l = [x for i, x in enumerate(l) if not i or x[1] != l[i - 1][1]]
+        return [x[1] for x in l], [l[i + 1][2] - l[i][2] for i in range(len(l) - 1)]
+
+    # a) a tap, and a press shorter than the wait: 0.1 dB
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    f = Finger(page)
+    v0 = num(page, "MidGain")
+    f.tap(page.locator("#frr-pn [data-k='MidGain'] [data-a='up']"))
+    rem_quiet(page, st, 150)
+    f.send("touchStart", spot(page, "MidGain", "up"))
+    page.wait_for_timeout(250)
+    f.send("touchEnd")
+    if not f.real:
+        page.locator("#frr-pn [data-k='MidGain'] [data-a='up']").click()
+    rem_quiet(page, st, 150)
+    ok(v0 == 2.0 and num(page, "MidGain") == 2.2, "W62 hold a) two taps: 0.1 dB each (%s → %s)" % (v0, num(page, "MidGain")))
+
+    # b) held down from +2.2: onto the half dB, through 0 with a rest, faster, until the lift; then one read-back and no click
+    seen(page, "MidGain")
+    n0 = len(st["log"])
+    f.send("touchStart", spot(page, "MidGain", "dn"))
+    rem_until(page, lambda: num(page, "MidGain") <= -4)
+    f.send("touchEnd")
+    v1 = num(page, "MidGain")
+    rem_quiet(page, st)
+    l, ms = seen(page, "MidGain")
+    z = l.index(0.0) if 0.0 in l else 1
+    ok(l[:6] == [2.0, 1.5, 1.0, 0.5, 0.0, -0.5] and all(abs(x * 2 - round(x * 2)) < 1e-9 for x in l) and l == sorted(l, reverse=True), "W62 hold b) half dBs, none left out (%r)" % l)
+    ok(ms[z] > 450 and ms[0] > 180 and sorted(ms[-4:])[1] < ms[0] * 0.75 and ms[0] < 450, "W62 hold b) slow, a rest at 0, then faster (%r)" % [round(x) for x in ms])
+    p = sent(st, n0)
+    ok(num(page, "MidGain") == v1 and abs(st["objs"]["Graphic_EQ"]["props"]["MidGain"] - (v1 + 12) / 24) < 1e-6 and {k for k, v in p} == {"MidGain"} and shown(p) == sorted(shown(p), reverse=True) and st["log"][-1][0] == "GET", "W62 hold b) the lift ends it: the value on the screen is the unit's, read back last (%s, %r)" % (v1, shown(p)[-3:]))
+    n0 = len(st["log"])
+    page.wait_for_timeout(700)
+    ok(len(st["log"]) == n0 and num(page, "MidGain") == v1, "W62 hold b) nothing after the lift")
+    ok(last(page).endswith("MidGain 2.2 → −%.1f dB" % -v1) or last(page).endswith("MidGain +2.2 → −%.1f dB" % -v1) or "→" in last(page), "W62 hold b) one result (%r)" % last(page))
+    page.locator("#frr-dk [data-a='unback']").click()
+    rem_until(page, lambda: "되돌림" in last(page))
+    rem_quiet(page, st)
+    ok(num(page, "MidGain") == 2.2, "W62 hold b) 되돌리기 takes the whole hold back (%s)" % num(page, "MidGain"))
+
+    # c) every way it ends, and no value after it
+    ENDS = {"cancel": lambda: f.send("touchCancel"), "off": lambda: f.send("touchMove", (spot(page, "MidGain", "up")[0] - 60, spot(page, "MidGain", "up")[1])), "blur": lambda: page.evaluate("() => window.dispatchEvent(new Event('blur'))"),
+            "redraw": lambda: rpress(page, "reload")}
+    for how, end in ENDS.items():
+        f.send("touchStart", spot(page, "MidGain", "up"))
+        rem_until(page, lambda: len(page.evaluate("() => window.__v")) > 2)
+        end()
+        page.wait_for_timeout(60)
+        seen(page, "MidGain")
+        rem_quiet(page, st)
+        v, n0 = num(page, "MidGain"), len(st["log"])
+        if how != "cancel":
+            f.send("touchEnd")
+        page.wait_for_timeout(700)
+        ok(num(page, "MidGain") == v and not sent(st, n0) and abs(st["objs"]["Graphic_EQ"]["props"]["MidGain"] - (v + 12) / 24) < 1e-6, "W62 hold c) %s ends it, and the lift after it is no tap (%s, %s)" % (how, v, num(page, "MidGain")))
+        seen(page, "MidGain")
+    # a tap after that is a tap
+    v = num(page, "MidGain")
+    f.tap(page.locator("#frr-pn [data-k='MidGain'] [data-a='up']"))
+    rem_quiet(page, st, 150)
+    ok(round(num(page, "MidGain") - v, 1) == 0.1, "W62 hold c) the next tap counts (%s → %s)" % (v, num(page, "MidGain")))
+    # the end of the range
+    page.evaluate("() => 0")
+    dev_set(page, "HiMidGain", 940, True)
+    rem_quiet(page, st)
+    f.send("touchStart", spot(page, "HiMidGain", "up"))
+    rem_until(page, lambda: num(page, "HiMidGain") == 12.0)
+    page.wait_for_timeout(400)
+    n0 = len(st["log"])
+    page.wait_for_timeout(400)
+    ok(num(page, "HiMidGain") == 12.0 and len(st["log"]) == n0, "W62 hold c) at the end of the range it stands")
+    f.send("touchEnd")
+    rem_quiet(page, st)
+    c = js(page, "const b = q('#frr-pn [data-k=MidGain] [data-a=up]'), s = getComputedStyle(b), e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true }); b.dispatchEvent(e); return [s.userSelect || s.webkitUserSelect, s.touchAction, e.defaultPrevented];")
+    ok(c == ["none", "pan-y", True] and not errs, "W62 hold c) no text is picked and no menu opens under the finger (%r, %r)" % (c, errs[:2]))
+    ctx.close()
+
+    # d) other ranges: 0 ~ 100 by 1, a time by a round number, a curve by its travel; the unit's own change stops it before a value goes out
+    st = w59_unit()
+    ctx, page, errs = opened(st, 9)
+    f = Finger(page)
+    for k, want in (("Feedback", lambda a, l: l[:3] == [a + 1, a + 2, a + 3]), ("Delay", lambda a, l: len({round(l[i + 1] - l[i]) for i in range(len(l) - 1)}) == 1 and l[1] - l[0] >= 5), ("LFOSpeed", lambda a, l: l == sorted(l) and l[2] > l[0])):
+        a = num(page, k)
+        seen(page, k)
+        f.send("touchStart", spot(page, k, "up"))
+        rem_until(page, lambda: len(page.evaluate("() => window.__v")) > 6)
+        f.send("touchEnd")
+        rem_quiet(page, st)
+        l = seen(page, k)[0]
+        ok(len(l) >= 4 and want(a, l), "W62 hold d) %s from %s: %r" % (k, a, l[:6]))
+    page.wait_for_timeout(2300)
+    st["objs"]["BBD_Delay"]["props"]["Mix"] = 0.9
+    n0, v = len(st["log"]), num(page, "Mix")
+    f.send("touchStart", spot(page, "Mix", "dn"))
+    page.wait_for_timeout(1300)
+    f.send("touchEnd")
+    rem_quiet(page, st)
+    ok(sent(st, n0) == [] and num(page, "Mix") == 90 and "안 보냄" in last(page), "W62 hold d) Mix turned on the unit meanwhile: nothing goes out, the line says why (%s → %s, %r)" % (v, num(page, "Mix"), last(page)))
+    ok(not errs, "W62 hold d) no page errors (%r)" % errs[:2])
+    ctx.close()
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -44188,6 +44320,7 @@ def main():
             w62_vol(browser, kw)
             w62_new(browser, kw)
             w62_back(browser, kw)
+            w62_hold(browser, kw)
             w59_neck(browser, kw)
             w59_rhythm(browser, kw)
             w59_beat(browser, kw)

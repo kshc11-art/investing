@@ -3108,6 +3108,7 @@
     o.next = null;
     o.sent = null;
     o.rel = false;
+    unStop(p.s, k);
     S.wf++;
     if (d && d.path === p.s.path && d.k === k) d.stop = true;
     if (v !== undefined && S.cur && S.cur.s.path === p.s.path) showVal(k, v);
@@ -6632,7 +6633,8 @@
   // scrolled, while the sheet stays open) and to (the block it goes back for when it is drawn), dbl (Doubling as drawn), on (the listeners on root are in), drag (the finger on a track: id, t the dial, k,
   // path, x0, y0, v0, c where 0 lies on it or null, w its width in px once it turns, last sent, on: it turns, sent, stop:
   // refused while another write was on the way), skip (the time a drag ended: the click its release makes is not a tap)
-  var KN = { vs: null, y: {}, to: '', dbl: undefined, on: false, drag: null, skip: 0 };
+  // hsk: as skip, for a press held on − or + (Infinity: it ended under the finger, its click is no tap however late it comes)
+  var KN = { vs: null, y: {}, to: '', dbl: undefined, on: false, drag: null, skip: 0, hsk: 0 };
   // a move of KN_SLOP px decides: sideways turns the value, up or down is the sheet's. KN_CATCH: how far a value that comes to 0
   // from one side stays there before it goes on (no value is left out)
   var KN_SLOP = 4, KN_CATCH = 8;
@@ -6760,7 +6762,8 @@
     var p = knBox(), d = KN.drag, t;
     if (!p) return;
     if (KN.to === s.path) { KN.to = ''; if (KN.y[s.path]) el.sh.scrollTop = KN.y[s.path]; }
-    t = d && d.on && d.path === s.path ? p.querySelector('.kc[data-k="' + d.k.replace(/["\\]/g, '\\$&') + '"] .kd') : null;
+    if (d && d.hold) hlEnd();
+    t = d && !d.hold && d.on && d.path === s.path ? p.querySelector('.kc[data-k="' + d.k.replace(/["\\]/g, '\\$&') + '"] .kd') : null;
     if (t) {
       d.t = t;
       if (!d.stop) knLook(d, true);
@@ -6771,7 +6774,8 @@
   function knDown(ev) {
     var t = ev.target && ev.target.closest ? ev.target.closest('.kd') : null, c = S.cur, k = t && keyOf(t), m = c && k && c.meta[k];
     if (KN.drag) knUp({ type: 'pointercancel', pointerId: KN.drag.id });
-    KN.skip = 0;
+    KN.skip = KN.hsk = 0;
+    if (!t && hlDown(ev)) return;
     if (!t || t.disabled || !m || kind(m) !== 'num' || !canDo('edit') || (ev.pointerType === 'mouse' && ev.button > 0)) return;
     KN.drag = { id: ev.pointerId, t: t, k: k, path: c.s.path, x0: ev.clientX || 0, y0: ev.clientY || 0, v0: num(c.v[k]) || 0, c: lo(m) < 0 && hi(m) > 0 ? toNorm(m, 0) : null, w: 0, last: null, on: false, sent: false, stop: false };
   }
@@ -6783,6 +6787,7 @@
   function knMove(ev) {
     var d = KN.drag, c = S.cur, m = c && d && c.s.path === d.path ? c.meta[d.k] : null, x = ev.clientX || 0, v, r;
     if (!d || ev.pointerId !== d.id) return;
+    if (d.hold) { if (Math.abs(x - d.x0) > HL_OUT || Math.abs((ev.clientY || 0) - d.y0) > HL_OUT) hlEnd(); return; }
     if (!m) { KN.drag = null; return; }
     // a mouse let go where its release was not seen
     if (ev.pointerType === 'mouse' && ev.buttons === 0) return knUp({ type: 'pointercancel', pointerId: d.id });
@@ -6814,6 +6819,7 @@
   function knUp(ev) {
     var d = KN.drag;
     if (!d || ev.pointerId !== d.id) return;
+    if (d.hold) return hlEnd(ev.type === 'pointerup');
     KN.drag = null;
     if (!d.on) return;
     knLook(d, false);
@@ -6828,7 +6834,79 @@
     root.addEventListener('pointermove', knMove);
     root.addEventListener('pointerup', knUp);
     root.addEventListener('pointercancel', knUp);
+    // a hold ends with the page out of sight or out of focus too; a long press opens no menu of the browser over it
+    window.addEventListener('blur', function () { hlEnd(); });
+    window.addEventListener('pagehide', function () { hlEnd(); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'visible') hlEnd(); });
+    root.addEventListener('contextmenu', function (ev) { if (ev.target && ev.target.closest && ev.target.closest('.rc')) ev.preventDefault(); });
   }
+  // v0.38.0 a press held on − or + goes on by itself after HL_WAIT: slow at first, then faster (HL_MS), by a step worth hearing (hlStep); a tap is
+  // the unit's smallest step as before (ACT.up, ACT.dn). It is a drag to everything else (KN.drag with hold: the block read before its first
+  // value, one PUT per 80 ms and the newest wins, one release read back, so one step of 되돌리기) and ends with the lift, a cancel, HL_OUT px off, the page
+  // out of sight, a redraw of the sheet, the end of the range or anything that stops a drag. It rests at 0 where the range crosses it
+  var HL_WAIT = 450, HL_MS = [260, 220, 180, 150, 120, 100, 90], HL_REST = 600, HL_OUT = 24;
+  function hlDown(ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('.rc [data-a="up"],.rc [data-a="dn"]') : null, c = S.cur, k = b && keyOf(b), m = c && k && c.meta[k];
+    if (!b || b.disabled || !m || kind(m) !== 'num' || !canDo('edit') || (ev.pointerType === 'mouse' && ev.button > 0)) return false;
+    KN.drag = { hold: true, id: ev.pointerId, t: b, k: k, path: c.s.path, dir: b.getAttribute('data-a') === 'up' ? 1 : -1, x0: ev.clientX || 0, y0: ev.clientY || 0, v: 0, n: 0, last: null, on: false, sent: false, stop: false, tm: setTimeout(hlGo, HL_WAIT) };
+    return true;
+  }
+  function hlGo() {
+    var d = KN.drag, c = S.cur, m = d && d.hold && c && c.s.path === d.path && S.sheet === 'block' ? c.meta[d.k] : null, v, x;
+    if (!d || !d.hold) return;
+    if (!m || d.stop || S.busy || !canWrite() || !d.t.isConnected) return hlEnd();
+    if (!d.on) {
+      d.on = true;
+      d.v = num(c.v[d.k]) || 0;
+      c.px[d.k] = 0;
+      preRead(d.k);
+    }
+    v = hlStep(m, d.v, d.dir);
+    if (v === d.v) return;
+    d.v = d.last = v;
+    d.sent = true;
+    send(d.k, v, false, true);
+    x = toDisp(m, v);
+    d.tm = setTimeout(hlGo, lo(m) < 0 && hi(m) > 0 && x !== null && Math.abs(x) < 1e-6 ? HL_REST : HL_MS[Math.min(d.n++, HL_MS.length - 1)]);
+  }
+  // up: the finger went up (its click follows at once); else it may still be down
+  function hlEnd(up) {
+    var d = KN.drag;
+    if (!d || !d.hold) return;
+    clearTimeout(d.tm);
+    KN.drag = null;
+    if (!d.on) { if (!up) KN.hsk = Infinity; return; }
+    KN.hsk = up ? Date.now() : Infinity;
+    if (d.sent && !d.stop && S.cur && S.cur.s.path === d.path) send(d.k, d.last, true);
+  }
+  // one step of a hold from v: in the unit of the key on a straight curve 0.5 dB, else the round number (1, 2, 5, 10 ...) next under a
+  // hundredth of the range, always onto its multiples; on any other curve a hundredth of the way; never less than the key's own step
+  function hlStep(m, v, dir) {
+    var g = +xo(m).grid || 0, d = toDisp(m, v), L = lo(m), H = hi(m), u, e, x;
+    if (d === null || Math.abs(d) === Infinity || algo(m) !== 0 || !(H > L)) {
+      x = snap(m, Math.min(1, Math.max(0, Math.round((v + dir * 0.01) * 1000) / 1000)));
+      return Math.abs(x - v) < 1e-6 || (x - v) * dir < 0 ? step(m, v, dir) : x;
+    }
+    u = (H - L) / 100;
+    e = Math.pow(10, Math.floor(Math.log(u) / Math.LN10 + 1e-9));
+    u = u / e >= 5 - 1e-9 ? 5 * e : u / e >= 2 - 1e-9 ? 2 * e : e;
+    if (/^db$/i.test(unitOf(m))) u = Math.max(0.5, u);
+    if (g) u = Math.max(1, Math.round(u / g)) * g;
+    x = dir > 0 ? Math.floor(d / u + 1e-6) * u + u : Math.ceil(d / u - 1e-6) * u - u;
+    x = toNorm(m, Math.min(H, Math.max(L, x)));
+    return x === null ? v : Math.min(1, Math.max(0, x));
+  }
+  ['up', 'dn'].forEach(function (a) {
+    ACT[a] = (function (f) {
+      return function (t, ev) {
+        var h = KN.hsk;
+        KN.hsk = 0;
+        // (a press of a key has no pointer: it is a tap)
+        if (h && Date.now() - h < 1000 && ev && ev.detail !== 0) return;
+        return f(t, ev);
+      };
+    })(ACT[a]);
+  });
   // a tap on a dial types a number (core ACT.num); the click a drag's release makes does not
   ACT.num = (function (f) {
     return function (t, ev) {
@@ -10489,7 +10567,7 @@
     '.sds{flex:none;min-height:44px;padding:0}.sds button{flex:none;min-width:44px;padding:0 10px;gap:4px}.sds i{font-weight:600}.sds em{font-size:var(--f1);font-weight:700;line-height:1.5;padding:0 5px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
     '.kgs{margin-top:0}.kgp>h3{margin:0;padding:14px 0 0;line-height:1.2}.kgp>h3.kg0{height:0;padding:0;overflow:hidden}.kpg{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-content:start}' +
     '.kc{display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0;padding:0 0 6px}.kc .rl{gap:0 6px;min-width:0}.kc .rl b{flex:none;max-width:100%;overflow-wrap:anywhere}.kc .gl{position:relative;min-width:0;line-height:1.3}.kc select{margin:0;padding:0 10px;font-size:var(--f3)}.kc select.vh{width:1px;min-width:0;min-height:0;height:1px;padding:0;left:0}.kc{position:relative}.kc .tg{align-self:flex-start}.kc>output{margin:0}.mdx>.kc,.mdp>.kc{padding-bottom:0;border:0}.mdx>.kc .rl,.mdp>.kc .rl{display:none}.mdp{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px}' +
-    '.rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}.rc button{padding:0;background:none;font-size:var(--f5);font-weight:400;color:var(--sub)}.rc input.vh{grid-column:2;grid-row:1;top:0;left:0;width:100%;height:100%;margin:0;clip:auto;opacity:0;pointer-events:none}.rc input.vh:focus-visible+.kd{outline:2px solid var(--text);outline-offset:2px}.rc .kd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0;min-height:48px;color:var(--text);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rc .kd:active:not(:disabled){background:none}.kd output{order:-1;align-self:center;margin:0;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center;white-space:nowrap}.kd.pos output::before{content:"+"}' +
+    '.rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}.rc button{padding:0;background:none;font-size:var(--f5);font-weight:400;color:var(--sub);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rc input.vh{grid-column:2;grid-row:1;top:0;left:0;width:100%;height:100%;margin:0;clip:auto;opacity:0;pointer-events:none}.rc input.vh:focus-visible+.kd{outline:2px solid var(--text);outline-offset:2px}.rc .kd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0;min-height:48px;color:var(--text);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rc .kd:active:not(:disabled){background:none}.kd output{order:-1;align-self:center;margin:0;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center;white-space:nowrap}.kd.pos output::before{content:"+"}' +
     // a track under the finger: as wide as its cell, the number large above
     // v0.36.0 [ST]: the starting points (one line that scrolls sideways), what was set, a name that opens its line, that line
     '.stc{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.stc::-webkit-scrollbar{display:none}.stc button{flex:none;padding:0 14px;border-radius:14px;color:var(--sub);font-size:var(--f3);white-space:nowrap}.stc button[aria-pressed=true]{background:var(--text);color:var(--bg)}.stc small:not(:empty){margin-left:6px;font-size:var(--f2);font-weight:500}' +
