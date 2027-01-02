@@ -32474,11 +32474,11 @@ def w56_block(browser, kw):
     b = page.locator("#frr-pn [data-a='gainput']")
     # which block could be the level is known once the values of those behind the amp are read: until then the sheet says 읽는 중
     rem_until(page, lambda: page.locator("#frr-pn [data-gain]").count() and not page.locator("#frr-pn [data-gain] [data-wait]").count())
-    ok(b.count() == 1 and b.inner_text() == "12번 칸에 Graphic EQ 넣기", "W56 block h) the Scene sheet offers the block its line names (%r)" % (b.all_inner_texts(),))
+    ok(b.count() == 1 and b.inner_text() == "12번 칸에 Graphic EQ 넣고 A1만 켬", "W56 block h) the Scene sheet offers the block its line names (%r)" % (b.all_inner_texts(),))
     n0 = len(st["log"])
     b.click()
-    rem_until(page, lambda: js(page, "return !!q('#frr-pn [data-a=bsnow]') && /12번/.test(q('#frr-sh:not([hidden]) .bh h2').textContent);"))
-    ok(puts(st, n0) == [{"ModuleType12": types.index("Graphic EQ")}] and page.locator("#frr-pn [data-a='bsnow']").count() == 1, "W56 block h) one chain write, its sheet with 지금 Scene에서만 켬 (%r)" % puts(st, n0))
+    rem_until(page, lambda: page.locator("#frr-pn [data-gs='12']").count())
+    ok(puts(st, n0) == [{"ModuleType12": types.index("Graphic EQ")}, {"Scene1_11_Mode": 1}, {"Scene2_11_Mode": 2}, {"Scene3_11_Mode": 2}], "W56 block h) one chain write, then 켬 in A1 and 끔 in the others (w62_vol has the rest) (%r)" % puts(st, n0))
     ok(not errs, "W56 block no page errors: %s" % errs[:3])
     ctx.close()
 
@@ -43577,6 +43577,153 @@ def w61_sheet(browser, kw):
     ctx.close()
 
 
+# ---- W62 리모컨: what the audit of 2027-01-03 found (v0.38.0)
+def w62_vol(browser, kw):
+    """v0.38.0 idea 1: the button of Scene 음량 does the whole sentence: a Graphic EQ into the free slot behind the amp, the chain read again once the
+    unit has settled, 켬 in that Scene and 끔 in the others one key at a time, then −1 · +1 in its place; the same on 편집. A Graphic EQ that stands there
+    unused is taken instead of a new slot, one held back by 그대로 too. A Scene copy that takes the volume block along says so and offers 끔.
+    Nothing without a press; a block that did not stay, another Rig, 멈춤: no Scene key goes out."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    last = lambda page: page.locator("#frr-last").inner_text().replace("\n", " ")
+    sent = lambda st, n0=0: [(x[1].rsplit("/", 1)[1], json.loads(x[2])) for x in st["log"][n0:] if x[0] == "PUT"]
+    BTN = "#frr-pn [data-gain] [data-a^='gain']:not([data-a='gain'])"
+    NOW = "#frr-now [data-gain] [data-a^='gain']:not([data-a='gain'])"
+    KNOB = lambda w: w + " [data-gs='%d'] [data-a='gain']"
+    IDLE = lambda page: page.evaluate("() => { const r = %s; return !r.querySelector('#frr').classList.contains('busy') && !r.querySelector('[data-wait]'); }" % SH)
+    EQ = YOU_TYPES.index("Graphic EQ")
+    texts = []
+
+    def opened(st, scene=2, **k):
+        ctx, page, errs = rem_page(browser, dict(kw, **k), st, view=None)
+        if scene:
+            page.locator("#frr-sc [data-scene='%d']" % scene).first.click()
+        rem_until(page, lambda: IDLE(page))
+        return ctx, page, errs
+
+    def order(log):
+        """every Scene key after a read of the chain and right after one of the Rig; the chain read twice after the chain was written"""
+        k = [x[1].rsplit("/", 1)[1] for x in log]
+        i = [j for j, x in enumerate(log) if x[0] == "PUT" and k[j] == "FootSwitch"]
+        c = [j for j, x in enumerate(log) if x[0] == "PUT" and k[j] == "Chain"]
+        return bool(i) and all(k[j - 1] == "Rigs" and log[j - 1][0] == "GET" for j in i) and (not c or len([j for j in range(c[-1] + 1, i[0]) if k[j] == "Chain"]) >= 2)
+
+    # a) the sheet of A2, which has no block of its own: one press, the whole sentence
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    b = page.locator(BTN)
+    texts += [page.locator("#frr-pn [data-gain]").inner_text()]
+    ok(b.all_inner_texts() == ["12번 칸에 Graphic EQ 넣고 A2만 켬"] and "A2에서만 켬인 블록 없음" in texts[-1] and "빈 칸 12에" not in texts[-1], "W62 vol a) the button says the whole sentence, the line only why (%r)" % texts[-1])
+    n0 = len(st["log"])
+    b.click()
+    rem_until(page, lambda: page.locator(KNOB("#frr-pn") % 12).count() == 2 and IDLE(page), 300)
+    lg = st["log"][n0:]
+    ok(sent(st, n0) == [("Chain", {"ModuleType12": EQ}), ("FootSwitch", {"Scene1_11_Mode": 2}), ("FootSwitch", {"Scene2_11_Mode": 1}), ("FootSwitch", {"Scene3_11_Mode": 2})] and order(lg) and {x[0] for x in lg} == {"GET", "PUT"},
+       "W62 vol a) one chain write, then 켬 in A2 and 끔 in A1 and A3, a key at a time after a read of chain and Rig (%r)" % sent(st, n0))
+    texts += [last(page)]
+    ok("A2 DRIVE" in page.locator("#frr-hd h2").inner_text() and page.locator(KNOB("#frr-pn") % 12).count() == 2 and "12번 칸에 Graphic EQ 2 넣고 A2만 켬" in texts[-1] and "3개 가운데 3개 맞음" in texts[-1], "W62 vol a) the sheet of A2 stays, −1 · +1 stand in the place of the button (%r)" % texts[-1])
+    n0, v = len(st["log"]), st["objs"]["Graphic_EQ_2"]["props"]["Gain"]
+    page.locator(KNOB("#frr-pn") % 12).last.click()
+    rem_until(page, lambda: sent(st, n0))
+    rem_quiet(page, st)
+    ok([x[0] for x in sent(st, n0)] == ["Graphic_EQ_2"] and abs(sent(st, n0)[0][1]["Gain"] - v - 1 / 24) < 0.003, "W62 vol a) +1 is one dB of that block (%r)" % sent(st, n0))
+    ok(page.evaluate("() => window.__cf") == [] and not errs, "W62 vol a) no question, no page errors (%r)" % errs[:2])
+    ctx.close()
+
+    # b) the same on 편집, under the Scene now
+    for size in ((390, 844), (844, 390)):
+        st = dev_you(last=1)
+        ctx, page, errs = opened(st, scene=0, viewport={"width": size[0], "height": size[1]})
+        b = page.locator(NOW)
+        ok(b.all_inner_texts() == ["12번 칸에 Graphic EQ 넣고 A2만 켬"] and b.bounding_box()["height"] >= 43.5 and b.bounding_box()["x"] + b.bounding_box()["width"] <= size[0] and b.bounding_box()["y"] + b.bounding_box()["height"] < page.locator("#frr-sc").bounding_box()["y"] + 1,
+           "W62 vol b) %dx%d 편집 has the button too (%r, %r)" % (size + (b.all_inner_texts(), b.bounding_box() if b.count() else None)))
+        b.click()
+        rem_until(page, lambda: page.locator(KNOB("#frr-now") % 12).count() == 2 and IDLE(page), 300)
+        ok(len(sent(st)) == 4 and page.locator(KNOB("#frr-now") % 12).count() == 2 and page.locator("#frr-sh").is_hidden() and not errs, "W62 vol b) %dx%d one press, and the knob is there (%r)" % (size + (sent(st),)))
+        ctx.close()
+
+    # c) the unit takes the block out again within its 1.5 s, or another Rig comes, or 멈춤: no Scene key
+    for what in ("out", "rig", "halt", "never"):
+        st = dev_you()
+        ctx, page, errs = opened(st)
+        if what == "never":
+            st["lag"] = {"lose": (1,)}
+        page.locator(BTN).click()
+        rem_until(page, lambda: [x for x in st["log"] if x[0] == "PUT"])
+        if what == "out":
+            dev_at(st, 900, lambda s: s["chain"].__setitem__(11, 0))
+        elif what == "rig":
+            rem_until(page, lambda: "넣고 A2만 켬" in last(page))
+            st["rigs"].update(loadedName="LEMON", loadedID=99)
+        elif what == "halt":
+            st["objs"]["Graphic_EQ_2"]["props"].update(Gain=0.5, MidGain=0.5, HiMidGain=0.5)
+            rem_until(page, lambda: page.locator("#frr-hd [data-a='halt']").is_visible())
+            page.locator("#frr-hd [data-a='halt']").click()
+        page.wait_for_timeout(2400)
+        rem_quiet(page, st)
+        texts += [last(page)]
+        ok([x[0] for x in sent(st)] == ["Chain"] and IDLE(page) and not errs, "W62 vol c) %s: no Scene key goes out (%r, %r)" % (what, sent(st), last(page)[:110]))
+        if what == "halt":
+            ok("12번 칸에 Graphic EQ 2 넣음 · 켬·끔 전에 멈춤 · 멈춤 누름" in last(page) and page.locator(BTN).all_inner_texts() == ["12 Graphic EQ 2 · A2만 켬"], "W62 vol c) what is left of the sentence is offered (%r, %r)" % (last(page), page.locator(BTN).all_inner_texts()))
+        ctx.close()
+
+    # d) one that stands there unused (그대로 or 끔 everywhere, its bands at 0): that one, no new slot; its bands set, or 켬 somewhere: a new slot
+    for n, (modes, mid, want) in enumerate((((0, 0, 0), 0.5, "12 Graphic EQ 2 · A2만 켬"), ((2, 0, 2), 0.5, "12 Graphic EQ 2 · A2만 켬"), ((0, 0, 0), 0.6, "13번 칸에 Graphic EQ 넣고 A2만 켬"), ((1, 1, 1), 0.5, "13번 칸에 Graphic EQ 넣고 A2만 켬"),
+                                            ((1, 2, 2), 0.5, "13번 칸에 Graphic EQ 넣고 A2만 켬"), ((0, 1, 0), 0.6, "12 Graphic EQ 2 · A2만 켬"))):
+        st = dev_you()
+        st["chain"][11] = EQ
+        dev_make(st, 12)
+        st["objs"]["Graphic_EQ_2"]["props"].update(Gain=0.5, MidGain=mid, HiMidGain=0.5)
+        st["fs"]["props"].update({"Scene%d_11_Mode" % (i + 1): m for i, m in enumerate(modes)})
+        ctx, page, errs = opened(st)
+        got = page.locator(BTN).all_inner_texts()
+        texts += [page.locator("#frr-pn [data-gain]").inner_text()]
+        ok(got == [want], "W62 vol d%d) %r, MidGain %s: %r" % (n, modes, mid, texts[-1]))
+        if got == ["12 Graphic EQ 2 · A2만 켬"]:
+            page.locator(BTN).click()
+            rem_until(page, lambda: page.locator(KNOB("#frr-pn") % 12).count() == 2 and IDLE(page), 200)
+            exp = [("FootSwitch", {"Scene%d_11_Mode" % (i + 1): w}) for i, w in enumerate((2, 1, 2)) if modes[i] != w]
+            ok(sent(st) == exp and order(st["log"][-40:]) and page.locator(KNOB("#frr-pn") % 12).count() == 2, "W62 vol d%d) only its keys that differ, no chain write (%r)" % (n, sent(st)))
+        ok(not errs, "W62 vol d%d) no page errors (%r)" % (n, errs[:2]))
+        ctx.close()
+
+    # e) A3's volume block goes along with a copy A3 → A1: said, and 끔 offered in both sheets
+    st = dev_you()
+    ctx, page, errs = opened(st, scene=3)
+    ok(page.locator(KNOB("#frr-pn") % 8).count() == 2, "W62 vol e) A3 has its knob on 8 Graphic EQ")
+    page.locator("#frr-pn [data-a='sccopy'][data-v='1']").click()
+    rem_until(page, lambda: "맞음" in last(page))
+    rem_until(page, lambda: IDLE(page))
+    texts += [last(page), page.locator("#frr-pn [data-gain]").inner_text()]
+    ok("Scene 음량 8 Graphic EQ도 같이 켬" in last(page) and page.locator(BTN).all_inner_texts() == ["A1에서는 끔"], "W62 vol e) the copy says what it took along and offers 끔 (%r, %r)" % (last(page), texts[-1]))
+    page.locator("#frr-nv [data-v='1']").click()
+    rem_until(page, lambda: IDLE(page))
+    ok(page.locator(BTN).all_inner_texts() == ["A1에서는 끔"], "W62 vol e) in A1's sheet too (%r)" % page.locator("#frr-pn [data-gain]").inner_text())
+    n0 = len(st["log"])
+    page.locator(BTN).click()
+    rem_until(page, lambda: "맞음" in last(page) and "끔" in last(page) and IDLE(page))
+    ok(sent(st, n0) == [("FootSwitch", {"Scene1_7_Mode": 2})] and order(st["log"][n0:]), "W62 vol e) one key (%r)" % sent(st, n0))
+    page.locator("#frr-nv [data-v='3']").click()
+    rem_until(page, lambda: page.locator(KNOB("#frr-pn") % 8).count() == 2)
+    ok(page.locator(KNOB("#frr-pn") % 8).count() == 2, "W62 vol e) A3 has its knob again")
+    ok(not errs, "W62 vol e) no page errors (%r)" % errs[:2])
+    ctx.close()
+    # ... without the copy a block that is 켬 in two Scenes is not touched (it may be a tone)
+    st = dev_you()
+    st["fs"]["props"]["Scene1_7_Mode"] = 1
+    ctx, page, errs = opened(st, scene=3)
+    ok(page.locator("#frr-pn [data-a='gainoff']").count() == 0 and sent(st) == [], "W62 vol e) 켬 in two Scenes without a copy: no such button")
+    ctx.close()
+
+    # f) a song Rig: why and what, no button
+    st = dev_you("YOU")
+    ctx, page, errs = opened(st)
+    t = page.locator("#frr-pn [data-gain]").inner_text()
+    ok(page.locator(BTN).count() == 0 and "빈 칸 12에 Graphic EQ를 넣고 A2만 켬" in t and not [x for x in st["log"] if x[0] != "GET"], "W62 vol f) a song Rig: no button, the advice in words (%r)" % t)
+    ctx.close()
+    bad = [x for x in texts if re.search("꼭|바로|따로|보통|—", x)]
+    ok(not bad, "W62 vol no banned word (%r)" % bad)
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -43776,6 +43923,7 @@ def main():
             w59_start(browser, kw)
             w59_kept(browser, kw)
             w61_sheet(browser, kw)
+            w62_vol(browser, kw)
             w59_neck(browser, kw)
             w59_rhythm(browser, kw)
             w59_beat(browser, kw)
