@@ -42993,6 +42993,11 @@ def w60_second(browser, kw):
     ok(not errs, "W60 세컨더리: page errors %r" % errs[:3])
 
 
+# a label wider than its dot loses its ends in the dark ground: [the label, by how much]
+W60_FIT = """() => [...document.querySelectorAll('.thn .thd')].map(g => { const c = g.querySelector('circle'), t = g.querySelector('text:not(.thn-u)'); if (!t || !t.textContent) return null;
+  const r = +c.getAttribute('r'); return [t.textContent, Math.round(10 * (t.getBBox().width - 2 * Math.sqrt(r * r - 11.5))) / 10]; }).filter(x => x && x[1] > .2)"""
+
+
 def w60_colour(browser, kw):
     """v0.37.0 텐션: on the three strings of a shell one tone more, without the fifth; what rubs; the names."""
     D = json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))
@@ -43000,7 +43005,7 @@ def w60_colour(browser, kw):
     c, p = w60_phone(browser, kw, errs)
     w60_lesson(p, l, errs)
     NAME = {("7", "9"): "9", ("7", "b9"): "7♭9", ("7", "s9"): "7♯9", ("7", "13"): "13", ("7", "b13"): "7♭13", ("m7", "9"): "m9", ("m7", "11"): "m11", ("maj7", "9"): "maj9", ("maj7", "13"): "maj13"}
-    bad, n = [], 0
+    bad, n, wide = [], 0, []
     for md, K in D["col"].items():
         w60_pick(p, "md:" + md)
         for fm in "56":
@@ -43008,6 +43013,7 @@ def w60_colour(browser, kw):
             for r in ("C", "D", "E", "G", "A", "B♭"):
                 w60_pick(p, "root:" + r)
                 cs = [th_chord(x, r) for x in md.split(" ")]
+                wide += p.evaluate(W60_FIT)
                 T = {}
                 for ex in ("pl", "co", "top"):
                     w60_pick(p, "ex:" + ex)
@@ -43064,6 +43070,10 @@ def w60_colour(browser, kw):
         r, t = re.match(r"([A-G][♯♭]?)(maj7|m7|7)", ask).groups()
         return th_name(r, "b6" if t == "m7" else "4"), {"maj7": "maj", "7": "mix", "m7": "min"}[t]
     w60_ask(p, l, want, 4)
+    for k in range(1, 19):
+        go(p, "#learn--theory--TH%02d" % k)
+        wide += [[k] + x for x in p.evaluate(W60_FIT)]
+    ok(not wide, "W60: every name in a dot fits in it, ♭13 and ♭3 on the small necks too (%r)" % wide[:5])
     c.close()
     c, p = w60_phone(browser, kw, errs, init=[W59_FAST])
     go(p, "#learn--theory--TH17")
