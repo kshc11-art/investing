@@ -6582,13 +6582,13 @@ def w36_blocks(browser, kw):
     chain_puts = lambda: [json.loads(x[2]) for x in st["log"] if x[0] == "PUT" and x[1].endswith("/Patch/Chain")]
     rslot(page, 8)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
-    names = page.locator("#frr [data-add]").all_inner_texts()
+    names = page.locator("#frr [data-add] b").all_inner_texts()
     ok("Tri Fuzz" in names and "Sher'ff" in names and "Empty Slot" not in names and "ReValver Amp 2" not in names and names == ["Noise Gate", "Sher'ff", "Tri Fuzz", "Amp", "Cab", "Multi Chorus", "AIR Delay", "AIR Reverb"],
        "W36 an empty slot lists the device's blocks by kind (v0.33.0) without the empty name and ReValver Amp 2: %s" % names)
     page.locator("#frr #frr-q").fill("FUZZ")
-    vis = [b.inner_text() for b in page.locator("#frr [data-add]").all() if b.is_visible()]
+    vis = [b.locator("b").inner_text() for b in page.locator("#frr [data-add]").all() if b.is_visible()]
     ok(vis == ["Tri Fuzz"], "W36 the search narrows the list: %s" % vis)
-    page.locator("#frr [data-add]", has_text="Tri Fuzz").click()
+    page.locator("#frr [data-add]:has(b:text-is('Tri Fuzz'))").click()
     page.wait_for_timeout(600)
     ok(chain_puts() == [{"ModuleType8": 8}], "W36 putting Tri Fuzz in slot 8 is one Chain PUT: %s" % chain_puts())
     page.wait_for_function("() => { var r = document.querySelector('#__flexrig_remote').shadowRoot; var b = r.querySelector(\"[data-slot='8']\"); return b && (b.querySelector('.cvm > b') || b).textContent === 'Tri Fuzz' && r.querySelector(\"[data-k='Sustain']\"); }", timeout=5000)
@@ -6612,7 +6612,7 @@ def w36_blocks(browser, kw):
     st["chain"][9] = 3
     dev_make(st, 10)
     n0 = len(chain_puts())
-    page.locator("#frr [data-add]", has_text="Tri Fuzz").click()
+    page.locator("#frr [data-add]:has(b:text-is('Tri Fuzz'))").click()
     page.wait_for_timeout(800)
     ok(len(chain_puts()) == n0 and "비어 있지 않음" in page.locator("#frr-st").inner_text(), "W36 a slot filled on the device meanwhile takes nothing: %s" % page.locator("#frr-st").inner_text())
     # remove: asks, then the empty number
@@ -6825,7 +6825,7 @@ def w36_fix(browser, kw):
     page.wait_for_timeout(600)
     pn = page.locator("#frr-pn").inner_text()
     ok(slot_txt(page, 5) == "+" and "API에 이 블록이 없음" not in pn
-       and page.locator("#frr [data-add]", has_text=re.compile(r"^AIR Delay$")).count() == 1,
+       and page.locator("#frr [data-add]:has(b:text-is('AIR Delay'))").count() == 1,
        "W36 a 404 on a block the device took out re-reads: slot 5 is empty and AIR Delay stays in the add list: %r" % pn[:80])
     # a block type that has no object (Tri Fuzz here) still gets the message after the re-read
     st = dev_state(rig="TST-LEMON", names=["LEMON", "TST-LEMON"], chain=[1, 2, 3, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
@@ -6838,7 +6838,7 @@ def w36_fix(browser, kw):
     ok("API에 이 블록이 없음" in page2.locator("#frr-pn").inner_text(), "W36 a block still in its slot that answers 404 says the API has no such block")
     rslot(page2, 5)
     page2.wait_for_timeout(200)
-    ok(page2.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).count() == 0, "W36 that block type is left out of the add list")
+    ok(page2.locator("#frr [data-add]:has(b:text-is('Tri Fuzz'))").count() == 0, "W36 that block type is left out of the add list")
     ctx2.close()
     ctx.close()
 
@@ -6918,7 +6918,7 @@ def w36_more(browser, kw):
       if (/Patch\\/Chain$/.test(String(u)) && o && o.method === 'PUT') window.__put = 1;
       else if (window.__put && /Patch\\/Chain$/.test(String(u))) return Promise.resolve(new Response('{}', {status: 500}));
       return f.apply(this, arguments); }; }""")
-    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.locator("#frr [data-add]:has(b:text-is('Tri Fuzz'))").click()
     page.wait_for_timeout(2600)
     ok("DSP" not in stl(page) and "500" in stl(page), "W36 a failed read after putting a block in is not called a DSP shortage: %r" % stl(page))
     ctx.close()
@@ -6954,7 +6954,7 @@ def w36_more(browser, kw):
     page.locator("#frr-q").press_sequentially("tri")
     page.wait_for_timeout(100)
     vis = [b for b in page.locator("#frr [data-add]").all() if b.is_visible()]
-    ok(page.evaluate("window.__keys") == 0 and [b.inner_text() for b in vis] == ["Tri Fuzz"],
+    ok(page.evaluate("window.__keys") == 0 and [b.locator("b").inner_text() for b in vis] == ["Tri Fuzz"],
        "W36 typing in the block search stays in the panel (%d key events reached the page)" % page.evaluate("window.__keys"))
     ctx.close()
 
@@ -7807,7 +7807,7 @@ def w38_gpt(browser, kw):
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     st["rigs"]["loadedName"] = "LEMON"
     n0 = len(st["log"])
-    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.locator("#frr [data-add]:has(b:text-is('Tri Fuzz'))").click()
     page.wait_for_timeout(900)
     ok(not puts(st, n0) and st["chain"][7] == 0, "W38 review R01 a block put in right after the device loaded a song rig is not sent (%r)" % puts(st, n0))
     ok(not errs, "W38 review R01 page errors: %s" % errs[:3])
@@ -7945,7 +7945,7 @@ def w38_gpt(browser, kw):
     page.evaluate("""() => { const f = window.fetch; window.fetch = (u, o) => { const p = f(u, o);
       return (/Patch\\/Chain$/.test(u) && (!o || !o.method || o.method === 'GET')) ? p.then(r => new Promise(res => setTimeout(() => res(r), 800))) : p; }; }""")
     n0 = len(st["log"])
-    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.locator("#frr [data-add]:has(b:text-is('Tri Fuzz'))").click()
     page.wait_for_timeout(300)
     st["rigs"]["loadedName"] = "LEMON"
     page.wait_for_timeout(2000)
@@ -8090,7 +8090,7 @@ def w38_gpt(browser, kw):
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     page.evaluate(slow_nth, [[1500]])
     n0 = len(st["log"])
-    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.locator("#frr [data-add]:has(b:text-is('Tri Fuzz'))").click()
     page.wait_for_timeout(200)
     st["rigs"]["loadedName"] = "LEMON"
     # 다시 읽기 waits while a chain write runs; coming back to the page reads the screen
@@ -8113,7 +8113,7 @@ def w38_gpt(browser, kw):
       if (/Patch\\/Chain$/.test(u) && (!o || !o.method || o.method === 'GET') && n++ === 0) return p.then(r => new Promise(res => setTimeout(() => { window.__late++; res(r); }, 800)));
       return p; }; }""")
     n0 = len(st["log"])
-    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.locator("#frr [data-add]:has(b:text-is('Tri Fuzz'))").click()
     page.wait_for_timeout(150)
     st["chain"][7] = 9
     dev_make(st, 8)
@@ -8279,7 +8279,7 @@ def w38_gpt(browser, kw):
     rslot(page, 8)
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     n0 = len(st["log"])
-    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.locator("#frr [data-add]:has(b:text-is('Tri Fuzz'))").click()
     for _ in range(100):
         if any(x[1].endswith("/Patch/Chain") for x in puts(st, n0)):
             break
@@ -8355,7 +8355,7 @@ def w38_gpt(browser, kw):
     page.wait_for_selector("#frr [data-add]", timeout=5000)
     page.evaluate("() => { const f = window.fetch; window.fetch = (u, o) => (o && o.method === 'PUT' && /\\/Patch\\/Chain$/.test(u)) ? Promise.reject(new TypeError('down')) : f(u, o); }")
     n0 = len(st["log"])
-    page.locator("#frr [data-add]", has_text=re.compile(r"^Tri Fuzz$")).click()
+    page.locator("#frr [data-add]:has(b:text-is('Tri Fuzz'))").click()
     page.wait_for_function("() => /연결 안 됨|기기 답 없음/.test(%s.querySelector('#frr-st').textContent)" % SH, timeout=8000)
     answer(st)
     page.wait_for_timeout(600)
@@ -13703,7 +13703,7 @@ def w41_t2(browser, kw):
       const k = b.querySelector('[data-gs]'), why = b.querySelector('[data-why]'), o = b.querySelector('[data-gv]');
       return {n: +b.getAttribute('data-gain'), slot: k ? +k.getAttribute('data-gs') : null, key: k ? k.getAttribute('data-gk') : null,
         val: o ? o.textContent.trim() : null, why: why ? why.getAttribute('data-why') : null, wait: !!b.querySelector('[data-wait]'),
-        text: Array.from(b.querySelectorAll('h3, output, p')).map(e => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | '), btn: Array.from(b.querySelectorAll("[data-a='gain']")).map(e => [e.textContent.trim(), e.disabled])}; }""" % SH
+        text: Array.from(b.querySelectorAll('h3, output, p, .gnb')).map(e => e.textContent.replace(/\\s+/g, ' ').trim()).join(' | '), btn: Array.from(b.querySelectorAll("[data-a='gain']")).map(e => [e.textContent.trim(), e.disabled])}; }""" % SH
 
     def knob(page, w="now", fn=None):
         until(page, lambda: (lambda o: o and not o["wait"] and (o["slot"] or o["why"]) and (fn is None or fn(o)))(page.evaluate(KNOB, w)))
@@ -13853,7 +13853,7 @@ def w41_t2(browser, kw):
        "W41 T2 +1 in the A3 sheet: one Gain PUT, no scene fired (%r)" % gput(st))
     rscene(page, 2)
     s2 = knob(page, "sheet")
-    ok(s2.get("n") == 2 and s2.get("why") == "none" and not s2.get("btn") and "A2에서만" in s2.get("text", "") and "빈 칸 12" in s2.get("text", "")
+    ok(s2.get("n") == 2 and s2.get("why") == "none" and not s2.get("btn") and "A2에서만" in s2.get("text", "") and "12번 칸에 Graphic EQ 넣고 A2만 켬" in s2.get("text", "")
        and "Graphic EQ" in s2.get("text", "") and "A2만 켬" in s2.get("text", ""),
        "W41 T2 A2 sheet: no block on in A2 only: no button, add a Graphic EQ in empty slot 12 after the amp and turn it on in A2 only (%r)" % s2)
     ok(not errs and not out, "W41 T2 sheet page errors: %s %r" % (errs[:3], out[:3]))
@@ -13891,7 +13891,7 @@ def w41_t2(browser, kw):
     for why, st, words in cases:
         ctx, page, errs, out = opened(st)
         k = knob(page)
-        ok(k.get("why") == why and not k.get("btn") and all(w in k.get("text", "") for w in words) and " · " in k.get("text", "") and not dev_writes(st),
+        ok(k.get("why") == why and not k.get("btn") and all(w in k.get("text", "") for w in words) and (" · " in k.get("text", "") or why == "none") and not dev_writes(st),
            "W41 T2 no knob (%s): no button, one line with why and what to do %r (%r)" % (why, words, k))
         ok(not errs, "W41 T2 %s page errors: %s" % (why, errs[:3]))
         ctx.close()
@@ -17908,7 +17908,7 @@ def w45_ins(browser, kw):
         return pn(page)
 
     def listed(page):
-        return page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-a=gapadd]')).filter(b => !b.hidden).map(b => b.textContent.trim())" % SH)
+        return page.evaluate("() => Array.from(%s.querySelectorAll('#frr-pn [data-a=gapadd]')).filter(b => !b.hidden).map(b => b.querySelector('b').textContent)" % SH)
 
     def run(page, sel, n=800):
         """tap sel in the sheet and poll the status line and the bottom bar until the run ends; every line seen is kept"""
@@ -23540,7 +23540,7 @@ def w49_edit(browser, kw):
     page.locator("#frr-cv [data-slot='11']").click()
     page.wait_for_selector("#frr-pn [data-add]", timeout=5000)
     n0 = len(st["log"])
-    page.locator("#frr-pn [data-add]", has_text="BBD Delay").click()
+    page.locator("#frr-pn [data-add]:has(b:text-is('BBD Delay'))").click()
     rem_until(page, lambda: "BBD Delay 넣음" in last(page))
     rem_quiet(page, st, 1700)
     # v0.33.0: the chain and the rig are read until the block shows (once here), and the chain once more 1.5 s after it went in
@@ -31991,7 +31991,7 @@ def w53_kind(browser, kw):
     st, types, _ = w53_full()
     ctx, page, errs = rem_page(browser, kw, st, view="table")
     btns = lambda a="add": page.evaluate("""(a) => Array.from(document.getElementById('__flexrig_remote').shadowRoot.querySelectorAll(a === 'add' ? '#frr-pn [data-add]' : '#frr-pn [data-a=gapadd]'))
-      .map(b => [b.textContent, +(a === 'add' ? b.getAttribute('data-add') : b.getAttribute('data-v')), b.getAttribute('data-kind'), b.getClientRects().length > 0, b.getAttribute('data-in') || ''])""", a)
+      .map(b => [b.querySelector('b').textContent, +(a === 'add' ? b.getAttribute('data-add') : b.getAttribute('data-v')), b.getAttribute('data-kind'), b.getClientRects().length > 0, b.getAttribute('data-in') || ''])""", a)
     chips = lambda: page.evaluate("() => Array.from(document.getElementById('__flexrig_remote').shadowRoot.querySelectorAll('#frr-pn .kg [data-a=kind]')).map(b => [b.getAttribute('data-v'), b.getAttribute('aria-pressed'), b.getAttribute('aria-label') || b.textContent, b.querySelectorAll('.pl svg').length])")
     heads = lambda c: page.evaluate("(c) => Array.from(document.getElementById('__flexrig_remote').shadowRoot.querySelectorAll('#frr-pn .al ' + c)).filter(h => h.getClientRects().length).map(h => [h.getAttribute('data-kind'), h.textContent])", c)
     shown = lambda a="add": [b[0] for b in btns(a) if b[3]]
@@ -32056,7 +32056,7 @@ def w53_kind(browser, kw):
 
     # 4 the pick: the requests of the flat list, from the keyboard, and the focus stays in the sheet
     kind("drive")
-    page.locator("#frr-pn [data-add]", has_text=re.compile("^Tri Fuzz$")).focus()
+    page.locator("#frr-pn [data-add]:has(b:text-is('Tri Fuzz'))").focus()
     page.keyboard.press("Enter")
     rem_until(page, lambda: page.locator("#frr-pn [data-k='Sustain']").count())
     page.wait_for_timeout(1700)
@@ -32088,7 +32088,7 @@ def w53_kind(browser, kw):
     c = chips()
     ok(c[-1][0] == "etc" and c[-1][2] == "그 밖 1개" and btns()[-1][0] == "Zzz" and [h[1] for h in heads("p") if h[0] == "drive"][-1] == "그 밖1",
        "W53 그 밖 last, and under the sub-heads of a kind (%r)" % c[-1])
-    a, b = [page.locator("#frr-pn [data-add]", has_text=re.compile("^%s$" % x)) for x in ("Para EQ", "Para EQ 2")]
+    a, b = [page.locator("#frr-pn [data-add]:has(b:text-is('%s'))" % x) for x in ("Para EQ", "Para EQ 2")]
     ok(a.is_disabled() and a.get_attribute("data-in") == "2" and not b.is_disabled(), "W53 a block that stands with a second entry in the list: not to be pressed, its slot beside it, the entry is (%r)" % a.get_attribute("data-in"))
     ctx.close()
 
@@ -32108,7 +32108,7 @@ def w53_kind(browser, kw):
     ok(shown("gapadd") == table["reverb"] and len(st["log"]) == n0, "W53 사이에 넣기: a kind hides the others, sends nothing")
     w53_sizes(page, "사이에 넣기, 리버브")
     page.locator("#frr-gq").fill("tri")
-    ok(shown("gapadd") == [n for k in ids for n in table[k] if "tri" in n.lower()], "W53 사이에 넣기: the search over all kinds")
+    ok(shown("gapadd") == [n for k in ids for n in table[k] if "tri" in (n + " " + w53_table("BO")["o"].get(n, "")).lower()], "W53 사이에 넣기: the search over all kinds, by name and original (%r)" % shown("gapadd"))
     ok(not errs and not dev_writes(st), "W53 no page errors, no write (사이에 넣기): %s" % errs[:3])
     ctx.close()
 
@@ -32213,7 +32213,7 @@ def w53_model(browser, kw):
     rem_quiet(page, st)
     want = [("GET", "object-properties/Evil/API/Rigs", None), ("PUT", "object-properties Amp", '{"Type":%d}' % DUO), ("GET", "object-meta Amp", None), ("GET", "object-properties Amp", None)]
     ok(sent(n0) == want and st["objs"]["Amp"]["props"]["Type"] == DUO, "W53 67 Black Duo: the four requests of the select, one PUT of one key (%r)" % sent(n0))
-    ok(text("Type")[0] == "67 Black Duo" and focus("Type") and "앰프 A 67 Black Duo" in LAST(), "W53 read back: the cell shows it, the focus is on it again, the line says it (%s)" % LAST())
+    ok(text("Type")[0] == "67 Black Duo" and focus("Type") and "앰프 A 82 Lead 800 100W → 67 Black Duo" in LAST(), "W53 read back: the cell shows it, the focus is on it again, the line says it (%s)" % LAST())
     # the select under it still works (screen readers)
     n0 = len(st["log"])
     page.locator("#frr-pn .row[data-k='Type'] select").select_option("2")
@@ -32282,7 +32282,7 @@ def w53_model(browser, kw):
             page.evaluate(W53_NET, {"GET": 0, "PUT": 0})
             rslot(page, 12)
             page.wait_for_selector("#frr-pn [data-add]", timeout=5000)
-            page.locator("#frr-pn [data-add]", has_text=re.compile("^Amp$")).click()
+            page.locator("#frr-pn [data-add]:has(b:text-is('Amp'))").click()
             page.wait_for_selector("#frr-pn .mdl", timeout=5000)
             page.evaluate("""() => { const r = document.getElementById('__flexrig_remote').shadowRoot; r.querySelector('#frr-pn .mdl').click(); r.querySelector("#frr-pn .ml [data-v='7']").click(); }""")
             if shut:
@@ -32318,7 +32318,7 @@ def w56_block(browser, kw):
     js = lambda page, code, *a: page.evaluate("(a) => { const R = %s, q = s => R.querySelector(s), all = s => Array.from(R.querySelectorAll(s)); %s }" % (SH, code), *(a or (None,)))
     last = lambda page: page.locator("#frr-last").inner_text()
     puts = lambda st, n0: [json.loads(x[2]) for x in st["log"][n0:] if x[0] == "PUT"]
-    shown = lambda page: js(page, "return all('#frr-pn .al button').filter(b => b.getClientRects().length).map(b => b.textContent);")
+    shown = lambda page: js(page, "return all('#frr-pn .al button').filter(b => b.getClientRects().length).map(b => b.querySelector('b').textContent);")
     BAN = re.compile("꼭|바로|따로|보통|—")
     seen = []
 
@@ -32328,7 +32328,7 @@ def w56_block(browser, kw):
     rslot(page, 12)
     page.wait_for_selector("#frr-pn [data-add]", timeout=5000)
     page.locator("#frr-q").fill("vibe")
-    y = js(page, "const b = all('#frr-pn .al button').find(b => b.getClientRects().length); return [b.textContent, b.getBoundingClientRect().top - q('#frr-q').getBoundingClientRect().bottom, q('.kg').getClientRects().length];")
+    y = js(page, "const b = all('#frr-pn .al button').find(b => b.getClientRects().length); return [b.querySelector('b').textContent, b.getBoundingClientRect().top - q('#frr-q').getBoundingClientRect().bottom, q('.kg').getClientRects().length];")
     ok("Vib" in y[0] and y[1] < 120 and y[2] == 0, "W56 block a) 'vibe': the first name stands under the field, the kinds away (%r)" % y)
     page.locator("#frr-q").fill("딜레이")
     d = shown(page)
@@ -44231,6 +44231,88 @@ def w62_sync(browser, kw):
     ctx.close()
 
 
+def w62_find(browser, kw):
+    """v0.38.0 ideas 6 and 12: what a block was made after stands under its name in 블록 넣기 and at the top of its sheet, and the searches find it, in Korean
+    too; only what the official page names. Under the name in the head of a block: the Scenes it is heard in, 그대로 and two states named, not guessed."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    js = lambda page, code: page.evaluate("() => { const r = %s, q = s => r.querySelector(s), all = s => Array.from(r.querySelectorAll(s)); %s }" % (SH, code))
+    BO = w53_table("BO")
+    mods = json.load(open(os.path.join(ROOT, "data", "flexprime_models.json"), encoding="utf-8"))["models"]
+    key = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+    page_says = {key(m["name"]): re.sub(r"\s+", " ", re.sub("[®™]", "", m.get("inspiredBy") or "")).strip() for m in mods if "AMP MODELS" not in m["section"] and "CAB" not in m["section"]}
+
+    # a) 블록 넣기: every original is the page's own, no block without one has a line
+    st, types, _ = w53_full()
+    ctx, page, errs = rem_page(browser, dict(kw, viewport={"width": 390, "height": 664}), st, view=None)
+    page.locator("#frr-cv [data-a='put']").click()
+    page.wait_for_selector("#frr-q")
+    l = js(page, "return all('#frr-pn .al button').map(b => [b.querySelector('b').textContent, (b.querySelector('small') || { textContent: '' }).textContent]);")
+    same = lambda a, b: key(a) == key(b).replace("compessor", "compressor").replace("poliphonic", "polyphonic")
+    odd = [x for x in l if x[1] and key(x[0]) in page_says and not same(x[1], page_says[key(x[0])])]
+    bare = [x[0] for x in l if not x[1] and key(x[0]) in page_says and page_says[key(x[0])] and "original" not in page_says[key(x[0])].lower() and key(page_says[key(x[0])].split("(")[0]) != key(x[0])]
+    ok(len(l) > 120 and len([x for x in l if x[1]]) > 75 and not odd and not bare and dict(map(tuple, l))["Green JRC-OD"] == "Ibanez TS808" and dict(map(tuple, l))["Side Comp"] == "", "W62 find a) the original under each name as the page has it, none made up (%d, %r, %r)" % (len([x for x in l if x[1]]), odd[:3], bare[:3]))
+    o = js(page, "return [all('#frr-pn .al button').every(b => b.getBoundingClientRect().height >= 43.5), all('#frr-pn .al *').every(e => e.getBoundingClientRect().right <= innerWidth + 0.5), all('#frr-pn .al button').some(b => b.dataset.in)];")
+    ok(o == [True, True, True], "W62 find a) 44 px, nothing wider than the screen (%r)" % o)
+
+    def find(q):
+        page.locator("#frr-q").fill(q)
+        return js(page, "return all('#frr-pn .al button').filter(b => b.getClientRects().length).map(b => b.querySelector('b').textContent);")
+
+    got = {q: find(q) for q in ("TS808", "ts 808", "튜브", "튜브스크리머", "클론", "랫", "big muff", "빅머프", "와미", "블루스 드라이버", "qqq", "para")}
+    ok(got["TS808"] == got["ts 808"] == ["Green JRC-OD"] and got["튜브"] == got["튜브스크리머"] and set(got["튜브"]) == {"Green JRC-OD", "Greener", "Greener Lite"} and "K Drive" in got["클론"] and "Amp Clone" in got["클론"]
+       and set(got["랫"]) == {"Black Death", "Black Op"} and got["big muff"] == got["빅머프"] == ["Tri Fuzz"] and set(got["와미"]) == {"Chord Wham", "Harm", "Wham"} and got["블루스 드라이버"] == ["B2 Drive"] and got["qqq"] == [] and "Para EQ" in got["para"],
+       "W62 find a) the originals are found, with and without spaces, in Korean (%r)" % got)
+    rclose(page)
+    # the amps by their original in Korean
+    page.locator("#frr-cv [data-slot='4']").click()
+    page.wait_for_selector("#frr-pn .mdl")
+    page.locator("#frr-pn .mdl").first.click()
+    page.locator("#frr-mq").fill("마샬")
+    n = js(page, "return all('#frr-pn .ml [data-a=md]').filter(b => b.getClientRects().length).map(b => b.querySelector('small').textContent);")
+    ok(len(n) >= 8 and all("Marshall" in x for x in n), "W62 find a) 마샬 in the list of amps (%r)" % n[:3])
+    ctx.close()
+
+    # b) the sheet of a block: the original at its top; a block without one has no line
+    st = dev_you()
+    ctx, page, errs = rem_page(browser, dict(kw, viewport={"width": 390, "height": 664}), st, view=None)
+    got = {}
+    for n, name in ((9, "BBD Delay"), (7, "Volume"), (3, "Palace OD"), (4, "Amp")):
+        page.locator("#frr-nv [data-v='%d']" % n if page.locator("#frr-sh").is_visible() else "#frr-cv [data-slot='%d']" % n).first.click()
+        rem_until(page, lambda: name in page.locator("#frr-hd h2").inner_text() and page.locator("#frr-kp").count())
+        got[name] = js(page, "const e = q('#frr-pn .org'); return e ? e.textContent : '';")
+    ok(got == {"BBD Delay": "원본 EHX Deluxe Memory Man", "Volume": "", "Palace OD": "원본 MXR Duke of Tone", "Amp": ""}, "W62 find b) the original at the top of the sheet (%r)" % got)
+
+    # c) the Scenes a block is heard in, under its name; right after a press on a Scene of it
+    HEAR = lambda page: js(page, "const e = q('#frr-hd .hrd'); return e ? e.textContent : null;")
+    ok(HEAR(page) == "모든 Scene에서 들림", "W62 find c) the amp: %r" % HEAR(page))
+    see = {}
+    for n in (8, 6, 3, 7):
+        page.locator("#frr-nv [data-v='%d']" % n).click()
+        rem_quiet(page, st, 150)
+        see[n] = HEAR(page)
+    ok(see == {8: "A3에서만 들림", 6: "A1에서만 들림", 3: "A3에서만 들림", 7: "모든 Scene에 그대로 있음"}, "W62 find c) each as its Scenes have it (%r)" % see)
+    page.locator("#frr-bsc [data-bs='1'] [data-v='1']").click()
+    rem_quiet(page, st)
+    a = HEAR(page)
+    page.locator("#frr-bsc [data-bs='2'] [data-v='2']").click()
+    rem_quiet(page, st)
+    b = HEAR(page)
+    page.locator("#frr-bsc [data-bs='3'] [data-v='1']").click()
+    rem_quiet(page, st)
+    c = HEAR(page)
+    page.locator("#frr-bsc [data-all] [data-v='2']").click()
+    rem_quiet(page, st, 500)
+    ok((a, b, c, HEAR(page)) == ("A1에서 들림 · A2·A3에 그대로 있음", "A1에서 들림 · A3에 그대로 있음", "A1·A3에서 들림", "들리는 Scene 없음"), "W62 find c) it follows each press (%r)" % ((a, b, c, HEAR(page)),))
+    ok(js(page, "return q('#frr-hd .bh').getBoundingClientRect().height;") <= 56 and not errs, "W62 find c) the head stays one row (%r)" % errs[:2])
+    ctx.close()
+    st = dev_you(rig="YOU", two=(2,))
+    ctx, page, errs = rem_page(browser, dict(kw, viewport={"width": 320, "height": 568}), st, view=None)
+    page.locator("#frr-cv [data-slot='8']").click()
+    page.wait_for_selector("#frr-kp .kc")
+    ok(HEAR(page) == "A3에서 들림 · A2 두 상태" and js(page, "return q('#frr-hd .bh').getBoundingClientRect().height;") <= 56, "W62 find c) two states are named, on a song Rig too (%r)" % HEAR(page))
+    ctx.close()
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -44435,6 +44517,7 @@ def main():
             w62_back(browser, kw)
             w62_hold(browser, kw)
             w62_sync(browser, kw)
+            w62_find(browser, kw)
             w59_neck(browser, kw)
             w59_rhythm(browser, kw)
             w59_beat(browser, kw)
