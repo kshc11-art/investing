@@ -1619,7 +1619,7 @@ def web_data(D, md_texts, errors):
         "checks": D["checks"],
         "troubles": D["troubles"],
         "tutorials": T,
-        "theory": {"lessons": D["theory"]["lessons"], "ten": D["theory"]["ten"], "mode": D["theory"]["mode"]},
+        "theory": {"lessons": D["theory"]["lessons"], "ten": D["theory"]["ten"], "mode": D["theory"]["mode"], "sec": D["theory"]["sec"], "col": D["theory"]["col"]},
         "rhythm": {k: D["rhythm"][k] for k in ("groups", "patterns", "kits", "steps")},
         "tones": D["tones"],
         "glossary": D["gloss"]["keys"],
