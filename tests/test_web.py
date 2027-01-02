@@ -43724,6 +43724,79 @@ def w62_vol(browser, kw):
     ok(not bad, "W62 vol no banned word (%r)" % bad)
 
 
+def w62_new(browser, kw):
+    """v0.38.0 idea 2: a block put into a slot whose Scenes still hold 끔 says so at the top of its sheet, with 모든 Scene 켬 by one press; nothing by
+    itself, and the line goes once a Scene key of that slot is written. An amp or a cab that is 끔 in a Scene while nothing else plays one there is
+    marked at that cell."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    js = lambda page, code: page.evaluate("() => { const r = %s, q = s => r.querySelector(s), all = s => Array.from(r.querySelectorAll(s)); %s }" % (SH, code))
+    sent = lambda st, n0=0: [(x[1].rsplit("/", 1)[1], json.loads(x[2])) for x in st["log"][n0:] if x[0] == "PUT"]
+    TOP = lambda page: re.sub(r"\s+", " ", page.locator("#frr-nb").inner_text()) if page.locator("#frr-nb").is_visible() else ""
+    FUZZ = YOU_TYPES.index("Tri Fuzz")
+
+    def put(page, st, slot):
+        page.locator("#frr-cv [data-slot='%d']" % slot).first.click()
+        js(page, "q('#frr-sh').scrollTop = 400;")
+        page.locator("#frr-pn [data-add='%d']" % FUZZ).dispatch_event("click")
+        rem_until(page, lambda: page.locator("#frr-kp .kc").count() and "넣음" in page.locator("#frr-last").inner_text(), 200)
+        rem_quiet(page, st)
+
+    # a) slot 8 was 끔 · 끔 · 켬 for the block that left it; slot 1 켬 everywhere; slot 12 그대로 everywhere
+    for slot, want in ((8, "A1 · A2에서는 꺼져 있음 이 칸에 남은 배정 모든 Scene 켬"), (1, ""), (12, "")):
+        st = dev_you()
+        st["chain"][slot - 1] = 0
+        ctx, page, errs = rem_page(browser, kw, st, view=None)
+        put(page, st, slot)
+        ok(TOP(page) == want and sent(st) == [("Chain", {"ModuleType%d" % slot: FUZZ})], "W62 new a) slot %d: %r, and nothing but the chain write (%r)" % (slot, TOP(page), sent(st)))
+        if want:
+            b = page.locator("#frr-nb button").bounding_box()
+            ok(b["height"] >= 43.5 and b["x"] + b["width"] <= 390 and js(page, "return q('#frr-nb').getBoundingClientRect().bottom <= q('#frr-kp .kc').getBoundingClientRect().top;"), "W62 new a) over the knobs, 44 px (%r)" % b)
+            n0 = len(st["log"])
+            page.locator("#frr-nb button").click()
+            rem_until(page, lambda: "맞음" in page.locator("#frr-last").inner_text())
+            rem_quiet(page, st)
+            ok(sent(st, n0) == [("FootSwitch", {"Scene1_7_Mode": 1}), ("FootSwitch", {"Scene2_7_Mode": 1})] and TOP(page) == "" and "모든 Scene 8 Tri Fuzz 켬" in page.locator("#frr-last").inner_text(), "W62 new a) one press: the two Scene keys, and the line goes (%r, %r)" % (sent(st, n0), TOP(page)))
+        ok(js(page, "return q('#frr-sh').scrollTop;") == 0, "W62 new a) the sheet of the new block starts at its top, not where the list stood (%r)" % js(page, "return q('#frr-sh').scrollTop;"))
+        ok(not errs, "W62 new a) no page errors (%r)" % errs[:2])
+        ctx.close()
+
+    # b) a Scene of it chosen by hand: the line has done its work; another block's sheet never has it; back in the sheet it is still there before
+    st = dev_you()
+    st["chain"][7] = 0
+    ctx, page, errs = rem_page(browser, kw, st, view=None)
+    put(page, st, 8)
+    page.locator("#frr-nv [data-v='9']").click()
+    rem_quiet(page, st)
+    a = TOP(page)
+    page.locator("#frr-nv [data-v='8']").click()
+    rem_quiet(page, st)
+    b = TOP(page)
+    page.locator("#frr-bsc [data-bs='1'] [data-v='1']").click()
+    rem_quiet(page, st)
+    ok(a == "" and b.startswith("A1 · A2에서는 꺼져 있음") and TOP(page) == "" and sent(st)[1:] == [("FootSwitch", {"Scene1_7_Mode": 1})], "W62 new b) only in its own sheet, until a Scene is chosen by hand (%r, %r, %r)" % (a, b, TOP(page)))
+    ctx.close()
+
+    # c) the marks: [cell, its words, the word drawn]
+    LO = "return all('#frr-cv .c.lo, #frr-grid .c.lo').filter(e => e.getClientRects().length).map(e => [e.dataset.cell, e.getAttribute('aria-label').split(' · ')[1], getComputedStyle(e, '::after').content.replace(/\"/g, '')]);"
+    CAB, AMP = YOU_TYPES.index("Cab"), YOU_TYPES.index("Amp")
+    for n, (fs, more, want) in enumerate((({}, None, []), ({"Scene1_4_Mode": 2}, None, [["1:5", "캐비닛 없음", "꺼짐"]]), ({"Scene1_3_Mode": 2, "Scene2_4_Mode": 2}, None, [["1:4", "앰프 없음", "꺼짐"], ["2:5", "캐비닛 없음", "꺼짐"]]),
+                                          ({"Scene1_4_Mode": 2, "Scene1_11_Mode": 1}, CAB, []), ({"Scene1_4_Mode": 2, "Scene1_11_Mode": 2}, CAB, [["1:5", "캐비닛 없음", "꺼짐"], ["1:12", "캐비닛 없음", "꺼짐"]]),
+                                          ({"Scene1_3_Mode": 2, "Scene1_11_Mode": 0}, AMP, []))):
+        for view in (None, "table"):
+            st = dev_you("TST-YOU" if n != 2 else "YOU")
+            st["fs"]["props"].update(fs)
+            if more:
+                st["chain"][11] = more
+                dev_make(st, 12)
+            ctx, page, errs = rem_page(browser, kw, st, view=view)
+            got = js(page, LO)
+            ok(got == want and sent(st) == [] and not errs, "W62 new c%d) %s %r: %r" % (n, view or "chain", fs, got))
+            if got:
+                o = js(page, "return all('.c.lo').filter(e => e.getClientRects().length).every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().height <= e.parentNode.getBoundingClientRect().height + 0.5);")
+                ok(o, "W62 new c%d) the word stays in its cell" % n)
+            ctx.close()
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -43924,6 +43997,7 @@ def main():
             w59_kept(browser, kw)
             w61_sheet(browser, kw)
             w62_vol(browser, kw)
+            w62_new(browser, kw)
             w59_neck(browser, kw)
             w59_rhythm(browser, kw)
             w59_beat(browser, kw)
