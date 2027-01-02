@@ -43797,6 +43797,195 @@ def w62_new(browser, kw):
             ctx.close()
 
 
+def w62_back(browser, kw):
+    """v0.38.0 idea 3: the line of a value says old → new, with 되돌리기 beside it. One press takes the newest step back: a drag or a run of presses is
+    one, ten are kept. The block is read first and nothing goes out where the unit has another value meanwhile; another Rig, chain or model and a
+    row of starting points end the steps. 기록 says old → new too."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    last = lambda page: re.sub(r" · \d\d:\d\d$", "", page.locator("#frr-last").inner_text().replace("\n", " "))
+    sent = lambda st, n0=0: [(x[1].rsplit("/", 1)[1], json.loads(x[2])) for x in st["log"][n0:] if x[0] == "PUT"]
+    short = lambda log: [x[0] + " " + x[1].rsplit("/", 1)[1] for x in log]
+    BACK = "#frr-dk [data-a='unback']"
+    has = lambda page: page.locator(BACK).count() and page.locator(BACK).is_visible() and page.locator(BACK).is_enabled()
+    texts = []
+
+    def press(page, st, k, a="up", n=1):
+        for _ in range(n):
+            page.locator("#frr-pn [data-k='%s'] [data-a='%s']" % (k, a)).click()
+        rem_until(page, lambda: "보내는" not in last(page) and page.evaluate("() => !document.getElementById('__flexrig_remote').shadowRoot.activeElement || true"))
+        rem_quiet(page, st, 150)
+        texts.append(last(page))
+
+    def back(page, st):
+        n0, was = len(st["log"]), last(page)
+        page.locator(BACK).click()
+        rem_until(page, lambda: last(page) != was and "되돌리는" not in last(page))
+        rem_quiet(page, st, 150)
+        texts.append(last(page))
+        return st["log"][n0:]
+
+    def opened(st, slot=4, **k):
+        ctx, page, errs = rem_page(browser, dict(kw, **k), st, view=None)
+        page.locator("#frr-cv [data-slot='%d']" % slot).click()
+        page.wait_for_selector("#frr-kp .kc")
+        rem_quiet(page, st, 150)
+        return ctx, page, errs
+
+    # a) three quick presses are one step: read, Rig, the old value, read back
+    for size in ((390, 664), (844, 390), (320, 568)):
+        st = dev_you()
+        ctx, page, errs = opened(st, viewport={"width": size[0], "height": size[1]})
+        ok(not has(page), "W62 back a) %dx%d no 되돌리기 before a value was sent" % size)
+        press(page, st, "GainA", n=3)
+        o = page.evaluate("""() => { const r = %s, b = r.querySelector("#frr-dk [data-a='unback']"), l = r.querySelector('#frr-last'), x = b && b.getBoundingClientRect(), y = l.getBoundingClientRect(); return b && [Math.round(x.height), x.right <= innerWidth, x.bottom <= innerHeight + 0.5, y.right <= x.left + 1, Math.abs((y.top + y.bottom) / 2 - (x.top + x.bottom) / 2) < 16, b.getAttribute('aria-label'), Math.round(innerHeight - Math.min(x.top, y.top))]; }""" % SH)
+        ok(last(page) == "방금 4 Amp GainA 30 → 33" and has(page) and o[0] >= 44 and o[1:5] == [True] * 4 and o[5] == "되돌리기, 4 Amp GainA 33 → 30" and o[6] <= 60, "W62 back a) %dx%d the line says 30 → 33 with 되돌리기 beside it, in one slim row (%r, %r)" % (size + (last(page), o)))
+        lg = back(page, st)
+        ok(short(lg) == ["GET Amp", "GET Rigs", "PUT Amp", "GET Amp"] and sent(st)[-1] == ("Amp", {"GainA": 0.3}) and last(page) == "방금 4 Amp GainA 33 → 30 · 되돌림" and not has(page), "W62 back a) %dx%d one press: the block and the Rig are read, 30 goes back in one write and is read back (%r, %r)" % (size + (short(lg), last(page))))
+        ok(page.locator("#frr-pn [data-k='GainA'] output").inner_text() == "30" and not errs, "W62 back a) %dx%d the knob stands at 30, no page errors (%r)" % (size + (errs[:2],)))
+        ctx.close()
+
+    # b) steps of two keys, a switch and a drag: back one by one, the newest first; 기록 has old → new
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    was = dict(st["objs"]["Amp"]["props"])
+    press(page, st, "GainA", n=2)
+    press(page, st, "Bass", "dn")
+    page.locator("#frr-pn [data-k='Bright'] [data-a='tg']").click()
+    rem_quiet(page, st)
+    texts.append(last(page))
+    ok(last(page) == "방금 4 Amp Bright 켜짐", "W62 back b) an on/off says its new word alone (%r)" % last(page))
+    n0 = len(sent(st))
+    dev_set(page, "GainA", 400)
+    dev_set(page, "GainA", 600)
+    dev_set(page, "GainA", 860, True)
+    rem_quiet(page, st)
+    texts.append(last(page))
+    ok(last(page) == "방금 4 Amp GainA 32 → 86" and len(sent(st)) >= n0 + 1, "W62 back b) a whole drag is one step (%r)" % last(page))
+    page.locator("#frr-sh [data-a='shut']").first.click()
+    rtab(page, "dev")
+    l = page.locator("#frr-dlog .log li").all_inner_texts()
+    ok([re.sub(r"^\d\d:\d\d\s*", "", x.replace("\n", " ")) for x in l][:3] == ["4 Amp GainA 32 → 86", "4 Amp Bright 켜짐", "4 Amp Bass 60 → 59"], "W62 back b) 기록 says old → new (%r)" % l)
+    rtab(page, "edit", None)
+    ok(has(page), "W62 back b) the line has it on the tab as well, the sheet closed")
+    got = []
+    for _ in range(4):
+        back(page, st)
+        got.append(last(page))
+    ok(got == ["방금 4 Amp GainA 86 → 32 · 되돌림", "방금 4 Amp Bright 꺼짐 · 되돌림", "방금 4 Amp Bass 59 → 60 · 되돌림", "방금 4 Amp GainA 32 → 30 · 되돌림"] and not has(page) and all(abs(st["objs"]["Amp"]["props"][k] - was[k]) < 1e-9 for k in was if not isinstance(was[k], str)),
+       "W62 back b) pressed on it goes further back, to the first value of each (%r)" % got)
+    ok(not errs, "W62 back b) no page errors (%r)" % errs[:2])
+    ctx.close()
+
+    # c) the unit has another value meanwhile: nothing goes out; the step before it is still there
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    press(page, st, "Bass")
+    page.wait_for_timeout(1600)
+    press(page, st, "GainA")
+    st["objs"]["Amp"]["props"]["GainA"] = 0.9
+    lg = back(page, st)
+    ok(short(lg) == ["GET Amp"] and "그 사이 바뀜 (기기 90) · 안 되돌림" in last(page) and page.locator("#frr-pn [data-k='GainA'] output").inner_text() == "90" and has(page), "W62 back c) turned on the unit: read, refused, the knob shows 90 (%r, %r)" % (short(lg), last(page)))
+    back(page, st)
+    ok(last(page) == "방금 4 Amp Bass 61 → 60 · 되돌림" and not has(page), "W62 back c) the one before goes back (%r)" % last(page))
+    # the write is refused by the unit: no step is made, the old one stays
+    press(page, st, "Bass")
+    st["hold_put"] = True
+    page.locator("#frr-pn [data-k='GainA'] [data-a='up']").click()
+    rem_until(page, lambda: st.get("held"))
+    st["hold_put"] = False
+    st["held"].pop().fulfill(status=500, content_type="application/json", body="{}")
+    rem_quiet(page, st)
+    texts.append(last(page))
+    ok(not has(page) or page.locator(BACK).get_attribute("aria-label").startswith("되돌리기, 4 Amp Bass"), "W62 back c) a write the unit refused is no step (%r)" % last(page))
+    ok(not errs, "W62 back c) no page errors (%r)" % errs[:2])
+    ctx.close()
+
+    # d) pressed while a value is on its way: that one is waited for, and it is the one taken back
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    press(page, st, "Bass")
+    page.wait_for_timeout(1600)
+    st["hold_put"] = True
+    page.locator("#frr-pn [data-k='GainA'] [data-a='up']").click()
+    rem_until(page, lambda: st.get("held"))
+    page.locator(BACK).click()
+    page.wait_for_timeout(200)
+    n0 = len(st["log"])
+    st["hold_put"] = False
+    r = st["held"].pop()
+    st["objs"]["Amp"]["props"].update(json.loads(r.request.post_data))
+    r.fulfill(status=200, content_type="application/json", body="{}")
+    rem_until(page, lambda: "되돌림" in last(page))
+    rem_quiet(page, st)
+    ok(sent(st, n0) == [("Amp", {"GainA": 0.3})] and last(page) == "방금 4 Amp GainA 31 → 30 · 되돌림", "W62 back d) the newest, once it was through (%r, %r)" % (sent(st, n0), last(page)))
+    ctx.close()
+
+    # e) ended by another Rig, a chain write, another model, a row of starting points; not in another block's sheet, not for a song Rig
+    for what in ("rig", "chain", "model", "row", "sheet"):
+        st = w59_unit() if what == "row" else dev_you()
+        ctx, page, errs = opened(st, 9 if what == "row" else 4)
+        press(page, st, "Feedback" if what == "row" else "Bass")
+        ok(has(page), "W62 back e) %s: a step stands" % what)
+        n0 = len(st["log"])
+        if what == "rig":
+            st["rigs"].update(loadedName="TST-B", loadedID=77)
+            rpress(page, "reload")
+        elif what == "chain":
+            page.locator("#frr-nv [data-v='11']").click()
+            rem_quiet(page, st, 150)
+            page.locator("#frr-pn [data-a='rm']").click()
+        elif what == "model":
+            page.locator("#frr-pn .mdx select").first.select_option("0")
+        elif what == "row":
+            page.locator("#frr-stv .stc button", has_text="점8분 리드").click()
+        else:
+            page.locator("#frr-nv [data-v='5']").click()
+        rem_quiet(page, st, 400)
+        gone = not has(page)
+        if what not in ("rig", "sheet"):
+            page.wait_for_timeout(200)
+            if what == "row":
+                press(page, st, "Mix")
+                back(page, st)
+            gone = gone and not has(page)
+        if what == "sheet":
+            page.locator("#frr-sh [data-a='shut']").first.click()
+            gone = gone and has(page)
+        ok(gone and not errs, "W62 back e) %s: %r (%r)" % (what, last(page), errs[:2]))
+        texts.append(last(page))
+        ctx.close()
+    st = dev_you("YOU")
+    ctx, page, errs = opened(st)
+    ok(not has(page) and not [x for x in st["log"] if x[0] != "GET"], "W62 back e) a song Rig: none")
+    ctx.close()
+
+    # f) ten are kept, one of Scene 음량 is one of them
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    for i in range(6):
+        for k in ("GainA", "Bass"):
+            press(page, st, k)
+    n = 0
+    while has(page) and n < 15:
+        back(page, st)
+        n += 1
+    ok(n == 10 and abs(st["objs"]["Amp"]["props"]["GainA"] - 0.31) < 1e-9 and abs(st["objs"]["Amp"]["props"]["Bass"] - 0.61) < 1e-9, "W62 back f) ten steps back, no more (%d, %r)" % (n, st["objs"]["Amp"]["props"]))
+    page.locator("#frr-sh [data-a='shut']").first.click()
+    rem_until(page, lambda: page.locator("#frr-now [data-a='gain']").count() == 2)
+    v = st["objs"]["Graphic_EQ"]["props"]["Gain"]
+    page.locator("#frr-now [data-a='gain']").last.click()
+    rem_until(page, lambda: "→" in last(page) and "음량" in last(page))
+    rem_quiet(page, st)
+    a = last(page)
+    texts.append(a)
+    ok(has(page) and a.startswith("방금 A3 LEAD 음량 +1.0 → +2.0 dB"), "W62 back f) Scene 음량 has it too (%r)" % a)
+    back(page, st)
+    ok(abs(st["objs"]["Graphic_EQ"]["props"]["Gain"] - v) < 0.003 and page.locator("#frr-now [data-gv]").inner_text() == "+1.0 dB" and "되돌림" in last(page) and not errs, "W62 back f) and its number goes back (%r, %r)" % (last(page), page.locator("#frr-now [data-gv]").inner_text()))
+    ctx.close()
+    bad = [x for x in texts if re.search("꼭|바로|따로|보통|—", x)]
+    ok(not bad, "W62 back no banned word (%r)" % bad)
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -43998,6 +44187,7 @@ def main():
             w61_sheet(browser, kw)
             w62_vol(browser, kw)
             w62_new(browser, kw)
+            w62_back(browser, kw)
             w59_neck(browser, kw)
             w59_rhythm(browser, kw)
             w59_beat(browser, kw)

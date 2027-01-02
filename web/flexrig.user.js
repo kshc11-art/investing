@@ -349,6 +349,8 @@
       o.rel = false;
       o.gone = true;
       if (o.timer) { clearTimeout(o.timer); o.timer = 0; }
+      delete UN.p[k];
+      if (UN.run && UN.run.id === k) UN.run = null;
       delete S.q[k];
     }
     // v0.24.1 review: an unsent value dropped while 저장 waits (닫기, a read that moved its slot) stops that save too;
@@ -777,20 +779,24 @@
   // a result: '방금 …' in the bottom bar (it stays when the screen is read again) and the log of 5 (v0.27.0 on the 기기
   // tab, [T7]: drawn again when a result comes while it shows). v0.30.0 k: the key of a value read back (path|key, valDone):
   // of the values said one after another each key keeps one line, its last value; any other result ends such a run
-  function logLine(m, k) {
+  // v0.38.0 un: 되돌리기 stands beside it (a value, [UN])
+  function logLine(m, k, un) {
     var d = new Date(), t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2), i;
     for (i = 0; k && i < S.log.length && S.log[i].k; i++) if (S.log[i].k === k) { S.log.splice(i, 1); break; }
-    S.log.unshift({ m: String(m), t: t, k: k || '' });
+    S.log.unshift({ m: String(m), t: t, k: k || '', un: !!un || (!!m && m === UN.say) });
     if (S.log.length > 5) S.log.length = 5;
     said(true);
     lastLine();
+    dockDraw();
     if (S.tab === 'dev' && el.tDev && PANE.dev) PANE.dev(el.tDev);
   }
   // v0.38.0 over an open sheet the line takes no room until something was sent or said since it opened (data-said)
   function said(on) {
     if (!el.frr || !el.frr.setAttribute) return;
-    if (on && S.sheet) el.frr.setAttribute('data-said', '1');
-    else if (!on) el.frr.removeAttribute('data-said');
+    if (!!on === el.frr.hasAttribute('data-said') || (on && !S.sheet)) return;
+    if (on) el.frr.setAttribute('data-said', '1');
+    else el.frr.removeAttribute('data-said');
+    dockDraw();
   }
   // the bottom bar's line: the newest result
   function lastLine() {
@@ -803,11 +809,18 @@
   // Delay 켜짐'); while another value is still on its way that one shows again. goneBy: nothing on its way any more
   // without a line of its own (dropped, refused, closed): the newest result again
   S.go = null;
-  function valWord(s, k, v) { return s.n + ' ' + s.name + ' ' + (k === 'On' ? (v ? '켜짐' : '꺼짐') : ((VIEW.keyWord && VIEW.keyWord(s, k)) || k) + ' ' + shown(metaOf(s, k), v)); }
+  // v0.38.0 from: the value before it ('GainA 50 → 86', 'Delay 221 → 375 ms'; an on/off has only two: its new word alone)
+  function valWord(s, k, v, from) {
+    var m = metaOf(s, k), a = shown(m, v), b = from == null || kind(m || {}) === 'bool' ? '' : shown(m, from), u = / \D+$/.exec(a);
+    if (u && b.slice(-u[0].length) === u[0]) b = b.slice(0, -u[0].length);
+    return s.n + ' ' + s.name + ' ' + (k === 'On' ? (v ? '켜짐' : '꺼짐') : ((VIEW.keyWord && VIEW.keyWord(s, k)) || k) + ' ' + (b && b !== a ? b + ' → ' : '') + a);
+  }
   function valDone(s, k, v) {
-    var id = s.path + '|' + k, g = S.go && S.go.k !== id && ldQueued() ? S.go : null;
+    var id = s.path + '|' + k, g = S.go && S.go.k !== id && ldQueued() ? S.go : null, u = unDone(s, k, v), rd = G.rd[s.path];
     S.go = g;
-    logLine(valWord(s, k, v), id);
+    logLine(valWord(s, k, v, u && u.from) + (u && u.back ? ' · 되돌림' : ''), id, u);
+    // the knob of Scene 음량 on that key
+    if (rd && rd.ld === S.ld && rd.r[k] !== v) { rd.r[k] = v; gainPaint(); }
     // the result before it is over: the same one again is news (heard)
     el.st.textContent = S.stSeen = S.stBase;
     if (g) going('보내는 중', g.m);
@@ -817,6 +830,105 @@
     S.go = null;
     lastLine();
   }
+  // ---- [UN] 되돌리기 for values (v0.38.0): the last UN_MAX steps, each a key as it was before (from) and as it was read back after (to):
+  // { id path|key, rk, n the slot, path, name, k, m its meta, from, to, at when }. A drag is one step, so is a run of presses on one key with
+  // less than UN_MS between two results. 되돌리기 stands beside the line of a value (S.log[0].un) and takes the newest step back: the block is
+  // read, and only where the key still reads 'to' the old value goes out, as any value does (pump, gate, read back). Another value there:
+  // nothing is sent and the step goes. A chain write, another chain or Rig (stOff), another model of the block or a row of starting points
+  // (unGone) and 리모컨 닫기 end the steps. p: the value a key had when it was first turned, until the result is read back; run: the step on its way back
+  var UN = { l: [], p: {}, run: null, say: '', ask: false }, UN_MAX = 10, UN_MS = 1500;
+  function unFrom(s, k, v) {
+    var id = s.path + '|' + k, p = UN.p[id], o = S.q[id], r = UN.run;
+    // turned again while it was on its way back: that step is over, what it was turned to is the value before this one
+    if (r && r.id === id) { UN.run = null; unOut(r); p = UN.p[id] = { v: r.to, ld: S.ld }; }
+    if (v === undefined || v === null) return;
+    if (!p || (p.ld !== S.ld && !(o && (o.busy || o.timer || o.gating || o.next !== null)))) UN.p[id] = { v: v, ld: S.ld };
+  }
+  function unOut(x) { UN.l = UN.l.filter(function (y) { return y !== x; }); }
+  // one: a run that names its own start (Scene 음량): its results while it goes on are one step
+  function unPut(s, k, m, from, to, one) {
+    var id = s.path + '|' + k, x = UN.l[UN.l.length - 1], now = Date.now();
+    if (x && x.id === id && (one ? x.from === from : now - x.at < UN_MS)) { x.to = to; x.at = now; } else UN.l.push(x = { id: id, rk: rigKey(S.rigs), n: s.n, path: s.path, name: s.name, k: k, m: m, from: from, to: to, at: now });
+    if (near(m, x.from, x.to)) { unOut(x); return null; }
+    if (UN.l.length > UN_MAX) UN.l.shift();
+    return x;
+  }
+  // a value read back as sent: { from, back } for its line, null where there is nothing to take back
+  function unDone(s, k, v) {
+    var id = s.path + '|' + k, p = UN.p[id], r = UN.run, x;
+    delete UN.p[id];
+    if (r && r.id === id) { UN.run = null; unOut(r); return { from: r.to, back: true }; }
+    x = p && !unMod(k) ? unPut(s, k, metaOf(s, k), p.v, v) : null;
+    return x ? { from: x.from } : p && unMod(k) ? { from: p.v } : null;
+  }
+  // a model of a block: with another one the values are another sound's
+  function unMod(k) { return /^(Cab|Mic)?Type2?$/.test(k); }
+  function unGone(path) {
+    var id;
+    UN.l = UN.l.filter(function (x) { return !path || x.path !== path; });
+    for (id in UN.p) if (UN.p.hasOwnProperty(id) && (!path || id.indexOf(path + '|') === 0)) delete UN.p[id];
+    if (UN.run && (!path || UN.run.path === path)) UN.run = null;
+  }
+  // the write failed, or its value was not read back: what the key holds is not known (the step stays: the read before it goes back decides)
+  function unStop(s, k) { var id = s.path + '|' + k; delete UN.p[id]; if (UN.run && UN.run.id === id) { UN.run = null; dockDraw(); } }
+  // a block read again: what was turned and never read back is not the value before the next turn
+  function unOpen(path) {
+    var id, o;
+    for (id in UN.p) if (UN.p.hasOwnProperty(id) && id.indexOf(path + '|') === 0) { o = S.q[id]; if (!(o && (o.busy || o.timer || o.gating || o.next !== null))) delete UN.p[id]; }
+  }
+  function unOk(x) { var s = x && S.slots[x.n - 1]; return !!s && s.path === x.path && sameRig(S.rigs, x.rk) && canDo('edit'); }
+  function unShows() { var l = S.log[0], x = UN.l[UN.l.length - 1]; return !!(l && l.un && x && !S.job && unOk(x) && !(S.sheet && !el.frr.hasAttribute('data-said'))); }
+  function unLine(m) { UN.say = m; say(m); }
+  // one press, the newest step: a value still on its way is waited for (it is the newest)
+  function unBack() {
+    var off0 = S.off, t0 = Date.now();
+    if (UN.ask || UN.run) return;
+    UN.ask = true;
+    dockDraw();
+    (function go() {
+      if (S.off === off0 && ldQueued() && Date.now() - t0 < 5000) { setTimeout(go, 50); return; }
+      UN.ask = false;
+      if (S.off === off0 && !ldQueued()) unGo();
+      dockDraw();
+    })();
+  }
+  function unGo() {
+    var x = UN.l[UN.l.length - 1], off0 = S.off, s = x && S.slots[x.n - 1], w;
+    if (!x || S.busy || S.job) return;
+    if (!unOk(x)) { unGone(); return; }
+    UN.run = x;
+    w = valWord(s, x.k, x.from, x.to);
+    going('되돌리는 중', w);
+    track(api.get(x.path)).then(function (r) {
+      if (UN.run !== x) return;
+      if (S.off !== off0 || !unOk(x) || S.busy) { UN.run = null; lastLine(); dockDraw(); return; }
+      if (r && typeof r === 'object' && near(x.m, x.to, r[x.k])) { unSend(s, x); return; }
+      UN.run = null;
+      unOut(x);
+      if (r && typeof r === 'object' && x.k in r && S.cur && S.cur.s.path === x.path) showVal(x.k, r[x.k]);
+      unLine(valWord(s, x.k, x.to) + ' · 그 사이 바뀜 (기기 ' + (r && typeof r === 'object' && x.k in r ? shown(x.m, r[x.k]) : '값 없음') + ') · 안 되돌림');
+    }, function (e) {
+      if (UN.run === x) UN.run = null;
+      if (S.off !== off0) return;
+      unLine('되돌리기 전에 못 읽음 · 안 보냄 · ' + failWord(e));
+    });
+  }
+  function unSend(s, x) {
+    var o = S.q[x.id] || (S.q[x.id] = { busy: false, next: null, sent: null, at: 0, rel: false, seq: 0, timer: 0, drag: false, rig: null, ld: 0, gating: false, gone: false, n: 0, path: s.path });
+    o.seq++;
+    o.rel = true;
+    o.say = true;
+    o.next = x.from;
+    o.drag = false;
+    o.rig = rigKey(S.rigs);
+    o.ld = S.ld;
+    o.n = s.n;
+    if (S.cur && S.cur.s.path === x.path) showVal(x.k, x.from);
+    S.go = { k: x.id, m: valWord(s, x.k, x.from) };
+    going('되돌리는 중', valWord(s, x.k, x.from, x.to));
+    pump(s, x.k, o);
+  }
+  // ---- [UN] end
   // v0.25.0 review: a write of many keys or steps says how far it is in the bottom bar too ('보내는 중 3/14 · …'), which
   // stays above any sheet; the result that ends it takes the line
   function going(h, m) { said(true); if (el.last) el.last.className = 'last'; if (el.last) el.last.innerHTML = '<b>' + esc(h) + '</b> ' + esc(m); runStep(m); }
@@ -1363,6 +1475,7 @@
       if (my !== S.seq) return;
       S.meta[s.path] = r[0];
       S.chk = null;
+      unOpen(s.path);
       drawBlock(s, (r[0] && (r[0].properties || r[0])) || {}, r[1] || {});
       picked(s, r[1] || {});
     }, function (e) {
@@ -1759,6 +1872,7 @@
     // a value belongs to the rig on the screen when it was entered (name and id), to that read of the screen (S.ld) and
     // to the block in its slot (a read that shows another block there drops it)
     if (!(release && v === o.sent && o.next === null)) { o.next = v; o.drag = !!drag; o.rig = rigKey(S.rigs); o.ld = S.ld; o.n = c.s.n; }
+    unFrom(c.s, k, c.v[k]);
     showVal(k, v);
     // v0.30.0 on the result line until it is read back (say: a Scene 음량 tap on the same key has a line of its own, gainWatch)
     o.say = true;
@@ -1805,6 +1919,7 @@
       o.gating = false;
       o.next = null;
       o.rel = false;
+      unStop(s, k);
       wrote(e, true);
       goneBy();
       if (e && !e.lock && !e.gone && e.status !== 404) readBack(s, k, o, true, v);
@@ -1832,7 +1947,7 @@
           // said before (it stays in 기록) leaves the header
           if (after) { ldMark(rk); status(); }
           if (e.sent != null && o.say) valDone(s, k, r[k]);
-        } else { e.st = 'diff'; e.got = r[k]; say((after ? '값 안 들어감' : '기기 값 다름') + ' · ' + ucVals(e)); }
+        } else { unStop(s, k); e.st = 'diff'; e.got = r[k]; say((after ? '값 안 들어감' : '기기 값 다름') + ' · ' + ucVals(e)); }
       }
       if (S.cur && S.cur.s.path === s.path) showVal(k, r[k]);
       goneBy();
@@ -1842,8 +1957,9 @@
       return after ? lost('', x) : unread('실패');
     });
     // a newer value of the key, a read of the screen or another rig decides: 저장 does not wait for this answer
-    function older() { if (e && e.st === 'rb') delete S.uc[e.id]; goneBy(); }
+    function older() { if (UN.run && UN.run.id === s.path + '|' + k && my === o.seq) unStop(s, k); if (e && e.st === 'rb') delete S.uc[e.id]; goneBy(); }
     function unread(why) {
+      unStop(s, k);
       goneBy();
       if (!e) return;
       e.st = 'lost';
@@ -2400,12 +2516,13 @@
     if (!own) reread(e);
   }
   function enumSet(k, v) {
-    var c = S.cur, body = {};
+    var c = S.cur, body = {}, from = c && c.v[k];
     if (!c || !canWrite() || busyNow(k)) return;
     body[k] = v;
     track(cool(c.s.n).then(function () { return gate(); }).then(function () { return api.put(c.s.path, body); })).then(function () {
       if (k === 'Type') delete S.meta[c.s.path];
-      S.pick = { path: c.s.path, k: k, v: v };
+      if (unMod(k)) unGone(c.s.path);
+      S.pick = { path: c.s.path, k: k, v: v, from: from };
       if (S.cur && S.cur.s.path === c.s.path) openSlot(c.s.n, true);
     }, function (e) {
       wrote(e);
@@ -2421,7 +2538,7 @@
     S.pick = null;
     if (!w || w.path !== s.path || !(w.k in r)) return;
     m = metaOf(s, w.k);
-    if (near(m, w.v, r[w.k])) return valDone(s, w.k, r[w.k]);
+    if (near(m, w.v, r[w.k])) { unFrom(s, w.k, w.from); return valDone(s, w.k, r[w.k]); }
     say('기기 값 다름 · ' + w.k + ' 보냄 ' + shown(m, w.v) + ' · 읽음 ' + shown(m, r[w.k]));
   }
   // v0.34.2 it offers the number as the cell shows it ('10.1 kHz'); left as it stands the value stays as exact as it is. Either
@@ -4166,8 +4283,10 @@
           if (rd && rd.ld === ld) rd.r[w.k] = got;
           if (near(w.m, w.v, got)) {
             // v0.30.0 (P1 7) from the value the run of taps started on to the value read: 'A3 LEAD 음량 +1.0 → 0.0 dB'
+            unPut(w.s, w.k, w.m, w.from, got, true);
             m = w.x.label + ' 음량 ' + gainText(w.m, w.from).replace(/ dB$/i, '') + ' → ' + gainText(w.m, got) + (w.end ? ' · ' + w.end : '');
             // a finger still on it: its result is the one of the lift
+            UN.say = m;
             if (GD && GD.on && GD.key === id) GD.said = m;
             else say(m);
             if (w.end) G.msg[w.n] = { t: w.end, ld: ld };
@@ -6847,6 +6966,7 @@
   // with every write of the chain, and with a read that shows another chain or another Rig, what was kept by name ends: what 되돌리기
   // puts back, the line of a knob, and in 기록 the one line per value (a value of the next block does not take its place)
   function stOff() {
+    unGone();
     ST.u = {};
     ST.kt = null;
     KN.vs = null;
@@ -6940,6 +7060,7 @@
     S.job = word;
     runMark(false);
     ST.run = { path: s.path, i: i, w: '읽는 중' };
+    unGone(s.path);
     status('읽는 중 · ' + word);
     going('읽는 중', word);
     stLook();
@@ -8888,7 +9009,7 @@
     el.td.hidden = !n;
   }
   status = (function (f) { return function (msg) { var r = f(msg); todoDraw(); return r; }; })(status);
-  logLine = (function (f) { return function (m, k) { f(m, k); todoDraw(); }; })(logLine);
+  logLine = (function (f) { return function (m, k, un) { f(m, k, un); todoDraw(); }; })(logLine);
   // ---- [T11] end
   // ·
   // ·
@@ -10215,6 +10336,18 @@
     };
   })(modeEnd);
   // ---- [CU] end
+  // [UN] on the screen: beside the line of a value, the newest step (a screen reader hears which)
+  VIEW.dock = (function (f) {
+    return function () {
+      var h = f(), x = UN.l[UN.l.length - 1], s;
+      if (h || !unShows()) return h;
+      s = S.slots[x.n - 1];
+      return '<button type="button" class="ghost" data-a="unback" data-can="edit"' + (S.busy || UN.ask || UN.run ? ' disabled' : '') + ' aria-label="되돌리기, ' + esc(valWord(s, x.k, x.from, x.to)) + '">되돌리기</button>';
+    };
+  })(VIEW.dock);
+  dockDraw = (function (f) { return function () { f(); if (el.dk && !el.dk.hidden && el.dk.querySelector('[data-a="unback"]')) el.dk.parentNode.className = 'dock sd'; }; })(dockDraw);
+  ACT.unback = function () { if (unShows()) unBack(); };
+  modeEnd = (function (f) { return function (why) { f(why); if (why === 'close') unGone(); }; })(modeEnd);
 
   // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)
   // ---- [CSS] v0.34.0 the look (plan v0.33.0 part 1, section 2 and the pictures sources/remote_v0330): one sheet of rules for
