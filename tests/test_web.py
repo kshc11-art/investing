@@ -14744,7 +14744,7 @@ def w49_truth(browser, kw):
         st["_handle"](r)
     c["held"] = []
     rem_quiet(page, st)
-    ok(last(page) == "방금 9 BBD Delay Delay 375 ms", "W49 b) read back: 방금 and the value (%r)" % last(page))
+    ok(last(page) == "방금 9 BBD Delay Delay 374 → 375 ms", "W49 b) read back: 방금 and the value (%r)" % last(page))
     ok(head(page).endswith("ms · " + UN) and line(page).endswith(" · " + UN), "W49 b) the header says 저장 안 한 변경 though the unit says dirty false (%r, %r)" % (head(page), line(page)))
     for i in range(2):
         tap(page, UP)
@@ -14753,7 +14753,9 @@ def w49_truth(browser, kw):
     rem_quiet(page, st)
     n1 = len(st["log"])
     l = logs(page, 9)
-    ok(last(page) == "방금 9 BBD Delay 켜짐" and l == ["9 BBD Delay 켜짐", "9 BBD Delay Delay 377 ms"], "W49 b) three + taps and 켜짐: one line a key, the last value (%r, %r)" % (last(page), l))
+    # (v0.38.0 the value before it stands in front; which presses are one run depends on the clock: w62_back)
+    now = lambda l: [re.sub(r"[\d.]+ → ", "", x) for x in l]
+    ok(last(page) == "방금 9 BBD Delay 켜짐" and now(l) == ["9 BBD Delay 켜짐", "9 BBD Delay Delay 377 ms"] and "→ 377 ms" in l[1], "W49 b) three + taps and 켜짐: one line a key, the last value (%r, %r)" % (last(page), l))
     g = 1 / 1180.0
     puts = [json.loads(x[2]) for x in st["log"][n0:n1] if x[0] == "PUT"]
     ok(len(puts) == 4 and [abs(p.get("Delay", 0) - (0.3 + d * g)) < 1e-3 for p, d in zip(puts, (1, 2, 3))] == [True] * 3 and puts[3] == {"On": True},
@@ -14771,7 +14773,7 @@ def w49_truth(browser, kw):
         page.locator("#frr " + UP).dispatch_event("click")
     rem_quiet(page, st)
     l = logs(page)
-    ok(l == ["9 BBD Delay Delay 380 ms", "9 BBD Delay Mix 50", "9 BBD Delay 켜짐"], "W49 b) a dial turned and three rapid taps: one line a key, the newest on top (%r)" % l)
+    ok(now(l) == ["9 BBD Delay Delay 380 ms", "9 BBD Delay Mix 50", "9 BBD Delay 켜짐"] and l[1] == "9 BBD Delay Mix 25 → 50", "W49 b) a dial turned and three rapid taps: one line a key, the newest on top (%r)" % l)
     # a save ends the run: what was changed after it is a line of its own
     rclose(page)
     r, h, q = save(page, st)
@@ -14780,7 +14782,7 @@ def w49_truth(browser, kw):
     tap(page, UP)
     rem_quiet(page, st)
     l = logs(page, 9)
-    ok(len(l) == 5 and l[0] == "9 BBD Delay Delay 381 ms" and l[1].startswith("저장") and l[2] == "9 BBD Delay Delay 380 ms", "W49 b) after a save the same key is a new line (%r)" % l)
+    ok(len(l) == 5 and now(l)[0] == "9 BBD Delay Delay 381 ms" and l[1].startswith("저장") and now(l)[2] == "9 BBD Delay Delay 380 ms", "W49 b) after a save the same key is a new line (%r)" % l)
     # read back another value: as before, no plain value line
     st["objs"]["BBD_Delay"]["props"]["Mix"] = 0.5
     h9 = st["_handle"]
@@ -14815,7 +14817,7 @@ def w49_truth(browser, kw):
     tap(page, UP)
     rem_quiet(page, st)
     c["cut"] = False
-    ok(last(page) == "방금 9 BBD Delay Delay 375 ms", "W49 b) no answer to the PUT and the value read back: the value (%r)" % last(page))
+    ok(last(page) == "방금 9 BBD Delay Delay 374 → 375 ms", "W49 b) no answer to the PUT and the value read back: the value (%r)" % last(page))
     tap(page, "[data-a='reload']")
     rem_quiet(page, st)
     ok(UN in head(page), "W49 b) ... and 저장 안 한 변경 (%r)" % head(page))
@@ -23656,7 +23658,9 @@ def w49_edit(browser, kw):
         ctx.close()
 
     # ================================================================ c) sizes: nothing cut, the end clear of the bottom bar
-    MEAS = """() => { const R = %s, sh = R.getElementById('frr-sh'), pn = R.getElementById('frr-pn'), dk = R.getElementById('frr-last').getBoundingClientRect(); sh.scrollTop = 99999;
+    MEAS = """() => { const R = %s, sh = R.getElementById('frr-sh'), pn = R.getElementById('frr-pn'), ln = R.getElementById('frr-last'); sh.scrollTop = 99999;
+      // (v0.38.0 the line comes once the finger has rested: until then the sheet reaches the edge)
+      const dk = ln.getClientRects().length ? ln.getBoundingClientRect() : { top: sh.getBoundingClientRect().bottom };
       const t = sh.getBoundingClientRect(), all = Array.from(pn.querySelectorAll('*')).filter(e => e.getClientRects().length && !e.classList.contains('vh')), box = e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.width), Math.round(r.height)]; };
       const b = Array.from(R.querySelectorAll("#frr-pn [data-bs] button, #frr-pn [data-all] button, #frr-pn [data-a='bsnow'], #frr-pn [data-a='again']")), sg = Array.from(R.querySelectorAll('#frr-pn [data-bs] .seg, #frr-pn [data-all] .seg'));
       return {n: b.length, small: b.filter(e => e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().width < 44).length, cut: b.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),
@@ -23888,7 +23892,7 @@ def w49_edit(browser, kw):
     pt = [i for i, x in enumerate(lg) if x[0] == "PUT"]
     ok([lg[i][1] for i in pt] == ["Chain"] * 4 + ["FootSwitch"] * 6 and [x for x in lg if x[0] not in ("GET", "PUT")] == [] and {x[1] for x in lg[pt[-1] + 1:]} <= {"Gui", "Rigs", "Chain", "FootSwitch", "Graphic_EQ", "Volume", "BBD_Delay"},
        "W49 edit g) GUARD the move itself: 10 writes, then only the reads of the compare and of a block sheet (%r)" % lg[pt[-1] + 1:])
-    ok(t[0] and t[1] == "7번 칸 EQGraphic EQ" and t[2] >= 3 and t[3] >= 1 and "블록 옮김: Graphic EQ 8→7번 칸" in last(page), "W49 edit g) after the move the sheet opens on Graphic EQ in slot 7, the line stays (%r, %r)" % (t, last(page)[:60]))
+    ok(t[0] and t[1] == "7번 칸 EQGraphic EQA3에서만 들림" and t[2] >= 3 and t[3] >= 1 and "블록 옮김: Graphic EQ 8→7번 칸" in last(page), "W49 edit g) after the move the sheet opens on Graphic EQ in slot 7, the line stays (%r, %r)" % (t, last(page)[:60]))
     ok(look(page)["again"] == [], "W49 edit g) a move changes no Scene: no A3 다시 부르기 (%r)" % look(page)["again"])
     ok(not errs, "W49 edit g) no page errors: %s" % errs[:3])
     ctx.close()
@@ -24682,7 +24686,7 @@ def w49_join(browser, kw):
         idle(page)
         w, l = [x[0] for x in st["log"][n0:]], last(page)
         ok(w == ["GET", "PUT", "GET", "GET"], "W49 join a) %s: a model picked is one PUT between the reads (%r)" % ("kept" if keep else "taken", w))
-        ok(("기기 값 다름 · Type 보냄 Jimmy OD" in l) if keep else ("Amp Type Jimmy OD" in l and "다름" not in l), "W49 join a) %s: 방금 says it (%r)" % ("kept" if keep else "taken", l))
+        ok(("기기 값 다름 · Type 보냄 Jimmy OD" in l) if keep else ("Amp Type Brit 800 → Jimmy OD" in l and "다름" not in l), "W49 join a) %s: 방금 says it (%r)" % ("kept" if keep else "taken", l))
         ok(not errs, "W49 join a) page errors: %s" % errs[:3])
         ctx.close()
     # b) the note of a page before, then a 복사 stopped on its third key
@@ -26462,6 +26466,9 @@ def w46_find(browser, kw):
 DRAG_342 = dict.fromkeys(("0.15", "누른", "위아래로", "누르기만"), "the drag of a value changed")
 # and a drop changes the order at once: no 1.5 s, no 8 s, no button, no question before it (#remote--safety counts two that ask, not three)
 DRAG_342.update(dict.fromkeys(("보이고", "1.5", "8", "옮김", "안에", "이렇게", "바꾼", "넘게", "걸리는", "번은"), "a drop changes the order at once"))
+# v0.38.0 the values stand in one scroll (no pages to swipe) and Scene 음량 does by one press what its line said before
+DRAG_342.update(dict.fromkeys(("쪽에", "밀거나"), "no pages of values any more"))
+DRAG_342.update(dict.fromkeys(("까닭과", "넣는", "법이"), "Scene 음량: one press instead of the way in words"))
 SAFE_342 = {"옮기기": "the order asks nothing any more"}
 DRAG_342["밀고"] = "사이에 넣기: the blocks beside the place make room, up to six"
 DUP_342 = dict.fromkeys(("비어", "있을", "때만"), "하나 더: with the slot behind it taken the blocks beside it make room first")
@@ -43666,7 +43673,7 @@ def w62_vol(browser, kw):
         ctx.close()
 
     # c) the unit takes the block out again within its 1.5 s, or another Rig comes, or 멈춤: no Scene key
-    for what in ("out", "rig", "halt", "never"):
+    for what in ("out", "rig", "halt", "never", "close"):
         st = dev_you()
         ctx, page, errs = opened(st)
         if what == "never":
@@ -43678,6 +43685,11 @@ def w62_vol(browser, kw):
         elif what == "rig":
             rem_until(page, lambda: "넣고 A2만 켬" in last(page))
             st["rigs"].update(loadedName="LEMON", loadedID=99)
+        elif what == "close":
+            rem_until(page, lambda: "넣고 A2만 켬" in last(page))
+            page.evaluate("() => window.__flexrigRemote.hide()")
+            page.wait_for_timeout(300)
+            page.evaluate("() => window.__flexrigRemote.show()")
         elif what == "halt":
             st["objs"]["Graphic_EQ_2"]["props"].update(Gain=0.5, MidGain=0.5, HiMidGain=0.5)
             rem_until(page, lambda: page.locator("#frr-hd [data-a='halt']").is_visible())
@@ -43746,79 +43758,6 @@ def w62_vol(browser, kw):
     ctx.close()
     bad = [x for x in texts if re.search("꼭|바로|따로|보통|—", x)]
     ok(not bad, "W62 vol no banned word (%r)" % bad)
-
-
-def w62_new(browser, kw):
-    """v0.38.0 idea 2: a block put into a slot whose Scenes still hold 끔 says so at the top of its sheet, with 모든 Scene 켬 by one press; nothing by
-    itself, and the line goes once a Scene key of that slot is written. An amp or a cab that is 끔 in a Scene while nothing else plays one there is
-    marked at that cell."""
-    SH = "document.getElementById('__flexrig_remote').shadowRoot"
-    js = lambda page, code: page.evaluate("() => { const r = %s, q = s => r.querySelector(s), all = s => Array.from(r.querySelectorAll(s)); %s }" % (SH, code))
-    sent = lambda st, n0=0: [(x[1].rsplit("/", 1)[1], json.loads(x[2])) for x in st["log"][n0:] if x[0] == "PUT"]
-    TOP = lambda page: re.sub(r"\s+", " ", page.locator("#frr-nb").inner_text()) if page.locator("#frr-nb").is_visible() else ""
-    FUZZ = YOU_TYPES.index("Tri Fuzz")
-
-    def put(page, st, slot):
-        page.locator("#frr-cv [data-slot='%d']" % slot).first.click()
-        js(page, "q('#frr-sh').scrollTop = 400;")
-        page.locator("#frr-pn [data-add='%d']" % FUZZ).dispatch_event("click")
-        rem_until(page, lambda: page.locator("#frr-kp .kc").count() and "넣음" in page.locator("#frr-last").inner_text(), 200)
-        rem_quiet(page, st)
-
-    # a) slot 8 was 끔 · 끔 · 켬 for the block that left it; slot 1 켬 everywhere; slot 12 그대로 everywhere
-    for slot, want in ((8, "A1 · A2에서는 꺼져 있음 이 칸에 남은 배정 모든 Scene 켬"), (1, ""), (12, "")):
-        st = dev_you()
-        st["chain"][slot - 1] = 0
-        ctx, page, errs = rem_page(browser, kw, st, view=None)
-        put(page, st, slot)
-        ok(TOP(page) == want and sent(st) == [("Chain", {"ModuleType%d" % slot: FUZZ})], "W62 new a) slot %d: %r, and nothing but the chain write (%r)" % (slot, TOP(page), sent(st)))
-        if want:
-            b = page.locator("#frr-nb button").bounding_box()
-            ok(b["height"] >= 43.5 and b["x"] + b["width"] <= 390 and js(page, "return q('#frr-nb').getBoundingClientRect().bottom <= q('#frr-kp .kc').getBoundingClientRect().top;"), "W62 new a) over the knobs, 44 px (%r)" % b)
-            n0 = len(st["log"])
-            page.locator("#frr-nb button").click()
-            rem_until(page, lambda: "맞음" in page.locator("#frr-last").inner_text())
-            rem_quiet(page, st)
-            ok(sent(st, n0) == [("FootSwitch", {"Scene1_7_Mode": 1}), ("FootSwitch", {"Scene2_7_Mode": 1})] and TOP(page) == "" and "모든 Scene 8 Tri Fuzz 켬" in page.locator("#frr-last").inner_text(), "W62 new a) one press: the two Scene keys, and the line goes (%r, %r)" % (sent(st, n0), TOP(page)))
-        ok(js(page, "return q('#frr-sh').scrollTop;") == 0, "W62 new a) the sheet of the new block starts at its top, not where the list stood (%r)" % js(page, "return q('#frr-sh').scrollTop;"))
-        ok(not errs, "W62 new a) no page errors (%r)" % errs[:2])
-        ctx.close()
-
-    # b) a Scene of it chosen by hand: the line has done its work; another block's sheet never has it; back in the sheet it is still there before
-    st = dev_you()
-    st["chain"][7] = 0
-    ctx, page, errs = rem_page(browser, kw, st, view=None)
-    put(page, st, 8)
-    page.locator("#frr-nv [data-v='9']").click()
-    rem_quiet(page, st)
-    a = TOP(page)
-    page.locator("#frr-nv [data-v='8']").click()
-    rem_quiet(page, st)
-    b = TOP(page)
-    page.locator("#frr-bsc [data-bs='1'] [data-v='1']").click()
-    rem_quiet(page, st)
-    ok(a == "" and b.startswith("A1 · A2에서는 꺼져 있음") and TOP(page) == "" and sent(st)[1:] == [("FootSwitch", {"Scene1_7_Mode": 1})], "W62 new b) only in its own sheet, until a Scene is chosen by hand (%r, %r, %r)" % (a, b, TOP(page)))
-    ctx.close()
-
-    # c) the marks: [cell, its words, the word drawn]
-    LO = "return all('#frr-cv .c.lo, #frr-grid .c.lo').filter(e => e.getClientRects().length).map(e => [e.dataset.cell, e.getAttribute('aria-label').split(' · ')[1], getComputedStyle(e, '::after').content.replace(/\"/g, '')]);"
-    CAB, AMP = YOU_TYPES.index("Cab"), YOU_TYPES.index("Amp")
-    for n, (fs, more, want) in enumerate((({}, None, []), ({"Scene1_4_Mode": 2}, None, [["1:5", "캐비닛 없음", "꺼짐"]]), ({"Scene1_3_Mode": 2, "Scene2_4_Mode": 2}, None, [["1:4", "앰프 없음", "꺼짐"], ["2:5", "캐비닛 없음", "꺼짐"]]),
-                                          ({"Scene1_4_Mode": 2, "Scene1_11_Mode": 1}, CAB, []), ({"Scene1_4_Mode": 2, "Scene1_11_Mode": 2}, CAB, [["1:5", "캐비닛 없음", "꺼짐"], ["1:12", "캐비닛 없음", "꺼짐"]]),
-                                          ({"Scene1_3_Mode": 2, "Scene1_11_Mode": 0}, AMP, []))):
-        for view in (None, "table"):
-            st = dev_you("TST-YOU" if n != 2 else "YOU")
-            st["fs"]["props"].update(fs)
-            if more:
-                st["chain"][11] = more
-                dev_make(st, 12)
-            ctx, page, errs = rem_page(browser, kw, st, view=view)
-            got = js(page, LO)
-            ok(got == want and sent(st) == [] and not errs, "W62 new c%d) %s %r: %r" % (n, view or "chain", fs, got))
-            if got:
-                o = js(page, "return all('.c.lo').filter(e => e.getClientRects().length).every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().height <= e.parentNode.getBoundingClientRect().height + 0.5);")
-                ok(o, "W62 new c%d) the word stays in its cell" % n)
-            ctx.close()
 
 
 def w62_back(browser, kw):
@@ -43944,6 +43883,22 @@ def w62_back(browser, kw):
     ok(sent(st, n0) == [("Amp", {"GainA": 0.3})] and last(page) == "방금 4 Amp GainA 31 → 30 · 되돌림", "W62 back d) the newest, once it was through (%r, %r)" % (sent(st, n0), last(page)))
     ctx.close()
 
+    # 리모컨 닫기 while the block is read for it: nothing goes back, and no step is left
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    press(page, st, "Bass")
+    st["hold_get"] = r"/Patch/Amp$"
+    page.locator(BACK).click()
+    rem_until(page, lambda: st.get("held_get"))
+    n0 = len(st["log"])
+    page.evaluate("() => window.__flexrigRemote.hide()")
+    st["held_get"].pop().fulfill(status=200, content_type="application/json", body=json.dumps(st["objs"]["Amp"]["props"]))
+    page.wait_for_timeout(300)
+    page.evaluate("() => window.__flexrigRemote.show()")
+    rem_quiet(page, st)
+    ok(not sent(st, n0) and not has(page) and not errs, "W62 back d) 리모컨 닫기 in the middle: nothing goes back (%r, %r, %r, %r)" % (sent(st, n0), has(page), last(page), errs[:2]))
+    ctx.close()
+
     # e) ended by another Rig, a chain write, another model, a row of starting points; not in another block's sheet, not for a song Rig
     for what in ("rig", "chain", "model", "row", "sheet"):
         st = w59_unit() if what == "row" else dev_you()
@@ -43951,6 +43906,7 @@ def w62_back(browser, kw):
         press(page, st, "Feedback" if what == "row" else "Bass")
         ok(has(page), "W62 back e) %s: a step stands" % what)
         n0 = len(st["log"])
+        rid = st["rigs"]["loadedID"]
         if what == "rig":
             st["rigs"].update(loadedName="TST-B", loadedID=77)
             rpress(page, "reload")
@@ -43972,6 +43928,21 @@ def w62_back(browser, kw):
                 press(page, st, "Mix")
                 back(page, st)
             gone = gone and not has(page)
+        # the same block again: the step from before is over, only the new one is there
+        if what in ("rig", "chain"):
+            if what == "rig":
+                st["rigs"].update(loadedName="TST-YOU", loadedID=rid)
+                rpress(page, "reload")
+                rem_quiet(page, st)
+            if page.locator("#frr-sh").is_visible():
+                page.locator("#frr-sh [data-a='shut']").first.click()
+            page.locator("#frr-cv [data-slot='4']").click()
+            rem_until(page, lambda: page.locator("#frr-pn [data-k='GainA']").count())
+            rem_quiet(page, st, 150)
+            press(page, st, "GainA")
+            one = has(page)
+            back(page, st)
+            gone = gone and one and not has(page)
         if what == "sheet":
             page.locator("#frr-sh [data-a='shut']").first.click()
             gone = gone and has(page)
@@ -44010,136 +43981,77 @@ def w62_back(browser, kw):
     ok(not bad, "W62 back no banned word (%r)" % bad)
 
 
-def w62_hold(browser, kw):
-    """v0.38.0 idea 4: − and + held: after a moment the value goes on by itself, slow and then faster, by 0.5 dB or a hundredth of the range, rests at 0 and ends
-    at the end of the range, with the lift, a cancel, the finger off the button, the page out of sight, a redraw. A tap stays the unit's smallest step.
-    One release, one read-back, one step of 되돌리기; a value the unit changed meanwhile stops it before anything goes out."""
+def w62_new(browser, kw):
+    """v0.38.0 idea 2: a block put into a slot whose Scenes still hold 끔 says so at the top of its sheet, with 모든 Scene 켬 by one press; nothing by
+    itself, and the line goes once a Scene key of that slot is written. An amp or a cab that is 끔 in a Scene while nothing else plays one there is
+    marked at that cell."""
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
-    js = lambda page, code: page.evaluate("() => { const r = %s, q = s => r.querySelector(s); %s }" % (SH, code))
-    last = lambda page: re.sub(r" · \d\d:\d\d$", "", page.locator("#frr-last").inner_text().replace("\n", " "))
-    sent = lambda st, n0=0: [list(json.loads(x[2]).items())[0] for x in st["log"][n0:] if x[0] == "PUT"]
-    num = lambda page, k: float(page.locator("#frr-pn [data-k='%s'] output" % k).inner_text().replace("−", "-").split(" ")[0])
-    shown = lambda l: [round(-12 + 24 * v, 2) for k, v in l]
+    js = lambda page, code: page.evaluate("() => { const r = %s, q = s => r.querySelector(s), all = s => Array.from(r.querySelectorAll(s)); %s }" % (SH, code))
+    sent = lambda st, n0=0: [(x[1].rsplit("/", 1)[1], json.loads(x[2])) for x in st["log"][n0:] if x[0] == "PUT"]
+    TOP = lambda page: re.sub(r"\s+", " ", page.locator("#frr-nb").inner_text()) if page.locator("#frr-nb").is_visible() else ""
+    FUZZ = YOU_TYPES.index("Tri Fuzz")
 
-    def opened(st, slot=8):
-        ctx, page, errs = rem_page(browser, dict(kw, viewport={"width": 390, "height": 664}), st, view=None)
-        page.locator("#frr-cv [data-slot='%d']" % slot).click()
-        page.wait_for_selector("#frr-kp .kc")
-        rem_quiet(page, st, 150)
-        # every value the number shows, with its time
-        js(page, "window.__v = []; new MutationObserver(l => l.forEach(m => { const c = m.target.parentNode && m.target.closest ? m.target.closest('.kc') : m.target.parentNode.closest('.kc'); if (c) window.__v.push([c.dataset.k, parseFloat(c.querySelector('output').textContent.replace('−', '-')), performance.now()]); })).observe(q('#frr-pn'), { childList: true, characterData: true, subtree: true });")
-        return ctx, page, errs
+    def put(page, st, slot):
+        page.locator("#frr-cv [data-slot='%d']" % slot).first.click()
+        js(page, "q('#frr-sh').scrollTop = 400;")
+        page.locator("#frr-pn [data-add='%d']" % FUZZ).dispatch_event("click")
+        rem_until(page, lambda: page.locator("#frr-kp .kc").count() and "넣음" in page.locator("#frr-last").inner_text(), 200)
+        rem_quiet(page, st)
 
-    def spot(page, k, a):
-        l = page.locator("#frr-pn [data-k='%s'] [data-a='%s']" % (k, a))
-        l.scroll_into_view_if_needed()
-        b = l.bounding_box()
-        return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    # a) slot 8 was 끔 · 끔 · 켬 for the block that left it; slot 1 켬 everywhere; slot 12 그대로 everywhere
+    for slot, want in ((8, "A1 · A2에서는 꺼져 있음 이 칸에 남은 배정 모든 Scene 켬"), (1, ""), (12, "")):
+        st = dev_you()
+        st["chain"][slot - 1] = 0
+        ctx, page, errs = rem_page(browser, kw, st, view=None)
+        put(page, st, slot)
+        ok(TOP(page) == want and sent(st) == [("Chain", {"ModuleType%d" % slot: FUZZ})], "W62 new a) slot %d: %r, and nothing but the chain write (%r)" % (slot, TOP(page), sent(st)))
+        if want:
+            b = page.locator("#frr-nb button").bounding_box()
+            ok(b["height"] >= 43.5 and b["x"] + b["width"] <= 390 and js(page, "return q('#frr-nb').getBoundingClientRect().bottom <= q('#frr-kp .kc').getBoundingClientRect().top;"), "W62 new a) over the knobs, 44 px (%r)" % b)
+            n0 = len(st["log"])
+            page.locator("#frr-nb button").click()
+            rem_until(page, lambda: "맞음" in page.locator("#frr-last").inner_text())
+            rem_quiet(page, st)
+            ok(sent(st, n0) == [("FootSwitch", {"Scene1_7_Mode": 1}), ("FootSwitch", {"Scene2_7_Mode": 1})] and TOP(page) == "" and "모든 Scene 8 Tri Fuzz 켬" in page.locator("#frr-last").inner_text(), "W62 new a) one press: the two Scene keys, and the line goes (%r, %r)" % (sent(st, n0), TOP(page)))
+        ok(js(page, "return q('#frr-sh').scrollTop;") == 0, "W62 new a) the sheet of the new block starts at its top, not where the list stood (%r)" % js(page, "return q('#frr-sh').scrollTop;"))
+        ok(not errs, "W62 new a) no page errors (%r)" % errs[:2])
+        ctx.close()
 
-    def seen(page, k):
-        """the values the number went through, each once, and the ms between them"""
-        l = [x for x in page.evaluate("() => window.__v.splice(0)") if x[0] == k]
-        l = [x for i, x in enumerate(l) if not i or x[1] != l[i - 1][1]]
-        return [x[1] for x in l], [l[i + 1][2] - l[i][2] for i in range(len(l) - 1)]
-
-    # a) a tap, and a press shorter than the wait: 0.1 dB
+    # b) a Scene of it chosen by hand: the line has done its work; another block's sheet never has it; back in the sheet it is still there before
     st = dev_you()
-    ctx, page, errs = opened(st)
-    f = Finger(page)
-    v0 = num(page, "MidGain")
-    f.tap(page.locator("#frr-pn [data-k='MidGain'] [data-a='up']"))
-    rem_quiet(page, st, 150)
-    f.send("touchStart", spot(page, "MidGain", "up"))
-    page.wait_for_timeout(250)
-    f.send("touchEnd")
-    if not f.real:
-        page.locator("#frr-pn [data-k='MidGain'] [data-a='up']").click()
-    rem_quiet(page, st, 150)
-    ok(v0 == 2.0 and num(page, "MidGain") == 2.2, "W62 hold a) two taps: 0.1 dB each (%s → %s)" % (v0, num(page, "MidGain")))
-
-    # b) held down from +2.2: onto the half dB, through 0 with a rest, faster, until the lift; then one read-back and no click
-    seen(page, "MidGain")
-    n0 = len(st["log"])
-    f.send("touchStart", spot(page, "MidGain", "dn"))
-    rem_until(page, lambda: num(page, "MidGain") <= -4)
-    f.send("touchEnd")
-    v1 = num(page, "MidGain")
+    st["chain"][7] = 0
+    ctx, page, errs = rem_page(browser, kw, st, view=None)
+    put(page, st, 8)
+    page.locator("#frr-nv [data-v='9']").click()
     rem_quiet(page, st)
-    l, ms = seen(page, "MidGain")
-    z = l.index(0.0) if 0.0 in l else 1
-    ok(l[:6] == [2.0, 1.5, 1.0, 0.5, 0.0, -0.5] and all(abs(x * 2 - round(x * 2)) < 1e-9 for x in l) and l == sorted(l, reverse=True), "W62 hold b) half dBs, none left out (%r)" % l)
-    ok(ms[z] > 450 and ms[0] > 180 and sorted(ms[-4:])[1] < ms[0] * 0.75 and ms[0] < 450, "W62 hold b) slow, a rest at 0, then faster (%r)" % [round(x) for x in ms])
-    p = sent(st, n0)
-    ok(num(page, "MidGain") == v1 and abs(st["objs"]["Graphic_EQ"]["props"]["MidGain"] - (v1 + 12) / 24) < 1e-6 and {k for k, v in p} == {"MidGain"} and shown(p) == sorted(shown(p), reverse=True) and st["log"][-1][0] == "GET", "W62 hold b) the lift ends it: the value on the screen is the unit's, read back last (%s, %r)" % (v1, shown(p)[-3:]))
-    n0 = len(st["log"])
-    page.wait_for_timeout(700)
-    ok(len(st["log"]) == n0 and num(page, "MidGain") == v1, "W62 hold b) nothing after the lift")
-    ok(last(page).endswith("MidGain 2.2 → −%.1f dB" % -v1) or last(page).endswith("MidGain +2.2 → −%.1f dB" % -v1) or "→" in last(page), "W62 hold b) one result (%r)" % last(page))
-    page.locator("#frr-dk [data-a='unback']").click()
-    rem_until(page, lambda: "되돌림" in last(page))
+    a = TOP(page)
+    page.locator("#frr-nv [data-v='8']").click()
     rem_quiet(page, st)
-    ok(num(page, "MidGain") == 2.2, "W62 hold b) 되돌리기 takes the whole hold back (%s)" % num(page, "MidGain"))
-
-    # c) every way it ends, and no value after it
-    ENDS = {"cancel": lambda: f.send("touchCancel"), "off": lambda: f.send("touchMove", (spot(page, "MidGain", "up")[0] - 60, spot(page, "MidGain", "up")[1])), "blur": lambda: page.evaluate("() => window.dispatchEvent(new Event('blur'))"),
-            "redraw": lambda: rpress(page, "reload")}
-    for how, end in ENDS.items():
-        f.send("touchStart", spot(page, "MidGain", "up"))
-        rem_until(page, lambda: len(page.evaluate("() => window.__v")) > 2)
-        end()
-        page.wait_for_timeout(60)
-        seen(page, "MidGain")
-        rem_quiet(page, st)
-        v, n0 = num(page, "MidGain"), len(st["log"])
-        if how != "cancel":
-            f.send("touchEnd")
-        page.wait_for_timeout(700)
-        ok(num(page, "MidGain") == v and not sent(st, n0) and abs(st["objs"]["Graphic_EQ"]["props"]["MidGain"] - (v + 12) / 24) < 1e-6, "W62 hold c) %s ends it, and the lift after it is no tap (%s, %s)" % (how, v, num(page, "MidGain")))
-        seen(page, "MidGain")
-    # a tap after that is a tap
-    v = num(page, "MidGain")
-    f.tap(page.locator("#frr-pn [data-k='MidGain'] [data-a='up']"))
-    rem_quiet(page, st, 150)
-    ok(round(num(page, "MidGain") - v, 1) == 0.1, "W62 hold c) the next tap counts (%s → %s)" % (v, num(page, "MidGain")))
-    # the end of the range
-    page.evaluate("() => 0")
-    dev_set(page, "HiMidGain", 940, True)
+    b = TOP(page)
+    page.locator("#frr-bsc [data-bs='1'] [data-v='1']").click()
     rem_quiet(page, st)
-    f.send("touchStart", spot(page, "HiMidGain", "up"))
-    rem_until(page, lambda: num(page, "HiMidGain") == 12.0)
-    page.wait_for_timeout(400)
-    n0 = len(st["log"])
-    page.wait_for_timeout(400)
-    ok(num(page, "HiMidGain") == 12.0 and len(st["log"]) == n0, "W62 hold c) at the end of the range it stands")
-    f.send("touchEnd")
-    rem_quiet(page, st)
-    c = js(page, "const b = q('#frr-pn [data-k=MidGain] [data-a=up]'), s = getComputedStyle(b), e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true }); b.dispatchEvent(e); return [s.userSelect || s.webkitUserSelect, s.touchAction, e.defaultPrevented];")
-    ok(c == ["none", "pan-y", True] and not errs, "W62 hold c) no text is picked and no menu opens under the finger (%r, %r)" % (c, errs[:2]))
+    ok(a == "" and b.startswith("A1 · A2에서는 꺼져 있음") and TOP(page) == "" and sent(st)[1:] == [("FootSwitch", {"Scene1_7_Mode": 1})], "W62 new b) only in its own sheet, until a Scene is chosen by hand (%r, %r, %r)" % (a, b, TOP(page)))
     ctx.close()
 
-    # d) other ranges: 0 ~ 100 by 1, a time by a round number, a curve by its travel; the unit's own change stops it before a value goes out
-    st = w59_unit()
-    ctx, page, errs = opened(st, 9)
-    f = Finger(page)
-    for k, want in (("Feedback", lambda a, l: l[:3] == [a + 1, a + 2, a + 3]), ("Delay", lambda a, l: len({round(l[i + 1] - l[i]) for i in range(len(l) - 1)}) == 1 and l[1] - l[0] >= 5), ("LFOSpeed", lambda a, l: l == sorted(l) and l[2] > l[0])):
-        a = num(page, k)
-        seen(page, k)
-        f.send("touchStart", spot(page, k, "up"))
-        rem_until(page, lambda: len(page.evaluate("() => window.__v")) > 6)
-        f.send("touchEnd")
-        rem_quiet(page, st)
-        l = seen(page, k)[0]
-        ok(len(l) >= 4 and want(a, l), "W62 hold d) %s from %s: %r" % (k, a, l[:6]))
-    page.wait_for_timeout(2300)
-    st["objs"]["BBD_Delay"]["props"]["Mix"] = 0.9
-    n0, v = len(st["log"]), num(page, "Mix")
-    f.send("touchStart", spot(page, "Mix", "dn"))
-    page.wait_for_timeout(1300)
-    f.send("touchEnd")
-    rem_quiet(page, st)
-    ok(sent(st, n0) == [] and num(page, "Mix") == 90 and "안 보냄" in last(page), "W62 hold d) Mix turned on the unit meanwhile: nothing goes out, the line says why (%s → %s, %r)" % (v, num(page, "Mix"), last(page)))
-    ok(not errs, "W62 hold d) no page errors (%r)" % errs[:2])
-    ctx.close()
+    # c) the marks: [cell, its words, the word drawn]
+    LO = "return all('#frr-cv .c.lo, #frr-grid .c.lo').filter(e => e.getClientRects().length).map(e => [e.dataset.cell, e.getAttribute('aria-label').split(' · ')[1], getComputedStyle(e, '::after').content.replace(/\"/g, '')]);"
+    CAB, AMP = YOU_TYPES.index("Cab"), YOU_TYPES.index("Amp")
+    for n, (fs, more, want) in enumerate((({}, None, []), ({"Scene1_4_Mode": 2}, None, [["1:5", "캐비닛 없음", "꺼짐"]]), ({"Scene1_3_Mode": 2, "Scene2_4_Mode": 2}, None, [["1:4", "앰프 없음", "꺼짐"], ["2:5", "캐비닛 없음", "꺼짐"]]),
+                                          ({"Scene1_4_Mode": 2, "Scene1_11_Mode": 1}, CAB, []), ({"Scene1_4_Mode": 2, "Scene1_11_Mode": 2}, CAB, [["1:5", "캐비닛 없음", "꺼짐"], ["1:12", "캐비닛 없음", "꺼짐"]]),
+                                          ({"Scene1_3_Mode": 2, "Scene1_11_Mode": 0}, AMP, []))):
+        for view in (None, "table"):
+            st = dev_you("TST-YOU" if n != 2 else "YOU")
+            st["fs"]["props"].update(fs)
+            if more:
+                st["chain"][11] = more
+                dev_make(st, 12)
+            ctx, page, errs = rem_page(browser, kw, st, view=view)
+            got = js(page, LO)
+            ok(got == want and sent(st) == [] and not errs, "W62 new c%d) %s %r: %r" % (n, view or "chain", fs, got))
+            if got:
+                o = js(page, "return all('.c.lo').filter(e => e.getClientRects().length).every(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().height <= e.parentNode.getBoundingClientRect().height + 0.5);")
+                ok(o, "W62 new c%d) the word stays in its cell" % n)
+            ctx.close()
 
 
 def w62_sync(browser, kw):
@@ -44228,6 +44140,154 @@ def w62_sync(browser, kw):
     st["objs"]["BBD_Delay"]["props"]["Sync"] = True
     ctx, page, errs = opened(st)
     ok(keys(page)[0] == "Delay_Synced" and js(page, "return all('#frr-kp .syw button, #frr-kp .kpr select').every(e => e.disabled);") and not [x for x in st["log"] if x[0] != "GET"], "W62 sync c) a song Rig: shown, nothing to press")
+    ctx.close()
+
+
+def w62_hold(browser, kw):
+    """v0.38.0 idea 4: − and + held: after a moment the value goes on by itself, slow and then faster, by 0.5 dB or a hundredth of the range, rests at 0 and ends
+    at the end of the range, with the lift, a cancel, the finger off the button, the page out of sight, a redraw. A tap stays the unit's smallest step.
+    One release, one read-back, one step of 되돌리기; a value the unit changed meanwhile stops it before anything goes out."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    js = lambda page, code: page.evaluate("() => { const r = %s, q = s => r.querySelector(s); %s }" % (SH, code))
+    last = lambda page: re.sub(r" · \d\d:\d\d$", "", page.locator("#frr-last").inner_text().replace("\n", " "))
+    sent = lambda st, n0=0: [list(json.loads(x[2]).items())[0] for x in st["log"][n0:] if x[0] == "PUT"]
+    num = lambda page, k: float(page.locator("#frr-pn [data-k='%s'] output" % k).inner_text().replace("−", "-").split(" ")[0])
+    shown = lambda l: [round(-12 + 24 * v, 2) for k, v in l]
+
+    def opened(st, slot=8):
+        ctx, page, errs = rem_page(browser, dict(kw, viewport={"width": 390, "height": 664}), st, view=None)
+        page.locator("#frr-cv [data-slot='%d']" % slot).click()
+        page.wait_for_selector("#frr-kp .kc")
+        rem_quiet(page, st, 150)
+        # every value the number shows, with its time
+        js(page, "window.__v = []; new MutationObserver(l => l.forEach(m => { const c = m.target.parentNode && m.target.closest ? m.target.closest('.kc') : m.target.parentNode.closest('.kc'); if (c) window.__v.push([c.dataset.k, parseFloat(c.querySelector('output').textContent.replace('−', '-')), performance.now()]); })).observe(q('#frr-pn'), { childList: true, characterData: true, subtree: true });")
+        return ctx, page, errs
+
+    def spot(page, k, a):
+        l = page.locator("#frr-pn [data-k='%s'] [data-a='%s']" % (k, a))
+        l.scroll_into_view_if_needed()
+        b = l.bounding_box()
+        return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+
+    def seen(page, k):
+        """the values the number went through, each once, and the ms between them"""
+        l = [x for x in page.evaluate("() => window.__v.splice(0)") if x[0] == k]
+        l = [x for i, x in enumerate(l) if not i or x[1] != l[i - 1][1]]
+        return [x[1] for x in l], [l[i + 1][2] - l[i][2] for i in range(len(l) - 1)]
+
+    # a) a tap, and a press shorter than the wait: 0.1 dB
+    st = dev_you()
+    ctx, page, errs = opened(st)
+    f = Finger(page)
+    v0 = num(page, "MidGain")
+    f.tap(page.locator("#frr-pn [data-k='MidGain'] [data-a='up']"))
+    rem_quiet(page, st, 150)
+    f.send("touchStart", spot(page, "MidGain", "up"))
+    page.wait_for_timeout(250)
+    f.send("touchEnd")
+    if not f.real:
+        page.locator("#frr-pn [data-k='MidGain'] [data-a='up']").click()
+    rem_quiet(page, st, 150)
+    ok(v0 == 2.0 and num(page, "MidGain") == 2.2, "W62 hold a) two taps: 0.1 dB each (%s → %s)" % (v0, num(page, "MidGain")))
+
+    # b) held down from +2.2: onto the half dB, through 0 with a rest, faster, until the lift; then one read-back and no click
+    seen(page, "MidGain")
+    n0 = len(st["log"])
+    f.send("touchStart", spot(page, "MidGain", "dn"))
+    rem_until(page, lambda: num(page, "MidGain") <= -4)
+    f.send("touchEnd")
+    v1 = num(page, "MidGain")
+    rem_quiet(page, st)
+    l, ms = seen(page, "MidGain")
+    z = l.index(0.0) if 0.0 in l else 1
+    ok(l[:6] == [2.0, 1.5, 1.0, 0.5, 0.0, -0.5] and all(abs(x * 2 - round(x * 2)) < 1e-9 for x in l) and l == sorted(l, reverse=True), "W62 hold b) half dBs, none left out (%r)" % l)
+    ok(ms[z] > 450 and ms[0] > 180 and sorted(ms[-4:])[1] < ms[0] * 0.75 and ms[0] < 450, "W62 hold b) slow, a rest at 0, then faster (%r)" % [round(x) for x in ms])
+    p = sent(st, n0)
+    ok(num(page, "MidGain") == v1 and abs(st["objs"]["Graphic_EQ"]["props"]["MidGain"] - (v1 + 12) / 24) < 1e-6 and {k for k, v in p} == {"MidGain"} and shown(p) == sorted(shown(p), reverse=True) and st["log"][-1][0] == "GET", "W62 hold b) the lift ends it: the value on the screen is the unit's, read back last (%s, %r)" % (v1, shown(p)[-3:]))
+    n0 = len(st["log"])
+    page.wait_for_timeout(700)
+    ok(len(st["log"]) == n0 and num(page, "MidGain") == v1, "W62 hold b) nothing after the lift")
+    ok(last(page).endswith("MidGain 2.2 → −%.1f dB" % -v1) or last(page).endswith("MidGain +2.2 → −%.1f dB" % -v1) or "→" in last(page), "W62 hold b) one result (%r)" % last(page))
+    page.locator("#frr-dk [data-a='unback']").click()
+    rem_until(page, lambda: "되돌림" in last(page))
+    rem_quiet(page, st)
+    ok(num(page, "MidGain") == 2.2, "W62 hold b) 되돌리기 takes the whole hold back (%s)" % num(page, "MidGain"))
+
+    # c) every way it ends, and no value after it
+    ENDS = {"cancel": lambda: f.send("touchCancel"), "off": lambda: f.send("touchMove", (spot(page, "MidGain", "up")[0] - 60, spot(page, "MidGain", "up")[1])), "blur": lambda: page.evaluate("() => window.dispatchEvent(new Event('blur'))"),
+            "redraw": lambda: rpress(page, "reload")}
+    for how, end in ENDS.items():
+        f.send("touchStart", spot(page, "MidGain", "up"))
+        rem_until(page, lambda: len(page.evaluate("() => window.__v")) > 2)
+        end()
+        page.wait_for_timeout(60)
+        seen(page, "MidGain")
+        rem_quiet(page, st)
+        v, n0 = num(page, "MidGain"), len(st["log"])
+        if how != "cancel":
+            f.send("touchEnd")
+        page.wait_for_timeout(700)
+        ok(num(page, "MidGain") == v and not sent(st, n0) and abs(st["objs"]["Graphic_EQ"]["props"]["MidGain"] - (v + 12) / 24) < 1e-6, "W62 hold c) %s ends it, and the lift after it is no tap (%s, %s)" % (how, v, num(page, "MidGain")))
+        seen(page, "MidGain")
+    # 리모컨 닫기 under the finger: not one value more
+    f.send("touchStart", spot(page, "MidGain", "up"))
+    rem_until(page, lambda: len(page.evaluate("() => window.__v")) > 2)
+    page.evaluate("() => window.__flexrigRemote.hide()")
+    page.wait_for_timeout(120)
+    n0 = len(st["log"])
+    page.wait_for_timeout(600)
+    f.send("touchEnd")
+    page.wait_for_timeout(300)
+    ok(not [x for x in st["log"][n0:] if x[0] != "GET"], "W62 hold c) 리모컨 닫기 under the finger: nothing more goes out (%r)" % st["log"][n0:])
+    page.evaluate("() => window.__flexrigRemote.show()")
+    rem_quiet(page, st)
+    if not page.locator("#frr-sh").is_visible():
+        page.locator("#frr-cv [data-slot='8']").click()
+        rem_quiet(page, st)
+    seen(page, "MidGain")
+    # a tap after that is a tap
+    v = num(page, "MidGain")
+    f.tap(page.locator("#frr-pn [data-k='MidGain'] [data-a='up']"))
+    rem_quiet(page, st, 150)
+    ok(round(num(page, "MidGain") - v, 1) == 0.1, "W62 hold c) the next tap counts (%s → %s)" % (v, num(page, "MidGain")))
+    # the end of the range
+    page.evaluate("() => 0")
+    dev_set(page, "HiMidGain", 940, True)
+    rem_quiet(page, st)
+    f.send("touchStart", spot(page, "HiMidGain", "up"))
+    rem_until(page, lambda: num(page, "HiMidGain") == 12.0)
+    page.wait_for_timeout(400)
+    n0 = len(st["log"])
+    page.wait_for_timeout(400)
+    ok(num(page, "HiMidGain") == 12.0 and len(st["log"]) == n0, "W62 hold c) at the end of the range it stands")
+    f.send("touchEnd")
+    rem_quiet(page, st)
+    c = js(page, "const b = q('#frr-pn [data-k=MidGain] [data-a=up]'), s = getComputedStyle(b), e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true }); b.dispatchEvent(e); return [s.userSelect || s.webkitUserSelect, s.touchAction, e.defaultPrevented];")
+    ok(c == ["none", "pan-y", True] and not errs, "W62 hold c) no text is picked and no menu opens under the finger (%r, %r)" % (c, errs[:2]))
+    ctx.close()
+
+    # d) other ranges: 0 ~ 100 by 1, a time by a round number, a curve by its travel; the unit's own change stops it before a value goes out
+    st = w59_unit()
+    ctx, page, errs = opened(st, 9)
+    f = Finger(page)
+    for k, want in (("Feedback", lambda a, l: l[:3] == [a + 1, a + 2, a + 3]), ("Delay", lambda a, l: len({round(l[i + 1] - l[i]) for i in range(len(l) - 1)}) == 1 and l[1] - l[0] >= 5), ("LFOSpeed", lambda a, l: l == sorted(l) and l[2] > l[0])):
+        a = num(page, k)
+        seen(page, k)
+        f.send("touchStart", spot(page, k, "up"))
+        rem_until(page, lambda: len(page.evaluate("() => window.__v")) > 6)
+        f.send("touchEnd")
+        rem_quiet(page, st)
+        l = seen(page, k)[0]
+        ok(len(l) >= 4 and want(a, l), "W62 hold d) %s from %s: %r" % (k, a, l[:6]))
+    page.wait_for_timeout(2300)
+    st["objs"]["BBD_Delay"]["props"]["Mix"] = 0.9
+    n0, v = len(st["log"]), num(page, "Mix")
+    f.send("touchStart", spot(page, "Mix", "dn"))
+    page.wait_for_timeout(1300)
+    f.send("touchEnd")
+    rem_quiet(page, st)
+    ok(sent(st, n0) == [] and num(page, "Mix") == 90 and "안 보냄" in last(page), "W62 hold d) Mix turned on the unit meanwhile: nothing goes out, the line says why (%s → %s, %r)" % (v, num(page, "Mix"), last(page)))
+    ok(not errs, "W62 hold d) no page errors (%r)" % errs[:2])
     ctx.close()
 
 
@@ -44516,7 +44576,9 @@ def main():
             w62_new(browser, kw)
             w62_back(browser, kw)
             w62_hold(browser, kw)
+            w62_hold(browser, kw)
             w62_sync(browser, kw)
+            w62_find(browser, kw)
             w62_find(browser, kw)
             w59_neck(browser, kw)
             w59_rhythm(browser, kw)

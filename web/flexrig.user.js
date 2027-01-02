@@ -886,10 +886,11 @@
   // a model of a block: with another one the values are another sound's
   function unMod(k) { return /^(Cab|Mic)?Type2?$/.test(k); }
   function unGone(path) {
-    var id;
-    UN.l = UN.l.filter(function (x) { return !path || x.path !== path; });
+    var id, n = UN.l.length;
+    UN.l = UN.l.filter(function (x) { return !!path && x.path !== path; });
     for (id in UN.p) if (UN.p.hasOwnProperty(id) && (!path || id.indexOf(path + '|') === 0)) delete UN.p[id];
     if (UN.run && (!path || UN.run.path === path)) UN.run = null;
+    if (n !== UN.l.length) dockDraw();
   }
   // the write failed, or its value was not read back: what the key holds is not known (the step stays: the read before it goes back decides)
   function unStop(s, k) { var id = s.path + '|' + k; delete UN.p[id]; if (UN.run && UN.run.id === id) { UN.run = null; dockDraw(); } }
@@ -917,6 +918,7 @@
   function unGo() {
     var x = UN.l[UN.l.length - 1], off0 = S.off, s = x && S.slots[x.n - 1], w;
     if (!x || S.busy || S.job) return;
+    if (!canDo('edit')) return;
     if (!unOk(x)) { unGone(); return; }
     UN.run = x;
     w = valWord(s, x.k, x.from, x.to);
@@ -1943,10 +1945,11 @@
       o.gating = false;
       o.next = null;
       o.rel = false;
-      unStop(s, k);
       wrote(e, true);
       goneBy();
+      // (read back as sent after all: the value is in, and its step counts)
       if (e && !e.lock && !e.gone && e.status !== 404) readBack(s, k, o, true, v);
+      else unStop(s, k);
     });
   }
   // the device value of a key after its last value went out (after: the write of v failed). An answer from before a
@@ -1990,6 +1993,7 @@
       say(k + ' 보냄 ' + shown(e.m, e.sent) + ' · 되읽기 ' + why + ' · 저장 전에 다시 읽기');
     }
     function lost(why, x) {
+      unStop(s, k);
       if (S.stale) return;
       if (e) e.st = 'lost';
       S.stale = true;
@@ -4411,7 +4415,8 @@
         var h = S.halt, x = S.slots[s.n - 1], why;
         S.busy = false;
         S.job = '';
-        if (S.off !== off0) return;
+        // closed meanwhile (and maybe open again): nothing more goes out
+        if (S.off !== off0) { if (S.shown) { relock(); lastLine(); } return; }
         why = h ? '멈춤 누름' : !sameRig(S.rigs, k0) ? 'Rig 바뀜' : !x || x.path !== s.path ? s.n + '번 칸이 바뀜' : !canDo('edit') ? whyNot('edit') : '';
         if (!why) { onlyIn(s, n, w); if (S.busy) return; why = '안 보냄'; }
         relock();
@@ -6963,6 +6968,8 @@
     KN.hsk = up ? Date.now() : Infinity;
     if (d.sent && !d.stop && S.cur && S.cur.s.path === d.path) send(d.k, d.last, true);
   }
+  // 리모컨 닫기 with a finger still down: what it holds or turns sends nothing more, not its last value either
+  function knOff() { if (KN.drag) { clearTimeout(KN.drag.tm); KN.drag = null; } }
   // one step of a hold from v: in the unit of the key on a straight curve 0.5 dB, else the round number (1, 2, 5, 10 ...) next under a
   // hundredth of the range, always onto its multiples; on any other curve a hundredth of the way; never less than the key's own step
   function hlStep(m, v, dir) {
@@ -10532,7 +10539,7 @@
   })(VIEW.dock);
   dockDraw = (function (f) { return function () { f(); if (el.dk && !el.dk.hidden && el.dk.querySelector('[data-a="unback"]')) el.dk.parentNode.className = 'dock sd'; }; })(dockDraw);
   ACT.unback = function () { if (unShows()) unBack(); };
-  modeEnd = (function (f) { return function (why) { f(why); if (why === 'close') unGone(); }; })(modeEnd);
+  modeEnd = (function (f) { return function (why) { f(why); if (why === 'close') { unGone(); knOff(); } }; })(modeEnd);
 
   // ------------------------------------------------------------ look (v0.25.0, concept 1 샴페인 패널: warm black, one champagne accent)
   // ---- [CSS] v0.34.0 the look (plan v0.33.0 part 1, section 2 and the pictures sources/remote_v0330): one sheet of rules for
