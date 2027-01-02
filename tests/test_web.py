@@ -43008,9 +43008,10 @@ def w60_second(browser, kw):
     ok(not errs, "W60 세컨더리: page errors %r" % errs[:3])
 
 
-# a label wider than its dot loses its ends in the dark ground: [the label, by how much]
+# a label wider than its dot loses its ends in the dark ground: [the label, by how much]; one that is narrower is not drawn out
 W60_FIT = """() => [...document.querySelectorAll('.thn .thd')].map(g => { const c = g.querySelector('circle'), t = g.querySelector('text:not(.thn-u)'); if (!t || !t.textContent) return null;
-  const r = +c.getAttribute('r'); return [t.textContent, Math.round(10 * (t.getBBox().width - 2 * Math.sqrt(r * r - 11.5))) / 10]; }).filter(x => x && x[1] > .2)"""
+  const r = +c.getAttribute('r'), o = [t.textContent, Math.round(10 * (t.getBBox().width - 2 * Math.sqrt(r * r - 11.5))) / 10], w = +t.getAttribute('textLength');
+  if (w) { t.removeAttribute('textLength'); const n = t.getBBox().width; t.setAttribute('textLength', w); if (n < w - .3) o.push('drawn out', n, w); } return o; }).filter(x => x && (x[1] > .2 || x[2]))"""
 
 
 def w60_colour(browser, kw):
