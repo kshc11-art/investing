@@ -654,6 +654,18 @@ def t12():
     record("T12", "no line for the table in the remote: an error", any("var MD" in e for e in errs(js.replace("var MD = ", "var MDX = "))))
     record("T12", "a model of the unit's list without a row: an error", any("59 Deluxe Gain Mod" in e for e in errs(models=[m for m in D["models"] if m["name"] != "59 DELUXE GAIN MOD"])))
     hand = js.replace('["59 Deluxe Gain Mod","Fender"', '["59 Deluxe Gain Mod","Fendr"')
+    # v0.38.0 what the other blocks were made after (remote_originals, var BO)
+    e = []
+    O = B.remote_originals(e)
+    line = re.findall(r"^  var BO = (\{.*\});$", js, re.M)
+    record("T12", "the originals of the blocks: the line of the remote is the build's, no error", len(line) == 1 and json.loads(line[0]) == O and not e, "; ".join(e))
+    record("T12", "blocks of the catalog alone, no mark, none that HeadRush or ReValver made itself, none said twice",
+           len(O["o"]) > 75 and set(O["o"]) <= {b["block"] for b in json.load(open(os.path.join(ROOT, "data", "block_params_community.json"), encoding="utf-8"))["blocks"]} and not [k for k, v in O["o"].items() if re.search(r"[®™\n\t]|  |\\bOriginal\\b", v) or B.md_key(k) == B.md_key(v)], "%d" % len(O["o"]))
+    record("T12", "TS808, Klon, Rat, Big Muff, DS-1 and the four names the unit writes shorter", [O["o"].get(k) for k in ("Green JRC-OD", "K Drive", "Black Op", "Tri Fuzz", "D1 Dist", "Acoust Sim", "Ten Freq EQ", "Bud Wah")]
+           == ["Ibanez TS808", "Klon Centaur", "ProCo Rat", "EHX Big Muff Pi", "Boss DS-1", "Boss Acoustic Simulator", "MXR M108 Ten Band EQ", "Budda BudWah"], str([O["o"].get(k) for k in ("D1 Dist", "Acoust Sim", "Ten Freq EQ", "Bud Wah")]))
+    e = []
+    B.remote_originals(e, [m for m in D["models"] if m["name"] not in ("D1 Distortion", "K Drive")])
+    record("T12", "an alias or a Korean word whose original is gone: an error each", any("D1 Dist" in x for x in e) and any("Klon" in x for x in e), "; ".join(e)[:120])
     record("T12", "an edit of the line by hand is not the build's table (T6: --check exits 1)", hand != js and json.loads(re.findall(r"^  var MD = (\{.*\});$", hand, re.M)[0]) != M)
 
 

@@ -41,7 +41,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.37.0"
+VERSION = "0.38.0"
 DATE = "2027-01-02"
 # v0.32.0: the manual opens without the network (sw.js). To turn it off: OFFLINE = False, build, one commit; sw.js is then
 # written in its off form (it deletes its copies and unregisters) and the page does the same. sw.js is never deleted from the
@@ -1343,6 +1343,48 @@ def remote_models(D):
     return out
 
 
+# blocks the unit names shorter than the official page
+BO_ALT = {"D1 Dist": "D1 Distortion", "Acoust Sim": "Acoustic Sim", "Ten Freq EQ": "10 Freq EQ", "Bud Wah": "Budda BudWah"}
+# how a player here types what the originals are called (the search of 블록 넣기 and of 모델): a word of an original -> its Korean spellings
+BO_KO = [
+    ("Marshall", "마샬"), ("Fender", "펜더"), ("Vox", "복스"), ("Boss", "보스"), ("Ibanez", "아이바네즈"), ("Maxon", "맥슨"), ("Boogie", "메사 부기"), ("Orange", "오렌지"), ("Ampeg", "암펙"),
+    ("Soldano", "솔다노"), ("Peavey", "피비"), ("Bogner", "보그너"), ("Engl", "엥글"), ("Diezel", "디젤"), ("Matchless", "매치리스"), ("Roland", "롤랜드"), ("Royer", "로이어"), ("Shure", "슈어"),
+    ("Sennheiser", "젠하이저"), ("Neumann", "노이만"), ("Randall", "랜달"), ("Hartke", "하케"), ("Dunlop", "던롭"), ("Digitech", "디지텍"), ("Moog", "무그"), ("Fulltone", "풀톤"), ("Xotic", "엑조틱"),
+    ("ProCo", "프로코"), ("Darkglass", "다크글래스"), ("Electro-Harmonix", "일렉트로 하모닉스 EHX"), ("EHX", "일렉트로 하모닉스"), ("Ross", "로스"), ("Morley", "몰리"), ("Mu-Tron", "뮤트론"), ("Budda", "부다"),
+    ("TS808", "튜브 스크리머 Tube Screamer"), ("Tube Screamer", "튜브 스크리머"), ("Klon", "클론"), ("Clone", "클론"), ("Centaur", "센타우르 켄타우로스"), ("Rat", "랫"), ("Big Muff", "빅 머프"), ("Blues Driver", "블루스 드라이버"),
+    ("Super Overdrive", "슈퍼 오버드라이브"), ("Overdrive", "오버드라이브"), ("Distortion", "디스토션"), ("Guv'nor", "가버너"), ("Rangemaster", "레인지마스터"), ("Treble Booster", "트레블 부스터"), ("RC Booster", "알씨 부스터"),
+    ("Morning Glory", "모닝 글로리"), ("Timmy", "티미"), ("Duke of Tone", "듀크 오브 톤"), ("OCD", "오씨디"), ("Fuzz Face", "퍼즈 페이스"), ("Octavio", "옥타비오 옥타비아"), ("DS-1", "디에스원 DS1"), ("SD-1", "에스디원 SD1"),
+    ("BD-2", "비디투 BD2"), ("Biscuit", "비스킷"), ("Memory Man", "메모리 맨"), ("Echoplex", "에코플렉스"), ("Freeze", "프리즈"), ("Crescendo", "크레센도"), ("Phase 90", "페이즈 90"), ("Small Stone", "스몰 스톤"),
+    ("Uni-Vibe", "유니바이브"), ("Dimension-C", "디멘션"), ("Chorus", "코러스"), ("Flanger", "플랜저"), ("Vibrato", "비브라토"), ("Tremolo", "트레몰로"), ("Rotary", "로터리"), ("Cry Baby", "크라이 베이비"), ("Wah", "와우"),
+    ("Envelope Filter", "엔벨로프 필터"), ("Whammy", "와미"), ("Octave", "옥타브"), ("Spring Reverb", "스프링 리버브"), ("Reverb", "리버브"), ("Delay", "딜레이"), ("Hush", "허쉬"), ("Compressor", "컴프레서"), ("Auto-Tune", "오토튠"),
+    ("Acoustic Simulator", "어쿠스틱 시뮬레이터"), ("Twin Reverb", "트윈 리버브"), ("Deluxe Reverb", "디럭스 리버브"), ("Princeton", "프린스턴"), ("Bassman", "베이스맨"), ("Plexi", "플렉시"), ("Bluesbreaker", "블루스브레이커"),
+    ("Rectifier", "렉티파이어 렉티"), ("Jazz Chorus", "재즈 코러스"), ("Top Boost", "탑 부스트"), ("Powerball", "파워볼"),
+]
+
+
+def remote_originals(errors, models=None):
+    """var BO of the remote: o block of the catalog -> the pedal or device it was made after, as the official page names it (the blocks
+    HeadRush and ReValver made themselves have none), w [a word of an original, its Korean spellings] for the searches."""
+    models = jload("data", "flexprime_models.json")["models"] if models is None else models
+    mine = [m for m in models if m.get("inspiredBy") and "AMP MODELS" not in m["section"] and "CAB" not in m["section"] and "IMPULSE" not in m["section"]]
+    by, out = {md_key(m["name"]): m for m in mine}, {}
+    for b in jload("data", "block_params_community.json")["blocks"]:
+        m = by.get(md_key(BO_ALT.get(b["block"], b["block"])))
+        if not m or re.search(r"\bOriginal\b", m["inspiredBy"], re.I):
+            if not m and b["block"] in BO_ALT:
+                errors.append("remote originals: %s is not on the official page as %s" % (b["block"], BO_ALT[b["block"]]))
+            continue
+        x = re.sub(r"\s+", " ", re.sub(r"[®™]", "", m["inspiredBy"])).strip()
+        # (the block that has the name of its original says it already)
+        if md_key(re.sub(r" ?\(.*", "", x)) != md_key(b["block"]):
+            out[b["block"]] = x.replace("Poliphonic", "Polyphonic").replace("Compessor", "Compressor").replace("Headrush", "HeadRush").replace("Revalver", "ReValver")
+    every = " | ".join([re.sub(r"[®™]", "", m.get("inspiredBy") or "") for m in models] + [b["block"] for b in jload("data", "block_params_community.json")["blocks"]])
+    for w, _ in BO_KO:
+        if not re.search(r"(?<![a-z0-9])%s(?![a-z0-9])" % re.escape(w.lower()), every.lower()):
+            errors.append("remote originals: no original and no block is called %s" % w)
+    return {"o": out, "w": [[w.lower(), k] for w, k in BO_KO]}
+
+
 def check_models(D, text, errors):
     """The table has a row for every name of the unit's lists, no name twice and none lost; the remote has its line."""
     M = remote_models(D)
@@ -1545,7 +1587,7 @@ def remote_start(D, errors):
 def remote_text(D, errors):
     """web/flexrig.user.js (22 doc 3.2) with this build's version in its userscript header and code, the Korean key
     meanings (var GL, var GW), the kinds of the blocks (var KD), the starting points and lines of the effect lessons (var SV) and
-    the model table (var MD); Userscripts installs and updates it from GitHub Pages as it is."""
+    the model table (var MD) with what the other blocks were made after (var BO); Userscripts installs and updates it from GitHub Pages as it is."""
     t = readf(rel("web", "flexrig.user.js"))
     t = re.sub(r"^// @version .*$", "// @version     %s" % VERSION, t, count=1, flags=re.M)
     t = re.sub(r"var RV = '[^']*';", "var RV = '%s';" % VERSION, t, count=1)
@@ -1562,6 +1604,10 @@ def remote_text(D, errors):
         t = re.sub(r"^  var %s = \{[^\n]*\};$" % name, lambda m: "  var %s = %s;" % (name, o), t, count=1, flags=re.M)
     md = json.dumps(remote_models(D), ensure_ascii=False, separators=(",", ":"))
     t = re.sub(r"var MD = \{[^\n]*\};", lambda m: "var MD = %s;" % md, t, count=1)
+    bo = json.dumps(remote_originals(errors), ensure_ascii=False, separators=(",", ":"))
+    if len(re.findall(r"^  var BO = \{[^\n]*\};$", t, flags=re.M)) != 1:
+        errors.append("web/flexrig.user.js: the line `var BO` is not there once")
+    t = re.sub(r"^  var BO = \{[^\n]*\};$", lambda m: "  var BO = %s;" % bo, t, count=1, flags=re.M)
     kd = remote_kinds(errors)
     if len(re.findall(r"^  var KD = \{[^\n]*\};$", t, flags=re.M)) != 1:
         errors.append("web/flexrig.user.js: the line `var KD` is not there once")
