@@ -41,7 +41,7 @@ import sys
 
 from markdown_it import MarkdownIt
 
-VERSION = "0.36.0"
+VERSION = "0.37.0"
 DATE = "2027-01-02"
 # v0.32.0: the manual opens without the network (sw.js). To turn it off: OFFLINE = False, build, one commit; sw.js is then
 # written in its off form (it deletes its copies and unregisters) and the page does the same. sw.js is never deleted from the
@@ -1619,7 +1619,7 @@ def web_data(D, md_texts, errors):
         "checks": D["checks"],
         "troubles": D["troubles"],
         "tutorials": T,
-        "theory": {"lessons": D["theory"]["lessons"]},
+        "theory": {"lessons": D["theory"]["lessons"], "ten": D["theory"]["ten"], "mode": D["theory"]["mode"], "sec": D["theory"]["sec"], "col": D["theory"]["col"]},
         "rhythm": {k: D["rhythm"][k] for k in ("groups", "patterns", "kits", "steps")},
         "tones": D["tones"],
         "glossary": D["gloss"]["keys"],

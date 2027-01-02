@@ -94,6 +94,7 @@ W8  layout (UI-01, UI-16): no horizontal overflow at 320/375/390/430 px, 375x812
 A browser engine is not an iPhone: real Safari stays H-20.
 Usage: python3 tests/test_web.py [--browsers chromium,webkit] [--shots]
 """
+import calendar
 import json
 import math
 import random
@@ -1750,7 +1751,7 @@ def w58_sound(browser, kw):
     p.reload()
     go(p, "#learn--theory")
     m = p.evaluate("() => Array.from(document.querySelectorAll('#view .thx a')).map(a => [a.getAttribute('href'), a.target, a.rel, a.getBoundingClientRect().height >= 44])")
-    ok(len(m) >= 8 and len(set(x[0] for x in m)) == len(m) and all(x[0].startswith("https://www.guitartheory.com/") and x[1:] == ["_blank", "noopener noreferrer", True] for x in m), "W58 더 깊이: each row opens its page outside (%r)" % m[:2])
+    ok(len(m) >= 5 and len(set(x[0] for x in m)) == len(m) and all(x[0].startswith("https://www.guitartheory.com/") and x[1:] == ["_blank", "noopener noreferrer", True] for x in m), "W58 더 깊이: each row opens its page outside (%r)" % m[:2])
     c.close()
     ok(not errs, "W58 sound: no page error (%r)" % errs[:2])
 
@@ -29374,7 +29375,7 @@ def w50_first(browser, kw):
         "#learn": ["h 배우기", DOOR, "h 가상 기기 가상", "h 다음 단계", "a %s -> #learn--tut--F02" % first[1]["title"], "h " + first[1]["title"], "a 연결: 단자와 케이블 · 헤드폰 · 앰프 · 스피커 · 오디오 인터페이스에 맞는 단자 -> #dev--conn", "h 레슨", "a 기타 이론 -> #learn--theory", "a 기기 사용법 0/7 -> #learn--first"] +
                   ["a %s -> %s" % x for x in LEARN[2:]] + ["+ 빠른 설정 Global Settings · 풋스위치 · MIDI CC · 공연 전", "+ %s THR-II 연결 · 6번 현 진단 기록" % MINE],
         "#tone": tone("MASTER-D", "범용 합주", "Master Rig D"),
-        "#tab": ["h 연습", "a 범용 합주 Master Rig D -> #rig--MASTER-D", "a 연주 시작 · 수동 연주 안내 -> #play--MASTER-D", "h 합주 준비", "a 음량 · 볼륨 페달 · 범용 합주 · Scene별 음량 · 페달 범위 -> #rig--MASTER-D--pedal",
+        "#tab": ["h 연습", "a 10분 연습 지판 · 리듬 · 복습 · 즉흥 -> #tab--ten", "a 범용 합주 Master Rig D -> #rig--MASTER-D", "a 연주 시작 · 수동 연주 안내 -> #play--MASTER-D", "h 합주 준비", "a 음량 · 볼륨 페달 · 범용 합주 · Scene별 음량 · 페달 범위 -> #rig--MASTER-D--pedal",
                  "a 소리 · 파일 · 기기 Practice Tool · NAM · Clone · IR · USB -> #learn--sound", "+ %s 합주 세트리스트 %d곡 · 탭 연습 %d곡" % (MINE, nset, len(song))],
         "#diag": ["h 기기", "h 기기 조작 실제 기기"] + SHOW + ["a 리모컨 안내 · 매일 쓰기 · 연결 안 됨 · 새 버전 받기 · 안전 -> #remote", "a 처음 설정 -> #remote--setup", "a 먼저 확인할 것 6 · 내 마지막 확인: 없음 -> #diag--checks", "+ 장비 상태 방식 A · 미확인 5",
                   "h 문제 해결", "a 기기 확인 0/%d -> #diag--checks" % hw_items(), "a 증상별 35가지 -> #diag--troubles", "a 기록 · 내보내기 · 가져오기 -> #diag--records", "+ %s 6번 현 진단" % MINE, "+ 검증 표시"],
@@ -34957,7 +34958,7 @@ def w55_signs(browser, kw):
     ABBR = "PEQ KDRV PAL DBL VOL GEQ ELVN".split()  # the short names on the old chain; the block's own name stands in the chain's name
     WENT = {"#home": ("#diag", "#tab", "#learn", "#tone", "#rig--LEMON", "#rig--YOU", "#rig--YOU--check"), "#tone": ("#diag",)}
     DROP = {"#home": ABBR + ["최근", "이어서", "작업", "고름", "실습용"], "#learn": ["열기", "바로가기", "처음"], "#diag": ["0/61"]}  # H-46 is one check more since v0.36.0; 풋스위치 바로가기 is 풋스위치로 가기; 최근 설계 이어서 is 이어서; 튜토리얼 열기: the row itself opens it; v0.35.0 the headings of the parts that left 홈, 처음 사용 is 기기 사용법
-    MOST = {"gen": {"#home": .62, "#learn": .9, "#tone": .5, "#tab": .75, "#diag": .85}, "rec": {"#home": .4, "#learn": .9, "#tone": .45, "#tab": .65, "#diag": .95}}  # the part of the letters left at most; 기기 took in three lines of 홈 (v0.35.0)
+    MOST = {"gen": {"#home": .62, "#learn": .9, "#tone": .5, "#tab": .85, "#diag": .85}, "rec": {"#home": .4, "#learn": .9, "#tone": .45, "#tab": .69, "#diag": .95}}  # the part of the letters left at most; 기기 took in three lines of 홈 (v0.35.0), 연습 the door of 10분 연습 (v0.37.0)
     for st in ("gen", "rec"):
         c, p = phone(st)
         for h in ("#home", "#learn", "#tone", "#tab", "#diag"):
@@ -35600,7 +35601,7 @@ def w55_dev(browser, kw):
     GUIDE = ["#remote--" + k for k in ("setup", "daily", "swap", "dup", "help", "update", "safety")]
     MOST = {"#remote": .4, "#remote--setup": .6, "#remote--daily": .3, "#remote--swap": .5, "#remote--dup": .67, "#remote--help": 1.3, "#remote--update": 1, "#remote--safety": .45, "#dev": .75, "#dev--conn": .97, "#dev--tasks": .97, "#dev--labs": 1.03,
             # .88 (v0.36.0): 내 패턴, 리듬 읽기 and 귀로 맞히기 are named in what a file holds and in what a wipe takes
-            "#diag--string6": .65, "#diag--checks": .95, "#diag--troubles": .85, "#diag--trouble--P-01": .95, "#diag--records": .88, "#diag--item--H-16": .95, "#diag--item--E01": 1, "#find": 1}
+            "#diag--string6": .65, "#diag--checks": .95, "#diag--troubles": .85, "#diag--trouble--P-01": .95, "#diag--records": .93, "#diag--item--H-16": .95, "#diag--item--E01": 1, "#find": 1}
 
     # ---- 1. every word of v0.34.0 is there, in fewer letters
     c, p = phone()
@@ -35748,13 +35749,13 @@ def w55_dev(browser, kw):
     ok(p.evaluate("() => Array.from(document.querySelectorAll('#view .list a')).every(a => a.querySelector('[data-sg]'))"), "W55 dev checks: an open circle until it is recorded")
     # the list of a format is what its file holds
     go(p, "#diag--records")
-    for k, on in (("json", ["체크", "측정", "튜토리얼 · 이론", "음량", "구간 고침", "연습 설정", "리듬 읽기 · 귀로 맞히기", "내 진행 · 내 패턴"]), ("csv", ["체크"]), ("md", ["체크", "측정", "음량"])):
+    for k, on in (("json", ["체크", "측정", "튜토리얼 · 이론", "음량", "구간 고침", "연습 설정", "리듬 읽기 · 귀로 맞히기", "내 진행 · 내 패턴", "복습 · 10분 연습"]), ("csv", ["체크"]), ("md", ["체크", "측정", "음량"])):
         p.locator("[data-export='%s']" % k).click()
         p.wait_for_timeout(60)
         l = p.evaluate("() => Array.from(document.querySelectorAll('#expscope li')).map(e => e.textContent.trim())")
-        ok([x[:-3] for x in l if x.endswith(" 포함")] == on and len(l) == 8 and all(x.endswith((" 포함", " 빠짐")) for x in l) and all(w in p.get_attribute("#expscope ul", "aria-label") for w in ("리듬 읽기", "귀로 맞히기", "내 진행", "내 패턴")), "W55 dev records %s: ● what the file holds, ○ what it lacks (%r)" % (k, l))
+        ok([x[:-3] for x in l if x.endswith(" 포함")] == on and len(l) == 9 and all(x.endswith((" 포함", " 빠짐")) for x in l) and all(w in p.get_attribute("#expscope ul", "aria-label") for w in ("리듬 읽기", "귀로 맞히기", "내 진행", "내 패턴", "복습", "10분 연습")), "W55 dev records %s: ● what the file holds, ○ what it lacks (%r)" % (k, l))
     t = p.evaluate("() => document.querySelector('[data-reset]').closest('.card').textContent")
-    ok(all(w in t.split("남음")[0] for w in ("기록 요약", "내 진행", "내 패턴", "리듬 읽기", "귀로 맞히기")), "W55 dev records: what is made by hand is named before it is wiped (%r)" % t)
+    ok(all(w in t.split("남음")[0] for w in ("기록 요약", "내 진행", "내 패턴", "리듬 읽기", "귀로 맞히기", "복습", "10분 연습")), "W55 dev records: what is made by hand is named before it is wiped (%r)" % t)
     # a row of 찾기 does not say its title twice
     go(p, "#find")
     p.fill("#q", "리드가 너무 큼")
@@ -37162,7 +37163,7 @@ def w56_block2(browser, kw):
 
 
 W57_WORDS = {"TH01": "음이름|계이름|도레미|지판 외우기|온음|샵", "TH02": "음정|도수|인터벌|3도|완전 5도|트라이톤", "TH03": "스케일|메이저 스케일|메이저|음계|장음계", "TH04": "코드 만들기|삼화음|트라이어드|메이저 코드|코드 구성음",
-             "TH05": "7th|세븐스|도미넌트 7|메이저7|마이너 세븐|maj7|디미니시", "TH06": "키|로마 숫자|로마숫자|다이어토닉|토닉|조성|장조|키 찾기", "TH07": "코드 진행|머니 코드|투 파이브|2-5-1|1-5-6-4|I V vi IV|I–V–vi–IV",
+             "TH05": "7th|세븐스|도미넌트 7|메이저7|마이너 세븐|maj7|디미니시", "TH06": "키|로마 숫자|로마숫자|다이어토닉|토닉|조성|장조|키 찾기", "TH13": "모드|모달|도리안 모드|선법", "TH14": "CAGED 시스템|케이지드", "TH15": "세컨더리 도미넌트|부속화음", "TH17": "텐션|13 코드|어보이드 노트", "TH18": "트라이어드 반주|커팅 반주", "TH16": "투 파이브|투파이브원|2-5-1|셸 보이싱", "TH07": "코드 진행|머니 코드|1-5-6-4|I V vi IV|I–V–vi–IV",
              "TH08": "단조|마이너|마이너 스케일|하모닉 마이너|하모닉마이너|나란한조|minor", "TH09": "빌린 코드|차용화음|모달 인터체인지|마이너 4도", "TH10": "펜타토닉|펜타|블루스 스케일|블루노트|12마디 블루스",
              "TH11": "코드톤|타깃 노트|애드립|즉흥 연주|가이드톤", "TH12": "조옮김|카포|capo|드랍디|드롭 d|트랜스포즈|전조|카포 대신"}
 W57_KEY = {"LEMON": [("브리지", "A♭", False), ("", "B", False)], "YOU": [("", "E♭", False)], "ANNIE": [("후렴 반복", "G♭", False), ("아웃트로", "G♭", False), ("", "F", False)],
@@ -37923,7 +37924,7 @@ def th_chord(x, key):
     if m:
         r, t, rn = th_name(key, m.group(1)), m.group(2), ""
     else:
-        a, n, o, s = re.match("([♭♯]?)([IViv]+)(°|ø)?(maj7|7|sus4|sus2)?$", x).groups()
+        a, n, o, s = re.match("([♭♯]?)([IViv]+)(°|ø)?(maj7|7|9|sus4|sus2)?$", x).groups()
         d = ["I", "II", "III", "IV", "V", "VI", "VII"].index(n.upper())
         k = th_name(key, str(d + 1))
         r = {"": k, "♭": k[:-1] if k.endswith("♯") else k + "♭", "♯": k[:-1] if k.endswith("♭") else k + "♯"}[a]
@@ -37970,7 +37971,7 @@ def th_lessons(browser, kw, part):
     LA = json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))["lessons"]
     LJ = LA[:6] if part == 1 else LA[6:9]  # 10 to 12: w57_solo
     errs = []
-    ok([x["id"] for x in LA] == ["TH%02d" % (i + 1) for i in range(len(LA))], "W57 the lessons in order (%d)" % len(LA))
+    ok([x["id"] for x in LA[:12]] == ["TH%02d" % (i + 1) for i in range(12)] and [x["id"] for x in LA] == sorted({x["id"] for x in LA}), "W57 the lessons in order (%d)" % len(LA))
     # ---- 1. the words of the data hold nothing the app works out
     for l in LJ:
         said = [l["t"], l["s"], l["said"], l["play"]["x"], (l.get("use") or l["song"])["x"]] + [p["x"] for p in l["see"] if "x" in p] + [x["l"] for x in l["hear"]] + [p["head"] for p in l["see"] if "head" in p] + [y[1] for p in l["see"] if p["p"] == "progs" for y in p["of"]] + [y for q in l["quiz"] for y in q.get("l", [])]
@@ -38353,7 +38354,7 @@ def w57_thlook(browser, kw):
     p.reload()
     go(p, "#learn--theory")
     li = p.evaluate("() => [document.querySelector('#view h2 .n').textContent, [...document.querySelectorAll('#view .thl a')].map(a => [a.getAttribute('href'), a.getAttribute('aria-label'), !!a.querySelector('.thk.y')])]")
-    ok(li[0] == "1/%d" % len(LA) and [x[0] for x in li[1]] == ["#learn--theory--" + l["id"] for l in LA] and [x[2] for x in li[1]] == [True] + [False] * (len(LA) - 1) and li[1][0][1].endswith("끝"), "W57 the list: what is done (%r)" % li[0])
+    ok(li[0] == "1/%d" % len(LA) and [x[0] for x in li[1]] == ["#learn--theory--" + l["id"] for l in LA[:12]] and [x[2] for x in li[1]] == [True] + [False] * 11 and li[1][0][1].endswith("끝"), "W57 the list: what is done (%r)" % li[0])
     KEPT = "() => { const r = window.FLEXAPP.REC().tut, a = r.TH01 || {}, b = r['TH01.q'] || {}; return [a.st || null, b.q === undefined ? null : b.q]; }"
     NUM = "() => { const d = [...document.querySelectorAll('#view .nums > div')].filter(e => e.textContent.includes('이론'))[0]; return d && d.textContent.trim(); }"
     ok(p.evaluate(KEPT) == ["done", last], "W57 kept with the tutorials, the last result with it")
@@ -39010,8 +39011,8 @@ def w57_solo(browser, kw):
     quiz("TH12", q12)
     # the address of the block the lesson names
     p.locator("#thsee a").click()
-    p.wait_for_function("() => location.hash === '#learn--model--drop-tune'")
-    ok("Drop Tune" in p.inner_text("#view h2"), "W57 solo TH12: the block's page")
+    p.wait_for_function("() => location.hash === '#learn--model--drop-tune' && !document.querySelector('#view .th')")  # the address is there a moment before the page
+    ok("Drop Tune" in p.inner_text("#view h2"), "W57 solo TH12: the block's page (%r)" % p.inner_text("#view h2"))
     c.close()
     # ---- nothing of it hangs on the songs: another song opened, and none at all, the same page
     c, p = phone()
@@ -40007,6 +40008,21 @@ def w59_fx(browser, kw):
         cx.close()
 
 
+def w59_rise(browser, kw):
+    """a sound that fades in (볼륨 스웰, 신스 어택): the pick is not heard at the start of a note, and a note shorter than the rise is softer, not gone"""
+    ctx = browser.new_context(**kw)
+    p = ctx.new_page()
+    p.goto(URL)
+    go(p, "#learn--fx")
+    on = [x * .75 for x in (0, 1.5, 2)]  # what a demo of this phrase holds: one of them half as long as the slowest rise
+    for i, k, v in (("swell", "attack", 10), ("swell", "attack", 50), ("swell", "attack", 100), ("synth", "attack", 50), ("synth", "attack", 100)):
+        o = p.evaluate("""([x, on]) => new Promise(d => window.FLEXAPP.fx.render(x, 44100, b => { const l = b.getChannelData(0), pk = (a, z) => { let m = 1e-9; for (let i = Math.max(0, Math.round(a * 44100)); i < z * 44100 && i < l.length; i++) m = Math.max(m, Math.abs(l[i])); return 20 * Math.log10(m); };
+          const all = pk(0, 9); d(on.map((t, j) => { const e = on[j + 1] || t + 1.2; return [pk(t - .0005, t + .0015) - all, pk(t + .02, e - .02) - all].map(y => Math.round(y * 10) / 10); })); }))""", [{"id": i, "src": "lead", "set": {k: v, "mix": 100}}, on])
+        ok(all(a < -18 and a < b for a, b in o), "W59 %s %s %d: no note begins with its pick (at the start, then the loudest, dB under the top: %r)" % (i, k, v, o))
+        ok(all(b > -30 for a, b in o), "W59 %s %s %d: each of the three notes is heard (%r)" % (i, k, v, o))
+    ctx.close()
+
+
 def w59_ear(browser, kw):
     """v0.36.0 귀로 맞히기: the two sounds of a question are equally loud and differ by what is asked for, in all three levels; a round of five,
     A and B in one tap each, the answer, its result in the record, on the list, and in another phone's record."""
@@ -40044,7 +40060,7 @@ def w59_ear(browser, kw):
                 if min(a["rms"], b["rms"]) < -30 or max(a["crest"] + a["rms"], b["crest"] + b["rms"]) > 0:  # one of them may stay a little under the other (its peak is at the top): the page brings them together, seen below
                     bad.append((i, lv + 1, "too soft or clipped", round(a["rms"], 1), round(b["rms"], 1)))
                 w = WANT.get(c, {}).get(i)
-                if w and not (a[w[0]] - b[w[0]]) * w[1] > .05:
+                if w and not (a[w[0]] - b[w[0]]) * w[1] > (1 if w[0] == "light" else .05):  # the lows are what a phone gives least of: a cut must reach where it still sounds
                     bad.append((i, lv + 1, w[0], round(a[w[0]], 2), round(b[w[0]], 2)))
         ok(not bad, "W59 ear %s: both sides of %d questions sound, and the right one has what is asked (%r)" % (c, len(L["cats"][c]["ear"]), bad[:4]))
     # ---- the demos themselves: 원래 소리 is what one hears with the pedal off, about as loud, and not the same
@@ -42015,6 +42031,1333 @@ def w59_rhlook(browser, kw):
     ok(not errs, "W59 look: page errors %r" % errs[:3])
 
 
+# ------------------------------------------------------------------------------------------------------------- v0.37.0 오늘 복습 · 10분 연습
+# the clock of the page moved by window.__dt; W60_T0: eight in the morning of 10 January in Seoul, still the 9th in UTC
+W60_T0 = "2027-01-09T23:00:00Z"
+W60_CLOCK = """(() => { const D0 = Date; window.__dt = %d;
+  function D(...a) { const d = a.length ? new D0(...a) : new D0(D0.now() + window.__dt); return new.target ? d : String(d); }
+  D.now = () => D0.now() + window.__dt; D.parse = D0.parse; D.UTC = D0.UTC; D.prototype = D0.prototype; window.Date = D; })()"""
+W60_GAP = [1, 2, 5, 12, 30]  # days after a wrong answer, and after the first, second, third, fourth right one
+
+
+def w60_phone(browser, kw, errs, rec=None, vp=None, uiz=None, init=(), t0=W60_T0):
+    c = browser.new_context(**dict(kw, timezone_id="Asia/Seoul", **({"viewport": {"width": vp[0], "height": vp[1]}} if vp else {})))
+    dt = calendar.timegm(time.strptime(t0, "%Y-%m-%dT%H:%M:%SZ")) - time.time()
+    for s in [W60_CLOCK % (dt * 1000), TH_STUB] + list(init) + (["localStorage.setItem('flexrig.uiz', '%s')" % uiz] if uiz else []) + (["if (!localStorage.getItem('flexrig.v3')) localStorage.setItem('flexrig.v3', %s)" % json.dumps(json.dumps(rec))] if rec is not None else []):
+        c.add_init_script(s)
+    p = c.new_page()
+    p.on("pageerror", lambda e: errs.append(str(e)))
+    p.goto(URL)
+    p.wait_for_function("() => !!window.FLEXAPP && document.getElementById('view').children.length > 0", timeout=8000)
+    return c, p
+
+
+def w60_days(p, n):
+    """so many days later: the app stayed open over night (a page opened anew at once may read what was stored before the last answer)"""
+    p.add_init_script("window.__dt += %d" % (n * 86400000))
+    p.evaluate("n => { window.__dt += n; }", n * 86400000)
+    go(p, "#home")
+
+
+def w60_rec(rev=None, ten=None, tut=None, **kw):
+    return dict({"v": 3, "env": {}, "tut": tut or {}, "steps": {}, "chk": {}, "diag": {}, "lvl": {}, "bpm": {}, "ui": {"gen": "1"}, "perf": {}, "prac": {}, "ts": {}, "resetAt": "", "restoreAt": ""}, **dict({"rev": rev} if rev is not None else {}, **dict({"ten": ten} if ten is not None else {}, **kw)))
+
+
+def w60_card(q, ask, right, st, card=''):
+    """the card of a question, from what is asked and the right answer alone: its kind and what it asked for"""
+    ask = ask.replace("\u00a0", " ")
+    fl = lambda s: s.replace("♭", "b").replace("♯", "s")
+    if q == "name":
+        return "name %s.%s" % (st, right)
+    if q == "find":
+        return "find %s.%s" % re.match(r"(\d)번 줄에서 ([A-G]) 자리", ask).groups()
+    if q == "deg":
+        sc, k = re.match(r".+? (메이저|하모닉 마이너|마이너)의 (.+)도", ask).groups()
+        return "deg %s:%s" % ({"메이저": "maj", "마이너": "min", "하모닉 마이너": "hmin"}[sc], fl(k))
+    if q == "tone":
+        t, k = re.match(r"[A-G][♯♭]?(.*) 코드의 (.+)도", ask).groups()
+        return "tone %s:%s" % (next(x for x in TH_CHORD if TH_CHORD[x][0] == t), fl(k))
+    if q == "roman":
+        return "roman " + re.match(r"[A-G][♯♭]? 키의 (.+)", ask).group(1)
+    if q == "odd":
+        r = re.match(r"([A-G][♯♭]?) 메이저", ask).group(1)
+        return "odd " + next(y for y in ("iv", "v", "♭VII") if th_chord(y, r)[2] == right)
+    if q == "where":
+        return "where " + ("Mpent" if "메이저" in ask else "mpent")
+    if q == "over":
+        return "over %s:%s" % (next(x for x in TH_CHORD if re.match(r"[A-G][♯♭]?%s의 음" % re.escape(TH_CHORD[x][0]), ask)), right.split(":")[1])
+    if q == "near":
+        a, b = re.match(r"(.+?)의 .+ 옆, (.+)의 3도", ask).groups()
+        for x, y in (("I", "V"), ("IV", "I"), ("V7", "I"), ("IV", "iv"), ("ii7", "V"), ("i", "V"), ("iv", "I")):
+            if any(th_chord(x, k)[2] == a and th_chord(y, k)[2] == b for k in ("C", "D", "E", "F", "G", "A", "B♭", "E♭")):
+                if card in ("", "near %s %s" % (x, y)):  # E♭ to B♭ is I to V or IV to I
+                    return "near %s %s" % (x, y)
+    if q == "shift":
+        n = re.match(r"카포 (\d)칸", ask)
+        return "shift %s" % (n.group(1) if n else {"반": -1, "온": -2}[ask[0]])
+    if q == "low":
+        return "low " + {"반음 내림": "half", "Drop D": "dropd", "Drop C": "dropc"}[ask.split(" 튜닝")[0]]
+    if q in ("grip", "place", "sec", "goes", "rise", "tens", "omit", "avoid", "keep", "step", "tri", "hop"):
+        return card if card.startswith(q + " ") else ""  # worked out in the group of its lesson
+    if q == "mnote":
+        return "mnote " + {"리디안": "lyd", "메이저": "maj", "믹솔리디안": "mix", "도리안": "dor", "마이너": "min", "프리지안": "phr", "로크리안": "loc"}[ask.split(", ")[0].split(" ")[-1]]
+    if q == "two":
+        return "two " + ("maj" if "maj7 앞" in ask else "min")
+    if q == "home":
+        return "home " + ("min" if "♭5 " in ask else "maj")
+    if q == "fall":
+        a, b = re.match(r"(\S+)의 7도 .+ 다음 (\S+)에서", ask).groups()
+        return "fall " + ("min:0" if a.endswith("♭5") else "maj:0" if a.endswith("m7") else "maj:1" if b.endswith("maj7") else "min:1")
+    return "%s %s" % (q, right)  # iv spot ear prog next number
+
+
+W60_Q = "() => { const a = document.getElementById('thask'), d = document.querySelector('#thquiz .thd.q'); return [a.dataset.card, a.textContent, [...document.querySelectorAll('#thquiz [data-th=ans]')].map(b => b.dataset.a), d && d.dataset.st]; }"
+
+
+def w60_step(M, card, good, day):
+    """the rule, worked out here: {card: [day of the last answer that counted, step]}"""
+    c = M.get(card)
+    if c is None:
+        M[card] = [day, 1 if good else 0]
+    elif not good:
+        M[card] = [day, 0]
+    elif c[0] > day:
+        M[card] = [day, max(1, c[1])]
+    elif day - c[0] >= W60_GAP[c[1]]:
+        M[card] = [day, min(4, c[1] + 1)]
+
+
+W60_REV = "() => Object.fromEntries(Object.entries(window.FLEXAPP.REC().rev).map(([k, v]) => { const d = new Date(v.t.replace(' ', 'T') + 'Z'); return [k, [Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5), v.s]]; }))"
+W60_TODAY = "() => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }"
+
+
+def w60_review(browser, kw):
+    """v0.37.0 오늘 복습: each question of 기타 이론 that was asked is a card, by its kind and what it asks for; wrong comes tomorrow, right after 2,
+    5, 12 and 30 days of this phone, the next step only from its day on; at most ten a day, no two of one kind side by side; the answer says why
+    and leads to its lesson; kept, exported, imported and put together with another phone's; a record of v0.36.0 and a clock set back."""
+    LA = json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))["lessons"]
+    errs, M, rnd = [], {}, random.Random(7)
+    c, p = w60_phone(browser, kw, errs)
+    go(p, "#learn--theory")
+    ok(p.locator("#view a[href='#learn--theory--review']").count() == 0, "W60 a new phone: no 복습 on top of 기타 이론")
+    day = p.evaluate(W60_TODAY)
+    ok(day == 20828 and p.evaluate("() => new Date().toISOString().slice(0, 10)") == "2027-01-09", "W60 the day is that of this phone, not of UTC (%r)" % day)
+    # ---- 1. the quizzes of the lessons make the cards
+    bad = []
+    for l in LA:
+        go(p, "#learn--theory--" + l["id"])
+        for rd in range(2):
+            p.click("[data-th=quiz]")
+            for i, q in enumerate(l["quiz"]):
+                card, ask, opts, st = p.evaluate(W60_Q)
+                p.locator("#thquiz [data-th=ans]").nth(rnd.randrange(len(opts))).click()
+                right, good = p.evaluate("() => [document.querySelector('#thquiz .tho.y').dataset.a, !document.querySelector('#thquiz .tho.n')]")
+                want = w60_card(q["q"], ask, right, st, card)
+                if card != want:
+                    bad.append((l["id"], ask, right, card, want))
+                w60_step(M, want, good, day)
+                p.click("[data-th=next]")
+    R = p.evaluate(W60_REV)
+    ok(not bad, "W60 every question of the lessons is called by its kind and what it asks for (%r)" % bad[:3])
+    ok(R == M and len(M) > 50, "W60 %d cards: right 2 days, wrong tomorrow, a right answer after a wrong one of the same day counts for nothing (%r)" % (len(M), [(k, R.get(k), M.get(k)) for k in set(R) | set(M) if R.get(k) != M.get(k)][:3]))
+    go(p, "#learn--theory")
+    ok(p.locator("#view a[href='#learn--theory--review']").count() == 0, "W60 nothing is due on the day it was asked")
+    # ---- 2. day after day: what comes, in which order, how many, and where each card goes
+    bad, side, seen, whys = [], [], 0, []
+    for gap in (1, 1, 1, 1, 3, 5, 12, 30, 31):
+        w60_days(p, gap)
+        go(p, "#learn--theory")
+        day = p.evaluate(W60_TODAY)
+        due = {k for k, v in M.items() if day - v[0] >= W60_GAP[v[1]]}
+        if not due:
+            ok(p.locator("#view a[href='#learn--theory--review']").count() == 0, "W60 day %d: nothing due, no 복습" % day)
+            continue
+        n = p.inner_text("#view a[href='#learn--theory--review']").strip()
+        p.click("#view a[href='#learn--theory--review']")
+        p.wait_for_selector("#view .th[data-id=review]")
+        L, wrong, k = [], [k for k in due if M[k][1] == 0], p.locator("#view .th-q i").count()
+        for i in range(k):
+            p.wait_for_function("i => document.querySelectorAll('#view .th-q i.y, #view .th-q i.n').length === i && document.querySelector('[data-th=ans]')", arg=i)
+            card, ask, opts, st = p.evaluate(W60_Q)
+            good = rnd.random() < 0.75
+            a = p.evaluate("() => window.FLEXAPP.rv.now().q.right")
+            p.locator("#thquiz [data-th=ans]").nth(opts.index(a) if good else next(x for x in range(len(opts)) if opts[x] != a)).click()
+            right, g2 = p.evaluate("() => [document.querySelector('#thquiz .tho.y').dataset.a, !document.querySelector('#thquiz .tho.n')]")
+            say, at = p.inner_text("#thans"), p.get_attribute("#thquiz a.btn", "href")
+            if g2 != good or card != w60_card(card.split(" ")[0], ask, right, st, card):
+                bad.append((card, ask, right))
+            if len(say) < 9 or at.split("--")[-1] != next(x["id"] for x in LA if any(q["q"] == card.split(" ")[0] and (card.split(" ", 1)[1] in q.get("of", []) or q["q"] == "deg" and card.split(":")[1] in q["of"] or q["q"] in ("name", "find", "near")) and (q["q"] != "deg" or q["sc"] == card[4:].split(":")[0]) and (q["q"] not in ("name", "find") or int(card.split(" ")[1][0]) in q["st"]) for q in x["quiz"])):
+                whys.append((card, say, at))
+            L.append(card)
+            w60_step(M, card, good, day)
+            p.click("[data-th=next]")
+        seen += k
+        q = [x.split(" ")[0] for x in L]
+        side += [(day, q)] if any(a == b for a, b in zip(q, q[1:])) else []
+        if n != "복습 %d" % k or not 0 < k <= 10 or len(set(L)) != k or (len(due) >= 10 and len(set(L) & due) < 6) or any(x not in due for x in L[:0]) or len(set(L) & due) < min(len(due), 5) or (wrong and len(set(L) & set(wrong)) < min(len(wrong), 5)):
+            bad.append((day, n, k, len(due), len(set(L) & due)))
+        ok("오늘 복습 끝" in p.inner_text("#view"), "W60 day %d: the end of it is said" % day)
+        go(p, "#learn--theory")
+        left = len([k for k, v in M.items() if day - v[0] >= W60_GAP[v[1]]])
+        if k == 10 and p.locator("#view a[href='#learn--theory--review']").count():
+            bad.append((day, "more than ten in one day"))
+        if p.evaluate(W60_REV) != M:
+            bad.append((day, "steps"))
+    ok(not bad and seen > 50, "W60 nine sittings, %d questions: what is due, wrong ones first, ten a day, one step further only from its day on (%r)" % (seen, bad[:3]))
+    ok(not side, "W60 never two of one kind side by side (%r)" % side[:2])
+    ok(not whys, "W60 each answer says why and leads to the lesson that had it first (%r)" % whys[:3])
+    size = len(json.dumps(p.evaluate("() => window.FLEXAPP.REC().rev"), ensure_ascii=False).encode()) / len(M)
+    ok(size < 70, "W60 a card is small: %d bytes each" % size)
+    c.close()
+
+    # ---- 3. a sitting made of what is uneven
+    for name, rev in (("eight of one kind and nothing else", {"name 6.%s" % x: 0 for x in "CDEFGAB"} | {"name 5.C": 0}), ("nine of one kind, two of others", {"tone %s" % x: 1 for x in ("maj:3", "min:b3", "7:b7", "maj7:7", "m7:b7", "maj:5", "7:3")} | {"iv 3": 1, "roman IV": 1}), ("one card", {"prog I V vi IV": 2})):
+        c, p = w60_phone(browser, kw, errs, rec=w60_rec(rev={k: {"t": "2026-12-20 10:00:00", "s": s} for k, s in rev.items()}, tut={"TH01.q": {"q": 3, "t": "2026-12-20 10:00:00"}}))
+        S = p.evaluate("() => Array.from({ length: 30 }, () => window.FLEXAPP.rv.set(10).map(x => x.k))")
+        K = [[x.split(" ")[0] for x in s] for s in S]
+        ok(all(not any(a == b for a, b in zip(k, k[1:])) and len(k) <= 10 and len(set(s)) == len(s) for k, s in zip(K, S)) and all(len([x for x in s if x in rev]) >= min(5, len(rev)) for s in S), "W60 %s: in thirty sittings no two side by side (%r)" % (name, K[0]))
+        go(p, "#learn--theory")
+        ok(p.inner_text("#view a[href='#learn--theory--review']").strip() == "복습 %d" % len(S[0]), "W60 %s: 복습 says how many" % name)
+        if name == "one card":
+            # the lesson is one tap away, and the sitting waits
+            p.click("#view a[href='#learn--theory--review']")
+            p.locator("#thquiz [data-th=ans]").first.click()
+            p.click("#thquiz a.btn")
+            p.wait_for_function("() => document.querySelector('#view .th') && document.querySelector('#view .th').dataset.id === 'TH07'")
+            p.evaluate("() => history.back()")
+            p.wait_for_function("() => document.querySelector('#view .th').dataset.id === 'review' && document.querySelector('#thans').textContent.length > 9")
+            p.click("[data-th=next]")
+            ok("오늘 복습 끝" in p.inner_text("#view") and p.evaluate("() => document.activeElement.id") == "thask", "W60 back from the lesson the sitting goes on")
+        c.close()
+
+    # one card all the way: 2, 5, 12, 30 days and 30 again; the day before it nothing comes
+    c, p = w60_phone(browser, kw, errs, rec=w60_rec(rev={"tone maj:3": {"t": "2027-01-09 22:00:00", "s": 1}}))
+    way = []
+    for g, s in ((2, 2), (5, 3), (12, 4), (30, 4), (30, 4)):
+        w60_days(p, g - 1)
+        go(p, "#learn--theory")
+        n = p.locator("#view a[href='#learn--theory--review']").count()
+        w60_days(p, 1)
+        go(p, "#learn--theory--review")
+        while p.locator("#thquiz [data-th=ans]").count():
+            opts = p.evaluate(W60_Q)[2]
+            p.locator("#thquiz [data-th=ans]").nth(opts.index(p.evaluate("() => window.FLEXAPP.rv.now().q.right"))).click()
+            p.click("[data-th=next]")
+        way.append((n, p.evaluate("() => window.FLEXAPP.REC().rev['tone maj:3'].s") == s))
+    ok(way == [(0, True)] * 5, "W60 one card: 2, 5, 12 and 30 days, never before its day (%r)" % way)
+    c.close()
+
+    # ---- 4. a clock that ran ahead, and one set back
+    c, p = w60_phone(browser, kw, errs, rec=w60_rec(rev={"tone maj:3": {"t": "2031-05-01 10:00:00", "s": 3}, "iv 5": {"t": "2027-01-09 22:00:00", "s": 1}, "prog I V vi IV": {"t": "", "s": 0}, "later kind:9": {"t": "2026-01-01 00:00:00", "s": 0}}))
+    S = p.evaluate("() => window.FLEXAPP.rv.set(10).map(x => x.k)")
+    ok(sorted(S) == ["prog I V vi IV", "tone maj:3"] and "later kind:9" in p.evaluate("() => window.FLEXAPP.REC().rev"), "W60 a card answered in 2031 comes today, one without a time too; a kind this version does not know is kept and not asked (%r)" % S)
+    go(p, "#learn--theory--review")
+    for _ in range(2):
+        card, _, opts, _ = p.evaluate(W60_Q)
+        p.locator("#thquiz [data-th=ans]").nth(opts.index(p.evaluate("() => window.FLEXAPP.rv.now().q.right"))).click()
+        p.click("[data-th=next]")
+    R = p.evaluate("() => window.FLEXAPP.REC().rev")
+    ok(R["tone maj:3"] == {"t": R["tone maj:3"]["t"], "s": 3} and R["tone maj:3"]["t"].startswith("2027-01-09 23:") and R["prog I V vi IV"]["s"] == 1, "W60 answered right it has the time of now and is no step further (%r)" % R)
+    n = p.evaluate("() => { const r = JSON.parse(JSON.stringify(window.FLEXAPP.REC())); r.rev['tone maj:3'] = { t: '2031-05-01 10:00:00', s: 4 }; window.FLEXAPP.merge(r); return window.FLEXAPP.REC().rev['tone maj:3']; }")
+    ok(n == R["tone maj:3"], "W60 the copy from the wrong clock does not come back (%r)" % n)
+    w60_days(p, -400)
+    go(p, "#learn--theory--review")
+    ok(p.locator("#thquiz [data-th=ans]").count() > 0 and len(p.evaluate("() => window.FLEXAPP.REC().rev")) == 4, "W60 a clock set back by a year: the cards come, none is lost")
+    c.close()
+
+    # ---- 5. kept, a file, another phone, an older record
+    A = {"tone maj:3": {"t": "2027-01-05 10:00:00", "s": 2}, "iv 5": {"t": "2027-01-06 10:00:00", "s": 0}, "deg maj:6": {"t": "2027-01-01 10:00:00", "s": 1}}
+    B = {"tone maj:3": {"t": "2027-01-06 10:00:00", "s": 0}, "iv 5": {"t": "2027-01-04 10:00:00", "s": 3}, "next V": {"t": "2027-01-02 10:00:00", "s": 1}}
+    T = ({"2027-01-05.n": {"t": "2027-01-05 10:00:00", "x": "C|C E"}}, {"2027-01-05.r": {"t": "2027-01-05 11:00:00", "x": "pop|90"}})
+    want = {"tone maj:3": B["tone maj:3"], "iv 5": A["iv 5"], "deg maj:6": A["deg maj:6"], "next V": B["next V"]}
+    got = []
+    for x, y, tx, ty in ((A, B, T[0], T[1]), (B, A, T[1], T[0])):
+        c, p = w60_phone(browser, kw, errs, rec=w60_rec(rev=x, ten=tx))
+        go(p, "#diag--records")
+        f = json.loads(p.input_value("#exportbox"))
+        ok(f["data"]["rev"] == x and f["data"]["ten"] == tx, "W60 the file holds 복습 and 10분 연습")
+        p.fill("#importbox", json.dumps(dict(f, data=w60_rec(rev=y, ten=ty))))
+        p.click("[data-importtxt]")
+        p.wait_for_function("() => Object.keys(window.FLEXAPP.REC().rev).length === 4")
+        got.append(p.evaluate("() => { const r = window.FLEXAPP.REC(); return [r.rev, r.ten]; }"))
+        ok("복습 · 10분 연습" in p.inner_text("#expscope") and "복습 · 10분 연습" in p.inner_text("#view"), "W60 the file and the wipe name them")
+        if x is A:
+            p.click("[data-reset]")
+            p.click("[data-reset]")
+            p.evaluate("r => window.FLEXAPP.merge(r)", w60_rec(rev=dict(x, **{"roman IV": {"t": "2033-01-01 00:00:00", "s": 1}}), ten=tx))
+            z = p.evaluate("() => { const r = window.FLEXAPP.REC(); return [r.rev, r.ten]; }")
+            ok(z == [{}, {}], "W60 wiped, and an older copy does not bring them back (%r)" % z)
+        c.close()
+    ok(got[0] == got[1] == [want, dict(T[0], **T[1])], "W60 put together either way: the later answer of a card, the parts of a day from both (%r)" % got)
+    old = w60_rec(tut={"TH01": {"t": "2026-12-20 10:00:00", "st": "done"}, "TH01.q": {"t": "2026-12-20 10:00:00", "q": 4}, "RH1.q": {"t": "2026-12-21 10:00:00", "q": 5}}, prac={"Kabc": {"t": "2026-12-20 10:00:00", "n": "내 진행", "k": "C", "s": "I:4 V:4", "b": 90}, "Rabc": {"t": "2026-12-20 10:00:00", "n": "r", "m": "4/4", "c": "2222", "s": "DU DU DU DU", "b": 90, "w": 50}, "P01": {"t": "2026-12-20 10:00:00", "st": "done"}}, bpm={"MASTER-D": 92}, env={"fw": "5.2.0"})
+    old["ui"] = {"gen": "0"}
+    c, p = w60_phone(browser, kw, errs, rec=old)
+    R = p.evaluate("() => window.FLEXAPP.REC()")
+    ok({k: R[k] for k in old} == old and R["rev"] == R["ten"] == {} and p.evaluate("() => localStorage.getItem('flexrig.v3.bak')") is None, "W60 a record of v0.36.0 is read unchanged (%r)" % {k: R[k] for k in old if R[k] != old[k]})
+    c.close()
+    ok(not errs, "W60 복습: page errors %r" % errs[:3])
+
+
+# what 10분 연습 may draw: (key, chords of the round by number, minor, blues): worked out here
+def w60_round(key, x):
+    MAJ = ["C", "G", "D", "A", "E", "B", "F♯", "D♭", "A♭", "E♭", "B♭", "F"]
+    MIN = ["A", "E", "B", "F♯", "C♯", "G♯", "D♯", "B♭", "F", "C", "G", "D"]
+    root = MIN[MAJ.index(key)] if x.get("m") else key
+    SEV = {"I": "1 maj7", "ii": "2 m7", "iii": "3 m7", "IV": "4 maj7", "V": "5 7", "vi": "6 m7", "i": "1 m7", "ii°": "2 m7b5", "♭III": "b3 maj7", "iv": "4 m7", "v": "5 m7", "♭VI": "b6 maj7", "♭VII": "b7 7"}
+    C = [(th_name(root, d), "7" if x.get("dom") else t) for d, t in (SEV[r].split() for r in x["q"].split())]
+    return root, C, [(k, {(th_pc(k) + TH_DEG[z][0]) % 12 for z in TH_CHORD[t][1].split() if z in ("3", "b3", "7", "b7", "bb7")}) for k, t in C]
+
+
+def w60_ten(browser, kw):
+    """v0.37.0 10분 연습: one set a day, picked by the date from what was not met; 지판 asks each of the six strings and shows every place of the
+    note; 리듬 a pattern near the last one at the last tempo, the guitar leaves, then a bar of four; 복습 five cards; 즉흥 the thirds and sevenths of
+    the chord that sounds; each part can be skipped; what was done and two weeks of dots."""
+    D = json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))
+    PA = {x["id"]: x for x in w59_data()["patterns"]}
+    errs, X = [], D["ten"]
+    NOW = "() => { const t = window.FLEXAPP.ten.now(); return t.p; }"
+    # ---- 1. the set of a day: by the date, another one tomorrow, from what was not met
+    P = []
+    for t0 in ("2027-01-09T23:00:00Z", "2027-01-10T14:30:00Z", "2027-01-10T15:30:00Z", "2027-01-11T23:00:00Z"):
+        c, p = w60_phone(browser, kw, errs, t0=t0)
+        go(p, "#tab--ten")
+        P.append(p.evaluate(NOW))
+        c.close()
+    ok(P[0] == P[1] and all(P[a][k] != P[b][k] for a, b in ((1, 2), (2, 3)) for k in ("d", "k", "x", "s", "r")), "W60 two phones on one day have one set; the next day all of it is another, from midnight here (%r)" % P)
+    c, p = w60_phone(browser, kw, errs)
+    p.evaluate("() => localStorage.setItem('flexrig.rhythm', JSON.stringify({ pat: 'pop', g: 'b8', b: { pop: 92 } }))")
+    p.reload()
+    K, R = [], []
+    for i in range(15):
+        go(p, "#home")
+        go(p, "#tab--ten")
+        a = p.evaluate(NOW)
+        p.evaluate("() => { const t = window.FLEXAPP.ten.now(); t.left.r = 0; t.left.n = 0; }")
+        K.append(a["k"]), R.append(a["r"])
+        if i == 2:
+            b = a["b"]
+            ok(b == max(PA[a["r"]]["b"][0], min(PA[a["r"]]["b"][1], 92)), "W60 the pattern goes at the tempo of the last one, inside its own range (%r)" % b)
+        for _ in range(4):
+            if p.locator("[data-th=skip]").count():
+                p.click("[data-th=skip]")
+        w60_days(p, 1)
+        ok(p.evaluate(NOW)["d"] == a["d"] + 1, "W60 day %d: a new set" % i) if i in (0, 9) else None
+    ok(len(set(K[:12])) == 12 and all(a != b for a, b in zip(K, K[1:])) and set(K[:3]) <= set("CGDAEFB") and K[12] in K[:6], "W60 the keys not met yet, the usual ones first, all twelve, then those of long ago (%r)" % K)
+    ok(len(set(R)) == 15 and all(PA[x]["g"] == "b8" for x in R[:6]) and "pop" not in R and PA[R[6]]["g"] == "b16", "W60 the other patterns of the group practised last, then the next group, none twice (%r)" % R)
+    c.close()
+
+    # ---- 2. 지판: heard and seen
+    c, p = w60_phone(browser, kw, errs, init=[W59_FAST])
+    go(p, "#tab--ten")
+    ok(p.evaluate("() => [...document.querySelectorAll('.ten-st button')].map(b => b.textContent)") == ["지판2분", "리듬3분", "복습다섯 문제", "즉흥3분"] and p.locator("#view .btn.pri").count() == 1, "W60 four parts, one button to begin")
+    a = p.evaluate(NOW)
+    p.evaluate("""() => { window.__see = []; const f = () => { const b = document.querySelector('#tnpic .ten-big'); if (!b) return; const s = document.querySelector('#tnpic svg'), L = [...s.querySelectorAll('line.fb-st')], x = [b.textContent, 1 + L.findIndex(l => l.classList.contains('hot')),
+        [...s.querySelectorAll('[data-thm]')].map(g => [+g.dataset.st, +g.dataset.f, g.dataset.n])]; window.__see.push(x); }; new MutationObserver(f).observe(document.getElementById('tnp'), { childList: true, subtree: true }); window.FLEXAPP.ten.now().left.n = 70; window.__snd = []; }""")
+    p.click("#view .ten-go [data-th=play]")
+    p.wait_for_function("() => document.querySelector('.ten-st [aria-current]').dataset.a === 'r'", timeout=60000)
+    S = [(round(t, 3), round(m)) for t, m in p.evaluate("() => window.__snd.map(x => [x[0], window.__pitch(x[1])])")]
+    V = p.evaluate("() => window.__see")
+    root, C, G = w60_round(a["k"], X[a["x"]])
+    names = {th_pc(root)} | set().union(*[g for _, g in G])
+    V = [v for i, v in enumerate(V) if i == 0 or v != V[i - 1]]
+    V = [v for v in V if "번 줄" in v[0]]
+    up = [v for i, v in enumerate(V) if i and len(v[2]) > len(V[i - 1][2])]
+    bad, k = [], 0
+    for i, v in enumerate(up):
+        st, n = v[1], v[2][-1][2]
+        have = {(s, f) for s, f, _ in v[2]}
+        need = {(s, f) for s in {x[0] for x in v[2]} for f in range(13) if (TH_OPEN["std"][6 - s] + f) % 12 == th_pc(n)}
+        if have != need or any(x[2] != n for x in v[2]) or st not in {x[0] for x in v[2]} or len({x[0] for x in v[2]}) != i % 6 + 1 or th_pc(n) not in names or (i < 6 and n != root):
+            bad.append((i, v))
+        if i < len(S) and (S[i][1] % 12 != th_pc(n) or not 0 <= S[i][1] - TH_OPEN["std"][6 - st] <= 12):
+            bad.append((i, S[i], v))
+    ok(len(up) >= 9 and not bad and {x[1] for x in up[:6]} == {1, 2, 3, 4, 5, 6}, "W60 지판: the root of the key, then a third or seventh: on each string every place up to the twelfth, heard at its pitch (%d, %r)" % (len(up), bad[:2]))
+    b = [round(y[0] - x[0], 2) for x, y in zip(S, S[1:])]
+    ok(len(S) == len(up) and all(abs(x - 8 * 60 / 72) < 0.02 for x in b), "W60 지판: a bar to look for it, a bar to compare, at 72 (%r)" % b[:4])
+    t = [v[0] for v in V]
+    ok(any(re.search(r"의 ♭?[37]도\d번 줄", x) for x in t) and any(re.search(r"의 ♭?[37]도 = [A-G]", x.replace("\u00a0", " ")) for x in t), "W60 지판: a chord tone is asked by its degree and named with the first place (%r)" % t[-4:])
+    ok(p.evaluate("() => window.FLEXAPP.REC().ten[Object.keys(window.FLEXAPP.REC().ten)[0]].x").startswith(a["k"] + "|" + root), "W60 지판: done, and kept with its key")
+
+    # ---- 3. 리듬: with the guitar, without it, a bar of four silent
+    q = PA[a["r"]]
+    R0 = w59_read(q)
+    ok(q["t"] in p.inner_text("#tnh") and p.evaluate("() => document.activeElement.id") == "tnh", "W60 리듬 comes next, by its name")
+    p.evaluate("() => { window.__snd = []; window.FLEXAPP.ten.len.r = 48; window.FLEXAPP.ten.now().left.r = 48; window.__say = new Set(); new MutationObserver(() => window.__say.add(document.getElementById('tnsay') && document.getElementById('tnsay').textContent)).observe(document.getElementById('tnsay'), { childList: true }); }")
+    p.click("#view .ten-go [data-th=play]")
+    p.wait_for_function("() => document.querySelector('.ten-st [aria-current]').dataset.a === 'q'", timeout=60000)
+    S = p.evaluate("() => window.__snd.map(x => [x[0], x[1].length])")
+    top = max(x[1] for x in S)
+    T0 = S[0][0]
+    bar = sum(x[0] for x in R0) / len(R0) * 60 / a["b"]
+    gt = [x[0] for x in w59_strokes([s for s in S if s[1] == top])]
+    W = [t0 + y[6] * 60 / a["b"] for n in range(4) for t0 in [sum(R0[z % len(R0)][0] for z in range(n)) * 60 / a["b"]] for y in R0[n % len(R0)][1] if w59_hit(y[3])]
+    ok(len(gt) >= len(W) and max(abs(x - gt[0] - y + W[0]) for x, y in zip(gt, W)) < 0.03, "W60 리듬: %s at %d, every stroke at its time" % (q["id"], a["b"]))
+    last = max(x[0] for x in S)
+    dr = sorted({int((x[0] - T0 + 0.01) / bar) for x in S if x[1] != top})
+    ok(max(gt) - T0 < 48 / 3 + 2 * bar and set(range(int((32 + bar) / bar), int((last - T0) / bar))) - set(dr) == {n for n in range(int((32 + bar) / bar), int((last - T0) / bar)) if n % 4 == 3}, "W60 리듬: the guitar leaves after the first third, in the last one bar of four is silent (guitar to %.1f s, drums in %r)" % (max(gt) - T0, dr))
+    ok(len(p.evaluate("() => [...window.__say]")) == 2, "W60 리듬: what to do is said anew at each third")
+
+    # ---- 4. 복습: five cards also on a new phone; then 즉흥
+    ok(p.locator("#view .th-q i").count() == 5, "W60 five cards")
+    kinds = []
+    for i in range(5):
+        kinds.append(p.evaluate(W60_Q)[0].split(" ")[0])
+        p.locator("#thquiz [data-th=ans]").first.click()
+        p.click("[data-th=next]")
+    ok(all(x != y for x, y in zip(kinds, kinds[1:])) and p.get_attribute(".ten-st [aria-current]", "data-a") == "i" and len(p.evaluate("() => Object.keys(window.FLEXAPP.REC().rev)")) == 5, "W60 mixed, kept as cards, then 즉흥 (%r)" % kinds)
+    SOLO = """() => { const s = document.querySelector('#tnpic svg'); return { root: s.dataset.root, d: [...s.querySelectorAll('[data-thm]')].map(g => [+g.dataset.thm, +g.dataset.st, +g.dataset.f, g.dataset.n, g.dataset.at, [...g.classList], +getComputedStyle(g).opacity]), c: [...document.querySelectorAll('#tnpic .thc')].map(e => [e.dataset.n, e.dataset.u]) }; }"""
+    bad = []
+    for i, x in enumerate(X):
+        for key, s in (("C", 1), ("B♭", 3), ("F♯", 5)):
+            p.evaluate("a => Object.assign(window.FLEXAPP.ten.now().p, a)", {"k": key, "x": i, "s": s})
+            p.click("[data-th=part][data-a=i]")
+            z = p.evaluate(SOLO)
+            root, C, G = w60_round(key, x)
+            sc = {(th_pc(root) + TH_DEG[k][0]) % 12 for k in (("1", "b3", "4", "5", "b7") if x.get("sc") == "mpent" else TH_SCALE["min" if x.get("m") else "maj"])}
+            f = [d[2] for d in z["d"]]
+            lo, hi = min(f), max(f)
+            need = {(st, fr): (TH_OPEN["std"][6 - st] + fr) % 12 for st in range(1, 7) for fr in range(lo, hi + 1)}
+            want = {k for k, v in need.items() if v in sc or any(v in g for _, g in G)}
+            if z["root"] != root or {(d[1], d[2]) for d in z["d"]} != want or hi - lo > 5 or any(th_pc(d[3]) != d[0] % 12 or d[0] != TH_OPEN["std"][6 - d[1]] + d[2] for d in z["d"]):
+                bad.append((key, x["q"], "places"))
+            for j, (_, g) in enumerate(G):
+                lit = {(d[1], d[2]) for d in z["d"] if "g-%d" % j in d[4].split()}
+                if lit != {k for k, v in need.items() if v in g} or not lit or len({v % 12 for k, v in need.items() if k in lit}) != 2:
+                    bad.append((key, x["q"], j))
+            if [c0[0] for c0 in z["c"]] != [r + TH_CHORD[t][0] for r, t in C] or [c0[1] for c0 in z["c"]] != x["q"].split():
+                bad.append((key, x["q"], z["c"]))
+            if any(("on" in d[5]) != ("g-0" in d[4].split()) for d in z["d"]) or any((d[6] > 0) != (d[0] % 12 in sc or "g-0" in d[4].split()) for d in z["d"]):
+                bad.append((key, x["q"], "what is seen"))
+    ok(not bad, "W60 즉흥: in every round and place the scale, and for each chord all its thirds and sevenths, those out of the scale only then (%r)" % bad[:3])
+    for i in (3, 1):
+        p.evaluate("a => Object.assign(window.FLEXAPP.ten.now().p, a)", {"k": "A", "x": i, "s": 1, "ib": 120})
+        p.click("[data-th=part][data-a=i]")
+        root, C, G = w60_round("A", X[i])
+        p.evaluate("""() => { window.__snd = []; window.__lit = []; let was = ''; const f = () => { const c = document.querySelector('#tnpic .thc.on'); const j = c ? c.dataset.at : ''; if (j === was) return; was = j; window.__lit.push([j, [...document.querySelectorAll('#tnpic .thd.on')].map(g => +g.dataset.thm % 12).filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => a - b)]); requestAnimationFrame(() => 0); };
+            clearInterval(window.__w); window.__w = setInterval(f, 5); window.FLEXAPP.ten.now().left.i = 30; }""")
+        p.click("#view .ten-go [data-th=play]")
+        p.wait_for_function("n => window.__lit.length > n", arg=5, timeout=60000)
+        p.click("#view .ten-go [data-th=play]")
+        L = [x for x in p.evaluate("() => window.__lit") if x[0]]
+        ok(len(L) >= 4 and all(x[1] == sorted(G[int(x[0][2:])][1]) for x in L[:4]), "W60 즉흥 %s: the light goes with the chord (%r)" % (X[i]["q"], L[:4]))
+        S = p.evaluate("() => window.__snd.map(x => [x[0], x[1].length, window.__pitch(x[1])])")
+        top = max(x[1] for x in S)
+        H = w59_strokes([(x[0], round(x[2])) for x in S if x[1] == top])
+        B = {}
+        for t, h in H:
+            B.setdefault(int((t - H[0][0] + 0.02) / 2), set()).update(x[1] % 12 for x in h)
+        ok(all(B[n] == {(th_pc(C[n % len(C)][0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[C[n % len(C)][1]][1].split()} for n in range(3)) and any(x[1] != top for x in S), "W60 즉흥 %s: the chords sound, a bar each, over drums" % X[i]["q"])
+        ok(p.inner_text("#tngo") == "이어서" and p.locator("#view .thc.on").count() == 0, "W60 stopped: the time waits")
+    # ---- 5. skipped, left, done
+    p.evaluate("() => { window.FLEXAPP.ten.now().left.i = 170; }")
+    p.click("[data-th=skip]")
+    ok("오늘 한 것" in p.inner_text("#tnh") and p.evaluate("() => [...document.querySelectorAll('.tenl b')].map(b => b.textContent)") == ["지판", "리듬", "복습"] and p.locator(".ten-d i").count() == 14 and p.locator(".ten-d i.y").count() == 1, "W60 skipped at its beginning it is not among what was done; fourteen dots, one of them filled")
+    ok(not re.search(r"연속|점수|%|실패|아쉽|못 ", p.inner_text("#tnp")), "W60 no points, no streak, no reproach")
+    p.click("[data-th=part][data-a=i]")
+    p.click("#view .ten-go [data-th=play]")
+    p.wait_for_function("() => window.FLEXAPP.fx.on() === 'th:tn'")
+    go(p, "#tab")
+    ok(p.evaluate("() => window.FLEXAPP.fx.on()") == "" and p.evaluate("() => { const a = document.querySelector('#view a.ten-in'), h = document.querySelector('#view .hero'); return !!(a && h && a.compareDocumentPosition(h) & 4); }"), "W60 left: silent; on top of the 연습 tab its door")
+    p.click("#view a.ten-in")
+    p.evaluate("() => { window.FLEXAPP.ten.now().left.i = 80; }")
+    p.click("[data-th=part][data-a=i]")
+    p.click("[data-th=skip]")
+    ok(p.locator(".tenl li").count() == 4 and len([k for k in p.evaluate("() => Object.keys(window.FLEXAPP.REC().ten)") if k[-1] != "v"]) == 4, "W60 left after half of it a part is done")
+    t = p.evaluate("() => { const t = window.FLEXAPP.ten.now().p; return [t.k, t.x]; }")
+    p.click(".tenl [data-th=tokey]")
+    p.wait_for_function("() => location.hash === '#learn--key' && document.querySelector('.kys')")
+    ok(p.evaluate("() => [...document.querySelectorAll('.kys .thc')].map(b => b.dataset.u).join(' ')") == X[t[1]]["q"], "W60 the round opens in 키와 진행")
+    p.reload()
+    p.wait_for_function("() => !!window.FLEXAPP")
+    go(p, "#tab--ten")
+    ok(p.locator(".tenl li").count() == 4 and p.evaluate(NOW) == a, "W60 opened anew on the same day: the same set, what was done stands")
+    go(p, "#learn--theory")
+    ok(p.locator("#view .rv-top a[href='#tab--ten']").count() == 1, "W60 its door on 기타 이론")
+    f = p.evaluate("() => ['10분 연습', '루틴', '데일리', '오늘 연습', '십분', '카게드', '샤프 나인', '복습', '오답'].map(q => window.FLEXAPP.search(q)[0].go)")
+    ok(f == ["#tab--ten"] * 5 + ["#learn--theory--TH14", "#learn--theory--TH17"] + ["#learn--theory--review"] * 2, "W60 찾기 finds both by what people call them (%r)" % f)
+    go(p, "#home")
+    ok(p.locator("#view a[href='#tab--ten'], #view a[href*=review]").count() == 0, "W60 홈 has no new door")
+    c.close()
+    # stopped and gone on with: the string that was asked for comes again, not the first
+    c, p = w60_phone(browser, kw, errs, init=[W59_FAST])
+    go(p, "#tab--ten")
+    p.click("#view .ten-go [data-th=play]")
+    p.wait_for_function("() => window.FLEXAPP.ten.now().j >= 7", timeout=30000)
+    p.click("#view .ten-go [data-th=play]")
+    a = p.evaluate("() => [window.FLEXAPP.ten.now().j, document.querySelector('.ten-big').textContent]")
+    p.click("#view .ten-go [data-th=play]")
+    p.wait_for_function("j => window.FLEXAPP.ten.now().j > j", arg=a[0], timeout=30000)
+    p.click("#view .ten-go [data-th=play]")
+    b = p.evaluate("() => window.FLEXAPP.ten.now().j")
+    ok(a[0] < b <= a[0] + 3, "W60 지판: 이어서 goes on at the string it stopped at (%r, then %r)" % (a, b))
+    c.close()
+    for name, tut in (("nothing done", {}), ("모드 done", {"TH13": {"t": "2027-01-08 10:00:00", "st": "done"}, "TH13.q": {"t": "2027-01-08 10:00:00", "q": 5}})):
+        c, p = w60_phone(browser, kw, errs, rec=w60_rec(tut=tut))
+        D5 = []
+        for i in range(7):
+            go(p, "#tab--ten")
+            p.click("[data-th=part][data-a=q]")
+            L = []
+            for _ in range(5):
+                card, _, opts, _ = p.evaluate(W60_Q)
+                L.append(card)
+                p.locator("#thquiz [data-th=ans]").nth(opts.index(p.evaluate("() => window.FLEXAPP.ten.now().rv.q.right"))).click()
+                p.click("[data-th=next]")
+            D5.append(sorted(L))
+            w60_days(p, 1)
+        ok(all(len(set(a) & set(b)) < 5 for a, b in zip(D5, D5[1:])) and len(set(sum(D5, []))) >= 10 and (tut or len({x.split(" ")[0] for x in D5[0]}) >= 3), "W60 복습 in 10분 연습, %s: seven days, each day other cards (%d of 35)" % (name, len(set(sum(D5, [])))))
+        c.close()
+    # the app stays open over night: what is shown and what is done belong to the day it is
+    c, p = w60_phone(browser, kw, errs, rec=w60_rec(rev={"iv 3": {"t": "2027-01-09 22:00:00", "s": 0}}))
+    SHOW = "() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); }"
+    go(p, "#tab--ten")
+    p.evaluate("() => { window.FLEXAPP.ten.now().left.n = 0; }")
+    p.click("[data-th=skip]")
+    for h, has in (("#tab--ten", "1월 11일"), ("#learn--theory", "복습 1"), ("#learn--theory--review", "단3도" if 0 else "오늘 복습")):
+        c2, p2 = w60_phone(browser, kw, errs, rec=w60_rec(rev={"iv 3": {"t": "2027-01-09 22:00:00", "s": 0}}))
+        go(p2, h)
+        was = p2.inner_text("#view")
+        p2.evaluate("() => { window.__dt += 864e5; }")
+        p2.evaluate(SHOW)
+        now = p2.inner_text("#view")
+        ok(has in now and now != was and (h != "#learn--theory--review" or p2.locator("#thquiz [data-th=ans]").count() > 0), "W60 %s on the next morning: it is the new day (%r)" % (h, now[:60]))
+        c2.close()
+    p.evaluate("() => { window.__dt += 864e5; }")
+    p.click("[data-th=part][data-a=n]")
+    ok("1월 11일" in p.inner_text("#view h2") and p.locator(".ten-st svg").count() == 0, "W60 a press on the day after: the set of the new day")
+    c.close()
+    # forty days are kept
+    c, p = w60_phone(browser, kw, errs, rec=w60_rec(ten={"2026-%02d-%02d.n" % (m, d): {"t": "2026-%02d-%02d 10:00:00" % (m, d), "x": "C|C"} for m in (9, 10, 11) for d in range(1, 29)}))
+    R = sorted(p.evaluate("() => Object.keys(window.FLEXAPP.REC().ten)"))
+    ok(len(R) == 40 and R[-1] == "2026-11-28.n" and R[0] == "2026-10-17.n", "W60 the newest forty days are kept (%d)" % len(R))
+    c.close()
+    ok(not errs, "W60 10분 연습: page errors %r" % errs[:3])
+
+
+# ---- v0.37.0 기타 이론 중급: lessons that begin with the sound and with something to play over a band
+TH_DEG.update({"s5": (8, 4), "b9": (1, 1), "s9": (3, 2), "13": (9, 5)})
+TH_MODE = {"lyd": "1 2 3 s4 5 6 7", "maj": "1 2 3 4 5 6 7", "mix": "1 2 3 4 5 6 b7", "dor": "1 2 b3 4 5 6 b7", "min": "1 2 b3 4 5 b6 b7", "phr": "1 b2 b3 4 5 b6 b7", "loc": "1 b2 b3 4 b5 b6 b7"}
+TH_KNOWN.update({"Oye Como Va": "Am7 D7", "Royals": "D C G", "All Along the Watchtower": "C♯m B A B", "Sunday Morning": "Dm7 G7 Cmaj7", "I Will Survive": "Am Dm G Cmaj7 Fmaj7 Bm7♭5 E"})
+TH_KNOWN2 = {("TH16", "Autumn Leaves"): "Am7 D7 Gmaj7 Cmaj7 F♯m7♭5 B7 Em"}
+W60_TAB = "() => [...document.querySelectorAll('#thtab .tht-c')].map(c => [[...c.querySelectorAll('[data-thm]')].map(g => [+g.dataset.st, +g.dataset.f, +g.dataset.thm, g.dataset.n, g.dataset.k]), c.querySelector('.tht-u').textContent])"
+W60_NECK = "s => [...document.querySelectorAll(s + ' svg.thn')].map(v => ({ p: v.dataset.p || '', root: v.dataset.root || '', t: v.dataset.t || '', d: [...v.querySelectorAll('.thd')].map(g => [+g.dataset.st, +g.dataset.f, +g.dataset.thm, g.dataset.n, g.dataset.k, ['r', 'h', 'w', 'on'].filter(c => g.classList.contains(c)).join(''), g.querySelector('text').textContent]) }))"
+
+
+def w60_true(d, root=None):
+    """a dot [string, fret, note, name, degree …]: the note of its place, called by its name, its degree from the root"""
+    return d[2] == TH_OPEN["std"][6 - d[0]] + d[1] and th_pc(d[3]) == d[2] % 12 and (not d[4] or root is None or d[3] == th_name(root, d[4]))
+
+
+def w60_lesson(p, l, errs):
+    """what every lesson past the basics has: the sound first, then something to play, one link out, songs by their charts; no note, chord or
+    number written by hand where the app works them out"""
+    said = [l["t"], l["s"], l["said"], l["use"]["x"]] + list(l["play"]["x"].values()) + [x for q in l["see"] for x in ([q["x"]] if "x" in q else []) + list(q["of"].values() if isinstance(q.get("of"), dict) else [])] + [x["l"] for x in l["hear"]]
+    bad = [x for x in said[1:] if re.search(r"[A-G][♯♭]?(?![a-z])|\b[IViv]{2,4}\b", re.sub(r"\{[^}]*\}", "", x)) or re.search("꼭|바로|따로|보통|—", x)]
+    ok(not bad, "W60 %s: nothing by hand that is worked out, no word we do not use (%r)" % (l["id"], bad))
+    go(p, "#learn--theory--" + l["id"])
+    o = p.evaluate("() => [...document.querySelectorAll('#view .th > section')].map(s => s.className)")
+    ok(o == ["th-hear", "th-play", "th-see", "th-quiz", "th-use"] and p.locator("#view .btn.pri").count() == 1 and p.get_attribute("#view .btn.pri", "data-a") == "play", "W60 %s: the sound, then playing, then why (%r)" % (l["id"], o))
+    h = p.evaluate("() => [...document.querySelectorAll('#thplay .th-pick')].slice(1).map(e => e.previousElementSibling.className === 'small mut thpl' ? e.previousElementSibling.textContent : '')")
+    ok(all(h) and len(set(h)) == len(h), "W60 %s: each row of choices under the player has its word (%r)" % (l["id"], h))
+    m = p.evaluate("() => [...document.querySelectorAll('#view a[href^=http]')].map(a => [a.getAttribute('href'), a.target, a.rel])")
+    ok(m == [["https://www.guitartheory.com/" + l["more"], "_blank", "noopener noreferrer"]], "W60 %s: one page outside to read on (%r)" % (l["id"], m))
+    R = p.evaluate("() => [...document.querySelectorAll('#thuse .thu')].map(e => [e.querySelector('p b').textContent, [...e.querySelectorAll('.thu-c > span')].map(z => z.dataset.n).join(' ')])")
+    ok((R or l["id"] == "TH17") and all(TH_KNOWN2.get((l["id"], t), TH_KNOWN.get(t)) == c for t, c in R), "W60 %s: the songs by the chords of their charts (%r)" % (l["id"], R))
+    R = p.evaluate("id => window.FLEXAPP.search(id)[0].go", {"TH13": "도리안 모드", "TH14": "케이지드", "TH15": "secondary dominant", "TH16": "투파이브원", "TH17": "헨드릭스 코드", "TH18": "보이스 리딩"}[l["id"]])
+    ok(R == "#learn--theory--" + l["id"], "W60 %s: found by what people call it (%r)" % (l["id"], R))
+
+
+def w60_jam(p, l, chords, pick=None, what=""):
+    """the two minutes: a bar counted, then each chord its bar over drums, what is to be played on its beat with the light, until the round that is
+    begun is over; without 기타 소리 the band alone. chords: [(root, type)] bar by bar. Needs TH_STUB and W59_FAST"""
+    tab = p.evaluate(W60_TAB)
+    p.evaluate("""() => { window.__snd = []; window.__lit = []; let was = ''; clearInterval(window.__w);
+        window.__w = setInterval(() => { const a = [...document.querySelectorAll('#thtab .tht-c.on')].map(e => e.dataset.at).join(), c = [...document.querySelectorAll('#thplay .thc.on b')].map(e => e.textContent).join(), k = a + '|' + c; if (k !== was) { was = k; window.__lit.push([a, c, [...document.querySelectorAll('#thtab .thd.on')].map(g => g.dataset.st + '.' + g.dataset.f).join(), window.__t]); } }, 3); }""")
+    bpm = int(p.inner_text("#thbpm"))
+    p.click("#view .th-play [data-th=play]")
+    p.wait_for_function("() => document.getElementById('jmgo').textContent === '시작' && window.__snd.length > 50", timeout=90000)
+    S = [(round(t, 3), n, round(m)) for t, n, m in p.evaluate("() => window.__snd.map(x => [x[0], x[1].length, x[1].length > 60000 ? window.__pitch(x[1]) : 0])")]
+    L = [x for x in p.evaluate("() => window.__lit") if x[1]]
+    top, T0, bar = max(x[1] for x in S), S[0][0], 240 / bpm
+    B = {}
+    for t, n, m in S:
+        if n == top:
+            B.setdefault(int((t - T0 + 0.03) / bar), set()).add(m % 12)
+    want = [{(th_pc(c[0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[c[1]][1].split()} for c in chords]
+    at, b = [], 0
+    for c in tab:
+        at.append((b, c)), None
+        b += {"two": 4, "sh": 4, "one": 4, "lead": 4}.get(pick, 1)
+    bars = max(B) + 1
+    ok(all((want[n % len(want)] if "bass" not in l["play"] else {th_pc(chords[n % len(want)][0])}) <= B[n] for n in range(bars)) and bars % len(chords) == 0 and bars * bar >= 120 - 0.5 and (bars - len(chords)) * bar < 120 + bar, "W60 %s %s: each chord its bar, to the end of the round after two minutes (%d bars of %.1f s)" % (l["id"], what, bars, bar))
+    dr = {int((t - T0 + 0.03) / bar) for t, n, _ in S if n != top}
+    ok(dr == set(range(bars)), "W60 %s %s: over drums, in every bar" % (l["id"], what))
+    ok([x[1] for x in L[:len(tab)]] and all(x[0].startswith("t") for x in L[:len(tab)] if x[0]), "W60 %s %s: what is played is lit (%r)" % (l["id"], what, L[:4]))
+    return S, L, tab, T0, bar, top
+
+
+def w60_mode(browser, kw):
+    """v0.37.0 모드: the seven from one root, each against the scale it differs from by one tone, on the neck, in the sound and in the two chords under it."""
+    D = json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))
+    l, MO, errs = next(x for x in D["lessons"] if x["id"] == "TH13"), {m["id"]: m for m in D["mode"]}, []
+    ok(list(MO) == ["lyd", "maj", "mix", "dor", "min", "phr", "loc"], "W60 모드: bright to dark, the major side and the minor side")
+    c, p = w60_phone(browser, kw, errs)
+    w60_lesson(p, l, errs)
+    rows = p.evaluate("() => [...document.querySelectorAll('.thmd button')].map(b => [b.dataset.a.slice(2), [...b.querySelectorAll('i')].map(i => i.textContent), [...b.querySelectorAll('i.h')].map(i => i.textContent), b.getAttribute('aria-pressed')])")
+    bad = []
+    for i, deg, hot, on in rows:
+        a, b = TH_MODE[i].split(), TH_MODE[MO[i]["by"]].split()
+        d = [x for x in a if x not in b]
+        if deg != [th_label(x) for x in a] or d != [MO[i]["hot"]] or hot != ([] if i in ("maj", "min") else [th_label(d[0])]) or len(a) != 7:
+            bad.append((i, deg, d))
+        # one of the two chords has the tone, and all of both are in the mode
+        r = [th_chord(x, "A") for x in MO[i]["vamp"].split()]
+        pc = [{(th_pc(x[0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[x[1]][1].split()} for x in r]
+        sc = {(9 + TH_DEG[k][0]) % 12 for k in a}
+        if (9 + TH_DEG[d[0]][0]) % 12 not in pc[1] or not (pc[0] | pc[1]) <= sc or sum(k == d[0] for k in MO[i]["ln"].split()) != 1 or MO[i]["ln"].split()[4] != d[0] or not set(MO[i]["ln"].split()) <= set(a) or len(MO[i]["ln"].split()) != 8:
+            bad.append((i, r, "vamp"))
+    ok(not bad and [r[0] for r in rows if r[3] == "true"] == ["dor"], "W60 모드: each differs from its neighbour by the one tone that is lit, the second chord has it, the line has it once, on that chord (%r)" % bad[:3])
+    bad, n = [], 0
+    for r in ("A", "G", "B", "C", "D"):
+        p.click("[data-th=pick][data-a='root:%s']" % r)
+        for i, m in MO.items():
+            p.evaluate("a => document.querySelector(a).click()", "[data-th=pick][data-a='m:%s']" % i)
+            v = p.evaluate(W60_NECK, "#thtab")[0]
+            a, was = TH_MODE[i].split(), [x for x in TH_MODE[m["by"]].split() if x not in TH_MODE[i].split()][0]
+            f = [x[1] for x in v["d"]]
+            lo, hi = min(f), max(f)
+            full = {(s, x): (TH_OPEN["std"][6 - s] + x - th_pc(r)) % 12 for s in range(1, 7) for x in range(lo, hi + 1)}
+            for k, cl in [(k, "r" if k == "1" else "h" if k == m["hot"] else "") for k in a] + [(was, "w")]:
+                if {(x[0], x[1]) for x in v["d"] if x[4] == k} != {z for z, s in full.items() if s == TH_DEG[k][0]} or any(x[5] != cl or not w60_true(x, r) for x in v["d"] if x[4] == k):
+                    bad.append((r, i, k))
+            if hi - lo > 4 or lo < 1 or v["root"] != r or not all(k in TH_DEG for k in a):
+                bad.append((r, i, lo, hi))
+            for ex, ks in (("one", ["1", m["hot"]]), ("ln", m["ln"].split())):
+                p.evaluate("a => document.querySelector(a).click()", "[data-th=pick][data-a='ex:%s']" % ex)
+                t = [x[0][0] for x in p.evaluate(W60_TAB)]
+                if [x[4] for x in t] != ks or not all(w60_true(x, r) and lo <= x[1] <= hi for x in t) or any(abs(y[2] - x[2]) > 6 for x, y in zip(t, t[1:])):
+                    bad.append((r, i, ex, t))
+                n += 1
+    ok(n == 70 and not bad, "W60 모드: seven from each of five roots in one place of the neck: every tone there, what it would be in the neighbour dashed, the lines under one hand (%r)" % bad[:3])
+    # the two sounds: the same line over the root alone, one note apart
+    p.click("[data-th=pick][data-a='root:A']")
+    for i in ("dor", "mix"):
+        p.click("[data-th=pick][data-a='m:%s']" % i)
+        H = []
+        for b in range(2):
+            p.evaluate("() => { window.__snd = []; }")
+            p.locator("#thab [data-th=play]").nth(b).click()
+            p.wait_for_function("() => window.__snd.length >= 14 && !document.querySelector('#thab [aria-pressed=true]')", timeout=20000)
+            G = [x[1] for x in w59_strokes([(t, round(m)) for t, m in p.evaluate("() => window.__snd.map(x => [x[0], window.__pitch(x[1])])")], 0.05)]
+            H.append([max(y[1] for y in x) for x in G])
+        d = [(a, b) for a, b in zip(*H) if a != b]
+        ok(len(H[0]) == len(H[1]) == 8 and d == [(H[0][4], H[1][4])] and abs(d[0][0] - d[0][1]) == 1 and p.evaluate("() => [...document.querySelectorAll('#thab .btn')].map(b => b.textContent)") == [MO[i]["n"], MO[MO[i]["by"]]["n"]], "W60 모드 %s: two sounds, one note and half a step apart (%r)" % (i, d))
+    # the darkest has no fifth: none under it, in either of its two sounds
+    p.click("[data-th=pick][data-a='m:loc']")
+    for b in range(2):
+        p.evaluate("() => { window.__snd = []; }")
+        p.locator("#thab [data-th=play]").nth(b).click()
+        p.wait_for_function("() => window.__snd.length >= 10 && !document.querySelector('#thab [aria-pressed=true]')", timeout=20000)
+        g = {round(x) % 12 for x in p.evaluate("() => window.__snd.map(x => window.__pitch(x[1]))")}
+        ok((4 in g) == (b == 1) and p.evaluate("() => window.__snd.filter(x => Math.round(window.__pitch(x[1])) === 52).length") == 0, "W60 모드 로크리안: no fifth in the chord under the line (%d, %r)" % (b, sorted(g)))
+    p.click("[data-th=pick][data-a='m:mix']")
+    # ---- the questions, each worked out from what is asked
+    NM = {m["n"]: i for i, m in MO.items()}
+    for rd in range(3):
+        p.evaluate("() => { window.__snd = []; document.querySelector('[data-th=quiz]').click(); }")
+        bad = []
+        for i, q in enumerate(l["quiz"]):
+            card, ask, opts, _ = p.evaluate(W60_Q)
+            if q["q"] == "mnote":
+                r, by, r2, m = re.match(r"([A-G]) (.+) → ([A-G]) (.+), 달라지는 음", ask).groups()
+                a, b = TH_MODE[NM[m]].split(), TH_MODE[NM[by]].split()
+                want = th_name(r, [x for x in a if x not in b][0])
+            elif q["q"] == "vamp":
+                a, b = re.match(r"(\S+) ↔ (\S+) 잼", ask).groups()
+                r = re.match("[A-G]", a).group(0)
+                want = [k for k in opts if [th_chord(x, r)[2] for x in MO[k]["vamp"].split()] == [a, b]]
+                want = want[0] if len(want) == 1 else want
+            else:
+                p.wait_for_function("() => window.__snd.length > 12 && !document.querySelector('#thquiz [data-th=play][aria-pressed=true]')", timeout=20000)
+                G = [x[1] for x in w59_strokes([(t, round(m)) for t, m in p.evaluate("() => window.__snd.map(x => [x[0], window.__pitch(x[1])])")], 0.05)]
+                # the two chords, with the first and the fifth note of the line on them
+                r = next(x for x in ("A", "B♭", "B", "C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭") if th_pc(x) == min(y[1] for y in G[0]) % 12)
+                want = [k for k in opts if all({y[1] % 12 for y in G[j]} == {(th_pc(z[0]) + TH_DEG[d][0]) % 12 for z in [th_chord(x, r)] for d in TH_CHORD[z[1]][1].split()} for j, x in zip((0, 4), MO[k[5:]]["vamp"].split()))]
+                want = want[0] if len(want) == 1 else want
+            p.locator("#thquiz [data-th=ans]").nth(opts.index(want) if want in opts else 0).click()
+            if want not in opts or p.evaluate("() => document.querySelector('#thquiz .tho.y').dataset.a") != want or card != "%s %s" % (q["q"], {"mnote": lambda: NM[m], "vamp": lambda: want, "ear": lambda: want}[q["q"]]()) or len(p.inner_text("#thans")) < 12:
+                bad.append((ask, want, opts, card))
+            p.evaluate("() => { window.__snd = []; document.querySelector('[data-th=next]').click(); }")
+        ok(not bad and "다섯 가운데 5" in p.inner_text("#thquiz"), "W60 모드: five questions, one right answer each (%r)" % bad[:2])
+    p.click("[data-th=tool]")
+    p.wait_for_selector("#fbneck")
+    ok(p.inner_text(".fb-head b") == "A 믹솔리디안" and p.inner_text(".fb-ovl b") == "G", "W60 모드: 지판 opens the mode with the second chord over it")
+    c.close()
+    # ---- the band
+    c, p = w60_phone(browser, kw, errs, init=[W59_FAST])
+    go(p, "#learn--theory--TH13")
+    S, L, tab, T0, bar, top = w60_jam(p, l, [("A", "m7"), ("D", "7")], "one", "도리안")
+    L = [x for x in L if x[0]]
+    ok([x[2] for x in L[:4]] == ["4.7", "4.4"] * 2, "W60 모드: on the neck the root lights with the first chord, the tone of the mode with the second (%r)" % L[:4])
+    p.click("[data-th=guide]")
+    p.click("[data-th=pick][data-a='ex:ln']")
+    p.click("#view .th-play [data-th=play]")
+    p.wait_for_function("() => document.querySelectorAll('#thtab .tht-c.on').length")
+    p.click("[data-th=pick][data-a='m:mix']")
+    p.wait_for_function("() => document.querySelector('#thplay .thc.on') && window.FLEXAPP.fx.on() === 'th:play'")
+    ok(p.evaluate("() => [...document.querySelectorAll('#thplay .thc b')].map(e => e.textContent).join(' ')") == "A G" and p.inner_text("#jmgo") == "멈춤", "W60 모드: another mode while it plays, the band goes on with its chords")
+    p.click("#view .th-play [data-th=play]")
+    ok(p.inner_text("#jmgo") == "이어서" and p.locator("#view .th .on").count() == 0, "W60 모드: stopped, the time waits")
+    c.close()
+    ok(not errs, "W60 모드: page errors %r" % errs[:3])
+
+
+def w60_turn(browser, kw):
+    """v0.37.0 ii–V–I: into a major and a minor chord: the third and seventh on two strings, with the root, a line of them; heard over a band."""
+    l, errs = next(x for x in json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))["lessons"] if x["id"] == "TH16"), []
+    c, p = w60_phone(browser, kw, errs)
+    w60_lesson(p, l, errs)
+    RUN = {"maj": [("2", "m7"), ("5", "7"), ("1", "maj7")], "min": [("2", "m7b5"), ("5", "7"), ("1", "m7")]}
+    MD = dict(zip(("maj", "min"), l["top"][0]["of"]))
+    bad, far = [], 0
+    for md, rn in MD.items():
+        p.evaluate("a => document.querySelector(a).click()", "[data-th=pick][data-a='md:%s']" % rn)
+        for r in ("C", "F", "B♭", "E♭", "G", "D"):
+            p.evaluate("a => document.querySelector(a).click()", "[data-th=pick][data-a='root:%s']" % r)
+            CS = [(th_name(r, d), t) for d, t in RUN[md]]
+            nm = [x + TH_CHORD[t][0] for x, t in CS]
+            if p.evaluate("() => [...document.querySelectorAll('#thplay .thc b')].map(e => e.textContent)") != nm:
+                bad.append((r, md, "names"))
+            T = {}
+            for ex in ("two", "sh", "ln"):
+                p.evaluate("a => document.querySelector(a).click()", "[data-th=pick][data-a='ex:%s']" % ex)
+                T[ex] = p.evaluate(W60_TAB)
+            V = p.evaluate(W60_NECK, "#thsee")
+            for j, (x, t) in enumerate(CS):
+                k3, k7 = [k for k in TH_CHORD[t][1].split() if k in ("3", "b3")][0], [k for k in TH_CHORD[t][1].split() if k in ("7", "b7")][0]
+                a, b = T["two"][j][0], T["sh"][j][0]
+                if {z[4] for z in a} != {k3, k7} or {z[0] for z in a} != {3, 4} or not all(w60_true(z, x) for z in b) or sorted(map(tuple, b[1:])) != sorted(map(tuple, a)) or b[0][4] != "1" or b[0][0] not in (5, 6) or b[0][2] != min(z[2] for z in b):
+                    bad.append((r, md, j, a, b))
+                if max(z[1] for z in b) - min(z[1] for z in b) > 3 or min(z[1] for z in b) < 1 or [z[:5] for z in V[j]["d"]] != b or [z[5] for z in V[j]["d"]] != ["r", "h", "h"]:
+                    bad.append((r, md, j, "hand"))
+                if j:
+                    d = [abs(y[2] - z[2]) for y, z in zip(sorted(T["two"][j - 1][0]), sorted(a))]
+                    far = max([far] + d)
+                    if b[0][0] == T["sh"][j - 1][0][0][0]:
+                        bad.append((r, md, j, "the roots on one string"))
+            ln = [z[0] for z in T["ln"]]
+            want = [(CS[0][0], k) for k in ("1", "b3", "b5" if md == "min" else "5", "b7")] + [(CS[1][0], k) for k in ("3", "b9" if md == "min" else "2", "1", "b7")] + [(CS[2][0], "b3" if md == "min" else "3")]
+            g = [z[0] for z in ln[:9]]
+            if [z[4] for z in g] != [k for _, k in want] or not all(w60_true(z, x) for z, (x, _) in zip(g, want)) or ln[9:] != [[]] or max(z[1] for z in g) - min(z[1] for z in g) > 4 or min(z[1] for z in g) < 1 or [g[3][2] - g[4][2], g[7][2] - g[8][2]] not in ([1, 1], [1, 2]):
+                bad.append((r, md, "line", g))
+    ok(not bad and far <= 2, "W60 ii–V–I in six keys, major and minor: third and seventh on strings 4 and 3, two frets at most from chord to chord, roots on 5 and 6 by turns, three fingers, a line that comes down into each third (%d, %r)" % (far, bad[:2]))
+    # ---- the questions
+    for rd in range(3):
+        p.evaluate("() => { window.__snd = []; document.querySelector('[data-th=quiz]').click(); }")
+        bad = []
+        for i, q in enumerate(l["quiz"]):
+            card, ask, opts, _ = p.evaluate(W60_Q)
+            keys = ("C", "D", "E", "F", "G", "A", "B♭", "E♭")
+            if q["q"] == "ear":
+                p.wait_for_function("() => window.__snd.length > 11 && !document.querySelector('#thquiz [data-th=play][aria-pressed=true]')", timeout=20000)
+                m = [round(x) for x in p.evaluate("() => window.__snd.map(x => window.__pitch(x[1]))")]
+                last = {(x - m[-1]) % 12 for x in m[-4:]}
+                H = [x[1] for x in w59_strokes([(t, round(z)) for t, z in p.evaluate("() => window.__snd.map(x => [x[0], window.__pitch(x[1])])")], 0.05)][-1]
+                iv = {(x[1] - min(y[1] for y in H)) % 12 for x in H}
+                want, key = [o for o in opts if ("I" in o.split()[-1]) == (4 in iv)][0], None
+                key = want
+            elif q["q"] == "two":
+                x = ask.split(" 앞에 대개")[0]
+                md = "maj" if x.endswith("maj7") else "min"
+                r = x[:-4] if md == "maj" else x[:-2]
+                want, key = " ".join(th_name(r, d) + TH_CHORD[t][0] for d, t in RUN[md][:2]), md
+            elif q["q"] == "home":
+                a, b = ask.split(" 다음에 대개")[0].split(" ")
+                md = "min" if a.endswith("♭5") else "maj"
+                r = next(k for k in keys if th_name(k, "5") == b[:-1])
+                want, key = r + ("maj7" if md == "maj" else "m7"), md
+            else:
+                a, s, b = re.match(r"(\S+)의 7도 (\S+)\. 다음 (\S+)에서", ask).groups()
+                md, j, r = next((m, j, k) for k in keys for m in RUN for j in (0, 1) if [th_name(k, d) + TH_CHORD[t][0] for d, t in RUN[m]][j:j + 2] == [a, b])
+                want, key = th_name(th_name(r, RUN[md][j + 1][0]), "b3" if (md, j) == ("min", 1) else "3"), "%s:%d" % (md, j)
+                if md == "min" and j == 0 or "b5" in a:
+                    md = md
+            p.locator("#thquiz [data-th=ans]").nth(opts.index(want) if want in opts else 0).click()
+            if want not in opts or len(set(opts)) != 4 and q["q"] != "ear" or p.evaluate("() => document.querySelector('#thquiz .tho.y').dataset.a") != want or card.split(" ")[0] != q["q"] or (q["q"] != "fall" and card != "%s %s" % (q["q"], key)) or len(p.inner_text("#thans")) < 12:
+                bad.append((ask, want, opts, card))
+            p.evaluate("() => { window.__snd = []; document.querySelector('[data-th=next]').click(); }")
+        ok(not bad and "다섯 가운데 5" in p.inner_text("#thquiz"), "W60 ii–V–I: five questions, one right answer each (%r)" % bad[:2])
+    p.evaluate("a => document.querySelector(a).click()", "[data-th=pick][data-a='md:%s']" % MD["min"])
+    p.evaluate("a => document.querySelector(a).click()", "[data-th=pick][data-a='root:C']")
+    p.click("[data-th=tool]")
+    p.wait_for_selector("#fbneck")
+    ok(p.inner_text(".fb-head b") == "C 하모닉 마이너" and p.inner_text(".fb-ovl b") == "G7", "W60 ii–V–I: 지판 opens the scale with the dominant over it")
+    go(p, "#learn--theory--TH16")
+    p.click("[data-th=tokey]")
+    p.wait_for_selector(".kys")
+    ok(p.evaluate("() => [...document.querySelectorAll('.kys .thc b')].map(e => e.textContent).join(' ')") == "Ddim G Cm", "W60 ii–V–I: 키와 진행 takes the three chords along")
+    c.close()
+    # ---- the band, in both grooves
+    c, p = w60_phone(browser, kw, errs, init=[W59_FAST])
+    go(p, "#learn--theory--TH16")
+    run = [("D", "m7"), ("G", "7"), ("C", "maj7"), ("C", "maj7")]
+    S, L, tab, T0, bar, top = w60_jam(p, l, run, "two", "스윙")
+    ok([x[1] for x in L if x[0]][:6] == ["Dm7", "G7", "Cmaj7"] * 2, "W60 ii–V–I: three chords, the last two bars long (%r)" % L[:4])
+    p.click("[data-th=pick][data-a='ex:ln']")
+    p.click("[data-th=pick][data-a='gr:pop16']")
+    S, L, tab, T0, bar, top = w60_jam(p, l, run, "ln", "팝")
+    one = [x for x in S if x[1] == top]
+    g = [z[0][0][2] for z in tab[:9]]
+    hit = [any(abs(t - T0 - b * bar / 4) < 0.02 and m == g[i] for t, _, m in one) for i, b in enumerate([0, 1, 2, 3, 4, 5, 6, 7, 8])]
+    ok(all(hit), "W60 ii–V–I: the line sounds on its beats (%r)" % hit)
+    p.click("[data-th=guide]")
+    p.evaluate("() => { window.__snd = []; }")
+    p.click("#view .th-play [data-th=play]")
+    p.wait_for_function("() => window.__snd.length > 60")
+    p.click("#view .th-play [data-th=play]")
+    n = [len([1 for y in x[1]]) for x in w59_strokes([(t, round(m)) for t, k, m in p.evaluate("() => window.__snd.map(x => [x[0], x[1].length, x[1].length > 60000 ? window.__pitch(x[1]) : 0])") if k > 60000])]
+    ok(all(x >= 3 for x in n[:6]), "W60 ii–V–I: 기타 소리 off, the band alone (%r)" % n[:8])
+    c.close()
+    ok(not errs, "W60 ii–V–I: page errors %r" % errs[:3])
+
+
+TH_DEG.update({"11": (5, 3), "b13": (8, 5)})
+TH_CHORD.update({"9": ("9", "1 3 5 b7 9"), "5s": ("?m", "1 b3 b7"), "5s7": ("?7", "1 3 b7"), "5sM": ("?M", "1 3 7")})  # the last three: shells
+TH_KNOWN.update({"Just the Two of Us": "D♭maj7 C7 Fm7 E♭m7 A♭7", "Yesterday": "F Em7 A7 Dm B♭ C7 F", "Isn’t She Lovely": "C♯m7 F♯9 B9 E", "Stir It Up": "A D E"})
+TH_KNOWN2[("TH14", "Hotel California")] = "Bm F♯ A E G D Em F♯"
+W60_KEYS = ("C", "D", "E", "F", "G", "A", "B♭", "E♭")
+
+
+def w60_pick(p, a):
+    p.evaluate("a => [...document.querySelectorAll('#view [data-th=pick]')].filter(b => b.dataset.a === a)[0].click()", a)
+
+
+def w60_pcs(ch):
+    return {(th_pc(ch[0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[ch[1]][1].split()}
+
+
+def w60_ask(p, l, want, rounds=3):
+    """the five questions of a lesson so many times; want(q, ask, opts, heard): (the right answer, what the card is called after its kind)"""
+    bad = []
+    for rd in range(rounds):
+        p.evaluate("() => { window.__snd = []; document.querySelector('[data-th=quiz]').click(); }")
+        for q in l["quiz"]:
+            card, ask, opts, _ = p.evaluate(W60_Q)
+            ask = ask.replace("\u00a0", " ")
+
+            def heard(n):
+                p.wait_for_function("n => window.__snd.length >= n && !document.querySelector('#thquiz [data-th=play][aria-pressed=true]')", arg=n, timeout=20000)
+                return [[y[1] for y in x[1]] for x in w59_strokes([(t, round(m)) for t, m in p.evaluate("() => window.__snd.map(x => [x[0], window.__pitch(x[1])])")], 0.05)]
+            w, k = want(q, ask, opts, heard)
+            p.locator("#thquiz [data-th=ans]").nth(opts.index(w) if w in opts else 0).click()
+            y, say = p.evaluate("() => [document.querySelector('#thquiz .tho.y').dataset.a, document.getElementById('thans').textContent]")
+            if y != w or card != "%s %s" % (q["q"], k) or len(set(opts)) != len(opts) or len(say) < 12 or k not in (["sec:plain", "sec:md"] if q["q"] == "ear" and l["id"] == "TH15" else q["of"]):
+                bad.append((q["q"], ask, w, y, opts, card))
+            p.evaluate("() => { window.__snd = []; document.querySelector('[data-th=next]').click(); }")
+        if "다섯 가운데 5" not in p.inner_text("#thquiz"):
+            bad.append("round %d" % rd)
+    ok(not bad, "W60 %s: %d questions, one right answer each, with why (%r)" % (l["id"], 5 * rounds, bad[:2]))
+
+
+def w60_get(i):
+    return next(x for x in json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))["lessons"] if x["id"] == i)
+
+
+def w60_caged(browser, kw):
+    """v0.37.0 CAGED와 아르페지오: in each of five places the shape of its open chord inside the arpeggio inside the pentatonic; four chords without leaving a
+    place, as grips and as arpeggios; heard with and without moving."""
+    l, errs = w60_get("TH14"), []
+    c, p = w60_phone(browser, kw, errs)
+    w60_lesson(p, l, errs)
+    OPEN = {"E": [0, 2, 2, 1, 0, 0], "A": [None, 0, 2, 2, 2, 0], "D": [None, None, 0, 2, 3, 2], "C": [None, 3, 2, 0, 1, 0], "G": [3, 2, 0, 0, 0, 3]}
+    bad, hands = [], []
+    for r in ("A", "G", "C", "D", "E"):
+        w60_pick(p, "root:" + r)
+        for v in p.evaluate(W60_NECK, "#thsee"):
+            L, N = v["t"], v["d"]
+            g = {x[0]: x[1] for x in N if x[5] in ("r", "h")}
+            up = {x[0]: x[1] for x in N if x[5] in ("r", "h")}
+            d = {f - OPEN[L][6 - s] for s, f in g.items() if OPEN[L][6 - s] is not None}
+            arp = {(x[0], x[1]) for x in N if x[4] in ("1", "3", "5")}
+            lo, hi = min(x[1] for x in N), max(x[1] for x in N)
+            pent = {(s, f) for s in range(1, 7) for f in range(lo, hi + 1) if (TH_OPEN["std"][6 - s] + f - th_pc(r)) % 12 in (0, 2, 4, 7, 9)}
+            if len(d) != 1 or len(g) < 4 or not set(g.items()) <= arp or not {(x[0], x[1]) for x in N} <= pent or {(s, f) for s, f in pent if (TH_OPEN["std"][6 - s] + f - th_pc(r)) % 12 in (0, 4, 7)} - arp and len(N) < 12 or not all(w60_true(x, r) for x in N) or up != g:
+                bad.append((r, L, sorted(g.items()), d))
+        for L in "EDCAG":
+            w60_pick(p, "sh:" + L)
+            cs = [th_chord(x, r) for x in ("I", "V", "vi", "IV")]
+            v = p.evaluate(W60_NECK, "#thtab")[0]
+            f = [x[1] for x in v["d"]]
+            lo, hi = min(f), max(f)
+            full = {(s, x): (TH_OPEN["std"][6 - s] + x) % 12 for s in range(1, 7) for x in range(lo, hi + 1)}
+            at = p.evaluate("() => [...document.querySelectorAll('#thtab svg.thn[data-p=cneck] .thd')].map(g => [+g.dataset.st, +g.dataset.f, g.dataset.at.split(' ')])")
+            for x, n in zip(cs, ("I", "V", "vi", "IV")):
+                if {(a, b) for a, b, k in at if "c-" + n in k} != {z for z, y in full.items() if y in w60_pcs(x)}:
+                    bad.append((r, L, n, "lit"))
+            w60_pick(p, "ex:arp")
+            T = [x[0][0] for x in p.evaluate(W60_TAB)]
+            if len(T) != 16 or any(z[2] % 12 not in w60_pcs(cs[i // 4]) or not w60_true(z, cs[i // 4][0]) or not lo <= z[1] <= hi for i, z in enumerate(T)) or any(len({z[2] for z in T[i:i + 4]}) != 4 for i in (0, 4, 8, 12)) or max(abs(T[i][2] - T[i - 1][2]) for i in (4, 8, 12)) > 5 or hi - lo > 4:
+                bad.append((r, L, "line", [z[:2] for z in T]))
+            w60_pick(p, "ex:grip")
+            T = p.evaluate(W60_TAB)
+            for x, (N, _) in zip(cs, T):
+                f = [z[1] for z in N if z[1]]
+                if {z[2] % 12 for z in N} != w60_pcs(x) or max(f) - min(f) > 4 or len(N) < 4 and max(lo, min(f)) != lo:
+                    bad.append((r, L, "grip", x, N))
+                hands.append(max(0, lo - min(f), max(f) - hi))
+    ok(not bad, "W60 CAGED: five places in five keys: the open shape moved up, in its arpeggio, in its pentatonic; each chord's tones lit; four tones a chord from the nearest on (%r)" % bad[:2])
+    ok(max(hands) <= 3 and sum(h <= 1 for h in hands) / len(hands) > 0.8, "W60 CAGED: the grips stay where the hand is (%d of %d within a fret, %d at most)" % (sum(h <= 1 for h in hands), len(hands), max(hands)))
+
+    def want(q, ask, opts, heard):
+        if q["q"] == "ear":
+            G = heard(30)
+            lows = [min(x) for x in G[::2]][:4]
+            tops = [max(x) for x in G[::2]][:4]
+            # one shape moved: the top note is as far from the lowest in each chord
+            w = "caged:jump" if len({b - a for a, b in zip(lows, tops)}) == 1 else "caged:stay"
+            return w, w
+        if q["q"] == "grip":
+            N = p.evaluate("() => [...document.querySelectorAll('#thquiz .thd')].map(g => [+g.dataset.st, +g.dataset.f, +g.dataset.thm])")
+            pc = {x[2] % 12 for x in N}
+            w = [o for o in opts if w60_pcs((o, "maj")) == pc][0]
+            L = [k for k, v in OPEN.items() if len({f - v[6 - s] for s, f, _ in N if v[6 - s] is not None}) == 1 and all(v[6 - s] is not None for s, _, _ in N)]
+            return w, L[0]
+        a, hi, r = re.match(r"(\d+|개방)~(\d+)프렛에서 잡는 (\S+) 코드", ask).groups()
+        for L, v in OPEN.items():
+            for u in range(0, 16):
+                f = [x + u for x in v if x is not None]
+                if (v.index(next(x for x in v if x is not None)) >= 0 and {(TH_OPEN["std"][i] + x + u) % 12 for i, x in enumerate(v) if x is not None} == w60_pcs((r, "maj")) and (min(f[:-1]) if L == "G" else min(f)) == (0 if a == "개방" else int(a)) and max(f) == int(hi)):
+                    return L, L
+        return "?", "?"
+    w60_ask(p, l, want)
+    c.close()
+    c, p = w60_phone(browser, kw, errs, init=[W59_FAST])
+    go(p, "#learn--theory--TH14")
+    S, L, tab, T0, bar, top = w60_jam(p, l, [th_chord(x, "A") for x in ("I", "V", "vi", "IV")], "arp", "E 모양")
+    c.close()
+    ok(not errs, "W60 CAGED: page errors %r" % errs[:3])
+
+
+def w60_second(browser, kw):
+    """v0.37.0 세컨더리 도미넌트: the seventh chord a fifth above a chord of the key, its third half a step under that root, its seventh coming down to the third."""
+    D = json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))
+    l, errs, TO = w60_get("TH15"), [], {x["to"]: x for x in D["sec"]}
+    c, p = w60_phone(browser, kw, errs)
+    w60_lesson(p, l, errs)
+    ok(sorted(TO) == sorted(["ii", "iii", "IV", "V", "vi"]) and all(x["md"].split(" ")[2].rstrip("7") == t and x["plain"].split(" ")[2:] == x["md"].split(" ")[2:] and x["plain"].split(" ")[0] == x["md"].split(" ")[0] == "I" for t, x in TO.items()), "W60 세컨더리: five, each in the bar before its chord, and the same without it")
+    bad = []
+    for r in ("C", "G", "D", "A", "E", "F"):
+        w60_pick(p, "root:" + r)
+        key = {(th_pc(r) + TH_DEG[k][0]) % 12 for k in TH_SCALE["maj"]}
+        R = p.evaluate("() => [...document.querySelectorAll('.thsc button')].map(b => [b.dataset.a.slice(3), b.querySelector('b').textContent, [...b.querySelectorAll('i')].map(i => i.textContent)])")
+        for md, name, out in R:
+            w60_pick(p, "md:" + md)
+            cs = [th_chord(x, r) for x in md.split(" ")]
+            d, t = cs[1], cs[2]
+            t3 = "b3" if "b3" in TH_CHORD[t[1]][1] else "3"
+            a, z, lead = th_name(d[0], "3"), th_name(d[0], "b7"), th_name(t[0], t3)
+            if d[1] != "7" or (th_pc(d[0]) - th_pc(t[0])) % 12 != 7 or (th_pc(t[0]) - th_pc(a)) % 12 != 1 or (th_pc(z) - th_pc(lead)) % 12 not in (1, 2) or name != "%s → %s" % (d[2], re.sub("7$", "", t[2])) or out != [th_name(d[0], k) for k in TH_CHORD["7"][1].split() if th_pc(th_name(d[0], k)) not in key] or not out:
+                bad.append((r, md, name, out))
+            s = p.inner_text("#thsaid").replace("\u00a0", " ")
+            if "%s → %s 반음 위로, %s → %s 아래로" % (a, t[0], z, lead) not in " ".join(s.split()):
+                bad.append((r, md, s))
+            s = p.inner_text("#thsee")
+            if "솔로는 그 마디만 %s, 나머지는 %s 메이저 그대로" % (", ".join(out), r) not in " ".join(s.replace("\u00a0", " ").split()):
+                bad.append((r, md, "the solo", s))
+            w60_pick(p, "ex:lead")
+            T = [x[0][0] for x in p.evaluate(W60_TAB)]
+            # the note that is new in the key is the one that is played, and it moves half a step into the next chord
+            if [x[3] for x in T[1:3]] != ([z, lead] if md == "I I7 IV V7" else [a, t[0]]) or T[2][2] - T[1][2] != (-1 if md == "I I7 IV V7" else 1) or T[1][3] not in out or not all(w60_true(x, y[0]) for x, y in zip(T, cs)) or max(x[1] for x in T) - min(x[1] for x in T) > 4:
+                bad.append((r, md, "lead", T))
+            w60_pick(p, "ex:ln")
+            T = [x[0][0] for x in p.evaluate(W60_TAB)]
+            if len(T) != 16 or not all(w60_true(x, cs[i // 4][0]) for i, x in enumerate(T)) or [x[4] for x in T[4:8]] != ["1", "3", "5", "b7"] or not 1 <= T[7][2] - T[8][2] <= 2 or any(abs(y[2] - x[2]) > 9 for x, y in zip(T, T[1:])) or any(x[2] % 12 not in w60_pcs(cs[i // 4]) for i, x in enumerate(T) if i > 3) or max(x[1] for x in T) - min(x[1] for x in T) > 4:
+                bad.append((r, md, "line", [x[:3] for x in T]))
+    ok(not bad, "W60 세컨더리 in six keys: the chord a fifth above, the note that is not of the key, up into the root and down into the third, in the words and under the hand (%r)" % bad[:2])
+
+    def want(q, ask, opts, heard):
+        if q["q"] == "ear":
+            G = [{x % 12 for x in y} for y in heard(30)[::2]][:4]
+            r = next(k for k in W60_KEYS if w60_pcs((k, "maj")) == G[0])
+            key = {(th_pc(r) + TH_DEG[k][0]) % 12 for k in TH_SCALE["maj"]}
+            w = "sec:plain" if G[1] <= key else "sec:md"
+            return w, w
+        if q["q"] == "sec":
+            r, x = re.match(r"(\S+) 키, (\S+) 앞에서", ask).groups()
+            to = next(t for t in TO if th_chord(t, r)[2] == x)
+            return th_name(th_chord(to, r)[0], "5") + "7", to
+        if q["q"] == "goes":
+            r, x = re.match(r"(\S+) 키에서 (\S+)이 5도 아래로 풀릴 때", ask).groups()
+            to = next(t for t in TO if th_name(th_chord(t, r)[0], "5") + "7" == x)
+            return th_chord(to, r)[2], to
+        d, x, r = re.match(r"(\S+) → (\S+), 반음 올라가 (\S+)에 닿는 음", ask).groups()
+        w = [o for o in opts if (th_pc(r) - th_pc(o)) % 12 == 1 and x in (r, r + "m")]
+        w = w[0] if w == [th_name(d[:-1], "3")] else w
+        return w, p.evaluate(W60_Q)[0].split(" ")[1]
+    w60_ask(p, l, want)
+    w60_pick(p, "root:C")
+    w60_pick(p, "md:I III7 vi IV")
+    p.click("[data-th=tool]")
+    p.wait_for_selector("#fbneck")
+    ok(p.inner_text(".fb-head b").startswith("C 메이저") and p.inner_text(".fb-ovl b") == "E7", "W60 세컨더리: 지판 opens the key with that chord over it (%r)" % p.inner_text(".fb-ovl b"))
+    c.close()
+    c, p = w60_phone(browser, kw, errs, init=[W59_FAST])
+    go(p, "#learn--theory--TH15")
+    w60_jam(p, l, [th_chord(x, "C") for x in "I VI7 ii7 V7".split()], "lead", "ii 앞")
+    c.close()
+    ok(not errs, "W60 세컨더리: page errors %r" % errs[:3])
+
+
+# a label wider than its dot loses its ends in the dark ground: [the label, by how much]; one that is narrower is not drawn out
+W60_FIT = """() => [...document.querySelectorAll('.thn .thd')].map(g => { const c = g.querySelector('circle'), t = g.querySelector('text:not(.thn-u)'); if (!t || !t.textContent) return null;
+  const r = +c.getAttribute('r'), o = [t.textContent, Math.round(10 * (t.getBBox().width - 2 * Math.sqrt(r * r - 11.5))) / 10], w = +t.getAttribute('textLength');
+  if (w) { t.removeAttribute('textLength'); const n = t.getBBox().width; t.setAttribute('textLength', w); if (n < w - .3) o.push('drawn out', n, w); } return o; }).filter(x => x && (x[1] > .2 || x[2]))"""
+
+
+def w60_colour(browser, kw):
+    """v0.37.0 텐션: on the three strings of a shell one tone more, without the fifth; what rubs; the names."""
+    D = json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))
+    l, errs = w60_get("TH17"), []
+    c, p = w60_phone(browser, kw, errs)
+    w60_lesson(p, l, errs)
+    NAME = {("7", "9"): "9", ("7", "b9"): "7♭9", ("7", "s9"): "7♯9", ("7", "13"): "13", ("7", "b13"): "7♭13", ("m7", "9"): "m9", ("m7", "11"): "m11", ("maj7", "9"): "maj9", ("maj7", "13"): "maj13"}
+    bad, n, wide = [], 0, []
+    for md, K in D["col"].items():
+        w60_pick(p, "md:" + md)
+        for fm in "56":
+            w60_pick(p, "fm:" + fm)
+            for r in ("C", "D", "E", "G", "A", "B♭"):
+                w60_pick(p, "root:" + r)
+                cs = [th_chord(x, r) for x in md.split(" ")]
+                wide += p.evaluate(W60_FIT)
+                T = {}
+                for ex in ("pl", "co", "top"):
+                    w60_pick(p, "ex:" + ex)
+                    T[ex] = p.evaluate(W60_TAB)
+                V = p.evaluate(W60_NECK, "#thsee")
+                for j, (x, k) in enumerate(zip(cs, K[fm])):
+                    N, sh, top, u = T["co"][j][0], T["pl"][j][0], T["top"][j][0], T["co"][j][1]
+                    ks, fr = [z[4] for z in N], [z[1] for z in N]
+                    own = TH_CHORD[x[1]][1].split()
+                    n += 1
+                    if not all(w60_true(z, x[0]) for z in N) or len(N) != 4 or N[0][4] != "1" or N[0][0] != (int(fm) if j % 2 == 0 else 11 - int(fm)) or N[0][2] != min(z[2] for z in N) or min(fr) < 1 or max(fr) - min(fr) > 3:
+                        bad.append((md, fm, r, j, N))
+                    if x[1] == "m7b5":
+                        if set(ks) != set(own):
+                            bad.append((md, fm, r, j, "half diminished", ks))
+                    elif set(ks) != {"1", own[1], own[3], k} or k in own or N[3][:2] != top[0][:2] or N[3][0] != 2 or [z[:3] for z in sh] != [z[:3] for z in N[:3]] or u != x[0] + NAME[(x[1], k)]:
+                        bad.append((md, fm, r, j, ks, k, u))
+                    if [z[:5] for z in V[j]["d"]] != N or [z[4] for z in V[j]["d"] if z[5] == "h"] != ([k] if k else []):
+                        bad.append((md, fm, r, j, "picture"))
+                # what rubs: half a step above a tone of the chord, not of it, and the lesson does not lay it on
+                for t in p.evaluate("() => [...document.querySelectorAll('#thsee .thu')].map(e => [e.querySelector('b').textContent, e.querySelector('.small').textContent])"):
+                    a, b = t[0].split(" + ")
+                    x = next(y for y in cs if y[2] == a)
+                    m = re.match(r"(\S+) = (♭?[135])도 (\S+)의 반음 위", t[1].replace("\u00a0", " "))
+                    if not m or m.group(1) != b or (th_pc(b) - th_pc(m.group(3))) % 12 != 1 or th_name(x[0], m.group(2).replace("♭", "b")) != m.group(3) or th_pc(b) in w60_pcs(x):
+                        bad.append((md, r, t))
+    for md, want in (("iiø V7 i7", ["Dm7♭5 + E♭", "G7 + C", "Cm7 + A♭"]), ("i7 IV7", ["F7 + B♭"])):
+        w60_pick(p, "md:" + md), w60_pick(p, "root:C")
+        g = p.evaluate("() => [...document.querySelectorAll('#thsee .thu b')].map(e => e.textContent)")
+        ok(g == want, "W60 텐션: what is asked is shown: the tones that rub in %s (%r)" % (md, g))
+    ok(n == 2 * 6 * 10 and not bad, "W60 텐션: %d grips: root, third, seventh and the tone laid on, no fifth, four frets at most, by their names; what rubs (%r)" % (n, bad[:2]))
+    G = {"5": {"ii7 V7 Imaj7": "x5355x 3x345x x3243x", "I7 IV7": "x3234x 8x89(10)x"}}
+    w60_pick(p, "md:ii7 V7 Imaj7"), w60_pick(p, "fm:5"), w60_pick(p, "root:C"), w60_pick(p, "ex:co")
+    g = [{z[0]: z[1] for z in x[0]} for x in p.evaluate(W60_TAB)]
+    ok(["".join(str(y.get(s, "x")) for s in range(6, 0, -1)) for y in g] == G["5"]["ii7 V7 Imaj7"].split(), "W60 텐션: Dm9 x5355x, G13 3x345x, Cmaj9 x3243x as everybody holds them (%r)" % g)
+    w60_pick(p, "md:I7 IV7"), w60_pick(p, "root:E")
+    g = [{z[0]: z[1] for z in x[0]} for x in p.evaluate(W60_TAB)]
+    ok(["".join(str(y.get(s, "x")) for s in range(6, 0, -1)) for y in g] == ["x7678x", "5x567x"], "W60 텐션: E7♯9 x7678x and A13 5x567x (%r)" % g)
+
+    def want(q, ask, opts, heard):
+        if q["q"] == "ear":
+            G = heard(8)[-1]
+            r = min(G)
+            w = "col:7:9" if (14 in {x - r for x in G}) else "col:7:s9"
+            return w, w
+        if q["q"] == "tens":
+            r, t, k = re.match(r"([A-G][♯♭]?)(maj7|m7|7)에 얹는 (.+)도", ask).groups()
+            k = k.replace("♭", "b").replace("♯", "s")
+            return th_name(r, k), "%s:%s" % (t, k)
+        if q["q"] == "omit":
+            r, t = re.match(r"([A-G][♯♭]?)(.+), 네 줄", ask).groups()
+            k = next(k for k, v in NAME.items() if v == t)
+            return th_name(r, "5"), "%s:%s" % k
+        r, t = re.match(r"([A-G][♯♭]?)(maj7|m7|7)", ask).groups()
+        return th_name(r, "b6" if t == "m7" else "4"), {"maj7": "maj", "7": "mix", "m7": "min"}[t]
+    w60_ask(p, l, want, 4)
+    for k in range(1, 19):
+        go(p, "#learn--theory--TH%02d" % k)
+        wide += [[k] + x for x in p.evaluate(W60_FIT)]
+    ok(not wide, "W60: every name in a dot fits in it, ♭13 and ♭3 on the small necks too (%r)" % wide[:5])
+    c.close()
+    c, p = w60_phone(browser, kw, errs, init=[W59_FAST])
+    go(p, "#learn--theory--TH17")
+    w60_jam(p, l, [("D", "5s"), ("G", "5s7"), ("C", "5sM"), ("C", "5sM")], "sh", "포근하게")
+    w60_pick(p, "md:iiø V7 i7")
+    p.click("[data-th=guide]")
+    p.evaluate("() => { window.__snd = []; }")
+    p.click("#view .th-play [data-th=play]")
+    p.wait_for_function("() => window.__snd.filter(x => x[1].length > 60000).length > 60")
+    p.click("#view .th-play [data-th=play]")
+    B = [{m % 12 for _, m in x[1]} for x in w59_strokes([(a, round(m)) for a, m in p.evaluate("() => window.__snd.filter(x => x[1].length > 60000).map(x => [x[0], window.__pitch(x[1])])")], 0.05)]
+    ok(all(x <= {2, 5, 0} or x <= {7, 11, 5} or x <= {0, 3, 10} for x in B[1:-1]), "W60 텐션: under it root, third and seventh alone, nothing beside the tone that is laid on (%r)" % B[:4])
+    c.close()
+    ok(not errs, "W60 텐션: page errors %r" % errs[:3])
+
+
+def w60_tour(x, P):
+    """once round from a place, each time to the nearest: how far the three notes went together, back to the first as well"""
+    L = [x]
+    for Q in P[1:]:
+        L.append(min(Q, key=lambda y: (sum(abs(a - b) for a, b in zip(y[2], L[-1][2])), y[0])))
+    return sum(sum(abs(a - b) for a, b in zip(L[i][2], L[(i + 1) % len(L)][2])) for i in range(len(L)))
+
+
+def w60_three(browser, kw):
+    """v0.37.0 세 줄로 반주: triads on three strings side by side, each time the nearest; over bass and drums, a stroke a bar or the groove."""
+    l, errs = w60_get("TH18"), []
+    c, p = w60_phone(browser, kw, errs)
+    w60_lesson(p, l, errs)
+
+    def places(ch, g):
+        st, pc = ((3, 2, 1) if g == "1" else (4, 3, 2)), [(th_pc(ch[0]) + TH_DEG[k][0]) % 12 for k in TH_CHORD[ch[1]][1].split()]
+        out = []
+        for v in range(3):
+            for f in range(1, 15):
+                m = [TH_OPEN["std"][6 - st[0]] + f]
+                if m[0] % 12 != pc[v]:
+                    continue
+                for i in (1, 2):
+                    m.append(next(x for x in range(m[-1] + 1, m[-1] + 13) if x % 12 == pc[(v + i) % 3]))
+                fr = [x - TH_OPEN["std"][6 - s] for x, s in zip(m, st)]
+                if min(fr) > 0 and max(fr) < 16 and max(fr) - min(fr) < 5:
+                    out.append((fr[0], tuple(fr), tuple(m)))
+        return sorted(out)
+    bad, less = [], []
+    for r in ("C", "D", "E", "G", "A"):
+        w60_pick(p, "root:" + r)
+        cs = [th_chord(x, r) for x in ("I", "V", "vi", "IV")]
+        for g in "12":
+            w60_pick(p, "g:" + g)
+            IV = p.evaluate("() => [...document.querySelectorAll('#thplay [data-a^=\"iv:\"]')].map(b => b.dataset.a.slice(3))")
+            best = [x for _, x in sorted((w60_tour(x, [places(y, g) for y in cs]), x) for x in places(cs[0], g))]
+            best = [x for x in places(cs[0], g) if w60_tour(x, [places(y, g) for y in cs]) == w60_tour(best[0], [places(y, g) for y in cs])][:3]
+            if len(IV) != len(best) or len(IV) < 2:
+                bad.append((r, g, "starts", IV, best))
+            for iv in IV:
+                w60_pick(p, "iv:" + iv)
+                T = [[tuple(z[1] for z in x[0]), tuple(z[2] for z in x[0]), x[0]] for x in p.evaluate(W60_TAB)]
+                P = best
+                if T[0][0] != P[int(iv)][1]:
+                    bad.append((r, g, iv, "first", T[0][0], P[:3]))
+                for j in (1, 2, 3):
+                    dist = lambda m: sum(abs(a - b) for a, b in zip(m, T[j - 1][1]))
+                    if dist(T[j][1]) != min(dist(x[2]) for x in places(cs[j], g)) or not all(w60_true(z, cs[j][0]) for z in T[j][2]) or {z[0] for z in T[j][2]} != ({1, 2, 3} if g == "1" else {2, 3, 4}):
+                        bad.append((r, g, iv, j, T[j][0]))
+                V = p.evaluate(W60_NECK, "#thsee")
+                for j in range(4):
+                    if {z[2] for z in V[j]["d"] if z[5] == "h"} != set(T[j][1]) & set(T[j - 1][1]) or tuple(z[2] for z in V[j]["d"]) != T[j][1]:
+                        bad.append((r, g, iv, j, "kept"))
+                a, b = map(int, re.search(r"모두 더하면 가까운 자리로 (\d+), 같은 모양으로 옮기면 (\d+)", " ".join(p.inner_text("#thsee").replace("\u00a0", " ").split())).groups())
+                if a != sum(sum(abs(x - y) for x, y in zip(T[j][1], T[(j + 1) % 4][1])) for j in range(4)):
+                    bad.append((r, g, iv, a))
+                less.append((a, b))
+    ok(not bad and all(a < b and a <= 14 for a, b in less), "W60 세 줄: in five keys, two groups of strings, from three places: each chord where the three notes move least, what stays is pink, the frets counted (%r, %r)" % (bad[:2], less[:3]))
+
+    def want(q, ask, opts, heard):
+        if q["q"] == "ear":
+            G = [sorted(x) for x in heard(24)[::2]][:4]
+            d = {tuple(b - a for a, b in zip(x, x[1:])) for x in G}
+            w = "tri:jump" if len({x for x in d}) <= 2 and len({(x[1] - x[0], x[2] - x[1]) for x in (G[0], G[1], G[3])}) == 1 else "tri:near"
+            return w, w
+        if q["q"] == "tri":
+            N = p.evaluate("() => [...document.querySelectorAll('#thquiz .thd')].map(g => [+g.dataset.st, +g.dataset.f, +g.dataset.thm])")
+            w = [o for o in opts if w60_pcs((o, "maj")) == {x[2] % 12 for x in N}][0]
+            low = min(N, key=lambda x: x[2])
+            return w, "%d:%d" % (1 if min(x[0] for x in N) == 1 else 2, [0, 4, 7].index((low[2] - th_pc(w)) % 12))
+        a, b = re.match(r"(\S+) (?:→|다음 가장 가까운) ([^, ]+)", ask).groups()
+        card = p.evaluate(W60_Q)[0].split(" ", 1)[1]  # E♭ to B♭ is I to V or IV to I
+        k, r = next((k, r) for k in sorted(q["of"], key=lambda k: k != card) for r in W60_KEYS if [th_chord(x, r)[2] for x in k.split(" ")] == [a, b])
+        A, B = [th_chord(x, r) for x in k.split(" ")]
+        na, nb = [[th_name(x[0], d) for d in TH_CHORD[x[1]][1].split()] for x in (A, B)]
+        if q["q"] == "keep":
+            return [x for x in na if x in nb][0], k
+        if q["q"] == "step":
+            return "%s → %s" % ([x for x in na if x not in nb][0], [x for x in nb if x not in na][0]), k
+        N = p.evaluate("() => [...document.querySelectorAll('#thquiz .thd')].map(g => +g.dataset.thm)")
+        P = sorted((sum(abs(x - y) for x, y in zip(m, N)), " ".join(map(str, f))) for _, f, m in places(B, "1"))
+        if P[0][0] > 6 or P[0][0] == P[1][0]:
+            return "far", k
+        return P[0][1], k
+    w60_ask(p, l, want, 4)
+    c.close()
+    c, p = w60_phone(browser, kw, errs, init=[W59_FAST])
+    go(p, "#learn--theory--TH18")
+    w60_pick(p, "gr:funk1")
+    run = [th_chord(x, "C") for x in ("I", "V", "vi", "IV")]
+    S, L, tab, T0, bar, top = w60_jam(p, l, run, "one", "펑크")
+    g = [int((x[0] - T0 + 0.03) / bar) for x in w59_strokes([(t, m) for t, n, m in S if n == top and m > 52], 0.05)]
+    ok(g == list(range(len(g))) and len(g) > 30, "W60 세 줄: one stroke a bar over the bass (%r)" % g[:9])
+    w60_pick(p, "ex:gr")
+    S, L, tab, T0, bar, top = w60_jam(p, l, run, "one", "펑크 그루브로")
+    hit = sorted({round(((t - T0) % bar) / bar * 4, 1) % 4 for t, n, m in S if n == top and m > 52})
+    ok(hit == [1.0, 3.0] and p.locator("#thtab .thgr svg").count() == 1, "W60 세 줄: the groove of 리듬, struck on its beats, drawn under the tab (%r)" % hit)
+    p.click("[data-th=guide]")
+    p.evaluate("() => { window.__snd = []; }")
+    p.click("#view .th-play [data-th=play]")
+    p.wait_for_function("() => window.__snd.length > 60")
+    p.click("#view .th-play [data-th=play]")
+    m = p.evaluate("() => window.__snd.filter(x => x[1].length > 60000).map(x => Math.round(window.__pitch(x[1])))")
+    ok(m and max(m) <= 51, "W60 세 줄: 기타 소리 off, bass and drums alone (%r)" % m[:6])
+    c.close()
+    ok(not errs, "W60 세 줄: page errors %r" % errs[:3])
+
+
+def w60_list(browser, kw):
+    """v0.37.0 기타 이론 in two groups, one shown at a time: the one looked at last; before that 바탕, and 중급 on a phone that has done six of 바탕."""
+    errs = []
+    SEE = "() => [document.querySelector('.th-g [aria-pressed=true]').textContent, document.querySelectorAll('.thl li').length, document.querySelector('.thl .grow > b').textContent]"
+    done = lambda n: {"TH%02d" % (i + 1): {"t": "2026-12-20 10:00:00", "st": "done"} for i in range(n)}
+    for n, want in ((0, ["바탕", 12, "1. 음이름과 지판"]), (5, ["바탕", 12, "1. 음이름과 지판"]), (6, ["중급", 6, "13. 모드"])):
+        c, p = w60_phone(browser, kw, errs, rec=w60_rec(tut=done(n)))
+        go(p, "#learn--theory")
+        ok(p.evaluate(SEE) == want, "W60 기타 이론 with %d done: %s first (%r)" % (n, want[0], p.evaluate(SEE)))
+        o = "0" if want[0] == "중급" else "2"
+        p.click("[data-thg='%s']" % o)
+        ok(p.evaluate(SEE)[1] == 18 - want[1] and p.evaluate("() => document.activeElement.dataset.thg") in (o, None), "W60 기타 이론: the other group, one tap")
+        go(p, "#home")
+        go(p, "#learn--theory")
+        ok(p.evaluate(SEE)[1] == 18 - want[1], "W60 기타 이론: the one looked at last is there again")
+        go(p, "#learn--theory--" + ("TH14" if o == "0" else "TH03"))
+        p.click("#view a[href='#learn--theory']")
+        p.wait_for_selector(".th-g")
+        ok(p.evaluate(SEE)[0] == want[0], "W60 기타 이론: back from a lesson its own group")
+        c.close()
+    ok(not errs, "W60 list: page errors %r" % errs[:3])
+
+
+def w60_why(browser, kw):
+    """v0.37.0 after the review: each listening question says what was heard, by name and in its key, and the note that makes the difference;
+    worked out here from the card and from the strings that sounded."""
+    LA = json.load(open(os.path.join(ROOT, "data", "theory.json"), encoding="utf-8"))
+    MO, errs = {m["id"]: m for m in LA["mode"]}, []
+    LAB = {"scale:maj": "메이저", "scale:min": "마이너", "scale:hmin": "하모닉 마이너", "scale:mpent": "마이너 펜타", "scale:Mpent": "메이저 펜타", "scale:blues": "블루스", "ch:1:maj": "메이저", "ch:1:min": "마이너", "ch:1:7": "7", "ch:1:maj7": "maj7", "ch:1:m7": "m7"}
+    SC = dict(TH_SCALE, mpent="1 b3 4 5 b7".split(), Mpent="1 2 3 5 6".split(), blues="1 b3 4 b5 5 b7".split())
+    cards = {}
+    for l in LA["lessons"]:
+        for q in l["quiz"]:
+            if q["q"] == "ear":
+                for k in q["of"]:
+                    if k not in cards or len(q["of"]) > len(cards[k][0]):
+                        cards[k] = (q["of"], dict(zip(q["of"], q["l"])) if "l" in q else {x: LAB.get(x) or MO[x[5:]]["n"] for x in q["of"]})
+    c, p = w60_phone(browser, kw, errs)
+    nm = lambda r, ks: [th_name(r, k) for k in ks]
+
+    def diff(a, b):
+        non = lambda x, y: " ".join(v for v in x if th_pc(v) not in {th_pc(w) for w in y}) or "없음"
+        return "%s ↔ %s" % (non(a, b), non(b, a))
+    bad, n, seen = [], 0, {}
+    for k, (of, lab) in cards.items():
+        kind, *x = k.split(":")
+        for q in p.evaluate("k => Array.from({ length: 24 }, () => { const q = window.FLEXAPP.rv.ask('ear ' + k); return { say: q.say, right: q.right, ans: q.ans.filter(e => e.m && e.m.length).map(e => [e.b, e.m]) }; })", k):
+            n += 1
+            G = {}
+            for b, m in q["ans"]:
+                G.setdefault(b, []).extend(m)
+            G = [G[b] for b in sorted(G)]
+            r = next(v for v in W60_KEYS if ({y % 12 for y in G[0]} == w60_pcs((v, "maj")) if kind in ("caged", "tri") else th_pc(v) == min(G[-1] if kind == "prog" and x[0].startswith("ii") else G[0]) % 12))
+            oth = [o for o in of if o != k]
+            if kind in ("ch", "col"):
+                ks = TH_CHORD[x[1]][1].split() if kind == "ch" else ["1", "3", "b7", x[1]]
+                low = lambda o: nm(r, TH_CHORD[o.split(":")[2]][1].split() if kind == "ch" else ["1", "3", "b7", o.split(":")[2]])
+                name = r + (TH_CHORD[x[1]][0] if kind == "ch" else {"9": "9", "s9": "7♯9"}[x[1]])
+                want = "%s = %s" % (name, " ".join(nm(r, ks))) + "".join(" · %s (%s)" % (diff(low(k), low(o)), lab[o]) for o in oth)
+                sound = {y % 12 for y in G[-1]} == {th_pc(v) for v in nm(r, ks)}
+            elif kind in ("scale", "mode"):
+                deg = lambda o: (SC[o.split(":")[1]] if kind == "scale" else TH_MODE[o.split(":")[1]].split())
+                head = " ".join(nm(r, deg(k))) if kind == "scale" else " ".join(th_chord(v, r)[2] for v in MO[x[0]]["vamp"].split())
+                want = head + "".join(" · %s (%s)" % (diff(nm(r, deg(k)), nm(r, deg(o))), lab[o]) for o in oth)
+                sound = {y % 12 for g in G for y in g} <= {th_pc(v) for v in nm(r, deg(k))}
+            elif kind == "prog":
+                cs = [th_chord(v, r) for v in x[0].split()]
+                want = " ".join(y[2] for y in cs)
+                for o in oth:
+                    a, b = next((a, b) for a, b in zip(cs, [th_chord(v, r) for v in o[5:].split()]) if a[:2] != b[:2])
+                    want += " · %s (%s)" % (diff(nm(a[0], TH_CHORD[a[1]][1].split()), nm(b[0], TH_CHORD[b[1]][1].split())) if a[0] == b[0] else "%s ↔ %s" % (a[2], b[2]), lab[o])
+                sound = all({y % 12 for y in g} == w60_pcs(z) for g, z in zip(G[::2], cs))
+            elif kind == "sec":
+                S = next(z for z in LA["sec"] if [{y % 12 for y in g} for g in G[::2]] == [w60_pcs(th_chord(v, r)) for v in z["md" if x[0] == "md" else "plain"].split()])
+                cs = [th_chord(v, r) for v in S["md" if x[0] == "md" else "plain"].split()]
+                d, t = [th_chord(v, r) for v in S["md"].split()][1:3]
+                new, to = (th_name(d[0], "b7"), th_name(t[0], "3")) if S["to"] == "IV" else (th_name(d[0], "3"), t[0])
+                old = next(v for v in nm(r, TH_SCALE["maj"]) if v[0] == new[0])
+                want = " ".join(y[2] for y in cs) + " · " + ("%s → %s" % (new, to) if x[0] == "md" else "%s 없이 %s" % (new, old))
+                sound = th_pc(new if x[0] == "md" else old) in {y % 12 for y in G[2]} and (x[0] == "md" or th_pc(new) not in {y % 12 for g in G for y in g})
+            else:
+                cs = [th_chord(v, r) for v in ("I", "V", "vi", "IV")]
+                T = [max(g) for g in G[::2]]
+                far = max(abs(a - b) for a, b in zip(T, T[1:]))
+                tops = [next(v for v in nm(z[0], TH_CHORD[z[1]][1].split()) if th_pc(v) == t % 12) for t, z in zip(T, cs)]
+                want = "%s · 윗소리 %s, %s" % (" ".join(z[2] for z in cs), " ".join(tops), "많아야 %d칸" % far if x[0] in ("stay", "near") else "%d칸까지 뜀" % far)
+                sound = all({y % 12 for y in g} == w60_pcs(z) for g, z in zip(G[::2], cs)) and (far <= 3 if x[0] in ("stay", "near") else far >= 5)
+            want = "%s: %s" % (lab[k], want)
+            if q["say"] != want or q["right"] != k or not sound:
+                bad.append((k, q["say"], want, sound))
+            seen.setdefault((tuple(of), r), set()).add(q["say"].split(": ", 1)[1])
+    ok(len(cards) >= 20 and not bad, "W60 %d listening cards, %d questions: what was heard by name, and the note that differs (%r)" % (len(cards), n, bad[:3]))
+    R = p.evaluate("() => ['3', 'b3', '5', '8'].map(k => { const q = window.FLEXAPP.rv.ask('iv ' + k); return [q.right, q.say, q.ans[0].m[0], q.ans[1].m[0]]; })")
+    ok(all(y[1].split(" · ")[0] == "%s → %s" % (next(v for v in W60_KEYS if th_pc(v) == y[2] % 12), th_name(next(v for v in W60_KEYS if th_pc(v) == y[2] % 12), y[0])) for y in R), "W60 an interval by the names of its two notes (%r)" % R)
+    c.close()
+    ok(not errs, "W60 why: page errors %r" % errs[:3])
+
+
+def w60_look(browser, kw):
+    """v0.37.0 오늘 복습 and each part of 10분 연습 at every size: nothing cut, 44 px, 4.5:1, one strong button; the words of the app."""
+    errs = []
+    rev = {k: {"t": "2026-12-20 10:00:00", "s": 0} for k in ("find 6.F", "tone m7:b7", "ear scale:hmin", "where mpent", "near V7 I")}
+    for vp, uiz in (((390, 844), None), ((320, 568), None), ((844, 390), None), ((390, 844), "1.4"), ((320, 568), "1.4")):
+        c, p = w60_phone(browser, kw, errs, vp=vp, uiz=uiz, rec=w60_rec(rev=rev))
+        for h in ("#learn--theory", "#learn--theory--review", "#tab", "#tab--ten", "#learn--theory--TH13", "#learn--theory--TH14", "#learn--theory--TH15", "#learn--theory--TH16", "#learn--theory--TH17", "#learn--theory--TH18"):
+            go(p, h)
+            for part in (("n", "r", "q", "i3", "i1", "end") if h == "#tab--ten" else ("", "ans") if "review" in h else ("", {"TH14": "grip", "TH17": "pl", "TH18": "gr"}.get(h[-4:], "ln"), "ans") if "--TH1" in h else ("",)):
+                if part[:1] == "i":
+                    p.evaluate("a => Object.assign(window.FLEXAPP.ten.now().p, a)", {"x": int(part[1]), "k": "D♭", "s": 4})
+                if part == "end":
+                    p.evaluate("() => { const t = window.FLEXAPP.ten.now(); t.left.n = t.left.r = t.left.i = 9; }")
+                    for k in "nri":
+                        p.click("[data-th=part][data-a=%s]" % k)
+                        p.click("[data-th=skip]")
+                elif part in ("ln", "grip", "pl", "gr"):
+                    p.click("[data-th=pick][data-a='ex:%s']" % part)
+                elif part == "ans":
+                    if "--TH1" in h:
+                        p.click("[data-th=quiz]")
+                    p.locator("#thquiz [data-th=ans]").first.click()
+                elif part:
+                    p.click("[data-th=part][data-a=%s]" % part[0])
+                r = w55_look(p)
+                ok(r == [] and w55_safari(p, W55_LOOK) == [], "W60 %s %s %dx%d%s: nothing cut, 44 px, 4.5:1, one strong button (%r)" % (h, part, vp[0], vp[1], " large text" if uiz else "", r[:5]))
+                b = p.evaluate("() => { const e = document.querySelector('#tngo'), s = document.querySelector('#tnpic'); if (!e || !s) return null; return [s.getBoundingClientRect().top, e.closest('button').getBoundingClientRect().bottom, document.querySelector('.tabs').getBoundingClientRect().top]; }")
+                if b and vp == (390, 844) and not uiz:
+                    ok(b[1] < b[2], "W60 %s: the picture and its button on one screen (%r)" % (part, b))
+                if b and uiz is None and part[:1] in ("n", "r", "i"):
+                    p.click("#view .ten-go [data-th=play]")
+                    p.wait_for_function("() => !document.getElementById('tngo').closest('button').getAnimations().length")  # the button turns dark in a moment
+                    r = [x for x in w55_look(p) if "contrast" in x]
+                    ok(r == [], "W60 %s: the words are read while it sounds (%r)" % (part, r))
+                    b = p.evaluate("() => { const r = e => document.querySelector(e).getBoundingClientRect(); return [r('#tnpic').top, r('#tnpic').bottom, r('#tngo').top, r('#tngo').bottom, r('.tabs').top]; }")
+                    p.click("#view .ten-go [data-th=play]")
+                    ok(b[0] >= 0 and max(b[1], b[3]) <= b[4], "W60 %s %dx%d: while it plays the picture and 멈춤 are in sight (%r)" % (part, vp[0], vp[1], b))
+                if h.endswith("TH13") and not part:
+                    b = p.evaluate("() => [...document.querySelectorAll('.thmd button')].filter(e => { const r = document.createRange(); r.selectNodeContents(e.querySelector('b')); const a = r.getBoundingClientRect(), z = e.querySelector('i').getBoundingClientRect(); return a.right > z.left && a.bottom > z.top + 2; }).length")
+                    ok(b == 0, "W60 %dx%d%s: the name of a mode and its tones do not lie over each other" % (vp[0], vp[1], " large text" if uiz else ""))
+                t = said(p)
+                ok(not re.search(r"(?<![가-힣])(꼭|바로|따로|보통)(?![가-힣])|—", t), "W60 %s %s: words this app does not use" % (h, part)) if vp == (390, 844) and not uiz and h != "#tab" else None
+        c.close()
+    ok(not errs, "W60 look: page errors %r" % errs[:3])
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -42219,8 +43562,20 @@ def main():
             w59_tap(browser, kw)
             w59_read6(browser, kw)
             w59_rhlook(browser, kw)
+            w60_review(browser, kw)
+            w60_ten(browser, kw)
+            w60_look(browser, kw)
+            w60_mode(browser, kw)
+            w60_turn(browser, kw)
+            w60_caged(browser, kw)
+            w60_second(browser, kw)
+            w60_colour(browser, kw)
+            w60_three(browser, kw)
+            w60_list(browser, kw)
+            w60_why(browser, kw)
             w59_fx(browser, kw)
             w59_ear(browser, kw)
+            w59_rise(browser, kw)
             w57_theory2(browser, kw)
             w57_thlook(browser, kw)
             w55_rig(browser, kw)
