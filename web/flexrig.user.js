@@ -4038,7 +4038,7 @@
       if (b.k && b.pr.length) return gainNo('preset', x, b.s.n + ' ' + b.s.name + ' · ' + b.pr.join('·') + '에서 프리셋을 불러와 값이 덮임', '기기에서 그 프리셋 불러오기를 끄면 나옴');
     }
     for (i = 0; i < near.length; i++) if (near[i].m === false) return gainNo('read', x, near[i].s.n + ' ' + near[i].s.name + ' 값을 못 읽음', '다시 읽기');
-    if ((s = gainFree(n, end))) {
+    if (canDo('edit') && (s = gainFree(n, end))) {
       if (s.wait) return { wait: true, n: n, x: x };
       e = { use: s };
       g = s.n + ' ' + s.name + ' ' + x.short + '만 켬';
