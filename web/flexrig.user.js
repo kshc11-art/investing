@@ -3753,8 +3753,9 @@
       else k.push(x.short);
     }
     i = c.list.length;
-    w = on.length === i && i > 1 ? '모든 Scene에서 들림' : on.length ? on.join('·') + (on.length === 1 && off === i - 1 && i > 1 ? '에서만 들림' : '에서 들림') : off === i ? '들리는 Scene 없음' : '';
-    if (k.length) w += (w ? ' · ' : '') + (k.length === i && i > 1 ? '모든 Scene' : k.join('·')) + '에 그대로 있음';
+    // (beside 저장 a phone has room for some 145 px of it: short where there is more to say, the sure part first)
+    w = on.length === i && i > 1 ? '모든 Scene에서 들림' : on.length ? on.join('·') + (k.length || two.length ? ' 들림' : on.length === 1 && i > 1 ? '에서만 들림' : '에서 들림') : off === i ? '들리는 Scene 없음' : '';
+    if (k.length) w += (w ? ' · ' : '') + (k.length === i && i > 1 ? '모든 Scene' : k.join('·')) + ' 그대로 있음';
     return w + (two.length ? (w ? ' · ' : '') + two.join('·') + ' 두 상태' : '');
   }
   function hrDraw(s) {
