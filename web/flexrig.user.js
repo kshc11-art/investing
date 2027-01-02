@@ -782,8 +782,15 @@
     for (i = 0; k && i < S.log.length && S.log[i].k; i++) if (S.log[i].k === k) { S.log.splice(i, 1); break; }
     S.log.unshift({ m: String(m), t: t, k: k || '' });
     if (S.log.length > 5) S.log.length = 5;
+    said(true);
     lastLine();
     if (S.tab === 'dev' && el.tDev && PANE.dev) PANE.dev(el.tDev);
+  }
+  // v0.38.0 over an open sheet the line takes no room until something was sent or said since it opened (data-said)
+  function said(on) {
+    if (!el.frr || !el.frr.setAttribute) return;
+    if (on && S.sheet) el.frr.setAttribute('data-said', '1');
+    else if (!on) el.frr.removeAttribute('data-said');
   }
   // the bottom bar's line: the newest result
   function lastLine() {
@@ -812,7 +819,7 @@
   }
   // v0.25.0 review: a write of many keys or steps says how far it is in the bottom bar too ('보내는 중 3/14 · …'), which
   // stays above any sheet; the result that ends it takes the line
-  function going(h, m) { if (el.last) el.last.className = 'last'; if (el.last) el.last.innerHTML = '<b>' + esc(h) + '</b> ' + esc(m); runStep(m); }
+  function going(h, m) { said(true); if (el.last) el.last.className = 'last'; if (el.last) el.last.innerHTML = '<b>' + esc(h) + '</b> ' + esc(m); runStep(m); }
   // the status line (#frr-st, a live region for screen readers and the hook the tests read) changed: what was put in
   // front of it is a result for the bottom bar, and the header keeps the line without it (the grid does not move when a
   // result comes); a line of its own (a read or a write on the way, a failure, a result said alone) shows in the header
@@ -928,9 +935,10 @@
     bsDraw();
     tabDraw();
   }
-  // the classes of #frr: ro a rig that can only be read, busy a long run on the way, and what VIEW.frrCls() adds
+  // the classes of #frr: ro a rig that can only be read, busy a long run on the way, old a screen to be read again (stale), and
+  // what VIEW.frrCls() adds
   function frrCls() {
-    var c = [canDo('edit') ? '' : 'ro', S.job ? 'busy' : '', VIEW.frrCls ? VIEW.frrCls() : ''].join(' ').replace(/ +/g, ' ').replace(/^ | $/g, '');
+    var c = [canDo('edit') ? '' : 'ro', S.job ? 'busy' : '', S.stale ? 'old' : '', VIEW.frrCls ? VIEW.frrCls() : ''].join(' ').replace(/ +/g, ' ').replace(/^ | $/g, '');
     if (el.frr && el.frr.className !== c) el.frr.className = c;
   }
   // what stands in the dock (#frr-dk): VIEW.dock(), html or '' (a mode's own bar: the tabs are away while it stands), else the
@@ -942,6 +950,8 @@
     if (!el.dk) return;
     cvPut('dk', el.dk, h);
     el.dk.hidden = !h;
+    if (h) el.frr.setAttribute('data-dk', '1');
+    else el.frr.removeAttribute('data-dk');
     el.dk.parentNode.className = 'dock' + (d ? ' has' : '');
     cvPut('bh', el.bh, b);
     el.bh.hidden = !b;
@@ -1013,21 +1023,24 @@
     b = root.querySelectorAll('[data-can],[data-busy]');
     for (i = 0; i < b.length; i++) b[i].disabled = r && b[i] === r ? (j ? S.halt || S.jobEnd : S.busy || !!jobT) : S.busy || b[i].hasAttribute('data-no') || (b[i].hasAttribute('data-can') && !canDo(b[i].getAttribute('data-can')));
   }
-  // one sheet over the grid (block, add, scene); the bottom bar stays above it. kind '' closes it. Opened, the grid
-  // scrolls so that its header row shows above the sheet (plan B); closed, it goes back where it was.
+  // one sheet at a time (block, add, scene, gap, dup; gate: a short question); kind '' closes it. v0.38.0 (the owner: 바텀시트 올라가면 하단바도
+  // 안 보이게, 상단도 다 채우게) every sheet but the gate fills the screen (data-full on #frr): the bar, the panes and the tabs are away, and
+  // .acts (저장, 멈춤, 다시 읽기: one button each) stands in the sheet's head while it is open. The gate is as high as it has to be, the
+  // tabs are away under it too. Closed, the screen behind is where it was (S.top).
   // v0.27.1 (GPT review v0.7.0 U2): opened from closed, what opened it is kept (S.back, a selector: shut gives the
   // focus back to it), the sheet is a modal dialog and takes the focus (the container: its content is drawn after and
   // drawn again often), the screen behind it is inert and hidden from screen readers (behind); another sheet in its
-  // place (하나 더, 앞 블록 / 뒤 블록, a slot picked) keeps the focus in the sheet. Closed, the screen is open again
+  // place (하나 더, another block of the chain row, a slot picked) keeps the focus in the sheet. Closed, the screen is open again
   function sheet(kind, label) {
     var was = S.sheet, a = root && root.activeElement;
-    if (kind && !S.sheet) { S.top = el.scr.scrollTop; el.scr.scrollTop = Math.max(S.top, el.grid.offsetTop); }
-    else if (!kind && S.sheet) el.scr.scrollTop = S.top || 0;
+    if (kind && !was) S.top = el.scr.scrollTop;
     if (kind && !was) S.back = backOf(a);
     else if (kind && (S.sel || S.view)) S.back = backOf(null);
     if (kind && !was) modeEnd('sheet');
     S.sheet = kind || '';
-    if (el.frr && el.frr.setAttribute) el.frr.setAttribute('data-sh', S.sheet);
+    if (!kind || !was) said(false);
+    full(!!kind && kind !== 'gate');
+    if (!kind && was) el.scr.scrollTop = S.top || 0;
     S.made = kind ? { rig: rigKey(S.rigs), sl: S.slots } : null;
     el.sh.hidden = el.veil.hidden = !kind;
     if (kind) el.sh.setAttribute('aria-label', label || (kind === 'scene' ? 'Scene' : kind === 'add' ? '블록 넣기' : '블록'));
@@ -1036,20 +1049,143 @@
       el.sh.tabIndex = -1;
       el.sh.setAttribute('aria-modal', 'true');
       if (!was) behind(true);
-      fGo(el.sh);
+      // (on the rows of the head, which stay as they are, the focus stays too)
+      if (!was || !el.nv.contains(a)) fGo(el.sh);
     } else if (!kind && was) {
       el.sh.removeAttribute('aria-modal');
       behind(false);
     }
   }
+  // the sheet fills the screen, or not: where .acts stands (the focus stays on a button of it that had it), and whether the tabs show
+  function full(on) {
+    var a = root.activeElement, to = on ? el.bt && el.bt.parentNode : root.querySelector('.bar');
+    if (!el.frr || !el.frr.setAttribute || !to) return;
+    el.frr.setAttribute('data-sh', S.sheet);
+    if (on) el.frr.setAttribute('data-full', '1');
+    else el.frr.removeAttribute('data-full');
+    if (el.acts.parentNode !== to) {
+      to.appendChild(el.acts);
+      (on ? el.wy : el.acts).appendChild(el.copy);
+      if (a && (el.acts.contains(a) || a === el.copy)) fGo(a);
+    }
+  }
+  // v0.38.0 the head of every sheet (#frr-hd), one element over its body (#frr-pn) and always in view; its parts stay in the page while the
+  // body is drawn again. A row: the way out (닫기, or o.back), o.p a sign, o.t the name over o.s its small line, o.x what stands at the right, then
+  // .acts. Under it the blocks of the chain or the Scenes (o.nav: navDraw), and the groups of the body (grPut: by the caller where o.gr). o.k the kind: its colour.
+  // All of o is html. wyDraw: why this Rig is only read, with 복사본 만들기 beside it
+  function headPut(o) {
+    var h = (o.back || shutBtn()) + (o.p || '') + '<h2><small>' + (o.s || '') + '</small><b>' + o.t + '</b></h2>' + (o.x || ''), a = root.activeElement, k = a && el.bt.contains(a) && a.getAttribute('data-a');
+    el.hd.className = 'shd' + (o.k ? ' k-' + o.k : '') + (o.nav ? '' : ' bare');
+    if (el.bt._h !== h) {
+      el.bt._h = h;
+      el.bt.innerHTML = h;
+      if (k) fGo(el.bt.querySelector('[data-a="' + k + '"]') || el.sh);
+    }
+    navDraw(o.nav || '');
+    if (!o.gr) grPut([]);
+    wyDraw();
+  }
+  function wyDraw() {
+    var w = el.wy && /^(block|scene|add)$/.test(S.sheet) ? whyNot('edit') : '', x = w && el.lk && !el.lk.hidden ? el.lk.textContent : '';
+    if (!el.wy) return;
+    // the line over the chain is away under the sheet: what it says beyond that (why there is no copy either)
+    if (x) w = x.indexOf(w) >= 0 ? x : w + ' · ' + x;
+    el.wy.hidden = !w;
+    if (el.wy.firstChild.textContent !== w) el.wy.firstChild.textContent = w;
+  }
+  // the row under the name: w 'chain' every block in its order as its sign (an outline where it is off, dim where its 켜짐 was not read), 'scene' the
+  // Scenes; the one the sheet shows is marked and kept in the middle. A press opens that one, as a press on it in the chain or the table does.
+  // The buttons stay while the row is the same (the focus and the place of the row with them), only what they say changes
+  function navDraw(w) {
+    var l = [], k = w, h = '', i, x, b, on, c;
+    if (!el.nv) return;
+    for (i = 0; w === 'chain' && i < S.slots.length; i++) if (!S.slots[i].empty) l.push(S.slots[i]);
+    if (w === 'scene' && S.scn) l = S.scn.list;
+    for (i = 0; i < l.length; i++) k += '|' + l[i].n + ' ' + (w === 'chain' ? l[i].name : l[i].label);
+    el.nv.hidden = l.length < 2;
+    if (el.nv._k !== k) {
+      el.nv._k = k;
+      for (i = 0; i < l.length; i++) {
+        h += w === 'chain' ? '<button type="button" class="cb" data-a="blk" data-v="' + l[i].n + '">' + plate(kindOf(l[i].type), '', 20) + '</button>' :
+          '<button type="button" class="sb" data-a="scv" data-v="' + l[i].n + '"><b>' + esc(l[i].short) + '</b><span>' + esc(l[i].label.slice(l[i].short.length + 1)) + '</span></button>';
+      }
+      el.nv.innerHTML = h;
+      el.nv.className = 'nvr ' + w;
+      el.nv.setAttribute('aria-label', w === 'chain' ? '체인' : 'Scene');
+    }
+    b = el.nv.children;
+    for (i = 0; i < l.length; i++) {
+      x = l[i];
+      on = x.n === (w === 'chain' ? S.sel : S.view);
+      if (w === 'chain') {
+        // the block shown: what its sheet says; one whose 켜짐 was not read: what the Scene now makes of it, as on 연주
+        c = on && S.cur && S.cur.s.path === x.path && typeof S.cur.v.On === 'boolean' ? (S.cur.v.On ? '' : ' off') : plOn(x);
+        if (c === ' nr' && S.scn && S.scn.ok && sceneBy(S.scn.cur) && !sceneBy(S.scn.cur).two) c = modeAt(S.scn.cur, x.n) === 1 ? '' : modeAt(S.scn.cur, x.n) === 2 ? ' off' : ' nr';
+        b[i].firstChild.className = 'pl k-' + kindOf(x.type) + c;
+        b[i].setAttribute('aria-label', x.n + '번 칸 ' + x.name + (c === ' off' ? ', 꺼짐' : c ? '' : ', 켜짐'));
+      } else {
+        c = S.scn.cur === x.n;
+        b[i].setAttribute('aria-label', x.label + (c ? ', 지금' : ''));
+        b[i].className = 'sb' + (c ? ' now' : '');
+      }
+      if (on) b[i].setAttribute('aria-current', 'true');
+      else b[i].removeAttribute('aria-current');
+      if (on && el.nv._on !== k + x.n) { el.nv._on = k + x.n; el.nv.scrollLeft = b[i].offsetLeft - (el.nv.clientWidth - b[i].offsetWidth) / 2; }
+    }
+  }
+  // the groups of the body as a row of chips (l: [{ v, t the word, a what a press does (grp) }]; fewer than three: no row). Each group's head in the
+  // body has data-g="<v>": a press brings it under the sheet's head, and the row shows which group stands there (grAt, as the sheet scrolls).
+  // GR.to: where the last press scrolled to: until the finger scrolls on, the chip pressed stays marked (the last groups cannot come up that far)
+  var GR = { to: -9, at: '' };
+  function grPut(l) {
+    var h = '', i;
+    if (!el.gr) return;
+    for (i = 0; l.length > 2 && i < l.length; i++) h += '<button type="button" data-a="' + (l[i].a || 'grp') + '" data-v="' + l[i].v + '">' + esc(l[i].t) + '</button>';
+    el.gr.hidden = !h;
+    el.gr.setAttribute('aria-label', '묶음');
+    if (el.gr._h !== h) { el.gr._h = h; el.gr.innerHTML = h; el.gr.scrollLeft = 0; GR.at = ''; GR.to = -9; }
+    if (h) grAt();
+  }
+  function grHead(v) { return el.pn.querySelector('[data-g="' + v + '"]'); }
+  function grMark(v) {
+    var b = el.gr.children, i, x;
+    if (GR.at === v) return;
+    GR.at = v;
+    for (i = 0; i < b.length; i++) {
+      if (b[i].getAttribute('data-v') !== v) { b[i].removeAttribute('aria-current'); continue; }
+      b[i].setAttribute('aria-current', 'true');
+      x = b[i].offsetLeft;
+      if (x < el.gr.scrollLeft + 24 || x + b[i].offsetWidth > el.gr.scrollLeft + el.gr.clientWidth - 24) el.gr.scrollLeft = x - (el.gr.clientWidth - b[i].offsetWidth) / 2;
+    }
+  }
+  function grAt() {
+    var b = el.gr.children, y = el.hd.getBoundingClientRect().bottom + 24, i, g, v = '';
+    if (el.gr.hidden || Math.abs(el.sh.scrollTop - GR.to) < 2) return;
+    GR.to = -9;
+    for (i = 0; i < b.length; i++) {
+      g = grHead(b[i].getAttribute('data-v'));
+      if (g && g.getClientRects().length && (!v || g.getBoundingClientRect().top <= y)) v = b[i].getAttribute('data-v');
+    }
+    // at the end of the sheet the last group is the one in sight
+    if (v && el.sh.scrollTop > 0 && el.sh.scrollTop + el.sh.clientHeight >= el.sh.scrollHeight - 2) v = b[b.length - 1].getAttribute('data-v');
+    if (v) grMark(v);
+  }
+  function grGo(v) {
+    var g = grHead(v);
+    if (!g) return null;
+    el.sh.scrollTop += g.getBoundingClientRect().top - el.hd.getBoundingClientRect().bottom;
+    GR.to = el.sh.scrollTop;
+    grMark(String(v));
+    return g;
+  }
   // v0.27.1 U2: what is behind an open sheet, inert and aria-hidden (on) or open again: the panes and, v0.34.0, the bar but
-  // its buttons (.acts: 다시 읽기, 멈춤, 저장 stay in reach over a sheet, as they were in the bottom bar). The status line
+  // its buttons (.acts: 다시 읽기, 멈춤, 저장 stay in reach over the gate; in a sheet that fills the screen they stand in its head). The status line
   // (#frr-st, the remote's one live region) stands outside: results are still spoken
   function behind(on) {
     var c = root.querySelectorAll('.scr>*,.bar>*,.nt'), i, x;
     for (i = 0; i < c.length; i++) {
       x = c[i];
-      if (x === el.cn || x === el.rd.parentNode) continue;
+      if (x === el.cn || x === el.acts) continue;
       x.inert = !!on;
       if (on) x.setAttribute('aria-hidden', 'true');
       else x.removeAttribute('aria-hidden');
@@ -1115,7 +1251,7 @@
     return '<div class="sec"><p class="mu">' + esc(RT.bad || '기기를 못 읽음') + '</p><button type="button" class="wide pri" data-a="reload" data-busy>다시 읽기</button>' +
       '<a class="lnk" href="https://kshc11-art.github.io/investing/#remote--help" target="_blank" rel="noopener noreferrer">매뉴얼 · 연결 안 됨' + sg('next', 18) + '</a></div>';
   }
-  function shutBtn() { return '<button type="button" class="ghost" data-a="shut">닫기</button>'; }
+  function shutBtn() { return '<button type="button" class="xb" data-a="shut" aria-label="닫기">' + sg('x', 24) + '</button>'; }
   // v0.27.0 (plan v0.27.0 A 메뉴가 가던 곳): the menu sheet is gone and its items live in the tabs (새 이름으로 저장 on Rig,
   // 기록 · 리모컨 매뉴얼 · 리모컨 닫기 on 기기, the 시험 기능 switch at the bottom of 편집, a stopped move and the note of
   // a page before in '확인할 것' at the top of 편집: [T11]). menu() stays (mvStop calls it; GPT's harnesses assign it):
@@ -1134,7 +1270,8 @@
     if (!x) return;
     w = e && c.ok && !x.two;
     f = c.cur === x.n;
-    h = '<div class="bh"><h2><small>' + (f ? 'Scene ' + x.short + ' · 지금' : (now ? '지금 ' + esc(now.label) : '지금 Scene 확인 못 함') + ' · 보는 중 ' + x.short) + '</small>' + esc(x.label) + '</h2>' + shutBtn() + '</div>';
+    headPut({ s: f ? 'Scene ' + x.short + ' · 지금' : (now ? '지금 ' + esc(now.label) : '지금 Scene 확인 못 함') + ' · 보는 중 ' + x.short, t: esc(x.label), nav: 'scene' });
+    h = '';
     // v0.28.0 (GPT review v0.9.0 U9, plan v0.28.0 ruling 11): from the press on a 켬·끔 복사 or 자리 바꾸기 target until
     // its run ends, the box naming the two Scenes and the scope comes first ([T1] VIEW.sceneNow); the order below stays
     h += VIEW.sceneNow ? VIEW.sceneNow(x) : '';
@@ -1144,7 +1281,6 @@
     cp = c.ok && VIEW.sceneCopy ? VIEW.sceneCopy(x) : '';
     if (w && cp && !swPend()) jump = '<div class="slots" data-jump>' + (cp.indexOf(' data-copy>') < 0 ? '' : '<button type="button" class="ghost" data-a="scgo" data-v="copy" aria-label="켬·끔 복사로 이동">켬·끔 복사</button>') +
       (cp.indexOf(' data-swap>') < 0 ? '' : '<button type="button" class="ghost" data-a="scgo" data-v="swap" aria-label="자리 바꾸기로 이동">자리 바꾸기</button>') + '</div>';
-    if (!e) h += '<p class="mu">' + esc(whyNot('edit')) + '</p>';
     if (x.two) h += '<p class="mu">' + (S.fs['SceneNumberOfStates' + x.n] === 2 ? '두 상태 Scene: 첫 상태만 보기 · 둘째 상태와 고치기는 기기에서' : '한 상태 Scene인지 확인 못 함 · 보기만') + '</p>';
     if (!c.ok) { el.pn.innerHTML = h + '<p class="mu">' + esc(c.why) + ' · 기기 화면에서</p>'; return; }
     h += VIEW.sceneGain ? VIEW.sceneGain(x) : '';
@@ -1190,19 +1326,26 @@
   }
   // a slot's sheet: a block's values (block) or the block list for an empty slot (add); quiet: drawn again after a read
   function openSlot(n, quiet) {
-    var s = S.slots[n - 1], my, top = '';
+    var s = S.slots[n - 1], my, top = null;
     if (!s) return;
     S.sel = n;
     S.view = 0;
     if (!quiet) S.chk = null;
+    // another block of the chain row: what the line said was of the one before (nothing of it on the way any more)
+    if (!quiet && S.sheet && !S.busy && !ldQueued()) said(false);
+    // from block to block the sheet stays open: one seen before comes back where it stood (KN.y, until the sheet closes)
+    if (!quiet && S.sheet === 'block' && S.cur) KN.y[S.cur.s.path] = el.sh.scrollTop;
+    if (!quiet) KN.to = S.sheet === 'block' ? s.path : '';
+    if (!S.sheet) KN.y = {};
     sheet(s.empty ? 'add' : 'block');
     if (!quiet) el.sh.scrollTop = 0;
     drawGrid();
     my = ++S.seq;
     if (s.empty) { S.cur = null; return drawAdd(n); }
-    top = '<div class="bh">' + (s.unknown ? '' : plate(kindOf(s.type), plOn(s) + ' big', 27)) + '<h2><small>' + n + '번 칸' + (s.unknown ? '' : ' ' + kindName(kindOf(s.type))) + '</small>' + esc(s.name) + '</h2>' + shutBtn() + '</div>';
-    if (s.unknown) { S.cur = null; el.pn.innerHTML = top + '<p class="mu">' + (S.types ? '블록 목록에 없는 블록이라 이 칸을 열 수 없음 · 기기 화면에서' : '블록 목록을 못 읽어 이 칸을 열 수 없음 · 다시 읽기') + '</p>'; return; }
-    if (!quiet) el.pn.innerHTML = top + '<p class="mu">' + esc(s.name) + ' 읽는 중</p>';
+    top = { k: s.unknown ? '' : kindOf(s.type), p: s.unknown ? '' : plate(kindOf(s.type), plOn(s) + ' hp', 22), s: n + '번 칸' + (s.unknown ? '' : ' ' + kindName(kindOf(s.type))), t: esc(s.name), nav: 'chain' };
+    if (s.unknown || !quiet) { S.cur = s.unknown ? null : S.cur; headPut(top); }
+    if (s.unknown) { el.pn.innerHTML = '<p class="mu">' + (S.types ? '블록 목록에 없는 블록이라 이 칸을 열 수 없음 · 기기 화면에서' : '블록 목록을 못 읽어 이 칸을 열 수 없음 · 다시 읽기') + '</p>'; return; }
+    if (!quiet) el.pn.innerHTML = '<p class="mu">' + esc(s.name) + ' 읽는 중</p>';
     Promise.all([S.meta[s.path] || api.meta(s.path), api.get(s.path)]).then(function (r) {
       if (my !== S.seq) return;
       S.meta[s.path] = r[0];
@@ -1221,7 +1364,8 @@
         S.chk = null;
         if (s.name === s.type) S.bad[s.type] = 1;
         S.cur = { s: s, meta: {}, v: {} };
-        el.pn.innerHTML = '<div class="bh"><h2><small>' + n + '번 칸</small>' + esc(s.name) + '</h2>' + shutBtn() + '</div><div class="sec"><h3>자리</h3><div class="row3">' + rmBtn() +
+        headPut(top);
+        el.pn.innerHTML = '<div class="sec"><h3>자리</h3><div class="row3">' + rmBtn() +
           '</div></div><p class="mu">기기 API에 이 블록이 없음 · 기기 화면에서 조정</p>';
       } else fail(e);
     });
@@ -1280,7 +1424,7 @@
   // VIEW.blockDup, 빼기). Value cells follow canDo('edit'); a value moved while another write is on the way is not sent
   // and says so (busyNow), so they do not wait on S.busy. Drawn again, the page of values shown stays (VIEW.knobsShown)
   function drawBlock(s, meta, v) {
-    var h = '', own = [], com = [], k, e = canDo('edit'), on = meta.On && kind(meta.On) === 'bool', sl = sceneLine(s), kd = kindOf(s.type), md, nav;
+    var h = '', own = [], com = [], k, e = canDo('edit'), on = meta.On && kind(meta.On) === 'bool', sl = sceneLine(s), kd = kindOf(s.type), md, kn;
     function rows(l) { for (var i = 0, x = ''; i < l.length; i++) x += rowHtml(l[i], meta[l[i]], v[l[i]]); return x; }
     // v0.30.0 at: when these values were read (drawn again without a read they keep it), for preRead
     S.cur = { s: s, meta: meta, v: v, at: S.cur && S.cur.v === v ? S.cur.at : Date.now(), px: (S.cur && S.cur.s.path === s.path && S.cur.px) || {} };
@@ -1292,14 +1436,17 @@
       if (!meta.hasOwnProperty(k) || HIDE[k] || md.k.indexOf(k) >= 0 || !meta[k] || typeof meta[k] !== 'object' || meta[k].type === 'object' || meta[k].type === 'array') continue;
       (COMMON.test(k) ? com : own).push(k);
     }
-    nav = VIEW.blockNav ? VIEW.blockNav(s) : '';
-    h += '<div class="bh' + (nav ? ' nv' : '') + ' k-' + kd + '">' + plate(kd, (on && !v.On ? ' off' : '') + ' big', 27) + '<h2><small>' + s.n + '번 칸 ' + kindName(kd) + '</small>' + esc(s.name) + '</h2>' + (on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (e ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '" aria-label="지금 ' + (v.On ? '켜짐' : '꺼짐') + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '') + shutBtn() + '</div>' +
-      nav + (e ? '' : '<p class="hint">' + esc(whyNot('edit')) + '</p>') +
-      md.h + (VIEW.start ? VIEW.start(s, meta, v) : '') +
-      (VIEW.knobs ? VIEW.knobs(s, meta, v, own, com) : (own.length ? '<div class="sec"><h3>값</h3>' + rows(own) + '</div>' : '') + (com.length ? '<div class="sec"><h3>블록 공통</h3>' + rows(com) + '</div>' : '')) +
-      (sl ? '<div class="sec" id="frr-bsc">' + bsHtml(s, sl) + '</div>' : '') +
+    headPut({ k: kd, p: plate(kd, (on && !v.On ? ' off' : '') + ' hp', 22), s: s.n + '번 칸 ' + kindName(kd), t: esc(s.name), nav: 'chain', gr: true,
+      x: on ? '<button type="button" class="tg' + (v.On ? ' on' : '') + '" data-a="on"' + (e ? '' : ' disabled') + ' aria-pressed="' + !!v.On + '" aria-label="지금 ' + (v.On ? '켜짐' : '꺼짐') + '">' + (v.On ? '켜짐' : '꺼짐') + '</button>' : '' });
+    // v0.38.0 the knobs first: over them only the models (one row) and the starting points (one row)
+    h = (md.h || VIEW.start) ? '<div class="tpr">' + md.h + (VIEW.start ? VIEW.start(s, meta, v) : '') + '</div>' : '';
+    kn = VIEW.knobs ? VIEW.knobs(s, meta, v, own, com) : { h: (own.length ? '<div class="sec"><h3>값</h3>' + rows(own) + '</div>' : '') + (com.length ? '<div class="sec"><h3>블록 공통</h3>' + rows(com) + '</div>' : ''), g: [] };
+    h += kn.h +
+      (sl ? '<div class="sec" id="frr-bsc" data-g="scene">' + bsHtml(s, sl) + '</div>' : '') +
       '<div class="sec"><h3>자리</h3><div class="row3">' + (VIEW.blockMove ? VIEW.blockMove(s) : '') + (VIEW.blockDup ? VIEW.blockDup(s) : '') + rmBtn() + '</div></div>' + saveLine('블록');
     el.pn.innerHTML = h;
+    if (sl && kn.g.length > 2) kn.g.push({ v: 'scene', t: 'Scene' });
+    grPut(kn.g);
     if (VIEW.knobsShown) VIEW.knobsShown(s);
   }
   function rmBtn() { return '<button type="button" class="dg" data-a="rm" data-can="edit"' + (canDo('edit') && !S.busy ? '' : ' disabled') + '>빼기</button>'; }
@@ -1316,8 +1463,9 @@
     var l = addable(), em = [], i, q = '', h, qe = el.pn.querySelector('#frr-q');
     if (S.sheet === 'add' && qe) q = qe.value;
     for (i = 0; i < S.slots.length; i++) if (S.slots[i].empty) em.push(S.slots[i].n);
-    h = '<div class="bh"><h2><small>' + (n ? n + '번 칸: 빈 칸' : '빈 칸 고르기') + '</small>블록 넣기</h2>' + shutBtn() + '</div>';
-    if (!canDo('edit')) { el.pn.innerHTML = h + '<p class="mu">' + esc(whyNot('edit')) + '</p>'; return; }
+    headPut({ s: n ? n + '번 칸: 빈 칸' : '빈 칸 고르기', t: '블록 넣기' });
+    h = '';
+    if (!canDo('edit')) { el.pn.innerHTML = ''; return; }
     if (!em.length) { el.pn.innerHTML = h + '<p class="mu">빈 칸 없음 · 블록을 빼면 빈 칸이 생김</p>'; return; }
     h += '<div class="sec"><h3>넣을 칸</h3><div class="slots">';
     for (i = 0; i < em.length; i++) h += '<button type="button" data-a="pick" data-v="' + em[i] + '" aria-pressed="' + (em[i] === n) + '" aria-label="' + em[i] + '번 칸">+' + em[i] + '</button>';
@@ -1484,6 +1632,10 @@
   // (GPT review UX): 저장 on a TST rig, 복사본 만들기 on any other rig (none while writing is stopped). v0.31.0 (plan
   // v0.31.0 R2): a song rig alone has no lock box, the chip 곡 Rig · 읽기만 and 복사본 만들기 say it; what stops the copy does
   function drawLock() {
+    drawLk();
+    wyDraw();
+  }
+  function drawLk() {
     var r = S.rigs || {}, w = canDo('save'), list = rigList(r), why = whyNot('edit'), held = S.held && r.loadedName === S.held, more;
     el.save.hidden = !w;
     el.save.disabled = S.busy;
@@ -1507,10 +1659,12 @@
     if (!c || !c.meta[k] && k !== 'On') return;
     c.v[k] = v;
     if (k === 'On') {
-      b = el.pn.querySelector('[data-a="on"]');
+      b = el.bt.querySelector('[data-a="on"]');
+      el.bt._h = '';
       if (b) { b.textContent = v ? '켜짐' : '꺼짐'; b.className = 'tg' + (v ? ' on' : ''); b.setAttribute('aria-pressed', !!v); b.setAttribute('aria-label', '지금 ' + b.textContent); }
-      x = el.pn.querySelector('.bh .pl');
-      if (x) x.className = 'pl k-' + kindOf(c.s.type) + (v ? '' : ' off') + ' big';
+      x = el.bt.querySelector('.pl');
+      if (x) x.className = 'pl k-' + kindOf(c.s.type) + (v ? '' : ' off') + ' hp';
+      navDraw('chain');
       if (VIEW.valShown) VIEW.valShown(k, v);
       return;
     }
@@ -3345,9 +3499,9 @@
   // v0.29.0: to a section of the open sheet: its head right under the sheet's sticky head (or the sheet at its end), the
   // focus on its first button. No request, so it works while a write is on the way
   ACT.scgo = function (t) {
-    var s = el.pn.querySelector(t.getAttribute('data-v') === 'swap' ? '[data-swap]' : '[data-copy]'), b = el.pn.querySelector('.bh');
+    var s = el.pn.querySelector(t.getAttribute('data-v') === 'swap' ? '[data-swap]' : '[data-copy]');
     if (!s) return;
-    el.sh.scrollTop += s.getBoundingClientRect().top - el.sh.getBoundingClientRect().top - (b ? b.offsetHeight : 0);
+    el.sh.scrollTop += s.getBoundingClientRect().top - el.hd.getBoundingClientRect().bottom;
     fGo(s.querySelector('button'));
   };
   ACT.scswap = function (t) { sceneSwap(S.view, +t.getAttribute('data-v')); };
@@ -6196,22 +6350,20 @@
   // ·
   // ·
   // ---- [KN] 노브 화면 (v270/knob only)
-  // plan v0.27.0 A 블록 화면 and knob: the block sheet's values as knob pages of six (2 x 3) in a pager that scrolls
-  // sideways (a swipe, or ‹ › of its head), the block's own keys on '값' pages and the Advanced Block Edit keys (COMMON)
-  // from a new page on '블록 공통' pages; all pages are drawn at once and the page shown is kept per block path (KN.pg)
-  // and set again after every draw of the same block (a read of the screen draws the sheet again). The dial of a number
+  // v0.38.0 (the owner: the knobs first, all of them on one screen that scrolls; before it pages of six): the block's own keys in their groups
+  // (KO), then the Advanced Block Edit keys and the busses (COMMON) as 블록 공통, one under the other, two in a row (more where the screen is
+  // wide). With more than two groups their names stand as chips in the sheet's head (grPut). Of a doubled block one side shows, the one the
+  // Scene now plays until the other is pressed (vwSide), with what both share. The dial of a number
   // cell (core rowHtml) is a track and turns as it looks (v0.34.2): a finger on it, or on its number, that moves sideways
   // takes the value along at once, relative to where it was (nothing jumps to the finger); while it is down the track is as
-  // wide as the cell and its width is the whole range (touch-action pan-y: up or down scrolls the sheet, and a page is
-  // turned by a swipe that starts beside a track). Snapped to the key's step, sent as the slider sends while it moves (send
+  // wide as the cell and its width is the whole range (touch-action pan-y: up or down scrolls the sheet). Snapped to the key's step, sent as the slider sends while it moves (send
   // drag: the 2 s rig window, one PUT per 80 ms, the newest wins) and released once (the device value read back); a press
-  // that moves KN_SLOP px or less is a tap (number entry). The sheet's ‹ › open the nearest block before or after (a read, as
-  // a tap on it). Nothing here writes but through send
-  // KN: pg (block path → { k: the first key of the page shown, side: the one that played then }), at (that page's index), dbl and
-  // side (Doubling and the side playing as drawn), on (the listeners on root are in), drag (the finger on a track: id, t the dial, k,
+  // that moves KN_SLOP px or less is a tap (number entry). Nothing here writes but through send
+  // KN: vs ({ path, side }: the side pressed in the row over the knobs, null: the one the Scene plays), y (block path → how far its sheet was
+  // scrolled, while the sheet stays open) and to (the block it goes back for when it is drawn), dbl (Doubling as drawn), on (the listeners on root are in), drag (the finger on a track: id, t the dial, k,
   // path, x0, y0, v0, c where 0 lies on it or null, w its width in px once it turns, last sent, on: it turns, sent, stop:
   // refused while another write was on the way), skip (the time a drag ended: the click its release makes is not a tap)
-  var KN = { pg: {}, at: 0, dbl: undefined, side: '', on: false, drag: null, skip: 0 };
+  var KN = { vs: null, y: {}, to: '', dbl: undefined, on: false, drag: null, skip: 0 };
   // a move of KN_SLOP px decides: sideways turns the value, up or down is the sheet's. KN_CATCH: how far a value that comes to 0
   // from one side stays there before it goes on (no value is left out)
   var KN_SLOP = 4, KN_CATCH = 8;
@@ -6231,21 +6383,6 @@
     d.x0 += dx > 0 ? KN_SLOP : -KN_SLOP;
     return 1;
   }
-  // the slot of the nearest block before (d -1) or after (d 1) slot n that opens (not empty, not known by number only)
-  function knNear(n, d) {
-    for (var i = n + d; i >= 1 && i <= S.slots.length; i += d) if (S.slots[i - 1] && !S.slots[i - 1].empty && !S.slots[i - 1].unknown) return i;
-    return 0;
-  }
-  VIEW.blockNav = function (s) {
-    var a = knNear(s.n, -1), b = knNear(s.n, 1), x = a && S.slots[a - 1], y = b && S.slots[b - 1];
-    if (!a && !b) return '';
-    return '<div class="bnav">' + (a ? '<button type="button" data-a="blk" data-v="-1" aria-label="앞 블록 ' + a + '번 ' + esc(x.name) + '">' + sg('prev', 18) + '<span>' + a + ' ' + esc(x.name) + '</span></button>' : '') +
-      (b ? '<button type="button" data-a="blk" data-v="1" aria-label="뒤 블록 ' + b + '번 ' + esc(y.name) + '"><span>' + b + ' ' + esc(y.name) + '</span>' + sg('next', 18) + '</button>' : '') + '</div>';
-  };
-  ACT.blk = function (t) {
-    var n = S.sel && knNear(S.sel, +t.getAttribute('data-v') < 0 ? -1 : 1);
-    if (n) openSlot(n);
-  };
   // v0.34.2 the order of the values: what a player turns first stands first. KO: per kind of block (KD) the groups [word,
   // 'Key Key …', late] in the order shown; *num, *sw and *txt take the keys no group names (numbers; choices and on/off;
   // texts) in the unit's order, so nothing is left out. KO_X: what every kind has besides, after its own groups: families of
@@ -6253,7 +6390,7 @@
   var KO = {
       amp: [['게인', 'GainA GainB GainC Gain GainSwitch'], ['톤', 'Bass Mid Treble Presence Resonance'], ['음량', 'Master Level'], ['톤', 'MidFreq Damping Chug Sag'], ['노브', '*num'], ['스위치', 'Bright Bottom MidBoost CabOff *sw'], ['음량', 'Trim'],
         ['트레몰로', 'Tremolo Intensity TremSync TremSpeed_Synced TremSpeed TremDepth', 2], ['코러스', 'ChorusMode StereoAmp', 2], ['디스토션', 'JCDistortion', 2]],
-      eq: [['밴드 1', 'Gain1 Freq1'], ['밴드 2', 'Gain2 Freq2'], ['밴드 3', 'Gain3 Freq3'], ['밴드 4', 'Gain4 Freq4'], ['Q', 'Q1 Q2 Q3 Q4'], ['노브', '*num'], ['스위치', 'Type1 Type4 *sw']],
+      eq: [['밴드', 'Gain1 Freq1 Gain2 Freq2 Gain3 Freq3 Gain4 Freq4'], ['Q', 'Q1 Q2 Q3 Q4'], ['노브', '*num'], ['스위치', 'Type1 Type4 *sw']],
       '': [['노브', '*num'], ['스위치', '*sw']] },
     KO_D = ['더블링', 'Doubling DoubleMode Width Balance', 1], KO_T = ['정보', '*txt', 2],
     KO_X = [['드로바', /^Drawbar/], ['비브라토', /^Vib/], ['로터리', /^Rot/], ['탭 1', /^Tap1/], ['탭 2', /^Tap2/], ['탭 3', /^Tap3/], ['탭 4', /^Tap4/], ['아르페지오', /^Arp/], ['음 추적', /^PPT/]];
@@ -6275,17 +6412,30 @@
     function sc(a) { return a.map(function (y) { return a.length > 2 ? y.short : y.label; }).join(' · '); }
     return { on: !meta.Doubling || v.Doubling !== false, both: both, now: n, w: kindOf(s.type) === 'cab' ? '캐비닛' : '앰프', sc: { A: sc(l.A), B: sc(l.B) } };
   }
-  // the pages: [words, keys, common], six keys to a page: the block's own keys in the order of KO, a doubled block side by side
-  // (the one that plays now first, side B only while Doubling is on), the common keys and the busses from a new page
-  function knPages(s, meta, v, own, com) {
-    var sd = knSides(s, meta, v), g = (KO[kindOf(s.type)] || KO['']).slice(), out = [], f = {}, has = {}, i, j, k, b, q, w, l, fl;
-    function add(l, side, com) {
-      var n, p, a, x;
-      for (n = 0; n < l.length; n += 6) {
-        p = l.slice(n, n + 6);
-        a = side ? [side] : [];
-        for (x = 0; x < p.length; x++) if (a.indexOf(p[x][0]) < 0) a.push(p[x][0]);
-        out.push([a.slice(0, side ? 3 : 4).join(' · ').replace(/ · 밴드 /g, ' · '), p.map(function (y) { return y[1]; }), com]);
+  // the side of a doubled block its sheet shows: the one pressed there, else the one the Scene now plays ('' : one side only). What is
+  // turned, typed or set from a starting point goes to the keys on the screen, so to this side
+  function vwSide(s, sd) { return !sd || !sd.on ? '' : KN.vs && KN.vs.path === s.path ? KN.vs.side : sd.now || 'A'; }
+  // the rows of the sheet's head (navDraw, grPut): another block, another Scene, a group
+  ACT.blk = function (t) { var n = +t.getAttribute('data-v'); if (n && n !== S.sel) openSlot(n); };
+  ACT.scv = function (t) { var n = +t.getAttribute('data-v'); if (n && n !== S.view) openScene(n); };
+  ACT.grp = function (t) { grGo(t.getAttribute('data-v')); };
+  ACT.side = function (t) {
+    var c = S.cur, v = t.getAttribute('data-v'), y = el.sh.scrollTop, b;
+    if (!c || S.sheet !== 'block' || !/^[AB]$/.test(v)) return;
+    KN.vs = { path: c.s.path, side: v };
+    drawBlock(c.s, c.meta, c.v);
+    el.sh.scrollTop = y;
+    if ((b = el.pn.querySelector('[data-a="side"][data-v="' + v + '"]'))) fGo(b);
+  };
+  // the groups [{ v: 'g<n>', t: word, k: keys }]: the block's own keys in the order of KO, a word of KO used twice is one group; of a
+  // doubled block the side shown, then what both share, then what comes late (KO), and last the common keys and the busses
+  function knGroups(s, meta, v, own, com) {
+    var sd = knSides(s, meta, v), vs = vwSide(s, sd), g = (KO[kindOf(s.type)] || KO['']).slice(), out = [], f = {}, has = {}, i, j, k, b, q, w, l, fl;
+    function add(l) {
+      for (var n = 0, x, y; n < l.length; n++) {
+        for (x = null, y = 0; y < out.length; y++) if (out[y].t === l[n][0]) x = out[y];
+        if (!x) out.push(x = { v: 'g' + out.length, t: l[n][0], k: [] });
+        x.k.push(l[n][1]);
       }
     }
     if (meta.Doubling) g.push(KO_D);
@@ -6297,7 +6447,7 @@
       k = own[i];
       if (/^(In|Out)-Bus$/.test(k)) continue;
       b = sd && /2$/.test(k) && meta[k.slice(0, -1)] ? 'B' : sd && meta[k + '2'] ? 'A' : '';
-      if (b === 'B' && !sd.on) continue;
+      if (b && (sd.on ? b !== vs : b === 'B')) continue;
       w = b === 'B' ? k.slice(0, -1) : k;
       q = has.hasOwnProperty(w) ? has[w] : null;
       for (j = 0; !q && j < g.length; j++) if (typeof g[j][1] !== 'string' && g[j][1].test(w)) q = [j, i];
@@ -6306,87 +6456,41 @@
       (f[fl] = f[fl] || []).push([g[q[0]][0], k, (g[q[0]][2] || 0) * 1e6 + q[0] * 1e3 + q[1]]);
     }
     for (k in f) f[k].sort(function (x, y) { return x[2] - y[2]; });
-    if (sd && sd.on) {
-      b = sd.now === 'B' ? ['B', 'A'] : ['A', 'B'];
-      for (i = 0; i < 2; i++) add(f[b[i] + '0'] || [], sd.w + ' ' + b[i], 0);
-      add(f['1'] || [], '', 0);
-      for (i = 0; i < 2; i++) add(f[b[i] + '2'] || [], sd.w + ' ' + b[i], 0);
-    } else add(f['0'] || [], '', 0);
-    add(com.concat(own.filter(function (x) { return /^(In|Out)-Bus$/.test(x); })).map(function (x) { return ['블록 공통', x]; }), '', 1);
+    if (sd && sd.on) { add(f[vs + '0'] || []); add(f['1'] || []); add(f[vs + '2'] || []); }
+    else add(f['0'] || []);
+    add(com.concat(own.filter(function (x) { return /^(In|Out)-Bus$/.test(x); })).map(function (x) { return ['블록 공통', x]; }));
     return out;
   }
-  // the head (what the page shown holds, ‹ ›: off at either end) and the pager; no keys: nothing. The page is kept by its first
-  // key (KN.pg), and only while the same side plays
+  // { h: the html, g: the groups for the row of chips }. The word of the first group is for a screen reader only: nothing stands over the knobs
   VIEW.knobs = function (s, meta, v, own, com) {
-    var l = knPages(s, meta, v, own, com), sd = knSides(s, meta, v), n = l.length, p = 0, i, j, h = '', q = KN.pg[s.path];
+    var l = knGroups(s, meta, v, own, com), sd = knSides(s, meta, v), i, j, h = '', x;
     knHook();
     KN.dbl = v.Doubling + '|' + v.DoubleMode;
-    KN.side = sd ? sd.now : '';
-    if (!n) return '';
-    for (i = 0; q && q.side === KN.side && i < n; i++) if (l[i][1].indexOf(q.k) >= 0) p = i;
-    KN.at = p;
-    for (i = 0; i < n; i++) {
-      h += '<div class="kpg" data-pg="' + i + '"><h3 class="vh">' + l[i][0] + '</h3>';
-      for (j = 0; j < l[i][1].length; j++) h += rowHtml(l[i][1][j], meta[l[i][1][j]], v[l[i][1][j]]);
-      h += '</div>';
+    for (i = 0; i < l.length; i++) {
+      // which Scenes play which side, where the doubling is set
+      x = l[i].t === KO_D[0] && sd && sd.on && (sd.sc.A || sd.sc.B) ? '<span>' + esc([sd.sc.A && 'A: ' + sd.sc.A, sd.sc.B && 'B: ' + sd.sc.B].filter(Boolean).join(' / ')) + '</span>' : '';
+      h += '<div class="kgp"><h3 data-g="' + l[i].v + '"' + (i ? '' : ' class="kg0"') + '>' + l[i].t + x + '</h3><div class="kpg">';
+      for (j = 0; j < l[i].k.length; j++) h += rowHtml(l[i].k[j], meta[l[i].k[j]], v[l[i].k[j]]);
+      h += '</div></div>';
     }
-    // v0.34.0 a point per page, a ring for 블록 공통 (knHead moves .on)
-    for (i = 0, j = ''; i < n; i++) j += '<i class="' + (l[i][2] ? 'com' : '') + (i === p ? ' on' : '') + '"></i>';
-    return '<div class="sec k-' + kindOf(s.type) + '"><p id="frr-kph" class="kph' + (n > 6 ? ' many' : '') + '"><span aria-live="polite">' + knWords(l[p][0], p, n) + '</span>' + (n < 2 ? '' :
-      '<i class="kpd" aria-hidden="true">' + j + '</i><button type="button" data-a="pg" data-v="-1" aria-label="앞 쪽"' + (p ? '' : ' disabled') + '>' + sg('prev', 20) + '</button><button type="button" data-a="pg" data-v="1" aria-label="뒤 쪽"' + (p < n - 1 ? '' : ' disabled') + '>' + sg('next', 20) + '</button>') +
-      '</p><div class="kp" id="frr-kp">' + h + '</div></div>';
+    return { h: h && '<div class="kgs k-' + kindOf(s.type) + '" id="frr-kp">' + h + '</div>', g: l };
   };
-  // the words of a page; where it stands among the others is for a screen reader (the points show it)
-  function knWords(w, i, n) { return esc(w) + (n < 2 ? '' : '<span class="vh"> ' + (i + 1) + '/' + n + '</span>'); }
-  // Doubling or DoubleMode turned: side B's pages and its model come or go at once
+  // Doubling or DoubleMode turned: the row of the sides, side B and its model come or go at once
   VIEW.valShown = function (k) {
     var c = S.cur, a = root && root.activeElement, y;
     if (!/^Doubl(ing|eMode)$/.test(k) || !c || c.v.Doubling + '|' + c.v.DoubleMode === KN.dbl || (VIEW.modelOpen && VIEW.modelOpen())) return;
     a = a && a.closest && a.closest('[data-k="' + k + '"]');
     y = el.sh.scrollTop;
-    KN.pg[c.s.path] = { k: k, side: (knSides(c.s, c.meta, c.v) || { now: '' }).now };
     drawBlock(c.s, c.meta, c.v);
     el.sh.scrollTop = y;
     if (a && (a = el.pn.querySelector('[data-k="' + k + '"] [data-a="tg"]'))) fGo(a);
   };
   function knBox() { return el.pn && el.pn.querySelector ? el.pn.querySelector('#frr-kp') : null; }
-  // the page shown: the one whose start is nearest the pager's scroll
-  function knAt(p) {
-    var c = p.children, i, b = 0, d, m = Infinity;
-    for (i = 0; i < c.length; i++) {
-      d = Math.abs(c[i].offsetLeft - c[0].offsetLeft - p.scrollLeft);
-      if (d < m) { m = d; b = i; }
-    }
-    return b;
-  }
-  function knHead(p, i) {
-    var c = p.children, hd = el.pn.querySelector('#frr-kph'), sp = hd && hd.querySelector('span'), b, t;
-    if (!c[i]) return;
-    t = c[i].querySelector('[data-k]');
-    KN.at = i;
-    if (S.cur && t) KN.pg[S.cur.s.path] = { k: t.getAttribute('data-k'), side: KN.side };
-    if (!sp) return;
-    t = knWords(c[i].querySelector('h3').textContent, i, c.length);
-    if (sp.innerHTML !== t) sp.innerHTML = t;
-    b = hd.querySelectorAll('[data-a="pg"]');
-    if (b.length === 2) { b[0].disabled = !i; b[1].disabled = i >= c.length - 1; }
-    for (b = hd.querySelectorAll('.kpd i'), t = 0; t < b.length; t++) b[t].className = b[t].className.replace(/ ?on$/, '') + (t === i ? ' on' : '');
-  }
-  function knGo(p, i) {
-    var c = p.children;
-    if (!c[i]) return;
-    p.scrollLeft = c[i].offsetLeft - c[0].offsetLeft;
-    knHead(p, i);
-  }
-  ACT.pg = function (t) {
-    var p = knBox();
-    if (p) knGo(p, Math.max(0, Math.min(p.children.length - 1, knAt(p) + (+t.getAttribute('data-v') < 0 ? -1 : 1))));
-  };
-  // after a draw of the sheet: the page kept for this block; a finger still on a dial of it goes on with the dial drawn now
+  // after a draw of the sheet a finger still on a dial of it goes on with the dial drawn now
   VIEW.knobsShown = function (s) {
     var p = knBox(), d = KN.drag, t;
     if (!p) return;
-    knGo(p, Math.min(p.children.length - 1, KN.at || 0));
+    if (KN.to === s.path) { KN.to = ''; if (KN.y[s.path]) el.sh.scrollTop = KN.y[s.path]; }
     t = d && d.on && d.path === s.path ? p.querySelector('.kc[data-k="' + d.k.replace(/["\\]/g, '\\$&') + '"] .kd') : null;
     if (t) {
       d.t = t;
@@ -6447,11 +6551,10 @@
     if (ev.type === 'pointerup') KN.skip = Date.now();
     if (d.sent && !d.stop && S.cur && S.cur.s.path === d.path) send(d.k, d.last, true);
   }
-  // the listeners on root, added once from the first draw of the pages (as ldHook): the head follows the pager's scroll
+  // the listeners on root, added once from the first draw of the knobs (as ldHook)
   function knHook() {
     if (KN.on || !root || !root.addEventListener) return;
     KN.on = true;
-    root.addEventListener('scroll', function (ev) { var p = ev.target; if (p && p.id === 'frr-kp' && p === knBox()) knHead(p, knAt(p)); }, true);
     root.addEventListener('pointerdown', knDown);
     root.addEventListener('pointermove', knMove);
     root.addEventListener('pointerup', knUp);
@@ -6481,7 +6584,7 @@
   // there neither. The first value refused, read back different or not read back stops the row, the block is read once and the
   // line says which are in. On a Rig that is only read a chip opens the question of 복사본 만들기 and sends nothing.
   // ST: u (block path -> what 되돌리기 puts back: { rig, m: the block as it was (its models), l: [{ k, from: as read before the first
-  // chip }], said, bad, is: [{ k, v }] the values said speaks of }; stOff ends all of them), run
+  // chip }] }; stOff ends all of them), run
   // ({ path, i: the chip, w: words } while values go out), bpm ({ rig, v: the Rig's tempo or null }), tm (its description), kt (the
   // knob whose line is open: { path, k })
   var ST = { u: {}, run: null, bpm: null, tm: null, kt: null }, ST_BPM = 120, ST_RIG = '/Evil/Engine/Patch/Rig';
@@ -6528,8 +6631,8 @@
   // the values of starting point u for this block: [{ k, v, t (the time), soft (not heard: the ms beside a
   // division, for the knob to say the same; before the division, and a unit that keeps its own ms does not stop the row) }], with .bpm where a tempo had to be taken for granted; null: it does not fit. The first number of the point, and
   // its time, have to be there; of the rest one may be missing on a block it was not made for
-  // does the Scene play side B of this block (the block doubled: with 더블링 off it is side A alone, whatever the Scene says)
-  function stB(s, meta, v) { var d = knSides(s, meta, v); return !!d && d.on && d.now === 'B'; }
+  // does the sheet show side B of this block (the block doubled: with 더블링 off it is side A alone, whatever the Scene says)
+  function stB(s, meta, v) { return vwSide(s, knSides(s, meta, v)) === 'B'; }
   function stFit(s, meta, v, u, mine) {
     var can = {}, out = [], miss = 0, n = 0, first = true, sd = stB(s, meta, v), b = u[3], i, k, m, x, ks, kt, sy = 'Sync', t = null, o;
     for (k in meta) if (own(meta, k) && meta[k] && !HIDE[k] && !own(can, stName(s, k))) can[stName(s, k)] = k;
@@ -6596,6 +6699,8 @@
   function stOff() {
     ST.u = {};
     ST.kt = null;
+    KN.vs = null;
+    KN.y = {};
     for (var i = 0; i < S.log.length; i++) S.log[i].k = '';
   }
   api.put = (function (f) { return function (p, o) { if (p === '/Evil/Engine/Patch/Chain') stOff(); return f(p, o); }; })(api.put);
@@ -6606,17 +6711,19 @@
     for (i = 0; i < u.l.length; i++) if (!near(c.meta[u.l[i].k], u.l[i].from, c.v[u.l[i].k])) return u;
     return null;
   }
-  // the side of a doubled block the values go to, in words: the one the Scene now plays, as its knobs come first ('' one side only)
-  function stSide(c) { var d = knSides(c.s, c.meta, c.v); return d && d.on ? d.w + ' ' + (d.now || 'A') : ''; }
+  // the side of a doubled block the values go to, in words: the one the sheet shows ('' one side only)
+  function stSide(c) { var d = knSides(c.s, c.meta, c.v), v = vwSide(c.s, d); return v && d.w + ' ' + v; }
   VIEW.start = function (s, meta, v) {
     var l = stList(s, meta, v), i, h = '', w = stSide({ s: s, meta: meta, v: v });
     if (!l.length) return '';
     for (i = 0; i < l.length; i++) h += '<button type="button" data-a="start" data-v="' + l[i][2] + '" data-busy' + (S.busy ? ' disabled' : '') + ' aria-pressed="false">' + esc(l[i][0][0]) + '<small></small></button>';
-    return '<div class="sec stv" id="frr-stv" data-sd="' + w + '"><h3>시작값' + (w ? '<span>' + w + '</span>' : '') + '</h3><div class="stc" role="group" aria-label="시작값">' + h + '</div><div class="stl" id="frr-stl" hidden></div></div>';
+    // v0.38.0 one row: the word, the chips, 되돌리기 while there is something to take back. What was set says the line at the bottom (방금)
+    return '<div class="stv" id="frr-stv" data-sd="' + w + '"><h3>시작값</h3><div class="stc" role="group" aria-label="시작값' + (w ? ' ' + w : '') + '">' + h + '</div>' +
+      '<button type="button" class="stb" data-a="stback" data-can="edit" aria-label="시작값 되돌리기" hidden>되돌리기</button></div>';
   };
-  // the chips and the line under them follow the values (a chip is lit while the block holds its values) and the run
+  // the chips follow the values (a chip is lit while the block holds its values) and the run
   function stLook() {
-    var c = S.cur, b = el.pn && el.pn.querySelector ? el.pn.querySelector('#frr-stv') : null, l, i, j, q, r, u, h, x;
+    var c = S.cur, b = el.pn && el.pn.querySelector ? el.pn.querySelector('#frr-stv') : null, l, i, j, q, r, h, x;
     if (!b || !c) return;
     // the Scene plays the other side since: its own starting points
     if (b.getAttribute('data-sd') !== stSide(c)) { b.outerHTML = VIEW.start(c.s, c.meta, c.v); b = el.pn.querySelector('#frr-stv'); if (!b) return; }
@@ -6629,11 +6736,9 @@
       h = x && x[1].bpm ? x[1].bpm + ' BPM' : '';
       if (q[i].lastChild.textContent !== h) q[i].lastChild.textContent = h;
     }
-    u = stRec(c);
-    h = r ? '<span>' + esc(r.w) + '</span>' : !u ? '' : '<span' + (u.bad && !(u.is && !stIs(c, u.is)) ? ' class="bad"' : '') + '>' + (u.is && !stIs(c, u.is) ? '시작값 뒤에 고친 값 있음' : esc(u.said).replace('안 들어감', '안&nbsp;들어감')) + (c.v.On === false ? ' · 블록 꺼짐' : '') + '</span>' +
-      '<button type="button" data-a="stback" data-can="edit"' + (canDo('edit') && !S.busy ? '' : ' disabled') + '>되돌리기</button>';
-    q = b.querySelector('#frr-stl');
-    if (q._h !== h) { q._h = h; q.innerHTML = h; q.hidden = !h; }
+    q = b.querySelector('.stb');
+    q.hidden = !stRec(c) || !!r;
+    q.disabled = !canDo('edit') || S.busy;
   }
   // the Rig's tempo, read at the press: ST.bpm.v, null where the unit has none there or the Rig follows the tapped one
   function stTempo() {
@@ -6783,12 +6888,9 @@
         }
         // what stood there before the first chip of this block is what 되돌리기 puts back, kept before anything goes out
         if (!back && todo.length) {
-          rec = stRec({ s: s, meta: c.meta, v: r }) || { rig: k0, m: r, l: [], said: '', bad: false, is: null };
+          rec = stRec({ s: s, meta: c.meta, v: r }) || { rig: k0, m: r, l: [] };
           for (j = 0, l = {}; j < rec.l.length; j++) l[rec.l[j].k] = 1;
           for (j = 0; j < todo.length; j++) if (!own(l, todo[j].k)) rec.l.push({ k: todo[j].k, from: todo[j].from });
-          rec.said = '멈춤 · 들어간 값 있음';
-          rec.bad = true;
-          rec.is = null;
           ST.u[s.path] = rec;
         }
         return next(0);
@@ -6804,19 +6906,11 @@
       if (back) delete ST.u[s.path];
       r = r || {};
       f.forEach(function (x) { if (!own(r, x.k)) r[x.k] = x.v; });
-      t = back ? '값 ' + todo.length + '개 · 시작값 누르기 전으로' : stSay(c, f, use, r, function () { return true; });
-      if (!back && ST.u[s.path]) stKeep(t, false, r, f);
+      t = back ? '값 ' + todo.length + '개 · 시작값 누르기 전으로' : stSay(c, f, use, r, function () { return true; }) + (c.v.On === false ? ' · 블록 꺼짐' : '');
       again();
       ldSay(word + ' · ' + t + (todo.length ? '' : ' · 이미 같음, 보낸 것 없음'));
       stLook();
     }).then(null, function (e) { stop(e, null); });
-    // the line of a record and the values it speaks of, as read
-    function stKeep(t, no, r, l) {
-      var u = ST.u[s.path];
-      u.said = t;
-      u.bad = no;
-      u.is = l.filter(function (x) { return !x.soft && own(r, x.k); }).map(function (x) { return { k: x.k, v: r[x.k] }; });
-    }
     function ended() { S.busy = false; S.job = ''; ST.run = null; }
     // the model or the form of the block was one of the values, or the unit has another now: its keys are read again
     function again(e) { if ((e && e.st === 'type') || todo.some(function (x) { return x.k === 'Type'; })) { delete S.meta[s.path]; if (open() && S.shown) openSlot(s.n, true); } }
@@ -6835,7 +6929,6 @@
         if (!r) { got = todo.slice(0, sent); r = {}; for (i = 0; i < got.length; i++) r[got[i].k] = got[i].v; }
         no = todo.filter(function (x) { return !x.soft && got.indexOf(x) < 0; }).map(function (x) { return keyShow2(s, x.k); });
         t = (back ? '되돌리기 멈춤' : '멈춤') + ' · 들어감: ' + (stSay(c, f, use, r, function (x) { return got.indexOf(x) >= 0; }) || '없음') + (no.length ? ' · 안 들어감: ' + no.join(', ') : '');
-        if (tried && ST.u[s.path]) stKeep(t, true, r, f);
         again(e);
         ldSay(word + ': ' + t + ' · ' + why(e));
         stLook();
@@ -6907,8 +7000,8 @@
     ST.kt = ST.kt && ST.kt.path === c.s.path && ST.kt.k === k ? null : { path: c.s.path, k: k };
     ktDraw();
   };
-  // a sheet opened from the chain starts with no line open
-  modeEnd = (function (f) { return function (why) { f(why); if (why === 'sheet') ST.kt = null; }; })(modeEnd);
+  // a sheet opened from the chain starts with no line open and on the side the Scene plays
+  modeEnd = (function (f) { return function (why) { f(why); if (why === 'sheet') ST.kt = KN.vs = null; }; })(modeEnd);
   VIEW.valShown = (function (f) { return function (k, v) { f(k, v); stLook(); }; })(VIEW.valShown);
   VIEW.knobsShown = (function (f) {
     return function (s) {
@@ -6927,7 +7020,7 @@
   // kindOf(type): the id of the kind of a block, always from slot.type (never slot.name, 'Para EQ 2' for a second one): the
   // whole name without marks and case, the unit's longer spellings (KD_AL, as tools/validate_rigdesign.py has them), without a
   // trailing 2 or 3, then the words of KD_RE, the first that fits; else 'etc' (그 밖). kindName(id); sg(id, px): a sign;
-  // plate(id, cls, px): the plate, cls ' off' ' kep' ' nr' ' unk' ' sm' ' xs' ' big'
+  // plate(id, cls, px): the plate, cls ' off' ' kep' ' nr' ' unk' ' sm' ' xs' ' hp'
   var KD_AL = { hybridsynth: 'hybrid', db33organ: 'db33', electricpiano: 'electric', buddabudwah: 'budwah', d1distortion: 'd1dist', acousticsim: 'acoustsim', '10freqeq': 'tenfreqeq', ir2048samples: 'ir', ir1024samples: 'ir1024' },
     KD_RE = [['voc', /vocal|vocoder|de-?ess|auto-?tune|synth|organ|piano|seq|splic/i], ['cab', /\bcab\b|\bir\b|impulse/i], ['amp', /\bamp\b|clone|\bnam\b|neural/i], ['comp', /comp|gate|pressor|slammer|limit|noise/i],
       ['wah', /wah|filter/i], ['eq', /\beq\b|acoust/i], ['delay', /delay|echo|doubler/i], ['reverb', /verb|shimmer|spring/i], ['pitch', /pitch|harm|octave|wham|tune|string/i],
@@ -6974,6 +7067,7 @@
     rd: 'M20 12a8 8 0 1 1-2.4-5.7M20 3.8v4.7h-4.7',
     sel: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17M8.3 12.3l2.5 2.5 5-5.3',
     add: 'M12 6v12M6 12h12',
+    x: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
     prev: 'M14.5 6l-6 6 6 6',
     next: 'M9.5 6l6 6-6 6',
     grip: 'M4 9h16M4 15h16',
@@ -7514,12 +7608,12 @@
     if (go) {
       list = klHtml(addable(), 'frr-gq', function (i) { return 'data-a="gapadd" data-v="' + i + '"'; });
     }
-    if (!el.pn.querySelector('#frr-gh')) {
-      el.pn.innerHTML = '<div class="bh"><h2 id="frr-gh"></h2>' + shutBtn() + '</div><div id="frr-gtop"></div><div id="frr-glist"></div>';
+    headPut({ s: '사이에 넣기', t: esc(at ? at.w : k + '번 자리') });
+    if (!el.pn.querySelector('#frr-gtop')) {
+      el.pn.innerHTML = '<div id="frr-gtop"></div><div id="frr-glist"></div>';
       IN.h = {};
       KL.cur = '';
     }
-    gpPut('h', el.pn.querySelector('#frr-gh'), '<small>사이에 넣기</small>' + esc(at ? at.w : k + '번 자리'));
     gpPut('top', el.pn.querySelector('#frr-gtop'), top);
     if (gpPut('list', el.pn.querySelector('#frr-glist'), list)) {
       q = el.pn.querySelector('#frr-gq');
@@ -7822,25 +7916,23 @@
     var n = xo(m).strings[v], r = n === undefined ? null : mdRow(mdList(S.cur.s, k), n);
     return { n: n === undefined ? fmt(m, v) : n, o: r ? r[2] : '' };
   }
-  function mdIn(x) { return '<b>' + esc(x.n) + '</b>' + (x.o ? '<small>' + esc(x.o) + '</small>' : ''); }
-  // v0.34.2 the models of the block at the top of its sheet: an amp's Type, a cab's CabType with its MicType beside it. A doubled
-  // block has a row per side, the one that plays now first, with the Scenes that play it (knSides): in a Scene on amp B the first
-  // model is the one that is heard. Any other Type keeps its select. k: every key that stands here or waits for Doubling
+  // (the break shows where two models or two sides share the row: the name whole over two lines, else the original under it)
+  function mdIn(x) { return '<b>' + esc(x.n) + '</b>' + (x.o ? '<br><small>' + esc(x.o) + '</small>' : ''); }
+  // v0.38.0 the models over the knobs, one row: an amp's Type, a cab's CabType with its MicType beside it, any other Type as its select with
+  // the word before it. Of a doubled block first its two sides (ACT.side; the one that plays now first, with 지금), then the models of the side
+  // shown. k: every key that stands here or waits for its side or for Doubling
   VIEW.models = function (s, meta, v) {
-    var t = ['Type', 'CabType', 'MicType'].filter(function (k) { return meta[k]; }), sd = knSides(s, meta, v), k = t.slice(), h = '', o;
-    MC.sd[s.path] = sd && sd.on ? sd.w : '';
+    var t = ['Type', 'CabType', 'MicType'].filter(function (k) { return meta[k]; }), sd = knSides(s, meta, v), vs = vwSide(s, sd), k = t.slice(), h = '', l, o;
+    MC.sd[s.path] = vs ? sd.w : '';
     if (!t.length) return { h: '', k: k };
     t.forEach(function (x) { if (sd && meta[x + '2']) k.push(x + '2'); });
-    function cells(b) {
-      var l = t.filter(function (x) { return !b || meta[x + b]; }).map(function (x) { return rowHtml(x + b, meta[x + b], v[x + b]); });
-      return l.length > 1 ? '<div class="mdp">' + l.join('') + '</div>' : l.join('');
+    for (o = vs ? (sd.now === 'B' ? ['B', 'A'] : ['A', 'B']) : []; o.length; o.shift()) {
+      h += '<button type="button" data-a="side" data-v="' + o[0] + '" aria-pressed="' + (vs === o[0]) + '" aria-label="' + esc(sd.w + ' ' + o[0] + (sd.now === o[0] ? ', 지금' : '') + (sd.sc[o[0]] ? ', ' + sd.sc[o[0]] : '')) + '"><i>' + sd.w + '</i> ' + o[0] + (sd.now === o[0] ? '<em>지금</em>' : '') + '</button>';
     }
-    if (!MC.sd[s.path] || k.length === t.length) h = cells('');
-    else for (o = sd.now === 'B' ? ['B', 'A'] : ['A', 'B']; o.length; o.shift()) {
-      // .mdo: the side that does not play, one line where the screen is small
-      h += '<div class="sdb' + (o.length < 2 ? ' mdo' + (t.length > 1 ? ' two' : '') : '') + '"><p class="mds"><b>' + sd.w + ' ' + o[0] + '</b>' + (sd.now === o[0] ? '<em>지금</em>' : '') + (sd.sc[o[0]] ? '<span>' + esc(sd.sc[o[0]]) + '</span>' : '') + '</p>' + cells(o[0] === 'B' ? '2' : '') + '</div>';
-    }
-    return { h: '<div class="sec mdx' + (o ? ' sdd' : '') + '"><h3>모델</h3>' + h + '</div>', k: k };
+    if (h) h = '<div class="seg sds" role="group" aria-label="' + sd.w + ' 두 쪽">' + h + '</div>';
+    l = t.map(function (x) { x += vs === 'B' && meta[x + '2'] ? '2' : ''; return rowHtml(x, meta[x], v[x]); });
+    o = mdList(s, t[0]);
+    return { h: '<div class="mdx' + (vs ? ' two' : '') + (l.length > 1 ? ' mic' : '') + '"><h3' + (o ? ' class="vh"' : '') + '>모델</h3>' + h + (l.length > 1 ? '<div class="mdp">' + l.join('') + '</div>' : l.join('')) + '</div>', k: k };
   };
   // what a key of a doubled block is called where its name alone would not say it: '앰프 B', '마이크 A' (the models), '앰프 B GainA'
   // ('' any other key, or one side only)
@@ -7872,7 +7964,7 @@
   // the chooser drawn for the key MC.k of the block open: the makers in the order the unit's list names them, a maker with
   // one model and every name MD lacks under 그 밖 at the end; a short list (MD_HEADS) stands as one
   function mdDraw() {
-    var c = S.cur, s = c.s, k = MC.k, x = xo(c.meta[k]).strings, l = mdList(s, k), heads = x.length >= MD_HEADS, n = {}, g = [], by = {}, etc = { n: '그 밖', l: [] }, r = [], i, j, m, h, a = '', q;
+    var c = S.cur, s = c.s, k = MC.k, x = xo(c.meta[k]).strings, l = mdList(s, k), heads = x.length >= MD_HEADS, n = {}, g = [], by = {}, etc = { n: '그 밖', l: [] }, r = [], i, j, m, h, a = '', q, gr = [];
     for (i = 0; i < x.length; i++) { r.push(mdRow(l, x[i])); if (r[i]) n['$' + r[i][1]] = (n['$' + r[i][1]] || 0) + 1; }
     for (i = 0; i < x.length; i++) {
       m = heads && r[i] && n['$' + r[i][1]] > 1 ? '$' + r[i][1] : '';
@@ -7881,12 +7973,11 @@
     }
     if (etc.l.length) g.push(etc);
     heads = heads && g.length > 1;
-    h = '<div class="bh k-' + kindOf(s.type) + '">' + plate(kindOf(s.type), ' big', 26) + '<h2><small>' + s.n + '번 칸 ' + esc(s.name) + ' · ' + x.length + '</small>' + mdHead(s, k) + '</h2>' +
-      '<button type="button" class="bk" data-a="mdshut" aria-label="' + esc(s.name) + ' 블록 화면">' + sg('prev', 16) + esc(s.name) + '</button></div>' +
-      '<input type="search" id="frr-mq" placeholder="모델 이름 찾기" aria-label="모델 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false">';
+    headPut({ k: kindOf(s.type), p: plate(kindOf(s.type), ' hp', 22), s: s.n + '번 칸 ' + esc(s.name) + ' · ' + x.length, t: mdHead(s, k), gr: true, back: '<button type="button" class="xb" data-a="mdshut" aria-label="' + esc(s.name) + ' 블록 화면">' + sg('prev', 24) + '</button>' });
+    h = '<input type="search" id="frr-mq" placeholder="모델 이름 찾기" aria-label="모델 이름 찾기" autocomplete="off" autocapitalize="off" spellcheck="false">';
     for (i = 0; i < g.length; i++) {
       if (heads) {
-        h += (i ? '' : '<div class="mdj" role="group" aria-label="묶음">') + '<button type="button" data-a="mdgo" data-v="' + i + '">' + esc(g[i].n) + ' ' + g[i].l.length + '</button>' + (i === g.length - 1 ? '</div>' : '');
+        gr.push({ v: i, t: g[i].n + ' ' + g[i].l.length, a: 'mdgo' });
         a += '<p class="mdh" data-g="' + i + '">' + esc(g[i].n) + '<span>' + g[i].l.length + '</span></p>';
       }
       for (j = 0; j < g[i].l.length; j++) {
@@ -7896,11 +7987,13 @@
     }
     h += '<div class="ml">' + a + '</div><p class="hint" data-none hidden>맞는 모델 없음</p>';
     q = el.pn.querySelector('#frr-mq');
-    if (q && MC.h === h) return;
-    q = q ? q.value : '';
-    MC.h = h;
-    el.pn.innerHTML = h;
-    if (q) { el.pn.querySelector('#frr-mq').value = q; mdFilter(q); }
+    if (!q || MC.h !== h) {
+      q = q ? q.value : '';
+      MC.h = h;
+      el.pn.innerHTML = h;
+      if (q) { el.pn.querySelector('#frr-mq').value = q; mdFilter(q); }
+    }
+    grPut(gr);
   }
   // the search: in a name and in its original; a maker with no model left hides
   function mdFilter(q) {
@@ -7958,7 +8051,7 @@
     var p = el.pn.querySelector('.mdh[data-g="' + t.getAttribute('data-v') + '"]'), q = el.pn.querySelector('#frr-mq');
     if (!p) return;
     if (q.value) { q.value = ''; mdFilter(''); }
-    el.sh.scrollTop += p.getBoundingClientRect().top - el.sh.getBoundingClientRect().top - 8;
+    grGo(t.getAttribute('data-v'));
     fGo(p.nextElementSibling);
   };
   // a model pressed: what the select's change sends (the model of now: nothing, as a select says nothing then). The cell
@@ -8114,7 +8207,8 @@
     var s = DP.s, n = s.n, l = dpOne(S.scn), w = dupWhy(s), o = [], h, i, p = dpRoom(s);
     if (w === '?') rtRead();
     if (p && p.why) p = null;
-    h = '<div class="bh"><h2><small>같은 블록 하나 더</small>' + esc(n + '번 ' + s.name + ' → ' + (p ? p.j : n + 1) + '번 칸에 같은 값으로') + '</h2>' + shutBtn() + '</div>' + (p ? '<p class="mu" id="frr-dpl">' + esc('먼저 밀림: ' + gpMoves(p) + ' · 약 ' + p.sec + '초') + '</p>' : '');
+    headPut({ s: esc(n + '번 ' + s.name + ' → ' + (p ? p.j : n + 1) + '번 칸에 같은 값으로'), t: '같은 블록 하나 더' });
+    h = (p ? '<p class="mu" id="frr-dpl">' + esc('먼저 밀림: ' + gpMoves(p) + ' · 약 ' + p.sec + '초') + '</p>' : '');
     for (i = 0; i < l.length; i++) o.push([l[i].n, l[i].short]);
     if (l.length) h += '<div class="sec"><h3>새 블록을 쓸 Scene</h3>' + seg('duppick', DP.pick, o, true) + '<p class="mu" id="frr-dpv">' + esc(dpPrev()) + '</p></div>';
     else h += '<p class="mu">Scene 스위치 없음 · 새 블록은 꺼 둔 채 값만 복사</p>';
@@ -9606,7 +9700,8 @@
     S.seq++;
     sheet('gate', o.t + ' 확인');
     el.sh.scrollTop = 0;
-    el.pn.innerHTML = '<div class="bh"><h2><small>' + esc(o.at) + '</small>' + esc(o.t) + '</h2><i class="try">시험 기능</i>' + shutBtn() + '</div><p class="gt1">기기에서 확인 전<br>TST Rig에서만</p>' +
+    headPut({ s: esc(o.at), t: esc(o.t), x: '<i class="try">시험 기능</i>' });
+    el.pn.innerHTML = '<p class="gt1">기기에서 확인 전<br>TST Rig에서만</p>' +
       '<p class="gw">' + sg('warn', 20) + '<span>토글 스위치 · 페달 배정은 옮긴 뒤 기기에서 확인</span></p>' +
       '<p class="gs">블록을 빼고 새 칸에 다시 넣음 · 값과 Scene 배정은 다시 써서 비교 · 저장 전에는 Rig를 다시 부르면 처음 상태' + esc(holdWarn()) + '</p>' +
       '<p class="gs">이 페이지에서 사이에 넣기 · 하나 더 열림 · 페이지를 다시 열면 닫힘</p>' +
@@ -9996,7 +10091,7 @@
     '.pl{flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--pl);height:var(--pl);border-radius:10px;background-color:var(--k);color:var(--bg)}.pl .sg{width:62%;height:62%}' +
     '.pl.off,.pl.unk,.pl.k-etc{background-color:var(--bg);color:var(--k);box-shadow:inset 0 0 0 1.5px var(--k)}.pl.kep{background-color:var(--up);color:var(--k);box-shadow:none}.pl.unk{--k:var(--k-etc)}' +
     '.pl.nr{background-image:linear-gradient(rgba(11,11,13,.5),rgba(11,11,13,.5))}.pl.emp{background-color:var(--bg);color:var(--label);border:1.5px dashed var(--label)}' +
-    '.pl.sm{width:28px;height:28px;border-radius:8px}.pl.xs{width:20px;height:20px;border-radius:6px}.pl.xs .sg{stroke-width:2.1}.pl.big{width:44px;height:44px;border-radius:12px}' +
+    '.pl.sm{width:28px;height:28px;border-radius:8px}.pl.xs{width:20px;height:20px;border-radius:6px}.pl.xs .sg{stroke-width:2.1}' +
     '.mk{flex:none;display:inline-block;width:12px;height:12px;border-radius:50%}.mk.m1{background:currentColor}.mk.m2{box-shadow:inset 0 0 0 2px currentColor}.mk.m0{height:2px;border-radius:1px;background:currentColor}' +
     // the bar
     '.bar{flex:none;position:relative;z-index:6;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 var(--pad)}h1{flex:0 1 auto;min-width:0;font-size:var(--f4);line-height:1.25;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
@@ -10017,10 +10112,22 @@
     '.mid{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}.scr{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:0 var(--pad)}' +
     '#frr-lk{margin:4px 0 8px;font-size:var(--f2);color:var(--sub)}#frr:not([data-tab=edit]) #frr-lk{display:none}' +
     '.veil{position:absolute;top:0;right:0;bottom:0;left:0;z-index:4;background:rgba(0,0,0,.6)}' +
-    '.sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:calc(100% - 50px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 var(--pad) 24px;background:var(--sheet);border-radius:20px 20px 0 0}#frr-sh:focus{outline:none}' +
-    '.grab{width:36px;height:4px;border-radius:2px;margin:8px auto 4px;background:var(--cable)}' +
-    '.bh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 0;position:sticky;top:0;z-index:2;background:var(--sheet)}.bh h2{flex:1 1 7em;min-width:0;display:flex;flex-direction:column;font-size:var(--f5);line-height:1.2;font-weight:700;overflow-wrap:break-word}' +
-    '.bh h2 small{order:1;margin-top:2px;font-size:var(--f2);font-weight:400;color:var(--label)}.bh>[data-a=shut]{margin-left:auto;background:none;box-shadow:none;padding:0;text-align:right;font-size:var(--f3);font-weight:400;color:var(--sub)}.bh>.bk{display:flex;align-items:center;gap:6px;font-size:var(--f3)}' +
+    // v0.38.0 a sheet fills the screen (data-full): the bar, the panes and the tabs away, its head always in view; the gate (data-sh only) is as high
+    // as it has to be. The line of what was sent stands under it once there is one (data-said), or what stands in the dock (data-dk)
+    '.sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:calc(100% - 50px);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 var(--pad) 24px;background:var(--sheet);border-radius:20px 20px 0 0}#frr-sh:focus{outline:none}' +
+    '#frr[data-full]{background:var(--sheet)}#frr[data-full] .sheet{top:0;max-height:none;border-radius:0}#frr[data-full] .bar,#frr[data-full] .nt:not(#frr-demo),#frr[data-full] .grab,#frr[data-full] .veil,#frr[data-sh]:not([data-sh=""]) .tabs{display:none}#frr[data-full] .scr{visibility:hidden}' +
+    '#frr[data-full] .dock{background:var(--sheet)}#frr[data-sh]:not([data-sh=""]):not([data-said]):not([data-dk]) .dock{display:none}#frr[data-sh]:not([data-sh=""]):not([data-said]):not([data-dk]) .sheet{padding-bottom:calc(24px + env(safe-area-inset-bottom))}#frr[data-sh]:not([data-sh=""]):not([data-said]) .dock:not(.sd)>.last{display:none}' +
+    '.grab{width:36px;height:4px;border-radius:2px;margin:0 auto;background:var(--cable);transform:translateY(6px)}' +
+    '.shd{position:sticky;top:0;z-index:4;margin:0 calc(var(--pad)*-1);padding:0 var(--pad);background:var(--sheet)}.bh{display:flex;align-items:center;gap:8px;min-height:52px}.bt{flex:1;min-width:0;display:flex;align-items:center;gap:8px}' +
+    '.bt h2{flex:1;min-width:0;display:flex;flex-direction:column;font-size:var(--f4);line-height:1.15;font-weight:700}.bt h2 b{font-weight:700;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}.bt h2 small{order:1;margin-top:1px;font-size:min(var(--f2),16px);font-weight:400;color:var(--label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.xb{flex:none;display:flex;align-items:center;justify-content:center;width:44px;margin-left:calc(10px - var(--pad));padding:0;background:none;color:var(--sub)}.pl.hp{width:32px;height:32px;border-radius:9px}.bt>.tg{flex:none;font-size:0;min-width:44px}' +
+    '.bh>.acts{margin:0;gap:0}.bh>.acts>*{display:none}#frr .bh>.acts>[data-a=halt],#frr.old .bh>.acts>[data-a=reload],#frr:not(.busy) .bh>.acts>[data-a=save]:not(.idle):not([hidden]){display:block;margin:0}#frr.old .bh>.acts>[data-a=reload]{display:flex}' +
+    '.wy{display:flex;align-items:center;gap:12px;min-height:44px;margin-top:4px}.wy p{flex:1;min-width:0;font-size:var(--f2);line-height:1.4;color:var(--label)}.wy button{flex:none;font-size:var(--f2)}' +
+    // the blocks of the chain, the Scenes; the groups of the knobs, the makers of a model list
+    '.nvr,.grs{position:relative;display:flex;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 calc(var(--pad)*-1);padding:0 var(--pad)}.nvr::-webkit-scrollbar,.grs::-webkit-scrollbar{display:none}' +
+    '.cb{flex:none;display:flex;align-items:center;justify-content:center;width:44px;padding:0;background:none}.cb .pl{width:30px;height:30px;border-radius:9px}.cb[aria-current=true]{background:var(--up)}.chain{background:linear-gradient(var(--cable),var(--cable)) 0 50%/100% 2px no-repeat}.cb:not([aria-current=true]){background:linear-gradient(90deg,transparent 7px,var(--sheet) 0 37px,transparent 0)}' +
+    '.sb{position:relative;flex:1 0 auto;min-width:56px;max-width:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 8px;background:none;line-height:1.15;color:var(--label)}.sb b{font-size:var(--f2);font-weight:700}.sb span{max-width:100%;font-size:min(var(--f1),12px);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sb.now b::after{content:"";display:inline-block;width:5px;height:5px;margin:0 0 6px 4px;border-radius:50%;background:var(--acc)}.sb[aria-current=true]{background:var(--up);color:var(--text)}' +
+    '.grs{gap:4px;border-bottom:1px solid var(--line)}.grs button{position:relative;flex:none;padding:0 10px;border-radius:0;background:none;font-size:var(--f2);font-weight:600;color:var(--label)}.grs button[aria-current=true]{color:var(--text)}.grs button[aria-current=true]::after{content:"";position:absolute;right:10px;bottom:0;left:10px;height:2px;border-radius:1px;background:var(--k,var(--text))}' +
     '.dock{flex:none;position:relative;z-index:6;padding:0 var(--pad) env(safe-area-inset-bottom);background:var(--bg);border-top:1px solid var(--line)}' +
     '.last{margin:0 0 5px;padding:7px 0 0;font-size:var(--f2);line-height:1.35;color:var(--label);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}.last.all{-webkit-line-clamp:none;max-height:40vh;overflow-y:auto}.last b{margin-right:6px;color:var(--sub)}' +
     '.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));min-height:56px}.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:56px;padding:0 2px;border-radius:12px;background:none;font-size:var(--f1);font-weight:600;color:var(--label)}.tabs button[aria-selected=true]{font-weight:700;color:var(--text)}.dock.has>.tabs{display:none}' +
@@ -10087,20 +10194,21 @@
     '.kg.on{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-right:calc(var(--pad)*-1)}.kg.on::-webkit-scrollbar{display:none}.kg.on button{flex:none;min-width:48px;justify-content:center;padding:0 10px}.kg.on small,.kg.on button:not([aria-pressed=true]):not([data-v=""]) b{display:none}.kg.on b{font-size:var(--f3)}.kg.on button[aria-pressed=true]{background:var(--raise)}' +
     '@media (max-width:359px){.kg b{font-size:var(--f3)}}' +
     '.kh{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:18px 0 4px;font-size:var(--f4);font-weight:600;color:var(--text)}.kh span,.ks span,.mdh span{font-size:var(--f2);font-weight:400;color:var(--label)}.ks{grid-column:1/-1;display:flex;align-items:baseline;gap:6px;margin:10px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:var(--f2);font-weight:600;color:var(--sub)}' +
-    '.mdl{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 12px 6px 14px;text-align:left}.mdl>span{flex:1;min-width:0}.mdl b,.mdr b{display:block;font-size:var(--f3)}.mdl small,.mdr small{display:block;font-size:var(--f2);font-weight:400;color:var(--label)}' +
-    '.mdj{display:flex;gap:8px;overflow-x:auto;margin:12px calc(var(--pad)*-1) 0 0;padding-right:var(--pad);scrollbar-width:none}.mdj::-webkit-scrollbar{display:none}.mdj button{flex:none;padding:0 12px;background:none;box-shadow:inset 0 0 0 1.5px var(--up);font-size:var(--f2)}.mdh{display:flex;align-items:baseline;gap:6px;margin:16px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:var(--f2);font-weight:600;color:var(--sub)}' +
+    '.mdl{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:2px 8px 2px 12px;text-align:left}.mdl>span{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;line-height:1.2}.mdl b{flex:0 1 auto}.mdl small{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mdl br{display:none}.mdl b,.mdr b{font-size:var(--f3)}.mdl small,.mdr small{font-size:var(--f2);font-weight:400;color:var(--label)}.mdr b,.mdr small{display:block}' +
+    '.two .mdl>span,.mic .mdl>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}.two .mdl br,.mic .mdl br{display:inline}.two .mdl small,.mic .mdl small{white-space:normal}' +
+    '#frr-mq{margin-top:8px}.mdh{display:flex;align-items:baseline;gap:6px;margin:16px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:var(--f2);font-weight:600;color:var(--sub)}' +
     '.mdr{display:block;width:100%;min-height:52px;padding:7px 0;border-radius:0;border-bottom:1px solid var(--line);background:none;text-align:left}.mdr[aria-pressed=true] b::after{content:"지금";margin-left:8px;font-size:var(--f1);font-weight:700;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
     // 블록: the blocks before and after, the pages of values: a value over a track with a mark
-    '.bnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.bnav button{min-width:0;display:flex;align-items:center;gap:6px;padding:0;background:none;font-size:var(--f2);font-weight:500;color:var(--sub)}.bnav span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bnav [data-v="1"]{grid-column:2;justify-content:flex-end}.bnav+.sec{margin-top:4px}' +
-    '.kph{display:flex;align-items:center;gap:4px;min-height:44px}.kph.many .kpd{gap:4px}.kph>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--f2);font-weight:600;color:var(--sub)}.kph button{padding:0;margin:0 -4px 0 0;background:none;display:flex;align-items:center;justify-content:center;color:var(--text)}.kph button:disabled{color:var(--cable)}.kpd{flex:none;display:flex;gap:6px;margin-right:8px}.kpd i{width:6px;height:6px;border-radius:50%;background:var(--cable)}.kpd i.com{background:none;box-shadow:inset 0 0 0 1.5px var(--cable)}.kpd i.on{background:var(--text);box-shadow:none}.kpd i.com.on{background:none;box-shadow:inset 0 0 0 1.5px var(--text)}' +
-    '.kp{position:relative;display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.kp::-webkit-scrollbar{display:none}.kpg{position:relative;flex:0 0 100%;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-content:start;scroll-snap-align:start;scroll-snap-stop:always}' +
-    '.kc{display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0;padding:0 0 6px}.kc .rl{gap:0 6px;min-width:0}.kc .rl b{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kc .gl{position:relative;min-width:0;line-height:1.3}.kc select{margin:0;padding:0 10px;font-size:var(--f3)}.kc select.vh{width:1px;min-width:0;min-height:0;height:1px;padding:0;left:0}.kc{position:relative}.kc .tg{align-self:flex-start}.kc>output{margin:0}.sec>.kc,.mdp>.kc,.sdb>.kc{padding-bottom:0;border:0}.sec>.kc .rl,.mdp>.kc .rl,.sdb>.kc .rl{display:none}.mdp{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px}.mds{display:flex;align-items:center;gap:8px;margin:12px 0 6px;font-size:var(--f2)}h3+.sdb .mds{margin-top:0}.mds b{font-size:var(--f3)}.mds em{flex:none;font-size:var(--f1);font-weight:700;line-height:1.5;padding:1px 6px;border-radius:5px;background:var(--acc);color:var(--ink)}.mdo .mds{flex:none}.mds span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--label)}' +
-    '.rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}.rc button{padding:0;background:none;font-size:var(--f5);font-weight:400;color:var(--sub)}.rc input.vh{grid-column:2;grid-row:1;top:0;left:0;width:100%;height:100%;margin:0;clip:auto;opacity:0;pointer-events:none}.rc input.vh:focus-visible+.kd{outline:2px solid var(--text);outline-offset:2px}.rc .kd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0;min-height:56px;color:var(--text);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rc .kd:active:not(:disabled){background:none}.kd output{order:-1;margin:0;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center;white-space:nowrap}.kd.pos output::before{content:"+"}' +
+    '.tpr{display:grid;gap:4px;margin-top:4px}.tpr:empty{display:none}.mdx,.stv{display:flex;align-items:center;gap:8px;min-width:0}.mdx>h3,.stv>h3{flex:none;margin:0}.mdx{flex-wrap:wrap;gap:4px 8px}.mdx>.kc{flex:1 1 calc(150px*var(--z));min-width:0}.mdx>.mdp{flex:1 1 calc(200px*var(--z));min-width:0}.mdx .kc select{min-height:44px}' +
+    '.sds{flex:none;min-height:44px;padding:0}.sds button{flex:none;min-width:44px;padding:0 10px;gap:4px}.sds i{font-weight:600}.sds em{font-size:var(--f1);font-weight:700;line-height:1.5;padding:0 5px;border-radius:5px;background:var(--acc);color:var(--ink)}' +
+    '.kgs{margin-top:0}.kgp>h3{margin:0;padding:14px 0 0;line-height:1.2}.kgp>h3.kg0{height:0;padding:0;overflow:hidden}.kpg{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-content:start}' +
+    '.kc{display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0;padding:0 0 6px}.kc .rl{gap:0 6px;min-width:0}.kc .rl b{flex:none;max-width:100%;overflow-wrap:anywhere}.kc .gl{position:relative;min-width:0;line-height:1.3}.kc select{margin:0;padding:0 10px;font-size:var(--f3)}.kc select.vh{width:1px;min-width:0;min-height:0;height:1px;padding:0;left:0}.kc{position:relative}.kc .tg{align-self:flex-start}.kc>output{margin:0}.mdx>.kc,.mdp>.kc{padding-bottom:0;border:0}.mdx>.kc .rl,.mdp>.kc .rl{display:none}.mdp{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px}' +
+    '.rc{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}.rc button{padding:0;background:none;font-size:var(--f5);font-weight:400;color:var(--sub)}.rc input.vh{grid-column:2;grid-row:1;top:0;left:0;width:100%;height:100%;margin:0;clip:auto;opacity:0;pointer-events:none}.rc input.vh:focus-visible+.kd{outline:2px solid var(--text);outline-offset:2px}.rc .kd{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0;min-height:48px;color:var(--text);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.rc .kd:active:not(:disabled){background:none}.kd output{order:-1;align-self:center;margin:0;font-size:var(--f4);line-height:1.2;font-weight:700;text-align:center;white-space:nowrap}.kd.pos output::before{content:"+"}' +
     // a track under the finger: as wide as its cell, the number large above
     // v0.36.0 [ST]: the starting points (one line that scrolls sideways), what was set, a name that opens its line, that line
     '.stc{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.stc::-webkit-scrollbar{display:none}.stc button{flex:none;padding:0 14px;border-radius:14px;color:var(--sub);font-size:var(--f3);white-space:nowrap}.stc button[aria-pressed=true]{background:var(--text);color:var(--bg)}.stc small:not(:empty){margin-left:6px;font-size:var(--f2);font-weight:500}' +
-    '.stl{display:flex;align-items:center;gap:12px;min-height:44px;margin-top:8px}.stl span{flex:1;min-width:0;font-size:var(--f2);line-height:1.45;color:var(--sub)}.stl .bad{color:var(--warn)}.stl button{flex:none;font-size:var(--f2)}' +
-    '.kpg .kc{gap:0;padding-bottom:2px}.kpg .rl{min-height:44px;align-content:center;align-items:baseline}.kt{width:100%;padding:0;border-radius:8px;background:none;text-align:left;font-weight:400}.kt b{font-weight:600}.kt[aria-expanded=true] b{color:var(--k)}' +
+    '.stc{flex:1;min-width:0}.stb{flex:none;padding:0 10px;background:none;box-shadow:inset 0 0 0 1.5px var(--up);font-size:var(--f2)}' +
+    '.kpg .kc{gap:0;padding-bottom:1px}.kpg .rl{min-height:44px;align-content:center;align-items:baseline}.kt{width:100%;padding:0;border-radius:8px;background:none;text-align:left;font-weight:400}.kt b{font-weight:600}.kt[aria-expanded=true] b{color:var(--k)}' +
     '.ktx{grid-column:1/-1;margin:4px 0 8px;padding:12px 14px;border-radius:12px;background:var(--raise);font-size:var(--f2);line-height:1.5}.ktx b{color:var(--k)}.ktx i{font-weight:600}' +
     '.kc.dr .kdi{position:absolute;right:0;bottom:12px;left:0}.kc.dr [data-a=dn],.kc.dr [data-a=up]{visibility:hidden}.kc.dr output{position:absolute;z-index:3;top:-22px;left:50%;padding:4px 14px;border-radius:12px;background:var(--up);font-size:calc(26px*var(--z));transform:translateX(-50%)}' +
     '.kdi{position:relative;display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--k,var(--sub)) calc(var(--a,0)*100%),var(--up) 0)}.kdi.zero{background:linear-gradient(90deg,var(--up) calc(min(var(--a,0),var(--c,.5))*100%),var(--k,var(--sub)) 0 calc(max(var(--a,0),var(--c,.5))*100%),var(--up) 0)}.kdi::after{content:"";position:absolute;top:-5px;left:calc(var(--a,0)*100% - 2px);width:4px;height:16px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--sheet)}' +
@@ -10121,10 +10229,10 @@
     '[data-jump]{margin:0 0 4px}[data-jump] button{flex:0 1 auto;padding:0 12px 0 0;box-shadow:none;font-size:var(--f2);color:var(--sub);display:inline-flex;align-items:center;justify-content:center;gap:10px}[data-jump] button::after{content:"";flex:none;width:7px;height:7px;margin-top:-4px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:rotate(45deg)}' +
     '#frr-open{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:2147483647;min-height:48px;padding:0 20px;border-radius:24px;font:700 16px/1 -apple-system,"Apple SD Gothic Neo",system-ui,sans-serif;background:#e3d2a6;color:#1b170d;box-shadow:0 6px 20px rgba(0,0,0,.45)}' +
     // narrow (320, or 390 with the page zoomed)
-    '@media (max-width:359px),(max-height:600px){.mdo{display:flex;align-items:center;gap:10px;margin-top:6px}h3+.sdb .mds{margin:0 0 4px}.mdo .mds{margin:0}.sdd h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.sdb .mdp .mdl{padding-left:10px;padding-right:8px;gap:4px}.sdb .mdp .mdl span{min-width:0}.sdb .mdp .mdl small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mdo>.mdp,.mdo>.kc{flex:1;min-width:0}.mdo .mdl{min-height:44px;padding:0 10px;gap:6px}.mdo .mdl small{display:none}.mdo .mdl b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}' +
-    '@media (max-width:359px){.mdo .mds span{max-width:5em}.mdo.two .mds span,.mdo.two .mdl svg{display:none}.kph.many .kpd{display:none}#frr{--pad:10px;--pl:28px;--f7:84px}.cvk,.nd{display:none}.cvr{gap:10px}.cvm>b{font-size:var(--f3)}.cvio>.lg{display:none}.corner{flex-wrap:wrap}.sel .scp{display:none}.duo.pk .dg{min-width:0;padding:0 14px}.seg button{gap:4px}.bh{gap:4px 8px}.bh>.pl.big{width:36px;height:36px;border-radius:10px}.bh h2{flex-basis:4.6em;font-size:calc(20px*var(--z))}.bh .tg{gap:6px}.pb{padding:8px}.pdl{flex-direction:row;flex-wrap:wrap}.pdl>i>span{display:none}.kpg{gap:0 12px}.bar{gap:6px}.now [data-gs] button{min-width:44px}.strip{gap:3px}}' +
+    '.mic.two .sds i{display:none}@media (max-width:429px){.mic .mdl>.sg{display:none}.mic .mdl{padding-right:12px}}@media (max-width:359px){.sds i{display:none}.two .mdl>.sg{display:none}.bt>.pl{display:none}.kd output{font-size:min(var(--f4),18px)}}' +
+    '@media (max-width:359px){#frr{--pad:10px;--pl:28px;--f7:84px}.cvk,.nd{display:none}.cvr{gap:10px}.cvm>b{font-size:var(--f3)}.cvio>.lg{display:none}.corner{flex-wrap:wrap}.sel .scp{display:none}.duo.pk .dg{min-width:0;padding:0 14px}.seg button{gap:4px}.pb{padding:8px}.pdl{flex-direction:row;flex-wrap:wrap}.pdl>i>span{display:none}.kpg{gap:0 12px}.bar{gap:6px}.now [data-gs] button{min-width:44px}.strip{gap:3px}}' +
     '@media (max-width:299px){.pb>span{overflow:visible;white-space:normal;overflow-wrap:anywhere}}' +
-    '@media (max-height:700px) and (orientation:portrait){#frr{--f7:84px}.plh{padding:0 0 16px}.sec{margin-top:12px}.srow{min-height:50px;padding:2px 0}.sheet .hint{margin-top:4px}.sheet .wide{margin-top:4px}}@media (max-height:600px) and (orientation:portrait){#frr{--f7:64px}.plh{padding:0 0 12px}.plm{margin-top:6px}.strip{margin-top:12px}.pdl{margin:10px 0}.sec.sdd,.sec.sdd+*{margin-top:0}.stv+.sec,.sdd+.sec{margin-top:0}.sdd+.stv{margin-top:4px}.kpg .kc{padding-bottom:0}.sdd h3+.sdb .mds{margin-bottom:2px}.sdd .mdo{margin-top:1px}.sdd .sdb:not(.mdo) .mdl{min-height:48px;padding-top:4px;padding-bottom:4px}}' +
+    '@media (max-height:700px) and (orientation:portrait){#frr{--f7:84px}.plh{padding:0 0 16px}.sec{margin-top:12px}.srow{min-height:50px;padding:2px 0}.sheet .hint{margin-top:4px}.sheet .wide{margin-top:4px}}@media (max-height:600px) and (orientation:portrait){#frr{--f7:64px}.plh{padding:0 0 12px}.plm{margin-top:6px}.strip{margin-top:12px}.pdl{margin:10px 0}}' +
     // held sideways: a rail of tabs, the bar, the panes, 방금 at the foot; 편집 as columns, 연주 in two halves
     '@media (orientation:landscape) and (max-height:500px){#frr{display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;--f7:64px}.bar{grid-column:2;grid-row:1;min-height:44px}.nt{grid-column:2;grid-row:2}.mid{grid-column:2;grid-row:4;min-width:0}.dock{display:contents}#frr-dk{grid-column:2;grid-row:3;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 var(--pad);background:var(--surf);border:0}' +
     '.last{grid-column:2;grid-row:5;margin:0 0 calc(5px + env(safe-area-inset-bottom));padding:5px var(--pad) 0;border-top:1px solid var(--line)}.tabs,.dock.has>.tabs{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;border-right:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}.tabs button{flex:1}' +
@@ -10140,13 +10248,11 @@
     '#frr-cv .cvg{flex:0 0 46px;width:46px;min-height:80px;padding:30px 0 0;font-size:var(--f1);text-align:center;white-space:normal}#frr-cv .cvg::before{top:17px;bottom:auto;right:0;left:0;width:auto;height:2px}#frr-cv .cvp{flex:0 0 120px;margin:0 8px 0 0}#frr-cv .r.lift{margin:0;padding:0}.sel #frr-cv .r.pk{margin:0;padding:0}.agb{grid-column:1/-1}' +
     '#frr[data-tab=play] .scr{overflow-y:auto}#frr-t-play:not([hidden]){display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:16px}#frr-pl-nav{grid-column:1}#frr-pl-nav [data-a=tab]{display:none}#frr-pl-nav .rnp{line-height:32px}#frr-pl-sc,#frr-pl-tools:empty{display:contents}.plh{grid-column:1;grid-row:2;justify-content:flex-start;padding:0 0 10px}.plnow b{white-space:nowrap;font-size:var(--f7)}.plnow b span{display:inline;margin-left:-8px;letter-spacing:0}.plm{margin-top:auto}.strip{margin-top:auto}.plm+.strip{margin-top:auto}.strip .pl{flex-basis:24px}' +
     '.pad{grid-column:2;grid-row:1/span 3;padding:8px 0}.pb{min-height:0}#frr-pl-sc>.seg{grid-column:1;grid-row:3;margin:0 0 6px}#frr-pl-sc>.hint,#frr-pl-sc>.mu{grid-column:1/-1;margin:0 0 6px}}' +
-    // v0.36.0 lying down a block shows a whole row of its knobs at once: the blocks before and after stand in the head (on a short
-    // phone their arrows), its models in one row, the starting points and what was set in one; 방금 is one line under it, whole on a tap as ever
-    '@media (orientation:landscape) and (max-height:500px){.grab{margin:4px auto 0}.nv{padding:4px 0}.nv h2{flex-basis:5em;margin-right:232px}.nv+.bnav{position:sticky;top:4px;z-index:3;width:224px;margin:-48px calc(160px*var(--z)) 4px auto}' +
-    '.stv,.mdx{display:flex;align-items:center;gap:12px;margin-top:0}.stv h3,.mdx h3{flex:none;margin:0}.bnav+.sec,.stv+.sec,.mdx+.sec{margin-top:0}.mdx+.stv{margin-top:4px}.stc{flex:1 1 0;min-width:0}.stl{flex:0 1 46%;margin:0}' +
-    '.mdx>.kc,.mdx>.mdp{flex:1;min-width:0}.mdx .mdl{min-height:44px;padding:0 10px;line-height:1.2}.sdd>.sdb{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;margin:0}.sdd .mds,h3+.sdb .mds{flex:none;margin:0}.sdd .mds span,.sdd .mdl small{display:none}.sdd>.sdb>.kc,.sdd .mdp{flex:1;min-width:0}.sdd .mdl b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '.kpg .kc{padding-bottom:0}.kpg .kd{min-height:48px}#frr[data-sh=block] .last:not(.all){-webkit-line-clamp:1}}' +
-    '@media (orientation:landscape) and (max-height:500px) and (max-width:780px){.nv h2{margin-right:96px}.nv+.bnav{width:92px;gap:4px}.nv+.bnav span{display:none}.nv+.bnav button{justify-content:center}.stl{gap:8px}.stl span{font-size:var(--f1);line-height:1.3}}' +
+    // lying down: the row of the blocks or the Scenes stands in the head's own row, the models and the starting points share one, four knobs in a row
+    '@media (min-width:600px){.kpg{grid-template-columns:repeat(4,minmax(0,1fr))}}' +
+    '@media (orientation:landscape) and (max-height:500px){#frr[data-full]{display:flex}#frr[data-full] .dock{display:flex;align-items:center;gap:12px}#frr[data-full] .dock>.last{flex:1;min-height:0;margin:0 0 5px;padding:5px 0 0;border:0}#frr[data-full] .dock>#frr-dk{flex:none;min-height:0;padding:0;background:none}#frr[data-sh=gate]{grid-template-columns:0 minmax(0,1fr)}' +
+    '.shd{display:grid;grid-template-columns:minmax(0,1fr);align-items:center}[data-full] .shd:not(.bare){grid-template-columns:minmax(0,1fr) minmax(0,44%);column-gap:12px}[data-full] .nvr{grid-column:2;grid-row:1;margin:0;padding:0}[data-full] .bh{grid-column:1;grid-row:1}[data-full] .grs{grid-column:1/-1}[data-full] .shd .bh{min-height:48px}' +
+    '.tpr{display:flex;gap:16px}.tpr>*{flex:1 1 0}.tpr>.mic.two{flex:1.5 1 0}.tpr>.stv:first-child:last-child{flex:1}}@media (min-width:600px) and (max-width:780px){.sds i{display:none}.kd output{font-size:min(var(--f4),18px)}}' +
     '@media (prefers-reduced-motion:reduce){.r.b{transition:none}.sp{animation:none}}';
   // ---- [CSS] end
 
@@ -10170,7 +10276,8 @@
       '<section id="frr-now" class="now" aria-label="지금 Scene" hidden></section>' +
       '<div id="frr-grid" class="grid"><div id="frr-sc" class="hrow" hidden></div><div id="frr-ch"><div id="frr-cv" class="cv"></div></div></div><div id="frr-etools"></div></div>' +
       '<div id="frr-t-rig" class="tabp" role="tabpanel" aria-labelledby="frr-tab-rig" hidden></div><div id="frr-t-dev" class="tabp" role="tabpanel" aria-labelledby="frr-tab-dev" hidden></div></div>' +
-      '<div id="frr-veil" class="veil" data-a="shut" hidden></div><section id="frr-sh" class="sheet" role="dialog" hidden><div class="grab"></div><div id="frr-pn"></div></section></div>' +
+      '<div id="frr-veil" class="veil" data-a="shut" hidden></div><section id="frr-sh" class="sheet" role="dialog" hidden><div id="frr-hd" class="shd"><div class="grab"></div><div class="bh"><div id="frr-bt" class="bt"></div></div>' +
+      '<div id="frr-nv" class="nvr" role="group" hidden></div><div id="frr-gr" class="grs" role="group" hidden></div></div><div id="frr-wy" class="wy" hidden><p></p></div><div id="frr-pn"></div></section></div>' +
       '<footer class="dock"><p id="frr-last" class="last"><b>방금</b> 보낸 것 없음</p><div id="frr-dk" hidden></div>' +
       '<nav id="frr-tabs" class="tabs" role="tablist" aria-label="리모컨 탭">' + tabBar() + '</nav></footer></div>';
     el.open = root.querySelector('#frr-open');
@@ -10187,6 +10294,12 @@
     el.veil = root.querySelector('#frr-veil');
     el.sh = root.querySelector('#frr-sh');
     el.pn = root.querySelector('#frr-pn');
+    el.hd = root.querySelector('#frr-hd');
+    el.bt = root.querySelector('#frr-bt');
+    el.nv = root.querySelector('#frr-nv');
+    el.gr = root.querySelector('#frr-gr');
+    el.wy = root.querySelector('#frr-wy');
+    el.acts = root.querySelector('.acts');
     el.lk = root.querySelector('#frr-lk');
     el.last = root.querySelector('#frr-last');
     // a line cut after two is shown whole on a tap, until the next one or a second tap
@@ -10233,7 +10346,7 @@
     // enabled, visible controls of the sheet, then of the bottom bar; no other key is handled (the knob's slider keeps
     // its keys). The same on the page when the focus left the panel (a redraw of the sheet took the focused button)
     function keys(ev) {
-      var l = [], b = [el.sh, root.querySelector('.acts'), root.querySelector('.dock')], i, j, q, a;
+      var l = [], b = [el.sh, el.sh.contains(el.acts) ? null : el.acts, root.querySelector('.dock')], i, j, q, a;
       if (!S.sheet || !S.shown || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
       // v0.27.1 final review: an Escape that ends a composition (Korean on a hardware keyboard) belongs to the field
       if (ev.isComposing || ev.keyCode === 229) return;
@@ -10248,6 +10361,7 @@
       a = l.indexOf(root.activeElement || document.activeElement);
       l[ev.shiftKey ? (a <= 0 ? l.length - 1 : a - 1) : (a < 0 || a === l.length - 1 ? 0 : a + 1)].focus();
     }
+    el.sh.addEventListener('scroll', grAt);
     root.addEventListener('keydown', keys);
     document.addEventListener('keydown', function (ev) { if (!root.activeElement) keys(ev); });
     // the official editor under the panel may have key shortcuts: keys typed here do not bubble out (a listener the
