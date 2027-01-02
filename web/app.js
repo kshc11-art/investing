@@ -4572,11 +4572,16 @@
   }
   // ---- the neck as a tab is read: the first string on top, low frets left. N: [{st, f, l: label, u: small word under it, k: degree,
   // n: name, c: 'r' root | 'h' the one looked at | '' | 'q' asked for, at: keys}], o: {lo, hi, st: strings, gap, name, tall}
-  // ♭ and ♯ come from another font on each phone, some of them as wide as two figures: a name wider than its dot (radius r) is drawn narrower, never wider
+  // ♭ and ♯ come from another font on each phone, some of them as wide as two figures: a name wider than its dot (radius r) is drawn narrower, never wider. Measured once as it is
+  // drawn, in an SVG: Safari gives a canvas another width for the same name
   var THW = {};
   function thFit(l, r) {
-    if (l.length < 2) return '';
-    if (!THW[l]) { try { var c = document.createElement('canvas').getContext('2d'); c.font = '700 ' + (l.length > 2 ? 8.5 : 11) + 'px ' + getComputedStyle(document.body).fontFamily; THW[l] = c.measureText(l).width; } catch (x) { return ''; } }
+    if (!/.[♭♯]|[♭♯]./.test(l)) return '';
+    if (!THW[l]) {
+      var e = document.createElement('div'); e.setAttribute('aria-hidden', 'true'); e.style.cssText = 'position:absolute;left:0;top:0;width:340px;height:0;overflow:hidden;visibility:hidden';
+      e.innerHTML = '<svg class="thn" viewBox="0 0 340 20"><g class="thd"><text x="100" y="14"' + (l.length > 2 ? ' style="font-size:8.5px"' : '') + '>' + esc(l) + '</text></g></svg>';
+      document.body.appendChild(e); try { THW[l] = e.querySelector('text').getBBox().width; } catch (x) { THW[l] = 0; } document.body.removeChild(e);
+    }
     var top = 2 * Math.sqrt(r * r - 11.5) - 0.4;
     return THW[l] > top ? ' textLength="' + top.toFixed(1) + '" lengthAdjust="spacingAndGlyphs"' : '';
   }
