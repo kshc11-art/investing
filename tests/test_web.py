@@ -40008,6 +40008,21 @@ def w59_fx(browser, kw):
         cx.close()
 
 
+def w59_rise(browser, kw):
+    """a sound that fades in (볼륨 스웰, 신스 어택): the pick is not heard at the start of a note, and a note shorter than the rise is softer, not gone"""
+    ctx = browser.new_context(**kw)
+    p = ctx.new_page()
+    p.goto(URL)
+    go(p, "#learn--fx")
+    on = [x * .75 for x in (0, 1.5, 2)]  # what a demo of this phrase holds: one of them half as long as the slowest rise
+    for i, k, v in (("swell", "attack", 10), ("swell", "attack", 50), ("swell", "attack", 100), ("synth", "attack", 50), ("synth", "attack", 100)):
+        o = p.evaluate("""([x, on]) => new Promise(d => window.FLEXAPP.fx.render(x, 44100, b => { const l = b.getChannelData(0), pk = (a, z) => { let m = 1e-9; for (let i = Math.max(0, Math.round(a * 44100)); i < z * 44100 && i < l.length; i++) m = Math.max(m, Math.abs(l[i])); return 20 * Math.log10(m); };
+          const all = pk(0, 9); d(on.map((t, j) => { const e = on[j + 1] || t + 1.2; return [pk(t - .0005, t + .0015) - all, pk(t + .02, e - .02) - all].map(y => Math.round(y * 10) / 10); })); }))""", [{"id": i, "src": "lead", "set": {k: v, "mix": 100}}, on])
+        ok(all(a < -18 and a < b for a, b in o), "W59 %s %s %d: no note begins with its pick (at the start, then the loudest, dB under the top: %r)" % (i, k, v, o))
+        ok(all(b > -30 for a, b in o), "W59 %s %s %d: each of the three notes is heard (%r)" % (i, k, v, o))
+    ctx.close()
+
+
 def w59_ear(browser, kw):
     """v0.36.0 귀로 맞히기: the two sounds of a question are equally loud and differ by what is asked for, in all three levels; a round of five,
     A and B in one tap each, the answer, its result in the record, on the list, and in another phone's record."""
@@ -43559,6 +43574,7 @@ def main():
             w60_why(browser, kw)
             w59_fx(browser, kw)
             w59_ear(browser, kw)
+            w59_rise(browser, kw)
             w57_theory2(browser, kw)
             w57_thlook(browser, kw)
             w55_rig(browser, kw)

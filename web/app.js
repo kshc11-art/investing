@@ -1743,6 +1743,12 @@
     }
     return c;
   }
+  // a note that fades in. A rise longer than its note stops where the next one begins (taken back as a whole, the note would be silent), and the way is shut 3 ms before
+  // the pick, which else slips through at full size
+  function fxRise(g, t, next, secs) {
+    var z = Math.max(0, t - 0.002), e = Math.max(t + 0.01, next - 0.012), up = Math.min(t + secs, e), v = Math.min(1, (up - t) / secs);
+    g.cancelScheduledValues(z); g.setValueAtTime(0, z); g.setValueAtTime(0, t); g.linearRampToValueAtTime(v, up); g.setValueAtTime(v, e); g.linearRampToValueAtTime(0, e + 0.009);
+  }
   // build one effect: returns {i, o, set(k, v), stop()} and, for some, onNote(t, next), extra, noise, dryNode.
   // lab = Tone Lab: drives without their built-in cabinet, a plain cabinet block, octave up only
   function fxBuild(ac, id, set, ph, lab) {
@@ -1829,7 +1835,7 @@
       up.mix = function (v) { pg.gain.value = v / 100 * (id === 'synth' ? 0.9 : 1.25); pdry.gain.value = id === 'synth' ? 1 - v / 100 : Math.min(1, (100 - v) / 50); }; up.mix(S('mix', 50));
       up.cutoff = function (v) { pf.frequency.value = 200 * Math.pow(40, v / 100); }; up.reso = function (v) { pf.Q.value = 0.7 + v / 100 * 11; }; up.attack = function (v) { patt = v / 100 * 0.8; };
       ['cutoff', 'reso', 'attack'].forEach(function (k) { if (set[k] !== undefined) up[k](S(k)); });
-      R.onNote = function (t) { if (patt < 0.01) return; pe.gain.cancelScheduledValues(t); pe.gain.setValueAtTime(0, t); pe.gain.linearRampToValueAtTime(1, t + patt); };
+      R.onNote = function (t, next) { if (patt >= 0.01) fxRise(pe.gain, t, next, patt); };
     } else if (id === 'pan' || id === 'ring') {
       var rg = ac.createGain(), ro = ac.createOscillator(), rk = ac.createGain(), rd = ac.createGain(); rd.gain.value = 0;
       if (id === 'ring') { rg.gain.value = 0; rk.gain.value = 1; ro.connect(rk); rk.connect(rg.gain); I.connect(rg); rg.connect(O); I.connect(rd); rd.connect(O); up.freq = function (v) { ro.frequency.value = v; }; up.freq(S('freq', 200)); up.mix = function (v) { rg.gain.value = 0; rk.gain.value = v / 100; rd.gain.value = 1 - v / 100; }; up.mix(S('mix', 50)); }
@@ -1893,7 +1899,7 @@
     } else if (id === 'swell' || id === 'gate') {
       var vg = ac.createGain(); chain([I, vg, O]);
       var att = 0.5, thr = 50;
-      if (id === 'swell') { up.attack = function (v) { att = 0.05 + v / 100 * 0.9; }; up.attack(S('attack', 50)); R.onNote = function (t) { vg.gain.cancelScheduledValues(t); vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(1, t + att); }; }
+      if (id === 'swell') { up.attack = function (v) { att = 0.05 + v / 100 * 0.9; }; up.attack(S('attack', 50)); R.onNote = function (t, next) { fxRise(vg.gain, t, next, att); }; }
       else { up.threshold = function (v) { thr = v; }; up.threshold(S('threshold', 50)); R.noise = true; var grel = 0.03; up.release = function (v) { grel = 0.005 + v / 100 * 0.25; }; if (set.release !== undefined) up.release(S('release')); R.onNote = function (t, next) { vg.gain.cancelScheduledValues(t); vg.gain.setValueAtTime(1, t); var close = Math.min(next, t + 0.25 + (100 - thr) / 100 * 0.6); vg.gain.setTargetAtTime(0.02, close, grel); }; }
     } else if (id === 'cab' && lab) {
       // a cabinet alone: low cut, a box resonance, mic presence, high cut
