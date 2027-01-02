@@ -40045,7 +40045,7 @@ def w59_ear(browser, kw):
                 if min(a["rms"], b["rms"]) < -30 or max(a["crest"] + a["rms"], b["crest"] + b["rms"]) > 0:  # one of them may stay a little under the other (its peak is at the top): the page brings them together, seen below
                     bad.append((i, lv + 1, "too soft or clipped", round(a["rms"], 1), round(b["rms"], 1)))
                 w = WANT.get(c, {}).get(i)
-                if w and not (a[w[0]] - b[w[0]]) * w[1] > .05:
+                if w and not (a[w[0]] - b[w[0]]) * w[1] > (1 if w[0] == "light" else .05):  # the lows are what a phone gives least of: a cut must reach where it still sounds
                     bad.append((i, lv + 1, w[0], round(a[w[0]], 2), round(b[w[0]], 2)))
         ok(not bad, "W59 ear %s: both sides of %d questions sound, and the right one has what is asked (%r)" % (c, len(L["cats"][c]["ear"]), bad[:4]))
     # ---- the demos themselves: 원래 소리 is what one hears with the pedal off, about as loud, and not the same
