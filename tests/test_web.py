@@ -17992,7 +17992,7 @@ def w45_ins(browser, kw):
     ok(not [x for x in log if x[0] != "GET"] and len(log) <= 1 and all(x[1] == CH for x in log) and pressed(page) == "false",
        "W45 ins c) opening it wrote nothing and read the chain once at most (%r); the placement mode ended" % log)
     if page.locator("#frr-gq").count():
-        page.locator("#frr-gq").fill("tri")
+        page.locator("#frr-gq").fill("tri f")
     l1 = listed(page)
     n1 = len(st["log"])
     rpress(page, "reload")
@@ -18000,8 +18000,8 @@ def w45_ins(browser, kw):
     quiet(page, st)
     l2 = listed(page)
     v2 = page.locator("#frr-gq").input_value() if page.locator("#frr-gq").count() else None
-    ok(l1 == ["Tri Fuzz"] and l2 == ["Tri Fuzz"] and v2 == "tri" and gpl(page).startswith(PLAN8) and not dev_writes(st),
-       "W45 ins c) 'tri' leaves Tri Fuzz alone in the list (%r); after 다시 읽기 the typed text and the list stay (%r, %r)" % (l1, l2, v2))
+    ok(l1 == ["Tri Fuzz"] and l2 == ["Tri Fuzz"] and v2 == "tri f" and gpl(page).startswith(PLAN8) and not dev_writes(st),
+       "W45 ins c) 'tri f' leaves Tri Fuzz alone in the list (%r); after 다시 읽기 the typed text and the list stay (%r, %r)" % (l1, l2, v2))
 
     # ---------------------------------------------------------------- d) Tri Fuzz between 8 and 9
     n0 = len(st["log"])
